@@ -134,7 +134,12 @@ export function mount(root: HTMLElement): () => void {
   waitingFor.set(SID, () => [...making.keys()]);
   const scr = surface(SID, root, build, ['journey-changed', 'goals-changed', 'garden-changed', 'sync-arrived', 'theme-changed', 'notifs-changed', 'rank-cache', 'weekgift-changed', 'prayer-changed', 'my-look', 'pacts-changed']);
   // a chest left for later in a lesson, or a notification's Claim: only once Goals is the screen shown
-  const bring = () => { if (root.isConnected && !root.classList.contains('screen-kept') && !root.classList.contains('screen-warm')) void bringChest(() => { drop(/^goals:/); scr.paint(); }); };
+  const bring = () => {
+    if (!root.isConnected || root.classList.contains('screen-kept') || root.classList.contains('screen-warm')) return;
+    void bringChest(() => { drop(/^goals:/); scr.paint(); });
+    // today's streak moment when a lesson's bigger moment took its turn (one big moment per lesson, owner 2026-12-22)
+    void import('../../ui/streakMoment').then((m) => m.streakIfDue());
+  };
   const bringSoon = window.setTimeout(bring, 0);
   root.addEventListener('screen-shown', bring);
   // The clock moves the sky, the reset countdowns, the prayer line and the lantern whose time it is; nothing else.

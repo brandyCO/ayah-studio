@@ -41,7 +41,6 @@ import { mt } from '../i18n/moments';
 import { flame, flameTier } from './flame';
 import { isFireDay } from '../data/fireDays';
 import { isCalm } from '../data/nightCalm';
-const hasFigure = () => { try { return !!localStorage.getItem('rankFigure'); } catch { return false; } };
 import { dayMark } from './streakMoment';
 import { rewardPalette, rgba } from './theme';
 import { badgeArt } from './badge';
@@ -449,13 +448,9 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
     if (!(await whenStill(1800, 60_000)) || !root.isConnected || root.classList.contains('screen-kept') || document.body.classList.contains('guiding')) { streakPlaying = false; return; }
     try { localStorage.setItem('flameSeen', dayKey()); } catch { /* ignore */ }
     const week = s.week.map((w) => ({ ...w, label: dayFmt.format(parse(w.day)) }));
-    void import('./streakMoment').then((m) => m.streakMoment(s.days, week, dayKey())).then(async () => {
-      // Every week of the streak (and the other fire days, data/fireDays.ts) the character then goes up in flames.
-      if (!isFireDay(s.days) || !hasFigure() || document.hidden) return;
-      const key = `fireSeen:${dayKey()}`;
-      try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch { return; }
-      await (await import('./powerUp')).powerUp(s.days);
-    }).finally(() => {
+    // One moment: on a fire day (data/fireDays.ts) the character going up in flames stands in for the streak scene
+    // (streakMoment.ts), never after it.
+    void import('./streakMoment').then((m) => m.streakMoment(s.days, week, dayKey())).finally(() => {
       streakPlaying = false;
       catchNext = true;
       heroSig = '';

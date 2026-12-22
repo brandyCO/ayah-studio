@@ -22,8 +22,11 @@ import { nFlare } from './flare';
 import type { Rarity } from '../../ui/flare';
 
 export interface BadgeMoment {
-  /** A badge (medal, rosette, Khatm), or a goal's lantern / every goal's star (step, tier and icon unused). */
-  kind: 'medal' | 'rosette' | 'khatm' | 'lantern' | 'star' | 'hifz' | 'icon' | 'flame';
+  /** A badge (medal, rosette, Khatm), or a goal's lantern / every goal's star / a course unit done (step, tier and icon
+   *  unused). */
+  kind: 'medal' | 'rosette' | 'khatm' | 'lantern' | 'star' | 'hifz' | 'icon' | 'flame' | 'unit';
+  /** A unit done: its lesson coins, which turn gold one after another round the trophy. */
+  coins?: number;
   /** A streak badge (flame): the days counted up under the flame, and the badge earned, small in the corner. */
   days?: number; small?: { tier: BadgeTier; icon: BadgeIcon; step: number; days: string };
   step: number; tier: BadgeTier; icon: BadgeIcon;
@@ -66,7 +69,7 @@ async function run(m: BadgeMoment): Promise<boolean> {
   const SC = Math.min(3, window.devicePixelRatio || 1);
   const W = innerWidth, H = innerHeight, rtl = dir() === 'rtl';
   const P = rewardPalette();
-  const badge = m.kind !== 'lantern' && m.kind !== 'star' && m.kind !== 'flame';
+  const badge = m.kind !== 'lantern' && m.kind !== 'star' && m.kind !== 'flame' && m.kind !== 'unit';
   // A badge in its tier's metal; a lantern or a star in the theme's colours.
   const c = badge ? TIER_C[m.step] : [P.core, P.n3, P.n2, P.deep];
   const khatm = m.kind === 'khatm';
@@ -118,7 +121,7 @@ async function run(m: BadgeMoment): Promise<boolean> {
   s.layer({ k: 3, st: [[0, argb(night)], [1, argb(night3)]], cx: 0.5, cy: 0.4, rx: 0.9, ry: 0.6, x: 0, y: 0, w: W, h: H, p: rootL });
   // The opening flare under the stage (celebrate.ts → flare.ts): the badge's tier, or the flame / star / lantern's
   // rarity; legendary and up keep turning behind it.
-  const rar = (badge ? m.step : m.kind === 'flame' ? ((m.days ?? 0) >= 30 ? 3 : 2) : m.kind === 'star' ? 2 : 1) as Rarity;
+  const rar = (badge ? m.step : m.kind === 'flame' ? ((m.days ?? 0) >= 30 ? 3 : 2) : m.kind === 'unit' ? 3 : m.kind === 'star' ? 2 : 1) as Rarity;
   const fl = nFlare(s, pics, rar, cx, cy, S * 1.5, SC, rar >= 3 ? 0 : 2600, rootL);
   // cel.css bm-wash: radial-gradient(circle at 50% 42%, white, tint .55 at 40 %, clear at 75 %), sized to the farthest corner.
   const wR = Math.hypot(W / 2, H * 0.58);
@@ -137,7 +140,7 @@ async function run(m: BadgeMoment): Promise<boolean> {
   /** A box that turns for ever under a drawing that comes in (both move rotation). */
   const holder = (op = 1) => s.layer({ k: 1, c: '#00000000', x: 0, y: 0, w: S, h: S, p: bodyL, op });
   type Mv = { l: number; kfs: KF[]; d: number; dl: number; e?: string; it?: number; flip?: boolean };
-  const enter: Mv[] = [], loops: Mv[] = [];
+  const enter: Mv[] = [], loops: Mv[] = [], haps: [number, number[]][] = [];
   const ent = (l: number, kfs: KF[], d: number, dl: number, e = 'ease', flip = false) => enter.push({ l, kfs: seg(kfs, e), d, dl, flip });
   const turn = (l: number, secs: number, back = false) => loops.push({ l, kfs: [{ rotate: back ? '360deg' : '0deg' }, { rotate: back ? '0deg' : '360deg' }], d: secs * 1000, dl: 0, it: 0 });
   const from = (k: KF): KF[] => [k, { opacity: 1, rotate: '0deg', scale: '1', translate: '0px 0px' }];
@@ -241,6 +244,65 @@ async function run(m: BadgeMoment): Promise<boolean> {
       ent(l, [{ opacity: 0, translate: '0px 0px' }, { opacity: 1, offset: 0.2 }, { opacity: 0, translate: `0px ${rise}px` }], 2200, d * 1000, 'ease-out');
     }
   }
+  /** A course unit done (owner 2026-12-22: every milestone its own scene): the trophy rises out of the light, the unit's
+   *  lesson coins pop in round it in grey and turn gold one after another (a tick each, a light tap each), and the
+   *  trophy takes their light: it bounces, a ring pulses out and motes rise. Flat gold in two tones (docs/style.md). */
+  function unitStage() {
+    const GO = ['#ffffc83d', '#ffe0a019', '#ffb86e00', '#ffffe58a'].map((x) => `#${x.slice(3)}`);
+    const glowL = s.layer({ k: 3, st: [[0, argb(GO[3], 0.75)], [0.45, argb(GO[0], 0.3)], [1, argb(GO[0], 0)]], cx: 0.5, cy: 0.5, rx: 0.5, ry: 0.5,
+      x: 4 * U, y: 14 * U, w: 192 * U, h: 192 * U, p: bodyL, op: 0 });
+    ent(glowL, [{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'scale(1.1)', offset: 0.5 }, { opacity: 0.85, transform: 'scale(1)' }], 1200, 100, 'ease-out');
+    // the trophy on the 200 box: a cup with handles on a stem and a two-step plinth, a star on its face
+    const cup = `<path d="M60 70H50a14 14 0 0 0 0 28h12" fill="none" stroke="${GO[2]}" stroke-width="9" stroke-linecap="round"/>
+      <path d="M140 70h10a14 14 0 0 1 0 28h-12" fill="none" stroke="${GO[2]}" stroke-width="9" stroke-linecap="round"/>
+      <path d="M60 70H50a14 14 0 0 0 0 28h12" fill="none" stroke="${GO[0]}" stroke-width="6" stroke-linecap="round"/>
+      <path d="M140 70h10a14 14 0 0 1 0 28h-12" fill="none" stroke="${GO[0]}" stroke-width="6" stroke-linecap="round"/>
+      <path d="M58 60h84v26c0 26-18 44-42 44s-42-18-42-44z" fill="${GO[2]}"/>
+      <path d="M58 56h84v26c0 26-18 44-42 44s-42-18-42-44z" fill="${GO[0]}"/>
+      <path d="M100 56h42v26c0 26-18 44-42 44z" fill="${GO[1]}"/>
+      <rect x="54" y="50" width="92" height="12" rx="6" fill="${GO[3]}"/>
+      <path d="M92 124h16v20H92z" fill="${GO[1]}"/>
+      <rect x="72" y="142" width="56" height="12" rx="4" fill="${GO[2]}"/><rect x="72" y="140" width="56" height="11" rx="4" fill="${GO[0]}"/>
+      <rect x="64" y="154" width="72" height="20" rx="5" fill="${GO[2]}"/><rect x="64" y="152" width="72" height="17" rx="5" fill="${GO[1]}"/>
+      <path d="M100 70l5.6 11.4 12.6 1.8-9.1 8.9 2.1 12.5L100 98.7l-11.2 5.9 2.1-12.5-9.1-8.9 12.6-1.8z" fill="${GO[3]}"/>`;
+    const tH = s.layer({ k: 1, c: '#00000000', x: 0, y: 0, w: S, h: S, p: bodyL, ox: 0.5, oy: 0.87 });
+    const tr = part('unit-trophy', cup, { box: [30, 44, 140, 134], ox: 0.5, oy: 0.95, p: tH });
+    firstArt = tr;
+    ent(tH, [{ opacity: 0, translate: '0px 70px', scale: '.55 .4' }, { opacity: 1, translate: '0px -10px', scale: '1.08 1.12', offset: 0.5 },
+      { translate: '0px 0px', scale: '1.1 .88', offset: 0.72 }, { scale: '.97 1.04', offset: 0.86 }, { opacity: 1, translate: '0px 0px', scale: '1 1' }], 900, 0, 'cubic-bezier(.25, .9, .35, 1)');
+    // the coins on an arc over the trophy, grey, then gold one after another
+    const n = Math.max(1, Math.min(12, m.coins ?? 7)), cw = 26, ch = 24;
+    const coinSvg = (face: string, lip: string, mark: string) => `<ellipse cx="13" cy="14" rx="13" ry="10" fill="${lip}"/><ellipse cx="13" cy="10" rx="13" ry="10" fill="${face}"/>${mark}`;
+    const greyP = svgPic('unit-coin-grey', cw * U, ch * U, `0 0 ${cw} ${ch}`, coinSvg('#5d6b73', '#3b464c', '<ellipse cx="13" cy="10" rx="4" ry="3" fill="#47535a"/>'));
+    const goldP = svgPic('unit-coin-gold', cw * U, ch * U, `0 0 ${cw} ${ch}`, coinSvg(GO[0], GO[1], `<path d="M8 10.5l3.4 3 6.6-6.6" fill="none" stroke="${GO[2]}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`));
+    const T0 = 950, STEP = n > 8 ? 95 : 125, FL = 460;
+    for (let i = 0; i < n; i++) {
+      const th = ((160 - (n === 1 ? 70 : (140 * i) / (n - 1))) * Math.PI) / 180;
+      const x = 100 + 84 * Math.cos(th) - cw / 2, y = 112 - 84 * Math.sin(th) - ch / 2;
+      const pop = s.layer({ k: 1, c: '#00000000', x: x * U, y: y * U, w: cw * U, h: ch * U, p: bodyL, ox: 0.5, oy: 0.5, op: 0 });
+      const flip = s.layer({ k: 1, c: '#00000000', x: 0, y: 0, w: cw * U, h: ch * U, p: pop, ox: 0.5, oy: 0.5 });
+      const grey = s.layer({ i: greyP, x: 0, y: 0, w: cw * U, h: ch * U, p: flip });
+      const gold = s.layer({ i: goldP, x: 0, y: 0, w: cw * U, h: ch * U, p: flip, op: 0 });
+      ent(pop, [{ opacity: 0, scale: '0' }, { opacity: 1, scale: '1.15', offset: 0.6 }, { opacity: 1, scale: '1' }], 420, 280 + i * 45, B1);
+      const at = T0 + i * STEP;
+      ent(flip, [{ scale: '1 1' }, { scale: '.06 1.1', offset: 0.45 }, { scale: '1.22 1.22', offset: 0.72 }, { scale: '1 1' }], FL, at, 'ease-in-out');
+      ent(grey, [{ opacity: 1 }, { opacity: 1, offset: 0.45 }, { opacity: 0, offset: 0.46 }, { opacity: 0 }], FL, at, 'linear');
+      ent(gold, [{ opacity: 0 }, { opacity: 0, offset: 0.45 }, { opacity: 1, offset: 0.46 }, { opacity: 1 }], FL, at, 'linear');
+      haps.push([at + FL * 0.45, [6]]);
+    }
+    // the trophy takes their light
+    const end = T0 + (n - 1) * STEP + FL;
+    ent(tr, [{ scale: '1 1' }, { scale: '1.14 .86', offset: 0.25 }, { scale: '.94 1.1', offset: 0.55 }, { scale: '1.03 .98', offset: 0.8 }, { scale: '1 1' }], 620, end, 'ease-in-out');
+    const pulse = part('unit-ring', `<circle cx="100" cy="100" r="72" fill="none" stroke="${GO[0]}" stroke-width="${3 / U}"/>`, { op: 0 });
+    ent(pulse, [{ opacity: 0.95, scale: '.55' }, { opacity: 0, scale: '1.75' }], 900, end, 'ease-out');
+    haps.push([end + 60, [14, 30, 10]]);
+    for (let i = 0; i < 12; i++) {
+      const x = 100 + (((i * 37) % 120) - 60), r = 1.6 + (i % 3) * 0.8, rise = -70 - ((i * 23) % 60);
+      const l = s.layer({ i: svgPic(`mote|${r}|${GO[3]}`, 2 * r * U, 2 * r * U, `${-r} ${-r} ${2 * r} ${2 * r}`, `<circle r="${r}" fill="${GO[3]}"/>`),
+        x: (x - r) * U, y: (110 - r) * U, w: 2 * r * U, h: 2 * r * U, p: bodyL, op: 0 });
+      ent(l, [{ opacity: 0, translate: '0px 0px' }, { opacity: 1, offset: 0.2 }, { opacity: 0, translate: `0px ${rise}px` }], 2200, end + ((i * 130) % 900), 'ease-out');
+    }
+  }
   if (badge) switch (m.step) {
     case 0: {
       ent(part('glow', BM.glow(c)), from({ opacity: 0, scale: '.3' }), 700, 550, 'ease-out');
@@ -288,6 +350,7 @@ async function run(m: BadgeMoment): Promise<boolean> {
     }
   }
   else if (m.kind === 'flame') flameStage();
+  else if (m.kind === 'unit') unitStage();
   else lanternOrStar();
   // The badge (with its drop shadow and, from Platinum, its glow), its shine kept to its own shape.
   let badgeL = -1, shine = -1, shineDx = 0, shineDy = 0;
@@ -495,6 +558,7 @@ async function run(m: BadgeMoment): Promise<boolean> {
         s.anim(v.l, kfs.map(({ ry: _r, ...k }) => k), { d: v.d, dl: up + v.dl * EK, fill: 'both' });
       }
       for (const v of loops) s.anim(v.l, v.kfs, { d: v.d, dl: up + v.dl * EK, it: 0, fill: 'both' });
+      for (const [at, pat] of haps) s.hap(up + at * EK, pat);
       if (flameNum >= 0) s.count(flameNum, 0, m.days ?? 0, 1000, up + 350);
       if (shine >= 0) s.anim(shine, [{ transform: 'translate(0px, 0px) rotate(20deg)', offset: 0 }, { transform: 'translate(0px, 0px) rotate(20deg)', offset: 0.62, easing: 'ease-in-out' },
         { transform: `translate(${shineDx}px, ${shineDy}px) rotate(20deg)`, offset: 1 }], { d: 5000, dl: up + 600 * EK, it: 0, fill: 'both' });

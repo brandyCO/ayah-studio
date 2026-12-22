@@ -1158,9 +1158,16 @@ export class LessonRun {
     // the unit review is a winning moment of its own; an ordinary lesson's Light is on its stats. Each card won: it rises
     // face down, is turned, and goes into its album slot (ui/cardWin.ts), made ready meanwhile
     const cards = this.wonCards.length ? import('./cardWin').then((m) => m.prepCardWins(u, units, this.wonCards)).catch(() => null) : null;
-    if (step >= UNIT_ROUNDS) await celebrate({ kind: 'star', kicker: ct('c.unitDone'), title: unitTitle(u, units.indexOf(u)), sub: ct('c.lesson', { a: UNIT_ROUNDS, b: UNIT_ROUNDS }), stats }, null, 0);
-    if (cards) await cards.then((go) => go?.()).catch(() => {});
-    await streakAfter();
+    // One big moment per lesson (owner 2026-12-22): the cards won are the unit's moment; a unit without cards has its own
+    // (the trophy and its coins turning gold, ui/unitMoment.ts). After either, the streak waits for Goals (its milestone
+    // or fire scene is never played straight after another full-screen moment).
+    let big = false;
+    if (cards) { const go = await cards.catch(() => null); if (go) { await go(); big = true; } }
+    if (step >= UNIT_ROUNDS && !big) {
+      await (await import('./unitMoment')).unitMoment({ kicker: ct('c.unitDone'), title: unitTitle(u, units.indexOf(u)), sub: ct('c.lesson', { a: UNIT_ROUNDS, b: UNIT_ROUNDS }), stats, coins: COINS });
+      big = true;
+    }
+    if (!big) await streakAfter();
     await this.afterGoals();
     // the path chest this lesson made ready opens on the path itself, after its live moment (path-upgrade, courseModel.ts)
     if (step < 4 * ROUNDS && roundsDone(c, unitId) >= 4 * ROUNDS && roundsDone(c, `ch-${unitId}`) === 0)

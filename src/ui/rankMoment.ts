@@ -101,7 +101,9 @@ interface Ctx { s: Status; players: Row[] }
 
 /** Plays the waiting moments one after the other. Resolves when the last one is closed. */
 export async function playRankMoments(m: RankMoments, ctx: Ctx): Promise<void> {
-  if (m.week) await weekMoment(m.week, ctx);
+  // One moment (owner 2026-12-22: never two full-screen moments in a row): the week's result when there is one (moving up,
+  // staying, a fresh start), else the players passed; those passed in the same breath stay in the league's own rows.
+  if (m.week) { await weekMoment(m.week, ctx); return; }
   if (m.passed.length) await passedMoment(m.passed, ctx);
 }
 

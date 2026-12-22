@@ -16,6 +16,7 @@ import { mt, type MomentKey } from '../i18n/moments';
 import { dyt } from '../i18n/daily';
 import { fpsStart } from '../fps';
 import { isMilestone, milestoneScene } from './milestone';
+import { isFireDay } from '../data/fireDays';
 import './cel.css';
 import './streakMoment.css';
 import { drawFire, themeFire, type Shape } from './flatFire';
@@ -55,7 +56,37 @@ const B = { melt: 520, charge: 820, launch: 1080, apex: 1520, land: 1900, shoot:
 /** Plays the moment; resolves when it is closed. Then, never as a second full-screen moment (owner 2026-12-22): a note
  *  when the 7-day promise's chest is ready (it waits on the streak page, item 24), and the 100-day streak gift (item 28). */
 export function streakMoment(days: number, week: WeekDay[], today: string, face = false): Promise<void> {
-  return showStreak(days, week, today, face).then(() => afterStreak(days)).catch(() => {});
+  const fire = fireInstead(days, today);
+  return (fire ? fire.then((ok) => (ok ? undefined : showStreak(days, week, today, face))) : showStreak(days, week, today, face))
+    .then(() => afterStreak(days)).catch(() => {});
+}
+
+/** Today's streak moment when it has not been seen yet (the flame lit, `flameSeen` not today), once the screen is still:
+ *  Goals on the phone plays it when a lesson's bigger moment (a card won, a unit done) took the lesson's turn. */
+export async function streakIfDue(): Promise<void> {
+  try {
+    const [{ streak }, { dayKey }, { whenStill }] = await Promise.all([import('../data/journey'), import('../data/readLog'), import('../quiet')]);
+    const due = () => { const s = streak(); return s.litToday && s.days >= 1 && localStorage.getItem('flameSeen') !== dayKey() ? s : null; };
+    if (!due() || !(await whenStill(1200, 30_000))) return;
+    const s = due();
+    if (!s) return;
+    localStorage.setItem('flameSeen', dayKey());
+    const fmt = new Intl.DateTimeFormat(document.documentElement.lang || undefined, { weekday: 'narrow' });
+    await streakMoment(s.days, s.week.map((w) => ({ ...w, label: fmt.format(new Date(`${w.day}T12:00:00`)) })), dayKey());
+  } catch { /* nothing shown */ }
+}
+
+/** One streak moment a day (owner 2026-12-22: never two full-screen moments in a row, each milestone its own scene). The
+ *  milestone days (7, 30, 100, 365) keep their scenes (lanterns, rising lanterns, the dawn, the crescent); the other fire
+ *  days (data/fireDays.ts: the 3rd, every week, the 50th…) are the user's character going up in flames with the count,
+ *  in its place (it used to play right after the streak scene); every other day the streak scene. */
+function fireInstead(days: number, today: string): Promise<boolean> | null {
+  if (isMilestone(days) || !isFireDay(days) || document.hidden) return null;
+  try { if (!localStorage.getItem('rankFigure')) return null; } catch { return null; }
+  const key = `fireSeen:${today}`;
+  try { if (localStorage.getItem(key)) return null; localStorage.setItem(key, '1'); } catch { return null; }
+  // (no character drawn after all: the streak scene)
+  return import('./powerUp').then(async (m) => { const p = m.powerUp(days); if (!p) return false; await p; return true; }).catch(() => false);
 }
 
 async function afterStreak(days: number) {

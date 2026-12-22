@@ -162,12 +162,15 @@ export function openUnlock(k: Reveal) {
       b.openBuilder({ figure: code, wins: 0 }, () => undefined, 'wardrobe');
     });
   };
-  try {
-    const played: string[] = JSON.parse(localStorage.getItem('unlockPlayed') ?? '[]');
-    if (played.includes(k)) return;
-    localStorage.setItem('unlockPlayed', JSON.stringify([...played, k]));
-  } catch { /* storage blocked */ }
-  void import('./unlock').then((m) => m.playUnlock(k, go, done));
+  const played = (): string[] => { try { return JSON.parse(localStorage.getItem('unlockPlayed') ?? '[]') as string[]; } catch { return []; } };
+  if (played().includes(k)) return;
+  // Never straight after the chest that opened it (owner 2026-12-22: no two full-screen moments in a row): once the screen
+  // under it has been seen, untouched, a moment; meanwhile its part is already open.
+  void import('../quiet').then((q) => q.whenStill(1600, 120_000)).then((ok) => {
+    if (!ok || played().includes(k)) return;
+    try { localStorage.setItem('unlockPlayed', JSON.stringify([...played(), k])); } catch { /* storage blocked */ }
+    void import('./unlock').then((m) => m.playUnlock(k, go, done));
+  });
 }
 
 /** The calendar sheet. `stamp`: the day just claimed (its stamp lands); `after`: run when it closes. */
