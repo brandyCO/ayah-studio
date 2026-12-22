@@ -2,6 +2,7 @@
 // LessonRun) and its cards' data views (courseCards.ts `V`), never from the page. No web lesson is built under it.
 // Text goes over as it is: Quran and hadith text unchanged and never cut (no `ln`), the Quran in KFGQPC (`f: 'q'`).
 // Rule 7: nothing on the Arabic shakes (a wrong pair only turns red).
+import { feel } from '../../haptics';
 import { FLAG } from '../../ui/courseModel';
 import { LAMPS, REFILL_PRICE, lamps, refillLamps } from '../../data/learnLamps';
 import { devotedArt, devotedPerkRow, type DevotedArt } from './devotedTag';
@@ -24,7 +25,7 @@ import { earnTarget, untilNext } from '../../ui/learnLamps';
 import { sfx } from '../../ui/sfx';
 import { drawn, img, svgArt, ui } from './base';
 import { newPad, onTrace, traceGuide, tracePad, traceScore, type TraceGuide } from '../lessonParts';
-import { DEFAULT, figureSvg, parse } from '../../ui/figure';
+import { DEFAULT, encode, figureSvg, parse } from '../../ui/figure';
 import { sceneStill } from '../../ui/courseScenes';
 import { livingMake, livingNow } from '../livingKit';
 import { lessonStyles, openPageView, pageViewAvailable, type PageView } from '../mushafPageView';
@@ -33,7 +34,7 @@ import { loadMushafPage } from '../../data/mushaf';
 /** repaints the lesson once a scene's parts are on the phone */
 let sceneSoon = () => {};
 import {
-  BLUE, BLUE_E, GREEN, GREEN_E, RED, RED_E, WHITE, Taps, alpha, arText, artN, btn, colN, gap, goneTree, mix, offBtn, pathHold, row, safe, showTree,
+  BLUE, BLUE_E, GREEN, GREEN_E, RED, RED_E, WHITE, Taps, alpha, arText, courseActor, hideCourseActors, artN, btn, colN, gap, goneTree, mix, offBtn, pathHold, row, safe, showTree,
   look, tx, type Look, type Tree, type N, SID,
 } from '../courseUi';
 
@@ -79,6 +80,13 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
     if (run?.end && run.endPage !== 1 && !heroDone) { heroDone = true; void ui().hero?.({ from: { sid: SID, id: 'lhead' }, to: { sid: SID, id: 'lreward' } }).catch(() => {}); }
     const laid = await showTree(tree, taps, { slide, by: me });
     noteLamps(laid);
+    // the characters act the answer (Marwan 22 Dec: alive, like Duolingo's): a bounce for a right one, a calm open hand
+    // for a miss (never sad); the friend in a scenario answers too; a new card: the friend nods as it speaks
+    if (laid && run && !run.end) {
+      const rr = run, ok = !!rr.sheet?.ok;
+      if (rr.sheet && feltAt !== rr.asked) { feltAt = rr.asked; setTimeout(() => { const a = courseActor('coach'), b = courseActor('cast'); if (ok) { a?.happy(); if (rr.sheet?.say) b?.happy(); } else { a?.encourage(); if (rr.sheet?.say) b?.encourage(); } }, 80); }
+      else if (!rr.sheet && cardAt !== rr.at) { cardAt = rr.at; setTimeout(() => courseActor('cast')?.nod(), 300); }
+    }
     if (laid) void syncSpot(run, laid, () => void paint());
     // Rising now (courseUi.ts showTree: see-through first, then .26 s): the path's bars and characters go with the rise,
     // the path itself once it has risen.
@@ -94,7 +102,7 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
   void loadMeta().then((m) => { meta = m; });
   let cheersSeen = 0, counting = false, filling = false;
   LessonRun.stepLines = true;
-  LessonRun.playCheer = (n) => import('../moments/comboScene').then((m) => m.playCombo(n));
+  LessonRun.playCheer = (n) => { hideCourseActors(); return import('../moments/comboScene').then((m) => m.playCombo(n)); };
   run = new LessonRun(prep, () => {
     if (run!.cheers !== cheersSeen) cheersSeen = run!.cheers;
     // Lesson complete: the tiles' numbers count up (a few repaints of the small end screen)
@@ -103,9 +111,19 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
       // the reward moment's pictures are made while this screen shows, so it starts at once after Continue
       const e = run!.end;
       void import('../../ui/celebrate').then((m) => m.warmCelebrate(e.flawless || e.legend ? 'star' : 'lantern', 5 + (e.bonus ?? 0))).catch(() => {});
-      const t0 = performance.now() + 350;
-      const tick = () => { if (stopped || !run?.end) return; endF = Math.min(1, Math.max(0, (performance.now() - t0) / 700)); void paint(); if (endF < 1) setTimeout(tick, 70); };
-      setTimeout(tick, 350);
+      // the tiles drop in one by one, then their numbers count up with a light tick (Marwan 22 Dec: bouncy, like Duolingo)
+      endAt = performance.now();
+      const t0 = endAt + 620;
+      let lastV = -1;
+      const tick = () => {
+        if (stopped || !run?.end) return;
+        endF = Math.min(1, Math.max(0, (performance.now() - t0) / 700));
+        const v = Math.round(10 * (1 - (1 - endF) ** 3));
+        if (endF > 0 && v !== lastV) { lastV = v; feel('tick'); }
+        void paint();
+        if (endF < 1) setTimeout(tick, 70);
+      };
+      setTimeout(tick, 70);
     }
     // today's goal bars fill from where they stood (a few repaints)
     if (run!.end && run!.endPage === 2 && !filling) {
@@ -148,7 +166,7 @@ export function warmLesson(c: Kind, u: Unit) {
   void followSupported().catch(() => {});
   void uiFont().catch(() => {});
   void courseMap(c).then((map) => itemsOf(c, map, u)).catch(() => {});
-  void lampPics(); void coachArt(false); void coachArt(true); void castArt(castFor(u.id)).catch(() => {});
+  void lampPics(); setTimeout(() => { void endFig(true).catch(() => {}); void import('./rivalParts').then((m) => m.ptsK()).catch(() => {}); }, 1500); void coachArt(false);
 }
 
 // ---------- Lesson complete (Duolingo's end screen, the web's .cl-end) ----------
@@ -156,6 +174,8 @@ export function warmLesson(c: Kind, u: Unit) {
 const GOLD = '#ffffc800', GOLD_E = '#ffff9600', VIOLET = '#ffce82ff', VIOLET_E = '#ffa568cc';
 /** how far the end tiles have counted (0 … 1) */
 let endF = 1;
+let feltAt = -1, cardAt = -1;
+let endAt = 0;
 /** how far today's goal bars have filled (0 … 1) */
 let goalF = 1;
 /** After the streak: today's goals fill from where they stood; a goal this lesson met offers its chest, or Later (Goals keeps it). */
@@ -177,31 +197,37 @@ function goalsTree(r: LessonRun, taps: Taps, th: Look): Tree {
 const counted = (v: string) => { const m = /^(\D*)(\d+)(.*)$/.exec(v); return m ? `${m[1]}${Math.round(Number(m[2]) * (1 - (1 - endF) ** 3))}${m[3]}` : v; };
 /** The user's own character cheering, the title, then three tiles: XP (gold), time (blue), accuracy (green, gold when
  *  perfect), and a big Continue. The reward moment (Light) plays after it. */
+/** The user's own character on Lesson complete, drawn while the lesson runs so the screen shows on the last tap. */
+function endFig(pass: boolean): Promise<string> {
+  const code = (() => { try { return localStorage.getItem('rankFigure'); } catch { return null; } })();
+  const fig = parse(code), W = 170, H = 190;
+  return fig ? drawn(`cl-end:${pass ? 1 : 0}:${code}`, () => {
+    const d = document.createElement('div'); d.style.cssText = `width:${W}px;height:${H}px`;
+    d.innerHTML = figureSvg(fig, { still: true, cheer: pass });
+    const g = d.firstElementChild as SVGElement | null; g?.setAttribute('width', String(W)); g?.setAttribute('height', String(H));
+    return d;
+  }, W, H) : Promise.resolve('');
+}
 async function endTree(r: LessonRun, taps: Taps, th: Look): Promise<Tree> {
   if (r.endPage === 2) return goalsTree(r, taps, th);
   const e = r.end!, sf = safe();
-  const fig = parse((() => { try { return localStorage.getItem('rankFigure'); } catch { return null; } })());
   const W = 170, H = 190;
-  const me = fig ? await drawn(`cl-end:${e.pass ? 1 : 0}:${localStorage.getItem('rankFigure')}`, () => {
-    const d = document.createElement('div'); d.style.cssText = `width:${W}px;height:${H}px`;
-    d.innerHTML = figureSvg(fig, { still: true, cheer: e.pass });
-    const g = d.firstElementChild as SVGElement | null; g?.setAttribute('width', String(W)); g?.setAttribute('height', String(H));
-    return d;
-  }, W, H) : '';
+  const me = await endFig(e.pass);
   const TW = Math.floor((Math.min(innerWidth, 640) - 40 - 20) / 3);
   // XP's own mark beside the number (Marwan 2026-12-07: no bare "+15").
   const xpK = await import('./rivalParts').then((m) => m.ptsK()).catch(() => '');
-  const tile = (head: string, value: string, c: string, e2: string, k: string, ic = '') => colN({ w: TW, r: 16, bg: c, edge: [4, e2], p: [2, 2, 2, 2], gap: 0, anim: 'pop', k },
+  const since = performance.now() - endAt;
+  const tile = (head: string, value: string, c: string, e2: string, k: string, ic = '', n = 0) => since < 140 + n * 160 ? colN({ w: TW, h: 98, op: 0, k: `${k}w` }) : colN({ w: TW, r: 16, bg: c, edge: [4, e2], p: [2, 2, 2, 2], gap: 0, anim: 'drop', k },
     colN({ p: [6, 4, 6, 4] }, tx(head.toUpperCase(), 13, WHITE, { wt: 900, ta: 'c', ls: 0.6 })),
     colN({ bg: th.card, r: 14, minH: 56, jc: 'c', al: 'c', p: [10, 4, 10, 4] },
       row({ gap: 4, al: 'c', fit: true }, ic ? img(ic, 20, 20) : null, tx(counted(value), 20, c === GOLD ? GOLD_E : c, { wt: 900, ta: 'c' }))));
   const acc = e.flawless ? ct('c.perfect') : `${e.acc}%`;
   const body = colN({ p: [sf.t + 60, 20, 160 + sf.b, 20], gap: 18, al: 'c' },
-    me ? artN(me, W, H, { anim: 'bob' }) : null,
+    me ? artN(me, W, H, { anim: 'drop', k: 'meIn' }) : null,
     tx(e.title, 30, !e.pass ? RED_E : e.legend ? VIOLET_E : GOLD_E, { wt: 900, ta: 'c' }),
     tx(e.sub, 16, th.muted, { ta: 'c', wt: 700 }),
     row({ gap: 10, pw: 1, al: 's', p: [8, 0, 0, 0] },
-      { ...tile(ct('c.xp'), String(e.xp), GOLD, GOLD_E, 'xp', xpK), id: 'lreward' }, tile(tc('morning.time'), e.time, BLUE, BLUE_E, 'tm'), tile(ct('c.accuracy'), acc, e.flawless ? GOLD : GREEN, e.flawless ? GOLD_E : GREEN_E, 'ac')),
+      { ...tile(ct('c.xp'), String(e.xp), GOLD, GOLD_E, 'xp', xpK), id: 'lreward' }, tile(tc('morning.time'), e.time, BLUE, BLUE_E, 'tm', '', 1), tile(ct('c.accuracy'), acc, e.flawless ? GOLD : GREEN, e.flawless ? GOLD_E : GREEN_E, 'ac', '', 2)),
     e.light ? tx(ct('c.lightWon', { n: e.light }), 17, GOLD_E, { wt: 900, ta: 'c', anim: 'pop', k: 'light' }) : null,
     e.bonus ? row({ self: 'c', r: 14, bg: GOLD, edge: [4, GOLD_E], p: [8, 16, 8, 16], anim: 'pop', fit: true, k: 'bonus' }, tx(ct('c.perfectBonus', { n: e.bonus }), 15, '#ff6b4300', { wt: 900, ta: 'c' })) : null,
     ...(e.best ?? []).map((b, k) => row({ self: 'c', r: 12, bg: alpha(VIOLET_E, 0.14), p: [6, 14, 6, 14], anim: 'pop', fit: true, k: `best${k}` }, tx(`★ ${b}`, 14, VIOLET_E, { wt: 900, ta: 'c' }))),
@@ -258,12 +284,13 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
     row({ w: 32, h: 32, jc: 'c', tap: taps.on(() => r.openOpts()), label: ct('c.settings') }, tx('⋯', 24, th.muted, { wt: 900 })));
   // the bar, and on a question the character with it, stay put while the card scrolls (Duolingo's)
   const card0 = r.out ? null : r.card;
-  const coach = await coachArt(!!r.sheet?.ok);
-  void coachArt(true); // the cheer pose drawn ahead, so CHECK swaps to it with no blank (QA run 79)
+  // Marwan 22 Dec: the characters are big and alive (the Stage's, as on Goals and the path): ~30 % of the width, on a soft
+  // shadow, blinking at rest and acting each answer (courseUi.ts placeActors)
+  const coach = whoN(taps, 'coach', myCode(), true);
   const head: N[] = [];
   if (card0 && card0.k !== 'read') {
     if (card0.hard) head.push(row({ fit: true, self: 's', r: 99, bg: '#ffce82ff', p: [4, 10, 4, 10], k: 'hard' }, tx(`${ct('c.hard')} · +${HARD_LIGHT} ✦`, 13, '#ffffffff', { wt: 900 })));
-    head.push(colN({ p: [2, 0, 0, 0] }, coachN(card0.prompt, coach, th, 19, r.sheet?.ok ? `hop${r.asked}` : undefined)));
+    head.push(colN({ p: [2, 0, 0, 0] }, coachN(card0.prompt, coach, th, 19)));
   }
   const top = colN({ bg: th.bg }, bar, head.length ? colN({ p: [0, 16, 8, 16], gap: 10 }, ...head) : null);
   // every lantern out: the screen dims a little until one is lit again (as the web's .lamp-out)
@@ -273,7 +300,7 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
   let fields: Tree['fields'], fid = '';
   let answer: N | null = null;
   const wordO = { word: (k: string, w: string) => r.tapWord(k, w), tip: r.tip, open: r.open, toggle: (k: string) => r.toggle(k), count: { k: r.count, tap: () => r.countTap() } };
-  const cast = (card.k === 'read' ? card.view : 'body' in card ? card.body ?? [] : []).some((v) => v.t === 'cast') || r.sheet?.say ? await castArt(r.cast) : undefined;
+  const cast = (card.k === 'read' ? card.view : 'body' in card ? card.body ?? [] : []).some((v) => v.t === 'cast') || r.sheet?.say ? whoN(taps, 'cast', encode(CAST_FIG[r.cast])) : undefined;
   // a hadith's opening / ending scene (ui/courseScenes.ts): the phone plays its parts (native/livingKit.ts); the still
   // first frame shows until they are made
   // the next scenes are made ahead (the opening follows the intro card; the ending follows the last card), so a
@@ -431,7 +458,7 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
   }
   if (r.asking) {
     // Wait, don't go! (Duolingo's quit sheet)
-    const sad = await coachArt(false);
+    const sad = await coachArt(false); // over the dock: a still picture (the Stage stands under kit sheets)
     dock = colN({ p: [22, 16, 16 + sf.b, 16], gap: 12, bg: th.card, r: [24, 24, 0, 0], bd: [1.5, th.line], k: 'wait' },
       coachN(ct('c.waitTitle'), sad, th),
       tx(ct('c.waitSub'), 15, th.muted, { ta: 'c', wt: 700, lh: 22 }),
@@ -505,14 +532,17 @@ async function speakNode(r: LessonRun, say: string, quran: boolean, taps: Taps, 
       tx(sp?.done ? ct('c.speakDone') : sp?.on ? ct('c.speakListening') : ct('c.speakTap'), 15, sp?.done ? GREEN_E : BLUE_E, { wt: 800, ta: 'c' })),
     sp?.fail ? tx(sp.fail, 14, RED_E, { wt: 700, ta: 'c' }) : null);
 }
-/** A lesson cast member for its speech bubble (still). */
-function castArt(id: CastId): Promise<string> {
-  return drawn(`cl-cast:${id}`, () => {
-    const d = document.createElement('div'); d.style.cssText = 'width:64px;height:72px';
-    d.innerHTML = figureSvg(CAST_FIG[id], { still: true });
-    const g = d.firstElementChild as SVGElement | null; g?.setAttribute('width', '64'); g?.setAttribute('height', '72');
-    return d;
-  }, 64, 72);
+/** The user's character code (the default one when none is made yet). */
+function myCode(): string {
+  try { const c = localStorage.getItem('rankFigure'); if (parse(c)) return c!; } catch { /* storage blocked */ }
+  return encode(DEFAULT);
+}
+/** A living character beside a bubble: ~30 % of the screen's width, standing on a soft pill of shadow. */
+function whoN(taps: Taps, id: string, code: string, fixed = false): N {
+  const w = Math.round(Math.min(innerWidth, 640) * 0.3), h = Math.round(w * 1.13);
+  return colN({ al: 'c', fit: true, k: `who-${id}` },
+    taps.actor(id, code, w, h, {}, fixed),
+    row({ w: Math.round(w * 0.62), h: 10, r: 5, bg: '#26000000', p: [0, 0, 0, 0] }));
 }
 /** The user's character for the speech bubble (still; arms up after a right answer). */
 function coachArt(cheer: boolean): Promise<string> {

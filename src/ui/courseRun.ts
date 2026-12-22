@@ -1210,13 +1210,21 @@ export class LessonRun {
     if (this.p.quest && !questToday()) setQuest({ text: this.p.quest, c, u: unitId });
     const stats: MomentStat[] = [{ text: `+${15 + (flawless ? 10 : 0)} ${ct('c.xp')}` }]; // the rest is on the Lesson complete screen
     const xp = 15 + (flawless ? 10 : 0);
-    const rk = await import('../together/ranks').then((m) => ({ l: m.leagueAfter(xp), q: m.lessonQuestAfter() })).catch(() => ({ l: null, q: null }));
-    const league = !rk.l ? undefined : rk.l.to < rk.l.from ? ct('c.leagueUp', { n: rk.l.to }) : rk.l.next && rk.l.next.n <= 60 ? ct('c.leagueNext', { n: rk.l.next.n, name: rk.l.next.name }) : undefined;
+    // Lesson complete shows on the last tap (Marwan 22 Dec, "so slow"): the league and the week's quest load behind it
+    // and fill in for its second page.
+    const rkP = import('../together/ranks').then((m) => ({ l: m.leagueAfter(xp), q: m.lessonQuestAfter() })).catch(() => ({ l: null, q: null }));
     // A perfect lesson's bonus (Duolingo's): +10 XP and Light of its own.
     const light = (step >= UNIT_ROUNDS ? 20 : 5) + (flawless ? PERFECT_LIGHT : 0) + this.hardRight * HARD_LIGHT;
     // After the lesson (Marwan 13 Dec): its stats (with its Light) → the streak → today's goal bars → a goal chest this
     // lesson filled (or Later: it waits on Goals) → back to the path, where a path chest opens on return.
-    await this.showEnd({ title: ct(step >= UNIT_ROUNDS ? 'c.unitDone' : 'c.done'), sub: unitTitle(u, units.indexOf(u)), xp, acc, time: clock(ms), flawless, pass: true, bonus: (flawless ? PERFECT_LIGHT : 0) + this.hardRight * HARD_LIGHT, light, quest: questToday()?.text, league, near: league ? rk.l?.near : undefined, wquest: rk.q ?? undefined, review: this.reviewLines(), best: personalBest(c, ms, this.topCombo, this.asked) });
+    const shown = this.showEnd({ title: ct(step >= UNIT_ROUNDS ? 'c.unitDone' : 'c.done'), sub: unitTitle(u, units.indexOf(u)), xp, acc, time: clock(ms), flawless, pass: true, bonus: (flawless ? PERFECT_LIGHT : 0) + this.hardRight * HARD_LIGHT, light, quest: questToday()?.text, review: this.reviewLines(), best: personalBest(c, ms, this.topCombo, this.asked) });
+    void rkP.then((rk) => {
+      const league = !rk.l ? undefined : rk.l.to < rk.l.from ? ct('c.leagueUp', { n: rk.l.to }) : rk.l.next && rk.l.next.n <= 60 ? ct('c.leagueNext', { n: rk.l.next.n, name: rk.l.next.name }) : undefined;
+      if (!this.end || (!league && !rk.q)) return;
+      this.end = { ...this.end, league, near: league ? rk.l?.near : undefined, wquest: rk.q ?? undefined };
+      this.emit();
+    });
+    await shown;
     // Skip ahead (Marwan 13 Dec): a lesson done with no mistake from its second round on skips its remaining rounds, so a
     // quick learner is never made to repeat what they already hold; the teaching round (with hints) is never enough alone.
     const skip = !this.p.arc && flawless && step < UNIT_ROUNDS && step % ROUNDS >= 1 && step % ROUNDS < ROUNDS - 1;

@@ -33,7 +33,7 @@ function langSwitch(ar: boolean, set: (ar: boolean) => void, taps: TapMaker, th:
     txt(lab, { z: 11, wt: 900, f: 'ui', c: on ? GREEN_E : th.muted, ta: 'c' }));
   return row({ jc: 'e', gap: 6 }, pill('AR', ar, true), pill(uiCode(), !ar, false));
 }
-export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: { coach?: string; cast?: string; /** a living scene's node (courseLesson.ts makes it: the phone plays its parts) */ scene?: (id: string) => N; folds?: { n: number }; inQuote?: boolean; open?: Set<string>; toggle?: (k: string) => void; at?: string; guide?: string; word?: (k: string, w: string) => void; tip?: string | null; count?: { k: number; tap: () => void }; /** a step-by-step chat: the last line shown */ shown?: number } = {}): N[] {
+export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: { coach?: string | N; cast?: string | N; /** a living scene's node (courseLesson.ts makes it: the phone plays its parts) */ scene?: (id: string) => N; folds?: { n: number }; inQuote?: boolean; open?: Set<string>; toggle?: (k: string) => void; at?: string; guide?: string; word?: (k: string, w: string) => void; tip?: string | null; count?: { k: number; tap: () => void }; /** a step-by-step chat: the last line shown */ shown?: number } = {}): N[] {
   const folds = o.folds ?? { n: 0 };
   const GB = [`screen learn lp cp cp-guide-screen ${o.guide ?? ''}`.trim(), 'cp-guidebook'];
   return vs.map((v, i): N => {
@@ -63,10 +63,12 @@ export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: 
       case 'scene': return o.scene?.(v.id) ?? colN({ h: 1 });
       case 'cast': {
         const b = cssBox('p:cl-bubble', [...CL, 'div:cl-coach']), k = cssText('p:cl-bubble', [...CL, 'div:cl-coach']);
-        return row({ gap: 10, al: 'e', k: `cast${v.id}` },
-          colN({ grow: 1, gap: 4 }, tx(v.name.toUpperCase(), 13, '#ffce82ff', { wt: 900, ls: 1 }),
-            colN({ p: [12, 14, 12, 14], r: 16, bd: [2, th.line], bg: th.card, ...b }, txt(v.s, { z: 17, wt: 800, f: 'ui', lh: 23, ...k, c: k.c ?? th.text }))),
-          o.cast ? artN(o.cast, 64, 72, { k: 'castart' }) : null);
+        // Marwan 22 Dec: big, like Duolingo: the character ~30 % of the width on a soft shadow, its bubble beside it
+        // with a tail pointing at it, normal weight
+        return row({ gap: 8, al: 'e', k: `cast${v.id}` },
+          colN({ grow: 1, gap: 4, p: [0, 0, 18, 0] }, tx(v.name.toUpperCase(), 13, '#ffce82ff', { wt: 900, ls: 1 }),
+            colN({ p: [12, 14, 12, 14], r: [18, 18, 4, 18], bd: [2, th.line], bg: th.card, ...b }, txt(v.s, { z: 17, wt: 600, f: 'ui', lh: 24, ...k, c: k.c ?? th.text }))),
+          figN(o.cast, 'castart'));
       }
       case 'ar': {
         const k = cssText(`span:cc-ar${v.size ? ` cc-ar-${v.size}` : ' cc-ar-block'}`, CL), q = !!v.quran || (!hadith && v.size !== 'huge');
@@ -188,11 +190,16 @@ export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: 
 }
 
 /** The character beside its speech bubble (course.css .cl-coach): `art` from `coachArt()`. */
-export function coachN(text: string, art: string, th: Ink, z = 19, hop?: string): N {
+export function coachN(text: string, art: string | N, th: Ink, z = 19, hop?: string): N {
   const b = cssBox('p:cl-bubble', [...CL, 'div:cl-coach']), k = cssText('p:cl-bubble', [...CL, 'div:cl-coach']);
-  return row({ gap: 10, al: 'e' },
-    art ? artN(art, 64, 72, hop ? { k: hop, anim: 'tryon' } : { k: 'coach' }) : null,
-    colN({ grow: 1, p: [12, 14, 12, 14], r: 16, bd: [2, th.line], bg: th.card, ...b }, txt(text, { z, wt: 900, f: 'ui', lh: Math.round(z * 1.35), ...k, c: k.c ?? th.text })));
+  return row({ gap: 8, al: 'e' },
+    typeof art === 'string' ? (art ? artN(art, 64, 72, hop ? { k: hop, anim: 'tryon' } : { k: 'coach' }) : null) : art,
+    colN({ grow: 1, p: [0, 0, typeof art === 'string' ? 0 : 18, 0] },
+      colN({ p: [12, 14, 12, 14], r: typeof art === 'string' ? 16 : [18, 18, 18, 4], bd: [2, th.line], bg: th.card, ...b }, txt(text, { z: Math.min(z, 18), wt: 600, f: 'ui', lh: Math.round(Math.min(z, 18) * 1.35), ...k, c: k.c ?? th.text }))));
+}
+/** A character for a bubble: a still picture (older callers) or a living one's node (courseLesson.ts `whoN`). */
+function figN(a: string | N | undefined, k: string): N | null {
+  return !a ? null : typeof a === 'string' ? artN(a, 64, 72, { k }) : a;
 }
 /** The Learn lamp (ui/learnLamps.ts lampArt) with its colours written in (learn.css): lit, or cold glass. 24 × 30 box. */
 /** Whether the night look shows (a blown-out lantern is drawn darker then). */
