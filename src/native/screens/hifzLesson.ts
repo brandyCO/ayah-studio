@@ -140,6 +140,8 @@ export function mountLessonKit(root: HTMLElement, m: LessonModel): LessonKit {
   let rect: { x: number; y: number; w: number; h: number } | null = null;
   let meta: Awaited<ReturnType<typeof loadMeta>> | null = null;
   void loadMeta().then((x) => { meta = x; });
+  // a lesson usually lights the day's flame: a fire day's spin is drawn in its quiet moments, so it starts at once
+  void import('../../ui/streakMoment').then((s) => s.warmFireAhead()).catch(() => {});
   const usePage = () => m.page() && !noPv;
   const pageOn = () => usePage() && !m.kind() && !m.end() && covered === 0;
 

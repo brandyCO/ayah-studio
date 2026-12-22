@@ -92,6 +92,8 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
   if (prep === 'back') { tell(); back(); return () => {}; }
   if (prep === 'empty') { empty = true; void paint(); return () => { stopped = true; goneTree(me); }; }
   void loadMeta().then((m) => { meta = m; });
+  // a lesson usually lights the day's flame: a fire day's spin is drawn in its quiet moments, so it starts at once
+  void import('../../ui/streakMoment').then((s) => s.warmFireAhead()).catch(() => {});
   let cheersSeen = 0, counting = false, filling = false, rowWarm = false;
   run = new LessonRun(prep, () => {
     if (run!.cheers !== cheersSeen) {

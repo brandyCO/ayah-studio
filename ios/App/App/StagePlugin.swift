@@ -151,6 +151,30 @@ struct StageWant {
         tx = d[o + 28]; ty = d[o + 29]; rot = d[o + 30]; yaw = d[o + 31]; sc = d[o + 32]
         lookY = d[o + 33]; flare = d[o + 34]
     }
+    /// The move at `fr` frames in (a fraction): blended between the two frames either side, so the phone's frame times
+    /// never fall on one frame twice and skip the next. What cannot be blended (a hand coming or going, its shape, the
+    /// face) is the earlier frame's.
+    mutating func frame(_ t: StageTrack, at fr: CGFloat) {
+        let i = Int(fr.rounded(.down))
+        frame(t, i)
+        let u = fr - CGFloat(i)
+        guard i >= 0, i + 1 < t.n, u >= 1e-3 else { return }
+        let o = (i + 1) * TRACK_F, d = t.d
+        guard o + TRACK_F <= d.count else { return }
+        func mix(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * u }
+        func turn(_ a: CGFloat, _ b: CGFloat) -> CGFloat { var e = b - a; e -= 360 * (e / 360).rounded(); return a + e * u }
+        lift = mix(lift, d[o]); sq = mix(sq, d[o + 1]); bulge = mix(bulge, d[o + 2]); bend = mix(bend, d[o + 3])
+        hip = mix(hip, d[o + 4]); tilt = mix(tilt, d[o + 5]); dip = mix(dip, d[o + 6])
+        snap = mix(snap, d[o + 7]); arm = mix(arm, d[o + 8]); wob = mix(wob, d[o + 9])
+        for j in 0..<2 {
+            if let h = hands[j], d[o + 10 + 2 * j] != TRACK_NUL { hands[j] = CGPoint(x: mix(h.x, d[o + 10 + 2 * j]), y: mix(h.y, d[o + 11 + 2 * j])) }
+            if let a = at[j], d[o + 16 + 2 * j] != TRACK_NUL { at[j] = CGPoint(x: mix(a.x, d[o + 16 + 2 * j]), y: mix(a.y, d[o + 17 + 2 * j])) }
+            if let e = el[j], d[o + 20 + 2 * j] != TRACK_NUL { el[j] = CGPoint(x: mix(e.x, d[o + 20 + 2 * j]), y: mix(e.y, d[o + 21 + 2 * j])) }
+        }
+        lookX = mix(lookX, d[o + 27])
+        tx = mix(tx, d[o + 28]); ty = mix(ty, d[o + 29]); rot = turn(rot, d[o + 30]); yaw = turn(yaw, d[o + 31])
+        sc = mix(sc, d[o + 32]); lookY = mix(lookY, d[o + 33]); flare = mix(flare, d[o + 34])
+    }
 }
 
 final class StageSpring {
@@ -356,10 +380,11 @@ final class StageBendy {
     // The moment's wants (bendyStage.ts `want()`).
     private func want(_ now: Double) {
         if let c = cur {
-            let i = Int((now - curAt) / 1000 * 60)
+            let fr = CGFloat((now - curAt) * 0.06) // frames of 1/60 s, with the fraction between two
+            let i = Int(fr)
             // A move that ends off screen (a leap that drops back down) is held at its last frame while it fades out.
             if i >= c.n && leaving { w.frame(c, c.n - 1); return }
-            if i >= c.n { cur = nil } else { w.frame(c, i); return }
+            if i >= c.n { cur = nil } else { w.frame(c, at: fr); return }
         }
         w = StageWant()
         let T = t, amp: CGFloat = bold ? 1 : 0.8, B: CGFloat = 3.2, tau = CGFloat.pi * 2

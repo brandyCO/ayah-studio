@@ -134,6 +134,8 @@ function nextTurn() {
 }
 /** The size (pixels per box unit) a turned picture is drawn at for a character drawn at `px`: a fifth smaller each way
  *  (seen only on the move, a frame or two each), on a quarter-pixel grid. */
+/** How long a move asked to play waits for its turned pictures before it plays facing the front (ms). */
+const TURN_WAIT = 600;
 export const turnPx = (px: number) => Math.max(0.5, Math.round(px * 0.8 * 4) / 4);
 /** Pictures being drawn or waiting, by their keep address: asked twice, drawn once; asked for now while waiting to be
  *  drawn ahead, moved to the front. */
@@ -312,19 +314,45 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
     if (v === undefined) { const last = lastVersion(g); v = (last + 1 + Math.floor(Math.random() * 2)) % 3; versions.set(g, v); }
     return { e: ENERGY[who], g, ms: MOVE_MS[g], k, v, p: SCRIPTS[SIGNATURE[who]]?.pose ?? '', ...(a ? { a: Math.round(a) } : {}) };
   };
-  /** Gets a move ready (its numbers, its faces); true when it can play. */
+  /** Gets a move ready (its numbers, its faces); true when it can play. A move asked to play now waits at most
+   *  TURN_WAIT for its turned pictures: still drawing (a slow phone that had no quiet moment to draw them ahead), it
+   *  plays the same leap facing the front (the yaw left out, every other number the same) and the spin is kept for the
+   *  next time, instead of a moment that starts seconds late. */
+  const bases = new Map<string, Promise<NTrack>>();
+  const nowKeys = new Map<string, Promise<string | null>>();
   const ready = (c: Cmd, later = false): Promise<string | null> => hasSize.then(() => {
-    const key = `${who}|${bold ? 1 : 0}|${JSON.stringify(c)}`;
+    const key = `${who}|${bold ? 1 : 0}|${JSON.stringify(c)}`, memo = `${scope}|${key}`;
     // (got ready ahead and still drawing its turns in quiet moments: they jump the line now that it is to play)
-    if (!later) for (const [y, fc] of moveTurns.get(`${scope}|${key}`) ?? []) void turnReady(y, fc);
-    return once(`${scope}|${key}`, async () => {
+    if (!later) for (const [y, fc] of moveTurns.get(memo) ?? []) void turnReady(y, fc);
+    const full = once(memo, async () => {
       const t = trackOf(info, bold, who, c), turns = turnsOf(t);
-      moveTurns.set(`${scope}|${key}`, turns);
-      // The turned pictures the move shows (each angle with the face it wears there).
-      await Promise.all([arms(), ...t.faces.map(faceReady), ...turns.map(([y, fc]) => turnReady(y, fc, later))]);
+      moveTurns.set(memo, turns);
+      // The turned pictures the move shows (each angle with the face it wears there), after what every frame needs.
+      const own = Promise.all([arms(), ...t.faces.map(faceReady)]);
+      bases.set(memo, own.then(() => t));
+      await own;
+      await Promise.all(turns.map(([y, fc]) => turnReady(y, fc, later)));
       call('track', { scope, key, n: t.n, faces: t.faces, data: t.data });
       return key;
     });
+    // (the move's numbers are made as soon as it is first asked for: a move with no turn has nothing to wait for)
+    if (later || !moveTurns.get(memo)?.length) return full;
+    let p = nowKeys.get(memo);
+    if (!p) {
+      p = Promise.race([full, new Promise<null>((r) => setTimeout(() => r(null), TURN_WAIT))]).then(async (k) => {
+        if (k) return k;
+        const t = await bases.get(memo);
+        if (!t) return full;
+        const data = t.data.slice(), F = Math.round(data.length / t.n) || TRACK_F;
+        for (let i = 0; i < t.n; i++) data[i * F + 31] = 0;
+        call('track', { scope, key: `${key}|front`, n: t.n, faces: t.faces, data });
+        return `${key}|front`;
+      });
+      nowKeys.set(memo, p);
+      // (once the spin is drawn, the next time it is asked for plays it)
+      void full.then(() => { if (nowKeys.get(memo) === p) nowKeys.delete(memo); }, () => {});
+    }
+    return p;
   }).catch(() => null);
   /** Ready once its place has a size (the pictures are drawn at the phone's exact pixel size for it). */
   let started: Promise<unknown> | null = null;

@@ -56,10 +56,24 @@ export class Nat {
   }
   want(now: number): Want {
     if (this.cur) {
-      const i = Math.floor(((now - this.curAt) / 1000) * 60);
+      // frames of 1/60 s with the fraction between two, blended as StageBendy.java's Want.frame(t, fr) does
+      const fr = ((now - this.curAt) / 1000) * 60, i = Math.floor(fr), u = fr - i;
       if (i >= this.cur.n) this.cur = null;
       else {
         const d = this.cur.data, F = Math.round(d.length / this.cur.n) || TRACK_F, o = i * F, w = W0();
+        const q = i + 1 < this.cur.n && u > 1e-3 ? o + F : -1;
+        const mix = (a: number, j: number) => (q < 0 ? a : a + (d[q + j] - a) * u);
+        const turn = (a: number, j: number) => { if (q < 0) return a; let e = d[q + j] - a; e -= 360 * Math.round(e / 360); return a + e * u; };
+        const mixed = () => {
+          if (q < 0) return w;
+          [w.lift, w.sq, w.bulge, w.bend, w.hip, w.tilt, w.dip, w.snap, w.arm, w.wob] = [w.lift, w.sq, w.bulge, w.bend, w.hip, w.tilt, w.dip, w.snap, w.arm, w.wob].map((v, j) => mix(v, j));
+          const two = (p: number[] | null, j: number) => (p && d[q + j] !== NUL ? [mix(p[0], j), mix(p[1], j + 1)] : p);
+          w.hands = [two(w.hands[0], 10), two(w.hands[1], 12)]; w.at = [two(w.at[0], 16), two(w.at[1], 18)]; w.el = [two(w.el[0], 20), two(w.el[1], 22)];
+          (w as J).lookX = mix((w as J).lookX as number, 27);
+          if (F > 28) { w.tx = mix(w.tx, 28); w.ty = mix(w.ty, 29); w.rot = turn(w.rot, 30); w.yaw = turn(w.yaw, 31); w.sc = mix(w.sc, 32); }
+          if (F > 33) { (w as J).lookY = mix((w as J).lookY as number, 33); w.flare = mix(w.flare, 34); }
+          return w;
+        };
         [w.lift, w.sq, w.bulge, w.bend, w.hip, w.tilt, w.dip, w.snap, w.arm, w.wob] = d.slice(o, o + 10);
         const two = (j: number) => (d[j] === NUL ? null : [d[j], d[j + 1]]);
         w.hands = [two(o + 10), two(o + 12)]; w.open = [!!d[o + 14], !!d[o + 15]];
@@ -68,7 +82,7 @@ export class Nat {
         w.face = this.cur.faces[d[o + 26]] ?? ''; (w as J).lookX = d[o + 27];
         if (F > 28) [w.tx, w.ty, w.rot, w.yaw, w.sc] = d.slice(o + 28, o + 33);
         if (F > 33) { (w as J).lookY = d[o + 33]; w.flare = d[o + 34]; }
-        return w;
+        return mixed();
       }
     }
     const w = W0(), T = this.t, amp = this.o.bold ? 1 : 0.8;

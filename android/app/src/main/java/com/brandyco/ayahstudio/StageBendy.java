@@ -153,6 +153,32 @@ final class StageBendy {
             tx = d[o + 28]; ty = d[o + 29]; rot = d[o + 30]; yaw = d[o + 31]; sc = d[o + 32];
             lookY = d[o + 33]; flare = d[o + 34];
         }
+        /**
+         * The move at `fr` frames in (a fraction): blended between the two frames either side, so the phone's frame times
+         * (whole milliseconds, any refresh rate) never fall on one frame twice and skip the next. What cannot be blended
+         * (a hand coming or going, its shape, the face) is the earlier frame's.
+         */
+        void frame(Track t, float fr) {
+            int i = (int) Math.floor(fr);
+            frame(t, i);
+            float u = fr - i;
+            if (i < 0 || i + 1 >= t.n || u < 1e-3f) return;
+            float[] d = t.d; int o = (i + 1) * F;
+            lift = mix(lift, d[o], u); sq = mix(sq, d[o + 1], u); bulge = mix(bulge, d[o + 2], u); bend = mix(bend, d[o + 3], u);
+            hip = mix(hip, d[o + 4], u); tilt = mix(tilt, d[o + 5], u); dip = mix(dip, d[o + 6], u);
+            snap = mix(snap, d[o + 7], u); arm = mix(arm, d[o + 8], u); wob = mix(wob, d[o + 9], u);
+            for (int j = 0; j < 2; j++) {
+                if (hasHand[j] && d[o + 10 + 2 * j] != NUL) { hands[j][0] = mix(hands[j][0], d[o + 10 + 2 * j], u); hands[j][1] = mix(hands[j][1], d[o + 11 + 2 * j], u); }
+                if (hasAt[j] && d[o + 16 + 2 * j] != NUL) { at[j][0] = mix(at[j][0], d[o + 16 + 2 * j], u); at[j][1] = mix(at[j][1], d[o + 17 + 2 * j], u); }
+                if (hasEl[j] && d[o + 20 + 2 * j] != NUL) { el[j][0] = mix(el[j][0], d[o + 20 + 2 * j], u); el[j][1] = mix(el[j][1], d[o + 21 + 2 * j], u); }
+            }
+            lookX = mix(lookX, d[o + 27], u);
+            tx = mix(tx, d[o + 28], u); ty = mix(ty, d[o + 29], u); rot = turn(rot, d[o + 30], u); yaw = turn(yaw, d[o + 31], u);
+            sc = mix(sc, d[o + 32], u); lookY = mix(lookY, d[o + 33], u); flare = mix(flare, d[o + 34], u);
+        }
+        private static float mix(float a, float b, float u) { return a + (b - a) * u; }
+        /** an angle in degrees, the short way round */
+        private static float turn(float a, float b, float u) { float d = b - a; d -= 360f * Math.round(d / 360f); return a + d * u; }
     }
 
     static final class Spring {
@@ -325,13 +351,13 @@ final class StageBendy {
     // ---------- the moment's wants (bendyStage.ts `want()`)
     private void want(long now) {
         if (cur != null) {
-            float s = (now - curAt) / 1000f;
-            int i = (int) (s * 60);
+            float fr = (now - curAt) * 0.06f; // frames of 1/60 s, with the fraction between two
+            int i = (int) fr;
             // A move that ends off screen (a leap that drops back down) is held at its last frame while it fades out,
             // never sprung back to where it stood.
             if (i >= cur.n && leaving) { w.frame(cur, cur.n - 1); return; }
             if (i >= cur.n) cur = null;
-            else { w.frame(cur, i); return; }
+            else { w.frame(cur, fr); return; }
         }
         w.reset();
         float T = t, amp = bold ? 1 : 0.8f, B = 3.2f;
