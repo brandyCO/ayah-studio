@@ -6,6 +6,7 @@ import { actor, myFigureCode, type Actor } from './actor';
 import { encode, normalize, parse } from './figure';
 import { reduced } from './juice';
 import { sfx } from './sfx';
+import { charState } from './charStates';
 
 export function pathBuddy(list: HTMLElement) {
   const base = parse(myFigureCode());
@@ -27,7 +28,7 @@ export function pathBuddy(list: HTMLElement) {
     // Beside a step it stands on the side away from the path's sway, so it never covers the next node.
     const x = parseFloat((at.closest('.lp-step') as HTMLElement | null)?.style.getPropertyValue('--x') ?? '0') || 0;
     a.el.classList.add(x > 0 ? 'left' : 'right');
-    a.el.addEventListener('click', (e) => { e.stopPropagation(); a.happy(); sfx.tick(); });
+    a.el.addEventListener('click', (e) => { e.stopPropagation(); charState(a, 'right', { streak: 1 }); sfx.tick(); });
     at.append(a.el);
     cur = { el: at, a };
     if (reduced()) return;
@@ -35,7 +36,7 @@ export function pathBuddy(list: HTMLElement) {
     const io = new IntersectionObserver((es) => {
       if (!es.some((x) => x.isIntersecting)) return;
       io.disconnect();
-      setTimeout(() => (grew ? a.cheer() : underTree ? a.nod() : a.wave()), grew ? 900 : 400);
+      setTimeout(() => charState(a, grew ? 'cheer' : underTree ? 'talk' : 'wave'), grew ? 900 : 400);
     }, { threshold: 0.6 });
     io.observe(a.el);
   };

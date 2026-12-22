@@ -441,7 +441,7 @@ public final class NativeUi {
         private void textsOf(N n, Box b, boolean dir, boolean[] an) { textsOf(n, b, d, dir, an); }
         static void textsOf(N n, Box b, float d, boolean dir, boolean[] an) {
             if (n.rtl != null) dir = n.rtl;
-            if (n.anim != null && !n.anim.equals("fill") && !n.anim.equals("pop") && !n.anim.equals("tryon") && !n.anim.equals("drop") && !n.anim.equals("up") && !n.anim.equals("shake") && !n.anim.equals("fling") && !n.anim.equals("sheen") && !n.anim.equals("in") && !n.anim.equals("out") && !n.anim.equals("tip") && !n.anim.equals("tipu")) an[0] = true;
+            if (n.anim != null && !n.anim.equals("fill") && !n.anim.equals("pop") && !n.anim.equals("tryon") && !n.anim.equals("drop") && !n.anim.equals("up") && !n.anim.equals("shake") && !n.anim.equals("fling") && !n.anim.equals("sheen") && !n.anim.equals("in") && !n.anim.equals("out") && !n.anim.equals("tip") && !n.anim.equals("tipu") && !n.anim.equals("wash") && !n.anim.equals("slide") && !n.anim.equals("fade") && !n.anim.startsWith("up_") && !n.anim.startsWith("dn_")) an[0] = true;
             if (n.living != null) an[0] = true;
             if (n.t == 'x') { n.text = textLayout(n, b.w, d, dir); n.textRtl = dir; return; }
             if (b.kids == null) return;
@@ -592,6 +592,40 @@ public final class NativeUi {
                         float s = in ? springAt(pp, 0.5f, 5, 3) : springAt(pp, 0.7f, 5, 2.5f);
                         c.scale(s, s, x + b.w / 2, n.anim.equals("tip") ? y : n.anim.equals("tipu") ? y + b.h : y + b.h / 2);
                         a *= Math.min(1, pp / (in ? 0.2f : 0.25f));
+                    }
+                    if (a < 0.01f) { c.restoreToCount(sc0); return; }
+                }
+                else if ((n.anim.equals("wash") || n.anim.equals("slide")) && n.k != null) {
+                    // Once per key, `ad` s after it first shows (nativeUi.ts mockAnim, the spec). "wash": colour poured down from
+                    // the top (a unit opening from its divider): grows from its top edge over .6 s, then fades over .5 s and
+                    // stays away. "slide": a banner sliding down into place, fading in, .42 s. Hidden before.
+                    Float p0 = POPS.get(n.k);
+                    if (p0 == null) { p0 = t; if (POPS.size() > 64) POPS.clear(); POPS.put(n.k, p0); }
+                    boolean wash = n.anim.equals("wash");
+                    float tt = t - p0 - n.ad, pp = tt / (wash ? 0.6f : 0.42f);
+                    if (tt < (wash ? 1.1f : 0.42f)) postInvalidateOnAnimation();
+                    if (pp <= 0) a = 0;
+                    else if (wash) {
+                        if (pp < 1) { float q = 1 - pp, e = 1 - q * q * q; c.scale(1, Math.max(0.001f, e), x, y); }
+                        else { float f = (tt - 0.6f) / 0.5f; if (f >= 1) a = 0; else a *= 1 - f; }
+                    } else if (pp < 1) { float q = 1 - pp, e = 1 - q * q * q; c.translate(0, -Math.min(b.h * 0.6f, 48) * (1 - e)); a *= Math.min(1, pp / 0.4f); }
+                    if (a < 0.01f) { c.restoreToCount(sc0); return; }
+                }
+                else if ((n.anim.equals("fade") || n.anim.startsWith("up_") || n.anim.startsWith("dn_")) && n.k != null) {
+                    // A pinned card changing to another (nativeUi.ts mockAnim, the spec), once per key after `ad` s: "fade" comes in
+                    // over .3 s (the new card's colour over the old); "up_in" / "dn_in" rise from below / drop from above into place
+                    // and "up_out" / "dn_out" leave upward / downward, 14 px, .25 s (in decelerates, out accelerates and stays away).
+                    Float p0 = POPS.get(n.k);
+                    if (p0 == null) { p0 = t; if (POPS.size() > 64) POPS.clear(); POPS.put(n.k, p0); }
+                    boolean fade = n.anim.equals("fade"), out = n.anim.endsWith("_out");
+                    float dur = fade ? 0.3f : 0.25f, tt = t - p0 - n.ad, pp = tt / dur;
+                    if (tt < dur) postInvalidateOnAnimation();
+                    if (pp <= 0) { if (!out) a = 0; }
+                    else if (pp >= 1) { if (out) a = 0; }
+                    else {
+                        float q = 1 - pp, e = out ? pp * pp : 1 - q * q * q;
+                        if (fade) a *= e;
+                        else { float dd = n.anim.startsWith("up_") ? -1 : 1; c.translate(0, out ? dd * 14 * e : -dd * 14 * (1 - e)); a *= out ? 1 - e : e; }
                     }
                     if (a < 0.01f) { c.restoreToCount(sc0); return; }
                 }

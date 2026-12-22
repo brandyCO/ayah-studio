@@ -1,7 +1,8 @@
 // The path's lesson coin, one for both paths (courses + Memorise), Duolingo's (Marwan 2026-12-22: "the path coins design
 // and motion needs work"): an oval wider than tall on a deep darker lip, so it reads as a squat cylinder that sinks when
 // pressed (the kit's press); the step to do now in its unit's colour with a white mark, ringed by its progress (a grey
-// track and a gold arc); a passed one gold with a deep-gold tick; a locked one grey with a padlock. Flat fills, no shine
+// track and an arc of its colour); a passed one its unit's colour with a white tick (gold with a deep-gold tick only once the
+// unit is played Legendary, Duolingo's); a locked one grey with a padlock. Flat fills, no shine
 // or glow (docs/style.md). Ovals and rings are the kit's own (nativeUi.ts `r` < 0, `ring`), so the phone draws them sharp
 // at any size and sweeps the ring itself.
 import { colN, type N } from './nativeUi';
@@ -11,7 +12,7 @@ import { img, svgArt } from './screens/base';
  *  tall, the face's middle 34 px down it (the gold trail between steps is laid by that). */
 export const COIN_W = 72, COIN_H = 56, COIN_LIP = 8, NODE_W = 102, NODE_H = 76, FACE_Y = 34 - COIN_H / 2, FACE_X = (NODE_W - COIN_W) / 2;
 const RING = 104, RING_W = 9;
-/** A passed coin's gold (the web's --lp-gold, its edge) and the deep gold of its tick. */
+/** A Legendary unit's passed coin: gold (the web's --lp-gold, its edge) and the deep gold of its tick. */
 export const COIN_GOLD: [string, string] = ['#ffffc83d', '#ffd99a12'];
 export const TICK_GOLD = '#ffb86e00';
 /** Duolingo's padlock on a locked lesson (a review, a gate keep their own mark, like Duolingo's book). */
@@ -32,15 +33,15 @@ export async function coinFace(c: Coin, o: Partial<N> = {}): Promise<N> {
   return colN({ abs: [FACE_Y, null, null, FACE_X], ...o },
     colN({ w: COIN_W, h: COIN_H, r: -1, bg: c.face, edge: [COIN_LIP, c.lip], bd: c.bd, jc: 'c', al: 'c', tap: c.tap, label: c.label, id: c.id }, img(k, gz)));
 }
-/** The progress ring round the coin to do now, centred on the whole coin (face and lip): a grey track and a gold arc of
- *  the rounds done; with `from`, the arc sweeps up from there once (key `k`, after `ad` s). */
-export function ringN(share: number, dark: boolean, o: { from?: number; k?: string; ad?: number } = {}): N {
+/** The progress ring round the coin to do now, centred on the whole coin (face and lip): a grey track and an arc of the
+ *  rounds done in the unit's colour (`arc`); with `from`, the arc sweeps up from there once (key `k`, after `ad` s). */
+export function ringN(share: number, dark: boolean, o: { from?: number; k?: string; ad?: number; arc?: string } = {}): N {
   return colN({ abs: [FACE_Y + (COIN_H + COIN_LIP) / 2 - RING / 2, null, null, (NODE_W - RING) / 2], w: RING, h: RING,
-    ring: [Math.max(0, Math.min(1, share)), RING_W, ringTrack(dark), COIN_GOLD[0], o.from], ...(o.k ? { k: o.k, ad: o.ad } : {}) });
+    ring: [Math.max(0, Math.min(1, share)), RING_W, ringTrack(dark), o.arc ?? COIN_GOLD[0], o.from], ...(o.k ? { k: o.k, ad: o.ad } : {}) });
 }
-/** A burst of gold round a coin as it turns gold: a ring of light springing out, then fading (all on the phone's clock). */
-export function burstN(k: string, ad: number): N {
+/** A burst round a coin as it is passed: a ring of its colour springing out, then fading (all on the phone's clock). */
+export function burstN(k: string, ad: number, c = COIN_GOLD[0]): N {
   const z = 118;
   return colN({ abs: [FACE_Y + (COIN_H + COIN_LIP) / 2 - z / 2, null, null, (NODE_W - z) / 2], w: z, h: z, anim: 'out', k: `${k}:bo`, ad: ad + 0.2 },
-    colN({ w: z, h: z, r: -1, bd: [5, COIN_GOLD[0]], anim: 'in', k: `${k}:bi`, ad }));
+    colN({ w: z, h: z, r: -1, bd: [5, c], anim: 'in', k: `${k}:bi`, ad }));
 }

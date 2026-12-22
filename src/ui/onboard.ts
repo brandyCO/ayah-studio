@@ -29,7 +29,10 @@ import { isNative, kitOn } from '../native';
 import type { ObOpt, ObView } from '../native/screens/onboard';
 import type { HifzGoalModel } from './hifzToday';
 import { bandOf, setLearnerAge, type Age } from '../data/learner';
+import { charState } from './charStates';
 
+/** screens that ask something: the character thinks a moment after they show */
+const ASKS = new Set<string>(['who', 'why', 'pages', 'tasbih', 'hifz', 'heard']);
 type Screen = 'hi' | 'who' | 'few' | 'why' | 'react' | 'pages' | 'pagesSay' | 'tasbih' | 'tasbihSay' | 'hifz' | 'heard' | 'heardSay' | 'coming' | 'done';
 const PAGES = [1, 2, 5, 10, 20] as const;
 const PAGE_MIN: Record<number, number> = { 1: 2, 2: 3, 5: 8, 10: 15, 20: 30 };
@@ -82,6 +85,16 @@ export function openOnboarding(preview = false) {
   const picked = new Set<Why>(kept?.picked ?? []);
   let pagesN: number | null = kept?.pagesN ?? null;
   let tasbihN: number | null = kept?.tasbihN ?? null;
+  /** How the character answers each screen, from the shared character states (charStates.ts): the same on the page and
+   *  on the phone. A question: it thinks; an answer: it cheers for a big one, nods and hops for a small one. */
+  const cueFor = (s: Screen, a: Actor | null | undefined) => {
+    if (s === 'hi' || s === 'coming') charState(a, 'wave', { ms: s === 'hi' ? 2400 : 2000 });
+    else if (s === 'react' || s === 'heardSay' || s === 'done') charState(a, 'cheer', { ms: s === 'done' ? 2200 : 1800 });
+    else if (s === 'pagesSay') charState(a, (pagesN ?? 1) >= 5 ? 'cheer' : 'right', { ms: 2000, streak: 1 });
+    else if (s === 'tasbihSay') charState(a, (tasbihN ?? 0) >= 300 ? 'cheer' : tasbihN ? 'right' : 'talk', { ms: 2000, streak: 1 });
+    else if (s === 'few') charState(a, 'talk');
+    else charState(a, 'think');
+  };
   let heard: Heard | null = kept?.heard ?? null;
   let age: Age | null = kept?.age ?? null;
   /** the number on the picker while this screen is open; only its band is ever kept */
@@ -182,7 +195,7 @@ export function openOnboarding(preview = false) {
       set(v);
       opts.forEach((o, k) => { const on = vals[k] === v; o.classList.toggle('on', on); o.setAttribute('aria-pressed', String(on)); });
       go.disabled = false;
-      sfx.pop(1); a?.hop(0.3); haptic(8);
+      sfx.pop(1); charState(a, 'tap'); haptic(8);
     }));
     go.disabled = cur() === null;
     return h('div', { class: 'ob-list' }, ...opts);
@@ -221,7 +234,7 @@ export function openOnboarding(preview = false) {
           h('span', { class: 'ob-ic', 'aria-hidden': 'true' }, icon(WHY_IC[w], 24)),
           h('span', { class: 'ob-txt' }, h('b', {}, fe(`why.${w}` as FrontKey)), h('small', {}, fe(`why.${w}Sub` as FrontKey))),
           h('span', { class: 'ob-tick', 'aria-hidden': 'true' }, icon('check', 16))], () => {
-          if (picked.has(w)) picked.delete(w); else { picked.add(w); sfx.pop(picked.size); a?.hop(0.25); }
+          if (picked.has(w)) picked.delete(w); else { picked.add(w); sfx.pop(picked.size); charState(a, 'tap'); }
           b.classList.toggle('on', picked.has(w));
           b.setAttribute('aria-pressed', String(picked.has(w)));
           go.disabled = !picked.size;
@@ -263,7 +276,7 @@ export function openOnboarding(preview = false) {
       const upd = (f: () => void) => {
         f(); num.textContent = String(ageN);
         quick.forEach((b, k) => { const on = AGE_QUICK[k] === ageN; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
-        go.disabled = false; sfx.pop(1); a?.hop(0.3); haptic(8); persist(); warmNext();
+        go.disabled = false; sfx.pop(1); charState(a, 'tap'); haptic(8); persist(); warmNext();
       };
       const step = (d: number, label: string) => h('button', { class: 'ob-age-step', type: 'button', 'aria-label': label, onclick: () => upd(() => stepAge(d)) }, d < 0 ? '−' : '+');
       body.push(h('p', { class: 'ob-hint' }, fe('ob.whoHint')),
@@ -312,14 +325,8 @@ export function openOnboarding(preview = false) {
     onStage = na;
     say(bubble, line, a);
     warmNext();
-    if (s === 'hi') setTimeout(() => a?.wave(2400), 380);
-    else if (s === 'react' || s === 'heardSay') setTimeout(() => a?.cheer(1700), 420);
-    else if (s === 'pagesSay') setTimeout(() => (pagesN ?? 1) >= 5 ? a?.cheer(2000) : (a?.nod(), a?.hop(0.6)), 420);
-    else if (s === 'tasbihSay') setTimeout(() => (tasbihN ?? 0) >= 300 ? a?.cheer(2000) : tasbihN ? a?.hop(0.6) : a?.nod(), 420);
-    else if (s === 'done') setTimeout(() => { a?.cheer(2200); sfx.shimmer(); }, 420);
-    else if (s === 'few') setTimeout(() => a?.nod(), 400);
-    else if (s === 'coming') setTimeout(() => a?.wave(2000), 420);
-    else if (s === 'who' || s === 'why' || s === 'pages' || s === 'tasbih' || s === 'hifz' || s === 'heard') setTimeout(() => a?.think(), 900);
+    if (s === 'done') setTimeout(() => sfx.shimmer(), 420);
+    setTimeout(() => cueFor(s, a), s === 'hi' ? 380 : ASKS.has(s) ? 900 : 420);
   }
 
 
@@ -376,8 +383,8 @@ export function openOnboarding(preview = false) {
     const pick = (id: string) => {
       const [k, val] = id.split(':');
       if (id === 'path') setPathMode(!pathMode());
-      else if (k === 'w') { const w = val as Why; if (picked.has(w)) picked.delete(w); else { picked.add(w); sfx.pop(picked.size); nat && (onStageNat()?.hop(0.25)); } }
-      else { if (k === 'p') pagesN = Number(val); if (k === 't') tasbihN = Number(val); if (k === 'h') heard = val as Heard; if (k === 'n') { if (val === '-1' || val === '+1') stepAge(Number(val)); else setAge(Number(val)); } sfx.pop(1); onStageNat()?.hop(0.3); }
+      else if (k === 'w') { const w = val as Why; if (picked.has(w)) picked.delete(w); else { picked.add(w); sfx.pop(picked.size); nat && charState(onStageNat(), 'tap'); } }
+      else { if (k === 'p') pagesN = Number(val); if (k === 't') tasbihN = Number(val); if (k === 'h') heard = val as Heard; if (k === 'n') { if (val === '-1' || val === '+1') stepAge(Number(val)); else setAge(Number(val)); } sfx.pop(1); charState(onStageNat(), 'tap'); }
       persist();
       nat?.paint();
     };
@@ -393,14 +400,7 @@ export function openOnboarding(preview = false) {
         code, view, pick, next: () => next(), back: () => { if (canBack()) { i = step(i, -1); draw(-1); } }, skip: () => skip.click(),
         gifts: () => { void import('../native/screens/weekGifts').then((w) => w.openWeekGiftsNative()); },
         hifzChanged: () => {},
-        cue: (s, a) => {
-          if (s === 'hi' || s === 'coming') a.wave(2400);
-          else if (s === 'react' || s === 'heardSay' || s === 'done') a.cheer(2000);
-          else if (s === 'pagesSay') { if ((pagesN ?? 1) >= 5) a.cheer(2000); else { a.nod(); a.hop(0.6); } }
-          else if (s === 'tasbihSay') { if ((tasbihN ?? 0) >= 300) a.cheer(2000); else if (tasbihN) a.hop(0.6); else a.nod(); }
-          else if (s === 'few') a.nod();
-          else a.think();
-        },
+        cue: (s, a) => cueFor(s as Screen, a),
       });
       nat = scr; natScreen = scr as never;
     });

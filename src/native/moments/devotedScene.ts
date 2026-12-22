@@ -12,6 +12,7 @@ import { devotedCrest } from '../../ui/devotedCrest';
 import { Scene, drawCanvas, play, ready, want, type MomentEvent, type Played } from '../moment';
 import * as stage from '../stage';
 import { stageActor } from '../stageActor';
+import { charState } from '../../ui/charStates';
 import { FONT, round, svgCanvas, text } from './draw';
 
 export interface DevotedWelcome {
@@ -146,7 +147,7 @@ async function run(c: DevotedWelcome): Promise<boolean> {
     if (e.n === 'land') { sfx.open(1, 4); haptic(18); spark(cx, cy, momentLight() ? 24 : 48, 0.9); }
     else if (e.n === 'shine') sfx.shimmer();
     else if (e.n === 'walk') { walkIn(); sfx.whoosh(); }
-    else if (e.n === 'cheer') { me?.cheer(2000); me?.face('happy', 2600); spark(cx, ay + A * 0.3, 20, 0.5); }
+    else if (e.n === 'cheer') { charState(me, 'cheer', { ms: 2000 }); spark(cx, ay + A * 0.3, 20, 0.5); }
     else if (e.n === 'skipped') { walkIn(); me?.face('happy', 0); }
     else if (e.n === 'go') { haptic(10); close(); }
   };

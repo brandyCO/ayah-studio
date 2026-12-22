@@ -17,6 +17,7 @@ import { picture } from '../domPicture';
 import { Scene, alpha, argb, drawCanvas, play, ready, svgCanvas as svgPicture, want, type MomentEvent, type Played } from '../moment';
 import * as stage from '../stage';
 import { stageActor } from '../stageActor';
+import { charState } from '../../ui/charStates';
 import { myFigureCode } from '../../ui/actor';
 import { figureSvg, parse } from '../../ui/figure';
 import { nFlare } from './flare';
@@ -720,7 +721,7 @@ async function run(c: ChestMoment): Promise<boolean> {
       const x = taps[i - 1];
       if (!x) return;
       sfx.tap(x.p, tier);
-      if (i === 1) sa?.lean(1); else sa?.hop(0.25 + 0.35 * x.p);
+      if (i === 1) sa?.lean(1); else charState(sa, 'tap', { k: 0.25 + 0.35 * x.p });
       spark(bx, by, 12 + Math.round(x.p * 30), 0.45 + x.p * 0.4);
       if (x.up) {
         spark(bx, by, 60, 1.1);
@@ -728,29 +729,29 @@ async function run(c: ChestMoment): Promise<boolean> {
         sfx.rare(350);
         later(120, () => sfx.shimmer());
         sa?.face('wow', 1200);
-        sa?.hop(1);
+        charState(sa, 'tap', { k: 1 });
       }
     }
     else if (n === 's') { const x = taps[i - 1]; if (x) sfx.strain(x.p, tier); }
-    else if (n === 'almost') { sfx.almost(tier); spark(bx, stageR.y + BW * 0.4, 30 + tier * 8, 0.75); sa?.hop(0.9); sa?.face('wow', 1100); }
+    else if (n === 'almost') { sfx.almost(tier); spark(bx, stageR.y + BW * 0.4, 30 + tier * 8, 0.75); charState(sa, 'tap', { k: 0.9 }); sa?.face('wow', 1100); }
     else if (n === 'slam') spark(bx, bBot - BW * 0.14, 14, 0.4);
     else if (n === 'charge') sfx.rare(c.epic ? 560 + c.epic * 220 : 170);
     else if (n === 'open') { sfx.open(c.epic, tier); spark(bx, bTop, 60 + tier * 24 + c.epic * 40, 0.95 + tier * 0.1 + c.epic * 0.15); }
     else if (n === 'open2') spark(bx, bTop, 50 + c.epic * 20, 1.1);
-    else if (n === 'cheer') { if (c.epic) { sa?.surprised(); later(1450, () => sa?.cheer(2400)); } else sa?.cheer(2200); }
+    else if (n === 'cheer') charState(sa, c.epic ? 'big' : 'cheer', { ms: c.epic ? 2400 : 2200 });
     else if (n === 'w') sfx.whoosh();
     else if (n === 'wo') {
       const [fx0, fy0] = TWIN_AT[i] ?? [0.5, 0.5];
       spark(stageR.x + SW * fx0, stageR.y + SW * fy0, 50, 0.95);
       sfx.open(1, tier);
-      sa?.hop(0.6);
+      charState(sa, 'tap', { k: 0.6 });
     }
     else if (n === 'l') {
       const r = cards[i], l = c.loot[i];
       const rare = !!(l && l.kind === 'item' && l.rare);
       if (r) spark(r.x + 38, r.y + 32, 22 + tier * 4 + (rare ? 40 : 0), rare ? 0.8 : 0.55);
       sfx.pop(i, rare);
-      if (i > 0 || rare) sa?.hop(rare ? 0.9 : 0.35);
+      if (i > 0 || rare) charState(sa, 'tap', { k: rare ? 0.9 : 0.35 });
     }
     else if (n === 'n') { for (let k = 0; k < 8; k++) later(70 + k * 105, () => sfx.tick()); }
     else if (n === 'pourAt') void ready(after, 5000).then(() => { if (!closed && !poured) { poured = true; played?.cue('pour'); } });

@@ -16,6 +16,7 @@ import { Scene, argb, drawCanvas, play, ready, svgCanvas, want, type MomentEvent
 import * as stage from '../stage';
 import { nFlare } from './flare';
 import { stageActor, type StageActor } from '../stageActor';
+import { charState } from '../../ui/charStates';
 import { FONT, cText, cssBox, cssText, framedAvatar, measure, paintBox, round, shadowBox, svgCanvas as svgBox, tCol, tEm, tFont, text, type Txt } from './draw';
 
 export interface GiftMoment {
@@ -316,7 +317,7 @@ async function run(c: GiftMoment): Promise<boolean | null> {
   const on = (e: MomentEvent) => {
     if (ended) return;
     if (e.n === 'ok') { close(!!opened); return; }
-    if (e.n === 'handed') { me?.wave(1300); sfx.whoosh(); return; }
+    if (e.n === 'handed') { charState(me, 'wave', { ms: 1300 }); sfx.whoosh(); return; }
     if (e.n === 'landed') { sfx.tap(0.15, t); haptic(10 + t * 4); return; }
     if (e.n === 'tap') {
       const n = e.c ?? 1;
@@ -336,7 +337,7 @@ async function run(c: GiftMoment): Promise<boolean | null> {
         played?.cue('loot');
         sfx.pop(0, t >= 2); setTimeout(() => sfx.shimmer(), 160);
         spark(gx, gy - GW * 0.2, [14, 20, 28, 36][t], 0.9);
-        window.setTimeout(() => { if (!ended) { me?.cheer(1900); me?.face('star', 1900); } }, 120);
+        window.setTimeout(() => { if (!ended) charState(me, 'cheer', { ms: 1900, star: true }); }, 120);
       });
     }
   };

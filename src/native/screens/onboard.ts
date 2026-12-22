@@ -12,6 +12,7 @@ import { dir } from '../../i18n';
 import '../../i18n/late'; // the English strings outside the first page
 import { fe } from '../../i18n/front';
 import type { HifzGoalModel } from '../../ui/hifzToday';
+import type { Actor } from '../../ui/actor';
 import { cssBox, cssSize, cssText, cssVal } from '../tokens';
 import '../../ui/onboard.css';
 import '../../ui/hifzToday.css';
@@ -29,7 +30,8 @@ export interface ObView {
 export interface ObCtx {
   code: string; view(): ObView; pick(id: string): void; next(): void; back(): void; skip(): void; gifts(): void;
   /** the character's gesture for this step, played once it stands there */
-  cue(s: string, a: { wave(ms?: number): void; cheer(ms?: number): void; nod(): void; hop(k?: number): void; think(): void }): void;
+  /** the character's answer to this screen (ui/onboard.ts `cueFor`, the shared character states) */
+  cue(s: string, a: Actor): void;
   hifzChanged(): void;
 }
 

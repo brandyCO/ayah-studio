@@ -486,8 +486,8 @@ public class NativeUiPlugin extends Plugin {
     }
 
     @PluginMethod public void show(PluginCall call) {
-        AccessibilityManager am = (AccessibilityManager) getContext().getSystemService(Context.ACCESSIBILITY_SERVICE);
-        if (am != null && am.isTouchExplorationEnabled()) { call.reject("screen reader"); return; }
+        // TalkBack reads the kit's own views (NativeUi's AccessibilityNodeProvider), so a screen reader no longer sends a screen
+        // back to the page (there is no page screen behind the phone's any more: it showed nothing).
         final String sid = call.getString("sid");
         if (sid == null) { call.reject("no sid"); return; }
         final float d = call.getFloat("dpr", 1f);

@@ -22,6 +22,7 @@ import { scenery } from './lpScenery';
 import { lightChip } from './lightChip';
 import { tabBar } from './tabs';
 import { flame, flameTier } from './flame';
+import { charState } from './charStates';
 
 export { G, courseIcon, courseName, position } from './courseModel';
 const svg = (inner: string, size = 34) => {
@@ -153,7 +154,7 @@ export async function showCoursePath(root: HTMLElement): Promise<() => void> {
       const me = h('span', { class: 'cp-tip-me' });
       void Promise.all([import('./actor'), import('./figure')]).then(([{ actor, myFigureCode }, f]) => {
         const a = actor('cp-tip-a', myFigureCode() ?? f.encode(f.DEFAULT));
-        if (a) { me.append(a.el); setTimeout(() => a.wave(1600), 200); }
+        if (a) { me.append(a.el); setTimeout(() => charState(a, 'wave', { ms: 1600 }), 200); }
       });
       dock.hidden = false;
       dock.replaceChildren(h('div', { class: 'cp-tip', role: 'status' }, me,

@@ -14,6 +14,7 @@ import '../../i18n/late'; // the English strings outside the first page
 import { Scene, argb, drawCanvas, play, ready, svgCanvas as svgPicture, want, type MomentEvent, type Played } from '../moment';
 import * as stage from '../stage';
 import { stageActor } from '../stageActor';
+import { charState } from '../../ui/charStates';
 import { cText, celOk, cssText, glyphs, load, tCol, tFont, type Txt } from './draw';
 
 type R = { x: number; y: number; w: number; h: number };
@@ -321,7 +322,7 @@ async function run(c: HarvestMoment): Promise<boolean> {
       const tier = tiers[i];
       sfx.open(0, tier);
       spark(at[i].x + CW / 2, at[i].y + chH / 2 - 6, 26 + tier * 10, 0.6 + tier * 0.08);
-      if (i % 2) sa?.hop(0.3 + 0.5 * (i / n));
+      if (i % 2) charState(sa, 'tap', { k: 0.3 + 0.5 * (i / n) });
     }
     else if (nm === 'f') sfx.pop(i);
     else if (nm === 'c') { const k = Math.max(1, Number(b) || 1); for (let j = 1; j <= k; j++) later((380 * j) / k, () => sfx.tick()); }
@@ -331,7 +332,7 @@ async function run(c: HarvestMoment): Promise<boolean> {
       spark(W / 2, totY + totH / 2, 70 + Math.min(4, chestTier(total)) * 16, 1.05);
       if (sid) stage.call('sparksDo', { id: sid, a: 'motes', on: true });
       sfx.shimmer();
-      sa?.cheer(2400);
+      charState(sa, 'cheer', { ms: 2400, star: true });
     }
     else if (nm === 'ok') close();
   };

@@ -304,7 +304,10 @@ export function holdLeave(up: Promise<unknown>, cover: Promise<unknown> = up) {
   void leaveHold.cover.then(() => { if (my !== leaveN) return; cl.remove('kit-leaving'); dispatchEvent(new Event('kit-leaving')); });
 }
 
-export interface Screen { paint(): void; gone(): void; /** where the boxes with an `id` went after each paint (CSS px of the window) */ onLaid(f: (laid: Record<string, [number, number, number, number]>) => void): void; /** the character standing in `tp.actor(id)`'s place (to play its feelings) */ actor(id: string): StageActor | undefined }
+export interface Screen { paint(): void; gone(): void;
+  /** Sends only a new top (built by `make`) while the screen is shown and idle, the body left as the phone has it: a pinned
+   *  card changing as the list scrolls (a whole path rebuilt took ~1 s at 6x CPU); otherwise a full paint. */
+  paintTop(make: (tp: Taps, L: Look) => Promise<N>): void; /** where the boxes with an `id` went after each paint (CSS px of the window) */ onLaid(f: (laid: Record<string, [number, number, number, number]>) => void): void; /** the character standing in `tp.actor(id)`'s place (to play its feelings) */ actor(id: string): StageActor | undefined }
 /** A screen of the phone's own that failed or is slow to build goes to the crash reports (once per screen and kind). */
 const reported = new Set<string>();
 /** What a screen's build still waits for (its card names), said in its slow report (Sentry "native screen slow: goals"
@@ -533,6 +536,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       kitShown(sid, root);
       (globalThis as { __uiAt?: number }).__uiAt = performance.now(); // when a screen last reached the phone (the emulator check)
       if (!w0) saveSnap(sid, L.dark, s);
+      topSeq++; // a top sent by paintTop before this paint is older than this one
       lastLaid = res?.laid ?? {};
       place(lastLaid, b.glide ?? 0);
       for (const f of laidFns) f(res?.laid ?? {});
@@ -638,8 +642,24 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
   if (onField) void ui().addListener('field', (e) => { if (e.sid === sid) onField(e.fid, e.value, e.submit); })
     .then((h) => { if (gone) h.remove(); else offF = h; }).catch(() => {});
   void paint();
+  let topSeq = 0, topN = 0;
+  async function paintTop(make: (tp: Taps, L: Look) => Promise<N>) {
+    if (gone) return;
+    if (!shown || building || held || away()) { soon(); return; }
+    const my = ++topSeq, tp = new PartTaps(`pt${++topN}:`), L = look();
+    try {
+      const top = await make(tp, L);
+      if (gone || my !== topSeq || building || away()) { if (!gone) soon(); return; }
+      keepTaps(taps, tp); // its buttons answer like the rest of the screen's
+      const res = await ui().update({ sid, top: { ...top, id: top.id ?? topId } } as Surface);
+      if (gone || my !== topSeq) return;
+      lastLaid = res?.laid ?? lastLaid;
+      for (const f of laidFns) f(lastLaid);
+    } catch (e) { console.warn('native screen top', sid, e); soon(); }
+  }
   return {
     paint: soon,
+    paintTop: (make) => { void paintTop(make); },
     onLaid: (f) => { laidFns.push(f); },
     actor: (id) => actors.get(id),
     gone() {

@@ -42,7 +42,7 @@ export interface N {
    *  chest). Once per key `k` (the first time it is drawn, after `ad` seconds): `in` springs into view from half its size,
    *  `out` swells a little and fades away (gone afterwards), `tip` / `tipu` a card springing out of its tail at the top /
    *  bottom (Duolingo's lesson popover). */
-  anim?: 'bob' | 'pulse' | 'fill' | 'pop' | 'tryon' | 'star' | 'drop' | 'up' | 'shake' | 'fling' | 'sheen' | 'in' | 'out' | 'tip' | 'tipu' | 'wiggle';
+  anim?: 'bob' | 'pulse' | 'fill' | 'pop' | 'tryon' | 'star' | 'drop' | 'up' | 'shake' | 'fling' | 'sheen' | 'in' | 'out' | 'tip' | 'tipu' | 'wiggle' | 'wash' | 'slide' | 'fade' | 'up_in' | 'up_out' | 'dn_in' | 'dn_out';
   /** seconds before a once-per-key `anim` (or a `ring`'s sweep) starts */
   ad?: number;
   /** A progress ring drawn in the box (an ellipse inset by half the stroke, starting at the top, clockwise; mirrored right
@@ -311,7 +311,7 @@ function mockLiving(cx: CanvasRenderingContext2D, n: N, b: Box, x: number, y: nu
  *  a damped spring from `s0` to 1 at p (0–1 of its run), `k` how fast it settles, `w` half-turns of the wobble. */
 export const springAt = (p: number, s0: number, k: number, w: number) => 1 + (s0 - 1) * Math.exp(-k * p) * Math.cos(w * Math.PI * p);
 /** Seconds each once-per-key motion runs. */
-export const ANIM_S: Record<string, number> = { in: 0.55, out: 0.28, tip: 0.34, tipu: 0.34, pop: 0.25, drop: 0.26, shake: 0.35, ring: 0.7 };
+export const ANIM_S: Record<string, number> = { in: 0.55, out: 0.28, tip: 0.34, tipu: 0.34, pop: 0.25, drop: 0.26, shake: 0.35, ring: 0.7, wash: 1.1, slide: 0.42, fade: 0.3, up_in: 0.25, up_out: 0.25, dn_in: 0.25, dn_out: 0.25 };
 /** The ring's sweep at p: ease out (cubic). */
 export const sweepAt = (p: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, p)), 3);
 /** Benches: the time the stand-in draws at (seconds; null = still pictures, every motion at its end). */
@@ -323,7 +323,7 @@ export function mockReplay() { mockPops.clear(); }
 /** A node's motion at the stand-in's clock: moves the canvas, returns the alpha to draw it at. */
 function mockAnim(cx: CanvasRenderingContext2D, n: N, b: Box, x: number, y: number): number {
   const T = mockClock.t, a = n.anim!;
-  if (T == null) return a === 'out' ? 0 : 1;
+  if (T == null) return a === 'out' || a === 'wash' || a.endsWith('_out') ? 0 : 1;
   const cxm = x + b.w / 2, cym = y + b.h / 2;
   const sc = (s: number, ox = cxm, oy = cym) => { cx.translate(ox, oy); cx.scale(s, s); cx.translate(-ox, -oy); };
   if (a === 'bob') { cx.translate(0, -2.5 + 2.5 * Math.cos((T * Math.PI * 2) / 1.8)); return 1; }
@@ -336,6 +336,26 @@ function mockAnim(cx: CanvasRenderingContext2D, n: N, b: Box, x: number, y: numb
   if (!n.k || !ANIM_S[a]) return 1;
   const p = (T - mockFirst(n.k, T) - (n.ad ?? 0)) / ANIM_S[a];
   if (a === 'out') { if (p <= 0) return 1; if (p >= 1) return 0; sc(1 + 0.18 * p); return 1 - p; }
+  if (a === 'fade' || a.startsWith('up_') || a.startsWith('dn_')) {
+    // a pinned card changing: "fade" comes in; "up_in" / "dn_in" rise / drop into place, "up_out" / "dn_out" leave (14 px)
+    const out = a.endsWith('_out');
+    if (p <= 0) return out ? 1 : 0;
+    if (p >= 1) return out ? 0 : 1;
+    const e = out ? p * p : 1 - Math.pow(1 - p, 3);
+    if (a === 'fade') return e;
+    const dd = a.startsWith('up_') ? -1 : 1;
+    cx.translate(0, out ? dd * 14 * e : -dd * 14 * (1 - e));
+    return out ? 1 - e : e;
+  }
+  if (a === 'wash' || a === 'slide') {
+    // "wash": grows down from its top edge over .6 s, fades over .5 s, then stays away; "slide": down into place, fading in
+    const tt = p * ANIM_S[a];
+    if (tt <= 0) return 0;
+    if (a === 'slide') { if (tt >= 0.42) return 1; const e = 1 - Math.pow(1 - tt / 0.42, 3); cx.translate(0, -Math.min(b.h * 0.6, 48) * (1 - e)); return Math.min(1, tt / 0.42 / 0.4); }
+    if (tt >= 1.1) return 0;
+    if (tt < 0.6) { const e = 1 - Math.pow(1 - tt / 0.6, 3); cx.translate(x, y); cx.scale(1, Math.max(0.001, e)); cx.translate(-x, -y); return 1; }
+    return 1 - (tt - 0.6) / 0.5;
+  }
   if (p >= 1) return 1;
   if (a === 'in') { if (p <= 0) return 0; sc(springAt(p, 0.5, 5, 3)); return Math.min(1, p / 0.2); }
   if (a === 'tip' || a === 'tipu') { if (p <= 0) return 0; sc(springAt(p, 0.7, 5, 2.5), cxm, a === 'tip' ? y : y + b.h); return Math.min(1, p / 0.25); }

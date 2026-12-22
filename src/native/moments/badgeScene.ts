@@ -18,6 +18,7 @@ import * as stage from '../stage';
 import { drawFire, themeFire } from '../../ui/flatFire';
 import { FONT, cText, celOk, cssBox, cssCol, cssText, glyphs, load, mixHex, round, shadowBox, svgCanvas, tFont, text, urlCanvas, type Txt } from './draw';
 import { stageActor } from '../stageActor';
+import { charState } from '../../ui/charStates';
 import { nFlare } from './flare';
 import type { Rarity } from '../../ui/flare';
 
@@ -638,7 +639,7 @@ async function run(m: BadgeMoment): Promise<boolean> {
         later(up + 280, () => spark(cx, cy, 70 + (m.step - 3) * 50, 1.25 + (m.step - 3) * 0.2));
         if (m.step === 4) later(up + 620, () => spark(cx, cy, 60, 1.4));
       }
-      if (sa) later(260 + up, () => sa.cheer(khatm ? 3400 : 2400));
+      if (sa) later(260 + up, () => charState(sa, 'cheer', { ms: khatm ? 3400 : 2400, star: khatm }));
       if (badge) for (const [ms, f] of tierBeats[m.step]) later(up + ms * K * EK, f);
     } else if (n === 'charge') sfx.rare(700);
     else if (n === 'break') { spark(cx, cy, 90 + m.step * 15, 1.2); sfx.open(1, Math.min(4, m.step)); }
@@ -646,7 +647,7 @@ async function run(m: BadgeMoment): Promise<boolean> {
     else if (n === 'beat') {
       spark(cx, cy, big ? 46 : 30, 0.7);
       sfx.shimmer();
-      if (khatm) sa?.cheer(2600);
+      if (khatm) charState(sa, 'cheer', { ms: 2600, star: true });
     } else if (n === 'motes') { if (sid) stage.call('sparksDo', { id: sid, a: 'motes', on: true }); }
     else if (n === 'n') { for (let k = 0; k < 8; k++) later(70 + k * 105, () => sfx.tick()); }
     else if (n === 'ok') close();

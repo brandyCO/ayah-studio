@@ -671,6 +671,57 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
                     g.animations = [tr, o]
                     rl.add(g, forKey: "anim")
                 }
+            } else if a == "wash" || a == "slide", let k = n.k {
+                // Once per key, `ad` s after it first shows (nativeUi.ts mockAnim, the spec). "wash": colour poured down from the
+                // top (a unit opening from its divider): grows from its top edge over .6 s, then fades over .5 s and stays away.
+                // "slide": a banner sliding down into place, fading in, .42 s. Hidden before.
+                let t0 = NativeUiPlugin.started(k), wash = a == "wash", h = rl.bounds.height, op = CGFloat(n.op)
+                let dur = wash ? 1.1 : 0.42, Nn = 24
+                var ts: [NSValue] = [], os: [NSNumber] = []
+                for i in 0...Nn {
+                    let tt = CGFloat(i) / CGFloat(Nn) * CGFloat(dur)
+                    var tf = CATransform3DIdentity, al = op
+                    if wash {
+                        let pp = min(1, tt / 0.6), e = 1 - pow(1 - pp, 3)
+                        // grows from its top edge: scale about the top (anchor in the middle, so move by half the lost height)
+                        tf = CATransform3DConcat(CATransform3DMakeScale(1, max(0.001, e), 1), CATransform3DMakeTranslation(0, -h * (1 - e) / 2, 0))
+                        if tt > 0.6 { al = op * max(0, 1 - (tt - 0.6) / 0.5) }
+                    } else {
+                        let pp = tt / 0.42, e = 1 - pow(1 - pp, 3)
+                        tf = CATransform3DMakeTranslation(0, -min(h * 0.6, 48) * (1 - e), 0)
+                        al = op * min(1, pp / 0.4)
+                    }
+                    ts.append(NSValue(caTransform3D: tf)); os.append(NSNumber(value: Double(al)))
+                }
+                if wash { rl.opacity = 0 }
+                if CACurrentMediaTime() < t0 + Double(n.ad) + dur {
+                    let g = CAAnimationGroup(); g.duration = dur; g.beginTime = t0 + Double(n.ad); g.fillMode = .backwards
+                    let tr = CAKeyframeAnimation(keyPath: "transform"); tr.values = ts; tr.duration = dur
+                    let o = CAKeyframeAnimation(keyPath: "opacity"); o.values = os; o.duration = dur
+                    g.animations = [tr, o]
+                    rl.add(g, forKey: "anim")
+                }
+            } else if a == "fade" || a.hasPrefix("up_") || a.hasPrefix("dn_"), let k = n.k {
+                // A pinned card changing to another (nativeUi.ts mockAnim, the spec), once per key after `ad` s: "fade" comes in over
+                // .3 s; "up_in" / "dn_in" rise from below / drop from above into place and "up_out" / "dn_out" leave upward /
+                // downward, 14 pt, .25 s (in decelerates, out accelerates and stays away).
+                let t0 = NativeUiPlugin.started(k), fade = a == "fade", out = a.hasSuffix("_out"), op = CGFloat(n.op)
+                let dur = fade ? 0.3 : 0.25, dd: CGFloat = a.hasPrefix("up_") ? -1 : 1, Nn = 16
+                var ts: [NSValue] = [], os: [NSNumber] = []
+                for i in 0...Nn {
+                    let pp = CGFloat(i) / CGFloat(Nn), e = out ? pp * pp : 1 - pow(1 - pp, 3)
+                    let y: CGFloat = fade ? 0 : out ? dd * 14 * e : -dd * 14 * (1 - e)
+                    ts.append(NSValue(caTransform3D: CATransform3DMakeTranslation(0, y, 0)))
+                    os.append(NSNumber(value: Double(op * (out ? 1 - e : e))))
+                }
+                if out { rl.opacity = 0 }
+                if CACurrentMediaTime() < t0 + Double(n.ad) + dur {
+                    let g = CAAnimationGroup(); g.duration = dur; g.beginTime = t0 + Double(n.ad); g.fillMode = .backwards
+                    let tr = CAKeyframeAnimation(keyPath: "transform"); tr.values = ts; tr.duration = dur
+                    let o = CAKeyframeAnimation(keyPath: "opacity"); o.values = os; o.duration = dur
+                    g.animations = [tr, o]
+                    rl.add(g, forKey: "anim")
+                }
             } else if a == "pulse" {
                 let an = CAKeyframeAnimation(keyPath: "transform.scale")
                 an.values = [1, 1.04, 1, 0.96, 1]; an.keyTimes = [0, 0.25, 0.5, 0.75, 1]; an.duration = 2.2; an.repeatCount = .infinity
@@ -1321,7 +1372,7 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
     }
 
     @objc func show(_ call: CAPPluginCall) {
-        if UIAccessibility.isVoiceOverRunning { call.reject("screen reader"); return }
+        // VoiceOver reads the kit's own accessibility elements: a screen reader no longer sends a screen back to the page.
         guard let sid = call.getString("sid") else { call.reject("no sid"); return }
         let o = call.options as? [String: Any] ?? [:]
         let r = call.getBool("rtl") ?? false
