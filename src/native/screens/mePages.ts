@@ -27,6 +27,7 @@ import { PRAYERS, locatePrayer, prayerDay, prayerSettings } from '../../data/pra
 import { surahName, t, uiRef, type Key } from '../../i18n';
 import { myFigureCode } from '../../ui/actor';
 import { svgArt } from './base';
+import { chest as chestEl } from '../../ui/chest';
 
 const parse = (k: string) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
 let shownMonth = 0;
@@ -88,6 +89,7 @@ async function streakPage(tp: Taps, L: Look): Promise<Built> {
     row({ gap: 8, k: 'tiles', al: 'x' }, tile(L, String(s.days), mpt('mp.stCur'), 't1', undefined, flameK24, FIRE), tile(L, String(s.best), mpt('mp.stBest'), 't2', undefined, trophyK, '#ffe9a514'),
       tile(L, String(s.weeks), mpt('mp.stWeeks'), 't3', undefined, calK, L.accent), tile(L, String(freezes), mpt('mp.stFreezes'), 't4', undefined, snowK, ICE)),
     s.days > 0 ? row({ gap: 8, k: 'fire' }, img(flameK, 18), tx(left === 1 ? fe(s.litToday ? 'st.fire1' : 'st.fire0', { m: to }) : fe('st.fireN', { n: left, m: to }), 14, L.text, { wt: 800, grow: 1 })) : null,
+    await promiseCard(tp, L, s.days),
     card(L, { k: 'cal' },
       row({ gap: 8 }, iconBtn(prevK, step(1), mpt('mp.stPrev')), tx(title, 16, L.text, { wt: 900, grow: 1, ta: 'c' }), iconBtn(nextK, step(-1), mpt('mp.stNext'))),
       ...grid,
@@ -95,6 +97,32 @@ async function streakPage(tp: Taps, L: Look): Promise<Built> {
     // Streak care is Devoted's (2 freezes and 1 repair a month): shown here, locked and tagged for everyone else.
     await (async () => { const m = await import('./devotedTag'); const { dvt } = await import('../../i18n/devoted'); return m.devotedPerkRow(await m.devotedArt(), (f) => tp.on(f), dvt('dv.pStreak'), dvt('dv.pStreakSub'), L); })(),
     tx(mpt('mp.stHow'), 12, L.muted, { wt: 600 })) };
+}
+
+/** The 7-day promise (item 24): made here, its days counted, its chest opened; nothing to lose. */
+async function promiseCard(tp: Taps, L: Look, days: number): Promise<N> {
+  const [{ promiseNow, makePromise, openPromiseChest, PROMISE_GOALS, PROMISE_LIGHT }, { bigBtn }] = await Promise.all([import('../../data/streakPromise'), import('./dialogs')]);
+  const p = promiseNow();
+  const goal = p.state === 'none' || p.state === 'ended' ? 7 : p.goal;
+  const [chestK] = await Promise.all([drawn(`spchest:${p.state === 'ready' ? 'ready' : 'rest'}:${PROMISE_LIGHT[goal]}`, () => {
+    const e = chestEl(PROMISE_LIGHT[goal], p.state === 'ready' ? 'ready' : 'locked', '');
+    e.style.width = e.style.height = '56px';
+    return e;
+  }, 60, 60)]);
+  const next = PROMISE_GOALS[PROMISE_GOALS.indexOf(p.goal) + 1];
+  const go = (f: () => unknown) => tp.on(() => { haptic(); void Promise.resolve(f()).then(() => scr?.paint()); });
+  const head = p.state === 'on' || p.state === 'ready' ? fe('pm.title', { n: goal }) : fe('pm.offer');
+  const sub = p.state === 'ready' ? fe('pm.kept', { n: goal }) : p.state === 'on' ? fe('pm.day', { n: p.kept, m: goal }) : p.state === 'ended' ? fe('pm.ended') : fe('pm.offerSub');
+  return card(L, { k: 'promise', gap: 12 },
+    row({ gap: 12, al: 'c' },
+      colN({ w: 60, h: 60, anim: p.state === 'ready' ? 'wiggle' : undefined, k: `spc:${p.state}` }, img(chestK, 60)),
+      colN({ grow: 1, gap: 4 },
+        tx(head, 17, L.text, { wt: 900 }),
+        tx(sub, 13, L.muted, { wt: 700 }))),
+    p.state === 'on' ? bar(L, p.kept / goal, FIRE, 12) : null,
+    p.state === 'on' && next ? tx(fe('pm.next', { n: next }), 12, L.muted, { wt: 700 }) : null,
+    p.state === 'ready' ? bigBtn(L, fe('pm.open'), go(() => openPromiseChest(fe('pm.kept', { n: goal }), next ? fe('pm.next', { n: next }) : '', fe('pm.title', { n: goal }))))
+      : p.state !== 'on' ? bigBtn(L, fe(p.state === 'ended' ? 'pm.again' : 'pm.start'), go(() => makePromise()), { off: days < 0 }) : null);
 }
 
 async function levelPage(tp: Taps, L: Look): Promise<Built> {
@@ -226,6 +254,7 @@ async function statsPage(tp: Taps, L: Look): Promise<Built> {
       tx(last && all.some(([k]) => (last[k] as number) > 0) ? t('wk.sub') : t('me.honest', { time: timeLabel(pageSeconds()) }), 12, L.muted, { wt: 600 }),
       empty ? null : chip(L, fe('ws.share'), tp.on(() => { haptic(8); void import('../../ui/weekStory').then((m) => m.shareStory()); }))),
     goldenShelf(tp, L),
+    await import('./monthCard').then((m) => m.monthShelf(tp, L)).catch(() => null),
     tx(t('bd.badges'), 18, L.text, { wt: 900 }),
     ...famRows,
     famRows.length ? null : tx(fe('g3.toEarn', { n: states.length }), 14, L.muted, { wt: 600 })) };

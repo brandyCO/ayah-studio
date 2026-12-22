@@ -5,6 +5,7 @@ import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.RectF;
@@ -34,6 +35,8 @@ import java.util.Set;
  * The words are the page's own: each word's glyphs drawn large in the page's font when the phone laid the page out
  * (MushafPage, crisp at any size), else the word's piece of the page's picture, scaled. The Quran text is only drawn.
  * Every touch inside the area is this mode's (a tap: `reciteTap`); outside it (the Recite bar, the card) the kit's.
+ * Two fingers size the rows (owner 2026-12-17: "zoom in and out … not only automatic"): while they move the rows are
+ * only scaled round them; when they lift the rows are laid out once at the new size (kept for the next recitation).
  */
 final class MushafRecite {
     private final MushafView v;
@@ -49,6 +52,11 @@ final class MushafRecite {
     /** The paper behind the rows, sent with every look (0 = the reader's own): after Settings → Appearance in place the
      *  reader's colours came a few looks late, so the first rows of a light recitation sat on the dark paper (QA run 271). */
     int cBack = 0;
+    /** Tajweed slips (17 Dec, Marwan: the wrong LETTER itself in orange): key → its letter's band in the word, as
+     *  shares of the word's width from the right (Arabic runs right to left). Drawn over the word's own drawing, cached
+     *  mask or picture, clipped to that band: nothing else is redrawn. */
+    final Map<Integer, float[]> orange = new HashMap<>();
+    int cOrange = 0xffff9f43;
 
     // —— the words in rows
     private static final class RW {
@@ -57,9 +65,13 @@ final class MushafRecite {
         MushafPage.Word w; MushafPage.Face face; float f; // the page's layout when the phone laid it out
     }
     private final List<RW> words = new ArrayList<>();
+    /** A new surah's header between the rows (owner 22 Dec: the surah name was missing): the page's own frame, name and
+     *  Bismillah, traced once at their size here (origin: the header's top centre) and only moved when drawn. */
+    private static final class Head { int row; float top, h; Path frame, inner, outline, ink; int cLine, cOut, cFill, cInk; float lw, rr; RectF box = new RectF(), boxIn = new RectF(), boxOut = new RectF(); }
+    private final List<Head> heads = new ArrayList<>();
     private final Map<Integer, Integer> byKey = new HashMap<>();
     private final List<Float> rowTop = new ArrayList<>(); // content px (0 = the area's top)
-    private float K = 2.4f, rowH, step, madeK;
+    private float K = 2.4f, rowH, step, madeK, autoK = 2.4f, kMin = 1.3f, kMax = 3.2f, uf = -1; // uf: the reader's own size (× the size that fits)
     private String built = "";
     private int zoomPage; // the page the words fly from / home to
 
@@ -67,6 +79,7 @@ final class MushafRecite {
     private float zt; private long zT0; private float zFrom, zTo; private boolean zRun;
     private float scroll, scrollTo; private boolean scrollSet;
     private final RectF lr = new RectF(), lt = new RectF(); private boolean lensSet;
+    private final RectF plr = new RectF(), plt = new RectF(); private boolean pLensSet; private int pLensPage; // the lens on the page
     private long lastT, t0 = SystemClock.uptimeMillis();
     private static final StageEase OUT = new StageEase(0.22f, 0.8f, 0.24f, 1f);
 
@@ -83,8 +96,8 @@ final class MushafRecite {
     private final Map<Integer, PorterDuffColorFilter> tints = new HashMap<>();
 
     void off() {
-        on = false; big = false; zt = 0; zRun = false; lensSet = false; scrollSet = false;
-        words.clear(); byKey.clear(); rowTop.clear(); built = "";
+        on = false; big = false; zt = 0; zRun = false; lensSet = false; scrollSet = false; pLensSet = false;
+        words.clear(); byKey.clear(); rowTop.clear(); heads.clear(); built = "";
         masks.evictAll(); maskBox.clear();
     }
 
@@ -103,18 +116,21 @@ final class MushafRecite {
 
     /** The words of pages from..to (those whose pictures are here) in rows; again when a page's picture arrives. */
     void rebuild() {
-        StringBuilder sig = new StringBuilder().append(from).append('|').append(to).append('|').append(aw).append('|').append(v.dpr);
+        StringBuilder sig = new StringBuilder().append(from).append('|').append(to).append('|').append(aw).append('|').append(v.dpr).append('|').append(zoom());
         for (int p = from; p <= to; p++) { MushafView.Pic pic = v.pics.get(p); sig.append(pic == null ? "-" : pic.sig + (pic.L != null ? "L" : "")).append(','); }
         if (sig.toString().equals(built)) return;
         built = sig.toString();
-        words.clear(); byKey.clear(); rowTop.clear();
+        words.clear(); byKey.clear(); rowTop.clear(); heads.clear();
         MushafView.Pic first = v.pics.get(from);
         if (first == null || first.words.length < 9 || aw <= 0) return;
-        float dpr = v.dpr, sumW = 0, lineH = 0; int n = 0;
-        for (int i = 0; i + 8 < first.words.length; i += 9) { sumW += first.words[i + 5]; lineH = Math.max(lineH, first.words[i + 8]); n++; }
+        float dpr = v.dpr, sumW = 0, lineH = 0, maxW = 1; int n = 0;
+        for (int i = 0; i + 8 < first.words.length; i += 9) { sumW += first.words[i + 5]; lineH = Math.max(lineH, first.words[i + 8]); maxW = Math.max(maxW, first.words[i + 5]); n++; }
         float avgW = sumW / Math.max(1, n), gapCss = 0.3f * lineH * 0.55f;
         float avail = aw / dpr - 2 * 22;
-        K = Math.max(1.6f, Math.min(3.2f, avail / (3.5f * avgW + 2.5f * gapCss)));
+        autoK = Math.max(1.6f, Math.min(3.2f, avail / (3.5f * avgW + 2.5f * gapCss)));
+        // the reader's own size, between a small row and the widest word filling one
+        kMin = Math.min(autoK, 1.3f); kMax = Math.max(autoK, Math.min(5.5f, avail / maxW));
+        K = Math.max(kMin, Math.min(kMax, autoK * zoom()));
         if (K != madeK) { masks.evictAll(); maskBox.clear(); madeK = K; }
         rowH = lineH * K * dpr; step = rowH * 0.86f;
         float M = 22 * dpr, gap = gapCss * K * dpr, right = aw - M;
@@ -133,11 +149,18 @@ final class MushafRecite {
                 if (pic.L != null && i / 9 < pic.L.words.size()) { w.w = pic.L.words.get(i / 9); w.face = pic.face; w.f = pic.L.f; }
                 w.tw = w.sw * K * dpr;
                 boolean newSurah = lastS >= 0 && s != lastS;
+                Head head = s != lastS && a == 1 && q == 1 ? head(pic, s, aw - 2 * M) : null;
                 if (words.size() > rowStart && (x - w.tw < M || newSurah)) {
                     centre(rowStart, words.size(), x + gap, M);
                     row++; rowStart = words.size(); x = right;
-                    top += step + (newSurah ? step * 0.5f : 0);
+                    top += step + (newSurah && head == null ? step * 0.5f : 0);
                     rowTop.add(top);
+                }
+                if (head != null) { // the header takes the place of the row, which moves down under it
+                    head.row = row; head.top = top + (words.isEmpty() ? 0 : step * 0.35f);
+                    top = head.top + head.h + step * 0.3f;
+                    rowTop.set(row, top);
+                    heads.add(head);
                 }
                 lastS = s;
                 w.row = row; w.tx = x - w.tw; x -= w.tw + gap;
@@ -147,6 +170,62 @@ final class MushafRecite {
         }
         if (words.size() > rowStart) centre(rowStart, words.size(), x + gap, M);
     }
+    /** The header of surah `s` from its page's layout (frame + name, and its Bismillah when the page has one), scaled to
+     *  fit `width`; null when the page was not laid out by the phone (its picture came from the page). */
+    private Head head(MushafView.Pic pic, int s, float width) {
+        if (pic.L == null || pic.ink == null) return null;
+        MushafPage.Frame fr = null; MushafPage.Bas bs = null;
+        for (MushafPage.Frame f : pic.L.frames) if (f.s == s) { fr = f; break; }
+        for (MushafPage.Bas b : pic.L.bas) if (b.s == s) { bs = b; break; }
+        if (fr == null) return null;
+        float d = v.dpr, k = Math.min(1.5f * d, width / Math.max(1, fr.w)); // CSS px → view px
+        Head h = new Head();
+        float fw = fr.w * k, fh = fr.h * k, e = 3 * d;
+        h.lw = d; h.rr = fr.r * k;
+        h.box.set(-fw / 2, 0, fw / 2, fh);
+        h.boxOut.set(-fw / 2 - e, -e, fw / 2 + e, fh + e);
+        h.boxIn.set(-fw / 2 + 0.75f * d, 0.75f * d, fw / 2 - 0.75f * d, fh - 0.75f * d);
+        h.cLine = pic.ink.frameLine; h.cOut = pic.ink.frameOutline; h.cFill = pic.ink.frameFill; h.cInk = pic.ink.ink;
+        h.ink = new Path();
+        Path one = new Path();
+        MushafPage.Shape nm = MushafPage.name(v.getContext(), s);
+        if (nm != null) {
+            float nk = fr.namePx / nm.upm * k;
+            MushafPage.trace(one, nm.d, -nm.adv * nk / 2, (fr.nameBase - fr.y) * k, nk, -nk);
+            h.ink.addPath(one);
+        }
+        h.h = fh;
+        if (bs != null) {
+            try {
+                MushafPage.Shape b = MushafPage.basmala(v.getContext());
+                float bw = bs.w * k, bh = bs.h * k, top = fh + Math.max(6 * d, (bs.y - fr.y - fr.h) * k);
+                MushafPage.trace(one, b.d, -bw / 2, top, bw / b.w, bh / b.h);
+                h.ink.addPath(one);
+                h.h = top + bh;
+            } catch (Exception ignored) { /* the name alone */ }
+        }
+        return h;
+    }
+    private void drawHead(Canvas c, Head h, float x, float y, float a) {
+        c.save(); c.translate(x, y);
+        Paint.Style was = fill.getStyle();
+        fill.setStyle(Paint.Style.STROKE); fill.setStrokeWidth(h.lw);
+        fill.setColor(h.cOut); fill.setAlpha(Math.round(Color.a(h.cOut) * a));
+        float re = Math.min(h.rr + 3 * v.dpr, h.boxOut.height() / 2);
+        c.drawRoundRect(h.boxOut, re, re, fill);
+        fill.setStyle(Paint.Style.FILL);
+        fill.setColor(h.cFill); fill.setAlpha(Math.round(Color.a(h.cFill) * a));
+        c.drawRoundRect(h.box, h.rr, h.rr, fill);
+        fill.setStyle(Paint.Style.STROKE); fill.setStrokeWidth(1.5f * h.lw);
+        fill.setColor(h.cLine); fill.setAlpha(Math.round(Color.a(h.cLine) * a));
+        c.drawRoundRect(h.boxIn, h.rr, h.rr, fill);
+        fill.setStyle(Paint.Style.FILL);
+        fill.setColor(h.cInk); fill.setAlpha(Math.round(Color.a(h.cInk) * a));
+        c.drawPath(h.ink, fill);
+        fill.setStyle(was);
+        c.restore();
+    }
+
     /** A row's words moved to the middle (they were set from the right edge). */
     private void centre(int a, int b, float left, float M) {
         float shift = (left - M) / 2;
@@ -155,23 +234,70 @@ final class MushafRecite {
 
     // ---------- touches
 
-    private int pointer = -1; private float dx0, dy0; private long dT;
+    private int pointer = -1, pointer2 = -1; private float dx0, dy0; private long dT;
+    private boolean pinching, pinched; private float span0, pfx, pfy, pg = 1; // pg: the rows' scale while two fingers move
     int peek(MotionEvent e, float x, float y) {
         int act = e.getActionMasked();
         boolean in = x >= ax && x < ax + aw && y >= ay && y < ay + ah;
         if (act == MotionEvent.ACTION_DOWN) {
             if (!in) { pointer = -1; return MushafView.PASS; }
             pointer = e.getPointerId(0); dx0 = x; dy0 = y; dT = e.getEventTime();
+            pinching = pinched = false; pg = 1;
             return MushafView.TAKE;
         }
         if (pointer < 0) return MushafView.PASS;
-        if (act == MotionEvent.ACTION_UP) {
-            pointer = -1;
-            if (Math.hypot(x - dx0, y - dy0) < 12 * v.dpr && e.getEventTime() - dT < 500 && v.out != null) v.out.reciteTap(hit(x, y));
+        float ox = x - e.getX(0), oy = y - e.getY(0); // window px → this view's (x, y are the first pointer's)
+        if (act == MotionEvent.ACTION_POINTER_DOWN) {
+            int i1 = e.findPointerIndex(pointer), i2 = e.getActionIndex();
+            if (!pinching && zt > 0.5f && !words.isEmpty() && i1 >= 0 && i2 != i1) {
+                pointer2 = e.getPointerId(i2);
+                float x1 = e.getX(i1) + ox, y1 = e.getY(i1) + oy, x2 = e.getX(i2) + ox, y2 = e.getY(i2) + oy;
+                span0 = Math.max(1, (float) Math.hypot(x2 - x1, y2 - y1));
+                pfx = (x1 + x2) / 2; pfy = (y1 + y2) / 2; pg = 1;
+                pinching = pinched = true;
+            }
             return MushafView.TAKE;
         }
-        if (act == MotionEvent.ACTION_CANCEL) pointer = -1;
+        if (act == MotionEvent.ACTION_MOVE) {
+            int i1 = pinching ? e.findPointerIndex(pointer) : -1, i2 = pinching ? e.findPointerIndex(pointer2) : -1;
+            if (i1 >= 0 && i2 >= 0) {
+                float g = (float) Math.hypot(e.getX(i2) - e.getX(i1), e.getY(i2) - e.getY(i1)) / span0, lo = kMin / K, hi = kMax / K;
+                pg = g < lo ? lo * (float) Math.pow(g / lo, 0.3) : g > hi ? hi * (float) Math.pow(g / hi, 0.3) : g; // gives way past the limits
+                v.postInvalidateOnAnimation();
+            }
+            return MushafView.TAKE;
+        }
+        if (act == MotionEvent.ACTION_POINTER_UP) {
+            int id = e.getPointerId(e.getActionIndex());
+            if (pinching && (id == pointer || id == pointer2)) { sized(); if (id == pointer) pointer = pointer2; pointer2 = -1; }
+            return MushafView.TAKE;
+        }
+        if (act == MotionEvent.ACTION_UP) {
+            if (pinching) sized();
+            pointer = -1;
+            if (!pinched && Math.hypot(x - dx0, y - dy0) < 12 * v.dpr && e.getEventTime() - dT < 500 && v.out != null) v.out.reciteTap(hit(x, y));
+            return MushafView.TAKE;
+        }
+        if (act == MotionEvent.ACTION_CANCEL) { if (pinching) sized(); pointer = -1; }
         return MushafView.TAKE;
+    }
+
+    private float zoom() {
+        if (uf < 0) { try { uf = v.getContext().getSharedPreferences("mushaf", 0).getFloat("reciteZoom", 1f); } catch (Throwable e) { uf = 1; } }
+        return uf;
+    }
+    /** The fingers lifted: the rows laid out once at the new size, kept for the next recitation. */
+    private void sized() {
+        pinching = false;
+        float k = Math.max(kMin, Math.min(kMax, K * pg));
+        pg = 1;
+        if (Math.abs(k - K) > 0.01f) {
+            uf = k / autoK;
+            try { v.getContext().getSharedPreferences("mushaf", 0).edit().putFloat("reciteZoom", uf).apply(); } catch (Throwable ignored) { /* this visit only */ }
+            rebuild();
+            scrollSet = false; lensSet = false; // the row being read straight back at its place
+        }
+        v.postInvalidateOnAnimation();
     }
     /** The word under a finger (0: none). */
     private int hit(float x, float y) {
@@ -235,9 +361,11 @@ final class MushafRecite {
         float pa = big || zRun ? (1 - zt) * (1 - zt) : 1;
         if (pa > 0.01f) {
             v.sheetAlpha(c, zp, Math.round(pa * 255));
-            if (zt < 0.02f) pageColours(c, zp);
+            if (zt < 0.02f) { pageHide(c, zp); pageColours(c, zp); if (pageLens(c, zp, dt)) more = true; }
         }
+        boolean pz = pinching && pg != 1;
         if (zt > 0.01f) {
+            if (pz) { c.save(); c.scale(pg, pg, pfx, pfy); } // only scaled while the fingers move: laid out again when they lift
             // the lens
             if (li >= 0) {
                 float rr = Math.min(lr.height() / 2, 22 * v.dpr);
@@ -248,12 +376,20 @@ final class MushafRecite {
                 c.drawRoundRect(lr, rr, rr, fill);
             }
             long budget = SystemClock.uptimeMillis() + 4; // masks made this frame (nearest the lens first)
-            int lo = Math.max(0, lensRow - 4), hi = lensRow + 6;
+            int lo = Math.max(0, lensRow - (pz ? 10 : 4)), hi = lensRow + (pz ? 14 : 6);
+            for (Head h : heads) {
+                if (h.row < lo || h.row > hi + 1) continue;
+                float hy = ay + h.top - scroll;
+                if (!pz && (hy + h.h < v.vy || hy > v.vy + v.vh)) continue;
+                int d = h.row - lensRow;
+                float rowA = d <= 0 ? (d >= -1 ? 0.75f : d == -2 ? 0.45f : 0.25f) : (d == 1 ? 0.75f : d == 2 ? 0.5f : 0.3f);
+                drawHead(c, h, ax + aw / 2, hy, rowA * zt);
+            }
             for (RW w : words) {
                 boolean flying = zt < 0.999f && w.page == zp;
                 if (!flying && (w.row < lo || w.row > hi)) continue;
                 float ty = rowY(w.row);
-                if (!flying && (ty + rowH < v.vy || ty > v.vy + v.vh)) continue;
+                if (!flying && !pz && (ty + rowH < v.vy || ty > v.vy + v.vh)) continue;
                 int d = w.row - lensRow;
                 float rowA = d == 0 ? 1 : d < 0 ? (d == -1 ? 0.55f : d == -2 ? 0.35f : 0.2f) : (d == 1 ? 0.75f : d == 2 ? 0.5f : 0.3f);
                 float a = flying ? rowA * Math.min(1, 0.35f + zt) + (1 - zt) * (1 - rowA) : rowA * zt;
@@ -267,9 +403,13 @@ final class MushafRecite {
                 int col = colourOf(w, d);
                 boolean hidden = hide && !said.contains(w.key) && !bad.contains(w.key) && !ayahMark(w);
                 drawWord(c, w, col, a, hidden, l, t, ww, hh, SystemClock.uptimeMillis() < budget);
+                float[] ob = hidden ? null : orange.get(w.key);
+                if (ob != null) { c.save(); c.clipRect(l + ww * (1 - ob[1]), t, l + ww * (1 - ob[0]), t + hh); drawWord(c, w, cOrange, a, false, l, t, ww, hh, false); c.restore(); }
                 if (dots.contains(w.key) && !flying) dot(c, l + ww / 2, t + hh * 0.1f, a, now);
             }
-            if (zt < 1) more = true;
+            if (pz) c.restore();
+            if (zt < 1 || unmade) more = true;
+            unmade = false;
         }
         c.restore();
         glow(c, now);
@@ -292,10 +432,12 @@ final class MushafRecite {
         return cInk;
     }
 
+    private boolean unmade; // a word still waits for its mask: another frame
     private void drawWord(Canvas c, RW w, int col, float a, boolean hidden, float l, float t, float ww, float hh, boolean make) {
         int mk = w.key * 2 + (hidden ? 1 : 0);
         Bitmap m = masks.get(mk);
         if (m == null && w.w != null && make) m = makeMask(w, hidden, mk);
+        if (m == null && w.w != null && !make) unmade = true; // over this frame's budget: made in the next
         if (m != null && !m.isRecycled()) {
             float[] box = maskBox.get(mk);
             float s = ww / w.tw; // the mask was made at row size
@@ -358,19 +500,75 @@ final class MushafRecite {
     /** Back on the page: said words blue, mistakes red, on the page itself. */
     private void pageColours(Canvas c, int page) {
         MushafView.Pic p = v.pics.get(page);
-        if (p == null || p.bm == null || p.bm.isRecycled() || (said.isEmpty() && bad.isEmpty())) return;
+        if (p == null || p.bm == null || p.bm.isRecycled() || (said.isEmpty() && bad.isEmpty() && orange.isEmpty())) return;
         float sc = p.bm.getWidth() / Math.max(1f, p.w), d = v.dpr;
         float[] wd = p.words;
         for (int i = 0; i + 8 < wd.length; i += 9) {
             int key = (int) wd[i] * 1_000_000 + (int) wd[i + 1] * 1000 + (int) wd[i + 2];
             int col = bad.contains(key) ? cBad : said.contains(key) ? cSaid : 0;
-            if (col == 0) continue;
+            float[] ob = orange.get(key);
+            if (col == 0 && ob == null) continue;
             src.set(Math.round(wd[i + 3] * sc), Math.round(wd[i + 7] * sc), Math.round((wd[i + 3] + wd[i + 5]) * sc), Math.round((wd[i + 7] + wd[i + 8]) * sc));
             r.set(v.vx + wd[i + 3] * d, v.vy + wd[i + 7] * d, v.vx + (wd[i + 3] + wd[i + 5]) * d, v.vy + (wd[i + 7] + wd[i + 8]) * d);
-            region.setColorFilter(tint(col)); region.setAlpha(255);
-            c.drawBitmap(p.bm, src, r, region);
+            if (col != 0) { region.setColorFilter(tint(col)); region.setAlpha(255); c.drawBitmap(p.bm, src, r, region); }
+            if (ob != null) { // the slipped letter alone, in orange
+                float ww = r.width();
+                c.save(); c.clipRect(r.left + ww * (1 - ob[1]), r.top, r.left + ww * (1 - ob[0]), r.bottom);
+                region.setColorFilter(tint(cOrange)); region.setAlpha(255); c.drawBitmap(p.bm, src, r, region); c.restore();
+            }
             if (dots.contains(key)) dot(c, (r.left + r.right) / 2, r.top + r.height() * 0.12f, 1, SystemClock.uptimeMillis());
         }
+    }
+
+    /** Hide the text on the page: each word not said yet is covered by the paper, a faint line keeps its place; the ayah
+     *  numbers stay (a word whose next word on the page, or the next page's first, is in another ayah). */
+    private void pageHide(Canvas c, int page) {
+        if (!hide) return;
+        MushafView.Pic p = v.pics.get(page);
+        if (p == null) return;
+        float[] wd = p.words, nx = null;
+        MushafView.Pic np = v.pics.get(page + 1);
+        if (np != null && np.words.length >= 9) nx = np.words;
+        float d = v.dpr;
+        int paper = cBack != 0 ? cBack : v.cBack;
+        for (int i = 0; i + 8 < wd.length; i += 9) {
+            int key = (int) wd[i] * 1_000_000 + (int) wd[i + 1] * 1000 + (int) wd[i + 2];
+            if (said.contains(key) || bad.contains(key)) continue;
+            boolean mark;
+            if (i + 17 < wd.length) mark = wd[i + 9] != wd[i] || wd[i + 10] != wd[i + 1];
+            else if (nx != null) mark = nx[0] != wd[i] || nx[1] != wd[i + 1];
+            else continue; // the page's last word with the next page not here: left as it is
+            if (mark) continue;
+            r.set(v.vx + wd[i + 3] * d - d, v.vy + wd[i + 4] * d - d, v.vx + (wd[i + 3] + wd[i + 5]) * d + d, v.vy + (wd[i + 4] + wd[i + 6]) * d + d);
+            fill.setColor(paper); fill.setAlpha(255);
+            c.drawRect(r, fill);
+            float lh = 2 * d, ly = v.vy + (wd[i + 7] + wd[i + 8] * 0.72f) * d, inset = r.width() * 0.12f;
+            fill.setColor(cInk); fill.setAlpha(28);
+            r.set(r.left + inset, ly - lh / 2, r.right - inset, ly + lh / 2);
+            c.drawRoundRect(r, lh / 2, lh / 2, fill);
+        }
+    }
+
+    /** The lens on the page: a soft light round the word being recited, gliding to the next. True while it moves. */
+    private boolean pageLens(Canvas c, int page, float dt) {
+        MushafView.Pic p = v.pics.get(page);
+        if (lens == 0 || p == null) return false;
+        float[] wd = p.words; int at = -1;
+        for (int i = 0; i + 8 < wd.length; i += 9) if ((int) wd[i] * 1_000_000 + (int) wd[i + 1] * 1000 + (int) wd[i + 2] == lens) { at = i; break; }
+        if (at < 0) return false;
+        float d = v.dpr, pad = 4 * d;
+        plt.set(v.vx + wd[at + 3] * d - pad, v.vy + wd[at + 7] * d + wd[at + 8] * d * 0.06f, v.vx + (wd[at + 3] + wd[at + 5]) * d + pad, v.vy + (wd[at + 7] + wd[at + 8] * 0.94f) * d);
+        boolean moving = false;
+        if (!pLensSet || v.reduce || pLensPage != page) { plr.set(plt); pLensSet = true; pLensPage = page; }
+        else {
+            float k = 1 - (float) Math.exp(-dt / 50f);
+            plr.left += (plt.left - plr.left) * k; plr.right += (plt.right - plr.right) * k; plr.top += (plt.top - plr.top) * k; plr.bottom += (plt.bottom - plr.bottom) * k;
+            if (Math.abs(plt.left - plr.left) + Math.abs(plt.top - plr.top) + Math.abs(plt.right - plr.right) > 0.5f) moving = true; else plr.set(plt);
+        }
+        float rr = Math.min(plr.height() / 2, 14 * d);
+        fill.setColor(cLens); fill.setAlpha(Color.a(cLens));
+        c.drawRoundRect(plr, rr, rr, fill);
+        return moving;
     }
 
     /** A small red dot over a word with a mistake, pulsing. */

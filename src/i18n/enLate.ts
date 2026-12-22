@@ -1010,6 +1010,14 @@ const late = {
   'nudge.riskTitle': "Your flame is waiting",
   'nudge.riskTitleN': "Your {n}-day flame is waiting",
   'nudge.riskBody': "One page, a few minutes of listening or your dhikr keeps it lit.",
+  'rb.s1t': 'A few minutes with the Quran',
+  'rb.s1b': 'Read one page and your flame stays lit.',
+  'rb.s2t': 'Keep today lit',
+  'rb.s2b': 'Listen to a short surah and today counts.',
+  'rb.s3t': 'Your day is still open',
+  'rb.s3b': 'A page before you sleep keeps your streak going.',
+  'rb.s4t': 'Come back for one page',
+  'rb.s4b': 'Just one page keeps your flame burning.',
   'nudge.open': "Open",
   'nudge.askTitle': "A note when you finish a goal?",
   'nudge.askBody': "We can tell you when a goal is done while you listen, and remind you in the evening if your flame is not lit yet. At most two a day; change it any time in Settings.",
@@ -1038,6 +1046,22 @@ const late = {
   'notif.channel': 'Notes and reminders',
   'pl.playFailed': 'Could not play the recitation',
   'pl.needsNet': 'Listening needs an internet connection',
+
+  // boost hours (data/prayerClock.ts): XP counts double for an hour after Fajr and after Maghrib
+  'boost.on': '2× XP · {prayer} · {left}',
+  'boost.next': 'Next 2× XP: after {prayer} · {time}',
+  'boost.chip': '2× XP',
+  'boost.tag': '{prayer} boost',
+  'boost.nextLine': 'Next boost: 2× XP for an hour after {prayer}, from {time}',
+  // Hijri month badges (data/monthBadge.ts)
+  'hm.kicker': 'Monthly challenge',
+  'hm.badge': '{month} badge',
+  'hm.line': 'Meet {n} goals in {month}',
+  'hm.left': '{n, plural, one {# day left} other {# days left}}',
+  'hm.won': 'You won the {month} badge!',
+  'hm.wonSub': '{n} goals met this month',
+  'hm.months': 'Hijri month badges',
+  'hm.monthsSub': 'Meet your goals through a Hijri month to win its badge.',
 };
 
 export default late;

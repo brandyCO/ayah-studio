@@ -9,6 +9,7 @@ import { cssBox } from './tokens';
 import { dir } from '../i18n';
 import '../i18n/late'; // the English strings outside the first page
 import { errMsg } from '../i18n';
+import { t } from '../i18n';
 
 const show = (s: Surface) => ui().show({ ...s, dpr: dpr(), rtl: dir() === 'rtl' });
 
@@ -77,7 +78,7 @@ export function nativeSheet(build: (t: Taps, L: Look, close: () => void) => N | 
     const L = look();
     // backdrop: shown off screen, made clear, put in place, then faded in (a show is always opaque at once)
     await show({ sid: scrimId, x: innerWidth * 2, y: 0, w: innerWidth, h: H, z: 40, bg: '#00000000',
-      body: colN({ h: H, bg: o.light ? '#26000000' : L.dark ? '#99000000' : '#66000000', tap: shut, label: 'Close' }) });
+      body: colN({ h: H, bg: o.light ? '#26000000' : L.dark ? '#99000000' : '#66000000', tap: shut, label: t('common.close') }) });
     await ui().move({ sid: scrimId, op: 0, ms: 0 }).catch(() => {});
     await ui().move({ sid: scrimId, x: 0, ms: 0 }).catch(() => {});
     if (closed) return;

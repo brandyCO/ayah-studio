@@ -7,6 +7,7 @@
 // The page plays only the sounds, the character's feelings and the sparks (Stage) on the scene's events.
 import { drop, holdPage, momentLight, popIn, spring, squash, uncover } from '../../ui/juice';
 import { chestArt, chestTier } from '../../ui/chest';
+import { chestGeo, type Pose } from '../../ui/chestKinds';
 import { freezeArt } from '../../ui/flat';
 import type { Loot } from '../../ui/celebrate';
 import { sfx } from '../../ui/sfx';
@@ -17,6 +18,7 @@ import { picture } from '../domPicture';
 import { Scene, alpha, argb, drawCanvas, play, ready, svgCanvas as svgPicture, want, type MomentEvent, type Played } from '../moment';
 import * as stage from '../stage';
 import { stageActor } from '../stageActor';
+import { charState } from '../../ui/charStates';
 import { myFigureCode } from '../../ui/actor';
 import { figureSvg, parse } from '../../ui/figure';
 import { nFlare } from './flare';
@@ -31,12 +33,20 @@ type R = { x: number; y: number; w: number; h: number };
 export interface ChestMoment {
   tier: number; up: number; epic: number; least: number; most: number; need: number; almostAt: number; upAt: number[];
   roll: boolean; light: number; loot: Loot[]; from: R | null;
+  /** The tier ladder's names (Common, Rare, Epic, Legendary: doc item 22) when its first 4 taps are tries, else null. */
+  ladder?: [string, string, string, string] | null;
   words: { kicker: string; title: string; sub: string; ok: string; combo: string; hints: [string, string, string, string]; freeze: string; lightWord: string; rare: string };
   /** Called as it closes, with where the Light's card sat (the Light flies home from there). */
   onClose(lightCard: R | null): void;
 }
 
-const CRACKS = ['M27 40l3 5.5-2.2 4.5 3.6 5.5 -1.6 4', 'M53 38.5l-2.4 6.5 3 3.6-2.2 6.4', 'M15 29l5.5 2.6 3.6-2.2', 'M64 45l-4.8 3 2 4.6-3.8 4', 'M41 15.5l-1.4 4.6 2.8 2.8-1.8 3.6', 'M33 60l3.4-3.2 3.6 2.6 3.2-3.4'];
+/** A pose (chestKinds.ts) at a fraction `f` of the way from rest, as a layer's keyframe in the art's own box. */
+/** Every build has six cracks (chestGeo). */
+const NCRACKS = 6;
+const REST = { translate: '0px 0px', rotate: '0deg', scale: '1 1' };
+function at(q: Pose, f: number, AW: number, AH: number) {
+  return { translate: `${(q.t[0] * f * AW).toFixed(2)}px ${(q.t[1] * f * AH).toFixed(2)}px`, rotate: `${(q.r * f).toFixed(2)}deg`, scale: `${(1 + (q.s[0] - 1) * f).toFixed(3)} ${(1 + (q.s[1] - 1) * f).toFixed(3)}` };
+}
 
 /** The box [x0, y0, x1, y1] of a path of M / L / H / V moves (absolute or relative), grown by `pad`. */
 function pathBox(d: string, pad: number): number[] {
@@ -77,7 +87,7 @@ function plan(c: ChestMoment): Tap[] {
     if (almost) { almostDone = true; force = Math.min(force, c.need * 0.9); p = force / c.need; }
     const done = p >= 1;
     const a = (5 + c.tier) * (0.6 + 0.6 * p) * (0.85 + Math.random() * 0.3);
-    out.push({ p, almost, done, up: upAt.has(taps), side: Math.random() < 0.5 ? -1 : 1, a, lit: done ? CRACKS.length : Math.min(CRACKS.length - 1, Math.ceil(p * CRACKS.length)) });
+    out.push({ p, almost, done, up: upAt.has(taps), side: Math.random() < 0.5 ? -1 : 1, a, lit: done ? NCRACKS : Math.min(NCRACKS - 1, Math.ceil(p * NCRACKS)) });
     if (done) break;
   }
   return out;
@@ -100,6 +110,8 @@ function artPics(tier: number, AW: number, AH: number, SC: number, core: string)
   // the four the scene waits for first
   const ap = (name: string, svg: string, pri = 0, sc = SC) => (svg ? want(`${key}|${name}`, () => svgPicture(svg, AW, AH, sc), { pri }) : 0);
   // the aura is a soft glow: half the phone's scale is plenty (it was the heaviest chest picture to hand over)
+  const geo = chestGeo(tier);
+  const pPcs = [...art.querySelectorAll(':scope > .ck-pc > svg')].map((x, i) => ap(`pc${i}`, x.outerHTML.replace(/<svg([^>]*)>/, `<svg$1>${defs}`), 2));
   const [pShadow, pBox, pLid, pLock, pMouth, pHeap, pIn, pAura] = [
     ap('shadow', shadowSvg, 2), ap('box', boxSvg, 2), ap('lid', layerSvg('.ck-lid'), 2), ap('lock', layerSvg('.ck-lock'), 2),
     ap('mouth', layerSvg('.ck-mouth')), ap('heap', layerSvg('.ck-heap')), ap('in', layerSvg('.ck-in')), ap('aura', layerSvg('.ck-aura'), 0, Math.min(SC, 1.5)),
@@ -116,9 +128,9 @@ function artPics(tier: number, AW: number, AH: number, SC: number, core: string)
     }));
     return { i, r };
   };
-  const pCracks = CRACKS.map((d, i) => line(d, 1.3, `crack${i}c`));
-  const pSeam = line('M10 38.2H70', 2, 'seamc');
-  return { pShadow, pBox, pLid, pLock, pMouth, pHeap, pIn, pAura, pCracks, pSeam };
+  const pCracks = geo.cracks.map((d, i) => line(d, 1.3, `crack${i}c`));
+  const pSeam = line(geo.seam, 2, 'seamc');
+  return { pShadow, pBox, pLid, pLock, pMouth, pHeap, pIn, pAura, pCracks, pSeam, pPcs, geo };
 }
 
 /** Makes a chest's pictures ahead (Me shows a ready chest): its tap then starts the moment at once (owner 2026-12-07:
@@ -244,7 +256,8 @@ async function run(c: ChestMoment): Promise<boolean> {
   const stillI = sa && code ? pic(`chest|still|${code}|${Math.round(aw * SC)}`, () => { const v = stillSvg(code); return v ? svgPicture(v, aw, ah, SC) : null; }, { pri: 1 }) : 0;
 
   // ---- the chest's pictures, one per layer (chest.ts's own SVG strings; cached per tier, size and look)
-  const { pShadow, pBox, pLid, pLock, pMouth, pHeap, pIn, pAura, pCracks, pSeam } = artPics(tier, AW, AH, SC, core);
+  const { pShadow, pBox, pLid, pLock, pMouth, pHeap, pIn, pAura, pCracks, pSeam, pPcs, geo } = artPics(tier, AW, AH, SC, core);
+  const lidPose = geo.lid, pcPose = geo.pieces;
   const GL = 0.075 * AW;
   const pGlint = want(`glint|${Math.round(GL * SC)}`, () => svgPicture('<svg viewBox="-3 -3 6 6"><path fill="#fff" d="M0 -3L.8 -.8L3 0L.8 .8L0 3L-.8 .8L-3 0L-.8 -.8Z"/></svg>', GL, GL, SC));
   const coinW = BW * 0.1, coinH = coinW * 1.1;
@@ -259,7 +272,7 @@ async function run(c: ChestMoment): Promise<boolean> {
     mk.addColorStop(0, 'rgba(0,0,0,0)'); mk.addColorStop(0.34, '#000'); mk.addColorStop(0.66, '#000'); mk.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = mk; g.fillRect(0, 0, BMW, BMH);
   }));
-  pics.push(pShadow, pBox, pLid, pLock, pMouth, pHeap, pIn, pAura, ...pCracks.map((p) => p.i), pSeam.i, pGlint, pCoin, pBeam);
+  pics.push(pShadow, pBox, pLid, pLock, pMouth, pHeap, pIn, pAura, ...pPcs, ...pCracks.map((p) => p.i), pSeam.i, pGlint, pCoin, pBeam);
   // The upgrade badge ×2 ×3 ×4 (celebrate.css .cel-up: a disc 30 % of the chest, white rim, its own colours).
   const ups = c.up > 1 ? [2, 3, 4].filter((k) => k <= c.up) : [];
   const UB = SW * 0.3, UG = 26;
@@ -277,6 +290,26 @@ async function run(c: ChestMoment): Promise<boolean> {
     if (k < 4) { g.fillStyle = mix(u2, '#000000', 0.3); g.fillText(`×${k}`, cx, cy + 3); }
     g.fillStyle = k === 4 ? '#5a2400' : '#ffffff'; g.fillText(`×${k}`, cx, cy + 1);
   }));
+
+  // The tier ladder (doc item 22): a pill with the chest's tier over the hint, and 4 pips for its tries. Common is grey,
+  // then the upgrade colours (UPC); each try fills its pip, a try that lifts it swaps the pill with a pop.
+  const LAD: [string, string][] = [['#c9d0d8', '#6f7a87'], UPC[2], UPC[3], UPC[4]];
+  const lad = c.ladder ? c.ladder.map((w, i) => {
+    const t = text(w.toUpperCase(), `900 13px ${FONT}`, i === 3 ? '#5a2400' : '#ffffff', 220, 0.1, rtl);
+    const pw = t.w + 28, ph = t.h + 10;
+    return { pw, ph, i: pic(`chest|lad|${i}|${t.key}|${SC}`, async () => {
+      const tt = await t.draw(SC);
+      return drawCanvas(pw + 24, ph + 24, SC, (g) => {
+        const [u1, u2] = LAD[i];
+        g.shadowColor = u1; g.shadowBlur = i ? 16 * SC : 0;
+        round(g, 12, 15, pw, ph, ph / 2); g.fillStyle = mix(u2, '#000000', 0.3); g.fill();
+        g.shadowBlur = 0;
+        round(g, 12, 12, pw, ph, ph / 2);
+        const gr = g.createLinearGradient(0, 12, 0, 12 + ph); gr.addColorStop(0, u1); gr.addColorStop(1, u2); g.fillStyle = gr; g.fill();
+        g.drawImage(tt, 12 + (pw - t.w) / 2, 12 + (ph - t.h) / 2, t.w, t.h);
+      });
+    }, { pri: 1 }) };
+  }) : [];
 
   // ---- the scene
   const s = new Scene(W, H);
@@ -321,17 +354,38 @@ async function run(c: ChestMoment): Promise<boolean> {
   const jolt = s.layer({ k: 1, c: '#00000000', x: 0, y: 0, w: BW, h: BW, oy: 0.88, p: nudge });
   const artL = s.layer({ k: 1, c: '#00000000', x: 0, y: artY, w: AW, h: AH, p: jolt });
   const L = (p: number, o: Partial<{ op: number; ox: number; oy: number }> = {}) => (p ? s.layer({ i: p, x: 0, y: 0, w: AW, h: AH, p: artL, ...o }) : -1);
-  const aura = L(pAura, { op: 0, oy: 0.5263 });
+  const aura = L(pAura, { op: 0, ox: geo.aura[0] / 80, oy: geo.aura[1] / 76 });
   L(pShadow);
-  const mouth = L(pMouth, { op: 0, oy: 0.5025 });
+  const mouth = L(pMouth, { op: 0, ox: geo.mouth[0] / 80, oy: geo.mouth[1] / 76 });
   L(pBox);
   const heap = L(pHeap, { op: 0 });
-  const lid = L(pLid, { oy: 0.5025 });
-  const inside = pIn ? s.layer({ i: pIn, x: 0, y: 0, w: AW, h: AH, p: lid, op: 0 }) : -1;
+  const lid = lidPose ? L(pLid, { ox: lidPose.open.ox, oy: lidPose.open.oy }) : -1;
+  const inside = pIn && lid >= 0 ? s.layer({ i: pIn, x: 0, y: 0, w: AW, h: AH, p: lid, op: 0 }) : -1;
+  // the doors (seen from the start) or the petals (they take the dome's place), each opening about its own edge
+  const pcs = pPcs.map((p, i) => L(p, { ox: pcPose[i].open.ox, oy: pcPose[i].open.oy, op: pcPose[i].rest }));
   const lock = L(pLock);
+  /** Cracks the opening part open by `f` of its peek (the doors part, the lid lifts and tilts) over `kf` offsets. */
+  const peekBy = (fs: number[], offs: (number | undefined)[], d: number, easing?: string) => {
+    const kfs = (q: Pose) => fs.map((f, i) => ({ ...at(q, f, AW, AH), ...(offs[i] != null ? { offset: offs[i] } : {}) }));
+    if (lid >= 0 && lidPose) s.anim(lid, kfs(lidPose.peek), { d, ...(easing ? { easing } : {}) });
+    pcs.forEach((l, i) => { if (l >= 0 && pcPose[i].rest) s.anim(l, kfs(pcPose[i].peek), { d, ...(easing ? { easing } : {}) }); });
+  };
+  /** Opens it its own way: the lid flips / swings / floats, the doors swing, the petals open as the dome lifts away. */
+  const openUp = (lidL: number, pcL: number[], d = 450) => {
+    const e = 'cubic-bezier(.2, 1.4, .4, 1)';
+    if (lidL >= 0 && lidPose) {
+      s.anim(lidL, [REST, at(lidPose.open, 1, AW, AH)], { d, easing: e });
+      if (pcPose.length && !pcPose[0].rest) s.anim(lidL, [{ opacity: 1 }, { opacity: 0 }], { d: 260 });
+    }
+    pcL.forEach((l, i) => {
+      if (l < 0) return;
+      if (!pcPose[i].rest) s.anim(l, [{ opacity: 0 }, { opacity: 1 }], { d: 180 });
+      s.anim(l, [REST, at(pcPose[i].open, 1, AW, AH)], { d: d + i * 40, easing: e });
+    });
+  };
   const cracks = pCracks.map((p) => s.layer({ i: p.i, ...p.r, p: artL, op: 0 }));
   const seam = s.layer({ i: pSeam.i, ...pSeam.r, p: artL, op: 0 });
-  const glints = [[16, 12], [66, 16], [70, 44], [9, 50]].map(([x, yy]) => s.layer({ i: pGlint, x: ((x - 3) / 80) * AW, y: ((yy - 3) / 76) * AH, w: GL, h: GL * 1.05, p: artL, op: 0 }));
+  const glints = geo.glints.map(([x, yy]) => s.layer({ i: pGlint, x: ((x - 3) / 80) * AW, y: ((yy - 3) / 76) * AH, w: GL, h: GL * 1.05, p: artL, op: 0 }));
   const coins = SPILL.slice(0, SPILLS[tier]).map(([x, yy]) => s.layer({ i: pCoin, x: (x / 100) * BW - 0.05 * BW, y: (yy / 100) * BW - 0.066 * BW, w: coinW, h: coinH, p: box, op: 0 }));
   const upX = rtl ? 0 : BW - UB, upY = 0.04 * BW;
   const upL = ups.map((k) => s.layer({ i: upPic(k), x: upX - UG, y: upY - UG, w: UB + 2 * UG, h: UB + 2 * UG, p: box, op: 0 }));
@@ -340,11 +394,32 @@ async function run(c: ChestMoment): Promise<boolean> {
     const tw = SW * 0.54;
     const tb = s.layer({ k: 1, c: '#00000000', x: (fx0 - 0.27) * SW, y: (fy0 - 0.27) * SW, w: tw, h: tw, p: stg, op: 0, oy: 0.88 });
     const k = tw / BW, aw = AW * k, ah = AH * k, ay = (tw - ah) / 2;
-    const tl = (p: number, op = 1) => (p ? s.layer({ i: p, x: 0, y: ay, w: aw, h: ah, p: tb, op, oy: 0.5025 }) : -1);
+    const tl = (p: number, op = 1, q?: Pose) => (p ? s.layer({ i: p, x: 0, y: ay, w: aw, h: ah, p: tb, op, ox: q?.ox ?? 0.5, oy: q?.oy ?? 0.5025 }) : -1);
     tl(pShadow); tl(pBox);
-    const th2 = tl(pHeap, 0), tlid = tl(pLid), tlock = tl(pLock);
-    return { tb, heap: th2, lid: tlid, lock: tlock };
+    const th2 = tl(pHeap, 0), tlid = lidPose ? tl(pLid, 1, lidPose.open) : -1;
+    const tpcs = pPcs.map((p, i) => tl(p, pcPose[i].rest, pcPose[i].open));
+    const tlock = tl(pLock);
+    return { tb, heap: th2, lid: tlid, pcs: tpcs, lock: tlock, k };
   });
+  /** An extra chest from an upgrade opens like the first (its pieces scaled with it: the poses are fractions). */
+  const openTwin = (tw: (typeof twins)[number]) => {
+    const e = 'cubic-bezier(.2, 1.4, .4, 1)', tw2 = AW * tw.k, th = AH * tw.k;
+    if (tw.lid >= 0 && lidPose) {
+      s.anim(tw.lid, [REST, at(lidPose.open, 1, tw2, th)], { d: 450, easing: e });
+      if (pcPose.length && !pcPose[0].rest) s.anim(tw.lid, [{ opacity: 1 }, { opacity: 0 }], { d: 260 });
+    }
+    tw.pcs.forEach((l, i) => {
+      if (l < 0) return;
+      if (!pcPose[i].rest) s.anim(l, [{ opacity: 0 }, { opacity: 1 }], { d: 180 });
+      s.anim(l, [REST, at(pcPose[i].open, 1, tw2, th)], { d: 450 + i * 40, easing: e });
+    });
+  };
+  const PIP = 9, PG = 9, ladPh = lad.length ? Math.max(...lad.map((x) => x.ph)) : 0, ladY = tapY - ladPh - PIP - 18;
+  const ladL = lad.map((x) => s.layer({ i: x.i, x: (W - x.pw) / 2 - 12, y: ladY - 12, w: x.pw + 24, h: x.ph + 24, op: 0 }));
+  const dot = (col: string) => [[0, col], [0.8, col], [1, '#00000000']] as [number, string][];
+  const pipX = (j: number) => (W - (4 * PIP + 3 * PG)) / 2 + (rtl ? 3 - j : j) * (PIP + PG), pipY = ladY + ladPh + 8;
+  const pipE = lad.length ? [0, 1, 2, 3].map((j) => s.layer({ k: 3, st: dot('#40ffffff'), cx: 0.5, cy: 0.5, rx: 0.5, ry: 0.5, x: pipX(j), y: pipY, w: PIP, h: PIP, op: 0 })) : [];
+  const pipF = lad.length ? [0, 1, 2, 3].map((j) => s.layer({ k: 3, st: dot('#ffffffff'), cx: 0.5, cy: 0.5, rx: 0.5, ry: 0.5, x: pipX(j), y: pipY, w: PIP, h: PIP, op: 0, ox: 0.5, oy: 0.5 })) : [];
   const SEED = 160;
   const scx = stageR.x + SW / 2, scy = stageR.y + SW / 2;
   const seed = s.layer({ k: 1, c: '#00000000', x: scx - SEED / 2, y: scy - SEED / 2, w: SEED, h: SEED, op: 0 });
@@ -449,6 +524,10 @@ async function run(c: ChestMoment): Promise<boolean> {
       s.anim(flash, [{ opacity: 0 }, { opacity: 1, offset: 0.18 }, { opacity: 0 }], { d: 700, easing: 'ease-out' });
       s.anim(sweep, [{ opacity: 1, transform: `translateX(${-0.45 * SWP}px)` }, { opacity: 1, transform: `translateX(${0.45 * SWP}px)` }, { opacity: 0, offset: 1 }], { d: 1400, dl: 100, easing: 'cubic-bezier(.4, 0, .2, 1)', fill: 'backwards' });
       s.anim(tapL[0], [{ opacity: 0 }, { opacity: 1 }], { d: 300, dl: 200 });
+      if (ladL.length) {
+        s.anim(ladL[0], [{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1.08)', offset: 0.6 }, { opacity: 1, transform: 'scale(1)' }], { d: 380, dl: 260, easing: 'ease-out' });
+        pipE.forEach((l, j) => s.anim(l, [{ opacity: 0 }, { opacity: 1 }], { d: 240, dl: 320 + j * 50 }));
+      }
       s.at(500, () => s.anim(tapL[0], [{ opacity: 1 }, { opacity: 0.55 }, { opacity: 1 }], { d: 1800, it: 0, easing: 'ease-in-out' }));
       s.at(1200, () => s.anim(nudge, [
         { translate: '0px 0px', rotate: '0deg' }, { translate: '0px 0px', rotate: '0deg', offset: 0.7 }, { translate: '0px -7px', rotate: '-4deg', offset: 0.76 },
@@ -484,10 +563,17 @@ async function run(c: ChestMoment): Promise<boolean> {
         { transform: `rotate(${-a * 0.35 * side}deg)`, offset: 0.82 },
         { transform: 'none' },
       ], { d: 440 + tier * 30 - p * 60, easing: 'ease-out' });
-      if (!x.almost && lid >= 0) s.anim(lid, [{ translate: '0px 0px', rotate: '0deg' }, { translate: `0px ${(((-2 - p * 7) / 0.76) / 100) * AH}px`, rotate: `${-2 - p * 5}deg`, offset: 0.4 }, { translate: '0px 0px', rotate: '0deg' }], { d: 420 });
+      if (!x.almost) peekBy([0, 0.15 + p * 0.5, 0], [undefined, 0.4, undefined], 420);
       cracks.forEach((l, j) => { if (l >= 0 && j < x.lit) s.anim(l, [{ opacity: 1 }], { d: 180, easing: 'ease-out' }); });
       if (seam >= 0) s.anim(seam, [{ opacity: p * 0.95 }], { d: 180 });
       if (mouth >= 0 && !x.done) s.anim(mouth, [{ opacity: p * 0.8 }], { d: 180 });
+      if (n <= 4 && pipF[n - 1] != null) s.anim(pipF[n - 1], [{ opacity: 1, transform: 'scale(0)' }, { opacity: 1, transform: 'scale(1.6)', offset: 0.5 }, { opacity: 1, transform: 'scale(1)' }], { d: 300, easing: 'ease-out' });
+      if (x.up && ladL.length) {
+        const k = Math.min(3, level);
+        s.anim(ladL[k - 1], [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.4)' }], { d: 200, easing: 'ease-in' });
+        s.anim(ladL[k], [{ opacity: 0, transform: 'scale(.3) rotate(-8deg)' }, { opacity: 1, transform: 'scale(1.35) rotate(3deg)', offset: 0.45 }, { opacity: 1, transform: 'scale(.94) rotate(-1deg)', offset: 0.72 }, { opacity: 1, transform: 'scale(1) rotate(0deg)' }], { d: 560, dl: 60, easing: 'ease-out' });
+        s.hap(60, [12, 40, 24]);
+      }
       if (x.up) {
         level++;
         const j = ups.indexOf(level);
@@ -497,10 +583,7 @@ async function run(c: ChestMoment): Promise<boolean> {
       }
       if (x.almost) {
         s.ev(0, 'almost');
-        if (lid >= 0) s.anim(lid, [
-          { translate: '0px 0px', rotate: '0deg' }, { translate: `0px ${-0.16 * AH}px`, rotate: '-11deg', offset: 0.3 }, { translate: `0px ${-0.18 * AH}px`, rotate: '-13deg', offset: 0.5 },
-          { translate: '0px 0px', rotate: '0deg', offset: 0.78 }, { translate: `0px ${-0.02 * AH}px`, rotate: '1deg', offset: 0.88 }, { translate: '0px 0px', rotate: '0deg' },
-        ], { d: 620, easing: 'cubic-bezier(.3, 0, .5, 1)' });
+        peekBy([0, 0.9, 1, 0, -0.1, 0], [undefined, 0.3, 0.5, 0.78, 0.88, undefined], 620, 'cubic-bezier(.3, 0, .5, 1)');
         if (mouth >= 0) s.anim(mouth, [{ opacity: 0.4 }, { opacity: 1, offset: 0.3 }, { opacity: 1, offset: 0.55 }, { opacity: 0.6, offset: 0.78 }, { opacity: 0.6 }], { d: 620 });
         s.anim(beam, [{ opacity: 0, scale: '1 .3' }, { opacity: 0.55, scale: '1 .8', offset: 0.35 }, { opacity: 0.4, scale: '1 .7', offset: 0.6 }, { opacity: 0, scale: '1 .2', offset: 0.8 }, { opacity: 0 }], { d: 620 });
         hint(3);
@@ -529,7 +612,7 @@ async function run(c: ChestMoment): Promise<boolean> {
         const p = x.p, a = 1.5 + p * 5;
         s.anim(artL, [{ rotate: '0deg' }, { rotate: `${-a}deg` }, { rotate: `${a}deg` }, { rotate: `${-a * 0.6}deg` }, { rotate: `${a * 0.3}deg` }, { rotate: '0deg' }], { d: 300 + p * 120, easing: 'ease-in-out' });
         if (p > 0.35) {
-          if (lid >= 0) s.anim(lid, [{ translate: '0px 0px' }, { translate: `0px ${(-(2 + p * 4) / 100) * AH}px`, offset: 0.3 }, { translate: '0px 0px' }], { d: 260 });
+          peekBy([0, (2 + p * 4) / 18, 0], [undefined, 0.3, undefined], 260);
           s.ev(0, `s:${n}`);
         }
         s.go(strainOf(p), `strain${n}`, 900, 'strain');
@@ -542,12 +625,13 @@ async function run(c: ChestMoment): Promise<boolean> {
   const pourAt = (roll ? 400 : 650 + c.epic * 250) + extra;
   s.cue('open', () => {
     s.ev(0, 'open');
+    for (const l of [...ladL, ...pipE, ...pipF]) s.anim(l, [{ opacity: 0 }], { d: 200 });
     // Noor loops round its spot (noor().cheer()), then flares bright.
     s.anim(nrHop, Array.from({ length: 13 }, (_, i) => { const q = (i / 12) * Math.PI * 2; return { transform: `translate(${(Math.sin(q) * 18).toFixed(1)}px, ${(-Math.abs(Math.sin(q / 2)) * 26 + (1 - Math.cos(q)) * 4).toFixed(1)}px) scale(${(1 + 0.25 * Math.sin(q / 2)).toFixed(3)})` }; }), { d: 900, easing: 'cubic-bezier(.4, 0, .3, 1)' });
     s.at(700, () => nrFlareBy(1.4));
     squash(Rc(jolt), -0.3, { stiffness: 300, damping: 10 });
     s.anim(box, [{ transform: 'scale(.92, 1.08)' }, { transform: 'scale(1.12, .9)', offset: 0.4 }, { transform: 'none' }], { d: 500, easing: 'cubic-bezier(.2, 1.6, .4, 1)' });
-    if (lid >= 0) s.anim(lid, [{ translate: '0px 0px', rotate: '0deg' }, { translate: `0px ${-0.24 * AH}px`, rotate: '-10deg' }], { d: 450, easing: 'cubic-bezier(.2, 1.4, .4, 1)' });
+    openUp(lid, pcs);
     if (inside >= 0) s.anim(inside, [{ opacity: 1 }], { d: 200 });
     if (heap >= 0) s.anim(heap, [{ opacity: 1 }], { d: 200 });
     if (lock >= 0) s.anim(lock, [{ opacity: 0 }], { d: 150 });
@@ -581,7 +665,7 @@ async function run(c: ChestMoment): Promise<boolean> {
       s.ev(0, `w:${i}`);
       s.at(330, () => {
         s.anim(tw.tb, [{ transform: 'scale(.92, 1.08)' }, { transform: 'scale(1.12, .9)', offset: 0.4 }, { transform: 'none' }], { d: 500, easing: 'cubic-bezier(.2, 1.6, .4, 1)' });
-        if (tw.lid >= 0) s.anim(tw.lid, [{ translate: `0px ${-0.24 * AH * 0.54}px`, rotate: '-10deg' }], { d: 450, easing: 'cubic-bezier(.2, 1.4, .4, 1)' });
+        openTwin(tw);
         if (tw.heap >= 0) s.anim(tw.heap, [{ opacity: 1 }], { d: 200 });
         if (tw.lock >= 0) s.anim(tw.lock, [{ opacity: 0 }], { d: 150 });
         s.ev(0, `wo:${i}`);
@@ -680,7 +764,7 @@ async function run(c: ChestMoment): Promise<boolean> {
       const x = taps[i - 1];
       if (!x) return;
       sfx.tap(x.p, tier);
-      if (i === 1) sa?.lean(1); else sa?.hop(0.25 + 0.35 * x.p);
+      if (i === 1) sa?.lean(1); else charState(sa, 'tap', { k: 0.25 + 0.35 * x.p });
       spark(bx, by, 12 + Math.round(x.p * 30), 0.45 + x.p * 0.4);
       if (x.up) {
         spark(bx, by, 60, 1.1);
@@ -688,29 +772,29 @@ async function run(c: ChestMoment): Promise<boolean> {
         sfx.rare(350);
         later(120, () => sfx.shimmer());
         sa?.face('wow', 1200);
-        sa?.hop(1);
+        charState(sa, 'tap', { k: 1 });
       }
     }
     else if (n === 's') { const x = taps[i - 1]; if (x) sfx.strain(x.p, tier); }
-    else if (n === 'almost') { sfx.almost(tier); spark(bx, stageR.y + BW * 0.4, 30 + tier * 8, 0.75); sa?.hop(0.9); sa?.face('wow', 1100); }
+    else if (n === 'almost') { sfx.almost(tier); spark(bx, stageR.y + BW * 0.4, 30 + tier * 8, 0.75); charState(sa, 'tap', { k: 0.9 }); sa?.face('wow', 1100); }
     else if (n === 'slam') spark(bx, bBot - BW * 0.14, 14, 0.4);
     else if (n === 'charge') sfx.rare(c.epic ? 560 + c.epic * 220 : 170);
     else if (n === 'open') { sfx.open(c.epic, tier); spark(bx, bTop, 60 + tier * 24 + c.epic * 40, 0.95 + tier * 0.1 + c.epic * 0.15); }
     else if (n === 'open2') spark(bx, bTop, 50 + c.epic * 20, 1.1);
-    else if (n === 'cheer') { if (c.epic) { sa?.surprised(); later(1450, () => sa?.cheer(2400)); } else sa?.cheer(2200); }
+    else if (n === 'cheer') charState(sa, c.epic ? 'big' : 'cheer', { ms: c.epic ? 2400 : 2200 });
     else if (n === 'w') sfx.whoosh();
     else if (n === 'wo') {
       const [fx0, fy0] = TWIN_AT[i] ?? [0.5, 0.5];
       spark(stageR.x + SW * fx0, stageR.y + SW * fy0, 50, 0.95);
       sfx.open(1, tier);
-      sa?.hop(0.6);
+      charState(sa, 'tap', { k: 0.6 });
     }
     else if (n === 'l') {
       const r = cards[i], l = c.loot[i];
       const rare = !!(l && l.kind === 'item' && l.rare);
       if (r) spark(r.x + 38, r.y + 32, 22 + tier * 4 + (rare ? 40 : 0), rare ? 0.8 : 0.55);
       sfx.pop(i, rare);
-      if (i > 0 || rare) sa?.hop(rare ? 0.9 : 0.35);
+      if (i > 0 || rare) charState(sa, 'tap', { k: rare ? 0.9 : 0.35 });
     }
     else if (n === 'n') { for (let k = 0; k < 8; k++) later(70 + k * 105, () => sfx.tick()); }
     else if (n === 'pourAt') void ready(after, 5000).then(() => { if (!closed && !poured) { poured = true; played?.cue('pour'); } });
@@ -723,7 +807,7 @@ async function run(c: ChestMoment): Promise<boolean> {
     }
     else if (n === 'ok') close();
   };
-  await ready([pShadow, pBox, pLid, pLock], 1500);
+  await ready([pShadow, pBox, pLid, pLock, ...pPcs].filter(Boolean), 1500);
   // The moving character already there (its pictures made ahead): no still in its place.
   if (live && stillL >= 0) s.box(stillL).op = 0;
   try { played = await play(s, on); } catch { if (sid) stage.call('sparksDo', { id: sid, a: 'off', ms: 0 }); sa?.hide(0, 0); return false; }

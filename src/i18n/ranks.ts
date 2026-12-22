@@ -483,6 +483,17 @@ const en = {
   'fb.personaHow.cheerful': "Up on the toes, a fist pump",
   'fb.personaHow.thoughtful': "One nod, points at the answer",
   'fb.personaHow.playful': "A wink and a thumbs up",
+  'rk.lg.title': "League goal",
+  'rk.lg.sub': "Reach it together this week and everyone who earned XP gets {n} Light",
+  'rk.lg.of': "{a} / {b} XP",
+  'rk.lg.open': "Open {n} Light",
+  'rk.lg.opened': "Opened: {n} Light",
+  'rk.lg.reached': "Your league reached its goal!",
+  'rk.lg.earn': "Your league reached it! Earn XP this week to share in it",
+  'rk.lg.notYet': "Your league hasn't reached its goal yet",
+  'rk.iBoostTitle': "Boost hours: 2× XP",
+  'rk.iBoostBody': "For an hour after Fajr and an hour after Maghrib, by your own prayer times, XP counts double. A lesson started inside the hour counts in full. Not on top of Friday's double XP.",
+  'rk.iGoalBody': "Each week your whole league works toward one XP total ({per} XP a player). When the league reaches it, everyone who earned XP that week opens {n} Light.",
 };
 
 export type RankKey = keyof typeof en;
@@ -962,6 +973,17 @@ const ar: Partial<Record<RankKey, string>> = {
   'rk.recapShare': "شارك أسبوعي",
   'rk.recapText': "أسبوعي في Monaya: المركز {place} في دوري {tier}.",
   'rk.recapSaved': "حُفظت الصورة ونُسخ النص",
+  'rk.lg.title': "هدف الدوري",
+  'rk.lg.sub': "حققوه معًا هذا الأسبوع ويحصل كل من كسب نقاطًا على {n} نور",
+  'rk.lg.of': "{a} / {b} نقطة",
+  'rk.lg.open': "افتح {n} نور",
+  'rk.lg.opened': "فُتح: {n} نور",
+  'rk.lg.reached': "دوريّك حقق هدفه!",
+  'rk.lg.earn': "دوريّك حقق الهدف! اكسب نقاطًا هذا الأسبوع لتشارك فيه",
+  'rk.lg.notYet': "لم يحقق دوريّك هدفه بعد",
+  'rk.iBoostTitle': "ساعات المضاعفة: نقاط ×2",
+  'rk.iBoostBody': "لمدة ساعة بعد الفجر وساعة بعد المغرب، حسب مواقيت صلاتك أنت، تُحسب النقاط مضاعفة. الدرس الذي تبدؤه خلال الساعة يُحسب كاملًا. ولا تُضاف فوق مضاعفة يوم الجمعة.",
+  'rk.iGoalBody': "كل أسبوع يعمل دوريّك كله نحو مجموع واحد من النقاط ({per} نقطة لكل لاعب). وعندما يبلغه الدوري، يفتح كل من كسب نقاطًا ذلك الأسبوع {n} نور.",
 };
 
 /** A Ranks string, with {name} placeholders filled from `vars`. */

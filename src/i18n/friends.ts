@@ -20,6 +20,12 @@ const en = {
   'fr.friendHint': 'Follow to see their news. Friends also keep a friend streak and can challenge each other.',
   'fr.badges': 'Badges',
   'fr.badgesN': '{n} in all',
+  'fr.hl.title': 'Hadith level',
+  'fr.hl.of': 'of the Forty Hadith ({n})',
+  'fr.hl.met': 'Met',
+  'fr.hl.understood': 'Understood',
+  'fr.hl.kept': 'By heart',
+  'fr.hl.lived': 'Lived',
   'fr.badgesNone': 'Badges you earn show here.',
   'fr.heart1': '1 surah in their heart',
   'fr.heartN': '{n} surahs in their heart',
@@ -127,6 +133,11 @@ const en = {
   'fn.d': '{n} d',
   'fn.reading': 'Reading now',
   'fn.listening': 'Listening now',
+  'fn.unit': 'Finished unit {n} of {course}',
+  'fn.unitAny': 'Finished unit {n} of a course',
+  'fn.month': 'Won the {month} badge',
+  'fn.cUnderstand': 'Understand the Quran',
+  'fn.cArabic': 'Quranic Arabic',
 };
 export type FriendKey = keyof typeof en;
 const ar: Partial<Record<FriendKey, string>> = {
@@ -149,6 +160,12 @@ const ar: Partial<Record<FriendKey, string>> = {
   'fr.friendHint': 'تابِعه لترى أخباره. والأصدقاء يحافظون أيضًا على سلسلة صداقة ويتحدّى بعضهم بعضًا.',
   'fr.badges': 'الأوسمة',
   'fr.badgesN': '{n} في المجموع',
+  'fr.hl.title': 'مستوى الحديث',
+  'fr.hl.of': 'من الأربعين النووية ({n})',
+  'fr.hl.met': 'تعرّفت عليها',
+  'fr.hl.understood': 'فهمتها',
+  'fr.hl.kept': 'أحفظها',
+  'fr.hl.lived': 'أعمل بها',
   'fr.badgesNone': 'تظهر هنا الأوسمة التي تنالها.',
   'fr.heart1': 'سورة واحدة في قلبه',
   'fr.heartN': '{n, plural, zero {# سورة} one {سورة واحدة} two {سورتان} few {# سور} many {# سورة} other {# سورة}} في قلبه',
@@ -253,6 +270,11 @@ const ar: Partial<Record<FriendKey, string>> = {
   'fn.d': '{n} ي',
   'fn.reading': 'يقرأ الآن',
   'fn.listening': 'يستمع الآن',
+  'fn.unit': 'أنهى الوحدة {n} من {course}',
+  'fn.unitAny': 'أنهى الوحدة {n} من دورة',
+  'fn.month': 'فاز بوسام {month}',
+  'fn.cUnderstand': 'فهم القرآن',
+  'fn.cArabic': 'العربية القرآنية',
 };
 
 export function ft(key: FriendKey, vars?: Record<string, string | number>): string {

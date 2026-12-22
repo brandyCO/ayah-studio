@@ -74,6 +74,13 @@ export async function refreshDevoted(): Promise<void> {
   keepDevoted(data as Partial<Devoted> | null);
 }
 
+/** The 100-day streak gift (devoted_streak_gift): the server checks the streak against the account's days of progress. */
+export async function askStreakGift(days: number): Promise<{ data: unknown; failed: boolean }> {
+  const sb = await supabase();
+  const { data, error } = await sb.rpc('devoted_streak_gift', { p_streak: days });
+  return { data, failed: !!error };
+}
+
 /** The plans this store sells to this user, with the store's own prices (regional prices included). */
 export async function storeOffers(): Promise<Offer[]> {
   if (!canBuy()) return [];

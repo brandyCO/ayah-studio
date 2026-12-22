@@ -10,7 +10,12 @@
   padding: 0 5px; border-radius: 99px; background: var(--card); color: var(--accent); box-shadow: 0 0 0 1px var(--line); line-height: 15px; }
 /* Origins in the 80 × 76 view-box: the lid hinges at (40, 38.2), the aura turns round (40, 40). Moves use the
    individual translate / rotate / scale properties (in that order, as the transforms they replace). */
-.ck-art .ck-lid { transform-origin: 50% 50.25%; transition: .5s cubic-bezier(.2, 1.4, .4, 1); transition-property: translate, rotate, scale; }
+/* Each build opens its own way (chestKinds.ts chestGeo): the lid or each piece carries its origin inline and its poses
+   as custom properties, --op-* open and --pk-* the small peek while it waits. */
+.ck-art .ck-lid, .ck-art .ck-pc { transform-origin: 50% 50.25%; transition: .5s cubic-bezier(.2, 1.4, .4, 1); transition-property: translate, rotate, scale, opacity; }
+/* the petals take the dome's place as it opens; the doors are there from the start */
+.ck-art .ck-pc.r0 { opacity: var(--ck-open, 0); }
+.ck-art.k-petals .ck-lid { opacity: calc(1 - var(--ck-open, 0)); }
 .ck-art .ck-lid > svg, .ck-art .ck-in, .ck-art .ck-in > svg { position: absolute; inset: 0; display: block; }
 .ck-art .ck-mouth { transform-origin: 50% 50.25%; }
 /* Open (any place sets --ck-open: 1 on a parent): the lid flips back, its dark inside and the heap of coins show.
@@ -27,7 +32,7 @@
 .chest.ready { cursor: pointer; --w: 7deg; --dur: 2.2s; }
 .chest.t2.ready { --w: 8deg; --dur: 2.4s; } .chest.t3.ready { --w: 9deg; --dur: 2.6s; } .chest.t4.ready { --w: 10deg; --dur: 2.8s; }
 .chest.ready .ck-art { animation: ck-shake var(--dur) ease-in-out infinite; transform-origin: 50% 92%; }
-.chest.ready .ck-lid { animation: ck-peek var(--dur) ease-in-out infinite; }
+.chest.ready .ck-lid, .chest.ready .ck-pc.r1 { animation: ck-peek var(--dur) ease-in-out infinite; }
 .chest.ready .ck-mouth { animation: ck-mouth var(--dur) ease-in-out infinite; }
 .chest.ready .ck-aura { opacity: .9; animation: ck-aura 2.4s ease-in-out infinite; }
 .chest.ready .ck-glints { opacity: 1; }
@@ -38,7 +43,7 @@
 .chest.ready .ck-amt { color: #fff; background: var(--rw-hero, var(--accent)); box-shadow: none; }
 @keyframes ck-shake { 0%, 52%, 100% { translate: 0 0; rotate: 0deg; } 56% { translate: 0 -3px; rotate: calc(var(--w) * -1); } 61% { translate: 0 -3px; rotate: var(--w); }
   66% { translate: 0 -2px; rotate: calc(var(--w) * -.7); } 71% { translate: 0 -1px; rotate: calc(var(--w) * .45); } 76% { translate: 0 0; rotate: calc(var(--w) * -.2); } 80% { translate: 0 0; rotate: 0deg; } }
-@keyframes ck-peek { 0%, 55%, 82%, 100% { translate: 0 0; rotate: 0deg; } 62%, 72% { translate: 0 -3.95%; rotate: -4deg; } }
+@keyframes ck-peek { 0%, 55%, 82%, 100% { translate: 0 0; rotate: 0deg; scale: 1; } 62%, 72% { translate: var(--pk-t, 0 -3.95%); rotate: var(--pk-r, -4deg); scale: var(--pk-s, 1); } }
 @keyframes ck-mouth { 0%, 55%, 82%, 100% { opacity: 0; } 62%, 72% { opacity: 1; } }
 @keyframes ck-aura { 50% { opacity: .55; scale: .94; } }
 @keyframes ck-aura-o { 50% { opacity: .55; } }
@@ -46,9 +51,9 @@
 /* open: claimed, lid up and back, quiet */
 .chest.open { --ck-open: 1; }
 .chest.open .ck-art { opacity: .55; filter: saturate(.5); }
-.chest.open .ck-lid { translate: 0 -14%; rotate: -8deg; scale: 1 .72; }
+.chest.open .ck-lid, .chest.open .ck-pc { translate: var(--op-t, 0 -14%); rotate: var(--op-r, -8deg); scale: var(--op-s, 1 .72); }
 .chest.open .ck-amt { background: none; box-shadow: none; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) {
-  .chest .ck-art, .chest .ck-lid, .chest .ck-mouth, .chest .ck-aura, .chest .ck-glints .ck-gl, .chest::before { animation: none !important; }
+  .chest .ck-art, .chest .ck-lid, .chest .ck-pc, .chest .ck-mouth, .chest .ck-aura, .chest .ck-glints .ck-gl, .chest::before { animation: none !important; }
   .chest.ready .ck-mouth { opacity: .7; }
 }

@@ -53,6 +53,9 @@ export function mark(key: string) {
     const plat = cap?.getPlatform?.() === 'ios' ? 'ios' : cap?.getPlatform?.() === 'android' ? 'android' : 'web';
     const lang = (document.documentElement.lang || 'en').slice(0, 2).toLowerCase();
     day.k.push(ageKey(s.since, d), `p:${plat}`, `l:${/^[a-z]{2}$/.test(lang) ? lang : 'xx'}`);
+    // Exact day 7 and day 30 too, for the classic day-1 / day-7 / day-30 return rates (view usage_retention).
+    const n = Math.round((Date.parse(d) - Date.parse(s.since)) / 864e5);
+    if (n === 7 || n === 30) day.k.push(`age:${n}`);
   }
   const add = (k: string) => { if (!day!.k.includes(k)) { day!.k.push(k); dirty = true; } };
   add(key);

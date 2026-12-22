@@ -134,7 +134,12 @@ export function mount(root: HTMLElement): () => void {
   waitingFor.set(SID, () => [...making.keys()]);
   const scr = surface(SID, root, build, ['journey-changed', 'goals-changed', 'garden-changed', 'sync-arrived', 'theme-changed', 'notifs-changed', 'rank-cache', 'weekgift-changed', 'prayer-changed', 'my-look', 'pacts-changed']);
   // a chest left for later in a lesson, or a notification's Claim: only once Goals is the screen shown
-  const bring = () => { if (root.isConnected && !root.classList.contains('screen-kept') && !root.classList.contains('screen-warm')) void bringChest(() => { drop(/^goals:/); scr.paint(); }); };
+  const bring = () => {
+    if (!root.isConnected || root.classList.contains('screen-kept') || root.classList.contains('screen-warm')) return;
+    void bringChest(() => { drop(/^goals:/); scr.paint(); });
+    // today's streak moment when a lesson's bigger moment took its turn (one big moment per lesson, owner 2026-12-22)
+    void import('../../ui/streakMoment').then((m) => m.streakIfDue());
+  };
   const bringSoon = window.setTimeout(bring, 0);
   root.addEventListener('screen-shown', bring);
   // The clock moves the sky, the reset countdowns, the prayer line and the lantern whose time it is; nothing else.
@@ -203,17 +208,18 @@ async function build(tp: Taps, L: Look): Promise<Built> {
   const goalsP = paced ? Promise.resolve(paceCard(tp, L)) : part(tp, L, `goals:${goalTab}`, (t) => goalsCard(t, L, goalTab), 4000);
   const rivalP = part(tp, L, 'rival', (t) => rivalPart(t, L), 1200);
   const lanternsP = dayOne ? Promise.resolve(null) : part(tp, L, 'lanterns', (t) => lanternsCard(t, L), 1200);
+  const monthP = paced ? Promise.resolve(null) : part(tp, L, 'month', (t) => import('./monthCard').then((m) => m.monthCards(t, L)), 1200);
   // goalsMore's own code is never waited for long either: its cards join when it is in
   const more = await Promise.race([moreP, new Promise<null>((r) => setTimeout(() => r(null), 1200))]);
   if (!more) void moreP.then(() => switchOnly(), () => {});
   const none = Promise.resolve(null);
-  const [top, hero, hifz, season, badges, goalsN, rival, lanterns, course, next, pray, gifts, ayah, hadith] = await Promise.all([topP, heroP, hifzP, seasonP, badgesP, goalsP, rivalP, lanternsP,
+  const [top, hero, hifz, season, badges, goalsN, rival, lanterns, month, course, next, pray, gifts, ayah, hadith] = await Promise.all([topP, heroP, hifzP, seasonP, badgesP, goalsP, rivalP, lanternsP, monthP,
     more ? part(tp, L, 'course', (t) => more.courseCard(t, L), 2500) : none, more ? part(tp, L, 'next', (t) => more.nextUpCard(t, L), 2500) : none,
     more ? part(tp, L, 'pray', (t) => more.prayerStrip(t, L, dayOne), 1200) : none, more ? part(tp, L, 'gifts', (t) => more.weekGiftsCard(t, L), 1200) : none,
     more ? part(tp, L, 'ayah', (t) => more.ayahDayCard(t, L, repaint).catch(() => null), 1200) : none, more ? part(tp, L, 'hadith', (t) => more.hadithCard(t, L).catch(() => null), 1200) : none]);
   // In the web's order (ui/me.ts '@goals'): hero, hifz, course, prizes, goals, Next up, lanterns, prayer line, gifts, ayah, hadith.
   const kids: (N | null)[] = [hero ? { ...hero, id: 'gdHero' } : null, hifz ? { ...hifz, id: 'gdHifz' } : null, course, season,
-    ...(badges ?? []), goalsN, rival, next, lanterns, pray, gifts, ayah, hadith];
+    ...(badges ?? []), goalsN, ...(month ?? []), rival, next, lanterns, pray, gifts, ayah, hadith];
   // the goal card's other tabs, built while idle so a switch never waits
   if (!paced) {
     const gen = ++warmTabs;

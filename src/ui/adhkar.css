@@ -65,7 +65,7 @@
 .adhkar.du-salah { background: radial-gradient(130% 60% at 50% 0%, color-mix(in srgb, #4caf2a 14%, var(--bg)) 0%, var(--bg) 65%); }
 .adhkar.du-sleep { background: radial-gradient(130% 60% at 50% 0%, color-mix(in srgb, #3b3a8f 24%, var(--bg)) 0%, var(--bg) 65%); }
 .ak-prayers { justify-content: center; flex-wrap: wrap; }
-.ak-gloss { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; text-align: center; font-size: var(--fs-s); color: var(--muted); opacity: .85; }
+.ak-gloss { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; text-align: center; font-size: var(--fs-s); color: var(--muted); }
 .ak-read { justify-content: center; }
 .ak-count.act .ak-center::after { content: '✓'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 40px; font-weight: 800; color: var(--accent); opacity: 0; }
 .ak-count.act .ak-num, .ak-count.act .ak-of { visibility: hidden; }

@@ -188,6 +188,27 @@ const H3_END: Build = ({ me, cast }) => ({ parts: [
   faces(me, 164, G, 112, [[0, 'happy', 'point'], [3400, 'happy', 'cheer']], true),
 ] });
 
+/** His picture (the Prophet's ﷺ own likeness in the hadith, Muslim 16): objects only, no one in it. Hadith 3: a
+ *  building rising on its base, five pillars one by one, then the roof, standing firm. */
+const PICS: Record<string, () => Living> = {
+  '66512': () => ({ parts: [
+    { svg: S('<rect x="50" y="150" width="100" height="8" rx="3" fill="#fff" opacity=".9"/>'), o: [100, 154], op: 0, a: [pop(200, 0.6)] },
+    ...[0, 1, 2, 3, 4].map((i): Part => ({ svg: S(`<rect x="${56 + i * 19}" y="86" width="10" height="64" rx="2" fill="#fff"/><rect x="${53 + i * 19}" y="82" width="16" height="5" rx="1.5" fill="#fff"/><rect x="${53 + i * 19}" y="146" width="16" height="5" rx="1.5" fill="#fff"/>`), o: [61 + i * 19, 150], op: 0,
+      a: [tl([0, { op: 0, sy: 0 }], [600 + i * 420, { op: 0, sy: 0 }], [840 + i * 420, { op: 1, sy: 1.08 }], [1000 + i * 420, { op: 1, sy: 1 }])] })),
+    { svg: S('<path d="M46 80L100 50L154 80Z" fill="#FFE7A3"/><rect x="46" y="78" width="108" height="6" rx="2" fill="#FFE7A3"/>'), op: 0, a: [tl([0, { op: 0, y: -18 }], [2900, { op: 0, y: -18 }], [3200, { op: 1, y: 2 }], [3360, { op: 1, y: 0 }])] },
+    { svg: S('<circle cx="100" cy="110" r="70" fill="url(#pc3)"/>', '<radialGradient id="pc3"><stop offset="0" stop-color="#FFE7A3" stop-opacity=".35"/><stop offset="1" stop-color="#FFE7A3" stop-opacity="0"/></radialGradient>'), o: [100, 110], op: 0, a: [pop(3400, 0.5), { d: 2800, delay: 3900, k: [{ t: 0, s: 1 }, { t: 0.5, s: 1.06, e: 'ease-in-out' }, { t: 1, s: 1, e: 'ease-in-out' }] }] },
+    ...[0, 1, 2].map((i): Part => ({ svg: S(spark(58 + i * 42, 40 + (i % 2) * 10, 5, GOLD)), o: [58 + i * 42, 40 + (i % 2) * 10], op: 0, a: [pop(3500 + i * 160), twinkle(1800, 4100 + i * 300, 0.3)] })),
+  ] }),
+};
+/** His picture's living id, or null when the hadith carries no likeness. */
+export function picId(hadith: string): string | null {
+  const b = PICS[hadith];
+  if (!b) return null;
+  const id = `pic:${hadith}`;
+  if (!LIVING[id]) LIVING[id] = b();
+  return id;
+}
+
 const SCENES: Record<string, [Build, Build]> = { '66511': [H1_OPEN, H1_END], '4563': [H2_OPEN, H2_END], '66512': [H3_OPEN, H3_END] };
 
 /** Whether a hadith has an illustrated scene. */

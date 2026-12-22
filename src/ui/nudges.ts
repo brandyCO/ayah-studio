@@ -8,10 +8,11 @@
 import { todayGoals } from '../data/goals';
 import { streak, todayRec } from '../data/journey';
 import { dayKey } from '../data/readLog';
+import { noteCancelled, noteScheduled, pickMessages } from '../data/reminderBank';
 import { smartReminder } from '../data/usualTime';
 import { t } from '../i18n';
 import '../i18n/late'; // the English strings outside the first page
-import { isNative } from '../native';
+import { isNative, kitOn } from '../native';
 import { h, haptic } from './dom';
 import { goalLabel } from './goalName';
 import { scheduleInexact } from '../inexactNotes';
@@ -158,25 +159,33 @@ export async function scheduleRisk() {
     await LocalNotifications.cancel({ notifications: RISK_IDS.map((id) => ({ id })) });
     const s = nudgeSettings();
     const k = streak();
-    if (!s.risk || (k.best < 1 && k.days < 1)) return;
-    if ((await LocalNotifications.checkPermissions()).display !== 'granted') return;
+    if (!s.risk || (k.best < 1 && k.days < 1)) return noteCancelled('s');
+    if ((await LocalNotifications.checkPermissions()).display !== 'granted') return noteCancelled('s');
     const smart = s.riskAt === 'auto' ? smartReminder() : null;
     const [hh, mm] = smart ? [smart.h, smart.m] : s.riskAt.split(':').map(Number);
     const now = new Date();
     const lit = !!todayRec().f;
-    const list = [];
+    const slots: { i: number; at: Date }[] = [];
     for (let i = 0; i < 7; i++) {
       const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, hh, mm);
       if (i === 0 && (lit || at.getTime() < now.getTime() + 60_000)) continue;
-      const days = i === 0 ? k.days : i === 1 && lit ? k.days : 0;
-      list.push({
-        id: RISK_IDS[i], smallIcon: 'ic_stat_crescent',
-        title: days > 1 ? t('nudge.riskTitleN', { n: days }) : t('nudge.riskTitle'),
-        body: t(smart?.learned ? 'nudge.riskBodyUsual' : 'nudge.riskBody'),
-        schedule: { at, allowWhileIdle: true },
-        extra: { hash: '#/me/streak' },
-      });
+      slots.push({ i, at });
     }
+    // Each evening its own line from the bank (src/data/reminderBank.ts); the bank's first line keeps the day count.
+    const msgs = pickMessages('s', slots.map((x) => x.at.getTime()));
+    const list = slots.map(({ i, at }, n) => {
+      const m = msgs[n];
+      const days = i === 0 ? k.days : i === 1 && lit ? k.days : 0;
+      const first = m.id === 's0';
+      return {
+        id: RISK_IDS[i], smallIcon: 'ic_stat_crescent',
+        title: first && days > 1 ? t('nudge.riskTitleN', { n: days }) : t(m.t as never),
+        body: first && smart?.learned ? t('nudge.riskBodyUsual') : t(m.b as never),
+        schedule: { at, allowWhileIdle: true },
+        extra: { hash: '#/me/streak', rb: m.id },
+      };
+    });
+    noteScheduled('s', list.map((x, n) => ({ id: msgs[n].id, at: x.schedule.at.getTime() })));
     if (list.length) await scheduleInexact(LocalNotifications, { notifications: list });
   } catch { /* an older build */ }
 }
@@ -193,23 +202,36 @@ export function initNudges() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) scheduleRiskSoon(); });
 }
 
-/** After the first Claim (Android): asks once whether goal notes may come as notifications. */
+let asking = false;
+/** After a good moment, the first lesson finished or the first flame lit (design guidelines 2026-12-22: the phone's
+ *  notification ask comes in context, with its reason, never during the onboarding or as the app opens): once nothing
+ *  moves and nothing is open, asks once whether reminders may come as notifications. */
+export function afterGoodMoment() {
+  if (!isNative() || asking || read<boolean>('nudgeAsked', false)) return;
+  asking = true;
+  void import('../quiet').then((q) => q.whenStill(1800, 120_000)).then((ok) => { asking = false; if (ok) void maybeAskNudges(); }).catch(() => { asking = false; });
+}
+
+/** Asks once whether goal notes and the evening reminder may come as notifications. */
 export async function maybeAskNudges() {
   if (!isNative() || read<boolean>('nudgeAsked', false)) return;
-  write('nudgeAsked', true);
   const { LocalNotifications } = await import('@capacitor/local-notifications');
-  if ((await LocalNotifications.checkPermissions()).display === 'granted') return void scheduleRisk();
+  const now = (await LocalNotifications.checkPermissions()).display;
+  if (now === 'granted') { write('nudgeAsked', true); return void scheduleRisk(); }
+  if (now === 'denied') return void write('nudgeAsked', true);
+  write('nudgeAsked', true);
+  const allow = async () => {
+    const p = await LocalNotifications.requestPermissions();
+    if (p.display === 'granted') void scheduleRisk();
+  };
+  if (kitOn()) return void import('../native/screens/dialogs').then((m) => m.openNotesAskNative({ yes: () => void allow() }));
   const d = h('dialog', { class: 'sheet nudge-ask' },
     h('div', { class: 'nudge-ask-art', 'aria-hidden': 'true' }),
     h('h2', {}, t('nudge.askTitle')),
     h('p', { class: 'muted' }, t('nudge.askBody')),
     h('div', { class: 'nudge-ask-row' },
       h('button', { class: 'chip', onclick: () => d.close() }, t('nudge.notNow')),
-      h('button', { class: 'primary brand-btn', onclick: async () => {
-        d.close();
-        const p = await LocalNotifications.requestPermissions();
-        if (p.display === 'granted') void scheduleRisk();
-      } }, t('nudge.yes')))) as HTMLDialogElement;
+      h('button', { class: 'primary brand-btn', onclick: () => { d.close(); void allow(); } }, t('nudge.yes')))) as HTMLDialogElement;
   d.addEventListener('close', () => d.remove());
   document.body.append(d);
   d.showModal();

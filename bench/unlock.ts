@@ -1,6 +1,6 @@
 // Unlock moment preview: bench/unlock.html?k=shop|room|wardrobe&fig=CODE (fig=none: without a character);
 // ?fs=1 the first screen, ?fs=wb the welcome back; ?co=1 shows the first week's timeline instead;
-// ?hv=N the harvest of N chests; ?chest=N a goal chest upgraded to ×N while tapping (1–4);
+// ?hv=N the harvest of N chests; ?chest=N a goal chest upgraded to ×N while tapping (1–4), &tries=1,3 its tier ladder (the tries that lifted it);
 // ?wg=JSON the seven days of gifts with that `weekGift` state (?wg=1: a fresh first week).
 import { playUnlock } from '../src/ui/unlock';
 import { DEFAULT, encode } from '../src/ui/figure';
@@ -41,8 +41,8 @@ if (q.get('prof')) {
 } else if (q.get('chest')) {
   const up = +q.get('chest')!;
   const lt = +(q.get('light') ?? 30);
-  void Promise.all([import('../src/ui/celebrate'), import('../src/ui/dom'), import('../src/i18n/front')]).then(([c, d, f]) => ((window as unknown as { __t0: number }).__t0 = performance.now(), c.celebrate({ kind: 'chest', title: 'Read 5 pages', sub: 'Goal met', up,
-    loot: [{ kind: 'light', n: lt * up }, ...(up > 1 ? [{ kind: 'item' as const, art: d.h('span', { class: 'cel-x2' }, `×${up}`), label: f.fe('ch.up', { n: up }), rare: true }] : [])] }, null, lt * up)));
+  void Promise.all([import('../src/ui/celebrate'), import('../src/ui/dom'), import('../src/i18n/front')]).then(([c, d, f]) => ((window as unknown as { __t0: number }).__t0 = performance.now(), c.celebrate({ kind: 'chest', title: 'Read 5 pages', sub: 'Goal met', up, ...(q.get('tries') ? { tries: q.get('tries')!.split(',').map(Number) } : {}),
+    loot: [{ kind: 'light', n: lt * up }, ...(q.get('freeze') ? [{ kind: 'freeze' as const }] : []), ...(up > 1 ? [{ kind: 'item' as const, art: d.h('span', { class: 'cel-x2' }, `×${up}`), label: f.fe('ch.up', { n: up }), rare: true }] : [])] }, null, lt * up)));
 } else if (q.get('cel')) {
   // ?cel=lantern | star | medal:STEP | rosette:STEP | khatm | flame:STEP | hifz:STEP[:FROM] | icon:STEP
   const [k, a, b2] = q.get('cel')!.split(':');

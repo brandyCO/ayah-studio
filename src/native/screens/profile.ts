@@ -205,6 +205,8 @@ async function profileKids(tp: Taps, L0: Look, p: Profile, o: { mine: boolean; g
     const arts = await Promise.all(p.cups.slice(0, 10).map((pl) => drawnLater(`cup:${pl}`, () => trophy(pl, 34) as unknown as HTMLElement, 34, 34)));
     out.push(box({ k: 'cups' }, h3(ft('fr.trophies')), row({ gap: 8, wrap: true }, ...arts.map((k, i) => img(k, 34, 34, { k: `c${i}` }) ?? colN({ w: 34, h: 34, k: `c${i}` })))));
   }
+  // —— yours: the hadith level (met, understood, by heart, lived of the Forty), once a hadith was met ——
+  if (o.mine) { const lv = await levelRow(tp, o.paint); if (lv) out.push(lv); }
   // —— yours: what others see ——
   if (o.mine && !o.guest) {
     const keys: [ShowKey, string][] = [['week', ft('fr.weekXp')], ['streak', ft('fr.flame')], ['trophies', ft('fr.trophies')], ['pages', ft('fr.pages')], ['listen', ft('fr.listen')], ['badges', ft('fr.badges')]];
@@ -228,6 +230,25 @@ async function profileKids(tp: Taps, L0: Look, p: Profile, o: { mine: boolean; g
       }))));
   }
   return out;
+}
+// The hadith level row: the phone's own progress in the Forty (data/hadithLevel.ts), so only your own profile shows it.
+// Its code and the Forty's map load in the background when the Me tab opens; no paint waits for them.
+type LevelMods = [typeof import('../../data/hadithLevel'), import('../../data/courses').Unit[]];
+let levelMods: LevelMods | null = null, levelLoad: Promise<LevelMods> | null = null;
+export const warmLevel = () => (levelLoad ??= Promise.all([import('../../data/hadithLevel'),
+  import('../../data/courses').then((c) => c.courseMap('arbain')).then((m) => m.levels.flatMap((l) => l.units))])
+  .then((m) => (levelMods = m)));
+async function levelRow(tp: Taps, paint: () => void): Promise<N | null> {
+  if (!levelMods) { void warmLevel().then(paint, () => { levelLoad = null; }); return null; }
+  const v = levelMods[0].hadithLevel(levelMods[1]);
+  if (!v.met) return null;
+  const tile = (k: string, label: string, n: number, c: string) => colN({ k, grow: 1, al: 'c', gap: 2, p: [8, 4, 8, 4], r: 14, bg: PP.soft },
+    tx(num(n), 19, c, { wt: 900 }), tx(label, 12, PP.muted, { wt: 700, ta: 'c', ln: 2 }));
+  return box({ k: 'hlevel', tap: tp.on(() => { haptic(6); location.hash = '#/learn/cards'; }), label: ft('fr.hl.title') },
+    row({ al: 'c', gap: 8 }, colN({ grow: 1 }, h3(ft('fr.hl.title'))), tx(ft('fr.hl.of', { n: v.total }), 12, PP.muted, { wt: 700, ln: 1 })),
+    // two by two, so a long stage name ("Understood", other languages longer) never breaks mid-word (QA run 368)
+    row({ gap: 8 }, tile('m', ft('fr.hl.met'), v.met, PP.text), tile('u', ft('fr.hl.understood'), v.understood, PP.dark ? '#ff1cb0f6' : '#ff1480c0')),
+    row({ gap: 8 }, tile('k', ft('fr.hl.kept'), v.kept, PP.dark ? '#ff58cc02' : '#ff3f8a00'), tile('l', ft('fr.hl.lived'), v.lived, PP.dark ? '#ffffc800' : '#ffb06000')));
 }
 /** A round dark button on the banner (`.fr-dc .fr-page-top .icon-btn`). */
 const darkBtn = (key: string, tap: string, label: string, n = 0): N => colN({ w: 44, h: 44, r: 22, al: 'c', jc: 'c', bg: PP.topBtn, tap, label },
@@ -267,7 +288,8 @@ export function mount(root: HTMLElement): () => void {
     if (!guest) kids.push(door('wd', mpt('mp.wardrobe'), '#/me/wardrobe'), door('stats', mpt('mp.stats'), '#/me/stats'), door('lib', mpt('mp.lib'), '#/me/library'));
     return { top, bg: PP.bg, sky: profileSky(p.tier ?? 0), body: colN({ gap: 0, p: [0, 0, 140, 0] }, hero, colN({ gap: 10, p: [0, 16, 0, 16] }, ...kids)) };
   };
-  const scr = surface('me', root, build, ['journey-changed', 'sync-arrived', 'theme-changed', 'notifs-changed', 'rank-cache', 'my-look', 'room-look', 'garden-changed']);
+  void warmLevel().catch(() => {});
+  const scr = surface('me', root, build, ['journey-changed', 'sync-arrived', 'theme-changed', 'notifs-changed', 'rank-cache', 'my-look', 'room-look', 'garden-changed', 'cards-changed']);
   void load();
   // The room and the wardrobe drawn while the phone is idle, so their doors open at once (Marwan 2026-12-07).
   void import('../../quiet').then((q) => q.whenQuiet(() => {

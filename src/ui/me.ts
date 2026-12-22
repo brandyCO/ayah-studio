@@ -41,7 +41,6 @@ import { mt } from '../i18n/moments';
 import { flame, flameTier } from './flame';
 import { isFireDay } from '../data/fireDays';
 import { isCalm } from '../data/nightCalm';
-const hasFigure = () => { try { return !!localStorage.getItem('rankFigure'); } catch { return false; } };
 import { dayMark } from './streakMoment';
 import { rewardPalette, rgba } from './theme';
 import { badgeArt } from './badge';
@@ -67,7 +66,8 @@ import { dayCard, whyHere } from './firstSteps';
 import { openPicker } from './todayCard';
 import { currentPlan, journeyState } from '../data/journeys';
 import { loadMushaf, type Mushaf } from '../data/mushaf';
-import { fe } from '../i18n/front';
+import { fe, type FrontKey } from '../i18n/front';
+import { AGES, learnerAge, setLearnerAge } from '../data/learner';
 import { daysOpened, markRevealed, newReveal, revealed } from '../data/reveal';
 import { boostsLeft, giftsOn, useBoost } from '../data/weekGift';
 import { seasonCard } from './seasonCard';
@@ -449,13 +449,9 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
     if (!(await whenStill(1800, 60_000)) || !root.isConnected || root.classList.contains('screen-kept') || document.body.classList.contains('guiding')) { streakPlaying = false; return; }
     try { localStorage.setItem('flameSeen', dayKey()); } catch { /* ignore */ }
     const week = s.week.map((w) => ({ ...w, label: dayFmt.format(parse(w.day)) }));
-    void import('./streakMoment').then((m) => m.streakMoment(s.days, week, dayKey())).then(async () => {
-      // Every week of the streak (and the other fire days, data/fireDays.ts) the character then goes up in flames.
-      if (!isFireDay(s.days) || !hasFigure() || document.hidden) return;
-      const key = `fireSeen:${dayKey()}`;
-      try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch { return; }
-      await (await import('./powerUp')).powerUp(s.days);
-    }).finally(() => {
+    // One moment: on a fire day (data/fireDays.ts) the character going up in flames stands in for the streak scene
+    // (streakMoment.ts), never after it.
+    void import('./streakMoment').then((m) => m.streakMoment(s.days, week, dayKey())).finally(() => {
       streakPlaying = false;
       catchNext = true;
       heroSig = '';
@@ -1811,6 +1807,9 @@ export function showMeSettings(root: HTMLElement, at?: string): () => void {
         h('b', { class: 'set-label' }, t('me.pageTime')),
         h('p', { class: 'muted small' }, t('me.pageTimeHelp')),
         chips(PAGE_TIMES, (x) => x === pageSeconds(), timeLabel, (x) => setPageSeconds(x)),
+        h('b', { class: 'set-label' }, fe('ob.whoSet')),
+        h('p', { class: 'muted small' }, fe('ob.whoSetHelp')),
+        chips(AGES, (x) => x === learnerAge(), (x) => fe(`ob.b.${x}` as FrontKey), (x) => setLearnerAge(learnerAge() === x ? null : x)),
         mushafOfflineRow()),
       section(t('fav.section'),
         favouriteIds().length ? favouritesSection(favouriteIds().map(reciterById), paint) : h('p', { class: 'muted small' }, t('fav.sectionHelp')))],

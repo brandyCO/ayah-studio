@@ -3,10 +3,11 @@
 // here too, so both call the same logic.
 import { isPerfect } from '../data/courseOpts';
 import { dueOf, dueUnits } from '../data/courseSpaced';
-import { COINS, ROUNDS, UNIT_ROUNDS, QURAN_COURSES, addRound, courseMap, currentCourse, isTopic, keepLevel, roundsDone, topicNow, topics, unitsDone, type CourseId, type CourseMap, type Topic, type Unit } from '../data/courses';
+import { COINS, ROUNDS, UNIT_ROUNDS, QURAN_COURSES, FOCUS, addRound, courseMap, currentCourse, isTopic, keepLevel, roundsDone, topicNow, topics, unitsDone, type CourseId, type CourseMap, type Topic, type Unit } from '../data/courses';
+import { isLived, numbersOf } from '../data/hadithCards';
 import { claimGoal } from '../data/journey';
 import { ct, type CourseKey } from '../i18n/course';
-import { unitTitle } from './courseRun';
+import { unitKicker, unitTitle } from './courseRun';
 import { haptic, toast } from './dom';
 
 export const SWAY = [0, 46, 70, 46, 0, -46, -70, -46];
@@ -27,6 +28,7 @@ export const G = {
   list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
   crown: '<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z" fill="currentColor"/>',
   bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="currentColor"/>',
+  leaf: '<path d="M5 19c0-8 5-13 15-14-1 10-6 15-14 15M5 19l8-8" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
   down: '<path d="M12 4v11m-5-5 5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
 };
 const ICON: Record<string, string> = {
@@ -72,8 +74,9 @@ export type Item =
   | { k: 'unit'; u: Unit; lv: number; title: string; kicker: string; sub: string; pct: number; hue: string; steps: Step[];
     /** its review passed (a crown), played Legendary (a gold frame), items of it due back today (a "review me" mark),
      *  its flat place on the course, and a thing from its hadiths for its landmark (course data `sc`, when given) */
-    mastered: boolean; legend: boolean; due: number; flat: number; scene?: string }
-  | { k: 'gate'; lv: number; steps: Step[] };
+    mastered: boolean; legend: boolean; due: number; flat: number; scene?: string; /** "I did it" said for its hadith (knowledge with action): a leaf on its divider, no points */ lived?: boolean }
+  /** a level's Checkpoint: its name and how many of its units are passed (the section card above it fills with them) */
+  | { k: 'gate'; lv: number; steps: Step[]; name: string; got: number; of: number };
 export interface PathModel { items: Item[]; next: { what: string; act: Act } | null }
 
 /** The path round where the learner stands (`earlier` units before it; the rest fold behind "Show earlier"). */
@@ -84,7 +87,8 @@ export function pathModel(c: CourseId, map: CourseMap, earlier: number): PathMod
   const unit = (u: Unit, flat: number, lv: number, k: number): Item => {
     const done = roundsDone(c, u.id);
     const isCur = u.id === pos.unit;
-    const locked = !isOpen(c, u, flat, pos.flat);
+    // while a level's Checkpoint waits, the next level's first unit stays locked (passed or jumped to, as Duolingo's)
+    const locked = !isOpen(c, u, flat, pos.cp ? pos.flat - 1 : pos.flat);
     const title = unitTitle(u, flat);
     const steps: Step[] = [];
     let i = 0;
@@ -108,20 +112,23 @@ export function pathModel(c: CourseId, map: CourseMap, earlier: number): PathMod
     steps.push({ k: 'review', state: rState, rounds: 0, lead: isCur && rState === 'current', ...at(i++), label: rState === 'done' ? ct('c.legend') : ct('c.review'),
       cap: legend ? ct('c.legend') : ct('c.review'), glyph: legend ? G.crown : G.trophy, legend,
       act: rState === 'locked' ? { t: 'locked' } : rState === 'done' ? { t: 'legend', u } : { t: 'go', u, n: UNIT_ROUNDS } });
-    return { k: 'unit', u, lv, title, kicker: `${ct('c.level', { n: lv + 1 })} · ${ct('c.unit', { n: k + 1 })}`,
+    return { k: 'unit', u, lv, title, kicker: unitKicker(u, lv, k, total),
       sub: `${unitGoal(c, u)} · ${ct('c.lesson', { a: Math.min(done, UNIT_ROUNDS), b: UNIT_ROUNDS })}`, pct: Math.min(1, done / (UNIT_ROUNDS + 1)), hue: HUES[hue++ % HUES.length], steps,
-      mastered: done > UNIT_ROUNDS, legend, due: locked ? 0 : dueOf(c, u.id).length, flat, scene: (u as Unit & { sc?: string }).sc };
+      mastered: done > UNIT_ROUNDS, legend, due: locked ? 0 : dueOf(c, u.id).length, flat, scene: (u as Unit & { sc?: string }).sc, lived: c === 'arbain' && numbersOf(u).some(isLived) };
   };
   const gate = (lv: number): Item => {
     const done = roundsDone(c, `cp${lv}`) > 0;
     const state: State = done ? 'done' : pos.cp && pos.lv === lv ? 'current' : 'locked';
     const u = map.levels[lv].units[map.levels[lv].units.length - 1];
     if (state === 'current') next = { what: ct('c.checkpoint'), act: { t: 'go', u, n: 'cp' } };
-    return { k: 'gate', lv, steps: [{ k: 'gate', state, rounds: 0, lead: state === 'current', ...at(0), label: ct('c.checkpoint'), cap: ct('c.checkpoint'), glyph: G.gate,
+    const units = map.levels[lv].units, got = units.filter((x) => roundsDone(c, x.id) > UNIT_ROUNDS).length;
+    return { k: 'gate', lv, name: levelName(lv), got, of: units.length, steps: [{ k: 'gate', state, rounds: 0, lead: state === 'current', ...at(0), label: ct('c.checkpoint'), cap: ct('c.checkpoint'), glyph: G.gate,
       act: state === 'locked' ? { t: 'locked' } : { t: 'go', u, n: 'cp' } }] };
   };
   const items: Item[] = [];
   let flat = 0;
+  // hadiths in the course (An-Nawawi's Forty: the last unit's first number + its count)
+  const lastU = map.levels.at(-1)?.units.at(-1), total = lastU?.p ? lastU.p + (lastU.ids?.length ?? 1) - 1 : 0;
   const from = Math.max(0, pos.flat - earlier), to = pos.flat + 3;
   if (from > 0) items.push({ k: 'earlier' });
   map.levels.forEach((level, lv) => {
@@ -173,9 +180,9 @@ export function goLesson(c: CourseId, u: Unit, n: number | string) { haptic(); l
 export async function openPathChest(c: CourseId, u: Unit, title: string, from: HTMLElement | null) {
   if (roundsDone(c, `ch-${u.id}`) > 0) return;
   addRound(c, `ch-${u.id}`, 1);
-  const { celebrate } = await import('./celebrate');
-  await celebrate({ kind: 'chest', kicker: courseName(c), title, sub: '' }, from, 10);
-  claimGoal(`cch:${c}:${u.id}`, 10);
+  // the tier ladder (doc item 22): Common, and 4 tries to become Rare, Epic or Legendary
+  const { openChest } = await import('../data/goalActions');
+  await openChest(`cch:${c}:${u.id}`, 10, { kicker: courseName(c), title, sub: '' }, undefined, from);
 }
 
 // ---------- path chests after a lesson ----------
@@ -230,7 +237,7 @@ export async function topicRows(c: CourseId): Promise<{ map: CourseMap; rows: To
   let i = 0, lvShown = -1;
   map.levels.forEach((l, lv) => l.units.forEach((u) => {
     const done = roundsDone(c, u.id);
-    const open = isOpen(c, u, i, pos.flat);
+    const open = isOpen(c, u, i, pos.cp ? pos.flat - 1 : pos.flat);
     rows.push({ u, lv, title: unitTitle(u, i), open, done, mark: !open ? '🔒' : done > UNIT_ROUNDS ? '✓' : `${Math.min(done, UNIT_ROUNDS)}/${UNIT_ROUNDS}`,
       head: lv !== lvShown ? levelName(lv) : undefined });
     lvShown = lv; i++;
@@ -244,7 +251,7 @@ export async function courseGroups(): Promise<CourseGroup[]> {
   const list: Topic[] = await topics().catch(() => []);
   const row = (c: CourseId): CourseRow => ({ id: c, name: courseName(c), sub: courseSub(c), done: c !== 'memorise' && unitsDone(c) ? ct('c.unitsDone', { n: unitsDone(c) }) : '', hue: hueOf(c), icon: courseIcon(c) });
   return [
-    { title: '', rows: QURAN_COURSES.map(row) },
+    { title: '', rows: FOCUS ? [] : QURAN_COURSES.map(row) },
     { title: ct('c.hadith'), rows: list.filter((x) => x.fam === 'hadith').map((x) => row(x.id)) },
     { title: ct('c.deen'), rows: list.filter((x) => x.fam === 'deen').map((x) => row(x.id)) },
   ].filter((g) => g.rows.length);

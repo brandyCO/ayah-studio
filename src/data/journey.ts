@@ -49,6 +49,8 @@ interface DayRec {
   ls?: number;
   /** Learn: new lessons passed without a wrong answer or a slip (extra XP in Ranks). */
   lf?: number;
+  /** combo bonus XP from lessons (≤ 5 a lesson, rank_combo) */
+  lc?: number;
   /** Morning adhkar all said in the app's adhkar session. */
   ad?: 1;
   /** Evening adhkar all said. */
@@ -65,6 +67,10 @@ interface DayRec {
   n?: Record<string, number>;
   /** Ayat shared (copied as text, or a reel shared). */
   sh?: number;
+  /** Boost hours (prayerClock.ts): the base Ranks XP of what was done inside a boost — pages 10, surahs 30, reels 15,
+   *  lessons 15 — and the seconds listened inside one. Ranks doubles them (rank_boost). */
+  bo?: number;
+  bl?: number;
 }
 export interface Totals { pages: number; ayat: number; listen: number; surahs: number; reels: number; dhikr: number; juz: number; memorised: number; shares: number }
 interface State {
@@ -385,6 +391,19 @@ function surahPages(m: Mushaf) {
   return c;
 }
 
+type BoostClock = (now: number, lesson?: boolean, started?: number) => unknown;
+let clock: BoostClock | null = null;
+/** The prayer clock (prayerClock.ts) hands itself over when it loads — soon after start, with Ranks — so it stays out of
+ *  the first load. */
+export const setBoostClock = (c: BoostClock) => { clock = c; };
+/** Keeps `pts` of base XP (or `sec` listened) done at `now` on the day when a boost hour held it: Ranks doubles it. */
+function boostIf(now: Date, pts: number, sec = 0, lesson?: boolean, started?: number) {
+  if (!clock?.(now.getTime(), lesson, started)) return;
+  const d = today(now);
+  if (pts) d.bo = (d.bo ?? 0) + pts;
+  if (sec) d.bl = Math.round(((d.bl ?? 0) + sec) * 10) / 10;
+}
+
 /** A page was read (open for the reading time). Call after logging it in the reading log. */
 export function countPage(m: Mushaf, page: number, now = new Date()) {
   mark('ev:page');
@@ -393,6 +412,7 @@ export function countPage(m: Mushaf, page: number, now = new Date()) {
   const [ay, ...surahs] = onPage.get(page) ?? [0];
   const t = now.getTime();
   const d = today(now);
+  let boostPts = 10;
   d.ay = (d.ay ?? 0) + ay;
   s.totals.pages++;
   s.totals.ayat += ay;
@@ -403,6 +423,7 @@ export function countPage(m: Mushaf, page: number, now = new Date()) {
       s.finished[su] = t;
       d.s = [...(d.s ?? []), su];
       s.totals.surahs++;
+      boostPts += 30;
     }
   }
   const jz = m.pages[page - 1]?.juz;
@@ -414,6 +435,7 @@ export function countPage(m: Mushaf, page: number, now = new Date()) {
       s.totals.juz++;
     }
   }
+  boostIf(now, boostPts);
   save();
 }
 
@@ -434,17 +456,29 @@ export function addMemorised(n: number, now = new Date()) {
   save();
 }
 
-/** A Learn lesson or tasmi' was passed today (counted for goals, quests and Ranks). */
-export function addLesson(now = new Date()) {
+/** A Learn lesson or tasmi' was passed today (counted for goals, quests and Ranks). `started`: when it began (a lesson
+ *  started inside a boost hour counts in full; else the last lesson screen opened). */
+export function addLesson(now = new Date(), started?: number) {
   mark('ev:lesson');
   const d = today(now);
   d.ls = (d.ls ?? 0) + 1;
+  boostIf(now, 15, 0, true, started);
   save();
+  // A reminder shown in the last 2 hours worked (src/data/reminderBank.ts; loaded only where reminders were set).
+  try { if (localStorage.getItem('remind:pend') || localStorage.getItem('remind:shown')) void import('./reminderBank').then((m) => m.noteLesson()); } catch { /* no storage */ }
 }
 /** A new lesson passed without a wrong answer or a slip (Ranks gives it extra XP). */
 export function addFlawless(now = new Date()) {
   const d = today(now);
   d.lf = (d.lf ?? 0) + 1;
+  save();
+}
+
+/** A lesson's combo bonus XP (1–5): kept for the day, sent with rank_combo. */
+export function addCombo(xp: number, now = new Date()) {
+  if (!(xp > 0)) return;
+  const d = today(now);
+  d.lc = (d.lc ?? 0) + Math.min(5, Math.round(xp));
   save();
 }
 
@@ -486,6 +520,7 @@ export function addListen(sec: number, now = new Date()) {
   if (!(sec > 0)) return;
   const d = today(now);
   d.l = Math.round(((d.l ?? 0) + sec) * 10) / 10;
+  boostIf(now, 0, sec);
   load().totals.listen = Math.round((load().totals.listen + sec) * 10) / 10;
   save();
 }
@@ -541,6 +576,7 @@ export function reelMade(now = new Date()) {
   mark('ev:export');
   const d = today(now);
   d.r = (d.r ?? 0) + 1;
+  boostIf(now, 15);
   load().totals.reels++;
   save();
 }
@@ -651,7 +687,7 @@ function cleanOther(v: unknown): Other | null {
     const d = d0 as Record<string, unknown>;
     const o: DayRec = {};
     for (const f of ['o', 'f', 'g', 'ad', 'am'] as const) if (d[f]) o[f] = 1;
-    for (const f of ['ay', 'l', 'r', 'm', 'ls', 'lf', 'sh'] as const) if (num(d[f])) o[f] = num(d[f]);
+    for (const f of ['ay', 'l', 'r', 'm', 'ls', 'lf', 'lc', 'sh', 'bo', 'bl'] as const) if (num(d[f])) o[f] = num(d[f]);
     if (Array.isArray(d.s)) o.s = ints(d.s);
     if (Array.isArray(d.j)) o.j = ints(d.j);
     if (Array.isArray(d.cl)) o.cl = strs(d.cl);
@@ -803,7 +839,7 @@ function view(): State {
     for (const [k, b] of Object.entries(o.days)) {
       const a = (v.days[k] ??= {});
       for (const f of ['o', 'f', 'g', 'ad', 'am'] as const) if (b[f]) a[f] = 1;
-      for (const f of ['ay', 'l', 'r', 'm', 'ls', 'lf', 'sh'] as const) if (b[f]) a[f] = (a[f] ?? 0) + b[f]!;
+      for (const f of ['ay', 'l', 'r', 'm', 'ls', 'lf', 'lc', 'sh', 'bo', 'bl'] as const) if (b[f]) a[f] = (a[f] ?? 0) + b[f]!;
       if (b.s) a.s = union(a.s, b.s);
       if (b.j) a.j = union(a.j, b.j);
       if (b.cl) a.cl = union(a.cl, b.cl);

@@ -17,17 +17,11 @@ export function prepCardWins(u: Unit, units: Unit[], won: number[]): () => Promi
   const route = location.hash;
   const all = (async () => {
     if (!won.length) return null;
-    const [{ momentsNative, momentsPlaying, pictures }, scene] = await Promise.all([import('../native/moment'), import('../native/moments/cardScene')]);
+    const [{ momentsNative, pictures, chained }, scene] = await Promise.all([import('../native/moment'), import('../native/moments/cardScene')]);
     if (!momentsNative()) return null;
+    // the cards won are the unit's moment (owner 2026-12-22: one big moment per lesson), so nothing plays before them
     const cards = await cardsOf(u, units, won);
-    // the Boss's own moment first: wait until it plays (its pictures are all asked by then), then until they are drawn
-    await new Promise<void>((r) => {
-      if (momentsPlaying()) { r(); return; }
-      const f = () => { window.removeEventListener('kit-moment', f); clearTimeout(t); r(); };
-      const t = setTimeout(f, 1500);
-      window.addEventListener('kit-moment', f);
-    });
-    return { cards, pictures, prep: scene.prepCardWin };
+    return { cards, pictures, chained, prep: scene.prepCardWin };
   })().catch(() => null);
   const first = all.then((a) => (a ? a.prep(a.cards[0], a.pictures()) : null));
   return async () => {
@@ -37,6 +31,7 @@ export function prepCardWins(u: Unit, units: Unit[], won: number[]): () => Promi
     for (let j = 0; j < a.cards.length; j++) {
       const p = await next;
       if (!p || location.hash !== route) { p?.drop(); return; } // left the screen: the rest wait in the album as new
+      if (j) a.chained(); // the next card of the same moment, not a second moment
       const playing = p.go();
       next = j + 1 < a.cards.length ? a.prep(a.cards[j + 1], a.pictures()) : Promise.resolve(null);
       if (!(await playing)) { void next.then((n) => n?.drop()); return; }

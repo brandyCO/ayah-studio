@@ -7,9 +7,11 @@ import { playerRoom } from '../readerBars';
 import '../../ui/learn.css';
 import '../../ui/learnPath.css';
 import { colN, row, safe, type N } from '../nativeUi';
+import { LOCK, NODE_H, NODE_W, coinFace } from '../pathCoin';
 import { nativeSheet } from '../kit';
 import { Taps, alpha, drawn, mix, surface, svgArt, tx, img, ui, type Look } from './base';
 import { flat, idsAt, startAt, topRow } from './coursePath';
+import { boostChip, boostChipGone } from './boostChip';
 import { livingMake, livingNow } from '../livingKit';
 import { CHUNK_SIZES, hifzAt, hifzNext, juzGate, setChunk, started, surahJuz, tree, trees, type ChunkSize } from '../../data/garden';
 import { CHEST_EVERY, GATE_LIGHT, chestId, chestLight, loadSimilarKeys, markSimilarSeen, pathChunk, pathOrder, pathPosition, pathSet, pathStart, reviewSteps, setPath, startQuick, unitsOf, type PathCtx, type PathStep, type PathUnit, type Start } from '../../data/learnPath';
@@ -131,6 +133,10 @@ export async function mount(root: HTMLElement): Promise<() => void> {
     location.hash = `#/learn/page/${p}`;
   };
 
+  // The step to do now as last shown (this session): when it moved on, the new one springs out of its grey padlock into
+  // its colour with START dropping in (the phone's clock, once), as on the course paths
+  const lpPrev = (() => { try { return sessionStorage.getItem('lpLead'); } catch { return null; } })(), lpAt = Date.now() % 1e8;
+  const lpCalm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const scr = surface(SID, root, async (tp, L) => {
     const nodeB = (state: string) => cssBox(`lp-node ${state}`, [...S, 'lp-step', 'lp-nodewrap']);
     const lockB = nodeB('locked'), goldB = nodeB('done');
@@ -164,6 +170,12 @@ export async function mount(root: HTMLElement): Promise<() => void> {
     async function stepNode(st: PathStep, i: number, m: SurahMeta, lead: boolean, jump?: number[]): Promise<N> {
       const label = stepLabel(st);
       const x = SWAY[i % SWAY.length];
+      const sk = `st:${st.s}:${st.kind}:${st.range[0]}:${st.k ?? st.p ?? ''}`;
+      let fx = '';
+      if (lead && st.kind !== 'chest') {
+        if (!lpCalm && lpPrev && lpPrev !== sk) fx = `lpu${lpAt}`;
+        try { sessionStorage.setItem('lpLead', sk); } catch { /* ignore */ }
+      }
       const hue: [string, string] = st.kind === 'page' ? HUE.teal : st.kind === 'similar' ? HUE.violet : st.kind === 'chest' ? HUE.amber : themeHue(m.n);
       if (lead) next = { what: `${surahName(m)} · ${label}`, hue, glyph: glyphOf(st), run: () => runStep(st) };
       const tapCard = tp.on(() => {
@@ -186,7 +198,7 @@ export async function mount(root: HTMLElement): Promise<() => void> {
           if (state === 'locked') e.style.filter = 'grayscale(.85) opacity(.7)';
           return e;
         }, 88, 88);
-        node = colN({ al: 'c', tap: tapCard, label }, img(key, 88));
+        node = colN({ al: 'c', tap: tapCard, label, anim: state === 'ready' ? 'wiggle' : undefined }, img(key, 88));
       } else {
         // Duolingo's lesson button (Marwan 2026-12-07: "obnoxious, not clean"): one flat colour, one white icon, one darker
         // lip under it; done and the step to do now in the surah's colour, the rest flat grey. No shine, ring or numbers.
@@ -194,15 +206,21 @@ export async function mount(root: HTMLElement): Promise<() => void> {
         const [gf, ge, gi] = GREY(L);
         const [fill, edge] = cur || done ? hue : [gf, ge];
         const ic = cur || done ? WHITE : gi;
-        const gz = st.kind === 'whole' ? 36 : 32, w = 68, h = 68;
-        const g = await svgArt(`lpg:${done ? 'check' : st.kind}:${ic}:${gz}`, done ? G.check : glyphOf(st), gz, gz, ic);
-        node = colN({ w: w + 30, h: h + 8, al: 'c', jc: 's' },
-          colN({ abs: [0, null, null, 15], w, h, r: h / 2, bg: fill, edge: [8, edge], jc: 'c', al: 'c', tap: tapCard, label }, img(g, gz)));
+        // Duolingo's oval coin (pathCoin.ts); a locked lesson shows a padlock, a tasmi', page or similar step keeps its mark
+        const gz = st.kind === 'whole' ? 32 : 30;
+        const glyph = (st0: PathStep['state']) => st0 === 'done' ? G.check : st0 === 'locked' && st.kind === 'new' ? LOCK : glyphOf(st);
+        const gk = (st0: PathStep['state']) => `lp:${st0 === 'done' ? 'check' : st0 === 'locked' && st.kind === 'new' ? 'lock' : st.kind}`;
+        if (lead && fx) {
+          node = colN({ w: NODE_W, h: NODE_H, al: 'c', jc: 's' },
+            colN({ abs: [0, null, null, 0], w: NODE_W, h: NODE_H, anim: 'out', k: `${fx}:o`, ad: 0.35 }, await coinFace({ face: gf, lip: ge, glyph: glyph('locked'), ic: gi, gk: gk('locked'), gz }),
+            colN({ abs: [0, null, null, 0], w: NODE_W, h: NODE_H, anim: 'in', k: `${fx}:i`, ad: 0.35 }, await coinFace({ face: fill, lip: edge, glyph: glyph(st.state), ic, gk: gk(st.state), gz, tap: tapCard, label }))));
+        } else node = colN({ w: NODE_W, h: NODE_H, al: 'c', jc: 's' }, await coinFace({ face: fill, lip: edge, glyph: glyph(st.state), ic, gk: gk(st.state), gz, tap: tapCard, label }));
       }
       const side = x > 0 ? 'l' : 'r';
-      return colN({ al: 'c', gap: cssSize('lp-step', S).gap || 6, dx: x, k: `st:${st.s}:${st.kind}:${st.range[0]}:${st.k ?? st.p ?? ''}` },
+      return colN({ al: 'c', gap: cssSize('lp-step', S).gap || 6, dx: x, k: sk },
         // START opens the step like its button (QA run 147: people tap the bubble, as on Duolingo)
-        lead ? startBubble(lt('learn.start'), hue[0], { id: 'start', tap: tapCard, label }) : null,
+        lead ? (fx ? colN({ al: 'c', anim: 'in', k: `${fx}:s`, ad: 0.5 }, startBubble(lt('learn.start'), hue[0], { id: 'start', tap: tapCard, label }))
+          : startBubble(lt('learn.start'), hue[0], { id: 'start', tap: tapCard, label })) : null,
         // Duolingo's "Jump here?" on the first step of a surah ahead: a quick tasmi' of the surahs before it
         !lead && jump?.length ? startBubble(ct('c.jump'), hue[0], { tap: tp.on(() => {
           haptic();
@@ -222,12 +240,10 @@ export async function mount(root: HTMLElement): Promise<() => void> {
       if (lead) next = { what: label, hue: HUE.blue, glyph: G.drop, run: () => { location.hash = `#/learn/${s}`; } };
       const tr = tree(s), hz = tr ? hifzAt(tr) : null;
       void hz;
-      const dropK = await svgArt('lp-drop', G.drop, 32, 32, WHITE);
       const go = tp.on(() => { haptic(); location.hash = `#/learn/${s}`; });
       return colN({ al: 'c', gap: 6, dx: SWAY[i % SWAY.length], k: `rv${s}` },
         lead ? startBubble(lt('learn.reviewHere'), HUE.blue[0], { id: 'start', tap: go, label }) : null,
-        colN({ w: 98, h: 76, al: 'c', jc: 's' },
-          colN({ abs: [0, null, null, 15], w: 68, h: 68, r: 34, bg: HUE.blue[0], edge: [8, HUE.blue[1]], jc: 'c', al: 'c', label, tap: go }, img(dropK, 32))));
+        colN({ w: NODE_W, h: NODE_H, al: 'c', jc: 's' }, await coinFace({ face: HUE.blue[0], lip: HUE.blue[1], glyph: G.drop, ic: WHITE, gk: 'lp:drop', label, tap: go })));
     }
 
     async function hifzEnd(m: SurahMeta): Promise<N> {
@@ -259,7 +275,7 @@ export async function mount(root: HTMLElement): Promise<() => void> {
       row({ abs: end ? [0, 0, null, null] : [0, null, null, 0], w: 420, gap: 6 }, ...Array.from({ length: 30 }, () => colN({ w: 8, h: 2, r: 1, bg: c }))));
     const divider = (u: PathUnit, m: SurahMeta): N => {
       const c = alpha(L.text, 0.16);
-      return row({ id: `div:${unitKey(u)}`, gap: 12, al: 'c', p: [10, 8, 4, 8] }, dash(c, true), tx(unitTitle(u, m), 15, alpha(L.text, 0.55), { wt: 800, ta: 'c', ln: 1 }), dash(c, false));
+      return row({ id: `div:${unitKey(u)}`, gap: 12, al: 'c', p: [10, 8, 4, 8] }, dash(c, true), tx(unitTitle(u, m), 15, alpha(L.text, 0.68), { wt: 800, ta: 'c', ln: 1 }), dash(c, false));
     };
 
     /** A still picture in a bay beside the path: its first frame, grey until the step in its row is done. */
@@ -416,7 +432,7 @@ export async function mount(root: HTMLElement): Promise<() => void> {
       const a = c.act;
       dock = colN({ p: [16, 16, 14, 16], gap: 8, bg: L.card, r: [24, 24, 0, 0], bd: [1.5, L.line] },
         row({ al: 'c' }, colN({ grow: 1, gap: 2 }, tx(c.title, 19, L.text, { wt: 900 }), tx(c.sub, 13, L.muted, { wt: 700 })),
-          colN({ w: 36, h: 36, r: 18, jc: 'c', al: 'c', bg: L.soft, tap: tp.on(() => { card = null; scr.paint(); }), label: '✕' }, tx('✕', 15, L.muted, { wt: 900 }))),
+          colN({ w: 36, h: 36, r: 18, jc: 'c', al: 'c', bg: L.soft, tap: tp.on(() => { card = null; scr.paint(); }), label: t('common.close') }, tx('✕', 15, L.muted, { wt: 900 }))),
         tx(c.body, 15, L.text, { lh: 21 }),
         a ? row({ bg: a.ghost ? L.card : a.hue[0], edge: [4, a.ghost ? L.line : a.hue[1]], bd: a.ghost ? [2, L.line] : undefined, r: 16, minH: 50, jc: 'c', al: 'c', p: [12, 16, 12, 16],
           tap: tp.on(() => { haptic(); a.run(); }), label: a.label }, tx(a.label.toUpperCase(), 16, a.ghost ? a.hue[0] : WHITE, { wt: 900, ls: 0.8, ta: 'c' })) : null);
@@ -456,6 +472,9 @@ export async function mount(root: HTMLElement): Promise<() => void> {
           img(bK, 24), tx(fe('pr.btn'), 10, WHITE, { wt: 900, ln: 1 })));
       }
       dock = row({ p: [10, 16, 16, 16], gap: cssSize('lp-dock', W).gap || 10, al: 'c' }, ...parts);
+      // Boost hours: a glowing 2× chip over Continue while XP counts double.
+      const boost = boostChip(() => scr.paint());
+      if (boost) dock = colN({ gap: 2 }, boost, dock);
     }
 
     // the plain background, nothing drawn behind the path (Duolingo's)
@@ -509,7 +528,7 @@ export async function mount(root: HTMLElement): Promise<() => void> {
         row({ gap: 10 },
           row({ grow: 1, p: [12, 12, 12, 12], r: 16, jc: 'c', bg: L.soft, bd: [2, L.line], edge: [4, L.line], tap: tp.on(() => { close(); location.hash = '#/learn/hifz'; }), label: lt('learn.hifzShelf') },
             tx(lt('learn.hifzShelf'), 14, L.text, { wt: 900, ta: 'c' })),
-          row({ grow: 1, p: [12, 12, 12, 12], r: 16, jc: 'c', bg: GREEN[0], edge: [4, GREEN[1]], tap: tp.on(() => { close(); location.hash = `#/learn/${m.n}`; }), label: 'go' },
+          row({ grow: 1, p: [12, 12, 12, 12], r: 16, jc: 'c', bg: GREEN[0], edge: [4, GREEN[1]], tap: tp.on(() => { close(); location.hash = `#/learn/${m.n}`; }) },
             tx(lt(tr?.full ? (hz?.due ? 'learn.goReviewNow' : 'learn.goRecite') : 'learn.continue'), 14, WHITE, { wt: 900, ta: 'c' }))));
     });
   }
@@ -607,5 +626,5 @@ export async function mount(root: HTMLElement): Promise<() => void> {
   };
   let off: { remove: () => void } | null = null, dead = false;
   void ui().addListener('scroll', (e) => { if (e.sid !== SID) return; sy = e.y; repin(); }).then((h) => { if (dead) h.remove(); else off = h; }).catch(() => {});
-  return () => { dead = true; off?.remove(); clearTimeout(soonT); scr.gone(); };
+  return () => { dead = true; off?.remove(); clearTimeout(soonT); boostChipGone(); scr.gone(); };
 }

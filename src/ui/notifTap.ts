@@ -7,6 +7,7 @@
 //   focus  'claim': the goals screen brings the waiting chest into view
 //   fid    that very chest (goal id, 'all') opens there
 //   run    'gifts': the waiting gifts play once there
+//   rb     a reminder bank's line (src/data/reminderBank.ts): the tap is counted, anonymously
 //   du/dus a prayer's du'a / after-salah adhkar open over the prayer screen
 import { isNative } from '../native';
 
@@ -21,10 +22,11 @@ export function goTo(to: NDest) {
   if (to.run === 'gifts') setTimeout(() => void import('./giftOpen').then((m) => m.openWaitingGifts()), 400);
 }
 
-type Extra = { hash?: unknown; fid?: unknown; sk?: unknown; sv?: unknown; focus?: unknown; run?: unknown; du?: unknown; dus?: unknown } | undefined;
+type Extra = { rb?: unknown; hash?: unknown; fid?: unknown; sk?: unknown; sv?: unknown; focus?: unknown; run?: unknown; du?: unknown; dus?: unknown } | undefined;
 
 export function handleNotifTap(x: Extra) {
   if (!x) return;
+  if (typeof x.rb === 'string') { const rb = x.rb; void import('../data/reminderBank').then((m) => m.noteOpened(rb)); }
   const hash = typeof x.hash === 'string' && x.hash.startsWith('#/') ? x.hash : '';
   const store: [string, string] | undefined = typeof x.sk === 'string' && typeof x.sv === 'string' ? [x.sk, x.sv] : undefined;
   if (x.focus === 'claim') try { sessionStorage.setItem('meFocus', 'claim'); } catch { /* private window */ }

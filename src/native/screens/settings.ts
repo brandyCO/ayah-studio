@@ -9,7 +9,8 @@ import { backBar, meCard, Taps, alpha, card, chip, iconArt, iconBtn, img, surfac
 import { t, lang, locale, setLang, type Key } from '../../i18n';
 import '../../i18n/late'; // the English strings outside the first page
 import { LANGS } from '../../i18n/langs';
-import { fe } from '../../i18n/front';
+import { fe, type FrontKey } from '../../i18n/front';
+import { AGES, learnerAge, setLearnerAge } from '../../data/learner';
 import { akt } from '../../i18n/adhkar';
 import { hdt } from '../../i18n/hadith';
 import { haptic, h, toast } from '../../ui/dom';
@@ -146,6 +147,8 @@ async function build(tp: Taps, L: Look, sub: Page | null, repaint: () => void): 
         await item('tint', 'clock', t('menu.timeTint', { state: on(timeTintOn()) }), set(() => setTimeTint(!timeTintOn())), timeTintOn()),
         label(t('me.pageTime')), note(t('me.pageTimeHelp')),
         chips(...PAGE_TIMES.map((x) => chip(L, timeLabel(x), set(() => setPageSeconds(x)), x === pageSeconds()))),
+        label(fe('ob.whoSet')), note(fe('ob.whoSetHelp')),
+        chips(...AGES.map((x) => chip(L, fe(`ob.b.${x}` as FrontKey), set(() => setLearnerAge(learnerAge() === x ? null : x)), x === learnerAge()))),
         offline),
       section(t('fav.section'), 'fav', ...(favs.length
         ? await Promise.all(favs.map(async (id) => { const r = reciterById(id); return item(`f:${id}`, 'star', reciterCredit(r), later(() => import('../../ui/favourite').then((m) => m.manageFavourite(r, null, repaint)))); }))

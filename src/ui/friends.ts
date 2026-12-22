@@ -15,7 +15,7 @@ import {
   SHOW, socialUnchanged, markSocialSeen, answerFriend, cheerFeat, featsFeed, featsNear, type NearFeat, type FriendFeat, type Feat, type Feats, type Challenge, friendMilestoneDue, askFriend, claimInvite, friendInvite, friendInviteLink, friendInvitePreview, joinFriend, myFriends, myInvites, myShow, peekProfile, preloadProfiles, rankProfile, removeFriend, sendProfile,
   blockPlayer, unblockPlayer, myBlocks, reportPlayer, type ReportWhy, followPlayer, unfollowPlayer, followList, dropFollower, myFlag, setFlag, myFollows, newFollowers, markFollowersSeen, type Follower, type Follows,
   type Friend, type Friends, type Invites, type Profile, type Row, type ShowKey,
-  profileAt, keptSince, myEffect,
+  profileAt, keptSince, myEffect, FEAT_COURSES,
 } from '../together/ranks';
 import { updatedNote } from './updatedAgo';
 import { isOffline } from '../together/outbox';
@@ -26,7 +26,10 @@ import { TIER_RING, avatar, trophy } from './rankAvatars';
 import { blazingPair, powerLevel, powerUp } from './powerUp';
 import { ptsIcon, share, sheet, tierBadge } from './ranks';
 import { lampLine, lampPill } from './lampPill';
-import { surahName, t } from '../i18n';
+import { locale, surahName, t } from '../i18n';
+import { isTopic, topicNow } from '../data/courses';
+import { monthName } from '../data/monthBadge';
+import { monthBadgeEl } from './monthBadge';
 import '../i18n/late'; // the English strings outside the first page
 import { loadMeta, type SurahMeta } from '../data/quran';
 import { openAccount } from './account';
@@ -784,11 +787,18 @@ function followingSection(f: Follows | null, onChange: () => void): HTMLElement 
 /** A milestone in a few words ("30-day streak", "Finished Al-Mulk"). */
 export function featLabel(f: Feat, meta: SurahMeta[] | null): string {
   if (f.kind === 'surah') { const m = meta?.[f.n - 1]; return ft('fn.surah', { name: m ? surahName(m) : String(f.n) }); }
+  if (f.kind === 'unit') {
+    const c = FEAT_COURSES[Math.floor(f.n / 1000) - 1];
+    const course = c === 'understand' ? ft('fn.cUnderstand') : c === 'arabic' ? ft('fn.cArabic') : c && isTopic(c) ? topicNow(c)?.name ?? '' : '';
+    return course ? ft('fn.unit', { n: f.n % 1000, course }) : ft('fn.unitAny', { n: f.n % 1000 });
+  }
+  if (f.kind === 'month') return ft('fn.month', { month: monthName(Math.floor(f.n / 100), f.n % 100, locale()) });
   return ft(`fn.${f.kind}` as FriendKey, { n: f.n });
 }
-const FEAT_IC: Record<Feat['kind'], string> = { streak: 'flame', level: 'star', surah: 'book', juz: 'book', khatm: 'trophy' };
+const FEAT_IC: Record<Feat['kind'], string> = { streak: 'flame', level: 'star', surah: 'book', juz: 'book', khatm: 'trophy', unit: 'sprout', month: 'crescent' };
 /** A milestone's premium icon: the theme's own streak flame, a level shield with its number, the mushaf, a trophy. */
 export const featArt = (f: Feat, size: number): HTMLElement => f.kind === 'level' ? levelIcon(f.n, size)
+  : f.kind === 'month' ? monthBadgeEl(f.n % 100, size)
   : f.kind === 'khatm' ? h('span', { class: 'rich-ic' }, trophy(1, size)) : richIcon(FEAT_IC[f.kind], size);
 export function ago(at: string) {
   const s = Math.max(0, (Date.now() - Date.parse(at)) / 1000);
