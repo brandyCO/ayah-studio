@@ -106,6 +106,7 @@ final class MushafView: UIView, UIGestureRecognizerDelegate {
     // over the pages (pills, hints, toasts) are left out of the drawing so they show (points of this view).
     var rest = false, holes: [CGRect] = []
     private let holeMask = CAShapeLayer()
+    private let cutMask = CAShapeLayer() // Recite's zoom: the page's ink without the words flying out of it
     var onTurn: ((Int, Int) -> Void)?, onMoving: ((Bool) -> Void)?
 
     private enum Mode { case idle, drag, settle, hold }
@@ -199,6 +200,7 @@ final class MushafView: UIView, UIGestureRecognizerDelegate {
     /// Recite mode ends: the reader is the reader again.
     func reciteEnds() {
         recite.off()
+        reciteCut(0, nil)
         CATransaction.begin(); CATransaction.setDisableActions(true)
         back.opacity = 1; reciteBg.isHidden = true
         CATransaction.commit()
@@ -228,6 +230,22 @@ final class MushafView: UIView, UIGestureRecognizerDelegate {
         holeMask.fillRule = .evenOdd; holeMask.path = m; holeMask.frame = CGRect(origin: .zero, size: rect.size)
         back.mask = holes.isEmpty ? nil : holeMask
         CATransaction.commit()
+    }
+
+    /** Recite's zoom (owner 22 Dec, "two layers"): the sheet of `page` draws its ink without the words flying from it
+     *  (`path`, page points, even-odd), so a word is never on screen twice; nil gives the ink back whole. */
+    fileprivate func reciteCut(_ page: Int, _ path: CGPath?) {
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        guard let path = path, let s = sheets.first(where: { $0.page == page }) else {
+            for s in sheets where s.ink.mask === cutMask { s.ink.mask = nil }
+            return
+        }
+        if s.ink.mask === cutMask && cutMask.path === path { return }
+        for o in sheets where o !== s && o.ink.mask === cutMask { o.ink.mask = nil }
+        cutMask.actions = ["path": NSNull(), "frame": NSNull(), "position": NSNull(), "bounds": NSNull()]
+        cutMask.fillRule = .evenOdd; cutMask.path = path; cutMask.frame = s.ink.bounds
+        s.ink.mask = cutMask
     }
 
     func clearAll() {
@@ -748,6 +766,7 @@ final class MushafRecite: UIView {
         for p in from...max(from, to) { if let pic = v.pics[p] { sig += "\(ObjectIdentifier(pic))\(pic.L != nil ? "L" : ""),"; } else { sig += "-," } }
         if sig == built { return }
         built = sig
+        cutPage = -1 // the words' boxes are made again from the new layout
         words = []; byKey = [:]; rowTop = []; heads = []
         guard let first = v.pics[from], first.words.count >= 9, area.width > 0 else { return }
         var sumW: CGFloat = 0, lineH: CGFloat = 0, maxW: CGFloat = 1, n = 0
@@ -914,10 +933,13 @@ final class MushafRecite: UIView {
                 if abs(lt.minX - lr.minX) + abs(lt.minY - lr.minY) > 0.5 { moving = true } else { lr = lt }
             }
         }
-        // the page fades into the page colour as the words leave it (its sheets are MushafView's layers, under this view)
+        // the page (MushafView's layers, under this view): whole at rest; while switching, its words fly out of it (drawn
+        // only once, by the loop below) and the paper with the rest of its ink fades as the rows' own come in
         let zp = zt > 0 ? zoomPage : v.cur
-        let pa = big || zRun ? (1 - zt) * (1 - zt) : 1
+        let flight = (big || zRun) && zt > 0.01
+        let pa: CGFloat = flight ? 1 - zt : (big && !zRun ? 0 : 1)
         CATransaction.begin(); CATransaction.setDisableActions(true); v.back.opacity = Float(pa); CATransaction.commit()
+        v.reciteCut(zp, flight && zt < 0.999 ? cutOf(zp) : nil)
         cx.saveGState()
         cx.clip(to: v.rect)
         if zt < 0.02 { pageHide(cx, zp); pageColours(cx, zp); if pageLens(cx, zp, dt) { moving = true } }
@@ -948,7 +970,7 @@ final class MushafRecite: UIView {
                 if !flying && !pz && (ty + rowH < v.rect.minY || ty > v.rect.maxY) { continue }
                 let d = w.row - lensRow
                 let rowA: CGFloat = d == 0 ? 1 : d < 0 ? (d == -1 ? 0.55 : d == -2 ? 0.35 : 0.2) : (d == 1 ? 0.75 : d == 2 ? 0.5 : 0.3)
-                let a = flying ? rowA * min(1, 0.35 + zt) + (1 - zt) * (1 - rowA) : rowA * zt
+                var a = flying ? 1 + (rowA - 1) * zt : rowA * zt // the page's ink at the start, its row's at the end
                 let l1 = area.minX + w.tx, t1 = ty
                 var box = CGRect(x: l1, y: t1, width: w.tw, height: rowH)
                 if flying {
@@ -956,6 +978,7 @@ final class MushafRecite: UIView {
                     box = CGRect(x: l0 + (l1 - l0) * zt, y: t0p + (t1 - t0p) * zt, width: w.sw + (w.tw - w.sw) * zt, height: w.sh + (rowH - w.sh) * zt)
                 }
                 let hidden = hide && !said.contains(w.key) && !bad.contains(w.key) && !isMark(w)
+                if flying && hidden { a *= zt } // covered on the page, shown faintly in the rows
                 drawWord(cx, w, colourOf(w, d), a, hidden, box)
                 if !hidden, let ob = orange[w.key] {
                     cx.saveGState(); cx.clip(to: CGRect(x: box.minX + box.width * (1 - ob.1), y: box.minY, width: box.width * (ob.1 - ob.0), height: box.height))
@@ -969,6 +992,18 @@ final class MushafRecite: UIView {
         cx.restoreGState()
         glow(cx, now)
         more = moving || zRun || glowA > 0.01
+    }
+
+    /// The boxes of a page's words that fly (page points, inside a frame round the page), made once per page and layout.
+    private var cut: CGPath?, cutPage = -1
+    private func cutOf(_ page: Int) -> CGPath? {
+        if cutPage == page, let c = cut { return c }
+        guard let v = v else { return nil }
+        let m = CGMutablePath()
+        m.addRect(CGRect(x: -2, y: -2, width: v.rect.width + 4, height: v.rect.height + 4))
+        for w in words where w.page == page { m.addRect(CGRect(x: w.sx, y: w.sy, width: w.sw, height: w.sh)) }
+        cut = m; cutPage = page
+        return m
     }
 
     /// The ayah-end marker: the last glyph "word" of its ayah (never hidden).

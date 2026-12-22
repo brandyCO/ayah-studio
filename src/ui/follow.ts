@@ -74,6 +74,14 @@ const broken = () => { try { return Date.now() - Number(localStorage.getItem('fo
 function markBroken(on: boolean) { try { if (on) localStorage.setItem('followBroken', String(Date.now())); else localStorage.removeItem('followBroken'); } catch { /* blocked */ } }
 
 let avail: Promise<boolean> | null = null;
+/** Whether the phone's own recogniser can listen to the app's recording (Android: our microphone piped to it). Elsewhere
+ *  Recite follows through our server alone, like Tarteel. */
+export const phoneRecords = () => native() && Capacitor.getPlatform() === 'android';
+/** Whether this phone's recogniser knows Arabic (Recite works without it through the server). */
+export function phoneFollows(): Promise<boolean> {
+  avail ??= native() ? Speech.available().then((r) => r.available && r.arabic !== 'no' && !broken()).catch(() => false) : Promise.resolve(!!WebCtor() && !broken());
+  return avail;
+}
 /** Whether this device can follow a recitation (in the app: only when its recogniser knows Arabic or might). */
 export function followSupported(): Promise<boolean> {
   avail ??= native() ? Speech.available().then((r) => r.available && r.arabic !== 'no' && !broken()).catch(() => false) : Promise.resolve(!!WebCtor() && !broken());
@@ -93,6 +101,12 @@ export interface FollowHandlers {
   /** Server only, just before heard(…, true) for the same part: what the server found (indices into the
    * ahead() sent with it; `flags` = said with another haraka) and the part's audio. */
   checked?(r: PartResult, pcm: Int16Array): void;
+  /** Recite's cloud follow, just before heard(…, true): when the part was said (performance.now()) and where each word
+   *  of the ahead() sent with it lies in it (s). */
+  part?(p: { t0: number; t1: number; at: Record<string, [number, number]> }): void;
+  /** The phone's recogniser cannot share the microphone with the app's own recording (Android 12 or older, or a
+   *  recogniser that ignores it): no audio for the cloud check. Recite then follows through the cloud instead. */
+  noShare?(): void;
 }
 type Why = 'denied' | 'failed' | 'quiet' | 'stopped' | 'limit';
 export interface Follower { stop(): void }
@@ -106,8 +120,9 @@ export function resetFollowUse() { use = null; }
 // with each event; `recBase` turns performance.now() into it.
 let recBase: number | null = null;
 const clock = (ms: number | undefined) => { if (typeof ms === 'number' && ms >= 0) recBase = ms - performance.now(); };
-/** True while the phone records the recitation itself (clips can be cut). */
-export const recording = () => recBase !== null;
+/** True while the phone records the recitation itself (clips can be cut): the app's microphone under the recogniser,
+ *  or the page's own recording in cloud follow. */
+export const recording = () => recBase !== null || ring !== null;
 /** A clip between two performance.now() times (≤ 20 s), as base64 Ogg Opus; null when it cannot. */
 export async function takeClip(fromPerf: number, toPerf: number): Promise<{ audio: string; ms: number } | null> {
   if (recBase === null || !native()) return null;
@@ -131,24 +146,51 @@ export interface CloudResult {
  *  start mid-word (the first word is not judged); `final`: the reciter has left the ayah (its last word is judged). */
 export interface CloudPart { s: number; a: number; from: number; of: number; cut: boolean; final: boolean }
 let warmAt = 0;
-/** Whether Recite can ask the cloud (server set, signed in, the phone records itself). */
-export async function cloudReady(): Promise<boolean> { return !!HARAKAT && native() && !!(await serverToken()); }
+/** How the last cloud check went, for the Recite bar's honest line: 'ok', or why the ayat are not being checked. */
+export type CloudState = 'ok' | 'norec' | 'offline' | 'auth' | 'limit' | 'error';
+let cloudState: CloudState = 'ok';
+export const cloudStatus = (): CloudState => cloudState;
+const failed = (status: number): CloudState => (status === 401 || status === 403 ? 'auth' : status === 429 ? 'limit' : !navigator.onLine ? 'offline' : 'error');
+/** Whether Recite can ask the cloud (server set, signed in, the app can record: the phone's microphone or the page's). */
+export async function cloudReady(): Promise<boolean> { return !!HARAKAT && (native() || canRecord()) && !!(await serverToken()); }
 /** Wakes the server (Cloud Run scales to zero) when Recite opens, so the first ayah's check does not wait for it. */
-export function warmCloud() {
-  if (!HARAKAT || Date.now() - warmAt < 60_000) return;
+export function warmCloud() { void cloudHealth(); }
+let healthy: Promise<boolean> | null = null;
+/** The server answers (a cold start takes ~8 s): asked once a minute at most, a failed answer asked again next time. */
+export function cloudHealth(): Promise<boolean> {
+  if (!HARAKAT) return Promise.resolve(false);
+  if (healthy && Date.now() - warmAt < 60_000) return healthy;
   warmAt = Date.now();
-  void fetch(`${HARAKAT}/health`, { cache: 'no-store' }).catch(() => {});
+  const h = fetch(`${HARAKAT}/health`, { cache: 'no-store', signal: AbortSignal.timeout?.(20_000) }).then((r) => r.ok).catch(() => false);
+  healthy = h;
+  void h.then((ok) => { if (!ok && healthy === h) { healthy = null; warmAt = 0; } });
+  return h;
 }
+/** Recite's cloud follow: 'connecting' until the server first answered, then 'on'; `late`: how long the oldest part
+ *  still waiting for its answer has waited (ms), so the bar can say "Checking…" when the network is slow. */
+let phase: 'off' | 'connecting' | 'on' = 'off';
+let oldestAt = 0;
+export const cloudPhase = () => phase;
+export const cloudLate = () => (oldestAt ? performance.now() - oldestAt : 0);
 /** The recitation between two performance.now() times (≤ 30 s), checked against `words` (as written, from the first
  *  word said in that time). Null when it cannot be asked (offline, signed out, limit, too short). */
 export async function cloudCheck(fromPerf: number, toPerf: number, words: string[], level: string, part?: CloudPart): Promise<CloudResult | null> {
-  if (!HARAKAT || recBase === null || !native()) return null;
-  const from = Math.max(0, Math.round(fromPerf + recBase)), to = Math.min(Math.round(toPerf + recBase), from + 30_000);
-  if (to - from < 600) return null;
+  if (!HARAKAT) return null;
+  const phone = recBase !== null && native();
+  if (!phone && !ring) { cloudState = 'norec'; return null; }
+  if (toPerf - fromPerf < 600) return null;
   const token = await serverToken();
-  if (!token) return null;
+  if (!token) { cloudState = 'auth'; return null; }
   try {
-    const { audio } = await Speech.clip({ from, to, pcm: true });
+    let audio: string;
+    if (phone) {
+      const from = Math.max(0, Math.round(fromPerf + recBase!)), to = Math.min(Math.round(toPerf + recBase!), from + 30_000);
+      ({ audio } = await Speech.clip({ from, to, pcm: true }));
+    } else {
+      const pcm = ringSlice(fromPerf, Math.min(toPerf, fromPerf + 30_000));
+      if (!pcm || pcm.length < RATE * 0.6) return null;
+      audio = b64(louder(pcm));
+    }
     warmAt = Date.now();
     const res = await fetch(`${HARAKAT}/check`, {
       method: 'POST',
@@ -156,13 +198,185 @@ export async function cloudCheck(fromPerf: number, toPerf: number, words: string
       body: JSON.stringify({ audio, words: words.slice(0, 120), level, ...part }),
       signal: AbortSignal.timeout?.(40_000), // a cold start is ~8 s; past this the ayah just goes unchecked
     });
-    if (!res.ok) return null;
+    if (!res.ok) { cloudState = failed(res.status); return null; }
     const r = await res.json() as Partial<CloudResult>;
+    cloudState = 'ok';
     return { said: r.said ?? [], skipped: r.skipped ?? [], kinds: r.kinds ?? {}, at: r.at ?? {}, ms: r.ms ?? 0, seconds: r.seconds ?? 0, mistakes: r.mistakes, checked: r.checked };
+  } catch { cloudState = navigator.onLine ? 'error' : 'offline'; return null; }
+}
+
+// —— Recite's cloud follow (owner 22 Dec: on many phones the recogniser will not share the microphone, so no ayah was
+// ever checked, "as if I'm reciting to no one"): the page records the recitation itself, cuts it at each short pause (or
+// every few seconds) and the server hears each part (our model's own reading, the same one the check uses); its words go
+// through the same matching as the phone's recogniser. The last minute stays in memory for the ayah checks. ——
+const RING_S = 120;
+let ring: { pcm: Int16Array; n: number; t0: number } | null = null;
+/** The page's recording between two performance.now() times, or null when it no longer holds them. */
+function ringSlice(fromPerf: number, toPerf: number): Int16Array | null {
+  const g = ring;
+  if (!g) return null;
+  const size = g.pcm.length;
+  let i0 = Math.round((fromPerf - g.t0) * RATE / 1000), i1 = Math.round((toPerf - g.t0) * RATE / 1000);
+  if (i0 < Math.max(0, g.n - size - RATE / 10)) return null; // no longer held: a part cut short would read as words skipped
+  i0 = Math.max(i0, g.n - size, 0); i1 = Math.min(i1, g.n);
+  if (i1 <= i0) return null;
+  const out = new Int16Array(i1 - i0);
+  for (let i = i0; i < i1; i++) out[i - i0] = g.pcm[i % size];
+  return out;
+}
+/** A soft voice brought up to a steady level (≈ −20 dBFS speech, ≤ 8×, peaks under −1 dBFS), as the model hears best. */
+function louder(pcm: Int16Array): Int16Array {
+  let peak = 1, e = 0, m = 0;
+  for (let i = 0; i < pcm.length; i++) { const v = Math.abs(pcm[i]); if (v > peak) peak = v; }
+  const gate = peak / 8;
+  for (let i = 0; i < pcm.length; i++) { const v = pcm[i]; if (Math.abs(v) > gate) { e += v * v; m++; } }
+  const rms = m ? Math.sqrt(e / m) : peak / 4;
+  const gain = Math.max(1, Math.min(8, 3277 / Math.max(rms, 1), 29_164 / peak));
+  if (gain === 1) return pcm;
+  const out = new Int16Array(pcm.length);
+  for (let i = 0; i < pcm.length; i++) out[i] = Math.max(-32768, Math.min(32767, Math.round(pcm[i] * gain)));
+  return out;
+}
+/** Loudness of the last stretch of the phone's own recording (dBFS of its loudest quarter), null when it cannot tell:
+ *  speech there while the recogniser hears nothing means the recogniser is not getting the sound. */
+async function recentLevel(ms: number): Promise<number | null> {
+  if (recBase === null || !native()) return null;
+  try {
+    const to = Math.round(performance.now() + recBase), { audio } = await Speech.clip({ from: Math.max(0, to - ms), to, pcm: true });
+    const bin = atob(audio), n = bin.length >> 1, fr: number[] = [];
+    for (let f = 0; f + FRAME <= n; f += FRAME) {
+      let e = 0;
+      for (let i = f; i < f + FRAME; i++) { const v = ((bin.charCodeAt(2 * i + 1) << 8) | bin.charCodeAt(2 * i)) << 16 >> 16; e += v * v; }
+      fr.push(10 * Math.log10(e / FRAME / 1_073_741_824 + 1e-10));
+    }
+    if (fr.length < 10) return null;
+    fr.sort((a, b) => b - a);
+    return fr[Math.floor(fr.length / 4)];
   } catch { return null; }
 }
 
-/** Nothing heard for this long: the microphone stops by itself. */
+/** Starts Recite's cloud follow: the page records, each part is heard by the server. Null when it cannot start.
+ *  Parts wait in order while the server wakes or the network drops and are sent again (1, 2, 4… 8 s apart) until the
+ *  recording no longer holds them (2 min); a refusal for the account (401) or today's limit (429) ends it. */
+export async function startCloudFollow(on: FollowHandlers): Promise<Follower | null> {
+  const token = await serverToken();
+  if (!token || !HARAKAT) return null;
+  let alive = true, lastHeard = Date.now();
+  const u = (use ??= { engine: '', way: '', ms: 0, parts: 0, runs: 0, ended: '', code: 0 });
+  u.runs++; u.engine = 'cloud';
+  let stopRec = () => {};
+  const finish = (why: Why) => {
+    if (!alive) return;
+    alive = false; clearInterval(quiet); clearTimeout(retry); stopRec(); ring = null; phase = 'off'; oldestAt = 0;
+    on.ended(why);
+  };
+  // quiet = nothing new said (voice in the recording) for a while, not answers late on a slow network
+  const quiet = window.setInterval(() => { if (Date.now() - lastHeard > QUIET_MS) finish('quiet'); }, 2000);
+  let stream: MediaStream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  } catch (e) { clearInterval(quiet); alive = false; on.ended((e as DOMException)?.name === 'NotAllowedError' ? 'denied' : 'failed'); return null; }
+  let ctx: AudioContext;
+  try { ctx = new AudioContext({ sampleRate: RATE }); } catch { ctx = new AudioContext(); }
+  const step = ctx.sampleRate / RATE;
+  const src = ctx.createMediaStreamSource(stream), proc = ctx.createScriptProcessor(2048, 1, 1), sink = ctx.createGain();
+  sink.gain.value = 0; src.connect(proc); proc.connect(sink); sink.connect(ctx.destination);
+  const g = (ring = { pcm: new Int16Array(RATE * RING_S), n: 0, t0: 0 });
+  stopRec = () => { proc.onaudioprocess = null; stream.getTracks().forEach((t) => t.stop()); void ctx.close().catch(() => {}); };
+  phase = 'connecting';
+  let up = false;
+  // cutting: a part ends at a short pause (0.3 s) once it holds 0.5 s of voice, or after 5 s (at its quietest moment)
+  const END_Q = 15, MIN_V = 25, MAX_F = 250;
+  let floor = -50, startF = -1, quietN = 0, voiceN = 0, f = 0;
+  const parts: { t0: number; t1: number }[] = [];
+  let busy = false, backoff = 0, retry = 0;
+  const lv: number[] = [];
+  const send = async () => {
+    if (busy || !parts.length || !alive || !up) return;
+    const p = parts[0], pcm = ringSlice(p.t0, p.t1);
+    if (!pcm) { parts.shift(); oldestAt = parts[0]?.t1 ?? 0; void send(); return; } // the recording no longer holds it
+    busy = true;
+    let again = false;
+    try {
+      const res = await fetch(`${HARAKAT}/check`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ audio: b64(louder(pcm)), words: (on.ahead?.() ?? []).slice(0, 80) }),
+        signal: AbortSignal.timeout?.(20_000),
+      });
+      if (!res.ok) {
+        cloudState = failed(res.status);
+        if (res.status === 429) { finish('limit'); return; }
+        if (res.status === 401 || res.status === 403) { finish('failed'); return; }
+        if (res.status === 400 || res.status === 413) { parts.shift(); return; } // this part only: the next ones go on
+        again = true; return;
+      }
+      const r = await res.json() as { heard?: string; at?: Record<string, [number, number]> };
+      backoff = 0; cloudState = 'ok';
+      parts.shift();
+      const text = (r.heard ?? '').trim();
+      if (!alive || !text) return;
+      u.parts++;
+      on.part?.({ t0: p.t0, t1: p.t1, at: r.at ?? {} });
+      on.heard(text, true);
+    } catch {
+      cloudState = navigator.onLine ? 'error' : 'offline';
+      again = true;
+    } finally {
+      busy = false;
+      oldestAt = parts[0]?.t1 ?? 0;
+      if (alive) {
+        if (again) { backoff = Math.min(backoff ? backoff * 2 : 1000, 8000); retry = window.setTimeout(() => void send(), backoff); }
+        else window.setTimeout(() => void send(), 0);
+      }
+    }
+  };
+  const cut = (i0: number, i1: number) => {
+    const t0 = g.t0 + i0 * 1000 / RATE, t1 = g.t0 + i1 * 1000 / RATE;
+    parts.push({ t0, t1 }); lastHeard = Date.now();
+    if (!oldestAt) oldestAt = t1;
+    if (!backoff) void send();
+  };
+  const frame = (db: number) => {
+    floor = db < floor ? db : floor + 0.02;
+    lv.push(db); if (lv.length > MAX_F + 10) lv.shift();
+    const voice = db > floor + 12;
+    if (startF < 0) { if (voice) { startF = Math.max(0, f - 12); quietN = 0; voiceN = 0; } return; }
+    if (voice) { quietN = 0; voiceN++; } else quietN++;
+    if (quietN >= END_Q && voiceN >= MIN_V) { cut(startF * FRAME, (f - 8) * FRAME); startF = -1; }
+    else if (f - startF >= MAX_F) {
+      // a long breath: cut at its quietest moment of the last second
+      let q = f;
+      const n = lv.length;
+      for (let i = 1; i <= 50 && i < n; i++) if (lv[n - 1 - i] < lv[n - 1 - (f - q)]) q = f - i;
+      cut(startF * FRAME, q * FRAME); startF = q; quietN = 0; voiceN = 0;
+    } else if (quietN >= END_Q * 6) startF = -1; // a cough or a click
+  };
+  void (async () => {
+    for (let wait = 1000; alive && !up; wait = Math.min(wait * 2, 8000)) {
+      if (await cloudHealth()) { up = true; phase = 'on'; void send(); return; }
+      cloudState = navigator.onLine ? 'error' : 'offline';
+      await new Promise((ok) => setTimeout(ok, wait));
+    }
+  })();
+
+  let carry: number[] = [], pos = 0;
+  proc.onaudioprocess = (ev) => {
+    if (!alive) return;
+    const inp = ev.inputBuffer.getChannelData(0);
+    if (!g.n) g.t0 = performance.now() - (inp.length / ctx.sampleRate) * 1000;
+    for (let i = pos; i < inp.length; i += step) {
+      const v = Math.max(-1, Math.min(1, inp[Math.floor(i)]));
+      g.pcm[g.n % g.pcm.length] = Math.round(v * 32767); g.n++;
+      carry.push(v);
+      if (carry.length === FRAME) { let e = 0; for (const x of carry) e += x * x; frame(10 * Math.log10(e / FRAME + 1e-10)); f++; carry = []; }
+    }
+    pos = (pos + Math.ceil((inp.length - pos) / step) * step) - inp.length;
+  };
+  try { await ctx.resume(); } catch { /* starts on its own */ }
+  return { stop: () => finish('stopped') };
+}
+
 const QUIET_MS = 20_000;
 
 /** Starts listening in Arabic; keeps listening across pauses until stop(). */
@@ -195,11 +409,12 @@ export async function startFollow(on: FollowHandlers): Promise<Follower | null> 
   }
   if (native()) {
     const subs: PluginListenerHandle[] = [];
+    let shareTold = false;
     const again = async () => {
       if (!alive) return;
       try {
         const r = await Speech.start({ lang: 'ar-SA', hints: on.hints?.() ?? [], record: true });
-        if (r.recording) clock(r.ms); else recBase = null;
+        if (r.recording) clock(r.ms); else { recBase = null; if (on.noShare && !shareTold) { shareTold = true; on.noShare(); } }
         u.engine = `${Capacitor.getPlatform()}${r.onDevice ? '-device' : ''}`; u.way = String(r.way ?? '').slice(0, 80);
       }
       catch (e) { lastCode = lastCode || -1; finish(String((e as { code?: string })?.code ?? e).includes('denied') ? 'denied' : 'failed'); }
@@ -216,7 +431,18 @@ export async function startFollow(on: FollowHandlers): Promise<Follower | null> 
       else if (d.code !== 6 && d.code !== 7 && ++fails > 4) { lastCode = d.code; finish('failed'); }
     }));
     subs.push(await Speech.addListener('end', () => { if (alive) window.setTimeout(() => void again(), wait); }));
-    stopNow = () => { recBase = null; void Speech.stop(); subs.forEach((x) => void x.remove()); };
+    // The app's microphone is piped to the recogniser; one that ignores the pipe hears silence and says nothing while
+    // the recording plainly holds a voice: two such looks in a row (~5 s of reciting unheard) and Recite moves on.
+    let loud = 0;
+    const watch = on.noShare ? window.setInterval(() => {
+      if (!alive || heardAny || shareTold || recBase === null) { if (heardAny || shareTold || !alive) clearInterval(watch); return; }
+      void recentLevel(2500).then((db) => {
+        if (db === null || heardAny || shareTold || !alive) return;
+        loud = db > -38 ? loud + 1 : 0;
+        if (loud >= 2) { shareTold = true; clearInterval(watch); on.noShare?.(); }
+      });
+    }, 2500) : 0;
+    stopNow = () => { recBase = null; clearInterval(watch); void Speech.stop(); subs.forEach((x) => void x.remove()); };
     await again();
     return { stop: () => finish('stopped') };
   }

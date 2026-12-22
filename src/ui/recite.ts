@@ -11,7 +11,7 @@
 // three times). Fair rewards: Light 2 an ayah, at most 40 a day; an ayah recited again the same day earns nothing more;
 // 5 new ayat count as a lesson (at most 3 a day), 3 light today's flame.
 import { ReciteSession, reciteWords, quranForms, quranIndex, quranFind, similarKnow, tajweedKeys, keysOf, markKey, noteMistakes, SHOWN,
-  type Level, type Mistake, type RWord } from '../data/recite';
+  type Level, type Mistake, type ReciteStats, type RWord } from '../data/recite';
 import { sendRecite, onReciteTap, argb, solidPaper, nativePagesOn, type ReciteState } from '../native/mushafNative';
 import { reciteBar, reciteCard, type ReciteBarModel, type ReciteCardModel } from '../native/reciteBars';
 import { rct } from '../i18n/recite';
@@ -86,6 +86,8 @@ interface Card {
   why?: Why; ask?: boolean;
   /** the ayah's recording, cut when the card came up (phase 3); `sent`: queued or dropped once the card left */
   clip?: Promise<{ audio: string; ms: number } | null>; sent?: boolean;
+  /** ayat the voice jumped over (one Mistake per ayah, each with its words) */
+  jump?: boolean;
 }
 
 let running: { stop(finish: boolean): void } | null = null;
@@ -95,8 +97,12 @@ export const stopRecite = () => running?.stop(false);
 export async function startRecite(host: ReciteHost): Promise<void> {
   if (running) return;
   const fl = await import('./follow');
-  void fl.cloudReady().then((ok) => { if (ok) fl.warmCloud(); }); // the server starts while the mic and page get ready
-  if (!(await fl.followSupported())) { toast(rct('rc.noVoice')); return; }
+  // Like Tarteel (owner 22 Dec): signed in, the app records the recitation itself and our server follows and judges it;
+  // the phone's own recogniser is only a faster glow where it can listen to our recording (and the follow when signed out)
+  const signedIn = fl.cloudReady().catch(() => false);
+  void signedIn.then((ok) => { if (ok) fl.warmCloud(); }); // the server starts while the mic and page get ready
+  const phoneOk = await fl.phoneFollows();
+  if (!phoneOk && !(await signedIn)) { toast(rct('rc.noVoice')); return; }
   if (!(await fl.askMic())) { toast(rct('rc.noMic')); return; }
   const [{ loadMeta }] = await Promise.all([import('../data/quran')]);
   const meta = await loadMeta();
@@ -107,14 +113,16 @@ export async function startRecite(host: ReciteHost): Promise<void> {
   const [{ helpChoice, helpOn, setHelp, queueClip, watchClips }, { kidsOn }] = await Promise.all([import('./harakatClips'), import('../data/kids')]);
   watchClips();
   // phase 2: our harakat server checks each ayah once it ends (signed in, the phone records itself; never for Kids)
-  let cloudOn = false;
-  void fl.cloudReady().then((ok) => { cloudOn = ok && !kidsOn(); if (cloudOn) fl.warmCloud(); });
+  let cloudOn = false, cloudKnown = false;
+  const cloudP = signedIn.then((ok) => { cloudOn = ok && !kidsOn(); cloudKnown = true; return cloudOn; });
 
   let forms: Set<string> | null = null, sim: Awaited<ReturnType<typeof similarKnow>> | null = null;
   void quranForms().then((f) => { forms = f; }).catch(() => {});
   void similarKnow().then((f) => { sim = f; }).catch(() => {});
   const know = { inQuran: (l: string) => !forms || forms.has(l), similar: (s: number, a: number) => sim?.(s, a) };
-  let session = new ReciteSession(words, 0, store.level, know);
+  let session = new ReciteSession(words, 0, store.level, know, false);
+  /** stretches recited before the voice moved far away (another part of the Quran): kept for the end's count */
+  const past: ReciteSession[] = [];
   let lastPage = Math.min(604, start + 1), loading = false, alive = true, listening = false, big = false, hide = store.hide, hiddenAll = hide;
   let view = store.view;
   void quranIndex().catch(() => {}); // the whole Quran, a little at a time, to find an ayah recited from another page
@@ -130,10 +138,16 @@ export async function startRecite(host: ReciteHost): Promise<void> {
   /** cards already looked at: a tap on the pill shows them again once the new ones are read */
   const done: Card[] = [];
   const idxOf = (m: Mistake) => session.words.findIndex((w) => w.s === m.s && w.a === m.a && w.i === m.w - 1);
+  /** the word (this stretch first, then the ones before it) */
+  const wordOf = (s: number, a: number, i: number) => {
+    for (const x of [session, ...past]) { const w = x.words.find((w) => w.s === s && w.a === a && w.i === i); if (w) return w; }
+    return null;
+  };
   const keysFor = (m: Mistake) => {
-    let k = idxOf(m);
-    if (k < 0 && m.type === 'extra') k = session.words.findIndex((w) => w.s === m.s && w.a === m.a && w.end); // after the ayah's last word
-    return k < 0 ? [] : keysOf(session.words[k]);
+    if (m.span) return m.span.flatMap((n) => { const w = wordOf(m.s, m.a, n - 1); return w ? keysOf(w) : []; });
+    let w = wordOf(m.s, m.a, m.w - 1);
+    if (!w && m.type === 'extra') w = session.words.find((w) => w.s === m.s && w.a === m.a && w.end) ?? null; // after the ayah's last word
+    return w ? keysOf(w) : [];
   };
   // The phone's recogniser only follows the place and lights the words (owner 17 Dec: it mishears, so it never decides a
   // mistake); its own verdicts are dropped. The cloud decides every mistake (below).
@@ -156,7 +170,7 @@ export async function startRecite(host: ReciteHost): Promise<void> {
     const said: number[] = [], dots: number[] = [];
     const now = session.saidNow();
     for (const k of now) { const w = session.words[k]; said.push(...keysOf(w)); if (w.end) said.push(markKey(w)); }
-    dots.push(...[...unseen].filter((k) => red.has(k)));
+    dots.push(...[...unseen].filter((k) => red.has(k) || orange.has(k)));
     const p = host.page(), c = session.cursor > 0 ? session.words[Math.min(session.cursor, session.words.length) - 1] : null;
     const ink = argb(getComputedStyle(host.view).color || (dark() ? '#ede9ff' : '#1a1a1a'));
     return {
@@ -164,7 +178,7 @@ export async function startRecite(host: ReciteHost): Promise<void> {
       x: v.left, y: v.top, w: v.width, h: Math.max(80, bottom - v.top), glowY,
       from: Math.max(start, p - 1), to: Math.min(lastPage, p + 1), lens: c ? keysOf(c)[0] : 0,
       said, bad: [...red.keys()], dots, gold: [...gold], green: [...green], orange: [...orange].flatMap(([k, b]) => [k, b[0], b[1]]),
-      colors: { ink, orange: '#ffff9f43', back: argb(solidPaper(host.view)), said: dark() ? '#ff7fb2ff' : '#ff2f6fdb', bad: '#ffff8fa8', gold: dark() ? '#ffffc800' : '#ffc99700', green: dark() ? '#ff7ee05a' : '#ff3f9a00',
+      colors: { ink, orange: dark() ? '#ffff6b6b' : '#ffd42a2a', back: argb(solidPaper(host.view)), said: dark() ? '#ff7fb2ff' : '#ff2f6fdb', bad: dark() ? '#ffff6b6b' : '#ffd42a2a', gold: dark() ? '#ffffc800' : '#ffc99700', green: dark() ? '#ff7ee05a' : '#ff3f9a00',
         lens: '#339a6bff', glowA: '#ff5b3fbf', glowB: '#ff9a6bff', glowC: '#ffffc800' },
     };
   }
@@ -176,18 +190,36 @@ export async function startRecite(host: ReciteHost): Promise<void> {
   // when each word was reached (performance.now()), for the ayah's clip (phase 3)
   const wordAt = new Map<number, number>();
   let reached = 0;
+  /** words the voice jumped over ("s:a:i"): marked by the phone, never sent to the cloud as said */
+  const jumped = new Set<string>();
+  const wk = (w: RWord) => `${w.s}:${w.a}:${w.i}`;
+  // cloud follow: where the server heard each word of the last part (its `at`, from the words sent with it)
+  let partAt: { t0: number; t1: number; at: Record<string, [number, number]>; base: number; of: ReciteSession } | null = null;
+  let aheadBase = 0;
+  const LAG = 600; // the windows below expect the phone recogniser's lag after a word's end
+  const timeOf = (k: number, now: number) => {
+    const p = partAt;
+    if (!p || p.of !== session) return now;
+    const x = p.at[String(k - p.base)];
+    return (x ? Math.min(p.t0 + x[1] * 1000, p.t1) : p.t1) + LAG;
+  };
   function heard(text: string, final: boolean) {
     if (!alive) return;
     if (echo()) { if (final) session.drop(); return; }
     const now = performance.now();
     const changed = session.hear(text, final, now);
-    for (; reached < Math.min(session.cursor, session.words.length); reached++) if (!wordAt.has(reached)) wordAt.set(reached, now);
+    const jumps = session.takeJumps();
+    for (const j of jumps) markJump(j.from, j.to);
+    for (; reached < Math.min(session.cursor, session.words.length); reached++) {
+      if (!wordAt.has(reached) && !jumped.has(wk(session.words[reached]))) wordAt.set(reached, timeOf(reached, now));
+    }
     if (session.cursor < reached) reached = Math.max(0, session.cursor);
     if (!session.found) findAnywhere(text, final);
+    else if (session.lost) findLost(session.lost, final);
     if (session.found && !big && view === 'rows') big = true;
     if (session.cursor > 0) {
       const w = session.words[Math.min(session.cursor, session.words.length) - 1];
-      if (w.page !== host.page() && Math.abs(w.page - host.page()) <= 2) host.go(w.page);
+      if (w.page !== host.page() && (Math.abs(w.page - host.page()) <= 2 || jumps.length)) host.go(w.page);
     }
     if (!loading && lastPage < 604 && session.words.length - session.cursor < 60) {
       loading = true;
@@ -195,7 +227,31 @@ export async function startRecite(host: ReciteHost): Promise<void> {
     }
     release();
     if (cloudOn) tick(final);
-    if (changed) { paintBar(); push(); }
+    if (changed || jumps.length) { paintBar(); push(); }
+  }
+  /** The voice went on further ahead than the next words: what it passed over is a mistake the phone can be sure of
+   *  (no cloud needed), one card for the stretch, its words in red, one count per ayah. */
+  function markJump(from: number, to: number) {
+    const ws = session.words, said = session.saidNow(), groups = new Map<string, number[]>();
+    for (let k = from; k < to && k < ws.length; k++) {
+      if (said.has(k)) continue;
+      const w = ws[k];
+      jumped.add(wk(w));
+      const g = `${w.s}:${w.a}`;
+      (groups.get(g) ?? groups.set(g, []).get(g)!).push(k);
+    }
+    if (!groups.size) return;
+    const ms: Mistake[] = [];
+    for (const ks of groups.values()) {
+      const w = ws[ks[0]];
+      const m: Mistake = { s: w.s, a: w.a, w: w.i + 1, type: 'skip', expect: ks.map((k) => ws[k].text).join(' '), heard: null, conf: 1, src: 'phone', at: null,
+        span: ks.map((k) => ws[k].i + 1) };
+      ms.push(m);
+      for (const g of keysFor(m)) { red.set(g, m); unseen.add(g); }
+      session.judged.push(m);
+    }
+    cards.push({ kind: 'mistake', ms, hist: 0, more: false, jump: true });
+    mark('ev:recite-jump');
   }
 
   // —— an ayah from anywhere (owner 22 Dec: "just recite, and the highlight starts on whatever ayah, on whatever page"):
@@ -216,14 +272,47 @@ export async function startRecite(host: ReciteHost): Promise<void> {
       const ws = await reciteWords(p, Math.min(604, p + 1));
       if (!alive || session.found || !ws.length) return;
       const hint = Math.max(0, ws.findIndex((w) => w.s === hit.s && w.a === hit.a && w.i >= hit.i));
-      session = new ReciteSession(ws, hint, session.level, know);
+      session = new ReciteSession(ws, hint, session.level, know, false);
       start = p; lastPage = Math.min(604, p + 1);
-      wordAt.clear(); reached = 0; judgedTo.clear(); finished.clear(); marks.clear(); stuck.clear();
+      wordAt.clear(); reached = 0; judgedTo.clear(); finished.clear(); marks.clear(); stuck.clear(); jumped.clear();
       tint(ws);
       if (p !== host.page()) host.go(p);
       findN = 0;
       heard(lastText, lastFinal); // the words heard so far, on the new place
     })().finally(() => { finding = false; });
+  }
+
+  // The voice went on somewhere the held pages do not have (ayat skipped past them, or another part of the Quran): the
+  // whole Quran is searched; a page a little ahead is added to this stretch (what lies between is passed over), anywhere
+  // else a new stretch starts there and the one before keeps its count for the end.
+  let seeking = false;
+  function findLost(text: string, final: boolean) {
+    if (seeking) return;
+    seeking = true;
+    void (async () => {
+      const hit = await quranFind(text).catch(() => null);
+      if (!hit || !alive) return;
+      const { loadMushaf } = await import('../data/mushaf');
+      const p = (await loadMushaf()).pageOf(hit.s, hit.a);
+      if (p >= start && p <= lastPage) return; // held: the session takes it up as the words come
+      if (p > lastPage && p - lastPage <= 20) {
+        const more = await reciteWords(lastPage + 1, Math.min(604, p + 1));
+        if (!alive || !more.length) return;
+        session.extend(more); tint(more); lastPage = Math.min(604, p + 1);
+        if (final) heard(text, true); // a partial carries on by itself with the next one
+        return;
+      }
+      const ws = await reciteWords(p, Math.min(604, p + 1));
+      if (!alive || !ws.length) return;
+      session.finish(); past.push(session);
+      const hint = Math.max(0, ws.findIndex((w) => w.s === hit.s && w.a === hit.a && w.i >= hit.i));
+      session = new ReciteSession(ws, hint, session.level, know, false);
+      start = p; lastPage = Math.min(604, p + 1);
+      wordAt.clear(); reached = 0; judgedTo.clear(); finished.clear(); marks.clear(); stuck.clear(); jumped.clear();
+      tint(ws);
+      if (p !== host.page()) host.go(p);
+      heard(text, true);
+    })().finally(() => { seeking = false; });
   }
 
   // —— live cloud checks (owner 17 Dec, "like Tarteel"): at each pause, or every ~4 s while the reciter goes on, the new
@@ -238,12 +327,21 @@ export async function startRecite(host: ReciteHost): Promise<void> {
   // the reciter says another word or 4 s pass: an answer that needs no network comes back at once, and asking again
   // straight away locked the app (owner 22 Dec: frozen at the end of Al-Muddaththir, no button worked)
   const stuck = new Map<string, { n: number; at: number }>();
+  // an ayah's final check that failed on the network is asked again (2, 4, 8 s) before it is left unchecked
+  const retry = new Map<string, { n: number; at: number }>();
   const ayahIdx = (s: number, a: number) => session.words.map((w, k) => (w.s === s && w.a === a ? k : -1)).filter((k) => k >= 0);
-  const timer = setInterval(() => { if (alive && cloudOn) tick(false); }, 250);
+  const timer = setInterval(() => {
+    if (!alive) return;
+    if (cloudOn) tick(false);
+    if (line() !== lastLine) paintBar();
+  }, 250);
   function tick(pause: boolean) {
     if (inFlight || !alive) return;
+    const now0 = performance.now();
     for (const key of session.doneAyat()) {
       if (finished.has(key)) continue;
+      const rt = retry.get(key);
+      if (rt && rt.at > now0) continue;
       const [s, a] = key.split(':').map(Number);
       void send(s, a, true); return;
     }
@@ -269,19 +367,28 @@ export async function startRecite(host: ReciteHost): Promise<void> {
     while (frm < idx.length - 1 && end - ((times[frm] ?? end) - 1800) > 25_000) frm++; // ≤ ~27 s a request
     const start = (times[frm] ?? end) - (frm ? 1200 : 1800);
     inFlight = true; lastSend = performance.now();
+    const sess = session;
     try {
       const sent = idx.slice(frm);
       const r = await fl.cloudCheck(start, end, sent.map((k) => session.words[k].text), session.level,
         { s, a, from: frm, of: idx.length, cut: frm > 0, final });
-      if (!alive) return;
+      if (!alive || sess !== session) return; // the voice moved to another stretch meanwhile
+      paintBar(); // the check's state (offline, limit…) shows on the bar
       const reachedN = idx.filter((k) => wordAt.has(k)).length;
-      if (!r?.checked) { if (final) finished.add(key); else stuck.set(key, { n: reachedN, at: performance.now() }); return; } // offline, limit, older server: the ayah goes unchecked
+      if (!r?.checked) {
+        const st = fl.cloudStatus(), again = (retry.get(key)?.n ?? 0) + 1;
+        if (final && (st === 'offline' || st === 'error') && again <= 3) retry.set(key, { n: again, at: performance.now() + 1000 * 2 ** again });
+        else if (final) finished.add(key); // limit, signed out, the audio gone: the ayah goes unchecked (the bar says why)
+        else stuck.set(key, { n: reachedN, at: performance.now() });
+        return;
+      }
+      retry.delete(key);
       const mine = marks.get(key) ?? marks.set(key, new Map()).get(key)!;
       for (const i of r.checked) { const old = mine.get(frm + i); if (old) { unmark(old); mine.delete(frm + i); } }
       for (const c of r.mistakes ?? []) {
         if (!MARK_TYPES.has(c.type)) continue;
         const w = session.words[idx[frm + c.i]];
-        if (!w || mine.has(frm + c.i)) continue;
+        if (!w || mine.has(frm + c.i) || jumped.has(wk(w))) continue; // passed over: the phone's card has it
         const m: Mistake = { s, a, w: w.i + 1, type: c.type as Mistake['type'], expect: w.text, heard: c.heard ?? null, conf: c.conf ?? 1, src: 'cloud', at: null,
           letter: c.letter, rule: c.rule, long: c.got !== undefined && c.exp !== undefined ? c.got > c.exp : undefined };
         mine.set(frm + c.i, m);
@@ -309,7 +416,9 @@ export async function startRecite(host: ReciteHost): Promise<void> {
   /** A mistake lands quietly: its word turns rose (a tajweed slip: only the letter, orange), the pill counts one more. */
   function addMark(m: Mistake) {
     const ks = keysFor(m);
-    const band = m.type === 'tajweed' && ks.length === 1 && m.letter !== undefined ? letterBand(m.expect, m.letter) : null;
+    // owner 22 Dec: red at the exact spot: a word missed or said wrongly whole; a letter, a haraka or a tajweed slip only
+    // its letter's slice of the word (the mushaf draws each word as one shape)
+    const band = m.type !== 'skip' && m.type !== 'wrong' && ks.length === 1 && m.letter !== undefined ? letterBand(m.expect, m.letter) : null;
     for (const k of ks) { if (band) orange.set(k, band); else red.set(k, m); unseen.add(k); }
     session.judged.push(m);
     cards.push({ kind: 'mistake', ms: [m], hist: noteMistakes([m])[0], more: false });
@@ -326,19 +435,60 @@ export async function startRecite(host: ReciteHost): Promise<void> {
     const ts = idx.map((k) => wordAt.get(k)).filter((t): t is number => t !== undefined);
     return ts.length ? [Math.min(...ts) - 1800, Math.max(...ts) + 900] : null;
   }
-  async function listen() {
-    if (follower || !alive) return;
-    listening = true; paintBar(); push();
-    follower = await fl.startFollow({
-      heard,
-      hints: () => [],
-      ended: (why) => {
-        follower = null; listening = false;
-        if (why === 'denied') { toast(rct('rc.noMic')); stop(false); return; }
-        if (why === 'failed' && !testing) { toast(rct('rc.noVoice')); stop(false); return; }
-        paintBar(); push();
-      },
+  // Where the phone's recogniser cannot share the microphone with the app's own recording (owner 22 Dec, Tecno: no
+  // mistake was ever marked), the recitation is followed through the cloud instead: the app records, the server hears
+  // each part. Remembered on this phone for a week, then the phone's way is tried again.
+  const PIPE = 'recitePipe';
+  const pipeOff = () => { try { const v = localStorage.getItem(PIPE); return !!v && Date.now() - Number(v.split(':')[1]) < 7 * 86_400_000; } catch { return false; } };
+  /** `cloudBlocked`: the cloud follow failed or hit today's limit in this recitation: the phone's own follow (glow only) */
+  let byCloud = false, starting = false, cloudBlocked = false;
+  function toCloud() {
+    mark('ev:recite-noshare');
+    try { localStorage.setItem(PIPE, `off:${Date.now()}`); } catch { /* storage blocked */ }
+    void cloudP.then((ok) => {
+      if (!ok || !alive || byCloud || cloudBlocked) { paintBar(); return; }
+      byCloud = true;
+      if (follower) { const f = follower; follower = null; f.stop(); void listen(); } // else listen() is still starting: it sees byCloud
     });
+  }
+  const ahead = () => { aheadBase = Math.max(0, session.cursor); return session.words.slice(aheadBase, aheadBase + 80).map((w) => w.text); };
+  async function listen() {
+    if (follower || !alive || starting) return;
+    starting = true; listening = true; paintBar(); push();
+    try {
+      // our server follows unless the phone's recogniser can listen to our own recording (Android, not found failing)
+      if (!byCloud && !cloudBlocked && (!phoneOk || !fl.phoneRecords() || pipeOff()) && await cloudP) byCloud = true;
+      if (!byCloud && !phoneOk) { toast(rct('rc.noVoice')); stop(false); return; }
+      const on = {
+        heard, ahead,
+        hints: () => [],
+        part: (p: { t0: number; t1: number; at: Record<string, [number, number]> }) => { partAt = { ...p, base: aheadBase, of: session }; },
+        noShare: toCloud,
+        ended: (why: string) => {
+          follower = null; listening = false;
+          if (why === 'denied') { toast(rct('rc.noMic')); stop(false); return; }
+          if ((why === 'failed' || why === 'limit') && byCloud) {
+            // the phone's own follow carries on (the words still light; the bar says why mistakes are not checked)
+            mark(why === 'limit' ? 'ev:recite-cloud-limit' : 'ev:recite-cloud-fail');
+            byCloud = false; cloudBlocked = true;
+            // a phone that cannot follow by itself: nothing left to listen with today (limit) or now (server down)
+            if (!phoneOk) { toast(rct(why === 'limit' ? 'rc.checkLimit' : 'rc.checkDown')); stop(false); return; }
+            if (alive) void listen();
+            return;
+          }
+          if (why === 'failed' && !testing) { toast(rct('rc.noVoice')); stop(false); return; }
+          paintBar(); push();
+        },
+      };
+      const cloud = byCloud;
+      follower = cloud ? await fl.startCloudFollow(on) : await fl.startFollow(on);
+      if (follower && !cloud && byCloud) {
+        // the phone's recogniser said while starting that it cannot share: over to the cloud
+        const f = follower; follower = null; f.stop(); starting = false;
+        return void listen();
+      }
+      if (follower) mark(cloud ? 'ev:recite-cloud' : 'ev:recite-phone');
+    } finally { starting = false; }
     if (!follower) { listening = false; paintBar(); push(); }
   }
   // QA on an emulator (no voice to hear): localStorage reciteTest = 1 gives window.__reciteSay(n, skip?, wrong?, skipN?) —
@@ -366,12 +516,35 @@ export async function startRecite(host: ReciteHost): Promise<void> {
     const c = session.cursor > 0 ? session.words[Math.min(session.cursor, session.words.length) - 1] : null;
     return c ? uiRef(meta[c.s - 1], c.a) : uiRef(meta[words[0].s - 1], words[0].a);
   };
+  /** Why the ayat are not being checked for mistakes right now ('' while they are): said plainly on the bar, never
+   *  a silent "no mistakes". */
+  function checkOff(): string {
+    if (kidsOn() || !cloudKnown) return '';
+    if (byCloud && fl.cloudPhase() === 'connecting') return fl.cloudStatus() === 'offline' ? rct('rc.checkOffline') : rct('rc.connecting');
+    if (!cloudOn) return rct('rc.checkSignIn');
+    const st = fl.cloudStatus();
+    if (st === 'offline') return rct('rc.checkOffline');
+    if (st === 'limit') return rct('rc.checkLimit');
+    if (st === 'auth') return rct('rc.checkSignIn');
+    if (st === 'error' || (st === 'norec' && !byCloud) || cloudBlocked) return rct('rc.checkDown');
+    // a slow network: the words wait for the server, said so instead of looking stuck
+    if ((byCloud && fl.cloudLate() > 2500) || (inFlight && performance.now() - lastSend > 3000)) return rct('rc.checking');
+    return '';
+  }
+  // the bar's line follows the check's state (connecting, checking, offline…) without a repaint on every tick
+  let lastLine = '';
+  function line() {
+    if (!listening) return rct('rc.paused');
+    const off = checkOff();
+    if (!session.found) return off === rct('rc.connecting') ? off : rct('rc.listenAny');
+    return off || `${rct('rc.level')}: ${rct(`rc.${session.level}`)}`;
+  }
   function paintBar() {
     if (!bar) return;
     const n = session.stats().mistakes;
     const m: ReciteBarModel = {
       title: session.found ? refNow() : rct('rc.btn'),
-      sub: listening ? (session.found ? `${rct('rc.level')}: ${rct(`rc.${session.level}`)}` : rct('rc.listenAny')) : rct('rc.paused'),
+      sub: lastLine = line(),
       listening, hide, mistakes: n, mistakesLabel: n ? rct('rc.mistakes', { n }) : '', fresh: cards.length,
       review: { label: n ? rct('rc.mistakes', { n }) : '', on: () => openCards() },
       stop: { label: rct('rc.stop'), icon: 'close', on: () => stop(true) },
@@ -456,7 +629,11 @@ export async function startRecite(host: ReciteHost): Promise<void> {
         second: { label: rct('rc.tryAgain'), on: () => redo(c) }, close, next: nextA };
     } else {
       const k = idxOf(m), aw = ayahWords();
-      const shown = m.type === 'skip' ? aw.filter((w) => c.ms.some((x) => x.w - 1 === w.i)).map((w) => w.text).join(' ') || m.expect : m.type === 'extra' ? '' : m.expect;
+      // a jump: every word passed over when they fit (≤ 10, never cut), else how many, with the ayat it spans
+      const jumpN = c.jump ? c.ms.reduce((n, x) => n + (x.span?.length ?? 1), 0) : 0, last = c.ms[c.ms.length - 1];
+      const shown = c.jump ? (jumpN <= 10 ? c.ms.map((x) => x.expect).join(' ') : '')
+        : m.type === 'skip' ? aw.filter((w) => c.ms.some((x) => x.w - 1 === w.i)).map((w) => w.text).join(' ') || m.expect : m.type === 'extra' ? '' : m.expect;
+      const span = c.jump && last !== m ? `${ref} – ${last.s === m.s ? last.a : uiRef(meta[last.s - 1], last.a)}` : ref;
       const more: string[] = [];
       if (m.heard) more.push(rct('rc.youSaid', { w: m.heard }));
       if (m.mix) { const [rs, ra] = m.mix.split(':').map(Number); if (meta[rs - 1]) more.push(rct('rc.mix', { ref: uiRef(meta[rs - 1], ra) })); }
@@ -468,7 +645,13 @@ export async function startRecite(host: ReciteHost): Promise<void> {
         feedback({ ...m, verdict: v } as Mistake & { verdict: 'good' | 'not' });
         if (c.clip && helpChoice() === null) c.ask = true;
         mark(v === 'good' ? 'ev:recite-good' : 'ev:recite-not');
-        if (v === 'not') { session.forgive(m); for (const x of keysFor(m)) { red.delete(x); orange.delete(x); unseen.delete(x); } paintBar(); push(); }
+        if (v === 'not') {
+          for (const x of c.ms) {
+            for (const n of x.span ?? [x.w]) session.forgive({ ...x, w: n });
+            for (const g of keysFor(x)) { red.delete(g); orange.delete(g); unseen.delete(g); }
+          }
+          paintBar(); push();
+        }
         if (!c.ask) toast(`✓ ${rct('rc.thanks')}`, { brief: true });
         paintCard();
       };
@@ -482,14 +665,19 @@ export async function startRecite(host: ReciteHost): Promise<void> {
         no: { label: rct('rc.askNo'), on: () => { setHelp(false); c.ask = false; paintCard(); } },
       } : undefined;
       const lp = m.letter !== undefined && m.type !== 'skip' && m.type !== 'wrong' ? letterParts(m.expect, m.letter) : null;
-      const ZWJ = '\u200d', letter = lp ? { label: rct('rc.letterIs'), text: (lp[0] ? ZWJ : '') + lp[1] + (lp[2] ? ZWJ : ''), tajweed: m.type === 'tajweed' } : undefined;
+      const ZWJ = '\u200d', join = (x: string) => (lp && lp[0] ? ZWJ : '') + x + (lp && lp[2] ? ZWJ : '');
+      const letter = lp ? { label: rct('rc.letterIs'), text: join(lp[1]), tajweed: m.type === 'tajweed',
+        base: m.type === 'haraka' && lp[1].replace(/\p{M}/gu, '') !== lp[1] ? join(lp[1].replace(/\p{M}/gu, '')) : undefined } : undefined;
       const sub = m.type === 'tajweed' ? [m.long === undefined ? '' : rct(m.long ? 'rc.tooLong' : 'rc.tooShort'), m.rule ?? ''].filter(Boolean).join(' · ') : undefined;
       model = {
-        kind: 'mistake', tag: rct(TAG[m.type] ?? 'rc.tWrong'), ref, letter, sub: sub || undefined, note: rct('rc.aiNote'),
-        words: shown || undefined, title: m.type === 'extra' && m.heard ? rct('rc.youSaid', { w: m.heard }) : undefined,
+        kind: 'mistake', tag: c.jump ? rct('rc.tSkipAyat') : rct(TAG[m.type] ?? 'rc.tWrong'), ref: span, letter, sub: sub || undefined, note: rct('rc.aiNote'),
+        words: shown || undefined,
+        title: c.jump && !shown ? rct('rc.skipWords', { n: jumpN }) : m.type === 'extra' && m.heard ? rct('rc.youSaid', { w: m.heard }) : undefined,
         more: m.type === 'extra' ? more.slice(1) : more, showMore: c.more,
         moreAct: { label: rct('rc.more'), text: rct('rc.more'), on: () => { c.more = !c.more; paintCard(); } },
-        hear: { label: rct('rc.hearRight'), text: rct('rc.hearRight'), on: () => void hearRight(m.s, m.a, Math.max(0, i - 2), i + 2) },
+        hear: { label: rct('rc.hearRight'), text: rct('rc.hearRight'), on: () => void (m.span
+          ? hearRight(m.s, m.a, m.span[0] - 1, m.span[m.span.length - 1] - 1)
+          : hearRight(m.s, m.a, Math.max(0, i - 2), i + 2)) },
         good: { label: rct('rc.good'), on: verdict('good') }, not: { label: rct('rc.not'), on: verdict('not') }, verdict: c.verdict, why: whyRow, ask: askRow,
         close, next: nextA, step: cards.length || shownStep > 1 ? `${shownStep}/${shownStep + cards.length}` : undefined,
       };
@@ -586,13 +774,14 @@ export async function startRecite(host: ReciteHost): Promise<void> {
     void sendRecite({ on: false }).catch(() => {});
     document.body.classList.remove('reciting');
     session.finish();
-    const show = finish && session.doneAyat().length > 0;
+    const all = [...past, session];
+    const show = finish && all.some((x) => x.doneAyat().length > 0);
     const back = !popped && history.state?.recite === n
       ? new Promise<void>((ok) => { const f = () => ok(); addEventListener('popstate', f, { once: true }); setTimeout(f, 900); history.back(); })
       : Promise.resolve();
     // The reader's address waits while reciting (one history entry, so leaving lands on the same address: no new route
     // back to the page Recite started on, QA run 293), then follows the page recited to.
-    void back.then(() => { host.done(!left); if (show) void finishPage(session, meta, hiddenAll); });
+    void back.then(() => { host.done(!left); if (show) void finishPage(all, meta, hiddenAll); });
   }
   running = { stop };
 
@@ -616,12 +805,16 @@ function feedback(x: Mistake & { verdict: 'good' | 'not' }) {
 // —— the finish ——
 
 const DAY_LIGHT = 40, AYAH_LIGHT = 2, DAY_LESSONS = 3;
-async function finishPage(session: ReciteSession, meta: import('../data/quran').SurahMeta[], hidden: boolean) {
+async function finishPage(all: ReciteSession[], meta: import('../data/quran').SurahMeta[], hidden: boolean) {
   const [{ dayKey }, j, ww, { overlay }, base, { bigBtn }, { cheerArt }] = await Promise.all([
     import('../data/readLog'), import('../data/journey'), import('../data/weakWords'), import('../native/screens/overlay'),
     import('../native/screens/base'), import('../native/screens/dialogs'), import('../native/screens/cheer')]);
   const { colN, row } = await import('../native/nativeUi');
-  const st = session.stats(), done = session.doneAyat();
+  // the stretches recited (one, or more when the voice moved to another part of the Quran), counted together
+  const sts = all.map((x) => x.stats()), sum = (f: (x: ReciteStats) => number) => sts.reduce((n, x) => n + f(x), 0);
+  const words = sum((x) => x.words), mistakes = sum((x) => x.mistakes);
+  const st: ReciteStats = { ayat: sum((x) => x.ayat), words, mistakes, ms: sum((x) => x.ms), accuracy: words + mistakes ? Math.round((100 * words) / (words + mistakes)) : 0 };
+  const done = [...new Set(all.flatMap((x) => x.doneAyat()))];
   // fair rewards: today's ayat once, Light capped
   const d = dayKey();
   let day: { d: string; ayat: string[]; light: number; lessons: number } = { d, ayat: [], light: 0, lessons: 0 };
@@ -634,8 +827,8 @@ async function finishPage(session: ReciteSession, meta: import('../data/quran').
   day = { ...day, ayat: [...day.ayat, ...fresh].slice(-2000), light: day.light + light };
   try { localStorage.setItem('reciteDay', JSON.stringify(day)); } catch { /* */ }
   // weak words: the shown mistakes (said right three times in Practice to leave); weak words said right now, a step out
-  const weak = session.judged.filter((m) => SHOWN.has(m.type) && m.type !== 'extra');
-  for (const k of session.saidNow()) { const w = session.words[k]; ww.markStrong(w.s, w.a, w.i); }
+  const weak = all.flatMap((x) => x.judged.filter((m) => SHOWN.has(m.type) && m.type !== 'extra'));
+  for (const x of all) for (const k of x.saidNow()) { const w = x.words[k]; ww.markStrong(w.s, w.a, w.i); }
   // Hifz: "Hide the text" the whole time and a whole surah recited counts as a recitation from memory
   if (hidden) {
     const { reciteWhole } = await import('../data/garden');
