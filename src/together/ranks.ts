@@ -999,6 +999,11 @@ async function sendBadges() {
 // A streak fire day, a new level, a surah or juz finished, a Khatm: shared with friends the day it happens, so they
 // can say MashaAllah with one tap. Each is sent once (localStorage `featSent`, the day's keys); offline it waits.
 export type FeatKind = 'streak' | 'level' | 'surah' | 'juz' | 'khatm' | 'unit' | 'month';
+/** The milestone kinds this app can draw. The server may add kinds later (unit and month came on 22 Dec); a feed
+ *  item of a kind this build does not know is left out, so News never breaks on it (Sentry AYAH-STUDIO-1W). */
+export const FEAT_KINDS: readonly FeatKind[] = ['streak', 'level', 'surah', 'juz', 'khatm', 'unit', 'month'];
+export const knownFeats = <F extends { kind: string }>(xs: F[] | null | undefined): F[] =>
+  (Array.isArray(xs) ? xs : []).filter((f) => (FEAT_KINDS as readonly string[]).includes(f?.kind));
 /** Courses in the order their unit milestones are numbered (n = (index + 1) × 1000 + unit), never reordered. */
 export const FEAT_COURSES = ['understand', 'arabic', 'arbain', 'adhkar', 'adab', 'heart', 'virtues', 'dawah', 'aqidah', 'taharah', 'salah', 'siyam',
   'zakah', 'family', 'muamalat', 'seerah'] as const;
@@ -1059,7 +1064,8 @@ export async function sendFeats(extra?: [FeatKind, number]) {
     }
   } finally { featBusy = false; }
 }
-export const featsFeed = (fresh = false) => cached('feats', () => rpc<Feats>('rank_feats_feed'), fresh);
+export const featsFeed = (fresh = false) => cached('feats', () => rpc<Feats>('rank_feats_feed'), fresh)
+  .then((v) => ({ ...v, friends: knownFeats(v?.friends), mine: knownFeats(v?.mine) }));
 /** News page (owner request 2026-11-23): milestones of readers you follow and readers near you (same flag, or clock). */
 export type NearFeat = FriendFeat & { scope: 'follow' | 'near' };
 /** When the newest news on the News page happened (ms), from what this device kept: Ranks' News button shows a dot
@@ -1069,7 +1075,7 @@ export function newestNews(): number {
   const at = (xs: unknown) => (Array.isArray(xs) ? xs : []).reduce((m: number, x) => Math.max(m, Date.parse((x as { at?: string })?.at ?? '') || 0), 0);
   return Math.max(at((k.feats as Feats | undefined)?.friends), at(k.near));
 }
-export const featsNear = (fresh = false) => cached('near', () => rpc<NearFeat[]>('rank_feats_near'), fresh);
+export const featsNear = (fresh = false) => cached('near', () => rpc<NearFeat[]>('rank_feats_near'), fresh).then(knownFeats);
 export async function cheerFeat(id: number): Promise<number> {
   let n: number;
   try { n = await rpc<number>('rank_feat_cheer', { id }); } catch (e) {

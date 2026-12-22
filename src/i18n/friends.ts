@@ -278,6 +278,6 @@ const ar: Partial<Record<FriendKey, string>> = {
 };
 
 export function ft(key: FriendKey, vars?: Record<string, string | number>): string {
-  const s = (lang() === 'ar' ? ar[key] : tr('friends', key)) ?? en[key];
+  const s = (lang() === 'ar' ? ar[key] : tr('friends', key)) ?? en[key] ?? ''; // a key built from server data may be unknown
   return fill(s, vars);
 }
