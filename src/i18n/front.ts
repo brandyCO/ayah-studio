@@ -276,6 +276,17 @@ const en = {
   'fw.bringing': 'Bringing your progress…',
   'fw.streak': '{n}-day streak',
   'fw.next': 'Next to unlock',
+  'pm.title': '{n}-day promise',
+  'pm.offer': 'Promise yourself 7 days',
+  'pm.offerSub': 'Keep your flame lit 7 days in a row and open a chest. Nothing to lose: if a day slips, start again.',
+  'pm.start': 'I promise',
+  'pm.day': 'Day {n} of {m}',
+  'pm.open': 'Open my chest',
+  'pm.kept': 'You kept your {n}-day promise',
+  'pm.next': 'Next: {n} days for a chest twice as big',
+  'pm.ended': 'Your promise ended. Start a new one any time.',
+  'pm.again': 'Promise again',
+  'sg.sub': 'A gift from us: 3 days of Devoted',
 };
 export type FrontKey = keyof typeof en;
 const ar: Partial<Record<FrontKey, string>> = {
@@ -551,6 +562,17 @@ const ar: Partial<Record<FrontKey, string>> = {
   'fw.bringing': 'نُحضر تقدّمك…',
   'fw.streak': '{n, plural, zero {# يوم متتالٍ} one {يوم متتالٍ} two {يومان متتاليان} few {# أيام متتالية} many {# يومًا متتاليًا} other {# يوم متتالٍ}}',
   'fw.next': 'التالي في الطريق',
+  'pm.title': '{n, plural, few {وعد # أيام} many {وعد # يومًا} other {وعد # يوم}}',
+  'pm.offer': 'عِد نفسك بسبعة أيام',
+  'pm.offerSub': 'أبقِ شعلتك مضيئة سبعة أيام متتالية وافتح صندوقًا. لا شيء تخسره: إن فاتك يوم فابدأ من جديد.',
+  'pm.start': 'أعِد بذلك',
+  'pm.day': 'اليوم {n} من {m}',
+  'pm.open': 'افتح صندوقي',
+  'pm.kept': 'وفيت بوعد {n, plural, few {# أيام} many {# يومًا} other {# يوم}}',
+  'pm.next': 'التالي: {n, plural, few {# أيام} many {# يومًا} other {# يوم}} لصندوق أكبر بمرتين',
+  'pm.ended': 'انتهى وعدك. ابدأ وعدًا جديدًا متى شئت.',
+  'pm.again': 'أعِد من جديد',
+  'sg.sub': 'هدية منا: 3 أيام من المُخلِص',
 };
 
 /** A string, with {name} placeholders filled from `vars`. */

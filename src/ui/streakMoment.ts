@@ -9,10 +9,11 @@
 import { flare } from './flare';
 import { t, type Key } from '../i18n';
 import '../i18n/late'; // the English strings outside the first page
-import { h } from './dom';
+import { h, toast } from './dom';
 import { holdPage, mountMoment } from './juice';
 import { sfx } from './sfx';
 import { mt, type MomentKey } from '../i18n/moments';
+import { dyt } from '../i18n/daily';
 import { fpsStart } from '../fps';
 import { isMilestone, milestoneScene } from './milestone';
 import './cel.css';
@@ -51,17 +52,36 @@ interface Bit { x: number; y: number; vx: number; vy: number; r: number; life: n
 // Beats (ms from the start).
 const B = { melt: 520, charge: 820, launch: 1080, apex: 1520, land: 1900, shoot: 1960, settle: 2180, label: 2650, week: 3000, fill: 3350, ok: 3700 };
 
-/** Plays the moment; resolves when it is closed. */
+/** Plays the moment; resolves when it is closed. Then, never as a second full-screen moment (owner 2026-12-22): a note
+ *  when the 7-day promise's chest is ready (it waits on the streak page, item 24), and the 100-day streak gift (item 28). */
 export function streakMoment(days: number, week: WeekDay[], today: string, face = false): Promise<void> {
+  return showStreak(days, week, today, face).then(() => afterStreak(days)).catch(() => {});
+}
+
+async function afterStreak(days: number) {
+  const { promiseNow } = await import('../data/streakPromise');
+  const n = promiseNow();
+  if (n.state === 'ready') {
+    const { fe } = await import('../i18n/front');
+    toast(fe('pm.kept', { n: n.goal }));
+  }
+  if (days >= 100) void (await import('../data/streakGift')).streakGift(days);
+}
+
+function showStreak(days: number, week: WeekDay[], today: string, face = false): Promise<void> {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   // On the phone the moment is its own scene built from these numbers (native/moments/streakScene.ts); no web moment.
+  // Milestone days (7, 30, 100, 365) can be shared as a card (item 35, owner 2026-12-22).
+  const share = isMilestone(days);
   if (!still && momentsNative() && stageOn()) {
     const frames = fpsStart('Streak');
     return import('../native/moments/streakScene').then(({ playStreakMoment }) => playStreakMoment({
       days, milestone: isMilestone(days), face,
       week: week.map((w) => ({ label: w.label, state: w.state, today: w.day === today })),
       words: { count: t(days === 1 ? 'me.day' : 'me.days', { n: days }),
-        sub: isMilestone(days) ? mt(`sm.m${days}` as MomentKey) : t(days === 1 ? 'sm.sub1' : 'sm.sub'), ok: t('sm.continue') },
+        sub: isMilestone(days) ? mt(`sm.m${days}` as MomentKey) : t(days === 1 ? 'sm.sub1' : 'sm.sub'), ok: t('sm.continue'),
+        share: share ? dyt('dy.share') : undefined },
+      onShare: share ? () => { void import('./streakShare').then((m) => m.shareStreak(days)); } : undefined,
       B,
     })).catch(() => false).then(() => { frames?.(); });
   }
@@ -81,13 +101,15 @@ export function streakMoment(days: number, week: WeekDay[], today: string, face 
   });
   const row = h('div', { class: 'sx-week' }, ...pips);
   const ok = h('button', { class: 'cel-ok sx-ok' }, t('sm.continue'));
+  const shareBtn = share ? h('button', { class: 'sx-share' }, dyt('dy.share')) : null;
+  shareBtn?.addEventListener('click', (e) => { e.stopPropagation(); void import('./streakShare').then((m) => m.shareStreak(days)); });
   const title = t((days === 1 ? 'sm.title1' : 'sm.title') as Key, { n: days });
   const sub = h('p', { class: 'sx-sub' }, isMilestone(days) ? mt(`sm.m${days}` as MomentKey) : t(days === 1 ? 'sm.sub1' : 'sm.sub'));
   const el = h('div', { class: `cel go sx${still ? ' done' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': title,
   },
     h('div', { class: 'sx-stage' }, cv),
     h('div', { class: 'sx-count' }, roll, label),
-    sub, row, ok);
+    sub, row, ...(shareBtn ? [shareBtn] : []), ok);
   const scene = isMilestone(days) ? milestoneScene(days, still) : null;
   if (scene) { el.prepend(scene); el.classList.add('milestone'); }
 
