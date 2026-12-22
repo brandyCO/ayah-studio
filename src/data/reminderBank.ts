@@ -4,12 +4,15 @@
 //   s  streak   the evening "your flame is waiting" note (src/ui/nudges.ts)
 //   n  next     tomorrow's lesson at the usual lesson time (src/data/courseSpaced.ts remindUsual)
 //   d  did      "Try it today" / "When will you use this?" (remindUse; the body is the learner's own action)
-// A message that was just used RESTS for a few days before it can come again on this phone (and recovers slowly after
-// that), so the same words never wear out. Which message wins is learned from everyone, anonymously: when a reminder's
-// time has passed the phone adds the word `ev:rb-{id}-s` to its daily usage words (src/usage.ts), and when it is
-// tapped `ev:rb-{id}-o`; the server only adds those up per day (no id, no account, nothing about who), and
-// `reminder_stats()` returns the last 30 days' totals per message. Each pick draws from a Beta(opens+1, misses+1) per
-// message times its recovery on this phone, so good lines are used more while the others still get tried.
+// Which message wins is learned from everyone, anonymously (refined 2026-12-22, the doc's "How it goes into Monaya's
+// code"): when a reminder's time has passed the phone adds the word `ev:rb-{id}-s` to its daily usage words
+// (src/usage.ts), when it is tapped `ev:rb-{id}-o`, and when a lesson is done within 2 hours of it being shown
+// `ev:rb-{id}-w` (once per reminder). The server only adds those up per day (no id, no account, nothing about who)
+// and once a week scores every message: the share of its reminders followed by a lesson within 2 hours, smoothed
+// towards its bank's average (`reminder_scores`, read with `reminder_stats()`). Each pick is a weighted random draw:
+// weight = the message's score × a recency penalty on this phone, 0 right after it was shown and fading over about a
+// week ((1 − e^(−days/2.5))²), so good lines come more often, the others still get their turn, and the same words don't
+// come back day after day. Until the first weekly score every message weighs the same.
 // A reminder the app cancels before its time (the flame was lit first) is never counted.
 // Bias kept in mind: a phone that never opens the app again never reports its last reminders.
 
@@ -43,58 +46,48 @@ const BANKS: Record<Bank, Msg[]> = {
     { id: 'd4', t: 'c.rb.d4t' },
   ],
 };
-/** Days a message rests on this phone after it was used, and how slowly it recovers after that. */
-const REST: Record<Bank, number> = { s: 3, n: 3, d: 2 };
-const RECOVER = 7;
+/** Recency penalty: (1 − e^(−days / FADE))² (0.11 after a day, 0.45 after 3 days, 0.88 after a week). */
+const FADE = 2.5;
+/** A lesson within this long after a reminder counts for it. */
+const WORKED = 2 * 36e5;
 
 const DAY = 864e5;
 const HIST = 'remind:hist'; // id → when it was last shown on this phone (ms)
 const PEND = 'remind:pend'; // scheduled, not yet due: [id, at]
-const STATS = 'remind:stats'; // { at, s: { id: [sent, opened] } }
+const SHOWN = 'remind:shown'; // shown in the last 2 hours, no lesson yet: [id, at]
+const STATS = 'remind:stats'; // { at, s: { id: score } } (the weekly scores)
 
 const read = <T,>(k: string, d: T): T => { try { return (JSON.parse(localStorage.getItem(k) ?? 'null') as T) ?? d; } catch { return d; } };
 const write = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* full or private */ } };
 
-type Stats = Record<string, [number, number]>;
+type Stats = Record<string, number>;
 const stats = (): Stats => read<{ at: number; s: Stats }>(STATS, { at: 0, s: {} }).s ?? {};
 
-// A Beta(a, b) draw from two Gamma draws (Marsaglia & Tsang; a, b ≥ 1 here).
-function gamma(a: number, rnd: () => number): number {
-  const d = a - 1 / 3, c = 1 / Math.sqrt(9 * d);
-  for (;;) {
-    let x: number, v: number;
-    do { const u1 = rnd() || 1e-12, u2 = rnd(); x = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2); v = 1 + c * x; } while (v <= 0);
-    v = v * v * v;
-    const u = rnd() || 1e-12;
-    if (Math.log(u) < 0.5 * x * x + d - d * v + d * Math.log(v)) return d * v;
-  }
-}
-const beta = (a: number, b: number, rnd: () => number) => { const x = gamma(a, rnd); return x / (x + gamma(b, rnd)); };
-
-/** How ready a message is at `when` after it was last used `last` (0 while resting, rising to 1). */
-function recovery(bank: Bank, last: number | undefined, when: number): number {
+/** The recency penalty at `when` for a message last shown `last` (1 if never). */
+export function recency(last: number | undefined, when: number): number {
   if (!last) return 1;
-  const days = (when - last) / DAY;
-  if (days < REST[bank]) return 0;
-  return 1 - 0.5 * Math.exp(-(days - REST[bank]) / RECOVER);
+  const r = 1 - Math.exp(-Math.max(0, when - last) / DAY / FADE);
+  return r * r;
 }
 
-/** Messages for reminders at the given times, in order (a week of evening notes at once: each its own message,
- *  none twice while resting). Falls back to the least recently used when every message rests. */
+/** Messages for reminders at the given times, in order (a week of evening notes at once), each by weighted random:
+ *  the weekly score × the recency penalty, counting the picks before it. */
 export function pickMessages(bank: Bank, times: number[], rnd: () => number = Math.random): Msg[] {
   const list = BANKS[bank], st = stats(), last = { ...read<Record<string, number>>(HIST, {}) };
+  const scored = list.some((m) => (st[m.id] ?? 0) > 0);
+  const mean = scored ? list.reduce((x, m) => x + (st[m.id] ?? 0), 0) / list.length : 1;
+  // A message the week did not score (new, or not shown) weighs its bank's average; none weighs less than 5 % of it.
+  const base = (m: Msg) => (scored ? Math.max(st[m.id] ?? mean, 0.05 * mean) : 1);
   const out: Msg[] = [];
   for (const when of times) {
-    let best: Msg | null = null, bestV = -1;
-    for (const m of list) {
-      const r = recovery(bank, last[m.id], when);
-      if (r <= 0) continue;
-      const [sent = 0, opened = 0] = st[m.id] ?? [];
-      const o = Math.min(opened, sent);
-      const v = beta(o + 1, sent - o + 1, rnd) * r;
-      if (v > bestV) { bestV = v; best = m; }
-    }
-    if (!best) best = [...list].sort((a, b) => (last[a.id] ?? 0) - (last[b.id] ?? 0))[0];
+    const w = list.map((m) => base(m) * recency(last[m.id], when));
+    const sum = w.reduce((x, y) => x + y, 0);
+    let best: Msg;
+    if (sum > 0) {
+      let r = rnd() * sum, i = 0;
+      while (i < list.length - 1 && (r -= w[i]) >= 0) i++;
+      best = list[i];
+    } else best = [...list].sort((a, b) => (last[a.id] ?? 0) - (last[b.id] ?? 0))[0];
     last[best.id] = when;
     out.push(best);
   }
@@ -122,6 +115,8 @@ export function countDue() {
   const hist = read<Record<string, number>>(HIST, {});
   for (const [id, at] of due) { hist[id] = Math.max(hist[id] ?? 0, at); mark(`ev:rb-${id}-s`); }
   write(HIST, hist);
+  write(SHOWN, [...read<[string, number][]>(SHOWN, []), ...due.filter(([, at]) => now - at < WORKED).map(([id, at]): [string, number] => [id, at])]
+    .filter(([, at]) => now - at < WORKED));
   write(PEND, pend.filter(([, at]) => at > now));
 }
 
@@ -132,7 +127,15 @@ export function noteOpened(id: string) {
   mark(`ev:rb-${id}-o`);
 }
 
-/** The last 30 days' totals, asked at most once a day. */
+/** A lesson was done: each reminder shown in the 2 hours before it counts once as having worked. */
+export function noteLesson() {
+  countDue();
+  const now = Date.now(), shown = read<[string, number][]>(SHOWN, []);
+  for (const [id, at] of shown) if (at <= now && now - at < WORKED) mark(`ev:rb-${id}-w`);
+  if (shown.length) write(SHOWN, []);
+}
+
+/** The weekly scores, asked at most once a day. */
 async function fetchStats() {
   const kept = read<{ at: number; s: Stats }>(STATS, { at: 0, s: {} });
   if (Date.now() - kept.at < DAY) return;
@@ -141,9 +144,9 @@ async function fetchStats() {
       method: 'POST', headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' }, body: '{}',
     });
     if (!r.ok) return;
-    const rows = await r.json() as { id: string; sent: number; opened: number }[];
+    const rows = await r.json() as { id: string; score: number }[];
     const s: Stats = {};
-    for (const x of rows) if (/^[snd]\d{1,2}$/.test(x.id)) s[x.id] = [Math.max(0, x.sent | 0), Math.max(0, x.opened | 0)];
+    for (const x of rows) if (/^[snd]\d{1,2}$/.test(x.id) && Number.isFinite(x.score)) s[x.id] = Math.min(1, Math.max(0, x.score));
     write(STATS, { at: Date.now(), s });
   } catch { /* offline: next time */ }
 }
