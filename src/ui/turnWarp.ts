@@ -351,7 +351,7 @@ export function shadeFor(d: string, psi: number, prof: Profile, color: string, w
 const outAt = (a: number) => { const v = Math.max(0, Math.min(1, (Math.abs(Math.sin(a)) - 0.9) / 0.1)); return v * v * (3 - 2 * v); };
 export interface PartRule { inset: number; min: number; hide: number; free?: boolean; out?: number; cut?: true | string; with?: string;
   /** Past the edge it goes on out beyond it (opaque; the caller's clip takes it), instead of waiting at the edge and fading. */
-  past?: boolean;
+  past?: boolean | number;
   /** Cut by a part's edge: that much of the part's width in from it (inside a frame, at the frame's inner edge). */
   cutIn?: number;
   /** Cut by the head's own edge pushed that far out (a mouth in a beard: cut where the beard's front is, not the skin's). */
@@ -472,7 +472,7 @@ export function turnRigid(svg: string, psi: number, prof: Profile, o: { min?: nu
       const ac = Math.max(-H, Math.min(H, aa)), sc = rule.min + (1 - rule.min) * Math.max(0, c);
       const hw = ((b[2] - b[0]) / 2) * sc, lim = rule.free ? Infinity : R * 0.97 - hw + (rule.out ?? 0) * outAt(ac);
       let X = Math.max(-Math.max(0, lim), Math.min(Math.max(0, lim), Ri * Math.sin(ac)));
-      const on = rule.past && Math.abs(aa) > H ? Math.sign(aa) * R * (Math.abs(aa) - H) * 3 : 0;
+      const on = rule.past && Math.abs(aa) > H ? Math.sign(aa) * R * (Math.abs(aa) - H) * (rule.past === true ? 3 : rule.past) : 0;
       X += on + along(r);
       const pn = nameOf.get(r);
       if (pn && on) past.set(pn, on);
