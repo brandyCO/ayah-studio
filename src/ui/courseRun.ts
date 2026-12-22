@@ -13,6 +13,7 @@ import { dimLamp, earnLamp, lamps, LAMPS } from '../data/learnLamps';
 import { loadMeta, type SurahMeta, loadWordMap, surahText, surahTranslation, surahWordMeanings } from '../data/quran';
 import { STEP_UNITS, stepsOf } from '../data/courseSteps';
 import { lang } from '../i18n';
+import { abOn } from '../net';
 import { loadChats } from '../data/chatItOut';
 import { loadMushaf, peekMushaf } from '../data/mushaf';
 import { DEFAULT_RECITER, everyayahUrl, reciterById } from '../data/reciters';
@@ -39,7 +40,7 @@ import { BAND_MAX, bandOf, hasMethod, knownByHeart, loadMethodL10n, methodOf, ME
 import { memoLines, methodBossLesson, methodLesson, openOther, placeIn, type MethodCtx } from './methodCards';
 import { keepTry, sheetCards, sheetHadiths, sheetRanges, tryAsked, type SheetCtx } from './quranSheet';
 import { hadithDetail, hadithLang } from '../data/hadith';
-import { answered, cardId, dueLines, flushAnswers, recall, refreshPool, reviewDone, seenFmt, tune } from '../data/courseModel';
+import { Adaptive, answered, cardId, dueLines, flushAnswers, markKept, memoryCheckDone, memoryCheckDue, recall, refreshPool, reviewDone, seenFmt, startDiff, tune } from '../data/courseModel';
 
 export type Kind = Exclude<CourseId, 'memorise'>;
 const WEAK = 'courseWeak';
@@ -520,6 +521,22 @@ function tipCard(f: string): Card {
 }
 /** The model's id of a card in a lesson (round: the step's, the Boss / hard ones 3). */
 const modelId = (c: string, u: string, step: number, x: Card) => x.item < 0 || x.k === 'read' ? null : cardId(c, u, x.item, x.fmt ?? x.k, x.hard || step >= UNIT_ROUNDS ? 3 : step % ROUNDS);
+/** Each card's starting difficulty from its own features (doc "From idea to screen"), before any answer is pooled. */
+function seedDiffs(c: string, u: string, step: number, cards: Card[]) {
+  const words = (t: string) => t.split(/\s+/).filter(Boolean);
+  const bigrams = (t: string) => { const a = t.replace(/\s+/g, ''); const o = new Set<string>(); for (let k = 0; k + 1 < a.length; k++) o.add(a.slice(k, k + 2)); return o; };
+  const dice = (a: string, b: string) => { const x = bigrams(a), y = bigrams(b); if (!x.size || !y.size) return 0; let n = 0; for (const g of x) if (y.has(g)) n++; return (2 * n) / (x.size + y.size); };
+  for (const x of cards) {
+    const id = modelId(c, u, step, x);
+    if (!id) continue;
+    const right = x.k === 'choice' ? x.opts[x.right]?.label ?? '' : x.k === 'order' ? x.pieces.join(' ') : x.k === 'type' ? x.answers[0] ?? '' : '';
+    if (!right) continue;
+    const w = words(right);
+    const close = x.k === 'choice' ? Math.max(0, ...x.opts.filter((_, j) => j !== x.right).map((o) => dice(o.label, right))) : x.k === 'order' ? Math.min(1, (x.extra?.length ?? 0) / 4) : 0;
+    // rare words: the share of long words (a stand-in until the course's own word counts are joined in)
+    startDiff(id, { len: w.length, rare: w.length ? w.filter((t) => t.replace(/[\u064B-\u065F\u0670]/g, '').length >= 7).length / w.length : 0, close, ar: /[\u0600-\u06FF]/.test(right) });
+  }
+}
 const memKeyOf = (c: string, u: string, x: Card) => x.item < 0 || x.k === 'read' ? null : `${c}:${u}:${x.item}:${x.ln ?? 'x'}`;
 
 /** The Forty's unit review (Boss): besides one hard question per hadith, every memorising channel the unit used, at
@@ -629,6 +646,7 @@ export interface Prep { c: Kind; unitId: string; which: string; test: boolean; s
   /** a lesson of the hadith met here, in the source's words (Try it today) */ quest?: string;
   /** a unit of the Forty's arc: one lesson a step (a long one: two) */ arc?: { long: boolean };
   /** a hadith taught with the method (data/hadithMethod.ts): its lessons for this reader, and this lesson's job (Lesson complete names it) */ method?: { plan: PlanLesson[]; job: string; /** most lessons its band allows, the Boss included */ max: number };
+  /** a 7- or 30-day memory check of another hadith rode along (marked done when the lesson ends) */ check?: { u: string; at: 7 | 30 };
   /** the seed its cards were made from, and where a left lesson was */ seed?: number; resume?: import('../data/courseOpts').Resume;
   /** a hadith's line as written, and its voice (the lesson-end summary's lines to review) */ lineOf?: (item: number, ln: number) => { s: string; play?: () => void } | null }
 
@@ -754,13 +772,31 @@ export async function prepareLesson(c: Kind, unitId: string, which: string): Pro
     const end = tail >= 0 ? tail : cards.length;
     back.forEach((b, k) => { const at = Math.max(1, Math.min(end + k, Math.round(cards.length * (0.5 + k * 0.15)))); if (meth) placeIn(cards, b, at, end + k); else cards.splice(at, 0, b); });
   }
+  // Memory checks (Portnoff et al. 2021): a hadith kept by heart ~7 and ~30 days ago gets 2 recall cards in a later
+  // lesson, no lanterns; on the A/B flag `memChecks` only (the other side is the comparison)
+  let check: Prep['check'];
+  const mc = meth && planAt(step, meth.plan) >= 1 ? memoryCheckDue(c) : null;
+  if (mc && mc.u !== unitId && await abOn('memChecks').catch(() => false)) {
+    const ou = units.find((y) => y.id === mc.u), oi = ou ? await itemsOf(c, map, ou).catch(() => null) : null;
+    const x = oi?.kind === 'hadith' ? oi.items[0] : null;
+    if (x) {
+      const n = hadithLines(x).length, rnd = seeded(seed + 131), lns = n > 1 ? [0, n - 1] : [0, 0];
+      const two = lns.map((ln, j) => memoryCard(x, 0, j ? 'fade' : 'letters', ln, 3, rnd, true)).filter((y): y is Card => !!y)
+        .map((m) => ({ ...m, from: mc.u, noLamp: true, body: [{ t: 'kicker', s: ct('c.mcheck') }, ...(('body' in m && m.body) || [])] }) as Card);
+      if (two.length === 2) {
+        two.forEach((b, j) => { (unitOf ??= new Map()).set(b, mc.u); placeIn(cards, b, Math.round(cards.length * (0.4 + 0.3 * j)), cards.length); });
+        check = mc;
+      }
+    }
+  }
   const usedOn = test ? undefined : cards.find((x) => x.k === 'read' && x.item >= 0 && x.key.startsWith('hadith:'));
   const qx = usedOn && it.kind === 'hadith' ? it.items[usedOn.item] : null;
   const lineOf = (i: number, ln: number) => {
     const x = it.kind === 'hadith' ? it.items[i] : null, s = x ? hadithLines(x)[ln]?.join(' ') : null;
     return x && s ? { s, play: x.say && x.sayL?.[ln] ? () => void sayText(String(x.id), s, slowing()) : undefined } : null;
   };
-  return { c, unitId, which, test, step, map, units, u, cards, endScene, seed, unitOf, arc: arc ? { long: arcLong(it as Extract<Items, { kind: 'hadith' }>) } : undefined, method: meth ? { plan: meth.plan, job: mLesson?.job ?? '', max: meth.max } : undefined, resume: res ?? undefined, quest: qx && !qx.d ? qx.h?.[0] : undefined, lineOf };
+  if (meth) seedDiffs(c, unitId, step, cards);
+  return { c, unitId, which, test, step, map, units, u, cards, endScene, seed, unitOf, arc: arc ? { long: arcLong(it as Extract<Items, { kind: 'hadith' }>) } : undefined, method: meth ? { plan: meth.plan, job: mLesson?.job ?? '', max: meth.max } : undefined, check, resume: res ?? undefined, quest: qx && !qx.d ? qx.h?.[0] : undefined, lineOf };
 }
 
 /** What a method lesson is made from: the content in the reader's language, the plan, the other method hadiths (their
@@ -863,7 +899,7 @@ export class LessonRun {
   cheer = 0; cheers = 0;
   /** a lantern came back from answers in a row: the in-a-row moment says so */
   relit = false;
-  /** "Already know it by heart?": the recall cards left, and the ones missed */ knowLeft = 0; knowMiss = 0;
+  /** "Already know it by heart?": the adaptive check (Rasch), and how many were missed */ know: Adaptive<Card> | null = null; knowMiss = 0;
   /** the lesson's one big moment (a full-screen "N in a row") has played; the card the last small one was on */ bigDone = false; lastSmall = -9;
   /** the full-screen "5 in a row!" between two cards (native moments: courseLesson.ts sets it); 3 only makes the bar glow */
   static playCheer: ((n: number, relit?: boolean) => Promise<void>) | null = null;
@@ -983,7 +1019,7 @@ export class LessonRun {
   /** The time each question took, right or wrong, sent with the anonymous daily counts (no id, no answer): which kinds are slow or hard. */
   private timeIt(card: Card, ok: boolean) {
     const s = (performance.now() - this.shownAt) / 1000;
-    if (!this.missed.has(card)) { const { c, unitId, step } = this.p; const uid = this.p.unitOf?.get(card) ?? unitId; answered(c, modelId(c, uid, step, card), memKeyOf(c, uid, card), ok, s * 1000); }
+    if (!this.missed.has(card)) { const { c, unitId, step } = this.p; const uid = this.p.unitOf?.get(card) ?? unitId; answered(c, modelId(c, uid, step, card), memKeyOf(c, uid, card), ok, s * 1000, card.k === 'choice' && !ok ? this.pick : undefined); }
     const b = s < 5 ? '5' : s < 10 ? '10' : s < 20 ? '20' : s < 40 ? '40' : 'x';
     const kind = `${card.k}${card.hard ? '-h' : ''}`;
     mark(`ev:q-${kind}-${ok ? 'r' : 'w'}-${b}`);
@@ -1201,7 +1237,12 @@ export class LessonRun {
     const { c } = this.p, unitId = this.p.unitOf?.get(card) ?? this.p.unitId;
     if (card.know) { // "Already know it by heart?": yes plays its quick recall now (no lanterns, nothing counted)
       haptic(10);
-      if (this.pick === 0 && card.know.length) { this.cards.splice(this.at + 1, 0, ...card.know); this.knowLeft = card.know.length; this.knowMiss = 0; }
+      if (this.pick === 0 && card.know.length) {
+        const { step } = this.p;
+        this.know = new Adaptive(c, card.know, (y) => modelId(c, unitId, step, y));
+        const first = this.know.next(); if (first) this.cards.splice(this.at + 1, 0, first);
+        this.knowMiss = 0;
+      }
       this.sheet = { ok: true, answer: null, title: ct(this.pick === 0 ? 'c.mknowGo' : 'c.mknowTeach'), soft: true };
       this.emit(); return;
     }
@@ -1218,9 +1259,14 @@ export class LessonRun {
     }
     if (card.kt) { // the know-it recall: nothing counted; the last one says whether the memorising lessons are skipped
       if (ok) { sfx.pop(1); haptic(10); } else { this.knowMiss++; haptic(); }
-      const last = --this.knowLeft <= 0;
-      if (last && !this.knowMiss) setKnownByHeart(c, unitId);
-      this.sheet = { ok, answer: ok ? null : answer, ...(ok ? {} : { calm: true }), title: last ? ct(this.knowMiss ? 'c.mknowFail' : 'c.mknowPass') : ok ? this.praise(false) : ct('c.calmTitle') };
+      const kn = this.know;
+      kn?.answer(card, ok);
+      const nxt = kn?.next() ?? null;
+      if (nxt) this.cards.splice(this.at + 1, 0, nxt);
+      const last = !nxt, pass = last && !!kn && kn.passes();
+      if (pass) { setKnownByHeart(c, unitId); markKept(c, unitId); }
+      if (last) this.know = null;
+      this.sheet = { ok, answer: ok ? null : answer, ...(ok ? {} : { calm: true }), title: last ? ct(pass ? 'c.mknowPass' : 'c.mknowFail') : ok ? this.praise(false) : ct('c.calmTitle') };
       this.emit(); return;
     }
     if (card.use !== undefined && card.k === 'choice') { // any pick is right: a reminder at that time (the last: none)
@@ -1400,6 +1446,12 @@ export class LessonRun {
     // Skip ahead (Marwan 13 Dec): a lesson done with no mistake from its second round on skips its remaining rounds, so a
     // quick learner is never made to repeat what they already hold; the teaching round (with hints) is never enough alone.
     const skip = !this.p.arc && flawless && step < UNIT_ROUNDS && step % ROUNDS >= 1 && step % ROUNDS < ROUNDS - 1;
+    // a method hadith: its last memorising lesson done (or the Boss) starts the 7- and 30-day memory checks
+    if (this.p.method) {
+      const pl = this.p.method.plan, k = planAt(step, pl);
+      if (step >= UNIT_ROUNDS || (pl[k]?.st.includes('keep') && !pl.slice(k + 1).some((l) => l.st.includes('keep')))) markKept(c, unitId);
+      if (this.p.check) memoryCheckDone(c, this.p.check.u, this.p.check.at);
+    }
     // a method hadith: its next lesson for this reader (a passed "know it by heart" check skips the memorising ones)
     addRound(c, unitId, this.p.method && step < UNIT_ROUNDS ? planNext(step, this.p.method.plan, knownByHeart(c, unitId)) : this.p.arc ? arcNext(step, this.p.arc.long) : skip ? (Math.floor(step / ROUNDS) + 1) * ROUNDS : step + 1);
     this.noteSeen();

@@ -10,15 +10,21 @@
 // - Answers are queued and sent in batches to course_answer_add() (counts only: no account, no install id).
 // Everything lives in localStorage `courseModel` (synced with the account like other progress) and `courseAnsQ`.
 import { SUPABASE_KEY, SUPABASE_URL } from '../cloud/config';
+import { lang } from '../i18n';
+import { abOn } from '../net';
 
 interface State {
   s: Record<string, number>; d: Record<string, number>; h: Record<string, [number, number]>; /** answers per course (calibration) */ n?: Record<string, number>;
   /** formats met (a new one is introduced once, with a tip) */ f?: Record<string, number>;
   /** formats used per local day (rotation: yesterday's heavy formats step back) */ u?: Record<string, Record<string, number>>;
   /** each item's last format and when ("c:u:i" → [fmt, ts]): a later answer on it tells which format taught it best */ l?: Record<string, [string, number]>;
+  /** times seen and right per item / line ("c:u:i:ln" → [n, right]): the half-life regression's features */ c?: Record<string, [number, number]>;
+  /** when a unit was first kept by heart ("c:u" → ts) and which memory checks are done ("c:u:7" / "c:u:30" → ts) */ k?: Record<string, number>; mc?: Record<string, number>;
 }
-const KEY = 'courseModel', Q = 'courseAnsQ', POOL = 'courseDiff';
+const KEY = 'courseModel', Q = 'courseAnsQ', MQ = 'courseMemQ', POOL = 'courseDiff', HLR = 'courseHLR';
 const TARGET = 0.8, K = 0.25, K_NEW = 0.6, CALIBRATE = 20;
+/** A line is due once its chance of being remembered falls under 85 % (the doc's build spec). */
+export const DUE = 0.85;
 let st: State | null = null;
 
 function load(): State {
@@ -32,7 +38,7 @@ function save() {
   const s = load();
   // keep it small: the newest 600 card difficulties and 400 half-lives
   const trim = <T>(o: Record<string, T>, n: number) => { const ks = Object.keys(o); for (const k of ks.slice(0, Math.max(0, ks.length - n))) delete o[k]; };
-  trim(s.d, 600); trim(s.h, 400); if (s.l) trim(s.l, 400);
+  trim(s.d, 600); trim(s.h, 400); if (s.l) trim(s.l, 400); if (s.c) trim(s.c, 400);
   if (s.u) for (const d of Object.keys(s.u).sort().slice(0, -3)) delete s.u[d];
   try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* full or private */ }
 }
@@ -57,7 +63,18 @@ function pool(): Record<string, number> {
   try { pooled = (JSON.parse(localStorage.getItem(POOL) || '{}') as { d?: Record<string, number> }).d ?? {}; } catch { pooled = {}; }
   return pooled;
 }
-const diffOf = (id: string) => load().d[id] ?? pool()[id] ?? prior(id);
+/** Starting difficulties from the card's own features (set when its sheet is made), before any answer. */
+const seeded = new Map<string, number>();
+const diffOf = (id: string) => load().d[id] ?? pool()[id] ?? seeded.get(id) ?? prior(id);
+/** A card's starting difficulty from what makes it hard (Settles 2020, McCarthy 2021): a longer phrase, rarer words,
+ *  wrong options close to the right one, Arabic rather than a translation; the format's own prior is added on top.
+ *  `len` words, `rare` 0–1 (share of words outside the course's common ones), `close` 0–1 (how alike the nearest wrong
+ *  option is), `ar` the card asks in Arabic. Then corrected by Elo like any other card. */
+export function startDiff(id: string, f: { len: number; rare: number; close: number; ar: boolean }) {
+  if (load().d[id] !== undefined || pool()[id] !== undefined) return;
+  const v = prior(id) + 0.12 * Math.min(12, Math.max(0, f.len - 2)) + 0.8 * f.rare + 1.1 * f.close + (f.ar ? 0.35 : 0);
+  seeded.set(id, Math.round(v * 100) / 100);
+}
 const fmtOf = (id: string) => id.split('/')[3] ?? '';
 // one skill per course and one per format in it (good at choosing, weaker at spelling); a format not met yet = the course's
 const skill = (c: string, id?: string) => { const s = load().s; return (id ? s[`${c}:${fmtOf(id)}`] : undefined) ?? s[c] ?? 0.9; };
@@ -115,14 +132,14 @@ export function recall(key: string): number {
   return Math.pow(2, -days / h[0]);
 }
 
-/** The daily 2-minute review: the lines of a course starting to slip (recall under 0.75), weakest first. */
+/** The daily 2-minute review: the lines of a course starting to slip (recall under DUE), weakest first. */
 export function dueLines(c: string, max = 6): { u: string; i: number; ln: number; r: number }[] {
   const out: { u: string; i: number; ln: number; r: number }[] = [];
   for (const k of Object.keys(load().h)) {
     const p = k.split(':');
     if (p.length !== 4 || p[0] !== c || !/^\d+$/.test(p[3])) continue;
     const r = recall(k);
-    if (r < 0.75) out.push({ u: p[1], i: Number(p[2]), ln: Number(p[3]), r });
+    if (r < DUE) out.push({ u: p[1], i: Number(p[2]), ln: Number(p[3]), r });
   }
   return out.sort((a, b) => a.r - b.r).slice(0, max);
 }
@@ -146,8 +163,9 @@ export function itemRecall(c: string, u: string, i: number): number | null {
 }
 
 /** One answer: the learner's skill, the card's difficulty, the item's half-life, and the pool's queue. */
-export function answered(c: string, id: string | null, memKey: string | null, ok: boolean, ms: number) {
+export function answered(c: string, id: string | null, memKey: string | null, ok: boolean, ms: number, wrongOpt?: number) {
   const s = load();
+  const band = (() => { const lv = levelOf(c); return lv < 1 / 3 ? 0 : lv < 2 / 3 ? 1 : 2; })();
   if (id) {
     const p = chance(c, id);
     // speed counts: a quick right answer is sure knowledge, a very slow one half sure
@@ -170,18 +188,26 @@ export function answered(c: string, id: string | null, memKey: string | null, ok
       if (last && Date.now() - last[1] > 12 * 36e5) pf = last[0];
       delete s.l[ik]; s.l[ik] = [f0, Date.now()];
     }
-    queue({ k: id, r: ok ? 1 : 0, ms: Math.round(Math.min(ms, 120000)), p: Math.round(p * 100) / 100, ...(pf ? { pf } : {}) });
+    queue({ k: id, r: ok ? 1 : 0, ms: Math.round(Math.min(ms, 120000)), p: Math.round(p * 100) / 100, b: band, ...(pf ? { pf } : {}),
+      ...(!ok && wrongOpt !== undefined && wrongOpt >= 0 && wrongOpt < 12 ? { w: wrongOpt } : {}) });
   }
   if (memKey) {
-    const old = s.h[memKey]?.[0] ?? 1;
+    const prev = s.h[memKey], old = prev?.[0] ?? 1, cnt = (s.c ??= {})[memKey] ?? [0, 0];
+    const fmt = id ? fmtOf(id) : 'read', p = memKey.split(':');
+    // one anonymous row per answer on a hadith line, for the weekly half-life regression
+    if (prev && p.length === 4 && /^\d{1,2}$/.test(p[3]) && fmt !== 'read')
+      queueMem({ c: p[0], f: fmt, ln: Number(p[3]), r: ok ? 1 : 0, dt: Math.round(((Date.now() - prev[1]) / 864e5) * 1000) / 1000, n: cnt[0], nr: cnt[1], lg: lang() });
+    const next: [number, number] = [cnt[0] + 1, cnt[1] + (ok ? 1 : 0)];
+    delete s.c[memKey]; s.c[memKey] = next;
+    const hl = hlrHalfLife(fmt, next) ?? (ok ? old * 2 : old / 2);
     delete s.h[memKey];
-    s.h[memKey] = [Math.max(0.25, Math.min(180, ok ? old * 2 : old / 2)), Date.now()];
+    s.h[memKey] = [Math.max(0.25, Math.min(180, hl)), Date.now()];
   }
   save();
 }
 
 // ---------- the pool ----------
-type Row = { k: string; r: number; ms: number; p?: number; pf?: string };
+type Row = { k: string; r: number; ms: number; p?: number; pf?: string; b?: number; w?: number };
 function queue(r: Row) {
   let q: Row[] = [];
   try { q = JSON.parse(localStorage.getItem(Q) || '[]') as Row[]; } catch { q = []; }
@@ -189,27 +215,34 @@ function queue(r: Row) {
   try { localStorage.setItem(Q, JSON.stringify(q.slice(-400))); } catch { /* ignore */ }
   if (q.length >= 20) void flushAnswers();
 }
+type MemRow = { c: string; f: string; ln: number; r: number; dt: number; n: number; nr: number; lg: string };
+function queueMem(r: MemRow) {
+  let q: MemRow[] = [];
+  try { q = JSON.parse(localStorage.getItem(MQ) || '[]') as MemRow[]; } catch { q = []; }
+  q.push(r);
+  try { localStorage.setItem(MQ, JSON.stringify(q.slice(-400))); } catch { /* ignore */ }
+}
+async function send(fn: string, key: string) {
+  let q: unknown[] = [];
+  try { q = JSON.parse(localStorage.getItem(key) || '[]') as unknown[]; } catch { return; }
+  while (q.length) {
+    const part = q.slice(0, 40);
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+      method: 'POST', keepalive: true,
+      headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ rows: part }),
+    });
+    if (!res.ok) break;
+    q = q.slice(part.length);
+    try { localStorage.setItem(key, JSON.stringify(q)); } catch { break; }
+  }
+}
 let sending = false;
 /** Sends queued answers (at the lesson's end, or 20 at a time); kept for later when offline. */
 export async function flushAnswers() {
   if (sending || !navigator.onLine || !SUPABASE_URL) return;
-  let q: Row[] = [];
-  try { q = JSON.parse(localStorage.getItem(Q) || '[]') as Row[]; } catch { return; }
-  if (!q.length) return;
   sending = true;
-  try {
-    while (q.length) {
-      const part = q.slice(0, 40);
-      const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/course_answer_add`, {
-        method: 'POST', keepalive: true,
-        headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rows: part }),
-      });
-      if (!res.ok) break;
-      q = q.slice(part.length);
-      try { localStorage.setItem(Q, JSON.stringify(q)); } catch { break; }
-    }
-  } catch { /* offline: kept */ } finally { sending = false; }
+  try { await send('course_answer_add', Q); await send('course_memory_add', MQ); } catch { /* offline: kept */ } finally { sending = false; }
 }
 
 /** Everyone's difficulties for a course, read once a day (the model's starting point). */
@@ -228,4 +261,116 @@ export async function refreshPool(c: string) {
     localStorage.setItem(POOL, JSON.stringify({ d: all }));
     localStorage.setItem(`${POOL}T`, JSON.stringify({ c: { ...(kept.c ?? {}), [c]: Date.now() } }));
   } catch { /* offline: next time */ }
+  void refreshHlr();
+}
+
+// ---------- half-life regression (Settles & Meeder 2016; weights trained weekly by .github/workflows/hlr.yml) ----------
+type Weights = { v?: number; w?: Record<string, number>; beats?: boolean; t?: number };
+let hlrOn = false, hlrW: Weights | null = null;
+function weights(): Weights {
+  if (hlrW) return hlrW;
+  try { hlrW = JSON.parse(localStorage.getItem(HLR) || '{}') as Weights; } catch { hlrW = {}; }
+  return hlrW;
+}
+/** The features of one line, as the training script builds them (keep the two in step: scripts/hlr/train.py). */
+export function hlrFeatures(fmt: string, n: number, right: number, lg: string): Record<string, number> {
+  return { bias: 1, right: Math.sqrt(1 + right), wrong: Math.sqrt(1 + n - right), [`f:${fmt}`]: 1, [`lg:${lg === 'ar' ? 'ar' : 'other'}`]: 1 };
+}
+/** Half-life in days = 2^(θ·x), only once the weekly weights beat the doubling rule on held-out answers and this install
+ *  is on the test's new side (A/B flag `hlr`); null otherwise (the doubling / halving rule stays). */
+function hlrHalfLife(fmt: string, cnt: [number, number]): number | null {
+  const w = weights();
+  if (!hlrOn || !w.beats || !w.w) return null;
+  const x = hlrFeatures(fmt, cnt[0], cnt[1], lang());
+  let dot = 0;
+  for (const [f, v] of Object.entries(x)) dot += (w.w[f] ?? 0) * v;
+  return Math.pow(2, Math.max(-2, Math.min(7.5, dot)));
+}
+/** The newest weights, read once a day like the card difficulties; the A/B side is looked up with them. */
+async function refreshHlr() {
+  const w = weights();
+  hlrOn = !!w.beats && await abOn('hlr').catch(() => false);
+  if (Date.now() - (w.t ?? 0) < 864e5 || !navigator.onLine || !SUPABASE_URL) return;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/course_hlr_current`, {
+      method: 'POST', headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' }, body: '{}',
+    });
+    if (!res.ok) return;
+    const got = await res.json() as Weights;
+    hlrW = { ...got, t: Date.now() };
+    localStorage.setItem(HLR, JSON.stringify(hlrW));
+    hlrOn = !!hlrW.beats && await abOn('hlr').catch(() => false);
+  } catch { /* offline: next time */ }
+}
+
+// ---------- adaptive check (placement and "Already know it by heart?"; Rasch, computer-adaptive) ----------
+/** Asks the card whose difficulty is nearest the learner's ability (a 50 % chance, the most telling question), moves
+ *  the ability after each answer (a Bayesian estimate on a grid, starting from the course skill) and stops once it
+ *  settles (its spread under 0.45) or after 8 questions. `pass` = the chance on the cards asked is at least 85 %. */
+export class Adaptive<T> {
+  private left: { x: T; d: number }[];
+  private all: number[];
+  private grid: number[] = [];
+  private post: number[] = [];
+  asked = 0;
+  constructor(c: string, cards: T[], idOf: (x: T) => string | null, private max = 8) {
+    this.left = cards.map((x) => { const id = idOf(x); return { x, d: id ? diffOf(id) : 0 }; });
+    this.all = this.left.map((y) => y.d);
+    const mu = load().s[c] ?? 0.9;
+    for (let a = -4; a <= 6; a += 0.1) { this.grid.push(a); this.post.push(Math.exp(-((a - mu) ** 2) / (2 * 1.5 ** 2))); }
+    this.norm();
+  }
+  private norm() { const t = this.post.reduce((a, b) => a + b, 0) || 1; this.post = this.post.map((p) => p / t); }
+  get ability(): number { return this.grid.reduce((a, g, i) => a + g * this.post[i], 0); }
+  get spread(): number { const m = this.ability; return Math.sqrt(this.grid.reduce((a, g, i) => a + (g - m) ** 2 * this.post[i], 0)); }
+  get done(): boolean { return !this.left.length || this.asked >= this.max || (this.asked >= 3 && this.spread < 0.45); }
+  /** The next card to ask, or null when done. */
+  next(): T | null {
+    if (this.done) return null;
+    const a = this.ability;
+    let best = 0;
+    this.left.forEach((y, k) => { if (Math.abs(y.d - a) < Math.abs(this.left[best].d - a)) best = k; });
+    return this.left[best].x;
+  }
+  /** The answer to the card `next()` gave. */
+  answer(card: T, ok: boolean) {
+    const k = this.left.findIndex((y) => y.x === card);
+    if (k < 0) return;
+    const d = this.left.splice(k, 1)[0].d;
+    this.asked++;
+    this.post = this.post.map((p, i) => { const q = 1 / (1 + Math.exp(-(this.grid[i] - d))); return p * (ok ? q : 1 - q); });
+    this.norm();
+  }
+  /** Held by heart: the average chance over every card of the check (asked or not) is at least `target`. */
+  passes(target = DUE): boolean { return this.all.reduce((a, d) => a + this.chanceAt(d), 0) / Math.max(1, this.all.length) >= target; }
+  /** The chance of a right answer on a card of difficulty d at the estimated ability. */
+  chanceAt(d: number): number { return 1 / (1 + Math.exp(-(this.ability - d))); }
+}
+/** The difficulty the model holds for a card now (for callers that report what the adaptive check concluded). */
+export const difficulty = (id: string) => diffOf(id);
+
+// ---------- memory checks at ~7 and ~30 days (Portnoff et al. 2021) ----------
+/** A unit's hadith is now kept by heart (its Keep lessons or the know check passed): the 7- and 30-day checks start. */
+export function markKept(c: string, u: string) {
+  const s = load(); s.k ??= {};
+  if (!s.k[`${c}:${u}`]) { s.k[`${c}:${u}`] = Date.now(); save(); }
+}
+/** The memory check due now in a course (oldest first): a unit kept 7+ days ago without its 7-day check, or 30+ days
+ *  without its 30-day check; null when none. A check missed for long is still asked once (the later one wins). */
+export function memoryCheckDue(c: string): { u: string; at: 7 | 30 } | null {
+  const s = load(), now = Date.now();
+  let best: { u: string; at: 7 | 30; t: number } | null = null;
+  for (const [k, t] of Object.entries(s.k ?? {})) {
+    const [cc, u] = k.split(':');
+    if (cc !== c) continue;
+    const days = (now - t) / 864e5;
+    const at: 7 | 30 | 0 = days >= 30 && !s.mc?.[`${k}:30`] ? 30 : days >= 7 && days < 30 && !s.mc?.[`${k}:7`] ? 7 : 0;
+    if (at && (!best || t < best.t)) best = { u, at, t };
+  }
+  return best ? { u: best.u, at: best.at } : null;
+}
+export function memoryCheckDone(c: string, u: string, at: 7 | 30) {
+  const s = load(); s.mc ??= {}; s.mc[`${c}:${u}:${at}`] = Date.now();
+  if (at === 30) s.mc[`${c}:${u}:7`] ??= Date.now();
+  save();
 }

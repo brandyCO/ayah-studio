@@ -180,8 +180,10 @@ export function methodLesson(x: MethodCtx): { cards: Card[]; end?: Card; job: st
   for (const st of lesson.st) {
     if (st === 'meet') {
       if (first && !x.known) {
-        const pick = memo.length <= 4 ? memo : [0, 1, 2, 3].map((k) => memo[Math.round((k * (memo.length - 1)) / 3)]);
-        out.push(knowCard(h, i, no, pick.map((p) => memoryCard(h, i, x.ar || x.whole ? 'fade' : 'letters', p, 3, rnd, true)).filter((y): y is Card => !!y)));
+        // the adaptive check's pool: every key line in two recall formats; it asks the one nearest a 50 % chance each
+        // time and stops once it is sure (at most 8, courseModel Adaptive)
+        const kinds: MemoryKind[] = x.ar || x.whole ? ['fade', 'spell'] : ['letters', 'fade'];
+        out.push(knowCard(h, i, no, memo.flatMap((p) => kinds.map((kd) => memoryCard(h, i, kd, p, kd === 'spell' ? 0 : 3, rnd, true))).filter((y): y is Card => !!y)));
       }
       const g = guessCard(it, i, no, seed + 3); if (g) out.push(g);
       out.push(...hadithCards(it.items, i, 0, rnd, it.foreign).filter((y) => y.k === 'read' || y.inl));
