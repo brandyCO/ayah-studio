@@ -1500,6 +1500,12 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
                 an.startAnimation()
             } else if ms > 0 { UIView.animate(withDuration: Double(ms) / 1000, delay: 0, usingSpringWithDamping: 0.88, initialSpringVelocity: 0, options: [.allowUserInteraction, .beginFromCurrentState], animations: go) }
             else { go() }
+            // sy: the scrolling body glides to that place (decelerating); a finger on it takes over
+            if let sy = o["sy"], let sv = s.sv {
+                let to = max(0, min(CGFloat(num(sy)), sv.contentSize.height - sv.bounds.height))
+                if ms > 0 { UIView.animate(withDuration: Double(ms) / 1000, delay: 0, options: [.curveEaseOut, .allowUserInteraction, .beginFromCurrentState]) { sv.contentOffset.y = to } }
+                else { sv.contentOffset.y = to }
+            }
             call.resolve()
         }
     }

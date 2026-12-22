@@ -476,7 +476,8 @@ interface Plugin {
    *  in from the end / start side while the old one leaves (a lesson's next card). */
   update(o: Surface & { slide?: 1 | -1; depth?: boolean }): Promise<Laid>;
   /** Slides / fades it (CSS px, ms; spring-like ease). */
-  move(o: { sid: string; x?: number; y?: number; op?: number; ms?: number; ease?: 'css' }): Promise<void>;
+  /** `sy`: the scrolling body glides to that place (CSS px, decelerating over `ms`); a finger on it stops the glide. */
+  move(o: { sid: string; x?: number; y?: number; op?: number; ms?: number; ease?: 'css'; sy?: number }): Promise<void>;
   /** Hidden and passes touches through (the page shows itself), kept for `show` again; says where it was scrolled. */
   hide(o: { sid: string }): Promise<{ y: number }>;
   gone(o: { sid: string }): Promise<void>;

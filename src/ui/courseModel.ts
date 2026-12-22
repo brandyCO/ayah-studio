@@ -73,7 +73,8 @@ export type Item =
     /** its review passed (a crown), played Legendary (a gold frame), items of it due back today (a "review me" mark),
      *  its flat place on the course, and a thing from its hadiths for its landmark (course data `sc`, when given) */
     mastered: boolean; legend: boolean; due: number; flat: number; scene?: string }
-  | { k: 'gate'; lv: number; steps: Step[] };
+  /** a level's Checkpoint: its name and how many of its units are passed (the section card above it fills with them) */
+  | { k: 'gate'; lv: number; steps: Step[]; name: string; got: number; of: number };
 export interface PathModel { items: Item[]; next: { what: string; act: Act } | null }
 
 /** The path round where the learner stands (`earlier` units before it; the rest fold behind "Show earlier"). */
@@ -84,7 +85,8 @@ export function pathModel(c: CourseId, map: CourseMap, earlier: number): PathMod
   const unit = (u: Unit, flat: number, lv: number, k: number): Item => {
     const done = roundsDone(c, u.id);
     const isCur = u.id === pos.unit;
-    const locked = !isOpen(c, u, flat, pos.flat);
+    // while a level's Checkpoint waits, the next level's first unit stays locked (passed or jumped to, as Duolingo's)
+    const locked = !isOpen(c, u, flat, pos.cp ? pos.flat - 1 : pos.flat);
     const title = unitTitle(u, flat);
     const steps: Step[] = [];
     let i = 0;
@@ -117,7 +119,8 @@ export function pathModel(c: CourseId, map: CourseMap, earlier: number): PathMod
     const state: State = done ? 'done' : pos.cp && pos.lv === lv ? 'current' : 'locked';
     const u = map.levels[lv].units[map.levels[lv].units.length - 1];
     if (state === 'current') next = { what: ct('c.checkpoint'), act: { t: 'go', u, n: 'cp' } };
-    return { k: 'gate', lv, steps: [{ k: 'gate', state, rounds: 0, lead: state === 'current', ...at(0), label: ct('c.checkpoint'), cap: ct('c.checkpoint'), glyph: G.gate,
+    const units = map.levels[lv].units, got = units.filter((x) => roundsDone(c, x.id) > UNIT_ROUNDS).length;
+    return { k: 'gate', lv, name: levelName(lv), got, of: units.length, steps: [{ k: 'gate', state, rounds: 0, lead: state === 'current', ...at(0), label: ct('c.checkpoint'), cap: ct('c.checkpoint'), glyph: G.gate,
       act: state === 'locked' ? { t: 'locked' } : { t: 'go', u, n: 'cp' } }] };
   };
   const items: Item[] = [];
@@ -230,7 +233,7 @@ export async function topicRows(c: CourseId): Promise<{ map: CourseMap; rows: To
   let i = 0, lvShown = -1;
   map.levels.forEach((l, lv) => l.units.forEach((u) => {
     const done = roundsDone(c, u.id);
-    const open = isOpen(c, u, i, pos.flat);
+    const open = isOpen(c, u, i, pos.cp ? pos.flat - 1 : pos.flat);
     rows.push({ u, lv, title: unitTitle(u, i), open, done, mark: !open ? '🔒' : done > UNIT_ROUNDS ? '✓' : `${Math.min(done, UNIT_ROUNDS)}/${UNIT_ROUNDS}`,
       head: lv !== lvShown ? levelName(lv) : undefined });
     lvShown = lv; i++;

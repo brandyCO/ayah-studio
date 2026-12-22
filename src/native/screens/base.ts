@@ -307,7 +307,9 @@ export function holdLeave(up: Promise<unknown>, cover: Promise<unknown> = up) {
 export interface Screen { paint(): void; gone(): void;
   /** Sends only a new top (built by `make`) while the screen is shown and idle, the body left as the phone has it: a pinned
    *  card changing as the list scrolls (a whole path rebuilt took ~1 s at 6x CPU); otherwise a full paint. */
-  paintTop(make: (tp: Taps, L: Look) => Promise<N>): void; /** where the boxes with an `id` went after each paint (CSS px of the window) */ onLaid(f: (laid: Record<string, [number, number, number, number]>) => void): void; /** the character standing in `tp.actor(id)`'s place (to play its feelings) */ actor(id: string): StageActor | undefined }
+  paintTop(make: (tp: Taps, L: Look) => Promise<N>): void;
+  /** The character in `tp.actor(id)`'s place glides to the box `to` was laid in (`ms`), until the next paint puts it there. */
+  moveActor(id: string, to: string, ms: number): boolean; /** where the boxes with an `id` went after each paint (CSS px of the window) */ onLaid(f: (laid: Record<string, [number, number, number, number]>) => void): void; /** the character standing in `tp.actor(id)`'s place (to play its feelings) */ actor(id: string): StageActor | undefined }
 /** A screen of the phone's own that failed or is slow to build goes to the crash reports (once per screen and kind). */
 const reported = new Set<string>();
 /** What a screen's build still waits for (its card names), said in its slow report (Sentry "native screen slow: goals"
@@ -660,6 +662,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
   return {
     paint: soon,
     paintTop: (make) => { void paintTop(make); },
+    moveActor: (id, to, ms) => { const a = actors.get(id), r = lastLaid[to]; if (!a || !r || gone) return false; a.place({ x: r[0], y: r[1], w: r[2], h: r[3] }, ms); return true; },
     onLaid: (f) => { laidFns.push(f); },
     actor: (id) => actors.get(id),
     gone() {

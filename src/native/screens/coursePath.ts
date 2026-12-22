@@ -246,7 +246,8 @@ export function mount(root: HTMLElement): () => void {
     let at: number | undefined;
     if (first) {
       first = false;
-      at = startAt(body, topAll);
+      // after a lesson the path opens on the coin just played: the live moment glides on from there to today's step
+      at = startAt(body, topAll, live && !live.played && live.fromId && !matchMedia('(prefers-reduced-motion: reduce)').matches ? live.fromId : 'start');
       sy = at ?? 0;
       // The picker and Topics open at once (Marwan 2026-12-05, "as fast as Duolingo"): their code, list and icons
       // made ready while the path rests.
@@ -264,7 +265,8 @@ export function mount(root: HTMLElement): () => void {
     if (top) barN = top; else top = barN ?? await topRow(tp, L, c, [], 'streak', courseTip() === 'topics');
     const pinIt = units.find((u) => u.u.id === pinId), prevIt = pinPrev && pinPrev !== pinId ? units.find((u) => u.u.id === pinPrev) : undefined;
     const fsOf = (u: Extract<Item, { k: 'unit' }>) => friends.filter((f) => f.u === u.flat);
-    return pinIt ? colN({}, top, await unitCard(pinIt, tp, c, fsOf(pinIt), prevIt ? { from: prevIt, fromFs: fsOf(prevIt), dir: pinDir, key: pinKey } : undefined)) : top;
+    const drop = !!live && live.done && pinDir > 0 && live.opened.has(`${pinId}:*`) && Date.now() % 1e8 - live.at < 6000;
+    return pinIt ? colN({}, top, await unitCard(pinIt, tp, c, fsOf(pinIt), prevIt ? { from: prevIt, fromFs: fsOf(prevIt), dir: pinDir, key: pinKey, drop } : undefined)) : top;
   }
   // The pinned card follows the unit whose divider has reached the top of the path (its place in the body, from our
   // own layout, against the body's scroll); the unit before the first divider until then.
@@ -331,8 +333,28 @@ export function mount(root: HTMLElement): () => void {
       // as the coin turns gold, the character's cheer as today's step catches the light, then any chest the lesson left
       if (lv.done) setTimeout(() => { if (!dead) haptic(); }, 760);
       const t1 = lv.t1 || 0.9;
-      setTimeout(() => { if (!dead) { charState(me(), 'cheer', { ms: 1400 }); if (lv.t1) haptic(); } }, t1 * 1000);
-      openDue(t1 * 1000 + 700);
+      // the path glides (0.4 s, decelerating) so today's step sits in the middle while the trail lights up to it
+      const to = lv.todayId ? l[lv.todayId] : undefined, topH = l.__top?.[3] ?? 0;
+      if (to && lv.t1) {
+        // a unit just opened: its divider glides up under the pinned card, which changes to it (Duolingo's new unit)
+        const dv = lv.newU ? divs.find(([u]) => u === lv.newU)?.[1] : undefined;
+        const want = dv != null ? Math.max(0, Math.round(dv - 4)) : Math.max(0, Math.round(to[1] + to[3] / 2 - topH - 0.45 * (innerHeight - topH - 160)));
+        if (Math.abs(want - sy) > 24) setTimeout(() => { if (!dead) void ui().move({ sid: SID, sy: want, ms: 400 }).catch(() => {}); }, 950);
+      }
+      if (lv.t1) setTimeout(() => { if (!dead) haptic(); }, t1 * 1000);
+      if (lv.hop) {
+        // once it has caught the light (0.3 s), the character hops from the coin just passed on to it
+        setTimeout(() => {
+          if (dead) return;
+          lv.hopped = true;
+          if (scr.moveActor('buddy', 'buddy-to', 340)) charState(me(), 'tap', { k: 0.7 });
+          setTimeout(() => { if (!dead) scr.paint(); }, 420);
+        }, (t1 + 0.3) * 1000);
+      } else setTimeout(() => { if (!dead) charState(me(), 'cheer', { ms: 1400 }); }, t1 * 1000);
+      // then its Start popover opens (Duolingo's), unless a chest the lesson left opens first
+      const after = (t1 + (lv.hop ? 0.8 : 0.7)) * 1000;
+      if (chests.length) openDue(after);
+      else if (lv.t1) setTimeout(() => { if (!dead && tipToday && /^#\/learn\/?$/.test(location.hash)) tipToday(); }, after);
       return;
     }
     if (waveDue) { waveDue = false; setTimeout(() => { if (!dead) charState(me(), 'wave', { ms: 1600 }); }, 500); }
@@ -356,7 +378,7 @@ export function idsAt(body: N, pre: string): [string, number][] {
   } catch { return []; }
 }
 /** Where to start scrolled: the step marked START in the middle of the screen. */
-export function startAt(body: N, top: N): number | undefined {
+export function startAt(body: N, top: N, id = 'start'): number | undefined {
   try {
     const cx = document.createElement('canvas').getContext('2d')!;
     const m = canvasMeasure(cx);
@@ -365,7 +387,7 @@ export function startAt(body: N, top: N): number | undefined {
     let y: number | null = null;
     const find = (n: N, bx: { y: number; kids?: { y: number }[] }, oy: number) => {
       oy += bx.y;
-      if (n.id === 'start') { y = oy; return; }
+      if (n.id === id) { y = oy; return; }
       (n.kids ?? []).forEach((k, i) => bx.kids && find(k, bx.kids[i] as never, oy));
     };
     find(body, b, 0);
@@ -399,12 +421,14 @@ async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap
   // The live moment (path idea 8, Duolingo's), all on the phone's clock from the path's first picture: the coin just played
   // fills its ring and bursts into gold (0.75 s), the gold trail lights up dot by dot on to today's step, which springs out
   // of its grey padlock into its colour with START dropping in (`lv.t1`), where the user's character cheers.
-  const lv = it.k === 'unit' && o.live && !matchMedia('(prefers-reduced-motion: reduce)').matches ? o.live : null;
+  const lv = o.live && !matchMedia('(prefers-reduced-motion: reduce)').matches ? o.live : null;
   const ciOf = (i: number) => it.steps.slice(0, i).filter((x) => x.k !== 'chest').length;
   const fi = lv && it.k === 'unit' && lv.u === it.u.id ? it.steps.findIndex((x, i) => x.k !== 'chest' && ciOf(i) === lv.coin) : -1;
   const fDone = fi >= 0 && it.steps[fi].state === 'done';
   if (lv && fDone) lv.done = true;
   const dotAt = new Map<number, number>();
+  const uid0 = it.k === 'unit' ? it.u.id : `g${it.lv}`;
+  if (lv && fDone) lv.fromId = `cn:${uid0}:${fi}`;
   let t1 = 0;
   if (lv && fDone && curI > fi) {
     let t = 0.95;
@@ -412,9 +436,14 @@ async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap
       const st = it.steps[i], pv = it.steps[i - 1];
       if (walkedStep(pv) && (st.state === 'done' || (st.k !== 'chest' && st.lead))) { dotAt.set(i, t); t += trailN(pv, st, i === curI).length * 0.05; }
     }
-    t1 = t + 0.05;
-  } else if (lv && it.k === 'unit' && lv.done && curI >= 0 && lv.opened.has(`${it.u.id}:*`)) t1 = 1; // today's step opened a new unit
-  if (lv && t1) lv.t1 = t1;
+    // the path glides to today's step meanwhile (0.95 s, 0.4 s): it catches the light once there
+    t1 = Math.max(t + 0.05, 1.4);
+  } else if (lv && it.k === 'unit' && lv.done && curI >= 0 && lv.opened.has(`${it.u.id}:*`)) t1 = 1.85; // today's step opened a new unit: its wash first (1.2-1.8 s)
+  else if (lv && it.k === 'gate' && lv.done && curI >= 0 && lv.opened.has(`g${it.lv}:*`)) t1 = 1.5; // the level's last unit passed: its Checkpoint opens
+  if (lv && t1) { lv.t1 = t1; lv.todayId = `cn:${uid0}:${curI}`; if (lv.fromId && lv.fromId !== lv.todayId) lv.hop = true; }
+  // the user's character waits on the coin just passed and hops on to today's once it has caught the light
+  const hopping = !!lv && lv.done && !lv.hopped;
+  const buddyI = hopping && fDone && fi !== curI ? fi : hopping && lv!.fromId && lv!.fromId !== `cn:${uid0}:${curI}` ? -1 : curI;
   const bays = baysOf(it.steps), sideAt = o.side && it.k === 'unit' && o.side.u === it.u.id ? o.side.q : -1;
   const powerAt = o.power && it.k === 'unit' && o.power.u === it.u.id ? o.power.q : -1;
   let seed = 0; for (const ch of it.k === 'unit' ? it.u.id : 'g') seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
@@ -434,8 +463,8 @@ async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap
       : st.k !== 'chest' && st.lead && t1 ? { k: 'unlock', at: lv.at, t1 } : null;
     const uid = it.k === 'unit' ? it.u.id : `g${it.lv}`;
     const tt = st.k === 'coin' && it.k === 'unit' ? { title: it.title, sub: ct('c.lesson', { a: ci + 1, b: COINS }) } : { title: st.k !== 'chest' ? st.cap ?? st.label : '', sub: it.k === 'unit' ? it.title : '' };
-    let n = await stepNode(st, i, tp, L, act, S, i === curI ? buddy : '', jumpHere, hue, trail ? prev : null,
-      { fx, legend: it.k === 'unit' && it.legend, dots: dotAt.has(i) ? { at: lv!.at, t: dotAt.get(i)! } : null, id: `cn:${uid}:${i}`, tt, tip: o.tip });
+    let n = await stepNode(st, i, tp, L, act, S, i === buddyI ? buddy : '', jumpHere, hue, trail ? prev : null,
+      { fx, buddyTo: i === curI && buddyI !== curI, legend: it.k === 'unit' && it.legend, dots: dotAt.has(i) ? { at: lv!.at, t: dotAt.get(i)! } : null, id: `cn:${uid}:${i}`, tt, tip: o.tip });
     const pb = picBays.indexOf(i);
     if (i === powerAt && it.k === 'unit') {
       // the power chest (doc item 23): bigger, a few steps ahead, there for 2 days
@@ -458,7 +487,20 @@ async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap
   })));
   const sB = cssBox('lp-steps', U);
   const stepsN = colN({ gap: cssSize('lp-steps', U).gap || 24, al: 'c', p: sB.p ?? [14, 0, 4, 0] }, ...steps);
-  if (it.k === 'gate') return colN({ al: 'c', k: `gate${it.lv}` }, stepsN);
+  if (it.k === 'gate') {
+    // the section card (Duolingo's): the level's name over a bar of its units passed, which fills as each is passed
+    const BT = [...U, 'lp-banner cp-banner', 'lp-banner-t'], sb = cssBox('lp-banner cp-banner', U);
+    const kT = cssText('lp-kicker', BT), hT = cssText('h2:', BT), barB = cssBox('lp-banner-bar', BT);
+    const share = it.of ? it.got / it.of : 0;
+    const card = row({ ...sb, minH: 64, gap: 12, al: 'c', clip: true },
+      colN({ grow: 1, gap: 3 },
+        tx(ct('c.checkpoint'), kT.z!, alpha(kT.c ?? WHITE, 0.88), { wt: kT.wt, ls: kT.ls }),
+        tx(it.name, Math.min(hT.z ?? 20, 18), hT.c ?? WHITE, { wt: hT.wt, ln: 2, lh: 22 }),
+        colN({ p: [4, 0, 0, 0] }, row({ h: 8, r: 4, bg: barB.bg, clip: true },
+          share > 0 ? colN({ h: 8, r: 4, bg: WHITE, pw: Math.max(0.04, share), anim: 'fill', k: `sec${it.lv}:${it.got}` }) : null))),
+      tx(`${it.got} / ${it.of}`, kT.z! + 2, hT.c ?? WHITE, { wt: hT.wt }));
+    return colN({ gap: 4, k: `gate${it.lv}` }, colN({ p: [14, 16, 0, 16] }, card), stepsN);
+  }
   const B = [...U, 'lp-banner cp-banner'], BT = [...B, 'lp-banner-t'];
   const bb = cssBox('lp-banner cp-banner', U), bz = cssSize('lp-banner cp-banner', U);
   const kT = cssText('lp-kicker', BT), hT = cssText('h2:', BT), sT = cssText('lp-banner-sub', BT), barB = cssBox('lp-banner-bar', BT);
@@ -477,28 +519,35 @@ async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap
   // The unit card itself is pinned at the top (`unitCard`, Duolingo's); in the list a unit begins with a quiet divider.
   if (o.first) return colN({ k: `u${it.u.id}` }, stepsN);
   const line = () => colN({ grow: 1, h: 2, r: 1, bg: alpha(L.text, 0.12) });
+  // a unit the lesson just opened (its unit before passed): a wash of its colour runs down from its divider over its steps
+  // (0.6 s), then fades as its first step catches the light (Duolingo's new unit)
+  const washed = !!lv && lv.done && curI >= 0 && lv.opened.has(`${it.u.id}:*`);
+  if (washed) lv!.newU = it.u.id;
+  const wC = cssBox(`button:lp-node current new hue-${hue}`, [...S, 'lp-step', 'lp-nodewrap']).bg ?? GREEN[0];
   return colN({ gap: 6, k: `u${it.u.id}` },
     await landmark(it, o.live ?? null),
-    row({ id: `div:${it.u.id}`, gap: 10, al: 'c', p: [10, 8, 4, 8] }, line(), await unitMarks(it, tp, L, act, 15), line()),
-    await facesN(o.friends, L.muted).then((f) => (f ? row({ jc: 'c' }, f) : null)),
-    stepsN);
+    colN({ gap: 6 },
+      washed ? colN({ abs: [0, -6, 0, -6], r: 28, bg: alpha(wC, L.dark ? 0.3 : 0.22), anim: 'wash', k: `uw${lv!.at}:${it.u.id}`, ad: 1.2 }) : null,
+      row({ id: `div:${it.u.id}`, gap: 10, al: 'c', p: [10, 8, 4, 8] }, line(), await unitMarks(it, tp, L, act, 15), line()),
+      await facesN(o.friends, L.muted).then((f) => (f ? row({ jc: 'c' }, f) : null)),
+      stepsN));
 }
 
 /** The unit card pinned under the top bar (Duolingo's): kicker, title, progress and the Guidebook, in the unit's colour. */
 /** The pinned card changing from the unit before (`from`): `dir` 1 going down the path, -1 back up; `key` names this change. */
-export interface PinSwap { from: Extract<Item, { k: 'unit' }>; fromFs: CourseFriend[]; dir: number; key: number }
+export interface PinSwap { from: Extract<Item, { k: 'unit' }>; fromFs: CourseFriend[]; dir: number; key: number; /** a unit just opened: its card slides down into place */ drop?: boolean }
 /** The unit card pinned under the top bar (Duolingo's): kicker, title, progress and the Guidebook, in the unit's colour.
  *  Changing units (`swap`), the old card stays under the new one, whose colour comes in over it (.3 s, the Guidebook and
  *  the bar with it) while the old words leave upward and the new ones rise in (.25 s; the other way scrolling back up);
  *  the bar grows or shrinks from the old share to the new. Reduce Motion: the colour cross-fade only. */
 export async function unitCard(it: Extract<Item, { k: 'unit' }>, tp: Taps, c: CourseId, fs: CourseFriend[] = [], swap?: PinSwap): Promise<N> {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, way = (swap?.dir ?? 1) > 0 ? 'up' : 'dn';
-  const cur = await cardRow(it, tp, c, fs, swap ? { role: 'new', way, key: swap.key, calm } : undefined);
+  const cur = await cardRow(it, tp, c, fs, swap ? { role: 'new', way, key: swap.key, calm, drop: swap.drop } : undefined);
   if (!swap) return colN({ p: [0, 16, 8, 16] }, cur);
   const old = await cardRow(swap.from, tp, c, swap.fromFs, { role: 'old', way, key: swap.key, calm });
   return colN({ p: [0, 16, 8, 16] }, colN({ abs: [0, 16, null, 16] }, old), cur);
 }
-type CardRole = { role: 'new' | 'old'; way: 'up' | 'dn'; key: number; calm: boolean };
+type CardRole = { role: 'new' | 'old'; way: 'up' | 'dn'; key: number; calm: boolean; drop?: boolean };
 async function cardRow(it: Extract<Item, { k: 'unit' }>, tp: Taps, c: CourseId, fs: CourseFriend[], sw?: CardRole): Promise<N> {
   const U = unitOf(it.hue), B = [...U, 'lp-banner cp-banner'], BT = [...B, 'lp-banner-t'];
   const bb = cssBox('lp-banner cp-banner', U);
@@ -508,9 +557,9 @@ async function cardRow(it: Extract<Item, { k: 'unit' }>, tp: Taps, c: CourseId, 
   const [motK, crownK] = await Promise.all([motifArt(it.u.id), it.mastered ? svgArt('cpcrown:w', G.crown, 16, 16, '#ffffe27a') : Promise.resolve('')]);
   const old = sw?.role === 'old';
   // the words: the old ones leave, the new ones come in (each once, by the change's key)
-  const words = !sw || sw.calm ? {} : { anim: `${sw.way}_${old ? 'out' : 'in'}` as N['anim'], k: `pw${old ? 'o' : 'i'}${sw.key}` };
+  const words = !sw || sw.calm || sw.drop ? {} : { anim: `${sw.way}_${old ? 'out' : 'in'}` as N['anim'], k: `pw${old ? 'o' : 'i'}${sw.key}` };
   // the new card's colour over the old one; on a first show it pops in as before
-  const card = old ? {} : sw ? { anim: 'fade' as const, k: `pf${sw.key}` } : { anim: 'pop' as const, k: 'pin' };
+  const card = old ? {} : sw ? { anim: sw.drop && !sw.calm ? 'slide' as const : 'fade' as const, k: `pf${sw.key}` } : { anim: 'pop' as const, k: 'pin' };
   // the unit's own colour and motif (faint, behind its words); a gold frame once played Legendary, a crown once mastered
   return row({ ...bb, ...(it.legend ? { bd: [3, GOLD_HI] as [number, string] } : {}), minH: 76, gap: 10, al: 'c', clip: true, ...card },
     colN({ abs: [-12, 58, null, null], w: 104, h: 96, op: 0.16 }, img(motK, 104, 96)),
@@ -531,8 +580,10 @@ async function cardRow(it: Extract<Item, { k: 'unit' }>, tp: Taps, c: CourseId, 
 type TipInfo = { title: string; sub: string; face: string; lip: string };
 /** A step's part in the live moment: `gold` the coin just played (passed: its ring fills, it turns gold), `grow` the same
  *  coin still going (its ring fills a little more), `unlock` today's step catching the light at `t1` s. */
+/** Today's coin's Start popover (set as its node is built), opened by the live moment once the character has hopped on. */
+let tipToday: (() => void) | null = null;
 type Fx = { k: 'gold' | 'grow'; at: number; from: number } | { k: 'unlock'; at: number; t1: number };
-interface StepX { /** the unit was played Legendary: its passed coins gold (Duolingo's, the only gold on the path) */ legend?: boolean; fx?: Fx | null; dots?: { at: number; t: number } | null; id?: string; tt?: { title: string; sub: string }; tip?: (id: string, s: Step, ti: TipInfo) => void }
+interface StepX { /** the character's place beside this step, empty: it hops here during the live moment */ buddyTo?: boolean; /** the unit was played Legendary: its passed coins gold (Duolingo's, the only gold on the path) */ legend?: boolean; fx?: Fx | null; dots?: { at: number; t: number } | null; id?: string; tt?: { title: string; sub: string }; tip?: (id: string, s: Step, ti: TipInfo) => void }
 
 async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => void, S: string[], buddy = '', jumpHere?: () => void, hue = 'green', from: Step | null = null, x: StepX = {}): Promise<N> {
   void i;
@@ -561,6 +612,7 @@ async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => 
     const cur = cssBox(curC, wrapC), lk = cssBox(lkC, wrapC), lkIc = cssText(lkC, wrapC).c ?? '#ffafafaf';
     const face = cur.bg ?? GREEN[0], lip = cur.edge?.[1] ?? GREEN[1], id = x.id;
     tap = tp.on(() => (x.tip && id && x.tt ? x.tip(id, s, { ...x.tt, face, lip }) : act(s.act)));
+    if (x.fx?.k === 'unlock' && x.tip && id && x.tt) { const f = x.tip, tt = x.tt; tipToday = () => f(id, s, { ...tt, face, lip }); }
     const label = s.label;
     // Duolingo's coins (pathCoin.ts): the unit's colour with a white mark to do now and a white tick once passed, so the
     // path keeps the unit card's colour (Marwan 2026-12-22); gold only once the unit is played Legendary; grey with a padlock
@@ -598,7 +650,8 @@ async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => 
       ...parts,
       perfK ? colN({ abs: [0, null, null, NODE_W - 30], w: 28, h: 28, r: 14, bg: '#ffffffff', edge: [3, '#ffe6a800'], jc: 'c', al: 'c', label: ct('c.perfectStar') }, img(perfK, 20)) : null,
       // the user's character beside the step to do now, on the side away from the path's swing; the button stays centred under START
-      buddy ? colN({ abs: [NODE_H - 74, null, null, s.x > 0 ? -64 : NODE_W + 4] }, tp.actor('buddy', buddy, 56, 74)) : null);
+      buddy ? colN({ abs: [NODE_H - 74, null, null, s.x > 0 ? -64 : NODE_W + 4] }, tp.actor('buddy', buddy, 56, 74)) : null,
+      x.buddyTo ? colN({ abs: [NODE_H - 74, null, null, s.x > 0 ? -64 : NODE_W + 4], w: 56, h: 74, id: 'buddy-to' }) : null);
   }
   const capT = cssText('lp-cap', [...S, stepC]);
   const trail: N[] = []; // no dotted trail (Duolingo's)
@@ -749,17 +802,25 @@ async function powerNode(st: Step, pw: Power, c: CourseId, title: string, dx: nu
 }
 /** What changed on the path since it was last seen (path idea 8): the unit and step just played (`coin`: COINS = its
  *  review), the steps reached since (`unit:step`, `unit:*` for a whole unit opened), when it was found. */
-type Live = { u: string; coin: number; at: number; opened: Set<string>; played: boolean; /** the coin's share before */ from: number; /** it was passed */ done: boolean; /** when today's step catches the light (s) */ t1: number };
+type Live = { u: string; coin: number; at: number; opened: Set<string>; played: boolean; /** the coin's share before */ from: number; /** it was passed */ done: boolean; /** when today's step catches the light (s) */ t1: number;
+  /** the coin passed and today's coin (their ids), the character hopping from one to the other once */ fromId?: string; todayId?: string; hop?: boolean; hopped?: boolean; /** the unit it opened */ newU?: string };
 /** The path as last seen (rounds per unit, units open), kept per course; the difference with now, or null (first look,
  *  nothing new). Only while the path itself is on screen, so a lesson's rounds count once the learner is back. */
 function seenDiff(c: CourseId, m: PathModel): Live | null {
   const key = `cpSeen:${c}`;
-  let old: { r: Record<string, number>; o: string[] } | null = null;
+  let old: { r: Record<string, number>; o: string[]; g?: number } | null = null;
   try { old = JSON.parse(localStorage.getItem(key) ?? 'null'); } catch { old = null; }
   const r: Record<string, number> = { ...(old?.r ?? {}) }, open = new Set(old?.o ?? []);
   const was = new Set(old?.o ?? []), opened = new Set<string>();
   let best: { u: string; coin: number; from: number } | null = null;
   for (const it of m.items) {
+    if (it.k === 'gate' && old?.g) {
+      // a Checkpoint the lesson opened (seen as locked before): it catches the light like a new unit's first step
+      const id = `g${it.lv}`, isOpen = it.steps[0].state === 'current';
+      if (isOpen && !was.has(id)) opened.add(`${id}:*`);
+      if (isOpen) open.add(id);
+      continue;
+    }
     if (it.k !== 'unit') continue;
     const id = it.u.id, now = roundsDone(c, id), first = it.steps.find((x) => x.k !== 'chest');
     const isOpen = !!first && first.state !== 'locked';
@@ -772,7 +833,7 @@ function seenDiff(c: CourseId, m: PathModel): Live | null {
     r[id] = now;
     if (isOpen) open.add(id);
   }
-  try { localStorage.setItem(key, JSON.stringify({ r, o: [...open] })); } catch { /* full: no moment */ }
+  try { localStorage.setItem(key, JSON.stringify({ r, o: [...open], g: 1 })); } catch { /* full: no moment */ }
   return best || opened.size ? { u: best?.u ?? '', coin: best?.coin ?? -1, from: best?.from ?? 0, done: false, t1: 0, at: Date.now() % 1e8, opened, played: false } : null;
 }
 const walkedStep = (x: Step | null) => !!x && (x.state === 'done' || x.state === 'open');
