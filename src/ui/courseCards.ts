@@ -10,6 +10,7 @@ import { h, haptic } from './dom';
 import { castFor, castName, type CastId } from './courseCast';
 import { chatOf } from '../data/hadithChat';
 import { chatCount, chatScript } from '../data/chatItOut';
+import { storyOf } from '../data/storyTime';
 import { scenarioOf } from '../data/courseScenarios';
 import { mythsOf } from '../data/courseMyths';
 import type { Steps } from '../data/courseSteps';
@@ -53,7 +54,7 @@ export type Card = CardBase & { hook?: boolean; /** asked right after its teachi
   /** spot it on the real page (the phone's page view): the page, each option's word key "s:a:pos", the range's ayat, and the body to show beside the page (the text itself is the page) */ spot?: { p: number; keys: string[]; s: number; a0: number; a1: number; alt: V[] };
   /** page map (spec 19): the mushaf page's 15 rows (h header, b basmala, t text); the options are its rows */ page?: { p: number; rows: ('h' | 'b' | 't')[] };
   /** the first wrong try costs nothing (no lamp, not counted); the card comes back with its hint (spec 9: steps) */ free?: boolean;
-  /** myth or fact (spec 10): the stamp and the hadith's own words that settle it, shown after any answer (`say`: its heading, default "What the hadith says") */ cite?: { myth: boolean; q: string; ar: boolean; src: string; say?: string };
+  /** myth or fact (spec 10): the stamp and the hadith's own words that settle it, shown after any answer (`say`: its heading, default "What the hadith says") */ cite?: { myth: boolean; q: string; ar: boolean; src: string; say?: string; /** the stamp's own word (a story's: Hadith) instead of Myth / Fact */ stamp?: string };
   /** lesson sheets (Understand the Quran, Marwan 14 Dec): the why shown after a right answer too; no lamp lost on a miss;
    *  a miss on the Quran's own words shown calmly ("Here's how it goes", never red); other picks that are also right
    *  (a scenario's good answer); Try it today's line (asked about the next day); the next-day "Did you try it?" */
@@ -564,6 +565,20 @@ export function scenarioCard(it: { kind: string; items: unknown[] }, i: number, 
   const order = shuffle([0, 1, 2], seeded(seed));
   return { k: 'choice', key: `scn:${no}:${v % 2}`, item: i, fmt: 'scenario', prompt: ct('c.scQ'), body: [castV(cast, sc.s.s)],
     opts: order.map((k) => ({ label: sc.s.opts[k] })), right: order.indexOf(0), scene: { id: cast, who: castName(cast), re: sc.s.re } };
+}
+/** A story to think about (plan item 15): a short story in our own words, acted by one of the cast, and a question; the
+ *  answer always shows the hadith's own key line with its source. Never a lamp; a miss is amber. */
+export function storyTimeCard(it: { kind: string; items: unknown[] }, i: number, no: number, v: number, seed: number): Card | null {
+  if (it.kind !== 'hadith') return null;
+  const x = (it.items as Hadith[])[i], st = storyOf(no, v, lang());
+  if (!x || !st) return null;
+  const kl = keyLine(no, x, lang()), inAr = lang() === 'ar' || !kl.tr, q = inAr ? voweled(x.a, kl.ar) : kl.tr;
+  if (!q) return null;
+  const order = shuffle([0, 1, 2], seeded(seed));
+  return { k: 'choice', key: `story:${no}:${v}`, item: i, fmt: 'storytime', prompt: st.s.q, body: [{ t: 'kicker', s: ct('c.storyK') }, castV(st.s.cast, st.s.panels.join('\n\n'))],
+    opts: order.map((k) => ({ label: st.s.opts[k] })), right: order.indexOf(0), noLamp: true, calm: true,
+    cite: { myth: false, q, ar: inAr, src: ct('c.hadithNo', { n: no }), say: ct('c.storyHadith'), stamp: ct('c.storyStamp') },
+    scene: { id: st.s.cast, who: castName(st.s.cast), re: st.s.re } };
 }
 /** Myth or fact (spec 10): a claim, judged Myth or Fact; the answer always shows the hadith's own words that settle
  *  it (courseMyths.ts). Made only when the quote is found word for word in this hadith. */

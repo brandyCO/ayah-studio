@@ -525,7 +525,7 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
       s.answer && !s.cite ? (s.answer.ar ? arText(s.answer.label, !hadith, 19, th.text, { ta: 's', lh: 40 }) : tx(s.answer.label, 16, th.text)) : null,
       s.why ? row({ gap: 8, al: 's' }, tx(ct('c.why'), 14, ink, { wt: 900 }), tx(s.why, 14, th.text, { grow: 1 })) : null,
       s.cite ? colN({ p: [12, 14, 12, 14], gap: 6, r: 16, bg: th.card, bd: [2, s.cite.myth ? AMBER_E : GREEN], anim: 'up', k: `cite${r.asked}` },
-        row({ p: [4, 12, 4, 12], r: 10, bg: s.cite.myth ? AMBER_E : GREEN, fit: true, anim: 'star', k: `stamp${r.asked}` }, tx(ct(s.cite.myth ? 'c.myth' : 'c.fact').toUpperCase(), 14, WHITE, { wt: 900 })),
+        row({ p: [4, 12, 4, 12], r: 10, bg: s.cite.myth ? AMBER_E : GREEN, fit: true, anim: 'star', k: `stamp${r.asked}` }, tx((s.cite.stamp ?? ct(s.cite.myth ? 'c.myth' : 'c.fact')).toUpperCase(), 14, WHITE, { wt: 900 })),
         tx(s.cite.say ?? ct('c.mythSays'), 13, alpha(th.text, 0.6), { wt: 800 }),
         s.cite.ar ? arText(`«${s.cite.q}»`, false, 19, th.text, { ta: 's', lh: 38 }) : tx(`“${s.cite.q}”`, 16, th.text, { wt: 700 }),
         tx(ct('c.source', { s: s.cite.src }), 12, alpha(th.text, 0.6))) : null,

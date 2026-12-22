@@ -22,7 +22,7 @@ import { uiRef, surahName } from '../i18n';
 import '../i18n/late'; // the English strings outside the first page
 import { ct, type CourseKey } from '../i18n/course';
 import { celebrate, type MomentStat } from './celebrate';
-import { chatAnswered, chatOutCard, picCard, scenarioCard, mythCard, stepsCards, pageMapCard, flipsCard, gapEarCard, hearCard, missingCard, totCard, sortCard, firstPlay, reflectCard, useCard, memoryCard, wholeCard, legendCards, hadithLines, taughtText, type MemoryKind, slowing, ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, typedOk, TRACE_OK, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, whyOf } from './courseCards';
+import { chatAnswered, chatOutCard, picCard, scenarioCard, mythCard, storyTimeCard, stepsCards, pageMapCard, flipsCard, gapEarCard, hearCard, missingCard, totCard, sortCard, firstPlay, reflectCard, useCard, memoryCard, wholeCard, legendCards, hadithLines, taughtText, type MemoryKind, slowing, ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, typedOk, TRACE_OK, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, whyOf } from './courseCards';
 import { courseOpts, markPerfect, keepResume, listenOff, resumeOf, setCourseOpts, type CourseOpts } from '../data/courseOpts';
 import { cameBack, dueOf, dueUnits, noteMet, questToday, remindUse, remindUsual, setQuest } from '../data/courseSpaced';
 import { haptic, toast } from './dom';
@@ -331,6 +331,8 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
       break;
     case 4: { // apply: what it teaches, in life (its own lessons; never graded reflections) and its words once more
       const ids = B >= 0 ? [A, B] : [A];
+      // a story to think about (plan item 15): the cast acts an everyday story the hadith answers, once a unit at most
+      { const si = ids[0], st = storyTimeCard(it, si, (Number(/^h(\d+)$/.exec(u)?.[1]) || 0) + si, 0, seed + 43 + r); if (st && r % 2 === 0 && !seenRecently(c, cardSig(u, st))) out.push(st); }
       for (const i of ids) { out.push(...asks(i, 3, 3)); const t = (r >= 1 ? sortCard(it, i, seed + 37 + r) : null) ?? totCard(it, i, seed + 31 + r); if (t) out.push(t); } // round 1 on: this or that, swiped
       const use = useCard(it, ids[r % ids.length]); if (use && !seenRecently(c, cardSig(u, use))) out.push(use);
       // Chat it out (Marwan 13 Dec): one chat a round, the unit's hadiths and their two chats taking turns
@@ -772,7 +774,7 @@ async function prepareReview(c: Kind, map: CourseMap, units: Unit[], u: Unit): P
   return { c, unitId: first.id, which: 'review', test: false, step: UNIT_ROUNDS, map, units, u: first, cards: withOpts(cards), mode: 'review', unitOf };
 }
 
-export interface Sheet { ok: boolean; title: string; answer: Opt | null; why?: string; /** a card missed earlier, now right ("Got it now" spark) */ now?: boolean; /** a scenario's friend reacting */ say?: { id: string; who: string; s: string }; /** myth or fact: the stamp and the hadith's words */ cite?: { myth: boolean; q: string; ar: boolean; src: string; say?: string }; /** a miss on the Quran's words: shown calmly, never red */ calm?: boolean; /** a short, quiet title (a reflection: nothing to grade) */ soft?: boolean }
+export interface Sheet { ok: boolean; title: string; answer: Opt | null; why?: string; /** a card missed earlier, now right ("Got it now" spark) */ now?: boolean; /** a scenario's friend reacting */ say?: { id: string; who: string; s: string }; /** myth or fact: the stamp and the hadith's words */ cite?: { myth: boolean; q: string; ar: boolean; src: string; say?: string; stamp?: string }; /** a miss on the Quran's words: shown calmly, never red */ calm?: boolean; /** a short, quiet title (a reflection: nothing to grade) */ soft?: boolean }
 /** A lesson in play. Every action changes the state and calls `changed`; the screens draw `this` again. */
 export class LessonRun {
   /** the phone's lesson screen draws a new hadith line by line (the web draws it whole) */
