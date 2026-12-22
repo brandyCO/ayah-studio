@@ -41,7 +41,7 @@ import { BAND_MAX, bandOf, hasMethod, knownByHeart, loadMethodL10n, methodOf, ME
 import { memoLines, methodBossLesson, methodLesson, openOther, placeIn, type MethodCtx } from './methodCards';
 import { keepTry, sheetCards, sheetHadiths, sheetRanges, tryAsked, type SheetCtx } from './quranSheet';
 import { hadithDetail, hadithLang } from '../data/hadith';
-import { Adaptive, noteNewLesson, answered, cardId, dueLines, flushAnswers, markKept, memoryCheckDone, memoryCheckDue, recall, refreshPool, reviewDone, seenFmt, startDiff, tune } from '../data/courseModel';
+import { Adaptive, LOADED, noteNewLesson, reviewLoad, answered, cardId, dueLines, flushAnswers, markKept, memoryCheckDone, memoryCheckDue, recall, refreshPool, reviewDone, seenFmt, startDiff, tune } from '../data/courseModel';
 
 export type Kind = Exclude<CourseId, 'memorise'>;
 const WEAK = 'courseWeak';
@@ -752,12 +752,14 @@ export async function prepareLesson(c: Kind, unitId: string, which: string): Pro
   // asked from memory (spaced ~1, 3, 7 days by the half-life model); the rest of the lesson is new
   let unitOf: Map<Card, string> | undefined;
   if (arc && c === 'arbain' && (!meth || planAt(step, meth.plan) >= 1)) {
-    const due = dueLines(c, 8).filter((d) => d.u !== unitId);
-    const ids = [...new Set(due.map((d) => d.u))].slice(0, 3), loaded = new Map<string, Items>();
+    // more of them while many lines wait (up to 5), so new lines never pile up faster than they come back
+    const backMax = reviewLoad(c) >= LOADED - 2 ? 5 : 3;
+    const due = dueLines(c, 10).filter((d) => d.u !== unitId);
+    const ids = [...new Set(due.map((d) => d.u))].slice(0, backMax), loaded = new Map<string, Items>();
     await Promise.all(ids.map(async (id) => { const x = units.find((y) => y.id === id); const li = x ? await itemsOf(c, map, x).catch(() => null) : null; if (li?.kind === 'hadith' && li.items.length) loaded.set(id, li); }));
     const rnd = seeded(seed + 97), back: Card[] = [];
     for (const d of due) {
-      const li = loaded.get(d.u); if (li?.kind !== 'hadith' || back.length >= 3) continue;
+      const li = loaded.get(d.u); if (li?.kind !== 'hadith' || back.length >= backMax) continue;
       const x = li.items[d.i]; if (!x) continue;
       // the kind its recall asks for, else the nearest kind this lesson has fewer than two of (variety first, rule 7)
       const want: MemoryKind[] = d.r < 0.3 ? ['pieces', 'fade', 'letters'] : d.r < 0.55 ? ['fade', 'letters', 'pieces', 'spell'] : ['letters', 'spell', 'fade', 'pieces'];
@@ -863,7 +865,8 @@ async function prepareExtra(c: Kind, map: CourseMap, units: Unit[], u: Unit, whi
 /** The daily 2-minute review (spec 20): the lines starting to slip, weakest first, each asked from memory once (the harder
  *  the further it slipped), the first two also by ear when they have a voice; ~8 cards, no lamps. */
 async function prepareReview(c: Kind, map: CourseMap, units: Unit[], u: Unit): Promise<Prep | 'back' | 'empty'> {
-  const due = dueLines(c, 6);
+  // a longer review while many lines wait (one review then clears what a day of lessons adds)
+  const due = dueLines(c, reviewLoad(c) >= LOADED ? 12 : 6);
   if (!due.length) return prepareExtra(c, map, units, u, 'practice');
   const ids = [...new Set(due.map((d) => d.u))];
   const loaded = new Map<string, Items>();

@@ -19,6 +19,7 @@ interface State {
   /** formats used per local day (rotation: yesterday's heavy formats step back) */ u?: Record<string, Record<string, number>>;
   /** each item's last format and when ("c:u:i" → [fmt, ts]): a later answer on it tells which format taught it best */ l?: Record<string, [string, number]>;
   /** times seen and right per item / line ("c:u:i:ln" → [n, right]): the half-life regression's features */ c?: Record<string, [number, number]>;
+  /** the learner's memory scale per course (log2; see memScale) */ m?: Record<string, number>;
   /** when a unit was first kept by heart ("c:u" → ts) and which memory checks are done ("c:u:7" / "c:u:30" → ts) */ k?: Record<string, number>; mc?: Record<string, number>;
 }
 const KEY = 'courseModel', Q = 'courseAnsQ', MQ = 'courseMemQ', POOL = 'courseDiff', HLR = 'courseHLR';
@@ -90,13 +91,16 @@ export function tune<T>(c: string, cards: T[], idOf: (x: T) => string | null, n:
   const left = cards.map((x) => { const id = idOf(x); return { x, p: id ? chance(c, id) : TARGET, b: id ? fmtBias(c, fmtOf(id), easy) : 0 }; });
   const target = (j: number) => (m <= 2 ? TARGET : j === 0 || j === m - 1 ? 0.9 : 0.7);
   const cost = (y: { p: number; b: number }, j: number) => Math.abs(y.p - target(j)) + y.b;
-  const out: T[] = [];
-  for (let j = 0; j < m; j++) {
+  // the two ~90 % ends are filled first (a greedy pass in order left the last slot only the hard cards: the simulated
+  // learners got ~65 % on it), then the middle in order
+  const out: (T | undefined)[] = new Array(m);
+  const order = m <= 2 ? [...Array(m).keys()] : [0, m - 1, ...Array.from({ length: m - 2 }, (_, k) => k + 1)];
+  for (const j of order) {
     let best = 0;
     left.forEach((y, k) => { if (cost(y, j) < cost(left[best], j)) best = k; });
-    out.push(left.splice(best, 1)[0].x);
+    out[j] = left.splice(best, 1)[0].x;
   }
-  return out;
+  return out as T[];
 }
 
 // ---------- which formats (Marwan 13 Dec: "select properly, not randomly", all five rules) ----------
@@ -129,19 +133,30 @@ export function recall(key: string): number {
   const h = load().h[key];
   if (!h) return 0;
   const days = (Date.now() - h[1]) / 864e5;
-  return Math.pow(2, -days / h[0]);
+  return Math.pow(2, -days / (h[0] * memScale(key.slice(0, key.indexOf(':')))));
 }
+/** This learner's own memory against the rule's (log2 units, −2…2): every spaced recall (a day or more apart) moves it
+ *  towards what really happened, so a learner who forgets faster gets their reviews sooner and one who holds longer
+ *  later (the simulated learners: without it the rule promised 40 points more than they remembered). */
+const memScale = (c: string) => Math.pow(2, load().m?.[c] ?? 0);
 
 /** The daily 2-minute review: the lines of a course starting to slip (recall under DUE), weakest first. */
-export function dueLines(c: string, max = 6): { u: string; i: number; ln: number; r: number }[] {
+/** How far ahead a review looks: a line that would fall under 85 % before the next session (most learners open the app
+ *  once a day) is reviewed now, not tomorrow when it has slipped further (the simulated learners: reviews came at a
+ *  median 63 % predicted recall when only lines already under 85 % were due). */
+export const AHEAD_DAYS = 0.75;
+export function dueLines(c: string, max = 6, ahead = AHEAD_DAYS): { u: string; i: number; ln: number; r: number }[] {
   const out: { u: string; i: number; ln: number; r: number }[] = [];
-  for (const k of Object.keys(load().h)) {
+  const h = load().h;
+  for (const k of Object.keys(h)) {
     const p = k.split(':');
     if (p.length !== 4 || p[0] !== c || !/^\d+$/.test(p[3])) continue;
-    const r = recall(k);
-    if (r < DUE) out.push({ u: p[1], i: Number(p[2]), ln: Number(p[3]), r });
+    const r = recall(k), later = Math.pow(2, -((Date.now() - h[k][1]) / 864e5 + ahead) / (h[k][0] * memScale(c)));
+    if (later < DUE) out.push({ u: p[1], i: Number(p[2]), ln: Number(p[3]), r });
   }
-  return out.sort((a, b) => a.r - b.r).slice(0, max);
+  // the ones still near the line first (they can still be saved cheaply), then the ones that slipped further (the
+  // simulated learners: weakest-first let the near ones slip too, a cascade)
+  return out.sort((a, b) => b.r - a.r).slice(0, max);
 }
 const RV = 'courseReviewDay';
 const today = () => new Date().toDateString();
@@ -199,9 +214,15 @@ export function answered(c: string, id: string | null, memKey: string | null, ok
       queueMem({ c: p[0], u: p[1].toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24), f: fmt, ln: Number(p[3]), r: ok ? 1 : 0, dt: Math.round(((Date.now() - prev[1]) / 864e5) * 1000) / 1000, n: cnt[0], nr: cnt[1], lg: lang() });
     const next: [number, number] = [cnt[0] + 1, cnt[1] + (ok ? 1 : 0)];
     delete s.c[memKey]; s.c[memKey] = next;
-    const hl = hlrHalfLife(fmt, next) ?? (ok ? old * 2 : old / 2);
+    // The rule without trained weights (spacing-aware): a right answer grows the half-life most when the line had
+    // started to slip (recall near the 85 % due line or below: ×2.5), barely when it was just seen (a repeat in the same
+    // lesson: ×1.15), so massed repeats never pass for long-term memory; a miss halves it.
+    const dtD = prev ? (Date.now() - prev[1]) / 864e5 : 0;
+    const rNow = prev ? Math.pow(2, -dtD / (old * memScale(c))) : 0;
+    if (prev && dtD >= 0.5 && fmt !== 'read') { s.m ??= {}; s.m[c] = Math.round(Math.max(-2, Math.min(2, (s.m[c] ?? 0) + 0.12 * ((ok ? 1 : 0) - rNow))) * 1000) / 1000; }
+    const hl = hlrHalfLife(fmt, next) ?? (ok ? old * (1 + 1.5 * Math.max(0.1, Math.min(1, (1 - rNow) / 0.15))) : Math.max(1, old / 2));
     delete s.h[memKey];
-    s.h[memKey] = [Math.max(0.25, Math.min(180, hl)), Date.now()];
+    s.h[memKey] = [Math.max(0.5, Math.min(180, hl)), Date.now()];
   }
   save();
 }
@@ -323,7 +344,14 @@ export class Adaptive<T> {
   private norm() { const t = this.post.reduce((a, b) => a + b, 0) || 1; this.post = this.post.map((p) => p / t); }
   get ability(): number { return this.grid.reduce((a, g, i) => a + g * this.post[i], 0); }
   get spread(): number { const m = this.ability; return Math.sqrt(this.grid.reduce((a, g, i) => a + (g - m) ** 2 * this.post[i], 0)); }
-  get done(): boolean { return !this.left.length || this.asked >= this.max || (this.asked >= 3 && this.spread < 0.45); }
+  get done(): boolean { return !this.left.length || this.asked >= this.max || (this.asked >= 3 && (this.spread < 0.45 || this.sure() > 0.95)); }
+  /** How sure the posterior is of the decision itself (held by heart or not), 0.5…1: the check stops once it is clear,
+   *  even while the ability is still loose (the simulated learners: it always asked all 8). */
+  sure(target = DUE): number {
+    let pass = 0;
+    this.grid.forEach((g, i) => { const m = this.all.reduce((a, d) => a + 1 / (1 + Math.exp(-(g - d))), 0) / Math.max(1, this.all.length); if (m >= target) pass += this.post[i]; });
+    return Math.max(pass, 1 - pass);
+  }
   /** The next card to ask, or null when done. */
   next(): T | null {
     if (this.done) return null;
@@ -348,6 +376,8 @@ export class Adaptive<T> {
 }
 /** The difficulty the model holds for a card now (for callers that report what the adaptive check concluded). */
 export const difficulty = (id: string) => diffOf(id);
+/** For the simulated-learner test (scripts/learner-sim.mjs) only: forget everything held in memory. */
+export function resetModelForSim() { st = null; pooled = null; seeded.clear(); }
 
 // ---------- memory checks at ~7 and ~30 days (Portnoff et al. 2021) ----------
 /** A unit's hadith is now kept by heart (its Keep lessons or the know check passed): the 7- and 30-day checks start. */
@@ -381,10 +411,16 @@ type NewDay = { d: string; n: Record<string, number>; asked?: Record<string, 1> 
 const newDay = (): NewDay => { try { const x = JSON.parse(localStorage.getItem(NEWD) || 'null') as NewDay | null; if (x && x.d === day()) return x; } catch { /* ignore */ } return { d: day(), n: {} }; };
 /** A lesson that brought new content (not a review, practice or test) finished. */
 export function noteNewLesson(c: string) { const x = newDay(); x.n[c] = (x.n[c] ?? 0) + 1; try { localStorage.setItem(NEWD, JSON.stringify(x)); } catch { /* ignore */ } }
-/** Offer the soft review card now: 3+ new lessons today, lines waiting, not offered yet today. Offering it marks it. */
+/** Lines due now (looking ahead to the next session). */
+export const reviewLoad = (c: string) => dueLines(c, 99).length;
+/** Lines waiting beyond what a day's reviews take (the 2-minute review's 6 + a lesson's 3): new lines would pile up
+ *  faster than they can come back (the simulated learners, 3 new lines a day, 60 days: 150 lines waiting). */
+export const LOADED = 8;
+/** Offer the soft review card now: 3+ new lessons today or too many lines waiting, lines waiting, not offered yet
+ *  today. Offering it marks it. */
 export function softReview(c: string): boolean {
   const x = newDay();
-  if ((x.n[c] ?? 0) < 3 || x.asked?.[c] || !reviewWaiting(c)) return false;
+  if (((x.n[c] ?? 0) < 3 && reviewLoad(c) < LOADED) || x.asked?.[c] || !reviewWaiting(c)) return false;
   (x.asked ??= {})[c] = 1; try { localStorage.setItem(NEWD, JSON.stringify(x)); } catch { /* ignore */ }
   return true;
 }
