@@ -100,7 +100,7 @@ export function dayTotals(k: string) {
   const dhikr = Object.values(d?.dk ?? {}).reduce((a, b) => a + (b > 0 ? b : 0), 0);
   return {
     pages: readLogAll()[k]?.length ?? 0, listen: Math.floor(d?.l ?? 0), surahs: d?.s?.length ?? 0, reels: d?.r ?? 0,
-    lessons: d?.ls ?? 0, flawless: d?.lf ?? 0, adhkar, dhikr, nights: d?.dm?.includes('sleep') ? 1 : 0,
+    lessons: d?.ls ?? 0, flawless: d?.lf ?? 0, combo: d?.lc ?? 0, adhkar, dhikr, nights: d?.dm?.includes('sleep') ? 1 : 0,
   };
 }
 export type DayTotals = ReturnType<typeof dayTotals>;

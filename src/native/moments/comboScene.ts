@@ -8,7 +8,7 @@ import { Scene, drawCanvas, momentsNative, play, ready, want } from '../moment';
 import { FONT, load, text } from './draw';
 
 /** Resolves once the moment is gone (at once when moments are not the phone's). */
-export async function playCombo(n: number): Promise<void> {
+export async function playCombo(n: number, relit = false): Promise<void> {
   if (!momentsNative()) return;
   try {
     const SC = Math.min(3, window.devicePixelRatio || 1), W = innerWidth, H = innerHeight;
@@ -23,6 +23,9 @@ export async function playCombo(n: number): Promise<void> {
     });
     const t = text(ct('c.combo', { n }), `900 ${Math.round(Math.min(44, W * 0.11))}px ${FONT}`, '#ffffc800', W - 48, 0, dir() === 'rtl');
     const txI = want(`${t.key}|${SC}!`, () => t.draw(SC));
+    // a dimmed lantern came back (plan item 17): one line under the count
+    const t2 = relit ? text(ct('c.relit'), `800 ${Math.round(Math.min(22, W * 0.055))}px ${FONT}`, '#ffffffff', W - 48, 0, dir() === 'rtl') : null;
+    const t2I = t2 ? want(`${t2.key}|${SC}!`, () => t2.draw(SC)) : null;
     const shI = want(`combo|sh|${cw}|${SC}`, () => drawCanvas(cw, 24, SC, (g) => { g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(cw / 2, 12, cw * 0.34, 9, 0, 0, Math.PI * 2); g.fill(); }));
     const s = new Scene(W, H);
     const cx = (W - cw) / 2, cy = H * 0.5 - ch * 0.75;
@@ -30,6 +33,7 @@ export async function playCombo(n: number): Promise<void> {
     const shadow = s.layer({ i: shI, x: cx, y: cy + ch - 12, w: cw, h: 24, op: 0 });
     const me = s.layer({ i: figI, x: cx, y: cy, w: cw, h: ch, ox: 0.5, oy: 1 });
     const word = s.layer({ i: txI, x: (W - t.w) / 2, y: cy + ch + 22, w: t.w, h: t.h, op: 0 });
+    const word2 = t2 && t2I ? s.layer({ i: t2I, x: (W - t2.w) / 2, y: cy + ch + 22 + t.h + 12, w: t2.w, h: t2.h, op: 0 }) : null;
     const tap = s.region(null, [], 'done', true);
     void tap;
     s.cue('go', () => {
@@ -44,14 +48,16 @@ export async function playCombo(n: number): Promise<void> {
       ], { d: 780, easing: 'cubic-bezier(.25, .8, .35, 1)' });
       s.anim(shadow, [{ opacity: 0, transform: 'scale(.3)' }, { opacity: 0, transform: 'scale(.3)', offset: 0.55 }, { opacity: 1, transform: 'scale(1)' }], { d: 780 });
       s.anim(word, [{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'scale(1.15)', offset: 0.6 }, { opacity: 1, transform: 'scale(1)' }], { d: 380, dl: 560, easing: 'ease-out', fill: 'backwards' });
+      if (word2) s.anim(word2, [{ opacity: 0, transform: 'translate(0px, 10px)' }, { opacity: 1, transform: 'translate(0px, 0px)' }], { d: 320, dl: 820, easing: 'ease-out', fill: 'backwards' });
       // a small happy bounce while it stands
       s.anim(me, [{ transform: 'translate(0px, 0px) scale(1, 1)' }, { transform: 'translate(0px, -10px) scale(.97, 1.04)', offset: 0.5 }, { transform: 'translate(0px, 0px) scale(1, 1)' }], { d: 420, dl: 900, easing: 'ease-in-out', fill: 'backwards' });
       s.hap(480, [18]); s.hap(600, [8, 30, 8]);
-      s.ev(1500, 'done');
+      s.ev(relit ? 1900 : 1500, 'done');
     });
     s.data.start = 'go';
-    s.own.push(figI, txI, shI);
-    await ready([figI, txI, shI], 500);
+    const imgs = [figI, txI, shI, ...(t2I ? [t2I] : [])];
+    s.own.push(...imgs);
+    await ready(imgs, 500);
     let done!: () => void;
     const over = new Promise<void>((r) => { done = r; });
     let ended = false;

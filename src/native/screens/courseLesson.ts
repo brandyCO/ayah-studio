@@ -102,7 +102,7 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
   void loadMeta().then((m) => { meta = m; });
   let cheersSeen = 0, counting = false, filling = false;
   LessonRun.stepLines = true;
-  LessonRun.playCheer = (n) => { hideCourseActors(); return import('../moments/comboScene').then((m) => m.playCombo(n)); };
+  LessonRun.playCheer = (n, relit) => { hideCourseActors(); return import('../moments/comboScene').then((m) => m.playCombo(n, relit)); };
   run = new LessonRun(prep, () => {
     if (run!.cheers !== cheersSeen) cheersSeen = run!.cheers;
     // Lesson complete: the tiles' numbers count up (a few repaints of the small end screen)
@@ -230,6 +230,7 @@ async function endTree(r: LessonRun, taps: Taps, th: Look): Promise<Tree> {
       { ...tile(ct('c.xp'), String(e.xp), GOLD, GOLD_E, 'xp', xpK), id: 'lreward' }, tile(tc('morning.time'), e.time, BLUE, BLUE_E, 'tm', '', 1), tile(ct('c.accuracy'), acc, e.flawless ? GOLD : GREEN, e.flawless ? GOLD_E : GREEN_E, 'ac', '', 2)),
     e.light ? tx(ct('c.lightWon', { n: e.light }), 17, GOLD_E, { wt: 900, ta: 'c', anim: 'pop', k: 'light' }) : null,
     e.bonus ? row({ self: 'c', r: 14, bg: GOLD, edge: [4, GOLD_E], p: [8, 16, 8, 16], anim: 'pop', fit: true, k: 'bonus' }, tx(ct('c.perfectBonus', { n: e.bonus }), 15, '#ff6b4300', { wt: 900, ta: 'c' })) : null,
+    e.combo ? row({ self: 'c', r: 14, bg: alpha(AMBER, 0.18), p: [8, 16, 8, 16], anim: 'pop', fit: true, k: 'combo' }, tx(ct('c.comboBonus', { n: e.combo.n, x: e.combo.xp }), 15, AMBER_E, { wt: 900, ta: 'c' })) : null,
     ...(e.best ?? []).map((b, k) => row({ self: 'c', r: 12, bg: alpha(VIOLET_E, 0.14), p: [6, 14, 6, 14], anim: 'pop', fit: true, k: `best${k}` }, tx(`★ ${b}`, 14, VIOLET_E, { wt: 900, ta: 'c' }))),
     // the lines missed in this lesson, once more (each with its voice where it has one)
     e.review?.length ? colN({ pw: 1, gap: 8, k: 'review' }, ...viewNodes([{ t: 'kicker', s: ct('c.toReview') }, ...e.review.map((l) => ({ t: 'box' as const, cls: 'cc-echo', kids: [{ t: 'ar' as const, s: l.s, size: 'mid' as const }, ...(l.play ? [{ t: 'play' as const, play: l.play }] : [])] }))], taps, th, true, { at: 'rv' })) : null);

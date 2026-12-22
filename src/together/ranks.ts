@@ -103,7 +103,7 @@ export async function report(now = false): Promise<void> {
     const today = rankDay();
     for (const k of [addDays(today, -1), today]) {
       const v = islamicTotals(k, totals) as ReturnType<typeof totals>;
-      const sig = `${account()!.id}:${v.pages}:${v.listen}:${v.surahs}:${v.reels}:${v.lessons}:${v.flawless}:${v.adhkar}:${v.dhikr}`;
+      const sig = `${account()!.id}:${v.pages}:${v.listen}:${v.surahs}:${v.reels}:${v.lessons}:${v.flawless}:${(v as { combo?: number }).combo ?? 0}:${v.adhkar}:${v.dhikr}`;
       if (sent[k] === sig || (k !== today && !v.pages && !v.listen && !v.surahs && !v.reels && !v.lessons && !v.adhkar && !v.dhikr)) continue;
       // Only the minutes listened moved: sent at most once a minute (the player adds them every 15 s), unless the
       // app is being left. Pages, lessons and the rest still go within seconds (round 3: ~4× fewer writes).
@@ -116,6 +116,9 @@ export async function report(now = false): Promise<void> {
       await rpc('rank_report', { d: k, pages: v.pages, listen: v.listen, surahs: v.surahs, reels: v.reels, my_name: rankName(), lessons: v.lessons, adhkar: v.adhkar, dhikr: v.dhikr, week_end: weekEndAt().toISOString(), utc_off: utcOff() });
       // Flawless lessons: 10 extra XP each (rank_flawless; an older server without it is skipped).
       if (v.flawless) await rpc('rank_flawless', { d: k, n: v.flawless }).catch(() => undefined);
+      // Combo bonus: up to 5 XP a lesson for answers in a row (rank_combo; skipped on an older server).
+      const cb = (v as { combo?: number }).combo ?? 0;
+      if (cb) await rpc('rank_combo', { d: k, n: cb }).catch(() => undefined);
       sent[k] = sig;
       ownPulse = null; // my own part of the league fingerprint has changed: ask again
       ownSocial = null;

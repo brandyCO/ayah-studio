@@ -4481,6 +4481,8 @@
   "c.good3": "Excellent!",
   "c.answer": "Correct solution:",
   "c.combo": "{n} in a row!",
+  "c.comboBonus": "{n} in a row · +{x} XP",
+  "c.relit": "A lantern is lit again",
   "c.done": "Lesson complete!",
   "c.xp": "XP",
   "c.accuracy": "Accuracy",

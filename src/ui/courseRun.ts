@@ -8,8 +8,8 @@
 import { cardSig, lastFirst, lastSpoken, lessonNo, noteLesson, seenRecently, speakDue } from '../data/courseSeen';
 import { COINS, ROUNDS, UNIT_ROUNDS, addRound, currentCourse, setCourse, roundsDone, courseMap, isTopic, hadithUnit, prefetchAfter, type CourseId, type CourseMap, type Hadith, type Unit } from '../data/courses';
 import { feel } from '../haptics';
-import { addFlawless, addLesson, claimGoal, goalClaimed } from '../data/journey';
-import { dimLamp, earnLamp, lamps } from '../data/learnLamps';
+import { addCombo, addFlawless, addLesson, claimGoal, goalClaimed } from '../data/journey';
+import { dimLamp, earnLamp, lamps, LAMPS } from '../data/learnLamps';
 import { loadMeta, type SurahMeta, loadWordMap, surahText, surahTranslation, surahWordMeanings } from '../data/quran';
 import { STEP_UNITS, stepsOf } from '../data/courseSteps';
 import { lang } from '../i18n';
@@ -785,8 +785,10 @@ export class LessonRun {
   /** the last wrong answer was a free try (spec 9) */ private freeTry = false;
   /** a combo to cheer (3, 5, 10, 15), with a count that changes each time so a screen can play it once */
   cheer = 0; cheers = 0;
+  /** a lantern came back from answers in a row: the in-a-row moment says so */
+  relit = false;
   /** the full-screen "5 in a row!" between two cards (native moments: courseLesson.ts sets it); 3 only makes the bar glow */
-  static playCheer: ((n: number) => Promise<void>) | null = null;
+  static playCheer: ((n: number, relit?: boolean) => Promise<void>) | null = null;
   out = false; done = false;
   /** The Lesson complete screen (Duolingo's): shown before the reward moment, left with `endGo()`. */
   end: LessonEnd | null = null;
@@ -1130,6 +1132,8 @@ export class LessonRun {
       if (!this.missed.has(card)) { setWeak(c, unitId, card.item, false); if (card.ln != null) setWeakLine(c, unitId, card.item, card.ln, false); }
       if ((this.p.mode === 'practice' || this.p.mode === 'review') && !this.missed.has(card)) cameBack(c, this.p.unitOf?.get(card) ?? unitId, card.item);
       if ([3, 5, 10, 15].includes(this.combo)) { this.cheer = this.combo; this.cheers++; }
+      // five (and ten) in a row lights a dimmed lantern again (plan item 17)
+      if ((this.combo === 5 || this.combo === 10) && !this.lampless && lamps().n < LAMPS && earnLamp()) this.relit = true;
     } else {
       // spec 9 (steps): the first try is free; the card comes back with its hint
       const free = !!card.free && !this.missed.has(card);
@@ -1161,7 +1165,9 @@ export class LessonRun {
     const big = this.sheet.ok && this.cheer >= 5 ? this.cheer : 0; this.cheer = 0;
     if (!this.lampless && lamps().n === 0 && this.at < this.cards.length) { this.out = true; this.sheet = null; this.emit(); return; }
     if ((this.p.test && this.mistakes > 3) || (this.p.mode === 'legend' && this.mistakes > (this.p.allow ?? 2))) { void this.finish(); return; }
-    if (big && LessonRun.playCheer) { const go = () => this.nextCard(); void LessonRun.playCheer(big).then(go, go); return; }
+    const relit = this.relit; this.relit = false;
+    if (big && LessonRun.playCheer) { const go = () => this.nextCard(); void LessonRun.playCheer(big, relit).then(go, go); return; }
+    if (relit) toast(ct('c.relit'));
     this.nextCard();
   }
   /** A lamp came back (or was bought): the lesson goes on. */
@@ -1243,7 +1249,9 @@ export class LessonRun {
     for (const i of metNow) noteMet(c, unitId, i);
     if (this.p.quest && !questToday()) setQuest({ text: this.p.quest, c, u: unitId });
     const stats: MomentStat[] = [{ text: `+${15 + (flawless ? 10 : 0)} ${ct('c.xp')}` }]; // the rest is on the Lesson complete screen
-    const xp = 15 + (flawless ? 10 : 0);
+    // combo bonus (plan item 18): answers in a row, up to +5 XP (5 in a row +2 … 10 in a row +5), sent with rank_combo
+    const combo = this.topCombo >= 5 ? Math.min(5, Math.floor(this.topCombo / 2)) : 0;
+    const xp = 15 + (flawless ? 10 : 0) + combo;
     // Lesson complete shows on the last tap (Marwan 22 Dec, "so slow"): the league and the week's quest load behind it
     // and fill in for its second page.
     const rkP = import('../together/ranks').then((m) => ({ l: m.leagueAfter(xp), q: m.lessonQuestAfter() })).catch(() => ({ l: null, q: null }));
@@ -1251,7 +1259,7 @@ export class LessonRun {
     const light = (step >= UNIT_ROUNDS ? 20 : 5) + (flawless ? PERFECT_LIGHT : 0) + this.hardRight * HARD_LIGHT;
     // After the lesson (Marwan 13 Dec): its stats (with its Light) → the streak → today's goal bars → a goal chest this
     // lesson filled (or Later: it waits on Goals) → back to the path, where a path chest opens on return.
-    const shown = this.showEnd({ title: ct(step >= UNIT_ROUNDS ? 'c.unitDone' : 'c.done'), sub: unitTitle(u, units.indexOf(u)), xp, acc, time: clock(ms), flawless, pass: true, bonus: (flawless ? PERFECT_LIGHT : 0) + this.hardRight * HARD_LIGHT, light, quest: questToday()?.text, review: this.reviewLines(), best: personalBest(c, ms, this.topCombo, this.asked) });
+    const shown = this.showEnd({ title: ct(step >= UNIT_ROUNDS ? 'c.unitDone' : 'c.done'), sub: unitTitle(u, units.indexOf(u)), xp, acc, time: clock(ms), flawless, pass: true, bonus: (flawless ? PERFECT_LIGHT : 0) + this.hardRight * HARD_LIGHT, light, quest: questToday()?.text, review: this.reviewLines(), best: personalBest(c, ms, this.topCombo, this.asked), ...(combo ? { combo: { n: this.topCombo, xp: combo } } : {}) });
     void rkP.then((rk) => {
       const league = !rk.l ? undefined : rk.l.to < rk.l.from ? ct('c.leagueUp', { n: rk.l.to }) : rk.l.next && rk.l.next.n <= 60 ? ct('c.leagueNext', { n: rk.l.next.n, name: rk.l.next.name }) : undefined;
       if (!this.end || (!league && !rk.q)) return;
@@ -1271,6 +1279,7 @@ export class LessonRun {
     if (step >= UNIT_ROUNDS) { const { earnCards } = await import('../data/hadithCards'); this.wonCards = earnCards(c, u); }
     if (skip) toast(ct('c.skipAhead'));
     addLesson();
+    addCombo(combo);
     if (flawless) { addFlawless(); if (step < UNIT_ROUNDS) markPerfect(c, unitId, Math.floor(step / ROUNDS)); }
     void remindUsual(ct('c.usualTitle'), ct('c.usualBody'), `#/learn/c/${c}`);
     claimGoal(`co:${c}:${unitId}:${step}`, light);
@@ -1407,7 +1416,7 @@ const SPEAK_OFF = 'courseNoSpeak';
 const speakOff = () => { try { return Number(localStorage.getItem(SPEAK_OFF) || 0) > Date.now(); } catch { return false; } };
 const levelName = (lv: number) => `${ct('c.level', { n: lv + 1 })} · ${ct((['c.lv1', 'c.lv2', 'c.lv3', 'c.lv4', 'c.lv5'] as CourseKey[])[lv] ?? 'c.lv5')}`;
 export interface GoalBar { id: string; label: string; from: number; done: number; target: number; moved: boolean; met: boolean; light: number }
-export interface LessonEnd { /** today's goals after the lesson (page 2) and the chest of one it met */ goals?: GoalBar[]; chest?: GoalBar; /** the Light this lesson gave */ light?: number; title: string; sub: string; xp: number; acc: number; time: string; flawless: boolean; pass: boolean; /** a perfect lesson's extra Light */ bonus?: number; legend?: boolean; /** today's "Try it today" */ quest?: string; /** where the XP leaves you in the league, and the week's lessons quest */ league?: string; /** the league rows around me after this lesson */ near?: { n: number; name: string; score: number; me: boolean }[]; wquest?: { done: number; target: number }; /** personal bests, only when true ("Your fastest lesson") */ best?: string[]; /** the lines missed in this lesson, to look at once more (≤ 2) */ review?: { s: string; play?: () => void }[] }
+export interface LessonEnd { /** today's goals after the lesson (page 2) and the chest of one it met */ goals?: GoalBar[]; chest?: GoalBar; /** the Light this lesson gave */ light?: number; title: string; sub: string; xp: number; acc: number; time: string; flawless: boolean; pass: boolean; /** a perfect lesson's extra Light */ bonus?: number; legend?: boolean; /** today's "Try it today" */ quest?: string; /** where the XP leaves you in the league, and the week's lessons quest */ league?: string; /** the league rows around me after this lesson */ near?: { n: number; name: string; score: number; me: boolean }[]; wquest?: { done: number; target: number }; /** personal bests, only when true ("Your fastest lesson") */ best?: string[]; /** the combo bonus: the best run in a row and its XP */ combo?: { n: number; xp: number }; /** the lines missed in this lesson, to look at once more (≤ 2) */ review?: { s: string; play?: () => void }[] }
 export const stopLessonAudio = () => audioEl?.pause();
 
 export function unitTitle(u: Unit, k: number): string {
