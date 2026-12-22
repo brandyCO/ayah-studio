@@ -155,3 +155,17 @@ export function celOk(label: string, within: string[], max: number, rtl: boolean
   return { T, w, h, key: `cel-ok|${Math.round(w)}|${Math.round(h)}|${JSON.stringify(b)}`,
     draw: (sc: number) => drawCanvas(w + 40, h + 40, sc, (g) => shadowBox(g, { ...b, r }, 20, 20, w, h, sc, '#333333')) };
 }
+
+/** A move worked out frame by frame (falls, bounces, throws under the one gravity) as keyframes: `f(t)` the layer's
+ *  offset (CSS px), rotation (degrees), scale and opacity at `t` s, sampled 60 times a second from `t0` to `t1`; the
+ *  phone eases straight between the samples. Spread into Scene.anim with `d` and `dl`. */
+export function sampled(f: (t: number) => { x?: number; y?: number; r?: number; sx?: number; sy?: number; op?: number }, t0: number, t1: number, fps = 60) {
+  const n = Math.max(1, Math.ceil((t1 - t0) * fps)), kfs: Keyframe[] = [];
+  for (let i = 0; i <= n; i++) {
+    const v = f(t0 + ((t1 - t0) * i) / n);
+    const k: Keyframe = { offset: i / n, transform: `translate(${(v.x ?? 0).toFixed(2)}px, ${(v.y ?? 0).toFixed(2)}px) rotate(${(v.r ?? 0).toFixed(2)}deg) scale(${(v.sx ?? 1).toFixed(4)}, ${(v.sy ?? 1).toFixed(4)})` };
+    if (v.op !== undefined) k.opacity = Math.max(0, Math.min(1, v.op));
+    kfs.push(k);
+  }
+  return { kfs, d: Math.round((t1 - t0) * 1000), dl: Math.round(t0 * 1000) };
+}

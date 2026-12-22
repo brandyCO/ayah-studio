@@ -363,6 +363,244 @@ export function power(t: number, d: number, _R: BendyRig, _T: number, k: number,
   return w;
 }
 
+// ---------- the 100-day gift (moments/streakGiftScene.ts)
+
+/** How much of its speed the present keeps each time it hits the ground (a heavy box: a low bounce, then a smaller one). */
+export const GIFT_E = 0.32;
+/** How long the present stays squashed on the ground at each hit (s): the first, then the second. */
+export const GIFT_HIT = [0.05, 0.035];
+/** The 100-day gift's beats (seconds), the present dropped from `h0` box units above the ground: the scene drops it on
+ *  the same clock and the same gravity, so the character's eyes and startle land with it. */
+export function giftBeats(h0: number) {
+  const drop = 0.55, land = drop + fallTime(h0), v = speedFor(h0), v1 = GIFT_E * v, v2 = GIFT_E * v1;
+  const b1 = land + GIFT_HIT[0] + (2 * v1) / G, rest = b1 + GIFT_HIT[1] + (2 * v2) / G;
+  const reach = rest + 0.36, tug = reach + 0.22, pop = tug + 0.09, joy = pop + 0.74, jumpH = 58;
+  const down = joy + 0.09 + 2 * fallTime(jumpH);
+  return { glint: 0.22, drop, land, v, v1, v2, b1, rest, lean: land + 0.44, reach, tug, pop, joy, jumpH, down, end: down + 1.1 };
+}
+/** The present's height above the ground (box units) at `t` s, from giftBeats. */
+export function giftHeight(t: number, h0: number) {
+  const B = giftBeats(h0);
+  if (t < B.drop) return h0;
+  if (t < B.land) return h0 - (G / 2) * (t - B.drop) ** 2;
+  const s1 = t - B.land - GIFT_HIT[0];
+  if (t < B.b1) return s1 > 0 ? fly(B.v1, s1) : 0;
+  const s2 = t - B.b1 - GIFT_HIT[1];
+  return t < B.rest && s2 > 0 ? fly(B.v2, s2) : 0;
+}
+
+/** The 100-day gift. A glint high above catches its eye and it looks up, wide-eyed; a present falls under the one
+ *  gravity and its eyes follow it down, its hands coming up as it braces; the box lands beside it with a thump and it
+ *  starts back in a little hop, hands up by its face, then laughs at itself; leans in, curious, turning a little toward
+ *  it (a real turned picture), steps up, reaches out and tugs the ribbon; the lid flies off and light pours out, and it
+ *  starts back again, amazed, its eyes following the crest up out of the box; then it crouches and jumps for joy, arms
+ *  flung up, lands, and makes its personality's own move looking at you. `k` how far to its side the present lands (box
+ *  units: + its right), `o.a` the height the present falls from. 4.4 s at most (giftBeats' end, then it holds). Versions:
+ *  1 claps its hands to its cheeks at the pop; 2 jumps twice. */
+export function gift(t: number, d: number, _R: BendyRig, _T: number, k: number, o: MoveOpts = {}): Want {
+  const w = W0(), side = k < 0 ? -1 : 1, D = Math.abs(k) || 150, h0 = Math.min(1250, Math.max(200, o.a ?? 900)), B = giftBeats(h0), v = o.v ?? 0;
+  const near = side > 0 ? 1 : 0, back = -side * 8;
+  // Where the present's middle is, for the eyes: from the eyes (about 140 units over the ground) to it.
+  const eyesOn = (hp: number, dx = D) => { const dy = hp + 40 - 140; return [side * 3.2 * Math.min(1, dx / (Math.abs(dy) + dx * 0.6)), Math.max(-2.5, Math.min(1.8, -dy / 55))]; };
+  const reachHands = (out: number, y: number, open: boolean) => {
+    const h: number[][] = [[0, 0], [0, 0]];
+    h[near] = [side * out, y]; h[1 - near] = [-side * 0.32, 0.55];
+    hands(w, h, open, 2.6);
+  };
+  if (t < B.glint) { w.face = 'happy'; w.look = [0, 0]; return w; }
+  if (t < B.drop) {
+    // The glint: the eyes go first, the head tips back after them; a small start.
+    const q = (t - B.glint) / (B.drop - B.glint);
+    w.face = 'wow'; w.look = [side * 1.6, -2.5]; w.dip = -2.5 * smooth(q * 1.6); w.tilt = -side * 1.5 * smooth(q);
+    w.sq = 1 + 0.05 * wobble(t - B.glint, 4, 9);
+    hands(w, LOW, false, 1.6);
+    return w;
+  }
+  if (t < B.land) {
+    // It falls; the eyes track it down, the hands come up as it braces, leaning away a little as it comes near.
+    const q = (t - B.drop) / (B.land - B.drop), hp = giftHeight(t, h0);
+    w.face = 'wow'; w.look = eyesOn(hp); w.dip = -2.5 * (1 - q); w.tilt = -side * 4 * smooth(q);
+    w.sq = 1 - 0.05 * smooth((q - 0.6) / 0.4); w.bulge = 0.05 * smooth((q - 0.6) / 0.4);
+    hands(w, [[-0.5 + 0.1 * q, 0.5 - 0.42 * q], [0.5 - 0.1 * q, 0.5 - 0.42 * q]], true, 2.2);
+    return w;
+  }
+  const startle = B.land + 0.035, sAir = 2 * fallTime(14), sDown = startle + sAir;
+  if (t < B.lean) {
+    if (t < startle) { w.face = 'wow'; w.look = eyesOn(0); w.sq = 0.94; w.tilt = -side * 4; hands(w, [[-0.4, 0.08], [0.4, 0.08]], true, 2.2); return w; }
+    if (t < sDown) {
+      // The thump makes it start back: a little hop away, hands up by its face.
+      const s = t - startle, vy = speedFor(14) - G * s;
+      w.ty = fly(speedFor(14), s); w.tx = back * smooth(s / sAir); w.sq = stretch(vy); w.flare = hemIn(vy);
+      w.face = 'wow'; w.look = eyesOn(0); w.tilt = -side * 6; w.dip = -2; w.snap = 2.4;
+      hands(w, [[-0.32, -0.42], [0.32, -0.42]], true, 3);
+      return w;
+    }
+    // Lands from it with a small squash and laughs at itself, the hands coming down.
+    const s = t - sDown;
+    w.tx = back; w.sq = 1 - 0.1 * wobble(s, 2.6, 7); w.bulge = 0.06 * Math.max(0, wobble(s, 2.6, 7));
+    w.face = s < 0.06 ? 'wow' : 'laugh'; w.look = s < 0.12 ? eyesOn(giftHeight(t, h0)) : [side * 1.4, -0.5]; w.tilt = -side * 6 * (1 - smooth(s / 0.25)); w.dip = -2 * (1 - smooth(s / 0.2));
+    hands(w, [[-0.4, 0.3], [0.4, 0.3]], true, 2);
+    return w;
+  }
+  if (t < B.reach) {
+    // Curious: leans in toward it, turning a little to it, looking it over.
+    const q = smooth((t - B.lean) / (B.reach - B.lean));
+    w.tx = back; w.tilt = side * 6 * q; w.dip = 2 * q; w.yaw = side * 26 * q; w.face = 'happy';
+    w.look = [side * 3.2, 1.2 - 0.6 * Math.sin(Math.PI * q)];
+    hands(w, [[-0.42, 0.5], [0.42, 0.5]], true, 1.8);
+    return w;
+  }
+  if (t < B.tug) {
+    // A step up to it (a small hop), the near hand reaching out for the ribbon.
+    const s = t - B.reach, q = s / (B.tug - B.reach), stepH = 6, air = 2 * fallTime(stepH);
+    w.tx = back + (side * 12 - back) * smooth(q * 1.4); w.ty = s < air ? fly(speedFor(stepH), s) : 0;
+    w.tilt = side * (6 - 2 * q); w.dip = 2; w.yaw = side * 26; w.face = 'happy'; w.look = [side * 3.2, 0.3];
+    reachHands(0.98, 0.12, true); w.snap = 1.8;
+    return w;
+  }
+  if (t < B.pop) {
+    // Tugs: the hand snaps back to it in a fist, the body leaning back with the pull.
+    w.tx = side * 12; w.tilt = -side * 2; w.dip = 0; w.yaw = side * 26; w.face = 'happy'; w.look = [side * 3, 0];
+    reachHands(0.5, 0.28, false); w.snap = 2.6;
+    return w;
+  }
+  if (t < B.joy) {
+    // The lid flies off and light pours out: it starts back, amazed, turning to face out again, its eyes following the
+    // crest up out of the box.
+    const s = t - B.pop, hopH = 8, air = 2 * fallTime(hopH), q = smooth(s / 0.6);
+    w.tx = side * 12 * (1 - smooth(s / 0.16)); w.ty = s < air ? fly(speedFor(hopH), s) : 0; w.yaw = side * 26 * (1 - smooth(s / 0.14));
+    w.tilt = -side * 5 * (1 - smooth((s - 0.2) / 0.4)); w.dip = -3 * q; w.snap = 2.2;
+    w.look = [side * (2.6 - 1.8 * q), 0.4 - 2.9 * q]; w.face = s < 0.36 ? 'wow' : 'laugh';
+    if (v === 1) w.pose = ['amazed', 1, s > 0.08 ? 1 : 0];
+    else hands(w, [[-0.5, -0.55], [0.5, -0.55]], true, 2.8);
+    return w;
+  }
+  // Jumps for joy: crouches, springs up under the one gravity, arms flung up; lands; then its own move at you.
+  const crouch = B.joy + 0.09, air = 2 * fallTime(B.jumpH), v0 = speedFor(B.jumpH);
+  if (t < crouch) { w.sq = 0.84; w.bulge = 0.14; w.snap = 2.4; hands(w, LOW, false, 2.4); w.face = 'laugh'; w.look = [0, -1.5]; w.dip = -1; return w; }
+  if (t < B.down) {
+    const s = t - crouch, vy = v0 - G * s;
+    w.ty = fly(v0, s); w.sq = stretch(vy); w.flare = hemIn(vy); w.bulge = -0.04; w.snap = 2; w.face = 'laugh'; w.look = [0, -1.5];
+    hands(w, V_UP, true, 2.8);
+    return w;
+  }
+  const s = t - B.down;
+  if (s < 0.07) { touchDown(w, v0); return w; }
+  if (v === 2 && s < 0.07 + 2 * fallTime(22)) {
+    const vy = speedFor(22) - G * (s - 0.07);
+    w.ty = fly(speedFor(22), s - 0.07); w.sq = stretch(vy); w.face = 'laugh'; hands(w, V_UP, true, 2.4); w.look = [0, -1]; return w;
+  }
+  const c = s - 0.07, hp = hops(c, 0.32, c < 0.7 ? 5 : 0);
+  w.ty = hp.y; w.sq = hp.sq; w.look = [0, 0]; w.tilt = -2 * side * Math.sin((c * Math.PI * 2) / 0.8);
+  if (c > 0.95) { w.face = 'happy'; return w; }
+  if (o.p) { w.pose = [o.p, 1, c > 0.08 ? 1 : 0]; w.snap = 1.4; }
+  else { const g = 0.07 * Math.sin((c * Math.PI * 2) / 0.4); hands(w, [[V_UP[0][0] - g, V_UP[0][1] + g], [V_UP[1][0] + g, V_UP[1][1] + g]], true, 1.6); w.face = 'laugh'; }
+  void d;
+  return w;
+}
+
+// ---------- the 7-day promise (moments/promiseScene.ts)
+
+/** The garland's seven lanterns: where each hangs, as an angle round the character's eyes (degrees, 0 to its right, 90
+ *  straight up), the first on the side reading starts from (`dir` 1 left to right, −1 right to left). The scene hangs
+ *  them on the same angles, so the eyes land on each. */
+export const promiseAngle = (i: number, dir: number) => (dir < 0 ? 26 + 21.3 * i : 154 - 21.3 * i);
+/** Where the eyes look to see lantern `i` (the figure's eye units: x right, y down). */
+const lanternLook = (i: number, dir: number) => { const a = (promiseAngle(Math.max(0, Math.min(6, i)), dir) * Math.PI) / 180; return [3.4 * Math.cos(a), -0.4 - 2.2 * Math.sin(a)]; };
+/** The promise kept: when each of the seven lanterns lights (s), quickening, the last at the top of its jump. */
+export const PROMISE_B = { lights: [0.46, 0.7, 0.9, 1.07, 1.21, 1.33, 1.5], jumpH: 70 };
+
+/** The 7-day promise kept. It looks up at the garland of seven dark lanterns; they light one by one, quickening, its
+ *  eyes leading each (they get there a moment before the flame), a little bounce at every one and more of a hop as it
+ *  gets excited, hands coming together at its chest; it crouches before the last and jumps so the seventh lights as it
+ *  hangs at the top, arms flung up; lands, and makes its own proud move looking at you. `k` the way the garland reads
+ *  (1 left to right, −1 right to left). 2.7 s. Versions: 2 claps instead of clasping. */
+export function promise(t: number, d: number, _R: BendyRig, _T: number, k: number, o: MoveOpts = {}): Want {
+  const w = W0(), dir = k < 0 ? -1 : 1, L = PROMISE_B.lights, v = o.v ?? 0;
+  const up = fallTime(PROMISE_B.jumpH), v0 = speedFor(PROMISE_B.jumpH), J = L[6] - up, down = L[6] + up;
+  if (t < L[0] - 0.26) { w.face = 'happy'; w.look = [0, 0]; return w; }
+  if (t < J - 0.12) {
+    // Watching them light: the eyes lead each lantern by 70 ms; a bounce at each, growing.
+    let i = 0;
+    while (i < 6 && t > L[i + 1] - 0.07) i++;
+    w.look = lanternLook(i, dir); w.face = i < 4 ? 'happy' : 'laugh';
+    const [lx] = w.look; w.tilt = 1.2 * lx; w.dip = -2;
+    const s = t - L[i], h = [0, 0, 2, 3, 4, 6, 0][i];
+    if (s > 0) {
+      const air = h ? 2 * fallTime(h) : 0;
+      if (s < air) { w.ty = fly(speedFor(h), s); w.sq = stretch(speedFor(h) - G * s); }
+      else w.sq = 1 - (0.05 + 0.01 * i) * wobble(s - air, 3, 8);
+    }
+    if (i >= 2) {
+      if (v === 2 && i >= 4) { const c = Math.max(0, Math.sin(((t - L[4]) * Math.PI * 2) / 0.26)); hands(w, [[0.1 + 0.18 * c, 0.3], [-0.1 - 0.18 * c, 0.3]], true, 2.4); }
+      else hands(w, [[0.22, 0.32], [-0.22, 0.32]], false, 2);
+    } else hands(w, LOW, false, 1.4);
+    return w;
+  }
+  if (t < J) { w.sq = 0.84; w.bulge = 0.14; w.snap = 2.4; hands(w, LOW, false, 2.4); w.face = 'laugh'; w.look = lanternLook(6, dir); w.dip = -1; return w; }
+  if (t < down) {
+    // Up so the seventh lights as it hangs at the top.
+    const s = t - J, vy = v0 - G * s;
+    w.ty = fly(v0, s); w.sq = stretch(vy); w.flare = hemIn(vy); w.snap = 2; w.face = 'laugh'; w.look = t < L[6] ? lanternLook(6, dir) : [0, -1.5];
+    hands(w, V_UP, true, 2.8);
+    return w;
+  }
+  const s = t - down;
+  if (s < 0.07) { touchDown(w, v0); return w; }
+  const c = s - 0.07, hp = hops(c, 0.3, c < 0.6 ? 4 : 0);
+  w.ty = hp.y; w.sq = hp.sq; w.look = [0, 0];
+  if (c > 0.95) { w.face = 'happy'; return w; }
+  w.pose = [o.p || 'proud', 1, c > 0.08 ? 1 : 0]; w.snap = 1.4;
+  void d;
+  return w;
+}
+
+/** The ended promise's beats (s), shared with its scene. */
+export const PROMISE_END_B = { sweep: 0.35, breath: 1.4, kind: 1.85, relight: 2.75, nod: 3.15 };
+/** The promise ended (the flame went out): calm, never sad. It looks along the garland of dark lanterns, gently; takes
+ *  a breath; looks at you with its encouraging gesture (a calm tilt, an open hand); the first lantern lights again by
+ *  itself (a new start), its eyes go to it and it smiles; it looks back at you and nods. `k` the garland's way. 3.8 s. */
+export function promiseEnd(t: number, d: number, _R: BendyRig, _T: number, k: number): Want {
+  const w = W0(), dir = k < 0 ? -1 : 1, B = PROMISE_END_B;
+  if (t < B.sweep) { w.face = ''; w.look = [0, 0]; return w; }
+  if (t < B.breath) {
+    // The eyes go along the lanterns, slowly, the head following a little.
+    const q = smooth((t - B.sweep) / (B.breath - B.sweep)), i = 6 * q, a = lanternLook(Math.floor(i), dir), b = lanternLook(Math.ceil(i), dir), f = i - Math.floor(i);
+    w.look = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; w.tilt = 1.2 * w.look[0]; w.dip = -1.5; w.face = '';
+    hands(w, LOW, false, 1.2);
+    return w;
+  }
+  if (t < B.kind) {
+    // A breath: in, the shoulders rising, then out, settling.
+    const s = (t - B.breath) / (B.kind - B.breath);
+    w.sq = 1 + 0.03 * Math.sin(Math.PI * Math.min(1, s * 1.6)) - 0.015 * smooth((s - 0.6) / 0.4); w.dip = 1.5 * smooth(s); w.look = [0, 0.6]; w.face = '';
+    hands(w, LOW, false, 1.2);
+    return w;
+  }
+  if (t < B.relight) {
+    // Looks up at you with its encouraging gesture.
+    const s = t - B.kind;
+    w.look = [0, 0]; w.pose = ['encourage', 1, s > 0.2 ? 1 : 0]; w.snap = 1.3; w.tilt = 6 * smooth(s / 0.3); w.dip = 1.5 * (1 - smooth(s / 0.4));
+    return w;
+  }
+  if (t < B.nod) {
+    // The first lantern catches again: the eyes go to it first, then a small lift and a smile.
+    const s = t - B.relight;
+    w.look = lanternLook(0, dir); w.face = 'happy'; w.tilt = 1.2 * w.look[0] * smooth(s / 0.2); w.dip = -1.5;
+    w.sq = 1 + 0.04 * Math.max(0, wobble(s - 0.06, 2.4, 6));
+    hands(w, LOW, true, 1.4);
+    return w;
+  }
+  // Back to you and a nod, then a calm smile.
+  const s = t - B.nod;
+  w.look = [0, 0]; w.face = 'happy';
+  const nod = (a: number, t0: number, len: number) => (s > t0 && s < t0 + len ? a * Math.sin((Math.PI * (s - t0)) / len) : 0);
+  w.dip = nod(2.6, 0, 0.3) + nod(1.8, 0.36, 0.26);
+  hands(w, LOW, true, 1.2);
+  void d;
+  return w;
+}
+
 /** The big moves by name, as Cmd.g (bendyStage.ts). */
-export const MOVES: Record<string, Move> = { leap5, leap10, power };
-export const MOVE_MS: Record<string, number> = { leap5: 1520, leap10: 1660, power: 6200 };
+export const MOVES: Record<string, Move> = { leap5, leap10, power, gift, promise, promiseEnd };
+export const MOVE_MS: Record<string, number> = { leap5: 1520, leap10: 1660, power: 6200, gift: 4400, promise: 2700, promiseEnd: 3800 };
