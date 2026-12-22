@@ -527,7 +527,12 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
       // what is said under the title scrolls inside a column at most ~38 % of the screen, so a long hadith never pushes
       // the title off the top (gate run 264: Myth or fact on Al-Fatiha)
       colN({ vs: Math.round(innerHeight * 0.38), id: `sh:${r.asked}`, gap: 10 },
-      s.answer && !s.cite ? (s.answer.ar ? arText(s.answer.label, !hadith, 19, th.text, { ta: 's', lh: 40 }) : tx(s.answer.label, 16, th.text)) : null,
+      // a Keep card missed: what was given and the hadith's words, each differing word marked (amber / green, never red)
+      ...(s.diff ? ([[ct('c.diffMine'), s.diff.mine, AMBER_E], [ct('c.diffRight'), s.diff.right, GREEN_E]] as const).map(([lab, ws, col], j) => colN({ gap: 4, k: `df${j}${r.asked}` },
+        tx(lab, 13, alpha(th.text, 0.6), { wt: 800 }),
+        row({ wrap: true, gap: 6, rtl: s.diff!.ar, al: 'c' }, ...ws.map(([w, odd], n) => row({ p: [2, 6, 2, 6], r: 8, bg: odd ? alpha(col, 0.22) : undefined, fit: true, k: `dw${j}:${n}` },
+          s.diff!.ar ? arText(w, false, 19, odd ? col : th.text, { lh: 36 }) : tx(w, 16, odd ? col : th.text, { wt: odd ? 900 : 600 })))))) : []),
+      s.answer && !s.cite && !s.diff ? (s.answer.ar ? arText(s.answer.label, !hadith, 19, th.text, { ta: 's', lh: 40 }) : tx(s.answer.label, 16, th.text)) : null,
       s.why ? row({ gap: 8, al: 's' }, tx(ct('c.why'), 14, ink, { wt: 900 }), tx(s.why, 14, th.text, { grow: 1 })) : null,
       s.cite ? colN({ p: [12, 14, 12, 14], gap: 6, r: 16, bg: th.card, bd: [2, s.cite.myth ? AMBER_E : GREEN], anim: 'up', k: `cite${r.asked}` },
         row({ p: [4, 12, 4, 12], r: 10, bg: s.cite.myth ? AMBER_E : GREEN, fit: true, anim: 'star', k: `stamp${r.asked}` }, tx((s.cite.stamp ?? ct(s.cite.myth ? 'c.myth' : 'c.fact')).toUpperCase(), 14, WHITE, { wt: 900 })),

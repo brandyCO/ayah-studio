@@ -221,7 +221,8 @@ export function methodLesson(x: MethodCtx): { cards: Card[]; end?: Card; job: st
         ...[wordsCard(h, m, no, 3, 3, false)].filter(ok), ...wq((k) => wordMean(m, no, k, rnd), [4, 3, 5]), ...wq((k) => wordMatch(m, no, k, rnd), [0, 1, 2]), ...wq((k) => wordPick(m, no, k, rnd), [5, 3, 4]));
       const p = mem('pieces', 1, 0); if (ok(p)) out.push(p);
     } else if (st === 'meaning') {
-      if (x.ar) out.push(...[wordsCard(h, m, no, 3, 3, true)].filter(ok), wordMean(m, no, 3 + Math.floor(rnd() * 3), rnd));
+      // (a word not asked lately: the three of the second half in a seeded order)
+      if (x.ar) { const k0 = Math.floor(rnd() * 3); out.push(...[wordsCard(h, m, no, 3, 3, true)].filter(ok), ...[0, 1, 2].map((j) => wordMean(m, no, 3 + ((k0 + j) % 3), rnd)).filter(ok).slice(0, 1)); }
       const qq = quickCard(m, no, x.others, rnd); if (qq) out.push(qq);
       out.push(coreCard(m, no), mapCard(h, m, no, storyOf(no, 0, lang())?.s.cast ?? x.cast), mapOrder(m, no), whyCard(m, no, 0, rnd));
       { const pc = picCard(h, m, no, rnd); if (pc) out.push(pc); }
@@ -350,6 +351,9 @@ export function paced(cs: Card[]): Card[] {
 /** No format opens two lessons in a row (doc, Repetition limits): when this lesson's first question has the format the
  *  last one opened with, it swaps with a later question that keeps every neighbour rule. Returns the format it opens with. */
 export function openOther(cs: Card[], last: string): string {
+  // an inline check under the reading that would open the lesson like the last one did is left out (the reading stays)
+  const q0 = cs.findIndex(isQ);
+  if (q0 >= 0 && cs[q0].inl && fmtOf(cs[q0]) === last && cs.filter((y) => isQ(y) && !y.inl).length >= 6) cs.splice(q0, 1);
   const q = cs.findIndex((y) => isQ(y) && !y.inl);
   if (q < 0) return last;
   if (fmtOf(cs[q]) === last) {
@@ -360,8 +364,19 @@ export function openOther(cs: Card[], last: string): string {
       if (badN(cs) <= base) break;
       [cs[q], cs[j]] = [cs[j], cs[q]];
     }
+    // no swap kept the neighbour rules: the opening question moves later instead (each later place tried)
+    if (fmtOf(cs[q]) === last && !cs[q].inl) {
+      const y = cs[q];
+      for (let j = cs.length - 1; j > q + 1; j--) {
+        cs.splice(q, 1); cs.splice(j, 0, y);
+        const nq = cs.findIndex((z) => isQ(z) && !z.inl);
+        if (fmtOf(cs[nq]) !== last && badN(cs) <= base) break;
+        cs.splice(j, 1); cs.splice(q, 0, y);
+      }
+    }
   }
-  return fmtOf(cs[q]);
+  // what the learner meets first, an inline check included
+  return fmtOf(cs[cs.findIndex(isQ)]);
 }
 
 /** Puts a card (a due review) into a lesson near `at`, where it breaks no neighbour rule (the nearest such place). */
@@ -398,6 +413,9 @@ export const fmtN = (y: Card) => { if (y.chatOut) return 'chatout'; if (y.reflec
 /** an exercise the lesson counts (teaching screens and the know-it check are not; the map and Its place are) */
 export const isExercise = (y: Card) => (y.k !== 'read' && !y.know && !y.key.startsWith('tip')) || /^(place|map):|^speak$/.test(y.key);
 export const MIN_EX = 10, MAX_EX = 15;
+/** Marwan 22 Dec: not a rigid 10, it depends on the length. A short hadith whose learner keeps one phrase (or ≤ 3 lines)
+ *  may end at 8 when nothing fresh is left inside the caps (the check's floor); every lesson still aims for 10. */
+export const minEx = (drill: number, memo: number) => (drill <= 3 || memo <= 1 ? 8 : MIN_EX);
 /** the exercises a method lesson brings itself (the due reviews and Say it aloud come after, up to MAX_EX) */
 const OWN_MAX = 12;
 /** fmt|line|step (gap by ear: which word is gone) */
@@ -476,7 +494,9 @@ function balance(cs: Card[], x: MethodCtx, memo: number[], rnd: () => number, bo
   const hands = () => ex().filter((y) => HANDS_F.has(fmtN(y))).length;
   const tried = new Set<Card>();
   const sameLn = (y: Card) => (y.ln == null ? 0 : out.filter((z) => isExercise(z) && z.ln === y.ln).length);
-  const fill = () => { while (ex().length < MIN_EX || formats().size < 6 || hands() < 2) {
+  // it aims for 10 and stops sooner only when nothing fresh is left inside the caps (never a repeat to pad it)
+  const MIN = MIN_EX;
+  const fill = () => { while (ex().length < MIN || formats().size < 6 || hands() < 2) {
     const ok = pool.filter((y) => !out.includes(y) && !tried.has(y) && fits(y));
     if (!ok.length) break;
     const score = (y: Card) => (formats().has(fmtN(y)) ? 0 : 4) + (hands() < 2 && HANDS_F.has(fmtN(y)) ? 3 : 0) + (RECALL_F.includes(fmtN(y)) ? 1 : 0) - lessonN(fmtN(y)) - sameLn(y);
@@ -489,7 +509,7 @@ function balance(cs: Card[], x: MethodCtx, memo: number[], rnd: () => number, bo
   // what the pacing would drop (a phrase too close, a format a third time) is dropped now and the room filled again
   for (let r = 0; r < 3; r++) {
     const p = paced(out);
-    if (p.filter(isExercise).length >= MIN_EX || p.length === out.length) { out = p; break; }
+    if (p.filter(isExercise).length >= MIN || p.length === out.length) { out = p; break; }
     for (const y of out) if (!p.includes(y)) tried.add(y);
     out = p; fill();
   }

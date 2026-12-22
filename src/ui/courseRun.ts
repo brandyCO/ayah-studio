@@ -41,7 +41,8 @@ import { BAND_MAX, bandOf, hasMethod, knownByHeart, loadMethodL10n, methodOf, ME
 import { fmtN, isExercise, MAX_EX, memoLines, methodBossLesson, methodLesson, methodUse, noteMethodUse, openOther, placeIn, type MethodCtx } from './methodCards';
 import { keepTry, sheetCards, sheetHadiths, sheetRanges, tryAsked, type SheetCtx } from './quranSheet';
 import { hadithDetail, hadithLang } from '../data/hadith';
-import { Adaptive, LOADED, noteNewLesson, reviewLoad, answered, cardId, dueLines, flushAnswers, markKept, memoryCheckDone, memoryCheckDue, recall, refreshPool, reviewDone, seenFmt, startDiff, tune } from '../data/courseModel';
+import { Adaptive, LOADED, chance, noteNewLesson, reviewLoad, answered, cardId, dueLines, flushAnswers, markKept, memoryCheckDone, memoryCheckDue, recall, refreshPool, reviewDone, seenFmt, startDiff, tune } from '../data/courseModel';
+import { account } from '../cloud/auth';
 
 export type Kind = Exclude<CourseId, 'memorise'>;
 const WEAK = 'courseWeak';
@@ -890,7 +891,16 @@ async function prepareReview(c: Kind, map: CourseMap, units: Unit[], u: Unit): P
   return { c, unitId: first.id, which: 'review', test: false, step: UNIT_ROUNDS, map, units, u: first, cards: withOpts(cards), mode: 'review', unitOf };
 }
 
-export interface Sheet { ok: boolean; title: string; answer: Opt | null; why?: string; /** a card missed earlier, now right ("Got it now" spark) */ now?: boolean; /** a scenario's friend reacting */ say?: { id: string; who: string; s: string }; /** myth or fact: the stamp and the hadith's words */ cite?: { myth: boolean; q: string; ar: boolean; src: string; say?: string; stamp?: string }; /** a miss on the Quran's words: shown calmly, never red */ calm?: boolean; /** a short, quiet title (a reflection: nothing to grade) */ soft?: boolean }
+/** Two lines word by word: the words of each that the other lacks are marked (a longest-common-subsequence match). */
+export function wordDiff(mine: string, right: string, ar: boolean): NonNullable<Sheet['diff']> {
+  const a = mine.split(/\s+/).filter(Boolean), b = right.split(/\s+/).filter(Boolean);
+  const L = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) L[i][j] = a[i] === b[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const ia = new Set<number>(), ib = new Set<number>();
+  for (let i = 0, j = 0; i < a.length && j < b.length;) { if (a[i] === b[j]) { ia.add(i); ib.add(j); i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++; }
+  return { mine: a.map((w, k) => [w, !ia.has(k)]), right: b.map((w, k) => [w, !ib.has(k)]), ar };
+}
+export interface Sheet { ok: boolean; title: string; answer: Opt | null; why?: string; /** a card missed earlier, now right ("Got it now" spark) */ now?: boolean; /** a scenario's friend reacting */ say?: { id: string; who: string; s: string }; /** myth or fact: the stamp and the hadith's words */ cite?: { myth: boolean; q: string; ar: boolean; src: string; say?: string; stamp?: string }; /** a miss on the Quran's words: shown calmly, never red */ calm?: boolean; /** a short, quiet title (a reflection: nothing to grade) */ soft?: boolean; /** a Keep card missed: what the learner gave and the hadith's words side by side, each differing word marked (Bukhari 247: he gave the exact word back) */ diff?: { mine: [string, boolean][]; right: [string, boolean][]; ar: boolean } }
 /** A lesson in play. Every action changes the state and calls `changed`; the screens draw `this` again. */
 export class LessonRun {
   /** the phone's lesson screen draws a new hadith line by line (the web draws it whole) */
@@ -1253,9 +1263,9 @@ export class LessonRun {
     const c = this.card;
     if (!c || !this.canCheck) return;
     if (c.k === 'choice') this.judge(c, c.use !== undefined || this.pick === c.right || !!c.alsoOk?.includes(this.pick), c.opts[c.right]?.pic ? null : c.opts[c.right] ?? null);
-    else if (c.k === 'type') this.judge(c, typedOk(this.typed, c.answers, c.ar), { label: c.answers[0], ar: c.ar });
+    else if (c.k === 'type') { this.mine = this.typed; this.judge(c, typedOk(this.typed, c.answers, c.ar), { label: c.answers[0], ar: c.ar }); }
     else if (c.k === 'trace') this.judge(c, this.traceScore >= TRACE_OK, null);
-    else if (c.k === 'order') this.judge(c, this.chosen.length === c.pieces.length && this.chosen.every((v, k) => pieceText(c, v) === c.pieces[k]), { label: c.pieces.join(' '), ar: c.ar });
+    else if (c.k === 'order') (this.mine = this.chosen.map((v) => pieceText(c, v)).join(' '), this.judge(c, this.chosen.length === c.pieces.length && this.chosen.every((v, k) => pieceText(c, v) === c.pieces[k]), { label: c.pieces.join(' '), ar: c.ar }));
     if (c.after && !courseOpts().noAuto) { const f = c.after; setTimeout(() => { if (this.card === c) f(); }, 300); }
   }
   /** A word's meaning shown (tapped again: hidden). */
@@ -1272,6 +1282,19 @@ export class LessonRun {
     return { title: ct((rare ? `c.dr${1 + Math.floor(Math.random() * 3)}` : flawless ? 'c.mjobPerfect' : job) as CourseKey), sub: ct(`c.ds${k}` as CourseKey) };
   }
   /** A right answer's title from the praise bank (none of the last 10 again); a card missed earlier, its own lines. */
+  /** what the learner gave on the last order / typing card (the side-by-side answer) */
+  private mine = '';
+  /** praised by name once a lesson, after a hard card (Muslim 810: "May knowledge delight you, Abu al-Mundhir") */
+  private named = false;
+  private byName(card: Card, unitId: string): string | null {
+    if (this.named || this.p.test) return null;
+    const id = modelId(this.p.c, unitId, this.p.step, card);
+    if (!id || chance(this.p.c, id) > 0.6) return null;
+    let name = ''; try { name = (localStorage.getItem('rankName') || account()?.name || '').trim().split(/\s+/)[0]?.slice(0, 24) ?? ''; } catch { /* private mode */ }
+    if (!name || name === 'Reader') return null;
+    this.named = true;
+    return ct('c.prName', { name });
+  }
   private praise(now: boolean): string {
     const KEY = now ? 'coursePraiseN' : 'coursePraise', n = now ? 8 : 24, win = Math.min(10, n - 2);
     let last: number[] = []; try { last = JSON.parse(localStorage.getItem(KEY) || '[]') as number[]; } catch { /* private mode */ }
@@ -1387,8 +1410,9 @@ export class LessonRun {
     }
     const picked = !ok && card.k === 'choice' && this.pick >= 0 ? card.opts[this.pick]?.note : undefined;
     const calm = !ok && (!!card.calm || !!card.cite);
-    this.sheet = { ok, answer: ok ? null : answer, why: ok ? (card.whyAll && card.why ? card.why : undefined) : [picked && ct('c.pickedWas', { x: picked }), note, card.why].filter(Boolean).join('\n') || undefined, title: !ok && this.freeTry ? ct('c.freeTry') : ok && this.kept !== keptBefore ? ct('c.mlineKept') : ok ? this.praise(this.missed.has(card)) : calm ? ct('c.calmTitle') : ct('c.answer'), now: ok && this.missed.has(card),
+    this.sheet = { ok, answer: ok ? null : answer, why: ok ? (card.whyAll && card.why ? card.why : undefined) : [picked && ct('c.pickedWas', { x: picked }), note, card.why].filter(Boolean).join('\n') || undefined, title: !ok && this.freeTry ? ct('c.freeTry') : ok && this.kept !== keptBefore ? ct('c.mlineKept') : ok ? (!this.missed.has(card) && this.byName(card, unitId)) || this.praise(this.missed.has(card)) : calm ? ct('c.calmTitle') : ct('c.answer'), now: ok && this.missed.has(card),
       ...(calm ? { calm } : {}),
+      ...(!ok && card.ln != null && (card.k === 'order' || card.k === 'type') && this.mine && answer ? { diff: wordDiff(this.mine, answer.label, !!answer.ar) } : {}),
       ...(card.cite ? { cite: card.cite } : {}),
       ...(card.scene ? { say: { id: card.scene.id, who: card.scene.who, s: card.scene.re[ok && (card.k !== 'choice' || this.pick === card.right) ? 0 : 1] } } : {}) };
     this.emit();

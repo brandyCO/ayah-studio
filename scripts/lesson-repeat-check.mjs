@@ -121,7 +121,9 @@ for (const u of units) {
         const n1 = {}; for (const { f } of fm) n1[f] = (n1[f] ?? 0) + 1;
         const fs = Object.keys(n1), pick = fm.filter((y) => PICK.has(y.f)).length, miss = n1.missing ?? 0, hands = fm.filter((y) => HANDS.has(y.f)).length;
         const top = Math.max(0, ...Object.values(n1));
-        if (cards < 10 || cards > 15) { counts.cardsOut++; fails.push(`${where}: ${cards} cards (10-15)`); }
+        // not a rigid 10 (Marwan 22 Dec): a short hadith (≤ 3 lines, or one memorised phrase) may stop at 8
+        const lo = info.method.drill <= 3 || info.method.lines <= 1 ? 8 : 10;
+        if (cards < lo || cards > 15) { counts.cardsOut++; fails.push(`${where}: ${cards} cards (${lo}-15)`); }
         if (fs.length < 6) { counts.fmtsUnder6++; fails.push(`${where}: ${fs.length} formats (>= 6)`); }
         if (top > 2) { counts.sameOver2++; fails.push(`${where}: ${Object.entries(n1).filter(([, v]) => v > 2).map(([k, v]) => `${k} x${v}`).join(', ')}`); }
         if (pick > 2) { counts.pickOver2++; fails.push(`${where}: ${pick} plain pick-one`); }
