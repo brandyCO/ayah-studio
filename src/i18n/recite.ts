@@ -6,6 +6,9 @@ import './late'; // the English strings outside the first page
 const en = {
   'rc.btn': 'Recite',
   'rc.listening': 'Listening… recite from anywhere on the page',
+  'rc.listenAny': 'Listening… start reciting any ayah',
+  'rc.rows': 'Big lines',
+  'rc.page': 'Mushaf page',
   'rc.finding': 'Finding your place…',
   'rc.paused': 'Paused. Tap the microphone to go on.',
   'rc.stop': 'Stop reciting',
@@ -75,6 +78,9 @@ export type ReciteKey = keyof typeof en;
 const ar: Partial<Record<ReciteKey, string>> = {
   'rc.btn': 'تسميع',
   'rc.listening': 'أستمع… اقرأ من أي مكان في الصفحة',
+  'rc.listenAny': 'أستمع… ابدأ بتلاوة أي آية',
+  'rc.rows': 'أسطر كبيرة',
+  'rc.page': 'صفحة المصحف',
   'rc.finding': 'أبحث عن موضعك…',
   'rc.paused': 'متوقف. اضغط على الميكروفون لتكمل.',
   'rc.stop': 'إيقاف التسميع',

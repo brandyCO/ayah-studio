@@ -14,6 +14,8 @@ export interface ReciteBarModel {
   /** mistakes not looked at yet (the pill's number is brighter while any wait); `review` opens them, one sheet */
   fresh: number; review: Act;
   stop: Act; mic: Act; hideAct: Act; level: Act;
+  /** the mushaf page or big lines */
+  viewAct: Act;
 }
 export interface ReciteCardModel {
   /** mistake: red; again: amber, soft; slower: violet */
@@ -41,8 +43,8 @@ async function round(a: Act, tap: Tap, bg: string, c: string, size = 40, isz = 2
 }
 
 async function barTree(m: ReciteBarModel, tap: Tap): Promise<N> {
-  return row({ bg: VIOLET, bd: [1.5, VIOLET_EDGE], edge: [4, VIOLET_EDGE], r: 22, p: [8, 10, 8, 10], gap: 8 },
-    await round(m.stop, tap, '#33ffffff', W, 40, 18),
+  return row({ bg: VIOLET, bd: [1.5, VIOLET_EDGE], edge: [4, VIOLET_EDGE], r: 22, p: [8, 10, 8, 10], gap: 7 },
+    await round(m.stop, tap, '#33ffffff', W, 38, 18),
     colN({ grow: 1, gap: 1, tap: tap(m.level.on), label: m.level.label },
       txt(m.title, { z: 15, wt: 900, c: W, ln: 1 }),
       txt(m.sub, { z: 12.5, wt: 700, c: '#ccffffff', ln: 1 })),
@@ -51,7 +53,8 @@ async function barTree(m: ReciteBarModel, tap: Tap): Promise<N> {
     m.mistakes ? row({ tap: tap(m.review.on), label: m.mistakesLabel, bg: '#26ffffff', r: 12, p: [4, 10, 4, 10], fit: true, anim: 'pop', k: `rc-pill:${m.mistakes}`, al: 'c', gap: 5 },
       m.fresh ? colN({ w: 6, h: 6, r: 3, bg: ROSE }) : null,
       txt(String(m.mistakes), { z: 13, wt: 800, c: m.fresh ? ROSE : '#d9ffffff', ln: 1 })) : null,
-    await round(m.hideAct, tap, m.hide ? GOLD : '#33ffffff', m.hide ? '#ff3e2a8c' : W, 40, 20),
+    await round(m.viewAct, tap, '#33ffffff', W, 38, 19),
+    await round(m.hideAct, tap, m.hide ? GOLD : '#33ffffff', m.hide ? '#ff3e2a8c' : W, 38, 19),
     await round(m.mic, tap, m.listening ? W : '#33ffffff', m.listening ? VIOLET : W, 46, 24));
 }
 

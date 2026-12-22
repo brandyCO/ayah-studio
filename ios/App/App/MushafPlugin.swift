@@ -649,6 +649,12 @@ final class MushafRecite: UIView {
     private struct RW { var key = 0, page = 0, row = 0; var sx: CGFloat = 0, sy: CGFloat = 0, sw: CGFloat = 0, sh: CGFloat = 0, tx: CGFloat = 0, tw: CGFloat = 0
         var w: MushafPage.Word?; var line: CTLine? }
     private var words: [RW] = [], byKey: [Int: Int] = [:], rowTop: [CGFloat] = []
+    /// A new surah's header between the rows (owner 22 Dec: the surah name was missing): the page's own frame, name and
+    /// Bismillah, traced once (origin: the header's top centre) and only moved when drawn.
+    private struct Head { var row = 0; var top: CGFloat = 0, h: CGFloat = 0, rr: CGFloat = 0; var ink: CGPath; var box: CGRect, boxOut: CGRect, boxIn: CGRect
+        var cLine: CGColor, cOut: CGColor, cFill: CGColor, cInk: CGColor }
+    private var heads: [Head] = []
+    private var plr = CGRect.zero, pLensSet = false, pLensPage = 0 // the lens on the page
     private var K: CGFloat = 2.4, rowH: CGFloat = 0, step: CGFloat = 0
     // Two fingers size the rows (owner 2026-12-17): scaled round them while they move, laid out once when they lift,
     // kept for the next recitation (uf: × the size that fits).
@@ -703,8 +709,8 @@ final class MushafRecite: UIView {
     required init?(coder: NSCoder) { fatalError("not from a storyboard") }
 
     func off() {
-        on = false; big = false; zt = 0; zRun = false; lensSet = false; scrollSet = false; glowA = 0
-        words = []; byKey = [:]; rowTop = []; built = ""; fonts = [:]
+        on = false; big = false; zt = 0; zRun = false; lensSet = false; scrollSet = false; glowA = 0; pLensSet = false
+        words = []; byKey = [:]; rowTop = []; heads = []; built = ""; fonts = [:]
         link?.invalidate(); link = nil
         setNeedsDisplay()
     }
@@ -742,7 +748,7 @@ final class MushafRecite: UIView {
         for p in from...max(from, to) { if let pic = v.pics[p] { sig += "\(ObjectIdentifier(pic))\(pic.L != nil ? "L" : ""),"; } else { sig += "-," } }
         if sig == built { return }
         built = sig
-        words = []; byKey = [:]; rowTop = []
+        words = []; byKey = [:]; rowTop = []; heads = []
         guard let first = v.pics[from], first.words.count >= 9, area.width > 0 else { return }
         var sumW: CGFloat = 0, lineH: CGFloat = 0, maxW: CGFloat = 1, n = 0
         for i in stride(from: 0, to: first.words.count - 8, by: 9) { sumW += first.words[i + 5]; lineH = max(lineH, first.words[i + 8]); maxW = max(maxW, first.words[i + 5]); n += 1 }
@@ -773,11 +779,18 @@ final class MushafRecite: UIView {
                 if let L = pic.L, let f = font, i / 9 < L.words.count { w.w = L.words[i / 9]; w.line = Self.line(L.words[i / 9].text, f) }
                 w.tw = w.sw * K
                 let newSurah = lastS >= 0 && s != lastS
+                var head = s != lastS && a == 1 && q == 1 ? self.head(pic, s, area.width - 2 * M) : nil
                 if words.count > rowStart && (x - w.tw < M || newSurah) {
                     centre(rowStart, words.count, x + gap, M)
                     row += 1; rowStart = words.count; x = right
-                    top += step + (newSurah ? step * 0.5 : 0)
+                    top += step + (newSurah && head == nil ? step * 0.5 : 0)
                     rowTop.append(top)
+                }
+                if var h = head { // the header takes the place of the row, which moves down under it
+                    h.row = row; h.top = top + (words.isEmpty ? 0 : step * 0.35)
+                    top = h.top + h.h + step * 0.3
+                    rowTop[row] = top
+                    heads.append(h); head = nil
                 }
                 lastS = s
                 w.row = row; w.tx = x - w.tw; x -= w.tw + gap
@@ -787,6 +800,46 @@ final class MushafRecite: UIView {
         }
         if words.count > rowStart { centre(rowStart, words.count, x + gap, M) }
     }
+    /// The header of surah `s` from its page's layout (frame + name, and its Bismillah when the page has one), scaled to
+    /// fit `width`; nil when the page was not laid out by the phone.
+    private func head(_ pic: MushafPic, _ s: Int, _ width: CGFloat) -> Head? {
+        guard let L = pic.L, let ink = pic.style, let fr = L.frames.first(where: { $0.s == s }) else { return nil }
+        let bs = L.bas.first(where: { $0.s == s })
+        let k = min(1.5, width / max(1, fr.w)), fw = fr.w * k, fh = fr.h * k, e: CGFloat = 3
+        let path = CGMutablePath()
+        if let nm = MushafPage.name(s) {
+            let nk = fr.namePx / nm.upm * k
+            path.addPath(MushafPage.trace(nm.d, -nm.adv * nk / 2, (fr.nameBase - fr.y) * k, nk, -nk))
+        }
+        var h = fh
+        if let b = bs, let shape = try? MushafPage.basmala() {
+            let bw = b.w * k, bh = b.h * k, top = fh + max(6, (b.y - fr.y - fr.h) * k)
+            path.addPath(MushafPage.trace(shape.d, -bw / 2, top, bw / shape.w, bh / shape.h))
+            h = top + bh
+        }
+        return Head(row: 0, top: 0, h: h, rr: fr.r * k, ink: path, box: CGRect(x: -fw / 2, y: 0, width: fw, height: fh),
+                    boxOut: CGRect(x: -fw / 2 - e, y: -e, width: fw + 2 * e, height: fh + 2 * e),
+                    boxIn: CGRect(x: -fw / 2 + 0.75, y: 0.75, width: fw - 1.5, height: fh - 1.5),
+                    cLine: ink.frameLine, cOut: ink.frameOutline, cFill: ink.frameFill, cInk: ink.ink)
+    }
+    private func drawHead(_ cx: CGContext, _ h: Head, _ x: CGFloat, _ y: CGFloat, _ a: CGFloat) {
+        cx.saveGState()
+        cx.translateBy(x: x, y: y)
+        cx.setAlpha(a)
+        let re = min(h.rr + 3, h.boxOut.height / 2)
+        cx.setStrokeColor(h.cOut); cx.setLineWidth(1)
+        cx.addPath(CGPath(roundedRect: h.boxOut, cornerWidth: re, cornerHeight: re, transform: nil)); cx.strokePath()
+        let r = min(h.rr, h.box.height / 2)
+        cx.setFillColor(h.cFill)
+        cx.addPath(CGPath(roundedRect: h.box, cornerWidth: r, cornerHeight: r, transform: nil)); cx.fillPath()
+        let ri = max(0, min(h.rr - 0.75, h.boxIn.height / 2))
+        cx.setStrokeColor(h.cLine); cx.setLineWidth(1.5)
+        cx.addPath(CGPath(roundedRect: h.boxIn, cornerWidth: ri, cornerHeight: ri, transform: nil)); cx.strokePath()
+        cx.setFillColor(h.cInk)
+        cx.addPath(h.ink); cx.fillPath(using: .winding)
+        cx.restoreGState()
+    }
+
     /// A word's glyphs as a line drawn in the context's fill colour (CoreText draws black without it).
     private static func line(_ t: String, _ f: CTFont) -> CTLine {
         let attrs: [NSAttributedString.Key: Any] = [NSAttributedString.Key(kCTFontAttributeName as String): f,
@@ -867,7 +920,7 @@ final class MushafRecite: UIView {
         CATransaction.begin(); CATransaction.setDisableActions(true); v.back.opacity = Float(pa); CATransaction.commit()
         cx.saveGState()
         cx.clip(to: v.rect)
-        if zt < 0.02 { pageColours(cx, zp) }
+        if zt < 0.02 { pageHide(cx, zp); pageColours(cx, zp); if pageLens(cx, zp, dt) { moving = true } }
         let pz = pinching && pg != 1
         if zt > 0.01 {
             if pz { cx.saveGState(); cx.translateBy(x: pf.x, y: pf.y); cx.scaleBy(x: pg, y: pg); cx.translateBy(x: -pf.x, y: -pf.y) }
@@ -881,6 +934,13 @@ final class MushafRecite: UIView {
                 cx.setAlpha(1)
             }
             let lo = max(0, lensRow - (pz ? 10 : 4)), hi = lensRow + (pz ? 14 : 6)
+            for h in heads where h.row >= lo && h.row <= hi + 1 {
+                let hy = area.minY + h.top - scroll
+                if !pz && (hy + h.h < v.rect.minY || hy > v.rect.maxY) { continue }
+                let d = h.row - lensRow
+                let rowA: CGFloat = d <= 0 ? (d >= -1 ? 0.75 : d == -2 ? 0.45 : 0.25) : (d == 1 ? 0.75 : d == 2 ? 0.5 : 0.3)
+                drawHead(cx, h, area.midX, hy, rowA * zt)
+            }
             for w in words {
                 let flying = zt < 0.999 && w.page == zp
                 if !flying && (w.row < lo || w.row > hi) { continue }
@@ -992,6 +1052,49 @@ final class MushafRecite: UIView {
             }
             if dots.contains(key) { dot(cx, to.midX, to.minY + to.height * 0.12, 1, CACurrentMediaTime()) }
         }
+    }
+
+    /// Hide the text on the page: each word not said yet is covered by the paper, a faint line keeps its place; the ayah
+    /// numbers stay (a word whose next word on the page, or the next page's first, is in another ayah).
+    private func pageHide(_ cx: CGContext, _ page: Int) {
+        guard hide, let v = v, let p = v.pics[page] else { return }
+        let wd = p.words, nx = v.pics[page + 1]?.words
+        for i in stride(from: 0, to: wd.count - 8, by: 9) {
+            let key = Int(wd[i]) * 1_000_000 + Int(wd[i + 1]) * 1000 + Int(wd[i + 2])
+            if said.contains(key) || bad.contains(key) { continue }
+            let mark: Bool
+            if i + 17 < wd.count { mark = wd[i + 9] != wd[i] || wd[i + 10] != wd[i + 1] }
+            else if let n = nx, n.count >= 9 { mark = n[0] != wd[i] || n[1] != wd[i + 1] }
+            else { continue } // the page's last word with the next page not here: left as it is
+            if mark { continue }
+            let r = CGRect(x: v.rect.minX + wd[i + 3] - 1, y: v.rect.minY + wd[i + 4] - 1, width: wd[i + 5] + 2, height: wd[i + 6] + 2)
+            cx.setFillColor(v.cBack); cx.fill(r)
+            let ly = v.rect.minY + wd[i + 7] + wd[i + 8] * 0.72, inset = r.width * 0.12
+            cx.setFillColor(cInk); cx.setAlpha(0.11)
+            cx.addPath(CGPath(roundedRect: CGRect(x: r.minX + inset, y: ly - 1, width: max(0, r.width - 2 * inset), height: 2), cornerWidth: 1, cornerHeight: 1, transform: nil)); cx.fillPath()
+            cx.setAlpha(1)
+        }
+    }
+
+    /// The lens on the page: a soft light round the word being recited, gliding to the next. True while it moves.
+    private func pageLens(_ cx: CGContext, _ page: Int, _ dt: CGFloat) -> Bool {
+        guard lens != 0, let v = v, let p = v.pics[page] else { return false }
+        let wd = p.words
+        guard let at = stride(from: 0, to: wd.count - 8, by: 9).first(where: { Int(wd[$0]) * 1_000_000 + Int(wd[$0 + 1]) * 1000 + Int(wd[$0 + 2]) == lens }) else { return false }
+        let pad: CGFloat = 4
+        let lt = CGRect(x: v.rect.minX + wd[at + 3] - pad, y: v.rect.minY + wd[at + 7] + wd[at + 8] * 0.06, width: wd[at + 5] + 2 * pad, height: wd[at + 8] * 0.88)
+        var moving = false
+        if !pLensSet || v.reduce || pLensPage != page { plr = lt; pLensSet = true; pLensPage = page }
+        else {
+            let k = 1 - exp(-dt / 50)
+            plr = CGRect(x: plr.minX + (lt.minX - plr.minX) * k, y: plr.minY + (lt.minY - plr.minY) * k,
+                         width: plr.width + (lt.width - plr.width) * k, height: plr.height + (lt.height - plr.height) * k)
+            if abs(lt.minX - plr.minX) + abs(lt.minY - plr.minY) + abs(lt.width - plr.width) > 0.5 { moving = true } else { plr = lt }
+        }
+        let rr = min(plr.height / 2, 14)
+        cx.setFillColor(cLens)
+        cx.addPath(CGPath(roundedRect: plr, cornerWidth: rr, cornerHeight: rr, transform: nil)); cx.fillPath()
+        return moving
     }
 
     /// A small red dot over a word with a mistake, pulsing.
