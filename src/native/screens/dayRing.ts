@@ -34,5 +34,5 @@ export async function dayRing(tp: Taps, L: Look, repaint: () => void): Promise<N
     label: target ? lt('learn.dayAria', { n: done, of: target }) : lt('learn.dayNoneAria', { n: done }) },
   colN({ abs: [4, 4, 4, 4] }, img(ringK, 52)),
   tx(met ? '✓' : target ? `${done}/${target}` : '+', met ? 22 : target ? 15 : 20, met ? GOLD : L.text, { wt: 900 }),
-  met ? null : tx(lt(target ? 'learn.dayToday' : 'learn.dayGoal').toUpperCase(), 8, alpha(L.text, 0.6), { wt: 900 }));
+  met ? null : tx(lt(target ? 'learn.dayToday' : 'learn.dayGoal').toUpperCase(), 8, alpha(L.text, 0.72), { wt: 900 }));
 }

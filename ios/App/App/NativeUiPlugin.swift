@@ -33,6 +33,10 @@ final class UiN {
     var lv: String?, lvi: [String] = []
     /// a pad written on with a finger (its id): strokes drawn in ink (`c`, `z` thick) and sent back (`trace`)
     var tr: String?
+    /// seconds before a once-per-key anim (or a ring's sweep) starts
+    var ad: CGFloat = 0
+    /// a progress ring in the box (nativeUi.ts `ring`): share, stroke, share it sweeps from (nil: none); its colours
+    var ring: [CGFloat]?, ringFrom: CGFloat?, ringTrack: CGColor?, ringArc: CGColor?
     // set by layout
     var lines: [CTLine] = [], textRtl = false
 
@@ -44,6 +48,7 @@ final class UiN {
         n.shY = shY; n.shB = shB; n.shC = shC; n.op = op; n.clip = clip; n.kids = kids; n.tap = tap; n.hold = hold
         n.label = label; n.id = id; n.anim = anim; n.s = s; n.z = z; n.lh = lh; n.wt = wt; n.c = c; n.f = f; n.ta = ta
         n.ln = ln; n.ls = ls; n.img = img; n.code = code; n.lv = lv; n.lvi = lvi; n.tr = tr
+        n.ad = ad; n.ring = ring; n.ringFrom = ringFrom; n.ringTrack = ringTrack; n.ringArc = ringArc
         return n
     }
 
@@ -80,6 +85,11 @@ final class UiN {
         n.op = fl(o, "op") ?? 1; n.clip = (o["clip"] as? Bool) ?? false
         n.tr = o["tr"] as? String
         n.tap = o["tap"] as? String; n.hold = o["hold"] as? String; n.label = o["label"] as? String; n.id = o["id"] as? String; n.anim = o["anim"] as? String
+        n.ad = fl(o, "ad") ?? 0
+        if let rg = o["ring"] as? [Any], rg.count >= 4 {
+            n.ring = [num(rg[0]), num(rg[1])]; n.ringTrack = col(rg[2]); n.ringArc = col(rg[3])
+            if rg.count >= 5, !(rg[4] is NSNull) { n.ringFrom = num(rg[4]) }
+        }
         n.s = o["s"] as? String; n.z = fl(o, "z") ?? 15; n.lh = fl(o, "lh") ?? 0
         if let wt = o["wt"] as? NSNumber { n.wt = wt.intValue }
         if let c = col(o["c"]) { n.c = c }
@@ -316,7 +326,10 @@ func uiLay(_ n: UiN, _ maxW: CGFloat, _ rtlIn: Bool) -> UiBox {
 }
 
 // ---------- drawing: a layer per node
+/// A damped spring from s0 to 1 at p (nativeUi.ts springAt).
+private func springAt(_ p: CGFloat, _ s0: CGFloat, _ k: CGFloat, _ w: CGFloat) -> CGFloat { 1 + (s0 - 1) * exp(-k * p) * cos(w * .pi * p) }
 private func uiPath(_ r: CGRect, _ rad: [CGFloat]) -> CGPath {
+    if rad[0] < 0 { return CGPath(ellipseIn: r, transform: nil) } // an ellipse filling the box (the path's coins)
     let m = min(r.width, r.height) / 2
     let tl = min(rad[0], m), tr = min(rad[1], m), br = min(rad[2], m), bl = min(rad[3], m)
     let p = CGMutablePath()
@@ -365,6 +378,7 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
         let l = build(r, b, 0, 0)
         layer.addSublayer(l.root); top = l
         CATransaction.commit()
+        accDirty()
         return b
     }
     override var intrinsicContentSize: CGSize { CGSize(width: UIView.noIntrinsicMetric, height: box?.h ?? 0) }
@@ -432,9 +446,33 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
             }
             if n.bdw > 0, let bc = n.bdc {
                 let h2 = n.bdw / 2
-                let s = CAShapeLayer(); s.frame = local; s.path = uiPath(local.insetBy(dx: h2, dy: h2), n.r.map { max(0, $0 - h2) })
+                let s = CAShapeLayer(); s.frame = local; s.path = uiPath(local.insetBy(dx: h2, dy: h2), n.r[0] < 0 ? n.r : n.r.map { max(0, $0 - h2) })
                 s.fillColor = UIColor.clear.cgColor; s.strokeColor = bc; s.lineWidth = n.bdw
                 L.face.addSublayer(s)
+            }
+            if let rg = n.ring, let tc = n.ringTrack, let ac = n.ringArc {
+                // A progress ring (nativeUi.ts `ring`): the track, then the share from the top, clockwise (mirrored right to
+                // left); with a share to sweep from, it fills from there once per key, `ad` seconds after it first shows.
+                let sw = rg[1], ro = local.insetBy(dx: sw / 2, dy: sw / 2)
+                let tl = CAShapeLayer(); tl.frame = local; tl.path = CGPath(ellipseIn: ro, transform: nil)
+                tl.fillColor = UIColor.clear.cgColor; tl.strokeColor = tc; tl.lineWidth = sw
+                L.face.addSublayer(tl)
+                let to = min(1, rg[0])
+                if to > 0.001 {
+                    let tf = CGAffineTransform(translationX: ro.midX, y: ro.midY).scaledBy(x: ro.width / 2, y: ro.height / 2)
+                    let ap = CGMutablePath()
+                    ap.addArc(center: .zero, radius: 1, startAngle: -.pi / 2, endAngle: rtl ? -.pi * 2.5 : .pi * 1.5, clockwise: rtl, transform: tf)
+                    let al = CAShapeLayer(); al.frame = local; al.path = ap; al.fillColor = UIColor.clear.cgColor
+                    al.strokeColor = ac; al.lineWidth = sw; al.lineCap = .round; al.strokeEnd = to
+                    if let from = n.ringFrom, let k = n.k {
+                        let t0 = NativeUiPlugin.started("ring:" + k)
+                        let an = CABasicAnimation(keyPath: "strokeEnd"); an.fromValue = max(0, from); an.toValue = to
+                        an.duration = 0.7; an.beginTime = t0 + Double(n.ad); an.fillMode = .backwards
+                        an.timingFunction = CAMediaTimingFunction(controlPoints: 0.33, 1, 0.68, 1) // ease out (cubic)
+                        if CACurrentMediaTime() < an.beginTime + an.duration { al.add(an, forKey: "sweep") }
+                    }
+                    L.face.addSublayer(al)
+                }
             }
             if n.edgeC == nil && (n.bg != nil || !n.gc.isEmpty) && (n.tap != nil || n.hold != nil) {
                 let s = CAShapeLayer(); s.frame = local; s.path = uiPath(local, n.r); s.fillColor = UIColor(white: 0, alpha: 0.08).cgColor; s.isHidden = true
@@ -589,6 +627,101 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
                 let op = CAKeyframeAnimation(keyPath: "opacity"); op.values = [0.75, 1, 0.75]; op.keyTimes = [0, 0.5, 1]; op.duration = 1.1
                 g.animations = [r, sc, op]
                 rl.add(g, forKey: "anim")
+            } else if a == "wiggle" {
+                // A ready chest: a short wobble about its foot every 2.6 s, then still.
+                let h = rl.bounds.height, N = 52
+                var vals: [NSValue] = []
+                for i in 0...N {
+                    let t = 2.6 * Double(i) / Double(N), q = t / 0.7
+                    var tf = CATransform3DIdentity
+                    if q < 1 {
+                        let rot = 9 * sin(4 * .pi * q) * (1 - q) * .pi / 180, sc = 1 + 0.05 * sin(.pi * q)
+                        tf = CATransform3DMakeTranslation(0, -h / 2, 0)
+                        tf = CATransform3DConcat(tf, CATransform3DMakeScale(CGFloat(sc), CGFloat(sc), 1))
+                        tf = CATransform3DConcat(tf, CATransform3DMakeRotation(CGFloat(rot), 0, 0, 1))
+                        tf = CATransform3DConcat(tf, CATransform3DMakeTranslation(0, h / 2, 0))
+                    }
+                    vals.append(NSValue(caTransform3D: tf))
+                }
+                let an = CAKeyframeAnimation(keyPath: "transform"); an.values = vals; an.duration = 2.6; an.repeatCount = .infinity; an.calculationMode = .linear
+                rl.add(an, forKey: "anim")
+            } else if a == "in" || a == "out" || a == "tip" || a == "tipu", let k = n.k {
+                // Once per key, `ad` seconds after it first shows (nativeUi.ts mockAnim, the spec): "in" springs into view from
+                // half its size; "out" swells a little and fades, then stays away; "tip" / "tipu" a card springing out of its
+                // tail at its top / bottom (Duolingo's lesson popover).
+                let t0 = NativeUiPlugin.started(k), out = a == "out", inn = a == "in"
+                let dur = out ? 0.28 : inn ? 0.55 : 0.34, h = rl.bounds.height, op = CGFloat(n.op)
+                let oy: CGFloat = a == "tip" ? -h / 2 : a == "tipu" ? h / 2 : 0 // where it grows from, from the middle
+                let Nn = 24
+                var ts: [NSValue] = [], os: [NSNumber] = []
+                for i in 0...Nn {
+                    let p = CGFloat(i) / CGFloat(Nn)
+                    let sc = out ? 1 + 0.18 * p : inn ? springAt(p, 0.5, 5, 3) : springAt(p, 0.7, 5, 2.5)
+                    let al = out ? op * (1 - p) : op * min(1, p / (inn ? 0.2 : 0.25))
+                    var tf = CATransform3DMakeTranslation(0, oy, 0)
+                    tf = CATransform3DConcat(CATransform3DMakeScale(sc, sc, 1), tf)
+                    tf = CATransform3DConcat(CATransform3DMakeTranslation(0, -oy, 0), tf)
+                    ts.append(NSValue(caTransform3D: tf)); os.append(NSNumber(value: Double(al)))
+                }
+                if out { rl.opacity = 0 }
+                if CACurrentMediaTime() < t0 + Double(n.ad) + dur {
+                    let g = CAAnimationGroup(); g.duration = dur; g.beginTime = t0 + Double(n.ad); g.fillMode = .backwards
+                    let tr = CAKeyframeAnimation(keyPath: "transform"); tr.values = ts; tr.duration = dur
+                    let o = CAKeyframeAnimation(keyPath: "opacity"); o.values = os; o.duration = dur
+                    g.animations = [tr, o]
+                    rl.add(g, forKey: "anim")
+                }
+            } else if a == "wash" || a == "slide", let k = n.k {
+                // Once per key, `ad` s after it first shows (nativeUi.ts mockAnim, the spec). "wash": colour poured down from the
+                // top (a unit opening from its divider): grows from its top edge over .6 s, then fades over .5 s and stays away.
+                // "slide": a banner sliding down into place, fading in, .42 s. Hidden before.
+                let t0 = NativeUiPlugin.started(k), wash = a == "wash", h = rl.bounds.height, op = CGFloat(n.op)
+                let dur = wash ? 1.1 : 0.42, Nn = 24
+                var ts: [NSValue] = [], os: [NSNumber] = []
+                for i in 0...Nn {
+                    let tt = CGFloat(i) / CGFloat(Nn) * CGFloat(dur)
+                    var tf = CATransform3DIdentity, al = op
+                    if wash {
+                        let pp = min(1, tt / 0.6), e = 1 - pow(1 - pp, 3)
+                        // grows from its top edge: scale about the top (anchor in the middle, so move by half the lost height)
+                        tf = CATransform3DConcat(CATransform3DMakeScale(1, max(0.001, e), 1), CATransform3DMakeTranslation(0, -h * (1 - e) / 2, 0))
+                        if tt > 0.6 { al = op * max(0, 1 - (tt - 0.6) / 0.5) }
+                    } else {
+                        let pp = tt / 0.42, e = 1 - pow(1 - pp, 3)
+                        tf = CATransform3DMakeTranslation(0, -min(h * 0.6, 48) * (1 - e), 0)
+                        al = op * min(1, pp / 0.4)
+                    }
+                    ts.append(NSValue(caTransform3D: tf)); os.append(NSNumber(value: Double(al)))
+                }
+                if wash { rl.opacity = 0 }
+                if CACurrentMediaTime() < t0 + Double(n.ad) + dur {
+                    let g = CAAnimationGroup(); g.duration = dur; g.beginTime = t0 + Double(n.ad); g.fillMode = .backwards
+                    let tr = CAKeyframeAnimation(keyPath: "transform"); tr.values = ts; tr.duration = dur
+                    let o = CAKeyframeAnimation(keyPath: "opacity"); o.values = os; o.duration = dur
+                    g.animations = [tr, o]
+                    rl.add(g, forKey: "anim")
+                }
+            } else if a == "fade" || a.hasPrefix("up_") || a.hasPrefix("dn_"), let k = n.k {
+                // A pinned card changing to another (nativeUi.ts mockAnim, the spec), once per key after `ad` s: "fade" comes in over
+                // .3 s; "up_in" / "dn_in" rise from below / drop from above into place and "up_out" / "dn_out" leave upward /
+                // downward, 14 pt, .25 s (in decelerates, out accelerates and stays away).
+                let t0 = NativeUiPlugin.started(k), fade = a == "fade", out = a.hasSuffix("_out"), op = CGFloat(n.op)
+                let dur = fade ? 0.3 : 0.25, dd: CGFloat = a.hasPrefix("up_") ? -1 : 1, Nn = 16
+                var ts: [NSValue] = [], os: [NSNumber] = []
+                for i in 0...Nn {
+                    let pp = CGFloat(i) / CGFloat(Nn), e = out ? pp * pp : 1 - pow(1 - pp, 3)
+                    let y: CGFloat = fade ? 0 : out ? dd * 14 * e : -dd * 14 * (1 - e)
+                    ts.append(NSValue(caTransform3D: CATransform3DMakeTranslation(0, y, 0)))
+                    os.append(NSNumber(value: Double(op * (out ? 1 - e : e))))
+                }
+                if out { rl.opacity = 0 }
+                if CACurrentMediaTime() < t0 + Double(n.ad) + dur {
+                    let g = CAAnimationGroup(); g.duration = dur; g.beginTime = t0 + Double(n.ad); g.fillMode = .backwards
+                    let tr = CAKeyframeAnimation(keyPath: "transform"); tr.values = ts; tr.duration = dur
+                    let o = CAKeyframeAnimation(keyPath: "opacity"); o.values = os; o.duration = dur
+                    g.animations = [tr, o]
+                    rl.add(g, forKey: "anim")
+                }
             } else if a == "pulse" {
                 let an = CAKeyframeAnimation(keyPath: "transform.scale")
                 an.values = [1, 1.04, 1, 0.96, 1]; an.keyTimes = [0, 0.25, 0.5, 0.75, 1]; an.duration = 2.2; an.repeatCount = .infinity
@@ -647,7 +780,7 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
     }
     override func point(inside p: CGPoint, with event: UIEvent?) -> Bool {
         guard let t = top else { return false }
-        return hit(t, 0, 0, p) != nil || hsFind(t, 0, 0, p) != nil || vsFind(t, 0, 0, p) != nil || trFind(t, 0, 0, p) != nil
+        return hit(t, 0, 0, p) != nil || hsFind(t, 0, 0, p) != nil || vsFind(t, 0, 0, p) != nil || trFind(t, 0, 0, p) != nil || hitNear(t, p) != nil
     }
 
     // —— pads written on with a finger (`tr`): the strokes of each pad (by its id, 0–1 of its box) stay drawn until a
@@ -813,10 +946,113 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
         g === pan && other.view is UIScrollView && other is UIPanGestureRecognizer
     }
+
+    // —— VoiceOver (accessibility): each button, and each text not inside a button, is an element of its own (a button
+    // reads its `label`, else the texts inside it), framed where hit() finds it; activating runs the tap (or the hold).
+    private final class AccEl: UIAccessibilityElement {
+        var act: (() -> Void)?
+        override func accessibilityActivate() -> Bool { guard let a = act else { return false }; a(); return true }
+    }
+    private var accCache: [Any]?
+    override var accessibilityElements: [Any]? {
+        get {
+            if let c = accCache { return c }
+            var out: [Any] = []
+            if let t = top { accWalk(t, 0, 0, -CGFloat.greatestFiniteMagnitude, CGFloat.greatestFiniteMagnitude, &out) }
+            accCache = out
+            return out
+        }
+        set { }
+    }
+    private func accDirty() {
+        accCache = nil
+        if UIAccessibility.isVoiceOverRunning { UIAccessibility.post(notification: .layoutChanged, argument: nil) }
+    }
+    private func accTexts(_ n: UiN, _ acc: inout [String]) {
+        if n.op <= 0.01 { return }
+        if n.t == "x", let s = n.s?.trimmingCharacters(in: .whitespacesAndNewlines), !s.isEmpty { acc.append(s); return }
+        if let l = n.label, !l.isEmpty, n.tap == nil { acc.append(l); return }
+        for k in n.kids { accTexts(k, &acc) }
+    }
+    private func accWalk(_ L: UiLayers, _ ox: CGFloat, _ oy: CGFloat, _ top: CGFloat, _ bot: CGFloat, _ out: inout [Any]) {
+        let n = L.node
+        if n.op <= 0.01 { return }
+        let x = ox + L.frameIn.minX, y = oy + L.frameIn.minY, w = L.frameIn.width, h = L.frameIn.height
+        let btn = n.tap != nil || n.hold != nil
+        var say: String? = nil
+        var traits: UIAccessibilityTraits = .staticText
+        if btn || !(n.label ?? "").isEmpty {
+            if let l = n.label, !l.isEmpty { say = l } else { var parts: [String] = []; accTexts(n, &parts); say = parts.joined(separator: ", ") }
+            traits = btn ? .button : .staticText
+        } else if n.t == "x" {
+            say = n.s?.trimmingCharacters(in: .whitespacesAndNewlines)
+            if n.z >= 20 && n.wt >= 700 { traits = .header }
+        }
+        if let s = say {
+            if (!s.isEmpty || btn), y + h > top, y < bot, w > 0, h > 0 {
+                let e = AccEl(accessibilityContainer: self)
+                e.accessibilityLabel = s; e.accessibilityTraits = traits
+                if let a = n.tap { e.act = { [weak self] in self?.on(a, false) } }
+                else if let hd = n.hold { e.act = { [weak self] in self?.on(hd, true) } }
+                let y0 = max(y, top), y1 = min(y + h, bot)
+                e.accessibilityFrameInContainerSpace = CGRect(x: x, y: y0, width: w, height: max(1, y1 - y0))
+                out.append(e)
+            }
+            return
+        }
+        let kx = n.hs ? x + hsShift(n, L.box) : x, ky = n.vs > 0 ? y - vsOffOf(n, L.box) : y
+        var t2 = top, b2 = bot
+        if n.vs > 0 { t2 = max(top, y); b2 = min(bot, y + h) }
+        for k in L.kids { accWalk(k, kx, ky, t2, b2, &out) }
+    }
+    /// The first column that scrolls (a sheet's list): VoiceOver's three-finger scroll moves it most of a screen.
+    private func accVs(_ L: UiLayers) -> UiLayers? {
+        if L.node.vs > 0 && L.box.vsMax > 0 { return L }
+        for k in L.kids { if let r = accVs(k) { return r } }
+        return nil
+    }
+    override func accessibilityScroll(_ direction: UIAccessibilityScrollDirection) -> Bool {
+        guard let t = top, let v = accVs(t), direction == .up || direction == .down else { return false }
+        let step = 0.8 * v.box.h * (direction == .up ? 1 : -1)
+        vsSet(v, vsOffOf(v.node, v.box) + step)
+        accDirty()
+        return true
+    }
+
+    /// A tap just beside a small button (under 48 × 48) still presses it: the nearest such button whose box grown to 48
+    /// holds the finger, unless something drawn over the button is where the finger is.
+    private static let reach: CGFloat = 48
+    private var nOrd = 0, nTop = -1, nEnd = -1, nBest: UiLayers?, nDist = CGFloat.greatestFiniteMagnitude
+    private func hitNear(_ t: UiLayers, _ p: CGPoint) -> UiLayers? {
+        nOrd = 0; nTop = -1; nEnd = -1; nBest = nil; nDist = .greatestFiniteMagnitude
+        nearWalk(t, 0, 0, p, -CGFloat.greatestFiniteMagnitude, CGFloat.greatestFiniteMagnitude)
+        guard let b = nBest else { return nil }
+        return nTop > nEnd ? nil : b
+    }
+    private func skipOrd(_ L: UiLayers) { for k in L.kids { nOrd += 1; skipOrd(k) } }
+    private func nearWalk(_ L: UiLayers, _ ox: CGFloat, _ oy: CGFloat, _ p: CGPoint, _ top: CGFloat, _ bot: CGFloat) {
+        let me = nOrd; nOrd += 1
+        let n = L.node
+        if n.op <= 0.01 { skipOrd(L); return }
+        let x = ox + L.frameIn.minX, y = oy + L.frameIn.minY, w = L.frameIn.width, h = L.frameIn.height
+        let inside = p.x >= x && p.y >= y && p.x <= x + w && p.y <= y + h && p.y >= top && p.y <= bot
+        if inside && (n.bg != nil || !n.gc.isEmpty || n.img != nil || n.bdc != nil) { nTop = me }
+        if n.tap != nil && (w < UiKitView.reach || h < UiKitView.reach) && y + h > top && y < bot {
+            let gw = max(w, UiKitView.reach), gh = max(h, UiKitView.reach), cx = x + w / 2, cy = y + h / 2
+            if abs(p.x - cx) <= gw / 2 && abs(p.y - cy) <= gh / 2 {
+                let dd = (p.x - cx) * (p.x - cx) + (p.y - cy) * (p.y - cy)
+                if dd < nDist { nDist = dd; nBest = L; skipOrd(L); nEnd = nOrd - 1; return }
+            }
+        }
+        let kx = n.hs ? x + hsShift(n, L.box) : x, ky = n.vs > 0 ? y - vsOffOf(n, L.box) : y
+        var t2 = top, b2 = bot
+        if n.vs > 0 { t2 = max(top, y); b2 = min(bot, y + h) }
+        for k in L.kids { nearWalk(k, kx, ky, p, t2, b2) }
+    }
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard let t = touches.first, let tp = top else { return }
         start = t.location(in: self); held = false
-        pressed = hit(tp, 0, 0, start)
+        pressed = hit(tp, 0, 0, start) ?? hitNear(tp, start)
         press(pressed, true)
         holdTimer?.invalidate()
         if let p = pressed, let h = p.node.hold {
@@ -875,6 +1111,13 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
     static var arts: [String: CGImage] = [:]
     static var fills: [String: CGFloat] = [:]
     static var pops: Set<String> = []
+    /// When each once-per-key motion first showed (layer time), so a tree rebuilt mid-motion carries on where it was.
+    static var startedAt: [String: CFTimeInterval] = [:]
+    static func started(_ k: String) -> CFTimeInterval {
+        if let t = startedAt[k] { return t }
+        if startedAt.count > 64 { startedAt.removeAll() }
+        let t = CACurrentMediaTime(); startedAt[k] = t; return t
+    }
 
     final class Surf {
         let sid: String; let root = UIView(); var sv: UIScrollView?
@@ -1129,7 +1372,7 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
     }
 
     @objc func show(_ call: CAPPluginCall) {
-        if UIAccessibility.isVoiceOverRunning { call.reject("screen reader"); return }
+        // VoiceOver reads the kit's own accessibility elements: a screen reader no longer sends a screen back to the page.
         guard let sid = call.getString("sid") else { call.reject("no sid"); return }
         let o = call.options as? [String: Any] ?? [:]
         let r = call.getBool("rtl") ?? false
@@ -1257,6 +1500,12 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
                 an.startAnimation()
             } else if ms > 0 { UIView.animate(withDuration: Double(ms) / 1000, delay: 0, usingSpringWithDamping: 0.88, initialSpringVelocity: 0, options: [.allowUserInteraction, .beginFromCurrentState], animations: go) }
             else { go() }
+            // sy: the scrolling body glides to that place (decelerating); a finger on it takes over
+            if let sy = o["sy"], let sv = s.sv {
+                let to = max(0, min(CGFloat(num(sy)), sv.contentSize.height - sv.bounds.height))
+                if ms > 0 { UIView.animate(withDuration: Double(ms) / 1000, delay: 0, options: [.curveEaseOut, .allowUserInteraction, .beginFromCurrentState]) { sv.contentOffset.y = to } }
+                else { sv.contentOffset.y = to }
+            }
             call.resolve()
         }
     }

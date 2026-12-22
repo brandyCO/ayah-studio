@@ -22,6 +22,9 @@
   --text: #1f2328;
   --muted: #6b6f76;
   --line: #e7e3da;
+  /* What marks a control by its outline alone (an unselected chip, a text field): at least 3:1 against the card and the page
+     (WCAG 1.4.11), where --line stays the soft divider and card edge. */
+  --outline: #8a857a;
   --accent: #0a6e55;
   --accent-ink: #ffffff;
   /* The mushaf's surah frame in the accent (rgba, for web views without color-mix; theme.ts sets them per theme). */
@@ -46,6 +49,7 @@
     --text: #e6ebe8;
     --muted: #8e9f98;
     --line: #1e2d28;
+    --outline: #5d6e68;
     --accent: #3dd1ad;
     --accent-ink: #04201a;
     --sf-line: rgba(61, 209, 173, .7); --sf-out: rgba(61, 209, 173, .4); --sf-fill: rgba(61, 209, 173, .07);
@@ -77,7 +81,7 @@ a { color: inherit; }
 button { font: inherit; color: inherit; }
 .muted { color: var(--muted); }
 .small { font-size: var(--fs-s); }
-.updated-ago { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; color: var(--muted); opacity: .8; white-space: nowrap; }
+.updated-ago { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; color: var(--muted); white-space: nowrap; }
 .updated-ago[hidden] { display: none; }
 /* Instant tabs (main.ts): a tab screen kept alive while another shows. Its rendering is skipped but kept, so showing it again needs no new layout. */
 /* `content-visibility` hides what is inside, not the screen's own background (Learn's sky): as a positioned box it would
@@ -203,7 +207,7 @@ button { font: inherit; color: inherit; }
 .chip {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--tap-s);
   padding: var(--sp-2) 13px; border-radius: var(--r-pill); cursor: pointer; text-decoration: none;
-  border: 1px solid var(--line); background: var(--card); font-size: var(--fs-m);
+  border: 1px solid var(--outline); background: var(--card); font-size: var(--fs-m);
 }
 .chip.on { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .chip:disabled { opacity: .4; cursor: not-allowed; }
@@ -1018,12 +1022,12 @@ body[data-view="kids"] {
 .kids-btn.main { width: 84px; height: 84px; border-radius: 50%; background: var(--kids-lamp); border-color: transparent; color: #2a1d05; }
 .kids-field { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; }
 .kids-field > span { font-size: var(--fs-m); color: var(--muted); }
-.kids-name-input { font: inherit; font-size: var(--fs-xl); padding: 12px 14px; border-radius: var(--r-m); border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+.kids-name-input { font: inherit; font-size: var(--fs-xl); padding: 12px 14px; border-radius: var(--r-m); border: 1px solid var(--outline); background: var(--bg); color: var(--text); }
 .gate { width: min(360px, calc(100% - 32px)); text-align: center; }
 .gate h2 { margin: 0 0 4px; font-size: var(--fs-h2); }
 .gate-q { margin: 8px 0 12px; font-size: 30px; font-weight: 650; letter-spacing: .04em; }
 .gate-form { display: flex; gap: 10px; justify-content: center; }
-.gate-input { width: 96px; font: inherit; font-size: 22px; text-align: center; padding: 8px; border-radius: var(--r-m); border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+.gate-input { width: 96px; font: inherit; font-size: 22px; text-align: center; padding: 8px; border-radius: var(--r-m); border: 1px solid var(--outline); background: var(--bg); color: var(--text); }
 .gate-note { min-height: 1.4em; margin: 10px 0 6px; }
 @media (prefers-reduced-motion: reduce) { .kids-word { transition: none; } }
 .kids-ayah { border-radius: 28px; padding: 8px 4px; transition: box-shadow 1.2s cubic-bezier(.25,.1,.25,1); }

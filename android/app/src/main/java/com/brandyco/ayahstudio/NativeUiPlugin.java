@@ -114,6 +114,7 @@ public class NativeUiPlugin extends Plugin {
     private final class Surf {
         final String sid; FrameLayout root; ScrollView sv; FrameLayout content;
         NativeUi.KitView body, top, dock; float topH, dockB, h; boolean scroll, doc = true; long lastScroll;
+        android.animation.ValueAnimator scrollAnim; // a scroll the app asked for (move sy): a finger stops it
         final Map<String, EditText> fields = new HashMap<>();
         Surf(String sid) { this.sid = sid; }
     }
@@ -455,6 +456,8 @@ public class NativeUiPlugin extends Plugin {
             }
             s.sv.addView(s.content, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             s.root.addView(s.sv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            final Surf ss = s;
+            s.sv.setOnTouchListener((v, ev) -> { if (ev.getActionMasked() == android.view.MotionEvent.ACTION_DOWN && ss.scrollAnim != null) ss.scrollAnim.cancel(); return false; });
             s.sv.setOnScrollChangeListener((v, sx, sy, ox, oy) -> {
                 long now = android.os.SystemClock.uptimeMillis();
                 if (now - s.lastScroll < 90) { main.removeCallbacks(scrollTold(s)); main.postDelayed(scrollTold(s), 100); return; }
@@ -486,8 +489,8 @@ public class NativeUiPlugin extends Plugin {
     }
 
     @PluginMethod public void show(PluginCall call) {
-        AccessibilityManager am = (AccessibilityManager) getContext().getSystemService(Context.ACCESSIBILITY_SERVICE);
-        if (am != null && am.isTouchExplorationEnabled()) { call.reject("screen reader"); return; }
+        // TalkBack reads the kit's own views (NativeUi's AccessibilityNodeProvider), so a screen reader no longer sends a screen
+        // back to the page (there is no page screen behind the phone's any more: it showed nothing).
         final String sid = call.getString("sid");
         if (sid == null) { call.reject("no sid"); return; }
         final float d = call.getFloat("dpr", 1f);
@@ -662,6 +665,19 @@ public class NativeUiPlugin extends Plugin {
             if (o.has("y")) a.y(wv.getTop() + px(o.optDouble("y", 0), dpr));
             if (o.has("op")) a.alpha((float) o.optDouble("op", 1));
             a.start();
+            // sy: the scrolling body glides to that place (decelerating), on the phone's clock; a finger on it stops the glide
+            if (o.has("sy") && s.sv != null) {
+                final ScrollView sv = s.sv; final int to = Math.max(0, px(o.optDouble("sy", 0), dpr));
+                if (s.scrollAnim != null) s.scrollAnim.cancel();
+                s.scrollAnim = null;
+                if (ms <= 0) sv.scrollTo(0, to);
+                else {
+                    android.animation.ValueAnimator va = android.animation.ValueAnimator.ofInt(sv.getScrollY(), to);
+                    va.setDuration(ms); va.setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f));
+                    va.addUpdateListener(an -> sv.scrollTo(0, (int) an.getAnimatedValue()));
+                    s.scrollAnim = va; va.start();
+                }
+            }
             call.resolve();
         });
     }

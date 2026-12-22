@@ -441,6 +441,10 @@ export interface Played {
 let nextScene = 1;
 /** Scenes on screen now. */
 let playing = 0;
+let lastBigGone = -Infinity;
+/** The next scene goes on the same moment (the next card won): it is not a second moment back to back. */
+export function chained() { chainNext = true; }
+let chainNext = false;
 export const momentsPlaying = () => playing;
 /** Plays a scene; `on` gets its events. Resolves once the phone has it (rejects when it cannot: play the web one). */
 export async function play(s: Scene, on: (e: MomentEvent) => void): Promise<Played> {
@@ -462,7 +466,12 @@ export async function play(s: Scene, on: (e: MomentEvent) => void): Promise<Play
   // While it plays, the screens' own characters (on the Stage, above every screen) step off (base.ts `kit-moment`):
   // one stood at the bottom of the chest moment, the Goals screen's, under the moment's own (Marwan 2026-12-05).
   playing++; window.dispatchEvent(new CustomEvent('kit-moment', { detail: playing }));
-  void isGone.then(() => { playing = Math.max(0, playing - 1); window.dispatchEvent(new CustomEvent('kit-moment', { detail: playing })); });
+  // Never two full-screen moments back to back (owner 2026-12-22): a moment the user closes (one with a tap region)
+  // that starts within 1.2 s of the last one closing is reported (the QA rig reads it in the phone's log).
+  const big = s.data.regions.length > 0;
+  const chain = chainNext; chainNext = false;
+  if (big && !chain && performance.now() - lastBigGone < 1200) console.warn(`[moment] back to back: ${Math.round(performance.now() - lastBigGone)} ms after the last (${s.route})`);
+  void isGone.then(() => { playing = Math.max(0, playing - 1); if (big) lastBigGone = performance.now(); window.dispatchEvent(new CustomEvent('kit-moment', { detail: playing })); });
   let ended = false;
   return {
     cue(n, def) { if (!ended) void call('cue', { id, n, ...(def ? { def: JSON.stringify(def) } : {}) }).catch(() => {}); },

@@ -21,7 +21,7 @@ export const MOCK = () => !!(globalThis as { __nui?: unknown }).__nui;
 
 // ---------- colours ----------
 
-export interface Look { dark: boolean; bg: string; card: string; text: string; muted: string; line: string; accent: string; ink: string; soft: string }
+export interface Look { dark: boolean; bg: string; card: string; text: string; muted: string; line: string; /** a control's outline (3:1) */ outline: string; accent: string; ink: string; soft: string }
 const A = (c: string) => (c.length === 7 ? `#ff${c.slice(1)}` : c);
 function hsl(h: number, s: number, l: number): string {
   s /= 100; l /= 100;
@@ -44,17 +44,24 @@ export function look(): Look {
   const t = (k: string, f: string) => tok(k) || f;
   if (!dark) {
     const bg = t('bg', '#fff6f4ef'), card = t('card', '#ffffffff');
-    return { dark, bg, card, text: t('text', '#ff1f2328'), muted: t('muted', '#ff6b6f76'), line: t('line', '#ffe7e3da'), accent: t('accent', A(x.accentLight)), ink: t('accent-ink', '#ffffffff'), soft: mix(card, bg, 0.6) };
+    return { dark, bg, card, text: t('text', '#ff1f2328'), muted: t('muted', '#ff6b6f76'), line: t('line', '#ffe7e3da'), outline: t('outline', '#ff8a857a'), accent: t('accent', A(x.accentLight)), ink: t('accent-ink', '#ffffffff'), soft: mix(card, bg, 0.6) };
   }
   const em = x.id === 'emerald';
   const bg = t('bg', em ? '#ff07130f' : hsl(x.hue, 10, 6)), card = t('card', em ? '#ff0f1c18' : hsl(x.hue, 9, 10.5));
   return { dark, bg, card, text: t('text', '#ffe6ebe8'), muted: t('muted', em ? '#ff8e9f98' : hsl(x.hue, 6, 62)),
-    line: t('line', em ? '#ff1e2d28' : hsl(x.hue, 8, 17)), accent: t('accent', A(x.accentDark)), ink: t('accent-ink', A(x.accentInkDark)), soft: em ? '#ff13231e' : hsl(x.hue, 9, 13) };
+    line: t('line', em ? '#ff1e2d28' : hsl(x.hue, 8, 17)), outline: t('outline', em ? '#ff5d6e68' : hsl(x.hue, 8, 44)), accent: t('accent', A(x.accentDark)), ink: t('accent-ink', A(x.accentInkDark)), soft: em ? '#ff13231e' : hsl(x.hue, 9, 13) };
 }
 
 // ---------- art ----------
 
 const made = new Map<string, Promise<string>>();
+/** A text field's box is known by its outline alone: it is drawn at least 3:1 against what is round it (WCAG 1.4.11), and a
+ *  box drawn without one gets one. A field showing focus in the accent keeps it. */
+function outlineFields(n: N | undefined, ids: Set<string>, c: string, accent: string) {
+  if (!n) return;
+  if (n.id && ids.has(n.id) && n.bd?.[1] !== accent) n.bd = [Math.max(1.5, Number(n.bd?.[0] ?? 0)), c];
+  for (const k of n.kids ?? []) outlineFields(k as N, ids, c, accent);
+}
 /** A line icon of the app (icons.ts) in a colour, sent once. */
 export function iconArt(name0: string, size: number, color: string): Promise<string> {
   // Back points the way back: in a right-to-left language the row puts it on the right, pointing right (QA 8 Dec: the
@@ -211,7 +218,7 @@ export const chip = (L: Look, label: string, tap: string, on = false, o: Partial
   // As the web's `.chip` / `.chip.on` (box, 3D edge and text from the stylesheet), centred like its inline-flex.
   const b = cssBox(on ? 'button.chip on' : 'button.chip'), tt = cssText(on ? 'button.chip on' : 'button.chip');
   return colN({ p: [8, 13, 8, 13], r: 99, fit: true, tap, label, al: 'c', jc: 'c', minH: tok('tap-s', 'n') || undefined, ...b, bg: b.bg ?? (on ? L.accent : L.soft),
-    bd: b.bd ?? [1.5, on ? L.accent : L.line], ...o },
+    bd: b.bd ?? [1.5, on ? L.accent : L.outline], ...o },
     pre ? row({ gap: 6, al: 'c', fit: true }, img(pre, 18), tx(label, tt.z ?? 14, tt.c ?? (on ? L.ink : L.text), { wt: Math.max(tt.wt ?? 700, 700) }))
       : tx(label, tt.z ?? 14, tt.c ?? (on ? L.ink : L.text), { wt: Math.max(tt.wt ?? 700, 700) }));
 };
@@ -297,7 +304,12 @@ export function holdLeave(up: Promise<unknown>, cover: Promise<unknown> = up) {
   void leaveHold.cover.then(() => { if (my !== leaveN) return; cl.remove('kit-leaving'); dispatchEvent(new Event('kit-leaving')); });
 }
 
-export interface Screen { paint(): void; gone(): void; /** where the boxes with an `id` went after each paint (CSS px of the window) */ onLaid(f: (laid: Record<string, [number, number, number, number]>) => void): void; /** the character standing in `tp.actor(id)`'s place (to play its feelings) */ actor(id: string): StageActor | undefined }
+export interface Screen { paint(): void; gone(): void;
+  /** Sends only a new top (built by `make`) while the screen is shown and idle, the body left as the phone has it: a pinned
+   *  card changing as the list scrolls (a whole path rebuilt took ~1 s at 6x CPU); otherwise a full paint. */
+  paintTop(make: (tp: Taps, L: Look) => Promise<N>): void;
+  /** The character in `tp.actor(id)`'s place glides to the box `to` was laid in (`ms`), until the next paint puts it there. */
+  moveActor(id: string, to: string, ms: number): boolean; /** where the boxes with an `id` went after each paint (CSS px of the window) */ onLaid(f: (laid: Record<string, [number, number, number, number]>) => void): void; /** the character standing in `tp.actor(id)`'s place (to play its feelings) */ actor(id: string): StageActor | undefined }
 /** A screen of the phone's own that failed or is slow to build goes to the crash reports (once per screen and kind). */
 const reported = new Set<string>();
 /** What a screen's build still waits for (its card names), said in its slow report (Sentry "native screen slow: goals"
@@ -424,7 +436,10 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
   const park = () => { parked = { dark: look().dark, w: innerWidth }; return ui().hide({ sid }).catch(() => {}); };
   const actors = new Map<string, StageActor & { code?: string }>();
   const away = () => !root.isConnected || root.classList.contains('screen-kept') || root.classList.contains('screen-warm');
-  const surfaceOf = (b: Built, L: Look): Surface => ({ sid, x: 0, y: 0, w: innerWidth, h: 0, scroll: true, bg: b.bg ?? L.bg, top: b.top ? { ...b.top, id: b.top.id ?? '__top' } : undefined, body: b.body, dock: b.dock, dockB: b.dockB ?? 0, at: b.at,
+  // the characters standing in the dock itself (never cut by it)
+  let dockIds = new Set<string>();
+  const idsOf = (n: N | null | undefined, out: Set<string>) => { if (!n) return out; if (n.id) out.add(n.id); for (const k of n.kids ?? []) idsOf(k, out); return out; };
+  const surfaceOf = (b: Built, L: Look): Surface => (dockIds = idsOf(b.dock, new Set()), { sid, x: 0, y: 0, w: innerWidth, h: 0, scroll: true, bg: b.bg ?? L.bg, top: b.top ? { ...b.top, id: b.top.id ?? '__top' } : undefined, body: b.body, dock: b.dock ? { ...b.dock, id: b.dock.id ?? '__dock' } : undefined, dockB: b.dockB ?? 0, at: b.at,
     grad: b.sky ? { y0: 0, y1: Math.max(innerHeight, 1200), stops: b.sky } : undefined });
   async function paint() {
     if (gone) return;
@@ -508,6 +523,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       if (gone || away()) return;
       taps = t;
       topId = b.top?.id ?? '__top';
+      if (b.fields?.length) outlineFields(b.body, new Set(b.fields.map((f) => f.id)), L.outline, L.accent);
       const s: Surface = { ...surfaceOf(b, L), at: shown ? undefined : b.at };
       const enter: Enter = entered === null && !reduce() ? (b.enter ?? ENTER[sid] ?? 'push') : 'none';
       const side = dir() === 'rtl' ? -1 : 1;
@@ -525,6 +541,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       kitShown(sid, root);
       (globalThis as { __uiAt?: number }).__uiAt = performance.now(); // when a screen last reached the phone (the emulator check)
       if (!w0) saveSnap(sid, L.dark, s);
+      topSeq++; // a top sent by paintTop before this paint is older than this one
       lastLaid = res?.laid ?? {};
       place(lastLaid, b.glide ?? 0);
       for (const f of laidFns) f(res?.laid ?? {});
@@ -562,7 +579,10 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       const tb = laid[topId];
       // A character that is part of the top itself (the onboarding's question steps) is never cut by it (Marwan 5 Dec).
       const inTop = !!tb && at[1] < tb[1] + tb[3] && at[1] + at[3] > tb[1];
-      a.pin(true, tb && !inTop ? { x: 0, y: tb[1] + tb[3], w: innerWidth, h: Math.max(0, innerHeight - tb[1] - tb[3]) } : null);
+      // and only above the dock: a character scrolled down behind it is cut there, never over its buttons (the path's
+      // questions, rig run 356)
+      const dk = dockIds.has(id) ? undefined : laid.__dock, y0 = tb && !inTop ? tb[1] + tb[3] : 0, y1 = dk && dk[3] > 0 ? dk[1] : innerHeight;
+      a.pin(true, (tb && !inTop) || dk ? { x: 0, y: y0, w: innerWidth, h: Math.max(0, y1 - y0) } : null);
       a.place({ x: at[0], y: at[1], w: at[2], h: at[3] }, had ? glide : 0);
     }
   }
@@ -630,8 +650,25 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
   if (onField) void ui().addListener('field', (e) => { if (e.sid === sid) onField(e.fid, e.value, e.submit); })
     .then((h) => { if (gone) h.remove(); else offF = h; }).catch(() => {});
   void paint();
+  let topSeq = 0, topN = 0;
+  async function paintTop(make: (tp: Taps, L: Look) => Promise<N>) {
+    if (gone) return;
+    if (!shown || building || held || away()) { soon(); return; }
+    const my = ++topSeq, tp = new PartTaps(`pt${++topN}:`), L = look();
+    try {
+      const top = await make(tp, L);
+      if (gone || my !== topSeq || building || away()) { if (!gone) soon(); return; }
+      keepTaps(taps, tp); // its buttons answer like the rest of the screen's
+      const res = await ui().update({ sid, top: { ...top, id: top.id ?? topId } } as Surface);
+      if (gone || my !== topSeq) return;
+      lastLaid = res?.laid ?? lastLaid;
+      for (const f of laidFns) f(lastLaid);
+    } catch (e) { console.warn('native screen top', sid, e); soon(); }
+  }
   return {
     paint: soon,
+    paintTop: (make) => { void paintTop(make); },
+    moveActor: (id, to, ms) => { const a = actors.get(id), r = lastLaid[to]; if (!a || !r || gone) return false; a.place({ x: r[0], y: r[1], w: r[2], h: r[3] }, ms); return true; },
     onLaid: (f) => { laidFns.push(f); },
     actor: (id) => actors.get(id),
     gone() {

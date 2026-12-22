@@ -1,6 +1,6 @@
 // A stand-in for the phone's NativeUi (benches): the trees drawn with nativeUi's own lay() + mockDraw() on canvases over
 // the page, the body scrolling, taps found in the tree and sent back like the phone does.
-import { lay, mockDraw, mockInk, canvasMeasure, type N, type Box } from '../src/native/nativeUi';
+import { lay, mockDraw, mockInk, canvasMeasure, mockClock, mockReplay, type N, type Box } from '../src/native/nativeUi';
 type L = (e: { sid: string; i: number; tap?: string; y: number }) => void;
 const imgs = new Map<string, HTMLImageElement>();
 // The phone's surfaces are never part of the page, so covering the page (coverPage.ts) leaves them alone.
@@ -113,6 +113,19 @@ function tap(sid: string, n: N, b: Box, px: number, py: number) {
   return out;
 };
 (globalThis as any).__nuiLive = () => [...surf.keys()];
+/** Benches (accessibility scan): every tappable node TalkBack would read with no name — no `label` and no text inside. */
+(globalThis as any).__nuiUnnamed = () => {
+  const out: string[] = [];
+  const said = (k: N): boolean => (k.t === 'x' && !!(k as any).s?.trim()) || (k.kids ?? []).some(said);
+  for (const [sid, x] of surf) for (const n of [x.o.dock, x.o.top, x.o.body]) {
+    const walk = (k: N, path: string) => { if (!k) return; if ((k.tap || (k as any).hold) && !k.label && !said(k)) out.push(`${sid} ${path} ${k.tap} img=${(k.kids ?? []).map((c: any) => c.img ?? c.t).join(',')}`); (k.kids ?? []).forEach((c, i) => walk(c, path + '/' + i)); };
+    if (n) walk(n, '');
+  }
+  return out;
+};
+/** Benches (frame-stepped videos): the kit's motion at `t` s on one clock (null = still, every motion at its end), every
+ *  surface drawn again; `replay` starts each once-per-key motion afresh from this moment. */
+(globalThis as any).__nuiClock = (t: number | null, replay = false) => { if (replay) mockReplay(); mockClock.t = t; for (const [sid] of surf) render(sid, {}); };
 const tls: any[] = [];
 /** Benches: a stroke written on the pad `tr` (points x, y, … 0–1 of the pad), as the phone sends it; the ink is drawn. */
 (globalThis as any).__nuiTrace = (tr: string, pts: number[]) => {
@@ -132,7 +145,7 @@ const tls: any[] = [];
   font: async () => {}, art: async (o: any) => { const i = new Image(); i.src = `data:image/png;base64,${o.png}`; await i.decode(); imgs.set(o.key, i); artLanded(); },
   drop: async (o: any) => { for (const k of o.keys ?? []) imgs.delete(k); },
   show: async (o: any) => render(o.sid, o), update: async (o: any) => render(o.sid, o),
-  move: async (o: any) => { const x = surf.get(o.sid); if (!x) return; if (o.x != null) { x.o.x = o.x; x.wrap.style.left = `${o.x}px`; } if (o.y != null) { x.o.y = o.y; x.wrap.style.top = `${o.y}px`; } if (o.op != null) x.wrap.style.opacity = String(o.op); }, hide: async (o: any) => { surf.get(o.sid)?.wrap.remove(); surf.delete(o.sid); return { y: 0 }; },
+  move: async (o: any) => { const x = surf.get(o.sid); if (!x) return; if (o.x != null) { x.o.x = o.x; x.wrap.style.left = `${o.x}px`; } if (o.y != null) { x.o.y = o.y; x.wrap.style.top = `${o.y}px`; } if (o.op != null) x.wrap.style.opacity = String(o.op); if (o.sy != null) { const w = x.wrap, a = w.scrollTop, b = Math.max(0, o.sy), t0 = performance.now(), d = o.ms || 0; (globalThis as any).__nuiScrollTo = b; if (!d) w.scrollTop = b; else { const f = () => { const k = Math.min(1, (performance.now() - t0) / d); w.scrollTop = a + (b - a) * (1 - Math.pow(1 - k, 2.6)); if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); } } }, hide: async (o: any) => { surf.get(o.sid)?.wrap.remove(); surf.delete(o.sid); return { y: 0 }; },
   gone: async (o: any) => { surf.get(o.sid)?.wrap.remove(); surf.delete(o.sid); },
   addListener: async (e: string, f: any) => { (e === 'field' ? fls : e === 'tap' ? ls : e === 'scroll' ? sls : e === 'trace' ? tls : []).push(f); return { remove: () => {} }; },
   // A text field: an <input> over the box, like the phone's own field.

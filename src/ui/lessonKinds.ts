@@ -15,6 +15,7 @@ import { popIn, reduced, squash } from './juice';
 import { sfx } from './sfx';
 import { mark } from '../usage';
 import { ct } from '../i18n/course';
+import { charState } from './charStates';
 
 // The user's own character answers with them (front-end backlog, "the character reacts"): a happy hop for a right
 // answer, a cheer for three in a row, and for a mistake a calm, kind sink, never a frown. Only when they have one.
@@ -469,7 +470,7 @@ export function drills(c: KindCtx, done: (missed: number) => void, lamps?: Drill
     if (!reduced()) popIn(foot.firstElementChild!);
     setTimeout(() => cont.focus(), 30);
     const x = coach;
-    if (x) setTimeout(() => { if (!d.ok) x.encourage(); else if (inRow(d.streak)) { x.face('star', 1800); x.cheer(1500); } else x.happy(); }, 120);
+    if (x) setTimeout(() => charState(x, d.ok ? 'right' : 'wrong', { streak: d.streak }), 120);
   }
 
   /** Before reciting: each word missed once more, with its meaning; tap to hear it. */

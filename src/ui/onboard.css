@@ -104,6 +104,18 @@ html.lite .ob-sky { display: none; }
 .ob-num { background: #12a594; font: 900 17px/1 var(--ui-round, system-ui); }
 .t-0 .ob-num { background: #9aa3a0; }
 .t-33 .ob-num, .t-100 .ob-num, .t-300 .ob-num, .t-1000 .ob-num { background: #f59f00; font-size: 15px; }
+/* How old is the learner? A neutral number picker: − the number +, quick numbers under it (same family as .ob-opt) */
+.ob-age { display: flex; align-items: center; justify-content: center; gap: 18px; padding-top: 6px; }
+.ob-age-step { width: 64px; height: 64px; border-radius: 50%; font: 900 32px/1 var(--ui-round, system-ui); color: var(--text);
+  background: var(--card); border: 2px solid var(--outline, var(--line)); border-bottom-width: 5px; }
+.ob-age-step:active { border-bottom-width: 2px; transform: translateY(3px); }
+.ob-age-box { width: 140px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.ob-age-box small { font-weight: 800; color: var(--muted); }
+.ob-age-n { font: 900 64px/1.05 var(--ui-round, system-ui); color: var(--text); font-variant-numeric: tabular-nums; }
+.ob-age-quick { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 18px; }
+.ob-age-q { min-width: 60px; height: 48px; border-radius: 14px; font: 900 18px/1 var(--ui-round, system-ui); color: var(--text);
+  background: var(--card); border: 2px solid var(--outline, var(--line)); border-bottom-width: 4px; }
+.ob-age-q.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--card)); }
 .t-1000 .ob-num { font-size: 13px; }
 .h-instagram.ob-ic { background: linear-gradient(135deg, #f9a03f, #d6249f 55%, #6a3fd6); }
 .h-tiktok.ob-ic { background: #111; }

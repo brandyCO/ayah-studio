@@ -31,6 +31,7 @@ import { flame } from './flame';
 import { sparks, type Sparks } from './sparks';
 import * as stage from '../native/stage';
 import { chestArt, chestTier } from './chest';
+import { chestGeo, type Pose } from './chestKinds';
 import { rewardPalette, rgba } from './theme';
 import './cel.css';
 import './celebrate.css';
@@ -53,7 +54,7 @@ export type Moment =
   | { kind: 'lantern' | 'star'; title: string; sub: string; kicker?: string; stats?: MomentStat[] }
   /** `up`: what taps upgrade the chest to on the way (×2, ×3, ×4; owner 2026-11-24, "like Brawl Stars"). Decided by the
    *  caller before the moment, so what is credited is what was shown; the loot's Light already includes it. */
-  | { kind: 'chest'; title: string; sub: string; kicker?: string; loot?: Loot[]; up?: number }
+  | { kind: 'chest'; title: string; sub: string; kicker?: string; loot?: Loot[]; up?: number; /** the tier ladder (goalActions rollTiers): the tries (1–4) that lifted it */ tries?: number[] }
   | { kind: 'flame'; badge: BadgeDef; days: number }
   | { kind: 'rosette' | 'medal' | 'khatm'; badge: BadgeDef }
   /** A Hifz badge earned (step 0) or climbed to `step` from `from`. */
@@ -235,13 +236,14 @@ function badgeStage(step: number, khatm: boolean, badge: Node): Node[] {
 /** Colours for a badge moment's sparks, in its tier's metal. */
 const tierSparks = (step: number) => TIER_C[step].slice(0, 3).map((x) => rgba(x, 1)).concat(step === 2 ? [rgba('#4fd19b', 1)] : []);
 
-/** Cracks drawn over the chest (same viewBox as `chestArt`), lit one by one as it is tapped. */
-const CRACKS = ['M27 40l3 5.5-2.2 4.5 3.6 5.5 -1.6 4', 'M53 38.5l-2.4 6.5 3 3.6-2.2 6.4', 'M15 29l5.5 2.6 3.6-2.2', 'M64 45l-4.8 3 2 4.6-3.8 4', 'M41 15.5l-1.4 4.6 2.8 2.8-1.8 3.6', 'M33 60l3.4-3.2 3.6 2.6 3.2-3.4'];
 /** How many taps each chest tier may take to open (least, most); the exact number is hidden and random. */
 const CHEST_TAPS: [number, number][] = [[3, 5], [3, 5], [4, 6], [4, 7], [5, 8]];
 
-function crackArt() {
-  const el = svg(80, `<path class="seam" d="M10 38.2H70"/>${CRACKS.map((d) => `<path d="${d}" pathLength="1"/>`).join('')}`);
+/** Cracks drawn over the chest (same viewBox as `chestArt`), lit one by one as it is tapped: each build's own seam and
+ *  cracks across its own body (chestKinds.ts `chestGeo`). */
+function crackArt(tier: number) {
+  const g = chestGeo(tier);
+  const el = svg(80, `<path class="seam" d="${g.seam}"/>${g.cracks.map((d) => `<path d="${d}" pathLength="1"/>`).join('')}`);
   el.setAttribute('viewBox', '0 0 80 76');
   el.classList.add('cel-crack');
   return el;
@@ -429,19 +431,22 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
   // changes and is always shown afterwards; only the opening is uncertain.
   const [lo, hi] = CHEST_TAPS[tier];
   const up = m.kind === 'chest' ? Math.max(1, Math.min(4, Math.round(m.up ?? 1))) : 1;
-  const least = Math.max(2, lo - (roll ? 1 : 0), up), most = Math.max(least + 1, hi - (roll ? 1 : 0));
+  // The tier ladder (doc item 22): the first 4 taps are its tries (Common → Rare → Epic → Legendary), so it opens from the 5th.
+  const ladder = m.kind === 'chest' && Array.isArray(m.tries);
+  const least = Math.max(2, lo - (roll ? 1 : 0), up, ladder ? 5 : 0), most = Math.max(least + 1, hi - (roll ? 1 : 0));
   const need = least + Math.random() * (most - least);
   const almostAt = most >= 4 && Math.random() < (tier >= 2 ? 0.85 : 0.55) ? 0.5 + Math.random() * 0.3 : 2;
   // Upgrades: on some of the taps before it can open (picked at random), the chest flares and its badge climbs
   // ×2 → ×3 → ×4; when it opens, the extra chests drop in beside it.
-  const upAt = new Set<number>();
+  const upAt = new Set<number>(ladder && m.kind === 'chest' ? m.tries!.slice(0, up - 1) : []);
   while (upAt.size < up - 1) upAt.add(1 + Math.floor(Math.random() * (least - 1)));
   // A chest on the phone is a scene built from its data (native/moments/chestScene.ts, docs/native.md): no web moment
   // is made for it, laid out or read.
   if (nat) {
     const r = from?.getBoundingClientRect();
-    return import('../native/moments/chestScene').then(({ playChestMoment }) => playChestMoment({
+    return Promise.all([import('../native/moments/chestScene'), ladder ? import('../i18n/learn') : null]).then(([{ playChestMoment }, lr]) => playChestMoment({
       tier, up, epic, least, most, need, almostAt, upAt: [...upAt], roll, light, loot,
+      ladder: lr ? [lr.lt('learn.r.common'), lr.lt('learn.r.rare'), lr.lt('learn.r.epic'), lr.lt('learn.r.legendary')] : null,
       from: r && r.width ? { x: r.left, y: r.top, w: r.width, h: r.height } : null,
       words: { kicker: m.kicker ?? t('cel.goal'), title: m.title, sub: m.sub, ok: t('cel.ok'), combo: streakN >= 2 ? t('cel.combo', { n: streakN }) : '',
         hints: [t('cel.tapOpen'), mt('cel.tapMore'), mt('cel.tapNear'), mt('cel.tapAlmost')], freeze: t('cel.freeze'), lightWord: t('me.light'), rare: t('cel.rare') },
@@ -454,7 +459,7 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
     })).then(() => undefined, () => undefined);
   }
   // The web chest (made only for the web moment: on the phone the scene draws its own, without this work first).
-  const jolt = isChest ? h('div', { class: 'cel-chest-jolt' }, chestArt(tier), crackArt()) : null;
+  const jolt = isChest ? h('div', { class: 'cel-chest-jolt' }, chestArt(tier), crackArt(tier)) : null;
   const upAura = up > 1 ? h('span', { class: 'cel-up-aura', 'aria-hidden': 'true' }) : null;
   const upBadge = up > 1 ? h('span', { class: `cel-up${still ? ` u${up} on` : ''}`, 'aria-hidden': 'true' }, still ? `×${up}` : '') : null;
   // The idle nudge (CSS) on its own layer around the jolt (taps, squashes): one motion per layer, so the graphics
@@ -718,8 +723,7 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
         if (art) own(art);
         art?.animate([{ rotate: '0deg' }, { rotate: `${-a}deg` }, { rotate: `${a}deg` }, { rotate: `${-a * 0.6}deg` }, { rotate: `${a * 0.3}deg` }, { rotate: '0deg' }], { duration: 300 + p * 120, easing: 'ease-in-out' });
         if (p > 0.35) {
-          if (lid) own(lid);
-          lid?.animate([{ translate: '0 0' }, { translate: `0 ${-(2 + p * 4).toFixed(1)}%`, offset: 0.3 }, { translate: '0 0' }], { duration: 260 });
+          peek([0, (2 + p * 4) / 18, 0], [, 0.3], 260);
           sfx.strain(p, tier);
         }
         strain();
@@ -727,6 +731,20 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
     };
     const art = jolt?.querySelector<HTMLElement>('.ck-art');
     const lid = jolt?.querySelector<SVGElement>('.ck-lid');
+    // What moves when it cracks open a little: the lid, or the doors / petals that stay on (chestKinds.ts), each along
+    // its own peek; f = how far, 1 = the most it lifts before it gives.
+    const kg = chestGeo(tier);
+    const movers: [Element, Pose][] = [];
+    if (lid && kg.lid) movers.push([lid, kg.lid.peek]);
+    jolt?.querySelectorAll('.ck-pc').forEach((el, i) => { if (kg.pieces[i]?.rest) movers.push([el, kg.pieces[i].peek]); });
+    const kf = (q: Pose, f: number): Keyframe => ({ translate: `${(q.t[0] * f * 100).toFixed(2)}% ${(q.t[1] * f * 100).toFixed(2)}%`,
+      rotate: `${(q.r * f).toFixed(2)}deg`, scale: `${(1 + (q.s[0] - 1) * f).toFixed(3)} ${(1 + (q.s[1] - 1) * f).toFixed(3)}` });
+    const peek = (fs: number[], offs: (number | undefined)[], duration: number, easing?: string) => {
+      for (const [el, q] of movers) {
+        own(el as HTMLElement);
+        el.animate(fs.map((f, i) => ({ ...kf(q, f), ...(offs[i] != null ? { offset: offs[i] } : {}) })), { duration, easing });
+      }
+    };
     const mouth = jolt?.querySelector<SVGElement>('.ck-mouth');
     const crackOn = [epic ? chestBox : null, mouth, jolt?.querySelector<SVGElement>('.cel-crack .seam')].filter((n): n is HTMLDivElement | SVGElement => !!n);
     const beam = stage.querySelector<HTMLElement>('.cel-chest-beam');
@@ -736,17 +754,9 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
       sfx.almost(tier);
       setHint('cel.tapAlmost');
       el.classList.add('almost');
-      if (lid) own(lid);
       if (mouth) own(mouth);
       if (beam) own(beam);
-      lid?.animate([
-        { translate: '0 0', rotate: '0deg' },
-        { translate: '0 -16%', rotate: '-11deg', offset: 0.3 },
-        { translate: '0 -18%', rotate: '-13deg', offset: 0.5 },
-        { translate: '0 0', rotate: '0deg', offset: 0.78 },
-        { translate: '0 -2%', rotate: '1deg', offset: 0.88 },
-        { translate: '0 0', rotate: '0deg' },
-      ], { duration: 620, easing: 'cubic-bezier(.3, 0, .5, 1)' });
+      peek([0, 0.9, 1, 0, -0.1, 0], [, 0.3, 0.5, 0.78, 0.88], 620, 'cubic-bezier(.3, 0, .5, 1)');
       mouth?.animate([{ opacity: 0.4 }, { opacity: 1, offset: 0.3 }, { opacity: 1, offset: 0.55 }, { opacity: 0.6, offset: 0.78 }, { opacity: 0.6 }], { duration: 620 });
       beam?.animate([{ opacity: 0, scale: '1 .3' }, { opacity: 0.55, scale: '1 .8', offset: 0.35 }, { opacity: 0.4, scale: '1 .7', offset: 0.6 }, { opacity: 0, scale: '1 .2', offset: 0.8 }, { opacity: 0 }], { duration: 620 });
       fx?.burst(b.left + b.width / 2 - k.left, b.top + b.height * 0.4 - k.top, 30 + tier * 8, 0.75);
@@ -854,8 +864,7 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
         { transform: `rotate(${-a * 0.35 * side}deg)`, offset: 0.82 },
         { transform: 'none' },
       ], { duration: 440 + tier * 30 - p * 60, easing: 'ease-out' });
-      if (!doAlmost && lid) own(lid);
-      if (!doAlmost) lid?.animate([{ translate: '0 0', rotate: '0deg' }, { translate: `0 ${((-2 - p * 7) / 0.76).toFixed(2)}%`, rotate: `${-2 - p * 5}deg`, offset: 0.4 }, { translate: '0 0', rotate: '0deg' }], { duration: 420 });
+      if (!doAlmost) peek([0, 0.15 + p * 0.5, 0], [, 0.4], 420);
       const lit = done ? paths.length : Math.min(paths.length - 1, Math.ceil(p * paths.length));
       paths.forEach((q, i) => q.classList.toggle('on', i < lit));
       // Only on what reads it: set on the stage, the change restyled every node of the character too.

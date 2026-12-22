@@ -148,6 +148,7 @@ public class AppActivity extends BridgeActivity {
         registerPlugin(MomentPlugin.class);
         registerPlugin(ScreenPlugin.class);
         registerPlugin(NativeUiPlugin.class);
+        registerPlugin(ReviewPlugin.class);
         registerPlugin(ShakePlugin.class);
         registerPlugin(HapticPlugin.class);
         registerPlugin(BillingPlugin.class);

@@ -44,3 +44,9 @@
   width: min(100%, 420px); font-weight: 900; text-transform: uppercase; letter-spacing: .06em; }
 .sx-ok:focus:not(:focus-visible) { outline: none; }
 .sx.done .sx-ok { opacity: 1; translate: 0 0; }
+/* Milestone days: Share above Continue, white with a grey edge and lip. */
+.sx-share { margin-top: auto; margin-bottom: 12px; width: min(100%, 420px); padding: 12px 22px; border-radius: 16px; font: inherit; font-weight: 900;
+  text-transform: uppercase; letter-spacing: .06em; color: var(--rw-deep2); background: transparent; border: 2px solid #e5e5e5; box-shadow: 0 4px 0 #e5e5e5;
+  opacity: 0; translate: 0 14px; transition: opacity .3s, translate .45s cubic-bezier(.2, 1.4, .4, 1); }
+.sx-share + .sx-ok { margin-top: 0; }
+.sx.done .sx-share { opacity: 1; translate: 0 0; }
