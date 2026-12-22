@@ -66,6 +66,8 @@ for (const u of units) {
     // the same question twice in one lesson is only a missed one coming back at the end (not in a fresh lesson)
     const own = info.sigs.filter((q) => !q.rev).map((q) => q.s);
     if (new Set(own).size !== own.length) { counts.repeats++; fails.push(`${where}: a question twice in one lesson`); }
+    { const mv = info.fmts.filter((f) => f !== 'reflect' && f !== 'chatOut');
+      for (let i = 1; i < mv.length; i++) if (mv[i] === mv[i - 1]) { counts.adjacent = (counts.adjacent ?? 0) + 1; fails.push(`${where}: two ${mv[i]} in a row`); } }
     if (info.first && info.first === lastFirst) { counts.sameFirst++; fails.push(`${where}: opens with ${info.first} again`); }
     if (info.speak != null) {
       counts.speak++;

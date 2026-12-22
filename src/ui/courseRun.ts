@@ -455,6 +455,9 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
     const q = (x: Card) => x.k !== 'read' && !x.reflect && !x.chatOut, qi = lesson.findIndex(q);
     if (prev && qi >= 0 && !lesson[qi].inl && fmtKey(lesson[qi]) === prev) { const j = lesson.findIndex((y, k) => k > qi && q(y) && !y.inl && fmtKey(y) !== prev); if (j > 0) [lesson[qi], lesson[j]] = [lesson[j], lesson[qi]]; }
   }
+  // never two of the same format in a row when another fits (docs/style.md §6; Marwan 22 Dec: "pieces pieces", "spell
+  // spell"): a later question of another format moves up; the first question and the teaching stay where they are
+  noTwinFormats(lesson, whole);
   // each format met for the first time gets its tip just before it (the rotation can bring two in one lesson)
   for (let j = lesson.length - 1; j >= 0; j--) { const x = lesson[j]; if (x.k !== 'read' || x.fmt === 'flips' || x.fmt === 'echo') { const f = fmtKey(x); if (!x.inl && !seenFmt(f) && lesson.findIndex((y) => fmtKey(y) === f) === j) lesson.splice(j, 0, tipCard(f)); } }
   // Voice A on every card that shows a hadith (Marwan 13 Dec, the Duolingo way): a speaker (▶ and 🐢), the Arabic playing by
@@ -476,6 +479,36 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
   return lesson.map(voiced).concat(chats.slice(0, 1), whole.map(voiced)); // 6–8 screens with the scene and the reflection (spec: under 3 minutes)
 }
 
+/** Never two of the same format in a row when another fits (docs/style.md §6; Marwan 22 Dec: "pieces pieces", "spell
+ *  spell"). Questions only (teaching screens and the closing chat / reflection are not formats); inline questions and
+ *  the whole-hadith cards at the end count as neighbours but stay where they are, and so does the first question. */
+function noTwinFormats(lesson: Card[], tail: Card[] = []) {
+  const q = (x: Card) => x.k !== 'read' && !x.reflect && !x.chatOut && !x.hook;
+  const free = (x: Card) => q(x) && !x.inl;
+  const twin = (l: Card[], i: number) => {
+    const f = fmtKey(l[i]); let p = i - 1, n = i + 1;
+    while (p >= 0 && !q(l[p])) p--; while (n < l.length && !q(l[n])) n++;
+    return (p >= 0 && fmtKey(l[p]) === f) || (n < l.length && fmtKey(l[n]) === f);
+  };
+  for (let bad = 0, tries = 0; bad < lesson.length + tail.length && tries < 12; bad++) {
+    const all = [...lesson, ...tail];
+    if (!q(all[bad]) || !twin(all, bad)) continue;
+    tries++;
+    // move a free card of the pair (the later one first) to the first place where it has no twin
+    const cands = [bad + 1, bad].filter((i) => i < lesson.length && free(lesson[i]));
+    let done = false;
+    for (const i of cands) {
+      const [x] = lesson.splice(i, 1);
+      for (let p = lesson.findIndex(q) + 1; p <= lesson.length && !done; p++) {
+        lesson.splice(p, 0, x);
+        const t = [...lesson, ...tail];
+        if (!twin(t, p) && !twin(t, Math.max(0, p - 1)) && (p + 1 >= t.length || !twin(t, p + 1))) done = true; else lesson.splice(p, 1);
+      }
+      if (done) break;
+      lesson.splice(i, 0, x);
+    }
+  }
+}
 /** A card's format for the model and the tips (memory cards by their kind, the rest by their card kind). */
 const fmtKey = (x: Card) => (x.fmt ?? x.k).toLowerCase().replace(/[^a-z]/g, '');
 const TIPS = new Set(['chat', 'order', 'pieces', 'letters', 'fade', 'spell', 'match', 'type', 'trace', 'missing', 'tot', 'hear', 'gapear', 'scenario', 'sort', 'counter', 'myth', 'steps', 'spot', 'pagemap']);
