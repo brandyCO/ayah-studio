@@ -713,11 +713,15 @@ export async function prepareLesson(c: Kind, unitId: string, which: string): Pro
   return { c, unitId, which, test, step, map, units, u, cards, endScene, seed, unitOf, arc: arc ? { long: arcLong(it as Extract<Items, { kind: 'hadith' }>) } : undefined, resume: res ?? undefined, quest: qx && !qx.d ? qx.h?.[0] : undefined, lineOf };
 }
 
+/** Timed rounds are word games only (the Arabic course's words): never a clock on sacred text. */
+export const timedOk = (c: string) => c === 'arabic';
 /** Practice: the weak items of up to three units (then others of theirs); Legendary: every item of a finished unit at
  *  its hardest, no lamps. */
 /** Timed: as many questions as fit in a minute from the units learned so far (the weak ones first), no lamps. */
 async function prepareExtra(c: Kind, map: CourseMap, units: Unit[], u: Unit, which: 'practice' | 'legend' | 'timed'): Promise<Prep | 'back' | 'empty'> {
   const timed = which === 'timed';
+  // a clock only on word games, never on the Quran or a hadith (plan item 30, the rulebook)
+  if (timed && !timedOk(c)) return 'back';
   const pick = which === 'legend' ? [u] : (() => { const p = practiceUnits(c, units); return p.length ? p : [u]; })();
   const loaded = (await Promise.all(pick.map(async (x) => ({ u: x, it: await itemsOf(c, map, x).catch(() => null) })))).filter((x) => x.it?.items.length);
   if (!loaded.length) return 'empty';

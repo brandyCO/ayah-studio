@@ -218,7 +218,7 @@ export function mount(root: HTMLElement): () => void {
           img(await svgArt('star-w', STAR, 26, 26, WHITE), 26)) : colN({ grow: 1 }),
         pr ? colN({ w: 60, h: 60, r: 18, jc: 'c', al: 'c', gap: 1, bg: '#ffff9f1c', edge: [5, '#ffcc7a0a'], tap: tp.on(() => {
           haptic();
-          const rv = reviewWaiting(c), timed = { label: ct('c.timed'), go: { t: 'go', u: pr.u, n: 'timed' } as Act }, mist = { label: ct('c.practiceMistakes'), go: { t: 'go', u: pr.u, n: 'practice' } as Act };
+          const rv = reviewWaiting(c), timed = timedOk(c) ? { label: ct('c.timed'), go: { t: 'go', u: pr.u, n: 'timed' } as Act } : undefined, mist = { label: ct('c.practiceMistakes'), go: { t: 'go', u: pr.u, n: 'practice' } as Act };
           ask = rv ? { title: ct('c.dr'), sub: ct('c.drSub', { n: rv }), go: { t: 'go', u: pr.u, n: 'review' }, label: ct('c.drGo'), alt: mist, alt2: timed }
             : { title: ct('c.practice'), sub: ct('c.practiceHub'), go: mist.go, label: mist.label, alt: timed };
           scr.paint(); }), label: ct('c.practice') },
@@ -760,3 +760,6 @@ async function downPill(tp: Taps, c: CourseId, map: CourseMap, lv: number): Prom
     tap: st ? undefined : tp.on(() => downloadLevel(c, map, lv)), label: st === 'done' ? ct('c.downloaded') : ct('c.download') },
     img(ic, 18), st === 'done' ? null : tx(st === 'busy' ? '…' : t('fav.download').toUpperCase(), T.z ?? 14, ink, { wt: 900, ls: 0.4 }));
 }
+
+/** Timed rounds are word games only (never a clock on the Quran or a hadith): the Arabic course. */
+const timedOk = (c: string) => c === 'arabic';

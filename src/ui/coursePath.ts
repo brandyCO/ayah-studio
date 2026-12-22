@@ -174,7 +174,7 @@ export async function showCoursePath(root: HTMLElement): Promise<() => void> {
       prac.classList.toggle('has-dot', rv > 0);
       prac.onclick = (e: Event) => {
         e.preventDefault();
-        const mist = { label: ct('c.practiceMistakes'), go: { t: 'go', u: pr.u, n: 'practice' } as Act }, timed = { label: ct('c.timed'), go: { t: 'go', u: pr.u, n: 'timed' } as Act };
+        const mist = { label: ct('c.practiceMistakes'), go: { t: 'go', u: pr.u, n: 'practice' } as Act }, timed = timedOk(c) ? { label: ct('c.timed'), go: { t: 'go', u: pr.u, n: 'timed' } as Act } : undefined;
         if (reviewWaiting(c)) ask(ct('c.drSub', { n: reviewWaiting(c) }), { t: 'go', u: pr.u, n: 'review' }, ct('c.dr'), ct('c.drGo'), mist, timed);
         else ask(ct('c.practiceHub'), mist.go, ct('c.practice'), mist.label, timed);
       };
@@ -252,3 +252,6 @@ function downBtn(c: Parameters<typeof levelKept>[0], map: CourseMap, lv: number)
   addEventListener('course-kept', upd);
   return b;
 }
+
+/** Timed rounds are word games only (never a clock on the Quran or a hadith): the Arabic course. */
+const timedOk = (c: string) => c === 'arabic';
