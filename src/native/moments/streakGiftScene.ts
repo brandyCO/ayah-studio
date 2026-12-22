@@ -23,8 +23,8 @@ const V = '#7c4dff', VD = '#5b34d6', GOLD = '#FFC800';
 const STAR4 = '<path d="M50 0L60 40L100 50L60 60L50 100L40 60L0 50L40 40Z" fill="#fff1b8"/>';
 /** Devoted's violet, the hue its velvet is dyed in. */
 const HUE = 258;
-/** The scene's own clock runs this far ahead of the character's move (s): the night settles first. */
-const OFF = 0.25;
+/** The scene and the character's move share one clock (s). */
+const OFF = 0;
 const clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const smooth = (x: number) => { const q = clamp(x); return q * q * (3 - 2 * q); };
 const wobble = (s: number, f = 3, k = 7) => (s < 0 ? 0 : Math.exp(-k * s) * Math.cos(Math.PI * 2 * f * s));
@@ -284,13 +284,12 @@ async function run(m: StreakGift): Promise<boolean> {
   stage.call('sparks', { id: sid, rect: { x: 0, y: 0, w: W, h: H }, dpr: stage.dpr(), lite,
     colors: [GOLD, '#fff1b8', '#b99bff', '#ffffff'].map((x) => stage.argb(x)) });
   const spark = (x: number, y: number, n: number, power: number) => stage.call('sparksDo', { id: sid, a: 'burst', x, y, n: lite ? Math.round(n / 2) : n, power });
-  let ended = false, played: Played | null = null, moved: number | undefined;
+  let ended = false, played: Played | null = null;
   let done!: (r: boolean) => void;
   const finished = new Promise<boolean>((r) => { done = r; });
   const close = () => {
     if (ended) return;
     ended = true;
-    window.clearTimeout(moved);
     window.removeEventListener('hashchange', close);
     document.removeEventListener('keydown', onKey);
     stage.call('sparksDo', { id: sid, a: 'off', ms: 200 });
@@ -304,7 +303,7 @@ async function run(m: StreakGift): Promise<boolean> {
     if (e.n === 'pop') spark(xp, py + 0.47 * S, 44, 1);
     else if (e.n === 'crest') spark(gx, cyC, 30, 0.8);
     else if (e.n === 'joy') spark(xc, ground - 8, 18, 0.55);
-    else if (e.n === 'skipped') { window.clearTimeout(moved); me.face('laugh', 1600); }
+    else if (e.n === 'skipped') { me.face('laugh', 1600); }
     else if (e.n === 'go') close();
   };
   await Promise.all([ready(pics, 2500), still ? Promise.resolve() : me.warmMove('gift', side * D, h0, true).catch(() => {})]);
@@ -316,7 +315,7 @@ async function run(m: StreakGift): Promise<boolean> {
   me.place(rect, 0, true, false);
   me.show(0, 0, 300);
   if (still) me.face('happy', 4000);
-  else moved = window.setTimeout(() => { if (!ended) void me.move('gift', side * D, h0); }, OFF * 1000);
+  else void me.move('gift', side * D, h0);
   window.addEventListener('hashchange', close);
   document.addEventListener('keydown', onKey);
   holdPage(true);

@@ -45,8 +45,8 @@ async function run(m: Promise7): Promise<'go' | 'later' | null> {
   const kept = m.kind === 'kept', still = reduced(), lite = momentLight();
   const pics: number[] = [];
   const pic = (key: string, make: () => HTMLCanvasElement | Promise<HTMLCanvasElement | null> | null, pri = 2) => { const i = want(key, make, { pri }); pics.push(i); return i; };
-  /** The scene's clock runs this far ahead of the character's move (s): the lanterns are lowered in first. */
-  const OFF = still ? 0 : 0.5;
+  /** The scene and the character's move share one clock (the move leaves the first half second to the lanterns). */
+  const OFF = 0;
   const ms = (t: number) => Math.round((OFF + t) * 1000);
 
   // ---- where everything goes: the character on the ground, the arch of lanterns round its eyes, the words below
@@ -272,13 +272,12 @@ async function run(m: Promise7): Promise<'go' | 'later' | null> {
   stage.call('sparks', { id: sid, rect: { x: 0, y: 0, w: W, h: H }, dpr: stage.dpr(), lite,
     colors: [GOLD, '#fff1b8', '#ffb347', '#ffffff'].map((x) => stage.argb(x)) });
   const spark = (i: number, n: number, power: number) => { const p = glass(i); stage.call('sparksDo', { id: sid, a: 'burst', x: p.x, y: p.y, n: lite ? Math.round(n / 2) : n, power }); };
-  let ended = false, played: Played | null = null, moved: number | undefined, how: 'go' | 'later' = 'later';
+  let ended = false, played: Played | null = null, how: 'go' | 'later' = 'later';
   let done!: (r: 'go' | 'later') => void;
   const finished = new Promise<'go' | 'later'>((r) => { done = r; });
   const close = () => {
     if (ended) return;
     ended = true;
-    window.clearTimeout(moved);
     window.removeEventListener('hashchange', close);
     document.removeEventListener('keydown', onKey);
     stage.call('sparksDo', { id: sid, a: 'off', ms: 200 });
@@ -292,7 +291,7 @@ async function run(m: Promise7): Promise<'go' | 'later' | null> {
     const lit = /^lit(\d)$/.exec(e.n);
     if (lit) { const i = +lit[1]; spark(i, i === 6 ? 40 : 6 + 2 * i, i === 6 ? 1 : 0.35); }
     else if (e.n === 'relit') spark(0, 6, 0.25);
-    else if (e.n === 'skipped') { window.clearTimeout(moved); me.face(kept ? 'laugh' : 'happy', 1600); }
+    else if (e.n === 'skipped') { me.face(kept ? 'laugh' : 'happy', 1600); }
     else if (e.n === 'go') { how = 'go'; close(); }
     else if (e.n === 'later') close();
   };
@@ -305,7 +304,7 @@ async function run(m: Promise7): Promise<'go' | 'later' | null> {
   me.place(rect, 0, true, false);
   me.show(0, 0, 300);
   if (still) me.face(kept ? 'happy' : 'calm', 4000);
-  else moved = window.setTimeout(() => { if (!ended) void me.move(g, way); }, OFF * 1000);
+  else void me.move(g, way);
   window.addEventListener('hashchange', close);
   document.addEventListener('keydown', onKey);
   holdPage(true);

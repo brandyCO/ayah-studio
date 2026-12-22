@@ -507,14 +507,15 @@ export function gift(t: number, d: number, _R: BendyRig, _T: number, k: number, 
 export const promiseAngle = (i: number, dir: number) => (dir < 0 ? 26 + 21.3 * i : 154 - 21.3 * i);
 /** Where the eyes look to see lantern `i` (the figure's eye units: x right, y down). */
 const lanternLook = (i: number, dir: number) => { const a = (promiseAngle(Math.max(0, Math.min(6, i)), dir) * Math.PI) / 180; return [3.4 * Math.cos(a), -0.4 - 2.2 * Math.sin(a)]; };
-/** The promise kept: when each of the seven lanterns lights (s), quickening, the last at the top of its jump. */
-export const PROMISE_B = { lights: [0.46, 0.7, 0.9, 1.07, 1.21, 1.33, 1.5], jumpH: 70 };
+/** The promise kept: when each of the seven lanterns lights (s), quickening, the last at the top of its jump (the first
+ *  half second is the scene's: its lanterns are lowered in while the character looks at you). */
+export const PROMISE_B = { lights: [0.96, 1.2, 1.4, 1.57, 1.71, 1.83, 2.0], jumpH: 70 };
 
 /** The 7-day promise kept. It looks up at the garland of seven dark lanterns; they light one by one, quickening, its
  *  eyes leading each (they get there a moment before the flame), a little bounce at every one and more of a hop as it
  *  gets excited, hands coming together at its chest; it crouches before the last and jumps so the seventh lights as it
  *  hangs at the top, arms flung up; lands, and makes its own proud move looking at you. `k` the way the garland reads
- *  (1 left to right, −1 right to left). 2.7 s. Versions: 2 claps instead of clasping. */
+ *  (1 left to right, −1 right to left). 3.2 s. Versions: 2 claps instead of clasping. */
 export function promise(t: number, d: number, _R: BendyRig, _T: number, k: number, o: MoveOpts = {}): Want {
   const w = W0(), dir = k < 0 ? -1 : 1, L = PROMISE_B.lights, v = o.v ?? 0;
   const up = fallTime(PROMISE_B.jumpH), v0 = speedFor(PROMISE_B.jumpH), J = L[6] - up, down = L[6] + up;
@@ -556,10 +557,10 @@ export function promise(t: number, d: number, _R: BendyRig, _T: number, k: numbe
 }
 
 /** The ended promise's beats (s), shared with its scene. */
-export const PROMISE_END_B = { sweep: 0.35, breath: 1.4, kind: 1.85, relight: 2.75, nod: 3.15 };
+export const PROMISE_END_B = { sweep: 1.0, breath: 2.05, kind: 2.5, relight: 3.4, nod: 3.8 };
 /** The promise ended (the flame went out): calm, never sad. It looks along the garland of dark lanterns, gently; takes
  *  a breath; looks at you with its encouraging gesture (a calm tilt, an open hand); the first lantern lights again by
- *  itself (a new start), its eyes go to it and it smiles; it looks back at you and nods. `k` the garland's way. 3.8 s. */
+ *  itself (a new start), its eyes go to it and it smiles; it looks back at you and nods. `k` the garland's way. 4.4 s. */
 export function promiseEnd(t: number, d: number, _R: BendyRig, _T: number, k: number): Want {
   const w = W0(), dir = k < 0 ? -1 : 1, B = PROMISE_END_B;
   if (t < B.sweep) { w.face = ''; w.look = [0, 0]; return w; }
@@ -603,4 +604,4 @@ export function promiseEnd(t: number, d: number, _R: BendyRig, _T: number, k: nu
 
 /** The big moves by name, as Cmd.g (bendyStage.ts). */
 export const MOVES: Record<string, Move> = { leap5, leap10, power, gift, promise, promiseEnd };
-export const MOVE_MS: Record<string, number> = { leap5: 1520, leap10: 1660, power: 6200, gift: 4400, promise: 2700, promiseEnd: 3800 };
+export const MOVE_MS: Record<string, number> = { leap5: 1520, leap10: 1660, power: 6200, gift: 4400, promise: 3200, promiseEnd: 4400 };
