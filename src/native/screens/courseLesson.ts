@@ -92,9 +92,19 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
   if (prep === 'back') { tell(); back(); return () => {}; }
   if (prep === 'empty') { empty = true; void paint(); return () => { stopped = true; goneTree(me); }; }
   void loadMeta().then((m) => { meta = m; });
-  let cheersSeen = 0, counting = false, filling = false;
+  let cheersSeen = 0, counting = false, filling = false, rowWarm = false;
   run = new LessonRun(prep, () => {
-    if (run!.cheers !== cheersSeen) cheersSeen = run!.cheers;
+    if (run!.cheers !== cheersSeen) {
+      cheersSeen = run!.cheers;
+      // Five and ten in a row: the character's leap over the lesson (rowScene.ts; nothing with Reduce Motion)
+      const n = run!.cheer;
+      if (n === 5 || n === 10) void import('../moments/rowScene').then((m) => m.playInARow(n)).catch(() => {});
+    }
+    // the next leap made ready while the run builds up to it (its pictures and the character's turn), dropped if it breaks
+    const cb = run!.combo;
+    if (cb === 3 || cb === 8) void import('../moments/rowScene').then((m) => m.warmInARow(cb === 3 ? 5 : 10)).catch(() => {});
+    else if (cb === 0 && rowWarm) void import('../moments/rowScene').then((m) => m.dropInARow()).catch(() => {});
+    rowWarm = cb >= 3 && cb < 10;
     // Lesson complete: the tiles' numbers count up (a few repaints of the small end screen)
     if (run!.end && !counting) {
       counting = true; endF = 0;
@@ -136,6 +146,7 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
     stopBlow();
     stopLessonAudio();
     spotClose();
+    if (rowWarm) void import('../moments/rowScene').then((m) => m.dropInARow()).catch(() => {});
     goneTree(me);
   };
 }

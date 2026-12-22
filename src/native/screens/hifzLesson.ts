@@ -135,7 +135,7 @@ const wordBox = (w: string, st: string, L: Look, tap: string, z = 30): N => {
 };
 
 export function mountLessonKit(root: HTMLElement, m: LessonModel): LessonKit {
-  let said = -1, cheered = -1;
+  let said = -1, cheered = -1, rowAt = -1;
   let pv: PageView | null = null, pvKey = '', opening = false, noPv = !pageViewAvailable(), covered = 0, gone = false;
   let rect: { x: number; y: number; w: number; h: number } | null = null;
   let meta: Awaited<ReturnType<typeof loadMeta>> | null = null;
@@ -348,6 +348,13 @@ export function mountLessonKit(root: HTMLElement, m: LessonModel): LessonKit {
           card.k === 'trans' && !d.ok ? tx(card.opts[card.right], fT.z!, fT.c ?? ink, { rtl: c.tr.dir === 'rtl' }) : null,
           ans ? row({ gap: 6, wrap: true, al: 'c' }, tx(lt('learn.answerIs'), fT.z!, fT.c ?? ink), tx(ans, ansT.z || 26, fT.c ?? ink, { f: 'q', wt: 400, lh: Math.round((ansT.z || 26) * 1.7), rtl: true }), mean ? tx(`“${mean}”`, fT.z!, fT.c ?? ink) : null) : null),
         colN({ w: cMin }, prim(S, lt('learn.continue'), tp.on(() => d.next()), cB.bg, mix('#ff000000', cB.bg ?? ink, 0.25)))));
+      if (rowAt !== d.n) {
+        rowAt = d.n;
+        // Five and ten in a row: the character's leap over the lesson (rowScene.ts), made ready from three and eight
+        if (d.ok && (d.streak === 5 || d.streak === 10)) { const n = d.streak; void import('../moments/rowScene').then((r) => r.playInARow(n)).catch(() => {}); }
+        else if (d.ok && (d.streak === 3 || d.streak === 8)) { const n = d.streak === 3 ? 5 : 10; void import('../moments/rowScene').then((r) => r.warmInARow(n)).catch(() => {}); }
+        else if (!d.ok) void import('../moments/rowScene').then((r) => r.dropInARow()).catch(() => {});
+      }
       if (m.figure && cheered !== d.n) {
         cheered = d.n;
         setTimeout(() => {

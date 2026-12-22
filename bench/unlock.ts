@@ -114,4 +114,14 @@ if (q.get('prof')) {
   void import('../src/ui/weekGifts').then((m) => m.openWeekGifts());
 } else if (q.get('fs')) void import('../src/ui/firstScreen').then((m) => q.get('fs') === 'wb' ? m.welcomeBack() : m.openFirstScreen(() => {}));
 else if (q.get('co')) void import('../src/ui/coming').then((m) => m.openComing(m.steps()[1]));
+else if (q.get('row')) {
+  // Five / ten in a row (rowScene.ts): got ready at once, played after `wait` ms (or by __row()).
+  const n = (+q.get('row')! === 10 ? 10 : 5) as 5 | 10;
+  void import('../src/native/moments/rowScene').then((m) => {
+    m.warmInARow(n);
+    const go = () => m.playInARow(n);
+    (window as unknown as { __row: typeof go }).__row = go;
+    if (!q.get('hold')) setTimeout(go, +(q.get('wait') ?? 1500));
+  });
+}
 else playUnlock((q.get('k') ?? 'shop') as Reveal, () => {}, () => {});

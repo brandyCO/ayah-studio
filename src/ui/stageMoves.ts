@@ -23,7 +23,7 @@ function hands(w: Want, h: number[][], open: boolean, arm = 2.4) {
 }
 /** The end of a leap: the landing squash, a small bounce, then a cheer with both arms up, swaying a little. */
 function landing(w: Want, t: number, land: number, d: number, big: boolean) {
-  const sqT = big ? 0.64 : 0.7, hold = big ? 0.1 : 0.085, bounce = big ? 20 : 13, cheer = land + (big ? 0.34 : 0.3);
+  const sqT = big ? 0.64 : 0.7, hold = big ? 0.09 : 0.075, bounce = big ? 20 : 13, cheer = land + (big ? 0.27 : 0.24);
   if (t < land + hold) {
     w.sq = sqT; w.bulge = big ? 0.24 : 0.19; w.snap = 2.8; hands(w, LOW, true, 2.6); w.face = 'laugh';
     w.dip = 3; return;
@@ -33,19 +33,20 @@ function landing(w: Want, t: number, land: number, d: number, big: boolean) {
     w.ty = bounce * Math.sin(Math.PI * q); w.sq = 1.07 - 0.07 * q; w.snap = 1.8; w.wob = 0.6;
     hands(w, V_UP, true, 2.2); w.face = 'laugh'; return;
   }
-  const c = t - cheer, s = Math.sin(c * Math.PI * 2 / 0.9);
-  w.sq = 1 + 0.025 * s; w.bulge = 0.02 * Math.max(0, -s); w.bend = 3.5 * Math.sin(c * Math.PI * 2 / 1.1); w.tilt = -2.5 * Math.sin(c * Math.PI * 2 / 1.1);
+  const c = t - cheer, s = Math.sin(c * Math.PI * 2 / 0.6);
+  w.sq = 1 + 0.03 * s; w.bulge = 0.025 * Math.max(0, -s); w.bend = 4 * Math.sin(c * Math.PI * 2 / 0.8); w.tilt = -3 * Math.sin(c * Math.PI * 2 / 0.8);
   // The arms wave a little up there (not held still like a sign).
-  const g = 0.06 * Math.sin(c * Math.PI * 2 / 0.55);
+  const g = 0.07 * Math.sin(c * Math.PI * 2 / 0.4);
   hands(w, [[V_UP[0][0] - g, V_UP[0][1] + g], [V_UP[1][0] + g, V_UP[1][1] + g]], true, 1.6);
   w.face = 'laugh';
   void d;
 }
 
 /** Five in a row: shoots up from below the screen (`k` units below its ground, 440 if not given), arms flung up; turns
- *  round once at the top with the arms tucked in; falls with the arms out, lands with a squash, bounces and cheers. 2.0 s. */
+ *  round once at the top with the arms tucked in; falls with the arms out, lands with a squash, bounces and cheers.
+ *  1.45 s (a celebration is never longer than 1.5 s: docs/style.md). */
 export function leap5(t: number, d: number, _R: BendyRig, _T: number, k: number): Want {
-  const w = W0(), D = k > 1 ? k : 440, top = 150, rise = 0.4, spinEnd = 0.8, land = 1.06;
+  const w = W0(), D = k > 1 ? k : 440, top = 150, rise = 0.3, spinEnd = 0.62, land = 0.8;
   if (t < rise) {
     const p = t / rise;
     w.ty = -D + (D + top) * outQ(p);
@@ -62,14 +63,14 @@ export function leap5(t: number, d: number, _R: BendyRig, _T: number, k: number)
 }
 
 /** Ten in a row, bigger: shoots up higher, a somersault with the body tucked, then a turn round on the way down with the
- *  arms flung out, a harder landing, a higher bounce and the cheer. 2.6 s. */
+ *  arms flung out, a harder landing, a higher bounce and the cheer. 1.5 s. */
 export function leap10(t: number, d: number, _R: BendyRig, _T: number, k: number): Want {
-  const w = W0(), D = k > 1 ? k : 470, top = 215, rise = 0.44, flipEnd = 0.92, land = 1.34;
+  const w = W0(), D = k > 1 ? k : 470, top = 215, rise = 0.3, flipEnd = 0.62, land = 0.88;
   if (t < rise) {
     const p = t / rise;
     w.ty = -D + (D + top) * outQ(p);
     w.sq = 1.3 - 0.42 * smooth(p / 0.85); w.bulge = 0.2 * smooth((p - 0.7) / 0.3); w.snap = 1.9;
-    hands(w, p < 0.7 ? V_UP : KNEES, p < 0.7, 2.8); w.face = 'wow';
+    hands(w, p < 0.7 ? V_UP : KNEES, p < 0.7, 3); w.face = 'wow';
   } else if (t < flipEnd) {
     // Tucked tight (a ball), turned once head over heels.
     const q = (t - rise) / (flipEnd - rise);
@@ -86,4 +87,4 @@ export function leap10(t: number, d: number, _R: BendyRig, _T: number, k: number
 
 /** The big moves by name, as Cmd.g (bendyStage.ts). */
 export const MOVES: Record<string, (t: number, d: number, R: BendyRig, T: number, k: number) => Want> = { leap5, leap10 };
-export const MOVE_MS: Record<string, number> = { leap5: 2000, leap10: 2600 };
+export const MOVE_MS: Record<string, number> = { leap5: 1450, leap10: 1500 };
