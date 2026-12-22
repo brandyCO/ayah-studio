@@ -7,6 +7,7 @@ import { drawn, iconArt, iconBtn, img, surface, tx, type Look, type Taps } from 
 import { courseMap, hadithUnit, type Unit } from '../../data/courses';
 import { CARD_COURSE, TOTAL, cardStates, cardsSeen, keyLine, type CardState } from '../../data/hadithCards';
 import { ct } from '../../i18n/course';
+import { hasMethod, methodOf } from '../../data/hadithMethod';
 import { lang } from '../../i18n';
 import { lt } from '../../i18n/learn';
 import { cardScene, TIER_RIM } from '../../ui/hadithCardArt';
@@ -70,7 +71,7 @@ export async function mount(root: HTMLElement): Promise<() => void> {
       if (!back) {
         const k = await drawn(`hcard:${s.no}:${W}`, () => sceneEl(s.no, W), W, ph);
         return colN({ al: 'c', gap: 10, p: [6, 0, 10, 0] },
-          colN({ w: W, r: 20, bg: '#fffffaf2', bd: [4, argb(rim)], edge: [4, argb(rim2)], tap: turn, label: ct('c.cardFlip') },
+          colN({ w: W, r: 20, bg: '#fffffaf2', bd: [4, argb(rim)], edge: [4, argb(rim2)], tap: turn, label: ct('c.cardFlip'), ...(s.glow ? { sh: [0, Math.round(8 + 16 * s.glow), `#${Math.round(0x55 + 0x60 * s.glow).toString(16)}ffc800`] as [number, number, string] } : {}) },
             img(k, W - 8, ph - 8, { r: 16 }),
             colN({ p: [12, 14, 14, 14], gap: 8 }, tx(title, 22, '#ff2b2140', { wt: 900 }),
               row({}, tx(units[0]?.t ?? '', 12, '#ff8a7f9f', { wt: 800, grow: 1, ln: 1 }), tx(s.faded ? ct('c.cardFaded') : ct(TIER[s.tier]), 12, '#ff8a7f9f', { wt: 800 })))),
@@ -86,7 +87,12 @@ export async function mount(root: HTMLElement): Promise<() => void> {
           colN({ gap: 3, p: [10, 0, 0, 0] },
             hd ? tx(`${hd.s} · ${hd.g ?? ct('c.cardSahih')}`, 12, '#ffffffff', { wt: 800 }) : null,
             tx(ct('c.cardFrom', { n: s.no }), 12, '#ffb9b3d8', { wt: 700 }),
-            row({}, tx(ct('c.cardEarned', { d: dateOf(s.at!) }), 12, '#fff0c27a', { wt: 800, grow: 1 }), tx(ct(TIER[s.tier]), 12, '#fff0c27a', { wt: 800 })))),
+            row({}, tx(ct('c.cardEarned', { d: dateOf(s.at!) }), 12, '#fff0c27a', { wt: 800, grow: 1 }), tx(ct(TIER[s.tier]), 12, '#fff0c27a', { wt: 800 }))),
+          // the hadith's map, as drawn in its Meaning lesson; and "Lived" once "I did it" was said
+          ...(() => { const mm = hasMethod(s.no) ? methodOf(s.no, lang()) : null; return mm ? [colN({ gap: 4, p: [10, 0, 0, 0] },
+            tx(mm.m.map.title, 13, '#fff0c27a', { wt: 900, ta: 'c' }),
+            ...mm.m.map.parts.flatMap((w, n) => [n ? tx('↓', 12, '#ffffc800', { wt: 900, ta: 'c' }) : null, row({ p: [6, 10, 6, 10], r: 10, bd: [1, '#88ffc800'], jc: 'c' }, tx(w, 13, '#ffe9e4ff', { wt: 700, ta: 'c' }))]))] : []; })(),
+          s.lived ? row({ fit: true, self: 'c', p: [4, 12, 4, 12], r: 99, bg: '#3358cc02' }, tx(ct('c.mlived'), 13, '#ffb8f28c', { wt: 900 })) : null),
         tx(ct('c.cardFlip'), 13, L.muted, { wt: 700, ta: 'c' }));
     });
     return sh;

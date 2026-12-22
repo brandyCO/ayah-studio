@@ -33,7 +33,7 @@ function langSwitch(ar: boolean, set: (ar: boolean) => void, taps: TapMaker, th:
     txt(lab, { z: 11, wt: 900, f: 'ui', c: on ? GREEN_E : th.muted, ta: 'c' }));
   return row({ jc: 'e', gap: 6 }, pill('AR', ar, true), pill(uiCode(), !ar, false));
 }
-export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: { coach?: string; cast?: string; /** a living scene's node (courseLesson.ts makes it: the phone plays its parts) */ scene?: (id: string) => N; folds?: { n: number }; inQuote?: boolean; open?: Set<string>; toggle?: (k: string) => void; at?: string; guide?: string; word?: (k: string, w: string) => void; tip?: string | null; count?: { k: number; tap: () => void } } = {}): N[] {
+export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: { coach?: string | N; cast?: string | N; /** a living scene's node (courseLesson.ts makes it: the phone plays its parts) */ scene?: (id: string) => N; folds?: { n: number }; inQuote?: boolean; open?: Set<string>; toggle?: (k: string) => void; at?: string; guide?: string; word?: (k: string, w: string) => void; tip?: string | null; count?: { k: number; tap: () => void }; /** a step-by-step chat: the last line shown */ shown?: number } = {}): N[] {
   const folds = o.folds ?? { n: 0 };
   const GB = [`screen learn lp cp cp-guide-screen ${o.guide ?? ''}`.trim(), 'cp-guidebook'];
   return vs.map((v, i): N => {
@@ -63,10 +63,12 @@ export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: 
       case 'scene': return o.scene?.(v.id) ?? colN({ h: 1 });
       case 'cast': {
         const b = cssBox('p:cl-bubble', [...CL, 'div:cl-coach']), k = cssText('p:cl-bubble', [...CL, 'div:cl-coach']);
-        return row({ gap: 10, al: 'e', k: `cast${v.id}` },
-          colN({ grow: 1, gap: 4 }, tx(v.name.toUpperCase(), 13, '#ffce82ff', { wt: 900, ls: 1 }),
-            colN({ p: [12, 14, 12, 14], r: 16, bd: [2, th.line], bg: th.card, ...b }, txt(v.s, { z: 17, wt: 800, f: 'ui', lh: 23, ...k, c: k.c ?? th.text }))),
-          o.cast ? artN(o.cast, 64, 72, { k: 'castart' }) : null);
+        // Marwan 22 Dec: big, like Duolingo: the character ~30 % of the width on a soft shadow, its bubble beside it
+        // with a tail pointing at it, normal weight
+        return row({ gap: 8, al: 'e', k: `cast${v.id}` },
+          colN({ grow: 1, gap: 4, p: [0, 0, 18, 0] }, tx(v.name.toUpperCase(), 13, '#ffce82ff', { wt: 900, ls: 1 }),
+            colN({ p: [12, 14, 12, 14], r: [18, 18, 4, 18], bd: [2, th.line], bg: th.card, ...b }, txt(v.s, { z: 17, wt: 600, f: 'ui', lh: 24, ...k, c: k.c ?? th.text }))),
+          figN(o.cast, 'castart'));
       }
       case 'ar': {
         const k = cssText(`span:cc-ar${v.size ? ` cc-ar-${v.size}` : ' cc-ar-block'}`, CL), q = !!v.quran || (!hadith && v.size !== 'huge');
@@ -145,14 +147,20 @@ export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: 
         const GOLD = '#ffe6b422', GOLD_T = '#ffb8860b', kids: N[] = [];
         if (v.head) kids.push(row({ jc: 'c' }, colN({ p: [4, 12, 4, 12], r: 99, bg: alpha8(th.text, 0.07), fit: true }, tx(v.head, 13, th.muted, { ta: 'c' }))));
         let last = -1;
+        // met one line at a time (rule 8): the line just shown, the two before it faint for context, nothing after it
+        const upto = v.step && o.shown !== undefined ? o.shown : v.rows.length - 1, from = v.step && o.shown !== undefined ? Math.max(0, upto - 2) : 0;
         v.rows.forEach(([w, t], li) => {
+          if (li > upto || li < from) return;
+          const old = v.step && li < upto && o.shown !== undefined;
           if (w === 3) { kids.push(row({ jc: 'c', p: [2, 16, 2, 16], k: `n${li}` }, tx(t, 13, th.muted, { ta: 'c' }))); last = -1; return; }
           const end = v.ar ? w === 1 : w === 0, mid = w === 2, gapB = !t;
-          if (w !== last && w < 2) kids.push(row({ jc: end ? 'e' : 's', p: [6, 6, 0, 6] }, tx(ct(w === 0 ? 'c.prophet' : 'c.asker'), 12, w === 0 ? GOLD_T : th.muted, { wt: 800 })));
-          last = w;
           const key = li === v.key && !gapB;
-          if (key) kids.push(row({ jc: mid ? 'c' : end ? 'e' : 's', p: [2, 6, 0, 6], k: `kk${li}` }, row({ anim: 'star', p: [3, 10, 3, 10], r: 99, bg: '#ffffc800', fit: true }, tx(`★ ${ct('c.keyLine')}`, 12, '#ff6b4400', { wt: 900 }))));
-          kids.push(row({ jc: mid ? 'c' : end ? 'e' : 's', p: mid ? [0, 28, 0, 28] : end ? [0, 0, 0, 48] : [0, 48, 0, 0], k: `b${li}` }, colN({ p: [10, 14, 10, 14], r: 18, fit: true,
+          // the speaker's name and the key line's tag share one row, side by side (gate: the tag covered "The Prophet ﷺ")
+          const tag = key ? row({ p: [3, 10, 3, 10], r: 99, bg: '#ffffc800', fit: true, k: `kk${li}` }, tx(`★ ${ct('c.keyLine')}`, 12, '#ff6b4400', { wt: 900 })) : null;
+          const name = w !== last && w < 2 ? tx(ct(w === 0 ? 'c.prophet' : 'c.asker'), 12, w === 0 ? GOLD_T : th.muted, { wt: 800 }) : null;
+          if (name || tag) kids.push(row({ jc: mid ? 'c' : end ? 'e' : 's', p: [6, 6, 0, 6], gap: 8, rtl: end ? true : undefined }, name, tag));
+          last = w;
+          kids.push(row({ jc: mid ? 'c' : end ? 'e' : 's', p: mid ? [0, 28, 0, 28] : end ? [0, 0, 0, 48] : [0, 48, 0, 0], k: `b${li}${old ? 'o' : ''}`, op: old ? 0.45 : undefined, anim: v.step && li === upto && o.shown !== undefined && li > 0 ? 'up' : undefined }, colN({ p: [10, 14, 10, 14], r: 18, fit: true,
             tap: v.say && t ? taps.on(() => { void v.say!(t); }) : undefined, label: v.say && t ? t : undefined,
             bd: [key ? 3 : 2, gapB ? BLUE : key ? '#ffffc800' : w === 0 ? alpha8(GOLD, 0.55) : th.line], bg: w === 0 ? alpha8(GOLD, 0.13) : th.card },
             gapB ? tx('…', 20, BLUE_E, { wt: 900, ta: 'c' }) : v.ar ? arText(t, false, 19, th.text, { lh: 34 }) : tx(t, 16, th.text))));
@@ -160,6 +168,13 @@ export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: 
         return colN({ gap: 6, p: [4, 0, 4, 0] }, ...kids);
       }
       case 'h3': return colN({ p: [20, 0, 8, 0] }, cx(v.s.toUpperCase(), 'h3:gb-h', GB, th.muted));
+      case 'flow': // the hadith method (course.css .cc-flow): numbered steps, or the map's boxes joined by arrows
+        return colN({ gap: 8, k: `flow${key}` }, v.title ? txt(v.title, { z: 18, wt: 900, f: 'ui', c: th.text, ta: 'c' }) : null,
+          // the map draws itself (the Prophet ﷺ drew to explain, Bukhari 6417): one box a second, each popping in as it comes
+          ...v.items.slice(0, v.drawn ?? v.items.length).flatMap((w, n) => [n && v.arrows ? txt('↓', { z: 20, wt: 900, f: 'ui', c: '#ffffc800', ta: 'c' }) : null,
+            row({ gap: 12, al: 'c', jc: v.arrows ? 'c' : undefined, p: [12, 14, 12, 14], r: 16, bg: th.card, bd: [2, v.arrows ? '#ffffc800' : BLUE], k: `fl${n}`, anim: v.drawn !== undefined ? 'pop' : undefined },
+              v.arrows ? null : row({ w: 30, h: 30, r: 15, bg: BLUE, jc: 'c', al: 'c' }, txt(String(n + 1), { z: 15, wt: 900, f: 'ui', c: WHITE, ta: 'c' })),
+              { ...txt(w, { z: 17, wt: 700, f: 'ui', c: th.text, ta: v.arrows ? 'c' : 's', lh: 23 }), grow: 1 })]));
       case 'list': return colN({ gap: 8, p: [6, 0, 6, 0] }, ...v.items.map((w) => row({ al: 's', gap: 0 }, colN({ w: 20, al: 'c' }, tx('•', 16, th.text)), tx(w, 16, th.text, { grow: 1 }))));
       case 'words': return row({ wrap: true, jc: 'c', gap: 10, rtl: true },
         ...v.items.map(([w, m, sm]) => colN({ al: 'c', gap: 2, w: 150, ...cssBox('gb-word', [...GB, 'gb-words']) },
@@ -182,11 +197,16 @@ export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: 
 }
 
 /** The character beside its speech bubble (course.css .cl-coach): `art` from `coachArt()`. */
-export function coachN(text: string, art: string, th: Ink, z = 19, hop?: string): N {
+export function coachN(text: string, art: string | N, th: Ink, z = 19, hop?: string): N {
   const b = cssBox('p:cl-bubble', [...CL, 'div:cl-coach']), k = cssText('p:cl-bubble', [...CL, 'div:cl-coach']);
-  return row({ gap: 10, al: 'e' },
-    art ? artN(art, 64, 72, hop ? { k: hop, anim: 'tryon' } : { k: 'coach' }) : null,
-    colN({ grow: 1, p: [12, 14, 12, 14], r: 16, bd: [2, th.line], bg: th.card, ...b }, txt(text, { z, wt: 900, f: 'ui', lh: Math.round(z * 1.35), ...k, c: k.c ?? th.text })));
+  return row({ gap: 8, al: 'e' },
+    typeof art === 'string' ? (art ? artN(art, 64, 72, hop ? { k: hop, anim: 'tryon' } : { k: 'coach' }) : null) : art,
+    colN({ grow: 1, p: [0, 0, typeof art === 'string' ? 0 : 18, 0] },
+      colN({ p: [12, 14, 12, 14], r: typeof art === 'string' ? 16 : [18, 18, 18, 4], bd: [2, th.line], bg: th.card, ...b }, txt(text, { z: Math.min(z, 18), wt: 600, f: 'ui', lh: Math.round(Math.min(z, 18) * 1.35), ...k, c: k.c ?? th.text }))));
+}
+/** A character for a bubble: a still picture (older callers) or a living one's node (courseLesson.ts `whoN`). */
+function figN(a: string | N | undefined, k: string): N | null {
+  return !a ? null : typeof a === 'string' ? artN(a, 64, 72, { k }) : a;
 }
 /** The Learn lamp (ui/learnLamps.ts lampArt) with its colours written in (learn.css): lit, or cold glass. 24 × 30 box. */
 /** Whether the night look shows (a blown-out lantern is drawn darker then). */

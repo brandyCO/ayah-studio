@@ -3,10 +3,11 @@
 // here too, so both call the same logic.
 import { isPerfect } from '../data/courseOpts';
 import { dueOf, dueUnits } from '../data/courseSpaced';
-import { COINS, ROUNDS, UNIT_ROUNDS, QURAN_COURSES, addRound, courseMap, currentCourse, isTopic, keepLevel, roundsDone, topicNow, topics, unitsDone, type CourseId, type CourseMap, type Topic, type Unit } from '../data/courses';
+import { COINS, ROUNDS, UNIT_ROUNDS, QURAN_COURSES, FOCUS, addRound, courseMap, currentCourse, isTopic, keepLevel, roundsDone, topicNow, topics, unitsDone, type CourseId, type CourseMap, type Topic, type Unit } from '../data/courses';
+import { isLived, numbersOf } from '../data/hadithCards';
 import { claimGoal } from '../data/journey';
 import { ct, type CourseKey } from '../i18n/course';
-import { unitTitle } from './courseRun';
+import { unitKicker, unitTitle } from './courseRun';
 import { haptic, toast } from './dom';
 
 export const SWAY = [0, 46, 70, 46, 0, -46, -70, -46];
@@ -27,6 +28,7 @@ export const G = {
   list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
   crown: '<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z" fill="currentColor"/>',
   bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="currentColor"/>',
+  leaf: '<path d="M5 19c0-8 5-13 15-14-1 10-6 15-14 15M5 19l8-8" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
   down: '<path d="M12 4v11m-5-5 5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
 };
 const ICON: Record<string, string> = {
@@ -72,7 +74,7 @@ export type Item =
   | { k: 'unit'; u: Unit; lv: number; title: string; kicker: string; sub: string; pct: number; hue: string; steps: Step[];
     /** its review passed (a crown), played Legendary (a gold frame), items of it due back today (a "review me" mark),
      *  its flat place on the course, and a thing from its hadiths for its landmark (course data `sc`, when given) */
-    mastered: boolean; legend: boolean; due: number; flat: number; scene?: string }
+    mastered: boolean; legend: boolean; due: number; flat: number; scene?: string; /** "I did it" said for its hadith (knowledge with action): a leaf on its divider, no points */ lived?: boolean }
   /** a level's Checkpoint: its name and how many of its units are passed (the section card above it fills with them) */
   | { k: 'gate'; lv: number; steps: Step[]; name: string; got: number; of: number };
 export interface PathModel { items: Item[]; next: { what: string; act: Act } | null }
@@ -110,9 +112,9 @@ export function pathModel(c: CourseId, map: CourseMap, earlier: number): PathMod
     steps.push({ k: 'review', state: rState, rounds: 0, lead: isCur && rState === 'current', ...at(i++), label: rState === 'done' ? ct('c.legend') : ct('c.review'),
       cap: legend ? ct('c.legend') : ct('c.review'), glyph: legend ? G.crown : G.trophy, legend,
       act: rState === 'locked' ? { t: 'locked' } : rState === 'done' ? { t: 'legend', u } : { t: 'go', u, n: UNIT_ROUNDS } });
-    return { k: 'unit', u, lv, title, kicker: `${ct('c.level', { n: lv + 1 })} · ${ct('c.unit', { n: k + 1 })}`,
+    return { k: 'unit', u, lv, title, kicker: unitKicker(u, lv, k, total),
       sub: `${unitGoal(c, u)} · ${ct('c.lesson', { a: Math.min(done, UNIT_ROUNDS), b: UNIT_ROUNDS })}`, pct: Math.min(1, done / (UNIT_ROUNDS + 1)), hue: HUES[hue++ % HUES.length], steps,
-      mastered: done > UNIT_ROUNDS, legend, due: locked ? 0 : dueOf(c, u.id).length, flat, scene: (u as Unit & { sc?: string }).sc };
+      mastered: done > UNIT_ROUNDS, legend, due: locked ? 0 : dueOf(c, u.id).length, flat, scene: (u as Unit & { sc?: string }).sc, lived: c === 'arbain' && numbersOf(u).some(isLived) };
   };
   const gate = (lv: number): Item => {
     const done = roundsDone(c, `cp${lv}`) > 0;
@@ -125,6 +127,8 @@ export function pathModel(c: CourseId, map: CourseMap, earlier: number): PathMod
   };
   const items: Item[] = [];
   let flat = 0;
+  // hadiths in the course (An-Nawawi's Forty: the last unit's first number + its count)
+  const lastU = map.levels.at(-1)?.units.at(-1), total = lastU?.p ? lastU.p + (lastU.ids?.length ?? 1) - 1 : 0;
   const from = Math.max(0, pos.flat - earlier), to = pos.flat + 3;
   if (from > 0) items.push({ k: 'earlier' });
   map.levels.forEach((level, lv) => {
@@ -247,7 +251,7 @@ export async function courseGroups(): Promise<CourseGroup[]> {
   const list: Topic[] = await topics().catch(() => []);
   const row = (c: CourseId): CourseRow => ({ id: c, name: courseName(c), sub: courseSub(c), done: c !== 'memorise' && unitsDone(c) ? ct('c.unitsDone', { n: unitsDone(c) }) : '', hue: hueOf(c), icon: courseIcon(c) });
   return [
-    { title: '', rows: QURAN_COURSES.map(row) },
+    { title: '', rows: FOCUS ? [] : QURAN_COURSES.map(row) },
     { title: ct('c.hadith'), rows: list.filter((x) => x.fam === 'hadith').map((x) => row(x.id)) },
     { title: ct('c.deen'), rows: list.filter((x) => x.fam === 'deen').map((x) => row(x.id)) },
   ].filter((g) => g.rows.length);

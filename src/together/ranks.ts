@@ -106,7 +106,7 @@ export async function report(now = false): Promise<void> {
       const v = islamicTotals(k, totals) as ReturnType<typeof totals>;
       // Boost hours: the base XP of what was done inside one (minutes listened like the score, 2 a whole minute).
       const boost = v.bo + Math.floor(v.bl / 60) * 2;
-      const sig = `${account()!.id}:${v.pages}:${v.listen}:${v.surahs}:${v.reels}:${v.lessons}:${v.flawless}:${v.adhkar}:${v.dhikr}:${boost}`;
+      const sig = `${account()!.id}:${v.pages}:${v.listen}:${v.surahs}:${v.reels}:${v.lessons}:${v.flawless}:${(v as { combo?: number }).combo ?? 0}:${v.adhkar}:${v.dhikr}:${boost}`;
       if (sent[k] === sig || (k !== today && !v.pages && !v.listen && !v.surahs && !v.reels && !v.lessons && !v.adhkar && !v.dhikr)) continue;
       // Only the minutes listened moved: sent at most once a minute (the player adds them every 15 s), unless the
       // app is being left. Pages, lessons and the rest still go within seconds (round 3: ~4× fewer writes).
@@ -121,6 +121,9 @@ export async function report(now = false): Promise<void> {
       if (v.flawless) await rpc('rank_flawless', { d: k, n: v.flawless }).catch(() => undefined);
       // Boost hours: that much again (rank_boost; none on a day already doubled; an older server is skipped).
       if (boost) await rpc('rank_boost', { d: k, n: boost }).catch(() => undefined);
+      // Combo bonus: up to 5 XP a lesson for answers in a row (rank_combo; skipped on an older server).
+      const cb = (v as { combo?: number }).combo ?? 0;
+      if (cb) await rpc('rank_combo', { d: k, n: cb }).catch(() => undefined);
       sent[k] = sig;
       ownPulse = null; // my own part of the league fingerprint has changed: ask again
       ownSocial = null;

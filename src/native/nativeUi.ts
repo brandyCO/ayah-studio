@@ -42,7 +42,7 @@ export interface N {
    *  chest). Once per key `k` (the first time it is drawn, after `ad` seconds): `in` springs into view from half its size,
    *  `out` swells a little and fades away (gone afterwards), `tip` / `tipu` a card springing out of its tail at the top /
    *  bottom (Duolingo's lesson popover). */
-  anim?: 'bob' | 'pulse' | 'fill' | 'pop' | 'tryon' | 'star' | 'drop' | 'up' | 'shake' | 'fling' | 'sheen' | 'in' | 'out' | 'tip' | 'tipu' | 'wiggle' | 'wash' | 'slide' | 'fade' | 'up_in' | 'up_out' | 'dn_in' | 'dn_out';
+  anim?: 'bob' | 'pulse' | 'fill' | 'pop' | 'tryon' | 'star' | 'drop' | 'up' | 'shake' | 'fling' | 'sheen' | 'xf' | 'in' | 'out' | 'tip' | 'tipu' | 'wiggle' | 'wash' | 'slide' | 'fade' | 'up_in' | 'up_out' | 'dn_in' | 'dn_out';
   /** seconds before a once-per-key `anim` (or a `ring`'s sweep) starts */
   ad?: number;
   /** A progress ring drawn in the box (an ellipse inset by half the stroke, starting at the top, clockwise; mirrored right

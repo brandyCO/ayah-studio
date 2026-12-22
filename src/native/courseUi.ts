@@ -5,6 +5,7 @@
 // (no `ln` on it), the Quran in KFGQPC Uthmanic Hafs (`f: 'q'`). Rule 7: nothing on the Arabic shakes.
 import { Ui, gap, grow, row, colN, txt, uiFont, uiOn, artN, placeFields, type FieldSpec, type N, type Surface } from './nativeUi';
 import { dpr } from './stage';
+import { stageActor, type StageActor } from './stageActor';
 import { dir } from '../i18n';
 import '../i18n/late'; // the English strings outside the first page
 import { alpha, type Look } from './screens/base';
@@ -33,7 +34,42 @@ export class Taps {
   /** A text field's edits (`fields` of the tree). */
   field?: (fid: string, value: string, submit: boolean) => void;
   on(fn: () => void): string { const id = `t${this.n++}`; this.fns.set(id, fn); return id; }
+  /** Living characters (the Stage's, base.ts `Taps.actor`): a box the phone lays out, the character standing in it. */
+  readonly actors = new Map<string, string>();
+  /** the ones in the fixed top (not moved with the card's scroll) */
+  readonly fixed = new Set<string>();
+  actor(id: string, code: string, w: number, h: number, o: Partial<N> = {}, fixed = false): N { this.actors.set(id, code); if (fixed) this.fixed.add(id); return { t: 'a', code, w, h, id, k: `${id}:${code}`, ...o } as N; }
 }
+
+// ---------- living characters (Marwan 22 Dec: big, alive, like Duolingo's) ----------
+const actors = new Map<string, StageActor & { code?: string }>();
+let actorSig = '';
+function placeActors(laid: Record<string, [number, number, number, number]>, taps: Taps) {
+  const sig = JSON.stringify([laid, [...taps.actors]]);
+  if (sig === actorSig) return;
+  actorSig = sig;
+  for (const [id, a] of actors) if (!taps.actors.has(id) || !laid[id]) { a.hide(); actors.delete(id); }
+  const tb = laid.lhead;
+  for (const [id, code] of taps.actors) {
+    const at = laid[id];
+    if (!at) continue;
+    let a = actors.get(id);
+    const had = !!a && a.code === code;
+    if (!a || a.code !== code) {
+      a?.hide();
+      a = stageActor('nui-course', code, at[2]) ?? undefined;
+      if (!a) continue;
+      a.code = code;
+      actors.set(id, a);
+    }
+    if (taps.fixed.has(id)) a.pin(false, null); else a.pin(true, tb ? { x: 0, y: tb[1] + tb[3], w: innerWidth, h: Math.max(0, innerHeight - tb[1] - tb[3]) } : null);
+    a.place({ x: at[0], y: at[1], w: at[2], h: at[3] }, had ? 180 : 0, taps.fixed.has(id));
+  }
+}
+/** The character standing in `taps.actor(id)`'s place, to play its feelings. */
+export const courseActor = (id: string): StageActor | undefined => actors.get(id);
+/** Every character off the stage (a moment over the lesson, the lesson gone). */
+export function hideCourseActors() { actors.forEach((a) => a.hide()); actors.clear(); actorSig = ''; }
 let current: Taps | null = null;
 let listening = false;
 function listen() {
@@ -97,6 +133,7 @@ export async function showTree(t: Tree, taps: Taps, o: { slide?: 1 | -1; fresh?:
       void plug().move({ sid: SID, y: 0, op: 1, ms: 260 }).catch(() => {});
     }
     toastHook(true);
+    if (r.laid) placeActors(r.laid, taps);
     return r.laid;
   } catch { return null; } finally { if (first) { opening = null; opened(); } }
 }
@@ -106,6 +143,7 @@ export function goneTree(by?: object) {
   wanted++;
   if (!shown) return;
   shown = false; current = null;
+  hideCourseActors();
   if (hadFields) { placeFields(SID, {}, []); hadFields = false; }
   toastHook(false);
   void plug().gone({ sid: SID }).catch(() => {});

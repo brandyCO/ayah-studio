@@ -1,7 +1,7 @@
 // A course lesson's own settings (the lesson's ⋯): slow audio, "Can't listen now" (listening cards left out for 15 min),
 // the Arabic written in Latin letters (an approximate reading aid, never the text itself), the Arabic's size and easier
 // questions (two choices). This device only (localStorage `courseOpts`), plus the lesson to resume (`courseResume`).
-export interface CourseOpts { slow?: boolean; quiet?: number; translit?: boolean; size?: 0 | 1 | 2; easy?: boolean; /** Kids style: big Arabic, two choices, no lamps, a mistake just shows the answer */ kids?: boolean; /** the Arabic does not play by itself (Voice A: only when tapped) */ noAuto?: boolean }
+export interface CourseOpts { slow?: boolean; quiet?: number; translit?: boolean; size?: 0 | 1 | 2; easy?: boolean; /** Kids style: big Arabic, two choices, no lamps, a mistake just shows the answer */ kids?: boolean; /** the Arabic does not play by itself (Voice A: only when tapped) */ noAuto?: boolean; /** the hadith method, other languages: memorise the whole Arabic hadith, not only its key phrase */ whole?: boolean }
 import { learnerAge, type Age } from './learner';
 const KEY = 'courseOpts', RES = 'courseResume';
 // The learner's age band (data/learner.ts, the doc's table) sets defaults here: under 8 the largest Arabic and a slower
