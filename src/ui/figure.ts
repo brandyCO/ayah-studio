@@ -1633,11 +1633,12 @@ function torsoSil(P: Plan, m: number): string {
 /** The robe's outline as a polygon (its shoulder arc sampled), narrowed by m, its side s narrowed again by q (which may go
  *  past the middle): the part of the robe that stands in front of an arm going round behind it. The near edge keeps the
  *  robe's own shape (a cut straight down showed as a hard line across the sleeve and the hair). */
-function robeCover(P: Plan, m: number, s: number, q: number): string {
+function robeCover(P: Plan, m: number, s: number, q: number, qs = q): string {
   const W = P.W, cy = P.top + W, hw = P.hemW, hem = P.hem, pts: number[][] = [];
-  for (let i = 0; i <= 16; i++) { const a = Math.PI * (1 - i / 16); pts.push([W * Math.cos(a), cy - W * Math.sin(a)]); }
-  pts.push([hw, hem - 16], [hw - 4, hem - 4], [hw - 16, hem], [-hw + 16, hem], [-hw + 4, hem - 4], [-hw, hem - 16]);
-  return 'M' + pts.map(([x, y]) => `${n2(x * s > 0 ? x * m * q : x * m)},${n2(y)}`).join(' L') + ' Z';
+  for (let i = 0; i <= 16; i++) { const a = Math.PI * (1 - i / 16); pts.push([W * Math.cos(a), cy - W * Math.sin(a), q]); }
+  // (`qs`: the side below the shoulder's arc and the hem, which may lag the arc so the side runs clear of a hand)
+  pts.push([hw, hem - 16, qs], [hw - 4, hem - 4, qs], [hw - 16, hem, qs], [-hw + 16, hem, qs], [-hw + 4, hem - 4, qs], [-hw, hem - 16, qs]);
+  return 'M' + pts.map(([x, y, k]) => `${n2(x * s > 0 ? x * m * k : x * m)},${n2(y)}`).join(' L') + ' Z';
 }
 /** The robe's half width at height y (its outline: the shoulder arc, then the sides out to the hem). */
 function robeHalf(P: Plan, y: number): number {
@@ -2171,7 +2172,7 @@ const FACE_PARTS: Record<string, PartRule> = {
  *  is cut by it, like the eyes, never fading. */
 const FACE_TURN: Record<string, PartRule> = { ...FACE_PARTS, m: { ...FACE_PARTS.m, cut: true } };
 /** Inside a face opening (a hijab): the far eye and cheek go behind the cloth's edge. */
-const IN_OPENING: Record<string, PartRule> = Object.fromEntries(Object.entries(FACE_PARTS).map(([k, r]) => [k, r.cut ? { ...r, cut: 'o', cutIn: 4 / 98 } : r]));
+const IN_OPENING: Record<string, PartRule> = Object.fromEntries(Object.entries(FACE_TURN).map(([k, r]) => [k, r.cut ? { ...r, cut: 'o', cutIn: 4 / 98 } : r]));
 /** The turnaround's core shade: one cool violet laid thin over whatever it covers (skin, hair, cloth all go a step
  *  darker the same way), on the side away from the light, which stays put while the body turns under it. */
 const TSH = '#2A1650', TSH_OP = 0.17;
@@ -2274,26 +2275,29 @@ function headTurn(f: Fig, xp: Xp | null, deg: number): string {
     let hc = '', hf = '';
     if (capeP) {
       const kc = (y: number) => (y < 30 ? 1 : Math.max(0.6, 1 - ((y - 30) / 90) * 0.4));
-      const fo = Math.max(0, Math.min(1, 1 + cs / 0.25)), side = Math.sign(sn) || 1;
+      // (past side-on the frame narrows into the hood's edge with the face, below, so this stays with it to the end)
+      const side = Math.sign(sn) || 1;
       const ot = /transform="([^"]+)"/.exec(turnRigid(`<g data-p="o">${block}</g>`, psi, hood, { parts: OPEN }))?.[1];
       const hoodOut = turnSvg(`<path d="${capeD(f.wrap === 1)}" fill="#000"/>`, psi, capeP, kc);
       const clip = (fwd: number) => {
-        const id = `fg${++uid}`, on = ot && fo > 0 && Math.abs(sn) > 0.05;
-        s += `<clipPath id="${id}">${hoodOut}${on ? `<path d="${capsuleD(0, 49, -20, 58)}" transform="translate(${n2(side * (fwd * fo - (1 - fo) * 34))} 0) ${ot}"/>` : ''}</clipPath>`;
+        const id = `fg${++uid}`, on = ot && Math.abs(sn) > 0.05;
+        s += `<clipPath id="${id}">${hoodOut}${on ? `<path d="${capsuleD(0, 49, -20, 58)}" transform="translate(${n2(side * fwd)} 0) ${ot}"/>` : ''}</clipPath>`;
         return id;
       };
       hc = clip(0);
       hf = clip(16);
     }
     const turnB = (svg: string, only?: string) => { const t = turnRigid(`<g data-p="o">${block}</g>` + svg, psi, hood, { parts: OPEN, only }); return hc && t ? `<g clip-path="url(#${hc})">${t}</g>` : t; };
-    // Past side-on the face goes round behind the hood's near edge: the cloth covers it from the back of the face
-    // forwards (a line sweeping out to the hood's edge and past what stands proud of it, by about 98°), so the skin goes
-    // with its features, never a blank strip of face left at the edge.
-    let cover = '';
+    // Past side-on the face goes on round the hood's front edge: the opening (its frame, the face, the band and veil over
+    // it) is foreshortened into that edge, narrowing towards it until it is gone by about 115°, while the hood's outline
+    // takes back what stood proud of it (the nose first). Never a straight line wiping across the face.
+    let squeeze = '';
     if (capeP && cs < 0) {
-      const v = Math.min(1, -cs / 0.3), u = v * v * (3 - 2 * v), side = Math.sign(sn) || 1, Xc = side * (capeP.at(10) - 45 + 90 * u);
-      cover = `fg${++uid}`;
-      s += `<clipPath id="${cover}"><rect x="${n2(side > 0 ? Xc : Xc - 900)}" y="-200" width="900" height="400"/></clipPath>`;
+      const v = Math.min(1, -cs / 0.42), u = v * v * (3 - 2 * v), side = Math.sign(sn) || 1;
+      const ot = /translate\(([-\d.]+) [-\d.]+\) scale\(([-\d.]+) 1\)/.exec(turnRigid(`<g data-p="o">${block}</g>`, psi, hood, { parts: OPEN }) ?? '');
+      // (its front edge, standing proud of the hood side-on, comes back to the hood's outline as it narrows)
+      const Xr = ot ? +ot[1] + side * 49 * +ot[2] : side * capeP.at(10), Xp = Xr + (side * (capeP.at(10) - 2) - Xr) * u;
+      squeeze = `transform="translate(${n2(Xp)} 0) scale(${n2(Math.max(0.001, 1 - u) * 1000) / 1000} 1) translate(${n2(-Xr)} 0)"`;
     }
     const opening = s.length;
     s += turnB('');
@@ -2308,7 +2312,7 @@ function headTurn(f: Fig, xp: Xp | null, deg: number): string {
     // nose alone may stand out past it, in profile.
     if (f.face !== 2) {
       const ft = look(features5(f, xp, true, beard, true)), [noseG, rest] = takeGroup(ft, '<g data-p="n">');
-      const turnF = (svg: string) => turnRigid(`<g data-p="o" data-drop="1">${block}</g>` + svg, psi, hood, { parts: { ...OPEN, ...IN_OPENING, n: { ...FACE_PARTS.n, inset: 1.06 } }, drop: 'data-drop', follow: 'o' });
+      const turnF = (svg: string) => turnRigid(`<g data-p="o" data-drop="1">${block}</g>` + svg, psi, hood, { parts: { ...OPEN, ...IN_OPENING, n: { ...FACE_PARTS.n, inset: 1.06, hide: -2 } }, drop: 'data-drop', follow: 'o' });
       const ot = hf ? /transform="([^"]+)"/.exec(turnRigid(`<g data-p="o">${block}</g>`, psi, hood, { parts: OPEN }))?.[1] : undefined;
       let fr = turnF(rest);
       if (ot && fr) { const id = `fg${++uid}`; s += `<clipPath id="${id}"><path d="${capsuleD(0, 44, -40, 52)}" transform="${ot}"/></clipPath>`; fr = `<g clip-path="url(#${id})">${fr}</g>`; }
@@ -2318,7 +2322,7 @@ function headTurn(f: Fig, xp: Xp | null, deg: number): string {
     s += turnB(`<g data-p="o" data-over="1">${pin ? cf.slice(0, pin.index) : cf}</g>`, 'data-over');
     // The pin rides the hood's front edge and goes round out of sight with the face.
     if (pin) s += inHood(turnRigid(`<g data-p="o" data-drop="1">${block}</g><g data-p="q">${pin[1]}</g>`, psi, hood, { parts: { ...OPEN, q: { inset: 0.9, min: 0.5, hide: 0.12, cut: true, with: 'o' } }, drop: 'data-drop', follow: 'o' }));
-    if (cover) s = s.slice(0, opening) + `<g clip-path="url(#${cover})">${s.slice(opening)}</g>`;
+    if (squeeze) s = s.slice(0, opening) + `<g${hf ? ` clip-path="url(#${hf})"` : ''}><g ${squeeze}>${s.slice(opening)}</g></g>`;
     const gl = glasses5(f).replace(/ class="fg-twinkle"/g, '');
     if (gl) s += turnGlasses(gl, psi, hood);
   } else {
@@ -2361,7 +2365,13 @@ function headTurn(f: Fig, xp: Xp | null, deg: number): string {
     if (bd) {
       const B = 78 + ([0, 0, 10, 26][f.beard] ?? 0);
       const bp = new Profile([skull, bd]), bf = (y: number) => 10 + Math.max(0, (y - 20) / (B - 20)) ** 1.6 * 30;
-      const tb = turnSvg(bd, psi, bp, 0.7, bf, 0);
+      // (seen from the side its back edge runs down from under the ear to the jaw, as a beard grows from the sideburn,
+      // then forward under the jaw: carried round at the hang's offset all the way up, its back edge leaned forward from
+      // the ear and left a wedge of bare cheek between it and the hair behind, side-on and turned away. Held back there,
+      // its section is deeper by as much, so its front stays where it was.)
+      const bb = (y: number) => (y < 46 ? 6 : 6 + ((y - 46) / Math.max(1, B - 46)) ** 1.4 * (bf(B) - 6));
+      const bk = (y: number) => 0.7 + Math.max(0, bf(y) - bb(y)) / Math.max(12, bp.at(y));
+      const tb = turnSvg(bd, psi, bp, bk, bb, 0);
       // Its far side too (against the jaw, hidden by it, but where it hangs below the chin it is the beard's own back,
       // which a head turned away shows round the neck: a solid beard, never a sliver at the cheek), and the neck, which
       // then stands nearer than the beard: it hides the beard's middle, so only its sides show past it.
@@ -2378,10 +2388,21 @@ function headTurn(f: Fig, xp: Xp | null, deg: number): string {
       const behind = (x: string) => (hide && x ? `<g clip-path="url(#${hide})">${x}</g>` : x);
       // (the back half comes round from the first degree of a turn, half of it side-on: drawn only once turned away, it
       // appeared all at once at 90°; the neck comes in front of it as the head turns away)
-      if (cs < 0.9998) s += behind(turnSvg(mirrorX(bd), back, bp, 0.7, (y) => -bf(y), 0));
-      if (cs < 0) {
-        const nv = Math.min(1, -cs / 0.25), no = nv * nv * (3 - 2 * nv);
-        s += rr(-17, 40, 34, P.top - 30, 12, Sd, no < 1 ? `opacity="${n2(no)}"` : '');
+      // (on the same section's middle as the front, and shallow behind it: a beard has no back, only its outline seen from
+      // behind, so side-on it lies under the jaw behind the front half's edge, never a band reaching back under the ear)
+      if (cs < 0.9998) s += behind(turnSvg(mirrorX(bd), back, bp, 0.3, (y) => -bb(y), 0.6));
+      if (cs < 0.3) {
+        // (opaque, coming out from behind the beard's front half on the face's side as the head turns away: faded in,
+        // it laid a see-through block of skin over the beard's back half; whole before the back half shows below the jaw
+        // at 92°, which came in as a dark band across the neck for a few degrees and went again under it)
+        // (and it goes down into the robe, as the body's own neck does: on top of the robe's back its rounded end stood on
+        // the collar like a block pasted on)
+        const nv = Math.min(1, (0.3 - cs) / 0.3), no = nv * nv * (3 - 2 * nv), w2 = 34 * no;
+        if (w2 > 0.3) {
+          const nc = `fg${++uid}`;
+          s += `<clipPath id="${nc}"><path clip-rule="evenodd" d="M-300,-300 H300 V500 H-300 Z ${torsoSil(P, Math.sqrt(cs * cs + 0.84 * 0.84 * sn * sn))}"/></clipPath>`
+            + `<g clip-path="url(#${nc})">${rr(sn > 0 ? 17 - w2 : -17, 40, w2, P.top - 16, Math.min(12, w2 / 2), Sd)}</g>`;
+        }
       }
       beardOn = behind(tb);
       // (the mouth's outline in a beard: the beard and the face, so side-on it reaches the beard's front, no further)
@@ -2394,12 +2415,28 @@ function headTurn(f: Fig, xp: Xp | null, deg: number): string {
       mouthClip = `fg${++uid}`;
       s += `<clipPath id="${mouthClip}">${turnSvg(`<path d="${HEADPATH}"/>`, psi, headP, kS, fS)}</clipPath>`;
     }
-    const feat = f.face !== 2 ? bridge(look(features5(f, xp, false, beard, true)), sn, S) : '';
+    // (the nose on its own: past side-on it goes round behind the cheek as the cheek's edge comes over it from the
+    // face's side, over 15°, instead of dropping behind the head whole at 90° with half of it gone in one step)
+    const [noseG, feat] = takeGroup(f.face !== 2 ? bridge(look(features5(f, xp, false, beard, true)), sn, S) : '', '<g data-p="n">');
+    const nb = cs < 0 ? Math.min(1, -cs / 0.26) : 0;
+    const noseBack = noseG && cs < 0.3 ? turnRigid(noseG, psi, headP, { parts: FACE_TURN, fwd: fS, layer: 'back' }) : '';
     if (feat && cs < 0.3) s += turnRigid(feat, psi, headP, { parts: FACE_TURN, fwd: fS, layer: 'back' });
+    if (noseBack && nb >= 1) s += noseBack;
     s += turnSvg(`<path d="${HEADPATH}" fill="${S}"/>${nape}` + lit(back), back, headP, kS, fB);
     // (the face's overlap onto the back of the head narrows away over the last 15° before the back view: over hair it
     // stood as a line of skin down the head's edge, changing sides at 180°)
-    s += turnSvg(`<path d="${HEADPATH}" fill="${S}"/>` + lit(psi), psi, headP, kS, fS, 0.5 * Math.max(0, Math.min(1, (1 + cs) / (1 - Math.cos(Math.PI / 12)))));
+    const faceSeam = 0.5 * Math.max(0, Math.min(1, (1 + cs) / (1 - Math.cos(Math.PI / 12))));
+    const face = turnSvg(`<path d="${HEADPATH}" fill="${S}"/>` + lit(psi), psi, headP, kS, fS, faceSeam);
+    // Long hair falls past the jaw: turned well away, the strip of jaw still showing beside the hair behind the head goes
+    // under the hair from the chin up to the ear's lobe (it stood as a crack of skin from the ear down to the shoulders,
+    // narrowing to a line at the back view). The two halves of one shape, so no edge of skin shows round the hair's.
+    if (f.hair === 4 && cs < -0.8) {
+      const v = Math.min(1, (-cs - 0.8) / 0.18), yc = n2(56 - v * v * (3 - 2 * v) * 36), up = `fg${++uid}`, dn = `fg${++uid}`;
+      // (the hair's edge slanting up towards the back of the head, so the skin's end comes to a point, not a square end)
+      const rot = ` transform="rotate(${Math.sign(sn) * 32} ${Math.sign(sn) * 47} ${yc})"`;
+      s += `<clipPath id="${up}"><rect x="-300" y="-300" width="600" height="${n2(+yc + 300)}"${rot}/></clipPath><clipPath id="${dn}"><rect x="-300" y="${yc}" width="600" height="400"${rot}/></clipPath>`
+        + `<g clip-path="url(#${up})">${face}</g><g clip-path="url(#${dn})">${turnSvg(`<path d="${HEADPATH}" fill="${Hc}"/>`, psi, headP, kS, fS, faceSeam)}</g>`;
+    } else s += face;
     // Each temple's hair (not clipped to the head: the clip's soft edge let the skin show as a line down the middle of
     // the hair in profile); a side turning away keeps its strip, which goes round the edge with it.
     // (turned away, the side still in view keeps a profile's hairline: going on to the back view it narrowed again and
@@ -2407,12 +2444,21 @@ function headTurn(f: Fig, xp: Xp | null, deg: number): string {
     const side = hat && f.hair ? [-1, 1].map((d) => sideburn(d, -d * sn > 0 && cs < 0 ? 1 : Math.max(0, Math.min(1, -d * sn * 1.4)), Hc)).join('') : '';
     if (side) s += turnSvg(side, psi, headP, kS, fS);
     s += beardOn;
+    let noseOn = '';
+    if (noseG && cs >= 0) noseOn = turnRigid(noseG, psi, headP, { parts: FACE_TURN, fwd: fS, layer: 'front' });
+    else if (noseBack && nb < 1) {
+      const ho = /d="([^"]+)"/.exec(turnSvg(`<path d="${HEADPATH}"/>`, psi, headP, kS, fS))?.[1] ?? '';
+      const kv = nb * nb * (3 - 2 * nb), k = 0.75 + 0.25 * kv, id = `fg${++uid}`;
+      s += `<clipPath id="${id}"><path clip-rule="evenodd" d="M-300,-300 H300 V500 H-300 Z ${ho.replace(/(-?[\d.]+),(-?[\d.]+)/g, (_, x, y) => `${n2(+x * k)},${y}`)}"/></clipPath>`;
+      noseOn = `<g clip-path="url(#${id})">${noseBack}</g>`;
+    }
     if (feat && mouthClip) {
       const [mg, rest] = takeGroup(feat, '<g data-p="m">');
-      s += turnRigid(rest, psi, headP, { parts: FACE_TURN, fwd: fS, layer: 'front' });
+      s += turnRigid(rest, psi, headP, { parts: FACE_TURN, fwd: fS, layer: 'front' }) + noseOn;
       const mt = mg ? turnRigid(mg, psi, headP, { parts: { m: { ...FACE_TURN.m, edgeOut: 4 } }, fwd: fS, layer: 'front' }) : '';
       if (mt) s += `<g clip-path="url(#${mouthClip})">${mt}</g>`;
-    } else if (feat) s += turnRigid(feat, psi, headP, { parts: FACE_TURN, fwd: fS, layer: 'front' });
+    } else if (feat) s += turnRigid(feat, psi, headP, { parts: FACE_TURN, fwd: fS, layer: 'front' }) + noseOn;
+    else s += noseOn;
     for (const e of ears) s += e.front;
     if (topH) {
       const bt = backOfTop(topH).replace(/fill="[^"]*"/g, `fill="${Hc}"`), pd = (x: string) => /<path d="([^"]+)"/.exec(x)?.[1];
@@ -2437,7 +2483,9 @@ function turnGlasses(gl: string, psi: number, prof: Profile): string {
   let i = 0;
   const marked = gl.replace(/<(circle|rect)\b/g, (m) => `<g data-p="${i < 2 ? `g${i++}` : 'n'}">${m}`).replace(/(<(?:circle|rect)\b[^>]*\/>)/g, '$1</g>')
     .replace(/<path d="M-4/, '<g data-p="n"><path d="M-4').replace(/(stroke-linecap="round"\/>)(?![\s\S]*stroke-linecap="round"\/>)/, '$1</g>');
-  let s = turnRigid(marked, psi, prof, { parts: { g: { inset: 0.8, min: 0.45, hide: 0.14 }, n: { inset: 1, min: 0.6, hide: -0.25, free: true } } });
+  // (the far lens goes with its eye, round the head's edge and cut there, narrowing as it goes: faded out, it stood as a
+  // see-through ring over the cheek for a few degrees)
+  let s = turnRigid(marked, psi, prof, { parts: { g: { inset: 0.8, min: 0.45, hide: 0.14, cut: true }, n: { inset: 1, min: 0.6, hide: -0.25, free: true } } });
   // The temple arm: from the near lens's back edge (turnRigid's own placing of a `g` part) to the top of the near ear.
   const sn = Math.sin(psi), cs = Math.cos(psi), a = Math.abs(sn), R = prof.at(-2);
   if (a > 0.45 && cs > -0.35) {
@@ -2502,20 +2550,34 @@ function bodyTurn(f: Fig, P: Plan, psi: number, nape: string): string {
     // behind. It goes a step smaller and into the body's shade as it goes, and the robe's side comes over it from the
     // shoulder out to the hand (the arm drawn over the robe outside a line that grows from inside the shoulder out to
     // the robe's own edge), so in a slow turn it slips behind the body instead of jumping there.
-    const z = Z(R.x, 9), uv = Math.max(0, Math.min(1, (9 - z) / 18)), u = uv * uv * (3 - 2 * uv);
+    // (the arm going round to the back from the front view slips behind the robe's side over its first 40°, `fp`: at
+    // the hand's own depth it reached the back within 13°, so the robe's outline narrowed over the sleeve took it
+    // away in a quick arc, the vest showing through it and the hand cut by a straight line)
+    const ad = Math.acos(Math.max(-1, Math.min(1, cs))) * 180 / Math.PI, fv0 = sd * sn > 0 && ad < 40 ? ad / 40 : -1;
+    const fp = fv0 < 0 ? -1 : fv0 * fv0 * (3 - 2 * fv0);
+    const z = Z(R.x, 9), uv = Math.max(0, Math.min(1, (9 - z) / 18)), u = fp >= 0 ? fp : uv * uv * (3 - 2 * uv);
     const kk: Pair = u > 0 ? [shade(k[0], -0.1 * u), shade(k[1], -0.1 * u)] : k;
     const arm = arm5({ ...P, sh: [Math.abs(sx), P.sh[1]] }, kk, u > 0 ? shade(skin, -0.1 * u) : skin, e, { x: hx, y: R.y }, { rim: true, cuff, watch: f.acc === 1 && sd < 0 });
     const sy = P.sh[1];
     let g = u > 0 ? `<g transform="translate(${n2(sx)} ${n2(sy)}) scale(${n2(1 - 0.08 * u)}) translate(${n2(-sx)} ${n2(-sy)})">${arm}</g>` : arm;
     let clip = '';
-    if (u > 0 && u < 1) {
+    if (fp > 0) {
+      // The robe's side comes over it from inside the shoulder out to its own edge, the side line held clear of the
+      // hand until the end, when the hand goes behind the robe's edge as it moves in behind it.
+      const mr = Math.sqrt(cs * cs + D * D * sn * sn), cy = P.top + P.W, sy = P.sh[1];
+      // (the side line passing inside the hand's inner edge low on the hand, where it comes nearest the robe's corner)
+      const qa0 = Math.max(0, (Math.abs(sx) - 22) / (mr * robeHalf(P, sy))), fh = Math.max(0.2, Math.min(1, (R.y + 12 - cy) / (P.hem - 16 - cy)));
+      const qs0 = Math.max(qa0, Math.min(1, (Math.abs(hx) - 24 - P.W * mr * qa0 * (1 - fh)) / (fh * P.hemW * mr)));
+      clip = `fg${++uid}`;
+      s += `<clipPath id="${clip}"><path clip-rule="evenodd" d="M-300,-300 H300 V500 H-300 Z ${robeCover(P, mr, Math.sign(hx) || 1, qa0 + fp * (1 - qa0), qs0 + fp * (1 - qs0))}"/></clipPath>`;
+    } else if (u > 0 && u < 1) {
       clip = `fg${++uid}`;
       s += `<clipPath id="${clip}"><path clip-rule="evenodd" d="M-300,-300 H300 V500 H-300 Z ${torsoSil(P, Math.sqrt(cs * cs + D * D * sn * sn) * (0.4 + 0.6 * u))}"/></clipPath>`;
     }
     // Turned away, the arm lies on the robe's front, which goes round behind its back from the shoulder down: the robe's
     // back comes over the arm from inside the shoulder (sleeve top hidden from ~113°) out past the hand (~168°), where
     // the slip above takes over. Drawn whole until then, the arm lay across the back as if reaching behind it.
-    const ad = Math.acos(Math.max(-1, Math.min(1, cs))) * 180 / Math.PI, pv = Math.max(0, Math.min(1, (ad - 113) / 55));
+    const pv = Math.max(0, Math.min(1, (ad - 113) / 55));
     const pc = pv * pv * (3 - 2 * pv);
     if (u < 1 && pv > 0) {
       const mr = Math.sqrt(cs * cs + D * D * sn * sn), rc = `fg${++uid}`;

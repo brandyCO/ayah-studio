@@ -273,25 +273,47 @@ export function turnSvg(svg: string, psi: number, prof?: Profile, kk: number | (
       if (k.t === 'defs' || /Gradient$/.test(k.t)) { s += rawOf(k); continue; }
       if (SHAPES.has(k.t)) {
         let fill = '', line = '', seen = false;
+        // A line is drawn only where it faces the viewer enough to read (edge-on it would trace the outline), and thins
+        // away to nothing before it goes, point by point: one along the turn (a dress's middle seam, a vest's front
+        // edge) faces the viewer equally all down its length and went out in a single step at the cut-off, and one
+        // running from the front round to the side kept its full width where it was cut.
+        const edge: [number, number, number][][] = [];
+        let rp: [number, number, number][] = [];
+        const flush = () => {
+          if (rp.length > 1) {
+            if (rp.every((q) => q[2] >= 0.36)) line += rp.map((q, i) => `${i ? 'L' : 'M'}${q[0]},${q[1]}`).join('');
+            else edge.push(rp);
+          }
+          rp = [];
+        };
         for (const sub of shapeSubs(k)) {
           const p = sub.p;
-          let run = '';
           for (let j = 0; j < p.length; j += 2) {
             const x = mm[0] * p[j] + mm[2] * p[j + 1] + mm[4], y = mm[1] * p[j] + mm[3] * p[j + 1] + mm[5];
             const [xx, yy, vis, c] = at(x, y), X = r2(xx), Y = r2(yy);
             if (vis && c > 0.02) seen = true;
             fill += `${j ? 'L' : 'M'}${X},${Y}`;
-            // A line is drawn only where it faces the viewer enough to read (edge-on it would trace the outline).
-            if (vis && c > 0.14) { run += `${run ? 'L' : 'M'}${X},${Y}`; } else if (run) { line += run; run = ''; }
+            if (vis && c > 0.14) rp.push([X, Y, c]); else flush();
           }
           if (sub.closed) fill += 'Z';
-          line += run;
+          flush();
         }
         if (!seen) continue; // turned right away from the viewer
-        const sc = Math.sqrt(Math.abs(mm[0] * mm[3] - mm[1] * mm[2]));
-        const swA = ` stroke-width="${r2((w ?? 1) * sc)}"`;
+        const sc = Math.sqrt(Math.abs(mm[0] * mm[3] - mm[1] * mm[2])), W = (w ?? 1) * sc;
         if (fl) s += `<path d="${fill}"${attrs(k.a, GEOM_SW)}${st ? ' stroke="none"' : ''}/>`.replace(/ stroke="[^"]*"(?= stroke="none")/, '');
-        if (st && line) s += `<path d="${line}"${attrs(k.a, GEOM_SW_F)} fill="none"${swA}/>`;
+        if (!st) continue;
+        if (line) s += `<path d="${line}"${attrs(k.a, GEOM_SW_F)} fill="none" stroke-width="${r2(W)}"/>`;
+        // (near the edge: pieces in sixths of the width, joined by round ends)
+        const lv = (c: number) => Math.ceil(Math.min(1, (c - 0.14) / 0.22) * 6) / 6, rest = attrs(k.a, GEOM_SW_F_CAP);
+        for (const r of edge) {
+          for (let i = 0; i < r.length - 1;) {
+            const q = lv(r[i][2]);
+            let e = i + 1;
+            while (e < r.length - 1 && lv(r[e][2]) === q) e++;
+            if (W * q > 0.08) s += `<path d="${r.slice(i, e + 1).map((p, n) => `${n ? 'L' : 'M'}${p[0]},${p[1]}`).join('')}"${rest} fill="none" stroke-width="${r2(W * q)}" stroke-linecap="round"/>`;
+            i = e;
+          }
+        }
         continue;
       }
       if (SHAPES.has(k.t) === false && (k.t === 'title' || k.t === 'desc')) continue;
@@ -305,6 +327,7 @@ export function turnSvg(svg: string, psi: number, prof?: Profile, kk: number | (
 }
 const GEOM_SW = new Set([...GEOM, 'stroke-width']);
 const GEOM_SW_F = new Set([...GEOM, 'stroke-width', 'fill']);
+const GEOM_SW_F_CAP = new Set([...GEOM_SW_F, 'stroke-linecap']);
 const DROP_G = new Set(['transform', 'class', 'style']);
 function rawOf(n: N): string {
   const a = Object.entries(n.a).map(([k, v]) => ` ${k}="${v}"`).join('');
