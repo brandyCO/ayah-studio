@@ -21,7 +21,7 @@ async function png(p: Part | null | undefined): Promise<NPart | null> {
   if (!p) return null;
   // Encoded off the page's thread where it can be (pngEncode.ts): on the emulator encoding a spin's pictures was
   // 0.5–2.3 s of the page's own time a moment (charrec run 4).
-  return { png: await pngBase64(p.bm as ImageBitmap | OffscreenCanvas), x: p.x, y: p.y, w: p.w, h: p.h };
+  return { png: await pngBase64(p.bm as ImageBitmap | OffscreenCanvas, true), x: p.x, y: p.y, w: p.w, h: p.h };
 }
 
 async function eyes(e: EyesPart): Promise<NEyes> {
