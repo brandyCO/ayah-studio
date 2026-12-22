@@ -1089,6 +1089,7 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
   }
 
   async function showDone(tr: Readonly<Tree>, was: Step) {
+    void import('./nudges').then((m) => m.afterGoodMoment());
     for (const el of [phaseEl, textEl.parentElement ?? textEl, actions, tools]) (el as HTMLElement).hidden = true;
     status.textContent = '';
     doneEl.hidden = false;

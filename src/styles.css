@@ -81,7 +81,7 @@ a { color: inherit; }
 button { font: inherit; color: inherit; }
 .muted { color: var(--muted); }
 .small { font-size: var(--fs-s); }
-.updated-ago { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; color: var(--muted); opacity: .8; white-space: nowrap; }
+.updated-ago { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; color: var(--muted); white-space: nowrap; }
 .updated-ago[hidden] { display: none; }
 /* Instant tabs (main.ts): a tab screen kept alive while another shows. Its rendering is skipped but kept, so showing it again needs no new layout. */
 /* `content-visibility` hides what is inside, not the screen's own background (Learn's sky): as a positioned box it would

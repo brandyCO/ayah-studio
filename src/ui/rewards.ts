@@ -20,7 +20,7 @@ function check() {
   busy = true;
   try {
     const d = todayRec();
-    if (d.o && !d.f && anyGoalMet()) lightFlame();
+    if (d.o && !d.f && anyGoalMet() && lightFlame()) void import('./nudges').then((m) => m.afterGoodMoment());
     checkGoals();
     // Badges load on their own (src/data/badges.ts stays out of the first load).
     void import('../data/badges').then((m) => { if (m.checkBadges().length) paintRewardDots(); });

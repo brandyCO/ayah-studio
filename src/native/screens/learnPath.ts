@@ -274,7 +274,7 @@ export async function mount(root: HTMLElement): Promise<() => void> {
       row({ abs: end ? [0, 0, null, null] : [0, null, null, 0], w: 420, gap: 6 }, ...Array.from({ length: 30 }, () => colN({ w: 8, h: 2, r: 1, bg: c }))));
     const divider = (u: PathUnit, m: SurahMeta): N => {
       const c = alpha(L.text, 0.16);
-      return row({ id: `div:${unitKey(u)}`, gap: 12, al: 'c', p: [10, 8, 4, 8] }, dash(c, true), tx(unitTitle(u, m), 15, alpha(L.text, 0.55), { wt: 800, ta: 'c', ln: 1 }), dash(c, false));
+      return row({ id: `div:${unitKey(u)}`, gap: 12, al: 'c', p: [10, 8, 4, 8] }, dash(c, true), tx(unitTitle(u, m), 15, alpha(L.text, 0.68), { wt: 800, ta: 'c', ln: 1 }), dash(c, false));
     };
 
     /** A still picture in a bay beside the path: its first frame, grey until the step in its row is done. */

@@ -873,7 +873,7 @@ async function unitMarks(it: Extract<Item, { k: 'unit' }>, tp: Taps, L: Look, ac
   const crownK = it.mastered ? await svgArt('cpcrown', G.crown, 18, 18, '#ffffc800') : '';
   const name = row({ gap: 6, al: 'c', fit: true, ...(it.legend ? { p: [4, 10, 4, 10], r: 12, bd: [2, GOLD_HI] as [number, string], bg: alpha(GOLD_HI, 0.12) } : {}) },
     crownK ? img(crownK, 18) : null,
-    tx(it.title, z, it.legend ? (L.dark ? GOLD_HI : '#ffb07800') : alpha(L.text, 0.55), { wt: 800, ta: 'c', ln: 1 }));
+    tx(it.title, z, it.legend ? (L.dark ? GOLD_HI : '#ffb07800') : alpha(L.text, 0.68), { wt: 800, ta: 'c', ln: 1 }));
   if (!it.due) return name;
   const bolt = await svgArt(`cpdue:${hueC(it.hue, L)}`, G.bolt, 14, 14, hueC(it.hue, L));
   return colN({ al: 'c', gap: 6, fit: true }, name,

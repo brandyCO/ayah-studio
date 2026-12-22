@@ -1174,6 +1174,10 @@ export class LessonRun {
       dispatchEvent(new CustomEvent('course-path-return', { detail: { c, chests: [`ch-${unitId}`] } }));
     this.done = true; this.emit();
     this.back();
+    // good moments (design guidelines 2026-12-22): the reminders ask first, the store's rating card only after a unit or
+    // a lesson with no mistake, and never in the same moment as the reminders ask
+    void import('./nudges').then((m) => m.afterGoodMoment());
+    if (flawless || step >= UNIT_ROUNDS) void import('./review').then((m) => m.afterGreatMoment());
   }
   /** Today's goal bars filling from where they stood, then the chest of a goal this lesson met (Later: Goals keeps it). */
   private async afterGoals() {

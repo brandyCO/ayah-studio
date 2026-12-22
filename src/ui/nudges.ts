@@ -11,7 +11,7 @@ import { dayKey } from '../data/readLog';
 import { smartReminder } from '../data/usualTime';
 import { t } from '../i18n';
 import '../i18n/late'; // the English strings outside the first page
-import { isNative } from '../native';
+import { isNative, kitOn } from '../native';
 import { h, haptic } from './dom';
 import { goalLabel } from './goalName';
 import { scheduleInexact } from '../inexactNotes';
@@ -193,23 +193,36 @@ export function initNudges() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) scheduleRiskSoon(); });
 }
 
-/** After the first Claim (Android): asks once whether goal notes may come as notifications. */
+let asking = false;
+/** After a good moment, the first lesson finished or the first flame lit (design guidelines 2026-12-22: the phone's
+ *  notification ask comes in context, with its reason, never during the onboarding or as the app opens): once nothing
+ *  moves and nothing is open, asks once whether reminders may come as notifications. */
+export function afterGoodMoment() {
+  if (!isNative() || asking || read<boolean>('nudgeAsked', false)) return;
+  asking = true;
+  void import('../quiet').then((q) => q.whenStill(1800, 120_000)).then((ok) => { asking = false; if (ok) void maybeAskNudges(); }).catch(() => { asking = false; });
+}
+
+/** Asks once whether goal notes and the evening reminder may come as notifications. */
 export async function maybeAskNudges() {
   if (!isNative() || read<boolean>('nudgeAsked', false)) return;
-  write('nudgeAsked', true);
   const { LocalNotifications } = await import('@capacitor/local-notifications');
-  if ((await LocalNotifications.checkPermissions()).display === 'granted') return void scheduleRisk();
+  const now = (await LocalNotifications.checkPermissions()).display;
+  if (now === 'granted') { write('nudgeAsked', true); return void scheduleRisk(); }
+  if (now === 'denied') return void write('nudgeAsked', true);
+  write('nudgeAsked', true);
+  const allow = async () => {
+    const p = await LocalNotifications.requestPermissions();
+    if (p.display === 'granted') void scheduleRisk();
+  };
+  if (kitOn()) return void import('../native/screens/dialogs').then((m) => m.openNotesAskNative({ yes: () => void allow() }));
   const d = h('dialog', { class: 'sheet nudge-ask' },
     h('div', { class: 'nudge-ask-art', 'aria-hidden': 'true' }),
     h('h2', {}, t('nudge.askTitle')),
     h('p', { class: 'muted' }, t('nudge.askBody')),
     h('div', { class: 'nudge-ask-row' },
       h('button', { class: 'chip', onclick: () => d.close() }, t('nudge.notNow')),
-      h('button', { class: 'primary brand-btn', onclick: async () => {
-        d.close();
-        const p = await LocalNotifications.requestPermissions();
-        if (p.display === 'granted') void scheduleRisk();
-      } }, t('nudge.yes')))) as HTMLDialogElement;
+      h('button', { class: 'primary brand-btn', onclick: () => { d.close(); void allow(); } }, t('nudge.yes')))) as HTMLDialogElement;
   d.addEventListener('close', () => d.remove());
   document.body.append(d);
   d.showModal();
