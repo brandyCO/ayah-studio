@@ -93,6 +93,7 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
   if (prep === 'empty') { empty = true; void paint(); return () => { stopped = true; goneTree(me); }; }
   void loadMeta().then((m) => { meta = m; });
   let cheersSeen = 0, counting = false, filling = false;
+  LessonRun.stepLines = true;
   run = new LessonRun(prep, () => {
     if (run!.cheers !== cheersSeen) cheersSeen = run!.cheers;
     // Lesson complete: the tiles' numbers count up (a few repaints of the small end screen)
@@ -291,7 +292,7 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
     sceneN = colN({ self: 'c', w, h: w, r: 22, clip: true, k: `scene:${sceneV.id}`, ...(lk ? { lv: lk.lv, lvi: lk.lvi } : {}) }, still ? img(still, w, w) : null);
   }
   if (card.k === 'read') {
-    kids.push(...viewNodes(card.view, taps, th, hadith, { coach, cast, scene: () => sceneN!, ...wordO }));
+    kids.push(...viewNodes(card.view, taps, th, hadith, { coach, cast, scene: () => sceneN!, ...wordO, shown: r.stepChat() ? r.shown : undefined }));
     if (card.speak) kids.push(await speakNode(r, card.speak, !!card.speakQ, taps, th));
   } else {
     const onPage = card.k === 'choice' && !!card.spot && spotOn(card.spot.p);

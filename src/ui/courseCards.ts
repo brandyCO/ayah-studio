@@ -43,7 +43,7 @@ export type V =
   | { t: 'chat'; lines: [0 | 1, string][]; ar?: boolean; /** tap the other person's bubble to hear it (Voice A) */ say?: (t: string) => void } // complete the chat: 0 the other person, 1 the learner; an empty line is the gap
   /** a hadith as the chat its own words make (Marwan 12 Dec): 0 the Prophet ﷺ, 1 the one he spoke with, 2 a speaker the
    *  source does not name (middle), 3 the narration between; an empty bubble is the one to find */
-  | { t: 'hchat'; head?: string; rows: [0 | 1 | 2 | 3, string][]; ar?: boolean; /** the row holding the hadith's key line (its title in the source), starred */ key?: number; /** tap a bubble to hear it again (Voice A, that bubble's words only) */ say?: (t: string) => Promise<unknown> }
+  | { t: 'hchat'; head?: string; rows: [0 | 1 | 2 | 3, string][]; ar?: boolean; /** a new hadith met one line at a time: Continue shows the next (rule 8, Marwan 22 Dec: no wall of blocks) */ step?: boolean; /** the row holding the hadith's key line (its title in the source), starred */ key?: number; /** tap a bubble to hear it again (Voice A, that bubble's words only) */ say?: (t: string) => Promise<unknown> }
   | { t: 'flips'; items: [string, string][] } // a list hadith's parts as cards: the Arabic, turned by a tap to its meaning
 /** hook: a guess before the teaching (never a mistake); why: a line shown after a wrong answer; auto: played when it shows */
 export type Card = CardBase & { hook?: boolean; /** asked right after its teaching, kept in place (never shuffled away) */ inl?: boolean; why?: string; /** a Hard question (asked at the hardest round): extra Light when right */ hard?: boolean; auto?: () => void; /** played once the answer is checked (Voice A: the whole line, words in order) */ after?: () => void; /** a speaking card (read kind): the Arabic to say aloud, followed by the phone's recogniser */ speak?: string; speakQ?: boolean;
@@ -1080,7 +1080,7 @@ export function convo(x: Hadith): { head: string; rows: Rows; ar: boolean; key?:
 /** The hadith met as its chat (lesson 1 of its unit, and again as the unit closes). */
 export function meetChat(x: Hadith, i: number): Card | null {
   const c = convo(x);
-  return c ? { k: 'read', key: `hadith:${x.id}`, item: i, view: [{ t: 'kicker', s: ct('c.newHadith') }, { t: 'hchat', head: c.head, rows: c.rows, ar: c.ar, key: c.key, say: sayOf(x) }, small(ct('c.source', { s: x.s }))] } : null;
+  return c ? { k: 'read', key: `hadith:${x.id}`, item: i, view: [{ t: 'kicker', s: ct('c.newHadith') }, { t: 'hchat', head: c.head, rows: c.rows, ar: c.ar, key: c.key, say: sayOf(x), step: c.rows.filter((r) => r[0] < 3).length > 1 }, small(ct('c.source', { s: x.s }))] } : null;
 }
 /** The translation's taught words: the quoted words where the source quotes them, else what follows the narrator's
  *  opening "…said:" (never the chain, never "may Allah be pleased with him" as a gap or a choice). */
@@ -1207,7 +1207,7 @@ export function hadithCards(items: Hadith[], i: number, round: number, rnd: () =
       const ss = sentences(taughtText(x.t)), k = Math.floor(rnd() * ss.length), pool = ss.length > 1 ? ss.filter((_, j) => j !== k) : ex, g = pool.length ? gapOf(ss[k], pool, rnd) : null;
       return g ? { k: 'type', key, item: i, prompt: ct('c.qTypeGap'), body: [box('cc-quote', { t: 'tr', s: g.body })], answers: [g.c.opts[g.c.right]], ar: false } : null;
     },
-    () => { // 21: the chat with one message missing: which comes here (the others: other messages of it)
+    () => { // 21: retired (Marwan 22 Dec): its blank sat under the cut; the wording is recalled by formats that show all they ask
       const cv = convo(x); if (!cv) return null;
       const bs = cv.rows.map((r, k) => (r[0] < 3 && r[1].split(' ').length >= 3 ? k : -1)).filter((k) => k >= 0);
       if (bs.length < 3) return null;
@@ -1232,7 +1232,7 @@ export function hadithCards(items: Hadith[], i: number, round: number, rnd: () =
   // Easier makers first in early rounds (title, lesson, who); the Arabic ones later.
   // a conversation's chat questions take one place each round (21 missing message, 22 order, 23 who said it)
   // never who narrated it or which book (Marwan 14 Dec: drill what it teaches, not the chain): makers 2 and 3 are left out
-  const order = round <= 1 ? [17, 21, 0, 16, 19, 1, 11, 18, 15, 9, 10, 14, 4, 5] : round === 2 ? [10, 22, 17, 16, 18, 20, 5, 9, 19, 13, 15, 6, 1, 14, 12, 7, 4, 8, 0] : [12, 23, 21, 20, 16, 17, 18, 13, 19, 14, 7, 6, 9, 11, 15, 5, 8, 1, 4];
+  const order = round <= 1 ? [17, 23, 0, 16, 19, 1, 11, 18, 15, 9, 10, 14, 4, 5] : round === 2 ? [10, 22, 17, 16, 18, 20, 5, 9, 19, 13, 15, 6, 1, 14, 12, 7, 4, 8, 0] : [12, 23, 20, 16, 17, 18, 13, 19, 14, 7, 6, 9, 11, 15, 5, 8, 1, 4];
   for (const m of order) {
     const c = makers[m]();
     if (c) { out.push(c); if (out.filter((y) => y.k !== 'read' && !y.inl).length >= 4) break; }

@@ -33,7 +33,7 @@ function langSwitch(ar: boolean, set: (ar: boolean) => void, taps: TapMaker, th:
     txt(lab, { z: 11, wt: 900, f: 'ui', c: on ? GREEN_E : th.muted, ta: 'c' }));
   return row({ jc: 'e', gap: 6 }, pill('AR', ar, true), pill(uiCode(), !ar, false));
 }
-export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: { coach?: string; cast?: string; /** a living scene's node (courseLesson.ts makes it: the phone plays its parts) */ scene?: (id: string) => N; folds?: { n: number }; inQuote?: boolean; open?: Set<string>; toggle?: (k: string) => void; at?: string; guide?: string; word?: (k: string, w: string) => void; tip?: string | null; count?: { k: number; tap: () => void } } = {}): N[] {
+export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: { coach?: string; cast?: string; /** a living scene's node (courseLesson.ts makes it: the phone plays its parts) */ scene?: (id: string) => N; folds?: { n: number }; inQuote?: boolean; open?: Set<string>; toggle?: (k: string) => void; at?: string; guide?: string; word?: (k: string, w: string) => void; tip?: string | null; count?: { k: number; tap: () => void }; /** a step-by-step chat: the last line shown */ shown?: number } = {}): N[] {
   const folds = o.folds ?? { n: 0 };
   const GB = [`screen learn lp cp cp-guide-screen ${o.guide ?? ''}`.trim(), 'cp-guidebook'];
   return vs.map((v, i): N => {
@@ -145,14 +145,20 @@ export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: 
         const GOLD = '#ffe6b422', GOLD_T = '#ffb8860b', kids: N[] = [];
         if (v.head) kids.push(row({ jc: 'c' }, colN({ p: [4, 12, 4, 12], r: 99, bg: alpha8(th.text, 0.07), fit: true }, tx(v.head, 13, th.muted, { ta: 'c' }))));
         let last = -1;
+        // met one line at a time (rule 8): the line just shown, the two before it faint for context, nothing after it
+        const upto = v.step && o.shown !== undefined ? o.shown : v.rows.length - 1, from = v.step && o.shown !== undefined ? Math.max(0, upto - 2) : 0;
         v.rows.forEach(([w, t], li) => {
+          if (li > upto || li < from) return;
+          const old = v.step && li < upto && o.shown !== undefined;
           if (w === 3) { kids.push(row({ jc: 'c', p: [2, 16, 2, 16], k: `n${li}` }, tx(t, 13, th.muted, { ta: 'c' }))); last = -1; return; }
           const end = v.ar ? w === 1 : w === 0, mid = w === 2, gapB = !t;
-          if (w !== last && w < 2) kids.push(row({ jc: end ? 'e' : 's', p: [6, 6, 0, 6] }, tx(ct(w === 0 ? 'c.prophet' : 'c.asker'), 12, w === 0 ? GOLD_T : th.muted, { wt: 800 })));
-          last = w;
           const key = li === v.key && !gapB;
-          if (key) kids.push(row({ jc: mid ? 'c' : end ? 'e' : 's', p: [2, 6, 0, 6], k: `kk${li}` }, row({ anim: 'star', p: [3, 10, 3, 10], r: 99, bg: '#ffffc800', fit: true }, tx(`★ ${ct('c.keyLine')}`, 12, '#ff6b4400', { wt: 900 }))));
-          kids.push(row({ jc: mid ? 'c' : end ? 'e' : 's', p: mid ? [0, 28, 0, 28] : end ? [0, 0, 0, 48] : [0, 48, 0, 0], k: `b${li}` }, colN({ p: [10, 14, 10, 14], r: 18, fit: true,
+          // the speaker's name and the key line's tag share one row, side by side (gate: the tag covered "The Prophet ﷺ")
+          const tag = key ? row({ p: [3, 10, 3, 10], r: 99, bg: '#ffffc800', fit: true, k: `kk${li}` }, tx(`★ ${ct('c.keyLine')}`, 12, '#ff6b4400', { wt: 900 })) : null;
+          const name = w !== last && w < 2 ? tx(ct(w === 0 ? 'c.prophet' : 'c.asker'), 12, w === 0 ? GOLD_T : th.muted, { wt: 800 }) : null;
+          if (name || tag) kids.push(row({ jc: mid ? 'c' : end ? 'e' : 's', p: [6, 6, 0, 6], gap: 8, rtl: end ? true : undefined }, name, tag));
+          last = w;
+          kids.push(row({ jc: mid ? 'c' : end ? 'e' : 's', p: mid ? [0, 28, 0, 28] : end ? [0, 0, 0, 48] : [0, 48, 0, 0], k: `b${li}${old ? 'o' : ''}`, op: old ? 0.45 : undefined, anim: v.step && li === upto && o.shown !== undefined && li > 0 ? 'up' : undefined }, colN({ p: [10, 14, 10, 14], r: 18, fit: true,
             tap: v.say && t ? taps.on(() => { void v.say!(t); }) : undefined, label: v.say && t ? t : undefined,
             bd: [key ? 3 : 2, gapB ? BLUE : key ? '#ffffc800' : w === 0 ? alpha8(GOLD, 0.55) : th.line], bg: w === 0 ? alpha8(GOLD, 0.13) : th.card },
             gapB ? tx('…', 20, BLUE_E, { wt: 900, ta: 'c' }) : v.ar ? arText(t, false, 19, th.text, { lh: 34 }) : tx(t, 16, th.text))));
