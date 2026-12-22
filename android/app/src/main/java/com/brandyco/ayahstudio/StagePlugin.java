@@ -1,9 +1,10 @@
 package com.brandyco.ayahstudio;
 
+import android.content.pm.ApplicationInfo;
 import android.graphics.Color;
+import android.view.Choreographer;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.animation.AnimationUtils;
 import android.webkit.WebView;
 
 import com.getcapacitor.JSArray;
@@ -32,7 +33,7 @@ public class StagePlugin extends Plugin {
         getActivity().runOnUiThread(() -> {
             try {
                 StageView s = view();
-                if (s != null) { f.run(s, AnimationUtils.currentAnimationTimeMillis()); s.kick(); }
+                if (s != null) { f.run(s, StageClock.ms()); s.kick(); }
                 call.resolve();
             } catch (Exception e) { call.reject(String.valueOf(e)); }
         });
@@ -113,6 +114,31 @@ public class StagePlugin extends Plugin {
         int id = call.getInt("id", 0);
         boolean on = call.getBoolean("on", true);
         ui(call, (s, now) -> { StageBendy f = s.figures.get(id); if (f != null) f.see(on, now); });
+    }
+
+    /** The QA recorder's clock (debuggable builds only): {hold: true} holds the stage's and the moments' time, {step: ms}
+     *  moves it on and answers once the frame at that time has reached the screen, {hold: false} lets it run again. */
+    @PluginMethod
+    public void clock(PluginCall call) {
+        if ((getContext().getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) == 0) { call.reject("debug builds only"); return; }
+        getActivity().runOnUiThread(() -> {
+            Boolean hold = call.getBoolean("hold");
+            if (Boolean.TRUE.equals(hold)) StageClock.hold();
+            else if (Boolean.FALSE.equals(hold)) StageClock.held = false;
+            Double step = call.getDouble("step");
+            if (step != null && StageClock.held) StageClock.t += step;
+            StageView s = view();
+            if (s != null) s.kick();
+            if (MomentView.current != null) MomentView.current.kick();
+            // Three frames: the moments and the stage tick at the new time, draw, and the frame reaches the screen.
+            Choreographer ch = Choreographer.getInstance();
+            ch.postFrameCallback(a -> ch.postFrameCallback(b -> ch.postFrameCallback(c -> {
+                JSObject o = new JSObject();
+                o.put("t", StageClock.t);
+                o.put("held", StageClock.held);
+                call.resolve(o);
+            })));
+        });
     }
 
     @PluginMethod

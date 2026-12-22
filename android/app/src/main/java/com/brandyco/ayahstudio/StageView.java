@@ -4,7 +4,6 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.animation.AnimationUtils;
 
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -54,7 +53,7 @@ public class StageView extends View {
 
     @Override
     protected void onDraw(Canvas c) {
-        long now = AnimationUtils.currentAnimationTimeMillis();
+        long now = StageClock.ms();
         if (last != 0) {
             float d = now - last;
             frames++; ms += d;

@@ -58,13 +58,17 @@ public class MomentView extends View implements Choreographer.FrameCallback {
         this.pics = pics;
         this.out = out;
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        current = this;
     }
 
     /** Time spent off the screen: the moments' clock stands still meanwhile, so a moment picks up where it was. While
      *  the app was in the background the frame loop used to run on for a moment left open (a chest waiting for its tap),
      *  and Android closed the app for using CPU there (Sentry AYAH-STUDIO-1T, 15 Dec). */
     private static double offMs = 0, offFrom = 0;
-    static double clock() { return System.nanoTime() / 1e6 - offMs; }
+    static double clock() { return StageClock.held ? StageClock.t + StageClock.momentOff : liveClock(); }
+    static double liveClock() { return System.nanoTime() / 1e6 - offMs; }
+    /** the newest moment view (the QA recorder moves it on with a held clock, StagePlugin.clock) */
+    static MomentView current;
 
     @Override protected void onWindowVisibilityChanged(int v) {
         super.onWindowVisibilityChanged(v);
@@ -86,7 +90,7 @@ public class MomentView extends View implements Choreographer.FrameCallback {
     }
 
     @Override public void doFrame(long nanos) {
-        double t = nanos / 1e6 - offMs;
+        double t = StageClock.held ? StageClock.t + StageClock.momentOff : nanos / 1e6 - offMs;
         if (statLast > 0) {
             double d = t - statLast;
             statFrames++; statMs += d; if (d > 20) statSlow++; if (d > statWorst) statWorst = d;

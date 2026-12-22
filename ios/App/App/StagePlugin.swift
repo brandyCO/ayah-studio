@@ -216,6 +216,9 @@ final class StageBendy {
     /// Where each hand was last drawn while turned (its smear comes from how fast it went), and the frame's time step.
     private var ph: [CGPoint?] = [nil, nil]
     private var lastDt: CGFloat = 1 / 60
+    /// the hands' last speed: a second drawing at the same moment (a held clock) keeps the smear
+    private var pv: [CGPoint] = [.zero, .zero]
+    private var sameNow = false
 
     init(stage: StageView, scope: String, rig: StageRig, feel: [CGFloat], bold: Bool, hold: String, phase: CGFloat) {
         self.stage = stage; self.scope = scope + "|"; self.R = rig; self.bold = bold
@@ -472,7 +475,8 @@ final class StageBendy {
             dx += leaveDx * StageEase.IN.at(p); a *= 1 - p
         }
         let dt = last != 0 ? min(0.05, max(0, CGFloat(now - last) / 1000)) : 1 / 60
-        last = now; lastDt = max(1 / 240, dt)
+        sameNow = last != 0 && now == last
+        last = now; if !sameNow { lastDt = max(1 / 240, dt) }
         want(now)
         if faceO != nil && now > faceTill { faceO = nil }
         var f = !w.face.isEmpty ? w.face : (faceO ?? "")
@@ -569,9 +573,12 @@ final class StageBendy {
         for i in 0..<2 where free[i] {
             let A = arm(i); arms[i] = A
             z[i] = -(R.sh[i].x - 100) * ys + 4 * yc
-            let p0 = ph[i], vx = p0 != nil ? (A.H.x - p0!.x) / lastDt : 0, vy = p0 != nil ? (A.H.y - p0!.y) / lastDt : 0
-            ph[i] = A.H
-            sm[i] = bold ? smearAt(A.H.x, A.H.y, vx, vy) : nil
+            if !sameNow || ph[i] == nil {
+                let p0 = ph[i]
+                pv[i] = p0 != nil ? CGPoint(x: (A.H.x - p0!.x) / lastDt, y: (A.H.y - p0!.y) / lastDt) : .zero
+                ph[i] = A.H
+            }
+            sm[i] = bold ? smearAt(A.H.x, A.H.y, pv[i].x, pv[i].y) : nil
         }
         for i in 0..<2 { if let A = arms[i], z[i] < 0 { hose(c, A, 0); hand(c, A, i) } }
         warp(c, body, 1)

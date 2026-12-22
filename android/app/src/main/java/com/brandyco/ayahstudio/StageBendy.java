@@ -189,6 +189,8 @@ final class StageBendy {
     private boolean yon; private float yc = 1, ys;
     /** Where each hand was last drawn while turned (its smear comes from how fast it went), and the frame's time step. */
     private final float[][] ph = new float[2][2]; private final boolean[] hasPh = new boolean[2];
+    /** the hands' last speed: a second drawing at the same moment (two invalidates in one frame, a held clock) keeps the smear */
+    private final float[][] pv = new float[2][2]; private boolean sameNow;
     private float lastDt = 1 / 60f;
 
     // What it is doing.
@@ -459,7 +461,8 @@ final class StageBendy {
             alpha *= 1 - p;
         }
         float dt = last != 0 ? Math.min(0.05f, Math.max(0, (now - last) / 1000f)) : 1 / 60f;
-        last = now; lastDt = Math.max(1 / 240f, dt);
+        sameNow = last != 0 && now == last;
+        last = now; if (!sameNow) lastDt = Math.max(1 / 240f, dt);
         want(now);
         // The face: the move's, else one asked for (for a while), else the resting one; only once its pictures are in.
         if (faceO != null && now > faceTill) faceO = null;
@@ -581,8 +584,11 @@ final class StageBendy {
             if (!free[i]) continue;
             Arm A = arm(i); arms[i] = A;
             z[i] = -(R.sh[i][0] - 100) * ys + 4 * yc;
-            float vx = hasPh[i] ? (A.H[0] - ph[i][0]) / lastDt : 0, vy = hasPh[i] ? (A.H[1] - ph[i][1]) / lastDt : 0;
-            ph[i][0] = A.H[0]; ph[i][1] = A.H[1]; hasPh[i] = true;
+            if (!sameNow || !hasPh[i]) {
+                pv[i][0] = hasPh[i] ? (A.H[0] - ph[i][0]) / lastDt : 0; pv[i][1] = hasPh[i] ? (A.H[1] - ph[i][1]) / lastDt : 0;
+                ph[i][0] = A.H[0]; ph[i][1] = A.H[1]; hasPh[i] = true;
+            }
+            float vx = pv[i][0], vy = pv[i][1];
             sm[i] = bold ? smearAt(A.H[0], A.H[1], vx, vy) : null;
         }
         for (int i = 0; i < 2; i++) if (arms[i] != null && z[i] < 0) { hose(c, arms[i], 0); hand(c, arms[i], i); }
