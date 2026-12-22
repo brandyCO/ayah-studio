@@ -54,8 +54,9 @@ async function run(m: Promise7): Promise<'go' | 'later' | null> {
   const ground = Math.round(H * 0.6), cx = W / 2;
   const rect = { x: Math.round(cx - aw / 2), y: Math.round(ground - 250 * u), w: aw, h: Math.round(262 * u) };
   const eyeY = ground - 140 * u, headTop = ground - 232 * u;
-  const LW = Math.round(Math.min(W * 0.11, 46)), LH = Math.round((LW * 30) / 24);
-  const rx = Math.min(W * 0.42 - LW / 2, 190), ry = Math.max(rx * 0.75, (232 - 140) * u + LH / 2 + 22);
+  // (a tall, open arch: the lanterns clear the head by a lantern's height, never crowd it)
+  const LW = Math.round(Math.min(W * 0.12, 50)), LH = Math.round((LW * 30) / 24);
+  const rx = Math.min(W * 0.45 - LW / 2, 210), ry = Math.max(rx * 0.92, (232 - 140) * u + LH / 2 + 30);
   const spots = [0, 1, 2, 3, 4, 5, 6].map((i) => {
     const a = (promiseAngle(i, way) * Math.PI) / 180;
     return { x: cx + rx * Math.cos(a), y: Math.max(LH * 0.9 + 30, eyeY - ry * Math.sin(a)) };

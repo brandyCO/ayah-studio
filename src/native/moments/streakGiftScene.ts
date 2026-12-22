@@ -79,10 +79,6 @@ async function run(m: StreakGift): Promise<boolean> {
   const crestP = pic(`g100|crest|${C}|${SC}`, () => svgCanvas(C, C, '0 0 100 100', devotedCrest(false, 'gc'), SC), 3);
   const maskP = pic(`g100|mask|${C}|${SC}`, () => svgCanvas(C, C, '0 0 100 100', devotedCrest(false, 'gm'), SC), 3);
   const starP = pic('g100|star', () => svgCanvas(24, 24, '0 0 100 100', STAR4, SC), 3);
-  const puffP = pic(`g100|puff|${SC}`, () => drawCanvas(40, 40, SC, (g) => {
-    g.fillStyle = 'rgba(226,214,255,.9)'; g.beginPath(); g.arc(20, 20, 18, 0, Math.PI * 2); g.fill();
-    g.fillStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.arc(15, 14, 7, 0, Math.PI * 2); g.fill();
-  }), 2);
   const tP = [kick, title].map((t) => pic(t.key, () => t.draw(SC), 1));
   const btnP = pic(`g100|btn|${goT.key}|${BW}|${SC}`, () => {
     const im = goT.draw(SC);
@@ -115,7 +111,7 @@ async function run(m: StreakGift): Promise<boolean> {
   const shadeAt = (t: number) => { const k = 1 - clamp(giftHeight(t, h0) / 240); return { sx: 0.35 + 0.65 * k, sy: 0.35 + 0.65 * k, op: t < B.drop ? 0 : 0.15 + 0.55 * k }; };
   // The lid: one throw under gravity (a constant spin in the air, once round, so it lands flat), a small bounce, a rock.
   const hl = 0.95 * S, vy0 = Math.sqrt(2 * Gp * hl), room = side > 0 ? W - 10 - 0.4 * S - xp : xp - 10 - 0.4 * S;
-  const away = room < 0.72 * S; // no room on this screen: it flies off the side instead
+  const away = room < 0.45 * S; // no room on this screen: it flies off the side instead
   const dyL = away ? H - py + S : 0.39 * S;
   const T = (vy0 + Math.sqrt(vy0 * vy0 + 2 * Gp * dyL)) / Gp;
   const dxL = away ? side * (room + 0.9 * S) : side * Math.min(1.02 * S, room);
@@ -156,9 +152,12 @@ async function run(m: StreakGift): Promise<boolean> {
   const lidL = s.layer({ i: lidP, x: 0, y: 0, w: S, h: S, ox: 0.5, oy: 0.44, p: lidBox });
   const bowL = s.layer({ i: bowP, x: 0, y: 0, w: S, h: S, ox: 0.5, oy: 0.36, p: lidL });
   const glint = s.layer({ i: starP, x: xp - 14, y: Math.max(40, 0.1 * H) - 14, w: 28, h: 28, op: 0 });
-  const puffAt = (x: number, y: number, z: number) => s.layer({ i: puffP, x: x - z / 2, y: y - z / 2, w: z, h: z, op: 0 });
-  const puffs = [-1, 1].map((sd) => puffAt(xp + sd * 0.36 * S, ground - 0.04 * S, 0.22 * S));
-  const lidPuffs = away ? [] : [-1, 1].map((sd) => puffAt(xp + dxL + sd * 0.3 * S, ground - 0.03 * S, 0.16 * S));
+  // Dust: soft round clouds low on the ground, kicked out sideways (three a side, each its own size and speed).
+  const puffAt = (x: number, y: number, z: number) => s.layer({ k: 3, st: [[0, '#8cd9ccf5'], [0.55, '#40d9ccf5'], [1, '#00d9ccf5']], cx: 0.5, cy: 0.5, rx: 0.5, ry: 0.5,
+    x: x - z / 2, y: y - z * 0.35, w: z, h: z * 0.7, op: 0 });
+  const DUST = [[0.3, 0.26, 1], [0.42, 0.2, 0.8], [0.22, 0.17, 1.25]] as const;
+  const puffs = [-1, 1].flatMap((sd) => DUST.map(([dx, z, k]) => ({ l: puffAt(xp + sd * dx * S, ground - 0.03 * S, z * S), sd, k })));
+  const lidPuffs = away ? [] : [-1, 1].flatMap((sd) => DUST.slice(0, 2).map(([dx, z, k]) => ({ l: puffAt(xp + dxL + sd * dx * 0.8 * S, ground - 0.02 * S, z * 0.75 * S), sd, k })));
   const words = [kick, title].map((t, i) => s.layer({ i: tP[i], x: (W - t.w) / 2, y: [ky, ty][i], w: t.w, h: t.h, op: 0 }));
   const btn = s.layer({ i: btnP, x: bx, y: by, w: BW, h: BH + EDGE, op: 0 });
   const skip = s.region(null, ['end'], 'skip', true);
@@ -212,11 +211,12 @@ async function run(m: StreakGift): Promise<boolean> {
     const sh = sampled(shadeAt, B.drop - 0.02, B.rest + 0.05);
     s.anim(shadow, sh.kfs, { d: sh.d, dl: sh.dl + OFF * 1000, easing: 'linear', fill: 'backwards' });
     // Dust kicked out at the first hit, a little at the second.
-    puffs.forEach((l, i) => {
-      const sd = i ? 1 : -1;
-      s.anim(l, [{ opacity: 0, transform: 'translate(0px, 0px) scale(.4)' }, { opacity: 0.85, transform: `translate(${sd * 0.06 * S}px, 0px) scale(.7)`, offset: 0.1 },
-        { opacity: 0, transform: `translate(${sd * 0.42 * S}px, ${-0.1 * S}px) scale(1.5)` }], { d: 520, dl: ms(B.land), easing: 'ease-out', fill: 'backwards' });
-    });
+    const kickDust = (list: typeof puffs, at: number, far: number) => list.forEach(({ l, sd, k }) => s.anim(l, [
+      { opacity: 0, transform: 'translate(0px, 0px) scale(.35)' },
+      { opacity: 1, transform: `translate(${sd * 0.05 * S * k}px, 0px) scale(.75)`, offset: 0.12 },
+      { opacity: 0, transform: `translate(${sd * far * S * k}px, ${-0.07 * S * k}px) scale(${1.3 + 0.3 * k})` },
+    ], { d: Math.round(560 * k), dl: at, easing: 'cubic-bezier(.15, .7, .3, 1)', fill: 'backwards' }));
+    kickDust(puffs, ms(B.land), 0.4);
     s.hap(ms(B.land), [22]);
     s.hap(ms(B.b1), [8]);
     s.ev(ms(B.land), 'land');
@@ -230,11 +230,7 @@ async function run(m: StreakGift): Promise<boolean> {
       { d: fly.d, dl: ms(B.pop), easing: 'linear' });
     if (!away) {
       s.hap(ms(B.pop + T), [10]);
-      lidPuffs.forEach((l, i) => {
-        const sd = i ? 1 : -1;
-        s.anim(l, [{ opacity: 0, transform: 'scale(.4)' }, { opacity: 0.8, transform: `translate(${sd * 0.05 * S}px, 0px) scale(.7)`, offset: 0.1 },
-          { opacity: 0, transform: `translate(${sd * 0.3 * S}px, ${-0.06 * S}px) scale(1.3)` }], { d: 440, dl: ms(B.pop + T), easing: 'ease-out', fill: 'backwards' });
-      });
+      kickDust(lidPuffs, ms(B.pop + T), 0.26);
     }
     // Light pours out: the box glows, a column of light rises from it.
     s.anim(boxGlow, [{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'scale(1.1)', offset: 0.4 }, { opacity: 0.85, transform: 'scale(1)' }], { d: 520, dl: ms(B.pop), easing: 'ease-out', fill: 'backwards' });
