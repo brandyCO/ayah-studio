@@ -83,13 +83,29 @@ export interface Want {
    *  at that angle, never a flat cut-out squeezed) and `sc` scaled, all about the middle of the body (PIVOT). Its
    *  shadow stays on the ground. */
   tx: number; ty: number; rot: number; yaw: number; sc: number;
+  /** Where the pupils look this moment (the figure's units, as its darting eyes: x right, y down), or null for the
+   *  player's own choice. The eyes lead: a move looks at what it reacts to before the body goes. */
+  look: number[] | null;
+  /** The robe's hem flared out (+, the lower robe wider: air under it, a spin) or pulled in (−). A spring with little
+   *  damping chases it, so the hem trails the body and swings past before it settles. */
+  flare: number;
+  /** A drawn pose of the character's own (a personality's move: feelings.ts SCRIPTS pose), `q` how far there and `sh`
+   *  1 once the hand takes its shape; the stage turns it into `at`, `el`, `shape` and its face. */
+  pose: [string, number, number] | null;
 }
+/** How much of a hem flare a height of the body takes (0 = the feet on the ground, 1 = the neck): all of it at the hem
+ *  (0.12), easing in from the feet and gone by the waist. */
+export const hemK = (v: number) => {
+  if (v <= 0 || v >= 0.7) return 0;
+  const f = Math.max(0, (v - 0.12) / 0.58);
+  return Math.sin((Math.PI / 2) * Math.min(1, v / 0.12)) * (1 - f) * (1 - f);
+};
 /** Where the whole character turns and scales about (box units: the middle of the body, the head and feet included). */
 export const PIVOT = [100, 160];
 /** `t` seconds into a gesture lasting `d`; `T` the clock (a rider's gestures keep time with the gait). */
 export type Gesture = (t: number, d: number, rig: BendyRig, T: number) => Want;
 
-export const W0 = (): Want => ({ lift: 0, sq: 1, bulge: 0, bend: 0, hip: 0, tilt: 0, face: '', hands: [null, null], open: [false, false], snap: 1, arm: 1, wob: 1, at: null, el: null, shape: null, dip: 0, tx: 0, ty: 0, rot: 0, yaw: 0, sc: 1 });
+export const W0 = (): Want => ({ lift: 0, sq: 1, bulge: 0, bend: 0, hip: 0, tilt: 0, face: '', hands: [null, null], open: [false, false], snap: 1, arm: 1, wob: 1, at: null, el: null, shape: null, dip: 0, tx: 0, ty: 0, rot: 0, yaw: 0, sc: 1, look: null, flare: 0, pose: null });
 const ss = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const seg = (t: number, a: number, b: number) => ss((t - a) / (b - a));
 
@@ -219,7 +235,7 @@ function riding(T: number, camel: boolean): Want {
 /** One bendy character. */
 export class Bendy {
   private lift: Spring; private sq: Spring; private bulge: Spring; private bend: Spring; private hip: Spring; private tilt: Spring;
-  private hx: Spring; private hy: Spring; private hs: Spring; private dip: Spring;
+  private hx: Spring; private hy: Spring; private hs: Spring; private dip: Spring; private flare: Spring;
   private hands: { x: Spring; y: Spring }[];
   /** Each arm's pull towards a drawn elbow (0 none, 1 the curve runs through it) and that elbow. */
   private elw: Spring[]; private elT: (number[] | null)[] = [null, null];
@@ -252,6 +268,8 @@ export class Bendy {
     this.t = o.phase ?? 0;
     this.ao = L.rest ? 0 : 1;
     this.dip = new Spring(0, 200 * k, 15 * c);
+    // The hem: soft and lightly damped, so it trails and swings past (follow-through).
+    this.flare = new Spring(0, 260, 9);
     this.elw = [0, 1].map(() => new Spring(0, 220, 26));
     this.lift = new Spring(0, 900 * k, 40 * c); this.sq = new Spring(1, 520 * k, 15 * c); this.bulge = new Spring(0, 420 * k, 14 * c);
     this.bend = new Spring(0, 160 * k, 11 * c); this.hip = new Spring(0, 200 * k, 12 * c); this.tilt = new Spring(0, 140 * k, 10 * c);
@@ -265,7 +283,7 @@ export class Bendy {
   // ---------- the body's curve: a point at height v (0 = the feet, 1 = the neck) and its width there
   private get H() { return this.base - this.neck[1]; }
   private bx(v: number) { return (this.bend.x * v * v + this.hip.x * Math.sin(Math.PI * Math.min(1, Math.max(0, v)))) * this.feel.bend; }
-  private wx(v: number) { const sy = Math.max(0.5, this.sq.x); return (1 / Math.sqrt(sy)) * (1 + this.bulge.x * Math.sin(Math.PI * Math.min(1, Math.max(0, v)))); }
+  private wx(v: number) { const sy = Math.max(0.5, this.sq.x); return (1 / Math.sqrt(sy)) * (1 + this.bulge.x * Math.sin(Math.PI * Math.min(1, Math.max(0, v))) + this.flare.x * hemK(v)); }
   private Y(v: number) { return this.base - this.lift.x - v * this.H * this.sq.x; }
   /** Where a point of the resting body (box units) is now. */
   private at(x: number, y: number) { const v = (this.base - y) / this.H; return [100 + (x - 100) * this.wx(v) + this.bx(v), this.Y(v)]; }
@@ -299,7 +317,7 @@ export class Bendy {
   }
   /** Whether everything has come to rest (the caller may draw less often). */
   settled() {
-    const sp = [this.sq, this.bulge, this.bend, this.hip, this.tilt, this.hs, this.dip];
+    const sp = [this.sq, this.bulge, this.bend, this.hip, this.tilt, this.hs, this.dip, this.flare];
     return this.ao === 0 && sp.every((s) => Math.abs(s.v) < 0.02) && this.hands.every((h) => Math.abs(h.x.v) + Math.abs(h.y.v) < 0.5);
   }
   private tick(dt: number, w: Want) {
@@ -311,6 +329,7 @@ export class Bendy {
     const k0 = this.sq.k, cq = this.sq.c; this.sq.k = k0 * snap; if (this.v2) this.sq.c = cq * Math.sqrt(snap);
     this.sq.step(w.sq, dt); this.sq.k = k0; this.sq.c = cq;
     this.bulge.step(w.bulge, dt); this.bend.step(w.bend, dt); this.hip.step(w.hip, dt); this.tilt.step(w.tilt, dt); this.dip.step(w.dip, dt);
+    this.flare.step(w.flare ?? 0, dt);
     for (let i = 0; i < 2; i++) this.elw[i].step(this.elT[i] ? 1 : 0, dt);
     if (c0) loose.forEach((sp, j) => { sp.c = c0[j]; });
     // The head chases the top of the body's curve, and squashes after the body does.

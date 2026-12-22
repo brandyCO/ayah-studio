@@ -23,7 +23,9 @@ let waiting = 0;
 const stages: { s: BendyStage; done: Set<number> }[] = [];
 for (let i = 0; i < figs.length; i++) {
   const f = { ...DEFAULT, hold: 0, pose: 0, pet: 0, ...figs[i] } as Fig, code = encode(f);
-  const bold = bolds[i] === '1', box = bold ? BOLD_BOX : CALM_BOX, per = (feels[i] || 'calm') as keyof typeof ENERGY;
+  // `?box=x,y,w,h` a bigger box in figure units (a leap or a fire day goes far past the usual one)
+  const qb = q.get('box')?.split(',').map(Number);
+  const bold = bolds[i] === '1', box = qb?.length === 4 ? qb : bold ? BOLD_BOX : CALM_BOX, per = (feels[i] || 'calm') as keyof typeof ENERGY;
   const px = (W * dpr) / 200;
   const cv = document.createElement('canvas');
   cv.width = Math.round(box[2] * px); cv.height = Math.round(box[3] * px);

@@ -95,12 +95,15 @@ enum StageRead {
 
 // ---------- the moves (stageActor.ts `trackOf`)
 final class StageTrack { var n = 1; var d: [CGFloat] = []; var faces: [String] = [""] }
-/// Numbers per frame (stageActor.ts TRACK_F): the body's 28, then the whole character's move (tx, ty, rot, yaw, sc).
-let TRACK_F = 33
+/// Numbers per frame (stageActor.ts TRACK_F): the body's 28, then the whole character's move (tx, ty, rot, yaw, sc),
+/// then where the pupils look up or down and the hem's flare.
+let TRACK_F = 35
 /// The numbers per frame before the whole character's move (an opening kept from an older version).
 let TRACK_F0 = 28
-/// The whole character's move at rest: tx, ty, rot, yaw, sc.
-let TRACK_MOVE0: [CGFloat] = [0, 0, 0, 0, 1]
+/// The numbers per frame before the pupils' height and the hem (a track kept from an older version).
+let TRACK_F1 = 33
+/// The whole character's move at rest (tx, ty, rot, yaw, sc), then the pupils' height and the hem's flare.
+let TRACK_MOVE0: [CGFloat] = [0, 0, 0, 0, 1, 0, 0]
 /// A turn round is drawn from STAGE_TURN_N pictures (bendy.ts TURN_N), 22.5 degrees apart.
 let STAGE_TURN_N = 16
 /// How far in front of the body a hand is carried while turned (bendy.ts HAND_Z).
@@ -109,7 +112,7 @@ func stageTurnIndex(_ yaw: CGFloat) -> Int { let i = Int((yaw / (360 / CGFloat(S
 /// A track's numbers laid out TRACK_F a frame (a track of TRACK_F0 numbers a frame gets the move at rest).
 func stageTrackData<T>(_ d: [T], _ n: Int) -> [CGFloat] {
     var out = [CGFloat](repeating: 0, count: n * TRACK_F)
-    let st = d.count == n * TRACK_F0 ? TRACK_F0 : TRACK_F
+    let st = d.count == n * TRACK_F0 ? TRACK_F0 : d.count == n * TRACK_F1 ? TRACK_F1 : TRACK_F
     for i in 0..<n {
         for j in 0..<TRACK_F {
             let k = i * st + j
@@ -123,7 +126,7 @@ let TRACK_SHAPES = ["fist", "open", "cup", "point", "thumb", "raise", "palm", "w
 
 struct StageWant {
     var lift: CGFloat = 0, sq: CGFloat = 1, bulge: CGFloat = 0, bend: CGFloat = 0, hip: CGFloat = 0, tilt: CGFloat = 0, dip: CGFloat = 0
-    var snap: CGFloat = 1, arm: CGFloat = 1, wob: CGFloat = 1, lookX: CGFloat = 0
+    var snap: CGFloat = 1, arm: CGFloat = 1, wob: CGFloat = 1, lookX: CGFloat = 0, lookY: CGFloat = 0, flare: CGFloat = 0
     var hands: [CGPoint?] = [nil, nil], open = [false, false], at: [CGPoint?] = [nil, nil], el: [CGPoint?] = [nil, nil]
     var shape: [String?] = [nil, nil]
     var face = ""
@@ -146,6 +149,7 @@ struct StageWant {
         face = fi >= 0 && fi < t.faces.count ? t.faces[fi] : ""
         lookX = d[o + 27]
         tx = d[o + 28]; ty = d[o + 29]; rot = d[o + 30]; yaw = d[o + 31]; sc = d[o + 32]
+        lookY = d[o + 33]; flare = d[o + 34]
     }
 }
 
@@ -182,7 +186,7 @@ final class StageBendy {
     private let bold: Bool
     private let free: [Bool]
     private let fk, fdamp, fbend, farms, fhead: CGFloat
-    private let lift, sq, bulge, bend, hip, tilt, hx, hy, hs, dip: StageSpring
+    private let lift, sq, bulge, bend, hip, tilt, hx, hy, hs, dip, flare: StageSpring
     private var hands: [[StageSpring]] = []
     private var elw: [StageSpring] = []
     private var elT: [CGPoint?] = [nil, nil]
@@ -229,6 +233,8 @@ final class StageBendy {
         t = phase
         let k = fk, c = fdamp
         dip = StageSpring(0, 200 * k, 15 * c)
+        // The hem: soft and lightly damped, so it trails the body and swings past (bendy.ts flare).
+        flare = StageSpring(0, 260, 9)
         elw = [StageSpring(0, 220, 26), StageSpring(0, 220, 26)]
         lift = StageSpring(0, 900 * k, 40 * c); sq = StageSpring(1, 520 * k, 15 * c); bulge = StageSpring(0, 420 * k, 14 * c)
         bend = StageSpring(0, 160 * k, 11 * c); hip = StageSpring(0, 200 * k, 12 * c); tilt = StageSpring(0, 140 * k, 10 * c)
@@ -365,7 +371,14 @@ final class StageBendy {
     // The body's curve: a point at height v (0 = the feet, 1 = the neck) and its width there.
     private var H: CGFloat { BASE - neck.y }
     private func bx(_ v: CGFloat) -> CGFloat { (bend.x * v * v + hip.x * sin(.pi * min(1, max(0, v)))) * fbend }
-    private func wx(_ v: CGFloat) -> CGFloat { let sy = max(0.5, sq.x); return (1 / sqrt(sy)) * (1 + bulge.x * sin(.pi * min(1, max(0, v)))) }
+    private func wx(_ v: CGFloat) -> CGFloat { let sy = max(0.5, sq.x); return (1 / sqrt(sy)) * (1 + bulge.x * sin(.pi * min(1, max(0, v))) + flare.x * StageBendy.hemK(v)) }
+    /// How much of the hem's flare a height of the body takes (bendy.ts hemK): all of it at the hem (0.12), easing in
+    /// from the feet on the ground and gone by the waist.
+    static func hemK(_ v: CGFloat) -> CGFloat {
+        if v <= 0 || v >= 0.7 { return 0 }
+        let f = max(0, (v - 0.12) / 0.58)
+        return sin(.pi / 2 * min(1, v / 0.12)) * (1 - f) * (1 - f)
+    }
     private func Y(_ v: CGFloat) -> CGFloat { BASE - lift.x - v * H * sq.x }
     private func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { let v = (BASE - y) / H; return CGPoint(x: 100 + (x - 100) * wx(v) + bx(v), y: Y(v)) }
 
@@ -399,6 +412,7 @@ final class StageBendy {
         sq.k = k0 * snap; if bold { sq.c = cq * sqrt(snap) }
         sq.step(w.sq, dt); sq.k = k0; sq.c = cq
         bulge.step(w.bulge, dt); bend.step(w.bend, dt); hip.step(w.hip, dt); tilt.step(w.tilt, dt); dip.step(w.dip, dt)
+        flare.step(w.flare, dt)
         for i in 0..<2 { elw[i].step(elT[i] != nil ? 1 : 0, dt) }
         if w.wob != 1 { for (j, s) in loose.enumerated() { s.c = c0[j] } }
         let nk = at(100, neck.y)
@@ -488,7 +502,7 @@ final class StageBendy {
         if cur == nil && faceO == nil {
             let p = t.truncatingRemainder(dividingBy: 11.6) / 11.6
             for d in StageBendy.DART where p >= d.0 { look = CGPoint(x: d.1, y: d.2) }
-        } else if cur != nil { look = CGPoint(x: w.lookX, y: 0) }
+        } else if cur != nil { look = CGPoint(x: w.lookX, y: w.lookY) }
         step(dt)
         if a <= 0 { return true }
         alpha = a

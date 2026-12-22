@@ -59,14 +59,15 @@ export class Nat {
       const i = Math.floor(((now - this.curAt) / 1000) * 60);
       if (i >= this.cur.n) this.cur = null;
       else {
-        const d = this.cur.data, o = i * TRACK_F, w = W0();
+        const d = this.cur.data, F = Math.round(d.length / this.cur.n) || TRACK_F, o = i * F, w = W0();
         [w.lift, w.sq, w.bulge, w.bend, w.hip, w.tilt, w.dip, w.snap, w.arm, w.wob] = d.slice(o, o + 10);
         const two = (j: number) => (d[j] === NUL ? null : [d[j], d[j + 1]]);
         w.hands = [two(o + 10), two(o + 12)]; w.open = [!!d[o + 14], !!d[o + 15]];
         w.at = [two(o + 16), two(o + 18)]; w.el = [two(o + 20), two(o + 22)];
         w.shape = [SHAPES[d[o + 24]] ?? null, SHAPES[d[o + 25]] ?? null];
         w.face = this.cur.faces[d[o + 26]] ?? ''; (w as J).lookX = d[o + 27];
-        [w.tx, w.ty, w.rot, w.yaw, w.sc] = d.slice(o + 28, o + 33);
+        if (F > 28) [w.tx, w.ty, w.rot, w.yaw, w.sc] = d.slice(o + 28, o + 33);
+        if (F > 33) { (w as J).lookY = d[o + 33]; w.flare = d[o + 34]; }
         return w;
       }
     }
@@ -87,7 +88,7 @@ export class Nat {
     w.face = f;
     let look = [0, 0];
     if (!this.cur && !this.faceO) { const p = (this.t % 11.6) / 11.6; for (const [a, x, y] of DART) if (p >= a) look = [x, y]; }
-    else if (this.cur) look = [(w as J).lookX, 0];
+    else if (this.cur) look = [(w as J).lookX, (w as J).lookY ?? 0];
     this.b!.look = look;
     this.b!.step(dt, w);
     this.t += dt;

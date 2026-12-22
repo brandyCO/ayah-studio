@@ -3,10 +3,11 @@
 // cheer, placed here); the scene draws the rest: a warm glow that builds, the big flame each one stands in (drawFire
 // in the theme's colours, drawn once, then flickered, swayed and burst by the phone), shock rings and a flash, the
 // screen's jolts, the number slamming in and flipping over to today's, the label, the level, the line, Continue.
-// The layout is streakFire.css written out as numbers. The page plays only the sounds, the sparks (Stage) and the
-// characters' feelings.
-import { sfx } from '../../ui/sfx';
+// The layout is streakFire.css written out as numbers. The page plays only the sparks (Stage) and the characters'
+// feelings. No sounds: haptics only, on the beats (the number landing and flipping, the light gathering, the fire
+// catching, the landing).
 import { holdPage, momentLight } from '../../ui/juice';
+import type { POWER_B } from '../../ui/stageMoves';
 import { rewardPalette, rgba, themeById, themeId } from '../../ui/theme';
 import { drawFire, themeFire } from '../../ui/flatFire';
 import { APEX, heat as heatAt, pose } from '../../ui/powerUp';
@@ -24,7 +25,7 @@ export interface PowerMoment {
   /** A friend beside (their character code, null when private: no character then). */
   friend?: { code: string | null; lamp?: number };
   words: { kick: string; label: string; level: string | null; sub: string; ok: string };
-  B: { crouch: number; leap: number; ignite: number; fall: number; land: number; slam: number; flip: number; done: number };
+  B: typeof POWER_B;
 }
 
 const LAMP: Record<number, [string, string, string]> = { 1: ['#f0b27f', '#8a4a1f', '#ffb37a'], 2: ['#eef2f6', '#6b7785', '#dfe8f2'], 3: ['#ffe08a', '#a8761a', '#ffd36b'], 4: ['#e6f7ff', '#3a8fc2', '#9fe2ff'] };
@@ -168,10 +169,10 @@ async function run(c: PowerMoment): Promise<boolean> {
     const chestY = foot - figH * 0.5, hr = figW * 1.3;
     const halo = s.layer({ k: 3, st: [[0, argb('#ffffff', 0.95)], [0.3, argb(FIRE.rim, 0.55)], [1, argb(FIRE.top, 0)]], cx: 0.5, cy: 0.5, rx: 0.5, ry: 0.5,
       x: cx - hr / 2, y: chestY - hr / 2, w: hr, h: hr, p: shake, op: 0 });
-    const nm = momentLight() ? 6 : 12;
+    const nm = momentLight() ? 6 : 12, edge = Math.hypot(W, H) * 0.5;
     const motes = Array.from({ length: nm }, (_, i) => {
-      const a = (i / nm) * Math.PI * 2 + 0.4, far = figW * (0.95 + ((i * 7) % 4) * 0.12), r = figW * (0.12 + ((i * 5) % 3) * 0.03);
-      return { l: s.layer({ i: dropP, x: cx - r / 2, y: chestY - r / 2, w: r, h: r, p: shake, op: 0 }), dx: Math.cos(a) * far, dy: Math.sin(a) * far * 0.85 };
+      const a = (i / nm) * Math.PI * 2 + 0.4, far = edge * (0.62 + ((i * 7) % 4) * 0.1), r = figW * (0.12 + ((i * 5) % 3) * 0.03);
+      return { l: s.layer({ i: dropP, x: cx - r / 2, y: chestY - r / 2, w: r, h: r, p: shake, op: 0 }), a, far, turn: i % 2 ? -1 : 1 };
     });
     return { cx, shadow, glow, flame, rings, drops, halo, motes };
   });
@@ -204,11 +205,15 @@ async function run(c: PowerMoment): Promise<boolean> {
   };
   const rise = (l: number, dl: number, dy = 10, d = 400) => { if (l >= 0) s.anim(l, [{ opacity: 0, transform: `translateY(${dy}px)` }, { opacity: 1, transform: 'none' }], { d, dl, easing: 'cubic-bezier(.2, 1.4, .4, 1)', fill: 'backwards' }); };
   const peak = 0.85 + lvl * 0.06;
+  // The fire bursts up from the feet as one flame: it shoots up from nothing past its height and settles (never two
+  // shapes either side: no wings).
+  const backOut = (x: number) => { const q = Math.min(1, Math.max(0, x)) - 1; return 1 + 2.3 * q * q * q + 1.3 * q * q; };
   const fk = (t: number, d: number) => {
     const hg = Math.min(1.25, heatAt(t - d, lvl)), lift = pose(t, d).y * sh;
     const fl = 1 + 0.04 * Math.sin(t / 1000 * 5.2) + 0.02 * Math.sin(t / 1000 * 13);
     const sk = Math.atan((Math.sin(t / 1000 * 2.1) * figW * 0.05) / FS.h);
-    return { opacity: hg < 0.3 ? 0 : 1, transform: `translate(0px, ${lift.toFixed(1)}px) skewX(${sk.toFixed(4)}rad) scale(${Math.min(1, 0.55 + hg * 0.45).toFixed(3)}, ${(Math.min(1.15, hg) * fl).toFixed(3)})` };
+    const gx = (t - d - B.ignite) / 240, gy = 0.06 + 0.94 * backOut(gx), gw = 0.5 + 0.5 * Math.min(1, Math.max(0, gx * 1.6));
+    return { opacity: t - d < B.ignite || hg < 0.3 ? 0 : 1, transform: `translate(0px, ${lift.toFixed(1)}px) skewX(${sk.toFixed(4)}rad) scale(${(Math.min(1, 0.55 + hg * 0.45) * gw).toFixed(3)}, ${(Math.min(1.15, hg) * fl * gy).toFixed(3)})` };
   };
   const run = (a: number, b: number, d: number) => { const kf: Keyframe[] = []; for (let t = a; t <= b + 0.5; t += 1000 / 30) kf.push(fk(t, d)); return kf; };
   const lp = 1300 * 4;
@@ -233,13 +238,19 @@ async function run(c: PowerMoment): Promise<boolean> {
       // Drops pinch off the tip and rise away (streakFire.css ff-drop).
       p.drops.forEach((dr, k) => s.anim(dr.l, [{ transform: 'translate(0px, 0px) scale(1)', opacity: 1 }, { transform: `translate(${dr.dx}px, ${dr.rise}px) scale(.25)`, opacity: 0 }], { d: dr.d, dl: B.ignite + d + ((k * 137) % 600), it: 0, easing: 'linear', fill: 'backwards' }));
       s.anim(p.shadow, [{ scale: '1' }, { scale: '.45' }, { scale: '.45', offset: 0.7 }, { scale: '1' }], { d: B.land - B.leap, dl: B.leap + d, easing: 'ease-in-out' });
-      // The light it gathers: motes drawn in one after another (each quicker than the last), the halo swelling with
-      // them, and gone the instant it leaps (the flash at the top takes over).
-      const g0 = B.crouch + 40, g1 = B.leap - 60;
+      // The light it gathers: motes spiralling in from the edges of the screen one after another, each arriving sooner
+      // after the last and quicker (the gathering speeds up), a light tick as each reaches the chest; the halo swells
+      // with them, and is gone the instant it leaps (the fire takes over).
+      const g0 = B.crouch - 60, g1 = B.leap - 40;
       p.motes.forEach((m, k) => {
-        const at = g0 + (k / p.motes.length) * (g1 - g0 - 260), dur = 420 - (k / p.motes.length) * 160;
-        s.anim(m.l, [{ transform: `translate(${m.dx.toFixed(1)}px, ${m.dy.toFixed(1)}px) scale(.7)`, opacity: 0 }, { opacity: 1, offset: 0.35 },
-          { transform: 'translate(0px, 0px) scale(.25)', opacity: 0 }], { d: dur, dl: at + d, easing: 'cubic-bezier(.5, 0, .9, .5)', fill: 'backwards' });
+        const f = (k + 1) / p.motes.length, dur = 540 - 240 * f, end = g0 + 420 + (g1 - g0 - 420) * f ** 0.65, at = end - dur;
+        const kf: Keyframe[] = [];
+        for (let j = 0; j <= 10; j++) {
+          const q = j / 10, r = m.far * (1 - q) ** 1.5, an = m.a + m.turn * 1.15 * Math.PI * q;
+          kf.push({ transform: `translate(${(Math.cos(an) * r).toFixed(1)}px, ${(Math.sin(an) * r * 0.85).toFixed(1)}px) scale(${(0.9 - 0.62 * q).toFixed(3)})`, opacity: j === 0 ? 0 : j === 10 ? 0 : j < 2 ? 0.8 : 1 });
+        }
+        s.anim(m.l, kf, { d: dur, dl: at + d, easing: 'cubic-bezier(.45, 0, .85, .6)', fill: 'backwards' });
+        if (!i) s.hap(end, [k < p.motes.length - 3 ? 4 : 6]);
       });
       s.anim(p.halo, [{ opacity: 0, scale: '.35' }, { opacity: 0.55, scale: '.8', offset: 0.6 }, { opacity: 0.85, scale: '1' }], { d: g1 - g0, dl: g0 + d, easing: 'ease-in', fill: 'forwards' });
       s.at(B.leap + d, () => s.anim(p.halo, [{ opacity: 0.85, scale: '1' }, { opacity: 0, scale: '1.5' }], { d: 160, easing: 'ease-out', fill: 'forwards' }));
@@ -247,9 +258,14 @@ async function run(c: PowerMoment): Promise<boolean> {
       s.at(B.land + d, () => p.rings.forEach((rl, j) => s.anim(rl, [{ opacity: 0.95, scale: '.15 .05' }, { opacity: 0, scale: `${3.2 + j * 0.8} ${(3.2 + j * 0.8) * 0.3}` }], { d: 620 + j * 160, dl: j * 70, easing: 'cubic-bezier(.1, .7, .3, 1)' })));
     });
     s.at(B.ignite, () => { s.anim(flash, [{ opacity: 0.45 }, { opacity: 0 }], { d: 300, easing: 'ease-out' }); jolt(10 + lvl * 3, 560); });
-    s.at(B.land, () => jolt(8 + lvl * 2, 380));
-    s.at(B.slam + 200, () => jolt(6 + lvl, 260));
-    s.at(B.flip + 160, () => jolt(8, 300));
+    s.at(B.land, () => jolt(4 + lvl, 300));
+    s.at(B.slam + 200, () => jolt(5 + lvl, 240));
+    s.at(B.flip + 160, () => jolt(6, 260));
+    // Haptics only: the number landing and flipping over, the fire catching (strong), the soft landing.
+    s.hap(B.slam + 200, [10]);
+    s.hap(B.flip + 160, [14]);
+    s.hap(B.ignite, [34]);
+    s.hap(B.land, [12]);
     // The number slams in, then flips over to today's.
     s.at(B.slam, () => {
       s.anim(oldL, [{ opacity: 0, scale: '3.2' }, { opacity: 1, scale: '.86', offset: 0.55 }, { opacity: 1, scale: '1.07', offset: 0.78 }, { opacity: 1, scale: '1' }], { d: 380, easing: 'cubic-bezier(.3, 0, .4, 1)', fill: 'forwards' });
@@ -346,22 +362,15 @@ async function run(c: PowerMoment): Promise<boolean> {
     switch (e.n) {
       // The characters' bodies play stageMoves.ts power (started with the moment): the crouch, the gathering, the
       // leap to APEX, the cheer in the flames, all on the phone's clock with the flame that rides the same curve.
-      case 'crouch': sfx.gather(B.leap - B.crouch); break;
-      case 'leap': sfx.leap(); spotsX.forEach((x) => spark(x, foot, 10, 0.6)); break;
+      case 'leap': spotsX.forEach((x) => spark(x, foot, 10, 0.6)); break;
       case 'ignite': {
-        sfx.ignite(lvl);
         litUp(420);
-        spotsX.forEach((x) => spark(x, mid, 22 + lvl * 4, 0.9 + lvl * 0.05));
-        const burn = () => { if (closed) return; sfx.burn(2400, lvl); burns.push(window.setTimeout(burn, 2300)); };
-        burns.push(window.setTimeout(burn, 500));
+        spotsX.forEach((x) => { spark(x, foot, 22 + lvl * 4, 0.95 + lvl * 0.05); spark(x, mid, 10 + lvl * 2, 0.7); });
         break;
       }
-      case 'land': {
-        sfx.slam(); spotsX.forEach((x) => spark(x, foot, 16 + lvl * 2, 0.75));
-        break;
-      }
-      case 'slam2': spark(numCx, numY + numH * 0.4, 14, 0.6); sfx.pop(4, true); break;
-      case 'flip2': spark(numCx, numY + numH * 0.4, 12 + lvl * 2, 0.7); sfx.ignite(Math.max(1, lvl - 1)); break;
+      case 'land': spotsX.forEach((x) => spark(x, foot, 10 + lvl, 0.5)); break;
+      case 'slam2': spark(numCx, numY + numH * 0.4, 14, 0.6); break;
+      case 'flip2': spark(numCx, numY + numH * 0.4, 12 + lvl * 2, 0.7); break;
     }
   };
   // The move made ready with the pictures (its numbers sampled once), so it starts with the moment.

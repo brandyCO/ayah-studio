@@ -35,14 +35,16 @@ const seg = (t: number, a: number, b: number) => ss((t - a) / (b - a));
 const DART: [number, number, number][] = [[0, 0, 0], [0.21, -4.5, 0], [0.33, 0, 0], [0.58, 4, -2.5], [0.66, 4.5, 0], [0.78, 0, 0], [0.92, -3, 1.5], [0.97, 0, 0]];
 
 /** Something for a character to do: `g` the gesture, `ms` how long, `k` how big (a hop), `dir` which way, `e` its energy. */
-export interface Cmd { g: string; ms?: number; k?: number; dir?: number; e?: number }
+/** `v`: which version of a big move (stageMoves.ts, 0–2); `p`: the drawn pose its ending makes (a personality's own
+ *  move, feelings.ts SCRIPTS pose). */
+export interface Cmd { g: string; ms?: number; k?: number; dir?: number; e?: number; v?: number; p?: string }
 
 export class BendyStage {
   private ctx: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
   private b: Bendy | null = null;
   private t = 0;
   private last = 0;
-  private cur: { g: string; t0: number; d: number; k: number; dir: number; e: number } | null = null;
+  private cur: { g: string; t0: number; d: number; k: number; dir: number; e: number; v: number; p: string } | null = null;
   private faceO: { xp: string; until: number } | null = null;
   private holds = new Set<string>();
   quiet = false;
@@ -97,11 +99,12 @@ export class BendyStage {
   play(c: Cmd, now: number) {
     const s = SCRIPTS[c.g as keyof typeof SCRIPTS];
     const d = c.ms ? c.ms / 1000 : s ? s.dur : 1;
-    this.cur = { g: c.g, t0: now, d, k: c.k ?? 0.5, dir: c.dir ?? 1, e: c.e ?? this.e };
+    this.cur = { g: c.g, t0: now, d, k: c.k ?? 0.5, dir: c.dir ?? 1, e: c.e ?? this.e, v: c.v ?? 0, p: c.p ?? '' };
     // The faces it will wear, asked for now so they are here when it gets there.
     if (s?.pose) this.faceOf(this.info.faces[s.pose] ?? '');
     if (c.g === 'boldhop' || c.g === 'boldcheer' || MOVES[c.g]) { this.faceOf('laugh'); this.faceOf('wow'); this.faceOf('happy'); }
     if (c.g === 'power') { this.faceOf('calm'); this.faceOf('dua'); }
+    if (MOVES[c.g] && c.p) this.faceOf(this.info.faces[c.p] ?? '');
   }
   face(xp: string | null, ms: number, now: number) {
     this.faceO = xp ? { xp, until: ms > 0 ? now + ms : Infinity } : null;
@@ -115,7 +118,7 @@ export class BendyStage {
     if (c) {
       const t = (now - c.t0) / 1000;
       if (t >= c.d) this.cur = null;
-      else return this.gesture(c.g, t, c.d, c.k, c.dir, c.e);
+      else return this.gesture(c.g, t, c.d, c.k, c.dir, c.e, c.v, c.p);
     }
     const w = this.idle();
     if (this.holds.has('cheer')) this.pose(w, 'cheer', 1, 1);
@@ -146,10 +149,16 @@ export class BendyStage {
     w.shape = P.map((a) => (a ? (sh >= 1 ? a.hand : 'fist') : null));
     w.arm = 2.3;
   }
-  private gesture(g: string, t: number, d: number, k: number, dir: number, e: number): Want {
+  private gesture(g: string, t: number, d: number, k: number, dir: number, e: number, v = 0, p = ''): Want {
     const I = this.info, R = I.rig;
     const mv = MOVES[g];
-    if (mv) { const w = mv(t, d, R, this.t, k); w.hands = this.side(w.hands); w.open = this.side(w.open) as boolean[]; return w; }
+    if (mv) {
+      const w = mv(t, d, R, this.t, k, { v, p: I.poses[p] ? p : '' });
+      w.hands = this.side(w.hands); w.open = this.side(w.open) as boolean[];
+      // A personality's own pose at the end of the move: its drawn arms and its face.
+      if (w.pose) { const [name, q, sh] = w.pose; this.pose(w, name, q, sh); if (!w.face && q > 0) w.face = I.faces[name] ?? ''; }
+      return w;
+    }
     if (g === 'boldhop') { const w = POSED.hop(t, d, R, this.t); w.hands = this.side(w.hands); w.open = this.side(w.open) as boolean[]; return w; }
     if (g === 'boldcheer') { const w = POSED.cheer(t, d, R, this.t); w.hands = this.side(w.hands); w.open = this.side(w.open) as boolean[]; return w; }
     if (g === 'hop') {
@@ -232,7 +241,8 @@ export class BendyStage {
     if (!still && !this.cur && !this.quiet && !this.holds.has('sleepy') && !this.faceO) {
       const p = (this.t % 11.6) / 11.6;
       for (const [at, x, y] of DART) if (p >= at) look = [x, y];
-    } else if (this.cur?.g === 'glance') { const t = (now - this.cur.t0) / 1000, d = this.cur.d; if (t > 0.15 * d && t < 0.7 * d) look = [4 * this.cur.dir, 0]; }
+    } else if (this.cur && w.look) look = w.look;
+    else if (this.cur?.g === 'glance') { const t = (now - this.cur.t0) / 1000, d = this.cur.d; if (t > 0.15 * d && t < 0.7 * d) look = [4 * this.cur.dir, 0]; }
     b.look = look;
     if (still) for (let i = 0; i < 30; i++) b.step(1 / 60, w); else b.step(dt, w);
     this.paint(b);

@@ -5,7 +5,7 @@
 // here by bendyStage.ts itself and handed over once as numbers, so the phone never needs its own copy of the gestures.
 import { bendyData, isMyCode, parse, type Xp } from '../ui/figure';
 import { ENERGY, SIGNATURE, acted } from '../ui/rig';
-import type { Gesture } from '../ui/feelings';
+import { SCRIPTS, type Gesture } from '../ui/feelings';
 import { BendyStage, FEELS, type BendyInfo, type Cmd } from '../ui/bendyStage';
 import { MOVE_MS } from '../ui/stageMoves';
 import { TURN_N, turnIndex, type Want } from '../ui/bendy';
@@ -42,9 +42,10 @@ function build(r: Req): Promise<BuildRes> {
 // poses as the page's bendy character), handed over once. Android runs the springs and draws (StageBendy.java).
 /** Fields of one frame: the body's targets, the hands, the drawn pose's hands and elbows, the hands' shapes, the face,
  *  where the pupils look, then the whole character's move (tx, ty, rot, yaw, sc: bendy.ts Want). A missing hand or elbow
- *  is NUL. A track of the 28 fields before the move (an opening kept on the phone from an older version) still plays:
- *  the phones read each track's own stride. */
-export const TRACK_F = 33;
+ *  is NUL. Then (since the living moments, 2026-12-22) how far up or down the pupils look and the hem's flare. A track
+ *  of 28 or 33 fields (an opening kept on the phone from an older version) still plays: the phones read each track's
+ *  own stride. */
+export const TRACK_F = 35;
 export const NUL = 9999;
 export const SHAPES = ['fist', 'open', 'cup', 'point', 'thumb', 'raise', 'palm', 'wave'];
 export interface NTrack { n: number; faces: string[]; data: number[] }
@@ -64,14 +65,20 @@ export function trackOf(info: BendyInfo, bold: boolean, feel: Persona, c: Cmd): 
     let fi = faces.indexOf(w.face || '');
     if (fi < 0) { fi = faces.length; faces.push(w.face); }
     const sh = (j: number) => { const v = w.shape?.[j]; return v ? SHAPES.indexOf(v) : -1; };
-    const look = c.g === 'glance' && t > 0.15 * d && t < 0.7 * d ? 4 * (c.dir ?? 1) : 0;
+    // (the pupils in half-unit steps: the phone keeps a picture of the eyes for each place they look)
+    const q2 = (x: number) => Math.round(x * 2) / 2;
+    const look = w.look ? [q2(w.look[0]), q2(w.look[1])] : [c.g === 'glance' && t > 0.15 * d && t < 0.7 * d ? 4 * (c.dir ?? 1) : 0, 0];
     data.push(r3(w.lift), r3(w.sq), r3(w.bulge), r3(w.bend), r3(w.hip), r3(w.tilt), r3(w.dip), r3(w.snap), r3(w.arm), r3(w.wob),
       ...two(w.hands, 0), ...two(w.hands, 1), w.open[0] ? 1 : 0, w.open[1] ? 1 : 0,
-      ...two(w.at, 0), ...two(w.at, 1), ...two(w.el, 0), ...two(w.el, 1), sh(0), sh(1), fi, look,
-      r3(w.tx), r3(w.ty), r3(w.rot), r3(w.yaw), r3(w.sc));
+      ...two(w.at, 0), ...two(w.at, 1), ...two(w.el, 0), ...two(w.el, 1), sh(0), sh(1), fi, r3(look[0]),
+      r3(w.tx), r3(w.ty), r3(w.rot), r3(w.yaw), r3(w.sc), r3(look[1]), r3(w.flare));
   }
   return { n, faces, data };
 }
+
+/** The version of a big move played last on this phone (-1: none yet). */
+function lastVersion(g: string) { try { const v = Number(localStorage.getItem(`moveV:${g}`)); return Number.isFinite(v) && localStorage.getItem(`moveV:${g}`) !== null ? v : -1; } catch { return -1; } }
+function keptVersion(g: string, v: number) { try { localStorage.setItem(`moveV:${g}`, String(v)); } catch { /* */ } }
 
 // ---------- what Android already has: pictures and feelings are kept per character and pixel size (`scope`), so the
 // next screen's character (onboarding builds a new one for each screen) reuses them without drawing them again.
@@ -177,6 +184,14 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
   const base = () => {
     const rest = want('', '', 'bfheo');
     return { rest, all: rest.then(() => Promise.all([arms(), ...(bold ? ['happy', 'laugh', 'wow'] : ['happy']).map(faceReady)])) };
+  };
+  /** A big move as it will play: its version (never the one played last time, so it never feels canned) chosen once
+   *  and kept until it plays (warmMove readies the same one), and the personality's own pose it ends with. */
+  const versions = new Map<string, number>();
+  const bigMove = (g: string, k: number): Cmd => {
+    let v = versions.get(g);
+    if (v === undefined) { const last = lastVersion(g); v = (last + 1 + Math.floor(Math.random() * 2)) % 3; versions.set(g, v); }
+    return { e: ENERGY[who], g, ms: MOVE_MS[g], k, v, p: SCRIPTS[SIGNATURE[who]]?.pose ?? '' };
   };
   /** Gets a move ready (its numbers, its faces); true when it can play. */
   const ready = (c: Cmd): Promise<string | null> => hasSize.then(() => {
@@ -296,11 +311,13 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
     move(g, k = 0) {
       if (gone || reduced() || !MOVE_MS[g]) return Promise.resolve();
       lastAct = performance.now();
-      return ready({ e: ENERGY[who], g, ms: MOVE_MS[g], k }).then((key) => { if (key && !gone) call('act', { id, a: 'play', key }); });
+      const c = bigMove(g, k);
+      versions.delete(g); keptVersion(g, c.v ?? 0);
+      return ready(c).then((key) => { if (key && !gone) call('act', { id, a: 'play', key }); });
     },
     warmMove(g, k = 0) {
       if (!MOVE_MS[g]) return Promise.resolve();
-      return ready({ e: ENERGY[who], g, ms: MOVE_MS[g], k }).then(() => {});
+      return ready(bigMove(g, k)).then(() => {});
     },
     hop(k = 0.5) { cmd(bold && k >= 0.8 ? { g: 'boldhop', ms: 1250 } : { g: 'hop', k: bold ? Math.min(1, k * 1.25) : k, ms: 480 + 160 * k }); },
     // a long cheer (the power-up holds one for its whole moment) keeps its length; a plain one plays its script's own

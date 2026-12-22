@@ -67,12 +67,15 @@ final class StageBendy {
     }
     /** A move: `n` frames of TRACK_F numbers, 60 a second; its faces by index. */
     static final class Track { int n; float[] d; String[] faces; }
-    /** Numbers per frame (stageActor.ts TRACK_F): the body's 28, then the whole character's move (tx, ty, rot, yaw, sc). */
-    static final int F = 33;
+    /** Numbers per frame (stageActor.ts TRACK_F): the body's 28, then the whole character's move (tx, ty, rot, yaw, sc),
+     *  then where the pupils look up or down and the hem's flare. */
+    static final int F = 35;
     /** The numbers per frame before the whole character's move (an opening kept from an older version). */
     static final int F0 = 28;
-    /** The whole character's move at rest: tx, ty, rot, yaw, sc. */
-    private static final float[] MOVE0 = {0, 0, 0, 0, 1};
+    /** The numbers per frame before the pupils' height and the hem (a track kept from an older version). */
+    static final int F1 = 33;
+    /** The whole character's move at rest (tx, ty, rot, yaw, sc), then the pupils' height and the hem's flare. */
+    private static final float[] MOVE0 = {0, 0, 0, 0, 1, 0, 0};
     /** A turn round is drawn from TURN_N pictures (bendy.ts TURN_N), 22.5 degrees apart. */
     static final int TURN_N = 16;
     /** How far in front of the body a hand is carried while turned (bendy.ts HAND_Z). */
@@ -103,7 +106,7 @@ final class StageBendy {
         t.d = new float[t.n * F];
         // Each track's own stride: a track of F0 numbers a frame (before the whole character's move) is laid out with
         // the move at rest.
-        int st = d != null && d.length() == t.n * F0 ? F0 : F;
+        int st = d != null && d.length() == t.n * F0 ? F0 : d != null && d.length() == t.n * F1 ? F1 : F;
         for (int i = 0; i < t.n; i++) {
             for (int j = 0; j < F; j++) {
                 int k = i * st + j;
@@ -118,7 +121,7 @@ final class StageBendy {
 
     /** What a gesture asks of the body at a moment (bendy.ts `Want`). */
     static final class Want {
-        float lift, sq = 1, bulge, bend, hip, tilt, dip, snap = 1, arm = 1, wob = 1, lookX;
+        float lift, sq = 1, bulge, bend, hip, tilt, dip, snap = 1, arm = 1, wob = 1, lookX, lookY, flare;
         /** The whole character's move (bendy.ts Want tx, ty, rot, yaw, sc). */
         float tx, ty, rot, yaw, sc = 1;
         final float[][] hands = new float[2][2]; final boolean[] hasHand = new boolean[2];
@@ -128,7 +131,7 @@ final class StageBendy {
         final String[] shape = new String[2];
         String face = "";
         void reset() {
-            lift = 0; sq = 1; bulge = 0; bend = 0; hip = 0; tilt = 0; dip = 0; snap = 1; arm = 1; wob = 1; lookX = 0; face = "";
+            lift = 0; sq = 1; bulge = 0; bend = 0; hip = 0; tilt = 0; dip = 0; snap = 1; arm = 1; wob = 1; lookX = 0; lookY = 0; flare = 0; face = "";
             tx = 0; ty = 0; rot = 0; yaw = 0; sc = 1;
             for (int i = 0; i < 2; i++) { hasHand[i] = false; open[i] = false; hasAt[i] = false; hasEl[i] = false; shape[i] = null; }
         }
@@ -148,6 +151,7 @@ final class StageBendy {
             face = fi >= 0 && fi < t.faces.length ? t.faces[fi] : "";
             lookX = d[o + 27];
             tx = d[o + 28]; ty = d[o + 29]; rot = d[o + 30]; yaw = d[o + 31]; sc = d[o + 32];
+            lookY = d[o + 33]; flare = d[o + 34];
         }
     }
 
@@ -166,7 +170,7 @@ final class StageBendy {
     /** FEELS: k, damp, bend, arms, head. */
     private final float fk, fdamp, fbend, farms, fhead;
 
-    private final Spring lift, sq, bulge, bend, hip, tilt, hx, hy, hs, dip;
+    private final Spring lift, sq, bulge, bend, hip, tilt, hx, hy, hs, dip, flare;
     private final Spring[][] hands = new Spring[2][2];
     private final Spring[] elw = new Spring[2];
     private final float[][] elT = new float[2][]; // null: no drawn elbow
@@ -227,6 +231,8 @@ final class StageBendy {
         t = phase;
         float k = fk, c = fdamp;
         dip = new Spring(0, 200 * k, 15 * c);
+        // The hem: soft and lightly damped, so it trails the body and swings past (bendy.ts flare).
+        flare = new Spring(0, 260, 9);
         for (int i = 0; i < 2; i++) elw[i] = new Spring(0, 220, 26);
         lift = new Spring(0, 900 * k, 40 * c); sq = new Spring(1, 520 * k, 15 * c); bulge = new Spring(0, 420 * k, 14 * c);
         bend = new Spring(0, 160 * k, 11 * c); hip = new Spring(0, 200 * k, 12 * c); tilt = new Spring(0, 140 * k, 10 * c);
@@ -336,7 +342,14 @@ final class StageBendy {
     // ---------- the body's curve: a point at height v (0 = the feet, 1 = the neck) and its width there
     private float H() { return BASE - neck[1]; }
     private float bx(float v) { return (bend.x * v * v + hip.x * (float) Math.sin(Math.PI * Math.min(1, Math.max(0, v)))) * fbend; }
-    private float wx(float v) { float sy = Math.max(0.5f, sq.x); return (float) (1 / Math.sqrt(sy)) * (1 + bulge.x * (float) Math.sin(Math.PI * Math.min(1, Math.max(0, v)))); }
+    private float wx(float v) { float sy = Math.max(0.5f, sq.x); return (float) (1 / Math.sqrt(sy)) * (1 + bulge.x * (float) Math.sin(Math.PI * Math.min(1, Math.max(0, v))) + flare.x * hemK(v)); }
+    /** How much of the hem's flare a height of the body takes (bendy.ts hemK): all of it at the hem (0.12), easing in
+     *  from the feet on the ground and gone by the waist. */
+    private static float hemK(float v) {
+        if (v <= 0 || v >= 0.7f) return 0;
+        float f = Math.max(0, (v - 0.12f) / 0.58f);
+        return (float) Math.sin(Math.PI / 2 * Math.min(1, v / 0.12f)) * (1 - f) * (1 - f);
+    }
     private float Y(float v) { return BASE - lift.x - v * H() * sq.x; }
     private final float[] atO = new float[2];
     /** Where a point of the resting body (box units) is now (into `o`). */
@@ -370,7 +383,7 @@ final class StageBendy {
         } else ao = 1;
     }
     private boolean settled() {
-        Spring[] sp = {sq, bulge, bend, hip, tilt, hs, dip};
+        Spring[] sp = {sq, bulge, bend, hip, tilt, hs, dip, flare};
         for (Spring s : sp) if (Math.abs(s.v) >= 0.02f) return false;
         for (Spring[] h : hands) if (Math.abs(h[0].v) + Math.abs(h[1].v) >= 0.5f) return false;
         return ao == 0;
@@ -385,6 +398,7 @@ final class StageBendy {
         float k0 = sq.k, cq = sq.c; sq.k = k0 * snap; if (bold) sq.c = cq * (float) Math.sqrt(snap);
         sq.step(w.sq, dt); sq.k = k0; sq.c = cq;
         bulge.step(w.bulge, dt); bend.step(w.bend, dt); hip.step(w.hip, dt); tilt.step(w.tilt, dt); dip.step(w.dip, dt);
+        flare.step(w.flare, dt);
         for (int i = 0; i < 2; i++) elw[i].step(elT[i] != null ? 1 : 0, dt);
         if (w.wob != 1) { sq.c = c0q; bulge.c = c0b; bend.c = c0e; hip.c = c0h; tilt.c = c0t; }
         // The head chases the top of the body's curve, and squashes after the body does.
@@ -476,7 +490,7 @@ final class StageBendy {
         if (cur == null && faceO == null) {
             float p = (t % 11.6f) / 11.6f;
             for (float[] d : DART) if (p >= d[0]) { look[0] = d[1]; look[1] = d[2]; }
-        } else if (cur != null) look[0] = w.lookX;
+        } else if (cur != null) { look[0] = w.lookX; look[1] = w.lookY; }
         step(dt);
         if (alpha <= 0) return true;
         a255 = Math.round(alpha * 255);
