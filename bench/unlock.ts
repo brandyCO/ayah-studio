@@ -74,8 +74,12 @@ if (q.get('prof')) {
     await go();
   })();
 } else if (q.get('pu')) {
-  // ?pu=N the power-up on an N-day streak (&friend=1 with a friend).
-  void import('../src/ui/powerUp').then((m) => m.powerUp(+q.get('pu')!, q.get('friend') ? { friend: { name: 'Yusuf', code: q.get('fcode') || encode({ ...DEFAULT, body: 1, head: 4 } as never) } } as never : {}));
+  // ?pu=N the power-up on an N-day streak (&friend=1 with a friend; &hold=1: played by __row(), for frame-exact recording).
+  void import('../src/ui/powerUp').then((m) => {
+    const go = () => m.powerUp(+q.get('pu')!, q.get('friend') ? { friend: { name: 'Yusuf', code: q.get('fcode') || encode({ ...DEFAULT, body: 1, head: 4 } as never) } } as never : {});
+    (window as unknown as { __row: typeof go }).__row = go;
+    if (!q.get('hold')) void go();
+  });
 } else if (q.get('sm')) {
   // ?sm=N the daily streak moment.
   const days = +q.get('sm')!;

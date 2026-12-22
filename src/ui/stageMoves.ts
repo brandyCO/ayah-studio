@@ -85,6 +85,108 @@ export function leap10(t: number, d: number, _R: BendyRig, _T: number, k: number
   return w;
 }
 
+// ---------- the streak's fire day (powerUp.ts on the web, moments/powerScene.ts on the phone)
+
+/** The fire day's beats (ms from its start): stands, crouches, leaps, catches fire at the top, falls and lands, then the
+ *  number slams in and flips over to today's. */
+export const POWER_B = { crouch: 320, leap: 900, ignite: 1180, fall: 1520, land: 1760, slam: 1960, flip: 2480, done: 2900 };
+/** The top of the leap, a share of the moment's stage height (negative is up). */
+export const POWER_APEX = -0.24;
+/** Box units in one stage height: the character stands 0.54 of the stage tall, 262 units. */
+const POWER_U = 262 / 0.54;
+const outCubic = (x: number) => 1 - (1 - clamp(x)) ** 3;
+const inQuad = (x: number) => clamp(x) ** 2;
+const wobble = (s: number, f = 3, k = 7) => (s < 0 ? 0 : Math.exp(-k * s) * Math.cos(Math.PI * 2 * f * s));
+
+/** The character's jump at `t` ms, which the flame round it rides too: height (a share of the stage, negative is up),
+ *  squash and stretch, and how hard it trembles. After the landing it stands in its flames, breathing (every 2.6 s). */
+export function powerPose(t: number) {
+  const B = POWER_B;
+  let y = 0, sx = 1, sy = 1, tr = 0;
+  if (t < B.crouch) {
+    // Standing: breathing a little.
+    sy = 1 + 0.012 * Math.sin(t / 140);
+  } else if (t < B.leap) {
+    // Crouch: squashes down, trembling harder as it gathers.
+    const e = outCubic((t - B.crouch) / 260);
+    sy = 1 - 0.2 * e; sx = 1 + 0.13 * e; y = 0.015 * e;
+    tr = clamp((t - B.crouch) / (B.leap - B.crouch)) * 3;
+  } else if (t < B.ignite) {
+    // Leap: shoots up stretched thin, rounding out on the way.
+    const p = (t - B.leap) / (B.ignite - B.leap);
+    y = POWER_APEX * outCubic(p);
+    sy = 1.24 - 0.24 * outCubic(p); sx = 0.84 + 0.16 * outCubic(p);
+  } else if (t < B.fall) {
+    // Hangs at the top as the fire catches, a little jolt from the blast.
+    const s = (t - B.ignite) / 1000;
+    y = POWER_APEX - 0.02 * Math.sin(Math.min(1, s * 3) * Math.PI);
+    sy = 1 + 0.1 * wobble(s, 4); sx = 1 - 0.07 * wobble(s, 4);
+  } else if (t < B.land) {
+    // Falls back down, speeding up, stretched a little.
+    const p = (t - B.fall) / (B.land - B.fall);
+    y = POWER_APEX * (1 - inQuad(p));
+    sy = 1 + 0.08 * inQuad(p); sx = 1 - 0.05 * inQuad(p);
+  } else if (t < B.done) {
+    // Lands with a heavy squash that springs back.
+    const s = (t - B.land) / 1000;
+    sy = 1 - 0.22 * wobble(s, 3, 6); sx = 1 + 0.15 * wobble(s, 3, 6);
+  } else {
+    // Stands in its flames, breathing (no more bouncing: calm once the moment has made its point).
+    const b = Math.sin(((t - B.done) / 2600) * Math.PI * 2);
+    sy = 1 + 0.018 * b; sx = 1 - 0.011 * b;
+  }
+  return { y, sx, sy, tr };
+}
+
+/** Hands for the fire day: cupped low in front (gathering light), fists drawn in to the chest (charging), flung wide and
+ *  up as the fire catches. */
+const CUP: number[][] = [[0.42, 0.64], [-0.42, 0.64]];
+const CHEST: number[][] = [[0.52, 0.28], [-0.52, 0.28]];
+const BURST: number[][] = [[-0.96, -0.5], [0.96, -0.5]];
+
+/** The streak's fire day: the character sinks into a crouch with its eyes closed, gathering light in cupped hands that
+ *  close into fists at its chest as it trembles harder; bursts up stretched thin with the arms flung up; throws them
+ *  wide as the fire catches at the top and hangs there, laughing; falls, lands heavily and cheers in its flames; then
+ *  lowers its arms and stands burning, breathing. `k` the aura level (1–5): higher levels gather deeper and burst
+ *  wider. Its height and squash are powerPose()'s, as the flame's, so it never comes away from its fire. 6.2 s, held
+ *  after its 1.5 s arc (the moment's words come in meanwhile). */
+export function power(t: number, d: number, _R: BendyRig, _T: number, k: number): Want {
+  const w = W0(), B = POWER_B, ms = t * 1000, p = powerPose(ms), g = (Math.max(1, Math.min(5, k || 1)) - 1) / 4;
+  w.ty = -p.y * POWER_U;
+  w.sq = p.sy; w.bulge = Math.max(0, 1 - p.sy) * 0.9;
+  if (p.tr) { w.tx = p.tr * 0.9 * Math.sin(t * Math.PI * 2 * 17); w.tilt = p.tr * 0.5 * Math.sin(t * Math.PI * 2 * 13 + 1); }
+  if (ms < B.crouch) return w;
+  if (ms < B.leap) {
+    const e = (ms - B.crouch) / (B.leap - B.crouch);
+    if (e < 0.45) { hands(w, CUP, true, 2); w.face = 'calm'; w.dip = 2 * smooth(e / 0.45); }
+    else { hands(w, CHEST, false, 2.6 + 0.6 * g); w.face = 'dua'; w.dip = 2 + 3 * smooth((e - 0.45) / 0.3) + 2 * g; }
+    w.sq -= 0.04 * g * smooth(e); w.snap = 2.2;
+    return w;
+  }
+  if (ms < B.ignite) { hands(w, V_UP, true, 2.8); w.snap = 2; w.face = 'wow'; return w; }
+  if (ms < B.fall) {
+    const s = (ms - B.ignite) / 1000, wv = 0.06 * Math.sin(s * Math.PI * 2 / 0.42);
+    const b = BURST.map(([x, y], i) => [x * (1 + 0.08 * g) + (i ? wv : -wv), y - 0.06 * g + Math.abs(wv)]);
+    hands(w, b, true, s < 0.12 ? 2.8 : 1.8); w.snap = s < 0.12 ? 2.4 : 1.5; w.face = 'laugh';
+    w.bend = 3 * Math.sin(s * Math.PI * 2 / 0.7);
+    return w;
+  }
+  if (ms < B.land) { hands(w, V_UP, true, 2.2); w.face = 'laugh'; w.snap = 1.6; return w; }
+  const s = (ms - B.land) / 1000, down = B.done - B.land + 1400;
+  if (s < 0.09) { hands(w, LOW, true, 2.6); w.snap = 2.6; w.face = 'laugh'; w.dip = 3; return w; }
+  if (s * 1000 < down) {
+    // Cheers in its flames: arms up, waving a little, swaying.
+    const c = s - 0.09, sw = Math.sin(c * Math.PI * 2 / 0.8), wv = 0.07 * Math.sin(c * Math.PI * 2 / 0.4);
+    hands(w, [[V_UP[0][0] - wv, V_UP[0][1] + wv], [V_UP[1][0] + wv, V_UP[1][1] + wv]], true, c < 0.2 ? 2.2 : 1.6);
+    w.bend = 4 * sw; w.tilt = -3 * sw; w.face = 'laugh';
+    return w;
+  }
+  // Lowers its arms and stands burning, smiling, breathing (the idle takes over when the move ends).
+  w.face = s * 1000 < down + 900 ? 'happy' : '';
+  void d;
+  return w;
+}
+
 /** The big moves by name, as Cmd.g (bendyStage.ts). */
-export const MOVES: Record<string, (t: number, d: number, R: BendyRig, T: number, k: number) => Want> = { leap5, leap10 };
-export const MOVE_MS: Record<string, number> = { leap5: 1450, leap10: 1500 };
+export const MOVES: Record<string, (t: number, d: number, R: BendyRig, T: number, k: number) => Want> = { leap5, leap10, power };
+export const MOVE_MS: Record<string, number> = { leap5: 1450, leap10: 1500, power: 6200 };

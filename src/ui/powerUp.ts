@@ -20,6 +20,7 @@ import './streakFire.css';
 import { flame, type FlameTier } from './flame';
 import './cel.css';
 import './powerUp.css';
+import { POWER_APEX, POWER_B, powerPose } from './stageMoves';
 
 let fireIds = 0;
 
@@ -80,55 +81,13 @@ export interface PowerUpOpts {
 }
 
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
-const outCubic = (x: number) => 1 - (1 - clamp(x)) ** 3;
-const inQuad = (x: number) => clamp(x) ** 2;
-/** A damped spring settling from 1 to 0 over time `s` seconds (`f` wobbles a second). */
-const wobble = (s: number, f = 3, k = 7) => (s < 0 ? 0 : Math.exp(-k * s) * Math.cos(Math.PI * 2 * f * s));
-
-// The moment's beats (ms): stand, crouch, leap, catch fire at the top, fall and land, the number slams in.
-const B = { crouch: 320, leap: 900, ignite: 1180, fall: 1520, land: 1760, slam: 1960, flip: 2480, done: 2900 };
-export const APEX = -0.24;
+// The moment's beats (ms) and the character's jump, shared with the phone's moment and its character's move
+// (stageMoves.ts power, which plays it on the native stage).
+const B = POWER_B;
+export const APEX = POWER_APEX;
 
 /** The character's jump at time `t` ms: height (share of the stage, negative is up), squash/stretch and tremble. */
-export function pose(t: number, delay: number) {
-  t -= delay;
-  let y = 0, sx = 1, sy = 1, tr = 0;
-  if (t < B.crouch) {
-    // Standing: breathing a little.
-    sy = 1 + 0.012 * Math.sin(t / 140);
-  } else if (t < B.leap) {
-    // Crouch: squashes down, trembling harder as it gathers.
-    const e = outCubic((t - B.crouch) / 260);
-    sy = 1 - 0.2 * e; sx = 1 + 0.13 * e; y = 0.015 * e;
-    tr = clamp((t - B.crouch) / (B.leap - B.crouch)) * 3;
-  } else if (t < B.ignite) {
-    // Leap: shoots up stretched thin, rounding out on the way.
-    const p = (t - B.leap) / (B.ignite - B.leap);
-    y = APEX * outCubic(p);
-    sy = 1.24 - 0.24 * outCubic(p); sx = 0.84 + 0.16 * outCubic(p);
-  } else if (t < B.fall) {
-    // Hangs at the top as the fire catches, a little jolt from the blast.
-    const s = (t - B.ignite) / 1000;
-    y = APEX - 0.02 * Math.sin(Math.min(1, s * 3) * Math.PI);
-    sy = 1 + 0.1 * wobble(s, 4); sx = 1 - 0.07 * wobble(s, 4);
-  } else if (t < B.land) {
-    // Falls back down, speeding up, stretched a little.
-    const p = (t - B.fall) / (B.land - B.fall);
-    y = APEX * (1 - inQuad(p));
-    sy = 1 + 0.08 * inQuad(p); sx = 1 - 0.05 * inQuad(p);
-  } else if (t < B.done) {
-    // Lands with a heavy squash that springs back.
-    const s = (t - B.land) / 1000;
-    sy = 1 - 0.22 * wobble(s, 3, 6); sx = 1 + 0.15 * wobble(s, 3, 6);
-  } else {
-    // Bouncing on the spot in its flames, every 1.3 s.
-    const ph = ((t - B.done) % 1300) / 1300;
-    if (ph < 0.08) { const e = ph / 0.08; sy = 1 - 0.1 * Math.sin(e * Math.PI); sx = 1 + 0.07 * Math.sin(e * Math.PI); }
-    else if (ph < 0.42) { const p = (ph - 0.08) / 0.34; y = -0.09 * 4 * p * (1 - p); sy = 1 + 0.06 * (1 - Math.abs(2 * p - 1)); sx = 2 - sy; }
-    else if (ph < 0.52) { const e = (ph - 0.42) / 0.1; sy = 1 - 0.12 * Math.sin(e * Math.PI); sx = 1 + 0.08 * Math.sin(e * Math.PI); }
-  }
-  return { y, sx, sy, tr };
-}
+export function pose(t: number, delay: number) { return powerPose(t - delay); }
 
 /** How hot the fire round a character burns at time `t` ms (0 none … 1 burning … 2 a flare). */
 export function heat(t: number, level: number) {

@@ -163,7 +163,17 @@ async function run(c: PowerMoment): Promise<boolean> {
         d: (0.5 + ((i * 29) % 7) * 0.05) * 1000 };
     });
     const rings = [0, 1].map(() => s.layer({ i: ringP, x: cx - ringW / 2, y: foot + figH * 0.02 - ringW / 2, w: ringW, h: ringW, p: shake, op: 0 }));
-    return { cx, shadow, glow, flame, rings, drops };
+    // Gathering light: a halo swelling behind the hands drawn in to the chest, and motes of light drifting in to them
+    // from all round, faster as it gathers (fewer on a slow phone).
+    const chestY = foot - figH * 0.5, hr = figW * 1.3;
+    const halo = s.layer({ k: 3, st: [[0, argb('#ffffff', 0.95)], [0.3, argb(FIRE.rim, 0.55)], [1, argb(FIRE.top, 0)]], cx: 0.5, cy: 0.5, rx: 0.5, ry: 0.5,
+      x: cx - hr / 2, y: chestY - hr / 2, w: hr, h: hr, p: shake, op: 0 });
+    const nm = momentLight() ? 6 : 12;
+    const motes = Array.from({ length: nm }, (_, i) => {
+      const a = (i / nm) * Math.PI * 2 + 0.4, far = figW * (0.95 + ((i * 7) % 4) * 0.12), r = figW * (0.12 + ((i * 5) % 3) * 0.03);
+      return { l: s.layer({ i: dropP, x: cx - r / 2, y: chestY - r / 2, w: r, h: r, p: shake, op: 0 }), dx: Math.cos(a) * far, dy: Math.sin(a) * far * 0.85 };
+    });
+    return { cx, shadow, glow, flame, rings, drops, halo, motes };
   });
   // The words.
   const kickX = (W - kickT.w - (lampW ? lampW + 4 : 0)) / 2;
@@ -223,6 +233,16 @@ async function run(c: PowerMoment): Promise<boolean> {
       // Drops pinch off the tip and rise away (streakFire.css ff-drop).
       p.drops.forEach((dr, k) => s.anim(dr.l, [{ transform: 'translate(0px, 0px) scale(1)', opacity: 1 }, { transform: `translate(${dr.dx}px, ${dr.rise}px) scale(.25)`, opacity: 0 }], { d: dr.d, dl: B.ignite + d + ((k * 137) % 600), it: 0, easing: 'linear', fill: 'backwards' }));
       s.anim(p.shadow, [{ scale: '1' }, { scale: '.45' }, { scale: '.45', offset: 0.7 }, { scale: '1' }], { d: B.land - B.leap, dl: B.leap + d, easing: 'ease-in-out' });
+      // The light it gathers: motes drawn in one after another (each quicker than the last), the halo swelling with
+      // them, and gone the instant it leaps (the flash at the top takes over).
+      const g0 = B.crouch + 40, g1 = B.leap - 60;
+      p.motes.forEach((m, k) => {
+        const at = g0 + (k / p.motes.length) * (g1 - g0 - 260), dur = 420 - (k / p.motes.length) * 160;
+        s.anim(m.l, [{ transform: `translate(${m.dx.toFixed(1)}px, ${m.dy.toFixed(1)}px) scale(.7)`, opacity: 0 }, { opacity: 1, offset: 0.35 },
+          { transform: 'translate(0px, 0px) scale(.25)', opacity: 0 }], { d: dur, dl: at + d, easing: 'cubic-bezier(.5, 0, .9, .5)', fill: 'backwards' });
+      });
+      s.anim(p.halo, [{ opacity: 0, scale: '.35' }, { opacity: 0.55, scale: '.8', offset: 0.6 }, { opacity: 0.85, scale: '1' }], { d: g1 - g0, dl: g0 + d, easing: 'ease-in', fill: 'forwards' });
+      s.at(B.leap + d, () => s.anim(p.halo, [{ opacity: 0.85, scale: '1' }, { opacity: 0, scale: '1.5' }], { d: 160, easing: 'ease-out', fill: 'forwards' }));
       // Shock rings at the feet on landing.
       s.at(B.land + d, () => p.rings.forEach((rl, j) => s.anim(rl, [{ opacity: 0.95, scale: '.15 .05' }, { opacity: 0, scale: `${3.2 + j * 0.8} ${(3.2 + j * 0.8) * 0.3}` }], { d: 620 + j * 160, dl: j * 70, easing: 'cubic-bezier(.1, .7, .3, 1)' })));
     });
@@ -252,7 +272,7 @@ async function run(c: PowerMoment): Promise<boolean> {
     s.set(oldL, { op: 0 }); s.set(newL, { op: 1 }); s.set(labelL, { op: 1 }); s.set(subL, { op: 1 }); s.set(okL, { op: 1 });
     if (levelL >= 0) s.set(levelL, { op: 1 });
     s.set(heat, { op: peak * 0.7 });
-    spots.forEach((p, i) => { s.set(p.flame, { op: 1 }); s.set(p.glow, { op: 0.9 }); burnLoop(p.flame, i * 70); });
+    spots.forEach((p, i) => { s.set(p.flame, { op: 1 }); s.set(p.glow, { op: 0.9 }); s.set(p.halo, { op: 0 }); p.motes.forEach((m) => s.set(m.l, { op: 0 })); burnLoop(p.flame, i * 70); });
     s.tap(0, okBtn, true);
     s.tap(300, closeR, true);
   }, { fin: true });
@@ -318,29 +338,25 @@ async function run(c: PowerMoment): Promise<boolean> {
     if (e.n === 'skip') {
       if (skipped) return;
       skipped = true;
-      for (const a of me) { a.face('star', 0); a.cheer(1200); }
+      for (const a of me) { a.face('laugh', 1200); a.cheer(1200); }
       litUp(0);
       return;
     }
     if (skipped || closed) return;
     switch (e.n) {
-      case 'crouch': sfx.gather(B.leap - B.crouch); for (const a of me) a.face('calm', 0); break;
-      case 'leap': sfx.leap(); me.forEach((a, i) => a.place(spotR(i, APEX), B.ignite - B.leap, true)); spotsX.forEach((x) => spark(x, foot, 10, 0.6)); break;
+      // The characters' bodies play stageMoves.ts power (started with the moment): the crouch, the gathering, the
+      // leap to APEX, the cheer in the flames, all on the phone's clock with the flame that rides the same curve.
+      case 'crouch': sfx.gather(B.leap - B.crouch); break;
+      case 'leap': sfx.leap(); spotsX.forEach((x) => spark(x, foot, 10, 0.6)); break;
       case 'ignite': {
         sfx.ignite(lvl);
         litUp(420);
-        // It holds the cheer, burning, until the moment closes (powerUp.ts keeps poseClass 'cheer').
-        for (const a of me) { a.face('star', 0); a.cheer(60000); }
         spotsX.forEach((x) => spark(x, mid, 22 + lvl * 4, 0.9 + lvl * 0.05));
         const burn = () => { if (closed) return; sfx.burn(2400, lvl); burns.push(window.setTimeout(burn, 2300)); };
         burns.push(window.setTimeout(burn, 500));
         break;
       }
-      case 'fall': me.forEach((a, i) => a.place(spotR(i), B.land - B.fall, true)); break;
       case 'land': {
-        // Then it bounces on the spot in its flames every 1.3 s.
-        const bounce = () => { if (closed) return; for (const a of me) a.hop(0.35); burns.push(window.setTimeout(bounce, 1300)); };
-        burns.push(window.setTimeout(bounce, B.done - B.land));
         sfx.slam(); spotsX.forEach((x) => spark(x, foot, 16 + lvl * 2, 0.75));
         break;
       }
@@ -348,13 +364,16 @@ async function run(c: PowerMoment): Promise<boolean> {
       case 'flip2': spark(numCx, numY + numH * 0.4, 12 + lvl * 2, 0.7); sfx.ignite(Math.max(1, lvl - 1)); break;
     }
   };
-  await ready(pics, 2500);
+  // The move made ready with the pictures (its numbers sampled once), so it starts with the moment.
+  await Promise.all([ready(pics, 2500), ...me.map((a) => a.warmMove('power', lvl).catch(() => {}))]);
   try { played = await play(s, on); } catch {
     if (sid) stage.call('sparksDo', { id: sid, a: 'off', ms: 0 });
     for (const a of me) a.hide(0, 0);
     return false;
   }
   me.forEach((a, i) => a.show(0, i * 70, 260));
+  // a friend beside starts 70 ms later, as their flame does (the scene's per-spot delay)
+  me.forEach((a, i) => { if (i) burns.push(window.setTimeout(() => { if (!closed && !skipped) void a.move('power', lvl); }, 70 * i)); else void a.move('power', lvl); });
   window.addEventListener('hashchange', close);
   document.addEventListener('keydown', onKey);
   holdPage(true);

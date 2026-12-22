@@ -101,6 +101,7 @@ export class BendyStage {
     // The faces it will wear, asked for now so they are here when it gets there.
     if (s?.pose) this.faceOf(this.info.faces[s.pose] ?? '');
     if (c.g === 'boldhop' || c.g === 'boldcheer' || MOVES[c.g]) { this.faceOf('laugh'); this.faceOf('wow'); this.faceOf('happy'); }
+    if (c.g === 'power') { this.faceOf('calm'); this.faceOf('dua'); }
   }
   face(xp: string | null, ms: number, now: number) {
     this.faceO = xp ? { xp, until: ms > 0 ? now + ms : Infinity } : null;

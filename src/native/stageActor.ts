@@ -116,6 +116,11 @@ export interface StageActor extends Actor {
   leap(n: 5 | 10, rise?: number): Promise<void>;
   /** Gets a leap ready ahead (its numbers and its turned pictures), so it starts the moment it is asked for. */
   warmLeap(n: 5 | 10, rise?: number): Promise<void>;
+  /** A big whole-body move by name (stageMoves.ts MOVES: 'leap5', 'leap10', 'power'), `k` its own setting; resolves
+   *  once it is playing. */
+  move(g: string, k?: number): Promise<void>;
+  /** Gets a move ready ahead (its numbers and pictures). */
+  warmMove(g: string, k?: number): Promise<void>;
   /** Resolved once its first pictures are with the phone. */
   readonly ready: Promise<void>;
   readonly native: true;
@@ -285,15 +290,16 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
       window.clearTimeout(follow);
       call('hide', { id, dx, ms });
     },
-    leap(n, rise = 0) {
-      if (gone || reduced()) return Promise.resolve();
-      const g = n === 10 ? 'leap10' : 'leap5';
+    leap(n, rise = 0) { return api.move(n === 10 ? 'leap10' : 'leap5', rise); },
+    warmLeap(n, rise = 0) { return api.warmMove(n === 10 ? 'leap10' : 'leap5', rise); },
+    move(g, k = 0) {
+      if (gone || reduced() || !MOVE_MS[g]) return Promise.resolve();
       lastAct = performance.now();
-      return ready({ e: ENERGY[who], g, ms: MOVE_MS[g], k: rise }).then((key) => { if (key && !gone) call('act', { id, a: 'play', key }); });
+      return ready({ e: ENERGY[who], g, ms: MOVE_MS[g], k }).then((key) => { if (key && !gone) call('act', { id, a: 'play', key }); });
     },
-    warmLeap(n, rise = 0) {
-      const g = n === 10 ? 'leap10' : 'leap5';
-      return ready({ e: ENERGY[who], g, ms: MOVE_MS[g], k: rise }).then(() => {});
+    warmMove(g, k = 0) {
+      if (!MOVE_MS[g]) return Promise.resolve();
+      return ready({ e: ENERGY[who], g, ms: MOVE_MS[g], k }).then(() => {});
     },
     hop(k = 0.5) { cmd(bold && k >= 0.8 ? { g: 'boldhop', ms: 1250 } : { g: 'hop', k: bold ? Math.min(1, k * 1.25) : k, ms: 480 + 160 * k }); },
     // a long cheer (the power-up holds one for its whole moment) keeps its length; a plain one plays its script's own
