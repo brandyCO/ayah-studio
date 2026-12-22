@@ -5,7 +5,7 @@
 // A wrong answer dims a lamp, shows the right answer and comes back once at the end; the item is kept as weak and asked
 // again in the next lessons. The state lives here; the web (courseLesson.ts) and the phone (native/courseLessonNative.ts)
 // only draw it and call its actions.
-import { cardSig, lastFirst, lessonNo, noteLesson, seenRecently, speakDue } from '../data/courseSeen';
+import { cardSig, lastFirst, lastSpoken, lessonNo, noteLesson, seenRecently, speakDue } from '../data/courseSeen';
 import { COINS, ROUNDS, UNIT_ROUNDS, addRound, currentCourse, setCourse, roundsDone, courseMap, isTopic, hadithUnit, prefetchAfter, type CourseId, type CourseMap, type Hadith, type Unit } from '../data/courses';
 import { feel } from '../haptics';
 import { addFlawless, addLesson, claimGoal, goalClaimed } from '../data/journey';
@@ -299,11 +299,14 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
   const asks = (i: number, round: number, n: number) => hadithCards(it.items, i, round, rnd, it.foreign).filter((x) => x.k !== 'read').slice(0, n);
   const teach = (i: number) => { const t = hadithCards(it.items, i, 0, rnd, it.foreign).filter((x) => x.k === 'read' || x.inl), f = flipsCard(it, i); return f ? [...t, f] : t; };
   const miss = (i: number, k: number) => { const m = missingCard(it, i, seed + k, it.farA ?? []); return m ? [m] : []; };
-  const mem = (i: number, kind: MemoryKind, li: number, lv: number) => { const m = memoryCard(it.items[i], i, kind, li, lv, rnd); return m ? [m] : []; };
+  // the lines asked turn with every lesson the learner finishes (Marwan 22 Dec: a long hadith's two lessons of a step
+  // asked the very same lines), so no line is asked the same way twice in a short window
+  const sh = lessonNo(c);
+  const mem = (i: number, kind: MemoryKind, li: number, lv: number) => { const m = memoryCard(it.items[i], i, kind, li + sh, lv, rnd); return m ? [m] : []; };
   const L = (i: number) => Math.max(1, hadithLines(it.items[i]).length);
   // listening (Voice A): made only for a line whose voice passed its check
-  const hear = (i: number, li: number) => { const m = hearCard(it, i, li, seed + 11 + li); return m ? [m] : []; };
-  const gapE = (i: number, li: number) => { const m = gapEarCard(it, i, li, seed + 13 + li); return m ? [m] : []; };
+  const hear = (i: number, li: number) => { const m = hearCard(it, i, li + sh, seed + 11 + li); return m ? [m] : []; };
+  const gapE = (i: number, li: number) => { const m = gapEarCard(it, i, li + sh, seed + 13 + li); return m ? [m] : []; };
   const weak = weakOf(c, u).filter((i) => i < it.items.length);
   const out: Card[] = [];
   const hard = (cs: Card[]) => (r === 3 ? cs.map((x) => (x.k === 'read' ? x : { ...x, hard: true })) : cs);
@@ -316,7 +319,7 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
       if (B >= 0) { if (r === 0) out.push(...teach(B), ...asks(B, 1, 3), ...asks(A, 2, 1)); else out.push(...asks(B, r, 4), ...hear(B, r - 1), ...asks(A, 2 + (r > 1 ? 1 : 0), 1)); }
       else out.push(...asks(A, 1 + Math.min(2, r), 4), ...hear(A, r + 1), ...mem(A, 'pieces', r + 1, 0), ...(r >= 2 ? mem(A, 'fade', r, 1) : []));
       { // the green chat (Marwan 22 Dec, the one he approved) comes in the hadith's second lesson, not only at step 5
-        const ci = B >= 0 && r0 >= 2 ? B : A, co = chatOutCard(it, ci, (Number(/^h(\d+)$/.exec(u)?.[1]) || 0) + ci, 0); if (co) out.push(co); }
+        const ci = B >= 0 && r0 >= 2 ? B : A, co = long && r0 >= 2 ? null : chatOutCard(it, ci, (Number(/^h(\d+)$/.exec(u)?.[1]) || 0) + ci, 0); if (co && !seenRecently(c, cardSig(u, co))) out.push(co); }
       break;
     case 2: // build A from memory: order, then first letters, then gaps that grow
       for (let k = 0; k < Math.min(2, L(A)); k++) out.push(...mem(A, 'pieces', r + k, 0), ...mem(A, r >= 1 ? 'letters' : 'fade', r + k, r));
@@ -329,9 +332,9 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
     case 4: { // apply: what it teaches, in life (its own lessons; never graded reflections) and its words once more
       const ids = B >= 0 ? [A, B] : [A];
       for (const i of ids) { out.push(...asks(i, 3, 3)); const t = (r >= 1 ? sortCard(it, i, seed + 37 + r) : null) ?? totCard(it, i, seed + 31 + r); if (t) out.push(t); } // round 1 on: this or that, swiped
-      const use = useCard(it, ids[r % ids.length]); if (use) out.push(use);
+      const use = useCard(it, ids[r % ids.length]); if (use && !seenRecently(c, cardSig(u, use))) out.push(use);
       // Chat it out (Marwan 13 Dec): one chat a round, the unit's hadiths and their two chats taking turns
-      const ci = ids[r % ids.length], co = chatOutCard(it, ci, (Number(/^h(\d+)$/.exec(u)?.[1]) || 0) + ci, 1 + Math.floor(r / ids.length)); if (co) out.push(co);
+      const ci = ids[r % ids.length], co = chatOutCard(it, ci, (Number(/^h(\d+)$/.exec(u)?.[1]) || 0) + ci, 1 + Math.floor(r / ids.length)); if (co && !seenRecently(c, cardSig(u, co))) out.push(co);
       // a scenario (spec 11): the lesson's friend asks what to do; the two of each hadith take turns by round
       const sc = scenarioCard(it, ci, (Number(/^h(\d+)$/.exec(u)?.[1]) || 0) + ci, r, castFor(u), seed + 41 + r); if (sc) out.push(sc);
       // myth or fact (spec 10): a claim settled by the hadith's own words; the other hadith of the unit takes the next round
@@ -405,7 +408,29 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
   const room = Math.max(0, CAP - whole.length - reads.length - feats.length);
   // no question twice in a short window (rule 7): what was met in the last lessons only fills a pool too small
   const unseen = qs.filter((x) => !seenRecently(c, cardSig(u, x))), met = qs.filter((x) => !unseen.includes(x));
-  qs = unseen.length >= room + 3 ? unseen : [...unseen, ...met.slice(0, room + 3 - unseen.length)];
+  // a pool too small is filled from the same texts' other lines, in the kinds this step allows, never from what was met
+  // (Marwan 22 Dec: no question twice in a short window; scripts/lesson-repeat-check.mjs fails on any)
+  if (unseen.length < room + 3 && isArc(c, u, it)) {
+    const hit = it as Extract<Items, { kind: 'hadith' }>, ids = hit.items.length > 1 ? [0, 1] : [0], co = Math.floor(step / ROUNDS);
+    const kinds: MemoryKind[] = co < 2 ? ['pieces'] : co < 3 ? ['pieces', 'letters', 'fade'] : ['pieces', 'letters', 'fade', 'spell'];
+    const rs = seeded(seed + 97), have = new Set(qs.map((x) => `${x.key}|${fmtKey(x)}|${x.ln ?? ''}`));
+    for (const i of ids) {
+      const n = Math.max(1, hadithLines(hit.items[i]).length);
+      for (let k = 0; k < n && unseen.length < room + 3; k++) {
+        for (const kind of kinds) {
+          const m = memoryCard(hit.items[i], i, kind, k, Math.min(3, co), rs);
+          const g = kind === 'pieces' ? gapEarCard(hit, i, k, seed + 131 + k) : null;
+          for (const x of [m, g]) {
+            if (!x) continue;
+            const id = `${x.key}|${fmtKey(x)}|${x.ln ?? ''}`;
+            if (have.has(id) || seenRecently(c, cardSig(u, x)) || (listenOff() && needsEars(x))) continue;
+            have.add(id); unseen.push(x);
+          }
+        }
+      }
+    }
+  }
+  qs = unseen.length || !met.length ? unseen : met.slice(0, 1);
   const picked = tune(c, qs, (x) => modelId(c, u, step, x), room + 8, !!(o.easy || o.kids))
     .filter((x) => !plain(x) || ((!gapish(x) || ++nGap <= 1) && ++nPlain <= 2))
     .filter((x) => { const f = fmtKey(x), n = per.get(f) ?? 0; if (n >= 2) return false; per.set(f, n + 1); return true; }).slice(0, room);
@@ -420,7 +445,13 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
   const prev = lastFirst(c);
   if (prev && picked.length > 1 && fmtKey(picked[0]) === prev) { const j = picked.findIndex((y) => fmtKey(y) !== prev); if (j > 0) [picked[0], picked[j]] = [picked[j], picked[0]]; }
   // teaching first (each with its questions kept after it), then the shaped questions in their order
-  const lesson = [...reads, ...picked].slice(0, CAP - whole.length);
+  // one question once a lesson (the same line asked twice the same way)
+  const sigs = new Set<string>();
+  const lesson = [...reads, ...picked.filter((x) => { const g = cardSig(u, x); if (!g) return true; if (sigs.has(g)) return false; sigs.add(g); return true; })].slice(0, CAP - whole.length);
+  { // checked again on the lesson as it stands (the cut above can drop the card swapped in)
+    const q = (x: Card) => x.k !== 'read' && !x.reflect && !x.chatOut, qi = lesson.findIndex(q);
+    if (prev && qi >= 0 && !lesson[qi].inl && fmtKey(lesson[qi]) === prev) { const j = lesson.findIndex((y, k) => k > qi && q(y) && !y.inl && fmtKey(y) !== prev); if (j > 0) [lesson[qi], lesson[j]] = [lesson[j], lesson[qi]]; }
+  }
   // each format met for the first time gets its tip just before it (the rotation can bring two in one lesson)
   for (let j = lesson.length - 1; j >= 0; j--) { const x = lesson[j]; if (x.k !== 'read' || x.fmt === 'flips' || x.fmt === 'echo') { const f = fmtKey(x); if (!x.inl && !seenFmt(f) && lesson.findIndex((y) => fmtKey(y) === f) === j) lesson.splice(j, 0, tipCard(f)); } }
   // Voice A on every card that shows a hadith (Marwan 13 Dec, the Duolingo way): a speaker (▶ and 🐢), the Arabic playing by
@@ -616,7 +647,7 @@ export async function prepareLesson(c: Kind, unitId: string, which: string): Pro
   // no card is forced into every lesson (rule 7): the speaking card at most once every 3 lessons, on another line each time
   if (!test && !speakOff() && speakDue(c) && !(it.kind === 'ayah' && it.sheet) && await Promise.race([followSupported().catch(() => false), new Promise<boolean>((r) => setTimeout(() => r(false), 200))])) {
     const first = cards.find((x) => x.item >= 0 && x.k !== 'read')?.item ?? -1;
-    const sp = first >= 0 ? speakText(it, first, lessonNo(c)) : null;
+    const sp = first >= 0 ? speakText(it, first, lessonNo(c), lastSpoken(c)) : null;
     if (sp) {
       const at = (() => { let k = -1; cards.forEach((x, j) => { if (x.item === first && (x.k === 'read' || x.inl)) k = j; }); return k >= 0 ? k + 1 : -1; })();
       cards.splice(at >= 0 ? at : Math.min(cards.length, 5), 0, { k: 'read', key: 'speak', item: first, speak: sp.s, speakQ: sp.q,
@@ -659,7 +690,10 @@ export async function prepareLesson(c: Kind, unitId: string, which: string): Pro
     for (const d of due) {
       const li = loaded.get(d.u); if (li?.kind !== 'hadith' || back.length >= 3) continue;
       const x = li.items[d.i]; if (!x) continue;
-      const kind: MemoryKind = d.r < 0.3 ? 'pieces' : d.r < 0.55 ? 'fade' : 'letters';
+      // the kind its recall asks for, else the nearest kind this lesson has fewer than two of (variety first, rule 7)
+      const want: MemoryKind[] = d.r < 0.3 ? ['pieces', 'fade', 'letters'] : d.r < 0.55 ? ['fade', 'letters', 'pieces', 'spell'] : ['letters', 'spell', 'fade', 'pieces'];
+      const used = (k: MemoryKind) => cards.concat(back).filter((y) => y.k === 'order' && fmtKey(y) === fmtKey(memoryCard(x, d.i, k, d.ln, 2, () => 0.5) ?? y)).length;
+      const kind = want.find((k) => used(k) < 2) ?? want[0];
       const m = memoryCard(x, d.i, kind, d.ln, d.r < 0.3 ? 1 : 2, rnd);
       if (!m || seenRecently(c, cardSig(d.u, m)) && back.length) continue;
       const card: Card = { ...m, body: [{ t: 'kicker', s: ct('c.review') }, ...(('body' in m && m.body) || [])] } as Card;
@@ -1257,7 +1291,7 @@ export class LessonRun {
   private noteSeen() {
     const qs = this.p.cards.filter((x) => x.k !== 'read' && !x.key.startsWith('tip'));
     const first = qs.find((x) => !x.reflect && !x.chatOut);
-    noteLesson(this.p.c, qs.map((x) => cardSig(this.p.unitOf?.get(x) ?? this.p.unitId, x)), first ? fmtKey(first) : undefined, this.p.cards.some((x) => x.key === 'speak'));
+    noteLesson(this.p.c, qs.map((x) => cardSig(this.p.unitOf?.get(x) ?? this.p.unitId, x)), first ? fmtKey(first) : undefined, (this.p.cards.find((x) => x.key === 'speak') as { speak?: string } | undefined)?.speak ?? null);
   }
   /** Today's goal bars filling from where they stood, then the chest of a goal this lesson met (Later: Goals keeps it). */
   private async afterGoals() {
@@ -1354,14 +1388,14 @@ async function streakAfter() {
   } catch { /* the lesson still ends */ }
 }
 /** The Arabic a speaking card asks for: a short dhikr, hadith, ayah or word (≤ 10 words, never cut). */
-function speakText(it: Items, i: number, turn = 0): { s: string; q: boolean } | null {
+function speakText(it: Items, i: number, turn = 0, last?: string): { s: string; q: boolean } | null {
   const fit = (s: string) => (s && s.split(' ').length <= 10 ? s : '');
   if (it.kind === 'hadith') {
     // the whole hadith when short, else one of its own phrases (cut only at its punctuation), 3 to 10 words
     // only the words that teach (Marwan 14 Dec): the Prophet's ﷺ own words, never the chain or the narrator's line
     // another of its phrases each time it comes (Marwan 22 Dec: "Say it aloud" asked the same line again and again)
     const a = taughtText((it.items[i]?.a ?? '').trim()), parts = a.split(/[،؛.:!؟?«»"]+/).map((q) => q.trim()).filter((q) => { const n = q.split(' ').length; return n >= 3 && n <= 10; });
-    const opts = [...new Set([fit(a), ...parts].filter(Boolean))];
+    const opts = [...new Set([fit(a), ...parts].filter(Boolean))].filter((q) => q !== last);
     const s = opts.length ? opts[turn % opts.length] : ''; return s ? { s, q: false } : null;
   }
   if (it.kind === 'ayah') { const x = it.items[i]; const s = x ? fit(ayahWords(x.words).join(' ')) : ''; return s ? { s, q: true } : null; }
