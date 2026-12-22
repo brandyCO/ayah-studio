@@ -84,7 +84,7 @@ export async function warmFireAhead(): Promise<void> {
     if (!localStorage.getItem('rankFigure')) return;
     const [{ streak }, { dayKey }, { whenQuiet }] = await Promise.all([import('../data/journey'), import('../data/readLog'), import('../quiet')]);
     const s = streak(), days = s.litToday ? s.days : s.days + 1;
-    if (isMilestone(days) || !isFireDay(days) || localStorage.getItem(`fireSeen:${dayKey()}`)) return;
+    if (keepsScene(days) || !isFireDay(days) || localStorage.getItem(`fireSeen:${dayKey()}`)) return;
     if (warmedFire === days) return;
     warmedFire = days;
     await new Promise<void>((r) => whenQuiet(r, 2500));
@@ -96,8 +96,11 @@ export async function warmFireAhead(): Promise<void> {
  *  milestone days (7, 30, 100, 365) keep their scenes (lanterns, rising lanterns, the dawn, the crescent); the other fire
  *  days (data/fireDays.ts: the 3rd, every week, the 50th…) are the user's character going up in flames with the count,
  *  in its place (it used to play right after the streak scene); every other day the streak scene. */
+/** The milestone days that keep their own scene instead of the character's fire: 30, 100, 365. Day 7, the first
+ *  week, is the character's fire (recommended to Marwan 2026-12-22, his card decides; revert by returning isMilestone). */
+const keepsScene = (days: number) => isMilestone(days) && days !== 7;
 function fireInstead(days: number, today: string): Promise<boolean> | null {
-  if (isMilestone(days) || !isFireDay(days) || document.hidden) return null;
+  if (keepsScene(days) || !isFireDay(days) || document.hidden) return null;
   try { if (!localStorage.getItem('rankFigure')) return null; } catch { return null; }
   const key = `fireSeen:${today}`;
   try { if (localStorage.getItem(key)) return null; localStorage.setItem(key, '1'); } catch { return null; }
