@@ -14,6 +14,10 @@ import { unreadCount } from '../../data/notifs';
 import { nt } from '../../i18n/notifs';
 import { haptic } from '../../ui/dom';
 import { nwt } from '../../i18n/news';
+import { t } from '../../i18n';
+import { fe } from '../../i18n/front';
+import { lt as lt2 } from '../../i18n/learn';
+import '../../i18n/late'; // the English strings outside the first page
 
 // Duolingo's real proportions (8 Dec, after Marwan's phone shots: our 24 dp icons and 17 sp numbers read far too big
 // beside Duolingo). Measured on a real Duolingo screen (1000230776.jpg, an iPhone at 390 pt, its heart and "5"): the
@@ -42,9 +46,9 @@ export async function statItems(on: (f: () => void) => string, dark: boolean, o:
   const item = (k: string, ic: N | null, v: string, col: string, f: () => void, label: string) =>
     row({ k, gap: GAP, al: 'c', fit: true, h: 44, p: [0, 4, 0, 4], tap: on(() => { haptic(); o.close?.(); f(); }), label }, ic, tx(v, NUM, col, { wt: WT, ln: 1 }));
   return [
-    item('mt-st', img(flK, FL), String(sk.days), c(sk.litToday, fireC), () => { location.hash = '#/me/streak'; }, String(sk.days)),
-    item('mt-lt', img(starK, ST), lt.toLocaleString(), c(lt > 0, dark ? '#ffffc800' : '#ffe5b400'), () => void import('../../ui/shop').then((m) => m.openShop()), String(lt)),
-    item('mt-lm', img(lampK, LW, LH), `${ln}/${LAMPS}`, c(ln > 0, '#ffff4b4b'), () => void import('../../ui/learnLamps').then((m) => m.lampSheet()), `${ln}/${LAMPS}`)];
+    item('mt-st', img(flK, FL), String(sk.days), c(sk.litToday, fireC), () => { location.hash = '#/me/streak'; }, t('sm.title', { n: sk.days })),
+    item('mt-lt', img(starK, ST), lt.toLocaleString(), c(lt > 0, dark ? '#ffffc800' : '#ffe5b400'), () => void import('../../ui/shop').then((m) => m.openShop()), fe('cb.light', { n: lt.toLocaleString() })),
+    item('mt-lm', img(lampK, LW, LH), `${ln}/${LAMPS}`, c(ln > 0, '#ffff4b4b'), () => void import('../../ui/learnLamps').then((m) => m.lampSheet()), lt2('learn.lampsAria', { n: ln, of: LAMPS }))];
 }
 
 /** mainTopBar(tp, L, lead = [], o = {}) → the bar node. `o.bg` its background (default the screen's), `o.news` false

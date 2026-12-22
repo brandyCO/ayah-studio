@@ -8,6 +8,7 @@ import { Taps, img, svgArt, tx, ui, type Look } from './screens/base';
 import { dpr } from './stage';
 import { dir } from '../i18n';
 import { haptic } from '../ui/dom';
+import { t as tr } from '../i18n';
 
 const SID = 'coin-tip', WHITE = '#ffffffff';
 let taps = new Taps(), shown = false, pushed = false, seq = 0;
@@ -64,7 +65,7 @@ export async function coinTip(t: Tip): Promise<void> {
   const below = t.at[1] + t.at[3] + 8 + 10, room = H - sf.b - 96; // the tab bar's height
   const down = below + ch <= room || t.at[1] - 10 - ch - TH < sf.t + 60;
   const top = down ? below : t.at[1] - 10 - ch - TH;
-  const body = colN({ w: W, h: H, tap: taps.on(() => { void closeCoinTip(false); }), label: 'Close' },
+  const body = colN({ w: W, h: H, tap: taps.on(() => { void closeCoinTip(false); }), label: tr('common.close') },
     colN({ abs: [top, null, null, left], w: CW, anim: down ? 'tip' : 'tipu', k: `tip${me}:${Date.now() % 1e7}` },
       card, await tail(down)));
   if (me !== seq) return;

@@ -113,6 +113,16 @@ function tap(sid: string, n: N, b: Box, px: number, py: number) {
   return out;
 };
 (globalThis as any).__nuiLive = () => [...surf.keys()];
+/** Benches (accessibility scan): every tappable node TalkBack would read with no name — no `label` and no text inside. */
+(globalThis as any).__nuiUnnamed = () => {
+  const out: string[] = [];
+  const said = (k: N): boolean => (k.t === 'x' && !!(k as any).s?.trim()) || (k.kids ?? []).some(said);
+  for (const [sid, x] of surf) for (const n of [x.o.dock, x.o.top, x.o.body]) {
+    const walk = (k: N, path: string) => { if (!k) return; if ((k.tap || (k as any).hold) && !k.label && !said(k)) out.push(`${sid} ${path} ${k.tap} img=${(k.kids ?? []).map((c: any) => c.img ?? c.t).join(',')}`); (k.kids ?? []).forEach((c, i) => walk(c, path + '/' + i)); };
+    if (n) walk(n, '');
+  }
+  return out;
+};
 /** Benches (frame-stepped videos): the kit's motion at `t` s on one clock (null = still, every motion at its end), every
  *  surface drawn again; `replay` starts each once-per-key motion afresh from this moment. */
 (globalThis as any).__nuiClock = (t: number | null, replay = false) => { if (replay) mockReplay(); mockClock.t = t; for (const [sid] of surf) render(sid, {}); };

@@ -14,8 +14,7 @@ export async function streakGift(days: number) {
   if (was === 'given' || (was && was > addDays(dayKey(), -7))) return;
   const { account } = await import('../cloud/auth');
   if (!account()) return;
-  const sb = await (await import('../cloud/supabase')).supabase();
-  const { data, error } = await sb.rpc('devoted_streak_gift', { p_streak: days });
+  const { data, failed: error } = await (await import('../cloud/billing')).askStreakGift(days);
   const d = data as (Partial<Devoted> & { gift?: boolean; given?: boolean }) | null;
   try { localStorage.setItem(KEY, !error && d?.given ? 'given' : dayKey()); } catch { /* */ }
   if (error || !d) return;

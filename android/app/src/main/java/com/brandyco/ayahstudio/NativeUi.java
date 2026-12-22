@@ -417,12 +417,12 @@ public final class NativeUi {
             hold = () -> { if (pressed != null && pressed.hold != null) { held = true; on.tap(pressed.hold, true); pressed = null; invalidate(); } };
         }
 
-        public void set(N n) { root = n; laidW = -1; requestLayout(); invalidate(); }
+        public void set(N n) { root = n; laidW = -1; requestLayout(); invalidate(); accDirty(); }
         /** A tree laid out ahead, off the main thread (NativeUiPlugin.update): taken as it is when laid for this view's
          *  pixel ratio and direction, else laid out again here as before. */
         public void set(Pre p) {
             if (p.d != d || p.rtl != rtl) { set(p.n); return; }
-            root = p.n; box = p.box; laidW = p.laidW; animated = p.animated; requestLayout(); invalidate();
+            root = p.n; box = p.box; laidW = p.laidW; animated = p.animated; requestLayout(); invalidate(); accDirty();
         }
         /** Laid out at `w` CSS px now (the host needs its height and places before it is attached); a tree already laid
          *  at this width (ahead, or by the last measure) is not laid out again. */
@@ -843,6 +843,225 @@ public final class NativeUi {
             if (trN != null && n.tr.equals(trN.tr)) stroke(c, trPts, trLen, x, y, b.w, b.h);
         }
 
+        // —— TalkBack and a finger's reach (accessibility). The tree is one view, so each button and each text that is not
+        // inside a button is offered to TalkBack as a virtual view: a button reads its `label` (or the texts inside it) and
+        // says "button", a large bold text is a heading, a double tap runs the tap, a double tap and hold the hold. The
+        // places are worked out as `hit()` does, so what TalkBack frames is where a finger presses.
+        private static final class Acc { N n; float x, y, w, h; String say; boolean btn, shown; }
+        private List<Acc> acc;
+        private int accFocus = -1, accHover = -1;
+        private android.view.accessibility.AccessibilityNodeProvider accProv;
+        private boolean accOn() {
+            android.view.accessibility.AccessibilityManager am = (android.view.accessibility.AccessibilityManager) getContext().getSystemService(Context.ACCESSIBILITY_SERVICE);
+            return am != null && am.isEnabled();
+        }
+        /** The tree or a scroll changed: TalkBack asks again (only while a service listens). */
+        void accDirty() {
+            acc = null;
+            if (getParent() != null && accOn()) {
+                try { getParent().notifySubtreeAccessibilityStateChanged(this, this, android.view.accessibility.AccessibilityEvent.CONTENT_CHANGE_TYPE_SUBTREE); } catch (Throwable ignored) { }
+            }
+        }
+        private List<Acc> accList() {
+            if (acc != null) return acc;
+            List<Acc> out = new ArrayList<>();
+            if (root != null && box != null) accWalk(root, box, 0, 0, -1e9f, 1e9f, out);
+            acc = out;
+            return out;
+        }
+        private void accWalk(N n, Box b, float x, float y, float top, float bot, List<Acc> out) {
+            if (n.op <= 0.01f || (n.id != null && n.id.equals(hideId))) return;
+            x += b.x + (rtl ? -n.dx : n.dx); y += b.y;
+            boolean btn = n.tap != null || n.hold != null;
+            if (btn || (n.label != null && !n.label.isEmpty())) {
+                String say = n.label != null && !n.label.isEmpty() ? n.label : accTexts(n, new StringBuilder()).toString().trim();
+                if (!say.isEmpty() || btn) {
+                    Acc a = new Acc(); a.n = n; a.x = x; a.y = y; a.w = b.w; a.h = b.h; a.say = say; a.btn = btn;
+                    a.shown = y + b.h > top && y < bot && b.w > 0 && b.h > 0;
+                    out.add(a);
+                }
+                return; // a button is read as one: its texts are its name
+            }
+            if (n.t == 'x') {
+                if (n.s != null && !n.s.trim().isEmpty()) {
+                    Acc a = new Acc(); a.n = n; a.x = x; a.y = y; a.w = b.w; a.h = b.h; a.say = n.s.trim();
+                    a.shown = y + b.h > top && y < bot && b.w > 0 && b.h > 0;
+                    out.add(a);
+                }
+                return;
+            }
+            if (b.kids == null) return;
+            float kx = n.hs ? x + hsShift(n, b) : x, ky = n.vs > 0 ? y - vsOffOf(n, b) : y;
+            if (n.vs > 0) { top = Math.max(top, y); bot = Math.min(bot, y + b.h); }
+            for (int i = 0; i < n.kids.size(); i++) accWalk(n.kids.get(i), b.kids.get(i), kx, ky, top, bot, out);
+        }
+        private static StringBuilder accTexts(N n, StringBuilder sb) {
+            if (n.op <= 0.01f) return sb;
+            if (n.t == 'x' && n.s != null && !n.s.trim().isEmpty()) { if (sb.length() > 0) sb.append(", "); sb.append(n.s.trim()); return sb; }
+            if (n.label != null && !n.label.isEmpty() && n.tap == null) { if (sb.length() > 0) sb.append(", "); sb.append(n.label); return sb; }
+            for (N k : n.kids) accTexts(k, sb);
+            return sb;
+        }
+        private int accAt(float px, float py) {
+            List<Acc> l = accList();
+            for (int i = l.size() - 1; i >= 0; i--) { Acc a = l.get(i); if (a.shown && px >= a.x && py >= a.y && px <= a.x + a.w && py <= a.y + a.h) return i; }
+            return -1;
+        }
+        private android.graphics.Rect accRect(Acc a) {
+            return new android.graphics.Rect(Math.round(a.x * d), Math.round(a.y * d), Math.round((a.x + a.w) * d), Math.round((a.y + a.h) * d));
+        }
+        private void accSend(int id, int type) {
+            List<Acc> l = accList();
+            if (id < 0 || id >= l.size() || getParent() == null || !accOn()) return;
+            Acc a = l.get(id);
+            android.view.accessibility.AccessibilityEvent ev = android.view.accessibility.AccessibilityEvent.obtain(type);
+            ev.setPackageName(getContext().getPackageName());
+            ev.setClassName(a.btn ? "android.widget.Button" : "android.widget.TextView");
+            ev.setSource(this, id);
+            ev.getText().add(a.say);
+            ev.setEnabled(true);
+            getParent().requestSendAccessibilityEvent(this, ev);
+        }
+        @Override public boolean dispatchHoverEvent(MotionEvent e) {
+            if (!accOn() || root == null || box == null) return super.dispatchHoverEvent(e);
+            int id = accAt(e.getX() / d, e.getY() / d);
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_HOVER_ENTER: case MotionEvent.ACTION_HOVER_MOVE:
+                    if (id != accHover) {
+                        int was = accHover; accHover = id;
+                        if (id >= 0) accSend(id, android.view.accessibility.AccessibilityEvent.TYPE_VIEW_HOVER_ENTER);
+                        if (was >= 0) accSend(was, android.view.accessibility.AccessibilityEvent.TYPE_VIEW_HOVER_EXIT);
+                    }
+                    return id >= 0 || super.dispatchHoverEvent(e);
+                case MotionEvent.ACTION_HOVER_EXIT:
+                    if (accHover >= 0) { accSend(accHover, android.view.accessibility.AccessibilityEvent.TYPE_VIEW_HOVER_EXIT); accHover = -1; }
+                    return true;
+                default: return super.dispatchHoverEvent(e);
+            }
+        }
+        /** The first column that scrolls (a sheet's list): TalkBack's scroll gestures move it a screenful. */
+        private N accVs(N n, Box b, Box[] at) {
+            if (n.vs > 0 && b.vsMax > 0) { at[0] = b; return n; }
+            if (b.kids == null) return null;
+            for (int i = 0; i < n.kids.size(); i++) { N r = accVs(n.kids.get(i), b.kids.get(i), at); if (r != null) return r; }
+            return null;
+        }
+        @Override public android.view.accessibility.AccessibilityNodeProvider getAccessibilityNodeProvider() {
+            if (accProv == null) accProv = new android.view.accessibility.AccessibilityNodeProvider() {
+                @Override public android.view.accessibility.AccessibilityNodeInfo createAccessibilityNodeInfo(int id) {
+                    if (id == View.NO_ID) {
+                        acc = null;
+                        android.view.accessibility.AccessibilityNodeInfo info = android.view.accessibility.AccessibilityNodeInfo.obtain(KitView.this);
+                        onInitializeAccessibilityNodeInfo(info);
+                        List<Acc> l = accList();
+                        for (int i = 0; i < l.size(); i++) info.addChild(KitView.this, i);
+                        if (root != null && box != null) {
+                            Box[] at = new Box[1]; N v = accVs(root, box, at);
+                            if (v != null) {
+                                float o = vsOffOf(v, at[0]);
+                                if (o < at[0].vsMax) info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD);
+                                if (o > 0) info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD);
+                                info.setScrollable(true);
+                            }
+                        }
+                        return info;
+                    }
+                    List<Acc> l = accList();
+                    if (id < 0 || id >= l.size()) return null;
+                    Acc a = l.get(id);
+                    android.view.accessibility.AccessibilityNodeInfo info = android.view.accessibility.AccessibilityNodeInfo.obtain(KitView.this, id);
+                    info.setPackageName(getContext().getPackageName());
+                    info.setClassName(a.btn ? "android.widget.Button" : "android.widget.TextView");
+                    info.setParent(KitView.this);
+                    android.graphics.Rect r = accRect(a);
+                    info.setBoundsInParent(r);
+                    int[] loc = new int[2]; getLocationOnScreen(loc);
+                    android.graphics.Rect sr = new android.graphics.Rect(r); sr.offset(loc[0], loc[1]);
+                    info.setBoundsInScreen(sr);
+                    android.graphics.Rect vis = new android.graphics.Rect();
+                    boolean onScreen = a.shown && getGlobalVisibleRect(vis) && android.graphics.Rect.intersects(vis, sr);
+                    info.setVisibleToUser(onScreen);
+                    if (a.btn) info.setContentDescription(a.say); else info.setText(a.say);
+                    if (!a.btn && Build.VERSION.SDK_INT >= 28 && a.n.t == 'x' && a.n.z >= 20 && a.n.wt >= 700) info.setHeading(true);
+                    info.setEnabled(true); info.setFocusable(true); info.setImportantForAccessibility(true);
+                    if (a.n.tap != null) { info.setClickable(true); info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK); }
+                    if (a.n.hold != null) { info.setLongClickable(true); info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_LONG_CLICK); }
+                    if (accFocus == id) { info.setAccessibilityFocused(true); info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_CLEAR_ACCESSIBILITY_FOCUS); }
+                    else info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_ACCESSIBILITY_FOCUS);
+                    return info;
+                }
+                @Override public boolean performAction(int id, int action, android.os.Bundle args) {
+                    if (id == View.NO_ID) {
+                        if (action == android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD || action == android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) {
+                            if (root == null || box == null) return false;
+                            Box[] at = new Box[1]; N v = accVs(root, box, at);
+                            if (v == null) return false;
+                            float step = 0.8f * at[0].h * (action == android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD ? 1 : -1);
+                            vsOff.put(vsKey(v), Math.max(0, Math.min(at[0].vsMax, vsOffOf(v, at[0]) + step)));
+                            invalidate(); accDirty();
+                            return true;
+                        }
+                        return performAccessibilityAction(action, args);
+                    }
+                    List<Acc> l = accList();
+                    if (id < 0 || id >= l.size()) return false;
+                    Acc a = l.get(id);
+                    switch (action) {
+                        case android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK:
+                            if (a.n.tap == null) return false;
+                            final String t = a.n.tap; post(() -> on.tap(t, false)); return true;
+                        case android.view.accessibility.AccessibilityNodeInfo.ACTION_LONG_CLICK:
+                            if (a.n.hold == null) return false;
+                            final String hd = a.n.hold; post(() -> on.tap(hd, true)); return true;
+                        case android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS:
+                            if (accFocus == id) return false;
+                            if (accFocus >= 0) accSend(accFocus, android.view.accessibility.AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED);
+                            accFocus = id; requestRectangleOnScreen(accRect(a)); invalidate();
+                            accSend(id, android.view.accessibility.AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED);
+                            return true;
+                        case android.view.accessibility.AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS:
+                            if (accFocus != id) return false;
+                            accFocus = -1; invalidate();
+                            accSend(id, android.view.accessibility.AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED);
+                            return true;
+                        default: return false;
+                    }
+                }
+            };
+            return accProv;
+        }
+
+        /** A tap that lands just beside a small button (under 48 × 48, Android's least) still presses it: the nearest such
+         *  button whose box grown to 48 holds the finger, unless something drawn over it is where the finger is. */
+        private static final float REACH = 48;
+        private int ord, nearOrd, nearEnd, topOrd;
+        private N near; private float nearDist;
+        private N hitNear(float px, float py) {
+            near = null; nearDist = Float.MAX_VALUE; ord = 0; topOrd = -1;
+            nearWalk(root, box, 0, 0, px, py, -1e9f, 1e9f);
+            if (near == null) return null;
+            return topOrd > nearEnd ? null : near; // (a box painted later, over the button, is under the finger)
+        }
+        private void nearWalk(N n, Box b, float x, float y, float px, float py, float top, float bot) {
+            int me = ord++;
+            if (n.op <= 0.01f) { skipOrd(n); return; }
+            x += b.x + (rtl ? -n.dx : n.dx); y += b.y;
+            boolean in = px >= x && py >= y && px <= x + b.w && py <= y + b.h && py >= top && py <= bot;
+            if (in && (n.hasBg || n.hasG || n.img != null || n.hasBd)) topOrd = me;
+            if (n.tap != null && (b.w < REACH || b.h < REACH) && y + b.h > top && y < bot) {
+                float gw = Math.max(b.w, REACH), gh = Math.max(b.h, REACH), cx = x + b.w / 2, cy = y + b.h / 2;
+                if (Math.abs(px - cx) <= gw / 2 && Math.abs(py - cy) <= gh / 2) {
+                    float dd = (px - cx) * (px - cx) + (py - cy) * (py - cy);
+                    if (dd < nearDist) { nearDist = dd; near = n; nearOrd = me; skipOrd(n); nearEnd = ord - 1; return; }
+                }
+            }
+            if (b.kids == null) return;
+            float kx = n.hs ? x + hsShift(n, b) : x, ky = n.vs > 0 ? y - vsOffOf(n, b) : y;
+            if (n.vs > 0) { top = Math.max(top, y); bot = Math.min(bot, y + b.h); }
+            for (int i = 0; i < n.kids.size(); i++) nearWalk(n.kids.get(i), b.kids.get(i), kx, ky, px, py, top, bot);
+        }
+        private void skipOrd(N n) { for (N k : n.kids) { ord++; skipOrd(k); } }
+
         @SuppressLint("ClickableViewAccessibility")
         @Override public boolean onTouchEvent(MotionEvent e) {
             if (root == null || box == null) return false;
@@ -875,6 +1094,7 @@ public final class NativeUi {
                         return true;
                     }
                     pressed = hit(root, box, 0, 0, e.getX() / d, e.getY() / d);
+                    if (pressed == null) pressed = hitNear(e.getX() / d, e.getY() / d);
                     hsN = null; hsB = null; vsN = null; vsB = null;
                     boolean side = hsFind(root, box, 0, 0, e.getX() / d, e.getY() / d);
                     boolean upDown = vsFind(root, box, 0, 0, e.getX() / d, e.getY() / d);

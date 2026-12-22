@@ -46,7 +46,7 @@ export function prepareNote(): Promise<void> {
   prep = (async () => {
     const H = innerHeight, W = innerWidth;
     await ui().show({ sid: SCRIM, x: W * 2, y: 0, w: W, h: H, z: 58, bg: '#00000000', dpr: dpr(), rtl: dir() === 'rtl',
-      body: colN({ h: H, bg: '#59000000', tap: scrimTaps.on(() => close()), label: 'Close' }) });
+      body: colN({ h: H, bg: '#59000000', tap: scrimTaps.on(() => close()), label: t('common.close') }) });
     await ui().move({ sid: SCRIM, op: 0, ms: 0 }).catch(() => {});
     await ui().show({ sid: CARD, x: W * 2, y: H, w: W, h: H, z: 59, bg: '#00000000', dpr: dpr(), rtl: dir() === 'rtl', body: colN({ h: 1 }) });
     void ui().addListener('tap', (e) => {

@@ -21,7 +21,7 @@ export const MOCK = () => !!(globalThis as { __nui?: unknown }).__nui;
 
 // ---------- colours ----------
 
-export interface Look { dark: boolean; bg: string; card: string; text: string; muted: string; line: string; accent: string; ink: string; soft: string }
+export interface Look { dark: boolean; bg: string; card: string; text: string; muted: string; line: string; /** a control's outline (3:1) */ outline: string; accent: string; ink: string; soft: string }
 const A = (c: string) => (c.length === 7 ? `#ff${c.slice(1)}` : c);
 function hsl(h: number, s: number, l: number): string {
   s /= 100; l /= 100;
@@ -44,17 +44,24 @@ export function look(): Look {
   const t = (k: string, f: string) => tok(k) || f;
   if (!dark) {
     const bg = t('bg', '#fff6f4ef'), card = t('card', '#ffffffff');
-    return { dark, bg, card, text: t('text', '#ff1f2328'), muted: t('muted', '#ff6b6f76'), line: t('line', '#ffe7e3da'), accent: t('accent', A(x.accentLight)), ink: t('accent-ink', '#ffffffff'), soft: mix(card, bg, 0.6) };
+    return { dark, bg, card, text: t('text', '#ff1f2328'), muted: t('muted', '#ff6b6f76'), line: t('line', '#ffe7e3da'), outline: t('outline', '#ff8a857a'), accent: t('accent', A(x.accentLight)), ink: t('accent-ink', '#ffffffff'), soft: mix(card, bg, 0.6) };
   }
   const em = x.id === 'emerald';
   const bg = t('bg', em ? '#ff07130f' : hsl(x.hue, 10, 6)), card = t('card', em ? '#ff0f1c18' : hsl(x.hue, 9, 10.5));
   return { dark, bg, card, text: t('text', '#ffe6ebe8'), muted: t('muted', em ? '#ff8e9f98' : hsl(x.hue, 6, 62)),
-    line: t('line', em ? '#ff1e2d28' : hsl(x.hue, 8, 17)), accent: t('accent', A(x.accentDark)), ink: t('accent-ink', A(x.accentInkDark)), soft: em ? '#ff13231e' : hsl(x.hue, 9, 13) };
+    line: t('line', em ? '#ff1e2d28' : hsl(x.hue, 8, 17)), outline: t('outline', em ? '#ff5d6e68' : hsl(x.hue, 8, 44)), accent: t('accent', A(x.accentDark)), ink: t('accent-ink', A(x.accentInkDark)), soft: em ? '#ff13231e' : hsl(x.hue, 9, 13) };
 }
 
 // ---------- art ----------
 
 const made = new Map<string, Promise<string>>();
+/** A text field's box is known by its outline alone: it is drawn at least 3:1 against what is round it (WCAG 1.4.11), and a
+ *  box drawn without one gets one. A field showing focus in the accent keeps it. */
+function outlineFields(n: N | undefined, ids: Set<string>, c: string, accent: string) {
+  if (!n) return;
+  if (n.id && ids.has(n.id) && n.bd?.[1] !== accent) n.bd = [Math.max(1.5, Number(n.bd?.[0] ?? 0)), c];
+  for (const k of n.kids ?? []) outlineFields(k as N, ids, c, accent);
+}
 /** A line icon of the app (icons.ts) in a colour, sent once. */
 export function iconArt(name0: string, size: number, color: string): Promise<string> {
   // Back points the way back: in a right-to-left language the row puts it on the right, pointing right (QA 8 Dec: the
@@ -211,7 +218,7 @@ export const chip = (L: Look, label: string, tap: string, on = false, o: Partial
   // As the web's `.chip` / `.chip.on` (box, 3D edge and text from the stylesheet), centred like its inline-flex.
   const b = cssBox(on ? 'button.chip on' : 'button.chip'), tt = cssText(on ? 'button.chip on' : 'button.chip');
   return colN({ p: [8, 13, 8, 13], r: 99, fit: true, tap, label, al: 'c', jc: 'c', minH: tok('tap-s', 'n') || undefined, ...b, bg: b.bg ?? (on ? L.accent : L.soft),
-    bd: b.bd ?? [1.5, on ? L.accent : L.line], ...o },
+    bd: b.bd ?? [1.5, on ? L.accent : L.outline], ...o },
     pre ? row({ gap: 6, al: 'c', fit: true }, img(pre, 18), tx(label, tt.z ?? 14, tt.c ?? (on ? L.ink : L.text), { wt: Math.max(tt.wt ?? 700, 700) }))
       : tx(label, tt.z ?? 14, tt.c ?? (on ? L.ink : L.text), { wt: Math.max(tt.wt ?? 700, 700) }));
 };
@@ -508,6 +515,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       if (gone || away()) return;
       taps = t;
       topId = b.top?.id ?? '__top';
+      if (b.fields?.length) outlineFields(b.body, new Set(b.fields.map((f) => f.id)), L.outline, L.accent);
       const s: Surface = { ...surfaceOf(b, L), at: shown ? undefined : b.at };
       const enter: Enter = entered === null && !reduce() ? (b.enter ?? ENTER[sid] ?? 'push') : 'none';
       const side = dir() === 'rtl' ? -1 : 1;

@@ -364,7 +364,7 @@ const unitOf = (hue: string) => [...LW, 'lp-list', `lp-unit hue-${hue}`];
 async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap, act: (a: Act) => void, more: () => void, jump: (u: Unit) => void, o: { first: boolean; jumpLv: number | null; live?: Live | null; side?: Side | null; power?: Power | null; friends?: CourseFriend[]; tip?: (id: string, s: Step, ti: TipInfo) => void }): Promise<N | null> {
   if (it.k === 'earlier') {
     const eB = cssBox('button:lp-earlier', [...LW, 'lp-list']), eT = cssText('button:lp-earlier', [...LW, 'lp-list']), eZ = cssSize('button:lp-earlier', [...LW, 'lp-list']);
-    return row({ self: 'c', fit: true, minH: eZ.minH || 40, jc: 'c', al: 'c', ...eB, tap: tp.on(() => { haptic(); more(); }), label: '⌃' }, tx('⌃', eT.z!, eT.c!, { wt: eT.wt }));
+    return row({ self: 'c', fit: true, minH: eZ.minH || 40, jc: 'c', al: 'c', ...eB, tap: tp.on(() => { haptic(); more(); }), label: t('search.more') }, tx('⌃', eT.z!, eT.c!, { wt: eT.wt }));
   }
   // Duolingo opens straight on the path under the unit card: no level rows (their Jump here sits on the level's first
   // lesson, and a level's lessons download as they are reached). Marwan 2026-12-07.
@@ -788,7 +788,7 @@ export function mountPicker(root: HTMLElement): () => void {
     const backK = await svgArt(`back:${dir()}`, dir() === 'rtl' ? '<path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'
       : '<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>', 22, 22, L.text);
     const top = row({ p: [safe().t + 10, 12, 10, 12], gap: 8, bg: L.bg },
-      row({ w: 40, h: 40, r: 20, jc: 'c', tap: tp.on(() => { haptic(); history.length > 1 ? history.back() : (location.hash = '#/learn'); }), label: '‹' }, img(backK, 22)),
+      row({ w: 40, h: 40, r: 20, jc: 'c', tap: tp.on(() => { haptic(); history.length > 1 ? history.back() : (location.hash = '#/learn'); }), label: t('common.back') }, img(backK, 22)),
       tx(ct('c.pick'), 22, L.text, { wt: 900, grow: 1 }));
     const kids: N[] = [];
     const gT = cssText('h3:gb-h', ['cp-list']);
@@ -800,7 +800,7 @@ export function mountPicker(root: HTMLElement): () => void {
       const rc = 'button:cp-course', P = ['cp-list'];
       const rB = cssBox(rc, P), rZ = cssSize(rc, P), iB = cssBox(`cp-ic hue-${cur.hue}`, [...P, rc]), iZ = cssSize(`cp-ic hue-${cur.hue}`, [...P, rc]);
       const nT = cssText('b:', [...P, rc, 'cp-t']), sT = cssText('small:', [...P, rc, 'cp-t']);
-      const [lK, nK] = await Promise.all([svgArt('cp-topics:w', G.list, 26, 26, WHITE), svgArt(`cpm:false:${dir()}:${alpha(L.muted, 0.7)}`, dir() === 'rtl' ? NEXT_RTL : NEXT, 22, 22, alpha(L.muted, 0.7))]);
+      const [lK, nK] = await Promise.all([svgArt('cp-topics:w', G.list, 26, 26, WHITE), svgArt(`cpm:false:${dir()}:${L.muted}`, dir() === 'rtl' ? NEXT_RTL : NEXT, 22, 22, L.muted)]);
       kids.push(row({ gap: rZ.gap || 12, al: 'c', ...rB, k: 'topics', tap: tp.on(() => { haptic(); location.hash = `#/learn/c/${now}/topics`; }), label: ct('c.topics') },
         row({ w: iZ.w || 46, h: iZ.h || 46, jc: 'c', al: 'c', ...iB }, img(lK, 26)),
         colN({ grow: 1, gap: 2 }, tx(ct('c.topics'), nT.z!, nT.c ?? L.text, { wt: nT.wt }), tx(cur.name, sT.z!, sT.c ?? L.muted, { wt: sT.wt })),
@@ -813,7 +813,7 @@ export function mountPicker(root: HTMLElement): () => void {
         const rB = cssBox(rc, P), rZ = cssSize(rc, P), iB = cssBox(`cp-ic hue-${r.hue}`, [...P, rc]), iZ = cssSize(`cp-ic hue-${r.hue}`, [...P, rc]);
         const nT = cssText('b:', [...P, rc, 'cp-t']), sT = cssText('small:', [...P, rc, 'cp-t']), dT = cssText('small:cp-done', [...P, rc, 'cp-t']);
         const icK = await svgArt(`course:${r.id}:w`, r.icon, 26, 26, WHITE);
-        const mC = cssText(`cp-mark`, [...P, rc]).c ?? (on ? L.accent : alpha(L.muted, 0.7));
+        const mC = cssText(`cp-mark`, [...P, rc]).c ?? (on ? L.accent : L.muted);
         const mK = await svgArt(`cpm:${on}:${dir()}:${mC}`, on ? TICK : dir() === 'rtl' ? NEXT_RTL : NEXT, 22, 22, mC);
         kids.push(row({ gap: rZ.gap || 12, al: 'c', ...rB, k: r.id,
           tap: tp.on(() => { haptic(); if (r.id !== now) setCourse(r.id); location.hash = '#/learn'; }), label: r.name },

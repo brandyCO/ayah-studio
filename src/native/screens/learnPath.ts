@@ -431,7 +431,7 @@ export async function mount(root: HTMLElement): Promise<() => void> {
       const a = c.act;
       dock = colN({ p: [16, 16, 14, 16], gap: 8, bg: L.card, r: [24, 24, 0, 0], bd: [1.5, L.line] },
         row({ al: 'c' }, colN({ grow: 1, gap: 2 }, tx(c.title, 19, L.text, { wt: 900 }), tx(c.sub, 13, L.muted, { wt: 700 })),
-          colN({ w: 36, h: 36, r: 18, jc: 'c', al: 'c', bg: L.soft, tap: tp.on(() => { card = null; scr.paint(); }), label: '✕' }, tx('✕', 15, L.muted, { wt: 900 }))),
+          colN({ w: 36, h: 36, r: 18, jc: 'c', al: 'c', bg: L.soft, tap: tp.on(() => { card = null; scr.paint(); }), label: t('common.close') }, tx('✕', 15, L.muted, { wt: 900 }))),
         tx(c.body, 15, L.text, { lh: 21 }),
         a ? row({ bg: a.ghost ? L.card : a.hue[0], edge: [4, a.ghost ? L.line : a.hue[1]], bd: a.ghost ? [2, L.line] : undefined, r: 16, minH: 50, jc: 'c', al: 'c', p: [12, 16, 12, 16],
           tap: tp.on(() => { haptic(); a.run(); }), label: a.label }, tx(a.label.toUpperCase(), 16, a.ghost ? a.hue[0] : WHITE, { wt: 900, ls: 0.8, ta: 'c' })) : null);
@@ -524,7 +524,7 @@ export async function mount(root: HTMLElement): Promise<() => void> {
         row({ gap: 10 },
           row({ grow: 1, p: [12, 12, 12, 12], r: 16, jc: 'c', bg: L.soft, bd: [2, L.line], edge: [4, L.line], tap: tp.on(() => { close(); location.hash = '#/learn/hifz'; }), label: lt('learn.hifzShelf') },
             tx(lt('learn.hifzShelf'), 14, L.text, { wt: 900, ta: 'c' })),
-          row({ grow: 1, p: [12, 12, 12, 12], r: 16, jc: 'c', bg: GREEN[0], edge: [4, GREEN[1]], tap: tp.on(() => { close(); location.hash = `#/learn/${m.n}`; }), label: 'go' },
+          row({ grow: 1, p: [12, 12, 12, 12], r: 16, jc: 'c', bg: GREEN[0], edge: [4, GREEN[1]], tap: tp.on(() => { close(); location.hash = `#/learn/${m.n}`; }) },
             tx(lt(tr?.full ? (hz?.due ? 'learn.goReviewNow' : 'learn.goRecite') : 'learn.continue'), 14, WHITE, { wt: 900, ta: 'c' }))));
     });
   }

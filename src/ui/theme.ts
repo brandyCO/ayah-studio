@@ -80,7 +80,7 @@ export function night(x: BrandTheme) {
     // Near-neutral greys with only a hint of the hue: a calm place for the eye to rest; cards sit a
     // clear step above the page so structure comes from the surfaces, not from glow.
     bg: `hsl(${h} 10% 6%)`, card: `hsl(${h} 9% 10.5%)`, line: `hsl(${h} 8% 17%)`, sel: `hsl(${h} 24% 14%)`,
-    muted: `hsl(${h} 6% 62%)`, studio: `hsl(${h} 8% 4.5%)`, studioCard: `hsl(${h} 7% 10%)`, studioLine: `hsl(${h} 7% 16%)`,
+    muted: `hsl(${h} 6% 62%)`, outline: `hsl(${h} 8% 44%)`, studio: `hsl(${h} 8% 4.5%)`, studioCard: `hsl(${h} 7% 10%)`, studioLine: `hsl(${h} 7% 16%)`,
     meta: hslHex(h, 10, 6),
   };
 }
@@ -102,7 +102,7 @@ export function themeCss(x: BrandTheme): string {
   const n = night(x);
   // Emerald keeps its built-in colours (styles.css) and only takes the calmer night surfaces.
   if (x.id === DEFAULT_THEME) return `@media (prefers-color-scheme: dark) {
-  :root[data-theme] { --bg: ${n.bg}; --card: ${n.card}; --line: ${n.line}; --muted: ${n.muted}; }
+  :root[data-theme] { --bg: ${n.bg}; --card: ${n.card}; --line: ${n.line}; --outline: ${n.outline}; --muted: ${n.muted}; }
 }
 [data-theme] body[data-view="reel"] { --bg: ${n.studio}; --card: ${n.studioCard}; --line: ${n.studioLine}; }`;
   const shadow = (a: number) => `0 8px 22px -10px ${rgba(x.neon[x.neon.length - 1], a)}`; // a soft glow under the main action only
@@ -114,7 +114,7 @@ export function themeCss(x: BrandTheme): string {
 }
 @media (prefers-color-scheme: dark) {
   :root[data-theme] {
-    --bg: ${n.bg}; --card: ${n.card}; --line: ${n.line}; --muted: ${n.muted}; --sel: ${n.sel};
+    --bg: ${n.bg}; --card: ${n.card}; --line: ${n.line}; --outline: ${n.outline}; --muted: ${n.muted}; --sel: ${n.sel};
     --accent: ${x.accentDark}; --accent-ink: ${x.accentInkDark}; --sel-line: ${x.accentDark};
     --sf-line: ${rgba(x.accentDark, 0.7)}; --sf-out: ${rgba(x.accentDark, 0.4)}; --sf-fill: ${rgba(x.accentDark, 0.07)};
     --brand-bar: ${grad(90, x.neon)}; --brand-text: ${grad(90, x.neon)};

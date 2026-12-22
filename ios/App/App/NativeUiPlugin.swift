@@ -378,6 +378,7 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
         let l = build(r, b, 0, 0)
         layer.addSublayer(l.root); top = l
         CATransaction.commit()
+        accDirty()
         return b
     }
     override var intrinsicContentSize: CGSize { CGSize(width: UIView.noIntrinsicMetric, height: box?.h ?? 0) }
@@ -728,7 +729,7 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
     }
     override func point(inside p: CGPoint, with event: UIEvent?) -> Bool {
         guard let t = top else { return false }
-        return hit(t, 0, 0, p) != nil || hsFind(t, 0, 0, p) != nil || vsFind(t, 0, 0, p) != nil || trFind(t, 0, 0, p) != nil
+        return hit(t, 0, 0, p) != nil || hsFind(t, 0, 0, p) != nil || vsFind(t, 0, 0, p) != nil || trFind(t, 0, 0, p) != nil || hitNear(t, p) != nil
     }
 
     // —— pads written on with a finger (`tr`): the strokes of each pad (by its id, 0–1 of its box) stay drawn until a
@@ -894,10 +895,113 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
         g === pan && other.view is UIScrollView && other is UIPanGestureRecognizer
     }
+
+    // —— VoiceOver (accessibility): each button, and each text not inside a button, is an element of its own (a button
+    // reads its `label`, else the texts inside it), framed where hit() finds it; activating runs the tap (or the hold).
+    private final class AccEl: UIAccessibilityElement {
+        var act: (() -> Void)?
+        override func accessibilityActivate() -> Bool { guard let a = act else { return false }; a(); return true }
+    }
+    private var accCache: [Any]?
+    override var accessibilityElements: [Any]? {
+        get {
+            if let c = accCache { return c }
+            var out: [Any] = []
+            if let t = top { accWalk(t, 0, 0, -CGFloat.greatestFiniteMagnitude, CGFloat.greatestFiniteMagnitude, &out) }
+            accCache = out
+            return out
+        }
+        set { }
+    }
+    private func accDirty() {
+        accCache = nil
+        if UIAccessibility.isVoiceOverRunning { UIAccessibility.post(notification: .layoutChanged, argument: nil) }
+    }
+    private func accTexts(_ n: UiN, _ acc: inout [String]) {
+        if n.op <= 0.01 { return }
+        if n.t == "x", let s = n.s?.trimmingCharacters(in: .whitespacesAndNewlines), !s.isEmpty { acc.append(s); return }
+        if let l = n.label, !l.isEmpty, n.tap == nil { acc.append(l); return }
+        for k in n.kids { accTexts(k, &acc) }
+    }
+    private func accWalk(_ L: UiLayers, _ ox: CGFloat, _ oy: CGFloat, _ top: CGFloat, _ bot: CGFloat, _ out: inout [Any]) {
+        let n = L.node
+        if n.op <= 0.01 { return }
+        let x = ox + L.frameIn.minX, y = oy + L.frameIn.minY, w = L.frameIn.width, h = L.frameIn.height
+        let btn = n.tap != nil || n.hold != nil
+        var say: String? = nil
+        var traits: UIAccessibilityTraits = .staticText
+        if btn || !(n.label ?? "").isEmpty {
+            if let l = n.label, !l.isEmpty { say = l } else { var parts: [String] = []; accTexts(n, &parts); say = parts.joined(separator: ", ") }
+            traits = btn ? .button : .staticText
+        } else if n.t == "x" {
+            say = n.s?.trimmingCharacters(in: .whitespacesAndNewlines)
+            if n.z >= 20 && n.wt >= 700 { traits = .header }
+        }
+        if let s = say {
+            if (!s.isEmpty || btn), y + h > top, y < bot, w > 0, h > 0 {
+                let e = AccEl(accessibilityContainer: self)
+                e.accessibilityLabel = s; e.accessibilityTraits = traits
+                if let a = n.tap { e.act = { [weak self] in self?.on(a, false) } }
+                else if let hd = n.hold { e.act = { [weak self] in self?.on(hd, true) } }
+                let y0 = max(y, top), y1 = min(y + h, bot)
+                e.accessibilityFrameInContainerSpace = CGRect(x: x, y: y0, width: w, height: max(1, y1 - y0))
+                out.append(e)
+            }
+            return
+        }
+        let kx = n.hs ? x + hsShift(n, L.box) : x, ky = n.vs > 0 ? y - vsOffOf(n, L.box) : y
+        var t2 = top, b2 = bot
+        if n.vs > 0 { t2 = max(top, y); b2 = min(bot, y + h) }
+        for k in L.kids { accWalk(k, kx, ky, t2, b2, &out) }
+    }
+    /// The first column that scrolls (a sheet's list): VoiceOver's three-finger scroll moves it most of a screen.
+    private func accVs(_ L: UiLayers) -> UiLayers? {
+        if L.node.vs > 0 && L.box.vsMax > 0 { return L }
+        for k in L.kids { if let r = accVs(k) { return r } }
+        return nil
+    }
+    override func accessibilityScroll(_ direction: UIAccessibilityScrollDirection) -> Bool {
+        guard let t = top, let v = accVs(t), direction == .up || direction == .down else { return false }
+        let step = 0.8 * v.box.h * (direction == .up ? 1 : -1)
+        vsSet(v, vsOffOf(v.node, v.box) + step)
+        accDirty()
+        return true
+    }
+
+    /// A tap just beside a small button (under 48 × 48) still presses it: the nearest such button whose box grown to 48
+    /// holds the finger, unless something drawn over the button is where the finger is.
+    private static let reach: CGFloat = 48
+    private var nOrd = 0, nTop = -1, nEnd = -1, nBest: UiLayers?, nDist = CGFloat.greatestFiniteMagnitude
+    private func hitNear(_ t: UiLayers, _ p: CGPoint) -> UiLayers? {
+        nOrd = 0; nTop = -1; nEnd = -1; nBest = nil; nDist = .greatestFiniteMagnitude
+        nearWalk(t, 0, 0, p, -CGFloat.greatestFiniteMagnitude, CGFloat.greatestFiniteMagnitude)
+        guard let b = nBest else { return nil }
+        return nTop > nEnd ? nil : b
+    }
+    private func skipOrd(_ L: UiLayers) { for k in L.kids { nOrd += 1; skipOrd(k) } }
+    private func nearWalk(_ L: UiLayers, _ ox: CGFloat, _ oy: CGFloat, _ p: CGPoint, _ top: CGFloat, _ bot: CGFloat) {
+        let me = nOrd; nOrd += 1
+        let n = L.node
+        if n.op <= 0.01 { skipOrd(L); return }
+        let x = ox + L.frameIn.minX, y = oy + L.frameIn.minY, w = L.frameIn.width, h = L.frameIn.height
+        let inside = p.x >= x && p.y >= y && p.x <= x + w && p.y <= y + h && p.y >= top && p.y <= bot
+        if inside && (n.bg != nil || !n.gc.isEmpty || n.img != nil || n.bdc != nil) { nTop = me }
+        if n.tap != nil && (w < UiKitView.reach || h < UiKitView.reach) && y + h > top && y < bot {
+            let gw = max(w, UiKitView.reach), gh = max(h, UiKitView.reach), cx = x + w / 2, cy = y + h / 2
+            if abs(p.x - cx) <= gw / 2 && abs(p.y - cy) <= gh / 2 {
+                let dd = (p.x - cx) * (p.x - cx) + (p.y - cy) * (p.y - cy)
+                if dd < nDist { nDist = dd; nBest = L; skipOrd(L); nEnd = nOrd - 1; return }
+            }
+        }
+        let kx = n.hs ? x + hsShift(n, L.box) : x, ky = n.vs > 0 ? y - vsOffOf(n, L.box) : y
+        var t2 = top, b2 = bot
+        if n.vs > 0 { t2 = max(top, y); b2 = min(bot, y + h) }
+        for k in L.kids { nearWalk(k, kx, ky, p, t2, b2) }
+    }
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard let t = touches.first, let tp = top else { return }
         start = t.location(in: self); held = false
-        pressed = hit(tp, 0, 0, start)
+        pressed = hit(tp, 0, 0, start) ?? hitNear(tp, start)
         press(pressed, true)
         holdTimer?.invalidate()
         if let p = pressed, let h = p.node.hold {
