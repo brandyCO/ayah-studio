@@ -873,7 +873,8 @@ Pro and a load test come later, when the owner decides to pay).
       the secret `ALERTS_GITHUB_TOKEN`; `.github/workflows/watch.yml`, manual). Every workflow is manual only
       (`workflow_dispatch`; no push / PR / schedule; ask the owner before any run — after a merge: supabase.yml when migrations
       changed, then pages.yml to deploy the site (its first job stops when a migration is not live yet), proxy.yml when `proxy/`
-      changed); busy.yml, limits.yml and uptime.yml are gone (Sentry uptime monitors replace uptime.yml). The one exception is
+      changed); busy.yml, limits.yml and uptime.yml are gone (Sentry uptime monitors replace uptime.yml). Exceptions: checks.yml runs by itself on pull requests into main / native-stage and pushes to main
+      (owner 2026-12-22; Dependabot security updates only, `.github/dependabot.yml`), and
       backup.yml, nightly again at 01:15 UTC (owner OK 2026-11-24, ~3 min a night). Still to do: the owner flips the repo
 
 ### Optimization review (owner request 2026-11-13, thread "Find what to optimize in the app")
