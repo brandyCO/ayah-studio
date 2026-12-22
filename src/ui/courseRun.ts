@@ -19,6 +19,7 @@ import { ct, type CourseKey } from '../i18n/course';
 import { celebrate, type MomentStat } from './celebrate';
 import { firstPlay, reflectCard, useCard, memoryCard, wholeCard, legendCards, hadithLines, type MemoryKind, slowing, ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, typedOk, TRACE_OK, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, whyOf } from './courseCards';
 import { courseOpts, markPerfect, keepResume, listenOff, resumeOf, setCourseOpts, type CourseOpts } from '../data/courseOpts';
+import { pickMessages } from '../data/reminderBank';
 import { cameBack, dueOf, dueUnits, noteMet, questToday, remindUse, remindUsual, setQuest } from '../data/courseSpaced';
 import { haptic, toast } from './dom';
 import { askMic, followSupported, startFollow, type Follower } from './follow';
@@ -806,7 +807,7 @@ export class LessonRun {
     const { c } = this.p, unitId = this.p.unitOf?.get(card) ?? this.p.unitId;
     if (card.use !== undefined && card.k === 'choice') { // any pick is right: a reminder at that time (the last: none)
       haptic(10); sfx.pop(1);
-      if (this.pick < 3) void remindUse(this.pick, ct('c.useNote'), card.use, `#/learn/c/${c}/${unitId}/practice`);
+      if (this.pick < 3) { const [m] = pickMessages('d', [Date.now() + 864e5 / 2]); void remindUse(this.pick, ct(m.t as never), card.use, `#/learn/c/${c}/${unitId}/practice`, m.id); }
       this.sheet = { ok: true, answer: null, title: ct(this.pick < 3 ? 'c.useSet' : 'c.useOk') };
       this.emit(); return;
     }
@@ -874,7 +875,8 @@ export class LessonRun {
   tryIt() {
     const q = this.end?.quest; if (!q || this.tried) return;
     haptic(); this.tried = true;
-    void remindUse(1, ct('c.quest'), q, `#/learn/c/${this.p.c}/${this.p.unitId}/practice`);
+    const [m] = pickMessages('d', [Date.now() + 864e5 / 2]);
+    void remindUse(1, ct(m.t as never), q, `#/learn/c/${this.p.c}/${this.p.unitId}/practice`, m.id);
     this.emit();
   }
   quit() { clearTimeout(this.tick); this.speakStop(); this.back(); }
@@ -940,7 +942,8 @@ export class LessonRun {
     if (skip) toast(ct('c.skipAhead'));
     addLesson();
     if (flawless) { addFlawless(); if (step < UNIT_ROUNDS) markPerfect(c, unitId, Math.floor(step / ROUNDS)); }
-    void remindUsual(ct('c.usualTitle'), ct('c.usualBody'), `#/learn/c/${c}`);
+    const [rm] = pickMessages('n', [Date.now() + 864e5]);
+    void remindUsual(ct(rm.t as never), ct(rm.b as never), `#/learn/c/${c}`, rm.id);
     // A perfect lesson's bonus (Duolingo's): +10 XP and Light of its own.
     const light = (step >= UNIT_ROUNDS ? 20 : 5) + (flawless ? PERFECT_LIGHT : 0) + this.hardRight * HARD_LIGHT;
     claimGoal(`co:${c}:${unitId}:${step}`, light);

@@ -56,7 +56,8 @@ export function questToday(): Quest | null { const q = read<Quest | null>(QUEST,
 // ---------- When will you use this? ----------
 const USE_ID = 7700;
 /** A gentle reminder at the time picked (0 morning, 1 evening, 2 before sleep): the next one of those hours. */
-export async function remindUse(when: number, title: string, body: string, hash: string) {
+/** `title` is the bank's line (src/data/reminderBank.ts) when `rb` is given. */
+export async function remindUse(when: number, title: string, body: string, hash: string, rb?: string) {
   if (!isNative()) return;
   const H = [[7, 30], [18, 30], [22, 0]][when];
   if (!H) return;
@@ -65,7 +66,8 @@ export async function remindUse(when: number, title: string, body: string, hash:
   try {
     const { LocalNotifications } = await import('@capacitor/local-notifications');
     await LocalNotifications.cancel({ notifications: [{ id: USE_ID + when }] });
-    await LocalNotifications.schedule({ notifications: [{ id: USE_ID + when, title, body: body.slice(0, 240), schedule: { at, allowWhileIdle: true }, extra: { hash }, smallIcon: 'ic_stat_crescent' }] });
+    await LocalNotifications.schedule({ notifications: [{ id: USE_ID + when, title, body: body.slice(0, 240), schedule: { at, allowWhileIdle: true }, extra: { hash, rb }, smallIcon: 'ic_stat_crescent' }] });
+    if (rb) noteBank(rb, at.getTime(), String(when));
   } catch (e) { console.warn('Course reminder could not be scheduled', e); }
 }
 
@@ -90,13 +92,20 @@ export function usualLessonAt(now = new Date()): { h: number; m: number } | null
   return { h: Math.floor(at / 60), m: at % 60 };
 }
 /** After a lesson: tomorrow's note at the usual lesson time (replaces the one before; a lesson tomorrow moves it on). */
-export async function remindUsual(title: string, body: string, hash: string) {
+export async function remindUsual(title: string, body: string, hash: string, rb?: string) {
   const u = usualLessonAt();
   if (!u || !isNative()) return;
   const at = new Date(); at.setDate(at.getDate() + 1); at.setHours(u.h, u.m, 0, 0);
   try {
     const { LocalNotifications } = await import('@capacitor/local-notifications');
     await LocalNotifications.cancel({ notifications: [{ id: TIME_ID }] });
-    await LocalNotifications.schedule({ notifications: [{ id: TIME_ID, title, body, schedule: { at, allowWhileIdle: true }, extra: { hash }, smallIcon: 'ic_stat_crescent' }] });
+    await LocalNotifications.schedule({ notifications: [{ id: TIME_ID, title, body, schedule: { at, allowWhileIdle: true }, extra: { hash, rb }, smallIcon: 'ic_stat_crescent' }] });
+    if (rb) noteBank(rb, at.getTime());
   } catch (e) { console.warn('Course reminder could not be scheduled', e); }
+}
+
+/** A course reminder scheduled with a line from a bank replaces that notification's earlier one (`d` has one per time
+ *  of day: three different notifications). */
+function noteBank(id: string, at: number, slot = '') {
+  void import('./reminderBank').then((m) => m.noteScheduled(id[0] as 'n' | 'd', [{ id, at }], slot));
 }

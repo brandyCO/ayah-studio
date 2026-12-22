@@ -505,6 +505,7 @@ later(() => {
   void import('./native/shellMove').then((m) => { m.startShellMove(); setMover(m); }).catch(() => {});
 });
 later(initUsage); // anonymous usage counts, sent once a day per key (src/usage.ts)
+later(() => { if (isNative()) void import('./data/reminderBank').then((m) => m.initReminderBank()); }); // reminder lines: shown / tapped, counted anonymously
 // Me and Learn are ready before their first tap (front-end review G12): fetched and parsed in a quiet moment
 // once the first screen is up, not on Data Saver.
 later(() => setTimeout(() => {
