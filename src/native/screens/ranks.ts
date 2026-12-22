@@ -11,17 +11,19 @@ import { nativeSheet } from '../kit';
 import { cssBox, cssText, tok } from '../tokens';
 import { avImg, meCard, topBar, PartTaps, keepTaps, Taps, alpha, card, chip, drawn, iconArt, imageArt, iconBtn, img, look, mix, surface, svgArt, tx, type Built, type Look, lightStarK } from './base';
 import {
-  LEAGUE, METRICS, POINTS, createChallenge, boardGoal, boardRanks, createBoard, joinBoard, leaveBoard, myBoards, rankHall, setBoardGoal, cancelChallenge, answerChallenge, claimChallenge, myChallenges, myFriends, newestNews, rankGlobal, rankLeague, rankMoments,
+  LEAGUE, LEAGUE_GOAL, METRICS, POINTS, claimLeagueGoal, leagueGoalId, leagueTarget, createChallenge, boardGoal, boardRanks, createBoard, joinBoard, leaveBoard, myBoards, rankHall, setBoardGoal, cancelChallenge, answerChallenge, claimChallenge, myChallenges, myFriends, newestNews, rankGlobal, rankLeague, rankMoments,
   peekKept, rankStatus, refreshCached, scheduleLeagueNote, takeRankMoments, weekEnds, tierOf, type Challenge, type League, type Metric, type Row, type Status,
 } from '../../together/ranks';
 import { account, onAccount } from '../../cloud/auth';
 import { unreadCount } from '../../data/notifs';
-import { pageSeconds } from '../../data/journey';
+import { addDays, badgeClaimed, pageSeconds } from '../../data/journey';
+import { boostAt, nextBoost } from '../../data/prayerClock';
+import { rankWeek } from '../../data/rankDay';
 import { levelOf, levelLabel } from '../../data/xp';
 import { rt, type RankKey } from '../../i18n/ranks';
 import { ft } from '../../i18n/friends';
 import { nwt } from '../../i18n/news';
-import { timeLeft } from '../../i18n';
+import { locale, timeLeft } from '../../i18n';
 import { haptic, toast } from '../../ui/dom';
 import { myFigureCode } from '../../ui/actor';
 
@@ -46,6 +48,23 @@ const tierName = (n: number) => rt(`rk.tier.${tierOf(n)}` as RankKey);
 /** Pictures the app draws once per key: avatars, flags, the league's emblem, the XP mark. */
 const flagK = (code: string) => imageArt(`flags/${code.toLowerCase()}.svg`, 16, 12);
 const emK = (tier: number) => import('../../ui/rankMoment').then((m) => drawn(`rk:em:${tier}`, () => m.tierEmblem(tier) as unknown as HTMLElement, 72, 72));
+
+/** Boost hours (2026-12-22): "2× XP · Fajr · 38 min" while one is on, else when the next starts (none on a day that
+ *  already counts double: they do not stack). */
+export function boostPill(onHero: boolean, now = Date.now()): N | null {
+  const b = boostAt(now);
+  const prayer = (k: 'fajr' | 'maghrib') => tc(k === 'fajr' ? 'pr.fajr' : 'pr.maghrib');
+  if (b) {
+    const left = timeLeft(Math.max(60_000, b.end - now)).replace(/ /g, '\u00a0');
+    return row({ jc: 'c', k: 'boost' }, row({ fit: true, p: [3, 10, 3, 10], r: 99, g: { a: 90, s: [[0, '#ffffd36b'], [1, '#ffffb347']] } },
+      tx(tc('boost.on', { prayer: prayer(b.kind), left }), 12, '#ff2b1a00', { wt: 900 })));
+  }
+  const nb = nextBoost(now);
+  if (!nb || nb.start - now > 20 * 3600_000) return null;
+  const at = new Intl.DateTimeFormat(locale(), { hour: 'numeric', minute: '2-digit' }).format(nb.start);
+  return row({ jc: 'c', k: 'boost' }, row({ fit: true, p: [3, 10, 3, 10], r: 99, bg: onHero ? '#33000000' : '#14000000' },
+    tx(tc('boost.next', { prayer: prayer(nb.kind), time: at }), 12, onHero ? '#e6ffffff' : '#ff6b6478', { wt: 800 })));
+}
 
 export function mount(root: HTMLElement): () => void {
   let view: View = (() => { try { const v = sessionStorage.getItem('rankView'); return v === 'friends' || v === 'global' ? v : 'league'; } catch { return 'league'; } })();
@@ -215,10 +234,12 @@ export function mount(root: HTMLElement): () => void {
       row({ gap: 6, al: 'c', fit: true, p: [5, 6, 5, 10], r: 99, bg: '#f0ffffff', edge: [3, '#2e000000'], tap: tp.on(openHow), label: `${num(st.week)} ${rt('rk.ptsWeek')}` },
         img(ptsW, 16), tx(num(st.week), 15, '#ff2b2160', { wt: 900 }),
         colN({ w: 20, h: 20, r: 10, al: 'c', jc: 'c', bg: VIOLET }, tx('i', 12, '#ffffffff', { wt: 900 })))),
-    fri ? row({ jc: 'c' }, row({ fit: true, p: [3, 10, 3, 10], r: 99, g: { a: 90, s: [[0, '#ffffd36b'], [1, '#ffffb347']] } }, tx(rt('rk.fridayX2'), 12, '#ff2b1a00', { wt: 900 }))) : null,
+    fri ? row({ jc: 'c' }, row({ fit: true, p: [3, 10, 3, 10], r: 99, g: { a: 90, s: [[0, '#ffffd36b'], [1, '#ffffb347']] } }, tx(rt('rk.fridayX2'), 12, '#ff2b1a00', { wt: 900 }))) : boostPill(true),
     podium ? colN({ p: [4, 2, 0, 2] }, podium) : colN({ h: 12 }),
     badge ? colN({ p: [0, 0, 10, 0] }, badge) : null)];
     out.push(await stripN(tp, L, st));
+    const goal = await leagueGoalN(tp, L, st, lg);
+    if (goal) out.push(goal);
     const meNote = !lg.waiting && st.rival && st.rival.gap > 0
       ? rt('rk.rivalShort', { name: st.rival.name ?? rt('rk.private'), n: num(st.rival.gap), pages: Math.max(1, Math.ceil((st.rival.gap + 1) / POINTS.page)) }) : '';
     const n = rows.length, z = LEAGUE;
@@ -232,6 +253,40 @@ export function mount(root: HTMLElement): () => void {
     }
     out.push(tx(rt('rk.leagueNote', { up: z.up, down: z.down }), 13, L.muted, { wt: 600, k: 'note' }));
     return out;
+  }
+
+  /** The league group goal: the league's XP together against its target, and everyone who earned XP opens 50 Light. */
+  let goalBusy = false;
+  async function leagueGoalN(tp: Taps, L: Look, st: Status, lg: League): Promise<N | null> {
+    const rows = lg.players;
+    if (rows.length < 2) return null;
+    const week = lg.waiting ? rankWeek(addDays(st.weekStart, -1)) : st.weekStart;
+    const target = leagueTarget(rows.length), sum = rows.reduce((a, r) => a + Math.max(0, r.score), 0);
+    const f = Math.min(1, sum / target), reached = sum >= target, opened = badgeClaimed(leagueGoalId(week));
+    const mine = rows.find((r) => r.me)?.score ?? 0;
+    const can = reached && !opened && mine > 0;
+    const { chestArt, chestTier } = await import('../../ui/chest');
+    const chK = await drawn(`rk:lg-chest:${opened ? 'o' : 'c'}`, () => chestArt(chestTier(LEAGUE_GOAL.light)), 44, 44);
+    const GOLD = '#ffe9a514', GREEN = '#ff1f9d55';
+    const open = tp.on(async () => {
+      if (!can || goalBusy) return;
+      goalBusy = true; haptic(10);
+      try {
+        const n = await claimLeagueGoal(week);
+        if (n > 0) await import('../../ui/celebrate').then((m) => m.celebrate({ kind: 'chest', kicker: rt('rk.lg.title'), title: rt('rk.lg.reached'), sub: '' }, undefined, n));
+        else if (n < 0) toast(rt('rk.lg.notYet'));
+      } catch (e) { toast((e as Error).message); } finally { goalBusy = false; scr.paint(); }
+    });
+    const line = opened ? `✓ ${rt('rk.lg.opened', { n: LEAGUE_GOAL.light })}` : reached ? (mine > 0 ? rt('rk.lg.reached') : rt('rk.lg.earn'))
+      : rt('rk.lg.sub', { n: LEAGUE_GOAL.light });
+    return row({ k: 'lgoal', gap: 12, al: 'c', p: [10, 12, 10, 12], r: tok('r-m', 'n') || 14, bg: can ? mix(GOLD, L.card, 0.12) : L.card, bd: [can ? 2 : 1, can ? GOLD : L.line],
+      ...(can ? { tap: open, label: rt('rk.lg.open', { n: LEAGUE_GOAL.light }) } : {}) },
+      colN({ w: 44, h: 44, al: 'c', jc: 'c', op: opened ? 0.55 : 1 }, img(chK, 44, 44)),
+      colN({ grow: 1, gap: 5 },
+        row({ gap: 6, al: 'c' }, tx(rt('rk.lg.title'), 14, L.text, { wt: 900, grow: 1 }), tx(rt('rk.lg.of', { a: short(sum), b: short(target) }), 12, L.muted, { wt: 800 })),
+        row({ h: 8, r: 4, bg: L.dark ? '#26ffffff' : '#14000000', clip: true, al: 's' }, f > 0 ? colN({ h: 8, r: 4, bg: reached ? GREEN : GOLD, pw: Math.max(0.04, f) }) : null),
+        tx(line, 12, opened || reached ? (L.dark ? '#ff7ee2a8' : '#ff17834a') : L.muted, { wt: 600, ln: 2 })),
+      can ? chip(L, rt('rk.lg.open', { n: LEAGUE_GOAL.light }), open, true) : null);
   }
 
   async function rowN(tp: Taps, L: Look, r: Row, i: number, xK: string, note = '', up = false, down = false, plain = false, o: { tier?: boolean; m?: Metric } = {}): Promise<N> {
@@ -528,6 +583,8 @@ export function mount(root: HTMLElement): () => void {
             await earn('target', rt('rk.eaQuest'), rt('rk.eaQuestSub'), 50))),
         info('light', '#ffe9a514', img(starK, 32), rt('rk.iLightTitle'), body(rt('rk.iLightBody'))),
         info('league', '#ff2f7fd6', img(await emK(0), 36, 36), rt('rk.iLeagueTitle'), body(rt('rk.iLeagueBody', { size: LEAGUE.size, up: LEAGUE.up, down: LEAGUE.down }))),
+        info('boost', '#ffffb347', tx('×2', 20, '#ffd9730b', { wt: 900 }), rt('rk.iBoostTitle'), body(rt('rk.iBoostBody'))),
+        info('lgoal', '#ff1f9d55', tx('✦', 22, '#ff1f9d55', { wt: 900 }), rt('rk.lg.title'), body(rt('rk.iGoalBody', { per: LEAGUE_GOAL.perMember, n: LEAGUE_GOAL.light }))),
         info('when', '', tx('⏱', 22, L.text), rt('rk.iWhenTitle'), body(rt('rk.iWhenBody'))),
         tx(rt('rk.fair'), tok('fs-s', 'n') || 14, L.muted),
         tx(rt('rk.fairNote'), tok('fs-s', 'n') || 14, L.muted));

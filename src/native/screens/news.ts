@@ -33,7 +33,8 @@ async function load(fresh: boolean): Promise<Data> {
   // Nothing kept and no connection: an empty page (the invite, the feed's own empty line), never placeholder cards that
   // wait for ever (QA 2026-12-07, offline News).
   const [friends, inv, feats, meta, follows, near] = await Promise.all([myFriends(fresh).catch((e): Friends => { if (fresh) throw e; return { friends: [], asks: [], sent: [] }; }), myInvites(fresh).catch(() => null), featsFeed(fresh).catch(() => null),
-    loadMeta().catch(() => null), myFollows(fresh).catch(() => null), featsNear(fresh).catch(() => null)]);
+    loadMeta().catch(() => null), myFollows(fresh).catch(() => null), featsNear(fresh).catch(() => null),
+    import('../../data/courses').then((c) => c.topics()).catch(() => null)]); // course names for "finished unit 5 of …"
   return { friends, inv, feats, meta, follows, near };
 }
 

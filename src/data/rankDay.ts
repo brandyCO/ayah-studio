@@ -5,50 +5,14 @@
 // The journey and the reading log keep local calendar days, so an Islamic day K is put together from them: what was
 // done on local day K-1 after its Maghrib, plus local day K up to its Maghrib. What a day held at its Maghrib is kept
 // (`rankSnap`): taken by a timer at Maghrib while the app is open, else when it opens again (nothing is counted while
-// it is closed). Maghrib comes from the prayer settings (Me → Prayer times); without a location, 18:00 local.
+// it is closed). Maghrib comes from the prayer settings (Me → Prayer times); without a location, 18:00 local
+// (prayerClock.ts, which also keeps Fajr for the boost hours).
 import { addDays, allDays } from './journey';
 import { dayKey, readLogAll } from './readLog';
+import { maghribOf, refreshMaghrib } from './prayerClock';
 
-const FALLBACK_H = 18;
+export { maghribOf, refreshMaghrib };
 const parse = (k: string) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
-type Times = { sig: string; at: Record<string, number> };
-let times: Times | null = null;
-const load = (): Times => {
-  if (times) return times;
-  try { times = JSON.parse(localStorage.getItem('maghribAt') ?? 'null') as Times | null; } catch { /* ignore */ }
-  return (times ??= { sig: '', at: {} });
-};
-const save = () => { try { localStorage.setItem('maghribAt', JSON.stringify(times)); } catch { /* ignore */ } };
-
-/** Maghrib on a local day (from the prayer times worked out ahead, else 18:00). */
-export function maghribOf(day: string): Date {
-  const v = load().at[day];
-  if (v) return new Date(v);
-  const d = parse(day);
-  d.setHours(FALLBACK_H, 0, 0, 0);
-  return d;
-}
-
-/** Works out Maghrib for the days around today from the prayer settings (kept until they change). */
-export async function refreshMaghrib(now = new Date()) {
-  try {
-    const { prayerDay, prayerSettings } = await import('./prayer');
-    const s = prayerSettings();
-    const t = load();
-    const sig = s.lat == null ? '' : `${s.lat},${s.lng},${s.method}`;
-    if (t.sig !== sig) { t.sig = sig; t.at = {}; }
-    if (!sig) { save(); return; }
-    const today = dayKey(now);
-    for (let i = -2; i <= 8; i++) {
-      const k = addDays(today, i);
-      if (t.at[k]) continue;
-      const p = await prayerDay(parse(k));
-      if (p) t.at[k] = p[4].getTime();
-    }
-    for (const k of Object.keys(t.at)) if (k < addDays(today, -4)) delete t.at[k];
-    save();
-  } catch { /* the times stay as they were */ }
-}
 
 /** The Islamic day it is now: after today's Maghrib, tomorrow. */
 export function rankDay(now = new Date()): string {
@@ -101,6 +65,8 @@ export function dayTotals(k: string) {
   return {
     pages: readLogAll()[k]?.length ?? 0, listen: Math.floor(d?.l ?? 0), surahs: d?.s?.length ?? 0, reels: d?.r ?? 0,
     lessons: d?.ls ?? 0, flawless: d?.lf ?? 0, adhkar, dhikr, nights: d?.dm?.includes('sleep') ? 1 : 0,
+    // Boost hours: the base XP of what was done inside a boost (pages, surahs, reels, lessons) and its seconds listened.
+    bo: d?.bo ?? 0, bl: Math.floor(d?.bl ?? 0),
   };
 }
 export type DayTotals = ReturnType<typeof dayTotals>;

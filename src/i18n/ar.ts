@@ -1613,6 +1613,20 @@ const ar: Partial<Record<Key, string>> & Record<string, string> = {
   'pl.needsNet': 'الاستماع يحتاج إلى اتصال بالإنترنت',
   'sel.oneSurah': 'المقطع يضم آيات من سورة واحدة فقط',
   'ed.maxScenes': '{n, plural, zero {# مشهد} one {مشهد واحد} two {مشهدان} few {# مشاهد} many {# مشهدًا} other {# مشهد}} على الأكثر',
+
+  'boost.on': 'نقاط ×2 · {prayer} · {left}',
+  'boost.next': 'نقاط ×2 القادمة: بعد {prayer} · {time}',
+  'boost.chip': 'نقاط ×2',
+  'boost.tag': 'مضاعفة {prayer}',
+  'boost.nextLine': 'المضاعفة القادمة: نقاط ×2 لساعة بعد {prayer}، من {time}',
+  'hm.kicker': 'تحدي الشهر',
+  'hm.badge': 'وسام {month}',
+  'hm.line': 'حقّق {n} هدفًا في {month}',
+  'hm.left': '{n, plural, zero {لم يبقَ يوم} one {بقي يوم واحد} two {بقي يومان} few {بقيت # أيام} many {بقي # يومًا} other {بقي # يوم}}',
+  'hm.won': 'فزت بوسام {month}!',
+  'hm.wonSub': '{n} هدفًا تحقق هذا الشهر',
+  'hm.months': 'أوسمة الأشهر الهجرية',
+  'hm.monthsSub': 'حقّق أهدافك طوال شهر هجري لتفوز بوسامه.',
 };
 
 export default ar;

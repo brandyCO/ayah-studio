@@ -3173,6 +3173,17 @@ Ideas doc: Claude Doc "Kids space: ideas to grow it" (section "Learn tab: the ju
       half-lives per item / line; answers pooled anonymously (`course_answer_add`, nightly `course_card_tune`, read with
       `course_card_difficulties`; migration `20261214200000_course_answer_stats.sql`, pgTAP `course_answer_stats.test.sql`)
 
+- [x] League goal, Hijri month badges, friends' wins, boost hours (owner approved 2026-12-22, Claude Doc "Lessons: why they
+      repeat, and the fix plan", items 25 / 26 / 29 / 31): **boost hours** — XP counts double for 60 min after Fajr and after
+      Maghrib by the user's own prayer times (`src/data/prayerClock.ts`: `boostAt`, `nextBoost`, `lessonBoost(started)`; not on
+      days already doubled); the journey keeps the base XP done inside one (`DayRec.bo` / `bl`, `boostIf()`), Ranks adds it
+      once more (`rank_boost(d, n)`); a lesson started inside the hour counts in full; a 2× pill on the Ranks hero and a glowing
+      chip on both paths (`boostChip.ts`). **League goal**: the whole league works toward 200 XP × max(5, members) a week;
+      when reached, everyone with XP that week opens 50 Light (`rank_league_goal(d, wk)`, card on Ranks). **Hijri month
+      badges** (`src/data/monthBadge.ts`, art `src/ui/monthBadge.ts`): 20–50 goal chests opened in a Hijri month win its badge
+      and 100 Light (Goals card, Stats shelf). **Friends' wins in News**: a course unit finished (`unit` feat, n = course × 1000 +
+      unit) and a month badge (`month` feat). Migration `20261222100000_league_goal_boost.sql`, pgTAP `league_goal_boost.test.sql`
+
 ## Repository layout (target)
 
 ```

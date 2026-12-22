@@ -6,6 +6,7 @@ import { ALL_LIGHT, BADGE_LIGHT, WEEK_ALL_LIGHT, lightFor, weekAllId, type Dhikr
 import { KAHF_LIGHT, surprise } from './friday';
 import { useBoost } from './weekGift';
 import { badgeMoment } from './claims';
+import { MONTH_LIGHT, type HMonth } from './monthBadge';
 import type { BadgeDef } from './badges';
 import type { Moment, Prayer } from './duas';
 import { t } from '../i18n';
@@ -52,6 +53,17 @@ export function claimBadgeMoment(b: BadgeDef) {
     const k = badgeMoment(b);
     return m.celebrate(k === 'flame' ? { kind: 'flame', badge: b, days: b.need } : { kind: k, badge: b }, undefined, BADGE_LIGHT[b.tier]);
   }), () => claimBadge(b.id, BADGE_LIGHT[b.tier]));
+}
+/** A Hijri month's badge (data/monthBadge.ts): the chest moment with the badge and its Light, then friends see it in News. */
+export function claimMonthBadge(m: HMonth) {
+  return play(() => Promise.all([import('../ui/celebrate'), import('../ui/monthBadge'), import('./monthBadge'), import('../i18n')]).then(async ([c, art, mb, i]) => {
+    const name = mb.monthName(m.year, m.month, i.locale());
+    await c.celebrate({ kind: 'chest', kicker: t('hm.kicker'), title: t('hm.won', { month: name }), sub: t('hm.wonSub', { n: m.done }),
+      loot: [{ kind: 'light', n: MONTH_LIGHT }, { kind: 'item', art: art.monthBadgeEl(m.month, 96), label: t('hm.badge', { month: name }), rare: true }] }, undefined, MONTH_LIGHT);
+  }), () => {
+    claimBadge(m.id, MONTH_LIGHT);
+    void import('../together/ranks').then((r) => r.sendFeats(['month', m.feat])).catch(() => {});
+  });
 }
 
 export const openAdhkarSession = (p: 's' | 'm') => void import('../ui/adhkar').then((m) => m.openAdhkar(p));

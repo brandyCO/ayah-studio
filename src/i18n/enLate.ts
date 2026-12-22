@@ -1038,6 +1038,22 @@ const late = {
   'notif.channel': 'Notes and reminders',
   'pl.playFailed': 'Could not play the recitation',
   'pl.needsNet': 'Listening needs an internet connection',
+
+  // boost hours (data/prayerClock.ts): XP counts double for an hour after Fajr and after Maghrib
+  'boost.on': '2× XP · {prayer} · {left}',
+  'boost.next': 'Next 2× XP: after {prayer} · {time}',
+  'boost.chip': '2× XP',
+  'boost.tag': '{prayer} boost',
+  'boost.nextLine': 'Next boost: 2× XP for an hour after {prayer}, from {time}',
+  // Hijri month badges (data/monthBadge.ts)
+  'hm.kicker': 'Monthly challenge',
+  'hm.badge': '{month} badge',
+  'hm.line': 'Meet {n} goals in {month}',
+  'hm.left': '{n, plural, one {# day left} other {# days left}}',
+  'hm.won': 'You won the {month} badge!',
+  'hm.wonSub': '{n} goals met this month',
+  'hm.months': 'Hijri month badges',
+  'hm.monthsSub': 'Meet your goals through a Hijri month to win its badge.',
 };
 
 export default late;

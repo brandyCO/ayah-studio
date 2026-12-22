@@ -27,6 +27,7 @@ import { reviewWaiting } from '../../data/courseModel';
 import { chest } from '../../ui/chest';
 import { lampInner } from './courseViews';
 import { dayRing } from './dayRing';
+import { boostChip, boostChipGone } from './boostChip';
 import { lampArt } from '../../ui/learnLamps';
 import { star } from '../../ui/lightChip';
 import { cssBox, cssIcon, cssSize, cssText, cssVal } from '../tokens';
@@ -225,6 +226,9 @@ export function mount(root: HTMLElement): () => void {
           img(bK, 24), tx(ct('c.practice'), 10, WHITE, { wt: 900, ln: 1 }),
           reviewWaiting(c) ? colN({ w: 14, h: 14, r: 7, bg: '#ffff4b4b', abs: [-4, -4, null, null] }) : null) : null);
     }
+    // Boost hours: a glowing 2× chip over Continue while XP counts double.
+    const boost = !tip && !ask && dock ? boostChip(() => scr.paint()) : null;
+    if (boost) dock = colN({ gap: 2 }, boost, dock);
     // The first show starts with the step to do now in the middle of the screen (laid out here, nothing read from the page).
     let at: number | undefined;
     if (first) {
@@ -298,7 +302,7 @@ export function mount(root: HTMLElement): () => void {
     if (waveDue) { waveDue = false; setTimeout(() => { if (!dead) me()?.wave(1600); }, 500); }
     openDue(600);
   });
-  return () => { dead = true; off?.remove(); removeEventListener('course-chests-due', onDue); scr.gone(); };
+  return () => { dead = true; off?.remove(); removeEventListener('course-chests-due', onDue); boostChipGone(); scr.gone(); };
 }
 
 /** The places (CSS px from the body's top) of the boxes whose id starts with `pre`, in order, by our own layout. */

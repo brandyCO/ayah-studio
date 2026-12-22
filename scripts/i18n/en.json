@@ -1094,7 +1094,20 @@
   "mo.done": "The whole mushaf is on this device: every page opens without internet.",
   "notif.channel": "Notes and reminders",
   "pl.playFailed": "Could not play the recitation",
-  "pl.needsNet": "Listening needs an internet connection"
+  "pl.needsNet": "Listening needs an internet connection",
+  "boost.on": "2× XP · {prayer} · {left}",
+  "boost.next": "Next 2× XP: after {prayer} · {time}",
+  "boost.chip": "2× XP",
+  "boost.tag": "{prayer} boost",
+  "boost.nextLine": "Next boost: 2× XP for an hour after {prayer}, from {time}",
+  "hm.kicker": "Monthly challenge",
+  "hm.badge": "{month} badge",
+  "hm.line": "Meet {n} goals in {month}",
+  "hm.left": "{n, plural, one {# day left} other {# days left}}",
+  "hm.won": "You won the {month} badge!",
+  "hm.wonSub": "{n} goals met this month",
+  "hm.months": "Hijri month badges",
+  "hm.monthsSub": "Meet your goals through a Hijri month to win its badge."
  },
  "studio": {
   "ed.fx.motion": "Fade & motion",
@@ -2015,7 +2028,12 @@
   "fn.h": "{n} h",
   "fn.d": "{n} d",
   "fn.reading": "Reading now",
-  "fn.listening": "Listening now"
+  "fn.listening": "Listening now",
+  "fn.unit": "Finished unit {n} of {course}",
+  "fn.unitAny": "Finished unit {n} of a course",
+  "fn.month": "Won the {month} badge",
+  "fn.cUnderstand": "Understand the Quran",
+  "fn.cArabic": "Quranic Arabic"
  },
  "front": {
   "cb.kicker": "Welcome back",
@@ -3918,7 +3936,18 @@
   "fb.personaHow.calm": "A slow nod, hand on the heart",
   "fb.personaHow.cheerful": "Up on the toes, a fist pump",
   "fb.personaHow.thoughtful": "One nod, points at the answer",
-  "fb.personaHow.playful": "A wink and a thumbs up"
+  "fb.personaHow.playful": "A wink and a thumbs up",
+  "rk.lg.title": "League goal",
+  "rk.lg.sub": "Reach it together this week and everyone who earned XP gets {n} Light",
+  "rk.lg.of": "{a} / {b} XP",
+  "rk.lg.open": "Open {n} Light",
+  "rk.lg.opened": "Opened: {n} Light",
+  "rk.lg.reached": "Your league reached its goal!",
+  "rk.lg.earn": "Your league reached it! Earn XP this week to share in it",
+  "rk.lg.notYet": "Your league hasn't reached its goal yet",
+  "rk.iBoostTitle": "Boost hours: 2× XP",
+  "rk.iBoostBody": "For an hour after Fajr and an hour after Maghrib, by your own prayer times, XP counts double. A lesson started inside the hour counts in full. Not on top of Friday's double XP.",
+  "rk.iGoalBody": "Each week your whole league works toward one XP total ({per} XP a player). When the league reaches it, everyone who earned XP that week opens {n} Light."
  },
  "season": {
   "sn.title": "Ramadan season",

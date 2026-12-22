@@ -10,6 +10,7 @@ import { colN, row, safe, type N } from '../nativeUi';
 import { nativeSheet } from '../kit';
 import { Taps, alpha, drawn, mix, surface, svgArt, tx, img, ui, type Look } from './base';
 import { flat, idsAt, startAt, topRow } from './coursePath';
+import { boostChip, boostChipGone } from './boostChip';
 import { livingMake, livingNow } from '../livingKit';
 import { CHUNK_SIZES, hifzAt, hifzNext, juzGate, setChunk, started, surahJuz, tree, trees, type ChunkSize } from '../../data/garden';
 import { CHEST_EVERY, GATE_LIGHT, chestId, chestLight, loadSimilarKeys, markSimilarSeen, pathChunk, pathOrder, pathPosition, pathSet, pathStart, reviewSteps, setPath, startQuick, unitsOf, type PathCtx, type PathStep, type PathUnit, type Start } from '../../data/learnPath';
@@ -456,6 +457,9 @@ export async function mount(root: HTMLElement): Promise<() => void> {
           img(bK, 24), tx(fe('pr.btn'), 10, WHITE, { wt: 900, ln: 1 })));
       }
       dock = row({ p: [10, 16, 16, 16], gap: cssSize('lp-dock', W).gap || 10, al: 'c' }, ...parts);
+      // Boost hours: a glowing 2× chip over Continue while XP counts double.
+      const boost = boostChip(() => scr.paint());
+      if (boost) dock = colN({ gap: 2 }, boost, dock);
     }
 
     // the plain background, nothing drawn behind the path (Duolingo's)
@@ -607,5 +611,5 @@ export async function mount(root: HTMLElement): Promise<() => void> {
   };
   let off: { remove: () => void } | null = null, dead = false;
   void ui().addListener('scroll', (e) => { if (e.sid !== SID) return; sy = e.y; repin(); }).then((h) => { if (dead) h.remove(); else off = h; }).catch(() => {});
-  return () => { dead = true; off?.remove(); clearTimeout(soonT); scr.gone(); };
+  return () => { dead = true; off?.remove(); clearTimeout(soonT); boostChipGone(); scr.gone(); };
 }

@@ -1118,7 +1118,7 @@ export class LessonRun {
           const lv = map.levels.findIndex((l) => l.units.some((x) => x.id === unitId));
           for (let k = 0; k < lv; k++) addRound(c, `cp${k}`, 1);
         }
-        addLesson();
+        addLesson(undefined, this.started);
       }
       await celebrate({ kind: 'star', kicker: ct('c.testPass'), title: place ? levelName(lvNow) : u.t ?? ct('c.checkpoint'), sub: '', stats: [] }, null, 20);
       const nextLv = map.levels[lvNow + 1];
@@ -1150,8 +1150,10 @@ export class LessonRun {
     if (currentCourse() !== c) setCourse(c);
     // the Boss passed: the cards of this unit's hadiths are won (data/hadithCards.ts); the album shows them as new
     if (step >= UNIT_ROUNDS) { const { earnCards } = await import('../data/hadithCards'); this.wonCards = earnCards(c, u); }
+    // ...and friends see it in News ("finished unit 5 of Arba'in"; together/ranks.ts unitFeat)
+    if (step >= UNIT_ROUNDS) void import('../together/ranks').then((r) => { const n = r.unitFeat(c, unitId); if (n) void r.sendFeats(['unit', n]); }).catch(() => {});
     if (skip) toast(ct('c.skipAhead'));
-    addLesson();
+    addLesson(undefined, this.started);
     if (flawless) { addFlawless(); if (step < UNIT_ROUNDS) markPerfect(c, unitId, Math.floor(step / ROUNDS)); }
     void remindUsual(ct('c.usualTitle'), ct('c.usualBody'), `#/learn/c/${c}`);
     claimGoal(`co:${c}:${unitId}:${step}`, light);
@@ -1202,7 +1204,7 @@ export class LessonRun {
       await this.showEnd({ title: ct(this.right > best && best > 0 ? 'c.timedBest' : 'c.timedDone', { n: this.right }), sub: ct('c.timedSub', { n: Math.max(best, this.right) }),
         xp: this.right >= 5 ? 15 : 0, acc, time: clock(ms), flawless: false, pass: true, bonus: 0 });
       this.done = true; this.emit();
-      if (this.right >= 5) addLesson();
+      if (this.right >= 5) addLesson(undefined, this.started);
       await streakAfter();
       this.back();
       return;
@@ -1213,7 +1215,7 @@ export class LessonRun {
       xp: pass ? 15 + (flawless ? 10 : 0) : 0, acc, time: clock(ms), flawless, pass, bonus: 0, legend });
     this.done = true; this.emit();
     if (!pass) { this.back(); return; }
-    addLesson();
+    addLesson(undefined, this.started);
     if (flawless) addFlawless();
     if (legend) {
       const first = roundsDone(c, `lg-${unitId}`) === 0, light = first ? LEGEND_LIGHT : 0;

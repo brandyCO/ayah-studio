@@ -226,6 +226,7 @@ async function statsPage(tp: Taps, L: Look): Promise<Built> {
       tx(last && all.some(([k]) => (last[k] as number) > 0) ? t('wk.sub') : t('me.honest', { time: timeLabel(pageSeconds()) }), 12, L.muted, { wt: 600 }),
       empty ? null : chip(L, fe('ws.share'), tp.on(() => { haptic(8); void import('../../ui/weekStory').then((m) => m.shareStory()); }))),
     goldenShelf(tp, L),
+    await import('./monthCard').then((m) => m.monthShelf(tp, L)).catch(() => null),
     tx(t('bd.badges'), 18, L.text, { wt: 900 }),
     ...famRows,
     famRows.length ? null : tx(fe('g3.toEarn', { n: states.length }), 14, L.muted, { wt: 600 })) };

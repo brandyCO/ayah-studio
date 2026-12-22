@@ -127,6 +127,11 @@ const en = {
   'fn.d': '{n} d',
   'fn.reading': 'Reading now',
   'fn.listening': 'Listening now',
+  'fn.unit': 'Finished unit {n} of {course}',
+  'fn.unitAny': 'Finished unit {n} of a course',
+  'fn.month': 'Won the {month} badge',
+  'fn.cUnderstand': 'Understand the Quran',
+  'fn.cArabic': 'Quranic Arabic',
 };
 export type FriendKey = keyof typeof en;
 const ar: Partial<Record<FriendKey, string>> = {
@@ -253,6 +258,11 @@ const ar: Partial<Record<FriendKey, string>> = {
   'fn.d': '{n} ي',
   'fn.reading': 'يقرأ الآن',
   'fn.listening': 'يستمع الآن',
+  'fn.unit': 'أنهى الوحدة {n} من {course}',
+  'fn.unitAny': 'أنهى الوحدة {n} من دورة',
+  'fn.month': 'فاز بوسام {month}',
+  'fn.cUnderstand': 'فهم القرآن',
+  'fn.cArabic': 'العربية القرآنية',
 };
 
 export function ft(key: FriendKey, vars?: Record<string, string | number>): string {

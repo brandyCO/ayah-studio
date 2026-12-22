@@ -7,7 +7,7 @@ import { account, onAccount } from '../cloud/auth';
 import { supabase } from '../cloud/supabase';
 import { localMsg } from '../i18n';
 import '../i18n/late'; // the English strings outside the first page
-import { addDays, allDays, claimGoal, earnedBadges, streak, todayRec } from '../data/journey';
+import { addDays, allDays, badgeClaimed, claimBadge, claimGoal, earnedBadges, streak, todayRec } from '../data/journey';
 import { dayKey, readLogAll } from '../data/readLog';
 import { isNative, shareableLink } from '../native';
 import { setMyXp } from '../data/xp';
@@ -82,11 +82,12 @@ export function reportSoon(delay = 2_500) {
 }
 const LISTEN_GAP = 60_000;
 let listenAt = 0;
-/** Two report signatures (id:pages:listen:…) that differ only in the minutes listened. */
+/** Two report signatures (id:pages:listen:…:boost) that differ only in the minutes listened (and so the boost). */
 const sameButListen = (a: string | undefined, b: string) => {
   if (!a) return false;
   const x = a.split(':'), y = b.split(':');
   x[2] = y[2] = '';
+  x[9] = y[9] = '';
   return x.join(':') === y.join(':');
 };
 /** `now`: send everything at once (the app is being left). */
@@ -103,7 +104,9 @@ export async function report(now = false): Promise<void> {
     const today = rankDay();
     for (const k of [addDays(today, -1), today]) {
       const v = islamicTotals(k, totals) as ReturnType<typeof totals>;
-      const sig = `${account()!.id}:${v.pages}:${v.listen}:${v.surahs}:${v.reels}:${v.lessons}:${v.flawless}:${v.adhkar}:${v.dhikr}`;
+      // Boost hours: the base XP of what was done inside one (minutes listened like the score, 2 a whole minute).
+      const boost = v.bo + Math.floor(v.bl / 60) * 2;
+      const sig = `${account()!.id}:${v.pages}:${v.listen}:${v.surahs}:${v.reels}:${v.lessons}:${v.flawless}:${v.adhkar}:${v.dhikr}:${boost}`;
       if (sent[k] === sig || (k !== today && !v.pages && !v.listen && !v.surahs && !v.reels && !v.lessons && !v.adhkar && !v.dhikr)) continue;
       // Only the minutes listened moved: sent at most once a minute (the player adds them every 15 s), unless the
       // app is being left. Pages, lessons and the rest still go within seconds (round 3: ~4× fewer writes).
@@ -116,6 +119,8 @@ export async function report(now = false): Promise<void> {
       await rpc('rank_report', { d: k, pages: v.pages, listen: v.listen, surahs: v.surahs, reels: v.reels, my_name: rankName(), lessons: v.lessons, adhkar: v.adhkar, dhikr: v.dhikr, week_end: weekEndAt().toISOString(), utc_off: utcOff() });
       // Flawless lessons: 10 extra XP each (rank_flawless; an older server without it is skipped).
       if (v.flawless) await rpc('rank_flawless', { d: k, n: v.flawless }).catch(() => undefined);
+      // Boost hours: that much again (rank_boost; none on a day already doubled; an older server is skipped).
+      if (boost) await rpc('rank_boost', { d: k, n: boost }).catch(() => undefined);
       sent[k] = sig;
       ownPulse = null; // my own part of the league fingerprint has changed: ask again
       ownSocial = null;
@@ -624,6 +629,20 @@ export async function claimPrize(p: Prize): Promise<boolean> {
   return true;
 }
 
+// --- the league group goal (2026-12-22): the whole league works toward one XP total; once reached, every member who earned
+// XP that week opens 50 Light once (server: rank_league_goal) ---
+export const LEAGUE_GOAL = { perMember: 200, minMembers: 5, light: 50 };
+/** The week's target for a league of `n` players. */
+export const leagueTarget = (n: number) => LEAGUE_GOAL.perMember * Math.max(LEAGUE_GOAL.minMembers, n);
+export const leagueGoalId = (week: string) => `lgg:${week}`;
+/** Opens the league goal's Light for `week`: the amount (0 when it was already opened, on another phone too), or -1 when
+ *  the league has not reached it (or this player earned no XP that week). */
+export async function claimLeagueGoal(week: string): Promise<number> {
+  const n = await rpc<number>('rank_league_goal', { d: rankDay(), wk: week });
+  if (n >= 0 && !badgeClaimed(leagueGoalId(week))) claimBadge(leagueGoalId(week), Math.max(0, n));
+  return n;
+}
+
 // --- moments: last week's result (once a week) and the players you passed since you last looked ---
 // The Ranks screen shows them as cards; a full-screen moment can take them with takeRankMoments().
 export interface RankMoments { week: (NonNullable<Status['last']> & { tierNow: number; weekStart: string }) | null; passed: string[] }
@@ -976,7 +995,15 @@ async function sendBadges() {
 // --- friends' milestones (supabase/migrations/20261114200000_friend_feats.sql) ---
 // A streak fire day, a new level, a surah or juz finished, a Khatm: shared with friends the day it happens, so they
 // can say MashaAllah with one tap. Each is sent once (localStorage `featSent`, the day's keys); offline it waits.
-export type FeatKind = 'streak' | 'level' | 'surah' | 'juz' | 'khatm';
+export type FeatKind = 'streak' | 'level' | 'surah' | 'juz' | 'khatm' | 'unit' | 'month';
+/** Courses in the order their unit milestones are numbered (n = (index + 1) × 1000 + unit), never reordered. */
+export const FEAT_COURSES = ['understand', 'arabic', 'arbain', 'adhkar', 'adab', 'heart', 'virtues', 'dawah', 'aqidah', 'taharah', 'salah', 'siyam',
+  'zakah', 'family', 'muamalat', 'seerah'] as const;
+/** A course unit finished, as a milestone number (null for a course not in the list or a unit without a number). */
+export function unitFeat(course: string, unit: string): number | null {
+  const i = (FEAT_COURSES as readonly string[]).indexOf(course), u = Number(unit.replace(/^\D+/, ''));
+  return i < 0 || !(u >= 1 && u <= 999) ? null : (i + 1) * 1000 + u;
+}
 export interface Feat { id: number; kind: FeatKind; n: number; at: string; cheers?: number; cheered?: boolean; by?: string[] }
 export type FriendFeat = Feat & Row;
 export interface Feats { friends: FriendFeat[]; mine: Feat[] }

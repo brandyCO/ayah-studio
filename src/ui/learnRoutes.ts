@@ -15,6 +15,8 @@ export async function learnRoute(screen: HTMLElement, a?: string, b?: string, c?
   }
   if (a === 'c' && b && c === 'topics') return (await import('./courseScreens')).showCourseTopics(screen, b as never);
   if (a === 'c' && b && c && d === 'guide') return (await import('./courseScreens')).showCourseGuide(screen, b as never, c);
+  // A lesson opened inside a boost hour counts double even when it ends after it (prayerClock.ts).
+  if ((a === 'c' && b && c) || Number(a) || a === 'page') (await import('../data/prayerClock')).noteLessonStart();
   if (a === 'c' && b && c) return (await import('./courseLesson')).showCourseLesson(screen, b, c, d ?? '0');
   if (Number(a)) return (await import('./lesson')).showLesson(screen, Number(a), b);
   if (a === 'hifz' || a === 'garden' || a === 'tree') {
