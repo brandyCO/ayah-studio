@@ -12,6 +12,19 @@ on:
         description: Version name shown in the store (e.g. 1.0.0)
         required: true
         default: 1.0.0
+      track:
+        description: Also send it to Google Play (needs the secret PLAY_SERVICE_ACCOUNT_JSON, docs/play-release.md)
+        type: choice
+        options: [none, internal, alpha, production]
+        default: none
+      rollout:
+        description: Production only, share of users who get it first (staged rollout; raise it with "Play rollout")
+        type: choice
+        options: ['10', '25', '50', '100']
+        default: '10'
+      notes:
+        description: What's new (English, optional, ≤ 500 characters)
+        required: false
 
 permissions:
   contents: read
@@ -80,3 +93,11 @@ jobs:
           path: android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 90
+      - name: Send to Google Play
+        if: inputs.track != 'none'
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          RELEASE_NOTES: ${{ inputs.notes }}
+        run: |
+          PCT=100; if [ "${{ inputs.track }}" = production ]; then PCT="${{ inputs.rollout }}"; fi
+          node scripts/play-release.mjs upload android/app/build/outputs/bundle/release/app-release.aab "${{ inputs.track }}" "$PCT" | tee -a "$GITHUB_STEP_SUMMARY"

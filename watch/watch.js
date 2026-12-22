@@ -3,6 +3,12 @@
 //  - every 10 minutes, "busy": people using the app at once (signed-in accounts that reported to Ranks, were reading /
 //    listening or synced in the last 5 minutes) and database calls a second (pg_stat_statements, 60 s apart). At LINE
 //    (500) an issue "Busy: …" (label `busy`) is opened and assigned to the owner; it closes itself under 80 % of LINE.
+//    The same run checks that the app is up (uptime): the web app, the files worker, the edge proxy and Supabase
+//    Auth, each tried twice 20 s apart; a check failing both times opens an issue "Down: …" (label `down`), closed
+//    when it answers again. (uptime.yml did this on GitHub until the workflows went manual.)
+//  - Saturday 06:29 UTC, "report": the week's launch numbers from the anonymous usage counts (views usage_funnel and
+//    usage_retention): installs, how many got through onboarding, a first page / lesson, and day-1 / 7 / 30 return
+//    rates; posted as one issue "Week report: …" (label `report`), last week's closed.
 //  - every hour, "limits": Supabase free plan (database 500 MB, stored files 1 GB, connections, egress pace from the last
 //    24 h of gateway logs) and Cloudflare Workers requests today (100,000 a day). One issue per limit (label `limit`) at
 //    70 %, a mention at 90 %, closed under 60 %.
@@ -171,6 +177,99 @@ export async function tellLimits(gh, env, rows, scale = 1) {
   return { summary: lines.join('\n'), actions };
 }
 
+// ---------- uptime ----------
+
+/** What must answer, and how it should look. The proxy only answers allowed origins, so it is asked as the app. */
+export function upChecks(env) {
+  const app = env.APP_URL || 'https://ayah-studio.brandlift-888.workers.dev/';
+  const sb = `https://${env.PROJECT_REF}.supabase.co`;
+  return [
+    { name: 'Web app', url: app, ok: (r, t) => r.ok && t.includes('<html') },
+    { name: 'Files', url: `${env.FILES_URL || 'https://ayah-studio-files.brandlift-888.workers.dev'}/version.json`, ok: (r) => r.ok },
+    { name: 'Edge proxy', url: `${env.PROXY_URL || 'https://ayah-studio-pixabay.brandlift-888.workers.dev'}/config`, headers: { Origin: app.replace(/\/$/, '') }, ok: (r) => r.ok },
+    { name: 'Sign-in (Supabase Auth)', url: `${sb}/auth/v1/health`, headers: env.SUPABASE_ANON ? { apikey: env.SUPABASE_ANON } : {}, ok: (r) => r.status < 500 },
+  ];
+}
+
+async function probe(c, ms = 10000) {
+  try {
+    const r = await fetch(c.url, { headers: { 'User-Agent': 'ayah-studio-watch', ...(c.headers || {}) }, signal: AbortSignal.timeout(ms) });
+    const t = await r.text();
+    return c.ok(r, t) ? null : `HTTP ${r.status}`;
+  } catch (e) { return e.name === 'TimeoutError' ? 'no answer in 10 s' : e.message; }
+}
+
+export async function readUp(env, gapMs = 20000) {
+  const checks = upChecks(env);
+  let errs = await Promise.all(checks.map((c) => probe(c)));
+  if (errs.some(Boolean)) {
+    await sleep(gapMs);
+    errs = await Promise.all(checks.map((c, i) => (errs[i] ? probe(c) : null)));
+  }
+  return checks.map((c, i) => ({ name: c.name, url: c.url, err: errs[i] }));
+}
+
+export async function tellUp(gh, results) {
+  const open = await gh.openIssues('down');
+  const actions = [];
+  for (const r of results) {
+    const title = `Down: ${r.name}`;
+    const issue = open.find((i) => i.title === title);
+    if (r.err && !issue) {
+      actions.push(['create', title]);
+      await gh.create(title, ['down'], `${r.name} did not answer properly twice, 20 s apart: ${r.err}.\n\n${r.url}\n\nChecked every 10 minutes by the Cloudflare worker ayah-studio-watch (watch/watch.js). This issue closes itself when it answers again.`);
+    } else if (!r.err && issue) {
+      actions.push(['close', issue.number]);
+      await gh.comment(issue.number, 'Answering again.');
+      await gh.close(issue.number);
+    }
+  }
+  const down = results.filter((r) => r.err).map((r) => `${r.name} (${r.err})`);
+  return { summary: down.length ? `Down: ${down.join(', ')}` : 'Everything answers', actions };
+}
+
+// ---------- weekly report ----------
+
+export async function readReport(env) {
+  const funnel = await sql(env, `select step, ord, sum(phones)::int as phones from public.usage_funnel
+      where install_day between current_date - 7 and current_date - 1 group by step, ord order by ord`);
+  const ret = await sql(env, `select
+      sum(installs) filter (where install_day between current_date - 8 and current_date - 2)::int as i1,
+      sum(day1) filter (where install_day between current_date - 8 and current_date - 2)::int as d1,
+      sum(installs) filter (where install_day between current_date - 14 and current_date - 8)::int as i7,
+      sum(day7) filter (where install_day between current_date - 14 and current_date - 8)::int as d7,
+      sum(installs) filter (where install_day between current_date - 37 and current_date - 31)::int as i30,
+      sum(day30) filter (where install_day between current_date - 37 and current_date - 31)::int as d30
+    from public.usage_retention`);
+  return { funnel, ret: ret[0] || {} };
+}
+
+const pct = (a, b) => (b ? `${Math.round((100 * (a || 0)) / b)} %` : '–');
+
+export function reportText({ funnel, ret }) {
+  const installs = funnel.find((f) => f.ord === 1)?.phones || 0;
+  const rows = funnel.map((f) => `| ${f.step} | ${f.phones} | ${pct(f.phones, installs)} |`);
+  return [
+    'New phones in the last 7 days, what they did on their first day (anonymous usage counts, no ids):', '',
+    '| Step | Phones | Of installs |', '|---|---|---|', ...rows, '',
+    'Came back (phones installed in the matching week):', '',
+    `- Day 1: ${ret.d1 || 0} of ${ret.i1 || 0} (${pct(ret.d1, ret.i1)})`,
+    `- Day 7: ${ret.d7 || 0} of ${ret.i7 || 0} (${pct(ret.d7, ret.i7)})`,
+    `- Day 30: ${ret.d30 || 0} of ${ret.i30 || 0} (${pct(ret.d30, ret.i30)})`, '',
+    'Only phones with Anonymous usage counts on (the default) are counted; the Kids space is never counted. More detail: the views usage_funnel and usage_retention in the Supabase SQL editor.',
+  ].join('\n');
+}
+
+export async function tellReport(gh, data, today = new Date()) {
+  const actions = [];
+  for (const i of await gh.openIssues('report')) { actions.push(['close', i.number]); await gh.close(i.number); }
+  const installs = data.funnel.find((f) => f.ord === 1)?.phones || 0;
+  const title = `Week report: ${installs} new phones (week to ${today.toISOString().slice(0, 10)})`;
+  actions.push(['create', title]);
+  await gh.create(title, ['report'], reportText(data));
+  return { summary: title, actions };
+}
+
 // ---------- GitHub issues ----------
 
 /** Issues on env.REPO with env.GITHUB_TOKEN. `dry` only reads (and logs what it would write). */
@@ -196,6 +295,14 @@ export async function runBusy(env, dry = false) {
   return tellBusy(github(env, dry), env, await readBusy(env, dry ? 5000 : 60000));
 }
 
+export async function runUp(env, dry = false) {
+  return tellUp(github(env, dry), await readUp(env, dry ? 2000 : 20000));
+}
+
+export async function runReport(env, dry = false) {
+  return tellReport(github(env, dry), await readReport(env));
+}
+
 export async function runLimits(env, dry = false, scale = 1) {
   const { rows, notes } = await readLimits(env);
   const out = await tellLimits(github(env, dry), env, rows, scale);
@@ -204,8 +311,10 @@ export async function runLimits(env, dry = false, scale = 1) {
 
 export default {
   async scheduled(event, env, ctx) {
-    const job = event.cron.startsWith('17 ') ? runLimits(env) : runBusy(env);
-    ctx.waitUntil(job.then((r) => console.log(r.summary, r.notes || '', JSON.stringify(r.actions)), (e) => console.error('watch failed', e.message)));
+    const jobs = event.cron.startsWith('17 ') ? [runLimits(env)]
+      : event.cron.startsWith('29 6') ? [runReport(env)]
+      : [runBusy(env), runUp(env)];
+    for (const job of jobs) ctx.waitUntil(job.then((r) => console.log(r.summary, r.notes || '', JSON.stringify(r.actions)), (e) => console.error('watch failed', e.message)));
   },
   // No public page: the worker only runs on its schedule.
   fetch: () => new Response('Not found', { status: 404 }),
