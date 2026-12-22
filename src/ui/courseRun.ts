@@ -24,7 +24,7 @@ import { uiRef, surahName } from '../i18n';
 import '../i18n/late'; // the English strings outside the first page
 import { ct, type CourseKey } from '../i18n/course';
 import { celebrate, type MomentStat } from './celebrate';
-import { chatAnswered, chatOutCard, picCard, scenarioCard, mythCard, storyTimeCard, radioCard, stepsCards, pageMapCard, flipsCard, gapEarCard, hearCard, missingCard, totCard, sortCard, firstPlay, reflectCard, useCard, memoryCard, wholeCard, legendCards, hadithLines, drillLines, taughtText, type MemoryKind, slowing, ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, typedOk, TRACE_OK, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, whyOf } from './courseCards';
+import { chatAnswered, chatOutCard, picCard, scenarioCard, mythCard, storyTimeCard, radioCard, stepsCards, pageMapCard, flipsCard, gapEarCard, hearCard, missingCard, totCard, sortCard, firstPlay, reflectCard, useCard, memoryCard, wholeCard, legendCards, hadithLines, drillLines, taughtText, type MemoryKind, slowing, ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, typedOk, TRACE_OK, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type V, type Word, whyOf } from './courseCards';
 import { courseOpts, markPerfect, keepResume, listenOff, resumeOf, setCourseOpts, type CourseOpts } from '../data/courseOpts';
 import { cameBack, dueOf, dueUnits, noteMet, questToday, remindUse, remindUsual, setQuest } from '../data/courseSpaced';
 import { haptic, toast } from './dom';
@@ -1092,6 +1092,15 @@ export class LessonRun {
     { const hc = this.stepChat(); let k = 0; if (hc) while (k < hc.rows.length - 1 && hc.rows[k][0] === 3) k++; this.shown = k; }
     this.pick = -1; this.chosen = []; this.left = null; this.matched = new Set(); this.wrongMatch = 0; this.bad = null; this.sheet = null; this.fresh = true; this.tip = null; this.open = new Set(); this.speech = null; this.shownAt = performance.now(); this.count = 0; this.sortAt = 0; this.sortBad = []; this.sortRun = 0; this.sortFly = null;
     stopVoice(); // a line still speaking stops with its card
+    // the map draws itself, a box a second, on the phone's lesson screen (the web plays the same with CSS delays)
+    if (LessonRun.stepLines && c?.k === 'read') {
+      const fl = c.view.find((v): v is Extract<V, { t: 'flow' }> => v.t === 'flow' && !!v.arrows);
+      if (fl && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        fl.drawn = 1;
+        const tick = () => setTimeout(() => { if (this.card !== c || (fl.drawn ?? 0) >= fl.items.length) { fl.drawn = undefined; return; } fl.drawn = (fl.drawn ?? 0) + 1; if (!this.sheet) this.emit(); tick(); }, 1000);
+        tick();
+      }
+    }
     if (c?.auto) { const f = c.auto; setTimeout(() => { if (this.card === c) f(); }, 350); }
     // Meet it: a teaching card plays its sound once by itself (not again on a repeat, not while "Can't listen now")
     else if (c?.k === 'read' && c.item >= 0 && !listenOff() && !this.heard.has(c.key)) {

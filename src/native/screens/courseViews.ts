@@ -170,8 +170,9 @@ export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: 
       case 'h3': return colN({ p: [20, 0, 8, 0] }, cx(v.s.toUpperCase(), 'h3:gb-h', GB, th.muted));
       case 'flow': // the hadith method (course.css .cc-flow): numbered steps, or the map's boxes joined by arrows
         return colN({ gap: 8, k: `flow${key}` }, v.title ? txt(v.title, { z: 18, wt: 900, f: 'ui', c: th.text, ta: 'c' }) : null,
-          ...v.items.flatMap((w, n) => [n && v.arrows ? txt('↓', { z: 20, wt: 900, f: 'ui', c: '#ffffc800', ta: 'c' }) : null,
-            row({ gap: 12, al: 'c', jc: v.arrows ? 'c' : undefined, p: [12, 14, 12, 14], r: 16, bg: th.card, bd: [2, v.arrows ? '#ffffc800' : BLUE], k: `fl${n}` },
+          // the map draws itself (the Prophet ﷺ drew to explain, Bukhari 6417): one box a second, each popping in as it comes
+          ...v.items.slice(0, v.drawn ?? v.items.length).flatMap((w, n) => [n && v.arrows ? txt('↓', { z: 20, wt: 900, f: 'ui', c: '#ffffc800', ta: 'c' }) : null,
+            row({ gap: 12, al: 'c', jc: v.arrows ? 'c' : undefined, p: [12, 14, 12, 14], r: 16, bg: th.card, bd: [2, v.arrows ? '#ffffc800' : BLUE], k: `fl${n}`, anim: v.drawn !== undefined ? 'pop' : undefined },
               v.arrows ? null : row({ w: 30, h: 30, r: 15, bg: BLUE, jc: 'c', al: 'c' }, txt(String(n + 1), { z: 15, wt: 900, f: 'ui', c: WHITE, ta: 'c' })),
               { ...txt(w, { z: 17, wt: 700, f: 'ui', c: th.text, ta: v.arrows ? 'c' : 's', lh: 23 }), grow: 1 })]));
       case 'list': return colN({ gap: 8, p: [6, 0, 6, 0] }, ...v.items.map((w) => row({ al: 's', gap: 0 }, colN({ w: 20, al: 'c' }, tx('•', 16, th.text)), tx(w, 16, th.text, { grow: 1 }))));

@@ -551,4 +551,8 @@ dialog.hc-open::backdrop { background: rgba(10,8,30,.78); }
 .cc-flow-i { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 16px; background: var(--card, #fff); border: 2px solid #1cb0f6; font-weight: 700; font-size: 17px; line-height: 1.35; }
 .cc-flow-i span { flex: none; width: 30px; height: 30px; border-radius: 50%; background: #1cb0f6; color: #fff; font-weight: 900; display: grid; place-items: center; }
 .cc-flow.map .cc-flow-i { justify-content: center; text-align: center; border-color: #ffc800; }
+.cc-flow.map .cc-flow-i, .cc-flow.map .cc-flow-a { animation: cc-draw .5s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes cc-draw { from { opacity: 0; translate: 0 10px; scale: .96; } }
+@media (prefers-reduced-motion: reduce) { .cc-flow.map .cc-flow-i, .cc-flow.map .cc-flow-a { animation: cc-fade .3s both; animation-delay: 0s !important; } }
+@keyframes cc-fade { from { opacity: 0; } }
 .cc-flow-a { justify-self: center; font-style: normal; font-weight: 900; color: #ffc800; font-size: 20px; line-height: 1; }

@@ -47,7 +47,7 @@ export type V =
   | { t: 'hchat'; head?: string; rows: [0 | 1 | 2 | 3, string][]; ar?: boolean; /** a new hadith met one line at a time: Continue shows the next (rule 8, Marwan 22 Dec: no wall of blocks) */ step?: boolean; /** the row holding the hadith's key line (its title in the source), starred */ key?: number; /** tap a bubble to hear it again (Voice A, that bubble's words only) */ say?: (t: string) => Promise<unknown> }
   | { t: 'flips'; items: [string, string][] } // a list hadith's parts as cards: the Arabic, turned by a tap to its meaning
   /** the hadith method's pictures of a meaning: numbered steps (core meaning) or boxes joined by arrows (the hadith map) */
-  | { t: 'flow'; items: string[]; arrows?: boolean; title?: string }
+  | { t: 'flow'; items: string[]; arrows?: boolean; title?: string; /** the map draws itself: boxes shown so far (set by the lesson, ~1 s each); undefined = all */ drawn?: number }
 /** hook: a guess before the teaching (never a mistake); why: a line shown after a wrong answer; auto: played when it shows */
 export type Card = CardBase & { hook?: boolean; /** asked right after its teaching, kept in place (never shuffled away) */ inl?: boolean; why?: string; /** a Hard question (asked at the hardest round): extra Light when right */ hard?: boolean; auto?: () => void; /** played once the answer is checked (Voice A: the whole line, words in order) */ after?: () => void; /** a speaking card (read kind): the Arabic to say aloud, followed by the phone's recogniser */ speak?: string; speakQ?: boolean;
   /** a reflection: any pick is right, nothing counted */ reflect?: boolean; /** Chat it out: each reply's reaction, then the hadith's line */ chatOut?: { ar: boolean; who: string; open: string[]; re: string[][]; good: number[]; line: { ar: string; tr: string; src: string }; lang?: string; id?: string; say?: boolean }; /** a memory card's line of its hadith */ ln?: number; /** its format, for the model and the pooled answers */ fmt?: string;
@@ -266,7 +266,7 @@ export function vDom(vs: V[]): HTMLElement {
       }
       case 'list': return h('ul', { class: 'gb-wis' }, ...v.items.map((w) => h('li', {}, w)));
       case 'flow': return h('div', { class: `cc-flow${v.arrows ? ' map' : ''}` }, v.title ? h('b', { class: 'cc-flow-t' }, v.title) : null,
-        ...v.items.flatMap((w, k) => [k && v.arrows ? h('i', { class: 'cc-flow-a', 'aria-hidden': 'true' }, '↓') : null, h('div', { class: 'cc-flow-i' }, v.arrows ? null : h('span', {}, String(k + 1)), w)]).filter(Boolean) as HTMLElement[]);
+        ...v.items.flatMap((w, k) => [k && v.arrows ? h('i', { class: 'cc-flow-a', 'aria-hidden': 'true', style: v.arrows ? `animation-delay:${k * 1000 - 300}ms` : undefined }, '↓') : null, h('div', { class: 'cc-flow-i', style: v.arrows ? `animation-delay:${k * 1000}ms` : undefined }, v.arrows ? null : h('span', {}, String(k + 1)), w)]).filter(Boolean) as HTMLElement[]);
       case 'words': return h('div', { class: 'gb-words' }, ...v.items.map(([a, m, sm]) => h('div', { class: 'gb-word' },
         h('span', { class: 'cc-ar cc-ar-big', lang: 'ar', dir: 'rtl' }, a), m ? h('span', {}, m) : '', sm ? h('small', { class: 'muted' }, sm) : '')));
     }
