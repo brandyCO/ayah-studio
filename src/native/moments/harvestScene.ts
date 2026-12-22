@@ -6,6 +6,7 @@
 // The page plays only the sounds, the sparks and the character (Stage) on the scene's events.
 import { bump, holdPage, momentLight, popIn, squash } from '../../ui/juice';
 import { chestArt, chestTier } from '../../ui/chest';
+import { chestGeo, type ChestGeo } from '../../ui/chestKinds';
 import { LIGHT_STAR } from '../../ui/lanternArt';
 import { sfx } from '../../ui/sfx';
 import { rewardPalette, rgba } from '../../ui/theme';
@@ -97,7 +98,7 @@ async function run(c: HarvestMoment): Promise<boolean> {
   });
 
   // ---- each tier's chest pictures (chest.ts's own SVG, one picture per layer)
-  type Pics = { shadow: number; box: number; lid: number; lock: number; mouth: number; heap: number; inn: number; aura: number };
+  type Pics = { shadow: number; box: number; lid: number; lock: number; mouth: number; heap: number; inn: number; aura: number; pcs: number[]; geo: ChestGeo };
   const byTier = new Map<number, Pics>();
   const chestPics = (tier: number): Pics => {
     const hit = byTier.get(tier);
@@ -113,7 +114,8 @@ async function run(c: HarvestMoment): Promise<boolean> {
     const key = `hvchest|${tier}|${Math.round(CW * SC)}|${core}`;
     const ap = (name: string, svg: string) => (svg ? pic(`${key}|${name}`, () => svgPicture(svg, CW, AH, SC)) : 0);
     const p: Pics = { shadow: ap('shadow', shadowSvg), box: ap('box', boxSvg), lid: ap('lid', layerSvg('.ck-lid')), lock: ap('lock', layerSvg('.ck-lock')),
-      mouth: ap('mouth', layerSvg('.ck-mouth')), heap: ap('heap', layerSvg('.ck-heap')), inn: ap('in', layerSvg('.ck-in')), aura: ap('aura', layerSvg('.ck-aura')) };
+      mouth: ap('mouth', layerSvg('.ck-mouth')), heap: ap('heap', layerSvg('.ck-heap')), inn: ap('in', layerSvg('.ck-in')), aura: ap('aura', layerSvg('.ck-aura')),
+      pcs: [...art.querySelectorAll(':scope > .ck-pc > svg')].map((x, j) => ap(`pc${j}`, x.outerHTML.replace(/<svg([^>]*)>/, `<svg$1>${defs}`))), geo: chestGeo(tier) };
     byTier.set(tier, p);
     return p;
   };
@@ -145,19 +147,21 @@ async function run(c: HarvestMoment): Promise<boolean> {
   s.layer({ k: 3, st: [[0, argb(night)], [1, argb(night3)]], cx: 0.5, cy: 0.4, rx: 0.9, ry: 0.6, x: 0, y: 0, w: W, h: H, p: bg });
   const word = (t: Txt, yy: number) => s.layer({ i: tpic(t), x: (W - t.w) / 2, y: yy, w: t.w, h: t.h, op: 0, p: bg });
   const kickL = word(kick, kickY), ttlL = word(ttl, ttlY);
-  type Ch = { box: number; sq: number; lid: number; mouth: number; aura: number; heap: number; inn: number; lock: number; lab: number; piece: boolean };
+  type Ch = { box: number; sq: number; lid: number; pcs: number[]; geo: ChestGeo; mouth: number; aura: number; heap: number; inn: number; lock: number; lab: number; piece: boolean };
   const chests: Ch[] = items.map((it, i) => {
     const p = chestPics(it.art ? 2 : tiers[i]);
     const box = s.layer({ k: 1, c: '#00000000', x: at[i].x, y: at[i].y, w: CW, h: chH, op: 0, p: bg });
     const sq = s.layer({ k: 1, c: '#00000000', x: 0, y: 0, w: CW, h: AH, p: box });
-    const L = (pi: number, o: Partial<{ op: number; oy: number }> = {}, par = sq) => (pi ? s.layer({ i: pi, x: 0, y: 0, w: CW, h: AH, p: par, ...o }) : -1);
-    const aura = L(p.aura, { op: 0, oy: 0.5263 });
+    const L = (pi: number, o: Partial<{ op: number; ox: number; oy: number }> = {}, par = sq) => (pi ? s.layer({ i: pi, x: 0, y: 0, w: CW, h: AH, p: par, ...o }) : -1);
+    const g = p.geo;
+    const aura = L(p.aura, { op: 0, ox: g.aura[0] / 80, oy: g.aura[1] / 76 });
     L(p.shadow);
-    const mouth = L(p.mouth, { op: 0, oy: 0.5025 });
+    const mouth = L(p.mouth, { op: 0, ox: g.mouth[0] / 80, oy: g.mouth[1] / 76 });
     L(p.box);
     const heap = L(p.heap, { op: 0 });
-    const lid = L(p.lid, { oy: 0.5025 });
+    const lid = g.lid ? L(p.lid, { ox: g.lid.open.ox, oy: g.lid.open.oy }) : -1;
     const inn = lid >= 0 && p.inn ? s.layer({ i: p.inn, x: 0, y: 0, w: CW, h: AH, p: lid, op: 0 }) : -1;
+    const pcs = p.pcs.map((pi, j) => L(pi, { ox: g.pieces[j].open.ox, oy: g.pieces[j].open.oy, op: g.pieces[j].rest }));
     const lock = L(p.lock);
     let lab: number;
     if (it.art) {
@@ -170,7 +174,7 @@ async function run(c: HarvestMoment): Promise<boolean> {
       lab = s.layer({ i: tpic(t), x: rtl ? x0 + sz : x0, y: AH + 2 + (labH - t.h) / 2, w: t.w, h: t.h, p: box, op: 0.55 });
       s.layer({ i: pic(`hv-star|${sz}`, () => svgPicture(`<svg viewBox="0 0 24 24">${LIGHT_STAR}</svg>`, sz, sz, SC)), x: rtl ? -sz : t.w - 2, y: (t.h - sz) / 2, w: sz, h: sz, p: lab });
     }
-    return { box, sq, lid, mouth, aura, heap, inn, lock, lab, piece: !!it.art };
+    return { box, sq, lid, pcs, geo: g, mouth, aura, heap, inn, lock, lab, piece: !!it.art };
   });
   const nowL = nows.map((t) => s.layer({ i: tpic(t), x: (W - t.w) / 2, y: nowY + (nowH - t.h) / 2, w: t.w, h: t.h, op: 0, p: bg }));
   // The total: the orb, the counted number and the word "Light", a centred row (reversed in RTL).
@@ -219,7 +223,19 @@ async function run(c: HarvestMoment): Promise<boolean> {
     const ch = chests[i];
     // .hv-ch.open: the lid flips back (transition .5s spring), the mouth (.3s) and aura (.4s) show, the inside and the
     // heap show and the lock goes (.2s / .15s), the label lights (.3s) or the piece grows (.3s spring).
-    if (ch.lid >= 0) s.anim(ch.lid, [{ translate: '0px 0px', rotate: '0deg' }, { translate: `0px ${-0.24 * AH}px`, rotate: '-10deg' }], { d: ms ? 500 : 1, easing: 'cubic-bezier(.2, 1.4, .4, 1)' });
+    // each build its own way (chestKinds.ts): the lid flips / swings / floats, the doors swing, the petals open
+    const e = 'cubic-bezier(.2, 1.4, .4, 1)', g = ch.geo;
+    const pose = (q: { t: [number, number]; r: number; s: [number, number] }) => ({ translate: `${(q.t[0] * CW).toFixed(2)}px ${(q.t[1] * AH).toFixed(2)}px`, rotate: `${q.r}deg`, scale: `${q.s[0]} ${q.s[1]}` });
+    const rest = { translate: '0px 0px', rotate: '0deg', scale: '1 1' };
+    if (ch.lid >= 0 && g.lid) {
+      s.anim(ch.lid, [rest, pose(g.lid.open)], { d: ms ? 500 : 1, easing: e });
+      if (g.pieces.length && !g.pieces[0].rest) s.anim(ch.lid, [{ opacity: 1 }, { opacity: 0 }], { d: ms ? 260 : 1 });
+    }
+    ch.pcs.forEach((l, j) => {
+      if (l < 0) return;
+      if (!g.pieces[j].rest) s.anim(l, [{ opacity: 0 }, { opacity: 1 }], { d: ms ? 180 : 1 });
+      s.anim(l, [rest, pose(g.pieces[j].open)], { d: ms ? 500 + j * 40 : 1, easing: e });
+    });
     if (ch.mouth >= 0) s.anim(ch.mouth, [{ opacity: 0 }, { opacity: 1 }], { d: ms ? 300 : 1 });
     if (ch.aura >= 0) s.anim(ch.aura, [{ opacity: 0 }, { opacity: 0.9 }], { d: ms ? 400 : 1 });
     for (const l of [ch.inn, ch.heap]) if (l >= 0) s.anim(l, [{ opacity: 0 }, { opacity: 1 }], { d: ms ? 200 : 1 });
@@ -336,7 +352,7 @@ async function run(c: HarvestMoment): Promise<boolean> {
     }
     else if (nm === 'ok') close();
   };
-  await ready([...byTier.values()].flatMap((p) => [p.box, p.lid].filter(Boolean)), 1500);
+  await ready([...byTier.values()].flatMap((p) => [p.box, p.lid, ...p.pcs].filter(Boolean)), 1500);
   try { played = await play(s, on); } catch { if (sid) stage.call('sparksDo', { id: sid, a: 'off', ms: 0 }); sa?.hide(0, 0); return false; }
   window.addEventListener('hashchange', close);
   document.addEventListener('keydown', onKey);
