@@ -234,7 +234,7 @@ function ownIds(svg: string): string {
   }
   return svg;
 }
-export function turnSvg(svg: string, psi: number, prof?: Profile, kk: number | ((y: number) => number) = 1, fwd?: (y: number) => number): string {
+export function turnSvg(svg: string, psi: number, prof?: Profile, kk: number | ((y: number) => number) = 1, fwd?: (y: number) => number, seam = 0.5): string {
   if (!svg) return '';
   const root = read(ownIds(svg));
   const P = prof ?? new Profile([svg]);
@@ -254,8 +254,9 @@ export function turnSvg(svg: string, psi: number, prof?: Profile, kk: number | (
     // What lies past the edge sits a hair beyond it, and so does the drawing's own outline where it comes into view (a
     // front and a back meeting there overlap, so no seam shows between them).
     let X = r * (Math.sin(t) * cp + k * Math.cos(t) * sp) + (fwd ? fwd(y) * sp : 0);
-    if (!vis) X += Math.sign(a) * 0.5;
-    else if (ax >= r - 0.05) X += 0.5 * Math.sign(t0) * Math.sign(Math.cos(t0) * cp - k * Math.sin(t0) * sp);
+    // (`seam` 0: a shape with nothing to meet, whose turned-away part should vanish into its outline, not stand a hair out)
+    if (!vis) X += Math.sign(a) * seam;
+    else if (ax >= r - 0.05) X += seam * Math.sign(t0) * Math.sign(Math.cos(t0) * cp - k * Math.sin(t0) * sp);
     return [X, y, vis, Math.cos(a)];
   };
   const attrs = (a: Record<string, string>, drop: Set<string>) => Object.entries(a).filter(([k]) => !drop.has(k)).map(([k, v]) => ` ${k}="${v}"`).join('');
@@ -315,18 +316,25 @@ function rawOf(n: N): string {
  *  once turned `psi` round `prof`, in `color`, clipped to the shape. Put in with the drawing it shades and turned with
  *  it, so the shade stays on the shadow side while the body turns under it: a button, a cheek or a trim slides into
  *  the shade as it goes round. `w` (radians) how far the shade reaches in from the edge; 0 none. */
-export function shadeFor(d: string, psi: number, prof: Profile, color: string, w: number, k = 1, op = 1): string {
+export function shadeFor(d: string, psi: number, prof: Profile, color: string, w: number, k: number | ((y: number) => number) = 1, op = 1, curve = 0): string {
   if (w <= 0.01) return '';
   const H = Math.PI / 2, ps = Math.atan2(Math.sin(psi), Math.cos(psi));
-  // a point at angle t faces the viewer from t + δ (turnSvg's δ, which the depth k bends)
-  const dl = Math.atan2(Math.sin(ps), k * Math.cos(ps)), ts = -(H - w) - dl;
-  if (ts <= -H) return '';
+  const [y0, y1] = prof.span(), mid = (y0 + y1) / 2, half = Math.max(1, (y1 - y0) / 2);
+  // `curve`: a round thing's shadow is a crescent (its edge bows, narrower towards the top and the bottom), not a band.
+  const wAt = (y: number) => w * Math.max(0, 1 - curve * ((y - mid) / half) ** 2);
+  // a point at angle t faces the viewer from t + δ (turnSvg's δ, which the depth k bends, at each height when k does)
+  const tsAt = (y: number) => -(H - wAt(y)) - Math.atan2(Math.sin(ps), (typeof k === 'number' ? k : k(y)) * Math.cos(ps));
+  const probe = [y0, mid, y1].map(tsAt);
+  if (Math.max(...probe) <= -H) return '';
   const id = `sh${++tid}`;
   const fo = op < 1 ? ` fill-opacity="${op}"` : '';
-  if (ts >= H) return `<path d="${d}" fill="${color}"${fo}/>`;
-  const [y0, y1] = prof.span(), n = Math.max(2, Math.ceil((y1 - y0) / 3)), sn = Math.sin(ts);
+  if (Math.min(...probe) >= H) return `<path d="${d}" fill="${color}"${fo}/>`;
+  const n = Math.max(2, Math.ceil((y1 - y0) / 3));
   let poly = `M-400,${r2(y0 - 2)}`;
-  for (let i = 0; i <= n; i++) { const y = y0 - 2 + ((y1 - y0 + 4) * i) / n; poly += `L${r2(prof.at(Math.max(y0, Math.min(y1, y))) * sn)},${r2(y)}`; }
+  for (let i = 0; i <= n; i++) {
+    const y = y0 - 2 + ((y1 - y0 + 4) * i) / n, yc = Math.max(y0, Math.min(y1, y));
+    poly += `L${r2(prof.at(yc) * Math.sin(Math.max(-H, Math.min(H, tsAt(yc)))))},${r2(y)}`;
+  }
   poly += `L-400,${r2(y1 + 2)}Z`;
   return `<clipPath id="${id}"><path d="${d}"/></clipPath><path d="${poly}" fill="${color}"${fo} clip-path="url(#${id})"/>`;
 }
@@ -338,7 +346,16 @@ export function shadeFor(d: string, psi: number, prof: Profile, color: string, w
 // `cut`: rides the surface and slides behind the face's edge, cut off by it as it goes (the far eye passing behind the
 // cheek), never fading through: true = the head's own outline, a part name = that part's placed edge (a face opening).
 // `with`: gone once that part has gone round out of sight (a pin beside the face).
-export interface PartRule { inset: number; min: number; hide: number; free?: boolean; out?: number; cut?: true | string; with?: string }
+/** How far out of the outline a part that stands proud has come at an angle: none while it is still on the front
+ *  (to about 64°, held inside the silhouette like the far cheek), all of it side-on. */
+const outAt = (a: number) => { const v = Math.max(0, Math.min(1, (Math.abs(Math.sin(a)) - 0.9) / 0.1)); return v * v * (3 - 2 * v); };
+export interface PartRule { inset: number; min: number; hide: number; free?: boolean; out?: number; cut?: true | string; with?: string;
+  /** Past the edge it goes on out beyond it (opaque; the caller's clip takes it), instead of waiting at the edge and fading. */
+  past?: boolean;
+  /** Cut by a part's edge: that much of the part's width in from it (inside a frame, at the frame's inner edge). */
+  cutIn?: number;
+  /** Cut by the head's own edge pushed that far out (a mouth in a beard: cut where the beard's front is, not the skin's). */
+  edgeOut?: number }
 
 /** A face's features turned `psi` round the head `prof` (a sphere): each one (an eye with its lid and shine, the nose,
  *  the mouth, a cheek: shapes that touch make one) keeps its own drawing and slides round as a whole, narrowing gently
@@ -346,7 +363,7 @@ export interface PartRule { inset: number; min: number; hide: number; free?: boo
  *  the full radius (the nose stands out of a profile), those further out a little inside it; one turned past the edge
  *  by more than `margin` is gone. `apart`: every shape on its own (glasses: each lens follows its eye). `only`: draw
  *  just the shapes carrying that mark (the rest only move them: what lies over a face turns with the face). */
-export function turnRigid(svg: string, psi: number, prof: Profile, o: { min?: number; margin?: number; inset?: number; apart?: boolean; only?: string; drop?: string; parts?: Record<string, PartRule> } = {}): string {
+export function turnRigid(svg: string, psi: number, prof: Profile, o: { min?: number; margin?: number; inset?: number; apart?: boolean; only?: string; drop?: string; parts?: Record<string, PartRule>; fwd?: (y: number) => number; layer?: 'front' | 'back'; follow?: string } = {}): string {
   if (!svg) return '';
   const min = o.min ?? 0.42, margin = o.margin ?? 0.3, inset = o.inset ?? 0.82, H = Math.PI / 2;
   const ps = Math.atan2(Math.sin(psi), Math.cos(psi));
@@ -396,18 +413,26 @@ export function turnRigid(svg: string, psi: number, prof: Profile, o: { min?: nu
   const nameOf = new Map<number, string>();
   items.forEach((_, i) => { if (partOf[i]) nameOf.set(find(i), partOf[i]!.replace(/\d+$/, '')); });
   const side = Math.sign(Math.sin(ps)) || 1;
+  // `follow`: every other part rides along with that part's way on past the edge (a face's features with its opening).
+  const past = new Map<string, number>();
+  const along = (r: number) => (o.follow && nameOf.get(r) !== o.follow ? past.get(o.follow) ?? 0 : 0);
   // Parts that are cut by another part's edge are placed after it.
   const order = [...box.entries()].sort((p, q) => (ruleOf.get(p[0])?.cut ? 1 : 0) - (ruleOf.get(q[0])?.cut ? 1 : 0));
   for (const [r, b] of order) {
     const cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2, R = prof.at(cy);
     const t = Math.asin(Math.max(-1, Math.min(1, cx / R))), a = t + ps;
     const rule = ruleOf.get(r);
+    // `layer`: the face in two passes round the head. 'back' draws (before the head) only what has gone round past the
+    // edge, where the head hides it but for what stands out of its outline (a nose's tip passing behind the cheek); 'front'
+    // draws the rest, opaque to the last (no part fades to a see-through ghost).
+    if (o.layer === 'back' && (rule?.cut || !rule)) { place.set(r, null); continue; }
     if (rule?.cut) {
       // On the surface: at the front exactly where it was drawn; turned, it reaches the edge and goes on past it, cut.
       const ea = edge.get(typeof rule.cut === 'string' ? rule.cut : '');
       // Inside a part that has gone round out of sight: gone with it.
       if ((typeof rule.cut === 'string' && !ea) || (rule.with && !edge.has(rule.with))) { place.set(r, null); continue; }
-      const E = ea ? (side > 0 ? ea[1] - 1.5 : ea[0] + 1.5) : side * R;
+      const ein = ea ? 1.5 + (rule.cutIn ?? 0) * (ea[1] - ea[0]) : 0;
+      const E = ea ? (side > 0 ? ea[1] - ein : ea[0] + ein) : side * (R + (rule.edgeOut ?? 0));
       const c = Math.cos(Math.max(-Math.PI, Math.min(Math.PI, a)));
       if (c < -0.6) { place.set(r, null); continue; }
       const sc = rule.min + (1 - rule.min) * Math.max(0, c), hw = ((b[2] - b[0]) / 2) * sc;
@@ -416,24 +441,45 @@ export function turnRigid(svg: string, psi: number, prof: Profile, o: { min?: nu
       const Ri = R * rule.inset, ai = Math.max(-H, Math.min(H, Math.asin(Math.max(-1, Math.min(1, cx / Ri))) + ps));
       const v = Math.max(0, Math.min(1, (side * a - 0.87) / (H - 0.87))), u = v * v * (3 - 2 * v);
       const Xs = Math.abs(a) <= H ? R * Math.sin(a) : Math.sign(a) * (R + R * (Math.abs(a) - H));
-      const X = Ri * Math.sin(ai) * (1 - u) + Xs * u;
-      if (side * (X - side * hw) >= side * E) { place.set(r, null); continue; }
+      const X = Ri * Math.sin(ai) * (1 - u) + Xs * u + along(r);
+      if (side * (X + (ea ? (o.fwd?.(cy) ?? 0) * Math.sin(ps) : 0) - side * hw) >= side * E) { place.set(r, null); continue; }
       const id = `cu${++tid}`, x0 = side > 0 ? E - 900 : E;
-      place.set(r, `\u0001<clipPath id="${id}"><rect x="${r2(x0)}" y="-900" width="900" height="1800"/></clipPath><g clip-path="url(#${id})">\u0002transform="translate(${r2(X)} ${r2(cy)}) scale(${r2(sc * 1000) / 1000} 1) translate(${r2(-cx)} ${r2(-cy)})"`);
+      const fw = (o.fwd?.(cy) ?? 0) * Math.sin(ps), Ec = E + (ea ? 0 : fw);
+      // Its last part to go narrows into the edge as it goes (foreshortened round the curve), never a sliver left
+      // standing at the edge: what still shows, under half of it, is pressed towards the edge in step.
+      const show = Math.max(0, Math.min(1, (side * (Ec - (X + fw)) + hw) / (2 * hw)));
+      // (the last sliver, pressed into the edge, is gone: a hair-thin tooth or eye white left on a profile's edge reads as a
+      // stray mark, not as the part)
+      // It narrows faster than it is cut (what shows is show × q of it), so it is already a hair when it goes: no pop.
+      if (show < 0.2) { place.set(r, null); continue; }
+      const q = show < 0.5 ? (show / 0.5) ** 2 : 1;
+      const squeeze = q < 1 ? `translate(${r2(Ec)} 0) scale(${r2(q * 1000) / 1000} 1) translate(${r2(-Ec)} 0) ` : '';
+      place.set(r, `\u0001<clipPath id="${id}"><rect x="${r2(x0 + (ea ? 0 : fw))}" y="-900" width="900" height="1800"/></clipPath><g clip-path="url(#${id})">\u0002transform="${squeeze}translate(${r2(X + fw)} ${r2(cy)}) scale(${r2(sc * 1000) / 1000} 1) translate(${r2(-cx)} ${r2(-cy)})"`);
       continue;
     }
     if (rule) {
       // Round its own sphere (radius R·inset), so it stays exactly where it was drawn while the head faces the viewer.
       const Ri = R * rule.inset, aa = Math.asin(Math.max(-1, Math.min(1, cx / Ri))) + ps;
       const c = Math.cos(Math.max(-Math.PI, Math.min(Math.PI, aa)));
-      if (c < rule.hide) { place.set(r, null); continue; }
+      if (o.layer && ((o.layer === 'back') !== (c < 0) || c < -0.97)) { place.set(r, null); continue; }
+      if (o.layer === 'back') {
+        // Round past the edge it goes on round its circle (back in from the outline), at its narrowest.
+        const sc = rule.min, fw = (o.fwd?.(cy) ?? 0) * Math.sin(ps);
+        place.set(r, `transform="translate(${r2(Ri * Math.sin(aa) + fw)} ${r2(cy)}) scale(${r2(sc * 1000) / 1000} 1) translate(${r2(-cx)} ${r2(-cy)})"`);
+        continue;
+      }
+      if (!o.layer && c < rule.hide) { place.set(r, null); continue; }
       const ac = Math.max(-H, Math.min(H, aa)), sc = rule.min + (1 - rule.min) * Math.max(0, c);
-      const hw = ((b[2] - b[0]) / 2) * sc, lim = rule.free ? Infinity : R * 0.97 - hw + (rule.out ?? 0) * Math.sin(ac) ** 4;
-      const X = Math.max(-Math.max(0, lim), Math.min(Math.max(0, lim), Ri * Math.sin(ac)));
-      const op = Math.min(1, (c - rule.hide) / 0.1);
-      const nm = nameOf.get(r);
-      if (nm) edge.set(nm, [X - hw, X + hw]);
-      place.set(r, `transform="translate(${r2(X)} ${r2(cy)}) scale(${r2(sc * 1000) / 1000} 1) translate(${r2(-cx)} ${r2(-cy)})"${op < 1 ? ` opacity="${r2(op)}"` : ''}`);
+      const hw = ((b[2] - b[0]) / 2) * sc, lim = rule.free ? Infinity : R * 0.97 - hw + (rule.out ?? 0) * outAt(ac);
+      let X = Math.max(-Math.max(0, lim), Math.min(Math.max(0, lim), Ri * Math.sin(ac)));
+      const on = rule.past && Math.abs(aa) > H ? Math.sign(aa) * R * (Math.abs(aa) - H) * 3 : 0;
+      X += on + along(r);
+      const pn = nameOf.get(r);
+      if (pn && on) past.set(pn, on);
+      const op = o.layer || rule.past ? 1 : Math.min(1, (c - rule.hide) / 0.1);
+      const nm = nameOf.get(r), fw = (o.fwd?.(cy) ?? 0) * Math.sin(ps);
+      if (nm) edge.set(nm, [X + fw - hw, X + fw + hw]);
+      place.set(r, `transform="translate(${r2(X + fw)} ${r2(cy)}) scale(${r2(sc * 1000) / 1000} 1) translate(${r2(-cx)} ${r2(-cy)})"${op < 1 ? ` opacity="${r2(op)}"` : ''}`);
       continue;
     }
     if (a > H + margin || a < -H - margin) { place.set(r, null); continue; }
