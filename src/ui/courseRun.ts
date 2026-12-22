@@ -1662,7 +1662,16 @@ export const stopLessonAudio = () => audioEl?.pause();
 
 export function unitTitle(u: Unit, k: number): string {
   // An-Nawawi's Forty: units h1… carry the first hadith's number (one or two hadiths a unit)
-  if (/^h\d+$/.test(u.id) && u.p) return ct('c.hadithNo', { n: (u.ids?.length ?? 1) > 1 ? `${u.p}–${u.p + (u.ids?.length ?? 1) - 1}` : u.p });
+  if (/^h\d+$/.test(u.id) && u.p) {
+    // Titled by the hadith itself (Marwan 22 Dec: never "Hadith 1"): in Arabic its own words, verbatim (the encyclopedia's
+    // title, or a whole clause of it, or the method's key phrase); in other languages the method's short name, else the
+    // encyclopedia's translated title when it reads as a title. Never cut mid-clause, no ellipsis.
+    const one = (u.ids?.length ?? 1) === 1, ar = lang() === 'ar';
+    if (one && hasMethod(u.p)) { const x = methodOf(u.p, lang()); if (x && x.lang === lang()) return ar ? x.m.key ?? clauseTitle(u.ti?.[0]) ?? x.m.name : x.m.name; }
+    const ts = (u.ti ?? []).map(clauseTitle);
+    if (ts.length && ts.every(Boolean) && ts.join(' · ').length <= 64) return ts.join(' · ');
+    return ct('c.hadithNo', { n: one ? u.p : `${u.p}–${u.p + (u.ids?.length ?? 1) - 1}` });
+  }
   if (u.t) return u.p ? `${u.t} · ${ct('c.part', { n: u.p })}` : u.t;
   // Understand the Quran: the unit's surahs by name (a part of a long surah with its ayat), as Hadith units carry theirs
   if (u.r?.length && surahMetaNow) {
@@ -1670,6 +1679,19 @@ export function unitTitle(u: Unit, k: number): string {
     if (names.every(Boolean)) return names.join(' · ');
   }
   return ct('c.unit', { n: k + 1 });
+}
+/** A hadith's title as a unit title: whole when short, else its first whole clause (cut only at the text's own
+ *  punctuation); null when neither reads as a title. */
+function clauseTitle(t?: string): string | null {
+  if (!t) return null;
+  if (t.length <= 48) return t;
+  const c = t.split(/[،,:؛;؟?.]/)[0].trim();
+  return c.length >= 10 && c.length <= 48 ? c : null;
+}
+/** The small line over a unit's title: An-Nawawi's Forty by section and number ("Section 1 · 1 of 42"). */
+export function unitKicker(u: Unit, lv: number, k: number, total: number): string {
+  if (/^h\d+$/.test(u.id) && u.p) { const n = u.ids?.length ?? 1; return ct('c.sectionOf', { s: lv + 1, n: n > 1 ? `${u.p}–${u.p + n - 1}` : u.p, t: total }); }
+  return `${ct('c.level', { n: lv + 1 })} · ${ct('c.unit', { n: k + 1 })}`;
 }
 /** Surah names for unit titles, held once loaded (unitTitle is synchronous; until then it says "Unit n"). */
 let surahMetaNow: SurahMeta[] | null = null;

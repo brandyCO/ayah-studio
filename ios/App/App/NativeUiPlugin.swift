@@ -530,6 +530,15 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
                     g.animations = [t, o]
                     rl.add(g, forKey: "anim")
                 }
+            } else if a == "xf", let k = n.k {
+                // "xf": fades in over what was there when this key first shows (a pinned card changing unit), .42 s.
+                if !NativeUiPlugin.pops.contains(k) {
+                    if NativeUiPlugin.pops.count > 64 { NativeUiPlugin.pops.removeAll() }
+                    NativeUiPlugin.pops.insert(k)
+                    let o = CABasicAnimation(keyPath: "opacity"); o.fromValue = 0; o.toValue = 1; o.duration = 0.42
+                    o.timingFunction = CAMediaTimingFunction(controlPoints: 0, 0, 0.2, 1)
+                    rl.add(o, forKey: "anim")
+                }
             } else if a == "up" || a == "shake", let k = n.k {
                 // "up": a panel sliding up from the bottom with a quick spring (Duolingo's answer panel); "shake": a wrong choice shaken sideways.
                 if !NativeUiPlugin.pops.contains(k) {

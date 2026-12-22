@@ -7,7 +7,7 @@ import { COINS, ROUNDS, UNIT_ROUNDS, QURAN_COURSES, addRound, courseMap, current
 import { isLived, numbersOf } from '../data/hadithCards';
 import { claimGoal } from '../data/journey';
 import { ct, type CourseKey } from '../i18n/course';
-import { unitTitle } from './courseRun';
+import { unitKicker, unitTitle } from './courseRun';
 import { haptic, toast } from './dom';
 
 export const SWAY = [0, 46, 70, 46, 0, -46, -70, -46];
@@ -110,7 +110,7 @@ export function pathModel(c: CourseId, map: CourseMap, earlier: number): PathMod
     steps.push({ k: 'review', state: rState, rounds: 0, lead: isCur && rState === 'current', ...at(i++), label: rState === 'done' ? ct('c.legend') : ct('c.review'),
       cap: legend ? ct('c.legend') : ct('c.review'), glyph: legend ? G.crown : G.trophy, legend,
       act: rState === 'locked' ? { t: 'locked' } : rState === 'done' ? { t: 'legend', u } : { t: 'go', u, n: UNIT_ROUNDS } });
-    return { k: 'unit', u, lv, title, kicker: `${ct('c.level', { n: lv + 1 })} · ${ct('c.unit', { n: k + 1 })}`,
+    return { k: 'unit', u, lv, title, kicker: unitKicker(u, lv, k, total),
       sub: `${unitGoal(c, u)} · ${ct('c.lesson', { a: Math.min(done, UNIT_ROUNDS), b: UNIT_ROUNDS })}`, pct: Math.min(1, done / (UNIT_ROUNDS + 1)), hue: HUES[hue++ % HUES.length], steps,
       mastered: done > UNIT_ROUNDS, legend, due: locked ? 0 : dueOf(c, u.id).length, flat, scene: (u as Unit & { sc?: string }).sc, lived: c === 'arbain' && numbersOf(u).some(isLived) };
   };
@@ -124,6 +124,8 @@ export function pathModel(c: CourseId, map: CourseMap, earlier: number): PathMod
   };
   const items: Item[] = [];
   let flat = 0;
+  // hadiths in the course (An-Nawawi's Forty: the last unit's first number + its count)
+  const lastU = map.levels.at(-1)?.units.at(-1), total = lastU?.p ? lastU.p + (lastU.ids?.length ?? 1) - 1 : 0;
   const from = Math.max(0, pos.flat - earlier), to = pos.flat + 3;
   if (from > 0) items.push({ k: 'earlier' });
   map.levels.forEach((level, lv) => {

@@ -31,6 +31,8 @@ export interface Unit {
   t?: string;
   p?: number;
   ids?: number[];
+  /** each hadith's title in this language (the encyclopedia's; An-Nawawi's Forty) */
+  ti?: string[];
   r?: [number, number, number][];
   l?: string[];
   w?: [string, number, number, number, number][];

@@ -35,8 +35,10 @@ export interface Method {
   fits: [string, string];
   /** the Boss's real-life situation (opts[0] fits) */
   boss: Ask;
-  /** a short name for the hadith on Which hadith fits? (the topic, not its words) */
+  /** a short name for the hadith on Which hadith fits? (the topic, not its words); also its unit's title outside Arabic */
   name: string;
+  /** Arabic only: the unit's title when the encyclopedia's is too long, a phrase found verbatim in the hadith */
+  key?: string;
 }
 
 const M: Record<string, Record<number, Method>> = {
@@ -167,6 +169,7 @@ const M: Record<string, Record<number, Method>> = {
       fits: ['تصلي بسرعة وتظن أن أحدًا لن يلاحظ.', 'يسألك صديق: بماذا يؤمن المسلمون؟'],
       boss: { q: 'ليلى وحدها، وتُغريها فكرة الغش في اختبار على الإنترنت. أي جزء من الحديث يعينها أكثر؟', opts: ['الإحسان: إن لم تكن تراه فإنه يراك', 'أركان الإسلام', 'علامات الساعة'], ex: 'الإحسان أن تعبد الله كأنك تراه، فإن لم تكن تراه فإنه يراك.' },
       name: 'الإسلام والإيمان والإحسان',
+      key: 'أن تعبد الله كأنك تراه',
     },
     3: {
       place: { s: 'شبّه النبي ﷺ الإسلام ببناء محكم قائم على خمسة أركان. والشهادتان ركن واحد، لأن إحداهما لا تنفك عن الأخرى.', by: 'الموسوعة الحديثية، شرح هذا الحديث' },

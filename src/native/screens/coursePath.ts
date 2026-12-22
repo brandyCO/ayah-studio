@@ -105,7 +105,7 @@ export async function topPill(tp: Taps, key: string, glyph: string, label: strin
 export function mount(root: HTMLElement): () => void {
   root.append(tabBar('learn')); // the app's frame (the phone draws its own bar from it)
   const c = currentCourse();
-  let units: Extract<Item, { k: 'unit' }>[] = [], pinId: string | null = null, sy = 0, divs: [string, number][] = [];
+  let units: Extract<Item, { k: 'unit' }>[] = [], pinId: string | null = null, pinFrom: string | null = null, pinT = 0, sy = 0, divs: [string, number][] = [];
   // The live moment after a lesson (path idea 8): a step passed since the path was last seen, the pictures it reached,
   // played once; the user's character waves at today's step each time the path opens.
   let live: Live | null = null, waveDue = true;
@@ -175,7 +175,12 @@ export function mount(root: HTMLElement): () => void {
       pinId = (lead ?? units[0])?.u.id ?? null;
     }
     const pinIt = units.find((u) => u.u.id === pinId);
-    const topAll = pinIt ? colN({}, top, await unitCard(pinIt, tp, c, friends.filter((f) => f.u === pinIt.flat))) : top;
+    // Changing unit, the card crossfades: the one before stays under while the new one fades in over it (its colour) and
+    // its title drops into place (the motion table's entrance, .42 s); the old one leaves the tree once that is over.
+    const fromIt = pinFrom && pinFrom !== pinId ? units.find((u) => u.u.id === pinFrom) : undefined;
+    const pinN = pinIt ? await unitCard(pinIt, tp, c, friends.filter((f) => f.u === pinIt.flat), !!fromIt) : null;
+    const fromN = fromIt ? await unitCard(fromIt, tp, c, friends.filter((f) => f.u === fromIt.flat)) : null;
+    const topAll = pinN ? colN({}, top, fromN ? colN({ k: 'pinwrap' }, { ...fromN, abs: [0, 0, 0, 0], k: `pinold-${fromIt!.u.id}` }, pinN) : pinN) : top;
     const body = colN({ p: [6, 16, 160, 16], gap: cssSize('lp-list', LW).gap || 28 }, ...kids);
     divs = idsAt(body, 'div:');
     // The dock: a question (jump here / open early), or Continue to the step to do now.
@@ -246,7 +251,10 @@ export function mount(root: HTMLElement): () => void {
     if (!units.length) return;
     let id = units[0].u.id;
     for (const [u, y] of divs) if (y - sy <= 12) id = u;
-    if (id !== pinId) { pinId = id; haptic(4); scr.paint(); }
+    if (id !== pinId) {
+      pinFrom = pinId; pinId = id; haptic(4); scr.paint();
+      clearTimeout(pinT); pinT = window.setTimeout(() => { if (pinFrom) { pinFrom = null; scr.paint(); } }, 520);
+    }
   };
   let off: { remove: () => void } | null = null, dead = false, soonT = 0;
   cpSoon = () => { if (!soonT && !dead) soonT = window.setTimeout(() => { soonT = 0; if (!dead) scr.paint(); }, 400); };
@@ -421,7 +429,7 @@ async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap
 }
 
 /** The unit card pinned under the top bar (Duolingo's): kicker, title, progress and the Guidebook, in the unit's colour. */
-export async function unitCard(it: Extract<Item, { k: 'unit' }>, tp: Taps, c: CourseId, fs: CourseFriend[] = []): Promise<N> {
+export async function unitCard(it: Extract<Item, { k: 'unit' }>, tp: Taps, c: CourseId, fs: CourseFriend[] = [], xf = false): Promise<N> {
   const U = unitOf(it.hue), B = [...U, 'lp-banner cp-banner'], BT = [...B, 'lp-banner-t'];
   const bb = cssBox('lp-banner cp-banner', U);
   const kT = cssText('lp-kicker', BT), hT = cssText('h2:', BT), barB = cssBox('lp-banner-bar', BT);
@@ -429,12 +437,12 @@ export async function unitCard(it: Extract<Item, { k: 'unit' }>, tp: Taps, c: Co
   const bookK = await svgArt(`book2:${gT.c}`, G.book, 26, 26, gT.c ?? WHITE);
   const [motK, crownK] = await Promise.all([motifArt(it.u.id), it.mastered ? svgArt('cpcrown:w', G.crown, 16, 16, '#ffffe27a') : Promise.resolve('')]);
   // the unit's own colour and motif (faint, behind its words); a gold frame once played Legendary, a crown once mastered
-  return colN({ p: [0, 16, 8, 16] }, row({ ...bb, ...(it.legend ? { bd: [3, GOLD_HI] as [number, string] } : {}), minH: 76, gap: 10, al: 'c', clip: true, k: 'pin', anim: 'pop' },
+  return colN({ p: [0, 16, 8, 16], k: `pin-${it.u.id}`, ...(xf ? { anim: 'xf' as const } : {}) }, row({ ...bb, ...(it.legend ? { bd: [3, GOLD_HI] as [number, string] } : {}), minH: 76, gap: 10, al: 'c', clip: true, k: 'pin' },
     colN({ abs: [-12, 58, null, null], w: 104, h: 96, op: 0.16 }, img(motK, 104, 96)),
     colN({ grow: 1, gap: 3 },
       row({ gap: 6, al: 'c' }, crownK ? img(crownK, 16) : null, tx(it.kicker, kT.z!, alpha(kT.c ?? WHITE, 0.88), { wt: kT.wt, ls: kT.ls }), await facesN(fs, WHITE, 22)),
       // two lines at a fixed height (the phone's text size taken in), so the card never changes size between units
-      colN({ h: Math.round(44 * textScale()), jc: 'c' }, tx(it.title, Math.min(hT.z ?? 20, 18), hT.c ?? WHITE, { wt: hT.wt, ln: 2, lh: 22 })),
+      colN({ h: Math.round(44 * textScale()), jc: 'c', k: `pint-${it.u.id}`, ...(xf && !matchMedia('(prefers-reduced-motion: reduce)').matches ? { anim: 'drop' as const } : {}) }, tx(it.title, Math.min(hT.z ?? 20, 18), hT.c ?? WHITE, { wt: hT.wt, ln: 2, lh: 22 })),
       colN({ p: [4, 0, 0, 0] }, row({ h: 6, r: 3, bg: barB.bg, clip: true }, it.pct > 0 ? colN({ h: 6, r: 3, bg: WHITE, pw: Math.max(0.04, it.pct) }) : null))),
     // a chunky button in the unit's colour with a darker lip that sinks when pressed (Duolingo's guidebook)
     colN({ w: 54, h: 50, r: 14, jc: 'c', al: 'c', bg: bb.bg, bd: [2, bb.edge?.[1] ?? alpha(WHITE, 0.35)], edge: [4, bb.edge?.[1] ?? alpha(WHITE, 0.35)], tap: tp.on(() => { haptic(); location.hash = `#/learn/c/${c}/${it.u.id}/guide`; }), label: ct('c.guidebook') },

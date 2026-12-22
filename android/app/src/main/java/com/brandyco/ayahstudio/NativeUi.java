@@ -434,7 +434,7 @@ public final class NativeUi {
         private void textsOf(N n, Box b, boolean dir, boolean[] an) { textsOf(n, b, d, dir, an); }
         static void textsOf(N n, Box b, float d, boolean dir, boolean[] an) {
             if (n.rtl != null) dir = n.rtl;
-            if (n.anim != null && !n.anim.equals("fill") && !n.anim.equals("pop") && !n.anim.equals("tryon") && !n.anim.equals("drop") && !n.anim.equals("up") && !n.anim.equals("shake") && !n.anim.equals("fling") && !n.anim.equals("sheen")) an[0] = true;
+            if (n.anim != null && !n.anim.equals("fill") && !n.anim.equals("pop") && !n.anim.equals("tryon") && !n.anim.equals("drop") && !n.anim.equals("xf") && !n.anim.equals("up") && !n.anim.equals("shake") && !n.anim.equals("fling") && !n.anim.equals("sheen")) an[0] = true;
             if (n.living != null) an[0] = true;
             if (n.t == 'x') { n.text = textLayout(n, b.w, d, dir); n.textRtl = dir; return; }
             if (b.kids == null) return;
@@ -527,6 +527,14 @@ public final class NativeUi {
                     if (p0 == null) { p0 = t; if (POPS.size() > 64) POPS.clear(); POPS.put(n.k, p0); }
                     float pp = (t - p0) / 0.26f;
                     if (pp < 1) { float q = 1 - pp, e = 1 - q * q * q; c.translate(0, -12 * (1 - e)); a *= e; postInvalidateOnAnimation(); }
+                }
+                else if (n.anim.equals("xf") && n.k != null) {
+                    // "xf": fades in over what was there when this key first shows (a pinned card changing unit: the old card
+                    // stays under it, so its colour crossfades), .42 s, decelerating.
+                    Float p0 = POPS.get(n.k);
+                    if (p0 == null) { p0 = t; if (POPS.size() > 64) POPS.clear(); POPS.put(n.k, p0); }
+                    float pp = (t - p0) / 0.42f;
+                    if (pp < 1) { float q = 1 - pp; a *= 1 - q * q; postInvalidateOnAnimation(); }
                 }
                 else if ((n.anim.equals("up") || n.anim.equals("shake")) && n.k != null) {
                     // "up": a panel sliding up from the bottom with a quick spring (Duolingo's answer panel), .3 s.
