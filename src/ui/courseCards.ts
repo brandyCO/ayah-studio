@@ -476,6 +476,24 @@ export function hearCard(it: { kind: string; items: unknown[] }, i: number, li: 
   return { k: 'choice', key: `hear:${x.id}:${li}`, item: i, ln: li, fmt: 'hear', prompt: ct('c.qListen'), auto: say,
     body: [box('cc-listen', play(say))], opts: opts.map((label) => ({ label, ar: true })), right: opts.indexOf(ls[li]) };
 }
+/** Radio (plan item 16, Duolingo's Radio): the whole hadith in Voice A with no text, then one line shown: what came right
+ *  after it? The other choices are its own lines. Only where every line has its voice. */
+export function radioCard(it: { kind: string; items: unknown[] }, i: number, seed: number): Card | null {
+  const x = it.kind === 'hadith' ? (it.items as Hadith[])[i] : null;
+  if (!x || !x.say) return null;
+  const all = hadithLines(x).map((l) => l.join(' '));
+  // the longest run of lines that have their voice, in order (a line without one would break "right after")
+  let best: [number, number] = [0, 0];
+  for (let a = 0; a < all.length; a++) { if (!sayL(x, a)) continue; let b = a; while (b + 1 < all.length && sayL(x, b + 1)) b++; if (b - a > best[1] - best[0]) best = [a, b]; a = b; }
+  const ls = all.slice(best[0], best[1] + 1);
+  if (ls.length < 4) return null;
+  const rnd = seeded(seed), at = Math.floor(rnd() * (ls.length - 1)), right = ls[at + 1];
+  const wrong = shuffle(ls.filter((t, k) => k !== at && k !== at + 1 && bareW(t) !== bareW(right)), rnd).slice(0, 2);
+  if (wrong.length < 2) return null;
+  const opts = shuffle([right, ...wrong], rnd), say = () => void sayText(String(x.id), ls.join(' '), slowing());
+  return { k: 'choice', key: `radio:${x.id}:${best[0] + at}`, item: i, ln: best[0] + at + 1, fmt: 'radio', prompt: ct('c.qRadio'), auto: say,
+    body: [{ t: 'kicker', s: ct('c.radioK') }, box('cc-listen', play(say)), box('cc-quote', ar(ls[at], 'mid'))], opts: opts.map((label) => ({ label, ar: true })), right: opts.indexOf(right) };
+}
 /** Gap by ear (spec 16): the line with one word left out, the whole line said; which word was it? */
 export function gapEarCard(it: { kind: string; items: unknown[] }, i: number, li: number, seed: number): Card | null {
   const x = it.kind === 'hadith' ? (it.items as Hadith[])[i] : null;

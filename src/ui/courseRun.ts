@@ -22,7 +22,7 @@ import { uiRef, surahName } from '../i18n';
 import '../i18n/late'; // the English strings outside the first page
 import { ct, type CourseKey } from '../i18n/course';
 import { celebrate, type MomentStat } from './celebrate';
-import { chatAnswered, chatOutCard, picCard, scenarioCard, mythCard, storyTimeCard, stepsCards, pageMapCard, flipsCard, gapEarCard, hearCard, missingCard, totCard, sortCard, firstPlay, reflectCard, useCard, memoryCard, wholeCard, legendCards, hadithLines, taughtText, type MemoryKind, slowing, ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, typedOk, TRACE_OK, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, whyOf } from './courseCards';
+import { chatAnswered, chatOutCard, picCard, scenarioCard, mythCard, storyTimeCard, radioCard, stepsCards, pageMapCard, flipsCard, gapEarCard, hearCard, missingCard, totCard, sortCard, firstPlay, reflectCard, useCard, memoryCard, wholeCard, legendCards, hadithLines, taughtText, type MemoryKind, slowing, ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, typedOk, TRACE_OK, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, whyOf } from './courseCards';
 import { courseOpts, markPerfect, keepResume, listenOff, resumeOf, setCourseOpts, type CourseOpts } from '../data/courseOpts';
 import { cameBack, dueOf, dueUnits, noteMet, questToday, remindUse, remindUsual, setQuest } from '../data/courseSpaced';
 import { haptic, toast } from './dom';
@@ -375,6 +375,7 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
     () => (step % 2 ? sortCard(it, A, seed + 71) : null) ?? totCard(it, A, seed + 73) ?? sortCard(it, A, seed + 71),
     () => scenarioCard(it, A, no + A, rot, castFor(u), seed + 79),
     () => gapEarCard(it, A, ln, seed + 83),
+    () => radioCard(it, A, seed + 89 + rot),
     () => memoryCard(it.items[A], A, 'pieces', rot, 0, rnd),
     () => picCard(it.items[A], `hadith:${it.items[A].id}`, A, rnd),
     () => flipsCard(it, A),
