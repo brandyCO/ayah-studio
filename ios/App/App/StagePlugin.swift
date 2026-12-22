@@ -357,6 +357,8 @@ final class StageBendy {
     private func want(_ now: Double) {
         if let c = cur {
             let i = Int((now - curAt) / 1000 * 60)
+            // A move that ends off screen (a leap that drops back down) is held at its last frame while it fades out.
+            if i >= c.n && leaving { w.frame(c, c.n - 1); return }
             if i >= c.n { cur = nil } else { w.frame(c, i); return }
         }
         w = StageWant()

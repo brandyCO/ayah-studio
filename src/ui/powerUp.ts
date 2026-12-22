@@ -100,6 +100,13 @@ export function heat(t: number, level: number) {
   return k * (0.92 + 0.12 * Math.sin(t / 170) + 0.06 * Math.sin(t / 53));
 }
 
+/** Gets the fire day for `days` ready ahead on the phone (its spin's turned pictures, kept on the device), so it starts
+ *  at once when it comes. */
+export function warmPowerUp(days: number): Promise<void> {
+  if (reduced() || !momentsNative() || !stageOn() || !myFigureCode()) return Promise.resolve();
+  return import('../native/moments/powerScene').then(({ warmPowerMoment }) => warmPowerMoment(powerLevel(days))).catch(() => {});
+}
+
 export function powerUp(days: number, o: PowerUpOpts = {}): Promise<void> | null {
   const still = reduced();
   // The phone plays it as its own scene built from these numbers (native/moments/powerScene.ts); no web moment there.

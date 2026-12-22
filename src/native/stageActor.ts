@@ -83,12 +83,128 @@ function keptVersion(g: string, v: number) { try { localStorage.setItem(`moveV:$
 // ---------- what Android already has: pictures and feelings are kept per character and pixel size (`scope`), so the
 // next screen's character (onboarding builds a new one for each screen) reuses them without drawing them again.
 const done = new Map<string, Promise<unknown>>();
+/** Each big move's turns, by its scope and key, for a warmed move asked to play while its turns are still drawing. */
+const moveTurns = new Map<string, [number, string][]>();
 function once<T>(key: string, f: () => Promise<T>): Promise<T> {
   let p = done.get(key) as Promise<T> | undefined;
   if (!p) { p = f(); done.set(key, p); p.catch(() => done.delete(key)); }
   return p;
 }
 function send(scope: string, list: { key: string; part: unknown }[]) { if (list.length) call('parts', { scope, list }); }
+
+// ---------- a spin's turned pictures: drawn one at a time, each in its own task (one is 150–400 ms of drawing at 6×
+// CPU, and the 32 a spin needs, drawn together, froze the page for 1–8 s: emulator run 2, 2026-12-22), at a size
+// rounded to a quarter pixel so the same pictures serve any place of about that size, and kept on the device for this
+// app build (Cache Storage), so a spin is drawn once and not at every launch.
+const KEPT = `stage-turns-${String(__BUILD__)}`;
+let keptP: Promise<Cache | null> | null = null;
+function kept(): Promise<Cache | null> {
+  if (keptP) return keptP;
+  try {
+    if (import.meta.env.DEV || typeof caches === 'undefined') return (keptP = Promise.resolve(null));
+    keptP = caches.keys().then(async (ks) => {
+      await Promise.all(ks.filter((k) => k.startsWith('stage-turns-') && k !== KEPT).map((k) => caches.delete(k)));
+      return caches.open(KEPT);
+    }).catch(() => null);
+  } catch { keptP = Promise.resolve(null); }
+  return keptP;
+}
+// Pictures a moment about to play waits for go first, each in the next task; pictures drawn ahead (warmTurns) only in
+// quiet moments (no touch for 1.5 s, nothing animating in front of the person), so drawing them never gets in a tap's way.
+const turnJobs: (() => Promise<void>)[] = [], laterJobs: (() => Promise<void>)[] = [];
+let turning = false, quietFor: (() => Promise<void>) | null = null;
+function nextTurn() {
+  if (turning) return;
+  const now = turnJobs.shift();
+  if (now) {
+    // (a picture waiting for a quiet moment goes back in line behind it)
+    if (quietFor) { laterJobs.unshift(quietFor); quietFor = null; }
+    turning = true;
+    setTimeout(() => { void now().finally(() => { turning = false; nextTurn(); }); }, 0);
+    return;
+  }
+  if (quietFor || !laterJobs.length) return;
+  const job = laterJobs.shift()!;
+  quietFor = job;
+  void import('../quiet').then(({ whenQuiet }) => whenQuiet(() => {
+    if (quietFor !== job) return;
+    quietFor = null; turning = true;
+    void job().finally(() => { turning = false; nextTurn(); });
+  }, 0, 20_000));
+}
+/** The size (pixels per box unit) a turned picture is drawn at for a character drawn at `px`: a fifth smaller each way
+ *  (seen only on the move, a frame or two each), on a quarter-pixel grid. */
+export const turnPx = (px: number) => Math.max(0.5, Math.round(px * 0.8 * 4) / 4);
+/** Pictures being drawn or waiting, by their keep address: asked twice, drawn once; asked for now while waiting to be
+ *  drawn ahead, moved to the front. */
+const turnWait = new Map<string, { p: Promise<BuildRes>; job: (() => Promise<void>) | null; later: boolean }>();
+function buildTurn(r: Req, later = false): Promise<BuildRes> {
+  const url = `https://stage.turns/${[r.code, r.pose || '-', r.face || '-', r.want, r.px, r.turn ?? 0].map((x) => encodeURIComponent(String(x))).join('/')}`;
+  const w = turnWait.get(url);
+  if (w) { if (!later) promoteTurn(r); return w.p; }
+  const e = { p: null as unknown as Promise<BuildRes>, job: null as (() => Promise<void>) | null, later };
+  const p = kept().then(async (c) => {
+    const hit = c ? await c.match(url).then((x) => (x ? x.json() as Promise<BuildRes> : undefined)).catch(() => undefined) : undefined;
+    if (hit?.pieces) return hit;
+    return new Promise<BuildRes>((res, rej) => {
+      const job = () => build(r).then((b) => {
+        res(b);
+        if (c && b.pieces && !b.err) void c.put(url, new Response(JSON.stringify(b), { headers: { 'content-type': 'application/json' } })).catch(() => {});
+      }, rej);
+      e.job = job;
+      (e.later ? laterJobs : turnJobs).push(job);
+      nextTurn();
+    });
+  }).finally(() => turnWait.delete(url));
+  e.p = p;
+  turnWait.set(url, e);
+  return p;
+}
+/** A picture still waiting to be drawn ahead, needed now (a moment is about to play): moved to the front. Starts nothing. */
+function promoteTurn(r: Req) {
+  const url = `https://stage.turns/${[r.code, r.pose || '-', r.face || '-', r.want, r.px, r.turn ?? 0].map((x) => encodeURIComponent(String(x))).join('/')}`;
+  const w = turnWait.get(url);
+  if (!w || !w.later) return;
+  w.later = false;
+  const i = w.job ? laterJobs.indexOf(w.job) : -1;
+  if (i >= 0) { laterJobs.splice(i, 1); turnJobs.push(w.job!); nextTurn(); }
+}
+/** The turns a move shows: each angle (turnIndex, 0 = facing you, not needed) with the face it wears there. */
+function turnsOf(t: NTrack): [number, string][] {
+  const turns = new Map<string, [number, string]>();
+  for (let i = 0; i < t.n; i++) {
+    const y = turnIndex(t.data[i * TRACK_F + 31]), fc = t.faces[t.data[i * TRACK_F + 26]] ?? '';
+    if (y) turns.set(`${y}|${fc}`, [y, fc]);
+  }
+  return [...turns.values()];
+}
+const turnPoseOf = (info: BendyInfo): Pose => (info.hold === 'two' ? '' : info.hold === 'one' ? 'one' : 'wave');
+const turnReq = (code: string, pose: Pose, face: string, want: 'b' | 'h', px: number, i: number): Req =>
+  ({ t: 'pieces', code, pose, face, want, px, turn: (i * 360) / TURN_N });
+
+/** Draws a big move's turned pictures ahead, into the device's keep only (nothing is sent to the phone, no character is
+ *  made), for the user's own character in a place `width` CSS px wide: the fire day's spin, prepared in quiet moments
+ *  the day before it plays (the first spin after an app update would otherwise wait for them). */
+export function warmTurns(g: string, k: number, width: number, cls = ''): Promise<void> {
+  const code = myFigureCode(), f = parse(code);
+  if (!f || !code || !MOVE_MS[g] || reduced()) return Promise.resolve();
+  const info = bendyData(f) as BendyInfo, who: Persona = persona(), rest = restFace(), bold = BOLD.test(cls);
+  const px = turnPx(Math.round((width / 200) * dpr() * 100) / 100), pose = turnPoseOf(info);
+  // Every version's turns (which one plays is chosen when it plays), the moves worked out one per task.
+  const gap = () => new Promise<void>((r) => setTimeout(r, 0));
+  return (async () => {
+    const bodies = new Set<number>(), heads = new Set<string>();
+    for (let v = 0; v < 3; v++) {
+      await gap();
+      const t = trackOf(info, bold, who, { e: ENERGY[who], g, ms: MOVE_MS[g], k, v, p: SCRIPTS[SIGNATURE[who]]?.pose ?? '' });
+      for (const [i, face] of turnsOf(t)) { bodies.add(i); heads.add(`${i}|${face || rest}`); }
+    }
+    await Promise.all([
+      ...[...bodies].map((i) => buildTurn(turnReq(code, pose, '', 'b', px, i), true)),
+      ...[...heads].map((x) => { const [i, face] = x.split('|'); return buildTurn(turnReq(code, '', face, 'h', px, Number(i)), true); }),
+    ]);
+  })().catch(() => {});
+}
 
 // ---------- the actor
 /** The Actor of actor.ts, drawn natively, with its place on the page to follow. */
@@ -121,14 +237,14 @@ export interface StageActor extends Actor {
   place(r: Rect, ms?: number, win?: boolean, pop?: boolean): void;
   /** A big whole-body move (stageMoves.ts): leaps up from `rise` box units below its place, turns round in the air,
    *  lands and cheers (10: higher, a tucked somersault, a turn on the way down). Resolved once it starts playing. */
-  leap(n: 5 | 10, rise?: number): Promise<void>;
+  leap(n: 5 | 10, rise?: number, apex?: number): Promise<void>;
   /** Gets a leap ready ahead (its numbers and its turned pictures), so it starts the moment it is asked for. */
-  warmLeap(n: 5 | 10, rise?: number): Promise<void>;
+  warmLeap(n: 5 | 10, rise?: number, apex?: number, now?: boolean): Promise<void>;
   /** A big whole-body move by name (stageMoves.ts MOVES: 'leap5', 'leap10', 'power'), `k` its own setting; resolves
-   *  once it is playing. */
-  move(g: string, k?: number): Promise<void>;
+   *  once it is playing; `a` how high it rises (box units), when the screen limits it. */
+  move(g: string, k?: number, a?: number): Promise<void>;
   /** Gets a move ready ahead (its numbers and pictures). */
-  warmMove(g: string, k?: number): Promise<void>;
+  warmMove(g: string, k?: number, a?: number, now?: boolean): Promise<void>;
   /** Resolved once its first pictures are with the phone. */
   readonly ready: Promise<void>;
   readonly native: true;
@@ -166,15 +282,18 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
   const faceReady = (xp: string) => (xp ? want('', xp, 'heo') : Promise.resolve());
   /** The pictures a turn needs (a spin): the body without the arms that act and the head with this face, at turn `i` of
    *  TURN_N (keys `b|pose|y{i}`, `h|face|y{i}`). */
-  const turnPose: Pose = info.hold === 'two' ? '' : info.hold === 'one' ? 'one' : 'wave';
+  const turnPose = turnPoseOf(info);
   // The turned pictures are only seen on the move (a spin passes each angle in a frame or two), so they are drawn a
-  // little softer: a fifth fewer pixels each way, a third less memory for the 30 of them.
-  const tpx = () => Math.round(px * 80) / 100;
-  const turnReady = (i: number, face: string) => Promise.all([
-    once(`${scope}|${turnPose}|y${i}`, () => build({ t: 'pieces', code, pose: turnPose, face: '', want: 'b', px: tpx(), turn: (i * 360) / TURN_N })
-      .then((r) => send(scope, [{ key: `b|${turnPose}|y${i}`, part: r.pieces?.b?.p ?? null }]))),
-    once(`${scope}|${rest}|${face}|y${i}`, () => build({ t: 'pieces', code, pose: '', face: face || rest, want: 'h', px: tpx(), turn: (i * 360) / TURN_N })
-      .then((r) => send(scope, [{ key: `h|${face}|y${i}`, part: r.pieces?.h?.p ?? null }]))),
+  // little softer (turnPx: a fifth fewer pixels each way, a third less memory for the 30 of them), one at a time and
+  // kept on the device (buildTurn).
+  // (`later`: got ready ahead, drawn only in quiet moments; asked again for a moment about to play, moved to the front)
+  const turnPart = (memo: string, key: string, r: Req, later: boolean) => {
+    if (!later) promoteTurn(r);
+    return once(memo, () => buildTurn(r, later).then((b) => send(scope, [{ key, part: b.pieces?.[r.want as 'b' | 'h']?.p ?? null }])));
+  };
+  const turnReady = (i: number, face: string, later = false) => Promise.all([
+    turnPart(`${scope}|${turnPose}|y${i}`, `b|${turnPose}|y${i}`, turnReq(code, turnPose, '', 'b', turnPx(px), i), later),
+    turnPart(`${scope}|${rest}|${face}|y${i}`, `h|${face}|y${i}`, turnReq(code, '', face || rest, 'h', turnPx(px), i), later),
   ]);
   /** The body the arms act on (a move waits for it). */
   const arms = () => (info.hold === 'two' ? Promise.resolve() : want(info.hold === 'one' ? 'one' : 'wave', '', 'b'));
@@ -188,23 +307,21 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
   /** A big move as it will play: its version (never the one played last time, so it never feels canned) chosen once
    *  and kept until it plays (warmMove readies the same one), and the personality's own pose it ends with. */
   const versions = new Map<string, number>();
-  const bigMove = (g: string, k: number): Cmd => {
+  const bigMove = (g: string, k: number, a?: number): Cmd => {
     let v = versions.get(g);
     if (v === undefined) { const last = lastVersion(g); v = (last + 1 + Math.floor(Math.random() * 2)) % 3; versions.set(g, v); }
-    return { e: ENERGY[who], g, ms: MOVE_MS[g], k, v, p: SCRIPTS[SIGNATURE[who]]?.pose ?? '' };
+    return { e: ENERGY[who], g, ms: MOVE_MS[g], k, v, p: SCRIPTS[SIGNATURE[who]]?.pose ?? '', ...(a ? { a: Math.round(a) } : {}) };
   };
   /** Gets a move ready (its numbers, its faces); true when it can play. */
-  const ready = (c: Cmd): Promise<string | null> => hasSize.then(() => {
+  const ready = (c: Cmd, later = false): Promise<string | null> => hasSize.then(() => {
     const key = `${who}|${bold ? 1 : 0}|${JSON.stringify(c)}`;
+    // (got ready ahead and still drawing its turns in quiet moments: they jump the line now that it is to play)
+    if (!later) for (const [y, fc] of moveTurns.get(`${scope}|${key}`) ?? []) void turnReady(y, fc);
     return once(`${scope}|${key}`, async () => {
-      const t = trackOf(info, bold, who, c);
+      const t = trackOf(info, bold, who, c), turns = turnsOf(t);
+      moveTurns.set(`${scope}|${key}`, turns);
       // The turned pictures the move shows (each angle with the face it wears there).
-      const turns = new Map<string, [number, string]>();
-      for (let i = 0; i < t.n; i++) {
-        const y = turnIndex(t.data[i * TRACK_F + 31]), fc = t.faces[t.data[i * TRACK_F + 26]] ?? '';
-        if (y) turns.set(`${y}|${fc}`, [y, fc]);
-      }
-      await Promise.all([arms(), ...t.faces.map(faceReady), ...[...turns.values()].map(([y, fc]) => turnReady(y, fc))]);
+      await Promise.all([arms(), ...t.faces.map(faceReady), ...turns.map(([y, fc]) => turnReady(y, fc, later))]);
       call('track', { scope, key, n: t.n, faces: t.faces, data: t.data });
       return key;
     });
@@ -306,18 +423,18 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
       window.clearTimeout(follow);
       call('hide', { id, dx, ms });
     },
-    leap(n, rise = 0) { return api.move(n === 10 ? 'leap10' : 'leap5', rise); },
-    warmLeap(n, rise = 0) { return api.warmMove(n === 10 ? 'leap10' : 'leap5', rise); },
-    move(g, k = 0) {
+    leap(n, rise = 0, apex) { return api.move(n === 10 ? 'leap10' : 'leap5', rise, apex); },
+    warmLeap(n, rise = 0, apex, now = false) { return api.warmMove(n === 10 ? 'leap10' : 'leap5', rise, apex, now); },
+    move(g, k = 0, a) {
       if (gone || reduced() || !MOVE_MS[g]) return Promise.resolve();
       lastAct = performance.now();
-      const c = bigMove(g, k);
+      const c = bigMove(g, k, a);
       versions.delete(g); keptVersion(g, c.v ?? 0);
       return ready(c).then((key) => { if (key && !gone) call('act', { id, a: 'play', key }); });
     },
-    warmMove(g, k = 0) {
+    warmMove(g, k = 0, a, now = false) {
       if (!MOVE_MS[g]) return Promise.resolve();
-      return ready(bigMove(g, k)).then(() => {});
+      return ready(bigMove(g, k, a), !now).then(() => {});
     },
     hop(k = 0.5) { cmd(bold && k >= 0.8 ? { g: 'boldhop', ms: 1250 } : { g: 'hop', k: bold ? Math.min(1, k * 1.25) : k, ms: 480 + 160 * k }); },
     // a long cheer (the power-up holds one for its whole moment) keeps its length; a plain one plays its script's own

@@ -9,7 +9,7 @@
 // pictures (figure.ts `turn`), never squeezed like paper.
 import { ct } from '../../i18n/course';
 import { reduced, momentLight } from '../../ui/juice';
-import { MOVE_MS, ROW10, ROW5 } from '../../ui/stageMoves';
+import { MOVE_MS, fallTime, leapArc } from '../../ui/stageMoves';
 import { Scene, argb, drawCanvas, momentsNative, play, ready, want, type MomentEvent, type Played } from '../moment';
 import * as stage from '../stage';
 import { stageActor, type StageActor } from '../stageActor';
@@ -19,9 +19,13 @@ const GOLD = '#FFC800', EDGE = '#D99A00', WHITE = '#FFFFFF';
 /** The figure's box: 200 × 262 units, the ground at 250, the top of the head about 230 above it. */
 const FIG_W = 200, FIG_H = 262, GROUND = 250, HEAD = 232;
 
-interface Plan { W: number; H: number; aw: number; u: number; rect: { x: number; y: number; w: number; h: number }; ground: number; rise: number; numY: number }
+interface Plan { W: number; H: number; aw: number; u: number; rect: { x: number; y: number; w: number; h: number }; ground: number; rise: number; numY: number; apex: number; clear: number }
+/** The big number's font size (CSS px) and the bottom of its ink below its centre. */
+const NUM_SIZE = (n: 5 | 10) => (n === 10 ? 132 : 116);
+const inkBelow = (size: number) => { const edge = Math.round(size * 0.06), h = Math.round(size * 1.08) + edge; return -h / 2 + size * 0.9 + edge; };
 /** Where everything goes on this screen: the character lands at 70 % of the height, the number sits above where its
- *  head will be, and the leap starts with the whole character below the bottom of the screen. */
+ *  head will be, and the leap starts with the whole character below the bottom of the screen. The leap rises only as
+ *  high as keeps the head clear of the number (10 sits the number higher to leap higher than 5). */
 function plan(n: 5 | 10): Plan {
   const W = innerWidth, H = innerHeight;
   const aw = Math.round(Math.min(W * 0.46, 188, H * 0.24)), u = aw / FIG_W;
@@ -29,9 +33,19 @@ function plan(n: 5 | 10): Plan {
   const rect = { x: Math.round((W - aw) / 2), y: ground - Math.round(GROUND * u), w: aw, h: Math.round(FIG_H * u) };
   // The rise in figure units: from the ground down past the bottom of the screen, plus the whole figure, plus a little.
   const rise = Math.ceil((H - ground) / u + HEAD + 30);
-  // The number's centre: half way between the top of the screen and the top of the landed head, never under 18 %.
-  const numY = Math.round(Math.max(H * 0.18, (ground - HEAD * u) * (n === 10 ? 0.5 : 0.54)));
-  return { W, H, aw, u, rect, ground, rise, numY };
+  // The number's centre: between the top of the screen and the top of the landed head (higher for ten), clear of the
+  // top bar and of any words above it.
+  const size = NUM_SIZE(n), head = ground - HEAD * u, wordsAbove = words(n).pre ? 36 : 0;
+  const floor = Math.max(H * (n === 10 ? 0.16 : 0.18), 76 + wordsAbove + Math.round(size * 1.08) / 2 - size * 0.18);
+  const numY = Math.round(Math.max(floor, head * (n === 10 ? 0.4 : 0.5)));
+  // How high the leap goes (box units). Five: the head stays 14 px under the number's ink at the top (8 units kept for
+  // the stretch and the head's lift as it goes light). Ten leaps higher, past where the number will be (it is not there
+  // yet), the head kept on screen; a higher jump hangs longer under the same gravity. Its number bursts in as the head
+  // falls back clear of it (`clear`).
+  const roof = (head - (numY + inkBelow(size) + 14)) / u - 8;
+  const sky = (head - Math.max(48, H * 0.07)) / u - 12;
+  const apex = n === 10 ? Math.round(Math.max(90, roof, Math.min(320, sky))) : Math.round(Math.max(70, Math.min(150, roof)));
+  return { W, H, aw, u, rect, ground, rise, numY, apex, clear: Math.max(0, roof) };
 }
 
 /** The template "{n} in a row!" in this language, split round the number: words before it, words after it (a piece
@@ -65,7 +79,7 @@ function bigNumber(s: string, size: number, sc: number) {
   };
 }
 
-let warmed: { n: 5 | 10; code: string; p: Plan; me: StageActor; leap: Promise<void> } | null = null;
+let warmed: { n: 5 | 10; code: string; p: Plan; me: StageActor } | null = null;
 
 /** Gets the moment for `n` in a row ready ahead (its pictures and the character's leap, with its turned pictures), so
  *  it starts the instant the answer is checked. Asked when the run reaches 3 (for 5) and 8 (for 10). */
@@ -77,7 +91,9 @@ export function warmInARow(n: 5 | 10, code?: string | null): void {
   drawPictures(n, p);
   const me = warmed?.me ?? stageActor('cel-actor row-actor', c, p.aw);
   if (!me) return;
-  warmed = { n, code: c ?? '', p, me, leap: reduced() ? Promise.resolve() : me.warmLeap(n, p.rise) };
+  // (its turned pictures drawn in quiet moments between answers, kept on the device; asked for at once when it plays)
+  if (!reduced()) void me.warmLeap(n, p.rise, p.apex);
+  warmed = { n, code: c ?? '', p, me };
 }
 /** Lets go of a character got ready for a run that broke (or a lesson left). */
 export function dropInARow(): void { warmed?.me.hide(0, 0); warmed = null; }
@@ -85,7 +101,7 @@ export function dropInARow(): void { warmed?.me.hide(0, 0); warmed = null; }
 const SC = () => Math.min(3, window.devicePixelRatio || 1);
 interface Pics { num: number; numW: number; numH: number; pre: number; preW: number; preH: number; post: number; postW: number; postH: number; line: number; ring: number; puff: number }
 function drawPictures(n: 5 | 10, p: Plan): Pics {
-  const sc = SC(), wd = words(n), size = n === 10 ? 132 : 116;
+  const sc = SC(), wd = words(n), size = NUM_SIZE(n);
   const num = bigNumber(wd.num, size, sc);
   const rtl = document.documentElement.dir === 'rtl';
   const tx = (s: string) => (s ? text(s, `800 ${n === 10 ? 28 : 26}px ${FONT}`, WHITE, p.W - 48, 0, rtl, 1.15) : null);
@@ -126,10 +142,11 @@ export async function playInARow(n: 5 | 10, code?: string | null): Promise<void>
   const P = drawPictures(n, p);
   const { W, H, u, ground, numY } = p;
   const cx = W / 2;
-  // The leap's own beats (stageMoves.ts): when it leaves the ground, the top of the rise (the number arrives with it),
-  // the landing.
-  const B = big ? ROW10 : ROW5, off = still ? 0 : big ? 0 : Math.round(ROW5.duck * 1000);
-  const top = still ? 120 : Math.round(B.top * 1000), land = still ? 200 : Math.round(B.land * 1000);
+  // The leap's own arc (stageMoves.ts, one gravity): when it leaves the ground, when the number arrives (five: at the top
+  // of the rise; ten: as the head falls back clear of it), the landing.
+  const A = leapArc(n, p.rise, p.apex);
+  const off = still ? 0 : Math.round(A.t0 * 1000);
+  const top = still ? 120 : Math.round((A.top + (big ? fallTime(p.apex - p.clear) : 0)) * 1000), land = still ? 200 : Math.round(A.land * 1000);
 
   const s = new Scene(W, H);
   // The lesson stays seen behind a calm dim (never pure black).
@@ -200,7 +217,7 @@ export async function playInARow(n: 5 | 10, code?: string | null): Promise<void>
     s.ev(top, 'top');
     s.ev(land, 'land');
     // Gone once it has dropped back out of sight.
-    s.ev(dur - 120, 'end');
+    s.ev(dur - 150, 'end');
   });
   s.cue('skip', () => { s.tap(0, skip, false); }, { fin: true });
   s.data.start = 'in';
@@ -225,12 +242,12 @@ export async function playInARow(n: 5 | 10, code?: string | null): Promise<void>
     else if (e.n === 'end') close(200);
     else if (e.n === 'skip') close(140);
   };
-  await Promise.all([ready([P.num, P.pre, P.post, P.line, P.ring, P.puff].filter((i) => i), 700), w.leap.catch(() => {})]);
+  await Promise.all([ready([P.num, P.pre, P.post, P.line, P.ring, P.puff].filter((i) => i), 700), (reduced() ? Promise.resolve() : me.warmLeap(n, p.rise, p.apex, true)).catch(() => {})]);
   try { played = await play(s, on); } catch { stage.call('sparksDo', { id: sid, a: 'off', ms: 0 }); me.hide(0, 0); return; }
   if (still) { me.place(p.rect, 0, true, false); me.face('laugh', dur); }
   else {
     // The leap starts before the character is put on screen, so it is never seen standing where it will land.
-    await me.leap(n, p.rise);
+    await me.leap(n, p.rise, p.apex);
     me.place(p.rect, 0, true, true);
   }
   // Never left on screen if the phone did not answer.

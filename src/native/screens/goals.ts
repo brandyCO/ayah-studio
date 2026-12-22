@@ -138,7 +138,7 @@ export function mount(root: HTMLElement): () => void {
     if (!root.isConnected || root.classList.contains('screen-kept') || root.classList.contains('screen-warm')) return;
     void bringChest(() => { drop(/^goals:/); scr.paint(); });
     // today's streak moment when a lesson's bigger moment took its turn (one big moment per lesson, owner 2026-12-22)
-    void import('../../ui/streakMoment').then((m) => m.streakIfDue());
+    void import('../../ui/streakMoment').then((m) => { void m.streakIfDue(); void m.warmFireAhead(); });
   };
   const bringSoon = window.setTimeout(bring, 0);
   root.addEventListener('screen-shown', bring);

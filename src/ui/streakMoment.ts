@@ -76,6 +76,22 @@ export async function streakIfDue(): Promise<void> {
   } catch { /* nothing shown */ }
 }
 
+/** Gets the next fire day ready ahead when it is today's or tomorrow's flame (its spin's turned pictures drawn in quiet
+ *  moments and kept on the device), so it starts the instant it comes: Goals asks when it shows. */
+let warmedFire = 0;
+export async function warmFireAhead(): Promise<void> {
+  try {
+    if (!localStorage.getItem('rankFigure')) return;
+    const [{ streak }, { dayKey }, { whenQuiet }] = await Promise.all([import('../data/journey'), import('../data/readLog'), import('../quiet')]);
+    const s = streak(), days = s.litToday ? s.days : s.days + 1;
+    if (isMilestone(days) || !isFireDay(days) || localStorage.getItem(`fireSeen:${dayKey()}`)) return;
+    if (warmedFire === days) return;
+    warmedFire = days;
+    await new Promise<void>((r) => whenQuiet(r, 2500));
+    await (await import('./powerUp')).warmPowerUp(days);
+  } catch { /* drawn when it plays instead */ }
+}
+
 /** One streak moment a day (owner 2026-12-22: never two full-screen moments in a row, each milestone its own scene). The
  *  milestone days (7, 30, 100, 365) keep their scenes (lanterns, rising lanterns, the dawn, the crescent); the other fire
  *  days (data/fireDays.ts: the 3rd, every week, the 50th…) are the user's character going up in flames with the count,

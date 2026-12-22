@@ -8,12 +8,9 @@ import { W0, type BendyRig, type Want } from './bendy';
 
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
 const smooth = (x: number) => { const q = clamp(x); return q * q * (3 - 2 * q); };
-/** Out of a launch (fast, then slowing to the top). */
-const outQ = (x: number) => { const q = clamp(x); return 1 - (1 - q) * (1 - q); };
 
 /** Hands, in arm lengths from each shoulder (x out from the body is −, in towards the middle +, for the left arm). */
 const V_UP: number[][] = [[-0.55, -0.86], [0.55, -0.86]];
-const TUCK: number[][] = [[0.36, 0.48], [-0.36, 0.48]];
 const KNEES: number[][] = [[0.3, 0.86], [-0.3, 0.86]];
 const WIDE: number[][] = [[-0.9, -0.28], [0.9, -0.28]];
 const LOW: number[][] = [[-0.52, 0.62], [0.52, 0.62]];
@@ -23,136 +20,189 @@ function hands(w: Want, h: number[][], open: boolean, arm = 2.4) {
 }
 /** A big move's version and ending: `v` 0–2 (never the same one twice in a row: the caller turns it), `p` the drawn
  *  pose of the personality's own move it ends with ('' for both arms up). */
-export interface MoveOpts { v?: number; p?: string }
+export interface MoveOpts { v?: number; p?: string; a?: number }
 type Move = (t: number, d: number, R: BendyRig, T: number, k: number, o?: MoveOpts) => Want;
 
-/** Leaving: a quick dip (anticipation), then it drops back down below the screen, arms trailing up, looking up at the
- *  number as it goes; the hem lifts as it falls. `a` when it starts, `D` how far below the ground the edge is. */
-function exitDown(w: Want, t: number, a: number, b: number, D: number) {
-  const q = (t - a) / (b - a);
-  if (q < 0.22) { w.sq = 0.86; w.bulge = 0.12; w.snap = 2.2; hands(w, LOW, false, 2.2); w.face = 'happy'; w.look = [0, -2]; return; }
-  const f = (q - 0.22) / 0.78;
-  w.ty = 10 * Math.sin(Math.PI * Math.min(1, f * 3)) * (f < 0.33 ? 1 : 0) - (D + 40) * Math.max(0, (f - 0.12) / 0.88) ** 2;
-  w.sq = 1.14; w.bulge = -0.04; w.snap = 1.8; hands(w, V_UP, true, 2.2); w.face = 'happy'; w.look = [0, -2.5]; w.flare = 0.28;
+// ---------- physics (owner 2026-12-22, "all feel realistic with realistic physics?"): one gravity for every leap, hop
+// and drop; spins that keep their angular momentum; stretch from speed; the loose parts' inertia is the player's own
+// (bendy.ts feels the body's rise and fall in the hands, head and hem).
+
+/** Gravity, in box units a second squared (the character is 262 tall): one pull for every leap, hop and drop, so up and
+ *  down mirror each other, the top of an arc is slow by itself, and a higher jump takes longer in true proportion
+ *  (height ∝ time²). About six times Earth's for the character's size: animation's heavy, snappy pull, the same in every
+ *  moment. */
+export const G = 9000;
+const speedFor = (h: number) => Math.sqrt(2 * G * Math.max(0, h));
+/** How long a fall from `h` units takes (s). */
+export const fallTime = (h: number) => Math.sqrt((2 * Math.max(0, h)) / G);
+/** Height after `s` s of a throw at `v` units/s up. */
+const fly = (v: number, s: number) => v * s - (G / 2) * s * s;
+/** Drawn out along the way it goes by its speed (`v` units/s), round at the top of an arc where it stops. */
+const stretch = (v: number) => 1 + Math.min(0.3, Math.abs(v) * 0.000105);
+/** The landing squash, from how fast it hits the ground (`v` units/s). */
+const squashFor = (v: number) => 1 - Math.min(0.38, Math.abs(v) * 0.0002);
+/** The robe's hem in flight (its weightlessness is the player's own, from the fall): the air it moves through presses it
+ *  in going up and lifts it coming down (`v` units/s, up +), and a spin flings it out (`w` degrees a second). */
+const hemIn = (v: number, w = 0) => Math.max(-0.22, Math.min(0.5, -0.00007 * v + 0.28 * Math.min(1.2, (w / 1400) ** 2)));
+/** Small hops on the spot, `h` units high, one every `p` s, the rest of each on the ground with the knees giving:
+ *  height and squash `c` s in. */
+function hops(c: number, p: number, h: number) {
+  const f = ((c % p) + p) % p, air = 2 * fallTime(h);
+  return f < air ? { y: fly(speedFor(h), f), sq: 1 + 0.03 * Math.sin((Math.PI * f) / air) } : { y: 0, sq: 1 - 0.045 * Math.sin((Math.PI * (f - air)) / (p - air)) };
 }
-/** The landing: knees bend in a squash, the hem swings out past the body and settles after it; a small bounce. */
-function touchDown(w: Want, t: number, land: number, big: boolean) {
-  w.sq = big ? 0.64 : 0.7; w.bulge = big ? 0.24 : 0.19; w.snap = 2.8; hands(w, LOW, true, 2.6); w.face = 'laugh';
-  w.dip = 3; w.flare = big ? 0.42 : 0.36; w.look = [0, 0];
-  void t; void land;
+/** Moment of inertia about the up axis with the hands `x` arm lengths out from it and the knees drawn in by `kn` (0–1),
+ *  the body alone 1. */
+const inertia = (x: number, kn = 0) => 1 - 0.15 * kn + 2.2 * x * x;
+/** A spin in the air keeps its angular momentum: its speed is that momentum over the body's moment of inertia `I(t)`
+ *  (arms and knees in, small: it whips round; arms out, large: it slows, as a skater's), the arms taking ~70 ms to get
+ *  where they are sent. It starts as the feet push off (the `push` s before `t0`) and stops as they land at `t1`, by then
+ *  `deg` round. Gives how far round at `t` (degrees) and how fast (degrees a second). */
+function spinOf(I: (t: number) => number, t0: number, t1: number, deg: number, push = 0.05) {
+  const N = 240, a = t0 - push, dt = (t1 - a) / N, acc = [0], rate = [0];
+  let lag = I(a);
+  for (let i = 1; i <= N; i++) {
+    const t = a + (i - 0.5) * dt;
+    lag += (I(t) - lag) * Math.min(1, dt / 0.07);
+    const r = clamp((t - a) / push) / lag;
+    rate.push(r); acc.push(acc[i - 1] + r * dt);
+  }
+  const k = deg / acc[N];
+  return (t: number) => {
+    if (t <= a) return { yaw: 0, w: 0 };
+    if (t >= t1) return { yaw: deg, w: 0 };
+    const x = (t - a) / dt, i = Math.floor(x), f = x - i;
+    return { yaw: k * (acc[i] + (acc[i + 1] - acc[i]) * f), w: k * rate[Math.min(N, i + 1)] };
+  };
+}
+const spins = new Map<string, ReturnType<typeof spinOf>>();
+function spinMemo(key: string, make: () => ReturnType<typeof spinOf>) {
+  let s = spins.get(key);
+  if (!s) { if (spins.size > 24) spins.clear(); s = make(); spins.set(key, s); }
+  return s;
 }
 
-/** The 5-in-a-row beats (seconds), shared with its scene (moments/rowScene.ts). */
-export const ROW5 = { peek: 0.18, duck: 0.28, top: 0.56, fall: 0.64, land: 0.8, up: 0.87, cheer: 0.98, exit: 1.34, end: 1.52 };
-/** Five in a row: its eyes peek up over the bottom of the screen at the number; it ducks out of sight; shoots up
- *  stretched long, turning round once on the way up (the hem pulled in by the speed); hangs at the top as the hem floats
- *  out; looks down where it will land and drops; lands with bent knees, the hem swinging past and settling after it;
- *  bounces into its personality's own move (`o.p`) looking straight at you; then dips and drops back down below the
- *  screen. `k` how far below its ground the bottom of the screen is (440 if not given). 1.52 s. Versions: which way it
- *  turns and looks (0 right, 1 left), and how the arms go up (2: one fist up, one trailing). */
+/** Leaving: arms swing down as it crouches, then it hops off and drops away under the one gravity, the arms flung up as
+ *  it leaves (and lifted further by the fall), looking up at the number; the scene fades it out as it falls. */
+function exitDown(w: Want, t: number, a: number) {
+  const s = t - a, dip = 0.05;
+  if (s < dip) { w.sq = 0.86; w.bulge = 0.12; w.snap = 2.2; hands(w, LOW, false, 2.2); w.face = 'happy'; w.look = [0, -2]; return; }
+  const f = s - dip, v0 = speedFor(16), v = v0 - G * f;
+  w.ty = fly(v0, f); w.sq = stretch(v); w.bulge = -0.04; w.snap = 1.8; hands(w, V_UP, true, 2.2); w.face = 'happy'; w.look = [0, -2.5]; w.flare = hemIn(v);
+}
+/** The landing: the knees bend in a squash as deep as the fall was fast; the hem, carried on down by its own weight, swings
+ *  in past the body and settles (the player's inertia); a small bounce. */
+function touchDown(w: Want, vLand: number) {
+  w.sq = squashFor(vLand); w.bulge = (1 - w.sq) * 0.62; w.snap = 2.8; hands(w, LOW, true, 2.6); w.face = 'laugh';
+  w.dip = 3; w.look = [0, 0];
+}
+
+const PEEK5 = 88;
+/** A row leap's arc under the one gravity: it leaves at `t0` s from `y0` at `v0` units/s up, tops out at `apex` at
+ *  `top`, lands on its ground (0) at `land` at `vLand` down. Five rises from a crouch just under the screen's edge; ten
+ *  shoots up from below the screen already at full speed. `k` how far below its ground the screen's bottom is, `a` the
+ *  top of the leap (box units). Its scene times the number and the landing from it. */
+export interface Arc { t0: number; y0: number; v0: number; top: number; apex: number; land: number; vLand: number }
+export function leapArc(n: 5 | 10, k?: number, a?: number): Arc {
+  const D = k && k > 1 ? k : n === 10 ? 470 : 440, apex = a ?? (n === 10 ? 300 : 150);
+  const t0 = n === 10 ? 0 : ROW5.duck, y0 = n === 10 ? -D : -D + PEEK5 - 48;
+  const v0 = speedFor(apex - y0), top = t0 + v0 / G;
+  return { t0, y0, v0, top, apex, land: top + fallTime(apex), vLand: speedFor(apex) };
+}
+
+/** The 5-in-a-row beats (seconds) before and after its flight (the flight itself is leapArc's), shared with its scene. */
+export const ROW5 = { peek: 0.18, duck: 0.28, exit: 1.28, end: 1.52 };
+/** Five in a row: its eyes peek up over the bottom of the screen at the number; it ducks down to gather itself, arms
+ *  swinging down; shoots up, the arms flung up as it leaves, stretched by its speed and turning round once (fast with the
+ *  arms in, slower as they open: its angular momentum kept), the hem pressed in by the rush of air; rounds out at the slow
+ *  top of its arc, weightless; looks down where it will land and drops, arms out for balance, the air lifting the hem;
+ *  lands with the knees bent as deep as it fell fast, the turn stopped by its feet; a small hop into its personality's
+ *  own move (`o.p`) looking straight at you; then crouches and drops away below. `k` how far below its ground the bottom
+ *  of the screen is (440 if not given), `o.a` the top of the leap. 1.52 s. Versions: which way it turns and looks
+ *  (0 right, 1 left), and how the arms go up (2: one fist up, one trailing). */
 export function leap5(t: number, d: number, _R: BendyRig, _T: number, k: number, o: MoveOpts = {}): Want {
-  const w = W0(), B = ROW5, D = k > 1 ? k : 440, top = 150, v = o.v ?? 0, dir = v === 1 ? -1 : 1;
-  const PEEK = 88, low = -D + PEEK - 48;
+  const w = W0(), B = ROW5, A = leapArc(5, k, o.a), bot = A.y0 + 48 - PEEK5, v = o.v ?? 0, dir = v === 1 ? -1 : 1;
+  const rise = A.top - A.t0, open = A.t0 + 0.4 * rise, up = A.land + 0.07, cheer = up + 2 * fallTime(11);
+  const fist = v === 2 ? (dir > 0 ? [[-0.4, 0.9], [0.5, -0.92]] : [[-0.5, -0.92], [0.4, 0.9]]) : null;
+  const spin = spinMemo(`5|${A.t0}|${A.land.toFixed(4)}|${v}`, () => spinOf((x) => (x < open ? inertia(0.34) : x < A.top + 0.03 ? (fist ? inertia(Math.sqrt(0.205)) : inertia(0.55)) : inertia(0.9)), A.t0, A.land, 360 * dir));
   if (t < B.peek) {
     // Up to the eyes over the edge, a little past and back, looking up at the number (to one side first).
     const q = t / B.peek;
-    w.ty = -D + PEEK * (1 - (1 - q) ** 3) + 6 * Math.sin(Math.PI * q);
+    w.ty = bot + PEEK5 * (1 - (1 - q) ** 3) + 6 * Math.sin(Math.PI * q);
     w.sq = 1.04; w.tilt = -3 * dir * smooth(q); w.face = 'wow'; w.look = q < 0.55 ? [3 * dir, -2] : [1 * dir, -2.5];
     hands(w, LOW, false, 1.6);
-  } else if (t < B.duck) {
-    // Ducks back down to gather itself: squashed, still looking up.
-    const q = (t - B.peek) / (B.duck - B.peek);
-    w.ty = -D + PEEK + (low + D - PEEK) * smooth(q);
+  } else if (t < A.t0) {
+    // Ducks back down to gather itself: squashed, the arms swinging down and back for the push, still looking up.
+    const q = (t - B.peek) / (A.t0 - B.peek);
+    w.ty = bot + PEEK5 + (A.y0 - bot - PEEK5) * smooth(q);
     w.sq = 0.8; w.bulge = 0.16; w.snap = 2.2; w.face = 'happy'; w.look = [0, -2.5];
-    hands(w, LOW, false, 2.4); w.flare = 0.06;
-  } else if (t < B.top) {
-    // Launch: stretched along the way it goes, turning round once (fastest half way), arms swept down by the speed and
-    // flung up near the top.
-    const q = (t - B.duck) / (B.top - B.duck);
-    w.ty = low + (top - low) * outQ(q);
-    w.sq = 1.3 - 0.34 * smooth(q); w.bulge = -0.05; w.snap = 1.9; w.yaw = dir * 360 * smooth(q);
-    w.flare = q < 0.6 ? -0.12 : 0.18;
-    if (q < 0.4) hands(w, [[-0.34, 0.95], [0.34, 0.95]], true, 3);
-    else if (v === 2) hands(w, dir > 0 ? [[-0.4, 0.9], [0.5, -0.92]] : [[-0.5, -0.92], [0.4, 0.9]], false, 3);
-    else hands(w, V_UP, true, 2.8);
-    w.face = 'laugh'; w.look = [0, -1];
-  } else if (t < B.fall) {
-    // Hangs at the top, floating; the hem floats out.
-    const q = (t - B.top) / (B.fall - B.top);
-    w.ty = top + 8 * Math.sin(Math.PI * q); w.sq = 1; w.snap = 1.6; hands(w, V_UP, true, 2.2); w.face = 'laugh'; w.flare = 0.22; w.look = [0, 0];
-  } else if (t < B.land) {
-    // Drops, speeding up, arms out for balance; the eyes go to where it will land first; air lifts the hem.
-    const q = (t - B.fall) / (B.land - B.fall);
-    w.ty = top * (1 - q * q); w.sq = 1 + 0.12 * q; w.snap = 1.6; hands(w, WIDE, true, 2.4); w.face = 'happy'; w.flare = 0.3; w.look = [0, 2];
-  } else if (t < B.up) touchDown(w, t, B.land, false);
-  else if (t < B.cheer) {
+    hands(w, [[-0.34, 0.95], [0.34, 0.95]], false, 2.4); w.flare = 0.04;
+  } else if (t < A.land) {
+    // In flight: one arc under the one gravity.
+    const s = t - A.t0, vy = A.v0 - G * s, sp = spin(t);
+    w.ty = A.y0 + fly(A.v0, s); w.yaw = sp.yaw; w.sq = stretch(vy); w.flare = hemIn(vy, sp.w);
+    if (t < A.top + 0.03) {
+      // Rising: the arms swept down by the push, flung up as it leaves the screen's edge; laughing, looking up.
+      w.bulge = -0.05; w.snap = 1.9; w.face = 'laugh'; w.look = t < A.top - 0.05 ? [0, -1] : [0, 0];
+      if (t < open) hands(w, [[-0.34, 0.95], [0.34, 0.95]], true, 3);
+      else if (fist) hands(w, fist, false, 3);
+      else hands(w, V_UP, true, 2.8);
+    } else {
+      // Falling, faster and faster: arms out for balance, the eyes on where it will land.
+      w.snap = 1.6; hands(w, WIDE, true, 2.4); w.face = 'happy'; w.look = [0, 2];
+    }
+  } else if (t < up) touchDown(w, A.vLand);
+  else if (t < cheer) {
     // The bounce, the arms already on their way.
-    const q = (t - B.up) / (B.cheer - B.up);
-    w.ty = 11 * Math.sin(Math.PI * q); w.sq = 1.06 - 0.06 * q; w.snap = 1.8; w.wob = 0.6; w.face = 'laugh'; w.look = [0, 0];
-    hands(w, [[-0.5, -0.3], [0.5, -0.3]], true, 2.2); w.flare = -0.04;
+    w.ty = fly(speedFor(11), t - up); w.sq = 1.04; w.snap = 1.8; w.wob = 0.6; w.face = 'laugh'; w.look = [0, 0];
+    hands(w, [[-0.5, -0.3], [0.5, -0.3]], true, 2.2);
   } else if (t < B.exit) {
-    // Its personality's own move, looking straight at you; a small bounce under it.
-    const c = t - B.cheer, s = Math.sin((c * Math.PI * 2) / 0.36);
-    w.lift = 3 * Math.max(0, s); w.sq = 1 + 0.025 * s; w.tilt = -3 * dir * Math.sin((c * Math.PI * 2) / 0.72); w.look = [0, 0];
+    // Its personality's own move, looking straight at you; small hops under it.
+    const c = t - cheer, hp = hops(c, 0.3, 5);
+    w.ty = hp.y; w.sq = hp.sq; w.tilt = -3 * dir * Math.sin((c * Math.PI * 2) / 0.72); w.look = [0, 0];
     if (o.p) { w.pose = [o.p, 1, c > 0.08 ? 1 : 0]; w.snap = 1.4; }
     else { const g = 0.07 * Math.sin((c * Math.PI * 2) / 0.4); hands(w, [[V_UP[0][0] - g, V_UP[0][1] + g], [V_UP[1][0] + g, V_UP[1][1] + g]], true, 1.6); w.face = 'laugh'; }
-  } else exitDown(w, t, B.exit, B.end, D);
+  } else exitDown(w, t, B.exit);
   void d;
   return w;
 }
 
-/** How far round a 10-in-a-row spin has gone by `t` s (0–1), from how fast it turns: slow with the arms out, fast
- *  tucked in (as a skater's spin: pulled in, it whips round), slowing again as the arms open, still at the landing. */
-const SPIN10 = (() => {
-  const N = 240, T1 = 0.88, om = (t: number) => {
-    const tuck = smooth((t - 0.28) / 0.08) * (1 - smooth((t - 0.6) / 0.08));
-    return smooth(t / 0.1) * (1 - smooth((t - 0.7) / 0.18)) * (1 + 1.7 * tuck);
-  };
-  const acc = [0];
-  for (let i = 1; i <= N; i++) acc.push(acc[i - 1] + om(((i - 0.5) / N) * T1));
-  return (t: number) => { const x = Math.max(0, Math.min(N, (t / T1) * N)), i = Math.floor(x), f = x - i; return (acc[i] + (acc[Math.min(N, i + 1)] - acc[i]) * f) / acc[N]; };
-})();
-/** The 10-in-a-row beats (seconds), shared with its scene. */
-export const ROW10 = { top: 0.3, open: 0.62, fall: 0.7, land: 0.88, hold: 1.06, cheer: 1.18, exit: 1.46, end: 1.66 };
-/** Ten in a row, bigger: shoots up much higher turning slowly with the arms out; tucks the knees and arms in and whips
- *  round twice as fast; opens out to slow down; looks down and drops; lands hard on both feet and holds the pose for a
- *  breath; springs up and throws both arms up with the head tipped back, bouncing; then drops back down. Two turns.
- *  1.66 s. Versions: the way it turns (1 the other way), and how it lands (2: fists forward first). */
+/** The 10-in-a-row beats (seconds) after its flight (the flight is leapArc's), shared with its scene. */
+export const ROW10 = { exit: 1.42, end: 1.66 };
+/** Ten in a row, bigger: shoots up from below the screen much higher, past where the number will be, arms out so it
+ *  turns slowly; tucks its knees and arms in near the top of the arc and whips round (its momentum kept: a smaller body
+ *  turns faster), opens out to slow down; the number bursts in as it falls back past it; looks down and drops; lands hard
+ *  on both feet and holds the pose for a breath; hops up and throws both arms up with the head tipped back, bouncing;
+ *  then drops away below. Two turns. 1.66 s. Versions: the way it turns (1 the other way), and how it lands (2: fists
+ *  forward first). */
 export function leap10(t: number, d: number, _R: BendyRig, _T: number, k: number, o: MoveOpts = {}): Want {
-  const w = W0(), B = ROW10, D = k > 1 ? k : 470, top = 235, v = o.v ?? 0, dir = v === 1 ? -1 : 1;
-  if (t < B.land) w.yaw = dir * 720 * SPIN10(t);
-  const tuck = smooth((t - 0.28) / 0.06) * (1 - smooth((t - 0.6) / 0.06));
-  if (t < B.top) {
-    const q = t / B.top;
-    w.ty = -D + (D + top) * outQ(q);
-    w.sq = 1.32 - 0.36 * smooth(q) - 0.14 * tuck; w.bulge = -0.05 + 0.2 * tuck; w.snap = 1.9; w.flare = -0.12 + 0.3 * smooth(q);
-    hands(w, q < 0.3 ? [[-0.34, 0.95], [0.34, 0.95]] : WIDE, true, 3); w.face = 'laugh'; w.look = [0, -2];
-  } else if (t < B.fall) {
-    // The whip: tucked into a ball while turning fast, floating at the top; then opening out.
-    const q = (t - B.top) / (B.fall - B.top);
-    w.ty = top + 16 * Math.sin(Math.PI * q);
-    w.sq = 1 - 0.2 * tuck; w.bulge = 0.2 * tuck; w.snap = 1.9; w.flare = 0.3 - 0.2 * tuck;
-    if (tuck > 0.5) hands(w, KNEES, false, 3.4); else hands(w, WIDE, true, 2.8);
-    w.face = 'laugh'; w.look = [0, 0];
-  } else if (t < B.land) {
-    const q = (t - B.fall) / (B.land - B.fall);
-    w.ty = top * (1 - q * q); w.sq = 1.02 + 0.14 * q; w.snap = 1.7; hands(w, WIDE, true, 2.6); w.face = 'happy'; w.flare = 0.32; w.look = [0, 2];
-  } else if (t < B.land + 0.07) touchDown(w, t, B.land, true);
-  else if (t < B.hold) {
+  const w = W0(), B = ROW10, A = leapArc(10, k, o.a), v = o.v ?? 0, dir = v === 1 ? -1 : 1;
+  const out = 0.3 * A.top, tk0 = A.top - 0.13, tk1 = A.top + 0.08, hit = A.land + 0.07, hold = A.land + 0.25, cheer = hold + 2 * fallTime(18);
+  const tuck = smooth((t - tk0) / 0.05) * (1 - smooth((t - tk1) / 0.05));
+  const spin = spinMemo(`10|${A.top.toFixed(4)}|${A.land.toFixed(4)}|${v}`, () => spinOf((x) => (x < out ? inertia(0.34) : x < tk0 || x > tk1 ? inertia(0.9) : inertia(0.3, 1)), 0.05, A.land, 720 * dir));
+  if (t < A.land) {
+    const vy = A.v0 - G * t, sp = spin(t);
+    w.ty = A.y0 + fly(A.v0, t); w.yaw = sp.yaw; w.flare = hemIn(vy, sp.w) - 0.12 * tuck;
+    w.sq = stretch(vy) - 0.18 * tuck; w.bulge = -0.05 * (1 - tuck) + 0.2 * tuck;
+    if (tuck > 0.5) { hands(w, KNEES, false, 3.4); w.snap = 1.9; w.face = 'laugh'; w.look = [0, 0]; }
+    else if (t < A.top) { hands(w, t < out ? [[-0.34, 0.95], [0.34, 0.95]] : WIDE, true, 3); w.snap = 1.9; w.face = 'laugh'; w.look = [0, -2]; }
+    else { hands(w, WIDE, true, 2.6); w.snap = 1.7; w.face = 'happy'; w.look = [0, 2]; }
+  } else if (t < hit) touchDown(w, A.vLand);
+  else if (t < hold) {
     // Holds the landing for a breath, low and strong, then the eyes come up to you.
-    const q = (t - B.land - 0.07) / (B.hold - B.land - 0.07);
+    const q = (t - hit) / (hold - hit);
     w.sq = 0.84 + 0.015 * Math.sin(q * Math.PI); w.bulge = 0.12; w.snap = 1.6; w.dip = 2 * (1 - q); w.face = 'laugh';
     hands(w, v === 2 ? [[0.42, 0.2], [-0.42, 0.2]] : [[-0.78, 0.5], [0.78, 0.5]], v !== 2, 2.4); w.look = q < 0.5 ? [0, 1.5] : [0, 0];
-  } else if (t < B.cheer) {
-    const q = (t - B.hold) / (B.cheer - B.hold);
-    w.ty = 18 * Math.sin(Math.PI * q); w.sq = 1.12 - 0.1 * q; w.snap = 2.2; hands(w, V_UP, true, 2.6); w.face = 'laugh'; w.flare = 0.2; w.look = [0, -1];
+  } else if (t < cheer) {
+    // Springs up out of the hold, arms going up.
+    const vy = speedFor(18) - G * (t - hold);
+    w.ty = fly(speedFor(18), t - hold); w.sq = stretch(vy); w.snap = 2.2; hands(w, V_UP, true, 2.6); w.face = 'laugh'; w.flare = hemIn(vy); w.look = [0, -1];
   } else if (t < B.exit) {
-    // Both arms up high, the head tipped back, bouncing.
-    const c = t - B.cheer, s = Math.abs(Math.sin((c * Math.PI * 2) / 0.56));
-    w.ty = 6 * s; w.sq = 1 + 0.03 * s; w.dip = -3.5; w.tilt = -2 * dir * Math.sin((c * Math.PI * 2) / 0.56); w.face = 'laugh'; w.look = [0, -2.5];
+    // Both arms up high, the head tipped back, bouncing on the spot.
+    const c = t - cheer, hp = hops(c, 0.28, 9);
+    w.ty = hp.y; w.sq = hp.sq; w.dip = -3.5; w.tilt = -2 * dir * Math.sin((c * Math.PI * 2) / 0.56); w.face = 'laugh'; w.look = [0, -2.5];
     const g = 0.06 * Math.sin((c * Math.PI * 2) / 0.28);
-    hands(w, [[-0.5 - g, -0.98 + g], [0.5 + g, -0.98 + g]], true, 1.8); w.flare = -0.03;
-  } else exitDown(w, t, B.exit, B.end, D);
+    hands(w, [[-0.5 - g, -0.98 + g], [0.5 + g, -0.98 + g]], true, 1.8);
+  } else exitDown(w, t, B.exit);
   void d;
   return w;
 }
@@ -168,7 +218,27 @@ export const POWER_APEX = -0.24;
 /** Box units in one stage height: the character stands 0.54 of the stage tall, 262 units. */
 const POWER_U = 262 / 0.54;
 const outCubic = (x: number) => 1 - (1 - clamp(x)) ** 3;
+/** The fire day's rise (`s` s after it leaves the ground): under the one gravity until the blast, then carried up by the
+ *  fire's heat with only a fraction of its weight left, to stop at the top exactly at the beat. Height (box units, up +)
+ *  and speed (units/s). */
+function riseAt(s: number) {
+  const B = POWER_B, T1 = (B.ignite - B.leap) / 1000, T2 = (B.apex - B.ignite) / 1000, Hh = -POWER_APEX * POWER_U;
+  const v1 = (Hh - (G * T1 * T1) / 2) / (T1 + T2 / 2), v0 = v1 + G * T1, g1 = v1 / T2;
+  if (s < T1) return { h: fly(v0, s), v: v0 - G * s };
+  const f = Math.min(T2, s - T1);
+  return { h: fly(v0, T1) + v1 * f - (g1 / 2) * f * f, v: v1 - g1 * f };
+}
 const wobble = (s: number, f = 3, k = 7) => (s < 0 ? 0 : Math.exp(-k * s) * Math.cos(Math.PI * 2 * f * s));
+
+/** The fire day's turn: the blast sets it turning at once and the air slows it (its speed falling away by e every
+ *  0.7 s, arms wide), round once by the landing, where its feet stop it. Degrees and degrees a second, `ms` in. */
+function fireSpin(ms: number) {
+  const B = POWER_B, T = (B.land - B.ignite) / 1000, tau = 0.7, k = 360 / (tau * (1 - Math.exp(-T / tau)));
+  const s = (ms - B.ignite) / 1000;
+  if (s <= 0) return { yaw: 0, w: 0 };
+  if (s >= T) return { yaw: 360, w: 0 };
+  return { yaw: k * tau * (1 - Math.exp(-s / tau)), w: k * Math.exp(-s / tau) };
+}
 
 /** The character's jump at `t` ms, which the flame round it rides too: height (a share of the stage, negative is up),
  *  squash and stretch, and how hard it trembles. After the landing it stands in its flames, breathing (every 2.6 s). */
@@ -185,14 +255,15 @@ export function powerPose(t: number) {
     sy = 1 - 0.2 * e; sx = 1 + 0.13 * e; y = 0.015 * e;
     tr = clamp((t - B.crouch) / (B.leap - B.crouch)) ** 1.6 * 3.4;
   } else if (t < B.apex) {
-    // Springs up stretched thin, rounding out as it rises into the fire.
-    const p = (t - B.leap) / (B.apex - B.leap);
-    y = POWER_APEX * outCubic(p);
-    sy = 1.24 - 0.24 * outCubic(p); sx = 0.84 + 0.16 * outCubic(p);
+    // Springs up under the one gravity, stretched by its speed; at the blast the fire's rising heat takes most of its
+    // weight and carries it on up, slowing gently to the top (a lighter pull, as a balloon's).
+    const r = riseAt((t - B.leap) / 1000);
+    y = -r.h / POWER_U; sy = stretch(r.v); sx = 1 / Math.sqrt(sy);
   } else if (t < B.fall) {
     // Floats inside the flame, bobbing a little: the blast's jolt first, then a slow rise and fall.
     const s = (t - B.apex) / 1000;
-    y = POWER_APEX - 0.018 * Math.sin(Math.min(1, s / ((B.fall - B.apex) / 1000)) * Math.PI);
+    // (the bob starts and ends still, so the rise flows into it and it flows into the descent)
+    y = POWER_APEX - 0.009 * (1 - Math.cos(Math.min(1, s / ((B.fall - B.apex) / 1000)) * Math.PI * 2));
     sy = 1 + 0.06 * wobble(s, 3, 6); sx = 1 - 0.04 * wobble(s, 3, 6);
   } else if (t < B.land) {
     // Comes down softly, slowing before the ground (a float down, not a drop).
@@ -257,8 +328,10 @@ export function power(t: number, d: number, _R: BendyRig, _T: number, k: number,
     return w;
   }
   if (ms < B.ignite + 120) {
-    // Springs up: arms flung up, the hem pulled in by the speed, then blown out by the blast.
-    hands(w, V_UP, true, 2.8); w.snap = 2; w.face = 'wow'; w.flare = ms < B.ignite ? -0.12 : 0.42; w.look = [0, -2];
+    // Springs up: arms flung up, the hem pressed in by the rush of air, then blown out by the blast, which sets it turning.
+    const sp = fireSpin(ms);
+    hands(w, V_UP, true, 2.8); w.snap = 2; w.face = 'wow'; w.yaw = dir * sp.yaw; w.look = [0, -2];
+    w.flare = ms < B.ignite ? hemIn(riseAt((ms - B.leap) / 1000).v) : 0.42;
     return w;
   }
   if (ms < B.fall) {
@@ -268,11 +341,11 @@ export function power(t: number, d: number, _R: BendyRig, _T: number, k: number,
     if (v === 2) b = dir > 0 ? [b[0], [0.5, -0.95]] : [[-0.5, -0.95], b[1]];
     hands(w, b, true, s < 0.12 ? 2.8 : 1.8); w.snap = s < 0.12 ? 2.4 : 1.5; w.face = 'laugh';
     w.bend = 3 * Math.sin(s * Math.PI * 2 / 0.7);
-    w.yaw = dir * 360 * smooth((ms - B.apex + 60) / (B.fall - B.apex - 80));
-    w.flare = 0.34 + 0.06 * Math.sin(s * Math.PI * 2 / 0.9); w.look = [0, 0];
+    const sp = fireSpin(ms);
+    w.yaw = dir * sp.yaw; w.flare = 0.3 + 0.04 * Math.sin(s * Math.PI * 2 / 0.9) + hemIn(0, sp.w); w.look = [0, 0];
     return w;
   }
-  if (ms < B.land) { hands(w, WIDE, true, 2); w.face = 'happy'; w.snap = 1.5; w.flare = 0.24; w.look = [0, 1.5]; return w; }
+  if (ms < B.land) { const sp = fireSpin(ms); hands(w, WIDE, true, 2); w.face = 'happy'; w.snap = 1.5; w.yaw = dir * sp.yaw; w.flare = 0.24 + hemIn(0, sp.w); w.look = [0, 1.5]; return w; }
   const s = (ms - B.land) / 1000, pz = 780;
   if (s < 0.1) { hands(w, LOW, true, 2.2); w.snap = 2; w.face = 'happy'; w.dip = 2; w.flare = 0.18; w.look = [0, 0]; return w; }
   if (s * 1000 < 100 + pz) {

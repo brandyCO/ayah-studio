@@ -252,6 +252,8 @@ export class Bendy {
   /** Where each hand was last drawn while turned, and the time step since (its smear comes from how fast it went). */
   private ph: (number[] | null)[] = [null, null];
   private dt = 1 / 60;
+  /** The whole body's height (Want ty) last frame and its speed then, for the loose parts' inertia. */
+  private py: number | null = null; private vy = 0;
   private neck = [100, 125];
   private t = 0;
   face = '';
@@ -292,6 +294,21 @@ export class Bendy {
   step(dt: number, w: Want) {
     const n = Math.max(1, Math.ceil(dt / (1 / 480))), h = dt / n;
     for (let i = 0; i < 2; i++) this.elT[i] = w.el?.[i] && this.free[i] ? w.el[i] : null;
+    // Inertia (owner 2026-12-22, "realistic physics"): the hands, the head and the hem feel the whole body's rise and fall
+    // (a big move's ty) as a passenger feels a lift: pressed down as it shoots up, light in the air (everything falls
+    // together, so nothing weighs), carried on down when the feet stop it, then springing back. Each frame the change in
+    // the body's speed kicks them the other way. A step of more than 6000 units a second is a cut (a move starting below
+    // the screen), not a motion.
+    const ty = w.ty ?? 0;
+    if (this.py !== null && dt > 0) {
+      const vy = (ty - this.py) / dt;
+      if (Math.abs(vy) < 6000) {
+        const dv = vy - this.vy;
+        if (dv) { for (const H of this.hands) H.y.v += dv * 0.08; this.hy.v += dv * 0.05; this.flare.v -= dv * 0.0035; }
+        this.vy = vy;
+      } else this.vy = 0;
+    }
+    this.py = ty;
     for (let i = 0; i < n; i++) this.tick(h, w);
     this.t += dt; this.face = w.face; this.open = w.open;
     this.g[0] = w.tx ?? 0; this.g[1] = w.ty ?? 0; this.g[2] = w.rot ?? 0; this.g[3] = w.yaw ?? 0; this.g[4] = w.sc ?? 1; this.dt = dt;

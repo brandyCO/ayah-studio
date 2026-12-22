@@ -327,6 +327,9 @@ final class StageBendy {
         if (cur != null) {
             float s = (now - curAt) / 1000f;
             int i = (int) (s * 60);
+            // A move that ends off screen (a leap that drops back down) is held at its last frame while it fades out,
+            // never sprung back to where it stood.
+            if (i >= cur.n && leaving) { w.frame(cur, cur.n - 1); return; }
             if (i >= cur.n) cur = null;
             else { w.frame(cur, i); return; }
         }

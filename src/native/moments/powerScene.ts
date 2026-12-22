@@ -1,7 +1,7 @@
 // The power-up (and a level up) as the phone's own scene, built from its data (docs/native.md: a moment is a scene
 // built from its data, never read from a hidden web moment). The characters are the stage's (their bold hop and
 // cheer, placed here); the scene draws the rest: a warm glow that builds, the big flame each one stands in (drawFire
-// in the theme's colours, drawn once, then flickered, swayed and burst by the phone), shock rings and a flash, the
+// in the theme's colours, drawn once, then flickered, swayed and burst by the phone), shock rings and a bloom of light, the
 // screen's jolts, the number slamming in and flipping over to today's, the label, the level, the line, Continue.
 // The layout is streakFire.css written out as numbers. The page plays only the sparks (Stage) and the characters'
 // feelings. No sounds: haptics only, on the beats (the number landing and flipping, the light gathering, the fire
@@ -15,7 +15,7 @@ import { dir } from '../../i18n';
 import '../../i18n/late'; // the English strings outside the first page
 import { Scene, argb, drawCanvas, play, ready, svgCanvas, want, type MomentEvent, type Played } from '../moment';
 import * as stage from '../stage';
-import { stageActor } from '../stageActor';
+import { stageActor, warmTurns } from '../stageActor';
 import { FONT, cText, cssBox, cssCol, cssText, measure, mixHex, round, tCol, text, type Txt } from './draw';
 
 export interface PowerMoment {
@@ -36,6 +36,19 @@ const lampSvg = (n: number) => {
 };
 
 /** Plays it; false when the phone could not (nothing is shown then). Resolves when closed. */
+/** Draws the fire day's turned pictures ahead, into the device's keep (the day before it plays, in quiet moments), at
+ *  the size its stage will most likely have on this screen: run()'s layout with one line of each text. */
+export function warmPowerMoment(lvl: number): Promise<void> {
+  const W = innerWidth, H = innerHeight, IN = [`cel go sf sf-l${lvl}`];
+  const z = (c: string, d: number, more: string[] = []) => cssText(c, [...IN, ...more]).z || d;
+  const fs = z('sf-num', Math.max(92, Math.min(156, W * 0.3)));
+  const y = Math.max(H * 0.05, 24) + z('sf-kick', 14) * 1.3 + 4;
+  const below = Math.ceil(fs * 1.12 + Math.round(fs * 0.07) + Math.ceil(fs * 0.08)) + Math.max(22, z('sf-label', 24) * 1.08) * 1.25
+    + 12 + z('sf-level', 18) * 1.3 + 4 + z('sf-sub', 15) * 1.35 + 18 + 54 + 24;
+  const sh = Math.max(150, Math.min(H * 0.5, 440, H - y - below));
+  return warmTurns('power', lvl, (sh * 0.54 * 200) / 262, 'sf-actor');
+}
+
 export async function playPowerMoment(m: PowerMoment): Promise<boolean> {
   try { return await run(m); } catch (e) { console.warn('[w] power moment', e); return false; }
 }
@@ -191,7 +204,11 @@ async function run(c: PowerMoment): Promise<boolean> {
   // Continue (cel.css .cel-ok: the theme's deep gradient, its glow).
   const okL = s.layer({ i: pic(`${ok.key}|${SC}`, () => ok.draw(SC)), x: okR.x - 20, y: okR.y - 20, w: okW + 40, h: okH + 40, p: shake, op: 0 });
   s.layer({ i: tpic(okT), x: 20 + (okW - okT.w) / 2, y: 20 + (okH - okEdge - okT.h) / 2, w: okT.w, h: okT.h, p: okL });
-  const flash = s.layer({ k: 1, c: '#ffffffff', x: 0, y: 0, w: W, h: H, op: 0 });
+  // The burst of light as the fire catches: a round bloom from the feet up through the body, white at its heart and
+  // the flame's colours at its edge (never a grey wash over the whole screen).
+  const bloomR = Math.max(W, figH * 1.9), bloomY = foot - figH * 0.42;
+  const flash = s.layer({ k: 3, st: [[0, argb('#ffffff', 0.9)], [0.22, argb(FIRE.rim, 0.55)], [0.55, argb(FIRE.top, 0.18)], [1, argb(FIRE.top, 0)]],
+    cx: 0.5, cy: 0.5, rx: 0.5, ry: 0.5, x: W / 2 - bloomR / 2, y: bloomY - bloomR / 2, w: bloomR, h: bloomR, op: 0 });
 
   const okBtn = s.region([okR.x - 4, okR.y - 4, okW + 8, okH + 8], [], 'ok', false, true);
   const skipR = s.region(null, ['skip'], 'skip', false);
@@ -257,7 +274,7 @@ async function run(c: PowerMoment): Promise<boolean> {
       // Shock rings at the feet on landing.
       s.at(B.land + d, () => p.rings.forEach((rl, j) => s.anim(rl, [{ opacity: 0.95, scale: '.15 .05' }, { opacity: 0, scale: `${3.2 + j * 0.8} ${(3.2 + j * 0.8) * 0.3}` }], { d: 620 + j * 160, dl: j * 70, easing: 'cubic-bezier(.1, .7, .3, 1)' })));
     });
-    s.at(B.ignite, () => { s.anim(flash, [{ opacity: 0.45 }, { opacity: 0 }], { d: 300, easing: 'ease-out' }); jolt(10 + lvl * 3, 560); });
+    s.at(B.ignite, () => { s.anim(flash, [{ opacity: 0, scale: '.3' }, { opacity: 0.85, scale: '.62', offset: 0.18 }, { opacity: 0, scale: '1.15' }], { d: 420, easing: 'cubic-bezier(.2, .7, .3, 1)' }); jolt(10 + lvl * 3, 560); });
     s.at(B.land, () => jolt(4 + lvl, 300));
     s.at(B.slam + 200, () => jolt(5 + lvl, 240));
     s.at(B.flip + 160, () => jolt(6, 260));
@@ -374,7 +391,7 @@ async function run(c: PowerMoment): Promise<boolean> {
     }
   };
   // The move made ready with the pictures (its numbers sampled once), so it starts with the moment.
-  await Promise.all([ready(pics, 2500), ...me.map((a) => a.warmMove('power', lvl).catch(() => {}))]);
+  await Promise.all([ready(pics, 2500), ...me.map((a) => a.warmMove('power', lvl, undefined, true).catch(() => {}))]);
   try { played = await play(s, on); } catch {
     if (sid) stage.call('sparksDo', { id: sid, a: 'off', ms: 0 });
     for (const a of me) a.hide(0, 0);
