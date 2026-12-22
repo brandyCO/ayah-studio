@@ -135,7 +135,7 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
     // the numbers count up as each tile lands
     stage.querySelectorAll<HTMLElement>('.cl-tile span').forEach((el, k) => countUp(el, 300 + k * 120));
     foot.replaceChildren(h('button', { class: 'cl-btn', type: 'button', onclick: () => { run.endGo(); if (run.endPage === 1 && page2) { page2(); page2 = null; } } }, ct('c.continue')));
-    void import('./actor').then(({ actor }) => { const a = actor('cl-end-a'); if (a) { me.append(a.el); if (e.pass) setTimeout(() => a.cheer(2400), 250); } });
+    void import('./actor').then(({ actor }) => { const a = actor('cl-end-a'); if (a) { me.append(a.el); if (e.pass) setTimeout(() => void import('./charStates').then(({ charState }) => charState(a, 'big', { ms: 2400 })), 250); } });
   }
 
   const optBtn = (o: Opt, cls: string, onclick?: () => void) => h('button', {

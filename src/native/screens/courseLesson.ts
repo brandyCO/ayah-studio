@@ -2,6 +2,8 @@
 // LessonRun) and its cards' data views (courseCards.ts `V`), never from the page. No web lesson is built under it.
 // Text goes over as it is: Quran and hadith text unchanged and never cut (no `ln`), the Quran in KFGQPC (`f: 'q'`).
 // Rule 7: nothing on the Arabic shakes (a wrong pair only turns red).
+import { charState } from '../../ui/charStates';
+import type { Actor } from '../../ui/actor';
 import type { Gesture } from '../../ui/feelings';
 import { feel } from '../../haptics';
 import { FLAG } from '../../ui/courseModel';
@@ -85,8 +87,9 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
     // for a miss (never sad); the friend in a scenario answers too; a new card: the friend nods as it speaks
     if (laid && run && !run.end) {
       const rr = run, ok = !!rr.sheet?.ok;
-      if (rr.sheet && feltAt !== rr.asked) { feltAt = rr.asked; setTimeout(() => { const a = courseActor('coach'), b = courseActor('cast'); if (ok) { a?.happy(); b?.move(CAST_MOVE[rr.cast]?.[0] ?? 'happy'); } else { a?.encourage(); b?.move(CAST_MOVE[rr.cast]?.[1] ?? 'encourage'); } }, 80); }
-      else if (!rr.sheet && cardAt !== rr.at) { cardAt = rr.at; setTimeout(() => courseActor('cast')?.nod(), 300); }
+      if (rr.sheet && feltAt !== rr.asked) { feltAt = rr.asked; setTimeout(() => { const a = courseActor('coach'), b = courseActor('cast'); if (ok) { charState(a as unknown as Actor, 'right', { streak: rr.combo }); b?.move(CAST_MOVE[rr.cast]?.[0] ?? 'happy'); } else { charState(a as unknown as Actor, 'wrong'); b?.move(CAST_MOVE[rr.cast]?.[1] ?? 'encourage'); } }, 80); }
+      // a new card: the coach thinks before a question (the shared states: Plan going native's charStates.ts), the friend nods as it speaks
+      else if (!rr.sheet && cardAt !== rr.at) { cardAt = rr.at; const q = rr.cards[rr.at]; if (q && q.k !== 'read') charState(courseActor('coach') as unknown as Actor, 'think'); setTimeout(() => courseActor('cast')?.nod(), 300); }
     }
     if (laid) void syncSpot(run, laid, () => void paint());
     // Rising now (courseUi.ts showTree: see-through first, then .26 s): the path's bars and characters go with the rise,
