@@ -116,7 +116,10 @@ const ref = (u: string | undefined, ids: Map<string, N>) => { const m = u && /ur
 /** What one drawing pass draws: only `keep` (and what lies under it), through `on` (their groups); `free` = leave out the
  *  clip paths of the groups round them (the pupils, drawn whole and clipped by the player where they look). */
 interface Pass { ids: Map<string, N>; w: number; h: number; keep: Set<N>; on: Set<N>; free: boolean; seen?: (n: N, m: M) => void }
-const layer = (P: Pass) => ctx2d(canvas(P.w, P.h));
+// Every canvas of a pass is drawn in memory (willReadFrequently), as the picture it ends on is read back: a layer on the
+// GPU had to be read back each time it went onto the picture, which on a phone's WebView (and far more on an emulator's)
+// stalled the page (charrec run 4: 0.3-0.7 s of getImageData / drawImage a moment).
+const layer = (P: Pass) => ctx2d(canvas(P.w, P.h), true);
 /** Takes a picture's alpha down to the luminance of a mask drawn in `mk` (white keeps, black takes away). */
 function luminance(m: Ctx, w: number, h: number) {
   const d = m.getImageData(0, 0, w, h), px = d.data;
@@ -125,6 +128,33 @@ function luminance(m: Ctx, w: number, h: number) {
     px[i] = px[i + 1] = px[i + 2] = 0;
   }
   m.putImageData(d, 0, 0);
+}
+const WHITE = /^(#fff|#ffffff|white)$/i, BLACK = /^(#000|#000000|black)$/i;
+/** A mask made only of opaque white and black fills (the arms raised from behind the body: white keeps, black hides). */
+function plainMask(kids: N[], s: St): boolean {
+  for (const k of kids) {
+    if (k.a.opacity && +k.a.opacity !== 1) return false;
+    const ss = inherit(s, k.a);
+    if (k.t === 'g') { if (!plainMask(k.k, ss)) return false; continue; }
+    if (!SHAPE.has(k.t)) continue;
+    if (k.t === 'line' || ss.stroke !== 'none' || ss.fo !== 1 || !(WHITE.test(ss.fill) || BLACK.test(ss.fill))) return false;
+  }
+  return true;
+}
+/** Such a mask drawn straight into alpha, white painted on and black cut out: the same as its luminance (also on the
+ *  anti-aliased edges) without reading the pixels back. */
+function maskShapes(c: Ctx, kids: N[], m: M, s: St) {
+  for (const k of kids) {
+    const mm = k.a.transform ? mul(m, tf(k.a.transform)) : m, ss = inherit(s, k.a);
+    if (k.t === 'g') { maskShapes(c, k.k, mm, ss); continue; }
+    if (!SHAPE.has(k.t)) continue;
+    const p = outline(k);
+    if (!p) continue;
+    c.setTransform(...mm);
+    c.globalCompositeOperation = BLACK.test(ss.fill) ? 'destination-out' : 'source-over';
+    c.fillStyle = '#fff'; c.fill(p, ss.fr);
+  }
+  c.globalCompositeOperation = 'source-over';
 }
 function paint(c: Ctx, n: N, m: M, s: St, alpha: number) {
   const p = outline(n);
@@ -174,10 +204,33 @@ function draw(c: Ctx, n: N, m: M, s: St, P: Pass, kept: boolean) {
   // A clip of several shapes, a mask: cut the layer down to them; then the layer goes on with its opacity.
   const cut = (k: Ctx) => { t.save(); t.setTransform(1, 0, 0, 1, 0, 0); t.globalCompositeOperation = 'destination-in'; t.drawImage(k.canvas, 0, 0); t.restore(); };
   if (clip && clip.k.length !== 1) { const k = layer(P); shapes(k, clip.k, mm, ST0, P, true); cut(k); }
-  if (mask) { const k = ctx2d(canvas(P.w, P.h), true); shapes(k, mask.k, mm, ST0, P, false); luminance(k, P.w, P.h); cut(k); }
+  if (mask) {
+    const k = ctx2d(canvas(P.w, P.h), true);
+    if (plainMask(mask.k, ST0)) maskShapes(k, mask.k, mm, ST0);
+    else { shapes(k, mask.k, mm, ST0, P, false); luminance(k, P.w, P.h); }
+    cut(k);
+  }
   c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = op; c.drawImage(t.canvas, 0, 0); c.restore();
 }
 
+/** The box of a picture's pixels that show (x1 < 0: none): rows from the top and the bottom, then only the columns
+ *  outside the box found so far (most of a figure's pixels are never looked at one by one). */
+function covers(c: Ctx, w: number, h: number): [number, number, number, number] {
+  const d = c.getImageData(0, 0, w, h).data, a = new Uint32Array(d.buffer, d.byteOffset, w * h);
+  const lit = (y: number) => { for (let i = y * w, e = i + w; i < e; i++) if (a[i]) return true; return false; };
+  let y0 = 0;
+  while (y0 < h && !lit(y0)) y0++;
+  if (y0 === h) return [0, 0, -1, -1];
+  let y1 = h - 1;
+  while (y1 > y0 && !lit(y1)) y1--;
+  let x0 = w, x1 = -1;
+  for (let y = y0; y <= y1; y++) {
+    const r = y * w;
+    for (let x = 0; x < x0; x++) if (a[r + x]) { x0 = x; break; }
+    for (let x = w - 1; x > x1; x--) if (a[r + x]) { x1 = x; break; }
+  }
+  return [x0, y0, x1, y1];
+}
 /** Draws `keep` of the drawing on the player's pixel grid (1 unit = `px` pixels) and keeps what it covers, as a picture
  *  placed in the drawing's units. */
 async function shot(d: Doc, keep: N[], px: number, o: { free?: boolean; seen?: (n: N, m: M) => void } = {}): Promise<Part | null> {
@@ -189,12 +242,7 @@ async function shot(d: Doc, keep: N[], px: number, o: { free?: boolean; seen?: (
   const cv = canvas(w, h), c = ctx2d(cv, true);
   draw(c, d.root, [px, 0, 0, px, -VB.x * px, -VB.y * px], ST0, P, false);
   // What it covers.
-  const a = c.getImageData(0, 0, w, h).data;
-  let x0 = w, y0 = h, x1 = -1, y1 = -1;
-  for (let y = 0; y < h; y++) {
-    const row = y * w * 4;
-    for (let x = 0; x < w; x++) if (a[row + x * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; }
-  }
+  const [x0, y0, x1, y1] = covers(c, w, h);
   if (x1 < 0) return null;
   const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
   let bm: Img;

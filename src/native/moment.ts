@@ -14,6 +14,7 @@
 // Without the plugin (the web, a build before it) the web moment plays as before. In the dev server and the benches a
 // stand-in (`__moment`, momentSim.ts) plays the same scene on a canvas, so a moment can be checked in Chromium.
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
+import { pngBase64 } from './pngEncode';
 import { hasPlugin } from '../native';
 import { feature } from '../features';
 
@@ -173,46 +174,9 @@ export function forget(ids: number[]) {
 }
 const hold = (ids: number[], d: number) => { for (const i of ids) { const n = (inUse.get(i) ?? 0) + d; if (n > 0) inUse.set(i, n); else inUse.delete(i); } };
 
-// PNG encoding off the page's thread (a worker with an OffscreenCanvas): on a slow phone encoding was most of the cost
-// of a moment's pictures. Without OffscreenCanvas the page encodes.
-let enc: Worker | null | undefined;
-let encN = 0;
-const encWait = new Map<number, (d: string | null) => void>();
-function encoder(): Worker | null {
-  if (enc !== undefined) return enc;
-  enc = null;
-  try {
-    if (typeof OffscreenCanvas === 'function' && typeof createImageBitmap === 'function') {
-      const src = `onmessage = async (e) => { const { n, bm } = e.data; try { const c = new OffscreenCanvas(bm.width, bm.height);
-        c.getContext('2d').drawImage(bm, 0, 0); bm.close(); const b = await c.convertToBlob({ type: 'image/png' });
-        const u = new FileReaderSync().readAsDataURL(b); postMessage({ n, d: u.slice(u.indexOf(',') + 1) }); } catch { postMessage({ n, d: null }); } };`;
-      enc = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
-      enc.onmessage = (e: MessageEvent<{ n: number; d: string | null }>) => { encWait.get(e.data.n)?.(e.data.d); encWait.delete(e.data.n); };
-    }
-  } catch { enc = null; }
-  return enc;
-}
-async function pngOf(c: HTMLCanvasElement): Promise<string> {
-  const w = encoder();
-  if (w) {
-    try {
-      const bm = await createImageBitmap(c);
-      const n = ++encN;
-      const d = await new Promise<string | null>((r) => { encWait.set(n, r); w.postMessage({ n, bm }, [bm]); });
-      if (d) return d;
-    } catch { /* encoded here instead */ }
-  }
-  return pngHere(c);
-}
-function pngHere(c: HTMLCanvasElement): Promise<string> {
-  return new Promise((ok, no) => c.toBlob((b) => {
-    if (!b) { no(new Error('no picture')); return; }
-    const r = new FileReader();
-    r.onload = () => { const u = String(r.result); ok(u.slice(u.indexOf(',') + 1)); };
-    r.onerror = () => no(r.error);
-    r.readAsDataURL(b);
-  }, 'image/png'));
-}
+// PNG encoding off the page's thread (pngEncode.ts, shared with the character's pictures): on a slow phone encoding was
+// most of the cost of a moment's pictures.
+const pngOf = (c: HTMLCanvasElement) => pngBase64(c);
 
 /** An SVG drawn at w × h CSS px (× scale): the art's own pictures, never redrawn by CSS. */
 export async function svgCanvas(svg: string, w: number, h: number, scale: number): Promise<HTMLCanvasElement> {

@@ -6,6 +6,7 @@
 import { pieces, type Pose } from '../ui/folkDraw';
 import type { Xp } from '../ui/figure';
 import type { EyesPart, Part, Piece } from '../ui/folkPlay';
+import { pngBase64 } from './pngEncode';
 
 /** A part as Android takes it: a PNG and where it sits, in the drawing's units (200 × 262, the ground at 250). */
 export interface NPart { png: string; x: number; y: number; w: number; h: number }
@@ -18,15 +19,9 @@ export type BuildRes = { id: number; pieces?: Record<string, NPiece>; err?: stri
 
 async function png(p: Part | null | undefined): Promise<NPart | null> {
   if (!p) return null;
-  const bm = p.bm as ImageBitmap | OffscreenCanvas;
-  const c = new OffscreenCanvas(bm.width, bm.height);
-  (c.getContext('2d') as OffscreenCanvasRenderingContext2D).drawImage(bm, 0, 0);
-  if ('close' in bm && typeof bm.close === 'function') bm.close();
-  const blob = await c.convertToBlob({ type: 'image/png' });
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-  let s = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return { png: btoa(s), x: p.x, y: p.y, w: p.w, h: p.h };
+  // Encoded off the page's thread where it can be (pngEncode.ts): on the emulator encoding a spin's pictures was
+  // 0.5–2.3 s of the page's own time a moment (charrec run 4).
+  return { png: await pngBase64(p.bm as ImageBitmap | OffscreenCanvas), x: p.x, y: p.y, w: p.w, h: p.h };
 }
 
 async function eyes(e: EyesPart): Promise<NEyes> {

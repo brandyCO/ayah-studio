@@ -16,6 +16,7 @@ import '../../i18n/late'; // the English strings outside the first page
 import { Scene, argb, drawCanvas, play, ready, svgCanvas, want, type MomentEvent, type Played } from '../moment';
 import * as stage from '../stage';
 import { stageActor, warmTurns } from '../stageActor';
+import { pngBase64 } from '../pngEncode';
 import { FONT, cText, cssBox, cssCol, cssText, measure, mixHex, round, tCol, text, type Txt } from './draw';
 
 export interface PowerMoment {
@@ -334,7 +335,9 @@ async function run(c: PowerMoment): Promise<boolean> {
   }
   gm.push(0, 0, 0, 1, 0);
   const u = figW / 200, fL = -0.8 * figW, fT = -figH * 0.07 - 4, fW = figW * 1.6, fH = figH * 0.07 + 4 + figW * 0.06 + R * 0.5;
-  const front = drawCanvas(fW, fH, SC, (g) => {
+  // Encoded off the page's thread (pngEncode.ts): toDataURL here was the fire day's longest task on the emulator,
+  // 0.6-1.1 s at 1×-12× and 8.9 s in old-phone mode (charrec run 4).
+  const front = await pngBase64(drawCanvas(fW, fH, SC, (g) => {
     g.lineJoin = 'round';
     g.translate(-fL, -fT); // origin at the feet's centre
     // The flame's base in one piece, faded in over the feet only (from the knees it hid the robe's hem and legs, and
@@ -345,7 +348,7 @@ async function run(c: PowerMoment): Promise<boolean> {
     const fade = g.createLinearGradient(0, y1, 0, figH * 0.02);
     fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(0.55, 'rgba(0,0,0,.55)'); fade.addColorStop(1, 'rgba(0,0,0,1)');
     g.fillStyle = fade; g.fillRect(-figW * 2, y1 - 2, figW * 4, figH);
-  }).toDataURL('image/png').split(',')[1];
+  }));
   // Box units: the feet's centre is (100, figH/u) in the figure's box.
   for (const a of me) a.fire({ m: gm, k: 0, ms: 0, front, fx: 100 + fL / u, fy: figH / u + fT / u, fw: fW / u, fh: fH / u, fop: 0, fms: 0 });
   const litUp = (ms: number) => { for (const a of me) a.fire({ k: 0.18, ms, fop: 1, fms: ms ? 260 : 0 }); };
