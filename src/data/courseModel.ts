@@ -53,10 +53,16 @@ export function cardId(c: string, u: string, item: number, fmt: string, round: n
 }
 
 /** The starting guess before any answer: harder formats and later rounds start harder. */
-const FMT: Record<string, number> = { read: -9, choice: -0.6, match: -0.3, pieces: 0, order: 0.1, letters: 0.3, spell: 0.5, fade: 0.4, type: 0.7, trace: 0.2 };
+const FMT: Record<string, number> = { read: -9, choice: -0.6, match: -0.3, pieces: 0, order: 0.1, letters: 0.3, spell: 0.5, fade: 0.4, type: 0.7, trace: 0.2,
+  // the hadith method's formats, from what each asks (recognise < rebuild < recall)
+  wordmean: -0.6, wordpick: -0.4, wordmatch: -0.3, hear: -0.4, gapear: 0.1, meanbuild: 0.1, picture: -0.5, why: -0.3, benefit: -0.3, scenario: -0.2, maporder: 0.2, sort: 0, myth: -0.2, fits: 0.1 };
+/** A card made easier by its knob (two options instead of four, fewer extra pieces, the first letter shown, a hint)
+ *  carries its format with a trailing z (cardId keeps letters only): it starts about one step easier. */
+const KNOB = 1.0;
 function prior(id: string): number {
   const [, , , f, r] = id.split('/');
-  return (FMT[f] ?? 0) + 0.45 * Number(r);
+  const eased = f.endsWith('z') && FMT[f.slice(0, -1)] !== undefined;
+  return (FMT[eased ? f.slice(0, -1) : f] ?? 0) - (eased ? KNOB : 0) + 0.45 * Number(r);
 }
 let pooled: Record<string, number> | null = null;
 function pool(): Record<string, number> {
@@ -76,7 +82,7 @@ export function startDiff(id: string, f: { len: number; rare: number; close: num
   const v = prior(id) + 0.12 * Math.min(12, Math.max(0, f.len - 2)) + 0.8 * f.rare + 1.1 * f.close + (f.ar ? 0.35 : 0);
   seeded.set(id, Math.round(v * 100) / 100);
 }
-const fmtOf = (id: string) => id.split('/')[3] ?? '';
+const fmtOf = (id: string) => { const f = id.split('/')[3] ?? ''; return f.endsWith('z') && FMT[f.slice(0, -1)] !== undefined ? f.slice(0, -1) : f; };
 // one skill per course and one per format in it (good at choosing, weaker at spelling); a format not met yet = the course's
 const skill = (c: string, id?: string) => { const s = load().s; return (id ? s[`${c}:${fmtOf(id)}`] : undefined) ?? s[c] ?? 0.9; };
 
@@ -89,12 +95,17 @@ export function tune<T>(c: string, cards: T[], idOf: (x: T) => string | null, n:
   const m = Math.min(n, cards.length);
   if (m <= 0) return [];
   const left = cards.map((x) => { const id = idOf(x); return { x, p: id ? chance(c, id) : TARGET, b: id ? fmtBias(c, fmtOf(id), easy) : 0 }; });
-  const target = (j: number) => (m <= 2 ? TARGET : j === 0 || j === m - 1 ? 0.9 : 0.7);
+  // the lesson's shape (analysis thread 22 Dec, 80–90 % right overall with a ~90 / ~70 / ~90 shape): the opening
+  // quarter and the closing cards ~92 %, two stretch cards in the middle ~70 %, the rest ~80 % (12 cards: 82 %)
+  const ends = Math.max(1, Math.round(m / 4)), mid = Math.floor((m - 1) / 2);
+  const stretch = (j: number) => m >= 6 && (j === mid || j === mid + 1);
+  const target = (j: number) => (m <= 2 ? TARGET : j < ends || j >= m - Math.max(1, ends - 1) ? 0.92 : stretch(j) ? 0.7 : 0.8);
   const cost = (y: { p: number; b: number }, j: number) => Math.abs(y.p - target(j)) + y.b;
   // the two ~90 % ends are filled first (a greedy pass in order left the last slot only the hard cards: the simulated
   // learners got ~65 % on it), then the middle in order
   const out: (T | undefined)[] = new Array(m);
-  const order = m <= 2 ? [...Array(m).keys()] : [0, m - 1, ...Array.from({ length: m - 2 }, (_, k) => k + 1)];
+  const all = [...Array(m).keys()], isEnd = (j: number) => target(j) > 0.9;
+  const order = m <= 2 ? all : [...all.filter(isEnd), ...all.filter(stretch), ...all.filter((j) => !isEnd(j) && !stretch(j))];
   for (const j of order) {
     let best = 0;
     left.forEach((y, k) => { if (cost(y, j) < cost(left[best], j)) best = k; });

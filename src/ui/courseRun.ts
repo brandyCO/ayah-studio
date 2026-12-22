@@ -521,7 +521,7 @@ function tipCard(f: string): Card {
   return { k: 'read', key: `tip:${f}`, item: -1, view: [{ t: 'kicker', s: ct('c.newFmt') }, { t: 'lead', s: ct((TIPS.has(f) ? `c.tip.${f}` : 'c.tip.any') as 'c.tip.any') }] };
 }
 /** The model's id of a card in a lesson (round: the step's, the Boss / hard ones 3). */
-const modelId = (c: string, u: string, step: number, x: Card) => x.item < 0 || x.k === 'read' ? null : cardId(c, u, x.item, x.fmt ?? x.k, x.hard || step >= UNIT_ROUNDS ? 3 : step % ROUNDS);
+const modelId = (c: string, u: string, step: number, x: Card) => x.item < 0 || x.k === 'read' ? null : cardId(c, u, x.item, (x.fmt ?? x.k) + (x.lv === 0 && /^w[mp]:/.test(x.key) ? 'z' : ''), x.hard || step >= UNIT_ROUNDS ? 3 : step % ROUNDS);
 /** Each card's starting difficulty from its own features (doc "From idea to screen"), before any answer is pooled. */
 function seedDiffs(c: string, u: string, step: number, cards: Card[]) {
   const words = (t: string) => t.split(/\s+/).filter(Boolean);

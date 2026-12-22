@@ -23,7 +23,7 @@ await p.goto('http://localhost:5199/bench/sim.html');
 await p.evaluate(() => import('/src/data/courseModel.ts')).catch(() => {});
 await p.waitForLoadState('load');
 await p.waitForTimeout(1500);
-const out = await p.evaluate(async ({ L, D, ACCEPT, REVIEW_LESSON }) => {
+const out = await p.evaluate(async ({ L, D, ACCEPT, REVIEW_LESSON, EASY }) => {
   // nothing leaves the test: the model's anonymous answer rows would go to the server
   window.fetch = () => Promise.resolve(new Response('', { status: 503 }));
   // ...and the answer queues stay empty (a synchronous run never lets their sending finish; they piled up and crashed the tab)
@@ -44,22 +44,28 @@ const out = await p.evaluate(async ({ L, D, ACCEPT, REVIEW_LESSON }) => {
 
   // ---------- A. difficulty picker ----------
   for (const cond of ['new', 'pooled']) {
-    let right = 0, n = 0, oracle = 0, oN = 0; const slot = [[0, 0], [0, 0], [0, 0]]; const errAt = {}; const shape = [];
+    let right = 0, n = 0, oracle = 0, oN = 0; const band = [[0, 0], [0, 0], [0, 0]], bandO = [[0, 0], [0, 0], [0, 0]]; const slot = [[0, 0], [0, 0], [0, 0]]; const errAt = {}; const shape = [];
     for (let i = 0; i < L; i++) {
       const theta = 0.9 + 0.9 * gauss(), fo = Object.fromEntries(fmts.map((f) => [f, 0.4 * gauss()]));
       const bank = [];
       for (let ls = 0; ls < 10; ls++) for (let k = 0; k < 30; k++) {
         const f = fmts[Math.floor(rnd() * fmts.length)], r = Math.floor(rnd() * 4);
-        bank.push({ id: `arbain/h${ls + 1}/${k}/${f}/${r}`, f, d: FMT[f] + 0.45 * r + 0.5 * gauss() - 0.3 * r, ls });
+        const d = FMT[f] + 0.45 * r + 0.5 * gauss() - 0.3 * r;
+        bank.push({ id: `arbain/h${ls + 1}/${k}/${f}/${r}`, f, d, ls, base: k });
+        // the difficulty knob (analysis thread 09:34Z): the same card made easier (two options instead of four, fewer
+        // extra pieces, the first letter shown, a hint); one variant of a card per lesson at most
+        if (EASY) bank.push({ id: `arbain/h${ls + 1}/${k}/${f}z/${r}`, f, d: d - 1.1 + 0.2 * gauss(), ls, base: k });
       }
       fresh(cond === 'pooled' ? Object.fromEntries(bank.map((x) => [x.id, Math.round((x.d + 0.2 * gauss()) * 100) / 100])) : null);
       let a = 0;
       for (let ls = 0; ls < 10; ls++) {
         const cand = bank.filter((x) => x.ls === ls);
-        const picked = M.tune(C, cand, (x) => x.id, 12);
+        // one variant of a card in a lesson: a pick holding both drops the sibling the picker liked less and picks again
+        let pool = cand, picked = M.tune(C, pool, (y) => y.id, 12);
+        for (let t = 0; t < 6; t++) { const dup = picked.find((x, j) => picked.findIndex((y) => y.base === x.base) !== j); if (!dup) break; pool = pool.filter((y) => y !== dup); picked = M.tune(C, pool, (y) => y.id, 12); }
         { // the best the cards allowed: the same slots filled knowing each card's true chance
-          const left = cand.map((x) => sig(theta + fo[x.f] - x.d)), tg = (j) => (j === 0 || j === 11 ? 0.9 : 0.7);
-          for (const j of [0, 11, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) { let bi = 0; left.forEach((q, k) => { if (Math.abs(q - tg(j)) < Math.abs(left[bi] - tg(j))) bi = k; }); oracle += left.splice(bi, 1)[0]; oN++; }
+          const left = cand.map((x) => sig(theta + fo[x.f] - x.d)), tg = (j) => (j < 3 || j >= 10 ? 0.92 : j === 5 || j === 6 ? 0.7 : 0.8);
+          for (const j of [0, 1, 2, 10, 11, 5, 6, 3, 4, 7, 8, 9]) { let bi = 0; left.forEach((q, k) => { if (Math.abs(q - tg(j)) < Math.abs(left[bi] - tg(j))) bi = k; }); const q = left.splice(bi, 1)[0]; oracle += q; oN++; const bo = theta < 0.4 ? 0 : theta < 1.4 ? 1 : 2; bandO[bo][0] += q; bandO[bo][1]++; }
         }
         picked.forEach((x, j) => {
           const pt = sig(theta + fo[x.f] - x.d), bin = a < 10 ? 10 : a < 20 ? 20 : a < 40 ? 40 : a < 80 ? 80 : 120;
@@ -67,12 +73,13 @@ const out = await p.evaluate(async ({ L, D, ACCEPT, REVIEW_LESSON }) => {
           const ok = rnd() < pt;
           M.answered(C, x.id, null, ok, 3000);
           right += ok ? 1 : 0; n++; a++;
-          if (ls >= 2) { const s = j === 0 || j === 11 ? (j === 0 ? 0 : 2) : 1; slot[s][0] += ok ? 1 : 0; slot[s][1]++; }
+          const bd = theta < 0.4 ? 0 : theta < 1.4 ? 1 : 2; band[bd][0] += ok ? 1 : 0; band[bd][1]++;
+          if (ls >= 2) { const s = j < 3 ? 0 : j >= 10 ? 2 : 1; slot[s][0] += ok ? 1 : 0; slot[s][1]++; }
         });
       }
     }
     const mean = (v) => v.reduce((x, y) => x + y, 0) / v.length;
-    res[`A_${cond}`] = { right: right / n, best: oracle / oN, first: slot[0][0] / slot[0][1], middle: slot[1][0] / slot[1][1], last: slot[2][0] / slot[2][1],
+    res[`A_${cond}`] = { weak: band[0][0] / band[0][1], mid: band[1][0] / band[1][1], strong: band[2][0] / band[2][1], bestBands: bandO.map(([a, b]) => a / b), right: right / n, best: oracle / oN, first: slot[0][0] / slot[0][1], middle: slot[1][0] / slot[1][1], last: slot[2][0] / slot[2][1],
       err: Object.fromEntries(Object.entries(errAt).map(([k, v]) => [k, Math.round(mean(v) * 1000) / 1000])) };
   }
 
@@ -155,7 +162,7 @@ const out = await p.evaluate(async ({ L, D, ACCEPT, REVIEW_LESSON }) => {
     res.C = { placedRight: right / L, passedWrongly: fp / L, heldBackWrongly: fn / L, maxAsked, meanAsked: sumAsked / L };
   }
   return res;
-}, { L: Number(nL), D: Number(nD), ACCEPT: Number(acc), REVIEW_LESSON: Number(process.env.RL || 12) });
+}, { L: Number(nL), D: Number(nD), ACCEPT: Number(acc), REVIEW_LESSON: Number(process.env.RL || 12), EASY: process.env.EASY !== '0' });
 await b.close();
 
 const pct = (x) => `${Math.round(x * 1000) / 10} %`;
@@ -171,6 +178,7 @@ const checks = [
   ['B lines that can wait a day come back at >= 80 % predicted (p10)', `median ${B.predLongMedian.toFixed(3)}, p10 ${B.predLongP10.toFixed(3)} (all reviews: median ${B.predMedian.toFixed(3)}; ${pct(B.shortShare)} short-lived)`, B.predLongP10 >= 0.8],
   ['B lines waiting 2+ days once due (one session a day, 80 % take the offered review)', pct(B.late2), B.late2 <= 0.1],
   ['B no backlog at the end (what one day\'s reviews clear)', `max ${B.backlogMax}, end ${B.backlogEnd}`, B.backlogEnd <= 16],
+  ['A by ability (pooled): weak / middle / strong all 75–92 %', `${(out.A_pooled.weak * 100).toFixed(1)} / ${(out.A_pooled.mid * 100).toFixed(1)} / ${(out.A_pooled.strong * 100).toFixed(1)} % (best the cards allowed ${out.A_pooled.bestBands.map((v) => (v * 100).toFixed(1)).join(' / ')})`, [out.A_pooled.weak, out.A_pooled.mid, out.A_pooled.strong].every((v) => v >= 0.75 && v <= 0.92)],
   ['B predicted recall matches real (within 7 points per band)', `${(B.calibGap * 100).toFixed(1)} points`, B.calibGap <= 0.07],
   ['C settles in 8 questions or fewer', `max ${C.maxAsked}, mean ${C.meanAsked.toFixed(1)}`, C.maxAsked <= 8],
   ['C placed right >= 90 %', `${pct(C.placedRight)} (passed wrongly ${pct(C.passedWrongly)})`, C.placedRight >= 0.9],
