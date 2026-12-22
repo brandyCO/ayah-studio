@@ -121,7 +121,7 @@ export function mount(root: HTMLElement): () => void {
   // Friends on the path (path idea 9): who reached which unit, asked once each time the path opens; this player's own
   // place sent when it moves.
   let friends: CourseFriend[] = [], friendsDue = true, placeSent = -1;
-  let map: CourseMap | null = null, failed = false, earlier = 2, ask: { sub: string; go: Act; title?: string; label?: string; alt?: { label: string; go: Act }; alt2?: { label: string; go: Act } } | null = null, first = true, warmed = false;
+  let map: CourseMap | null = null, failed = false, earlier = 2, ask: { sub: string; go: Act; title?: string; label?: string; alt?: { label: string; go: Act }; alt2?: { label: string; go: Act } } | null = null, first = true, warmed = false, asksDone = false;
   const scr = surface(SID, root, async (tp, L) => {
     if (isTopic(c)) {
       const known = await topics().catch(() => null);
@@ -165,6 +165,9 @@ export function mount(root: HTMLElement): () => void {
     // unit's unlock test and Legendary open as before
     const tipAt = (id: string, s: Step, ti: TipInfo) => {
       if (s.k === 'chest') return;
+      // a question in the dock (new to this course, jump here…) gives way: tapping a coin is the answer (rig run 356: the
+      // popover opened over it)
+      if (ask) { ask = null; asksDone = true; scr.paint(); }
       const r = laid?.[id], a = s.act;
       if (!r || a.t === 'unlock' || a.t === 'legend') { act(a); return; }
       haptic();
@@ -173,7 +176,8 @@ export function mount(root: HTMLElement): () => void {
         go: locked ? undefined : { label: done ? ct('c.practice') : ct('c.start'), c: ti.face, xp: done ? undefined : 15, run: () => act(a) },
         alt: locked ? { label: ct('c.topics'), run: () => { location.hash = `#/learn/c/${c}/topics`; } } : undefined });
     };
-    if (!ask && !tip) { const pa = placeAsk(c, map) ?? levelAsk(c, map); if (pa) ask = pa; }
+    // the course's own questions, one a visit: once one is answered or put away, the next waits for the next visit
+    if (!ask && !tip && !asksDone) { const pa = placeAsk(c, map) ?? levelAsk(c, map); if (pa) ask = pa; }
     const kids: N[] = [];
     // which unit opens a locked level (its first lesson says Jump here) and which is first on screen, then every item
     // built at once (one after another, each waiting for its pictures, the path took seconds to open)
@@ -219,7 +223,7 @@ export function mount(root: HTMLElement): () => void {
         chunky(q.label ?? ct('c.jumpGo'), tp.on(() => { ask = null; act(q.go); }), q.alt ? VIOLET[0] : GREEN[0], q.alt ? VIOLET[1] : GREEN[1]),
         q.alt ? chunky(q.alt.label, tp.on(() => { const g = q.alt!.go; ask = null; act(g); }), L.soft, L.line, L.text, { bd: [2, L.line] }) : null,
         q.alt2 ? chunky(q.alt2.label, tp.on(() => { const g = q.alt2!.go; ask = null; act(g); }), L.soft, L.line, L.text, { bd: [2, L.line] }) : null,
-        chunky(t('common.cancel'), tp.on(() => { ask = null; scr.paint(); }), L.soft, L.line, L.text, { bd: [2, L.line] }));
+        chunky(t('common.cancel'), tp.on(() => { ask = null; asksDone = true; scr.paint(); }), L.soft, L.line, L.text, { bd: [2, L.line] }));
     } else if (m.next || coursePractice(c, map)) {
       const n = m.next, D = [...LW, 'lp-dock'], pr = coursePractice(c, map);
       const cB = cssBox('button:lp-cont hue-green', D), cZ = cssSize('button:lp-cont hue-green', D);

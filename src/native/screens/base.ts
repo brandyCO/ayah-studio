@@ -436,7 +436,10 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
   const park = () => { parked = { dark: look().dark, w: innerWidth }; return ui().hide({ sid }).catch(() => {}); };
   const actors = new Map<string, StageActor & { code?: string }>();
   const away = () => !root.isConnected || root.classList.contains('screen-kept') || root.classList.contains('screen-warm');
-  const surfaceOf = (b: Built, L: Look): Surface => ({ sid, x: 0, y: 0, w: innerWidth, h: 0, scroll: true, bg: b.bg ?? L.bg, top: b.top ? { ...b.top, id: b.top.id ?? '__top' } : undefined, body: b.body, dock: b.dock, dockB: b.dockB ?? 0, at: b.at,
+  // the characters standing in the dock itself (never cut by it)
+  let dockIds = new Set<string>();
+  const idsOf = (n: N | null | undefined, out: Set<string>) => { if (!n) return out; if (n.id) out.add(n.id); for (const k of n.kids ?? []) idsOf(k, out); return out; };
+  const surfaceOf = (b: Built, L: Look): Surface => (dockIds = idsOf(b.dock, new Set()), { sid, x: 0, y: 0, w: innerWidth, h: 0, scroll: true, bg: b.bg ?? L.bg, top: b.top ? { ...b.top, id: b.top.id ?? '__top' } : undefined, body: b.body, dock: b.dock ? { ...b.dock, id: b.dock.id ?? '__dock' } : undefined, dockB: b.dockB ?? 0, at: b.at,
     grad: b.sky ? { y0: 0, y1: Math.max(innerHeight, 1200), stops: b.sky } : undefined });
   async function paint() {
     if (gone) return;
@@ -576,7 +579,10 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       const tb = laid[topId];
       // A character that is part of the top itself (the onboarding's question steps) is never cut by it (Marwan 5 Dec).
       const inTop = !!tb && at[1] < tb[1] + tb[3] && at[1] + at[3] > tb[1];
-      a.pin(true, tb && !inTop ? { x: 0, y: tb[1] + tb[3], w: innerWidth, h: Math.max(0, innerHeight - tb[1] - tb[3]) } : null);
+      // and only above the dock: a character scrolled down behind it is cut there, never over its buttons (the path's
+      // questions, rig run 356)
+      const dk = dockIds.has(id) ? undefined : laid.__dock, y0 = tb && !inTop ? tb[1] + tb[3] : 0, y1 = dk && dk[3] > 0 ? dk[1] : innerHeight;
+      a.pin(true, (tb && !inTop) || dk ? { x: 0, y: y0, w: innerWidth, h: Math.max(0, y1 - y0) } : null);
       a.place({ x: at[0], y: at[1], w: at[2], h: at[3] }, had ? glide : 0);
     }
   }
