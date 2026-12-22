@@ -33,6 +33,10 @@ final class UiN {
     var lv: String?, lvi: [String] = []
     /// a pad written on with a finger (its id): strokes drawn in ink (`c`, `z` thick) and sent back (`trace`)
     var tr: String?
+    /// seconds before a once-per-key anim (or a ring's sweep) starts
+    var ad: CGFloat = 0
+    /// a progress ring in the box (nativeUi.ts `ring`): share, stroke, share it sweeps from (nil: none); its colours
+    var ring: [CGFloat]?, ringFrom: CGFloat?, ringTrack: CGColor?, ringArc: CGColor?
     // set by layout
     var lines: [CTLine] = [], textRtl = false
 
@@ -44,6 +48,7 @@ final class UiN {
         n.shY = shY; n.shB = shB; n.shC = shC; n.op = op; n.clip = clip; n.kids = kids; n.tap = tap; n.hold = hold
         n.label = label; n.id = id; n.anim = anim; n.s = s; n.z = z; n.lh = lh; n.wt = wt; n.c = c; n.f = f; n.ta = ta
         n.ln = ln; n.ls = ls; n.img = img; n.code = code; n.lv = lv; n.lvi = lvi; n.tr = tr
+        n.ad = ad; n.ring = ring; n.ringFrom = ringFrom; n.ringTrack = ringTrack; n.ringArc = ringArc
         return n
     }
 
@@ -80,6 +85,11 @@ final class UiN {
         n.op = fl(o, "op") ?? 1; n.clip = (o["clip"] as? Bool) ?? false
         n.tr = o["tr"] as? String
         n.tap = o["tap"] as? String; n.hold = o["hold"] as? String; n.label = o["label"] as? String; n.id = o["id"] as? String; n.anim = o["anim"] as? String
+        n.ad = fl(o, "ad") ?? 0
+        if let rg = o["ring"] as? [Any], rg.count >= 4 {
+            n.ring = [num(rg[0]), num(rg[1])]; n.ringTrack = col(rg[2]); n.ringArc = col(rg[3])
+            if rg.count >= 5, !(rg[4] is NSNull) { n.ringFrom = num(rg[4]) }
+        }
         n.s = o["s"] as? String; n.z = fl(o, "z") ?? 15; n.lh = fl(o, "lh") ?? 0
         if let wt = o["wt"] as? NSNumber { n.wt = wt.intValue }
         if let c = col(o["c"]) { n.c = c }
@@ -316,7 +326,10 @@ func uiLay(_ n: UiN, _ maxW: CGFloat, _ rtlIn: Bool) -> UiBox {
 }
 
 // ---------- drawing: a layer per node
+/// A damped spring from s0 to 1 at p (nativeUi.ts springAt).
+private func springAt(_ p: CGFloat, _ s0: CGFloat, _ k: CGFloat, _ w: CGFloat) -> CGFloat { 1 + (s0 - 1) * exp(-k * p) * cos(w * .pi * p) }
 private func uiPath(_ r: CGRect, _ rad: [CGFloat]) -> CGPath {
+    if rad[0] < 0 { return CGPath(ellipseIn: r, transform: nil) } // an ellipse filling the box (the path's coins)
     let m = min(r.width, r.height) / 2
     let tl = min(rad[0], m), tr = min(rad[1], m), br = min(rad[2], m), bl = min(rad[3], m)
     let p = CGMutablePath()
@@ -432,9 +445,33 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
             }
             if n.bdw > 0, let bc = n.bdc {
                 let h2 = n.bdw / 2
-                let s = CAShapeLayer(); s.frame = local; s.path = uiPath(local.insetBy(dx: h2, dy: h2), n.r.map { max(0, $0 - h2) })
+                let s = CAShapeLayer(); s.frame = local; s.path = uiPath(local.insetBy(dx: h2, dy: h2), n.r[0] < 0 ? n.r : n.r.map { max(0, $0 - h2) })
                 s.fillColor = UIColor.clear.cgColor; s.strokeColor = bc; s.lineWidth = n.bdw
                 L.face.addSublayer(s)
+            }
+            if let rg = n.ring, let tc = n.ringTrack, let ac = n.ringArc {
+                // A progress ring (nativeUi.ts `ring`): the track, then the share from the top, clockwise (mirrored right to
+                // left); with a share to sweep from, it fills from there once per key, `ad` seconds after it first shows.
+                let sw = rg[1], ro = local.insetBy(dx: sw / 2, dy: sw / 2)
+                let tl = CAShapeLayer(); tl.frame = local; tl.path = CGPath(ellipseIn: ro, transform: nil)
+                tl.fillColor = UIColor.clear.cgColor; tl.strokeColor = tc; tl.lineWidth = sw
+                L.face.addSublayer(tl)
+                let to = min(1, rg[0])
+                if to > 0.001 {
+                    let tf = CGAffineTransform(translationX: ro.midX, y: ro.midY).scaledBy(x: ro.width / 2, y: ro.height / 2)
+                    let ap = CGMutablePath()
+                    ap.addArc(center: .zero, radius: 1, startAngle: -.pi / 2, endAngle: rtl ? -.pi * 2.5 : .pi * 1.5, clockwise: rtl, transform: tf)
+                    let al = CAShapeLayer(); al.frame = local; al.path = ap; al.fillColor = UIColor.clear.cgColor
+                    al.strokeColor = ac; al.lineWidth = sw; al.lineCap = .round; al.strokeEnd = to
+                    if let from = n.ringFrom, let k = n.k {
+                        let t0 = NativeUiPlugin.started("ring:" + k)
+                        let an = CABasicAnimation(keyPath: "strokeEnd"); an.fromValue = max(0, from); an.toValue = to
+                        an.duration = 0.7; an.beginTime = t0 + Double(n.ad); an.fillMode = .backwards
+                        an.timingFunction = CAMediaTimingFunction(controlPoints: 0.33, 1, 0.68, 1) // ease out (cubic)
+                        if CACurrentMediaTime() < an.beginTime + an.duration { al.add(an, forKey: "sweep") }
+                    }
+                    L.face.addSublayer(al)
+                }
             }
             if n.edgeC == nil && (n.bg != nil || !n.gc.isEmpty) && (n.tap != nil || n.hold != nil) {
                 let s = CAShapeLayer(); s.frame = local; s.path = uiPath(local, n.r); s.fillColor = UIColor(white: 0, alpha: 0.08).cgColor; s.isHidden = true
@@ -589,6 +626,50 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
                 let op = CAKeyframeAnimation(keyPath: "opacity"); op.values = [0.75, 1, 0.75]; op.keyTimes = [0, 0.5, 1]; op.duration = 1.1
                 g.animations = [r, sc, op]
                 rl.add(g, forKey: "anim")
+            } else if a == "wiggle" {
+                // A ready chest: a short wobble about its foot every 2.6 s, then still.
+                let h = rl.bounds.height, N = 52
+                var vals: [NSValue] = []
+                for i in 0...N {
+                    let t = 2.6 * Double(i) / Double(N), q = t / 0.7
+                    var tf = CATransform3DIdentity
+                    if q < 1 {
+                        let rot = 9 * sin(4 * .pi * q) * (1 - q) * .pi / 180, sc = 1 + 0.05 * sin(.pi * q)
+                        tf = CATransform3DMakeTranslation(0, -h / 2, 0)
+                        tf = CATransform3DConcat(tf, CATransform3DMakeScale(CGFloat(sc), CGFloat(sc), 1))
+                        tf = CATransform3DConcat(tf, CATransform3DMakeRotation(CGFloat(rot), 0, 0, 1))
+                        tf = CATransform3DConcat(tf, CATransform3DMakeTranslation(0, h / 2, 0))
+                    }
+                    vals.append(NSValue(caTransform3D: tf))
+                }
+                let an = CAKeyframeAnimation(keyPath: "transform"); an.values = vals; an.duration = 2.6; an.repeatCount = .infinity; an.calculationMode = .linear
+                rl.add(an, forKey: "anim")
+            } else if a == "in" || a == "out" || a == "tip" || a == "tipu", let k = n.k {
+                // Once per key, `ad` seconds after it first shows (nativeUi.ts mockAnim, the spec): "in" springs into view from
+                // half its size; "out" swells a little and fades, then stays away; "tip" / "tipu" a card springing out of its
+                // tail at its top / bottom (Duolingo's lesson popover).
+                let t0 = NativeUiPlugin.started(k), out = a == "out", inn = a == "in"
+                let dur = out ? 0.28 : inn ? 0.55 : 0.34, h = rl.bounds.height, op = CGFloat(n.op)
+                let oy: CGFloat = a == "tip" ? -h / 2 : a == "tipu" ? h / 2 : 0 // where it grows from, from the middle
+                let Nn = 24
+                var ts: [NSValue] = [], os: [NSNumber] = []
+                for i in 0...Nn {
+                    let p = CGFloat(i) / CGFloat(Nn)
+                    let sc = out ? 1 + 0.18 * p : inn ? springAt(p, 0.5, 5, 3) : springAt(p, 0.7, 5, 2.5)
+                    let al = out ? op * (1 - p) : op * min(1, p / (inn ? 0.2 : 0.25))
+                    var tf = CATransform3DMakeTranslation(0, oy, 0)
+                    tf = CATransform3DConcat(CATransform3DMakeScale(sc, sc, 1), tf)
+                    tf = CATransform3DConcat(CATransform3DMakeTranslation(0, -oy, 0), tf)
+                    ts.append(NSValue(caTransform3D: tf)); os.append(NSNumber(value: Double(al)))
+                }
+                if out { rl.opacity = 0 }
+                if CACurrentMediaTime() < t0 + Double(n.ad) + dur {
+                    let g = CAAnimationGroup(); g.duration = dur; g.beginTime = t0 + Double(n.ad); g.fillMode = .backwards
+                    let tr = CAKeyframeAnimation(keyPath: "transform"); tr.values = ts; tr.duration = dur
+                    let o = CAKeyframeAnimation(keyPath: "opacity"); o.values = os; o.duration = dur
+                    g.animations = [tr, o]
+                    rl.add(g, forKey: "anim")
+                }
             } else if a == "pulse" {
                 let an = CAKeyframeAnimation(keyPath: "transform.scale")
                 an.values = [1, 1.04, 1, 0.96, 1]; an.keyTimes = [0, 0.25, 0.5, 0.75, 1]; an.duration = 2.2; an.repeatCount = .infinity
@@ -875,6 +956,13 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
     static var arts: [String: CGImage] = [:]
     static var fills: [String: CGFloat] = [:]
     static var pops: Set<String> = []
+    /// When each once-per-key motion first showed (layer time), so a tree rebuilt mid-motion carries on where it was.
+    static var startedAt: [String: CFTimeInterval] = [:]
+    static func started(_ k: String) -> CFTimeInterval {
+        if let t = startedAt[k] { return t }
+        if startedAt.count > 64 { startedAt.removeAll() }
+        let t = CACurrentMediaTime(); startedAt[k] = t; return t
+    }
 
     final class Surf {
         let sid: String; let root = UIView(); var sv: UIScrollView?

@@ -1,6 +1,6 @@
 // A stand-in for the phone's NativeUi (benches): the trees drawn with nativeUi's own lay() + mockDraw() on canvases over
 // the page, the body scrolling, taps found in the tree and sent back like the phone does.
-import { lay, mockDraw, mockInk, canvasMeasure, type N, type Box } from '../src/native/nativeUi';
+import { lay, mockDraw, mockInk, canvasMeasure, mockClock, mockReplay, type N, type Box } from '../src/native/nativeUi';
 type L = (e: { sid: string; i: number; tap?: string; y: number }) => void;
 const imgs = new Map<string, HTMLImageElement>();
 // The phone's surfaces are never part of the page, so covering the page (coverPage.ts) leaves them alone.
@@ -113,6 +113,9 @@ function tap(sid: string, n: N, b: Box, px: number, py: number) {
   return out;
 };
 (globalThis as any).__nuiLive = () => [...surf.keys()];
+/** Benches (frame-stepped videos): the kit's motion at `t` s on one clock (null = still, every motion at its end), every
+ *  surface drawn again; `replay` starts each once-per-key motion afresh from this moment. */
+(globalThis as any).__nuiClock = (t: number | null, replay = false) => { if (replay) mockReplay(); mockClock.t = t; for (const [sid] of surf) render(sid, {}); };
 const tls: any[] = [];
 /** Benches: a stroke written on the pad `tr` (points x, y, … 0–1 of the pad), as the phone sends it; the ink is drawn. */
 (globalThis as any).__nuiTrace = (tr: string, pts: number[]) => {

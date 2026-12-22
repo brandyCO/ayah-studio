@@ -24,6 +24,7 @@ export interface N {
   // Box
   d?: 'r' | 'c'; gap?: number; p?: number[]; al?: 's' | 'c' | 'e' | 'x'; jc?: 's' | 'c' | 'e' | 'b'; self?: 's' | 'c' | 'e';
   w?: number; h?: number; minH?: number; grow?: number; fit?: boolean; abs?: (number | null)[];
+  /** corner radii; a negative radius draws an ellipse filling the box (the path's coins, Duolingo's oval buttons) */
   bg?: string; g?: Grad; r?: number | number[]; bd?: [number, string]; edge?: [number, string]; sh?: [number, number, string]; op?: number; clip?: boolean;
   kids?: N[];
   tap?: string; hold?: string; label?: string;
@@ -37,8 +38,16 @@ export interface N {
   dx?: number;
   /** width as a share (0–1) of the room it is given (a progress bar's fill) */
   pw?: number;
-  /** a gentle loop of its own: `bob` up and down, `pulse` breathing in size */
-  anim?: 'bob' | 'pulse' | 'fill' | 'pop' | 'tryon' | 'star' | 'drop' | 'up' | 'shake' | 'fling' | 'sheen';
+  /** a gentle loop of its own: `bob` up and down, `pulse` breathing in size, `wiggle` a short wobble every 2.6 s (a ready
+   *  chest). Once per key `k` (the first time it is drawn, after `ad` seconds): `in` springs into view from half its size,
+   *  `out` swells a little and fades away (gone afterwards), `tip` / `tipu` a card springing out of its tail at the top /
+   *  bottom (Duolingo's lesson popover). */
+  anim?: 'bob' | 'pulse' | 'fill' | 'pop' | 'tryon' | 'star' | 'drop' | 'up' | 'shake' | 'fling' | 'sheen' | 'in' | 'out' | 'tip' | 'tipu' | 'wiggle';
+  /** seconds before a once-per-key `anim` (or a `ring`'s sweep) starts */
+  ad?: number;
+  /** A progress ring drawn in the box (an ellipse inset by half the stroke, starting at the top, clockwise; mirrored right
+   *  to left): [share 0–1, stroke width, track colour, arc colour, share it sweeps from (once per key `k`, after `ad`)]. */
+  ring?: [number, number, string, string, number?];
   /** A living picture (livingKit.ts): its parts and loops as StageLiving reads them; part `i` is drawn from art `lvi[i]`. */
   lv?: string; lvi?: string[];
   /** right to left for this box's children / this text, whatever the interface language (Arabic words in a row) */
@@ -278,6 +287,7 @@ function wrap(cx: CanvasRenderingContext2D, s: string, maxW: number, ln: number)
 const rr = (n: N) => (typeof n.r === 'number' ? [n.r, n.r, n.r, n.r] : n.r ?? [0, 0, 0, 0]);
 const cssCol = (c: string) => `rgba(${parseInt(c.slice(3, 5), 16)},${parseInt(c.slice(5, 7), 16)},${parseInt(c.slice(7, 9), 16)},${parseInt(c.slice(1, 3), 16) / 255})`;
 function path(cx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number[]) {
+  if (r[0] < 0) { cx.beginPath(); cx.ellipse(x + w / 2, y + h / 2, Math.max(0, w / 2), Math.max(0, h / 2), 0, 0, Math.PI * 2); return; }
   cx.beginPath(); cx.roundRect(x, y, w, h, r.map((v) => Math.max(0, Math.min(v, w / 2, h / 2))));
 }
 /** Benches: a living picture at rest (its parts where they stand before any loop moves them). */
@@ -297,11 +307,57 @@ function mockLiving(cx: CanvasRenderingContext2D, n: N, b: Box, x: number, y: nu
     while (open > 0) { cx.restore(); open--; }
   } catch { /* a bad picture: skipped */ }
 }
+/** The kit's own motion, the spec both phones follow line for line (NativeUi.java `kitAnim`, NativeUiPlugin.swift):
+ *  a damped spring from `s0` to 1 at p (0–1 of its run), `k` how fast it settles, `w` half-turns of the wobble. */
+export const springAt = (p: number, s0: number, k: number, w: number) => 1 + (s0 - 1) * Math.exp(-k * p) * Math.cos(w * Math.PI * p);
+/** Seconds each once-per-key motion runs. */
+export const ANIM_S: Record<string, number> = { in: 0.55, out: 0.28, tip: 0.34, tipu: 0.34, pop: 0.25, drop: 0.26, shake: 0.35, ring: 0.7 };
+/** The ring's sweep at p: ease out (cubic). */
+export const sweepAt = (p: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, p)), 3);
+/** Benches: the time the stand-in draws at (seconds; null = still pictures, every motion at its end). */
+export const mockClock: { t: number | null } = { t: null };
+const mockPops = new Map<string, number>();
+const mockFirst = (k: string, t: number) => { let v = mockPops.get(k); if (v == null) { v = t; mockPops.set(k, v); } return v; };
+/** Benches: forget which keys were seen, so every once-per-key motion plays again from the clock's next time. */
+export function mockReplay() { mockPops.clear(); }
+/** A node's motion at the stand-in's clock: moves the canvas, returns the alpha to draw it at. */
+function mockAnim(cx: CanvasRenderingContext2D, n: N, b: Box, x: number, y: number): number {
+  const T = mockClock.t, a = n.anim!;
+  if (T == null) return a === 'out' ? 0 : 1;
+  const cxm = x + b.w / 2, cym = y + b.h / 2;
+  const sc = (s: number, ox = cxm, oy = cym) => { cx.translate(ox, oy); cx.scale(s, s); cx.translate(-ox, -oy); };
+  if (a === 'bob') { cx.translate(0, -2.5 + 2.5 * Math.cos((T * Math.PI * 2) / 1.8)); return 1; }
+  if (a === 'pulse') { sc(1 + 0.04 * Math.sin((T * Math.PI * 2) / 2.2)); return 1; }
+  if (a === 'wiggle') {
+    const q = (T % 2.6) / 0.7;
+    if (q < 1) { const ox = cxm, oy = y + b.h; cx.translate(ox, oy); cx.rotate((9 * Math.sin(4 * Math.PI * q) * (1 - q) * Math.PI) / 180); const s = 1 + 0.05 * Math.sin(Math.PI * q); cx.scale(s, s); cx.translate(-ox, -oy); }
+    return 1;
+  }
+  if (!n.k || !ANIM_S[a]) return 1;
+  const p = (T - mockFirst(n.k, T) - (n.ad ?? 0)) / ANIM_S[a];
+  if (a === 'out') { if (p <= 0) return 1; if (p >= 1) return 0; sc(1 + 0.18 * p); return 1 - p; }
+  if (p >= 1) return 1;
+  if (a === 'in') { if (p <= 0) return 0; sc(springAt(p, 0.5, 5, 3)); return Math.min(1, p / 0.2); }
+  if (a === 'tip' || a === 'tipu') { if (p <= 0) return 0; sc(springAt(p, 0.7, 5, 2.5), cxm, a === 'tip' ? y : y + b.h); return Math.min(1, p / 0.25); }
+  if (p <= 0) return 1;
+  if (a === 'pop') sc(1 + Math.min(0.08, 8 / Math.max(1, b.w, b.h)) * Math.sin(Math.PI * p));
+  else if (a === 'drop') { const e = 1 - Math.pow(1 - p, 3); cx.translate(0, -12 * (1 - e)); return e; }
+  else if (a === 'shake') cx.translate(8 * (1 - p) * Math.sin(p * Math.PI * 4), 0);
+  return 1;
+}
+/** A ring's share at the stand-in's clock (its sweep from `ring[4]`, once per key, after `ad`). */
+function mockRing(n: N): number {
+  const [to, , , , from] = n.ring!, T = mockClock.t;
+  if (from == null || !n.k || T == null) return to;
+  const p = (T - mockFirst(`ring:${n.k}`, T) - (n.ad ?? 0)) / ANIM_S.ring;
+  return from + (to - from) * sweepAt(p);
+}
 export function mockDraw(cx: CanvasRenderingContext2D, n: N, b: Box, x: number, y: number, imgs: Map<string, CanvasImageSource>, rtl: boolean) {
   if (n.rtl != null) rtl = n.rtl;
   x += b.x + (rtl ? -(n.dx ?? 0) : (n.dx ?? 0)); y += b.y;
   cx.save();
   if (n.op != null) cx.globalAlpha *= n.op;
+  if (n.anim) { cx.globalAlpha *= mockAnim(cx, n, b, x, y); if (cx.globalAlpha < 0.01) { cx.restore(); return; } }
   if (n.t === 'b') {
     const r = rr(n);
     if (n.sh) { cx.save(); cx.shadowColor = cssCol(n.sh[2]); cx.shadowBlur = n.sh[1]; cx.shadowOffsetY = n.sh[0]; cx.shadowOffsetX = 10000; path(cx, x - 10000, y, b.w, b.h, r); cx.fillStyle = '#000'; cx.fill(); cx.restore(); } // (only the shadow)
@@ -315,6 +371,12 @@ export function mockDraw(cx: CanvasRenderingContext2D, n: N, b: Box, x: number, 
         cx.fillStyle = gr;
       } else cx.fillStyle = cssCol(n.bg!);
       cx.fill();
+    }
+    if (n.ring) {
+      const [, sw, tc, ac] = n.ring, f = mockRing(n), rx = (b.w - sw) / 2, ry = (b.h - sw) / 2, s0 = -Math.PI / 2;
+      cx.lineWidth = sw; cx.lineCap = 'round';
+      cx.beginPath(); cx.ellipse(x + b.w / 2, y + b.h / 2, rx, ry, 0, 0, Math.PI * 2); cx.strokeStyle = cssCol(tc); cx.stroke();
+      if (f > 0.001) { cx.beginPath(); cx.ellipse(x + b.w / 2, y + b.h / 2, rx, ry, 0, s0, s0 + (rtl ? -1 : 1) * Math.PI * 2 * Math.min(1, f), rtl); cx.strokeStyle = cssCol(ac); cx.stroke(); }
     }
     if (n.bd) { path(cx, x + n.bd[0] / 2, y + n.bd[0] / 2, b.w - n.bd[0], b.h - n.bd[0], r); cx.strokeStyle = cssCol(n.bd[1]); cx.lineWidth = n.bd[0]; cx.stroke(); }
     if (n.clip) { path(cx, x, y, b.w, b.h, r); cx.clip(); }

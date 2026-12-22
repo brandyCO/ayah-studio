@@ -38,6 +38,8 @@ import { motifEl, scenePictures } from '../../ui/surahTheme';
 import { myFigureCode } from '../../ui/actor';
 import { normalize } from '../../ui/figure';
 import { dpr } from '../stage';
+import { COIN_GOLD, LOCK, NODE_H, NODE_W, TICK_GOLD, burstN, coinFace, ringN, type Coin } from '../pathCoin';
+import { closeCoinTip, coinTip } from '../coinTip';
 import { account } from '../../cloud/auth';
 import type { CourseFriend } from '../../together/ranks';
 
@@ -155,6 +157,18 @@ export function mount(root: HTMLElement): () => void {
       // the header landed on a black loading page and stretched flat, so the lesson simply rises in)
       lessonFromPath(() => goLesson(c, a.u, a.n), holdLeave);
     };
+    // Duolingo's popover (coinTip.ts): a tap on a coin opens its card under it; a coin whose place is not known yet, a
+    // unit's unlock test and Legendary open as before
+    const tipAt = (id: string, s: Step, ti: TipInfo) => {
+      if (s.k === 'chest') return;
+      const r = laid?.[id], a = s.act;
+      if (!r || a.t === 'unlock' || a.t === 'legend') { act(a); return; }
+      haptic();
+      const locked = a.t === 'locked', done = s.state === 'done';
+      void coinTip({ at: [r[0], r[1] - sy, r[2], r[3]], L, title: ti.title, sub: locked ? ct('c.locked') : ti.sub, face: ti.face, lip: ti.lip, locked,
+        go: locked ? undefined : { label: done ? ct('c.practice') : ct('c.start'), c: ti.face, xp: done ? undefined : 15, run: () => act(a) },
+        alt: locked ? { label: ct('c.topics'), run: () => { location.hash = `#/learn/c/${c}/topics`; } } : undefined });
+    };
     if (!ask && !tip) { const pa = placeAsk(c, map) ?? levelAsk(c, map); if (pa) ask = pa; }
     const kids: N[] = [];
     // which unit opens a locked level (its first lesson says Jump here) and which is first on screen, then every item
@@ -168,7 +182,7 @@ export function mount(root: HTMLElement): () => void {
       if (it.k === 'unit') { units.push(it); firstUnit = false; jumpLv = null; }
     }
     const jumpTo = (u: Unit) => { haptic(); ask = { sub: ct('c.jumpSub'), go: { t: 'go', u, n: 'here' } }; scr.paint(); };
-    for (const k of await Promise.all(plan.map((x) => itemNode(x.it, tp, L, c, map!, act, () => { earlier += 6; scr.paint(); }, jumpTo, x.o)))) if (k) kids.push(k);
+    for (const k of await Promise.all(plan.map((x) => itemNode(x.it, tp, L, c, map!, act, () => { earlier += 6; scr.paint(); }, jumpTo, { ...x.o, tip: tipAt })))) if (k) kids.push(k);
     // The unit card pinned under the top bar: the unit whose divider last passed under it as the path scrolls (Duolingo's).
     if (!units.some((u) => u.u.id === pinId)) {
       const lead = units.find((u) => u.steps.some((x) => x.k !== 'chest' && x.lead));
@@ -292,13 +306,18 @@ export function mount(root: HTMLElement): () => void {
     if (lv && !lv.played) {
       lv.played = true; waveDue = false;
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) { openDue(400); return; }
-      void runLight(l, sy, () => { me()?.cheer(1400); haptic(); }).finally(() => openDue(700));
+      // the moment itself plays on the phone's clock (stepNode's Fx); here only what the page does at its beats: a tap
+      // as the coin turns gold, the character's cheer as today's step catches the light, then any chest the lesson left
+      if (lv.done) setTimeout(() => { if (!dead) haptic(); }, 760);
+      const t1 = lv.t1 || 0.9;
+      setTimeout(() => { if (!dead) { me()?.cheer(1400); if (lv.t1) haptic(); } }, t1 * 1000);
+      openDue(t1 * 1000 + 700);
       return;
     }
     if (waveDue) { waveDue = false; setTimeout(() => { if (!dead) me()?.wave(1600); }, 500); }
     openDue(600);
   });
-  return () => { dead = true; off?.remove(); removeEventListener('course-chests-due', onDue); scr.gone(); };
+  return () => { dead = true; void closeCoinTip(true); off?.remove(); removeEventListener('course-chests-due', onDue); scr.gone(); };
 }
 
 /** The places (CSS px from the body's top) of the boxes whose id starts with `pre`, in order, by our own layout. */
@@ -342,7 +361,7 @@ const GOLD_HI = '#ffffc800';
 const VIOLET: [string, string] = ['#ffce82ff', '#ffa568cc'];
 const unitOf = (hue: string) => [...LW, 'lp-list', `lp-unit hue-${hue}`];
 
-async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap, act: (a: Act) => void, more: () => void, jump: (u: Unit) => void, o: { first: boolean; jumpLv: number | null; live?: Live | null; side?: Side | null; friends?: CourseFriend[] }): Promise<N | null> {
+async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap, act: (a: Act) => void, more: () => void, jump: (u: Unit) => void, o: { first: boolean; jumpLv: number | null; live?: Live | null; side?: Side | null; friends?: CourseFriend[]; tip?: (id: string, s: Step, ti: TipInfo) => void }): Promise<N | null> {
   if (it.k === 'earlier') {
     const eB = cssBox('button:lp-earlier', [...LW, 'lp-list']), eT = cssText('button:lp-earlier', [...LW, 'lp-list']), eZ = cssSize('button:lp-earlier', [...LW, 'lp-list']);
     return row({ self: 'c', fit: true, minH: eZ.minH || 40, jc: 'c', al: 'c', ...eB, tap: tp.on(() => { haptic(); more(); }), label: '⌃' }, tx('⌃', eT.z!, eT.c!, { wt: eT.wt }));
@@ -356,6 +375,25 @@ async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap
   // never figures) fill the wide bays the path leaves, every other bay, clear of the current step.
   const mine = myFigureCode(), own = parse(mine), buddy = own && mine ? mine : encode(normalize(own ?? DEFAULT)); // the user's character (the default one until they make theirs)
   const curI = it.steps.findIndex((x) => x.k !== 'chest' && x.lead);
+  // The live moment (path idea 8, Duolingo's), all on the phone's clock from the path's first picture: the coin just played
+  // fills its ring and bursts into gold (0.75 s), the gold trail lights up dot by dot on to today's step, which springs out
+  // of its grey padlock into its colour with START dropping in (`lv.t1`), where the user's character cheers.
+  const lv = it.k === 'unit' && o.live && !matchMedia('(prefers-reduced-motion: reduce)').matches ? o.live : null;
+  const ciOf = (i: number) => it.steps.slice(0, i).filter((x) => x.k !== 'chest').length;
+  const fi = lv && it.k === 'unit' && lv.u === it.u.id ? it.steps.findIndex((x, i) => x.k !== 'chest' && ciOf(i) === lv.coin) : -1;
+  const fDone = fi >= 0 && it.steps[fi].state === 'done';
+  if (lv && fDone) lv.done = true;
+  const dotAt = new Map<number, number>();
+  let t1 = 0;
+  if (lv && fDone && curI > fi) {
+    let t = 0.95;
+    for (let i = fi + 1; i <= curI; i++) {
+      const st = it.steps[i], pv = it.steps[i - 1];
+      if (walkedStep(pv) && (st.state === 'done' || (st.k !== 'chest' && st.lead))) { dotAt.set(i, t); t += trailN(pv, st, i === curI).length * 0.05; }
+    }
+    t1 = t + 0.05;
+  } else if (lv && it.k === 'unit' && lv.done && curI >= 0 && lv.opened.has(`${it.u.id}:*`)) t1 = 1; // today's step opened a new unit
+  if (lv && t1) lv.t1 = t1;
   const bays = baysOf(it.steps), sideAt = o.side && it.k === 'unit' && o.side.u === it.u.id ? o.side.q : -1;
   let seed = 0; for (const ch of it.k === 'unit' ? it.u.id : 'g') seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
   const picBays = bays;
@@ -368,13 +406,14 @@ async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap
     const jumpHere = locked && i === 0 && st.k !== 'chest' && it.k === 'unit' ? () => jump(it.u) : undefined;
     // a trail of light into a step from the one before it, once both are passed (or into today's step)
     const prev = i > 0 ? it.steps[i - 1] : null;
-    const walked = (x: Step | null) => !!x && (x.state === 'done' || x.state === 'open');
-    const trail = walked(prev) && (st.state === 'done' || (st.k !== 'chest' && st.lead));
-    // the live moment: the step just passed pops into gold, today's step catches the light that runs on to it
-    const ci = it.steps.slice(0, i).filter((x) => x.k !== 'chest').length, lv = it.k === 'unit' && o.live ? o.live : null;
-    const fresh = !!lv && it.k === 'unit' && st.k !== 'chest' && lv.u === it.u.id && lv.coin === ci;
-    const fx = fresh ? `fresh:${lv!.at}` : st.k !== 'chest' && st.lead ? 'lead' : '';
-    let n = await stepNode(st, i, tp, L, act, S, i === curI ? buddy : '', jumpHere, hue, trail ? prev : null, fx);
+    const trail = walkedStep(prev) && (st.state === 'done' || (st.k !== 'chest' && st.lead));
+    const ci = ciOf(i);
+    const fx: Fx | null = !lv ? null : i === fi ? { k: fDone ? 'gold' : 'grow', at: lv.at, from: lv.from }
+      : st.k !== 'chest' && st.lead && t1 ? { k: 'unlock', at: lv.at, t1 } : null;
+    const uid = it.k === 'unit' ? it.u.id : `g${it.lv}`;
+    const tt = st.k === 'coin' && it.k === 'unit' ? { title: it.title, sub: ct('c.lesson', { a: ci + 1, b: COINS }) } : { title: st.k !== 'chest' ? st.cap ?? st.label : '', sub: it.k === 'unit' ? it.title : '' };
+    let n = await stepNode(st, i, tp, L, act, S, i === curI ? buddy : '', jumpHere, hue, trail ? prev : null,
+      { fx, dots: dotAt.has(i) ? { at: lv!.at, t: dotAt.get(i)! } : null, id: `cn:${uid}:${i}`, tt, tip: o.tip });
     const pb = picBays.indexOf(i);
     if (i === sideAt && it.k === 'unit') {
       // today's hidden chest, in a bay beside the path (one thing a bay): found by scrolling, opened once its step is reached
@@ -441,11 +480,19 @@ export async function unitCard(it: Extract<Item, { k: 'unit' }>, tp: Taps, c: Co
       img(bookK, 26))));
 }
 
-async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => void, S: string[], buddy = '', jumpHere?: () => void, hue = 'green', from: Step | null = null, fx = ''): Promise<N> {
+/** What a coin's popover says (coinTip.ts) and the unit's colours it is drawn in. */
+type TipInfo = { title: string; sub: string; face: string; lip: string };
+/** A step's part in the live moment: `gold` the coin just played (passed: its ring fills, it turns gold), `grow` the same
+ *  coin still going (its ring fills a little more), `unlock` today's step catching the light at `t1` s. */
+type Fx = { k: 'gold' | 'grow'; at: number; from: number } | { k: 'unlock'; at: number; t1: number };
+interface StepX { fx?: Fx | null; dots?: { at: number; t: number } | null; id?: string; tt?: { title: string; sub: string }; tip?: (id: string, s: Step, ti: TipInfo) => void }
+
+async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => void, S: string[], buddy = '', jumpHere?: () => void, hue = 'green', from: Step | null = null, x: StepX = {}): Promise<N> {
   void i;
   const lead = s.k !== 'chest' && s.lead;
   const stepC = `lp-step${lead ? ' is-current' : ''}`;
   let node: N;
+  let tap: string | undefined;
   if (s.k === 'chest') {
     const cz = cssSize('chest', [...S, stepC, 'lp-chest']).w || 76;
     const key = await drawn(`cpchest:${s.state}:${cz}`, () => {
@@ -455,39 +502,52 @@ async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => 
       return e;
     }, cz + 8, cz + 8);
     const ready = s.state === 'ready';
-    node = colN({ al: 'c', anim: ready ? 'pulse' : undefined, id: ready ? `chest-${s.u.id}` : undefined, tap: tp.on(() => {
+    // a ready chest wobbles now and then (Duolingo's), still otherwise
+    node = colN({ al: 'c', anim: ready ? 'wiggle' : undefined, id: ready ? `chest-${s.u.id}` : undefined, tap: tp.on(() => {
       if (!ready) { if (s.state === 'locked') toast(ct('c.locked')); return; }
       haptic(); void openPathChest(currentCourse(), s.u, s.title, null);
     }), label: s.label }, img(key, cz + 8));
   } else {
-    const cls = `lp-node ${s.state} new hue-${hue}${s.k === 'coin' ? '' : ' whole'}`, wrapC = [...S, `lp-step${s.state === 'done' ? ' walked' : ''}`, 'lp-nodewrap'];
-    // Duolingo's lesson button: round, with a deep darker edge under it (Marwan 2026-12-07: the wide capsule looked awkward)
-    const nb = cssBox(`button:${cls}`, wrapC), w = 68, h = 68;
-    const ic = cssText(`button:${cls}`, wrapC).c ?? WHITE;
-    const glyph = await svgArt(`g:${s.k}:${s.state}:${ic}`, s.glyph, 34, 34, ic);
-    // Legendary: its crown coin in a gold frame
-    const coin = colN({ w, h, r: h / 2, bg: s.legend ? VIOLET[0] : nb.bg, edge: s.legend ? [8, VIOLET[1]] : nb.edge ? [8, nb.edge[1]] : undefined, bd: s.legend ? [4, GOLD_HI] : undefined, jc: 'c', al: 'c', tap: tp.on(() => act(s.act)), label: s.label,
-      ...(fx.startsWith('fresh') ? { id: 'fresh', anim: 'pop' as const, k: fx } : fx === 'lead' ? { id: 'leadcoin' } : {}) },
-      img(glyph, 34));
-    // The ring round the coin to do now fills a quarter a round (web .cp-ring: a track in the hue at 22 %, the rounds done).
-    const ring = s.state === 'current' && s.k === 'coin';
-    let ringN: N | null = null;
-    if (ring) {
-      const hc = cssBox(`lp-ring hue-${hue} cp-ring`, wrapC).bd?.[1] ?? nb.bg!;
-      const q = Math.max(0, Math.min(ROUNDS, s.rounds)), rw = w + 22, rh = h + 27;
-      const ringK = await svgArt(`cpring:${q}:${hc}:${rw}`, ringSvg(q / ROUNDS, rw, rh), rw, rh, nb.bg!, `0 0 ${rw} ${rh}`);
-      ringN = colN({ abs: [-11, null, null, 15 - 11] }, img(ringK, rw, rh));
+    const wrapC = [...S, `lp-step${s.state === 'done' ? ' walked' : ''}`, 'lp-nodewrap'];
+    // the unit's own colours (its coin to do now), whatever this coin's state: its card, its unlock
+    const curC = `button:lp-node current new hue-${hue}`, lkC = `button:lp-node locked new hue-${hue}`;
+    const cur = cssBox(curC, wrapC), lk = cssBox(lkC, wrapC), lkIc = cssText(lkC, wrapC).c ?? '#ffafafaf';
+    const face = cur.bg ?? GREEN[0], lip = cur.edge?.[1] ?? GREEN[1], id = x.id;
+    tap = tp.on(() => (x.tip && id && x.tt ? x.tip(id, s, { ...x.tt, face, lip }) : act(s.act)));
+    const label = s.label;
+    // Duolingo's coins (pathCoin.ts): the unit's colour with a white mark to do now, gold with a deep-gold mark once passed,
+    // grey with a padlock while locked; Legendary its crown coin in a gold frame
+    const look = (st: Step['state']): Coin => s.legend ? { face: VIOLET[0], lip: VIOLET[1], bd: [4, GOLD_HI], glyph: s.glyph, ic: WHITE, gk: `${s.k}:legend` }
+      : st === 'done' ? { face: COIN_GOLD[0], lip: COIN_GOLD[1], glyph: s.k === 'coin' ? G.check : s.glyph, ic: TICK_GOLD, gk: `${s.k}:done` }
+      : st === 'locked' ? { face: lk.bg ?? '#ffe5e5e5', lip: lk.edge?.[1] ?? '#ffb7b7b7', glyph: s.k === 'coin' ? LOCK : s.glyph, ic: lkIc, gk: `${s.k}:locked` }
+      : { face, lip, glyph: s.k === 'coin' ? G.star : s.glyph, ic: WHITE, gk: `${s.k}:on` };
+    // The ring round the coin to do now fills a quarter a round: Duolingo's grey track and gold arc.
+    const ring = s.state === 'current' && s.k === 'coin', share = Math.max(0, Math.min(ROUNDS, s.rounds)) / ROUNDS;
+    const fx = x.fx, k0 = `cf${fx?.at ?? ''}:${id ?? s.label}`;
+    const whole = (o: Partial<N>, ...kids: (N | null)[]) => colN({ abs: [0, null, null, 0], w: NODE_W, h: NODE_H, ...o }, ...kids);
+    let parts: (N | null)[];
+    if (fx?.k === 'gold') {
+      // the coin just passed: its ring fills to the full, then it bursts into gold (under it, springing out as it leaves)
+      parts = [
+        whole({ anim: 'out', k: `${k0}:o`, ad: 0.72 }, s.k === 'coin' ? ringN(1, L.dark, { from: fx.from, k: `${k0}:r`, ad: 0.05 }) : null, await coinFace(look('current'))),
+        burstN(k0, 0.74),
+        whole({ anim: 'in', k: `${k0}:g`, ad: 0.72 }, await coinFace({ ...look('done'), tap, label, id }))];
+    } else if (fx?.k === 'unlock') {
+      // today's step catches the light: out of its grey padlock, springing into its colour
+      parts = [
+        whole({ anim: 'out', k: `${k0}:o`, ad: fx.t1 }, await coinFace(look('locked'))),
+        whole({ anim: 'in', k: `${k0}:i`, ad: fx.t1 }, ring ? ringN(share, L.dark) : null, await coinFace({ ...look(s.state), tap, label, id }))];
+    } else {
+      parts = [ring ? ringN(share, L.dark, fx?.k === 'grow' ? { from: fx.from, k: `${k0}:r`, ad: 0.15 } : {}) : null, await coinFace({ ...look(s.state), tap, label, id })];
     }
     // a lesson played without a mistake: a small gold star on its coin
     const perfK = s.k === 'coin' && s.perfect ? await svgArt('cpperf', STAR, 20, 20, '#ffffc800') : '';
-    // Today's step glows: a soft halo in the unit's colour breathing behind it
-    node = colN({ w: w + 30, h: h + 8, al: 'c', jc: 's' },
-      ...(from ? trailN(from, s, lead) : []),
-      lead ? colN({ abs: [-9, null, null, 15 - 9], w: w + 18, h: h + 18, r: (h + 18) / 2, bg: alpha(nb.bg ?? GOLD_HI, 0.24), anim: 'pulse' }) : null,
-      ringN, colN({ abs: [0, null, null, 15] }, coin),
-      perfK ? colN({ abs: [-2, null, null, 15 + w - 22], w: 28, h: 28, r: 14, bg: '#ffffffff', edge: [3, '#ffe6a800'], jc: 'c', al: 'c', label: ct('c.perfectStar') }, img(perfK, 20)) : null,
+    node = colN({ w: NODE_W, h: NODE_H, al: 'c', jc: 's' },
+      ...(from ? trailN(from, s, lead, x.dots ? { ...x.dots, key: k0 } : null) : []),
+      ...parts,
+      perfK ? colN({ abs: [0, null, null, NODE_W - 30], w: 28, h: 28, r: 14, bg: '#ffffffff', edge: [3, '#ffe6a800'], jc: 'c', al: 'c', label: ct('c.perfectStar') }, img(perfK, 20)) : null,
       // the user's character beside the step to do now, on the side away from the path's swing; the button stays centred under START
-      buddy ? colN({ abs: [h + 8 - 74, null, null, s.x > 0 ? -64 : w + 38] }, tp.actor('buddy', buddy, 56, 74)) : null);
+      buddy ? colN({ abs: [NODE_H - 74, null, null, s.x > 0 ? -64 : NODE_W + 4] }, tp.actor('buddy', buddy, 56, 74)) : null);
   }
   const capT = cssText('lp-cap', [...S, stepC]);
   const trail: N[] = []; // no dotted trail (Duolingo's)
@@ -497,8 +557,9 @@ async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => 
     const tipK = await svgArt(`start-tip:${sB.bd?.[1]}`, '<path d="M0 0h16L8 9z" fill="currentColor"/>', 16, 9, sB.bd?.[1] ?? L.line, '0 0 16 9');
     // the web's .lp-start sits 42 px above the coin (position: absolute), over the ring: a 36 px slot it overflows downward.
     // START opens the lesson like its coin (QA run 147: people tap the bubble, as on Duolingo).
-    const startTap = jumpHere ? tp.on(() => { haptic(); jumpHere(); }) : s.k !== 'chest' ? tp.on(() => act(s.act)) : undefined;
-    start = colN({ h: 42 - (cssSize('lp-step', S).gap || 6), al: 'c' }, colN({ al: 'c', fit: true, anim: 'bob', id: lead ? 'start' : undefined, tap: startTap, label: jumpHere ? ct('c.jump') : s.label },
+    const startTap = jumpHere ? tp.on(() => { haptic(); jumpHere(); }) : tap;
+    const un = x.fx?.k === 'unlock' ? { anim: 'in' as const, k: `cs${x.fx.at}`, ad: x.fx.t1 + 0.14 } : {};
+    start = colN({ h: 42 - (cssSize('lp-step', S).gap || 6) + (s.k === 'coin' && s.state === 'current' ? 14 : 0), al: 'c', ...un }, colN({ al: 'c', fit: true, anim: 'bob', id: lead ? 'start' : undefined, tap: startTap, label: jumpHere ? ct('c.jump') : s.label },
       row({ ...sB, fit: true, gap: 8, al: 'c' }, tx((lead ? ct('c.start') : ct('c.jump')).toUpperCase(), sT.z!, hueC(hue, L), { wt: sT.wt, ls: sT.ls }), ...(lead ? await streakBits(sT.z!) : [])), img(tipK, 16, 9)));
   }
   return colN({ al: 'c', gap: cssSize('lp-step', S).gap || 6, dx: s.x, k: `s${s.label}` },
@@ -586,7 +647,7 @@ async function sideNode(st: Step, sd: Side, c: CourseId, title: string, dx: numb
 }
 /** What changed on the path since it was last seen (path idea 8): the unit and step just played (`coin`: COINS = its
  *  review), the steps reached since (`unit:step`, `unit:*` for a whole unit opened), when it was found. */
-type Live = { u: string; coin: number; at: number; opened: Set<string>; played: boolean };
+type Live = { u: string; coin: number; at: number; opened: Set<string>; played: boolean; /** the coin's share before */ from: number; /** it was passed */ done: boolean; /** when today's step catches the light (s) */ t1: number };
 /** The path as last seen (rounds per unit, units open), kept per course; the difference with now, or null (first look,
  *  nothing new). Only while the path itself is on screen, so a lesson's rounds count once the learner is back. */
 function seenDiff(c: CourseId, m: PathModel): Live | null {
@@ -595,7 +656,7 @@ function seenDiff(c: CourseId, m: PathModel): Live | null {
   try { old = JSON.parse(localStorage.getItem(key) ?? 'null'); } catch { old = null; }
   const r: Record<string, number> = { ...(old?.r ?? {}) }, open = new Set(old?.o ?? []);
   const was = new Set(old?.o ?? []), opened = new Set<string>();
-  let best: { u: string; coin: number } | null = null;
+  let best: { u: string; coin: number; from: number } | null = null;
   for (const it of m.items) {
     if (it.k !== 'unit') continue;
     const id = it.u.id, now = roundsDone(c, id), first = it.steps.find((x) => x.k !== 'chest');
@@ -603,49 +664,16 @@ function seenDiff(c: CourseId, m: PathModel): Live | null {
     if (old && isOpen && !was.has(id)) opened.add(`${id}:*`);
     const p = old?.r[id];
     if (old && p != null && now > p) {
-      best = { u: id, coin: Math.min(COINS, Math.floor(p / ROUNDS)) };
+      best = { u: id, coin: Math.min(COINS, Math.floor(p / ROUNDS)), from: (p % ROUNDS) / ROUNDS };
       for (let k = 1; k <= COINS; k++) if (k * ROUNDS > p && k * ROUNDS <= now) opened.add(`${id}:${k}`);
     }
     r[id] = now;
     if (isOpen) open.add(id);
   }
   try { localStorage.setItem(key, JSON.stringify({ r, o: [...open] })); } catch { /* full: no moment */ }
-  return best || opened.size ? { u: best?.u ?? '', coin: best?.coin ?? -1, at: Date.now() % 1e8, opened, played: false } : null;
+  return best || opened.size ? { u: best?.u ?? '', coin: best?.coin ?? -1, from: best?.from ?? 0, done: false, t1: 0, at: Date.now() % 1e8, opened, played: false } : null;
 }
-/** The light of the live moment: a flash on the step just passed, then a small light running on to today's step, where
- *  the user's character cheers (`arrive`). Two small surfaces of the phone's own, moved by it; nothing when the steps
- *  are not both on screen. */
-async function runLight(l: Record<string, [number, number, number, number]>, sy: number, arrive: () => void) {
-  const f = l.fresh, d = l.leadcoin;
-  if (!f) { if (d) arrive(); return; }
-  const top = l.__top ? l.__top[1] + l.__top[3] : 0;
-  const at = (r: [number, number, number, number]): [number, number] => [r[0] + r[2] / 2, r[1] + r[3] / 2 - sy];
-  const seen = (p: [number, number]) => p[1] > top + 20 && p[1] < innerHeight - 190;
-  const a = at(f), o = { dpr: dpr(), rtl: dir() === 'rtl', z: 30, bg: '#00000000' };
-  if (!seen(a)) return;
-  const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
-  const F = 120, D = 34, FL = 'cp-flash', LI = 'cp-light';
-  await wait(260); // the coin's own pop first
-  const flash = await ui().show({ sid: FL, x: a[0] - F / 2, y: a[1] - F / 2, w: F, h: F, op: 0, ...o,
-    body: colN({ w: F, h: F, r: F / 2, bg: '#40ffd54a', jc: 'c', al: 'c' }, colN({ w: 84, h: 84, r: 42, bg: '#80ffe27a', jc: 'c', al: 'c' }, colN({ w: 44, h: 44, r: 22, bg: '#ccfff6d8' }))) }).then(() => true).catch(() => false);
-  if (!flash) return;
-  void ui().move({ sid: FL, op: 1, ms: 110 }).catch(() => {});
-  setTimeout(() => { void ui().move({ sid: FL, op: 0, ms: 420 }).catch(() => {}); setTimeout(() => void ui().gone({ sid: FL }).catch(() => {}), 480); }, 170);
-  if (!d) { arrive(); return; }
-  const b = at(d);
-  if (!seen(b)) return;
-  await ui().show({ sid: LI, x: a[0] - D / 2, y: a[1] - D / 2, w: D, h: D, op: 0, ...o,
-    body: colN({ w: D, h: D, r: D / 2, bg: '#66ffc800', jc: 'c', al: 'c', sh: [0, 12, '#ccffc800'] }, colN({ w: 16, h: 16, r: 8, bg: '#ffffffff', sh: [0, 8, '#ffffe27a'] })) }).catch(() => {});
-  await ui().move({ sid: LI, op: 1, ms: 120 }).catch(() => {});
-  await wait(140);
-  const ms = Math.round(Math.min(900, Math.max(480, Math.hypot(b[0] - a[0], b[1] - a[1]) * 2.2)));
-  void ui().move({ sid: LI, x: b[0] - D / 2, y: b[1] - D / 2, ms }).catch(() => {});
-  await wait(ms);
-  arrive();
-  void ui().move({ sid: LI, op: 0, ms: 240 }).catch(() => {});
-  await wait(280);
-  void ui().gone({ sid: LI }).catch(() => {});
-}
+const walkedStep = (x: Step | null) => !!x && (x.state === 'done' || x.state === 'open');
 /** The unit's colour (its current coin), for words drawn in it. */
 const hueC = (hue: string, L: Look) => { const c = cssBox(`button:lp-node current hue-${hue}`, [...LW, 'lp-list', `lp-unit hue-${hue}`, 'lp-steps', 'lp-step', 'lp-nodewrap']).bg ?? L.accent; return L.dark ? mix(c, WHITE, 0.25) : c; };
 /** The streak beside START (Duolingo's): today's flame and the days, dim until today's flame is lit. */
@@ -659,13 +687,15 @@ async function streakBits(z: number): Promise<N[]> {
 /** The trail of light from the step before (passed) into this one: small gold lights in the gap between the two coins,
  *  along the path's swing (Duolingo's walked path). Laid by the steps' own sizes: a coin's centre 34 px down its box,
  *  100 px from the one before (142 with today's START over it). */
-function trailN(from: Step, s: Step, lead: boolean): N[] {
-  const dx = from.x - s.x, dy = -(lead ? 142 : 100) + (from.k === 'chest' ? 8 : 0), len = Math.hypot(dx, dy);
+function trailN(from: Step, s: Step, lead: boolean, an: { at: number; t: number; key: string } | null = null): N[] {
+  const dx = from.x - s.x, dy = -(lead ? 156 : 100) + (from.k === 'chest' ? 8 : 0), len = Math.hypot(dx, dy);
   const dots: N[] = [];
   for (let d = 46; d <= len - 50; d += 13) {
     const f = d / len, r = 3.5;
-    if (lead && 34 + dy * f > -48) continue; // clear of today's START bubble
-    dots.push(colN({ abs: [34 + dy * f - r, null, null, 49 + dx * f - r], w: 2 * r, h: 2 * r, r, bg: '#ffffc800', sh: [0, 6, '#99ffc800'] }));
+    if (lead && 34 + dy * f > -62) continue; // clear of today's START bubble
+    const j = dots.length;
+    dots.push(colN({ abs: [34 + dy * f - r, null, null, NODE_W / 2 + dx * f - r], w: 2 * r, h: 2 * r, r, bg: '#ffffc800', sh: [0, 6, '#99ffc800'],
+      ...(an ? { anim: 'in' as const, k: `${an.key}:d${j}`, ad: an.t + j * 0.05 } : {}) }));
   }
   return dots; // laid over the coin's own box, so right to left mirrors them with the path
 }
@@ -691,14 +721,6 @@ async function motifArt(id: string): Promise<string> {
   return svgArt(`cpmotif:${m}`, motifEl(1, m).innerHTML, 104, 96, WHITE, '0 0 130 120');
 }
 
-/** A quarter-step ring round the current coin (the web's .cp-ring): a soft track and the rounds done, in the hue. */
-function ringSvg(p: number, w: number, h: number): string {
-  const sw = 6, rx = (w - sw) / 2, ry = (h - sw) / 2, cx = w / 2, cy = h / 2;
-  const len = Math.PI * (3 * (rx + ry) - Math.sqrt((3 * rx + ry) * (rx + 3 * ry)));
-  // drawn turned a quarter so the arc starts at the top, so its radii are swapped first
-  return `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="none" stroke="currentColor" stroke-opacity=".22" stroke-width="${sw}"/>`
-    + (p > 0 ? `<ellipse cx="${cx}" cy="${cy}" rx="${ry}" ry="${rx}" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-dasharray="${len * p} ${len}" transform="rotate(-90 ${cx} ${cy})"/>` : '');
-}
 
 // ---------- the course picker (#/learn/courses) ----------
 

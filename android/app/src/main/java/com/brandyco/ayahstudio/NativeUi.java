@@ -54,6 +54,10 @@ public final class NativeUi {
         float op = 1; boolean clip; List<N> kids = new ArrayList<>(); String tap, hold, label, id, anim;
         /** a pad to write on with a finger (`tr`: its id): each stroke is drawn in ink (`c`, `z` thick) and sent back (`trace`) */
         String tr;
+        /** seconds before a once-per-key anim (or a ring's sweep) starts */
+        float ad;
+        /** a progress ring in the box (nativeUi.ts `ring`): share, stroke, share it sweeps from (NaN: none); its colours */
+        float[] ring; int ringTrack, ringArc;
         String s; float z = 15, lh; int wt = 700, c = 0xff1f2a37; char f = 'u', ta = 's'; int ln; float ls; String img, code;
         /** A living picture (src/native/livingKit.ts): its parts as StageLiving reads them, part `i` drawn from art `lvi[i]`. */
         String lv; String[] lvi; StageLiving living; Map<Integer, Bitmap> lvImgs;
@@ -61,7 +65,7 @@ public final class NativeUi {
         N copy() {
             N n = new N(); n.t = t; n.k = k; n.d = d; n.gap = gap; n.p = p; n.al = al; n.jc = jc; n.self = self; n.w = w; n.h = h; n.pw = pw; n.minH = minH; n.grow = grow; n.dx = dx; n.fit = fit; n.wrap = wrap; n.hs = hs; n.hx = hx; n.vs = vs; n.rtl = rtl;
             n.abs = abs; n.bg = bg; n.gp = gp; n.gc = gc; n.ga = ga; n.r = r; n.bdw = bdw; n.bdc = bdc; n.edgeH = edgeH; n.edgeC = edgeC; n.shY = shY; n.shB = shB; n.shC = shC; n.hasSh = hasSh; n.hasBg = hasBg; n.hasG = hasG; n.hasBd = hasBd; n.hasEdge = hasEdge;
-            n.op = op; n.clip = clip; n.kids = kids; n.tap = tap; n.hold = hold; n.label = label; n.id = id; n.anim = anim; n.s = s; n.z = z; n.lh = lh; n.wt = wt; n.c = c; n.f = f; n.ta = ta; n.ln = ln; n.ls = ls; n.img = img; n.code = code; n.lv = lv; n.lvi = lvi; n.living = living; n.lvImgs = lvImgs; n.tr = tr;
+            n.op = op; n.clip = clip; n.kids = kids; n.tap = tap; n.hold = hold; n.label = label; n.id = id; n.anim = anim; n.s = s; n.z = z; n.lh = lh; n.wt = wt; n.c = c; n.f = f; n.ta = ta; n.ln = ln; n.ls = ls; n.img = img; n.code = code; n.lv = lv; n.lvi = lvi; n.living = living; n.lvImgs = lvImgs; n.tr = tr; n.ad = ad; n.ring = ring; n.ringTrack = ringTrack; n.ringArc = ringArc;
             return n;
         }
     }
@@ -105,6 +109,9 @@ public final class NativeUi {
         JSONArray sh = o.optJSONArray("sh"); if (sh != null) { n.shY = (float) sh.optDouble(0); n.shB = (float) sh.optDouble(1); n.shC = col(sh.optString(2)); n.hasSh = true; }
         n.op = (float) o.optDouble("op", 1); n.clip = o.optBoolean("clip");
         n.tap = str(o, "tap"); n.hold = str(o, "hold"); n.label = str(o, "label"); n.id = str(o, "id"); n.anim = str(o, "anim");
+        n.ad = (float) o.optDouble("ad", 0);
+        JSONArray rg = o.optJSONArray("ring");
+        if (rg != null) { n.ring = new float[] { (float) rg.optDouble(0, 0), (float) rg.optDouble(1, 6), rg.isNull(4) || rg.length() < 5 ? Float.NaN : (float) rg.optDouble(4) }; n.ringTrack = col(rg.optString(2)); n.ringArc = col(rg.optString(3)); }
         n.s = str(o, "s"); n.z = (float) o.optDouble("z", 15); n.lh = (float) o.optDouble("lh", 0); n.wt = o.optInt("wt", 700);
         if (o.has("c")) n.c = col(o.optString("c"));
         n.f = ch(o, "f", 'u'); n.ta = ch(o, "ta", 's'); n.ln = o.optInt("ln", 0); n.ls = (float) o.optDouble("ls", 0);
@@ -402,7 +409,7 @@ public final class NativeUi {
             return (float) (1 - 0.06 * Math.exp(-z * w * t) * (Math.cos(wd * t) + (z * w / wd) * Math.sin(wd * t)));
         }
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Path path = new Path(); private final RectF rf = new RectF();
+        private final Path path = new Path(); private final RectF rf = new RectF(), ringRf = new RectF();
         private final Runnable hold;
 
         public KitView(Context c, float dpr, boolean rtl, On on) {
@@ -434,7 +441,7 @@ public final class NativeUi {
         private void textsOf(N n, Box b, boolean dir, boolean[] an) { textsOf(n, b, d, dir, an); }
         static void textsOf(N n, Box b, float d, boolean dir, boolean[] an) {
             if (n.rtl != null) dir = n.rtl;
-            if (n.anim != null && !n.anim.equals("fill") && !n.anim.equals("pop") && !n.anim.equals("tryon") && !n.anim.equals("drop") && !n.anim.equals("up") && !n.anim.equals("shake") && !n.anim.equals("fling") && !n.anim.equals("sheen")) an[0] = true;
+            if (n.anim != null && !n.anim.equals("fill") && !n.anim.equals("pop") && !n.anim.equals("tryon") && !n.anim.equals("drop") && !n.anim.equals("up") && !n.anim.equals("shake") && !n.anim.equals("fling") && !n.anim.equals("sheen") && !n.anim.equals("in") && !n.anim.equals("out") && !n.anim.equals("tip") && !n.anim.equals("tipu")) an[0] = true;
             if (n.living != null) an[0] = true;
             if (n.t == 'x') { n.text = textLayout(n, b.w, d, dir); n.textRtl = dir; return; }
             if (b.kids == null) return;
@@ -473,6 +480,7 @@ public final class NativeUi {
         }
         private void round(float x, float y, float w, float h, float[] r) {
             path.reset(); rf.set(x, y, x + w, y + h);
+            if (r[0] < 0) { path.addOval(rf, Path.Direction.CW); return; } // an ellipse filling the box (the path's coins)
             float m = Math.min(w, h) / 2;
             float a = Math.min(r[0], m), b = Math.min(r[1], m), cc = Math.min(r[2], m), dd = Math.min(r[3], m);
             path.addRoundRect(rf, new float[] { a, a, b, b, cc, cc, dd, dd }, Path.Direction.CW);
@@ -490,6 +498,8 @@ public final class NativeUi {
         else { double u = (p - 0.46) / 0.54, d = Math.exp(-4 * u) * Math.cos(2.5 * Math.PI * u); sx = 1 + 0.08 * d; sy = 1 - 0.10 * d; }
         return new float[] { (float) sx, (float) sy, (float) ty };
     }
+        /** A damped spring from s0 to 1 at p (nativeUi.ts springAt). */
+        static float springAt(float p, float s0, float k, float w) { return 1 + (s0 - 1) * (float) Math.exp(-k * p) * (float) Math.cos(w * Math.PI * p); }
         private static float fillAt(float[] f, float t) {
             float p = Math.min(1, Math.max(0, (t - f[2]) / 0.9f)), q = p - 1;
             float e = 1 + 2.2f * q * q * q + 1.2f * q * q; // ease out with a small overshoot
@@ -562,6 +572,29 @@ public final class NativeUi {
                     // showed, so its passing light (drawn with the picture below) starts a second later.
                     if (!POPS.containsKey(n.k)) { if (POPS.size() > 64) POPS.clear(); POPS.put(n.k, t); }
                 }
+                else if (n.anim.equals("wiggle")) {
+                    // A ready chest: a short wobble about its foot every 2.6 s, then still.
+                    float q = (t % 2.6f) / 0.7f;
+                    if (q < 1) { float ox = x + b.w / 2, oy = y + b.h; c.rotate(9 * (float) Math.sin(4 * Math.PI * q) * (1 - q), ox, oy); float s = 1 + 0.05f * (float) Math.sin(Math.PI * q); c.scale(s, s, ox, oy); }
+                }
+                else if ((n.anim.equals("in") || n.anim.equals("out") || n.anim.equals("tip") || n.anim.equals("tipu")) && n.k != null) {
+                    // Once per key, `ad` seconds after it first shows (nativeUi.ts mockAnim, the spec): "in" springs into view
+                    // from half its size; "out" swells a little and fades, then stays away; "tip" / "tipu" a card springing out
+                    // of its tail at its top / bottom (Duolingo's lesson popover).
+                    Float p0 = POPS.get(n.k);
+                    if (p0 == null) { p0 = t; if (POPS.size() > 64) POPS.clear(); POPS.put(n.k, p0); }
+                    boolean out = n.anim.equals("out"), in = n.anim.equals("in");
+                    float pp = (t - p0 - n.ad) / (out ? 0.28f : in ? 0.55f : 0.34f);
+                    if (pp < 1) postInvalidateOnAnimation();
+                    if (out) { if (pp >= 1) a = 0; else if (pp > 0) { float s = 1 + 0.18f * pp; c.scale(s, s, x + b.w / 2, y + b.h / 2); a *= 1 - pp; } }
+                    else if (pp <= 0) a = 0;
+                    else if (pp < 1) {
+                        float s = in ? springAt(pp, 0.5f, 5, 3) : springAt(pp, 0.7f, 5, 2.5f);
+                        c.scale(s, s, x + b.w / 2, n.anim.equals("tip") ? y : n.anim.equals("tipu") ? y + b.h : y + b.h / 2);
+                        a *= Math.min(1, pp / (in ? 0.2f : 0.25f));
+                    }
+                    if (a < 0.01f) { c.restoreToCount(sc0); return; }
+                }
                 else if (n.anim.equals("fill") && n.k != null) {
                     // A progress fill grows to its width from where it last stood (0 the first time), with a little overshoot.
                     float[] f = FILLS.get(n.k);
@@ -598,6 +631,24 @@ public final class NativeUi {
                     } else { paint.setShader(null); paint.setColor(alpha(n.bg, a)); }
                     c.drawPath(path, paint);
                     paint.setShader(null);
+                }
+                if (n.ring != null) {
+                    // A progress ring (nativeUi.ts `ring`): the track, then the share from the top, clockwise (mirrored right to
+                    // left); with a share to sweep from, it fills from there once per key, `ad` seconds after it first shows.
+                    float sw = n.ring[1], f = n.ring[0];
+                    if (!Float.isNaN(n.ring[2]) && n.k != null) {
+                        float t = AnimationUtils.currentAnimationTimeMillis() / 1000f;
+                        Float p0 = POPS.get("ring:" + n.k);
+                        if (p0 == null) { p0 = t; if (POPS.size() > 64) POPS.clear(); POPS.put("ring:" + n.k, p0); }
+                        float pp = Math.min(1, Math.max(0, (t - p0 - n.ad) / 0.7f)), q = 1 - pp;
+                        f = n.ring[2] + (f - n.ring[2]) * (1 - q * q * q);
+                        if (pp < 1) postInvalidateOnAnimation();
+                    }
+                    RectF ro = ringRf; ro.set(x + sw / 2, y + sw / 2, x + b.w - sw / 2, y + b.h - sw / 2);
+                    paint.setShader(null); paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(sw); paint.setStrokeCap(Paint.Cap.ROUND);
+                    paint.setColor(alpha(n.ringTrack, a)); c.drawOval(ro, paint);
+                    if (f > 0.001f) { paint.setColor(alpha(n.ringArc, a)); c.drawArc(ro, -90, (rtl ? -360 : 360) * Math.min(1, f), false, paint); }
+                    paint.setStrokeCap(Paint.Cap.BUTT); paint.setStyle(Paint.Style.FILL);
                 }
                 if (n.hasBd) { float h2 = n.bdw / 2; round(x + h2, y + h2, b.w - n.bdw, b.h - n.bdw, n.r); paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(n.bdw); paint.setColor(alpha(n.bdc, a)); c.drawPath(path, paint); paint.setStyle(Paint.Style.FILL); }
                 if (down && !n.hasEdge && (n.hasBg || n.hasG)) { round(x, y, b.w, b.h, n.r); paint.setColor(0x14000000); c.drawPath(path, paint); }
