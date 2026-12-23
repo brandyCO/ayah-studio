@@ -56,6 +56,11 @@ export const CHECKS: Record<string, Run> = {
   'note:plain': () => import('./ui/dom').then((m) => m.toast('Saved. You can find it in your library.')),
   'note:action': () => import('./ui/dom').then((m) => m.toast('Not enough Light for this piece yet.', { action: { label: 'Earn Light', on: () => { location.hash = '#/goals'; } } })),
 };
+// Each ground move on its own (groundMoves.ts GROUND, in its order), and the same move the other way round (-l).
+['twirl', 'backflip', 'boing', 'shakeoff', 'stretch', 'closer', 'drumroll', 'joy', 'wobble', 'trophy'].forEach((name, i) => {
+  CHECKS[`moment:act-${name}`] = () => import('./native/moments/actScene').then((m) => m.playAct(i));
+  CHECKS[`moment:act-${name}-l`] = () => import('./native/moments/actScene').then((m) => m.playAct(i + 10));
+});
 // Each air move of the five / ten in a row (moveLib.ts AIR, in its order), and the same move the other way round (-l).
 ['salto', 'pirouette', 'star', 'cartwheel', 'dive', 'clap', 'uppercut', 'oops', 'toss', 'hug'].forEach((name, i) => {
   for (const n of [5, 10] as const) {
