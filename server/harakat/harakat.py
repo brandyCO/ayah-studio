@@ -197,14 +197,21 @@ def check(model: Model, pcm16: bytes, words: list[str], level: str = 'standard',
         if gw and gw[-1][3] is None:
             held = gw[-1][0]
             gw = gw[:-1]
-            upto = round(max(gw[-1][2] + 1, gw[-1][3] - 1) * 0.02, 2) if gw else 0.0
             heard = ' '.join(w[0] for w in gw)
+        # what comes after the last closed word is kept for the next part, also when no letter came out of it yet (23 Dec:
+        # a word begun in a part's last tenths was thrown away, and the next part heard it clipped: "م" for بسم)
+        upto = round(max(gw[-1][2] + 1, gw[-1][3] - 1) * 0.02, 2) if gw else 0.0
     keep = [i for i, w in enumerate(words) if letter_forms(w)[0]]
     r = follow([letter_forms(words[i]) for i in keep], 0, heard)
     said = [keep[i] for i in r['said']]
-    # the audio is lined up with the words actually recited (said, or said differently), in order
-    run = sorted(said + [keep[i] for i in r['wrong'] + r['unclear']])
-    res = dict(zip(run, harakat_scores(lp, [words[i] for i in run]))) if run else {}
+    # the audio is lined up with the words actually recited (said, or said differently), in order; words not made out
+    # before the first or after the last of those are left out, and so is the word held back (23 Dec: they took audio
+    # that was not theirs, and the words beside them were placed up to a second late: an ayah's check then started
+    # after its first word)
+    sw = said + [keep[i] for i in r['wrong']]
+    run = sorted(i for i in said + [keep[i] for i in r['wrong'] + r['unclear']] if not sw or min(sw) <= i <= max(sw))
+    lr = lp[:max(1, int(round(upto / 0.02)))] if hold and upto else lp
+    res = dict(zip(run, harakat_scores(lr, [words[i] for i in run]))) if run else {}
     # words heard that are not in the text (said in addition), each before word i: the model's own reading of it and when
     extra = [{'i': keep[at], 'heard': gw[k][0], 'at': [round(gw[k][1] * 0.02, 2), round((gw[k][2] + 1) * 0.02, 2)]}
              for at, k in r['extra'] if at < len(keep) and k < len(gw)]
