@@ -243,7 +243,9 @@ function ownIds(svg: string): string {
   }
   return svg;
 }
-export function turnSvg(svg: string, psi: number, prof?: Profile, kk: number | ((y: number) => number) = 1, fwd?: (y: number) => number, seam = 0.5): string {
+/** `whole`: lines are drawn whole wherever they face the viewer at all (a held thing's stick or frame, which reaches its
+ *  own outline), not thinned away towards the edge as a seam on the body is. */
+export function turnSvg(svg: string, psi: number, prof?: Profile, kk: number | ((y: number) => number) = 1, fwd?: (y: number) => number, seam = 0.5, whole = false): string {
   if (!svg) return '';
   const root = read(ownIds(svg));
   const P = prof ?? new Profile([svg]);
@@ -290,7 +292,7 @@ export function turnSvg(svg: string, psi: number, prof?: Profile, kk: number | (
         let rp: [number, number, number][] = [];
         const flush = () => {
           if (rp.length > 1) {
-            if (rp.every((q) => q[2] >= 0.36)) line += rp.map((q, i) => `${i ? 'L' : 'M'}${q[0]},${q[1]}`).join('');
+            if (whole || rp.every((q) => q[2] >= 0.36)) line += rp.map((q, i) => `${i ? 'L' : 'M'}${q[0]},${q[1]}`).join('');
             else edge.push(rp);
           }
           rp = [];
@@ -302,7 +304,7 @@ export function turnSvg(svg: string, psi: number, prof?: Profile, kk: number | (
             const [xx, yy, vis, c] = at(x, y), X = r2(xx), Y = r2(yy);
             if (vis && c > 0.02) seen = true;
             fill += `${j ? 'L' : 'M'}${X},${Y}`;
-            if (vis && c > 0.14) rp.push([X, Y, c]); else flush();
+            if (vis && (whole || c > 0.14)) rp.push([X, Y, c]); else flush();
           }
           if (sub.closed) fill += 'Z';
           flush();

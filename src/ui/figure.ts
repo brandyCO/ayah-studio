@@ -2662,22 +2662,20 @@ function bodyTurn(f: Fig, P: Plan, psi: number, nape: string): string {
   // out in front of the chest or at the side; the hands that hold it go there with it, and it is drawn in depth order
   // with them and the robe (the far hand behind it, the near one over it, all of it behind the robe once turned away).
   const held = heldTurn(f, P);
-  let item = '', itemZ = 0;
-  let ahead = false;
-  if (held) {
+  const things = (held?.parts ?? []).map((q) => {
     // (its glow is light round it, the same from every side: kept flat, behind it, and out of its outline)
-    const zz = held.z, ic = `<g transform="translate(${n2(-held.cx)} 0)">${held.item}</g>`, ip = new Profile([ic]), ix = X(held.cx, zz);
-    item = `<g transform="translate(${n2(ix)} 0)">${held.glow ? `<g transform="translate(${n2(-held.cx)} 0)">${held.glow}</g>` : ''}`
-      + `${turnSvg(mirrorX(ic), Math.PI + psi, ip, 0.9)}${turnSvg(ic, psi, ip, 0.9)}</g>`;
-    itemZ = Z(held.cx, zz);
+    // (its lines kept whole wherever they face the viewer: a stick or a frame reaches its own outline, where a seam on
+    // the body would thin away, and went thin even from the front)
+    const ic = `<g transform="translate(${n2(-q.cx)} 0)">${q.item}</g>`, ip = new Profile([ic]), ix = X(q.cx, q.z);
+    const svg = `<g transform="translate(${n2(ix)} 0)">${q.glow ? `<g transform="translate(${n2(-q.cx)} 0)">${q.glow}</g>` : ''}`
+      + `${turnSvg(mirrorX(ic), Math.PI + psi, ip, 0.9, undefined, 0.5, true)}${turnSvg(ic, psi, ip, 0.9, undefined, 0.5, true)}</g>`;
+    const z = Z(q.cx, q.z), rs = Math.sqrt(cs * cs + 0.84 * 0.84 * sn * sn) * held!.rh;
     // In front of the robe while its middle is nearer than the body's, or while it is mostly out beside the robe's side.
-    const rs = Math.sqrt(cs * cs + 0.84 * 0.84 * sn * sn) * held.rh;
-    ahead = itemZ >= 0 || Math.abs(ix) > rs + 0.4 * held.ri;
-    itemZ += held.top ? 0.5 : -0.5;
-  }
+    return { ahead: z >= 0 || Math.abs(ix) > rs + 0.4 * q.ri, z: z + (held!.top ? 0.5 : -0.5), svg: `<g class="fg-tarm fg-tarm${q.sd < 0 ? 0 : 1}">${svg}</g>` };
+  });
   // The arms: shoulders and hands where the turn has carried them, the hands a little forward of the body.
   const arms = [-1, 1].map((sd) => {
-    const hh = held?.hands[sd], R = hh ?? restArm(P, sd), rz = hh ? held!.z : 9;
+    const hh = held?.hands[sd], R = hh ?? restArm(P, sd), rz = hh ? hh.z : 9;
     const S0 = shoulder(P, sd), sx = X(S0[0], 0), hx = X(R.x, rz);
     const e = Math.abs(sx) < .5 ? sd * (cs < 0 ? -1 : 1) : Math.sign(sx);
     // (each arm in a group of its own: the phone's turned body is drawn without the arms that act, folkDraw.ts)
@@ -2738,12 +2736,9 @@ function bodyTurn(f: Fig, P: Plan, psi: number, nape: string): string {
   });
   // The item goes with the arm that keeps it (the right one, kept whole by a pose holding one thing), in depth order:
   // in front of the robe while its middle is (or it reaches past the robe's side), behind it once turned away.
-  const sorted = (list: typeof arms, it: boolean) => {
-    const out = list.map((a) => ({ z: a.z, svg: a.svg }));
-    if (it) out.push({ z: itemZ, svg: `<g class="fg-tarm fg-tarm1">${item}</g>` });
-    return out.sort((a, b) => a.z - b.z).map((a) => a.svg).join('');
-  };
-  s += sorted(arms.filter((a) => a.u >= 1), !!item && !ahead);
+  const sorted = (list: typeof arms, ahead: boolean) => [...list.map((a) => ({ z: a.z, svg: a.svg })), ...things.filter((t) => t.ahead === ahead)]
+    .sort((a, b) => a.z - b.z).map((a) => a.svg).join('');
+  s += sorted(arms.filter((a) => a.u >= 1), false);
   // The robe: its back (and what is carried on it, and long hair down the back), then its front.
   ROBE5 = torsoD(P, true);
   const id = `fg${++uid}`;
@@ -2760,14 +2755,29 @@ function bodyTurn(f: Fig, P: Plan, psi: number, nape: string): string {
   const backPic = `<path d="${t}" fill="${k[0]}"/>` + clipped(t, clipped(`M-300,${n2(ht)} H300 V500 H-300 Z`, `<path d="${t}" fill="${k[1]}"${fl > 0 ? ` opacity="${n2(1 - 0.85 * fl)}"` : ''}/>`
     + `<path d="${t}" fill="${k[0]}" transform="translate(${n2(5 * (1 - fl))} -6)"/>`)) + (bk ? `<g transform="${OLD(P)}">${bk}</g>` : '');
   s += turnSvg(mirrorX(backPic) + shadeFor(t, Math.PI + psi, tp, TSH, w, D, TSH_OP), Math.PI + psi, tp, D) + (cs < 0 ? turnSvg(front, psi, tp, D) + hang : hang + turnSvg(front, psi, tp, D));
-  s += sorted(arms.filter((a) => a.u < 1), ahead);
+  s += sorted(arms.filter((a) => a.u < 1), true);
   return s;
 }
-/** What is held, for a turned body: the item as the front view places it (u units), its upright axis `cx`, how far in
- *  front of the body it is held (`z`: before the chest where it is carried in front, else beside the body), and the
- *  hands that hold it (by side). None for the du'a hands, the book stand or a seat. */
+/** What is held, for a turned body: each thing as the front view places it (u units), its upright axis `cx`, how far in
+ *  front of the body it is held (`z`: before the chest where it is carried in front, else beside the body) and the hand
+ *  it goes with; and the hands that hold (by side, with their depth). A pot in one hand and its cup in the other are two
+ *  things, each turning on its own axis where its hand carries it. None for the du'a hands, the book stand or a seat. */
 const GLOW = /<circle[^>]*class="fg-glow"[^>]*\/>/g;
-function heldTurn(f: Fig, P: Plan): { item: string; glow: string; cx: number; ri: number; rh: number; z: number; top: boolean; hands: Record<number, ArmS> } | null {
+/** Holds of two things, one in each hand (old box units: what lies left of the middle is the left hand's). */
+const PAIRS = new Set([10, 13, 14, 31]);
+/** A drawing's elements at its top level. */
+function topLevel(svg: string): string[] {
+  const out: string[] = [], re = /<(\/?)([a-zA-Z]+)[^>]*?(\/?)>/g;
+  let depth = 0, start = 0, m: RegExpExecArray | null;
+  while ((m = re.exec(svg))) {
+    if (depth === 0) start = m.index;
+    if (m[1]) depth--; else if (!m[3]) depth++;
+    if (depth === 0) out.push(svg.slice(start, re.lastIndex));
+  }
+  return out;
+}
+type Thing = { item: string; glow: string; cx: number; ri: number; z: number; sd: number };
+function heldTurn(f: Fig, P: Plan): { parts: Thing[]; rh: number; top: boolean; hands: Record<number, ArmS & { z: number }> } | null {
   const H = HOLD[f.hold];
   if (!H || P.sit || f.hold === 3) return null;
   const kx = P.kid ? 62 / 72 : 1, ky = P.kid ? 114 / 146 : 1;
@@ -2778,23 +2788,39 @@ function heldTurn(f: Fig, P: Plan): { item: string; glow: string; cx: number; ri
   ITEM_ONLY = true;
   try { art = holds(f); } finally { ITEM_ONLY = false; }
   const place = (a: string) => (a ? `<g class="fg-item" transform="translate(${n2(mu)} ${n2(mv)}) scale(${s}) translate(${-H.o[0]} ${-H.o[1]})">${a}</g>` : '');
-  const item = place(art.replace(GLOW, '')), glow = place(art.match(GLOW)?.join('') ?? '');
-  const [x0, y0, x1, y1] = bounds(item), cx = (x0 + x1) / 2, ri = (x1 - x0) / 2, yc = (y0 + y1) / 2;
-  const hands: Record<number, ArmS> = {};
-  let front = false;
+  const hands: Record<number, ArmS & { front: boolean; z: number }> = {};
   for (const [sd, o, hd, nd, eo] of [[-1, H.l, H.lh, H.dl, H.el], [1, H.r, H.rh, H.dr, H.er]] as const) {
     if (!o) continue;
     let [x, y] = at(o as [number, number]);
     if (nd) { x += nd[0] * kx; y += nd[1] * ky; }
     const inFront = Math.abs(x) < P.W + 8 || y < P.top + 40;
-    front ||= inFront;
-    hands[sd] = { x, y, hand: hd, bend: .45, front: true, elbow: eo ? [x + eo[0] * kx, y + eo[1] * ky] : undefined };
+    hands[sd] = { x, y, hand: hd, bend: .45, front: inFront, z: 9, elbow: eo ? [x + eo[0] * kx, y + eo[1] * ky] : undefined };
   }
-  // Before the chest: the robe's front there (its half width, as deep as the turned robe is) and half the item beyond it.
-  const rh = robeHalf(P, Math.min(P.hem - 10, Math.max(P.top + 10, yc))), q = Math.min(1, Math.abs(cx) / Math.max(1, rh));
-  // (held close: a wide thing, a tray or a pot and its cup, would otherwise swing out past the picture's edge)
-  const z = front ? 0.84 * rh * Math.sqrt(1 - q * q) + Math.min(0.6 * ri, 10) : 9;
-  return { item, glow, cx, ri, rh, z, top: !!H.top, hands };
+  // Before the chest: the robe's front there (its half width, as deep as the turned robe is) and half the thing beyond it
+  // (held close: a wide thing would otherwise swing out past the picture's edge); beside the body otherwise.
+  const depth = (cx: number, ri: number, yc: number, front: boolean) => {
+    if (!front) return 9;
+    const rh = robeHalf(P, Math.min(P.hem - 10, Math.max(P.top + 10, yc))), q = Math.min(1, Math.abs(cx) / Math.max(1, rh));
+    return 0.84 * rh * Math.sqrt(1 - q * q) + Math.min(0.6 * ri, 10);
+  };
+  const groups: [number, string][] = PAIRS.has(f.hold) && H.l && H.r
+    ? [-1, 1].map((sd) => [sd, topLevel(art).filter((e) => { const [a, , b] = bounds(e); return (a + b) / 2 < 100 === sd < 0; }).join('')])
+    : [[1, art]];
+  const parts: Thing[] = [];
+  let rh = 0;
+  for (const [sd, a] of groups) {
+    if (!a) continue;
+    const item = place(a.replace(GLOW, '')), glow = place(a.match(GLOW)?.join('') ?? '');
+    const [x0, y0, x1, y1] = bounds(item), cx = (x0 + x1) / 2, ri = (x1 - x0) / 2, yc = (y0 + y1) / 2;
+    // (one thing in both hands is in front when either hand is; a thing in one hand goes where that hand is)
+    const front = groups.length > 1 ? !!hands[sd]?.front : Object.values(hands).some((h) => h.front);
+    const z = depth(cx, ri, yc, front);
+    parts.push({ item, glow, cx, ri, z, sd });
+    for (const k of groups.length > 1 ? [sd] : [-1, 1]) if (hands[k]) hands[k].z = z;
+    rh = Math.max(rh, robeHalf(P, Math.min(P.hem - 10, Math.max(P.top + 10, yc))));
+  }
+  for (const h of Object.values(hands)) h.front = true;
+  return { parts, rh, top: !!H.top, hands };
 }
 /** The body seen from behind (a spin's back half): the robe's back in its colour with its shaded edge, the shoes, and
  *  what is carried on the back now in front of it. */
