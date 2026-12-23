@@ -178,6 +178,15 @@ function walkPts(n: N, m: M, out: number[][]) {
   for (const s of subs) for (const q of s) out.push(q);
 }
 
+/** A drawing's box [x0, y0, x1, y1] (its outlines' points, transforms applied). */
+export function bounds(svg: string): [number, number, number, number] {
+  const pts: number[][] = [];
+  walkPts(read(svg), [1, 0, 0, 1, 0, 0], pts);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  return isFinite(x0) ? [x0, y0, x1, y1] : [0, 0, 0, 0];
+}
+
 // ---------- the radius at each height
 /** A drawing's half width at each height (its widest point either side of x = 0), every half unit: where each outline
  *  crosses that height, so a dome narrows to a point at its top (a turned dome's halves then meet in one top). */

@@ -9,7 +9,7 @@
 import { ANIMALS, ANIMAL_ORDER } from './animals';
 import { FIST_CREASES, gripSpec, handSvg, openHandSpec, pointSpec, thumbSpec } from './hands';
 import { restFace } from '../data/persona';
-import { Profile, shadeFor, turnRigid, turnSvg, type PartRule } from './turnWarp';
+import { bounds, Profile, shadeFor, turnRigid, turnSvg, type PartRule } from './turnWarp';
 
 export const SLOTS = ['face', 'skin', 'body', 'hair', 'hairC', 'beard', 'head', 'headC', 'outfit', 'outC', 'glasses', 'hold', 'pose', 'bg',
   'eyes', 'brows', 'mouth', 'cheeks', 'age', 'wrap', 'pattern', 'acc', 'pet'] as const;
@@ -2657,9 +2657,28 @@ function bodyTurn(f: Fig, P: Plan, psi: number, nape: string): string {
     hang = turnSvg(`<path d="${d}" fill="${Hc}"/>` + shadeFor(d, Math.PI + psi, hp, TSH, w, D, TSH_OP), Math.PI + psi, hp, D);
   }
   const hangD = cs < 0 ? /<path d="([^"]+)"/.exec(hang)?.[1] : undefined;
+  // What is held (owner 2026-12-23, "props at every angle"): the item as the front view holds it, turned round its own
+  // upright axis with the body (its back the front's mirror, as the head's is) and carried to where the turn puts it,
+  // out in front of the chest or at the side; the hands that hold it go there with it, and it is drawn in depth order
+  // with them and the robe (the far hand behind it, the near one over it, all of it behind the robe once turned away).
+  const held = heldTurn(f, P);
+  let item = '', itemZ = 0;
+  let ahead = false;
+  if (held) {
+    // (its glow is light round it, the same from every side: kept flat, behind it, and out of its outline)
+    const zz = held.z, ic = `<g transform="translate(${n2(-held.cx)} 0)">${held.item}</g>`, ip = new Profile([ic]), ix = X(held.cx, zz);
+    item = `<g transform="translate(${n2(ix)} 0)">${held.glow ? `<g transform="translate(${n2(-held.cx)} 0)">${held.glow}</g>` : ''}`
+      + `${turnSvg(mirrorX(ic), Math.PI + psi, ip, 0.9)}${turnSvg(ic, psi, ip, 0.9)}</g>`;
+    itemZ = Z(held.cx, zz);
+    // In front of the robe while its middle is nearer than the body's, or while it is mostly out beside the robe's side.
+    const rs = Math.sqrt(cs * cs + 0.84 * 0.84 * sn * sn) * held.rh;
+    ahead = itemZ >= 0 || Math.abs(ix) > rs + 0.4 * held.ri;
+    itemZ += held.top ? 0.5 : -0.5;
+  }
   // The arms: shoulders and hands where the turn has carried them, the hands a little forward of the body.
   const arms = [-1, 1].map((sd) => {
-    const S0 = shoulder(P, sd), R = restArm(P, sd), sx = X(S0[0], 0), hx = X(R.x, 9);
+    const hh = held?.hands[sd], R = hh ?? restArm(P, sd), rz = hh ? held!.z : 9;
+    const S0 = shoulder(P, sd), sx = X(S0[0], 0), hx = X(R.x, rz);
     const e = Math.abs(sx) < .5 ? sd * (cs < 0 ? -1 : 1) : Math.sign(sx);
     // (each arm in a group of its own: the phone's turned body is drawn without the arms that act, folkDraw.ts)
     // How far an arm has gone round behind the body (`u`): 0 at the hand's depth from the front view, 1 at its depth from
@@ -2669,11 +2688,13 @@ function bodyTurn(f: Fig, P: Plan, psi: number, nape: string): string {
     // (the arm going round to the back from the front view slips behind the robe's side over its first 40°, `fp`: at
     // the hand's own depth it reached the back within 13°, so the robe's outline narrowed over the sleeve took it
     // away in a quick arc, the vest showing through it and the hand cut by a straight line)
-    const ad = Math.acos(Math.max(-1, Math.min(1, cs))) * 180 / Math.PI, fv0 = sd * sn > 0 && ad < 40 ? ad / 40 : -1;
+    // (a hand holding something out in front stays in front of the robe: no slip behind its side)
+    const ad = Math.acos(Math.max(-1, Math.min(1, cs))) * 180 / Math.PI, fv0 = !hh && sd * sn > 0 && ad < 40 ? ad / 40 : -1;
     const fp = fv0 < 0 ? -1 : fv0 * fv0 * (3 - 2 * fv0);
-    const z = Z(R.x, 9), uv = Math.max(0, Math.min(1, (9 - z) / 18)), u = fp >= 0 ? fp : uv * uv * (3 - 2 * uv);
+    const z = Z(R.x, rz), uv = Math.max(0, Math.min(1, (9 - z) / 18)), u = fp >= 0 ? fp : uv * uv * (3 - 2 * uv);
     const kk: Pair = u > 0 ? [shade(k[0], -0.1 * u), shade(k[1], -0.1 * u)] : k;
-    const arm = arm5({ ...P, sh: [Math.abs(sx), P.sh[1]] }, kk, u > 0 ? shade(skin, -0.1 * u) : skin, e, { x: hx, y: R.y }, { rim: true, cuff, watch: f.acc === 1 && sd < 0 });
+    const aim: ArmS = hh ? { ...hh, x: hx, elbow: hh.elbow ? [hx + (hh.elbow[0] - hh.x) * cs, hh.elbow[1]] : undefined } : { x: hx, y: R.y };
+    const arm = arm5({ ...P, sh: [Math.abs(sx), P.sh[1]] }, kk, u > 0 ? shade(skin, -0.1 * u) : skin, e, aim, { rim: true, cuff, watch: f.acc === 1 && sd < 0 });
     const sy = P.sh[1];
     let g = u > 0 ? `<g transform="translate(${n2(sx)} ${n2(sy)}) scale(${n2(1 - 0.08 * u)}) translate(${n2(-sx)} ${n2(-sy)})">${arm}</g>` : arm;
     let clip = '';
@@ -2693,7 +2714,7 @@ function bodyTurn(f: Fig, P: Plan, psi: number, nape: string): string {
     // Turned away, the arm lies on the robe's front, which goes round behind its back from the shoulder down: the robe's
     // back comes over the arm from inside the shoulder (sleeve top hidden from ~113°) out past the hand (~168°), where
     // the slip above takes over. Drawn whole until then, the arm lay across the back as if reaching behind it.
-    const pv = Math.max(0, Math.min(1, (ad - 113) / 55));
+    const pv = hh ? 0 : Math.max(0, Math.min(1, (ad - 113) / 55));
     const pc = pv * pv * (3 - 2 * pv);
     if (u < 1 && pv > 0) {
       const mr = Math.sqrt(cs * cs + D * D * sn * sn), rc = `fg${++uid}`;
@@ -2713,9 +2734,16 @@ function bodyTurn(f: Fig, P: Plan, psi: number, nape: string): string {
       s += `<clipPath id="${hc}"><path clip-rule="evenodd" d="M-300,-300 H300 V500 H-300 Z ${sq}"/></clipPath>`;
       gh = `<g clip-path="url(#${hc})">${g}</g>`;
     }
-    return { u, svg: `<g class="fg-tarm fg-tarm${sd < 0 ? 0 : 1}"${clip ? ` clip-path="url(#${clip})"` : ''}>${gh}</g>` };
+    return { u, z, svg: `<g class="fg-tarm fg-tarm${sd < 0 ? 0 : 1}"${clip ? ` clip-path="url(#${clip})"` : ''}>${gh}</g>` };
   });
-  for (const a of arms) if (a.u >= 1) s += a.svg;
+  // The item goes with the arm that keeps it (the right one, kept whole by a pose holding one thing), in depth order:
+  // in front of the robe while its middle is (or it reaches past the robe's side), behind it once turned away.
+  const sorted = (list: typeof arms, it: boolean) => {
+    const out = list.map((a) => ({ z: a.z, svg: a.svg }));
+    if (it) out.push({ z: itemZ, svg: `<g class="fg-tarm fg-tarm1">${item}</g>` });
+    return out.sort((a, b) => a.z - b.z).map((a) => a.svg).join('');
+  };
+  s += sorted(arms.filter((a) => a.u >= 1), !!item && !ahead);
   // The robe: its back (and what is carried on it, and long hair down the back), then its front.
   ROBE5 = torsoD(P, true);
   const id = `fg${++uid}`;
@@ -2732,8 +2760,41 @@ function bodyTurn(f: Fig, P: Plan, psi: number, nape: string): string {
   const backPic = `<path d="${t}" fill="${k[0]}"/>` + clipped(t, clipped(`M-300,${n2(ht)} H300 V500 H-300 Z`, `<path d="${t}" fill="${k[1]}"${fl > 0 ? ` opacity="${n2(1 - 0.85 * fl)}"` : ''}/>`
     + `<path d="${t}" fill="${k[0]}" transform="translate(${n2(5 * (1 - fl))} -6)"/>`)) + (bk ? `<g transform="${OLD(P)}">${bk}</g>` : '');
   s += turnSvg(mirrorX(backPic) + shadeFor(t, Math.PI + psi, tp, TSH, w, D, TSH_OP), Math.PI + psi, tp, D) + (cs < 0 ? turnSvg(front, psi, tp, D) + hang : hang + turnSvg(front, psi, tp, D));
-  for (const a of arms) if (a.u < 1) s += a.svg;
+  s += sorted(arms.filter((a) => a.u < 1), ahead);
   return s;
+}
+/** What is held, for a turned body: the item as the front view places it (u units), its upright axis `cx`, how far in
+ *  front of the body it is held (`z`: before the chest where it is carried in front, else beside the body), and the
+ *  hands that hold it (by side). None for the du'a hands, the book stand or a seat. */
+const GLOW = /<circle[^>]*class="fg-glow"[^>]*\/>/g;
+function heldTurn(f: Fig, P: Plan): { item: string; glow: string; cx: number; ri: number; rh: number; z: number; top: boolean; hands: Record<number, ArmS> } | null {
+  const H = HOLD[f.hold];
+  if (!H || P.sit || f.hold === 3) return null;
+  const kx = P.kid ? 62 / 72 : 1, ky = P.kid ? 114 / 146 : 1;
+  const map = (u: number, v: number) => [u * kx, P.top + (v - 58) * ky];
+  const s = H.s * (P.kid ? .88 : 1), [mu, mv] = map(H.m[0], H.m[1]);
+  const at = (p: [number, number]) => [mu + (p[0] - H.o[0]) * s, mv + (p[1] - H.o[1]) * s];
+  let art = '';
+  ITEM_ONLY = true;
+  try { art = holds(f); } finally { ITEM_ONLY = false; }
+  const place = (a: string) => (a ? `<g class="fg-item" transform="translate(${n2(mu)} ${n2(mv)}) scale(${s}) translate(${-H.o[0]} ${-H.o[1]})">${a}</g>` : '');
+  const item = place(art.replace(GLOW, '')), glow = place(art.match(GLOW)?.join('') ?? '');
+  const [x0, y0, x1, y1] = bounds(item), cx = (x0 + x1) / 2, ri = (x1 - x0) / 2, yc = (y0 + y1) / 2;
+  const hands: Record<number, ArmS> = {};
+  let front = false;
+  for (const [sd, o, hd, nd, eo] of [[-1, H.l, H.lh, H.dl, H.el], [1, H.r, H.rh, H.dr, H.er]] as const) {
+    if (!o) continue;
+    let [x, y] = at(o as [number, number]);
+    if (nd) { x += nd[0] * kx; y += nd[1] * ky; }
+    const inFront = Math.abs(x) < P.W + 8 || y < P.top + 40;
+    front ||= inFront;
+    hands[sd] = { x, y, hand: hd, bend: .45, front: true, elbow: eo ? [x + eo[0] * kx, y + eo[1] * ky] : undefined };
+  }
+  // Before the chest: the robe's front there (its half width, as deep as the turned robe is) and half the item beyond it.
+  const rh = robeHalf(P, Math.min(P.hem - 10, Math.max(P.top + 10, yc))), q = Math.min(1, Math.abs(cx) / Math.max(1, rh));
+  // (held close: a wide thing, a tray or a pot and its cup, would otherwise swing out past the picture's edge)
+  const z = front ? 0.84 * rh * Math.sqrt(1 - q * q) + Math.min(0.6 * ri, 10) : 9;
+  return { item, glow, cx, ri, rh, z, top: !!H.top, hands };
 }
 /** The body seen from behind (a spin's back half): the robe's back in its colour with its shaded edge, the shoes, and
  *  what is carried on the back now in front of it. */
