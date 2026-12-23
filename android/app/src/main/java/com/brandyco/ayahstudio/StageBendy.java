@@ -233,6 +233,8 @@ final class StageBendy {
     private final float[][] ph = new float[2][2]; private final boolean[] hasPh = new boolean[2];
     /** the hands' last speed: a second drawing at the same moment (two invalidates in one frame, a held clock) keeps the smear */
     private final float[][] pv = new float[2][2]; private boolean sameNow;
+    /** The turned picture drawn last (its index): the frame it steps to the next one the hands jump with it (bendy.ts pti). */
+    private int pti = -1;
     private float lastDt = 1 / 60f;
 
     // What it is doing.
@@ -600,7 +602,7 @@ final class StageBendy {
             if (th == null) th = P("h||y" + ti);
             if (tb != null && th != null) { turnedPaint(c, tb, th, (float) (ti * 2 * Math.PI / TURN_N)); return; }
         }
-        yon = false; hasPh[0] = hasPh[1] = false;
+        yon = false; hasPh[0] = hasPh[1] = false; pti = -1;
         boolean cape = R.cape, live = ao > 0 || rest() == null;
         Part rs = rest();
         // Handing back (the hands home and still): the resting picture whole, the rubber arms fading out over it
@@ -642,13 +644,16 @@ final class StageBendy {
     private void turnedPaint(Canvas c, Part body, Part head, float psi) {
         yc = (float) Math.cos(psi); ys = (float) Math.sin(psi); yon = true;
         boolean cape = R.cape;
+        int ti = Math.round((float) (psi * TURN_N / (2 * Math.PI)));
+        boolean stepped = ti != pti && !sameNow; if (!sameNow) pti = ti;
         Arm[] arms = new Arm[2]; float[] z = new float[2]; float[][] sm = new float[2][];
         for (int i = 0; i < 2; i++) {
             if (!free[i]) continue;
             Arm A = arm(i); arms[i] = A;
             z[i] = -(R.sh[i][0] - 100) * ys + 4 * yc;
             if (!sameNow || !hasPh[i]) {
-                pv[i][0] = hasPh[i] ? (A.H[0] - ph[i][0]) / lastDt : 0; pv[i][1] = hasPh[i] ? (A.H[1] - ph[i][1]) / lastDt : 0;
+                boolean k = hasPh[i] && !stepped;
+                pv[i][0] = k ? (A.H[0] - ph[i][0]) / lastDt : 0; pv[i][1] = k ? (A.H[1] - ph[i][1]) / lastDt : 0;
                 ph[i][0] = A.H[0]; ph[i][1] = A.H[1]; hasPh[i] = true;
             }
             float vx = pv[i][0], vy = pv[i][1];
@@ -656,18 +661,20 @@ final class StageBendy {
         }
         for (int i = 0; i < 2; i++) if (arms[i] != null && z[i] < 0) { hose(c, arms[i], 0); hand(c, arms[i], i); }
         warp(c, body, 1);
-        if (!cape) nearArms(c, arms, z, sm, false);
+        // A cape lies over the shoulders from every side (bendy.ts): the whole arm under it, the forearm and hand over it.
+        nearArms(c, arms, z, sm, false, 0, !cape);
         head(c, head);
-        if (cape) nearArms(c, arms, z, sm, false);
-        nearArms(c, arms, z, sm, true);
+        if (cape) nearArms(c, arms, z, sm, false, 2, true);
+        nearArms(c, arms, z, sm, true, 0, true);
     }
     /** A near hand raised above the shoulder is beside the head, nearer the viewer than the head: its arm goes over it
      *  (bendy.ts `above`); so does a hand meant to be on the face. */
     private boolean above(int i, Arm A) { return fr[i] || (Math.abs(ys) > (yc < 0 ? 0.5f : 0.8f) && A.H[1] < A.S[1] - 0.3f * R.len); }
     /** The near arms: those going over the head (`over`) or the rest. */
-    private void nearArms(Canvas c, Arm[] arms, float[] z, float[][] sm, boolean over) {
+    private void nearArms(Canvas c, Arm[] arms, float[] z, float[][] sm, boolean over, int part, boolean withHand) {
         for (int i = 0; i < 2; i++) if (arms[i] != null && z[i] >= 0 && above(i, arms[i]) == over) {
-            hose(c, arms[i], 0);
+            hose(c, arms[i], part);
+            if (!withHand) continue;
             if (sm[i] != null) streak(c, arms[i].H, sm[i]);
             hand(c, arms[i], i);
         }

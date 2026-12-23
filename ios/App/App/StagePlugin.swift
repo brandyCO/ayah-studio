@@ -261,6 +261,8 @@ final class StageBendy {
     /// the hands' last speed: a second drawing at the same moment (a held clock) keeps the smear
     private var pv: [CGPoint] = [.zero, .zero]
     private var sameNow = false
+    /// The turned picture drawn last (its index): the frame it steps to the next one the hands jump with it (bendy.ts pti).
+    private var pti = -1
 
     init(stage: StageView, scope: String, rig: StageRig, feel: [CGFloat], bold: Bool, hold: String, phase: CGFloat) {
         self.stage = stage; self.scope = scope + "|"; self.R = rig; self.bold = bold
@@ -594,7 +596,7 @@ final class StageBendy {
         if ti != 0, let tb = P("b|" + turnPose() + "|y\(ti)"), let th = P("h|" + face + "|y\(ti)") ?? P("h||y\(ti)") {
             turnedPaint(c, tb, th, CGFloat(ti) * 2 * .pi / CGFloat(STAGE_TURN_N)); return
         }
-        yon = false; ph = [nil, nil]
+        yon = false; ph = [nil, nil]; pti = -1
         let cape = R.cape, live = ao > 0 || rest() == nil
         // Handing back (the hands home and still): the resting picture whole, the rubber arms fading out over it
         // (bendy.ts): the resting picture is never drawn over a rubber arm.
@@ -630,32 +632,37 @@ final class StageBendy {
     private func turnedPaint(_ c: CGContext, _ body: StagePart, _ head: StagePart, _ psi: CGFloat) {
         yc = cos(psi); ys = sin(psi); yon = true
         let cape = R.cape
+        let ti = Int((psi * CGFloat(STAGE_TURN_N) / (2 * .pi)).rounded())
+        let stepped = ti != pti && !sameNow
+        if !sameNow { pti = ti }
         var arms: [Arm?] = [nil, nil], z: [CGFloat] = [0, 0], sm: [[CGFloat]?] = [nil, nil]
         for i in 0..<2 where free[i] {
             let A = arm(i); arms[i] = A
             z[i] = -(R.sh[i].x - 100) * ys + 4 * yc
             if !sameNow || ph[i] == nil {
                 let p0 = ph[i]
-                pv[i] = p0 != nil ? CGPoint(x: (A.H.x - p0!.x) / lastDt, y: (A.H.y - p0!.y) / lastDt) : .zero
+                pv[i] = p0 != nil && !stepped ? CGPoint(x: (A.H.x - p0!.x) / lastDt, y: (A.H.y - p0!.y) / lastDt) : .zero
                 ph[i] = A.H
             }
             sm[i] = bold ? smearAt(A.H.x, A.H.y, pv[i].x, pv[i].y) : nil
         }
         for i in 0..<2 { if let A = arms[i], z[i] < 0 { hose(c, A, 0); hand(c, A, i) } }
         warp(c, body, 1)
-        if !cape { nearArms(c, arms, z, sm, false) }
+        // A cape lies over the shoulders from every side (bendy.ts): the whole arm under it, the forearm and hand over it.
+        nearArms(c, arms, z, sm, false, 0, !cape)
         self.head(c, head)
-        if cape { nearArms(c, arms, z, sm, false) }
-        nearArms(c, arms, z, sm, true)
+        if cape { nearArms(c, arms, z, sm, false, 2, true) }
+        nearArms(c, arms, z, sm, true, 0, true)
     }
     /// A near hand raised above the shoulder is beside the head, nearer the viewer than the head: its arm goes over it
     /// (bendy.ts `above`); so does a hand meant to be on the face.
     private func above(_ i: Int, _ A: Arm) -> Bool { fr[i] || (abs(ys) > (yc < 0 ? 0.5 : 0.8) && A.H.y < A.S.y - 0.3 * R.len) }
     /// The near arms: those going over the head (`over`) or the rest.
-    private func nearArms(_ c: CGContext, _ arms: [Arm?], _ z: [CGFloat], _ sm: [[CGFloat]?], _ over: Bool) {
+    private func nearArms(_ c: CGContext, _ arms: [Arm?], _ z: [CGFloat], _ sm: [[CGFloat]?], _ over: Bool, _ part: Int, _ withHand: Bool) {
         for i in 0..<2 {
             guard let A = arms[i], z[i] >= 0, above(i, A) == over else { continue }
-            hose(c, A, 0)
+            hose(c, A, part)
+            if !withHand { continue }
             if let m = sm[i] { streak(c, A.H, m) }
             hand(c, A, i)
         }

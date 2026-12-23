@@ -267,6 +267,8 @@ export class Bendy {
   private yp: number[] | null = null;
   /** Where each hand was last drawn while turned, and the time step since (its smear comes from how fast it went). */
   private ph: (number[] | null)[] = [null, null];
+  /** The turned picture drawn last (its index), so a step to the next one is not taken for the hands' speed. */
+  private pti = -1;
   /** Each hand's depth (Want hz, arm lengths) and whether it goes over the head (Want front), this frame. */
   private hzv: number[] = [0, 0]; private fr: boolean[] = [false, false];
   private dt = 1 / 60;
@@ -442,16 +444,20 @@ export class Bendy {
     }
     const ti = turnIndex(gyaw), T = ti ? this.L.turned?.(ti, this.face) ?? this.L.turned?.(ti, '') : null;
     if (T?.body && T.head) this.turnedFigure(ctx, T.body, T.head, (ti * 2 * Math.PI) / TURN_N);
-    else { this.yp = null; this.ph = [null, null]; this.figure(ctx); }
+    else { this.yp = null; this.ph = [null, null]; this.pti = -1; this.figure(ctx); }
     if (moved) ctx.restore();
   }
   /** The character turned round: the pictures drawn at that angle, the rubber arms carried round with it (shoulders and
    *  hands where the turn puts them), the far arm behind the body, the near one in front; a hand going fast smears. */
   private turnedFigure(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, body: Part, head: Part, psi: number) {
     const c = Math.cos(psi), s = Math.sin(psi), cape = !!this.capePath;
+    // The hands are carried round with the picture, 22.5 degrees at a time: the frame it steps to the next picture they
+    // jump with it, which is not the hand moving fast (a slow turntable spin smeared on every step). No smear then.
+    const ti = Math.round((psi * TURN_N) / (2 * Math.PI)), stepped = ti !== this.pti;
+    this.pti = ti;
     this.yp = [c, s];
     const arms = [0, 1].filter((i) => this.free[i]).map((i) => {
-      const A = this.arm(i), z = -(this.R.sh[i][0] - 100) * s + 4 * c, p = this.ph[i];
+      const A = this.arm(i), z = -(this.R.sh[i][0] - 100) * s + 4 * c, p = stepped ? null : this.ph[i];
       const v = p ? [(A.H[0] - p[0]) / this.dt, (A.H[1] - p[1]) / this.dt] : [0, 0];
       this.ph[i] = [A.H[0], A.H[1]];
       return { i, A, z, m: this.v2 ? this.smearAt(A.H, v[0], v[1]) : null };
@@ -461,10 +467,17 @@ export class Bendy {
     // A near hand raised above the shoulder is beside the head, nearer the viewer than the head: its arm goes over it
     // (seen from the side or from behind; at three quarters from the front it would cover the face).
     const above = (i: number, A: { S: number[]; H: number[] }) => this.fr[i] || (Math.abs(s) > (c < 0 ? 0.5 : 0.8) && A.H[1] < A.S[1] - 0.3 * this.R.len);
-    const near = (pass: boolean, over: boolean) => { for (const { i, A, z, m } of arms) if (z >= 0 && pass && above(i, A) === over) { this.hose(ctx, A, 'all'); if (m) this.streak(ctx, A.H, m); this.hand(ctx, A, i); } };
-    near(!cape, false);
+    const near = (pass: boolean, over: boolean, part: 'all' | 'fore' = 'all', hand = true) => {
+      for (const { i, A, z, m } of arms) if (z >= 0 && pass && above(i, A) === over) {
+        this.hose(ctx, A, part); if (!hand) continue;
+        if (m) this.streak(ctx, A.H, m); this.hand(ctx, A, i);
+      }
+    };
+    // A cape (a hijab's drape, a shemagh) lies over the shoulders from every side, as it does facing the front (figure):
+    // the whole arm under it, then the forearm and hand over it. (The whole arm over it read as a sleeve on the cloth.)
+    near(true, false, 'all', !cape);
     this.head(ctx, head);
-    near(cape, false);
+    near(cape, false, 'fore');
     near(true, true);
   }
   private figure(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D) {
