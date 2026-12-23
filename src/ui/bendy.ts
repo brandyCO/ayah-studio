@@ -15,8 +15,11 @@ export interface BendyRig {
   w: number; ws: number; r: number; u2b: [number, number, number, number, number, number]; cape: string | null; mount: 'horse' | 'camel' | null;
   /** The face (the head's capsule, whatever is worn on it): its middle and half its size, in box units. */
   face: number[];
-  /** The skin a shade darker (a thumbs up's creases). */
+  /** The skin a shade darker (a thumbs up's creases, the anime hand's underside). */
   skinD?: string;
+  /** The anime finish (figure.ts `setAnime`): the sleeve's cel colour, its lit cloth laid towards the light over it,
+   *  and the hand at rest drawn as figure.ts `animeHand`. None: the flat look. */
+  cel?: string | null;
 }
 /** The pictures: `body` the body without the arms that act (both, or the free left one when the right holds something);
  *  `rest` the body as drawn at rest, arms and what they hold on it, and `fore` what lies over a cape then (forearms, an
@@ -692,7 +695,14 @@ export class Bendy {
     const path = () => { ctx.beginPath(); ctx.moveTo(P0[0], P0[1]); ctx.quadraticCurveTo(P1[0], P1[1], P2[0], P2[1]); };
     ctx.lineCap = part === 'fore' ? 'butt' : 'round'; ctx.lineJoin = 'round';
     path(); ctx.strokeStyle = this.R.shade; ctx.lineWidth = this.R.ws; ctx.stroke();
-    path(); ctx.strokeStyle = this.R.sleeve; ctx.lineWidth = this.R.w; ctx.stroke();
+    const R = this.R;
+    if (!R.cel) { path(); ctx.strokeStyle = R.sleeve; ctx.lineWidth = R.w; ctx.stroke(); return; }
+    // Anime (figure.ts arm5): the sleeve in its cel colour, the lit cloth narrower and laid 3.5 units towards the light
+    // over it, so the underside shows as a hard step. A forearm's square end over a cape stays where it is.
+    path(); ctx.strokeStyle = R.cel; ctx.lineWidth = R.w; ctx.stroke();
+    const o = -3.5 * (R.r / 25), q0 = part === 'fore' ? 0 : o;
+    ctx.beginPath(); ctx.moveTo(P0[0] + q0, P0[1] + q0); ctx.quadraticCurveTo(P1[0] + o, P1[1] + o, P2[0] + o, P2[1] + o);
+    ctx.strokeStyle = R.sleeve; ctx.lineWidth = R.w * (31 / 38); ctx.stroke();
   }
   private hand(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, A: ReturnType<Bendy['arm']>, i: number) {
     const R = this.R, [x, y] = A.H, sh = this.shape[i];
@@ -707,7 +717,36 @@ export class Bendy {
         ctx.beginPath(); ctx.moveTo(base[0], base[1]); ctx.lineTo(base[0] + Math.cos(aa) * Lf, base[1] + Math.sin(aa) * Lf); ctx.stroke();
       });
       ctx.beginPath(); ctx.arc(base[0], base[1], R.r * 0.78, 0, Math.PI * 2); ctx.fill();
-    } else { ctx.beginPath(); ctx.arc(x, y, R.r, 0, Math.PI * 2); ctx.fill(); }
+    } else if (R.cel) this.animeHand(ctx, x, y, A.ang, A.sd);
+    else { ctx.beginPath(); ctx.arc(x, y, R.r, 0, Math.PI * 2); ctx.fill(); }
+  }
+  /** figure.ts `animeHand`: the palm along the forearm with the fingers together (two creases part them), the thumb on
+   *  the side towards the body (or the head, raised), its underside a hard step darker. Hand units (25 across, `k` to
+   *  the box), x out along the forearm. Drawn over the sleeve, so the sleeve's end (its shade's width, round) is left
+   *  out of it: the hand comes out of the cuff as in the drawing, where the sleeve lies over it. */
+  private animeHand(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, x: number, y: number, ang: number, sd: number) {
+    const R = this.R, k = R.r / 25, Sd = R.skinD ?? 'rgba(0,0,0,.18)', sn = Math.sin(ang);
+    const t = Math.abs(sn) > 0.3 ? Math.sign(sd * sn) || 1 : Math.sign(-Math.cos(ang)) || 1;
+    const wx = -0.55 * 25, hw = R.ws / 2 / k;
+    ctx.save();
+    ctx.translate(x, y); ctx.rotate(ang); ctx.scale(k, k);
+    ctx.beginPath(); ctx.rect(-60, -60, 120, 120);
+    ctx.moveTo(-40, -hw); ctx.lineTo(wx, -hw); ctx.arc(wx, 0, hw, -Math.PI / 2, Math.PI / 2); ctx.lineTo(-40, hw); ctx.closePath();
+    ctx.clip('evenodd');
+    const palm = () => {
+      ctx.beginPath(); ctx.moveTo(-15, -15); ctx.quadraticCurveTo(-15, -19, -7, -19.5); ctx.lineTo(7, -20); ctx.quadraticCurveTo(25, -20, 25, 0);
+      ctx.quadraticCurveTo(25, 20, 7, 20); ctx.lineTo(-7, 19.5); ctx.quadraticCurveTo(-15, 19, -15, 15); ctx.closePath();
+    };
+    ctx.fillStyle = R.skin; palm(); ctx.fill();
+    ctx.save(); palm(); ctx.clip();
+    ctx.beginPath(); ctx.moveTo(-30, t * 10); ctx.quadraticCurveTo(6, t * 15, 40, t * 7); ctx.lineTo(40, t * 40); ctx.lineTo(-30, t * 40); ctx.closePath();
+    ctx.fillStyle = Sd; ctx.fill(); ctx.restore();
+    ctx.strokeStyle = Sd; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
+    for (const [yy, x0] of [[t * 1.5, 15], [t * 9.5, 16]]) { ctx.beginPath(); ctx.moveTo(x0, yy); ctx.lineTo(22, yy); ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(-9, -t * 13); ctx.quadraticCurveTo(-2, -t * 26, 9, -t * 24); ctx.quadraticCurveTo(15, -t * 22.5, 12, -t * 17);
+    ctx.quadraticCurveTo(6, -t * 13, 1, -t * 9); ctx.closePath(); ctx.fillStyle = R.skin; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-1, -t * 11); ctx.quadraticCurveTo(5, -t * 15.5, 10, -t * 16.5); ctx.stroke();
+    ctx.restore();
   }
   /** The drawing's own hands (figure.ts `hand5`, the sheet he approved): a cupped palm, a point, a thumbs up, a raised
    *  open hand, a flat palm. Its units are the figure's, a hand 25 across; `k` makes them box units. */

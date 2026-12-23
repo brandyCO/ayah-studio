@@ -232,9 +232,14 @@ export function random(keepFace: number): Fig {
 let uid = 0;
 /** The anime finish (owner 2026-12-23, "anime quality for the whole character"): hard-edged cel shadows from one light at
  *  the top left, anime eyes (the white shaded under the lid, a lit iris, two catch lights, the lid's line), hands with a
- *  thumb and fingers, the robe's folds. Off until it is chosen. */
-let ANIME = false;
+ *  thumb and fingers, the robe's folds. On (owner pick "A", 2026-12-23); setAnime(false) shows the flat look. */
+let ANIME = true;
 export const setAnime = (on: boolean) => { ANIME = on; };
+/** The cel shapes (not the eyes) are left out of the turned drawings, which carry their own core shade (TSH) that stays
+ *  with the light while the body turns under it. */
+let CEL = true;
+const celOn = () => ANIME && CEL;
+function noCel<T>(fn: () => T): T { const was = CEL; CEL = false; try { return fn(); } finally { CEL = was; } }
 /** The part of shape `d` that the light at the top left does not reach (a hard-edged cel shadow): `d` less itself moved
  *  `(dx, dy)` towards the light. `tf`: a transform the shape is drawn with. */
 function cel(d: string, c: string, dx = -10, dy = -7, tf = ''): string {
@@ -1698,7 +1703,7 @@ function hand5(h: number[], ang: number, type: Hand, S: string, sd: number): str
     const bx = x + nx * top * 9, by = y + ny * top * 9;
     return `<circle cx="${n2(x)}" cy="${n2(y)}" r="${r}" fill="${S}"/>` + cap([[bx, by], [bx + ux * 41, by + uy * 41]], 16.7, S);
   }
-  if (ANIME) return animeHand(x, y, ang, S, sd);
+  if (celOn()) return animeHand(x, y, ang, S, sd);
   return `<circle cx="${n2(x)}" cy="${n2(y)}" r="${r}" fill="${S}"/>`;
 }
 /** The anime hand at rest or raised: a palm with the fingers together (two creases part them), the thumb on the side
@@ -1756,7 +1761,7 @@ function arm5(P: Plan, k: Pair, skin: string, sd: number, a: ArmS, o: { part?: '
   else if (a.front && (part !== 'fore' || o.over)) { const id = `fg${++uid}`; g += `<clipPath id="${id}"><path d="${part === 'fore' ? o.over : torsoD(P)}"/></clipPath><g clip-path="url(#${id})">${part === 'fore' ? foreCast(pts, k[1]) : part === 'upper' ? cap(pts, 48, k[1]) : armCast(pts, k[1])}</g>`; }
   if (part !== 'upper' && ht !== 'wave') g += hand5(H, A.ang, ht, skin, sd);
   // (anime: the sleeve's underside a hard step darker, the lit cloth laid over it towards the light)
-  g += ANIME ? cap(pts, 38, k[1]) + `<g transform="translate(-3.5 -3.5)">${cap(pts, 31, k[0])}</g>` : cap(pts, 38, k[0]);
+  g += celOn() ? cap(pts, 38, k[1]) + `<g transform="translate(-3.5 -3.5)">${cap(pts, 31, k[0])}</g>` : cap(pts, 38, k[0]);
   const W = pts[pts.length - 1];
   if (part !== 'upper' && o.cuff) { const p = pts[pts.length - 2], dd = Math.hypot(W[0] - p[0], W[1] - p[1]) || 1, ux = (W[0] - p[0]) / dd, uy = (W[1] - p[1]) / dd; g += `<line x1="${n2(W[0] - ux * 13)}" y1="${n2(W[1] - uy * 13)}" x2="${n2(W[0] - ux * 3)}" y2="${n2(W[1] - uy * 3)}" stroke="${o.cuff}" stroke-width="38"/>`; }
   if (part !== 'upper' && o.watch) g += watch5(W, A.ang);
@@ -2048,7 +2053,7 @@ function features5(f: Fig, xp: Xp | null, covered: boolean, beard: boolean, part
   if (f.head === 5) return s;   // a niqab covers the nose and mouth
   s += P('m', mouth5(X(5 * (m.side || 1)), my, m, F, beard ? S : null));
   s += P('n', (beard ? rr(-10, 13 + dy, 20, 17, 8.5, S) : rr(-9, 11 + dy, 18, 15, 7.5, F))
-    + (ANIME ? `<path d="M${beard ? 4 : 3},${n2((beard ? 28 : 24.5) + dy)} Q${beard ? 10 : 9},${n2((beard ? 25 : 22) + dy)} ${beard ? 9 : 8},${n2((beard ? 18 : 16) + dy)}" fill="none" stroke="${beard ? Sd : shade(F, -.25)}" stroke-width="3.4" stroke-linecap="round"/>` : ''));
+    + (celOn() ? `<path d="M${beard ? 4 : 3},${n2((beard ? 28 : 24.5) + dy)} Q${beard ? 10 : 9},${n2((beard ? 25 : 22) + dy)} ${beard ? 9 : 8},${n2((beard ? 18 : 16) + dy)}" fill="none" stroke="${beard ? Sd : shade(F, -.25)}" stroke-width="3.4" stroke-linecap="round"/>` : ''));
   return s;
 }
 
@@ -2108,7 +2113,7 @@ function beard5(f: Fig, scaleX: number): string {
   const d = `M-50,4 L-50,30 Q-49,${B - 4} 0,${B} Q49,${B - 4} 50,30 L50,4 L45,6 Q42,30 26,31 Q12,23 0,23 Q-12,23 -26,31 Q-42,30 -45,6 Z`;
   const tf = scaleX !== 1 ? `scale(${scaleX} 1)` : '';
   let g = `<path d="${d}" fill="${hc}"${tf ? ` transform="${tf}"` : ''}/>`;
-  if (ANIME) {
+  if (celOn()) {
     // Anime hair: the side away from the light a hard step darker, strands of light flowing down the lit side.
     // (each strand a pointed leaf of light, widest in its middle, the way anime draws a shine on hair)
     const hl = shade(hc, .2), leaf = (x0: number, y0: number, x1: number, y1: number, w: number) => {
@@ -2134,7 +2139,7 @@ function headwear5(f: Fig): string {
   const [C, Cd] = HEADC[f.headC];
   switch (f.head) {
     case 1: {
-      let g = `<path d="M-53,-40 A53,40 0 0 1 53,-40 Z" fill="${C}"/>` + (ANIME ? cel('M-53,-40 A53,40 0 0 1 53,-40 Z', Cd, -14, -8) : '') + rr(-55, -49, 110, 13, 6.5, Cd);
+      let g = `<path d="M-53,-40 A53,40 0 0 1 53,-40 Z" fill="${C}"/>` + (celOn() ? cel('M-53,-40 A53,40 0 0 1 53,-40 Z', Cd, -14, -8) : '') + rr(-55, -49, 110, 13, 6.5, Cd);
       for (const a of [-50, -25, 0, 25, 50]) { const x = 46 * Math.sin(a * Math.PI / 180), sc = Math.cos(a * Math.PI / 180); g += `<g transform="translate(${n2(x)},-63) scale(${n2(sc)},1) rotate(45)">${rr(-4, -4, 8, 8, 2.5, Cd)}</g>`; }
       return g;
     }
@@ -2217,7 +2222,7 @@ function head5(f: Fig, o: { xp?: Xp | null; all?: boolean } = {}): string {
   if (!covered) s += [-1, 1].map((d) => `<circle cx="${d * 50}" cy="4" r="12" fill="${S}"/><circle cx="${d * 50 - d * 2.5}" cy="5" r="5.5" fill="${Sd}"/>`).join('');
   s += covered ? `<path d="${capsuleD(0, 44, -40, 52)}" fill="${S}"/>` : `<path d="${HEADPATH}" fill="${S}"/>`;
   const hat = [1, 3, 6, 7, 8, 9].includes(f.head);
-  if (ANIME) {
+  if (celOn()) {
     // The face's shade: down the side away from the light, and the band a cap's brim throws on the forehead.
     const fd = covered ? capsuleD(0, 44, -40, 52) : HEADPATH;
     s += cel(fd, Sd, -13, -6);
@@ -2740,7 +2745,7 @@ function body5(f: Fig, P: Plan): string {
   const id = `fg${++uid}`;
   s += `<clipPath id="${id}"><path d="${torsoD(P)}"/></clipPath><path d="${torsoD(P)}" fill="${k[0]}"/><g clip-path="url(#${id})"><g transform="${OLD(P)}">${robeBody(f)}</g></g>`;
   ROBE5 = '';
-  if (ANIME) s += robeShade(P, k[1]);
+  if (celOn()) s += robeShade(P, k[1]);
   const fr = front(f);
   if (fr) s += `<g transform="${OLD(P)}">${fr}</g>`;
   void S;
@@ -2955,6 +2960,8 @@ export function bendyRig(f: Fig) {
     w: 38 * K, ws: 46 * K, r: 25 * K, u2b: [K, 0, 0, K, 100, P.hy] as [number, number, number, number, number, number],
     cape: capeHead(f) ? capeD(f.wrap === 1) : null, torso: torsoD(P), mount: rides(f) ? ANIMALS[f.pet]!.back! : null,
     face: [100, P.hy + 7 * K, 51 * K],
+    // The anime finish: the sleeve's cel step (arm5's under-stroke) and the anime hand at rest (animeHand).
+    cel: ANIME ? k[1] : null,
   };
 }
 /** One arm's place in a feeling's pose for the bendy player (box units): the hand, the elbow when the drawing names one,
@@ -3144,9 +3151,9 @@ export function figureSvg(f: Fig, o: { label?: string; size?: number; still?: bo
   const turned = o.turn !== undefined, turn = turned ? ((o.turn! % 360) + 540) % 360 - 180 : 0;
   const hp = o.cheer || turned ? { back: '', front: '', fore: '' } : pa ? { back: pa.back, front: pa.under, fore: pa.front } : holdParts(f, P, cape, !!(o.ride && rides(f)));
   const up = o.cheer ? raisedArms(f, P, 'up') : '';
-  const hd = turned ? headTurn(f, o.xp ?? null, turn) : head5(f, o.actor ? { all: true } : { xp: o.xp ?? (o.cheer ? 'happy' : null) });
+  const hd = turned ? noCel(() => headTurn(f, o.xp ?? null, turn)) : head5(f, o.actor ? { all: true } : { xp: o.xp ?? (o.cheer ? 'happy' : null) });
   const nape = capeHead(f) || !hair5(f, 'nape') ? '' : `<g class="fg-nape">${hair5(f, 'nape')}</g>`;
-  const body = turned ? `<g transform="${T}">${bodyTurn(f, P, (turn * Math.PI) / 180, nape)}</g>`
+  const body = turned ? `<g transform="${T}">${noCel(() => bodyTurn(f, P, (turn * Math.PI) / 180, nape))}</g>`
     : `<g transform="${T}">${nape}<g class="fg-arms fg-ab">${hp.back}</g>${body5(f, P)}<g class="fg-arms">${hp.front}</g>${o.cheer ? up : ''}</g>`;
   const head = `<g class="fg-head"><g transform="${T}">${hd}</g></g>`;
   const fore = hp.fore ? `<g class="fg-arms fg-fore"><g transform="${T}">${hp.fore}</g></g>` : '';

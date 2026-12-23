@@ -6,7 +6,7 @@ const q = new URLSearchParams(location.search);
 const size = Number(q.get('size') || 300);
 const cells: { fig?: Partial<Fig>; xp?: Xp; pose?: PoseName; turn?: number; label?: string }[] = JSON.parse(q.get('cells') || '[{}]');
 document.documentElement.style.setProperty('--w', `${size}px`);
-setAnime(q.get("anime") === "1");
+setAnime(q.get("anime") !== "0");
 const g = document.getElementById('g')!;
 for (const c of cells) {
   const d = document.createElement('div');

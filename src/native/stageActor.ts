@@ -383,7 +383,7 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
       id, scope, bold, hold: info.hold, phase: Math.random() * 20, feel: [F.k, F.damp, F.bend, F.arms, F.head],
       rig: {
         kid: R.kid, sh: R.sh, rest: R.rest, len: R.len, w: R.w, ws: R.ws, r: R.r, face: R.face, cape: !!R.cape,
-        sleeve: argb(R.sleeve), shade: argb(R.shade), skin: argb(R.skin), skinD: argb(R.skinD ?? 'rgba(0,0,0,.18)'),
+        sleeve: argb(R.sleeve), shade: argb(R.shade), skin: argb(R.skin), skinD: argb(R.skinD ?? 'rgba(0,0,0,.18)'), cel: R.cel ? argb(R.cel) : null,
       },
     });
     sized();
@@ -555,7 +555,7 @@ export async function openingActor(code: string, px: number, who: Persona, gestu
     scope: `${code}|${px}`, hold: info.hold, feel: [F.k, F.damp, F.bend, F.arms, F.head], parts, tracks,
     rig: {
       kid: R.kid, sh: R.sh, rest: R.rest, len: R.len, w: R.w, ws: R.ws, r: R.r, face: R.face, cape: !!R.cape,
-      sleeve: argb(R.sleeve), shade: argb(R.shade), skin: argb(R.skin), skinD: argb(R.skinD ?? 'rgba(0,0,0,.18)'),
+      sleeve: argb(R.sleeve), shade: argb(R.shade), skin: argb(R.skin), skinD: argb(R.skinD ?? 'rgba(0,0,0,.18)'), cel: R.cel ? argb(R.cel) : null,
     },
   };
 }

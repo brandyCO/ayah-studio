@@ -64,6 +64,8 @@ final class StageBendy {
     static final class Rig {
         boolean kid, cape; float[][] sh = new float[2][], rest = new float[2][]; float len, w, ws, r; float[] face;
         int sleeve, shade, skin, skinD;
+        /** The anime finish (figure.ts setAnime): the sleeve's cel colour, and the hand at rest drawn as figure.ts animeHand. */
+        boolean anime; int cel;
     }
     /** A move: `n` frames of TRACK_F numbers, 60 a second; its faces by index. */
     static final class Track { int n; float[] d; String[] faces; }
@@ -99,6 +101,7 @@ final class StageBendy {
         R.len = (float) o.optDouble("len", 60); R.w = (float) o.optDouble("w", 20); R.ws = (float) o.optDouble("ws", 24); R.r = (float) o.optDouble("r", 13);
         R.sleeve = color(o.optString("sleeve"), Color.WHITE); R.shade = color(o.optString("shade"), Color.LTGRAY);
         R.skin = color(o.optString("skin"), 0xffd9a27a); R.skinD = color(o.optString("skinD"), 0x2e000000);
+        R.anime = !o.isNull("cel") && o.has("cel"); if (R.anime) R.cel = color(o.optString("cel"), R.shade);
         return R;
     }
 
@@ -888,7 +891,18 @@ final class StageBendy {
         stroke.setStrokeCap(part == 2 ? Paint.Cap.BUTT : Paint.Cap.ROUND);
         stroke.setColor(R.shade); stroke.setAlpha(Math.round(Color.alpha(R.shade) / 255f * a255)); stroke.setStrokeWidth(R.ws);
         c.drawPath(path, stroke);
-        stroke.setColor(R.sleeve); stroke.setAlpha(Math.round(Color.alpha(R.sleeve) / 255f * a255)); stroke.setStrokeWidth(R.w);
+        if (!R.anime) {
+            stroke.setColor(R.sleeve); stroke.setAlpha(Math.round(Color.alpha(R.sleeve) / 255f * a255)); stroke.setStrokeWidth(R.w);
+            c.drawPath(path, stroke);
+            return;
+        }
+        // Anime (figure.ts arm5): the sleeve in its cel colour, the lit cloth narrower and laid 3.5 units towards the light
+        // over it, so the underside shows as a hard step. A forearm's square end over a cape stays where it is.
+        stroke.setColor(R.cel); stroke.setAlpha(Math.round(Color.alpha(R.cel) / 255f * a255)); stroke.setStrokeWidth(R.w);
+        c.drawPath(path, stroke);
+        float o = -3.5f * (R.r / 25), q0 = part == 2 ? 0 : o;
+        path.reset(); path.moveTo(p0x + q0, p0y + q0); path.quadTo(p1x + o, p1y + o, p2x + o, p2y + o);
+        stroke.setColor(R.sleeve); stroke.setAlpha(Math.round(Color.alpha(R.sleeve) / 255f * a255)); stroke.setStrokeWidth(R.w * (31f / 38f));
         c.drawPath(path, stroke);
     }
     private static final float[] FAN = {-62, -24, 10, 44}, FAN_L = {30, 40, 40, 32};
@@ -905,7 +919,39 @@ final class StageBendy {
                 c.drawLine(bx0, by0, bx0 + (float) Math.cos(aa) * Lf, by0 + (float) Math.sin(aa) * Lf, stroke);
             }
             c.drawCircle(bx0, by0, R.r * 0.78f, fill);
-        } else c.drawCircle(x, y, R.r, fill);
+        } else if (R.anime) animeHand(c, x, y, A.ang, A.sd);
+        else c.drawCircle(x, y, R.r, fill);
+    }
+    private final Path clipP = new Path(), palmP = new Path();
+    private final RectF arcF = new RectF();
+    /** figure.ts `animeHand` (bendy.ts animeHand): the palm along the forearm with the fingers together (two creases part
+     *  them), the thumb towards the body (or the head, raised), its underside a hard step darker; hand units, x along the
+     *  forearm. Drawn over the sleeve, so the sleeve's end is left out of it, as in the drawing where the sleeve lies over it. */
+    private void animeHand(Canvas c, float x, float y, float ang, float sd) {
+        float k = R.r / 25, sn = (float) Math.sin(ang), wx = -0.55f * 25, hw = R.ws / 2 / k;
+        float t = Math.abs(sn) > 0.3f ? Math.signum(sd * sn) : Math.signum((float) -Math.cos(ang));
+        if (t == 0) t = 1;
+        int sa = Math.round(Color.alpha(R.skinD) / 255f * a255);
+        c.save();
+        c.translate(x, y); c.rotate((float) Math.toDegrees(ang)); c.scale(k, k);
+        clipP.reset(); clipP.setFillType(Path.FillType.EVEN_ODD); clipP.addRect(-60, -60, 60, 60, Path.Direction.CW);
+        clipP.moveTo(-40, -hw); clipP.lineTo(wx, -hw); arcF.set(wx - hw, -hw, wx + hw, hw); clipP.arcTo(arcF, -90, 180, false);
+        clipP.lineTo(-40, hw); clipP.close();
+        c.clipPath(clipP);
+        palmP.reset(); palmP.moveTo(-15, -15); palmP.quadTo(-15, -19, -7, -19.5f); palmP.lineTo(7, -20); palmP.quadTo(25, -20, 25, 0);
+        palmP.quadTo(25, 20, 7, 20); palmP.lineTo(-7, 19.5f); palmP.quadTo(-15, 19, -15, 15); palmP.close();
+        c.drawPath(palmP, fill);
+        c.save(); c.clipPath(palmP);
+        path.reset(); path.moveTo(-30, t * 10); path.quadTo(6, t * 15, 40, t * 7); path.lineTo(40, t * 40); path.lineTo(-30, t * 40); path.close();
+        int skin = fill.getColor(), skinA = fill.getAlpha();
+        fill.setColor(R.skinD); fill.setAlpha(sa); c.drawPath(path, fill); fill.setColor(skin); fill.setAlpha(skinA);
+        c.restore();
+        stroke.setColor(R.skinD); stroke.setAlpha(sa); stroke.setStrokeWidth(2.6f); stroke.setStrokeCap(Paint.Cap.ROUND);
+        c.drawLine(15, t * 1.5f, 22, t * 1.5f, stroke); c.drawLine(16, t * 9.5f, 22, t * 9.5f, stroke);
+        path.reset(); path.moveTo(-9, -t * 13); path.quadTo(-2, -t * 26, 9, -t * 24); path.quadTo(15, -t * 22.5f, 12, -t * 17);
+        path.quadTo(6, -t * 13, 1, -t * 9); path.close(); c.drawPath(path, fill);
+        path.reset(); path.moveTo(-1, -t * 11); path.quadTo(5, -t * 15.5f, 10, -t * 16.5f); c.drawPath(path, stroke);
+        c.restore();
     }
     private void cap(Canvas c, float ax, float ay, float bx, float by, float w, float k) {
         stroke.setStrokeCap(Paint.Cap.ROUND); stroke.setColor(R.skin); stroke.setAlpha(fill.getAlpha()); stroke.setStrokeWidth(w * k);

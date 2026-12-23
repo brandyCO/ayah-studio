@@ -197,6 +197,8 @@ struct StageRig {
     var face: [CGFloat]? = nil
     var sleeve: CGColor = UIColor.white.cgColor, shade: CGColor = UIColor.lightGray.cgColor
     var skin: CGColor = UIColor.brown.cgColor, skinD: CGColor = UIColor(white: 0, alpha: 0.18).cgColor
+    /// The anime finish (figure.ts setAnime): the sleeve's cel colour; the hand at rest drawn as figure.ts animeHand.
+    var cel: CGColor? = nil
     init(_ o: [String: Any]) {
         kid = (o["kid"] as? Bool) ?? false; cape = (o["cape"] as? Bool) ?? false
         let pt = { (a: Any?) -> CGPoint in let v = a as? [Any] ?? []; return CGPoint(x: num(v.first), y: num(v.count > 1 ? v[1] : nil)) }
@@ -206,6 +208,7 @@ struct StageRig {
         len = num(o["len"], 60); w = num(o["w"], 20); ws = num(o["ws"], 24); r = num(o["r"], 13)
         sleeve = stageColor(o["sleeve"] as? String, .white); shade = stageColor(o["shade"] as? String, .lightGray)
         skin = stageColor(o["skin"] as? String, .brown); skinD = stageColor(o["skinD"] as? String, UIColor(white: 0, alpha: 0.18))
+        if let cs = o["cel"] as? String { cel = stageColor(cs, .lightGray) }
     }
 }
 
@@ -861,9 +864,17 @@ final class StageBendy {
         }
         c.saveGState(); c.setAlpha(alpha)
         c.setLineCap(part == 2 ? .butt : .round); c.setLineJoin(.round)
-        for (col, wd) in [(R.shade, R.ws), (R.sleeve, R.w)] {
+        for (col, wd) in [(R.shade, R.ws), (R.cel ?? R.sleeve, R.w)] {
             c.beginPath(); c.move(to: p0); c.addQuadCurve(to: p2, control: p1)
             c.setStrokeColor(col); c.setLineWidth(wd); c.strokePath()
+        }
+        if R.cel != nil {
+            // Anime (figure.ts arm5): the lit cloth narrower and laid 3.5 units towards the light over the cel colour, so
+            // the underside shows as a hard step. A forearm's square end over a cape stays where it is.
+            let o = -3.5 * (R.r / 25), q0 = part == 2 ? 0 : o
+            c.beginPath(); c.move(to: CGPoint(x: p0.x + q0, y: p0.y + q0))
+            c.addQuadCurve(to: CGPoint(x: p2.x + o, y: p2.y + o), control: CGPoint(x: p1.x + o, y: p1.y + o))
+            c.setStrokeColor(R.sleeve); c.setLineWidth(R.w * 31 / 38); c.strokePath()
         }
         c.restoreGState()
     }
@@ -882,7 +893,37 @@ final class StageBendy {
                 c.beginPath(); c.move(to: b0); c.addLine(to: CGPoint(x: b0.x + cos(aa) * Lf, y: b0.y + sin(aa) * Lf)); c.strokePath()
             }
             c.fillEllipse(in: CGRect(x: b0.x - R.r * 0.78, y: b0.y - R.r * 0.78, width: R.r * 1.56, height: R.r * 1.56))
-        } else { c.fillEllipse(in: CGRect(x: x - R.r, y: y - R.r, width: 2 * R.r, height: 2 * R.r)) }
+        } else if R.cel != nil { animeHand(c, x, y, A.ang, A.sd) }
+        else { c.fillEllipse(in: CGRect(x: x - R.r, y: y - R.r, width: 2 * R.r, height: 2 * R.r)) }
+    }
+    /// figure.ts `animeHand` (bendy.ts animeHand): the palm along the forearm with the fingers together (two creases part
+    /// them), the thumb towards the body (or the head, raised), its underside a hard step darker; hand units, x along the
+    /// forearm. Drawn over the sleeve, so the sleeve's end is left out of it, as in the drawing where the sleeve lies over it.
+    private func animeHand(_ c: CGContext, _ x: CGFloat, _ y: CGFloat, _ ang: CGFloat, _ sd: CGFloat) {
+        let k = R.r / 25, sn = sin(ang), wx: CGFloat = -0.55 * 25, hw = R.ws / 2 / k
+        var t: CGFloat = abs(sn) > 0.3 ? (sd * sn > 0 ? 1 : sd * sn < 0 ? -1 : 0) : (cos(ang) < 0 ? 1 : cos(ang) > 0 ? -1 : 0)
+        if t == 0 { t = 1 }
+        let P = { (a: CGFloat, b: CGFloat) in CGPoint(x: a, y: b) }
+        c.saveGState(); defer { c.restoreGState() }
+        c.translateBy(x: x, y: y); c.rotate(by: ang); c.scaleBy(x: k, y: k)
+        c.beginPath(); c.addRect(CGRect(x: -60, y: -60, width: 120, height: 120))
+        c.move(to: P(-40, -hw)); c.addLine(to: P(wx, -hw)); c.addArc(center: P(wx, 0), radius: hw, startAngle: -.pi / 2, endAngle: .pi / 2, clockwise: false)
+        c.addLine(to: P(-40, hw)); c.closePath()
+        c.clip(using: .evenOdd)
+        let palm = CGMutablePath()
+        palm.move(to: P(-15, -15)); palm.addQuadCurve(to: P(-7, -19.5), control: P(-15, -19)); palm.addLine(to: P(7, -20))
+        palm.addQuadCurve(to: P(25, 0), control: P(25, -20)); palm.addQuadCurve(to: P(7, 20), control: P(25, 20)); palm.addLine(to: P(-7, 19.5))
+        palm.addQuadCurve(to: P(-15, 15), control: P(-15, 19)); palm.closeSubpath()
+        c.setFillColor(R.skin); c.addPath(palm); c.fillPath()
+        c.saveGState(); c.addPath(palm); c.clip()
+        c.beginPath(); c.move(to: P(-30, t * 10)); c.addQuadCurve(to: P(40, t * 7), control: P(6, t * 15)); c.addLine(to: P(40, t * 40)); c.addLine(to: P(-30, t * 40)); c.closePath()
+        c.setFillColor(R.skinD); c.fillPath()
+        c.restoreGState()
+        c.setStrokeColor(R.skinD); c.setLineWidth(2.6); c.setLineCap(.round)
+        for (yy, x0) in [(t * 1.5, CGFloat(15)), (t * 9.5, CGFloat(16))] { c.beginPath(); c.move(to: P(x0, yy)); c.addLine(to: P(22, yy)); c.strokePath() }
+        c.beginPath(); c.move(to: P(-9, -t * 13)); c.addQuadCurve(to: P(9, -t * 24), control: P(-2, -t * 26)); c.addQuadCurve(to: P(12, -t * 17), control: P(15, -t * 22.5))
+        c.addQuadCurve(to: P(1, -t * 9), control: P(6, -t * 13)); c.closePath(); c.setFillColor(R.skin); c.fillPath()
+        c.beginPath(); c.move(to: P(-1, -t * 11)); c.addQuadCurve(to: P(10, -t * 16.5), control: P(5, -t * 15.5)); c.strokePath()
     }
     private func cap(_ c: CGContext, _ a: CGPoint, _ b: CGPoint, _ w: CGFloat, _ k: CGFloat) {
         c.setLineCap(.round); c.setStrokeColor(R.skin); c.setLineWidth(w * k)
