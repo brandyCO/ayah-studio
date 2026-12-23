@@ -149,7 +149,9 @@ export interface CloudResult {
 }
 /** Where the words sent sit in their ayah: `from` its first word's index, `of` the ayah's word count; `cut`: the audio may
  *  start mid-word (the first word is not judged); `final`: the reciter has left the ayah (its last word is judged). */
-export interface CloudPart { s: number; a: number; from: number; of: number; cut: boolean; final: boolean }
+/** pe / ns: where the ayah before ended / the next ayah began (s from the window's start), when the server placed them:
+ *  the server measures the time left between them for a first / last word left out */
+export interface CloudPart { s: number; a: number; from: number; of: number; cut: boolean; final: boolean; pe?: number; ns?: number }
 let warmAt = 0;
 /** How the last cloud check went, for the Recite bar's honest line: 'ok', or why the ayat are not being checked. */
 export type CloudState = 'ok' | 'norec' | 'offline' | 'auth' | 'limit' | 'error';

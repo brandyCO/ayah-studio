@@ -115,17 +115,27 @@ def ayah_check(pcm: bytes, q: dict) -> dict:
     with (ayah_lock if of else lock):
         t = time.time()
         f2 = pool.submit(MU.run, np.frombuffer(pcm, dtype='<i2').astype(np.float32) / 32768.0, s_, mw) if mw else None
-        out = check(model, pcm, words, lvl, hold)
+        out = check(model, pcm, words, lvl, hold, keep_lp=bool(of))
         try:
             errs = f2.result() if f2 else None
         except Exception as e:
             print('muaalem failed:', type(e).__name__, flush=True); errs = None
     if of:
-        out.update(mistakes(out, errs, words, bool(q.get('cut')), bool(q.get('final')), frm + len(words) >= of))
+        out.update(mistakes(out, errs, words, bool(q.get('cut')), bool(q.get('final')), frm + len(words) >= of,
+                            lp=out.get('_lp'), pe=num(q.get('pe')), ns=num(q.get('ns'))))
         out['main'] = 'muaalem' if errs is not None else 'ours'
+        out.pop('_lp', None)
     out['ms'] = round((time.time() - t) * 1000)
     out['mushaf'] = [model_form(w) for w in words]
     return out
+
+
+def num(x):
+    try:
+        x = float(x)
+        return x if np.isfinite(x) else None
+    except (TypeError, ValueError):
+        return None
 
 
 def louder(a: np.ndarray) -> np.ndarray:
