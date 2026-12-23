@@ -21,6 +21,7 @@ import { dayKey } from '../../data/readLog';
 import { wallet } from '../../data/garden';
 import { ct } from '../../i18n/course';
 import { dir, intlLoc, lang, t } from '../../i18n';
+import { methodCoins } from '../../data/hadithMethod';
 import '../../i18n/late'; // the English strings outside the first page
 import { CARET, NEXT, NEXT_RTL, TICK, hueOf, G, courseTip, downloadLevel, levelKept, tipNext, tipText, courseGroups, courseIcon, courseName, coursePractice, goLesson, openPathChest, placeAsk, levelAsk, pathModel, takeDueChests, type Act, type ChestStep, type Item, type PathModel, type Step } from '../../ui/courseModel';
 import { reviewWaiting, softReview } from '../../data/courseModel';
@@ -470,7 +471,7 @@ async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap
     const fx: Fx | null = !lv ? null : i === fi ? { k: fDone ? 'gold' : 'grow', at: lv.at, from: lv.from }
       : st.k !== 'chest' && st.lead && t1 ? { k: 'unlock', at: lv.at, t1 } : null;
     const uid = it.k === 'unit' ? it.u.id : `g${it.lv}`;
-    const tt = st.k === 'coin' && it.k === 'unit' ? { title: it.title, sub: ct('c.lesson', { a: ci + 1, b: COINS }) } : { title: st.k !== 'chest' ? st.cap ?? st.label : '', sub: it.k === 'unit' ? it.title : '' };
+    const tt = st.k === 'coin' && it.k === 'unit' ? { title: it.title, sub: ct('c.lesson', { a: ci + 1, b: it.steps.filter((y) => y.k === 'coin').length || COINS }) } : { title: st.k !== 'chest' ? st.cap ?? st.label : '', sub: it.k === 'unit' ? it.title : '' };
     let n = await stepNode(st, i, tp, L, act, S, i === buddyI ? buddy : '', jumpHere, hue, trail ? prev : null,
       { fx, buddyTo: i === curI && buddyI !== curI, legend: it.k === 'unit' && it.legend, dots: dotAt.has(i) ? { at: lv!.at, t: dotAt.get(i)! } : null, id: `cn:${uid}:${i}`, tt, tip: o.tip });
     const pb = picBays.indexOf(i);
@@ -835,8 +836,12 @@ function seenDiff(c: CourseId, m: PathModel): Live | null {
     if (old && isOpen && !was.has(id)) opened.add(`${id}:*`);
     const p = old?.r[id];
     if (old && p != null && now > p) {
-      best = { u: id, coin: Math.min(COINS, Math.floor(p / ROUNDS)), from: (p % ROUNDS) / ROUNDS };
-      for (let k = 1; k <= COINS; k++) if (k * ROUNDS > p && k * ROUNDS <= now) opened.add(`${id}:${k}`);
+      // a method hadith's coins are its plan's lessons (data/hadithMethod.ts methodCoins), one lesson each
+      const mc = methodCoins(c, id, lang() === 'ar');
+      const starts = mc ? [...mc, UNIT_ROUNDS] : Array.from({ length: COINS + 1 }, (_, k) => k * ROUNDS);
+      const ci = Math.max(0, starts.filter((x) => x <= p).length - 1);
+      best = { u: id, coin: ci, from: mc ? 0 : (p % ROUNDS) / ROUNDS };
+      for (let k = 1; k < starts.length; k++) if (starts[k] > p && starts[k] <= now) opened.add(`${id}:${k}`);
     }
     r[id] = now;
     if (isOpen) open.add(id);
