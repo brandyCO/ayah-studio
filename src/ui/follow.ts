@@ -107,6 +107,8 @@ export interface FollowHandlers {
   /** Recite's cloud follow, just before heard(…, true): when the part was said (performance.now()) and where each word
    *  of the ahead() sent with it lies in it (s). */
   part?(p: { t0: number; t1: number; at: Record<string, [number, number]>; pause: boolean; u0: number; base?: number }): void;
+  /** The reciter paused after words already given (the part that tells it holds no new word). */
+  paused?(): void;
   /** The phone's recogniser cannot share the microphone with the app's own recording (Android 12 or older, or a
    *  recogniser that ignores it): no audio for the cloud check. Recite then follows through the cloud instead. */
   noShare?(): void;
@@ -425,7 +427,7 @@ export async function startCloudFollow(on: FollowHandlers): Promise<Follower | n
     };
   };
   /** One answer (a part read, the old way or live): the utterance grows, the words light. */
-  const took = (r: { heard?: string; at?: Record<string, [number, number]>; open?: string | null }, t0: number, p: { t0: number; t1: number; pause: boolean }, base?: number) => {
+  const took = (r: { heard?: string; at?: Record<string, [number, number]>; said?: number[]; open?: string | null }, t0: number, p: { t0: number; t1: number; pause: boolean }, base?: number) => {
     const text = (r.heard ?? '').trim();
     if (!alive) return;
     // the parts of one breath are one utterance, as the phone's recogniser gives them (growing, final once the voice
@@ -440,12 +442,16 @@ export async function startCloudFollow(on: FollowHandlers): Promise<Follower | n
     if (text || open) {
       if (text) u.parts++;
       if (!utter) u0 = t0;
-      on.part?.({ t0, t1: p.t1, at: r.at ?? {}, pause: p.pause, u0, base });
+      // only the words this part heard say where they are: a word it could not hear (unclear, passed over) still gets
+      // a place from the aligner, a guess that once moved an ayah's first word onto the next one (its check then
+      // opened after the word and read it as wrong)
+      const at = r.at && r.said ? Object.fromEntries(Object.entries(r.at).filter(([i]) => r.said!.includes(Number(i)))) : r.at ?? {};
+      on.part?.({ t0, t1: p.t1, at, pause: p.pause, u0, base });
       if (text) utter = utter ? `${utter} ${text}` : text;
       const fin = utter.split(' ').length >= 30;
       on.heard(fin || !open ? utter : utter ? `${utter} ${open}` : open, fin);
       if (fin) utter = '';
-    }
+    } else if (p.pause) on.paused?.();
     // the breath ended once nothing more comes: no part waiting and none being cut (the voice still going on would
     // otherwise end the utterance between two parts and leave each part alone again)
     const settle = () => {

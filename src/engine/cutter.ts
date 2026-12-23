@@ -23,6 +23,9 @@ export class Cutter {
   private start = 0;
   private quietN = 0;
   private voiceN = 0;
+  /** the last part was cut at its longest, mid-voice: the pause that follows still has to be told (else a word the
+   *  server holds back waits for the voice to start again, owner 23 Dec: seconds late after a long pause) */
+  private open = false;
   private readonly lv = new Float32Array(RING);
   private readonly vo = new Uint8Array(RING);
   /** `max`: a part's longest, in frames; `exact`: cut there, not at the quietest moment of its last second. */
@@ -41,12 +44,15 @@ export class Cutter {
     this.lv[f % RING] = db; this.vo[f % RING] = voice ? 1 : 0;
     if (!this.voiceN) {
       // nothing said in this part yet: its start follows the quiet, a little behind
-      if (voice) { this.voiceN = 1; this.quietN = 0; } else this.start = Math.max(this.start, f + 1 - LEAD);
+      if (voice) { this.voiceN = 1; this.quietN = 0; return null; }
+      // the voice stopped right after a part cut at its longest: a short quiet part says it paused
+      if (this.open && ++this.quietN >= END_Q) return this.cut(f + 1 - 8, 0, true);
+      if (!this.open) this.start = Math.max(this.start, f + 1 - LEAD);
       return null;
     }
     if (voice) { this.voiceN++; this.quietN = 0; } else this.quietN++;
     if (this.quietN >= END_Q) {
-      if (this.voiceN >= MIN_V) return this.cut(f + 1 - 8, 0, true);
+      if (this.voiceN >= MIN_V || this.open) return this.cut(f + 1 - 8, 0, true);
       if (this.quietN >= DROP_Q) { this.voiceN = 0; this.start = f + 1 - LEAD; }
       return null;
     }
@@ -69,7 +75,7 @@ export class Cutter {
   }
   private cut(end: number, voiceAfter: number, pause: boolean): Part {
     const r = { from: this.start, to: end, pause };
-    this.start = end; this.voiceN = voiceAfter; this.quietN = 0;
+    this.start = end; this.voiceN = voiceAfter; this.quietN = 0; this.open = !pause;
     return r;
   }
 }

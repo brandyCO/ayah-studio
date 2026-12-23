@@ -568,6 +568,8 @@ export async function startRecite(host: ReciteHost): Promise<void> {
         hints: () => [],
         base: () => aheadBase,
         part: (p: { t0: number; t1: number; at: Record<string, [number, number]>; pause: boolean; u0: number; base?: number }) => { partAt = { ...p, base: p.base ?? aheadBase, of: session }; },
+        // a pause told after the words it ends: the ayah so far is checked now (ending where the voice stopped)
+        paused: () => { if (partAt) partAt.pause = true; if (cloudOn) tick(true); },
         noShare: toCloud,
         ended: (why: string) => {
           follower = null; listening = false;
