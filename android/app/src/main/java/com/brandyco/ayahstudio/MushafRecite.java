@@ -120,6 +120,7 @@ final class MushafRecite {
         for (int p = from; p <= to; p++) { MushafView.Pic pic = v.pics.get(p); sig.append(pic == null ? "-" : pic.sig + (pic.L != null ? "L" : "")).append(','); }
         if (sig.toString().equals(built)) return;
         built = sig.toString();
+        cutPage = -1; // the words' boxes are made again from the new layout
         words.clear(); byKey.clear(); rowTop.clear(); heads.clear();
         MushafView.Pic first = v.pics.get(from);
         if (first == null || first.words.length < 9 || aw <= 0) return;
@@ -356,12 +357,16 @@ final class MushafRecite {
         c.save();
         c.clipRect(v.vx, v.vy, v.vx + v.vw, v.vy + v.vh);
         c.drawColor(cBack != 0 ? cBack : v.cBack);
-        // the page, fading out as the words leave it
+        // the page: whole at rest; while switching, its words fly out of it (drawn only once, by the loop below) and the
+        // paper with the rest of its ink (frames, Bismillah) fades as the rows' own come in (owner 22 Dec: "two layers")
         int zp = zt > 0 ? zoomPage : v.reciteCur();
-        float pa = big || zRun ? (1 - zt) * (1 - zt) : 1;
-        if (pa > 0.01f) {
-            v.sheetAlpha(c, zp, Math.round(pa * 255));
+        boolean moving = (big || zRun) && zt > 0.01f;
+        if (!moving && !(big && !zRun)) {
+            v.sheetAlpha(c, zp, 255);
             if (zt < 0.02f) { pageHide(c, zp); pageColours(c, zp); if (pageLens(c, zp, dt)) more = true; }
+        } else if (moving && zt < 0.999f) {
+            int fa = Math.round((1 - zt) * 255);
+            v.sheetAlpha(c, zp, fa, fa, cutOf(zp));
         }
         boolean pz = pinching && pg != 1;
         if (zt > 0.01f) {
@@ -392,7 +397,7 @@ final class MushafRecite {
                 if (!flying && !pz && (ty + rowH < v.vy || ty > v.vy + v.vh)) continue;
                 int d = w.row - lensRow;
                 float rowA = d == 0 ? 1 : d < 0 ? (d == -1 ? 0.55f : d == -2 ? 0.35f : 0.2f) : (d == 1 ? 0.75f : d == 2 ? 0.5f : 0.3f);
-                float a = flying ? rowA * Math.min(1, 0.35f + zt) + (1 - zt) * (1 - rowA) : rowA * zt;
+                float a = flying ? 1 + (rowA - 1) * zt : rowA * zt; // the page's ink at the start, its row's at the end
                 // from the word's place on the page to its place in the row
                 float l1 = ax + w.tx, t1 = ty, w1 = w.tw, h1 = rowH;
                 float l, t, ww, hh;
@@ -402,6 +407,7 @@ final class MushafRecite {
                 } else { l = l1; t = t1; ww = w1; hh = h1; }
                 int col = colourOf(w, d);
                 boolean hidden = hide && !said.contains(w.key) && !bad.contains(w.key) && !ayahMark(w);
+                if (flying && hidden) a *= zt; // covered on the page, shown faintly in the rows
                 drawWord(c, w, col, a, hidden, l, t, ww, hh, SystemClock.uptimeMillis() < budget);
                 float[] ob = hidden ? null : orange.get(w.key);
                 if (ob != null) { c.save(); c.clipRect(l + ww * (1 - ob[1]), t, l + ww * (1 - ob[0]), t + hh); drawWord(c, w, cOrange, a, false, l, t, ww, hh, false); c.restore(); }
@@ -414,6 +420,17 @@ final class MushafRecite {
         c.restore();
         glow(c, now);
         return more || zRun || glowA > 0.01f;
+    }
+
+    /** The boxes of a page's words that fly (view px), made once per page and window. */
+    private Path cut; private int cutPage = -1; private float cutKey;
+    private Path cutOf(int page) {
+        float key = v.vx * 31 + v.vy * 17 + v.dpr + words.size();
+        if (cut != null && cutPage == page && cutKey == key) return cut;
+        if (cut == null) cut = new Path(); else cut.reset();
+        for (RW w : words) if (w.page == page) cut.addRect(v.vx + w.sx * v.dpr, v.vy + w.sy * v.dpr, v.vx + (w.sx + w.sw) * v.dpr, v.vy + (w.sy + w.sh) * v.dpr, Path.Direction.CW);
+        cutPage = page; cutKey = key;
+        return cut;
     }
 
     private boolean ayahMark(RW w) { return w.w != null ? w.w.text.length() > 0 && isMarkGlyph(w) : false; }

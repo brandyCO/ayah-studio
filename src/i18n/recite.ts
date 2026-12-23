@@ -72,6 +72,16 @@ const en = {
   'rc.standard': 'Standard',
   'rc.hafiz': 'Hafiz',
   'rc.levelSub': 'Beginner shows only clear mistakes; Hafiz catches the most.',
+  'rc.tSkipAyat': 'Ayat you passed over',
+  'rc.skipWords': '{n, plural, one {# word} other {# words}} not recited',
+  'rc.checkSignIn': 'Sign in to have your mistakes checked',
+  'rc.checkOffline': 'Offline: mistakes are not being checked',
+  'rc.checkLimit': "Today's mistake checking is used up",
+  'rc.checkDown': 'Mistake checking is unavailable right now',
+  'rc.connecting': 'Connecting to the checker…',
+  'rc.hearMe': 'Hear myself',
+  'rc.meGone': 'Your recording of this word is no longer on the phone',
+  'rc.checking': 'Checking your recitation…',
 };
 export type ReciteKey = keyof typeof en;
 
@@ -144,6 +154,16 @@ const ar: Partial<Record<ReciteKey, string>> = {
   'rc.standard': 'عادي',
   'rc.hafiz': 'حافظ',
   'rc.levelSub': 'المبتدئ يُظهر الأخطاء الواضحة فقط، والحافظ يلتقط أكثرها.',
+  'rc.tSkipAyat': 'آيات تجاوزتها',
+  'rc.skipWords': '{n, plural, zero {لا كلمات} one {كلمة واحدة لم تُتلَ} two {كلمتان لم تُتلَيا} few {# كلمات لم تُتلَ} many {# كلمة لم تُتلَ} other {# كلمة لم تُتلَ}}',
+  'rc.checkSignIn': 'سجّل الدخول ليُراجَع ما تخطئ فيه',
+  'rc.checkOffline': 'لا اتصال: لا تُراجَع الأخطاء الآن',
+  'rc.checkLimit': 'انتهى وقت مراجعة الأخطاء لهذا اليوم',
+  'rc.checkDown': 'مراجعة الأخطاء غير متاحة الآن',
+  'rc.connecting': 'جارٍ الاتصال بالمصحِّح…',
+  'rc.hearMe': 'اسمع تلاوتي',
+  'rc.meGone': 'لم يعد تسجيلك لهذه الكلمة على الهاتف',
+  'rc.checking': 'جارٍ مراجعة تلاوتك…',
 };
 
 export function rct(key: ReciteKey, vars?: Record<string, string | number>): string {

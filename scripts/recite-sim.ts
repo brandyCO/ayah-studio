@@ -124,7 +124,7 @@ export function run(quran: string[][], similar: Record<string, string[]>, argv: 
     const noise = NOISE[nk];
     for (const inject of [false, true]) {
       if (inject && nk === 'clean') continue;
-      const tally = Object.fromEntries(levels.map((l) => [l, { ayat: 0, red: 0, soft: 0, cases: 0, caught: 0, softCaught: 0, missed: 0, lost: 0, slower: 0 }]));
+      const tally = Object.fromEntries(levels.map((l) => [l, { ayat: 0, red: 0, soft: 0, cases: 0, caught: 0, softCaught: 0, missed: 0, lost: 0, slower: 0, jumps: 0 }]));
       r = seed >>> 0;
       for (let c = 0; c < N; c++) {
         const cs = makeCase(inject);
@@ -141,9 +141,11 @@ export function run(quran: string[][], similar: Record<string, string[]>, argv: 
               if (rnd() < 0.3 && part[k - 1].length > 3) part[k - 1] = part[k - 1].slice(0, -2);
               ses.hear(part.join(' '), false, ms += 350);
               got.push(...ses.take());
+              tally[lv].jumps += ses.takeJumps().length;
             }
             ses.hear(u.join(' '), true, ms += 350);
             got.push(...ses.take());
+            tally[lv].jumps += ses.takeJumps().length;
             ms += 900;
           }
           got.push(...ses.finish());
@@ -175,8 +177,56 @@ export function run(quran: string[][], similar: Record<string, string[]>, argv: 
         out.push(`${nk.padEnd(8)} ${inject ? 'mistake' : 'correct'} ${lv.padEnd(9)} (sure ≥ ${SURE[lv]}): ` +
           `false red ${pct(T.red, T.ayat)} of ${T.ayat} ayat, soft ${pct(T.soft, T.ayat)}, slower ${T.slower}` +
           (inject ? ` | mistake caught red ${pct(T.caught, T.cases)}, soft ${pct(T.softCaught, T.cases)}, missed ${pct(T.missed, T.cases)}` : '') +
-          (T.lost ? ` | place not found ${T.lost}` : ''));
+          (T.lost ? ` | place not found ${T.lost}` : '') + (T.jumps && !inject ? ` | false jumps ${T.jumps}` : ''));
       }
+    }
+  }
+  // Ayat passed over (owner 22 Dec: "when I miss an ayah, or 5 ayat, the highlighted words disappear"): 1–5 ayat left out
+  // in the middle of a range; the place must carry on after them and only their words be marked as passed over.
+  if (argv.includes('jumps')) {
+    for (const nk of ['clean', 'moderate', 'rough']) {
+      let cases = 0, kept = 0, marked = 0, falseMarks = 0, carried = 0, total = 0, dbgN = 0;
+      const dbg: Record<string, number> = {};
+      r = seed >>> 0;
+      for (let c = 0; c < N; c++) {
+        let s = 0, n = 0;
+        do { s = 1 + Math.floor(rnd() * 114); n = quran[s - 1].length; } while (n < 9);
+        const a = 1 + Math.floor(rnd() * (n - 8)), k = 1 + Math.floor(rnd() * 5);
+        const ws: RWord[] = [], per: string[][] = [];
+        for (let x = a; x < a + 9; x++) {
+          const t = words(s, x);
+          t.forEach((w, i) => ws.push({ s, a: x, i, ps: [i + 1], page: 1, text: w, end: i === t.length - 1 }));
+          per.push([...t]);
+        }
+        const skipped = new Set(Array.from({ length: k }, (_, i) => a + 2 + i));
+        const said = per.filter((_, i) => !skipped.has(a + i)).flatMap((t) => { const out: string[][] = []; while (t.length > 10) { out.push(t.slice(0, 8)); t = t.slice(8); } out.push(t); return out; });
+        const ses = new ReciteSession(ws, 0, 'standard', know, false);
+        let ms = 1000;
+        for (const u0 of said) {
+          const u = hearWords(u0, NOISE[nk]);
+          for (let j = 1; j < u.length; j += 1 + Math.floor(rnd() * 2)) ses.hear(u.slice(0, j).join(' '), false, ms += 350);
+          ses.hear(u.join(' '), true, ms += 350);
+          ms += 900;
+        }
+        ses.finish();
+        cases++;
+        const after = ws.map((w, i) => i).filter((i) => ws[i].a > a + 1 + k);
+        const sn = ses.saidNow(), bad = ses.badNow();
+        const got = after.filter((i) => sn.has(i)).length;
+        carried += got; total += after.length;
+        if (got >= 0.8 * after.length) kept++;
+        const sk = ws.map((w, i) => i).filter((i) => skipped.has(ws[i].a));
+        if (sk.filter((i) => bad.get(i)?.type === 'skip').length >= 0.8 * sk.length) marked++;
+        falseMarks += [...bad].filter(([i, m]) => m.type === 'skip' && m.conf >= 1 && !skipped.has(ws[i].a)).length;
+        if (argv.includes('debug')) for (const [i, m] of bad) if (m.type === 'skip' && m.conf >= 1 && !skipped.has(ws[i].a)) {
+          const where = ws[i].a === a + 1 ? 'before' : ws[i].a === a + 2 + k ? `resume w${ws[i].i}` : ws[i].a < a + 1 ? 'early' : 'later';
+          dbg[where.split(' ')[0]] = (dbg[where.split(' ')[0]] ?? 0) + 1;
+          if (dbgN++ < 6 && nk === 'clean') out.push(`  ${s}:${ws[i].a} w${ws[i].i} ${where} skipped=${[...skipped]}`);
+        }
+      }
+      const pct = (x: number, y: number) => `${((100 * x) / Math.max(1, y)).toFixed(1)}%`;
+      out.push(`ayat passed over ${nk.padEnd(8)}: place carried on ${pct(kept, cases)} of ${cases} (words after ${pct(carried, total)}), ` +
+        `passed-over ayat marked ${pct(marked, cases)}, sure skip marks elsewhere ${falseMarks}` + (argv.includes('debug') ? ` ${JSON.stringify(dbg)}` : ''));
     }
   }
   if (argv.includes('why')) out.push(JSON.stringify(Object.entries(why).sort((a, b) => b[1] - a[1]).slice(0, 25)));

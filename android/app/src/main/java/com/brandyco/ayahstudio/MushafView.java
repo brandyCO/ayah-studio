@@ -5,6 +5,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.RectF;
@@ -119,7 +120,14 @@ public class MushafView extends View {
     /** Recite mode ends: the page at rest again, or out of the way. */
     void reciteEnds() { recite.off(); atRest(); }
     /** The current or another page's sheet with its ink at `alpha` (the paper stays): Recite mode's words leaving it. */
-    void sheetAlpha(Canvas c, int q, int alpha) { bmp.setAlpha(alpha); try { sheet(c, q, vx, vy); } finally { bmp.setAlpha(255); } }
+    void sheetAlpha(Canvas c, int q, int alpha) { sheetAlpha(c, q, alpha, alpha, null); }
+    /** Recite's zoom: the paper and the rest of the ink fade while the words fly from the page, which is drawn without
+     *  them (`cut`, view px), so a word is never on screen twice. */
+    void sheetAlpha(Canvas c, int q, int paperA, int inkA, Path cut) {
+        bmp.setAlpha(inkA); paperP.setAlpha(paperA); inkCut = cut;
+        try { sheet(c, q, vx, vy); } finally { bmp.setAlpha(255); paperP.setAlpha(255); inkCut = null; }
+    }
+    private Path inkCut;
 
     /** The page at rest is the phone's to draw: nothing moves on it and the phone holds its picture. */
     private boolean restOk() {
@@ -640,6 +648,13 @@ public class MushafView extends View {
         }
         r.set(x, y, x + p.w * dpr, y + p.h * dpr);
         Tile t = tile != null && tile.page == q && tile.pic == p && q == cur ? tile : null;
+        if (inkCut != null) {
+            c.save();
+            if (Build.VERSION.SDK_INT >= 26) c.clipOutPath(inkCut); else c.clipPath(inkCut, Region.Op.DIFFERENCE);
+            ink(c, p, t, x, y, bmp);
+            c.restore();
+            return;
+        }
         if (!word) { ink(c, p, t, x, y, bmp); return; }
         // The recited word in the accent colour: the ink without it, then its own ink tinted.
         float l = x + wx * dpr, tp = y + wy * dpr, rt = l + ww * dpr, bt = tp + wh * dpr;
