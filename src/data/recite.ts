@@ -46,6 +46,7 @@ export const SLOWER = 3;
 
 /** heard words after the place that must match elsewhere, in order, before the place moves there (skipped ayat) */
 const JUMP_WORDS = 3;
+const LEAD_JUNK = 6; // unclear words before the first ones found that may be left out (أعوذ بالله من الشيطان الرجيم: 5)
 const NEED_START = 3; // words that must be heard in order before the place counts as found (two common words are on too
 // many pages: an ayah recited from another page locked onto them here instead of being found in the whole Quran)
 
@@ -134,9 +135,9 @@ export class ReciteSession {
     const hw = text.split(/\s+/).filter((x) => letterForms(x)[0].length > 0);
     let own = hw.slice(this.cut);
     if (this.base < 0) {
-      const k = this.place(own.join(' '));
+      const [k, d] = this.place(own);
       if (k < 0) return false;
-      this.base = k;
+      this.base = k; this.cut += d; own = own.slice(d);
       if (this.first < 0) this.first = k;
     }
     const before = this.sig();
@@ -380,9 +381,21 @@ export class ReciteSession {
 
   private sig() { return `${this.cursor}|${this.said.size + this.pSaid.size}|${this.bad.size + this.pBad.size}|${this.extras.length + this.pExtra.length}`; }
 
-  /** Where in the pages the words heard start: the start that explains them best (said in order from there), nearest the
-   *  page shown when two read alike (the text repeats). -1 while it is not clear yet. */
-  private place(text: string): number {
+  /** Where in the pages the words heard start, and how many unclear words before them to leave out: a clipped first
+   *  word ("م" for بسم), two words run together, or أعوذ بالله said first (23 Dec: with those in front the place was
+   *  never found while the voice went on without a pause, and nothing was followed or checked). [-1, 0] while it is not
+   *  clear yet. */
+  private place(hw: string[]): [number, number] {
+    for (let d = 0; d <= LEAD_JUNK && hw.length - d >= NEED_START; d++) {
+      const k = this.placeFrom(hw.slice(d).join(' '));
+      if (k >= 0) return [k, d];
+    }
+    return [-1, 0];
+  }
+
+  /** The start that explains the words best (said in order from there), nearest the page shown when two read alike (the
+   *  text repeats). -1 while it is not clear yet. */
+  private placeFrom(text: string): number {
     const heard = text.split(/\s+/).map((x) => letterForms(x)[0]).filter((x) => x.length > 0);
     if (heard.length < NEED_START) return -1;
     let best = -1, bestScore = -Infinity;

@@ -2,8 +2,8 @@
 # follows; the cloud decides every mistake). Indices are into the request's `words`. A word at the edge of the part
 # (cut mid-word, or the last word before the reciter stopped or carried on) is not judged until a later part, or the
 # ayah's final part, holds it whole: `checked` lists the words this part judged, so the app can clear older marks.
-import difflib
-from harakat import model_form
+import difflib, os
+from harakat import fit, model_form
 
 CONF = 0.9
 TAJ_DIFF = 2
@@ -32,15 +32,72 @@ def our_flags(words: list[str], heard: str) -> set:
     return fl
 
 
-def mistakes(ours: dict, mu: list | None, words: list[str], cut: bool, final: bool, last: bool) -> dict:
+# log-prob a letter: below this the word fits the audio worse than leaving it out (23 Dec, Al-Fatiha by 3 reciters and
+# Al-Mulk by 2: words left out -5.8 .. -19, words said but not made out -0.8 .. +11)
+GAP_FIT = float(os.environ.get('GAP_FIT', '-4.5'))
+
+
+def left_out(ours: dict, words: list[str], cand: list[int], lp, pe, ns, end_ok: bool):
+    """Words not made out (cand, in order; up to 3 in a row) that were left out: the audio from the recited word before
+    them to the recited word after them (the ayah before ended at `pe`, the next began at `ns`, s) fits all these words
+    better without the word than with it (by GAP_FIT a letter); the worst one goes first and the rest are weighed again
+    without it. A word said but not made out still fits its own audio; a word left out has none, and forced in it takes
+    letters' worth of audio that is not its own. Returns (set, details)."""
+    if lp is None or not cand:
+        return set(), []
+    at = {int(k): v for k, v in (ours.get('at') or {}).items()}
+    heard = set(ours['said']) | set(ours['wrong'])
+    runs = []
+    for i in cand:
+        if runs and i == runs[-1][-1] + 1:
+            runs[-1].append(i)
+        else:
+            runs.append([i])
+    T, n, hit, info = len(lp), len(words), set(), []
+    for r in runs:
+        a, b = r[0], r[-1]
+        L = [a - 1] if a - 1 in heard and a - 1 in at else []
+        R = [b + 1] if b + 1 in heard and b + 1 in at else []
+        f0 = at[a - 1][0] if L else (pe if a == 0 and pe is not None else None)
+        f1 = at[b + 1][1] if R else (ns if b == n - 1 and end_ok and ns is not None else None)
+        if len(r) > 3 or f0 is None or f1 is None or not (L or R):
+            continue
+        # a word around the run comes again inside it (عليهم … عليهم): the word heard may be its second time, not its first
+        forms = [model_form(words[i]) for i in r]
+        if any(model_form(words[j]) in forms for j in L + R):
+            continue
+        f0, f1 = max(0, int(f0 / 0.02)), min(T, int(round(f1 / 0.02)))
+        if f1 - f0 < 3:
+            continue
+        seg, cur = lp[f0:f1], list(r)
+        while cur:
+            s_in, ds = fit(seg, [words[i] for i in L + cur + R]), {}
+            for i in cur:  # each word on its own: the others stay in on both sides
+                s_out = fit(seg, [words[j] for j in L + cur + R if j != i])
+                if s_in is None:  # too little audio for all these words: this one is the one too many if the rest fit
+                    ds[i] = -99.0 if s_out is not None else 0.0
+                else:
+                    ds[i] = (s_in - s_out) / max(1, len(model_form(words[i]))) if s_out is not None else 0.0
+            i = min(ds, key=ds.get)
+            info.append([i, round((f1 - f0) * 0.02, 2), round(ds[i], 2)])
+            if ds[i] >= GAP_FIT:
+                break
+            hit.add(i); cur.remove(i)
+    return hit, info
+
+
+def mistakes(ours: dict, mu: list | None, words: list[str], cut: bool, final: bool, last: bool, lp=None, pe=None, ns=None) -> dict:
     """ours = harakat.check() output; mu = mu.run() errors (None when Muaalem could not run on this ayah);
-    cut = the audio may start mid-word; final = the reciter has finished the ayah; last = words ends at the ayah's end."""
+    cut = the audio may start mid-word; final = the reciter has finished the ayah; last = words ends at the ayah's end;
+    lp = our model's output on the audio; pe / ns = where the ayah before ended / the next began (s, when the app knows)."""
     said = set(ours['said']); wrong = set(ours['wrong']); unclear = set(ours['unclear']); skipped = set(ours['skipped'])
     run = sorted(said | wrong)
     if not run:
         return {'mistakes': [], 'checked': []}
     lo, hi = run[0], run[-1]
     judged = [i for i in range(lo, hi + 1) if (lo < i < hi) or (i == lo and not cut) or (i == hi and final and last)]
+    if not cut and lo > 0:  # the window holds the ayah's start: words before the first one heard were left out (or not made out)
+        judged = list(range(lo)) + judged
     if final and last and hi < len(words) - 1:  # finished the ayah: words after the last one heard were left out
         judged += list(range(hi + 1, len(words)))
     jset = set(judged)
@@ -49,6 +106,7 @@ def mistakes(ours: dict, mu: list | None, words: list[str], cut: bool, final: bo
     by = {}
     for e in mu or []:
         by.setdefault(e['w'], []).append(e)
+    gap, ginfo = left_out(ours, words, [i for i in judged if i not in said], lp, pe, ns, final and last)
     out = []
     for i in judged:
         es = by.get(i, [])
@@ -59,13 +117,16 @@ def mistakes(ours: dict, mu: list | None, words: list[str], cut: bool, final: bo
         framed = (i - 1 in said or i == 0) and (i + 1 in said or (i == len(words) - 1 and final and last))
         dele = delsum >= (0.5 if framed else 0.8) or (framed and delsum > 0 and i in ofl)
         normal = [e for e in es if e['kind'] == 'normal']
-        if i in skipped or i in unclear or i > hi:
-            if (mu is None and i in skipped) or dele:
+        if i in skipped or i in unclear or i > hi or i < lo:
+            if (mu is None and i in skipped) or dele or i in gap:
                 out.append({'i': i, 'type': 'skip'})
             continue
         if i in wrong:
             if mu is None or any(e['cover'] >= 0.5 for e in normal):
                 out.append({'i': i, 'type': 'wrong'})
+                continue
+            if i in gap:  # what our model took for another word there was no word at all
+                out.append({'i': i, 'type': 'skip'})
                 continue
         let = [e for e in normal if e['op'] == 'replace' and e['conf'] >= CONF and i in ofl]
         if let:
@@ -92,4 +153,4 @@ def mistakes(ours: dict, mu: list | None, words: list[str], cut: bool, final: bo
         if mu is not None and not any(e['op'] == 'insert' and e['w'] in (i - 1, i) for e in mu):
             continue
         out.append({'i': i, 'type': 'extra', 'heard': x['heard'], 'at': x['at']})
-    return {'mistakes': out, 'checked': sorted(jset)}
+    return {'mistakes': out, 'checked': sorted(jset), 'gaps': ginfo}
