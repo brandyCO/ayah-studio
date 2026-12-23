@@ -378,7 +378,10 @@ export interface PartRule { inset: number; min: number; hide: number; free?: boo
   /** Cut by a part's edge: that much of the part's width in from it (inside a frame, at the frame's inner edge). */
   cutIn?: number;
   /** Cut by the head's own edge pushed that far out (a mouth in a beard: cut where the beard's front is, not the skin's). */
-  edgeOut?: number }
+  edgeOut?: number;
+  /** Cut down to less than this share of itself, it is gone (default 0.2): an eye's last part at the edge is the white
+   *  of its corner, which read as a stray white tick on the cheek's edge, not as the far eye. */
+  minShow?: number }
 
 /** A face's features turned `psi` round the head `prof` (a sphere): each one (an eye with its lid and shine, the nose,
  *  the mouth, a cheek: shapes that touch make one) keeps its own drawing and slides round as a whole, narrowing gently
@@ -470,12 +473,16 @@ export function turnRigid(svg: string, psi: number, prof: Profile, o: { min?: nu
       const fw = (o.fwd?.(cy) ?? 0) * Math.sin(ps), Ec = E + (ea ? 0 : fw);
       // Its last part to go narrows into the edge as it goes (foreshortened round the curve), never a sliver left
       // standing at the edge: what still shows, under half of it, is pressed towards the edge in step.
-      const show = Math.max(0, Math.min(1, (side * (Ec - (X + fw)) + hw) / (2 * hw)));
+      // (and once the head is turned away from the viewer, what is left at the cheek's edge is the side of a feature seen
+      // from behind, an eye's white standing as a tick on the edge: it goes with the face, gone by 110°)
+      const away = Math.max(0, Math.min(1, -Math.cos(ps) / 0.3));
+      const show = Math.max(0, Math.min(1, (side * (Ec - (X + fw)) + hw) / (2 * hw))) * (1 - away);
       // (the last sliver, pressed into the edge, is gone: a hair-thin tooth or eye white left on a profile's edge reads as a
       // stray mark, not as the part)
       // It narrows faster than it is cut (what shows is show × q of it), so it is already a hair when it goes: no pop.
-      if (show < 0.2) { place.set(r, null); continue; }
-      const q = show < 0.5 ? (show / 0.5) ** 2 : 1;
+      const m0 = rule.minShow ?? 0.2;
+      if (show < m0) { place.set(r, null); continue; }
+      const q = show < m0 + 0.3 ? (0.4 + (0.6 * (show - m0)) / 0.3) ** 2 : 1;
       const squeeze = q < 1 ? `translate(${r2(Ec)} 0) scale(${r2(q * 1000) / 1000} 1) translate(${r2(-Ec)} 0) ` : '';
       place.set(r, `\u0001<clipPath id="${id}"><rect x="${r2(x0 + (ea ? 0 : fw))}" y="-900" width="900" height="1800"/></clipPath><g clip-path="url(#${id})">\u0002transform="${squeeze}translate(${r2(X + fw)} ${r2(cy)}) scale(${r2(sc * 1000) / 1000} 1) translate(${r2(-cx)} ${r2(-cy)})"`);
       continue;

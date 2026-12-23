@@ -2254,7 +2254,7 @@ const mirrorX = (c: string) => (c ? `<g transform="scale(-1 1)">${c}</g>` : '');
  *  readable edge-on, the far one gone behind the nose and cheek past about 70°; the nose rides on the surface and stands
  *  out of a profile; the mouth reaches the front edge in profile; cheeks, brows and smile lines go with their side. */
 const FACE_PARTS: Record<string, PartRule> = {
-  e: { inset: 0.78, min: 0.55, hide: 0.14, cut: true }, b: { inset: 0.8, min: 0.5, hide: 0.14, cut: true },
+  e: { inset: 0.78, min: 0.55, hide: 0.14, cut: true, minShow: 0.45 }, b: { inset: 0.8, min: 0.5, hide: 0.14, cut: true },
   n: { inset: 1, min: 0.9, hide: -0.2, free: true }, m: { inset: 0.9, min: 0.48, hide: -0.32 },
   c: { inset: 0.86, min: 0.4, hide: 0.1, cut: true }, l: { inset: 0.92, min: 0.4, hide: 0.05, cut: true },
 };
@@ -2411,7 +2411,7 @@ function headTurn(f: Fig, xp: Xp | null, deg: number): string {
     const cf = coveredFront(f), pin = /<g data-pin="1">([\s\S]*?)<\/g>$/.exec(cf);
     s += turnB(`<g data-p="o" data-over="1">${pin ? cf.slice(0, pin.index) : cf}</g>`, 'data-over');
     // The pin rides the hood's front edge and goes round out of sight with the face.
-    if (pin) s += inHood(turnRigid(`<g data-p="o" data-drop="1">${block}</g><g data-p="q">${pin[1]}</g>`, psi, hood, { parts: { ...OPEN, q: { inset: 0.9, min: 0.5, hide: 0.12, cut: true, with: 'o' } }, drop: 'data-drop', follow: 'o' }));
+    if (pin) s += inHood(turnRigid(`<g data-p="o" data-drop="1">${block}</g><g data-p="q">${pin[1]}</g>`, psi, hood, { parts: { ...OPEN, q: { inset: 0.9, min: 0.5, hide: 0.12, cut: true, with: 'o', minShow: 0.45 } }, drop: 'data-drop', follow: 'o' }));
     if (squeeze) s = s.slice(0, opening) + `<g${hf ? ` clip-path="url(#${hf})"` : ''}><g ${squeeze}>${s.slice(opening)}</g></g>`;
     const gl = glasses5(f).replace(/ class="fg-twinkle"/g, '');
     if (gl) s += turnGlasses(gl, psi, hood);
@@ -2520,11 +2520,17 @@ function headTurn(f: Fig, xp: Xp | null, deg: number): string {
     // Long hair falls past the jaw: turned well away, the strip of jaw still showing beside the hair behind the head goes
     // under the hair from the chin up to the ear's lobe (it stood as a crack of skin from the ear down to the shoulders,
     // narrowing to a line at the back view). The two halves of one shape, so no edge of skin shows round the hair's.
-    if (f.hair === 4 && cs < -0.8) {
-      const v = Math.min(1, (-cs - 0.8) / 0.18), yc = n2(56 - v * v * (3 - 2 * v) * 36), up = `fg${++uid}`, dn = `fg${++uid}`;
+    // Long hair turned away falls over the side of the face below the ear: the face's edge shows only above a line that
+    // climbs from the jaw (three quarters from behind, a little cheek under the ear) to the ear's lobe (from behind: no
+    // skin under the ear; it started at 0.8 and higher, which left a crescent of cheek at 135 degrees and a sliver of
+    // skin under the ear at 157.5).
+    if (f.hair === 4 && cs < -0.5) {
+      const v = Math.min(1, (-cs - 0.5) / 0.42), yc = n2(70 - v * v * (3 - 2 * v) * 58), up = `fg${++uid}`, dn = `fg${++uid}`;
       // (the hair's edge slanting up towards the back of the head, so the skin's end comes to a point, not a square end)
-      const rot = ` transform="rotate(${Math.sign(sn) * 32} ${Math.sign(sn) * 47} ${yc})"`;
-      s += `<clipPath id="${up}"><rect x="-300" y="-300" width="600" height="${n2(+yc + 300)}"${rot}/></clipPath><clipPath id="${dn}"><rect x="-300" y="${yc}" width="600" height="400"${rot}/></clipPath>`
+      // (the hair's edge a round lock through the ear's side, falling 32 degrees and curving on down towards the chin:
+      // a straight cut read as the cheek sliced off)
+      const sd = Math.sign(sn) || 1, lx = n2(sd * 7), ly = n2(+yc + 64), lock = `<circle cx="${lx}" cy="${ly}" r="75.5"/>`;
+      s += `<clipPath id="${up}"><path clip-rule="evenodd" d="M-300,-300 H300 V500 H-300 Z M${n2(+lx - 75.5)},${ly} a75.5,75.5 0 1,0 151,0 a75.5,75.5 0 1,0 -151,0 Z"/></clipPath><clipPath id="${dn}">${lock}</clipPath>`
         + `<g clip-path="url(#${up})">${face}</g><g clip-path="url(#${dn})">${turnSvg(`<path d="${HEADPATH}" fill="${Hc}"/>`, psi, headP, kS, fS, faceSeam)}</g>`;
     } else s += face;
     // Each temple's hair (not clipped to the head: the clip's soft edge let the skin show as a line down the middle of
@@ -2556,8 +2562,28 @@ function headTurn(f: Fig, xp: Xp | null, deg: number): string {
       const bd0 = pd(bt), td = pd(topH);
       // (the copy facing away keeps what turns past the edge on the edge: no thin lock of hair left standing out there)
       const sm = (v: number) => { const c = Math.max(0, Math.min(1, v / 0.15)); return 0.5 * c * c * (3 - 2 * c); };
-      s += turnSvg(mirrorX(bt) + (bd0 ? litOf(flipD(bd0), back) : ''), back, hp, 1, undefined, sm(-cs))
-        + turnSvg(topH + (td ? litOf(td, psi) : ''), psi, hp, 1, undefined, sm(cs));
+      // A style swept to one side is wider on that side, and the turn carries every point round the head's widest reach
+      // (the profile's): the narrow side's edge sat inside it, so turned it came in from the head's edge and opened a
+      // stripe of scalp and sky between the front and the back (hair 2, 3, 8). Under the front, each side is filled out
+      // to the other side's reach where its hair runs to the edge, growing in as the head turns (face on, the style keeps
+      // its own outline); the back's copy is filled out to both sides the same way (with its mirror).
+      const reach = (dx: number) => new Profile([`<g transform="translate(${dx} 0)">${topH}</g>`]);
+      const PR = reach(1000), PL = reach(-1000), [y0, y1] = PR.span(), w = Math.min(1, Math.abs(sn) / 0.3), wf = w * w * (3 - 2 * w);
+      let fillOut = '';
+      if (wf > 0) for (const sd of [-1, 1]) {
+        const out: string[] = [], inn: string[] = [];
+        for (let y = y0; y <= y1 + 0.01; y += y < y0 + 8 ? 0.5 : 2) {
+          const R = PR.at(y) - 1000, L = PL.at(y) - 1000, own = sd < 0 ? L : R, other = sd < 0 ? R : L;
+          // (only where this side's hair reaches well out: a row holding a lock on the other side alone, or the end of
+          // the fringe, is the forehead, which stays as drawn; the upper half is all crown; a hair past the reach, so it meets the back's copy with an
+          // overlap, never edge to edge, where a hairline of scalp showed between them)
+          const q = y < (y0 + y1) / 2 ? 1 : other > 0 ? Math.max(0, Math.min(1, (own / other - 0.45) / 0.2)) : 0, g = Math.max(0, other - own + 1.5) * wf * q * q * (3 - 2 * q);
+          out.push(`${n2(sd * (own + g))},${n2(y)}`); inn.push(`${n2(sd * (own - 1.5))},${n2(y)}`);
+        }
+        fillOut += `<path d="M${out.join(' L')} L${inn.reverse().join(' L')} Z" fill="${Hc}"/>`;
+      }
+      s += turnSvg(bt + mirrorX(bt) + (bd0 ? litOf(flipD(bd0), back) : ''), back, hp, 1, undefined, sm(-cs))
+        + turnSvg(fillOut + topH + (td ? litOf(td, psi) : ''), psi, hp, 1, undefined, sm(cs));
     }
     const gl = glasses5(f).replace(/ class="fg-twinkle"/g, '');
     if (gl) s += turnGlasses(gl, psi, headP);
