@@ -85,7 +85,7 @@ function keptVersion(g: string, v: number) { try { localStorage.setItem(`moveV:$
  *  library of moves, each two ways round: the first half one way, the second the other) any other move, either way. */
 export function pickVersion(key: string, n: number): number {
   const last = lastVersion(key);
-  if (n <= 3) return (last + 1 + Math.floor(Math.random() * 2)) % 3;
+  if (n <= 3) return (last + 1 + Math.floor(Math.random() * (n - 1))) % n;
   const half = n / 2, prev = last < 0 ? -1 : last % half;
   let m = Math.floor(Math.random() * (half - (prev < 0 ? 0 : 1)));
   if (prev >= 0 && m >= prev) m++;

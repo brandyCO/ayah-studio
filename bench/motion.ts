@@ -17,6 +17,8 @@ export const STD = {
   hold: 0.3, payoff: 0.5, air: 1.0, hang: 0.3, turn: 8, travel: 55, lead: [3, 6], contrast: 3, still: 0.4, faces: 2,
   look: 0.4, mirror: 0.15, bend: 12,
 };
+/** Faces with the eyes shut: no eye contact. */
+const EYES_SHUT = new Set(['laugh', 'sleepy', 'dua', 'peace', 'thanks', 'relief', 'yawn']);
 type O = { v?: number; k?: number; a?: number; target?: number; persona?: Persona; fig?: Partial<Fig> };
 type Span = { from: number; to: number; s: number };
 const r2 = (x: number) => Math.round(x * 100) / 100;
@@ -76,12 +78,19 @@ function report(g: string, o: O = {}) {
     const e = Math.round(h.to * 60);
     let bs = -1, es = -1;
     for (let i = e; i < Math.min(n, e + 20); i++) if (body[i]) { bs = i; break; }
-    for (let i = Math.max(1, e - 20); i < Math.min(n, e + 20); i++) if (eyes[i]) { es = i; break; }
+    // (the eye movement that leads this one: the latest one to start at or before the body does, ≤ 20 frames back)
+    if (bs >= 0) for (let i = bs; i >= Math.max(1, bs - 20); i--) if (eyes[i] && !eyes[i - 1]) { es = i; break; }
     if (bs >= 0) leads.push(es >= 0 ? bs - es : 0);
   }
-  // In the air: lifted off the ground (ty, Want up is +) or its body lifted; the hang = the top 10 % of the jump.
-  const hy = W.map((w) => Math.max(w.ty, w.lift)), top = Math.max(...hy);
-  const air = runs(hy.map((y) => y > 1)), hang = runs(hy.map((y) => top > 1 && y >= 0.9 * top));
+  // In the air: lifted off the ground (ty, Want up is +) or its body lifted; the hang = the top 10 % of the jump. A move
+  // that flies up from under the screen (placed with its ground over the top of its flight, moveLib.ts AIR_TOP) counts
+  // as in the air while at least half of him is on screen (a phone's bottom edge ~292 units under his ground, the head
+  // 232 over his feet), and its hang is the top 10 % of the way from that edge.
+  const fromBelow = Math.min(...W.map((w) => w.ty)) < -200, A = o.a ?? 150, BOTTOM = 292, HEAD = 232;
+  const ty0 = Math.max(...W.map((w) => w.ty));
+  const hy = W.map((w) => (fromBelow ? w.ty - ty0 + A : Math.max(w.ty, w.lift))), top = Math.max(...hy);
+  const air = runs(hy.map((y) => (fromBelow ? y > -(BOTTOM + HEAD / 2) : y > 1)));
+  const hang = runs(hy.map((y) => (fromBelow ? y >= top - 0.1 * (top + BOTTOM) : top > 1 && y >= 0.9 * top)));
   let turn = 0, travel = 0;
   for (let i = 1; i < n; i++) {
     turn = Math.max(turn, Math.abs(wrap(W[i].yaw - W[i - 1].yaw)), Math.abs(wrap(W[i].rot - W[i - 1].rot)));
@@ -89,7 +98,7 @@ function report(g: string, o: O = {}) {
   }
   const faces: string[] = [];
   for (const w of W) if (w.face && w.face !== faces[faces.length - 1]) faces.push(w.face);
-  const lookAt = runs(W.map((w) => Math.abs(wrap(w.yaw)) < 15 && Math.hypot(lk(w)[0], lk(w)[1]) < 0.8 && w.ty > -60));
+  const lookAt = runs(W.map((w, i) => Math.abs(wrap(w.yaw)) < 15 && Math.hypot(lk(w)[0], lk(w)[1]) < 0.8 && !EYES_SHUT.has(w.face) && (fromBelow ? hy[i] > top - 60 : w.ty > -60)));
   const mirror = runs(W.map((w) => {
     const p = pt(w, 0), q = pt(w, 1);
     return !!(w.hands?.[0] || w.at?.[0]) && !!(w.hands?.[1] || w.at?.[1]) && Math.abs(p[0] + q[0]) < 0.06 && Math.abs(p[1] - q[1]) < 0.06;

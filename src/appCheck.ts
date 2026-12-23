@@ -61,9 +61,14 @@ export const CHECKS: Record<string, Run> = {
   CHECKS[`moment:act-${name}`] = () => import('./native/moments/actScene').then((m) => m.playAct(i));
   CHECKS[`moment:act-${name}-l`] = () => import('./native/moments/actScene').then((m) => m.playAct(i + 10));
 });
-// Each air move of the five / ten in a row (moveLib.ts AIR, in its order), and the same move the other way round (-l).
+// Five in a row, acted pose to pose (actedMoves.ts), and its mirror (-l).
+(['', '-l'] as const).forEach((l, v) => {
+  CHECKS[`moment:row5-joy${l}`] = () => import('./native/moments/rowScene').then((m) => m.playInARow(5, null, v));
+  CHECKS[`moment:row-warm5-joy${l}`] = () => import('./native/moments/rowScene').then((m) => m.warmInARow(5, null, v));
+});
+// Each air move of the ten in a row (moveLib.ts AIR, in its order), and the same move the other way round (-l).
 ['salto', 'pirouette', 'star', 'cartwheel', 'dive', 'clap', 'uppercut', 'oops', 'toss', 'hug'].forEach((name, i) => {
-  for (const n of [5, 10] as const) {
+  for (const n of [10] as const) {
     CHECKS[`moment:row${n}-${name}`] = () => import('./native/moments/rowScene').then((m) => m.playInARow(n, null, i));
     CHECKS[`moment:row${n}-${name}-l`] = () => import('./native/moments/rowScene').then((m) => m.playInARow(n, null, i + 10));
     // (got ready the way a lesson gets it ready at 3 or 8 in a row, with this very move)
