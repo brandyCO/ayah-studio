@@ -880,6 +880,14 @@ final class StageBendy {
         return A;
     }
     /** part: 0 all, 1 the upper arm, 2 the forearm. */
+    /** bendy.ts hose: a forearm over a cape is square at the elbow but round at the wrist, as the hand is cut where a round
+     *  sleeve end lies over it (animeHand): a square end there left a hole in the hand. */
+    private void wristEnd(Canvas c, int part, int col, float w, float x, float y) {
+        if (part != 2) return;
+        int fc = fill.getColor(), fa = fill.getAlpha();
+        fill.setColor(col); fill.setAlpha(Math.round(Color.alpha(col) / 255f * a255)); c.drawCircle(x, y, w / 2, fill);
+        fill.setColor(fc); fill.setAlpha(fa);
+    }
     private void hose(Canvas c, Arm A, int part) {
         float p0x = A.S[0], p0y = A.S[1], p1x = A.C[0], p1y = A.C[1], p2x = A.W[0], p2y = A.W[1];
         if (part != 0) {
@@ -890,20 +898,20 @@ final class StageBendy {
         path.reset(); path.moveTo(p0x, p0y); path.quadTo(p1x, p1y, p2x, p2y);
         stroke.setStrokeCap(part == 2 ? Paint.Cap.BUTT : Paint.Cap.ROUND);
         stroke.setColor(R.shade); stroke.setAlpha(Math.round(Color.alpha(R.shade) / 255f * a255)); stroke.setStrokeWidth(R.ws);
-        c.drawPath(path, stroke);
+        c.drawPath(path, stroke); wristEnd(c, part, R.shade, R.ws, p2x, p2y);
         if (!R.anime) {
             stroke.setColor(R.sleeve); stroke.setAlpha(Math.round(Color.alpha(R.sleeve) / 255f * a255)); stroke.setStrokeWidth(R.w);
-            c.drawPath(path, stroke);
+            c.drawPath(path, stroke); wristEnd(c, part, R.sleeve, R.w, p2x, p2y);
             return;
         }
         // Anime (figure.ts arm5): the sleeve in its cel colour, the lit cloth narrower and laid 3.5 units towards the light
         // over it, so the underside shows as a hard step. A forearm's square end over a cape stays where it is.
         stroke.setColor(R.cel); stroke.setAlpha(Math.round(Color.alpha(R.cel) / 255f * a255)); stroke.setStrokeWidth(R.w);
-        c.drawPath(path, stroke);
+        c.drawPath(path, stroke); wristEnd(c, part, R.cel, R.w, p2x, p2y);
         float o = -3.5f * (R.r / 25), q0 = part == 2 ? 0 : o;
         path.reset(); path.moveTo(p0x + q0, p0y + q0); path.quadTo(p1x + o, p1y + o, p2x + o, p2y + o);
         stroke.setColor(R.sleeve); stroke.setAlpha(Math.round(Color.alpha(R.sleeve) / 255f * a255)); stroke.setStrokeWidth(R.w * (31f / 38f));
-        c.drawPath(path, stroke);
+        c.drawPath(path, stroke); wristEnd(c, part, R.sleeve, R.w * (31f / 38f), p2x + o, p2y + o);
     }
     /** bendy.ts openHand: the open hand's fingers (index to little: where they start across the palm, their angle, length). */
     private static final float[] OH_Y = {11, 3.6f, -3.8f, -11}, OH_A = {15, 5, -6, -18}, OH_L = {26, 30, 28, 21};

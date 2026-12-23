@@ -696,15 +696,18 @@ export class Bendy {
     }
     const path = () => { ctx.beginPath(); ctx.moveTo(P0[0], P0[1]); ctx.quadraticCurveTo(P1[0], P1[1], P2[0], P2[1]); };
     ctx.lineCap = part === 'fore' ? 'butt' : 'round'; ctx.lineJoin = 'round';
-    path(); ctx.strokeStyle = this.R.shade; ctx.lineWidth = this.R.ws; ctx.stroke();
+    // A forearm over a cape is square at the elbow (no hook where the upper arm goes under) but round at the wrist, as the
+    // hand is cut where a round sleeve end lies over it (animeHand): a square end there left a hole in the hand.
+    const end = (c: string, w: number, ox = 0, oy = 0) => { if (part !== 'fore') return; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(P2[0] + ox, P2[1] + oy, w / 2, 0, Math.PI * 2); ctx.fill(); };
+    path(); ctx.strokeStyle = this.R.shade; ctx.lineWidth = this.R.ws; ctx.stroke(); end(this.R.shade, this.R.ws);
     const R = this.R;
-    if (!R.cel) { path(); ctx.strokeStyle = R.sleeve; ctx.lineWidth = R.w; ctx.stroke(); return; }
+    if (!R.cel) { path(); ctx.strokeStyle = R.sleeve; ctx.lineWidth = R.w; ctx.stroke(); end(R.sleeve, R.w); return; }
     // Anime (figure.ts arm5): the sleeve in its cel colour, the lit cloth narrower and laid 3.5 units towards the light
     // over it, so the underside shows as a hard step. A forearm's square end over a cape stays where it is.
-    path(); ctx.strokeStyle = R.cel; ctx.lineWidth = R.w; ctx.stroke();
+    path(); ctx.strokeStyle = R.cel; ctx.lineWidth = R.w; ctx.stroke(); end(R.cel, R.w);
     const o = -3.5 * (R.r / 25), q0 = part === 'fore' ? 0 : o;
     ctx.beginPath(); ctx.moveTo(P0[0] + q0, P0[1] + q0); ctx.quadraticCurveTo(P1[0] + o, P1[1] + o, P2[0] + o, P2[1] + o);
-    ctx.strokeStyle = R.sleeve; ctx.lineWidth = R.w * (31 / 38); ctx.stroke();
+    ctx.strokeStyle = R.sleeve; ctx.lineWidth = R.w * (31 / 38); ctx.stroke(); end(R.sleeve, R.w * (31 / 38), o, o);
   }
   private hand(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, A: ReturnType<Bendy['arm']>, i: number) {
     const R = this.R, [x, y] = A.H, sh = this.shape[i];

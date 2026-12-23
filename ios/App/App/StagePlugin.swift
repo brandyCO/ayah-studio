@@ -864,9 +864,14 @@ final class StageBendy {
         }
         c.saveGState(); c.setAlpha(alpha)
         c.setLineCap(part == 2 ? .butt : .round); c.setLineJoin(.round)
+        // A forearm over a cape: square at the elbow, round at the wrist (the hand is cut where a round sleeve end lies
+        // over it, animeHand: a square end there left a hole in the hand).
+        let end = { (col: CGColor, wd: CGFloat, q: CGPoint) in
+            if part == 2 { c.setFillColor(col); c.fillEllipse(in: CGRect(x: q.x - wd / 2, y: q.y - wd / 2, width: wd, height: wd)) }
+        }
         for (col, wd) in [(R.shade, R.ws), (R.cel ?? R.sleeve, R.w)] {
             c.beginPath(); c.move(to: p0); c.addQuadCurve(to: p2, control: p1)
-            c.setStrokeColor(col); c.setLineWidth(wd); c.strokePath()
+            c.setStrokeColor(col); c.setLineWidth(wd); c.strokePath(); end(col, wd, p2)
         }
         if R.cel != nil {
             // Anime (figure.ts arm5): the lit cloth narrower and laid 3.5 units towards the light over the cel colour, so
@@ -875,6 +880,7 @@ final class StageBendy {
             c.beginPath(); c.move(to: CGPoint(x: p0.x + q0, y: p0.y + q0))
             c.addQuadCurve(to: CGPoint(x: p2.x + o, y: p2.y + o), control: CGPoint(x: p1.x + o, y: p1.y + o))
             c.setStrokeColor(R.sleeve); c.setLineWidth(R.w * 31 / 38); c.strokePath()
+            end(R.sleeve, R.w * 31 / 38, CGPoint(x: p2.x + o, y: p2.y + o))
         }
         c.restoreGState()
     }
