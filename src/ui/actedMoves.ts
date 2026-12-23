@@ -12,7 +12,9 @@ import { heightAt, sample, when, type Chart, type Key } from './keyMoves';
  *  at you, nods once ("yes!"), laughs, and lets go: he falls away out of the bottom, arms floating up. `k` how far
  *  under its ground it starts (all of it below the screen), `A` the feet's height at the top. */
 export const JOY5_MS = 2400;
-const J5 = { rise: 0.42, notice: 0.72, pop: 0.79, tuck0: 0.82, tuck: 0.98, burst0: 1.13, burst: 1.19, settle0: 1.23, settle: 1.32, fall: 1.84, out: 2.4 };
+/** When the acted five lets go of the top and falls (s). */
+export const J5_FALL = 1.84;
+const J5 = { rise: 0.42, notice: 0.72, pop: 0.79, tuck0: 0.82, tuck: 0.98, burst0: 1.13, burst: 1.19, settle0: 1.23, settle: 1.32, fall: J5_FALL, out: 2.4 };
 function joy5Keys(k: number, A: number): Key[] {
   const T = J5;
   return [

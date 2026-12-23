@@ -13,7 +13,7 @@
 import { ct } from '../../i18n/course';
 import { reduced, momentLight } from '../../ui/juice';
 import { AIR, AIR_TOP, AIR_VERSIONS, airArc, airBeats, airOf, type AirArc, type AirBeats } from '../../ui/moveLib';
-import { joy5Beats } from '../../ui/actedMoves';
+import { J5_FALL, joy5Beats } from '../../ui/actedMoves';
 import { G } from '../../ui/physics';
 import { MOVE_MS } from '../../ui/stageMoves';
 import { Scene, argb, drawCanvas, momentsNative, play, ready, want, type MomentEvent, type Played } from '../moment';
@@ -27,8 +27,9 @@ const FIG_W = 200, FIG_H = 262, GROUND = 250, HEAD = 232;
 /** How far above its feet a hand reaches (units): a fist punched straight up, hands clapping over the head, hands
  *  letting go of the ball of light. */
 const FIST = 245, CLAP = 292;
-/** Where the acted five's fist is at the top of its hit (units from the middle, above the feet): sparks fly from it. */
-const FIST_X = 40, FIST_UP = 255;
+/** Where the acted five's fist is at the top of its hit (units from the middle, above the feet): sparks fly from it;
+ *  and the middle of the starburst behind his fist and head. */
+const FIST_X = 40, FIST_UP = 255, STAR_X = 22, STAR_UP = 212;
 
 interface Plan {
   W: number; H: number; aw: number; u: number; rect: { x: number; y: number; w: number; h: number }; ground: number; rise: number;
@@ -140,8 +141,8 @@ export function warmInARow(n: 5 | 10, code?: string | null, v?: number): void {
 export function dropInARow(): void { warmed?.me.hide(0, 0); warmed = null; }
 
 const SC = () => Math.min(3, window.devicePixelRatio || 1);
-interface Pics { num: number; numW: number; numH: number; pre: number; preW: number; preH: number; post: number; postW: number; postH: number; line: number; ring: number; halo: number; orb: number; drop: number }
-const ORB = 60, DROP = 18;
+interface Pics { num: number; numW: number; numH: number; pre: number; preW: number; preH: number; post: number; postW: number; postH: number; line: number; ring: number; halo: number; orb: number; drop: number; star: number }
+const ORB = 60, DROP = 18, STAR = 240;
 function drawPictures(n: 5 | 10, p: Plan): Pics {
   const sc = SC(), wd = words(n), size = NUM_SIZE(n);
   const num = bigNumber(wd.num, size, sc);
@@ -164,9 +165,19 @@ function drawPictures(n: 5 | 10, p: Plan): Pics {
       g.strokeStyle = GOLD; g.lineWidth = 5; g.beginPath(); g.ellipse(100, 20, 96, 16, 0, 0, Math.PI * 2); g.stroke();
     }), { pri: 1 }) : 0,
     // The ring of light the starburst throws out.
-    halo: name === 'star' || name === 'joy' ? want(`row|halo|${sc}`, () => drawCanvas(200, 200, sc, (g) => {
+    halo: name === 'star' ? want(`row|halo|${sc}`, () => drawCanvas(200, 200, sc, (g) => {
       g.strokeStyle = 'rgba(255,200,0,.9)'; g.lineWidth = 7; g.beginPath(); g.arc(100, 100, 94, 0, Math.PI * 2); g.stroke();
       g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 2.5; g.beginPath(); g.arc(100, 100, 86, 0, Math.PI * 2); g.stroke();
+    }), { pri: 1 }) : 0,
+    // The acted five's hit: a bold flat starburst behind him, gold on the app's darker 3D edge, a lighter star inside.
+    star: name === 'joy' ? want(`row|star|${sc}`, () => drawCanvas(STAR, STAR, sc, (g) => {
+      const star = (r: number, k: number, dy: number, c: string) => {
+        g.fillStyle = c; g.beginPath();
+        for (let i = 0; i < 24; i++) { const a = (i * Math.PI) / 12 - Math.PI / 2, q = i % 2 ? r * k : r; g.lineTo(STAR / 2 + q * Math.cos(a), STAR / 2 + dy + q * Math.sin(a)); }
+        g.closePath(); g.fill();
+      };
+      const R = STAR / 2 - 10;
+      star(R, 0.66, 8, EDGE); star(R, 0.66, 0, GOLD); star(R * 0.62, 0.7, 0, '#FFE27A');
     }), { pri: 1 }) : 0,
     // The ball of light it tosses: a white core in a gold glow.
     orb: name === 'toss' ? want(`row|orb|${sc}`, () => drawCanvas(ORB, ORB, sc, (g) => {
@@ -212,7 +223,7 @@ export async function playInARow(n: 5 | 10, code?: string | null, v?: number): P
   const B: AirBeats = J ? {
     // (the 5 bursts above him as his head comes in; at the hit, a ring of light round his body and sparks at his fist)
     num: J.in + 0.03, hit: false, lines: true, orb: null, splash: -1,
-    bursts: [{ t: J.hit - 0.03, x: 0, y: p.apex + 130, n: 0, p: 0.9, ring: true }, { t: J.hit - 0.02, x: FIST_X * dir, y: p.apex + FIST_UP, n: 26, p: 1 }],
+    bursts: [{ t: J.hit - 0.02, x: FIST_X * dir, y: p.apex + FIST_UP, n: 26, p: 1 }],
   } : airBeats(mv, big, A, p.numUp, p.bottom);
   const E = J ? { in: J.in, out: J.out } : edgeTimes(A, p.bottom);
   const ms = (x: number) => Math.round(x * 1000);
@@ -227,7 +238,8 @@ export async function playInARow(n: 5 | 10, code?: string | null, v?: number): P
 
   const s = new Scene(W, H);
   // The lesson stays seen behind a calm dim (never pure black).
-  const dim = s.layer({ k: 1, c: argb('#0b1320', big ? 0.62 : 0.56), x: 0, y: 0, w: W, h: H, op: 0 });
+  // (the acted five plays on a calmer, cleaner stage: the lesson only just seen)
+  const dim = s.layer({ k: 1, c: argb('#0b1320', acted ? 0.84 : big ? 0.62 : 0.56), x: 0, y: 0, w: W, h: H, op: 0 });
   // Light behind the number: a soft gold glow; for ten, slow rays too.
   const gl = Math.min(W * 1.1, 460);
   const rays = big && !lite ? s.layer({ k: 5, c: argb(GOLD, 0.34), sp: 30, wd: 8, st: [[0, '#ff000000'], [0.3, '#99000000'], [0.75, '#00000000']], x: cx - gl / 2, y: numY - gl / 2, w: gl, h: gl, op: 0 }) : -1;
@@ -251,6 +263,14 @@ export async function playInARow(n: 5 | 10, code?: string | null, v?: number): P
   // The starburst's ring of light, round the middle of the body.
   const star = B.bursts.find((b) => b.ring);
   const halo = star && P.halo ? s.layer({ i: P.halo, x: px(star.x) - 100 * u, y: py(star.y) - 100 * u, w: 200 * u, h: 200 * u, op: 0 }) : -1;
+  // The acted five's starburst, behind his fist and head at the hit: three nested layers so it can pop in, turn slowly
+  // through the payoff and shrink away as he falls, each on its own.
+  // (never over the words: its top, even at the pop's overshoot, stays 6 px under them; rulebook section 6)
+  const sz = Math.round(FIG_W * 1.3 * u), scy = Math.max(py(p.apex + STAR_UP), postBot + 6 + sz * 0.57);
+  const sxy = [px(STAR_X * dir) - sz / 2, scy - sz / 2];
+  const starOut = J && P.star ? s.layer({ k: 1, c: '#00000000', x: sxy[0], y: sxy[1], w: sz, h: sz, ox: 0.5, oy: 0.5 }) : -1;
+  const starPop = starOut >= 0 ? s.layer({ k: 1, c: '#00000000', x: 0, y: 0, w: sz, h: sz, ox: 0.5, oy: 0.5, p: starOut, op: 0 }) : -1;
+  const starTurn = starPop >= 0 ? s.layer({ i: P.star, x: 0, y: 0, w: sz, h: sz, ox: 0.5, oy: 0.5, p: starPop }) : -1;
   // The ball of light, with two fainter ones trailing it.
   const orbs = B.orb && P.orb ? [1, 0.5, 0.25].map((op, i) => {
     const z = ORB * (big ? 1.15 : 1) * (1 - 0.18 * i);
@@ -295,6 +315,13 @@ export async function playInARow(n: 5 | 10, code?: string | null, v?: number): P
     if (rays >= 0) {
       s.anim(rays, [{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1)' }], { d: 420, dl: nT, easing: spring, fill: 'backwards' });
       s.anim(rays, [{ transform: 'rotate(0deg)' }, { transform: `rotate(${36 * dir}deg)` }], { d: dur, easing: 'linear' });
+    }
+    if (J && starPop >= 0) {
+      const hit = ms(J.hit - 0.04);
+      s.anim(starPop, [{ opacity: 0, transform: 'scale(.15) rotate(-20deg)' }, { opacity: 1, transform: 'scale(1.14, 1.1) rotate(4deg)', offset: 0.4 },
+        { transform: 'scale(.95) rotate(-1deg)', offset: 0.7 }, { opacity: 1, transform: 'scale(1) rotate(0deg)' }], { d: 340, dl: hit, easing: 'ease-out', fill: 'backwards' });
+      s.anim(starTurn, [{ transform: 'rotate(0deg)' }, { transform: `rotate(${14 * dir}deg)` }], { d: ms(J5_FALL) - hit, dl: hit, easing: 'linear' });
+      s.anim(starOut, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.3)' }], { d: 260, dl: ms(J5_FALL) + 40, easing: 'ease-in', fill: 'forwards' });
     }
     if (halo >= 0 && star) s.anim(halo, [{ opacity: 0, transform: 'scale(.25)' }, { opacity: 1, transform: 'scale(.7)', offset: 0.15 }, { opacity: 0, transform: `scale(${big ? 2.6 : 2.1})` }], { d: 520, dl: ms(star.t), easing: 'ease-out', fill: 'backwards' });
     // The ball of light: its path sampled from the one gravity (moveLib.ts), each trailing ball a little behind.
@@ -354,7 +381,7 @@ export async function playInARow(n: 5 | 10, code?: string | null, v?: number): P
     else if (e.n === 'end') close(200, J ? 0 : 200);
     else if (e.n === 'skip') close(140);
   };
-  await Promise.all([ready([P.num, P.pre, P.post, P.line, P.ring, P.halo, P.orb, P.drop].filter((i) => i), 700), (still ? Promise.resolve() : me.warmMove(g, p.rise, p.apex, true, mv)).catch(() => {})]);
+  await Promise.all([ready([P.num, P.pre, P.post, P.line, P.ring, P.halo, P.orb, P.drop, P.star].filter((i) => i), 700), (still ? Promise.resolve() : me.warmMove(g, p.rise, p.apex, true, mv)).catch(() => {})]);
   try { played = await play(s, on); } catch { stage.call('sparksDo', { id: sid, a: 'off', ms: 0 }); me.hide(0, 0); return; }
   keepVersion(verOf(n)[0], mv);
   if (still) { me.place({ ...p.rect, y: ground - Math.round(GROUND * u) }, 0, true, false); me.face('laugh', dur); }
