@@ -13,7 +13,9 @@
 import { ct } from '../../i18n/course';
 import { reduced, momentLight } from '../../ui/juice';
 import { AIR, AIR_TOP, AIR_VERSIONS, airArc, airBeats, airOf, type AirArc, type AirBeats } from '../../ui/moveLib';
-import { J5_FALL, joy5Beats } from '../../ui/actedMoves';
+import { HI5_APART, HI5_FALL, HI5_HIT, J5_FALL, hi5Beats, joy5Beats } from '../../ui/actedMoves';
+import { myFigureCode } from '../../ui/actor';
+import { DEFAULT, encode, parse } from '../../ui/figure';
 import { G } from '../../ui/physics';
 import { MOVE_MS } from '../../ui/stageMoves';
 import { Scene, argb, drawCanvas, momentsNative, play, ready, want, type MomentEvent, type Played } from '../moment';
@@ -30,6 +32,8 @@ const FIST = 245, CLAP = 292;
 /** Where the acted five's fist is at the top of its hit (units from the middle, above the feet): sparks fly from it;
  *  and the middle of the starburst behind his fist and head. */
 const FIST_X = 40, FIST_UP = 255, STAR_X = 22, STAR_UP = 212;
+/** Where the two hands meet at the high five's hit (units above the feet). */
+const HANDS_UP = 250;
 
 interface Plan {
   W: number; H: number; aw: number; u: number; rect: { x: number; y: number; w: number; h: number }; ground: number; rise: number;
@@ -47,8 +51,9 @@ const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
  *  just reaches the number, the cartwheel goes a little higher (upside down at the top) and "oops" goes too high, past
  *  the number, which waits for it to fall back clear. */
 function plan(n: 5 | 10, v: number): Plan {
-  const W = innerWidth, H = innerHeight, big = n === 10, acted = n === 5, name = acted ? 'joy' : airOf(v).name;
-  const aw = Math.round(Math.min(W * 0.46, 188, H * 0.24)), u = aw / FIG_W;
+  const W = innerWidth, H = innerHeight, big = n === 10, pair = isHi(n, v), acted = n === 5 || pair, name = acted ? 'joy' : airOf(v).name;
+  // (the pair share the width: each a little smaller, so both fit side by side with room for their arms)
+  const aw = Math.round(pair ? Math.min(W * 0.42, 176, H * 0.22) : Math.min(W * 0.46, 188, H * 0.24)), u = aw / FIG_W;
   const ground = Math.round(H * 0.7), bottom = (H - ground) / u;
   const rect = { x: Math.round((W - aw) / 2), y: 0, w: aw, h: Math.round(FIG_H * u) };
   // How far below its ground it starts: the bottom of the screen, the whole figure and a little more.
@@ -67,7 +72,8 @@ function plan(n: 5 | 10, v: number): Plan {
     // stays under its words even when stretched by the hit (+35 units) and in the settle's overshoot.
     numY = Math.round(floor);
     const numH = Math.round(size * 1.08) + Math.round(size * 0.06), below = numY + numH / 2 + 2 + (words(n).post ? 34 : 0);
-    apex = clamp((head - (below + 10)) / u - 42, 60, hi);
+    // (the pair's hands meet above their heads at the hit: those stay under the words too)
+    apex = clamp((head - (below + 10)) / u - 42 - (pair ? HANDS_UP + 16 - HEAD : 0), 60, hi);
   } else if (name === 'oops') apex = Math.max(apex, Math.min(sky, roof + (big ? 150 : 110)));
   else if (name === 'cartwheel') apex = clamp(roof + 40, lo, hi + 40);
   else if (name === 'clap') apex = clamp(roof - (CLAP - HEAD), lo, hi);
@@ -116,11 +122,32 @@ function bigNumber(s: string, size: number, sc: number) {
   };
 }
 
-let warmed: { n: 5 | 10; v: number; code: string; p: Plan; me: StageActor } | null = null;
-const moveOf = (n: 5 | 10) => (n === 10 ? 'row10' : 'row5');
-/** The key its versions are remembered under and how many it has: five is acted (the move and its mirror), ten picks
- *  from the air moves. */
-const verOf = (n: 5 | 10): [string, number] => (n === 5 ? ['row5', 2] : ['row', AIR_VERSIONS]);
+let warmed: { n: 5 | 10; v: number; code: string; p: Plan; me: StageActor; fr: StageActor | null } | null = null;
+/** Ten's versions from HI on are the high five (HI + the side the user is on); below it, ten plays an air move by its
+ *  number (kept for the previews). */
+const HI = 100;
+const isHi = (n: 5 | 10, v: number) => n === 10 && v >= HI;
+const moveOf = (n: 5 | 10, v: number) => (n === 5 ? 'row5' : isHi(n, v) ? 'hi5' : 'row10');
+/** The version the player is asked for: the side (and for the high five, bit 1 for the friend's part). */
+const trackV = (n: 5 | 10, v: number) => (isHi(n, v) ? v - HI : v);
+/** The key its versions are remembered under and how many it has: five is acted (the move and its mirror), ten is
+ *  the high five (the user on the left or on the right). */
+const verOf = (n: 5 | 10, v: number): [string, number] => (n === 5 ? ['row5', 2] : isHi(n, v) ? ['hi5', 2] : ['row', AIR_VERSIONS]);
+const chooseV = (n: 5 | 10, v?: number) => v ?? (n === 5 ? pickVersion('row5', 2) : HI + pickVersion('hi5', 2));
+
+/** The friend who high-fives the user at ten: always the user's own kind (rulebook section 3: contact only between a
+ *  man and a man, a woman and a woman, or a child and a child), dressed so the two are told apart at a glance, hands free. */
+export function friendCode(code: string | null | undefined): string | null {
+  const f = parse(code ?? myFigureCode()) ?? DEFAULT;
+  const skin = f.skin === 4 ? 2 : 4;
+  const base = { ...DEFAULT, body: f.body, skin, hold: 0, pet: 0, glasses: 0, pose: 0, bg: 0 };
+  // man: a red-checked shemagh on a cream thobe; woman: a green or violet hijab; boy: a shemagh in blue; girl: pink
+  const look = f.body === 0 ? { hair: 1, hairC: 0, beard: 2, head: 2, headC: 0, outfit: 0, outC: f.outC === 1 ? 0 : 1 }
+    : f.body === 1 ? { beard: 0, head: 4, headC: f.headC === 3 ? 5 : 3, outfit: 3, outC: f.outC === 1 ? 0 : 1 }
+      : f.body === 2 ? { beard: 0, hair: 1, hairC: 0, head: 2, headC: 2, outfit: 0, outC: 7 }
+        : { beard: 0, head: 4, headC: 6, outfit: 3, outC: 1 };
+  return encode({ ...base, ...look });
+}
 
 /** Gets the moment for `n` in a row ready ahead (its pictures and the character's flight, with its turned pictures), so
  *  it starts the instant the answer is checked. Asked when the run reaches 3 (for 5) and 8 (for 10). The move is chosen
@@ -129,16 +156,22 @@ export function warmInARow(n: 5 | 10, code?: string | null, v?: number): void {
   if (!momentsNative() || !stage.stageOn()) return;
   const c = code ?? undefined;
   if (warmed && warmed.n === n && (v === undefined || warmed.v === v)) return;
-  const mv = v ?? pickVersion(...verOf(n)), p = plan(n, mv);
+  const mv = chooseV(n, v), p = plan(n, mv), hi = isHi(n, mv);
   drawPictures(n, p);
+  // (a character got ready for another size or the other count is let go of: its pictures are drawn for its width)
+  if (warmed && (warmed.p.aw !== p.aw || !!warmed.fr !== hi)) dropInARow();
   const me = warmed?.me ?? stageActor('cel-actor row-actor', c, p.aw);
   if (!me) return;
+  const fr = hi ? warmed?.fr ?? stageActor('cel-actor row-actor', friendCode(c), p.aw) : null;
   // (its turned pictures drawn in quiet moments between answers, kept on the device; asked for at once when it plays)
-  if (!reduced()) void me.warmMove(moveOf(n), p.rise, p.apex, false, mv);
-  warmed = { n, v: mv, code: c ?? '', p, me };
+  if (!reduced()) {
+    void me.warmMove(moveOf(n, mv), p.rise, p.apex, false, trackV(n, mv));
+    if (fr) void fr.warmMove('hi5', p.rise, p.apex, false, (trackV(n, mv) ^ 1) | 2);
+  }
+  warmed = { n, v: mv, code: c ?? '', p, me, fr };
 }
 /** Lets go of a character got ready for a run that broke (or a lesson left). */
-export function dropInARow(): void { warmed?.me.hide(0, 0); warmed = null; }
+export function dropInARow(): void { warmed?.me.hide(0, 0); warmed?.fr?.hide(0, 0); warmed = null; }
 
 const SC = () => Math.min(3, window.devicePixelRatio || 1);
 interface Pics { num: number; numW: number; numH: number; pre: number; preW: number; preH: number; post: number; postW: number; postH: number; line: number; ring: number; halo: number; orb: number; drop: number; star: number }
@@ -212,18 +245,19 @@ export async function playInARow(n: 5 | 10, code?: string | null, v?: number): P
   const w = warmed;
   if (!w) return;
   warmed = null;
-  const { p, me } = w, mv = w.v, acted = p.acted, { name, dir } = acted ? { name: 'joy', dir: mv % 2 ? -1 : 1 } : airOf(mv);
-  const big = n === 10, lite = momentLight(), still = reduced(), g = moveOf(n), dur = still ? 1500 : MOVE_MS[g];
+  const { p, me, fr } = w, mv = w.v, acted = p.acted, hi = isHi(n, mv), { name, dir } = acted ? { name: 'joy', dir: mv % 2 ? -1 : 1 } : airOf(mv);
+  const big = n === 10, lite = momentLight(), still = reduced(), g = moveOf(n, mv), dur = still ? 1500 : MOVE_MS[g];
+  const FALL = hi ? HI5_FALL : J5_FALL;
   const P = drawPictures(n, p);
   const { W, H, u, ground, numY } = p;
   const cx = W / 2, px = (x: number) => cx + x * u, py = (y: number) => ground - y * u;
   // The flight (one gravity, moveLib.ts; the acted five keyed pose to pose, actedMoves.ts) and what the scene answers
   // it with.
-  const A = airArc(p.rise, p.apex), J = acted ? joy5Beats(p.rise, p.apex, p.bottom, HEAD) : null;
+  const A = airArc(p.rise, p.apex), J = acted ? (hi ? hi5Beats : joy5Beats)(p.rise, p.apex, p.bottom, HEAD) : null;
   const B: AirBeats = J ? {
-    // (the 5 bursts above him as his head comes in; at the hit, a ring of light round his body and sparks at his fist)
+    // (the number bursts above them as their heads come in; at the hit, sparks at the fist, or where the two hands meet)
     num: J.in + 0.03, hit: false, lines: true, orb: null, splash: -1,
-    bursts: [{ t: J.hit - 0.02, x: FIST_X * dir, y: p.apex + FIST_UP, n: 26, p: 1 }],
+    bursts: [hi ? { t: HI5_HIT - 0.01, x: 0, y: p.apex + HANDS_UP, n: 34, p: 1 } : { t: J.hit - 0.02, x: FIST_X * dir, y: p.apex + FIST_UP, n: 26, p: 1 }],
   } : airBeats(mv, big, A, p.numUp, p.bottom);
   const E = J ? { in: J.in, out: J.out } : edgeTimes(A, p.bottom);
   const ms = (x: number) => Math.round(x * 1000);
@@ -256,7 +290,9 @@ export async function playInARow(n: 5 | 10, code?: string | null, v?: number): P
   const postL = P.post ? s.layer({ i: P.post, x: cx - P.postW / 2, y: numY + P.numH / 2 + 2, w: P.postW, h: P.postH, op: 0 }) : -1;
   // Speed lines under it as it shoots up out of the bottom (three, the middle one longest): not for the cartwheel, which
   // crosses the screen.
-  const lines = B.lines ? [[-0.3, 0.8], [0, 1], [0.3, 0.75]].map(([dx, k]) => {
+  const lineAt = hi ? [[-HI5_APART - 34, 0.8], [-HI5_APART + 30, 1], [HI5_APART - 30, 1], [HI5_APART + 34, 0.8]].map(([x, k]) => [x * u / p.aw, k])
+    : [[-0.3, 0.8], [0, 1], [0.3, 0.75]];
+  const lines = B.lines ? lineAt.map(([dx, k]) => {
     const lh = (H - ground + 40) * k, lx = cx + dx * p.aw - 3;
     return s.layer({ i: P.line, x: lx, y: ground - 60, w: 6, h: lh, ox: 0.5, oy: 0, op: 0 });
   }) : [];
@@ -266,8 +302,9 @@ export async function playInARow(n: 5 | 10, code?: string | null, v?: number): P
   // The acted five's starburst, behind his fist and head at the hit: three nested layers so it can pop in, turn slowly
   // through the payoff and shrink away as he falls, each on its own.
   // (never over the words: its top, even at the pop's overshoot, stays 6 px under them; rulebook section 6)
-  const sz = Math.round(FIG_W * 1.3 * u), scy = Math.max(py(p.apex + STAR_UP), postBot + 6 + sz * 0.57);
-  const sxy = [px(STAR_X * dir) - sz / 2, scy - sz / 2];
+  // (the pair's: smaller, behind the two hands where they meet)
+  const sz = Math.round(FIG_W * (hi ? 1.05 : 1.3) * u), scy = Math.max(py(p.apex + (hi ? HANDS_UP - 6 : STAR_UP)), postBot + 6 + sz * 0.57);
+  const sxy = [px(hi ? 0 : STAR_X * dir) - sz / 2, scy - sz / 2];
   const starOut = J && P.star ? s.layer({ k: 1, c: '#00000000', x: sxy[0], y: sxy[1], w: sz, h: sz, ox: 0.5, oy: 0.5 }) : -1;
   const starPop = starOut >= 0 ? s.layer({ k: 1, c: '#00000000', x: 0, y: 0, w: sz, h: sz, ox: 0.5, oy: 0.5, p: starOut, op: 0 }) : -1;
   const starTurn = starPop >= 0 ? s.layer({ i: P.star, x: 0, y: 0, w: sz, h: sz, ox: 0.5, oy: 0.5, p: starPop }) : -1;
@@ -320,8 +357,8 @@ export async function playInARow(n: 5 | 10, code?: string | null, v?: number): P
       const hit = ms(J.hit - 0.04);
       s.anim(starPop, [{ opacity: 0, transform: 'scale(.15) rotate(-20deg)' }, { opacity: 1, transform: 'scale(1.14, 1.1) rotate(4deg)', offset: 0.4 },
         { transform: 'scale(.95) rotate(-1deg)', offset: 0.7 }, { opacity: 1, transform: 'scale(1) rotate(0deg)' }], { d: 340, dl: hit, easing: 'ease-out', fill: 'backwards' });
-      s.anim(starTurn, [{ transform: 'rotate(0deg)' }, { transform: `rotate(${14 * dir}deg)` }], { d: ms(J5_FALL) - hit, dl: hit, easing: 'linear' });
-      s.anim(starOut, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.3)' }], { d: 260, dl: ms(J5_FALL) + 40, easing: 'ease-in', fill: 'forwards' });
+      s.anim(starTurn, [{ transform: 'rotate(0deg)' }, { transform: `rotate(${14 * dir}deg)` }], { d: ms(FALL) - hit, dl: hit, easing: 'linear' });
+      s.anim(starOut, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.3)' }], { d: 260, dl: ms(FALL) + 40, easing: 'ease-in', fill: 'forwards' });
     }
     if (halo >= 0 && star) s.anim(halo, [{ opacity: 0, transform: 'scale(.25)' }, { opacity: 1, transform: 'scale(.7)', offset: 0.15 }, { opacity: 0, transform: `scale(${big ? 2.6 : 2.1})` }], { d: 520, dl: ms(star.t), easing: 'ease-out', fill: 'backwards' });
     // The ball of light: its path sampled from the one gravity (moveLib.ts), each trailing ball a little behind.
@@ -343,7 +380,8 @@ export async function playInARow(n: 5 | 10, code?: string | null, v?: number): P
     // Haptics only: a tick as it comes in, one with every clap or burst, a firm one for a hit, the number, the splash.
     s.hap(ms(E.in), [8]);
     // (the acted five: a light tick as the double take jolts him)
-    if (J) s.hap(720, [6]);
+    // (the high five: when the friend's look meets the user's)
+    if (J) s.hap(hi ? 490 : 720, [6]);
     for (const b of B.bursts) s.hap(ms(b.t), b.p > 0.8 ? [14] : [8]);
     if (!B.bursts.some((b) => Math.abs(b.t - numT) < 0.03)) s.hap(nT, [10]);
     if (B.splash > 0) s.hap(ms(B.splash), [12]);
@@ -368,6 +406,7 @@ export async function playInARow(n: 5 | 10, code?: string | null, v?: number): P
     closed = true;
     stage.call('sparksDo', { id: sid, a: 'off', ms: t });
     me.hide(0, actor);
+    fr?.hide(0, actor);
     void (played?.end(t) ?? Promise.resolve()).then(() => done());
   };
   const burst = (x: number, y: number, k: number, power: number) => stage.call('sparksDo', { id: sid, a: 'burst', x, y, n: Math.round(k * (lite ? 0.6 : 1)), power });
@@ -381,15 +420,24 @@ export async function playInARow(n: 5 | 10, code?: string | null, v?: number): P
     else if (e.n === 'end') close(200, J ? 0 : 200);
     else if (e.n === 'skip') close(140);
   };
-  await Promise.all([ready([P.num, P.pre, P.post, P.line, P.ring, P.halo, P.orb, P.drop, P.star].filter((i) => i), 700), (still ? Promise.resolve() : me.warmMove(g, p.rise, p.apex, true, mv)).catch(() => {})]);
-  try { played = await play(s, on); } catch { stage.call('sparksDo', { id: sid, a: 'off', ms: 0 }); me.hide(0, 0); return; }
-  keepVersion(verOf(n)[0], mv);
-  if (still) { me.place({ ...p.rect, y: ground - Math.round(GROUND * u) }, 0, true, false); me.face('laugh', dur); }
-  else {
-    // The flight starts before the character is put on screen, so it is never seen standing anywhere.
-    await me.move(g, p.rise, p.apex, mv);
+  const tv = trackV(n, mv), fv = (tv ^ 1) | 2;
+  await Promise.all([ready([P.num, P.pre, P.post, P.line, P.ring, P.halo, P.orb, P.drop, P.star].filter((i) => i), 700),
+    (still ? Promise.resolve() : Promise.all([me.warmMove(g, p.rise, p.apex, true, tv), fr?.warmMove(g, p.rise, p.apex, true, fv)])).catch(() => {})]);
+  try { played = await play(s, on); } catch { stage.call('sparksDo', { id: sid, a: 'off', ms: 0 }); me.hide(0, 0); fr?.hide(0, 0); return; }
+  const [vk] = verOf(n, mv);
+  if (still) {
+    // (Reduce Motion: the pair stand side by side under the number, laughing)
+    const r = { ...p.rect, y: ground - Math.round(GROUND * u) }, off = fr ? Math.round(HI5_APART * u * (tv ? -1 : 1)) : 0;
+    me.place({ ...r, x: r.x - off }, 0, true, false); me.face('laugh', dur);
+    if (fr) { fr.place({ ...r, x: r.x + off }, 0, true, false); fr.face('laugh', dur); }
+  } else {
+    // The flight starts before the character is put on screen, so it is never seen standing anywhere; the two together.
+    // (the friend's version is kept first, so the user's is the one remembered: never the same side twice running)
+    await Promise.all([fr?.move(g, p.rise, p.apex, fv), me.move(g, p.rise, p.apex, tv)]);
     me.place(p.rect, 0, true, true);
+    fr?.place(p.rect, 0, true, true);
   }
+  keepVersion(vk, hi ? mv - HI : mv);
   // Never left on screen if the phone did not answer.
   setTimeout(() => close(200), dur + 600);
   return gone;

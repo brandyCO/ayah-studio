@@ -66,6 +66,11 @@ export const CHECKS: Record<string, Run> = {
   CHECKS[`moment:row5-joy${l}`] = () => import('./native/moments/rowScene').then((m) => m.playInARow(5, null, v));
   CHECKS[`moment:row-warm5-joy${l}`] = () => import('./native/moments/rowScene').then((m) => m.warmInARow(5, null, v));
 });
+// Ten in a row, the mid-air high five (actedMoves.ts hi5): the user on the left, and on the right (-l).
+(['', '-l'] as const).forEach((l, v) => {
+  CHECKS[`moment:row10-hi5${l}`] = () => import('./native/moments/rowScene').then((m) => m.playInARow(10, null, 100 + v));
+  CHECKS[`moment:row-warm10-hi5${l}`] = () => import('./native/moments/rowScene').then((m) => m.warmInARow(10, null, 100 + v));
+});
 // Each air move of the ten in a row (moveLib.ts AIR, in its order), and the same move the other way round (-l).
 ['salto', 'pirouette', 'star', 'cartwheel', 'dive', 'clap', 'uppercut', 'oops', 'toss', 'hug'].forEach((name, i) => {
   for (const n of [10] as const) {
