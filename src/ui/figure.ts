@@ -7,6 +7,7 @@
 // when one is set, so a code is 14 digits as before or 22.
 
 import { ANIMALS, ANIMAL_ORDER } from './animals';
+import { FIST_CREASES, gripSpec, handSvg, openHandSpec, pointSpec, thumbSpec } from './hands';
 import { restFace } from '../data/persona';
 import { Profile, shadeFor, turnRigid, turnSvg, type PartRule } from './turnWarp';
 
@@ -1663,7 +1664,7 @@ function robeHalf(P: Plan, y: number): number {
 }
 
 // ---------- arms and hands (u units)
-type Hand = 'fist' | 'wave' | 'cup' | 'palm' | 'thumb' | 'point' | 'raise';
+type Hand = 'fist' | 'wave' | 'cup' | 'palm' | 'thumb' | 'point' | 'raise' | 'grip';
 type ArmS = { x: number; y: number; hand?: Hand; bend?: number; elbow?: number[]; front?: boolean; elbowIn?: boolean };
 /** A two-piece arm (equal capsules sharing an elbow) from the shoulder S0 to the hand H. */
 function armPts(S0: number[], H: number[], bend: number, sd: number, elbowIn?: boolean, EL?: number[]) {
@@ -1680,9 +1681,16 @@ function armPts(S0: number[], H: number[], bend: number, sd: number, elbowIn?: b
 /** A hand: a big circle, fingers only for a wave, a point or a thumbs up; a cupped palm for du'a. */
 function hand5(h: number[], ang: number, type: Hand, S: string, sd: number): string {
   const [x, y] = h, r = 25;
-  if (type === 'wave') {
-    const base = [x - Math.cos(ang) * 10, y - Math.sin(ang) * 10];
-    return [-62, -24, 10, 44].map((a, i) => { const aa = ang + a * Math.PI / 180 * -sd, L = [30, 40, 40, 32][i]; return cap([base, [base[0] + Math.cos(aa) * L, base[1] + Math.sin(aa) * L]], 17.5, S); }).join('');
+  if (type === 'wave' || type === 'point') {
+    // A palm, four fingers and a thumb (hands.ts: the players draw the same shapes): open and fanned for a wave, a fist
+    // with the index straight out on the side that is up for a point.
+    const Sd = SKIN.find(([a]) => a === S)?.[1] ?? shade(S, -.12);
+    const H = type === 'wave' ? openHandSpec(sd < 0 ? -1 : 1, 1.15) : pointSpec(sd * (Math.cos(ang) * sd < 0 ? 1 : -1) < 0 ? -1 : 1);
+    return `<g transform="translate(${n2(x)} ${n2(y)}) rotate(${n2(ang * 180 / Math.PI)})">${handSvg(H, S, Sd)}</g>`;
+  }
+  if (type === 'grip') {
+    const Sd = SKIN.find(([a]) => a === S)?.[1] ?? shade(S, -.12);
+    return `<g transform="translate(${n2(x)} ${n2(y)})">${handSvg(gripSpec(sd < 0 ? 1 : -1), S, Sd)}</g>`;
   }
   if (type === 'cup') return `<g transform="translate(${n2(x)},${n2(y)}) rotate(${n2(sd * 8)})"><path d="M-23,-9 Q-23,-13 -19,-13 L19,-13 Q23,-13 23,-9 Q23,15 0,15 Q-23,15 -23,-9 Z" fill="${S}"/></g>`;
   if (type === 'raise') {
@@ -1694,14 +1702,8 @@ function hand5(h: number[], ang: number, type: Hand, S: string, sd: number): str
   if (type === 'thumb') {
     // A thumbs up that cannot be misread: a squarer fist with two finger creases (one shade darker) and the thumb
     // rising from its inner top corner, leaning a little outward (a lone digit in the middle read as a raised finger).
-    const Sd = SKIN.find(([a]) => a === S)?.[1] ?? shade(S, -.12), i = -sd;
-    const crease = (yy: number) => `<path d="M${n2(x - i * 20)},${n2(yy)} L${n2(x + i * 4)},${n2(yy)}" stroke="${Sd}" stroke-width="3.2" stroke-linecap="round"/>`;
-    return cap([[x + i * 11, y - 8], [x + i * 8, y - r - 20]], 17, S) + rr(x - 23, y - 17, 46, 40, 16, S) + crease(y + 2) + crease(y + 12);
-  }
-  if (type === 'point') {
-    const ux = Math.cos(ang), uy = Math.sin(ang), nx = -uy * sd, ny = ux * sd, top = ny < 0 ? 1 : -1;
-    const bx = x + nx * top * 9, by = y + ny * top * 9;
-    return `<circle cx="${n2(x)}" cy="${n2(y)}" r="${r}" fill="${S}"/>` + cap([[bx, by], [bx + ux * 41, by + uy * 41]], 16.7, S);
+    const Sd = SKIN.find(([a]) => a === S)?.[1] ?? shade(S, -.12);
+    return `<g transform="translate(${n2(x)} ${n2(y)})">${handSvg(thumbSpec(sd < 0 ? 1 : -1), S, Sd)}</g>`;
   }
   if (celOn()) return animeHand(x, y, ang, S, sd);
   return `<circle cx="${n2(x)}" cy="${n2(y)}" r="${r}" fill="${S}"/>`;
@@ -1718,7 +1720,7 @@ function animeHand(x: number, y: number, ang: number, S: string, sd: number): st
   const id = `fg${++uid}`;
   return `<g transform="translate(${n2(x)} ${n2(y)}) rotate(${n2(ang * 180 / Math.PI)})"><path d="${palm}" fill="${S}"/><clipPath id="${id}"><path d="${palm}"/></clipPath>`
     + `<g clip-path="url(#${id})"><path d="M-30,${t * 10} Q6,${t * 15} 40,${t * 7} L40,${t * 40} L-30,${t * 40} Z" fill="${Sd}"/></g>`
-    + cr(t * 1.5, 15) + cr(t * 9.5, 16)
+    + FIST_CREASES(t).map(([yy, x0]) => cr(yy, x0)).join('')
     + `<path d="${thumb}" fill="${S}"/><path d="M-1,${-t * 11} Q5,${-t * 15.5} 10,${-t * 16.5}" fill="none" stroke="${Sd}" stroke-width="2.6" stroke-linecap="round"/></g>`;
 }
 /** A watch on the wrist (round 5's accessory): a dark band across the sleeve's end with a gold face. */
@@ -1783,7 +1785,7 @@ const TWO = (l: [number, number], r: [number, number], m: [number, number], s: n
  *  (dl / dr, u units) and the item shows. */
 const HOLD: Record<number, HoldSpec> = {
   1: ONE([126, 200], [50, 128], 1.5),                                        // masbaha, hanging from the hand
-  2: TWO([66, 206], [134, 206], [0, 146], 1.5, { dl: [-4, 16], dr: [4, 16] }), // an open mushaf
+  2: TWO([66, 206], [134, 206], [0, 146], 1.5, { dl: [-2, 12], dr: [2, 12], lh: 'grip', rh: 'grip' }), // an open mushaf, held from below
   3: TWO([76, 202], [124, 202], [0, 165], 1.5, { top: true, dl: [-14, 4], dr: [14, 4] }), // the book stand (sitting), the mushaf over the hands
   5: ONE([142, 196], [90, 118], 1.6),                                        // lantern
   6: ONE([142, 196], [90, 118], 1.6),                                        // golden lantern
@@ -1791,12 +1793,12 @@ const HOLD: Record<number, HoldSpec> = {
   8: ONE([152, 122], [70, 60], 1.1),                                         // crescent balloon, the hand raised
   9: ONE([142, 196], [90, 118], 1.6),                                        // fanous
   10: TWO([66, 204], [146, 176], [0, 140], 1.4),                             // suhoor drum and its stick
-  11: TWO([68, 206], [132, 206], [0, 150], 1.5, { dl: [2, 14], dr: [-2, 14] }), // plate of dates
+  11: TWO([68, 206], [132, 206], [0, 150], 1.5, { dl: [2, 14], dr: [-2, 14], lh: 'grip', rh: 'grip' }), // plate of dates
   12: TWO([80, 204], [120, 204], [0, 158], 1.6, { dl: [-4, 20], dr: [4, 20] }), // mabkhara
   13: TWO([70, 214], [160, 206], [16, 140], 1.6, { top: true, dl: [0, 10], dr: [6, 2] }), // finjan and dallah, over the hands
   14: TWO([70, 214], [138, 196], [8, 140], 1.6, { top: true, dl: [0, 10], dr: [6, 2] }), // tea glass and teapot, over the hands
   15: TWO([84, 206], [116, 206], [0, 160], 1.5, { dl: [-2, 12], dr: [2, 12] }), // bouquet
-  16: TWO([68, 210], [132, 210], [0, 150], 1.5, { dl: [0, 10], dr: [0, 10] }), // Eid gift
+  16: TWO([68, 210], [132, 210], [0, 150], 1.5, { dl: [0, 10], dr: [0, 10], lh: 'grip', rh: 'grip' }), // Eid gift
   17: ONE([140, 222], [54, 132], 1.6, { top: true }),                     // rosewater, over the hand
   18: ONE([142, 186], [88, 116], 1.5),                                       // mishkat
   19: TWO([86, 210], [114, 210], [0, 150], 1.6, { dl: [-6, 16], dr: [6, 16] }), // orb of the heavens

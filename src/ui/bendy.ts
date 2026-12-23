@@ -9,6 +9,8 @@
 // - every channel is a spring, so anticipation, overshoot and follow-through come out of the motion itself.
 // Pure canvas 2D, so it can run in the folk player's worker. One clock: `step(dt)` moves the springs, `draw()` draws.
 import type { EyesPart, Img, Part } from './folkPlay';
+import { FIST_CREASES, handCanvas, openHandSpec, pointSpec, thumbSpec } from './hands';
+
 
 export interface BendyRig {
   kid: boolean; sh: number[][]; rest: number[][]; len: number; sleeve: string; shade: string; skin: string;
@@ -708,17 +710,18 @@ export class Bendy {
     const R = this.R, [x, y] = A.H, sh = this.shape[i];
     ctx.fillStyle = R.skin;
     if (sh && sh !== 'open' && sh !== 'fist' && sh !== 'wave') { this.drawnHand(ctx, x, y, A.ang, A.sd, sh); return; }
-    if (sh === 'open' || sh === 'wave' || (!sh && this.open[i])) {
-      // Open, the fingers fanned (a wave, a cheer), as the figure's waving hand.
-      ctx.lineCap = 'round'; ctx.strokeStyle = R.skin; ctx.lineWidth = 17.5 * 0.74;
-      const base = [x - Math.cos(A.ang) * 6, y - Math.sin(A.ang) * 6];
-      [-62, -24, 10, 44].forEach((g, j) => {
-        const aa = A.ang + (g * Math.PI / 180) * -A.sd, Lf = [30, 40, 40, 32][j] * 0.74;
-        ctx.beginPath(); ctx.moveTo(base[0], base[1]); ctx.lineTo(base[0] + Math.cos(aa) * Lf, base[1] + Math.sin(aa) * Lf); ctx.stroke();
-      });
-      ctx.beginPath(); ctx.arc(base[0], base[1], R.r * 0.78, 0, Math.PI * 2); ctx.fill();
-    } else if (R.cel) this.animeHand(ctx, x, y, A.ang, A.sd);
+    if (sh === 'open' || sh === 'wave' || (!sh && this.open[i])) this.openHand(ctx, x, y, A.ang, A.sd, sh === 'wave' ? 1.15 : 1);
+    else if (R.cel) this.animeHand(ctx, x, y, A.ang, A.sd);
     else { ctx.beginPath(); ctx.arc(x, y, R.r, 0, Math.PI * 2); ctx.fill(); }
+  }
+  /** An open hand (a wave, a cheer, a high five): a palm, four fingers fanned a little (`spread`) and a thumb set lower on
+   *  the side towards the body (OPEN_HAND, figure.ts). Two tones: the whole hand once in the skin's shade, then again in
+   *  the skin a little towards the thumb and the wrist, so a hard darker edge parts the fingers and lies under the hand. */
+  private openHand(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, x: number, y: number, ang: number, sd: number, spread: number) {
+    const R = this.R, k = R.r / 25;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.scale(k, k);
+    handCanvas(ctx, openHandSpec(sd < 0 ? -1 : 1, spread), R.skin, R.skinD ?? 'rgba(0,0,0,.18)');
+    ctx.restore();
   }
   /** figure.ts `animeHand`: the palm along the forearm with the fingers together (two creases part them), the thumb on
    *  the side towards the body (or the head, raised), its underside a hard step darker. Hand units (25 across, `k` to
@@ -742,7 +745,7 @@ export class Bendy {
     ctx.beginPath(); ctx.moveTo(-30, t * 10); ctx.quadraticCurveTo(6, t * 15, 40, t * 7); ctx.lineTo(40, t * 40); ctx.lineTo(-30, t * 40); ctx.closePath();
     ctx.fillStyle = Sd; ctx.fill(); ctx.restore();
     ctx.strokeStyle = Sd; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
-    for (const [yy, x0] of [[t * 1.5, 15], [t * 9.5, 16]]) { ctx.beginPath(); ctx.moveTo(x0, yy); ctx.lineTo(22, yy); ctx.stroke(); }
+    for (const [yy, x0] of FIST_CREASES(t)) { ctx.beginPath(); ctx.moveTo(x0, yy); ctx.lineTo(22, yy); ctx.stroke(); }
     ctx.beginPath(); ctx.moveTo(-9, -t * 13); ctx.quadraticCurveTo(-2, -t * 26, 9, -t * 24); ctx.quadraticCurveTo(15, -t * 22.5, 12, -t * 17);
     ctx.quadraticCurveTo(6, -t * 13, 1, -t * 9); ctx.closePath(); ctx.fillStyle = R.skin; ctx.fill();
     ctx.beginPath(); ctx.moveTo(-1, -t * 11); ctx.quadraticCurveTo(5, -t * 15.5, 10, -t * 16.5); ctx.stroke();
@@ -770,15 +773,11 @@ export class Bendy {
     } else if (sh === 'palm') {
       ctx.translate(x, y - 6 * k); ctx.rotate((-sd * 10 * Math.PI) / 180); ctx.scale(k, k); rr(-31, -10, 62, 20, 10);
     } else if (sh === 'thumb') {
-      const i = -sd;
-      cap(x + i * 11 * k, y - 8 * k, x + i * 8 * k, y - (25 + 20) * k, 17);
-      ctx.translate(x, y); ctx.scale(k, k); rr(-23, -17, 46, 40, 16);
-      ctx.strokeStyle = R.skinD ?? 'rgba(0,0,0,.18)'; ctx.lineWidth = 3.2; ctx.lineCap = 'round';
-      for (const yy of [2, 12]) { ctx.beginPath(); ctx.moveTo(-i * 20, yy); ctx.lineTo(i * 4, yy); ctx.stroke(); }
+      ctx.translate(x, y); ctx.scale(k, k); handCanvas(ctx, thumbSpec(sd < 0 ? 1 : -1), R.skin, R.skinD ?? 'rgba(0,0,0,.18)');
     } else if (sh === 'point') {
-      const nx = -uy * sd, ny = ux * sd, top = ny < 0 ? 1 : -1, bx = x + nx * top * 9 * k, by = y + ny * top * 9 * k;
-      ctx.beginPath(); ctx.arc(x, y, R.r, 0, Math.PI * 2); ctx.fill();
-      cap(bx, by, bx + ux * 41 * k, by + uy * 41 * k, 16.7);
+      // The index on the side that is up (its old place: the side of the forearm facing up).
+      const top = ux * sd < 0 ? 1 : -1;
+      ctx.translate(x, y); ctx.rotate(ang); ctx.scale(k, k); handCanvas(ctx, pointSpec(sd * top < 0 ? -1 : 1), R.skin, R.skinD ?? 'rgba(0,0,0,.18)');
     } else if (sh === 'raise') {
       const tx = -sd * 0.94, ty = -0.34;
       cap(x - ux * 6 * k, y - uy * 6 * k, x + ux * 20 * k, y + uy * 20 * k, 31);

@@ -878,22 +878,48 @@ final class StageBendy {
         }
         c.restoreGState()
     }
-    private static let FAN: [CGFloat] = [-62, -24, 10, 44], FAN_L: [CGFloat] = [30, 40, 40, 32]
+    /// bendy.ts openHand: the open hand's fingers (index to little: where they start across the palm, angle, length).
+    private static let OH_Y: [CGFloat] = [11, 3.6, -3.8, -11], OH_A: [CGFloat] = [15, 5, -6, -18], OH_L: [CGFloat] = [26, 30, 28, 21]
+    /// hands.ts openHandSpec: a palm, four fingers fanned a little and the thumb lower on the side towards the body.
+    private func openHand(_ c: CGContext, _ x: CGFloat, _ y: CGFloat, _ ang: CGFloat, _ sd: CGFloat, _ spread: CGFloat) {
+        let k = R.r / 25, t: CGFloat = sd < 0 ? -1 : 1, th = 58 * t * .pi / 180
+        var sil: [[CGFloat]] = [[0, 2, 0, 19, 21], [1, -2, 15 * t, -2 + cos(th) * 21, 15 * t + sin(th) * 21, 12.5]]
+        for j in 0..<4 {
+            let a = StageBendy.OH_A[j] * t * spread * .pi / 180, y0 = StageBendy.OH_Y[j] * t, L = StageBendy.OH_L[j]
+            sil.append([1, 13, y0, 13 + cos(a) * L, y0 + sin(a) * L, 11.5])
+        }
+        c.saveGState(); defer { c.restoreGState() }
+        c.translateBy(x: x, y: y); c.rotate(by: ang); c.scaleBy(x: k, y: k)
+        handSpec(c, sil, [], [], -1.4, 1.6 * t)
+    }
+    /// hands.ts handCanvas: the outline once in the skin's shade, then in the skin moved by (sx, sy); the parts lying on
+    /// the hand the same way; then the creases in the shade. A shape: [0, cx, cy, rx, ry] an ellipse, [1, x0, y0, x1, y1, w]
+    /// a stroke with round ends, [2, x, y, w, h, r] a rounded box. Hand units, in the frame the caller set.
+    private func handSpec(_ c: CGContext, _ sil: [[CGFloat]], _ inner: [[CGFloat]], _ lines: [[CGFloat]], _ sx: CGFloat, _ sy: CGFloat) {
+        c.setLineCap(.round)
+        for ps in [sil, inner] where !ps.isEmpty {
+            for pass in 0..<2 {
+                let col = pass == 0 ? R.skinD : R.skin, dx: CGFloat = pass == 0 ? 0 : sx, dy: CGFloat = pass == 0 ? 0 : sy
+                c.setFillColor(col); c.setStrokeColor(col)
+                for q in ps {
+                    if q[0] == 0 { c.fillEllipse(in: CGRect(x: q[1] - q[3] + dx, y: q[2] - q[4] + dy, width: 2 * q[3], height: 2 * q[4])) }
+                    else if q[0] == 1 { c.setLineWidth(q[5]); c.beginPath(); c.move(to: CGPoint(x: q[1] + dx, y: q[2] + dy)); c.addLine(to: CGPoint(x: q[3] + dx, y: q[4] + dy)); c.strokePath() }
+                    else { c.addPath(CGPath(roundedRect: CGRect(x: q[1] + dx, y: q[2] + dy, width: q[3], height: q[4]), cornerWidth: q[5], cornerHeight: q[5], transform: nil)); c.fillPath() }
+                }
+            }
+        }
+        c.setStrokeColor(R.skinD); c.setLineWidth(2.6)
+        for l in lines { c.beginPath(); c.move(to: CGPoint(x: l[0] + sx, y: l[1] + sy)); c.addLine(to: CGPoint(x: l[2] + sx, y: l[3] + sy)); c.strokePath() }
+        c.setFillColor(R.skin)
+    }
     private func hand(_ c: CGContext, _ A: Arm, _ i: Int) {
         let x = A.H.x, y = A.H.y, sh = shape[i]
         c.saveGState(); c.setAlpha(alpha)
         c.setFillColor(R.skin); c.setStrokeColor(R.skin)
         defer { c.restoreGState() }
         if let s = sh, s != "open", s != "fist", s != "wave" { drawnHand(c, x, y, A.ang, A.sd, s); return }
-        if sh == "open" || sh == "wave" || (sh == nil && open[i]) {
-            c.setLineCap(.round); c.setLineWidth(17.5 * 0.74)
-            let b0 = CGPoint(x: x - cos(A.ang) * 6, y: y - sin(A.ang) * 6)
-            for j in 0..<4 {
-                let aa = A.ang + StageBendy.FAN[j] * .pi / 180 * -A.sd, Lf = StageBendy.FAN_L[j] * 0.74
-                c.beginPath(); c.move(to: b0); c.addLine(to: CGPoint(x: b0.x + cos(aa) * Lf, y: b0.y + sin(aa) * Lf)); c.strokePath()
-            }
-            c.fillEllipse(in: CGRect(x: b0.x - R.r * 0.78, y: b0.y - R.r * 0.78, width: R.r * 1.56, height: R.r * 1.56))
-        } else if R.cel != nil { animeHand(c, x, y, A.ang, A.sd) }
+        if sh == "open" || sh == "wave" || (sh == nil && open[i]) { openHand(c, x, y, A.ang, A.sd, sh == "wave" ? 1.15 : 1) }
+        else if R.cel != nil { animeHand(c, x, y, A.ang, A.sd) }
         else { c.fillEllipse(in: CGRect(x: x - R.r, y: y - R.r, width: 2 * R.r, height: 2 * R.r)) }
     }
     /// figure.ts `animeHand` (bendy.ts animeHand): the palm along the forearm with the fingers together (two creases part
@@ -920,7 +946,7 @@ final class StageBendy {
         c.setFillColor(R.skinD); c.fillPath()
         c.restoreGState()
         c.setStrokeColor(R.skinD); c.setLineWidth(2.6); c.setLineCap(.round)
-        for (yy, x0) in [(t * 1.5, CGFloat(15)), (t * 9.5, CGFloat(16))] { c.beginPath(); c.move(to: P(x0, yy)); c.addLine(to: P(22, yy)); c.strokePath() }
+        for (yy, x0) in [(-t * 6.5, CGFloat(14)), (t * 1, CGFloat(15)), (t * 8.5, CGFloat(16))] { c.beginPath(); c.move(to: P(x0, yy)); c.addLine(to: P(22, yy)); c.strokePath() }
         c.beginPath(); c.move(to: P(-9, -t * 13)); c.addQuadCurve(to: P(9, -t * 24), control: P(-2, -t * 26)); c.addQuadCurve(to: P(12, -t * 17), control: P(15, -t * 22.5))
         c.addQuadCurve(to: P(1, -t * 9), control: P(6, -t * 13)); c.closePath(); c.setFillColor(R.skin); c.fillPath()
         c.beginPath(); c.move(to: P(-1, -t * 11)); c.addQuadCurve(to: P(10, -t * 16.5), control: P(5, -t * 15.5)); c.strokePath()
@@ -944,16 +970,17 @@ final class StageBendy {
             c.translateBy(x: x, y: y - 6 * k); c.rotate(by: -sd * 10 * .pi / 180); c.scaleBy(x: k, y: k)
             c.addPath(CGPath(roundedRect: CGRect(x: -31, y: -10, width: 62, height: 20), cornerWidth: 10, cornerHeight: 10, transform: nil)); c.fillPath()
         case "thumb":
-            let i = -sd
-            cap(c, CGPoint(x: x + i * 11 * k, y: y - 8 * k), CGPoint(x: x + i * 8 * k, y: y - 45 * k), 17, k)
+            // hands.ts thumbSpec: upright, three creases for the four curled fingers.
+            let i: CGFloat = sd < 0 ? 1 : -1
             c.translateBy(x: x, y: y); c.scaleBy(x: k, y: k)
-            c.addPath(CGPath(roundedRect: CGRect(x: -23, y: -17, width: 46, height: 40), cornerWidth: 16, cornerHeight: 16, transform: nil)); c.fillPath()
-            c.setStrokeColor(R.skinD); c.setLineWidth(3.2); c.setLineCap(.round)
-            for yy: CGFloat in [2, 12] { c.beginPath(); c.move(to: CGPoint(x: -i * 20, y: yy)); c.addLine(to: CGPoint(x: i * 4, y: yy)); c.strokePath() }
+            handSpec(c, [[2, -23, -17, 46, 40, 16], [1, i * 11, -8, i * 8, -45, 17]], [],
+                     [[-i * 20, -4, i * 4, -4], [-i * 20, 5, i * 4, 5], [-i * 20, 14, i * 4, 14]], -1.5, -1.7)
         case "point":
-            let nx = -uy * sd, ny = ux * sd, top: CGFloat = ny < 0 ? 1 : -1, b0 = CGPoint(x: x + nx * top * 9 * k, y: y + ny * top * 9 * k)
-            c.fillEllipse(in: CGRect(x: x - R.r, y: y - R.r, width: 2 * R.r, height: 2 * R.r))
-            cap(c, b0, CGPoint(x: b0.x + ux * 41 * k, y: b0.y + uy * 41 * k), 16.7, k)
+            // hands.ts pointSpec: a fist, the index out on the side that is up, the thumb tucked across.
+            let top: CGFloat = ux * sd < 0 ? 1 : -1, t: CGFloat = sd * top < 0 ? -1 : 1
+            c.translateBy(x: x, y: y); c.rotate(by: ang); c.scaleBy(x: k, y: k)
+            handSpec(c, [[0, 3, 0, 20, 21], [1, 6, 10 * t, 44, 10 * t, 14.5]], [[1, -6, 15 * t, 11, 2 * t, 11.5]],
+                     [[13, 2.5 * t, 21, 2.5 * t], [14, -5 * t, 22, -5 * t], [13, -12.5 * t, 20, -12.5 * t]], -1.4, 1.6 * t)
         case "raise":
             let tx = -sd * 0.94, ty: CGFloat = -0.34
             cap(c, CGPoint(x: x - ux * 6 * k, y: y - uy * 6 * k), CGPoint(x: x + ux * 20 * k, y: y + uy * 20 * k), 31, k)

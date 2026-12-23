@@ -905,22 +905,56 @@ final class StageBendy {
         stroke.setColor(R.sleeve); stroke.setAlpha(Math.round(Color.alpha(R.sleeve) / 255f * a255)); stroke.setStrokeWidth(R.w * (31f / 38f));
         c.drawPath(path, stroke);
     }
-    private static final float[] FAN = {-62, -24, 10, 44}, FAN_L = {30, 40, 40, 32};
+    /** bendy.ts openHand: the open hand's fingers (index to little: where they start across the palm, their angle, length). */
+    private static final float[] OH_Y = {11, 3.6f, -3.8f, -11}, OH_A = {15, 5, -6, -18}, OH_L = {26, 30, 28, 21};
     private void hand(Canvas c, Arm A, int i) {
         float x = A.H[0], y = A.H[1];
         String sh = shape[i];
         fill.setColor(R.skin); fill.setAlpha(Math.round(Color.alpha(R.skin) / 255f * a255));
         if (sh != null && !sh.equals("open") && !sh.equals("fist") && !sh.equals("wave")) { drawnHand(c, x, y, A.ang, A.sd, sh); return; }
-        if ("open".equals(sh) || "wave".equals(sh) || (sh == null && open[i])) {
-            stroke.setStrokeCap(Paint.Cap.ROUND); stroke.setColor(R.skin); stroke.setAlpha(fill.getAlpha()); stroke.setStrokeWidth(17.5f * 0.74f);
-            float bx0 = x - (float) Math.cos(A.ang) * 6, by0 = y - (float) Math.sin(A.ang) * 6;
-            for (int j = 0; j < 4; j++) {
-                double aa = A.ang + FAN[j] * Math.PI / 180 * -A.sd; float Lf = FAN_L[j] * 0.74f;
-                c.drawLine(bx0, by0, bx0 + (float) Math.cos(aa) * Lf, by0 + (float) Math.sin(aa) * Lf, stroke);
-            }
-            c.drawCircle(bx0, by0, R.r * 0.78f, fill);
-        } else if (R.anime) animeHand(c, x, y, A.ang, A.sd);
+        if ("open".equals(sh) || "wave".equals(sh) || (sh == null && open[i])) openHand(c, x, y, A.ang, A.sd, "wave".equals(sh) ? 1.15f : 1f);
+        else if (R.anime) animeHand(c, x, y, A.ang, A.sd);
         else c.drawCircle(x, y, R.r, fill);
+    }
+    /** hands.ts openHandSpec: a palm, four fingers fanned a little and the thumb lower on the side towards the body. */
+    private void openHand(Canvas c, float x, float y, float ang, float sd, float spread) {
+        float k = R.r / 25, t = sd < 0 ? -1 : 1;
+        double th = Math.toRadians(58 * t);
+        float[][] sil = new float[6][];
+        sil[0] = new float[] {0, 2, 0, 19, 21};
+        sil[1] = new float[] {1, -2, 15 * t, -2 + (float) Math.cos(th) * 21, 15 * t + (float) Math.sin(th) * 21, 12.5f};
+        for (int j = 0; j < 4; j++) {
+            double a = Math.toRadians(OH_A[j] * t * spread); float y0 = OH_Y[j] * t;
+            sil[2 + j] = new float[] {1, 13, y0, 13 + (float) Math.cos(a) * OH_L[j], y0 + (float) Math.sin(a) * OH_L[j], 11.5f};
+        }
+        c.save(); c.translate(x, y); c.rotate((float) Math.toDegrees(ang)); c.scale(k, k);
+        handSpec(c, sil, null, null, -1.4f, 1.6f * t);
+        c.restore();
+    }
+    /** hands.ts handCanvas: the outline once in the skin's shade, then in the skin moved by (sx, sy); the parts lying on
+     *  the hand the same way; then the creases in the shade. A shape: {0, cx, cy, rx, ry} an ellipse, {1, x0, y0, x1, y1,
+     *  w} a stroke with round ends, {2, x, y, w, h, r} a rounded box. Hand units, in the frame the caller set. */
+    private void handSpec(Canvas c, float[][] sil, float[][] inner, float[][] lines, float sx, float sy) {
+        int skin = fill.getColor(), skinA = fill.getAlpha(), sa = Math.round(Color.alpha(R.skinD) / 255f * a255);
+        stroke.setStrokeCap(Paint.Cap.ROUND);
+        for (float[][] ps : new float[][][] {sil, inner}) {
+            if (ps == null) continue;
+            for (int pass = 0; pass < 2; pass++) {
+                int col = pass == 0 ? R.skinD : skin, al = pass == 0 ? sa : skinA;
+                float dx = pass == 0 ? 0 : sx, dy = pass == 0 ? 0 : sy;
+                fill.setColor(col); fill.setAlpha(al); stroke.setColor(col); stroke.setAlpha(al);
+                for (float[] q : ps) {
+                    if (q[0] == 0) { arcF.set(q[1] - q[3] + dx, q[2] - q[4] + dy, q[1] + q[3] + dx, q[2] + q[4] + dy); c.drawOval(arcF, fill); }
+                    else if (q[0] == 1) { stroke.setStrokeWidth(q[5]); c.drawLine(q[1] + dx, q[2] + dy, q[3] + dx, q[4] + dy, stroke); }
+                    else { rf.set(q[1] + dx, q[2] + dy, q[1] + q[3] + dx, q[2] + q[4] + dy); c.drawRoundRect(rf, q[5], q[5], fill); }
+                }
+            }
+        }
+        fill.setColor(skin); fill.setAlpha(skinA);
+        if (lines != null) {
+            stroke.setColor(R.skinD); stroke.setAlpha(sa); stroke.setStrokeWidth(2.6f);
+            for (float[] l : lines) c.drawLine(l[0] + sx, l[1] + sy, l[2] + sx, l[3] + sy, stroke);
+        }
     }
     private final Path clipP = new Path(), palmP = new Path();
     private final RectF arcF = new RectF();
@@ -947,7 +981,7 @@ final class StageBendy {
         fill.setColor(R.skinD); fill.setAlpha(sa); c.drawPath(path, fill); fill.setColor(skin); fill.setAlpha(skinA);
         c.restore();
         stroke.setColor(R.skinD); stroke.setAlpha(sa); stroke.setStrokeWidth(2.6f); stroke.setStrokeCap(Paint.Cap.ROUND);
-        c.drawLine(15, t * 1.5f, 22, t * 1.5f, stroke); c.drawLine(16, t * 9.5f, 22, t * 9.5f, stroke);
+        c.drawLine(14, -t * 6.5f, 22, -t * 6.5f, stroke); c.drawLine(15, t * 1f, 22, t * 1f, stroke); c.drawLine(16, t * 8.5f, 22, t * 8.5f, stroke);
         path.reset(); path.moveTo(-9, -t * 13); path.quadTo(-2, -t * 26, 9, -t * 24); path.quadTo(15, -t * 22.5f, 12, -t * 17);
         path.quadTo(6, -t * 13, 1, -t * 9); path.close(); c.drawPath(path, fill);
         path.reset(); path.moveTo(-1, -t * 11); path.quadTo(5, -t * 15.5f, 10, -t * 16.5f); c.drawPath(path, stroke);
@@ -971,17 +1005,19 @@ final class StageBendy {
                 c.translate(x, y - 6 * k); c.rotate(-sd * 10); c.scale(k, k); rf.set(-31, -10, 31, 10); c.drawRoundRect(rf, 10, 10, fill);
                 break;
             case "thumb": {
-                float i = -sd;
-                cap(c, x + i * 11 * k, y - 8 * k, x + i * 8 * k, y - 45 * k, 17, k);
-                c.translate(x, y); c.scale(k, k); rf.set(-23, -17, 23, 23); c.drawRoundRect(rf, 16, 16, fill);
-                stroke.setColor(R.skinD); stroke.setAlpha(Math.round(Color.alpha(R.skinD) / 255f * a255)); stroke.setStrokeWidth(3.2f); stroke.setStrokeCap(Paint.Cap.ROUND);
-                c.drawLine(-i * 20, 2, i * 4, 2, stroke); c.drawLine(-i * 20, 12, i * 4, 12, stroke);
+                // hands.ts thumbSpec: upright, three creases for the four curled fingers.
+                float i = sd < 0 ? 1 : -1;
+                c.translate(x, y); c.scale(k, k);
+                handSpec(c, new float[][] {{2, -23, -17, 46, 40, 16}, {1, i * 11, -8, i * 8, -45, 17}}, null,
+                    new float[][] {{-i * 20, -4, i * 4, -4}, {-i * 20, 5, i * 4, 5}, {-i * 20, 14, i * 4, 14}}, -1.5f, -1.7f);
                 break;
             }
             case "point": {
-                float nx = -uy * sd, ny = ux * sd, top = ny < 0 ? 1 : -1, bx0 = x + nx * top * 9 * k, by0 = y + ny * top * 9 * k;
-                c.drawCircle(x, y, R.r, fill);
-                cap(c, bx0, by0, bx0 + ux * 41 * k, by0 + uy * 41 * k, 16.7f, k);
+                // hands.ts pointSpec: a fist, the index out on the side that is up, the thumb tucked across.
+                float top = ux * sd < 0 ? 1 : -1, t = sd * top < 0 ? -1 : 1;
+                c.translate(x, y); c.rotate((float) Math.toDegrees(ang)); c.scale(k, k);
+                handSpec(c, new float[][] {{0, 3, 0, 20, 21}, {1, 6, 10 * t, 44, 10 * t, 14.5f}}, new float[][] {{1, -6, 15 * t, 11, 2 * t, 11.5f}},
+                    new float[][] {{13, 2.5f * t, 21, 2.5f * t}, {14, -5 * t, 22, -5 * t}, {13, -12.5f * t, 20, -12.5f * t}}, -1.4f, 1.6f * t);
                 break;
             }
             case "raise": {
