@@ -191,9 +191,9 @@ def check(model: Model, pcm16: bytes, words: list[str], level: str = 'standard',
     came early, as before a long vowel, is still open: owner 22 Dec, one-second parts)."""
     a = np.frombuffer(pcm16, dtype='<i2').astype(np.float32) / 32768.0
     lp = model.logp(a)
-    heard, upto, held = greedy(lp), None, None
+    gw = greedy_words(lp)
+    heard, upto, held = ' '.join(w[0] for w in gw), None, None
     if hold:
-        gw = greedy_words(lp)
         if gw and gw[-1][3] is None:
             held = gw[-1][0]
             gw = gw[:-1]
@@ -205,12 +205,16 @@ def check(model: Model, pcm16: bytes, words: list[str], level: str = 'standard',
     # the audio is lined up with the words actually recited (said, or said differently), in order
     run = sorted(said + [keep[i] for i in r['wrong'] + r['unclear']])
     res = dict(zip(run, harakat_scores(lp, [words[i] for i in run]))) if run else {}
+    # words heard that are not in the text (said in addition), each before word i: the model's own reading of it and when
+    extra = [{'i': keep[at], 'heard': gw[k][0], 'at': [round(gw[k][1] * 0.02, 2), round((gw[k][2] + 1) * 0.02, 2)]}
+             for at, k in r['extra'] if at < len(keep) and k < len(gw)]
     return {
         'heard': heard,
         'said': said, 'skipped': [keep[i] for i in r['skipped']], 'wrong': [keep[i] for i in r['wrong']], 'unclear': [keep[i] for i in r['unclear']],
         'flags': [i for i in said if res[i]['flag']],
         'scores': {str(i): round(res[i]['score'], 2) for i in said if res[i]['score'] is not None},
         'at': {str(i): res[i]['at'] for i in run if res[i]['at']},
+        'extra': extra,
         'kinds': word_kinds(lp, words, said, res, K.level(level)),
         'seconds': round(len(a) / 16000, 2),
         'upto': upto,

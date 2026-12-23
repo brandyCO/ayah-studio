@@ -52,7 +52,9 @@ const TAG: Partial<Record<Mistake['type'], Parameters<typeof rct>[0]>> = {
   skip: 'rc.tSkip', extra: 'rc.tExtra', wrong: 'rc.tWrong', haraka: 'rc.tHaraka', madd: 'rc.tMadd', 'madd+': 'rc.tMaddPlus', shadda: 'rc.tShadda', 'shadda+': 'rc.tShaddaPlus',
   letter: 'rc.tLetter', tajweed: 'rc.tTajweed',
 };
-const MARK_TYPES = new Set(['skip', 'wrong', 'letter', 'haraka', 'tajweed']);
+const MARK_TYPES = new Set(['skip', 'wrong', 'letter', 'haraka', 'tajweed', 'extra']);
+/** an added word is kept apart from a mistake on the word it was said before */
+const EXTRA_KEY = 100_000;
 
 /** The n-th letter of a word (letters only, tatweel left out), its marks with it: [before, letter, after]. */
 function letterParts(text: string, n: number): [string, string, string] | null {
@@ -150,6 +152,8 @@ export async function startRecite(host: ReciteHost): Promise<void> {
     if (!w && m.type === 'extra') w = session.words.find((w) => w.s === m.s && w.a === m.a && w.end) ?? null; // after the ayah's last word
     return w ? keysOf(w) : [];
   };
+  /** the glyphs a mistake coloured (an added word coloured none: its neighbour's own marks stay) */
+  const pageKeys = (m: Mistake) => (m.type === 'extra' ? [] : keysFor(m));
   // The phone's recogniser only follows the place and lights the words (owner 17 Dec: it mishears, so it never decides a
   // mistake); its own verdicts are dropped. The cloud decides every mistake (below).
   function release() { session.take(); }
@@ -483,14 +487,14 @@ export async function startRecite(host: ReciteHost): Promise<void> {
         if (k !== undefined && x[1] > x[0]) spanOf.set(k, [start + x[0] * 1000, start + x[1] * 1000]);
       }
       const mine = marks.get(key) ?? marks.set(key, new Map()).get(key)!;
-      for (const i of r.checked) { const old = mine.get(frm + i); if (old) { unmark(old); mine.delete(frm + i); } }
+      for (const i of r.checked) for (const k of [frm + i, EXTRA_KEY + frm + i]) { const old = mine.get(k); if (old) { unmark(old); mine.delete(k); } }
       for (const c of r.mistakes ?? []) {
         if (!MARK_TYPES.has(c.type)) continue;
-        const w = session.words[idx[frm + c.i]];
-        if (!w || mine.has(frm + c.i) || jumped.has(wk(w))) continue; // passed over: the phone's card has it
+        const w = session.words[idx[frm + c.i]], key = (c.type === 'extra' ? EXTRA_KEY : 0) + frm + c.i;
+        if (!w || mine.has(key) || jumped.has(wk(w))) continue; // passed over: the phone's card has it
         const m: Mistake = { s, a, w: w.i + 1, type: c.type as Mistake['type'], expect: w.text, heard: c.heard ?? null, conf: c.conf ?? 1, src: 'cloud', at: null,
           letter: c.letter, rule: c.rule, long: c.got !== undefined && c.exp !== undefined ? c.got > c.exp : undefined };
-        mine.set(frm + c.i, m);
+        mine.set(key, m);
         addMark(m);
       }
       const top = Math.max(-1, ...r.checked) + frm + 1;
@@ -518,13 +522,14 @@ export async function startRecite(host: ReciteHost): Promise<void> {
     // owner 22 Dec: red at the exact spot: a word missed or said wrongly whole; a letter, a haraka or a tajweed slip only
     // its letter's slice of the word (the mushaf draws each word as one shape)
     const band = m.type !== 'skip' && m.type !== 'wrong' && ks.length === 1 && m.letter !== undefined ? letterBand(m.expect, m.letter) : null;
-    for (const k of ks) { if (band) orange.set(k, band); else red.set(k, m); unseen.add(k); }
+    // a word said that is not in the text has no word of its own on the page: it is in the count and the list only
+    if (m.type !== 'extra') for (const k of ks) { if (band) orange.set(k, band); else red.set(k, m); unseen.add(k); }
     session.judged.push(m);
     cards.push({ kind: 'mistake', ms: [m], hist: noteMistakes([m])[0], more: false });
     mark('ev:recite-flag');
   }
   function unmark(m: Mistake) {
-    for (const k of keysFor(m)) { if (red.get(k) === m) red.delete(k); orange.delete(k); unseen.delete(k); }
+    for (const k of pageKeys(m)) { if (red.get(k) === m) red.delete(k); orange.delete(k); unseen.delete(k); }
     const j = session.judged.indexOf(m); if (j >= 0) session.judged.splice(j, 1);
     const c = cards.findIndex((x) => x.ms.includes(m)); if (c >= 0) cards.splice(c, 1);
     if (shownCard?.ms.includes(m)) { shownCard = null; paintCard(); }
@@ -561,7 +566,8 @@ export async function startRecite(host: ReciteHost): Promise<void> {
       const on = {
         heard, ahead,
         hints: () => [],
-        part: (p: { t0: number; t1: number; at: Record<string, [number, number]>; pause: boolean; u0: number }) => { partAt = { ...p, base: aheadBase, of: session }; },
+        base: () => aheadBase,
+        part: (p: { t0: number; t1: number; at: Record<string, [number, number]>; pause: boolean; u0: number; base?: number }) => { partAt = { ...p, base: p.base ?? aheadBase, of: session }; },
         noShare: toCloud,
         ended: (why: string) => {
           follower = null; listening = false;
@@ -708,7 +714,7 @@ export async function startRecite(host: ReciteHost): Promise<void> {
     shownStep++;
     paintCard();
   }
-  function seen(c: Card) { for (const m of c.ms) for (const k of keysFor(m)) unseen.delete(k); }
+  function seen(c: Card) { for (const m of c.ms) for (const k of pageKeys(m)) unseen.delete(k); }
   function paintCard() {
     if (!card) return;
     const c = shownCard;
@@ -747,7 +753,7 @@ export async function startRecite(host: ReciteHost): Promise<void> {
         if (v === 'not') {
           for (const x of c.ms) {
             for (const n of x.span ?? [x.w]) session.forgive({ ...x, w: n });
-            for (const g of keysFor(x)) { red.delete(g); orange.delete(g); unseen.delete(g); }
+            for (const g of pageKeys(x)) { red.delete(g); orange.delete(g); unseen.delete(g); }
           }
           paintBar(); push();
         }

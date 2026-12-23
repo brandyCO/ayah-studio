@@ -99,12 +99,14 @@ export interface FollowHandlers {
   hints?(): string[];
   /** The text from where the reciter is now (words as written): the harakat server matches parts to it. */
   ahead?(): string[];
+  /** Where the last ahead() began in the text (Recite's word index): the live connection says which words it read with. */
+  base?(): number;
   /** Server only, just before heard(…, true) for the same part: what the server found (indices into the
    * ahead() sent with it; `flags` = said with another haraka) and the part's audio. */
   checked?(r: PartResult, pcm: Int16Array): void;
   /** Recite's cloud follow, just before heard(…, true): when the part was said (performance.now()) and where each word
    *  of the ahead() sent with it lies in it (s). */
-  part?(p: { t0: number; t1: number; at: Record<string, [number, number]>; pause: boolean; u0: number }): void;
+  part?(p: { t0: number; t1: number; at: Record<string, [number, number]>; pause: boolean; u0: number; base?: number }): void;
   /** The phone's recogniser cannot share the microphone with the app's own recording (Android 12 or older, or a
    *  recogniser that ignores it): no audio for the cloud check. Recite then follows through the cloud instead. */
   noShare?(): void;
@@ -157,12 +159,17 @@ export async function cloudReady(): Promise<boolean> { return !!HARAKAT && (nati
 /** Wakes the server (Cloud Run scales to zero) when Recite opens, so the first ayah's check does not wait for it. */
 export function warmCloud() { void cloudHealth(); }
 let healthy: Promise<boolean> | null = null;
+/** The server takes the live connection (/live): a server from before it is asked the old way, part by part. */
+let liveCap = false;
+/** An ayah's check over the live connection while it is open (null: ask with a POST). */
+let viaLive: ((pcm: Int16Array, q: Record<string, unknown>) => Promise<Record<string, unknown> | null>) | null = null;
 /** The server answers (a cold start takes ~8 s): asked once a minute at most, a failed answer asked again next time. */
 export function cloudHealth(): Promise<boolean> {
   if (!HARAKAT) return Promise.resolve(false);
   if (healthy && Date.now() - warmAt < 60_000) return healthy;
   warmAt = Date.now();
-  const h = fetch(`${HARAKAT}/health`, { cache: 'no-store', signal: AbortSignal.timeout?.(20_000) }).then((r) => r.ok).catch(() => false);
+  const h = fetch(`${HARAKAT}/health`, { cache: 'no-store', signal: AbortSignal.timeout?.(20_000) })
+    .then(async (r) => { if (r.ok) liveCap = !!(await r.json().catch(() => ({})) as { live?: boolean }).live; return r.ok; }).catch(() => false);
   healthy = h;
   void h.then((ok) => { if (!ok && healthy === h) { healthy = null; warmAt = 0; } });
   return h;
@@ -190,6 +197,14 @@ export async function cloudCheck(fromPerf: number, toPerf: number, words: string
     } else {
       const pcm = ringSlice(fromPerf, Math.min(toPerf, fromPerf + 30_000));
       if (!pcm || pcm.length < RATE * 0.6) return null;
+      // over the live connection while it is open (the server brings the level up itself)
+      const v = viaLive && await viaLive(pcm, { words: words.slice(0, 120), level, ...part });
+      if (v) {
+        if (v.error) { cloudState = 'error'; return null; }
+        const r = v as Partial<CloudResult>;
+        cloudState = 'ok';
+        return { said: r.said ?? [], skipped: r.skipped ?? [], kinds: r.kinds ?? {}, at: r.at ?? {}, ms: r.ms ?? 0, seconds: r.seconds ?? 0, mistakes: r.mistakes, checked: r.checked };
+      }
       audio = b64(louder(pcm));
     }
     warmAt = Date.now();
@@ -296,14 +311,23 @@ export async function startCloudFollow(on: FollowHandlers): Promise<Follower | n
   let alive = true, lastHeard = Date.now();
   const u = (use ??= { engine: '', way: '', ms: 0, parts: 0, runs: 0, ended: '', code: 0 });
   u.runs++; u.engine = 'cloud';
+  // the live connection (below): declared first, as finish() and the quiet check use them
+  let live: WebSocket | null = null, liveOk = false, liveFails = 0, seq = 0, sentEnd = -1, ids = 0;
+  const sent: { seq: number; t0: number; t1: number; pause: boolean; at: number }[] = [];
+  const asks = new Map<number, (r: Record<string, unknown> | null) => void>();
+
   let stopRec = () => {};
   const finish = (why: Why) => {
     if (!alive) return;
     alive = false; clearInterval(quiet); clearTimeout(retry); clearTimeout(rest); stopRec(); ring = null; cutNow = null; queued = () => 0; phase = 'off'; oldestAt = 0;
+    closeLive();
     on.ended(why);
   };
   // quiet = nothing new said (voice in the recording) for a while, not answers late on a slow network
-  const quiet = window.setInterval(() => { if (Date.now() - lastHeard > QUIET_MS) finish('quiet'); }, 2000);
+  const quiet = window.setInterval(() => {
+    if (Date.now() - lastHeard > QUIET_MS) finish('quiet');
+    else if (live && sent.length && performance.now() - sent[0].at > 20_000) live.close(); // stuck: the old way takes over
+  }, 2000);
   let stream: MediaStream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
@@ -324,7 +348,115 @@ export async function startCloudFollow(on: FollowHandlers): Promise<Follower | n
   // where the next part's audio starts when the server held back a word cut at the last part's end (it reads it whole
   // with the next part); null = at the next part's own start
   let held: number | null = null;
+  // —— the live connection (owner 23 Dec, "near instant"): each part goes once, as soon as it is cut, and the server reads
+  // all that came in each time it is free; the old way (a POST per part, a held word sent again) when it cannot open ——
+  const enc = new TextEncoder();
+  const frameOf = (head: Record<string, unknown>, pcm: Int16Array) => {
+    const h = enc.encode(JSON.stringify(head)), b = new Uint8Array(4 + h.length + pcm.byteLength);
+    new DataView(b.buffer).setUint32(0, h.length, true);
+    b.set(h, 4); b.set(new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength), 4 + h.length);
+    return b;
+  };
+  function closeLive() {
+    viaLive = null;
+    const w = live; live = null; liveOk = false;
+    for (const f of asks.values()) f(null);
+    asks.clear();
+    try { w?.close(); } catch { /* gone */ }
+  }
+  const pumpLive = () => {
+    const w = live;
+    if (!w || !liveOk || busy) return;
+    while (parts.length) {
+      const p = parts.shift()!;
+      // the audio follows on from the last part sent (a gap under 0.4 s goes with it: the server holds the word being said);
+      // the first part after the old way starts at its held word, which the server never got whole
+      const from = sentEnd >= 0 ? (p.t0 - sentEnd < 400 ? sentEnd : p.t0)
+        : held !== null && held < p.t0 && p.t1 - held <= HOLD_MAX ? held : p.t0;
+      const pcm = ringSlice(from, p.t1);
+      held = null;
+      if (!pcm) continue; // the recording no longer holds it
+      const head = { t: 'a', seq, t0: from, t1: p.t1, pause: p.pause, new: from !== sentEnd, words: (on.ahead?.() ?? []).slice(0, 80), base: on.base?.() ?? 0 };
+      try { w.send(frameOf(head, pcm)); } catch { parts.unshift(p); return; }
+      sent.push({ seq: seq++, t0: p.t0, t1: p.t1, pause: p.pause, at: performance.now() });
+      sentEnd = p.t1;
+    }
+  };
+  const openLive = () => {
+    if (!alive || live || !liveCap || typeof WebSocket === 'undefined') return;
+    let w: WebSocket;
+    try { w = new WebSocket(`${HARAKAT.replace(/^http/, 'ws')}/live`); } catch { return; }
+    w.binaryType = 'arraybuffer';
+    live = w;
+    const slow = window.setTimeout(() => { if (!liveOk) w.close(); }, 8000);
+    w.onopen = () => w.send(JSON.stringify({ t: 'hello', token }));
+    w.onmessage = (ev) => {
+      if (typeof ev.data !== 'string' || live !== w) return;
+      let r: Record<string, any>;
+      try { r = JSON.parse(ev.data); } catch { return; }
+      if (r.t === 'ready') {
+        clearTimeout(slow); liveOk = true; liveFails = 0; sentEnd = -1;
+        viaLive = (pcm, q) => new Promise((ok) => {
+          const id = ids++, t = window.setTimeout(() => { asks.delete(id); ok(null); }, 40_000);
+          asks.set(id, (x) => { clearTimeout(t); ok(x); });
+          try { w.send(frameOf({ t: 'c', id, ...q }, pcm)); } catch { asks.delete(id); clearTimeout(t); ok(null); }
+        });
+        pumpLive();
+      } else if (r.t === 'p') {
+        while (sent.length && sent[0].seq <= r.seq) sent.shift();
+        oldestAt = sent[0]?.t1 ?? parts[0]?.t1 ?? 0;
+        backoff = 0; cloudState = 'ok';
+        // where the server's held word begins, should the old way take over
+        held = typeof r.upto === 'number' ? Math.min(r.t1, r.t0 + r.upto * 1000) : null;
+        took(r, r.t0, { t0: r.p0, t1: r.t1, pause: !!r.pause }, r.base);
+      } else if (r.t === 'c') {
+        const f = asks.get(r.id); asks.delete(r.id); f?.(r);
+      } else if (r.t === 'limit') { cloudState = 'limit'; finish('limit'); }
+      else if (r.t === 'auth') w.close();
+    };
+    w.onclose = () => {
+      clearTimeout(slow);
+      if (live !== w) return;
+      closeLive();
+      // what it had not answered goes the old way, from the held word on
+      parts.unshift(...sent.splice(0).map(({ t0, t1, pause }) => ({ t0, t1, pause })));
+      sentEnd = -1;
+      if (alive) { liveFails++; window.setTimeout(openLive, Math.min(60_000, 2000 * 2 ** liveFails)); void send(); }
+    };
+  };
+  /** One answer (a part read, the old way or live): the utterance grows, the words light. */
+  const took = (r: { heard?: string; at?: Record<string, [number, number]>; open?: string | null }, t0: number, p: { t0: number; t1: number; pause: boolean }, base?: number) => {
+    const text = (r.heard ?? '').trim();
+    if (!alive) return;
+    // the parts of one breath are one utterance, as the phone's recogniser gives them (growing, final once the voice
+    // rested ~0.7 s): a part of one or two words alone often could not be placed (owner 22 Dec: the highlight
+    // stopped, then the words after read as passed over)
+    clearTimeout(rest);
+    if (utter && p.t0 - lastT1 >= 400) { on.heard(utter, true); utter = ''; }
+    lastT1 = p.t1;
+    // the word still being said (held back) is shown at once as a guess, as a recogniser's partial: it lights the
+    // word while it is said, and the next part reads it whole (owner 22 Dec: "not near instant")
+    const open = (r.open ?? '').trim();
+    if (text || open) {
+      if (text) u.parts++;
+      if (!utter) u0 = t0;
+      on.part?.({ t0, t1: p.t1, at: r.at ?? {}, pause: p.pause, u0, base });
+      if (text) utter = utter ? `${utter} ${text}` : text;
+      const fin = utter.split(' ').length >= 30;
+      on.heard(fin || !open ? utter : utter ? `${utter} ${open}` : open, fin);
+      if (fin) utter = '';
+    }
+    // the breath ended once nothing more comes: no part waiting and none being cut (the voice still going on would
+    // otherwise end the utterance between two parts and leave each part alone again)
+    const settle = () => {
+      if (!alive || !utter) return;
+      if (parts.length || sent.length || cutter.speaking) { rest = window.setTimeout(settle, 300); return; }
+      on.heard(utter, true); utter = '';
+    };
+    if (utter) rest = window.setTimeout(settle, 1500);
+  };
   const send = async () => {
+    if (liveOk) { pumpLive(); return; }
     if (busy || !parts.length || !alive || !up) return;
     // parts that waited behind a slow answer go together (one breath, ≤ HOLD_MAX), so on a slow network the
     // highlight never falls further behind
@@ -357,34 +489,7 @@ export async function startCloudFollow(on: FollowHandlers): Promise<Follower | n
       // a server from before held words (no `upto` at all): long parts cut at a quiet moment, as then
       if (!('upto' in r)) cutter.mode(150, false);
       held = typeof r.upto === 'number' ? Math.min(p.t1, t0 + r.upto * 1000) : null;
-      const text = (r.heard ?? '').trim();
-      if (!alive) return;
-      // the parts of one breath are one utterance, as the phone's recogniser gives them (growing, final once the voice
-      // rested ~0.7 s): a part of one or two words alone often could not be placed (owner 22 Dec: the highlight
-      // stopped, then the words after read as passed over)
-      clearTimeout(rest);
-      if (utter && p.t0 - lastT1 >= 400) { on.heard(utter, true); utter = ''; }
-      lastT1 = p.t1;
-      // the word still being said (held back) is shown at once as a guess, as a recogniser's partial: it lights the
-      // word while it is said, and the next part reads it whole (owner 22 Dec: "not near instant")
-      const open = (r.open ?? '').trim();
-      if (text || open) {
-        if (text) u.parts++;
-        if (!utter) u0 = t0;
-        on.part?.({ t0, t1: p.t1, at: r.at ?? {}, pause: p.pause, u0 });
-        if (text) utter = utter ? `${utter} ${text}` : text;
-        const fin = utter.split(' ').length >= 30;
-        on.heard(fin || !open ? utter : utter ? `${utter} ${open}` : open, fin);
-        if (fin) utter = '';
-      }
-      // the breath ended once nothing more comes: no part waiting and none being cut (the voice still going on would
-      // otherwise end the utterance between two parts and leave each part alone again)
-      const settle = () => {
-        if (!alive || !utter) return;
-        if (parts.length || cutter.speaking) { rest = window.setTimeout(settle, 300); return; }
-        on.heard(utter, true); utter = '';
-      };
-      if (utter) rest = window.setTimeout(settle, 1500);
+      took(r, t0, p);
     } catch {
       cloudState = navigator.onLine ? 'error' : 'offline';
       again = true;
@@ -403,18 +508,18 @@ export async function startCloudFollow(on: FollowHandlers): Promise<Follower | n
     const t0 = g.t0 + c.from * FRAME_MS, t1 = g.t0 + c.to * FRAME_MS;
     parts.push({ t0, t1, pause: c.pause }); lastHeard = Date.now();
     if (!oldestAt) oldestAt = t1;
-    if (!backoff) void send();
+    if (liveOk) pumpLive(); else if (!backoff) void send();
   };
   void (async () => {
     for (let wait = 1000; alive && !up; wait = Math.min(wait * 2, 8000)) {
-      if (await cloudHealth()) { up = true; phase = 'on'; void send(); return; }
+      if (await cloudHealth()) { up = true; phase = 'on'; openLive(); void send(); return; }
       cloudState = navigator.onLine ? 'error' : 'offline';
       await new Promise((ok) => setTimeout(ok, wait));
     }
   })();
 
   let acc = 0, accN = 0, pos = 0;
-  queued = () => parts.length;
+  queued = () => parts.length + sent.length;
   proc.onaudioprocess = (ev) => {
     if (!alive) return;
     const inp = ev.inputBuffer.getChannelData(0);

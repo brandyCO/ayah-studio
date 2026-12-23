@@ -84,4 +84,12 @@ def mistakes(ours: dict, mu: list | None, words: list[str], cut: bool, final: bo
         if taj:
             e = max(taj, key=lambda x: abs(x['exp'] - x['got']))
             out.append({'i': i, 'type': 'tajweed', 'letter': e['letter'], 'rule': e['rule'], 'exp': e['exp'], 'got': e['got'], 'conf': e['conf']})
+    # a word said in addition (before word i), between two words heard: Muaalem must also hear sounds inserted there
+    for x in ours.get('extra', []):
+        i = x['i']
+        if not (lo < i <= hi and i in jset and i - 1 in said | wrong):
+            continue
+        if mu is not None and not any(e['op'] == 'insert' and e['w'] in (i - 1, i) for e in mu):
+            continue
+        out.append({'i': i, 'type': 'extra', 'heard': x['heard'], 'at': x['at']})
     return {'mistakes': out, 'checked': sorted(jset)}
