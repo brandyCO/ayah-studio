@@ -92,7 +92,18 @@ export interface Want {
   /** A drawn pose of the character's own (a personality's move: feelings.ts SCRIPTS pose), `q` how far there and `sh`
    *  1 once the hand takes its shape; the stage turns it into `at`, `el`, `shape` and its face. */
   pose: [string, number, number] | null;
+  /** How far each hand is in front of the body (+, towards the viewer in the front view) or behind it (−), in arm
+   *  lengths, or null for the usual small step forward. A turned character carries it round, so side-on a hand reaching
+   *  ahead or raised in front shows past the chest instead of on the body's middle line. */
+  hz?: (number | null)[] | null;
+  /** A hand drawn over the head and let onto the face (at the chin, shielding the eyes, wiping the brow, peeking);
+   *  otherwise hands go round the face and under the head. */
+  front?: boolean[] | null;
 }
+/** How much further a raised hand reaches than the arm's resting length (the head is big against the arm): none below
+ *  0.4 arm lengths up, up to 45 % more at full height, so raised hands come up beside the head, above the eyes. A
+ *  child's raised hand reaches 40 % further at any height. */
+export const reachUp = (y: number, kid: boolean) => (y >= 0 ? 1 : kid ? 1.4 : 1 + 0.45 * Math.min(1, Math.max(0, (-y - 0.4) / 0.5)));
 /** How much of a hem flare a height of the body takes (0 = the feet on the ground, 1 = the neck): all of it at the hem
  *  (0.12), easing in from the feet and gone by the waist. */
 export const hemK = (v: number) => {
@@ -105,7 +116,7 @@ export const PIVOT = [100, 160];
 /** `t` seconds into a gesture lasting `d`; `T` the clock (a rider's gestures keep time with the gait). */
 export type Gesture = (t: number, d: number, rig: BendyRig, T: number) => Want;
 
-export const W0 = (): Want => ({ lift: 0, sq: 1, bulge: 0, bend: 0, hip: 0, tilt: 0, face: '', hands: [null, null], open: [false, false], snap: 1, arm: 1, wob: 1, at: null, el: null, shape: null, dip: 0, tx: 0, ty: 0, rot: 0, yaw: 0, sc: 1, look: null, flare: 0, pose: null });
+export const W0 = (): Want => ({ lift: 0, sq: 1, bulge: 0, bend: 0, hip: 0, tilt: 0, face: '', hands: [null, null], open: [false, false], snap: 1, arm: 1, wob: 1, at: null, el: null, shape: null, dip: 0, tx: 0, ty: 0, rot: 0, yaw: 0, sc: 1, look: null, flare: 0, pose: null, hz: null, front: null });
 const ss = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const seg = (t: number, a: number, b: number) => ss((t - a) / (b - a));
 
@@ -251,6 +262,8 @@ export class Bendy {
   private yp: number[] | null = null;
   /** Where each hand was last drawn while turned, and the time step since (its smear comes from how fast it went). */
   private ph: (number[] | null)[] = [null, null];
+  /** Each hand's depth (Want hz, arm lengths) and whether it goes over the head (Want front), this frame. */
+  private hzv: number[] = [0, 0]; private fr: boolean[] = [false, false];
   private dt = 1 / 60;
   /** The whole body's height (Want ty) last frame and its speed then, for the loose parts' inertia. */
   private py: number | null = null; private vy = 0;
@@ -359,11 +372,12 @@ export class Bendy {
       // An arm that holds something stays as drawn (its hand follows its rest place, unseen).
       const ab = this.free[i] ? w.at?.[i] ?? null : null;
       const S = this.at(this.R.sh[i][0], this.R.sh[i][1]), hw = this.free[i] && !ab ? w.hands[i] : null;
-      // A child's raised hand reaches further (the head is big against the arm): up past the head, the arm stretching.
-      const up = hw && hw[1] < 0 && this.R.kid ? 1.4 : 1;
+      // A raised hand reaches further (the head is big against the arm): up beside the head, the arm stretching.
+      const up = hw ? reachUp(hw[1], this.R.kid) : 1, fr = !!hw && !!w.front?.[i];
+      this.fr[i] = fr; this.hzv[i] = hw ? w.hz?.[i] ?? 0 : 0;
       const T = ab ? this.at(ab[0], ab[1]) : hw ? [S[0] + hw[0] * this.R.len, S[1] + hw[1] * up * this.R.len] : this.at(this.R.rest[i][0], this.R.rest[i][1]);
-      // A raised hand goes beside the head, never over the face.
-      if (hw && this.headC) {
+      // A raised hand goes beside the head, never over the face (unless it is meant to be on it: Want front).
+      if (hw && this.headC && !fr) {
         const c = this.faceAt(), ex = T[0] - c[0], ey = T[1] - c[1], ed = Math.hypot(ex, ey) || 1, m = c[2] + this.R.r * (w.open[i] ? 1.55 : 1.15);
         if (ed < m) { const sd = i ? 1 : -1, ux = ex * sd > 0 ? ex / ed : sd * 0.7, uy = ex * sd > 0 ? ey / ed : -0.7; T[0] = c[0] + ux * m; T[1] = c[1] + uy * m; }
       }
@@ -372,7 +386,7 @@ export class Bendy {
       hx.step(T[0], dt); hy.step(T[1], dt); hx.k = hy.k = k0; hx.c = hy.c = c1;
       // On its way too (a hand chasing its target, the body swaying under it): it slides round the face, never over it.
       // (A drawn pose's hand is placed beside the face by the drawing itself: at the chin, behind the ear.)
-      if (this.headC && !ab) {
+      if (this.headC && !ab && !fr) {
         const c = this.faceAt(), ex = hx.x - c[0], ey = hy.x - c[1], ed = Math.hypot(ex, ey) || 1;
         const m = c[2] + this.R.r * (w.open[i] ? 1.45 : 1.05);
         if (ed < m && ey < c[2] * 1.1) {
@@ -439,10 +453,14 @@ export class Bendy {
     });
     for (const { i, A, z } of arms) if (z < 0) { this.hose(ctx, A, 'all'); this.hand(ctx, A, i); }
     this.warp(ctx, body);
-    const near = (pass: boolean) => { for (const { i, A, z, m } of arms) if (z >= 0 && pass) { this.hose(ctx, A, 'all'); if (m) this.streak(ctx, A.H, m); this.hand(ctx, A, i); } };
-    near(!cape);
+    // A near hand raised above the shoulder is beside the head, nearer the viewer than the head: its arm goes over it
+    // (seen from the side or from behind; at three quarters from the front it would cover the face).
+    const above = (i: number, A: { S: number[]; H: number[] }) => this.fr[i] || (Math.abs(s) > (c < 0 ? 0.5 : 0.8) && A.H[1] < A.S[1] - 0.3 * this.R.len);
+    const near = (pass: boolean, over: boolean) => { for (const { i, A, z, m } of arms) if (z >= 0 && pass && above(i, A) === over) { this.hose(ctx, A, 'all'); if (m) this.streak(ctx, A.H, m); this.hand(ctx, A, i); } };
+    near(!cape, false);
     this.head(ctx, head);
-    near(cape);
+    near(cape, false);
+    near(true, true);
   }
   private figure(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D) {
     // Arms behind a hijab's cape are drawn in two: the upper arm under the head (the cape), the forearm over it.
@@ -467,7 +485,7 @@ export class Bendy {
       if (f > 0.01) { ctx.globalAlpha = aa * f; this.hose(ctx, A, 'all'); }
     }
     ctx.globalAlpha = aa;
-    if (!cape) arms.forEach(({ i, A }) => this.hand(ctx, A, i));
+    if (!cape) arms.forEach(({ i, A }) => { if (!this.fr[i]) this.hand(ctx, A, i); });
     ctx.globalAlpha = 1;
     this.head(ctx);
     const fore = this.L.fore;
@@ -476,6 +494,8 @@ export class Bendy {
     if (cape) for (const { A } of arms) this.hose(ctx, A, 'fore');
     if (smear) smear.forEach((m, j) => { if (m) this.streak(ctx, arms[j].A.H, m); });
     if (cape) arms.forEach(({ i, A }) => this.hand(ctx, A, i));
+    // A hand on the face (Want front): its sleeve and hand over the head.
+    if (!cape) for (const { i, A } of arms) if (this.fr[i]) { this.hose(ctx, A, 'all'); this.hand(ctx, A, i); }
     ctx.globalAlpha = 1;
   }
   private body(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D) { this.warp(ctx, this.L.body); }
@@ -638,7 +658,7 @@ export class Bendy {
     if (yp) {
       // Turned round: the shoulder and the hand carried round the body (the hand a little in front of it), and the
       // elbow bowing out from the side the shoulder now shows on (seen from the side: backwards).
-      S[0] = 100 + (S[0] - 100) * yp[0]; H[0] = 100 + (H[0] - 100) * yp[0] + HAND_Z * yp[1];
+      S[0] = 100 + (S[0] - 100) * yp[0]; H[0] = 100 + (H[0] - 100) * yp[0] + (HAND_Z + this.hzv[i] * R.len) * yp[1];
       const q = (R.sh[i][0] - 100) * yp[0];
       sd = Math.abs(q) > 8 ? Math.sign(q) : yp[1] > 0 ? -1 : 1;
     }

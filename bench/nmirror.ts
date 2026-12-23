@@ -72,6 +72,7 @@ export class Nat {
           (w as J).lookX = mix((w as J).lookX as number, 27);
           if (F > 28) { w.tx = mix(w.tx, 28); w.ty = mix(w.ty, 29); w.rot = turn(w.rot, 30); w.yaw = turn(w.yaw, 31); w.sc = mix(w.sc, 32); }
           if (F > 33) { (w as J).lookY = mix((w as J).lookY as number, 33); w.flare = mix(w.flare, 34); }
+          if (F > 35 && w.hz) w.hz = [mix(w.hz[0] ?? 0, 35), mix(w.hz[1] ?? 0, 36)];
           return w;
         };
         [w.lift, w.sq, w.bulge, w.bend, w.hip, w.tilt, w.dip, w.snap, w.arm, w.wob] = d.slice(o, o + 10);
@@ -82,6 +83,7 @@ export class Nat {
         w.face = this.cur.faces[d[o + 26]] ?? ''; (w as J).lookX = d[o + 27];
         if (F > 28) [w.tx, w.ty, w.rot, w.yaw, w.sc] = d.slice(o + 28, o + 33);
         if (F > 33) { (w as J).lookY = d[o + 33]; w.flare = d[o + 34]; }
+        if (F > 35) { w.hz = [d[o + 35], d[o + 36]]; w.front = [!!d[o + 37], !!d[o + 38]]; }
         return mixed();
       }
     }

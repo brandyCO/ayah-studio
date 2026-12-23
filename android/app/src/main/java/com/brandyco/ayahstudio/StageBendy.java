@@ -68,14 +68,17 @@ final class StageBendy {
     /** A move: `n` frames of TRACK_F numbers, 60 a second; its faces by index. */
     static final class Track { int n; float[] d; String[] faces; }
     /** Numbers per frame (stageActor.ts TRACK_F): the body's 28, then the whole character's move (tx, ty, rot, yaw, sc),
-     *  then where the pupils look up or down and the hem's flare. */
-    static final int F = 35;
+     *  then where the pupils look up or down and the hem's flare, then each hand's depth and whether it goes over the head
+     *  onto the face. */
+    static final int F = 39;
     /** The numbers per frame before the whole character's move (an opening kept from an older version). */
     static final int F0 = 28;
     /** The numbers per frame before the pupils' height and the hem (a track kept from an older version). */
     static final int F1 = 33;
+    /** The numbers per frame before the hands' depth and the hands on the face (a track kept from an older version). */
+    static final int F2 = 35;
     /** The whole character's move at rest (tx, ty, rot, yaw, sc), then the pupils' height and the hem's flare. */
-    private static final float[] MOVE0 = {0, 0, 0, 0, 1, 0, 0};
+    private static final float[] MOVE0 = {0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0};
     /** A turn round is drawn from TURN_N pictures (bendy.ts TURN_N), 22.5 degrees apart. */
     static final int TURN_N = 16;
     /** How far in front of the body a hand is carried while turned (bendy.ts HAND_Z). */
@@ -106,7 +109,7 @@ final class StageBendy {
         t.d = new float[t.n * F];
         // Each track's own stride: a track of F0 numbers a frame (before the whole character's move) is laid out with
         // the move at rest.
-        int st = d != null && d.length() == t.n * F0 ? F0 : d != null && d.length() == t.n * F1 ? F1 : F;
+        int st = d != null && d.length() == t.n * F0 ? F0 : d != null && d.length() == t.n * F1 ? F1 : d != null && d.length() == t.n * F2 ? F2 : F;
         for (int i = 0; i < t.n; i++) {
             for (int j = 0; j < F; j++) {
                 int k = i * st + j;
@@ -128,12 +131,14 @@ final class StageBendy {
         final boolean[] open = new boolean[2];
         final float[][] at = new float[2][2]; final boolean[] hasAt = new boolean[2];
         final float[][] el = new float[2][2]; final boolean[] hasEl = new boolean[2];
+        /** Each hand's depth (arm lengths, + towards the viewer) and whether it goes over the head (bendy.ts hz, front). */
+        final float[] hz = new float[2]; final boolean[] front = new boolean[2];
         final String[] shape = new String[2];
         String face = "";
         void reset() {
             lift = 0; sq = 1; bulge = 0; bend = 0; hip = 0; tilt = 0; dip = 0; snap = 1; arm = 1; wob = 1; lookX = 0; lookY = 0; flare = 0; face = "";
             tx = 0; ty = 0; rot = 0; yaw = 0; sc = 1;
-            for (int i = 0; i < 2; i++) { hasHand[i] = false; open[i] = false; hasAt[i] = false; hasEl[i] = false; shape[i] = null; }
+            for (int i = 0; i < 2; i++) { hasHand[i] = false; open[i] = false; hasAt[i] = false; hasEl[i] = false; shape[i] = null; hz[i] = 0; front[i] = false; }
         }
         void frame(Track t, int i) {
             float[] d = t.d; int o = Math.max(0, Math.min(t.n - 1, i)) * F;
@@ -152,6 +157,7 @@ final class StageBendy {
             lookX = d[o + 27];
             tx = d[o + 28]; ty = d[o + 29]; rot = d[o + 30]; yaw = d[o + 31]; sc = d[o + 32];
             lookY = d[o + 33]; flare = d[o + 34];
+            hz[0] = d[o + 35]; hz[1] = d[o + 36]; front[0] = d[o + 37] != 0; front[1] = d[o + 38] != 0;
         }
         /**
          * The move at `fr` frames in (a fraction): blended between the two frames either side, so the phone's frame times
@@ -175,6 +181,7 @@ final class StageBendy {
             lookX = mix(lookX, d[o + 27], u);
             tx = mix(tx, d[o + 28], u); ty = mix(ty, d[o + 29], u); rot = turn(rot, d[o + 30], u); yaw = turn(yaw, d[o + 31], u);
             sc = mix(sc, d[o + 32], u); lookY = mix(lookY, d[o + 33], u); flare = mix(flare, d[o + 34], u);
+            hz[0] = mix(hz[0], d[o + 35], u); hz[1] = mix(hz[1], d[o + 36], u);
         }
         private static float mix(float a, float b, float u) { return a + (b - a) * u; }
         /** an angle in degrees, the short way round */
@@ -198,6 +205,8 @@ final class StageBendy {
 
     private final Spring lift, sq, bulge, bend, hip, tilt, hx, hy, hs, dip, flare;
     private final Spring[][] hands = new Spring[2][2];
+    /** Each hand's depth (arm lengths) and whether it goes over the head onto the face, this frame (bendy.ts hzv, fr). */
+    private final float[] hzv = new float[2]; private final boolean[] fr = new boolean[2];
     private final Spring[] elw = new Spring[2];
     private final float[][] elT = new float[2][]; // null: no drawn elbow
     private final String[] shape = new String[2];
@@ -439,12 +448,16 @@ final class StageBendy {
             boolean ab = free[i] && w.hasAt[i];
             at(R.sh[i][0], R.sh[i][1], S);
             boolean hw = free[i] && !ab && w.hasHand[i];
-            float up = hw && w.hands[i][1] < 0 && R.kid ? 1.4f : 1;
+            // A raised hand reaches further (the head is big against the arm): up beside the head (bendy.ts reachUp).
+            float hy0 = hw ? w.hands[i][1] : 0;
+            float up = !hw || hy0 >= 0 ? 1 : R.kid ? 1.4f : 1 + 0.45f * Math.min(1, Math.max(0, (-hy0 - 0.4f) / 0.5f));
+            boolean onFace = hw && w.front[i];
+            fr[i] = onFace; hzv[i] = hw ? w.hz[i] : 0;
             if (ab) at(w.at[i][0], w.at[i][1], T2);
             else if (hw) { T2[0] = S[0] + w.hands[i][0] * R.len; T2[1] = S[1] + w.hands[i][1] * up * R.len; }
             else at(R.rest[i][0], R.rest[i][1], T2);
-            // A raised hand goes beside the head, never over the face.
-            if (hw && headC != null) {
+            // A raised hand goes beside the head, never over the face (unless it is meant to be on it: bendy.ts front).
+            if (hw && headC != null && !onFace) {
                 faceAt(fc);
                 float ex = T2[0] - fc[0], ey = T2[1] - fc[1], ed = (float) Math.hypot(ex, ey); if (ed == 0) ed = 1;
                 float m = fc[2] + R.r * (w.open[i] ? 1.55f : 1.15f);
@@ -458,7 +471,7 @@ final class StageBendy {
             X.k = Yy.k = hk * w.arm; X.c = Yy.c = hc * (float) Math.sqrt(w.arm) * (bold ? 1.15f : 1);
             X.step(T2[0], dt); Yy.step(T2[1], dt); X.k = Yy.k = hk; X.c = Yy.c = hc;
             // On its way too: it slides round the face, never over it.
-            if (headC != null && !ab) {
+            if (headC != null && !ab && !onFace) {
                 faceAt(fc);
                 float ex = X.x - fc[0], ey = Yy.x - fc[1], ed = (float) Math.hypot(ex, ey); if (ed == 0) ed = 1;
                 float m = fc[2] + R.r * (w.open[i] ? 1.45f : 1.05f);
@@ -607,7 +620,7 @@ final class StageBendy {
             if (f > 0.01f) { a255 = Math.round(armA * f); hose(c, arms[i], 0); }
         }
         a255 = armA;
-        if (!cape) for (int i = 0; i < 2; i++) if (arms[i] != null) hand(c, arms[i], i);
+        if (!cape) for (int i = 0; i < 2; i++) if (arms[i] != null && !fr[i]) hand(c, arms[i], i);
         a255 = full;
         head(c);
         Part fore = P("f|");
@@ -616,6 +629,8 @@ final class StageBendy {
         if (cape) for (Arm A : arms) if (A != null) hose(c, A, 2);
         for (int i = 0; i < 2; i++) if (smear[i] != null && arms[i] != null) streak(c, arms[i].H, smear[i]);
         if (cape) for (int i = 0; i < 2; i++) if (arms[i] != null) hand(c, arms[i], i);
+        // A hand on the face (bendy.ts front): its sleeve and hand over the head.
+        if (!cape) for (int i = 0; i < 2; i++) if (arms[i] != null && fr[i]) { hose(c, arms[i], 0); hand(c, arms[i], i); }
         a255 = full;
     }
 
@@ -638,12 +653,17 @@ final class StageBendy {
         }
         for (int i = 0; i < 2; i++) if (arms[i] != null && z[i] < 0) { hose(c, arms[i], 0); hand(c, arms[i], i); }
         warp(c, body, 1);
-        if (!cape) nearArms(c, arms, z, sm);
+        if (!cape) nearArms(c, arms, z, sm, false);
         head(c, head);
-        if (cape) nearArms(c, arms, z, sm);
+        if (cape) nearArms(c, arms, z, sm, false);
+        nearArms(c, arms, z, sm, true);
     }
-    private void nearArms(Canvas c, Arm[] arms, float[] z, float[][] sm) {
-        for (int i = 0; i < 2; i++) if (arms[i] != null && z[i] >= 0) {
+    /** A near hand raised above the shoulder is beside the head, nearer the viewer than the head: its arm goes over it
+     *  (bendy.ts `above`); so does a hand meant to be on the face. */
+    private boolean above(int i, Arm A) { return fr[i] || (Math.abs(ys) > (yc < 0 ? 0.5f : 0.8f) && A.H[1] < A.S[1] - 0.3f * R.len); }
+    /** The near arms: those going over the head (`over`) or the rest. */
+    private void nearArms(Canvas c, Arm[] arms, float[] z, float[][] sm, boolean over) {
+        for (int i = 0; i < 2; i++) if (arms[i] != null && z[i] >= 0 && above(i, arms[i]) == over) {
             hose(c, arms[i], 0);
             if (sm[i] != null) streak(c, arms[i].H, sm[i]);
             hand(c, arms[i], i);
@@ -834,7 +854,7 @@ final class StageBendy {
         if (yon) {
             // Turned round (bendy.ts): the shoulder and the hand carried round the body, the hand a little in front of it,
             // the elbow bowing out from the side the shoulder now shows on (seen from the side: backwards).
-            A.S[0] = 100 + (A.S[0] - 100) * yc; A.H[0] = 100 + (A.H[0] - 100) * yc + HAND_Z * ys;
+            A.S[0] = 100 + (A.S[0] - 100) * yc; A.H[0] = 100 + (A.H[0] - 100) * yc + (HAND_Z + hzv[i] * R.len) * ys;
             float q = (R.sh[i][0] - 100) * yc;
             sd = Math.abs(q) > 8 ? Math.signum(q) : ys > 0 ? -1 : 1;
         }
