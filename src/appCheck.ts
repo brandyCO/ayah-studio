@@ -56,6 +56,16 @@ export const CHECKS: Record<string, Run> = {
   'note:plain': () => import('./ui/dom').then((m) => m.toast('Saved. You can find it in your library.')),
   'note:action': () => import('./ui/dom').then((m) => m.toast('Not enough Light for this piece yet.', { action: { label: 'Earn Light', on: () => { location.hash = '#/goals'; } } })),
 };
+// Each air move of the five / ten in a row (moveLib.ts AIR, in its order), and the same move the other way round (-l).
+['salto', 'pirouette', 'star', 'cartwheel', 'dive', 'clap', 'uppercut', 'oops', 'toss', 'hug'].forEach((name, i) => {
+  for (const n of [5, 10] as const) {
+    CHECKS[`moment:row${n}-${name}`] = () => import('./native/moments/rowScene').then((m) => m.playInARow(n, null, i));
+    CHECKS[`moment:row${n}-${name}-l`] = () => import('./native/moments/rowScene').then((m) => m.playInARow(n, null, i + 10));
+    // (got ready the way a lesson gets it ready at 3 or 8 in a row, with this very move)
+    CHECKS[`moment:row-warm${n}-${name}`] = () => import('./native/moments/rowScene').then((m) => m.warmInARow(n, null, i));
+    CHECKS[`moment:row-warm${n}-${name}-l`] = () => import('./native/moments/rowScene').then((m) => m.warmInARow(n, null, i + 10));
+  }
+});
 
 // —— The sweep's hands (scripts/sweep.mjs): what is on the phone's kit screens, found by its words and tapped the way the
 // phone's own tap event does (nativeUi.ts `kitSeen`). ——

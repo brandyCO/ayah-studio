@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>in a row preview</title>
+<link rel="stylesheet" href="/src/styles.css">
+<body style="background:#f7f7f7"><script type="module">
+// Five / ten in a row (src/native/moments/rowScene.ts) as the phone plays it (moment.ts → momentSim.ts, the native stage
+// mirrored by nmirror.ts), over a stand-in lesson. window.__go(n, v) plays move v (moveLib.ts airOf); `?fig=` a look code.
+const q = new URLSearchParams(location.search);
+if (q.get('fig')) localStorage.setItem('rankFigure', q.get('fig'));
+const { installMomentSim } = await import('/src/native/momentSim.ts'); installMomentSim();
+(await import('/src/ui/theme.ts')).applyTheme();
+await import('./nmirror.ts'); await new Promise((r) => setTimeout(r, 1500));
+const L = document.createElement('div');
+L.style.cssText = 'position:fixed;inset:0;padding:90px 24px;font:700 22px Nunito,sans-serif;color:#3c3c3c';
+L.innerHTML = '<div style="height:16px;border-radius:8px;background:#e5e5e5;margin-bottom:40px"><div style="width:60%;height:100%;border-radius:8px;background:#58cc02"></div></div>Which word means "mercy"?<div style="margin-top:30px;display:grid;gap:14px">' + ['رَحْمَة', 'نُور', 'سَلَام'].map((w) => `<div style="border:2px solid #e5e5e5;border-bottom-width:4px;border-radius:14px;padding:18px;text-align:center;font-size:28px">${w}</div>`).join('') + '</div>';
+document.body.append(L);
+const row = await import('/src/native/moments/rowScene.ts');
+window.__warm = (n, v) => row.warmInARow(n, null, v);
+window.__go = (n, v) => { void row.playInARow(n, null, v); };
+window.__ready = true;
+</script></body>

@@ -1,51 +1,76 @@
-// Five and ten right answers in a row (owner 2026-12-22, "utmost creativity"): the user's own character shoots up from
-// below the screen, turns round in the air in front of a big gold number and lands on its feet with a squash, a bounce
-// and a cheer. Ten is bigger: higher, a tucked somersault first, then a turn round on the way down, a harder landing
-// with a ring of light on the ground and rays behind the number. Played by the phone over the lesson (the lesson stays
-// seen, dimmed): the scene holds the number, its light, the speed lines and the landing marks; the character and the
-// sparks are drawn by the Stage in front of it. 1.45 s and 1.5 s (a celebration is never longer: docs/style.md),
-// tap anywhere to skip, haptics only (no sounds), nothing at all with Reduce Motion (the lesson's own "5 in a row!"
-// line stays). The character's moves are stageMoves.ts `leap5` / `leap10`; its turn is drawn from real turned
-// pictures (figure.ts `turn`), never squeezed like paper.
+// Five and ten right answers in a row (owner 2026-12-22, "utmost creativity"; 2026-12-23: "he comes up without fading
+// in from outside of the screen view, does the move in the air beautifully and so smoothly, and comes down, disappearing
+// out of the screen box", "come up with creative moves"): the user's own character flies up from below the bottom edge
+// of the screen, does one move from the move library in the air (moveLib.ts: a somersault, a pirouette with a ta-da, a
+// starburst, a rainbow cartwheel across the screen, a dive, claps over its head, an uppercut that punches the number in,
+// "oops, too high", a ball of light tossed up that bursts into the number, a big warm hug) and falls straight
+// back out of the bottom, never landing, never fading. The number and the light answer what the body does. Ten plays the
+// bigger version of a move. Never the same move twice running. Played by the phone over the lesson (the lesson stays
+// seen, dimmed): the scene holds the number, its light, the speed lines, the ball of light and the splash; the
+// character and the sparks are drawn by the Stage in front of it. About 1.1 s (never over 1.5 s: docs/style.md), tap
+// anywhere to skip, haptics only (no sounds), only fades with Reduce Motion (the lesson's own "5 in a row!" line stays).
+// Turns are drawn from real turned pictures (figure.ts `turn`), never squeezed like paper.
 import { ct } from '../../i18n/course';
 import { reduced, momentLight } from '../../ui/juice';
-import { MOVE_MS, fallTime, leapArc } from '../../ui/stageMoves';
+import { AIR, AIR_TOP, AIR_VERSIONS, airArc, airBeats, airOf, type AirArc } from '../../ui/moveLib';
+import { G } from '../../ui/physics';
+import { MOVE_MS } from '../../ui/stageMoves';
 import { Scene, argb, drawCanvas, momentsNative, play, ready, want, type MomentEvent, type Played } from '../moment';
 import * as stage from '../stage';
-import { stageActor, type StageActor } from '../stageActor';
-import { FONT, measure, text } from './draw';
+import { keepVersion, pickVersion, stageActor, type StageActor } from '../stageActor';
+import { FONT, measure, sampled, text } from './draw';
 
 const GOLD = '#FFC800', EDGE = '#D99A00', WHITE = '#FFFFFF';
 /** The figure's box: 200 × 262 units, the ground at 250, the top of the head about 230 above it. */
 const FIG_W = 200, FIG_H = 262, GROUND = 250, HEAD = 232;
+/** How far above its feet a hand reaches (units): a fist punched straight up, hands clapping over the head, hands
+ *  letting go of the ball of light. */
+const FIST = 245, CLAP = 292;
 
-interface Plan { W: number; H: number; aw: number; u: number; rect: { x: number; y: number; w: number; h: number }; ground: number; rise: number; numY: number; apex: number; clear: number }
+interface Plan {
+  W: number; H: number; aw: number; u: number; rect: { x: number; y: number; w: number; h: number }; ground: number; rise: number;
+  numY: number; apex: number; v: number; bottom: number; numUp: number; roof: number;
+}
 /** The big number's font size (CSS px) and the bottom of its ink below its centre. */
 const NUM_SIZE = (n: 5 | 10) => (n === 10 ? 132 : 116);
 const inkBelow = (size: number) => { const edge = Math.round(size * 0.06), h = Math.round(size * 1.08) + edge; return -h / 2 + size * 0.9 + edge; };
-/** Where everything goes on this screen: the character lands at 70 % of the height, the number sits above where its
- *  head will be, and the leap starts with the whole character below the bottom of the screen. The leap rises only as
- *  high as keeps the head clear of the number (10 sits the number higher to leap higher than 5). */
-function plan(n: 5 | 10): Plan {
-  const W = innerWidth, H = innerHeight;
+const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
+/** Where everything goes on this screen for move `v`: the character's feet fly through 70 % of the height, starting
+ *  with the whole character below the bottom of the screen; the number sits above where its head goes. The flight rises
+ *  as high as keeps the head clear of the number (ten sits the number higher, for a higher flight); the uppercut's fist
+ *  just reaches the number, the cartwheel goes a little higher (upside down at the top) and "oops" goes too high, past
+ *  the number, which waits for it to fall back clear. */
+function plan(n: 5 | 10, v: number): Plan {
+  const W = innerWidth, H = innerHeight, big = n === 10, { name } = airOf(v);
   const aw = Math.round(Math.min(W * 0.46, 188, H * 0.24)), u = aw / FIG_W;
-  const ground = Math.round(H * 0.7);
-  const rect = { x: Math.round((W - aw) / 2), y: ground - Math.round(GROUND * u), w: aw, h: Math.round(FIG_H * u) };
-  // The rise in figure units: from the ground down past the bottom of the screen, plus the whole figure, plus a little.
-  const rise = Math.ceil((H - ground) / u + HEAD + 30);
-  // The number's centre: between the top of the screen and the top of the landed head (higher for ten), clear of the
-  // top bar and of any words above it.
+  const ground = Math.round(H * 0.7), bottom = (H - ground) / u;
+  const rect = { x: Math.round((W - aw) / 2), y: 0, w: aw, h: Math.round(FIG_H * u) };
+  // How far below its ground it starts: the bottom of the screen, the whole figure and a little more.
+  const rise = Math.ceil(bottom + HEAD + 30);
   const size = NUM_SIZE(n), head = ground - HEAD * u, wordsAbove = words(n).pre ? 36 : 0;
-  const floor = Math.max(H * (n === 10 ? 0.16 : 0.18), 76 + wordsAbove + Math.round(size * 1.08) / 2 - size * 0.18);
-  const numY = Math.round(Math.max(floor, head * (n === 10 ? 0.4 : 0.5)));
-  // How high the leap goes (box units). Five: the head stays 14 px under the number's ink at the top (8 units kept for
-  // the stretch and the head's lift as it goes light). Ten leaps higher, past where the number will be (it is not there
-  // yet), the head kept on screen; a higher jump hangs longer under the same gravity. Its number bursts in as the head
-  // falls back clear of it (`clear`).
-  const roof = (head - (numY + inkBelow(size) + 14)) / u - 8;
-  const sky = (head - Math.max(48, H * 0.07)) / u - 12;
-  const apex = n === 10 ? Math.round(Math.max(90, roof, Math.min(320, sky))) : Math.round(Math.max(70, Math.min(150, roof)));
-  return { W, H, aw, u, rect, ground, rise, numY, apex, clear: Math.max(0, roof) };
+  const floor = Math.max(H * (big ? 0.16 : 0.18), 76 + wordsAbove + Math.round(size * 1.08) / 2 - size * 0.18);
+  let numY = Math.round(Math.max(floor, head * (big ? 0.4 : 0.5)));
+  // The feet's height (units) that keeps the head 14 px under the number's ink (8 units for the stretch), and the most
+  // the screen allows with the head still on it.
+  const roofOf = (y: number) => (head - (y + inkBelow(size) + 14)) / u - 8;
+  const roof = roofOf(numY), sky = (head - Math.max(48, H * 0.07)) / u - 12;
+  const lo = big ? 90 : 70, hi = big ? 250 : 170;
+  let apex = clamp(roof, lo, hi);
+  if (name === 'oops') apex = Math.max(apex, Math.min(sky, roof + (big ? 150 : 110)));
+  else if (name === 'cartwheel') apex = clamp(roof + 40, lo, hi + 40);
+  else if (name === 'clap') apex = clamp(roof - (CLAP - HEAD), lo, hi);
+  // (the ball of light gets a good way to fly up to the number)
+  else if (name === 'toss') apex = clamp(roof - 120, lo - 20, hi);
+  else if (name === 'uppercut') {
+    // The fist meets the number's ink a hair before the top (the punch lands while it still rises), the number moved to
+    // where the fist goes when the screen limits the flight.
+    apex = clamp(roof - (FIST - HEAD) + 26, lo, hi);
+    numY = Math.round(ground - (apex + FIST - 12) * u - inkBelow(size));
+  }
+  apex = Math.round(apex);
+  // (the character is placed with its ground just over the top of its flight, moveLib.ts AIR_TOP: it flies below it)
+  rect.y = ground - Math.round((apex + AIR_TOP + GROUND) * u);
+  return { W, H, aw, u, rect, ground, rise, numY, apex, v, bottom, numUp: (ground - numY) / u, roof: roofOf(numY) };
 }
 
 /** The template "{n} in a row!" in this language, split round the number: words before it, words after it (a piece
@@ -79,27 +104,30 @@ function bigNumber(s: string, size: number, sc: number) {
   };
 }
 
-let warmed: { n: 5 | 10; code: string; p: Plan; me: StageActor } | null = null;
+let warmed: { n: 5 | 10; v: number; code: string; p: Plan; me: StageActor } | null = null;
+const moveOf = (n: 5 | 10) => (n === 10 ? 'row10' : 'row5');
 
-/** Gets the moment for `n` in a row ready ahead (its pictures and the character's leap, with its turned pictures), so
- *  it starts the instant the answer is checked. Asked when the run reaches 3 (for 5) and 8 (for 10). */
-export function warmInARow(n: 5 | 10, code?: string | null): void {
+/** Gets the moment for `n` in a row ready ahead (its pictures and the character's flight, with its turned pictures), so
+ *  it starts the instant the answer is checked. Asked when the run reaches 3 (for 5) and 8 (for 10). The move is chosen
+ *  here (never the one played last); `v` asks for one (moveLib.ts airOf). */
+export function warmInARow(n: 5 | 10, code?: string | null, v?: number): void {
   if (!momentsNative() || !stage.stageOn()) return;
   const c = code ?? undefined;
-  if (warmed && warmed.n === n) return;
-  const p = plan(n);
+  if (warmed && warmed.n === n && (v === undefined || warmed.v === v)) return;
+  const mv = v ?? pickVersion('row', AIR_VERSIONS), p = plan(n, mv);
   drawPictures(n, p);
   const me = warmed?.me ?? stageActor('cel-actor row-actor', c, p.aw);
   if (!me) return;
   // (its turned pictures drawn in quiet moments between answers, kept on the device; asked for at once when it plays)
-  if (!reduced()) void me.warmLeap(n, p.rise, p.apex);
-  warmed = { n, code: c ?? '', p, me };
+  if (!reduced()) void me.warmMove(moveOf(n), p.rise, p.apex, false, mv);
+  warmed = { n, v: mv, code: c ?? '', p, me };
 }
 /** Lets go of a character got ready for a run that broke (or a lesson left). */
 export function dropInARow(): void { warmed?.me.hide(0, 0); warmed = null; }
 
 const SC = () => Math.min(3, window.devicePixelRatio || 1);
-interface Pics { num: number; numW: number; numH: number; pre: number; preW: number; preH: number; post: number; postW: number; postH: number; line: number; ring: number; puff: number }
+interface Pics { num: number; numW: number; numH: number; pre: number; preW: number; preH: number; post: number; postW: number; postH: number; line: number; ring: number; halo: number; orb: number; drop: number }
+const ORB = 60, DROP = 18;
 function drawPictures(n: 5 | 10, p: Plan): Pics {
   const sc = SC(), wd = words(n), size = NUM_SIZE(n);
   const num = bigNumber(wd.num, size, sc);
@@ -107,6 +135,7 @@ function drawPictures(n: 5 | 10, p: Plan): Pics {
   const tx = (s: string) => (s ? text(s, `800 ${n === 10 ? 28 : 26}px ${FONT}`, WHITE, p.W - 48, 0, rtl, 1.15) : null);
   const pre = tx(wd.pre), post = tx(wd.post);
   const pic = (t: { key: string; draw: (s: number) => HTMLCanvasElement } | null, pri: number) => (t ? want(t.key, () => t.draw(sc), { pri }) : 0);
+  const { name } = airOf(p.v);
   return {
     num: want(num.key, num.draw, { pri: 3 }), numW: num.w, numH: num.h,
     pre: pic(pre, 2), preW: pre?.w ?? 0, preH: pre?.h ?? 0,
@@ -116,37 +145,62 @@ function drawPictures(n: 5 | 10, p: Plan): Pics {
       const gr = g.createLinearGradient(0, 0, 0, 120); gr.addColorStop(0, 'rgba(255,255,255,.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
       g.fillStyle = gr; g.beginPath(); g.roundRect(0, 0, 8, 120, 4); g.fill();
     }), { pri: 1 }),
-    // The ring of light on the ground at a big landing: a flat ellipse outline in gold.
-    ring: want(`row|ring|${sc}`, () => drawCanvas(200, 40, sc, (g) => {
+    // The splash where the dive goes in at the bottom edge: a flat ring of light.
+    ring: name === 'dive' ? want(`row|ring|${sc}`, () => drawCanvas(200, 40, sc, (g) => {
       g.strokeStyle = GOLD; g.lineWidth = 5; g.beginPath(); g.ellipse(100, 20, 96, 16, 0, 0, Math.PI * 2); g.stroke();
-    }), { pri: 1 }),
-    // A puff of dust kicked up sideways at a landing (for ten, gold: Light dust).
-    puff: want(`row|puff|${n}|${sc}`, () => drawCanvas(40, 40, sc, (g) => {
-      g.fillStyle = n === 10 ? 'rgba(255,214,90,.92)' : 'rgba(236,240,246,.9)'; g.beginPath(); g.arc(20, 20, 18, 0, Math.PI * 2); g.fill();
-      if (n === 10) { g.fillStyle = 'rgba(255,246,214,.9)'; g.beginPath(); g.arc(15, 14, 7, 0, Math.PI * 2); g.fill(); }
-    }), { pri: 1 }),
+    }), { pri: 1 }) : 0,
+    // The ring of light the starburst throws out.
+    halo: name === 'star' ? want(`row|halo|${sc}`, () => drawCanvas(200, 200, sc, (g) => {
+      g.strokeStyle = 'rgba(255,200,0,.9)'; g.lineWidth = 7; g.beginPath(); g.arc(100, 100, 94, 0, Math.PI * 2); g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 2.5; g.beginPath(); g.arc(100, 100, 86, 0, Math.PI * 2); g.stroke();
+    }), { pri: 1 }) : 0,
+    // The ball of light it tosses: a white core in a gold glow.
+    orb: name === 'toss' ? want(`row|orb|${sc}`, () => drawCanvas(ORB, ORB, sc, (g) => {
+      const r = ORB / 2, gr = g.createRadialGradient(r, r, 0, r, r, r);
+      gr.addColorStop(0, '#FFFFFF'); gr.addColorStop(0.28, '#FFF4C4'); gr.addColorStop(0.5, 'rgba(255,200,0,.7)'); gr.addColorStop(1, 'rgba(255,200,0,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, ORB, ORB);
+    }), { pri: 1 }) : 0,
+    // A drop of light thrown up by the splash.
+    drop: name === 'dive' ? want(`row|drop|${sc}`, () => drawCanvas(DROP, DROP, sc, (g) => {
+      g.fillStyle = 'rgba(255,214,90,.95)'; g.beginPath(); g.arc(DROP / 2, DROP / 2, DROP / 2 - 1, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(255,250,228,.95)'; g.beginPath(); g.arc(DROP * 0.4, DROP * 0.38, DROP * 0.18, 0, Math.PI * 2); g.fill();
+    }), { pri: 1 }) : 0,
   };
 }
 
+/** When a flight `A` that reaches its top too high to be clear of something falls back below feet height `y` (s); its
+ *  top when it never rose above it. */
+const fallsBelow = (A: AirArc, y: number) => A.top + Math.sqrt(Math.max(0, (2 * (A.apex - y)) / G));
+/** When the top of its head crosses the bottom of the screen, rising and falling (s). */
+function edgeTimes(A: AirArc, bottom: number) {
+  const h = -bottom - HEAD - A.y0, d = A.v0 * A.v0 - 2 * G * h;
+  const r = d > 0 ? (A.v0 - Math.sqrt(d)) / G : 0;
+  return { in: r, out: A.top + Math.sqrt(Math.max(0, (2 * (A.apex + bottom + HEAD)) / G)) };
+}
+
 /** Plays the moment for `n` (5 or 10) right answers in a row; resolves once it is gone. Nothing without the phone's
- *  moments or the Stage. With Reduce Motion there is no leap: the number fades in over the dim with the character
- *  standing under it, smiling, and fades away again. */
-export async function playInARow(n: 5 | 10, code?: string | null): Promise<void> {
+ *  moments or the Stage. With Reduce Motion there is no flight: the number fades in over the dim with the character
+ *  standing under it, smiling, and fades away again. `v` asks for one move (moveLib.ts airOf), else it is chosen. */
+export async function playInARow(n: 5 | 10, code?: string | null, v?: number): Promise<void> {
   if (!momentsNative() || !stage.stageOn()) return;
-  warmInARow(n, code);
+  warmInARow(n, code, v);
   const w = warmed;
   if (!w) return;
   warmed = null;
-  const { p, me } = w;
-  const big = n === 10, lite = momentLight(), still = reduced(), dur = still ? 1500 : MOVE_MS[big ? 'leap10' : 'leap5'];
+  const { p, me } = w, mv = w.v, { name, dir } = airOf(mv);
+  const big = n === 10, lite = momentLight(), still = reduced(), g = moveOf(n), dur = still ? 1500 : MOVE_MS[g];
   const P = drawPictures(n, p);
   const { W, H, u, ground, numY } = p;
-  const cx = W / 2;
-  // The leap's own arc (stageMoves.ts, one gravity): when it leaves the ground, when the number arrives (five: at the top
-  // of the rise; ten: as the head falls back clear of it), the landing.
-  const A = leapArc(n, p.rise, p.apex);
-  const off = still ? 0 : Math.round(A.t0 * 1000);
-  const top = still ? 120 : Math.round((A.top + (big ? fallTime(p.apex - p.clear) : 0)) * 1000), land = still ? 200 : Math.round(A.land * 1000);
+  const cx = W / 2, px = (x: number) => cx + x * u, py = (y: number) => ground - y * u;
+  // The flight (one gravity, moveLib.ts) and what the scene answers it with.
+  const A = airArc(p.rise, p.apex), B = airBeats(mv, big, A, p.numUp, p.bottom), E = edgeTimes(A, p.bottom);
+  const ms = (x: number) => Math.round(x * 1000);
+  // The number: on the move's beat (a hit brings it), or once a head that rose past it has fallen back clear.
+  const numT = still ? 0.12 : B.hit ? B.num : Math.max(B.num, fallsBelow(A, p.roof));
+  // The words under the number come in as the head falls clear of them (the character flies up in front of them).
+  const postBot = numY + P.numH / 2 + 2 + P.postH;
+  const wordsT = still ? 0.2 : Math.max(numT + 0.06, fallsBelow(A, (ground - postBot - 6) / u - HEAD));
+  const endMs = still ? dur - 200 : Math.min(dur - 80, Math.max(ms(E.out) + 60, ms(numT) + 480, ms(wordsT) + 300));
 
   const s = new Scene(W, H);
   // The lesson stays seen behind a calm dim (never pure black).
@@ -156,19 +210,33 @@ export async function playInARow(n: 5 | 10, code?: string | null): Promise<void>
   const rays = big && !lite ? s.layer({ k: 5, c: argb(GOLD, 0.34), sp: 30, wd: 8, st: [[0, '#ff000000'], [0.3, '#99000000'], [0.75, '#00000000']], x: cx - gl / 2, y: numY - gl / 2, w: gl, h: gl, op: 0 }) : -1;
   const glow = s.layer({ k: 3, st: [[0, argb(GOLD, big ? 0.42 : 0.32)], [0.55, argb(GOLD, 0.08)], [1, argb(GOLD, 0)]], cx: 0.5, cy: 0.5, rx: 0.5, ry: 0.5,
     x: cx - gl * 0.4, y: numY - gl * 0.4, w: gl * 0.8, h: gl * 0.8, op: 0 });
+  // A hit (the fist, the ball of light) flashes white where it lands.
+  const fl = 220;
+  const flash = B.hit ? s.layer({ k: 3, st: [[0, argb(WHITE, 0.95)], [0.35, argb('#FFE9A0', 0.55)], [1, argb(GOLD, 0)]], cx: 0.5, cy: 0.5, rx: 0.5, ry: 0.5,
+    x: cx - fl / 2, y: numY + (name === 'uppercut' ? inkBelow(NUM_SIZE(n)) * 0.7 : 0) - fl / 2, w: fl, h: fl, op: 0 }) : -1;
   // The number and its words, pivoting on the number's foot so it lands with a squash.
-  const holder = s.layer({ k: 1, c: '#00000000', x: cx - P.numW / 2, y: numY - P.numH / 2, w: P.numW, h: P.numH, ox: 0.5, oy: 0.85, op: 0 });
+  const holder = s.layer({ k: 1, c: '#00000000', x: cx - P.numW / 2, y: numY - P.numH / 2, w: P.numW, h: P.numH, ox: 0.5, oy: name === 'uppercut' ? 0.95 : 0.85, op: 0 });
   s.layer({ i: P.num, x: 0, y: 0, w: P.numW, h: P.numH, p: holder });
   const preL = P.pre ? s.layer({ i: P.pre, x: cx - P.preW / 2, y: numY - P.numH / 2 - P.preH - 2, w: P.preW, h: P.preH, op: 0 }) : -1;
   const postL = P.post ? s.layer({ i: P.post, x: cx - P.postW / 2, y: numY + P.numH / 2 + 2, w: P.postW, h: P.postH, op: 0 }) : -1;
-  // Speed lines under the rising character (three, the middle one longest).
-  const lines = [[-0.3, 0.8], [0, 1], [0.3, 0.75]].map(([dx, k]) => {
+  // Speed lines under it as it shoots up out of the bottom (three, the middle one longest): not for the cartwheel, which
+  // crosses the screen.
+  const lines = B.lines ? [[-0.3, 0.8], [0, 1], [0.3, 0.75]].map(([dx, k]) => {
     const lh = (H - ground + 40) * k, lx = cx + dx * p.aw - 3;
     return s.layer({ i: P.line, x: lx, y: ground - 60, w: 6, h: lh, ox: 0.5, oy: 0, op: 0 });
-  });
-  // At the landing: dust puffs out to both sides; for ten a ring of light runs out along the ground.
-  const puffs = (big ? [-1, 1, -0.6, 0.6] : [-1, 1]).map((sd) => s.layer({ i: P.puff, x: cx + Math.sign(sd) * 34 * u - 11, y: ground - 16, w: 22, h: 22, op: 0 }));
-  const ring = big ? s.layer({ i: P.ring, x: cx - 90 * u, y: ground - 18 * u, w: 180 * u, h: 36 * u, op: 0 }) : -1;
+  }) : [];
+  // The starburst's ring of light, round the middle of the body.
+  const star = B.bursts.find((b) => b.ring);
+  const halo = star && P.halo ? s.layer({ i: P.halo, x: px(star.x) - 100 * u, y: py(star.y) - 100 * u, w: 200 * u, h: 200 * u, op: 0 }) : -1;
+  // The ball of light, with two fainter ones trailing it.
+  const orbs = B.orb && P.orb ? [1, 0.5, 0.25].map((op, i) => {
+    const z = ORB * (big ? 1.15 : 1) * (1 - 0.18 * i);
+    return { l: s.layer({ i: P.orb, x: cx - z / 2, y: ground - z / 2, w: z, h: z, op: 0 }), op, lag: i * 0.035 };
+  }) : [];
+  // The dive's splash at the bottom edge: a ring of light and drops of light thrown up, falling back under gravity.
+  const sx = cx, sy = H - 10;
+  const ring = B.splash > 0 && P.ring ? s.layer({ i: P.ring, x: sx - 70, y: sy - 14, w: 140, h: 28, op: 0 }) : -1;
+  const drops = B.splash > 0 && P.drop ? [[-150, 620], [-70, 820], [10, 900], [90, 760], [170, 600]].map(([vx, vy]) => ({ l: s.layer({ i: P.drop, x: sx - DROP / 2, y: sy - DROP / 2, w: DROP, h: DROP, op: 0 }), vx, vy })) : [];
   const skip = s.region(null, ['skip'], 'skip');
 
   const spring = 'cubic-bezier(.2, 1.5, .35, 1)';
@@ -178,46 +246,58 @@ export async function playInARow(n: 5 | 10, code?: string | null): Promise<void>
       // Reduce Motion: only fades.
       s.anim(holder, [{ opacity: 0 }, { opacity: 1 }], { d: 240, dl: 80, easing: 'ease-out', fill: 'backwards' });
       for (const l of [preL, postL, glow]) if (l >= 0) s.anim(l, [{ opacity: 0 }, { opacity: l === glow ? 0.75 : 1 }], { d: 240, dl: 120, easing: 'ease-out', fill: 'backwards' });
-      s.hap(top, [10]);
-      s.ev(dur - 200, 'end');
+      s.hap(120, [10]);
+      s.ev(endMs, 'end');
       return;
     }
-    // The trail: the lines shoot up behind the character and thin out as it slows near the top.
+    const nT = ms(numT);
+    // The trail: the lines shoot up behind it as it comes in at the bottom and thin out as it slows.
     lines.forEach((l, i) => {
       s.anim(l, [{ opacity: 0, transform: 'translate(0px, 80px) scale(1, .2)' }, { opacity: 1, transform: 'translate(0px, -40px) scale(1, 1)', offset: 0.45 },
-        { opacity: 0, transform: 'translate(0px, -160px) scale(.6, .5)' }], { d: 380, dl: off + 20 + i * 25, easing: 'ease-out', fill: 'backwards' });
+        { opacity: 0, transform: 'translate(0px, -160px) scale(.6, .5)' }], { d: 360, dl: Math.max(0, ms(E.in) - 40) + i * 25, easing: 'ease-out', fill: 'backwards' });
     });
-    // The number arrives as the character reaches the top: popped in on a spring, settling with a small squash.
-    s.anim(holder, [
+    // The number: popped in on a spring and settling with a small squash; a hit punches it in harder, from its foot.
+    s.anim(holder, B.hit ? [
+      { opacity: 0, transform: 'scale(.15, .3)' }, { opacity: 1, transform: 'scale(1.3, 1.22)', offset: 0.28 },
+      { transform: 'scale(.9, 1.06)', offset: 0.55 }, { transform: 'scale(1.04, .98)', offset: 0.78 }, { opacity: 1, transform: 'scale(1)' },
+    ] : [
       { opacity: 0, transform: 'scale(.2)' }, { opacity: 1, transform: 'scale(1.18, 1.1)', offset: 0.42 },
       { transform: 'scale(.94, 1.04)', offset: 0.7 }, { opacity: 1, transform: 'scale(1)' },
-    ], { d: 420, dl: top - 40, easing: 'ease-out', fill: 'backwards' });
-    // The words come in once the character has landed clear of them (it flies up in front of the number).
-    for (const l of [preL, postL]) if (l >= 0) s.anim(l, [{ opacity: 0, transform: 'translate(0px, 10px) scale(.9)' }, { opacity: 1, transform: 'none' }], { d: 260, dl: land + 40, easing: spring, fill: 'backwards' });
-    s.anim(glow, [{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'scale(1.15)', offset: 0.5 }, { opacity: 0.75, transform: 'scale(1)' }], { d: 520, dl: top - 40, easing: 'ease-out', fill: 'backwards' });
+    ], { d: B.hit ? 460 : 420, dl: B.hit ? nT : nT - 40, easing: 'ease-out', fill: 'backwards' });
+    if (flash >= 0) s.anim(flash, [{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'scale(1)', offset: 0.18 }, { opacity: 0, transform: 'scale(1.7)' }], { d: 300, dl: nT, easing: 'ease-out', fill: 'backwards' });
+    for (const l of [preL, postL]) if (l >= 0) s.anim(l, [{ opacity: 0, transform: 'translate(0px, 10px) scale(.9)' }, { opacity: 1, transform: 'none' }], { d: 260, dl: ms(wordsT), easing: spring, fill: 'backwards' });
+    s.anim(glow, [{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'scale(1.15)', offset: 0.5 }, { opacity: 0.75, transform: 'scale(1)' }], { d: 520, dl: nT - 40, easing: 'ease-out', fill: 'backwards' });
     if (rays >= 0) {
-      s.anim(rays, [{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1)' }], { d: 420, dl: top, easing: spring, fill: 'backwards' });
-      s.anim(rays, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(40deg)' }], { d: dur, easing: 'linear' });
+      s.anim(rays, [{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1)' }], { d: 420, dl: nT, easing: spring, fill: 'backwards' });
+      s.anim(rays, [{ transform: 'rotate(0deg)' }, { transform: `rotate(${36 * dir}deg)` }], { d: dur, easing: 'linear' });
     }
-    // The landing: the number gets a nudge from the thump, dust puffs out, and for ten the ring runs out.
-    s.anim(holder, [{ transform: 'scale(1)' }, { transform: 'scale(1.06, .92)', offset: 0.3 }, { transform: 'scale(1)' }], { d: 260, dl: land, easing: 'ease-out' });
-    puffs.forEach((l, i) => {
-      // (for ten two more, smaller and slower, rising higher: a cloud of gold dust)
-      const sd = i % 2 ? 1 : -1, far = i > 1 ? 30 : big ? 58 : 44, upk = i > 1 ? 30 : 10;
-      s.anim(l, [{ opacity: 0, transform: 'translate(0px, 0px) scale(.4)' }, { opacity: 0.9, transform: `translate(${sd * 8 * u}px, 0px) scale(.6)`, offset: 0.08 },
-        { opacity: 0, transform: `translate(${sd * far * u}px, ${-upk * u}px) scale(${i > 1 ? 1.1 : 1.4})` }],
-        { d: i > 1 ? 620 : 420, dl: land + (i > 1 ? 40 : 0), easing: 'ease-out', fill: 'backwards' });
-    });
-    if (ring >= 0) s.anim(ring, [{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'scale(.45)', offset: 0.06 }, { opacity: 0, transform: 'scale(2.2)' }],
-      { d: 520, dl: land, easing: 'ease-out', fill: 'backwards' });
-    // Haptics only: a light tick at take-off, one as the number lands, the thump of the landing.
-    s.hap(off, [8]);
-    s.hap(top, [10]);
-    s.hap(land, big ? [22, 40, 12] : [16]);
-    s.ev(top, 'top');
-    s.ev(land, 'land');
+    if (halo >= 0 && star) s.anim(halo, [{ opacity: 0, transform: 'scale(.25)' }, { opacity: 1, transform: 'scale(.7)', offset: 0.15 }, { opacity: 0, transform: `scale(${big ? 2.6 : 2.1})` }], { d: 520, dl: ms(star.t), easing: 'ease-out', fill: 'backwards' });
+    // The ball of light: its path sampled from the one gravity (moveLib.ts), each trailing ball a little behind.
+    if (B.orb) {
+      const O = B.orb;
+      for (const o of orbs) {
+        // (gone the moment it bursts into the number: the last keyframe, which the phone holds)
+        const at = (t: number) => { const q = O.at(Math.max(O.from, t - o.lag)); return { x: q[0] * u, y: -q[1] * u, op: t >= O.to ? 0 : o.op }; };
+        const sm = sampled(at, O.from + o.lag, O.to + 0.017);
+        s.anim(o.l, sm.kfs, { d: sm.d, dl: sm.dl, easing: 'linear' });
+      }
+    }
+    if (ring >= 0) s.anim(ring, [{ opacity: 0, transform: 'scale(.3, .5)' }, { opacity: 1, transform: 'scale(.6, .8)', offset: 0.1 }, { opacity: 0, transform: 'scale(2.3, 1.4)' }], { d: 460, dl: ms(B.splash), easing: 'ease-out', fill: 'backwards' });
+    const gpx = G * u;
+    for (const d of drops) {
+      const sm = sampled((t) => { const q = t - B.splash; return { x: d.vx * q, y: -(d.vy * q - (gpx * 0.16 * q * q) / 2), op: q < 0.3 ? 1 : Math.max(0, 1 - (q - 0.3) / 0.25) }; }, B.splash, B.splash + 0.55);
+      s.anim(d.l, sm.kfs, { d: sm.d, dl: sm.dl, easing: 'linear' });
+    }
+    // Haptics only: a tick as it comes in, one with every clap or burst, a firm one for a hit, the number, the splash.
+    s.hap(ms(E.in), [8]);
+    for (const b of B.bursts) s.hap(ms(b.t), b.p > 0.8 ? [14] : [8]);
+    if (!B.bursts.some((b) => Math.abs(b.t - numT) < 0.03)) s.hap(nT, [10]);
+    if (B.splash > 0) s.hap(ms(B.splash), [12]);
+    s.ev(nT, 'num');
+    B.bursts.forEach((b, i) => s.ev(ms(b.t), `b${i}`));
+    if (B.splash > 0) s.ev(ms(B.splash), 'splash');
     // Gone once it has dropped back out of sight.
-    s.ev(dur - 150, 'end');
+    s.ev(endMs, 'end');
   });
   s.cue('skip', () => { s.tap(0, skip, false); }, { fin: true });
   s.data.start = 'in';
@@ -229,28 +309,37 @@ export async function playInARow(n: 5 | 10, code?: string | null): Promise<void>
   let played: Played | null = null, closed = false;
   let done!: () => void;
   const gone = new Promise<void>((r) => { done = r; });
-  const close = (ms: number) => {
+  const close = (t: number) => {
     if (closed) return;
     closed = true;
-    stage.call('sparksDo', { id: sid, a: 'off', ms });
-    me.hide(0, ms);
-    void (played?.end(ms) ?? Promise.resolve()).then(() => done());
+    stage.call('sparksDo', { id: sid, a: 'off', ms: t });
+    me.hide(0, t);
+    void (played?.end(t) ?? Promise.resolve()).then(() => done());
   };
+  const burst = (x: number, y: number, k: number, power: number) => stage.call('sparksDo', { id: sid, a: 'burst', x, y, n: Math.round(k * (lite ? 0.6 : 1)), power });
   const on = (e: MomentEvent) => {
-    if (e.n === 'top') stage.call('sparksDo', { id: sid, a: 'burst', x: cx, y: numY, n: big ? 46 : 28, power: big ? 1.05 : 0.8 });
-    else if (e.n === 'land') stage.call('sparksDo', { id: sid, a: 'burst', x: cx, y: ground - 6, n: big ? 60 : 30, power: big ? 1.15 : 0.85 });
+    // (the number bursts where it arrives, the uppercut's at the fist that hits it; claps, the star and the hug at the body)
+    if (e.n === 'num') { if (name !== 'uppercut') burst(cx, numY, big ? 46 : B.hit ? 36 : 28, big || B.hit ? 1.05 : 0.8); }
+    else if (/^b\d+$/.test(e.n)) {
+      const b = B.bursts[Number(e.n.slice(1))];
+      if (b) burst(name === 'uppercut' ? cx : px(b.x), name === 'uppercut' ? numY + inkBelow(NUM_SIZE(n)) * 0.5 : py(b.y), b.n, b.p);
+    } else if (e.n === 'splash') burst(sx, sy, big ? 30 : 20, 0.75);
     else if (e.n === 'end') close(200);
     else if (e.n === 'skip') close(140);
   };
-  await Promise.all([ready([P.num, P.pre, P.post, P.line, P.ring, P.puff].filter((i) => i), 700), (reduced() ? Promise.resolve() : me.warmLeap(n, p.rise, p.apex, true)).catch(() => {})]);
+  await Promise.all([ready([P.num, P.pre, P.post, P.line, P.ring, P.halo, P.orb, P.drop].filter((i) => i), 700), (still ? Promise.resolve() : me.warmMove(g, p.rise, p.apex, true, mv)).catch(() => {})]);
   try { played = await play(s, on); } catch { stage.call('sparksDo', { id: sid, a: 'off', ms: 0 }); me.hide(0, 0); return; }
-  if (still) { me.place(p.rect, 0, true, false); me.face('laugh', dur); }
+  keepVersion('row', mv);
+  if (still) { me.place({ ...p.rect, y: ground - Math.round(GROUND * u) }, 0, true, false); me.face('laugh', dur); }
   else {
-    // The leap starts before the character is put on screen, so it is never seen standing where it will land.
-    await me.leap(n, p.rise, p.apex);
+    // The flight starts before the character is put on screen, so it is never seen standing anywhere.
+    await me.move(g, p.rise, p.apex, mv);
     me.place(p.rect, 0, true, true);
   }
   // Never left on screen if the phone did not answer.
   setTimeout(() => close(200), dur + 600);
   return gone;
 }
+
+/** The moves by name, for the checks (appCheck.ts) and previews. */
+export const ROW_MOVES = AIR;

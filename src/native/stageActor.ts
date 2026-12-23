@@ -7,7 +7,7 @@ import { bendyData, isMyCode, parse, type Xp } from '../ui/figure';
 import { ENERGY, SIGNATURE, acted } from '../ui/rig';
 import { SCRIPTS, type Gesture } from '../ui/feelings';
 import { BendyStage, FEELS, type BendyInfo, type Cmd } from '../ui/bendyStage';
-import { MOVE_MS } from '../ui/stageMoves';
+import { MOVE_MS, MOVE_VERSIONS } from '../ui/stageMoves';
 import { TURN_N, turnIndex, type Want } from '../ui/bendy';
 import { myFigureCode, sparkle, type Actor } from '../ui/actor';
 import { keepHabit, persona, personaOf, restFace, type Persona } from '../data/persona';
@@ -79,6 +79,18 @@ export function trackOf(info: BendyInfo, bold: boolean, feel: Persona, c: Cmd): 
 /** The version of a big move played last on this phone (-1: none yet). */
 function lastVersion(g: string) { try { const v = Number(localStorage.getItem(`moveV:${g}`)); return Number.isFinite(v) && localStorage.getItem(`moveV:${g}`) !== null ? v : -1; } catch { return -1; } }
 function keptVersion(g: string, v: number) { try { localStorage.setItem(`moveV:${g}`, String(v)); } catch { /* */ } }
+/** Which of `n` versions plays next under `key`: not the one played last. Up to 3 the next ones in turn; past that (a
+ *  library of moves, each two ways round: the first half one way, the second the other) any other move, either way. */
+export function pickVersion(key: string, n: number): number {
+  const last = lastVersion(key);
+  if (n <= 3) return (last + 1 + Math.floor(Math.random() * 2)) % 3;
+  const half = n / 2, prev = last < 0 ? -1 : last % half;
+  let m = Math.floor(Math.random() * (half - (prev < 0 ? 0 : 1)));
+  if (prev >= 0 && m >= prev) m++;
+  return m + (Math.random() < 0.5 ? 0 : half);
+}
+/** Notes the version that played under `key`. */
+export const keepVersion = keptVersion;
 
 // ---------- what Android already has: pictures and feelings are kept per character and pixel size (`scope`), so the
 // next screen's character (onboarding builds a new one for each screen) reuses them without drawing them again.
@@ -196,7 +208,7 @@ export function warmTurns(g: string, k: number, width: number, cls = ''): Promis
   const gap = () => new Promise<void>((r) => setTimeout(r, 0));
   return (async () => {
     const bodies = new Set<number>(), heads = new Set<string>();
-    for (let v = 0; v < 3; v++) {
+    for (let v = 0; v < (MOVE_VERSIONS[g] ?? 3); v++) {
       await gap();
       const t = trackOf(info, bold, who, { e: ENERGY[who], g, ms: MOVE_MS[g], k, v, p: SCRIPTS[SIGNATURE[who]]?.pose ?? '' });
       for (const [i, face] of turnsOf(t)) { bodies.add(i); heads.add(`${i}|${face || rest}`); }
@@ -244,9 +256,9 @@ export interface StageActor extends Actor {
   warmLeap(n: 5 | 10, rise?: number, apex?: number, now?: boolean): Promise<void>;
   /** A big whole-body move by name (stageMoves.ts MOVES: 'leap5', 'leap10', 'power'), `k` its own setting; resolves
    *  once it is playing; `a` how high it rises (box units), when the screen limits it. */
-  move(g: string, k?: number, a?: number): Promise<void>;
+  move(g: string, k?: number, a?: number, v?: number): Promise<void>;
   /** Gets a move ready ahead (its numbers and pictures). */
-  warmMove(g: string, k?: number, a?: number, now?: boolean): Promise<void>;
+  warmMove(g: string, k?: number, a?: number, now?: boolean, v?: number): Promise<void>;
   /** Resolved once its first pictures are with the phone. */
   readonly ready: Promise<void>;
   readonly native: true;
@@ -309,9 +321,9 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
   /** A big move as it will play: its version (never the one played last time, so it never feels canned) chosen once
    *  and kept until it plays (warmMove readies the same one), and the personality's own pose it ends with. */
   const versions = new Map<string, number>();
-  const bigMove = (g: string, k: number, a?: number): Cmd => {
-    let v = versions.get(g);
-    if (v === undefined) { const last = lastVersion(g); v = (last + 1 + Math.floor(Math.random() * 2)) % 3; versions.set(g, v); }
+  const bigMove = (g: string, k: number, a?: number, force?: number): Cmd => {
+    let v = force ?? versions.get(g);
+    if (v === undefined) { v = pickVersion(g, MOVE_VERSIONS[g] ?? 3); versions.set(g, v); }
     return { e: ENERGY[who], g, ms: MOVE_MS[g], k, v, p: SCRIPTS[SIGNATURE[who]]?.pose ?? '', ...(a ? { a: Math.round(a) } : {}) };
   };
   /** Gets a move ready (its numbers, its faces); true when it can play. A move asked to play now waits at most
@@ -453,16 +465,16 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
     },
     leap(n, rise = 0, apex) { return api.move(n === 10 ? 'leap10' : 'leap5', rise, apex); },
     warmLeap(n, rise = 0, apex, now = false) { return api.warmMove(n === 10 ? 'leap10' : 'leap5', rise, apex, now); },
-    move(g, k = 0, a) {
+    move(g, k = 0, a, v) {
       if (gone || reduced() || !MOVE_MS[g]) return Promise.resolve();
       lastAct = performance.now();
-      const c = bigMove(g, k, a);
+      const c = bigMove(g, k, a, v);
       versions.delete(g); keptVersion(g, c.v ?? 0);
       return ready(c).then((key) => { if (key && !gone) call('act', { id, a: 'play', key }); });
     },
-    warmMove(g, k = 0, a, now = false) {
+    warmMove(g, k = 0, a, now = false, v) {
       if (!MOVE_MS[g]) return Promise.resolve();
-      return ready(bigMove(g, k, a), !now).then(() => {});
+      return ready(bigMove(g, k, a, v), !now).then(() => {});
     },
     hop(k = 0.5) { cmd(bold && k >= 0.8 ? { g: 'boldhop', ms: 1250 } : { g: 'hop', k: bold ? Math.min(1, k * 1.25) : k, ms: 480 + 160 * k }); },
     // a long cheer (the power-up holds one for its whole moment) keeps its length; a plain one plays its script's own

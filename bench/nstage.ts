@@ -63,3 +63,7 @@ W.__frames = () => frames;
 W.__leap = (n: 5 | 10, rise?: number) => Promise.all(nat.map((x) => x.leap(n, rise)));
 W.__warmLeap = (n: 5 | 10, rise?: number) => Promise.all(nat.map((x) => x.warmLeap(n, rise)));
 W.__calls = () => calls.splice(0);
+/** window.__move(g, k, a, v): a big move by name (stageMoves.ts MOVES, e.g. 'row5' with move version v) on the native
+ *  ones; __warmMove gets it ready first. */
+W.__move = (g: string, k?: number, a?: number, v?: number) => Promise.all(nat.map((x) => x.move(g, k, a, v)));
+W.__warmMove = (g: string, k?: number, a?: number, v?: number) => Promise.all(nat.map((x) => x.warmMove(g, k, a, true, v)));
