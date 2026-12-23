@@ -12,6 +12,7 @@ import { account } from '../cloud/auth';
 import { lt } from '../i18n/learn';
 import { kitOn } from '../native';
 import { CLIP_BUCKET, removeMyClipFiles, uploadClip } from '../cloud/clipFiles';
+import { installId } from '../net';
 
 const KEY = 'harakatHelp';
 export const helpChoice = (): 'on' | 'off' | null => {
@@ -86,11 +87,14 @@ export class ClipJar {
 
 /** Deletes every clip this account shared. */
 export async function forgetMyClips(): Promise<number> {
+  // Recite mode's whole-ayah clips (by this phone, no account needed), then the harakat check's (signed in)
+  const recite = await forgetReciteClips().catch(() => 0);
+  if (!account()) return recite;
   const sb = await supabase();
   await removeMyClipFiles(sb);
   const { data, error } = await sb.rpc('harakat_forget_mine');
   if (error) throw error;
-  return (data as number) ?? 0;
+  return recite + ((data as number) ?? 0);
 }
 
 /** Asked once, at the check of a tasmi' where the server flagged a word. */
@@ -122,4 +126,71 @@ export function openHelpSheet() {
   d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
   document.body.append(d);
   d.showModal();
+}
+
+// Recite mode, phase 3 (owner 2026-12-16): whole-ayah clips from reciters who said yes to "Help Monaya listen better"
+// (the same choice as the harakat check's, `harakatHelp`; never in the Kids space). One clip per mistake card: the
+// ayah (≤ 20 s, Ogg Opus ~2 KB/s, cut by the phone: SpeechPlugin / ClipRecorder), what the checker flagged in it and
+// the reciter's own press (Good catch / Not a mistake + a reason). They wait on this phone (≤ 8, localStorage
+// `reciteClipQueue`, device-only) and go up quietly in the background (recite_clip_add): when online, not on Data
+// Saver, again when the app comes back or the connection returns. Today's limit reached: the rest are dropped.
+export interface ReciteClip {
+  s: number; a: number; words: string[];
+  flag: Record<string, unknown>;
+  verdict: 'good' | 'not' | null; why: string | null; level: string | null;
+  ms: number; audio: string;
+}
+
+const QKEY = 'reciteClipQueue', MAX = 8;
+const read = (): ReciteClip[] => { try { return JSON.parse(localStorage.getItem(QKEY) ?? '[]') as ReciteClip[]; } catch { return []; } };
+const write = (q: ReciteClip[]) => { try { if (q.length) localStorage.setItem(QKEY, JSON.stringify(q.slice(-MAX))); else localStorage.removeItem(QKEY); } catch { /* storage full: dropped */ } };
+
+export function queueClip(c: ReciteClip) {
+  write([...read(), c]);
+  void flushClips();
+}
+
+let busy = false;
+export async function flushClips(): Promise<void> {
+  if (busy || !navigator.onLine) return;
+  if ((navigator as unknown as { connection?: { saveData?: boolean } }).connection?.saveData) return;
+  if (!read().length) return;
+  busy = true;
+  try {
+    const sb = await supabase();
+    for (;;) {
+      const q = read();
+      const c = q[0];
+      if (!c) break;
+      const { error } = await sb.rpc('recite_clip_add', {
+        p_install: installId(), p_surah: c.s, p_ayah: c.a, p_words: c.words, p_flag: c.flag,
+        p_verdict: c.verdict, p_why: c.why, p_level: c.level, p_dur_ms: Math.round(c.ms), p_audio: c.audio,
+      });
+      if (error) {
+        const code = (error as { code?: string }).code;
+        if (code === '54000') { write([]); break; } // today's limit: nothing more today
+        if (code === '22023' || code === '42883') { write(read().slice(1)); continue; } // refused: this one goes
+        break; // offline or the server busy: try again later
+      }
+      write(read().slice(1));
+    }
+  } catch { /* offline: later */ } finally { busy = false; }
+}
+
+let hooked = false;
+export function watchClips() {
+  if (hooked) return;
+  hooked = true;
+  addEventListener('online', () => void flushClips());
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void flushClips(); });
+  void flushClips();
+}
+
+/** Deletes every clip this phone (and account) sent. */
+export async function forgetReciteClips(): Promise<number> {
+  write([]);
+  const sb = await supabase();
+  const { data, error } = await sb.rpc('recite_clips_forget', { p_install: installId() });
+  if (error) throw error;
+  return (data as number) ?? 0;
 }

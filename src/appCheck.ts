@@ -30,6 +30,7 @@ export const CHECKS: Record<string, Run> = {
   'moment:flame': () => badge(0).then((b) => cel({ kind: 'flame', badge: b, days: 7 })),
   'moment:hifz': () => cel({ kind: 'hifz', s: 112, step: 2, from: 1, title: 'Al-Ikhlas', sub: 'Gold' }),
   'moment:streak': () => import('./ui/streakMoment').then((m) => void m.streakMoment(8, week() as any, todayOf(week()))),
+  'moment:streak7': () => import('./ui/streakMoment').then((m) => void m.streakMoment(7, week() as any, todayOf(week()))),
   'moment:powerup': () => import('./ui/powerUp').then((m) => void m.powerUp(30)),
   'moment:unlock-shop': () => import('./ui/unlock').then((m) => m.playUnlock('shop' as any, () => {}, () => {})),
   'moment:unlock-room': () => import('./ui/unlock').then((m) => m.playUnlock('room' as any, () => {}, () => {})),

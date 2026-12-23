@@ -25,11 +25,15 @@ import { sfx } from './sfx';
 import { saveWhy, tailor, WHY_IC, WHYS, type Why } from './firstSteps';
 import { stageOn } from '../native/stage';
 import { stageActor, warmFeelings, type StageActor } from '../native/stageActor';
-import { isNative, kitOn } from '../native';
+import { kitOn } from '../native';
 import type { ObOpt, ObView } from '../native/screens/onboard';
 import type { HifzGoalModel } from './hifzToday';
+import { bandOf, setLearnerAge, type Age } from '../data/learner';
+import { charState } from './charStates';
 
-type Screen = 'hi' | 'few' | 'why' | 'react' | 'pages' | 'pagesSay' | 'tasbih' | 'tasbihSay' | 'hifz' | 'heard' | 'heardSay' | 'coming' | 'done';
+/** screens that ask something: the character thinks a moment after they show */
+const ASKS = new Set<string>(['who', 'why', 'pages', 'tasbih', 'hifz', 'heard']);
+type Screen = 'hi' | 'who' | 'few' | 'why' | 'react' | 'pages' | 'pagesSay' | 'tasbih' | 'tasbihSay' | 'hifz' | 'heard' | 'heardSay' | 'coming' | 'done';
 const PAGES = [1, 2, 5, 10, 20] as const;
 const PAGE_MIN: Record<number, number> = { 1: 2, 2: 3, 5: 8, 10: 15, 20: 30 };
 const TASBIH = [33, 100, 300, 1000, 0] as const;
@@ -37,6 +41,9 @@ const TASBIH_MIN: Record<number, number> = { 33: 1, 100: 2, 300: 5, 1000: 15 };
 const HEARD = ['instagram', 'tiktok', 'youtube', 'friend', 'store', 'masjid', 'search', 'other'] as const;
 type Heard = (typeof HEARD)[number];
 const HEARD_IC: Record<Heard, string> = { instagram: 'film', tiktok: 'film', youtube: 'play', friend: 'users', store: 'download', masjid: 'moon', search: 'search', other: 'sparkle' };
+/** "How old is the learner?" (hadith method doc, "For every age: one path for everyone"): a neutral age screen, a number
+ *  picker that hints nothing about what changes at any age; only the band is kept (data/learner.ts), never the number. */
+const AGE_MIN = 3, AGE_MAX = 99, AGE_QUICK = [6, 9, 12, 15, 18, 30, 45, 60, 75];
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Shows the flow (once: nothing when both questions were answered before). The language is the phone's, or the
@@ -73,12 +80,27 @@ export function openOnboarding(preview = false) {
   // The first week's timeline (owner request 2026-11-24): only for someone new.
   const comingPart: Screen[] = daysOpened() <= 2 ? ['coming'] : [];
   const screens: Screen[] = kept?.screens.length ? kept.screens : asked ? ['hi', ...goalsPart, 'done']
-    : pace ? ['hi', 'few', 'why', 'react', ...goalsPart, 'heard', 'heardSay', ...comingPart, 'done']
-    : ['hi', 'why', 'react', 'heard', 'heardSay', ...comingPart];
+    : pace ? ['hi', 'who', 'few', 'why', 'react', ...goalsPart, 'heard', 'heardSay', ...comingPart, 'done']
+    : ['hi', 'who', 'why', 'react', 'heard', 'heardSay', ...comingPart];
   const picked = new Set<Why>(kept?.picked ?? []);
   let pagesN: number | null = kept?.pagesN ?? null;
   let tasbihN: number | null = kept?.tasbihN ?? null;
+  /** How the character answers each screen, from the shared character states (charStates.ts): the same on the page and
+   *  on the phone. A question: it thinks; an answer: it cheers for a big one, nods and hops for a small one. */
+  const cueFor = (s: Screen, a: Actor | null | undefined) => {
+    if (s === 'hi' || s === 'coming') charState(a, 'wave', { ms: s === 'hi' ? 2400 : 2000 });
+    else if (s === 'react' || s === 'heardSay' || s === 'done') charState(a, 'cheer', { ms: s === 'done' ? 2200 : 1800 });
+    else if (s === 'pagesSay') charState(a, (pagesN ?? 1) >= 5 ? 'cheer' : 'right', { ms: 2000, streak: 1 });
+    else if (s === 'tasbihSay') charState(a, (tasbihN ?? 0) >= 300 ? 'cheer' : tasbihN ? 'right' : 'talk', { ms: 2000, streak: 1 });
+    else if (s === 'few') charState(a, 'talk');
+    else charState(a, 'think');
+  };
   let heard: Heard | null = kept?.heard ?? null;
+  let age: Age | null = kept?.age ?? null;
+  /** the number on the picker while this screen is open; only its band is ever kept */
+  let ageN: number | null = null;
+  const stepAge = (d: number) => { ageN = ageN === null ? 10 : Math.max(AGE_MIN, Math.min(AGE_MAX, ageN + d)); age = bandOf(ageN); };
+  const setAge = (n: number) => { ageN = n; age = bandOf(n); };
   let i = fresh ? Math.min(Math.max(0, kept!.i), screens.length - 1) : 0;
   let ending = false;
   /** A screen this person sees: the hifz goal only for memorisers. */
@@ -87,7 +109,7 @@ export function openOnboarding(preview = false) {
   const step = (k: number, dir: number) => { let j = k + dir; while (j >= 0 && j < screens.length && !shown(screens[j])) j += dir; return j; };
   let hifzForm: { el: HTMLElement; promise: HTMLElement; save: () => void } | null = null;
   let nativeHifzSave: (() => void) | null = null;
-  const persist = () => preview || keepProgress({ at: Date.now(), asked, screens, i, picked: [...picked], pagesN, tasbihN, heard });
+  const persist = () => preview || keepProgress({ at: Date.now(), asked, screens, i, picked: [...picked], pagesN, tasbihN, heard, age });
   let typing = 0;
 
   const code = myFigureCode() ?? encode(normalize({ ...DEFAULT, face: 0 }));
@@ -146,7 +168,7 @@ export function openOnboarding(preview = false) {
     return make(big, hold);
   };
   const castOf = (s: Screen): [boolean, number | undefined] => {
-    const ask = s === 'why' || s === 'pages' || s === 'tasbih' || s === 'hifz' || s === 'heard';
+    const ask = s === 'who' || s === 'why' || s === 'pages' || s === 'tasbih' || s === 'hifz' || s === 'heard';
     return [!ask, s === 'pagesSay' ? 2 : s === 'tasbihSay' && tasbihN ? 1 : undefined];
   };
   let warmT = 0;
@@ -173,7 +195,7 @@ export function openOnboarding(preview = false) {
       set(v);
       opts.forEach((o, k) => { const on = vals[k] === v; o.classList.toggle('on', on); o.setAttribute('aria-pressed', String(on)); });
       go.disabled = false;
-      sfx.pop(1); a?.hop(0.3); haptic(8);
+      sfx.pop(1); charState(a, 'tap'); haptic(8);
     }));
     go.disabled = cur() === null;
     return h('div', { class: 'ob-list' }, ...opts);
@@ -188,7 +210,7 @@ export function openOnboarding(preview = false) {
     const s = screens[i];
     bar.style.width = `${Math.round(((i + 1) / screens.length) * 100)}%`;
     back.style.visibility = i ? 'visible' : 'hidden';
-    skip.style.visibility = s === 'why' || s === 'pages' || s === 'tasbih' || s === 'hifz' || s === 'heard' ? 'visible' : 'hidden';
+    skip.style.visibility = s === 'who' || s === 'why' || s === 'pages' || s === 'tasbih' || s === 'hifz' || s === 'heard' ? 'visible' : 'hidden';
     const bubble = h('p', { class: 'ob-say' });
     const [big, hold] = castOf(s);
     const ask = !big;
@@ -212,7 +234,7 @@ export function openOnboarding(preview = false) {
           h('span', { class: 'ob-ic', 'aria-hidden': 'true' }, icon(WHY_IC[w], 24)),
           h('span', { class: 'ob-txt' }, h('b', {}, fe(`why.${w}` as FrontKey)), h('small', {}, fe(`why.${w}Sub` as FrontKey))),
           h('span', { class: 'ob-tick', 'aria-hidden': 'true' }, icon('check', 16))], () => {
-          if (picked.has(w)) picked.delete(w); else { picked.add(w); sfx.pop(picked.size); a?.hop(0.25); }
+          if (picked.has(w)) picked.delete(w); else { picked.add(w); sfx.pop(picked.size); charState(a, 'tap'); }
           b.classList.toggle('on', picked.has(w));
           b.setAttribute('aria-pressed', String(picked.has(w)));
           go.disabled = !picked.size;
@@ -247,7 +269,21 @@ export function openOnboarding(preview = false) {
         go.disabled = false;
       }, () => { go.disabled = false; });
     }
-    else if (s === 'heard') {
+    else if (s === 'who') {
+      line = fe('ob.who');
+      const num = h('b', { class: 'ob-age-n', 'aria-live': 'polite' }, ageN === null ? '?' : String(ageN));
+      const quick = AGE_QUICK.map((q) => h('button', { class: `ob-age-q${ageN === q ? ' on' : ''}`, type: 'button', 'aria-pressed': String(ageN === q), onclick: () => upd(() => setAge(q)) }, String(q)));
+      const upd = (f: () => void) => {
+        f(); num.textContent = String(ageN);
+        quick.forEach((b, k) => { const on = AGE_QUICK[k] === ageN; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+        go.disabled = false; sfx.pop(1); charState(a, 'tap'); haptic(8); persist(); warmNext();
+      };
+      const step = (d: number, label: string) => h('button', { class: 'ob-age-step', type: 'button', 'aria-label': label, onclick: () => upd(() => stepAge(d)) }, d < 0 ? '−' : '+');
+      body.push(h('p', { class: 'ob-hint' }, fe('ob.whoHint')),
+        h('div', { class: 'ob-age' }, step(-1, fe('ob.ageLess')), h('div', { class: 'ob-age-box' }, h('small', {}, fe('ob.ageLabel')), num), step(1, fe('ob.ageMore'))),
+        h('div', { class: 'ob-age-quick' }, ...quick));
+      go.disabled = ageN === null;
+    } else if (s === 'heard') {
       line = fe('ob.heard');
       body.push(single(HEARD, () => heard, (v) => { heard = v; }, (v) => [
         h('span', { class: `ob-ic h-${v}`, 'aria-hidden': 'true' }, icon(HEARD_IC[v], 22)),
@@ -289,14 +325,8 @@ export function openOnboarding(preview = false) {
     onStage = na;
     say(bubble, line, a);
     warmNext();
-    if (s === 'hi') setTimeout(() => a?.wave(2400), 380);
-    else if (s === 'react' || s === 'heardSay') setTimeout(() => a?.cheer(1700), 420);
-    else if (s === 'pagesSay') setTimeout(() => (pagesN ?? 1) >= 5 ? a?.cheer(2000) : (a?.nod(), a?.hop(0.6)), 420);
-    else if (s === 'tasbihSay') setTimeout(() => (tasbihN ?? 0) >= 300 ? a?.cheer(2000) : tasbihN ? a?.hop(0.6) : a?.nod(), 420);
-    else if (s === 'done') setTimeout(() => { a?.cheer(2200); sfx.shimmer(); }, 420);
-    else if (s === 'few') setTimeout(() => a?.nod(), 400);
-    else if (s === 'coming') setTimeout(() => a?.wave(2000), 420);
-    else if (s === 'why' || s === 'pages' || s === 'tasbih' || s === 'hifz' || s === 'heard') setTimeout(() => a?.think(), 900);
+    if (s === 'done') setTimeout(() => sfx.shimmer(), 420);
+    setTimeout(() => cueFor(s, a), s === 'hi' ? 380 : ASKS.has(s) ? 900 : 420);
   }
 
 
@@ -311,11 +341,14 @@ export function openOnboarding(preview = false) {
     const view = (): ObView => {
       const s = screens[i];
       const [big] = castOf(s);
-      const v: ObView = { s, i, n: screens.length, back: canBack(), skip: s === 'why' || s === 'pages' || s === 'tasbih' || s === 'hifz' || s === 'heard',
+      const v: ObView = { s, i, n: screens.length, back: canBack(), skip: s === 'who' || s === 'why' || s === 'pages' || s === 'tasbih' || s === 'hifz' || s === 'heard',
         line: '', opts: [], go: fe('why.go'), goOff: false, ask: !big };
       const o = (id: string, title: string, on: boolean, hue: string, x: Partial<ObOpt> = {}): ObOpt => ({ id, title, on, hue, ...x });
       if (s === 'hi') v.line = fe('ob.hi');
-      else if (s === 'few') v.line = fe('ob.few');
+      else if (s === 'who') {
+        v.line = fe('ob.who'); v.hint = fe('ob.whoHint'); v.goOff = ageN === null;
+        v.age = { n: ageN, quick: AGE_QUICK, label: fe('ob.ageLabel'), less: fe('ob.ageLess'), more: fe('ob.ageMore') };
+      } else if (s === 'few') v.line = fe('ob.few');
       else if (s === 'react') {
         v.line = picked.size > 1 ? fe('ob.many') : picked.size ? fe(`ob.${[...picked][0]}` as FrontKey) : fe('ob.none');
       } else if (s === 'why') {
@@ -350,8 +383,8 @@ export function openOnboarding(preview = false) {
     const pick = (id: string) => {
       const [k, val] = id.split(':');
       if (id === 'path') setPathMode(!pathMode());
-      else if (k === 'w') { const w = val as Why; if (picked.has(w)) picked.delete(w); else { picked.add(w); sfx.pop(picked.size); nat && (onStageNat()?.hop(0.25)); } }
-      else { if (k === 'p') pagesN = Number(val); if (k === 't') tasbihN = Number(val); if (k === 'h') heard = val as Heard; sfx.pop(1); onStageNat()?.hop(0.3); }
+      else if (k === 'w') { const w = val as Why; if (picked.has(w)) picked.delete(w); else { picked.add(w); sfx.pop(picked.size); nat && charState(onStageNat(), 'tap'); } }
+      else { if (k === 'p') pagesN = Number(val); if (k === 't') tasbihN = Number(val); if (k === 'h') heard = val as Heard; if (k === 'n') { if (val === '-1' || val === '+1') stepAge(Number(val)); else setAge(Number(val)); } sfx.pop(1); charState(onStageNat(), 'tap'); }
       persist();
       nat?.paint();
     };
@@ -367,14 +400,7 @@ export function openOnboarding(preview = false) {
         code, view, pick, next: () => next(), back: () => { if (canBack()) { i = step(i, -1); draw(-1); } }, skip: () => skip.click(),
         gifts: () => { void import('../native/screens/weekGifts').then((w) => w.openWeekGiftsNative()); },
         hifzChanged: () => {},
-        cue: (s, a) => {
-          if (s === 'hi' || s === 'coming') a.wave(2400);
-          else if (s === 'react' || s === 'heardSay' || s === 'done') a.cheer(2000);
-          else if (s === 'pagesSay') { if ((pagesN ?? 1) >= 5) a.cheer(2000); else { a.nod(); a.hop(0.6); } }
-          else if (s === 'tasbihSay') { if ((tasbihN ?? 0) >= 300) a.cheer(2000); else if (tasbihN) a.hop(0.6); else a.nod(); }
-          else if (s === 'few') a.nod();
-          else a.think();
-        },
+        cue: (s, a) => cueFor(s as Screen, a),
       });
       nat = scr; natScreen = scr as never;
     });
@@ -393,20 +419,13 @@ export function openOnboarding(preview = false) {
     tailor(asked ? whyNow() : [...picked]);
   };
   const whyNow = (): Why[] => { try { return JSON.parse(localStorage.getItem('whyHere') ?? '[]'); } catch { return []; } };
-  // The phone's notification ask belongs to the onboarding, like Duolingo (Marwan 5 Dec): asked once as it ends,
-  // never on a later plain launch; the in-app goal-note ask is then not shown again.
-  const askNotes = () => {
-    try { localStorage.setItem('nudgeAsked', 'true'); } catch { /* private */ }
-    if (!isNative()) return;
-    void import('@capacitor/local-notifications').then(async ({ LocalNotifications }) => {
-      const p = await LocalNotifications.checkPermissions();
-      if (p.display === 'prompt' || p.display === 'prompt-with-rationale') await LocalNotifications.requestPermissions();
-    }).catch(() => {});
-  };
+  // The phone's notification ask no longer comes as the onboarding ends (design guidelines 2026-12-22): it waits for the
+  // first good moment, the first lesson finished or the first flame lit, with its reason (afterGoodMoment in nudges.ts).
   const finish = () => {
     if (ending) return;
     ending = true;
-    if (!preview) { markOnboarded(); keepProgress(null); askNotes(); }
+    if (!preview) mark('ev:ob-finish');
+    if (!preview) { markOnboarded(); keepProgress(null); }
     window.clearTimeout(typing);
     // Opened by the phone's move (`nt-still`): the phone fades it away from a picture, so it closes at once, the
     // character with it a moment later (it is in the picture); otherwise the page's own fade.
@@ -427,10 +446,13 @@ export function openOnboarding(preview = false) {
   };
   const next = () => {
     const s = screens[i];
+    // Where new people stop in the conversation (usage counts, no id): ev:ob-pages, ev:ob-heard…
+    if (!preview) mark(`ev:ob-${s.toLowerCase()}`);
     if (s === 'why' && !preview) saveWhy([...picked]);
     if (s === 'tasbihSay' || s === 'tasbih') apply();
     if (s === 'hifz') { if (!preview) { hifzForm?.save(); (nativeHifzSave as (() => void) | null)?.(); } sfx.shimmer(); }
     if (s === 'heard' && heard && !preview) { try { localStorage.setItem('heardFrom', heard); } catch { /* private */ } mark(`ev:heard-${heard}`); }
+    if (s === 'who' && age && !preview) { setLearnerAge(age); mark(`ev:age-${age}`); }
     haptic(12);
     sfx.tick();
     const j = step(i, 1);
@@ -450,6 +472,7 @@ export function openOnboarding(preview = false) {
     if (s === 'pages') pagesN = null;
     if (s === 'tasbih') { tasbihN = null; apply(); }
     if (s === 'heard') heard = null;
+    if (s === 'who') { age = null; ageN = null; }
     i = Math.min(screens.length - 1, i + 2);
     if (!shown(screens[i])) i = Math.min(screens.length - 1, step(i, 1));
     if (i === screens.length - 1 && screens[i] !== 'done') { finish(); return; }
@@ -470,7 +493,7 @@ export function openOnboarding(preview = false) {
   draw(1);
 }
 
-interface Progress { at: number; asked: boolean; screens: Screen[]; i: number; picked: Why[]; pagesN: number | null; tasbihN: number | null; heard: Heard | null }
+interface Progress { at: number; asked: boolean; screens: Screen[]; i: number; picked: Why[]; pagesN: number | null; tasbihN: number | null; heard: Heard | null; age?: Age | null }
 const KEY = 'obProgress';
 function keptProgress(): Progress | null {
   try {

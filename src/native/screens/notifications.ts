@@ -190,7 +190,7 @@ export function mount(root: HTMLElement): () => void {
       colN({ grow: 1, gap: 2 },
         tx(v.title, 15, L.text, { wt: 800, ln: 2 }),
         v.sub ? tx(v.sub, 14, L.muted, { ln: 2 }) : null,
-        tx(when(e.at), 12, L.muted, { op: 0.85 })),
+        tx(when(e.at), 12, L.muted)),
       !selecting && v.act ? act(v.act, tp.on(() => { haptic(6); seen(e.k); v.go(); }), gc, e.g === 'win' ? '#ff1d1a10' : '#ffffffff')
         : !selecting && v.claimed ? tx(`✓ ${nt('nt.claimed')}`, 12, '#ff2fb344', { wt: 900 }) : null,
       unread ? colN({ w: 8, h: 8, r: 4, bg: gc, abs: v.act ? [8, 8, null, null] : [12, 12, null, null] }) : null);

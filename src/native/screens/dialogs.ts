@@ -271,6 +271,35 @@ export function openThanksNative(later = false) {
   })();
 }
 
+/** Reminders, asked in context (design guidelines 2026-12-22: after a good moment, with the reason, never as the app
+ *  opens): the person's own character with a thumbs up, why the notes help, Yes please / Not now. */
+export function openNotesAskNative(o: { yes: () => void; no?: () => void }) {
+  void (async () => {
+    const f = await import('../../ui/figure');
+    const code = (() => { try { return localStorage.getItem('rankFigure'); } catch { return null; } })();
+    const fig = f.parse(code) ?? f.DEFAULT;
+    const W = 120, Hh = 134;
+    const me = await drawn(`notes-ask:${code ?? 'd'}`, () => {
+      const d = document.createElement('div'); d.style.cssText = `width:${W}px;height:${Hh}px`;
+      d.innerHTML = f.figureSvg(fig, { still: true, pose: 'thumb' });
+      const g = d.firstElementChild as SVGElement | null; g?.setAttribute('width', String(W)); g?.setAttribute('height', String(Hh));
+      return d;
+    }, W, Hh).catch(() => '');
+    const bellK = await iconArt('bell', 18, '#ffffffff');
+    let answered = false;
+    nativeSheet(async (tp, L, close) => colN({ gap: 12, al: 'c', p: [6, 4, 4, 4] },
+      me ? colN({ al: 'c', anim: 'pop' }, img(me, W, Hh)) : null,
+      row({ gap: 8, al: 'c' },
+        colN({ w: 30, h: 30, r: 15, bg: L.accent, al: 'c', jc: 'c', anim: 'pop' }, img(bellK, 18)),
+        tx(t('nudge.askTitle'), 22, L.text, { wt: 900, ta: 'c' })),
+      tx(t('nudge.askBody'), 15, L.muted, { ta: 'c', lh: 22 }),
+      colN({ gap: 10, w: Math.min(innerWidth, 640) - 44, p: [6, 0, 0, 0] },
+        bigBtn(L, t('nudge.yes'), tp.on(() => { haptic(8); answered = true; close(); o.yes(); })),
+        bigBtn(L, t('nudge.notNow'), tp.on(() => { haptic(6); answered = true; close(); o.no?.(); }), { on: false }))),
+      () => { if (!answered) o.no?.(); });
+  })();
+}
+
 // ---------- report a problem ----------
 
 export function openReportNative(context: import('../../ui/report').ReportContext = {}, opts: { listening?: boolean; summary?: string; kind?: import('../../ui/report').ReportKind } = {}) {

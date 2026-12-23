@@ -15,7 +15,9 @@ const SILVER_DAYS = 30;
 
 export interface CardRec { e: number; s?: number; n?: 1 }
 export type Tier = 0 | 1 | 2; // bronze, silver, gold
-export interface CardState { no: number; earned: boolean; at?: number; tier: Tier; shine: boolean; faded: boolean; fresh: boolean; u?: string; i?: number }
+export interface CardState { no: number; earned: boolean; at?: number; tier: Tier; shine: boolean; faded: boolean; fresh: boolean; u?: string; i?: number;
+  /** lived: the learner said "I did it" the day after making a plan (the hadith method) */ lived?: boolean;
+  /** how much of its key lines are kept by heart, 0–1: the card glows a step brighter for each */ glow?: number }
 
 const read = (): Record<string, CardRec> => { try { return JSON.parse(localStorage.getItem(CARDS_KEY) || '{}') ?? {}; } catch { return {}; } };
 const write = (v: Record<string, CardRec>) => {
@@ -59,7 +61,8 @@ export function cardStates(units: Unit[]): CardState[] {
     const faded = !!w && dueOf(CARD_COURSE, w[0]).includes(w[1]);
     const legend = !!w && roundsDone(CARD_COURSE, `lg-${w[0]}`) > 0;
     const held = !faded && Date.now() - r.e >= SILVER_DAYS * 864e5;
-    out.push({ no, earned: true, at: r.e, tier: legend ? 2 : held ? 1 : 0, shine: !!r.s, faded, fresh: !!r.n, u: w?.[0], i: w?.[1] });
+    const lv = lived()[no], kp = keptOf(no);
+    out.push({ no, earned: true, at: r.e, tier: legend ? 2 : held ? 1 : 0, shine: !!r.s || !!lv?.y, faded, fresh: !!r.n, u: w?.[0], i: w?.[1], lived: !!lv?.y, glow: kp });
   }
   return out;
 }
@@ -89,3 +92,46 @@ export function keyLine(no: number, h: { t: string; ti: string; a: string; ati?:
   }
   return { ar: h.ati ?? h.ti, tr: lang === 'ar' ? '' : h.ti };
 }
+
+// ---------- the hadith method (Marwan 22 Dec): lines kept, plans and "Did you do it?" ----------
+// localStorage `hadithKept` { "<no>": [line, …], "<no>:n": key lines } and `hadithLived` { "<no>": { p: plan, d: day made,
+// y?: ms "I did it", a?: times asked } } (both synced as progress).
+const KEPT = 'hadithKept', LIVED = 'hadithLived';
+const dayOf = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+const readK = (): Record<string, number[] | number> => { try { return JSON.parse(localStorage.getItem(KEPT) || '{}') ?? {}; } catch { return {}; } };
+interface Lived { p: string; d: string; y?: number; a?: number }
+const lived = (): Record<string, Lived> => { try { return JSON.parse(localStorage.getItem(LIVED) || '{}') ?? {}; } catch { return {}; } };
+const writeL = (v: Record<string, Lived>) => { try { localStorage.setItem(LIVED, JSON.stringify(v)); } catch { /* private */ } window.dispatchEvent(new Event('cards-changed')); };
+/** Share of a hadith's key lines kept (all three times met), 0–1. */
+export function keptOf(no: number): number {
+  const k = readK(), ls = k[no], n = k[`${no}:n`];
+  return Array.isArray(ls) && typeof n === 'number' && n > 0 ? Math.min(1, ls.length / n) : 0;
+}
+/** A key line met all three times (heard, built, recalled): kept; `of` = the hadith's key lines. */
+export function keepLine(no: number, ln: number, of: number) {
+  const k = readK(), ls = Array.isArray(k[no]) ? k[no] as number[] : [];
+  if (!ls.includes(ln)) ls.push(ln);
+  k[no] = ls; k[`${no}:n`] = of;
+  try { localStorage.setItem(KEPT, JSON.stringify(k)); } catch { /* private */ }
+  window.dispatchEvent(new Event('cards-changed'));
+}
+/** "When … then I will …": kept, and asked about the next day. */
+export function planLived(no: number, plan: string) {
+  const all = lived(), old = all[no];
+  all[no] = { p: plan, d: dayOf(), ...(old?.y ? { y: old.y } : {}) };
+  writeL(all);
+}
+/** A plan made on an earlier day and not answered "I did it" yet (asked at most 3 times), oldest first. */
+export function pendingLived(nos: number[]): { no: number; p: string } | null {
+  const all = lived(), t = dayOf();
+  const got = nos.filter((no) => { const x = all[no]; return x && !x.y && x.d !== t && (x.a ?? 0) < 3; });
+  return got.length ? { no: got[0], p: all[got[0]].p } : null;
+}
+/** The answer: 0 "I did it" (the card shines, the path marks it lived), 1 "A little" / 2 "Not yet" (asked again another day). */
+export function answerLived(no: number, pick: number) {
+  const all = lived(), x = all[no]; if (!x) return;
+  if (pick === 0) x.y = Date.now(); else { x.a = (x.a ?? 0) + 1; x.d = dayOf(); }
+  writeL(all);
+}
+/** Lived: "I did it" said for this hadith. */
+export const isLived = (no: number) => !!lived()[no]?.y;

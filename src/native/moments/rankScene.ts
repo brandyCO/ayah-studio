@@ -14,6 +14,7 @@ import '../../i18n/late'; // the English strings outside the first page
 import { Scene, argb, drawCanvas, play, ready, want, type MomentEvent, type Played } from '../moment';
 import * as stage from '../stage';
 import { stageActor, type StageActor } from '../stageActor';
+import { charState } from '../../ui/charStates';
 import { nFlare } from './flare';
 import { FONT, cText, celOk, cssBox, cssCol, cssText, measure, mixHex, paintBox, round, shadowBox, svgCanvas, tCol, tFont, text, tok, type Txt } from './draw';
 
@@ -316,7 +317,7 @@ async function run(d: RankData): Promise<boolean> {
     evs.landed = () => {
       spark(W / 2, ly + 22, 40, 0.7);
       sfx.shimmer();
-      if (meA && themA) { meA.cheer(); window.setTimeout(() => themA?.wave(), 350); }
+      if (meA && themA) { charState(meA, 'cheer'); window.setTimeout(() => charState(themA, 'wave'), 350); }
     };
   }
   s.data.start = 'in';

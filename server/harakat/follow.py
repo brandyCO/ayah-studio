@@ -60,9 +60,11 @@ def _again(w: list[str], h: str) -> bool:
 
 def follow(forms: list[list[str]], start: int, heard_text: str) -> dict:
     """forms: each word's letter forms (words without letters left out, as followWords does)."""
-    heard = [x for x in (letter_forms(t)[0] for t in heard_text.split()) if x]
-    said, skipped, wrong, unclear, again = [], [], [], [], []
-    c, j, junk, near = start, 0, [], False
+    toks = heard_text.split()
+    hj = [k for k, t in enumerate(toks) if letter_forms(t)[0]]  # each heard word's place in heard_text
+    heard = [letter_forms(toks[k])[0] for k in hj]
+    said, skipped, wrong, unclear, again, extra = [], [], [], [], [], []
+    c, j, junk, jj, near = start, 0, [], [], False
     while j < len(heard) and c < len(forms):
         best = None
         for off in range(LOOK):
@@ -111,19 +113,25 @@ def follow(forms: list[list[str]], start: int, heard_text: str) -> dict:
                 wins = back[1] > mf if best[0] == 0 else back[1] >= mf
             if wins:
                 again.extend(c - back[0] + i for i in range(back[1]))
-                j += back[1]; junk = []; near = False
+                j += back[1]; junk = []; jj = []; near = False
                 continue
         if not best:
-            junk.append(heard[j]); j += 1
+            junk.append(heard[j]); jj.append(hj[j]); j += 1
             continue
         off, take, span, _, sim = best
-        left, pool = [], list(junk)
+        left, pool, pj = [], list(junk), list(jj)
         for k in range(off):
             i = next((i for i, x in enumerate(pool) if _fits(forms[c + k], x)), -1)
             if i >= 0:
-                said.append(c + k); pool.pop(i)
+                said.append(c + k); pool.pop(i); pj.pop(i)
             else:
                 left.append(k)
+        # heard words left over in front of the words passed over (and of the word matched): said in addition to the text
+        at = c + (left[0] if left else off)
+        for x, xk in zip(pool[:max(0, len(pool) - len(left))], pj):
+            echo = any(at - b >= 0 and likeness(forms[at - b], x) >= CLEAR for b in (1, 2))
+            if len(x) >= 3 and not echo and likeness(forms[c + off], x) < 0.5:
+                extra.append((at, xk))
         for n_, k in enumerate(left):
             in_place = pool[len(pool) - min(len(pool), len(left)) + n_] if n_ < len(pool) else None
             if in_place is not None:
@@ -135,7 +143,8 @@ def follow(forms: list[list[str]], start: int, heard_text: str) -> dict:
         part = len(forms[c + off][0]) > 2 and sim < CLEAR
         for k in range(span):
             (unclear if part else said).append(c + off + k)
-        junk, near = [], False
+        junk, jj, near = [], [], False
         c += off + span
         j += take
-    return {'cursor': c, 'said': said, 'skipped': skipped, 'wrong': wrong, 'unclear': unclear, 'again': again}
+    # extra: (the word it came before, its place in heard_text)
+    return {'cursor': c, 'said': said, 'skipped': skipped, 'wrong': wrong, 'unclear': unclear, 'again': again, 'extra': extra}

@@ -9,6 +9,7 @@
 import json, os, re, unicodedata
 import numpy as np
 from follow import follow, letter_forms
+import kinds as K
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FLAG = float(os.environ.get('HARAKAT_FLAG', '-6'))
@@ -66,20 +67,41 @@ def greedy(lp: np.ndarray) -> str:
     return ''.join(out).replace('|', ' ').strip()
 
 
+def greedy_words(lp: np.ndarray) -> list:
+    """The model's own reading as words with their first and last frame (20 ms each) and the frame of the word space
+    the model wrote after it (None: no space yet, the word may still be going on)."""
+    ids = lp.argmax(-1)
+    out, cur, s0, last, prev = [], [], 0, 0, -1
+    for f, i in enumerate(ids):
+        i = int(i)
+        if i != BLANK and VOC[i] != '|':
+            if i != prev:
+                if not cur:
+                    s0 = f
+                cur.append(VOC[i])
+            last = f
+        elif i != BLANK and i != prev and cur:  # a word space
+            out.append((''.join(cur), s0, last, f)); cur = []
+        prev = i
+    if cur:
+        out.append((''.join(cur), s0, last, None))
+    return out
+
+
 FREE = float(os.environ.get('HARAKAT_FREE', '-1'))  # cost a frame of audio outside the words (log-prob)
 
 
-def align(lp: np.ndarray, toks: list[int]):
+def align(lp: np.ndarray, toks: list[int], score: bool = False):
     """CTC Viterbi path over the blank-interleaved tokens, with free audio allowed before and after them (a
     breath, a repeated word, the start of the next ayah). Returns (tokens with blanks, ext index per frame,
-    -1 for free audio)."""
+    -1 for free audio). score: (best path's log-prob, None) instead, without tracing the path."""
     ext = [BLANK]
     for t in toks:
         ext += [t, BLANK]
     ext = np.array(ext)
     L, T, NEG = len(ext), len(lp), -1e9
     if T < (L - 1) // 2:
-        return ext, None
+        return (None, None) if score else (ext, None)
     S = L + 2  # 0: free before, 1..L: ext, L+1: free after
     em = np.empty((T, S), dtype=np.float64)
     em[:, 0] = FREE; em[:, S - 1] = FREE; em[:, 1:S - 1] = lp[:, ext]
@@ -99,6 +121,8 @@ def align(lp: np.ndarray, toks: list[int]):
         k = stk.argmax(0)
         bp[t] = k
         d = stk.max(0) + em[t]
+    if score:
+        return float(max(d[S - 1], d[S - 2], d[S - 3])), None
     s = int(np.argmax([d[S - 1], d[S - 2], d[S - 3]]))
     s = [S - 1, S - 2, S - 3][s]
     path = np.zeros(T, dtype=np.int64)
@@ -159,25 +183,80 @@ def harakat_scores(lp: np.ndarray, words: list[str]) -> list[dict]:
     return out
 
 
-def check(model: Model, pcm16: bytes, words: list[str]) -> dict:
+def tokens(words: list[str]) -> list[int]:
+    toks = []
+    for wi, w in enumerate(words):
+        toks += [V[c] for c in model_form(w)]
+        if wi < len(words) - 1:
+            toks.append(SEP)
+    return toks
+
+
+def fit(lp: np.ndarray, words: list[str]) -> float | None:
+    """How well these words, in order, fit this audio (the best alignment's log-prob; free audio before / after them)."""
+    return align(lp, tokens(words), True)[0] if words else float(FREE) * len(lp)
+
+
+def check(model: Model, pcm16: bytes, words: list[str], level: str = 'standard', hold: bool = False, keep_lp: bool = False) -> dict:
     """One recited part, `words` = the text from where the reciter is (as the app has it). Returns the heard
     text, the words said / skipped / said differently (as the app's own matching finds them), of the words
     said those said with another haraka (`flags`), and where each recited word is in the part (`at`, s).
-    Indices are into `words`."""
+    Indices are into `words`. `hold` (a live part cut while the voice goes on): a last word the model has not closed
+    with a word space is left out and `upto` says where the words returned end (s), so the next part starts there and
+    holds that word whole (a word cut in two at a part's end was heard as two broken words; a word whose last letter
+    came early, as before a long vowel, is still open: owner 22 Dec, one-second parts). keep_lp: the model's output is
+    returned too (`_lp`, for the ayah's verdict; never sent)."""
     a = np.frombuffer(pcm16, dtype='<i2').astype(np.float32) / 32768.0
     lp = model.logp(a)
-    heard = greedy(lp)
+    gw = greedy_words(lp)
+    heard, upto, held = ' '.join(w[0] for w in gw), None, None
+    if hold:
+        if gw and gw[-1][3] is None:
+            held = gw[-1][0]
+            gw = gw[:-1]
+            heard = ' '.join(w[0] for w in gw)
+        # what comes after the last closed word is kept for the next part, also when no letter came out of it yet (23 Dec:
+        # a word begun in a part's last tenths was thrown away, and the next part heard it clipped: "م" for بسم)
+        upto = round(max(gw[-1][2] + 1, gw[-1][3] - 1) * 0.02, 2) if gw else 0.0
     keep = [i for i, w in enumerate(words) if letter_forms(w)[0]]
     r = follow([letter_forms(words[i]) for i in keep], 0, heard)
     said = [keep[i] for i in r['said']]
-    # the audio is lined up with the words actually recited (said, or said differently), in order
-    run = sorted(said + [keep[i] for i in r['wrong'] + r['unclear']])
-    res = dict(zip(run, harakat_scores(lp, [words[i] for i in run]))) if run else {}
+    # the audio is lined up with the words actually recited (said, or said differently), in order; words not made out
+    # before the first or after the last of those are left out, and so is the word held back (23 Dec: they took audio
+    # that was not theirs, and the words beside them were placed up to a second late: an ayah's check then started
+    # after its first word)
+    sw = said + [keep[i] for i in r['wrong']]
+    run = sorted(i for i in said + [keep[i] for i in r['wrong'] + r['unclear']] if not sw or min(sw) <= i <= max(sw))
+    lr = lp[:max(1, int(round(upto / 0.02)))] if hold and upto else lp
+    res = dict(zip(run, harakat_scores(lr, [words[i] for i in run]))) if run else {}
+    # words heard that are not in the text (said in addition), each before word i: the model's own reading of it and when
+    extra = [{'i': keep[at], 'heard': gw[k][0], 'at': [round(gw[k][1] * 0.02, 2), round((gw[k][2] + 1) * 0.02, 2)]}
+             for at, k in r['extra'] if at < len(keep) and k < len(gw)]
     return {
         'heard': heard,
         'said': said, 'skipped': [keep[i] for i in r['skipped']], 'wrong': [keep[i] for i in r['wrong']], 'unclear': [keep[i] for i in r['unclear']],
         'flags': [i for i in said if res[i]['flag']],
         'scores': {str(i): round(res[i]['score'], 2) for i in said if res[i]['score'] is not None},
         'at': {str(i): res[i]['at'] for i in run if res[i]['at']},
+        'extra': extra,
+        'kinds': word_kinds(lp, words, said, res, K.level(level)),
         'seconds': round(len(a) / 16000, 2),
+        'upto': upto,
+        'open': held,  # the word held back, as heard so far: the app lights it at once and the next part confirms it
+        **({'_lp': lp} if keep_lp else {}),
     }
+
+
+def word_kinds(lp, words, said, res, lv=None) -> dict:
+    """Recite mode phase 2: for each said word that is not plainly right, its kind (kinds.py): a haraka-level
+    mistake type or 'again', with the form heard, the margin and a 0..1 confidence. Indices into `words`."""
+    out = {}
+    for i in said:
+        at = res.get(i, {}).get('at')
+        if not at:
+            continue
+        span = (int(round(at[0] / 0.02)), int(round(at[1] / 0.02)) - 1)
+        k = K.word_kind(lp, span, model_form(words[i]), i == len(words) - 1, V, BLANK, lv)
+        if k and k['type'] != 'ok':
+            out[str(i)] = k
+    return out

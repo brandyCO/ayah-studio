@@ -22,7 +22,9 @@ export interface StreakMoment {
   days: number; milestone: boolean; face: boolean;
   /** This week: each day's letter, its state, whether it is today. */
   week: { label: string; state: string; today: boolean }[];
-  words: { count: string; sub: string; ok: string };
+  words: { count: string; sub: string; ok: string; share?: string };
+  /** The milestone days' Share button (item 35): sends the streak card. */
+  onShare?: () => void;
   /** The beats (ms), streakMoment's B. */
   B: { melt: number; charge: number; launch: number; land: number; shoot: number; label: number; week: number; fill: number; ok: number };
 }
@@ -78,8 +80,15 @@ async function run(c: StreakMoment): Promise<boolean> {
   y += 18;
   const n = c.week.length, PW = 42, rowW = n * PW + 20 + 4, rowH = 2 + 12 + 16 + 6 + 30 + 14 + 2;
   const rowR = { x: (W - rowW) / 2, y, w: rowW, h: rowH };
-  const ok = celOk(c.words.ok.toUpperCase(), IN, Math.min(W - 32, 420), rtl, Math.min(W - 32, 420), 'cel-ok sx-ok'), okT = ok.T, okW = ok.w, okH = ok.h;
-  const okR = { x: (W - okW) / 2, y: H - 24 - 8 - okH, w: okW, h: okH };
+  const BW = Math.min(W - 32, 420);
+  let ok = celOk(c.words.ok.toUpperCase(), IN, BW, rtl, BW, 'cel-ok sx-ok');
+  // Milestone days: Share above Continue (Duolingo's order), or beside it when the screen is short.
+  const shareW = c.words.share ? c.words.share.toUpperCase() : '';
+  const stack = !!shareW && H - 32 - ok.h * 2 - 12 >= y + rowH + 12;
+  if (shareW && !stack) ok = celOk(c.words.ok.toUpperCase(), IN, (BW - 12) / 2, rtl, (BW - 12) / 2, 'cel-ok sx-ok');
+  const okT = ok.T, okW = ok.w, okH = ok.h;
+  const okR = { x: shareW && !stack ? (W - BW) / 2 + (rtl ? 0 : okW + 12) : (W - okW) / 2, y: H - 24 - 8 - okH, w: okW, h: okH };
+  const shR = !shareW ? null : stack ? { x: okR.x, y: okR.y - 12 - okH, w: okW, h: okH } : { x: (W - BW) / 2 + (rtl ? okW + 12 : 0), y: okR.y, w: okW, h: okH };
   // Each day's place in the row (reading order), its circle's box.
   const order = rtl ? [...c.week.keys()].reverse() : [...c.week.keys()];
   const pipX = (i: number) => 2 + 10 + order.indexOf(i) * PW;
@@ -138,8 +147,20 @@ async function run(c: StreakMoment): Promise<boolean> {
   const okL = s.layer({ i: pic(`${ok.key}|${SC}`, () => ok.draw(SC)), x: okR.x - 20, y: okR.y - 20, w: okW + 40, h: okH + 40, op: 0 });
   s.layer({ i: tpic(okT), x: 20 + (okW - okT.w) / 2, y: 20 + (okH - okT.h) / 2, w: okT.w, h: okT.h, p: okL });
   const okBtn = s.region([okR.x - 4, okR.y - 4, okW + 8, okH + 8], [], 'ok', false, true);
+  // Share: a white button with a grey edge and lip, the word in the flame's colour.
+  let shL = -1, shBtn = -1;
+  if (shR) {
+    const shT = text(shareW, tFont(cssText('cel-ok sx-ok', IN)), numCol, shR.w - 24, 0.04, rtl);
+    shL = s.layer({ i: pic(`sx-share|${Math.round(shR.w)}x${Math.round(shR.h)}|${bgCol}|${dimCol}|${SC}`, () => drawCanvas(shR.w, shR.h + 4, SC, (g) => {
+      round(g, 1.5, 4, shR.w - 3, shR.h - 1.5, Math.min(16, shR.h / 2)); g.fillStyle = dimCol; g.fill();
+      round(g, 1.5, 1.5, shR.w - 3, shR.h - 3, Math.min(16, shR.h / 2)); g.fillStyle = bgCol; g.fill(); g.lineWidth = 2.5; g.strokeStyle = dimCol; g.stroke();
+    })), x: shR.x, y: shR.y, w: shR.w, h: shR.h + 4, op: 0 });
+    s.layer({ i: tpic(shT), x: (shR.w - shT.w) / 2, y: (shR.h - shT.h) / 2, w: shT.w, h: shT.h, p: shL });
+  }
   const skipR = s.region(null, ['skip'], 'skip', false);
   const closeR = s.region(null, [], 'ok', false, true);
+  // After the screen-wide regions: the last region added is asked first.
+  if (shR) shBtn = s.region([shR.x - 4, shR.y - 4, shR.w + 8, shR.h + 8], [], 'share', false, true);
   const rise = (l: number, dl: number, dy = 10, d = 450) => s.anim(l, [{ opacity: 0, transform: `translateY(${dy}px)` }, { opacity: 1, transform: 'none' }],
     { d, dl, easing: 'cubic-bezier(.2, 1.4, .4, 1)', fill: 'backwards' });
 
@@ -163,6 +184,7 @@ async function run(c: StreakMoment): Promise<boolean> {
       if (nowL >= 0) s.anim(nowL, [{ opacity: 1, scale: '.3' }, { opacity: 1, scale: '1.22', offset: 0.6 }, { opacity: 1, scale: '1' }], { d: 500, easing: 'cubic-bezier(.3, 1.6, .5, 1)' });
     });
     rise(okL, B.ok, 14);
+    if (shL >= 0) { rise(shL, B.ok + 120, 14); s.tap(B.ok, shBtn, true); }
     s.tap(B.ok, okBtn, true);
     s.tap(B.ok, skipR, false);
     s.tap(B.ok, closeR, true);
@@ -172,6 +194,7 @@ async function run(c: StreakMoment): Promise<boolean> {
     s.tap(0, skipR, false);
     fl.still();
     s.tap(0, okBtn, true);
+    if (shBtn >= 0) s.tap(0, shBtn, true);
     s.tap(400, closeR, true);
   }, { fin: true });
   s.data.start = 'in';
@@ -203,6 +226,7 @@ async function run(c: StreakMoment): Promise<boolean> {
   const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' || e.key === 'Enter') close(); };
   const on = (e: MomentEvent) => {
     if (e.n === 'ok') { close(); return; }
+    if (e.n === 'share') { c.onShare?.(); return; }
     if (e.n === 'start') { startFlame(); return; }
     if (e.n === 'skip') { if (!skipped) { skipped = true; if (fid) stage.call('flameAt', { id: fid, t: B.ok + 600 }); } return; }
     if (skipped || closed) return;

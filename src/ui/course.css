@@ -89,6 +89,14 @@
   background: var(--bg); color: var(--text); font-family: var(--ui-round); }
 .cl-top { display: flex; align-items: center; gap: 12px; padding: calc(12px + env(safe-area-inset-top)) 0 8px; }
 .cl-x { border: 0; background: none; color: var(--muted); font-size: 22px; padding: 4px; }
+.cl-dots { display: flex; justify-content: center; gap: 14px; padding: 0 0 6px; }
+.cl-dots[hidden] { display: none; }
+.cl-dot3 { display: inline-flex; gap: 4px; }
+.cl-dot3 i { width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--text) 16%, transparent); }
+.cl-dot3 i.on { background: #e5a100; }
+.cl-dot3.kept { animation: cl-kept .6s var(--ease-spring, ease-out); }
+@keyframes cl-kept { 40% { scale: 1.35; } }
+@media (prefers-reduced-motion: reduce) { .cl-dot3.kept { animation: none; } }
 .cl-bar { flex: 1; height: 16px; border-radius: 8px; background: color-mix(in srgb, var(--text) 12%, transparent); overflow: hidden; }
 .cl-fill { display: block; height: 100%; border-radius: 8px; background: linear-gradient(#7bdc5f, #58cc02); box-shadow: inset 0 4px 0 #ffffff55;
   transform: scaleX(0); transform-origin: left; transition: transform .35s cubic-bezier(.2,.8,.2,1); }
@@ -536,3 +544,15 @@ dialog.hc-open::backdrop { background: rgba(10,8,30,.78); }
 .cc-scene .lpv { position: relative; display: block; width: 100%; height: 100%; }
 .cc-scene .lpv-p { position: absolute; inset: 0; display: block; }
 .cc-scene .lpv-p > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
+
+/* the hadith method: core meaning in numbered steps, the hadith map as boxes joined by arrows */
+.cc-flow { display: grid; gap: 8px; text-align: start; }
+.cc-flow-t { font-weight: 900; font-size: 1.05em; text-align: center; }
+.cc-flow-i { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 16px; background: var(--card, #fff); border: 2px solid #1cb0f6; font-weight: 700; font-size: 17px; line-height: 1.35; }
+.cc-flow-i span { flex: none; width: 30px; height: 30px; border-radius: 50%; background: #1cb0f6; color: #fff; font-weight: 900; display: grid; place-items: center; }
+.cc-flow.map .cc-flow-i { justify-content: center; text-align: center; border-color: #ffc800; }
+.cc-flow.map .cc-flow-i, .cc-flow.map .cc-flow-a { animation: cc-draw .5s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes cc-draw { from { opacity: 0; translate: 0 10px; scale: .96; } }
+@media (prefers-reduced-motion: reduce) { .cc-flow.map .cc-flow-i, .cc-flow.map .cc-flow-a { animation: cc-fade .3s both; animation-delay: 0s !important; } }
+@keyframes cc-fade { from { opacity: 0; } }
+.cc-flow-a { justify-self: center; font-style: normal; font-weight: 900; color: #ffc800; font-size: 20px; line-height: 1; }

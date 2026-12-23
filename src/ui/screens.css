@@ -1,7 +1,7 @@
 /* Full of life on the list screens (owner choice 2026-11-09): the surah list and search in Read's teal,
    drafts in Create's coral, chunky cards with a solid edge. Loaded with these screens. */
 .screen .topbar .brand h1 { font-weight: 900; }
-.search { border: 2px solid var(--line); border-radius: 16px; box-shadow: 0 3px 0 var(--line); font-weight: 600; }
+.search { border: 2px solid var(--outline); border-radius: 16px; box-shadow: 0 3px 0 var(--outline); font-weight: 600; }
 .search:focus { outline: none; border-color: #12a594; }
 .nav-tabs { gap: 8px; }
 .nav-tabs .tab { padding: 8px 14px; font: 800 var(--fs-s) var(--ui-round); background: var(--card); box-shadow: 0 3px 0 var(--line); }

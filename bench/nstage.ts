@@ -54,6 +54,8 @@ W.__ready = async () => {
   for (let i = 0; i < 100; i++) { await new Promise((r) => setTimeout(r, 100)); await Promise.all(pend); if ([...figures.values()].every((f) => f.ready())) break; }
   await new Promise((r) => setTimeout(r, 300)); await Promise.all(pend);
 };
+// window.__state(s, o): a character state (src/ui/charStates.ts: right, wrong, cheer, wave, tap, think, flyin, big) on the native ones
+W.__state = async (st: string, o: Record<string, unknown> = {}) => { const { charState } = await import('../src/ui/charStates'); for (const x of nat) charState(x as never, st as never, o as never); };
 /** Plays move `g` (an Actor method) on both sides. */
 W.__play = (g: string) => { for (const x of [...web, ...nat]) (x as unknown as Record<string, () => void>)[g]?.(); };
 W.__frames = () => frames;

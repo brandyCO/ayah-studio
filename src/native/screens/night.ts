@@ -108,9 +108,9 @@ export async function openNightNative(src: NightSource) {
         b.tr[b.page] ? txt(b.tr[b.page], { ...cssText('night-en', ['night', 'night-block']), z: b.trSize, lh: Math.round(b.trSize * 1.55), ta: 'c', rtl: trRtl }) : null,
         txt(b.ref, { ...cssText('night-ref', ['night', 'night-block']), ta: 'c' }),
         many ? row({ gap: 14, fit: true, al: 'c' },
-          row({ ...cssBox('icon-btn night-btn', ['night', 'night-controls']), w: 40, minH: 40, r: 20, jc: 'c', al: 'c', tap: turn(dir() === 'rtl' ? 1 : -1), label: '‹' }, txt('‹', { z: 20, c: INK, wt: 900 })),
+          row({ ...cssBox('icon-btn night-btn', ['night', 'night-controls']), w: 40, minH: 40, r: 20, jc: 'c', al: 'c', tap: turn(dir() === 'rtl' ? 1 : -1), label: t('pl.prev') }, txt('‹', { z: 20, c: INK, wt: 900 })),
           txt(`${b.page + 1} / ${b.pages.length}`, { z: 13, c: DIM, wt: 700 }),
-          row({ ...cssBox('icon-btn night-btn', ['night', 'night-controls']), w: 40, minH: 40, r: 20, jc: 'c', al: 'c', tap: turn(dir() === 'rtl' ? -1 : 1), label: '›' }, txt('›', { z: 20, c: INK, wt: 900 }))) : null));
+          row({ ...cssBox('icon-btn night-btn', ['night', 'night-controls']), w: 40, minH: 40, r: 20, jc: 'c', al: 'c', tap: turn(dir() === 'rtl' ? -1 : 1), label: t('pl.next') }, txt('›', { z: 20, c: INK, wt: 900 }))) : null));
     if (fade) { move({ sid: 'night-text', op: 0, ms: 160 }); await new Promise((r) => setTimeout(r, 170)); }
     if (block !== b) return;
     await show({ sid: 'night-text', x: 0, y: 0, w: W, h: H, z: Z + 2, bg: '#00000000', body });

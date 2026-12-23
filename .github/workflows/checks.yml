@@ -4,7 +4,15 @@ name: Checks
 # the Quran text guard (every ayah present, reviewed copies unchanged), every interface translation complete and the robot smoke test
 # (main screens open in six languages with no errors, raw keys or sideways scrolling).
 on:
-  # Manual only (owner 2026-11-16: the repo is private, no run without his OK).
+  # Automatic on pull requests into main / native-stage and on pushes to main (owner 2026-12-22). Free while the repo is
+  # public; ~3 min a run if it goes private. Pushes to working branches without a PR do not run it; drafts are skipped.
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [main, claude/native-stage]
+    paths-ignore: ['**.md', 'docs/**', 'store/**', 'resources/**']
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**', 'store/**', 'resources/**']
   workflow_dispatch:
 
 permissions:
@@ -16,6 +24,7 @@ concurrency:
 
 jobs:
   web:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,7 +36,12 @@ jobs:
       - run: node scripts/check-quran.mjs
       - run: node scripts/check-selectors.mjs
       - run: node scripts/check-native-guards.mjs
+      - run: node scripts/check-feed-kinds.mjs
       - run: node scripts/check-i18n.mjs
+      - name: Untranslated strings (warning only until the backlog is empty)
+        continue-on-error: true
+        shell: bash
+        run: node scripts/check-i18n.mjs --strict 2>&1 | tail -40
       - run: node scripts/check-core-keys.mjs
       - run: node scripts/check-courses.mjs
       - run: npm run build

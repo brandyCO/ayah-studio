@@ -22,6 +22,7 @@ import { scenery } from './lpScenery';
 import { lightChip } from './lightChip';
 import { tabBar } from './tabs';
 import { flame, flameTier } from './flame';
+import { charState } from './charStates';
 
 export { G, courseIcon, courseName, position } from './courseModel';
 const svg = (inner: string, size = 34) => {
@@ -153,7 +154,7 @@ export async function showCoursePath(root: HTMLElement): Promise<() => void> {
       const me = h('span', { class: 'cp-tip-me' });
       void Promise.all([import('./actor'), import('./figure')]).then(([{ actor, myFigureCode }, f]) => {
         const a = actor('cp-tip-a', myFigureCode() ?? f.encode(f.DEFAULT));
-        if (a) { me.append(a.el); setTimeout(() => a.wave(1600), 200); }
+        if (a) { me.append(a.el); setTimeout(() => charState(a, 'wave', { ms: 1600 }), 200); }
       });
       dock.hidden = false;
       dock.replaceChildren(h('div', { class: 'cp-tip', role: 'status' }, me,
@@ -174,7 +175,7 @@ export async function showCoursePath(root: HTMLElement): Promise<() => void> {
       prac.classList.toggle('has-dot', rv > 0);
       prac.onclick = (e: Event) => {
         e.preventDefault();
-        const mist = { label: ct('c.practiceMistakes'), go: { t: 'go', u: pr.u, n: 'practice' } as Act }, timed = { label: ct('c.timed'), go: { t: 'go', u: pr.u, n: 'timed' } as Act };
+        const mist = { label: ct('c.practiceMistakes'), go: { t: 'go', u: pr.u, n: 'practice' } as Act }, timed = timedOk(c) ? { label: ct('c.timed'), go: { t: 'go', u: pr.u, n: 'timed' } as Act } : undefined;
         if (reviewWaiting(c)) ask(ct('c.drSub', { n: reviewWaiting(c) }), { t: 'go', u: pr.u, n: 'review' }, ct('c.dr'), ct('c.drGo'), mist, timed);
         else ask(ct('c.practiceHub'), mist.go, ct('c.practice'), mist.label, timed);
       };
@@ -252,3 +253,6 @@ function downBtn(c: Parameters<typeof levelKept>[0], map: CourseMap, lv: number)
   addEventListener('course-kept', upd);
   return b;
 }
+
+/** Timed rounds are word games only (never a clock on the Quran or a hadith): the Arabic course. */
+const timedOk = (c: string) => c === 'arabic';

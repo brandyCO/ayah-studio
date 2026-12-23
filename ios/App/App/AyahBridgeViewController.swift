@@ -20,6 +20,7 @@ class AyahBridgeViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(MomentPlugin())
         bridge?.registerPluginInstance(ScreenPlugin())
         bridge?.registerPluginInstance(NativeUiPlugin())
+        bridge?.registerPluginInstance(ReviewPlugin())
         bridge?.registerPluginInstance(DailyPlugin())
         bridge?.registerPluginInstance(BgDownloadPlugin())
         bridge?.registerPluginInstance(shake)

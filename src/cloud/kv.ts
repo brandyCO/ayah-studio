@@ -17,15 +17,15 @@ import { SYNCED_PREFS } from '../ui/prefs';
 /** This device's own: caches, downloads, scheduling state, its install id, and the Kids space
  *  (nothing about a child leaves the device: docs/kids.md). */
 const DEVICE = new Set([
-  'courseAnsQ', 'courseDiff', 'courseDiffT',
+  'courseAnsQ', 'courseDiff', 'courseDiffT', 'nudgeAsked', 'reciteClipQueue',
   'deviceId', 'syncMeta', 'kvMeta', 'journeyOthers', 'remoteConfig', 'perfLog', 'speedSent', 'fpsLog', 'liteMode', 'warmedUp', 'studioUsed', 'readerText',
   'lastPage', 'bootLook', 'listenKept', 'favKept', 'kidsKept', 'favAnyNet', 'stockPages', 'popular', 'rankCache', 'rankOutbox', 'circles',
   'mushafKept', 'mushafOk', 'mushafAsked', 'qcfDropped', 'reportQueue', 'rankFigureSent', 'rankRoomSent', 'rankSent', 'rankShowSent', 'rankXp',
-  'asrToday', 'prayerLocAt', 'devoted', 'exportQuality', 'pactMark', 'vitals', 'rankProfiles', 'rankPlays', 'lampWall', 'usage', 'usageOff', 'meTabAv', 'myLookNow', 'myFx', 'obProgress', 'streakCardSig', 'openingSig', 'stageWorker',
+  'asrToday', 'prayerLocAt', 'devoted', 'exportQuality', 'pactMark', 'vitals', 'rankProfiles', 'rankPlays', 'lampWall', 'usage', 'usageOff', 'meTabAv', 'myLookNow', 'myFx', 'obProgress', 'streakCardSig', 'openingSig', 'stageWorker', 'recitePipe',
   // Synced by their own documents (cloud/sync.ts).
   'prefsAt', 'draftsDeleted', 'bookmarks', 'journey', 'readLog', 'garden', 'goals', ...SYNCED_PREFS,
 ]);
-const DEVICE_PREFIX = ['sb-', 'flag:', 'kids', 'debug', 'kitSnap:'];
+const DEVICE_PREFIX = ['sb-', 'flag:', 'kids', 'debug', 'kitSnap:', 'remind:'];
 /** Progress: always merged, so two devices used the same day both keep what they did. */
 const UNION = new Set([
   'pageStrength', 'learnWeak', 'learnPageTasmi', 'learnSimilar', 'learnFlawless', 'adhkarProgress', 'ramadan', 'goalTips',

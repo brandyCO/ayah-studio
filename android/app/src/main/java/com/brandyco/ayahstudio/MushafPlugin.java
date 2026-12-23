@@ -64,7 +64,24 @@ public class MushafPlugin extends Plugin {
         };
         // Right above the page: the characters' stage and the native tab bar stay above it.
         parent.addView(view, parent.indexOfChild(web) + 1, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        web.setOnTouchListener(this::webTouch);
         return view;
+    }
+
+    private boolean zoomTouch;
+    private final android.graphics.Matrix zInv = new android.graphics.Matrix();
+    /** The web view's touches while the page is zoomed (MushafView.zs): it gets each where it falls on the page unzoomed,
+     *  so a tap, a long press and a selection land on the word under the finger. */
+    private boolean webTouch(View web, MotionEvent e) {
+        try {
+            int a = e.getActionMasked();
+            if (a == MotionEvent.ACTION_DOWN) { MushafView v = view; zoomTouch = v != null && !broken && v.mapsTouch(e, web, zInv); }
+            if (!zoomTouch) return false;
+            if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) zoomTouch = false;
+            MotionEvent c = MotionEvent.obtain(e);
+            try { c.transform(zInv); web.onTouchEvent(c); } finally { c.recycle(); }
+            return true;
+        } catch (Throwable t) { zoomTouch = false; return false; }
     }
 
     private interface UI { void run(MushafView v) throws Exception; }
@@ -121,8 +138,10 @@ public class MushafPlugin extends Plugin {
             // On whole pixels, as the web view's compositor puts the page (a page at y 10 on a 2.75 screen sits at 28, not 27.5).
             v.vx = Math.round((float) o.optDouble("x") * dpr) + a[0] - b[0];
             v.vy = Math.round((float) o.optDouble("y") * dpr) + a[1] - b[1];
+            float ow = v.vw, oh = v.vh;
             v.vw = (float) o.optDouble("w") * dpr;
             v.vh = (float) o.optDouble("h") * dpr;
+            if (v.zs != 1 && (Math.abs(ow - v.vw) > 1 || Math.abs(oh - v.vh) > 1)) v.resetZoom(); // the window changed: the whole page
             v.gap = (float) o.optDouble("gap", 16);
             v.on = o.optBoolean("on");
             v.page = o.optInt("page", 1);
@@ -182,12 +201,15 @@ public class MushafPlugin extends Plugin {
             r.big = o.optBoolean("big"); r.hide = o.optBoolean("hide"); r.listen = o.optBoolean("listen");
             r.from = o.optInt("from", v.page); r.to = Math.max(r.from, o.optInt("to", r.from)); r.lens = o.optInt("lens", 0);
             r.said = keys(o, "said"); r.bad = keys(o, "bad"); r.dots = keys(o, "dots"); r.gold = keys(o, "gold"); r.green = keys(o, "green");
+            r.orange.clear(); // tajweed slips: [key, x0, x1, …], the letter's share of its word from the right
+            org.json.JSONArray og = o.optJSONArray("orange");
+            if (og != null) for (int i = 0; i + 2 < og.length(); i += 3) r.orange.put(og.optInt(i), new float[] { (float) og.optDouble(i + 1), (float) og.optDouble(i + 2) });
             JSONObject c = o.optJSONObject("colors");
             if (c != null) {
                 r.cInk = color(c.optString("ink"), r.cInk); r.cSaid = color(c.optString("said"), r.cSaid); r.cBad = color(c.optString("bad"), r.cBad);
                 r.cGold = color(c.optString("gold"), r.cGold); r.cGreen = color(c.optString("green"), r.cGreen); r.cLens = color(c.optString("lens"), r.cLens);
                 r.cGlowA = color(c.optString("glowA"), r.cGlowA); r.cGlowB = color(c.optString("glowB"), r.cGlowB); r.cGlowC = color(c.optString("glowC"), r.cGlowC);
-                r.cBack = color(c.optString("back"), 0);
+                r.cBack = color(c.optString("back"), 0); r.cOrange = color(c.optString("orange"), r.cOrange);
             }
             r.on = true;
             if (!was) v.reciteStarts();
@@ -317,7 +339,7 @@ public class MushafPlugin extends Plugin {
                 p.bm = bm; p.w = w; p.h = h; p.sig = sig;
                 p.words = MushafPage.words(L);
                 p.bas = MushafPage.bas(L);
-                p.L = L; p.face = face; // recite mode draws the words again, large, from the page's layout
+                p.L = L; p.face = face; p.ink = ink; // recite mode draws the words again, large, from the page's layout; a zoomed page its sharp part
                 JSObject out = new JSObject();
                 out.put("f", L.f); out.put("lh", L.lh); out.put("words", L.words.size());
                 getActivity().runOnUiThread(() -> {

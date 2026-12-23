@@ -88,6 +88,8 @@ export interface FireLook { m?: number[]; k?: number; ms?: number; front?: strin
 export interface StageActor extends Actor {
   /** Lights it from inside a flame (the power-up). */
   fire(o: FireLook): void;
+  /** Plays one named gesture as it is (a lesson friend's own move, never swapped for the user's personality). */
+  move(g: Gesture): void;
   /** Puts it on screen where its place is now: `dx` = how far the page is still to slide (CSS px), after `delay` ms over `ms`. */
   show(dx?: number, delay?: number, ms?: number): void;
   /** Its place moved (scrolled, resized). */
@@ -279,6 +281,7 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
     lean: (dir) => cmd({ g: 'lean', dir, ms: 700 }),
     sink: () => cmd({ g: 'sink', ms: 1600 }),
     nod: () => cmd({ g: 'nod', ms: 560 }),
+    move: (g: Gesture) => cmd({ g }),
     glance: (dir = Math.random() < 0.5 ? -1 : 1) => cmd({ g: 'glance', dir, ms: 1300 }),
     face,
     stretch: () => feel('sleepy'),

@@ -23,7 +23,7 @@ export function letterForms(w: string): string[] {
   return a === b ? [a] : [a, b];
 }
 
-function lev(a: string, b: string): number {
+export function lev(a: string, b: string): number {
   if (a === b) return 0;
   const row = Array.from({ length: b.length + 1 }, (_, j) => j);
   for (let i = 1; i <= a.length; i++) {
@@ -80,6 +80,9 @@ export interface Step {
   /** Clear words said that are not in the text (Recite mode's "extra word"): `at` = the word they came before. Never a
    *  repeat of the words just said, nor a garbled try at the word that followed (those are not extra words). */
   extra: { at: number; heard: string }[];
+  /** Heard words used up to the last word matched (or said again): the ones after it matched nothing near the place,
+   *  so `heard − used` words at the end may be the reciter carrying on somewhere else (skipped ayat). */
+  used: number;
 }
 
 const LOOK = 5;
@@ -106,6 +109,7 @@ export function follow(words: FollowWord[], start: number, heardText: string): S
   let c = start, j = 0;
   let junk: string[] = []; // heard words since the last match that matched nothing
   let near = false; // a heard word since the last match was like the next word
+  let used = 0;
 
   while (j < heard.length && c < words.length) {
     let best: { off: number; take: number; span: number; score: number; sim: number } | null = null;
@@ -158,7 +162,7 @@ export function follow(words: FollowWord[], start: number, heardText: string): S
         : best.off === 0 ? back.m > mf : back.m >= mf);
       if (wins) {
         for (let i = 0; i < back.m; i++) again.push(c - back.k + i);
-        j += back.m; junk = []; near = false;
+        j += back.m; junk = []; near = false; used = j;
         continue;
       }
     }
@@ -188,6 +192,7 @@ export function follow(words: FollowWord[], start: number, heardText: string): S
     junk = []; near = false;
     c += best.off + best.span;
     j += best.take;
+    used = j;
   }
-  return { cursor: c, said, skipped, wrong, unclear, again, extra };
+  return { cursor: c, said, skipped, wrong, unclear, again, extra, used };
 }

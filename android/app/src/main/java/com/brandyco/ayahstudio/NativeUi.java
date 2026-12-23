@@ -54,6 +54,10 @@ public final class NativeUi {
         float op = 1; boolean clip; List<N> kids = new ArrayList<>(); String tap, hold, label, id, anim;
         /** a pad to write on with a finger (`tr`: its id): each stroke is drawn in ink (`c`, `z` thick) and sent back (`trace`) */
         String tr;
+        /** seconds before a once-per-key anim (or a ring's sweep) starts */
+        float ad;
+        /** a progress ring in the box (nativeUi.ts `ring`): share, stroke, share it sweeps from (NaN: none); its colours */
+        float[] ring; int ringTrack, ringArc;
         String s; float z = 15, lh; int wt = 700, c = 0xff1f2a37; char f = 'u', ta = 's'; int ln; float ls; String img, code;
         /** A living picture (src/native/livingKit.ts): its parts as StageLiving reads them, part `i` drawn from art `lvi[i]`. */
         String lv; String[] lvi; StageLiving living; Map<Integer, Bitmap> lvImgs;
@@ -61,7 +65,7 @@ public final class NativeUi {
         N copy() {
             N n = new N(); n.t = t; n.k = k; n.d = d; n.gap = gap; n.p = p; n.al = al; n.jc = jc; n.self = self; n.w = w; n.h = h; n.pw = pw; n.minH = minH; n.grow = grow; n.dx = dx; n.fit = fit; n.wrap = wrap; n.hs = hs; n.hx = hx; n.vs = vs; n.rtl = rtl;
             n.abs = abs; n.bg = bg; n.gp = gp; n.gc = gc; n.ga = ga; n.r = r; n.bdw = bdw; n.bdc = bdc; n.edgeH = edgeH; n.edgeC = edgeC; n.shY = shY; n.shB = shB; n.shC = shC; n.hasSh = hasSh; n.hasBg = hasBg; n.hasG = hasG; n.hasBd = hasBd; n.hasEdge = hasEdge;
-            n.op = op; n.clip = clip; n.kids = kids; n.tap = tap; n.hold = hold; n.label = label; n.id = id; n.anim = anim; n.s = s; n.z = z; n.lh = lh; n.wt = wt; n.c = c; n.f = f; n.ta = ta; n.ln = ln; n.ls = ls; n.img = img; n.code = code; n.lv = lv; n.lvi = lvi; n.living = living; n.lvImgs = lvImgs; n.tr = tr;
+            n.op = op; n.clip = clip; n.kids = kids; n.tap = tap; n.hold = hold; n.label = label; n.id = id; n.anim = anim; n.s = s; n.z = z; n.lh = lh; n.wt = wt; n.c = c; n.f = f; n.ta = ta; n.ln = ln; n.ls = ls; n.img = img; n.code = code; n.lv = lv; n.lvi = lvi; n.living = living; n.lvImgs = lvImgs; n.tr = tr; n.ad = ad; n.ring = ring; n.ringTrack = ringTrack; n.ringArc = ringArc;
             return n;
         }
     }
@@ -105,6 +109,9 @@ public final class NativeUi {
         JSONArray sh = o.optJSONArray("sh"); if (sh != null) { n.shY = (float) sh.optDouble(0); n.shB = (float) sh.optDouble(1); n.shC = col(sh.optString(2)); n.hasSh = true; }
         n.op = (float) o.optDouble("op", 1); n.clip = o.optBoolean("clip");
         n.tap = str(o, "tap"); n.hold = str(o, "hold"); n.label = str(o, "label"); n.id = str(o, "id"); n.anim = str(o, "anim");
+        n.ad = (float) o.optDouble("ad", 0);
+        JSONArray rg = o.optJSONArray("ring");
+        if (rg != null) { n.ring = new float[] { (float) rg.optDouble(0, 0), (float) rg.optDouble(1, 6), rg.isNull(4) || rg.length() < 5 ? Float.NaN : (float) rg.optDouble(4) }; n.ringTrack = col(rg.optString(2)); n.ringArc = col(rg.optString(3)); }
         n.s = str(o, "s"); n.z = (float) o.optDouble("z", 15); n.lh = (float) o.optDouble("lh", 0); n.wt = o.optInt("wt", 700);
         if (o.has("c")) n.c = col(o.optString("c"));
         n.f = ch(o, "f", 'u'); n.ta = ch(o, "ta", 's'); n.ln = o.optInt("ln", 0); n.ls = (float) o.optDouble("ls", 0);
@@ -402,7 +409,7 @@ public final class NativeUi {
             return (float) (1 - 0.06 * Math.exp(-z * w * t) * (Math.cos(wd * t) + (z * w / wd) * Math.sin(wd * t)));
         }
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Path path = new Path(); private final RectF rf = new RectF();
+        private final Path path = new Path(); private final RectF rf = new RectF(), ringRf = new RectF();
         private final Runnable hold;
 
         public KitView(Context c, float dpr, boolean rtl, On on) {
@@ -410,12 +417,12 @@ public final class NativeUi {
             hold = () -> { if (pressed != null && pressed.hold != null) { held = true; on.tap(pressed.hold, true); pressed = null; invalidate(); } };
         }
 
-        public void set(N n) { root = n; laidW = -1; requestLayout(); invalidate(); }
+        public void set(N n) { root = n; laidW = -1; requestLayout(); invalidate(); accDirty(); }
         /** A tree laid out ahead, off the main thread (NativeUiPlugin.update): taken as it is when laid for this view's
          *  pixel ratio and direction, else laid out again here as before. */
         public void set(Pre p) {
             if (p.d != d || p.rtl != rtl) { set(p.n); return; }
-            root = p.n; box = p.box; laidW = p.laidW; animated = p.animated; requestLayout(); invalidate();
+            root = p.n; box = p.box; laidW = p.laidW; animated = p.animated; requestLayout(); invalidate(); accDirty();
         }
         /** Laid out at `w` CSS px now (the host needs its height and places before it is attached); a tree already laid
          *  at this width (ahead, or by the last measure) is not laid out again. */
@@ -434,7 +441,7 @@ public final class NativeUi {
         private void textsOf(N n, Box b, boolean dir, boolean[] an) { textsOf(n, b, d, dir, an); }
         static void textsOf(N n, Box b, float d, boolean dir, boolean[] an) {
             if (n.rtl != null) dir = n.rtl;
-            if (n.anim != null && !n.anim.equals("fill") && !n.anim.equals("pop") && !n.anim.equals("tryon") && !n.anim.equals("drop") && !n.anim.equals("up") && !n.anim.equals("shake") && !n.anim.equals("fling") && !n.anim.equals("sheen")) an[0] = true;
+            if (n.anim != null && !n.anim.equals("fill") && !n.anim.equals("pop") && !n.anim.equals("tryon") && !n.anim.equals("drop") && !n.anim.equals("xf") && !n.anim.equals("up") && !n.anim.equals("shake") && !n.anim.equals("fling") && !n.anim.equals("sheen") && !n.anim.equals("in") && !n.anim.equals("out") && !n.anim.equals("tip") && !n.anim.equals("tipu") && !n.anim.equals("wash") && !n.anim.equals("slide") && !n.anim.equals("fade") && !n.anim.startsWith("up_") && !n.anim.startsWith("dn_")) an[0] = true;
             if (n.living != null) an[0] = true;
             if (n.t == 'x') { n.text = textLayout(n, b.w, d, dir); n.textRtl = dir; return; }
             if (b.kids == null) return;
@@ -473,6 +480,7 @@ public final class NativeUi {
         }
         private void round(float x, float y, float w, float h, float[] r) {
             path.reset(); rf.set(x, y, x + w, y + h);
+            if (r[0] < 0) { path.addOval(rf, Path.Direction.CW); return; } // an ellipse filling the box (the path's coins)
             float m = Math.min(w, h) / 2;
             float a = Math.min(r[0], m), b = Math.min(r[1], m), cc = Math.min(r[2], m), dd = Math.min(r[3], m);
             path.addRoundRect(rf, new float[] { a, a, b, b, cc, cc, dd, dd }, Path.Direction.CW);
@@ -490,6 +498,8 @@ public final class NativeUi {
         else { double u = (p - 0.46) / 0.54, d = Math.exp(-4 * u) * Math.cos(2.5 * Math.PI * u); sx = 1 + 0.08 * d; sy = 1 - 0.10 * d; }
         return new float[] { (float) sx, (float) sy, (float) ty };
     }
+        /** A damped spring from s0 to 1 at p (nativeUi.ts springAt). */
+        static float springAt(float p, float s0, float k, float w) { return 1 + (s0 - 1) * (float) Math.exp(-k * p) * (float) Math.cos(w * Math.PI * p); }
         private static float fillAt(float[] f, float t) {
             float p = Math.min(1, Math.max(0, (t - f[2]) / 0.9f)), q = p - 1;
             float e = 1 + 2.2f * q * q * q + 1.2f * q * q; // ease out with a small overshoot
@@ -528,6 +538,14 @@ public final class NativeUi {
                     float pp = (t - p0) / 0.26f;
                     if (pp < 1) { float q = 1 - pp, e = 1 - q * q * q; c.translate(0, -12 * (1 - e)); a *= e; postInvalidateOnAnimation(); }
                 }
+                else if (n.anim.equals("xf") && n.k != null) {
+                    // "xf": fades in over what was there when this key first shows (a pinned card changing unit: the old card
+                    // stays under it, so its colour crossfades), .42 s, decelerating.
+                    Float p0 = POPS.get(n.k);
+                    if (p0 == null) { p0 = t; if (POPS.size() > 64) POPS.clear(); POPS.put(n.k, p0); }
+                    float pp = (t - p0) / 0.42f;
+                    if (pp < 1) { float q = 1 - pp; a *= 1 - q * q; postInvalidateOnAnimation(); }
+                }
                 else if ((n.anim.equals("up") || n.anim.equals("shake")) && n.k != null) {
                     // "up": a panel sliding up from the bottom with a quick spring (Duolingo's answer panel), .3 s.
                     // "shake": a wrong choice shaken sideways, .35 s.
@@ -561,6 +579,63 @@ public final class NativeUi {
                     // The Devoted crest: no transform (Marwan 2026-12-14: no flip or spin); this only marks when the key first
                     // showed, so its passing light (drawn with the picture below) starts a second later.
                     if (!POPS.containsKey(n.k)) { if (POPS.size() > 64) POPS.clear(); POPS.put(n.k, t); }
+                }
+                else if (n.anim.equals("wiggle")) {
+                    // A ready chest: a short wobble about its foot every 2.6 s, then still.
+                    float q = (t % 2.6f) / 0.7f;
+                    if (q < 1) { float ox = x + b.w / 2, oy = y + b.h; c.rotate(9 * (float) Math.sin(4 * Math.PI * q) * (1 - q), ox, oy); float s = 1 + 0.05f * (float) Math.sin(Math.PI * q); c.scale(s, s, ox, oy); }
+                }
+                else if ((n.anim.equals("in") || n.anim.equals("out") || n.anim.equals("tip") || n.anim.equals("tipu")) && n.k != null) {
+                    // Once per key, `ad` seconds after it first shows (nativeUi.ts mockAnim, the spec): "in" springs into view
+                    // from half its size; "out" swells a little and fades, then stays away; "tip" / "tipu" a card springing out
+                    // of its tail at its top / bottom (Duolingo's lesson popover).
+                    Float p0 = POPS.get(n.k);
+                    if (p0 == null) { p0 = t; if (POPS.size() > 64) POPS.clear(); POPS.put(n.k, p0); }
+                    boolean out = n.anim.equals("out"), in = n.anim.equals("in");
+                    float pp = (t - p0 - n.ad) / (out ? 0.28f : in ? 0.55f : 0.34f);
+                    if (pp < 1) postInvalidateOnAnimation();
+                    if (out) { if (pp >= 1) a = 0; else if (pp > 0) { float s = 1 + 0.18f * pp; c.scale(s, s, x + b.w / 2, y + b.h / 2); a *= 1 - pp; } }
+                    else if (pp <= 0) a = 0;
+                    else if (pp < 1) {
+                        float s = in ? springAt(pp, 0.5f, 5, 3) : springAt(pp, 0.7f, 5, 2.5f);
+                        c.scale(s, s, x + b.w / 2, n.anim.equals("tip") ? y : n.anim.equals("tipu") ? y + b.h : y + b.h / 2);
+                        a *= Math.min(1, pp / (in ? 0.2f : 0.25f));
+                    }
+                    if (a < 0.01f) { c.restoreToCount(sc0); return; }
+                }
+                else if ((n.anim.equals("wash") || n.anim.equals("slide")) && n.k != null) {
+                    // Once per key, `ad` s after it first shows (nativeUi.ts mockAnim, the spec). "wash": colour poured down from
+                    // the top (a unit opening from its divider): grows from its top edge over .6 s, then fades over .5 s and
+                    // stays away. "slide": a banner sliding down into place, fading in, .42 s. Hidden before.
+                    Float p0 = POPS.get(n.k);
+                    if (p0 == null) { p0 = t; if (POPS.size() > 64) POPS.clear(); POPS.put(n.k, p0); }
+                    boolean wash = n.anim.equals("wash");
+                    float tt = t - p0 - n.ad, pp = tt / (wash ? 0.6f : 0.42f);
+                    if (tt < (wash ? 1.1f : 0.42f)) postInvalidateOnAnimation();
+                    if (pp <= 0) a = 0;
+                    else if (wash) {
+                        if (pp < 1) { float q = 1 - pp, e = 1 - q * q * q; c.scale(1, Math.max(0.001f, e), x, y); }
+                        else { float f = (tt - 0.6f) / 0.5f; if (f >= 1) a = 0; else a *= 1 - f; }
+                    } else if (pp < 1) { float q = 1 - pp, e = 1 - q * q * q; c.translate(0, -Math.min(b.h * 0.6f, 48) * (1 - e)); a *= Math.min(1, pp / 0.4f); }
+                    if (a < 0.01f) { c.restoreToCount(sc0); return; }
+                }
+                else if ((n.anim.equals("fade") || n.anim.startsWith("up_") || n.anim.startsWith("dn_")) && n.k != null) {
+                    // A pinned card changing to another (nativeUi.ts mockAnim, the spec), once per key after `ad` s: "fade" comes in
+                    // over .3 s (the new card's colour over the old); "up_in" / "dn_in" rise from below / drop from above into place
+                    // and "up_out" / "dn_out" leave upward / downward, 14 px, .25 s (in decelerates, out accelerates and stays away).
+                    Float p0 = POPS.get(n.k);
+                    if (p0 == null) { p0 = t; if (POPS.size() > 64) POPS.clear(); POPS.put(n.k, p0); }
+                    boolean fade = n.anim.equals("fade"), out = n.anim.endsWith("_out");
+                    float dur = fade ? 0.3f : 0.25f, tt = t - p0 - n.ad, pp = tt / dur;
+                    if (tt < dur) postInvalidateOnAnimation();
+                    if (pp <= 0) { if (!out) a = 0; }
+                    else if (pp >= 1) { if (out) a = 0; }
+                    else {
+                        float q = 1 - pp, e = out ? pp * pp : 1 - q * q * q;
+                        if (fade) a *= e;
+                        else { float dd = n.anim.startsWith("up_") ? -1 : 1; c.translate(0, out ? dd * 14 * e : -dd * 14 * (1 - e)); a *= out ? 1 - e : e; }
+                    }
+                    if (a < 0.01f) { c.restoreToCount(sc0); return; }
                 }
                 else if (n.anim.equals("fill") && n.k != null) {
                     // A progress fill grows to its width from where it last stood (0 the first time), with a little overshoot.
@@ -598,6 +673,24 @@ public final class NativeUi {
                     } else { paint.setShader(null); paint.setColor(alpha(n.bg, a)); }
                     c.drawPath(path, paint);
                     paint.setShader(null);
+                }
+                if (n.ring != null) {
+                    // A progress ring (nativeUi.ts `ring`): the track, then the share from the top, clockwise (mirrored right to
+                    // left); with a share to sweep from, it fills from there once per key, `ad` seconds after it first shows.
+                    float sw = n.ring[1], f = n.ring[0];
+                    if (!Float.isNaN(n.ring[2]) && n.k != null) {
+                        float t = AnimationUtils.currentAnimationTimeMillis() / 1000f;
+                        Float p0 = POPS.get("ring:" + n.k);
+                        if (p0 == null) { p0 = t; if (POPS.size() > 64) POPS.clear(); POPS.put("ring:" + n.k, p0); }
+                        float pp = Math.min(1, Math.max(0, (t - p0 - n.ad) / 0.7f)), q = 1 - pp;
+                        f = n.ring[2] + (f - n.ring[2]) * (1 - q * q * q);
+                        if (pp < 1) postInvalidateOnAnimation();
+                    }
+                    RectF ro = ringRf; ro.set(x + sw / 2, y + sw / 2, x + b.w - sw / 2, y + b.h - sw / 2);
+                    paint.setShader(null); paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(sw); paint.setStrokeCap(Paint.Cap.ROUND);
+                    paint.setColor(alpha(n.ringTrack, a)); c.drawOval(ro, paint);
+                    if (f > 0.001f) { paint.setColor(alpha(n.ringArc, a)); c.drawArc(ro, -90, (rtl ? -360 : 360) * Math.min(1, f), false, paint); }
+                    paint.setStrokeCap(Paint.Cap.BUTT); paint.setStyle(Paint.Style.FILL);
                 }
                 if (n.hasBd) { float h2 = n.bdw / 2; round(x + h2, y + h2, b.w - n.bdw, b.h - n.bdw, n.r); paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(n.bdw); paint.setColor(alpha(n.bdc, a)); c.drawPath(path, paint); paint.setStyle(Paint.Style.FILL); }
                 if (down && !n.hasEdge && (n.hasBg || n.hasG)) { round(x, y, b.w, b.h, n.r); paint.setColor(0x14000000); c.drawPath(path, paint); }
@@ -792,6 +885,225 @@ public final class NativeUi {
             if (trN != null && n.tr.equals(trN.tr)) stroke(c, trPts, trLen, x, y, b.w, b.h);
         }
 
+        // —— TalkBack and a finger's reach (accessibility). The tree is one view, so each button and each text that is not
+        // inside a button is offered to TalkBack as a virtual view: a button reads its `label` (or the texts inside it) and
+        // says "button", a large bold text is a heading, a double tap runs the tap, a double tap and hold the hold. The
+        // places are worked out as `hit()` does, so what TalkBack frames is where a finger presses.
+        private static final class Acc { N n; float x, y, w, h; String say; boolean btn, shown; }
+        private List<Acc> acc;
+        private int accFocus = -1, accHover = -1;
+        private android.view.accessibility.AccessibilityNodeProvider accProv;
+        private boolean accOn() {
+            android.view.accessibility.AccessibilityManager am = (android.view.accessibility.AccessibilityManager) getContext().getSystemService(Context.ACCESSIBILITY_SERVICE);
+            return am != null && am.isEnabled();
+        }
+        /** The tree or a scroll changed: TalkBack asks again (only while a service listens). */
+        void accDirty() {
+            acc = null;
+            if (getParent() != null && accOn()) {
+                try { getParent().notifySubtreeAccessibilityStateChanged(this, this, android.view.accessibility.AccessibilityEvent.CONTENT_CHANGE_TYPE_SUBTREE); } catch (Throwable ignored) { }
+            }
+        }
+        private List<Acc> accList() {
+            if (acc != null) return acc;
+            List<Acc> out = new ArrayList<>();
+            if (root != null && box != null) accWalk(root, box, 0, 0, -1e9f, 1e9f, out);
+            acc = out;
+            return out;
+        }
+        private void accWalk(N n, Box b, float x, float y, float top, float bot, List<Acc> out) {
+            if (n.op <= 0.01f || (n.id != null && n.id.equals(hideId))) return;
+            x += b.x + (rtl ? -n.dx : n.dx); y += b.y;
+            boolean btn = n.tap != null || n.hold != null;
+            if (btn || (n.label != null && !n.label.isEmpty())) {
+                String say = n.label != null && !n.label.isEmpty() ? n.label : accTexts(n, new StringBuilder()).toString().trim();
+                if (!say.isEmpty() || btn) {
+                    Acc a = new Acc(); a.n = n; a.x = x; a.y = y; a.w = b.w; a.h = b.h; a.say = say; a.btn = btn;
+                    a.shown = y + b.h > top && y < bot && b.w > 0 && b.h > 0;
+                    out.add(a);
+                }
+                return; // a button is read as one: its texts are its name
+            }
+            if (n.t == 'x') {
+                if (n.s != null && !n.s.trim().isEmpty()) {
+                    Acc a = new Acc(); a.n = n; a.x = x; a.y = y; a.w = b.w; a.h = b.h; a.say = n.s.trim();
+                    a.shown = y + b.h > top && y < bot && b.w > 0 && b.h > 0;
+                    out.add(a);
+                }
+                return;
+            }
+            if (b.kids == null) return;
+            float kx = n.hs ? x + hsShift(n, b) : x, ky = n.vs > 0 ? y - vsOffOf(n, b) : y;
+            if (n.vs > 0) { top = Math.max(top, y); bot = Math.min(bot, y + b.h); }
+            for (int i = 0; i < n.kids.size(); i++) accWalk(n.kids.get(i), b.kids.get(i), kx, ky, top, bot, out);
+        }
+        private static StringBuilder accTexts(N n, StringBuilder sb) {
+            if (n.op <= 0.01f) return sb;
+            if (n.t == 'x' && n.s != null && !n.s.trim().isEmpty()) { if (sb.length() > 0) sb.append(", "); sb.append(n.s.trim()); return sb; }
+            if (n.label != null && !n.label.isEmpty() && n.tap == null) { if (sb.length() > 0) sb.append(", "); sb.append(n.label); return sb; }
+            for (N k : n.kids) accTexts(k, sb);
+            return sb;
+        }
+        private int accAt(float px, float py) {
+            List<Acc> l = accList();
+            for (int i = l.size() - 1; i >= 0; i--) { Acc a = l.get(i); if (a.shown && px >= a.x && py >= a.y && px <= a.x + a.w && py <= a.y + a.h) return i; }
+            return -1;
+        }
+        private android.graphics.Rect accRect(Acc a) {
+            return new android.graphics.Rect(Math.round(a.x * d), Math.round(a.y * d), Math.round((a.x + a.w) * d), Math.round((a.y + a.h) * d));
+        }
+        private void accSend(int id, int type) {
+            List<Acc> l = accList();
+            if (id < 0 || id >= l.size() || getParent() == null || !accOn()) return;
+            Acc a = l.get(id);
+            android.view.accessibility.AccessibilityEvent ev = android.view.accessibility.AccessibilityEvent.obtain(type);
+            ev.setPackageName(getContext().getPackageName());
+            ev.setClassName(a.btn ? "android.widget.Button" : "android.widget.TextView");
+            ev.setSource(this, id);
+            ev.getText().add(a.say);
+            ev.setEnabled(true);
+            getParent().requestSendAccessibilityEvent(this, ev);
+        }
+        @Override public boolean dispatchHoverEvent(MotionEvent e) {
+            if (!accOn() || root == null || box == null) return super.dispatchHoverEvent(e);
+            int id = accAt(e.getX() / d, e.getY() / d);
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_HOVER_ENTER: case MotionEvent.ACTION_HOVER_MOVE:
+                    if (id != accHover) {
+                        int was = accHover; accHover = id;
+                        if (id >= 0) accSend(id, android.view.accessibility.AccessibilityEvent.TYPE_VIEW_HOVER_ENTER);
+                        if (was >= 0) accSend(was, android.view.accessibility.AccessibilityEvent.TYPE_VIEW_HOVER_EXIT);
+                    }
+                    return id >= 0 || super.dispatchHoverEvent(e);
+                case MotionEvent.ACTION_HOVER_EXIT:
+                    if (accHover >= 0) { accSend(accHover, android.view.accessibility.AccessibilityEvent.TYPE_VIEW_HOVER_EXIT); accHover = -1; }
+                    return true;
+                default: return super.dispatchHoverEvent(e);
+            }
+        }
+        /** The first column that scrolls (a sheet's list): TalkBack's scroll gestures move it a screenful. */
+        private N accVs(N n, Box b, Box[] at) {
+            if (n.vs > 0 && b.vsMax > 0) { at[0] = b; return n; }
+            if (b.kids == null) return null;
+            for (int i = 0; i < n.kids.size(); i++) { N r = accVs(n.kids.get(i), b.kids.get(i), at); if (r != null) return r; }
+            return null;
+        }
+        @Override public android.view.accessibility.AccessibilityNodeProvider getAccessibilityNodeProvider() {
+            if (accProv == null) accProv = new android.view.accessibility.AccessibilityNodeProvider() {
+                @Override public android.view.accessibility.AccessibilityNodeInfo createAccessibilityNodeInfo(int id) {
+                    if (id == View.NO_ID) {
+                        acc = null;
+                        android.view.accessibility.AccessibilityNodeInfo info = android.view.accessibility.AccessibilityNodeInfo.obtain(KitView.this);
+                        onInitializeAccessibilityNodeInfo(info);
+                        List<Acc> l = accList();
+                        for (int i = 0; i < l.size(); i++) info.addChild(KitView.this, i);
+                        if (root != null && box != null) {
+                            Box[] at = new Box[1]; N v = accVs(root, box, at);
+                            if (v != null) {
+                                float o = vsOffOf(v, at[0]);
+                                if (o < at[0].vsMax) info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD);
+                                if (o > 0) info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD);
+                                info.setScrollable(true);
+                            }
+                        }
+                        return info;
+                    }
+                    List<Acc> l = accList();
+                    if (id < 0 || id >= l.size()) return null;
+                    Acc a = l.get(id);
+                    android.view.accessibility.AccessibilityNodeInfo info = android.view.accessibility.AccessibilityNodeInfo.obtain(KitView.this, id);
+                    info.setPackageName(getContext().getPackageName());
+                    info.setClassName(a.btn ? "android.widget.Button" : "android.widget.TextView");
+                    info.setParent(KitView.this);
+                    android.graphics.Rect r = accRect(a);
+                    info.setBoundsInParent(r);
+                    int[] loc = new int[2]; getLocationOnScreen(loc);
+                    android.graphics.Rect sr = new android.graphics.Rect(r); sr.offset(loc[0], loc[1]);
+                    info.setBoundsInScreen(sr);
+                    android.graphics.Rect vis = new android.graphics.Rect();
+                    boolean onScreen = a.shown && getGlobalVisibleRect(vis) && android.graphics.Rect.intersects(vis, sr);
+                    info.setVisibleToUser(onScreen);
+                    if (a.btn) info.setContentDescription(a.say); else info.setText(a.say);
+                    if (!a.btn && Build.VERSION.SDK_INT >= 28 && a.n.t == 'x' && a.n.z >= 20 && a.n.wt >= 700) info.setHeading(true);
+                    info.setEnabled(true); info.setFocusable(true); info.setImportantForAccessibility(true);
+                    if (a.n.tap != null) { info.setClickable(true); info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK); }
+                    if (a.n.hold != null) { info.setLongClickable(true); info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_LONG_CLICK); }
+                    if (accFocus == id) { info.setAccessibilityFocused(true); info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_CLEAR_ACCESSIBILITY_FOCUS); }
+                    else info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_ACCESSIBILITY_FOCUS);
+                    return info;
+                }
+                @Override public boolean performAction(int id, int action, android.os.Bundle args) {
+                    if (id == View.NO_ID) {
+                        if (action == android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD || action == android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) {
+                            if (root == null || box == null) return false;
+                            Box[] at = new Box[1]; N v = accVs(root, box, at);
+                            if (v == null) return false;
+                            float step = 0.8f * at[0].h * (action == android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD ? 1 : -1);
+                            vsOff.put(vsKey(v), Math.max(0, Math.min(at[0].vsMax, vsOffOf(v, at[0]) + step)));
+                            invalidate(); accDirty();
+                            return true;
+                        }
+                        return performAccessibilityAction(action, args);
+                    }
+                    List<Acc> l = accList();
+                    if (id < 0 || id >= l.size()) return false;
+                    Acc a = l.get(id);
+                    switch (action) {
+                        case android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK:
+                            if (a.n.tap == null) return false;
+                            final String t = a.n.tap; post(() -> on.tap(t, false)); return true;
+                        case android.view.accessibility.AccessibilityNodeInfo.ACTION_LONG_CLICK:
+                            if (a.n.hold == null) return false;
+                            final String hd = a.n.hold; post(() -> on.tap(hd, true)); return true;
+                        case android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS:
+                            if (accFocus == id) return false;
+                            if (accFocus >= 0) accSend(accFocus, android.view.accessibility.AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED);
+                            accFocus = id; requestRectangleOnScreen(accRect(a)); invalidate();
+                            accSend(id, android.view.accessibility.AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED);
+                            return true;
+                        case android.view.accessibility.AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS:
+                            if (accFocus != id) return false;
+                            accFocus = -1; invalidate();
+                            accSend(id, android.view.accessibility.AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED);
+                            return true;
+                        default: return false;
+                    }
+                }
+            };
+            return accProv;
+        }
+
+        /** A tap that lands just beside a small button (under 48 × 48, Android's least) still presses it: the nearest such
+         *  button whose box grown to 48 holds the finger, unless something drawn over it is where the finger is. */
+        private static final float REACH = 48;
+        private int ord, nearOrd, nearEnd, topOrd;
+        private N near; private float nearDist;
+        private N hitNear(float px, float py) {
+            near = null; nearDist = Float.MAX_VALUE; ord = 0; topOrd = -1;
+            nearWalk(root, box, 0, 0, px, py, -1e9f, 1e9f);
+            if (near == null) return null;
+            return topOrd > nearEnd ? null : near; // (a box painted later, over the button, is under the finger)
+        }
+        private void nearWalk(N n, Box b, float x, float y, float px, float py, float top, float bot) {
+            int me = ord++;
+            if (n.op <= 0.01f) { skipOrd(n); return; }
+            x += b.x + (rtl ? -n.dx : n.dx); y += b.y;
+            boolean in = px >= x && py >= y && px <= x + b.w && py <= y + b.h && py >= top && py <= bot;
+            if (in && (n.hasBg || n.hasG || n.img != null || n.hasBd)) topOrd = me;
+            if (n.tap != null && (b.w < REACH || b.h < REACH) && y + b.h > top && y < bot) {
+                float gw = Math.max(b.w, REACH), gh = Math.max(b.h, REACH), cx = x + b.w / 2, cy = y + b.h / 2;
+                if (Math.abs(px - cx) <= gw / 2 && Math.abs(py - cy) <= gh / 2) {
+                    float dd = (px - cx) * (px - cx) + (py - cy) * (py - cy);
+                    if (dd < nearDist) { nearDist = dd; near = n; nearOrd = me; skipOrd(n); nearEnd = ord - 1; return; }
+                }
+            }
+            if (b.kids == null) return;
+            float kx = n.hs ? x + hsShift(n, b) : x, ky = n.vs > 0 ? y - vsOffOf(n, b) : y;
+            if (n.vs > 0) { top = Math.max(top, y); bot = Math.min(bot, y + b.h); }
+            for (int i = 0; i < n.kids.size(); i++) nearWalk(n.kids.get(i), b.kids.get(i), kx, ky, px, py, top, bot);
+        }
+        private void skipOrd(N n) { for (N k : n.kids) { ord++; skipOrd(k); } }
+
         @SuppressLint("ClickableViewAccessibility")
         @Override public boolean onTouchEvent(MotionEvent e) {
             if (root == null || box == null) return false;
@@ -824,6 +1136,7 @@ public final class NativeUi {
                         return true;
                     }
                     pressed = hit(root, box, 0, 0, e.getX() / d, e.getY() / d);
+                    if (pressed == null) pressed = hitNear(e.getX() / d, e.getY() / d);
                     hsN = null; hsB = null; vsN = null; vsB = null;
                     boolean side = hsFind(root, box, 0, 0, e.getX() / d, e.getY() / d);
                     boolean upDown = vsFind(root, box, 0, 0, e.getX() / d, e.getY() / d);

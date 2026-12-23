@@ -12,6 +12,8 @@
 // shakes. Taps feel like every kit tap: the phone's own touch feedback, nothing more.
 import { Ui, artN, colN, pngArt, row, txt, type N } from './nativeUi';
 import type { Look } from './screens/base';
+import { t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 
 /** Anything that hands out tap ids (screens/base.ts or courseUi.ts `Taps`). */
 interface TapIds { on(fn: () => void): string }
@@ -152,8 +154,8 @@ export function arabicKeys(tp: TapIds, L: Look, w: number, o: { key: (ch: string
   if (o.marks) rows.push(row({ gap, jc: 'c', rtl: true }, ...AR_MARKS.map((m) => key(m, `◌${m}`))));
   rows.push(row({ gap, jc: 'c', rtl: true },
     ...[...AR_ROWS[3]].map((c) => key(c)),
-    o.space ? colN({ w: kw * 4 + gap * 3, h: 46, r: 10, bg: L.card, edge: [3, L.line], bd: [1.5, L.line], tap: tp.on(o.space), label: 'space' }) : null,
-    colN({ w: kw * 2 + gap, h: 46, r: 10, bg: L.soft, edge: [3, L.line], jc: 'c', al: 'c', tap: tp.on(o.back), label: 'delete' }, txt('⌫', { z: 20, c: L.text, ta: 'c' }))));
+    o.space ? colN({ w: kw * 4 + gap * 3, h: 46, r: 10, bg: L.card, edge: [3, L.line], bd: [1.5, L.line], tap: tp.on(o.space), label: ' ' }) : null,
+    colN({ w: kw * 2 + gap, h: 46, r: 10, bg: L.soft, edge: [3, L.line], jc: 'c', al: 'c', tap: tp.on(o.back), label: t('rf.delete') }, txt('⌫', { z: 20, c: L.text, ta: 'c' }))));
   return colN({ gap: 7, p: [10, 0, 6, 0], al: 'c' }, ...rows);
 }
 

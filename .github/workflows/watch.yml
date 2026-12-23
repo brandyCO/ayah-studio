@@ -50,6 +50,8 @@ jobs:
           {
             echo '### Limits'; node watch/run.mjs limits --dry
             echo; echo '### People at once'; node watch/run.mjs busy --dry
+            echo; echo '### Up'; node watch/run.mjs up --dry
+            echo; echo '### Week report (needs migration 20261222100000)'; node watch/run.mjs report --dry || echo 'not yet'
           } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Deploy the worker and its secrets
         working-directory: watch
@@ -58,4 +60,4 @@ jobs:
           node -e 'const k=["SUPABASE_ACCESS_TOKEN","SUPABASE_LOGS_TOKEN","CF_TOKEN","CF_ACCOUNT_ID","GITHUB_TOKEN"];console.log(JSON.stringify(Object.fromEntries(k.filter(x=>process.env[x]).map(x=>[x,process.env[x]]))))' > /tmp/s.json
           npx --yes wrangler@4 secret bulk /tmp/s.json
           rm /tmp/s.json
-          echo "Deployed ayah-studio-watch (every 10 min + hourly)." >> "$GITHUB_STEP_SUMMARY"
+          echo "Deployed ayah-studio-watch (every 10 min + hourly + Saturday report)." >> "$GITHUB_STEP_SUMMARY"
