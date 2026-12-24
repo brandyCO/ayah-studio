@@ -69,16 +69,24 @@ export function mount(root: HTMLElement): () => void {
     if (me) { if (!thanked) me.see(false); if (!warmedMoves) { warmedMoves = true; void me.ready.then(() => warmFeelings(me, ['grateful', 'cheer'])); } }
     else if (tries < 20) setTimeout(() => warmMoves(tries + 1), 300);
   };
+  // The live character is shown only once the repaint without the still has been laid, and hidden again only once the
+  // still is back (QA runs 455-457: both showed for ~0.5 s at the switch, then a frame with neither at the end).
+  let liveOn = false;
   const thank = async () => {
     if (thanked) return;
     feel('confirm');
     const me = scr.actor('sp-me');
     if (me) await Promise.race([me.ready, new Promise((r) => setTimeout(r, 1500))]);
-    thanked = Date.now();
-    me?.see(true); me?.move('grateful');
+    thanked = Date.now(); liveOn = false;
     scr.paint();
-    setTimeout(() => scr.actor('sp-me')?.move('cheer'), 1900);
-    setTimeout(() => { thanked = 0; scr.paint(); setTimeout(() => warmMoves(), 120); }, 6500);
+    setTimeout(() => { thanked = 0; scr.paint(); }, 6500);
+  };
+  const laidNow = () => {
+    const me = scr.actor('sp-me');
+    if (thanked && !liveOn && me) {
+      liveOn = true; me.see(true); me.move('grateful');
+      setTimeout(() => scr.actor('sp-me')?.move('cheer'), 1900);
+    } else if (!thanked) { liveOn = false; warmMoves(19); }
   };
   // QA (emulator): localStorage supportTest=1 → window.__spThanks() plays the thank-you without a purchase.
   if (import.meta.env.DEV || localStorage.getItem('supportTest') === '1') (window as unknown as { __spThanks?: () => void }).__spThanks = thank;
@@ -179,7 +187,7 @@ export function mount(root: HTMLElement): () => void {
       hero, mine, buyPart, markRow, keeps,
       tx(dvt('dv.spOnce', { store: dvt(isIOS() ? 'dv.appStore' : 'dv.play') }), 12, L.muted, { wt: 400, ta: 'c', lh: 17, op: 0.85 })) };
   }, ['support-changed', 'theme-changed', 'account-changed']);
-  scr.onLaid(() => { if (!thanked) warmMoves(19); });
+  scr.onLaid(laidNow);
   void load();
   return () => scr.gone();
 }
