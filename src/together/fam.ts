@@ -252,13 +252,24 @@ export async function famAudio(r: Pick<FamRecording, 'id' | 'path'>): Promise<Bl
 
 /** A recitation to send: its sound and what was recited. */
 export interface RecUpload { blob: Blob; surah: number; from: number; to: number; secs: number }
-/** Uploads a recitation and adds it to the album; throws `Offline` when the connection gives out. */
+/** Uploads a recitation and adds it to the album; throws `Offline` when the connection gives out. Safe to repeat: the
+ *  connection may have dropped after the file went up, or after the album had it, so a file already there is not sent
+ *  again (nor may it be replaced: the bucket has no update policy) and a recitation already added counts as sent. */
 async function upload(r: RecUpload, path: string): Promise<{ id: number; first: boolean }> {
   if (navigator.onLine === false) throw new Offline('offline');
   const sb = await supabase();
-  const { error } = await sb.storage.from(REC_BUCKET).upload(path, r.blob, { contentType: /^audio\/(ogg|webm|mp4)/.exec(r.blob.type)?.[0] ?? 'application/octet-stream', upsert: true });
-  if (error) throw /fetch|network|timeout|load failed/i.test(error.message) ? new Offline(error.message) : new FamError(error.message);
-  const res = await rpc<{ id: number; first: boolean }>('fam_recording_add', { p_path: path, p_surah: r.surah, p_from: r.from, p_to: r.to, p_secs: Math.max(1, Math.round(r.secs)) });
+  const { error } = await sb.storage.from(REC_BUCKET).upload(path, r.blob, { contentType: /^audio\/(ogg|webm|mp4)/.exec(r.blob.type)?.[0] ?? 'application/octet-stream', upsert: false });
+  if (error && /fetch|network|timeout|load failed/i.test(error.message)) throw new Offline(error.message);
+  let res: { id: number; first: boolean };
+  try {
+    res = await rpc('fam_recording_add', { p_path: path, p_surah: r.surah, p_from: r.from, p_to: r.to, p_secs: Math.max(1, Math.round(r.secs)) });
+  } catch (e) {
+    const m = (e as Error).message;
+    if (error && /no such file/i.test(m)) throw new FamError(error.message); // it never went up: say why
+    const had = /duplicate key/i.test(m) ? (await rpc<FamRecording[] | null>('fam_recordings'))?.find((x) => x.path === path) : null;
+    if (!had) throw e;
+    res = { id: had.id, first: had.first };
+  }
   void keepAudio(res.id, r.blob);
   return res;
 }

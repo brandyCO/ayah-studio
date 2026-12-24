@@ -13,7 +13,7 @@ const day = 864e5, iso = (d) => new Date(Date.now() + d * day).toISOString(), da
 const NAMES = lang === 'ar' ? { fam: 'عائلة الحسن', me: 'بلال', a: 'مريم', b: 'يوسف', c: 'عمر', d: 'هدى' } : { fam: 'The Hassan family', me: 'Bilal', a: 'Maryam', b: 'Yusuf', c: 'Omar', d: 'Huda' };
 export function server(fig, o = {}) {
   const S = {
-    calls: [], in: o.in ?? true, share: o.share ?? true, org: o.org ?? true, alone: !!o.alone, push: 1, may: o.may ?? true, age: o.age ?? '18+',
+    calls: [], files: new Set(), lose: '', refuse: false, in: o.in ?? true, share: o.share ?? true, org: o.org ?? true, alone: !!o.alone, push: 1, may: o.may ?? true, age: o.age ?? '18+',
     goals: o.goals ?? [{ id: 1, member: 'm1', set_by: 'm2', kind: 'surah', target: 67, ref: null, promise: lang === 'ar' ? 'نزهة في الحديقة' : 'Ice cream by the sea', due: date(5), state: 'offered', done_at: null },
       { id: 2, member: 'm3', set_by: 'm1', kind: 'days', target: 5, ref: null, promise: null, due: date(1), state: 'accepted', done_at: null }],
     cheers: o.cheers ?? [], sent: [], recs: o.recs ?? [
@@ -72,8 +72,19 @@ export async function open(b, S, { signedOut = false, hash = '#/me/family', ls =
     if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 200, headers: cors });
     const fn = /\/rpc\/(\w+)/.exec(u.pathname)?.[1];
     if (S.offline) return r.abort('internetdisconnected');
+    if (fn === 'fam_recording_add') { // the server's own refusals, and an answer that is lost on the way
+      const a = JSON.parse(r.request().postData() || '{}'), no = (message) => r.fulfill({ status: 400, headers: cors, contentType: 'application/json', body: JSON.stringify({ code: '22023', message, details: null, hint: null }) });
+      const lost = S.lose; S.lose = ''; if (lost) S.calls.push(['fam_recording_add lost', a]);
+      if (lost === 'before') return r.abort('connectionreset');
+      if (!S.files.has(a.p_path)) return no('no such file');
+      if (S.recs.some((x) => x.path === a.p_path)) return no('duplicate key value violates unique constraint "fam_recordings_path_key"');
+      if (lost === 'after') { S.reply(fn, a); return r.abort('connectionreset'); }
+    }
     if (fn?.startsWith('fam_')) return r.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify(S.reply(fn, JSON.parse(r.request().postData() || '{}'))) });
-    if (/\/storage\//.test(u.pathname)) { S.calls.push(['storage', r.request().method() + ' ' + u.pathname]); return r.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify({ Key: 'x', path: 'x', signedURL: '/object/sign/x' }) }); }
+    if (/\/storage\//.test(u.pathname)) { S.calls.push(['storage', r.request().method() + ' ' + u.pathname]); 
+      const up = /\/object\/family-recordings\/(.+)$/.exec(u.pathname)?.[1], no = (status, message) => r.fulfill({ status, headers: cors, contentType: 'application/json', body: JSON.stringify({ statusCode: String(status), error: message, message }) });
+      if (up && r.request().method() === 'POST') { if (S.refuse) return no(400, 'new row violates row-level security policy'); if (S.files.has(up)) return no(400, r.request().headers()['x-upsert'] === 'true' ? 'new row violates row-level security policy (USING expression)' : 'The resource already exists'); S.files.add(up); }
+      return r.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify({ Key: 'x', path: 'x', signedURL: '/object/sign/x' }) }); }
     if (fn) return r.abort('failed'); // the rest of the server: not this check's
     return r.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: '[]' });
   });
@@ -140,6 +151,15 @@ const run = async () => {
   scene('cheeroff', server(fig), {}, async (p, S) => { await go(p, 'cheer'); await p.waitForTimeout(900); S.offline = true; await go(p, 'say'); await p.waitForTimeout(2600); await shot(p, 'cheer-offline'); });
   scene('goal', server(fig, { goals: [] }), {}, async (p) => { await tap(p, `${NAMES.a}.`); await p.waitForTimeout(700); await tap(p, L.goal); await shot(p, 'goal'); });
   scene('album', server(fig), {}, async (p) => { await go(p, 'album'); await shot(p, 'album', true); });
+  // A connection that drops while a recitation is being sent: after the file went up, or after the album had it. It
+  // reaches the family once, by itself, and nothing is left waiting.
+  for (const lose of ['before', 'after']) scene(`recagain-${lose}`, server(fig), {}, async (p, S) => {
+    const n = S.recs.length; await go(p, 'recite'); await p.waitForTimeout(900); await go(p, 'rec'); await p.waitForTimeout(2500); await go(p, 'stop'); await p.waitForTimeout(900); S.lose = lose; await go(p, 'send'); await p.waitForTimeout(1500);
+    const said = S.calls.filter(([f]) => /storage|recording_add/.test(f)).map(([f, a]) => (f === 'storage' ? a.split(' ')[0] : f)).join(' ');
+    const [w0, w1] = await p.evaluate(async () => { const F = await import('/src/together/fam.ts'), a = await F.famWaiting(); await F.famSendWaiting(); return [a, await F.famWaiting()]; });
+    const ok = w1 === 0 && S.recs.length === n + 1 && S.files.size === 1; console.log(`recagain-${lose}: ${ok ? 'ok' : 'FAILED'} (waiting ${w0} then ${w1}, in the album ${S.recs.length - n}, files ${S.files.size}; before the retry: ${said})`);
+  });
+  scene('recrefused', server(fig), {}, async (p, S) => { await go(p, 'recite'); await p.waitForTimeout(900); await go(p, 'rec'); await p.waitForTimeout(2500); await go(p, 'stop'); await p.waitForTimeout(900); S.refuse = true; await go(p, 'send'); await p.waitForTimeout(700); await shot(p, 'recite-refused'); });
   scene('recite', server(fig), {}, async (p, S) => { await go(p, 'recite'); await shot(p, 'recite'); await go(p, 'rec'); await p.waitForTimeout(3500); await shot(p, 'reciting'); await go(p, 'stop'); await shot(p, 'recited'); await go(p, 'send'); await p.waitForTimeout(900); await shot(p, 'recite-sent'); console.log('  sent:', JSON.stringify(S.calls.filter(([f]) => /storage|recording_add/.test(f)))); });
   scene('report', server(fig), {}, async (p) => { await go(p, 'report'); await shot(p, 'report', true); });
   scene('settings', server(fig), {}, async (p) => { await go(p, 'settings'); await shot(p, 'settings', true); });
