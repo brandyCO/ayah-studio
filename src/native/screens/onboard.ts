@@ -19,7 +19,7 @@ import '../../ui/hifzToday.css';
 import { surahName } from '../../i18n';
 import { lt } from '../../i18n/learn';
 
-export interface ObOpt { id: string; title: string; sub?: string; ic?: string; num?: string; hue: string; on: boolean }
+export interface ObOpt { id: string; title: string; sub?: string; tag?: string; ic?: string; num?: string; hue: string; on: boolean }
 /** What one step shows: from ui/onboard.ts. */
 export interface ObView {
   s: string; i: number; n: number; back: boolean; skip: boolean; line: string; hint?: string; opts: ObOpt[];
@@ -118,6 +118,7 @@ export function mountOnboard(d: HTMLDialogElement, ctx: ObCtx) {
       return row({ ...oB, al: 'c', minH: 64, tap: tp.on(() => { haptic(8); ctx.pick(o.id); }), label: o.title },
         colN({ ...icB, w: 46, h: 46, jc: 'c', al: 'c', bg: o.hue }, k ? img(k, 24) : tx(o.num ?? '', o.num && o.num.length > 2 ? icT.z! - 2 : icT.z!, icT.c ?? WHITE, { wt: icT.wt })),
         colN({ grow: 1, gap: 3 }, tx(o.title, tT.z!, tT.c ?? L.text, { wt: tT.wt }), o.sub ? tx(o.sub, sT.z!, sT.c ?? L.muted, { lh: sT.lh }) : null),
+        o.tag ? tx(o.tag, sT.z!, o.on ? o.hue : L.muted, { wt: 800 }) : null, // the goal's name on the right, like Duolingo's "Casual"
         colN({ ...tick, w: 26, h: 26, jc: 'c', al: 'c' }, o.on ? tx('✓', 14, WHITE, { wt: 900 }) : null));
     };
 

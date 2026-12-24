@@ -253,7 +253,8 @@ export function openOnboarding(preview = false) {
       pagesN ??= ([...picked].length ? [...picked] : whyNow()).includes('memorise') ? 2 : 1;
       body.push(h('p', { class: 'ob-hint' }, fe('ob.pagesHint')), single(PAGES, () => pagesN, (v) => { pagesN = v; }, (v) => [
         h('span', { class: 'ob-ic ob-num', 'aria-hidden': 'true' }, String(v)),
-        h('span', { class: 'ob-txt' }, h('b', {}, goalText('pages', v)), h('small', {}, fe('ob.min', { n: PAGE_MIN[v] })))], (v) => `n-${v}`, a));
+        h('span', { class: 'ob-txt' }, h('b', {}, goalText('pages', v)), h('small', {}, fe('ob.min', { n: PAGE_MIN[v] }))),
+        h('span', { class: 'ob-tag' }, fe(`ob.pn${v}` as FrontKey))], (v) => `n-${v}`, a));
     } else if (s === 'pagesSay') line = fe(`ob.p${pagesN ?? 1}` as FrontKey);
     else if (s === 'tasbih') {
       line = fe('ob.tasbih');
@@ -371,7 +372,7 @@ export function openOnboarding(preview = false) {
       } else if (s === 'pages') {
         v.line = fe('ob.pages'); v.hint = fe('ob.pagesHint');
         pagesN ??= why().includes('memorise') ? 2 : 1;
-        v.opts = PAGES.map((n) => o(`p:${n}`, goalText('pages', n), pagesN === n, '#ff12a594', { num: String(n), sub: fe('ob.min', { n: PAGE_MIN[n] }) }));
+        v.opts = PAGES.map((n) => o(`p:${n}`, goalText('pages', n), pagesN === n, '#ff12a594', { num: String(n), sub: fe('ob.min', { n: PAGE_MIN[n] }), tag: fe(`ob.pn${n}` as FrontKey) }));
       } else if (s === 'pagesSay') v.line = fe(`ob.p${pagesN ?? 1}` as FrontKey);
       else if (s === 'tasbih') {
         v.line = fe('ob.tasbih'); v.hint = fe('ob.tasbihHint'); v.goOff = tasbihN === null;

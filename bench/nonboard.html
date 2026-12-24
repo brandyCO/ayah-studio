@@ -15,8 +15,11 @@ const opts = ['Instagram', 'TikTok', 'YouTube', 'A friend or family', 'Google Pl
   .map((t, i) => ({ id: 'o' + i, title: t, hue: '#ff' + ['e1306c', '25f4ee', 'ff0000', 'f59f00', '4caf2a', '6c5ce7', '12a594', '888888'][i], on: i === 1, num: String(i + 1) }));
 const { t } = await import('/src/i18n/index.ts');
 await import('/src/i18n/late.ts').catch(() => {});
+const { fe } = await import('/src/i18n/front.ts'); const { goalText } = await import('/src/ui/goalName.ts');
 const view = () => s === 'notes' ? { s, i: 5, n: 9, back: true, skip: false, line: t('nudge.obLine'), opts: [], go: t('nudge.remindMe'), goOff: false, ask: false,
     later: t('nudge.notNow'), note: { app: 'Monaya', when: t('nudge.now'), title: t('nudge.riskTitle'), body: t('nudge.riskBody') } }
+  : s === 'pages' ? ({ s, i: 4, n: 9, back: true, skip: true, line: fe('ob.pages'), hint: fe('ob.pagesHint'), go: 'Continue', goOff: false, ask: true,
+    opts: [1, 2, 5, 10, 20].map((n) => ({ id: 'p:' + n, title: goalText('pages', n), on: n === 2, hue: '#ff12a594', num: String(n), sub: fe('ob.min', { n: { 1: 2, 2: 4, 5: 10, 10: 20, 20: 40 }[n] }), tag: fe('ob.pn' + n) })) })
   : s === 'hello' ? { s, i: 1, n: 9, back: true, skip: false, line: 'Assalamu alaikum! I will walk with you.', opts: [], go: 'Continue', goOff: false, ask: false }
   : { s, i: 5, n: 9, back: true, skip: true, line: s === 'hifz' ? 'And you will see when you can hold it by heart.' : 'Where did you hear about us?', opts: s === 'hifz' ? [] : opts, hifz: hz, go: 'Continue', goOff: false, ask: true };
 const { mountOnboard } = await import('/src/native/screens/onboard.ts');
