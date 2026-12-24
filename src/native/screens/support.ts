@@ -59,6 +59,8 @@ export function mount(root: HTMLElement): () => void {
   // The thank-you: the badge rises in the doorway and the user's own character (today's look) puts a hand on the heart,
   // then cheers, then holds the door again. Each pose is a still swapped in the same repaint as the words, with a spring
   // (QA runs 446-460, 6x CPU: a live character beside the still always showed a gap or two characters at each swap).
+  // STOPGAP (coordinator 2026-12-24): Marwan's rule is characters move on real bones; this moment moves to the shared
+  // skeleton once the camel is approved. Nothing more is spent on the swapped stills until then.
   let pose: 'welcome' | 'grateful' | 'cheer' = 'welcome';
   const thank = () => {
     if (thanked) return;
