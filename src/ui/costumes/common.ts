@@ -116,9 +116,13 @@ export function sleeve(v: View, sd: number, L: Limb, tone: Tone, o: { w: [number
   let turn = B - A; while (turn > Math.PI) turn -= 2 * Math.PI; while (turn < -Math.PI) turn += 2 * Math.PI;
   const bend = Math.abs(turn), H = A + turn / 2, q = Math.min(26, w1 / Math.max(0.35, Math.sin(bend / 2))), c: P2 = [e[0] + Math.cos(H) * q, e[1] + Math.sin(H) * q];
   const g = H + Math.PI + 0.3, fold = !o.plain && bend < 2.4 && ln(s2, e) > 14 ? leaf(soften([[c[0] + Math.cos(H) * 26, c[1] + Math.sin(H) * 26], [c[0] + Math.cos(g) * w1 * 0.6, c[1] + Math.sin(g) * w1 * 0.6], [c[0] + Math.cos(g + 0.45) * w1 * 1.25, c[1] + Math.sin(g + 0.45) * w1 * 1.25]], 16), 5.4) : '';
+  // (without it: only the pinch inside the elbow, run out to a point)
+  // (`a` along the upper arm, `b` along the forearm, both from the elbow)
+  const ua: P2 = [(s2[0] - e[0]) / (ln(s2, e) || 1), (s2[1] - e[1]) / (ln(s2, e) || 1)], I = (a: number, b: number): P2 => [e[0] + (ua[0] * a + ux * b) * w1, e[1] + (ua[1] * a + uy * b) * w1];
+  const pinch = o.plain && bend < 1.75 ? poly(soften([I(3.2, 0.75), I(2.5, 0.72), I(1.7, 0.62), I(0.85, 0.3)], 9).concat(soften([I(0.85, 0.3), I(0.78, 0.95), I(0.95, 1.75), I(2, 2.2)], 9))) : '';
   if (S.open < -0.1) S.upper = rope(P.slice(0, mid - 3), W.slice(0, mid - 3), true);
   const all = rope(P, W, false, bent);
-  S.svg = mass([all, ...more, o.hole], tone, { dx: o.sh?.[0] ?? -4.5, dy: o.sh?.[1] ?? -4, lit: o.lit, cast: [fold, ...(o.cast ?? [])] });
+  S.svg = mass([all, ...more, o.hole], tone, { dx: o.sh?.[0] ?? -4.5, dy: o.sh?.[1] ?? -4, lit: o.lit, cast: [fold, pinch, ...(o.cast ?? [])] });
   return S;
 }
 
