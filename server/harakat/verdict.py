@@ -117,12 +117,17 @@ def mistakes(ours: dict, mu: list | None, words: list[str], cut: bool, final: bo
         framed = (i - 1 in said or i == 0) and (i + 1 in said or (i == len(words) - 1 and final and last))
         dele = delsum >= (0.5 if framed else 0.8) or (framed and delsum > 0 and i in ofl)
         normal = [e for e in es if e['kind'] == 'normal']
+        repl = sum(e['cover'] for e in normal if e['op'] == 'replace')
         if i in skipped or i in unclear or i > hi or i < lo:
             if (mu is None and i in skipped) or dele or i in gap:
                 out.append({'i': i, 'type': 'skip', '_by': 'mu' if dele or (mu is None and i in skipped) else 'gap'})
+            elif lo <= i <= hi and i in unclear | wrong and repl >= 0.5:
+                # a word our follower could not make out that Muaalem hears as other sounds over half its letters: another
+                # word was said in its place (24 Dec: swapped words were left unmarked in ~40 % of cases)
+                out.append({'i': i, 'type': 'wrong'})
             continue
         if i in wrong:
-            if mu is None or any(e['cover'] >= 0.5 for e in normal):
+            if mu is None or repl >= 0.5 or any(e['cover'] >= 0.5 for e in normal):
                 out.append({'i': i, 'type': 'wrong'})
                 continue
             if i in gap:  # what our model took for another word there was no word at all
