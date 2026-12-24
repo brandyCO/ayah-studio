@@ -5,7 +5,8 @@
 import { Egg, Lathe, View, curve, fill, inside, leaf, line, mass, oval, poly, rope, shift, soften, type P2, type P3, type Tone } from '../../costume3d';
 import { headShade } from '../common';
 import { deepEgg, deepLathe, type Costume, type Kit, type Move, type Piece, type Pose } from '../kit/build';
-import { flat, soft, type Stance, type SuitPose } from '../kit/frame';
+import { flat, grown, soft, turned, type Frame, type Stance, type SuitPose } from '../kit/frame';
+import { mat, type V3 } from '../../rig/skeleton';
 import { Hood, LOOKS, ankleWool, fur, hoodEye, legTube, lock, padFoot, pinch, watch, woolCuff, openTo, type EyeSpec } from '../kit/parts';
 import { tube } from '../../costume3d';
 
@@ -64,10 +65,22 @@ function tailArt(P: P2[]): string {
   return mass([rope(S, W)], FUR, { dx: -7, dy: -5, inner: fill(rope(S.slice(k), W.slice(k)), TIP) + fill(leaf(soften(S.slice(3, k - 4).map(([x, y]): P2 => [x + 8, y + 6]), 7), 10), CREAM.c, ' fill-opacity=".9"') });
 }
 
+// ---------- the burrow she comes out of: the dark hole and the mound behind it, the front lip of sand in front of all of her,
+// grains thrown up when she springs. All on bones of their own that hold to the world; the mound flattens into the floor.
+const SAND: Tone = { c: '#F3D7A2', sh: '#C08850', op: 0.42, hi: '#FFF0CF' };
+const hole = (F: Frame) => { const a = F.ankle; return [(a[0][0] + a[1][0]) / 2, F.ground] as P2; };
+function burrow(F: Frame) {
+  const [cx, gy] = hole(F), rx = 66, ry = 15, P = (pts: P2[]) => poly(soften(pts.map(([x, y]): P2 => [cx + x, gy + y]), 8));
+  const back = mass([P([[-112, 8], [-90, -10], [-56, -24], [0, -30], [56, -24], [90, -10], [112, 8]])], SAND, { dx: -10, dy: -6 }) + fill(poly(oval(cx, gy - 6, rx, ry, 48)), '#4A2C1A') + fill(poly(oval(cx, gy - 9, rx * 0.86, ry * 0.62, 40)), '#2E190E');
+  const front = mass([P([[-300, 40], [-170, 22], [-112, 8], [-rx, -6], [-40, 3], [0, 8], [40, 3], [rx, -6], [112, 8], [170, 22], [300, 40], [300, 110], [-300, 110]])], SAND, { dx: -8, dy: -5, cast: [P([[-58, -3], [0, 6], [58, -3], [0, 12]])] });
+  const grains = [[-30, -20, 4], [-12, -34, 3], [8, -26, 4.5], [24, -38, 3], [40, -18, 3.5], [-44, -36, 2.6], [52, -30, 2.4]].map(([x, y, r]) => fill(poly(oval(cx + x, gy + y, r, r * 0.86, 12)), SAND.c)).join('');
+  return { back, front, grains };
+}
+
 /** Up on her toes, leaning in, the near hand up open beside her (listening), the far one at her chest. */
 const STANCE: Stance<SuitPose> = { deg: -40, kid: true, pose: {
   still: true, xp: 'wow', post: { hip: -8, chest: 8, hips: 0.1, shoulders: -0.1 },
-  arms: [{ s: [-30, 80, 0], e: [-58, 112, 8], h: [-64, 64, 18] }, { s: [30, 76, 0], e: [74, 98, 6], h: [100, 58, 14] }],
+  arms: [{ s: [-30, 80, 0], e: [-58, 112, 8], h: [-64, 64, 18] }, { s: [30, 76, 0], e: [78, 96, 4], h: [114, 56, 8] }],
   legs: [[[-17, 140, 2], [-22, 168, 14], [-22, 199, 2]], [[19, 140, 0], [32, 168, 16], [38, 199, -10]]], feet: [{ yaw: 8, heel: 24 }, { yaw: 30, heel: 30 }],
   head: { x: 2, turn: 4, tilt: -8, gaze: [-0.6, -0.4] },
 } };
@@ -81,11 +94,11 @@ const OPEN = 2.4, LOOP = 7.6, T = { hear: OPEN + 0.55, lean: OPEN + 0.72, other:
 /** Dragged to her right by the ears: up on the near toes, the head first, the far arm flung out. */
 const LEAN: Pose = { px: 13, py: 3, roll: 9, bend: 6, bend2: 6, twist: 10, hy: 12, hr: 12, hx: 7, a0: 168, b0: 214, a1: 28, b1: 296, heel0: 40, heel1: 12, e0: 0.32, e1: 0.5, tail: 0.6, life: 0.3 };
 /** Whipped back the other way, further. */
-const WHIP: Pose = { px: -9, py: 2, roll: -8, bend: -6, bend2: -5, twist: -13, hy: -8, hr: -12, hx: -6, a0: 178, b0: 196, a1: 62, b1: 330, heel0: 8, heel1: 42, x0: -5, e0: -0.55, e1: -0.32, tail: -0.4, life: 0.3 };
+const WHIP: Pose = { px: -9, py: 2, roll: -8, bend: -6, bend2: -5, twist: -13, hy: -8, hr: -12, hx: -6, a0: 168, b0: 238, a1: 62, b1: 330, heel0: 8, heel1: 42, x0: -5, e0: -0.55, e1: -0.32, tail: -0.4, life: 0.3 };
 /** Both ears forward, all of her up on her toes, chin up, the near hand cupped high. */
 const TALL: Pose = { px: 0, py: -13, roll: 2, bend: 2, bend2: -3, twist: 4, tall: 1.07, press: -0.03, hy: 6, hr: 0, hp: 9, hx: 0, hh: -4, a0: 158, b0: 238, a1: 18, b1: 286, heel0: 46, heel1: 46, x0: 0, e0: 0.12, e1: -0.12, tail: 0.3 };
 /** Nothing. The ears droop to the sides, the shoulders fall, the head goes down with them. */
-const SAD: Pose = { px: 4, py: 9, roll: -3, bend: -9, bend2: -11, twist: 0, tall: 0.95, press: 0.02, hy: 4, hr: -8, hp: -10, hx: 2, hh: 10, s0: 6, s1: 6, a0: 118, b0: 150, a1: 62, b1: 32, heel0: 0, heel1: 0, e0: -1.35, e1: 1.6, lid: 0.42, tail: -0.9, life: 0.45 };
+const SAD: Pose = { px: 4, py: 9, roll: -3, bend: -9, bend2: -11, twist: 0, tall: 0.95, press: 0.02, hy: 4, hr: -8, hp: -10, hx: 2, hh: 10, s0: 6, s1: 6, a0: 118, b0: 150, a1: 62, b1: 392, heel0: 0, heel1: 0, e0: -0.4, e1: 0.3, lid: 0.42, tail: -0.9, life: 0.45 };
 
 const beats: Move[] = [
   // (the opening: everything below the bottom edge but the ear tips)
@@ -105,19 +118,23 @@ const beats: Move[] = [
   { at: T.whip, in: 0.26, feel: 'snap', to: WHIP, lag: { e0: 0, e1: 0, hy: 0, hr: 0.02, px: 0.06, twist: 0.05, roll: 0.08, a0: 0.1, a1: 0.12, b1: 0.16 } },
   { at: T.tall, in: 0.3, feel: 'pop', to: TALL, lag: { e0: 0, e1: 0.03, hp: 0.04, py: 0.06, heel0: 0.08, heel1: 0.08 } },
   { at: T.none, in: 0.3, feel: 'soft', to: { e0: -0.35, e1: 0.3, hp: 3, py: -8, heel0: 30, heel1: 30 } },
-  { at: T.droop, in: 0.55, feel: 'soft', to: SAD, lag: { e0: 0, e1: 0.1, hp: 0.06, hh: 0.08, py: 0.12, bend: 0.14, s0: 0.16, s1: 0.16, a0: 0.18, a1: 0.2 } },
+  { at: T.droop, in: 0.55, feel: 'soft', to: SAD, lag: { e0: 0, e1: 0, hp: 0.06, hh: 0.08, py: 0.12, bend: 0.14, s0: 0.16, s1: 0.16, a0: 0.18, a1: 0.2 } },
+  // (the ears give up one after the other, folding at the root, each with a little bounce)
+  { at: T.droop + 0.15, in: 0.32, feel: 'pop', to: { e0: -2.35 } },
+  { at: T.droop + 0.65, in: 0.32, feel: 'pop', to: { e1: 2.5 } },
   // (a breath in, and out: still sad)
   { at: T.sigh, in: 0.3, feel: 'soft', to: { tall: 0.98, s0: 2, s1: 2, hh: 6, hp: -5, py: 5 } },
-  { at: T.sigh + 0.36, in: 0.4, feel: 'soft', to: { tall: 0.94, s0: 8, s1: 8, hh: 12, hp: -12, py: 10, e0: -1.45, e1: 1.72 } },
+  { at: T.sigh + 0.36, in: 0.4, feel: 'soft', to: { tall: 0.94, s0: 8, s1: 8, hh: 12, hp: -12, py: 10 } },
   { at: T.tick, in: 0.1, feel: 'snap', to: { e1: 0.1, lid: 0.1, hp: -4 } },
   { at: T.perk, in: 0.12, feel: 'snap', to: { e0: -0.1 } },
-  { at: T.perk + 0.06, in: 0.26, feel: 'pop', to: { ...TALL, py: -6, tall: 1.03, heel0: 30, heel1: 30, e0: 0.3, e1: -0.3, tail: 1, lid: 0, hp: 6, s0: 0, s1: 0, hh: -2, a0: 196, b0: 236, a1: 4, b1: 276 }, lag: { e0: 0, e1: 0, hp: 0.03, py: 0.05 } },
+  { at: T.perk + 0.06, in: 0.26, feel: 'pop', to: { ...TALL, py: -6, tall: 1.03, heel0: 30, heel1: 30, e0: 0.3, e1: -0.3, tail: 1, lid: 0, hp: 6, s0: 0, s1: 0, hh: -2, a0: 196, b0: 236, a1: -4, b1: 268 }, lag: { e0: 0, e1: 0, hp: 0.03, py: 0.05 } },
   { at: T.home, in: 0.42, feel: 'soft', to: 'rest', lag: { e0: 0.06, e1: 0.1, tail: 0.12 } },
 ];
 
 export const fennec: Costume = {
-  id: 'fennec', who: { body: 3, skin: 2, hair: 5 }, stance: STANCE, heads: [0, 32], swaps: [15],
+  id: 'fennec', who: { body: 3, skin: 2, hair: 5, eyes: 2 }, stance: STANCE, heads: [0, 32], swaps: [15],
   film: { bg: 'D3EEE6', at: [10, -38], high: 520 },
+  own: (F) => { const [cx, gy] = hole(F); return { mound: { on: 'world', at: [cx, gy, 0] }, sand: { on: 'world', at: [cx, gy - 10, 0] } }; },
   chains(F) {
     const B = (...p: P3[]) => F.body(...p);
     return {
@@ -128,12 +145,13 @@ export const fennec: Costume = {
   },
   body(f, F, k) {
     const v = F.view, legs = F.pose.legs, L = legTube([21, 20, 16.5, 13.5, 12.5]), D = legs.map((q) => tube(L.pts(q), L.w, v, 9)), torso = TORSO.outline(v), collarD = COLLAR.outline(v, undefined, fur(3, 80, 28, v.deg, 40, 4));
-    const tail = tailArt(TAIL.map((p) => v.at(p)));
+    const tail = tailArt(TAIL.map((p) => v.at(p))), Bu = burrow(F);
     const bib = mass([TORSO.patch(soften([[-30, 56], [-27, 76], [-38, 96], [-48, 116], [-42, 136], [-20, 150], [0, 153], [20, 150], [42, 136], [48, 116], [38, 96], [27, 76], [30, 56]], 7), v)], CREAM, { dx: -8, dy: -7, hi: 0 });
     const [h, kn, a] = legs[F.near].map((p) => v.at(p)), side = [52, 72, 92, 112, 126].map((y): P2 => [v.x(TORSO.pt(Math.round(-v.deg) + 33 + (y > 100 ? (y - 100) * 0.35 : 0), y)), y]), day = poly([...soften([...side, [h[0] + 11, h[1] + 8], [kn[0] + 8, kn[1] - 2], [(kn[0] + a[0]) / 2 + 6, (kn[1] + a[1]) / 2], [a[0] + 4, a[1] + 8]], 9), [-260, 240], [-260, 40]]);
     const far = F.far, near = F.near, trunkDeep = deepLathe(TORSO, v), nearLeg = deepEgg([22, 160, 4], [30, 60, 28], v), wraps = [0, 1].map((i) => ankleWool(k, i as 0 | 1, CREAM, { w: 19, points: 7 })), foot = (i: 0 | 1) => k.foot(i, padFoot(k, i, FUR, '#F3C9B0', { long: 0.9, cast: [shift(wraps[i].D, 2, 4)] })), wrap = (i: 0 | 1) => ({ name: `wrap${i}`, svg: wraps[i].svg, on: `cuff${i}`, cell: 40 });
     return [
       ...k.floor(),
+      { name: 'burrow', svg: Bu.back, on: 'mound', placed: true, cell: 40 },
       { name: 'tail', svg: tail, on: (p) => F.onChain('tail', p), cell: 7 },
       ...k.hand(0), k.arm(0, [15, 12.5, 11], FUR), woolCuff(k, 0, CREAM, { c: 15, open: openTo(k, 0) }),
       { name: 'legFar', svg: mass([D[far]], FUR, { dx: -10, dy: -6, cast: [shift(torso, 3, 9), pinch(v, legs[far])] }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far), wrap(far),
@@ -141,22 +159,24 @@ export const fennec: Costume = {
       { name: 'collar', svg: mass([collarD], TEAL, { dx: -99, dy: 0, lit: [shift(COLLAR.outline(v), -22, 6)], cast: [headShade(f, v, F.pose, 4, 13)] }), deep: deepLathe(COLLAR, v), on: 'chest', cell: 10 },
       'head',
       ...k.hand(1), k.arm(1, [15, 12.5, 11], FUR), woolCuff(k, 1, CREAM, { c: 15, open: openTo(k, 1) }),
+      { name: 'lip', svg: Bu.front, on: 'mound', placed: true, cell: 40 }, { name: 'grains', svg: Bu.grains, on: 'sand', placed: true, cell: 40 },
     ];
   },
   head(f, v, k, s) {
     const z = (p: P3) => v.z(p), M = muzzle(v), earZ = (i: number) => z([i ? 50 : -50, 0, -14]), earP = (i: number) => k.hang(`ear${i}`, ear(v, i ? 1 : -1), { deep: () => earZ(i) }), behind = [0, 1].filter((i) => earZ(i) < -2);
+    const fringe = mass([lock(v, [[-2, -46, 52], [-16, -38, 56], [-30, -24, 54], [-38, -8, 48]], 12), lock(v, [[10, -46, 52], [2, -36, 57], [-4, -26, 57]], 8)], { c: '#4A2A1C', sh: '#1E0E08', op: 0.5, hi: '#7A4A32' }, { dx: -3, dy: -3 });
     const [well, face, hood] = HOOD.pieces(f, v, { cast: M.D.map((d) => shift(d, 9, 12)), rimCast: M.D.map((d) => shift(d, 6, 12)), on: streak(v) });
     const front: [number, ReturnType<typeof hoodEye>][] = [
       [z([-34, 0, 38]), foxEye(0, v, k, s)], [z([34, 0, 38]), foxEye(1, v, k, s)],
       [z([0, 0, 60]) + 40, [{ name: 'muzzle', svg: M.svg, deep: deepEgg([0, -66, 90], [19, 15, 56], v), on: 'head', cell: 10 }]],
     ];
-    return [...behind.map(earP), well, face, hood, ...[0, 1].filter((i) => !behind.includes(i)).map(earP), ...front.sort((a, b) => a[0] - b[0]).flatMap((q) => q[1])];
+    return [...behind.map(earP), well, face, { name: 'fringe', svg: fringe, deep: () => z([0, 0, 60]), on: 'head', cell: 12 }, hood, ...[0, 1].filter((i) => !behind.includes(i)).map(earP), ...front.sort((a, b) => a[0] - b[0]).flatMap((q) => q[1])];
   },
   play: {
     open: OPEN, loop: LOOP, base: { lid: 0 }, beats, lag: { tail: 0.05 },
     faces: {
       alert: { xp: 'wow', gaze: [-0.6, -0.4] }, peek: { xp: 'think', gaze: [0.6, -0.8], act: { lids: { l: [0.1, 0.1], r: [0.1, 0.1] } } }, hop: { xp: 'excited', gaze: [-0.2, -0.7], act: { mouth: 'cheer' } },
-      right: { xp: 'think', gaze: [1, -0.3], act: { mouth: 'part', lids: { l: [0.22, 0.12], r: [0.22, 0.12] } } }, left: { xp: 'think', gaze: [-1, -0.25], act: { mouth: 'part', lids: { l: [0.22, 0.12], r: [0.22, 0.12] } } },
+      right: { xp: 'think', gaze: [1, -0.3], act: { mouth: 'part', lids: { l: [0.04, 0], r: [0.04, 0], arch: 0.12 } } }, left: { xp: 'think', gaze: [-1, -0.25], act: { mouth: 'part', lids: { l: [0.04, 0], r: [0.04, 0], arch: 0.12 } } },
       wonder: { xp: 'wow', gaze: [0, -0.95], act: { mouth: 'oh' } }, none: { xp: 'think', gaze: [-0.5, -0.4], act: { mouth: 'flat', lids: { l: [0.28, 0.32], r: [0.28, 0.32] } } },
       sad: { xp: 'think', gaze: [-0.4, 0.95], act: { mouth: 'worry', lids: { l: [0.5, 0.72], r: [0.5, 0.72], arch: -0.12 } } }, ask: { xp: 'wow', gaze: [0.8, -0.3], act: { mouth: 'oh', lids: { l: [0.05, 0.2], r: [0.05, 0.2] } } },
       joy: { xp: 'excited', gaze: [0.3, -0.6], act: { mouth: 'cheer' } }, part: { xp: 'excited', gaze: [0, -0.5], act: { mouth: 'part' } },
@@ -167,10 +187,14 @@ export const fennec: Costume = {
       [[0, 'open'], [T.lean, 'half'], [T.whip, 'open'], [T.tall, 'half'], [T.droop + 0.1, 'loose'], [T.perk + 0.1, 'open']]],
     will({ t, C, K }) {
       const flick = (a: number) => Math.max(0, 1 - Math.abs(t - a) / 0.09) * 0.25;
-      for (let i = 1; i < 4; i++) { const k = i === 1 ? 1 : i === 2 ? 0.5 : 0.32; K.ear0.bend[i] = [(C.e0 - flick(OPEN + 1.6)) * k, 0]; K.ear1.bend[i] = [(C.e1 + flick(OPEN + 3.7)) * k, 0]; }
+      for (let i = 1; i < 4; i++) { const k = i === 1 ? 1 : i === 2 ? 0.16 : 0.06; K.ear0.bend[i] = [(C.e0 - flick(OPEN + 1.6)) * k, 0]; K.ear1.bend[i] = [(C.e1 + flick(OPEN + 3.7)) * k, 0]; }
       for (let i = 1; i < 6; i++) K.tail.bend[i] = [C.tail * (0.06 + i * 0.04) + 0.05 * Math.sin(t * 2.4 - i * 0.6) * (0.4 + C.life), 0];
     },
     own(q) {
+      // (the mound flattens into the floor once she is out; the grains fly up and out when she springs, then are gone)
+      const { now, P, F } = q, [cx, gy] = hole(F), flatK = soft((now - 2.0) / 0.32), g = (now - 1.8) / 0.5, gk = g > 0 && g < 1 ? 1 : 0;
+      P.mound = mat(grown(turned(0), 1 + flatK * 0.15, Math.max(0.001, 1 - flatK)), [cx, gy, 0] as V3);
+      P.sand = mat(grown(turned(0), gk ? 0.6 + g * 1.1 : 0.001, gk ? 0.6 + g * 0.7 : 0.001), [cx, gy - 10 - (gk ? 70 * g - 60 * g * g : 0), 0] as V3);
       watch(q, [[0, 2], [0.9, 0], [1.3, 3], [1.75, 1], [T.hear, 3], [T.other, 0], [T.tall + 0.05, 2], [T.none + 0.2, 1], [T.droop, 1], [T.tick, 3], [T.home + 0.3, 1]], [0.5, 2.5, T.other + 0.08, T.none + 0.5, T.home + 0.1]);
     },
   },
