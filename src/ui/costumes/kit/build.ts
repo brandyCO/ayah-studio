@@ -19,13 +19,13 @@ export type Track<T> = [number, T][];
 /** A pose arrived at: from when, in how long, how (../../rig/act.ts). `rest`: back to where the scene began. */
 export interface Move extends Omit<Beat<string>, 'to' | 'lag'> { to: Pose | 'rest'; lag?: Pose }
 /** All that changes while a costume's hooks run: the scene's channels, the bones so far, the params the drawing reads. */
-export interface Pin { on: string; at?: V3; grip?: number }
+export interface Pin { on: string; at?: V3; grip?: number; /** Its elbow the other way than in the stance (a hand from his hip up to his hat). */ flip?: boolean }
 export interface Now { t: number; C: Record<string, number>; P: Record<string, Mat>; p: Params; K: Record<string, Chain>; F: Frame; /** The lines its own strips lie on (a ribbon, a rope): `L.sash = [...]`, as many places as `lines` said. */ L: Record<string, V3[]>; /** Up and down like a wave that begins and ends at nothing: `n` times from `at`, each `each` seconds. */ beats: (at: number, n: number, each: number) => number; /** The moment since it all began, never going back. */ now: number; breath: number }
 export interface Play {
   /** Its opening, played once (seconds), then the part that goes round. */ open?: number; loop: number;
   /** Its poses: `base` on top of the stance itself; `beats` in their order; `lag`: who comes late (added to the usual). */ base?: Pose; beats: Move[]; lag?: Pose;
   faces: Record<string, Face>; /** Which face from when. */ mood: Track<string>; /** The shape of each hand from when (his right, his left); it goes there through in-betweens (`ease` seconds). */ hands?: [Track<HandName>?, Track<HandName>?]; ease?: number;
-  /** Hands that keep to a place: which bone it is on (as drawn, or `at` a place of the picture; `grip`: that place is held by his fingers, so far past his wrist). Channels `pin0`, `pin1` say how much. */ pins?: [Pin?, Pin?];
+  /** Hands that keep to a place: which bone it is on (as drawn, or `at` a place of the picture; `grip`: that place is held by his fingers, so far past his wrist). Channels `pin0`, `pin1` say how much. Asked by the moment when a hand holds first one thing, then another (its pin at 0 in between). */ pins?: [Pin?, Pin?] | ((t: number) => [Pin?, Pin?]);
   /** The head drawn out along its way for a moment while it is thrown round. */ smear?: { at: number; k?: number; dx: number }[];
   /** A person who only stands there, recorded: from which second, how fast. */ unrest?: { from?: number; speed?: number }; /** Breaths a round. */ breaths?: number;
   /** Changes channels before anything moves: a shake, a wave, a shiver. */ play?(n: Pick<Now, 't' | 'C' | 'beats' | 'now'>): void;
@@ -45,7 +45,7 @@ export interface Costume {
 export interface Art {
   name: string; svg: string | ((q: Face) => string) | undefined; /** The bone it holds to, or how each of its places does. */ on: string | ((p: V3) => Weights);
   /** How far towards us it is: what turns slides round by it. */ deep?: (x: number, y: number) => number; /** How fine its grid is. */ cell?: number;
-  morph?: Skin['morph'] extends undefined ? never : NonNullable<Parameters<typeof skin>[4]['morph']>; keys?: Parameters<typeof skin>[4]['keys']; when?: { by: string; is: number }; box?: Pic['box']; cols?: number; rows?: number;
+  morph?: Skin['morph'] extends undefined ? never : NonNullable<Parameters<typeof skin>[4]['morph']>; keys?: Parameters<typeof skin>[4]['keys']; when?: { by: string; is: number; and?: { by: string; is: number } }; box?: Pic['box']; cols?: number; rows?: number;
   /** Drawn where it lies already (made from the frame's joints): a child's costume does not make it smaller again. */ placed?: boolean; /** Seen while he spins too (rig/mesh.ts). */ always?: boolean; /** A param that says how solid it is, 0 to 1 (a glow, smoke). */ fade?: string;
 }
 export type Piece = Art | Part | typeof HEAD;
@@ -69,7 +69,7 @@ async function inked(svg: string, over: () => void): Promise<Pic | null> {
 /** How far towards us a round body is under a place of the picture: an oval of half width `a` and half depth `b`. */
 const front = (v: View, a: number, b: number, x: number) => { const A = a * v.c, B = b * v.s, w = Math.hypot(A, B) || 1, th = Math.asin(Math.max(-1, Math.min(1, x / w))) - Math.atan2(B, A); return v.z([a * Math.sin(th), 0, b * Math.cos(th)]); };
 export const deepLathe = (L: Lathe, v: View, k = 1) => (x: number, y: number) => { const r = L.at(y), o: P3 = [r.x, y, r.z]; return v.z(o) + front(v, r.a, r.b, (x - v.at(o)[0]) * k); };
-export const deepEgg = (o: P3, r: P3, v: View) => (x: number, y: number) => { const k = Math.sqrt(Math.max(0.04, 1 - ((y - o[1]) / r[1]) ** 2)); return v.z(o) + front(v, r[0] * k, r[2] * k, x - v.at(o)[0]); };
+export const deepEgg = (o: P3, r: P3, v: View, least = 0.04) => (x: number, y: number) => { const k = Math.sqrt(Math.max(least, 1 - ((y - o[1]) / r[1]) ** 2)); return v.z(o) + front(v, r[0] * k, r[2] * k, x - v.at(o)[0]); };
 
 /** A sleeve's picture: six even bands, lit along one side (../../rig/mesh lays them as wide as they should be). */
 const U = 60, V = 48;
@@ -145,7 +145,7 @@ export async function build(c: Costume, f: Fig, F: Frame, mover: SuitMover): Pro
   const kit = new Kit(F, f, mover), flatView = new View(0), parts: Part[] = [], cut: string[] = [];
   const put = async (p: Art, view: View, x: { suffix?: string; when?: Art['when'] } = {}, svg = p.svg as string | undefined, name = p.name) => {
     const pic = p.box && svg ? { svg, box: p.box } : await inked(svg ?? '', () => cut.push(name)); if (!pic) return;
-    const cell = p.cell ?? 14, on = p.on; parts.push(skin(name + (x.suffix ?? ''), pic, F.bones, view, { cols: p.cols ?? Math.max(2, Math.round(pic.box[2] / cell)), rows: p.rows ?? Math.max(2, Math.round(pic.box[3] / cell)), deep: p.deep ?? (() => 0), hold: typeof on === 'string' ? () => [[on, 1]] : on, morph: p.morph, keys: p.keys, when: p.when ?? x.when })); Object.assign(parts[parts.length - 1], { always: p.always, fade: p.fade });
+    const cell = p.cell ?? 14, on = p.on; parts.push(skin(name + (x.suffix ?? ''), pic, F.bones, view, { cols: p.cols ?? Math.max(2, Math.round(pic.box[2] / cell)), rows: p.rows ?? Math.max(2, Math.round(pic.box[3] / cell)), deep: p.deep ?? (() => 0), hold: typeof on === 'string' ? () => [[on, 1]] : on, morph: p.morph, keys: p.keys, when: p.when && x.when ? { ...p.when, and: x.when } : p.when ?? x.when })); Object.assign(parts[parts.length - 1], { always: p.always, fade: p.fade });
   };
   const heads = async () => {
     for (let s = 0; s < F.heads.length; s++) {

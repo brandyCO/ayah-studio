@@ -2,18 +2,17 @@
 // short red waistcoat, a belt of gold, sleeves that fall in long points from the wrist, a flowered roll round the brow
 // with gold drops. The woman: a warm hostess who is proud of all that cloth until it takes her round with it. Her opening:
 // the flowered roll comes in by itself like a hoop, and she after it. The girl: turns until the world turns.
-import { Lathe, View, curve, fill, inside, leaf, line, mass, oval, poly, shift, soften, type P2, type P3 } from '../../costume3d';
+import { Egg, Lathe, View, curve, fill, inside, leaf, line, mass, oval, poly, shift, soften, tube, type P2, type P3, type Tone } from '../../costume3d';
 import { CREAM_CLOTH, GOLD, HEAD_D, bloom, headOf, type Fig } from '../common';
 import { KURD, SHOE } from '../kurdish';
 import { BELT, ROLL, Skirt, TOP, VEST, VESTX, roll } from '../kurdishDress';
-import { HEAD, deepLathe, type Costume, type Kit, type Move, type Now, type Piece, type Pose } from '../kit/build';
+import { HEAD, deepLathe, type Art, type Costume, type Kit, type Move, type Now, type Piece, type Pose } from '../kit/build';
 import { Frame, flat, mix, soft, type Stance, type SuitPose } from '../kit/frame';
 import { leads } from '../kit/mover';
-import { bareDeep, bareFace, clothCuff, footAt, n2 as n, ripples, settles } from '../kit/parts';
-import { Egg } from '../../costume3d';
+import { bareDeep, bareFace, clothCuff, footAt, legTube, n2 as n, ripples, settles } from '../kit/parts';
 import { mat, place, type V3 } from '../../rig/skeleton';
 
-const L = KURD.blue, CREAM = { ...CREAM_CLOTH, hi: '#FFFFFF' }, DEEP = '#B9742A', LINING = L.sash;
+export const L = KURD.blue, CREAM = { ...CREAM_CLOTH, hi: '#FFFFFF' }, DEEP = '#B9742A', LINING = L.sash;
 
 // ---------- the dress
 /** The skirt: deep folds, a woven border along its hem, one row of large flowers; her hem goes up and out as it fills (`puff`) and trails (`sway`). */
@@ -71,7 +70,7 @@ function scarf(v: View, R: string): { well: string; svg: string; hole: string; s
   const folds = [[[-66, -16], [-66, 16], [-52, 40], [-20, 55], [8, 60]], [[62, 30], [44, 46], [16, 55]], [[104, 2], [98, 30], [78, 52]], [[-118, 0], [-112, 30], [-92, 52]], [[150, -14], [158, 18], [150, 50]], [[214, -18], [206, 14], [214, 48]]].map((p, i) => SHELL.fold(p as P2[], v, i ? 5 : 5.8, true));
   return { well: fill(curve(loop, true), '#D9A48F'), hole, svg: mass([cloth], CREAM, { dx: -9, dy: -7, cut: v.c > -0.3 ? hole : undefined, cast: folds }), shade: inside(cloth, `<path fill-rule="evenodd" d="${shift(R, 1, 7)}" fill="${CREAM.sh}" opacity=".32"/>`) };
 }
-const neckArt = (v: View) => mass([NECK.outline(v)], CREAM, { dx: -7, dy: 0, hi: 0, cast: [shift(SHELL.outline(v), 2, 8), NECK.fold([[-60, 64], [-20, 74], [30, 70]], v, 4.4, true)] });
+const neckArt = (v: View, over = shift(SHELL.outline(v), 2, 8)) => mass([NECK.outline(v)], CREAM, { dx: -7, dy: 0, hi: 0, cast: [over, NECK.fold([[-60, 64], [-20, 74], [30, 70]], v, 4.4, true)] });
 /** The scarf's long end behind her: a woven border, a few tassels. `P`: its middle from her head down; `w`: half its width, above and below. */
 function veil(P: P2[], w: [number, number]): string {
   const m = P.length - 1, Q = soften(P, 6), N = Q.length - 1, side = (e: number) => Q.map(([x, y], i): P2 => [x + e * mix(w[0], w[1], soft((i / N) * 1.3)), y]), [bx, by] = P[m], tuft = [-0.86, -0.43, 0, 0.43, 0.86].map((e) => `M${n(bx + e * w[1])},${n(by - 2)}l${n(e * 2)},11`).join('');
@@ -82,10 +81,12 @@ const faceUnder = (hole: string, R: string) => `<g opacity=".25"><path fill-rule
 /** The gold drops along the roll's lower edge swing when her head does. */
 const swings = (by: string, y0: number) => ({ by, d: (_: V3, _x: number, y: number): V3 => [(y - y0) * 0.9, 0, 0] });
 
+/** A flower lying flat, two leaves under it; `k`: which of the cloth's colours. */
+export const posy = (x: number, y: number, r: number, k: number, a = 0) => [0.6, 3.5].map((q) => fill(poly(oval(x + r * 1.15 * Math.cos(a + q), y + r * 1.15 * Math.sin(a + q), r * 0.6, r * 0.36, 24, ((a + q) * 180) / Math.PI)), k === 2 ? L.petals[0] : L.petals[2])).join('') + [0, 1, 2, 3, 4].map((j) => { const b = a + (j / 5) * 2 * Math.PI; return fill(poly(oval(x + r * 0.56 * Math.cos(b), y + r * 0.56 * Math.sin(b), r * 0.47, r * 0.47, 24)), k === 3 ? L.sash.c : L.petals[k]); }).join('') + fill(poly(oval(x, y, r * 0.34, r * 0.34, 20)), k ? L.petals[0] : L.sash.c);
 /** The roll as a hoop: seen from its side, all its flowers round it. */
 const HOOP = ((): string => {
   const R = 44, w = 15, ring = `${poly(oval(0, 0, R + w, R + w, 90))}${poly(oval(0, 0, R - w, R - w, 80).reverse())}`; let on = ''; const casts: string[] = [];
-  for (let i = 0; i < 9; i++) { const a = (i / 9) * 2 * Math.PI, x = R * Math.cos(a), y = R * Math.sin(a), k = i % 3, c = L.petals[k], r = 9.6; on += [0.6, 3.5].map((q) => fill(poly(oval(x + r * 1.15 * Math.cos(a + q), y + r * 1.15 * Math.sin(a + q), r * 0.6, r * 0.36, 24, ((a + q) * 180) / Math.PI)), k === 2 ? L.petals[0] : L.petals[2])).join('') + [0, 1, 2, 3, 4].map((j) => { const b = a + (j / 5) * 2 * Math.PI; return fill(poly(oval(x + r * 0.56 * Math.cos(b), y + r * 0.56 * Math.sin(b), r * 0.47, r * 0.47, 24)), c); }).join('') + fill(poly(oval(x, y, r * 0.34, r * 0.34, 20)), k ? L.petals[0] : L.sash.c); const b = a + Math.PI / 9; casts.push(leaf([[(R - w) * Math.cos(b), (R - w) * Math.sin(b)], [R * Math.cos(b + 0.06), R * Math.sin(b + 0.06)], [(R + w) * Math.cos(b + 0.02), (R + w) * Math.sin(b + 0.02)]], 4.4)); }
+  for (let i = 0; i < 9; i++) { const a = (i / 9) * 2 * Math.PI, x = R * Math.cos(a), y = R * Math.sin(a); on += posy(x, y, 9.6, i % 3, a); const b = a + Math.PI / 9; casts.push(leaf([[(R - w) * Math.cos(b), (R - w) * Math.sin(b)], [R * Math.cos(b + 0.06), R * Math.sin(b + 0.06)], [(R + w) * Math.cos(b + 0.02), (R + w) * Math.sin(b + 0.02)]], 4.4)); }
   return mass([ring], L.sash, { dx: 0, dy: 0, hi: 0, over: on, cast: casts });
 })();
 
@@ -135,7 +136,7 @@ const HZ = (2 * Math.PI) / LOOP;
 function butterfly({ t, P, F, C, now }: Now, _u: number | null, hoop: V3) {
   const on = (b: string, at: V3): V3 => place(P[b], F.rests[b], at), top = on('crown', [30, -73, 8]), [, , w] = F.arms[1], d = (F.pose.arms[1], Math.atan2(w[1] - F.arms[1][1][1], w[0] - F.arms[1][1][0])), tip = on('hand1', [w[0] + Math.cos(d - 0.12) * 47, w[1] + Math.sin(d - 0.12) * 47, 0]), hand: V3 = [tip[0] + 1, tip[1] - 12, 0], nose = on('head', [17, 7, 52]);
   const way = (a: V3, c1: V3, c2: V3, b: V3, u: number): V3 => { const v = 1 - u; return [0, 1, 2].map((i) => v * v * v * a[i] + 3 * v * v * u * c1[i] + 3 * v * u * u * c2[i] + u * u * u * b[i]) as V3; };
-  const add = (a: V3, x: number, y: number): V3 => [a[0] + x, a[1] + y, 0], over = add(hoop, -20 + 26 * Math.sin(now * 4), -92 + 16 * Math.sin(now * 5.3)), run = (from: number, to: number) => (t - from) / (to - from);
+  const add = (a: V3, x: number, y: number): V3 => [a[0] + x, a[1] + y, 0], over = add(hoop, 26 + 20 * Math.sin(now * 4), -92 + 16 * Math.sin(now * 5.3)), run = (from: number, to: number) => (t - from) / (to - from);
   let at = top, air = 0, u: number;
   if (t < W.land) { at = over; air = 1; if (t > W.stop) { u = soft(run(W.stop, W.flick + 0.3)); at = way(over, over, [120, -60, 0], [116, -40, 0], u); at = [mix(over[0], 116 + 8 * Math.sin(now * 4), u), mix(over[1], -46 + 8 * Math.sin(now * 5), u), 0]; } }
   else if (t < W.home + 0.2) { u = soft(run(W.land, W.home + 0.2)); at = way([116 + 8 * Math.sin(now * 4), -46 + 8 * Math.sin(now * 5), 0], [120, -150, 0], add(top, 30, -50), top, u); air = Math.min(1, (1 - u) * 5); }
@@ -156,19 +157,20 @@ const WOMAN: Stance<SuitPose> = { deg: -20, pose: {
 const HIPS: P3 = [0, 118, 0];
 
 /** The same dress for both of them. */
-function dressed(f: Fig, F: Frame, k: Kit, o: { floor?: number } = {}): Piece[] {
-  const v = F.view, S = new Skirt(0, 0), W: [number, number, number] = [17, 16, 13.5], near = F.near, far = F.far, [[cx]] = F.body(HIPS), cape = [shift(SHELL.outline(F.home), v.stand(60)[0], 9)], down = settles(k, 112, 206), waves = ripples(k, 124, 206, 3, 7);
+export function dressed(f: Fig, F: Frame, k: Kit, o: { floor?: number; /** Sleeves gathered at the wrist, no scarf (the girl). */ plain?: boolean; skirt?: Skirt; morph?: Art['morph']; cape?: string[]; /** Wide trousers under it, seen when it flies up (while the param `legs` is 1). */ legs?: Tone } = {}): Piece[] {
+  const v = F.view, S = o.skirt ?? new Skirt(0, 0), W: [number, number, number] = [17, 16, 13.5], near = F.near, far = F.far, [[cx]] = F.body(HIPS), cape = o.cape ?? [shift(SHELL.outline(F.home), v.stand(60)[0], 9)], down = settles(k, 112, 206), waves = ripples(k, 124, 206, 3, 7);
   const [[, y0], [, y1]] = F.body([0, 106, 0], [0, 140, 0]), [[, a], [, b]] = F.body([0, 112, 0], [0, 206, 0]);
   const skirtOn = (p: V3) => { const u = soft((p[1] - y0) / (y1 - y0)); return [...F.trunk(p[1]).map(([q, w]): [string, number] => [q, w * (1 - u)]), ...F.onChain('skirt', p).map(([q, w]): [string, number] => [q, w * u])]; };
   // (the waistcoat's armhole lies over the sleeve's round top, so the sleeve comes out from under it)
   const strap = (i: 0 | 1): Piece => { const d = i ? 1 : -1, hole = VESTX.patch(oval(92 * d, 88, 42, 30, 72), v), keep = VESTX.patch([[74 * d, 46], [18 * d, 46], [18 * d, 112], [74 * d, 112]], v), rim = VEST.line([...oval(92 * d, 88, 42, 30, 72), [92 * d + 42, 88]] as P2[], v); return { name: `strap${i}`, svg: inside(keep, mass([VEST.outline(v, 53, 106)], L.sash, { dx: -10, dy: -5, cut: hole || undefined, cast: cape, over: [1, -1].map((g) => line(VESTX.line(soften(gap(g)), v), L.stitch, 6.4)).join('') }) + inside(VEST.outline(v, 51, 108), line(rim, L.stitch, 5))), on: (p) => F.trunk(p[1]), deep: deepLathe(TOP, v), cell: 9, morph: [k.breath()] }; };
-  const bells = [bell(k, 0), bell(k, 1)], cuff = (i: 0 | 1) => clothCuff(k, i, { tone: CREAM, trim: L.stitch, w: [11.5, 12.8], long: 14 });
-  const arm = (i: 0 | 1): Piece[] => [bells[i][0], ...k.hand(i, { shapes: {} }), cuff(i), k.arm(i, W, L.sleeve), strap(i), k.arm(i, W, L.sleeve, { name: `over${i}`, from: 0.36, when: { by: `cross${i}`, is: 1 } }), bells[i][1]];
+  const bells = o.plain ? [[], []] : [bell(k, 0), bell(k, 1)], cuff = (i: 0 | 1) => clothCuff(k, i, o.plain ? { tone: CREAM, trim: L.stitch, w: [12, 14.4], long: 9, band: { tone: L.sash, w: 15, long: 8 } } : { tone: CREAM, trim: L.stitch, w: [11.5, 12.8], long: 14 });
+  const arm = (i: 0 | 1): Piece[] => [...bells[i].slice(0, 1), ...k.hand(i, { shapes: {} }), cuff(i), k.arm(i, W, L.sleeve), strap(i), k.arm(i, W, L.sleeve, { name: `over${i}`, from: 0.36, when: { by: `cross${i}`, is: 1 } }), ...bells[i].slice(1)];
+  const tubes = legTube([22, 22, 21, 19, 17]), under = (i: 0 | 1, tone: Tone): Piece => ({ name: `leg${i}`, svg: mass([tube(tubes.pts(F.pose.legs[i]), tubes.w, v, 9)], tone, { dx: -8, dy: -3 }), on: (p) => F.leg(i, p[0], p[1]), cell: 7, when: { by: 'legs', is: 1 } });
   return [
-    ...k.floor({ rx: o.floor ?? 88 }), k.hang('veil', veil(veilLine(F).map(([x, y]) => [x, y] as P2), [38, 60]), { cell: 10, placed: true }),
-    shoe(k, far), shoe(k, near),
-    { name: 'skirt', svg: skirt(v, S), on: skirtOn, deep: deepLathe(SKIRT_DEEP, v), cell: 8, morph: [{ by: 'puff', d: (p: V3): V3 => { const u = Math.max(0, (p[1] - a) / (b - a)); return [(p[0] - cx) * 0.42 * soft(u * 0.9), -20 * F.k * u * u, 0]; } }, down, ...waves] },
-    { name: 'neck', svg: neckArt(v), on: (p) => { const u = soft((p[1] - 50) / 26); return [['neck', 1 - u], ['chest', u]]; }, deep: deepLathe(NECK, v), cell: 9 },
+    ...k.floor({ rx: o.floor ?? 88 }), ...(o.plain ? [] : [k.hang('veil', veil(veilLine(F).map(([x, y]) => [x, y] as P2), [38, 60]), { cell: 10, placed: true })]),
+    ...[far, near].flatMap((i): Piece[] => [...(o.legs ? [under(i, o.legs)] : []), shoe(k, i)]),
+    { name: 'skirt', svg: skirt(v, S), on: skirtOn, deep: deepLathe(SKIRT_DEEP, v), cell: 8, morph: [{ by: 'puff', d: (p: V3): V3 => { const u = Math.max(0, (p[1] - a) / (b - a)); return [(p[0] - cx) * 0.42 * soft(u * 0.9), -20 * F.k * u * u, 0]; } }, down, ...waves, ...(o.morph ?? [])] },
+    { name: 'neck', svg: neckArt(v, o.cape?.[0]), on: (p) => { const u = soft((p[1] - 50) / 26); return [['neck', 1 - u], ['chest', u]]; }, deep: deepLathe(NECK, v), cell: 9 },
     { name: 'bodice', svg: bodice(v, cape), on: (p) => F.trunk(p[1]), deep: deepLathe(TOP, v), cell: 9, morph: [k.breath()] },
     { name: 'belt', svg: belt(v), on: (p) => F.trunk(p[1]), deep: deepLathe(BELT, v), cell: 9, morph: [k.breath(0.015)] },
     ...arm(far), ...arm(near),
@@ -177,7 +179,7 @@ function dressed(f: Fig, F: Frame, k: Kit, o: { floor?: number } = {}): Piece[] 
 }
 const veilLine = (F: Frame): V3[] => { const [x, , ] = F.neck, q = F.k; return [30, 66, 102, 138, 174].map((y, i): V3 => [x - F.view.s * 26 * q + i * 1.5, 52 + (y - 52) * q, 0]); };
 const SKIRT_DEEP = new Lathe([[108, 44, 38], [138, 61, 53], [184, 77, 68], [214, 83.5, 74.5]]);
-const skirtChain = (F: Frame) => ({ on: 'pelvis', s: { pts: F.body([0, 118, 0], [0, 140, 0], [0, 162, 0], [0, 184, 0], [0, 207, 0]).map(flat), firm: [21, 13] as [number, number], keep: 0.34, most: 0.4, weight: 420, hangs: true, turn: 0.08 } });
+export const skirtChain = (F: Frame) => ({ on: 'pelvis', s: { pts: F.body([0, 118, 0], [0, 140, 0], [0, 162, 0], [0, 184, 0], [0, 207, 0]).map(flat), firm: [21, 13] as [number, number], keep: 0.34, most: 0.4, weight: 420, hangs: true, turn: 0.08 } });
 
 export const woman: Costume = {
   id: 'kurdish.woman', who: { body: 1, skin: 2, hair: 0, beard: 0 }, stance: WOMAN, heads: [0, 30], swaps: [15],
