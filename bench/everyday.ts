@@ -31,6 +31,16 @@ if (q.get('mode') === 'sheet') {
     + `<div class="row" style="padding-left:24px">${[88, 36].map((z) => W.map((w) => cell(plain(w, z), '') + cell(draw(w, z, 0, {}, true), '')).join('<div style="width:14px"></div>')).join('<div style="width:40px"></div>')}</div></div>`;
   h = blk('#FAF6EE', '#3C3C3C') + blk('#131F24', '#DCE6F0');
 }
+if (q.get('mode') === 'var') {
+  // standing hands: try-outs (who=man|boy)
+  const w = q.get('who') ?? 'man', R = (DAY_REST as any)[w].pose, A = R.arms;
+  const V: [string, any][] = [['now', {}],
+    ['sides cup', { arms: [{ ...A[0], e: [-54, 118, 6], h: [-55, 150, 12], hand: 'cup' }, { ...A[1], e: [56, 118, 2], h: [58, 150, 8], hand: 'cup' }] }],
+    ['sides grip', { arms: [{ ...A[0], e: [-54, 118, 6], h: [-55, 150, 12], hand: 'grip' }, { ...A[1], e: [56, 118, 2], h: [58, 150, 8], hand: 'grip' }] }],
+    ['sides fist', { arms: [{ ...A[0], e: [-54, 118, 6], h: [-55, 150, 12], hand: 'fist' }, { ...A[1], e: [56, 118, 2], h: [58, 150, 8], hand: 'fist' }] }],
+    ['folded', { arms: [{ ...A[0], e: [-58, 122, 26], h: [-6, 146, 54], hand: 'rest', ang: 0.35 }, { ...A[1], e: [58, 122, 22], h: [8, 150, 58], hand: 'rest', ang: 2.8, over: true }] }]];
+  h = `<div class="row">${V.map(([t, o]) => cell(draw(w, 300, 0, o, true), t)).join('')}</div>`;
+}
 document.getElementById('g')!.innerHTML = h;
 (window as any).__draw = draw;
 (window as any).__plain = plain;

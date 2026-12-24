@@ -168,11 +168,12 @@ export const DAY_STANCE: Record<'man' | 'woman' | 'boy' | 'girl', { deg: number;
   } },
 };
 
-/** The quiet way each just stands (what people see most): weight on one leg, a slight turn, hands easy, never mirrored. */
+/** The quiet way each just stands (what people see most): weight on one leg, a slight turn, arms close to the sides with
+ *  the hands loosely curled (open hands hanging in front read heavy), never mirrored. */
 export const DAY_REST: Record<'man' | 'woman' | 'boy' | 'girl', { deg: number; pose: DayPose }> = {
   man: { deg: 14, pose: {
     still: true, xp: 'happy', post: { hip: 5, chest: -2, hips: -0.06, shoulders: 0.05 },
-    arms: [{ s: [-42, 85, 0], e: [-60, 118, 8], h: [-60, 152, 20], hand: 'rest' }, { s: [42, 85, 0], e: [62, 118, 0], h: [66, 152, 8], hand: 'rest' }],
+    arms: [{ s: [-42, 85, 0], e: [-54, 118, 6], h: [-55, 150, 12], hand: 'fist' }, { s: [42, 85, 0], e: [56, 118, 2], h: [58, 150, 8], hand: 'fist' }],
     feet: [[-4, 0, 4], [2, 0, -2]], toes: [14, 6], head: { turn: -6, tilt: -3 },
   } },
   woman: { deg: -14, pose: {
@@ -182,7 +183,7 @@ export const DAY_REST: Record<'man' | 'woman' | 'boy' | 'girl', { deg: number; p
   } },
   boy: { deg: 12, pose: {
     still: true, xp: 'happy', post: { hip: -5, chest: 3, hips: 0.07, shoulders: -0.06 },
-    arms: [{ s: [-42, 85, 0], e: [-60, 118, 0], h: [-64, 152, 8], hand: 'rest' }, { s: [42, 85, 0], e: [61, 118, 8], h: [58, 152, 22], hand: 'rest' }],
+    arms: [{ s: [-42, 85, 0], e: [-55, 118, 2], h: [-57, 150, 8], hand: 'fist' }, { s: [42, 85, 0], e: [55, 118, 6], h: [56, 150, 12], hand: 'fist' }],
     feet: [[2, 0, 0], [6, 0, 4]], toes: [8, 16], head: { turn: 4, tilt: 4 },
   } },
   girl: { deg: -14, pose: {
