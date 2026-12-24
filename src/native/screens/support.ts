@@ -18,7 +18,6 @@ import { feel } from '../../haptics';
 import { myFigureCode } from '../../ui/actor';
 import { DEFAULT, encode, figureSvg, normalize, parse, type Fig } from '../../ui/figure';
 import { SUPPORT_BADGE, supportBadgeArt } from './supportBadge';
-import { warmFeelings } from '../stageActor';
 import { personSvg, type Attitude } from '../../ui/attitudes';
 
 // Buttons: Read's teal, flat with a darker edge (8 Dec rulebook: no gradient buttons). The light is gold.
@@ -56,37 +55,17 @@ export function mount(root: HTMLElement): () => void {
     const [o] = await Promise.all([supportOffers().catch(() => { failed = true; return []; }), refreshSupport().catch(() => { /* offline */ })]);
     offers = o;
     scr.paint();
-    warmMoves();
   };
-  // The thank-you: the badge rises in the doorway, the user's own character puts a hand on the heart, then cheers.
-  // The live character stands under the still at the door from the start, its two moves got ready while the page rests
-  // (QA runs 441 and 446-448, 6x CPU: moves fetched only at the tap started seconds after the words had gone). The words
-  // wait for the character, and stay until the cheer has played.
-  // At rest the live character is kept but not drawn (`see(false)`), the still with a hand at the door is what shows.
-  let warmedMoves = false;
-  const warmMoves = (tries = 0) => {
-    const me = scr.actor('sp-me');
-    if (me) { if (!thanked) me.see(false); if (!warmedMoves) { warmedMoves = true; void me.ready.then(() => warmFeelings(me, ['grateful', 'cheer'])); } }
-    else if (tries < 20) setTimeout(() => warmMoves(tries + 1), 300);
-  };
-  // The live character is shown only once the repaint without the still has been laid, and hidden again only once the
-  // still is back (QA runs 455-457: both showed for ~0.5 s at the switch, then a frame with neither at the end).
-  let liveOn = false;
-  const thank = async () => {
+  // The thank-you: the badge rises in the doorway and the user's own character (today's look) puts a hand on the heart,
+  // then cheers, then holds the door again. Each pose is a still swapped in the same repaint as the words, with a spring
+  // (QA runs 446-460, 6x CPU: a live character beside the still always showed a gap or two characters at each swap).
+  let pose: 'welcome' | 'grateful' | 'cheer' = 'welcome';
+  const thank = () => {
     if (thanked) return;
     feel('confirm');
-    const me = scr.actor('sp-me');
-    if (me) await Promise.race([me.ready, new Promise((r) => setTimeout(r, 1500))]);
-    thanked = Date.now(); liveOn = false;
-    scr.paint();
-    setTimeout(() => { thanked = 0; scr.paint(); }, 6500);
-  };
-  const laidNow = () => {
-    const me = scr.actor('sp-me');
-    if (thanked && !liveOn && me) {
-      liveOn = true; me.see(true); me.move('grateful');
-      setTimeout(() => scr.actor('sp-me')?.move('cheer'), 1900);
-    } else if (!thanked) { liveOn = false; warmMoves(19); }
+    thanked = Date.now(); pose = 'grateful'; scr.paint();
+    setTimeout(() => { if (thanked) { pose = 'cheer'; feel('tap'); scr.paint(); } }, 1900);
+    setTimeout(() => { thanked = 0; pose = 'welcome'; scr.paint(); }, 6500);
   };
   // QA (emulator): localStorage supportTest=1 → window.__spThanks() plays the thank-you without a purchase.
   if (import.meta.env.DEV || localStorage.getItem('supportTest') === '1') (window as unknown as { __spThanks?: () => void }).__spThanks = thank;
@@ -113,7 +92,7 @@ export function mount(root: HTMLElement): () => void {
       svgArt('sp-badge-big', SUPPORT_BADGE, 96, 96, WHITE, '0 0 100 100'),
       ...[1, 2, 3].map((o) => svgArt(`sp-door:${o}`, doorSvg(o), 30, 30, WHITE, '0 0 100 100')),
     ]);
-    const meDoor = await drawn(`sp-medoor:${code}:${Math.round(92 * k)}`, () => svgEl(figureSvg(parse(code) ?? DEFAULT, { still: true, plain: true, pose: 'welcome' })), Math.round(92 * k), Math.round(92 * k * 1.31));
+    const meK = await drawn(`sp-me:${pose}:${code}:${Math.round(92 * k)}`, () => svgEl(figureSvg(parse(code) ?? DEFAULT, { still: true, plain: true, pose })), Math.round(92 * k), Math.round(92 * k * 1.31));
     // The visitors turn toward the door (the shared attitudes: each its own tilt, gaze and arms, eyes open).
     const toward = dir() === 'rtl' ? 'left' : 'right', moods: Attitude[] = ['thinking', 'kind', 'eager']; // eyes open on the door, never closed while walking in
     const visitors = await Promise.all(VISITORS.map(([f], i) => { const fw = Math.round(VISITORS[i][2] * k), fh = Math.round(fw * 1.31);
@@ -141,8 +120,7 @@ export function mount(root: HTMLElement): () => void {
       ...VISITORS.map(([, x, w0, up], i) => { const fw = Math.round(w0 * k), fh = Math.round(fw * 1.31); return colN(at(x, fw, fh, up), img(visitors[i], fw, fh)); }),
       // At rest a still of today's look with one hand resting on the door's edge (the "welcome" pose: arms open); the live
       // character, standing under it all along, shows for the thank-you.
-      colN(at(DOOR_X, A, AH), tp.actor('sp-me', code, A, AH)),
-      thanks ? null : colN(at(DOOR_X, A, AH), img(meDoor, A, AH)),
+      colN(at(DOOR_X, A, AH), img(meK, A, AH, pose === 'welcome' ? { k: 'sp-me' } : { anim: 'pop', k: `sp-me:${pose}` })),
       thanks ? colN({ abs: [Math.round(70 * k), null, null, Math.round(122 * k)], w: Math.round(96 * k), h: Math.round(96 * k) },
         img(badgeBig, Math.round(96 * k), Math.round(96 * k), { anim: 'pop', k: `sp-pop:${thanked}` })) : null);
     const hero = colN({ k: 'hero', gap: 8, p: [0, 0, 4, 0] },
@@ -187,7 +165,6 @@ export function mount(root: HTMLElement): () => void {
       hero, mine, buyPart, markRow, keeps,
       tx(dvt('dv.spOnce', { store: dvt(isIOS() ? 'dv.appStore' : 'dv.play') }), 12, L.muted, { wt: 400, ta: 'c', lh: 17, op: 0.85 })) };
   }, ['support-changed', 'theme-changed', 'account-changed']);
-  scr.onLaid(laidNow);
   void load();
   return () => scr.gone();
 }
