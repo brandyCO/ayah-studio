@@ -155,6 +155,12 @@ const en = {
   'fn.month': 'Won the {month} badge',
   'fn.cUnderstand': 'Understand the Quran',
   'fn.cArabic': 'Quranic Arabic',
+  'fr.qr': 'My QR code',
+  'fr.qrScan': 'Scan to be my friend on Monaya',
+  'fr.qrSub': "Ask a friend to point their phone's camera at it. You become friends right away.",
+  'fr.qrWait': 'Getting your code…',
+  'fr.qrOffline': 'Connect to the internet once to make your code.',
+  'fr.shareLink': 'Share my link',
 };
 export type FriendKey = keyof typeof en;
 const ar: Partial<Record<FriendKey, string>> = {
@@ -309,6 +315,12 @@ const ar: Partial<Record<FriendKey, string>> = {
   'fn.month': 'فاز بوسام {month}',
   'fn.cUnderstand': 'فهم القرآن',
   'fn.cArabic': 'العربية القرآنية',
+  'fr.qr': 'رمز QR الخاص بي',
+  'fr.qrScan': 'امسح الرمز لتكون صديقي على Monaya',
+  'fr.qrSub': 'اطلب من صديقك أن يوجّه كاميرا هاتفه نحوه، فتصبحان صديقين فورًا.',
+  'fr.qrWait': 'جارٍ تجهيز رمزك…',
+  'fr.qrOffline': 'اتصل بالإنترنت مرة واحدة لإنشاء رمزك.',
+  'fr.shareLink': 'شارك رابطي',
 };
 
 export function ft(key: FriendKey, vars?: Record<string, string | number>): string {

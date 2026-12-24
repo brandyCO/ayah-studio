@@ -106,11 +106,12 @@ const pairs = (rows: N[], k: string): N[] => {
 };
 /** His chunky button (ADD FRIENDS, FOLLOW): 46 dp, 14 dp corners, a 2 dp outline and a 4 dp foot; filled for the main act. */
 const wideBtn = (L: Look, k: string, text: string, tap: string, o: { primary?: boolean; icon?: string; c?: string } = {}) => {
-  const fill = o.c ?? L.accent;
+  // text on the theme's accent in its own ink (dark on the bright night accent: white there read at about 2:1)
+  const fill = o.c ?? L.accent, ink = fill === L.accent ? L.ink : '#ffffffff';
   return row({ k, grow: 1, h: 46, r: 14, gap: 8, al: 'c', jc: 'c', p: [0, 12, 0, 12], tap, label: text,
     ...(o.primary ? { bg: fill, edge: [4, mix(fill, '#ff000000', 0.7)] as [number, string] } : { bg: L.card, bd: [2, lineOf(L)] as [number, string], edge: [4, footOf(L)] as [number, string] }) },
     o.icon ? img(o.icon, 20) : null,
-    tx(text.toLocaleUpperCase(locale()), 15, o.primary ? '#ffffffff' : L.text, { wt: 900, ls: 0.8, ln: 1 }));
+    tx(text.toLocaleUpperCase(locale()), 15, o.primary ? ink : L.text, { wt: 900, ls: 0.8, ln: 1 }));
 };
 /** The square beside it (his QR button): 50 × 46, the same outline and foot. */
 const squareBtn = (L: Look, k: string, icon: string, tap: string, text: string) =>
@@ -206,14 +207,15 @@ async function profileKids(tp: Taps, L: Look, p: Profile, o: { mine: boolean; gu
   // —— the buttons: yours ADD FRIENDS + edit; theirs FOLLOW + the friend act ——
   const acts: N[] = [];
   if (o.mine && !o.guest) {
-    const [usK, penK] = await Promise.all([iconArt('users', 20, L.text), iconArt('pen', 22, L.text)]);
+    const [usK, penK, qrK] = await Promise.all([iconArt('users', 20, L.text), iconArt('pen', 22, L.text), svgArt('qr', QR_ICON, 24, 24, L.text)]);
     acts.push(wideBtn(L, 'addf', ft('fr.addFriends'), tp.on(() => {
       haptic(8);
       void (async () => {
-        try { const c = await friendInvite(); const { share } = await import('../../ui/ranks'); await share(ft('fr.invite'), ft('fr.inviteText'), friendInviteLink(c)); }
+        try { await shareInvite(pid); }
         catch (e) { toast((e as Error).message); }
       })();
-    }), { icon: usK }), squareBtn(L, 'edit', penK, tp.on(() => { haptic(6); editSheet(p, o.change); }), ft('fr.edit')));
+    }), { icon: usK }), squareBtn(L, 'qr', qrK, tp.on(() => { haptic(6); qrSheet(pid, name); }), ft('fr.qr')),
+    squareBtn(L, 'edit', penK, tp.on(() => { haptic(6); editSheet(p, o.change); }), ft('fr.edit')));
   } else if (!o.mine && !o.guest) {
     const go = (next: Profile, fn: () => Promise<unknown>, done?: (r: unknown) => void) => tp.on(() => {
       haptic(10);
@@ -363,6 +365,56 @@ function dressUp(paint: () => void) {
 }
 
 /** Your own "Edit profile": your flag and what others see (it lived on the page; his profile keeps editing behind a button). */
+/** His QR button's mark: three finder squares and a few modules. */
+const QR_ICON = '<g fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.4"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.4"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.4"/></g><g fill="currentColor"><rect x="5.75" y="5.75" width="2" height="2" rx=".4"/><rect x="16.25" y="5.75" width="2" height="2" rx=".4"/><rect x="5.75" y="16.25" width="2" height="2" rx=".4"/><rect x="13.5" y="13.5" width="3" height="3" rx=".6"/><rect x="17.5" y="17.5" width="3" height="3" rx=".6"/><rect x="18" y="13.5" width="2.5" height="2.5" rx=".6"/><rect x="13.5" y="18" width="2.5" height="2.5" rx=".6"/></g>';
+/** The player's friend invite code (stable on the server), kept on this phone per account so the QR shows at once. */
+const INVITE = 'rankInvite';
+const keptInvite = (pid: string): string | null => { try { const v = JSON.parse(localStorage.getItem(INVITE) ?? 'null') as { p?: string; c?: string } | null; return v && v.p === pid && v.c ? v.c : null; } catch { return null; } };
+async function inviteCode(pid: string): Promise<string> {
+  const k = keptInvite(pid);
+  if (k) return k;
+  const c = await friendInvite();
+  try { localStorage.setItem(INVITE, JSON.stringify({ p: pid, c })); } catch { /* ignore */ }
+  return c;
+}
+async function shareInvite(pid: string) {
+  const c = await inviteCode(pid);
+  const { share } = await import('../../ui/ranks');
+  await share(ft('fr.invite'), ft('fr.inviteText'), friendInviteLink(c));
+}
+/** His QR button (Duolingo's profile, screens upgrade 2026-12-24): your friend link as a QR code a friend scans with the
+ *  phone's own camera; it opens the app (or its store page) on #/rf/{code}, which makes you friends. Dark modules on a white
+ *  card in both themes, so any camera reads it. Shown at once from the code kept on this phone; the first time it asks. */
+function qrSheet(pid: string, name: string) {
+  let code = keptInvite(pid), failed = false;
+  const sh = nativeSheet(async (tp, L, close) => {
+    const { head } = await import('./dialogs');
+    const Z = Math.min(248, innerWidth - 2 * SIDE - 56);
+    let qr: N | null = null;
+    if (code) {
+      const link = friendInviteLink(code), QR = await import('qrcode');
+      const svg = await QR.toString(link, { type: 'svg', errorCorrectionLevel: 'M', margin: 0, color: { dark: '#1b2329', light: '#ffffff' } });
+      const k = await drawn(`qr:${code}:${Z}`, () => {
+        const b = document.createElement('span');
+        b.style.cssText = `display:block;width:${Z}px;height:${Z}px`;
+        b.innerHTML = svg;
+        const e = b.firstElementChild as SVGElement | null;
+        e?.setAttribute('width', String(Z)); e?.setAttribute('height', String(Z)); e?.setAttribute('shape-rendering', 'crispEdges');
+        return b;
+      }, Z, Z, true);
+      qr = img(k, Z);
+    }
+    const qrCard = colN({ k: 'qrc', al: 'c', gap: 14, p: [22, 22, 18, 22], r: 24, bg: '#ffffffff', bd: L.dark ? undefined : [2, L.line], edge: [4, L.dark ? '#ffc9d2d8' : L.line] },
+      qr ?? colN({ w: Z, h: Z, al: 'c', jc: 'c', p: [0, 16, 0, 16] }, tx(ft(failed ? 'fr.qrOffline' : 'fr.qrWait'), 15, '#ff6f7b84', { wt: 700, ta: 'c', lh: 21 })),
+      colN({ al: 'c', gap: 2 }, tx(name, 18, '#ff1b2329', { wt: 900, ta: 'c', ln: 1 }), tx(ft('fr.qrScan'), 13, '#ff6f7b84', { wt: 700, ta: 'c' })));
+    return colN({ gap: 0, p: [0, 0, 24 + safe().b, 0] }, await head(tp, L, ft('fr.qr'), close),
+      colN({ gap: 18, p: [8, SIDE, 0, SIDE], al: 'c' }, qrCard,
+        tx(ft('fr.qrSub'), 15, L.muted, { wt: 600, lh: 21, ta: 'c' }),
+        row({ k: 'qrs', self: 's' }, wideBtn(L, 'share', ft('fr.shareLink'), tp.on(() => { haptic(8); void shareInvite(pid).catch((e) => toast((e as Error).message)); }), { primary: true }))));
+  });
+  if (!code) void inviteCode(pid).then((c) => { code = c; void sh.update(); }).catch(() => { failed = true; void sh.update(); });
+}
+
 function editSheet(p0: Profile, change: (next: Profile) => void) {
   let p = p0;
   const sh = nativeSheet(async (tp, L, close) => {
