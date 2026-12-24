@@ -2393,7 +2393,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     if (!alive) return;
     const box = (k: 'top' | 'transport' | 'tools') => studio.querySelector(k === 'top' ? '.studio-top' : k === 'transport' ? '.transport' : '.toolbar')?.getBoundingClientRect() ?? null;
     const up = (k: 'top' | 'transport' | 'tools') => {
-      if (!overlay.hidden || !premiereBar.hidden || studio.classList.contains('watching') || dialogOver()) return false;
+      if (!overlay.hidden || studio.classList.contains('premiere') || studio.classList.contains('watching') || dialogOver()) return false;
       if (k === 'transport') return true;
       return !studio.classList.contains('full') && (k === 'top' || !studio.classList.contains('panel-open'));
     };
@@ -2406,7 +2406,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     studio.classList.add('nbars');
     barsWatch = new MutationObserver(() => nbars?.place());
     barsWatch.observe(studio, { attributes: true, attributeFilter: ['class'] });
-    for (const el of [overlay, premiereBar]) barsWatch.observe(el, { attributes: true, attributeFilter: ['hidden'] });
+    for (const el of [overlay]) barsWatch.observe(el, { attributes: true, attributeFilter: ['hidden'] });
     let queued = false;
     nat.bars = () => {
       if (queued || !nbars) return;
@@ -2437,7 +2437,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     void import('../native/studio/studioPanel').then(({ nativePanel }) => {
       if (!alive || !nbars) return;
       const sheetBox = () => panel.getBoundingClientRect();
-      const np = nativePanel(() => Math.max(0, innerHeight - sheetBox().bottom), () => !panel.hidden && overlay.hidden && premiereBar.hidden && !studio.classList.contains('full'), (why) => {
+      const np = nativePanel(() => Math.max(0, innerHeight - sheetBox().bottom), () => !panel.hidden && overlay.hidden && !studio.classList.contains('premiere') && !studio.classList.contains('full'), (why) => {
         reportNative('panel', why);
         np?.stop(); nat.panel = () => false; studio.classList.remove('npanel');
       });
@@ -2806,7 +2806,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
       void prepareOverlays(project.overlays, t, true)?.then((ch) => { if (ch) dirty = true; });
     }
     spine.frame();
-    if (ntl) ntl.place(!studio.classList.contains('panel-open') && !studio.classList.contains('full') && overlay.hidden && premiereBar.hidden && !dialogOver());
+    if (ntl) ntl.place(!studio.classList.contains('panel-open') && !studio.classList.contains('full') && overlay.hidden && !studio.classList.contains('premiere') && !dialogOver());
     // The phone's preview steps aside at once under the export page or a dialog (run 428: it stayed over the result page).
     if (nprev && !nativeShows()) nprev.show(false);
     if (!dirty) return;
