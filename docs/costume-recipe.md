@@ -216,3 +216,37 @@ Two rows that are close are refused: the later one changes. (Changes asked for a
 
 The same feeling twice is fine only if outline, colour, joke and opening all differ. Four greens (8, 13, 18, 19), three dark blues
 (15, 25, 26) and three golds (5, 11, 16) have to be told apart at 48 px side by side; the threads that own them check that.
+
+## 11. One background each
+
+The wall behind a costume (`film.bg`) is part of its picture in the shop. It has to let the skin, the hands and the palest piece
+stand out, and never look like its neighbour's (colour distance at least 25 to the next one in the table and to every skin
+tone; pale rose and sand hide hands and are never used). Take yours from here; if it fights your costume, change it here first.
+
+| Costume | `bg` | Costume | `bg` | Costume | `bg` |
+|---|---|---|---|---|---|
+| Camel | BFE3F3 | Turtle | E3C4EE | Cactus | F2A9CF |
+| Kurdish man | FFDC7A | Hedgehog | B5DDD0 | Olive | D9D0FA |
+| Kurdish woman | BFE6DD | Sheep | 7DB8E8 | Uyghur | 8FE3C6 |
+| Kurdish girl | E6D3F5 | Cat | B0A2E8 | Kashmiri | A3B8E0 |
+| Kurdish boy | CFE59A | Oryx | D3DE86 | Somali | EFF0A8 |
+| Horse | DCC6F2 | Date palm | as filmed | Amazigh | 8FC6C9 |
+| Falconer | 8CCDEB | Rain cloud | F9DC5C | Malay | F4C9F0 |
+| Lion | A6DDB0 | Crescent | 8F86D6 | Pearl diver | 86CFC6 |
+| Fennec | A9BFF2 | Honeycomb | 9BE0DA | Astronomer | F6D86B |
+| Elephant | FFE88F | Pomegranate | C4EBC0 |  |  |
+
+## 12. Learned on the way (the Kurdish four, the horse, the falconer)
+
+- Hands: none ever rests or passes in front of the lap; a crouch keeps its hands at the chest or beside the hips. `check` fails a
+  hand that stays there and prints one that passes. The hand on the far hip needs `ang` about 3.0 or it lies on the thigh.
+- Pins: change what a hand is pinned to only while `pin` is 0. `flip: true` turns the elbow outwards. Angles are plain numbers:
+  write `a` and `b` on the same branch as the rest pose (`window.__suit.mover.rest`), or the arm goes round the wrong way.
+- Hair, cloth, tails as several pieces of their own length, each on its own chain and each a little later than the first; one
+  flat piece reads as a tongue. `hangs: true` for what falls, `turn` 0.1 to 0.35 for a skirt, `keep` at least 0.5 on long chains.
+- Where a long lock must land exactly, give its links absolute directions one after the other (`lies()` in `suits/horse.ts`).
+- Reset a chain on every frame until just after it first appears, or it whips.
+- A real laugh is lids at 0.85 with `arch: 1, shut: true`, an open mouth, and shoulders that shake twice.
+- Something held or worn that acts by itself (a bird, a hood's own head) needs its own bones set in `will`, its own timing and its
+  own feeling, against the wearer's.
+- Keep 10 % of air round the widest pose, the top of the frame above all.
