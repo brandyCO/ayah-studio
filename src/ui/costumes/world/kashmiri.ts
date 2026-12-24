@@ -20,7 +20,7 @@ const KARAKUL: Tone = { c: '#8C8296', sh: '#2E2440', op: 0.5, hi: '#B3ACBD' }, C
 const n = (x: number) => Math.round(x * 100) / 100;
 
 /** The pheran: straight and long from the shoulders, pushed out in front where his arms hold the kangri. */
-const PHERAN = new Lathe(([[48, 25, 24], [58, 38, 34], [72, 49, 41], [88, 52, 43], [108, 54, 45], [124, 56, 48], [140, 58, 49], [160, 61, 49], [180, 67, 49], [192, 71, 50]] as [number, number, number][])
+const PHERAN = new Lathe(([[48, 25, 24], [58, 38, 34], [72, 49, 41], [88, 52, 43], [108, 54, 45], [124, 56, 48], [140, 58, 49], [160, 61, 49], [180, 67, 49], [192, 71, 50], [195.5, 67, 47]] as [number, number, number][])
   .map(([y, a, b]) => { const k = Math.exp(-(((y - 124) / 20) ** 2)); return [y, a + k * 4, b + k * 12, 0, k * 12] as [number, number, number, number, number]; }));
 const HEM = 192, DEG = 24;
 /** Where a sleeve hangs from: the shoulder seam, and how it falls (spread in degrees, its length). */
@@ -72,8 +72,10 @@ function karakul(v: View) {
 function snow(front: boolean): string {
   let s = '', h = 7 + (front ? 3 : 0);
   const rnd = () => { h = (h * 16807) % 2147483647; return h / 2147483647; };
+  const at: P2[] = [];
   for (let k = 0; k < (front ? 9 : 34); k++) {
     let x = -226 + rnd() * 484; if (front && Math.abs(x - 8) < 100) x = 8 + Math.sign(x - 8 || 1) * (100 + rnd() * 30); const y = -216 + rnd() * 480, r = front ? 4.6 + rnd() * 2.4 : 2 + rnd() * 2.2;
+    if (at.some(([a, b]) => Math.hypot(a - x, b - y) < (front ? 60 : 26))) { k--; continue; } at.push([x, y]);
     for (const dy of [0, -480]) s += `<circle cx="${n(x)}" cy="${n(y + dy)}" r="${n(r)}" fill="#FFFFFF"${front ? '' : ' fill-opacity=".9"'}/>`;
   }
   return s;
@@ -84,25 +86,25 @@ const OPEN = 2.3, LOOP = 8.4, O = OPEN;
 /** Its moments (seconds of the scene). */
 const T = { land: 1.72, cold: O + 0.05, idea: O + 1.55, lit: O + 2.05, melt: O + 2.35, sly: O + 3.75, out: O + 4.2, blow: O + 4.75, sip: O + 5.55, ahh: O + 6.05, gust: O + 6.95, back: O + 7.35 };
 /** Cold: shoulders up to the ears, head down into the collar, the knees pressed together. */
-const COLD: Pose = { up: 0, flare: -0.18, py: 5, tall: 0.93, press: 0.02, s0: -10, s1: -10, hh: 10, hp: -4, hr: 4, hy: 0, x0: 5, x1: -5, cold: 1, glow: 0, warm: 0, out: 0, arm: 0, life: 0.4, bend2: 2 };
+const COLD: Pose = { up: 0, flare: -0.18, py: 11, tall: 0.92, press: 0.03, s0: -11, s1: -11, hh: 19, hp: -12, bend2: 7, hr: 4, hy: 0, x0: 5, x1: -5, cold: 1, glow: 0, warm: 0, out: 0, arm: 0, life: 0.4, wind: 0 };
 /** Looking down into the pheran: remembers. */
-const IDEA: Pose = { hp: -14, hy: -8, hh: 7, hr: -2, bend2: 5, cold: 0.35 };
+const IDEA: Pose = { hp: -22, hy: -8, hh: 14, hr: -2, bend2: 9, cold: 0.35 };
 /** Lit: up on his toes with the surprise of it. */
-const LIT: Pose = { glow: 1, warm: 1, flare: 0.3, x0: -2, x1: 2, s0: -2, s1: -2, hh: 0, tall: 1.07, press: -0.02, py: -2, hp: 4, hy: 4, cold: 0, heel0: 14, heel1: 14, bend2: -2 };
+const LIT: Pose = { glow: 1, warm: 1, flare: 0.45, x0: -2, x1: 2, s0: -3, s1: -3, hh: -4, tall: 1.09, py: -4, press: -0.03, hp: 8, hy: 4, cold: 0, heel0: 16, heel1: 16, bend2: -6 };
 /** Melted: everything lets go, sinks, the head on one side. */
-const MELT: Pose = { flare: 0.22, x0: -4, x1: 4, tall: 0.99, press: 0.03, py: 6, s0: 7, s1: 7, hh: 6, hp: -4, hr: 12, hy: 6, heel0: 0, heel1: 0, bend: -3, bend2: 3, life: 1 };
+const MELT: Pose = { flare: 0.4, x0: -5, x1: 5, tall: 1.03, press: 0.02, py: 4, s0: 8, s1: 8, hh: 2, hp: 16, hr: 14, hy: 6, heel0: 0, heel1: 0, bend: -4, bend2: -9, life: 1 };
 /** Sly: the eyes and head go to the side. */
-const SLY: Pose = { hy: 22, hr: 4, hp: 0, hh: 3, tall: 0.98, py: 4, s0: 2, s1: 1 };
+const SLY: Pose = { hy: 22, hr: 4, hp: 0, hh: 3, tall: 0.99, py: 4, s0: 2, s1: 1, bend2: -3, flare: 0.3 };
 /** The hand is out with the cup, a little proud. */
 const OUT: Pose = { out: 1, arm: 1, hy: 16, hr: -2, hp: 4, py: 2, tall: 1, s1: -2, bend2: -3 };
 /** Blowing on it: the cup a little nearer, the head down to it. */
-const BLOW: Pose = { ra: 6, rb: -55, hp: -6, hy: 22, hr: -6, hh: 4 };
+const BLOW: Pose = { fr: 1, ra: 6, rb: -55, hp: -6, hy: 22, hr: -6, hh: 4 };
 /** The sip: the cup at his mouth, the head back. */
 const SIP: Pose = { ct: 28, ra: -10, rb: -95, hp: 10, hy: 26, hr: -10, hh: -2, bend2: -5, tall: 1.02 };
 /** Ahh: eyes shut, the cup back down. */
 const AHH: Pose = { ct: 0, ra: 10, rb: -55, hp: -2, hy: 12, hr: 10, hh: 4, py: 5, tall: 0.97, s0: 4, s1: 3 };
 /** The gust: thrown back from it, the arm gone. */
-const GUST: Pose = { glow: 0, warm: 0, flare: -0.18, x0: 5, x1: -5, px: -6, roll: -5, bend2: -6, hy: -10, hr: -8, hp: 6, cold: 1, s0: -10, s1: -10, tall: 0.95, hh: 8 };
+const GUST: Pose = { glow: 0, warm: 0, flare: 0, wind: 1, x0: 5, x1: -5, px: -14, roll: -11, bend: -4, bend2: -10, hy: -14, hr: -12, hp: 8, cold: 1, s0: -11, s1: -11, tall: 0.97, hh: 8 };
 
 const beats: Move[] = [
   // ---- the opening: down through the snow inside the bell of it, slowly; it lands and lets out its air
@@ -110,7 +112,7 @@ const beats: Move[] = [
   { at: 0.9, in: 0.9, feel: 'soft', to: { flare: 0.55 } },
   { at: T.land - 0.02, in: 0.16, feel: 'snap', to: { press: 0.09, py: 8 } },
   { at: T.land + 0.12, in: 0.3, feel: 'pop', to: { press: 0, py: 3, flare: 0 } },
-  { at: T.land + 0.3, in: 0.28, feel: 'soft', to: { s0: -10, s1: -10, hh: 10, hp: -4, hr: 4, tall: 0.93, press: 0.02, py: 5, x0: 5, x1: -5, flare: -0.18, cold: 1, life: 0.4, bend2: 2 } },
+  { at: T.land + 0.3, in: 0.28, feel: 'soft', to: { s0: -11, s1: -11, hh: 19, hp: -12, hr: 4, tall: 0.92, press: 0.03, py: 11, x0: 5, x1: -5, flare: -0.18, cold: 1, life: 0.4, bend2: 7 } },
   // ---- the round
   { at: T.idea, in: 0.3, feel: 'soft', to: IDEA },
   { at: T.lit, in: 0.2, feel: 'snap', to: LIT, lag: leads(0, 0.02, 0) },
@@ -120,9 +122,9 @@ const beats: Move[] = [
   { at: T.blow, in: 0.3, feel: 'soft', to: BLOW },
   { at: T.sip, in: 0.28, feel: 'soft', to: SIP, lag: leads(0.06, 0, 0) },
   { at: T.ahh, in: 0.36, feel: 'soft', to: AHH },
-  { at: T.gust - 0.06, in: 0.13, feel: 'soft', to: { out: 0, arm: 0, ct: 0, ra: 0, rb: 0 } },
+  { at: T.gust - 0.06, in: 0.15, feel: 'soft', to: { out: 0, arm: 0, ct: 0, ra: 0, rb: 0, fr: 0 } },
   { at: T.gust, in: 0.14, feel: 'snap', to: GUST },
-  { at: T.back, in: 0.5, feel: 'soft', to: { ...COLD, px: 0, roll: 0, bend: 0, hy: 0 } },
+  { at: T.back, in: 0.5, feel: 'soft', to: { ...COLD, px: 0, roll: 0, bend: 0, hy: 0, hr: 4, wind: 0 } },
 ];
 
 /** Where the pheran's slit glows, the cap sits, the breath leaves the mouth, the cup's steam rises. */
@@ -182,14 +184,17 @@ export const kashmiri: Costume = {
       leg(farI ? 1 : 0), k.foot(farI ? 1 : 0, shoe(farI ? 1 : 0)), leg(farI ? 0 : 1), k.foot(farI ? 0 : 1, shoe(farI ? 0 : 1)),
       k.hang(`sl${farI}`, sleeveArt(farI), { cell: 6 }),
       { name: 'neck', svg: neck, on: 'neck', cell: 40 },
-      { name: 'body', svg: pheran, on: robe, deep: deepB, cell: 7, morph: [k.breath(0.02), { by: 'shiv', d: (_p, _x, y) => [2.2 * soft((y - 120) / 70), 0, 0] }, { by: 'flare', d: (_p, x, y) => { const u = soft((y - 70) / 120); return [(x - 6) * 0.8 * u, -12 * u, 0]; } }] },
+      { name: 'body', svg: pheran, on: robe, deep: deepB, cell: 7, morph: [k.breath(0.02), { by: 'shiv', d: (_p, _x, y) => [2.2 * soft((y - 120) / 70), 0, 0] }, { by: 'wind', d: (_p, _x, y) => [18 * soft((y - 90) / 100), -4 * soft((y - 120) / 70), 0] }, { by: 'flare', d: (_p, x, y) => { const u = soft((y - 70) / 120); return [(x - 6) * 0.8 * u, -12 * u, 0]; } }] },
       ...[1, 2, 3].map((q) => ({ name: `warm${q}`, svg: hemWarm(q / 3), on: robe, deep: deepB, cell: 10, when: { by: 'warm', is: q } })),
       { name: 'glow', svg: glow, on: 'glow', cell: 40 },
       k.hang(`sl${nearI}`, sleeveArt(nearI), { cell: 6 }),
       k.arm(1, [11, 10, 9], SHIRT, { when: out }),
+      // (behind his face and the neckline: the hand and the cup come out of the neck and go back in the same way, full size)
+      ...k.hand(1, { part: 'back' }), ...k.hand(1, { part: 'front' }), { name: 'cup', svg: cup, on: 'cupB', cell: 40, placed: true, when: { by: 'cupAt', is: 1 } },
       HEAD,
       { name: 'chinWarm', svg: chinWarm, on: 'glowH', cell: 40, placed: true },
-      ...k.hand(1, { part: 'back' }), ...k.hand(1, { part: 'front' }), { name: 'cup', svg: cup, on: 'cupB', cell: 40, placed: true, when: out },
+      // (in front of his face, for the blow and the sip)
+      ...[...k.hand(1, { part: 'back' }), ...k.hand(1, { part: 'front' })].map((q) => ({ ...q, name: `${q.name}f`, when: { by: 'hand1f', is: q.when!.is } })), { name: 'cupF', svg: cup, on: 'cupB', cell: 40, placed: true, when: { by: 'cupAt', is: 2 } },
       { name: 'steam', svg: steam, on: 'steam', cell: 40, placed: true, when: { by: 'steamOn', is: 1 } },
       { name: 'puff', svg: [[0, 0, 5.5], [8, -5, 7.5], [18, -3, 9]].map(([x, y, q]) => `<circle cx="${n(sp.mouth[0] + 14 + x)}" cy="${n(sp.mouth[1] - 6 + y)}" r="${q}" fill="#FFFFFF" fill-opacity=".92"/>`).join(''), on: 'puff', cell: 40, placed: true },
       { name: 'snowF', svg: snow(true), on: 'snowF', cell: 60, box: [-240, -700, 500, 980] },
@@ -203,7 +208,7 @@ export const kashmiri: Costume = {
     ];
   },
   play: {
-    open: OPEN, loop: LOOP, base: { ct: 0, up: 470, flare: 1, life: 0.6, cold: 0, glow: 0, warm: 0, out: 0, arm: 0 }, beats, lag: { cold: 0, out: 0, glow: 0, warm: 0 },
+    open: OPEN, loop: LOOP, base: { ct: 0, fr: 0, wind: 0, up: 470, flare: 1, life: 0.6, cold: 0, glow: 0, warm: 0, out: 0, arm: 0 }, beats, lag: { cold: 0, out: 0, glow: 0, warm: 0 },
     faces: {
       float: { xp: 'relief' }, land: { xp: 'wow', gaze: [0, 0.6], act: { mouth: 'oh' } },
       cold: { xp: 'wow', gaze: [-0.3, -0.2], act: { mouth: 'grit', lids: { l: [0.1, 0.25], r: [0.1, 0.25], arch: 0.25 } } }, coldUp: { xp: 'wow', gaze: [0.4, -0.7], act: { mouth: 'grit', lids: { l: [0.1, 0.25], r: [0.1, 0.25], arch: 0.25 } } },
@@ -225,21 +230,21 @@ export const kashmiri: Costume = {
     },
     will({ C, K, t }) {
       // (in the air the sleeves float up like the pheran; cold they shiver; otherwise they hang)
-      for (const [i, d] of [[0, -1], [1, 1]] as const) for (let j = 1; j < 4; j++) K[`sl${i}`].bend[j] = [d * (-C.flare * (j === 1 ? 0.6 : 0.2) + C.cold * (j === 1 ? 0.1 : 0) - Math.sin(t * 40 + i) * 0.03 * C.cold), 0];
+      for (const [i, d] of [[0, -1], [1, 1]] as const) for (let j = 1; j < 4; j++) K[`sl${i}`].bend[j] = [d * (-C.flare * (j === 1 ? 0.6 : 0.2) + C.cold * (j === 1 ? 0.3 : 0.12) - Math.sin(t * 40 + i) * 0.03 * C.cold) - C.wind * (j === 1 ? (i ? 0.7 : -0.55) : (i ? 0.25 : -0.1)), 0];
     },
     own(q: Now) {
       const { t, C, P, p, F } = q, S = SPOTS(F), set = (k: string, s: number, dx = 0, dy = 0) => { const M = P[k]; P[k] = mat(grown(Array.from(M).slice(0, 9), Math.max(0.001, s), Math.max(0.001, s)), [M[9] + dx, M[10] + dy, M[11]]); };
       set('glow', C.glow); set('glowF', C.glow); set('glowH', C.glow * 0.98);
       if (C.up > 1) { set('sole0', 0); set('sole1', 0); }
-      p.shiv = Math.sin(t * 58) * C.cold;
+      p.shiv = Math.sin(t * 58) * C.cold; p.wind = C.wind;
       p.flare = C.flare; p.warm = Math.round(Math.max(0, Math.min(1, C.warm)) * 3);
       // (the cap jumps when the kangri catches, and when the gust comes)
       const hop = Math.max(0, Math.sin(Math.min(1, Math.max(0, (t - T.lit) / 0.32)) * Math.PI)) * 11 + Math.max(0, Math.sin(Math.min(1, Math.max(0, (t - T.gust) / 0.28)) * Math.PI)) * 8; set('cap', 1, -hop * 0.15, -hop);
       // (a breath in the cold, every so often: it leaves his mouth, grows, rises, goes)
       const BR = [T.land + 0.55, O + 0.55, O + 1.25, T.back + 0.45].filter((b) => b < O + LOOP), bi = BR.findIndex((b) => t >= b && t < b + 0.7), bu = bi < 0 ? 1 : (t - BR[bi]) / 0.7;
       set('puff', bi < 0 ? 0 : Math.sin(Math.PI * Math.min(1, bu * 1.2)) * (0.6 + bu * 0.7), bu * 14, -bu * 12);
-      const out = C.arm > 0.06, a = Math.min(1, C.arm * 1.15); if (out) set('hand1', a);
-       p.out = out ? 1 : 0; p.steamOn = out && t < T.sip ? 1 : 0; if (!out) p.hand1 = -1;
+      const out = C.arm > 0.02, a = 1;
+       p.out = out ? 1 : 0; p.steamOn = out && t < T.sip ? 1 : 0; const fr = C.fr > 0.5; p.cupAt = out ? (fr ? 2 : 1) : 0; p.hand1f = out && fr ? p.hand1 : -1; if (!out || fr) p.hand1 = -1;
       // (the cup stays upright in his hand, only tipped to his mouth for the sip; its steam rises from it)
       const cb = P.cupB, hw = P.hand1, cp: V3 = [hw[9] + (cb[9] - hw[9]) * a, hw[10] + (cb[10] - hw[10]) * a, cb[11]]; P.cupB = mat(grown(turned(C.ct), Math.max(0.001, a), Math.max(0.001, a)), cp);
       P.steam = mat(turned(0), [cp[0] + Math.sin(t * 5) * 2, cp[1] - Math.abs(Math.sin(t * 2.6)) * 3, cp[2]]);
