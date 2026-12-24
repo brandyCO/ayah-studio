@@ -325,7 +325,7 @@ const CAST: Record<string, Partial<Fig>> = {
 // is a soft shade of the face kept inside its outline, and the light rim no longer fades into a white page.
 const LOCK = {
   dark: { m: { lt: '#6A7A82', b: '#56666E', sh: '#46545B', dp: '#222C31' } as M, c: ['#2E393F', '#34414A', '#232D32'], fig: '#4A5A62', num: '#8A9BA4', lock: '#8A9BA4', hole: '#2E393F' },
-  light: { m: { lt: '#D2DAE0', b: '#BCC7CE', sh: '#AAB6BE', dp: '#8B99A2' } as M, c: ['#E8EDF0', '#F1F4F6', '#D5DDE2'], fig: '#C6D0D6', num: '#6F7F89', lock: '#7D8C95', hole: '#E8EDF0' },
+  light: { m: { lt: '#D2DAE0', b: '#BCC7CE', sh: '#AAB6BE', dp: '#8B99A2' } as M, c: ['#E8EDF0', '#F1F4F6', '#D5DDE2'], fig: '#BCC7CE', num: '#6F7F89', lock: '#7D8C95', hole: '#E8EDF0' },
 };
 /** The person 12 % larger than the first sketch (24 Dec critique: too small in the badge). */
 const BIG = 1.12;
@@ -333,6 +333,43 @@ let KID = false;
 /** White lines that reach past the outline (wind, a paper plane's path, tier glints) turn slate on a light screen. */
 let INK = '#fff';
 const PEOPLE = new Map<string, ReturnType<typeof person>>();
+const FITS = new Map<string, number>();
+/** Locked badges keep the person whole inside the outline (24 Dec: a head cut off flat at the top looked broken): how much
+ *  to shrink it about (CX, LOCK_Y) so its top clears the face's top and its sides the face's sides. Measured once per family
+ *  from the drawing itself, so a changed cast never pokes out again. */
+const LOCK_Y = CY + 50;
+function lockFit(key: string, art: string, face: string): number {
+  const kept = key ? FITS.get(key) : undefined;
+  if (kept) return kept;
+  let k = 0.72;
+  if (typeof document !== 'undefined') {
+    const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 200 230');
+    svg.setAttribute('style', 'position:fixed;left:-9999px;top:0;width:200px;height:230px;visibility:hidden');
+    svg.innerHTML = `<g>${art}</g><path d="${face}"/>`;
+    document.body.append(svg);
+    try {
+      const bb = (svg.firstChild as SVGGElement).getBBox(), fp = svg.lastChild as SVGPathElement, len = fp.getTotalLength();
+      if (bb.width > 0) {
+        // the face's top over the person's middle half, taken at its lowest (a shield's or crown's dip counts)
+        const h0 = bb.x + bb.width * 0.25, h1 = bb.x + bb.width * 0.75, bins = new Array<number>(8).fill(999);
+        let x0 = 999, x1 = -999;
+        for (let i = 0; i < 240; i++) {
+          const q = fp.getPointAtLength((i / 240) * len);
+          if (q.x > h0 && q.x < h1 && q.y < CY) { const b = Math.min(7, Math.floor(((q.x - h0) / (h1 - h0)) * 8)); bins[b] = Math.min(bins[b], q.y); }
+          if (Math.abs(q.y - (bb.y + LOCK_Y) / 2) < 30) { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); }
+        }
+        const top = Math.max(...bins.filter((y) => y < 999), 0);
+        const ky = (LOCK_Y - (top + 12)) / Math.max(1, LOCK_Y - bb.y);
+        const half = Math.max(CX - bb.x, bb.x + bb.width - CX), room = x1 > x0 ? Math.min(CX - x0, x1 - CX) - 6 : half;
+        k = Math.max(0.5, Math.min(1, ky, room / Math.max(1, half)));
+      }
+    } catch { /* keep the default */ }
+    svg.remove();
+  }
+  if (key) FITS.set(key, k);
+  return k;
+}
 
 /** One badge as SVG markup (200 x 230 viewBox). `who` swaps the cast for someone else (the bench's own-character column). */
 export function badgeSvg(F: Fam, o: { step: number; earned: boolean; num: string | null; w: number; h?: number; dark?: boolean; who?: Partial<Fig> }): string {
@@ -375,15 +412,23 @@ export function badgeSvg(F: Fam, o: { step: number; earned: boolean; num: string
   const num = !n ? '' : earned
     ? `<text x="${CX}" y="${CY + R + 12}" text-anchor="middle" font-family="Nunito, ArabicUI, sans-serif" font-weight="1000" font-size="${fs}" fill="#fff" stroke="${cd}" stroke-width="9" stroke-linejoin="round" paint-order="stroke" letter-spacing="-1">${n}</text>`
     : `<text x="${CX}" y="${CY + R + 12}" text-anchor="middle" font-family="Nunito, ArabicUI, sans-serif" font-weight="1000" font-size="${fs}" fill="${L.num}" stroke="${L.c[2]}" stroke-width="9" stroke-linejoin="round" paint-order="stroke" letter-spacing="-1">${n}</text>`;
-  const lock = earned || n ? '' : `<g transform="translate(${CX} ${CY + R + 4})"><rect x="-15" y="-6" width="30" height="24" rx="6" fill="${L.lock}"/><path d="M-9,-6 v-6 a9,9 0 0 1 18,0 v6" stroke="${L.lock}" stroke-width="5" fill="none"/><circle cy="5" r="3.4" fill="${L.hole}"/></g>`;
+  // the lock under the person; on a small empty badge it sits large in the middle, where the person would be
+  const lock = earned || n ? '' : `<g transform="translate(${CX} ${small ? `${CY - 10}) scale(1.9)` : `${CY + R + 4})`}"><rect x="-15" y="-6" width="30" height="24" rx="6" fill="${L.lock}"/><path d="M-9,-6 v-6 a9,9 0 0 1 18,0 v6" stroke="${L.lock}" stroke-width="5" fill="none"/><circle cy="5" r="3.4" fill="${L.hole}"/></g>`;
   const silh = earned ? '' : ` filter="url(#G${id})"`;
   const over = sc.over && (earned || !small) ? sc.over(p) : '';
+  // Locked: the person shrunk to fit whole inside the outline, a soft shade of the face; under 64 px only the empty shape
+  // and its lock (a person that small reads as a lump).
+  let who = `<g${silh}>${earned ? shadow : ''}${fig}${over}</g>`;
+  if (!earned) {
+    const art = `${p.svg}${sc.front ? sc.front(p) : ''}${over}`, k = small ? 0 : lockFit(o.who ? '' : F.id, art, face);
+    who = k ? `<g clip-path="url(#F${id})"><g${silh}><g transform="translate(${CX} ${LOCK_Y}) scale(${k.toFixed(3)}) translate(${-CX} ${-LOCK_Y})">${art}</g></g></g>` : '';
+  }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 230" width="${o.w}" height="${o.h ?? Math.round(o.w * 1.15)}">
   <defs><clipPath id="F${id}"><path d="${face}"/></clipPath>${clip}
     <clipPath id="upL"><path d="M-100,-100 L300,-100 L300,40 L-100,300Z"/></clipPath><clipPath id="lowR"><path d="M60,-60 L80,-60 L80,80 L-80,80Z"/></clipPath>
     <filter id="K${id}"><feFlood flood-color="${cd}"/><feComposite in2="SourceAlpha" operator="in"/></filter>
     <filter id="G${id}"><feFlood flood-color="${L.fig}"/><feComposite in2="SourceAlpha" operator="in"/></filter></defs>
-  ${rim}${rimDeco}${inner}${earned ? '' : `<g clip-path="url(#F${id})">`}<g${silh}>${earned ? shadow : ''}${fig}${over}</g>${earned ? '' : '</g>'}${deco}${num}${lock}</svg>`;
+  ${rim}${rimDeco}${inner}${who}${deco}${num}${lock}</svg>`;
 }
 /** Diamond's rim cut like a crystal: thin facets between the outer edge and the inner one, lit and shaded in turn. */
 function facets(outer: string, innerD: string): string {
