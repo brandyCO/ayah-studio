@@ -111,10 +111,13 @@ export async function camelDrawing(f: Fig): Promise<Drawing> {
   const tail = strip('tail', tailPic(-5), 'tail', TAILAT, 0, 46, 6, { other: tailPic(5) });
   const hump = make('hump', { deep: deepBall([0, 84, -60], [46, 58, 40]), hold: (p) => onChain('hump', [0, p[1], CHAINS.hump.s.pts[1][2]]) });
   // ---- the arms, each one cloth from the shoulder to the wool at the wrist
-  const W = arms.map((l) => VIEW.at(l.h)), sleeve = (i: number) => strip(`arm${i}`, sleevePic(-6.5), `arm${i}`, [0, U, ARM], 0.42, 34, 2, { other: sleevePic(6.5) });
-  const handBox: Pic['box'] = [-44, -30, 98, 60], hand = (k: string, i: number, move: Parameters<typeof bends>[1] = {}) => { const q = strip(k, straight(get(k), W[i], dirs[i], handBox), `hand${i}`, [-24, 0, 16, 34], 0, 20, 10); q.morph = bends(q, move); return q; };
+  const W = arms.map((l) => VIEW.at(l.h)), sleeve = (i: number) => strip(`arm${i}`, sleevePic(-6.5), `arm${i}`, [0, U, ARM], 0.42, 68, 2, { other: sleevePic(6.5) });
+  const handBox: Pic['box'] = [-44, -30, 98, 60], hand = (k: string, i: number, move: Parameters<typeof bends>[1] = {}) => { const q = strip(k, straight(get(k), W[i], dirs[i], handBox), `hand${i}`, [-24, 0, 16, 34], 0, 20, 24); q.morph = bends(q, move); return q; };
   // (each finger curls under by itself, the thumb closes on them; the ones round the branch open and close)
-  const finger = (i: number) => (x: number, y: number): [number, number] => { const c = (i - 1) * 9.8 * (1 + Math.max(0, x) * 0.014), m = Math.exp(-(((y - c) / 6) ** 2)), u = Math.max(0, x - 2) / 22; return [-10 * m * u ** 1.4, 2.4 * m * u]; };
+  const finger = (i: number) => (x: number, y: number): [number, number] => {
+    const d = (y + 3) / 10.5 - (i - 1), m = 1 - soft((Math.abs(d) * (i === 0 && d < 0 ? 0 : i === 2 && d > 0 ? 0.55 : 1) - 0.38) / 0.24), u = Math.max(0, x - 2) / 22; // (an outer finger to its own edge)
+    return [-10 * m * u ** 1.4, 2.4 * m * u];
+  };
   const thumb = (x: number, y: number): [number, number] => { const m = soft((y - 11) / 8) * soft((x + 8) / 14); return [2 * m, -7 * m]; };
   const open = (x: number, y: number): [number, number] => { const u = soft((x + 4) / 18), t = soft((-6 - y) / 8); return [6.5 * u * (1 - t) - 2 * t, ((y - 4) * 0.22 * u - 3) * (1 - t) - 5 * t]; };
   const branch = strip('branch', { svg: branchArt([0, 0], 0), box: [-26, -30, 110, 62] }, 'branch', [-22, 0, 20, 38, 56, 76], 0, 16, 4);
@@ -124,7 +127,7 @@ export async function camelDrawing(f: Fig): Promise<Drawing> {
   const thigh = [-40, 40].map((x) => deepBall([x, 158, 0], [40, 60, 36])), leg = (i: number) => make(`leg${i}`, { deep: (x, y) => mix(body(x, y), thigh[i](x, y), soft((y - 138) / 28)), hold: (p) => legs(i ? 'l' : 'r', p[1]), cell: 9 });
   const foot = (i: number) => make(`foot${i}`, { deep: deepBall([i ? 42 : -42, 200, 6], [40, 26, 26]), hold: () => [[i ? 'lAnkle' : 'rAnkle', 1]], cell: 18 });
   // (an arm's shade on him, where it lies over him)
-  const near: Strip = { ...sleeve(1), name: 'arm1-shade', other: undefined, shade: { by: [-3, 7], op: 0.3, tint: [0.42, 0.18, 0.06], x: [58, 16], y: [168, 14], u: [ARM - 4, 26] } };
+  const near: Strip = { ...sleeve(1), name: 'arm1-shade', other: undefined, shade: { by: [-3, 7], op: 0.38, tint: [0.62, 0.27, 0.05], x: [58, 16], y: [168, 14], u: [ARM - 4, 26] } };
   // ---- the head
   const hood = deepLathe(HOOD), deepFace = (x: number, y: number) => hood(x, y) - 9;
   // (what his face does between its pictures: the mouth widens, the jaw drops, the cheeks push up under the eyes, the brows rise)
