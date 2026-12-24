@@ -90,11 +90,15 @@ function cuffs(v: View, w: P3, d: P3): string {
 /** The sleeve's long point, hanging from the forearm: the cloth outside, its red lining where the edge folds back. */
 function point(v: View, l: Limb, L: Cloth, sw: number): string {
   const hx = v.x(l.h), ex = v.x(l.e), dx = hx - ex, dy = l.h[1] - l.e[1], m = Math.hypot(dx, dy) || 1, ux = dx / m, uy = dy / m, side = dx < -1 ? -1 : 1;
-  // (seen along the arm the cloth still has its own width)
-  const wide = Math.max(12, Math.abs(dx) * 0.86), w: P2 = [hx - ux * 14 + side * 2, l.h[1] - uy * 14 - 4], b: P2 = [w[0] - side * wide, Math.min(w[1], l.e[1] + 2)], len = 68;
-  const T: P2 = [w[0] - side * wide * 0.16 + sw * 14, w[1] + len], e1 = `${pt([w[0] + side * 3 + sw * 5, w[1] + len * 0.5])} ${pt(T)}`, e2 = `${pt([b[0] + (T[0] - b[0]) * 0.42 - side * 2, b[1] + (T[1] - b[1]) * 0.66])} ${pt(b)}`;
-  const f1: P2 = [w[0] - side * Math.min(11, wide * 0.55), w[1]];
-  return mass([`M${pt(w)}Q${e1}Q${e2}Z`], L.suit, { dx: -3, dy: -3, inner: line(`M${pt(T)}Q${e2}`, L.stitch, 5) + fill(`M${pt(w)}Q${e1}Q${pt([f1[0] + sw * 4, w[1] + len * 0.42])} ${pt(f1)}Z`, L.sash.c) + line(`M${pt(f1)}Q${pt([f1[0] + sw * 4, w[1] + len * 0.42])} ${pt(T)}`, L.stitch, 2) });
+  // Seen along the arm the cloth still has its own width: it hangs open, a broad leaf round the wrist with its red lining out.
+  const flat = Math.abs(dx) * 0.86, wide = Math.max(31, flat), out = (wide - Math.min(wide, flat)) * 0.42;
+  const w: P2 = [hx - ux * 14 + side * (2 + out), l.h[1] - uy * 14 - 4], b: P2 = [w[0] - side * wide, Math.min(w[1], l.e[1] + 2)], len = 69;
+  const T: P2 = [w[0] - side * wide * 0.3 + sw * 14, w[1] + len], e1 = `${pt([w[0] + side * 7 + sw * 5, w[1] + len * 0.56])} ${pt(T)}`, e2 = `${pt([b[0] + (T[0] - b[0]) * 0.2 - side * 4, b[1] + (T[1] - b[1]) * 0.7])} ${pt(b)}`;
+  // (the fold: how far back the lining is turned out)
+  const fold = wide * 0.6, f1: P2 = [w[0] - side * fold, w[1]], fq = `${pt([f1[0] + side * 1 + sw * 4, w[1] + len * 0.52])}`;
+  const D = `M${pt(w)}Q${e1}Q${e2}Z`;
+  return mass([D], L.suit, { dx: -3, dy: -3, inner: line(`M${pt(T)}Q${e2}`, L.stitch, 6) + fill(`M${pt(w)}Q${e1}Q${fq} ${pt(f1)}Z`, L.sash.c)
+    + fill(`M${pt(w)}Q${e1}Q${pt([w[0] - side * 3 + sw * 4, w[1] + len * 0.5])} ${pt([w[0] - side * wide * 0.18, w[1]])}Z`, L.sash.sh, ' fill-opacity=".55"') + line(`M${pt(f1)}Q${fq} ${pt(T)}`, L.stitch, 2.6) + line(`M${pt(w)}Q${e1}`, L.stitch, 5) });
 }
 /** The flowered roll round the brow, higher over the face than behind, its gold drops on the forehead. */
 const ROLL = new Lathe([[-64, 44, 45, 0, -2], [-59, 55, 55, 0, -2], [-50, 61.5, 61, 0, -2], [-40, 63, 62, 0, -2], [-31, 60, 59, 0, -2], [-24, 55, 54, 0, -2]]);

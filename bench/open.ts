@@ -3,7 +3,7 @@
 // Always the same (nothing drawn by chance, no countdown), no sound. __at(seconds) draws one frame, so a recorder can step
 // it. ?who=man|woman|boy|girl.
 import { DEFAULT, normalize, setAnime, setClean, type Fig, type Xp } from '../src/ui/figure';
-import { CAMEL_REST, camel, type CamelPose } from '../src/ui/costumes/camel';
+import { CAMEL_REST, camel, twigArt, type CamelPose } from '../src/ui/costumes/camel';
 import { both, mass, poly, type P2, type P3 } from '../src/ui/costume3d';
 import type { Limb } from '../src/ui/costumes/common';
 setAnime(true); setClean(false);
@@ -24,7 +24,7 @@ const ring = (t: number, f: number, z: number) => (t <= 0 ? 0 : Math.exp(-z * TA
 // ---- the clock (seconds)
 const LANDBAG = 0.3, WIG = 0.72, EARS = 1.02, PEEK = 1.42, TAP = 2.62, GO = 3.02, G = 2300, FROM = 215, TOP = -105;
 const V0 = Math.sqrt(2 * G * (FROM - TOP)), UP = V0 / G, LAND = GO + UP + Math.sqrt((-2 * TOP) / G);
-const PROUD = LAND + 0.55, CHEW = PROUD + 0.75, CHEWS = 1.08, INHALE = CHEW + CHEWS + 0.14, PFF = INHALE + 0.2, LAUGH = PFF + 0.5, TURN = LAUGH + 1.05, TURNS = 1.25, WAVE = TURN + TURNS - 0.1;
+const PROUD = LAND + 0.55, CHEW = PROUD + 0.75, CHEWS = 1.44, INHALE = CHEW + CHEWS + 0.14, PFF = INHALE + 0.2, LAUGH = PFF + 0.5, TURN = LAUGH + 1.05, TURNS = 1.25, WAVE = TURN + TURNS - 0.1;
 export const END = WAVE + 1.35;
 
 // ---- arms
@@ -87,6 +87,16 @@ const DT = 1 / 240, N = Math.ceil((END + 0.2) / DT), lag = { hump: [] as number[
 }
 const lagAt = (k: keyof typeof lag, t: number) => { const x = Math.max(0, Math.min(N - 1, t / DT)), i = Math.floor(x); return mix(lag[k][i], lag[k][i + 1], x - i); };
 
+/** The twig goes round with the jaw, up on one side and down on the other, and follows the head otherwise. */
+const SPIT = PFF + 0.05;
+const twigAt = (t: number, chew: number) => 10 + chew * 30 + Math.max(-26, Math.min(26, lagAt('ear', t) * 20)) - 16 * io(seg(t, INHALE, PFF));
+/** Blown out, it tumbles through the air and comes to rest beside the rug. */
+function twigFlight(t: number): string {
+  const T = 1.35, s = Math.min(t - SPIT, T), k = s / T, after = t - SPIT - T, Z = K * 1.15;
+  const x = 252 - 102 * k - 46 * Math.sin(k * Math.PI) + 16 * Math.sin(k * TAU * 1.5) * k * (1 - k) * 2, y = 742 - 600 * s + 858 * s * s - (after > 0 ? 16 * Math.abs(Math.sin(after * 11)) * Math.exp(-after * 9) : 0);
+  const a = 6 + 352 * (0.75 * k + 0.25 * io(k)) + (after > 0 ? 5 * Math.sin(after * 22) * Math.exp(-after * 8) : 0), near = seg(y, 1150, 1480);
+  return (near > 0 ? `<ellipse cx="${n(x)}" cy="1512" rx="${n(62 * near)}" ry="${n(8 * near)}" fill="#2A1A78" opacity=".5"/>` : '') + `<g transform="translate(${n(x)} ${n(y)}) rotate(${n(a)})">${twigArt(25 * Z, 0, -1, 0, Z)}</g>`;
+}
 function pose(t: number): CamelPose {
   const chewE = Math.sin(Math.PI * Math.min(1, seg(t, CHEW - 0.02, CHEW + CHEWS)) ** 0.8) ** 0.5, chew = t > CHEW && t < CHEW + CHEWS ? Math.sin(((t - CHEW) / CHEWS) * TAU * 3) * Math.min(1, chewE * 1.1) : 0;
   const pf = t - PFF, flapE = pf > 0 && pf < 0.5 ? Math.min(1, pf / 0.03) * (1 - seg(pf, 0.34, 0.5)) : 0, flap = flapE * Math.sin(pf * TAU * 9.5);
@@ -106,9 +116,9 @@ function pose(t: number): CamelPose {
   // in the air: the legs trail, kick out at the top, then reach for the rug
   const kick = t < LAND ? io(seg(t, GO + 0.26, GO + 0.44)) * (1 - io(seg(t, GO + 0.58, LAND - 0.04))) : 0, trail = t >= GO && t < LAND ? Math.sin(Math.PI * seg(t, GO, GO + 0.36)) : 0, air = kick + trail > 0.001;
   const flick = Math.sin(seg(t, 1.24, 1.36) * TAU) + Math.sin(seg(t, PROUD + 0.5, PROUD + 0.66) * TAU);
-  const tilt = -7 * io(seg(t, INHALE, PFF)) * (1 - seg(t, PFF, PFF + 0.12)) + flapE * 3 + flap * 2.2 + (t > LAUGH ? -5 * io(seg(t, LAUGH, LAUGH + 0.14)) * (1 - io(seg(t, LAUGH + 0.75, LAUGH + 1.02))) : 0) - 4 * ring(t - LAND - 0.03, 2.4, 0.3) * seg(t, LAND, LAND + 0.05) + (chew ? chew * 1.1 : 0) + 3 * io(seg(t, WAVE, WAVE + 0.3));
+  const tilt = -7 * io(seg(t, INHALE, PFF)) * (1 - seg(t, PFF, PFF + 0.12)) + flapE * 3 + flap * 2.2 + (t > LAUGH ? -5 * io(seg(t, LAUGH, LAUGH + 0.14)) * (1 - io(seg(t, LAUGH + 0.75, LAUGH + 1.02))) : 0) - 4 * ring(t - LAND - 0.03, 2.4, 0.3) * seg(t, LAND, LAND + 0.05) + (chew ? chew * 2.4 : 0) + 3 * io(seg(t, WAVE, WAVE + 0.3));
   return {
-    xp: at(XPS, t), arms: armsAt(t), lid, look, chew, flap, lip, sq: sqAt(t), ear: lagAt('ear', t) + flick * 0.9, hump: lagAt('hump', t), tass: lagAt('tass', t) + flap * 0.3,
+    xp: at(XPS, t), arms: armsAt(t), lid, look, chew, flap, lip, sq: sqAt(t), twig: t < SPIT ? twigAt(t, chew) : undefined, ear: lagAt('ear', t) + flick * 0.9, hump: lagAt('hump', t), tass: lagAt('tass', t) + flap * 0.3,
     tail: lagAt('tail', t) + (t > LAND ? 0.22 * Math.sin((t - LAND) * TAU * 0.62) : 0), head: { tilt, y: flapE * 2 },
     feet: air ? [[-19 * kick, -25 * kick + 5 * trail, 8 * kick - 6 * trail], [19 * kick, -17 * kick + 2 * trail, 8 * kick - 9 * trail]] : [[0, lift(0), 0], [0, lift(1), 0]],
   };
@@ -214,6 +224,7 @@ export function frame(t: number): string {
   if (t > LAND && t < LAND + 0.55) { const k = seg(t, LAND, LAND + 0.55), e = out(k); for (const d of [-1, 1]) for (const [dx, dy, r] of [[250, 0, 44], [330, -26, 32], [392, 4, 23]]) s += `<circle cx="${n(CX + d * (120 + dx * e))}" cy="${n(GY + 12 + dy * e * 1.4 - 18 * e)}" r="${n(r * Math.sin(Math.PI * Math.min(1, 0.2 + k * 0.8)))}" fill="#C8B9FF"/>`; }
   // its lips blow: three small puffs
   if (t > PFF && t < PFF + 0.75) for (let i = 0; i < 4; i++) { const a = PFF + 0.02 + i * 0.1, k = seg(t, a, a + 0.45); if (k <= 0 || k >= 1) continue; const e = out(k), x = 322 - 170 * e, yy = 712 + (i % 2 ? 34 : -22) * e, r = 34 * Math.sin(Math.PI * Math.min(1, 0.25 + k * 0.75)); s += `<g fill="#EDE6FF"><circle cx="${n(x)}" cy="${n(yy)}" r="${n(r)}"/><circle cx="${n(x + r * 0.95)}" cy="${n(yy + r * 0.2)}" r="${n(r * 0.7)}"/><circle cx="${n(x - r * 0.7)}" cy="${n(yy + r * 0.35)}" r="${n(r * 0.62)}"/></g>`; }
+  if (t >= SPIT) s += twigFlight(t);
   // words and buttons
   const pop = (a: number, f = 2.4, z = 0.58) => Math.max(0, spr(t - a, f, z));
   const A = LAND + 0.12, B = LAND + 0.24, C = PROUD + 0.1;

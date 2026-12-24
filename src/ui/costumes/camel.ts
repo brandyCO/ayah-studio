@@ -17,6 +17,8 @@ export interface CamelPose {
   tail?: number; hump?: number;
   /** Its lips blown out, one after the other (-1..1); the tassels' swing (-1..1). */
   flap?: number; tass?: number;
+  /** The green twig between its lips: how far it is swung up or down (degrees); none when left out. */
+  twig?: number;
   /** The body's height against its rest, pressed or stretched from the soles; the head's own place and tilt on it. */
   sq?: number; head?: { x?: number; y?: number; tilt?: number };
   /** Each foot moved from where it stands (his right, his left). */
@@ -156,7 +158,13 @@ function hoodOf(f: Fig, v: View, o: CamelPose, chew: number, lift: number): { fa
     cleft = line(curve(q), SAND.sh, 3.4, ' stroke-opacity=".75"');
   }
   const dots = [-1, 1].map((d) => [[0.5, 0.05, 0.85], [0.75, 0.2, 0.62], [0.42, 0.36, 0.86]].map((q) => { const e = lips[d < 0 ? 0 : 1], w: P3 = [d * q[0], q[1], q[2]]; if (e.face(w, v) < 0.25) return ''; const p = e.pt(w); return `<circle cx="${n(v.x(p))}" cy="${n(p[1])}" r="1.9" fill="${SAND.sh}" fill-opacity=".5"/>`; }).join('')).join('');
-  const muzzle = mass([bridge.outline(v)], SAND, { dx: -4, dy: -4 }) + noseband(bridge, v) + mass(lips.map((e) => e.outline(v)), MUZ, { dx: -5, dy: -5 }) + nose + cleft + dots;
+  // (the twig it chews sticks out at one side: what makes the chewing show from far away)
+  let twig = '';
+  if (o.twig !== undefined && nosyOf(v)) {
+    const p = lips[0].pt([-0.42, 0.62, 0.62]), x = v.x(p), dx = v.x([-0.8, 0, 0.6]);
+    twig = twigArt(x, p[1], Math.sign(dx || -1) * Math.max(0.35, Math.abs(dx)), o.twig, 1.15);
+  }
+  const muzzle = twig + mass([bridge.outline(v)], SAND, { dx: -4, dy: -4 }) + noseband(bridge, v) + mass(lips.map((e) => e.outline(v)), MUZ, { dx: -5, dy: -5 }) + nose + cleft + dots;
   // (the lower lip: a crescent hanging round the chin, cut by the opening's own edge)
   const jm = jaw.pt([0, 0.62, 0.7]), jawSvg = mass([jaw.outline(v)], MUZ, { dx: -5, dy: -6, cut: shows ? hole : undefined,
     inner: (shows ? line(HOOD.line([...rim, rim[0]], v), LIP, 9 * Math.min(1, Math.max(0, v.c * 2.2)) + 0.01) : '') + (v.c > 0.2 ? line(`M${n(v.x(jm) - 6 * v.c)},${n(jm[1] + 1)}q${n(6 * v.c)},4 ${n(12 * v.c)},0`, SAND.sh, 3, ' stroke-opacity=".6"') : '') });
@@ -182,6 +190,16 @@ function hoodOf(f: Fig, v: View, o: CamelPose, chew: number, lift: number): { fa
   const parts: [number, string][] = [[v.z([0, 0, 10]), lock], ...eyes];
   if (nosy) parts.push([v.z([0, 0, 50]) + (v.c > 0 ? 30 : 0), muzzle]);
   return { far: nosy ? '' : jawSvg, back: s, front: (nosy ? jawSvg : '') + tassels(v, o.tass ?? 0) + stack(parts) };
+}
+const nosyOf = (v: View) => v.c > -0.25;
+/** A twig of acacia, its foot at (x, y), pointing out along `dir` (-1 left … 1 right, shorter as it turns away), swung `a` degrees. */
+export function twigArt(x: number, y: number, dir: number, a: number, k = 1): string {
+  const G: Tone = { c: '#6CC04A', sh: '#2F7D32', op: 0.75 }, leaf = (u: number, w: number, L: number, B: number, r: number) => {
+    const c = Math.cos(r), q = Math.sin(r), P = (i: number, j: number) => `${n(u + i * c - j * q)},${n(w + i * q + j * c)}`;
+    return `<path d="M${P(0, 0)}Q${P(L * 0.45, -B)} ${P(L, 0)}Q${P(L * 0.45, B)} ${P(0, 0)}Z" fill="${G.c}"/><path d="M${P(0, 0)}Q${P(L * 0.45, B)} ${P(L, 0)}Z" fill="${G.sh}"/>`;
+  };
+  const leaves = [[17, 0.9], [17, -0.9], [29, 0.8], [29, -0.8], [40, 0]].map(([u, t], i) => leaf(u, 0, i === 4 ? 19 : 17, i === 4 ? 10 : 9.5, t)).join('');
+  return `<g transform="translate(${n(x)} ${n(y)}) scale(${n(dir * k)} ${n(k)}) rotate(${n(a)})"><path d="M-8,0Q18,3 42,0" fill="none" stroke="#6B4423" stroke-width="4.4" stroke-linecap="round"/>${leaves}</g>`;
 }
 const deg = (sin: number) => (Math.asin(Math.max(-1, Math.min(1, sin))) * 180) / Math.PI;
 
