@@ -69,7 +69,7 @@ const LOOK: [number, number][] = [[0, 3], [0.95, 2], [1.12, 3], [T.show + 0.16, 
 const BLINK = [0.9, T.show + 0.14, T.peek - 0.06, T.again + 0.04];
 const HAND: [number, number][] = [[0, 0], [T.coil + 0.05, 1], [T.show + 0.08, 2], [T.sink + 0.14, 1], [T.again + 0.2, 0]];
 const beatsOf = (t: number, at: number, n: number, each: number) => { const q = (t - at) / each; return q < 0 || q > n ? 0 : Math.sin(q * 2 * Math.PI) * Math.min(1, q * 2, (n - q) * 2); };
-const breath = (t: number) => { const p = (((t % 2.53) + 2.53) % 2.53) / 2.53; return p < 0.38 ? soft(p / 0.38) : p < 0.46 ? 1 : p < 0.94 ? 1 - soft((p - 0.46) / 0.48) : 0; };
+const breath = (t: number) => { const p = (((((t * 3) / LOOP) % 1) + 1) % 1); return p < 0.38 ? soft(p / 0.38) : p < 0.46 ? 1 : p < 0.94 ? 1 - soft((p - 0.46) / 0.48) : 0; };
 
 const BODY = ['pelvis', 'waist', 'chest', 'neck', 'head', 'hip0', 'knee0', 'foot0', 'hip1', 'knee1', 'foot1', 'fore0', 'hand0', 'fore1', 'hand1', 'floor', 'sole0', 'sole1'] as const;
 const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], at2 = (a: V3, deg: number, l: number): V3 => [a[0] + Math.cos(deg * D) * l, a[1] + Math.sin(deg * D) * l, 0];
@@ -87,7 +87,7 @@ export class CamelSuitMover {
   private base: Base; private ch: Record<string, Chain> = {}; private still: { pelvis: number[]; chest: number[]; head: number[]; dx: number }; private was: Record<string, Mat> | null = null; now = 0; moved!: Moved; joints: Record<string, V3> = {};
   constructor(private wait: Clip) { this.base = baseOf(wait, 28.8, 35.4); const s = this.stands(0); this.still = { pelvis: logR(s.R.pelvis), chest: logR(s.R.chest), head: logR(s.R.head), dx: s.dx }; for (const k in CHAINS) this.ch[k] = new Chain(CHAINS[k].s, homeOf(k)); }
   /** A person who only stands there, at a moment of the scene: his weight, his breath, never quite still. */
-  private stands(t: number): Shot { const W = (u: number) => shot(this.wait, u, this.base), b = W(28.9 + t * 0.72); return t > LOOP - 1 ? mixShot(b, W(28.9 + (t - LOOP) * 0.72 + 0.72), soft(t - LOOP + 1)) : b; }
+  private stands(t: number): Shot { const W = (u: number) => shot(this.wait, u, this.base), b = W(29.62 + t * 0.72); return t > LOOP - 1 ? mixShot(b, W(29.62 + (t - LOOP) * 0.72), soft(t - LOOP + 1)) : b; }
   to(t: number) {
     if (!this.was || t < this.now) { this.was = null; for (const k in this.ch) this.ch[k].reset(); this.now = t - 3; this.step(1 / 60); }
     while (this.now < t - 1e-6) this.step(Math.min(1 / 60, t - this.now));
