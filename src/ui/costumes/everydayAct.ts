@@ -42,9 +42,12 @@ export interface Moment {
 /** A person's bind pose as channels. */
 export function restPose(R: DayRig): Record<Ch, number> {
   const [A0, A1] = R.rest.arms;
+  // (the woman stands with her near hand a little out at her side, clear of her skirt, not lying in front of it)
+  const n = R.near, out = R.rest.arms[n][0][0] > R.rest.pelvis[0] ? -1 : 1, away = R.who === 'woman' ? 20 : 0;
+  const fix = (i: 0 | 1, v: number, d: number) => (i === n ? v + out * d : v);
   return {
     px: 0, py: 0, roll: 0, bend: 0, bend2: 0, twist: 0, tall: 1, press: 0, hr: 0, hy: 0, hp: 0, hx: 0, hh: 0, s0: 0, s1: 0,
-    a0: up(ang(A0[0], A0[1]), 90), b0: up(ang(A0[1], A0[2]), 90), w0: 0, a1: up(ang(A1[0], A1[1]), 90), b1: up(ang(A1[1], A1[2]), 90), w1: 0,
+    a0: fix(0, up(ang(A0[0], A0[1]), 90), away), b0: fix(0, up(ang(A0[1], A0[2]), 90), away * 1.6), w0: 0, a1: fix(1, up(ang(A1[0], A1[1]), 90), away), b1: fix(1, up(ang(A1[1], A1[2]), 90), away * 1.6), w1: 0,
     u0: 1, f0: 1, u1: 1, f1: 1, x0: 0, y0: 0, toe0: 0, x1: 0, y1: 0, toe1: 0, life: 1, faceX: 0, faceY: 0, wide: 0, chin: 0, cheek: 0, brow: 0,
   };
 }
