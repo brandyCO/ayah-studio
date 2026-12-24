@@ -64,7 +64,7 @@ export function camelSuit(f: Fig, deg: number, o: SuitPose): string {
       if (o.rig) Object.assign(o.rig, { palm: h.back, branch: branchArt(at, o.branch), grip: h.front });
     } else { const a = l.ang ?? Math.atan2(uy, ux), wr = Math.atan2(uy, ux), at: P2 = [W[0] + ux * 26 + Math.cos(a) * 9, W[1] + uy * 26 + Math.sin(a) * 9], q = Math.cos(a) > 0 ? 1 : -1, h = hipHand(at, a, wr, f.skin, q, 0.94); over = h.front; H = h.d;
       // (the same hand let loose, and thrown open: straight on from the arm)
-      if (o.rig) { const at: P2 = [W[0] + ux * 35, W[1] + uy * 35], as = (w: HandWay) => hipHand(at, wr, wr, f.skin, q, 0.94, w).front; Object.assign(o.rig, { rest: h.front, loose: as('loose'), open: as('open') }); }
+      if (o.rig) { const at: P2 = [W[0] + ux * 35, W[1] + uy * 35], mid = wr + Math.atan2(Math.sin(a - wr), Math.cos(a - wr)) / 2, as = (w: HandWay, a = wr) => hipHand(at, a, wr, f.skin, q, 0.94, w).front; Object.assign(o.rig, { rest: h.front, ease: as('ease', mid), loose: as('loose'), half: as('half'), open: as('open') }); }
     }
     if (s.open > -0.1) over += wool; else { under = over; over = wool; }
     return { ...s, hole: '', d0: i, under, over, top: !!l.over, all: [...(s.far ? [s.fore] : s.front), cuff, ...H], cuff, H, front: s.far ? [s.fore, cuff, ...H] : [] };
@@ -254,7 +254,7 @@ function tassel(v: View, d: number): string {
 /** How he stands: the belly out, the shoulders back, the chin up. He holds out the leaves; the camel looks the other way. */
 export const SUIT_STANCE: { deg: number; pose: SuitPose } = { deg: -54, pose: {
   still: true, xp: 'happy', post: { hip: -16, chest: 6, hips: 0.12, shoulders: -0.12 },
-  arms: [{ s: [-34, 80, 0], e: [-80, 98, 28], h: [-117, 48, 63] }, { s: [34, 80, 0], e: [96, 104, -44], h: [63, 121, -18], ang: 2.8 }], branch: -74,
+  arms: [{ s: [-34, 80, 0], e: [-80, 98, 28], h: [-117, 48, 63] }, { s: [34, 80, 0], e: [100, 107, -48], h: [70, 115, -26], ang: 3.2 }], branch: -74,
   legs: [[[-19, 140, 2], [-28, 167, 15], [-30, 199, 0]], [[21, 140, 0], [40, 167, 17], [48, 200, -14]]], feet: [{ yaw: 6 }, { yaw: 48 }],
   head: { x: 4, turn: 20, tilt: 8, gaze: [-0.4, -0.35] }, lid: 0.56, look: 1, ground: true,
 } };

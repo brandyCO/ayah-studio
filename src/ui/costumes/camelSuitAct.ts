@@ -24,17 +24,17 @@ const OFFER: Record<Ch, number> = {
   x0: 0, y0: 0, heel0: 0, x1: 0, y1: 0, heel1: 0, lid: 0.56, ears: 0, tail: 0, life: 1, pout: 0, faceX: 0, faceY: 0, wide: 0, chin: 0, cheek: 0, brow: 0,
 };
 /** Down over his knees, the leaves pulled back to him, his eyes already on where they will go. */
-const COIL: Pose = { px: 9, py: 17, roll: 7, bend: 4, bend2: 3, twist: 5, tall: 0.95, press: 0.03, hr: 5, hy: 5, hp: -5, hh: 3, s0: 3, s1: -2, a0: 132, u0: 48, b0: 216, f0: 50, w0: -6, a1: 38, u1: 42, b1: 146, f1: 36, pin: 0, life: 0.2, ears: 0, lid: 0.62, tail: -0.12, brow: 0.3 };
+const COIL: Pose = { px: 9, py: 17, roll: 7, bend: 4, bend2: 3, twist: 5, tall: 0.95, press: 0.03, hr: 5, hy: 5, hp: -5, hh: 3, s0: 3, s1: -2, a0: 132, u0: 48, b0: 216, f0: 50, w0: -6, a1: 40, u1: 44, b1: 116, f1: 30, w1: 14, pin: 0, life: 0.2, ears: 0, lid: 0.62, tail: -0.6, brow: 0.3 };
 /** All of him one long line up to its nose, on his toes, the other arm thrown back. */
-const SHOW: Pose = { px: -15, py: -19, roll: -11, bend: -6, bend2: -6, twist: -7, tall: 1.06, press: -0.02, hr: -4, hy: -3, hp: 4, hx: 3, hh: -4, s0: -9, s1: -3, a0: 197, u0: 60, b0: 206, f0: 66, w0: 26, a1: 24, u1: 56, b1: 38, f1: 54, w1: -16, pin: 0, heel0: 30, heel1: 30, x0: 0, x1: 0, life: 0.12, ears: 0.34, lid: 0.18, tail: 0.3, brow: 0.8, cheek: 0.5, wide: 0.2 };
+const SHOW: Pose = { px: -15, py: -19, roll: -11, bend: -6, bend2: -6, twist: -7, tall: 1.06, press: -0.02, hr: -4, hy: -3, hp: 4, hx: 3, hh: -4, s0: -9, s1: -3, a0: 197, u0: 60, b0: 206, f0: 66, w0: 26, a1: 15, u1: 56, b1: 24, f1: 54, w1: -12, pin: 0, heel0: 30, heel1: 30, x0: 0, x1: 0, life: 0.12, ears: 0.34, lid: 0.18, tail: 2.6, brow: 0.8, cheek: 0.5, wide: 0.2 };
 /** It bends to the leaves; he holds his breath. */
-const SNIFF: Pose = { hy: -5, hp: -8, hr: -10, hx: -3, hh: 3, a0: 190, b0: 200, f0: 68, w0: 18, lid: 0.3, ears: 0.2, px: -13, py: -17, bend2: -4, brow: 1, wide: -0.3, cheek: 0, a1: 32, b1: 52 };
+const SNIFF: Pose = { hy: -5, hp: -8, hr: -10, hx: -3, hh: 3, a0: 190, b0: 200, f0: 68, w0: 18, lid: 0.3, ears: 0.2, px: -13, py: -17, bend2: -4, brow: 1, wide: -0.3, cheek: 0, a1: 19, b1: 31 };
 /** Its head goes the other way, nose high, and he goes with it: one foot off the floor, an arm in the air. */
 const SNUB: Pose = { hy: 34, hp: 9, hr: 17, hx: 9, hh: -2, lid: 0.86, ears: -0.42, pout: 1, px: 15, py: -4, roll: 12, bend: 7, bend2: 6, twist: 12, tall: 1.02, press: 0, s0: -2, s1: -10, a0: 176, u0: 58, b0: 236, f0: 58, w0: 10, a1: 8, u1: 60, b1: -30, f1: 60, w1: -14, x0: -9, y0: -25, heel0: -24, heel1: 4, tail: -0.4, life: 0.1, brow: 1, wide: 0.2, cheek: 0 };
 /** Caught: the foot is back, the weight comes the other way. */
 const CATCH: Pose = { px: -7, py: 9, roll: -5, bend: -5, bend2: -3, twist: 2, tall: 0.98, press: 0.03, y0: 0, x0: -5, heel0: 0, heel1: 0, a1: 26, b1: -14, w1: 10, a0: 150, b0: 206, w0: 0, s1: -4, hr: 13, hh: 1, tail: 0.1 };
 /** The body gives up; its nose stays high. */
-const SINK: Pose = { px: 7, py: 3, roll: -5, bend: -8, bend2: -9, twist: 0, tall: 0.95, press: 0.01, hr: 9, hx: 2, hy: 33, hp: 11, hh: 5, s0: 5, s1: 5, a0: 128, u0: 28, b0: 126, f0: 23, w0: -30, a1: 84, u1: 26, b1: 104, f1: 20, w1: 0, x0: -5, life: 0.5, tail: -0.5, ears: -0.25, lid: 0.8, pout: 0.3, brow: 0, wide: 0 };
+const SINK: Pose = { px: 7, py: 3, roll: -5, bend: -8, bend2: -9, twist: 0, tall: 0.95, press: 0.01, hr: 9, hx: 5.5, hy: 33, hp: 11, hh: 5, s0: 5, s1: 5, a0: 118, u0: 32, b0: 106, f0: 26, w0: -22, a1: 28, u1: 44, b1: 90, f1: 28, w1: 10, x0: -5, life: 0.5, tail: -0.5, ears: -0.25, lid: 0.8, pout: 0.3, brow: 0, wide: 0 };
 /** It steals a look at the leaves. */
 const PEEK: Pose = { hy: 25, hp: 3, hr: 4, hx: 0, lid: 0.3, ears: 0.26, pout: 0 };
 
@@ -52,7 +52,7 @@ const beats: Beat<Ch>[] = [
   { at: T.catch, in: 0.24, feel: 'pop', to: CATCH },
   { at: T.sink, in: 0.42, feel: 'soft', to: SINK },
   { at: T.peek, in: 0.2, feel: 'soft', to: PEEK },
-  { at: T.see, in: 0.16, feel: 'soft', to: { py: 9, bend: -4, bend2: -4, hh: 6, brow: 1, s0: 3, s1: 3, a0: 126, b0: 150, w0: -30 } },
+  { at: T.see, in: 0.16, feel: 'soft', to: { py: 9, bend: -4, bend2: -4, hh: 6, brow: 1, s0: 3, s1: 3, a0: 122, b0: 128, w0: -20 } },
   { at: T.again, in: 0.27, feel: 'pop', to: OFFER, lag: { hy: 0.1, hp: 0.1, hr: 0.08, lid: 0.12, ears: 0.12, pin: 0.05 } },
 ];
 /** Who comes when, in an everyday move: the hips, the back, the shoulders, the arm, the hand, the head. */
@@ -62,12 +62,14 @@ const scene: S = { loop: LOOP, base: OFFER, beats, lag: { bend: 0.02, bend2: 0.0
 export const FACES: Face[] = [
   { head: 0, xp: 'happy', gaze: [-0.4, -0.35] }, { head: 0, xp: 'happy', gaze: [-0.4, -0.35], lid: 1 }, { head: 0, xp: 'think', gaze: [-0.9, 0.35] }, { head: 0, xp: 'excited', gaze: [-0.55, -0.55], mouth: 'cheer' }, { head: 0, xp: 'think', gaze: [-0.55, -0.75] },
   { head: 1, xp: 'wow', gaze: [-0.75, -0.3], mouth: 'gasp' }, { head: 1, xp: 'wow', gaze: [0.75, 0.5], mouth: 'gasp' }, { head: 1, xp: 'dua', mouth: 'worry' }, { head: 1, xp: 'think', gaze: [0.1, -0.9], mouth: 'worry' }, { head: 1, xp: 'excited', gaze: [-0.2, -0.8] }, { head: 0, xp: 'aside', gaze: [-0.4, -0.75] }, { head: 0, xp: 'wow', gaze: [-0.75, -0.3], mouth: 'gasp' },
+  // (on the way from one to the next: 12 to joy and back, 13 to alarm, 14 his eyes going shut, 15 opening, 16 to hope, 17 half a blink)
+  { head: 0, xp: 'excited', gaze: [-0.65, -0.3], mouth: 'part' }, { head: 0, xp: 'wow', gaze: [-0.65, -0.55], mouth: 'oh' }, { head: 1, xp: 'wow', gaze: [0.3, 0.6], lid: 0.55, mouth: 'oh' }, { head: 1, xp: 'think', gaze: [0.1, -0.3], lid: 0.5, mouth: 'worry' }, { head: 1, xp: 'excited', gaze: [-0.05, -0.85], mouth: 'part' }, { head: 0, xp: 'happy', gaze: [-0.4, -0.35], lid: 0.5 },
 ];
-const MOOD: [number, number][] = [[0, 0], [0.72, 1], [0.8, 0], [T.coil - 0.02, 1], [T.coil + 0.07, 2], [T.show + 0.08, 3], [T.sniff + 0.04, 10], [T.sniff + 0.34, 4], [T.no + 0.05, 5], [T.catch, 6], [T.sink + 0.12, 7], [T.see - 0.06, 8], [T.see + 0.14, 9], [T.again + 0.1, 3], [T.again + 0.5, 0]];
+const MOOD: [number, number][] = [[0, 0], [0.7, 17], [0.735, 1], [0.8, 17], [0.835, 0], [T.coil - 0.05, 17], [T.coil - 0.015, 1], [T.coil + 0.07, 2], [T.show + 0.05, 12], [T.show + 0.1, 3], [T.sniff + 0.02, 12], [T.sniff + 0.07, 10], [T.sniff + 0.34, 4], [T.no + 0.03, 13], [T.no + 0.07, 5], [T.catch, 6], [T.sink + 0.08, 14], [T.sink + 0.14, 7], [T.see - 0.09, 15], [T.see - 0.04, 8], [T.see + 0.11, 16], [T.see + 0.16, 9], [T.again + 0.1, 3], [T.again + 0.46, 12], [T.again + 0.52, 0]];
 const LOOK: [number, number][] = [[0, 3], [0.95, 2], [1.12, 3], [T.show + 0.16, 1], [T.show + 0.34, 0], [T.no, 3], [T.peek - 0.05, 1], [T.peek + 0.1, 0], [T.again + 0.06, 3]];
 /** Its lids over the leaves, and its blinks. */
 const BLINK = [0.9, T.show + 0.14, T.peek - 0.06, T.again + 0.04];
-const HAND: [number, number][] = [[0, 0], [T.coil + 0.05, 1], [T.show + 0.08, 2], [T.sink + 0.14, 1], [T.again + 0.2, 0]];
+const HAND: [number, number][] = [[0, 0], [T.coil + 0.03, 1], [T.coil + 0.08, 2], [T.show + 0.05, 3], [T.show + 0.1, 4], [T.sink + 0.1, 3], [T.sink + 0.17, 2], [T.again + 0.15, 1], [T.again + 0.22, 0]];
 const beatsOf = (t: number, at: number, n: number, each: number) => { const q = (t - at) / each; return q < 0 || q > n ? 0 : Math.sin(q * 2 * Math.PI) * Math.min(1, q * 2, (n - q) * 2); };
 const breath = (t: number) => { const p = (((((t * 3) / LOOP) % 1) + 1) % 1); return p < 0.38 ? soft(p / 0.38) : p < 0.46 ? 1 : p < 0.94 ? 1 - soft((p - 0.46) / 0.48) : 0; };
 

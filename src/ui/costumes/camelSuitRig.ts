@@ -60,13 +60,25 @@ export const RESTS: Record<string, V3> = {
 /** Where a chain's bone has its joint. */
 export const homeOf = (k: string): V3 => RESTS[CHAINS[k].on];
 
-/** A point's hold on a chain: on the link beside it, running into the next. */
+/** A chain's middle line as a smooth curve, and how far along its links each place on it is. */
+const curves: Record<string, [number, number, number][]> = {};
+function curve(k: string) {
+  if (curves[k]) return curves[k];
+  const Q = CHAINS[k].s.pts, n = Q.length - 1, C: [number, number, number][] = [], at = (i: number, j: 0 | 1) => (i < 0 ? 2 * Q[0][j] - Q[1][j] : i > n ? 2 * Q[n][j] - Q[n - 1][j] : Q[i][j]);
+  for (let i = 0; i < n; i++) for (let m = 0; m < 24; m++) {
+    const t = m / 24, c = (j: 0 | 1) => { const [p, q, r, s] = [at(i - 1, j), at(i, j), at(i + 1, j), at(i + 2, j)]; return q + (t * (r - p + t * (2 * p - 5 * q + 4 * r - s + t * (3 * q - p - 3 * r + s)))) / 2; };
+    C.push([c(0), c(1), i + t]);
+  }
+  C.push([Q[n][0], Q[n][1], n]); return (curves[k] = C);
+}
+/** What a point on a chain is held by: the three links round it, their shares running over into each other like a spline, so
+ *  a bend spread over the links stays one smooth line and never shows where a link ends. */
 function onChain(k: string, p: V3): Weights {
-  const Q = CHAINS[k].s.pts, n = Q.length - 1; let best = 0, far = Infinity;
-  for (let i = 0; i < n; i++) { const a = Q[i], b = Q[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))), q = Math.hypot(a[0] + dx * t - p[0], a[1] + dy * t - p[1]); if (q < far) { far = q; best = i + t; } }
-  const i = Math.min(n - 1, Math.floor(best)), u = best - i;
-  if (u < 0.5 && i > 0) return [[`${k}.${i}`, soft(u + 0.5)], [`${k}.${i - 1}`, 1 - soft(u + 0.5)]];
-  return u > 0.5 && i < n - 1 ? [[`${k}.${i}`, 1 - soft(u - 0.5)], [`${k}.${i + 1}`, soft(u - 0.5)]] : [[`${k}.${i}`, 1]];
+  const C = curve(k), n = CHAINS[k].s.pts.length - 1; let best = 0, far = Infinity;
+  for (let i = 0; i < C.length - 1; i++) { const [ax, ay, a] = C[i], [bx, by, b] = C[i + 1], dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((p[0] - ax) * dx + (p[1] - ay) * dy) / (dx * dx + dy * dy || 1))), q = Math.hypot(ax + dx * t - p[0], ay + dy * t - p[1]); if (q < far) { far = q; best = a + (b - a) * t; } }
+  const j = Math.max(0, Math.min(n - 1, Math.floor(best))), d = best - 0.5 - j, W: Record<number, number> = {};
+  for (const [i, w] of [[j - 1, (0.5 - d) ** 2 / 2], [j, 0.75 - d * d], [j + 1, (0.5 + d) ** 2 / 2]]) { const q = Math.max(0, Math.min(n - 1, i)); W[q] = (W[q] ?? 0) + w; }
+  return Object.entries(W).sort((x, y) => y[1] - x[1]).map(([i, w]) => [`${k}.${i}`, w]);
 }
 /** The trunk's hold: hips into waist into chest. */
 const trunk = (y: number): Weights => { const c = 1 - soft((y - 78) / 46), h = soft((y - 112) / 38); return [['chest', c * (1 - h)], ['waist', (1 - c) * (1 - h)], ['pelvis', h]]; };
@@ -103,13 +115,16 @@ function sleevePic(lit: number): Pic {
 }
 
 /** One face of his: its drawing of the head, what it does, where it looks. */
-export interface Face { head: 0 | 1; xp: Xp; gaze?: [number, number]; lid?: number; /** A mouth of the scene's own: wide open for joy, open in alarm, turned down. */ mouth?: 'cheer' | 'gasp' | 'worry' }
+export interface Face { head: 0 | 1; xp: Xp; gaze?: [number, number]; lid?: number; /** A mouth of the scene's own: wide open for joy, open in alarm, turned down; or on its way to one of these. */ mouth?: 'cheer' | 'gasp' | 'part' | 'oh' | 'worry' }
 /** His mouth of a feeling (figure.ts: `wow` and `excited` for an open one, `think` and `dua` for a line) made another. */
 function mouthed(face: string, m?: Face['mouth']): string {
   if (!m) return face;
   if (m === 'worry') return face.replace(/M-6\.9,[\d.]+ Q5,[\d.]+ 16\.9,[\d.]+/g, 'M-7,43.5 Q3,34 17,40.5');
-  const [d, teeth, tongue] = m === 'cheer' ? ['M-13,32 Q5,31 26,27 Q27,52 8,53 Q-13,51 -13,32 Z', 11, [8, 53, 12, 7]] : ['M-9,46 Q-10,32 5,30.5 Q22,29 21,44 Q19,49 6,49.5 Q-8,50 -9,46 Z', 8.5, [7, 51, 10, 5]];
-  return face.replace(/M-12,34 Q5,32 25,30[^"]*Z/g, d as string).replace(/<rect x="-17" y="26" width="44" height="[\d.]+" rx="3" fill="#fff"\/>(<ellipse [^>]*\/>)?/g, () => { const [x, y, a, b] = tongue as number[]; return `<rect x="-17" y="26" width="46" height="${teeth}" rx="3" fill="#fff"/><ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="#F15A5A"/>`; });
+  const [d, teeth, tongue] = ({
+    cheer: ['M-13,32 Q5,31 26,27 Q27,52 8,53 Q-13,51 -13,32 Z', 11, [8, 53, 12, 7]], gasp: ['M-9,46 Q-10,32 5,30.5 Q22,29 21,44 Q19,49 6,49.5 Q-8,50 -9,46 Z', 8.5, [7, 51, 10, 5]],
+    part: ['M-9,35 Q6,34 21,31.5 Q22,43 8,44 Q-8,44 -9,35 Z', 9.5, [8, 46, 9, 4]], oh: ['M-3,43 Q-4,35 6,34 Q17,33 16,42 Q14,46 6,46 Q-2,46.5 -3,43 Z', 0, [7, 48, 7, 4]],
+  } as const)[m];
+  return face.replace(/M-12,34 Q5,32 25,30[^"]*Z/g, d).replace(/<rect x="-17" y="26" width="44" height="[\d.]+" rx="3" fill="#fff"\/>(<ellipse [^>]*\/>)?/g, () => { const [x, y, a, b] = tongue; return `<rect x="-17" y="26" width="46" height="${teeth}" rx="3" fill="#fff"/><ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="#F15A5A"/>`; });
 }
 export interface Drawing { parts: Part[]; bones: string[]; rests: V3[] }
 
@@ -141,7 +156,7 @@ export async function camelSuitDrawing(f: Fig, faces: Face[]): Promise<Drawing> 
     ...hand('palm', 'hand0'), ...chain('branch', 'branch', 12), ...hand('grip', 'hand0'), far, ...hand('wool0', 'fore0'),
     ...make('legFar', G, { deep: none, hold: (p) => legHold(0, p[0], p[1]), cell: 7 }), ...foot('footFar', 0),
     ...make('body', G, { deep: (x, y) => mix(trunkDeep(x, y), nearLeg(x, y), soft((y - 134) / 26)), hold: (p) => (p[1] < 134 ? trunk(p[1]) : legHold(1, p[0], p[1])), morph: [fill], cell: 6.5 }), ...foot('footNear', 1),
-    ...['rest', 'loose', 'open'].flatMap((k, i) => hand(k, 'hand1', i)), shade, near, ...hand('wool1', 'fore1'),
+    ...['rest', 'ease', 'loose', 'half', 'open'].flatMap((k, i) => hand(k, 'hand1', i)), shade, near, ...hand('wool1', 'fore1'),
     ...make('collar', G, { deep: deepLathe(TORSO, VIEW), hold: (p) => { const up = 1 - soft((p[1] - 52) / 34); return [['neck', up], ...onChain('wool', p).map(([b, w]): [string, number] => [b, w * (1 - up)])]; }, cell: 10 }),
   ];
 
