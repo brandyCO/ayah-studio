@@ -81,10 +81,10 @@ function sleeveArt(w: [number, number, number], t: Tone, lit: number, box: Pic['
 export class Kit {
   /** `still`: all of him is drawn as one picture (a turn), so what would hang or stand by the bones has to be drawn as it flies. */
   constructor(public F: Frame, public f: Fig, private mover: Pick<SuitMover, 'hands'>, public still = false) {}
-  /** A sleeve from shoulder to wrist, always as wide as it is, lit along its upper side: half its width at the shoulder, the elbow and the wrist; `band`: how wide its light and its shade are. */
-  arm(i: 0 | 1, w: [number, number, number], t: Tone, o: { band?: [number, number]; name?: string; when?: Strip['when']; round?: number } = {}): Strip | Art {
+  /** A sleeve from shoulder to wrist, always as wide as it is, lit along its upper side: half its width at the shoulder, the elbow and the wrist; `band`: how wide its light and its shade are; `from`: only from there on (0 the shoulder, 1 the elbow), for a forearm drawn once more over what its shoulder lies under. */
+  arm(i: 0 | 1, w: [number, number, number], t: Tone, o: { band?: [number, number]; name?: string; when?: Strip['when']; round?: number; from?: number } = {}): Strip | Art {
     if (this.still) { const l = this.F.pose.arms[i]; return { name: o.name ?? `arm${i}`, on: `fore${i}`, svg: mass([tube([l.s, l.e, this.F.wrist(i)], w, this.F.view, 9)], t, { dx: -4, dy: -7 }) }; }
-    const g = this.F.k, [a, b, c] = w.map((x) => x * g), box: Pic['box'] = [-a, -24, U + V + a + 4, 48], at = (u: number) => (u < 0 ? a * Math.sqrt(Math.max(0, 1 - (u / a) ** 2)) : u < U ? mix(a, b, u / U) : mix(b, c, (u - U) / V));
+    const g = this.F.k, [a, b, c] = w.map((x) => x * g), x0 = o.from === undefined ? -a : o.from * U, box: Pic['box'] = [x0, -24, U + V + 4 - x0, 48], at = (u: number) => (u < 0 ? a * Math.sqrt(Math.max(0, 1 - (u / a) ** 2)) : u < U ? mix(a, b, u / U) : mix(b, c, (u - U) / V));
     return { kind: 'strip', name: o.name ?? `arm${i}`, pic: sleeveArt(w, t, 1, box), other: sleeveArt(w, t, -1, box), line: `arm${i}`, at: [0, U, U + V], round: o.round ?? 0.42, cols: 56, rows: 6, wide: Float32Array.from({ length: 57 }, (_, k) => at(box[0] + (box[2] * k) / 56)), band: (o.band ?? [2.1, 7.6]).map((x) => x * g) as [number, number], when: o.when };
   }
   /** What is drawn on a sleeve (a stripe, a band of flowers): its picture along the arm, x 0 the shoulder, 60 the elbow, 108 the wrist, y across it. */

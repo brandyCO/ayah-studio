@@ -17,6 +17,8 @@ export interface Acting {
 }
 const HAIR = '#3A2A22', LASH = '#22160F', D = Math.PI / 180;
 
+const blend = (a: string, b: string, t: number) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
+
 type Mouth = NonNullable<Acting['mouth']>;
 /** Mouths that are one line, and open ones: the outline, how far down the teeth come, the tongue (`grit`: teeth on teeth). */
 const LINES: Partial<Record<Mouth, string>> = { worry: 'M-7,43.5 Q3,34 17,40.5', sob: 'M-8,45 Q-3,37.5 4,40.5 Q11,43.5 17,42', smile: 'M-7.5,37 Q5,47.5 18.5,34.5', flat: 'M-4,40.5 Q5,41 14,39.5', side: 'M-7,41.5 Q6,45 17,35.5' };
@@ -39,7 +41,7 @@ function plainMouth(h: string, lip: string, m: Mouth): string {
   let i = h.indexOf('<g data-p="m">'), first = true;
   while (i >= 0) {
     let d = 0, j = i; const re = /<g[\s>]|<\/g>/g; re.lastIndex = i; for (let q = re.exec(h); q; q = re.exec(h)) { d += q[0] === '</g>' ? -1 : 1; if (!d) { j = q.index + 4; break; } }
-    const own = first ? `<g data-p="m"><g transform="translate(-.6 -5)">${LINES[m] ? `<path d="${LINES[m]}" fill="none" stroke="${lip}" stroke-width="6" stroke-linecap="round"/>` : fill(OPEN[m]![0], '#B03A3A') + inside(OPEN[m]![0], inMouth(m))}</g></g>` : '<g></g>';
+    const own = first ? `<g data-p="m"><g transform="translate(-.6 -5)">${LINES[m] ? `<path d="${LINES[m]}" fill="none" stroke="${blend(lip, '#7A2E22', 0.55)}" stroke-width="5" stroke-linecap="round"/>` : fill(OPEN[m]![0], '#B03A3A') + inside(OPEN[m]![0], inMouth(m))}</g></g>` : '<g></g>';
     h = h.slice(0, i) + own + h.slice(j); i = h.indexOf('<g data-p="m">', i + own.length); first = false;
   }
   return h;
@@ -64,6 +66,8 @@ function lidOf(d: -1 | 1, X: (x: number) => number, [inn, out]: [number, number]
  *  its one hard shade, and the hood's shade over the brow (`gloom`; '' for a bare head: his ears and his hair stay). All of that is laid under his eyes: they stay clear. */
 export function suitFace(h: string, f: Fig, deg: number, gloom: string, act: Acting = {}): string {
   const bare = !gloom;
+  // (a clean-shaven face's nose: its own darker skin, only lifted towards the light it now stands in)
+  h = h.replace(/(<rect x="-9" y="[\d.]+" width="18" height="15" rx="7\.5" fill=")(#\w{6})/g, (_, a: string, c: string) => a + blend(c, COSTUME_KIT.skin[f.skin][0], 0.42));
   const [skin, shade] = COSTUME_KIT.skin[f.skin]; h = mouthed(h, shade, act.mouth);
   // (the turned head: its near side, its far side, and the beard over both)
   const all = [...h.slice(0, Math.max(0, h.indexOf('class="fg-eyes'))).matchAll(/<path d="([^"]+)" fill="(#\w{6})"\/>/g)], sides = all.filter((q) => q[2] === skin), face = sides[sides.length - 1], top = all[all.length - 1];
