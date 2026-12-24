@@ -21,11 +21,11 @@ import { mpt } from '../../i18n/mePages';
 import { haptic, toast } from '../../ui/dom';
 import { themeId } from '../../ui/theme';
 
-const RAR: Record<string, string> = { common: '#ff8c9bb0', rare: '#ff3d8bfd', epic: '#ff8b5cf6', legendary: '#ffe6a100', prize: '#ffe6a100' };
-const name = (id: string) => rt(`rs.i.${id}` as RankKey);
+export const RAR: Record<string, string> = { common: '#ff8c9bb0', rare: '#ff3d8bfd', epic: '#ff8b5cf6', legendary: '#ffe6a100', prize: '#ffe6a100' };
+export const name = (id: string) => rt(`rs.i.${id}` as RankKey);
 // tileArt lives in roomShop (with the web's sheet): loaded once, then each tile drawn from its markup.
 let tileArt: ((slot: Slot, id: string | null) => string) | null = null;
-const tilePic = async (slot: Slot, id: string | null, s: number) => {
+export const tilePic = async (slot: Slot, id: string | null, s: number) => {
   tileArt ??= (await import('../../ui/roomShop')).tileArt;
   return drawnLater(`rs2:${slot}:${id ?? '-'}:${s}`, () => { const e = document.createElement('span'); e.style.cssText = `display:block;width:${s}px;height:${s}px`; e.innerHTML = tileArt!(slot, id); (e.firstElementChild as HTMLElement | null)?.setAttribute('style', 'width:100%;height:100%'); return e; }, s, s);
 };
@@ -106,9 +106,16 @@ let sendT = 0;
 const share = () => { clearTimeout(sendT); sendT = window.setTimeout(() => void import('../../together/ranks').then((m) => m.sendRoom()), 3000); };
 
 /** Draws the room's pictures while the phone is idle, so opening the room shows it at once (Marwan 2026-12-07). */
-export function warmRoom(L: Look) { void roomPage(new Taps(), L, () => {}).catch(() => {}); }
+export function warmRoom(L: Look) { void roomPage(new Taps(), L, () => {}, true).catch(() => {}); }
 
-export async function roomPage(tp: Taps, L: Look, repaint: () => void): Promise<Built> {
+// A piece seen in a player's room (their profile, a shop window): your own room opens with it tried on, its place's sheet
+// over it, to get it or put it back.
+let pendingTry: { slot: Slot; id: string } | null = null;
+export function openRoomTrying(slot: Slot, id: string) { pendingTry = { slot, id }; location.hash = '#/me/room'; }
+
+export async function roomPage(tp: Taps, L: Look, repaint: () => void, warm = false): Promise<Built> {
+  const tryNow = !warm ? pendingTry : null;
+  if (tryNow) { pendingTry = null; setRoomTry(tryNow.slot, tryNow.id); }
   const { roomPicture, shareChar } = await import('../../ui/room');
   const probe = roomPicture(100);
   if (!probe) {
@@ -189,6 +196,8 @@ export async function roomPage(tp: Taps, L: Look, repaint: () => void): Promise<
       cream(rt('room.edit'), tp.on(() => dressUp(repaint))),
       cream(rt('room.share'), tp.on(() => void shareChar(p.code))),
       cream(rt('st.stickers'), tp.on(() => { haptic(6); void import('../../ui/stickers').then((m) => m.openStickers(p.code)); }))));
+  // the place's sheet a moment after the room shows (a piece brought from a player's room, tried on above)
+  if (tryNow) setTimeout(() => openPlace(tryNow.slot, repaint), 350);
   return { top, body: colN({ bg: WALL }, room), dock, bg: WALL };
 }
 

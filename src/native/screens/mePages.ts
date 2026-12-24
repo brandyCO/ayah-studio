@@ -539,9 +539,9 @@ async function wardrobePage(tp: Taps, L: Look): Promise<Built> {
  *  a bar to it. Every tile opens the builder with that piece on (a locked one is tried on, never worn). */
 let wdAllPets = false;
 async function collection(tp: Taps, L: Look, waiting: string[], openChest: string | null): Promise<N[]> {
-  const [{ WARDROBE, options, parse, DEFAULT, figureSvg, bustMarkup, wearing }, { ANIMALS, ANIMAL_ORDER }, { ownsPiece, streakNeed, badgeFor },
-    { howText }, { rt }, { sht }, { pieceView }] = await Promise.all([import('../../ui/figure'), import('../../ui/animals'),
-    import('../../data/wardrobe'), import('../../ui/howText'), import('../../i18n/ranks'), import('../../i18n/shop'), import('../../ui/pieceView')]);
+  const [{ WARDROBE, options, parse, DEFAULT }, { ANIMAL_ORDER }, { ownsPiece, streakNeed, badgeFor },
+    { howText }, { rt }, { sht }] = await Promise.all([import('../../ui/figure'), import('../../ui/animals'),
+    import('../../data/wardrobe'), import('../../ui/howText'), import('../../i18n/ranks'), import('../../i18n/shop')]);
   const code = myFigureCode();
   const me = parse(code) ?? { ...DEFAULT };
   const RC: Record<string, string> = { cute: '#ffff7eb6', rare: '#ff3d8bfd', epic: '#ff8b5cf6', legendary: '#ffe6a100', mythic: '#ffe0458f' };
@@ -561,45 +561,10 @@ async function collection(tp: Taps, L: Look, waiting: string[], openChest: strin
     return st ? [Math.min(st.have, st.def.need), st.def.need] : null;
   };
   const W = Math.min(innerWidth, 720) - 32, cw = Math.floor((W - 16) / 3), A = Math.min(cw - 16, 96);
-  // The picture: an animal alone and large, a background as the disc behind the bust, anything worn on the user's own
-  // character (cropped to the hands or the head where it is small). Still to win: the same picture as a flat grey shape.
-  const art = (id: string, locked: boolean): HTMLElement => {
-    const [slot, v] = id.split(':');
-    const box = document.createElement('span');
-    // Grey like a locked award: every detail still there, so what it is reads even at 48 px (a flat shape of a held
-    // thing or glasses did not).
-    const shade = locked ? `filter:grayscale(1)${L.dark ? ' brightness(.8)' : ' contrast(.8)'};opacity:${L.dark ? 0.55 : 0.62};` : '';
-    box.style.cssText = `display:block;width:${A}px;height:${A}px;${shade}`;
-    if (slot === 'pet') {
-      const ns = 'http://www.w3.org/2000/svg';
-      const svg = document.createElementNS(ns, 'svg');
-      svg.setAttribute('width', String(A)); svg.setAttribute('height', String(A));
-      svg.innerHTML = `<g>${ANIMALS[Number(v)]?.art() ?? ''}</g>`;
-      // Measured in the page once, so every animal fills its tile whatever its own units.
-      const host = document.createElement('div');
-      host.style.cssText = 'position:fixed;left:-9999px;top:0;visibility:hidden';
-      host.append(svg); document.body.append(host);
-      let bb = { x: -50, y: -100, width: 100, height: 100 };
-      try { const r = (svg.firstElementChild as SVGGElement).getBBox(); if (r.width && r.height) bb = r; } catch { /* keep the guess */ }
-      host.remove();
-      const s = Math.max(bb.width, bb.height) * 1.12, cx = bb.x + bb.width / 2, foot = bb.y + bb.height;
-      svg.setAttribute('viewBox', `${cx - s / 2} ${foot - s * 0.95} ${s} ${s}`);
-      svg.insertAdjacentHTML('afterbegin', `<ellipse cx="${cx}" cy="${foot}" rx="${bb.width * 0.42}" ry="${s * 0.035}" fill="#000" opacity=".14"/>`);
-      svg.style.cssText = 'display:block;width:100%;height:100%';
-      box.append(svg);
-      return box;
-    }
-    const f = wearing(me, id);
-    if (slot === 'bg') { box.innerHTML = `<svg viewBox="2 2 36 36" width="${A}" height="${A}" style="display:block">${bustMarkup(f, 18)}</svg>`; return box; }
-    // A held thing shows in the whole character's hands (the hand crops sat off centre on the new character).
-    const crop = slot === 'hold' ? undefined : pieceView(f, slot, false);
-    const svg = figureSvg(f, { still: true });
-    box.innerHTML = crop ? svg.replace('viewBox="0 0 200 262"', `viewBox="${crop}"`) : svg;
-    const el = box.firstElementChild as SVGElement | null;
-    el?.setAttribute('style', 'display:block;width:100%;height:100%');
-    el?.setAttribute('preserveAspectRatio', 'xMidYMax meet');
-    return box;
-  };
+  // The picture (pieceArt.ts): an animal alone and large, a background as the disc behind the bust, anything worn on
+  // the user's own character. Still to win: the same picture in grey.
+  const drawPiece = await (await import('./pieceArt')).pieceArts();
+  const art = (id: string, locked: boolean): HTMLElement => drawPiece(me, id, A, { locked, dark: L.dark });
   const lockK = await iconArt('lock', 13, '#ffffffff');
   const name = (id: string) => { const [sl, v] = id.split(':'); return rt(`fb.${sl}.${v}` as never); };
   const dress = (id: string) => tp.on(() => {
