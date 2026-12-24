@@ -14,23 +14,25 @@ export const DRESS_REST: [Limb, Limb] = [
 const n = (x: number) => Math.round(x * 100) / 100;
 const pt = (p: P2) => `${n(p[0])},${n(p[1])}`;
 const TOP = new Lathe([[52, 28, 25], [64, 41, 35], [78, 49, 41], [92, 49, 41], [106, 44, 38], [118, 45, 39], [130, 50, 43]]);
-const SKIRT0 = new Lathe([[108, 44, 38], [120, 50, 43], [138, 61, 53], [160, 70, 61], [184, 77, 68], [205, 82, 73]]);
+const SKIRT0 = new Lathe([[108, 44, 38], [120, 50, 43], [138, 61, 53], [160, 70, 61], [184, 77, 68], [205, 82, 73], [214, 83.5, 74.5]]);
 /** The skirt full of air: every height on it is the resting skirt's, its hem lifted and thrown wide by `puff`, trailing to
- *  one side by `sway`. */
+ *  one side by `sway`: there the hem rides up and its edge turns in under itself, as heavy cloth does, never to a point. */
 class Skirt extends Lathe {
-  private m: (y: number) => number;
+  private m: (y: number, t: number) => number;
   constructor(puff: number, sway: number) {
-    const k = (y: number) => Math.max(0, (y - 116) / 92), m = (y: number) => y - puff * 17 * k(y) ** 1.4;
-    super(SKIRT0.rows.filter((_, i) => i % 5 === 0 || i === SKIRT0.rows.length - 1).map((r) => [m(r.y), r.a * (1 + puff * 0.34 * k(r.y)), r.b * (1 + puff * 0.34 * k(r.y)), sway * k(r.y) ** 1.3, 0] as [number, number, number, number, number]), 3);
-    this.m = m;
+    const k = (y: number) => Math.max(0, (y - 116) / 92), base = (y: number) => y - puff * 17 * k(y) ** 1.4, far = Math.abs(sway);
+    const lift = (y: number) => far * 0.4 * k(y) ** 2, end = base(212) - lift(212), R = 17 * Math.min(1, far / 12), Y = Array.from({ length: 28 }, (_, i) => 108 + (i * 106) / 27);
+    const turn = (y: number) => { const u = Math.max(0, Math.min(0.98, (base(y) - end + R) / (R || 1))); return R * (1 - Math.sqrt(1 - u * u)); };
+    super(Y.map((y) => { const r = SKIRT0.at(y), w = 1 + puff * 0.34 * k(y), q = turn(y) / 2; return [base(y), r.a * w - q, r.b * w, sway * k(y) ** 1.3 - Math.sign(sway) * q, 0] as [number, number, number, number, number]; }), 2);
+    this.m = (y, t) => base(y) - lift(y) * Math.max(0, Math.sign(sway) * Math.sin((t * Math.PI) / 180)) ** 2;
   }
-  private f = (y: undefined | number | ((t: number) => number)) => (y === undefined ? undefined : (t: number) => this.m(typeof y === 'function' ? y(t) : y));
+  private f = (y: undefined | number | ((t: number) => number)) => (y === undefined ? undefined : (t: number) => this.m(typeof y === 'function' ? y(t) : y, t));
   outline(v: View, a?: number | ((t: number) => number), b?: number | ((t: number) => number)) { return super.outline(v, this.f(a), this.f(b)); }
-  ring(g: (t: number) => number, v: View) { return super.ring((t) => this.m(g(t)), v); }
-  line(p: P2[], v: View) { return super.line(p.map(([t, y]) => [t, this.m(y)] as P2), v); }
-  face(t: number, y: number, v: View) { return super.face(t, this.m(y), v); }
-  decal(t: number, y: number, p: P2[], v: View) { return super.decal(t, this.m(y), p, v); }
-  fold(p: P2[], v: View, w: number, b = false) { return super.fold(p.map(([t, y]) => [t, this.m(y)] as P2), v, w, b); }
+  ring(g: (t: number) => number, v: View) { return super.ring((t) => this.m(g(t), t), v); }
+  line(p: P2[], v: View) { return super.line(p.map(([t, y]) => [t, this.m(y, t)] as P2), v); }
+  face(t: number, y: number, v: View) { return super.face(t, this.m(y, t), v); }
+  decal(t: number, y: number, p: P2[], v: View) { return super.decal(t, this.m(y, t), p, v); }
+  fold(p: P2[], v: View, w: number, b = false) { return super.fold(p.map(([t, y]) => [t, this.m(y, t)] as P2), v, w, b); }
 }
 const BELT = new Lathe([[101, 46.5, 40.5], [109, 47, 41], [118, 49.5, 43.5], [126, 52, 45.5]]);
 const VEST = new Lathe([[53, 31, 28], [64, 44.5, 38.5], [78, 52, 44.5], [91, 50.5, 43], [108, 46, 40]]);
@@ -125,8 +127,9 @@ function armOf(v: View, f: Fig, d: number, l: Limb, s: Sleeve, b: Bell, L: Cloth
 }
 /** Under the lifted hem: her loose white trousers down to the shoes. */
 function legs(f: Fig, v: View, foot: [P3, P3], puff: number): string {
-  if (puff < 0.02 && foot.every((q) => q.every((x) => !x))) return '';
-  return [-1, 1].map((d, i) => { const [X, Y, Z] = foot[i]; return new Lathe([[150, 28, 26, d * 24, 0], [184, 25, 24, d * 27 + X * 0.7, 6 + Z * 0.7], [203 + Y, 17, 17, d * 28 + X, 22 + Z]]).outline(v); }).map((d) => mass([d], SCARF, { dx: -4, dy: -3 })).join('');
+  // (a hem lifted only a little shows the shoes alone)
+  if (puff < 0.5 && foot.every((q) => Math.hypot(...q) < 12)) return '';
+  return [-1, 1].map((d, i) => { const [X, Y, Z] = foot[i]; return new Lathe([[150, 28, 26, d * 24, 0], [184, 25, 24, d * 27 + X * 0.7, 6 + Z * 0.7], [197 + Y, 16, 17, d * 28 + X, 24 + Z], [202 + Y, 12.5, 14, d * 28 + X, 27 + Z], [204.5 + Y, 7, 8, d * 28 + X, 29 + Z]]).outline(v); }).map((d) => mass([d], SCARF, { dx: -4, dy: -3 })).join('');
 }
 function neck(f: Fig, v: View): string { return fill(new Lathe([[40, 19, 19], [70, 21, 20]]).outline(v), f.skin > 3 ? '#8E5530' : '#D97F5E'); }
 

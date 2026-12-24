@@ -35,8 +35,15 @@ export function headOf(f: Fig, deg: number, xp?: Xp, hd: HeadPose = {}): string 
   const s = figureSvg(f, { still: true, plain: true, xp, gaze: hd.gaze, look: hd.look, ...(front ? {} : { turn: deg }) });
   const a = s.indexOf('<g class="fg-head">'), b = groupEnd(s, a);
   // (the turned head's own soft side shade is left out: a costume lays its one hard step over the head, headShade)
-  return s.slice(a, b).replace(/^<g class="fg-head"><g transform="[^"]*">/, '<g><g>').replace(/<path [^>]*fill="#2A1650"[^>]*\/>/g, '');
+  const h = s.slice(a, b).replace(/^<g class="fg-head"><g transform="[^"]*">/, '<g><g>').replace(/<path [^>]*fill="#2A1650"[^>]*\/>/g, '');
+  return front || Math.cos((deg * Math.PI) / 180) < 0.3 ? h : noseLine(h, f.skin);
 }
+/** The shaded side of the nose, as the face has it from the front: the turned head is drawn without its shades, and a
+ *  bearded man's nose, the colour of his skin, was lost over the moustache. */
+const noseLine = (h: string, skin: number) => h.replace(/<rect x="-(?:10|9)" y="([\d.-]+)" width="(20|18)" height="1[75]" rx="[87].5" fill="#(\w{6})"\/>/g, (all, y, w, c) => {
+  const beard = w === '20', t = +y, own = beard ? COSTUME_KIT.skin[skin][1] : `#${c.match(/../g).map((x: string) => Math.round(parseInt(x, 16) * 0.75).toString(16).padStart(2, '0')).join('')}`;
+  return `${all}<path d="${beard ? `M4,${t + 15} Q10,${t + 12} 9,${t + 5}` : `M3,${t + 13.5} Q9,${t + 11} 8,${t + 5}`}" fill="none" stroke="${own}" stroke-width="3.4" stroke-linecap="round"/>`;
+});
 /** The head's outline is the same from every side. */
 export const HEAD_D = 'M-50,-16 A50,50 0 0 1 50,-16 L50,12 Q50,54 8,54 L-8,54 Q-50,54 -50,12 Z';
 /** A child wears the same costume on a smaller body: what is under the head drawn smaller round the neck (`back` undoes
@@ -52,19 +59,20 @@ export type { Fig, Xp, PoseName };
 // that lies on what it touches, one light)
 const ln = (a: P2, b: P2) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 const mixP = (a: P3, b: P3, t: number) => a.map((x, i) => x + (b[i] - x) * t) as P3;
-/** A hand lying open on something: the back of it to us, four fingers together, bent a little at the knuckles. `side`:
- *  which way round it is (the forefinger's side; -1 up when it points right); `curl` bends the fingers round an edge. */
+/** A hand lying open on something, as big and simple as the body it belongs to: the back of it to us, three thick fingers
+ *  side by side with a short gap between them, a round thumb. `side`: which way round it is (the forefinger's side; -1 up
+ *  when it points right); `curl` bends the fingers round an edge; `spread` opens them. */
 export function openHand(at: P2, ang: number, skin: number, side: -1 | 1, o: { thumb?: boolean; k?: number; curl?: number; spread?: number } = {}): { d: string[]; svg: string } {
   const k = o.k ?? 1, curl = o.curl ?? 0.25, fan = o.spread ?? 0, [c, d] = COSTUME_KIT.skin[skin], cs = Math.cos(ang), sn = Math.sin(ang);
   const T = (x: number, y: number): P2 => [at[0] + (x * cs - y * side * sn) * k, at[1] + (x * sn + y * side * cs) * k];
-  // (little finger, ring, middle, forefinger: the knuckles on a soft arc, each finger its own tip)
-  const F: [number, number, number][] = [[-10.4, 2, 10.5], [-3.6, 4, 15.5], [3.3, 4.6, 17], [10.1, 3, 13.5]];
-  const along = (y: number, x0: number, t: number): P2 => { const g = (y / 6.8) * fan * 0.13, u = t * (1 - curl * 0.18 * (t / 14)), w = -y * 0.006 * t - curl * 0.055 * t * t; return T(x0 + u * Math.cos(g) - w * Math.sin(g), y + u * Math.sin(g) + w * Math.cos(g)); };
-  const finger = ([y, x0, l]: [number, number, number]) => { const P: P2[] = []; for (let i = 0; i <= 10; i++) P.push(along(y, x0, (l * i) / 10)); return rope(P, P.map((_, i) => (3.85 - 0.5 * (i / 10)) * k)); };
-  const back = curve([T(-15, -8.5), T(-8, -12.4), T(0, -14.2), T(6, -12), T(8, 0), T(6, 13), T(-1, 14), T(-9, 12), T(-15, 8.5)], true), th = o.thumb ? [rope(soften([T(-10, 6), T(-4, 13), T(2 - fan * 2, 18.5 + fan * 2.5), T(9 - fan * 4, 20.5 + fan * 6)], 5), Array.from({ length: 16 }, (_, i) => (6.4 - i * 0.11) * k))] : [];
-  const gaps = [0, 1, 2].map((i) => { const y = (F[i][0] + F[i + 1][0]) / 2, l = Math.min(F[i][1] + F[i][2], F[i + 1][1] + F[i + 1][2]); return fill(leaf(Array.from({ length: 8 }, (_, j) => along(y, l + 3.5, (-(l - 1) * j) / 7 - 0)), 2.6 * k), d); }).join('');
+  // (little finger, middle, forefinger: where each starts, how long it is)
+  const F: [number, number, number][] = [[-8.8, 0, 12.5], [0, 1.5, 16.5], [8.8, 0.5, 14.5]];
+  const along = (y: number, x0: number, t: number): P2 => { const g = (y / 8.8) * fan * 0.3, u = t * (1 - curl * 0.18 * (t / 14)), w = -y * 0.004 * t - curl * 0.055 * t * t; return T(x0 + u * Math.cos(g) - w * Math.sin(g), y + u * Math.sin(g) + w * Math.cos(g)); };
+  const finger = ([y, x0, l]: [number, number, number]) => { const P: P2[] = []; for (let i = 0; i <= 10; i++) P.push(along(y, x0, (l * i) / 10)); return rope(P, P.map((_, i) => (5.5 - 0.3 * (i / 10)) * k)); };
+  const back = curve([T(-15, -8.5), T(-8, -12.6), T(0, -14.2), T(5, -12), T(6, 0), T(5, 12), T(-1, 14), T(-9, 12), T(-15, 8.5)], true), th = o.thumb ? [rope(soften([T(-10, 6), T(-4, 13), T(2 - fan * 2, 18 + fan * 2.5), T(8 - fan * 4, 19.5 + fan * 5)], 5), Array.from({ length: 16 }, (_, i) => (6.8 - i * 0.07) * k))] : [];
+  const gaps = [0, 1].map((i) => { const y = (F[i][0] + F[i + 1][0]) / 2, l = Math.min(F[i][1] + F[i][2], F[i + 1][1] + F[i + 1][2]); return fill(leaf(Array.from({ length: 8 }, (_, j) => along(y, l + 3.5, (-11 * j) / 7)), 2.7 * k), d); }).join('');
   const all = [...th, back, ...F.map(finger)];
-  return { d: all, svg: mass(all, { c, sh: d, op: 0.8 }, { dx: -2, dy: -2.8, inner: gaps }) };
+  return { d: all, svg: mass(all, { c, sh: d, op: 0.8 }, { dx: -1.6, dy: -2.6, inner: gaps }) };
 }
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
@@ -122,22 +130,22 @@ export function handOf(v: View, f: Fig, d: number, l: Limb, s: Sleeve, on?: Lath
   if (hip && on) { const r = on.at(l.h[1]), g = Math.atan2(l.h[0] / r.a, l.h[2] / r.b) / (Math.PI / 180), x = v.at(on.pt(g * 0.3, l.h[1] + 7))[0] - v.at(l.h)[0]; ang = Math.atan2(7, x); }
   const wave = l.hand === 'wave', lie = !l.hand || hip || wave || l.hand === 'heart' || l.hand === 'rest', at: P2 = lie ? [W[0] + ux * 6 + Math.cos(ang) * 13, W[1] + uy * 6 + Math.sin(ang) * 13] : v.at(l.h);
   if (!lie) return { svg: `<g transform="translate(${r2(at[0])} ${r2(at[1])}) scale(.9) translate(${r2(-at[0])} ${r2(-at[1])})">${COSTUME_KIT.hand(at[0], at[1], ang, f.skin, side, l.hand as 'fist')}</g>`, d: [], at, ang };
-  const h = openHand(at, ang, f.skin, hip || l.hand === 'heart' ? (Math.cos(ang) > 0 ? -1 : 1) : ((Math.sin(ang) * side > 0 ? 1 : -1) as 1 | -1), { thumb: !hip, k: wave ? 1.04 : 0.98, curl: wave ? 0 : hip ? 0.38 : 0.3, spread: wave ? 1 : 0 });
+  const h = openHand(at, ang, f.skin, hip || l.hand === 'heart' ? (Math.cos(ang) > 0 ? -1 : 1) : ((Math.sin(ang) * side > 0 ? 1 : -1) as 1 | -1), { thumb: !hip, k: wave ? 1.1 : 1.06, curl: wave ? 0 : hip ? 0.38 : 0.3, spread: wave ? 1 : 0 });
   return { ...h, at, ang };
 }
-/** A hand closed round something thin: the back of the hand, then (in front of the thing) four fingers side by side over it
- *  and the thumb. `ax`: the way the thing runs, its far end; the fingers come over it from the hand's side. */
+/** A hand closed round something thin: the back of the hand, then (in front of the thing) three thick fingers side by side
+ *  over it and the thumb. `ax`: the way the thing runs, its far end; the fingers come over it from the hand's side. */
 export function holdHand(at: P2, ang: number, ax: number, skin: number): { back: string; front: string; d: string[] } {
   // (the fingers cross it at a right angle, on whichever side goes with the arm; the thumb closes over them at the top)
   const [c, d] = COSTUME_KIT.skin[skin], t: Tone = { c, sh: d, op: 0.8 }, ux = Math.cos(ax), uy = Math.sin(ax), q = -uy * Math.cos(ang) + ux * Math.sin(ang) < 0 ? -1 : 1, px = -uy * q, py = ux * q;
   const T = (a: number, b: number): P2 => [at[0] + ux * a + px * b, at[1] + uy * a + py * b];
   const back = curve([T(-15, -9), T(-6, -13.5), T(6, -13.5), T(15, -10), T(17, 0), T(13, 8), T(0, 10), T(-13, 8), T(-17, 0)], true);
-  const F = [-12, -4, 4, 12].map((a, i) => rope([T(a * 0.92, -9), T(a, 0), T(a * 1.02, [8, 10.6, 11, 9][i])], [4.8, 4.8, 4.4]));
-  const thumb = rope(soften([T(15, -12), T(20.5, -5), T(17.5, 2), T(9, 5)], 5), Array.from({ length: 16 }, (_, i) => 5.2 - i * 0.06));
-  const gaps = [-8, 0, 8].map((a) => fill(leaf(Array.from({ length: 7 }, (_, j) => T(a, 7.5 - j * 2.7)), 2.8, true), d)).join('');
+  const F = [-10.6, 0, 10.6].map((a, i) => rope([T(a * 0.92, -8), T(a, 0), T(a * 1.02, [7.6, 9.6, 8][i])], [6.4, 6.4, 6]));
+  const thumb = rope(soften([T(15, -12), T(20, -5), T(16.5, 1.5), T(9, 3.5)], 5), Array.from({ length: 16 }, (_, i) => 5.9 - i * 0.05));
+  const gaps = [-5.4, 5.4].map((a) => fill(leaf(Array.from({ length: 7 }, (_, j) => T(a, 13 - j * 1.9)), 2.7), d)).join('');
   // (the thumb: only the line where it lies on the forefinger, thin at both ends)
-  const under = fill(leaf(soften([T(14, 7.4), T(9, 10.6), T(3, 9.4), T(1.4, 5)], 6), 2.8, true), d);
-  return { back: mass([back], t, { dx: -2, dy: -2.6 }), front: mass(F, t, { dx: -2, dy: -2.6, inner: gaps }) + fill(thumb, c) + under, d: [back, ...F, thumb] };
+  const under = fill(leaf(soften([T(17.5, 6), T(11, 9.6), T(3.4, 7.4)], 8), 2.8, true), d);
+  return { back: mass([back], t, { dx: -2, dy: -2.6 }), front: mass(F, t, { dx: -1.6, dy: -2.6, inner: gaps }) + fill(thumb, c) + under, d: [back, ...F, thumb] };
 }
 export interface Cuff { tone: Tone; /** Half its width at the sleeve and at its own edge, how far it stands out. */ w: [number, number]; long: number; trim: string; lining: string; /** The sleeve's own last band under it. */ band?: { tone: Tone; w: number; long: number } }
 /** What ends a sleeve: its own band, a cuff standing out of it and the hand out of the cuff. A round opening seen at its
