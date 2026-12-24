@@ -152,6 +152,8 @@ export function watchRanks() {
   addEventListener('outbox-done', (e) => {
     const p = (e as CustomEvent<{ fn: string; hold?: number; result?: unknown }>).detail;
     if (p.fn === 'rank_gift_send' && typeof p.result === 'string') shopAdd(`gf:${p.result}`, p.hold ?? 0);
+    const k = (p as { key?: string }).key;
+    if (p.fn === 'rank_friend_answer' && k?.startsWith('ask:')) madeFriend(k.slice(4));
   });
   addEventListener('outbox-refused', (e) => { const m = (e as CustomEvent<{ message?: string }>).detail?.message; if (m) void import('../ui/dom').then((d) => d.toast(m)); });
   const soon = () => reportSoon();
@@ -893,7 +895,18 @@ export async function preloadProfiles(pids: (string | null | undefined)[]) {
   };
   await Promise.all([next(), next()]);
 }
-export const myFriends = (fresh = false) => cached('friends', () => rpc<Friends>('rank_my_friends', { d: rankDay() }), fresh);
+export const myFriends = (fresh = false) => cached('friends', async () => {
+  const before = friendCount();
+  const v = await rpc<Friends>('rank_my_friends', { d: rankDay() });
+  // The asker's side: they never answer or join, so their first friend shows here, the first list holding one after a
+  // kept list holding none (never on a first look with nothing kept, which would greet old friendships as new).
+  const f = v.friends[0];
+  if (before === 0 && f?.pid && !pendingMade.has(f.pid) && !announced.has(f.pid)) {
+    pendingMade.set(f.pid, { pid: f.pid, name: f.name, figure: f.figure ?? null, first: true });
+    madeFriend(f.pid);
+  }
+  return v;
+}, fresh);
 /** Friends on the Learn path (path idea 9, migration 20261213200000_rank_course_places.sql): how far this player reached
  *  in each course (a unit's place on it), sent when it changes; and the friends who reached a place in a course (never a
  *  private or blocked one), kept like the other answers so the path shows them at once. */
@@ -922,7 +935,27 @@ export async function askFriend(pid: string): Promise<'sent' | 'friend'> {
   dropCache();
   return r;
 }
-export async function answerFriend(pid: string, ok: boolean) { if (await rpcOrLater(`ask:${pid}`, 'rank_friend_answer', { who: pid, ok })) dropCache(); }
+export async function answerFriend(pid: string, ok: boolean) {
+  const before = friendCount(), who = ok ? (keptAll().friends as Friends | undefined)?.asks?.find((a) => a.pid === pid) : undefined;
+  const sent = await rpcOrLater(`ask:${pid}`, 'rank_friend_answer', { who: pid, ok });
+  if (sent) dropCache();
+  // Said yes: a friend now (once the server has it; kept offline, when the outbox sends it, see initRanks).
+  if (ok) { pendingMade.set(pid, { pid, name: who?.name ?? null, figure: who?.figure ?? null, first: before === 0 }); if (sent) madeFriend(pid); }
+}
+/** 'friend-made' { pid, name, figure, first }: a friendship just began on this phone's side (answered yes, joined by an
+ *  invite link, or an ask this player sent was accepted, seen in the friends list). `first` = no friend before it (the
+ *  first-friend reward, ui/firstFriend.ts). */
+export interface FriendMade { pid: string; name: string | null; figure: string | null; first: boolean }
+const pendingMade = new Map<string, FriendMade>(), announced = new Set<string>();
+const friendCount = (): number => { const f = keptAll().friends as Friends | undefined; return f ? f.friends.length : -1; };
+function madeFriend(pid: string) {
+  const m = pendingMade.get(pid);
+  if (!m) return;
+  pendingMade.delete(pid);
+  if (announced.has(pid)) return;
+  announced.add(pid);
+  dispatchEvent(new CustomEvent<FriendMade>('friend-made', { detail: m }));
+}
 export async function removeFriend(pid: string) { await rpcOrLater(`friend-rm:${pid}`, 'rank_friend_remove', { who: pid }); dropCache(); }
 // --- report and block (App Store guideline 1.2, owner 2026-11-18): a blocked player shows to you only as "Blocked player",
 // their friendship ends and nothing passes between you; reports go to a table only the owner reads ---
@@ -979,7 +1012,13 @@ export async function claimInvite(pid: string | null): Promise<number> {
   claimGoal(`iv:${r.id}`, r.light);
   return r.light;
 }
-export async function joinFriend(code: string) { const r = await rpc<Row>('rank_friend_join', { code: code.toLowerCase() }); dropCache(); return r; }
+export async function joinFriend(code: string) {
+  const before = friendCount();
+  const r = await rpc<Row>('rank_friend_join', { code: code.toLowerCase() });
+  dropCache();
+  if (r?.pid) { pendingMade.set(r.pid, { pid: r.pid, name: r.name, figure: r.figure ?? null, first: before === 0 }); madeFriend(r.pid); }
+  return r;
+}
 /** What your profile shows (kept on this device too) and your flame streak, sent when either changed. */
 const SHOWN = 'rankShow';
 export const myShow = (): number => { try { const v = Number(localStorage.getItem(SHOWN)); return Number.isInteger(v) && v >= 0 && v <= 63 && localStorage.getItem(SHOWN) !== null ? v : 39; } catch { return 39; } };

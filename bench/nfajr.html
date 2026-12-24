@@ -9,7 +9,21 @@ await document.fonts.load('900 16px Nunito');
 const i = await import('/src/i18n/index.ts'); await i.initI18n?.(); await import('/src/i18n/late.ts');
 const t = i.t, s = new URLSearchParams(location.search).get('s') ?? 'locked';
 const { openFajrChestNative, openNotesAskNative, openWidgetOfferNative, openBadgeNative } = await import('/src/native/screens/dialogs.ts');
-if (s === 'badge') openBadgeNative({ tier: 'gold', icon: 'flame', name: 'Steady flame · Gold', goal: 'Keep your flame lit 100 days in a row', when: 'Earned on 24 Dec 2026', share: 'Share', close: t('common.close'), onShare() {} });
+if (s === 'friend') {
+  const f = await import('/src/ui/figure.ts'); const fr = await import('/src/i18n/friends.ts');
+  const them = f.encode({ ...f.DEFAULT, body: 1, head: 4, headC: 3, outC: 5 });
+  (await import('/src/native/screens/firstFriend.ts')).openFirstFriendNative({ me: f.encode(f.DEFAULT), them, initial: 'A', title: fr.ft('fr.firstTitle', { name: 'Aisha' }), body: fr.ft('fr.firstBody'), light: 25, claim: t('cel.claim'), onClaim() {} });
+  // The phone's stage draws both characters in their boxes; the stand-in shows the still figures there instead.
+  await new Promise((r) => setTimeout(r, 900));
+  for (const [id, code] of [['ff-me', f.encode(f.DEFAULT)], ['ff-them', them]]) {
+    const box = (globalThis.__nuiLog ?? []).map((e) => e.laid?.[id]).filter(Boolean).pop();
+    if (!box) continue;
+    const im = document.createElement('div'); im.innerHTML = f.figureSvg(f.parse(code), { still: true, cheer: true });
+    const g = im.firstElementChild; g.setAttribute('width', box[2]); g.setAttribute('height', box[3]);
+    im.style.cssText = `position:fixed;left:${box[0]}px;top:${box[1]}px;width:${box[2]}px;height:${box[3]}px;z-index:60;pointer-events:none`;
+    document.body.append(im);
+  }
+} else if (s === 'badge') openBadgeNative({ tier: 'gold', icon: 'flame', name: 'Steady flame · Gold', goal: 'Keep your flame lit 100 days in a row', when: 'Earned on 24 Dec 2026', share: 'Share', close: t('common.close'), onShare() {} });
 else if (s === 'widget') openWidgetOfferNative({ title: t('nudge.wgTitle'), body: t('nudge.wgBody'), yes: t('nudge.wgAdd'), no: t('nudge.notNow'), onYes() {} });
 else if (s === 'ask') openNotesAskNative({ title: t('nudge.streakTitle', { n: 3 }), body: t('nudge.streakBody'), yes: t('nudge.remindMe'), no: t('nudge.notNow'), bell: true, onYes() {}, onNo() {} });
 else openFajrChestNative(s === 'locked'
