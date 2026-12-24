@@ -27,7 +27,7 @@ const TIER_RING = ['#ffc47a4c', '#ffa9b0f2', '#ff5fcfc0', '#ffe891aa', '#fff2c14
 const num = (n: number) => n.toLocaleString(locale());
 const tcOf = (tier: number) => TIER_RING[tier] ?? TIER_RING[0];
 // His measurements (dp): side margin, room between sections, the band and the figure on it.
-const SIDE = 16, SEC = 28, BAND = 200, ROOM_H = 248, FIG_W = 156, FIG_H = 194;
+const SIDE = 16, SEC = 28, BAND = 200, ROOM_H = 260, FIG_W = 156, FIG_H = 194, BIG_W = 196, BIG_H = 244;
 
 const lastPic = new Map<string, string>();
 /** A picture whose key changed (the league's colour came in with the server's answer) keeps showing the one before
@@ -145,13 +145,14 @@ async function profileKids(tp: Taps, L: Look, p: Profile, o: { mine: boolean; gu
   let heroKids: (N | null)[];
   if (code && room) {
     const [doorK, shirtK] = await Promise.all([iconArt(dir() === 'rtl' ? 'left' : 'right', 16, '#ffffffff'), o.mine ? iconArt('shirt', 20, '#ffffffff') : Promise.resolve('')]);
-    const chip = (k: string, text: string, ic: string, tap: string, end: boolean) => row({ k, abs: [ROOM_H - 46, end ? SIDE : null, null, end ? null : SIDE], h: 34, r: 17,
+    const chip = (k: string, text: string, ic: string, tap: string, end: boolean) => row({ k, abs: [12, end ? 12 : null, null, end ? null : 12], h: 32, r: 16,
       p: [0, end ? 14 : 10, 0, end ? 10 : 14], gap: 6, al: 'c', fit: true, bg: '#73000000', tap, label: text },
       end ? img(ic, 20) : null, tx(text, 13, '#ffffffff', { wt: 800, ln: 1 }), end ? null : img(ic, 16));
     heroKids = [
       img(room, o.W, ROOM_H, { abs: [0, null, null, 0], rtl: false }),
-      colN({ abs: [ROOM_H - 26, null, null, (o.W - 120) / 2], w: 120, h: 24, r: -1, bg: '#2e000000' }),
-      { ...tp.actor(`pf-${slot}`, code, FIG_W, FIG_H), abs: [ROOM_H - FIG_H - 12, null, null, (o.W - FIG_W) / 2] },
+      colN({ abs: [ROOM_H - 30, null, null, (o.W - 150) / 2], w: 150, h: 28, r: -1, bg: '#2e000000' }),
+      // The character is the biggest thing here (Marwan 24 Dec: the character in the middle, the costume easy to read).
+      { ...tp.actor(`pf-${slot}`, code, BIG_W, BIG_H), abs: [ROOM_H - BIG_H - 6, null, null, (o.W - BIG_W) / 2] },
       chip('rmc', o.mine ? mpt('mp.room') : ft('fr.visit'), doorK, openRoom, false),
       o.mine ? chip('dress', rt('room.edit'), shirtK, tp.on(() => { haptic(8); dressUp(o.paint); }), true) : null,
     ];
@@ -335,13 +336,14 @@ async function profileKids(tp: Taps, L: Look, p: Profile, o: { mine: boolean; gu
 async function roomBand(p: Profile, mine: boolean, slot: string, W: number, paint: () => void): Promise<string> {
   const room = await import('../../ui/room');
   const visit = mine ? undefined : { figure: p.figure ?? null, room: p.room ?? null, badges: p.badges?.top, best: p.streak };
-  const RW = Math.round(W * 1.3), RH = Math.round(RW * 0.625);
+  const RW = Math.round(W * 1.5), RH = Math.round(RW * 0.625);
   const k = await drawnLater(`proomh:${W}:${slot}:${JSON.stringify([mine ? localStorage.getItem('roomLook') : p.room ?? null, p.badges?.top ?? [], p.streak ?? 0, new Date().getHours()])}`, () => {
     const box = document.createElement('div');
     box.style.cssText = `position:relative;width:${W}px;height:${ROOM_H}px;overflow:hidden`;
     const pic = room.roomPicture(RW, visit, false);
     if (pic) {
-      pic.scene.querySelectorAll('.rm-empty').forEach((e) => e.remove()); // the empty shelves' hints belong to the room itself
+      // The empty shelves' hints and the best-streak frame belong to the room itself: here they would sit behind the head.
+      pic.scene.querySelectorAll('.rm-empty, .rm-frame').forEach((e) => e.remove());
       Object.assign(pic.scene.style, { position: 'absolute', left: `${-(RW - W) / 2}px`, top: `${-(RH - ROOM_H) * 0.55}px`, borderRadius: '0', boxShadow: 'none' });
       box.append(pic.scene);
     }
