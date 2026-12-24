@@ -33,7 +33,9 @@ async function memberCard(tp: Taps, L: Look, m: FamReportMember, meta: SurahMeta
   const cheerM = () => import('./familyCheer');
   // What was learned and what was memorised, side by side; only the one there is when there is one.
   const tile = (k: string, head: string, isNew: boolean, ...kids: (N | null)[]) => colN({ k, grow: 1, r: 14, p: [11, 12, 12, 12], gap: 4, bg: alpha(L.text, L.dark ? 0.07 : 0.045) },
-    row({ gap: 6, al: 'c', h: 20 }, tx(upper(head), 12, L.muted, { wt: 900, ls: 0.7, ln: 1, grow: 1 }), isNew ? pillN(fyt('fy.alNew'), '#ff5a3d00', '#ffffc800') : null), ...kids);
+    tx(upper(head), 12, L.muted, { wt: 900, ls: 0.4, ln: 1, lh: 20 }), ...kids,
+    // On the tile's corner, never beside its name: on a narrow phone the name was cut for it.
+    isNew ? colN({ k: 'new', abs: [-9, 10, null, null], fit: true }, pillN(fyt('fy.alNew'), '#ff5a3d00', '#ffffc800')) : null);
   const learned = did.length ? tile('t1', fyt('fy.tLearned'), false, tx(did[0], 17, L.text, { wt: 900, lh: 22 }), ...did.slice(1).map((x) => tx(x, 14, L.muted, { wt: 700, lh: 19 }))) : null;
   const kept = fresh.length || juz ? tile('t2', fyt('fy.tKept'), !!fresh.length, fresh.length ? tx(names(fresh.slice(0, 2), meta), 17, L.text, { wt: 900, lh: 22 }) : null,
     juz ? tx(fyt('fy.juzBar', { n: juz, of: JUZ_AMMA }), fresh.length ? 14 : 16, fresh.length ? L.muted : L.text, { wt: fresh.length ? 700 : 900, lh: fresh.length ? 19 : 21 }) : null,

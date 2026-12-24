@@ -146,12 +146,14 @@ export function weekPills(L: Look, mask: number, names: string[], tickK: string,
 /** A person: disc, name, one line of good news, the week, one button. */
 export async function personRow(L: Look, p: Person): Promise<N> {
   const d = await disc(p, 52);
-  return row({ k: `p:${p.id}`, gap: 12, al: 'c', p: [12, 12, 12, 12], minH: 78, tap: p.tap, label: `${p.name}. ${p.line}` },
-    p.off ? { ...d, op: 0.55 } : d,
-    colN({ grow: 1, gap: 2 },
-      row({ gap: 7, al: 'c' }, tx(p.name, 17, L.text, { wt: 900, ln: 1, fit: true }), p.tag ? pillN(p.tag, L.muted, alpha(L.text, L.dark ? 0.1 : 0.06)) : null),
-      row({ gap: 4, al: 'c' }, p.icon ? img(p.icon, 16) : null, tx(p.line, 14, p.lineC ?? L.muted, { wt: 800, ln: 2, grow: 1 })),
-      p.days != null ? row({ p: [5, 0, 0, 0] }, weekDots(L, p.days)) : null),
+  // The person and the button side by side, never one inside the other: a screen reader reads a tappable row as one.
+  return row({ k: `p:${p.id}`, gap: 0, al: 'c', p: [0, p.act ? 12 : 0, 0, 0] },
+    row({ grow: 1, gap: 12, al: 'c', p: [12, 12, 12, 12], minH: 78, tap: p.tap, label: `${p.name}. ${p.line}` },
+      p.off ? { ...d, op: 0.55 } : d,
+      colN({ grow: 1, gap: 2 },
+        row({ gap: 7, al: 'c' }, tx(p.name, 17, L.text, { wt: 900, ln: 1, fit: true }), p.tag ? pillN(p.tag, L.muted, alpha(L.text, L.dark ? 0.1 : 0.06)) : null),
+        row({ gap: 4, al: 'c' }, p.icon ? img(p.icon, 16) : null, tx(p.line, 14, p.lineC ?? L.muted, { wt: 800, ln: 2, grow: 1 })),
+        p.days != null ? row({ p: [5, 0, 0, 0] }, weekDots(L, p.days)) : null)),
     p.act ? colN({ w: 48, h: 44, r: 14, al: 'c', jc: 'c', fit: true, bg: L.card, bd: [2, lineOf(L)], edge: [4, footOf(L)], tap: p.act.tap, label: p.act.label }, img(p.act.icon, 26)) : null);
 }
 
@@ -206,7 +208,7 @@ export async function duoBand(tp: Taps, L: Look, a: Stander, b: Stander, o: {
     // The words over whoever says them (or has them now), the tail pointing at them.
     s ? colN({ k: `say:${s.at}:${s.text}`, id: s.id, anim: 'tipu', abs: s.at === 'a' ? [null, null, 12 + h + 4, 18] : [null, 18, 12 + h + 4, null], fit: true, gap: 0,
       p: s.at === 'a' ? [0, 18, 0, 0] : [0, 0, 0, 18] }, // never wider than the band less its margins
-      colN({ r: 20, bg: L.card, p: [13, 18, 13, 18], fit: true }, tx(s.text, 20, L.text, { wt: 900, lh: 25, ta: 'c' })),
+      colN({ r: 20, bg: L.card, p: [13, 18, 13, 18], fit: true }, tx(s.text, s.text.length > 24 && o.W < 380 ? 18 : 20, L.text, { wt: 900, lh: 25, ta: 'c' })),
       colN({ h: 19 }), { ...img(tail, 30, 19)!, abs: s.at === 'a' ? [null, null, 0, mid.a - 18 - 15] : [null, mid.a - 18 - 15, 0, null] }) : null,
     g ? colN({ k: `g:${g.k}:${g.at}`, id: g.id, abs: [null, null, 12 + h - 40, (g.at === 'a' ? mid.a + 34 : mid.b - 34 - 52)], w: 52, h: 52, anim: 'in' }, img(g.img, 52)) : null);
 }
@@ -224,6 +226,13 @@ export function act(pg: { actor(id: string): StageActor | undefined }, id: strin
   let tries = 0;
   const go = () => { const a = pg.actor(id); if (a) f(a); else if (++tries < 20) setTimeout(go, 120); };
   setTimeout(go, late);
+}
+/** Once these characters stand there (at most `ms`): a small scene starts when the people in it are seen, not while the
+ *  page still opens (a slow phone needs a moment to draw them). Someone with no character is not waited for. */
+export async function standing(pg: { actor(id: string): StageActor | undefined }, ids: string[], ms = 3500): Promise<void> {
+  const end = performance.now() + ms, wait = (n: number) => new Promise<void>((r) => { setTimeout(r, n); });
+  while (ids.some((id) => !pg.actor(id)) && performance.now() < end) await wait(60);
+  await Promise.race([Promise.all(ids.map((id) => pg.actor(id)?.ready)), wait(Math.max(0, end - performance.now()))]);
 }
 /** What is given goes from one to the other: the picture in node `from` flies to where `to` is laid next (paint right after). */
 export const give = (sid: string, from: string, to: string, ms = 520) => void Ui.hero?.({ from: { sid, id: from }, to: { sid, id: to }, ms }).catch(() => {});
@@ -249,7 +258,7 @@ export function codeBoxes(L: Look, value: string, n: number, W: number, bad = fa
         d ? tx(d, 28, bad ? STOP[0] : L.text, { wt: 900, ta: 'c' }) : null); }));
 }
 /** A code to show: big digits, three and three. */
-export const codeShown = (L: Look, code: string): N => row({ k: 'code', gap: 8, jc: 'c', al: 'c', rtl: false },
+export const codeShown = (L: Look, code: string): N => row({ k: 'code', gap: 8, jc: 'c', al: 'c', rtl: false, label: [...code].join(' ') },
   ...[...code].flatMap((d, i) => [i === Math.ceil(code.length / 2) ? colN({ k: 'mid', w: 6, fit: true }) : null,
     colN({ k: `d${i}`, w: 42, h: 56, r: 12, al: 'c', jc: 'c', fit: true, bg: L.dark ? alpha(L.text, 0.08) : mix(VIOLET[0], L.card, 0.09) }, tx(d, 30, L.dark ? '#ffb9afff' : VIOLET[1], { wt: 900, ta: 'c' }))]));
 

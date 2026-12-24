@@ -120,7 +120,7 @@ export function join(token = '') {
         const go = async () => {
           if (busy) return;
           busy = true; pg.paint();
-          try { await famJoin(token || code, age.age!, !!age.eu); haptic(14); toast(fyt('fy.joined')); close(() => { if (location.hash !== '#/me/family') location.hash = '#/me/family'; setTimeout(() => shareChoice(), 60); }); } catch (e) { failed(e); } finally { busy = false; pg.paint(); }
+          try { await famJoin(token || code, age.age!, !!age.eu); haptic(14); close(() => { if (location.hash !== '#/me/family') location.hash = '#/me/family'; setTimeout(() => shareChoice(), 60); }); } catch (e) { failed(e); } finally { busy = false; pg.paint(); }
         };
         // The people already there as shapes (nobody's look is shown before joining), the one joining in front of them.
         const list: Stander[] = [{ id: 'me', code: mine(), me: true }, ...Array.from({ length: n }, (_, i): Stander => ({ id: `m${i}`, code: FOLK[[1, 6, 5, 0, 3][i % 5]]?.[0] ?? FOLK[1][0], off: true }))];
@@ -159,7 +159,7 @@ export function shareChoice(then?: () => void) {
     const on = async () => {
       if (busy) return;
       busy = true; pg.paint();
-      try { await famSetShare(true); haptic(14); toast(fyt('fy.shareOnToast')); done(); } catch (e) { failed(e); } finally { busy = false; pg.paint(); }
+      try { await famSetShare(true); haptic(14); done(); } catch (e) { failed(e); } finally { busy = false; pg.paint(); }
     };
     const n = streak().days;
     const [fl, tickK, lockK] = await Promise.all([flameK(n), tickArt(20, good(L)), objArt('lock', 26)]);

@@ -6,7 +6,7 @@ import { iconArt, img, mix, svgArt, tx, type Built, type Look, type Taps } from 
 import { overlay } from './overlay';
 import { fieldStyle } from './dialogs';
 import { nativeSheet } from '../kit';
-import { act, choice, dockOf, duoBand, give, INFO, mainBtn, objArt, part, pickChip, posePic, say, SIDE, textBtn, tickArt, VIOLET, weekPills } from './peopleParts';
+import { act, choice, dockOf, duoBand, give, INFO, mainBtn, objArt, part, pickChip, posePic, say, SIDE, standing, textBtn, tickArt, VIOLET, weekPills } from './peopleParts';
 import type { StageActor } from '../stageActor';
 import { archBack, bandBar, failed, firstName, memberOf, metaKept, needMeta, weekNames } from './familyNative';
 import { plainBar } from './familyFlows';
@@ -119,7 +119,7 @@ export async function showWaiting(only?: number) {
   if (all.some((c) => c.kind === 'dua')) await loadDuas().catch(() => {});
   const pg = overlay('fam-got', async (tp, L, close): Promise<Built> => {
     const c: FamCheer = all[i], st = famKept(), from = memberOf(st, c.from), name = firstName(from?.name ?? ''), left = all.length - i - 1, dua = c.kind === 'dua', days = memberOf(st, st?.me.mid ?? '')?.days ?? 0;
-    const on = () => { clearTimeout(timer); famSeen([c.id]); if (i < all.length - 1) { i++; answered = false; at = 'b'; pg.paint(); arrive(); } else close(); };
+    const on = () => { clearTimeout(timer); famSeen([c.id]); if (i < all.length - 1) { i++; answered = false; at = 'b'; pg.paint(); void arrive(); } else close(); };
     const back = () => {
       if (answered) return;
       clearTimeout(timer); answered = true;
@@ -136,7 +136,7 @@ export async function showWaiting(only?: number) {
       body: colN({ gap: 0, p: [0, 0, 28, 0] }, await duoBand(tp, L, { id: 'me', code: mine(), me: true }, { id: `f${c.id}`, code: code && dua && !answered ? duaCode(code) : code, off: !code, label: name }, { W, H, h: H - (BAND - TALL), c: VIOLET, back: bk, id: 'fam-gt',
         say: dua || answered ? null : { text: cheerText(c.line), at: 'b', id: 'say' }, gift: { img: gift, at, k: `${c.id}:${answered}`, id: `g-${at}` } }),
       colN({ k: `c${c.id}:${answered}`, p: [24, 24, 0, 24], gap: 8 },
-        tx(answered ? fyt(dua ? 'fy.ameenSent' : 'fy.backSent', { name }) : fyt(dua ? 'fy.duaFor' : 'fy.n.cheer', { name }), 26, L.text, { wt: 900, ta: 'c', lh: 32 }),
+        tx(answered ? fyt(dua ? 'fy.ameenSent' : 'fy.backSent', { name }) : fyt(dua ? 'fy.duaFor' : 'fy.n.cheer', { name }), W < 380 ? 24 : 26, L.text, { wt: 900, ta: 'c', lh: 31 }),
         !dua && days ? tx(fyt('fy.gotDays', { n: daysOf(days) }), 16, L.muted, { wt: 700, ta: 'c', lh: 23 }) : null,
         d ? colN({ k: 'd', p: [14, 0, 0, 0], gap: 8 }, ...duaCard(L, d, 27)) : null),
       !dua && days ? await weekBox(L, fyt('fy.thisWeek'), days) : null),
@@ -144,8 +144,10 @@ export async function showWaiting(only?: number) {
         answered ? null : left ? textBtn(L, fyt('fy.more', { n: left }), tp.on(say(on))) : c.back ? null : textBtn(L, fyt('fy.close'), tp.on(say(on)))) };
   }, { events: ['theme-changed'], onClose: () => { showing = false; clearTimeout(timer); } });
   /** They say it, then what they sent comes to you. */
-  function arrive() {
-    const c = all[i];
+  async function arrive() {
+    const c = all[i], n = i;
+    await standing(pg, theirCode(memberOf(famKept(), c.from)) ? ['fam-gt-a', 'fam-gt-b'] : ['fam-gt-a']);
+    if (!showing || i !== n || answered) return;
     act(pg, 'fam-gt-b', c.kind === 'dua' ? (a) => a.nod() : MOVE[c.line] ?? ((a) => a.cheer(1100)), 500);
     timer = window.setTimeout(() => {
       give(pg.sid, 'g-b', 'g-a'); at = 'a'; pg.paint();
@@ -153,7 +155,7 @@ export async function showWaiting(only?: number) {
       act(pg, 'fam-gt-a', (a) => (c.kind === 'dua' ? a.grateful() : a.excited()), 520);
     }, 1500);
   }
-  arrive();
+  void arrive();
 }
 
 // ---------- a small goal ----------

@@ -9,9 +9,10 @@ import { famKept, familyOn, refreshFam } from '../../together/fam';
 import { streak } from '../../data/journey';
 import { myFigureCode } from '../../ui/nowArt';
 import { fyt } from '../../i18n/family';
+import { whenQuiet } from '../../quiet';
 
 const LATER = 'famCardLater';
-let asked = false;
+let asked = false, warmed = false;
 
 export async function familyCard(tp: Taps, L: Look): Promise<N | null> {
   if (!familyOn() || !account()) return null;
@@ -19,6 +20,8 @@ export async function familyCard(tp: Taps, L: Look): Promise<N | null> {
   // Never known on this phone yet: asked once, quietly; nothing is offered before the answer (they may be in one).
   if (st === undefined) { if (!asked) { asked = true; void refreshFam().catch(() => { asked = false; }); } return null; }
   if (st) {
+    // Its pages' code fetched in a quiet moment, so the tap only has to draw them.
+    if (!warmed) { warmed = true; whenQuiet(() => { void Promise.all([import('./familyNative'), import('./familyRecite'), import('./familyCheer')]).catch(() => { warmed = false; }); }, 1500); }
     const people = [...st.members].sort((a, b) => Number(b.me) - Number(a.me)).slice(0, 4), n = st.members.filter((m) => m.today).length;
     const wait = st.cheers.some((c) => !c.seen);
     const [chev, ...faces] = await Promise.all([iconArt('right', 20, L.muted), ...people.map((m) => disc({ id: m.mid, name: m.name, code: m.me ? myFigureCode() : m.figure }, 38))]);

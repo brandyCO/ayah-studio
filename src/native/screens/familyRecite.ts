@@ -1,7 +1,7 @@
 // Family (13 and up): reciting for each other. Choose a surah, recite it with its text on screen, listen back, send it
 // when you want to (nothing goes by itself); the album everyone hears, and playing. A recitation is never judged here:
 // no voice check, no marks, only the family listening (docs/family-server.md).
-import { colN, row, type N } from '../nativeUi';
+import { canvasMeasure, colN, lay, row, safe, type N } from '../nativeUi';
 import { alpha, iconArt, img, mix, SEP, svgArt, tx, type Built, type Look, type Taps } from './base';
 import { overlay } from './overlay';
 import { act, box, dockOf, groupBand, INFO, lineOf, mainBtn, objArt, pickChip, plainBtn, posePic, reached, rowsBox, say, SIDE, STOP, textBtn, VIOLET, waveN } from './peopleParts';
@@ -27,6 +27,13 @@ const mine = () => myFigureCode() ?? encode({ ...DEFAULT, hold: 0 });
 export function lengthText(secs: number): string {
   const u = (n: number, unit: string) => new Intl.NumberFormat(locale(), { style: 'unit', unit, unitDisplay: lang() === 'ar' ? 'long' : 'short' }).format(n);
   return secs < 60 ? u(Math.max(1, Math.round(secs)), 'second') : u(Math.round(secs / 60), 'minute');
+}
+/** The same to the second ("1 min 5 sec"): while it is recorded, and when it is listened to before it goes. */
+function exactText(secs: number): string {
+  const n = Math.round(secs);
+  if (n < 60) return lengthText(n);
+  const m = lengthText(Math.floor(n / 60) * 60);
+  return n % 60 ? `${m}${lang() === 'ar' ? ' و' : ' '}${lengthText(n % 60)}` : m;
 }
 export const recTitle = (r: Pick<FamRecording, 'surah' | 'from' | 'to'>, meta: SurahMeta[] | null) => {
   const m = meta?.[r.surah - 1];
@@ -147,10 +154,10 @@ const suggested = () => trees().filter((t) => started(t) && t.full).sort((a, b) 
 
 export function openRecite(surah0 = 0) {
   let basmala = '', surah = surah0 || suggested(), from = 1, to = 1, len = 1, step: 'pick' | 'rec' | 'hear' | 'sent' = 'pick', note = '', busy = false, quiet = false;
-  let peaks: number[] = [], live: number[] = [];
+  let peaks: number[] = [], live: number[] = [], recZ = 0;
   let blob: Blob | null = null, secs = 0, t0 = 0, tick = 0, ar: string[] = [], result: { first: boolean } | null = null;
   const rec = new Recorder(BITS);
-  const load = async (n: number) => { const [meta, txt, first] = await Promise.all([needMeta(), surahText(n), surahText(1)]); surah = n; ar = txt; basmala = first[0].replace(/\s*\S+$/, ''); len = meta?.[n - 1]?.ayahs ?? txt.length; from = 1; to = Math.min(len, len > 40 ? 10 : len); pg.paint(); };
+  const load = async (n: number) => { void document.fonts.load('30px UthmanicHafs').catch(() => {}); const [meta, txt, first] = await Promise.all([needMeta(), surahText(n), surahText(1)]); surah = n; ar = txt; basmala = first[0].replace(/\s*\S+$/, ''); len = meta?.[n - 1]?.ayahs ?? txt.length; from = 1; to = Math.min(len, len > 40 ? 10 : len); pg.paint(); };
   const stop = async () => {
     clearInterval(tick);
     secs = (Date.now() - t0) / 1000;
@@ -170,7 +177,7 @@ export function openRecite(surah0 = 0) {
       const why = await rec.start();
       if (why) { note = fyt(why === 'failed' ? 'fy.e.other' : 'fy.recMic'); return; }
       haptic(14);
-      step = 'rec'; t0 = Date.now(); secs = 0; live = [];
+      step = 'rec'; recZ = 0; t0 = Date.now(); secs = 0; live = [];
       // The voice as it comes in, four bars a second; the page itself is drawn again once a second only.
       let q = 0;
       tick = window.setInterval(() => { live.push(rec.level()); if (++q % 4) return; secs = (Date.now() - t0) / 1000; if (secs >= MAX_SECS) void stop(); else pg.paint(); }, 250);
@@ -190,7 +197,7 @@ export function openRecite(surah0 = 0) {
   const heard = async (tp: Taps, L: Look, b: Blob, title: string): Promise<N> => {
     lens.set(OWN, secs);
     return box(L, { k: 'hear', p: [16, 16, 16, 16] }, row({ gap: 14, al: 'c' }, await playBtn(tp, OWN, title, async () => b, 60), colN({ grow: 1, gap: 8 }, tx(title, 19, L.text, { wt: 900, ln: 1 }),
-      await waveN(L, Math.min(250, innerWidth - 2 * SIDE - 36 - 60 - 14), 26, at?.id === OWN ? at!.k : 0, peaks.length ? { peaks } : { seed: 3 }), tx(lengthText(secs), 14, L.muted, { wt: 700, ln: 1 }))));
+      await waveN(L, Math.min(250, innerWidth - 2 * SIDE - 36 - 60 - 14), 26, at?.id === OWN ? at!.k : 0, peaks.length ? { peaks } : { seed: 3 }), tx(exactText(secs), 14, L.muted, { wt: 700, ln: 1 }))));
   };
   const pg = overlay('fam-rec', async (tp, L, close): Promise<Built> => {
     const st = famKept(), meta = metaKept(), W = innerWidth, name = meta?.[surah - 1] ? surahName(meta[surah - 1]) : '';
@@ -218,11 +225,18 @@ export function openRecite(surah0 = 0) {
               result?.first ? row({ k: 'first', gap: 12, al: 'c', p: [2, 8, 0, 8] }, img(starK, 34), tx(fyt('fy.recFirst', { surah: name }), 16, L.text, { wt: 800, grow: 1, lh: 22 })) : null))),
         dock: dockOf(L, mainBtn(fyt('fy.continue'), tp.on(say(() => close())))) };
     }
-    // A short passage is written larger while it is recited, so it reads at arm's length. The Bismillah stands over a surah
-    // begun at its first ayah (At-Tawbah has none; in Al-Fatihah it is the first ayah).
-    const say1 = ar.slice(from - 1, to), chars = say1.reduce((n, a) => n + a.length, 0), z = step === 'rec' ? (chars < 170 ? 38 : chars < 420 ? 33 : 29) : 28;
-    const line = (a: string, k: string, c = L.text) => tx(a, z, c, { k, f: 'q', wt: 400, lh: Math.round(z * 2.05), rtl: true, ta: 'c' });
-    const text = colN({ k: 'txt', gap: 0, p: [2, 0, 0, 0] }, from === 1 && surah !== 1 && surah !== 9 && basmala ? line(basmala, 'bsm', L.muted) : null, ...say1.map((a, i) => line(a, `a${from + i}`)));
+    // The Bismillah stands over a surah begun at its first ayah (At-Tawbah has none; in Al-Fatihah it is the first ayah).
+    const textAt = (z: number) => {
+      const line = (a: string, k: string, c = L.text) => tx(a, z, c, { k, f: 'q', wt: 400, lh: Math.round(z * 2.05), rtl: true, ta: 'c' });
+      return colN({ k: 'txt', gap: 0, p: [2, 0, 0, 0] }, from === 1 && surah !== 1 && surah !== 9 && basmala ? line(basmala, 'bsm', L.muted) : null, ...ar.slice(from - 1, to).map((a, i) => line(a, `a${from + i}`)));
+    };
+    // While it is recited, as large as the whole passage still shows between the title and the buttons (both hands are free,
+    // nobody should have to scroll); a longer one at its usual size, to scroll.
+    if (step === 'rec' && !recZ) {
+      const cx = document.createElement('canvas').getContext('2d'), room = innerHeight - safe().t - 54 - 160 - safe().b - 24;
+      recZ = (cx && [40, 37, 34, 31].find((z) => lay(textAt(z), W - 40, canvasMeasure(cx), true).h <= room)) || 28;
+    }
+    const text = textAt(step === 'rec' ? recZ : 28);
     // A refused microphone is only allowed again in the phone's settings, so the way there stands right under the reason.
     const toSettings = note === fyt('fy.recMic') ? micSettings() : null;
     const err = note ? colN({ k: 'err', r: 14, p: [12, 14, 12, 14], gap: 10, bg: mix(STOP[0], L.card, L.dark ? 0.2 : 0.1) }, tx(note, 15, L.dark ? '#ffff9a9a' : '#ffc22626', { wt: 800, lh: 21 }),
@@ -230,7 +244,7 @@ export function openRecite(surah0 = 0) {
     if (step === 'rec') {
       return { top: await plainTitle(tp, L, name, () => { clearInterval(tick); void rec.stop(); step = 'pick'; pg.paint(); }), bg: L.bg,
         body: colN({ p: [4, 20, 40, 20], gap: 10 }, text),
-        dock: dockOf(L, bars(L, live, W - 2 * SIDE), row({ k: 'live', gap: 9, al: 'c', jc: 'c' }, colN({ w: 13, h: 13, r: 7, bg: STOP[0], fit: true, anim: 'pulse' }), tx(lengthText(secs), 17, L.text, { wt: 900, ln: 1, fit: true })), mainBtn(fyt('fy.recStop'), tp.on(say(() => void stop())), { c: STOP })) };
+        dock: dockOf(L, bars(L, live, W - 2 * SIDE), row({ k: 'live', gap: 9, al: 'c', jc: 'c' }, colN({ w: 13, h: 13, r: 7, bg: STOP[0], fit: true, anim: 'pulse' }), tx(exactText(secs), 17, L.text, { wt: 900, ln: 1, fit: true })), mainBtn(fyt('fy.recStop'), tp.on(say(() => void stop())), { c: STOP })) };
     }
     if (step === 'hear') {
       st.members.filter((m) => !m.me).forEach((m, n) => { if (m.figure) void posePic(m.figure, Math.round([166, 166, 152, 152, 140][n] / 1.31), 'listen'); });
