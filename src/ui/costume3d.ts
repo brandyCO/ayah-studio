@@ -34,6 +34,23 @@ export function curve(pts: P2[], close = false, k = 1 / 6): string {
   return d + (close ? 'Z' : '');
 }
 
+/** The same points along a soft curve, close together. */
+export function soften(pts: P2[], m = 7): P2[] {
+  const n = pts.length, at = (i: number) => pts[Math.max(0, Math.min(n - 1, i))], out: P2[] = [];
+  if (n < 3) { for (let j = 0; j <= m; j++) out.push([pts[0][0] + ((at(1)[0] - pts[0][0]) * j) / m, pts[0][1] + ((at(1)[1] - pts[0][1]) * j) / m]); return out; }
+  for (let i = 0; i < n - 1; i++) for (let j = 0; j < m; j++) { const t = j / m, [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)], q = (k: 0 | 1) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t); out.push([q(0), q(1)]); }
+  return [...out, pts[n - 1]];
+}
+/** A stroke that runs out to a point: `w` wide at its root, or in its middle (`both`). */
+export function leaf(pts: P2[], w: number, both = false): string {
+  const n = pts.length, L: P2[] = [], R: P2[] = [];
+  for (let i = 0; i < n; i++) {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, t = i / (n - 1), h = (w / 2) * (both ? Math.sin(Math.PI * t) ** 0.7 : Math.min(1, 0.55 + t * 3) * (1 - t) ** 0.75);
+    L.push([pts[i][0] - ((b[1] - a[1]) / l) * h, pts[i][1] + ((b[0] - a[0]) / l) * h]); R.push([pts[i][0] + ((b[1] - a[1]) / l) * h, pts[i][1] - ((b[0] - a[0]) / l) * h]);
+  }
+  return poly([...L, ...R.reverse()]);
+}
+
 /** A body of revolution round an upright axis, its section an oval: keys [y, half width, half depth, axis x?, axis z?]
  *  from top to bottom. A half width of 0 at an end closes it as a round pole. */
 export type Key = [y: number, a: number, b: number, x?: number, z?: number];
@@ -84,8 +101,8 @@ export class Lathe {
     };
     const rim = (f: (th: number) => number, dir: 1 | -1) => {
       const out: P2[] = [];
-      for (let i = 1; i < 24; i++) {
-        const k = dir > 0 ? i / 24 : 1 - i / 24;
+      for (let i = 1; i < 48; i++) {
+        const k = dir > 0 ? i / 48 : 1 - i / 48;
         let y = f(0), th = 0;
         for (let q = 0; q < 4; q++) { th = this.edge(this.at(y), v) - Math.PI + Math.PI * k; y = f(th / RAD); }
         out.push(this.xy(th, this.at(y), v));
@@ -124,12 +141,20 @@ export class Lathe {
     flush();
     return d;
   }
+  /** A fold in the cloth: a soft line on the surface, thick at its root and running out to nothing (`both`: thin at each end). */
+  fold(pts: P2[], v: View, w: number, both = false): string {
+    let d = '', run: P2[] = [];
+    const flush = () => { if (run.length > 2) d += leaf(run, w, both); run = []; };
+    for (const q of this.trace(soften(pts), v, false)) { if (q.vis) run.push(q.p); else flush(); }
+    flush();
+    return d;
+  }
   /** A line all the way round (its height at each angle), the half that faces the viewer. */
   ring(f: (th: number) => number, v: View): string {
     const out: P2[] = [];
-    for (let i = 0; i <= 40; i++) {
+    for (let i = 0; i <= 48; i++) {
       let y = f(0), th = 0;
-      for (let q = 0; q < 4; q++) { th = this.edge(this.at(y), v) - Math.PI + (Math.PI * i) / 40; y = f(th / RAD); }
+      for (let q = 0; q < 4; q++) { th = this.edge(this.at(y), v) - Math.PI + (Math.PI * i) / 48; y = f(th / RAD); }
       out.push(this.xy(th, this.at(y), v));
     }
     return poly(out, false);
@@ -207,36 +232,48 @@ export function tube(pts: P3[], w: number[], v: View, n = 18): string {
     const q = [i - 1, i, i + 1, i + 2].map((x) => Math.max(0, Math.min(k - 1, x))), t = j / n, h = [0, 1, 2].map((a) => cr(pts[q[0]][a], pts[q[1]][a], pts[q[2]][a], pts[q[3]][a], t)) as P3;
     P.push([v.x(h), h[1]]); W.push(cr(w[q[0]], w[q[1]], w[q[2]], w[q[3]], t));
   }
-  // (drawn as its two edges with round ends; where it runs towards the viewer the edges close up on a disc)
-  const L: P2[] = [], R: P2[] = [];
-  let nx = 0, ny = 1;
-  for (let i = 0; i < P.length; i++) {
-    const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (l > 0.4) { nx = -(b[1] - a[1]) / l; ny = (b[0] - a[0]) / l; }
-    L.push([P[i][0] + nx * W[i], P[i][1] + ny * W[i]]); R.push([P[i][0] - nx * W[i], P[i][1] - ny * W[i]]);
-  }
-  const disc = (p: P2, r: number) => `M${f1(p[0] - r)},${f1(p[1])}A${f1(r)},${f1(r)} 0 1 0 ${f1(p[0] + r)},${f1(p[1])}A${f1(r)},${f1(r)} 0 1 0 ${f1(p[0] - r)},${f1(p[1])}Z`;
-  // (piece by piece, all turning the same way, so a tight bend never opens a hole in itself)
-  let d = '';
+  return rope(P, W);
+}
+/** A rope of changing width along flat points laid close together. `open`: its first end is left square (a sleeve set
+ *  into an armhole), not rounded; `flat`: its last one too (a sleeve's mouth, drawn on its own). */
+export function rope(P: P2[], W: number[], open = false, flat?: number): string {
+  // (each step the hull of its two rounds, so the outline runs from one to the next without a corner; where it runs
+  // towards the viewer the edges close up on a disc)
+  // (rounded first: half a circle whose ends are a hair closer than its width would be drawn off its centre)
+  const disc = (p: P2, w: number) => { const [x, y, r] = [p[0], p[1], w].map((q) => Math.round(q * 100) / 100); return `M${f1(x - r)},${f1(y)}A${f1(r)},${f1(r)} 0 1 0 ${f1(x + r)},${f1(y)}A${f1(r)},${f1(r)} 0 1 0 ${f1(x - r)},${f1(y)}Z`; };
+  // (measured along the rope: folded back on itself in this view, its middle may lie over its end)
+  const at: number[] = [0];
+  for (let i = 1; i < P.length; i++) at.push(at[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+  const free = (i: number) => (!open || at[i] > W[i]) && (flat === undefined || i <= flat || at[P.length - 1] - at[i] > W[i] * 0.98);
+  let d = open ? '' : disc(P[0], W[0]);
   for (let i = 1; i < P.length; i++) {
-    const q = [L[i - 1], L[i], R[i], R[i - 1]], ar = q.reduce((t, a, j) => { const b = q[(j + 1) % 4]; return t + a[0] * b[1] - b[0] * a[1]; }, 0);
-    d += poly(ar > 0 ? q.reverse() : q) + disc(P[i], W[i]);
+    const a = P[i - 1], b = P[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), k = l > 0 ? (W[i - 1] - W[i]) / l : 2;
+    if (Math.abs(k) < 1) {
+      const t = Math.atan2(b[1] - a[1], b[0] - a[0]), q = Math.acos(k), on = (p: P2, r: number, s: number): P2 => [p[0] + r * Math.cos(t + s * q), p[1] + r * Math.sin(t + s * q)];
+      d += poly([on(a, W[i - 1], -1), on(a, W[i - 1], 1), on(b, W[i], 1), on(b, W[i], -1)]);
+    }
+    if (free(i)) d += disc(b, W[i]);
   }
-  return d + disc(P[0], W[0]);
+  return d;
 }
 /** A path moved by (x, y); the radii of its arcs stay. */
 export const shift = (d: string | undefined, x: number, y: number) => (d ?? '').replace(/A[\d.]+,[\d.]+ \d+ \d \d |(-?[\d.]+),(-?[\d.]+)/g, (m, a, b) => (a === undefined ? m : `${f1(+a + x)},${f1(+b + y)}`));
 
 // ---------- paint
 export interface Tone { c: string; sh: string; op: number }
+/** The same drawing in its own darker colours. */
+const dusk = (svg: string) => svg.replace(/#([0-9A-Fa-f]{6})/g, (_, h) => `#${[0.87, 0.73, 0.83].map((k, i) => Math.round(parseInt(h.slice(i * 2, i * 2 + 2), 16) * k).toString(16).padStart(2, '0')).join('')}`);
 /** `shapes` as one mass in a flat colour, what is worn on it (`inner`) inside its outline, and one hard shade on the side
- *  away from the light (top left) laid over both, so a pattern turns into the shade with the cloth under it. */
-export function mass(shapes: (string | undefined)[], t: Tone, o: { inner?: string; dx?: number; dy?: number; cut?: string; under?: string } = {}): string {
+ *  away from the light (top left) laid over both, so a pattern turns into the shade with the cloth under it. A piece has one shade
+ *  only: what lies over it and darkens it (`cast`) is joined to its own dark side, never laid on it twice; `lit` keeps the
+ *  dark side away where the piece runs on into another (a shoulder into its sleeve). `over`: a pattern whose own colours
+ *  turn to their own darker ones in the shade, so gold and cream never go grey under it. */
+export function mass(shapes: (string | undefined)[], t: Tone, o: { inner?: string; dx?: number; dy?: number; cut?: string; under?: string; over?: string; cast?: (string | undefined)[]; lit?: (string | undefined)[] } = {}): string {
   const S = shapes.filter((d): d is string => !!d);
   if (!S.length) return '';
   const a = nid(), b = nid(), P = (x: string) => S.map((d) => `<path d="${d}"${x}/>`).join(''), dx = o.dx ?? -5, dy = o.dy ?? -5;
-  let g = `<clipPath id="${a}">${P('')}</clipPath><mask id="${b}" maskUnits="userSpaceOnUse" x="-260" y="-260" width="520" height="620"><rect x="-260" y="-260" width="520" height="620" fill="#fff"/><g transform="translate(${f1(dx)} ${f1(dy)})">${P(' fill="#000"')}</g></mask>`
-    + `<g clip-path="url(#${a})">${P(` fill="${t.c}"`)}${o.inner ?? ''}${o.under ?? ''}<rect x="-260" y="-260" width="520" height="620" fill="${t.sh}" fill-opacity="${t.op}" mask="url(#${b})"/></g>`;
+  let g = `<clipPath id="${a}">${P('')}</clipPath><mask id="${b}" maskUnits="userSpaceOnUse" x="-260" y="-260" width="520" height="620"><rect x="-260" y="-260" width="520" height="620" fill="#fff"/><g transform="translate(${f1(dx)} ${f1(dy)})">${P(' fill="#000"')}</g>${(o.lit ?? []).filter(Boolean).map((d) => `<path d="${d}" fill="#000"/>`).join('')}${(o.cast ?? []).filter(Boolean).map((d) => `<path d="${d}" fill="#fff"/>`).join('')}</mask>`
+    + `<g clip-path="url(#${a})">${P(` fill="${t.c}"`)}${o.inner ?? ''}${o.under ?? ''}<rect x="-260" y="-260" width="520" height="620" fill="${t.sh}" fill-opacity="${t.op}" mask="url(#${b})"/>${o.over ? `${o.over}<g mask="url(#${b})">${dusk(o.over).replace(/id="(\w+)"/g, 'id="$1d"').replace(/url\(#(\w+)\)/g, 'url(#$1d)')}</g>` : ''}</g>`;
   // `cut`: a hole through it (a hood's opening).
   if (o.cut) { const c = nid(); g = `<clipPath id="${c}"><path clip-rule="evenodd" d="M-260,-260H260V360H-260Z${o.cut}"/></clipPath><g clip-path="url(#${c})">${g}</g>`; }
   return g;

@@ -1,6 +1,6 @@
 // The sale-quality costumes (src/ui/costumes): ?c=camel|kurdish, ?a=0,30,90 the angles, ?size=, ?who=man|woman|boy|girl,
 // ?small=1 the phone sizes and black silhouettes. __draw(c, who, deg, pose) for a film stepped by the page's clock.
-import { DEFAULT, normalize, setAnime, setClean, type Fig } from '../src/ui/figure';
+import { DEFAULT, figureSvg, normalize, setAnime, setClean, type Fig } from '../src/ui/figure';
 import { camel } from '../src/ui/costumes/camel';
 import { kurdish } from '../src/ui/costumes/kurdish';
 setAnime(true); setClean(false);
@@ -26,4 +26,6 @@ if (q.get('small')) h += `<div class="row">${[48, 72, 112].map((s) => cell(draw(
 document.getElementById('g')!.innerHTML = h;
 if (q.get('bg')) document.body.style.background = `#${q.get('bg')}`;
 (window as any).__draw = draw;
+(window as any).__raw = (c: string, w: string, deg: number, o: any = {}) => SUITS[c](fig(w), deg, o);
+(window as any).__plain = (w: string, o: any = {}) => figureSvg(fig(w), { plain: true, xp: 'happy', ...o });
 (window as any).__ready = true;

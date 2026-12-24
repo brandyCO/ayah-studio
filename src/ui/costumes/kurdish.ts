@@ -5,9 +5,9 @@ import { Lathe, Egg, View, both, fill, inside, line, mass, oval, poly, shift, tu
 import { kurdishDress } from './kurdishDress';
 import { HEAD_D, bodyFit, headOf, limb, type Fig, type Limb, type Xp } from './common';
 
-export interface Cloth { suit: Tone; suitD: string; sash: Tone; petals: string[]; stitch: string }
+export interface Cloth { suit: Tone; suitD: string; sash: Tone; petals: string[]; stitch: string; dress?: Tone; sleeve?: Tone }
 export const KURD: Record<string, Cloth> = {
-  slate: { suit: { c: '#4F6D94', sh: '#1B1A4E', op: 0.32 }, suitD: '#36507A', sash: { c: '#C93A4B', sh: '#4E0C3A', op: 0.36 }, petals: ['#FFD166', '#FFF3DC', '#7FC4A5'], stitch: '#F1C65B' },
+  slate: { suit: { c: '#4F6D94', sh: '#1B1A4E', op: 0.32 }, suitD: '#36507A', dress: { c: '#3765AE', sh: '#1D1C66', op: 0.36 }, sleeve: { c: '#4A80CC', sh: '#1D1C72', op: 0.34 }, sash: { c: '#C93A4B', sh: '#4E0C3A', op: 0.36 }, petals: ['#FFD166', '#FFF3DC', '#7FC4A5'], stitch: '#F1C65B' },
   olive: { suit: { c: '#7F8A5C', sh: '#1F2A2E', op: 0.32 }, suitD: '#5C663D', sash: { c: '#E0892F', sh: '#6B1F1A', op: 0.34 }, petals: ['#FFF3DC', '#8E2F3C', '#FFE08A'], stitch: '#F6D77A' },
   cocoa: { suit: { c: '#9A6B52', sh: '#3A1030', op: 0.32 }, suitD: '#74493A', sash: { c: '#1F8A83', sh: '#0B2A50', op: 0.36 }, petals: ['#FFD166', '#FFF3DC', '#F2796B'], stitch: '#FFD98A' },
 };
