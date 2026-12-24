@@ -24,7 +24,7 @@ import { AWARD_DRAWS, AWARD_SHAPES } from './awardArt';
 export const AWARD_BOX = { w: 100, h: 115 };
 export interface AwardDraw { (o: { step: number; earned: boolean; num: string | null; w: number; h: number; dark: boolean }): SVGSVGElement | HTMLElement }
 /** Bump when a drawing changes, so phones draw it again instead of showing the kept picture. */
-export const AWARD_VERSION = 3;
+export const AWARD_VERSION = 4;
 export const AWARDS: Partial<Record<string, AwardDraw>> = { ...AWARD_DRAWS };
 /** Each drawn family's plain shape in its colours (no person): shown under the drawing until it has filled in. */
 export const AWARD_SHAPES_OF: Partial<Record<string, AwardDraw>> = { ...AWARD_SHAPES };

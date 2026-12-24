@@ -77,10 +77,11 @@ function shapeD(k: Shape, d: number): string {
 }
 
 /** A figure as a nested SVG at (x, y), s x its 200 x 262 box; hands in badge units. */
-function person(f: Fig, o: { arms?: [ArmS | null, ArmS | null]; xp?: Xp; x?: number; y?: number; s?: number; lean?: number }) {
+type Face = { tilt?: number; gaze?: [number, number]; look?: { lid?: number; smile?: boolean } };
+function person(f: Fig, o: { arms?: [ArmS | null, ArmS | null]; xp?: Xp; x?: number; y?: number; s?: number; lean?: number; face?: Face }) {
   const s = o.s ?? 0.76, x = o.x ?? CX - 100 * s, y = (o.y ?? 0) + 2;
   let svg: string, hands: ([number, number] | null)[] = [null, null];
-  if (o.arms) { const fa = figureArms(f, o.arms, o.xp); svg = fa.svg; hands = fa.hands; } else svg = figureSvg(f, { still: true, plain: true, xp: o.xp });
+  if (o.arms) { const fa = figureArms(f, o.arms, o.xp, o.face); svg = fa.svg; hands = fa.hands; } else svg = figureSvg(f, { still: true, plain: true, xp: o.xp, ...o.face });
   svg = svg.replace(/<svg viewBox="0 0 200 262"[^>]*>/, `<svg x="${P2(x)}" y="${P2(y)}" width="${P2(200 * s)}" height="${P2(262 * s)}" viewBox="0 0 200 262" overflow="visible">`)
     .replace(/<rect[^>]*class="fg-shadow"[^>]*\/>/, '').replace(/<ellipse[^>]*class="fg-shadow"[^>]*\/>/, '');
   const L = ((o.lean ?? 0) * Math.PI) / 180, fx = x + 100 * s, fy = y + 210 * s;
@@ -142,6 +143,13 @@ function headphones(cx: number, cy: number, w: number): string {
     <rect x="${cx - w - 9}" y="${cy - 6}" width="15" height="26" rx="7" fill="#FF6B6B"/><rect x="${cx + w - 6}" y="${cy - 6}" width="15" height="26" rx="7" fill="#FF6B6B"/>
     <rect x="${cx - w - 9}" y="${cy + 8}" width="15" height="12" rx="6" fill="#E04848"/><rect x="${cx + w - 6}" y="${cy + 8}" width="15" height="12" rx="6" fill="#E04848"/>`;
 }
+/** Recitation reaching an ear: three arcs widening away from it and a small ayah marker riding them. */
+function soundIn(x: number, y: number, sd: number): string {
+  return [7, 13, 19].map((r, i) => `<path d="M${x + sd * r * 0.5},${y - r} a${r},${r} 0 0 ${sd > 0 ? 1 : 0} 0,${2 * r}" stroke="#fff" stroke-width="4.5" fill="none" stroke-linecap="round" opacity="${0.95 - i * 0.25}"/>`).join('');
+}
+function zs(x: number, y: number): string {
+  return [[0, 0, 15], [14, -16, 11], [24, -30, 8]].map(([dx, dy, f]) => `<text x="${x + dx}" y="${y + dy}" font-family="Nunito, sans-serif" font-weight="1000" font-size="${f}" fill="#fff" opacity=".9">z</text>`).join('');
+}
 function cat(x: number, y: number, k: number): string {
   const C = { lt: '#FFC68A', b: '#F5A04E', sh: '#D67E2C', dp: '#A85E1A' };
   return `<g transform="translate(${x} ${y}) scale(${k})"><path d="M-30,6 C-34,-14 -12,-22 8,-19 C28,-16 36,-4 31,7 C25,14 -26,14 -30,6Z" fill="${C.b}"/>
@@ -158,18 +166,20 @@ function bird(x: number, y: number, k: number): string {
     <path d="M-4,8 v4 M2,8 v4" stroke="#F2A21E" stroke-width="2" stroke-linecap="round"/></g>`;
 }
 function smoke(x: number, y: number): string {
-  return `<path d="M${x},${y} C${x + 14},${y - 12} ${x - 8},${y - 26} ${x + 8},${y - 40} C${x + 22},${y - 52} ${x + 6},${y - 62} ${x + 18},${y - 72}" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" opacity=".8"/>
-    <g transform="translate(${x + 20} ${y - 84}) scale(1.1)"><path d="M0,6 c-8,-11 -22,-2 -13,9 l13,11 13,-11 c9,-11 -5,-20 -13,-9Z" fill="#FF7EB8"/></g>`;
+  // Two soft wisps of incense curling up (no shape at the end: a heart there read as a balloon on a string).
+  return `<path d="M${x},${y} C${x + 14},${y - 12} ${x - 8},${y - 26} ${x + 8},${y - 40} C${x + 18},${y - 50} ${x + 8},${y - 58} ${x + 14},${y - 66}" stroke="#fff" stroke-width="5.5" fill="none" stroke-linecap="round" opacity=".75"/>
+    <path d="M${x - 4},${y - 4} C${x - 16},${y - 16} ${x + 2},${y - 28} ${x - 8},${y - 42}" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" opacity=".5"/>`;
 }
 function mabkhara(x: number, y: number): string {
   return `<g transform="translate(${x} ${y})"><path d="M-16,-8 h32 l-6,14 h-20 Z" fill="#C98A3A"/><path d="M-16,-8 h32 l-2,4 h-28 Z" fill="#E8B25E"/><path d="M-6,6 h12 l4,12 h-20 Z" fill="#A86A26"/>
     <path d="M-10,-12 q10,-8 20,0" fill="#E8B25E"/><circle cx="0" cy="-12" r="3" fill="#FF8A3A"/></g>`;
 }
 function brick(x: number, y: number, k = 1): string {
-  return `<g transform="translate(${x} ${y}) scale(${k})"><path d="M-22,-8 L14,-14 L24,-6 L-12,0 Z" fill="#FFE680"/><path d="M-22,-8 L-12,0 L-12,12 L-22,4 Z" fill="#EE9F00"/><path d="M-12,0 L24,-6 L24,6 L-12,12 Z" fill="#FFC800"/>${spark(18, -16, 6)}</g>`;
+  // A sandstone block like the wall's (a gold block with a glint read as a gold bar), mortar line on its face.
+  return `<g transform="translate(${x} ${y}) scale(${k})"><path d="M-22,-8 L14,-14 L24,-6 L-12,0 Z" fill="#FCE9C4"/><path d="M-22,-8 L-12,0 L-12,12 L-22,4 Z" fill="#C99A5E"/><path d="M-12,0 L24,-6 L24,6 L-12,12 Z" fill="#EFCF96"/><path d="M-12,6 L24,0" stroke="#D9B27A" stroke-width="1.6"/></g>`;
 }
 function wall(x: number, y: number): string {
-  const b = (bx: number, by: number) => `<rect x="${bx}" y="${by}" width="26" height="12" rx="2.5" fill="#E07A5A"/><rect x="${bx}" y="${by + 8}" width="26" height="4" rx="1.5" fill="#B9553A"/>`;
+  const b = (bx: number, by: number) => `<rect x="${bx}" y="${by}" width="26" height="12" rx="2.5" fill="#EFCF96"/><rect x="${bx}" y="${by + 8}" width="26" height="4" rx="1.5" fill="#C99A5E"/>`;
   return `<g transform="translate(${x} ${y})">${b(0, 0)}${b(28, 0)}${b(14, -14)}${b(-14, -14)}${b(0, -28)}</g>`;
 }
 function cloth(x: number, y: number): string {
@@ -220,7 +230,7 @@ const stars = (pts: number[][], c = '#fff') => pts.map(([x, y, r]) => spark(x, y
 const dots = (pts: number[][], c = '#fff', o = 0.7) => pts.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r ?? 2.2}" fill="${c}" opacity="${o}"/>`).join('');
 
 // ------------------------------------------------------------------------------------------------ the families
-type Scene = { arms?: [ArmS | null, ArmS | null]; xp?: Xp; hold?: number; pose?: number; s?: number; y?: number; x?: number; lean?: number;
+type Scene = { arms?: [ArmS | null, ArmS | null]; xp?: Xp; face?: Face; hold?: number; pose?: number; s?: number; y?: number; x?: number; lean?: number;
   back?: (p: ReturnType<typeof person>) => string; front?: (p: ReturnType<typeof person>) => string; over?: (p: ReturnType<typeof person>) => string };
 export type Fam = { id: string; name: string; shape: Shape; c: [string, string, string]; tiers: string[]; scene: Scene; cast?: Partial<Fig> };
 const FAMS: Fam[] = [
@@ -228,7 +238,7 @@ const FAMS: Fam[] = [
     xp: 'happy', lean: 10, arms: [{ x: -50, y: 150, hand: 'cup', elbow: [-100, 166], front: true }, { x: 52, y: 118, hand: 'palm', elbow: [104, 156], front: true }],
     front: (p) => flame((p.hands[0][0] + p.hands[1][0]) / 2 - 6, p.hands[0][1] - 24, 1.0), over: () => wind(198, 112, 0.95) } },
   { id: 'pages', name: 'Pages read', shape: 'tablet', c: ['#1FA58C', '#6FDCC5', '#0E6F5E'], tiers: ['10', '100', '604', '2K', '6K'], scene: {
-    hold: 3, xp: 'read', y: 4, s: 0.74, back: () => dots([[40, 90], [164, 84], [150, 120]], '#BFF5E8'), over: () => teaGlass(170, 176) } },
+    hold: 3, xp: 'happy', face: { tilt: 6, gaze: [0, 0.85], look: { lid: 0.16, smile: true } }, y: -14, s: 0.74, back: () => dots([[40, 90], [164, 84], [150, 120]], '#BFF5E8'), over: () => teaGlass(170, 176) } },
   { id: 'surahs', name: 'Surahs finished', shape: 'khatam', c: ['#2E9E5B', '#7BDA9C', '#1B6B3C'], tiers: ['1', '10', '30', '60', '114'], scene: {
     hold: 2, xp: 'excited', lean: -6, back: () => stars([[38, 100, 6], [164, 92, 7], [156, 140, 4]], '#FFF3B0'), over: () => stars([[146, 132, 5]], '#FFE680') } },
   { id: 'juz', name: 'Juz completed', shape: 'octagon', c: ['#4A55C9', '#8E98F2', '#2B3290'], tiers: ['1', '5', '10', '20', '30'], scene: {
@@ -236,21 +246,23 @@ const FAMS: Fam[] = [
     back: () => stars([[34, 96, 6], [168, 92, 7], [36, 156, 4], [168, 156, 4]], '#DDE2FF'),
     front: (p) => rubHizb((p.hands[0][0] + p.hands[1][0]) / 2, p.hands[0][1] - 4, 34, METAL[2]) + stars([[p.hands[1][0] + 18, p.hands[1][1] - 40, 6]], '#FFF3B0') } },
   { id: 'kahf', name: 'Al-Kahf Fridays', shape: 'cave', c: ['#C98B4A', '#F0C285', '#8A5626'], tiers: ['1', '4', '12', '26', '52'], scene: {
-    xp: 'calm', arms: [{ x: -62, y: 150, elbow: [-96, 118], front: true }, { x: 74, y: 112, hand: 'grip', elbow: [100, 150], front: true }],
+    xp: 'peace', face: { tilt: 8 }, lean: -4,
+    arms: [{ x: -62, y: 150, elbow: [-96, 118], front: true }, { x: 70, y: 100, hand: 'grip', elbow: [100, 146], front: true }],
     back: () => `<path d="M30,230 C30,110 170,110 170,230Z" fill="#6E4320" opacity=".45"/>` + sun(100, 78, 13),
     front: (p) => mabkhara(p.hands[1][0], p.hands[1][1] - 6), over: (p) => smoke(p.hands[1][0] + 2, p.hands[1][1] - 20) } },
   { id: 'listen', name: 'Hours of recitation', shape: 'hexagon', c: ['#2F7FD6', '#7DB9F2', '#1C548F'], tiers: ['1', '10', '50', '200', '500'], scene: {
-    xp: 'peace', arms: [{ x: -10, y: 120, elbow: [-74, 150], front: true }, null],
+    xp: 'peace', face: { tilt: -9 }, lean: 5, arms: [{ x: -10, y: 112, elbow: [-74, 146], front: true }, null],
     back: () => [52, 74].map((r, i) => `<path d="M${100 - r},${70} a${r},${r} 0 0 0 0,${70}" stroke="#CDE6FF" stroke-width="4.5" fill="none" opacity="${0.75 - i * 0.3}" stroke-linecap="round"/><path d="M${100 + r},${70} a${r},${r} 0 0 1 0,${70}" stroke="#CDE6FF" stroke-width="4.5" fill="none" opacity="${0.75 - i * 0.3}" stroke-linecap="round"/>`).join(''),
-    front: (p) => { const [hx, hy] = p.at(100, 74); return headphones(hx, hy, 42 * p.s); }, over: (p) => { const [x, y] = p.at(156, 132); return cat(x + 4, y, 0.78); } } },
+    front: (p) => { const [hx, hy] = p.at(100, 74); return headphones(hx, hy, 42 * p.s); },
+    over: (p) => { const [hx, hy] = p.at(100, 74), w = 42 * p.s; return soundIn(hx - w - 14, hy + 8, -1) + marker(hx - w - 26, hy - 30, 10, ''); } } },
   { id: 'lessons', name: 'Lessons passed', shape: 'diamond', c: ['#E2558A', '#F79BBE', '#A82E5E'], tiers: ['1', '25', '100', '300', '1K'], scene: {
-    xp: 'wow', lean: -11, arms: [{ x: -118, y: 70, hand: 'palm', bend: 0.3 }, { x: 118, y: 70, hand: 'palm', bend: 0.3 }], y: 10,
+    xp: 'happy', face: { tilt: -6 }, lean: -11, arms: [{ x: -118, y: 70, hand: 'palm', bend: 0.3 }, { x: 118, y: 70, hand: 'palm', bend: 0.3 }], y: 10,
     over: (p) => { const [x, y] = p.at(100, KID ? 66 : 40); return books(x, y); } } },
   { id: 'memo', name: 'Ayat memorised', shape: 'circle', c: ['#7A55D8', '#B49BF5', '#4E2FA0'], tiers: ['10', '100', '500', '1.5K', '6K'], scene: {
     xp: 'think', lean: 8, arms: [null, { x: 22, y: 62, elbow: [82, 116], front: true }],
     over: () => marker(30, 74, 13, '١') + marker(170, 66, 15, '٢') + marker(176, 118, 11, '٣') } },
   { id: 'trees', name: 'Surahs by heart', shape: 'shield', c: ['#D9A21B', '#FFD866', '#94680A'], tiers: ['1', '5', '15', '38', '114'], scene: {
-    xp: 'thanks', arms: [{ x: 4, y: 116, elbow: [-90, 140], front: true }, { x: 26, y: 122, elbow: [92, 146], front: true }],
+    xp: 'thanks', face: { tilt: 8 }, lean: -3, arms: [{ x: 4, y: 116, elbow: [-90, 140], front: true }, { x: 26, y: 122, elbow: [92, 146], front: true }],
     back: () => `<ellipse cx="100" cy="176" rx="74" ry="34" fill="#FFF1B0" opacity=".45"/>` + dots([[40, 110, 3], [160, 104, 3], [52, 160, 2.4], [150, 162, 2.4]], '#FFF7D6', 0.9),
     front: (p) => { const [x, y] = p.at(124, 150); return coin(x, y, 0.95); } } },
   { id: 'water', name: 'Surah reviews', shape: 'mihrab', c: ['#159C9A', '#62D6CF', '#0B6463'], tiers: ['5', '25', '100', '300', '1K'], scene: {
@@ -260,19 +272,25 @@ const FAMS: Fam[] = [
     xp: 'happy', lean: -8, arms: [{ x: -62, y: 150, elbow: [-96, 118], front: true }, { x: 78, y: 26, hand: 'palm', elbow: [104, 96] }],
     back: () => wall(18, 186), over: (p) => brick(p.hands[1][0] - 2, p.hands[1][1] - 14, 1.15) } },
   { id: 'dhikr', name: 'Dhikr', shape: 'scallop', c: ['#1F9E73', '#6CDBB2', '#0F6B4C'], tiers: ['1K', '10K', '50K', '100K', '500K'], scene: {
-    hold: 1, xp: 'kind', lean: 6, back: () => dots([[38, 104, 3], [162, 96, 3], [48, 150, 2.4]], '#BFF5DE'), over: () => bird(150, 30, 1.25) } },
+    hold: 1, xp: 'kind', face: { tilt: 8, gaze: [0.45, 0.5], look: { lid: 0.08 } }, lean: 6, back: () => dots([[38, 104, 3], [162, 96, 3], [48, 150, 2.4]], '#BFF5DE'), over: () => bird(150, 30, 1.25) } },
   { id: 'adhkar', name: 'Adhkar sessions', shape: 'heptagon', c: ['#3FA9E0', '#9AD8F7', '#1F6E9E'], tiers: ['7', '30', '100', '365', '1K'], scene: {
-    xp: 'dua', arms: [{ x: -25, y: 116, hand: 'cup', elbow: [-88, 150], front: true }, { x: 25, y: 116, hand: 'cup', elbow: [88, 150], front: true }],
+    xp: 'dua', face: { tilt: -6 }, lean: 4, arms: [{ x: -27, y: 100, hand: 'cup', elbow: [-88, 140], front: true }, { x: 27, y: 100, hand: 'cup', elbow: [88, 140], front: true }],
     over: () => sun(26, 66, 15) + crescent(176, 64, 15, '#FFF1B0') + stars([[186, 96, 3.5], [160, 50, 2.6]]) } },
   { id: 'lanterns', name: "Du'a lanterns", shape: 'lantern', c: ['#5B3FBF', '#9C86F2', '#35227F'], tiers: ['10', '100', '500', '1.5K', '5K'], scene: {
     xp: 'happy', lean: -8, arms: [{ x: -62, y: 150, elbow: [-96, 118], front: true }, { x: 100, y: -30, hand: 'grip', bend: 0.4 }],
     back: () => stars([[34, 96, 4], [60, 70, 3], [164, 150, 3.5]]), over: (p) => lanternP(p.hands[1][0], p.hands[1][1] + 34, 1.2) } },
   { id: 'nights', name: 'Peaceful nights', shape: 'cloud', c: ['#2C3E8F', '#6476D6', '#18245C'], tiers: ['7', '30', '100', '180', '365'], scene: {
-    xp: 'yawn', arms: [{ x: 30, y: 116, elbow: [-78, 136], front: true }, { x: -30, y: 120, elbow: [78, 142], front: true }],
-    back: () => crescent(162, 84, 16) + stars([[36, 100, 4], [56, 78, 3], [178, 124, 3]]), front: (p) => { const [x, y] = p.at(100, 162); return pillow(x, y); } } },
+    xp: 'peace', face: { tilt: 13 }, lean: 6, arms: [{ x: 30, y: 104, elbow: [-78, 130], front: true }, { x: -30, y: 108, elbow: [78, 136], front: true }],
+    back: () => crescent(162, 84, 16) + stars([[36, 100, 4], [56, 78, 3], [178, 124, 3]]), front: (p) => { const [x, y] = p.at(108, 140); return pillow(x, y); },
+    over: () => zs(146, 62) } },
   { id: 'fullday', name: 'Days full of light', shape: 'rainbow', c: ['#F2A516', '#FFD36B', '#B26F00'], tiers: ['1', '7', '30', '100', '365'], scene: {
-    xp: 'happy', arms: [{ x: -118, y: 46 }, { x: 118, y: 46 }], y: 8,
-    over: () => Array.from({ length: 7 }, (_, i) => { const a = Math.PI + (i / 6) * Math.PI; return lanternP(100 + Math.cos(a) * 80, 104 + Math.sin(a) * 74, 0.52); }).join('') } },
+    // She strings up the day's seven lanterns between her hands (a ring of them round her head read as a halo).
+    xp: 'happy', face: { tilt: -7 }, lean: -4, y: 2,
+    arms: [{ x: -108, y: 100, hand: 'grip', elbow: [-118, 132], front: true }, { x: 108, y: 92, hand: 'grip', elbow: [118, 126], front: true }],
+    front: (p) => { const [a, b] = p.hands, cx = (a[0] + b[0]) / 2, cy = Math.max(a[1], b[1]) + 34;
+      const at = (t: number) => [(1 - t) ** 2 * a[0] + 2 * t * (1 - t) * cx + t * t * b[0], (1 - t) ** 2 * a[1] + 2 * t * (1 - t) * cy + t * t * b[1]];
+      return `<path d="M${a[0]},${a[1]} Q${cx},${cy} ${b[0]},${b[1]}" stroke="#8C5A2E" stroke-width="2.4" fill="none"/>`
+        + Array.from({ length: 7 }, (_, i) => { const [x, y] = at((i + 0.5) / 7); return lanternP(x, y + 17, 0.5); }).join(''); } } },
   { id: 'goals', name: 'Every goal met', shape: 'squircle', c: ['#58B82E', '#A2E27E', '#357A16'], tiers: ['7', '30', '100', '180', '365'], scene: {
     xp: 'wink', lean: 8, arms: [{ x: -80, y: 28, hand: 'thumb', bend: 0.5 }, { x: 56, y: 118, hand: 'grip', elbow: [96, 150], front: true }],
     front: (p) => clipboard(p.hands[1][0] + 8, p.hands[1][1] - 26) } },
@@ -383,7 +401,7 @@ export function badgeSvg(F: Fam, o: { step: number; earned: boolean; num: string
   // The person is the same in every tier, size and theme: drawn once per family (the figure is most of a badge's cost,
   // ~250 ms at 6x CPU), so the rows and the five tiers after the first cost only the rim.
   const pk = o.who ? '' : F.id;
-  const p = (pk && PEOPLE.get(pk)) || person(f, { arms: sc.arms, xp: sc.xp, s: (sc.s ?? 0.76) * BIG, y: sc.y, x: sc.x, lean: sc.lean });
+  const p = (pk && PEOPLE.get(pk)) || person(f, { arms: sc.arms, xp: sc.xp, face: sc.face, s: (sc.s ?? 0.76) * BIG, y: sc.y, x: sc.x, lean: sc.lean });
   if (pk) PEOPLE.set(pk, p);
   const face = S(9);
   // rim: the 3D edge under it, the metal, its lit upper-left half, the face inside
@@ -394,8 +412,10 @@ export function badgeSvg(F: Fam, o: { step: number; earned: boolean; num: string
     <path d="M-20,250 L120,-20 L150,-20 L10,250Z" fill="#fff" opacity=".08"/>${sc.back && earned && !small ? sc.back(p) : ''}<path d="${face}" fill="none" stroke="${cd}" stroke-width="10" opacity=".35" transform="translate(0 4)"/></g>`;
   // the person: whole above the badge's middle, inside the outline below it (the feet never show)
   const clip = `<clipPath id="P${id}"><path d="${face}"/><rect x="-60" y="-80" width="320" height="${CY + 80}"/></clipPath>`;
-  const shadow = `<g clip-path="url(#F${id})" opacity=".28"><g transform="translate(6 4)" filter="url(#K${id})">${p.svg}</g></g>`;
-  const fig = `<g clip-path="url(#P${id})">${p.svg}${sc.front ? sc.front(p) : ''}</g>`;
+  // Small (Stats, claim rows: 36-56 px): the person comes closer, head and hands filling the face, so they don't turn to mush.
+  const zoom = (g: string) => (small ? `<g transform="translate(${CX} 92) scale(1.3) translate(${-CX} -92)">${g}</g>` : g);
+  const shadow = small ? '' : `<g clip-path="url(#F${id})" opacity=".28"><g transform="translate(6 4)" filter="url(#K${id})">${p.svg}</g></g>`;
+  const fig = `<g clip-path="url(#P${id})">${zoom(p.svg + (sc.front ? sc.front(p) : ''))}</g>`;
   let deco = '', rimDeco = '';
   if (earned && step === 1 && !small) rimDeco += along(S(2.5), 26).map(([x, y]) => `<circle cx="${x}" cy="${y + 0.8}" r="2.4" fill="${m.dp}"/><circle cx="${x}" cy="${y}" r="2.4" fill="#fff"/>`).join('');
   if (earned && step >= 2) {
@@ -415,7 +435,8 @@ export function badgeSvg(F: Fam, o: { step: number; earned: boolean; num: string
   // the lock under the person; on a small empty badge it sits large in the middle, where the person would be
   const lock = earned || n ? '' : `<g transform="translate(${CX} ${small ? `${CY - 10}) scale(1.9)` : `${CY + R + 4})`}"><rect x="-15" y="-6" width="30" height="24" rx="6" fill="${L.lock}"/><path d="M-9,-6 v-6 a9,9 0 0 1 18,0 v6" stroke="${L.lock}" stroke-width="5" fill="none"/><circle cy="5" r="3.4" fill="${L.hole}"/></g>`;
   const silh = earned ? '' : ` filter="url(#G${id})"`;
-  const over = sc.over && (earned || !small) ? sc.over(p) : '';
+  // the props round the person only from 64 px (smaller: the person alone, closer)
+  const over = sc.over && !small ? sc.over(p) : '';
   // Locked: the person shrunk to fit whole inside the outline, a soft shade of the face; under 64 px only the empty shape
   // and its lock (a person that small reads as a lump).
   let who = `<g${silh}>${earned ? shadow : ''}${fig}${over}</g>`;
