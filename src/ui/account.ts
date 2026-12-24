@@ -162,8 +162,8 @@ export async function exportData() {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-/** Privacy · Terms of use, under the sign-in buttons and the account menu. */
+/** Privacy and Terms of use (no dot between them: in Arabic it reads as a zero), under the sign-in buttons and the account menu. */
 function legalLinks(): HTMLElement {
   const a = (page: 'privacy' | 'terms', k: 'acc.privacy' | 'acc.terms') => h('a', { href: `${import.meta.env.BASE_URL}${page}.html`, target: '_blank', rel: 'noopener' }, t(k));
-  return h('p', { class: 'muted small' }, a('privacy', 'acc.privacy'), ' · ', a('terms', 'acc.terms'));
+  return h('p', { class: 'muted small', style: 'display:flex;flex-wrap:wrap;gap:6px 20px' }, a('privacy', 'acc.privacy'), a('terms', 'acc.terms'));
 }

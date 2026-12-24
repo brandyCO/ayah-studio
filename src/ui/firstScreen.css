@@ -56,7 +56,7 @@ dialog.fs1.up .fs1-sky { opacity: 1; }
 .fs1-g { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #fff; }
 .fs1-g svg { width: 17px; height: 17px; }
 .fs1-sign:disabled { opacity: .6; }
-.fs1-legals { margin: 0; text-align: center; color: rgba(255, 255, 255, .6); font: 700 13px/1.4 var(--ui-round, system-ui); }
+.fs1-legals { margin: 0; display: flex; justify-content: center; flex-wrap: wrap; gap: 0 18px; color: rgba(255, 255, 255, .6); font: 700 13px/1.4 var(--ui-round, system-ui); }
 .fs1-legal { color: rgba(255, 255, 255, .85); text-decoration: none; padding: 6px 4px; }
 .fs1-link { border: 0; background: none; color: rgba(255, 255, 255, .85); font: 800 var(--fs-m, 15px)/1 var(--ui-round, system-ui); padding: 10px; cursor: pointer; }
 
