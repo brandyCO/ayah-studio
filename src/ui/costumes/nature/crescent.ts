@@ -5,7 +5,7 @@
 import { Lathe, View, fill, mass, oval, poly, shift, tube, type P2, type P3, type Tone } from '../../costume3d';
 import { headShade } from '../common';
 import { mat, place, type V3 } from '../../rig/skeleton';
-import { HEAD, deepLathe, type Costume, type Move, type Now } from '../kit/build';
+import { HEAD, deepLathe, type Costume, type Move, type Now, type Pose } from '../kit/build';
 import { type Stance, type SuitPose } from '../kit/frame';
 import { Hood, fur, legTube, padFoot, woolCuff, openTo } from '../kit/parts';
 
@@ -46,15 +46,37 @@ function moonArt(at: (p: P2) => P2, eye: number): string {
   const lash = (x: number, y: number, dx: number) => `<path d="M${x},${y}l${dx},6" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>`;
   if (eye === 0) face = fill(poly(oval(ex, ey, 16, 20, 30, -20)), INK) + fill(poly(oval(ex - 5, ey - 8, 6, 6.5, 16)), '#FFFFFF') + fill(poly(oval(ex + 5, ey + 8, 2.6, 2.6, 12)), '#FFFFFF');
   else if (eye === 1) face = fill(`M${ex - 16},${ey + 2}Q${ex},${ey - 5} ${ex + 16},${ey - 1}A16,15 0 0 1 ${ex - 16},${ey + 2}Z`, INK) + fill(poly(oval(ex - 4, ey + 6, 4, 3.4, 14)), '#FFFFFF') + `<path d="M${ex - 18},${ey + 3}Q${ex},${ey - 6} ${ex + 18},${ey - 1}" stroke="${INK}" stroke-width="4.4" fill="none" stroke-linecap="round"/>` + lash(ex - 16, ey + 3, -4) + lash(ex - 9, ey + 0.5, -2.5);
-  else face = `<path d="M${ex - 17},${ey + 1}Q${ex},${ey + 13} ${ex + 17},${ey}" stroke="${INK}" stroke-width="4.4" fill="none" stroke-linecap="round"/>` + lash(ex - 14, ey + 5, -4) + lash(ex - 6, ey + 8, -2);
+  else face = `<path d="M${ex - 17},${ey + 1}Q${ex},${ey + 13} ${ex + 17},${ey}" stroke="${INK}" stroke-width="4.4" fill="none" stroke-linecap="round"/>` + lash(ex - 10, ey + 6, -1) + lash(ex - 2, ey + 8.5, 0);
   face += fill(poly(oval(mx + 22, my - 12, 10, 6.5, 18)), '#FF9C7A', ' fill-opacity=".55"') + `<path d="M${mx - 9},${my}Q${mx},${my + 9} ${mx + 10},${my - 1}" stroke="${INK}" stroke-width="4" fill="none" stroke-linecap="round"/>`;
   const [c1x, c1y] = at([-70, -40]), [c2x, c2y] = at([-20, -142]), [c3x, c3y] = at([30, -150]);
   const pits = fill(poly(oval(c1x, c1y, 7, 5, 24, 30)), GOLD.sh, ' fill-opacity=".22"') + fill(poly(oval(c2x, c2y, 5, 4, 20, -20)), GOLD.sh, ' fill-opacity=".2"') + fill(poly(oval(c3x, c3y, 4, 3, 20, -30)), GOLD.sh, ' fill-opacity=".2"');
   return mass([D], GOLD, { dx: -9, dy: -6, over: pits }) + face;
 }
 
-const OPEN = 2.2, LOOP = 8;
-const beats: Move[] = [];
+const OPEN = 2.2, LOOP = 8, GROUND = 208;
+/** The round: the moon gets heavier, nods off and tips her over; she staggers, shoves it up, it wakes with a start; it settles. */
+const T = { droop: 0.9, nod: 1.7, deep: 2.5, shove: 3.2, wake: 3.32, phew: 4.0, look: 4.9, heavy: 6.2, back: 7.0 };
+const NOD: Pose = { px: -8, py: 4, roll: -5, bend: 5, bend2: 0, hr: -8, hp: -2, s1: -4, a0: 168, b0: 160, a1: -24, b1: -60, w1: 0, heel0: 0, heel1: 14, tip: -18, wake: -1 };
+const DEEP: Pose = { px: -22, py: 8, roll: -10, bend: 10, bend2: 0, hr: -14, hp: -4, hh: 3, s0: 4, s1: -6, a0: 182, b0: 172, a1: -44, b1: -96, w1: 0, heel0: 0, heel1: 30, tip: -32, wake: -1 };
+const SHOVE: Pose = { px: -6, py: -6, roll: 6, bend: -8, bend2: 0, tall: 1.04, hr: 8, hp: 6, hh: 0, s0: -8, s1: -2, a0: 214, b0: 212, w0: 10, a1: -14, b1: -40, w1: 0, heel0: 18, heel1: 0, tip: -8, wake: 1 };
+const PHEW: Pose = { px: 2, py: 5, roll: 2, bend: 6, bend2: 0, tall: 0.98, hr: 4, hp: -4, s0: 2, s1: 2, a0: 154, b0: 140, w0: 0, a1: -8, b1: -24, heel0: 0, heel1: 0, tip: 0, wake: 1 };
+const LOOK: Pose = { px: 4, py: 0, roll: 3, bend: 0, bend2: 0, tall: 1, hr: -6, hp: 8, a1: -2, b1: -30, tip: 4, wake: 1 };
+const beats: Move[] = [
+  // (the opening: she rises in an arc the way the moon does, asleep, and settles)
+  { at: -0.05, in: 0.02, feel: 'soft', to: { up: -640, px: -110, roll: -14, tip: -10, wake: -1 } },
+  { at: 0.15, in: 1.25, feel: 'soft', to: { up: 18, px: -10, roll: 4, tip: 6 } },
+  { at: 1.4, in: 0.3, feel: 'soft', to: { up: 0, px: 0, roll: 0, py: 5, tall: 0.97, tip: -2 } },
+  { at: 1.7, in: 0.4, feel: 'pop', to: { py: 0, tall: 1, tip: 0, wake: 0 } },
+  // (the round)
+  { at: OPEN + T.droop, in: 0.5, feel: 'soft', to: { tip: -6, hr: -4, px: -3 } },
+  { at: OPEN + T.nod, in: 0.36, feel: 'soft', to: NOD, lag: { a1: 0.06, b1: 0.1 } },
+  { at: OPEN + T.deep, in: 0.3, feel: 'soft', to: DEEP, lag: { a1: 0.05, b1: 0.09, a0: 0.04 } },
+  { at: OPEN + T.shove, in: 0.12, feel: 'snap', to: SHOVE, lag: { tip: 0.04 } },
+  { at: OPEN + T.phew, in: 0.4, feel: 'soft', to: PHEW },
+  { at: OPEN + T.look, in: 0.5, feel: 'soft', to: LOOK },
+  { at: OPEN + T.heavy, in: 0.6, feel: 'soft', to: { tip: -4, wake: 0, hp: 2, hr: -2 } },
+  { at: OPEN + T.back, in: 0.6, feel: 'soft', to: 'rest' },
+];
 
 export const crescent: Costume = {
   id: 'crescent', who: { body: 3, skin: 1, hair: 4, hairC: 0, head: 0, beard: 0 }, stance: STANCE, heads: [0, 30], swaps: [15], film: { bg: PAPER.slice(1), at: [0, -40], high: 520 },
@@ -71,7 +93,8 @@ export const crescent: Costume = {
     const home = (p: P2): P2 => { const q = F.inHead([p[0], p[1], -20])[0]; return [q[0], q[1]]; };
     const mb = (() => { const P = [MA, MB, [MFACE[0] - 60, MFACE[1] - 50] as P2, [10, -190] as P2].map(home), xs = P.map((p) => p[0]), ys = P.map((p) => p[1]); return [Math.min(...xs) - 50, Math.min(...ys) - 50, Math.max(...xs) - Math.min(...xs) + 100, Math.max(...ys) - Math.min(...ys) + 100] as [number, number, number, number]; })();
     return [
-      ...k.floor({ rx: 64, tint: '#2B2153' }),
+      { name: 'under', svg: `<rect x="-400" y="${GROUND + 3}" width="800" height="700" fill="${PAPER}"/>`, box: [-400, GROUND + 3, 800, 700], on: 'world', cell: 200, placed: true, when: { by: 'born', is: 0 } },
+      ...k.floor({ rx: 64, tint: '#2B2153' }).map((a) => ({ ...a, when: { by: 'born', is: 1 } })),
       ...[0, 1, 2].map((e): any => ({ name: `moon${e}`, svg: moonArt(home, e), on: 'moon', placed: true, cell: 12, box: mb, when: { by: 'moonEye', is: e } })),
       { name: 'legFar', svg: mass([D[far]], STOCK, { dx: -6, dy: -4 }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far),
       { name: 'legNear', svg: mass([D[near]], STOCK, { dx: -6, dy: -4 }), on: (p) => F.leg(near, p[0], p[1]), cell: 7 }, foot(near),
@@ -89,13 +112,13 @@ export const crescent: Costume = {
     return [well, face, hood];
   },
   play: {
-    open: OPEN, loop: LOOP, beats, lag: {},
-    faces: { calm: { xp: 'calm', gaze: [0, 0] }, kind: { xp: 'kind', gaze: [0, 0] }, peace: { xp: 'peace', gaze: [0, 0] }, relief: { xp: 'relief', gaze: [0, 0] }, listen: { xp: 'listen', gaze: [0, 0] }, shy: { xp: 'shy', gaze: [0, 0] }, yawn: { xp: 'yawn', gaze: [0, 0] }, happy: { xp: 'happy', gaze: [0, 0] }, soft: { xp: 'happy', gaze: [-0.5, -0.9], act: { mouth: 'smile' } } },
-    mood: [[0, 'soft']],
-    hands: [[[0, 'pinch']], [[0, 'pinch']]],
+    open: OPEN, loop: LOOP, beats, lag: { tip: 0.05 },
+    faces: { calm: { xp: 'calm', gaze: [0, 0] }, kind: { xp: 'kind', gaze: [0, 0] }, peace: { xp: 'peace', gaze: [0, 0] }, relief: { xp: 'relief', gaze: [0, 0] }, listen: { xp: 'listen', gaze: [0, 0] }, shy: { xp: 'shy', gaze: [0, 0] }, yawn: { xp: 'yawn', gaze: [0, 0] }, happy: { xp: 'happy', gaze: [0, 0] }, wow: { xp: 'wow', gaze: [-0.4, -0.8], act: { mouth: 'oh' } }, oops: { xp: 'wow', gaze: [-0.6, -0.6], act: { mouth: 'gasp' } }, push: { xp: 'wow', gaze: [-0.5, -0.9], act: { mouth: 'grit' } }, soft: { xp: 'happy', gaze: [-0.5, -0.9], act: { mouth: 'smile' } } },
+    mood: [[0, 'peace'], [1.75, 'kind'], [2.0, 'soft'], [OPEN + T.nod + 0.1, 'wow'], [OPEN + T.deep + 0.08, 'oops'], [OPEN + T.shove - 0.12, 'push'], [OPEN + T.wake + 0.12, 'wow'], [OPEN + T.phew, 'relief'], [OPEN + T.look, 'soft']],
+    hands: [[[0, 'pinch'], [OPEN + T.nod, 'open'], [OPEN + T.phew + 0.1, 'pinch']], [[0, 'open'], [OPEN + T.nod, 'open']]],
     own(q: Now) {
-      const { p, P, F } = q;
-      p.moonEye = 1; p.moonTip = 0;
+      const { t, p, P, F, C } = q;
+      p.born = t >= 1.45 ? 1 : 0; p.moonEye = (C.wake ?? 0) > 0.5 ? 0 : (C.wake ?? 0) < -0.5 ? 2 : 1; p.moonTip = C.tip ?? 0;
       const at = place(P.head, F.rests.head, F.own.moon.at); const a = (-q.p.moonTip * Math.PI) / 180, c = Math.cos(a), sn = Math.sin(a); P.moon = mat([c, -sn, 0, sn, c, 0, 0, 0, 1], at as V3);
     },
   },
