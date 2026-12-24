@@ -4,7 +4,7 @@ Owner decision 2026-12-24: Family ships with the public launch, for people aged 
 accounts, no teachers. Spec: the section "Launch version: Family for 13 and up" in the Claude Doc "Monaya Family:
 the parent and child plan, A to Z". If it isn't ready and checked in time, the app launches without it.
 
-Migration `supabase/migrations/20261224100000_family.sql`, tests `supabase/tests/family13.test.sql` (54 checks).
+Migration `supabase/migrations/20261224100000_family.sql`, tests `supabase/tests/family13.test.sql` (56 checks).
 Not live: it goes in only on Marwan's go (supabase.yml).
 
 ## Rules the server keeps
@@ -78,7 +78,7 @@ refresh quietly).
   "family": {"id": "uuid (upload path)", "name": "Our family", "created_at": "…", "code": "123456", "code_until": "…", "token": "…", "token_until": "…"},
   "me": {"mid": "k3m9…", "role": "organiser", "share": true, "report_push": 1, "may_record": true, "age_band": "18+"},
   "members": [{"mid": "…", "role": "member", "share": true, "joined_at": "…", "name": "Bilal",
-               "figure": "…", "streak": 3, "me": false}],
+               "figure": "…", "streak": 3, "days": 37, "today": true, "me": false}],   // figure, streak, days, today: null unless sharing
   "goals": [{"id": 7, "member": "mid", "set_by": "mid", "kind": "surah", "target": 113, "ref": null,
              "promise": "Park on Saturday", "due": "2027-01-01", "state": "accepted", "done_at": null}],
   "cheers": [{"id": 4, "kind": "cheer", "line": 3, "at": "…", "from": "mid", "seen": false, "back": false}],

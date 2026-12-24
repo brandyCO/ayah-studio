@@ -331,8 +331,17 @@ begin
         'name', public.fam_name(m.user_id),
         'figure', case when m.share then (select figure from public.rank_players where user_id = m.user_id) end,
         'streak', case when m.share then (select streak from public.rank_players where user_id = m.user_id) end,
+        -- this week's days with points (Saturday bit 0 … Friday bit 6) and whether today counts yet, on their own
+        -- clock (Ranks days are Islamic days: after Maghrib it is already tomorrow's)
+        'days', case when m.share then (select coalesce(sum(1 << (d.day - public.rank_week(lt.d))), 0) from public.rank_days d
+                 where d.user_id = m.user_id and d.score > 0
+                   and d.day between public.rank_week(lt.d) and public.rank_week_last(public.rank_week(lt.d))) end,
+        'today', case when m.share then exists (select 1 from public.rank_days d
+                 where d.user_id = m.user_id and d.score > 0 and d.day between lt.d and lt.d + 1) end,
         'me', m.user_id = me) order by m.joined_at), '[]'::jsonb)
-      from public.fam_members m where m.family = r.family),
+      from public.fam_members m
+      cross join lateral (select (now() + make_interval(mins => public.fam_off(m.user_id)))::date as d) lt
+      where m.family = r.family),
     'goals', (select coalesce(jsonb_agg(jsonb_build_object('id', g.id,
         'member', (select mid from public.fam_members where family = g.family and user_id = g.member),
         'set_by', (select mid from public.fam_members where family = g.family and user_id = g.set_by),
