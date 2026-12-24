@@ -27,6 +27,8 @@ const ten = (x: number, y: number, s = 1, op = 1, back = false) => `<svg class="
 const lantern = (x: number, y: number, lit = 1, s = 1) => `<svg class="pr" style="left:${x}px;top:${y}px;width:${30 * s}px" viewBox="0 0 30 48">${lit ? `<circle cx="15" cy="27" r="15" fill="#FFD866" opacity=".28"/>` : ''}<path d="M15 2v5" stroke="#8A6A2A" stroke-width="2.4" stroke-linecap="round"/><path d="M9 8h12l-2 4h-8z" fill="#C98A1E"/><path d="M8 12h14c3 6 3 22 0 28H8c-3-6-3-22 0-28z" fill="${lit ? '#FFB43A' : '#7B8191'}"/><path d="M11 15h8c2 5 2 17 0 22h-8c-2-5-2-17 0-22z" fill="${lit ? '#FFF1B0' : '#A7ACB8'}"/><path d="M8 40h14l-2 4h-10z" fill="#C98A1E"/></svg>`;
 const flame = (x: number, y: number, s = 1, lean = 0) => `<svg class="pr" style="left:${x}px;top:${y}px;width:${44 * s}px;transform:rotate(${lean}deg);transform-origin:50% 90%" viewBox="0 0 44 60"><ellipse cx="22" cy="40" rx="20" ry="18" fill="#FFB43A" opacity=".22"/><path d="M22 2C30 16 40 24 40 38a18 18 0 0 1-36 0C4 28 12 22 14 12c3 6 6 8 8 8 0-6-2-12 0-18z" fill="#FF7A1A"/><path d="M22 22c5 8 10 12 10 19a10 10 0 0 1-20 0c0-6 4-9 6-14 1 3 3 4 4 4 0-3 0-6 0-9z" fill="#FFC93C"/><path d="M22 36c3 3 5 5 5 8a5 5 0 0 1-10 0c0-3 2-5 5-8z" fill="#FFF6C8"/></svg>`;
 const wind = (x: number, y: number, op = 1, flip = false) => `<svg class="pr" style="left:${x}px;top:${y}px;width:70px;opacity:${op};transform:scaleX(${flip ? -1 : 1})" viewBox="0 0 70 50"><g fill="none" stroke="#BFD3EA" stroke-width="4" stroke-linecap="round"><path d="M2 10h40c8 0 10-8 4-9"/><path d="M8 26h52"/><path d="M2 42h36c8 0 10 7 4 8"/></g></svg>`;
+const glow = (cx: number, cy: number, s = 1) => `<svg class="pr b" style="left:${cx - 60 * s}px;top:${cy - 60 * s}px;width:${120 * s}px" viewBox="0 0 120 120"><circle cx="60" cy="60" r="58" fill="#FFB43A" opacity=".14"/><circle cx="60" cy="60" r="36" fill="#FFD866" opacity=".2"/></svg>`;
+const leaf = (x: number, y: number, r = 0) => `<svg class="pr" style="left:${x}px;top:${y}px;width:18px;transform:rotate(${r}deg)" viewBox="0 0 18 12"><path d="M1 6C5 0 13 0 17 6C13 12 5 12 1 6z" fill="#7DBE4C"/><path d="M2 6h14" stroke="#4E8A2A" stroke-width="1.4"/></svg>`;
 const tiles = (x: number, y: number, op = 1) => `<div class="pr tiles" style="left:${x}px;top:${y}px;opacity:${op}">${[['#FFC93C', '#E0A100', '★ 25'], ['#58CC02', '#46A302', '✓ 96%'], ['#1CB0F6', '#1899D6', '⏱ 3:12']].map(([c, d, t]) => `<b style="border-color:${c};box-shadow:0 3px 0 ${d}"><i style="background:${c}"></i>${t}</b>`).join('')}</div>`;
 const sparks = (x: number, y: number, c = GOLD) => `<svg class="pr" style="left:${x}px;top:${y}px;width:60px" viewBox="0 0 60 60"><g fill="${c}"><path d="M30 4l3 10 10 3-10 3-3 10-3-10-10-3 10-3z"/><path d="M10 34l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/><path d="M50 36l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6z"/></g></svg>`;
 const notebook = (x: number, y: number) => `<svg class="pr" style="left:${x}px;top:${y}px;width:74px" viewBox="0 0 74 80"><rect x="6" y="8" width="58" height="68" rx="6" fill="#3E8EDE"/><rect x="10" y="10" width="50" height="62" rx="4" fill="#FFFDF4"/><g stroke="#CFE0F3" stroke-width="2"><path d="M16 26h38M16 38h38M16 50h38M16 62h38"/></g><g fill="#8A94A6">${[16, 26, 36, 46, 56].map((cx) => `<rect x="${cx - 2}" y="3" width="4" height="12" rx="2"/>`).join('')}</g><path d="M20 44l8 8 18-20" fill="none" stroke="#58CC02" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M52 70l18-30 4 3-18 30-6 3z" fill="#FFC93C"/><path d="M50 76l2-6 4 3z" fill="#5B4A3A"/></svg>`;
@@ -35,21 +37,27 @@ const ans = (c: string, label: string) => `<div class="ans" style="background:${
 
 // ---------- the moments ----------
 const ROWS: Row[] = [
+  { name: 'Streak kept', len: '3.0 s · the flame is kept safe, never blown on', story: 'A gust hits the flame in his hands; he turns his back to the wind and cups it close, it grows tall and steady, then he holds it out to you with a nod.', panels: [
+    { t: '0.3', cap: 'A gust hits it', k: { h0: [0.42, 0.3], h1: [0.72, 0.28], hz: [0.6, 0.6], open: [true, true], face: 'wow', look: [1.6, 1.4], tilt: 4, dip: 1, yaw: 14 }, prop: flame(170, 226, 0.95, -40) + wind(196, 218, 1, true) + leaf(212, 206, 30) + leaf(218, 252, -20) },
+    { t: '0.8', cap: 'Turns his back, cups it', k: { h0: [-0.66, 0.3], h1: [-0.3, 0.32], hz: [0.7, 0.7], open: [true, true], face: 'kind', look: [-1.6, 1.8], dip: 8, tilt: -6, yaw: -46 }, prop: flame(46, 236, 0.85, -4) + wind(196, 230, 0.6, true) },
+    { t: '1.6', cap: 'It grows tall and steady', k: { h0: [0.42, 0.26], h1: [0.74, -0.08], hz: [0.6, 0.6], open: [true, true], face: 'wow', look: [1.4, -0.6], dip: 2, yaw: 10 }, prop: glow(192, 222, 0.58) + flame(155, 170, 1.45) + sparks(192, 142) },
+    { t: '2.4', cap: 'Holds it out to you, a nod', k: { h0: [0.42, 0.22], h1: [0.74, -0.06], hz: [0.8, 0.8], open: [true, true], face: 'happy', look: [0, 0], dip: 5, yaw: 0 }, prop: glow(180, 232, 0.62) + flame(152, 190, 1.25) },
+  ] },
   { name: 'Right answer', len: '0.8 s · plays after most answers, never holds up the next question', story: 'A quick yes: he sees it, a small fist and a nod, then a smile to you. Now and then (about 1 in 4) the thumbs up instead; the hop stays for 5 in a row.', panels: [
-    { t: '0.0', cap: 'Sees the answer', k: { ...REST, face: 'happy', look: [1.2, 2.6], dip: 2, tilt: 3 }, prop: ans('#58CC02', 'Great!') },
+    { t: '0.0', cap: 'Sees the answer', k: { ...REST, face: 'wow', look: [1.4, 3], dip: 4, tilt: 7, yaw: 20 }, prop: ans('#58CC02', 'Great!') },
     { t: '0.15', cap: 'Yes: small fist, a nod', k: { h0: [-0.6, 0.3], h1: [0.44, -0.42], hz: [0, 0.3], face: 'laugh', look: [0, 0.6], dip: 5, sq: 0.95, tilt: -2 }, prop: ans('#58CC02', 'Great!') },
-    { t: '0.45', cap: 'Smiles to you', k: { h0: [-0.62, 0.3], h1: [0.5, 0.22], face: 'happy', look: [0, 0], dip: -0.5 }, prop: ans('#58CC02', 'Great!') },
+    { t: '0.45', cap: 'Smiles to you', k: { h0: [-0.62, 0.3], h1: [0.7, 0.06], hz: [0, 0.5], open: [false, true], face: 'happy', look: [0, 0], dip: 3, tilt: -6, yaw: -12 }, prop: ans('#58CC02', 'Great!') },
     { t: 'or', cap: 'Now and then: thumbs up', k: { face: 'happy', look: [0, 0] }, pose: 'thumb', prop: ans('#58CC02', 'Great!') },
   ] },
   { name: 'Wrong answer', len: '1.2 s · calm, never a frown or a hand on the chin', story: 'Kind first: he looks at you with a soft smile, shows the right answer with an open hand, then an open hand to you: "it\'s all right".', panels: [
     { t: '0.0', cap: 'A kind look at you', k: { ...REST, face: 'kind', look: [0, 0], tilt: 6, dip: 2 }, prop: ans('#FF4B4B', 'Correct answer:') },
-    { t: '0.35', cap: 'Shows the right one', k: { h0: [-0.62, 0.3], h1: [0.74, 0.5], hz: [0, 0.35], open: [false, true], face: 'kind', look: [1.6, 2.8], tilt: 4, dip: 3 }, prop: ans('#FF4B4B', 'Correct answer:') },
+    { t: '0.35', cap: 'Shows the right one', k: { h0: [-0.62, 0.3], h1: [0.8, 0.86], hz: [0, 0.2], open: [false, true], face: 'kind', look: [1.6, 3.4], tilt: 8, dip: 5, yaw: 24 }, prop: ans('#FF4B4B', 'Correct answer:') },
     { t: '0.8', cap: '"It\'s all right"', k: { face: 'kind', look: [0, 0], dip: 1.5, tilt: -3 }, pose: 'encourage', prop: ans('#FF4B4B', 'Correct answer:') },
   ] },
   { name: '10 in a row', tag: 'pick', len: '2.8 s · bigger than 5: he does something with the number', story: 'Catch the 10: a real jump (crouch 0.13 s, up 0.2 s), he grabs the 10 out of the air, lands holding it up like a cup, then tosses it back to its place.', panels: [
     { t: '0.5', cap: 'Crouch, eyes on the 10', k: { h0: [-0.44, 0.72], h1: [0.42, 0.74], sq: 0.84, dip: 5, tilt: -3, face: 'excited', look: [0, -2.6], yaw: 22 }, prop: ten(66, 58, 0.9) },
-    { t: '0.83', cap: 'Grabs it at the top', k: { h: 56, h0: [-0.32, -1.16], h1: [0.32, -1.16], open: [true, true], sq: 1.12, flare: 0.2, face: 'wow', look: [0, -2.6] }, prop: ten(60, 64, 1, 1, true) },
-    { t: '1.4', cap: 'Lands holding it up', k: { h0: [-0.3, -1.06], h1: [0.3, -1.06], open: [true, true], sq: 0.86, dip: 3, flare: 0.3, face: 'laugh', yaw: -35 }, prop: ten(62, 136, 1, 1, true) },
+    { t: '0.83', cap: 'Grabs it at the top', k: { h: 56, h0: [-0.32, -1.16], h1: [0.32, -1.16], open: [true, true], sq: 1.12, flare: 0.2, face: 'wow', look: [0, -2.6] }, prop: ten(60, 52, 1, 1, true) },
+    { t: '1.4', cap: 'Lands holding it up', k: { h0: [-0.3, -1.06], h1: [0.3, -1.06], open: [true, true], sq: 0.86, dip: 3, flare: 0.3, face: 'laugh', yaw: -35 }, prop: ten(62, 100, 1, 1, true) },
     { t: '2.1', cap: 'Tosses it back, a fist', k: { h0: [-0.6, 0.3], h1: [0.34, -0.2], hz: [0, 0.4], face: 'laugh', look: [0, 0], dip: 2 }, prop: ten(136, 44, 0.62, 0.9) + sparks(70, 70) },
   ] },
   { name: '10 in a row', tag: 'alt', len: 'idea B', story: 'A high five with a friend (same gender only): both jump in from the sides and the hands meet at the top. Riskier: the hands must meet exactly at every angle.', panels: [
@@ -57,7 +65,7 @@ const ROWS: Row[] = [
   ] },
   { name: 'Lesson complete', tag: 'pick', len: '3.0 s · with the three tiles (XP · accuracy · time)', story: 'Ta-da: no props. He hops round to face you with a happy "phew", then shows you the tiles with both open hands as they drop in.', panels: [
     { t: '0.2', cap: 'Turns to you', k: { ...REST, face: 'happy', look: [0, 0], yaw: 40, tilt: -3 } },
-    { t: '0.7', cap: '"Phew, done!"', k: { face: 'relief', look: [0, 0], sq: 1.04, tilt: 3 }, pose: 'relief' },
+    { t: '0.7', cap: '"Phew, done!"', k: { h0: [-0.74, 0.5], h1: [0.74, 0.48], open: [true, true], face: 'relief', look: [0, 0], sq: 0.94, dip: 5, tilt: 5 } },
     { t: '1.4', cap: 'Ta-da: look what you did', k: { h0: [-0.84, 0.52], h1: [0.84, 0.52], hz: [0.3, 0.3], open: [true, true], face: 'laugh', look: [0.4, 1.6], dip: 2, flare: 0.1 }, lift: 66, prop: tiles(7, 312) },
   ] },
   { name: 'Lesson complete', tag: 'alt', len: 'idea B', story: 'Ticks the last box in a lesson notebook (spiral rings, ruled lines and a pencil, so it never reads as a mushaf).', panels: [
@@ -70,12 +78,6 @@ const ROWS: Row[] = [
   ] },
   { name: 'Flawless lesson', tag: 'alt', len: 'idea B', story: 'Polishes a gold star with his sleeve until it shines. Clear, but not ours: the lanterns tie it to the lesson.', panels: [
     { t: '1.6', cap: 'Polishes the star', k: { h0: [-0.34, 0.12], h1: [0.04, 0.06], hz: [0.7, 0.8], open: [true, false], face: 'happy', look: [-0.8, 1.4], dip: 3 }, prop: star(60, 214) + sparks(40, 180) },
-  ] },
-  { name: 'Streak kept', len: '3.0 s · the flame is kept safe, never blown on', story: 'The wind blows at his small flame; he steps round and shelters it with both hands, it grows tall and steady, he looks at you and nods.', panels: [
-    { t: '0.3', cap: 'Wind at his flame', k: { ...REST, face: 'wow', look: [1.4, 1.6], tilt: 4, yaw: 24 }, prop: flame(172, 236, 0.7, -26) + wind(196, 226, 1, true) },
-    { t: '0.9', cap: 'Shelters it', k: { h0: [-0.1, 0.06], h1: [0.52, 0.06], hz: [0.9, 0.9], open: [true, true], face: 'kind', look: [1.4, 1.6], dip: 5, yaw: 35 }, prop: flame(150, 250, 0.66, -8) + wind(200, 246, 0.55, true) },
-    { t: '1.6', cap: 'It grows tall and steady', k: { h0: [-0.14, 0.04], h1: [0.6, 0.04], hz: [0.9, 0.9], open: [true, true], face: 'happy', look: [1.2, 0.6], dip: 2, yaw: 30 }, prop: flame(146, 206, 1.15) },
-    { t: '2.4', cap: 'To you, a nod', k: { h0: [-0.62, 0.3], h1: [0.72, 0.24], open: [false, true], face: 'happy', look: [0, 0], dip: 3, yaw: -20 }, prop: flame(172, 176, 1.1) },
   ] },
 ];
 
@@ -113,7 +115,7 @@ st.textContent = `body{margin:0;background:#131a26;font-family:Nunito,system-ui;
 document.head.append(st);
 const hd = document.createElement('div');
 hd.className = 'hd';
-hd.innerHTML = `<h1>The other moments: key poses</h1><p>Today's character, cleaned, drawn by the phone's own player (turns included). Not every moment is a jump; each one tells one small story. Green tag = my pick, dashed = idea B for the weak ones.</p>`;
+hd.innerHTML = `<h1>The moments: key poses</h1><p>Today's character, cleaned, drawn by the phone's own player (turns included). Not every moment is a jump; each one tells one small story. Green tag = my pick, dashed = idea B for the weak ones.</p>`;
 document.body.append(hd);
 const actors: StageActor[] = [];
 const mk = (cell: HTMLElement, k: Partial<Key>, pose: string | undefined, fig: number, cls = '') => {
