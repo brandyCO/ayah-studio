@@ -13,7 +13,7 @@
 import { ct } from '../../i18n/course';
 import { reduced, momentLight } from '../../ui/juice';
 import { AIR, AIR_TOP, AIR_VERSIONS, airArc, airBeats, airOf, type AirArc, type AirBeats } from '../../ui/moveLib';
-import { HI5_APART, hi5Beats, hopBeats, hopStand, joy5Beats } from '../../ui/actedMoves';
+import { HI5_APART, calmBeats, hi5Beats, hopBeats, hopStand, joy5Beats } from '../../ui/actedMoves';
 import { myFigureCode } from '../../ui/actor';
 import { DEFAULT, encode, parse } from '../../ui/figure';
 import { G } from '../../ui/physics';
@@ -42,11 +42,14 @@ interface Plan {
   acted: boolean;
   /** The hop (Duolingo's rhythm) instead of the flight from below: he stands on his spot, his shadow under him. */
   hop: boolean;
+  /** The one-jump five (one flight, one fist at the top): placed like the arc, no starburst, sparks or speed lines. */
+  calm: boolean;
 }
 /** How five and ten move: the hop (owner 2026-12-24, "duolinog ryhtym is like a real jump"), or the one flight from
  *  below the screen it replaced (kept to compare: localStorage flag:rowArc = 1 on this device). */
-export type Rhythm = 'hop' | 'arc';
-export const rowRhythm = (): Rhythm => { try { return localStorage.getItem('flag:rowArc') === '1' ? 'arc' : 'hop'; } catch { return 'hop'; } };
+export type Rhythm = 'hop' | 'arc' | 'calm';
+/** (the one-jump five, 2026-12-24: a rough version to compare, behind flag:rowCalm=1) */
+export const rowRhythm = (): Rhythm => { try { return localStorage.getItem('flag:rowArc') === '1' ? 'arc' : localStorage.getItem('flag:rowCalm') === '1' ? 'calm' : 'hop'; } catch { return 'hop'; } };
 /** The big number's font size (CSS px) and the bottom of its ink below its centre. */
 const NUM_SIZE = (n: 5 | 10) => (n === 10 ? 132 : 116);
 const inkBelow = (size: number) => { const edge = Math.round(size * 0.06), h = Math.round(size * 1.08) + edge; return -h / 2 + size * 0.9 + edge; };
@@ -94,9 +97,9 @@ function plan(n: 5 | 10, v: number, r: Rhythm = 'hop'): Plan {
   apex = Math.round(apex);
   // (the character is placed with its ground just over the top of its flight, moveLib.ts AIR_TOP: it flies below it;
   // the hop's ground is the spot he stands on, so his shadow lies under him)
-  const hop = acted && r === 'hop';
+  const calm = acted && !pair && r === 'calm', hop = acted && r === 'hop';
   rect.y = ground - Math.round(((hop ? hopStand(apex) : apex + AIR_TOP) + GROUND) * u);
-  return { W, H, aw, u, rect, ground, rise, numY, apex, v, bottom, numUp: (ground - numY) / u, roof: roofOf(numY), acted, hop };
+  return { W, H, aw, u, rect, ground, rise, numY, apex, v, bottom, numUp: (ground - numY) / u, roof: roofOf(numY), acted, hop, calm };
 }
 
 /** The template "{n} in a row!" in this language, split round the number: words before it, words after it (a piece
@@ -135,7 +138,7 @@ let warmed: { n: 5 | 10; v: number; r: Rhythm; code: string; p: Plan; me: StageA
  *  number (kept for the previews). */
 const HI = 100;
 const isHi = (n: 5 | 10, v: number) => n === 10 && v >= HI;
-const moveOf = (n: 5 | 10, v: number, hop = false) => (n === 5 ? (hop ? 'row5h' : 'row5') : isHi(n, v) ? (hop ? 'hi5h' : 'hi5') : 'row10');
+const moveOf = (n: 5 | 10, v: number, hop = false, calm = false) => (n === 5 ? (calm ? 'row5c' : hop ? 'row5h' : 'row5') : isHi(n, v) ? (hop ? 'hi5h' : 'hi5') : 'row10');
 /** The version the player is asked for: the side (and for the high five, bit 1 for the friend's part). */
 const trackV = (n: 5 | 10, v: number) => (isHi(n, v) ? v - HI : v);
 /** The key its versions are remembered under and how many it has: five is acted (the move and its mirror), ten is
@@ -173,8 +176,8 @@ export function warmInARow(n: 5 | 10, code?: string | null, v?: number, r: Rhyth
   const fr = hi ? warmed?.fr ?? stageActor('cel-actor row-actor', friendCode(c), p.aw) : null;
   // (its turned pictures drawn in quiet moments between answers, kept on the device; asked for at once when it plays)
   if (!reduced()) {
-    void me.warmMove(moveOf(n, mv, p.hop), p.rise, p.apex, false, trackV(n, mv));
-    if (fr) void fr.warmMove(moveOf(n, mv, p.hop), p.rise, p.apex, false, (trackV(n, mv) ^ 1) | 2);
+    void me.warmMove(moveOf(n, mv, p.hop, p.calm), p.rise, p.apex, false, trackV(n, mv));
+    if (fr) void fr.warmMove(moveOf(n, mv, p.hop, p.calm), p.rise, p.apex, false, (trackV(n, mv) ^ 1) | 2);
   }
   warmed = { n, v: mv, r, code: c ?? '', p, me, fr };
 }
@@ -254,18 +257,18 @@ export async function playInARow(n: 5 | 10, code?: string | null, v?: number, r:
   if (!w) return;
   warmed = null;
   const { p, me, fr } = w, mv = w.v, acted = p.acted, hi = isHi(n, mv), { name, dir } = acted ? { name: 'joy', dir: mv % 2 ? -1 : 1 } : airOf(mv);
-  const big = n === 10, lite = momentLight(), still = reduced(), g = moveOf(n, mv, p.hop), dur = still ? 1500 : MOVE_MS[g];
+  const big = n === 10, lite = momentLight(), still = reduced(), g = moveOf(n, mv, p.hop, p.calm), dur = still ? 1500 : MOVE_MS[g];
   const P = drawPictures(n, p);
   const { W, H, u, ground, numY } = p;
   const cx = W / 2, px = (x: number) => cx + x * u, py = (y: number) => ground - y * u;
   // The flight (one gravity, moveLib.ts; the acted five keyed pose to pose, actedMoves.ts) and what the scene answers
   // it with.
-  const A = airArc(p.rise, p.apex), J = !acted ? null : p.hop ? hopBeats(hi, p.rise, p.apex, p.bottom, HEAD)
+  const A = airArc(p.rise, p.apex), J = !acted ? null : p.calm ? calmBeats(p.rise, p.apex, p.bottom, HEAD) : p.hop ? hopBeats(hi, p.rise, p.apex, p.bottom, HEAD)
     : { ...(hi ? hi5Beats : joy5Beats)(p.rise, p.apex, p.bottom, HEAD), lands: [] as number[] };
   const B: AirBeats = J ? {
     // (the number bursts above them as their heads come in; at the hit, sparks at the fist, or where the two hands meet)
-    num: J.in + 0.03, hit: false, lines: true, orb: null, splash: -1,
-    bursts: [hi ? { t: J.hit - 0.01, x: 0, y: p.apex + HANDS_UP, n: 34, p: 1 } : { t: J.hit - 0.02, x: FIST_X * dir, y: p.apex + FIST_UP, n: 26, p: 1 }],
+    num: J.in + 0.03, hit: false, lines: !p.calm, orb: null, splash: -1,
+    bursts: p.calm ? [] : [hi ? { t: J.hit - 0.01, x: 0, y: p.apex + HANDS_UP, n: 34, p: 1 } : { t: J.hit - 0.02, x: FIST_X * dir, y: p.apex + FIST_UP, n: 26, p: 1 }],
   } : airBeats(mv, big, A, p.numUp, p.bottom);
   const E = J ? { in: J.in, out: J.out } : edgeTimes(A, p.bottom);
   const ms = (x: number) => Math.round(x * 1000);
@@ -321,7 +324,7 @@ export async function playInARow(n: 5 | 10, code?: string | null, v?: number, r:
   const sz = Math.round(FIG_W * (hi ? 1.05 : p.hop ? 0.6 : 1.3) * u);
   const scy = Math.max(py(p.apex + (hi ? HANDS_UP - 6 : p.hop ? HOP_STAR_UP : STAR_UP)), postBot + 6 + sz * 0.57);
   const sxy = [px(hi ? 0 : (p.hop ? HOP_STAR_X : STAR_X) * dir) - sz / 2, scy - sz / 2];
-  const starOut = J && P.star ? s.layer({ k: 1, c: '#00000000', x: sxy[0], y: sxy[1], w: sz, h: sz, ox: 0.5, oy: 0.5 }) : -1;
+  const starOut = J && P.star && !p.calm ? s.layer({ k: 1, c: '#00000000', x: sxy[0], y: sxy[1], w: sz, h: sz, ox: 0.5, oy: 0.5 }) : -1;
   const starPop = starOut >= 0 ? s.layer({ k: 1, c: '#00000000', x: 0, y: 0, w: sz, h: sz, ox: 0.5, oy: 0.5, p: starOut, op: 0 }) : -1;
   const starTurn = starPop >= 0 ? s.layer({ i: P.star, x: 0, y: 0, w: sz, h: sz, ox: 0.5, oy: 0.5, p: starPop }) : -1;
   // The ball of light, with two fainter ones trailing it.
@@ -408,6 +411,8 @@ export async function playInARow(n: 5 | 10, code?: string | null, v?: number, r:
     s.hap(ms(E.in), [8]);
     // (the acted five: a light tick as he sees the number; the high five: when the friend's look meets the user's)
     if (J) s.hap(ms(J.look), [6]);
+    // (the one-jump five: one firm tick with the fist)
+    if (J && p.calm) s.hap(ms(J.hit), [12]);
     // (the hop: a soft tick each time his feet land)
     for (const t of J?.lands ?? []) s.hap(ms(t), [7]);
     for (const b of B.bursts) s.hap(ms(b.t), b.p > 0.8 ? [14] : [8]);
@@ -440,7 +445,7 @@ export async function playInARow(n: 5 | 10, code?: string | null, v?: number, r:
   const burst = (x: number, y: number, k: number, power: number) => stage.call('sparksDo', { id: sid, a: 'burst', x, y, n: Math.round(k * (lite ? 0.6 : 1)), power });
   const on = (e: MomentEvent) => {
     // (the number bursts where it arrives, the uppercut's at the fist that hits it; claps, the star and the hug at the body)
-    if (e.n === 'num') { if (name !== 'uppercut') burst(cx, numY, big ? 46 : B.hit ? 36 : 28, big || B.hit ? 1.05 : 0.8); }
+    if (e.n === 'num') { if (name !== 'uppercut' && !p.calm) burst(cx, numY, big ? 46 : B.hit ? 36 : 28, big || B.hit ? 1.05 : 0.8); }
     else if (/^b\d+$/.test(e.n)) {
       const b = B.bursts[Number(e.n.slice(1))];
       if (b) burst(name === 'uppercut' ? cx : px(b.x), name === 'uppercut' ? numY + inkBelow(NUM_SIZE(n)) * 0.5 : py(b.y), b.n, b.p);

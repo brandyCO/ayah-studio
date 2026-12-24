@@ -13,7 +13,7 @@ L.style.cssText = 'position:fixed;inset:0;padding:90px 24px;font:700 22px Nunito
 L.innerHTML = '<div style="height:16px;border-radius:8px;background:#e5e5e5;margin-bottom:40px"><div style="width:60%;height:100%;border-radius:8px;background:#58cc02"></div></div>Which word means "mercy"?<div style="margin-top:30px;display:grid;gap:14px">' + ['رَحْمَة', 'نُور', 'سَلَام'].map((w) => `<div style="border:2px solid #e5e5e5;border-bottom-width:4px;border-radius:14px;padding:18px;text-align:center;font-size:28px">${w}</div>`).join('') + '</div>';
 document.body.append(L);
 const row = await import('/src/native/moments/rowScene.ts');
-window.__warm = (n, v) => row.warmInARow(n, null, v);
-window.__go = (n, v) => { void row.playInARow(n, null, v); };
+window.__warm = (n, v, r) => row.warmInARow(n, null, v, r || row.rowRhythm());
+window.__go = (n, v, r) => { void row.playInARow(n, null, v, r || row.rowRhythm()); };
 window.__ready = true;
 </script></body>

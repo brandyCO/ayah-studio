@@ -3223,7 +3223,7 @@ const pcOf = (P: Plan, [u, v]: number[]) => `${n2((100 + u * K) / 2)}% ${n2((P.h
 // like the raised arms). [screen-left arm, screen-right arm]; null = that arm hangs at rest.
 export type PoseName = 'happy' | 'proud' | 'cheer' | 'encourage' | 'think' | 'surprised' | 'salam' | 'dua' | 'heart' | 'pump' | 'point' | 'thumb'
   | 'grateful' | 'shy' | 'determined' | 'excited' | 'relief' | 'welcome' | 'listen' | 'sleepy' | 'takbir' | 'qiyam'
-  | 'clap' | 'laugh' | 'peek' | 'amazed' | 'hug' | 'chin' | 'offer';
+  | 'clap' | 'laugh' | 'peek' | 'amazed' | 'hug' | 'chin' | 'offer' | 'fist' | 'fistL' | 'fistOut' | 'fistOutL';
 const POSES: Record<PoseName, [ArmS | null, ArmS | null]> = {
   happy: [{ x: -114, y: 116 }, { x: 114, y: 116 }],                                                  // a right answer: arms open
   proud: [{ x: -64, y: 150, elbow: [-98, 116], front: true }, { x: 64, y: 150, elbow: [98, 116], front: true }], // hands on the hips
@@ -3241,6 +3241,13 @@ const POSES: Record<PoseName, [ArmS | null, ArmS | null]> = {
   grateful: [{ x: 4, y: 116, elbow: [-90, 140], front: true }, { x: 26, y: 122, elbow: [92, 146], front: true }], // both hands on the heart
   shy: [{ x: -8, y: 168, elbow: [-60, 130], front: true }, { x: 12, y: 172, elbow: [62, 132], front: true }], // hands together low, fidgeting
   determined: [{ x: -62, y: 150, elbow: [-96, 118], front: true }, { x: 88, y: -4, elbow: [106, 96] }], // a fist up, a hand on the hip
+  // Five in a row, one jump (2026-12-24): one fist punched straight up the outside at the top ("yes!", never across the
+  // face), the elbow nearly straight and firm, the other arm left at rest; and its mirror.
+  fist: [null, { x: 82, y: -64, elbow: [100, 24] }],
+  fistL: [{ x: -82, y: -64, elbow: [-100, 24] }, null],
+  // on the way up it sweeps out to the side (never up past the cheek)
+  fistOut: [null, { x: 112, y: 30, elbow: [92, 84] }],
+  fistOutL: [{ x: -112, y: 30, elbow: [-92, 84] }, null],
   excited: [{ x: -68, y: 50, elbow: [-64, 122], front: true }, { x: 68, y: 50, elbow: [64, 122], front: true }], // fists by the cheeks
   relief: [null, { x: 30, y: -42, elbow: [108, -2], front: true }],                   // a hand wipes the forehead
   welcome: [{ x: -118, y: 46 }, { x: 118, y: 46 }],                                                 // arms open wide
@@ -3292,6 +3299,7 @@ export const POSE_FACE: Record<PoseName, Xp> = {
   grateful: 'thanks', shy: 'shy', determined: 'set', excited: 'excited', relief: 'relief', welcome: 'happy', listen: 'listen', sleepy: 'yawn',
   takbir: 'read', qiyam: 'read',
   clap: 'happy', laugh: 'laugh', peek: 'aside', amazed: 'wow', hug: 'thanks', chin: 'think', offer: 'kind',
+  fist: 'happy', fistL: 'happy', fistOut: 'happy', fistOutL: 'happy',
 };
 /** Where one arm is `t` of the way from rest to a pose (u units): on the way it swings out in an arc and bends a
  *  little; past 1 it overshoots (the follow-through), then settles. A cup, a point or a thumbs up stays a fist until
