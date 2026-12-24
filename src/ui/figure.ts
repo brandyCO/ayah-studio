@@ -233,8 +233,14 @@ export function random(keepFace: number): Fig {
 let uid = 0;
 /** The anime finish (owner 2026-12-23, "anime quality for the whole character"): hard-edged cel shadows from one light at
  *  the top left, anime eyes (the white shaded under the lid, a lit iris, two catch lights, the lid's line), hands with a
- *  thumb and fingers, the robe's folds. On (owner pick "A", 2026-12-23); setAnime(false) shows the flat look. */
-let ANIME = true;
+ *  thumb and fingers, the robe's folds. On (owner pick "A", 2026-12-23; everywhere 2026-12-24); false = the flat look. */
+export const FINISH = true;
+/** THE switch for the finish across the whole app (owner 2026-12-24 "Yes critically": the finish everywhere). It is a
+ *  constant on purpose: every copy of this module (the page, the worker that draws the bendy players' pictures, the one
+ *  that draws the phone's native characters) reads the same value, so stills, moving characters and the phone's own
+ *  arms (bendyRig `cel`) always match. Threads that held the flat look off with their own line drop it at the merge. */
+let ANIME = FINISH;
+/** Benches only: flips the finish in this copy of the module (the page), never a worker's. */
 export const setAnime = (on: boolean) => { ANIME = on; };
 /** The gold standard finish (rulebook sec 14 + 17; Marwan "ok" 2026-12-24, on the bench until he approves it): every
  *  shade a hard step that leans 14 degrees towards violet (warm skin goes rosy, white cloth lavender), a third deep tone

@@ -249,6 +249,19 @@ function riding(T: number, camel: boolean): Want {
 }
 
 /** One bendy character. */
+/** Half the anime hand picture's side, hand units (the palm runs -15..25 across, the thumb to 26 up or down). */
+const HAND_B = 30;
+/** A hand drawn once at `s` device pixels a hand unit (a little over, for a clean edge once turned), or null where no
+ *  canvas can be made (then it is drawn in place each frame). */
+function handPicture(s: number, draw: (c: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D) => void): OffscreenCanvas | HTMLCanvasElement | null {
+  const n = Math.max(8, Math.ceil(2 * HAND_B * s * 1.5));
+  const cv: OffscreenCanvas | HTMLCanvasElement | null = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(n, n)
+    : typeof document !== 'undefined' ? Object.assign(document.createElement('canvas'), { width: n, height: n }) : null;
+  const c = cv?.getContext('2d') as OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D | null;
+  if (!cv || !c) return null;
+  c.scale(n / (2 * HAND_B), n / (2 * HAND_B)); c.translate(HAND_B, HAND_B); draw(c);
+  return cv;
+}
 export class Bendy {
   private lift: Spring; private sq: Spring; private bulge: Spring; private bend: Spring; private hip: Spring; private tilt: Spring;
   private hx: Spring; private hy: Spring; private hs: Spring; private dip: Spring; private flare: Spring;
@@ -744,11 +757,28 @@ export class Bendy {
    *  the box), x out along the forearm. Drawn over the sleeve, so the sleeve's end (its shade's width, round) is left
    *  out of it: the hand comes out of the cuff as in the drawing, where the sleeve lies over it. */
   private animeHand(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, x: number, y: number, ang: number, sd: number) {
-    const R = this.R, k = R.r / 25, Sd = R.skinD ?? 'rgba(0,0,0,.18)', sn = Math.sin(ang);
+    const R = this.R, k = R.r / 25, sn = Math.sin(ang);
     const t = Math.abs(sn) > 0.3 ? Math.sign(sd * sn) || 1 : Math.sign(-Math.cos(ang)) || 1;
+    // Drawn once per side and size into a picture, then only turned into place each frame: its clips, creases and thumb
+    // drawn every frame cost ~0.5 ms a character at 12x CPU (owner 2026-12-24: the finish everywhere, as smooth).
+    // Sizes in steps of ~12 % (the body's squash changes the scale every frame), drawn at the step's top.
+    const m = ctx.getTransform(), q = Math.ceil(Math.log2(Math.hypot(m.a, m.b) * k) * 6), s = 2 ** (q / 6), key = `${t}:${q}`;
+    let pic = this.handPics.get(key);
+    if (pic === undefined) {
+      pic = handPicture(s, (c) => this.animeHandIn(c, t)) ;
+      if (this.handPics.size > 6) this.handPics.clear();
+      this.handPics.set(key, pic);
+    }
+    ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.scale(k, k);
+    if (pic) ctx.drawImage(pic, -HAND_B, -HAND_B, 2 * HAND_B, 2 * HAND_B); else this.animeHandIn(ctx, t);
+    ctx.restore();
+  }
+  private handPics = new Map<string, OffscreenCanvas | HTMLCanvasElement | null>();
+  /** The anime hand in hand units (25 across, x out along the forearm), at the origin. */
+  private animeHandIn(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, t: number) {
+    const R = this.R, k = R.r / 25, Sd = R.skinD ?? 'rgba(0,0,0,.18)';
     const wx = -0.55 * 25, hw = R.ws / 2 / k;
     ctx.save();
-    ctx.translate(x, y); ctx.rotate(ang); ctx.scale(k, k);
     ctx.beginPath(); ctx.rect(-60, -60, 120, 120);
     ctx.moveTo(-40, -hw); ctx.lineTo(wx, -hw); ctx.arc(wx, 0, hw, -Math.PI / 2, Math.PI / 2); ctx.lineTo(-40, hw); ctx.closePath();
     ctx.clip('evenodd');
