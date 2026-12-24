@@ -3822,3 +3822,5 @@ export function bustMarkup(f: Fig, r = 17, zoom = false, att?: Parameters<typeof
     + `<circle cx="20" cy="20" r="${r}" fill="url(#${id}g)"/>${bgDeco(f.bg, 20, 20, r)}<circle cx="14" cy="12" r="${r * 0.7}" fill="#fff" opacity=".12" clip-path="url(#${id})"/><circle cx="20" cy="20" r="${r - r * .04}" fill="none" stroke="${shade(b, -.35)}" stroke-width="${r * .08}" opacity=".45"/>`
     + `<g clip-path="url(#${id})"><g transform="translate(${20 - r} ${20 - r}) scale(${s.toFixed(4)}) translate(${-(100 - w / 2)} ${-(cy - w / 2)})">${inner}</g></g>`;
 }
+/** What the costumes (src/ui/costumes) borrow from the figure: its hands and its skin tones. */
+export const COSTUME_KIT = { hand: (x: number, y: number, ang: number, skin: number, sd: number, type: Hand = 'fist') => hand5([x, y], ang, type, SKIN[skin][0], sd), skin: SKIN, feat: FEAT };
