@@ -168,7 +168,8 @@ function saddle(h: Egg, v: View, rig?: Record<string, string>): string {
     const [x, y] = v.at(h.pt(q, 1.03)), w = 5.4 * Math.min(1, 0.5 + fc);
     tassels += mass([curve([[x - w * 0.5, y - 3], [x + w * 0.5, y - 3], [x + w, y + 9], [x + w * 1.05, y + 16], [x, y + 18], [x - w * 1.05, y + 16], [x - w, y + 9]], true)], GOLD, { dx: -2.4, dy: -1 });
   }
-  const ball = mass([h.outline(v)], SAND, { dx: -14, dy: -8, cast: [h.outline(v)] }), cloth = inside(cut, mass([out], RED, { dx: -14, dy: -8, over: woven, dusk: WARM }));
+  // (under the cloth and in his shade, deeper than any of his own, and darkest where it goes in behind him: what is in front of it stands clear)
+  const ball = inside(h.outline(v), fill(h.outline(v), '#CE8149') + fill(poly(oval(v.x([0, 0, 0]) + 34, 92, 27, 40)), '#BE6C38')), cloth = inside(cut, mass([out], RED, { dx: -14, dy: -8, over: woven, dusk: WARM }));
   if (rig) Object.assign(rig, { hump: ball, fringe: tassels, cloth });
   return ball + tassels + cloth;
 }
@@ -255,7 +256,7 @@ function tassel(v: View, d: number): string {
 /** How he stands: the belly out, the shoulders back, the chin up. He holds out the leaves; the camel looks the other way. */
 export const SUIT_STANCE: { deg: number; pose: SuitPose } = { deg: -54, pose: {
   still: true, xp: 'happy', post: { hip: -16, chest: 6, hips: 0.12, shoulders: -0.12 },
-  arms: [{ s: [-34, 80, 0], e: [-80, 98, 28], h: [-117, 48, 63] }, { s: [34, 80, 0], e: [92, 104, -42], h: [48, 117, -24], ang: 2.82 }], branch: -74,
+  arms: [{ s: [-34, 80, 0], e: [-80, 98, 28], h: [-117, 48, 63] }, { s: [34, 75, 0], e: [94, 90, -50], h: [49, 116, -36], ang: 3.05 }], branch: -74,
   legs: [[[-19, 140, 2], [-28, 167, 15], [-30, 199, 0]], [[21, 140, 0], [40, 167, 17], [48, 200, -14]]], feet: [{ yaw: 6 }, { yaw: 48 }],
   head: { x: 4, turn: 20, tilt: 8, gaze: [-0.4, -0.35] }, lid: 0.56, look: 1, ground: true,
 } };
