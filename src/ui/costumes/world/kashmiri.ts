@@ -51,6 +51,8 @@ function sleeve(v: View, i: 0 | 1) {
   const tube = bandOf(P, W), mouth = poly(oval(1, 0, wq * 0.45, wq * 0.74, 36).map(([x, y]) => T(x, y))), band = poly(oval(-3.5, 0, wq * 0.62 + 3.5, wq + 0.6, 44).map(([x, y]) => T(x, y)));
   return { Q, z: v.z(top), tube, band, mouth };
 }
+/** Cold: the near sleeve folds across his belly, the far one tucks in behind it: a tight bundle. */
+const XB = [[0, 0.15, 1.05, 0.95], [0, 1.25, 0.7, 0.3]];
 /** The buta: a big gold teardrop, its tip curling up and out, a wool heart in it. */
 const drop = (s: number, r: number): P2[] => Array.from({ length: 45 }, (_, k) => { const a = (k / 44) * 2 * Math.PI, rr = r * (0.62 + 0.38 * Math.cos(a)); return [s * rr * Math.sin(a) * 0.95, -rr * Math.cos(a) * 1.15 + r * 0.4]; });
 const SLIT: P2[] = soften([[-4.5, 56], [-4, 76], [-1.2, 100], [0, 104]], 6);
@@ -88,7 +90,7 @@ const T = { land: 1.72, cold: O + 0.05, idea: O + 1.55, lit: O + 2.05, melt: O +
 /** Cold: shoulders up to the ears, head down into the collar, the knees pressed together. */
 const COLD: Pose = { up: 0, flare: -0.18, py: 11, tall: 0.92, press: 0.03, s0: -11, s1: -11, hh: 19, hp: -12, bend2: 7, hr: 4, hy: 0, x0: 5, x1: -5, cold: 1, glow: 0, warm: 0, out: 0, arm: 0, life: 0.4, wind: 0 };
 /** Looking down into the pheran: remembers. */
-const IDEA: Pose = { hp: -22, hy: -8, hh: 14, hr: -2, bend2: 9, cold: 0.35 };
+const IDEA: Pose = { hp: -22, hy: -8, hh: 14, hr: -2, bend2: 9, cold: 0.75 };
 /** Lit: up on his toes with the surprise of it. */
 const LIT: Pose = { glow: 1, warm: 1, flare: 0.45, x0: -2, x1: 2, s0: -3, s1: -3, hh: -4, tall: 1.09, py: -4, press: -0.03, hp: 8, hy: 4, cold: 0, heel0: 16, heel1: 16, bend2: -6 };
 /** Melted: everything lets go, sinks, the head on one side. */
@@ -137,7 +139,7 @@ export const kashmiri: Costume = {
   id: 'kashmiri', who: { body: 0, skin: 2, hair: 1, beard: 1 }, stance: STANCE, heads: [0, 32], swaps: [15],
   film: { bg: 'A3B8E0', at: [8, 64], high: 392 },
   chains(F) {
-    return Object.fromEntries([0, 1].map((i) => { const S = sleeve(F.view, i as 0 | 1); return [`sl${i}`, { on: 'chest', s: { pts: F.body(...[0, 3, 6, 9, 12].map((k) => S.Q[k])), firm: [24, 15], keep: 0.62, most: 0.32 } }]; }));
+    return Object.fromEntries([0, 1].map((i) => { const S = sleeve(F.view, i as 0 | 1); return [`sl${i}`, { on: 'chest', s: { pts: F.body(...[0, 3, 6, 9, 12].map((k) => S.Q[k])), firm: [24, 15], keep: 0.62, most: 1.25 } }]; }));
   },
   own(F) {
     const S = SPOTS(F);
@@ -225,12 +227,15 @@ export const kashmiri: Costume = {
       // (his teeth go, his whole body goes: small, fast, never the same twice in a second)
       // (the tea arm: out of the neck from nothing to its whole length; its angles moved from the still's)
       C.u1 *= mix(0.1, 1, C.arm); C.f1 *= mix(0.1, 1, C.arm); C.a1 += C.ra; C.b1 += C.rb;
+      // (cold, he rocks from foot to foot)
+      const rk = Math.sin(((t - O) / LOOP) * 10 * 2 * Math.PI) * C.cold; C.px += rk * 4; C.roll += rk * 2.5; C.heel0 += Math.max(0, rk) * 12; C.heel1 += Math.max(0, -rk) * 12;
       const k = C.cold, z = (a: number, b: number) => Math.sin(t * a) * 0.6 + Math.sin(t * b + 1.3) * 0.4;
       C.px += z(71, 53) * 1.3 * k; C.hr += z(83, 61) * 1.6 * k; C.hh += Math.abs(z(64, 97)) * 1.1 * k; C.s0 += z(77, 59) * 1.2 * k; C.s1 += z(69, 91) * 1.2 * k;
     },
-    will({ C, K, t }) {
+    will({ C, K, t, F }) {
+      const nearOf = sleeve(F.view, 0).z > sleeve(F.view, 1).z ? 0 : 1;
       // (in the air the sleeves float up like the pheran; cold they shiver; otherwise they hang)
-      for (const [i, d] of [[0, -1], [1, 1]] as const) for (let j = 1; j < 4; j++) K[`sl${i}`].bend[j] = [d * (-C.flare * (j === 1 ? 0.6 : 0.2) + C.cold * (j === 1 ? 0.3 : 0.12) - Math.sin(t * 40 + i) * 0.03 * C.cold) - C.wind * (j === 1 ? (i ? 0.7 : -0.55) : (i ? 0.25 : -0.1)), 0];
+      for (const [i, d] of [[0, -1], [1, 1]] as const) for (let j = 1; j < 4; j++) K[`sl${i}`].bend[j] = [d * (-C.flare * (j === 1 ? 0.6 : 0.2) + C.cold * XB[i === nearOf ? 0 : 1][j] - Math.sin(t * 40 + i) * 0.03 * C.cold) - C.wind * (j === 1 ? (i ? 0.7 : -0.55) : (i ? 0.25 : -0.1)), 0];
     },
     own(q: Now) {
       const { t, C, P, p, F } = q, S = SPOTS(F), set = (k: string, s: number, dx = 0, dy = 0) => { const M = P[k]; P[k] = mat(grown(Array.from(M).slice(0, 9), Math.max(0.001, s), Math.max(0.001, s)), [M[9] + dx, M[10] + dy, M[11]]); };
@@ -251,6 +256,8 @@ export const kashmiri: Costume = {
       // (the snow falls the same in every round: down the height of the frame a whole number of times)
       const fall = (k: string, times: number, drift: number) => { const u = (((t - O) / LOOP) * times) % 1, w = ((u % 1) + 1) % 1; P[k] = mat(turned(0), [Math.sin(w * 2 * Math.PI) * drift, w * 480, 0]); };
       fall('snowB', 3, 6); fall('snowF', 6, 10);
+      // (the gust: the snow streaks sideways with it)
+      for (const q of ['snowB', 'snowF']) { const M = P[q]; P[q] = mat(grown(turned(0), 1 + 2.6 * C.wind, 1 - 0.5 * C.wind), [M[9] + 40 * C.wind, M[10], M[11]]); }
       void S; void mix; void mul;
     },
   },
