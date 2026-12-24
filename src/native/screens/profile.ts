@@ -27,7 +27,7 @@ const TIER_RING = ['#ffc47a4c', '#ffa9b0f2', '#ff5fcfc0', '#ffe891aa', '#fff2c14
 const num = (n: number) => n.toLocaleString(locale());
 const tcOf = (tier: number) => TIER_RING[tier] ?? TIER_RING[0];
 // His measurements (dp): side margin, room between sections, the band and the figure on it.
-const SIDE = 16, SEC = 28, BAND = 200, FIG_W = 150, FIG_H = 186;
+const SIDE = 16, SEC = 28, BAND = 200, ROOM_H = 248, FIG_W = 156, FIG_H = 194;
 
 const lastPic = new Map<string, string>();
 /** A picture whose key changed (the league's colour came in with the server's answer) keeps showing the one before
@@ -132,23 +132,39 @@ async function profileKids(tp: Taps, L: Look, p: Profile, o: { mine: boolean; gu
   const out: N[] = [];
   await chevron(L);
 
-  // —— the banner: the character standing large on it (his profile's Duo), or the avatar disc for a player keeping private;
-  // an earned or bought frame keeps its place: the framed disc over the banner's foot at the start (coordinator 24 Dec) ——
-  const { avatar } = await import('../../ui/rankAvatars');
-  const framed = !!code && !p.private && (p.frame ?? 0) > 0;
-  let hero: N | null;
-  if (code) hero = { ...tp.actor(`pf-${slot}`, code, FIG_W, FIG_H), abs: [BAND - FIG_H - 6, framed ? 28 : null, null, null] };
-  else {
+  // —— the hero: the character standing large in the middle of their own room, cropped round them (Marwan 24 Dec, "the
+  // character in the middle … that place to be the room itself … when it's pressed it opens the whole room"; no profile
+  // picture, as Duolingo's). A tap opens the whole room; yours has Dress up at hand. A player keeping private: the banner
+  // and the plain avatar disc. Earned frames stay where small avatars show (boards, friends, Ranks). ——
+  const room = !p.private && code ? await roomBand(p, o.mine, slot, o.W, o.paint) : '';
+  const openRoom = tp.on(() => {
+    haptic(6);
+    if (o.mine) { location.hash = '#/me/room'; return; }
+    void import('../../ui/room').then((m) => m.openVisit({ name: p.name, figure: p.figure ?? null, room: p.room ?? null, badges: p.badges?.top }));
+  });
+  let heroKids: (N | null)[];
+  if (code && room) {
+    const [doorK, shirtK] = await Promise.all([iconArt(dir() === 'rtl' ? 'left' : 'right', 16, '#ffffffff'), o.mine ? iconArt('shirt', 20, '#ffffffff') : Promise.resolve('')]);
+    const chip = (k: string, text: string, ic: string, tap: string, end: boolean) => row({ k, abs: [ROOM_H - 46, end ? SIDE : null, null, end ? null : SIDE], h: 34, r: 17,
+      p: [0, end ? 14 : 10, 0, end ? 10 : 14], gap: 6, al: 'c', fit: true, bg: '#73000000', tap, label: text },
+      end ? img(ic, 20) : null, tx(text, 13, '#ffffffff', { wt: 800, ln: 1 }), end ? null : img(ic, 16));
+    heroKids = [
+      img(room, o.W, ROOM_H, { abs: [0, null, null, 0], rtl: false }),
+      colN({ abs: [ROOM_H - 26, null, null, (o.W - 120) / 2], w: 120, h: 24, r: -1, bg: '#2e000000' }),
+      { ...tp.actor(`pf-${slot}`, code, FIG_W, FIG_H), abs: [ROOM_H - FIG_H - 12, null, null, (o.W - FIG_W) / 2] },
+      chip('rmc', o.mine ? mpt('mp.room') : ft('fr.visit'), doorK, openRoom, false),
+      o.mine ? chip('dress', rt('room.edit'), shirtK, tp.on(() => { haptic(8); dressUp(o.paint); }), true) : null,
+    ];
+  } else {
+    const { avatar } = await import('../../ui/rankAvatars');
     const k0 = await drawn(`pav4:${p.private ? 'x' : `${p.avatar ?? 0}:${p.frame ?? 0}`}:${tier}`, () => avatar(p.private ? null : p.avatar ?? 0, tier, 120, p.frame ?? 0, null), 168, 168, true);
-    hero = img(steady(`av:${slot}`, k0, o.paint), 168, 168, { anim: 'bob', abs: [BAND - 168 - 10, null, null, null] });
+    heroKids = [img(o.heroK, o.W, BAND, { abs: [0, null, null, 0] }),
+      code ? { ...tp.actor(`pf-${slot}`, code, FIG_W, FIG_H), abs: [BAND - FIG_H - 6, null, null, null] }
+        : img(steady(`av:${slot}`, k0, o.paint), 168, 168, { anim: 'bob', abs: [BAND - 168 - 10, null, null, null] })];
   }
-  let disc: (N | null)[] = [];
-  if (framed) {
-    const dk = await drawn(`pav5:${p.avatar ?? 0}:${p.frame}:${tier}:${code}`, () => avatar(p.avatar ?? 0, tier, 84, p.frame ?? 0, code), 132, 132, true);
-    disc = [colN({ abs: [BAND - 48, null, null, 20], w: 96, h: 96, r: 48, bg: L.bg }), img(steady(`fd:${slot}`, dk, o.paint), 132, 132, { abs: [BAND - 66, null, null, 2] })];
-  }
+  const bandH = code && room ? ROOM_H : BAND;
 
-  // —— identity: flag, league, when they joined; their pills (beside the framed disc when there is one) ——
+  // —— identity: flag, league, when they joined; their pills ——
   const flagK = !p.private && p.flag ? await imageArt(`flags/${p.flag.toLowerCase()}.svg`, 22, 16) : '';
   const bits: string[] = [];
   if (p.tier !== undefined && !o.guest) bits.push(rt(`rk.tier.${tierOf(p.tier)}` as RankKey));
@@ -165,9 +181,8 @@ async function profileKids(tp: Taps, L: Look, p: Profile, o: { mine: boolean; gu
     flagK ? img(flagK, 22, 16, { r: 3 }) : null,
     bits.length ? tx(bits.join(' · ').toLocaleUpperCase(locale()), 13, L.muted, { wt: 800, ls: 0.6, ln: 2 }) : null, ...pills) : null;
   out.push(colN({ k: 'hero', id: 'gdMe' },
-    img(o.heroK, o.W, BAND, { abs: [0, null, null, 0] }), hero, ...disc,
-    colN({ h: BAND }),
-    who || framed ? colN({ k: 'whobox', jc: 'c', p: framed ? [8, SIDE, 0, 20 + 96 + 12] : [24, SIDE, 0, SIDE], minH: framed ? 56 : 0 }, who) : null));
+    colN({ h: bandH, ...(code && room ? { tap: openRoom, label: o.mine ? mpt('mp.room') : ft('fr.visit') } : {}) }, ...heroKids),
+    who ? colN({ k: 'whobox', jc: 'c', p: [20, SIDE, 0, SIDE] }, who) : null));
 
   const kids: (N | null)[] = [];
   // —— three plain counts: level, following, followers ——
@@ -310,19 +325,36 @@ async function profileKids(tp: Taps, L: Look, p: Profile, o: { mine: boolean; gu
   }
   // —— yours: the hadith level (met, understood, by heart, lived of the Forty), once a hadith was met ——
   if (o.mine) { const lvRow = await levelRow(tp, L, o.paint); if (lvRow) kids.push(lvRow); }
-  // —— the room: their room as a picture ——
-  if (!p.private && fig && !o.guest) {
-    const room = await import('../../ui/room');
-    const visit = o.mine ? undefined : { figure: p.figure ?? null, room: p.room ?? null, badges: p.badges?.top, best: p.streak };
-    const W = Math.round(Math.min(innerWidth, 720) - SIDE * 2), H = Math.round(W * 0.625);
-    const rk = await drawnLater(`proom2:${W}:${o.mine ? 'me' : pid}:${JSON.stringify([p.figure, p.room ?? null, p.badges?.top ?? [], new Date().getHours()])}`,
-      () => room.roomPicture(W, visit, true)?.scene ?? document.createElement('div'), W, H);
-    const open = tp.on(() => { if (o.mine) location.hash = '#/me/room'; else room.openVisit({ name: p.name, figure: p.figure ?? null, room: p.room ?? null, badges: p.badges?.top }); });
-    kids.push(section('room', label(L, o.mine ? mpt('mp.room') : ft('fr.visit'), open),
-      colN({ w: W, h: H, r: 16, clip: true, rtl: false, tap: open, label: ft('fr.visit'), bg: L.soft, bd: [2, L.line] }, img(rk, W, H))));
-  }
   out.push(colN({ k: 'secs', gap: 0, p: [0, SIDE, 0, SIDE] }, ...kids));
   return out;
+}
+
+/** The profile's hero picture: the person's room, wider than the screen and cut round the middle, so the character standing
+ *  in front of it stays the focus (their seat and shelves at the sides, the window above). Without the room's own seated
+ *  character; a room with nothing bought yet still has its wall, floor, window and the starter pieces. */
+async function roomBand(p: Profile, mine: boolean, slot: string, W: number, paint: () => void): Promise<string> {
+  const room = await import('../../ui/room');
+  const visit = mine ? undefined : { figure: p.figure ?? null, room: p.room ?? null, badges: p.badges?.top, best: p.streak };
+  const RW = Math.round(W * 1.3), RH = Math.round(RW * 0.625);
+  const k = await drawnLater(`proomh:${W}:${slot}:${JSON.stringify([mine ? localStorage.getItem('roomLook') : p.room ?? null, p.badges?.top ?? [], p.streak ?? 0, new Date().getHours()])}`, () => {
+    const box = document.createElement('div');
+    box.style.cssText = `position:relative;width:${W}px;height:${ROOM_H}px;overflow:hidden`;
+    const pic = room.roomPicture(RW, visit, false);
+    if (pic) {
+      pic.scene.querySelectorAll('.rm-empty').forEach((e) => e.remove()); // the empty shelves' hints belong to the room itself
+      Object.assign(pic.scene.style, { position: 'absolute', left: `${-(RW - W) / 2}px`, top: `${-(RH - ROOM_H) * 0.55}px`, borderRadius: '0', boxShadow: 'none' });
+      box.append(pic.scene);
+    }
+    return box;
+  }, W, ROOM_H);
+  return steady(`room:${slot}`, k, paint);
+}
+function dressUp(paint: () => void) {
+  void import('../../ui/figureBuilder').then((b) => {
+    let code: string | null = null;
+    try { code = localStorage.getItem('rankFigure') || null; } catch { /* ignore */ }
+    b.openBuilder({ figure: code, wins: 0 }, () => paint());
+  });
 }
 
 /** Your own "Edit profile": your flag and what others see (it lived on the page; his profile keeps editing behind a button). */
