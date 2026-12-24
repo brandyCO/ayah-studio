@@ -108,7 +108,7 @@ export function mountOnboard(d: HTMLDialogElement, ctx: ObCtx) {
     const talk = v.ask
       ? row({ gap: 6, al: 'e', p: [8, 0, 4, 0] }, me, bubble) // .ob-talk.ask: gap 6px, padding 8px 0 4px
       // .ob-talk: the bubble and the character centred in the room the page has (flex 1, gap 22, 4vh under it)
-      : colN({ al: 'c', jc: 'c', gap: noteCard ? 14 : 22, p: [0, 0, Math.round(H * 0.04), 0], minH: TALK_H() }, bubble, me, flameK ? img(flameK, 110) : null, noteCard);
+      : colN({ al: 'c', jc: 'c', gap: noteCard ? 14 : 22, p: [0, 0, noteCard ? 0 : Math.round(H * 0.04), 0], minH: TALK_H() }, bubble, me, flameK ? img(flameK, 110) : null, noteCard);
 
     const LI = [...PG, 'ob-list'];
     const opt = (o: ObOpt, k: string | undefined): N => {

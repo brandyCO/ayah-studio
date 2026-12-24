@@ -1593,7 +1593,7 @@ const ar: Partial<Record<Key, string>> & Record<string, string> = {
   'nudge.askBody': "نخبرك حين تُتمّ هدفًا وأنت تستمع، ونذكّرك مساءً إن لم تُشعل شعلتك بعد. اثنتان في اليوم على الأكثر، وتستطيع تغييرها من الإعدادات.",
   'nudge.notNow': "ليس الآن",
   'nudge.yes': "نعم",
-  'nudge.obLine': "سأذكّرك كل يوم، حتى يصبح ذلك عادة.",
+  'nudge.obLine': "هل أحفظ لك مكانك كل يوم؟ تذكير صغير واحد في اليوم فقط.",
   'nudge.remindMe': "ذكّرني",
   'nudge.now': "الآن",
   'nudge.goodTitle': "نستمر كل يوم؟",
