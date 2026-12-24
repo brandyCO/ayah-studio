@@ -74,11 +74,11 @@ function oyster1(o: P2, open: boolean): string {
   const top = soften([[o[0] - 15, o[1] - 2], [o[0] - 17, o[1] - 14], [o[0] - 9, o[1] - 25], [o[0] + 3, o[1] - 28], [o[0] + 14, o[1] - 22], [o[0] + 18, o[1] - 10], [o[0] + 16, o[1] - 1]], 6);
   const inTop = soften([[o[0] - 11, o[1] - 3], [o[0] - 12, o[1] - 13], [o[0] - 6, o[1] - 21], [o[0] + 3, o[1] - 23], [o[0] + 11, o[1] - 18], [o[0] + 13, o[1] - 9], [o[0] + 12, o[1] - 2]], 6);
   const low = soften([[o[0] - 17, o[1] - 2], [o[0] - 10, o[1] + 6], [o[0] + 2, o[1] + 8], [o[0] + 13, o[1] + 5], [o[0] + 18, o[1] - 2]], 6), inLow = poly(oval(o[0] + 1, o[1] - 1.5, 14, 4.6, 24));
-  const pearl = poly(oval(o[0] + 1, o[1] - 6, 8.4, 8.4, 24));
+  const pearl = poly(oval(o[0] + 1, o[1] - 4.5, 6.2, 6.2, 24)), dip = poly(oval(o[0] + 2.2, o[1] + 0.6, 7.4, 2.6, 20));
   return mass([poly(top)], SHELL, { dx: -2, dy: -2, over: line(`M${n(o[0] - 13)},${n(o[1] - 13)}L${n(o[0] - 16)},${n(o[1] - 15)}M${n(o[0] + 15)},${n(o[1] - 13)}L${n(o[0] + 18)},${n(o[1] - 14)}`, '#4E4A40', 1.6) })
     + `<path d="${poly(inTop)}" fill="#EFE4F2"/><path d="${poly(soften([[o[0] - 8, o[1] - 10], [o[0] + 2, o[1] - 18], [o[0] + 10, o[1] - 10]], 4))}" fill="none" stroke="#CFE6EE" stroke-width="3" stroke-linecap="round"/>`
-    + mass([poly(low)], SHELL, { dx: -2, dy: 2, over: line(poly(soften([[o[0] - 15, o[1] - 2], [o[0] + 1, o[1] + 3], [o[0] + 16, o[1] - 2]], 4)), '#E8E2D0', 2.2) }) + fill(inLow, '#F2E8F4')
-    + mass([pearl], { c: '#FFFFFF', sh: '#C9C0DA', op: 0.55 }, { dx: -2.4, dy: -2.4 }) + `<circle cx="${n(o[0] - 2)}" cy="${n(o[1] - 9.4)}" r="2.6" fill="#FFFFFF"/>`;
+    + mass([poly(low)], SHELL, { dx: -2, dy: 2, over: line(poly(soften([[o[0] - 15, o[1] - 2], [o[0] + 1, o[1] + 3], [o[0] + 16, o[1] - 2]], 4)), '#E8E2D0', 2.2) }) + fill(inLow, '#F2E8F4') + `<path d="${dip}" fill="#8C7FA6" fill-opacity=".45"/>`
+    + mass([pearl], { c: '#FBF7FF', sh: '#B8AED0', op: 0.7 }, { dx: -2.2, dy: -2.2 }) + `<circle cx="${n(o[0] - 1)}" cy="${n(o[1] - 7)}" r="1.9" fill="#FFFFFF"/>`;
 }
 /** The glint off the pearl: four long soft points. */
 const glint = (o: P2) => `<path d="M${n(o[0])},${n(o[1] - 26)}L${n(o[0] + 3.2)},${n(o[1] - 3.2)}L${n(o[0] + 26)},${n(o[1])}L${n(o[0] + 3.2)},${n(o[1] + 3.2)}L${n(o[0])},${n(o[1] + 26)}L${n(o[0] - 3.2)},${n(o[1] + 3.2)}L${n(o[0] - 26)},${n(o[1])}L${n(o[0] - 3.2)},${n(o[1] - 3.2)}Z" fill="#FFFFFF" fill-opacity=".95"/>`;
@@ -178,7 +178,7 @@ export const pearldiver: Costume = {
     return { bask: { on: 'waist', s: { pts, firm: [20, 14], keep: 0.5, most: 0.6, weight: 520 } } };
   },
   own(F) {
-    const S = SPOTS(F); AT.nose = F.inHead([2, 70, 56])[0]; AT.knee = [0, 1].map((i) => { const h = F.hip[i], k = F.knee[i]; return [mix(h[0], k[0], 0.7), mix(h[1], k[1], 0.7), 0] as V3; }).sort((p, q) => p[0] - q[0]); AT.knee[0][0] -= 32; AT.knee[1][0] += 10; AT.leg = F.knee[0][0] < F.knee[1][0] ? [0, 1] : [1, 0];
+    const S = SPOTS(F); AT.nose = F.inHead([2, 70, 56])[0]; AT.knee = [0, 1].map((i) => { const h = F.hip[i], k = F.knee[i]; return [mix(h[0], k[0], 0.7), mix(h[1], k[1], 0.7), 0] as V3; }).sort((p, q) => p[0] - q[0]); AT.knee[0][0] -= 44; AT.knee[1][0] += 10; AT.leg = F.knee[0][0] < F.knee[1][0] ? [0, 1] : [1, 0];
     return { haul: { on: 'hand0', at: S.fist }, oyB: { on: 'hand1', at: S.palm }, cap: { on: 'head', at: S.cap } };
   },
   body(f, F, k) {
