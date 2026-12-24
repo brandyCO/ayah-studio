@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>everyday stills: speed proof</title>
+<style>
+body{margin:0;background:#131F24;font:700 14px system-ui;color:#DCE6F0}
+#list{height:100vh;overflow:auto}
+.hero{height:300px;display:flex;justify-content:center;align-items:flex-end;border-bottom:1px solid #22343c}
+.row{display:flex;align-items:center;gap:12px;height:72px;padding:0 16px;border-bottom:1px solid #1c2c33}
+.av{position:relative;flex:none;background:radial-gradient(closest-side,#22343c,#22343c00);border-radius:50%}
+.av canvas,.av img{position:absolute}
+.bar{flex:1;height:12px;border-radius:6px;background:#22343c}
+.spin{position:fixed;right:12px;top:12px;width:28px;height:28px;border-radius:50%;border:4px solid #3dd1ad;border-right-color:transparent;animation:s 1s linear infinite}
+@keyframes s{to{transform:rotate(1turn)}}
+</style>
+<body><div class="spin"></div><div id="list"></div><script type="module" src="./daycost.ts"></script></body>
