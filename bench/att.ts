@@ -23,7 +23,7 @@ if (q.get('mode') === 'faces') {
 } else if (q.get('mode') === 'all') {
   for (const i of (q.get('who') ?? '0,2,1,8').split(',').map(Number)) { const f = PEOPLE[i][1]; for (const a of [...ATTITUDE_NAMES, 'salam', 'focused'] as const) cell(personSvg(f, a, { size: +(q.get('w') ?? 120) }), a, +(q.get('w') ?? 120)); }
 } else if (q.get('mode') === 'bust') {
-  for (const i of [0, 2, 1, 8]) { const f = PEOPLE[i][1]; for (const a of ATTITUDE_NAMES) cell(`<svg viewBox="3 3 34 34" width="96" height="96">${personBust(f, a)}</svg>`, a, 100); }
+  for (const i of (q.get('who') ?? '0,2,1,8').split(',').map(Number)) { const f = PEOPLE[i][1]; for (const a of ATTITUDE_NAMES) cell(`<svg viewBox="3 3 34 34" width="96" height="96">${personBust(f, a)}</svg>`, a, 100); }
 }
 if (q.get('mode') === 'sheet') {
   document.body.style.background = '#16201d'; g.style.display = 'block'; g.style.padding = '28px 34px';
@@ -40,7 +40,7 @@ if (q.get('mode') === 'sheet') {
     + `<div style="font:600 20px system-ui;color:#9fb3ac;margin-top:6px">Same character, face, proportions and clothes. Only the pose changes: angle, head tilt, gaze, weight, arms, face.</div>`
     + h('Now', 'Every one faces front, the same smile, arms hanging down')
     + row(PEOPLE.map(([n, f]) => col(bust(bustMarkup(f), 96), n.split(' ')[0], W))) + row(PEOPLE.map(([, f]) => col(now(f), '', W)))
-    + h('With the attitudes', 'Each person\'s own, picked from their id; no one matches any of the four above them')
+    + h('With the attitudes', 'Each person\'s own, picked from their id; no one matches any of the four before them')
     + row(PEOPLE.map(([, f], i) => col(bust(personBust(f, att[i]), 96), att[i], W))) + row(PEOPLE.map(([, f], i) => col(set(f, att[i]), '', W)))
     + h('In a list, at phone size', 'Now (left) and with the attitudes (right)')
     + `<div style="display:flex;gap:30px">${list(PEOPLE.slice(1, 7).map(([n, f]) => [bust(bustMarkup(f), 58), n, 'No portion yet']))}${list(PEOPLE.slice(1, 7).map(([n, f], i) => [bust(personBust(f, att[i + 1]), 58), n, 'No portion yet']))}</div>`;
