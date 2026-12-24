@@ -133,7 +133,7 @@ export function mountOnboard(d: HTMLDialogElement, ctx: ObCtx) {
     if (v.note) {
       // A notification as the phone shows it (light card, small app line, bold title, one line), tilted in like it just
       // arrived. Its words are a real reminder of ours, never a promise we do not keep.
-      const nb = L.dark ? mix(L.card, WHITE, 0.08) : WHITE;
+      const nb = L.dark ? mix(WHITE, L.card, 0.06) : WHITE;
       below.push(row({ self: 'c', w: Math.min(W - 48, 360), p: [12, 14, 12, 14], r: 18, bg: nb, bd: [1, L.line], gap: 12, al: 's', anim: 'up_in' },
         colN({ w: 32, h: 32, r: 9, bg: accent, al: 'c', jc: 'c' }, img(bellK, 16)),
         colN({ grow: 1, gap: 2 },
