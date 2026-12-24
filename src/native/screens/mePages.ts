@@ -20,6 +20,7 @@ import { badgeDone, badgeStates, type BadgeState } from '../../data/badges';
 import { badgeGoal, badgeName, tierName } from '../../i18n/badges';
 import { BADGE_LIGHT } from '../../data/goals';
 import { claimBadgeMoment } from '../../data/goalActions';
+import { nt } from '../../i18n/notifs';
 import { bookmarks } from '../../data/bookmarks';
 import { recentPages } from '../../data/history';
 import { loadMeta, type SurahMeta } from '../../data/quran';
@@ -246,19 +247,36 @@ async function badgeBits(tp: Taps, L: Look) {
     img(await badgePic(b, 56), 56, 56),
     colN({ grow: 1 }, tx(t('cel.badge'), 12, L.muted, { wt: 800 }), tx(badgeName(b.def), 15, L.text, { wt: 900 }), tx(`✦ ${BADGE_LIGHT[b.def.tier]}`, 13, '#ffd99a00', { wt: 900 })),
     chip(L, t('cel.claim'), tapB(b), true))));
-  return { states, waiting, tapB, claimRows };
+  // Two or more waiting: one compact row (their medals stacked, how many, the Light inside) with Claim all, which plays
+  // each badge's moment in turn, so four claims never push the screen's own content out of sight.
+  const P = 48, step = 22;
+  const stack = waiting.slice(0, 3);
+  const pics = await Promise.all(stack.map((b) => badgePic(b, P)));
+  const light = waiting.reduce((n, b) => n + BADGE_LIGHT[b.def.tier], 0);
+  const all = tp.on(async () => { haptic(10); for (const b of [...waiting]) if (!badgeDone(b.def.id)) await claimBadgeMoment(b.def); });
+  const strip = waiting.length < 2 ? claimRows : [row({ k: 'clall', gap: 12, p: [10, 14, 10, 12], r: 20, tap: all, label: `${bt('aw.newN')} ${waiting.length}`,
+    g: { a: 160, s: [[0, alpha(L.accent, 0.22)], [1, alpha(L.accent, 0.08)]] }, bd: [1.5, L.accent], edge: [3, alpha(L.accent, 0.5)] },
+    colN({ w: P + step * (stack.length - 1), h: P + 4 },
+      ...pics.map((k, i) => img(k, P, P, { abs: [2, null, null, i * step], rtl: false }))),
+    colN({ grow: 1 }, row({ gap: 6, al: 'c' }, tx(bt('aw.newN'), 15, L.text, { wt: 900 }),
+      row({ w: 14 + 8 * String(waiting.length).length, h: 22, r: 11, bg: L.accent, al: 'c', jc: 'c' }, tx(String(waiting.length), 12, '#ffffffff', { wt: 900 }))),
+      tx(`✦ ${light}`, 13, '#ffd99a00', { wt: 900 })),
+    chip(L, nt('nt.claimAll'), all, true))];
+  return { states, waiting, tapB, claimRows: strip };
 }
 
 // The month as a word ("Dec 23, 2026", "23 ديسمبر 2026"): numbers and slashes alone come out jumbled in Arabic.
-const dateOf = (k?: string) => (k ? new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'short', year: 'numeric' }).format(parse(k)) : '');
+const dateOf = (k?: string) => (k ? (dir() === 'rtl' ? '\u200f' : '') + new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'short', year: 'numeric' }).format(parse(k)).replace(/ /g, dir() === 'rtl' ? '\u200f \u200f' : ' ') : '');
 const argb = (hex: string) => `#ff${hex.slice(1)}`;
+// "2 of 5" begins with a right-to-left mark in RTL, so it reads 2 من 5 however the line's direction is guessed.
+const ofN = (n: number, m: number) => (dir() === 'rtl' ? '\u200f' : '') + bt('aw.of', { n, m });
 
 /** #/me/badges laid out like Duolingo's Achievements (Marwan 24 Dec, "everything in screenshot"), with our own art:
  *  waiting claims, then Personal records (cards sideways: the emblem with the number, what it is, the day it was set),
  *  then every badge family as a big medal with its count, its name and how many of its five tiers are won (a family
  *  with none yet is a plain shape), then the Hijri month badges. */
 async function badgesPage(tp: Taps, L: Look): Promise<Built> {
-  const { states, tapB, claimRows, waiting } = await badgeBits(tp, L);
+  const { states, tapB, claimRows } = await badgeBits(tp, L);
   const [{ records }, art] = await Promise.all([import('../../data/records'), import('../../ui/recordArt')]);
   const rec = records();
   const nf = new Intl.NumberFormat(locale());
@@ -288,17 +306,16 @@ async function badgesPage(tp: Taps, L: Look): Promise<Built> {
     const k = await drawn(`aw2:${def.id}:${num ?? '-'}:${L.dark ? 1 : 0}:${A}`, () => art.awardArt(def.tier, def.step, def.icon, num, A, L.dark), A, A);
     const name = bt(`f.${def.fam}` as BadgeKey);
     const tapOn = list.find((b) => b.earned && !badgeDone(b.def.id)) ?? list.find((b) => !b.earned) ?? top!;
-    return colN({ k: `aw:${def.fam}`, w: cw, al: 'c', gap: 2, tap: tapB(tapOn), label: `${name} ${bt('aw.of', { n: got.length, m: list.length })}` },
-      img(k, A, A), tx(name, 14, L.text, { wt: 900, ta: 'c', ln: 2 }), tx(bt('aw.of', { n: got.length, m: list.length }), 12, L.muted, { wt: 700 }));
+    return colN({ k: `aw:${def.fam}`, w: cw, al: 'c', gap: 2, tap: tapB(tapOn), label: `${name} ${ofN(got.length, list.length)}` },
+      img(k, A, A), tx(name, 14, L.text, { wt: 900, ta: 'c', ln: 2 }), tx(ofN(got.length, list.length), 12, L.muted, { wt: 700 }));
   }));
   const grid: N[] = [];
   for (let i = 0; i < tiles.length; i += 3) grid.push(row({ k: `awr${i}`, gap: 8, al: 's' }, ...tiles.slice(i, i + 3)));
-  // Two waiting claims at most up top (the records are what this screen is for); the rest one tap away, in turn.
-  const more = waiting.length > 2 ? row({ k: 'clmore', jc: 'c' }, chip(L, `+${waiting.length - 2}`, tapB(waiting[2]))) : null;
+  // Records first (what this screen is for), then the waiting claims as one compact row, then the badges.
   return { top: await back(tp, L, bt('aw.title')), body: colN({ gap: 12, p: [6, 16, 120, 16] },
-    ...claimRows.slice(0, 2), more,
     cards.length ? tx(bt('aw.records'), 20, L.text, { wt: 900 }) : null,
     cards.length ? row({ id: 'hs:records', hs: true, w: innerWidth, dx: -16, p: [2, 16, 8, 16], gap: 10, jc: 's', al: 's' }, ...cards) : null,
+    ...claimRows,
     tx(t('bd.badges'), 20, L.text, { wt: 900 }),
     colN({ gap: 18 }, ...grid),
     await import('./monthCard').then((m) => m.monthShelf(tp, L)).catch(() => null)) };

@@ -81,7 +81,7 @@ export function awardArt(tier: BadgeTier, step: number, ic: BadgeIcon, num: stri
   // The medals grow with their tier (a bronze coin is half a diamond's size); here every award fills its tile alike.
   const size = Math.round(box * 0.92 * (FIT[step] ?? 1));
   const art = badgeArt(tier, ic, num !== null, size, true);
-  // Not won yet: the first medal darkened to grey, its picture still readable, so it says what it is for.
-  if (num === null) art.style.filter = dark ? 'grayscale(1) brightness(.42)' : 'grayscale(1) brightness(1.15) opacity(.42)';
+  // Not won yet: the real medal as a solid grey shape (its icon still reads), clearly there on dark and light cards.
+  if (num === null) art.style.filter = dark ? 'grayscale(1) contrast(.5) brightness(.78)' : 'grayscale(1) contrast(.45) brightness(1.3)';
   return frame(box, art, Math.round((box * 0.92 - size) / 2 - box * 0.03), size, num, METAL_INK[step] ?? METAL_INK[0]);
 }

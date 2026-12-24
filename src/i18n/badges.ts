@@ -6,7 +6,7 @@ import type { BadgeDef } from '../data/badges';
 
 const en = {
   't0': 'Bronze', 't1': 'Silver', 't2': 'Gold', 't3': 'Platinum', 't4': 'Diamond',
-  'aw.title': 'Achievements', 'aw.records': 'Personal records', 'aw.of': '{n} of {m}',
+  'aw.title': 'Achievements', 'aw.records': 'Personal records', 'aw.of': '{n} of {m}', 'aw.newN': 'New badges',
   'aw.streak': 'Longest streak', 'aw.perfect': 'Perfect lessons', 'aw.xp': 'Most XP', 'aw.league': 'Highest league',
   'g.read': 'Reading', 'g.listen': 'Listening', 'g.learn': 'Learn', 'g.dua': "Du'a & dhikr", 'g.goals': 'Goals', 'g.ranks': 'Ranks', 'g.create': 'Create & share',
   'f.streak': 'Steady flame', 'n.streak': 'Keep your flame lit {n} days in a row',
@@ -17,8 +17,8 @@ const en = {
   'f.listen': 'Hours of recitation', 'n.listen': 'Listen to {n} hours of recitation',
   'f.lessons': 'Lessons passed', 'n.lessons': 'Pass {n} Learn lessons or tasmi’',
   'f.memo': 'Ayat memorised', 'n.memo': 'Memorise {n} ayat',
-  'f.trees': 'Trees grown', 'n.trees': 'Grow {n} trees: recite each surah whole from memory',
-  'f.water': 'Trees watered', 'n.water': 'Water a thirsty tree {n} times',
+  'f.trees': 'Surahs by heart', 'n.trees': '{n, plural, one {Recite # surah whole from memory} other {Recite # surahs whole from memory}}',
+  'f.water': 'Surah reviews', 'n.water': 'Review a surah you know by heart {n} times',
   'f.strong': 'Pages held strong', 'n.strong': 'Hold {n} mushaf pages strong in Page memory',
   'f.dhikr': 'Dhikr', 'n.dhikr': 'Count {n} dhikr on the tasbih',
   'f.adhkar': 'Adhkar sessions', 'n.adhkar': 'Say the morning or evening adhkar in full {n} times',
@@ -71,7 +71,7 @@ const en = {
 export type BadgeKey = keyof typeof en;
 const ar: Partial<Record<BadgeKey, string>> = {
   't0': 'برونزي', 't1': 'فضي', 't2': 'ذهبي', 't3': 'بلاتيني', 't4': 'ماسي',
-  'aw.title': 'الإنجازات', 'aw.records': 'أرقامك القياسية', 'aw.of': '{n} من {m}',
+  'aw.title': 'الإنجازات', 'aw.records': 'أرقامك القياسية', 'aw.of': '{n} من {m}', 'aw.newN': 'أوسمة جديدة',
   'aw.streak': 'أطول سلسلة', 'aw.perfect': 'دروس بلا خطأ', 'aw.xp': 'أكثر خبرة', 'aw.league': 'أعلى دوري',
   'g.read': 'القراءة', 'g.listen': 'الاستماع', 'g.learn': 'الحفظ', 'g.dua': 'الدعاء والذكر', 'g.goals': 'الأهداف', 'g.ranks': 'الترتيب', 'g.create': 'الإنشاء والمشاركة',
   'f.streak': 'شعلة ثابتة', 'n.streak': 'أبقِ شعلتك مضاءة {n} يومًا متتاليًا',
@@ -82,8 +82,8 @@ const ar: Partial<Record<BadgeKey, string>> = {
   'f.listen': 'ساعات التلاوة', 'n.listen': 'استمع إلى {n} ساعة من التلاوة',
   'f.lessons': 'دروس مجتازة', 'n.lessons': 'اجتز {n} درسًا أو تسميعًا في الحفظ',
   'f.memo': 'آيات محفوظة', 'n.memo': 'احفظ {n} آية',
-  'f.trees': 'أشجار نمت', 'n.trees': 'أنبت {n} شجرة: سمّع كل سورة كاملة من حفظك',
-  'f.water': 'أشجار سُقيت', 'n.water': 'اسقِ شجرة عطشى {n} مرة',
+  'f.trees': 'سور مسمّعة', 'n.trees': 'سمّع {n} سورة كاملة من حفظك',
+  'f.water': 'مراجعة السور', 'n.water': 'راجع سورة تحفظها {n} مرة',
   'f.strong': 'صفحات راسخة', 'n.strong': 'ثبّت {n} صفحة من المصحف في ذاكرة الصفحات',
   'f.dhikr': 'الذكر', 'n.dhikr': 'عُدّ {n} ذكرًا على المسبحة',
   'f.adhkar': 'جلسات الأذكار', 'n.adhkar': 'قل أذكار الصباح أو المساء كاملة {n} مرة',
