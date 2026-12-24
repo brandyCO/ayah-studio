@@ -119,7 +119,7 @@ def mistakes(ours: dict, mu: list | None, words: list[str], cut: bool, final: bo
         normal = [e for e in es if e['kind'] == 'normal']
         if i in skipped or i in unclear or i > hi or i < lo:
             if (mu is None and i in skipped) or dele or i in gap:
-                out.append({'i': i, 'type': 'skip'})
+                out.append({'i': i, 'type': 'skip', '_by': 'mu' if dele or (mu is None and i in skipped) else 'gap'})
             continue
         if i in wrong:
             if mu is None or any(e['cover'] >= 0.5 for e in normal):
@@ -153,4 +153,29 @@ def mistakes(ours: dict, mu: list | None, words: list[str], cut: bool, final: bo
         if mu is not None and not any(e['op'] == 'insert' and e['w'] in (i - 1, i) for e in mu):
             continue
         out.append({'i': i, 'type': 'extra', 'heard': x['heard'], 'at': x['at']})
-    return {'mistakes': out, 'checked': sorted(jset), 'gaps': ginfo}
+    return {'mistakes': one_word(out, mu is not None), 'checked': sorted(jset), 'gaps': ginfo}
+
+
+def one_word(out: list, mu_ran: bool) -> list:
+    """Only the word that is off is marked, not the words beside it (24 Dec: a word left out or swapped also drew marks on
+    its neighbours in ~6-11 % of cases). Where a word is left out or wrong, the next word's sounds run straight on from the
+    word before, so Muaalem hears a haraka / letter / madd change at the join, and a run of two unclear words both fit
+    'better without': a neighbour of a skipped or wrong word keeps a mark only when it is a skip Muaalem also heard."""
+    main = [m for m in out if m['type'] in ('skip', 'wrong')]
+    if not main:
+        return [{k: v for k, v in m.items() if k != '_by'} for m in out]
+    # the surest word of each run is the one that is off: Muaalem's deletes first, then our own fit test
+    first = {}
+    for m in sorted(main, key=lambda m: (m['type'] != 'wrong', m.get('_by') != 'mu', m['i'])):
+        if not any(abs(m['i'] - j) == 1 for j in first):
+            first[m['i']] = m
+    keep = []
+    for m in out:
+        i, t = m['i'], m['type']
+        nb = any(abs(i - j) == 1 for j in first)
+        if t in ('haraka', 'letter', 'tajweed') and nb:
+            continue
+        if t == 'skip' and i not in first and nb and (m.get('_by') != 'mu' or not mu_ran):
+            continue
+        keep.append({k: v for k, v in m.items() if k != '_by'})
+    return keep
