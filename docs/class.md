@@ -20,6 +20,11 @@ it with no internet. Owner decision 2026-12-24 (10 teachers asked, 5 said yes to
   Good the new star springs up over the student, and on the student's own page a star stands for each Good. Reviews come
   one at a time. Green tick = Good, orange = to revise. Orange words only for someone really late. One green button a page
   (docs/style.md).
+- No two students stand alike (Marwan 2026-12-24 16:33Z "all have the same attitude or the same angle"): each has their own
+  of the ten shared attitudes (`src/ui/attitudes.ts`, `meet()` in `classLook.ts`), none twice until all ten are used; one
+  who is late never laughs; after Good proud, after Again calm; joining a hand on the heart; reciting for the teacher with
+  the eyes closed. New students are drawn in colours the ones beside them do not have.
+- A page's buttons go in `foot()`: the page then ends above them and clear of the phone's bar at any text size.
 - English and Arabic for now; the other languages show English until they are translated.
 
 ## Switches
@@ -91,3 +96,12 @@ A student's portion opens Learn's own lesson on those ayat, and what they learn 
 
 Push notifications (the app tells students and teachers only when it is opened, plus the reminder set on the phone), attendance, more
 than one teacher in a class, a page for parents, the class on the web.
+
+## When this branch is merged
+
+- `src/ui/attitudes.ts`, `turnWarp.ts`, `hands.ts` and `figure.ts` come from `claude/char-moments` (710ee8e1). One line
+  differs: `ANIME` in `figure.ts` is `false` here, so every character looks exactly as in the app today (60 looks compared,
+  no pixel changed). On `claude/char-moments` it is `true`, together with the living characters drawn to match on both
+  phones: merging that branch, keep its line. Merging the costume branch, keep its last line in `figure.ts` (`COSTUME_KIT`).
+- `keepsRoom()` in `base.ts` and the bench's dock are the Family branch's (806395384), taken word for word.
+- The first load is 0.1 KB over its budget (118.6 of 118.5 KB): settle it when the branches are put together.

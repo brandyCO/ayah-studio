@@ -3,7 +3,7 @@
 // once per key, and characters stood where the phone put their slots. A builder only writes its tree.
 import { sheetsOpen } from '../kit';
 import '../../ui/me.css';
-import { Ui as NUi, art, artOf, colN, dropArt, hasArt, loadKept, placeFields, row, safe, txt, uiFont, uiFontFor, type FieldSpec, type N, type Surface } from '../nativeUi';
+import { Ui as NUi, art, artOf, canvasMeasure, colN, dropArt, hasArt, lay, loadKept, placeFields, row, safe, txt, uiFont, uiFontFor, type FieldSpec, type N, type Surface } from '../nativeUi';
 const safeTop = () => safe().t;
 import { stageActor, type StageActor } from '../stageActor';
 import { dpr } from '../stage';
@@ -429,6 +429,15 @@ function opened(sid: string) {
   navAt = Infinity; // once per change of address
   if (ms > 0) void import('../../speedBudget').then((m) => m.perfBudget('screen', sid, ms)).catch(() => {});
 }
+/** The phones' scroll ends where the body ends, behind the dock: a dock made with this has its page leave room for it, so
+ *  the last thing on the page can always be scrolled clear of the buttons (Family's last choice of age lay behind them). */
+const roomy = new WeakSet<N>();
+export const keepsRoom = (dock: N): N => { roomy.add(dock); return dock; };
+let cx: CanvasRenderingContext2D | null = null;
+function bodyOf(b: Built): N {
+  if (!b.dock || !roomy.has(b.dock) || !(cx ??= document.createElement('canvas').getContext('2d'))) return b.body;
+  return colN({ gap: 0 }, b.body, colN({ k: 'room', h: Math.ceil(lay(b.dock, innerWidth, canvasMeasure(cx), dir() === 'rtl').h) }));
+}
 export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look) => Promise<Built>, events: string[],
   onField?: (fid: string, value: string, submit: boolean) => void): Screen {
   const born = ++surfSeq;
@@ -443,7 +452,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
   // the characters standing in the dock itself (never cut by it)
   let dockIds = new Set<string>();
   const idsOf = (n: N | null | undefined, out: Set<string>) => { if (!n) return out; if (n.id) out.add(n.id); for (const k of n.kids ?? []) idsOf(k, out); return out; };
-  const surfaceOf = (b: Built, L: Look): Surface => (dockIds = idsOf(b.dock, new Set()), { sid, x: 0, y: 0, w: innerWidth, h: 0, scroll: true, bg: b.bg ?? L.bg, top: b.top ? { ...b.top, id: b.top.id ?? '__top' } : undefined, body: b.body, dock: b.dock ? { ...b.dock, id: b.dock.id ?? '__dock' } : undefined, dockB: b.dockB ?? 0, at: b.at,
+  const surfaceOf = (b: Built, L: Look): Surface => (dockIds = idsOf(b.dock, new Set()), { sid, x: 0, y: 0, w: innerWidth, h: 0, scroll: true, bg: b.bg ?? L.bg, top: b.top ? { ...b.top, id: b.top.id ?? '__top' } : undefined, body: bodyOf(b), dock: b.dock ? { ...b.dock, id: b.dock.id ?? '__dock' } : undefined, dockB: b.dockB ?? 0, at: b.at,
     grad: b.sky ? { y0: 0, y1: Math.max(innerHeight, 1200), stops: b.sky } : undefined });
   async function paint() {
     if (gone) return;

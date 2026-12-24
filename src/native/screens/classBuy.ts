@@ -3,6 +3,7 @@
 // (class_selling); until then nothing here can be reached. Every price is the store's own text, never one written by us;
 // students never pay and never see this page.
 import { colN, row, type N } from '../nativeUi';
+import { foot } from './classLook';
 import { bar, card, iconArt, img, mix, tx, type Look, type Taps } from './base';
 import { GO, btn, cap, dayWord, green, head, link, orange, shapes } from './classParts';
 import { overlay } from './overlay';
@@ -73,8 +74,8 @@ export function openPlan() {
       now.paid || now.unpaid ? link(L, cl('cl.pl.manage', { store: store() }), tp.on(() => { haptic(6); void manage(isIOS() ? CLASS.apple[0] : CLASS.play); }), L.text) : null,
       link(L, cl('cl.pl.restore'), tp.on(once(async () => { const any = await restore(); await fresh(); toast(cl(any ? 'cl.pl.restored' : 'cl.pl.nothing')); }))),
       row({ gap: 20, jc: 'c' }, link(L, t('acc.terms'), tp.on(() => { haptic(6); openLegal('terms'); })), link(L, t('acc.privacy'), tp.on(() => { haptic(6); openLegal('privacy'); }))));
-    return { top, body: colN({ p: [16, 16, 60, 16], gap: 16 }, status, plans, good, small),
-      dock: chosen ? colN({ p: [10, 16, 14, 16], gap: 8, bg: L.bg },
+    return { top, body: colN({ p: [16, 16, 24, 16], gap: 16 }, status, plans, good, small),
+      dock: chosen ? foot({ p: [10, 16, 14, 16], gap: 8, bg: L.bg },
         btn(L, have ? cl('cl.pl.change', { n: pick }) : cl('cl.pl.take'), tp.on(take(chosen, !!have)), 'go', { op: busy ? 0.6 : 1 }),
         tx(`${cl('cl.pl.note', { price: chosen.price, store: store() })}${have ? ` ${cl('cl.pl.noteChange', { store: store() })}` : ''}`, 13, L.muted, { wt: 600, ta: 'c' })) : undefined };
   }, { events: ['class-changed'] });

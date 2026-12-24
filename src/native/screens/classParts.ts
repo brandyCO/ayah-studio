@@ -4,7 +4,7 @@ import { colN, row, type N } from '../nativeUi';
 import { nativeSheet } from '../kit';
 import { SEP, alpha, backBar, card, chip, iconArt, iconBtn, img, mix, tx, type Look, type Taps } from './base';
 import { overlay } from './overlay';
-import { WHITE, faceOf } from './classLook';
+import { WHITE, faceOf, foot } from './classLook';
 import { cl } from '../../i18n/classroom';
 import { dir, lang, locale, surahName, t } from '../../i18n';
 import { loadMeta, type SurahMeta } from '../../data/quran';
@@ -181,7 +181,7 @@ export function editRange(o: { title: string; sub: string; start: RangeEdit; due
     }
     const some = !W || W.on.size > 0;
     return { top: await head(tp, L, o.title, o.sub, () => close()),
-      body: colN({ p: [16, 0, 170, 0], gap: 18 }, whoN, colN({ p: [0, 16, 0, 16], gap: 18 },
+      body: colN({ p: [16, 0, 24, 0], gap: 18 }, whoN, colN({ p: [0, 16, 0, 16], gap: 18 },
         row({ gap: 8 }, kind('new'), kind('review')),
         colN({ gap: 6 }, tx(cl('cl.surah'), 14, L.muted, { wt: 800 }),
           row({ h: 52, r: 14, p: [0, 14, 0, 14], al: 'c', gap: 8, bg: L.card, bd: [1.5, L.outline], edge: [3, L.outline], label: nameOf(r.s),
@@ -190,7 +190,7 @@ export function editRange(o: { title: string; sub: string; start: RangeEdit; due
         row({ gap: 12 }, step('a', cl('cl.from')), step('b', cl('cl.to'))),
         row({ gap: 10, al: 'c' }, a === 1 && b === n ? null : chip(L, cl('cl.whole'), set(() => { r.a = 1; r.b = n; })), tx(lines <= 1 ? cl('cl.words1') : cl('cl.words', { n: lines }), 14, L.muted, { wt: 600, grow: 1 })),
         o.due ? colN({ gap: 8 }, tx(cl('cl.due'), 14, L.muted, { wt: 800 }), row({ gap: 8, wrap: true }, ...dues.map(([k, s]) => chip(L, s, set(() => { r.due = k; }), r.due === k, { k: `due${k}` })))) : null)),
-      dock: colN({ p: [12, 16, 16, 16], gap: 10, bg: L.bg },
+      dock: foot({ p: [12, 16, 16, 16], gap: 10, bg: L.bg },
         tx([what(out), o.due && r.due ? dueWord(r.due) : ''].filter(Boolean).join(SEP()), 18, L.text, { wt: 900, ta: 'c', ln: 1 }),
         row({ gap: 10 }, ...o.acts.map((x, i) => btn(L, W ? cl('cl.giveN', { n: W.on.size }) : x.label, tp.on(() => { if (!some) { toast(cl('cl.giveWho')); return; } haptic(12); close(() => x.go({ ...out, due: o.due ? r.due : null })); }), some ? x.k : 'grey', { k: `act${i}`, grow: 1 })))),
       fields: (['a', 'b'] as const).map((id) => ({ id: `f:${id}`, num: true, c: L.text, hc: L.muted, z: 18, pad, enter: 'done' as const, ...(sent ? { value: String(r[id]) } : {}) })) };

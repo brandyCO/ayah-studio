@@ -3,7 +3,7 @@
 import { colN, row, type N } from '../nativeUi';
 import { SEP, iconArt, img, tx, type Look, type Taps } from './base';
 import { btn, cap, dueWord, green, link, loadSurahs, orange, what } from './classParts';
-import { face, markCoin, portionCard as surahCard, starDot } from './classLook';
+import { face, markCoin, meet, portionCard as surahCard, starDot } from './classLook';
 import { account } from '../../cloud/auth';
 import { cl, type ClassKey } from '../../i18n/classroom';
 import { AGAIN_LINES, CHEER_LINES, GOOD_LINES, classKept, curClass, loadLens, openClasses, roster, sayReady, startPortion, wordsOf } from '../../together/cls';
@@ -55,6 +55,7 @@ async function teachCard(tp: Taps, L: Look): Promise<N | null> {
   const c = curClass(), r = c && roster(c.id);
   if (!c || !r) return null;
   await loadLens().catch(() => {});
+  meet(r.people, (p) => need(p, wordsOf).k === 'late');
   const live = r.people.filter((p) => !p.paused);
   const now = live.filter((p) => heardToday(p)).length, want = live.filter((p) => !heardToday(p) && ['rec', 'ready', 'late', 'none', 'quiet'].includes(need(p, wordsOf).k)).slice(0, 5);
   const right = await iconArt('right', 20, L.muted);

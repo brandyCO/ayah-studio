@@ -2,41 +2,101 @@
 // Monaya characters, a portion is a card in its surah's colour like a unit of the Learn path, marks are the path's coins,
 // a class's day is an evening sky where each student heard lights a star, joined to the one before (Marwan 16:33Z: stars, a
 // lantern is what a mistake costs elsewhere). Shared by the teacher's screens and the student's.
-import { colN, row, type N } from '../nativeUi';
-import { alpha, drawn, iconArt, img, mix, svgArt, tx, type Look } from './base';
+import { colN, row, safe, type N } from '../nativeUi';
+import { alpha, drawn, iconArt, img, keepsRoom, mix, svgArt, tx, type Look, type Taps } from './base';
 import { GO, green, letterDisc, today, upper, weekLetters } from './classParts';
 import { argb, cssBox } from '../tokens';
 import { motifEl, surahTheme } from '../../ui/surahTheme';
 import { dir } from '../../i18n';
-import { DEFAULT, bustMarkup, encode, options, parse, PRICE, type Fig } from '../../ui/figure';
+import { DEFAULT, encode, options, parse, PRICE, type Fig } from '../../ui/figure';
+import { ATTITUDE_NAMES, QUIET, attitudeOf, personBust, personSvg, type Attitude } from '../../ui/attitudes';
+import type { StageActor } from '../stageActor';
 import { weekBit, type Person } from '../../data/classPlan';
 
 export const WHITE = '#ffffffff';
 /** A card's title in white: a size down on the narrowest phones, so a surah and its ayat stay on one line. */
 const big = (z: number): [number, string, Partial<N>] => { const s = innerWidth < 350 ? z - 4 : z; return [s, WHITE, { wt: 900, lh: s + 6 }]; };
 
+/** A page's own buttons at its foot: clear of the phone's bar, the page ending above them however tall the text makes them. */
+export const foot = (o: Partial<N> & { p: number[] }, ...kids: (N | null)[]): N => keepsRoom(colN({ ...o, p: [o.p[0], o.p[1], Math.max(o.p[2], safe().b + 8), o.p[3]] }, ...kids));
+
 // ---------------------------------------------------------------- the students' characters
 
 /** The four a teacher picks from for a kept student (never guessed from a name). */
 export const BODIES = [2, 3, 0, 1] as const; // boy, girl, man, woman
 const any = <T,>(l: T[]): T => l[Math.floor(Math.random() * l.length)];
-/** A character of that kind from the free pieces, plain and ready for a lesson; each one different. */
-export function newLook(body: number): string {
+/** One of `l` the last ones shown do not have, so colours beside each other differ. */
+const fresh = <T,>(l: T[], had: T[]): T => { const n = l.filter((x) => !had.includes(x)); return any(n.length ? n : l); };
+/** A character of that kind from the free pieces, plain and ready for a lesson; its colours not those of the ones `beside` it. */
+export function newLook(body: number, beside: (string | null | undefined)[] = []): string {
+  const near = beside.map((c) => parse(c ?? '')).filter(Boolean).slice(-4) as Fig[], had = (k: 'skin' | 'headC' | 'outC' | 'bg') => near.map((f) => f[k]);
   const base = { ...DEFAULT, body } as Fig, girl = body === 1 || body === 3;
   const free = (s: 'hair' | 'head' | 'outfit' | 'bg', only?: number[]) => options(s, base).filter((v) => !PRICE[`${s}:${v}`] && (!only || only.includes(v)));
-  const f: Fig = { ...base, skin: any(options('skin', base)), hair: any(free('hair', girl ? [4, 5] : [1, 6, 2])) ?? 0, hairC: any([0, 0, 1, 2]), beard: body === 0 ? any([0, 1, 2]) : 0,
-    head: girl ? 4 : any(free('head', body === 0 ? [1, 1, 2] : [0, 1, 1])) ?? 0, headC: any(options('headC', base)), outfit: any(free('outfit', girl ? [3] : [0, 1, 2])) ?? base.outfit,
-    outC: any(options('outC', base)), glasses: Math.random() < 0.18 ? 1 : 0, hold: 0, pose: 0, bg: any(free('bg')) ?? 0 };
+  const f: Fig = { ...base, skin: fresh(options('skin', base), had('skin').slice(-1)), hair: any(free('hair', girl ? [4, 5] : [1, 6, 2])) ?? 0, hairC: any([0, 0, 1, 2]), beard: body === 0 ? any([0, 1, 2]) : 0,
+    head: girl ? 4 : any(free('head', body === 0 ? [1, 1, 2] : [0, 1, 1])) ?? 0, headC: fresh(options('headC', base), had('headC')), outfit: any(free('outfit', girl ? [3] : [0, 1, 2])) ?? base.outfit,
+    outC: fresh(options('outC', base), had('outC')), glasses: Math.random() < 0.18 ? 1 : 0, hold: 0, pose: 0, bg: fresh(free('bg'), had('bg')) ?? 0 };
   return encode(f);
 }
 /** The character shown for a student: their own when they share it, the one their teacher picked for a kept one. */
 export const figOf = (p: Person): string | null => { const c = p.joined ? p.figure : p.look; return c && parse(c) ? c : null; };
+// ---------------------------------------------------------------- how each one stands
+
+/** Every student has a way of standing of their own (Marwan 2026-12-24: "characters all have the same attitude or the same
+ *  angle"), from the app's shared set: the one their id gives, or the next one free, so ten students stand in ten ways.
+ *  Worked out in the order they came into the class, so a mark or another sorting never changes how someone stands. Someone
+ *  `late` never laughs beside it: one of the quiet ways until they are heard. */
+const WAY = new Map<string, Attitude>();
+export function meet(people: Person[], late: (p: Person) => boolean) {
+  let free: Attitude[] = [];
+  for (const p of people) {
+    const { who } = p;
+    if (!free.length) free = [...ATTITUDE_NAMES];
+    let a = attitudeOf(who);
+    for (let i = 0; !free.includes(a) && i < 40; i++) a = attitudeOf(`${who}${i}`);
+    if (!free.includes(a)) a = free[0];
+    free.splice(free.indexOf(a), 1);
+    WAY.set(who, late(p) && !QUIET.includes(a) ? attitudeOf(who, 'late') : a);
+  }
+}
+export const wayOf = (who: string): Attitude => WAY.get(who) ?? attitudeOf(who);
+/** A drawing's markup as an element to make a picture of. */
+const svgEl = (html: string) => { const d = document.createElement('div'); d.innerHTML = html; return d.firstElementChild as SVGElement; };
 /** A student's face in a round, else their letter. */
 export async function face(p: Person, size: number, op = 1): Promise<N> { return faceOf(p.who, p.name, figOf(p), size, op); }
-export async function faceOf(who: string, name: string, code: string | null, size: number, op = 1): Promise<N> {
+export async function faceOf(who: string, name: string, code: string | null, size: number, op = 1, way = wayOf(who)): Promise<N> {
   const f = parse(code ?? '');
-  const k = f ? await drawn(`cl-b:${code}:${size}`, () => { const d = document.createElement('div'); d.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="3 3 34 34" width="${size}" height="${size}">${bustMarkup(f)}</svg>`; return d.firstElementChild as SVGElement; }, size, size) : '';
+  const k = f ? await drawn(`cl-b:${code}:${way}:${size}`, () => svgEl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="3 3 34 34" width="${size}" height="${size}">${personBust(f, way)}</svg>`), size, size) : '';
   return k ? img(k, size, size, { op })! : letterDisc(who, name, size, op);
+}
+/** How tall a person is for their width. */
+const TALL = 1.31;
+/** The whole person at rest in their way, facing out of the page. */
+export async function person(code: string | null, way: Attitude, w: number, toward?: 'left' | 'right'): Promise<N | null> {
+  const f = parse(code ?? ''), h = Math.round(w * TALL);
+  return f ? img(await drawn(`cl-p:${code}:${way}:${toward ?? 'mid'}:${w}`, () => svgEl(personSvg(f, way, { size: w, toward })), w, h), w, h) : null;
+}
+/** Someone's place at the far side of a card: their feet on its edge, the empty air beside them over the words' margin. */
+const PW = 106, PH = Math.round(PW * TALL), place = (n: N | null): N | null => n && colN({ w: PW - 24, h: PH - 6, fit: true }, { ...n, abs: [null, -10, 0, null] });
+/** At rest in a card, turned towards its words. */
+export const stand = async (code: string | null, way: Attitude): Promise<N | null> => place(await person(code, way, PW, dir() === 'rtl' ? 'right' : 'left'));
+/** A character that stands still until it has something to show (a Good, a word from the teacher), then moves: the living one
+ *  is made out of sight while the page is read, so it takes the still one's place at once and nothing waits for it. */
+export class Living {
+  private on = false;
+  constructor(private id: string, private pg: () => { paint(): void; actor(id: string): StageActor | undefined }) {}
+  /** What stands in the card: the still picture, or the living one once it is awake. */
+  async at(tp: Taps, code: string | null, way: Attitude): Promise<N | null> { return this.on && code ? place(tp.actor(this.id, code, PW, PH)) : stand(code, way); }
+  /** Goes in the page anywhere: the living one waiting above its top edge. */
+  wait(tp: Taps, code: string | null): N | null { return this.on || !code ? null : tp.actor(this.id, code, PW, PH, { abs: [-900, null, null, 0] }); }
+  wake(play: (a: StageActor) => void, late = 0) {
+    let tries = 0;
+    const go = () => {
+      const a = this.pg().actor(this.id);
+      if (!a) { if (++tries < 40) setTimeout(go, 120); return; }
+      void a.ready.then(() => { if (!this.on) { this.on = true; this.pg().paint(); } setTimeout(() => play(a), 60); });
+    };
+    setTimeout(go, late);
+  }
 }
 
 // ---------------------------------------------------------------- the path's coin, small

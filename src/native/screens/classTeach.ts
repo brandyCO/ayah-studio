@@ -6,7 +6,7 @@ import { nativeSheet } from '../kit';
 import { SEP, alpha, card, chip, iconArt, img, mix, signInHero, surface, tx, type Built, type Look, type Taps } from './base';
 import { overlay } from './overlay';
 import { GO, ask, ayahsOf, btn, cap, dayFull, dayWord, dueWord, editRange, green, head, letterDisc, link, loadSurahs, nameOf, orange, pickLine, pill, red, shapes, shareText, today, what, type RangeEdit } from './classParts';
-import { BODIES, WHITE, classSky, coin, face, faceOf, figOf, hue, markCoin, newLook, portionCard, sky, skyTop, starCard, weekStars } from './classLook';
+import { BODIES, Living, WHITE, classSky, coin, face, faceOf, figOf, foot, hue, markCoin, meet, newLook, portionCard, sky, skyTop, stand, starCard, wayOf, weekStars } from './classLook';
 import { account, onAccount } from '../../cloud/auth';
 import { cl, type ClassKey } from '../../i18n/classroom';
 import { dir, t } from '../../i18n';
@@ -15,6 +15,7 @@ import { playerRow, lengthText } from './classRecs';
 import { recAudio, stopPlay } from '../../together/clsRec';
 import { FREE_SEATS, dayNum, heardToday, holds, localKey, need, nextDue, nextNew, openedToday, planNow, reviews, sorted, type ClassInfo, type ClassKind, type ClassRec, type Hearing, type Person, type Portion, type Roster } from '../../data/classPlan';
 import { myFigureCode } from '../../ui/actor';
+import type { Attitude } from '../../ui/attitudes';
 import { haptic, toast } from '../../ui/dom';
 import { isIOS } from '../../native';
 
@@ -104,21 +105,23 @@ function openInvite(cid: string) {
 /** The kind of character given to the next name added (null: none picked yet, a letter is shown). */
 let kind: number | null = null;
 const KINDS: Record<number, ClassKey> = { 0: 'cl.man', 1: 'cl.woman', 2: 'cl.boy', 3: 'cl.girl' };
+/** How the four stand, and the looks to choose from: each differently, all with their face well in sight. */
+const WAYS: Record<number, Attitude> = { 0: 'kind', 1: 'thankful', 2: 'cheerful', 3: 'curious' }, LOOKS: Attitude[] = ['curious', 'kind', 'eager', 'thinking', 'cheerful', 'proud', 'thankful', 'curious'];
 const samples = new Map<number, string>();
-const sample = (b: number) => { if (!samples.has(b)) samples.set(b, newLook(b)); return samples.get(b)!; };
+const sample = (b: number) => { if (!samples.has(b)) samples.set(b, newLook(b, [...samples.values()])); return samples.get(b)!; };
 /** Boy, girl, man, woman: the four as faces to tap. */
 async function kindRow(tp: Taps, L: Look, now: number | null, pick: (b: number) => void): Promise<N> {
-  const G = green(L), pics = await Promise.all(BODIES.map((b) => faceOf('', '', sample(b), 56)));
+  const G = green(L), pics = await Promise.all(BODIES.map((b) => faceOf('', '', sample(b), 56, 1, WAYS[b])));
   return row({ jc: 'b', al: 's' }, ...BODIES.map((b, i) => colN({ k: `kd${b}`, grow: 1, gap: 6, al: 'c', tap: tp.on(() => { haptic(6); pick(b); }), label: cl(KINDS[b]) },
     colN({ w: 66, h: 66, r: 33, al: 'c', jc: 'c', fit: true, bd: [3, now === b ? G : '#00000000'] }, pics[i]), tx(cl(KINDS[b]), 14, now === b ? L.text : L.muted, { wt: now === b ? 900 : 700, ta: 'c', ln: 1 }))));
 }
 function openLook(c: ClassInfo, p: Person) {
   let body = Number.parseInt(p.look?.[2] ?? '', 36), looks: string[] = [];
   if (!(body in KINDS)) body = BODIES[0];
-  const fill = () => { looks = Array.from({ length: 8 }, () => newLook(body)); };
+  const fill = () => { looks = []; while (looks.length < 8) looks.push(newLook(body, looks)); };
   fill();
   const sh = nativeSheet(async (tp, L, close) => {
-    const D = Math.min(70, Math.floor((innerWidth - 40 - 30) / 4)), pics = await Promise.all(looks.map((x) => faceOf('', '', x, D)));
+    const D = Math.min(70, Math.floor((innerWidth - 40 - 30) / 4)), pics = await Promise.all(looks.map((x, i) => faceOf('', '', x, D, 1, LOOKS[i])));
     return colN({ gap: 16, p: [6, 20, 26, 20] }, tx(cl('cl.look'), 21, L.text, { wt: 900, ta: 'c' }), await kindRow(tp, L, body, (b) => { body = b; fill(); sh.update(); }),
       ...[0, 4].map((i) => row({ k: `lk${i}`, jc: 'b' }, ...pics.slice(i, i + 4).map((n, j) => colN({ k: looks[i + j], w: D, h: D, r: D / 2, fit: true, anim: 'pop', tap: tp.on(() => { haptic(10); act(c.id, { t: 'look', who: p.who, look: looks[i + j] }); close(); }), label: `${cl('cl.look')} ${i + j + 1}` }, n)))),
       btn(L, cl('cl.lookMore'), tp.on(() => { haptic(6); fill(); sh.update(); }), 'grey'));
@@ -127,7 +130,7 @@ function openLook(c: ClassInfo, p: Person) {
 
 function openAdd(cid: string) {
   let name = '', send = true, note = '', full = false, at = -1e9;
-  const added: string[] = [], looks = new Map<string, string>();
+  const added: string[] = [], looks = new Map<string, { who: string; look: string }>();
   const add = (raw: string) => {
     const r = roster(cid);
     if (!r) return;
@@ -138,18 +141,19 @@ function openAdd(cid: string) {
       if (added.includes(one) && performance.now() - at < 1500) continue;
       if (roster(cid)!.people.some((p) => p.name.toLowerCase() === one.toLowerCase())) { note = cl('cl.sameName', { name: one }); name = one; send = true; return; }
       if (seats-- <= 0) { note = cl('cl.full', { n: r.plan.seats }); full = r.plan.selling; return; }
-      const look = kind === null ? undefined : newLook(kind);
-      if (look) looks.set(one, look);
-      act(cid, { t: 'kept', who: newKept(), name: one, look, at: Date.now() });
+      const look = kind === null ? undefined : newLook(kind, roster(cid)!.people.map((p) => p.look));
+      const who = newKept();
+      if (look) looks.set(one, { who, look });
+      act(cid, { t: 'kept', who, name: one, look, at: Date.now() });
       added.unshift(one); at = performance.now();
     }
     name = ''; send = true; haptic(10);
   };
   const pg = overlay('class-add', async (tp, L, close) => {
     const [plus, ck] = await Promise.all([iconArt('plus', 22, '#ffffffff'), iconArt('check', 18, green(L))]);
-    const s = send, faces = await Promise.all(added.map((n) => faceOf(n, n, looks.get(n) ?? null, 40))); send = false;
+    const s = send, faces = await Promise.all(added.map((n) => faceOf(looks.get(n)?.who ?? n, n, looks.get(n)?.look ?? null, 40))); send = false;
     return { top: await head(tp, L, cl('cl.addTitle'), '', () => close()),
-      body: colN({ p: [16, 16, 130, 16], gap: 14 },
+      body: colN({ p: [16, 16, 24, 16], gap: 14 },
         row({ gap: 8, al: 'c' }, colN({ id: 'f:name', grow: 1, h: 52, r: 14, bg: L.card, bd: [1.5, L.outline] }),
           colN({ w: 52, h: 52, r: 14, fit: true, al: 'c', jc: 'c', bg: GO[0], edge: [4, GO[1]], label: cl('cl.addKept'), tap: tp.on(() => { add(name); pg.paint(); }) }, img(plus, 22))),
         colN({ gap: 10 }, tx(cl('cl.lookAsk'), 14, L.muted, { wt: 800 }), await kindRow(tp, L, kind, (b) => { kind = kind === b ? null : b; pg.paint(); })),
@@ -157,7 +161,7 @@ function openAdd(cid: string) {
         full ? btn(L, cl('cl.pl.see'), tp.on(() => { haptic(8); openPlan(); }), 'grey') : null,
         added.length ? card(L, { gap: 0, p: [6, 14, 6, 14] }, ...added.map((n, i) => row({ k: `${n}${added.length - i}`, h: 56, gap: 12, al: 'c', anim: i ? undefined : 'pop' }, faces[i], tx(n, 17, L.text, { wt: 800, grow: 1, ln: 1 }), img(ck, 18)))) : null,
         tx(cl('cl.addNote'), 14, L.muted, { wt: 500 })),
-      dock: colN({ p: [10, 16, 16, 16], bg: L.bg }, btn(L, cl('cl.done'), tp.on(() => { if (name.trim()) add(name); if (note) { pg.paint(); return; } haptic(8); close(); }), added.length || name.trim() ? 'go' : 'grey')),
+      dock: foot({ p: [10, 16, 16, 16], bg: L.bg }, btn(L, cl('cl.done'), tp.on(() => { if (name.trim()) add(name); if (note) { pg.paint(); return; } haptic(8); close(); }), added.length || name.trim() ? 'go' : 'grey')),
       fields: [{ id: 'f:name', hint: cl('cl.addPh'), c: L.text, hc: L.muted, z: 18, pad: 14, enter: 'done', focus: true, rtl: dir() === 'rtl', ...(s ? { value: name } : {}) }] };
   }, { onField: (_f, v, submit) => { const was = !!name.trim(); name = v; if (submit || /[,،\n]/.test(v)) { add(v); pg.paint(); } else if (was !== !!v.trim()) pg.paint(); } });
 }
@@ -189,7 +193,7 @@ function openSettings(cid: string) {
     return { top: await head(tp, L, c.name, '', () => close()),
       body: colN({ p: [16, 16, 60, 16], gap: 18 },
         // the class as a student meets it, with the names as they are being written
-        await classSky('seen', name.trim() || c.name, by.trim() || c.by, me ? tp.actor('set-me', me, 88, 112) : null),
+        await classSky('seen', name.trim() || c.name, by.trim() || c.by, await stand(me, 'salam')),
         colN({ gap: 12 }, f('f:name', cl('cl.name')), f('f:by', cl('cl.by')), dirty ? btn(L, cl('cl.save'), tp.on(save), 'go', { op: busy ? 0.6 : 1 }) : null),
         card(L, { gap: 0, p: [4, 14, 4, 14] }, door('inv', cl('cl.invite'), cl('cl.inviteSub'), () => openInvite(cid)), door('add', cl('cl.addKept'), cl('cl.addKeptSub'), () => openAdd(cid)),
           r?.plan.selling ? door('plan', cl('cl.pl.title'), cl('cl.pl.used', { a: r.plan.used, b: r.plan.seats }), openPlan) : null),
@@ -231,6 +235,8 @@ export function mount(root: HTMLElement, at = ''): () => void {
   const who = /^(k[a-z0-9]{10}|[a-z0-9]{8})$/.test(at) ? at : '';
   let form = at === 'new', err = '', busy = false, adult = false, name = '', teacher = '', past: Hearing[] | null = null, more = false, allToday = false, allHeld = false, first = true, early = '';
   let stop: (() => void) | null = null;
+  /** The teacher on their class, the student on their page: still, until there is something to be glad about. */
+  const mine = new Living('cl-me', () => scr), theirs = new Living('st-me', () => scr);
 
   const build = async (tp: Taps, L: Look): Promise<Built> => {
     if (!account()) return hello(tp, L);
@@ -239,6 +245,7 @@ export function mount(root: HTMLElement, at = ''): () => void {
     const c = curClass();
     if (form || !c) return make(tp, L, !!c);
     const r = roster(c.id);
+    if (r) meet(r.people, (p) => need(p, wordsOf).k === 'late');
     if (!r) return { top: await head(tp, L, c.name, '', () => nav('#/me')), body: err ? tx(err, 17, L.text, { wt: 700, ta: 'c', p: [40, 20, 20, 20] }) : shapes(L) };
     if (who) { const p = r.people.find((x) => x.who === who); if (p) return student(tp, L, c, r, p); }
     return home(tp, L, c, r);
@@ -297,7 +304,7 @@ export function mount(root: HTMLElement, at = ''): () => void {
     const rt = await iconArt('right', 18, L.muted);
 
     // The class's evening: a point of light for each student, a star once they are heard.
-    const SW = Math.max(280, Math.round(innerWidth - 32)), SH = skyTop(n) + 92, me = myFigureCode(), dim = alpha(WHITE, 0.85);
+    const SW = Math.max(280, Math.round(innerWidth - 32)), me = myFigureCode(), SH = skyTop(n) + (me ? 116 : 92), dim = alpha(WHITE, 0.85);
     const key = `${c.id}:${last}`, was = starsSeen.get(key), born = now && was !== undefined && did > was ? `${key}:${did}` : undefined;
     starsSeen.set(key, did);
     const sumup = await sky({ W: SW, H: SH, n, lit: did, born }, { k: 'today', p: [0, 10, 0, 16] },
@@ -306,7 +313,7 @@ export function mount(root: HTMLElement, at = ''): () => void {
           all ? tx(cl('cl.allHeard'), 24, WHITE, { wt: 900 }) : row({ gap: 7, al: 'e' }, tx(cl('cl.ofN', { a: did, b: n }), 32, WHITE, { wt: 900, fit: true, lh: 38 }), tx(cl('cl.heard'), 16, dim, { wt: 800, grow: 1, lh: 26 })),
           now ? null : tx(cl('cl.start1'), 14, dim, { wt: 700 }),
           sharing.length ? tx(cl('cl.openedToday', { a: opened, b: sharing.length }), 14, dim, { wt: 700 }) : null),
-        me ? tp.actor('cl-me', me, 88, 110) : null));
+        await mine.at(tp, me, all ? 'thankful' : 'kind')));
     if (all) glad(c.id);
 
     const giveTo = tp.on(() => { haptic(8); openGive(c, r); });
@@ -331,13 +338,13 @@ export function mount(root: HTMLElement, at = ''): () => void {
     }
     // Everyone has something to learn (or the list is by name): giving one to several at once stays a tap away at the end.
     if (by === 'name' || !groups[2].length) rows.push(btn(L, cl('cl.give'), giveTo, 'grey', { k: 'give' }));
-    return { top, body: colN({ p: [14, 16, 60, 16], gap: 16 }, planLine, sumup, wait ? tx(cl('cl.wait', { n: wait }), 14, L.muted, { wt: 700 }) : null, ...rows) };
+    return { top, body: colN({ p: [14, 16, 60, 16], gap: 16 }, n - now < 2 ? mine.wait(tp, me) : null, planLine, sumup, wait ? tx(cl('cl.wait', { n: wait }), 14, L.muted, { wt: 700 }) : null, ...rows) };
   }
   function glad(cid: string) {
     const k = `${cid}:${today()}`;
     if (gladOn.has(k)) return;
     gladOn.add(k);
-    setTimeout(() => scr.actor('cl-me')?.happy(), 700);
+    mine.wake((a) => a.happy(), 600);
   }
   async function studentFace(tp: Taps, L: Look, p: Person): Promise<N> {
     const w = Math.floor((innerWidth - 32 - 24) / 4);
@@ -366,7 +373,7 @@ export function mount(root: HTMLElement, at = ''): () => void {
     const [ck, ckG, ag, sh] = await Promise.all([iconArt('check', 20, '#ffffffff'), iconArt('check', 20, G), iconArt('reset', 20, O), iconArt('share', 18, L.text)]);
     const todays = p.heard.filter((h) => dayOf(h.at) === now), older = past ?? p.heard.filter((h) => dayOf(h.at) !== now);
     // Their character says it with the teacher: glad for a Good, a hand held out for an Again.
-    const said = (good: boolean) => setTimeout(() => { const a = scr.actor('st-me'); if (good) a?.happy(); else a?.encourage(); }, 350);
+    const said = (good: boolean) => theirs.wake((a) => (good ? a.happy() : a.encourage()), 250);
     const goodAgain = (go0: (good: boolean) => void, small = false, go = (good: boolean) => { go0(good); said(good); }) => row({ gap: 10 },
       btn(L, cl('cl.again'), tp.on(() => go(false)), 'again', { grow: 1, k: 'ag', ...(small ? { minH: 44, p: [8, 12, 8, 12] } : {}) }, img(ag, 20)),
       btn(L, cl('cl.good'), tp.on(() => go(true)), 'go', { grow: 1, k: 'gd', ...(small ? { minH: 44, p: [8, 12, 8, 12] } : {}) }, img(ck, 20)));
@@ -392,25 +399,25 @@ export function mount(root: HTMLElement, at = ''): () => void {
     // The student's character stands on the first portion of the page.
     const fig = figOf(p);
     let stands = false;
-    const actorN = () => { if (!fig || stands) return null; stands = true; return tp.actor('st-me', fig, 88, 112); };
+    const actorN = async (way = wayOf(p.who)) => { if (!fig || stands) return null; stands = true; return theirs.at(tp, fig, way); };
     const openAt = (x: { s: number; a: number }) => ({ label: cl('cl.openAt'), tap: tp.on(() => { haptic(6); nav(`#/s/${x.s}/${x.a}`); }) });
     const sizeOf = (x: { s: number; a: number; b: number }) => { const n = linesOf(x.s, x.a, x.b); return n <= 1 ? cl('cl.words1') : cl('cl.words', { n }); };
     const heardCard = !top0 ? null : shine ? await starCard(L, { k: 'heard', n: live.length, lit: litN, born: bornNow.has(top0.id) ? `b${todays[todays.length - 1].id}` : undefined,
-      kicker: cl('cl.mGood'), title: what(top0), line: top0.line !== null ? lineText(top0) : todays.length === 1 ? cl('cl.star') : '', who: actorN(), tap: on0 ? undefined : flip(top0) }, on0 ? words(top0) : null, ...otherRows)
+      kicker: cl('cl.mGood'), title: what(top0), line: top0.line !== null ? lineText(top0) : todays.length === 1 ? cl('cl.star') : '', who: await actorN('proud'), tap: on0 ? undefined : flip(top0) }, on0 ? words(top0) : null, ...otherRows)
       : card(L, { k: 'heard', gap: 4, p: [14, 0, 10, 14] }, cap(L, cl('cl.heardCap')), ...otherRows);
-    const strays = await Promise.all(p.recs.filter((q) => isNew(q) && !p.portions.some((x) => x.id === q.por)).map((q) => portionCard(L, `rec${q.id}`, { s: q.s, kicker: cl('cl.newRec'), title: what(q), who: actorN(), book: openAt(q) }, players.get(q.id)!,
+    const strays = await Promise.all(p.recs.filter((q) => isNew(q) && !p.portions.some((x) => x.id === q.por)).map(async (q) => portionCard(L, `rec${q.id}`, { s: q.s, kicker: cl('cl.newRec'), title: what(q), who: await actorN(), book: openAt(q) }, players.get(q.id)!,
       goodAgain((good) => { stopPlay(); mark(c, p, { kind: 'review', s: q.s, a: q.a, b: q.b }, good, null, q.id); }))));
     const heardRecs = p.recs.filter((q) => !q.new).slice(0, 3);
     const recsCard = heardRecs.length ? card(L, { k: 'recs', gap: 12, p: [14, 16, 14, 16] }, cap(L, cl('cl.recs')), ...(await Promise.all(heardRecs.map(async (q) => colN({ k: `o${q.id}`, gap: 8 }, tx(what(q), 17, L.text, { wt: 800, ln: 1 }), await play(q))))), tx(cl('cl.recGone'), 14, L.muted, { wt: 600 })) : null;
 
-    const portion = (x: Portion) => {
+    const portion = async (x: Portion) => {
       const [rec] = forPor(x);
       // Set just now for another day: no Good or Again right under the thumb that set it.
       const later = !rec && x.due !== null && dayNum(x.due) > now && dayOf(x.at) === now && !x.ready && early !== x.id;
       const again = todays.find((h) => h.por === x.id), len = x.b - x.a + 1;
       const change = link(L, cl('cl.nextChange'), tp.on(() => { haptic(6); openSet(c, p, x); }));
       return portionCard(L, x.kind, { s: x.s, kicker: [cl(x.kind === 'new' ? 'cl.capNew' : 'cl.capReview'), x.due ? dueWord(x.due) : ''].filter(Boolean).join(SEP()), title: what(x), line: sizeOf(x),
-        pill: rec ? cl('cl.newRec') : x.ready ? cl('cl.r.ready') : '', prog: p.joined && p.share && x.kind === 'new' ? { a: x.prog, b: len, say: cl('cl.learned', { a: x.prog, b: len }) } : null, who: actorN(), book: openAt(x) },
+        pill: rec ? cl('cl.newRec') : x.ready ? cl('cl.r.ready') : '', prog: p.joined && p.share && x.kind === 'new' ? { a: x.prog, b: len, say: cl('cl.learned', { a: x.prog, b: len }) } : null, who: await actorN(), book: openAt(x) },
       ...forPor(x).map((q) => players.get(q.id)!),
       ...(later && !again ? [row({ jc: 'c', gap: 24 }, link(L, cl('cl.hearNow'), tp.on(() => { haptic(6); early = x.id; scr.paint(); }), G), change)] : [
         again ? tx(cl('cl.hearAgain'), 14, L.muted, { wt: 700 }) : null,
@@ -419,9 +426,9 @@ export function mount(root: HTMLElement, at = ''): () => void {
     };
     const portions = await Promise.all(p.portions.map(portion));
     const has = p.portions.some((x) => x.kind === 'new'), off = has ? null : offer(p, 'new');
-    const offerCard = has ? null : off ? await portionCard(L, 'next', { s: off.s, kicker: [cl('cl.next'), off.due ? dueWord(off.due) : ''].filter(Boolean).join(SEP()), title: what(off), line: sizeOf(off), who: actorN(), book: openAt(off) },
+    const offerCard = has ? null : off ? await portionCard(L, 'next', { s: off.s, kicker: [cl('cl.next'), off.due ? dueWord(off.due) : ''].filter(Boolean).join(SEP()), title: what(off), line: sizeOf(off), who: await actorN(), book: openAt(off) },
       row({ gap: 10 }, btn(L, cl('cl.nextChange'), tp.on(() => { haptic(6); openSet(c, p); }), 'grey', { grow: 1 }), btn(L, cl('cl.nextSet'), tp.on(() => { haptic(12); setPortion(c, p, off); }), 'go', { grow: 1 })))
-      : card(L, { k: 'none', gap: 12, p: [14, 16, 16, 16], al: 'x' }, row({ gap: 12, al: 'c' }, tx(cl('cl.noPortion'), 20, L.text, { wt: 900, grow: 1 }), actorN()), btn(L, cl('cl.set'), tp.on(() => { haptic(8); openSet(c, p); })));
+      : card(L, { k: 'none', gap: 12, p: [14, 16, 16, 16], al: 'x' }, row({ gap: 12, al: 'c' }, tx(cl('cl.noPortion'), 20, L.text, { wt: 900, grow: 1 }), await actorN()), btn(L, cl('cl.set'), tp.on(() => { haptic(8); openSet(c, p); })));
 
     // Reviews one at a time, the one that waited longest first; the rest only when asked for.
     const rv = reviews(p, wordsOf), show = more ? rv : rv.slice(0, 1);
@@ -458,14 +465,14 @@ export function mount(root: HTMLElement, at = ''): () => void {
     const doneHere = todays.length > 0 && (has || !off);
     const next = sorted(r, 'need', wordsOf).find((x) => x.who !== p.who && !x.paused && !heardToday(x));
     return { top: await head(tp, L, p.name, c.name, () => nav('#/class'), { icon: 'pen', label: cl('cl.rename'), go: () => openEdit(c, p) }),
-      body: colN({ p: [14, 16, 130, 16], gap: 16 },
+      body: colN({ p: [14, 16, 24, 16], gap: 16 }, theirs.wait(tp, fig),
         p.paused ? card(L, { k: 'pz', gap: 10, p: [14, 16, 16, 16] }, tx(cl('cl.w.paused', { name: p.name, n: r.plan.seats }), 16, O, { wt: 800 }), r.plan.selling ? btn(L, cl('cl.pl.see'), tp.on(() => { haptic(8); openPlan(); }), 'grey') : null) : null,
         // Paused: nothing to mark (the server would refuse it), everything kept stays to read.
         ...(p.paused ? [heardCard] : [heardCard, ...strays, ...portions, offerCard, reviewCard]),
         recsCard, weekCard, heldCard, pastCard,
         p.heard.length ? btn(L, cl('cl.parent'), tp.on(() => { haptic(8); void shareText(parentText(c, p)); }), 'grey', { k: 'pa' }, img(sh, 18)) : null,
         p.joined ? btn(L, cl('cl.cheer'), tp.on(() => { haptic(6); pickLine(cl('cl.cheerTitle', { name: p.name }), '', Array.from({ length: CHEER_LINES }, (_, i) => cl(`cl.ch${i}` as ClassKey)), (i) => { act(c.id, { t: 'cheer', id: newId(), who: p.who, line: i, at: Date.now() }); toast(cl('cl.cheered', { name: p.name }), { brief: true }); }); }), 'grey', { k: 'ch' }) : null),
-      dock: colN({ p: [10, 16, 14, 16], bg: L.bg }, next ? btn(L, cl('cl.nextStudent', { name: next.name }), tp.on(() => { haptic(8); history.replaceState(history.state, '', `#/class/${next.who}`); dispatchEvent(new HashChangeEvent('hashchange')); }), doneHere ? 'go' : 'grey', {}, await face(next, 32)) : btn(L, cl('cl.done'), tp.on(() => { haptic(8); nav('#/class'); }), doneHere ? 'go' : 'grey')) };
+      dock: foot({ p: [10, 16, 14, 16], bg: L.bg }, next ? btn(L, cl('cl.nextStudent', { name: next.name }), tp.on(() => { haptic(8); history.replaceState(history.state, '', `#/class/${next.who}`); dispatchEvent(new HashChangeEvent('hashchange')); }), doneHere ? 'go' : 'grey', {}, await face(next, 32)) : btn(L, cl('cl.done'), tp.on(() => { haptic(8); nav('#/class'); }), doneHere ? 'go' : 'grey')) };
   }
 
   const scr = surface(who ? `class-${who}` : 'class', root, build, ['theme-changed', 'class-changed', 'class-play'], (f, v) => { if (f === 'f:name') name = v.slice(0, 40); else if (f === 'f:by') teacher = v.slice(0, 40); });
