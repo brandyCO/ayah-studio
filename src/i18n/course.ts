@@ -570,7 +570,7 @@ const ar: Partial<Record<CourseKey, string>> = {
   'c.unit': 'الوحدة {n}',
   'c.part': 'الجزء {n}',
   'c.hadithNo': 'الحديث {n}',
-  'c.sectionOf': 'القسم {s} · {n} من {t}',
+  'c.sectionOf': 'القسم {s}، {n} من {t}',
   'c.unitsDone': 'الوحدات المنجزة: {n}',
   'c.guidebook': 'الدليل',
   'c.start': 'ابدأ',

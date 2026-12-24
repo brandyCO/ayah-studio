@@ -37,6 +37,12 @@ export function buddyAt(actor: N, x: number, ground: string, disc?: string): N[]
     colN({ abs: [top, null, null, left] }, actor),
   ].filter((n): n is N => !!n);
 }
+/** Duolingo's three small stars under the character beside today's step (screens upgrade 2026-12-24): its unit's progress
+ *  in thirds, lit gold, the middle one a little lower. `on` / `off` are the star's pictures (15 dp). */
+export function buddyStars(x: number, lit: number, on: string, off: string): N[] {
+  const left = x > 0 ? -BUD_W - 8 : NODE_W + 8, Z = 15, G = 3, w = 3 * Z + 2 * G, l0 = left + (BUD_W - w) / 2, top = NODE_H + 9;
+  return [0, 1, 2].map((i) => colN({ abs: [top + (i === 1 ? 3 : 0), null, null, l0 + i * (Z + G)], w: Z, h: Z }, { t: 'i', img: i < lit ? on : off, w: Z, h: Z } as N));
+}
 const RING = 94, RING_W = 8;
 /** A Legendary unit's passed coin: gold (the web's --lp-gold, its edge) and the deep gold of its tick. */
 export const COIN_GOLD: [string, string] = ['#ffffc83d', '#ffd99a12'];

@@ -40,7 +40,7 @@ import { motifEl, scenePictures } from '../../ui/surahTheme';
 import { myFigureCode } from '../../ui/actor';
 import { normalize } from '../../ui/figure';
 import { dpr } from '../stage';
-import { BUD_H, BUD_W, CHEST_H, COIN_GOLD, CY, LOCK, NODE_H, NODE_W, STEP_GAP, TICK_GOLD, burstN, coinFace, buddyAt, chestBox, ringN, type Coin } from '../pathCoin';
+import { BUD_H, BUD_W, CHEST_H, COIN_GOLD, CY, LOCK, NODE_H, NODE_W, STEP_GAP, TICK_GOLD, burstN, coinFace, buddyAt, buddyStars, chestBox, ringN, type Coin } from '../pathCoin';
 import { closeCoinTip, coinTip } from '../coinTip';
 import { account } from '../../cloud/auth';
 import type { CourseFriend } from '../../together/ranks';
@@ -49,6 +49,15 @@ import { charState } from '../../ui/charStates';
 export const SID = 'course-path';
 const GREEN = ['#ff58cc02', '#ff58a700'], WHITE = '#ffffffff';
 const STAR = G.star;
+/** The stars under the character: lit gold, else Duolingo's night grey (a soft grey by day). */
+export const STAR_ON = '#ffffc800';
+export const starOff = (L: Look) => (L.dark ? '#ff37464f' : '#ffd5dadd');
+/** A picture beside a step not reached yet: Duolingo's grey silhouette (one flat grey, the shapes inside only just showing),
+ *  in the locked coins' greys, by the app's own theme (the CSS rule followed the phone's). */
+export function silhouette(e: HTMLElement, dark: boolean): void {
+  e.classList.add('grey');
+  e.style.filter = dark ? 'grayscale(1) contrast(.28) brightness(.62)' : 'grayscale(1) contrast(.2) brightness(1.55)';
+}
 // Duolingo's look: one flat colour behind the path (course.css .screen.lp.cp), no sky, hills or bands
 export const flat = (L: Look) => cssBox('screen learn lp cp').bg ?? L.bg;
 const sky = (L: Look): [number, string][] => [[0, flat(L)], [1, flat(L)]];
@@ -421,7 +430,7 @@ const unitOf = (hue: string) => [...LW, 'lp-list', `lp-unit hue-${hue}`];
 /** A unit's coin face (its step to do now), read from the same CSS the coins use. */
 export const unitInk = (hue: string) => cssBox(`button:lp-node current new hue-${hue}`, [...unitOf(hue), 'lp-steps', 'lp-step', 'lp-nodewrap']).bg ?? null;
 const HOME_UP = 'M12 19V6M6 11.5 12 5.5l6 6', HOME_DOWN = 'M12 5v13M6 12.5l6 6 6-6';
-/** Duolingo's round arrow back to the step to do now (24 Dec): it sits over the dock once that step is scrolled more than
+/** Duolingo's arrow back to the step to do now (24 Dec; a rounded square like the Practice button): it sits over the dock once that step is scrolled more than
  *  0.6 of a screen away, points up or down to it, and a tap glides the path back. Only with the plain dock (no tip or
  *  question). Scrolling repaints the dock alone, and only when the arrow comes, goes or turns. */
 export function homeArrow(sid: string, scr: () => { paintDock(make: (tp: Taps, L: Look) => Promise<N>): void }) {
@@ -431,7 +440,7 @@ export function homeArrow(sid: string, scr: () => { paintDock(make: (tp: Taps, L
   const node = async (tp: Taps, L: Look, dock: N, d: 1 | -1): Promise<N> => {
     const c = ink ?? L.muted, k = await svgArt(`cp-home:${d}:${c}`, `<path d="${d > 0 ? HOME_UP : HOME_DOWN}" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`, 24, 24, c);
     return colN({ k: 'home-dock' }, row({ p: [0, 16, 0, 16], jc: 'e', k: `home${d}` }, colN({ w: 60, al: 'c' },
-      colN({ w: 50, h: 50, r: 25, jc: 'c', al: 'c', bg: L.card, bd: [2, L.line], edge: [4, L.line], anim: 'pop', tap: tp.on(go), label: ct('c.backHere') }, img(k, 24)))), dock);
+      colN({ w: 52, h: 52, r: 16, jc: 'c', al: 'c', bg: L.card, bd: [2, L.line], edge: [4, L.line], anim: 'pop', tap: tp.on(go), label: ct('c.backHere') }, img(k, 24)))), dock);
   };
   return {
     /** In a full build: the scroll that centres the step to do now, the dock made, whether it is the plain one, the unit's
@@ -501,7 +510,7 @@ async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap
     const uid = it.k === 'unit' ? it.u.id : `g${it.lv}`;
     const tt = st.k === 'coin' && it.k === 'unit' ? { title: it.title, sub: ct('c.lesson', { a: ci + 1, b: it.steps.filter((y) => y.k === 'coin').length || COINS }) } : { title: st.k !== 'chest' ? st.cap ?? st.label : '', sub: it.k === 'unit' ? it.title : '' };
     let n = await stepNode(st, i, tp, L, act, S, i === buddyI ? buddy : '', jumpHere, hue,
-      { fx, buddyTo: i === curI && buddyI !== curI, legend: it.k === 'unit' && it.legend, id: `cn:${uid}:${i}`, tt, tip: o.tip });
+      { fx, buddyTo: i === curI && buddyI !== curI, legend: it.k === 'unit' && it.legend, id: `cn:${uid}:${i}`, tt, tip: o.tip, stars: i === curI && it.k === 'unit' ? Math.floor(it.pct * 3 + 1e-6) : undefined });
     const pb = picBays.indexOf(i);
     if (i === powerAt && it.k === 'unit') {
       // the power chest (doc item 23): bigger, a few steps ahead, there for 2 days
@@ -516,7 +525,7 @@ async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap
       const id = pics[pb], open = st.state !== 'locked', lk = open ? livingNow(id, dw) : null;
       const reached = open && !!lv && it.k === 'unit' && (lv.opened.has(`${it.u.id}:${ci}`) || lv.opened.has(`${it.u.id}:*`));
       if (open && !lk) livingMake(id, dw, () => cpSoon());
-      const k = lk ? '' : await drawnLater(`cppic:${id}:${open}:${dw}`, () => { const e = livingEl(id); e.style.width = e.style.height = `${dw}px`; if (!open) e.classList.add('grey'); const b = document.createElement('span'); b.className = 'screen lp'; b.style.cssText = 'display:block;min-height:0;padding:0;background:none'; b.append(e); return b; }, dw, dw);
+      const k = lk ? '' : await drawnLater(`cppic:${id}:${open}:${dw}:${L.dark ? 'd' : 'l'}`, () => { const e = livingEl(id); e.style.width = e.style.height = `${dw}px`; if (!open) silhouette(e, L.dark); const b = document.createElement('span'); b.className = 'screen lp'; b.style.cssText = 'display:block;min-height:0;padding:0;background:none'; b.append(e); return b; }, dw, dw);
       const side = st.x > 0 ? -1 : 1;
       n = { ...n, kids: [colN({ abs: [CY - dw / 2, null, null, null], w: dw, h: dw, dx: side * reach, ...(lk ? { lv: lk.lv, lvi: lk.lvi } : {}), ...(reached ? { anim: 'pop' as const, k: `pic${lv!.at}:${id}:${lk ? 'l' : 's'}` } : {}) }, k ? img(k, dw) : null), ...(n.kids ?? [])] };
     }
@@ -563,7 +572,7 @@ async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap
   if (washed) lv!.newU = it.u.id;
   const wC = cssBox(`button:lp-node current new hue-${hue}`, [...S, 'lp-step', 'lp-nodewrap']).bg ?? GREEN[0];
   return colN({ gap: 6, k: `u${it.u.id}` },
-    await landmark(it, o.live ?? null),
+    await landmark(it, o.live ?? null, L.dark),
     colN({ gap: 6 },
       washed ? colN({ abs: [0, -6, 0, -6], r: 28, bg: alpha(wC, L.dark ? 0.3 : 0.22), anim: 'wash', k: `uw${lv!.at}:${it.u.id}`, ad: 1.2 }) : null,
       row({ id: `div:${it.u.id}`, gap: 10, al: 'c', p: [10, 8, 4, 8] }, line(), await unitMarks(it, tp, L, act, 15), line()),
@@ -623,7 +632,7 @@ type TipInfo = { title: string; sub: string; face: string; lip: string };
 /** Today's coin's Start popover (set as its node is built), opened by the live moment once the character has hopped on. */
 let tipToday: (() => void) | null = null;
 type Fx = { k: 'gold' | 'grow'; at: number; from: number } | { k: 'unlock'; at: number; t1: number };
-interface StepX { /** the character's place beside this step, empty: it hops here during the live moment */ buddyTo?: boolean; /** the unit was played Legendary: its passed coins gold (Duolingo's, the only gold on the path) */ legend?: boolean; fx?: Fx | null; id?: string; tt?: { title: string; sub: string }; tip?: (id: string, s: Step, ti: TipInfo) => void }
+interface StepX { /** the character's place beside this step, empty: it hops here during the live moment */ buddyTo?: boolean; /** today's step: the unit's thirds done, lit under the character */ stars?: number; /** the unit was played Legendary: its passed coins gold (Duolingo's, the only gold on the path) */ legend?: boolean; fx?: Fx | null; id?: string; tt?: { title: string; sub: string }; tip?: (id: string, s: Step, ti: TipInfo) => void }
 
 async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => void, S: string[], buddy = '', jumpHere?: () => void, hue = 'green', x: StepX = {}): Promise<N> {
   void i;
@@ -686,13 +695,15 @@ async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => 
     }
     // a lesson played without a mistake: a small gold star on its coin
     const perfK = s.k === 'coin' && s.perfect ? await svgArt('cpperf', STAR, 20, 20, '#ffffc800') : '';
+    const starK = x.stars != null ? await Promise.all([svgArt('cpstar-on', STAR, 15, 15, STAR_ON), svgArt(`cpstar-off:${L.dark ? 'd' : 'l'}`, STAR, 15, 15, starOff(L))]) : null;
     node = colN({ w: NODE_W, h: NODE_H, al: 'c', jc: 's' },
       ...parts,
       perfK ? colN({ abs: [0, null, null, NODE_W - 30], w: 28, h: 28, r: 14, bg: '#ffffffff', edge: [3, '#ffe6a800'], jc: 'c', al: 'c', label: ct('c.perfectStar') }, img(perfK, 20)) : null,
       // the user's character beside the step to do now, on the side away from the path's swing, standing about as tall as
       // Duolingo's (~110 dp), feet level with the coin's lip; the button stays centred under START
       ...(buddy ? buddyAt(tp.actor('buddy', buddy, BUD_W, BUD_H), s.x, L.dark ? alpha(WHITE, 0.08) : mix(face, WHITE, 0.32), L.dark ? undefined : mix(face, WHITE, 0.18)) : []),
-      x.buddyTo ? colN({ abs: [NODE_H - BUD_H, null, null, s.x > 0 ? -BUD_W - 8 : NODE_W + 8], w: BUD_W, h: BUD_H, id: 'buddy-to' }) : null);
+      x.buddyTo ? colN({ abs: [NODE_H - BUD_H, null, null, s.x > 0 ? -BUD_W - 8 : NODE_W + 8], w: BUD_W, h: BUD_H, id: 'buddy-to' }) : null,
+      ...(starK ? buddyStars(s.x, x.stars!, starK[0], starK[1]) : []));
   }
   const capT = cssText('lp-cap', [...S, stepC]);
   let start: N | null = null;
@@ -725,14 +736,14 @@ const LANDMARKS = ['lantern', 'lamp', 'ornament', 'arch', 'dome'];
 /** A landmark every third unit (path idea 4): a larger living picture between two units, of a thing the unit's own
  *  hadiths name (course data `sc`) or a neutral piece; grey and still until its unit is reached (peek ahead), then alive,
  *  popping in the moment it opens. */
-async function landmark(it: Extract<Item, { k: 'unit' }>, lv: Live | null): Promise<N | null> {
+async function landmark(it: Extract<Item, { k: 'unit' }>, lv: Live | null, dark: boolean): Promise<N | null> {
   if (it.flat === 0 || it.flat % 3 !== 0) return null;
   const id = it.scene && LIVING[it.scene] ? it.scene : LANDMARKS[Math.floor(it.flat / 3) % LANDMARKS.length];
   const first = it.steps.find((x) => x.k !== 'chest'), open = !!first && first.state !== 'locked';
   const z = Math.round(Math.max(120, Math.min(170, 0.42 * (innerWidth - 32))));
   const lk = open ? livingNow(id, z) : null;
   if (open && !lk) livingMake(id, z, () => cpSoon());
-  const k = lk ? '' : await drawnLater(`cplm:${id}:${open}:${z}`, () => { const e = livingEl(id); e.style.width = e.style.height = `${z}px`; if (!open) e.classList.add('grey'); const b = document.createElement('span'); b.className = 'screen lp'; b.style.cssText = 'display:block;min-height:0;padding:0;background:none'; b.append(e); return b; }, z, z);
+  const k = lk ? '' : await drawnLater(`cplm:${id}:${open}:${z}:${dark ? 'd' : 'l'}`, () => { const e = livingEl(id); e.style.width = e.style.height = `${z}px`; if (!open) silhouette(e, dark); const b = document.createElement('span'); b.className = 'screen lp'; b.style.cssText = 'display:block;min-height:0;padding:0;background:none'; b.append(e); return b; }, z, z);
   const reached = open && !!lv && lv.opened.has(`${it.u.id}:*`);
   return row({ jc: 'c', p: [8, 0, 0, 0] }, colN({ w: z, h: z, ...(lk ? { lv: lk.lv, lvi: lk.lvi } : {}), ...(reached ? { anim: 'pop' as const, k: `lm${lv!.at}:${id}:${lk ? 'l' : 's'}` } : {}) }, k ? img(k, z) : null));
 }

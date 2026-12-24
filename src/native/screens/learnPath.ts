@@ -7,10 +7,10 @@ import { playerRoom } from '../readerBars';
 import '../../ui/learn.css';
 import '../../ui/learnPath.css';
 import { colN, row, safe, type N } from '../nativeUi';
-import { BUD_H, BUD_W, CHEST_H, CY, LOCK, NODE_H, NODE_W, STEP_GAP, buddyAt, chestBox, coinFace } from '../pathCoin';
+import { BUD_H, BUD_W, CHEST_H, CY, LOCK, NODE_H, NODE_W, STEP_GAP, buddyAt, buddyStars, chestBox, coinFace } from '../pathCoin';
 import { nativeSheet } from '../kit';
 import { Taps, alpha, drawn, mix, surface, svgArt, tx, img, ui, type Look } from './base';
-import { flat, homeArrow, idsAt, startAt, topRow } from './coursePath';
+import { STAR_ON, flat, homeArrow, idsAt, silhouette, starOff, startAt, topRow } from './coursePath';
 import { boostChip, boostChipGone } from './boostChip';
 import { livingMake, livingNow } from '../livingKit';
 import { CHUNK_SIZES, hifzAt, hifzNext, juzGate, setChunk, started, surahJuz, tree, trees, type ChunkSize } from '../../data/garden';
@@ -166,7 +166,7 @@ export async function mount(root: HTMLElement): Promise<() => void> {
         tx(word.toUpperCase(), sT.z!, L.dark ? (hue === HUE.violet[0] ? '#ffb3a2ff' : WHITE) : hue, { wt: sT.wt, ls: sT.ls })),
       img(tipK, 16, 9));
 
-    async function stepNode(st: PathStep, i: number, m: SurahMeta, lead: boolean, jump?: number[]): Promise<N> {
+    async function stepNode(st: PathStep, i: number, m: SurahMeta, lead: boolean, jump?: number[], thirds = 0): Promise<N> {
       const label = stepLabel(st);
       const x = SWAY[i % SWAY.length];
       const sk = `st:${st.s}:${st.kind}:${st.range[0]}:${st.k ?? st.p ?? ''}`;
@@ -220,7 +220,11 @@ export async function mount(root: HTMLElement): Promise<() => void> {
       }
       // the user's character beside the step to do now, as on the course paths: away from the path's swing, about as tall
       // as Duolingo's (~110 dp), feet level with the coin's lip; the coin stays centred under START
-      if (lead && buddy && st.kind !== 'chest') node = { ...node, kids: [...(node.kids ?? []), ...buddyAt(tp.actor('buddy', buddy, BUD_W, BUD_H), x, L.dark ? alpha(WHITE, 0.08) : mix(hue[0], WHITE, 0.32), L.dark ? undefined : mix(hue[0], WHITE, 0.18))] };
+      if (lead && buddy && st.kind !== 'chest') {
+        // Duolingo's three stars under the character: this part of the surah in thirds
+        const [on, off] = await Promise.all([svgArt('cpstar-on', G.star, 15, 15, STAR_ON), svgArt(`cpstar-off:${L.dark ? 'd' : 'l'}`, G.star, 15, 15, starOff(L))]);
+        node = { ...node, kids: [...(node.kids ?? []), ...buddyAt(tp.actor('buddy', buddy, BUD_W, BUD_H), x, L.dark ? alpha(WHITE, 0.08) : mix(hue[0], WHITE, 0.32), L.dark ? undefined : mix(hue[0], WHITE, 0.18)), ...buddyStars(x, thirds, on, off)] };
+      }
       return colN({ al: 'c', gap: cssSize('lp-step', S).gap || 6, dx: x, k: sk },
         // START opens the step like its button (QA run 147: people tap the bubble, as on Duolingo)
         lead ? (fx ? colN({ al: 'c', anim: 'in', k: `${fx}:s`, ad: 0.5 }, startBubble(lt('learn.start'), hue[0], { id: 'start', tap: tapCard, label }))
@@ -281,7 +285,7 @@ export async function mount(root: HTMLElement): Promise<() => void> {
     /** A still picture in a bay beside the path: its first frame, grey until the step in its row is done. */
     async function picture(id: string, open: boolean): Promise<N> {
       const dw = Math.max(80, Math.min(116, 0.3 * (innerWidth - 32)));
-      const k = await drawn(`lppic:${id}:${open}:${dw}`, () => { const e = livingEl(id); e.style.width = e.style.height = `${dw}px`; if (!open) e.classList.add('grey'); const b = document.createElement('span'); b.className = 'screen lp'; b.style.cssText = 'display:block;min-height:0;padding:0;background:none'; b.append(e); return b; }, dw, dw);
+      const k = await drawn(`lppic:${id}:${open}:${dw}:${L.dark ? 'd' : 'l'}`, () => { const e = livingEl(id); e.style.width = e.style.height = `${dw}px`; if (!open) silhouette(e, L.dark); const b = document.createElement('span'); b.className = 'screen lp'; b.style.cssText = 'display:block;min-height:0;padding:0;background:none'; b.append(e); return b; }, dw, dw);
       return img(k, dw) as N;
     }
 
@@ -308,7 +312,7 @@ export async function mount(root: HTMLElement): Promise<() => void> {
         }
         const lead = st.state === 'current' && !leadDone;
         if (lead) leadDone = true;
-        const n = stepNode(st, i, m, lead, i === 0 ? jump : undefined);
+        const n = stepNode(st, i, m, lead, i === 0 ? jump : undefined, lead ? Math.floor((3 * u.steps.filter((y) => y.state === 'done').length) / Math.max(1, u.steps.length) + 1e-6) : 0);
         const pb = picBays.indexOf(i);
         if (pb >= 0 && pics[pb]) {
           const side = SWAY[i % SWAY.length] > 0 ? -1 : 1;
