@@ -170,7 +170,7 @@ export function warmLesson(c: Kind, u: Unit) {
   void followSupported().catch(() => {});
   void uiFont().catch(() => {});
   void courseMap(c).then((map) => itemsOf(c, map, u)).catch(() => {});
-  void lampPics(); setTimeout(() => { void endFig(true).catch(() => {}); void import('./rivalParts').then((m) => m.ptsK()).catch(() => {}); }, 1500); void coachArt(false);
+  void lampPics(); setTimeout(() => { { const w = innerHeight >= 760 ? 230 : 170; void endFig(true, undefined, w, Math.round(w * 190 / 170)).catch(() => {}); } void import('./rivalParts').then((m) => m.ptsK()).catch(() => {}); }, 1500); void coachArt(false);
 }
 
 // ---------- Lesson complete (Duolingo's end screen, the web's .cl-end) ----------
@@ -208,12 +208,12 @@ const counted = (v: string) => { const m = /^(\D*)(\d+)(.*)$/.exec(v); return m 
 /** The user's own character cheering, the title, then three tiles: XP (gold), time (blue), accuracy (green, gold when
  *  perfect), and a big Continue. The reward moment (Light) plays after it. */
 /** The user's own character on Lesson complete, drawn while the lesson runs so the screen shows on the last tap. */
-function endFig(pass: boolean): Promise<string> {
+function endFig(pass: boolean, pose?: 'point', W = 170, H = 190): Promise<string> {
   const code = (() => { try { return localStorage.getItem('rankFigure'); } catch { return null; } })();
-  const fig = parse(code), W = 170, H = 190;
-  return fig ? drawn(`cl-end:${pass ? 1 : 0}:${code}`, () => {
+  const fig = parse(code);
+  return fig ? drawn(`cl-end:${pass ? 1 : 0}:${pose ?? ''}:${W}:${code}`, () => {
     const d = document.createElement('div'); d.style.cssText = `width:${W}px;height:${H}px`;
-    d.innerHTML = figureSvg(fig, { still: true, cheer: pass });
+    d.innerHTML = figureSvg(fig, pose ? { still: true, pose } : { still: true, cheer: pass });
     const g = d.firstElementChild as SVGElement | null; g?.setAttribute('width', String(W)); g?.setAttribute('height', String(H));
     return d;
   }, W, H) : Promise.resolve('');
@@ -221,9 +221,11 @@ function endFig(pass: boolean): Promise<string> {
 /** "You're acing this!" after a strong run (Duolingo's jump offer): the user's character, the offer, Take the test /
  *  Not right now. The test decides; nothing opens without it. */
 async function jumpTree(r: LessonRun, taps: Taps, th: Look): Promise<Tree> {
-  const e = r.end!, sf = safe(), me = await endFig(true);
-  const body = colN({ p: [sf.t + 90, 24, 200 + sf.b, 24], gap: 16, al: 'c' },
-    me ? artN(me, 170, 190, { anim: 'drop', k: 'jmMe' }) : null,
+  // its own pose (the coordinator 24 Dec): pointing ahead at the next level, not the end screen's arms up
+  const e = r.end!, sf = safe(), JW = 220, JH = 246, me = await endFig(true, 'point', JW, JH);
+  const lead = Math.max(sf.t + 60, Math.round((innerHeight - 200 - sf.b - (me ? JH : 0) - 190) / 2));
+  const body = colN({ p: [lead, 24, 200 + sf.b, 24], gap: 16, al: 'c' },
+    me ? artN(me, JW, JH, { anim: 'drop', k: 'jmMe' }) : null,
     tx(ct('c.acing'), 30, GOLD_E, { wt: 900, ta: 'c', anim: 'pop', k: 'jmT' }),
     tx(e.jump ?? '', 20, th.text, { wt: 900, ta: 'c' }),
     tx(ct('c.acingSub'), 16, th.muted, { wt: 700, ta: 'c', lh: 23 }));
@@ -236,8 +238,9 @@ async function endTree(r: LessonRun, taps: Taps, th: Look): Promise<Tree> {
   if (r.endPage === 2) return goalsTree(r, taps, th);
   if (r.endPage === 3) return jumpTree(r, taps, th);
   const e = r.end!, sf = safe();
-  const W = 170, H = 190;
-  const me = await endFig(e.pass);
+  // the character fills the screen's middle the way Duolingo's does (frame 6), smaller on short phones
+  const W = innerHeight >= 760 ? 230 : 170, H = Math.round(W * 190 / 170);
+  const me = await endFig(e.pass, undefined, W, H);
   const TW = Math.floor((Math.min(innerWidth, 640) - 40 - 20) / 3);
   // XP's own mark beside the number (Marwan 2026-12-07: no bare "+15").
   const xpK = await import('./rivalParts').then((m) => m.ptsK()).catch(() => '');
