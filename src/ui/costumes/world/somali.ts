@@ -36,7 +36,7 @@ const STANCE: Stance<SuitPose> = { deg: DEG, pose: {
 
 /** The sail: from behind her head out to her hand, down past her hip, in to her back. Picture points, from the frame. */
 function sailPts(F: Frame) {
-  const h = F.arms[0][2], s = F.arms[0][0], head = F.inHead([-30, -64, -20])[0], back = F.inHead([-46, 30, -30])[0];
+  const h = F.arms[0][2], s = F.arms[0][0], head = F.inHead([-34, -40, -30])[0], back = F.inHead([-46, 30, -30])[0];
   const tip: P2 = [h[0] + 2, h[1] + 2], low: P2 = [h[0] - 64, 156], hip: P2 = [s[0] + 4, 150];
   return { tip, low, hip, head: [head[0], head[1]] as P2, back: [back[0], back[1]] as P2 };
 }
@@ -63,11 +63,12 @@ function potTop(F: Frame): V3 { const [, e1, w1] = F.arms[1], a1 = Math.atan2(w1
 const RIB = 10, RIB_L = 360, SHEET: P2 = [0, 120], TENT: P2 = [0, 168];
 /** The smoke: one soft curling ribbon, thin where it leaves the bowl, widening as it goes, a pale strand twisting in it. */
 function ribbonArt() {
-  // (billows along its length: soft outer haze, a fuller body, a pale core twisting through it; thin at the bowl)
+  // (billows along its length, thin at the bowl; flat shapes only, no lines, like every other drawing in the set)
   const m = 64, wd = (u: number) => (3 + 15 * Math.pow(u, 0.7)) * (1 + 0.28 * Math.sin(u * Math.PI * 9) * u) * Math.sqrt(Math.min(1, (1.0001 - u) / 0.1));
   const mid = (u: number) => Math.sin(u * Math.PI * 4) * 4 * u, band = (k: number, sh = 0) => poly([...Array.from({ length: m + 1 }, (_, i) => { const u = i / m; return [u * RIB_L, mid(u) + sh * wd(u) - k * wd(u)] as P2; }), ...Array.from({ length: m + 1 }, (_, i) => { const u = 1 - i / m; return [u * RIB_L, mid(u) + sh * wd(u) + k * wd(u)] as P2; })]);
-  const core = Array.from({ length: m + 1 }, (_, i) => { const u = i / m; return [u * RIB_L, mid(u) + Math.sin(u * Math.PI * 6 + 1) * 0.45 * wd(u)] as P2; });
-  return { svg: `<path d="${band(1.35)}" fill="#8A9CC0" fill-opacity=".18"/><path d="${band(1)}" fill="#7F92B8" fill-opacity=".32"/><path d="${band(0.55, -0.25)}" fill="#A9B8D6" fill-opacity=".42"/>` + line(curve(core), '#EEF2FA', 2.6).replace('<path', '<path stroke-opacity=".75"'), box: [-6, -34, RIB_L + 12, 68] as [number, number, number, number] };
+    // (no lines: two flat overlapping bands, the lighter one curling the other way inside the first)
+  const inner = (u: number) => mid(u) + Math.sin(u * Math.PI * 5 + 1) * 0.35 * wd(u), band2 = poly([...Array.from({ length: m + 1 }, (_, i) => { const u = i / m; return [u * RIB_L, inner(u) - 0.42 * wd(u)] as P2; }), ...Array.from({ length: m + 1 }, (_, i) => { const u = 1 - i / m; return [u * RIB_L, inner(u) + 0.42 * wd(u)] as P2; })]);
+  return { svg: `<path d="${band(1)}" fill="#93A3C2" fill-opacity=".55"/><path d="${band2}" fill="#C6D0E4" fill-opacity=".6"/>`, box: [-6, -34, RIB_L + 12, 68] as [number, number, number, number] };
 }
 /** The garbasaar on its own, falling: a long shawl in the air, its border and fringe, waving as it comes down. */
 function sheetArt() {
@@ -150,7 +151,7 @@ const beats: Move[] = [
 
 export const somali: Costume = {
   id: 'somali', who: { body: 1, skin: SKIN_I, hair: 0, beard: 0 }, stance: STANCE, heads: [0, 30], swaps: [15],
-  film: { bg: 'EFF0A8', at: [-10, 20], high: 540 },
+  film: { bg: 'F5E0D6', at: [-10, 20], high: 540 },
   own(F) {
     const tp = sailPts(F).tip, pt = potTop(F), o: Record<string, { on: string; at: V3 }> = { whiffB: { on: 'hand0', at: [tp[0], tp[1], 0] }, midB: { on: 'chest', at: [sailMoves(F).mid[0], sailMoves(F).mid[1], 0] }, topB: { on: 'head', at: F.inHead([-10, -250, 0])[0] }, sheetB: { on: 'world', at: [SHEET[0], SHEET[1], 0] }, tentB: { on: 'world', at: [TENT[0], TENT[1], 0] } };
     o.potB = { on: 'hand1', at: pt }; const P0 = sailPts(F); o.inB = { on: 'hand0', at: [P0.tip[0] - 40, P0.tip[1] + 46, 0] };
@@ -161,10 +162,10 @@ export const somali: Costume = {
     // ---- under the hem only her sandals
     const foot = (i: 0 | 1) => {
       const a = legs[i][2], yaw = ((i ? 1 : -1) * (F.pose.feet?.[i].yaw ?? 8) * Math.PI) / 180, c = Math.cos(yaw), q = Math.sin(yaw), Pp = (x: number, y: number, z: number): P3 => [a[0] + x * c + z * q, y, a[2] + 3 - x * q + z * c], yd = (yaw * 180) / Math.PI;
-      return mass([new Egg(Pp(0, 210, 12), [13.5, 4.5, 24], 0, yd).outline(v)], SOLE) + mass([new Egg(Pp(0, 206, 16), [12, 6, 18], -3, yd).outline(v)], { c: '#C98262', sh: '#7A3A2A', op: 0.5 }, { dx: -2, dy: -2 });
+      return mass([new Egg(Pp(0, 210, 12), [13.5, 4.5, 24], 0, yd).outline(v)], SOLE) + mass([new Egg(Pp(0, 206, 16), [12, 6, 18], -3, yd).outline(v)], { c: SKIN.c, sh: SKIN.sh, op: 0.5 }, { dx: -2, dy: -2 });
     };
     // ---- aloft: the feet hang, toes stretched down, a sandal strap over each
-    const pointed = (i: 0 | 1) => { const x = legs[i][2][0] + (i ? 3 : -3), d = i ? 4 : -2, SK = { c: '#C98262', sh: '#7A3A2A', op: 0.5 }; const P: P2[] = soften([[x - 7, 192], [x + 6, 192], [x + 7, 200], [x + 9 + d * 0.5, 208], [x + 7 + d, 217], [x + 2 + d, 221], [x - 3 + d * 0.6, 218], [x - 6, 210], [x - 9, 202]], 5), sole: P2[] = soften([[x + 9 + d * 0.5, 210], [x + 7 + d, 218], [x + 2 + d, 222], [x - 3 + d * 0.6, 219]], 4); return mass([poly(P)], SK, { dx: -2, dy: -1 }) + line(curve(sole), SOLE.c, 3.2) + line(curve(soften([[x - 6, 207], [x + 1, 204], [x + 8, 205]], 3)), SOLE.c, 3.4) + `<circle cx="${n(x + 1)}" cy="${n(204.5)}" r="2.2" fill="${GOLD}"/>`; };
+    const pointed = (i: 0 | 1) => { const x = legs[i][2][0] + (i ? 3 : -3), d = i ? 4 : -2, SK = { c: SKIN.c, sh: SKIN.sh, op: 0.5 }; const P: P2[] = soften([[x - 7, 192], [x + 6, 192], [x + 7, 200], [x + 9 + d * 0.5, 208], [x + 7 + d, 217], [x + 2 + d, 221], [x - 3 + d * 0.6, 218], [x - 6, 210], [x - 9, 202]], 5), sole: P2[] = soften([[x + 9 + d * 0.5, 210], [x + 7 + d, 218], [x + 2 + d, 222], [x - 3 + d * 0.6, 219]], 4); return mass([poly(P)], SK, { dx: -2, dy: -1 }) + line(curve(sole), SOLE.c, 3.2) + line(curve(soften([[x - 6, 207], [x + 1, 204], [x + 8, 205]], 3)), SOLE.c, 3.4) + `<circle cx="${n(x + 1)}" cy="${n(204.5)}" r="2.2" fill="${GOLD}"/>`; };
     // ---- the dirac: voile, gold round the neck, three big pale blossoms near the hem, soft folds where it falls
     const neck = (y: number): P2[] => Array.from({ length: 37 }, (_, q) => { const t = -180 + q * 10; return [t, y + 3 * Math.cos((t * Math.PI) / 180)]; });
     const band = B.patch([...neck(50), ...neck(56).reverse()], v);
@@ -216,8 +217,10 @@ export const somali: Costume = {
     return [
       { name: 'well', svg: fill(curve(RIM.map(([t, y]) => { const p = HOOD.pt(t, y); return [v.x(p), y] as P2; }), true), '#C9663E'), deep: () => 20, on: 'head' },
       { name: 'face', svg: (q) => `<g transform="translate(${n(v.s * 5)} 0)">${inside(HEAD_D, bareFace(f, v, q, under))}</g>`, deep: bareDeep(v), on: 'head', cell: 9 },
-      { name: 'lit', svg: (() => { const g = (id: string) => `<radialGradient id="${id}"><stop offset="0" stop-color="#E2A779" stop-opacity=".82"/><stop offset="1" stop-color="#D6976A" stop-opacity="0"/></radialGradient>`; const e = ([x, y, z, rx, ry]: number[], id: string) => { const [X, Y] = v.at([x, y, z]); return `<ellipse cx="${n(X + v.s * 5)}" cy="${n(Y)}" rx="${rx}" ry="${ry}" fill="url(#${id})"/>`; }; return `<defs>${g('lt1')}</defs>` + [[-27, 14, 40, 16, 11], [27, 14, 40, 13, 10], [5, 4, 50, 6, 10], [3, 34, 47, 11, 5], [-14, -40, 40, 22, 9]].map((q) => e(q, 'lt1')).join(''); })(), deep: (x: number, y: number) => bareDeep(v)(x, y) + 1, on: 'head', cell: 9 },
-      { name: 'hood', svg: mass([cloth], SHAWL, { dx: -9, dy: -7, cut: shows ? hole : undefined, cast: folds, over: shows && edge ? mass([edge], BORDER, { dx: -2, dy: -2 }) : '' }), deep: deepLathe(HOOD, v), on: 'head', cell: 9 },
+      { name: 'lit', svg: (() => { const at = (x: number, y: number, z: number) => { const [X, Y] = v.at([x, y, z]); return [n(X + v.s * 5), n(Y)]; }; const [cx, cy] = at(-26, 16, 42), [nx, ny] = at(7, 13, 54);
+        // (two flat, clean-edged lit shapes in a warmer, lighter brown: a crescent on the near cheek and a drop on the nose tip)
+        return `<path d="M${n(cx - 14)},${n(cy - 2)}a14,9 0 0 0 28,0a14,6 0 0 1 -28,0Z" fill="#A9693F"/><ellipse cx="${nx}" cy="${ny}" rx="3.2" ry="4" fill="#A9693F"/>`; })(), deep: (x: number, y: number) => bareDeep(v)(x, y) + 1, on: 'head', cell: 9 },
+      { name: 'hood', svg: mass([cloth], SHAWL, { dx: -9, dy: -7, cut: shows ? hole : undefined, cast: folds, over: shows && edge ? mass([edge], BORDER, { dx: -2, dy: -2 }) : '' }), deep: (x: number, y: number) => deepLathe(HOOD, v)(x, Math.max(y, -58)), on: 'head', cell: 9 },
     ];
   },
   play: {
