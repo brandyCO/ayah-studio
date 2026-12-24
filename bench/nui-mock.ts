@@ -65,7 +65,7 @@ function render0(sid: string, o: any) {
   const SL = 8000;
   for (let y0 = 0; y0 < Math.max(1, bb.h); y0 += SL) {
     const hh = Math.min(SL, bb.h - y0), c = document.createElement('canvas');
-    c.width = W * d; c.height = Math.max(1, Math.ceil(hh * d)); c.style.cssText = `width:${W}px;height:${hh}px;display:block;position:relative;z-index:1`;
+    c.width = W * d; c.height = Math.max(1, Math.ceil(hh * d)); c.style.cssText = `width:${W}px;height:${hh}px;display:block;position:relative;z-index:1;flex:none`;
     const g = c.getContext('2d')!; g.scale(d, d); g.translate(0, -y0); mockDraw(g, o.body, bb, 0, 0, imgs as any, rtl);
     c.dataset.b = '1';
     if (slide) c.animate([{ transform: `translateX(${W * slide}px)` }, { transform: 'none' }], { duration: depth ? 380 : 320, easing: 'cubic-bezier(.2,.9,.25,1.06)' });
@@ -73,13 +73,14 @@ function render0(sid: string, o: any) {
   }
   if (slid.length) { s.wrap.style.position = 'fixed'; s.wrap.append(ov!); }
   s.wrap.scrollTop = y;
-  // The dock: pinned to the bottom of the surface, like the phone's.
+  // The dock: pinned to the bottom of the surface and taking no room in what scrolls, like the phone's (what the body does
+  // not leave room for ends behind it).
   if (o.dock) {
     const db = lay(o.dock, W, m, rtl);
     { const fd = (n: N, b: Box, x: number, y: number) => { x += b.x; y += b.y; if (n.id) laid[n.id] = [x, y, b.w, b.h]; (n.kids ?? []).forEach((k, i) => fd(k, b.kids![i], x, y)); }; fd(o.dock, db, 0, innerHeight - (o.dockB ?? 0) - db.h); }
-    const dc = cv(db, o.dock); dc.style.position = 'sticky'; dc.style.bottom = '0'; dc.style.zIndex = '2'; dc.style.marginTop = 'auto'; s.wrap.style.display = 'flex'; s.wrap.style.flexDirection = 'column';
+    const dc = cv(db, o.dock), foot = document.createElement('div'); foot.style.cssText = 'position:sticky;bottom:0;z-index:2;margin-top:auto;height:0;flex:none'; dc.style.position = 'absolute'; dc.style.bottom = '0'; foot.append(dc); s.wrap.style.display = 'flex'; s.wrap.style.flexDirection = 'column';
     dc.onclick = (e) => tap(sid, o.dock, db, e.offsetX, e.offsetY);
-    s.wrap.append(dc);
+    s.wrap.append(foot);
   }
   (globalThis as any).__nuiLog?.push({ sid, h: bb.h, laid, at: performance.now(), nodes: count(o.body) });
   return { laid, h: bb.h };
@@ -113,6 +114,33 @@ function tap(sid: string, n: N, b: Box, px: number, py: number) {
   return out;
 };
 (globalThis as any).__nuiLive = () => [...surf.keys()];
+/** Benches (pictures): the live characters stand on the phone's Stage, which this stand-in has not; `svgOf(code)` gives a
+ *  still, put where the topmost screen left the place for it (gone with the screen's next drawing). */
+(globalThis as any).__nuiFigures = (svgOf: (code: string) => string) => {
+  const [, x] = [...surf].filter(([, q]) => q.o.scroll !== undefined || q.o.body).pop() ?? [];
+  if (!x) return 0;
+  let n = 0;
+  const rtl = x.o.rtl ?? document.documentElement.dir === 'rtl', W = x.o.w || innerWidth, tb = x.o.top ? lay(x.o.top, W, m, rtl) : null;
+  const put = (k: N, b: Box, px: number, py: number) => {
+    px += b.x + (rtl ? -(k.dx ?? 0) : (k.dx ?? 0)); py += b.y;
+    if (k.t === 'a' && k.code) {
+      const i = new Image(); i.src = `data:image/svg+xml,${encodeURIComponent(svgOf(k.code).replace(/^<svg(?![^>]*xmlns)/, '<svg xmlns="http://www.w3.org/2000/svg"'))}`; i.dataset.fig = '1';
+      i.style.cssText = `position:absolute;left:${px}px;top:${py}px;width:${b.w}px;height:${b.h}px;object-fit:contain;object-position:50% 100%;z-index:1;pointer-events:none`;
+      x.wrap.append(i); n++;
+    }
+    (k.kids ?? []).forEach((c, i) => put(c, b.kids![i], px, py));
+  };
+  x.wrap.querySelectorAll('[data-fig]').forEach((e) => e.remove());
+  if (x.o.top && tb) put(x.o.top, tb, 0, 0);
+  put(x.o.body, lay(x.o.body, W, m, rtl), 0, tb?.h ?? 0);
+  return n;
+};
+/** Benches: pictures the screens name that never came (a hole on the phone). */
+(globalThis as any).__nuiMissing = () => {
+  const out = new Set<string>(), walk = (k: N) => { if (!k) return; const i = (k as any).img; if (i && !imgs.has(i)) out.add(i); (k.kids ?? []).forEach(walk); };
+  for (const [, x] of surf) for (const n of [x.o.dock, x.o.top, x.o.body]) if (n) walk(n);
+  return [...out];
+};
 /** Benches (accessibility scan): every tappable node TalkBack would read with no name — no `label` and no text inside. */
 (globalThis as any).__nuiUnnamed = () => {
   const out: string[] = [];
@@ -142,7 +170,7 @@ const tls: any[] = [];
   return false;
 };
 (globalThis as any).__nui = {
-  font: async () => {}, art: async (o: any) => { const i = new Image(); i.src = `data:image/png;base64,${o.png}`; await i.decode(); imgs.set(o.key, i); artLanded(); },
+  font: async () => {}, art: async (o: any) => { const ms = (globalThis as any).__nuiSlowArt; if (ms) await new Promise((r) => setTimeout(r, ms)); const i = new Image(); i.src = `data:image/png;base64,${o.png}`; await i.decode(); imgs.set(o.key, i); artLanded(); },
   drop: async (o: any) => { for (const k of o.keys ?? []) imgs.delete(k); },
   show: async (o: any) => render(o.sid, o), update: async (o: any) => render(o.sid, o),
   move: async (o: any) => { const x = surf.get(o.sid); if (!x) return; if (o.x != null) { x.o.x = o.x; x.wrap.style.left = `${o.x}px`; } if (o.y != null) { x.o.y = o.y; x.wrap.style.top = `${o.y}px`; } if (o.op != null) x.wrap.style.opacity = String(o.op); if (o.sy != null) { const w = x.wrap, a = w.scrollTop, b = Math.max(0, o.sy), t0 = performance.now(), d = o.ms || 0; (globalThis as any).__nuiScrollTo = b; if (!d) w.scrollTop = b; else { const f = () => { const k = Math.min(1, (performance.now() - t0) / d); w.scrollTop = a + (b - a) * (1 - Math.pow(1 - k, 2.6)); if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); } } }, hide: async (o: any) => { surf.get(o.sid)?.wrap.remove(); surf.delete(o.sid); return { y: 0 }; },

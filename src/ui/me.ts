@@ -212,6 +212,8 @@ let lanternWas: number | undefined;
 export async function showMe(root: HTMLElement, at?: string): Promise<() => void> {
   // #/me/challenges is the goals screen on its Challenges tab.
   if (at === 'challenges') { goalTab = 'ch'; at = 'goals'; }
+  // Family is drawn by the phone: on the web Me shows, and the app is named.
+  if (at === 'family') { history.replaceState(null, '', '#/me'); void Promise.all([import('./dom'), import('../i18n/family')]).then(([d, f]) => d.toast(f.fyt('fy.appOnly'))); }
   const page = (ME_PAGES as readonly string[]).includes(at ?? '') ? at as MePage : undefined;
   // The Goals tab (#/goals, owner decision 2026-11-30): the streak, Today's hifz and the goals, built from Me's own
   // live sections. Me itself keeps the character, the ayah of the day and its doors.

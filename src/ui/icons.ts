@@ -64,6 +64,7 @@ const P: Record<string, string> = {
   book: '<path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5zM12 6.5v13"/>',
   listen: '<path d="M4 17v-4.5a8 8 0 0 1 16 0V17"/><path d="M4 13h2.5A1.5 1.5 0 0 1 8 14.5v3.5a1.5 1.5 0 0 1-1.5 1.5H5.5A1.5 1.5 0 0 1 4 18zM20 13h-2.5a1.5 1.5 0 0 0-1.5 1.5v3.5a1.5 1.5 0 0 0 1.5 1.5h1a1.5 1.5 0 0 0 1.5-1.5z"/>', // optically matched to search (closed cups weigh like the lens)
   create: '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M10 8.5v7l5.5-3.5z" fill="currentColor" stroke="none"/>',
+  heart: '<path d="M12 20C5.6 15.5 3.2 12.2 3.2 8.8C3.2 6.1 5.2 4.2 7.7 4.2C9.5 4.2 11 5.1 12 6.7C13 5.1 14.5 4.2 16.3 4.2C18.8 4.2 20.8 6.1 20.8 8.8C20.8 12.2 18.4 15.5 12 20z"/>',
   sprout: '<path d="M12 21v-8.5"/><path d="M12 12.5C12 8 15 5.5 20 5.5c0 4.6-3 7-8 7z"/><path d="M12 15c0-3.6-2.6-6-7-6 0 3.7 2.6 6 7 6z"/><path d="M8 21h8"/>',
   copy: '<rect x="8.5" y="8.5" width="11.5" height="12" rx="2"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8.5a2 2 0 0 0 2 2h2.5"/>',
   trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5v1.5A3 3 0 0 0 8 10.5M16 6h3v1.5a3 3 0 0 1-3 3"/><path d="M12 13v3.5M8.5 20h7M10 16.5h4l.5 3.5h-5z"/>',

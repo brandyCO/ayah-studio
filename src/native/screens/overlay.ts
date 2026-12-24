@@ -3,12 +3,13 @@
 // browser's back close it; a new address closes it too. Text fields come through `fields` and `onField` as on any
 // kit screen.
 import { pageOver, surface, type Built, type Look, type Taps } from './base';
+import type { StageActor } from '../stageActor';
 import { stepBack } from '../kit';
 
 /** `close(then)`: the page goes at the tap; `then` (opening where something is done: the mushaf, the tasbih, a lesson)
  *  runs once the step back over the page's history entry has landed. Run in the same tick, the late step back used to
  *  undo it: a duel quest tapped opened the mushaf, then the back landed on Goals again (Marwan 2026-12-07). */
-export interface Overlay { paint(): void; close(then?: () => void): void }
+export interface Overlay { paint(): void; close(then?: () => void): void; /** its surface, and the character in `tp.actor(id)`'s place (to play its feelings) */ sid: string; actor(id: string): StageActor | undefined }
 
 let seq = 0;
 /** A page closed by a button whose entry is still to be stepped over: a page opened in that same tick takes the entry
@@ -66,5 +67,5 @@ export function overlay(sid: string, build: (tp: Taps, L: Look, close: (then?: (
     }, 0);
   };
   const scr = surface(`${sid}-${n}`, host, (tp, L) => build(tp, L, close), o.events ?? [], o.onField);
-  return { paint: () => scr.paint(), close };
+  return { paint: () => scr.paint(), close, sid: `${sid}-${n}`, actor: (id) => scr.actor(id) };
 }

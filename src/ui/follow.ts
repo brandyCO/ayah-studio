@@ -18,6 +18,7 @@ interface SpeechNative {
   available(): Promise<{ available: boolean; onDevice: boolean; arabic?: 'yes' | 'no' | 'unknown' }>;
   start(o: { lang: string; hints?: string[]; record?: boolean }): Promise<{ onDevice: boolean; way?: string; recording?: boolean; ms?: number }>;
   mic(): Promise<{ granted: boolean }>;
+  micSettings(): Promise<void>;
   stop(): Promise<void>;
   clip(o: { from: number; to: number; pcm?: boolean }): Promise<{ audio: string; ms: number }>;
   addListener(e: 'partial' | 'result', f: (d: { text: string; ms?: number }) => void): Promise<PluginListenerHandle>;
@@ -68,6 +69,9 @@ export async function askMic(): Promise<boolean> {
   if (!native()) return true;
   try { return (await Speech.mic()).granted; } catch { return true; }
 }
+
+/** Opens the app's page in the phone's settings, where a refused microphone is allowed again (null in a browser). */
+export const micSettings = (): (() => void) | null => (native() ? () => void Speech.micSettings().catch(() => {}) : null);
 
 /** A phone whose recogniser failed in Arabic hides the button for 3 days (then tries again: Arabic may have
  * been added since). localStorage `followBroken` = when it failed. */

@@ -282,6 +282,8 @@ export function mount(root: HTMLElement): () => void {
     // the same main top bar as every other tab: its colour, sizes and spacing (Marwan 2026-12-07: no gold band)
     const top = await (await import('./mainTop')).mainTopBar(tp, L, [], { devoted: true });
     const [hero, ...kids] = await profileKids(tp, L, p, { mine: true, guest, buttons, change: (next) => { prof = next; scr.paint(); }, refresh: () => void load(), paint: () => scr.paint() });
+    const fam = guest ? null : await (await import('./familyCard')).familyCard(tp, L); // Family (13 and up), behind its switch
+    if (fam) kids.splice(1, 0, fam); // right under your name, before numbers and settings: a cheer waiting is seen without scrolling
     // Doors: the wardrobe, stats & badges, the library.
     const door = (k: string, label: string, hash: string) => row({ k, p: [14, 16, 14, 16], r: 18, bg: PP.card, bd: [1, PP.cardLine], al: 'c', tap: tp.on(() => { haptic(6); location.hash = hash; }) },
       tx(label, 16, PP.text, { wt: 900, grow: 1 }), tx('›', 22, PP.muted, { wt: 900 }));
@@ -289,7 +291,7 @@ export function mount(root: HTMLElement): () => void {
     return { top, bg: PP.bg, sky: profileSky(p.tier ?? 0), body: colN({ gap: 0, p: [0, 0, 140, 0] }, hero, colN({ gap: 10, p: [0, 16, 0, 16] }, ...kids)) };
   };
   void warmLevel().catch(() => {});
-  const scr = surface('me', root, build, ['journey-changed', 'sync-arrived', 'theme-changed', 'notifs-changed', 'rank-cache', 'my-look', 'room-look', 'garden-changed', 'cards-changed']);
+  const scr = surface('me', root, build, ['journey-changed', 'sync-arrived', 'theme-changed', 'notifs-changed', 'rank-cache', 'my-look', 'room-look', 'garden-changed', 'cards-changed', 'fam-changed']);
   void load();
   // The room and the wardrobe drawn while the phone is idle, so their doors open at once (Marwan 2026-12-07).
   void import('../../quiet').then((q) => q.whenQuiet(() => {

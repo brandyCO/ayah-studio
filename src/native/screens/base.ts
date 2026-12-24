@@ -3,12 +3,12 @@
 // once per key, and characters stood where the phone put their slots. A builder only writes its tree.
 import { sheetsOpen } from '../kit';
 import '../../ui/me.css';
-import { Ui as NUi, art, artOf, colN, dropArt, hasArt, loadKept, placeFields, row, safe, txt, uiFont, uiFontFor, type FieldSpec, type N, type Surface } from '../nativeUi';
+import { Ui as NUi, art, artOf, canvasMeasure, colN, dropArt, hasArt, lay, loadKept, placeFields, row, safe, txt, uiFont, uiFontFor, type FieldSpec, type N, type Surface } from '../nativeUi';
 const safeTop = () => safe().t;
 import { stageActor, type StageActor } from '../stageActor';
 import { dpr } from '../stage';
 import { kitHidden, kitShown } from '../kitTop';
-import { dir } from '../../i18n';
+import { dir, lang } from '../../i18n';
 import '../../i18n/late'; // the English strings outside the first page
 import { restFace } from '../../data/persona';
 import { themeById, themeId } from '../../ui/theme';
@@ -56,10 +56,12 @@ export function look(): Look {
 
 const made = new Map<string, Promise<string>>();
 /** A text field's box is known by its outline alone: it is drawn at least 3:1 against what is round it (WCAG 1.4.11), and a
- *  box drawn without one gets one. A field showing focus in the accent keeps it. */
+ *  box drawn without one gets one. A field showing focus in the accent keeps it; one laid over boxes of its own (a code's
+ *  six) says so with a border of 0. */
 function outlineFields(n: N | undefined, ids: Set<string>, c: string, accent: string) {
   if (!n) return;
-  if (n.id && ids.has(n.id) && n.bd?.[1] !== accent) n.bd = [Math.max(1.5, Number(n.bd?.[0] ?? 0)), c];
+  if (n.id && ids.has(n.id) && n.bd?.[0] === 0) delete n.bd;
+  else if (n.id && ids.has(n.id) && n.bd?.[1] !== accent) n.bd = [Math.max(1.5, Number(n.bd?.[0] ?? 0)), c];
   for (const k of n.kids ?? []) outlineFields(k as N, ids, c, accent);
 }
 /** A line icon of the app (icons.ts) in a colour, sent once. */
@@ -195,6 +197,11 @@ function remember(key: string, p0: Promise<string>) {
 export const css = (c: string) => `rgba(${parseInt(c.slice(3, 5), 16)},${parseInt(c.slice(5, 7), 16)},${parseInt(c.slice(7, 9), 16)},${parseInt(c.slice(1, 3), 16) / 255})`;
 
 // ---------- pieces ----------
+
+/** The separator between bits of a line: a middle dot, but in the Arabic-script languages an Arabic comma (there a dot
+ *  reads as the digit zero, Marwan 2026-12-24). */
+const ARABIC_SCRIPT = new Set(['ar', 'ur', 'fa', 'ps', 'ckb']);
+export const SEP = () => (ARABIC_SCRIPT.has(lang()) ? '، ' : ' · ');
 
 export const tx = (s: string, z: number, c: string, o: Partial<N> = {}) => txt(s, { z, c, wt: 700, lh: Math.round(z * 1.3), ...o });
 export const img = (key: string, w: number, h = w, o: Partial<N> = {}): N | null => (key ? { t: 'i', img: key, w, h, ...o } : null);
@@ -425,6 +432,15 @@ function opened(sid: string) {
   navAt = Infinity; // once per change of address
   if (ms > 0) void import('../../speedBudget').then((m) => m.perfBudget('screen', sid, ms)).catch(() => {});
 }
+/** The phones' scroll ends where the body ends, behind the dock: a dock made with this has its page leave room for it, so
+ *  the last thing on the page can always be scrolled clear of the buttons (Family's last choice of age lay behind them). */
+const roomy = new WeakSet<N>();
+export const keepsRoom = (dock: N): N => { roomy.add(dock); return dock; };
+let cx: CanvasRenderingContext2D | null = null;
+function bodyOf(b: Built): N {
+  if (!b.dock || !roomy.has(b.dock) || !(cx ??= document.createElement('canvas').getContext('2d'))) return b.body;
+  return colN({ gap: 0 }, b.body, colN({ k: 'room', h: Math.ceil(lay(b.dock, innerWidth, canvasMeasure(cx), dir() === 'rtl').h) }));
+}
 export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look) => Promise<Built>, events: string[],
   onField?: (fid: string, value: string, submit: boolean) => void): Screen {
   const born = ++surfSeq;
@@ -439,7 +455,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
   // the characters standing in the dock itself (never cut by it)
   let dockIds = new Set<string>();
   const idsOf = (n: N | null | undefined, out: Set<string>) => { if (!n) return out; if (n.id) out.add(n.id); for (const k of n.kids ?? []) idsOf(k, out); return out; };
-  const surfaceOf = (b: Built, L: Look): Surface => (dockIds = idsOf(b.dock, new Set()), { sid, x: 0, y: 0, w: innerWidth, h: 0, scroll: true, bg: b.bg ?? L.bg, top: b.top ? { ...b.top, id: b.top.id ?? '__top' } : undefined, body: b.body, dock: b.dock ? { ...b.dock, id: b.dock.id ?? '__dock' } : undefined, dockB: b.dockB ?? 0, at: b.at,
+  const surfaceOf = (b: Built, L: Look): Surface => (dockIds = idsOf(b.dock, new Set()), { sid, x: 0, y: 0, w: innerWidth, h: 0, scroll: true, bg: b.bg ?? L.bg, top: b.top ? { ...b.top, id: b.top.id ?? '__top' } : undefined, body: bodyOf(b), dock: b.dock ? { ...b.dock, id: b.dock.id ?? '__dock' } : undefined, dockB: b.dockB ?? 0, at: b.at,
     grad: b.sky ? { y0: 0, y1: Math.max(innerHeight, 1200), stops: b.sky } : undefined });
   async function paint() {
     if (gone) return;

@@ -165,6 +165,7 @@ const BUILDERS: Record<string, () => Promise<{ mount(root: HTMLElement, at?: str
   translation: () => import('./native/screens/translation').then((m) => ({ mount: (r: HTMLElement) => m.mount(r, 1), mountReader: m.mount })),
   'me:widgets': () => import('./native/screens/widgetsPage'),
   'me:devoted': () => import('./native/screens/devoted'),
+  'me:family': () => import('./native/screens/familyEntry').then((m) => m.load()),
   'me:settings': () => import('./native/screens/settings').then((m) => ({ mount: (r: HTMLElement, at?: string) => m.mountSettings(r, at) })),
   ...Object.fromEntries(['streak', 'level', 'stats', 'badges', 'library', 'prayer', 'room', 'wardrobe'].map((k) => [`me:${k}`, () => import('./native/screens/mePages').then((m) => ({ mount: (r: HTMLElement) => m.mountPage(r, k) }))])),
 };
@@ -174,7 +175,7 @@ const FRAME_TAB: Record<string, 'goals' | 'me' | 'ranks'> = { season: 'me', goal
 // Full pages opened over a tab (News, Mail, a hadith and My hadiths, the room, the wardrobe): no tab bar on them, and the
 // player and the reader's bars step aside while they show, as under the rival page and the shop (QA 8 Dec: the bars
 // showed over them with a recitation playing). Back returns to the screen they were opened from (backButton.ts).
-const FULL = new Set(['news', 'notifications', 'hadith', 'me:room', 'me:wardrobe', 'me:devoted']);
+const FULL = new Set(['news', 'notifications', 'hadith', 'me:room', 'me:wardrobe', 'me:devoted', 'me:family']);
 const fullHash = (h: string) => { const [, v, a] = h.split('/'); return FULL.has(v) || (v === 'me' && FULL.has(`me:${a}`)); };
 const frameTab = (k: string) => (FULL.has(k) ? undefined : FRAME_TAB[k] ?? (k.startsWith('me:') ? 'me' : undefined));
 const builder = (k: string) => {
@@ -236,6 +237,12 @@ async function route() {
   // The Kids space is on: only its own screens (and a page the parent opened through the gate).
   if (kidsOn() && view !== 'kids' && !usePass(location.hash)) {
     history.replaceState(null, '', '#/kids');
+    return void route();
+  }
+  // A family's invite link (13 and up): the family's own screen, which opens the invite (native/screens/familyNative.ts).
+  if (view === 'fj') {
+    try { sessionStorage.setItem('famOpen', `join:${a ?? ''}`); } catch { /* private window */ }
+    history.replaceState(null, '', '#/me/family');
     return void route();
   }
   if (view === 'kids') clearPass();

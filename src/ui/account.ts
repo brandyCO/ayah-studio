@@ -136,6 +136,8 @@ export async function exportData() {
   const { data: notes } = await sb.from('family_notes').select('child_id,surah,from_name,body,created_at,seen_at').eq('from_id', a.id);
   // Harakat clips you shared to improve the check (their words and labels; the sound stays with the teachers).
   const { data: harakatClips } = await sb.rpc('harakat_my_clips');
+  // Family (13 and up): your membership, the cheers, du'a and goals you sent and got, your recitations' details, your week notes.
+  const { data: myFamily } = await sb.rpc('fam_my_data');
   const file = {
     exported: new Date().toISOString(),
     account: { name: a.name, email: a.email, created: profile?.created_at ?? null },
@@ -143,6 +145,7 @@ export async function exportData() {
     circles: { memberships: circles ?? [] },
     family: { childrenYouAdded: children ?? [], notesYouWrote: notes ?? [] },
     harakatClips: harakatClips ?? [],
+    myFamily: myFamily ?? null,
     thisDevice: {
       bookmarks: bookmarkRecords(),
       reflections: reflections().map((r) => ({ ayah: `${r.s}:${r.a}`, paragraphs: r.entries.filter((e) => !e.deleted).map((e) => ({ date: new Date(e.at).toISOString(), text: e.text })) })),
