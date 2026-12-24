@@ -3,7 +3,8 @@
 // tool's panel slides up in place (the preview never changes size). A tool opens its options, an
 // option opens a panel, and a block selected in the timeline shows its own actions. Every edit is
 // live in the preview, even while playing, and can be undone.
-import { feature } from '../features';
+import { feature, setFeature } from '../features';
+import { hasPlugin } from '../native';
 import { mark } from '../usage';
 import { starButton } from './favStar';
 import { favouritesFirst } from '../data/reciterDownload';
@@ -2139,7 +2140,10 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     ...([[1920, '1080P', ui('ed.q1080')], [1280, '720P', ui('ed.q720')]] as const).map(([q, l, d]) =>
       h('button', { class: `menu-item${quality === q ? ' on' : ''}`, onclick: () => { quality = q; setExportQuality(q); qualityLabel.textContent = l; qualityMenu.hidden = true; nat.bars(); } },
         h('b', {}, l), h('span', { class: 'muted small' }, d))),
-    h('button', { class: 'menu-item', onclick: () => { qualityMenu.hidden = true; openDebugPanel(); } }, h('b', {}, ui('list.deviceCheck')), h('span', { class: 'muted small' }, ui('ed.deviceCheckSub'))));
+    h('button', { class: 'menu-item', onclick: () => { qualityMenu.hidden = true; openDebugPanel(); } }, h('b', {}, ui('list.deviceCheck')), h('span', { class: 'muted small' }, ui('ed.deviceCheckSub'))),
+    // The new Studio drawn by the phone, or back to the classic one (test builds: if the native one misbehaves).
+    ...(hasPlugin('Studio') ? [h('button', { class: 'menu-item', onclick: () => { setFeature('nativeStudio', !feature('nativeStudio')); location.reload(); } },
+      h('b', {}, ui(feature('nativeStudio') ? 'ed.useClassic' : 'ed.useNative')), h('span', { class: 'muted small' }, ui('ed.studioSwitchSub')))] : []));
   const qualityBtn = h('button', { class: 'quality', onclick: () => { drawQualityMenu(); qualityMenu.hidden = !qualityMenu.hidden; } }, qualityLabel, icon('down', 16));
   const exportBtn = h('button', { class: 'primary brand-btn export-open', onclick: () => exportTapped() }, ui('ed.export'));
   // Premiere: the first Export of a version plays the whole reel full screen from the start, then
