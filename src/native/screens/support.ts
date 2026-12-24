@@ -18,6 +18,7 @@ import { feel } from '../../haptics';
 import { myFigureCode } from '../../ui/actor';
 import { DEFAULT, encode, figureSvg, normalize, parse, type Fig } from '../../ui/figure';
 import { SUPPORT_BADGE, supportBadgeArt } from './supportBadge';
+import { warmFeelings } from '../stageActor';
 
 // Buttons: Read's teal, flat with a darker edge (8 Dec rulebook: no gradient buttons). The light is gold.
 const TEAL = '#ff0f8a6f', TEAL_E = '#ff0a5e4c', WHITE = '#ffffffff';
@@ -54,17 +55,29 @@ export function mount(root: HTMLElement): () => void {
     const [o] = await Promise.all([supportOffers().catch(() => { failed = true; return []; }), refreshSupport().catch(() => { /* offline */ })]);
     offers = o;
     scr.paint();
+    warmMoves();
   };
-  // The thank-you: the heart pops beside the user's own character, who puts a hand on the heart, then cheers.
-  const thank = () => {
-    // The character first, the screen's repaint after it: on a slow phone (QA run 441, 6x CPU) a repaint sent first held
-    // the gestures back until the thank-you had already gone. The words stay until the cheer has played.
-    feel('confirm'); thanked = Date.now();
+  // The thank-you: the badge rises in the doorway, the user's own character puts a hand on the heart, then cheers.
+  // The live character stands under the still at the door from the start, its two moves got ready while the page rests
+  // (QA runs 441 and 446-448, 6x CPU: moves fetched only at the tap started seconds after the words had gone). The words
+  // wait for the character, and stay until the cheer has played.
+  // At rest the live character is kept but not drawn (`see(false)`), the still with a hand at the door is what shows.
+  let warmedMoves = false;
+  const warmMoves = (tries = 0) => {
     const me = scr.actor('sp-me');
-    me?.move('grateful');
-    setTimeout(() => scr.paint(), 60);
-    setTimeout(() => scr.actor('sp-me')?.move('cheer'), 1700);
-    setTimeout(() => { thanked = 0; scr.paint(); }, 6500);
+    if (me) { if (!thanked) me.see(false); if (!warmedMoves) { warmedMoves = true; void me.ready.then(() => warmFeelings(me, ['grateful', 'cheer'])); } }
+    else if (tries < 20) setTimeout(() => warmMoves(tries + 1), 300);
+  };
+  const thank = async () => {
+    if (thanked) return;
+    feel('confirm');
+    const me = scr.actor('sp-me');
+    if (me) await Promise.race([me.ready, new Promise((r) => setTimeout(r, 1500))]);
+    thanked = Date.now();
+    me?.see(true); me?.move('grateful');
+    scr.paint();
+    setTimeout(() => scr.actor('sp-me')?.move('cheer'), 1900);
+    setTimeout(() => { thanked = 0; scr.paint(); setTimeout(() => warmMoves(), 120); }, 6500);
   };
   // QA (emulator): localStorage supportTest=1 → window.__spThanks() plays the thank-you without a purchase.
   if (import.meta.env.DEV || localStorage.getItem('supportTest') === '1') (window as unknown as { __spThanks?: () => void }).__spThanks = thank;
@@ -106,8 +119,9 @@ export function mount(root: HTMLElement): () => void {
       img(sceneK, W, SH),
       ...VISITORS.map(([, x, w0, up], i) => { const fw = Math.round(w0 * k), fh = Math.round(fw * 1.31); return colN(at(x, fw, fh, up), img(visitors[i], fw, fh)); }),
       // At rest a still of today's look with one hand resting on the door's edge (the "welcome" pose: arms open); the live
-      // character takes its place for the thank-you.
-      thanks ? colN(at(DOOR_X, A, AH), tp.actor('sp-me', code, A, AH)) : colN(at(DOOR_X, A, AH), img(meDoor, A, AH)),
+      // character, standing under it all along, shows for the thank-you.
+      colN(at(DOOR_X, A, AH), tp.actor('sp-me', code, A, AH)),
+      thanks ? null : colN(at(DOOR_X, A, AH), img(meDoor, A, AH)),
       thanks ? colN({ abs: [Math.round(70 * k), null, null, Math.round(122 * k)], w: Math.round(96 * k), h: Math.round(96 * k) },
         img(badgeBig, Math.round(96 * k), Math.round(96 * k), { anim: 'pop', k: `sp-pop:${thanked}` })) : null);
     const hero = colN({ k: 'hero', gap: 8, p: [0, 0, 4, 0] },
@@ -152,6 +166,7 @@ export function mount(root: HTMLElement): () => void {
       hero, mine, buyPart, markRow, keeps,
       tx(dvt('dv.spOnce', { store: dvt(isIOS() ? 'dv.appStore' : 'dv.play') }), 12, L.muted, { wt: 400, ta: 'c', lh: 17, op: 0.85 })) };
   }, ['support-changed', 'theme-changed', 'account-changed']);
+  scr.onLaid(() => { if (!thanked) warmMoves(19); });
   void load();
   return () => scr.gone();
 }
