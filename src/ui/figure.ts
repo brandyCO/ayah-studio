@@ -241,10 +241,10 @@ export const setAnime = (on: boolean) => { ANIME = on; };
  *  only where two shades meet, brows that act with each feeling, oval eyes under a heavier lid, sleeves outlined where
  *  they cross cloth of their own colour, the robe's folds and the beard's shadow on the chest. */
 let GS = false;
-/** Today's look, cleaned (owner 2026-12-24, "do it right": no redesign, only clear craft faults; on the bench until he
- *  approves): resting hands relaxed and smaller at the hips, the arms hanging close with a soft bend, a sleeve in the
- *  robe's own colour keeps a deep line where it lies over the robe, and light cloth keeps a soft edge on light grounds. */
-let CLEAN = true;
+/** Today's look, cleaned (2026-12-24: resting hands smaller at the hips, the arms hanging in front of the robe with a
+ *  deep line round the sleeve). REJECTED by the owner the same day ("the arm is like hanging, sticking from the body";
+ *  "I want to keep the today"): off, kept only for the bench. The character is Today's look as it is. */
+let CLEAN = false;
 export const setClean = (on: boolean) => { CLEAN = on; };
 const tidy = () => GS || CLEAN;
 /** White and near-white cloth, which needs its edge kept on a light ground. */
