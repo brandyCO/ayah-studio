@@ -125,6 +125,8 @@ export function mount(root: HTMLElement): () => void {
       ...VISITORS.map(([, x, w0, up], i) => { const fw = Math.round(w0 * k), fh = Math.round(fw * 1.31); return colN(at(x, fw, fh, up), img(visitors[i], fw, fh)); }),
       // At rest a still of today's look with one hand resting on the door's edge (the "welcome" pose: arms open); the live
       // character, standing under it all along, shows for the thank-you.
+      // the other two poses lie under it unseen, so the phone already holds their pictures when the pose changes
+      ...poses.filter((q) => q !== meK).map((q, i) => colN(at(DOOR_X, A, AH), img(q, A, AH, { op: 0, k: `sp-me-pre:${i}` }))),
       colN(at(DOOR_X, A, AH), img(meK, A, AH, pose === 'welcome' ? { k: 'sp-me' } : { anim: 'pop', k: `sp-me:${pose}` })),
       thanks ? colN({ abs: [Math.round(70 * k), null, null, Math.round(122 * k)], w: Math.round(96 * k), h: Math.round(96 * k) },
         img(badgeBig, Math.round(96 * k), Math.round(96 * k), { anim: 'pop', k: `sp-pop:${thanked}` })) : null);
