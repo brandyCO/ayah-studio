@@ -3,6 +3,7 @@
 // tool's panel slides up in place (the preview never changes size). A tool opens its options, an
 // option opens a panel, and a block selected in the timeline shows its own actions. Every edit is
 // live in the preview, even while playing, and can be undone.
+import { feature } from '../features';
 import { mark } from '../usage';
 import { starButton } from './favStar';
 import { favouritesFirst } from '../data/reciterDownload';
@@ -181,7 +182,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   let ac: AudioContext | null = null;
   let src: AudioBufferSourceNode | null = null;
   let playing = false;
-  const nat = { sync: () => {} }; // the phone's preview gets each edit (set once it is there)
+  const nat = { sync: () => {}, bars: () => {} }; // the phone's preview gets each edit, its bars each state (set once they are there)
   let stopAt = 0; // reel time where a short listen (playAround) pauses; 0: play on
   let t = 0;
   let startCtx = 0;
@@ -229,6 +230,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     if (!playing) watch(false);
     playBtn.replaceChildren(icon(playing ? 'pause' : 'play', 26));
     playBtn.setAttribute('aria-label', ui(playing ? 'ed.pause' : 'ed.play'));
+    nat.bars();
   };
   // Watching (the premiere before an export only): the tools fade away and the preview fills the
   // screen; a tap on the preview, Esc or the end of the reel brings them back (and pauses). Play while
@@ -247,6 +249,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   function setFull(on: boolean) {
     studio.classList.toggle('full', on);
     fullBtn.replaceChildren(icon(on ? 'unfull' : 'full'));
+    nat.bars();
   }
 
   // --- undo / redo: snapshots of the project, a change committed once edits pause briefly ---
@@ -256,6 +259,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   const updateUndo = () => {
     undoBtn.disabled = hIndex === 0 && JSON.stringify(project) === history[0];
     redoBtn.disabled = hIndex >= history.length - 1;
+    nat.bars();
   };
   function commit() {
     clearTimeout(commitTimer);
@@ -1944,6 +1948,11 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   const bar = h('nav', { class: 'toolbar', 'aria-label': ui('ed.tools') });
 
   const iconOf = (o: Opt) => (typeof o.icon === 'function' ? o.icon() : icon(o.icon));
+  /** What the tool bar shows now, for the page's bar and the phone's (studioBars.ts). */
+  type BarItem = { label: string; icon?: string; pic?: () => Node; sel?: boolean; off?: boolean; on(): void };
+  let barNow: { back: BarItem | null; items: BarItem[]; key: string } = { back: null, items: [], key: '' };
+  const itemOf = (o: Opt): BarItem => ({ label: o.label, icon: typeof o.icon === 'function' ? undefined : o.icon, pic: typeof o.icon === 'function' ? o.icon : undefined,
+    sel: o.toggle ? o.toggle.get() : option?.id === o.id, off: o.disabled?.() ?? false, on: () => runOption(o) });
   function barButton(o: Opt, onclick: () => void) {
     const on = o.toggle ? o.toggle.get() : option?.id === o.id;
     return h('button', {
@@ -1989,18 +1998,23 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     // Bottom bar: a moved layer's or a selected block's actions, a tool's options, or the tools.
     if (layerSel) {
       shownOnKey = keyIndex(project.motion?.[layerSel], t) >= 0;
-      bar.replaceChildren(back(ui(({ text: 'mv.text', en: 'ed.translation', title: 'ed.surah-name', bg: 'mv.bg' } as const)[layerSel]), () => selectLayer(null)),
-        ...layerOptions(layerSel).map((o) => barButton(o, () => runOption(o))));
+      const label = ui(({ text: 'mv.text', en: 'ed.translation', title: 'ed.surah-name', bg: 'mv.bg' } as const)[layerSel]), opts = layerOptions(layerSel);
+      barNow = { back: { label, on: () => selectLayer(null) }, items: opts.map(itemOf), key: `l:${layerSel}` };
+      bar.replaceChildren(back(label, () => selectLayer(null)), ...opts.map((o) => barButton(o, () => runOption(o))));
     } else if (selection) {
       const ov = selection.kind === 'item' && selection.lane === 'ov' ? overlayById(selection.id) : null;
       if (ov) shownOnKey = keyIndex(ov.track, t) >= 0;
       const label = selection.kind === 'scene' ? ui('ed.scene') : selection.kind === 'audio' ? ui('ed.audio') : ov ? ui(ov.kind === 'text' ? 'ov.text' : 'ov.overlay')
         : selection.kind === 'item' && selection.lane === 'fx' ? ui(`touch.${selection.id}` as 'touch.ripple') : ui('ed.text');
-      bar.replaceChildren(back(label, () => select(null)),
-        ...selectionOptions(selection).map((o) => barButton(o, () => runOption(o))));
+      const opts = selectionOptions(selection);
+      barNow = { back: { label, on: () => select(null) }, items: opts.map(itemOf), key: `s:${selection.kind}` };
+      bar.replaceChildren(back(label, () => select(null)), ...opts.map((o) => barButton(o, () => runOption(o))));
     } else if (tool) {
+      const x = tool;
+      barNow = { back: { label: x.label, on: () => openTool(null) }, items: x.options.map(itemOf), key: `t:${x.id}` };
       bar.replaceChildren(back(tool.label, () => openTool(null)), ...tool.options.map((o) => barButton(o, () => runOption(o))));
     } else {
+      barNow = { back: null, items: TOOLS.map((x) => ({ label: x.label, icon: x.icon, on: () => openTool(x) })), key: 'tools' };
       bar.replaceChildren(...TOOLS.map((x) => h('button', { class: 'tool', onclick: () => openTool(x) },
         h('span', { class: 'tool-icon' }, icon(x.icon)), h('span', {}, x.label))));
     }
@@ -2016,6 +2030,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     if (next.length !== panelBody.childNodes.length || next.some((x, i) => panelBody.childNodes[i] !== x)) panelBody.replaceChildren(...next);
     canvas.classList.toggle('picking', !!picking);
     spine.invalidate();
+    nat.bars();
   }
 
   /** Show an effect: play from the start of the text on screen (or the first). */
@@ -2120,7 +2135,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   const qualityMenu = h('div', { class: 'quality-menu', hidden: true });
   const drawQualityMenu = () => qualityMenu.replaceChildren(
     ...([[1920, '1080P', ui('ed.q1080')], [1280, '720P', ui('ed.q720')]] as const).map(([q, l, d]) =>
-      h('button', { class: `menu-item${quality === q ? ' on' : ''}`, onclick: () => { quality = q; setExportQuality(q); qualityLabel.textContent = l; qualityMenu.hidden = true; } },
+      h('button', { class: `menu-item${quality === q ? ' on' : ''}`, onclick: () => { quality = q; setExportQuality(q); qualityLabel.textContent = l; qualityMenu.hidden = true; nat.bars(); } },
         h('b', {}, l), h('span', { class: 'muted small' }, d))),
     h('button', { class: 'menu-item', onclick: () => { qualityMenu.hidden = true; openDebugPanel(); } }, h('b', {}, ui('list.deviceCheck')), h('span', { class: 'muted small' }, ui('ed.deviceCheckSub'))));
   const qualityBtn = h('button', { class: 'quality', onclick: () => { drawQualityMenu(); qualityMenu.hidden = !qualityMenu.hidden; } }, qualityLabel, icon('down', 16));
@@ -2162,16 +2177,17 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   const shareExtras = h('div', { class: 'share-extras' }); // trust line + caption, ready while the video is made
   const overlay = h('div', { class: 'export-overlay', hidden: true }, progressRow, result, shareExtras);
 
+  const topAyat = h('button', { class: 'chip top-ayat', 'aria-label': ui('create.pick'), onclick: () => {
+    if (exporting) return;
+    setReelLook(lookOf(project));
+    void import('./ayahPicker').then((m) => m.openAyahPicker(n, true, from, to));
+  } }, uiRef(s, from, to), icon('down', 14));
   const studio = h('div', { class: 'studio' },
     h('header', { class: 'studio-top' },
       h('div', { class: 'top-left' },
         h('a', { class: 'ctl', href: `#/s/${n}/${from}`, 'aria-label': ui('ed.close') }, icon('close')),
         // Other ayat (this look and footage kept) and the drafts: what the Create sheet used to offer.
-        h('button', { class: 'chip top-ayat', 'aria-label': ui('create.pick'), onclick: () => {
-          if (exporting) return;
-          setReelLook(lookOf(project));
-          void import('./ayahPicker').then((m) => m.openAyahPicker(n, true, from, to));
-        } }, uiRef(s, from, to), icon('down', 14)),
+        topAyat,
         h('a', { class: 'ctl', href: '#/drafts', 'aria-label': ui('create.drafts'), title: ui('create.drafts') }, icon('film'))),
       h('div', { class: 'top-right' }, qualityBtn, exportBtn, qualityMenu)),
     h('div', { class: 'studio-stage' }, stage),
@@ -2284,6 +2300,56 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     return !!nprev && nativeOk && !exporting && !layerSel && !selectedOverlay() && !touch.guides()
       && !document.querySelector('dialog[open]') && !studio.classList.contains('premiere');
   }
+  // --- the bars drawn by the phone (same switch as the preview): top bar, transport and tool bar as kit trees from the
+  // editor's state (src/native/studio/studioBars.ts). The page's bars keep their place unseen; panels, the quality
+  // menu and the export page are still the page's, and the phone's tool bar steps aside under them.
+  let nbars: import('../native/studio/studioBars').StudioBars | null = null;
+  let barsWatch: MutationObserver | null = null;
+  if (feature('nativeStudio')) void import('../native/studio/studioBars').then(({ studioBars }) => {
+    if (!alive) return;
+    const box = (k: 'top' | 'transport' | 'tools') => studio.querySelector(k === 'top' ? '.studio-top' : k === 'transport' ? '.transport' : '.toolbar')?.getBoundingClientRect() ?? null;
+    const up = (k: 'top' | 'transport' | 'tools') => {
+      if (!overlay.hidden || !premiereBar.hidden || studio.classList.contains('watching') || document.documentElement.classList.contains('kit-full')) return false;
+      if (k === 'transport') return true;
+      return !studio.classList.contains('full') && (k === 'top' || !studio.classList.contains('panel-open'));
+    };
+    nbars = studioBars(box, up, (why) => {
+      console.warn('native studio bars', why);
+      nbars?.stop(); nbars = null; barsWatch?.disconnect();
+      studio.classList.remove('nbars');
+    });
+    if (!nbars) return;
+    studio.classList.add('nbars');
+    barsWatch = new MutationObserver(() => nbars?.place());
+    barsWatch.observe(studio, { attributes: true, attributeFilter: ['class'] });
+    for (const el of [overlay, premiereBar]) barsWatch.observe(el, { attributes: true, attributeFilter: ['hidden'] });
+    let queued = false;
+    nat.bars = () => {
+      if (queued || !nbars) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        if (!nbars) return;
+        nbars.top({
+          close: { label: ui('ed.close'), icon: 'close', on: () => { location.hash = `#/s/${n}/${from}`; } },
+          ayah: { label: ui('create.pick'), text: uiRef(s, from, to), on: () => topAyat.click() },
+          drafts: { label: ui('create.drafts'), icon: 'film', on: () => { location.hash = '#/drafts'; } },
+          quality: { label: qualityLabel.textContent ?? '', text: qualityLabel.textContent ?? '', on: () => qualityBtn.click() },
+          exp: { label: ui('ed.export'), text: ui('ed.export'), off: exportBtn.disabled, on: () => exportTapped() },
+        });
+        nbars.transport({
+          time: timeLabel.textContent ?? '',
+          restart: { label: ui('ed.restart'), icon: 'restart', on: () => restart() },
+          play: { label: ui(playing ? 'ed.pause' : 'ed.play'), icon: playing ? 'pause' : 'play', on: () => (playing ? pause() : void play()) },
+          undo: { label: ui('ed.undo'), icon: 'undo', off: undoBtn.disabled, on: () => undo() },
+          redo: { label: ui('ed.redo'), icon: 'redo', off: redoBtn.disabled, on: () => redo() },
+          full: { label: ui('ed.fullScreen'), icon: studio.classList.contains('full') ? 'unfull' : 'full', on: () => setFull(!studio.classList.contains('full')) },
+        });
+        nbars.tools(barNow);
+      });
+    };
+    nat.bars();
+  });
   window.visualViewport?.addEventListener('resize', resize);
 
   // --- loading ---
@@ -2667,7 +2733,8 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
       const kb = studio.querySelector<HTMLElement>('.mk-key'), on = markKeyAt(project.mark, t) >= 0;
       if (kb && kb.classList.contains('on') !== on) { kb.classList.toggle('on', on); kb.textContent = ui(on ? 'mv.key-remove' : 'mv.key-add'); }
     }
-    timeLabel.textContent = `${clock(t)} / ${clock(tl.duration)}`;
+    const tt = `${clock(t)} / ${clock(tl.duration)}`;
+    if (timeLabel.textContent !== tt) { timeLabel.textContent = tt; nat.bars(); }
     if (!panel.hidden) {
       panelScrub.max = String(tl.duration);
       if (document.activeElement !== panelScrub) panelScrub.value = String(t);
@@ -3015,7 +3082,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     exporting?.abort();
     pause();
     clearTimeout(nSyncTimer);
-    nprev?.close();
+    nprev?.close(); nbars?.stop(); barsWatch?.disconnect();
     void ac?.close();
     for (const m of media) disposeMedia(m);
     URL.revokeObjectURL(resultUrl);

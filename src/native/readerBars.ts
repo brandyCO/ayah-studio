@@ -25,6 +25,8 @@ const tap0 = () => tok('tap', 'n') || 44;
 // —— Pieces ——
 type Tap = (f: () => void) => string;
 let mock = false;
+/** Benches: icons as art keys only (no phone to send them to). */
+export const mockIcons = () => { mock = true; };
 /** An icon of the app's set as art in a colour, sent once; a name that is no icon is written as a glyph. */
 export async function ic(name: string, size: number, color: string): Promise<N> {
   if (!hasIcon(name)) return txt(name, { z: size, wt: 700, c: color, ln: 1 });
@@ -173,7 +175,7 @@ export async function barTrees(t: TopModel, s: SelModel, p: PlayerModel): Promis
 /** `set(m, f)`: `f` is called the moment the bar starts sliding in (at once when it is up already; also when it is put
  *  away instead, or fails). */
 export interface NativeBar<M> { set(m: M | null, f?: () => void): void; warm(m: M): void; laid(): boolean; place(): void; stop(): void }
-interface Spec<M> { sid: string; side: 'top' | 'bottom'; z?: number; draw(m: M, tap: Tap): Promise<N>; bottom?(): number; up?(): boolean; fail(why: unknown): void }
+interface Spec<M> { sid: string; side: 'top' | 'bottom'; /** edge to edge (the Studio's bars) */ full?: boolean; z?: number; draw(m: M, tap: Tap): Promise<N>; bottom?(): number; up?(): boolean; fail(why: unknown): void }
 
 const taps = new Map<string, (() => void)[]>();
 let listening: Promise<unknown> | null = null;
@@ -218,7 +220,7 @@ export function nativeBar<M>(o: Spec<M>): NativeBar<M> | null {
   // Only the fonts a bar uses (the Quran faces go over after them): on a slow cold start the title bar is ready sooner.
   const ready = Promise.all([uiFontFor(dir() === 'rtl' ? ['Nunito', 'ArabicUI', 'ArabicUI-b'] : ['Nunito']), fontsIn()]).then(listen);
   const rtl = () => dir() === 'rtl';
-  const width = () => (o.side === 'top' ? innerWidth : Math.min(560, innerWidth - 24));
+  const width = () => (o.side === 'top' || o.full ? innerWidth : Math.min(560, innerWidth - 24));
   const where = (shown: boolean) => {
     const w = width(), x = (innerWidth - w) / 2;
     if (o.side === 'top') return { x, w, y: shown ? 0 : -h - 12 };
