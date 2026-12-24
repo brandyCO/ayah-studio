@@ -84,7 +84,7 @@ export function showDevotedWeb(screen: HTMLElement): () => void {
     const ROWS: [DevotedKey, string, string][] = [
       ...(VOICE_CHECK ? [['dv.cVoice', dvt('dv.vDay', { n: FREE_VOICE_CHECKS }), dvt('dv.vAll')] as [DevotedKey, string, string]] : []), ['dv.cLamps', dvt('dv.vDay', { n: 5 }), dvt('dv.vAll')],
       ['dv.cFreeze', '1', dvt('dv.vFreeze')], ['dv.cTasbih', dvt('dv.vPreview'), dvt('dv.vFull')],
-      ['dv.cLook', '–', '✓'], ['dv.cPersona', '4', '12'], ['dv.cHifz', '–', dvt('dv.soon')], ['dv.cStudio', '–', dvt('dv.soon')]];
+      ['dv.cLook', '–', '✓'], ['dv.cPersona', '4', '12']];
     const table = h('div', { class: 'dvw-card' }, h('table', { class: 'dvw-t' },
       h('tr', {}, h('th', {}, dvt('dv.cmpHead')), h('th', { class: 'f' }, dvt('dv.cmpFree')), h('th', { class: 'd' }, dvt('dv.tag'))),
       ...ROWS.map(([k, f, v]) => h('tr', {}, h('td', {}, dvt(k)), h('td', { class: 'f' }, f), h('td', { class: 'd' }, v === '✓' ? ck() : v)))));

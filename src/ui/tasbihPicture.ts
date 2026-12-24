@@ -5,7 +5,7 @@
 // hadith card's photos are in it too, cropped full screen);
 // the same photo and strokes come back when the counter reopens that day. Drawn only while a stroke moves.
 
-import { tasbihShown } from '../data/devoted';
+import { tasbihPictureShown, tasbihShown } from '../data/devoted';
 
 const PICS = ['10879199', '10880743', '11203200', '12249381', '13651742', '1366913', '14024555', '14055688',
   '14404263', '1526713', '1542493', '15740865', '1624889', '16252909', '16744874', '17598840', '18552412',
@@ -21,7 +21,7 @@ const STROKE_MS = 550;
 const FINAL_MS = 1100;
 const MAX_STROKES = 400; // a bigger goal paints a stroke every few counts
 
-export const picOn = () => { try { return localStorage.getItem(OFF) !== '1'; } catch { return true; } };
+export const picOn = () => { if (!tasbihPictureShown()) return false; try { return localStorage.getItem(OFF) !== '1'; } catch { return true; } };
 export const setPicOn = (on: boolean) => { try { if (on) localStorage.removeItem(OFF); else localStorage.setItem(OFF, '1'); } catch { /* private mode */ } };
 
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };

@@ -6,7 +6,7 @@ import { alpha, coverKit, drawn, drawnLater, iconArt, mix, img, surface, svgArt,
 import { cssBox, cssSize, cssText } from '../tokens';
 import { addDhikr, todayRec } from '../../data/journey';
 import { DHIKR, goals, type DhikrId } from '../../data/goals';
-import { isDevoted } from '../../data/devoted';
+import { isDevoted, tasbihPictureShown } from '../../data/devoted';
 import { dvt } from '../../i18n/devoted';
 import { t, type Key } from '../../i18n';
 import '../../i18n/late'; // the English strings outside the first page
@@ -177,7 +177,7 @@ export function openTasbihNative(start: DhikrId = 'subhan') {
     const top = row({ p: [sf.t + (cssBox('tasbih').p?.[0] ?? 12), 0, 0, 0], gap: 6, al: 'c' },
       colN({ ...ibB, p: undefined, w: ib.w || 44, h: ib.h || 44, jc: 'c', al: 'c', tap: tp.on(close), label: t('common.close') }, img(closeK, 22)),
       tx(t('tb.title'), h2.z!, h2.c ?? L.text, { wt: h2.wt, grow: 1, ta: 'c', ...halo }),
-      colN({ ...ibB, p: undefined, w: ib.w || 44, h: ib.h || 44, jc: 'c', al: 'c', op: pic ? 1 : 0.55, tap: tp.on(() => togglePic(!pic)), label: t('tb.pic') }, img(picK, 20)),
+      tasbihPictureShown() ? colN({ ...ibB, p: undefined, w: ib.w || 44, h: ib.h || 44, jc: 'c', al: 'c', op: pic ? 1 : 0.55, tap: tp.on(() => togglePic(!pic)), label: t('tb.pic') }, img(picK, 20)) : colN({ w: ib.w || 44, h: 44 }),
       dvM && dvA && pic ? row({ h: 44, al: 'c', fit: true, tap: tp.on(() => dvM.askDevoted(dvt('dv.pPicture'))), label: dvt('dv.pPicture') }, dvM.devotedTag(dvA, true)) : null,
       row({ ...und, bg: pic ? alpha(L.card, 0.72) : und.bg, fit: true, al: 'c', tap: tp.on(() => { if (count() > 0) { addDhikr(id, -1); setPic(false); scr.paint(); } }), label: t('tb.undo') },
         tx(t('tb.undo'), undT.z!, undT.c ?? L.text, { wt: undT.wt })));

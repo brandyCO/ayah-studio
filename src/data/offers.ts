@@ -3,6 +3,7 @@
 // the tasbih or adhkar, never after a sad moment (a flame that went out). Three "Not now" in a row → 14 days of rest.
 // The Ramadan offer (a discounted year + a Ramadan outfit) is open from 15 Sha'ban to the end of Ramadan and is shown
 // once a year, in place of the usual offer.
+import { DEVOTED_SALE } from '../devotedSale';
 import { dayKey } from './readLog';
 import { hijriDate } from './hijri';
 import { isDevoted } from './devoted';
@@ -38,7 +39,7 @@ export type OfferKind = 'usual' | 'ramadan';
 export type OfferWhy = 'usual' | 'ramadan' | 'lamps' | 'streak' | 'winback';
 /** The offer due after a good moment that just finished, or null. Nothing is recorded until it is shown. */
 export function offerDue(now = new Date()): OfferKind | null {
-  if (isDevoted() || kidsOn() || quietNow()) return null;
+  if (!DEVOTED_SALE || isDevoted() || kidsOn() || quietNow()) return null;
   const s = read(), today = dayKey(now);
   if (s.last === today) return null;                              // once a day
   if (days(s.first, today) < 2) return null;                      // never in the first days

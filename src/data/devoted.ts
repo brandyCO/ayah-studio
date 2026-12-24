@@ -8,6 +8,7 @@
 // What the user has is decided by the server only (supabase/functions/billing checks each store purchase, the database
 // keeps it, `my_devoted()` reads it back). The phone keeps the last answer so a perk works offline and at once on the
 // next start; a cached answer is trusted until its own end date, never past it.
+import { DEVOTED_SALE } from '../devotedSale';
 import { dayKey } from './readLog';
 
 export type Plan = 'month' | 'year' | 'family';
@@ -38,6 +39,8 @@ export function devoted(now = Date.now()): Devoted {
   return d.on && d.until > now ? d : { ...d, on: false, trial: false };
 }
 export const isDevoted = () => devoted().on;
+/** Devoted shows in this build: on sale, or this person has it (devotedSale.ts). */
+export const devotedShown = () => DEVOTED_SALE || isDevoted();
 
 /** Kept from the server's answer (`my_devoted()` or the billing function); every screen repaints on `devoted-changed`. */
 export function keepDevoted(d: Partial<Devoted> | null) {
@@ -69,6 +72,8 @@ export function useVoiceCheck(): boolean {
 
 /** The tasbih growing picture: whole with Devoted; otherwise its first strokes only, as a taste (owner 10 Dec 2026). */
 export const tasbihShown = (count: number, goal: number) => (isDevoted() ? count : Math.min(count, Math.max(1, Math.ceil(goal * 0.15))));
+/** The growing picture appears at all: a member's, or the free taste while Devoted is on sale. */
+export const tasbihPictureShown = () => devotedShown();
 
 // --- streak care: two free freezes (granted as kept freezes, data/shop.ts) and one repair every calendar month ----------
 export const MONTH_FREEZES = 2;

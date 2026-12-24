@@ -20,7 +20,7 @@ import { sfx } from './sfx';
 import { ownsPiece, pieceYears } from '../data/wardrobe';
 import { bt, type BadgeKey } from '../i18n/badges';
 import { PERSONAS, isDevotedPersona, persona, setPersona, type Persona } from '../data/persona';
-import { isDevoted } from '../data/devoted';
+import { devotedShown, isDevoted } from '../data/devoted';
 import { dvt, type DevotedKey } from '../i18n/devoted';
 import { gesture, type Gesture } from './rig';
 import { mountKind } from './animals';
@@ -195,7 +195,7 @@ export function openBuilder(s: Pick<Status, 'figure' | 'wins'>, done: () => void
     if (tab === 'wardrobe') {
       // Every piece this body can wear, rarest first; earned ones can be worn, the rest tried on.
       const all = Object.entries(WARDROBE).map(([k, p]) => { const [sl, v] = k.split(':'); return { slot: sl as Slot, v: Number(v), p }; })
-        .filter((x) => options(x.slot, f).includes(x.v))
+        .filter((x) => options(x.slot, f).includes(x.v) && (x.p.how !== 'devoted' || devotedShown()))
         .sort((a, b) => RARITY.indexOf(a.p.r) - RARITY.indexOf(b.p.r) || Number(owned(b.slot, b.v)) - Number(owned(a.slot, a.v)));
       kids.push(h('p', { class: 'muted small fb-wd-sub' }, rt('fb.wardrobeSub')), h('div', { class: 'fb-grid' }, ...all.map((x) => tile(x.slot, x.v))));
     } else if (tab === 'persona') {
@@ -222,7 +222,7 @@ export function openBuilder(s: Pick<Status, 'figure' | 'wins'>, done: () => void
           h('span', { class: 'fb-name small' }, personaName(p)), h('span', { class: 'fb-how' }, personaHow(p)), locked ? h('span', { class: 'fb-dv-lock', 'aria-hidden': 'true' }, '🔒') : null);
       };
       kids.push(h('p', { class: 'muted small fb-wd-sub' }, rt('fb.personaNote')), h('div', { class: 'fb-grid fb-pgrid' }, ...PERSONAS.filter((p) => !isDevotedPersona(p)).map(tileOf)),
-        h('p', { class: 'muted small fb-wd-sub' }, dvt('dv.personaNote')), h('div', { class: 'fb-grid fb-pgrid' }, ...PERSONAS.filter(isDevotedPersona).map(tileOf)));
+        ...(devotedShown() ? [h('p', { class: 'muted small fb-wd-sub' }, dvt('dv.personaNote')), h('div', { class: 'fb-grid fb-pgrid' }, ...PERSONAS.filter(isDevotedPersona).map(tileOf))] : []));
     } else if (tab === 'skin' || tab === 'bg') kids.push(swatches(tab));
     else {
       const c = COLOUR[tab];

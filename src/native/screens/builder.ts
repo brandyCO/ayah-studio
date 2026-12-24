@@ -15,7 +15,7 @@ import { DEFAULT, PRICE, PRIZE, SWATCH, WARDROBE, DEVOTED_SETS, bustMarkup, enco
 import { COLOUR, FACE, RARITY, SEASON_NAME, SIGN, TABS, WHOLE, key, label, owned, personaHow, personaName, piece, poseLabel, shopId, type Tab } from '../../ui/figureBuilder';
 import { hijriDate } from '../../data/hijri';
 import { askDevoted, devotedArt, devotedLock, devotedTag, DV_EDGE, DV_VIOLET } from './devotedTag';
-import { isDevoted } from '../../data/devoted';
+import { devotedShown, isDevoted } from '../../data/devoted';
 import { dvt } from '../../i18n/devoted';
 import { howText } from '../../ui/howText';
 import { ownsPiece, pieceYears } from '../../data/wardrobe';
@@ -282,7 +282,7 @@ export function openBuilderNative(s: Pick<Status, 'figure' | 'wins'>, done: () =
       }, x === tab)))];
     if (tab === 'wardrobe') {
       const all = Object.entries(WARDROBE).map(([k, p]) => { const [sl, v] = k.split(':'); return { slot: sl as Slot, v: Number(v), p }; })
-        .filter((x) => options(x.slot, f).includes(x.v))
+        .filter((x) => options(x.slot, f).includes(x.v) && (x.p.how !== 'devoted' || devotedShown()))
         .sort((a, b) => RARITY.indexOf(a.p.r) - RARITY.indexOf(b.p.r) || Number(owned(b.slot, b.v)) - Number(owned(a.slot, a.v)));
       // This month's Devoted look first, under its own heading with the tag (owner 2026-12-13).
       const month = DEVOTED_SETS[hijriDate(new Date())?.month ?? 0] ?? [];
@@ -318,7 +318,7 @@ export function openBuilderNative(s: Pick<Status, 'figure' | 'wins'>, done: () =
           tx(personaHow(p), 12, MUTED, { wt: 700, ta: 'c', ln: 3 }));
       };
       kids.push(tx(rt('fb.personaNote'), 14, MUTED, { wt: 400 }), grid(PERSONAS.filter((p) => !isDevotedPersona(p)).map(ptile), 2),
-        tx(dvt('dv.personaNote'), 14, MUTED, { wt: 400 }), grid(PERSONAS.filter(isDevotedPersona).map(ptile), 2));
+        ...(devotedShown() ? [tx(dvt('dv.personaNote'), 14, MUTED, { wt: 400 }), grid(PERSONAS.filter(isDevotedPersona).map(ptile), 2)] : []));
     } else if (tab === 'skin' || tab === 'bg') kids.push(swatches(tp, L, tab));
     else {
       const col = COLOUR[tab];

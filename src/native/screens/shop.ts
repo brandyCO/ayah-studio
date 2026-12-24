@@ -14,7 +14,7 @@ import { rt, type RankKey } from '../../i18n/ranks';
 import { colN, row, safe, sendArt, hasArt, loadKept, type N } from '../nativeUi';
 import { devotedArt, devotedTag, DV_EDGE, DV_GOLD, DV_VIOLET, type DevotedArt } from './devotedTag';
 let dvShopArt: DevotedArt | null = null;
-import { isDevoted } from '../../data/devoted';
+import { devotedShown, isDevoted } from '../../data/devoted';
 import { dvt } from '../../i18n/devoted';
 import { nativeSheet } from '../kit';
 import { pageOver, surface, ui, drawn, drawnLater, avImg, iconArt, img, tx, svgArt, chip, alpha, mix, type Taps, type Look, lightStarK } from './base';
@@ -92,7 +92,7 @@ const isLook = (id: string) => /^(av|fr):\d+$/.test(id);
 export function openShopNative(c: ShopCtx) {
   const { o } = c;
   let tab: Sec | 'featured' = o.focus ?? 'featured';
-  let all = c.wares();
+  let all = sold(c.wares());
   const queue: [string, () => Node, number, number, string][] = [];
   // What a piece's picture depends on, and only that (Marwan 2026-12-08, "the shop still lags": one sign for every piece
   // drew all ~150 again after any change of look or room): a character part shows the user's figure, a board look their
@@ -200,6 +200,8 @@ export function openShopNative(c: ShopCtx) {
   };
   /** `.sh-tile`: the rarity's pale shelf on top (dark: its colour in the card), ribbon in the corner, name, price or how it is won. */
   /** A Devoted monthly look carries the Devoted tag where a piece shows its rarity (owner 2026-12-13). */
+  // Devoted's monthly pieces only while Devoted can be had (devotedSale.ts).
+  function sold(l: Ware[]) { return devotedShown() ? l : l.filter((w) => !(w.id.startsWith('fg:') && WARDROBE[w.id.slice(3)]?.how === 'devoted')); }
   const dvPiece = (w: Ware) => w.id.startsWith('fg:') && WARDROBE[w.id.slice(3)]?.how === 'devoted' && dvShopArt;
   const tile = (tp: Taps, L: Look, w: Ware, starK: string, lockK: string, wide = false): N => {
     const [rc, r2l] = RAR[w.rar];
@@ -297,7 +299,7 @@ export function openShopNative(c: ShopCtx) {
   void ui().addListener('scroll', (e: { sid?: string; y?: number }) => { if (e.sid === 'shop') grow(e.y ?? 0); })
     .then((h) => { if (open) offScroll = h; else h.remove(); }).catch(() => {});
   const scr = surface('shop', host, async (tp, L) => {
-    all = c.wares();
+    all = sold(c.wares());
     const W = Math.round(innerWidth);
     const cssC = (h: string) => `#${h.slice(3)}${h.slice(1, 3)}`;
     const MOON = '<defs><mask id="m"><rect x="-14" width="106" height="102" fill="#fff"/><circle cx="46" cy="46" r="46" fill="#000"/></mask></defs><circle cx="32" cy="56" r="46" mask="url(#m)"/>';
@@ -361,7 +363,7 @@ export function openShopNative(c: ShopCtx) {
     more = false;
     est = 248 + 62 + (tab === 'featured' ? 1100 : 0);
     const kids: N[] = [
-      ...(tab === 'featured' ? [dvRow, colN({ gap: 12 }, ...featured(tp, starK, { trophy: trophyK, lamp: lampS, lamp30, moon: moonK }))] : []),
+      ...(tab === 'featured' ? [...(devotedShown() ? [dvRow] : []), colN({ gap: 12 }, ...featured(tp, starK, { trophy: trophyK, lamp: lampS, lamp30, moon: moonK }))] : []),
       ...secs.slice(from).flatMap((sec) => {
         const l = by(sec), cols = sec === 'power' ? 1 : 3;
         if (!l.length) return [];
