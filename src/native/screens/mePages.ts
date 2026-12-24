@@ -95,7 +95,7 @@ async function streakPage(tp: Taps, L: Look): Promise<Built> {
       ...grid,
       row({ jc: 'c' }, row({ gap: 6, p: [6, 12, 6, 10], r: 99, fit: true, bg: mix(FIRE, L.card, 0.14) }, img(flameK, 18), tx(mpt('mp.stMonthLit', { n: lit }), 13, mix(FIRE, L.text, 0.55), { wt: 900 })))),
     // Streak care is Devoted's (2 freezes and 1 repair a month): shown here, locked and tagged for everyone else.
-    await (async () => { const m = await import('./devotedTag'); const { dvt } = await import('../../i18n/devoted'); return m.devotedPerkRow(await m.devotedArt(), (f) => tp.on(f), dvt('dv.pStreak'), dvt('dv.pStreakSub'), L); })(),
+    (await import('../../data/devoted')).devotedShown() ? await (async () => { const m = await import('./devotedTag'); const { dvt } = await import('../../i18n/devoted'); return m.devotedPerkRow(await m.devotedArt(), (f) => tp.on(f), dvt('dv.pStreak'), dvt('dv.pStreakSub'), L); })() : null,
     tx(mpt('mp.stHow'), 12, L.muted, { wt: 600 })) };
 }
 
