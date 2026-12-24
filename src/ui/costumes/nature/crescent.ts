@@ -11,7 +11,7 @@ import { Hood, fur, legTube, padFoot, woolCuff, openTo } from '../kit/parts';
 
 const NIGHT: Tone = { c: '#3A3F8F', sh: '#15174A', op: 0.5, hi: '#5A64C4' }, GOLD: Tone = { c: '#F6C64F', sh: '#A8641A', op: 0.42, hi: '#FFE89A' };
 const SLIPPER: Tone = { c: '#F6C64F', sh: '#A8641A', op: 0.42, hi: '#FFE89A' }, STOCK: Tone = { c: '#2A2E70', sh: '#101238', op: 0.5, hi: '#4650A8' };
-const PAPER = '#F1E6F7', STAR = '#FFE38A', INK = '#2B2153';
+const PAPER = '#9A93CF', STAR = '#FFE38A', INK = '#2B2153';
 
 /** The gown: a short neck, small shoulders, then one smooth bell of night down to just above her ankles. */
 const GOWN = new Lathe([[62, 22, 20], [72, 32, 29, 0, 0], [86, 38, 34, 0, 1], [104, 47, 41, 0, 2], [126, 60, 51, 0, 3], [150, 86, 70, 0, 3], [172, 104, 84, 0, 3], [182, 102, 82, 0, 2], [186, 0, 0]]);
@@ -23,17 +23,17 @@ const HOOD = new Hood({ shell: SHELL, tone: NIGHT, open: [52, 52, 6], rim: [59, 
 
 /** How she stands: sleepy, her weight on one foot, head tipped, hands loosely together at her side. */
 const STANCE: Stance<SuitPose> = { deg: -18, kid: true, pose: {
-  still: true, xp: 'happy', post: { hip: 10, chest: -5, hips: -0.12, shoulders: 0.1 },
-  arms: [{ s: [-34, 80, 0], e: [-64, 108, 14], h: [-92, 134, 26], hand: 'fist' }, { s: [34, 80, 0], e: [60, 114, -2], h: [84, 154, 12], hand: 'fist' }],
-  legs: [[[-14, 150, 2], [-15, 176, 8], [-12, 199, 6]], [[14, 150, 0], [18, 176, 6], [22, 199, 4]]], feet: [{ yaw: -8 }, { yaw: 26 }],
-  head: { x: 0, turn: 0, tilt: 12, gaze: [-0.2, -0.3] },
+  still: true, xp: 'kind', post: { hip: -12, chest: 6, hips: 0.14, shoulders: -0.12 },
+  arms: [{ s: [-34, 80, 0], e: [-58, 112, 14], h: [-76, 150, 26], hand: 'grip' }, { s: [34, 80, 0], e: [76, 82, -2], h: [118, 66, 12], hand: 'palm' }],
+  legs: [[[-14, 150, 2], [-26, 174, 8], [-40, 194, 6]], [[14, 150, 0], [12, 176, 6], [8, 199, 4]]], feet: [{ yaw: -30, heel: 0.7 }, { yaw: 14 }],
+  head: { x: 0, turn: 0, tilt: -10, gaze: [-0.5, -0.8] },
 } };
 
 /** The crescent in her head's picture: its back rises behind her hood on the left, it curves over the top, its upper tip
  *  points up to the right. A, B: the tips; R: the outer curve; r: the inner one (flatter, so the back is thick). */
-const MA: P2 = [-88, 18], MB: P2 = [104, -150], MR = 128, Mr = 230;
+const MA: P2 = [-88, 18], MB: P2 = [108, -160], MR = 134, Mr = 240;
 /** Where the moon is fixed to her hood (it nods about here) and where its face is, in her head's picture. */
-const ROOT: P3 = [-30, -96, -20], MFACE: P2 = [-66, -116];
+const ROOT: P3 = [-30, -96, -20], MFACE: P2 = [-46, -140];
 const moonD = (): string => `M${MA[0]},${MA[1]}A${MR},${MR} 0 0 1 ${MB[0]},${MB[1]}A${Mr},${Mr} 0 0 0 ${MA[0]},${MA[1]}Z`;
 /** A soft four-pointed star. */
 const star = (x: number, y: number, r: number) => `M${x},${y - r}Q${x + r * 0.18},${y - r * 0.18} ${x + r},${y}Q${x + r * 0.18},${y + r * 0.18} ${x},${y + r}Q${x - r * 0.18},${y + r * 0.18} ${x - r},${y}Q${x - r * 0.18},${y - r * 0.18} ${x},${y - r}Z`;
@@ -42,11 +42,12 @@ function moonArt(at: (p: P2) => P2, eye: number): string {
   const D = moonD().replace(/(-?[\d.]+),(-?[\d.]+)/g, (_, a, b) => { const [x, y] = at([+a, +b]); return `${x.toFixed(2)},${y.toFixed(2)}`; });
   const [ex, ey] = at(MFACE), [mx, my] = at([MFACE[0] + 14, MFACE[1] + 22]);
   let face = '';
-  // (eye: a big soft eye; heavy: the lid half down over it; shut: a sleepy curve with two lashes)
-  if (eye === 0) face = fill(poly(oval(ex, ey, 7.6, 10, 28, -30)), INK) + fill(poly(oval(ex - 2, ey - 3.6, 2.8, 3, 16)), '#FFFFFF');
-  else if (eye === 1) face = fill(`M${ex - 8.4},${ey - 1}A8.4,9 0 0 0 ${ex + 8.4},${ey - 1}Z`, INK) + fill(poly(oval(ex - 2.4, ey + 2.4, 2, 1.8, 14)), '#FFFFFF') + `<path d="M${ex - 10},${ey - 1.5}Q${ex},${ey - 4} ${ex + 10},${ey - 1.5}" stroke="${INK}" stroke-width="3.4" fill="none" stroke-linecap="round"/>`;
-  else face = `<path d="M${ex - 9},${ey - 2}Q${ex},${ey + 7} ${ex + 9},${ey - 2}" stroke="${INK}" stroke-width="3.4" fill="none" stroke-linecap="round"/><path d="M${ex - 5},${ey + 3}l-3,4M${ex + 1},${ey + 4.5}l-1,4.5" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>`;
-  face += fill(poly(oval(mx + 8, my - 6, 6, 4, 18)), '#FF9C7A', ' fill-opacity=".45"') + `<path d="M${mx - 6},${my}Q${mx},${my + 6} ${mx + 7},${my - 1}" stroke="${INK}" stroke-width="2.8" fill="none" stroke-linecap="round"/>`;
+  // (eye: big and soft; heavy: a drooping lid over its top half with lashes hanging; shut: a sleepy curve)
+  const lash = (x: number, y: number, dx: number) => `<path d="M${x},${y}l${dx},6" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>`;
+  if (eye === 0) face = fill(poly(oval(ex, ey, 16, 20, 30, -20)), INK) + fill(poly(oval(ex - 5, ey - 8, 6, 6.5, 16)), '#FFFFFF') + fill(poly(oval(ex + 5, ey + 8, 2.6, 2.6, 12)), '#FFFFFF');
+  else if (eye === 1) face = fill(`M${ex - 16},${ey + 2}Q${ex},${ey - 5} ${ex + 16},${ey - 1}A16,15 0 0 1 ${ex - 16},${ey + 2}Z`, INK) + fill(poly(oval(ex - 4, ey + 6, 4, 3.4, 14)), '#FFFFFF') + `<path d="M${ex - 18},${ey + 3}Q${ex},${ey - 6} ${ex + 18},${ey - 1}" stroke="${INK}" stroke-width="4.4" fill="none" stroke-linecap="round"/>` + lash(ex - 16, ey + 3, -4) + lash(ex - 9, ey + 0.5, -2.5);
+  else face = `<path d="M${ex - 17},${ey + 1}Q${ex},${ey + 13} ${ex + 17},${ey}" stroke="${INK}" stroke-width="4.4" fill="none" stroke-linecap="round"/>` + lash(ex - 14, ey + 5, -4) + lash(ex - 6, ey + 8, -2);
+  face += fill(poly(oval(mx + 22, my - 12, 10, 6.5, 18)), '#FF9C7A', ' fill-opacity=".55"') + `<path d="M${mx - 9},${my}Q${mx},${my + 9} ${mx + 10},${my - 1}" stroke="${INK}" stroke-width="4" fill="none" stroke-linecap="round"/>`;
   const [c1x, c1y] = at([-70, -40]), [c2x, c2y] = at([-20, -142]), [c3x, c3y] = at([30, -150]);
   const pits = fill(poly(oval(c1x, c1y, 7, 5, 24, 30)), GOLD.sh, ' fill-opacity=".22"') + fill(poly(oval(c2x, c2y, 5, 4, 20, -20)), GOLD.sh, ' fill-opacity=".2"') + fill(poly(oval(c3x, c3y, 4, 3, 20, -30)), GOLD.sh, ' fill-opacity=".2"');
   return mass([D], GOLD, { dx: -9, dy: -6, over: pits }) + face;
@@ -59,10 +60,12 @@ export const crescent: Costume = {
   id: 'crescent', who: { body: 3, skin: 1, hair: 4, hairC: 0, head: 0, beard: 0 }, stance: STANCE, heads: [0, 30], swaps: [15], film: { bg: PAPER.slice(1), at: [0, -40], high: 520 },
   own: (F) => ({ moon: { on: 'head', at: F.inHead(ROOT)[0] } }),
   body(f, F, k) {
-    const v = F.view, legs = F.pose.legs, L = legTube([13, 12, 11, 10, 10]), D = legs.map((q) => tube(L.pts(q), L.w, v, 9)), gown = GOWN.outline(v, undefined, fur(16, 182, 7, v.deg, 0));
+    const v = F.view, legs = F.pose.legs, L = legTube([13, 12, 11, 10, 10]), D = legs.map((q) => tube(L.pts(q), L.w, v, 9)), hemAt = (th: number) => 183 - 7 * Math.max(0, Math.cos(((th + v.deg - 50) * Math.PI) / 180)) + 3 * Math.sin((3 * (th + v.deg) * Math.PI) / 180), gown = GOWN.outline(v, undefined, hemAt);
     // (stars on the night of her gown, a gold hem)
     const stars = [[-34, 100, 5], [20, 92, 4], [-8, 122, 6], [34, 128, 4.5], [-46, 146, 5.5], [8, 152, 4], [44, 158, 5]].map(([x, y, r]) => fill(star(x, y, r), STAR)).join('');
-    const hem = `<path d="${GOWN.ring(() => 172, v)}" stroke="${GOLD.c}" stroke-width="7" fill="none"/>`;
+    const light = fill(poly(oval(-46, 118, 34, 56, 30, 12)), NIGHT.hi!, ' fill-opacity=".6"');
+    const folds = [[-28, 108, -40, 176], [18, 112, 30, 178], [52, 128, 70, 176]].map(([x0, y0, x1, y1]) => `<path d="M${x0},${y0}Q${x0 - 2},${(y0 + y1) / 2} ${x1},${y1}" stroke="${NIGHT.sh}" stroke-opacity=".75" stroke-width="5" fill="none" stroke-linecap="round"/>`).join('');
+    const hem = `<path d="${GOWN.ring((th) => hemAt(th) - 7, v)}" stroke="${GOLD.c}" stroke-width="7" fill="none"/>`;
     const far = F.far, near = F.near, foot = (i: 0 | 1) => k.foot(i, padFoot(k, i, SLIPPER, '#C8841E', { toes: [[0, 15]] }));
     // (the moon: drawn as it stands on her head; it moves on a bone of its own)
     const home = (p: P2): P2 => { const q = F.inHead([p[0], p[1], -20])[0]; return [q[0], q[1]]; };
@@ -72,7 +75,7 @@ export const crescent: Costume = {
       ...[0, 1, 2].map((e): any => ({ name: `moon${e}`, svg: moonArt(home, e), on: 'moon', placed: true, cell: 12, box: mb, when: { by: 'moonEye', is: e } })),
       { name: 'legFar', svg: mass([D[far]], STOCK, { dx: -6, dy: -4 }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far),
       { name: 'legNear', svg: mass([D[near]], STOCK, { dx: -6, dy: -4 }), on: (p) => F.leg(near, p[0], p[1]), cell: 7 }, foot(near),
-      { name: 'gown', svg: mass([gown], NIGHT, { dx: -16, dy: -6, cast: [headShade(f, v, F.pose, 4, 12)], over: stars + hem }), deep: deepLathe(GOWN, v), on: (p) => F.trunk(p[1]), morph: [k.breath()], cell: 7 },
+      { name: 'gown', svg: mass([gown], NIGHT, { dx: -16, dy: -6, cast: [headShade(f, v, F.pose, 4, 12)], over: light + folds + stars + hem }), deep: deepLathe(GOWN, v), on: (p) => F.trunk(p[1]), morph: [k.breath()], cell: 7 },
       { name: 'collar', svg: mass([COLLAR.outline(v, undefined, fur(9, 84, 10, v.deg, 10))], GOLD, { dx: -8, dy: -5, cast: [headShade(f, v, F.pose, 4, 12)] }) + fill(star(v.x(COLLAR.pt(-v.deg, 70)), 72, 7), '#FFF4C8'), deep: deepLathe(COLLAR, v), on: 'neck', cell: 10 },
       HEAD,
       ...k.hand(0), k.arm(0, [18, 16, 13], NIGHT), woolCuff(k, 0, GOLD, { open: openTo(k, 0), points: 5, tip: 6 }),
@@ -80,19 +83,20 @@ export const crescent: Costume = {
     ];
   },
   head(f, v) {
-    const hs = [[-40, -70, 4.5], [30, -84, 3.6], [-52, -10, 3.4], [50, -30, 4]].map(([th, y, r]) => { const p = SHELL.pt(th - v.deg, y); return SHELL.face(th - v.deg, y, v) > 0.15 ? fill(star(v.x(p), y, r), STAR) : ''; }).join('');
-    const [well, face, hood] = HOOD.pieces(f, v, { on: hs });
+    const hs = [[-40, -70, 4.5], [30, -84, 3.6], [-52, -10, 3.4], [50, -30, 4]].map(([th, y, r]) => { const p = SHELL.pt(th - v.deg, y); return SHELL.face(th - v.deg, y, v) > 0.5 ? fill(star(v.x(p), y, r), STAR) : ''; }).join('');
+    const glow = '';
+    const [well, face, hood] = HOOD.pieces(f, v, { on: glow + hs });
     return [well, face, hood];
   },
   play: {
     open: OPEN, loop: LOOP, beats, lag: {},
-    faces: { calm: { xp: 'calm', gaze: [0, 0] }, kind: { xp: 'kind', gaze: [0, 0] }, peace: { xp: 'peace', gaze: [0, 0] }, relief: { xp: 'relief', gaze: [0, 0] }, listen: { xp: 'listen', gaze: [0, 0] }, shy: { xp: 'shy', gaze: [0, 0] }, yawn: { xp: 'yawn', gaze: [0, 0] }, happy: { xp: 'happy', gaze: [0, 0] } },
-    mood: [[0, 'happy']],
+    faces: { calm: { xp: 'calm', gaze: [0, 0] }, kind: { xp: 'kind', gaze: [0, 0] }, peace: { xp: 'peace', gaze: [0, 0] }, relief: { xp: 'relief', gaze: [0, 0] }, listen: { xp: 'listen', gaze: [0, 0] }, shy: { xp: 'shy', gaze: [0, 0] }, yawn: { xp: 'yawn', gaze: [0, 0] }, happy: { xp: 'happy', gaze: [0, 0] }, soft: { xp: 'happy', gaze: [-0.5, -0.9], act: { mouth: 'smile' } } },
+    mood: [[0, 'soft']],
     hands: [[[0, 'pinch']], [[0, 'pinch']]],
     own(q: Now) {
       const { p, P, F } = q;
-      p.moonEye = 1;
-      const at = place(P.head, F.rests.head, F.own.moon.at); P.moon = mat([1, 0, 0, 0, 1, 0, 0, 0, 1], at as V3);
+      p.moonEye = 1; p.moonTip = 0;
+      const at = place(P.head, F.rests.head, F.own.moon.at); const a = (-q.p.moonTip * Math.PI) / 180, c = Math.cos(a), sn = Math.sin(a); P.moon = mat([c, -sn, 0, sn, c, 0, 0, 0, 1], at as V3);
     },
   },
 };
