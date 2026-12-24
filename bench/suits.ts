@@ -2,6 +2,7 @@
 // ?small=1 the phone sizes and black silhouettes. __draw(c, who, deg, pose) for a film stepped by the page's clock.
 import { DEFAULT, figureSvg, normalize, setAnime, setClean, type Fig } from '../src/ui/figure';
 import { camel } from '../src/ui/costumes/camel';
+import { SUIT_STANCE, camelSuit } from '../src/ui/costumes/camelSuit';
 import { CAMEL_STANCE, KURD_STANCE } from '../src/ui/costumes/stances';
 import { kurdish } from '../src/ui/costumes/kurdish';
 setAnime(true); setClean(false);
@@ -12,7 +13,7 @@ const WHO: Record<string, Partial<Fig>> = {
   boy: { body: 2, skin: 4, hair: 2, hairC: 0, head: 0, outfit: 0, outC: 5, hold: 0, beard: 0 },
   girl: { body: 3, skin: 3, hair: 5, hairC: 1, head: 0, outfit: 3, outC: 8, hold: 0, beard: 0 },
 };
-const SUITS: Record<string, (f: Fig, deg: number, o?: any) => string> = { camel, kurdish };
+const SUITS: Record<string, (f: Fig, deg: number, o?: any) => string> = { camel, suit: camelSuit, kurdish };
 const fig = (who: string) => normalize({ ...DEFAULT, ...WHO[who] } as Fig);
 export function draw(c: string, who: string, deg: number, size: number, o: any = {}): string {
   const f = fig(who), kid = f.body > 1, hy = kid ? 110.2 : 88;
@@ -28,6 +29,6 @@ document.getElementById('g')!.innerHTML = h;
 if (q.get('bg')) document.body.style.background = `#${q.get('bg')}`;
 (window as any).__draw = draw;
 (window as any).__raw = (c: string, w: string, deg: number, o: any = {}) => SUITS[c](fig(w), deg, o);
-(window as any).__stance = (c: string, w: string, dd = 0, o: any = {}) => { const s: any = c === 'camel' ? CAMEL_STANCE : (KURD_STANCE as any)[w]; return SUITS[c](fig(w), s.deg + dd, { ...s.pose, ...o }); };
+(window as any).__stance = (c: string, w: string, dd = 0, o: any = {}) => { const s: any = c === 'suit' ? SUIT_STANCE : c === 'camel' ? CAMEL_STANCE : (KURD_STANCE as any)[w]; return SUITS[c](fig(w), s.deg + dd, { ...s.pose, ...o }); };
 (window as any).__plain = (w: string, o: any = {}) => figureSvg(fig(w), { plain: true, xp: 'happy', ...o });
 (window as any).__ready = true;

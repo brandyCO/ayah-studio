@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;font:12px sans-serif;background:#fff"><div id="r" style="display:flex;flex-wrap:wrap"></div><script type="module">
+import { DEFAULT, normalize, setAnime, setClean } from '../src/ui/figure';
+import { camel } from '../src/ui/costumes/camel';
+import { cutUp } from '../src/ui/costumes/alive';
+setAnime(true); setClean(false);
+const f = normalize({ ...DEFAULT, body: 0, skin: 2, hair: 1, beard: 1, head: 0, headC: 0, outfit: 0, outC: 2, hold: 0 });
+const c = Math.cos(-44*Math.PI/180), s = Math.sin(-44*Math.PI/180), go = (S, k, y, L) => { const x = Math.sqrt(1-y*y)*k; return [S[0]+c*x*L, S[1]+y*L, S[2]+s*x*L]; };
+const arm = (S, k, y) => ({ s: S, e: go(S, k, y, 60), h: go(S, k, y, 128) });
+const d = camel(f, -44, { cut: 'rig', still: true, xp: 'happy', arms: [arm([-44,88,0], -1, 0.5), { ...arm([44,88,0], 1, 0.5), hand: 'rest' }], branch: -60, toes: [9, 9], head: { turn: 27 }, lid: 0.5, look: 0, tail: 0 });
+const r = document.getElementById('r'), all = cutUp(d);
+r.innerHTML = `<div style="width:460px;height:460px;border:1px solid #ccc"><svg viewBox="-170 -140 340 380" width="460" height="460">${d}</svg></div>` + all.map((q) => `<div style="width:226px;height:226px;border:1px solid #ddd;position:relative"><b style="position:absolute">${q.name} ${q.o ? q.o.map(Math.round) : ''}</b>${q.svg.replace('viewBox="0 0 200 200"', 'viewBox="0 0 200 200" width="226" height="226" style="overflow:visible"')}</div>`).join('');
+window.__ready = true;
+</script>

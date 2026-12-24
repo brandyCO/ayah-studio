@@ -17,7 +17,7 @@
 import { COSTUME_KIT, figureSvg, type Fig, type Xp, type PoseName } from '../figure';
 import { beside, both, curve, fill, leaf, line, mass, oval, poly, rope, soften, View, type Lathe, type P2, type P3, type Posture, type Tone } from '../costume3d';
 
-type Hand = NonNullable<Parameters<typeof COSTUME_KIT.hand>[5]> | 'heart' | 'hip' | 'rest';
+type Hand = NonNullable<Parameters<typeof COSTUME_KIT.hand>[5]> | 'heart' | 'hip' | 'rest' | 'loose';
 /** One arm: shoulder, elbow and hand in space (u units), the hand's shape. */
 export interface Limb { s: P3; e: P3; h: P3; hand?: Hand; ang?: number; /** Raised beside or in front of the head: drawn over it. */ over?: boolean }
 
@@ -92,7 +92,7 @@ export interface Sleeve {
 }
 /** A sleeve from the shoulder to the wrist. `hole`: the armhole as seen, which it fills, so it comes out from under the
  *  garment's edge; `lit`: where it runs on into the body, so no dark line parts them; `more`: cloth that hangs from it. */
-export function sleeve(v: View, sd: number, L: Limb, tone: Tone, o: { w: [number, number, number]; hand?: number; hole?: string; lit?: string[]; more?: (s: Sleeve) => string[] }): Sleeve {
+export function sleeve(v: View, sd: number, L: Limb, tone: Tone, o: { w: [number, number, number]; hand?: number; hole?: string; lit?: string[]; more?: (s: Sleeve) => string[]; /** How far its light side is moved: how broad its shade is. */ sh?: P2; /** Without the fold at its elbow. */ plain?: boolean; cast?: string[] }): Sleeve {
   const [w0, w1, w2] = o.w, dir = L.h.map((x, i) => x - L.e[i]) as P3, l = Math.hypot(...dir) || 1, up = L.e.map((x, i) => x - L.s[i]) as P3, lu = Math.hypot(...up) || 1;
   const wr = mixP(L.h, L.e, Math.min(0.5, (o.hand ?? 15) / l)), ru = Math.min(11, lu * 0.4), rf = Math.min(11, l * 0.35), a = mixP(L.e, L.s, ru / lu), b = mixP(L.e, L.h, rf / l);
   const P: P2[] = [], W: number[] = [], put = (p: P3, w: number) => { P.push(v.at(p)); W.push(w); };
@@ -115,10 +115,14 @@ export function sleeve(v: View, sd: number, L: Limb, tone: Tone, o: { w: [number
   const s2: P2 = P[0], A = Math.atan2(s2[1] - e[1], s2[0] - e[0]), B = Math.atan2(last[1] - e[1], last[0] - e[0]);
   let turn = B - A; while (turn > Math.PI) turn -= 2 * Math.PI; while (turn < -Math.PI) turn += 2 * Math.PI;
   const bend = Math.abs(turn), H = A + turn / 2, q = Math.min(26, w1 / Math.max(0.35, Math.sin(bend / 2))), c: P2 = [e[0] + Math.cos(H) * q, e[1] + Math.sin(H) * q];
-  const g = H + Math.PI + 0.3, fold = bend < 2.4 && ln(s2, e) > 14 ? leaf(soften([[c[0] + Math.cos(H) * 26, c[1] + Math.sin(H) * 26], [c[0] + Math.cos(g) * w1 * 0.6, c[1] + Math.sin(g) * w1 * 0.6], [c[0] + Math.cos(g + 0.45) * w1 * 1.25, c[1] + Math.sin(g + 0.45) * w1 * 1.25]], 16), 5.4) : '';
+  const g = H + Math.PI + 0.3, fold = !o.plain && bend < 2.4 && ln(s2, e) > 14 ? leaf(soften([[c[0] + Math.cos(H) * 26, c[1] + Math.sin(H) * 26], [c[0] + Math.cos(g) * w1 * 0.6, c[1] + Math.sin(g) * w1 * 0.6], [c[0] + Math.cos(g + 0.45) * w1 * 1.25, c[1] + Math.sin(g + 0.45) * w1 * 1.25]], 16), 5.4) : '';
+  // (without it: only the pinch where the two halves meet inside the elbow, run out to a point towards it)
+  const lu2 = ln(s2, e) || 1, ua: P2 = [(s2[0] - e[0]) / lu2, (s2[1] - e[1]) / lu2], q2 = Math.min(w1 * 3.6, w1 / Math.max(0.2, Math.sin(bend / 2)));
+  const at = (h: number, a: number, b: number): P2 => [e[0] + Math.cos(H) * h + (ua[0] * a + ux * b) * w1, e[1] + Math.sin(H) * h + (ua[1] * a + uy * b) * w1], tip = Math.min(w1 * 1.05, q2 * 0.5);
+  const pinch = o.plain && bend < 1.75 && bend > 0.9 ? poly(soften([at(q2, 3, 0.3), at(q2, 1.4, 0.05), at(tip + (q2 - tip) * 0.6, 0.45, 0), at(tip, 0, 0)], 9).concat(soften([at(tip, 0, 0), at(tip + (q2 - tip) * 0.5, 0, 0.42), at(q2, 0, 1), at(q2, 0.3, 1.6)], 9))) : '';
   if (S.open < -0.1) S.upper = rope(P.slice(0, mid - 3), W.slice(0, mid - 3), true);
   const all = rope(P, W, false, bent);
-  S.svg = mass([all, ...more, o.hole], tone, { dx: -4.5, dy: -4, lit: o.lit, cast: [fold] });
+  S.svg = mass([all, ...more, o.hole], tone, { dx: o.sh?.[0] ?? -4.5, dy: o.sh?.[1] ?? -4, lit: o.lit, cast: [fold, pinch, ...(o.cast ?? [])] });
   return S;
 }
 
@@ -128,9 +132,9 @@ export function handOf(v: View, f: Fig, d: number, l: Limb, s: Sleeve, on?: Lath
   const [ux, uy] = s.dir, W = s.wrist, side = d * (v.c < -0.05 ? -1 : 1), hip = l.hand === 'hip';
   let ang = l.ang ?? Math.atan2(uy, ux);
   if (hip && on) { const r = on.at(l.h[1]), g = Math.atan2(l.h[0] / r.a, l.h[2] / r.b) / (Math.PI / 180), x = v.at(on.pt(g * 0.3, l.h[1] + 7))[0] - v.at(l.h)[0]; ang = Math.atan2(7, x); }
-  const wave = l.hand === 'wave', lie = !l.hand || hip || wave || l.hand === 'heart' || l.hand === 'rest', at: P2 = lie ? [W[0] + ux * 6 + Math.cos(ang) * 13, W[1] + uy * 6 + Math.sin(ang) * 13] : v.at(l.h);
+  const wave = l.hand === 'wave', lie = !l.hand || hip || wave || l.hand === 'heart' || l.hand === 'rest' || l.hand === 'loose', at: P2 = lie ? [W[0] + ux * 6 + Math.cos(ang) * 13, W[1] + uy * 6 + Math.sin(ang) * 13] : v.at(l.h);
   if (!lie) return { svg: `<g transform="translate(${r2(at[0])} ${r2(at[1])}) scale(.9) translate(${r2(-at[0])} ${r2(-at[1])})">${COSTUME_KIT.hand(at[0], at[1], ang, f.skin, side, l.hand as 'fist')}</g>`, d: [], at, ang };
-  const h = openHand(at, ang, f.skin, hip || l.hand === 'heart' ? (Math.cos(ang) > 0 ? -1 : 1) : ((Math.sin(ang) * side > 0 ? 1 : -1) as 1 | -1), { thumb: !hip, k: wave ? 1.1 : 1.06, curl: wave ? 0 : hip ? 0.38 : 0.3, spread: wave ? 1 : 0 });
+  const h = openHand(at, ang, f.skin, hip || l.hand === 'heart' ? (Math.cos(ang) > 0 ? -1 : 1) : ((Math.sin(ang) * side > 0 ? 1 : -1) as 1 | -1), l.hand === 'loose' ? { thumb: true, k: 1.12, curl: 0.2, spread: 0.55 } : { thumb: !hip, k: wave ? 1.1 : 1.06, curl: wave ? 0 : hip ? 0.38 : 0.3, spread: wave ? 1 : 0 });
   return { ...h, at, ang };
 }
 /** A hand closed round something thin: the back of the hand, then (in front of the thing) three thick fingers side by side
