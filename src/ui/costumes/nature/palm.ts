@@ -3,7 +3,7 @@
 // He loves to be looked at; the palm on his head has a will of its own. Its joke: he shows off his crown, the fronds flop
 // over his eyes; one puff does nothing, a great blast throws them up and knocks a date loose; he catches it, looks up at
 // the palm (did you do that?), it answers with a proud shake; he tosses the date into his mouth.
-// It arrives the way a palm does: a date stone in a heap of sand, a green spike breaks out of it, he shoots up and the
+// It arrives the way a palm does: a date stone in a heap of sand, the tips of the fronds break through, he shoots up and the
 // crown bursts open.
 import { Lathe, View, fill, leaf, mass, oval, poly, rope, shift, soften, tube, type P2, type P3, type Tone } from '../../costume3d';
 import { headShade } from '../common';
@@ -46,6 +46,8 @@ const FRONDS: { pts: P3[]; w: number }[] = [
 const LOCK = 4;
 /** The tall frond flopped: hanging from its root down over his face. */
 const LOCK_DOWN: P3[] = [[0, -106, 30], [-10, -80, 74], [-14, -40, 86], [-6, 4, 84], [8, 52, 78]];
+/** The box a frond's picture needs: its points and its width all round. */
+const boxOf = (P: P2[], w: number): [number, number, number, number] => { const xs = P.map((p) => p[0]), ys = P.map((p) => p[1]), x0 = Math.min(...xs) - w - 8, y0 = Math.min(...ys) - w - 8; return [x0, y0, Math.max(...xs) + w + 8 - x0, Math.max(...ys) + w + 8 - y0]; };
 /** A frond as seen: a midrib through its points and a blade in a few big saw teeth that point to its tip. */
 function frondArt(P0: P2[], w: number, teeth = 4): string {
   const P = soften(P0, 12), m = P.length - 1, L: P2[] = [], R: P2[] = [];
@@ -93,7 +95,7 @@ function heapArt(): { heap: string; stone: string; grains: string; under: string
   const [x, y] = HEAP, top: P2[] = Array.from({ length: 41 }, (_, i) => { const t = i / 40, X = x - 112 + 224 * t; return [X, y - 44 * Math.sin(Math.PI * t) ** 0.8 * (1 - 0.08 * Math.sin(t * 19))]; }), heap = poly([...top, [x + 112, y + 6], [x - 112, y + 6]]);
   const lit = poly([...top.slice(4, 22).map(([a, b]): P2 => [a, b + 1]), ...top.slice(4, 22).reverse().map(([a, b]): P2 => [a + 6, b + 12])]);
   const grains = Array.from({ length: 14 }, (_, i) => { const a = Math.PI * (0.08 + (0.84 * i) / 13), r = 30 + (i % 3) * 8; return fill(poly(oval(x + Math.cos(a) * r * -1.4, y - 26 - Math.sin(a) * r * 0.5, 4.4 - (i % 3), 3.6 - (i % 3) * 0.6, 12)), i % 2 ? SAND.c : '#D9A85E'); }).join('');
-  return { heap: mass([heap], SAND, { dx: 0, dy: 0, cast: [poly([...top.slice(22), [x + 112, y + 6], [x + 20, y + 6]])], over: fill(lit, SAND.hi!, ' fill-opacity=".7"') }), stone: mass([poly(oval(STONE[0], STONE[1], 9, 13, 36, 8))], { c: '#9A5A32', sh: '#43190E', op: 0.5, hi: '#C98A57' }, { dx: -3, dy: -3 }) + fill(leaf([[STONE[0] + 1, STONE[1] - 9], [STONE[0] + 2, STONE[1]], [STONE[0] + 1, STONE[1] + 9]], 1.6), '#43190E', ' fill-opacity=".6"'), grains, under: fill(`M-400,${GROUND + 14}H400V700H-400Z`, PAPER) };
+  return { heap: mass([heap], SAND, { dx: 0, dy: 0, cast: [poly([...top.slice(22), [x + 112, y + 6], [x + 20, y + 6]])], over: fill(lit, SAND.hi!, ' fill-opacity=".7"') }), stone: mass([poly(oval(STONE[0], STONE[1], 9, 13, 36, 8))], { c: '#9A5A32', sh: '#43190E', op: 0.5, hi: '#C98A57' }, { dx: -3, dy: -3 }) + fill(leaf([[STONE[0] + 1, STONE[1] - 9], [STONE[0] + 2, STONE[1]], [STONE[0] + 1, STONE[1] + 9]], 1.6), '#43190E', ' fill-opacity=".6"'), grains, under: fill(`M-400,${GROUND + 3}H400V900H-400Z`, PAPER) };
 }
 
 // ---------- the scene
@@ -114,23 +116,21 @@ const UP: Pose = { px: 4, py: 2, roll: 4, bend: -7, bend2: 0, hp: 16, hy: 6, hr:
 /** Down a little to throw: the date goes up. */
 const TOSS: Pose = { px: -4, py: 8, bend: 7, bend2: 0, press: 0.02, hp: 4, hy: 0, hr: -2, a0: 118, b0: 214, w0: 10 };
 const GULP: Pose = { px: 2, py: -4, roll: 2, bend: -13, bend2: 0, tall: 1.03, press: 0, hp: 20, hy: 4, hr: 4, a0: 138, b0: 236, w0: 0 };
-const BLISS: Pose = { px: 4, py: 4, roll: 4, bend: 0, bend2: 0, tall: 0.99, hp: 2, hy: 2, hr: 6, s0: 3, s1: 3, a0: 148, b0: 206 };
+const BLISS: Pose = { pin1: 0, a1: 43, b1: 186, w1: -8, px: 4, py: 4, roll: 4, bend: 0, bend2: 0, tall: 0.99, hp: 2, hy: 2, hr: 6, s0: 3, s1: 3, a0: 148, b0: 206 };
 
 const beats: Move[] = [
-  // (the opening: under the sand, the crown closed up into a spike; a wiggle, the spike breaks out, he shoots up, lands, it opens)
-  { at: -0.05, in: 0.02, feel: 'soft', to: { up: -500, spike: 1, press: 0, fan: 0 } },
-  { at: O.spike, in: 0.3, feel: 'soft', to: { up: -400 } },
+  // (the opening: under the sand; a wiggle, the frond tips break through, he shoots up, lands, the crown settles)
+  { at: -0.05, in: 0.02, feel: 'soft', to: { up: -640, press: 0, fan: 0 } },
+  { at: O.spike, in: 0.3, feel: 'soft', to: { up: -410 } },
   { at: O.burst, in: 0.3, feel: 'pop', to: { up: 26, tall: 1.08, py: -6 } },
   { at: O.land, in: 0.12, feel: 'soft', to: { up: 0, tall: 0.94, press: 0.04, py: 6 } },
-  { at: O.open, in: 0.36, feel: 'pop', to: { spike: 0, tall: 1, press: 0, py: 0 } },
+  { at: O.open, in: 0.36, feel: 'pop', to: { tall: 1, press: 0, py: 0 } },
   // (the round)
   { at: OPEN + T.show, in: 0.28, feel: 'pop', to: SHOW },
   { at: OPEN + T.flop, in: 0.26, feel: 'soft', to: FLOP, lag: leads(0.06, 0, 0.04) },
   { at: OPEN + T.blow1, in: 0.12, feel: 'soft', to: BLOW },
   { at: OPEN + T.fall1, in: 0.22, feel: 'soft', to: { hp: -6, hh: 4, py: 9, bend: 13, bend2: 0 } },
-  // (the other hand flicks the frond's tip off his chin; it falls back, so both hands go to the hips for the big breath)
-  { at: OPEN + T.fall1 + 0.12, in: 0.18, feel: 'pop', to: { pin1: 0, a1: 40, b1: 205, w1: -20 } },
-  { at: OPEN + T.inhale, in: 0.36, feel: 'soft', to: { ...INHALE, pin1: 1, a1: 17, b1: 150, w1: 0 } },
+  { at: OPEN + T.inhale, in: 0.36, feel: 'soft', to: INHALE },
   { at: OPEN + T.blast, in: 0.14, feel: 'snap', to: BLAST },
   { at: OPEN + T.catch, in: 0.22, feel: 'pop', to: CATCH, lag: leads(0, 0.04, 0) },
   { at: OPEN + T.look, in: 0.3, feel: 'soft', to: LOOK },
@@ -168,13 +168,13 @@ export const palm: Costume = {
       ...k.hand(0), k.arm(0, [16, 13, 11.5], BARK), woolCuff(k, 0, FROND, { open: openTo(k, 0), points: 4, tip: 11 }),
       { name: 'legFar', svg: mass([D[far]], BARK, { dx: -10, dy: -6, cast: [shift(torso, 3, 9), pinch(v, legs[far])] }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far), wrap(far),
       { name: 'body', svg: mass([torso, D[near]], BARK, { dx: -99, dy: 0, lit: [day], cast: [shift(collarD, 3, 8), pinch(v, legs[near]), under], over: bark + sash, dusk: WARM }), deep: (x, y) => mix(trunkDeep(x, y), nearLeg(x, y), soft((y - 134) / 26)), on: (p) => (p[1] < 134 ? F.trunk(p[1]) : F.leg(near, p[0], p[1])), morph: [k.breath()], cell: 6.5 }, foot(near), wrap(near),
-      ...k.hand(1), k.arm(1, [16, 13, 11.5], BARK), woolCuff(k, 1, FROND, { open: openTo(k, 1), points: 4, tip: 11 }),
       { name: 'collar', svg: mass([collarD], FIBER, { dx: -99, dy: 0, lit: [shift(COLLAR.outline(v), -24, 6)], cast: [headShade(f, v, F.pose, 4, 13)] }), deep: deepLathe(COLLAR, v), on: 'neck', cell: 10 },
       HEAD,
+      ...k.hand(1), k.arm(1, [16, 13, 11.5], BARK), woolCuff(k, 1, FROND, { open: openTo(k, 1), points: 4, tip: 11 }),
       // (the date that falls: it goes where the scene puts it)
       { name: 'date', svg: dateArt(F.own.date.at[0], F.own.date.at[1], 0, BK), on: 'date', cell: 40, placed: true, when: { by: 'drop', is: 1 } },
       // (the opening's sand: the paper under the floor, the grains, the heap, the stone)
-      { name: 'under', svg: H.under, box: [-400, GROUND + 14, 800, 520], on: 'world', cell: 200, placed: true, when: { by: 'born', is: 0 } },
+      { name: 'under', svg: H.under, box: [-400, GROUND + 3, 800, 700], on: 'world', cell: 200, placed: true, when: { by: 'born', is: 0 } },
       { name: 'grains', svg: H.grains, on: 'world', cell: 30, placed: true, when: { by: 'born', is: 0 }, morph: [{ by: 'spray', d: (p) => [(p[0] - HEAP[0]) * 1.8, -60 - Math.abs(p[0] - HEAP[0]) * 0.4, 0] }] },
       { name: 'heap', svg: H.heap, on: 'heap', cell: 20, placed: true, when: { by: 'born', is: 0 } },
       { name: 'stone', svg: H.stone, on: 'stone', cell: 40, placed: true, when: { by: 'born', is: 0 } },
@@ -183,9 +183,9 @@ export const palm: Costume = {
   head(f, v, k, s) {
     const z = (p: P3) => v.z(p), [well, face, hood] = HOOD.pieces(f, v, { on: barkOf(v) });
     const crown = mass([CROWN.outline(v, undefined, fur(10, -90, 16, v.deg, 4, 3))], FROND, { dx: -8, dy: -5 });
-    const fr = FRONDS.map((q, i) => ({ i, z: z(q.pts[2]), art: k.hang(`frond${i}`, frondArt(q.pts.map((p) => v.at(p)), q.w), { deep: () => z(q.pts[2]) + 30, cell: 9, ...(i === LOCK ? { when: { by: 'lockhead', is: s * 2 } } : {}) }) }));
+    const fr = FRONDS.map((q, i) => ({ i, z: z(q.pts[2]), art: k.hang(`frond${i}`, frondArt(q.pts.map((p) => v.at(p)), q.w), { box: boxOf(q.pts.map((p) => v.at(p)), q.w), deep: () => z(q.pts[2]) + 30, cell: 9, ...(i === LOCK ? { when: { by: 'lockhead', is: s * 2 } } : {}) }) }));
     const hang = v.at([70, -84, 12]), at: P2 = [hang[0] + 4, hang[1]], bunch = (all: boolean) => ({ name: `bunch${all ? '' : 'less'}`, svg: bunchArt(at, all), on: 'head', deep: () => z([70, -84, 12]) + 40, cell: 40, when: { by: 'drophead', is: s * 2 + (all ? 0 : 1) } });
-    const lockd = k.hang('lockd', frondArt(LOCK_DOWN.map((p) => v.at(p)), 32), { deep: () => 120, cell: 9, when: { by: 'lockhead', is: s * 2 + 1 } });
+    const lockd = k.hang('lockd', frondArt(LOCK_DOWN.map((p) => v.at(p)), 32), { box: boxOf(LOCK_DOWN.map((p) => v.at(p)), 32), deep: () => 120, cell: 9, when: { by: 'lockhead', is: s * 2 + 1 } });
     return [...fr.filter((q) => q.z < -10).map((q) => q.art), well, face, hood, { name: 'crown', svg: crown, on: 'head', deep: () => z([0, -100, 0]), cell: 20 }, ...fr.filter((q) => q.z >= -10).sort((a, b) => a.z - b.z).map((q) => q.art), bunch(true), bunch(false), lockd];
   },
   play: {
@@ -207,19 +207,20 @@ export const palm: Costume = {
       [OPEN + T.blow1, 'puff'], [OPEN + T.fall1 + 0.08, 'fed'], [OPEN + T.inhale, 'fill'], [OPEN + T.blast, 'blast'], [OPEN + T.drop + 0.06, 'oh'], [OPEN + T.drop + 0.2, 'track'], [OPEN + T.catch + 0.1, 'got'],
       [OPEN + T.up - 0.04, 'part'], [OPEN + T.up, 'ask'], [OPEN + T.shake + 0.3, 'sure'], [OPEN + T.toss - 0.1, 'aim'], [OPEN + T.chew, 'chew'], [OPEN + T.chew + 0.5, 'mmm'], [OPEN + T.chew + 0.8, 'chew'], [OPEN + T.chew + 1.0, 'mmm'],
       [OPEN + T.back + 0.05, 'part'], [OPEN + T.back + 0.12, 'grin']],
-    hands: [[[0, 'loose'], [O.burst, 'open'], [OPEN + T.show, 'open'], [OPEN + T.flop + 0.05, 'loose'], [OPEN + T.catch - 0.12, 'open'], [OPEN + T.toss + 0.2, 'open'], [OPEN + T.gulp + 0.1, 'loose'], [OPEN + T.back, 'open']], [[0, 'hip'], [OPEN + T.fall1 + 0.1, 'open'], [OPEN + T.inhale + 0.1, 'hip'], [OPEN + T.blast - 0.04, 'open'], [OPEN + T.look + 0.1, 'hip']]],
+    hands: [[[0, 'loose'], [O.burst, 'open'], [OPEN + T.show, 'open'], [OPEN + T.flop + 0.05, 'loose'], [OPEN + T.catch - 0.12, 'open'], [OPEN + T.toss + 0.2, 'open'], [OPEN + T.gulp + 0.1, 'loose'], [OPEN + T.back, 'open']], [[0, 'hip'], [OPEN + T.blast - 0.04, 'open'], [OPEN + T.look + 0.1, 'hip'], [OPEN + T.chew, 'flat'], [OPEN + T.back, 'hip']]],
     will({ t, C, K }) {
-      // (each frond bends down from its root when it wilts, up when it is fanned; the opening holds them shut in one spike)
+      // (each frond bends down from its root when it wilts, up when it is fanned; )
       FRONDS.forEach((q, i) => {
         const P = q.pts, d = Math.sign(P[4][0] - P[0][0] || 1), c = K[`frond${i}`], share = [0, 0.34, 0.42, 0.5, 0.42];
-        const up = (P[4][0] - P[0][0]) / 200, spike = -d * Math.abs(up) * 1.35;
-        for (let j = 1; j < 5; j++) c.bend[j] = [(d * (C.droop ?? 0) * share[j] * (i === LOCK ? 1.4 : 1) - d * (C.fan ?? 0) * 0.16 * share[j]) + (C.spike ?? 0) * spike * share[j] + 0.04 * Math.sin(((t - OPEN) / LOOP) * 6 * Math.PI + i + j * 0.6), 0];
+        const th = Math.atan2(P[2][0] - P[0][0], -(P[2][1] - P[0][1])), sp = C.spike ?? 0;
+        for (let j = 1; j < 5; j++) c.bend[j] = [(d * (C.droop ?? 0) * share[j] * (i === LOCK ? 1.4 : 1) - d * (C.fan ?? 0) * 0.16 * share[j]) + sp * (j === 1 ? -th * 0.9 : -d * 0.42) + 0.04 * Math.sin(((t - OPEN) / LOOP) * 6 * Math.PI + i + j * 0.6), 0];
       });
     },
+    play({ C, beats }) { const pat = beats(OPEN + T.chew + 0.2, 3, 0.3); C.b1 += pat * 9; C.a1 += pat * 3; },
     own(q: Now) {
       const { t, p, P, F, C, K } = q, o = t - OPEN, born = t >= O.land + 0.3 ? 1 : 0;
       p.born = born; p.spray = t < O.burst ? 0 : Math.min(1.4, (t - O.burst) * 3.2);
-      // (the heap shivers, then sinks away as he comes out; the stone rides up on the spike, then is thrown off)
+      // (the heap shivers, then sinks away as he comes out; the stone rides up on the frond tips, then is thrown off)
       const shiver = t > O.wiggle && t < O.burst ? Math.sin((t - O.wiggle) * 46) * 0.04 * Math.min(1, (t - O.wiggle) * 4) : 0, sink = soft((t - O.burst) / 0.3);
       P.heap = mat([1 + shiver, 0, 0, 0, Math.max(0.02, 1 - shiver - sink), 0, 0, 0, 1], [HEAP[0], HEAP[1], 0]);
       const lift = t < O.spike ? 0 : t < O.burst ? soft((t - O.spike) / 0.35) * 26 : 0, fly = Math.max(0, t - O.burst);
