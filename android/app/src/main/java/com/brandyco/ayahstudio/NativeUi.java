@@ -205,6 +205,14 @@ public final class NativeUi {
      *  applied to text nodes when they are parsed, so layout and drawing need nothing more. */
     static volatile float TS = 1f;
 
+    /** An Arabic-script text in a right-to-left screen keeps a right-to-left base even when it starts with a Latin word
+     *  ("Monaya …"): first-strong would lay that line out left to right, putting the Latin word and the full stop at the
+     *  wrong ends. Texts with no Arabic letter (a price, an English name) still follow their first strong letter. */
+    static boolean hasArabic(String s) {
+        for (int i = 0; i < s.length(); i++) { char c = s.charAt(i); if (c >= '\u0600' && c <= '\u06FF' || c >= '\u0750' && c <= '\u077F' || c >= '\uFB50' && c <= '\uFDFF' || c >= '\uFE70' && c <= '\uFEFC') return true; }
+        return false;
+    }
+
     static StaticLayout textLayout(N n, float maxW, float d, boolean rtl) {
         final TextPaint tp = TP.get();
         tp.setTypeface(face(n));
@@ -221,7 +229,7 @@ public final class NativeUi {
         }
         StaticLayout.Builder b = StaticLayout.Builder.obtain(cs, 0, cs.length(), new TextPaint(tp), w)
                 .setAlignment(Layout.Alignment.ALIGN_NORMAL).setIncludePad(false)
-                .setTextDirection(rtl ? TextDirectionHeuristics.FIRSTSTRONG_RTL : TextDirectionHeuristics.FIRSTSTRONG_LTR);
+                .setTextDirection(rtl && hasArabic(s) ? TextDirectionHeuristics.RTL : rtl ? TextDirectionHeuristics.FIRSTSTRONG_RTL : TextDirectionHeuristics.FIRSTSTRONG_LTR);
         Paint.FontMetrics fm = tp.getFontMetrics();
         float natural = fm.descent - fm.ascent;
         float lh = (n.lh > 0 ? n.lh : Math.round(n.z * 1.3f)) * d;

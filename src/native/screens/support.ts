@@ -107,7 +107,7 @@ export function mount(root: HTMLElement): () => void {
       ...VISITORS.map(([, x, w0, up], i) => { const fw = Math.round(w0 * k), fh = Math.round(fw * 1.31); return colN(at(x, fw, fh, up), img(visitors[i], fw, fh)); }),
       // At rest a still of today's look with one hand resting on the door's edge (the "welcome" pose: arms open); the live
       // character takes its place for the thank-you.
-      thanks ? colN(at(214, A, AH), tp.actor('sp-me', code, A, AH)) : colN(at(DOOR_X, A, AH), img(meDoor, A, AH)),
+      thanks ? colN(at(DOOR_X, A, AH), tp.actor('sp-me', code, A, AH)) : colN(at(DOOR_X, A, AH), img(meDoor, A, AH)),
       thanks ? colN({ abs: [Math.round(70 * k), null, null, Math.round(122 * k)], w: Math.round(96 * k), h: Math.round(96 * k) },
         img(badgeBig, Math.round(96 * k), Math.round(96 * k), { anim: 'pop', k: `sp-pop:${thanked}` })) : null);
     const hero = colN({ k: 'hero', gap: 8, p: [0, 0, 4, 0] },
@@ -127,7 +127,7 @@ export function mount(root: HTMLElement): () => void {
       return colN({ k: `amt:${o.product}`, grow: 1, minH: 100, r: 18, bg: dim ? `#73${TEAL.slice(3)}` : TEAL, edge: [4, TEAL_E], al: 'c', jc: 'c', gap: 4,
         p: [10, 6, 11, 6], tap: busy ? undefined : tp.on(give(o)), label: `${name} ${o.price}` },
         img(doors[i], 30, 30),
-        tx(name, 13, WHITE, { wt: 800, ta: 'c', ln: 2, lh: 16, op: 0.95 }),
+        colN({ h: 32, jc: 'c', al: 'c' }, tx(name, 13, WHITE, { wt: 800, ta: 'c', ln: 2, lh: 16, op: 0.95 })),
         tx(on ? '…' : o.price, 18, WHITE, { wt: 900, ta: 'c', ln: 1 }));
     };
     let buyPart: N;

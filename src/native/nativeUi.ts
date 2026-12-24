@@ -422,14 +422,17 @@ export function mockDraw(cx: CanvasRenderingContext2D, n: N, b: Box, x: number, 
       const ta = n.ta ?? 's';
       const start = rtl ? b.w - lw : 0, end = rtl ? 0 : b.w - lw;
       const lx = ta === 'c' ? (b.w - lw) / 2 : ta === 'e' ? end : start;
-      cx.textAlign = 'left';
-      cx.direction = 'ltr';
+      // Arabic text keeps a right-to-left base even when a line starts with a Latin word ("Monaya …"), as the phones lay it out.
+      const rtlRun = ar || (rtl && !/[A-Za-z]/.test(l));
+      cx.direction = rtlRun ? 'rtl' : 'ltr';
+      cx.textAlign = rtlRun ? 'right' : 'left';
+      const ox = rtlRun ? lw : 0;
       cx.textBaseline = 'middle';
       if (n.sh) { // a text halo, as the phones draw it: twice with a soft shadow, then the text
         cx.save(); cx.shadowColor = cssCol(n.sh[2]); cx.shadowBlur = n.sh[1]; cx.shadowOffsetY = n.sh[0];
-        cx.fillText(l, x + lx, y + i * lh + lh / 2); cx.fillText(l, x + lx, y + i * lh + lh / 2); cx.restore();
+        cx.fillText(l, x + lx + ox, y + i * lh + lh / 2); cx.fillText(l, x + lx + ox, y + i * lh + lh / 2); cx.restore();
       }
-      cx.fillText(l, x + lx, y + i * lh + lh / 2);
+      cx.fillText(l, x + lx + ox, y + i * lh + lh / 2);
     });
   } else if (n.t === 'i') {
     const im = imgs.get(n.img!);
