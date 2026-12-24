@@ -10,6 +10,7 @@
 import { Egg, Lathe, View, both, curve, fill, inside, leaf, line, mass, oval, poly, rope, shift, soften, stack, tube, type Edge, type P2, type P3, type Tone } from '../costume3d';
 import { GOLD as OLD_GOLD, HEAD_D, behindBody, headOf, headShade, posed, sleeve, type Fig, type HeadPose, type Limb, type StandPose, type Xp } from './common';
 import { gripHand, hipHand } from './hands';
+import { COSTUME_KIT } from '../figure';
 
 const SAND: Tone = { c: '#F4C077', sh: '#B24A1E', op: 0.38, hi: '#FFDC9E' }, CREAM: Tone = { c: '#FCE6BE', sh: '#C46A36', op: 0.38, hi: '#FFF8E6' };
 const WOOL: Tone = { c: '#8E4B2A', sh: '#401712', op: 0.5, hi: '#B4693A' }, HOOF: Tone = { c: '#6E3A2A', sh: '#2A0F12', op: 0.5, hi: '#8F5038' };
@@ -143,6 +144,23 @@ function saddle(h: Egg, v: View): string {
   return mass([h.outline(v)], SAND, { dx: -14, dy: -8, cast: [h.outline(v)] }) + tassels + inside(cut, mass([out], RED, { dx: -14, dy: -8, over: woven, dusk: WARM }));
 }
 
+/** His own face under the suit's light: the same skin, beard and nose, each with its lit edge and its one hard shade, and the
+ *  hood's shade over the brow (`gloom`). All of it is laid under his eyes: they stay as they are, clear and bright. */
+function litHead(h: string, f: Fig, gloom: string): string {
+  const e = h.indexOf('class="fg-eyes"'), end = h.lastIndexOf('<clipPath', e), [skin, shade] = COSTUME_KIT.skin[f.skin];
+  if (e < 0 || end < 0) return h;
+  // (the turned head: its near side, its far side, and the beard over both)
+  const all = [...h.slice(0, end).matchAll(/<path d="([^"]+)" fill="(#\w{6})"\/>/g)], sides = all.filter((q) => q[2] === skin), face = sides[sides.length - 1], top = all[all.length - 1];
+  if (!face) return h;
+  const beard = top.index > face.index ? top : null, hood = (c: string) => `<path fill-rule="evenodd" d="${gloom}" fill="${c}" fill-opacity=".42"/>`, whole = sides.map((q) => q[1]).join('');
+  const side = curve([[60, -70], [28, -34], [20.5, -14], [21.5, 1], [19, 11], [12, 18], [2, 22], [0, 40], [70, 40]], true), nose = poly(oval(-19.6, 24, 6.4, 7.6, 40));
+  const lit = inside(whole, fill(whole, '#FFC9AC') + fill(shift(whole, 3.4, 2.4), skin) + fill(side, shade) + fill(nose, shade) + hood('#8E2C2C'));
+  const hair = beard ? inside(beard[1], fill(beard[1], '#5C4334') + fill(shift(beard[1], 1.2, 2.2), beard[2]) + fill(curve([[60, -14], [28, 6], [22, 22], [13, 35], [1, 43.5], [-14, 47.5], [-34, 50], [0, 80], [70, 60]], true), '#231510') + hood('#3A0F12')) : '';
+  // (the ear on that cheek is in the shade with it)
+  const a = beard ? beard.index : end, after = h.slice(end).replace(/<circle [^>]*r="(12|5\.5)" fill="#\w{6}"\/>/g, (c, r) => c.replace(/fill="[^"]*"/, `fill="${r === '12' ? shade : '#D07A58'}"`));
+  return h.slice(0, a) + lit + hair + (beard ? h.slice(a + beard[0].length, end) : '') + after;
+}
+
 /** The camel's head worn as a hood. The opening is its mouth: the great upper lip hangs over his brow, the lower one is under
  *  his chin; round it a thick rolled rim, inside it the dark. */
 function hoodOf(f: Fig, v: View, o: SuitPose): { back: string; front: string } {
@@ -172,10 +190,9 @@ function hoodOf(f: Fig, v: View, o: SuitPose): { back: string; front: string } {
   const rings = [-1, 1].map((d) => { const p = HOOD.pt(d * 67, -58, 1.5), fc = HOOD.face(d * 67, -58, v); return fc < 0.12 ? '' : mass([poly(oval(v.x(p), p[1], 9.5 * Math.min(1, 0.35 + fc), 9.5, 36))], GOLD, { dx: -3, dy: -3 }); }).join('');
   // his face, set back in the dark; the hood's edge and the great lip throw their shade on it
   const back = v.s * 14, shade = [fill(HD, 'none'), ''].join('');
-  const face = `<g transform="translate(${n(back)} 3)">${headOf(f, v.deg, o.xp, o.head)}</g>`, at = shift(HEAD_D, back, 3);
-  const gloom = inside(at, `<path fill-rule="evenodd" d="M-260,-260H260V260H-260Z${shift(hole, 14, 23)}" fill="#8E2C2C" fill-opacity=".42"/>`);
+  const at = shift(HEAD_D, back, 3), face = `<g transform="translate(${n(back)} 3)">${litHead(headOf(f, v.deg, o.xp, o.head), f, `M-260,-260H260V260H-260Z${shift(hole, 14 - back, 20)}`)}</g>`;
   let s = (v.c > 0 ? crest : '') + shade + ears.filter((e) => e[0] < -6).map((e) => e[1]).join('');
-  s += inside(hole, fill(HD, LINING) + inside(shift(at, -Math.sign(v.s) * 2.5, 0), face + gloom));
+  s += inside(hole, fill(HD, LINING) + inside(shift(at, -Math.sign(v.s) * 2.5, 0), face));
   s += mass([HD], SAND, { dx: -26, dy: -10, cut: hole, cast: [shift(lipD.join(''), 9, 13), shift(bridge.outline(v), 9, 11)], over: strapP, dusk: WARM })
     + mass([roll], { ...SAND, c: '#FFD596', hi: '#FFEBC4' }, { dx: -5, dy: -5, cut: hole, cast: [shift(lipD[0], 6, 13), shift(lipD[1], 6, 13)] }) + rings;
   s += ears.filter((e) => e[0] >= -6).map((e) => e[1]).join('');
