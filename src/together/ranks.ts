@@ -577,6 +577,24 @@ export async function cancelChallenge(id: string) {
 export const challengePreview = (code: string) =>
   rpc<{ from: Row; taken: boolean; expired: boolean; mine: boolean; joined: boolean } | null>('rank_challenge_preview', { ch_code: code.toLowerCase() });
 export const challengeLink = (code: string) => shareableLink(`#/rc/${code}`);
+/** Nudges (2026-12-24): received in the last two days (who, when) and the friends nudged since yesterday. */
+export interface Nudges { got: (Omit<Row, 'score'> & { at: string })[]; sent: { pid: string; d: string }[] }
+export const myNudges = (fresh = false) => cached('nudges', () => rpc<Nudges>('rank_my_nudges'), fresh);
+/** Whether I nudged this friend today (the kept answer, plus nudges sent on this device). */
+export function nudgedToday(pid: string): boolean {
+  const v = (cache.get('nudges')?.v ?? keptAll().nudges) as Nudges | undefined;
+  return !!v?.sent?.some((x) => x.pid === pid && x.d === rankDay());
+}
+/** Nudge a friend who has not earned XP today (once a day). Shown as sent at once; refused offline. */
+export async function sendNudge(pid: string): Promise<boolean> {
+  const d = rankDay();
+  const ok = await rpc<boolean>('rank_friend_nudge', { who: pid, d });
+  const v = ((cache.get('nudges')?.v ?? keptAll().nudges) as Nudges | undefined) ?? { got: [], sent: [] };
+  if (!v.sent.some((x) => x.pid === pid && x.d === d)) v.sent = [...v.sent, { pid, d }];
+  keep('nudges', v);
+  const c = cache.get('nudges'); if (c) c.v = v;
+  return ok;
+}
 /** A gesture between the two players of a running challenge (0 wave, 1 MashaAllah, 2 keep going, 3 du'a, 4 race). */
 export interface Cheer { ch: string; kind: number; at: string; mine: boolean }
 export const myCheers = (fresh = false) => cached('cheers', () => rpc<Cheer[]>('rank_challenge_cheers'), fresh);
@@ -1098,5 +1116,6 @@ async function cheersSoon() {
   cheersAt = Date.now();
   // Gestures from friends in a challenge: kept with the Ranks answers, so the bell can list the new ones (src/ui/inbox.ts).
   void myCheers(true).then(() => myChallenges(true)).catch(() => {});
+  void import('../ui/nudgeFriend').then((m) => m.nudgesArrived()).catch(() => {});
   await (await import('../ui/friends')).cheersArrived();
 }
