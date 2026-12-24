@@ -79,7 +79,7 @@ function font(url: string): Promise<string> {
   }
   return p;
 }
-async function fontFaces(text: string, suras: Set<number>) {
+export async function fontFaces(text: string, suras: Set<number>) {
   const base = import.meta.env.BASE_URL;
   // Only the faces the text needs (each one is parsed again with every picture).
   const list: [string, string, string][] = [];

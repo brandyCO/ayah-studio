@@ -507,7 +507,7 @@ export function mount(root: HTMLElement): () => void {
   // The room and the wardrobe drawn while the phone is idle, so their doors open at once (Marwan 2026-12-07).
   void import('../../quiet').then((q) => q.whenQuiet(() => {
     void import('./room').then((m) => m.warmRoom(look()));
-    void import('./mePages').then((m) => m.warmWardrobe(look()));
+    void import('./mePages').then((m) => { m.warmWardrobe(look()); void m.warmBadges(look()); });
     void import('./notifications').then((m) => m.warmNotifs());
   }, 1500, 8000));
   // Ranks learned who this player is (its league came in): ask again, so the page fills with the real profile.

@@ -226,6 +226,8 @@ async function build(tp: Taps, L: Look): Promise<Built> {
     void import('../../quiet').then((q) => q.whenQuiet(() => {
       if (gen !== warmTabs) return;
       for (const v of ['day', 'week', 'ch'] as const) if (!parts.has(`goals:${v}`)) void part(new Taps(), L, `goals:${v}`, (t) => goalsCard(t, L, v));
+      // Achievements (its door is the claims here and on Me) drawn ahead, so it opens on drawings
+      void import('./mePages').then((m) => m.warmBadges(L));
     }, 300, 2500));
   }
   return { top, body: colN({ gap: 14, p: [6, 16, 140, 16] }, ...kids) };

@@ -244,14 +244,15 @@ async function badgeBits(tp: Taps, L: Look) {
     haptic(6);
     toast(b.earned ? `${badgeName(b.def)}${SEP()}${t('bd.earned', { date: new Intl.DateTimeFormat(locale(), { dateStyle: 'medium' }).format(parse(b.earned)) })}` : `${badgeName(b.def)}${SEP()}${badgeGoal(b.def)}`);
   });
-  const claimRows = await Promise.all(waiting.map(async (b) => row({ k: `cl:${b.def.id}`, gap: 12, p: [12, 14, 12, 14], r: 20, tap: tapB(b), label: badgeName(b.def),
+  // One row each only when one waits (two or more share the strip below): their pictures are drawn only then.
+  const claimRows = waiting.length >= 2 ? [] : await Promise.all(waiting.map(async (b) => row({ k: `cl:${b.def.id}`, gap: 12, p: [12, 14, 12, 14], r: 20, tap: tapB(b), label: badgeName(b.def),
     g: { a: 160, s: [[0, alpha(L.accent, 0.22)], [1, alpha(L.accent, 0.08)]] }, bd: [1.5, L.accent], edge: [3, alpha(L.accent, 0.5)] },
     await badgePic(b, 56),
     colN({ grow: 1 }, tx(t('cel.badge'), 12, L.muted, { wt: 800 }), tx(badgeName(b.def), 15, L.text, { wt: 900 }), tx(`✦ ${BADGE_LIGHT[b.def.tier]}`, 13, '#ffd99a00', { wt: 900 })),
     chip(L, t('cel.claim'), tapB(b), true))));
   // Two or more waiting: one compact row (their medals stacked, how many, the Light inside) with Claim all, which plays
   // each badge's moment in turn, so four claims never push the screen's own content out of sight.
-  const P = 48, step = 30;
+  const P = STRIP, step = 30;
   const stack = waiting.slice(0, 3);
   // Overlapping in one strip, their numbers ran together ("604 100 30"): the strip shows the badges alone.
   const pics = await Promise.all(stack.map((b, i) => badgePic(b, P, true, { abs: [2, null, null, i * step], rtl: false })));
@@ -273,6 +274,36 @@ const dateOf = (k?: string) => (k ? (dir() === 'rtl' ? '\u200f' : '') + new Intl
 const argb = (hex: string) => `#ff${hex.slice(1)}`;
 // "2 of 5" begins with a right-to-left mark in RTL, so it reads 2 من 5 however the line's direction is guessed.
 const ofN = (n: number, m: number) => (dir() === 'rtl' ? '\u200f' : '') + bt('aw.of', { n, m });
+
+/** The "New badges" strip's badge size. */
+const STRIP = 48;
+/** An Achievements tile's size: three to a row, the award at most 112 px wide. */
+const tileSize = () => { const W = Math.min(innerWidth, 720) - 32, cw = Math.floor((W - 16) / 3); return { cw, A: Math.min(cw - 4, 112) }; };
+/** A family's tile drawing on Achievements (its highest tier won, else its first as a locked shape), the same key for the
+ *  page and for drawing it ahead. */
+async function tileArt(list: BadgeState[], L: Look, first = false): Promise<string> {
+  const [{ AWARDS, AWARD_VERSION, awardH }, art] = await Promise.all([import('../../ui/awardSet'), import('../../ui/recordArt')]);
+  const { A } = tileSize(), got = list.filter((b) => b.earned), top = got[got.length - 1];
+  const def = (top ?? list[0]).def, num = top ? new Intl.NumberFormat(locale()).format(def.need) : null;
+  const draw = AWARDS[def.fam], AH = awardH(def.fam, A);
+  return draw ? drawn(`aw3:${AWARD_VERSION}:${def.id}:${num ?? '-'}:${L.dark ? 1 : 0}:${A}`, () => draw({ step: def.step, earned: !!top, num, w: A, h: AH, dark: L.dark }), A, AH, first, true, true)
+    : drawn(`aw2:${def.id}:${num ?? '-'}:${L.dark ? 1 : 0}:${A}`, () => art.awardArt(def.tier, def.step, def.icon, num, A, L.dark), A, A, first);
+}
+let badgesWarmAt = 0;
+/** Achievements drawn ahead while the phone is quiet (Me, Goals): the families with a tier won first, in the grid's order,
+ *  then the rest, so the page opens on drawings, never plain shapes (coordinator 24 Dec, "slow first fill"). The phone
+ *  keeps them, so later only a new tier, the other theme or new art is drawn again. */
+export async function warmBadges(L: Look) {
+  if (Date.now() - badgesWarmAt < 120_000) return;
+  badgesWarmAt = Date.now();
+  const fams = new Map<string, BadgeState[]>();
+  for (const b of badgeStates()) fams.set(b.def.fam, [...(fams.get(b.def.fam) ?? []), b]);
+  const lists = [...fams.values()], won = lists.filter((l) => l.some((b) => b.earned));
+  // the "New badges" strip at the top first (on screen the moment it opens), then the grid
+  const waiting = badgeStates().filter((b) => b.earned && !badgeDone(b.def.id)).sort((a, b) => b.def.step - a.def.step);
+  if (waiting.length >= 2) for (const b of waiting.slice(0, 3)) void badgePic(b, STRIP, true).catch(() => '');
+  for (const l of [...won, ...lists.filter((x) => !won.includes(x))]) void tileArt(l, L).catch(() => '');
+}
 
 /** #/me/badges laid out like Duolingo's Achievements (Marwan 24 Dec, "everything in screenshot"), with our own art:
  *  waiting claims, then Personal records (cards sideways: the emblem with the number, what it is, the day it was set),
@@ -302,17 +333,22 @@ async function badgesPage(tp: Taps, L: Look): Promise<Built> {
   // —— awards: one per family, three to a row ——
   const fams = new Map<string, BadgeState[]>();
   for (const b of states) fams.set(b.def.fam, [...(fams.get(b.def.fam) ?? []), b]);
-  const W = Math.min(innerWidth, 720) - 32, cw = Math.floor((W - 16) / 3), A = Math.min(cw - 4, 112);
-  const { AWARDS, AWARD_VERSION, awardH } = await import('../../ui/awardSet');
-  const tiles = await Promise.all([...fams.values()].map(async (list) => {
+  const { cw, A } = tileSize();
+  const { AWARDS, awardH } = await import('../../ui/awardSet');
+  // The two rows on screen first: their drawings go to the front of the queue in the grid's order (the last one asked goes
+  // first, so they are asked from the end), with no plain shape before them (with its own drawing a whole award takes about
+  // as long); the rows below show their shape first.
+  const VIS = 6, lists = [...fams.values()];
+  for (const l of lists.slice(0, VIS).reverse()) void tileArt(l, L, true).catch(() => '');
+  const tiles = await Promise.all(lists.map(async (list, i) => {
     const got = list.filter((b) => b.earned), top = got[got.length - 1];
-    const def = (top ?? list[0]).def, num = top ? nf.format(def.need) : null;
+    const def = (top ?? list[0]).def;
     // The family's drawn award (character thread, ui/awardSet.ts) in its own taller shape, else the medal.
     const draw = AWARDS[def.fam], AH = awardH(def.fam, A);
-    const k = draw ? await drawn(`aw3:${AWARD_VERSION}:${def.id}:${num ?? '-'}:${L.dark ? 1 : 0}:${A}`, () => draw({ step: def.step, earned: !!top, num, w: A, h: AH, dark: L.dark }), A, AH, false, true)
-      : await drawn(`aw2:${def.id}:${num ?? '-'}:${L.dark ? 1 : 0}:${A}`, () => art.awardArt(def.tier, def.step, def.icon, num, A, L.dark), A, A);
-    // Its plain shape first (no person: quick), so the grid is never empty on a first visit while the drawings fill in.
-    const sk = draw ? await shapePic(def, !!top, A, AH) : '';
+    // Below the two rows on screen, its plain shape (no person: quick) is asked before its drawing, after the six on
+    // screen, so the grid is never empty on a first visit while the drawings fill in.
+    const skP = draw && i >= VIS ? shapePic(def, !!top, A, AH, false, false) : Promise.resolve('');
+    const [k, sk] = await Promise.all([tileArt(list, L), skP]);
     const name = bt(`f.${def.fam}` as BadgeKey);
     const tapOn = list.find((b) => b.earned && !badgeDone(b.def.id)) ?? list.find((b) => !b.earned) ?? top!;
     return colN({ k: `aw:${def.fam}`, w: cw, al: 'c', gap: 2, tap: tapB(tapOn), label: `${name} ${ofN(got.length, list.length)}` },

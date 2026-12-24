@@ -21,7 +21,7 @@ export async function awardPic(def: BadgeDef, earned: boolean, size: number, lat
     el.setAttribute('width', String(w)); el.setAttribute('height', String(size));
     box.append(el);
     return box;
-  }, size, size, false, true);
+  }, size, size, false, true, true);
 }
 
 /** The drawing over its family's plain shape (ui/awardArt.ts AWARD_SHAPES): the shape is drawn first and in a moment,
@@ -32,8 +32,8 @@ export function overShape(artKey: string, shapeKey: string, w: number, h: number
   return colN({ w, h, ...o }, img(shapeKey, w, h, { abs: [0, null, null, 0] }), img(artKey, w, h, { abs: [0, null, null, 0] }));
 }
 /** A family's plain shape as a picture key (`size` px square like awardPic, or `w` x `h` for an Achievements tile), '' when
- *  the family keeps its medal. */
-export async function shapePic(def: BadgeDef, earned: boolean, w: number, h: number, square = false): Promise<string> {
+ *  the family keeps its medal; `first` (default): to the front of the queue. */
+export async function shapePic(def: BadgeDef, earned: boolean, w: number, h: number, square = false, first = true): Promise<string> {
   const a = await import('../../ui/awardSet');
   const draw = a.AWARD_SHAPES_OF[def.fam], dark = look().dark;
   if (!draw) return '';
@@ -45,7 +45,7 @@ export async function shapePic(def: BadgeDef, earned: boolean, w: number, h: num
     el.setAttribute('width', String(bw)); el.setAttribute('height', String(h));
     box.append(el);
     return box;
-  }, w, h, true);
+  }, w, h, first, false, true);
 }
 /** awardPic over its plain shape, as a node `size` px square. */
 export async function awardImg(def: BadgeDef, earned: boolean, size: number, later = false, bare = false, o: Partial<N> = {}): Promise<N | null> {
