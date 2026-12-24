@@ -9,7 +9,7 @@
 // muted) ~28 dp apart over bordered tiles (2 dp, 16 dp corners) and big badges (72 dp). docs/style.md, "Profile".
 import { colN, row, safe, type N } from '../nativeUi';
 import { nativeSheet } from '../kit';
-import { Taps, alpha, card, drawn, drawnDone, drawnLater, drawnReady, iconArt, imageArt, img, look, mix, surface, tx, ui, signInHero, type Built, type Look } from './base';
+import { Taps, alpha, bar, card, drawn, drawnDone, drawnLater, drawnReady, iconArt, imageArt, img, look, mix, surface, svgArt, tx, ui, signInHero, type Built, type Look } from './base';
 import { SHOW, answerFriend, askFriend, followPlayer, friendInvite, friendInviteLink, myFlag, myShow, peekKept, peekProfile, rankProfile, removeFriend, sendProfile, tierOf, unfollowPlayer, type Friends, type Profile, type Row, type ShowKey } from '../../together/ranks';
 import { account } from '../../cloud/auth';
 import { BADGES, badgeStates } from '../../data/badges';
@@ -41,16 +41,39 @@ function steady(slot: string, key: string, paint?: () => void): string {
   return shown;
 }
 
-/** The band behind the title and the character: the character's own disc colour (his profile's sky behind Duo), pale on
- *  light, deep on dark; the league's colour when there is no character. With the ink for the title on it. */
-export async function profileBand(L: Look, code: string | null, tier: number): Promise<{ band: string; ink: string }> {
-  let base = tcOf(tier);
-  if (code) {
-    const { parse, BG } = await import('../../ui/figure');
-    const pair = BG[parse(code)?.bg ?? -1];
-    if (pair) base = `#ff${pair[0].slice(1)}`;
-  }
-  return L.dark ? { band: mix(base, L.bg, 0.34), ink: '#ffffffff' } : { band: mix(base, '#ffffffff', 0.3), ink: L.text };
+/** The profile's banner, the page's own look kept (coordinator 24 Dec, "use his banner"): the league's colour deepening down
+ *  a 160° slope, a light from the top right and a faint khatam pattern, behind the title and the character. One drawing
+ *  from the screen's top to the band's foot, cut in two pictures: the title bar's slice and the band's (so they meet
+ *  exactly at rest and the title bar keeps its slice while the page scrolls under it). The ink: deep night, which reads
+ *  on every league's colour (≥ 4:1 on the deepest, clay). */
+export const BAN_INK = '#ff1c1433';
+const hex = (c: string) => '#' + c.slice(3);
+const bannerSvg = (tc: string, W: number, H: number) => {
+  const a = hex(mix(tc, '#ff1b1040', 0.85)), b = hex(mix(tc, '#ff120a30', 0.35)), hi = hex(mix(tc, '#ffffffff', 0.75));
+  const an = (160 * Math.PI) / 180, vx = Math.sin(an), vy = -Math.cos(an), half = (Math.abs(W * vx) + Math.abs(H * vy)) / 2;
+  const [x1, y1, x2, y2] = [W / 2 - vx * half, H / 2 - vy * half, W / 2 + vx * half, H / 2 + vy * half].map((v) => v.toFixed(1));
+  // the khatam: two squares, one turned 45°, a 30 px tile, faded out from a point up and to the right
+  const star = 'M9 4h12v12H9zM15 1.5l8.5 8.5-8.5 8.5-8.5-8.5z';
+  return `<defs><linearGradient id="bg" gradientUnits="userSpaceOnUse" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`
+    + `<radialGradient id="hi" cx=".85" cy="0" r=".9" gradientTransform="translate(.85 0) scale(1 1.33) translate(-.85 0)"><stop offset="0" stop-color="${hi}"/><stop offset=".55" stop-color="${hi}" stop-opacity="0"/></radialGradient>`
+    + `<pattern id="kh" width="30" height="30" patternUnits="userSpaceOnUse"><path d="${star}" transform="translate(0 5)" fill="none" stroke="#fff" stroke-width="1.3" stroke-linejoin="round"/></pattern>`
+    + `<radialGradient id="km" cx=".7" cy=".4" r=".75"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><mask id="m"><rect width="${W}" height="${H}" fill="url(#km)"/></mask></defs>`
+    + `<rect width="${W}" height="${H}" fill="url(#bg)"/><rect width="${W}" height="${H}" fill="url(#hi)"/><rect width="${W}" height="${H}" fill="url(#kh)" mask="url(#m)" opacity=".16"/>`;
+};
+/** The banner's two slices for a screen `W` wide whose title bar is `topH` tall: [title bar, band]. */
+export function bannerPics(tier: number, W: number, topH: number): Promise<[string, string]> {
+  const tc = tcOf(tier), H = topH + BAND, inner = bannerSvg(tc, W, H);
+  return Promise.all([svgArt(`pban:t:${tier}:${W}:${topH}`, inner, W, topH, '#ffffffff', `0 0 ${W} ${topH}`),
+    svgArt(`pban:b:${tier}:${W}:${topH}`, inner, W, BAND, '#ffffffff', `0 ${topH} ${W} ${BAND}`)]);
+}
+/** The title bar on the banner: its slice behind, `kids` over it (back, the name, the icons). */
+export async function bannerTop(tier: number, slot: string, paint: () => void, ...kids: (N | null)[]): Promise<{ top: N; heroK: string; W: number }> {
+  const W = Math.round(innerWidth), topH = 56 + safe().t;
+  const [tk, hk] = await bannerPics(tier, W, topH);
+  const topK = steady(`bant:${slot}`, tk, paint), heroK = steady(`banb:${slot}`, hk, paint);
+  const top = row({ h: topH, p: [8 + safe().t, 8, 4, SIDE], gap: 2, al: 'c', bg: mix(tcOf(tier), '#ff1b1040', 0.85), clip: true },
+    topK ? img(topK, W, topH, { abs: [0, null, null, 0] }) : null, ...kids);
+  return { top, heroK, W };
 }
 
 // —— the pieces, in his sizes ——
@@ -65,10 +88,16 @@ const section = (k: string, ...kids: (N | null | false | undefined)[]) => colN({
 /** A control's outline: light like his (#E5E5E5) but still 3:1 against the page for the foot. */
 const lineOf = (L: Look) => mix(L.outline, L.line, 0.35), footOf = (L: Look) => mix(L.outline, L.line, 0.6);
 /** A bordered tile (his OVERVIEW boxes): an icon, the number big, its name under it. */
-const tile = (L: Look, k: string, ic: N | null, value: string, sub: string, o: Partial<N> = {}) =>
-  row({ k, grow: 1, gap: 10, al: 'c', p: [12, 12, 12, 12], r: 16, bg: L.card, bd: [2, L.line], minH: 64, ...o },
+const tile = (L: Look, k: string, ic: N | null, value: string, sub: string, o: Partial<N> & { eye?: string } = {}) => {
+  const { eye, ...n } = o;
+  return row({ k, grow: 1, gap: 10, al: 'c', p: [12, eye ? 30 : 12, 12, 12], r: 16, bg: L.card, bd: [2, L.line], minH: 64, ...n },
     ic ? colN({ w: 28, h: 28, al: 'c', jc: 'c' }, ic) : null,
-    colN({ grow: 1, gap: 0 }, tx(value, 18, L.text, { wt: 900, ln: 1 }), tx(sub, 13, L.muted, { wt: 700, ln: 2, lh: 16 })));
+    colN({ grow: 1, gap: 0 }, tx(value, 18, L.text, { wt: 900, ln: 1 }), tx(sub, 13, L.muted, { wt: 700, ln: 2, lh: 16 })),
+    // hidden from others (your own page): a small crossed eye in the corner, the tile itself as bright as the rest
+    eye ? img(eye, 18, 18, { abs: [10, 10, null, null] }) : null);
+};
+/** A crossed eye (24 × 24): a stat others do not see. */
+const EYE_OFF = '<g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 3.5l16.5 17"/></g>';
 /** Two tiles a row, the last one alone keeping its half. */
 const pairs = (rows: N[], k: string): N[] => {
   const out: N[] = [];
@@ -91,7 +120,7 @@ const pill = (L: Look, s: string, c = L.muted, bg = alpha(L.text, L.dark ? 0.1 :
   row({ p: [3, 10, 3, 10], r: 99, bg, fit: true }, tx(s, 12, c, { wt: 800, ln: 1 }));
 
 /** The profile's pieces: [band with the character, …sections]. */
-async function profileKids(tp: Taps, L: Look, p: Profile, o: { mine: boolean; guest?: boolean; band: string; change: (next: Profile) => void; refresh: () => void; paint: () => void }): Promise<N[]> {
+async function profileKids(tp: Taps, L: Look, p: Profile, o: { mine: boolean; guest?: boolean; heroK: string; W: number; change: (next: Profile) => void; refresh: () => void; paint: () => void }): Promise<N[]> {
   const pid = p.pid!;
   const tier = p.tier ?? 0;
   const tc = tcOf(tier);
@@ -103,18 +132,23 @@ async function profileKids(tp: Taps, L: Look, p: Profile, o: { mine: boolean; gu
   const out: N[] = [];
   await chevron(L);
 
-  // —— the band: the character standing large on it (his profile's Duo), or the avatar disc for a player keeping private ——
+  // —— the banner: the character standing large on it (his profile's Duo), or the avatar disc for a player keeping private;
+  // an earned or bought frame keeps its place: the framed disc over the banner's foot at the start (coordinator 24 Dec) ——
+  const { avatar } = await import('../../ui/rankAvatars');
+  const framed = !!code && !p.private && (p.frame ?? 0) > 0;
   let hero: N | null;
-  if (code) hero = tp.actor(`pf-${slot}`, code, FIG_W, FIG_H);
+  if (code) hero = { ...tp.actor(`pf-${slot}`, code, FIG_W, FIG_H), abs: [BAND - FIG_H - 6, framed ? 28 : null, null, null] };
   else {
-    const { avatar } = await import('../../ui/rankAvatars');
     const k0 = await drawn(`pav4:${p.private ? 'x' : `${p.avatar ?? 0}:${p.frame ?? 0}`}:${tier}`, () => avatar(p.private ? null : p.avatar ?? 0, tier, 120, p.frame ?? 0, null), 168, 168, true);
-    hero = img(steady(`av:${slot}`, k0, o.paint), 168, 168, { anim: 'bob' });
+    hero = img(steady(`av:${slot}`, k0, o.paint), 168, 168, { anim: 'bob', abs: [BAND - 168 - 10, null, null, null] });
   }
-  out.push(colN({ k: 'hero', id: 'gdMe', h: BAND, bg: o.band, al: 'c', jc: 'e', p: [0, 0, code ? 6 : 16, 0] }, hero));
+  let disc: (N | null)[] = [];
+  if (framed) {
+    const dk = await drawn(`pav5:${p.avatar ?? 0}:${p.frame}:${tier}:${code}`, () => avatar(p.avatar ?? 0, tier, 84, p.frame ?? 0, code), 132, 132, true);
+    disc = [colN({ abs: [BAND - 48, null, null, 20], w: 96, h: 96, r: 48, bg: L.bg }), img(steady(`fd:${slot}`, dk, o.paint), 132, 132, { abs: [BAND - 66, null, null, 2] })];
+  }
 
-  const kids: (N | null)[] = [];
-  // —— identity: flag, league, when they joined; their pills ——
+  // —— identity: flag, league, when they joined; their pills (beside the framed disc when there is one) ——
   const flagK = !p.private && p.flag ? await imageArt(`flags/${p.flag.toLowerCase()}.svg`, 22, 16) : '';
   const bits: string[] = [];
   if (p.tier !== undefined && !o.guest) bits.push(rt(`rk.tier.${tierOf(p.tier)}` as RankKey));
@@ -127,10 +161,15 @@ async function profileKids(tp: Taps, L: Look, p: Profile, o: { mine: boolean; gu
     p.lamp && !p.private ? pill(L, rt(`rk.lamp${p.lamp}` as RankKey), L.text, alpha('#ffffc83d', 0.22)) : null,
     (p.dv || (o.mine && (await import('../../data/devoted')).isDevoted())) && !p.private ? await import('./devotedTag').then((m) => m.memberBadge(L, false, o.mine ? undefined : p.dvm ?? 0)) : null,
   ];
-  if (flagK || bits.length || pills.some(Boolean)) kids.push(row({ k: 'who', gap: 8, al: 'c', wrap: true, p: [24, 0, 0, 0] },
+  const who = flagK || bits.length || pills.some(Boolean) ? row({ k: 'who', gap: 8, al: 'c', wrap: true },
     flagK ? img(flagK, 22, 16, { r: 3 }) : null,
-    bits.length ? tx(bits.join(' · ').toLocaleUpperCase(locale()), 13, L.muted, { wt: 800, ls: 0.6, ln: 2 }) : null, ...pills));
+    bits.length ? tx(bits.join(' · ').toLocaleUpperCase(locale()), 13, L.muted, { wt: 800, ls: 0.6, ln: 2 }) : null, ...pills) : null;
+  out.push(colN({ k: 'hero', id: 'gdMe' },
+    img(o.heroK, o.W, BAND, { abs: [0, null, null, 0] }), hero, ...disc,
+    colN({ h: BAND }),
+    who || framed ? colN({ k: 'whobox', jc: 'c', p: framed ? [8, SIDE, 0, 20 + 96 + 12] : [24, SIDE, 0, SIDE], minH: framed ? 56 : 0 }, who) : null));
 
+  const kids: (N | null)[] = [];
   // —— three plain counts: level, following, followers ——
   const signIn = () => void import('../../ui/account').then((m) => m.openAccount());
   const list = (which: 'followers' | 'following') => tp.on(() => { if (o.guest) signIn(); else void import('../../ui/friends').then((m) => m.openFollowList(pid, which, name, () => {})); });
@@ -141,6 +180,12 @@ async function profileKids(tp: Taps, L: Look, p: Profile, o: { mine: boolean; gu
     lv != null ? count('lv', num(lv), ft('fr.level')) : null,
     fw ? count('fing', num(fw.following), ft('fr.followingN'), list('following')) : null,
     fw ? count('fol', num(fw.followers), ft('fr.followers'), list('followers')) : null));
+  // the way to the next level, small (yours opens the level page)
+  if (p.xp != null && lv != null && lv < 50) {
+    const { p: f, need } = levelProgress(p.xp), left = ft('fr.levelNext', { n: num(need) });
+    kids.push(row({ k: 'lvbar', gap: 10, al: 'c', p: [10, 0, 0, 0], ...(o.mine && !o.guest ? { tap: tp.on(() => { location.hash = '#/me/level'; }), label: left } : {}) },
+      colN({ grow: 1 }, bar(L, f, '#ff6c5ce7', 8)), tx(left, 13, L.muted, { wt: 700, ln: 1 })));
+  }
 
   // —— the buttons: yours ADD FRIENDS + edit; theirs FOLLOW + the friend act ——
   const acts: N[] = [];
@@ -200,7 +245,9 @@ async function profileKids(tp: Taps, L: Look, p: Profile, o: { mine: boolean; gu
     drawn('miniflame:26', () => flame(1, 26, true), 26, 26),
     iconArt('trophy', 26, '#ffffc83d'), iconArt('book', 24, '#ff1cb0f6'), iconArt('listen', 24, '#ffce82ff'),
     p.tier !== undefined && !o.guest ? import('../../ui/rankMoment').then((m) => drawn(`rk:em:${tier}:28`, () => m.tierEmblem(tier) as unknown as HTMLElement, 28, 28)) : Promise.resolve('')]);
-  const dim = (k: ShowKey): Partial<N> => (o.mine && !(shown & SHOW[k]) ? { op: 0.45 } : {});
+  // hidden from others (your own page): the crossed eye, tapping it opens what others see
+  const eyeK = o.mine && !o.guest && (shown & 63) !== 63 ? await svgArt('eyeoff', EYE_OFF, 18, 18, L.muted) : '';
+  const dim = (k: ShowKey): Partial<N> & { eye?: string } => (eyeK && !(shown & SHOW[k]) ? { eye: eyeK, tap: tp.on(() => { haptic(6); editSheet(p, o.change); }), label: ft('fr.mine') } : {});
   const ov: N[] = [];
   if (p.streak !== undefined) ov.push(tile(L, 'streak', img(flK, 26), num(p.streak), ft('fr.flame'), dim('streak')));
   if (p.xp != null) ov.push(tile(L, 'total', img(xpK, 26), num(p.xp), ft('fr.total')));
@@ -354,14 +401,14 @@ export function mount(root: HTMLElement): () => void {
     // your own profile from Ranks, never the cut-down guest one (Marwan 2026-12-07).
     const guest = !account();
     const p: Profile = !guest && prof ? prof : guestProfile(row0, guest ? null : account()?.name ?? null);
-    const { band, ink } = await profileBand(L, p.private ? null : myFigureCode() ?? null, p.tier ?? 0);
-    // His profile's top: the name as the title, the wardrobe (his hanger) and settings as plain icons on the band.
+    // His profile's top: the name as the title, the wardrobe (his hanger) and settings as plain icons, on the banner.
+    const ink = BAN_INK;
     const [shirtK, gearK] = await Promise.all([iconArt('shirt', 26, ink), iconArt('gear', 26, ink)]);
-    const top = row({ p: [8 + safe().t, 8, 4, SIDE], gap: 2, al: 'c', bg: band },
+    const { top, heroK, W } = await bannerTop(p.tier ?? 0, 'me', () => scr.paint(),
       tx(p.name ?? ft('fr.you2'), 22, ink, { wt: 900, grow: 1, ln: 1 }),
       guest ? null : bandBtn(shirtK, tp.on(() => { haptic(6); location.hash = '#/me/wardrobe'; }), mpt('mp.wardrobe')),
       bandBtn(gearK, tp.on(() => { location.hash = '#/me/settings'; }), t('me.settings')));
-    const kids = await profileKids(tp, L, p, { mine: true, guest, band, change: (next) => { prof = next; scr.paint(); }, refresh: () => void load(), paint: () => scr.paint() });
+    const kids = await profileKids(tp, L, p, { mine: true, guest, heroK, W, change: (next) => { prof = next; scr.paint(); }, refresh: () => void load(), paint: () => scr.paint() });
     if (!guest) kids.push(colN({ k: 'more', gap: 12, p: [SEC, SIDE, 0, SIDE] }, listRow(L, tp, 'stats', mpt('mp.stats'), '#/me/stats'), listRow(L, tp, 'lib', mpt('mp.lib'), '#/me/library')));
     return { top, bg: L.bg, body: colN({ gap: 0, p: [0, 0, 140, 0] }, ...kids) };
   };
@@ -406,9 +453,9 @@ export function openNativeProfile(r: Row, onChange: () => void = () => {}) {
   document.body.append(host);
   const close = () => { if (pushed) history.back(); else done(); };
   const build = async (tp: Taps, L: Look): Promise<Built> => {
-    const { band, ink } = await profileBand(L, p.private ? null : p.figure ?? null, p.tier ?? 0);
+    const ink = BAN_INK;
     const back = await iconArt('back', 24, ink);
-    const top = row({ p: [8 + safe().t, 8, 4, 8], gap: 4, al: 'c', bg: band }, bandBtn(back, tp.on(close), t('common.close')),
+    const { top, heroK, W } = await bannerTop(p.tier ?? 0, pid, () => scr.paint(), bandBtn(back, tp.on(close), t('common.close')),
       tx(p.name ?? rt('rk.private'), 20, ink, { wt: 900, grow: 1, ln: 1 }),
       colN({ w: 44, h: 44, al: 'c', jc: 'c', tap: tp.on(() => void import('./social').then((m) => m.playerMenuNative({
         pid, name: p.name ?? null, friend: p.relation === 'friend', blocked: !!p.blocked,
@@ -416,7 +463,7 @@ export function openNativeProfile(r: Row, onChange: () => void = () => {}) {
         onBlocked: () => { p = { ...p, blocked: true }; scr.paint(); onChange(); },
       }))), label: ft('fr.more') }, tx('⋯', 24, ink, { wt: 900 })));
     if (p.blocked) return { top, body: colN({ gap: 14, p: [6, 16, 60, 16] }, card(L, { k: 'blocked' }, tx(ft('fr.blocked'), 15, L.muted, { wt: 700 }))) };
-    const kids = await profileKids(tp, L, p, { mine: false, band, change: (n) => { p = n; scr.paint(); }, refresh: () => { onChange(); void refresh(); }, paint: () => scr.paint() });
+    const kids = await profileKids(tp, L, p, { mine: false, heroK, W, change: (n) => { p = n; scr.paint(); }, refresh: () => { onChange(); void refresh(); }, paint: () => scr.paint() });
     return { top, bg: L.bg, body: colN({ gap: 0, p: [0, 0, 60, 0] }, ...kids) };
   };
   const scr = surface('profile', host, build, ['theme-changed', 'rank-cache', 'my-look']);

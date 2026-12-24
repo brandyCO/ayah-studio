@@ -1776,10 +1776,12 @@ function holdParts(f: Fig, P: Plan, capeOver: boolean, ride = false): { back: st
     item = `<g class="fg-item" data-o="${H.o[0]} ${H.o[1]}" transform="translate(${n2(mu)} ${n2(mv)}) scale(${s}) translate(${-H.o[0]} ${-H.o[1]})">${item}</g>`;
   }
   const sides: [number, [number, number] | null | undefined, Hand | undefined, [number, number] | undefined, [number, number] | undefined][] = [[-1, H?.l, H?.lh, H?.dl, H?.el], [1, H?.r, H?.rh, H?.dr, H?.er]];
-  let arms = '', foreArms = '', upper = '';
+  let arms = '', foreArms = '', upper = '', rest = '';
   for (const [sd, o, hd, nd, eo] of sides) {
     const watchOn = sd === watchSide;
-    if (!H || !o) { back += arm5(P, k, skin, sd, restArm(P, sd), { watch: watchOn, cuff }); continue; }
+    // A free hand hangs at the side in front of the robe, its sleeve shaded where it lies over it (profile report
+    // 2026-12-24: hung behind the body, the hand poked out past the hem alone, like a tail).
+    if (!H || !o) { rest += arm5(P, k, skin, sd, restArm(P, sd), { watch: watchOn, cuff }); continue; }
     let [x, y] = at(o);
     if (nd) { x += nd[0] * kx; y += nd[1] * ky; }
     const inFront = Math.abs(x) < P.W + 8 || y < P.top + 40;
@@ -1792,6 +1794,8 @@ function holdParts(f: Fig, P: Plan, capeOver: boolean, ride = false): { back: st
   // The hands go over what they hold, except a small thing held up (`top`: a cup, a bottle), which the v5 hands and
   // sleeves would hide: it goes over them, the hand peeking out behind it.
   const over = (a: string, it: string) => (H?.top ? a + it : it + a);
+  // (`fg-ab`: the free arm, which the bendy player takes off when it moves its own.)
+  if (rest) front += `<g class="fg-ab">${rest}</g>`;
   if (capeOver) { front += upper + arms; fore += over(foreArms, item); arms = ''; }
   else front += over(arms, item);
   return { back, front, fore };
