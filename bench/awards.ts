@@ -29,7 +29,12 @@ const fams = only ? FAMS.filter((f) => only.includes(f.id)) : FAMS;
 // each family shown at a tier, as a real account would hold them
 const SHOW: Record<string, number> = { streak: 2, pages: 1, surahs: 0, juz: 1, kahf: 2, listen: 1, lessons: 3, memo: 1, trees: 0, water: 1, strong: 0, dhikr: 2,
   adhkar: 1, lanterns: 2, nights: 1, fullday: 4, goals: 1, weeks: 0, league: 2, top3: 1, wins: 0, reels: 1, shares: 2 };
-if (q.get('big')) {
+if (q.get('review')) {
+  // Every family at the sizes the app shows them: 100 px on Achievements, 36 px in Stats and claim rows.
+  g.className = 'rev';
+  g.innerHTML = `<div style="display:grid;grid-template-columns:repeat(8,128px);gap:10px 6px">${fams.map((f) => `<div style="text-align:center">${badge(f, SHOW[f.id] ?? 0, true, 100, true)}
+    <div style="display:flex;justify-content:center;gap:6px;margin:2px 0">${badge(f, SHOW[f.id] ?? 0, true, 31, true)}${badge(f, SHOW[f.id] ?? 0, false, 31, true, null)}</div><b style="font:700 12px system-ui">${f.name}</b></div>`).join('')}</div>`;
+} else if (q.get('big')) {
   g.className = 'big';
   g.innerHTML = fams.map((f) => `<div class="aw">${badge(f, SHOW[f.id] ?? 0, true, 360, !!q.get('cast'))}<b>${f.name}</b></div>`).join('');
 } else {

@@ -3307,11 +3307,11 @@ let CUSTOM: [ArmS | null, ArmS | null] | null = null;
 export type { ArmS };
 /** A still character whose arms are placed by hand: [screen-left arm = the character's RIGHT arm, screen-right arm =
  *  its left], u units like POSES. Also where each hand lands in the 200 × 262 box, to put what it holds there. */
-export function figureArms(f: Fig, arms: [ArmS | null, ArmS | null], xp?: Xp): { svg: string; hands: ([number, number] | null)[] } {
+export function figureArms(f: Fig, arms: [ArmS | null, ArmS | null], xp?: Xp, o: { tilt?: number; gaze?: [number, number]; look?: { lid?: number; smile?: boolean } } = {}): { svg: string; hands: ([number, number] | null)[] } {
   CUSTOM = arms;
   try {
     const P = plan(f), kx = P.kid ? 62 / 72 : 1, ky = P.kid ? 114 / 146 : 1;
-    const svg = figureSvg(f, { still: true, pose: '__c' as PoseName, xp: xp ?? ('happy' as Xp) });
+    const svg = figureSvg(f, { still: true, pose: '__c' as PoseName, xp: xp ?? ('happy' as Xp), ...o });
     const hands = arms.map((a) => (a ? [n2(100 + a.x * kx * K), n2(P.hy + (P.top + (a.y - 58) * ky) * K)] as [number, number] : null));
     return { svg, hands };
   } finally { CUSTOM = null; }
