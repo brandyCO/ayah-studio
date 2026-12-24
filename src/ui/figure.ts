@@ -9,7 +9,7 @@
 import { ANIMALS, ANIMAL_ORDER } from './animals';
 import { FIST_CREASES, gripSpec, handSvg, openHandSpec, pointSpec, thumbSpec } from './hands';
 import { restFace } from '../data/persona';
-import { bounds, Profile, shadeFor, turnRigid, turnSvg, type PartRule } from './turnWarp';
+import { bounds, Profile, shadeFor, turnRigid, turnSvg, warpStep, type PartRule } from './turnWarp';
 
 export const SLOTS = ['face', 'skin', 'body', 'hair', 'hairC', 'beard', 'head', 'headC', 'outfit', 'outC', 'glasses', 'hold', 'pose', 'bg',
   'eyes', 'brows', 'mouth', 'cheeks', 'age', 'wrap', 'pattern', 'acc', 'pet'] as const;
@@ -291,6 +291,11 @@ let SUIT = '';
 /** The flame on the dome copies the face (the costume's joke): a calm flame, a dancing one when he laughs, tall on a wow,
  *  a tiny dim one with a curl of smoke when he is sleepy. `SUIT_FLAME` scales it for the moments (0 = out). */
 let SUIT_XP: Xp | null = null, SUIT_FLAME = 1, SUIT_NOTOP = false;
+/** A still's attitude (attitudes.ts): where the eyes look (−1..1 each way) and the arms of a turned body (pose units,
+ *  [screen-left = the character's right, screen-right]), set only while one figure is drawn. */
+let GAZE: [number, number] | null = null, ATT_ARMS: [ArmS | null, ArmS | null] | null = null;
+/** A turned body's forearms that lie over a hijab's cape (drawn after the head, as poseArms' `front`). */
+let TURN_FORE = '';
 export function setSuit(name: string, flame = 1) { SUIT = name; SUIT_FLAME = flame; }
 export const suitOn = () => !!SUIT;
 /** The flame alone (u units, its base at the dome's tip), for a moment that lifts it off the dome. */
@@ -1848,7 +1853,7 @@ function robeHalf(P: Plan, y: number): number {
 
 // ---------- arms and hands (u units)
 type Hand = 'fist' | 'wave' | 'cup' | 'palm' | 'thumb' | 'point' | 'raise' | 'grip';
-type ArmS = { x: number; y: number; hand?: Hand; bend?: number; elbow?: number[]; front?: boolean; elbowIn?: boolean };
+type ArmS = { x: number; y: number; hand?: Hand; bend?: number; elbow?: number[]; front?: boolean; elbowIn?: boolean; /** a turned still's hand behind the back */ back?: boolean };
 /** A two-piece arm (equal capsules sharing an elbow) from the shoulder S0 to the hand H. */
 function armPts(S0: number[], H: number[], bend: number, sd: number, elbowIn?: boolean, EL?: number[]) {
   const dx = H[0] - S0[0], dy = H[1] - S0[1], d = Math.hypot(dx, dy) || 1;
@@ -2263,6 +2268,7 @@ function look5(f: Fig, xp: Xp | null): { e: EyeP; m: MouthP; nod: number; brow: 
     // Reading (the room): lids lowered, pupils down at the mushaf in the hands, the head bowed a little.
     case 'read': e.lid = .42; e.lookY = 1; e.lookX = 0; e.cheek = .2; m = { shape: 'smile', side: 1 }; nod = .35; break;
   }
+  if (GAZE) { e.lookX = GAZE[0]; e.lookY = GAZE[1]; }
   return { e, m, nod, brow };
 }
 /** Eyes, brows, nose, mouth and cheek marks for one feeling (u units). */
@@ -2332,7 +2338,7 @@ function features5(f: Fig, xp: Xp | null, covered: boolean, beard: boolean, part
 // ---------- head (u units): shape, ears, hair, beard, feelings, glasses, headwear
 const HEADPATH = 'M-50,-16 A50,50 0 0 1 50,-16 L50,12 Q50,54 8,54 L-8,54 Q-50,54 -50,12 Z';
 /** Headwear that wraps the face like a hijab (the face shows in an oval, the cloth falls over the shoulders). */
-const capeHead = (f: Fig) => !!SUIT || covers(f) || f.head === 2;
+export const capeHead = (f: Fig) => !!SUIT || covers(f) || f.head === 2;
 /** The cloth of a covered head. */
 const clothOf = (f: Fig): Pair => SUIT ? [BR.b, BR.sh] : f.head === 10 ? ['#FBF3E4', '#E2D0AE'] : f.head === 11 ? ['#3B2B96', '#2A1E78'] : f.head === 2 ? ['#FFFFFF', '#E6E9F0'] : HEADC[f.headC];
 /** The hijab's cape (u units). A khimar (wrap 1) falls longer and wider. */
@@ -2544,7 +2550,7 @@ const mirrorX = (c: string) => (c ? `<g transform="scale(-1 1)">${c}</g>` : '');
  *  out of a profile; the mouth reaches the front edge in profile; cheeks, brows and smile lines go with their side. */
 const FACE_PARTS: Record<string, PartRule> = {
   e: { inset: 0.78, min: 0.55, hide: 0.14, cut: true, minShow: 0.45 }, b: { inset: 0.8, min: 0.5, hide: 0.14, cut: true },
-  n: { inset: 1, min: 0.9, hide: -0.2, free: true }, m: { inset: 0.9, min: 0.48, hide: -0.32 },
+  n: { inset: 1, min: 0.9, hide: -0.2, free: true }, m: { inset: 0.72, min: 0.48, hide: -0.32, centre: 0.85 },
   c: { inset: 0.86, min: 0.4, hide: 0.1, cut: true }, l: { inset: 0.92, min: 0.4, hide: 0.05, cut: true },
 };
 /** A bare head's face (drawn in two passes, before and after the head): the mouth too slides past the cheek's edge and
@@ -2968,7 +2974,7 @@ function bodyTurn(f: Fig, P: Plan, psi: number, nape: string): string {
   });
   // The arms: shoulders and hands where the turn has carried them, the hands a little forward of the body.
   const arms = [-1, 1].map((sd) => {
-    const hh = held?.hands[sd], R = hh ?? restArm(P, sd), rz = hh ? hh.z : 9;
+    const hh = held?.hands[sd] ?? attArm(P, sd), R = hh ?? restArm(P, sd), rz = hh ? hh.z : 9;
     const S0 = shoulder(P, sd), sx = X(S0[0], 0), hx = X(R.x, rz);
     const e = Math.abs(sx) < .5 ? sd * (cs < 0 ? -1 : 1) : Math.sign(sx);
     // (each arm in a group of its own: the phone's turned body is drawn without the arms that act, folkDraw.ts)
@@ -2986,6 +2992,12 @@ function bodyTurn(f: Fig, P: Plan, psi: number, nape: string): string {
     const kk: Pair = u > 0 ? [shade(k[0], -0.1 * u), shade(k[1], -0.1 * u)] : k;
     const aim: ArmS = hh ? { ...hh, x: hx, elbow: hh.elbow ? [hx + (hh.elbow[0] - hh.x) * cs, hh.elbow[1]] : undefined } : { x: hx, y: R.y };
     const arm = arm5({ ...P, sh: [Math.abs(sx), P.sh[1]] }, kk, u > 0 ? shade(skin, -0.1 * u) : skin, e, aim, { rim: true, cuff, watch: f.acc === 1 && sd < 0 });
+    // An attitude's hand across the body under a hijab: the cape covers the upper arm, the forearm lies over the cape
+    // (its outline narrowed with the turn), as the front view's poses have it.
+    if (!held?.hands[sd] && hh?.front && u < 1 && capeHead(f)) {
+      const over = capeD(f.wrap === 1).replace(/(-?[\d.]+),(-?[\d.]+)/g, (_, x, y) => `${n2(+x * cs)},${y}`);
+      TURN_FORE += arm5({ ...P, sh: [Math.abs(sx), P.sh[1]] }, kk, skin, e, aim, { part: 'fore', over, cuff, watch: f.acc === 1 && sd < 0 });
+    }
     const sy = P.sh[1];
     let g = u > 0 ? `<g transform="translate(${n2(sx)} ${n2(sy)}) scale(${n2(1 - 0.08 * u)}) translate(${n2(-sx)} ${n2(-sy)})">${arm}</g>` : arm;
     let clip = '';
@@ -3050,6 +3062,14 @@ function bodyTurn(f: Fig, P: Plan, psi: number, nape: string): string {
   s += turnSvg(mirrorX(backPic) + shadeFor(t, Math.PI + psi, tp, TSH, w, D, TSH_OP), Math.PI + psi, tp, D) + (cs < 0 ? turnSvg(front, psi, tp, D) + hang : hang + turnSvg(front, psi, tp, D));
   s += sorted(arms.filter((a) => a.u < 1), true);
   return s;
+}
+/** An attitude's arm for a turned body (u units, with its depth: hands across the body before the chest), or none to
+ *  leave it at rest; a hand that holds something keeps it (heldTurn comes first). */
+function attArm(P: Plan, sd: number): (ArmS & { z: number }) | undefined {
+  const T = ATT_ARMS?.[sd < 0 ? 0 : 1];
+  if (!T) return undefined;
+  const kx = P.kid ? 62 / 72 : 1, ky = P.kid ? 114 / 146 : 1;
+  return { ...T, x: T.x * kx, y: P.top + (T.y - 58) * ky, elbow: T.elbow ? [T.elbow[0] * kx, P.top + (T.elbow[1] - 58) * ky] : undefined, z: T.front ? 14 : T.back ? -34 : 9 };
 }
 /** What is held, for a turned body: each thing as the front view places it (u units), its upright axis `cx`, how far in
  *  front of the body it is held (`z`: before the chest where it is carried in front, else beside the body) and the hand
@@ -3576,7 +3596,8 @@ function rideParts(f: Fig, r: ReturnType<typeof ridePlan>): { back: string; fron
 
 const kid = (f: Fig) => f.body === BOY || f.body === GIRL;
 /** The whole character, standing on the ground. An actor also carries every feeling's face and raised arms. */
-export function figureSvg(f: Fig, o: { label?: string; size?: number; still?: boolean; actor?: boolean; cheer?: boolean; xp?: Xp; pose?: PoseName; ride?: boolean; plain?: boolean; turn?: number } = {}): string {
+export function figureSvg(f: Fig, o: { label?: string; size?: number; still?: boolean; actor?: boolean; cheer?: boolean; xp?: Xp; pose?: PoseName; ride?: boolean; plain?: boolean; turn?: number;
+  arms?: [ArmS | null, ArmS | null]; gaze?: [number, number]; tilt?: number; lean?: number; inner?: boolean } = {}): string {
   // The user's own character at rest wears its personality's face (data/persona.ts REST_FACE), seated, holding the
   // day's mushaf or lantern, with a companion or not; `plain` for the builder's tiles, which show the parts themselves.
   if (!o.xp && !o.pose && !o.cheer && !o.actor && !o.plain && isMyFigure(f)) { const rf = restFace(); if (rf) o = { ...o, xp: rf as Xp }; }
@@ -3587,21 +3608,33 @@ export function figureSvg(f: Fig, o: { label?: string; size?: number; still?: bo
   const pa = o.pose ? poseArms(f, P, o.pose, 1) : null;
   if (o.pose && !o.xp) o = { ...o, xp: POSE_FACE[o.pose] };
   // Turned (a spin's turnaround, owner 2026-12-22: "never like a paper"): the head drawn at that angle; seen from
-  // behind past a quarter turn, the body is its back (no arms: the bendy player draws them, turned with it).
+  // behind past a quarter turn, the body is its back. Its arms hang at rest or hold what is held (bodyTurn), or take an
+  // attitude's arms (`arms`); the phone's acting characters hide them and draw their own (folkDraw.ts).
   const turned = o.turn !== undefined, turn = turned ? ((o.turn! % 360) + 540) % 360 - 180 : 0;
   const hp = o.cheer || turned ? { back: '', front: '', fore: '' } : pa ? { back: pa.back, front: pa.under, fore: pa.front } : holdParts(f, P, cape, !!(o.ride && rides(f)));
   const up = o.cheer ? raisedArms(f, P, 'up') : '';
-  const hd = turned ? noCel(() => headTurn(f, o.xp ?? null, turn)) : head5(f, o.actor ? { all: true } : { xp: o.xp ?? (o.cheer ? 'happy' : null) });
+  GAZE = o.gaze ?? null;
+  // (a turned still is a picture, mostly seen at list size: its turned outlines with points 2.4 units apart instead of
+  // 1.1, under half the cost; a chord's sag stays under a tenth of a pixel at 260 px)
+  const step0 = o.still && turned ? warpStep(2.4) : -1;
+  let hd: string;
+  try { hd = turned ? noCel(() => headTurn(f, o.xp ?? null, turn)) : head5(f, o.actor ? { all: true } : { xp: o.xp ?? (o.cheer ? 'happy' : null) }); } finally { GAZE = null; }
   const nape = capeHead(f) || !hair5(f, 'nape') ? '' : `<g class="fg-nape">${hair5(f, 'nape')}</g>`;
-  const body = turned ? `<g transform="${T}">${noCel(() => bodyTurn(f, P, (turn * Math.PI) / 180, nape))}</g>`
+  ATT_ARMS = turned ? o.arms ?? null : null; TURN_FORE = '';
+  let tb = '', tf = '';
+  try { tb = turned ? noCel(() => bodyTurn(f, P, (turn * Math.PI) / 180, nape)) : ''; tf = TURN_FORE; } finally { ATT_ARMS = null; TURN_FORE = ''; if (step0 > 0) warpStep(step0); }
+  const body = turned ? `<g transform="${T}">${tb}</g>`
     : `<g transform="${T}">${nape}<g class="fg-arms fg-ab">${hp.back}</g>${body5(f, P)}<g class="fg-arms">${hp.front}</g>${o.cheer ? up : ''}</g>`;
-  const head = `<g class="fg-head"><g transform="${T}">${hd}</g></g>`;
-  const fore = hp.fore ? `<g class="fg-arms fg-fore"><g transform="${T}">${hp.fore}</g></g>` : '';
+  // An attitude's head tilt turns it about the neck (u y 46), its lean the whole figure about the feet.
+  const head = `<g class="fg-head">${o.tilt ? `<g transform="rotate(${n2(o.tilt)} 100 ${n2(P.hy + 46 * K)})">` : ''}<g transform="${T}">${hd}</g>${o.tilt ? '</g>' : ''}</g>`;
+  const fore = hp.fore || tf ? `<g class="fg-arms fg-fore"><g transform="${T}">${hp.fore}${tf}</g></g>` : '';
   const act = o.actor ? `<g class="fg-up"><g transform="${T}">${raisedArms(f, P, 'up')}</g></g><g class="fg-wv">${raisedArms(f, P, 'wave')}</g>` : '';
   const size = o.size ? ` width="${o.size}" height="${Math.round(o.size * 1.31)}"` : '';
   const shadow = rr(100 - (P.kid ? 46 : 56), 242.6, P.kid ? 92 : 112, 10.4, 5.2, '#1d2440', 'class="fg-shadow" opacity=".16"');
   const open = `<svg viewBox="0 0 200 262"${size} class="fg${P.kid ? ' fg-k' : ''}${o.still ? ' still' : ''}${o.ride && rides(f) ? ' fg-rides' : ''}" ${o.label ? `role="img" aria-label="${o.label}"` : 'aria-hidden="true"'}>`;
-  const actG = `<g class="fg-act"><g class="fg-bob">${body}${head}${fore}${act}</g></g>`;
+  const lean = (svg: string) => (o.lean ? `<g transform="rotate(${n2(o.lean)} 100 ${n2(P.hy + P.G * K)})">${svg}</g>` : svg);
+  if (o.inner) return `${body}${head}${fore}`;
+  const actG = `<g class="fg-act"><g class="fg-bob">${lean(`${body}${head}${fore}${act}`)}</g></g>`;
   if (o.ride && rides(f)) {
     const r = ridePlan(f), m = rideParts(f, r), cid = `fg-rc${r.ay}`;
     // The rider, cut at its seat (the draped robe hides the edge); `data-r` lets an actor move it on a layer instead.
@@ -3750,10 +3783,11 @@ function dvScene(bg: number, x: number, y: number, r: number): string {
   }
 }
 /** Head and shoulders for an avatar disc: SVG markup in the disc's own units (centre 20,20, radius r). */
-export function bustMarkup(f: Fig, r = 17, zoom = false): string {
+export function bustMarkup(f: Fig, r = 17, zoom = false, att?: Parameters<typeof figureSvg>[1]): string {
   const P = plan(f), T = U(P), cape = capeHead(f);
   const hp = holdParts(f, P, cape);
-  const inner = `<g transform="${T}">${capeHead(f) ? '' : hair5(f, 'nape')}<g class="fg-arms">${hp.back}</g>${body5(f, P)}<g class="fg-arms">${hp.front}</g></g>`
+  // (an attitude, attitudes.ts: the figure as that still draws it, turned, tilted, looking its way)
+  const inner = att ? figureSvg(f, { ...att, lean: 0, inner: true }) : `<g transform="${T}">${capeHead(f) ? '' : hair5(f, 'nape')}<g class="fg-arms">${hp.back}</g>${body5(f, P)}<g class="fg-arms">${hp.front}</g></g>`
     + `<g class="fg-head"><g transform="${T}">${head5(f, { xp: !zoom && isMyFigure(f) ? ((restFace() || null) as Xp | null) : null })}</g></g>${hp.fore ? `<g transform="${T}">${hp.fore}</g>` : ''}`;
   const id = `fg${++uid}`;
   const [a, b] = BG[f.bg];
