@@ -5,6 +5,9 @@ const DEFAULTS = {
   tafsir: true,
   /** Characters and moments drawn by Android itself (src/native/stage.ts; owner test 2026-12-01). Android only. */
   nativeAnim: true,
+  /** Reels made by the phone's own Studio engine (src/native/studio/studioNative.ts; owner 2026-12-24). Off until the
+   *  native reel matches the web one on the emulator; Android 12+ only, else the web engine. */
+  nativeStudio: false,
 };
 export type Feature = keyof typeof DEFAULTS;
 

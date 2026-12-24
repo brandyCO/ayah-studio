@@ -7,9 +7,13 @@ import { blurredSprite, put, roundK, sprite, type Sprite } from './textCache';
 
 export type TextEffect =
   | 'fade' | 'rise' | 'descend' | 'blur-in' | 'focus' | 'mist' | 'dissolve' | 'glow' | 'bloom'
-  | 'sweep' | 'ink' | 'lines' | 'drift' | 'settle' | 'zoom' | 'push' | 'still';
+  | 'sweep' | 'ink' | 'lines' | 'drift' | 'settle' | 'zoom' | 'push' | 'still'
+  | 'cascade' | 'recite' | 'goldline';
 
 export const TEXT_EFFECTS: { value: TextEffect; label: string }[] = [
+  { value: 'recite', label: 'As recited' },
+  { value: 'cascade', label: 'Depth focus' },
+  { value: 'goldline', label: 'Golden line' },
   { value: 'rise', label: 'Gentle rise' },
   { value: 'fade', label: 'Fade' },
   { value: 'blur-in', label: 'Soft blur-in' },
@@ -35,6 +39,7 @@ const SPEC: Record<TextEffect, [number, number]> = {
   mist: [1.1, 0.6], dissolve: [0.7, 0.6], glow: [0.7, 0.4], bloom: [0.6, 0.4], sweep: [0.6, 0.35],
   ink: [1.4, 0.35], lines: [0.5, 0.35], drift: [0.8, 0.4], settle: [0.9, 0.35], zoom: [0.9, 0.35],
   push: [0.7, 0.4], still: [0.12, 0.12],
+  cascade: [1.0, 0.35], recite: [0.7, 0.35], goldline: [1.0, 0.35],
 };
 
 export interface TextBlock {
@@ -52,6 +57,9 @@ export interface TextBlock {
   breath?: number;
   /** Tajweed colours: per line, words drawn again over their place, clipped to each coloured range. */
   tajweed?: TajweedWord[][] | null;
+  /** Seconds each word starts being recited, in reading order across the lines (the 'recite' effect).
+   *  Missing → the words come in one after another. */
+  words?: number[] | null;
 }
 
 export interface Highlight {
@@ -114,6 +122,8 @@ export function drawText(ctx: CanvasRenderingContext2D, fx: TextEffect, g: { sta
   const k = Math.min(1, d / 1.5); // less motion for short items
   let alpha = Math.min(p, q), dy = 0, scale = 1, blur = 0, glow = 0;
   let ink: number | null = null, sweep: number | null = null, stagger = false;
+  const motion = MOTION[fx as keyof typeof MOTION];
+  if (motion) alpha = q;
   switch (fx) {
     case 'rise': dy = (1 - p) * 36 * k; break;
     case 'descend': dy = -(1 - p) * 30 * k; break;
@@ -205,6 +215,8 @@ export function drawText(ctx: CanvasRenderingContext2D, fx: TextEffect, g: { sta
     const pic = (n: number) => (lv[n] ? blurredSprite(key, base, lv[n]) : base);
     ctx.globalAlpha = A;
     mix(ctx, pic(i), pic(i + 1), f, top);
+  } else if (motion) {
+    drawMotion(ctx, motion, b, base, key, A, top, age, pad, widths, g.start);
   } else if (stagger) {
     // Lines come in one after another, each with a gentle rise.
     const step = Math.min(0.35, (d * 0.3) / b.lines.length);
@@ -236,7 +248,7 @@ export function drawText(ctx: CanvasRenderingContext2D, fx: TextEffect, g: { sta
     put(ctx, base, 0, top);
   }
 
-  if (b.hl && (ink === null || ink >= 1)) {
+  if (b.hl && (ink === null || ink >= 1) && (!motion || motionDone(motion, b, age, widths))) {
     // The recited word in the highlight colour, exactly over its place on the line: only its colour
     // changes (rule 7), with a soft glow in the same colour. One small picture per word.
     const hl = b.hl;
@@ -333,4 +345,213 @@ function drawTajweed(ctx: CanvasRenderingContext2D, b: TextBlock) {
     }
   });
   ctx.restore();
+}
+
+/* ── Motion specs: per word / per line text animation ─────────────────────────────────────────────
+ * One renderer for preview and export. Words are never shaped on their own: each word is a slice of
+ * the whole line's picture, cut in the middle of the spaces around it, so Arabic joining, marks and
+ * kerning stay exactly as in the line (rule 1). The model follows After Effects' range selector: a
+ * window of units (words or lines) moves through the text in reading order (right to left for
+ * Arabic), each unit easing from a start pose to rest. Respectful motion only (rule 7): opacity,
+ * a small rise, a slight scale settle, soft focus, light. Timing from motion references: 60–80 ms
+ * between words, 0.5–0.8 s per word, decelerating ease (Material 3 emphasized decelerate). */
+
+/** cubic-bezier(x1, y1, x2, y2) as a function of x in 0..1 (CSS easing). */
+function bezier(x1: number, y1: number, x2: number, y2: number) {
+  const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx;
+  const cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+  const X = (u: number) => ((ax * u + bx) * u + cx) * u;
+  const Y = (u: number) => ((ay * u + by) * u + cy) * u;
+  return (x: number) => {
+    if (x <= 0) return 0;
+    if (x >= 1) return 1;
+    let lo = 0, hi = 1, u = x;
+    for (let i = 0; i < 18; i++) { u = (lo + hi) / 2; if (X(u) < x) lo = u; else hi = u; }
+    return Y(u);
+  };
+}
+const EMPH = bezier(0.05, 0.7, 0.1, 1); // Material 3 emphasized decelerate
+const STD = bezier(0.2, 0, 0, 1); // Material 3 standard
+
+interface WordSpec {
+  kind: 'word';
+  dur: number; // seconds per word
+  gap: number; // seconds between words without timings
+  y: number; scale: number; blur: number; // start pose (frame units, factor, blur radius)
+  ghost: number; // opacity of words still to come (0 = hidden)
+  timed: boolean; // starts each word when it is recited (block.words)
+  mask?: boolean; // words rise out of their own line (clipped to it) instead of floating in
+  bloom?: number; // a halo of light behind each word as it arrives (peak alpha), fading over ~1.2 s
+  push?: number; // the block drifts towards the viewer by this much over its time (depth)
+}
+interface LineSpec { kind: 'line'; dur: number; gap: number; edge: number; gold: string }
+type Motion = WordSpec | LineSpec;
+
+const MOTION: Partial<Record<TextEffect, Motion>> = {
+  cascade: { kind: 'word', dur: 1.0, gap: 0.09, y: 0, scale: 1.2, blur: 6, ghost: 0, timed: false, push: 0.02 },
+  recite: { kind: 'word', dur: 0.7, gap: 0.075, y: 0.55, scale: 1, blur: 6, ghost: 0, timed: true, mask: true, bloom: 0.75, push: 0.035 },
+  goldline: { kind: 'line', dur: 1.15, gap: 0.3, edge: 140, gold: '#f6d38a' },
+};
+
+interface WordBox { line: number; x0: number; x1: number }
+const boxCache = new Map<string, WordBox[]>();
+let measurer: CanvasRenderingContext2D | null = null;
+
+/** Every word's slice of the block, in reading order: from the middle of the space before it to the
+ *  middle of the space after it (the line's outer words reach past the line for marks and halos). */
+function wordBoxes(b: TextBlock, key: string, widths: number[]): WordBox[] {
+  const hit = boxCache.get(key);
+  if (hit) return hit;
+  if (!measurer) {
+    const c = typeof document !== 'undefined' ? document.createElement('canvas') : new OffscreenCanvas(4, 4);
+    measurer = c.getContext('2d') as CanvasRenderingContext2D;
+  }
+  const m = measurer;
+  m.font = `${b.size}px ${b.font}`;
+  m.direction = b.dir;
+  const out: WordBox[] = [];
+  b.lines.forEach((line, li) => {
+    const words = line.split(' ').filter(Boolean);
+    const w = widths[li] ?? m.measureText(line).width;
+    const start = b.dir === 'rtl' ? W / 2 + w / 2 : W / 2 - w / 2;
+    const ends: number[] = [], begins: number[] = [];
+    let pre = '';
+    words.forEach((wd, i) => {
+      begins.push(i ? m.measureText(`${pre} `).width : 0);
+      pre = i ? `${pre} ${wd}` : wd;
+      ends.push(m.measureText(pre).width);
+    });
+    words.forEach((_, i) => {
+      const d0 = i ? (ends[i - 1] + begins[i]) / 2 : -90;
+      const d1 = i < words.length - 1 ? (ends[i] + begins[i + 1]) / 2 : w + 90;
+      out.push(b.dir === 'rtl' ? { line: li, x0: start - d1, x1: start - d0 } : { line: li, x0: start + d0, x1: start + d1 });
+    });
+  });
+  if (boxCache.size > 400) boxCache.clear();
+  boxCache.set(key, out);
+  return out;
+}
+
+/** Start time (block age, seconds) of each unit. */
+function unitStarts(mo: Motion, b: TextBlock, n: number, t0: number): number[] {
+  if (mo.kind === 'word' && mo.timed && b.words && b.words.length) {
+    const ws = b.words;
+    return Array.from({ length: n }, (_, i) => Math.max(0, (ws[Math.min(i, ws.length - 1)] ?? 0) - t0));
+  }
+  return Array.from({ length: n }, (_, i) => i * mo.gap);
+}
+
+/** The block has finished coming in (the word highlight waits for it). */
+function motionDone(mo: Motion, b: TextBlock, age: number, widths: number[]): boolean {
+  if (mo.kind === 'line') return age >= (b.lines.length - 1) * mo.gap + lineDur(mo, Math.max(0, ...widths));
+  return age >= 0.15; // the highlight follows the recited word, which is already in
+}
+const lineDur = (mo: LineSpec, w: number) => mo.dur + w / 2400;
+
+function drawMotion(ctx: CanvasRenderingContext2D, mo: Motion, b: TextBlock, base: Sprite, key: string, A: number, top: number, age: number, pad: number, widths: number[], gStart: number) {
+  const lineH = b.size * b.lh;
+  const n = b.lines.length;
+  /** Rows of line i: up to the middle between lines (outer lines reach the picture's edge). */
+  const rows = (i: number) => ({ y0: i ? lineH * i : -pad, y1: i < n - 1 ? lineH * (i + 1) : n * lineH + pad });
+  if (mo.kind === 'word') {
+    if (mo.timed && !(b.words && b.words.length)) {
+      // No word times for this block (a translation): it comes in whole, softly, without a ghost.
+      const p = EMPH(Math.min(1, Math.max(0, age / 0.7)));
+      ctx.globalAlpha = A * p;
+      put(ctx, base, 0, top + (1 - p) * 8);
+      return;
+    }
+    const boxes = wordBoxes(b, key, widths);
+    const starts = unitStarts(mo, b, boxes.length, gStart);
+    const soft = mo.blur > 0 ? blurredSprite(key, base, 6) : null;
+    const halo = mo.bloom ? sprite(`${key}|halo`, base.k, W, -pad, n * lineH + pad, (x) => {
+      x.direction = b.dir; x.font = `${b.size}px ${b.font}`; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillStyle = b.color; x.shadowColor = rgba(b.color, 1); x.shadowBlur = 28 * base.k;
+      b.lines.forEach((line, i) => x.fillText(line, W / 2, lineH * (i + 0.5)));
+    }) : null;
+    ctx.save();
+    if (mo.push) {
+      // Depth: the whole block comes a little closer while it is on screen.
+      const life = Math.max(1, (starts[starts.length - 1] ?? 0) + 3);
+      const s = 1 + mo.push * EMPH(Math.min(1, Math.max(0, age / life)));
+      const cy = top + (n * lineH) / 2;
+      ctx.translate(W / 2, cy); ctx.scale(s, s); ctx.translate(-W / 2, -cy);
+    }
+    const rise = mo.mask ? mo.y * b.size : mo.y;
+    boxes.forEach((bx, i) => {
+      const raw = (age - starts[i]) / mo.dur;
+      const p = EMPH(Math.min(1, Math.max(0, raw)));
+      const op = raw <= 0 ? mo.ghost : mo.ghost + (1 - mo.ghost) * Math.min(1, p * 1.25);
+      if (op * A <= 0.002) return;
+      const r = rows(bx.line);
+      // Masked: while it rises the word is cut to its own line, so it comes up out of the line itself.
+      const clip = mo.mask && raw > 0 && raw < 1
+        ? { x0: bx.x0, x1: bx.x1, y0: lineH * bx.line - b.size * 0.15, y1: lineH * (bx.line + 1) + b.size * 0.25 }
+        : { x0: bx.x0, x1: bx.x1, ...r };
+      const y = top + (raw <= 0 ? 0 : (1 - p) * rise);
+      ctx.save();
+      if (mo.scale !== 1 && p < 1) {
+        const cx = (bx.x0 + bx.x1) / 2, cy = top + lineH * (bx.line + 0.5);
+        const s = mo.scale + (1 - mo.scale) * p;
+        ctx.translate(cx, cy); ctx.scale(s, s); ctx.translate(-cx, -cy);
+      }
+      if (halo && raw > 0) {
+        const since = (age - starts[i]);
+        const lb = mo.bloom! * Math.min(1, since / 0.25) * Math.max(0, 1 - since / 1.4) ** 1.6;
+        if (lb > 0.01) { ctx.globalAlpha = A * lb; put(ctx, halo, 0, y, { x0: bx.x0, x1: bx.x1, ...r }); }
+      }
+      const f = soft && raw > 0 && raw < 1 ? Math.min(1, (1 - p) * 1.4) : 0;
+      if (f > 0.01) {
+        ctx.globalAlpha = A * op * f;
+        put(ctx, soft!, 0, y, clip);
+      }
+      ctx.globalAlpha = A * op * (1 - f);
+      put(ctx, base, 0, y, clip);
+      ctx.restore();
+    });
+    ctx.restore();
+    return;
+  }
+  // Golden line: each line is uncovered in reading order behind a soft edge; a band of warm light
+  // rides the edge, lighting the letters it passes, then they settle to their own colour.
+  const K = base.k;
+  const blockH = n * lineH;
+  const gold = sprite(`${key}|gold|${mo.gold}`, K, W, -pad, blockH + pad, (x) => {
+    x.direction = b.dir;
+    x.font = `${b.size}px ${b.font}`;
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    x.fillStyle = mo.gold;
+    x.shadowColor = rgba(mo.gold, 0.9);
+    x.shadowBlur = 22 * K;
+    b.lines.forEach((line, i) => x.fillText(line, W / 2, lineH * (i + 0.5)));
+  });
+  const E = mo.edge, N = 10;
+  b.lines.forEach((_, i) => {
+    const w = widths[i] ?? 0;
+    const p = STD(Math.min(1, Math.max(0, (age - i * mo.gap) / lineDur(mo, w))));
+    if (p <= 0) return;
+    const R = rows(i);
+    const start = b.dir === 'rtl' ? W / 2 + w / 2 + 70 : W / 2 - w / 2 - 70;
+    const span = (s: Sprite, d0: number, d1: number) => {
+      const x0 = b.dir === 'rtl' ? start - d1 : start + d0;
+      put(ctx, s, 0, top, { x0, x1: x0 + (d1 - d0), ...R });
+    };
+    const run = w + 140 + E;
+    const f = p * run; // the edge's distance from the line's reading start
+    if (f - E > 0) { ctx.globalAlpha = A; span(base, -40, f - E); }
+    for (let s = 0; s < N; s++) {
+      ctx.globalAlpha = A * (1 - (s + 0.5) / N);
+      span(base, f - E + (s * E) / N, f - E + ((s + 1) * E) / N);
+    }
+    if (p < 1) {
+      // The light: strongest just behind the edge, fading back over 2E.
+      const B = 2 * E;
+      for (let s = 0; s < N; s++) {
+        const u = (s + 0.5) / N; // 0 at the trailing end, 1 at the edge
+        ctx.globalAlpha = A * Math.sin(Math.PI * Math.min(1, u * 1.15)) ** 1.5 * 0.9 * Math.min(1, (1 - p) * 6);
+        span(gold, f - E - B + B * (s / N), f - E - B + B * ((s + 1) / N));
+      }
+    }
+  });
 }

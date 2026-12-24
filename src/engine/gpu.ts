@@ -431,3 +431,53 @@ export function gpuFinish(ctx: CanvasRenderingContext2D, f: Finish, frameW: numb
 
 /** Whether the GPU path is in use on this device (Device check). */
 export const gpuActive = () => !!init();
+
+// Scene transitions from gl-transitions (src/engine/glTransitions.ts): two whole pictures in, one out. They need the
+// graphics chip whatever this phone picked for the other effects (there is no 2D version of a lattice of stars), so
+// they ask for it directly; a shader that fails is remembered and its transition falls back to a crossfade.
+const glBroken = new Set<string>();
+let tex2: WebGLTexture | null = null;
+export function gpuTransition(ctx: CanvasRenderingContext2D, from: Src, to: Src, id: string, glsl: string, progress: number): boolean {
+  if (glBroken.has(id)) return false;
+  const g = init();
+  if (!g) return false;
+  const w = from.width, h = from.height;
+  try {
+    const { gl } = g;
+    const key = `gl:${id}`;
+    if (!g.progs.has(key)) {
+      FRAG[key] = `#version 300 es
+precision highp float;
+precision highp int;
+in vec2 uv; out vec4 o;
+uniform sampler2D src; uniform sampler2D dst; uniform float progress; uniform float ratio;
+vec4 getFromColor(vec2 p) { return texture(src, p); }
+vec4 getToColor(vec2 p) { return texture(dst, p); }
+${glsl}
+void main() { o = transition(uv); }`;
+    }
+    size(g, w, h);
+    upload(g, from);
+    tex2 ??= newTex(gl);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, tex2);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, to as TexImageSource);
+    const p = prog(g, key);
+    gl.useProgram(p);
+    gl.uniform1i(gl.getUniformLocation(p, 'dst'), 1);
+    gl.activeTexture(gl.TEXTURE0);
+    run(g, key, { progress, ratio: w / h });
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(g.canvas, 0, 0, w, h, 0, 0, w, h);
+    ctx.restore();
+    return true;
+  } catch (e) {
+    console.warn(`Transition ${id} off`, e);
+    glBroken.add(id);
+    delete FRAG[`gl:${id}`];
+    return false;
+  }
+}

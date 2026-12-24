@@ -69,6 +69,17 @@ export interface SpineOptions {
   setItem?: (lane: LaneId, id: string, from: number, to: number) => void;
 }
 
+/** The timeline drawn by the phone (StudioTimeline.java): the tracks as data, the view as it moves. The page's canvas
+ *  stays under it, empty, for the gestures. */
+export interface SpineMirror {
+  spec(s: object): void;
+  view(left: number, pps: number, vy: number): void;
+  peaks(p: Float32Array, rate: number): void;
+  thumb(key: string, img: HTMLImageElement): void;
+  /** the phone moves the view itself now (its preview plays) */
+  follows(): boolean;
+}
+
 const PAD = 16; // the reel starts this far from the left edge
 const RULER = 24, SCENES = 52, AUDIO = 52, GAP = 8, LANE = 30;
 const Y_SC = RULER + 4, Y_AU = Y_SC + SCENES + GAP;
@@ -160,6 +171,9 @@ export function createSpine(o: SpineOptions) {
     dirty = true;
   }
 
+  let mirror: SpineMirror | null = null;
+  const sentThumbs = new Set<string>();
+  let sentSpec = '', sentView = '';
   const thumb = (src: string) => {
     let img = thumbs.get(src);
     if (!img) {
@@ -202,6 +216,7 @@ export function createSpine(o: SpineOptions) {
     for (const v of out) top = Math.max(top, v);
     if (top > 0) for (let i = 0; i < out.length; i++) out[i] /= top;
     peaks = out;
+    mirror?.peaks(out, peakRate);
     levels = [out];
     for (let lv = out; lv.length > 1;) {
       const up = new Float32Array(Math.ceil(lv.length / 2));
@@ -590,9 +605,70 @@ export function createSpine(o: SpineOptions) {
     ctx.fill();
   }
 
+  /** The tracks as the phone draws them (StudioTimeline.java): seconds, colours as aarrggbb, thumbnails by key. */
+  function mirrorSpec(tl: Timeline): object {
+    const sel = o.selection(), ids = o.scenes(), moving = drag?.kind === 'scene-move' ? drag : null;
+    const argb = (c: string) => { const m = /^#?([0-9a-f]{6})$/i.exec(c); return m ? `ff${m[1]}` : 'ff222222'; };
+    const thumbKey = (src: string) => {
+      const img = thumb(src);
+      if (img && !sentThumbs.has(src)) { sentThumbs.add(src); mirror!.thumb(src, img); }
+      return src;
+    };
+    const b = [0, ...sceneBounds(), tl.duration];
+    const scenes = tl.scenes.map((sc, i) => {
+      const bg = backgroundById(ids[sc.entry] ?? '');
+      return { a: b[i], b: b[i + 1], c: bg.kind === 'color' ? argb(bg.color) : 'ff222222', ...(bg.kind !== 'color' ? { th: thumbKey(bg.thumb) } : {}), ...(moving?.index === i ? { dx: moving.dt } : {}) };
+    });
+    const marks = !moving && tl.scenes.length > 1 ? sceneSpans(sceneRects(tl), o.transition()).slice(0, -1).map((sp) => sp.end) : [];
+    const plan = o.plan();
+    const audio = audioBlocks().map((x, i) => {
+      const ay = plan?.ayat[i];
+      return { a: x.a, b: x.b, off: x.off, l: `${tl.surah.n}:${tl.ayat[i]?.ayah}`, ...(tl.ayat[i]?.seq ? { w: tl.ayat[i].seq!.map((r) => r[1]) } : {}),
+        ...(ay && sel?.kind === 'audio' && sel.index === i ? { ws: [ay.start, ay.last] } : {}) };
+    });
+    const lns = lanes().map((lane) => lane.items.map((it) => {
+      const sp = itemSpan(lane.id, it);
+      return { a: sp.from, b: sp.to, c: argb(it.color), l: it.label, ...(it.thumb ? { th: thumbKey(it.thumb) } : {}),
+        ...(sel?.kind === 'item' && sel.lane === lane.id && sel.id === it.id ? { sel: true } : {}), ...(it.readonly ? { ro: true } : {}) };
+    }));
+    let ro: object | undefined;
+    if (drag && (drag.kind === 'audio-head' || drag.kind === 'audio-tail' || drag.kind === 'audio-move')) {
+      const bl = audioBlocks()[drag.index], ay = plan?.ayat[drag.index];
+      const text = drag.kind === 'audio-move' ? `${drag.index ? 'pause' : 'quiet before'} ${drag.gap.toFixed(3)} s`
+        : drag.kind === 'audio-head' ? `silence before words ${ay ? (ay.start - bl.a).toFixed(3) : '–'} s${drag.head >= drag.trim.maxHead - 1e-3 ? ' · first word' : ''}`
+          : `silence after words ${ay ? (bl.b - ay.last).toFixed(3) : '–'} s${drag.tail >= drag.trim.maxTail - 1e-3 ? ' · last word' : ''}`;
+      ro = { text, x: drag.kind === 'audio-tail' ? bl.b : bl.a, y: Y_AU + AUDIO + 6 };
+    } else if (drag?.kind === 'reel-end') {
+      const at = tl.duration + drag.tail - drag.tail0;
+      ro = { text: `end +${drag.tail.toFixed(1)} s after the last word`, x: at, y: Y_AU + AUDIO + 6, line: at };
+    } else if (drag?.kind === 'item' && drag.moved) {
+      const id = drag.id, k = lanes().findIndex((l) => l.items.some((x) => x.id === id));
+      ro = { text: `${drag.from.toFixed(2)} – ${drag.to.toFixed(2)} s`, x: drag.part === 'end' ? drag.to : drag.from, y: laneY(k) - 22 };
+    }
+    const zs = getComputedStyle(zoomIn), hx = (c: string) => { const m = c.match(/[\d.]+/g); return m ? 'ff' + m.slice(0, 3).map((v) => Math.round(+v).toString(16).padStart(2, '0')).join('') : 'ffffffff'; };
+    const zoomLook = { bg: hx(zs.backgroundColor), bd: hx(zs.borderTopColor), c: hx(zs.color), z: parseFloat(zs.fontSize) || 15 };
+    return { zoom: zoomLook, dur: tl.duration, scenes, marks, audio, lanes: lns, keys: o.keys?.() ?? [], content: contentH(),
+      sel: sel?.kind === 'scene' || sel?.kind === 'audio' ? { k: sel.kind, i: sel.index } : null, moving: !!moving, edge: drag?.kind === 'scene-edge', ...(ro ? { ro } : {}) };
+  }
+
   function draw() {
     const tl = o.timeline();
     const w = Wc();
+    if (mirror && tl) {
+      // The phone draws: the page's canvas stays clear, under it for the gestures.
+      if (!pps) pps = Math.min(90, Math.max(30, (w / 2 - PAD) / tl.duration));
+      follow();
+      vy = Math.min(vy, maxVy());
+      if (sentSpec === 'clear') { screen.setTransform(1, 0, 0, 1, 0, 0); screen.clearRect(0, 0, canvas.width, canvas.height); }
+      if (tracksDirty || drag || sentSpec === 'clear') {
+        tracksDirty = false;
+        const js = JSON.stringify(mirrorSpec(tl));
+        if (js !== sentSpec) { sentSpec = js; mirror.spec(JSON.parse(js)); }
+      }
+      const v = `${left.toFixed(4)},${pps},${vy}`;
+      if (v !== sentView && !(o.playing() && mirror.follows())) { sentView = v; mirror.view(left, pps, vy); }
+      return;
+    }
     const dpr = canvas.width / Math.max(1, w);
     screen.setTransform(dpr, 0, 0, dpr, 0, 0);
     screen.clearRect(0, 0, w, height);
@@ -895,6 +971,12 @@ export function createSpine(o: SpineOptions) {
     el,
     setAudio,
     invalidate: () => (dirty = tracksDirty = true),
+    /** Hand the drawing to the phone (null: the page draws again). */
+    mirrorTo(m: SpineMirror | null) {
+      mirror = m; sentSpec = m ? 'clear' : ''; sentView = ''; sentThumbs.clear();
+      if (m && peaks) m.peaks(peaks, peakRate);
+      dirty = tracksDirty = true;
+    },
     /** Redraw the playhead and markers only (the tracks are unchanged). */
     refresh: () => (dirty = true),
     /** Redraw if something changed (call once per animation frame); follows the playhead while playing. */

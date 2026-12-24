@@ -676,6 +676,8 @@ section.sheet .sheet-head h2 { font-size: var(--fs-base); }
 .tool.on .tool-icon { color: var(--accent); }
 .tool.on { color: var(--accent); }
 .tool:disabled { opacity: .3; cursor: default; }
+/* The phone draws the top bar, transport and tool bar (src/native/studio/studioBars.ts): the page's keep their place. */
+.studio.nbars .top-left, .studio.nbars .top-right > :not(.quality-menu), .studio.nbars .transport > *, .studio.nbars .toolbar > * { visibility: hidden; }
 .tool.back { border-inline-end: 1px solid var(--line); border-radius: 0; margin-inline-end: 4px; min-width: 58px; color: var(--muted); }
 .tool .dot { width: 20px; height: 20px; }
 
