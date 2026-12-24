@@ -6,7 +6,7 @@ import { nativeSheet } from '../kit';
 import { SEP, alpha, card, chip, iconArt, img, mix, signInHero, surface, tx, type Built, type Look, type Taps } from './base';
 import { overlay } from './overlay';
 import { GO, ask, ayahsOf, btn, cap, dayFull, dayWord, dueWord, editRange, green, head, letterDisc, link, loadSurahs, nameOf, orange, pickLine, pill, red, shapes, shareText, today, what, type RangeEdit } from './classParts';
-import { BODIES, WHITE, coin, face, faceOf, figOf, hue, markCoin, newLook, portionCard, sky, skyTop, starCard, weekStars } from './classLook';
+import { BODIES, WHITE, classSky, coin, face, faceOf, figOf, hue, markCoin, newLook, portionCard, sky, skyTop, starCard, weekStars } from './classLook';
 import { account, onAccount } from '../../cloud/auth';
 import { cl, type ClassKey } from '../../i18n/classroom';
 import { dir, t } from '../../i18n';
@@ -177,10 +177,10 @@ function openName(title: string, value: string, done: (v: string) => void) {
 function openSettings(cid: string) {
   const c0 = openClasses().find((x) => x.id === cid);
   if (!c0) return;
-  let name = c0.name, by = c0.by, first = true, busy = false;
+  let name = c0.name, by = c0.by, first = true, busy = false, soon = 0;
   const pg = overlay('class-set', async (tp, L, close) => {
     const c = openClasses().find((x) => x.id === cid) ?? c0, r = roster(cid), all = classKept()?.teach ?? [];
-    const right = await iconArt('right', 18, L.muted), s = first; first = false;
+    const right = await iconArt('right', 18, L.muted), me = myFigureCode(), s = first; first = false;
     const dirty = name.trim() !== c.name || by.trim() !== c.by;
     const f = (id: string, label: string) => colN({ gap: 6 }, tx(label, 14, L.muted, { wt: 800 }), colN({ id, h: 50, r: 14, bg: L.card, bd: [1.5, L.outline] }));
     const door = (k: string, label: string, sub: string, go: () => void, c1 = L.text) => row({ k, minH: 52, p: [8, 2, 8, 2], gap: 10, al: 'c', tap: tp.on(() => { haptic(6); go(); }), label }, colN({ grow: 1, gap: 1 }, tx(label, 17, c1, { wt: 800 }), sub ? tx(sub, 14, L.muted, { wt: 600 }) : null), img(right, 18));
@@ -188,6 +188,8 @@ function openSettings(cid: string) {
     const others = all.filter((x) => x.id !== cid);
     return { top: await head(tp, L, c.name, '', () => close()),
       body: colN({ p: [16, 16, 60, 16], gap: 18 },
+        // the class as a student meets it, with the names as they are being written
+        await classSky('seen', name.trim() || c.name, by.trim() || c.by, me ? tp.actor('set-me', me, 88, 112) : null),
         colN({ gap: 12 }, f('f:name', cl('cl.name')), f('f:by', cl('cl.by')), dirty ? btn(L, cl('cl.save'), tp.on(save), 'go', { op: busy ? 0.6 : 1 }) : null),
         card(L, { gap: 0, p: [4, 14, 4, 14] }, door('inv', cl('cl.invite'), cl('cl.inviteSub'), () => openInvite(cid)), door('add', cl('cl.addKept'), cl('cl.addKeptSub'), () => openAdd(cid)),
           r?.plan.selling ? door('plan', cl('cl.pl.title'), cl('cl.pl.used', { a: r.plan.used, b: r.plan.seats }), openPlan) : null),
@@ -202,7 +204,7 @@ function openSettings(cid: string) {
         tx(cl('cl.kids'), 14, L.muted, { wt: 500 }),
         row({ jc: 'c' }, link(L, cl('cl.close'), tp.on(() => { void ask(cl('cl.closeAsk', { name: c.name }), cl('cl.closeSub'), cl('cl.close')).then((y) => { if (y) void classClose(cid).then(() => close()).catch(failed); }); }), red(L)))),
       fields: [{ id: 'f:name', value: s ? name : undefined }, { id: 'f:by', value: s ? by : undefined }].map((x) => ({ ...x, c: L.text, hc: L.muted, z: 17, pad: 14, enter: 'done' as const, rtl: dir() === 'rtl' })) };
-  }, { events: ['class-changed'], onField: (id, v, submit) => { const d = name.trim() !== c0.name || by.trim() !== c0.by; if (id === 'f:name') name = v.slice(0, 40); else by = v.slice(0, 40); if (submit || d !== (name.trim() !== c0.name || by.trim() !== c0.by)) pg.paint(); } });
+  }, { events: ['class-changed'], onField: (id, v, submit) => { if (id === 'f:name') name = v.slice(0, 40); else by = v.slice(0, 40); clearTimeout(soon); soon = window.setTimeout(() => pg.paint(), submit ? 0 : 250); } });
 }
 
 /** What can be done with one student: the name, the phone they joined with, off the class. */
