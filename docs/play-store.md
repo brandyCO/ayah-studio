@@ -138,16 +138,21 @@ PRIVATE BY DESIGN
     the phone in public builds; "Record me" stays on the phone), Contacts, Calendar, Messages (cheers are fixed lists, no
     chat), Health and fitness, Files and docs (your own media and logo stay on the phone), Web browsing, Financial info other
     than purchase history.
-  - **When voice checking ships to the public** (or Family ships with recordings), change Audio to: **Voice or sound
-    recordings: Collected Yes, Shared No, Optional, App functionality.** Voice checking alone would be "Processed ephemerally:
-    Yes" (parts checked in memory, not stored), but the opt-in clips (Help improve the harakat check / Help Monaya listen
-    better) and Family recordings are stored, so answer Processed ephemerally: **No**.
+  - **Two versions — use the one that matches the build going live:**
+    - *Without Family* (today's build): the answers above as they are; privacy page = `public/privacy.html`.
+    - *With Family* (the build that ships Family for 13+): privacy page = `docs/legal/privacy-with-family.html`
+      (made by `node scripts/legal-variants.mjs`; copy it over `public/privacy.html` in that build), and change:
+      - Audio → **Voice or sound recordings: Collected Yes, Shared No, Processed ephemerally No, Optional, App
+        functionality** (a recitation the user chooses to send to their family; stored, family members only).
+      - App activity → Other user-generated content: add "family cheers, du'a, goals and weekly summaries, seen only by
+        the user's own family".
+      - Location stays **No** (the phone sends only its time-zone offset and the time of its next Friday Maghrib).
+    - Voice checking in public builds would also make Audio collected (opt-in clips are stored): same Audio answer.
   - Security practices: no independent security review; not designed for children (Families policy: the target audience is
     13+; the Kids space is a parent's mode on the parent's device).
 - **Foreground services** (Policy → App content → Foreground service permissions):
-  - `dataSync`: keeps a reel export and reciter downloads running when the user leaves the app.
   - `mediaPlayback`: plays the recitation with the screen off.
-  - Play asks for a short video of each. Record one on the phone: start an export and leave the app, then start listening and lock the screen.
+  - Play asks for a short video of each. Record one on the phone: start listening and lock the screen (no `dataSync` any more: removed on Android 8 Dec).
 - **Health, financial, news, government:** Not applicable.
 
 ## 4. Release
