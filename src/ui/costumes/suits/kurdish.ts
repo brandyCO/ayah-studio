@@ -128,7 +128,7 @@ const beats: Move[] = [
   { at: T.in2, in: 0.3, feel: 'soft', to: { ...INHALE, tall: 1.08, hp: 12, hh: -5, s0: -11, s1: -11, py: -2, heel0: 14, heel1: 14, cheek: 1, a0: 152, a1: 28 } }, { at: T.blow2, in: 0.13, feel: 'pop', to: { ...PUFF, tall: 0.93, bend: 8, bend2: 8, hp: -12, hh: 8, py: 13, heel0: 0, heel1: 0, press: 0.02 } }, { at: T.blow2 + 0.02, in: 0.12, feel: 'soft', to: { blow: 1.25 } }, { at: T.blow2 + 0.4, in: 0.2, feel: 'soft', to: { blow: 0 } },
   { at: T.reach, in: 0.3, feel: 'soft', to: PEEK, lag: { lift: 0.24, pin0: 0.02, hr: 0.22 } },
   { at: T.fling, in: 0.22, feel: 'pop', to: FLING },
-  { at: T.home, in: 0.36, feel: 'pop', to: 'rest', lag: { a0: 0.02, b0: 0.05, hy: 0.06, hr: 0.05 } }, ...folds(T.home),
+  { at: T.home - 0.06, in: 0.14, feel: 'soft', to: { f0: 40, a0: 128, b0: 246 } }, { at: T.home, in: 0.36, feel: 'pop', to: 'rest', lag: { a0: 0.09, b0: 0.09, f0: 0.18, hy: 0.06, hr: 0.05 } }, ...folds(T.home),
 ];
 /** What the loose end does: folded up over the crown, blown up off his face, held up by a corner. */
 const BLOWN = [0, 0.75, 1.35, 1.9, 2.3, 2.6], HELD = [0, 0.32, 0.55, 0.75, 0.9, 0.9], ASIDE = [0, 0.3, 0.5, 0.7, 0.82, 0.85];
@@ -194,7 +194,9 @@ export const man: Costume = {
       C.hy += beats(T.odd + 0.16, 1, 0.42) * 9; C.tuck += beats(T.bow + 0.5, 1, 0.5) * 0.02;
     },
     will({ t, C, K }) { const e = K.end.bend, fl = C.blow * Math.sin(t * 58) * 0.16; for (let i = 1; i < 6; i++) e[i] = [LEAN[i] * C.tuck + ASIDE[i] * C.lift + fl * (i / 5) * 0.5, UP[i] * C.tuck + (1 - Math.min(1, Math.max(0, C.tuck))) * (BLOWN[i] * C.blow + HELD[i] * C.lift + fl * (i / 5))]; },
-    own({ t, C, p, F, L }) {
+    own({ t, C, p, F, L, K }) {
+      // (the bow is only tied as he stops: its two ends start from there, not from the whirl)
+      if (t < 1.47) { K.endA.reset(); K.endB.reset(); }
       p.puff = C.puff; p.loose = t < 1.46 ? 1 : 0; const u = (t - T.in) / (T.stop - T.in); p.spin = u >= 0 && u < 1 ? Math.floor((1 - (1 - u) ** 1.5) * SPIN * 3) % SPIN : -1;
       L.ribbon = ribbon(Math.min(t, 1.46), [F.waist[0] + C.go, F.waist[1] - 3 - C.up, 0]);
     },
