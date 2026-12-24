@@ -94,7 +94,10 @@ export function mount(root: HTMLElement): () => void {
       svgArt('sp-badge-big', SUPPORT_BADGE, 96, 96, WHITE, '0 0 100 100'),
       ...[1, 2, 3].map((o) => svgArt(`sp-door:${o}`, doorSvg(o), 30, 30, WHITE, '0 0 100 100')),
     ]);
-    const meK = await drawn(`sp-me:${pose}:${code}:${Math.round(92 * k)}`, () => svgEl(figureSvg(parse(code) ?? DEFAULT, { still: true, plain: true, pose })), Math.round(92 * k), Math.round(92 * k * 1.31));
+    // All three poses drawn with the page (kept), so a pose change never waits for its picture (QA run 468: ~0.7 s blank).
+    const poses = await Promise.all((['welcome', 'grateful', 'cheer'] as const).map((p0) => drawn(`sp-me:${p0}:${code}:${Math.round(92 * k)}`,
+      () => svgEl(figureSvg(parse(code) ?? DEFAULT, { still: true, plain: true, pose: p0 })), Math.round(92 * k), Math.round(92 * k * 1.31))));
+    const meK = poses[pose === 'welcome' ? 0 : pose === 'grateful' ? 1 : 2];
     // The visitors turn toward the door (the shared attitudes: each its own tilt, gaze and arms, eyes open).
     const toward = dir() === 'rtl' ? 'left' : 'right', moods: Attitude[] = ['thinking', 'kind', 'eager']; // eyes open on the door, never closed while walking in
     const visitors = await Promise.all(VISITORS.map(([f], i) => { const fw = Math.round(VISITORS[i][2] * k), fh = Math.round(fw * 1.31);
