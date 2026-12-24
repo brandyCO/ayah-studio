@@ -250,8 +250,13 @@ function drawScene(ctx: CanvasRenderingContext2D, s: SceneSpan, t: number, m: Ba
   const zoom = (o.zoom ?? 1) * (blur > 0 ? 1 + (blur * BLUR_MAX * 3) / W : 1); // blurred edges stay outside the frame
   const dx = o.dx ?? 0, dy = o.dy ?? 0;
   const b = m?.bg;
-  ctx.fillStyle = b?.kind === 'color' ? b.color : '#000';
-  ctx.fillRect(0, 0, W, H);
+  // A picture or video covers the whole frame: no black under it, or a scene fading in over another
+  // (globalAlpha < 1) would also lay its black at that alpha and dim the crossfade mid-way.
+  const covers = (b?.kind === 'image' && !!m!.image) || (b?.kind === 'video' && !!m!.video);
+  if (!covers || ctx.globalAlpha >= 1) {
+    ctx.fillStyle = b?.kind === 'color' ? b.color : '#000';
+    ctx.fillRect(0, 0, W, H);
+  }
   if (blur > 0 && b?.kind !== 'color') {
     // This scene's own blur (Adjust): drawn sharp into a layer, blurred on the GPU (blurred()).
     return blurred(ctx, (c) => drawScene(c, s, t, m, o, { ...adj!, blur: 0 }, kb), blur * BLUR_MAX);

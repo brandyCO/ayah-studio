@@ -420,8 +420,8 @@ final class StudioRender {
                 rot = 0;
             }
         } else if (isColor) {
-            fill(c, new RadialGradient(W / 2, H * 0.45f, H * 0.75f, new int[] { Color.argb(0.07f, 1, 1, 1), Color.argb(0.07f, 1, 1, 1), Color.argb(0.25f, 0, 0, 0) },
-                new float[] { 0, 100 / (H * 0.75f), 1 }, Shader.TileMode.CLAMP), null, 1);
+            fill(c, Studio.radial(W / 2, H * 0.45f, H * 0.75f, new int[] { Color.argb(0.07f, 1, 1, 1), Color.argb(0.07f, 1, 1, 1), Color.argb(0.25f, 0, 0, 0) },
+                new float[] { 0, 100 / (H * 0.75f), 1 }), null, 1);
         }
         float br = adj != null ? (float) adj.optDouble("b", 0) : 0;
         if (Math.abs(br) > 0.005f) {
@@ -498,11 +498,11 @@ final class StudioRender {
         }
         if (tr.equals("leak")) {
             float cx = W * (1.15f - 1.3f * pr), cy = H * 0.32f;
-            fill(c, new RadialGradient(cx, cy, H * 0.75f, new int[] { Color.argb(0.6f * bump, 1, 190 / 255f, 110 / 255f), Color.argb(0.25f * bump, 1, 130 / 255f, 70 / 255f), Color.argb(0, 1, 120 / 255f, 60 / 255f) },
-                new float[] { 0, 0.45f, 1 }, Shader.TileMode.CLAMP), BlendMode.SCREEN, 1);
+            fill(c, Studio.radial(cx, cy, H * 0.75f, new int[] { Color.argb(0.6f * bump, 1, 190 / 255f, 110 / 255f), Color.argb(0.25f * bump, 1, 130 / 255f, 70 / 255f), Color.argb(0, 1, 120 / 255f, 60 / 255f) },
+                new float[] { 0, 0.45f, 1 }), BlendMode.SCREEN, 1);
         } else if (tr.equals("lightbloom")) {
-            fill(c, new RadialGradient(W / 2, H * 0.45f, H * 0.8f, new int[] { Color.argb(0.75f * bump, 1, 236 / 255f, 196 / 255f), Color.argb(0.35f * bump, 1, 200 / 255f, 130 / 255f), Color.argb(0, 1, 184 / 255f, 92 / 255f) },
-                new float[] { 0, 0.4f, 1 }, Shader.TileMode.CLAMP), BlendMode.SCREEN, 1);
+            fill(c, Studio.radial(W / 2, H * 0.45f, H * 0.8f, new int[] { Color.argb(0.75f * bump, 1, 236 / 255f, 196 / 255f), Color.argb(0.35f * bump, 1, 200 / 255f, 130 / 255f), Color.argb(0, 1, 184 / 255f, 92 / 255f) },
+                new float[] { 0, 0.4f, 1 }), BlendMode.SCREEN, 1);
         } else if (tr.equals("clouddrift")) {
             for (float[] cl : CLOUDS) {
                 float cy = H * (cl[1] + 0.9f - 1.8f * pr), r = W * cl[2];
@@ -510,8 +510,8 @@ final class StudioRender {
                 c.translate(W * cl[0], cy);
                 c.scale(1, cl[3]);
                 p.reset();
-                p.setShader(new RadialGradient(0, 0, r, new int[] { Color.argb(0.85f * bump, 240 / 255f, 234 / 255f, 246 / 255f), Color.argb(0.45f * bump, 225 / 255f, 216 / 255f, 238 / 255f), Color.argb(0, 225 / 255f, 216 / 255f, 238 / 255f) },
-                    new float[] { 0, 0.6f, 1 }, Shader.TileMode.CLAMP));
+                p.setShader(Studio.radial(0, 0, r, new int[] { Color.argb(0.85f * bump, 240 / 255f, 234 / 255f, 246 / 255f), Color.argb(0.45f * bump, 225 / 255f, 216 / 255f, 238 / 255f), Color.argb(0, 225 / 255f, 216 / 255f, 238 / 255f) },
+                    new float[] { 0, 0.6f, 1 }));
                 c.drawRect(-r, -r, r, r, p);
                 c.restore();
             }

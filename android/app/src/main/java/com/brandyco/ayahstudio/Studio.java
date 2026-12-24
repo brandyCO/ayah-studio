@@ -3,6 +3,8 @@ package com.brandyco.ayahstudio;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.RadialGradient;
+import android.graphics.Shader;
 import android.graphics.Typeface;
 import java.util.HashMap;
 import java.util.Map;
@@ -24,7 +26,7 @@ final class Studio {
         switch (which) {
             case "ar": f = asset("studio-fonts/UthmanicHafs.ttf"); break;
             case "name": f = asset("studio-fonts/AmiriQuran.ttf"); break;
-            case "round": f = asset("studio-fonts/Nunito-latin.ttf"); break;
+            case "round": f = asset("studio-fonts/Nunito-latin.ttf", "'wght' 400"); break; // variable font: its default is 200, the web draws 400
             case "elegant": f = asset("studio-fonts/CormorantGaramond.ttf"); break;
             case "sans": f = Typeface.DEFAULT; break;
             case "ui": f = Typeface.create(Typeface.DEFAULT, 500, false); break;
@@ -34,27 +36,61 @@ final class Studio {
         faces.put(which, f);
         return f;
     }
-    private static Typeface asset(String path) {
-        try { return Typeface.createFromAsset(app.getAssets(), path); } catch (Exception e) { return null; }
+    private static Typeface asset(String path) { return asset(path, null); }
+    private static Typeface asset(String path, String axes) {
+        try {
+            Typeface.Builder b = new Typeface.Builder(app.getAssets(), path);
+            if (axes != null) b.setFontVariationSettings(axes);
+            return b.build();
+        } catch (Exception e) { return null; }
     }
 
     static Paint fontPaint(String which, float px) {
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG | Paint.LINEAR_TEXT_FLAG);
+        p.setHinting(Paint.HINTING_OFF); // widths as the web canvas lays them out (no hinted advances)
         p.setTypeface(face(which));
         p.setTextSize(px);
         return p;
     }
     static Paint uiPaint(float px, boolean medium) {
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG | Paint.LINEAR_TEXT_FLAG);
+        p.setHinting(Paint.HINTING_OFF); // widths as the web canvas lays them out (no hinted advances)
         p.setTypeface(face(medium ? "ui" : "sans"));
         p.setTextSize(px);
         return p;
     }
 
-    /** The baseline for text centred on y (canvas textBaseline 'middle'). */
+    /** A radial gradient whose colours mix as the web canvas mixes them: unpremultiplied (Skia mixes
+     *  premultiplied, so white at 7 % → black at 25 % went darker on the phone). Where neighbouring stops
+     *  differ in colour, extra stops are put in between with the web's mix; same-colour fades are unchanged. */
+    static RadialGradient radial(float x, float y, float r, int[] cols, float[] pos) {
+        java.util.ArrayList<Integer> oc = new java.util.ArrayList<>();
+        java.util.ArrayList<Float> op = new java.util.ArrayList<>();
+        for (int i = 0; i < cols.length; i++) {
+            if (i > 0 && (cols[i] & 0xffffff) != (cols[i - 1] & 0xffffff)) {
+                int a = cols[i - 1], b = cols[i];
+                for (int j = 1; j < 12; j++) {
+                    float f = j / 12f;
+                    oc.add(Color.argb(Math.round(Color.alpha(a) + (Color.alpha(b) - Color.alpha(a)) * f), Math.round(Color.red(a) + (Color.red(b) - Color.red(a)) * f),
+                        Math.round(Color.green(a) + (Color.green(b) - Color.green(a)) * f), Math.round(Color.blue(a) + (Color.blue(b) - Color.blue(a)) * f)));
+                    op.add(pos[i - 1] + (pos[i] - pos[i - 1]) * f);
+                }
+            }
+            oc.add(cols[i]); op.add(pos[i]);
+        }
+        int[] c = new int[oc.size()]; float[] q = new float[op.size()];
+        for (int i = 0; i < c.length; i++) { c[i] = oc.get(i); q[i] = op.get(i); }
+        return new RadialGradient(x, y, r, c, q, Shader.TileMode.CLAMP);
+    }
+
+    /** The baseline for text centred on y, as canvas textBaseline 'middle' in Chromium: half way between the
+     *  em box's top and bottom, the font's ascent and descent scaled so together they make one em (Blink's
+     *  normalized ascent / descent), not the raw metrics, which put tall Quran fonts lower than the web. */
     static float middle(Paint p, float y) {
         Paint.FontMetrics m = p.getFontMetrics();
-        return y - (m.ascent + m.descent) / 2;
+        float a = -m.ascent, d = m.descent;
+        if (a + d <= 0) return y;
+        return y + p.getTextSize() * (a - d) / (2 * (a + d));
     }
 
     /** Canvas shadowBlur b (sigma = b / 2) as Android's shadow radius (sigma = 0.57735 r + 0.5). */

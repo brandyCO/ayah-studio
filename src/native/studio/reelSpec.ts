@@ -87,6 +87,7 @@ function gradeLayers(g: string | undefined, amount: number): [string, string][] 
 export function unsupported(project: Project, tl: Timeline): string[] {
   const out: string[] = [];
   if (project.cinema) out.push('cinema');
+  if (['recite', 'cascade', 'goldline'].includes(project.textEffect)) out.push('word-motion');
   if (project.touches?.some((x) => [0, tl.duration / 2, tl.duration].some((t) => touchLevel(project.touches, project.touchSpans, x, t) > 0) || project.touchSpans?.[x])) out.push('touches');
   if (project.motion && (project.motion.text || project.motion.bg || project.motion.en || project.motion.title)) out.push('motion');
   if (project.overlays?.length) out.push('overlays');

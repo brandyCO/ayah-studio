@@ -9,6 +9,7 @@ import { reciterById } from '../src/data/reciters';
 import { loadMeta, surahText, surahTranslation } from '../src/data/quran';
 import type { TextEffect } from '../src/engine/effects';
 import { W } from '../src/engine/layout';
+import { reelSpec, unsupported } from '../src/native/studio/reelSpec';
 
 const q = new URLSearchParams(location.search);
 const width = Number(q.get('w') ?? 720);
@@ -26,30 +27,38 @@ async function main() {
   c.width = width; c.height = Math.round(width * 16 / 9);
   const ctx = c.getContext('2d')!;
   const p: Project = newProject(S, from, to, rid);
-  p.textMode = 'ayah'; p.translationMode = 'ayah';
+  p.textMode = (q.get('mode') ?? 'ayah') as Project['textMode']; p.translationMode = 'ayah';
   p.textEffect = (q.get('fx') ?? 'recite') as TextEffect;
-  p.scenes = [q.get('bg') ?? 'night'];
+  p.scenes = (q.get('bg') ?? 'night').split(',');
+  p.sceneMode = (q.get('sm') ?? (p.scenes.length > 1 ? 'ayah' : 'single')) as Project['sceneMode'];
+  if (q.get('tr')) p.transition = q.get('tr') as Project['transition'];
+  if (q.get('grade')) p.grade = q.get('grade') as Project['grade'];
+  if (q.get('scrim')) p.scrim = q.get('scrim') as Project['scrim'];
+  if (q.get('gap')) p.gap = q.get('gap') as Project['gap'];
   if (q.get('hl')) p.highlight = true;
   if (q.get('size')) p.arSize = Number(q.get('size'));
   if (q.get('font')) p.enFont = q.get('font') as Project['enFont'];
+  if (q.get('kb')) p.kb = true;
   if (q.get('look')) { p.kb = true; p.cinema = true; p.gap = 'hold'; }
   p.tightStart = false;
   const plan0 = planClipReel(from, durs, { texts: ar, segments: ar.map((_, i) => wj.a[String(from + i)] as unknown[]) });
   const plan = arrangeReel(plan0, pacing(p));
   const tl = buildTimeline(ctx, {
     surah: meta[S - 1], reciter: reciterById(rid), plan, arabic: ar, english: en,
-    meanings: ar.map(() => []), mode: 'ayah', wordsPerStep: 2, translationMode: 'ayah', style: frameStyle(p),
-    sceneMode: 'single', sceneCount: 1, sceneLengths: [],
+    meanings: ar.map(() => []), mode: p.textMode, wordsPerStep: p.wordsPerStep, translationMode: 'ayah', style: frameStyle(p),
+    sceneMode: p.sceneMode, sceneCount: p.scenes.length, sceneLengths: [],
   });
-  const id = p.scenes[0];
-  const bgo = id.startsWith('photo:') ? { id, label: id, kind: 'image' as const, src: `/backgrounds/tasbih/${id.slice(6)}.webp`, thumb: '' } : backgroundById(id)!;
-  const media = [await loadBackground(bgo)];
+  const bgOf = (id: string) => id.startsWith('photo:') ? { id, label: id, kind: 'image' as const, src: `/backgrounds/tasbih/${id.slice(6)}.webp`, thumb: '' } : backgroundById(id)!;
+  const media = await Promise.all(p.scenes.map((id) => loadBackground(bgOf(id))));
+  const specMedia = p.scenes.map((id, i) => { const b = bgOf(id); return b.kind === 'color' ? { k: 'color' as const, c: (b as { color?: string }).color ?? '#000' } : { k: 'image' as const, f: `bg${i}.img` }; });
   const k = c.width / W;
   const frame = (t: number) => { ctx.setTransform(k, 0, 0, k, 0, 0); render(ctx, t, p, tl, media); };
   for (let i = 0; i < 3; i++) { frame(1); await new Promise((r) => setTimeout(r, 50)); }
   Object.assign(window, {
     dbg: () => tl.ayat.map((a) => ({ seq: a.seq, words: a.words, ev: a.events.map((e) => ({ first: e.first, last: e.last, start: e.start, counts: e.ar.counts, lines: e.ar.lines })) })),
     fxReady: { duration: tl.duration, offsets: plan.offsets, offsets0: plan0.offsets },
+    spec: () => JSON.stringify({ unsupported: unsupported(p, tl), spec: reelSpec(p, tl, specMedia) }),
+    bgSrc: () => p.scenes.map((id) => bgOf(id).src ?? ''),
     frameAt: (t: number) => { frame(t); return c.toDataURL('image/jpeg', 0.92); },
   });
 }
