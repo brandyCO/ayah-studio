@@ -12,7 +12,7 @@ const { openFajrChestNative, openNotesAskNative, openWidgetOfferNative, openBadg
 if (s === 'friend') {
   const f = await import('/src/ui/figure.ts'); const fr = await import('/src/i18n/friends.ts');
   const them = f.encode({ ...f.DEFAULT, body: 1, head: 4, headC: 3, outC: 5 });
-  (await import('/src/native/screens/firstFriend.ts')).openFirstFriendNative({ me: f.encode(f.DEFAULT), them, initial: 'A', title: fr.ft('fr.firstTitle', { name: 'Aisha' }), body: fr.ft('fr.firstBody'), light: 25, claim: t('cel.claim'), onClaim() {} });
+  (await import('/src/native/screens/firstFriend.ts')).openFirstFriendNative({ me: f.encode(f.DEFAULT), them, initial: 'A', title: fr.ft('fr.firstTitle', { name: '\u2068Aisha\u2069' }), body: fr.ft('fr.firstBody'), light: 25, claim: t('cel.claim'), onClaim() {} });
   // The phone's stage draws both characters in their boxes; the stand-in shows the still figures there instead.
   await new Promise((r) => setTimeout(r, 900));
   for (const [id, code] of [['ff-me', f.encode(f.DEFAULT)], ['ff-them', them]]) {

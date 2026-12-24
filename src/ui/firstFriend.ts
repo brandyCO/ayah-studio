@@ -20,7 +20,8 @@ export function onFriendMade(e: CustomEvent<FriendMade>) {
 }
 
 async function show(m: FriendMade) {
-  const name = m.name ?? ft('fr.aFriend');
+  // The name isolated (FSI … PDI): a Latin name inside an Arabic line keeps its place ("أنت و{name}").
+  const name = `\u2068${m.name ?? ft('fr.aFriend')}\u2069`;
   const o = { title: ft('fr.firstTitle', { name }), body: ft('fr.firstBody'), light: FIRST_FRIEND_LIGHT, claim: t('cel.claim'), onClaim: () => void claim(m) };
   if (kitOn()) {
     const { openFirstFriendNative } = await import('../native/screens/firstFriend');
@@ -41,7 +42,7 @@ async function claim(m: FriendMade) {
   claimGoal(ID, FIRST_FRIEND_LIGHT);
   try {
     const { celebrate } = await import('./celebrate');
-    await celebrate({ kind: 'chest', title: ft('fr.firstChest'), sub: ft('fr.firstTitle', { name: m.name ?? ft('fr.aFriend') }) }, null, FIRST_FRIEND_LIGHT);
+    await celebrate({ kind: 'chest', title: ft('fr.firstChest'), sub: ft('fr.firstTitle', { name: `\u2068${m.name ?? ft('fr.aFriend')}\u2069` }) }, null, FIRST_FRIEND_LIGHT);
   } finally {
     const { openProfile } = await import('./friends');
     void openProfile({ pid: m.pid, name: m.name, figure: m.figure, score: 0, me: false });
