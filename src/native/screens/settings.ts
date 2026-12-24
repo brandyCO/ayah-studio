@@ -258,6 +258,8 @@ async function build(tp: Taps, L: Look, sub: Page | null, repaint: () => void): 
     acc ? await item('blk', 'lock', fe('fb.blocked'), later(() => import('../../ui/friends').then((m) => m.openBlocked()))) : null,
     await item('help', 'help', fe('fb.help'), later(() => window.open(supportUrl(), '_blank', 'noopener'))),
     await item('rep', 'flag', t('set.report'), later(() => import('../../ui/report').then((m) => m.openReport()))),
+    await item('priv', 'show', t('acc.privacy'), later(() => import('../../legal').then((m) => m.openLegal('privacy')))),
+    await item('terms', 'book', t('acc.terms'), later(() => import('../../legal').then((m) => m.openLegal('terms')))),
     shakeAvailable() ? await item('shake', 'flag', fe('fb.shake'), set(() => setShakeOn(!shakeOn())), shakeOn()) : null)) };
 }
 
