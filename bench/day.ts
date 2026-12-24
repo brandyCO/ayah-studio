@@ -4,7 +4,7 @@
 // __sheet(times, per), __time(n) the cost of a frame, __film / __pack for the phone.
 import { DEFAULT, normalize, setAnime, setClean, type Fig } from '../src/ui/figure';
 import { dayDrawing, dayRig } from '../src/ui/costumes/everydayRig';
-import { DayMover } from '../src/ui/costumes/everydayAct';
+import { DayMover, planOf } from '../src/ui/costumes/everydayAct';
 import { MOMENTS } from '../src/ui/costumes/everydayMoments';
 import { lay, laid, see, shows } from '../src/ui/rig/mesh';
 import { Player, record } from '../src/ui/rig/film';
@@ -21,7 +21,7 @@ const WHO: Record<string, Partial<Fig>> = {
 const q = new URLSearchParams(location.search), N = (k: string, d: number) => +(q.get(k) ?? d), KK = N('k', 2), W = N('w', 330), H = N('h', 440), X0 = N('x', 165), Y0 = N('y', 190);
 const cv = document.getElementById('c') as HTMLCanvasElement, gl = cv.getContext('webgl', { premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: true })!, brush = new Painter(gl);
 const f = normalize({ ...DEFAULT, hold: 0, ...WHO[q.get('who') ?? 'man'] } as Fig), m = MOMENTS[q.get('m') ?? 'rest'](dayRig(f));
-const t0 = performance.now(), D = await dayDrawing(f, m.faces), cutMs = performance.now() - t0;
+const plan = planOf(m), t0 = performance.now(), D = await dayDrawing(f, plan.faces, plan.hands), cutMs = performance.now() - t0;
 const pics = new Map<string, WebGLTexture>(); let px = 0;
 for (const p of D.parts) for (const c of [p.pic, p.kind === 'strip' ? p.other : undefined]) if (c && !pics.has(c.svg)) { const t = await texture(gl, c, KK * 1.15); pics.set(c.svg, t.t); px += t.w * t.h; }
 const drawMs = performance.now() - t0 - cutMs, mover = new DayMover(D.rig, m), at = D.parts.map(laid);

@@ -5,8 +5,9 @@
 // The head is drawn twice (as he stands, and turned 32 degrees towards the front) and swaps while it turns fastest; every
 // face is its own picture of the whole head, his own as figure.ts draws it.
 import { Egg, Lathe, View, curve, fill, leaf, mass, rope, soften, type P2, type P3 } from '../costume3d';
-import { hipHand } from './hands';
-import { dayFace } from './everydayFace';
+import { dayFace, type DayActing } from './everydayFace';
+import { HANDS as KIT_HANDS, between, handArt, type HandName, type Shape } from './kit/hand';
+import { acting, mouthAt } from './kit/build';
 import { COSTUME_KIT } from '../figure';
 import { ABAYA, ABAYA_ARM, CLOTH, DAY_REST, HEADC, HOOD, THOBE, THOBE_ARM, everyday, hijab, lighter, tone, type DayPose } from './everyday';
 import { bodyFit, cuffHand, headAt, headOf, sleeve, type Fig, type Limb, type Xp } from './common';
@@ -20,10 +21,11 @@ const soft = (t: number) => { const u = Math.max(0, Math.min(1, t)); return u * 
 const ln = (a: V3, b: V3) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
 /** One face of theirs: which drawing of the head, the feeling, where the eyes look, the lids. */
-export interface DayFace { head: 0 | 1; xp: Xp; gaze?: [number, number]; lid?: number; smile?: boolean }
-/** The hand shapes every arm carries (param `hand0`, `hand1`: the index). */
-export const HANDS = ['rest', 'fist', 'open', 'wave', 'heart', 'cup', 'loose'] as const;
-export type HandShape = (typeof HANDS)[number];
+export interface DayFace { head: 0 | 1; xp: Xp; gaze?: [number, number]; lid?: number; smile?: boolean; /** Lids and mouth acted over the drawing (in-betweens). */ act?: DayActing }
+/** A hand's shape: the kit's (./kit/hand.ts), so it never changes in one drawing. */
+export type HandShape = HandName;
+/** One drawing of a hand: on its way from one shape to another (`u` of the way; 0: the first shape itself). */
+export type HandStep = [HandShape, HandShape, number];
 
 /** The second drawing of the head is turned this far further round the way the body faces (`dh` = ±DH), and takes over
  *  halfway, at `SWAP`. */
@@ -107,7 +109,7 @@ function sleevePic(len: number, c: string, hi: string, sh: string, op: number, l
 }
 
 /** This person on bones, drawn once. `faces`: every face the moments use, in the order of the param `mood`. */
-export async function dayDrawing(f: Fig, faces: DayFace[]): Promise<DayDrawing> {
+export async function dayDrawing(f: Fig, faces: DayFace[], hands: [HandStep[], HandStep[]] = [[['loose', 'loose', 0]], [['loose', 'loose', 0]]]): Promise<DayDrawing> {
   const R = dayRig(f), { view: v, rest, k, kid } = R, robed = f.body % 2 === 1, st = DAY_REST[R.who], wrap = bodyFit(f).wrap;
   const pose: DayPose = { ...st.pose, rig: {} }; everyday(f, st.deg, pose); const body = pose.rig!;
   const G = new View(0), made = new Map<string, Pic | null>(), pic = async (key: string, svg: string | undefined, kidFit = true) => made.set(key, await inked(svg ? (kidFit ? wrap(svg) : svg) : ''));
@@ -141,11 +143,11 @@ export async function dayDrawing(f: Fig, faces: DayFace[]): Promise<DayDrawing> 
     const strip = (name: string, when?: Strip['when']): Strip => ({ kind: 'strip', name, pic: lit, line: `arm${i}`, at: [0, U, U + V], round: 0.42, cols, rows: 6, other: dark, wide: Float32Array.from({ length: cols + 1 }, (_, q) => wide(lit.box[0] + (lit.box[2] * q) / cols)), band: [2.1 * k, 7.6 * k], when });
     // (the cuff and the hand at the wrist, as cuffHand draws them; each hand shape its own picture)
     await pic(`cuff${i}`, cuffOnly(v, s, robed, T, band, white));
-    for (const [j, h] of HANDS.entries()) await pic(`hand${i}${j}`, handOnly(f, d, s, h, k));
-    return { strip, i, j: HANDS.length };
+    for (const [j, h] of hands[i].entries()) await pic(`hand${i}${j}`, handOnly(f, d, s, h, k));
+    return { strip, i, j: hands[i].length };
   }));
   const handParts = (i: number, top?: boolean): Part[] => [
-    ...HANDS.flatMap((_, j) => make(`hand${i}${j}`, G, { deep: none, hold: rigid(`hand${i}`), cell: 40, when: { by: `hand${i}`, is: j + (top ? 100 : 0) } }, `hand${i}${j}${top ? 'top' : ''}`)),
+    ...hands[i].flatMap((_, j) => make(`hand${i}${j}`, G, { deep: none, hold: rigid(`hand${i}`), cell: 40, when: { by: `hand${i}`, is: j + (top ? 100 : 0) } }, `hand${i}${j}${top ? 'top' : ''}`)),
     ...make(`cuff${i}`, G, { deep: none, hold: rigid(`fore${i}`), cell: 40, when: i === R.near ? { by: `top${i}`, is: top ? 1 : 0 } : undefined }, `cuff${i}${top ? 'top' : ''}`)];
   const far = R.near ? 0 : 1, nearI = R.near;
   // far arm: behind everything of the body
@@ -162,7 +164,7 @@ export async function dayDrawing(f: Fig, faces: DayFace[]): Promise<DayDrawing> 
   // ---- the head, twice; every face a picture of the whole head (inside the hood for her)
   for (const s of [0, 1] as const) {
     const hv = R.heads[s], back = new View(s ? R.dh : 0), when = { by: 'head', is: s }, head = rigid('head');
-    const headDeep = deepEgg([0, -6, 0], [50, 58, 46], hv);
+    const headDeep = deepEgg([0, -6, 0], [50, 58, 46], hv), morph = acting(mouthAt(hv.deg));
     if (robed) {
       const H = tone(HEADC[f.headC] ?? HEADC[1]), low = kid ? 124 : 143, mine: Record<string, string> = {};
       hijab(f, hv, H, { ...st.pose, xp: 'happy' }, low, mine);
@@ -173,13 +175,13 @@ export async function dayDrawing(f: Fig, faces: DayFace[]): Promise<DayDrawing> 
       parts.push(...make(`well@${s}`, back, { deep: () => 4, hold: head, when, cell: 12 }));
       for (const [j, q] of faces.entries()) if (q.head === s) {
         const one: Record<string, string> = {}; hijab(f, hv, H, { ...st.pose, xp: q.xp, head: { ...st.pose.head, gaze: q.gaze, look: q.lid === undefined && !q.smile ? undefined : { lid: q.lid, smile: q.smile } } }, low, one);
-        await pic(`face${j}`, dayFace(one.face, f, hv.deg), false); parts.push(...make(`face${j}`, back, { deep: headDeep, hold: head, when: { by: 'mood', is: j }, cell: 10 }));
+        await pic(`face${j}`, dayFace(one.face, f, hv.deg, q.act), false); parts.push(...make(`face${j}`, back, { deep: headDeep, hold: head, morph, when: { by: 'mood', is: j }, cell: 10 }));
       }
       parts.push(...make(`gloom@${s}`, back, { deep: headDeep, hold: head, when, cell: 14 }), ...make(`hood@${s}`, back, { deep: hoodDeep, hold: hoodHold, when, cell: 8 }));
     } else {
       for (const [j, q] of faces.entries()) if (q.head === s) {
-        await pic(`face${j}`, dayFace(headOf(f, hv.deg, q.xp, { gaze: q.gaze, look: q.lid === undefined && !q.smile ? undefined : { lid: q.lid, smile: q.smile } }), f, hv.deg), false);
-        parts.push(...make(`face${j}`, back, { deep: headDeep, hold: head, when: { by: 'mood', is: j }, cell: 10 }));
+        await pic(`face${j}`, dayFace(headOf(f, hv.deg, q.xp, { gaze: q.gaze, look: q.lid === undefined && !q.smile ? undefined : { lid: q.lid, smile: q.smile } }), f, hv.deg, q.act), false);
+        parts.push(...make(`face${j}`, back, { deep: headDeep, hold: head, morph, when: { by: 'mood', is: j }, cell: 10 }));
       }
     }
   }
@@ -198,25 +200,11 @@ function cuffOnly(v: View, s: ReturnType<typeof sleeve>, robed: boolean, T: Retu
 /** A fist with form, the back of it towards us: broad over the knuckles, the four fingers folded under in a row of rounded
  *  joints, each its own shape with a crease between, the thumb along the side over them. Seen as hands.ts sees a hand
  *  (`ang` the way the knuckles point, `side` the thumb's side). */
-function fistHand(at: P2, ang: number, skin: number, side: -1 | 1, k: number): string {
-  const t = { c: COSTUME_KIT.skin[skin][0], sh: COSTUME_KIT.skin[skin][1], op: 0.85 }, c = Math.cos(ang), s = Math.sin(ang), T = (x: number, y: number): P2 => [at[0] + (x * c + y * side * s) * k, at[1] + (x * s - y * side * c) * k];
-  const back = curve([T(-17, -8), T(-9, -11.6), T(5, -12.6), T(12, -11), T(14.5, 0), T(12.5, 10.5), T(3, 12.4), T(-9, 10.6), T(-17, 7.6)], true);
-  const F: [number, number, number][] = [[-8.6, 5, 17.2], [-3, 5.6, 18.6], [2.8, 5.7, 18.8], [8.4, 5.2, 17.6]];
-  const fold = F.map(([y, w, l]) => rope(soften([T(8, y), T(13, y + 0.2), T(l, y + 0.4)], 6), [w * k, w * k, w * 0.96 * k]));
-  const thumb = rope(soften([T(-7, 9.6), T(2, 13.2), T(10, 12.4), T(15.5, 8.2)], 7), [5.8 * k, 5.6 * k, 5.2 * k, 4.6 * k]);
-  // (a crease between each two fingers, and under the thumb where it lies on them)
-  const crease = F.slice(0, 3).map(([y, w]) => leaf(soften([T(7, y + w - 0.6), T(13, y + w), T(18.5, y + w - 0.3)], 6), 2.5 * k)), knuckles = leaf(soften([T(9, -11), T(10.4, -4), T(10.6, 3), T(9.6, 9.5)], 6), 1.6 * k);
-  return mass([back, ...fold], t, { dx: -1.4 * k, dy: -3 * k, cast: [...crease, knuckles, leaf(soften([T(-4, 7.4), T(4, 10.2), T(11, 9.6)], 6), 2.4 * k)] }) + mass([thumb], t, { dx: -1.2 * k, dy: -2.4 * k });
+/** A hand alone, at the wrist where the cuff will lie over it: the kit's hand (./kit/hand.ts), on its way from one shape to
+ *  another when `h` says so, so a hand never changes in one drawing. */
+function handOnly(f: Fig, d: number, s: ReturnType<typeof sleeve>, h: HandStep, k: number): string {
+  const [ux, uy] = s.dir, wr = Math.atan2(uy, ux), side = (-d || 1) as -1 | 1, shape = (n: HandShape): Shape => (KIT_HANDS as Record<string, Shape>)[n] ?? KIT_HANDS.loose;
+  const S = h[2] ? between(shape(h[0]), shape(h[1]), h[2]) : shape(h[0]), art = handArt(S, [s.wrist[0] - ux * 6 * k, s.wrist[1] - uy * 6 * k], wr, f.skin, side, 0.94 * k);
+  return art.back + art.front;
 }
-/** A hand alone, coming out of where the cuff will lie over its wrist: the camel's hands (./hands.ts) in every shape the
- *  moments use, and a fist of the same make. */
-function handOnly(f: Fig, d: number, s: ReturnType<typeof sleeve>, shape: HandShape, k: number): string {
-  const [ux, uy] = s.dir, W = s.wrist, wr = Math.atan2(uy, ux), side = (-d || 1) as -1 | 1, kk = 0.92 * k;
-  // (a fist is three quarters of an open hand's length, so it stays as big as the hand it was)
-  if (shape === 'fist') return fistHand([W[0] + ux * 25 * kk, W[1] + uy * 25 * kk], wr, f.skin, side, kk * 1.2);
-  const way = ({ rest: 'loose', open: 'open', wave: 'open', heart: 'set', cup: 'half', loose: 'ease' } as const)[shape];
-  // (an open hand turns a little out from the line of the arm, a loose one a little in)
-  const a = wr + (way === 'open' ? 0.18 : way === 'loose' || way === 'ease' ? -0.08 : 0) * -side;
-  return hipHand([W[0] + ux * 35 * kk, W[1] + uy * 35 * kk], a, wr, f.skin, side, kk, way).front;
-}
-void Egg; void fill; void cuffHand;
+void Egg; void fill; void cuffHand; void curve; void leaf; void rope; void soften; void mass;

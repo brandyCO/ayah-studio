@@ -2,7 +2,7 @@
 // strong poses, short changes, each part starting at its own time) plus what does not ease: a real flight under gravity
 // for a jump, the faces, the hand shapes. The hips carry the back, the back the shoulders, the shoulders the arms; the
 // skirt of the robe and the hijab's fall follow late on their own springs.
-import { SWAP, type DayFace, type DayRig, type HandShape, HANDS } from './everydayRig';
+import { SWAP, type DayFace, type DayRig, type HandShape, type HandStep } from './everydayRig';
 import { limb, mul, turned } from './kit/frame';
 import { acted, since, type Beat, type Scene } from '../rig/act';
 import { Chain } from '../rig/chain';
@@ -20,8 +20,10 @@ const grown = (R: number[], w: number, h: number) => R.map((x, i) => x * (i % 3 
  *  upper arm's way, `b` the forearm's, `w` the hand's own turn; `s` the shoulder's lift. Feet: moved by `x`, `y`, the toes
  *  pointed down by `toe`. Head: roll, yaw, pitch, moved. */
 export type Ch = 'px' | 'py' | 'roll' | 'bend' | 'bend2' | 'twist' | 'tall' | 'press' | 'hr' | 'hy' | 'hp' | 'hx' | 'hh' | 's0' | 's1' | 'a0' | 'b0' | 'w0' | 'a1' | 'b1' | 'w1'
-  | 'x0' | 'y0' | 'toe0' | 'x1' | 'y1' | 'toe1' | 'life';
+  | 'u0' | 'f0' | 'u1' | 'f1' | 'x0' | 'y0' | 'toe0' | 'x1' | 'y1' | 'toe1' | 'life' | 'faceX' | 'faceY' | 'wide' | 'chin' | 'cheek' | 'brow';
 export type Pose = Partial<Record<Ch, number>>;
+/** The face between two drawings (../kit/build.ts `acting`): the mouth widens, the jaw drops, the cheeks push up, the brows rise. */
+export const FACE_CH = ['faceX', 'faceY', 'wide', 'chin', 'cheek', 'brow'] as const;
 /** Where a flying body is at a time: moved (x, y) and turned (degrees) about its hips, and stretched along its way (press < 0). */
 export interface Flight { x: number; y: number; spin: number; press: number }
 
@@ -42,8 +44,32 @@ export function restPose(R: DayRig): Record<Ch, number> {
   return {
     px: 0, py: 0, roll: 0, bend: 0, bend2: 0, twist: 0, tall: 1, press: 0, hr: 0, hy: 0, hp: 0, hx: 0, hh: 0, s0: 0, s1: 0,
     a0: up(ang(A0[0], A0[1]), 90), b0: up(ang(A0[1], A0[2]), 90), w0: 0, a1: up(ang(A1[0], A1[1]), 90), b1: up(ang(A1[1], A1[2]), 90), w1: 0,
-    x0: 0, y0: 0, toe0: 0, x1: 0, y1: 0, toe1: 0, life: 1,
+    u0: 1, f0: 1, u1: 1, f1: 1, x0: 0, y0: 0, toe0: 0, x1: 0, y1: 0, toe1: 0, life: 1, faceX: 0, faceY: 0, wide: 0, chin: 0, cheek: 0, brow: 0,
   };
+}
+
+const STEPS = 3; // (in-between drawings of a hand, as the kit makes them)
+/** What a moment needs drawn and when it shows: every face, with a half-shut drawing of each face that is left or arrived at
+ *  with its eyes open (the change happens inside half a blink, as drawn by hand), and every hand drawing on the way from one
+ *  shape to the next. */
+export function planOf(m: Moment): { faces: DayFace[]; mood: [number, number][]; hands: [HandStep[], HandStep[]]; handAt: [number, number][][] } {
+  const faces = [...m.faces], mood: [number, number][] = [], key = (q: DayFace) => JSON.stringify(q), find = (q: DayFace) => { const i = faces.findIndex((x) => key(x) === key(q)); return i < 0 ? faces.push(q) - 1 : i; };
+  const OPEN = new Set(['happy', 'excited', 'wow', 'proud', 'calm', 'sad', 'think', 'worry', 'surprised']), half = (q: DayFace): DayFace => ({ ...q, act: { ...q.act, lids: { l: [0.72, 0.72], r: [0.72, 0.72], arch: -0.35, shut: true } } });
+  m.mood.forEach(([t, j], i) => {
+    const was = i ? m.faces[m.mood[i - 1][1]] : undefined, now = m.faces[j];
+    if (was && OPEN.has(was.xp) && was.head === now.head) mood.push([t - 0.05, find(half(was))]);
+    mood.push([t, j]);
+    if (was && OPEN.has(now.xp) && was.head === now.head) mood.push([t, find(half(now))], [t + 0.04, j]);
+  });
+  // a head turned far enough round to show its second drawing needs each face drawn on that head too (the mover swaps to it)
+  if (m.beats.some((q) => Math.abs((q.to as Partial<Record<Ch, number>>).hy ?? 0) >= SWAP - 2)) for (const q of m.faces) find({ ...q, head: q.head ? 0 : 1 });
+  const hands: [HandStep[], HandStep[]] = [[], []], handAt: [number, number][][] = [[], []];
+  for (const i of [0, 1] as const) {
+    const T = m.hands[i], each = 0.1 / STEPS, L = hands[i], out = handAt[i];
+    const id = (a: HandShape, b: HandShape, u: number) => { const [x, y, w] = u > 0.5 ? [b, a, 1 - u] : [a, b, u], j = L.findIndex((q) => q[0] === x && (w ? q[1] === y : !q[2]) && Math.abs(q[2] - w) < 1e-6); return j < 0 ? L.push([x, w ? y : x, w]) - 1 : j; };
+    T.forEach(([t, sh], k) => { const from = k ? T[k - 1][1] : sh; if (from !== sh) for (let q = 1; q <= STEPS; q++) out.push([t + (q - 1) * each, id(from, sh, q / (STEPS + 1))]); out.push([from === sh ? t : t + STEPS * each, id(sh, sh, 0)]); });
+  }
+  return { faces, mood, hands, handAt };
 }
 
 /** The middle joint of a limb in the picture, on `side` (1 or -1); past its length it stretches. */
@@ -64,10 +90,10 @@ class Lag { p: V3 = [0, 0, 0]; v: V3 = [0, 0, 0]; on = false; constructor(privat
 export class DayMover {
   private base: Record<Ch, number>; private scene: Scene<Ch>; private ch: Record<string, Chain> = {}; private lags = [new Lag(13, 0.42, 26), new Lag(12, 0.45, 26)];
   private was: Record<string, Mat> | null = null; private leg: { l1: number; l2: number; side: number; fix: V3; th0: number }[]; private out: Mat[] = [];
-  now = 0; moved!: Moved;
+  now = 0; moved!: Moved; plan: ReturnType<typeof planOf>; private blow = 0;
   constructor(public R: DayRig, public m: Moment) {
-    this.base = restPose(R);
-    const lag: Partial<Record<Ch, number>> = { bend: 0.02, bend2: 0.035, twist: 0.02, s0: 0.03, s1: 0.03, a0: 0.03, a1: 0.03, b0: 0.055, b1: 0.065, w0: 0.08, w1: 0.1, hr: 0.05, hp: 0.05, hy: 0.04, hx: 0.04, ...m.lag };
+    this.base = restPose(R); this.plan = planOf(m);
+    const lag: Partial<Record<Ch, number>> = { bend: 0.02, bend2: 0.035, twist: 0.02, s0: 0.03, s1: 0.03, a0: 0.03, a1: 0.03, b0: 0.055, b1: 0.065, f0: 0.04, f1: 0.05, w0: 0.08, w1: 0.1, hr: 0.05, hp: 0.05, hy: 0.04, hx: 0.04, ...m.lag };
     this.scene = { loop: m.len + 4, base: { ...this.base, ...m.start }, beats: m.beats, lag };
     for (const k in R.chains) this.ch[k] = new Chain(R.chains[k].s, R.rests[R.chains[k].on]);
     // (the legs are drawn almost straight, where a knee would snap forward as soon as it bends: they are solved with bones a
@@ -79,7 +105,7 @@ export class DayMover {
     });
   }
   to(t: number) {
-    if (!this.was || t < this.now) { this.was = null; for (const k in this.ch) this.ch[k].reset(); this.lags.forEach((l) => (l.on = false)); this.now = Math.min(t, 0) - 1.5; this.step(1 / 60); }
+    if (!this.was || t < this.now) { this.was = null; for (const k in this.ch) this.ch[k].reset(); this.lags.forEach((l) => (l.on = false)); this.blow = 0; this.now = Math.min(t, 0) - 1.5; this.step(1 / 60); }
     while (this.now < t - 1e-6) this.step(Math.min(1 / 60, t - this.now));
     return this.moved;
   }
@@ -112,14 +138,17 @@ export class DayMover {
     // ---- the arms from shoulders that move with the chest, each part a little after the one before
     const lines: Record<string, V3[]> = {};
     for (const i of [0, 1] as const) {
-      const A = rest.arms[i], S = add(flat(place(P.chest, rest.chest, A[0])), [0, C[`s${i}`] - br * 0.6, 0]), l1 = long(A[0], A[1]), l2 = long(A[1], A[2]);
+      const A = rest.arms[i], S = add(flat(place(P.chest, rest.chest, A[0])), [0, C[`s${i}`] - br * 0.6, 0]), l1 = long(A[0], A[1]) * C[`u${i}`], l2 = long(A[1], A[2]) * C[`f${i}`];
       const e = at2(S, C[`a${i}`], l1), w = at2(e, C[`b${i}`], l2), fore = C[`b${i}`] - B[`b${i}`], hand = fore + C[`w${i}`];
       P[`fore${i}`] = mat(expR([0, 0, fore * D]), w); P[`hand${i}`] = mat(expR([0, 0, hand * D]), w); lines[`arm${i}`] = [S, e, w];
     }
     // ---- what hangs, in the body's own space: the skirt's hem late on its springs, the hijab's fall on its chain
     const h = dt, F = this.m.flight?.(t) ?? { x: 0, y: 0, spin: 0, press: 0 }, F2 = this.m.flight?.(t + 1 / 120), vy = this.m.flight && t > 0 ? ((F2!.y - F.y) * 120) : 0;
     // (the air: falling fast blows the hem up, rising drags it down a little)
-    const blow = Math.max(-9, Math.min(9, -vy * 0.008)) * R.k;
+    // (it follows late: the air takes a moment to fill the cloth, and to let it go)
+    const target = Math.max(-11, Math.min(11, -vy * 0.01)) * R.k; this.blow += (target - this.blow) * (1 - Math.exp(-h / 0.07)); const blow = this.blow;
+    // (the hijab's fall lifts the same way, its lower links most; the beard and the jaw a little)
+    for (const k in this.ch) this.ch[k].bend = this.ch[k].s.pts.map((_, j) => [0, (-blow / (11 * R.k)) * 0.22 * (j / (this.ch[k].s.pts.length - 1))] as [number, number]);
     for (const i of [0, 1] as const) { const K = P[`knee${i}`], tip: V3 = [K[9], K[10], K[11]], off = this.lags[i].step(tip, h), o = Float64Array.from(P[`skirt${i}`]); o[9] += off[0]; o[10] += off[1] + blow; P[`skirt${i}`] = o; }
     const was = this.was ?? P, Kc = this.ch;
     for (const k in Kc) { const on = R.chains[k].on; Kc[k].step(this.now, was[on] ?? P[on], P[on]); Kc[k].m.forEach((q, j) => (P[`${k}.${j}`] = q)); }
@@ -133,9 +162,10 @@ export class DayMover {
     for (const l in lines) lines[l] = lines[l].map(place2);
     // ---- the faces and the hands
     const head = hy * sg > SWAP ? 1 : 0, m = this.m;
-    let mood = since(m.mood, t); if (m.faces[mood]?.head !== head) { const alt = m.faces.findIndex((q, j) => q.head === head && q.xp === m.faces[mood].xp && j !== mood); mood = alt >= 0 ? alt : m.faces.findIndex((q) => q.head === head); }
+    const fs = this.plan.faces; let mood = since(this.plan.mood, t); if (fs[mood]?.head !== head) { const alt = fs.findIndex((q, j) => q.head === head && q.xp === fs[mood].xp && j !== mood); mood = alt >= 0 ? alt : fs.findIndex((q) => q.head === head); }
     const top = m.top ? since(m.top, t) : 0, p: Params = { head, mood, ground: m.ground ? since(m.ground, t) : 1 };
-    for (const i of [0, 1] as const) { const shape = since(m.hands[i], t), j = Math.max(0, HANDS.indexOf(shape)), on = i === R.near ? top : 0; p[`hand${i}`] = j + on * 100; p[`top${i}`] = on; }
+    for (const i of [0, 1] as const) { const j = since(this.plan.handAt[i], t), on = i === R.near ? top : 0; p[`hand${i}`] = j + on * 100; p[`top${i}`] = on; }
+    for (const c of FACE_CH) p[c] = C[c] + (c === 'chin' ? (blow / (11 * R.k)) * 0.25 : 0);
     const bones = R.bones.map((b, i) => { const src = P[b], o = (this.out[i] ??= new Float64Array(12)); if (src) o.set(src); else { o.set([1, 0, 0, 0, 1, 0, 0, 0, 1, ...R.rests[b]]); } return o; });
     this.moved = { bones, lines, p };
   }
