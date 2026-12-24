@@ -74,22 +74,35 @@ export async function faceOf(who: string, name: string, code: string | null, siz
 const TALL = 1.31;
 /** The whole person at rest in their way, facing out of the page. */
 export async function person(code: string | null, way: Attitude, w: number, toward?: 'left' | 'right'): Promise<N | null> {
-  const f = parse(code ?? ''), h = Math.round(w * TALL);
-  return f ? img(await drawn(`cl-p:${code}:${way}:${toward ?? 'mid'}:${w}`, () => svgEl(personSvg(f, way, { size: w, toward })), w, h, false, true, true), w, h) : null;
+  const k = await personPic(code, way, w, toward);
+  return k ? img(k, w, Math.round(w * TALL)) : null;
 }
+const personPic = async (code: string | null, way: Attitude, w: number, toward?: 'left' | 'right'): Promise<string> => {
+  const f = parse(code ?? '');
+  return f ? drawn(`cl-p:${code}:${way}:${toward ?? 'mid'}:${w}`, () => svgEl(personSvg(f, way, { size: w, toward })), w, Math.round(w * TALL), false, true, true) : '';
+};
 /** Someone's place at the far side of a card: their feet on its edge, the empty air beside them over the words' margin. */
 const PW = 106, PH = Math.round(PW * TALL), place = (n: N | null): N | null => n && colN({ w: PW - 24, h: PH - 6, fit: true }, { ...n, abs: [null, -10, 0, null] });
 /** A plain card someone stands on: in light mode the paper's own tone, as a white robe on pure white loses its outline. */
 export const paper = (L: Look) => (L.dark ? L.card : '#FFFAF6EE');
+const inward = () => (dir() === 'rtl' ? 'right' as const : 'left' as const);
 /** At rest in a card, turned towards its words. */
-export const stand = async (code: string | null, way: Attitude): Promise<N | null> => place(await person(code, way, PW, dir() === 'rtl' ? 'right' : 'left'));
+export const stand = async (code: string | null, way: Attitude): Promise<N | null> => place(await person(code, way, PW, inward()));
 /** A character that stands still until it has something to show (a Good, a word from the teacher), then moves: the living one
  *  is made out of sight while the page is read, so it takes the still one's place at once and nothing waits for it. */
 export class Living {
   private on = false;
+  private shown: { code: string | null; k: string } | null = null;
   constructor(private id: string, private pg: () => { paint(): void; actor(id: string): StageActor | undefined }) {}
   /** What stands in the card: the still picture, or the living one once it is awake. */
-  async at(tp: Taps, code: string | null, way: Attitude): Promise<N | null> { return this.on && code ? place(tp.actor(this.id, code, PW, PH)) : stand(code, way); }
+  async at(tp: Taps, code: string | null, way: Attitude): Promise<N | null> {
+    if (this.on && code) return place(tp.actor(this.id, code, PW, PH));
+    const k = await personPic(code, way, PW, inward());
+    if (!k) return null;
+    // Another way of standing that is not drawn yet: they keep the one on the screen, their place is never empty.
+    if (this.shown?.code !== code || drawnReady(k)) this.shown = { code, k };
+    return place(img(this.shown!.k, PW, PH));
+  }
   /** Goes in the page anywhere: the living one waiting above its top edge. */
   wait(tp: Taps, code: string | null): N | null { return this.on || !code ? null : tp.actor(this.id, code, PW, PH, { abs: [-900, null, null, 0] }); }
   wake(play: (a: StageActor) => void, late = 0) {
