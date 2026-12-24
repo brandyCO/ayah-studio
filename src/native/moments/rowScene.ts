@@ -379,7 +379,11 @@ export async function playInARow(n: 5 | 10, code?: string | null, v?: number, r:
       s.anim(starPop, [{ opacity: 0, transform: 'scale(.15) rotate(-20deg)' }, { opacity: 1, transform: 'scale(1.14, 1.1) rotate(4deg)', offset: 0.4 },
         { transform: 'scale(.95) rotate(-1deg)', offset: 0.7 }, { opacity: 1, transform: 'scale(1) rotate(0deg)' }], { d: 340, dl: hit, easing: 'ease-out', fill: 'backwards' });
       s.anim(starTurn, [{ transform: 'rotate(0deg)' }, { transform: `rotate(${14 * dir}deg)` }], { d: ms(J.fall) - hit, dl: hit, easing: 'linear' });
-      s.anim(starOut, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.3)' }], { d: 260, dl: ms(J.fall) + 40, easing: 'ease-in', fill: 'forwards' });
+      // (the hop's is the punch's flash: it shrinks back into the fist that threw it during the pumping, gone well before
+      // he falls through it, so it never sits round his head like a halo)
+      const gone = p.hop ? { d: 200, dl: hit + 300, to: `translate(${Math.round(sz * 0.18 * dir)}px, ${-Math.round(sz * 0.12)}px) scale(.25)` }
+        : { d: 260, dl: ms(J.fall) + 40, to: 'scale(.3)' };
+      s.anim(starOut, [{ opacity: 1, transform: 'translate(0px, 0px) scale(1)' }, { opacity: 0, transform: gone.to }], { d: gone.d, dl: gone.dl, easing: 'ease-in', fill: 'forwards' });
     }
     if (halo >= 0 && star) s.anim(halo, [{ opacity: 0, transform: 'scale(.25)' }, { opacity: 1, transform: 'scale(.7)', offset: 0.15 }, { opacity: 0, transform: `scale(${big ? 2.6 : 2.1})` }], { d: 520, dl: ms(star.t), easing: 'ease-out', fill: 'backwards' });
     // The ball of light: its path sampled from the one gravity (moveLib.ts), each trailing ball a little behind.

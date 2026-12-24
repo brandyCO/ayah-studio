@@ -203,7 +203,7 @@ function pumps(t0: number, t1: number, first: 0 | 1): Key[] {
 }
 
 /** Five in a row, the hop. He jumps up onto his spot from under the screen, eyes on the 5 (wide eyes as he sees it) and
- *  lands with a squash; his eyes come to you, he crouches (arms back, a set grin) and hops: up in 0.2 s into the hit, one
+ *  lands with a squash; his eyes come to you, he crouches (arms back, still grinning) and hops: up in 0.2 s into the hit, one
  *  fist high at the 5 and the other hand open to you (four frames), then six beats of fists pumping at the top, laughing
  *  at you, down in 0.2 s with his arms out, a two-frame squash, a nod at you ("yes!"), and he hops off and falls out of
  *  the bottom, arms floating up. `k` how far under the scene's ground he starts, `A` the top of the hop. */
@@ -228,8 +228,9 @@ function hop5Keys(k: number, A: number): Key[] {
     // His eyes come to you.
     { t: L + 0.08, look: [0, -2.4] },
     { t: L + 0.14, e: 'o3', look: [0, 0], face: 'excited' },
-    // The crouch (0.13 s): squashed, leaning away from the side he will punch, both arms swung down and back, a set grin.
-    { t: c0, face: 'set', open: [false, false], h0: [-0.62, 0.3], h1: [0.62, 0.28], tilt: 0 },
+    // The crouch (0.13 s): squashed, leaning away from the side he will punch, both arms swung down and back, still
+    // grinning at you (the narrowed 'set' look read as a glare at the learner at phone size).
+    { t: c0, face: 'excited', open: [false, false], h0: [-0.62, 0.3], h1: [0.62, 0.28], tilt: 0 },
     { t: t0, e: 'io', sq: 0.84, dip: 5, tilt: -3, bend: -2, flare: -0.08, h0: [-0.44, 0.72], h1: [0.42, 0.74] },
     // Up in 0.2 s, stretched, into the hit at the top: fist high at the 5, the other hand open to you (four frames).
     { t: t0 + 0.09, e: 'o2', sq: 1.12, dip: -2, tilt: 2, bend: 3, flare: -0.12, h0: [-0.6, -0.02], h1: [0.3, -0.7] },
@@ -262,7 +263,21 @@ function hop5Keys(k: number, A: number): Key[] {
   ];
   // (the hop's own height: up in 0.2 s to most of it, drifting up to the middle of the top and a little down, down in 0.2 s)
   keys.push({ t: t0, h: S }, { t: hit, e: 'o2', h: S + HOP * 0.88 }, { t: hit + HOP_TOP / 2, e: 'io', h: A }, { t: down, e: 'io', h: S + HOP * 0.9 }, { t: land, e: 'i2', h: S });
+  if (TURNS) keys.push(...hop5Turns(c0, t0, hit, down, land, off.top));
   return keys.sort((a, b) => a.t - b.t);
+}
+/** The hop's turns (owner 2026-12-24, "the moments using the angles"), only where a real jumper turns: he winds up a
+ *  little towards the punching side in the crouch and unwinds into the punch (a turn into the jump), comes down turning
+ *  three-quarters and lands that way, then turns to you to share it, and turns away as he hops off. Facing you through
+ *  the arrival (eyes on the 5) and the top (laughing at you). */
+let TURNS = true;
+export const setHopTurns = (on: boolean) => { TURNS = on; charts.clear(); };
+function hop5Turns(c0: number, t0: number, hit: number, down: number, land: number, offTop: number): Key[] {
+  return [
+    { t: c0, yaw: 0 }, { t: t0, e: 'io', yaw: 24 }, { t: hit, e: 'o2', yaw: 0 },
+    { t: down, yaw: 0 }, { t: land, e: 'io', yaw: -40 }, { t: land + 0.1, yaw: -40 }, { t: land + 0.24, e: 'o3', yaw: 0 },
+    { t: offTop - 0.17, yaw: 0 }, { t: offTop + 0.16, e: 'io', yaw: 40 },
+  ];
 }
 function hop5Chart(k: number, A: number): Chart {
   const key = `p|${Math.round(k)}|${Math.round(A)}`;
@@ -309,7 +324,7 @@ function hop10Keys(k: number, A: number, friend: boolean): Key[] {
     { t: nt, e: 'o3', look: [1.9, -0.4], face: friend ? 'wow' : 'happy', tilt: 3 },
     { t: nt + 0.08, face: 'excited' },
     // The crouch together (0.13 s): squashed, leaning away, the near hand cocked high and back, a set grin.
-    { t: c0, face: 'set', tilt: 0, h0: [-0.6, 0.3], h1: [0.6, 0.26] },
+    { t: c0, face: 'excited', tilt: 0, h0: [-0.6, 0.3], h1: [0.6, 0.26] },
     { t: t0, e: 'io', sq: 0.85, dip: 4, tilt: -5, bend: -3, flare: -0.08, h0: [-0.34, 0.5], h1: [0.08, -0.88], look: [1.5, -1.5] },
     // Up in 0.2 s and in towards each other, the swing at the top: up and in, stretched, the hand flat out to meet the
     // other's (the impact pose, four frames).

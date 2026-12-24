@@ -244,7 +244,7 @@ let GS = false;
 /** Today's look, cleaned (owner 2026-12-24, "do it right": no redesign, only clear craft faults; on the bench until he
  *  approves): resting hands relaxed and smaller at the hips, the arms hanging close with a soft bend, a sleeve in the
  *  robe's own colour keeps a deep line where it lies over the robe, and light cloth keeps a soft edge on light grounds. */
-let CLEAN = false;
+let CLEAN = true;
 export const setClean = (on: boolean) => { CLEAN = on; };
 const tidy = () => GS || CLEAN;
 /** White and near-white cloth, which needs its edge kept on a light ground. */
