@@ -20,7 +20,8 @@ export interface Strip extends Base {
   kind: 'strip'; line: string; /** Where along the picture each joint lies, and a corner's roundness (0: a chain's soft curve). */ at: number[]; round: number;
   /** Added to its points, along the line and across it, times a param: fingers that curl. */ morph?: { by: string; d: Float32Array }[];
   /** The same piece lit from its other side: shown where it turns away from the light. */
-  other?: Pic; /** Laid as a shade on what is under it: moved `by`, seen only between `x`'s first two and gone softly over its third, below `y`, and past `u` along
+  other?: Pic; /** Its half width at each column, for a picture of six even rows (nothing, its light edge, itself, itself, its shade, nothing); `band`: how wide
+   *  the light and the shade are laid. Where it turns from one side of the light to the other they run out to nothing, as a brush would. */ wide?: Float32Array; band?: [number, number]; /** Laid as a shade on what is under it: moved `by`, seen only between `x`'s first two and gone softly over its third, below `y`, and past `u` along
    *  the line (each: where, over how far). */ shade?: { /** A param: how much of it there is. */ on?: string; by: [number, number]; op: number; /** Its colour (0..1 each): only the picture's shape counts. */ tint: [number, number, number]; x: [number, number, number]; y: [number, number]; u: [number, number] };
 }
 export type Part = Skin | Strip;
@@ -81,11 +82,14 @@ export function lay(p: Part, M: Seen, out: Laid) {
     // (inside a sharp bend the cloth is pressed together: a hair past its middle, so it closes)
     const turn = D[a] * D[b + 1] - D[a + 1] * D[b], run = Math.hypot(C[b + 2] - C[a + 2], C[b + 3] - C[a + 3]), far = (1.35 * run) / Math.max(1e-4, Math.abs(turn));
     // (lit from the upper left: which of its sides is away from it)
-    const dark = soft(0.5 - (-ty * 0.6 + tx * 0.8) * 1.5);
+    const lit = -ty * 0.6 + tx * 0.8, H = p.wide?.[k] ?? 0, dark = soft(0.5 - lit * (H ? 12 : 1.5));
+    if (p.wide) { const a = Math.max(0, k - 7) * 2, b = Math.min(m - 1, k + 7) * 2, fold = D[a] * D[b + 1] - D[a + 1] * D[b], q = soft((Math.abs(lit) - 0.05) / 0.4), s = p.band![1] * q,
+      // (no light down in the fold of an elbow)
+      l = p.band![0] * q * (fold * lit < 0 ? 1 - soft(Math.abs(fold) / 0.5) : 1), up = lit > 0 ? l : s, low = lit > 0 ? s : l; V[0] = -H - 6; V[1] = -H; V[2] = Math.min(0, up - H); V[3] = 0; V[4] = Math.max(0, H - low); V[5] = H; V[6] = H + 6; }
     // (a sleeve that points at us throws no long shade)
     const flat = p.shade ? p.shade.op * (p.shade.on ? M.p[p.shade.on] ?? 0 : 1) * soft((run / ((du * (b - a)) / 2) - 0.3) / 0.35) : 0;
     for (let j = 0; j <= p.rows; j++) {
-      const i = j * m + k; let w = by + (bh * j) / p.rows, e = 0;
+      const i = j * m + k; let w = p.wide ? V[j] : by + (bh * j) / p.rows, e = 0;
       if (p.morph) for (const q of p.morph) { const v = M.p[q.by] ?? 0; if (v) { e += q.d[i * 2] * v; w += q.d[i * 2 + 1] * v; } }
       if (turn > 0 ? w > far : w < -far) w = turn > 0 ? far : -far;
       const h = p.shade, X = x + tx * e - ty * w + (h ? h.by[0] : 0), Y = y + ty * e + tx * w + (h ? h.by[1] : 0);
@@ -93,7 +97,7 @@ export function lay(p: Part, M: Seen, out: Laid) {
     }
   }
 }
-let Q: Float32Array = new Float32Array(0); const C = new Float64Array(256), D = new Float64Array(256); // (a strip's joints, its middle line, its direction)
+let Q: Float32Array = new Float32Array(0); const C = new Float64Array(256), D = new Float64Array(256), V = new Float64Array(7); // (a strip's joints, its middle line, its direction, its rows)
 /** A place `u` along the line of joints, into `C` at `o`. */
 function along(n: number, at: number[], u: number, r: number, o: number) {
   let i = 0; while (i < n - 2 && u > at[i + 1]) i++;

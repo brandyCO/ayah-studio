@@ -11,7 +11,7 @@ export function pack(parts: Part[], film: Film): { file: ArrayBuffer; pics: Pic[
   const list = parts.map((p) => {
     const all = { name: p.name, kind: p.kind, pic: pic(p.pic), box: p.pic.box, cols: p.cols, rows: p.rows, when: p.when, morph: p.morph?.map((m) => ({ by: m.by, d: floats(m.d) })) };
     return p.kind === 'skin' ? { ...all, rest: floats(p.rest), bone: bytes(p.bone), share: floats(p.share), keys: p.keys && { by: p.keys.by, at: p.keys.at, rest: p.keys.rest.map(floats) } }
-      : { ...all, line: p.line, at: p.at, round: p.round, other: p.other && pic(p.other), shade: p.shade };
+      : { ...all, line: p.line, at: p.at, round: p.round, other: p.other && pic(p.other), wide: p.wide && floats(p.wide), band: p.band, shade: p.shade };
   });
   const text = JSON.stringify({ v: 1, parts: list, film: film.head, floats: nf, bytes: nb }), pad = text.padEnd(Math.ceil(text.length / 4) * 4), head = new TextEncoder().encode(pad), file = new ArrayBuffer(4 + head.length + nf * 4 + film.d.byteLength + nb);
   new DataView(file).setUint32(0, head.length, true); new Uint8Array(file).set(head, 4); let o = 4 + head.length;

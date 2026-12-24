@@ -208,7 +208,9 @@ export function hoodOf(f: Fig, v: View, o: SuitPose): { back: string; front: str
     + mass([roll], { ...SAND, c: '#FFD596', hi: '#FFEBC4' }, { dx: -5, dy: -5, cut: hole, cast: [shift(lipD[0], 6, 13), shift(lipD[1], 6, 13)] }) + rings;
   if (o.rig) {
     // (each thing that moves by itself; his face goes on under the rim, so the hood can turn round it)
-    Object.assign(o.rig, { crest, well: fill(roll, '#DB9352') + fill(shift(roll, 0, 11), '#DB9352'), ear0: ears[0][1], ear1: ears[1][1], face: inHood(roll), hood: shell, tuft, fore: foreSvg, jaw: jawSvg, tass0: tassel(v, -1), tass1: tassel(v, 1), bridge: mass([bridge.outline(v)], SAND, { dx: -9, dy: -9, over: noseband(bridge, v), dusk: WARM }), lips: mass(lipD, CREAM, { dx: -9, dy: -9 }) + nose + cleft });
+    // (on the side he turns away from the rim is thin: there the dark ends with the opening, or it would look out past it)
+    const w = Math.sign(v.s), dark = Math.abs(v.s) > 0.3 ? [w * -1.8, w * -6, w * -12].map((x) => shift(hole, x, 0)).join('') + shift(hole, w * -8, -5) + shift(hole, w * -8, 6) : roll;
+    Object.assign(o.rig, { crest, well: fill(roll, '#DB9352') + fill(shift(roll, 0, 11), '#DB9352'), ear0: ears[0][1], ear1: ears[1][1], face: inside(roll, inHood(dark)), hood: shell, tuft, fore: foreSvg, jaw: jawSvg, tass0: tassel(v, -1), tass1: tassel(v, 1), bridge: mass([bridge.outline(v)], SAND, { dx: -9, dy: -9, over: noseband(bridge, v), dusk: WARM }), lips: mass(lipD, CREAM, { dx: -9, dy: -9 }) + nose + cleft });
     for (const d of [-1, 1]) eye(v, d, 0.5, 0, o.rig);
     return { back: '', front: '' };
   }

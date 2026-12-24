@@ -34,7 +34,7 @@ const SNUB: Pose = { hy: 34, hp: 9, hr: 17, hx: 9, hh: -2, lid: 0.86, ears: -0.4
 /** Caught: the foot is back, the weight comes the other way. */
 const CATCH: Pose = { px: -7, py: 9, roll: -5, bend: -5, bend2: -3, twist: 2, tall: 0.98, press: 0.03, y0: 0, x0: -5, heel0: 0, heel1: 0, a1: 26, b1: -14, w1: 10, a0: 150, b0: 206, w0: 0, s1: -4, hr: 13, hh: 1, tail: 0.1 };
 /** The body gives up; its nose stays high. */
-const SINK: Pose = { px: 10, py: 6, roll: -11, bend: -12, bend2: -14, twist: 0, tall: 0.96, press: 0.01, hr: 10, hx: 2, hy: 30, hp: -2, hh: 11, s0: 5, s1: 5, a0: 118, u0: 46, b0: 172, f0: 46, w0: -92, a1: 24, u1: 48, b1: 112, f1: 32, w1: -8, x0: -5, life: 0.5, tail: -0.5, ears: -0.25, lid: 0.8, pout: 0.3, brow: 0, wide: 0 };
+const SINK: Pose = { px: 10, py: 6, roll: -11, bend: -12, bend2: -14, twist: 0, tall: 0.96, press: 0.01, hr: 10, hx: 2, hy: 30, hp: -2, hh: 11, s0: 5, s1: 5, a0: 134, u0: 46, b0: 176, f0: 44, w0: -88, a1: 14, u1: 47, b1: 114, f1: 26, w1: 4, x0: -5, life: 0.5, tail: -0.5, ears: -0.25, lid: 0.8, pout: 0.3, brow: 0, wide: 0 };
 /** It steals a look at the leaves. */
 const PEEK: Pose = { hy: 24, hp: -3, hr: 10, hx: 0, lid: 0.3, ears: 0.26, pout: 0 };
 
@@ -53,9 +53,9 @@ const beats: Beat<Ch>[] = [
   { at: T.sink, in: 0.42, feel: 'soft', to: SINK },
   // (a breath in, and all of it out: the shoulders go, the head goes with them)
   { at: T.sigh - 0.24, in: 0.2, feel: 'soft', to: { tall: 1, s0: 0, s1: 0, hh: 7, hp: 1, py: 2 } },
-  { at: T.sigh, in: 0.34, feel: 'soft', to: { tall: 0.93, s0: 9, s1: 9, hh: 15, hp: -8, hr: 15, py: 7, faceY: 2, a0: 113, b0: 168 } },
+  { at: T.sigh, in: 0.34, feel: 'soft', to: { tall: 0.93, s0: 9, s1: 9, hh: 15, hp: -8, hr: 15, py: 7, faceY: 2, a0: 127, b0: 170, a1: 20, b1: 110 } },
   { at: T.peek, in: 0.2, feel: 'soft', to: PEEK },
-  { at: T.see, in: 0.16, feel: 'soft', to: { py: 8, tall: 0.97, bend: -5, bend2: -6, hh: 6, hp: 3, hr: 5, faceY: 0, brow: 1, s0: 3, s1: 3, a0: 128, b0: 152, w0: -30, a1: 26, b1: 108 } },
+  { at: T.see, in: 0.16, feel: 'soft', to: { py: 8, tall: 0.97, bend: -5, bend2: -6, hh: 6, hp: 3, hr: 5, faceY: 0, brow: 1, s0: 3, s1: 3, a0: 138, b0: 160, w0: -34, a1: 18, b1: 112 } },
   { at: T.again, in: 0.27, feel: 'pop', to: OFFER, lag: { hy: 0.1, hp: 0.1, hr: 0.08, lid: 0.12, ears: 0.12, pin: 0.05 } },
 ];
 /** Who comes when, in an everyday move: the hips, the back, the shoulders, the arm, the hand, the head. */

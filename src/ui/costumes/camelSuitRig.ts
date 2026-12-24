@@ -108,13 +108,12 @@ async function inked(svg: string): Promise<Pic | null> {
   for (let i = 0; i < a.length; i++) if (a[i] >>> 26) { const x = i % W, y = (i / W) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; }
   return x1 < 0 ? null : { svg, box: [x0 / S + X0 - PAD, y0 / S + Y0 - PAD, (x1 + 1 - x0) / S + PAD * 2, (y1 + 1 - y0) / S + PAD * 2] };
 }
-/** A sleeve drawn straight, `U` to its elbow and `V` on to the cuff, lit along one side. */
-const U = 60, V = 48;
+/** A sleeve as six even bands, lit along one side (../rig/mesh lays them as wide as they should be): `U` to its elbow, `V` on to the cuff. */
+const U = 60, V = 48, ARM: Pic['box'] = [-17.5, -24, U + V + 21.5, 48];
+const wide = (u: number) => (u < 0 ? 17.5 * Math.sqrt(Math.max(0, 1 - (u / 17.5) ** 2)) : u < U ? mix(17.5, 14, u / U) : mix(14, 12, (u - U) / V));
 function sleevePic(lit: number): Pic {
-  const w = (u: number) => (u < 0 ? 17.5 * Math.sqrt(Math.max(0, 1 - (u / 17.5) ** 2)) : u < U ? mix(17.5, 14, u / U) : mix(14, 12, (u - U) / V)), P: P2[] = [];
-  for (let u = -17.5; u <= U + V + 4; u += u < -8 ? 1.2 : 6) P.push([u, w(u)]);
-  const D = poly(soften([...P, ...P.slice(1).reverse().map(([u, q]): P2 => [u, -q])], 2));
-  return { svg: mass([D], SAND, { dx: 0, dy: -8 * lit }), box: [-20, -20, U + V + 26, 40] };
+  const row = (y: number, h: number, c: string, x = '') => `<rect x="-20" y="${y}" width="${U + V + 30}" height="${h}" fill="${c}"${x}/>`;
+  return { svg: row(-16, 32, SAND.c) + row(lit > 0 ? -16 : 8, 8, SAND.hi!) + row(lit > 0 ? 8 : -16, 8, SAND.sh, ` fill-opacity="${SAND.op}"`), box: ARM };
 }
 
 /** One face of his: its drawing of the head, what it does, where it looks. */
@@ -137,7 +136,7 @@ export async function camelSuitDrawing(f: Fig, faces: Face[]): Promise<Drawing> 
 
   // ---- the body, in the picture's own space
   const trunkDeep = deepLathe(TORSO, VIEW), nearLeg = deepEgg([24, 160, 4], [34, 60, 30], VIEW), fill = { by: 'breath', d: (p: V3): V3 => { const k = 0.03 * soft((p[1] - 50) / 34) * soft((158 - p[1]) / 34); return [(p[0] - REST.waist[0]) * k, -1.4 * soft((140 - p[1]) / 80), p[2] * k]; } };
-  const [far, near] = [0, 1].map((i) => strip(`arm${i}`, sleevePic(1), `arm${i}`, [0, U, U + V], 0.42, 56, { other: sleevePic(-1) }));
+  const [far, near] = [0, 1].map((i) => strip(`arm${i}`, sleevePic(1), `arm${i}`, [0, U, U + V], 0.42, 56, { rows: 6, other: sleevePic(-1), wide: Float32Array.from({ length: 57 }, (_, k) => wide(ARM[0] + (ARM[2] * k) / 56)), band: [2.1, 7.6] }));
   const floor = (name: string, bone: string, [cx, cy]: V3, rx: number, ry: number, op: number): Skin => skin(name, { svg: `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="#16243F" fill-opacity="${op}"/>`, box: [cx - rx - 1, cy - ry - 1, rx * 2 + 2, ry * 2 + 2] }, BONES, G, { cols: 1, rows: 1, deep: none, hold: rigid(bone) });
   const foot = (key: string, i: number) => make(key, G, { deep: deepEgg([H.legs[i][2][0], 200, H.legs[i][2][2] + 10], [30, 30, 34], VIEW), hold: (p) => { const w = REST.way[i], b = REST.toe[i], k = soft(((p[0] - b[0]) * w[0] + (p[2] - b[2]) * w[2] + 7) / 13); return [[`foot${i}`, 1 - k], [`ball${i}`, k]]; }, cell: 5 });
   const hand = (key: string, bone: string, is?: number) => make(key, G, { deep: none, hold: rigid(bone), cell: 40, when: is === undefined ? undefined : { by: 'hand', is } });
