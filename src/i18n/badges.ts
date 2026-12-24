@@ -6,6 +6,8 @@ import type { BadgeDef } from '../data/badges';
 
 const en = {
   't0': 'Bronze', 't1': 'Silver', 't2': 'Gold', 't3': 'Platinum', 't4': 'Diamond',
+  'aw.title': 'Achievements', 'aw.records': 'Personal records', 'aw.of': '{n} of {m}',
+  'aw.streak': 'Longest streak', 'aw.perfect': 'Perfect lessons', 'aw.xp': 'Most XP', 'aw.league': 'Highest league',
   'g.read': 'Reading', 'g.listen': 'Listening', 'g.learn': 'Learn', 'g.dua': "Du'a & dhikr", 'g.goals': 'Goals', 'g.ranks': 'Ranks', 'g.create': 'Create & share',
   'f.streak': 'Steady flame', 'n.streak': 'Keep your flame lit {n} days in a row',
   'f.pages': 'Pages read', 'n.pages': 'Read {n} pages (counted pages only)',
@@ -69,6 +71,8 @@ const en = {
 export type BadgeKey = keyof typeof en;
 const ar: Partial<Record<BadgeKey, string>> = {
   't0': 'برونزي', 't1': 'فضي', 't2': 'ذهبي', 't3': 'بلاتيني', 't4': 'ماسي',
+  'aw.title': 'الإنجازات', 'aw.records': 'أرقامك القياسية', 'aw.of': '{n} من {m}',
+  'aw.streak': 'أطول سلسلة', 'aw.perfect': 'دروس بلا خطأ', 'aw.xp': 'أكثر خبرة', 'aw.league': 'أعلى دوري',
   'g.read': 'القراءة', 'g.listen': 'الاستماع', 'g.learn': 'الحفظ', 'g.dua': 'الدعاء والذكر', 'g.goals': 'الأهداف', 'g.ranks': 'الترتيب', 'g.create': 'الإنشاء والمشاركة',
   'f.streak': 'شعلة ثابتة', 'n.streak': 'أبقِ شعلتك مضاءة {n} يومًا متتاليًا',
   'f.pages': 'صفحات مقروءة', 'n.pages': 'اقرأ {n} صفحة (الصفحات المحسوبة فقط)',
