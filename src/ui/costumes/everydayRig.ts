@@ -1,0 +1,222 @@
+// The everyday man, woman, boy and girl on the camel's skeleton (../rig, costumes/camelSuitRig.ts shows the way): the
+// standing picture (./everyday.ts, DAY_REST) taken apart into what moves by itself, each piece bound where it was drawn,
+// so at rest it is that picture and nothing else. The bones live in the picture's own space (x right, y down, z towards
+// us). Hidden legs still have bones: the robe hangs from them, so a knee that comes up lifts the cloth over it.
+// The head is drawn twice (as he stands, and turned 32 degrees towards the front) and swaps while it turns fastest; every
+// face is its own picture of the whole head, his own as figure.ts draws it.
+import { Egg, Lathe, View, curve, fill, leaf, mass, rope, soften, type P2, type P3 } from '../costume3d';
+import { hipHand } from './hands';
+import { dayFace } from './everydayFace';
+import { COSTUME_KIT } from '../figure';
+import { ABAYA, ABAYA_ARM, CLOTH, DAY_REST, HEADC, HOOD, THOBE, THOBE_ARM, everyday, hijab, lighter, tone, type DayPose } from './everyday';
+import { bodyFit, cuffHand, headAt, headOf, sleeve, type Fig, type Limb, type Xp } from './common';
+import type { ChainSpec } from '../rig/chain';
+import { skin, type Part, type Pic, type Skin, type Strip, type Weights } from '../rig/mesh';
+import type { V3 } from '../rig/skeleton';
+
+export type Who = 'man' | 'woman' | 'boy' | 'girl';
+export const whoOf = (f: Fig): Who => (['man', 'woman', 'boy', 'girl'] as const)[f.body] ?? 'man';
+const soft = (t: number) => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); }, mix = (a: number, b: number, t: number) => a + (b - a) * t;
+const ln = (a: V3, b: V3) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+
+/** One face of theirs: which drawing of the head, the feeling, where the eyes look, the lids. */
+export interface DayFace { head: 0 | 1; xp: Xp; gaze?: [number, number]; lid?: number; smile?: boolean }
+/** The hand shapes every arm carries (param `hand0`, `hand1`: the index). */
+export const HANDS = ['rest', 'fist', 'open', 'wave', 'heart', 'cup', 'loose'] as const;
+export type HandShape = (typeof HANDS)[number];
+
+/** The second drawing of the head is turned this far further round the way the body faces (`dh` = ±DH), and takes over
+ *  halfway, at `SWAP`. */
+export const DH = 32, SWAP = 16;
+
+/** Everything about one person's skeleton that the mover needs. */
+export interface DayRig {
+  who: Who; f: Fig; view: View; heads: [View, View]; dh: number; kid: boolean; k: number;
+  /** Joints where they were drawn. */
+  rest: { pelvis: V3; waist: V3; chest: V3; neck: V3; head: V3; seat: V3; tilt: number; hip: V3[]; knee: V3[]; ankle: V3[]; arms: V3[][]; ground: number };
+  chains: Record<string, { on: string; s: ChainSpec }>;
+  bones: string[]; rests: Record<string, V3>;
+  /** Which arm is nearer to us. */
+  near: 0 | 1;
+}
+export interface DayDrawing { rig: DayRig; parts: Part[]; bones: string[]; rests: V3[] }
+
+/** A person's skeleton: where everything is in their standing picture. */
+export function dayRig(f: Fig): DayRig {
+  const who = whoOf(f), st = DAY_REST[who], pose = st.pose, view = new View(st.deg, pose.post), kid = f.body > 1, k = kid ? 0.817 : 1, robed = f.body % 2 === 1;
+  const fit = (p: V3): V3 => (kid ? [p[0] * k, 52 * (1 - k) + p[1] * k, p[2] * k] : p), seen = (p: P3): V3 => { const [x, y] = view.at(p); return fit([x, y, view.z(p)]); }, flat = (p: V3): V3 => [p[0], p[1], 0];
+  const foot = pose.feet ?? ([[0, 0, 0], [0, 0, 0]] as [P3, P3]), arms = pose.arms!, hand = robed ? 16 : 17;
+  const hip = [0, 1].map((i) => flat(seen([(i ? 1 : -1) * 15, 138, 0]))), knee = [0, 1].map((i) => flat(seen([(i ? 1 : -1) * 20 + foot[i][0] * 0.5, 172, 3 + foot[i][2] * 0.5])));
+  const ankle = [0, 1].map((i) => flat(seen(robed ? [(i ? 1 : -1) * 25 + foot[i][0], 200 + foot[i][1], 14 + foot[i][2]] : [(i ? 1 : -1) * 27 + foot[i][0], 199 + foot[i][1], 8 + foot[i][2]])));
+  const wrist = (l: Limb): P3 => { const d = Math.hypot(l.h[0] - l.e[0], l.h[1] - l.e[1], l.h[2] - l.e[2]), q = Math.min(0.5, hand / d); return [0, 1, 2].map((j) => l.h[j] + (l.e[j] - l.h[j]) * q) as P3; };
+  const arm = arms.map((l) => [l.s, l.e, wrist(l)].map((p) => flat(seen(p))));
+  const hd = headAt(f, view, pose), seat: V3 = [hd.x, 56 + hd.y, 0];
+  const rest = { pelvis: flat(seen([0, 140, 0])), waist: flat(seen([0, 118, 0])), chest: flat(seen([0, 96, 0])), neck: flat(seen([0, 62, 0])), head: [0, 56, 0] as V3, seat, tilt: hd.t, hip, knee, ankle, arms: arm, ground: kid ? 183 : 216 };
+  const dh = (Math.sign(st.deg) || 1) * DH, heads: [View, View] = [new View(st.deg + (pose.head?.turn ?? 0)), new View(st.deg + (pose.head?.turn ?? 0) + dh)];
+  // ---- what hangs: the hijab's fall over the chest (in the head's own space, on a bone that rides the chest)
+  const chains: DayRig['chains'] = {};
+  if (robed) { const low = kid ? 124 : 143; chains.cape = { on: 'hoodC', s: { pts: [[0, 66, 0], [0, 66 + (low - 66) * 0.36, 0], [0, 66 + (low - 66) * 0.7, 0], [0, low + 2, 0]], firm: [30, 18], keep: 0.42, most: 0.25 } }; }
+  // (the robe's lower half: each side hangs from a skirt bone that follows its shin a little late)
+  const links = Object.keys(chains).flatMap((c) => chains[c].s.pts.slice(1).map((_, i) => `${c}.${i}`));
+  const bones = ['pelvis', 'waist', 'chest', 'neck', 'head', 'hip0', 'knee0', 'foot0', 'hip1', 'knee1', 'foot1', 'skirt0', 'skirt1', 'fore0', 'hand0', 'fore1', 'hand1', 'floor', 'sole0', 'sole1', 'hoodC', ...links];
+  const rests: Record<string, V3> = {
+    pelvis: rest.pelvis, waist: rest.waist, chest: rest.chest, neck: rest.neck, head: rest.head, hoodC: rest.head,
+    hip0: hip[0], knee0: knee[0], foot0: ankle[0], hip1: hip[1], knee1: knee[1], foot1: ankle[1], skirt0: knee[0], skirt1: knee[1],
+    fore0: arm[0][2], hand0: arm[0][2], fore1: arm[1][2], hand1: arm[1][2], floor: [rest.pelvis[0], rest.ground, 0], sole0: [ankle[0][0], rest.ground - 1, 0], sole1: [ankle[1][0], rest.ground - 1, 0],
+    ...Object.fromEntries(Object.keys(chains).flatMap((c) => chains[c].s.pts.slice(0, -1).map((p, i) => [`${c}.${i}`, p]))),
+  };
+  const near = (view.z(arms[0].s) > view.z(arms[1].s) ? 0 : 1) as 0 | 1;
+  return { who, f, view, heads, dh, kid, k, rest, chains, bones, rests, near };
+}
+
+// ---------- the pictures
+const X0 = -230, Y0 = -200, BW = 460, BH = 450, S = 1.2, PAD = 2;
+let sheet: CanvasRenderingContext2D | undefined;
+/** A drawing with the box it really fills. */
+async function inked(svg: string): Promise<Pic | null> {
+  if (!svg) return null;
+  const W = BW * S, H = BH * S, im = new Image(); im.src = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${X0} ${Y0} ${BW} ${BH}" width="${W}" height="${H}">${svg}</svg>`)}`; await im.decode();
+  if (!sheet) { const cv = document.createElement('canvas'); cv.width = W; cv.height = H; sheet = cv.getContext('2d', { willReadFrequently: true })!; }
+  sheet.clearRect(0, 0, W, H); sheet.drawImage(im, 0, 0);
+  const a = new Uint32Array(sheet.getImageData(0, 0, W, H).data.buffer); let x0 = W, y0 = H, x1 = -1, y1 = 0;
+  for (let i = 0; i < a.length; i++) if (a[i] >>> 26) { const x = i % W, y = (i / W) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; }
+  return x1 < 0 ? null : { svg, box: [x0 / S + X0 - PAD, y0 / S + Y0 - PAD, (x1 + 1 - x0) / S + PAD * 2, (y1 + 1 - y0) / S + PAD * 2] };
+}
+
+/** How far towards us a round body is under a place of the picture: an oval of half width `a` and half depth `b`. */
+const front = (v: View, a: number, b: number, x: number) => { const A = a * v.c, B = b * v.s, w = Math.hypot(A, B) || 1, th = Math.asin(Math.max(-1, Math.min(1, x / w))) - Math.atan2(B, A); return v.z([a * Math.sin(th), 0, b * Math.cos(th)]); };
+const deepLathe = (L: Lathe, v: View, fit: (y: number) => number, kk: number) => (x: number, y: number) => { const yy = fit(y), r = L.at(yy), o: P3 = [r.x, yy, r.z]; return (v.z(o) + front(v, r.a, r.b, x / kk - v.at(o)[0])) * kk; };
+const deepEgg = (o: P3, r: P3, v: View) => (x: number, y: number) => { const q = Math.sqrt(Math.max(0.04, 1 - ((y - o[1]) / r[1]) ** 2)); return v.z(o) + front(v, r[0] * q, r[2] * q, x - v.at(o)[0]); };
+
+/** A chain's middle line as a smooth curve, and how far along its links each place on it is. */
+function onChain(pts: V3[], name: string, p: V3): Weights {
+  const n = pts.length - 1, C: [number, number, number][] = [], at = (i: number, j: 0 | 1) => (i < 0 ? 2 * pts[0][j] - pts[1][j] : i > n ? 2 * pts[n][j] - pts[n - 1][j] : pts[i][j]);
+  for (let i = 0; i < n; i++) for (let m = 0; m < 16; m++) { const t = m / 16, c = (j: 0 | 1) => { const [a, b, e, g] = [at(i - 1, j), at(i, j), at(i + 1, j), at(i + 2, j)]; return b + (t * (e - a + t * (2 * a - 5 * b + 4 * e - g + t * (3 * b - a - 3 * e + g)))) / 2; }; C.push([c(0), c(1), i + t]); }
+  C.push([pts[n][0], pts[n][1], n]);
+  let best = 0, far = Infinity;
+  for (let i = 0; i < C.length - 1; i++) { const [ax, ay, a] = C[i], [bx, by, b] = C[i + 1], dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((p[0] - ax) * dx + (p[1] - ay) * dy) / (dx * dx + dy * dy || 1))), q = Math.hypot(ax + dx * t - p[0], ay + dy * t - p[1]); if (q < far) { far = q; best = a + (b - a) * t; } }
+  const j = Math.max(0, Math.min(n - 1, Math.floor(best))), d = best - 0.5 - j, W: Record<number, number> = {};
+  for (const [i, w] of [[j - 1, (0.5 - d) ** 2 / 2], [j, 0.75 - d * d], [j + 1, (0.5 + d) ** 2 / 2]]) { const q = Math.max(0, Math.min(n - 1, i)); W[q] = (W[q] ?? 0) + w; }
+  return Object.entries(W).map(([i, w]) => [`${name}.${i}`, w]);
+}
+
+/** A sleeve as six even bands lit along one side (../rig/mesh lays them as wide as they should be). */
+function sleevePic(len: number, c: string, hi: string, sh: string, op: number, lit: number): Pic {
+  const row = (y: number, h: number, col: string, x = '') => `<rect x="-24" y="${y}" width="${len + 40}" height="${h}" fill="${col}"${x}/>`;
+  return { svg: row(-16, 32, c) + row(lit > 0 ? -16 : 8, 8, hi) + row(lit > 0 ? 8 : -16, 8, sh, ` fill-opacity="${op}"`), box: [-22, -24, len + 34, 48] };
+}
+
+/** This person on bones, drawn once. `faces`: every face the moments use, in the order of the param `mood`. */
+export async function dayDrawing(f: Fig, faces: DayFace[]): Promise<DayDrawing> {
+  const R = dayRig(f), { view: v, rest, k, kid } = R, robed = f.body % 2 === 1, st = DAY_REST[R.who], wrap = bodyFit(f).wrap;
+  const pose: DayPose = { ...st.pose, rig: {} }; everyday(f, st.deg, pose); const body = pose.rig!;
+  const G = new View(0), made = new Map<string, Pic | null>(), pic = async (key: string, svg: string | undefined, kidFit = true) => made.set(key, await inked(svg ? (kidFit ? wrap(svg) : svg) : ''));
+  for (const key in body) if (!['well', 'face', 'gloom', 'hood'].includes(key)) await pic(key, body[key]);
+  type Opt = Omit<Parameters<typeof skin>[4], 'cols' | 'rows'> & { cell?: number };
+  const make = (key: string, view: { c: number; s: number }, o: Opt, name = key): Skin[] => { const p = made.get(key); if (!p) return []; const c = o.cell ?? 14; return [skin(name, p, R.bones, view, { ...o, cols: Math.max(2, Math.round(p.box[2] / c)), rows: Math.max(2, Math.round(p.box[3] / c)) })]; };
+  const rigid = (b: string) => (): Weights => [[b, 1]], none = () => 0;
+  const unfit = (y: number) => (kid ? (y - 52 * (1 - k)) / k : y);
+
+  // ---- the trunk and the robe: chest into waist into hips, then each side of the skirt on its leg, the hem on its shin
+  const trunk = (y: number): Weights => { const c = 1 - soft((y - rest.chest[1] + 4) / 36), h = soft((y - rest.waist[1] - 2) / 30); return [['chest', c * (1 - h)], ['waist', (1 - c) * (1 - h)], ['pelvis', h]]; };
+  const cx = rest.pelvis[0], half = 26 * k;
+  const robeHold = (p: V3): Weights => {
+    const side = soft((p[0] - cx + half) / (half * 2)), into = soft((p[1] - rest.hip[0][1] + 4) / (34 * k)), low = soft((p[1] - rest.knee[0][1] + 6 * k) / (30 * k));
+    const legs: Weights = [0, 1].flatMap((i): Weights => { const s = i ? side : 1 - side; return [[`hip${i}`, s * into * (1 - low) * 0.75], [`skirt${i}`, s * into * low]]; });
+    // (a quarter of the hips stays in the thigh's share: the cloth over a raised knee hangs from both)
+    return [...trunk(p[1]).map(([b, w]): [string, number] => [b, w * (1 - into)]), ['pelvis', into * (1 - low) * 0.25], ...legs];
+  };
+  const robeDeep = deepLathe(robed ? ABAYA : THOBE, v, unfit, k);
+  const parts: Part[] = [];
+  const floor = (name: string, bone: string, [x, y]: V3, rx: number, ry: number, op: number): Skin => skin(name, { svg: `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#16243F" fill-opacity="${op}"/>`, box: [x - rx - 1, y - ry - 1, rx * 2 + 2, ry * 2 + 2] }, R.bones, G, { cols: 1, rows: 1, deep: none, hold: rigid(bone), when: { by: 'ground', is: 1 } });
+  parts.push(floor('floor', 'floor', R.rests.floor, 74 * k, 9 * k, 0.12), floor('sole0', 'sole0', R.rests.sole0, 28 * k, 5.5 * k, 0.22), floor('sole1', 'sole1', R.rests.sole1, 28 * k, 5.5 * k, 0.22));
+
+  // ---- arms: the sleeve as a strip on its line of joints, the cuff on the forearm, the hand on its bone in every shape
+  const T = tone(CLOTH[f.outC] ?? CLOTH[robed ? 8 : 0]), white = T.c === '#FFFFFF', hi = white ? '#FFFFFF' : lighter(T, 0.32), band = robed ? lighter({ ...T, c: T.sh }, 0.25) : T.c;
+  const W3 = (robed ? ABAYA_ARM : THOBE_ARM).map((w) => w * k) as [number, number, number], arms = st.pose.arms!;
+  const armParts = await Promise.all([0, 1].map(async (i) => {
+    const d = i ? 1 : -1, L = arms[i], s = sleeve(v, d, L, T, { w: robed ? ABAYA_ARM : THOBE_ARM, hand: robed ? 16 : 17 }), [S0, E, Wr] = rest.arms[i], U = ln(S0, E), V = ln(E, Wr);
+    const wide = (u: number) => (u < 0 ? W3[0] * Math.sqrt(Math.max(0, 1 - (u / W3[0]) ** 2)) : u < U ? mix(W3[0], W3[1], u / U) : mix(W3[1], W3[2], Math.min(1, (u - U) / V)));
+    const lit = sleevePic(U + V, T.c, hi, T.sh, T.op, 1), dark = sleevePic(U + V, T.c, hi, T.sh, T.op, -1), cols = Math.round((U + V + 34) / 2.2);
+    const strip = (name: string, when?: Strip['when']): Strip => ({ kind: 'strip', name, pic: lit, line: `arm${i}`, at: [0, U, U + V], round: 0.42, cols, rows: 6, other: dark, wide: Float32Array.from({ length: cols + 1 }, (_, q) => wide(lit.box[0] + (lit.box[2] * q) / cols)), band: [2.1 * k, 7.6 * k], when });
+    // (the cuff and the hand at the wrist, as cuffHand draws them; each hand shape its own picture)
+    await pic(`cuff${i}`, cuffOnly(v, s, robed, T, band, white));
+    for (const [j, h] of HANDS.entries()) await pic(`hand${i}${j}`, handOnly(f, d, s, h, k));
+    return { strip, i, j: HANDS.length };
+  }));
+  const handParts = (i: number, top?: boolean): Part[] => [
+    ...HANDS.flatMap((_, j) => make(`hand${i}${j}`, G, { deep: none, hold: rigid(`hand${i}`), cell: 40, when: { by: `hand${i}`, is: j + (top ? 100 : 0) } }, `hand${i}${j}${top ? 'top' : ''}`)),
+    ...make(`cuff${i}`, G, { deep: none, hold: rigid(`fore${i}`), cell: 40, when: i === R.near ? { by: `top${i}`, is: top ? 1 : 0 } : undefined }, `cuff${i}${top ? 'top' : ''}`)];
+  const far = R.near ? 0 : 1, nearI = R.near;
+  // far arm: behind everything of the body
+  parts.push(armParts[far].strip(`arm${far}`), ...handParts(far));
+  // ---- the shoes under the hem: the far one, then the near one
+  const shoeHold = (i: number) => rigid(`foot${i}`), shoeOrder = [far, nearI];
+  for (const i of shoeOrder) parts.push(...make(`shoe${i}`, G, { deep: none, hold: shoeHold(i), cell: 12 }));
+  if (!robed) parts.push(...make('neck', G, { deep: robeDeep, hold: (p) => (p[1] < rest.neck[1] ? [['neck', 1]] : [['neck', 0.5], ['chest', 0.5]]), cell: 8 }));
+  parts.push(...make('robe', G, { deep: robeDeep, hold: robeHold, cell: 7 }));
+  if (!robed) parts.push(...make('collar', G, { deep: robeDeep, hold: (p) => [['neck', 1 - soft((p[1] - 52) / 12)], ['chest', soft((p[1] - 52) / 12)]], cell: 8 }));
+  // near arm: over the body, under the head (param `top${i}` 0), or raised over it (1)
+  parts.push(armParts[nearI].strip(`arm${nearI}`, { by: `top${nearI}`, is: 0 }), ...handParts(nearI));
+
+  // ---- the head, twice; every face a picture of the whole head (inside the hood for her)
+  for (const s of [0, 1] as const) {
+    const hv = R.heads[s], back = new View(s ? R.dh : 0), when = { by: 'head', is: s }, head = rigid('head');
+    const headDeep = deepEgg([0, -6, 0], [50, 58, 46], hv);
+    if (robed) {
+      const H = tone(HEADC[f.headC] ?? HEADC[1]), low = kid ? 124 : 143, mine: Record<string, string> = {};
+      hijab(f, hv, H, { ...st.pose, xp: 'happy' }, low, mine);
+      for (const key of ['well', 'gloom', 'hood']) await pic(`${key}@${s}`, mine[key], false);
+      const hoodDeep = deepLathe(HOOD, hv, (y) => y, 1), cape = R.chains.cape.s.pts;
+      // (round the face it is the head's; over the shoulders the chest's, swinging on its fall)
+      const hoodHold = (p: V3): Weights => { const u = soft((p[1] - 46) / 34); return [['head', 1 - u], ...onChain(cape, 'cape', p).map(([b, w]): [string, number] => [b, w * u])]; };
+      parts.push(...make(`well@${s}`, back, { deep: () => 4, hold: head, when, cell: 12 }));
+      for (const [j, q] of faces.entries()) if (q.head === s) {
+        const one: Record<string, string> = {}; hijab(f, hv, H, { ...st.pose, xp: q.xp, head: { ...st.pose.head, gaze: q.gaze, look: q.lid === undefined && !q.smile ? undefined : { lid: q.lid, smile: q.smile } } }, low, one);
+        await pic(`face${j}`, dayFace(one.face, f, hv.deg), false); parts.push(...make(`face${j}`, back, { deep: headDeep, hold: head, when: { by: 'mood', is: j }, cell: 10 }));
+      }
+      parts.push(...make(`gloom@${s}`, back, { deep: headDeep, hold: head, when, cell: 14 }), ...make(`hood@${s}`, back, { deep: hoodDeep, hold: hoodHold, when, cell: 8 }));
+    } else {
+      for (const [j, q] of faces.entries()) if (q.head === s) {
+        await pic(`face${j}`, dayFace(headOf(f, hv.deg, q.xp, { gaze: q.gaze, look: q.lid === undefined && !q.smile ? undefined : { lid: q.lid, smile: q.smile } }), f, hv.deg), false);
+        parts.push(...make(`face${j}`, back, { deep: headDeep, hold: head, when: { by: 'mood', is: j }, cell: 10 }));
+      }
+    }
+  }
+  // near arm raised: over the head
+  parts.push(armParts[nearI].strip(`arm${nearI}top`, { by: `top${nearI}`, is: 1 }), ...handParts(nearI, true));
+  return { rig: R, parts, bones: R.bones, rests: R.bones.map((b) => R.rests[b]) };
+}
+
+/** The cuff band alone, standing out of the sleeve at the wrist (cuffHand's own shapes, without the hand). */
+function cuffOnly(v: View, s: ReturnType<typeof sleeve>, robed: boolean, T: ReturnType<typeof tone>, band: string, white: boolean): string {
+  const [ux, uy] = s.dir, W = s.wrist, w = robed ? [15.4, 16.6] : [14.2, 15.4], long = robed ? 7 : 8, P = (a: number, b: number) => `${(W[0] + ux * a - uy * b).toFixed(2)},${(W[1] + uy * a + ux * b).toFixed(2)}`;
+  const bulge = (b: number) => -2 * s.open * b * 0.8, ring = (a: number, b: number, back = false) => `${back ? '' : `M${P(a, -b)}`}Q${P(a + bulge(b), 0)} ${P(a, back ? -b : b)}`;
+  const d = `${ring(-3, w[0])}L${P(long, w[1])}${ring(long, w[1], true)}Z`, trim = robed ? lighter(T, 0.45) : white ? '#C5D0E6' : lighter({ ...T, c: T.sh }, 0.35);
+  return mass([d], { ...T, c: band }, { dx: -2.6, dy: -2.6 }) + `<path d="${ring(long - 1.2, w[1])}" fill="none" stroke="${trim}" stroke-width="2.8" stroke-linecap="round"/>`;
+}
+/** A fist with form, the back of it towards us: broad over the knuckles, the four fingers folded under in a row of rounded
+ *  joints, each its own shape with a crease between, the thumb along the side over them. Seen as hands.ts sees a hand
+ *  (`ang` the way the knuckles point, `side` the thumb's side). */
+function fistHand(at: P2, ang: number, skin: number, side: -1 | 1, k: number): string {
+  const t = { c: COSTUME_KIT.skin[skin][0], sh: COSTUME_KIT.skin[skin][1], op: 0.85 }, c = Math.cos(ang), s = Math.sin(ang), T = (x: number, y: number): P2 => [at[0] + (x * c + y * side * s) * k, at[1] + (x * s - y * side * c) * k];
+  const back = curve([T(-17, -8), T(-9, -11.6), T(5, -12.6), T(12, -11), T(14.5, 0), T(12.5, 10.5), T(3, 12.4), T(-9, 10.6), T(-17, 7.6)], true);
+  const F: [number, number, number][] = [[-8.6, 5, 17.2], [-3, 5.6, 18.6], [2.8, 5.7, 18.8], [8.4, 5.2, 17.6]];
+  const fold = F.map(([y, w, l]) => rope(soften([T(8, y), T(13, y + 0.2), T(l, y + 0.4)], 6), [w * k, w * k, w * 0.96 * k]));
+  const thumb = rope(soften([T(-7, 9.6), T(2, 13.2), T(10, 12.4), T(15.5, 8.2)], 7), [5.8 * k, 5.6 * k, 5.2 * k, 4.6 * k]);
+  // (a crease between each two fingers, and under the thumb where it lies on them)
+  const crease = F.slice(0, 3).map(([y, w]) => leaf(soften([T(7, y + w - 0.6), T(13, y + w), T(18.5, y + w - 0.3)], 6), 2.5 * k)), knuckles = leaf(soften([T(9, -11), T(10.4, -4), T(10.6, 3), T(9.6, 9.5)], 6), 1.6 * k);
+  return mass([back, ...fold], t, { dx: -1.4 * k, dy: -3 * k, cast: [...crease, knuckles, leaf(soften([T(-4, 7.4), T(4, 10.2), T(11, 9.6)], 6), 2.4 * k)] }) + mass([thumb], t, { dx: -1.2 * k, dy: -2.4 * k });
+}
+/** A hand alone, coming out of where the cuff will lie over its wrist: the camel's hands (./hands.ts) in every shape the
+ *  moments use, and a fist of the same make. */
+function handOnly(f: Fig, d: number, s: ReturnType<typeof sleeve>, shape: HandShape, k: number): string {
+  const [ux, uy] = s.dir, W = s.wrist, wr = Math.atan2(uy, ux), side = (-d || 1) as -1 | 1, kk = 0.92 * k;
+  // (a fist is three quarters of an open hand's length, so it stays as big as the hand it was)
+  if (shape === 'fist') return fistHand([W[0] + ux * 25 * kk, W[1] + uy * 25 * kk], wr, f.skin, side, kk * 1.2);
+  const way = ({ rest: 'loose', open: 'open', wave: 'open', heart: 'set', cup: 'half', loose: 'ease' } as const)[shape];
+  // (an open hand turns a little out from the line of the arm, a loose one a little in)
+  const a = wr + (way === 'open' ? 0.18 : way === 'loose' || way === 'ease' ? -0.08 : 0) * -side;
+  return hipHand([W[0] + ux * 35 * kk, W[1] + uy * 35 * kk], a, wr, f.skin, side, kk, way).front;
+}
+void Egg; void fill; void cuffHand;

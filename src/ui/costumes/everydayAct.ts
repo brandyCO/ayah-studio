@@ -1,0 +1,143 @@
+// The everyday people acted on their bones: one mover for every moment. A moment is a scene of key poses (../rig/act.ts:
+// strong poses, short changes, each part starting at its own time) plus what does not ease: a real flight under gravity
+// for a jump, the faces, the hand shapes. The hips carry the back, the back the shoulders, the shoulders the arms; the
+// skirt of the robe and the hijab's fall follow late on their own springs.
+import { SWAP, type DayFace, type DayRig, type HandShape, HANDS } from './everydayRig';
+import { limb, mul, turned } from './kit/frame';
+import { acted, since, type Beat, type Scene } from '../rig/act';
+import { Chain } from '../rig/chain';
+import { expR, mat, place, type Mat, type V3 } from '../rig/skeleton';
+import type { Moved, Params } from '../rig/mesh';
+
+const D = Math.PI / 180, soft = (t: number) => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); };
+const ang = (a: V3, b: V3) => Math.atan2(b[1] - a[1], b[0] - a[0]) / D, long = (a: V3, b: V3) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+const up = (x: number, near: number) => x + 360 * Math.round((near - x) / 360);
+const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], at2 = (a: V3, deg: number, l: number): V3 => [a[0] + Math.cos(deg * D) * l, a[1] + Math.sin(deg * D) * l, 0];
+const flat = (p: V3): V3 => [p[0], p[1], 0];
+const grown = (R: number[], w: number, h: number) => R.map((x, i) => x * (i % 3 === 1 ? h : w));
+
+/** Everything a person moves, as it is seen. Angles in degrees, clockwise; places in units, right and down. Arms: `a` the
+ *  upper arm's way, `b` the forearm's, `w` the hand's own turn; `s` the shoulder's lift. Feet: moved by `x`, `y`, the toes
+ *  pointed down by `toe`. Head: roll, yaw, pitch, moved. */
+export type Ch = 'px' | 'py' | 'roll' | 'bend' | 'bend2' | 'twist' | 'tall' | 'press' | 'hr' | 'hy' | 'hp' | 'hx' | 'hh' | 's0' | 's1' | 'a0' | 'b0' | 'w0' | 'a1' | 'b1' | 'w1'
+  | 'x0' | 'y0' | 'toe0' | 'x1' | 'y1' | 'toe1' | 'life';
+export type Pose = Partial<Record<Ch, number>>;
+/** Where a flying body is at a time: moved (x, y) and turned (degrees) about its hips, and stretched along its way (press < 0). */
+export interface Flight { x: number; y: number; spin: number; press: number }
+
+/** A moment: its length, its poses, and what changes at once. */
+export interface Moment {
+  len: number; beats: Beat<Ch>[]; lag?: Partial<Record<Ch, number>>; start?: Pose;
+  faces: DayFace[]; mood: [number, number][];
+  hands: [[number, HandShape][], [number, HandShape][]];
+  /** The near arm laid over the head while raised. */ top?: [number, 0 | 1][];
+  /** Standing on the floor (its shadow shows). */ ground?: [number, 0 | 1][];
+  flight?: (t: number) => Flight;
+  /** Haptic ticks (seconds). */ ticks?: number[];
+}
+
+/** A person's bind pose as channels. */
+export function restPose(R: DayRig): Record<Ch, number> {
+  const [A0, A1] = R.rest.arms;
+  return {
+    px: 0, py: 0, roll: 0, bend: 0, bend2: 0, twist: 0, tall: 1, press: 0, hr: 0, hy: 0, hp: 0, hx: 0, hh: 0, s0: 0, s1: 0,
+    a0: up(ang(A0[0], A0[1]), 90), b0: up(ang(A0[1], A0[2]), 90), w0: 0, a1: up(ang(A1[0], A1[1]), 90), b1: up(ang(A1[1], A1[2]), 90), w1: 0,
+    x0: 0, y0: 0, toe0: 0, x1: 0, y1: 0, toe1: 0, life: 1,
+  };
+}
+
+/** The middle joint of a limb in the picture, on `side` (1 or -1); past its length it stretches. */
+function joint(a: V3, b: V3, l1: number, l2: number, side: number): V3 {
+  const x = b[0] - a[0], y = b[1] - a[1], d = Math.hypot(x, y) || 1e-6, k = Math.max(1, d / ((l1 + l2) * 0.995)), A = l1 * k, B = l2 * k, q = Math.max(-1, Math.min(1, (A * A + d * d - B * B) / (2 * A * d))), h = A * Math.sqrt(1 - q * q) * side;
+  return [a[0] + (x / d) * A * q - (y / d) * h, a[1] + (y / d) * A * q + (x / d) * h, 0];
+}
+/** A spring that follows a point late (the skirt's hem): its offset from where it is pulled. */
+class Lag { p: V3 = [0, 0, 0]; v: V3 = [0, 0, 0]; on = false; constructor(private w: number, private z: number, private most: number) {}
+  step(to: V3, h: number): V3 {
+    if (!this.on) { this.p = [...to]; this.v = [0, 0, 0]; this.on = true; }
+    for (let r = 0; r < 2; r++) { this.v[r] += (this.w * this.w * (to[r] - this.p[r]) - 2 * this.z * this.w * this.v[r]) * h; this.p[r] += this.v[r] * h; }
+    const dx = this.p[0] - to[0], dy = this.p[1] - to[1], l = Math.hypot(dx, dy), k = l > this.most ? this.most / l : 1;
+    return [dx * k, dy * k, 0];
+  }
+}
+
+export class DayMover {
+  private base: Record<Ch, number>; private scene: Scene<Ch>; private ch: Record<string, Chain> = {}; private lags = [new Lag(13, 0.42, 26), new Lag(12, 0.45, 26)];
+  private was: Record<string, Mat> | null = null; private leg: { l1: number; l2: number; side: number; fix: V3; th0: number }[]; private out: Mat[] = [];
+  now = 0; moved!: Moved;
+  constructor(public R: DayRig, public m: Moment) {
+    this.base = restPose(R);
+    const lag: Partial<Record<Ch, number>> = { bend: 0.02, bend2: 0.035, twist: 0.02, s0: 0.03, s1: 0.03, a0: 0.03, a1: 0.03, b0: 0.055, b1: 0.065, w0: 0.08, w1: 0.1, hr: 0.05, hp: 0.05, hy: 0.04, hx: 0.04, ...m.lag };
+    this.scene = { loop: m.len + 4, base: { ...this.base, ...m.start }, beats: m.beats, lag };
+    for (const k in R.chains) this.ch[k] = new Chain(R.chains[k].s, R.rests[R.chains[k].on]);
+    // (the legs are drawn almost straight, where a knee would snap forward as soon as it bends: they are solved with bones a
+    //  little longer, so the drawn leg rests at 92 % of its reach, and the knee keeps its drawn place by a fixed correction)
+    const side = -(Math.sign(R.view.s) || 1);
+    this.leg = [0, 1].map((i) => {
+      const H = R.rest.hip[i], K = R.rest.knee[i], A = R.rest.ankle[i], d = long(H, A), a = long(H, K), c = long(K, A), g = d / (0.92 * (a + c)), l1 = a * g, l2 = c * g, k0 = joint(H, A, l1, l2, side);
+      return { l1, l2, side, fix: [K[0] - k0[0], K[1] - k0[1], 0] as V3, th0: ang(H, k0) };
+    });
+  }
+  to(t: number) {
+    if (!this.was || t < this.now) { this.was = null; for (const k in this.ch) this.ch[k].reset(); this.lags.forEach((l) => (l.on = false)); this.now = Math.min(t, 0) - 1.5; this.step(1 / 60); }
+    while (this.now < t - 1e-6) this.step(Math.min(1 / 60, t - this.now));
+    return this.moved;
+  }
+  private step(dt: number) {
+    this.now += dt; const R = this.R, rest = R.rest, t = Math.max(0, this.now), C = acted(this.scene, Math.min(t, this.m.len + 3.9)), B = this.base;
+    const br = 0.5 - 0.5 * Math.cos((this.now / 3.4) * 2 * Math.PI) * C.life;
+    // ---- the hips over the feet, the back out of the hips
+    const P: Record<string, Mat> = {}, pel: V3 = [rest.pelvis[0] + C.px, rest.pelvis[1] + C.py, 0], wide = 1 / Math.sqrt(C.tall);
+    const next = (Rm: number[], from: Mat, a: V3, b: V3): Mat => mat(Rm, place(from, a, b));
+    P.pelvis = mat(turned(C.roll, C.twist * 0.3), pel);
+    P.waist = next(grown(turned(C.roll + C.bend, C.twist * 0.6), wide, C.tall), P.pelvis, rest.pelvis, rest.waist);
+    const rollC = C.roll + C.bend + C.bend2; P.chest = next(grown(turned(rollC, C.twist), wide, C.tall * (1 + br * 0.006)), P.waist, rest.waist, rest.chest);
+    // ---- the head: its own will, carried by the neck (its drawings go no further round than they can bend)
+    const sg = Math.sign(R.dh), lo = Math.min(0, R.dh) - 14, hi = Math.max(0, R.dh) + 14, hy0 = C.hy, hy = hy0 > hi ? hi + 4 * Math.tanh((hy0 - hi) / 4) : hy0 < lo ? lo - 4 * Math.tanh((lo - hy0) / 4) : hy0;
+    P.neck = next(turned((rollC + C.hr) / 2, C.twist * 0.5 + hy * 0.3), P.chest, rest.chest, rest.neck);
+    const seatAt = place(P.neck, rest.neck, rest.seat);
+    P.head = mat(turned(rest.tilt + C.hr + rollC * 0.25, hy, C.hp), add(seatAt, [C.hx, C.hh - br * 0.5, 0]));
+    // (the hijab's fall rides the chest: the head's drawing space, placed as it rests)
+    P.hoodC = mat(mul(P.chest.subarray(0, 9), turned(rest.tilt)), seatAt);
+    // ---- the legs: feet where they are put, knees by the leg's length
+    for (const i of [0, 1] as const) {
+      const an: V3 = add(rest.ankle[i], [C[`x${i}`], C[`y${i}`], 0]), hip = flat(place(P.pelvis, rest.pelvis, rest.hip[i])), L = this.leg[i], k1 = joint(hip, an, L.l1, L.l2, L.side), r = (ang(hip, k1) - L.th0) * D, k: V3 = [k1[0] + Math.cos(r) * L.fix[0] - Math.sin(r) * L.fix[1], k1[1] + Math.sin(r) * L.fix[0] + Math.cos(r) * L.fix[1], 0];
+      P[`hip${i}`] = limb(rest.hip[i], rest.knee[i], hip, k); P[`knee${i}`] = limb(rest.knee[i], rest.ankle[i], k, an);
+      // (the shoe turns about the ankle: toes down in the air)
+      P[`foot${i}`] = mat(expR([0, 0, -Math.sign(R.view.s || 1) * C[`toe${i}`] * D]), an);
+      P[`skirt${i}`] = P[`knee${i}`];
+      P[`sole${i}`] = mat(grown(turned(0), 1 - 0.02 * Math.max(0, -C[`y${i}`]), 1), [R.rests[`sole${i}`][0] + C[`x${i}`], R.rests[`sole${i}`][1], 0]);
+    }
+    P.floor = mat(grown(turned(0), 1 + C.py * 0.004, 1), [rest.pelvis[0] + C.px * 0.5, rest.ground, 0]);
+    // ---- the arms from shoulders that move with the chest, each part a little after the one before
+    const lines: Record<string, V3[]> = {};
+    for (const i of [0, 1] as const) {
+      const A = rest.arms[i], S = add(flat(place(P.chest, rest.chest, A[0])), [0, C[`s${i}`] - br * 0.6, 0]), l1 = long(A[0], A[1]), l2 = long(A[1], A[2]);
+      const e = at2(S, C[`a${i}`], l1), w = at2(e, C[`b${i}`], l2), fore = C[`b${i}`] - B[`b${i}`], hand = fore + C[`w${i}`];
+      P[`fore${i}`] = mat(expR([0, 0, fore * D]), w); P[`hand${i}`] = mat(expR([0, 0, hand * D]), w); lines[`arm${i}`] = [S, e, w];
+    }
+    // ---- what hangs, in the body's own space: the skirt's hem late on its springs, the hijab's fall on its chain
+    const h = dt, F = this.m.flight?.(t) ?? { x: 0, y: 0, spin: 0, press: 0 }, F2 = this.m.flight?.(t + 1 / 120), vy = this.m.flight && t > 0 ? ((F2!.y - F.y) * 120) : 0;
+    // (the air: falling fast blows the hem up, rising drags it down a little)
+    const blow = Math.max(-9, Math.min(9, -vy * 0.008)) * R.k;
+    for (const i of [0, 1] as const) { const K = P[`knee${i}`], tip: V3 = [K[9], K[10], K[11]], off = this.lags[i].step(tip, h), o = Float64Array.from(P[`skirt${i}`]); o[9] += off[0]; o[10] += off[1] + blow; P[`skirt${i}`] = o; }
+    const was = this.was ?? P, Kc = this.ch;
+    for (const k in Kc) { const on = R.chains[k].on; Kc[k].step(this.now, was[on] ?? P[on], P[on]); Kc[k].m.forEach((q, j) => (P[`${k}.${j}`] = q)); }
+    this.was = { ...P };
+    // ---- flying: the whole body moved and turned about its hips, stretched along its way
+    const piv = flat(P.pelvis.subarray(9, 12) as unknown as V3), cs = Math.cos(F.spin * D), sn = Math.sin(F.spin * D), Rz = [cs, -sn, 0, sn, cs, 0, 0, 0, 1];
+    const flying = !!this.m.flight, pr = C.press + F.press, sq = 1 - pr, sw = 1 + pr * 0.6, o0 = flying ? piv[1] : rest.ground;
+    const place2 = (q: V3): V3 => { const x = (q[0] - piv[0]) * sw, y = (q[1] - o0) * sq + o0 - piv[1]; return [piv[0] + x * cs - y * sn + F.x, piv[1] + x * sn + y * cs + F.y, q[2]]; };
+    const ROT = (m: Mat): Mat => { const o = new Float64Array(12), Sm = Array.from(m.subarray(0, 9), (x, j) => x * (j < 3 ? sw : j < 6 ? sq : 1)), Rm = mul(Rz, Sm); for (let j = 0; j < 9; j++) o[j] = Rm[j]; const q = place2([m[9], m[10], m[11]]); o[9] = q[0]; o[10] = q[1]; o[11] = q[2]; return o; };
+    for (const key in P) if (key !== 'floor' && !key.startsWith('sole')) P[key] = ROT(P[key]);
+    for (const l in lines) lines[l] = lines[l].map(place2);
+    // ---- the faces and the hands
+    const head = hy * sg > SWAP ? 1 : 0, m = this.m;
+    let mood = since(m.mood, t); if (m.faces[mood]?.head !== head) { const alt = m.faces.findIndex((q, j) => q.head === head && q.xp === m.faces[mood].xp && j !== mood); mood = alt >= 0 ? alt : m.faces.findIndex((q) => q.head === head); }
+    const top = m.top ? since(m.top, t) : 0, p: Params = { head, mood, ground: m.ground ? since(m.ground, t) : 1 };
+    for (const i of [0, 1] as const) { const shape = since(m.hands[i], t), j = Math.max(0, HANDS.indexOf(shape)), on = i === R.near ? top : 0; p[`hand${i}`] = j + on * 100; p[`top${i}`] = on; }
+    const bones = R.bones.map((b, i) => { const src = P[b], o = (this.out[i] ??= new Float64Array(12)); if (src) o.set(src); else { o.set([1, 0, 0, 0, 1, 0, 0, 0, 1, ...R.rests[b]]); } return o; });
+    this.moved = { bones, lines, p };
+  }
+}
+void soft;
