@@ -121,7 +121,7 @@ export interface NativePanel { set(m: PanelModel | null): void; place(): void; s
 
 /** The panel sheet, or null where the phone has no kit. `bottom` = room under it (the page's sheet bottom). */
 export function nativePanel(bottom: () => number, up: () => boolean, fail: (why: unknown) => void): NativePanel | null {
-  const bar: NativeBar<PanelModel> | null = nativeBar<PanelModel>({ sid: 'st-panel', side: 'bottom', full: true, z: 24, draw, bottom, up, fail });
+  const bar: NativeBar<PanelModel> | null = nativeBar<PanelModel>({ sid: 'st-panel', side: 'bottom', full: true, own: true, z: 24, draw, bottom, up, fail });
   if (!bar) return null;
   listen();
   return { set: (m) => bar.set(m), place: () => bar.place(), stop: () => bar.stop() };

@@ -2361,9 +2361,14 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     }, 120);
   }
   /** Whether the phone shows the picture this frame (else the web canvas draws it). */
+  /** A dialog the user sees over the Studio (a kept screen's dialog, hidden with its screen, does not count: emulator
+   *  run 428, the phone's bars and timeline never showed). */
+  function dialogOver() {
+    return [...document.querySelectorAll('dialog[open]')].some((d) => !d.closest('.screen-kept, [hidden]') && (d.checkVisibility?.() ?? true));
+  }
   function nativeShows() {
-    return !!nprev && nativeOk && !exporting && !layerSel && !selectedOverlay() && !touch.guides()
-      && !document.querySelector('dialog[open]') && !studio.classList.contains('premiere');
+    return !!nprev && nativeOk && !exporting && overlay.hidden && !layerSel && !selectedOverlay() && !touch.guides()
+      && !dialogOver() && !studio.classList.contains('premiere');
   }
   /** The open panel as the phone draws it (studioPanel.ts), or null when a part of it has no model yet. */
   function panelNow(content: Node[]): import('../native/studio/studioPanel').PanelModel | null {
@@ -2388,7 +2393,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     if (!alive) return;
     const box = (k: 'top' | 'transport' | 'tools') => studio.querySelector(k === 'top' ? '.studio-top' : k === 'transport' ? '.transport' : '.toolbar')?.getBoundingClientRect() ?? null;
     const up = (k: 'top' | 'transport' | 'tools') => {
-      if (!overlay.hidden || !premiereBar.hidden || studio.classList.contains('watching') || document.documentElement.classList.contains('kit-full')) return false;
+      if (!overlay.hidden || !premiereBar.hidden || studio.classList.contains('watching') || dialogOver()) return false;
       if (k === 'transport') return true;
       return !studio.classList.contains('full') && (k === 'top' || !studio.classList.contains('panel-open'));
     };
@@ -2801,7 +2806,9 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
       void prepareOverlays(project.overlays, t, true)?.then((ch) => { if (ch) dirty = true; });
     }
     spine.frame();
-    if (ntl) ntl.place(!studio.classList.contains('panel-open') && !studio.classList.contains('full') && overlay.hidden && premiereBar.hidden && !document.querySelector('dialog[open]'));
+    if (ntl) ntl.place(!studio.classList.contains('panel-open') && !studio.classList.contains('full') && overlay.hidden && premiereBar.hidden && !dialogOver());
+    // The phone's preview steps aside at once under the export page or a dialog (run 428: it stayed over the result page).
+    if (nprev && !nativeShows()) nprev.show(false);
     if (!dirty) return;
     // A phone that cannot keep 60 fps even at the smallest preview plays a steady 30 instead of an
     // uneven 35–50 (each frame the same length looks smoother than more frames at uneven times).
@@ -3041,6 +3048,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
       // The phone's own engine when it can make this reel (Android 12+, flag nativeStudio); else the web engine.
       const { nativeExportFor, exportVideoNative } = await import('../native/studio/studioNative');
       let native = (await nativeExportFor(project, tl!)).ok;
+      if (native) exportPathLabel.textContent = 'MP4 · H.264 · AAC'; // made by the phone's own encoder (run 428 said WebM)
       const run = (p: typeof path) => native
         ? exportVideoNative({ project: structuredClone(project), timeline: tl!, audio: audio!, media: [...media], height: quality, signal, onProgress: setProgress, onCover: (b) => { coverJpeg = b; } })
           .catch((e) => {

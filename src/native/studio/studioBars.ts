@@ -90,9 +90,9 @@ export interface StudioBars { top(m: TopModel): void; transport(m: TransportMode
 export function studioBars(where: (k: 'top' | 'transport' | 'tools') => DOMRect | null, up: (k: 'top' | 'transport' | 'tools') => boolean,
   fail: (why: unknown) => void): StudioBars | null {
   const from = (k: 'transport' | 'tools') => () => { const r = where(k); return r ? Math.max(0, innerHeight - r.bottom) : 0; };
-  const top = nativeBar<TopModel>({ sid: 'st-top', side: 'top', z: 22, draw: topTree, up: () => up('top'), fail });
-  const trn = nativeBar<TransportModel>({ sid: 'st-trn', side: 'bottom', full: true, z: 22, draw: transportTree, bottom: from('transport'), up: () => up('transport'), fail });
-  const tls = nativeBar<ToolModel>({ sid: 'st-tools', side: 'bottom', full: true, z: 22, draw: toolTree, bottom: from('tools'), up: () => up('tools'), fail });
+  const top = nativeBar<TopModel>({ sid: 'st-top', side: 'top', own: true, z: 22, draw: topTree, up: () => up('top'), fail });
+  const trn = nativeBar<TransportModel>({ sid: 'st-trn', side: 'bottom', own: true, full: true, z: 22, draw: transportTree, bottom: from('transport'), up: () => up('transport'), fail });
+  const tls = nativeBar<ToolModel>({ sid: 'st-tools', side: 'bottom', own: true, full: true, z: 22, draw: toolTree, bottom: from('tools'), up: () => up('tools'), fail });
   if (!top || !trn || !tls) { for (const b of [top, trn, tls]) b?.stop(); return null; }
   const all: NativeBar<unknown>[] = [top, trn, tls] as NativeBar<unknown>[];
   return {
