@@ -27,12 +27,15 @@ export function chestBox(tier: number): { B: number; top: number } {
 /** The user's character beside today's step: about as tall as Duolingo's (~110 dp). */
 export const BUD_W = 84, BUD_H = 110;
 /** The user's character beside a step (its `actor`), away from the path's swing (`x` > 0: on the step's left), feet level
- *  with the coin's lip. With `disc` (light mode) it stands in front of a pale round of the unit's colour, so a white robe
- *  still reads on the white page. */
-export function buddyAt(actor: N, x: number, disc?: string): N[] {
-  const left = x > 0 ? -BUD_W - 8 : NODE_W + 8, D = 100, top = NODE_H - BUD_H;
-  const back = disc ? colN({ abs: [top + BUD_H * 0.6 - D / 2, null, null, left + BUD_W / 2 - D / 2], w: D, h: D, r: D / 2, bg: disc }) : null;
-  return back ? [back, colN({ abs: [top, null, null, left] }, actor)] : [colN({ abs: [top, null, null, left] }, actor)];
+ *  with the coin's lip, standing on a soft oval of shade (Duolingo's: `ground`). With `disc` (light mode) it stands in front
+ *  of a pale round of the unit's colour too, so a white robe still reads on the white page. */
+export function buddyAt(actor: N, x: number, ground: string, disc?: string): N[] {
+  const left = x > 0 ? -BUD_W - 8 : NODE_W + 8, D = 100, top = NODE_H - BUD_H, GW = 60, GH = 16;
+  return [
+    disc ? colN({ abs: [top + BUD_H * 0.6 - D / 2, null, null, left + BUD_W / 2 - D / 2], w: D, h: D, r: D / 2, bg: disc }) : null,
+    colN({ abs: [NODE_H - GH * 0.75, null, null, left + (BUD_W - GW) / 2], w: GW, h: GH, r: -1, bg: ground }),
+    colN({ abs: [top, null, null, left] }, actor),
+  ].filter((n): n is N => !!n);
 }
 const RING = 94, RING_W = 8;
 /** A Legendary unit's passed coin: gold (the web's --lp-gold, its edge) and the deep gold of its tick. */
@@ -48,13 +51,20 @@ export interface Coin {
   /** the mark's markup (24 × 24) and colour; `gk` names its picture */
   glyph: string; ic: string; gk: string; gz?: number;
   bd?: [number, string]; tap?: string; label?: string; id?: string;
+  /** no shine on the face (a locked coin, as Duolingo's) */
+  flat?: boolean;
 }
+const SHINE = `<clipPath id="cs"><ellipse cx="${COIN_W / 2}" cy="${COIN_H / 2}" rx="${COIN_W / 2}" ry="${COIN_H / 2}"/></clipPath>`
+  + `<path clip-path="url(#cs)" fill="currentColor" opacity=".16" d="M${COIN_W * 0.46} 0h${COIN_W * 0.2}L${COIN_W * 0.36} ${COIN_H}h${-COIN_W * 0.2}z"/>`;
 /** The coin itself: the oval face on its lip with its mark, at its place in the step's box (`o`: its motion). */
 export async function coinFace(c: Coin, o: Partial<N> = {}): Promise<N> {
   const gz = c.gz ?? 30;
   const k = await svgArt(`coin:${c.gk}:${c.ic}:${gz}`, c.glyph, gz, gz, c.ic);
+  // a soft diagonal band of light across a lit face (Duolingo's coins), drawn once for every coin
+  const sh = c.flat ? '' : await svgArt('coin-shine', SHINE, COIN_W, COIN_H, '#ffffffff', `0 0 ${COIN_W} ${COIN_H}`);
   return colN({ abs: [FACE_Y, null, null, FACE_X], ...o },
-    colN({ w: COIN_W, h: COIN_H, r: -1, bg: c.face, edge: [COIN_LIP, c.lip], bd: c.bd, jc: 'c', al: 'c', tap: c.tap, label: c.label, id: c.id }, img(k, gz)));
+    colN({ w: COIN_W, h: COIN_H, r: -1, bg: c.face, edge: [COIN_LIP, c.lip], bd: c.bd, jc: 'c', al: 'c', tap: c.tap, label: c.label, id: c.id },
+      sh ? colN({ abs: [0, null, null, 0], w: COIN_W, h: COIN_H }, img(sh, COIN_W, COIN_H)) : null, img(k, gz)));
 }
 /** The progress ring round the coin to do now, centred on the whole coin (face and lip): a grey track and an arc of the
  *  rounds done in the unit's colour (`arc`); with `from`, the arc sweeps up from there once (key `k`, after `ad` s). */

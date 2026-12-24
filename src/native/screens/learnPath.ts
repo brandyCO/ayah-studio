@@ -212,13 +212,13 @@ export async function mount(root: HTMLElement): Promise<() => void> {
         const gk = (st0: PathStep['state']) => `lp:${st0 === 'done' ? 'check' : st0 === 'locked' && st.kind === 'new' ? 'lock' : st.kind}`;
         if (lead && fx) {
           node = colN({ w: NODE_W, h: NODE_H, al: 'c', jc: 's' },
-            colN({ abs: [0, null, null, 0], w: NODE_W, h: NODE_H, anim: 'out', k: `${fx}:o`, ad: 0.35 }, await coinFace({ face: gf, lip: ge, glyph: glyph('locked'), ic: gi, gk: gk('locked'), gz }),
-            colN({ abs: [0, null, null, 0], w: NODE_W, h: NODE_H, anim: 'in', k: `${fx}:i`, ad: 0.35 }, await coinFace({ face: fill, lip: edge, glyph: glyph(st.state), ic, gk: gk(st.state), gz, tap: tapCard, label }))));
-        } else node = colN({ w: NODE_W, h: NODE_H, al: 'c', jc: 's' }, await coinFace({ face: fill, lip: edge, glyph: glyph(st.state), ic, gk: gk(st.state), gz, tap: tapCard, label }));
+            colN({ abs: [0, null, null, 0], w: NODE_W, h: NODE_H, anim: 'out', k: `${fx}:o`, ad: 0.35 }, await coinFace({ face: gf, lip: ge, glyph: glyph('locked'), ic: gi, gk: gk('locked'), gz, flat: true }),
+            colN({ abs: [0, null, null, 0], w: NODE_W, h: NODE_H, anim: 'in', k: `${fx}:i`, ad: 0.35 }, await coinFace({ face: fill, lip: edge, glyph: glyph(st.state), ic, gk: gk(st.state), gz, flat: st.state === 'locked', tap: tapCard, label }))));
+        } else node = colN({ w: NODE_W, h: NODE_H, al: 'c', jc: 's' }, await coinFace({ face: fill, lip: edge, glyph: glyph(st.state), ic, gk: gk(st.state), gz, flat: st.state === 'locked', tap: tapCard, label }));
       }
       // the user's character beside the step to do now, as on the course paths: away from the path's swing, about as tall
       // as Duolingo's (~110 dp), feet level with the coin's lip; the coin stays centred under START
-      if (lead && buddy && st.kind !== 'chest') node = { ...node, kids: [...(node.kids ?? []), ...buddyAt(tp.actor('buddy', buddy, BUD_W, BUD_H), x, L.dark ? undefined : mix(hue[0], WHITE, 0.18))] };
+      if (lead && buddy && st.kind !== 'chest') node = { ...node, kids: [...(node.kids ?? []), ...buddyAt(tp.actor('buddy', buddy, BUD_W, BUD_H), x, L.dark ? alpha(WHITE, 0.08) : mix(hue[0], WHITE, 0.32), L.dark ? undefined : mix(hue[0], WHITE, 0.18))] };
       return colN({ al: 'c', gap: cssSize('lp-step', S).gap || 6, dx: x, k: sk },
         // START opens the step like its button (QA run 147: people tap the bubble, as on Duolingo)
         lead ? (fx ? colN({ al: 'c', anim: 'in', k: `${fx}:s`, ad: 0.5 }, startBubble(lt('learn.start'), hue[0], { id: 'start', tap: tapCard, label }))

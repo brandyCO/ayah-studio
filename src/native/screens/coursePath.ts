@@ -285,7 +285,7 @@ export function mount(root: HTMLElement): () => void {
     for (const [u, y] of divs) if (y - sy <= 12) id = u;
     if (id === pinId) return;
     // the new unit's colour comes in over the old card's (.3 s), the old title leaves as the new one rises in (.25 s),
-    // the bar grows or shrinks to the new unit's share, with a light tick; scrolling back up plays it the other way
+    // with a light tick; scrolling back up plays it the other way
     const oi = units.findIndex((u) => u.u.id === pinId), ni = units.findIndex((u) => u.u.id === id);
     pinPrev = oi >= 0 ? pinId : null; pinDir = ni >= oi ? 1 : -1; pinKey = (pinKey + 1) % 1e6; pinId = id;
     // only the top is built and sent: the path below stays as the phone has it
@@ -627,7 +627,7 @@ async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => 
     const look = (st: Step['state']): Coin => s.legend ? { face: VIOLET[0], lip: VIOLET[1], bd: [4, GOLD_HI], glyph: s.glyph, ic: WHITE, gk: `${s.k}:legend` }
       : st === 'done' ? (gold ? { face: COIN_GOLD[0], lip: COIN_GOLD[1], glyph: s.k === 'coin' ? G.check : s.glyph, ic: TICK_GOLD, gk: `${s.k}:gold` }
         : { face, lip, glyph: s.k === 'coin' ? G.check : s.glyph, ic: WHITE, gk: `${s.k}:done` })
-      : st === 'locked' ? { face: lk.bg ?? '#ffe5e5e5', lip: lk.edge?.[1] ?? '#ffb7b7b7', glyph: s.k === 'coin' ? LOCK : s.glyph, ic: lkIc, gk: `${s.k}:locked` }
+      : st === 'locked' ? { face: lk.bg ?? '#ffe5e5e5', lip: lk.edge?.[1] ?? '#ffb7b7b7', glyph: s.k === 'coin' ? LOCK : s.glyph, ic: lkIc, gk: `${s.k}:locked`, flat: true }
       : { face, lip, glyph: s.k === 'coin' ? G.star : s.glyph, ic: WHITE, gk: `${s.k}:on` };
     // The ring round the coin to do now fills a quarter a round: Duolingo's grey track and gold arc.
     const ring = s.state === 'current' && s.k === 'coin', share = Math.max(0, Math.min(ROUNDS, s.rounds)) / ROUNDS;
@@ -656,7 +656,7 @@ async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => 
       perfK ? colN({ abs: [0, null, null, NODE_W - 30], w: 28, h: 28, r: 14, bg: '#ffffffff', edge: [3, '#ffe6a800'], jc: 'c', al: 'c', label: ct('c.perfectStar') }, img(perfK, 20)) : null,
       // the user's character beside the step to do now, on the side away from the path's swing, standing about as tall as
       // Duolingo's (~110 dp), feet level with the coin's lip; the button stays centred under START
-      ...(buddy ? buddyAt(tp.actor('buddy', buddy, BUD_W, BUD_H), s.x, L.dark ? undefined : mix(face, WHITE, 0.18)) : []),
+      ...(buddy ? buddyAt(tp.actor('buddy', buddy, BUD_W, BUD_H), s.x, L.dark ? alpha(WHITE, 0.08) : mix(face, WHITE, 0.32), L.dark ? undefined : mix(face, WHITE, 0.18)) : []),
       x.buddyTo ? colN({ abs: [NODE_H - BUD_H, null, null, s.x > 0 ? -BUD_W - 8 : NODE_W + 8], w: BUD_W, h: BUD_H, id: 'buddy-to' }) : null);
   }
   const capT = cssText('lp-cap', [...S, stepC]);
