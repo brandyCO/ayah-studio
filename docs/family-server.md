@@ -143,6 +143,19 @@ Files past 14 days are hidden at once and deleted by their owner's app (the data
 by itself). A phone that never opens the app again leaves its expired files until a service key is added to the
 watch worker to sweep them.
 
+## Going live and the way back
+
+The migration only adds: 10 tables and a view, the `fam_*` functions, the private bucket `family-recordings` with three file rules, and
+two jobs (`fam-reports` every 15 minutes, `fam-tidy` nightly). It changes no table, function or rule that was there before.
+It may go in before or after the other migrations of 24 December (rank look, month pass, support); the teacher's class needs
+it first. Apps without the `family` switch never call it.
+
+The way back is `supabase/way-back/family-pause.sql`: it closes every `fam_*` call, takes the three file rules and the two jobs
+away, and keeps all families, choices, goals, cheers and recordings. Copy it into `supabase/migrations/` with a new version number, merge,
+and run "Database rules" on main (or paste it into the Supabase SQL editor). Running the Family migration again the same way opens it as it was.
+Tried 24 Dec on a local copy with all migrations and a family of two: off and on again with nothing lost; an account can still
+be deleted while it is off.
+
 ## Data safety (Play Console) — draft, not saved
 
 Under Data types → **Audio**:
