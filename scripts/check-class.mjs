@@ -86,6 +86,11 @@ is(C.nextDue(me(play([add, hear('new', 114, 1, 6), hear('new', 113, 1, 5, true, 
 is(C.nextDue(me(play([add])), now), '2027-01-20', 'or in a week');
 is(C.thisWeek({ ...g, at: new Date(now - 7 * DAY).toISOString() }, now).people[0].hdays, 0, "last week's days are not this week's");
 
+// words: English plurals are filled by fill() (src/i18n/index.ts), which wants one / other with no placeholder inside
+// ("{n, plural, one {{what} …" showed raw on the phone)
+const src = await readFile(new URL('../src/i18n/classroom.ts', import.meta.url), 'utf8'), english = src.slice(0, src.search(/[\u0600-\u06ff]/));
+is([...english.matchAll(/^\s*'(cl\.[\w.]+)':(.*)$/gm)].filter(([, , w]) => w.replace(/\{(\w+), plural, one \{([^{}]*)\} other \{([^{}]*)\}\}/g, '').includes(', plural')).map((m) => m[1]), [], 'English plurals the phone can fill');
+
 console.log(bad ? `${bad} of ${n} failed` : `Class: ${n} checks passed`);
 await server.close();
 process.exit(bad ? 1 : 0);

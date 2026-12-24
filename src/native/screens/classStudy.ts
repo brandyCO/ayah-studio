@@ -52,7 +52,7 @@ function join(root: HTMLElement, token: string): () => void {
     try {
       const bad = await classJoin(token || code, name, age, age === '13-15' && eu, share);
       if (bad) { why = cl((/^(code|tries|name|own|already|full)$/.test(bad) ? `cl.x.${bad}` : 'cl.e.other') as ClassKey); haptic(8); }
-      else { haptic(14); toast(cl('cl.joined')); location.replace('#/class/study'); return; }
+      else { haptic(14); toast(cl('cl.joined'), { brief: true }); location.replace('#/class/study'); return; }
     } catch (e) { why = cl(classErrorKey(e) as ClassKey); }
     busy = false; scr.paint();
   }
@@ -186,7 +186,7 @@ function openMine() {
       row({ gap: 12, al: 'c', minH: 52, tap: tp.on(() => { haptic(8); studyShare(!on); sh.update(); }), label: cl('cl.share') }, tx(cl('cl.share'), 17, L.text, { wt: 800, grow: 1 }),
         row({ w: 52, h: 32, r: 16, p: [4, 4, 4, 4], jc: on ? 'e' : 's', fit: true, bg: on ? GO[0] : L.outline }, colN({ w: 24, h: 24, r: 12, bg: '#ffffffff' }))),
       row({ jc: 'b', gap: 12 }, link(L, cl('cl.report'), tp.on(() => { close(); pickLine(cl('cl.report'), cl('cl.reportSub'), [cl('cl.rp.name'), cl('cl.rp.person'), cl('cl.rp.other')], (i) => {
-        void classReport((['name', 'person', 'other'] as const)[i]).then(() => toast(cl('cl.reported'))).catch(failed); }); })),
+        void classReport((['name', 'person', 'other'] as const)[i]).then(() => toast(cl('cl.reported'), { brief: true })).catch(failed); }); })),
       link(L, cl('cl.leave'), tp.on(() => { close(); void ask(cl('cl.leaveAsk', { name: st.name }), cl('cl.leaveSub'), cl('cl.leave')).then((y) => { if (y) void classLeave().then(() => { tidyRecs(true); nav('#/goals'); }).catch(failed); }); }), red)));
   });
 }

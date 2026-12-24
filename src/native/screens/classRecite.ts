@@ -4,11 +4,13 @@ import { colN, row, type N } from '../nativeUi';
 import { alpha, iconArt, img, mix, tx, type Built, type Look, type Taps } from './base';
 import { overlay } from './overlay';
 import { STOP, act, objArt } from './peopleParts';
-import { GO, ask, btn, cap, green, head, letterDisc, link, orange, what } from './classParts';
+import { GO, ask, btn, cap, green, head, link, orange, upper, what } from './classParts';
+import { WHITE, portionCard } from './classLook';
 import { playerRow } from './classRecs';
 import { classErrorKey, classKept, type Portion } from '../../together/cls';
 import { REC_BITS, REC_MAX_BYTES, REC_MAX_SECS, sendRec, stopPlay } from '../../together/clsRec';
 import { cl, type ClassKey } from '../../i18n/classroom';
+import { dir } from '../../i18n';
 import { surahText } from '../../data/quran';
 import { myFigureCode } from '../../ui/actor';
 import { Recorder } from '../../ui/tasmi';
@@ -81,9 +83,9 @@ export function openRecord(p: Portion) {
   const leave = () => void ask(cl('cl.rc.lose'), cl('cl.rc.loseSub'), cl('cl.delRec')).then((y) => { if (y) pg.close(); });
 
   const pg = overlay('class-rec', async (tp: Taps, L: Look, close): Promise<Built> => {
-    const st = classKept()?.study, teacher = st?.teacher ?? '', W = innerWidth, O = orange(L), WHITE = '#ffffffff';
+    const st = classKept()?.study, teacher = st?.teacher ?? '', W = innerWidth, O = orange(L), fig = myFigureCode();
     if (step === 'sent') {
-      const fig = myFigureCode(), ck = await iconArt('check', 30, '#ffffffff');
+      const ck = await iconArt('check', 30, WHITE);
       return { top: await head(tp, L, cl('cl.record'), teacher, () => close()),
         body: colN({ p: [36, 24, 130, 24], gap: 16, al: 'c' }, fig ? tp.actor('cr-me', fig, 176, 220) : colN({ w: 72, h: 72, r: 36, fit: true, al: 'c', jc: 'c', bg: GO[0], anim: 'pop' }, img(ck, 30)),
           tx(cl(gone ? 'cl.sent' : 'cl.rc.kept'), 26, L.text, { wt: 900, ta: 'c' }), tx(cl(gone ? 'cl.rc.sentSub' : 'cl.rc.keptSub', { teacher }), 17, L.muted, { wt: 600, ta: 'c' })),
@@ -105,7 +107,7 @@ export function openRecord(p: Portion) {
         body: colN({ p: [show ? 8 : Math.max(40, Math.round((innerHeight - 420) / 2)), 20, 40, 20], gap: 18, al: show ? undefined : 'c' }, show ? text : colN({ gap: 26, al: 'c' }, img(await objArt('mic', 96), 96), bars)),
         dock: colN({ p: [10, 16, 16, 16], gap: 10, bg: L.bg }, show ? bars : null,
           row({ k: 'live', gap: 9, al: 'c', jc: 'c', rtl: false }, colN({ w: 13, h: 13, r: 7, fit: true, bg: STOP[0], anim: 'pulse' }), tx(clock(secs), 22, L.text, { wt: 900, ln: 1, fit: true })),
-          row({ k: 'stop', minH: 52, r: 16, p: [12, 14, 12, 14], al: 'c', jc: 'c', bg: STOP[0], edge: [4, STOP[1]], label: cl('cl.rc.stop'), tap: tp.on(() => void stop()) }, tx(cl('cl.rc.stop'), 17, WHITE, { wt: 900, ta: 'c' }))) };
+          row({ k: 'stop', minH: 52, r: 16, p: [12, 14, 12, 14], al: 'c', jc: 'c', bg: STOP[0], edge: [4, STOP[1]], label: cl('cl.rc.stop'), tap: tp.on(() => void stop()) }, tx(upper(cl('cl.rc.stop')), 16, WHITE, { wt: 900, ta: 'c', ls: dir() === 'rtl' ? 0 : 0.6 }))) };
     }
     if (step === 'hear') {
       const b = blob!;
@@ -116,10 +118,10 @@ export function openRecord(p: Portion) {
         dock: colN({ p: [10, 16, 12, 16], gap: 6, bg: L.bg }, btn(L, busy ? cl('cl.rc.sending') : cl('cl.rc.send', { teacher }), tp.on(() => void send()), quiet ? 'grey' : 'go', { op: busy ? 0.6 : 1 }),
           row({ jc: 'c' }, link(L, cl('cl.rc.again'), tp.on(() => { haptic(6); stopPlay(); void begin(); })))) };
     }
-    const mic = await iconArt('mic', 24, '#ffffffff');
+    const mic = await iconArt('mic', 24, WHITE);
     return { top: await head(tp, L, cl('cl.record'), teacher, () => close()),
-      body: colN({ p: [show ? 14 : 34, 16, 30, 16], gap: 18 },
-        colN({ gap: 10, al: 'c' }, show ? null : st ? letterDisc(st.class, teacher, 84) : null, tx(name, 30, L.text, { wt: 900, ta: 'c' }), tx(cl('cl.rc.how'), 17, L.muted, { wt: 600, ta: 'c' })),
+      body: colN({ p: [16, 16, 30, 16], gap: 16 },
+        await portionCard(L, 'por', { s: p.s, kicker: cl(p.kind === 'new' ? 'cl.capNew' : 'cl.capReview'), title: name, line: cl('cl.rc.how'), who: fig ? tp.actor('cr-top', fig, 88, 112) : null }),
         err, flip, show ? text : null),
       dock: colN({ p: [12, 16, 16, 16], bg: L.bg }, btn(L, cl('cl.rc.start'), tp.on(() => void begin()), 'go', { op: busy ? 0.6 : 1 }, img(mic, 24))) };
   }, { events: ['class-play', 'theme-changed'],

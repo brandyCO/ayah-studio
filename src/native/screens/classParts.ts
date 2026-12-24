@@ -114,7 +114,7 @@ export async function shareText(text: string) {
   try {
     if (hasPlugin('Share')) { const { Share } = await import('@capacitor/share'); await Share.share({ text }); return; }
     if (navigator.share) { await navigator.share({ text }); return; }
-    await navigator.clipboard.writeText(text); toast(t('copy.done'));
+    await navigator.clipboard.writeText(text); toast(t('copy.done'), { brief: true });
   } catch { /* closed */ }
 }
 

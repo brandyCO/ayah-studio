@@ -63,7 +63,7 @@ function openGive(c: ClassInfo, r: Roster) {
     acts: [{ label: cl('cl.give'), k: 'go', go: (e) => {
       const at = Date.now();
       act(c.id, ...all.filter((p) => on.has(p.who)).map((p) => ({ t: 'portion' as const, id: p.portions.find((x) => x.kind === e.kind)?.id ?? newId(), who: p.who, kind: e.kind, s: e.s, a: e.a, b: e.b, due: e.due, at })));
-      toast(cl('cl.gaveN', { n: on.size, what: what(e) }));
+      toast(cl('cl.gaveN', { n: on.size, what: what(e) }), { brief: true });
     } }] });
 }
 function openHear(c: ClassInfo, p: Person, start: RangeEdit, por: Portion | null) {
@@ -184,7 +184,7 @@ function openSettings(cid: string) {
     const dirty = name.trim() !== c.name || by.trim() !== c.by;
     const f = (id: string, label: string) => colN({ gap: 6 }, tx(label, 14, L.muted, { wt: 800 }), colN({ id, h: 50, r: 14, bg: L.card, bd: [1.5, L.outline] }));
     const door = (k: string, label: string, sub: string, go: () => void, c1 = L.text) => row({ k, minH: 52, p: [8, 2, 8, 2], gap: 10, al: 'c', tap: tp.on(() => { haptic(6); go(); }), label }, colN({ grow: 1, gap: 1 }, tx(label, 17, c1, { wt: 800 }), sub ? tx(sub, 14, L.muted, { wt: 600 }) : null), img(right, 18));
-    const save = () => { if (busy) return; busy = true; pg.paint(); void classRename(cid, name, by).then(() => { toast(cl('cl.saved')); }).catch(failed).finally(() => { busy = false; pg.paint(); }); };
+    const save = () => { if (busy) return; busy = true; pg.paint(); void classRename(cid, name, by).then(() => { toast(cl('cl.saved'), { brief: true }); }).catch(failed).finally(() => { busy = false; pg.paint(); }); };
     const others = all.filter((x) => x.id !== cid);
     return { top: await head(tp, L, c.name, '', () => close()),
       body: colN({ p: [16, 16, 60, 16], gap: 18 },
@@ -212,9 +212,9 @@ function openEdit(c: ClassInfo, p: Person) {
     btn(L, cl('cl.rename'), tp.on(() => { close(); openName(cl('cl.rename'), p.name, (v) => act(c.id, { t: 'name', who: p.who, name: v })); }), 'grey'),
     !p.joined ? btn(L, cl('cl.look'), tp.on(() => { close(); openLook(c, p); }), 'grey') : null,
     !p.joined && others.length ? btn(L, cl('cl.link'), tp.on(() => { close(); pickLine(cl('cl.linkPick'), '', others.map((x) => x.name), (i) => {
-      void ask(cl('cl.link'), cl('cl.linkSub', { name: others[i].name }), others[i].name, false).then((y) => { if (y) void classLink(c.id, p.who, others[i].who).then(() => { toast(cl('cl.linked', { name: others[i].name })); nav(`#/class/${others[i].who}`); }).catch(failed); });
+      void ask(cl('cl.link'), cl('cl.linkSub', { name: others[i].name }), others[i].name, false).then((y) => { if (y) void classLink(c.id, p.who, others[i].who).then(() => { toast(cl('cl.linked', { name: others[i].name }), { brief: true }); nav(`#/class/${others[i].who}`); }).catch(failed); });
     }); }), 'grey') : null,
-    btn(L, cl('cl.drop'), tp.on(() => { close(); void ask(cl('cl.dropAsk', { name: p.name }), cl('cl.dropSub'), cl('cl.dropYes')).then((y) => { if (!y) return; act(c.id, { t: 'drop', who: p.who }); toast(cl('cl.dropped', { name: p.name })); nav('#/class'); }); }), 'again')));
+    btn(L, cl('cl.drop'), tp.on(() => { close(); void ask(cl('cl.dropAsk', { name: p.name }), cl('cl.dropSub'), cl('cl.dropYes')).then((y) => { if (!y) return; act(c.id, { t: 'drop', who: p.who }); toast(cl('cl.dropped', { name: p.name }), { brief: true }); nav('#/class'); }); }), 'again')));
 }
 
 // ---------------------------------------------------------------- #/class and #/class/{who}
@@ -462,7 +462,7 @@ export function mount(root: HTMLElement, at = ''): () => void {
         ...(p.paused ? [heardCard] : [heardCard, ...strays, ...portions, offerCard, reviewCard]),
         recsCard, weekCard, heldCard, pastCard,
         p.heard.length ? btn(L, cl('cl.parent'), tp.on(() => { haptic(8); void shareText(parentText(c, p)); }), 'grey', { k: 'pa' }, img(sh, 18)) : null,
-        p.joined ? btn(L, cl('cl.cheer'), tp.on(() => { haptic(6); pickLine(cl('cl.cheerTitle', { name: p.name }), '', Array.from({ length: CHEER_LINES }, (_, i) => cl(`cl.ch${i}` as ClassKey)), (i) => { act(c.id, { t: 'cheer', id: newId(), who: p.who, line: i, at: Date.now() }); toast(cl('cl.cheered', { name: p.name })); }); }), 'grey', { k: 'ch' }) : null),
+        p.joined ? btn(L, cl('cl.cheer'), tp.on(() => { haptic(6); pickLine(cl('cl.cheerTitle', { name: p.name }), '', Array.from({ length: CHEER_LINES }, (_, i) => cl(`cl.ch${i}` as ClassKey)), (i) => { act(c.id, { t: 'cheer', id: newId(), who: p.who, line: i, at: Date.now() }); toast(cl('cl.cheered', { name: p.name }), { brief: true }); }); }), 'grey', { k: 'ch' }) : null),
       dock: colN({ p: [10, 16, 14, 16], bg: L.bg }, next ? btn(L, cl('cl.nextStudent', { name: next.name }), tp.on(() => { haptic(8); history.replaceState(history.state, '', `#/class/${next.who}`); dispatchEvent(new HashChangeEvent('hashchange')); }), doneHere ? 'go' : 'grey', {}, await face(next, 32)) : btn(L, cl('cl.done'), tp.on(() => { haptic(8); nav('#/class'); }), doneHere ? 'go' : 'grey')) };
   }
 

@@ -43,7 +43,7 @@ const en = {
   'cl.give': 'Give a portion',
   'cl.giveN': '{n, plural, one {Give to # student} other {Give to # students}}',
   'cl.giveWho': 'Pick who gets it',
-  'cl.gaveN': '{n, plural, one {{what} given to # student} other {{what} given to # students}}',
+  'cl.gaveN': '{what} given to {n, plural, one {# student} other {# students}}',
   'cl.giveHas': '{n, plural, one {# of them already has one. This takes its place.} other {# of them already have one. This takes its place.}}',
   'cl.who': 'Who gets it',
   'cl.everyone': 'Everyone',
