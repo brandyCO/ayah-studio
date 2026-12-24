@@ -7,6 +7,7 @@ import { overlay } from './overlay';
 import { cl } from '../../i18n/classroom';
 import { dir, lang, locale, surahName, t } from '../../i18n';
 import { loadMeta, type SurahMeta } from '../../data/quran';
+import { matchSurahs } from '../../data/search';
 import { dayNum, keyOf, localKey, weekBit } from '../../data/classPlan';
 import { hasPlugin } from '../../native';
 import { haptic, toast } from '../../ui/dom';
@@ -115,17 +116,16 @@ export async function shareText(text: string) {
 
 // ---------------------------------------------------------------- which ayat
 
-const letters = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f\u064B-\u065F\u0670\u06D6-\u06ED]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[^\p{L}\p{N}]/gu, '');
 /** The 114 surahs with a search box. */
 export function pickSurah(now: number, done: (s: number) => void) {
   let q = '';
   const pg = overlay('class-surah', async (tp, L, close) => {
-    const f = letters(q);
-    const rows = meta.filter((m) => !f || String(m.n) === f || letters(m.en).includes(f) || letters(m.ar).includes(f));
+    const rows = matchSurahs(meta, q);
     return { top: await head(tp, L, cl('cl.surah'), '', () => close()),
       body: colN({ p: [12, 16, 120, 16], gap: 0 },
         colN({ id: 'f:q', h: 48, r: 14, bg: L.card, bd: [1.5, L.outline] }),
         colN({ h: 8 }),
+        rows.length ? null : tx(t('search.none', { q: q.trim() }), 15, L.muted, { wt: 700, ta: 'c', p: [24, 12, 0, 12] }),
         ...rows.map((m) => row({ k: `s${m.n}`, minH: 52, gap: 12, al: 'c', p: [6, 4, 6, 4], tap: tp.on(() => { haptic(6); close(() => done(m.n)); }), label: nameOf(m.n) },
           tx(String(m.n), 14, L.muted, { wt: 800, w: 34 }), tx(nameOf(m.n), 17, m.n === now ? green(L) : L.text, { wt: 800, grow: 1, ln: 1 }), tx(t('common.ayat', { n: m.ayahs }), 13, L.muted, { wt: 700, fit: true })))),
       fields: [{ id: 'f:q', hint: cl('cl.surah'), c: L.text, hc: L.muted, z: 16, pad: 14, enter: 'search', rtl: dir() === 'rtl' }] };
@@ -146,9 +146,11 @@ export function editRange(o: { title: string; sub: string; start: RangeEdit; due
     const set = (f: () => void) => tp.on(() => { f(); fit(); send = true; haptic(6); pg.paint(); });
     const step = (id: 'a' | 'b', label: string) => colN({ gap: 6, grow: 1 }, tx(label, 14, L.muted, { wt: 800 }),
       row({ gap: 6, al: 'c' },
-        colN({ w: 44, h: 48, r: 14, al: 'c', jc: 'c', fit: true, bg: L.card, bd: [1.5, L.outline], edge: [3, L.outline], tap: set(() => { r[id]--; }), label: `${label} −` }, img(minus, 20)),
+        colN({ w: 40, h: 48, r: 14, al: 'c', jc: 'c', fit: true, bg: L.card, bd: [1.5, L.outline], edge: [3, L.outline], tap: set(() => { r[id]--; }), label: `${label} −` }, img(minus, 20)),
         colN({ id: `f:${id}`, grow: 1, h: 48, r: 14, bg: L.card, bd: [1.5, L.outline] }),
-        colN({ w: 44, h: 48, r: 14, al: 'c', jc: 'c', fit: true, bg: L.card, bd: [1.5, L.outline], edge: [3, L.outline], tap: set(() => { r[id]++; if (r.a > r.b) r.b = r.a; }), label: `${label} +` }, img(plus, 20))));
+        colN({ w: 40, h: 48, r: 14, al: 'c', jc: 'c', fit: true, bg: L.card, bd: [1.5, L.outline], edge: [3, L.outline], tap: set(() => { r[id]++; if (r.a > r.b) r.b = r.a; }), label: `${label} +` }, img(plus, 20))));
+    // Three digits in the middle of what the two buttons leave (a 320 px phone too).
+    const pad = Math.max(4, ((innerWidth - 44) / 2 - 92 - 46) / 2);
     const lines = o.lines(r.s, a, b);
     const kind = (k: 'new' | 'review') => chip(L, cl(k === 'new' ? 'cl.kNew' : 'cl.kReview'), set(() => { if (r.kind === k) return; r.kind = k; const x = o.other?.(k); if (x) Object.assign(r, x); }), r.kind === k);
     const t0 = today();
@@ -169,7 +171,7 @@ export function editRange(o: { title: string; sub: string; start: RangeEdit; due
       dock: colN({ p: [12, 16, 16, 16], gap: 10, bg: L.bg },
         tx(what(out), 20, L.text, { wt: 900, ta: 'c', ln: 1 }),
         row({ gap: 10 }, ...o.acts.map((x, i) => btn(L, x.label, tp.on(() => { haptic(12); close(() => x.go({ ...out, due: o.due ? r.due : null })); }), x.k, { k: `act${i}`, grow: 1 })))),
-      fields: (['a', 'b'] as const).map((id) => ({ id: `f:${id}`, num: true, c: L.text, hc: L.muted, z: 18, pad: 14, enter: 'done' as const, ...(sent ? { value: String(r[id]) } : {}) })) };
+      fields: (['a', 'b'] as const).map((id) => ({ id: `f:${id}`, num: true, c: L.text, hc: L.muted, z: 18, pad, enter: 'done' as const, ...(sent ? { value: String(r[id]) } : {}) })) };
   }, { onField: (f, v, submit) => { const x = Number(v.replace(/\D/g, '')) || 0; if (f === 'f:a') r.a = x; else r.b = x; if (submit) { fit(); send = true; } pg.paint(); } });
 }
 export { SEP, card };
