@@ -194,7 +194,7 @@ const HOP_UP = 0.2, HOP_TOP = 0.6, HOP_DOWN = 0.2;
  *  the body answering each beat: a lean towards the raised fist, the hips the other way, the hem kicking. */
 function pumps(t0: number, t1: number, first: 0 | 1): Key[] {
   const out: Key[] = [];
-  const UP = [[-0.3, -1.12], [0.3, -1.12]], DN = [[-0.58, 0.08], [0.58, 0.08]];
+  const UP = [[-0.84, -0.96], [0.84, -0.96]], DN = [[-0.58, 0.08], [0.58, 0.08]];
   for (let i = 0, t = t0; t <= t1 + 1e-6; i++, t += 0.1) {
     const a = (i + first) % 2, s = a ? 1 : -1;
     out.push({ t, e: 'io', h0: a ? DN[0] : UP[0], h1: a ? UP[1] : DN[1], tilt: 3 * s, hip: -2 * s, bend: 2 * s, sq: i % 2 ? 0.985 : 1.03, flare: i % 2 ? 0.14 : 0.3, dip: i % 2 ? 0.8 : -0.6 });
@@ -233,15 +233,15 @@ function hop5Keys(k: number, A: number): Key[] {
     { t: c0, face: 'excited', open: [false, false], h0: [-0.62, 0.3], h1: [0.62, 0.28], tilt: 0 },
     { t: t0, e: 'io', sq: 0.84, dip: 5, tilt: -3, bend: -2, flare: -0.08, h0: [-0.44, 0.72], h1: [0.42, 0.74] },
     // Up in 0.2 s, stretched, into the hit at the top: fist high at the 5, the other hand open to you (four frames).
-    { t: t0 + 0.09, e: 'o2', sq: 1.12, dip: -2, tilt: 2, bend: 3, flare: -0.12, h0: [-0.6, -0.02], h1: [0.3, -0.7] },
+    { t: t0 + 0.09, e: 'o2', sq: 1.12, dip: -2, tilt: 2, bend: 3, flare: -0.12, h0: [-0.6, -0.02], h1: [0.76, -0.64] },
     { t: hit - 0.02, open: [true, false] },
-    { t: hit, e: 'o2', sq: 1.12, dip: -4, tilt: 5, bend: 6, flare: 0.22, h0: [-0.84, -0.22], h1: [0.32, -1.12], hz: [0.45, 0], snap: 2.2, arm: 2.4, wob: 1.6 },
-    { t: hit + 0.067, sq: 1.12, dip: -4, tilt: 5, bend: 6, h0: [-0.84, -0.22], h1: [0.32, -1.12] },
+    { t: hit, e: 'o2', sq: 1.12, dip: -4, tilt: 5, bend: 6, flare: 0.22, h0: [-0.84, -0.22], h1: [0.86, -0.98], hz: [0.2, 0], snap: 2.2, arm: 2.4, wob: 1.6 },
+    { t: hit + 0.067, sq: 1.12, dip: -4, tilt: 5, bend: 6, h0: [-0.84, -0.22], h1: [0.86, -0.98] },
     { t: hit + 0.03, face: 'laugh' },
     // The top: fists pumping every 0.1 s, laughing at you; the body never still.
     { t: hit + 0.08, open: [false, false], hz: [0, 0], snap: 1.9, arm: 2.4 },
     ...pumps(hit + 0.13, down - 0.07, 0),
-    { t: down, e: 'io', h0: [-0.56, -0.96], h1: [0.56, -0.96], tilt: 0, hip: 0, bend: 0, sq: 1.04, flare: 0.2, dip: 0 },
+    { t: down, e: 'io', h0: [-0.8, -0.86], h1: [0.8, -0.86], tilt: 0, hip: 0, bend: 0, sq: 1.04, flare: 0.2, dip: 0 },
     // Down in 0.2 s, the arms out to land.
     { t: down + 0.14, e: 'o3', h0: [-0.8, 0.08], h1: [0.8, 0.06], sq: 1.06, flare: 0.3 },
     // Lands: a two-frame squash, then settled.

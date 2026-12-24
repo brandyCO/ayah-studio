@@ -31,7 +31,7 @@ const FIG_W = 200, FIG_H = 262, GROUND = 250, HEAD = 232;
 const FIST = 245, CLAP = 292;
 /** Where the acted five's fist is at the top of its hit (units from the middle, above the feet): sparks fly from it;
  *  and the middle of the starburst behind his fist and head. */
-const FIST_X = 40, FIST_UP = 255, STAR_X = 22, STAR_UP = 212;
+const FIST_X = 40, FIST_UP = 255, STAR_X = 22, STAR_UP = 212, HOP_STAR_X = 84, HOP_STAR_UP = 246;
 /** Where the two hands meet at the high five's hit (units above the feet). */
 const HANDS_UP = 250;
 
@@ -317,8 +317,10 @@ export async function playInARow(n: 5 | 10, code?: string | null, v?: number, r:
   // through the payoff and shrink away as he falls, each on its own.
   // (never over the words: its top, even at the pop's overshoot, stays 6 px under them; rulebook section 6)
   // (the pair's: smaller, behind the two hands where they meet)
-  const sz = Math.round(FIG_W * (hi ? 1.05 : 1.3) * u), scy = Math.max(py(p.apex + (hi ? HANDS_UP - 6 : STAR_UP)), postBot + 6 + sz * 0.57);
-  const sxy = [px(hi ? 0 : STAR_X * dir) - sz / 2, scy - sz / 2];
+  // (the hop's: a smaller punch flash centred on the raised fist, beside his head, never behind it)
+  const sz = Math.round(FIG_W * (hi ? 1.05 : p.hop ? 0.72 : 1.3) * u);
+  const scy = Math.max(py(p.apex + (hi ? HANDS_UP - 6 : p.hop ? HOP_STAR_UP : STAR_UP)), postBot + 6 + sz * 0.57);
+  const sxy = [px(hi ? 0 : (p.hop ? HOP_STAR_X : STAR_X) * dir) - sz / 2, scy - sz / 2];
   const starOut = J && P.star ? s.layer({ k: 1, c: '#00000000', x: sxy[0], y: sxy[1], w: sz, h: sz, ox: 0.5, oy: 0.5 }) : -1;
   const starPop = starOut >= 0 ? s.layer({ k: 1, c: '#00000000', x: 0, y: 0, w: sz, h: sz, ox: 0.5, oy: 0.5, p: starOut, op: 0 }) : -1;
   const starTurn = starPop >= 0 ? s.layer({ i: P.star, x: 0, y: 0, w: sz, h: sz, ox: 0.5, oy: 0.5, p: starPop }) : -1;
@@ -381,7 +383,7 @@ export async function playInARow(n: 5 | 10, code?: string | null, v?: number, r:
       s.anim(starTurn, [{ transform: 'rotate(0deg)' }, { transform: `rotate(${14 * dir}deg)` }], { d: ms(J.fall) - hit, dl: hit, easing: 'linear' });
       // (the hop's is the punch's flash: it shrinks back into the fist that threw it during the pumping, gone well before
       // he falls through it, so it never sits round his head like a halo)
-      const gone = p.hop ? { d: 200, dl: hit + 300, to: `translate(${Math.round(sz * 0.18 * dir)}px, ${-Math.round(sz * 0.12)}px) scale(.25)` }
+      const gone = p.hop ? { d: 180, dl: hit + 260, to: 'scale(.2)' }
         : { d: 260, dl: ms(J.fall) + 40, to: 'scale(.3)' };
       s.anim(starOut, [{ opacity: 1, transform: 'translate(0px, 0px) scale(1)' }, { opacity: 0, transform: gone.to }], { d: gone.d, dl: gone.dl, easing: 'ease-in', fill: 'forwards' });
     }

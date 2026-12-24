@@ -15,17 +15,30 @@ function groupEnd(s: string, i: number) {
 }
 /** The character with costume layers: behind the robe, over the robe (under the arms), over the arms, behind the
  *  head, over the head. All in the figure's own u units. */
-function dress(f: Partial<Fig>, size: number, L: Layers, recolor: [string, string][] = []) {
-  let s = figureSvg(normalize({ ...DEFAULT, ...f } as Fig), { still: true, plain: true, size } as any);
+type DO = { pose?: string; xp?: string; turn?: number; arms?: [F.ArmS | null, F.ArmS | null] };
+function dress(f: Partial<Fig>, size: number, L: Layers, recolor: [string, string][] = [], o: DO = {}) {
+  const fig = normalize({ ...DEFAULT, ...f } as Fig);
+  let s = o.arms ? F.figureArms(fig, o.arms, o.xp as any).svg.replace('<svg viewBox="0 0 200 262"', `<svg viewBox="0 0 200 262" width="${size}" height="${Math.round(size * 1.31)}"`)
+    : figureSvg(fig, { still: true, plain: true, size, ...o } as any);
   for (const [a, b] of recolor) s = s.split(a).join(b).split(a.toLowerCase()).join(b);
   const m = /<g class="fg-bob"><g transform="([^"]+)">/.exec(s)!;
   const T = m[1], g = (x?: string) => (x ? `<g transform="${T}">${x}</g>` : '');
   const iBody = m.index + m[0].length;
-  const iFront = s.indexOf('<g class="fg-arms">', iBody), iFrontEnd = groupEnd(s, iFront);
   const iHead = s.indexOf('<g class="fg-head">'), iHeadEnd = groupEnd(s, iHead);
-  const ins: [number, string][] = [[iHeadEnd, g(L.top)], [iHead, g(L.back)], [iFrontEnd, L.over ?? ''], [iFront, L.mid ?? ''], [iBody, L.behind ?? '']];
-  for (const [i, x] of ins) s = s.slice(0, i) + x + s.slice(i);
+  // A turned figure has no arms group: what goes over the robe goes just before the head.
+  const iFront = s.indexOf('<g class="fg-arms">', iBody), iFrontEnd = iFront < 0 ? -1 : groupEnd(s, iFront);
+  const ins: [number, string][] = iFront < 0
+    ? [[iHeadEnd, g(L.top)], [iHead, g(L.back) + g((L.mid ?? '') + (L.over ?? ''))], [iBody, L.behind ?? '']]
+    : [[iHeadEnd, g(L.top)], [iHead, g(L.back)], [iFrontEnd, L.over ?? ''], [iFront, L.mid ?? ''], [iBody, L.behind ?? '']];
+  for (const [i, x] of ins.sort((a, b) => b[0] - a[0])) s = s.slice(0, i) + x + s.slice(i);
   return s.replace('<svg ', '<svg style="overflow:visible" ');
+}
+
+/** dress() where 'behind' may use TT for the body's own transform. */
+function dressT(f: Partial<Fig>, size: number, L: Layers, recolor: [string, string][] = [], o: DO = {}) {
+  const probe = figureSvg(normalize({ ...DEFAULT, ...f } as Fig), { still: true, plain: true, size, ...o } as any);
+  const T = /<g class="fg-bob"><g transform="([^"]+)">/.exec(probe)![1];
+  return dress(f, size, { ...L, behind: L.behind?.split('TT').join(T) }, recolor, o);
 }
 
 let uid = 0;
@@ -51,7 +64,7 @@ const WOMAN: Partial<Fig> = { body: 1, skin: 1, head: 2, headC: 6, outfit: 3, ou
 const BOY: Partial<Fig> = { body: 2, skin: 4, hair: 2, hairC: 0, head: 0, outfit: 0, outC: 5, hold: 0, beard: 0 };
 const GIRL: Partial<Fig> = { body: 3, skin: 3, hair: 4, hairC: 1, head: 0, outfit: 3, outC: 8, hold: 0, beard: 0 };
 
-type C = { n: string; w?: string; t: string; draw: (size: number) => string };
+type C = { n: string; w?: string; t: string; draw: (size: number) => string; back?: (size: number) => string };
 
 // 1. Kurdistan: shal u shapik
 const kurd = (size: number) => {
@@ -145,22 +158,71 @@ const cloud = (size: number) => {
   return dress({ ...WOMAN, headC: 7, outC: 7 }, size, { mid, top }, [['#EBD3AC', HB], ['#D6BA8C', HBD]]);
 };
 
-// 7. Rare: the camel (its neck rises from the hump on his shoulder; the head looks over him, sleepy, with a droopy lip)
+// 7. Rare: the camel, a whole suit. The hood is its head: the muzzle hangs over his brow and his face looks out from
+// under it; sleepy lids, a droopy lip chewing a stalk. The onesie is its body: cream belly, knee pads, two-toed hooves;
+// from behind, the hump in the middle of his back and the rope tail. One colour (sand) + one accent (red bridle).
+const CS = '#E2B97E', CSD = '#C99A5C', CSL = '#F0D3A2', CBL = '#F8EBD0', CBLD = '#E6D2AC', CE = '#4A3020', CR = '#D9434F', CRD = '#B02E3D', CH = '#7E5A3A';
+const camelHead = () => {
+  // Small rounded ears set up and back, a shaggy forelock, the dome over his head.
+  const ear = (sd: number) => cel(`M${sd * 40},-94 Q${sd * 58},-114 ${sd * 66},-102 Q${sd * 62},-88 ${sd * 46},-84 Z`, CS, CSD, 2.4);
+  const tuft = [[-14, -110, 9], [-3, -115, 10], [9, -112, 9], [-8, -103, 8], [5, -104, 8]].map(([x, y, r]) => ell(x, y, r, r, '#A8743E')).join('')
+    + [[-14, -112, 6], [-3, -117.5, 7], [9, -114, 6]].map(([x, y, r]) => ell(x - 1, y, r, r * .8, '#C48D52')).join('');
+  const dome = cel(ellD(0, -56, 62, 36), CS, CSD, 4) + cel(ellD(0, -76, 52, 40), CS, CSD, 4);
+  // The muzzle hangs towards us over his brow: wider at the bottom, slit nostrils, the split upper lip, and a droopy
+  // lower lip working a stalk.
+  const MZ = 'M-24,-64 Q0,-70 24,-64 Q40,-50 36,-34 Q30,-24 0,-25 Q-30,-24 -36,-34 Q-40,-50 -24,-64 Z';
+  const muzzle = cel(MZ, CBL, CBLD, 3)
+    + `<ellipse cx="-14" cy="-46" rx="7" ry="2.8" fill="${CE}" transform="rotate(32 -14 -46)"/><ellipse cx="14" cy="-46" rx="7" ry="2.8" fill="${CE}" transform="rotate(-32 14 -46)"/>`
+    + st('M0,-40 L0,-30 M-13,-28 Q-6,-25 0,-30 Q6,-25 13,-28', '#B59A70', 2.6);
+  const lip = cel('M-10,-28 Q8,-31 22,-26 Q24,-15 10,-13 Q-6,-13 -10,-28 Z', '#F2DDBA', CBLD, 2.2) + st('M-4,-22 Q8,-19 18,-23', '#D8BE93', 2);
+  const stalk = st('M18,-21 Q34,-23 48,-11', '#5DB353', 3.6) + st('M30,-21 Q40,-29 50,-27', '#4C9E45', 3) + ell(49, -11, 3, 2.4, '#7FCB6E');
+  // Sleepy eyes under heavy lids, high on the dome (his own eyes stay the face's).
+  const eye = (sd: number) => {
+    const x = sd * 28, c = id();
+    return `<clipPath id="${c}"><ellipse cx="${x}" cy="-80" rx="10" ry="10"/></clipPath>` + ell(x, -80, 10, 10, '#FFFFFF')
+      + `<g clip-path="url(#${c})">${ell(x, -75.5, 6, 6.5, CE)}${ell(x - 2, -77.5, 1.8, 1.8, '#FFFFFF')}<path d="M${x - 12},-92 L${x + 12},-92 L${x + 12},-81 Q${x},-76 ${x - 12},-81 Z" fill="${CS}"/></g>`
+      + st(`M${x - 10.5},-80.5 Q${x},-75.5 ${x + 10.5},-80.5`, CE, 2.8);
+  };
+  // The bridle: a red band over the muzzle, tassels at the cheeks.
+  const bridle = st('M-36,-58 Q0,-66 36,-58', CR, 5) + [-1, 1].map((sd) => st(`M${sd * 38},-58 Q${sd * 50},-42 ${sd * 55},-26`, CR, 3.4)
+    + ell(sd * 55, -21, 5, 6.5, CR) + st(`M${sd * 52},-16 L${sd * 51},-6 M${sd * 55},-15 L${sd * 55},-4 M${sd * 58},-16 L${sd * 59},-6`, CRD, 2.2)).join('');
+  return ear(-1) + ear(1) + dome + tuft + eye(-1) + eye(1) + muzzle + lip + stalk + bridle;
+};
+const camelHood = () => hood(CS, CSD, true, range(-50, 50, 14).map((x, i) => st(`M${x},${-60 + (i % 2) * 4} q3,6 0,11`, CSD, 2.4)).join(''));
+// Hooves over the shoes: two wide toes each, a soft pad line.
+const hooves = (P: { G: number; w: number }) => [-1, 1].map((sd) => {
+  const x0 = sd < 0 ? -P.w - 4 : 4;
+  return rr(x0 - 3, P.G - 19, P.w + 6, 20, 9, CH) + rr(x0 - 3, P.G - 21, P.w + 6, 15, 8, '#9A744E') + st(`M${x0 + P.w / 2},${P.G - 14} L${x0 + P.w / 2},${P.G - 1}`, '#5E4128', 3);
+}).join('');
+const camelTail = (x: number, y: number, sd: number) => st(`M${x},${y} Q${x + sd * 22},${y} ${x + sd * 24},${y - 26}`, CSD, 6)
+  + cel(`M${x + sd * 16},${y - 28} Q${x + sd * 30},${y - 38} ${x + sd * 36},${y - 26} Q${x + sd * 34},${y - 14} ${x + sd * 22},${y - 16} Z`, '#A8743E', '#7E5428', 2);
+const CHAIR: [string, string][] = [['#3A2A22', '#C99A5C'], ['#2A1D17', '#B0874C']];
 const camel = (size: number) => {
-  const S = '#E2C08E', SD = '#CCA46C', BL = '#F7E8C8', R = '#D1435A', RD = '#B12F46', E = '#5A3A20';
-  const neck = 'M34,70 Q34,0 40,-60 Q42,-92 28,-104 L60,-110 Q74,-84 70,-50 Q66,10 66,74 Z';
-  const back = cel(ellD(64, 46, 36, 30), S, SD) + cel('M30,40 Q64,20 98,44 L96,56 Q64,34 32,52 Z', R, RD)
-    + range(0, 3, 1).map((k) => { const x = 40 + k * 18, y = 50 - Math.sin((k + .5) / 3 * Math.PI) * 6; return st(`M${x},${y} L${x},${y + 8}`, RD, 1.8) + ell(x, y + 11, 3, 4, R); }).join('')
-    + cel(neck, S, SD)
-    + `<g transform="translate(30 -108) scale(1.25) translate(-30 108)">` + cel(ellD(38, -122, 30, 20), S, SD) + cel(ellD(2, -112, 30, 17), S, SD) + cel(ellD(-24, -106, 12, 11), S, SD)
-    + cel(ellD(-12, -95, 16, 7.5), BL, SD) + cel('M54,-134 Q62,-150 70,-140 Q68,-130 60,-128 Z', S, SD)
-    + range(0, 4, 1).map((k) => ell(30 + k * 7, -141 + Math.abs(k - 1.5) * 1.5, 5, 4.5, SD)).join('')
-    + ell(30, -125, 8, 7, '#FFFFFF') + ell(28, -124, 4, 4.5, E) + `<path d="M21,-127 Q30,-136 39,-127 L39,-129 Q30,-140 21,-129 Z" fill="${SD}"/>` + st('M21,-127 Q30,-134 39,-127', E, 2.6)
-    + st('M-32,-114 Q-29,-110 -32,-106', E, 2.4) + st('M-34,-101 Q-22,-99 -10,-102', E, 2.2)
-    + st('M-26,-118 Q8,-126 46,-116', R, 4) + st('M0,-121 L0,-104', R, 3.2) + [-18, -4, 10].map((x) => st(`M${x},-104 L${x},-96`, R, 1.8) + ell(x, -92, 3, 4.2, R)).join('') + '</g>';
-  const mid = ell(0, 134, 32, 30, BL) + st('M-44,82 Q0,104 44,82', R, 3.4) + [-30, -10, 10, 30].map((x) => `<path d="M${x - 3},${91 - Math.abs(x) * .2} Q${x},${102 - Math.abs(x) * .2} ${x + 3},${91 - Math.abs(x) * .2} Z" fill="${R}"/>`).join('');
-  const top = hood(S, SD, true) + range(-24, 24, 12).map((x) => ell(x, -70 + Math.abs(x) * .15, 8, 7, SD)).join('');
-  return dress({ ...BOY, hair: 0, outC: 2 }, size, { mid, back, top });
+  const behind = camelTail(50, 150, 1);
+  const belly = cel(ellD(0, 126, 33, 35), CBL, CBLD, 3) + range(0, 3, 1).map((k) => st(`M${-22 + k * 10},${106 + k * 4} q4,5 0,10`, CBLD, 2)).join('');
+  const mid = belly + hooves({ G: 186, w: 30 });
+  return dress({ ...BOY, hair: 0, outC: 2 }, size, { mid, top: camelHood() + camelHead(), behind }, [['#E2C08E', CS], ['#CCA46C', CSD], ...CHAIR],
+    { xp: 'happy', arms: [{ x: -84, y: 150 }, { x: 108, y: 14, hand: 'thumb', bend: .5 }] });
+};
+// From the side (facing right): the hump rises in the middle of his back, the tail hangs behind, the muzzle juts out
+// over his face.
+const camelSide = (size: number) => {
+  const hump = cel('M-50,134 Q-104,124 -100,90 Q-96,56 -62,58 Q-36,60 -30,84 Z', CS, CSD, 4) + cel('M-98,100 Q-72,84 -40,92 L-38,108 Q-70,100 -98,116 Z', CR, CRD, 2.5)
+    + range(0, 4, 1).map((k) => { const x = -92 + k * 15, y = 110 - k * 3; return st(`M${x},${y} L${x},${y + 9}`, CRD, 2) + ell(x, y + 12, 3, 4, CR); }).join('');
+  const tail = st('M-58,146 Q-80,150 -82,176', CSD, 6) + cel('M-90,172 Q-80,164 -74,176 Q-76,190 -86,188 Z', '#A8743E', '#7E5428', 2);
+  // The hood from the side: round over the back of his head, open at the face; the camel's head on top with the
+  // muzzle out in front, its ear laid back, the forelock, a sleepy eye, the droopy lip and stalk.
+  const HD = 'M46,-58 Q-20,-86 -56,-52 Q-76,-18 -62,24 Q-50,58 -8,64 L14,60 Q0,34 4,10 Q8,-14 26,-34 Q34,-48 46,-58 Z';
+  const hoodS = cel(HD, CS, CSD, 4) + range(0, 4, 1).map((k) => st(`M${-52 + k * 8},${-30 + k * 14} q6,2 10,0`, CSD, 2.4)).join('');
+  const head = cel('M-50,-70 Q-40,-118 10,-112 Q40,-108 52,-80 Q74,-70 82,-52 Q88,-34 72,-26 Q54,-14 30,-22 Q0,-32 -24,-34 Q-54,-38 -50,-70 Z', CS, CSD, 4)
+    + cel('M50,-80 Q74,-70 82,-52 Q88,-34 72,-26 Q58,-21 44,-28 Q50,-50 50,-80 Z', CBL, CBLD, 3)
+    + `<ellipse cx="74" cy="-56" rx="6" ry="2.6" fill="${CE}" transform="rotate(-20 74 -56)"/>`
+    + cel('M54,-30 Q70,-28 74,-20 Q70,-10 58,-12 Q50,-18 54,-30 Z', '#F2DDBA', CBLD, 2) + st('M68,-16 Q82,-12 92,-2', '#5DB353', 3.6)
+    + cel('M-34,-98 Q-56,-112 -62,-102 Q-58,-90 -40,-88 Z', CS, CSD, 2.2)
+    + [[-2, -112, 9], [8, -116, 9], [18, -112, 8], [4, -105, 7]].map(([x, y, r]) => ell(x, y, r, r, '#A8743E')).join('')
+    + (() => { const c = id(); return `<clipPath id="${c}"><ellipse cx="28" cy="-82" rx="8.5" ry="9"/></clipPath>` + ell(28, -82, 8.5, 9, '#FFFFFF') + `<g clip-path="url(#${c})">${ell(32, -78, 5, 6, CE)}<rect x="18" y="-94" width="20" height="10" fill="${CS}"/></g>` + st('M19,-83 Q28,-80.5 37,-83', CE, 2.6); })()
+    + st('M36,-62 Q46,-66 56,-60', CR, 5) + st('M40,-60 Q38,-44 36,-34', CR, 3.4) + ell(36, -29, 5, 6.5, CR);
+  return dress({ ...BOY, hair: 0, outC: 2 }, size, { top: hoodS + head, mid: hump + tail + rr(-18, 167, 40, 20, 9, CH) + rr(-18, 165, 40, 15, 8, '#9A744E') + st('M8,172 L8,186', '#5E4128', 3) }, [['#E2C08E', CS], ['#CCA46C', CSD], ...CHAIR], { turn: 90 });
 };
 
 const EVERY: C[] = [
@@ -172,14 +234,27 @@ const EVERY: C[] = [
 const RARE: C[] = [
   { n: 'Date palm', t: 'Fronds arch out from a green crown, the robe is the trunk, dates hang on both sides.', draw: palm },
   { n: 'Rain cloud', t: 'A cloud sits on her head with strands of raindrops round her face; drops on the robe. Rain is mercy.', draw: cloud },
-  { n: 'Camel', t: "The camel's neck rises from the hump on his shoulder; its sleepy head looks over him. Red tassels on the bridle.", draw: camel },
+  { n: 'Camel', t: "The hood is its head: the sleepy muzzle hangs over his brow, chewing a stalk. Hump and rope tail on the back, hooves on his feet.", draw: camel, back: camelSide },
 ];
 
 const g = document.getElementById('g')!;
 const only = q.get('only');
+if (q.get('poses')) {
+  const who = ({ MAN, WOMAN, BOY, GIRL } as any)[q.get('poses')!] as Partial<Fig>;
+  g.innerHTML = '<div class="row" style="flex-wrap:wrap">' + Object.keys(F.POSE_FACE).map((p) => `<div class="card" style="width:150px"><div class="stage">${figureSvg(normalize({ ...DEFAULT, ...who } as Fig), { still: true, plain: true, size: 130, pose: p as any } as any)}</div><div class="n">${p}</div></div>`).join('') + '</div>';
+  (window as any).__ready = true;
+  throw 0;
+}
 const card = (c: C, rare: boolean, big = 330) => `<div class="card"><div class="stage">${c.draw(big)}</div><div class="n">${c.n}</div>${c.w ? `<div class="w">${c.w}</div>` : ''}<div class="t">${c.t}</div>`
   + `<div class="sm">${rare ? `<div class="sw blk">${c.draw(48)}<b>shape</b></div>` : ''}<div class="sw">${c.draw(48)}<b>48 px</b></div><div class="sd">${c.draw(48)}<b>48 px</b></div><div class="sw">${c.draw(72)}<b>72 px</b></div></div></div>`;
-if (only !== null) {
+if (q.get('turns')) {
+  const who = ({ MAN, WOMAN, BOY, GIRL } as any)[q.get('turns')!] as Partial<Fig>;
+  g.innerHTML = '<div class="row">' + [0, 45, 90, 135, 180, -90].map((t) => `<div class="card"><div class="stage">${figureSvg(normalize({ ...DEFAULT, ...who } as Fig), { still: true, plain: true, size: 220, turn: t } as any)}</div><div class="n">${t}</div></div>`).join('') + '</div>';
+} else if (q.get('suit') !== null) {
+  const c = RARE[+q.get('suit')!], z = +(q.get('size') ?? 420);
+  g.innerHTML = `<div class="row rare"><div class="card"><div class="stage" style="gap:30px">${c.draw(z)}${c.back ? c.back(z) : ''}</div><div class="n">${c.n}</div><div class="t">${c.t}</div>`
+    + `<div class="sm"><div class="sw blk">${c.draw(48)}<b>shape</b></div>${c.back ? `<div class="sw blk">${c.back(48)}<b>back</b></div>` : ''}<div class="sw">${c.draw(48)}<b>48 px</b></div><div class="sd">${c.draw(48)}<b>48 px</b></div><div class="sw">${c.draw(72)}<b>72 px</b></div></div></div></div>`;
+} else if (only !== null) {
   const all = [...EVERY, ...RARE], c = all[+only];
   g.innerHTML = `<div class="row">${card(c, +only >= 4, +(q.get('size') ?? 520))}</div>`;
 } else {
