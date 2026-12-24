@@ -146,6 +146,15 @@ const run = async () => {
   scene('invite', server(fig), {}, async (p) => { await go(p, 'invite'); await shot(p, 'invite', true); });
   scene('create', server(fig, { in: false }), {}, async (p) => { await go(p, 'create'); await shot(p, 'create'); });
   scene('join', server(fig, { in: false }), {}, async (p) => { await go(p, 'join'); await shot(p, 'join'); });
+  const code = async (p, v) => { await p.locator('body > input').last().fill(v); await p.waitForTimeout(700); };
+  scene('joinbad', server(fig, { in: false }), {}, async (p, S) => {
+    await go(p, 'join'); await code(p, '000000'); await shot(p, 'join-wrong'); await code(p, '111111'); await shot(p, 'join-full');
+    S.offline = true; await code(p, '482615'); await shot(p, 'join-offline'); S.offline = false; await code(p, ''); await code(p, '482615'); await shot(p, 'join-found', true);
+  });
+  scene('boardoff', server(fig), {}, async (p, S) => { S.offline = true; await p.reload(); await p.waitForTimeout(3200); await shot(p, 'board-offline', true); });
+  scene('lost', Object.assign(server(fig), { offline: true }), {}, async (p) => { await p.waitForTimeout(1500); await shot(p, 'lost'); });
+  scene('nomic', server(fig), {}, async (p) => { await p.evaluate(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('no', 'NotAllowedError')); }); await go(p, 'recite'); await p.waitForTimeout(700); await go(p, 'rec'); await shot(p, 'no-mic'); });
+  scene('mayrec', server(fig, { share: false }), {}, async (p) => { await go(p, 'recite'); await shot(p, 'recite-not-sharing'); });
   scene('link', server(fig, { in: false }), { hash: '#/fj/AbCdEfGh12345678' }, async (p) => { await shot(p, 'link'); });
   scene('out', server(fig, { in: false }), { signedOut: true }, async (p) => { await shot(p, 'out'); });
   scene('share', server(fig, { share: false }), {}, async (p) => { await go(p, 'share'); await shot(p, 'share'); });

@@ -145,6 +145,8 @@ export async function report(now = false): Promise<void> {
 }
 /** Keeps the server's numbers in step (main.ts). */
 export function watchRanks() {
+  // Family, 13 and up (fam.ts), behind its launch switch: asked again quietly, and what waited offline is sent.
+  setTimeout(() => void import('./fam').then((m) => m.watchFamily()).catch(() => {}), 2500);
   watchMaghrib(totals);
   watchOutbox((fn, args) => rpc(fn, args).then((v) => { dropCache(); return v; }));
   // An action kept offline that the server then refused (e.g. the player went private): say so once.

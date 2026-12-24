@@ -95,6 +95,7 @@ export function mount(root: HTMLElement): () => void {
   const open = () => {
     const to = sessionStorage.getItem('famOpen') ?? '', [what, id] = to.split(':');
     if (to) sessionStorage.removeItem('famOpen');
+    if (what === 'join') return void import('./familyFlows').then((m) => m.openInvite(id ?? ''));
     if (!account() || !famKept()) return;
     if (what === 'member' && memberOf(famKept(), id)) return void openMember(id);
     if (what === 'album') return void import('./familyRecite').then((m) => m.openAlbum());
