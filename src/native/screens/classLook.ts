@@ -79,7 +79,7 @@ export async function person(code: string | null, way: Attitude, w: number, towa
 }
 const personPic = async (code: string | null, way: Attitude, w: number, toward?: 'left' | 'right'): Promise<string> => {
   const f = parse(code ?? '');
-  return f ? drawn(`cl-p:${code}:${way}:${toward ?? 'mid'}:${w}`, () => svgEl(personSvg(f, way, { size: w, toward })), w, Math.round(w * TALL), false, true, true) : '';
+  return f ? drawn(`cl-p:${code}:${way}:${toward ?? 'mid'}:${w}`, () => svgEl(personSvg(f, way, { size: w, toward })), w, Math.round(w * TALL), true, true, true) : '';
 };
 /** Someone's place at the far side of a card: their feet on its edge, the empty air beside them over the words' margin. */
 const PW = 106, PH = Math.round(PW * TALL), place = (n: N | null): N | null => n && colN({ w: PW - 24, h: PH - 6, fit: true }, { ...n, abs: [null, -10, 0, null] });
