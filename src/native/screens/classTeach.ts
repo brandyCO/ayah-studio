@@ -18,6 +18,7 @@ import { myFigureCode } from '../../ui/actor';
 import type { Attitude } from '../../ui/attitudes';
 import { haptic, toast } from '../../ui/dom';
 import { isIOS } from '../../native';
+import { whenQuiet } from '../../quiet';
 
 const nav = (h: string) => { location.hash = h; };
 const LINE_WORDS = 8.6; // a line of the Madinah mushaf, in words
@@ -368,6 +369,7 @@ export function mount(root: HTMLElement, at = ''): () => void {
   const addSheet = (c: ClassInfo) => void nativeSheet((tp, L, close) => colN({ gap: 10, p: [6, 20, 26, 20] }, tx(cl('cl.addTitle'), 21, L.text, { wt: 900, ta: 'c' }), ...addCards(tp, L, c, close)));
 
   // —— one student ——
+  let drawnAhead = '';
   async function student(tp: Taps, L: Look, c: ClassInfo, r: Roster, p: Person): Promise<Built> {
     const G = green(L), O = orange(L), now = today();
     const [ck, ckG, ag, sh] = await Promise.all([iconArt('check', 20, '#ffffffff'), iconArt('check', 20, G), iconArt('reset', 20, O), iconArt('share', 18, L.text)]);
@@ -460,6 +462,10 @@ export function mount(root: HTMLElement, at = ''): () => void {
     const pastCard = older.length ? card(L, { k: 'ps', gap: 2, p: [14, 14, 10, 14] }, cap(L, cl('cl.past')), ...await Promise.all(older.slice(0, past ? 60 : 3).map(async (x) => row({ k: x.id, minH: 52, gap: 12, al: 'c', label: `${what(x)}, ${cl(x.good ? 'cl.mGood' : 'cl.mAgain')}` },
       await markCoin(x.good, 32), colN({ grow: 1 }, tx(what(x), 16, L.text, { wt: 800, ln: 1 }), lineText(x) ? tx(lineText(x), 14, L.muted, { wt: 600, ln: 2 }) : null), tx(dayWord(dayOf(x.at), true), 14, L.muted, { wt: 700, fit: true })))),
     !past && (older.length > 3 || p.heard.length >= 8) ? row({ jc: 'c' }, link(L, cl('cl.more'), tp.on(() => { void classHistory(c.id, p.who).then((l) => { past = l.filter((x) => dayOf(x.at) !== now); scr.paint(); }).catch(failed); }))) : null) : null;
+
+    // The evening a Good brings is drawn while the student recites, so it is there with the tap.
+    const first = shine ? undefined : p.portions[0], ahead = first ? `${first.id}:${litN}:${live.length}:${fig}` : '';
+    if (first && ahead !== drawnAhead) { drawnAhead = ahead; whenQuiet(() => { void starCard(L, { k: 'pre', n: live.length, lit: heardToday(p) ? litN : litN + 1, born: 'pre', kicker: '', title: what(first), line: cl('cl.star'), who: null }); void stand(fig, 'proud'); }, 700, 5000); }
 
     // Next is the green button once this one is heard and has their next portion; until then that is what is left to do.
     const doneHere = todays.length > 0 && (has || !off);
