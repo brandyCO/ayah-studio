@@ -3,65 +3,65 @@
 // poses that hold, eyes before the body, one hit with an impact pose, and the user's eyes met at the payoff.
 import type { Want } from './bendy';
 import { AIR_TOP } from './moveLib';
+import { G } from './physics';
 import { heightAt, sample, when, type Chart, type Key } from './keyMoves';
 
-/** Five in a row, 2.4 s. The 5 bursts above him as he shoots up from under the screen, looking up at it. He slows to
- *  a float, glances at you as if nothing happened, and snaps back to the 5: a double take, hands springing open. He
- *  gathers himself (squashed, fists in, a determined grin), holds that breath, and bursts up: one fist high at the 5,
- *  the other hand open towards you, stretched for four frames, then settles into the payoff. There he hangs, grinning
- *  at you, nods once ("yes!"), laughs, and lets go: he falls away out of the bottom, arms floating up. `k` how far
- *  under its ground it starts (all of it below the screen), `A` the feet's height at the top. */
-export const JOY5_MS = 2400;
-/** When the acted five lets go of the top and falls (s). */
-export const J5_FALL = 1.84;
-const J5 = { rise: 0.42, notice: 0.72, pop: 0.79, tuck0: 0.82, tuck: 0.98, burst0: 1.13, burst: 1.19, settle0: 1.23, settle: 1.32, fall: J5_FALL, out: 2.4 };
+/** One honest flight under the app's one gravity (physics.ts G), the timing every acted jump keeps (owner 2026-12-24:
+ *  "they spend too much time in air as if they are standing there"; references: a real jump stays up under 1 s even
+ *  for top athletes, a hop about half a second; animators never hold a drawing at the top of a jump, it only slows into
+ *  the top and the pose keeps changing there). It leaves `k` under its ground already at the speed that takes it to
+ *  `A`, reaches the top at `up` and falls out of the bottom (160 more) at `end`. The keys put `h` only at 0, `up` and
+ *  `end`: rising eased out ('o2') and falling eased in ('i2') is exactly that parabola. */
+export function flightOf(k: number, A: number) {
+  const up = Math.sqrt((2 * (k + A)) / G), end = up + Math.sqrt((2 * (A + k + 160)) / G);
+  return { up, end };
+}
+
+/** Five in a row: one flight. The 5 bursts above him as he shoots up from under the screen, eyes on it, arms trailing;
+ *  the arms catch up and spring open as he sees it (wide eyes), then on the way up he gathers himself (squashed, fists
+ *  in, a set grin), his eyes come to you, and right at the top he punches: one fist high at the 5, the other hand open
+ *  to you, stretched for four frames. He grins at you, nods once ("yes!") as he starts to drop, laughs, and falls away
+ *  out of the bottom, arms floating up. No pose is held in the air. `k` how far under its ground it starts (all of it
+ *  below the screen), `A` the feet's height at the top. */
+export const JOY5_MS = 2000;
 function joy5Keys(k: number, A: number): Key[] {
-  const T = J5;
-  return [
-    // Notice: shooting up from below, stretched by the speed, the hem pressed in, the arms trailing; eyes up at the 5.
+  const { up: T, end } = flightOf(k, A), hit = T + 0.03;
+  const keys: Key[] = [
+    // Shooting up from below, stretched by the speed, the hem pressed in, the arms trailing; eyes up at the 5.
     { t: 0, h: -k, sq: 1.12, flare: -0.16, h0: [-0.2, 0.96], h1: [0.4, 0.84], open: [false, false], look: [0, -2.2], snap: 1.5, arm: 1.6, wob: 1 },
-    // Slowing to a float just under the top (a rise slowing by itself), the arms lifting out as they catch up, hands
-    // loosening open, as if balancing on the air.
-    { t: 0.3, open: [true, true] },
-    { t: T.rise, e: 'o2', h: A - 34, sq: 1, flare: 0.08, h0: [-0.58, 0.36], h1: [0.66, 0.26] },
-    // The double take, eyes and face only while the body floats: a glance at you, calm ("hm?")…
-    { t: 0.43, look: [0, -2.2] },
-    { t: 0.47, e: 'o3', look: [0.25, 0.55], face: 'calm' },
-    { t: 0.62, look: [0.25, 0.55] },
-    // …and back up at the 5, wide-eyed.
-    { t: 0.66, e: 'o3', look: [0, -2.6], face: 'wow' },
-    { t: T.notice, h: A - 34, sq: 1, h0: [-0.58, 0.36], h1: [0.66, 0.26], dip: 0, tilt: 0 },
-    // His body catches up with his eyes: a jolt up, stretched, hands springing up and out.
-    { t: T.pop, e: 'o2', h: A - 24, sq: 1.06, dip: -3, h0: [-0.82, -0.04], h1: [0.86, -0.12] },
-    // Feel: he gathers himself, squashed, fists in at his chest, leaning away from the side he will punch, a set grin.
-    { t: T.tuck0, h: A - 24, sq: 1.06, dip: -3, h0: [-0.82, -0.04], h1: [0.86, -0.12], tilt: 0, bend: 0, flare: 0.08, look: [0, -2.6] },
-    { t: T.tuck0 + 0.01, face: 'set', open: [false, false] },
-    { t: T.tuck, e: 'io', h: A - 32, sq: 0.86, dip: 4, tilt: -3, bend: -2, flare: -0.1, h0: [-0.22, 0.06], h1: [0.18, 0.14], look: [0, -1.4] },
-    // The breath before the hit: held, coiled. His eyes come to you just before he goes.
-    { t: T.burst0 - 0.06, look: [0, -1.4], face: 'set' },
-    { t: T.burst0 - 0.02, e: 'o3', look: [0, 0], face: 'excited' },
-    { t: T.burst0 + 0.005, open: [true, false] },
-    { t: T.burst0, h: A - 32, sq: 0.86, dip: 4, tilt: -3, bend: -2, flare: -0.1, h0: [-0.22, 0.06], h1: [0.18, 0.14], hz: [0, 0] },
-    // The hit: up into the payoff, fist high at the 5, the other hand open to you, stretched (the impact pose holds).
-    { t: T.burst, e: 'o2', h: A, sq: 1.15, dip: -4, tilt: 5, bend: 6, flare: 0.22, h0: [-0.84, -0.22], h1: [0.32, -1.12], hz: [0.45, 0], snap: 2.2, arm: 2.4, wob: 1.6 },
-    { t: T.settle0, h: A, sq: 1.15, dip: -4, tilt: 5, bend: 6, h0: [-0.84, -0.22], h1: [0.32, -1.12] },
-    // Share: settled into the payoff, hanging at the top, grinning at you.
-    { t: T.settle, e: 'io', sq: 1.04, dip: -1, tilt: 3, bend: 4, flare: 0.1, h0: [-0.72, -0.12], h1: [0.27, -1.03], snap: 1.2, arm: 1.6, wob: 1.2 },
-    // A nod to you inside the hang ("yes!").
-    { t: 1.5, dip: -1 }, { t: 1.6, e: 'io', dip: 3 }, { t: 1.72, e: 'io', dip: -1 },
-    // He laughs, and lets go.
-    { t: T.fall - 0.07, face: 'laugh' },
-    { t: T.fall, h: A, sq: 1.04, tilt: 3, bend: 4, flare: 0.1, h0: [-0.72, -0.12], h1: [0.27, -1.03], hz: [0.45, 0] },
-    // Falling away under gravity (slow at first, then out of sight), arms floating up, the hem lifting, upright again.
-    { t: T.fall + 0.28, e: 'o2', h0: [-0.64, -0.76], h1: [0.5, -0.92], hz: [0, 0], flare: 0.4, tilt: 0, bend: 0 },
-    { t: T.out, e: 'i2', h: -k - 160, sq: 1.1 },
+    { t: T * 0.4, open: [true, true] },
+    // He sees it: wide eyes first, then the arms spring up and out as the rise slows.
+    { t: Math.max(0.06, T - 0.32), face: 'wow', look: [0, -2.6] },
+    { t: T - 0.22, e: 'o3', sq: 1.04, flare: 0.06, h0: [-0.82, -0.04], h1: [0.86, -0.12] },
+    // The gather, still rising: squashed, fists in at his chest, leaning away from the side he will punch, a set grin.
+    { t: T - 0.21, face: 'set', open: [false, false] },
+    { t: T - 0.07, e: 'io', sq: 0.88, dip: 4, tilt: -3, bend: -2, flare: -0.1, h0: [-0.22, 0.06], h1: [0.18, 0.14], look: [0, -1.4], hz: [0, 0] },
+    // His eyes come to you just before he goes.
+    { t: T - 0.045, e: 'o3', look: [0, 0], face: 'excited' },
+    { t: T - 0.02, open: [true, false] },
+    { t: T - 0.02, sq: 0.88, dip: 4, tilt: -3, bend: -2, flare: -0.1, h0: [-0.22, 0.06], h1: [0.18, 0.14] },
+    // The hit at the top: fist high at the 5, the other hand open to you, stretched (the impact pose, four frames).
+    { t: hit, e: 'o2', sq: 1.15, dip: -4, tilt: 5, bend: 6, flare: 0.22, h0: [-0.84, -0.22], h1: [0.32, -1.12], hz: [0.45, 0], snap: 2.2, arm: 2.4, wob: 1.6 },
+    { t: hit + 0.067, sq: 1.15, dip: -4, tilt: 5, bend: 6, h0: [-0.84, -0.22], h1: [0.32, -1.12] },
+    // Share, already dropping: grinning at you, a nod ("yes!"), a laugh.
+    { t: hit + 0.2, e: 'io', sq: 1.04, dip: -1, tilt: 3, bend: 4, flare: 0.1, h0: [-0.72, -0.12], h1: [0.27, -1.03], snap: 1.2, arm: 1.6, wob: 1.2 },
+    { t: hit + 0.18, face: 'laugh' },
+    { t: hit + 0.27, e: 'io', dip: 3 },
+    { t: hit + 0.35, e: 'io', dip: -1 },
+    // Falling away under gravity, arms floating up, the hem lifting, upright again.
+    { t: hit + 0.24, hz: [0.45, 0] },
+    { t: hit + 0.46, e: 'o2', h0: [-0.64, -0.76], h1: [0.5, -0.92], hz: [0, 0], flare: 0.4, tilt: 0, bend: 0 },
+    // The flight itself: up to the top, then out of the bottom.
+    { t: T, e: 'o2', h: A },
+    { t: end, e: 'i2', h: -k - 160, sq: 1.1 },
   ];
+  return keys.sort((a, b) => a.t - b.t);
 }
 const charts = new Map<string, Chart>();
 function joy5Chart(k: number, A: number): Chart {
   const key = `${Math.round(k)}|${Math.round(A)}`;
   let c = charts.get(key);
-  if (!c) { c = { keys: joy5Keys(k, A), d: JOY5_MS / 1000 }; charts.set(key, c); if (charts.size > 8) charts.delete(charts.keys().next().value!); }
+  if (!c) { c = { keys: joy5Keys(k, A), d: Math.max(JOY5_MS / 1000, flightOf(k, A).end) }; charts.set(key, c); if (charts.size > 8) charts.delete(charts.keys().next().value!); }
   return c;
 }
 /** The move as the player asks for it (stageMoves.ts MOVES row5): `t` s in, placed like the air moves (its ground
@@ -77,89 +77,78 @@ export function joy5(t: number, k: number, o: { v?: number; a?: number }): Want 
 export function joy5Beats(k: number, A: number, bottom: number, head: number) {
   const c = joy5Chart(k, A), h = (t: number) => heightAt(c, t), d = c.d;
   const vis = (t: number) => h(t) + head * 1.12 > -bottom;
-  return {
-    h,
-    in: when(0, d, vis),
-    out: when(J5.fall, d, (t) => !vis(t)),
-    hit: J5.burst,
-    below: (y: number) => when(J5.fall, d, (t) => h(t) < y),
-  };
+  const { up } = flightOf(k, A), hit = up + 0.03;
+  return { h, in: when(0, d, vis), out: when(up, d, (t) => !vis(t)), hit, fall: hit + 0.3, look: Math.max(0.06, up - 0.32), below: (y: number) => when(up, d, (t) => h(t) < y) };
 }
 
-/** Ten in a row, 2.8 s, two characters (owner 2026-12-23: "a mid-air high five"; rulebook section 3: contact only
- *  between two of the same kind, so the friend is always the user's own kind). Both shoot up from under the screen,
- *  apart, eyes on the 10. The friend notices the user first and grins; the user catches the look a beat later and grins
- *  back (one reacts to the other). They wind up, hands cocked high and back, hold that breath, and swing in: the hands
- *  meet high between them (the impact pose holds four frames, the 10 bumps, light bursts at the hands). They spring a
- *  little apart; the friend shakes the stinging hand, laughing (the joke), while the user turns to you with both arms
- *  up; the friend joins, eyes on you too. They hang there grinning at you, nod together, and let go, falling away out
- *  of the bottom, arms floating up. Version: bit 0 = the side (0 on the left), bit 1 = who (0 the user, 1 the friend). */
-export const HI5_MS = 2800;
-/** When the hands meet, and when the pair let go of the top (s). */
-export const HI5_HIT = 1.06, HI5_FALL = 2.12;
+/** Ten in a row, two characters, one flight each (owner 2026-12-23: "a mid-air high five"; rulebook section 3: contact
+ *  only between two of the same kind, so the friend is always the user's own kind; 2026-12-24: no standing in the air,
+ *  flightOf). Both shoot up from under the screen, apart, eyes on the 10, drifting together as they rise. The friend
+ *  notices the user first and grins; the user catches the look a beat later and grins back. Still rising they wind up,
+ *  near hands cocked high and back, and right at the top they swing in: the hands meet high between them (the impact
+ *  pose four frames, the 10 bumps, light bursts at the hands). Already dropping, they spring a little apart; the friend
+ *  shakes the stinging hand, laughing (the joke), while the user turns to you with both arms up; then they fall away
+ *  out of the bottom, arms floating up. Version: bit 0 = the side (0 on the left), bit 1 = who (0 the user, 1 the
+ *  friend). */
+export const HI5_MS = 2000;
 /** How far apart the two start and where they meet (box units from the middle of the screen to the body's middle). */
 export const HI5_APART = 124;
 const HI5_MEET = 82;
 function hi5Keys(k: number, A: number, friend: boolean): Key[] {
-  const X0 = -HI5_APART, X = -HI5_MEET, hit = HI5_HIT, fall = HI5_FALL;
-  // (the friend notices first; the user catches the look 0.09 s later)
-  const nt = friend ? 0.4 : 0.49;
+  const X0 = -HI5_APART, X = -HI5_MEET, { up: T, end } = flightOf(k, A), hit = T + 0.02;
+  // (the friend notices first; the user catches the look 0.08 s later)
+  const nt = Math.max(0.08, T - (friend ? 0.42 : 0.34));
   const keys: Key[] = [
     // Up from under the screen, stretched by the speed, arms trailing, eyes on the 10.
     { t: 0, h: -k, tx: X0, sq: 1.12, flare: -0.16, h0: [-0.2, 0.96], h1: [0.36, 0.88], open: [false, false], look: [0, -2.2], snap: 1.5, arm: 1.6, wob: 1 },
-    { t: 0.28, open: [true, true] },
-    // Slowing to a float, arms lifting out to balance.
-    { t: 0.42, e: 'o2', h: A - 30, tx: X0 + 4, sq: 1, flare: 0.08, h0: [-0.56, 0.34], h1: [0.62, 0.3] },
+    { t: T * 0.4, open: [true, true], sq: 1.06, flare: 0, h0: [-0.56, 0.34], h1: [0.62, 0.3] },
     // Notice: eyes to the other one first (the eyes lead the body by four frames), then the grin and a lean in.
     { t: nt - 0.06, look: [0, -2.2] },
     { t: nt, e: 'o3', look: [1.9, -0.5], face: friend ? 'wow' : 'happy' },
-    { t: nt + 0.07, face: 'excited' },
-    { t: nt + 0.02, tilt: 0, dip: 0 },
-    { t: nt + 0.16, e: 'io', tilt: 5, dip: 2.5 },
-    // The wind up: squashed, leaning away, the near hand cocked high and back, the other tucked in; a set grin.
-    { t: 0.7, h: A - 30, tx: X0 + 4, sq: 1, tilt: 5, bend: 0, flare: 0.08, h0: [-0.56, 0.34], h1: [0.62, 0.3] },
-    { t: 0.71, face: 'set' },
-    { t: 0.88, e: 'io', h: A - 36, tx: X0 - 6, sq: 0.87, dip: 4, tilt: -5, bend: -3, flare: -0.1, h0: [-0.3, 0.12], h1: [0.08, -0.88], look: [1.5, -1.5] },
-    // The held breath, coiled; the eyes go to where the hands will meet.
-    { t: 0.97, h: A - 36, tx: X0 - 6, sq: 0.87, dip: 4, tilt: -5, bend: -3, flare: -0.1, h0: [-0.3, 0.12], h1: [0.08, -0.88], look: [1.5, -1.5], hz: [0, 0] },
-    { t: 0.97, open: [true, true] },
-    // The swing: up and in, stretched, leaning into it, the hand flat out to meet the other's (impact pose).
-    { t: hit, e: 'o2', h: A, tx: X, sq: 1.14, dip: -3, tilt: 10, bend: 8, flare: 0.22, h0: [-0.74, 0.02], h1: [0.9, -0.84], hz: [0, 0.3], snap: 2.2, arm: 2.4, wob: 1.6 },
+    { t: nt + 0.06, face: 'excited' },
+    // The wind up, still rising: squashed, leaning away, the near hand cocked high and back; a set grin.
+    { t: T - 0.2, tilt: 0, dip: 0, sq: 1.04, h0: [-0.56, 0.34], h1: [0.62, 0.3] },
+    { t: T - 0.19, face: 'set' },
+    { t: T - 0.06, e: 'io', sq: 0.87, dip: 4, tilt: -5, bend: -3, flare: -0.1, h0: [-0.3, 0.12], h1: [0.08, -0.88], look: [1.5, -1.5], hz: [0, 0] },
+    { t: T - 0.06, open: [true, true] },
+    { t: T - 0.02, sq: 0.87, dip: 4, tilt: -5, bend: -3, flare: -0.1, h0: [-0.3, 0.12], h1: [0.08, -0.88] },
+    // Drifting together on the way up, then the swing at the top: up and in, stretched, the hand flat out to meet the
+    // other's (impact pose).
+    { t: T - 0.02, e: 'io', tx: X0 + 10 },
+    { t: hit, e: 'o2', tx: X, sq: 1.14, dip: -3, tilt: 10, bend: 8, flare: 0.22, h0: [-0.74, 0.02], h1: [0.9, -0.84], hz: [0, 0.3], snap: 2.2, arm: 2.4, wob: 1.6 },
     { t: hit + 0.02, face: 'laugh' },
-    { t: hit + 0.07, h: A, tx: X, sq: 1.14, dip: -3, tilt: 10, bend: 8, h0: [-0.74, 0.02], h1: [0.9, -0.84] },
-    // Springing a little apart.
-    { t: hit + 0.24, e: 'o3', h: A + 2, tx: X - 12, sq: 1.03, dip: -1, tilt: 4, bend: 3, flare: 0.1, snap: 1.2, arm: 1.6, wob: 1.2 },
+    { t: hit + 0.067, tx: X, sq: 1.14, dip: -3, tilt: 10, bend: 8, h0: [-0.74, 0.02], h1: [0.9, -0.84] },
+    // Springing a little apart as they drop.
+    { t: hit + 0.22, e: 'o3', tx: X - 12, sq: 1.03, dip: -1, tilt: 4, bend: 3, flare: 0.1, snap: 1.2, arm: 1.6, wob: 1.2 },
   ];
   if (friend) keys.push(
     // The joke: the friend shakes the stinging hand, laughing, eyes on it…
-    { t: hit + 0.2, look: [1.2, -1.2] },
-    { t: hit + 0.24, h1: [0.42, -0.42], h0: [-0.62, 0.14] },
-    ...[0, 1, 2, 3, 4].map((i) => ({ t: hit + 0.3 + i * 0.065, e: 'io' as const, h1: i % 2 ? [0.42, -0.42] : [0.5, -0.32] })),
+    { t: hit + 0.12, look: [1.2, -1.2] },
+    { t: hit + 0.14, h1: [0.42, -0.42], h0: [-0.62, 0.14] },
+    ...[0, 1, 2].map((i) => ({ t: hit + 0.2 + i * 0.06, e: 'io' as const, h1: i % 2 ? [0.42, -0.42] : [0.5, -0.32] })),
     // …then to you, the other arm up as well.
-    { t: 1.68, look: [0, 0] },
-    { t: 1.72, e: 'io', h0: [-0.5, -0.92], h1: [0.48, -0.9], face: 'excited' },
+    { t: hit + 0.36, look: [0, 0] },
+    { t: hit + 0.4, e: 'io', h0: [-0.5, -0.92], h1: [0.48, -0.9], face: 'excited' },
   );
   else keys.push(
     // The user turns to you first, eyes then body: both arms up.
-    { t: hit + 0.26, look: [1.2, -1.2] },
-    { t: hit + 0.3, e: 'o3', look: [0, 0], face: 'excited' },
-    { t: hit + 0.24, h0: [-0.74, 0.02], h1: [0.9, -0.84] },
-    { t: hit + 0.42, e: 'io', h0: [-0.52, -0.94], h1: [0.5, -0.92] },
+    { t: hit + 0.14, look: [1.2, -1.2] },
+    { t: hit + 0.18, e: 'o3', look: [0, 0], face: 'excited' },
+    { t: hit + 0.12, h0: [-0.74, 0.02], h1: [0.9, -0.84] },
+    { t: hit + 0.3, e: 'io', h0: [-0.52, -0.94], h1: [0.5, -0.92] },
   );
   keys.push(
-    // Hanging there, grinning at you; a nod together ("yes!"); a laugh, and they let go.
-    { t: 1.84, dip: -1 }, { t: 1.93, e: 'io', dip: 3 }, { t: 2.03, e: 'io', dip: -1 },
-    { t: fall - 0.06, face: 'laugh' },
-    { t: fall, h: A + 2, tx: X - 12, sq: 1.03, tilt: 4, bend: 3, flare: 0.1, h0: [-0.5, -0.92], h1: [0.48, -0.9], hz: [0, 0] },
-    { t: fall + 0.26, e: 'o2', h0: [-0.62, -0.76], h1: [0.6, -0.8], flare: 0.4, tilt: 0, bend: 0 },
-    { t: HI5_MS / 1000, e: 'i2', h: -k - 160, tx: X - 20, sq: 1.1 },
+    // Falling away under gravity, arms floating up, upright again.
+    { t: hit + 0.5, e: 'o2', h0: [-0.62, -0.76], h1: [0.6, -0.8], flare: 0.4, tilt: 0, bend: 0 },
+    { t: T, e: 'o2', h: A },
+    { t: end, e: 'i2', h: -k - 160, tx: X - 20, sq: 1.1 },
   );
   return keys.sort((a, b) => a.t - b.t);
 }
 function hi5Chart(k: number, A: number, friend: boolean): Chart {
   const key = `h|${Math.round(k)}|${Math.round(A)}|${friend ? 1 : 0}`;
   let c = charts.get(key);
-  if (!c) { c = { keys: hi5Keys(k, A, friend), d: HI5_MS / 1000 }; charts.set(key, c); if (charts.size > 8) charts.delete(charts.keys().next().value!); }
+  if (!c) { c = { keys: hi5Keys(k, A, friend), d: Math.max(HI5_MS / 1000, flightOf(k, A).end) }; charts.set(key, c); if (charts.size > 8) charts.delete(charts.keys().next().value!); }
   return c;
 }
 /** The move as the player asks for it (stageMoves.ts MOVES row10). `v` bit 0: on the right (the mirror); bit 1: the
@@ -173,5 +162,6 @@ export function hi5(t: number, k: number, o: { v?: number; a?: number }): Want {
 export function hi5Beats(k: number, A: number, bottom: number, head: number) {
   const c = hi5Chart(k, A, false), h = (t: number) => heightAt(c, t), d = c.d;
   const vis = (t: number) => h(t) + head * 1.12 > -bottom;
-  return { h, in: when(0, d, vis), out: when(HI5_FALL, d, (t) => !vis(t)), hit: HI5_HIT, below: (y: number) => when(HI5_FALL, d, (t) => h(t) < y) };
+  const { up } = flightOf(k, A), hit = up + 0.02;
+  return { h, in: when(0, d, vis), out: when(up, d, (t) => !vis(t)), hit, fall: hit + 0.3, look: Math.max(0.08, up - 0.34), below: (y: number) => when(up, d, (t) => h(t) < y) };
 }

@@ -13,7 +13,7 @@
 import { ct } from '../../i18n/course';
 import { reduced, momentLight } from '../../ui/juice';
 import { AIR, AIR_TOP, AIR_VERSIONS, airArc, airBeats, airOf, type AirArc, type AirBeats } from '../../ui/moveLib';
-import { HI5_APART, HI5_FALL, HI5_HIT, J5_FALL, hi5Beats, joy5Beats } from '../../ui/actedMoves';
+import { HI5_APART, hi5Beats, joy5Beats } from '../../ui/actedMoves';
 import { myFigureCode } from '../../ui/actor';
 import { DEFAULT, encode, parse } from '../../ui/figure';
 import { G } from '../../ui/physics';
@@ -247,7 +247,6 @@ export async function playInARow(n: 5 | 10, code?: string | null, v?: number): P
   warmed = null;
   const { p, me, fr } = w, mv = w.v, acted = p.acted, hi = isHi(n, mv), { name, dir } = acted ? { name: 'joy', dir: mv % 2 ? -1 : 1 } : airOf(mv);
   const big = n === 10, lite = momentLight(), still = reduced(), g = moveOf(n, mv), dur = still ? 1500 : MOVE_MS[g];
-  const FALL = hi ? HI5_FALL : J5_FALL;
   const P = drawPictures(n, p);
   const { W, H, u, ground, numY } = p;
   const cx = W / 2, px = (x: number) => cx + x * u, py = (y: number) => ground - y * u;
@@ -257,7 +256,7 @@ export async function playInARow(n: 5 | 10, code?: string | null, v?: number): P
   const B: AirBeats = J ? {
     // (the number bursts above them as their heads come in; at the hit, sparks at the fist, or where the two hands meet)
     num: J.in + 0.03, hit: false, lines: true, orb: null, splash: -1,
-    bursts: [hi ? { t: HI5_HIT - 0.01, x: 0, y: p.apex + HANDS_UP, n: 34, p: 1 } : { t: J.hit - 0.02, x: FIST_X * dir, y: p.apex + FIST_UP, n: 26, p: 1 }],
+    bursts: [hi ? { t: J.hit - 0.01, x: 0, y: p.apex + HANDS_UP, n: 34, p: 1 } : { t: J.hit - 0.02, x: FIST_X * dir, y: p.apex + FIST_UP, n: 26, p: 1 }],
   } : airBeats(mv, big, A, p.numUp, p.bottom);
   const E = J ? { in: J.in, out: J.out } : edgeTimes(A, p.bottom);
   const ms = (x: number) => Math.round(x * 1000);
@@ -267,8 +266,8 @@ export async function playInARow(n: 5 | 10, code?: string | null, v?: number): P
   // acted five stays under them).
   const postBot = numY + P.numH / 2 + 2 + P.postH;
   const wordsT = still ? 0.2 : J ? numT + 0.06 : Math.max(numT + 0.06, fallsBelow(A, (ground - postBot - 6) / u - HEAD));
-  // (the acted five holds until its head has fallen out of the bottom: it lets go of the character at once then)
-  const endMs = still ? dur - 200 : J ? Math.min(dur, ms(E.out) + 20) : Math.min(dur - 80, Math.max(ms(E.out) + 60, ms(numT) + 480, ms(wordsT) + 300));
+  // (the acted five holds until its head has fallen out of the bottom and the words have had a second to be read)
+  const endMs = still ? dur - 200 : J ? Math.min(dur, Math.max(ms(E.out) + 20, ms(wordsT) + 1000)) : Math.min(dur - 80, Math.max(ms(E.out) + 60, ms(numT) + 480, ms(wordsT) + 300));
 
   const s = new Scene(W, H);
   // The lesson stays seen behind a calm dim (never pure black).
@@ -357,8 +356,8 @@ export async function playInARow(n: 5 | 10, code?: string | null, v?: number): P
       const hit = ms(J.hit - 0.04);
       s.anim(starPop, [{ opacity: 0, transform: 'scale(.15) rotate(-20deg)' }, { opacity: 1, transform: 'scale(1.14, 1.1) rotate(4deg)', offset: 0.4 },
         { transform: 'scale(.95) rotate(-1deg)', offset: 0.7 }, { opacity: 1, transform: 'scale(1) rotate(0deg)' }], { d: 340, dl: hit, easing: 'ease-out', fill: 'backwards' });
-      s.anim(starTurn, [{ transform: 'rotate(0deg)' }, { transform: `rotate(${14 * dir}deg)` }], { d: ms(FALL) - hit, dl: hit, easing: 'linear' });
-      s.anim(starOut, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.3)' }], { d: 260, dl: ms(FALL) + 40, easing: 'ease-in', fill: 'forwards' });
+      s.anim(starTurn, [{ transform: 'rotate(0deg)' }, { transform: `rotate(${14 * dir}deg)` }], { d: ms(J.fall) - hit, dl: hit, easing: 'linear' });
+      s.anim(starOut, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.3)' }], { d: 260, dl: ms(J.fall) + 40, easing: 'ease-in', fill: 'forwards' });
     }
     if (halo >= 0 && star) s.anim(halo, [{ opacity: 0, transform: 'scale(.25)' }, { opacity: 1, transform: 'scale(.7)', offset: 0.15 }, { opacity: 0, transform: `scale(${big ? 2.6 : 2.1})` }], { d: 520, dl: ms(star.t), easing: 'ease-out', fill: 'backwards' });
     // The ball of light: its path sampled from the one gravity (moveLib.ts), each trailing ball a little behind.
@@ -379,9 +378,8 @@ export async function playInARow(n: 5 | 10, code?: string | null, v?: number): P
     }
     // Haptics only: a tick as it comes in, one with every clap or burst, a firm one for a hit, the number, the splash.
     s.hap(ms(E.in), [8]);
-    // (the acted five: a light tick as the double take jolts him)
-    // (the high five: when the friend's look meets the user's)
-    if (J) s.hap(hi ? 490 : 720, [6]);
+    // (the acted five: a light tick as he sees the number; the high five: when the friend's look meets the user's)
+    if (J) s.hap(ms(J.look), [6]);
     for (const b of B.bursts) s.hap(ms(b.t), b.p > 0.8 ? [14] : [8]);
     if (!B.bursts.some((b) => Math.abs(b.t - numT) < 0.03)) s.hap(nT, [10]);
     if (B.splash > 0) s.hap(ms(B.splash), [12]);
