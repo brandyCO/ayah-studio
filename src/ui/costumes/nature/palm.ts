@@ -103,7 +103,7 @@ const OPEN = 2.3, LOOP = 8.4;
 const T = { show: 0.5, flop: 1.32, blow1: 2.1, fall1: 2.44, inhale: 2.9, blast: 3.36, drop: 3.46, catch: 3.84, look: 4.3, up: 4.82, shake: 5.06, toss: 5.62, gulp: 6.16, chew: 6.32, back: 7.3 };
 /** The opening's moments (seconds from the very start). */
 const O = { wiggle: 0.35, spike: 0.75, burst: 1.12, land: 1.5, open: 1.62 };
-const SHOW: Pose = { px: -8, py: -6, roll: -6, bend: -8, bend2: 0, tall: 1.03, hp: 6, hr: -4, s0: -6, a0: 205, b0: 268, w0: 10, heel1: 30, fan: 1, lid: 0 };
+const SHOW: Pose = { px: -8, py: -6, roll: -6, bend: -8, bend2: 0, tall: 1.03, hp: 6, hr: -4, s0: -6, a0: 198, b0: 226, w0: 14, heel1: 30, fan: 1, lid: 0 };
 const FLOP: Pose = { px: 6, py: 9, roll: 5, bend: 13, bend2: 0, tall: 0.97, hp: -6, hr: 6, hh: 4, s0: 5, s1: 4, a0: 142, b0: 188, w0: -20, heel1: 12, fan: 0, droop: 1 };
 const BLOW: Pose = { hp: 6, hh: 1, py: 6, bend: 6, bend2: 0 };
 const INHALE: Pose = { px: -4, py: -5, roll: -3, bend: -11, bend2: 0, tall: 1.05, hp: 12, s0: -8, s1: -8, a0: 150, b0: 214 };
