@@ -46,10 +46,10 @@ function house(F: Frame) {
   const rim = poly(P([[-R - 8, -14], [-R * 0.6, -30], [0, -34], [R * 0.6, -30], [R + 8, -16], [R + 4, 2], [R * 0.6, 8], [0, 10], [-R * 0.6, 8], [-R - 4, 2]]));
   const hex = (x: number, y: number, w: number, h: number) => poly(P([[x - w, y], [x - w * 0.55, y - h], [x + w * 0.55, y - h], [x + w, y], [x + w * 0.55, y + h], [x - w * 0.55, y + h]]));
   const plates = [[-6, -142, 42, 34], [-88, -112, 34, 32], [76, -116, 36, 32], [-118, -60, 22, 26], [-34, -72, 38, 30], [46, -72, 38, 30], [116, -62, 22, 26]].map(([x, y, w, h]) => { const d = hex(x, y, w, h); return fill(d, SCUTE, ' fill-opacity=".85"') + fill(shift(d, -3, -4), '#EE8E60', ' fill-opacity=".9"'); }).join('');
-  const holes = [[-R + 22, -6, 26, 8], [R - 30, -6, 24, 7], [-R + 6, -36, 22, 14]].map(([x, y, w, h]) => fill(poly(oval(cx + x, gy + y, w, h, 24)), '#3A1A10')).join('');
-  const shell = mass([dome], SHELLT, { dx: -22, dy: -12, inner: plates }) + mass([rim], RIM, { dx: -6, dy: -6 }) + holes;
+  const shell = mass([dome], SHELLT, { dx: -22, dy: -12, inner: plates }) + mass([rim], RIM, { dx: -6, dy: -6 });
+  const cave = fill(dome, '#1E1410') + fill(rim, '#1E1410');
   const skirt = fill(`M${cx - 300},${gy + 1}H${cx + 300}V${gy + 300}H${cx - 300}Z`, BG);
-  return { shell, skirt, box: [cx - 302, gy - 2, 604, 304] as [number, number, number, number] };
+  return { shell, cave, skirt, box: [cx - 302, gy - 2, 604, 304] as [number, number, number, number] };
 }
 
 /** Crouched low, knees out, shoulders up; both hands drawn together under his chin: shy. */
@@ -81,9 +81,9 @@ const beats: Move[] = [
   { at: 1.45, in: 0.14, feel: 'pop', to: { a0: 160, b0: 150, a1: 20, b1: 30 } },
   { at: 1.6, in: 0.1, feel: 'snap', to: { b0: 120, b1: 60 } }, { at: 1.7, in: 0.1, feel: 'snap', to: { b0: 175, b1: 5 } },
   { at: 1.92, in: 0.18, feel: 'pop', to: { ...GLAD, up: 0, py: -6, tall: 1.03, a0: 150, b0: 250, a1: 30, b1: 290, skf: 0 }, lag: { hp: 0.04, a0: 0.06, a1: 0.06 } },
-  { at: 1.88, in: 0.22, feel: 'snap', to: { shs: 0.78, shy: 330, shx: 20, shr: 200 } },
-  { at: 2.12, in: 0.2, feel: 'snap', to: { shs: 0.5, shy: 150, shx: 60, shr: 360 } },
-  { at: 2.31, in: 0.03, feel: 'snap', to: { shf: 0 } }, { at: 2.32, in: 0.08, feel: 'snap', to: { press: 0.08, py: 8 } }, { at: 2.42, in: 0.01, feel: 'snap', to: { shr: 0 } },
+  { at: 1.88, in: 0.22, feel: 'snap', to: { shs: 0.7, shy: 315, shx: 20, shr: 200 } },
+  { at: 2.12, in: 0.2, feel: 'snap', to: { shs: 0.7, shy: 92, shx: 6, shr: 450 } },
+  { at: 2.31, in: 0.01, feel: 'snap', to: { shf: 0 } }, { at: 2.32, in: 0.08, feel: 'snap', to: { press: 0.08, py: 8 } }, { at: 2.42, in: 0.01, feel: 'snap', to: { shr: 0 } },
   { at: 2.45, in: 0.36, feel: 'soft', to: 'rest', lag: { a0: 0.04, a1: 0.08, hp: 0.06 } },
   // (the round)
   { at: T.look, in: 0.16, feel: 'soft', to: { hy: 10, hp: 4 } },
@@ -91,20 +91,19 @@ const beats: Move[] = [
   { at: T.boo, in: 0.04, feel: 'snap', to: { shf: 1 } },
   { at: T.boo, in: 0.12, feel: 'snap', to: { ...IN, up: -35, shs: 1 }, lag: { py: 0.02, a0: 0.03, a1: 0.03 } },
   { at: T.boo + 0.12, in: 0.1, feel: 'snap', to: { shs: 0.96, press: 0.09 } }, { at: T.boo + 0.22, in: 0.16, feel: 'pop', to: { shs: 1, press: 0.06 } },
-  { at: T.peek, in: 0.26, feel: 'soft', to: { up: 0, py: 3, tall: 0.98, press: 0, hp: -4, hr: 14, hy: -4, hh: 2 } },
-  { at: T.peek + 0.3, in: 0.01, feel: 'snap', to: { skf: 0 } },
-  { at: T.left, in: 0.08, feel: 'snap', to: { hy: -10 } }, { at: T.right, in: 0.08, feel: 'snap', to: { hy: 8 } }, { at: T.us, in: 0.1, feel: 'snap', to: { hy: 0, hr: 6 } },
-  { at: T.out, in: 0.16, feel: 'pop', to: { ...GLAD, up: 0, skf: 0 }, lag: { a0: 0.05, a1: 0.07 } },
-  { at: T.out - 0.02, in: 0.2, feel: 'snap', to: { shs: 0.78, shy: 320, shx: 20, shr: 200 } },
-  { at: T.out + 0.2, in: 0.18, feel: 'snap', to: { shs: 0.5, shy: 150, shx: 60, shr: 360 } }, { at: T.out + 0.37, in: 0.03, feel: 'snap', to: { shf: 0 } }, { at: T.out + 0.5, in: 0.01, feel: 'snap', to: { shr: 0 } },
+  { at: T.peek, in: 0.26, feel: 'soft', to: { up: -46, py: 60, press: 0.03, hp: 4, hr: 4, hy: -14, hh: 0, shl: 30 } },
+    { at: T.left, in: 0.08, feel: 'snap', to: { hy: -10 } }, { at: T.right, in: 0.08, feel: 'snap', to: { hy: 8 } }, { at: T.us, in: 0.1, feel: 'snap', to: { hy: 0, hr: 6 } },
+  { at: T.out, in: 0.16, feel: 'pop', to: { ...GLAD, up: 0, skf: 0, shl: 0 }, lag: { a0: 0.05, a1: 0.07 } },
+  { at: T.out - 0.02, in: 0.2, feel: 'snap', to: { shs: 0.7, shy: 315, shx: 20, shr: 200 } },
+  { at: T.out + 0.2, in: 0.18, feel: 'snap', to: { shs: 0.7, shy: 92, shx: 6, shr: 450 } }, { at: T.out + 0.37, in: 0.01, feel: 'snap', to: { shf: 0 } }, { at: T.out + 0.5, in: 0.01, feel: 'snap', to: { shr: 0 } },
   { at: T.hop, in: 0.1, feel: 'snap', to: { up: 0, press: 0.06 } }, { at: T.hop + 0.1, in: 0.12, feel: 'pop', to: { up: 26, press: -0.04 } }, { at: T.hop + 0.22, in: 0.1, feel: 'snap', to: { up: 0, press: 0.07 } },
   { at: T.hop + 0.32, in: 0.12, feel: 'pop', to: { up: 20, press: -0.03 } }, { at: T.hop + 0.44, in: 0.1, feel: 'snap', to: { up: 0, press: 0.05 } },
   { at: T.home, in: 0.42, feel: 'soft', to: 'rest', lag: { a0: 0.05, a1: 0.1 } },
 ];
 
 export const turtle: Costume = {
-  id: 'turtle', who: { body: 2, skin: 3, hair: 1, eyes: 1 }, stance: STANCE, heads: [0], swaps: [],
-  film: { bg: 'CFEDEA', at: [0, -40], high: 540 },
+  id: 'turtle', who: { body: 2, skin: 3, hair: 1, eyes: 2, brows: 3 }, stance: STANCE, heads: [0], swaps: [],
+  film: { bg: 'CFEDEA', at: [0, -55], high: 540 },
   own: (F) => { const [cx, gy] = spot(F); return { cov: { on: 'world', at: [cx, gy, 0] }, low: { on: 'world', at: [cx, gy, 0] } }; },
   body(f, F, k) {
     const v = F.view, legs = F.pose.legs, L = legTube([24, 23, 19, 16, 15]), D = legs.map((q) => tube(L.pts(q), L.w, v, 9)), torso = TORSO.outline(v), collarD = COLLAR.outline(v, undefined, fur(3, 80, 24, v.deg, 40, 3));
@@ -115,7 +114,8 @@ export const turtle: Costume = {
     const Hs = house(F), far = F.far, near = F.near, trunkDeep = deepLathe(TORSO, v), nearLeg = deepEgg([22, 160, 4], [30, 60, 28], v), wraps = [0, 1].map((i) => ankleWool(k, i as 0 | 1, BELLY, { w: 21, points: 6 })), foot = (i: 0 | 1) => k.foot(i, padFoot(k, i, SEA, '#F3D7A0', { long: 0.95, cast: [shift(wraps[i].D, 2, 4)] })), wrap = (i: 0 | 1) => ({ name: `wrap${i}`, svg: wraps[i].svg, on: `cuff${i}`, cell: 40 });
     return [
       ...k.floor(),
-      { name: 'shell', svg: shell, deep: deepLathe(DOME, v), on: 'chest', cell: 8 },
+      { name: 'cave', svg: Hs.cave, on: 'cov', placed: true, cell: 30, fade: 'shf' },
+      { name: 'shell', svg: shell, deep: deepLathe(DOME, v), on: 'chest', cell: 8, fade: 'bk' },
       ...k.hand(0), k.arm(0, [16, 13.5, 12], SEA), woolCuff(k, 0, BELLY, { c: 16, open: openTo(k, 0), points: 5, down: 10 }),
       { name: 'legFar', svg: mass([D[far]], SEA, { dx: -10, dy: -6, cast: [shift(torso, 3, 9), pinch(v, legs[far])] }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far), wrap(far),
       { name: 'body', svg: mass([torso, D[near]], SEA, { dx: -99, dy: 0, cast: [shift(collarD, 3, 8), pinch(v, legs[near])], dusk: SEAWARM }), deep: (x, y) => trunkDeep(x, y) * (1 - soft((y - 134) / 26)) + nearLeg(x, y) * soft((y - 134) / 26), on: (p) => (p[1] < 134 ? F.trunk(p[1]) : F.leg(near, p[0], p[1])), morph: [k.breath()], cell: 6.5 }, foot(near), wrap(near),
@@ -134,23 +134,24 @@ export const turtle: Costume = {
     return [well, face, hood, ...eyes.sort((a, b) => a[0] - b[0]).flatMap((q) => q[1])];
   },
   play: {
-    open: OPEN, loop: LOOP, base: { lid: 0.1, shf: 0, skf: 0, shs: 0.5, shy: 150, shx: 60, shr: 0 }, beats,
+    open: OPEN, loop: LOOP, base: { lid: 0.1, shf: 0, skf: 0, shs: 0.7, shy: 92, shx: 6, shr: 0, shl: 0 }, beats,
     faces: {
       hide: { xp: 'think', gaze: [0.3, 0.6], act: { mouth: 'flat', lids: { l: [0.7, 0.7], r: [0.7, 0.7] } } },
       blink: { xp: 'wow', gaze: [0.2, -0.3], act: { mouth: 'part', lids: { l: [0.1, 0], r: [0.1, 0] } } },
-      shy: { xp: 'excited', gaze: [0.6, 0.45], act: { mouth: 'smile', lids: { l: [0.3, 0.1], r: [0.3, 0.1], arch: 0.25 } } },
-      look: { xp: 'excited', gaze: [-0.4, -0.2], act: { mouth: 'smile', lids: { l: [0.14, 0], r: [0.14, 0], arch: 0.2 } } },
+      shy: { xp: 'wow', gaze: [0.45, -0.6], act: { mouth: 'smile' } },
+      look: { xp: 'wow', gaze: [-0.5, -0.3], act: { mouth: 'smile' } },
       boo: { xp: 'wow', gaze: [0, -0.4], act: { mouth: 'oh' } },
-      peek: { xp: 'think', gaze: [-1, -0.1], act: { mouth: 'flat', lids: { l: [0.3, 0.2], r: [0.3, 0.2] } } }, peekR: { xp: 'think', gaze: [1, -0.1], act: { mouth: 'flat', lids: { l: [0.3, 0.2], r: [0.3, 0.2] } } },
+      peek: { xp: 'wow', gaze: [-1, -0.1], act: { mouth: 'flat' } }, peekR: { xp: 'wow', gaze: [1, -0.1], act: { mouth: 'flat' } },
       us: { xp: 'wow', gaze: [0.6, -0.2], act: { mouth: 'part' } }, glad: { xp: 'excited', gaze: [0.3, -0.5], act: { mouth: 'cheer' } },
     },
     mood: [[0, 'hide'], [1.9, 'blink'], [2.6, 'shy'], [T.look, 'look'], [T.boo - 0.03, 'boo'], [T.boo + 0.1, 'hide'], [T.peek + 0.1, 'peek'], [T.right, 'peekR'], [T.us, 'us'], [T.out, 'glad'], [T.home + 0.2, 'shy']],
     hands: [[[0, 'half'], [1.45, 'open'], [2.3, 'half'], [T.out, 'open'], [T.home, 'half']], [[0, 'half'], [1.45, 'open'], [2.3, 'half'], [T.out, 'open'], [T.home, 'half']]],
     own(q) {
       const { P, F, C, t } = q, [cx, gy] = spot(F), tremble = t > T.boo + 0.3 && t < T.peek ? Math.sin(t * 70) * 1.6 : 0;
-      P.cov = mat(grown(turned(C.shr + tremble), C.shs, C.shs), [cx + C.shx, gy - C.shy, 0] as V3);
+      const L = (C.shl ?? 0) * Math.PI / 180, px = R * C.shs, lx = px - px * Math.cos(L), ly = -px * Math.sin(L);
+      P.cov = mat(grown(turned(C.shr + tremble + (C.shl ?? 0)), C.shs, C.shs), [cx + C.shx + lx, gy - C.shy + ly, 0] as V3);
       P.low = mat(grown(turned(0), 1, 1), [cx, gy, 0] as V3);
-      q.p.shf = Math.max(0, Math.min(1, C.shf)); q.p.skf = Math.max(0, Math.min(1, C.skf));
+      q.p.shf = Math.max(0, Math.min(1, C.shf)); q.p.bk = C.shf > 0.02 ? 0 : 1; q.p.skf = Math.max(0, Math.min(1, C.skf));
       watch(q, [[0, 1], [2.4, 2], [T.look, 0], [T.boo, 1], [T.left, 0], [T.right, 3], [T.us, 2], [T.home, 2]], [2.05, T.look + 0.5, T.peek + 0.25, T.us + 0.2, T.home + 0.6]);
     },
   },
