@@ -134,6 +134,23 @@ public class ExitsPlugin extends Plugin {
         call.resolve(res);
     }
 
+    /** The phone itself, for crash reports (owner 2026-12-24: "can't we know the phone"): no ids, only the model. */
+    @PluginMethod
+    public void device(PluginCall call) {
+        Context c = getContext();
+        JSObject res = new JSObject();
+        res.put("sdk", Build.VERSION.SDK_INT);
+        res.put("release", Build.VERSION.RELEASE);
+        res.put("maker", Build.MANUFACTURER);
+        res.put("model", Build.MODEL);
+        ActivityManager am = (ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE);
+        ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
+        am.getMemoryInfo(mi);
+        res.put("ramMb", mi.totalMem / (1024 * 1024));
+        res.put("lowRamDevice", am.isLowRamDevice());
+        call.resolve(res);
+    }
+
     /** Not the user leaving: crashes, hangs and kills while the app was on screen or playing. */
     private static boolean worthTelling(ApplicationExitInfo e) {
         switch (e.getReason()) {
