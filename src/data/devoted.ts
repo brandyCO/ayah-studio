@@ -71,9 +71,10 @@ export function useVoiceCheck(): boolean {
 }
 
 /** The tasbih growing picture: whole with Devoted; otherwise its first strokes only, as a taste (owner 10 Dec 2026). */
-export const tasbihShown = (count: number, goal: number) => (isDevoted() ? count : Math.min(count, Math.max(1, Math.ceil(goal * 0.15))));
+// The tasbih picture paints in fully for everyone (owner 24 Dec 2026: nothing tied to worship is sold).
+export const tasbihShown = (count: number, _goal: number) => count;
 /** The growing picture appears at all: a member's, or the free taste while Devoted is on sale. */
-export const tasbihPictureShown = () => devotedShown();
+export const tasbihPictureShown = () => true;
 
 // --- streak care: two free freezes (granted as kept freezes, data/shop.ts) and one repair every calendar month ----------
 export const MONTH_FREEZES = 2;

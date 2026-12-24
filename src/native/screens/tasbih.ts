@@ -6,8 +6,7 @@ import { alpha, coverKit, drawn, drawnLater, iconArt, mix, img, surface, svgArt,
 import { cssBox, cssSize, cssText } from '../tokens';
 import { addDhikr, todayRec } from '../../data/journey';
 import { DHIKR, goals, type DhikrId } from '../../data/goals';
-import { isDevoted, tasbihPictureShown } from '../../data/devoted';
-import { dvt } from '../../i18n/devoted';
+import { tasbihPictureShown } from '../../data/devoted';
 import { t, type Key } from '../../i18n';
 import '../../i18n/late'; // the English strings outside the first page
 import { haptic } from '../../ui/dom';
@@ -138,8 +137,6 @@ export function openTasbihNative(start: DhikrId = 'subhan') {
     size, size, L.accent, '0 0 240 240');
     // The growing picture is Devoted's (owner 10 Dec): free users see its first strokes, and the tag beside its button
     // (owner 13 Dec: every Devoted perk locked and tagged); a tap asks for Devoted.
-    const dvM = isDevoted() ? null : await import('./devotedTag');
-    const dvA = dvM ? await dvM.devotedArt() : null;
     const [picK, closeK] = await Promise.all([iconArt('scenes', 20, cssText('button:icon-btn', [...TB, 'tb-top', 'tb-acts']).c ?? L.text), iconArt('close', 22, L.text)]);
     const [skyK, faceK] = await Promise.all([
       face(`tb-sky:${L.accent}:${L.bg}:${W}x${H}`, 'tasbih', W, H),
@@ -178,7 +175,6 @@ export function openTasbihNative(start: DhikrId = 'subhan') {
       colN({ ...ibB, p: undefined, w: ib.w || 44, h: ib.h || 44, jc: 'c', al: 'c', tap: tp.on(close), label: t('common.close') }, img(closeK, 22)),
       tx(t('tb.title'), h2.z!, h2.c ?? L.text, { wt: h2.wt, grow: 1, ta: 'c', ...halo }),
       tasbihPictureShown() ? colN({ ...ibB, p: undefined, w: ib.w || 44, h: ib.h || 44, jc: 'c', al: 'c', op: pic ? 1 : 0.55, tap: tp.on(() => togglePic(!pic)), label: t('tb.pic') }, img(picK, 20)) : colN({ w: ib.w || 44, h: 44 }),
-      dvM && dvA && pic ? row({ h: 44, al: 'c', fit: true, tap: tp.on(() => dvM.askDevoted(dvt('dv.pPicture'))), label: dvt('dv.pPicture') }, dvM.devotedTag(dvA, true)) : null,
       row({ ...und, bg: pic ? alpha(L.card, 0.72) : und.bg, fit: true, al: 'c', tap: tp.on(() => { if (count() > 0) { addDhikr(id, -1); setPic(false); scr.paint(); } }), label: t('tb.undo') },
         tx(t('tb.undo'), undT.z!, undT.c ?? L.text, { wt: undT.wt })));
     const arT = cssText('p:tb-ar', TB), enT = cssText('p:tb-en muted', TB), hiT = cssText('p:muted small tb-hint', TB);
