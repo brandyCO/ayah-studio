@@ -145,7 +145,6 @@ export async function camelSuitDrawing(f: Fig, faces: Face[]): Promise<Drawing> 
   // ---- the body, in the picture's own space
   const trunkDeep = deepLathe(TORSO, VIEW), nearLeg = deepEgg([24, 160, 4], [34, 60, 30], VIEW), fill = { by: 'breath', d: (p: V3): V3 => { const k = 0.03 * soft((p[1] - 50) / 34) * soft((158 - p[1]) / 34); return [(p[0] - REST.waist[0]) * k, -1.4 * soft((140 - p[1]) / 80), p[2] * k]; } };
   const [far, near] = [0, 1].map((i) => strip(`arm${i}`, sleevePic(1), `arm${i}`, [0, U, U + V], 0.42, 56, { other: sleevePic(-1) }));
-  const shade: Strip = { ...near, name: 'arm1-shade', other: undefined, shade: { on: 'pin', by: [-4, 8], op: 0.38, tint: [0.7, 0.29, 0.12], x: [-60, 32, 12], y: [172, 14], u: [U + V, 26] } };
   const floor = (name: string, bone: string, [cx, cy]: V3, rx: number, ry: number, op: number): Skin => skin(name, { svg: `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="#16243F" fill-opacity="${op}"/>`, box: [cx - rx - 1, cy - ry - 1, rx * 2 + 2, ry * 2 + 2] }, BONES, G, { cols: 1, rows: 1, deep: none, hold: rigid(bone) });
   const foot = (key: string, i: number) => make(key, G, { deep: deepEgg([H.legs[i][2][0], 200, H.legs[i][2][2] + 10], [30, 30, 34], VIEW), hold: rigid(`foot${i}`), cell: 20 });
   const hand = (key: string, bone: string, is?: number) => make(key, G, { deep: none, hold: rigid(bone), cell: 40, when: is === undefined ? undefined : { by: 'hand', is } });
@@ -156,7 +155,7 @@ export async function camelSuitDrawing(f: Fig, faces: Face[]): Promise<Drawing> 
     ...hand('palm', 'hand0'), ...chain('branch', 'branch', 12), ...hand('grip', 'hand0'), far, ...hand('wool0', 'fore0'),
     ...make('legFar', G, { deep: none, hold: (p) => legHold(0, p[0], p[1]), cell: 7 }), ...foot('footFar', 0),
     ...make('body', G, { deep: (x, y) => mix(trunkDeep(x, y), nearLeg(x, y), soft((y - 134) / 26)), hold: (p) => (p[1] < 134 ? trunk(p[1]) : legHold(1, p[0], p[1])), morph: [fill], cell: 6.5 }), ...foot('footNear', 1),
-    ...['rest', 'ease', 'loose', 'half', 'open'].flatMap((k, i) => hand(k, 'hand1', i)), shade, near, ...hand('wool1', 'fore1'),
+    ...['rest', 'ease', 'loose', 'half', 'open'].flatMap((k, i) => hand(k, 'hand1', i)), near, ...hand('wool1', 'fore1'),
     ...make('collar', G, { deep: deepLathe(TORSO, VIEW), hold: (p) => { const up = 1 - soft((p[1] - 52) / 34); return [['neck', up], ...onChain('wool', p).map(([b, w]): [string, number] => [b, w * (1 - up)])]; }, cell: 10 }),
   ];
 

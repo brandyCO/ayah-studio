@@ -140,7 +140,7 @@ export class CamelSuitMover {
     // ---- the faces
     const head = hy > SWAP ? 1 : 0, look = since(LOOK, t), shut = Math.max(...BLINK.map((b) => 1 - Math.min(1, Math.abs(t - b) / 0.07))), lid = Math.min(1, Math.max(0, mix(C.lid, 1, Math.max(0, shut) ** 0.6)));
     let mood = since(MOOD, t); if (FACES[mood].head !== head) mood = t < T.sink ? (head ? 5 : 11) : head ? 9 : 3; // (the same feeling in the other drawing of his head)
-    const p: Params = { pin: Math.max(0, Math.min(1, C.pin)), head, look0: head ? -1 : look, look1: head ? look : -1, hand: since(HAND, t), mood, breath: br, lid, rim: lid - 0.5, faceX: C.faceX, faceY: C.faceY + sniff * 0.6, wide: C.wide, chin: C.chin + Math.abs(shake) * 0.05, cheek: C.cheek, brow: C.brow };
+    const p: Params = { head, look0: head ? -1 : look, look1: head ? look : -1, hand: since(HAND, t), mood, breath: br, lid, rim: lid - 0.5, faceX: C.faceX, faceY: C.faceY + sniff * 0.6, wide: C.wide, chin: C.chin + Math.abs(shake) * 0.05, cheek: C.cheek, brow: C.brow };
     for (const k of ['arm0', 'arm1']) this.joints[k] = lines[k][2];
     // (pressed down over his feet he widens, stretched he narrows)
     const tall = 1 - C.press, w1 = 1 + C.press * 0.7, ox = P.pelvis[9], put = (q: ArrayLike<number>): V3 => [ox + (q[0] - ox) * w1, 216 + (q[1] - 216) * tall, q[2]];
