@@ -8,7 +8,7 @@
 import { account, onAccount } from '../cloud/auth';
 import { supabase } from '../cloud/supabase';
 import { Offline, isOffline } from './outbox';
-import { applyOp, thisWeek, type AppNote, type ClassInfo, type ClassKind, type ClassPlanState, type Hearing, type Op, type Person, type Portion, type Roster } from '../data/classPlan';
+import { applyOp, localKey, thisWeek, type AppNote, type ClassInfo, type ClassKind, type ClassPlanState, type Hearing, type Op, type Person, type Portion, type Roster } from '../data/classPlan';
 import { shareableLink } from '../native';
 import { surahText } from '../data/quran';
 
@@ -69,12 +69,18 @@ function store() {
   }
   return mem;
 }
-function changed(what: { kept?: boolean; queue?: boolean }) {
+let toldDay = '';
+/** Kept, and the screens told; `same`: the server said what this phone already had, so nothing is drawn again (unless the
+ *  day turned since: "today" is another one). */
+function changed(what: { kept?: boolean; queue?: boolean; same?: boolean }) {
   const m = store();
   if (!m.who) return;
   if (what.queue && !write(`clsQ:${m.who}`, m.q)) dispatchEvent(new Event('class-full'));
   if (what.kept) write(`clsKept:${m.who}`, m.k);
   shown.clear();
+  const day = localKey(Date.now());
+  if (what.same && day === toldDay) return;
+  toldDay = day;
   dispatchEvent(new Event('class-changed'));
 }
 
@@ -98,18 +104,18 @@ export const person = (cid: string, who: string): Person | null => roster(cid)?.
 export const waiting = (cid?: string) => { const q = store().q; return cid ? (q[cid]?.length ?? 0) : Object.values(q).reduce((n, l) => n + l.length, 0); };
 
 function take(st: ClassState | null) {
-  const m = store();
+  const m = store(), sig = () => JSON.stringify([m.k.st, Object.keys(m.k.rosters)]), was = m.k.at ? sig() : '';
   m.k.st = st?.study ? { ...st, study: withOut(st.study) } : st; m.k.at = Date.now();
   // A class closed for good takes its roster along; one still in the list keeps it.
   for (const c of Object.keys(m.k.rosters)) if (!st?.teach.some((x) => x.id === c)) { delete m.k.rosters[c]; }
-  changed({ kept: true });
+  changed({ kept: true, same: sig() === was });
   return st;
 }
 function takeRoster(r: Roster) {
-  const m = store();
+  const m = store(), sig = () => JSON.stringify([m.k.st, { ...m.k.rosters[r.class.id], at: '' }]), was = m.k.rosters[r.class.id] ? sig() : '';
   m.k.rosters[r.class.id] = r;
   if (m.k.st) m.k.st = { ...m.k.st, plan: r.plan, teach: m.k.st.teach.map((c) => (c.id === r.class.id ? r.class : c)) };
-  changed({ kept: true });
+  changed({ kept: true, same: sig() === was });
   return r;
 }
 
@@ -318,7 +324,8 @@ async function sendStudy() {
 // ---------------------------------------------------------------- how long an ayah is (words), for amounts
 
 let text: string[][] | null = null;
-export async function loadLens() { text ??= await Promise.all(Array.from({ length: 114 }, (_, i) => surahText(i + 1))); }
+/** True when they came with this call: what was drawn without them is drawn again. */
+export async function loadLens(): Promise<boolean> { if (text) return false; text = await Promise.all(Array.from({ length: 114 }, (_, i) => surahText(i + 1))); return true; }
 const lens = new Map<number, number>();
 export function wordsOf(s: number, a: number): number {
   const k = s * 1000 + a;

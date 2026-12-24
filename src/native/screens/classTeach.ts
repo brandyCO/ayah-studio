@@ -468,15 +468,16 @@ export function mount(root: HTMLElement, at = ''): () => void {
 
   const scr = surface(who ? `class-${who}` : 'class', root, build, ['theme-changed', 'class-changed', 'class-play'], (f, v) => { if (f === 'f:name') name = v.slice(0, 40); else if (f === 'f:by') teacher = v.slice(0, 40); });
   function load() {
+    const had = err;
     err = '';
     if (!account()) return;
     void (async () => {
       try { await refreshClass(); const c = curClass(); if (c) await refreshRoster(c.id); } catch (e) { if (classKept() === undefined || (curClass() && !roster(curClass()!.id))) err = cl(classErrorKey(e) as ClassKey); }
-      scr.paint();
+      if (err !== had) scr.paint(); // what is new came with 'class-changed'
     })();
   }
-  void loadSurahs().then(() => scr.paint());
-  void loadLens().then(() => scr.paint()).catch(() => {});
+  void loadSurahs().then((y) => { if (y) scr.paint(); });
+  void loadLens().then((y) => { if (y) scr.paint(); }).catch(() => {});
   let was = account()?.id ?? null;
   stop = onAccount((a) => { if ((a?.id ?? null) === was) return; was = a?.id ?? null; scr.paint(); load(); });
   load();

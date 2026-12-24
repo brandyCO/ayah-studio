@@ -20,7 +20,8 @@ export const orange = (L: Look) => (L.dark ? '#ffff9b5e' : '#ffb8480a');
 export const red = (L: Look) => (L.dark ? '#ffff6b6b' : '#ffc8322f');
 
 let meta: SurahMeta[] = [];
-export const loadSurahs = async () => { meta = await loadMeta(); return meta; };
+/** The surahs' names and lengths; true when they came with this call: what was drawn without them is drawn again. */
+export const loadSurahs = async () => { const none = !meta.length; meta = await loadMeta(); return none; };
 export const ayahsOf = (s: number) => meta[s - 1]?.ayahs ?? 0;
 /** The surah's name in a list: in Arabic without the word سورة and the harakat its full form carries. */
 export const nameOf = (s: number) => (meta[s - 1] ? surahName(meta[s - 1]).replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '').replace(/ٱ/g, 'ا').replace(/^سور[ةه]\s+/, '') : String(s));

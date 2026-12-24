@@ -157,8 +157,9 @@ function study(root: HTMLElement): () => void {
 
   const scr = surface('class-study', root, build, ['theme-changed', 'class-changed', 'class-play']);
   function load() {
+    const had = err;
     err = '';
-    if (account()) void refreshClass().catch((e) => { if (classKept() === undefined) err = cl(classErrorKey(e) as ClassKey); }).then(() => { scr.paint(); setTimeout(seen, 1800); });
+    if (account()) void refreshClass().catch((e) => { if (classKept() === undefined) err = cl(classErrorKey(e) as ClassKey); }).then(() => { if (err !== had) scr.paint(); setTimeout(seen, 1800); });
   }
   let cheered = false;
   function seen() {
@@ -168,7 +169,7 @@ function study(root: HTMLElement): () => void {
     if (ids.length && !cheered) { cheered = true; const a = scr.actor('cs-me'); if (good) a?.happy(); else a?.encourage(); }
     if (ids.length) { ids.forEach((i) => fresh.add(i)); studySeen(ids); }
   }
-  void loadSurahs().then(() => scr.paint());
+  void loadSurahs().then((y) => { if (y) scr.paint(); });
   void loadWaiting();
   let was = account()?.id ?? null;
   const stop = onAccount((a) => { if ((a?.id ?? null) === was) return; was = a?.id ?? null; scr.paint(); load(); });
