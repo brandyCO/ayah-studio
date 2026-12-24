@@ -25,7 +25,9 @@ export interface RankWeekData extends Common {
   tier: number; tierNow: number;
   place: number; size: number; score: number;
   me: { avatar: number | null; figure: string | null; name: string };
-  words: { kick: string; of: string; pts: string; title: string; sub: string };
+  words: { kick: string; of: string; pts: string; title: string; sub: string; share?: string };
+  /** Shares the week's card (moving up, or a top 3 place): a Share button above Continue. */
+  share?: () => void;
 }
 export interface RankPassedRow { name: string; avatar: number | null; figure: string | null; tier: number; me: boolean }
 export interface RankPassedData extends Common {
@@ -105,14 +107,18 @@ async function run(d: RankData): Promise<boolean> {
     const statsW = colW[0] + 22 + colW[1], statsH = numH + placeLab.h;
     const nameT = cText(d.me.name, tMe, '#ffffff', Math.min(240, W - 80), rtl);
     const mP = bMe.p ?? [4, 12, 4, 4], pillW = mP[3] + 30 + 8 + nameT.w + mP[1], pillH = 30 + mP[0] + mP[2];
-    const total = S + 8 + 10 + kickT.h + 8 + statsH + 2 + 6 + titleT.h + 2 + subT.h + 10 + pillH + 10 + 14 + okH;
+    // Share (Ranks selling design): an outlined button of Continue's size just above it.
+    const tOk = cssText('cel-ok', IN);
+    const shareT = d.share && d.words.share ? text(d.words.share, tFont(tOk), '#ffffff', okW - 24, 0, rtl) : null;
+    const shareH = shareT ? okH + 12 : 0;
+    const total = S + 8 + 10 + kickT.h + 8 + statsH + 2 + 6 + titleT.h + 2 + subT.h + 10 + pillH + 10 + 14 + shareH + okH;
     let y = Math.max(24, (H - total) / 2);
     const stX = (W - S) / 2, stY = y; y += S + 8 + 10;
     const kickY = y; y += kickT.h + 8;
     const statsY = y; y += statsH + 2 + 6;
     const titleY = y; y += titleT.h + 2;
     const subY = y; y += subT.h + 10;
-    const pillY = y; y += pillH + 10 + 14;
+    const pillY = y; y += pillH + 10 + 14 + shareH;
     okR = { x: (W - okW) / 2, y: Math.min(y, H - 24 - okH) };
 
     // ---- the stage
@@ -167,6 +173,17 @@ async function run(d: RankData): Promise<boolean> {
     at(nameT, rtl ? mP[1] : mP[3] + 38, (pillH - nameT.h) / 2, pill, 1);
     const okL = okLayer(okR.x, okR.y);
     const okBtn = s.region([okR.x - 4, okR.y - 4, okW + 8, okH + 8], [], 'ok', false, true);
+    let shareL = -1, shareBtn = -1;
+    if (shareT) {
+      const sy = okR.y - shareH;
+      shareL = s.layer({ i: pic(`rk-share|${Math.round(okW)}|${okH}|${SC}`, () => drawCanvas(okW, okH, SC, (g) => {
+        g.fillStyle = 'rgba(255,255,255,.1)'; g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 2;
+        g.beginPath(); g.roundRect(1, 1, okW - 2, okH - 2, Math.min(16, okH / 2)); g.fill(); g.stroke();
+      })), x: okR.x, y: sy, w: okW, h: okH, op: 0 });
+      s.layer({ i: tpic(shareT), x: (okW - shareT.w) / 2, y: (okH - shareT.h) / 2, w: shareT.w, h: shareT.h, p: shareL });
+      shareBtn = s.region([okR.x - 4, sy - 4, okW + 8, okH + 8], [], 'share', false, true);
+      evs.share = () => { sfx.pop(1); d.share?.(); };
+    }
     const anywhere = s.region(null, [], 'ok', false, true);
     const lift = E;
     closeAt = 2400;
@@ -176,13 +193,14 @@ async function run(d: RankData): Promise<boolean> {
       const wait = (l: number) => s.anim(l, [{ opacity: 0, transform: 'scale(.7)' }, { opacity: 1, transform: 'scale(1.04)', offset: 0.6 }, { opacity: 1, transform: 'scale(1)' }], { d: 1300, easing: 'ease-out' });
       if (stay) { wait(to); wait(gTo); } else { wait(from); wait(gFrom); }
       rise(kick, 500); rise(stats, 200); rise(title, 1550, 700, true); rise(sub, 1750); rise(pill, 1950); rise(okL, 2200);
+      if (shareL >= 0) { rise(shareL, 2100); s.tap(2100, shareBtn, true); }
       s.count(placeN, d.size, d.place, 900, 250);
       if (countPts) s.count(ptsN, 0, d.score, 900, 250);
       s.ev(1150, 'counted');
       s.at(1150, () => s.anim(stats, [{ scale: '1' }, { scale: '1.08', offset: 0.4 }, { scale: '1' }], { d: 320, easing: 'ease-out' }));
       s.hap(0, [8]);
       s.tap(2200, okBtn, true);
-      s.tap(closeAt, anywhere, true);
+      if (shareL < 0) s.tap(closeAt, anywhere, true); // with Share, only Continue closes it
       s.at(1300, () => {
         s.ev(0, 'go');
         if (d.dir === 'up') {
