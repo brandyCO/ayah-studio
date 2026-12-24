@@ -4,10 +4,24 @@
 // "A moment" and the reflection come by their own turns. Kept in localStorage (synced with the rest).
 import type { Card } from '../ui/courseCards';
 
-const KEY = 'courseSeen';
+// Its own key: 'courseSeen' belongs to courseSpaced.ts ("c|u|i" → [day met, comebacks]); sharing it broke the course path
+// (AYAH-STUDIO-20). Logs written there before are moved over once.
+const KEY = 'courseLessonLog', OLD = 'courseSeen';
 export const WINDOW = 5;
 interface Log { /** lessons finished in this course */ n: number; /** question → the lesson it was last met in */ s: Record<string, number>; /** the format that opened the last lesson */ f?: string; /** the lesson the speaking card last came in, and what it asked to say */ sp?: number; st?: string }
-const load = (): Record<string, Log> => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } };
+const isLog = (v: unknown): v is Log => !!v && typeof v === 'object' && !Array.isArray(v) && typeof (v as Log).n === 'number';
+function load(): Record<string, Log> {
+  try {
+    const all = JSON.parse(localStorage.getItem(KEY) || '{}') as Record<string, Log>;
+    const old = JSON.parse(localStorage.getItem(OLD) || 'null') as Record<string, unknown> | null;
+    if (old && typeof old === 'object') {
+      let moved = false;
+      for (const [k, v] of Object.entries(old)) if (isLog(v)) { if (!isLog(all[k]) || all[k].n < v.n) all[k] = v; delete old[k]; moved = true; }
+      if (moved) { localStorage.setItem(KEY, JSON.stringify(all)); localStorage.setItem(OLD, JSON.stringify(old)); }
+    }
+    return all;
+  } catch { return {}; }
+}
 const of = (c: string): Log => load()[c] ?? { n: 0, s: {} };
 
 /** A question's identity across lessons: what it asks about (unit, item, line), how (its format and prompt) and, for a

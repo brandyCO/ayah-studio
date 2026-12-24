@@ -13,6 +13,9 @@ const fading = (c: string, u: string, i: number) => { const r = itemRecall(c, u,
 export const dayNo = (t = Date.now()) => Math.floor((t - new Date(t).getTimezoneOffset() * 60000) / 864e5);
 type Seen = Record<string, [number, number]>; // "c|u|i" → [day met, comebacks done]
 const read = <T,>(k: string, d: T): T => { try { return (JSON.parse(localStorage.getItem(k) || 'null') as T) ?? d; } catch { return d; } };
+/** Only well-formed "c|u|i" → [day, n] entries (anything else under the key is skipped, never iterated). */
+const entries = (s: Seen): [string, [number, number]][] =>
+  Object.entries(s).filter((e): e is [string, [number, number]] => Array.isArray(e[1]) && e[1].length >= 2 && e[0].split('|').length === 3);
 const write = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } };
 
 /** An item met for the first time (kept once). */
@@ -27,7 +30,7 @@ export function noteMet(c: string, u: string, i: number) {
 /** The items of a unit due back today. */
 export function dueOf(c: string, u: string): number[] {
   const s = read<Seen>(SEEN, {}), now = dayNo(), out: number[] = [];
-  for (const [k, [d, n]] of Object.entries(s)) {
+  for (const [k, [d, n]] of entries(s)) {
     const [cc, uu, i] = k.split('|');
     if (cc === c && uu === u && ((n < GAPS.length && now - d >= GAPS[n]) || fading(c, u, Number(i)))) out.push(Number(i));
   }
@@ -36,7 +39,7 @@ export function dueOf(c: string, u: string): number[] {
 /** Units with items due today, most first. */
 export function dueUnits(c: string): { u: string; n: number }[] {
   const s = read<Seen>(SEEN, {}), now = dayNo(), by = new Map<string, number>();
-  for (const [k, [d, n]] of Object.entries(s)) {
+  for (const [k, [d, n]] of entries(s)) {
     const [cc, uu, i] = k.split('|');
     if (cc === c && ((n < GAPS.length && now - d >= GAPS[n]) || fading(c, uu, Number(i)))) by.set(uu, (by.get(uu) ?? 0) + 1);
   }
@@ -45,7 +48,7 @@ export function dueUnits(c: string): { u: string; n: number }[] {
 /** Answered right when due: on to the next comeback. */
 export function cameBack(c: string, u: string, i: number) {
   const s = read<Seen>(SEEN, {}), k = `${c}|${u}|${i}`, e = s[k];
-  if (!e || e[1] >= GAPS.length || dayNo() - e[0] < GAPS[e[1]]) return; // (a fading item is renewed by the model's half-life)
+  if (!Array.isArray(e) || e[1] >= GAPS.length || dayNo() - e[0] < GAPS[e[1]]) return; // (a fading item is renewed by the model's half-life)
   e[1]++; write(SEEN, s);
 }
 
