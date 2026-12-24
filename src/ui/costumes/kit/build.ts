@@ -19,12 +19,13 @@ export type Track<T> = [number, T][];
 /** A pose arrived at: from when, in how long, how (../../rig/act.ts). `rest`: back to where the scene began. */
 export interface Move extends Omit<Beat<string>, 'to' | 'lag'> { to: Pose | 'rest'; lag?: Pose }
 /** All that changes while a costume's hooks run: the scene's channels, the bones so far, the params the drawing reads. */
+export interface Pin { on: string; at?: V3; grip?: number }
 export interface Now { t: number; C: Record<string, number>; P: Record<string, Mat>; p: Params; K: Record<string, Chain>; F: Frame; /** The lines its own strips lie on (a ribbon, a rope): `L.sash = [...]`, as many places as `lines` said. */ L: Record<string, V3[]>; /** Up and down like a wave that begins and ends at nothing: `n` times from `at`, each `each` seconds. */ beats: (at: number, n: number, each: number) => number; /** The moment since it all began, never going back. */ now: number; breath: number }
 export interface Play {
   /** Its opening, played once (seconds), then the part that goes round. */ open?: number; loop: number;
   /** Its poses: `base` on top of the stance itself; `beats` in their order; `lag`: who comes late (added to the usual). */ base?: Pose; beats: Move[]; lag?: Pose;
   faces: Record<string, Face>; /** Which face from when. */ mood: Track<string>; /** The shape of each hand from when (his right, his left); it goes there through in-betweens (`ease` seconds). */ hands?: [Track<HandName>?, Track<HandName>?]; ease?: number;
-  /** Hands that keep to a place: which bone it is on (as drawn, or `at` a place of the picture). Channels `pin0`, `pin1` say how much. */ pins?: [{ on: string; at?: V3 }?, { on: string; at?: V3 }?];
+  /** Hands that keep to a place: which bone it is on (as drawn, or `at` a place of the picture; `grip`: that place is held by his fingers, so far past his wrist). Channels `pin0`, `pin1` say how much. */ pins?: [Pin?, Pin?];
   /** The head drawn out along its way for a moment while it is thrown round. */ smear?: { at: number; k?: number; dx: number }[];
   /** A person who only stands there, recorded: from which second, how fast. */ unrest?: { from?: number; speed?: number }; /** Breaths a round. */ breaths?: number;
   /** Changes channels before anything moves: a shake, a wave, a shiver. */ play?(n: Pick<Now, 't' | 'C' | 'beats' | 'now'>): void;

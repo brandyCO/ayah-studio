@@ -77,10 +77,15 @@ export class Frame {
   // ---------- what a place of a picture holds to
   /** The trunk: the hips into the waist into the chest. */
   trunk = (y0: number): Weights => { const y = this.k === 1 ? y0 : 52 + (y0 - 52) / this.k, dy = this.stance.spine ? (this.pelvis[1] - 146) : 0, c = 1 - soft((y - dy - 78) / 46), h = soft((y - dy - 112) / 38); return [['chest', c * (1 - h)], ['waist', (1 - c) * (1 - h)], ['pelvis', h]]; };
-  /** A leg: out of the hips into the thigh, the shin. The near one shares the body's picture, so it is parted from it on its inner side (`own`: it is a picture of its own, like a trouser leg). */
-  leg = (i: number, x: number, y: number, own = false): Weights => {
-    const h = this.hip[i], k = this.knee[i], u = this.k, top = h[1] - 6 * u, side = i ? 1 : -1, edge = i === this.near && !own ? soft(((x - h[0]) * side + 34 * u - Math.max(0, top + 18 * u - y) * 1.6) / (22 * u)) : 1, into = soft((y - top) / (26 * u)) * edge, shin = soft((y - k[1] + 11 * u) / (22 * u));
+  /** A leg: out of the hips into the thigh, the shin. The near one shares the body's picture, so it is parted from it on its inner side. */
+  leg = (i: number, x: number, y: number): Weights => {
+    const h = this.hip[i], k = this.knee[i], u = this.k, top = h[1] - 6 * u, side = i ? 1 : -1, edge = i === this.near ? soft(((x - h[0]) * side + 34 * u - Math.max(0, top + 18 * u - y) * 1.6) / (22 * u)) : 1, into = soft((y - top) / (26 * u)) * edge, shin = soft((y - k[1] + 11 * u) / (22 * u));
     return [...this.trunk(y).map(([b, w]): [string, number] => [b, w * (1 - into)]), [`hip${i}`, into * (1 - shin)], [`knee${i}`, into * shin]];
+  };
+  /** A wide trouser leg, a picture of its own: hung from the hips, gathered at the ankle, only its middle pushed out by the knee, so its cloth stays round however he bends. */
+  bag = (i: number) => (p: V3): Weights => {
+    const top = this.hip[i][1] - 12 * this.k, u = soft((p[1] - top) / (this.ankle[i][1] - top)), m = 0.62 * Math.sin(Math.PI * u);
+    return [...this.trunk(p[1]).map(([b, w]): [string, number] => [b, w * (1 - u) * (1 - m)]), [`cuff${i}`, u * (1 - m)], [`hip${i}`, m / 2], [`knee${i}`, m / 2]];
   };
   /** A foot: its heel and its toes, parted at the ball. */
   foot = (i: number) => (p: V3): Weights => { const w = this.way[i], b = this.toe[i], k = soft(((p[0] - b[0]) * w[0] + (p[2] - b[2]) * w[2] + 7) / 13); return [[`foot${i}`, 1 - k], [`ball${i}`, k]]; };

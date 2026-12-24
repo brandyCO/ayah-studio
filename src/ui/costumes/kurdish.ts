@@ -34,7 +34,7 @@ export const SASH = new Lathe([[106, 53, 44.5], [113, 56.5, 47.5], [124, 57.5, 4
 /** The jacket's edge a hair wider: what is cut from it leaves no thread. */
 const SLEEVE: [number, number, number] = [20, 17.5, 15];
 /** A trouser leg: gathered at the waist and the ankle, its bell filling with air (`puff`) and trailing (`sway`). */
-export const legOf = (d: number, [X, Y, Z]: P3, puff: number, sway: number) => new Lathe(([[122, 27, 38, d * 28, 0], [140, 36, 44, d * 30, 0], [158, 41, 47, d * 33, 0], [174, 40.5, 44, d * 34.5, 0], [186, 35, 37, d * 35, 1], [194, 26, 28, d * 35, 2], [199, 20, 22, d * 35, 2]] as [number, number, number, number, number][])
+export const legOf = (d: number, [X, Y, Z]: P3, puff: number, sway: number) => new Lathe(([[108, 8, 20, d * 24, 0], [122, 22, 36, d * 27, 0], [140, 36, 44, d * 30, 0], [158, 41, 47, d * 33, 0], [174, 40.5, 44, d * 34.5, 0], [186, 35, 37, d * 35, 1], [194, 26, 28, d * 35, 2], [199, 20, 22, d * 35, 2]] as [number, number, number, number, number][])
   .map(([y, a, b, x, z]) => { const k = Math.min(1, Math.max(0, (y - 126) / 70)), bell = Math.sin(Math.PI * Math.min(1, Math.max(0, (y - 122) / 78))) ** 0.8; return [y + Y * k - puff * 5 * bell * (y > 150 ? 1 : 0), a * (1 + puff * 0.24 * bell), b * (1 + puff * 0.2 * bell), x + X * k + d * puff * 5 * bell + sway * bell, z + Z * k]; }));
 
 export function kurdish(f: Fig, deg: number, o: KurdPose = {}): string {

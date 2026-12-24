@@ -32,7 +32,7 @@ function trousers(k: Kit) {
     for (const [t, y1, b] of [[-128, 166, 6], [-58, 160, -8], [22, 170, 9], [92, 160, 7], [160, 166, -7]]) folds.push(l.fold([[t * d, 134], [(t + b * 0.6) * d, (134 + y1) / 2], [(t + b * 2) * d, y1]], v, 6));
     for (const [t, y0, b] of [[-92, 172, -5], [-24, 175, -7], [52, 170, 6], [120, 175, 6]]) folds.push(l.fold([[t * d, 199], [(t + b * 0.4) * d, (199 + y0) / 2], [(t + b * 1.6) * d, y0]], v, 6.4));
     const side = d * 9;
-    return { name: `leg${i}`, svg: mass([out], L.suit, { dx: -13, dy: -7, cast: [...folds, shift(sash, -6, 8), shift(sash, 6, 8), ...(i === near ? [] : [shift(D[near].outline(v), 5, 4)])] }), on: (p) => k.F.leg(i, p[0], p[1], true), deep: deepLathe(l, v), cell: 7,
+    return { name: `leg${i}`, svg: mass([out], L.suit, { dx: -13, dy: -7, cast: [...folds, shift(sash, -6, 8), shift(sash, 6, 8), ...(i === near ? [] : [shift(D[near].outline(v), 5, 4)])] }), on: k.F.bag(i), deep: deepLathe(l, v), cell: 7,
       // (its bell: it swings after his hips, and fills with air)
       morph: [{ by: 'bags', d: (_, x, y) => { const q = Math.sin(Math.PI * soft((y - 132) / 66)); return [q * 30, 0, 0]; } }, { by: 'puff', d: (_, x, y) => { const q = Math.sin(Math.PI * soft((y - 136) / 58)); return [(x - v.x([side * 3.6, 0, 4])) * 0.26 * q, -9 * q, 0]; } }] };
   };
@@ -100,22 +100,25 @@ const RLONG = 660, RN = 23, RIBBON = ((): string => {
 /** Its moments; the opening's come before `O`. */
 const O = 2.95, LOOP = 7.9, SPIN = 8, T = { in: 0.32, stop: 1.4, hail: 1.78, bow: 2.5, gather: O + 0.95, wide: O + 1.2, slap: O + 1.98, odd: O + 2.72, in1: O + 3.16, blow1: O + 3.42, in2: O + 3.98, blow2: O + 4.34, reach: O + 4.98, peek: O + 5.28, fling: O + 6.16, home: O + 6.62 };
 /** Everyone is welcome: all of him thrown open, up on his toes. */
-const WIDE: Pose = { px: 2, py: -9, roll: 3, bend: -4, bend2: -4, tall: 1.06, press: -0.02, hr: 4, hy: 0, hp: 6, hh: -4, s0: -8, s1: -8, a0: 203, u0: 56, b0: 238, f0: 60, w0: 14, a1: -21, u1: 56, b1: 304, f1: 60, w1: -14, heel0: 22, heel1: 22, puff: 0.8, life: 0.15, cheek: 0.5, wide: 0.25 };
-const GATHER: Pose = { px: -2, py: 15, roll: -2, bend: 5, bend2: 5, tall: 0.94, press: 0.04, hr: -4, hp: -8, hh: 5, s0: 4, s1: 4, a0: 138, u0: 50, b0: 330, f0: 44, w0: 0, a1: 44, u1: 50, b1: 232, f1: 44, w1: 0, puff: 0.2, life: 0.1, cheek: 0.2 };
+const WIDE: Pose = { px: 2, py: -9, roll: 3, bend: -4, bend2: -4, tall: 1.06, press: -0.02, hr: 4, hy: 0, hp: 6, hh: -4, s0: -8, s1: -8, a0: 203, u0: 56, b0: 238, f0: 60, w0: 14, a1: -21, u1: 56, b1: -56, f1: 60, w1: -14, heel0: 22, heel1: 22, puff: 0.8, life: 0.15, cheek: 0.5, wide: 0.25 };
+const GATHER: Pose = { px: -2, py: 15, roll: -2, bend: 5, bend2: 5, tall: 0.94, press: 0.04, hr: -4, hp: -8, hh: 5, s0: 4, s1: 4, a0: 140, u0: 50, b0: 356, f0: 40, w0: -30, a1: 40, u1: 50, b1: -160, f1: 38, w1: 20, puff: 0.2, life: 0.1, cheek: 0.2 };
 /** Who put out the light? */
-const ODD: Pose = { px: -5, py: 3, roll: -3, bend: -4, bend2: 2, tall: 1, press: 0, hr: -12, hy: 6, hp: 2, hh: 0, hx: -3, s0: -1, s1: -3, a0: 170, u0: 52, b0: 214, f0: 56, w0: 8, a1: 12, u1: 52, b1: 322, f1: 56, w1: -8, heel0: 0, heel1: 0, puff: 0.1, wide: 0, cheek: 0 };
-const INHALE: Pose = { py: 6, tall: 1.05, bend: -5, bend2: -4, hp: 8, hr: -4, hx: 0, hh: -2, s0: -7, s1: -7, a0: 160, b0: 222, a1: 20, b1: 314, wide: -0.35, cheek: 0.75, puff: 0.3 };
-const PUFF: Pose = { py: 9, tall: 0.96, bend: 5, bend2: 5, hp: -7, hr: 2, hx: 3, hh: 5, s0: 3, s1: 3, a0: 150, b0: 212, a1: 30, b1: 326, wide: -0.2, cheek: 0.1 };
+const ODD: Pose = { px: -5, py: 3, roll: -3, bend: -4, bend2: 2, tall: 1, press: 0, hr: -12, hy: 6, hp: 2, hh: 0, hx: -3, s0: -1, s1: -3, a0: 170, u0: 52, b0: 214, f0: 56, w0: 8, a1: 12, u1: 52, b1: -38, f1: 56, w1: -8, heel0: 0, heel1: 0, puff: 0.1, wide: 0, cheek: 0 };
+const INHALE: Pose = { py: 6, tall: 1.05, bend: -5, bend2: -4, hp: 8, hr: -4, hx: 0, hh: -2, s0: -7, s1: -7, a0: 160, b0: 222, a1: 20, b1: -46, wide: -0.35, cheek: 0.75, puff: 0.3 };
+const PUFF: Pose = { py: 9, tall: 0.96, bend: 5, bend2: 5, hp: -7, hr: 2, hx: 3, hh: 5, s0: 3, s1: 3, a0: 150, b0: 212, a1: 30, b1: -34, wide: -0.2, cheek: 0.1 };
 /** One corner lifted: a sheepish look from under it. */
-const PEEK: Pose = { px: 5, py: 5, roll: 4, bend: 4, bend2: 3, tall: 0.98, press: 0.01, hr: 9, hy: 3, hp: -2, hx: 2, hh: 3, s0: -5, s1: 2, pin0: 1, a0: 160, u0: 52, b0: 296, f0: 50, w0: 0, a1: 38, u1: 50, b1: 340, f1: 48, w1: 10, lift: 1, wide: 0.1, cheek: 0.3, puff: 0, life: 0.5 };
-const FLING: Pose = { px: 0, py: -5, roll: -3, bend: -6, bend2: -5, tall: 1.05, hr: -8, hy: 0, hp: 9, hh: -4, hx: 0, s0: -10, s1: -2, pin0: 0, a0: 216, u0: 54, b0: 262, f0: 52, w0: -14, a1: 30, b1: 330, lift: 0, tuck: 1, heel0: 12, heel1: 12, cheek: 0.6, wide: 0.2 };
+const PEEK: Pose = { px: 5, py: 5, roll: 4, bend: 4, bend2: 3, tall: 0.98, press: 0.01, hr: 9, hy: 3, hp: -2, hx: 2, hh: 3, s0: -5, s1: 2, pin0: 1, a0: 160, u0: 52, b0: 296, f0: 50, w0: 0, a1: 38, u1: 50, b1: -20, f1: 48, w1: 10, lift: 1, wide: 0.1, cheek: 0.3, puff: 0, life: 0.5 };
+const FLING: Pose = { px: 0, py: -5, roll: -3, bend: -6, bend2: -5, tall: 1.05, hr: -8, hy: 0, hp: 9, hh: -4, hx: 0, s0: -10, s1: -2, pin0: 0, a0: 216, u0: 54, b0: 262, f0: 52, w0: -14, a1: 30, b1: -30, lift: 0, tuck: 1, heel0: 12, heel1: 12, cheek: 0.6, wide: 0.2 };
+
+/** An arm on its way home to the heart: the elbow down first, the forearm short as it comes towards us, so the hand passes under the face. */
+const folds = (at: number): Move[] => [{ at: at + 0.001, in: 0.12, feel: 'soft', to: { a0: 108, f0: 30 } }, { at: at + 0.16, in: 0.2, feel: 'pop', to: { a0: 116.1, f0: 70.9 } }];
 
 const beats: Move[] = [
   // (the opening: he stops in a slide, and there he is)
-  { at: 1.3, in: 0.06, feel: 'soft', to: { px: -14, py: 13, roll: -13, bend: -7, bend2: -4, tall: 0.97, press: 0.03, hr: -7, hy: 4, hp: -4, hh: 4, s0: -6, s1: -6, a0: 212, u0: 54, b0: 256, f0: 52, w0: 10, a1: -36, u1: 54, b1: 282, f1: 52, w1: -12, x0: -8, x1: 15, heel1: 0, puff: 1, life: 0 } },
+  { at: 1.3, in: 0.06, feel: 'soft', to: { px: -14, py: 8, roll: -13, bend: -7, bend2: -4, tall: 0.97, press: 0.03, hr: -7, hy: 4, hp: -4, hh: 4, s0: -6, s1: -6, a0: 212, u0: 54, b0: 256, f0: 52, w0: 10, a1: -36, u1: 54, b1: -78, f1: 52, w1: -12, x0: -8, x1: 15, heel1: 0, puff: 0.5, life: 0 } },
   { at: T.hail - 0.2, in: 0.17, feel: 'soft', to: { ...GATHER, x0: 0, x1: 0 } },
   { at: T.hail, in: 0.24, feel: 'pop', to: WIDE },
-  { at: T.bow, in: 0.34, feel: 'pop', to: 'rest', lag: leads(0.02, 0, 0.05) },
+  { at: T.bow, in: 0.34, feel: 'pop', to: 'rest', lag: leads(0.02, 0, 0.05) }, ...folds(T.bow),
   { at: T.gather, in: 0.24, feel: 'soft', to: GATHER },
   { at: T.wide, in: 0.24, feel: 'pop', to: WIDE },
   // (its end slaps down over his eyes; he is still smiling at everyone)
@@ -125,7 +128,7 @@ const beats: Move[] = [
   { at: T.in2, in: 0.3, feel: 'soft', to: { ...INHALE, tall: 1.08, hp: 12, hh: -5, s0: -11, s1: -11, py: -2, heel0: 14, heel1: 14, cheek: 1, a0: 152, a1: 28 } }, { at: T.blow2, in: 0.13, feel: 'pop', to: { ...PUFF, tall: 0.93, bend: 8, bend2: 8, hp: -12, hh: 8, py: 13, heel0: 0, heel1: 0, press: 0.02 } }, { at: T.blow2 + 0.02, in: 0.12, feel: 'soft', to: { blow: 1.25 } }, { at: T.blow2 + 0.4, in: 0.2, feel: 'soft', to: { blow: 0 } },
   { at: T.reach, in: 0.3, feel: 'soft', to: PEEK, lag: { lift: 0.24, pin0: 0.02, hr: 0.22 } },
   { at: T.fling, in: 0.22, feel: 'pop', to: FLING },
-  { at: T.home, in: 0.36, feel: 'pop', to: 'rest', lag: { a0: 0.02, b0: 0.05, hy: 0.06, hr: 0.05 } },
+  { at: T.home, in: 0.36, feel: 'pop', to: 'rest', lag: { a0: 0.02, b0: 0.05, hy: 0.06, hr: 0.05 } }, ...folds(T.home),
 ];
 /** What the loose end does: folded up over the crown, blown up off his face, held up by a corner. */
 const BLOWN = [0, 0.75, 1.35, 1.9, 2.3, 2.6], HELD = [0, 0.32, 0.55, 0.75, 0.9, 0.9], ASIDE = [0, 0.3, 0.5, 0.7, 0.82, 0.85];
@@ -171,11 +174,11 @@ export const man: Costume = {
     return [
       { name: 'face', svg: (s) => bareFace(f, v, s, shade), deep: bareDeep(v), on: 'head', cell: 9 },
       { name: 'turban', svg: q.back, deep: deepEgg([0, -50, -2], [62, 46, 61], v), on: 'head', cell: 12 },
-      ...(k.still ? [] : [k.hang('end', looseEnd(P, [17, 33]), { deep, cell: 6 }), { name: 'tuck', svg: q.tuck, deep: () => z[0], on: 'head' as const, cell: 14 }]),
+      ...(k.still ? [] : [k.hang('end', looseEnd(P, [19, 41]), { deep, cell: 6 }), { name: 'tuck', svg: q.tuck, deep: () => z[0], on: 'head' as const, cell: 14 }]),
     ];
   },
   play: {
-    open: O, loop: LOOP, base: { tuck: 1, puff: 0, blow: 0, lift: 0 }, beats, lag: { tuck: 0, blow: 0, puff: 0.03 }, pins: [{ on: 'corner' }],
+    open: O, loop: LOOP, base: { tuck: 1, puff: 0, blow: 0, lift: 0 }, beats, lag: { tuck: 0, blow: 0, puff: 0.03 }, pins: [{ on: 'corner', at: [0, 0, 0], grip: 20 }],
     faces: {
       warm: { xp: 'happy', gaze: [0.1, 0] }, plan: { xp: 'happy', gaze: [0.1, 0.2], act: { mouth: 'part', lids: { l: [0.2, 0.2], r: [0.2, 0.2] } } }, joy: { xp: 'excited', gaze: [0.05, -0.2], act: { mouth: 'cheer' } }, laugh: { xp: 'excited', act: { mouth: 'cheer', lids: { l: [0.7, 0.7], r: [0.7, 0.7], arch: -0.35, shut: true } } },
       still: { xp: 'happy', act: { mouth: 'flat' } }, oh: { xp: 'wow', gaze: [0, -0.8], act: { mouth: 'oh' } }, draw: { xp: 'wow', gaze: [0, -0.9], act: { mouth: 'part' } }, blow: { xp: 'think', gaze: [0, -0.9], act: { mouth: 'blow', lids: { l: [0.1, 0.4], r: [0.1, 0.4] } } }, side: { xp: 'think', gaze: [0, -0.7], act: { mouth: 'side' } },
@@ -183,7 +186,7 @@ export const man: Costume = {
     },
     mood: [[0, 'joy'], [T.hail - 0.2, 'part'], [T.hail + 0.05, 'joy'], [T.bow + 0.06, 'laugh'], [T.bow + 0.4, 'warm/half'], [T.bow + 0.44, 'warm'], [O, 'warm'], [O + 0.42, 'warm/half'], [O + 0.45, 'warm/shut'], [O + 0.52, 'warm/half'], [O + 0.55, 'warm'], [T.gather, 'warm/half'], [T.gather + 0.04, 'plan'], [T.wide + 0.02, 'part'], [T.wide + 0.07, 'joy'], [T.wide + 0.42, 'laugh'],
       [T.slap + 0.2, 'part'], [T.slap + 0.26, 'still'], [T.odd + 0.08, 'oh'], [T.in1, 'draw'], [T.blow1, 'blow'], [T.blow1 + 0.34, 'side'], [T.in2 + 0.02, 'draw'], [T.blow2, 'blow'], [T.blow2 + 0.46, 'side'], [T.peek, 'sorry'], [T.peek + 0.46, 'sorry/shut'], [T.peek + 0.54, 'sorry'], [T.fling, 'part'], [T.fling + 0.06, 'joy'], [T.home + 0.08, 'laugh'], [T.home + 0.62, 'warm/half'], [T.home + 0.66, 'warm']],
-    hands: [[[0, 'heart'], [1.3, 'open'], [T.hail - 0.18, 'loose'], [T.hail, 'open'], [T.bow, 'half'], [T.bow + 0.16, 'heart'], [T.gather, 'loose'], [T.wide, 'open'], [T.odd, 'half'], [T.blow1, 'loose'], [T.in2, 'fist'], [T.blow2 + 0.2, 'loose'], [T.reach, 'half'], [T.reach + 0.16, 'pinch'], [T.fling + 0.04, 'open'], [T.home + 0.06, 'heart']], [[0, 'half'], [1.3, 'open'], [T.hail - 0.18, 'loose'], [T.hail, 'open'], [T.bow, 'half'], [T.gather, 'loose'], [T.wide, 'open'], [T.odd, 'half'], [T.in2, 'fist'], [T.blow2 + 0.2, 'loose'], [T.fling, 'half']]],
+    hands: [[[0, 'heart'], [1.3, 'open'], [T.hail - 0.18, 'fist'], [T.hail, 'open'], [T.bow, 'half'], [T.bow + 0.16, 'heart'], [T.gather, 'fist'], [T.wide, 'open'], [T.odd, 'half'], [T.blow1, 'loose'], [T.in2, 'fist'], [T.blow2 + 0.2, 'loose'], [T.reach, 'half'], [T.reach + 0.16, 'pinch'], [T.fling + 0.04, 'open'], [T.home + 0.06, 'heart']], [[0, 'half'], [1.3, 'open'], [T.hail - 0.18, 'fist'], [T.hail, 'open'], [T.bow, 'half'], [T.gather, 'fist'], [T.wide, 'open'], [T.odd, 'half'], [T.in2, 'fist'], [T.blow2 + 0.2, 'loose'], [T.fling, 'half']]],
     play({ t, C, beats }) {
       C.go = run(t); if (t < T.stop) { C.up += 5 + 4 * Math.sin(t * 24); }
       const shake = beats(T.wide + 0.36, 3, 0.17) + beats(T.home + 0.24, 2, 0.18) + beats(T.hail + 0.3, 2, 0.17); C.hh += shake * 2; C.py += shake * 1.2; C.s0 += shake * 2; C.s1 += shake * 2; C.b0 += shake * 3; C.b1 -= shake * 3;

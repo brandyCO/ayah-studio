@@ -101,7 +101,12 @@ export class SuitMover {
     const arm = (i: 0 | 1) => {
       const A = F.arms[i], S = add(place(P.chest, F.chest, A[0]), [0, C[`s${i}`] - br * 0.9, 0]), l1 = C[`u${i}`], l2 = C[`f${i}`], pin = Math.min(1, Math.max(0, C[`pin${i}`])); S[2] = 0;
       let e = at2(S, C[`a${i}`], l1), w = at2(e, C[`b${i}`], l2), hand = C[`b${i}`] + C[`w${i}`] - R[`b${i}`];
-      if (pin > 0.001) { const q = play.pins?.[i], b = q?.on ?? 'waist', M = P[b] ?? set[b] ?? this.was?.[b] ?? P.waist, on = flat(place(M, F.rests[b], q?.at ?? A[2])); w = [mix(w[0], on[0], pin), mix(w[1], on[1], pin), 0]; e = joint(S, w, l1, l2, bentTo(A[0], A[1], A[2])); hand = mix(hand, b === 'waist' ? C.roll + C.bend : Math.atan2(M[3], M[0]) / D, pin); }
+      if (pin > 0.001) {
+        const q = play.pins?.[i], b = q?.on ?? 'waist', M = P[b] ?? set[b] ?? this.was?.[b] ?? P.waist, on = flat(place(M, F.rests[b], q?.at ?? A[2])), side = bentTo(A[0], A[1], A[2]), free: V3 = w, to = (o: V3) => { w = [mix(free[0], o[0], pin), mix(free[1], o[1], pin), 0]; e = joint(S, w, l1, l2, side); }; to(on);
+        // (what his fingers hold is that far past his wrist, along his forearm; else the hand turns with what it lies on)
+        if (q?.grip) for (let j = 0; j < 3; j++) { const l = Math.hypot(on[0] - e[0], on[1] - e[1]) || 1; to([on[0] - ((on[0] - e[0]) / l) * q.grip, on[1] - ((on[1] - e[1]) / l) * q.grip, 0]); }
+        hand = mix(hand, q?.grip ? near(ang(e, w), C[`b${i}`]) + C[`w${i}`] - R[`b${i}`] : b === 'waist' ? C.roll + C.bend : Math.atan2(M[3], M[0]) / D, pin);
+      }
       const fore = near(ang(e, w), C[`b${i}`]) - R[`b${i}`];
       P[`fore${i}`] = mat(expR([0, 0, fore * D]), w); P[`hand${i}`] = mat(expR([0, 0, hand * D]), w); P[`upper${i}`] = mat(expR([0, 0, (near(ang(S, e), R[`a${i}`]) - R[`a${i}`]) * D]), S); lines[`arm${i}`] = [S, e, w];
     };
