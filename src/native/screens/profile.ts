@@ -9,7 +9,7 @@
 // muted) ~28 dp apart over bordered tiles (2 dp, 16 dp corners) and big badges (72 dp). docs/style.md, "Profile".
 import { colN, row, safe, type N } from '../nativeUi';
 import { nativeSheet } from '../kit';
-import { Taps, alpha, bar, card, drawn, drawnDone, drawnLater, drawnReady, iconArt, imageArt, img, look, mix, surface, svgArt, tx, ui, signInHero, type Built, type Look } from './base';
+import { Taps, alpha, bar, card, drawn, drawnDone, drawnLater, drawnReady, iconArt, imageArt, img, look, mix, surface, svgArt, tx, ui, signInHero, type Built, type Look, SEP } from './base';
 import { SHOW, answerFriend, askFriend, followPlayer, friendInvite, friendInviteLink, myFlag, myShow, peekKept, peekProfile, rankProfile, removeFriend, sendProfile, tierOf, unfollowPlayer, type Friends, type Profile, type Row, type ShowKey } from '../../together/ranks';
 import { account } from '../../cloud/auth';
 import { BADGES, badgeStates } from '../../data/badges';
@@ -180,7 +180,7 @@ async function profileKids(tp: Taps, L: Look, p: Profile, o: { mine: boolean; gu
   ];
   const who = flagK || bits.length || pills.some(Boolean) ? row({ k: 'who', gap: 8, al: 'c', wrap: true },
     flagK ? img(flagK, 22, 16, { r: 3 }) : null,
-    bits.length ? tx(bits.join(' · ').toLocaleUpperCase(locale()), 13, L.muted, { wt: 800, ls: 0.6, ln: 2 }) : null, ...pills) : null;
+    bits.length ? tx(bits.join(SEP()).toLocaleUpperCase(locale()), 13, L.muted, { wt: 800, ls: 0.6, ln: 2 }) : null, ...pills) : null;
   out.push(colN({ k: 'hero', id: 'gdMe' },
     colN({ h: bandH, ...(code && room ? { tap: openRoom, label: o.mine ? mpt('mp.room') : ft('fr.visit') } : {}) }, ...heroKids),
     who ? colN({ k: 'whobox', jc: 'c', p: [20, SIDE, 0, SIDE] }, who) : null));
@@ -225,7 +225,7 @@ async function profileKids(tp: Taps, L: Look, p: Profile, o: { mine: boolean; gu
     if (fw) acts.push(fw.on ? wideBtn(L, 'follow', `✓ ${ft('fr.followingBtn')}`, go({ ...p, follow: { ...fw, on: false, followers: Math.max(0, fw.followers - 1) } }, () => unfollowPlayer(pid)))
       : wideBtn(L, 'follow', fw.back ? ft('fr.followBack') : `＋ ${ft('fr.follow')}`, go({ ...p, follow: { ...fw, on: true, followers: fw.followers + 1 } }, () => followPlayer(pid)), { primary: true, c: L.accent ?? accent }));
     if (p.relation === 'none') acts.push(squareBtn(L, 'ask', await iconArt('users', 24, L.text), go({ ...p, relation: 'sent' }, () => askFriend(pid), (r) => toast(r === 'friend' ? ft('fr.joined') : ft('fr.sent'))), ft('fr.add')));
-    else if (p.relation === 'sent') acts.push(squareBtn(L, 'ask', await iconArt('clock', 24, L.muted), go({ ...p, relation: 'none' }, () => removeFriend(pid)), `${ft('fr.sent')} · ${ft('fr.cancel')}`));
+    else if (p.relation === 'sent') acts.push(squareBtn(L, 'ask', await iconArt('clock', 24, L.muted), go({ ...p, relation: 'none' }, () => removeFriend(pid)), `${ft('fr.sent')}${SEP()}${ft('fr.cancel')}`));
     else if (p.relation === 'friend') acts.push(
       squareBtn(L, 'gift', await iconArt('gift', 24, L.text), tp.on(() => void import('../../ui/giftSend').then((m) => m.openGiftSheet(pid, name))), ft('fr.gift')),
       squareBtn(L, 'duel', await iconArt('swords', 24, L.text), tp.on(() => void import('./social').then((m) => m.challengePickerNative({ pid, name }, o.refresh))), (await import('../../i18n/challenges')).clt('cl.challenge')));
@@ -300,7 +300,7 @@ async function profileKids(tp: Taps, L: Look, p: Profile, o: { mine: boolean; gu
     const cells = arts.map((k, i) => colN({ k: `b${i}`, grow: 1, al: 'c' }, img(k, 72, 72) ?? colN({ w: 72, h: 72 })));
     const rows: N[] = [];
     for (let i = 0; i < cells.length; i += 4) rows.push(row({ k: `br${i}`, gap: 4 }, ...cells.slice(i, i + 4), ...Array.from({ length: Math.max(0, 4 - cells.slice(i, i + 4).length) }, (_, j) => colN({ k: `be${j}`, grow: 1 }))));
-    kids.push(section('badges', label(L, ft('fr.badges') + (p.badges && p.badges.n > defs.length ? ` · ${ft('fr.badgesN', { n: p.badges.n })}` : ''),
+    kids.push(section('badges', label(L, ft('fr.badges') + (p.badges && p.badges.n > defs.length ? `${SEP()}${ft('fr.badgesN', { n: p.badges.n })}` : ''),
       o.mine ? tp.on(() => { location.hash = '#/me/badges'; }) : undefined), ...rows));
   }
   // —— MONTH BADGES (yours): the Hijri months won, this month's on its way ——

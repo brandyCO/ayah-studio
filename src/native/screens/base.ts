@@ -8,7 +8,7 @@ const safeTop = () => safe().t;
 import { stageActor, type StageActor } from '../stageActor';
 import { dpr } from '../stage';
 import { kitHidden, kitShown } from '../kitTop';
-import { dir } from '../../i18n';
+import { dir, lang } from '../../i18n';
 import '../../i18n/late'; // the English strings outside the first page
 import { restFace } from '../../data/persona';
 import { themeById, themeId } from '../../ui/theme';
@@ -196,6 +196,10 @@ export const css = (c: string) => `rgba(${parseInt(c.slice(3, 5), 16)},${parseIn
 
 // ---------- pieces ----------
 
+/** The separator between bits of a line: a middle dot, but in the Arabic-script languages an Arabic comma (there a dot
+ *  reads as the digit zero, Marwan 2026-12-24). */
+const ARABIC_SCRIPT = new Set(['ar', 'ur', 'fa', 'ps', 'ckb']);
+export const SEP = () => (ARABIC_SCRIPT.has(lang()) ? '، ' : ' · ');
 export const tx = (s: string, z: number, c: string, o: Partial<N> = {}) => txt(s, { z, c, wt: 700, lh: Math.round(z * 1.3), ...o });
 export const img = (key: string, w: number, h = w, o: Partial<N> = {}): N | null => (key ? { t: 'i', img: key, w, h, ...o } : null);
 /** An avatar in its frame: the frame reaches past the disc (1.5× its size, as the web's `.dk` box), so the picture is

@@ -1,7 +1,7 @@
 // Me's own pages built by the phone (docs/native.md): #/me/streak (the streak card, the numbers, the next fire day, a
 // month of lit days) and #/me/level (the level, XP to the next, what the next levels unlock). From the journey and XP.
 import { colN, row, type N } from '../nativeUi';
-import { Taps, meCard, alpha, bar, card, chip, drawn, drawnLater, iconArt, imageArt, iconBtn, img, look, mix, surface, tx, type Built, type Look } from './base';
+import { Taps, meCard, alpha, bar, card, chip, drawn, drawnLater, iconArt, imageArt, iconBtn, img, look, mix, surface, tx, type Built, type Look, SEP } from './base';
 import { tok, cssBox } from '../tokens';
 import { streakCard, skyNow } from './goals';
 import { addDays, dayStates, streak } from '../../data/journey';
@@ -204,7 +204,7 @@ async function statsPage(tp: Taps, L: Look): Promise<Built> {
     const d = (st[k] as number) - (last[k] as number);
     return d ? tx(`${d > 0 ? '▲' : '▼'} ${show(Math.abs(d))}`, 11, d > 0 ? '#ff2f9e44' : '#ffe5484d', { wt: 900 }) : null;
   };
-  const names = st.surahList.slice(-3).map((x) => surahName(meta[x - 1])).join(' · ');
+  const names = st.surahList.slice(-3).map((x) => surahName(meta[x - 1])).join(SEP());
   const all: [keyof Stats, string, string, boolean, (n: number) => string, string?][] = [
     ['light', String(st.light), t('me.light'), false, String], ['pages', String(st.pages), t('me.pages'), true, String],
     ['ayat', String(st.ayat), t('me.ayat'), false, String], ['listen', minutes(st.listen), t('me.listened'), true, minutes],
@@ -254,7 +254,7 @@ async function badgeBits(tp: Taps, L: Look) {
   const tapB = (b: BadgeState) => tp.on(() => {
     if (b.earned && !badgeDone(b.def.id)) { void claimBadgeMoment(b.def); return; }
     haptic(6);
-    toast(b.earned ? `${badgeName(b.def)} · ${t('bd.earned', { date: new Intl.DateTimeFormat(locale(), { dateStyle: 'medium' }).format(parse(b.earned)) })}` : `${badgeName(b.def)} · ${badgeGoal(b.def)}`);
+    toast(b.earned ? `${badgeName(b.def)}${SEP()}${t('bd.earned', { date: new Intl.DateTimeFormat(locale(), { dateStyle: 'medium' }).format(parse(b.earned)) })}` : `${badgeName(b.def)}${SEP()}${badgeGoal(b.def)}`);
   });
   const claimRows = await Promise.all(waiting.map(async (b) => row({ k: `cl:${b.def.id}`, gap: 12, p: [12, 14, 12, 14], r: 20, tap: tapB(b), label: badgeName(b.def),
     g: { a: 160, s: [[0, alpha(L.accent, 0.22)], [1, alpha(L.accent, 0.08)]] }, bd: [1.5, L.accent], edge: [3, alpha(L.accent, 0.5)] },
@@ -497,7 +497,7 @@ async function wardrobePage(tp: Taps, L: Look): Promise<Built> {
     const peeks = await Promise.all(ids.slice(0, 3).map((id) => drawnLater(`wd-p:${id}`, () => pieceArt(id, 40), 40, 40)));
     const open = tp.on(async () => {
       const { howText } = await import('../../ui/howText');
-      const loot = ids.map((id) => { const [slot, v] = id.split(':'); return { kind: 'item' as const, art: pieceArt(id, 56), label: `${rt(`fb.${slot}.${v}` as never)} · ${rt(`fb.r.${WARDROBE[id].r}` as never)}`, rare: ['epic', 'legendary', 'mythic'].includes(WARDROBE[id].r) }; });
+      const loot = ids.map((id) => { const [slot, v] = id.split(':'); return { kind: 'item' as const, art: pieceArt(id, 56), label: `${rt(`fb.${slot}.${v}` as never)}${SEP()}${rt(`fb.r.${WARDROBE[id].r}` as never)}`, rare: ['epic', 'legendary', 'mythic'].includes(WARDROBE[id].r) }; });
       for (const id of ids) grantPiece(id);
       const { celebrate } = await import('../../ui/celebrate');
       await celebrate({ kind: 'chest', kicker: rt('fb.newKicker'), title: rt('fb.newTitle'), sub: howText(WARDROBE[ids[0]].how, ids[0]), loot }, null, best);
