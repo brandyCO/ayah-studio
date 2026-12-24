@@ -1,49 +1,81 @@
-// The Rain Cloud (rare), worn by a boy. Black outline: a big round heap of puffs with two short legs and little arms poking
-// out of its sides. White and blue-grey, one accent: yellow rain boots.
-// The cloud has a mood of its own (its two small eyes sit on its top puff). Its joke: the boy bounces, happy; the cloud
-// sulks, goes grey and rains on him alone, right over his face; he huddles, looks up, it looks away; he hugs it; it melts,
-// goes white again and puts a little rainbow over his head.
+// The Rain Cloud (rare), worn by a boy. Black outline: a wide, lopsided cloud with a flat underside, big puffs that
+// wobble on their own, two short legs in yellow rain boots and two puffy sleeves.
+// The cloud has a mood of its own (its eyes sit above his face): sleepy and content, then gloomy (it sags and goes grey
+// and rains on him alone, from the fringe over his forehead and from its underside onto his boots); he hugs it, it melts
+// (eyes shut), goes white, puffs up and beams, and a big rainbow grows out from behind it on both sides.
 // It arrives the way clouds do: drifting in low from the side, legs tucked up, then it lets down two legs and lands.
-import { Egg, Lathe, View, fill, inside, mass, oval, poly, shift, tube, type P2, type P3, type Tone } from '../../costume3d';
-import { headShade } from '../common';
+import { Egg, Lathe, View, fill, inside, mass, oval, poly, type P2, type P3, type Tone } from '../../costume3d';
 import { mat, place, type V3 } from '../../rig/skeleton';
-import { HEAD, deepEgg, deepLathe, type Art, type Costume, type Move, type Now, type Pose } from '../kit/build';
-import { mix, soft, type Stance, type SuitPose } from '../kit/frame';
+import { HEAD, type Art, type Costume, type Move, type Now, type Pose } from '../kit/build';
+import { soft, type Stance, type SuitPose } from '../kit/frame';
 import { leads } from '../kit/mover';
-import { Hood, ankleWool, hoodEye, legTube, padFoot, watch, woolCuff, openTo, type EyeSpec } from '../kit/parts';
+import { Hood, legTube, padFoot, woolCuff, openTo } from '../kit/parts';
+import { tube } from '../../costume3d';
 
 const WHITE: Tone = { c: '#F6F9FF', sh: '#6F86B4', op: 0.42, hi: '#FFFFFF' }, STORM: Tone = { c: '#9FAFC9', sh: '#3B4A6E', op: 0.5, hi: '#C2CEE2' };
-const BASE = '#C9D5EA', BOOT: Tone = { c: '#FFC93C', sh: '#B0560E', op: 0.42, hi: '#FFE38A' }, LEG: Tone = { c: '#7F93BC', sh: '#2F3D63', op: 0.5, hi: '#A3B4D6' };
-const DROP: Tone = { c: '#7FC4F5', sh: '#2C6FB8', op: 0.5, hi: '#D8F0FF' }, PAPER = '#FFE9D6';
+const SLEEVE: Tone = { c: '#EEF3FD', sh: '#6F86B4', op: 0.45, hi: '#FFFFFF' }, SLEEVE_S: Tone = { c: '#B3C1D9', sh: '#3B4A6E', op: 0.5, hi: '#CCD7E8' };
+const BASE = '#C9D5EA', BASE_S = '#7D8DAA', BOOT: Tone = { c: '#FFC93C', sh: '#B0560E', op: 0.42, hi: '#FFE38A' };
+const DROP: Tone = { c: '#7FC4F5', sh: '#2C6FB8', op: 0.5, hi: '#D8F0FF' }, PAPER = '#FFE9D6', INK = '#2A3352';
 
-/** The cloud's head puff round his face (a round ball), and the puffs heaped on it. */
-const SHELL = new Lathe([[-100, 0, 0, 0, -4], [-94, 32, 31, 0, -4], [-76, 56, 55, 0, -3], [-44, 70, 68, 0, -2], [-4, 74, 70, 0, 0], [34, 70, 64, 0, 2], [60, 58, 52, 0, 3], [76, 40, 36, 0, 3], [84, 0, 0, 0, 3]]);
-const HEAD_PUFFS: [P3, number][] = [[[0, -94, -4], 42], [[-46, -80, 0], 34], [[48, -78, -2], 36], [[-76, -36, 4], 28], [[78, -32, 0], 30], [[-74, 16, 8], 24], [[74, 18, 4], 26], [[22, -104, -16], 30]];
-/** The cloud's body: a wide round heap from his neck to above his knees. */
-const TORSO_UNUSED = new Lathe([[50, 30, 28], [58, 58, 54, 0, 2], [76, 78, 72, 0, 4], [100, 86, 80, 0, 6], [124, 84, 78, 0, 6], [144, 70, 64, 0, 4], [158, 42, 38, 0, 2], [164, 0, 0]]);
-/** The whole cloud, one wide heap round him from above his head to his hips, in the picture as it stands (a boy's size). */
-const CLOUD: [P3, number][] = [[[0, -112, -10], 60], [[-66, -86, -6], 50], [[70, -82, -8], 52], [[-120, -28, 0], 44], [[124, -22, -2], 46], [[-128, 34, 6], 42], [[130, 40, 4], 42],
-  [[-84, 84, 16], 44], [[-22, 98, 26], 46], [[44, 96, 22], 46], [[98, 82, 12], 44], [[0, -10, 30], 96]], BASE_Y = 118;
-const HOOD = new Hood({ shell: SHELL, tone: WHITE, open: [48, 50, 8], rim: [55, 57, 6], rimTone: { c: '#FFFFFF', sh: '#7F95C0', op: 0.38, hi: '#FFFFFF' }, lining: '#33416A', well: '#9AABCB', sh: [-18, -12] });
-const EYE: EyeSpec = { at: [26, -112, 30], r: 15, dir: [0.25, -0.1, 0.96], w: 10.5, h: 10, iris: '#3B5A9A', ball: WHITE, lid: '#DCE5F5', lit: '#FFFFFF', ink: '#2A3352', slant: -4 };
+/** Only where his face sits and how the rim's puffs turn with his head: never drawn itself. */
+const SHELL = new Lathe([[-114, 0, 0, 0, -4], [-106, 46, 44, 0, -4], [-86, 76, 72, 0, -3], [-52, 96, 90, 0, -2], [-4, 102, 96, 0, 0], [40, 98, 90, 0, 2], [72, 80, 72, 0, 3], [94, 52, 46, 0, 3], [106, 0, 0, 0, 3]]);
+const HOOD = new Hood({ shell: SHELL, tone: WHITE, open: [58, 62, 12], rim: [64, 68, 11], rimTone: WHITE, lining: '#B4C3DD', well: '#C9D5EA', sh: [-18, -12] });
+/** The cloud's body in the picture as it stands (a boy's size): a lopsided heap, flat underneath. */
+const CORE: [P3, number][] = [[[0, -22, 24], 98], [[-96, 18, 8], 50], [[98, 30, 6], 46], [[-62, 72, 18], 46], [[8, 78, 20], 48], [[74, 74, 14], 42], [[-112, 52, 8], 34], [[118, 60, 4], 32]];
+/** Its three big puffs, each its own: they squash, wobble, swell when it is happy and sag when it is gloomy. */
+const PUFFS: [P3, number][] = [[[-50, -106, -6], 54], [[48, -94, -10], 42], [[134, -16, -2], 42]], BASE_Y = 108, MID: V3 = [4, -26, 0];
+/** Its eyes, on the cloud above his face, in his head's picture. */
+const EYES: P3[] = [[-24, -100, 40], [24, -100, 40]];
 
 /** How he stands: square on his two short legs, feet apart, arms out a little from the cloud as if about to bounce. */
 const STANCE: Stance<SuitPose> = { deg: -26, kid: true, pose: {
   still: true, xp: 'happy', post: { hip: 4, chest: -2, hips: -0.05, shoulders: 0.06 },
-  arms: [{ s: [-108, 44, 0], e: [-150, 62, 12], h: [-180, 84, 26] }, { s: [108, 46, 0], e: [148, 64, -8], h: [178, 88, 6] }],
+  arms: [{ s: [-100, 40, 0], e: [-142, 58, 12], h: [-172, 80, 26] }, { s: [100, 42, 0], e: [140, 60, -8], h: [170, 84, 6] }],
   legs: [[[-22, 152, 2], [-26, 176, 8], [-28, 199, 2]], [[22, 152, 0], [28, 176, 10], [32, 199, 6]]], feet: [{ yaw: 14 }, { yaw: 22 }],
-  head: { x: 2, turn: 14, tilt: 3, gaze: [0, -0.2] },
+  head: { x: 2, turn: 8, tilt: 3, gaze: [0, -0.2] },
 } };
 
-const puffD = (P: [P3, number][], v: View) => P.map(([o, r]) => new Egg(o, [r, r * 0.92, r * 0.9]).outline(v));
+const egg = ([o, r]: [P3, number], v: View) => new Egg(o, [r, r * 0.9, r * 0.8]).outline(v);
 function dropArt(x: number, y: number, k = 1): string {
   const d = `M${x},${y - 9 * k}C${x + 2 * k},${y - 4 * k} ${x + 6 * k},${y} ${x + 6 * k},${y + 4 * k}A${6 * k},${6 * k} 0 0 1 ${x - 6 * k},${y + 4 * k}C${x - 6 * k},${y} ${x - 2 * k},${y - 4 * k} ${x},${y - 9 * k}Z`;
   return mass([d], DROP, { dx: -2 * k, dy: -2 * k }) + fill(poly(oval(x - 2 * k, y + 2 * k, 1.4 * k, 2.6 * k, 12)), '#FFFFFF', ' fill-opacity=".8"');
 }
-/** A little rainbow, its five bands in an arch. */
-function bowArt(x: number, y: number): string {
-  const C = ['#FF6B6B', '#FFB347', '#FFE45C', '#7BD88F', '#6FB7FF'], R = 60, w = 7;
-  return C.map((c, i) => { const r = R - i * w; return `<path d="M${x - r},${y}A${r},${r} 0 0 1 ${x + r},${y}" stroke="${c}" stroke-width="${w + 0.6}" fill="none" stroke-linecap="round"/>`; }).join('');
+/** A splash: a little crown of water thrown up where a drop lands. */
+function splashArt(x: number, y: number, k = 1): string {
+  const L = (a: number, l: number) => { const r = (a * Math.PI) / 180; return `<path d="M${x + Math.cos(r) * 5 * k},${y - Math.sin(r) * 4 * k}L${x + Math.cos(r) * l * k},${y - Math.sin(r) * l * 0.8 * k}" stroke="${DROP.c}" stroke-width="${3 * k}" stroke-linecap="round"/>`; };
+  return L(25, 13) + L(70, 15) + L(110, 15) + L(155, 13) + fill(poly(oval(x - 15 * k, y - 15 * k, 2.4 * k, 2.6 * k, 12)), DROP.c) + fill(poly(oval(x + 15 * k, y - 14 * k, 2.2 * k, 2.4 * k, 12)), DROP.c);
+}
+/** A big rainbow round the cloud, its ends in little puffs. */
+function bowArt([x, y]: V3): string {
+  const C = ['#FF6B6B', '#FFB347', '#FFE45C', '#7BD88F', '#6FB7FF'], R = 186, w = 11, v = new View(0);
+  const bands = C.map((c, i) => { const r = R - i * w - w / 2; return `<path d="M${x - r},${y + 6}A${r},${r} 0 0 1 ${x + r},${y + 6}" stroke="${c}" stroke-width="${w + 0.6}" fill="none"/>`; }).join('');
+  const end = (d: number) => mass([[0, -6, 15], [d * 14, 4, 12], [-d * 12, 6, 11], [d * 2, 10, 13]].map(([dx, dy, r]) => new Egg([x + d * (R - 2.5 * w) + dx, y + 10 + dy, 0], [r, r * 0.9, r]).outline(v)), WHITE, { dx: -4, dy: -3 });
+  return bands + end(-1) + end(1);
+}
+/** The cloud's eyes, one drawing for each mood and look. `kind`: 0 content (soft, half open), 1 gloomy (heavy slanted lids),
+ *  2 beaming (wide, two lights), 3 hugged (shut, happy arcs), 4 a blink. */
+function eyeArt(v: View, kind: number, look: number, lid: string): string {
+  return EYES.map((e, i) => {
+    const d = i ? 1 : -1, x = v.x(e) + look * 1.5, y = e[1], big = kind === 2 ? 1.15 : 1, rx = 10.5 * big, ry = 12 * big;
+    if (kind === 3) return `<path d="M${x - 9},${y + 3}Q${x},${y - 9} ${x + 9},${y + 3}" stroke="${INK}" stroke-width="3.4" fill="none" stroke-linecap="round"/>`;
+    if (kind === 4) return `<path d="M${x - 9},${y + 1}Q${x},${y + 5} ${x + 9},${y + 1}" stroke="${INK}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+    const white = poly(oval(x, y, rx, ry, 40)), ix = x + look * 3.2, iy = y + 2, socket = fill(poly(oval(x + 0.5, y + 1.5, rx + 2.2, ry + 2.2, 40)), INK, ' fill-opacity=".14"');
+    let inner = fill(poly(oval(ix, iy, 6.4 * big, 7.4 * big, 32)), '#3B5A9A') + fill(poly(oval(ix, iy, 3.6 * big, 4.4 * big, 28)), '#1C2440') + fill(poly(oval(ix - 2.4, iy - 3, 2.4 * big, 2.6 * big, 16)), '#FFFFFF');
+    if (kind === 2) inner += fill(poly(oval(ix + 2.6, iy + 3, 1.3, 1.4, 12)), '#FFFFFF') + fill(poly(oval(ix, iy + 5, 4.4, 2, 20)), '#7FA6E8', ' fill-opacity=".8"');
+    // (the lid: a soft cap when content, heavy and drooping to the outside when gloomy)
+    const cap = kind === 0 ? `M${x - 20},${y - 20}H${x + 20}V${y - 5}Q${x},${y - 3} ${x - 20},${y - 5}Z` : kind === 1 ? `M${x - 20},${y - 20}H${x + 20}V${y - 5 + d * 4}L${x - 20},${y - 5 - d * 4}Z` : '';
+    const brow = kind === 1 ? `<path d="M${x - d * 9},${y - 19}L${x + d * 9},${y - 14}" stroke="${INK}" stroke-width="2.8" stroke-linecap="round"/>` : '';
+    return socket + inside(white, fill(white, '#FFFFFF') + inner + (cap ? fill(cap, lid) + `<path d="${cap}" fill="none"/>` : '')) + (cap ? inside(white, `<path d="${kind === 0 ? `M${x - 20},${y - 5}Q${x},${y - 3} ${x + 20},${y - 5}` : `M${x - 20},${y - 5 - d * 4}L${x + 20},${y - 5 + d * 4}`}" stroke="${INK}" stroke-width="2.4" fill="none"/>`) : '') + brow;
+  }).join('');
+}
+/** The soft puffy edge round his face: a ring of small puffs on the cloud, turning with his head. */
+function rimPuffs(v: View): string[] {
+  const N = 11, out: string[] = [];
+  for (let j = 0; j < N; j++) {
+    const a = (j / N) * Math.PI * 2 - Math.PI / 2, top = Math.max(0, -Math.sin(a)), r = 14 + top * 4, cx = 72 * Math.cos(a), cy = 11 + 76 * Math.sin(a);
+    out.push(SHELL.patch(oval(cx, cy, r, r * 0.92, 28).map(([x, y]): P2 => { const R = SHELL.at(y).a; return [(Math.asin(Math.max(-1, Math.min(1, x / R))) * 180) / Math.PI, y]; }), v));
+  }
+  return out;
 }
 const box = (x: number, y: number, w: number, h: number): [number, number, number, number] => [x, y, w, h];
 
@@ -60,7 +92,7 @@ const HUDDLE: Pose = { px: 2, py: 8, roll: 3, bend: 6, tall: 0.95, press: 0.03, 
 /** He looks up at it. */
 const LOOK: Pose = { bend: 0, py: 4, tall: 0.98, press: 0.01, hp: 14, hr: -2, hh: 0, hy: 2, s0: -3, s1: -3 };
 /** Both arms round his cloud, cheek pressed to it, eyes shut. */
-const HUG: Pose = { px: -3, py: 6, roll: -5, bend: -2, tall: 0.97, press: 0.03, hp: -2, hr: -12, hy: -2, hx: -3, s0: 0, s1: 0, a0: 118, b0: -28, w0: 10, a1: 68, b1: 196, w1: -10, x0: 0, x1: 0 };
+const HUG: Pose = { px: -2, py: 5, roll: -1, bend: 0, tall: 0.98, press: 0.02, hp: -2, hr: -6, hy: -2, hx: -3, s0: 0, s1: 0, a0: 111, b0: 8, w0: 10, a1: 69, b1: 172, w1: -10, x0: 0, x1: 0 };
 /** It melts: the squeeze lets go, he looks up. */
 const MELT: Pose = { px: 0, py: 2, roll: 0, tall: 1.0, press: 0, hp: 12, hr: 2, hx: 0, hy: 0 };
 /** Up off the floor, both arms up. */
@@ -88,42 +120,72 @@ const beats: Move[] = [
   { at: OPEN + T.cheer + 0.42, in: 0.18, feel: 'soft', to: { up: 0, py: 4, press: 0.02, tall: 0.98, heel0: 0, heel1: 0 } },
   { at: OPEN + T.back, in: 0.4, feel: 'soft', to: 'rest' },
 ];
-/** Where the drops fall across his face, and the rainbow sits, in the head's picture. */
-const DROPS: P2[] = [[-30, -40], [-8, -46], [16, -42], [36, -38], [-20, -44], [4, -48], [26, -44], [-40, -36]], BOW: V3 = [0, -150, 0];
+/** Rain from the fringe over his forehead (x in his head's picture, size, speed), from the cloud's underside (x in the picture),
+ *  and where it splashes on the floor. */
+const FACE_RAIN: [number, number, number][] = [[-44, 0.8, 1.9], [-28, 1.1, 1.6], [-12, 0.9, 2.2], [6, 1.2, 1.7], [20, 0.7, 2.4], [34, 1, 1.8], [48, 0.85, 2.1]];
+const UNDER_RAIN: [number, number, number][] = [[-70, 1, 1.5], [-38, 0.8, 1.8], [-6, 1.1, 1.4], [30, 0.9, 1.7], [62, 1, 1.55], [88, 0.75, 1.9]];
+const NOSE: P3 = [8, 26, 72];
 
 export const cloud: Costume = {
-  id: 'cloud', who: { body: 2, skin: 4, hair: 2, hairC: 0, head: 0, outfit: 0, hold: 0, beard: 0 }, stance: STANCE, heads: [0, 32], swaps: [15], film: { bg: PAPER.slice(1), at: [4, -10], high: 520 },
-  own: (F) => ({ ...Object.fromEntries(DROPS.map(([x, y], i) => [`drop${i}`, { on: 'head', at: F.inHead([x, y, 60])[0] }])), bow: { on: 'head', at: F.inHead(BOW)[0] } }),
+  id: 'cloud', who: { body: 2, skin: 4, hair: 2, hairC: 0, head: 0, outfit: 0, hold: 0, beard: 0 }, stance: STANCE, heads: [0, 32], swaps: [15], film: { bg: PAPER.slice(1), at: [2, -30], high: 450 },
+  own: (F) => ({
+    ...Object.fromEntries(FACE_RAIN.map(([x], i) => [`rain${i}`, { on: 'head', at: F.inHead([x, -56, 74])[0] }])),
+    ...Object.fromEntries(UNDER_RAIN.map(([x], i) => [`under${i}`, { on: 'waist', at: [x, BASE_Y + 6, 40] as V3 }])),
+    ...Object.fromEntries(UNDER_RAIN.map(([x], i) => [`splash${i}`, { on: 'floor', at: [x, F.ground + 2, 40] as V3 }])),
+    ...Object.fromEntries(PUFFS.map(([o], i) => [`puff${i}`, { on: 'chest', at: o as V3 }])),
+    nose: { on: 'head', at: F.inHead(NOSE)[0] }, puddle: { on: 'floor', at: [2, F.ground + 3, 0] as V3 }, bow: { on: 'chest', at: MID },
+  }),
   body(f, F, k) {
-    const v = F.view, legs = F.pose.legs, L = legTube([18, 17, 15.5, 14, 14]), D = legs.map((q) => tube(L.pts(q), L.w, v, 9)), puffs = CLOUD.map(([o, r]) => new Egg(o, [r, r * 0.9, r * 0.8]).outline(v));
-    // (a cloud's flat underside, darker, and the top of a boot round each leg)
-    const cut = `M-300,-300H300V${BASE_Y}H-300Z`, base = fill(poly(oval(0, BASE_Y + 150, 250, 170, 80)), BASE), cloudArt = (t: Tone, b: string) => fill(poly(oval(4, -6, 132, 110, 60)), t.c) + mass(puffs, t, { dx: -22, dy: -16, inner: b });
+    const v = F.view, legs = F.pose.legs, L = legTube([18, 17, 15.5, 14, 14]), D = legs.map((q) => tube(L.pts(q), L.w, v, 9));
+    const core = [...CORE.map((q) => egg(q, v))], cut = `M-300,-300H300V${BASE_Y}H-300Z`, band = (c: string) => fill(poly(oval(0, BASE_Y + 150, 250, 168, 80)), c);
+    const cloudArt = (t: Tone, b: string) => inside(cut, fill(poly(oval(4, -10, 128, 104, 60)), t.c) + mass(core, t, { dx: -22, dy: -16, inner: band(b) }));
+    const puffArt = ([o, r]: [P3, number], t: Tone) => mass([egg([o, r], v)], t, { dx: -14, dy: -11 });
     const near = F.near, far = F.far, foot = (i: 0 | 1) => k.foot(i, padFoot(k, i, BOOT, '#E28A1E', { toes: [[0, 16]] }));
     const onCloud = (p: V3) => { const u = Math.min(1, Math.max(0, (p[1] + 120) / 260)); return [['chest', 0.85 - u * 0.35], ['neck', 0.15 - u * 0.15], ['waist', u * 0.5]] as [string, number][]; };
-    const cb = box(-190, -190, 380, 330), cdeep = (x: number, y: number) => 20 + 30 * Math.sqrt(Math.max(0, 1 - (x / 170) ** 2));
+    const cb = box(-190, -200, 380, 330), cdeep = (x: number, y: number) => 20 + 30 * Math.sqrt(Math.max(0, 1 - (x / 170) ** 2)) + (y < -60 ? 0 : 0);
+    const both = (a: Art, name: string, st: 0 | 1): Art => ({ ...a, name, when: { by: 'storm', is: st } });
+    const sleeve = (i: 0 | 1): Art[] => {
+      const a = k.arm(i, [17, 15, 13], SLEEVE) as Art, b = k.arm(i, [17, 15, 13], SLEEVE_S) as Art, S = F.arms[i][0];
+      const lump = (t: Tone) => mass([new Egg([S[0], S[1], 0], [19, 17, 17]).outline(new View(0))], t, { dx: -6, dy: -5 });
+      return [both(a, `arm${i}`, 0), both(b, `armS${i}`, 1),
+        { name: `shoulder${i}`, svg: lump(SLEEVE), on: 'chest', placed: true, cell: 12, when: { by: 'storm', is: 0 } },
+        { name: `shoulderS${i}`, svg: lump(SLEEVE_S), on: 'chest', placed: true, cell: 12, when: { by: 'storm', is: 1 } },
+        woolCuff(k, i, SLEEVE, { open: openTo(k, i), c: 15, points: 4, tip: 7 }) as Art];
+    };
+    const at = (n: string) => F.own[n].at;
     return [
-      ...k.floor({ rx: 76, tint: '#3B4A6E' }),
-      // (both sleeves come out from under the cloud; the hands are drawn over it, so a hug lies on it)
-      k.arm(0, [13, 11.5, 10], WHITE), woolCuff(k, 0, WHITE, { open: openTo(k, 0), c: 14, points: 4, tip: 7 }),
-      k.arm(1, [13, 11.5, 10], WHITE), woolCuff(k, 1, WHITE, { open: openTo(k, 1), c: 14, points: 4, tip: 7 }),
+      ...k.floor({ rx: 76, tint: '#3B4A6E' }).slice(0, 1),
+      // (the puddle the rain makes round his boots)
+      { name: 'puddle', svg: fill(poly(oval(at('puddle')[0], at('puddle')[1], 88, 11, 60)), '#8FCBF2', ' fill-opacity=".9"') + fill(poly(oval(at('puddle')[0] - 22, at('puddle')[1] - 2, 30, 3.2, 30)), '#D8F0FF', ' fill-opacity=".9"'), on: 'puddle', placed: true, cell: 20, box: box(at('puddle')[0] - 92, at('puddle')[1] - 14, 184, 28), when: { by: 'wet', is: 1 } },
+      // (the rainbow, behind the cloud: it grows out on both sides)
+      { name: 'bow', svg: bowArt(MID), on: 'bow', placed: true, cell: 14, box: box(MID[0] - 226, MID[1] - 216, 452, 266), when: { by: 'shine', is: 1 } },
       { name: 'legFar', svg: mass([D[far]], BOOT, { dx: -8, dy: -4 }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far),
       { name: 'legNear', svg: mass([D[near]], BOOT, { dx: -8, dy: -4 }), on: (p) => F.leg(near, p[0], p[1]), cell: 7 }, foot(near),
-      { name: 'cloud', svg: cloudArt(WHITE, base), box: cb, deep: cdeep, on: onCloud, morph: [k.breath(0.04)], cell: 10, placed: true, when: { by: 'storm', is: 0 } },
-      { name: 'cloudStorm', svg: cloudArt(STORM, fill(poly(oval(0, BASE_Y + 150, 250, 170, 80)), '#7D8DAA')), box: cb, deep: cdeep, on: onCloud, morph: [k.breath(0.04)], cell: 10, placed: true, when: { by: 'storm', is: 1 } },
+      { name: 'cloud', svg: cloudArt(WHITE, BASE), box: cb, deep: cdeep, on: onCloud, morph: [k.breath(0.04)], cell: 10, placed: true, when: { by: 'storm', is: 0 } },
+      { name: 'cloudStorm', svg: cloudArt(STORM, BASE_S), box: cb, deep: cdeep, on: onCloud, morph: [k.breath(0.04)], cell: 10, placed: true, when: { by: 'storm', is: 1 } },
+      ...PUFFS.flatMap((q, i): Art[] => [
+        { name: `puff${i}`, svg: puffArt(q, WHITE), on: `puff${i}`, placed: true, cell: 12, box: box(q[0][0] - q[1] - 30, q[0][1] - q[1] - 26, q[1] * 2 + 50, q[1] * 2 + 44), when: { by: 'storm', is: 0 } },
+        { name: `puffS${i}`, svg: puffArt(q, STORM), on: `puff${i}`, placed: true, cell: 12, box: box(q[0][0] - q[1] - 30, q[0][1] - q[1] - 26, q[1] * 2 + 50, q[1] * 2 + 44), when: { by: 'storm', is: 1 } }]),
+      // (the rain from its underside, falling straight down onto his boots, and where it splashes)
+      ...UNDER_RAIN.map(([, z], i): Art => ({ name: `under${i}`, svg: dropArt(at(`under${i}`)[0], at(`under${i}`)[1], z), on: `under${i}`, cell: 40, placed: true, when: { by: 'rain', is: 1 } })),
+      ...UNDER_RAIN.map((_, i): Art => ({ name: `splash${i}`, svg: splashArt(at(`splash${i}`)[0], at(`splash${i}`)[1], 0.9), on: `splash${i}`, cell: 40, placed: true, when: { by: 'rain', is: 1 } })),
+      // (both sleeves are puffs of the cloud too, over it, so a hug is two arms wrapped round it)
+      ...sleeve(0), ...sleeve(1),
       ...k.hand(0), ...k.hand(1),
       HEAD,
-      // (the rain: drops that fall over his face; the rainbow)
-      ...DROPS.map(([x, y], i) => ({ name: `drop${i}`, svg: dropArt(F.own[`drop${i}`].at[0], F.own[`drop${i}`].at[1], 1.1), on: `drop${i}`, cell: 40, placed: true, when: { by: 'rain', is: 1 } })),
-      { name: 'bow', svg: bowArt(F.own.bow.at[0], F.own.bow.at[1]), on: 'bow', cell: 12, placed: true, box: box(F.own.bow.at[0] - 70, F.own.bow.at[1] - 70, 140, 76), when: { by: 'shine', is: 1 } },
+      // (the rain from the fringe over his forehead: straight down over his face; a splash on his nose)
+      ...FACE_RAIN.map(([, z], i): Art => ({ name: `rain${i}`, svg: dropArt(at(`rain${i}`)[0], at(`rain${i}`)[1], z), on: `rain${i}`, cell: 40, placed: true, when: { by: 'rain', is: 1 } })),
+      { name: 'noseSplash', svg: splashArt(at('nose')[0], at('nose')[1], 0.7), on: 'nose', cell: 40, placed: true, when: { by: 'rain', is: 1 } },
     ];
   },
   head(f, v, k, s) {
-    const z = (p: P3) => v.z(p), puffs = puffD(HEAD_PUFFS, v), outline = [SHELL.outline(v), ...puffs], hb = box(-140, -170, 280, 270);
-    const [well, face, hood0] = HOOD.pieces(f, v, {}) as [Art, Art, Art], rim = (t: Tone) => mass([HOOD.roll(v)], t, { dx: -5, dy: -5, cut: HOOD.hole(v) }), hood = { ...hood0, svg: rim(HOOD.q.rimTone) };
-    const storm = { ...hood, name: 'storm', svg: rim({ c: '#B7C4DA', sh: '#4A5A80', op: 0.45, hi: '#D4DDEC' }), when: { by: 'stormhead', is: s * 2 + 1 } };
-    const white = { ...hood, box: hb, when: { by: 'stormhead', is: s * 2 } };
-    void z;
-    return [well, face, white, { ...storm, box: hb }, ...hoodEye(EYE, 0, v, k, s), ...hoodEye(EYE, 1, v, k, s)];
+    const hb = box(-150, -180, 300, 290), [well, face] = HOOD.pieces(f, v, {}) as [Art, Art, Art], hole = HOOD.hole(v), ring = rimPuffs(v);
+    const rim = (t: Tone): string => inside(hole, ring.map((d) => fill(d, t.sh, ' fill-opacity=".22" transform="translate(2 5)"')).join('')) + ring.map((d) => fill(d, t.c)).join('') + fill(HOOD.roll(v), 'none');
+    const eyes: Art[] = [];
+    // (its eyes: content, gloomy, beaming in three looks each; hugged; a blink)
+    [0, 1, 2].forEach((kind) => [-1, 0, 1].forEach((look, j) => eyes.push({ name: `eye${kind}${j}`, svg: eyeArt(v, kind, look, kind === 1 ? '#8E9FBD' : '#DCE5F5'), on: 'head', deep: () => 60, cell: 12, box: hb, when: { by: `eye${s}`, is: kind * 3 + j } })));
+    eyes.push({ name: 'eye3', svg: eyeArt(v, 3, 0, ''), on: 'head', deep: () => 60, cell: 12, box: hb, when: { by: `eye${s}`, is: 9 } }, { name: 'eye4', svg: eyeArt(v, 4, 0, ''), on: 'head', deep: () => 60, cell: 12, box: hb, when: { by: `eye${s}`, is: 10 } });
+    return [well, face, { name: 'rim', svg: rim(WHITE), on: 'head', deep: HOOD.deep(v), cell: 9, box: hb, when: { by: 'stormhead', is: s * 2 } }, { name: 'rimS', svg: rim(STORM), on: 'head', deep: HOOD.deep(v), cell: 9, box: hb, when: { by: 'stormhead', is: s * 2 + 1 } }, ...eyes];
   },
   play: {
     open: OPEN, loop: LOOP, beats, lag: {}, unrest: { speed: 0.9 }, breaths: 4,
@@ -146,20 +208,42 @@ export const cloud: Costume = {
       const shiver = beats(OPEN + T.pour + 0.25, 8, 0.09) * (1 - soft((t - OPEN - T.up) / 0.2)); C.px += shiver * 1.4; C.hr += shiver * 1.2;
     },
     own(q: Now) {
-      const { t, p, P, F } = q, o = t - OPEN, storm = o > T.plink - 0.25 && o < T.melt + 0.1 ? 1 : 0;
-      p.stormhead = p.head * 2 + storm; p.storm = storm; p.rain = o > T.plink && o < T.melt ? 1 : 0; p.shine = o > T.bow && o < T.back + 0.3 ? 1 : 0;
-      // (the drops: one on his nose first, then the downpour, falling over his face onto the cloud)
-      DROPS.forEach(([x, y], i) => {
-        const first = o < T.pour, ph = first ? (i ? 9 : Math.min(1, (o - T.plink) / 0.25)) : ((o - T.pour) * (1.7 + (i % 3) * 0.25) + i * 0.37) % 1;
-        const dy = first ? (i ? 999 : ph * 30) : ph * 130, at = place(P.head, F.rests.head, [x + (i % 2 ? 2 : -2) * ph, y + dy, 60]);
-        P[`drop${i}`] = mat([1, 0, 0, 0, 1, 0, 0, 0, 1], !p.rain || (i && first) ? [F.own[`drop${i}`].at[0], 900, 0] : at);
+      const { t, p, P, F, C } = q, o = t - OPEN, ramp = (a: number, b: number, d: number) => soft((o - a) / d) * (1 - soft((o - b) / d));
+      // (its mood: 0 content, 1 gloomy, 2 hugged, 3 beaming)
+      const m = o < T.plink - 0.25 ? 0 : o < T.hug + 0.1 ? 1 : o < T.melt + 0.1 ? 2 : o < T.back + 0.3 ? 3 : 0, storm = m === 1 || m === 2 ? 1 : 0;
+      p.stormhead = p.head * 2 + storm; p.storm = storm; p.rain = o > T.plink - 0.3 && o < T.melt ? 1 : 0; p.shine = o > T.bow && o < T.back + 0.45 ? 1 : 0;
+      // (its eyes: which drawing, which way they look, its blinks)
+      const blink = [OPEN + 0.95, OPEN + T.back + 0.8, 0.5].some((b) => Math.abs(t - b) < 0.07), look = m === 1 ? (o < T.away ? 0 : 2) : m === 0 ? (t < O.land ? 2 : 1) : 1;
+      const id = blink && m !== 2 ? 10 : m === 2 ? 9 : m === 3 ? 6 + look : m === 1 ? 3 + look : look;
+      F.heads.forEach((_, s) => { p[`eye${s}`] = s === p.head ? id : -1; });
+      // (its puffs: they swell when it is happy, sag when gloomy, squash in the hug and in his bounces, and wobble each its own way)
+      const swell = -ramp(T.plink - 0.25, T.hug + 0.1, 0.4) + 1.1 * ramp(T.melt, T.back, 0.35), hug = ramp(T.hug, T.melt, 0.25), bob = (C.py ?? 0) * 0.004 - (C.up ?? 0) * 0.002;
+      PUFFS.forEach(([c], i) => {
+        const w = Math.sin(((t - OPEN) / LOOP) * Math.PI * 2 * (6 + i * 2) + i * 2.1), sq = bob * (1 + i * 0.3), sx = 1 + 0.06 * swell + 0.05 * hug + sq * 0.8 + w * 0.02, sy = 1 + 0.08 * swell - 0.07 * hug - sq - w * 0.02;
+        const at = place(P.chest, F.rests.chest, c as V3); P[`puff${i}`] = mat([sx, 0, 0, 0, sy, 0, 0, 0, 1], [at[0] + w * 1.5, at[1] - 7 * swell + 5 * hug + c[1] * (1 - sy) * 0.15, 0]);
       });
-      // (the rainbow grows out from its middle and shrinks back into it)
-      const g = soft((o - T.bow) / 0.3) * (1 - soft((o - T.back) / 0.3)), b = place(P.head, F.rests.head, BOW);
-      P.bow = mat([g, 0, 0, 0, g, 0, 0, 0, 1], [mix(F.own.bow.at[0], b[0], 1), b[1] + (1 - g) * 30, 0]);
-      // (the cloud's eyes: watching him, narrowing as it sulks, looking away, closing happy)
-      watch(q, [[0, 2], [OPEN + T.bounce, 1], [OPEN + T.plink, 2], [OPEN + T.away, 3], [OPEN + T.hug + 0.3, 1], [OPEN + T.melt, 1]], [OPEN + 0.9, OPEN + T.cheer + 0.5],
-        o < T.plink - 0.25 ? 0.15 : o < T.away ? 0.55 : o < T.melt ? 0.7 : 0.15);
-    },
+      // (the rain: a first drop onto his nose, then it pours; straight down, as rain falls)
+      const away = (n: string) => mat([1, 0, 0, 0, 1, 0, 0, 0, 1], [F.own[n].at[0], 900, 0]), first = o < T.pour;
+      let nose = 0;
+      FACE_RAIN.forEach(([x, z, sp], i) => {
+        const n = `rain${i}`; if (!p.rain || (first && i !== 3)) { P[n] = away(n); return; }
+        const ph = first ? Math.min(1, Math.max(0, (o - (T.plink - 0.3)) / 0.3)) : ((o - T.pour) * sp + i * 0.37) % 1, toNose = i === 3 || i === 2, fall = toNose ? NOSE[1] + 56 : 128;
+        const top = place(P.head, F.rests.head, F.own[n].at), g = Math.min(1, ph / 0.12) * (toNose && ph > 0.97 ? 0 : 1);
+        P[n] = mat([g, 0, 0, 0, g, 0, 0, 0, 1], [top[0], top[1] + ph * fall, 0]);
+        if (toNose) nose = Math.max(nose, first ? (o > T.plink - 0.02 ? 1 - soft((o - T.plink) / 0.25) : 0) : ph < 0.18 ? Math.sin((ph / 0.18) * Math.PI) : 0);
+        void x; void z;
+      });
+      const nz = place(P.head, F.rests.head, F.own.nose.at); P.nose = p.rain ? mat([nose, 0, 0, 0, nose, 0, 0, 0, 1], nz) : away('nose');
+      UNDER_RAIN.forEach(([, , sp], i) => {
+        const n = `under${i}`, sn = `splash${i}`; if (!p.rain || first) { P[n] = away(n); P[sn] = away(sn); return; }
+        const ph = ((o - T.pour) * sp + i * 0.29) % 1, top = place(P.waist, F.rests.waist, F.own[n].at), ground = place(P.floor, F.rests.floor, F.own[sn].at);
+        P[n] = mat([1, 0, 0, 0, 1, 0, 0, 0, 1], [top[0], top[1] + ph * (ground[1] - top[1] - 4), 0]);
+        const sp1 = ph < 0.2 && o - T.pour > 0.3 ? Math.sin((ph / 0.2) * Math.PI) : 0; P[sn] = mat([sp1, 0, 0, 0, sp1, 0, 0, 0, 1], [top[0], ground[1], 0]);
+      });
+      const pd = ramp(T.pour, T.melt + 0.5, 0.6); p.wet = pd > 0.01 ? 1 : 0; P.puddle = mat([pd, 0, 0, 0, pd, 0, 0, 0, 1], place(P.floor, F.rests.floor, F.own.puddle.at));
+      // (the rainbow grows out from behind the cloud and sinks back)
+      const g = soft((o - T.bow) / 0.45) * (1 - soft((o - T.back) / 0.4)), b = place(P.chest, F.rests.chest, MID);
+      P.bow = mat([g, 0, 0, 0, g, 0, 0, 0, 1], [b[0], b[1] + (1 - g) * 40, 0]);
+    }
   },
 };
