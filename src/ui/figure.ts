@@ -241,6 +241,14 @@ export const setAnime = (on: boolean) => { ANIME = on; };
  *  only where two shades meet, brows that act with each feeling, oval eyes under a heavier lid, sleeves outlined where
  *  they cross cloth of their own colour, the robe's folds and the beard's shadow on the chest. */
 let GS = false;
+/** Today's look, cleaned (owner 2026-12-24, "do it right": no redesign, only clear craft faults; on the bench until he
+ *  approves): resting hands relaxed and smaller at the hips, the arms hanging close with a soft bend, a sleeve in the
+ *  robe's own colour keeps a deep line where it lies over the robe, and light cloth keeps a soft edge on light grounds. */
+let CLEAN = false;
+export const setClean = (on: boolean) => { CLEAN = on; };
+const tidy = () => GS || CLEAN;
+/** White and near-white cloth, which needs its edge kept on a light ground. */
+const lightCloth = (c: string) => hsl(c)[2] > .9;
 const GOLD_ORIG = new Map<Pair, Pair>();
 function hsl(hex: string): [number, number, number] {
   const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
@@ -1882,7 +1890,7 @@ function hand5(h: number[], ang: number, type: Hand, S: string, sd: number): str
   }
   // Gold: a hand hanging at rest is relaxed (fingers together, a little curled, the thumb in front towards the body),
   // smaller than a fist, so it reads as a hand at the hip, never a paddle.
-  if (ANIME && GS && type === 'fist' && Math.sin(ang) > .55) return restHand(x, y, ang, S, sd);
+  if (ANIME && tidy() && type === 'fist' && Math.sin(ang) > .55) return restHand(x, y, ang, S, sd);
   if (celOn()) return animeHand(x, y, ang, S, sd);
   return `<circle cx="${n2(x)}" cy="${n2(y)}" r="${r}" fill="${S}"/>`;
 }
@@ -1957,12 +1965,16 @@ function arm5(P: Plan, k: Pair, skin: string, sd: number, a: ArmS, o: { part?: '
   // (On the cape only: below it the whole arm, drawn first, already casts it on the robe.)
   // A hanging arm casts the same step on the robe where it lies over it (friend streak report 2026-12-08: a sleeve in
   // the robe's own colour vanished into it and the hands looked loose beside the hem).
-  else if (!a.front && part === 'all') { const id = `fg${++uid}`; g += `<clipPath id="${id}"><path d="${torsoD(P)}"/></clipPath><g clip-path="url(#${id})">${GS ? goldArmCast(pts, k[1]) : armCast(pts, k[1])}</g>`; }
-  else if (a.front && (part !== 'fore' || o.over)) { const id = `fg${++uid}`; g += `<clipPath id="${id}"><path d="${part === 'fore' ? o.over : torsoD(P)}"/></clipPath><g clip-path="url(#${id})">${part === 'fore' ? foreCast(pts, k[1]) : part === 'upper' ? cap(pts, 48, k[1]) : GS ? goldArmCast(pts, k[1]) : armCast(pts, k[1])}</g>`; }
+  else if (!a.front && part === 'all') { const id = `fg${++uid}`; g += `<clipPath id="${id}"><path d="${torsoD(P)}"/></clipPath><g clip-path="url(#${id})">${tidy() ? goldArmCast(pts, k[1]) : armCast(pts, k[1])}</g>`; }
+  else if (a.front && (part !== 'fore' || o.over)) { const id = `fg${++uid}`; g += `<clipPath id="${id}"><path d="${part === 'fore' ? o.over : torsoD(P)}"/></clipPath><g clip-path="url(#${id})">${part === 'fore' ? foreCast(pts, k[1]) : part === 'upper' ? cap(pts, 48, k[1]) : tidy() ? goldArmCast(pts, k[1]) : armCast(pts, k[1])}</g>`; }
   HANDK = P.kid ? .84 : 1;
   if (part !== 'upper' && ht !== 'wave') g += hand5(H, A.ang, ht, skin, sd);
   // (anime: the sleeve's underside a hard step darker, the lit cloth laid over it towards the light)
-  g += celOn() ? cap(pts, 38, k[1]) + `<g transform="translate(-3.5 -3.5)">${cap(pts, 31, k[0])}</g>` : cap(pts, 38, k[0]);
+  // (clean: light cloth keeps a soft deep edge so a white sleeve reads on a white ground, and the lit cloth stays inside the
+  // sleeve's outline instead of poking past it on the lit side, where it left the sleeve's edge broken)
+  if (CLEAN && lightCloth(k[0])) g += cap(pts, 42.4, deepOf(k[1]));
+  const lo = CLEAN ? -2.4 : -3.5;
+  g += celOn() ? cap(pts, 38, k[1]) + `<g transform="translate(${lo} ${lo})">${cap(pts, 31, k[0])}</g>` : cap(pts, 38, k[0]);
   const W = pts[pts.length - 1];
   // Gold: every sleeve ends in a cuff (rulebook 14.1), a band a step deeper than the sleeve, so the sleeve has a clean
   // end above the hand.
@@ -1974,7 +1986,7 @@ function arm5(P: Plan, k: Pair, skin: string, sd: number, a: ArmS, o: { part?: '
 }
 /** Gold: the arms hang close beside the robe with a soft bend at the elbow, the hands at the hips touching the robe's
  *  edge (not paddles held out from the body), so the silhouette reads arm, hand, robe. */
-const restArm = (P: Plan, sd: number): ArmS => (GS ? { x: sd * (P.kid ? 58.5 : 70), y: P.kid ? 152 : 178, bend: .1 } : { x: sd * P.rest[0], y: P.rest[1] });
+const restArm = (P: Plan, sd: number): ArmS => (tidy() ? { x: sd * (P.kid ? (CLEAN && !GS ? 64 : 58.5) : 70), y: P.kid ? 152 : 178, bend: .1 } : { x: sd * P.rest[0], y: P.rest[1] });
 /** The cuff band of the robes that have one. */
 const cuffOf = (f: Fig) => f.outfit === 23 ? '#FFC800' : f.outfit === 24 || f.outfit === 26 ? '#FFD84A' : f.outfit === 7 || f.outfit === 25 ? '#f2c14e' : f.outfit === 27 ? '#e6cd8a' : f.outfit === 28 ? '#9e2a2b' : f.outfit === 29 ? '#cfd8ff' : f.outfit === 30 ? '#d8dde8' : DV_CUFF[f.outfit] ?? '';
 
@@ -2072,7 +2084,7 @@ function holdParts(f: Fig, P: Plan, capeOver: boolean, ride = false): { back: st
     if (!H || !o) {
       // Gold: the resting arm hangs in front of the robe (outlined where it crosses it), not hidden behind the body.
       const ra = restArm(P, sd);
-      if (!GS) back += arm5(P, k, skin, sd, ra, { watch: watchOn, cuff });
+      if (!tidy()) back += arm5(P, k, skin, sd, ra, { watch: watchOn, cuff });
       // (under a cape the whole resting arm goes under it, the hand a little closer in, so the sleeve comes straight
       // down out of the cape's edge instead of lying over the cape or jutting out from under it like a pad)
       else if (capeOver) upper += arm5(P, k, skin, sd, { ...ra, x: sd * (P.kid ? 52 : 60), y: ra.y + 4 }, { watch: watchOn, cuff });
@@ -2398,7 +2410,10 @@ function headwear5(f: Fig): string {
   const [C, Cd] = HEADC[f.headC];
   switch (f.head) {
     case 1: {
-      let g = `<path d="M-53,-40 A53,40 0 0 1 53,-40 Z" fill="${C}"/>` + (celOn() ? cel('M-53,-40 A53,40 0 0 1 53,-40 Z', Cd, -14, -8) : '') + rr(-55, -49, 110, 13, 6.5, Cd);
+      // (clean: a white kufi keeps a soft deep edge round its dome and band, so its top shows on a light ground)
+      const ed = CLEAN && lightCloth(C) ? `stroke="${deepOf(Cd)}" stroke-width="4.4" stroke-linejoin="round"` : '';
+      let g = (ed ? `<path d="M-53,-40 A53,40 0 0 1 53,-40 Z" fill="none" ${ed}/>` + rr(-55, -49, 110, 13, 6.5, 'none', ed) : '')
+        + `<path d="M-53,-40 A53,40 0 0 1 53,-40 Z" fill="${C}"/>` + (celOn() ? cel('M-53,-40 A53,40 0 0 1 53,-40 Z', Cd, -14, -8) : '') + rr(-55, -49, 110, 13, 6.5, Cd);
       for (const a of [-50, -25, 0, 25, 50]) { const x = 46 * Math.sin(a * Math.PI / 180), sc = Math.cos(a * Math.PI / 180); g += `<g transform="translate(${n2(x)},-63) scale(${n2(sc)},1) rotate(45)">${rr(-4, -4, 8, 8, 2.5, Cd)}</g>`; }
       return g;
     }
@@ -3136,6 +3151,7 @@ function body5(f: Fig, P: Plan): string {
   s += rr(-17, 40, 34, P.top - 30, 12, GS ? deepOf(SKIN[f.skin][1]) : SKIN[f.skin][1]);
   ROBE5 = torsoD(P, true);
   const id = `fg${++uid}`;
+  if (CLEAN && lightCloth(k[0])) s += `<path d="${torsoD(P)}" fill="none" stroke="${deepOf(k[1])}" stroke-width="4.4" stroke-linejoin="round"/>`;
   s += `<clipPath id="${id}"><path d="${torsoD(P)}"/></clipPath><path d="${torsoD(P)}" fill="${k[0]}"/><g clip-path="url(#${id})">${SUIT ? (SUIT === 'fanous' ? suitBody(P) : otherBody(P, false)) : `<g transform="${OLD(P)}">${robeBody(f)}</g>`}</g>`;
   const flare = SUIT === 'fanous' ? suitFlare(P) : '';
   ROBE5 = '';
