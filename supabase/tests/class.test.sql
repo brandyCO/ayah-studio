@@ -90,7 +90,7 @@ select is((select jsonb_agg(jsonb_build_array(h -> 0, h -> 1, h -> 2, h -> 4, h 
 select is(pg_temp.send(format('[{"t":"heard","id":"h000000013","who":"kaaaaaaaaa2","kind":"new","s":36,"a":1,"b":5,"good":true,"at":%s},{"t":"heard","id":"h000000014","who":"kaaaaaaaaa2","kind":"new","s":36,"a":6,"b":10,"good":false,"at":%s}]',
   (extract(epoch from now() - interval '2 days') * 1000)::bigint, (extract(epoch from now() - interval '1 day') * 1000)::bigint)), '[]'::jsonb, 'five ayat Good, the next five Again');
 select is((select jsonb_agg(h -> 5) from jsonb_array_elements(pg_temp.who('kaaaaaaaaa2') -> 'held') h where h ->> 0 = '36'), '[0]'::jsonb, 'does not count against the five held');
-select is((select (pg_temp.who('kaaaaaaaaa2') -> 'held' -> 0 ->> 3)::int), (extract(epoch from now() - interval '9 days') / 86400)::int, 'with the day of the last Good');
+select is((select (pg_temp.who('kaaaaaaaaa2') -> 'held' -> 0 ->> 3)::int), floor(extract(epoch from now() - interval '9 days') / 86400)::int, 'with the day of the last Good');
 select is(jsonb_array_length(class_history(pg_temp.cid(), 'kaaaaaaaaa2')), 4, 'the whole history can be read');
 
 -- 5. Off the class and back.
@@ -106,16 +106,16 @@ select is(class_preview('000000') ->> 'error', 'code', 'a wrong code');
 select is(class_preview(pg_temp.v('code')) ->> 'teacher', 'Ustadha Maryam', 'the right one shows the teacher and the class');
 select is(class_join(pg_temp.v('code'), 'www.x', '16-17') ->> 'error', 'name', 'a name, not a link');
 select throws_ok($$ select class_join((select v from t where k = 'code'), 'Bilal', '10-12') $$, '22023', null, 'nobody under 13 joins');
-select is(class_join(pg_temp.v('code'), 'Bilal', '16-17') -> 'state' -> 'study' ->> 'teacher', 'Ustadha Maryam', 'Bilal joins');
+select is(class_join(pg_temp.v('code'), 'Bilal', '16-17', false, true) -> 'state' -> 'study' ->> 'teacher', 'Ustadha Maryam', 'Bilal joins');
 insert into t select 'bilal', class_state() -> 'study' ->> 'who';
-select is(class_join(pg_temp.v('code'), 'Bilal', '16-17') -> 'state' -> 'study' ->> 'who', pg_temp.v('bilal'), 'joining twice is one join');
+select is(class_join(pg_temp.v('code'), 'Bilal', '16-17', false, true) -> 'state' -> 'study' ->> 'who', pg_temp.v('bilal'), 'joining twice is one join');
 select is(class_state() -> 'teach', '[]'::jsonb, 'a student sees no code and no class list');
 select throws_ok($$ select class_roster((select v::uuid from t where k = 'class')) $$, 'P0002', null, 'nor the roster');
 select throws_ok($$ select class_apply((select v::uuid from t where k = 'class'), '[]') $$, 'P0002', null, 'nor marks anything');
 select throws_ok($$ select * from public.class_people $$, '42501', null, 'no direct table access');
 select throws_ok($$ select class_state_of('a1a1a1a1-0000-0000-0000-000000000001') $$, '42501', null, 'nobody asks for someone else''s state');
 select pg_temp.act_as('c3c3c3c3-0000-0000-0000-000000000003');
-select is(class_join(pg_temp.v('token'), 'Sara', '13-15', true, false) -> 'state' -> 'study' ->> 'share', 'false', 'Sara joins by link and does not share');
+select is(class_join(pg_temp.v('token'), 'Sara', '13-15', true) -> 'state' -> 'study' ->> 'share', 'false', 'Sara joins by link; nothing is shared until she says so');
 insert into t select 'sara', class_state() -> 'study' ->> 'who';
 select pg_temp.act_as('a1a1a1a1-0000-0000-0000-000000000001');
 select is(class_join(pg_temp.v('code'), 'Me', '18+') ->> 'error', 'own', 'a teacher does not join their own class');

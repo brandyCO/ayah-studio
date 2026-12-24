@@ -157,6 +157,8 @@ const BUILDERS: Record<string, () => Promise<{ mount(root: HTMLElement, at?: str
   notifications: () => import('./native/screens/notifications'),
   ranks: () => import('./native/screens/ranks'),
   class: () => import('./native/screens/classTeach'),
+  'class:study': () => import('./native/screens/classStudy'),
+  cj: () => import('./native/screens/classStudy'),
   drafts: () => import('./native/screens/drafts'),
   hadith: () => import('./native/screens/hadith'),
   season: () => import('./native/screens/season'),
@@ -175,7 +177,7 @@ const FRAME_TAB: Record<string, 'goals' | 'me' | 'ranks'> = { season: 'me', goal
 // Full pages opened over a tab (News, Mail, a hadith and My hadiths, the room, the wardrobe): no tab bar on them, and the
 // player and the reader's bars step aside while they show, as under the rival page and the shop (QA 8 Dec: the bars
 // showed over them with a recitation playing). Back returns to the screen they were opened from (backButton.ts).
-const FULL = new Set(['news', 'notifications', 'hadith', 'class', 'me:room', 'me:wardrobe', 'me:devoted']);
+const FULL = new Set(['news', 'notifications', 'hadith', 'class', 'cj', 'class:study', 'me:room', 'me:wardrobe', 'me:devoted']);
 const fullHash = (h: string) => { const [, v, a] = h.split('/'); return FULL.has(v) || (v === 'me' && FULL.has(`me:${a}`)); };
 const frameTab = (k: string) => (FULL.has(k) ? undefined : FRAME_TAB[k] ?? (k.startsWith('me:') ? 'me' : undefined));
 const builder = (k: string) => {
@@ -289,7 +291,7 @@ async function route() {
   // A phone-drawn tab screen has its frame (the bar the phone draws its own from) in the first frame, before its code
   // has loaded: after a restart that took seconds and the phone's bar went away meanwhile (QA 2026-12-07).
   const fk = !KIT() ? '' : view === 'me' && (a === 'goals' || a === 'challenges') ? 'goals' : view === 'me' ? (!a ? 'me' : !b ? `me:${a}` : '')
-    : view === 'ranks' ? (a ? '' : 'ranks') : ['goals', 'news', 'notifications', 'hadith', 'season'].includes(view) ? view : '';
+    : view === 'ranks' ? (a ? '' : 'ranks') : ['goals', 'news', 'notifications', 'hadith', 'season', 'class', 'cj'].includes(view) ? view : '';
   const ft = fk && BUILDERS[fk] ? frameTab(fk) : undefined;
   if (ft && !screen.querySelector(':scope > nav.tabbar')) screen.append(tabBar(ft));
   if (tabKey) shownTab = tabKey;
@@ -404,9 +406,12 @@ async function route() {
     } else if (view === 'hadith') {
       // A prayer notification's hadith (#/hadith/{id}) or My hadiths (#/hadith).
       { const b = builder('hadith'); c = b ? (await b()).mount(screen, String(Number(a) || 0)) : await (await import('./ui/hadith')).showHadith(screen, Number(a) || 0); }
-    } else if (view === 'class' && builder('class')) {
-      // Monaya Class (docs/class.md): the teacher's class, one student (#/class/{who}); the phone's kit only.
-      c = (await builder('class')!()).mount(screen, a || '');
+    } else if (view === 'class' || (view === 'cj' && a)) {
+      // Monaya Class (docs/class.md): the teacher's class and one student (#/class/{who}); joining (#/class/join, the link
+      // #/cj/{token}) and the student's own page (#/class/study). The phone's kit only; the web says where to find it.
+      const on = (await import('./together/cls')).classOn(), st = view === 'cj' || a === 'join' || a === 'study', b = on ? builder(st ? 'class:study' : 'class') : undefined;
+      if (!on) { location.replace('#/goals'); return; }
+      c = b ? (await b()).mount(screen, view === 'cj' ? `t:${a}` : a || '') : await (await import('./ui/classWeb')).showClassWeb(screen);
     } else if (view === 'notifications') {
       { const b = builder('notifications'); c = b ? (await b()).mount(screen) : await (await import('./ui/notifications')).showNotifications(screen); }
     } else if (view === 'drafts') {
@@ -569,6 +574,8 @@ setTimeout(() => void import('./ui/seasonCard').then((m) => m.initSeason()), 250
 setTimeout(() => void import('./data/devotedBoot').then((m) => m.initDevoted()), 3000);
 // Ranks: the day's checked totals go to the server when they change (signed in with Google only).
 later(() => void import('./together/ranks').then((m) => m.watchRanks()));
+// Monaya Class (together/cls.ts), behind its switch: marks waiting to go out, what a teacher or a student should be told.
+later(() => { if (import.meta.env.VITE_CLASS === '1' || localStorage.getItem('flag:class') === 'on') void import('./together/clsNotes').then((m) => m.startClass()); });
 // The phone short of memory (Sentry AYAH-STUDIO-P: Android killed the page for memory while it was on screen): the
 // still pictures of tabs left go first, then (critical, or far down the list in the background) the screens kept
 // hidden, which are built again when their tab is tapped. Leaving the app (20) keeps them, so coming back stays instant.

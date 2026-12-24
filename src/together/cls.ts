@@ -99,7 +99,7 @@ export const waiting = (cid?: string) => { const q = store().q; return cid ? (q[
 
 function take(st: ClassState | null) {
   const m = store();
-  m.k.st = st; m.k.at = Date.now();
+  m.k.st = st?.study ? { ...st, study: withOut(st.study) } : st; m.k.at = Date.now();
   // A class closed for good takes its roster along; one still in the list keeps it.
   for (const c of Object.keys(m.k.rosters)) if (!st?.teach.some((x) => x.id === c)) { delete m.k.rosters[c]; }
   changed({ kept: true });
@@ -114,9 +114,10 @@ function takeRoster(r: Roster) {
 }
 
 let asking: Promise<ClassState | null> | null = null;
+/** Asks for the classes; what a student's phone still has to say goes first, so the answer has it. */
 export function refreshClass(): Promise<ClassState | null> {
   const who = id();
-  asking ??= rpc<ClassState | null>('class_state').then((st) => (id() === who ? take(st) : st)).finally(() => { asking = null; });
+  asking ??= (read(`clsOut:${who}`, null) ? sendStudy() : Promise.resolve()).then(() => rpc<ClassState | null>('class_state')).then((st) => (id() === who ? take(st) : st)).finally(() => { asking = null; });
   return asking;
 }
 const rostering = new Map<string, Promise<Roster>>();
@@ -178,7 +179,7 @@ export function flush(): Promise<void> {
           flight = ''; sent = 0; tries = 0;
           m.k.rosters[cid] = res.roster;
           changed({ queue: true, kept: true });
-          if (res.refused.length) dispatchEvent(new CustomEvent('class-refused', { detail: res.refused.map((x) => ({ ...x, op: batch[x.i] })) }));
+          if (res.refused.length) dispatchEvent(new CustomEvent('class-refused', { detail: { cid, list: res.refused.map((x) => ({ why: x.why, op: batch[x.i] })) } }));
         } catch (e) {
           flight = ''; sent = 0;
           if (e instanceof ClassError && /no such class/i.test(e.message)) { delete m.q[cid]; delete m.k.rosters[cid]; changed({ queue: true, kept: true }); break; }
@@ -235,9 +236,16 @@ function patchStudy(f: (s: Study) => Study) {
   const m = store();
   if (m.k.st?.study) { m.k.st = { ...m.k.st, study: f(m.k.st.study) }; changed({ kept: true }); }
 }
+/** What has not gone out yet stays on top of an answer that was asked for before it. */
+function withOut(s: Study): Study {
+  const out = read<Out>(`clsOut:${id()}`, {}), saw = <T extends { id: string; seen: boolean }>(l: T[]) => l.map((x) => (out.seen?.includes(x.id) ? { ...x, seen: true } : x));
+  return { ...s, share: out.share ?? s.share, record: s.record && (out.share ?? true), heard: saw(s.heard), cheers: saw(s.cheers),
+    portions: s.portions.map((x) => { const o = out.prog?.[x.id]; return o ? { ...x, prog: Math.max(x.prog, Math.min(o.n, x.b - x.a + 1)), ready: o.ready ?? x.ready } : x; }) };
+}
 function tell(p: Out) {
-  const key = `clsOut:${id()}`, was = read<Out>(key, {});
-  write(key, { ...was, ...p, prog: { ...was.prog, ...p.prog }, seen: [...new Set([...(was.seen ?? []), ...(p.seen ?? [])])] });
+  const key = `clsOut:${id()}`, was = read<Out>(key, {}), prog = { ...was.prog };
+  for (const [k, v] of Object.entries(p.prog ?? {})) prog[k] = { n: Math.max(v.n, prog[k]?.n ?? 0), ready: v.ready ?? prog[k]?.ready };
+  write(key, { ...was, ...p, prog, seen: [...new Set([...(was.seen ?? []), ...(p.seen ?? [])])] });
   studySoon();
 }
 /** Ayat of a portion learned in the app: from the surah's own path (ayah 1 on) and from lessons on exactly these ayat. */
@@ -250,6 +258,19 @@ export function noteLearned(s: number, a: number, b: number) {
     patchStudy((x) => ({ ...x, portions: x.portions.map((y) => (y.id === p.id ? { ...y, prog: n } : y)) }));
     tell({ prog: { [p.id]: { n } } });
   }
+}
+/** Opens the lesson for a portion: the next few ayat not learned yet, or all of it from memory once it is learned (and
+ *  for a review). The lesson's back and its end lead to the class again. */
+export async function startPortion(p: Portion) {
+  let from = p.a, to = p.b, recite = true;
+  if (p.kind === 'new' && p.prog < p.b - p.a + 1) {
+    recite = false;
+    from = to = p.a + p.prog;
+    const w = (await surahText(p.s)).map((x) => x.split(' ').length - 1);
+    for (let n = w[from - 1]; to < p.b && to - from < 4 && n + w[to] <= 40; to++) n += w[to];
+  }
+  try { sessionStorage.setItem('lessonHome', '#/class/study'); } catch { /* private window */ }
+  location.hash = `#/learn/${p.s}/${recite ? 'r' : 'm'}${from}-${to}`;
 }
 export function sayReady(p: Portion, ready: boolean) {
   patchStudy((x) => ({ ...x, portions: x.portions.map((y) => (y.id === p.id ? { ...y, ready } : y)) }));
@@ -310,7 +331,11 @@ export function watchClass() {
     if (!mine()) return;
     void refreshClass().then((st) => { if (st?.study) studySoon(); }).catch(() => {});
   };
-  onAccount(() => { mem = null; shown.clear(); dispatchEvent(new Event('class-changed')); setTimeout(quiet, 4500); });
+  onAccount((a) => {
+    mem = null; shown.clear(); dispatchEvent(new Event('class-changed')); setTimeout(quiet, 4500);
+    // Signed in from a class's page (the web leaves the page for it): back to where it was asked.
+    if (a) try { const h = sessionStorage.getItem('classAfter'); if (h) { sessionStorage.removeItem('classAfter'); if (location.hash !== h) location.hash = h; } } catch { /* private window */ }
+  });
   addEventListener('online', () => { if (waiting()) soon(800); studySoon(); });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { if (waiting()) void flush(); return; }

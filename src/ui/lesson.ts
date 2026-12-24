@@ -66,6 +66,8 @@ function pref<T extends string>(key: string, ok: readonly T[], d: T): T {
   try { const v = localStorage.getItem(key) as T; return ok.includes(v) ? v : d; } catch { return d; }
 }
 function setPref(key: string, v: string) { try { localStorage.setItem(key, v); } catch { /* ignore */ } }
+/** Where a lesson opened from a class leads back to (read once). */
+const takeHome = () => { try { const v = sessionStorage.getItem('lessonHome'); sessionStorage.removeItem('lessonHome'); return v && v.startsWith('#/') ? v : null; } catch { return null; } };
 const learnReciter = () => {
   try { const v = Number(localStorage.getItem('learnReciter')); if (TIMED_RECITERS.some((r) => r.id === v)) return v; } catch { /* ignore */ }
   return timedReciterById(reelReciter(DEFAULT_RECITER)).id;
@@ -83,8 +85,11 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
   // Memorise on the page (owner decision 2026-11-30): ayat picked in Read (#/learn/S/mA-B). Ayat that carry on from
   // what was learned count as the surah's next lesson; ayat already learned are recited from memory; ayat further on
   // are memorised on their own (counted for the day's goal, the surah's run from ayah 1 untouched).
-  const pick = /^m(\d+)-(\d+)$/.exec(mode ?? '');
+  // rA-B: the same, recited from memory whatever was learned (a class's review, or a portion learned to its end).
+  const pick = /^[mr](\d+)-(\d+)$/.exec(mode ?? ''), recite = !!pick && mode![0] === 'r';
   let free = false;
+  // Opened from a class's portion (together/cls.ts): back and the end lead there.
+  const home = pick ? takeHome() : null;
   const [meta, arabic, trans, meanings, wordMap] = await Promise.all([
     loadMeta(), surahText(s), surahTranslation(s).catch(() => [] as string[]),
     surahWordMeanings(s).catch(() => [] as string[]), loadWordMap().catch(() => ({} as Record<string, string>))]);
@@ -109,7 +114,7 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
     if (pick && !after) {
       const a = Math.max(1, Math.min(m.ayahs, Number(pick[1]))), b = Math.max(a, Math.min(m.ayahs, Number(pick[2])));
       range = [a, b];
-      if (tr.full || b <= tr.learned) { step = 'link'; return; }
+      if (recite || tr.full || b <= tr.learned) { step = 'link'; return; }
       step = 'new';
       free = a > tr.learned + 1;
       return;
@@ -194,7 +199,7 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
   const focusBtn = h('button', { class: 'icon-btn ls-focus-btn', type: 'button', onclick: () => { setPref('learnFocus', focusOn() ? 'off' : 'on'); paintFocus(); paintActions(); } });
   if (!K) root.append(
     h('header', { class: 'ls-head' },
-      h('a', { class: 'icon-btn back-btn', href: pick ? lastRead() : '#/learn', 'aria-label': pick ? t('tab.read') : lt('learn.backToPath') }, icon('back', 22)),
+      h('a', { class: 'icon-btn back-btn', href: home ?? (pick ? lastRead() : '#/learn'), 'aria-label': home ? t('common.close') : pick ? t('tab.read') : lt('learn.backToPath') }, icon('back', 22)),
       h('div', { class: 'ls-title' }, h('h1', {}, surahName(m)), ref),
       noorBtn, focusBtn, moreBtn, art),
     phaseEl,
@@ -222,6 +227,7 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
   // badge climbs) only after a recitation the voice followed to its last word; the grade then comes from what it
   // heard. Elsewhere (no Arabic recognition, microphone refused) the learner's own check counts, and a badge stays
   // where it is until a review is heard.
+  // (A class's portion is not held to it: the teacher hears it themselves.)
   let heardAll = false;
   let harakatOn = false;
   void followChecksHarakat().then((x) => { harakatOn = x; });
@@ -507,7 +513,7 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
           if (quick) { toast(lt('learn.quickNotYet')); const n = nextQuick(s); location.replace(n ? `#/learn/${n}/tasmi` : '#/learn'); return; }
           level = Math.max(0, level - 1); go(step === 'new' ? 'practice' : 'memory');
         }),
-        ...(canFollow && !heardAll
+        ...(canFollow && !heardAll && !home
           ? [primary(lt('learn.voiceGate'), () => { phase = 'listen'; go('memory'); void toggleFollow(); }), h('p', { class: 'ls-hint muted small' }, lt('learn.voiceGateHint'))]
           : [verdict >= 1 || !heardAll ? pick(1, lt('learn.someSlips'), (el) => { keepWeak(); void pass(false, el); }) : '',
             verdict >= 2 || !heardAll ? pick(2, lt('learn.hadIt'), (el) => { keepWeak(); void pass(true, el); }) : '']));
@@ -671,9 +677,9 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
     pop.hidden = true; natPop = null;
     peeked.clear();
     if (K) {
-      natKind = p === 'meaning' ? 'meaning' : p === 'drill' ? new DrillRun(kindCtx(), practice ? (n) => void practiceDone(n) : (n) => { drillMissed = n; go('memory'); }, practice ? null : { wrong: dimLamp }, () => nat?.paint()) : null;
+      natKind = p === 'meaning' ? 'meaning' : p === 'drill' ? new DrillRun(kindCtx(), practice ? (n) => void practiceDone(n) : (n) => { drillMissed = n; go('memory'); }, practice || home ? null : { wrong: dimLamp }, () => nat?.paint()) : null;
       (globalThis as { __drill?: unknown }).__drill = natKind; // (benches answer through it)
-    } else kindEl = p === 'meaning' ? meaningCards(kindCtx()) : p === 'drill' ? (practice ? drills(kindCtx(), (n) => void practiceDone(n)) : drills(kindCtx(), (n) => { drillMissed = n; go('memory'); }, drillLamps())) : null;
+    } else kindEl = p === 'meaning' ? meaningCards(kindCtx()) : p === 'drill' ? (practice ? drills(kindCtx(), (n) => void practiceDone(n)) : drills(kindCtx(), (n) => { drillMissed = n; go('memory'); }, home ? undefined : drillLamps())) : null;
     if (!K && root.classList.contains('ls-focus') && !reduced()) textEl.animate([{ opacity: 0.25, filter: 'blur(2px)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 420, easing: 'ease-out' });
     textEl.scrollTop = 0;
     if ((p === 'memory' || p === 'check') && !pageView()) textEl.scrollTop = 0;
@@ -719,7 +725,7 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
   const spent = () => performance.now() - t0 - away - (hidAt ? performance.now() - hidAt : 0);
 
   function startStep() {
-    if (step === 'new' && lamps().n === 0) { rest(); return; }
+    if (step === 'new' && lamps().n === 0 && !home) { rest(); return; } // what a teacher set is never held back
     doneEl.hidden = true; natEnd = null;
     t0 = performance.now(); away = 0; hidAt = document.hidden ? t0 : 0;
     drillMissed = -1;
@@ -994,7 +1000,7 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
     const stats: MomentStat[] = [{ text: lt(step === 'new' ? 'learn.timeLearn' : 'learn.timeMemo', { t: spentLabel(spent()) }), icon: 'time' }];
     if (flawless) { if (!free) markFlawless(s, range[1]); addFlawless(); stats.push({ text: lt('learn.flawless', { n: 10 }), icon: 'flawless' }); }
     if (earned) stats.push({ text: lt('learn.lampEarned'), icon: 'lamp' });
-    if (step === 'new' || step === 'whole' || free) dispatchEvent(new CustomEvent('ayat-by-heart', { detail: { s, a: range[0], b: range[1] } })); // a class portion moves on
+    if (!practice) dispatchEvent(new CustomEvent('ayat-by-heart', { detail: { s, a: range[0], b: range[1] } })); // a class portion moves on
     natStats = { xp: 15 + (flawless ? 10 : 0), time: spentLabel(spent()), perfect: flawless, slips: new Set([...helped, ...missed]).size };
     if (pick && (free || step === 'link')) {
       // Picked on the page: memorised (or recited again) on their own; the surah's run from ayah 1 stays as it was.
@@ -1046,7 +1052,7 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
     const after = tree(s)!;
     await moment;
     const was = step;
-    if (was === 'new' && range[0] > 1 && !free) { await plan('new'); startStep(); return; }
+    if (was === 'new' && range[0] > 1 && !free && !home) { await plan('new'); startStep(); return; }
     if (was === 'link' && reviewFirst) {
       // Watered by reciting what was learned: on to the next new ayat, as a day's lesson goes.
       reviewFirst = false;
@@ -1095,6 +1101,15 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
     status.textContent = '';
     doneEl.hidden = false;
     paintHead();
+    if (home) {
+      const { cl } = await import('../i18n/classroom');
+      const back = cl('cl.backClass');
+      natEnd = { k: 'done', stats: natStats ?? undefined, tier: hifzAt(tr)?.tier ?? 0, state: tr.full ? '' : 'locked', title: lt('learn.doneToday'), sub: uiRef(m, range[0], range[1]),
+        acts: [{ t: 'b', main: true, label: back, on: () => { location.hash = home; } }] };
+      nat?.paint();
+      if (!K) doneEl.replaceChildren(h('h2', {}, lt('learn.doneToday')), h('p', { class: 'muted' }, uiRef(m, range[0], range[1])), h('div', { class: 'ls-done-actions' }, h('a', { class: 'primary brand-btn', href: home }, back)));
+      return;
+    }
     const next = tr.full ? null : nextChunk(tr.learned, m.ayahs, tr.chunk, typeof tr.chunk === 'number' ? [] : await places());
     const label = tr.full ? null : next ? lt(next[0] === next[1] ? 'learn.goAyah' : 'learn.goAyat', { a: next[0], b: next[1] }) : lt('learn.goWhole');
     natEnd = { k: 'done', stats: natStats ?? undefined, tier: hifzAt(tr)?.tier ?? 0, state: tr.full ? '' : 'locked', title: lt(tr.full ? (was === 'whole' ? 'learn.doneHeld' : 'learn.doneReviewed') : 'learn.doneToday'),
@@ -1208,7 +1223,7 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
           if (quick) { toast(lt('learn.quickNotYet')); const n = nextQuick(s); location.replace(n ? `#/learn/${n}/tasmi` : '#/learn'); return; }
           level = Math.max(0, level - 1); go(step === 'new' ? 'practice' : 'memory');
         }));
-        if (canFollow && !heardAll) {
+        if (canFollow && !heardAll && !home) {
           out.push(b(lt('learn.voiceGate'), () => { phase = 'listen'; go('memory'); void toggleFollow(); }, true), { t: 'p', muted: true, text: lt('learn.voiceGateHint') });
         } else {
           if (verdict >= 1 || !heardAll) out.push(pick(1, lt('learn.someSlips'), () => { keepWeak(); void pass(false, null); }));
@@ -1223,7 +1238,7 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
       ? [['meaning', 'learn.phMeaning'], ['listen', 'learn.phListen'], ['practice', 'learn.phPractice'], ['drill', 'learn.phDrill'], ['memory', 'learn.phMemory']] : [];
     const figure = await import('./actor').then((x) => x.myFigureCode() ?? '').catch(() => '');
     nat = K.mountLessonKit(root, {
-      s, title: surahName(m), back: pick ? lastRead() : '#/learn', backLabel: pick ? t('tab.read') : lt('learn.backToPath'), figure,
+      s, title: surahName(m), back: home ?? (pick ? lastRead() : '#/learn'), backLabel: home ? t('common.close') : pick ? t('tab.read') : lt('learn.backToPath'), figure,
       ref: () => (range[0] === range[1] ? `${s}:${range[0]}` : `${s}:${range[0]}–${range[1]}`),
       badge: () => { const hz = hifzAt(tree(s)!); return { tier: hz?.tier ?? 0, state: hz ? (hz.due ? 'due' : '') : 'locked' }; },
       steps: () => practice ? [{ label: fe('pr.btn'), on: true }]

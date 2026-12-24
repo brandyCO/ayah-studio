@@ -328,7 +328,7 @@ export function mount(root: HTMLElement, at = ''): () => void {
     const heldCard = card(L, { k: 'hd', gap: 8, p: [14, 16, 14, 16] }, row({ al: 'c', gap: 8 }, { ...cap(L, cl('cl.held')), grow: 1 }, h.full.length ? tx(cl('cl.heldN', { n: h.full.length }), 14, L.muted, { wt: 800, fit: true }) : null),
       names.length ? tx(names.join(SEP()), 16, L.text, { wt: 700 }) : tx(cl('cl.heldNone'), 15, L.muted, { wt: 600 }), app ? tx(cl('cl.heldApp', { n: app }), 14, L.muted, { wt: 700 }) : null);
     const pastCard = older.length ? card(L, { k: 'ps', gap: 2, p: [14, 16, 10, 16] }, cap(L, cl('cl.past')), ...older.slice(0, past ? 60 : 5).map((x) => row({ k: x.id, minH: 44, gap: 10, al: 'c' },
-      colN({ grow: 1 }, tx(what(x), 16, L.text, { wt: 700, ln: 1 }), tx([dayWord(dayOf(x.at)), lineText(x)].filter(Boolean).join(SEP()), 13, L.muted, { wt: 600, ln: 1 })), tx(cl(x.good ? 'cl.mGood' : 'cl.mAgain'), 14, x.good ? G : O, { wt: 800, fit: true }))),
+      colN({ grow: 1 }, tx(what(x), 16, L.text, { wt: 700, ln: 1 }), tx([dayWord(dayOf(x.at)), lineText(x)].filter(Boolean).join(SEP()), 13, L.muted, { wt: 600, ln: 2 })), tx(cl(x.good ? 'cl.mGood' : 'cl.mAgain'), 14, x.good ? G : O, { wt: 800, fit: true }))),
     !past && (older.length > 5 || p.heard.length >= 8) ? row({ jc: 'c' }, link(L, cl('cl.more'), tp.on(() => { void classHistory(c.id, p.who).then((l) => { past = l.filter((x) => dayOf(x.at) !== now); scr.paint(); }).catch(failed); }))) : null) : null;
 
     const next = sorted(r, 'need', wordsOf).find((x) => x.who !== p.who && !x.paused && !heardToday(x));

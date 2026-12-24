@@ -78,10 +78,11 @@ export const shapes = (L: Look, n = 4): N => colN({ gap: 12, p: [16, 16, 120, 16
 export async function head(tp: Taps, L: Look, title: string, sub: string, back: () => void, ...acts: { icon: string; label: string; go: () => void }[]): Promise<N> {
   const [b, ...ks] = await Promise.all([iconArt('back', 22, L.text), ...acts.map((a) => iconArt(a.icon, 22, L.text))]);
   const top = backBar(L, b, tp.on(() => { haptic(6); back(); }), t('common.close'), title, ...acts.map((a, i) => iconBtn(ks[i], tp.on(() => { haptic(6); a.go(); }), a.label)));
-  if (sub) {
-    const bar = top.kids?.[0];
-    const i = bar?.kids?.findIndex((x) => x.t === 'x') ?? -1;
-    if (bar?.kids && i >= 0) bar.kids[i] = colN({ grow: 1 }, { ...bar.kids[i], grow: undefined }, tx(sub, 13, L.muted, { wt: 700, ln: 1 }));
+  // The title as heavy as the other screens' (their stylesheets say so, ui/screens.css), with a line under it.
+  const kids = top.kids?.[0]?.kids, i = kids?.findIndex((x) => x.t === 'x') ?? -1;
+  if (kids && i >= 0) {
+    const h1 = { ...kids[i], wt: 900 };
+    kids[i] = sub ? colN({ grow: 1 }, { ...h1, grow: undefined }, tx(sub, 13, L.muted, { wt: 700, ln: 1 })) : h1;
   }
   return top;
 }

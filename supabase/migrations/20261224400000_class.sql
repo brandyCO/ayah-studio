@@ -625,7 +625,7 @@ begin
     'full', public.class_count(c.teacher) >= public.class_seats(c.teacher));
 end $$;
 
-create or replace function public.class_join(p text, p_name text, p_age text, p_eu boolean default false, p_share boolean default true) returns jsonb
+create or replace function public.class_join(p text, p_name text, p_age text, p_eu boolean default false, p_share boolean default false) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare me uuid := public.fam_me(); c public.classes; n text := public.class_clean(p_name, 24); old public.class_people;
 begin
@@ -647,11 +647,11 @@ begin
   if public.class_count(c.teacher) >= public.class_seats(c.teacher) then return jsonb_build_object('error', 'full'); end if;
   select * into old from public.class_people where class = c.id and user_id = me;
   if found then
-    update public.class_people set gone_at = null, gone_by = null, name = n, age_band = p_age, eu = coalesce(p_eu, false), share = coalesce(p_share, true)
+    update public.class_people set gone_at = null, gone_by = null, name = n, age_band = p_age, eu = coalesce(p_eu, false), share = coalesce(p_share, false)
       where class = c.id and who = old.who;
   else
     insert into public.class_people (class, who, user_id, name, age_band, eu, share)
-      values (c.id, public.class_new_who(c.id), me, n, p_age, coalesce(p_eu, false), coalesce(p_share, true));
+      values (c.id, public.class_new_who(c.id), me, n, p_age, coalesce(p_eu, false), coalesce(p_share, false));
   end if;
   return jsonb_build_object('state', public.class_state_of(me));
 end $$;

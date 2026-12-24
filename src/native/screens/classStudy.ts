@@ -1,0 +1,188 @@
+// Monaya Class, the student's side (13 and up; docs/class.md): #/class/join and #/cj/{token} (join with a code or a link) and
+// #/class/study (what the teacher set, what they said, leaving), drawn by the phone's kit from src/together/cls.ts. What the
+// teacher will see is said before joining; there is no writing to each other, only fixed lines.
+import { colN, row, type N } from '../nativeUi';
+import { nativeSheet } from '../kit';
+import { alpha, card, chip, iconArt, img, mix, signInHero, surface, tx, type Built, type Look, type Taps } from './base';
+import { ask, btn, cap, dayWord, green, head, letterDisc, link, loadSurahs, orange, pickLine, pill, shapes, what } from './classParts';
+import { cheerLine, portionCard, said } from './classCards';
+import { account, onAccount } from '../../cloud/auth';
+import { cl, type ClassKey } from '../../i18n/classroom';
+import { dir, t } from '../../i18n';
+import { classErrorKey, classJoin, classKept, classLeave, classPreview, classReport, refreshClass, studySeen, studyShare, type AgeBand, type ClassPreview } from '../../together/cls';
+import { dayNum, localKey, type Hearing } from '../../data/classPlan';
+import { myFigureCode } from '../../ui/actor';
+import { haptic, toast } from '../../ui/dom';
+import { lastRead } from '../../ui/prefs';
+
+const nav = (h: string) => { location.hash = h; };
+const failed = (e: unknown) => toast(cl(classErrorKey(e) as ClassKey));
+const dayOf = (iso: string) => dayNum(localKey(Date.parse(iso)));
+/** Arabic and Persian digits typed or pasted, and everything that is not a digit. */
+const digits = (s: string) => s.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x6f0)).replace(/\D/g, '').slice(0, 6);
+
+export function mount(root: HTMLElement, at = 'study'): () => void {
+  return at === 'study' ? study(root) : join(root, at.startsWith('t:') ? at.slice(2) : '');
+}
+
+// ---------------------------------------------------------------- joining
+
+function join(root: HTMLElement, token: string): () => void {
+  let code = '', name = (account()?.name ?? '').split(' ')[0].slice(0, 24), age: AgeBand | null = null, eu = false, share: boolean | null = null;
+  let found: ClassPreview | null = null, why = '', busy = false, first = true, asked = '';
+
+  async function find(p: string) {
+    if (!p || busy || !account()) return;
+    busy = true; asked = p; why = ''; scr.paint();
+    try {
+      const r = await classPreview(p);
+      if (r.error) { why = cl(`cl.x.${r.error}` as ClassKey); haptic(8); } else { found = r; first = true; haptic(12); }
+    } catch (e) { why = cl(classErrorKey(e) as ClassKey); }
+    busy = false; scr.paint();
+  }
+  async function go() {
+    if (busy || !found) return;
+    if (!name.trim()) { why = cl('cl.x.name'); haptic(8); scr.paint(); return; }
+    if (!age) { why = cl('cl.x.age'); haptic(8); scr.paint(); return; }
+    if (share === null) { why = cl('cl.x.share'); haptic(8); scr.paint(); return; }
+    busy = true; why = ''; scr.paint();
+    try {
+      const bad = await classJoin(token || code, name, age, age === '13-15' && eu, share);
+      if (bad) { why = cl((/^(code|tries|name|own|already|full)$/.test(bad) ? `cl.x.${bad}` : 'cl.e.other') as ClassKey); haptic(8); }
+      else { haptic(14); toast(cl('cl.joined')); location.replace('#/class/study'); return; }
+    } catch (e) { why = cl(classErrorKey(e) as ClassKey); }
+    busy = false; scr.paint();
+  }
+
+  const build = async (tp: Taps, L: Look): Promise<Built> => {
+    const top = await head(tp, L, cl('cl.join'), '', () => (found && !token ? (found = null, why = '', first = true, scr.paint()) : history.length > 1 ? history.back() : nav('#/goals')));
+    if (!account()) {
+      const open = () => { try { sessionStorage.setItem('classAfter', location.hash); } catch { /* private window */ } void import('../../ui/account').then((m) => m.openAccount()); };
+      return { top, body: colN({ p: [16, 16, 120, 16], gap: 14 },
+        await signInHero(tp, L, { k: 'cj-in', title: cl('cl.join'), sub: cl('cl.studentIn'), label: cl('cl.joinSignIn'), tap: tp.on(open), code: myFigureCode(), dark: L.dark }), await sees(L), tx(cl('cl.young'), 14, L.muted, { wt: 600, ta: 'c' })) };
+    }
+    const mine = classKept()?.study;
+    if (mine) {
+      return { top, body: colN({ p: [24, 16, 120, 16], gap: 14 }, classCard(L, mine.name, mine.teacher), tx(cl('cl.x.already'), 16, L.muted, { wt: 600, ta: 'c' }), btn(L, cl('cl.set.mine'), tp.on(() => location.replace('#/class/study')))) };
+    }
+    const s = first; first = false;
+    if (!found) {
+      if (token && (busy || !why)) return { top, body: shapes(L) };
+      return { top, body: colN({ p: [20, 16, 60, 16], gap: 14 },
+        tx(cl('cl.enterCode'), 21, L.text, { wt: 900 }),
+        colN({ id: 'f:code', h: 68, r: 18, bg: L.card, bd: [2, why ? orange(L) : L.outline] }),
+        why ? tx(why, 15, orange(L), { wt: 700 }) : null,
+        btn(L, cl('cl.check'), tp.on(() => void find(code)), code.length === 6 ? 'go' : 'grey', { op: busy ? 0.6 : 1 }),
+        tx(cl('cl.young'), 14, L.muted, { wt: 600 })),
+      fields: [{ id: 'f:code', num: true, hint: '000 000', c: L.text, hc: alpha(L.muted, 0.45), z: 32, pad: 18, enter: 'go', focus: true, ...(s ? { value: code } : {}) }] };
+    }
+    if (found.mine || found.full) {
+      return { top, body: colN({ p: [24, 16, 120, 16], gap: 14 }, classCard(L, found.name, found.teacher), tx(cl(found.mine ? 'cl.x.own' : 'cl.x.full'), 16, L.muted, { wt: 600, ta: 'c' }), found.mine ? btn(L, cl('cl.set.mine'), tp.on(() => nav('#/class'))) : null) };
+    }
+    const ck = await iconArt('check', 18, L.ink);
+    const tick = (k: string, on: boolean, label: string, flip: () => void) => row({ k, gap: 12, al: 'c', minH: 48, tap: tp.on(() => { flip(); haptic(6); scr.paint(); }), label },
+      colN({ w: 28, h: 28, r: 8, fit: true, al: 'c', jc: 'c', bg: on ? L.accent : L.card, bd: [2, on ? L.accent : L.outline] }, on ? img(ck, 18) : null), tx(label, 16, L.text, { wt: 700, grow: 1 }));
+    return { top, body: colN({ p: [16, 16, 40, 16], gap: 16 }, classCard(L, found.name, found.teacher),
+      colN({ gap: 6 }, tx(cl('cl.yourName'), 14, L.muted, { wt: 800 }), colN({ id: 'f:name', h: 52, r: 14, bg: L.card, bd: [1.5, L.outline] })),
+      colN({ gap: 8 }, tx(cl('cl.age'), 14, L.muted, { wt: 800 }),
+        row({ gap: 8, wrap: true }, ...(['13-15', '16-17', '18+'] as AgeBand[]).map((x, i) => chip(L, cl((['cl.a13', 'cl.a16', 'cl.a18'] as const)[i]), tp.on(() => { age = x; why = ''; haptic(6); scr.paint(); }), age === x, { k: x }))),
+        token ? tx(cl('cl.young'), 14, L.muted, { wt: 600 }) : null),
+      age === '13-15' ? tick('eu', eu, cl('cl.eu'), () => { eu = !eu; }) : null,
+      // Asked, never chosen for them (students from 13 on).
+      await sees(L, cl('cl.shareAsk'), share === false, row({ gap: 8, wrap: true }, ...([true, false] as const).map((x) => chip(L, cl(x ? 'cl.shareYes' : 'cl.shareNo'), tp.on(() => { share = x; why = ''; haptic(6); scr.paint(); }), share === x, { k: `s${x}` }))))),
+    dock: colN({ p: [10, 16, 16, 16], gap: 8, bg: L.bg }, why ? tx(why, 15, orange(L), { wt: 700, ta: 'c' }) : null, btn(L, cl('cl.joinBtn'), tp.on(() => void go()), 'go', { op: busy ? 0.6 : 1 })),
+    fields: [{ id: 'f:name', c: L.text, hc: L.muted, z: 18, pad: 14, enter: 'done', rtl: dir() === 'rtl', ...(s ? { value: name } : {}) }] };
+  };
+
+  const scr = surface('class-join', root, build, ['theme-changed', 'class-changed'], (f, v, submit) => {
+    if (f === 'f:name') { name = v.slice(0, 24); return; }
+    const was = code; code = digits(v);
+    if (code.length === 6 && (submit || (code !== was && code !== asked))) void find(code);
+    else if (was.length === 6 !== (code.length === 6) || (why && code !== asked)) { why = ''; scr.paint(); }
+  });
+  const load = () => { if (!account()) return; void refreshClass().catch(() => {}).then(() => scr.paint()); if (token && !found) void find(token); };
+  let was = account()?.id ?? null;
+  const stop = onAccount((a) => { if ((a?.id ?? null) === was) return; was = a?.id ?? null; try { sessionStorage.removeItem('classAfter'); } catch { /* private window */ } if (!name) name = (a?.name ?? '').split(' ')[0].slice(0, 24); scr.paint(); load(); });
+  load();
+  return () => { stop(); scr.gone(); };
+}
+const classCard = (L: Look, name: string, teacher: string): N => {
+  const G = green(L);
+  return colN({ k: 'cls', r: 20, p: [18, 16, 18, 16], gap: 6, al: 'c', bg: mix(G, L.card, L.dark ? 0.12 : 0.08), bd: [2, mix(G, L.card, 0.42)], edge: [4, mix(G, L.card, 0.42)] },
+    tx(name, 25, L.text, { wt: 900, ta: 'c' }), tx(teacher, 16, L.muted, { wt: 700, ta: 'c' }));
+};
+/** What a teacher sees of a student, said before joining and in the class's settings (`off`: not shared). */
+async function sees(L: Look, title = cl('cl.sees'), off = false, choice: N | null = null): Promise<N> {
+  const ck = await iconArt('check', 18, green(L));
+  return card(L, { k: 'sees', gap: 10, p: [16, 16, 16, 16] }, tx(title, 18, L.text, { wt: 900 }),
+    colN({ gap: 10, op: off ? 0.4 : 1 }, ...(['cl.s1', 'cl.s2', 'cl.s3', 'cl.s4'] as const).map((k) => row({ gap: 10, al: 's' }, img(ck, 18), tx(cl(k), 16, L.text, { wt: 600, grow: 1 })))),
+    choice, tx(cl(off ? 'cl.shareLater' : 'cl.seesNot'), 14, L.muted, { wt: 600 }));
+}
+
+// ---------------------------------------------------------------- the student's class
+
+function study(root: HTMLElement): () => void {
+  let err = '';
+  /** What was new when the page opened stays on top until it is left. */
+  const fresh = new Set<string>();
+
+  const build = async (tp: Taps, L: Look): Promise<Built> => {
+    const back = () => (history.length > 1 ? history.back() : nav('#/goals'));
+    const kept = classKept(), st = kept?.study;
+    if (!account() || (kept && !st)) { queueMicrotask(() => location.replace('#/class/join')); return { top: await head(tp, L, cl('cl.join'), '', back), body: shapes(L) }; }
+    if (!st) return { top: await head(tp, L, cl('cl.fromTeacher'), '', back), body: err ? colN({ p: [40, 20, 120, 20], gap: 16 }, tx(err, 17, L.text, { wt: 700, ta: 'c' }), btn(L, t('common.reload'), tp.on(load), 'grey')) : shapes(L) };
+    const top = await head(tp, L, st.name, st.teacher, back, { icon: 'gear', label: t('me.settings'), go: () => openMine() });
+    const G = green(L), O = orange(L), fig = myFigureCode();
+    for (const x of [...st.heard, ...st.cheers]) if (!x.seen) fresh.add(x.id);
+    const heard = st.heard.filter((x) => fresh.has(x.id)).slice(0, 4), cheers = st.cheers.filter((x) => fresh.has(x.id)).slice(0, 2);
+    const [ck, ag] = await Promise.all([iconArt('check', 16, L.ink), iconArt('reset', 16, O)]);
+    const line = (h: Hearing) => row({ k: h.id, gap: 10, al: 'c', minH: 46 },
+      colN({ w: 26, h: 26, r: 13, fit: true, al: 'c', jc: 'c', bg: h.good ? L.accent : mix(O, L.card, 0.22) }, img(h.good ? ck : ag, 16)),
+      colN({ grow: 1, gap: 1 }, tx(what(h), 17, L.text, { wt: 800, ln: 1 }), tx(said(h), 15, h.good ? G : O, { wt: 700 })));
+    const news = heard.length || cheers.length ? row({ k: 'news', r: 20, p: [14, 16, 14, 12], gap: 10, al: 'c', bg: L.card, bd: [2, L.line], edge: [4, L.line], anim: 'pop' },
+      fig ? tp.actor('cs-me', fig, 84, 104) : letterDisc(st.class, st.teacher, 48),
+      colN({ grow: 1, gap: 6 }, { ...cap(L, heard.length ? cl('cl.said', { teacher: st.teacher }) : st.teacher), ln: 2 }, ...heard.map(line), ...cheers.map((c) => tx(cheerLine(c.line), 18, L.text, { wt: 800, k: c.id })))) : null;
+    const old = st.heard.filter((x) => !fresh.has(x.id)).slice(0, 12);
+    const past = old.length ? card(L, { k: 'past', gap: 2, p: [14, 16, 10, 16] }, cap(L, cl('cl.past')), ...old.map((h) => row({ k: h.id, minH: 50, gap: 10, al: 'c' },
+      colN({ w: 24, h: 24, r: 12, fit: true, al: 'c', jc: 'c', bg: h.good ? mix(L.accent, L.card, 0.8) : mix(O, L.card, 0.22) }, img(h.good ? ck : ag, 14)),
+      colN({ grow: 1, gap: 1 }, tx(what(h), 16, L.text, { wt: 800, ln: 1 }), tx(said(h), 14, L.muted, { wt: 600 })), tx(dayWord(dayOf(h.at), true), 14, L.muted, { wt: 700, fit: true })))) : null;
+    const por = [...st.portions].sort((a, b) => (a.kind === 'new' ? 0 : 1) - (b.kind === 'new' ? 0 : 1));
+    return { top, body: colN({ p: [14, 16, 60, 16], gap: 14 }, news,
+      ...(por.length ? await Promise.all(por.map((p, i) => portionCard(tp, L, p, { k: p.id, quiet: i > 0 }))) : [colN({ k: 'none', gap: 14, al: 'c', p: [20, 12, 12, 12] }, fig && !news ? tp.actor('cs-none', fig, 150, 186) : null, tx(cl('cl.noPortionS', { teacher: st.teacher }), 18, L.text, { wt: 800, ta: 'c' }), btn(L, t('tab.read'), tp.on(() => nav(lastRead())), 'grey', { w: 220 }))]),
+      st.share ? null : row({ jc: 'c' }, pill(cl('cl.shareOff'), L.muted, L)), past) };
+  };
+
+  const scr = surface('class-study', root, build, ['theme-changed', 'class-changed']);
+  function load() {
+    err = '';
+    if (account()) void refreshClass().catch((e) => { if (classKept() === undefined) err = cl(classErrorKey(e) as ClassKey); }).then(() => { scr.paint(); setTimeout(seen, 1800); });
+  }
+  let cheered = false;
+  function seen() {
+    const st = classKept()?.study;
+    if (!st || !root.isConnected || document.hidden) return;
+    const ids = [...st.heard, ...st.cheers].filter((x) => !x.seen).map((x) => x.id), good = st.cheers.some((x) => !x.seen) || st.heard.some((x) => !x.seen && x.good);
+    if (good && !cheered) { cheered = true; scr.actor('cs-me')?.cheer?.(); }
+    if (ids.length) { ids.forEach((i) => fresh.add(i)); studySeen(ids); }
+  }
+  void loadSurahs().then(() => scr.paint());
+  let was = account()?.id ?? null;
+  const stop = onAccount((a) => { if ((a?.id ?? null) === was) return; was = a?.id ?? null; scr.paint(); load(); });
+  load();
+  return () => { stop(); scr.gone(); };
+}
+
+/** The class from the student's side: what the teacher sees, sharing, reporting, leaving. */
+function openMine() {
+  const sh = nativeSheet(async (tp, L, close) => {
+    const st = classKept()?.study;
+    if (!st) return colN({ h: 40 });
+    const on = st.share, red = L.dark ? '#ffff6b6b' : '#ffc8322f';
+    return colN({ gap: 12, p: [6, 20, 24, 20] }, tx(st.name, 21, L.text, { wt: 900, ta: 'c' }), await sees(L, cl('cl.sees'), !on),
+      row({ gap: 12, al: 'c', minH: 52, tap: tp.on(() => { haptic(8); studyShare(!on); sh.update(); }), label: cl('cl.share') }, tx(cl('cl.share'), 17, L.text, { wt: 800, grow: 1 }),
+        row({ w: 52, h: 32, r: 16, p: [4, 4, 4, 4], jc: on ? 'e' : 's', fit: true, bg: on ? L.accent : L.outline }, colN({ w: 24, h: 24, r: 12, bg: '#ffffffff' }))),
+      row({ jc: 'b', gap: 12 }, link(L, cl('cl.report'), tp.on(() => { close(); pickLine(cl('cl.report'), cl('cl.reportSub'), [cl('cl.rp.name'), cl('cl.rp.person'), cl('cl.rp.other')], (i) => {
+        void classReport((['name', 'person', 'other'] as const)[i]).then(() => toast(cl('cl.reported'))).catch(failed); }); })),
+      link(L, cl('cl.leave'), tp.on(() => { close(); void ask(cl('cl.leaveAsk', { name: st.name }), cl('cl.leaveSub'), cl('cl.leave')).then((y) => { if (y) void classLeave().then(() => nav('#/goals')).catch(failed); }); }), red)));
+  });
+}
