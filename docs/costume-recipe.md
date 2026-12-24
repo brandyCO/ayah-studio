@@ -229,7 +229,7 @@ tone; pale rose and sand hide hands and are never used). Take yours from here; i
 | Kurdish man | FFDC7A | Hedgehog | B5DDD0 | Olive | D9D0FA |
 | Kurdish woman | BFE6DD | Sheep | 7DB8E8 | Uyghur | 8FE3C6 |
 | Kurdish girl | E6D3F5 | Cat | B0A2E8 | Kashmiri | A3B8E0 |
-| Kurdish boy | CFE59A | Oryx | D3DE86 | Somali | EFF0A8 |
+| Kurdish boy | CFE59A | Oryx | D3DE86 | Somali | F5E0D6 |
 | Horse | DCC6F2 | Date palm | as filmed | Amazigh | 8FC6C9 |
 | Falconer | 8CCDEB | Rain cloud | F9DC5C | Malay | F4C9F0 |
 | Lion | A6DDB0 | Crescent | 8F86D6 | Pearl diver | 86CFC6 |

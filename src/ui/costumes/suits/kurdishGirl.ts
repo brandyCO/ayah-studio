@@ -124,5 +124,5 @@ export const girl: Costume = {
       const f = t - W.pop; p.bits = f >= 0 && f < 0.62 ? 1 : 0; for (let j = 0; j < BITS; j++) { const q = ((-158 + j * 27) * Math.PI) / 180, v = 330 + 60 * ((j * 7) % 3), e = f * (j % 2 ? 6 : -7), z = Math.max(0.02, Math.min(1, f * 14, (0.62 - f) * 5)); P[`bit${j}`] = mat([Math.cos(e) * z, -Math.sin(e) * z, 0, Math.sin(e) * z, Math.cos(e) * z, 0, 0, 0, 1], [c[0] + Math.cos(q) * v * f * (1 - 0.5 * f), c[1] - 8 + Math.sin(q) * v * f + 470 * f * f, 0]); }
     },
   },
-  film: { bg: 'BFE6DD', at: [4, 58], high: 450 },
+  film: { bg: 'E6D3F5', at: [4, 58], high: 450 },
 };

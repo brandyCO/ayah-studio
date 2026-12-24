@@ -201,7 +201,7 @@ export const man: Costume = {
       L.ribbon = ribbon(Math.min(t, 1.46), [F.waist[0] + C.go, F.waist[1] - 3 - C.up, 0]);
     },
   },
-  film: { bg: 'FFD9A8', at: [6, 40], high: 480 },
+  film: { bg: 'FFDC7A', at: [6, 40], high: 480 },
 };
 export { woman } from './kurdishDress';
 export { girl } from './kurdishGirl';
