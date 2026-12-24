@@ -40,6 +40,7 @@ const doorSvg = (open: number) => `<defs>${GLOW}</defs><path d="M30 84 L70 84 L9
   + (open === 1 ? '<path d="M73 17 L38 21 L38 80 L73 83 Z" fill="#0a5e4c"/><circle cx="42" cy="52" r="2.8" fill="#ffd479"/>'
     : open === 2 ? '<path d="M60 17 L73 17 L73 83 L60 83 Z" fill="#0c735d"/><path d="M60 17 L48 23 L48 80 L60 83 Z" fill="#0a5e4c"/><circle cx="51.5" cy="52" r="2.8" fill="#ffd479"/>' : '');
 // The people coming in: everyday readers in today's look, never anyone from the stories.
+const DOOR_X = 256;
 const VISITORS: [Partial<Fig>, number, number, number][] = [
   [{ body: 3, head: 4, headC: 5, outfit: 3, outC: 6, hold: 0, beard: 0 }, 8, 50, 0],
   [{ body: 1, head: 4, headC: 3, outfit: 3, outC: 2, hold: 0, beard: 0 }, 44, 70, 0],
@@ -90,6 +91,7 @@ export function mount(root: HTMLElement): () => void {
       svgArt('sp-badge-big', SUPPORT_BADGE, 96, 96, WHITE, '0 0 100 100'),
       ...[1, 2, 3].map((o) => svgArt(`sp-door:${o}`, doorSvg(o), 30, 30, WHITE, '0 0 100 100')),
     ]);
+    const meDoor = await drawn(`sp-medoor:${code}:${Math.round(92 * k)}`, () => svgEl(figureSvg(parse(code) ?? DEFAULT, { still: true, plain: true, pose: 'welcome' })), Math.round(92 * k), Math.round(92 * k * 1.31));
     const visitors = await Promise.all(VISITORS.map(([f], i) => { const fw = Math.round(VISITORS[i][2] * k), fh = Math.round(fw * 1.31);
       return drawn(`sp-v${i}:${fw}`, () => svgEl(figureSvg(normalize({ ...DEFAULT, ...f } as Fig), { still: true, plain: true })), fw, fh); }));
     const top = row({ p: [10, 12, 8, 12], gap: 6, al: 'c', bg: L.bg },
@@ -103,7 +105,9 @@ export function mount(root: HTMLElement): () => void {
     const scene = colN({ k: 'scene', w: W, h: SH, r: 24, clip: true },
       img(sceneK, W, SH),
       ...VISITORS.map(([, x, w0, up], i) => { const fw = Math.round(w0 * k), fh = Math.round(fw * 1.31); return colN(at(x, fw, fh, up), img(visitors[i], fw, fh)); }),
-      colN(at(214, A, AH), tp.actor('sp-me', code, A, AH)),
+      // At rest a still of today's look with one hand resting on the door's edge (the "welcome" pose: arms open); the live
+      // character takes its place for the thank-you.
+      thanks ? colN(at(214, A, AH), tp.actor('sp-me', code, A, AH)) : colN(at(DOOR_X, A, AH), img(meDoor, A, AH)),
       thanks ? colN({ abs: [Math.round(70 * k), null, null, Math.round(122 * k)], w: Math.round(96 * k), h: Math.round(96 * k) },
         img(badgeBig, Math.round(96 * k), Math.round(96 * k), { anim: 'pop', k: `sp-pop:${thanked}` })) : null);
     const hero = colN({ k: 'hero', gap: 8, p: [0, 0, 4, 0] },
