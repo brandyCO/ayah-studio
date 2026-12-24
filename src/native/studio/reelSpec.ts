@@ -1,0 +1,182 @@
+// The reel as the phone's own renderer reads it (Android StudioRender.java, iPhone StudioRender.swift; owner
+// 2026-12-24, "make the Studio native … even the backend of it"). The web engine (src/engine/render.ts) stays the
+// reference: this file only gathers, once per export, what render() works out from the project and the timeline,
+// so both draw the same frame:
+//  - the background: scene spans, transition, each entry's media (a file on the phone) and its clip settings;
+//  - the finishing layers: adjust, grade layers, vignette, grain, scrim;
+//  - text items: one per stretch of time in which the same text shows at the same place (textPlaces(), shared with
+//    render()), with its effect's start / end, lines, size, font, colour and the word timings for the highlight;
+//  - the surah name + reference per stretch, the credit and the Monaya mark.
+// What the phone does not draw yet is listed by `unsupported()`: such a reel is made by the web engine as before.
+import { AR_LINE, EN_LINE, FONT_EN_ROUND, FONT_EN_SANS, H, SAFE, setFrame, TITLE_SIZES, W, type Fit } from '../../engine/layout';
+import { GRADES, darkK, GRAIN_DEFAULT, SCRIM_STRENGTH, VIGNETTE_DEFAULT } from '../../engine/moods';
+import { markShown } from '../../engine/mark';
+import { textPlaces } from '../../engine/render';
+import { sceneSpans } from '../../engine/scenes';
+import { touchLevel } from '../../engine/touches';
+import { hasAdjust } from '../../engine/adjust';
+import type { Project } from '../../engine/project';
+import type { Timeline, TimedAyah } from '../../engine/timeline';
+import { reciterCredit } from '../../data/reciters';
+
+/** One background entry as a file the phone can open. */
+export type SpecMedia = { k: 'color'; c: string } | { k: 'image'; f: string } | { k: 'video'; f: string; d: number };
+
+export interface SpecText {
+  t0: number; t1: number; // shown in [t0, t1)
+  g0: number; g1: number; // the text group's own start / end (the effect's in and out)
+  lines: string[];
+  size: number;
+  lh: number;
+  top: number;
+  font: 'ar' | 'serif' | 'sans' | 'round';
+  dir: 'rtl' | 'ltr';
+  color: string;
+  op: number;
+  /** Word highlight (Arabic, with word timings): words of the event, words per line, [word, start, end] reel times. */
+  hl?: { first: number; counts: number[]; words: string[]; seq: [number, number, number][]; color: string };
+}
+
+export interface SpecTitle { t0: number; t1: number; top: number; name: string | null; ref: string }
+
+export interface ReelSpec {
+  v: 1;
+  W: number; H: number; // logical frame (1080 × 1920 for 9:16)
+  safe: { x0: number; x1: number; y0: number; y1: number };
+  dur: number;
+  from: number; to: number; // the part exported (seconds)
+  bg: {
+    spans: { from: number; to: number; tOut: number; entry: number }[];
+    tr: string;
+    kb: boolean;
+    slowmo: number;
+    media: SpecMedia[];
+    clips: (Record<string, unknown> | null)[];
+  };
+  fin: {
+    adjust: { c: number; s: number; w: number } | null;
+    /** Per scene entry: its own adjust / grade where set (index = entry). */
+    own: ({ adjust: { c: number; s: number; w: number } | null; grade: [string, string][] | null } | null)[];
+    grade: [string, string][]; // [blend op, rgba()] with the amount already in the alpha
+    vignette: number | null;
+    grain: number | null;
+    scrim: number;
+  };
+  fx: string;
+  text: SpecText[];
+  titles: SpecTitle[];
+  titleStyle: { name: number; ref: number; color: string; nameH: number };
+  credit: { y: number; text: string } | null;
+  wm: { y: number; x: number | null } | null;
+}
+
+const ADJ = (a: { c?: number; s?: number; w?: number } | null | undefined) =>
+  hasAdjust(a) ? { c: a!.c ?? 0, s: a!.s ?? 0, w: a!.w ?? 0 } : null;
+
+/** Grade layers with the amount folded into each colour's alpha (drawGrade draws them with globalAlpha = amount). */
+function gradeLayers(g: string | undefined, amount: number): [string, string][] {
+  if (!g || amount <= 0.001) return [];
+  return (GRADES[g as Project['grade']]?.layers ?? []).map(([op, c]) => {
+    const m = /rgba?\(([^)]+)\)/.exec(c);
+    const v = m ? m[1].split(',').map(Number) : [0, 0, 0, 1];
+    return [op, `rgba(${v[0]},${v[1]},${v[2]},${((v[3] ?? 1) * amount).toFixed(4)})`];
+  });
+}
+
+/** What this reel uses that the phone does not draw yet (empty: the phone can make it). */
+export function unsupported(project: Project, tl: Timeline): string[] {
+  const out: string[] = [];
+  if (project.cinema) out.push('cinema');
+  if (project.touches?.some((x) => [0, tl.duration / 2, tl.duration].some((t) => touchLevel(project.touches, project.touchSpans, x, t) > 0) || project.touchSpans?.[x])) out.push('touches');
+  if (project.motion && (project.motion.text || project.motion.bg || project.motion.en || project.motion.title)) out.push('motion');
+  if (project.overlays?.length) out.push('overlays');
+  if (markShown(project.mark)) out.push('mark');
+  if (tl.outro > 0 || tl.notes.length) out.push('cards');
+  if (project.tajweed) out.push('tajweed');
+  return out;
+}
+
+const fontOf = (f: string): SpecText['font'] => (f === FONT_EN_SANS ? 'sans' : f === FONT_EN_ROUND ? 'round' : 'serif');
+
+/** The moments where what shows or where it sits can change. */
+function edges(tl: Timeline): number[] {
+  const s = new Set<number>([0, tl.duration]);
+  for (const a of tl.ayat) {
+    s.add(a.start); s.add(a.end); s.add(a.start - 0.15);
+    for (const e of a.events) { s.add(e.start); s.add(e.end); }
+    for (const p of a.enPages) { s.add(p.start); s.add(p.end); }
+  }
+  return [...s].filter((x) => x >= 0 && x <= tl.duration).sort((x, y) => x - y);
+}
+
+function headerAyah(tl: Timeline, t: number): TimedAyah {
+  let cur = tl.ayat[0];
+  for (const a of tl.ayat) if (t >= a.start - 0.15) cur = a;
+  return cur;
+}
+
+export function reelSpec(project: Project, tl: Timeline, media: SpecMedia[], range?: { from: number; to: number }): ReelSpec {
+  setFrame(project.format);
+  const am = project.amounts;
+  const lay = tl.layout;
+  const cuts = edges(tl);
+  const text: SpecText[] = [];
+  const titles: SpecTitle[] = [];
+  const same = (a: SpecText, b: SpecText) => a.g0 === b.g0 && a.g1 === b.g1 && a.top === b.top && a.font === b.font && a.lines.join('\n') === b.lines.join('\n');
+  const push = (x: SpecText) => {
+    const last = [...text].reverse().find((y) => y.font === x.font && y.t1 === x.t0);
+    if (last && same(last, x)) last.t1 = x.t1; else text.push(x);
+  };
+  for (let i = 0; i + 1 < cuts.length; i++) {
+    const t0 = cuts[i], t1 = cuts[i + 1];
+    if (t1 - t0 < 1e-6) continue;
+    const t = (t0 + t1) / 2;
+    const { ayah, ev, en, arTop, enTop, titleTop } = textPlaces(t, project, tl);
+    if (ev && ayah) {
+      push({
+        t0, t1, g0: ev.start, g1: ev.end, lines: ev.ar.lines, size: ev.ar.size, lh: AR_LINE, top: arTop, font: 'ar', dir: 'rtl',
+        color: project.colors.ar, op: 1,
+        hl: project.highlight && ayah.seq && ev.ar.counts
+          ? { first: ev.first, counts: ev.ar.counts, words: ayah.words, seq: ayah.seq, color: project.colors.hl ?? '#f2c46b' }
+          : undefined,
+      });
+    }
+    if (en) {
+      const dir = project.translationMode === 'words' ? 'ltr' : tl.translation.dir;
+      push({ t0, t1, g0: en.start, g1: en.end, lines: (en as Fit).lines, size: en.size, lh: EN_LINE, top: enTop, font: fontOf(lay.enFont), dir, color: project.colors.en, op: 0.92 });
+    }
+    const head = headerAyah(tl, t);
+    const name = project.surahName !== false ? head.surah.ar : null;
+    const last = titles[titles.length - 1];
+    if (last && last.t1 === t0 && last.top === titleTop && last.ref === head.ref && last.name === name) last.t1 = t1;
+    else titles.push({ t0, t1, top: titleTop, name, ref: head.ref });
+  }
+  const z = TITLE_SIZES[project.titleSize];
+  return {
+    v: 1, W, H, safe: { ...SAFE }, dur: tl.duration,
+    from: range?.from ?? 0, to: range?.to ?? tl.duration,
+    bg: {
+      spans: sceneSpans(tl.scenes, project.transition).map((s) => ({ from: s.from, to: s.to, tOut: s.tOut, entry: s.entry })),
+      tr: project.transition, kb: project.kb !== false, slowmo: project.slowmo ?? 1, media,
+      clips: (project.clips ?? []).map((c) => (c ? { ...c } : null)),
+    },
+    fin: {
+      adjust: ADJ(project.adjust),
+      own: (project.clips ?? []).map((c) => {
+        if (!c) return null;
+        const adjust = c.c !== undefined || c.s !== undefined || c.w !== undefined ? ADJ(c) ?? { c: 0, s: 0, w: 0 } : null;
+        const grade = c.grade ? gradeLayers(c.grade, c.ga ?? 1) : null;
+        return adjust || grade ? { adjust, grade } : null;
+      }),
+      grade: gradeLayers(project.grade, am?.grade ?? 1),
+      vignette: project.vignette ? am?.vignette ?? VIGNETTE_DEFAULT : null,
+      grain: project.grain ? am?.grain ?? GRAIN_DEFAULT : null,
+      scrim: am?.dark !== undefined ? darkK(am.dark) : SCRIM_STRENGTH[project.scrim] ?? 1,
+    },
+    fx: project.textEffect,
+    text, titles,
+    titleStyle: { name: z.name, ref: z.ref, color: project.colors.title, nameH: project.surahName !== false ? z.name * 1.4 : 0 },
+    credit: lay.credit !== null ? { y: lay.credit, text: `Recited by ${reciterCredit(tl.reciter)}` } : null,
+    wm: lay.watermark !== null ? { y: lay.watermark, x: project.wmX ?? null } : null,
+  };
+}

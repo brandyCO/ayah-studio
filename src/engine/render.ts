@@ -422,6 +422,41 @@ function drawMark(ctx: CanvasRenderingContext2D, m: Mark, box: { y: number; h: n
 }
 
 /** `media[i]` is the decoded background of `project.scenes[i]` (missing while loading: black). */
+/** What text shows at t and where (before any move by the user): the ayah's event, the translation (its
+ *  own or a whole-ayah page) and the top of the Arabic, the translation and the name + reference. Pure;
+ *  shared by render() and the phone's own renderer (src/native/studio/reelSpec.ts), so both place text alike. */
+export function textPlaces(t: number, project: Project, tl: Timeline) {
+  const k = TEXT_POS[project.textPos] ?? 0.5;
+  const lay = tl.layout;
+  const ayah = ayahAt(tl, t);
+  const ev = ayah ? itemAt(ayah.events, t) : null;
+  const page = ayah && !ev?.en ? itemAt(ayah.enPages, t) : null;
+  const en: (Fit & { start: number; end: number }) | null = ev?.en ? { ...ev.en, start: ev.start, end: ev.end } : page;
+  const arH = (x: Fit) => x.lines.length * x.size * AR_LINE;
+  const enH = (x: Fit) => x.lines.length * x.size * EN_LINE;
+  const place = (top: number, bottom: number, h: number) => top + (bottom - top - h) * k;
+
+  // Where the text goes. "Below": Arabic, translation and surah name are one block, the name last;
+  // between ayat it keeps the place of the text last (or next) shown, so it never jumps. Otherwise
+  // text that belongs together (Arabic + its own translation) is placed as one block.
+  let arTop = 0, enTop = 0, titleTop = lay.title;
+  if (project.titlePos === 'below') {
+    const ref = ev ? { ar: ev.ar, en } : nearestText(tl, t);
+    const T = titleBlock(project.titleSize, project.surahName !== false);
+    const hA = arH(ref.ar), hE = ref.en ? enH(ref.en) + 30 : 0;
+    arTop = place(lay.text.top, lay.title + T, hA + hE + 30 + T);
+    enTop = arTop + hA + 30;
+    titleTop = arTop + hA + hE + 30;
+  } else if (ev && ev.en) {
+    arTop = place(lay.ar.top, lay.en.bottom, arH(ev.ar) + 30 + enH(ev.en));
+    enTop = arTop + arH(ev.ar) + 30;
+  } else {
+    if (ev) arTop = place(lay.ar.top, lay.ar.bottom, arH(ev.ar));
+    if (en) enTop = place(lay.en.top, lay.en.bottom, enH(en));
+  }
+  return { ayah, ev, en, page, arTop, enTop, titleTop };
+}
+
 export function render(ctx: CanvasRenderingContext2D, t: number, project: Project, tl: Timeline, media: (BackgroundMedia | undefined)[], info?: RenderInfo) {
   setFrame(project.format);
   ctx.save();
@@ -491,32 +526,9 @@ export function render(ctx: CanvasRenderingContext2D, t: number, project: Projec
   const k = TEXT_POS[project.textPos] ?? 0.5;
 
   const lay = tl.layout;
-  const ayah = ayahAt(tl, t);
-  const ev = ayah ? itemAt(ayah.events, t) : null;
-  const page = ayah && !ev?.en ? itemAt(ayah.enPages, t) : null;
-  const en: (Fit & { start: number; end: number }) | null = ev?.en ? { ...ev.en, start: ev.start, end: ev.end } : page;
+  const { ayah, ev, en, arTop, enTop, titleTop } = textPlaces(t, project, tl);
   const arH = (x: Fit) => x.lines.length * x.size * AR_LINE;
   const enH = (x: Fit) => x.lines.length * x.size * EN_LINE;
-  const place = (top: number, bottom: number, h: number) => top + (bottom - top - h) * k;
-
-  // Where the text goes. "Below": Arabic, translation and surah name are one block, the name last;
-  // between ayat it keeps the place of the text last (or next) shown, so it never jumps. Otherwise
-  // text that belongs together (Arabic + its own translation) is placed as one block.
-  let arTop = 0, enTop = 0, titleTop = lay.title;
-  if (project.titlePos === 'below') {
-    const ref = ev ? { ar: ev.ar, en } : nearestText(tl, t);
-    const T = titleBlock(project.titleSize, project.surahName !== false);
-    const hA = arH(ref.ar), hE = ref.en ? enH(ref.en) + 30 : 0;
-    arTop = place(lay.text.top, lay.title + T, hA + hE + 30 + T);
-    enTop = arTop + hA + 30;
-    titleTop = arTop + hA + hE + 30;
-  } else if (ev && ev.en) {
-    arTop = place(lay.ar.top, lay.en.bottom, arH(ev.ar) + 30 + enH(ev.en));
-    enTop = arTop + arH(ev.ar) + 30;
-  } else {
-    if (ev) arTop = place(lay.ar.top, lay.ar.bottom, arH(ev.ar));
-    if (en) enTop = place(lay.en.top, lay.en.bottom, enH(en));
-  }
 
   // Moved / scaled by the user: the block (Arabic, translation, and the surah name when it sits below)
   // keeps inside the text area and never gets smaller than the legible minimum (rule 6).

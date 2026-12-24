@@ -152,6 +152,7 @@ public class AppActivity extends BridgeActivity {
         registerPlugin(ShakePlugin.class);
         registerPlugin(HapticPlugin.class);
         registerPlugin(BillingPlugin.class);
+        registerPlugin(StudioPlugin.class);
         keepHash(getIntent());
         firstUp = false;
         final long start = SystemClock.uptimeMillis();

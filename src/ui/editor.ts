@@ -2812,17 +2812,27 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     try {
       const signal = exporting.signal;
       let coverJpeg: Blob | null = null;
-      const run = (p: typeof path) => exportVideo({
+      // The phone's own engine when it can make this reel (Android 12+, flag nativeStudio); else the web engine.
+      const { nativeExportFor, exportVideoNative } = await import('../native/studio/studioNative');
+      const native = (await nativeExportFor(project, tl!)).ok;
+      const run = (p: typeof path) => native
+        ? exportVideoNative({ project: structuredClone(project), timeline: tl!, audio: audio!, media: [...media], height: quality, signal, onProgress: setProgress, onCover: (b) => { coverJpeg = b; } })
+          .catch((e) => {
+            if (signal.aborted) throw e;
+            console.warn('Native export failed, using the web engine', e);
+            return exportVideo({ project: structuredClone(project), timeline: tl!, audio: audio!, media: [...media], path: p, height: quality, signal, onProgress: setProgress, onCover: (b) => { coverJpeg = b; } });
+          })
+        : exportVideo({
         project: structuredClone(project), timeline: tl!, audio: audio!, media: [...media], path: p, height: quality, signal,
         onProgress: setProgress, onCover: (b) => { coverJpeg = b; },
-      });
+        });
       // Some hardware encoders reject a config they claimed to support: retry once in software.
       const blob = await run(path).catch((e) => {
         if (!path.hardware || signal.aborted) throw e;
         console.warn('Hardware encode failed, retrying in software', e);
         return run({ ...path, hardware: false });
       });
-      const ext = path.container;
+      const ext = native ? 'mp4' : path.container;
       const name = `ayah-studio-${n}-${from}${to > from ? `-${to}` : ''}.${ext}`;
       URL.revokeObjectURL(resultUrl);
       resultUrl = URL.createObjectURL(blob);
