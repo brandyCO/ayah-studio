@@ -49,6 +49,9 @@ export const tr = (mod: string, key: string): string | undefined => bundle?.[mod
 export function fill(s: string, vars?: Record<string, string | number>, num: (v: string | number) => string = String): string {
   if (!vars) return s;
   if (more && s.includes(', plural,')) s = more.plurals(s, vars, num, intlLoc(current));
+  // English never loads more.ts: its plurals are only one / other (QA run 407: "{n, plural, …}" showed raw)
+  else if (s.includes(', plural,')) s = s.replace(/\{(\w+), plural, one \{([^{}]*)\} other \{([^{}]*)\}\}/g, (m, k: string, one: string, other: string) =>
+    k in vars ? (Number(vars[k]) === 1 ? one : other).replace(/#/g, num(vars[k])) : m);
   return s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? num(vars[k]) : m));
 }
 

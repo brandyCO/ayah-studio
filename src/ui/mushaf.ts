@@ -13,6 +13,7 @@ import { keepWholeMushaf, unmetered } from '../data/mushafDownload';
 import { FONT_PACK, packWaiting } from '../data/fontPack';
 import { hasPlugin, isNative } from '../native';
 import { feature } from '../features';
+import { VOICE_CHECK } from '../voiceCheck';
 import { lastWritten, loadReflections, reflectionAt, reflections } from '../data/reflections';
 import { h, toast } from './dom';
 import { locale, surahName, t, uiRef } from '../i18n';
@@ -192,7 +193,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
       { label: t('mushaf.listen'), icon: 'listen', text: t('sel.listen'), on: () => listenNow() },
       { label: t('mushaf.memorise'), icon: 'mic', text: t('sel.memo'), on: () => memorisePage() },
       // Recite mode (2026-12-14): the phone listens and follows on its own reader; only where both are there
-      ...(nat && hasPlugin('Speech') ? [{ label: t('mushaf.recite'), icon: 'voice', text: t('sel.recite'), cls: 'mb-big mb-recite', on: () => reciteNow() }] : []),
+      ...(VOICE_CHECK && nat && hasPlugin('Speech') ? [{ label: t('mushaf.recite'), icon: 'voice', text: t('sel.recite'), cls: 'mb-big mb-recite', on: () => reciteNow() }] : []),
     ],
     back: { label: t('mushaf.allSurahs'), icon: 'back', on: go2('#/') },
     acts: [
@@ -231,7 +232,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     bar.classList.toggle('show', show);
     if (show && !topNb) fitTitle();
     // the bar holds Recite: wake our harakat server now (Cloud Run starts from zero), so it is ready by the first ayah
-    if (show && Date.now() - warmed > 300_000 && 'Capacitor' in window) { warmed = Date.now(); setTimeout(() => void import('./follow').then((f) => f.cloudReady().then((ok) => { if (ok) f.warmCloud(); })).catch(() => {}), 400); }
+    if (VOICE_CHECK && show && Date.now() - warmed > 300_000 && 'Capacitor' in window) { warmed = Date.now(); setTimeout(() => void import('./follow').then((f) => f.cloudReady().then((ok) => { if (ok) f.warmCloud(); })).catch(() => {}), 400); }
     // The tab bar comes up with the title bar. The phone's title bar says when it starts sliding in (on a cold start it
     // can be a moment late), and the tab bar comes up on that beat: the two always move together, never one without
     // the other (Marwan 2026-12-07; QA at 6x: the first tap brought the tab bar alone).

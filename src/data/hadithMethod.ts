@@ -272,6 +272,25 @@ export function planOf(drill: number, arabic: boolean, memo = drill): PlanLesson
 /** Where lesson k sits on the unit's 28 path steps (the Boss is step 28): spread evenly, so the path's coins fill as before. */
 export const planSteps = (n: number): number[] => Array.from({ length: n }, (_, k) => Math.round((k * 28) / n));
 
+// ---------- the path's coins for a method hadith (Marwan 23 Dec: "didn't we agree on fewer lessons depending on the
+// hadith? why does each unit have 7 or 8?") ----------
+// The path draws one coin per lesson of the hadith's plan (then the Boss), not the generic 7 coins × 4 rounds. The plan
+// needs the hadith's lines, so each lesson remembers its plan's length for this reader; before the first lesson the
+// lengths below (the bundled hadiths 1-3, worked out by planOf) stand in.
+const PLAN_KEY = 'coursePlanLen';
+const PLAN_GUESS: Record<'ar' | 'other', Record<number, number>> = { ar: { 1: 4, 2: 6, 3: 2 }, other: { 1: 5, 2: 6, 3: 3 } };
+export function rememberPlanLen(c: string, u: string, arabic: boolean, n: number) {
+  try { const m = JSON.parse(localStorage.getItem(PLAN_KEY) || '{}') as Record<string, number>; const k = `${c}:${u}:${arabic ? 'ar' : 'o'}`; if (m[k] !== n) { m[k] = n; localStorage.setItem(PLAN_KEY, JSON.stringify(m)); } } catch { /* private mode */ }
+}
+/** The step each coin starts at, for a method unit (`h1`…) of An-Nawawi's Forty; null for any other unit. */
+export function methodCoins(c: string, u: string, arabic: boolean): number[] | null {
+  const no = Number(/^h(\d+)$/.exec(u)?.[1]) || 0;
+  if (c !== 'arbain' || !hasMethod(no)) return null;
+  let n = PLAN_GUESS[arabic ? 'ar' : 'other'][no] ?? 0;
+  try { n = (JSON.parse(localStorage.getItem(PLAN_KEY) || '{}') as Record<string, number>)[`${c}:${u}:${arabic ? 'ar' : 'o'}`] ?? n; } catch { /* the guess */ }
+  return n > 0 ? planSteps(n) : null;
+}
+
 // ---------- "Already know it by heart?" ----------
 const KNOWN = 'courseKnown';
 export function knownByHeart(c: string, u: string): boolean { try { return !!(JSON.parse(localStorage.getItem(KNOWN) || '{}') as Record<string, number>)[`${c}:${u}`]; } catch { return false; } }

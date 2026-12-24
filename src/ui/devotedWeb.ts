@@ -14,6 +14,7 @@ import { hijriDate } from '../data/hijri';
 import { ownsPiece } from '../data/wardrobe';
 import { DEVOTED_PERSONAS } from '../data/persona';
 import { SIGN } from './figureBuilder';
+import { VOICE_CHECK } from '../voiceCheck';
 
 const CSS = `
 .dvw{min-height:100dvh;color:#fff;background:linear-gradient(180deg,#3a2490 0%,#22154f 50%,#140c30 100%);display:flex;flex-direction:column}
@@ -81,7 +82,7 @@ export function showDevotedWeb(screen: HTMLElement): () => void {
     const big = (s: string) => h('h2', { class: 'dvw-big' }, s);
     const ck = () => h('span', { class: 'dvw-ck' }, '✓');
     const ROWS: [DevotedKey, string, string][] = [
-      ['dv.cVoice', dvt('dv.vDay', { n: FREE_VOICE_CHECKS }), dvt('dv.vAll')], ['dv.cLamps', dvt('dv.vDay', { n: 5 }), dvt('dv.vAll')],
+      ...(VOICE_CHECK ? [['dv.cVoice', dvt('dv.vDay', { n: FREE_VOICE_CHECKS }), dvt('dv.vAll')] as [DevotedKey, string, string]] : []), ['dv.cLamps', dvt('dv.vDay', { n: 5 }), dvt('dv.vAll')],
       ['dv.cFreeze', '1', dvt('dv.vFreeze')], ['dv.cTasbih', dvt('dv.vPreview'), dvt('dv.vFull')],
       ['dv.cLook', '–', '✓'], ['dv.cPersona', '4', '12'], ['dv.cHifz', '–', dvt('dv.soon')], ['dv.cStudio', '–', dvt('dv.soon')]];
     const table = h('div', { class: 'dvw-card' }, h('table', { class: 'dvw-t' },

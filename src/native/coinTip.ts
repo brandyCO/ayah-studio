@@ -90,10 +90,13 @@ export async function closeCoinTip(fromHistory = false): Promise<void> {
   await ui().gone({ sid: SID }).catch(() => {});
   if (pushed && !fromHistory) {
     pushed = false;
-    // step back over the card's entry before anything moves on (a lesson's address pushed first would be stepped back)
+    // step back over the card's entry before anything moves on (a lesson's address pushed first would be stepped back).
+    // Wait for the step itself: on a slow phone it lands seconds later (rig run 418 and the bench at 12x: a 400 ms limit let
+    // START push the lesson first, then the late step back took it away and the path stayed). The limit is only for a
+    // step that never comes.
     await new Promise<void>((ok) => {
       const done = () => { clearTimeout(tm); removeEventListener('popstate', done); ok(); };
-      const tm = setTimeout(done, 400);
+      const tm = setTimeout(done, 6000);
       addEventListener('popstate', done);
       void import('./kit').then((k) => k.stepBack());
     });

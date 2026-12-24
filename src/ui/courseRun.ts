@@ -38,7 +38,7 @@ import { sfx, warmSounds } from './sfx';
 import { mark } from '../usage';
 import { sayLines, sayText, voicedOf, stopVoice, voiceOf } from '../data/courseVoice';
 import { sheetFor } from '../data/quranSheets';
-import { BAND_MAX, bandOf, hasMethod, knownByHeart, loadMethodL10n, methodOf, METHOD_NOS, METHOD_PLAN, planAt, planNext, planOf, setKnownByHeart, type PlanLesson } from '../data/hadithMethod';
+import { BAND_MAX, bandOf, hasMethod, knownByHeart, loadMethodL10n, methodOf, METHOD_NOS, METHOD_PLAN, planAt, planNext, planOf, rememberPlanLen, setKnownByHeart, type PlanLesson } from '../data/hadithMethod';
 import { fmtN, isExercise, MAX_EX, memoLines, methodBossLesson, methodLesson, methodUse, noteMethodUse, openOther, placeIn, type MethodCtx } from './methodCards';
 import { keepTry, sheetCards, sheetHadiths, sheetRanges, tryAsked, type SheetCtx } from './quranSheet';
 import { hadithDetail, hadithLang } from '../data/hadith';
@@ -818,6 +818,7 @@ async function methodCtx(c: Kind, map: CourseMap, units: Unit[], unitId: string,
   if (!mm) return null;
   const x = it.items[0], whole = !ar && !!courseOpts().whole, D = drillLines(x).length;
   const keyN = memoLines(x, no, ar, whole, D <= METHOD_PLAN.len.short).length, plan = planOf(D, ar, keyN), k = planAt(step, plan);
+  rememberPlanLen(c, unitId, ar, plan.length);
   const others = (await Promise.all(METHOD_NOS.filter((o) => o !== no).map(async (o) => {
     const om = methodOf(o, l)?.m, ou = units.find((y) => y.id === `h${o}`);
     const oi = ou ? await itemsOf(c, map, ou).catch(() => null) : null, oh = oi?.kind === 'hadith' ? oi.items[0] : null;
@@ -1527,14 +1528,9 @@ export class LessonRun {
     // After the lesson (Marwan 13 Dec): its stats (with its Light) → the streak → today's goal bars → a goal chest this
     // lesson filled (or Later: it waits on Goals) → back to the path, where a path chest opens on return.
     const ends = this.endLines(flawless);
-    const shown = this.showEnd({ title: step >= UNIT_ROUNDS ? ct('c.unitDone') : ends?.title ?? ct('c.done'), sub: ends?.sub ?? unitTitle(u, units.indexOf(u)), xp, boost, acc, time: clock(ms), flawless, pass: true, bonus: (flawless ? PERFECT_LIGHT : 0) + this.hardRight * HARD_LIGHT, light, quest: questToday()?.text, review: this.reviewLines(), best: personalBest(c, ms, this.topCombo, this.asked), ...(combo ? { combo: { n: this.topCombo, xp: combo } } : {}) });
-    void rkP.then((rk) => {
-      const league = !rk.l ? undefined : rk.l.to < rk.l.from ? ct('c.leagueUp', { n: rk.l.to }) : rk.l.next && rk.l.next.n <= 60 ? ct('c.leagueNext', { n: rk.l.next.n, name: rk.l.next.name }) : undefined;
-      if (!this.end || (!league && !rk.q)) return;
-      this.end = { ...this.end, league, near: league ? rk.l?.near : undefined, wquest: rk.q ?? undefined };
-      this.emit();
-    });
-    await shown;
+    // Progress is kept the moment the lesson is passed (Marwan 23 Dec, "I've done that lesson 3 times and I'm stuck"):
+    // it used to be kept only after Continue on the Lesson complete screen, so leaving that screen any other way (✕, back)
+    // lost the lesson and the path stayed on the same coin.
     // Skip ahead (Marwan 13 Dec): a lesson done with no mistake from its second round on skips its remaining rounds, so a
     // quick learner is never made to repeat what they already hold; the teaching round (with hints) is never enough alone.
     const skip = !this.p.arc && flawless && step < UNIT_ROUNDS && step % ROUNDS >= 1 && step % ROUNDS < ROUNDS - 1;
@@ -1552,17 +1548,25 @@ export class LessonRun {
     // a lesson opened from a link or a reminder makes its course the one Learn shows (gate run 310: back on Learn another
     // course's path opened, with its "New to this course?" sheet)
     if (currentCourse() !== c) setCourse(c);
-    // the Boss passed: the cards of this unit's hadiths are won (data/hadithCards.ts); the album shows them as new
-    if (step >= UNIT_ROUNDS) { const { earnCards } = await import('../data/hadithCards'); this.wonCards = earnCards(c, u); }
-    // ...and friends see it in News ("finished unit 5 of Arba'in"; together/ranks.ts unitFeat)
-    if (step >= UNIT_ROUNDS) void import('../together/ranks').then((r) => { const n = r.unitFeat(c, unitId); if (n) void r.sendFeats(['unit', n]); }).catch(() => {});
-    if (skip) toast(ct('c.skipAhead'));
     addLesson(undefined, this.started);
     addCombo(combo);
     if (flawless) { addFlawless(); if (step < UNIT_ROUNDS) markPerfect(c, unitId, Math.floor(step / ROUNDS)); }
     const [rm] = pickMessages('n', [Date.now() + 864e5]);
     void remindUsual(ct(rm.t as never), ct(rm.b as never), `#/learn/c/${c}`, rm.id);
     claimGoal(`co:${c}:${unitId}:${step}`, light);
+    const shown = this.showEnd({ title: step >= UNIT_ROUNDS ? ct('c.unitDone') : ends?.title ?? ct('c.done'), sub: ends?.sub ?? unitTitle(u, units.indexOf(u)), xp, boost, acc, time: clock(ms), flawless, pass: true, bonus: (flawless ? PERFECT_LIGHT : 0) + this.hardRight * HARD_LIGHT, light, quest: questToday()?.text, review: this.reviewLines(), best: personalBest(c, ms, this.topCombo, this.asked), ...(combo ? { combo: { n: this.topCombo, xp: combo } } : {}) });
+    void rkP.then((rk) => {
+      const league = !rk.l ? undefined : rk.l.to < rk.l.from ? ct('c.leagueUp', { n: rk.l.to }) : rk.l.next && rk.l.next.n <= 60 ? ct('c.leagueNext', { n: rk.l.next.n, name: rk.l.next.name }) : undefined;
+      if (!this.end || (!league && !rk.q)) return;
+      this.end = { ...this.end, league, near: league ? rk.l?.near : undefined, wquest: rk.q ?? undefined };
+      this.emit();
+    });
+    await shown;
+    // the Boss passed: the cards of this unit's hadiths are won (data/hadithCards.ts); the album shows them as new
+    if (step >= UNIT_ROUNDS) { const { earnCards } = await import('../data/hadithCards'); this.wonCards = earnCards(c, u); }
+    // ...and friends see it in News ("finished unit 5 of Arba'in"; together/ranks.ts unitFeat)
+    if (step >= UNIT_ROUNDS) void import('../together/ranks').then((r) => { const n = r.unitFeat(c, unitId); if (n) void r.sendFeats(['unit', n]); }).catch(() => {});
+    if (skip) toast(ct('c.skipAhead'));
     // the unit review is a winning moment of its own; an ordinary lesson's Light is on its stats. Each card won: it rises
     // face down, is turned, and goes into its album slot (ui/cardWin.ts), made ready meanwhile
     const cards = this.wonCards.length ? import('./cardWin').then((m) => m.prepCardWins(u, units, this.wonCards)).catch(() => null) : null;
@@ -1572,7 +1576,7 @@ export class LessonRun {
     let big = false;
     if (cards) { const go = await cards.catch(() => null); if (go) { await go(); big = true; } }
     if (step >= UNIT_ROUNDS && !big) {
-      await (await import('./unitMoment')).unitMoment({ kicker: ct('c.unitDone'), title: unitTitle(u, units.indexOf(u)), sub: ct('c.lesson', { a: UNIT_ROUNDS, b: UNIT_ROUNDS }), stats, coins: COINS });
+      await (await import('./unitMoment')).unitMoment({ kicker: ct('c.unitDone'), title: unitTitle(u, units.indexOf(u)), sub: ct('c.lesson', { a: this.p.method ? this.p.method.plan.length + 1 : UNIT_ROUNDS, b: this.p.method ? this.p.method.plan.length + 1 : UNIT_ROUNDS }), stats, coins: this.p.method ? this.p.method.plan.length : COINS });
       big = true;
     }
     if (!big) await streakAfter();
