@@ -89,6 +89,17 @@ What hangs: `chains(F)`: `{ on, s: { pts, firm: [at its root, at its tip], keep,
 - Stiffen softly, never clamp. A chain that only swings sideways like a row of tassels: one link and `swing`.
 - Give it a will of its own in `play.will` (`K.tail.bend[i] = [angle, 0]`): a tail speaks: high when glad, low when not.
 
+### Added with the Kurdish man (example: `suits/kurdish.ts`)
+
+- **A quick turn**: `Costume.spin = { n: 8, face, hands, pose }`. All of him is drawn at eight turns from his own pieces (`body()` is asked again with `k.still` true: leave out what hangs, or draw it as it flies); your `own` hook sets `p.spin` = 0..7, or -1 for none. Go through the turns one by one, a step of the film each, slowing to two or three.
+- **A ribbon, a rope, a scarf in the air**: `k.ribbon('ribbon', svg, { long, wide, n, when, always: true })`, drawn straight along x; `own` lays it: `L.ribbon = n places`. `always`: seen while he spins too.
+- **Fingers that hold something**: `play.pins = [{ on: 'corner', at: [0, 0, 0], grip: 20 }]`, `corner` one of your own bones (it may sit on a link of a chain: `own: () => ({ corner: { on: 'end.4', at } })`). `pin0: 1` in the pose; the arm finds its own way there.
+- **Cloth that folds right over**: a chain's `bend[i] = [turn round z, turn round x]`, each link's own turn (not added to the one before); its drawing turns with it. Give the chain its true z, and its piece the same `deep`.
+- **Wide trousers**: `on: F.bag(i)`, a picture of its own for each leg; they stay round when he bends.
+- `clothCuff(k, i, …)`: a band on the sleeve and a turned-back cuff. `F.wrist(i)`: where a sleeve ends in space.
+- An arm on its way from high to the chest goes past the face. Take the elbow down first and make the forearm short (`f0: 30`) for 0.15 s, then home (`folds()` in `kurdish.ts`).
+- Print `window.__suit.mover.rest` before writing poses: count your angles from there, or an arm goes the long way round.
+
 ## 6. Acting: poses, not wobble
 
 The scene is a list of **poses held**, with short moves between them (`play.beats`). Measured from official films (24 a second):

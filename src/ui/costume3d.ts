@@ -210,6 +210,14 @@ export class Egg {
     for (let i = 0; i < 84; i++) { const t = (i / 84) * 2 * Math.PI; pts.push([cx + sA * Math.cos(t), cy + q * Math.cos(t) + w * Math.sin(t)]); }
     return poly(pts);
   }
+  /** A stripe round its waist, `w` units broad (measured down its side), its near half: it narrows as it turns away, as a painted one does. */
+  belt(lat: number, w: number, v: View, out = 1.004): string {
+    const up: P2[] = [], low: P2[] = [], d = w / 2 / this.r[1]; let from = -1;
+    const seen = (i: number, q: number) => { const c = Math.sqrt(1 - q * q), t = (i * Math.PI) / 90, p: P3 = [c * Math.sin(t), -q, c * Math.cos(t)]; return { f: this.face(p, v), at: v.at(this.pt(p, out)) }; };
+    for (let i = 0; i < 180; i++) if (seen(i, lat).f < 0 && seen(i + 1, lat).f >= 0) { from = i + 1; break; }
+    for (let i = from < 0 ? 0 : from; i < (from < 0 ? 0 : from) + 180; i++) { const m = seen(i, lat); if (m.f < 0) break; const k = Math.min(1, m.f * 5), a = Math.min(0.98, lat + d * k), b = Math.max(-0.98, lat - d * k); up.push(seen(i, a).at); low.push(seen(i, b).at); }
+    return up.length > 2 ? poly([...up, ...low.reverse()]) : '';
+  }
   /** A flat drawing on its surface: `dir` where, points across and down in units. */
   /** The side of a band round its waist that faces the viewer: a line at one latitude (-1..1 of its height). */
   ring(lat: number, v: View, out = 1.01): string {
