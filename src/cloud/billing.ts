@@ -4,6 +4,7 @@
 // with the Devoted state, kept on the phone by data/devoted.ts. A purchase is always tied to the signed-in account, so it
 // follows the user to every device and to their family. The web and the PWA cannot buy (store rules): they show the plan
 // and read what the account has.
+import { keepSupport } from '../data/support';
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { hasPlugin, isIOS } from '../native';
 import { account, onAccount } from './auth';
@@ -132,6 +133,52 @@ async function classSettle(b: Bought): Promise<unknown> {
 }
 const isClassProduct = (p: string) => p === CLASS.play || p.startsWith('class.');
 
+// --- Support Monaya: one-time products, consumed by the server once kept so they can be bought again ------------------
+/** Play: one-time products support_1 / support_2 / support_3; Apple: consumables support.1 / support.2 / support.3. */
+export const SUPPORT_IDS = isIOS() ? ['support.1', 'support.2', 'support.3'] : ['support_1', 'support_2', 'support_3'];
+const isSupportProduct = (p: string) => /^support[._][a-z0-9_]{1,20}$/.test(p);
+/** The support amounts this store sells, smallest first, with the store's own prices. */
+export async function supportOffers(): Promise<Offer[]> {
+  if (!canBuy()) return [];
+  const ok = await Billing.ready().catch(() => ({ ok: false }));
+  if (!ok.ok) return [];
+  const { items } = await Billing.offers({ subs: [], products: SUPPORT_IDS });
+  return items.filter((o) => o.plan === 'support').sort((a, b) => a.micros - b.micros);
+}
+async function supportSettle(b: Bought): Promise<void> {
+  const tk = await token();
+  if (!tk) throw new Error('signin');
+  const r = await timedFetch(`${SUPABASE_URL}/functions/v1/billing`, { method: 'POST', headers: { authorization: `Bearer ${tk}`, 'content-type': 'application/json' },
+    body: JSON.stringify(isIOS() ? { op: 'support', product: b.product, jws: b.jws } : { op: 'support', product: b.product, token: b.token }) }, 30000);
+  const j = await r.json().catch(() => ({})) as { support?: { on?: boolean; since?: string; times?: number }; error?: string };
+  if (!r.ok || !j.support) throw new Error(j.error || `billing ${r.status}`);
+  keepSupport(j.support);
+  // Play: the server consumed it; Apple: finishing the transaction lets the consumable be bought again.
+  if (isIOS()) await Billing.finish({ id: b.jws }).catch(() => { /* finished on the next start */ });
+}
+export async function buySupport(o: Offer): Promise<BuyResult> {
+  const a = account();
+  if (!a) return 'signin';
+  try {
+    const acct = isIOS() ? a.id : [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(a.id)))].map((x) => x.toString(16).padStart(2, '0')).join('');
+    const b = await Billing.buy({ product: o.product, basePlan: o.basePlan, token: o.token, account: acct });
+    if (b.cancelled) return 'cancelled';
+    if (b.pending) return 'pending';
+    await supportSettle(b);
+    return 'done';
+  } catch (e) {
+    return String((e as Error)?.message) === 'signin' ? 'signin' : 'failed';
+  }
+}
+/** What the account has given, from the database (cheap). */
+export async function refreshSupport(): Promise<void> {
+  if (!account()) return;
+  const sb = await supabase();
+  const { data, error } = await sb.rpc('my_support');
+  if (!error) keepSupport(data as { on?: boolean; since?: string; times?: number } | null);
+}
+const settleAny = (b: Bought) => (isClassProduct(b.product) ? classSettle(b) : isSupportProduct(b.product) ? supportSettle(b) : settle(b));
+
 /** Sends one purchase to the server to check and keep; the store is told it is done only after the server has it. */
 async function settle(b: Bought): Promise<Devoted> {
   const d = await call(isIOS() ? { op: 'apple', jws: b.jws, product: b.product } : { op: 'play', token: b.token, product: b.product });
@@ -165,7 +212,7 @@ export async function restore(): Promise<boolean> {
   if (!canBuy() || !account()) return false;
   const { items } = await Billing.owned();
   let any = false;
-  for (const b of items) { try { if (isClassProduct(b.product)) await classSettle(b); else await settle(b); any = true; } catch { /* another account's purchase: refused */ } }
+  for (const b of items) { try { await settleAny(b); any = true; } catch { /* another account's purchase: refused */ } }
   if (!any) await refreshDevoted().catch(() => { /* offline */ });
   return any;
 }
@@ -179,12 +226,12 @@ let listening = false;
 export function watchPurchases() {
   if (listening) return;
   listening = true;
-  if (canBuy()) void Billing.addListener('bought', (b) => { void (isClassProduct(b.product) ? classSettle(b) : settle(b)).catch(() => { /* retried on next start */ }); });
+  if (canBuy()) void Billing.addListener('bought', (b) => { void settleAny(b).catch(() => { /* retried on next start */ }); });
   const again = () => { if (!document.hidden && account()) void refreshDevoted().catch(() => { /* offline */ }); };
   document.addEventListener('visibilitychange', again);
   window.addEventListener('sync-arrived', again);
   // Signed out (no session left on the phone): Devoted belongs to the account, so the phone forgets it.
-  onAccount((a) => { if (a) again(); else if (!hasStoredSession()) keepDevoted(null); });
+  onAccount((a) => { if (a) { again(); void refreshSupport().catch(() => { /* offline */ }); } else if (!hasStoredSession()) { keepDevoted(null); keepSupport(null); } });
   again();
 }
 

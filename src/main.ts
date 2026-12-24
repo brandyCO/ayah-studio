@@ -165,6 +165,7 @@ const BUILDERS: Record<string, () => Promise<{ mount(root: HTMLElement, at?: str
   translation: () => import('./native/screens/translation').then((m) => ({ mount: (r: HTMLElement) => m.mount(r, 1), mountReader: m.mount })),
   'me:widgets': () => import('./native/screens/widgetsPage'),
   'me:devoted': () => import('./native/screens/devoted'),
+  'me:support': () => import('./native/screens/support'),
   'me:settings': () => import('./native/screens/settings').then((m) => ({ mount: (r: HTMLElement, at?: string) => m.mountSettings(r, at) })),
   ...Object.fromEntries(['streak', 'level', 'stats', 'badges', 'library', 'prayer', 'room', 'wardrobe'].map((k) => [`me:${k}`, () => import('./native/screens/mePages').then((m) => ({ mount: (r: HTMLElement) => m.mountPage(r, k) }))])),
 };
@@ -382,6 +383,8 @@ async function route() {
       }
       const bm = !a || act ? builder('me') : !b ? builder(`me:${a}`) : undefined;
       if (a === 'devoted' && !(await import('./data/devoted')).devotedShown()) { location.replace('#/me'); return; } // not on sale here (devotedSale.ts)
+      // Support Monaya: the phone's page only (it is bought in the store's own sheet); not on sale, or on the web: Settings.
+      if (a === 'support' && (!builder('me:support') || !(await import('./data/support')).supportShown())) { location.replace('#/me/settings'); return; }
       const bs = a === 'settings' ? builder('me:settings') : a === 'devoted' ? builder('me:devoted') : undefined;
       if (bs) c = (await bs()).mount(screen, b);
       else if (a === 'devoted') c = (await import('./ui/devotedWeb')).showDevotedWeb(screen);

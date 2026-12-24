@@ -22,6 +22,7 @@ import { surahTranslation } from '../../data/quran';
 import { METHODS, PRAYERS, locatePrayer, prayerDay, prayerSettings, setPrayerSettings } from '../../data/prayer';
 import { dvt } from '../../i18n/devoted';
 import { devotedShown, isDevoted } from '../../data/devoted';
+import { supportShown } from '../../data/support';
 import { REMINDER_TIMES, allowNotifications, dhikrReminders, setDhikrReminders } from '../../ui/widgets';
 import { ALERT_PRAYERS, BEFORE, SOUNDS, anyAlert, askExact, exactAllowed, prayerAlerts, previewSound, setPrayerAlerts } from '../../ui/prayerAlerts';
 import { RISK_TIMES, nudgeSettings, setNudgeSettings } from '../../ui/nudges';
@@ -115,6 +116,7 @@ async function build(tp: Taps, L: Look, sub: Page | null, repaint: () => void): 
     // Devoted first, on the main list (QA run 183: it sat under Reading, where nobody looks for it).
     return { top: await backBtn(t('me.settings'), () => go('#/me')), body: body(
       devotedShown() ? card(L, { k: 'devoted', gap: 0 }, await item('dv', 'star', isDevoted() ? dvt('dv.on') : dvt('dv.title'), later(() => go('#/me/devoted')))) : null,
+      supportShown() ? card(L, { k: 'support', gap: 0 }, await item('sp', 'heart', dvt('dv.spTitle'), later(() => go('#/me/support')))) : null,
       meCard(L, { k: 'doors', gap: 2, p: [8, 8, 8, 8] },
       await door('reading', 'book', '#ff12a594', t('set.reading'), t('set.rowReading'), page('reading')),
       await door('prayer', 'mosque', '#fff59f00', t('set.rowPrayer'), t('set.rowPrayerSub'), page('prayer')),

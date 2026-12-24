@@ -176,6 +176,17 @@ const en = {
   'dv.mpAlbumSub': "A new set comes each Hijri month. Light your flame on 1, 3, 5 and 7 days to earn its gifts; the outfit comes with Devoted. A set you miss comes back next year.",
   'dv.mpDrawing': "Being drawn",
   'dv.mpAlbumSubFree': "A new set comes each Hijri month. Light your flame on 1, 3 and 5 days to earn its gifts. A set you miss comes back next year.",
+  'dv.spTitle': "Support Monaya",
+  'dv.spHead': "Keep Monaya free for everyone",
+  'dv.spSub': "Your support keeps Monaya free and without ads for everyone. Buy once, whenever you like.",
+  'dv.spOnce': "A one-time purchase through {store}. It unlocks nothing extra: Monaya stays the same for everyone.",
+  'dv.spMark': "A small heart appears beside your name on Ranks and on your profile.",
+  'dv.spThanks': "Thank you for supporting Monaya",
+  'dv.spSince': "Supporter since {date}",
+  'dv.spSignIn': "Sign in to support Monaya",
+  'dv.spPending': "Your payment is being processed. Your heart appears as soon as it clears.",
+  'dv.spNotYet': "Support is not open in your store yet. Everything stays free.",
+  'dv.spApp': "You can support Monaya from the Android or iPhone app.",
 };
 export type DevotedKey = keyof typeof en;
 
@@ -351,6 +362,17 @@ const ar: Partial<Record<DevotedKey, string>> = {
   'dv.mpAlbumSub': "تأتي مجموعة جديدة كل شهر هجري. أشعل شعلتك ١ و٣ و٥ و٧ أيام لتنال هداياها، والزيّ مع المُخلِص. المجموعة التي تفوتك تعود في العام القادم.",
   'dv.mpDrawing': "قيد الرسم",
   'dv.mpAlbumSubFree': "تأتي مجموعة جديدة كل شهر هجري. أشعل شعلتك ١ و٣ و٥ أيام لتنال هداياها. المجموعة التي تفوتك تعود في العام القادم.",
+  'dv.spTitle': "ادعم منايا",
+  'dv.spHead': "لتبقى منايا مجانية للجميع",
+  'dv.spSub': "دعمك يُبقي منايا مجانية وبلا إعلانات للجميع. اشترِ مرة واحدة، متى شئت.",
+  'dv.spOnce': "شراء لمرة واحدة عبر {store}. لا يفتح شيئًا إضافيًا: تبقى منايا كما هي للجميع.",
+  'dv.spMark': "يظهر قلب صغير بجانب اسمك في الترتيب وفي ملفك.",
+  'dv.spThanks': "شكرًا لدعمك منايا",
+  'dv.spSince': "داعم منذ {date}",
+  'dv.spSignIn': "سجّل الدخول لدعم منايا",
+  'dv.spPending': "دفعتك قيد المعالجة. سيظهر قلبك فور إتمامها.",
+  'dv.spNotYet': "الدعم لم يُفتح في متجرك بعد. كل شيء يبقى مجانيًا.",
+  'dv.spApp': "يمكنك دعم منايا من تطبيق أندرويد أو آيفون.",
 };
 
 export function dvt(key: DevotedKey, vars?: Record<string, string | number>): string {

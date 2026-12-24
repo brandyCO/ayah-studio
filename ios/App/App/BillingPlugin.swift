@@ -42,6 +42,11 @@ public class BillingPlugin: CAPPlugin, CAPBridgedPlugin {
                 var items: [[String: Any]] = []
                 for p in ps {
                     products[p.id] = p
+                    if p.type == .consumable { // Support Monaya: a one-time amount, bought again whenever the user likes
+                        items.append(["plan": "support", "price": p.displayPrice, "micros": NSDecimalNumber(decimal: p.price * 1_000_000).int64Value,
+                                      "currency": p.priceFormatStyle.currencyCode, "trialDays": 0, "basePlan": "support", "token": p.id, "product": p.id])
+                        continue
+                    }
                     guard let sub = p.subscription else { continue }
                     var trial = 0
                     if let intro = sub.introductoryOffer, intro.paymentMode == .freeTrial, await sub.isEligibleForIntroOffer {
