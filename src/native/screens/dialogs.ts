@@ -291,8 +291,10 @@ export function openNotesAskNative(o: { title: string; body: string; yes: string
     const bellK = o.bell === false ? '' : await iconArt('bell', 18, '#ffffffff');
     let answered = false;
     nativeSheet(async (tp, L, close) => colN({ gap: 12, p: [6, 4, 4, 4] },
-      me ? colN({ w: W, h: Hh, self: 'c', anim: 'pop' }, img(me, W, Hh),
-        bellK ? colN({ abs: [6, -10, null, null], w: 34, h: 34, r: 17, bg: L.accent, al: 'c', jc: 'c', anim: 'pop' }, img(bellK, 18)) : null) : null,
+      me ? colN({ w: 150, h: Hh + 6, self: 'c', anim: 'pop' },
+        colN({ abs: [16, null, null, 0], w: 150, h: 124, r: 62, bg: alpha(L.accent, L.dark ? 0.12 : 0.1) }),
+        colN({ abs: [6, null, null, 15], w: W, h: Hh }, img(me, W, Hh)),
+        bellK ? colN({ abs: [10, 6, null, null], w: 34, h: 34, r: 17, bg: L.accent, al: 'c', jc: 'c', anim: 'pop' }, img(bellK, 18)) : null) : null,
       tx(o.title, 22, L.text, { wt: 900, ta: 'c' }),
       tx(o.body, 15, L.muted, { ta: 'c', lh: 22 }),
       colN({ gap: 4, p: [6, 0, 0, 0] },

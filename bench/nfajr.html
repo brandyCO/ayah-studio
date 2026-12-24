@@ -1,15 +1,16 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fajr chest sheet</title>
 <link rel="stylesheet" href="/src/styles.css">
 <style>@font-face { font-family: 'Nunito'; src: url('/fonts/Nunito-latin.woff2') format('woff2'); font-weight: 200 1000; }</style>
-<!-- The Fajr chest's sheet as the phone's stand-in lays it out (bench/nui-mock.ts): ?s=locked|ready -->
+<!-- The Fajr chest's sheet as the phone's stand-in lays it out (bench/nui-mock.ts): ?s=locked|ready|ask -->
 <body><div id="app"></div><script type="module">
 globalThis.__nuiLog = [];
 await import('./nui-mock.ts');
 await document.fonts.load('900 16px Nunito');
 const i = await import('/src/i18n/index.ts'); await i.initI18n?.(); await import('/src/i18n/late.ts');
 const t = i.t, s = new URLSearchParams(location.search).get('s') ?? 'locked';
-const { openFajrChestNative } = await import('/src/native/screens/dialogs.ts');
-openFajrChestNative(s === 'locked'
+const { openFajrChestNative, openNotesAskNative } = await import('/src/native/screens/dialogs.ts');
+if (s === 'ask') openNotesAskNative({ title: t('nudge.streakTitle', { n: 3 }), body: t('nudge.streakBody'), yes: t('nudge.remindMe'), no: t('nudge.notNow'), bell: true, onYes() {}, onNo() {} });
+else openFajrChestNative(s === 'locked'
   ? { state: 'locked', light: 30, title: t('fc.foundTitle'), body: t('fc.foundBody', { fajr: '5:12 AM', dhuhr: '12:21 PM' }), yes: t('fc.remind'), no: t('fc.noRemind'), onYes() {} }
   : { state: 'ready', light: 50, title: t('fc.readyTitle'), body: t('fc.readyBody', { dhuhr: '12:21 PM' }), yes: t('fc.open'), no: t('fc.later'), onYes() {} });
 setTimeout(() => { window.__ready = true; }, 1500);
