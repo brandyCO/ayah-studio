@@ -994,6 +994,7 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
     const stats: MomentStat[] = [{ text: lt(step === 'new' ? 'learn.timeLearn' : 'learn.timeMemo', { t: spentLabel(spent()) }), icon: 'time' }];
     if (flawless) { if (!free) markFlawless(s, range[1]); addFlawless(); stats.push({ text: lt('learn.flawless', { n: 10 }), icon: 'flawless' }); }
     if (earned) stats.push({ text: lt('learn.lampEarned'), icon: 'lamp' });
+    if (step === 'new' || step === 'whole' || free) dispatchEvent(new CustomEvent('ayat-by-heart', { detail: { s, a: range[0], b: range[1] } })); // a class portion moves on
     natStats = { xp: 15 + (flawless ? 10 : 0), time: spentLabel(spent()), perfect: flawless, slips: new Set([...helped, ...missed]).size };
     if (pick && (free || step === 'link')) {
       // Picked on the page: memorised (or recited again) on their own; the surah's run from ayah 1 stays as it was.

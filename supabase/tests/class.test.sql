@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(100);
+select plan(101);
 
 insert into auth.users (id, email) values
   ('a1a1a1a1-0000-0000-0000-000000000001', 'teacher@example.com'),
@@ -70,6 +70,7 @@ select is(jsonb_array_length(pg_temp.who('kaaaaaaaaa1') -> 'portions'), 0, 'fini
 select is(pg_temp.who('kaaaaaaaaa1') -> 'last' -> 0, '{"s":67,"a":1,"b":10,"kind":"new"}'::jsonb, 'and it is where the next one starts');
 select is(pg_temp.send('[{"t":"heard","id":"h000000003","who":"kaaaaaaaaa1","kind":"new","s":67,"a":1,"b":10,"good":true,"por":"p000000001"}]'), '[]'::jsonb, 'sent again');
 select is(jsonb_array_length(pg_temp.who('kaaaaaaaaa1') -> 'heard'), 3, 'counts once');
+select is((pg_temp.who('kaaaaaaaaa1') ->> 'hdays')::int, 1 << (current_date - rank_week(current_date)), 'and today is marked in the week, once');
 select is(pg_temp.send('[{"t":"unheard","id":"h000000003"}]'), '[]'::jsonb, 'undo');
 select is(jsonb_array_length(pg_temp.who('kaaaaaaaaa1') -> 'portions'), 1, 'opens the portion again');
 select is(pg_temp.send('[{"t":"portion","id":"p000000003","who":"kaaaaaaaaa1","kind":"new","s":67,"a":11,"b":15},{"t":"portion","id":"p000000004","who":"kaaaaaaaaa1","kind":"review","s":78,"a":1,"b":40}]'),

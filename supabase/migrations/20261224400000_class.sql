@@ -515,7 +515,8 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 -- Everything the teacher's screens need, in one answer (the phone keeps it and paints from it first). A joined student's
--- character, streak and days come only while they share.
+-- character, streak and days come only while they share. `days` = this week's days they opened the Quran (joined), `hdays` =
+-- this week's days the teacher heard them: bits, Saturday first.
 create or replace function public.class_roster(p_class uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare c public.classes := public.class_mine(p_class);
@@ -531,6 +532,9 @@ begin
         'days', case when p.share and p.user_id is not null then (select coalesce(sum(1 << (d.day - public.rank_week(lt.d))), 0) from public.rank_days d
                  where d.user_id = p.user_id and d.score > 0
                    and d.day between public.rank_week(lt.d) and public.rank_week_last(public.rank_week(lt.d))) end,
+        'hdays', (select coalesce(sum(distinct 1 << (y.d - public.rank_week(tt.d))), 0) from (
+                 select (h.at + make_interval(mins => tt.off))::date as d from public.class_heard h where h.class = c.id and h.who = p.who and h.at > now() - interval '9 days') y
+                 where y.d between public.rank_week(tt.d) and public.rank_week_last(public.rank_week(tt.d))),
         'note', case when p.share then p.note end,
         'portions', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'kind', x.kind, 's', x.surah, 'a', x.ayah_from, 'b', x.ayah_to,
             'due', x.due, 'at', x.created_at, 'prog', case when p.share then x.prog else 0 end, 'ready', x.ready) order by x.kind), '[]'::jsonb)
@@ -552,6 +556,7 @@ begin
       left join public.rank_players rp on rp.user_id = p.user_id
       left join public.class_paused(c.teacher) z on z.class = p.class and z.who = p.who
       cross join lateral (select (now() + make_interval(mins => case when p.user_id is null then 0 else public.fam_off(p.user_id) end))::date as d) lt
+      cross join lateral (select public.fam_off(c.teacher) as off, (now() + make_interval(mins => public.fam_off(c.teacher)))::date as d) tt
       where p.class = c.id and p.gone_at is null));
 end $$;
 
