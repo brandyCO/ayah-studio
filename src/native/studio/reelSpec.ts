@@ -15,6 +15,7 @@ import { enPacing, textLayout, textPlaces, wordStarts } from '../../engine/rende
 import { fitBgPose, IDENTITY, poseAt, type Rect } from '../../engine/motion';
 import { isGl, sceneSpans } from '../../engine/scenes';
 import { touchLevel } from '../../engine/touches';
+import { tajweedLines, type TajweedWord } from '../../engine/tajweed';
 import { hasAdjust } from '../../engine/adjust';
 import type { Project } from '../../engine/project';
 import type { Timeline, TimedAyah } from '../../engine/timeline';
@@ -38,6 +39,8 @@ export interface SpecText {
   hl?: { first: number; counts: number[]; words: string[]; seq: [number, number, number][]; color: string };
   /** 'recite': reel time each word starts (Arabic: its recitation; translation: paced along it). */
   words?: number[] | null;
+  /** Tajweed colours (Arabic): per line, each coloured word with the words before it and its [from, to, colour] letter ranges. */
+  tj?: TajweedWord[][] | null;
 }
 
 export interface SpecTitle { t0: number; t1: number; top: number; name: string | null; ref: string }
@@ -97,7 +100,6 @@ export function unsupported(project: Project, tl: Timeline): string[] {
   if (project.overlays?.length) out.push('overlays');
   if (markShown(project.mark)) out.push('mark');
   if (tl.outro > 0 || tl.notes.length) out.push('cards');
-  if (project.tajweed) out.push('tajweed');
   if (isGl(project.transition) && tl.scenes.length > 1) out.push('gl-transition'); // AGSL port to come (Android 13+)
   return out;
 }
@@ -128,7 +130,7 @@ export function reelSpec(project: Project, tl: Timeline, media: SpecMedia[], ran
   const cuts = edges(tl);
   const text: SpecText[] = [];
   const titles: SpecTitle[] = [];
-  const same = (a: SpecText, b: SpecText) => a.g0 === b.g0 && a.g1 === b.g1 && a.top === b.top && a.font === b.font && a.lines.join('\n') === b.lines.join('\n') && (a.words ?? []).join() === (b.words ?? []).join();
+  const same = (a: SpecText, b: SpecText) => a.g0 === b.g0 && a.g1 === b.g1 && a.top === b.top && JSON.stringify(a.tj ?? null) === JSON.stringify(b.tj ?? null) && a.font === b.font && a.lines.join('\n') === b.lines.join('\n') && (a.words ?? []).join() === (b.words ?? []).join();
   const push = (x: SpecText) => {
     const last = [...text].reverse().find((y) => y.font === x.font && y.t1 === x.t0);
     if (last && same(last, x)) last.t1 = x.t1; else text.push(x);
@@ -140,7 +142,7 @@ export function reelSpec(project: Project, tl: Timeline, media: SpecMedia[], ran
     const { ayah, ev, en, arTop, enTop, titleTop } = textPlaces(t, project, tl);
     const arWords = project.textEffect === 'recite' && ev && ayah ? wordStarts(ayah, ev) : null;
     if (ev && ayah) {
-      push({ words: arWords,
+      push({ words: arWords, tj: project.tajweed ? tajweedLines(ayah.words, ev.first, ev.ar.counts, ayah.tajweed) : null,
         t0, t1, g0: ev.start, g1: ev.end, lines: ev.ar.lines, size: ev.ar.size, lh: AR_LINE, top: arTop, font: 'ar', dir: 'rtl',
         color: project.colors.ar, op: 1,
         hl: project.highlight && ayah.seq && ev.ar.counts

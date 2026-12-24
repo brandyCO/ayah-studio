@@ -39,6 +39,7 @@ final class StudioText {
         int first; int[] counts; String[] words; float[][] seq; int hlColor; boolean hl;
         String key;
         float[] wordsAt; // 'recite': reel time each word starts, or null
+        JSONArray tj; // tajweed colours per line: {before, word, spans: [[from, to, colour]]}
     }
 
     /** A picture of a band of the frame, W units wide, from y0 (paint coordinates) down h units, k px a unit. */
@@ -84,6 +85,8 @@ final class StudioText {
                 it.wordsAt = new float[wa.length()];
                 for (int j = 0; j < wa.length(); j++) it.wordsAt[j] = (float) wa.getDouble(j);
             }
+            JSONArray tj = o.optJSONArray("tj");
+            if (tj != null && tj.length() > 0) it.tj = tj;
             it.key = it.font + "|" + it.size + "|" + it.lh + "|" + it.dir + "|" + it.color + "|" + String.join("\n", it.lines);
             items.add(it);
         }
@@ -249,13 +252,15 @@ final class StudioText {
         final float blockH = b.lines.length * lineH;
         final float pad = Math.round(b.size * 0.9f + 44);
         final boolean rtl = b.dir.equals("rtl");
-        Sprite base = sprite(b.key + "|base", K, -pad, blockH + pad, (g, kk, meta) -> {
+        final boolean showTj = b.tj != null && (ink < 0 || ink >= 1);
+        Sprite base = sprite(b.key + (showTj ? "|base|tj" : "|base"), K, -pad, blockH + pad, (g, kk, meta) -> {
             Paint tp = textPaint(b, kk);
             shadow(tp, b.color, 14, kk);
             for (int i = 0; i < b.lines.length; i++) {
                 g.drawText(b.lines[i], W / 2 * kk, Studio.middle(tp, lineH * (i + 0.5f) * kk), tp);
                 meta.add(tp.measureText(b.lines[i]) / kk);
             }
+            if (showTj) tajweed(g, b, kk, lineH);
         });
         final float[] widths = base.meta;
         c.save();
@@ -498,6 +503,46 @@ final class StudioText {
     private void gspan(Canvas c, Sprite s, float d0, float d1, float start, boolean rtl, float top, float y0, float y1, float alpha) {
         float x0 = rtl ? start - d1 : start + d0;
         put(c, s, 0, top, alpha, new RectF(x0, y0, x0 + (d1 - d0), y1));
+    }
+
+    /** effects.ts drawTajweed: each coloured word drawn again over its place, clipped to each letter range (measured
+     *  with a ZWJ after the prefix so letters keep their joined forms). Colour only, never the text (rules 1, 7). */
+    private void tajweed(Canvas g, Item b, float kk, float lineH) {
+        boolean rtl = b.dir.equals("rtl");
+        Paint tp = textPaint(b, kk);
+        tp.setTextAlign(rtl ? Paint.Align.RIGHT : Paint.Align.LEFT);
+        for (int li = 0; li < b.tj.length() && li < b.lines.length; li++) {
+            JSONArray items = b.tj.optJSONArray(li);
+            if (items == null || items.length() == 0) continue;
+            float lineW = tp.measureText(b.lines[li]);
+            float y = lineH * (li + 0.5f) * kk;
+            float by = Studio.middle(tp, y);
+            for (int j = 0; j < items.length(); j++) {
+                JSONObject it = items.optJSONObject(j);
+                String before = it.optString("before", ""), word = it.optString("word", "");
+                float pre = before.isEmpty() ? 0 : tp.measureText(before + " ");
+                int[] cps = word.codePoints().toArray();
+                float wordW = tp.measureText(word);
+                float x = rtl ? W / 2 * kk + lineW / 2 - pre : W / 2 * kk - lineW / 2 + pre;
+                JSONArray spans = it.optJSONArray("spans");
+                for (int q = 0; spans != null && q < spans.length(); q++) {
+                    JSONArray sp = spans.optJSONArray(q);
+                    int s0 = sp.optInt(0), s1 = sp.optInt(1);
+                    float a0 = at(tp, cps, s0, wordW), a1 = Math.max(a0 + kk, at(tp, cps, s1, wordW));
+                    float pad = b.size * kk;
+                    g.save();
+                    if (rtl) g.clipRect(x - a1, y - pad, x - a0, y + pad); else g.clipRect(x + a0, y - pad, x + a1, y + pad);
+                    tp.setColor(Studio.color(sp.optString(2)));
+                    g.drawText(word, x, by, tp);
+                    g.restore();
+                }
+            }
+        }
+    }
+    private static float at(Paint tp, int[] cps, int k, float wordW) {
+        if (k <= 0) return 0;
+        if (k >= cps.length) return wordW;
+        return tp.measureText(new String(cps, 0, k) + "\u200d");
     }
 
     private Paint plus;
