@@ -103,7 +103,7 @@ public class BillingPlugin extends Plugin {
                     ProductDetails.PricingPhase recur = ph.get(ph.size() - 1), first = ph.get(0);
                     boolean ramadan = "ramadan".equals(od.getOfferId()), winback = "winback".equals(od.getOfferId());
                     JSObject o = new JSObject();
-                    o.put("plan", "devoted_family".equals(d.getProductId()) ? "family" : od.getBasePlanId());
+                    o.put("plan", "devoted_family".equals(d.getProductId()) ? "family" : "class".equals(d.getProductId()) ? "class" : od.getBasePlanId());
                     // The Ramadan and win-back years show their own first-year price; every other offer its recurring price.
                     ProductDetails.PricingPhase shown = ramadan || winback ? first : recur;
                     o.put("price", shown.getFormattedPrice());
