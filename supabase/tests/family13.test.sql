@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(56);
+select plan(59);
 
 insert into auth.users (id, email) values
   ('a1a1a1a1-0000-0000-0000-000000000001', 'amina@example.com'),
@@ -164,7 +164,16 @@ select throws_ok(format($$ select fam_cheer(%L, 'cheer', 1) $$, (select v from t
 reset role;
 insert into public.rank_blocks values ('d4d4d4d4-0000-0000-0000-000000000004', 'c3c3c3c3-0000-0000-0000-000000000003');
 select pg_temp.act_as('d4d4d4d4-0000-0000-0000-000000000004');
-select throws_ok(format($$ select fam_join(%L, '18+') $$, (select v from t where k = 'token')), 'P0002', null, 'no joining a family with someone you blocked');
+select is(fam_join((select v from t where k = 'token'), '18+') ->> 'error', 'code', 'no joining a family with someone you blocked');
+select is(fam_join('000000', '18+') ->> 'error', 'code', 'a wrong code is answered, not raised');
+reset role;
+select is((select count(*)::int from public.fam_join_tries where user_id = 'd4d4d4d4-0000-0000-0000-000000000004'), 2,
+  'and both wrong tries are counted');
+insert into public.fam_join_tries (user_id) select 'd4d4d4d4-0000-0000-0000-000000000004' from generate_series(1, 8);
+select pg_temp.act_as('d4d4d4d4-0000-0000-0000-000000000004');
+select throws_ok($$ select fam_join('000001', '18+') $$, '22023', null, 'the eleventh try today is refused');
+reset role;
+delete from public.fam_join_tries;
 reset role;
 delete from public.rank_blocks;
 

@@ -4,7 +4,7 @@ Owner decision 2026-12-24: Family ships with the public launch, for people aged 
 accounts, no teachers. Spec: the section "Launch version: Family for 13 and up" in the Claude Doc "Monaya Family:
 the parent and child plan, A to Z". If it isn't ready and checked in time, the app launches without it.
 
-Migration `supabase/migrations/20261224100000_family.sql`, tests `supabase/tests/family13.test.sql` (56 checks).
+Migration `supabase/migrations/20261224100000_family.sql`, tests `supabase/tests/family13.test.sql` (59 checks).
 Not live: it goes in only on Marwan's go (supabase.yml).
 
 ## Rules the server keeps
@@ -52,7 +52,7 @@ refresh quietly).
 |---|---|---|
 | `fam_create(name, age_band, eu?, kept?)` | anyone not in a family | state |
 | `fam_preview(code_or_token)` | anyone | `{name, organiser, members, full}` or null |
-| `fam_join(code_or_token, age_band, eu?, kept?)` | anyone not in a family | state |
+| `fam_join(code_or_token, age_band, eu?, kept?)` | anyone not in a family | state, or `{"error": "code"}` for a wrong or expired code (read `error` first; raised errors: already in a family, too many tries, full) |
 | `fam_state()` | member | see below, or null when not in a family |
 | `fam_set_share(on)` | member | state |
 | `fam_set_push(0 off / 1 Friday / 2 Saturday morning)` | member | – |
