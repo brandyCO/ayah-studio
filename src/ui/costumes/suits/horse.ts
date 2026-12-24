@@ -70,7 +70,7 @@ const beats: Move[] = [
   { at: W.stop + 0.42, in: 0.14, feel: 'pop', to: { px: 5, roll: 9, bend: 5, bend2: 4, hr: 6, crown: 12, x1: 12, heel1: 0, x0: 0, a0: 76, b0: 394, a1: 66, b1: 380, tail: 0.4 } },
   { at: W.coil, in: 0.15, feel: 'soft', to: { px: -3, py: 21, roll: 3, bend: 7, tall: 0.94, press: 0.05, hh: 5, hp: -8, crown: 10, x1: 0, a0: 72, b0: 372, w0: 70, a1: 58, b1: 356, w1: 74, ears: 0, tail: -0.3 } },
   { at: W.rear, in: 0.17, feel: 'pop', to: REAR, lag: { crown: 0.04, tail: 0.05 } },
-  { at: W.down, in: 0.12, feel: 'snap', to: { px: 4, py: 13, roll: 6, bend: 4, bend2: 4, tall: 0.95, press: 0.05, hr: 4, hp: -6, hh: 5, x1: -2, y1: 0, heel1: 0, a0: 62, b0: 364, w0: 40, a1: 42, b1: 340, w1: 60, s0: 0, s1: 0, crown: 12, ears: 0, tail: 0 } },
+  { at: W.down, in: 0.12, feel: 'snap', to: { px: 4, py: 13, roll: 6, bend: 4, bend2: 4, tall: 0.95, press: 0.05, hr: 4, hp: -6, hh: 5, x1: -2, y1: 0, heel1: 0, a0: 130, u0: 52, b0: 438, w0: 40, a1: 42, b1: 340, w1: 60, s0: 0, s1: 0, crown: 12, ears: 0, tail: 0 } },
   { at: W.home, in: 0.26, feel: 'pop', to: 'rest', lag: { pin0: 0.02, crown: 0.05 } },
   // ---- a scrape of the hoof, a breath, and
   { at: W.paw - 0.12, in: 0.2, feel: 'soft', to: { px: -5, roll: -2, bend: 3, hr: 5, hp: -3, crown: 6, ears: 0.8 } },
@@ -88,7 +88,7 @@ const beats: Move[] = [
   { at: W.plop, in: 0.09, feel: 'snap', to: { hh: 7, hp: -4, py: 8, tall: 0.96, crown: 18, ears: -0.9, lid: 0.55, tail: -0.4 } },
   { at: W.plop + 0.1, in: 0.15, feel: 'soft', to: { pin0: 0, a0: 172, u0: 48, b0: 312, f0: 44, w0: 0 } },
   { at: W.hand, in: 0.24, feel: 'soft', to: { pin0: 1, py: 4, tall: 0.98, hr: 4, hh: 4 } },
-  { at: W.part, in: 0.24, feel: 'soft', to: { a0: 190, u0: 54, b0: 250, f0: 40, hy: -17, hr: 9, hp: 0, hh: 1, roll: 2, crown: 6, ears: 0.3, lid: 0, s0: -5, a1: 66, b1: 400, py: 3 } },
+  { at: W.part, in: 0.24, feel: 'soft', to: { a0: 190, u0: 54, b0: 250, f0: 40, hy: -17, hr: 9, hp: 0, hh: 1, roll: 2, crown: 6, ears: 0.3, lid: 0, s0: -5, a1: 60, b1: 374, py: 3 } },
   { at: W.flick - 0.12, in: 0.12, feel: 'soft', to: { py: 7, hr: 11, roll: 5 } },
   { at: W.flick, in: 0.17, feel: 'pop', to: { py: -5, hr: -8, hy: 0, hp: 6, roll: -6, bend: -4, tall: 1.04, crown: -10, ears: 0.8, a1: 44, b1: 340 } },
   { at: W.flick + 0.03, in: 0.07, feel: 'soft', to: { pin0: 0, a0: 198, b0: 226, w0: -10 } },
