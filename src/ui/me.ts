@@ -76,6 +76,7 @@ import { litMinutes, smartReminder } from '../data/usualTime';
 import { chest } from './chest';
 import { mpt } from '../i18n/mePages';
 import { inboxBell } from './inbox';
+import { VOICE_CHECK } from '../voiceCheck';
 
 /** The support page (FAQ + contact form): the live site from the app, this site on the web. */
 const supportUrl = () => `${isNative() ? PUBLIC_URL : import.meta.env.BASE_URL}support.html?lang=${lang() === 'ar' ? 'ar' : 'en'}`;
@@ -1864,7 +1865,7 @@ export function showMeSettings(root: HTMLElement, at?: string): () => void {
           h('button', { class: 'menu-item', 'aria-pressed': String(hapticsOn()), onclick: () => { setHapticsOn(!hapticsOn()); paint(); } }, icon(hapticsOn() ? 'vibrate' : 'vibrateOff', 18), t(hapticsOn() ? 'set.hapticsOn' : 'set.hapticsOff')),
           h('button', { class: 'menu-item', 'aria-pressed': String(easyOn()), onclick: () => { setEasy(!easyOn()); paint(); } }, icon('book', 18), t(easyOn() ? 'set.easyOn' : 'set.easyOff')),
           h('button', { class: 'menu-item', 'aria-pressed': String(usageOn()), title: t('set.usageHelp'), onclick: () => { setUsageOn(!usageOn()); paint(); } }, icon('target', 18), t(usageOn() ? 'set.usageOn' : 'set.usageOff')),
-          h('button', { class: 'menu-item', onclick: () => void import('./harakatClips').then((m) => m.openHelpSheet()) }, icon('mic', 18), t('set.harakatHelp')),
+          VOICE_CHECK ? h('button', { class: 'menu-item', onclick: () => void import('./harakatClips').then((m) => m.openHelpSheet()) }, icon('mic', 18), t('set.harakatHelp')) : '',
           h('button', { class: 'menu-item', onclick: () => goMushaf('tour') }, icon('sparkle', 18), t('menu.tour')),
           h('button', { class: 'menu-item', onclick: () => void import('./feedback').then((m) => m.openFeedback()) }, icon('feedback', 18), fe('fb.door')),
           // Report and block (App Store guideline 1.2): the players you blocked on Ranks, each with Unblock.

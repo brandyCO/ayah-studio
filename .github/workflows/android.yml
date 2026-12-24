@@ -8,6 +8,11 @@ name: Android APK
 on:
   # Manual only (owner 2026-11-16: the repo is private, no run without his OK).
   workflow_dispatch:
+    inputs:
+      voice_check:
+        description: 'Voice checking (Recite, Follow my voice, harakat check) on: test APKs only; off = what the public builds show (src/voiceCheck.ts)'
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -42,6 +47,8 @@ jobs:
           VITE_SENTRY_DSN: ${{ vars.SENTRY_DSN }}
           VITE_HARAKAT_URL: ${{ vars.HARAKAT_URL }}
           VITE_LATE_FILES: '1'
+          # Voice checking stays out of the Play, App Store and web builds until it is proven (owner 2026-12-24).
+          VITE_VOICE_CHECK: ${{ inputs.voice_check == false && '0' || '1' }}
           # Cloudflare Turnstile site key (public) for the check before guest sign-ins; empty = no check.
       # A lighter install (owner decision 2026-11-30): mushaf pages 4–604, the translations other than English and the
       # hadith lists other than English and Arabic download after the install (src/data/lateFiles.ts); the word times
