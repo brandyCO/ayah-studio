@@ -19,4 +19,5 @@ interface ImportMetaEnv {
   readonly VITE_LATE_FILES?: string;
   /** '1' in test APKs: voice checking shown (src/voiceCheck.ts). */
   readonly VITE_VOICE_CHECK?: string;
+  readonly VITE_NATIVE_STUDIO?: string;
 }

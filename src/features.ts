@@ -5,9 +5,10 @@ const DEFAULTS = {
   tafsir: true,
   /** Characters and moments drawn by Android itself (src/native/stage.ts; owner test 2026-12-01). Android only. */
   nativeAnim: true,
-  /** Reels made by the phone's own Studio engine (src/native/studio/studioNative.ts; owner 2026-12-24). Off until the
-   *  native reel matches the web one on the emulator; Android 12+ only, else the web engine. */
-  nativeStudio: false,
+  /** The Studio drawn and exported by the phone (src/native/studio/studioNative.ts; owner 2026-12-24: "include the native
+   *  studio in the test link"). On only in the Android test APK (android.yml input native_studio sets VITE_NATIVE_STUDIO=1);
+   *  Play, App Store and the website leave it off. Android 12+ only; any part that fails hands over to today's Studio. */
+  nativeStudio: import.meta.env.VITE_NATIVE_STUDIO === '1',
 };
 export type Feature = keyof typeof DEFAULTS;
 
