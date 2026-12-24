@@ -23,5 +23,7 @@ const fr = readFileSync('src/i18n/friends.ts', 'utf8');
 const special = { unit: 'fn.unitAny', month: 'fn.month' };
 for (const k of kinds) if (!fr.includes(`'${special[k] ?? `fn.${k}`}':`)) fail(`no English label for feat kind ${k}`);
 if (!/en\[key\] \?\? ''/.test(fr)) fail("ft() must fall back to '' for an unknown key");
+// AYAH-STUDIO-22/23: rank_my_friends can answer null; myFriends() must always hand back a whole Friends.
+if (!/myFriends = \(fresh = false\) => cached\('friends'[^\n]*\.then\(friendsOf\)/.test(readFileSync('src/together/ranks.ts', 'utf8'))) fail('myFriends() must pass its answer through friendsOf()');
 if (bad) process.exit(1);
 console.log(`Feed kinds OK: ${kinds.join(', ')}`);
