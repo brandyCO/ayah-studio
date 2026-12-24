@@ -370,10 +370,10 @@ let hifzOpen = false, hifzGen = 0;
 async function waitingBadges(tp: Taps, L: Look): Promise<N[]> {
   const waiting = badgeStates().filter((b) => b.earned && !badgeDone(b.def.id)).sort((a, b) => b.def.step - a.def.step);
   if (!waiting.length) return [];
-  const { badgeArt } = await import('../../ui/badge');
+  const { awardPic } = await import('./awardPic');
   const out: N[] = [];
   for (const b of waiting.slice(0, 3)) {
-    const k = await drawnLater(`bd:${b.def.tier}:${b.def.icon}`, () => badgeArt(b.def.tier, b.def.icon, true, 60), 60, 60);
+    const k = await awardPic(b.def, true, 60, true);
     out.push(row({ k: `b:${b.def.id}`, gap: 12, p: [12, 14, 12, 14], r: 20, g: { a: 120, s: [[0, mix('#ffffc83d', L.card, 0.25)], [1, L.card]] }, bd: [2, '#ffe9b949'], edge: [4, '#ffd9a520'],
       tap: tp.on(() => { haptic(10); void claimBadgeMoment(b.def); }), label: t('cel.claim') },
       img(k, 60) ?? colN({ w: 60, h: 60 }),

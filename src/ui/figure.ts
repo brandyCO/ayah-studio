@@ -7,6 +7,7 @@
 // when one is set, so a code is 14 digits as before or 22.
 
 import { ANIMALS, ANIMAL_ORDER } from './animals';
+import { gripSpec, handSvg } from './hands';
 import { restFace } from '../data/persona';
 
 export const SLOTS = ['face', 'skin', 'body', 'hair', 'hairC', 'beard', 'head', 'headC', 'outfit', 'outC', 'glasses', 'hold', 'pose', 'bg',
@@ -1596,7 +1597,7 @@ function torsoD(P: Plan, old = false): string {
 const SHOE = '#6B4530';
 
 // ---------- arms and hands (u units)
-type Hand = 'fist' | 'wave' | 'cup' | 'palm' | 'thumb' | 'point' | 'raise';
+type Hand = 'fist' | 'wave' | 'cup' | 'palm' | 'thumb' | 'point' | 'raise' | 'grip';
 type ArmS = { x: number; y: number; hand?: Hand; bend?: number; elbow?: number[]; front?: boolean; elbowIn?: boolean };
 /** A two-piece arm (equal capsules sharing an elbow) from the shoulder S0 to the hand H. */
 function armPts(S0: number[], H: number[], bend: number, sd: number, elbowIn?: boolean, EL?: number[]) {
@@ -1616,6 +1617,11 @@ function hand5(h: number[], ang: number, type: Hand, S: string, sd: number): str
   if (type === 'wave') {
     const base = [x - Math.cos(ang) * 10, y - Math.sin(ang) * 10];
     return [-62, -24, 10, 44].map((a, i) => { const aa = ang + a * Math.PI / 180 * -sd, L = [30, 40, 40, 32][i]; return cap([base, [base[0] + Math.cos(aa) * L, base[1] + Math.sin(aa) * L]], 17.5, S); }).join('');
+  }
+  if (type === 'grip') {
+    // A hand closed round a prop (the award badges' cast holds theirs): four fingers wrapped, the thumb over them.
+    const Sd = SKIN.find(([a]) => a === S)?.[1] ?? shade(S, -.12);
+    return `<g transform="translate(${n2(x)} ${n2(y)})">${handSvg(gripSpec(sd < 0 ? 1 : -1), S, Sd)}</g>`;
   }
   if (type === 'cup') return `<g transform="translate(${n2(x)},${n2(y)}) rotate(${n2(sd * 8)})"><path d="M-23,-9 Q-23,-13 -19,-13 L19,-13 Q23,-13 23,-9 Q23,15 0,15 Q-23,15 -23,-9 Z" fill="${S}"/></g>`;
   if (type === 'raise') {

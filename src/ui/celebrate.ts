@@ -389,13 +389,19 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
       flyLight({ getBoundingClientRect: () => new DOMRect(p.x, p.y, p.w, p.h) } as Element, tier);
       sfx.whoosh();
     };
-    return import('../native/moments/badgeScene').then(({ playBadgeMoment }) => playBadgeMoment({
-      kind: m.kind, step: b.step, tier: b.tier, icon: b.icon, oldTier: b.step > 0 && !khatm ? TIERS[b.step - 1] : null,
+    // The family's shaped award with its cast (ui/awardSet.ts) when it has one: the row tapped and the moment show the
+    // same badge; the Khatm keeps its doubled rosette.
+    return Promise.all([import('../native/moments/badgeScene'), import('./awardSet')]).then(([{ playBadgeMoment }, { AWARDS }]) => {
+      const draw = khatm ? undefined : AWARDS[b.fam];
+      const art = draw ? { key: `award|${b.fam}`, px: 168, draw: (st: number, px: number, sc: number) => awardCanvas(draw, st, b.need, px, sc) } : undefined;
+      return playBadgeMoment({
+      kind: m.kind, step: b.step, tier: b.tier, icon: b.icon, oldTier: b.step > 0 && !khatm ? TIERS[b.step - 1] : null, art,
       kicker: t(m.kind === 'medal' ? 'cel.badge' : 'cel.big'), title: khatm ? t('cel.khatm') : badgeName(b),
       sub: khatm ? t('cel.khatmSub', { date: new Intl.DateTimeFormat(locale(), { dateStyle: 'long' }).format(new Date()) }) : badgeGoal(b),
       ok: t('cel.ok'), lightWord: t('me.light'), light, combo: streakN >= 2 ? t('cel.combo', { n: streakN }) : '', roll,
       from: r && r.width ? { x: r.left, y: r.top, w: r.width, h: r.height } : null, cheers: m.kind !== 'medal', onClose: fly,
-    })).then(() => undefined, () => undefined);
+      });
+    }).then(() => undefined, () => undefined);
   }
   // A surah's Hifz badge, an app icon won, a streak badge: the same scene, with their own art.
   if (!still && momentsNative() && (m.kind === 'hifz' || m.kind === 'icon' || m.kind === 'flame')) {
@@ -1121,6 +1127,12 @@ async function hifzCanvas(s: number, step: number, px: number, sc: number): Prom
   const svg = hifzBadge(s, step, px).innerHTML;
   const inner = svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
   return svgCanvas(px, px, '-6 -4 132 132', inner, sc);
+}
+/** A family's shaped award (taller than wide) centred in a picture `px` square, its height filling it. */
+async function awardCanvas(draw: import('./awardSet').AwardDraw, step: number, need: number, px: number, sc: number): Promise<HTMLCanvasElement> {
+  const { svgCanvas } = await import('../native/moments/draw');
+  const el = draw({ step, earned: true, num: new Intl.NumberFormat(locale()).format(need), w: 200, h: 230, dark: true });
+  return svgCanvas(px, px, '-15 0 230 230', el.innerHTML, sc);
 }
 /** An app icon as a picture `px` square (cel.css .cel-appicon: rounded 22 %, a white rim). */
 async function iconCanvas(src: string, px: number, sc: number): Promise<HTMLCanvasElement> {

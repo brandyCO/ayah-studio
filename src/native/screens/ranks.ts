@@ -319,23 +319,22 @@ export function mount(root: HTMLElement): () => void {
         can ? row({ p: [4, 0, 0, 0] }, chip(L, rt('rk.lg.open', { n: LEAGUE_GOAL.light }), open, true)) : null));
   }
 
-  /** The board's small pictures, drawn once: the flame, the stickers (supporter heart, the frame of a week or month as a
-   *  moon, a look new this week as a spark) and the piece drawer for companions. */
+  /** The board's small pictures, drawn once: the flame, the stickers (the frame of a week or month as a moon, a look new
+   *  this week as a spark) and the piece drawer for companions. */
   async function rowArt(L: Look) {
     const [{ flame }, { pieceArts }, { parse, DEFAULT }] = await Promise.all([import('../../ui/flame'), import('./pieceArt'), import('../../ui/figure')]);
-    const [flameK, heartK, moonK, sparkK, draw] = await Promise.all([
+    const [flameK, moonK, sparkK, draw] = await Promise.all([
       drawn('fflame:1:14', () => flame(1, 14, true), 14, 14),
-      svgArt('rk:st-heart', '<path fill="#ffd36b" d="M12 21s-8-5.2-8-11a4.6 4.6 0 0 1 8-3 4.6 4.6 0 0 1 8 3c0 5.8-8 11-8 11z"/>', 14, 14, '#ffffffff'),
       svgArt('rk:st-moon', '<path fill="#fff4c8" d="M15.5 3a9 9 0 1 0 5.5 14.2A7.5 7.5 0 0 1 15.5 3z"/><path fill="#ffd36b" d="m18 6 .6 1.4 1.4.6-1.4.6L18 10l-.6-1.4L16 8l1.4-.6z"/>', 15, 15, '#ffffffff'),
       svgArt('rk:st-spark', '<path fill="#ffffff" d="M12 2l2.2 6.6L21 11l-6.8 2.4L12 20l-2.2-6.6L3 11l6.8-2.4z"/>', 13, 13, '#ffffffff'),
       pieceArts()]);
     const pet = (n: number) => drawn(`rk:pet:${n}:34`, () => draw(DEFAULT, `pet:${n}`, 34), 34, 34);
-    return { flameK, heartK, moonK, sparkK, pet, parse, dark: L.dark };
+    return { flameK, moonK, sparkK, pet, parse, dark: L.dark };
   }
 
   /** A league row as a shop window (Ranks selling design, Marwan 24 Dec "Okay"): the avatar at 62 with the frame and the
-   *  character they wear, their companion peeking beside it, one sticker (supporter heart; else a week's or month's frame
-   *  as a moon; else a look new this week), the flame streak under the name when they show it, the level under the XP.
+   *  character they wear, their companion peeking beside it, one sticker (a week's or month's frame as a moon; else a look
+   *  new this week), the supporter badge beside the name, the flame streak under the name when they show it, the level under the XP.
    *  No reading-now dot: worship stays private (coordinator, Marwan's "Okay"). */
   async function richRowN(tp: Taps, L: Look, r: Row, i: number, xK: string, a: Awaited<ReturnType<typeof rowArt>>, note: string, up: boolean): Promise<N> {
     const hide = !!(r.private || r.blocked);
@@ -346,8 +345,10 @@ export function mount(root: HTMLElement): () => void {
       r.lamp && !hide ? import('../../ui/lampPill').then((m) => drawn(`rk:lamp${r.lamp}`, () => m.lampPill(r.lamp) as unknown as HTMLElement, 16, 16)) : Promise.resolve('')]);
     const f = !hide && r.figure ? a.parse(r.figure) : null;
     const petK = f?.pet ? await a.pet(f.pet) : '';
-    const st = hide ? null : r.sp ? { bg: '#ff5b3fbf', k: a.heartK, s: 14, label: ft('fr.supporter'), tap: tp.on(() => toast(ft('fr.supports'))) }
-      : fr >= 14 && fr <= 25 ? { bg: '#ff1d2a5a', k: a.moonK, s: 15, label: '', tap: undefined }
+    // A supporter's badge (Monaya's marker with a heart, Devoted thread's supportBadge.ts) sits beside the name, apart from
+    // the earned badges and the corner sticker; every amount gets the same one.
+    const spK = r.sp && !hide ? await import('./supportBadge').then((m) => m.supportBadgeArt(16)) : '';
+    const st = hide ? null : fr >= 14 && fr <= 25 ? { bg: '#ff1d2a5a', k: a.moonK, s: 15, label: '', tap: undefined }
         : r.fresh ? { bg: '#ff58cc02', k: a.sparkK, s: 13, label: ft('fr.newLook'), tap: undefined } : null;
     const medal = i < 3 ? MEDAL[i] : '';
     const me = r.me;
@@ -366,6 +367,7 @@ export function mount(root: HTMLElement): () => void {
           fl ? img(fl, 18, 13, { r: 2 }) : null,
           tx(name, 17, hide ? L.muted : L.text, { wt: 800, ln: 2, lh: 20, grow: 1 }),
           lamp ? img(lamp, 16, 16) : null,
+          spK ? colN({ w: 22, h: 22, al: 'c', jc: 'c', tap: tp.on(() => toast(ft('fr.supports'))), label: ft('fr.supporter') }, img(spK, 16, 16)) : null,
           r.dv && !hide ? await import('./devotedTag').then((m) => m.memberBadge(L, true, r.dvm ?? 0)) : null),
         me || (r.flame && !hide) || r.move ? row({ gap: 6, al: 'c' },
           me ? colN({ p: [1, 8, 1, 8], r: 8, bg: L.accent, fit: true }, tx(rt('rk.you'), 11, '#ffffffff', { wt: 900 })) : null,

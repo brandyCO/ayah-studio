@@ -94,7 +94,9 @@ export function imageArt(url: string, w: number, h: number): Promise<string> {
 // The personality changes how the user's own character looks at rest, so every picture is keyed by it too.
 /** The full key `drawn` gives a picture. */
 export const drawnKey = (key0: string) => `${key0}~${restFace()}`;
-export function drawn(key0: string, make: () => HTMLElement | SVGElement, w: number, h: number, first = false): Promise<string> {
+/** `lazy`: `make` runs only when the picture's turn comes (a costly drawing, like an award with its person, never holds the
+ *  screen being built; leave it off when `make` reads state that may change before then). */
+export function drawn(key0: string, make: () => HTMLElement | SVGElement, w: number, h: number, first = false, lazy = false): Promise<string> {
   const key = drawnKey(key0);
   if (made.has(key)) {
     // Wanted now (`first`: a piece tapped to try on) while it still waits its turn: it goes to the front of the queue.
@@ -108,7 +110,7 @@ export function drawn(key0: string, make: () => HTMLElement | SVGElement, w: num
   const now = Promise.resolve(key);
   made.set(key, now);
   if (hasArt(key)) return now;
-  const el = make() as HTMLElement;
+  let el = lazy ? null : make() as HTMLElement;
   const job = async () => {
     waiting.delete(key);
     await loadKept();
@@ -117,6 +119,7 @@ export function drawn(key0: string, make: () => HTMLElement | SVGElement, w: num
     host.style.cssText = `position:fixed;left:-${w + 4000}px;top:0;width:${w}px;height:${h}px;pointer-events:none;contain:strict`;
     const box = document.createElement('div');
     box.style.cssText = `width:${w}px;height:${h}px;display:flex;align-items:center;justify-content:center`;
+    try { el ??= make() as HTMLElement; } catch { made.delete(key); landed(key, false); return; }
     box.append(el);
     host.append(box);
     document.body.append(host);
@@ -180,8 +183,8 @@ function pumpDraws() {
   }
 }
 /** `drawn` (which no longer holds a screen either): kept for the screens that call it by this name. */
-export function drawnLater(key: string, make: () => HTMLElement | SVGElement, w: number, h: number, first = false): Promise<string> {
-  return drawn(key, make, w, h, first);
+export function drawnLater(key: string, make: () => HTMLElement | SVGElement, w: number, h: number, first = false, lazy = false): Promise<string> {
+  return drawn(key, make, w, h, first, lazy);
 }
 // A picture made in the background: its key is the answer at once (the phone draws it the moment it arrives), and one
 // that never came is asked again on the next paint.

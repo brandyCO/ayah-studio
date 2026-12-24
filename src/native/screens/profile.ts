@@ -300,8 +300,8 @@ async function profileKids(tp: Taps, L: Look, p: Profile, o: { mine: boolean; gu
   // —— BADGES: his ACHIEVEMENTS, big, four a row ——
   const defs = (p.badges?.top ?? []).map((id) => BADGES.find((x) => x.id === id)).filter((x): x is NonNullable<typeof x> => !!x);
   if (defs.length) {
-    const { badgeArt } = await import('../../ui/badge');
-    const arts = await Promise.all(defs.slice(0, 8).map((d) => drawnLater(`bd:${d.tier}:${d.icon}:72`, () => badgeArt(d.tier, d.icon, true, 72), 72, 72)));
+    const { awardPic } = await import('./awardPic');
+    const arts = await Promise.all(defs.slice(0, 8).map((d) => awardPic(d, true, 72, true)));
     const cells = arts.map((k, i) => colN({ k: `b${i}`, grow: 1, al: 'c' }, img(k, 72, 72) ?? colN({ w: 72, h: 72 })));
     const rows: N[] = [];
     for (let i = 0; i < cells.length; i += 4) rows.push(row({ k: `br${i}`, gap: 4 }, ...cells.slice(i, i + 4), ...Array.from({ length: Math.max(0, 4 - cells.slice(i, i + 4).length) }, (_, j) => colN({ k: `be${j}`, grow: 1 }))));
