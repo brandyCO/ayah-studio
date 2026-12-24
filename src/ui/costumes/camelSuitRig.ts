@@ -40,10 +40,10 @@ export const CHAINS: Record<string, { on: string; s: ChainSpec }> = {
   wool: { on: 'chest', s: { pts: inBody([0, 54, 0], [0, 78, 0], [0, 106, 0]), firm: [34, 21], keep: 0.34, most: 0.16 } },
   ear0: { on: 'head', s: { pts: inHead([-46, -81, -24], [-58, -87, -25], [-74, -94, -26], [-94, -103, -28]), firm: [36, 24], keep: 0.32, most: 0.35 } },
   ear1: { on: 'head', s: { pts: inHead([46, -81, -24], [58, -87, -25], [74, -94, -26], [94, -103, -28]), firm: [36, 24], keep: 0.32, most: 0.35 } },
-  tuft: { on: 'head', s: { pts: inHead([10, -92, -12], [18, -110, -14], [33, -124, -14], [58, -124, -11]), firm: [30, 17], keep: 0.36, most: 0.3 } },
+  tuft: { on: 'head', s: { pts: inHead([10, -92, -12], [18, -110, -14], [33, -124, -14], [58, -124, -11]), firm: [36, 25], keep: 0.38, most: 0.18 } },
   fore: { on: 'head', s: { pts: inHead([10, -92, -2], [2, -103, 16], [-14, -104, 35], [-42, -90, 44]), firm: [34, 20], keep: 0.36, most: 0.22 } },
-  tass0: { on: 'head', s: { pts: inHead(...[8, 19, 31, 45].map((y) => { const p = HOOD.pt(-72.5, 8, 3); return [p[0], y, p[2]] as P3; })), firm: [15, 19], keep: 0.34, most: 0.5, weight: 1500 } },
-  tass1: { on: 'head', s: { pts: inHead(...[8, 19, 31, 45].map((y) => { const p = HOOD.pt(72.5, 8, 3); return [p[0], y, p[2]] as P3; })), firm: [15, 19], keep: 0.34, most: 0.5, weight: 1500 } },
+  tass0: { on: 'head', s: { pts: inHead(...[8, 19, 31, 45].map((y) => { const p = HOOD.pt(-72.5, 8, 3); return [p[0], y, p[2]] as P3; })), firm: [16, 34], keep: 0.36, most: 0.34, weight: 1500 } },
+  tass1: { on: 'head', s: { pts: inHead(...[8, 19, 31, 45].map((y) => { const p = HOOD.pt(72.5, 8, 3); return [p[0], y, p[2]] as P3; })), firm: [16, 34], keep: 0.36, most: 0.34, weight: 1500 } },
   branch: { on: 'hand0', s: { pts: [-22, 0, 20, 38, 56, 80].map(stem), firm: [64, 34], keep: 0.36, most: 0.2 } },
 };
 /** The camel's own mouth, moved on its head: its two upper lips, the lower one. */
@@ -78,7 +78,7 @@ const legHold = (i: number, x: number, y: number): Weights => {
 
 /** How far towards us a round body is under a place of the picture: an oval of half width `a` and half depth `b`. */
 const front = (v: View, a: number, b: number, x: number) => { const A = a * v.c, B = b * v.s, w = Math.hypot(A, B) || 1, th = Math.asin(Math.max(-1, Math.min(1, x / w))) - Math.atan2(B, A); return v.z([a * Math.sin(th), 0, b * Math.cos(th)]); };
-const deepLathe = (L: Lathe, v: View) => (x: number, y: number) => { const r = L.at(y), o: P3 = [r.x, y, r.z]; return v.z(o) + front(v, r.a, r.b, x - v.at(o)[0]); };
+const deepLathe = (L: Lathe, v: View, k = 1) => (x: number, y: number) => { const r = L.at(y), o: P3 = [r.x, y, r.z]; return v.z(o) + front(v, r.a, r.b, (x - v.at(o)[0]) * k); };
 const deepEgg = (o: P3, r: P3, v: View) => (x: number, y: number) => { const k = Math.sqrt(Math.max(0.04, 1 - ((y - o[1]) / r[1]) ** 2)); return v.z(o) + front(v, r[0] * k, r[2] * k, x - v.at(o)[0]); };
 
 const S = 1.2, X0 = -210, Y0 = -190, BW = 440, BH = 430, PAD = 2;
@@ -129,15 +129,15 @@ export async function camelSuitDrawing(f: Fig, faces: Face[]): Promise<Drawing> 
 
   // ---- the body, in the picture's own space
   const trunkDeep = deepLathe(TORSO, VIEW), nearLeg = deepEgg([24, 160, 4], [34, 60, 30], VIEW), fill = { by: 'breath', d: (p: V3): V3 => { const k = 0.03 * soft((p[1] - 50) / 34) * soft((158 - p[1]) / 34); return [(p[0] - REST.waist[0]) * k, -1.4 * soft((140 - p[1]) / 80), p[2] * k]; } };
-  const [far, near] = [0, 1].map((i) => strip(`arm${i}`, sleevePic(1), `arm${i}`, [0, U, U + V], 0.3, 56, { other: sleevePic(-1) }));
-  const shade: Strip = { ...near, name: 'arm1-shade', other: undefined, shade: { on: 'pin', by: [-4, 8], op: 0.38, tint: [0.7, 0.29, 0.12], x: [62, 14], y: [172, 14], u: [U + V, 26] } };
+  const [far, near] = [0, 1].map((i) => strip(`arm${i}`, sleevePic(1), `arm${i}`, [0, U, U + V], 0.42, 56, { other: sleevePic(-1) }));
+  const shade: Strip = { ...near, name: 'arm1-shade', other: undefined, shade: { on: 'pin', by: [-4, 8], op: 0.38, tint: [0.7, 0.29, 0.12], x: [-60, 32, 12], y: [172, 14], u: [U + V, 26] } };
   const floor = (name: string, bone: string, [cx, cy]: V3, rx: number, ry: number, op: number): Skin => skin(name, { svg: `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="#16243F" fill-opacity="${op}"/>`, box: [cx - rx - 1, cy - ry - 1, rx * 2 + 2, ry * 2 + 2] }, BONES, G, { cols: 1, rows: 1, deep: none, hold: rigid(bone) });
   const foot = (key: string, i: number) => make(key, G, { deep: deepEgg([H.legs[i][2][0], 200, H.legs[i][2][2] + 10], [30, 30, 34], VIEW), hold: rigid(`foot${i}`), cell: 20 });
   const hand = (key: string, bone: string, is?: number) => make(key, G, { deep: none, hold: rigid(bone), cell: 40, when: is === undefined ? undefined : { by: 'hand', is } });
   const chain = (key: string, k = key, cell = 7) => make(key, G, { deep: none, hold: (p) => onChain(k, p), cell });
   const parts: Part[] = [
     floor('floor', 'floor', [9, 217, 0], 84, 10, 0.13), floor('sole0', 'sole0', floorAt(0), 32, 6, 0.25), floor('sole1', 'sole1', floorAt(1), 32, 6, 0.25),
-    ...chain('tail'), ...make('hump', G, { deep: deepEgg([0, 66, -84], [46, 56, 50], VIEW), hold: (p) => { const k = soft((118 - p[1]) / 60); return [['waist', 0.5 * (1 - k)], ['chest', 0.5 * (1 - k)], ...onChain('hump', p).map(([b, w]): [string, number] => [b, w * k])]; } }),
+    ...make('tail', G, { deep: none, hold: (p) => { const q = onChain('tail', p), tip = q.filter(([b]) => +b.slice(5) > 4).reduce((a, [, w]) => a + w, 0); return tip ? [...q.filter(([b]) => +b.slice(5) < 5), ['tail.5', tip]] : q; }, cell: 7 }), ...make('hump', G, { deep: deepEgg([0, 66, -84], [46, 56, 50], VIEW), hold: (p) => { const k = soft((118 - p[1]) / 60); return [['waist', 0.5 * (1 - k)], ['chest', 0.5 * (1 - k)], ...onChain('hump', p).map(([b, w]): [string, number] => [b, w * k])]; } }),
     ...hand('palm', 'hand0'), ...chain('branch', 'branch', 12), ...hand('grip', 'hand0'), far, ...hand('wool0', 'fore0'),
     ...make('legFar', G, { deep: none, hold: (p) => legHold(0, p[0], p[1]), cell: 7 }), ...foot('footFar', 0),
     ...make('body', G, { deep: (x, y) => mix(trunkDeep(x, y), nearLeg(x, y), soft((y - 134) / 26)), hold: (p) => (p[1] < 134 ? trunk(p[1]) : legHold(1, p[0], p[1])), morph: [fill], cell: 6.5 }), ...foot('footNear', 1),
@@ -147,7 +147,7 @@ export async function camelSuitDrawing(f: Fig, faces: Face[]): Promise<Drawing> 
 
   // ---- the head, twice
   for (const s of [0, 1]) {
-    const v = HEADS[s], back = new View((s ? 32 : 0)), when = { by: 'head', is: s }, head = rigid('head'), hood = deepLathe(HOOD, v), M = (key: string, o: Opt, name = `${key}@${s}`) => make(name, back, { when, ...o }), hang = (k: string, z: number) => M(k, { deep: () => z, hold: (p) => onChain(k, p), cell: 7 });
+    const v = HEADS[s], back = new View((s ? 32 : 0)), when = { by: 'head', is: s }, head = rigid('head'), hood = deepLathe(HOOD, v, 0.86), M = (key: string, o: Opt, name = `${key}@${s}`) => make(name, back, { when, ...o }), hang = (k: string, z: number) => M(k, { deep: () => z, hold: (p) => onChain(k, p), cell: 7 });
     // (what his face does between two of its drawings: the mouth widens, the jaw drops, the cheeks push up, the brows rise)
     const cx = s ? -4 : -13, acts = [
       { by: 'faceX', d: () => X(1) }, { by: 'faceY', d: (): V3 => [0, 1, 0] }, { by: 'wide', d: (_: V3, x: number, y: number) => X((x - cx) * 0.4 * Math.exp(-(((x - cx) / 24) ** 2) - ((y - 43) / 11) ** 2)) }, { by: 'chin', d: (_: V3, _x: number, y: number): V3 => [0, 7 * soft((y - 37) / 14), 0] },
@@ -163,8 +163,9 @@ export async function camelSuitDrawing(f: Fig, faces: Face[]): Promise<Drawing> 
     const order: [number, () => Part[]][] = [[v.z([0, 0, 0]), () => hang('tuft', v.z([20, 0, -12]))], [v.z([-53, 0, 22]), () => eye(0)], [v.z([53, 0, 22]), () => eye(1)], [v.z([0, 0, 50]) + 40, () => [...M('bridge', { deep: deepEgg([0, -72, 56], [37, 24, 56], v), hold: head, cell: 11 }), ...M('lips', { deep: deepEgg([0, -51, 106], [48, 24, 34], v), hold: lipHold, cell: 10 })]], [v.z([0, 0, 60]) + 42, () => hang('fore', v.z([-10, 0, 24]))]];
     const ear = (i: number) => hang(`ear${i}`, v.z([i ? 70 : -70, 0, -26])), behind = [0, 1].filter((i) => v.z([i ? 70 : -70, 0, -26]) < -6);
     parts.push(...M('crest', { deep: () => v.z([0, 0, -52]), hold: (p) => { const k = soft((p[1] + 10) / 60) * 0.5; return [['head', 1 - k], ['neck', k]]; } }), ...behind.flatMap(ear),
-      ...faces.flatMap((q, j) => (q.head === s ? M('', { deep: (x, y) => hood(x, y) - 14, hold: head, morph: acts, when: { by: 'mood', is: j }, cell: 9 }, `face${j}`) : [])),
-      ...M('hood', { deep: hood, hold: head }), ...[0, 1].filter((i) => !behind.includes(i)).flatMap(ear), ...M('jaw', { deep: deepEgg([0, 60, 46], [49, 22, 42], v), hold: rigid('jaw'), cell: 12 }),
+      // (the cloth behind the opening: a turn never looks past it)
+      ...M('well', { deep: () => 8, hold: head }), ...faces.flatMap((q, j) => (q.head === s ? M('', { deep: (x, y) => hood(x, y) - 14, hold: head, morph: acts, when: { by: 'mood', is: j }, cell: 9 }, `face${j}`) : [])),
+      ...M('hood', { deep: hood, hold: head, cell: 9 }), ...[0, 1].filter((i) => !behind.includes(i)).flatMap(ear), ...M('jaw', { deep: deepEgg([0, 60, 46], [49, 22, 42], v), hold: rigid('jaw'), cell: 12 }),
       ...[0, 1].flatMap((i) => hang(`tass${i}`, v.z(HOOD.pt(i ? 72.5 : -72.5, 8, 3)))), ...order.sort((a, b) => a[0] - b[0]).flatMap((q) => q[1]()));
   }
   return { bones: BONES, rests: BONES.map((b) => RESTS[b]), parts };
