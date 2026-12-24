@@ -40,8 +40,9 @@ if (s === 'empty') {
 } else if (s === 'badge') openBadgeNative({ tier: 'gold', icon: 'flame', name: 'Steady flame · Gold', goal: 'Keep your flame lit 100 days in a row', when: 'Earned on 24 Dec 2026', share: 'Share', close: t('common.close'), onShare() {} });
 else if (s === 'widget') openWidgetOfferNative({ title: t('nudge.wgTitle'), body: t('nudge.wgBody'), yes: t('nudge.wgAdd'), no: t('nudge.notNow'), onYes() {} });
 else if (s === 'ask') openNotesAskNative({ title: t('nudge.streakTitle', { n: 3 }), body: t('nudge.streakBody'), yes: t('nudge.remindMe'), no: t('nudge.notNow'), bell: true, onYes() {}, onNo() {} });
-else openFajrChestNative(s === 'locked'
-  ? { state: 'locked', light: 30, title: t('fc.foundTitle'), body: t('fc.foundBody', { fajr: '5:12 AM', dhuhr: '12:21 PM' }), yes: t('fc.remind'), no: t('fc.noRemind'), onYes() {} }
-  : { state: 'ready', light: 50, title: t('fc.readyTitle'), body: t('fc.readyBody', { dhuhr: '12:21 PM' }), yes: t('fc.open'), no: t('fc.later'), onYes() {} });
+else { const tm = (h, m) => `\u2068${new Date(2026, 11, 25, h, m).toLocaleTimeString(i.locale(), { hour: 'numeric', minute: '2-digit' })}\u2069`;
+openFajrChestNative(s === 'locked'
+  ? { state: 'locked', light: 30, title: t('fc.foundTitle'), body: t('fc.foundBody', { fajr: tm(5, 12), dhuhr: tm(12, 21) }), yes: t('fc.remind'), no: t('fc.noRemind'), onYes() {} }
+  : { state: 'ready', light: 50, title: t('fc.readyTitle'), body: t('fc.readyBody', { dhuhr: tm(12, 21) }), yes: t('fc.open'), no: t('fc.later'), onYes() {} }); }
 setTimeout(() => { window.__ready = true; }, 1500);
 </script>
