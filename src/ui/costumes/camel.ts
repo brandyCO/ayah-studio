@@ -77,7 +77,7 @@ export function camel(f: Fig, deg: number, o: CamelPose = {}): string {
     const toes = [-1, 1].map((k) => new Egg(P(k * 12, 204.5, 10), [16.5, 12.5, 28], Math.min(34, -Y * 1.3), yaw + k * 9)).sort((a, b) => v.z(a.o) - v.z(b.o));
     const heel = new Egg(P(0, 202.5, -3), [25, 14, 24]), spat = new Lathe([[176 + Y, 28, 29, d * 41.6 + X, 1 + Z], [190 + Y, 31, 31, d * 42 + X, 2 + Z], [204 + Y, 31, 32, d * 42 + X, 3 + Z], [214 + Y, 29, 30, d * 42 + X, 3 + Z]]);
     const low = locks(8, 193 + Y, 13, deg), D = spat.outline(v, (th) => 180 + Y + 2.4 * Math.cos(((th + deg) * Math.PI) / 180), low);
-    return { z: v.z([d * 43 + X, 0, 6 + Z]), D, svg: mass([heel.outline(v), ...toes.map((e) => e.outline(v))], HOOF, { dx: -3.4, dy: -4, cast: [shift(D, 1, 4), v.c > 0.3 ? leaf(soften([v.at(P(0, 213, 33)), v.at(P(0, 205, 33)), v.at(P(0, 199, 26))]), 3.6) : ''] }) + mass([D], WOOL, { dx: -99, dy: 0, lit: [shift(spat.outline(v), -9, 0)], cast: [-90, 0, 90].map((t) => spat.fold([[t, 194 + Y], [t, 188 + Y], [t + 3, 183 + Y]], v, 4)) }) };
+    return { i, at: v.at(P(0, 214, 24)), z: v.z([d * 43 + X, 0, 6 + Z]), D, svg: mass([heel.outline(v), ...toes.map((e) => e.outline(v))], HOOF, { dx: -3.4, dy: -4, cast: [shift(D, 1, 4), v.c > 0.3 ? leaf(soften([v.at(P(0, 213, 33)), v.at(P(0, 205, 33)), v.at(P(0, 199, 26))]), 3.6) : ''] }) + mass([D], WOOL, { dx: -99, dy: 0, lit: [shift(spat.outline(v), -9, 0)], cast: [-90, 0, 90].map((t) => spat.fold([[t, 194 + Y], [t, 188 + Y], [t + 3, 183 + Y]], v, 4)) }) };
   }).sort((a, b) => a.z - b.z);
   // ---- the hump and its saddle cloth
   const hw = o.hump ?? 0, hump = new Egg([0, 88 - hw, -62 + hw * 0.4], [46, 56 + hw, 44], -14), humpNear = v.z([0, 0, -52]) >= 6;
@@ -105,8 +105,8 @@ export function camel(f: Fig, deg: number, o: CamelPose = {}): string {
   let s = tailZ < 0 ? tailG : '';
   if (!humpNear) s += humpG;
   s += parts(A.filter((a) => a.far || a.behind));
-  const feetSvg = feet.map((q) => q.svg).join('');
-  s += G('torso', mass([...legs, body], SAND, { dx: -9, dy: -5, cast: [...shade, ...folds], lit: [poly(oval(...v.at([0, 180, 0]), 34, 18))], inner: mass([bib], BELLY, { dx: 0, dy: 0 }) })) + G('feet', feetSvg);
+  const feetSvg = feet.map((q) => G(`foot${q.i}`, q.svg, q.at)).join('');
+  s += G('torso', mass([...legs, body], SAND, { dx: -9, dy: -5, cast: [...shade, ...folds], lit: [poly(oval(...v.at([0, 180, 0]), 34, 18))], inner: mass([bib], BELLY, { dx: 0, dy: 0 }) })) + feetSvg;
   if (tailZ >= 0 && !humpNear) s += tailG;
   let over = '';
   for (const a of A) if (!a.behind || !a.far) {
