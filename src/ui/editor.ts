@@ -2657,12 +2657,12 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
 
   async function play() {
     if (!audio || !tl || !mediaReady || exporting) return;
-    ac ??= new AudioContext();
-    await ac.resume();
     if (t >= tl.duration - 0.05) t = 0;
     // Still on the opening frame it was parked on (G3): the first play starts the reel from its beginning.
     if (parkedAt !== null && t === parkedAt) t = 0;
     parkedAt = null;
+    // The phone's player needs no AudioContext: a tap on the phone's Play is no gesture for the page, so resume() waited
+    // for ever and Play did nothing (emulator runs 451/459).
     if (nprev && nativeOk) {
       // The phone plays the recitation and moves the picture; its clock comes back (onTime).
       nprev.play(t);
@@ -2671,6 +2671,8 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
       setPlayIcon();
       return;
     }
+    ac ??= new AudioContext();
+    await ac.resume();
     src = ac.createBufferSource();
     src.buffer = audio;
     src.connect(ac.destination);
