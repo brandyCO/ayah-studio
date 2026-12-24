@@ -127,7 +127,7 @@ const beats: Move[] = [
 
 export const hedgehog: Costume = {
   id: 'hedgehog', who: { body: 0, skin: 2, hair: 1, hairC: 6, beard: 3, age: 1, brows: 2 }, stance: STANCE, heads: [0], swaps: [],
-  film: { bg: 'E4EDD2', at: [0, 30], high: 480 },
+  film: { bg: 'B5DDD0', at: [0, 30], high: 480 },
   own: (F) => { const [cx, gy] = spot(F); return { ball: { on: 'world', at: [cx, gy, 0] }, bsh: { on: 'world', at: [cx, gy, 0] }, low: { on: 'world', at: [cx, gy, 0] } }; },
   body(f, F, k) {
     const v = F.view, legs = F.pose.legs, L = legTube([25, 24.5, 22, 20, 19]), D = legs.map((q) => tube(L.pts(q), L.w, v, 9)), torso = TORSO.outline(v), collarD = COLLAR.outline(v, undefined, fur(10, 86, 7, v.deg, 10, 2));
@@ -148,7 +148,7 @@ export const hedgehog: Costume = {
       { name: 'collar', svg: mass([collarD], SCARF, { dx: -99, dy: 0, lit: [shift(COLLAR.outline(v), -22, 6)], cast: [headShade(f, v, F.pose, 4, 13)] }), deep: deepLathe(COLLAR, v), on: 'chest', cell: 10 },
       'head',
       ...k.hand(0), k.arm(0, [17, 14.5, 13], LIMB), cuff(0),
-      { name: 'skirt', svg: fill(`M${cx - 300},${gy - 420}H${cx + 300}V${gy + 300}H${cx - 300}Z`, '#E4EDD2'), on: 'low', placed: true, cell: 60, fade: 'skf', box: [cx - 302, gy - 422, 604, 724] },
+      { name: 'skirt', svg: fill(`M${cx - 300},${gy - 420}H${cx + 300}V${gy + 300}H${cx - 300}Z`, '#B5DDD0'), on: 'low', placed: true, cell: 60, fade: 'skf', box: [cx - 302, gy - 422, 604, 724] },
       { name: 'ballShadow', svg: fill(poly(oval(cx, gy + 2, 92, 13, 24)), '#9DAF8E', ' fill-opacity=".55"'), on: 'bsh', placed: true, cell: 20, fade: 'skf', box: [cx - 100, gy - 14, 200, 30] },
       { name: 'ball', svg: ball, on: 'ball', placed: true, cell: 14, fade: 'blf', box: bbox },
     ];
