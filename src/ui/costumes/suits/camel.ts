@@ -1,0 +1,218 @@
+// The Camel (rare). One clear shape in plain black: the long drooping nose, the hump, the flung tail; everything else gives
+// way to them. A great thick hood over a small body with a waist and knees; two groups of colour, light suit and dark wool,
+// and one accent, the red harness with its gold.
+// Its joke: he offers the leaves, hopeful; the camel on his head sniffs, says no, and takes him along with it; he sinks;
+// it steals a look; he sees that, and offers them again.
+import { Egg, Lathe, View, curve, fill, inside, leaf, line, mass, oval, poly, rope, shift, soften, tube, type P2, type P3, type Tone } from '../../costume3d';
+import { GOLD as OLD_GOLD, headShade } from '../common';
+import { gripHand } from '../hands';
+import { expR, mat, place, type V3 } from '../../rig/skeleton';
+import type { Weights } from '../../rig/mesh';
+import { HEAD, deepEgg, deepLathe, type Costume, type Move, type Now, type Pose } from '../kit/build';
+import { add, flat, mix, mul, soft, type Frame, type Stance, type SuitPose } from '../kit/frame';
+import { leads } from '../kit/mover';
+import { Hood, ankleWool, brush, fur, hoodEye, legTube, lock, n2 as n, openTo, padFoot, partly, pinch, tasselArt, watch, woolCuff, type EyeSpec } from '../kit/parts';
+
+const SAND: Tone = { c: '#F4C077', sh: '#B24A1E', op: 0.38, hi: '#FFDC9E' }, CREAM: Tone = { c: '#FCE6BE', sh: '#C46A36', op: 0.38, hi: '#FFF8E6' };
+const WOOL: Tone = { c: '#8E4B2A', sh: '#401712', op: 0.5, hi: '#B4693A' }, HOOF: Tone = { c: '#6E3A2A', sh: '#2A0F12', op: 0.5, hi: '#8F5038' };
+const RED: Tone = { c: '#DB3B47', sh: '#690B38', op: 0.44, hi: '#F2656A' }, WARM: P3 = [0.85, 0.69, 0.6], INK = '#33191A', MILK = '#FFF3DC', GOLD: Tone = { ...OLD_GOLD, hi: '#FFD766' };
+
+const TORSO = new Lathe([[48, 24, 23], [62, 34, 31, 0, 0], [82, 39, 36, 0, 1], [104, 41, 40, 0, 4], [124, 43, 43, 0, 6], [142, 42, 40, 0, 4], [155, 30, 28, 0, 1], [161, 0, 0]]);
+const SHELL = new Lathe([[-105, 0, 0, 0, -8], [-99, 36, 35, 0, -8], [-80, 61, 61, 0, -7], [-50, 74, 75, 0, -5], [-12, 77, 76, 0, -3], [24, 74, 68, 0, 1], [48, 63, 56, 0, 5], [65, 52, 46, 0, 5], [71, 44, 39, 0, 4], [74, 24, 21, 0, 4]]);
+const COLLAR = new Lathe([[52, 40, 38, 0, 3], [62, 51, 48, 0, 3], [76, 54, 51, 0, 2], [98, 50, 48, 0, 2]]);
+const HUMP = new Egg([0, 66, -84], [46, 56, 50], -20);
+/** Where the cloth over it ends (how low, an angle). */
+const HEM = -0.42;
+const HOOD = new Hood({ shell: SHELL, tone: SAND, open: [55, 51.5, 6], rim: [64, 60, 4], rimTone: { ...SAND, c: '#FFD596', hi: '#FFEBC4' }, lining: '#5A2420', well: '#DB9352', dusk: WARM });
+const EYE: EyeSpec = { at: [53, -88, 22], r: 23, dir: [0.36, 0.12, 0.92], w: 17, h: 16.5, iris: '#7A4527', ball: SAND, lid: '#DDA25C', lit: '#F4C077', ink: INK };
+
+/** How he stands: the belly out, the shoulders back, the chin up. He holds out the leaves; the camel looks the other way. */
+const STANCE: Stance<SuitPose> = { deg: -54, pose: {
+  still: true, xp: 'happy', post: { hip: -16, chest: 6, hips: 0.12, shoulders: -0.12 },
+  arms: [{ s: [-34, 80, 0], e: [-80, 98, 28], h: [-117, 48, 63] }, { s: [34, 75, 0], e: [94, 90, -50], h: [49, 116, -36], ang: 3.05, hand: 'hip' }],
+  legs: [[[-19, 140, 2], [-28, 167, 15], [-30, 199, 0]], [[21, 140, 0], [40, 167, 17], [48, 200, -14]]], feet: [{ yaw: 6 }, { yaw: 48 }],
+  head: { x: 4, turn: 20, tilt: 8, gaze: [-0.4, -0.35] },
+} };
+const TAIL: P3[] = [[0, 138, -34], [0, 166, -66], [0, 180, -112], [0, 162, -148]], BRANCH = -74;
+/** Where the branch is held, and which way the forearm goes there. */
+const held = (F: Frame) => { const [, e, w] = F.arms[0], a = Math.atan2(w[1] - e[1], w[0] - e[0]); return { a, at: [w[0] + Math.cos(a) * 23, w[1] + Math.sin(a) * 23] as P2 }; };
+
+function branchArt(at: P2, a: number): string {
+  const G: Tone = { c: '#5FBF4A', sh: '#15603A', op: 0.62 }, r = (a * Math.PI) / 180, T = (u: number, w: number): P2 => [at[0] + u * Math.cos(r) - w * Math.sin(r), at[1] + u * Math.sin(r) + w * Math.cos(r)], bend = (u: number) => -0.0028 * u * u;
+  const lf = (u: number, q: number, L: number, w: number) => { const S = (x: number, y: number): P2 => { const c = Math.cos(q), n1 = Math.sin(q); return T(u + x * c - y * n1, bend(u) + x * n1 + y * c); }; return { d: curve([S(0, 0), S(L * 0.26, -w), S(L * 0.62, -w * 0.84), S(L, 0), S(L * 0.62, w * 0.84), S(L * 0.26, w), S(0, 0)]) + 'Z', dark: poly([S(0, 0), S(L, 0), S(L * 0.62, w * 1.3), S(L * 0.28, w * 1.5)]) }; };
+  const P = Array.from({ length: 16 }, (_, i) => T(-27 + i * 6.2, bend(-27 + i * 6.2))), stem = fill(rope(P, P.map((_, i) => 3.2 - i * 0.12)), '#6B3A22');
+  return stem + [lf(30, 1.0, 25, 8.5), lf(32, -1.0, 25, 8.5), lf(47, 0.72, 25, 8.5), lf(49, -0.9, 25, 8.5), lf(62, -0.12, 29, 9.5)].map((q) => mass([q.d], G, { dx: 0, dy: 0, cast: [q.dark] })).join('');
+}
+function saddle(h: Egg, v: View): { hump: string; fringe: string; cloth: string } {
+  const at = (th: number, lat: number): P3 => { const c = Math.cos(lat), t = (th * Math.PI) / 180; return [c * Math.sin(t), -Math.sin(lat), c * Math.cos(t)]; };
+  const ring = (lat: number) => { let d = '', run: P2[] = []; for (let t = -180; t <= 180; t += 6) { const q = at(t, lat); if (h.face(q, v) > 0.02) run.push(v.at(h.pt(q, 1.025))); else { if (run.length > 1) d += curve(run); run = []; } } return d + (run.length > 1 ? curve(run) : ''); };
+  const low = HEM, out = h.outline(v, 1.4);
+  const near: P2[] = [];
+  for (let t = -180; t < 180; t += 5) { const p = h.pt(at(t - v.deg, low), 1.02); if (v.z(p) - v.z(h.o) >= -1) near.push(v.at(p)); }
+  // (only its near side: at the edge it turns back)
+  const right = near.reduce((m, p, i) => (p[0] > near[m][0] ? i : m), 0), left = near.reduce((m, p, i) => (p[0] < near[m][0] ? i : m), 0);
+  near.splice(right + 1); near.splice(0, left);
+  if (near.length < 2) return { hump: '', fringe: '', cloth: '' };
+  const cut = `M-260,-260H260V${n(near[near.length - 1][1])}L${near.slice().reverse().map((p) => `${n(p[0])},${n(p[1])}`).join('L')}L-260,${n(near[0][1])}Z`;
+  let dia = '';
+  for (let t = -180; t < 180; t += 30) { const pt = (dt: number, dl: number): P2 => v.at(h.pt(at(t + dt, 0.12 + dl), 1.025)); if (h.face(at(t, 0.12), v) > 0.06) dia += fill(`M${[pt(-10, 0), pt(0, -0.13), pt(10, 0), pt(0, 0.13)].map((p) => `${n(p[0])},${n(p[1])}`).join('L')}Z`, RED.c); }
+  const woven = line(ring(0.12), MILK, 19) + dia + line(ring(-0.34), GOLD.c, 6);
+  let tassels = '';
+  for (let t = -165; t < 195; t += 30) {
+    const q = at(t, low), fc = h.face(q, v); if (fc < 0.08) continue;
+    const [x, y] = v.at(h.pt(q, 1.03)), w = 5.4 * Math.min(1, 0.5 + fc);
+    tassels += mass([curve([[x - w * 0.5, y - 3], [x + w * 0.5, y - 3], [x + w, y + 9], [x + w * 1.05, y + 16], [x, y + 18], [x - w * 1.05, y + 16], [x - w, y + 9]], true)], GOLD, { dx: -2.4, dy: -1 });
+  }
+  // (under the cloth and in his shade, deeper than any of his own, and darkest where it goes in behind him: what is in front of it stands clear)
+  const ball = inside(h.outline(v), fill(h.outline(v), '#CE8149') + fill(poly(oval(v.x([0, 0, 0]) + 34, 92, 27, 40)), '#BE6C38')), cloth = inside(cut, mass([out], RED, { dx: -14, dy: -8, over: woven, dusk: WARM }));
+  return { hump: ball, fringe: tassels, cloth };
+}
+function noseband(e: Egg, v: View): string {
+  const run: P2[] = [];
+  for (let a = -110; a <= 110; a += 6) { const t = (a * Math.PI) / 180, q: P3 = [Math.sin(t), -Math.cos(t), 0.3]; if (e.face(q, v) > -0.25) { const p = e.pt(q, 1.03); run.push([v.x(p), p[1]]); } }
+  return run.length > 2 ? line(curve(run), RED.c, 10) : '';
+}
+const earArt = (v: View, d: number) => { const m: P3 = [d * 70, -92, -26], e = new Egg(m, [24, 12.5, 9], 0, d * 20, d * -24), q = new Egg([m[0] + d * 2, m[1] + 1, -18], [15.5, 6.8, 5], 0, d * 20, d * -24); return mass([e.outline(v)], SAND, { dx: -5, dy: -4, inner: fill(q.outline(v), '#D9826E') }); };
+/** The long nose: the bridge falls from between the eyes and ends in the two great lips. */
+function muzzle(v: View) {
+  const bridge = new Egg([0, -72, 56], [37, 22, 58], 15), lips = [-1, 1].map((d) => new Egg([d * 20, -51, 106], [30, 23.5, 34], 20, d * 9, d * 7)), lipD = lips.map((e) => e.outline(v));
+  const nose = [-1, 1].map((d) => fill(lips[d < 0 ? 0 : 1].decal([d * 0.16, -0.8, 0.52], oval(0, 0, 8, 3.7, 40, -18).map(([a, b]) => [a * -d, b + a * a * 0.03] as P2), v), INK)).join('');
+  const cl = [[-0.35, 0.72], [0.2, 0.84], [0.68, 0.62]].map(([y, z]) => { const p = lips[0].pt([0.7, y, z]); return [v.x([0, 0, p[2]]), p[1]] as P2; }), cleft = v.c > 0.2 ? fill(leaf(soften(cl.slice().reverse(), 8), 6), CREAM.sh, ' fill-opacity=".85"') : '';
+  return { bridgeD: bridge.outline(v), lipD, bridge: mass([bridge.outline(v)], SAND, { dx: -9, dy: -9, over: noseband(bridge, v), dusk: WARM }), lips: mass(lipD, CREAM, { dx: -9, dy: -9 }) + nose + cleft };
+}
+/** The wool of its head: a forelock thrown over the brow, two curls, the mane down the neck behind. */
+function wool(v: View) {
+  const LK = (w: number, ...q: P3[]) => lock(v, q, w), fore = LK(15, [10, -92, -2], [4, -105, 16], [-14, -105, 36], [-42, -90, 44]), curl = LK(17, [10, -94, -12], [16, -122, -16], [32, -138, -16], [56, -130, -12]), low = LK(14, [14, -94, -8], [32, -108, -8], [48, -110, -6], [64, -96, 0]);
+  return { fore: mass([fore], WOOL, { dx: -7, dy: -5 }), tuft: mass([curl], WOOL, { dx: -6, dy: -5, cast: [shift(low, -2, -5)] }) + mass([low], WOOL, { dx: -7, dy: -5, cast: [shift(fore, 4, 6)] }),
+    crest: mass([[-84, -58], [-52, -72], [-16, -76], [20, -68]].map(([y, z], i) => LK(18, [0, y - 14, z + 10], [0, y, z - 6], [0, y + 18, z - 12], [0, y + 38, z - 22 + i * 3])), WOOL, { dx: -9, dy: -4 }) };
+}
+const tassel = (v: View, d: number) => { const th = d * 72.5, fc = SHELL.face(th, 8, v), p = SHELL.pt(th, 8, 3); return fc < 0.1 ? '' : tasselArt(v.x(p), p[1], 9 * Math.min(1, 0.5 + fc * 0.6), RED, GOLD); };
+
+// ---------- the scene
+/** Its moments. */
+const T = { coil: 1.35, show: 1.66, sniff: 2.52, dip: 3.5, no: 3.62, catch: 4.02, sink: 4.42, sigh: 5.14, peek: 5.62, see: 6.26, again: 6.54 };
+/** Down over his knees, the leaves pulled back to him, his eyes already on where they will go. */
+const COIL: Pose = { px: 9, py: 17, roll: 7, bend: 4, bend2: 3, twist: 5, tall: 0.95, press: 0.03, hr: 5, hy: 5, hp: -5, hh: 3, s0: 3, s1: -2, a0: 132, u0: 50, b0: 216, f0: 48, w0: -6, a1: 14, u1: 56, b1: 52, f1: 44, w1: -14, pin1: 0, life: 0.2, ears: 0, lid: 0.62, tail: -0.6, brow: 0.3 };
+/** All of him one long line up to its nose, on his toes, the other arm thrown back. */
+const SHOW: Pose = { px: -15, py: -19, roll: -11, bend: -6, bend2: -6, twist: -7, tall: 1.06, press: -0.02, hr: -4, hy: -3, hp: 4, hx: 3, hh: -4, s0: -9, s1: -3, a0: 197, u0: 56, b0: 206, f0: 52, w0: 26, a1: 15, u1: 56, b1: 24, f1: 46, w1: -12, pin1: 0, heel0: 40, heel1: 36, x0: 0, x1: 0, life: 0.12, ears: 0.34, lid: 0.18, tail: 2.6, brow: 0.8, cheek: 0.5, wide: 0.2 };
+/** It bends to the leaves; he holds his breath. */
+const SNIFF: Pose = { hy: -5, hp: -8, hr: -10, hx: -3, hh: 3, a0: 190, b0: 200, f0: 54, w0: 18, lid: 0.3, ears: 0.2, px: -13, py: -17, bend2: -4, brow: 1, wide: -0.3, cheek: 0, a1: 19, b1: 31 };
+/** Its head goes the other way, nose high, and he goes with it: one foot off the floor, an arm in the air. */
+const SNUB: Pose = { hy: 34, hp: 9, hr: 17, hx: 9, hh: -2, lid: 0.86, ears: -0.42, pout: 1, px: 15, py: -4, roll: 12, bend: 7, bend2: 6, twist: 12, tall: 1.02, press: 0, s0: -2, s1: -10, a0: 176, u0: 54, b0: 236, f0: 50, w0: 10, a1: 14, u1: 56, b1: -2, f1: 48, w1: -14, x0: -9, y0: -22, heel0: 20, heel1: 4, tail: -0.4, life: 0.1, brow: 1, wide: 0.2, cheek: 0 };
+/** Caught: the foot is back, the weight comes the other way. */
+const CATCH: Pose = { px: -7, py: 9, roll: -5, bend: -5, bend2: -3, twist: 2, tall: 0.98, press: 0.03, y0: 0, x0: -5, heel0: 0, heel1: 0, a1: 26, b1: -14, w1: 10, a0: 150, b0: 206, w0: 0, s1: -4, hr: 13, hh: 1, tail: 0.1 };
+/** The body gives up; its nose stays high. */
+const SINK: Pose = { px: 10, py: 6, roll: -11, bend: -12, bend2: -14, twist: 0, tall: 0.96, press: 0.01, hr: 10, hx: 2, hy: 30, hp: -2, hh: 11, s0: 5, s1: 5, a0: 134, u0: 46, b0: 176, f0: 44, w0: -88, a1: 22, u1: 64, b1: 66, f1: 30, w1: 26, x0: -5, life: 0.5, tail: -0.5, ears: -0.25, lid: 0.8, pout: 0.3, brow: 0, wide: 0 };
+/** It steals a look at the leaves. */
+const PEEK: Pose = { hy: 24, hp: -3, hr: 10, hx: 0, lid: 0.3, ears: 0.26, pout: 0 };
+
+const beats: Move[] = [
+  { at: T.coil, in: 0.26, feel: 'soft', to: COIL },
+  { at: T.show, in: 0.25, feel: 'pop', to: SHOW },
+  { at: T.sniff, in: 0.3, feel: 'soft', to: SNIFF },
+  { at: T.dip, in: 0.14, feel: 'soft', to: { hy: -8, hp: -14, hr: -16, hh: 6, lid: 0.55 } },
+  { at: T.no, in: 0.2, feel: 'pop', to: SNUB, lag: leads(0, 0.06, 0.1) },
+  { at: T.catch, in: 0.24, feel: 'pop', to: CATCH },
+  { at: T.sink, in: 0.42, feel: 'soft', to: SINK },
+  // (a breath in, and all of it out: the shoulders go, the head goes with them)
+  { at: T.sigh - 0.24, in: 0.2, feel: 'soft', to: { tall: 1, s0: 0, s1: 0, hh: 7, hp: 1, py: 2 } },
+  { at: T.sigh, in: 0.34, feel: 'soft', to: { tall: 0.93, s0: 9, s1: 9, hh: 15, hp: -8, hr: 15, py: 7, faceY: 2, a0: 127, b0: 170, a1: 27, b1: 72 } },
+  { at: T.peek, in: 0.2, feel: 'soft', to: PEEK },
+  { at: T.see, in: 0.16, feel: 'soft', to: { py: 8, tall: 0.97, bend: -5, bend2: -6, hh: 6, hp: 3, hr: 5, faceY: 0, brow: 1, s0: 3, s1: 3, a0: 138, b0: 160, w0: -34, a1: 24, b1: 64 } },
+  { at: T.again, in: 0.27, feel: 'pop', to: 'rest', lag: { hy: 0.1, hp: 0.1, hr: 0.08, lid: 0.12, ears: 0.12, pin1: 0.05 } },
+];
+
+const LOOP = 7.6, mouth = (F: Frame): Record<string, V3> => { const [lip0, lip1, jaw] = F.inHead([-10, -62, 84], [10, -62, 84], [0, 52, 20]); return { lip0, lip1, jaw }; };
+/** A part of the head moved on it: how far, how much round. */
+const nudge = (q: Now, k: string, o: V3, r: number) => { const H = q.P.head; q.P[k] = mat(mul(H, expR([0, 0, r])), place(H, q.F.head, add(q.F.own[k].at, o))); };
+
+export const camel: Costume = {
+  id: 'camel', who: { body: 0, skin: 2, hair: 1, beard: 1 }, stance: STANCE, heads: [0, 32], swaps: [15],
+  chains(F) {
+    const B = (...p: P3[]) => F.body(...p), across = (q: V3[]) => q.map(flat), { at: g } = held(F), r = (BRANCH * Math.PI) / 180, stem = (u: number): V3 => { const w = -0.0028 * u * u; return [g[0] + u * Math.cos(r) - w * Math.sin(r), g[1] + u * Math.sin(r) + w * Math.cos(r), 0]; };
+    const ear = (d: number) => F.inHead([d * 46, -81, -24], [d * 58, -87, -25], [d * 74, -94, -26], [d * 94, -103, -28]), hung = (th: number) => F.inHead(...[8, 19, 31, 45].map((y) => { const p = SHELL.pt(th, 8, 3); return [p[0], y, p[2]] as P3; }));
+    return {
+      tail: { on: 'pelvis', s: { pts: across(B([0, 138, -34], [0, 155, -50], [0, 169, -72], [0, 178, -97], [0, 175, -124], [0, 163, -147], [0, 145, -158], [0, 124, -152])), firm: [26, 16], keep: 0.6, most: 0.3 } },
+      hump: { on: 'chest', s: { pts: B([0, 112, -58], [0, 84, -78], [0, 52, -88], [0, 22, -92]), firm: [27, 16], keep: 0.26, most: 0.2 } },
+      // (the tassels round its cloth swing as one: this is how far)
+      fringe: { on: 'hump.1', swing: 'fringe', s: { pts: across(B([14, 88, -84], [14, 106, -84])), firm: [15, 15], keep: 0.2, most: 0.7, weight: 900 } },
+      wool: { on: 'chest', s: { pts: B([0, 54, 0], [0, 78, 0], [0, 106, 0]), firm: [34, 21], keep: 0.34, most: 0.16 } },
+      ear0: { on: 'head', s: { pts: ear(-1), firm: [36, 24], keep: 0.32, most: 0.35 } }, ear1: { on: 'head', s: { pts: ear(1), firm: [36, 24], keep: 0.32, most: 0.35 } },
+      tuft: { on: 'head', s: { pts: F.inHead([10, -92, -12], [18, -110, -14], [33, -124, -14], [58, -124, -11]), firm: [36, 25], keep: 0.38, most: 0.18 } },
+      fore: { on: 'head', s: { pts: F.inHead([10, -92, -2], [2, -103, 16], [-14, -104, 35], [-42, -90, 44]), firm: [34, 20], keep: 0.36, most: 0.22 } },
+      tass0: { on: 'head', s: { pts: hung(-72.5), firm: [16, 34], keep: 0.36, most: 0.34, weight: 1500 } }, tass1: { on: 'head', s: { pts: hung(72.5), firm: [16, 34], keep: 0.36, most: 0.34, weight: 1500 } },
+      branch: { on: 'hand0', s: { pts: [-22, 0, 20, 38, 56, 80].map(stem), firm: [64, 34], keep: 0.36, most: 0.2 } },
+    };
+  },
+  /** (its two upper lips, its lower one) */
+  own: (F) => Object.fromEntries(Object.entries(mouth(F)).map(([k, at]) => [k, { on: 'head', at }])),
+  body(f, F, k) {
+    const v = F.view, legs = F.pose.legs, L = legTube(), D = legs.map((q) => tube(L.pts(q), L.w, v, 9)), torso = TORSO.outline(v), collarD = COLLAR.outline(v, undefined, fur(9, 80, 22, v.deg, 8, 7));
+    // ---- the tail
+    const E = TAIL[3], tp = (x: number, y: number, z: number): P3 => [E[0] + x, E[1] + y, E[2] + z];
+    const tail = mass([tube(TAIL, [8.5, 6.6, 5.6, 5], v)], SAND, { dx: -3, dy: -2 }) + mass([brush(v, [tp(0, 9, 13), tp(0, 1, -3), tp(0, -16, -13), tp(0, -34, -10), tp(0, -53, 5)], 14), brush(v, [tp(0, 9, 13), tp(0, 1, -5), tp(0, -14, -21), tp(0, -31, -25)], 11), brush(v, [tp(0, 9, 13), tp(0, 1, 0), tp(0, -14, -4), tp(0, -34, 6)], 11)], WOOL, { dx: -6, dy: -3 });
+    // ---- the hump and its saddle, and how low the cloth's hem is at a place across it: its tassels hang from there
+    const S = saddle(HUMP, v), deepHump = deepEgg([0, 66, -84], [46, 56, 50], v), waist = (): Weights => [['waist', 0.5], ['chest', 0.5]], onHump = partly(k, 'hump', waist, 118, 58);
+    const hems = Array.from({ length: 61 }, (_, i): P2 => { const t = ((i * 3 - 90 - v.deg) * Math.PI) / 180, p = v.at(HUMP.pt([Math.cos(HEM) * Math.sin(t), -Math.sin(HEM), Math.cos(HEM) * Math.cos(t)], 1.03)); return [p[0], p[1] - 3]; }), hem = (x: number) => hems.reduce((a, b) => (Math.abs(b[0] - x) < Math.abs(a[0] - x) ? b : a))[1];
+    // ---- where the light ends on him: one line down his side, over the hip and down the near leg
+    const [h, kn, a] = legs[F.near].map((p) => v.at(p)), side = [52, 72, 92, 112, 126].map((y): P2 => [v.x(TORSO.pt(Math.round(-v.deg) + 33 + (y > 100 ? (y - 100) * 0.35 : 0), y)), y]), day = poly([...soften([...side, [h[0] + 13, h[1] + 8], [kn[0] + 9, kn[1] - 2], [(kn[0] + a[0]) / 2 + 7, (kn[1] + a[1]) / 2], [a[0] + 5, a[1] + 8]], 9), [-260, 240], [-260, 40]]);
+    const bib = mass([TORSO.patch(soften([[-34, 50], [-30, 74], [-46, 96], [-60, 118], [-52, 138], [-24, 152], [0, 155], [24, 152], [52, 138], [60, 118], [46, 96], [30, 74], [34, 50]], 7), v)], CREAM, { dx: -8, dy: -7, hi: 0 });
+    // ---- the saddle's girth: from the medal on his chest round under his arm to the hump, its own thin shade under it
+    const girth = (th: number) => 107 - 2.5 * (1 - Math.cos((th * Math.PI) / 180)), row = (q: number) => Array.from({ length: 41 }, (_, i): P2 => { const t = -v.deg - 90 + i * 4.5; return [t, girth(t) + q]; }), under = TORSO.patch([...row(4), ...row(9).reverse()], v);
+    const bt = 24, bp = v.at(TORSO.pt(bt, girth(bt), 1)), fb = Math.max(0.45, TORSO.face(bt, girth(bt), v)), buckle = mass([poly(oval(bp[0], bp[1], 11.5 * fb, 12, 40))], GOLD, { dx: -3, dy: -3 }) + fill(poly(Array.from({ length: 16 }, (_, i): P2 => { const t = (i / 16) * 2 * Math.PI, q = i % 2 ? 4.6 : 7; return [bp[0] + q * fb * Math.sin(t), bp[1] - q * Math.cos(t)]; })), '#FFDE83');
+    const far = F.far, near = F.near, trunkDeep = deepLathe(TORSO, v), nearLeg = deepEgg([24, 160, 4], [34, 60, 30], v), wraps = [0, 1].map((i) => ankleWool(k, i as 0 | 1, WOOL)), foot = (i: 0 | 1) => k.foot(i, padFoot(k, i, HOOF, '#E0A469', { cast: [shift(wraps[i].D, 2, 4)] })), wrap = (i: 0 | 1) => ({ name: `wrap${i}`, svg: wraps[i].svg, on: `cuff${i}`, cell: 40 });
+    const { a: wr, at } = held(F), grip = gripHand(at, wr, (BRANCH * Math.PI) / 180, f.skin, 1.06);
+    return [
+      ...k.floor(),
+      { name: 'tail', svg: tail, on: (p) => { const q = F.onChain('tail', p), tip = q.filter(([b]) => +b.slice(5) > 4).reduce((s, [, w]) => s + w, 0); return tip ? [...q.filter(([b]) => +b.slice(5) < 5), ['tail.5', tip]] : q; }, cell: 7 },
+      { name: 'hump', svg: S.hump, deep: deepHump, on: onHump }, { name: 'fringe', svg: S.fringe, deep: deepHump, on: (p) => onHump([p[0], Math.min(p[1], hem(p[0])), p[2]]), morph: [{ by: 'fringe', d: (_, x, y) => { const q = Math.max(0, y - hem(x)); return [-q * (0.75 + 0.25 * Math.sin(x * 0.21)), -q * 0.12, 0]; } }], cell: 5 }, { name: 'cloth', svg: S.cloth, deep: deepHump, on: onHump, cell: 9 },
+      { name: 'palm', svg: grip.back, on: 'hand0', cell: 40, placed: true }, k.hang('branch', branchArt(at, BRANCH), { cell: 12, placed: true }), { name: 'grip', svg: grip.front, on: 'hand0', cell: 40, placed: true }, k.arm(0, [17.5, 14, 12], SAND), woolCuff(k, 0, WOOL, { open: openTo(k, 0) }),
+      { name: 'legFar', svg: mass([D[far]], SAND, { dx: -10, dy: -6, cast: [shift(torso, 3, 9), pinch(v, legs[far])] }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far), wrap(far),
+      { name: 'body', svg: mass([torso, D[near]], SAND, { dx: -99, dy: 0, lit: [day], cast: [shift(collarD, 3, 8), pinch(v, legs[near]), under], inner: bib, over: line(TORSO.ring(girth, v), RED.c, 11), dusk: WARM }) + buckle, deep: (x, y) => mix(trunkDeep(x, y), nearLeg(x, y), soft((y - 134) / 26)), on: (p) => (p[1] < 134 ? F.trunk(p[1]) : F.leg(near, p[0], p[1])), morph: [k.breath()], cell: 6.5 }, foot(near), wrap(near),
+      ...k.hand(1), k.arm(1, [17.5, 14, 12], SAND), woolCuff(k, 1, WOOL, { open: openTo(k, 1) }),
+      { name: 'collar', svg: mass([collarD], WOOL, { dx: -99, dy: 0, lit: [shift(COLLAR.outline(v), -24, 6)], cast: [headShade(f, v, F.pose, 4, 13)] }), deep: deepLathe(COLLAR, v), on: partly(k, 'wool', () => [['neck', 1]], 52, 86), cell: 10 },
+      HEAD,
+    ];
+  },
+  head(f, v, k, s) {
+    const M = muzzle(v), W = wool(v), z = (p: P3) => v.z(p), at = k.F.own, ear = (i: number) => k.hang(`ear${i}`, earArt(v, i ? 1 : -1), { deep: () => z([i ? 70 : -70, 0, -26]) }), behind = [0, 1].filter((i) => z([i ? 70 : -70, 0, -26]) < -6);
+    const strap = [-1, 1].map((d) => fill(SHELL.patch([[d * 62, -58], [d * 71, -61], [d * 77, 8], [d * 68, 8]], v), RED.c)).join(''), rings = [-1, 1].map((d) => { const p = SHELL.pt(d * 67, -58, 1.5), fc = SHELL.face(d * 67, -58, v); return fc < 0.12 ? '' : mass([poly(oval(v.x(p), p[1], 9.5 * Math.min(1, 0.35 + fc), 9.5, 36))], GOLD, { dx: -3, dy: -3 }); }).join('');
+    const [well, face, hood] = HOOD.pieces(f, v, { cast: [shift(M.lipD.join(''), 9, 13), shift(M.bridgeD, 9, 11)], rimCast: M.lipD.map((d) => shift(d, 6, 13)), on: strap }), jaw = new Egg([0, 60, 46], [49, 20, 42], 8);
+    const lips = (p: V3): Weights => { const u = soft((p[0] - (at.lip0.at[0] + at.lip1.at[0]) / 2 + 9) / 18); return [['lip0', 1 - u], ['lip1', u]]; };
+    const front: [number, ReturnType<typeof hoodEye>][] = [[z([0, 0, 0]), [k.hang('tuft', W.tuft, { deep: () => z([20, 0, -12]) })]], [z([-53, 0, 22]), hoodEye(EYE, 0, v, k, s)], [z([53, 0, 22]), hoodEye(EYE, 1, v, k, s)], [z([0, 0, 50]) + 40, [{ name: 'bridge', svg: M.bridge, deep: deepEgg([0, -72, 56], [37, 24, 56], v), on: 'head', cell: 11 }, { name: 'lips', svg: M.lips, deep: deepEgg([0, -51, 106], [48, 24, 34], v), on: lips, cell: 10 }]], [z([0, 0, 60]) + 42, [k.hang('fore', W.fore, { deep: () => z([-10, 0, 24]) })]]];
+    return [
+      { name: 'crest', svg: W.crest, deep: () => z([0, 0, -52]), on: (p) => { const u = soft((p[1] + 10) / 60) * 0.5; return [['head', 1 - u], ['neck', u]]; } }, ...behind.map(ear), well, face, hood, { name: 'rings', svg: rings, deep: HOOD.deep(v), on: 'head' }, ...[0, 1].filter((i) => !behind.includes(i)).map(ear),
+      { name: 'jaw', svg: mass([jaw.outline(v)], CREAM, { dx: -9, dy: -8, cut: HOOD.roll(v) }), deep: deepEgg([0, 60, 46], [49, 22, 42], v), on: 'jaw', cell: 12 },
+      ...[0, 1].map((i) => k.hang(`tass${i}`, tassel(v, i ? 1 : -1), { deep: () => z(SHELL.pt(i ? 72.5 : -72.5, 8, 3)) })), ...front.sort((a, b) => a[0] - b[0]).flatMap((q) => q[1]),
+    ];
+  },
+  play: {
+    loop: LOOP, base: { lid: 0.56 }, beats, lag: { tail: 0.05, ears: 0.03 }, smear: [{ at: T.no + 0.135, dx: -11 }],
+    faces: {
+      hope: { xp: 'happy', gaze: [-0.4, -0.35] }, plan: { xp: 'think', gaze: [-0.9, 0.35], act: { lids: { l: [0.26, 0.16], r: [0.26, 0.16] } } }, joy: { xp: 'excited', gaze: [-0.55, -0.55], act: { mouth: 'cheer' } }, held: { xp: 'think', gaze: [-0.55, -0.75], act: { lids: { l: [0, 0.36], r: [0, 0.36], arch: 0.1 } } },
+      alarm: { xp: 'wow', gaze: [-0.75, -0.3], act: { mouth: 'gasp' } }, lost: { xp: 'wow', gaze: [-0.55, 0.7], act: { mouth: 'gasp', lids: { l: [0.02, 0.42], r: [0.02, 0.42], arch: 0.05 } } }, sad: { xp: 'think', gaze: [-0.5, 1], act: { mouth: 'worry', lids: { l: [0.6, 0.8], r: [0.6, 0.8], arch: -0.1, shut: true } } },
+      ask: { xp: 'think', gaze: [0.1, -0.9], act: { mouth: 'worry', lids: { l: [0, 0.4], r: [0, 0.4], arch: 0.1 } } }, again: { xp: 'excited', gaze: [-0.2, -0.8] }, up: { xp: 'aside', gaze: [-0.4, -0.75], act: { lids: { l: [0, 0.3], r: [0, 0.3], arch: 0.1 } } },
+      // (on the way from one to the next)
+      part: { xp: 'excited', gaze: [-0.65, -0.3], act: { mouth: 'part' } }, oh: { xp: 'wow', gaze: [-0.65, -0.55], act: { mouth: 'oh' } }, down: { xp: 'wow', gaze: [-0.55, 0.9], act: { mouth: 'oh', lids: { l: [0.14, 0.5], r: [0.14, 0.5] } } }, opening: { xp: 'think', gaze: [0, -0.3], act: { mouth: 'worry', lids: { l: [0.32, 0.6], r: [0.32, 0.6] } } },
+      hoping: { xp: 'excited', gaze: [-0.05, -0.85], act: { mouth: 'part', lids: { l: [0, 0.2], r: [0, 0.2] } } }, left: { xp: 'think', gaze: [-0.55, 1], act: { mouth: 'worry', lids: { l: [0.18, 0.54], r: [0.18, 0.54] } } }, lower: { xp: 'think', gaze: [-0.55, 1], act: { mouth: 'worry', lids: { l: [0.42, 0.68], r: [0.42, 0.68] } } },
+    },
+    mood: [[0, 'hope'], [0.7, 'hope/half'], [0.735, 'hope/shut'], [0.8, 'hope/half'], [0.835, 'hope'], [T.coil - 0.05, 'hope/half'], [T.coil - 0.015, 'hope/shut'], [T.coil + 0.07, 'plan'], [T.show + 0.05, 'part'], [T.show + 0.1, 'joy'], [T.sniff + 0.02, 'part'], [T.sniff + 0.07, 'up'], [T.sniff + 0.34, 'held'], [T.no + 0.03, 'oh'], [T.no + 0.07, 'alarm'], [T.catch + 0.05, 'lost'], [T.sink + 0.05, 'down'], [T.sink + 0.1, 'left'], [T.sigh - 0.06, 'lower'], [T.sigh, 'sad'], [T.see - 0.09, 'lower'], [T.see - 0.05, 'opening'], [T.see, 'ask'], [T.see + 0.13, 'hoping'], [T.see + 0.18, 'again'], [T.again + 0.1, 'joy'], [T.again + 0.46, 'part'], [T.again + 0.52, 'hope']],
+    hands: [undefined, [[0, 'hip'], [T.coil + 0.03, 'loose'], [T.show + 0.03, 'open'], [T.sink + 0.1, 'loose'], [T.again + 0.13, 'hip']]],
+    play({ C, beats }) {
+      C.px += beats(T.show + 0.3, 8, 0.125) * 0.5; // (on his toes, held)
+      const shake = beats(T.show + 0.27, 3, 0.2) * 9 + beats(T.again + 0.34, 2, 0.22) * 6, wave = beats(T.no + 0.2, 1.5, 0.26) * 24;
+      C.a0 += shake * 0.12; C.b0 += shake * 0.4; C.w0 += shake * 0.6; C.a1 += wave * 0.6; C.b1 += wave; C.chin += Math.abs(shake) * 0.05;
+    },
+    will({ t, C, K, beats }) {
+      const flick = (a: number) => Math.max(0, beats(a, 0.5, 0.26)) * 0.5;
+      for (let i = 1; i < 8; i++) K.tail.bend[i] = [C.tail * (0.1 + i * 0.045) + 0.055 * Math.sin((t / LOOP) * 6 * Math.PI - i * 0.55) * (0.4 + C.life), 0];
+      for (let i = 1; i < 4; i++) { K.ear1.bend[i] = [(-C.ears - flick(0.42) - flick(T.peek + 0.34)) * (i === 1 ? 1 : 0.35), 0]; K.ear0.bend[i] = [(C.ears + flick(0.6)) * (i === 1 ? 1 : 0.35), 0]; }
+    },
+    own(q) {
+      // (its mouth: it chews, sniffs at the leaves, blows out its lips)
+      const { C, p, beats } = q, chew = (beats(0.12, 2, 0.6) + beats(T.again + 0.62, 1, 0.58)) * 4.6, sniff = Math.max(0, beats(T.sniff + 0.3, 1, 0.24)) + Math.max(0, beats(T.sniff + 0.56, 1, 0.24)), puff = beats(T.no + 0.2, 4, 0.1) * 2.6, up = C.pout * 1.5 - sniff * 4.5, x = chew * 0.5 - sniff * 2;
+      nudge(q, 'lip0', [x, up - chew * 0.5 - puff, sniff * 3], chew * 0.012); nudge(q, 'lip1', [x, up + chew * 0.5 + puff, sniff * 3], chew * 0.012); nudge(q, 'jaw', [-chew * 0.9, Math.abs(chew) * 0.5 + sniff * 1.5 + Math.abs(puff), 0], -chew * 0.01); p.faceY += sniff * 0.6;
+      watch(q, [[0, 3], [0.95, 2], [1.12, 3], [T.show + 0.16, 1], [T.show + 0.34, 0], [T.no, 3], [T.peek - 0.05, 1], [T.peek + 0.1, 0], [T.again + 0.06, 3]], [0.9, T.show + 0.14, T.peek - 0.06, T.again + 0.04]);
+    },
+  },
+};

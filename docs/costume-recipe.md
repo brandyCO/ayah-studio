@@ -1,0 +1,207 @@
+# Costume recipe
+
+How a costume is made, from the idea to the finished video, at the level of the approved camel (owner, 24 Dec 2026: "He is
+alive... Lock the standard up, Pokemon and not below"). The camel is the example to copy: `src/ui/costumes/suits/camel.ts`.
+
+**Who changes what.** Everything under `src/ui/rig/`, `src/ui/costumes/kit/`, `costume3d.ts`, `common.ts`, `suitFace.ts`,
+`bench/rig.ts` and `scripts/costume.mjs` belongs to the thread "Make the first sellable costumes". Need something there, or
+found a better way? Send it that thread as a message (what, and the lines if you have them); it goes into the engine and
+every thread hears the commit. A costume lives in its own files only: one file each in `src/ui/costumes/suits/`, `animals/`,
+`nature/` or `world/`. They are found by themselves (`horse.ts` exporting a `Costume` with `id: 'horse'`), nothing to register.
+
+---
+
+## 1. What sells it: nobody else has it
+
+Owner: "uniqueness is what makes the thing sellable, buyable, purchasable, Pokemon level." The shared parts are joints,
+hands, cloth and timing. They must never make two costumes look like one body in two colours. For each costume choose, on
+purpose, and different from every other row of the table (section 10):
+
+| | The engine lets you change | Not enough on its own |
+|---|---|---|
+| **Outline** | the hood's shell (`Lathe` keys), the body's (`TORSO` keys: pear, barrel, cone, tall, tiny), `stance.spine` (a long or a short trunk), leg length and thickness (`pose.legs`, `legTube(widths)`), `kid`, how far things stick out | a new colour |
+| **Stance** | `stance.deg`, `post` (hip, chest, slants), arms, feet, head tilt: a proud, a shy and a sleepy one never stand alike | the camel's pose mirrored |
+| **Rhythm** | how long poses are held, `feel` (`soft` heavy, `pop` lively, `snap` nervous, `drift` floating), `loop` length, `unrest.speed`, `breaths`, how loose the chains are (`firm`, `keep`) | the camel's beats with new numbers |
+| **Wearer** | man, woman, boy, girl, old man, beard or none: use all of them | the same bearded man 26 times |
+| **Story** | one small joke with a cause and an answer, told by the costume's own nature | he cheers, he waves |
+| **Opening** | how it arrives: grows, rolls in, drops, is wound round him... each way used once | popping up with a hop |
+
+Test: cover the colours. If the black shape at 48 px and the pose do not say which costume it is, change the shape first.
+
+## 2. Look before you draw (15 minutes, never skipped)
+
+1. Real photographs of the thing itself: what is its one odd feature? Exaggerate that, drop the rest.
+2. Official creature and trainer art and short official films at full size, to compare craft: how few shapes, how big, where
+   the one shade falls, how long a pose is held. Study only: **never copy a pose or a design, never put a reference in a
+   repository**.
+3. Write four lines: outline in one word, main colour (2 to 3 colours in all, big calm areas), feeling, joke. Check them
+   against the table.
+
+Rules that always hold: today's character exactly (`setAnime(true)`, `setClean(false)`; face shape, eyes, beard and
+proportions stay his; only light, lids and mouth act). No proud or smug face, star eyes, blush or lashes on men. No dance
+poses. No wings, no Ka'bah, mushaf or masbaha costumes, never the Prophet, Companions or people of the stories. Outfits are
+named by people or style (Kurdish), never by territory. No sound, haptics only. Nothing random or counting down.
+
+## 3. The files
+
+| File | What it gives |
+|---|---|
+| `costumes/costume3d.ts` | `Lathe`, `Egg`, `tube`, `rope`, `leaf`, `curve`, `soften`, `mass` (a shape with one hard shade, a lit edge, cast shades), `fill`, `line`, `inside` |
+| `costumes/common.ts` | the drawing standard (read its first 20 lines), `headOf`, `headShade`, `HEAD_D`, `bloom` |
+| `costumes/suitFace.ts` | his own face lit like the suit and acted: `mouth` (cheer gasp part oh blow grit worry sob smile flat side), `lids` |
+| `kit/frame.ts` | `Stance`, `SuitPose`, `Frame`: every joint of the still, what a place holds to (`trunk`, `leg`, `foot`, `robe`, `onChain`) |
+| `kit/build.ts` | `Costume` (the shape of your file), `Art` (a piece), `Kit` (`arm`, `onArm`, `hand`, `floor`, `foot`, `hang`, `breath`), `deepLathe`, `deepEgg` |
+| `kit/parts.ts` | `Hood`, `bareFace`, `hoodEye` + `watch`, `fur`, `lock`, `brush`, `woolCuff`, `padFoot`, `ankleWool`, `legTube`, `pinch`, `partly`, `tasselArt` |
+| `kit/hand.ts` | hands as numbers: `hip loose half open flat fist point on pinch`; between two shapes three drawings are made by themselves |
+| `kit/mover.ts` | the channels (listed at its top) and everything that moves: hips, spine, legs that keep their feet, arms, chains, unrest, breath |
+| `rig/*` | the bones, the grids, the springs, the film. Nothing to change for a costume |
+
+## 4. The still comes first
+
+1. Copy `suits/camel.ts`, keep its order (tones, solids, stance, piece functions, scene, `Costume`).
+2. The **stance** is the still: `deg` (−60…60, three-quarter), `pose.arms` (shoulder, elbow, hand in space), `pose.legs`
+   (hip, knee, ankle), `feet` (yaw), `head` (turn, tilt). Its joints become the bones, so what you see at rest is exactly
+   the still. Move joints, not pixels.
+3. Draw the pieces from behind to in front, each as **one mass with one shade**. Light from the top left. Every cloth's
+   shade is its own richer, darker colour (never grey, never two see-through layers); what lies over it is joined to it
+   (`cast`); what is behind is a step deeper and flatter, so what is in front stands clear.
+4. The head is drawn once for each turn (`heads: [0, 32]`, swapped at `swaps: [15]`). A suit: `Hood` (thick rolled rim, a dark
+   well, his face set back in it). An outfit: `bareFace` + your own hat or scarf drawn over it.
+5. Look at it: `sheet` at `--k=4`, then `zoom` at every joint, then `look`. Fix the weakest thing first. **No animation
+   before the still would be bought as a still.**
+
+A piece: `{ name, svg, on, deep, cell, morph }`.
+- `on`: a bone (`'chest'`), or a function giving a place's bones and shares: `F.trunk(p[1])`, `F.leg(i, x, y)`, `F.foot(i)`,
+  `F.robe(0.35)` for a long robe or a skirt, `F.onChain('tail', p)`, `partly(k, 'cape', base, from, to)` for cloth that is
+  fixed above and free below. **At most three bones count for one place.**
+- `deep(x, y)`: how far towards us that place is (`deepLathe`, `deepEgg`): this is what makes it turn like a round thing.
+- `cell`: grid size. 5 to 7 where it bends, 9 to 12 where it hardly does, 40 for a stiff piece. Watch `points` in `check`.
+- `placed: true` for what was made from the frame's joints (`F.arms`, …); everything else is drawn grown-up size and made
+  smaller for a child by itself.
+
+## 5. Bones
+
+`pelvis waist chest neck head`, `upper0 fore0 hand0` (0 = his right, left on the screen; 1 = his left), `hip0 knee0 cuff0
+foot0 ball0`, `floor sole0 sole1 world`. Your own: `own(F)` gives `{ name: { on, at } }`, moved in `play.own` through `P`.
+What hangs: `chains(F)`: `{ on, s: { pts, firm: [at its root, at its tip], keep, most, weight } }`.
+- `firm`: how strongly it wants its shape (tail 26→16, ear 36→24, tassel 16→34). `keep` ≥ 0.55 on anything long, or it
+  whips. `most`: how far one link may bend. Four to eight links for a tail, three for an ear.
+- Stiffen softly, never clamp. A chain that only swings sideways like a row of tassels: one link and `swing`.
+- Give it a will of its own in `play.will` (`K.tail.bend[i] = [angle, 0]`): a tail speaks: high when glad, low when not.
+
+## 6. Acting: poses, not wobble
+
+The scene is a list of **poses held**, with short moves between them (`play.beats`). Measured from official films (24 a second):
+
+- A pose is held 0.5 to 1.8 s. During it only eyes, lids, mouth, breath and what hangs may move.
+- A change takes 0.2 to 0.45 s. Before a big one a small one the other way (`coil`), after it things settle.
+- The eyes go first (3 to 6 drawings), then the head, then the body, then the arms: `lag: leads(head, body, arms)`.
+- Each pose has **one line of action** from the standing foot to the top of the hood, and every next pose bends it the
+  other way. Push the pose until it is too much, then come back a tenth.
+- Weight: the hips move first and go **over** the standing foot. Pressed down before he goes up (`press`, `tall`), a knee
+  bends, the heel lifts (`heel0`). Both feet flat all the time reads as a doll.
+- The face changes with **every** pose, half a blink inside every big turn, and a pose has one feeling. Lids say more than
+  the mouth. On the way from one mouth to another put `part` or `oh` for 0.05 s.
+- A long hold gets a breath: in (`tall` up, shoulders up), all out (shoulders fall, the head goes with them).
+- Two characters in one: a hood with its own eyes has its own opinion. That is the best joke we have.
+- The joke needs: what he wants, what stops it, his reaction (hold it!), a way back to the start.
+- Whole scene 5 to 9 s. No dead time, no moment that says the same thing twice, nothing hanging frozen in the air.
+
+`play.open` seconds come once, then `play.loop` seconds go round. A `beats` list that does not come back to the pose at the
+loop's start stops with an error (`to: 'rest'` brings everything home). **The opening** (1.2 to 3 s) is how the costume
+arrives, one clear idea of its own (section 10), and ends in the still's pose or the first pose of the round.
+
+Hands: `hands: [[t, 'hip'], [t, 'open'], …]`; the drawings between are automatic. A resting hand is pinned (`pin1: 1`)
+and goes with the waist. Give each hand something to do.
+
+## 7. Seeing it
+
+```bash
+npx vite --port 5199 &                                              # once
+node scripts/costume.mjs sheet horse out.jpg                        # 24 frames through the scene
+node scripts/costume.mjs sheet horse out.jpg 1.2,1.3,1.4 --k=4 --cols=3
+node scripts/costume.mjs look  horse out.jpg 0,1.5,3,4.2            # large, plain black, and 48 px
+node scripts/costume.mjs zoom  horse out.jpg 0 -40,90 0 30,110      # 9 times larger: time, then x,y of the picture
+node scripts/costume.mjs check horse                                # the loop, arm length, hands, edges, cost
+node scripts/costume.mjs film  horse horse.mp4                      # 1080 x 1080, 60 fps
+```
+On the page: `bench/rig.html?c=horse&live=1`. `&only=hood,face` or `&hide=floor` to find which piece is wrong.
+Make sheets, not films, while you work. Encode once.
+
+## 8. Mistakes already made, so nobody makes them again
+
+| What was wrong | What fixed it |
+|---|---|
+| Cut-out pieces turned round pins ("you just moving parts") | every piece drawn once, its points move with several bones; nothing is ever a stiff card |
+| Arms stuck on from outside ("look at this shoulder") | the sleeve starts under the garment above it, one line from neck to elbow; `k.arm` |
+| Hand drawn on the thigh, a hand in front of the groin | wrist at the waist, elbow well out, thumb hidden, air (or something dark) between arm and body; hands never cross the middle below the belt |
+| Arms growing and shrinking between poses | keep `u + f` of an arm between 0.85 and 1.05 of its rest; if the hand cannot reach, bend the back or lift the shoulder |
+| Hands reached the feet in a slump (short legs) | elbow bent out, hand above the ankle, the arm swung clear of the body |
+| Free hand passing behind the head | lower the forearm; in a turn it travels in front or outside |
+| Hands changing shape in one drawing | `hands` track with its in-betweens |
+| Hood edge showing its dark lining on the far side | `Hood` clips it; do the same for anything set inside something |
+| Arm the same colour as the body behind it | the body behind in a deeper shade, or another cloth |
+| Soft gradients on sleeves | bands with a hard edge, as everywhere else |
+| Little scraps of a tassel or trim peeking out beside an arm | move the elbow so it covers them, or leave the scrap out |
+| Tails and ears twitching at the loop's join | the last pose must have settled before the end (0.4 s); `check` says so |
+| Too many small moves, chewy, long | fewer poses, longer holds, one clear change each |
+| Everything arriving together | lags; nothing ever lands in the same frame |
+| Smooth in and out everywhere | `pop` for lively, `snap` for a fright, `soft` for weight; mix them |
+| Looks good large, a blob when small | the outline test first, before any detail |
+
+## 9. Before it is called finished
+
+Look at it next to the camel's film and your references, same size, and answer honestly. Any "no" goes back.
+
+- [ ] Plain black at 48 px: I know which costume it is, in the still and in the three main poses.
+- [ ] Nothing in the table is close to it in outline **and** colour, or in joke, or in opening.
+- [ ] Two or three main colours, big calm areas, one shade per cloth in its own colour, no grey, a lit edge.
+- [ ] The face has depth: set back in the hood, shaded by it, his features exactly his; it is the first thing one looks at.
+- [ ] 9 times zoom at both shoulders, elbows, wrists, waist, knees, round the hood at every head angle: clean edges, no slit,
+      scrap, step or thread.
+- [ ] Hands: countable fingers, resting on something or doing something; hand on hip is on the hip.
+- [ ] Arms keep their length, feet do not slide, no hand in front of the groin.
+- [ ] Every pose has its own line of action, its own face, and a hold; the hips carry the weight.
+- [ ] Eyes, then head, then body; ears, tail, tassels and hems all come after and settle.
+- [ ] The opening is one idea, clear without sound, and nobody else's.
+- [ ] `check` has no FAIL, and I looked at each LOOK line. Points under 11,000.
+- [ ] Twelve frames of mine beside twelve of the camel's: mine is not the weaker one. If it is, I know the weakest thing: fixed.
+
+Then: film it, put the MP4 in Automater `char-moments/sellable/`, say in your thread what it is in one line and what is
+still weakest. Never merged, built or put in the shop without the owner's word.
+
+## 10. The twenty-six
+
+Two rows that are close are refused: the later one changes. (Changes asked for are in **bold**.)
+
+| # | Costume | Wearer | Outline | Main colours | Feeling | The joke | How it arrives |
+|---|---|---|---|---|---|---|---|
+| 1 | Camel | man, beard | long drooping nose, hump | sand, brown wool, red | hopeful, snubbed | it refuses his leaves and takes him along | a saddlebag wiggles, he springs out of it |
+| 2 | Kurdish | man, woman, boy, girl | wide trousers in at the ankle; wound turban | cobalt, red sash, cream | hearty welcome | the turban's end keeps falling over his eyes | he turns once and the long sash winds itself round him |
+| 3 | Arabian horse | woman | tall arched neck over her, mane flying, tail like a flag | mahogany, cream mane, turquoise | spirited | the mane she tosses so finely lands on her own face | gallops in and pulls up in a slide |
+| 4 | Falconer | man, short beard | one arm out with a bird on it | cream, plum, tan leather | patient | the falcon copies him, then gets there first | the bird sweeps round and lands, his arm goes down with it |
+| 5 | Lion | small boy | a round mane three times his face, tiny body | tawny, russet mane | brave, too small | his roar is a squeak; the lion on his head does the real one | a closed bud of mane opens like a flower |
+| 6 | Fennec | **girl** | ears bigger than the head, tiptoe | pale apricot, cream | curious, startled | the ears hear first and drag her round | two ears come up over the floor's edge, then the rest |
+| 7 | Elephant | man, beard | great round barrel, trunk | lilac grey | ticklish | the trunk tickles his beard, then blows him back | the trunk looks in first from the side |
+| 8 | Turtle | **boy** | low dome, crouched | **sea teal, terracotta shell** | shy, then glad | pulls in, one eye looks out | a shell alone; legs, arms, last the head |
+| 9 | Hedgehog | man, **grey beard** | pear in a halo of spines | chestnut, cream | warm, clumsy | **an apple is stuck on his back spines where he cannot reach it** (not a hug: that is the cactus) | rolls in as a ball and unrolls |
+| 10 | Sheep | **boy** | lumpy cloud on thin dark legs, knock-kneed | cloud white, charcoal | **embarrassed** | **hiccups: each one puffs the wool bigger until only his eyes are left** (not sleep: that is the crescent) | a ball of wool, four thin legs drop out of it |
+| 11 | Cat | woman | slim S, long tail | ginger tabby | sly | a great stretch, a wiggle, then plays it cool | falls from above, turns, lands on her feet |
+| 12 | Oryx | man | upright, two long straight horns | white, black mask | dignified | the two horns become one in profile: he winks | walks in as if in a frieze |
+| 13 | Date palm | man | tall fountain of five fat fronds | green, amber trunk | loves to be looked at | fronds flop over his eyes, he blows them up, a date drops | a date stone in the sand shoots up |
+| 14 | Rain cloud | **boy** | wide puffy ball, tiny legs | white, blue grey | moody | it rains on him alone, he hugs it | drifts in low and lets down two legs |
+| 15 | Crescent night | **girl** | big C over the head | indigo, gold | drowsy | the moon nods off and tips her over | rises like the moon |
+| 16 | Honeycomb | **boy** | six-sided barrel, dripping rim | gold, amber | greedy | the drip stretches to his mouth, snaps back on his nose | poured from above, sets into shape |
+| 17 | Pomegranate | **woman** | fat red ball with a crown | crimson, seed pink | bursting with joy | holds a laugh in, the fruit cracks | hangs, drops, opens along its seam |
+| 18 | Cactus | man, **moustache or no beard** | upright, two raised arms, a flower on top | **mint green**, pink | wants a hug | hugs himself carefully, the flower opens | pops up in three bumps: body, arm, arm |
+| 19 | Olive tree | old man, white beard | gnarled trunk legs, wide canopy | silver green, olive purple | calm, very old | catches every olive but the last | a twig grows into a tree round him, slowly, then the crown at once |
+| 20 | Uyghur | woman | flared dress over trousers, doppa | magenta, saffron ikat | bright | taps the doppa straight, it hops back | steps through an unrolling bolt of atlas |
+| 21 | Kashmiri | man | long pheran, empty sleeves | charcoal, gold | cosy | a hand comes out of the wrong place with the firepot | snow falls, the pheran drops round him like a tent |
+| 22 | Somali | woman | shawl like a sail | turquoise, orange | light, playful | the incense smoke gets into the shawl and it fills | the shawl floats down first and she is under it |
+| 23 | Amazigh | man | hooded cone, a sharp point | red brown, cream stripes | stands against the wind | a gust turns the hood over his face | walks in against the wind |
+| 24 | Malay | man | slim, short samping, folded tanjak | emerald, maroon gold | precise | the last fold will not stay, one tap, it does | the cloth folds itself in three snaps |
+| 25 | Pearl diver | man | lean, basket, rope and stone | navy, rope tan | suspense | holds his breath far too long | comes up from below on the rope |
+| 26 | Astronomer | woman | long still robe, the great brass disc | midnight blue, brass | quiet wonder | the star moves when she looks away | the disc opens like an eye and she looks through it |
+
+The same feeling twice is fine only if outline, colour, joke and opening all differ. Four greens (8, 13, 18, 19), three dark blues
+(15, 25, 26) and three golds (5, 11, 16) have to be told apart at 48 px side by side; the threads that own them check that.
