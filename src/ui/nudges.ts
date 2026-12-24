@@ -178,6 +178,11 @@ export async function scheduleRisk() {
       const m = msgs[n];
       const days = i === 0 ? k.days : i === 1 && lit ? k.days : 0;
       const first = m.id === 's0';
+      // The seventh evening is the last one set: it only comes when the app stayed closed all week, and nothing
+      // follows it. So it says goodbye kindly instead of going quiet without a word (Duolingo's "we'll stop
+      // sending them for now", in our own words): no count, no guilt, the page kept.
+      if (i === 6) return { id: RISK_IDS[i], smallIcon: 'ic_stat_crescent', title: t('nudge.lastTitle'), body: t('nudge.lastBody'),
+        schedule: { at, allowWhileIdle: true }, extra: { hash: '#/', rb: 'last' } };
       return {
         id: RISK_IDS[i], smallIcon: 'ic_stat_crescent',
         title: first && days > 1 ? t('nudge.riskTitleN', { n: days }) : t(m.t as never),
@@ -186,7 +191,7 @@ export async function scheduleRisk() {
         extra: { hash: '#/me/streak', rb: m.id },
       };
     });
-    noteScheduled('s', list.map((x, n) => ({ id: msgs[n].id, at: x.schedule.at.getTime() })));
+    noteScheduled('s', list.flatMap((x, n) => x.extra.rb === 'last' ? [] : [{ id: msgs[n].id, at: x.schedule.at.getTime() }])); // (the goodbye is not a bank line)
     if (list.length) await scheduleInexact(LocalNotifications, { notifications: list });
   } catch { /* an older build */ }
 }

@@ -1036,6 +1036,8 @@ const late = {
   'nudge.streakBody': "A short reminder each day keeps your flame lit. It comes only if your flame is not lit yet.",
   'nudge.offTitle': "Reminders are off on this phone",
   'nudge.offBody': "Turn them on in the phone's settings: Notifications, then Allow.",
+  'nudge.lastTitle': "I'll be quiet for a while",
+  'nudge.lastBody': "No more reminders for now. Your place is kept, and your page is waiting whenever you come back.",
   'nudge.wgTitle': "Keep your flame in sight",
   'nudge.wgBody': "Put your streak on the home screen. One look tells you if today's flame is lit.",
   'nudge.wgAdd': "Add to home screen",
