@@ -2,7 +2,7 @@
 import { colN, row, type N } from '../nativeUi';
 import { alpha, iconArt, img, tx, type Look, type Taps } from './base';
 import { waveN } from './peopleParts';
-import { ask, dayWord, green, orange, today, what } from './classParts';
+import { GO, ask, dayWord, green, orange, today, what } from './classParts';
 import { classErrorKey, classKept, type StudyRec } from '../../together/cls';
 import { backRec, deleteRec, dropWaiting, playRec, playing, recAudio, recsWaiting } from '../../together/clsRec';
 import { cl, type ClassKey } from '../../i18n/classroom';
@@ -21,10 +21,10 @@ export interface Played { id: number; secs: number; /** what is recited, for the
 /** Play, its sound as bars filling as it goes, and the last five seconds again; `line` under the bars. `w`: the row's width. */
 export async function playerRow(tp: Taps, L: Look, r: Played, line: string, w: number, peaks?: number[]): Promise<N> {
   const at = playing(r.id), on = at?.st === 'play', G = green(L), size = 56;
-  const [k, b] = await Promise.all([iconArt(on ? 'pause' : 'play', 26, L.ink), iconArt('reset', 22, L.text)]);
+  const [k, b] = await Promise.all([iconArt(on ? 'pause' : 'play', 26, '#ffffffff'), iconArt('reset', 22, L.text)]);
   const back = at && at.st !== 'load', bw = Math.min(300, w - size - 14 - (back ? 58 : 0));
   return row({ k: `pl${r.id}`, gap: 14, al: 'c' },
-    colN({ w: size, h: size, r: size / 2, fit: true, al: 'c', jc: 'c', bg: L.accent, op: at?.st === 'load' ? 0.6 : 1, label: `${cl('cl.rc.play')}, ${r.name}`, tap: tp.on(() => { haptic(8); void playRec(r.id, r.secs, r.get, cannot); }) }, img(k, 26)),
+    colN({ w: size, h: size, r: size / 2, fit: true, al: 'c', jc: 'c', bg: GO[0], op: at?.st === 'load' ? 0.6 : 1, label: `${cl('cl.rc.play')}, ${r.name}`, tap: tp.on(() => { haptic(8); void playRec(r.id, r.secs, r.get, cannot); }) }, img(k, 26)),
     colN({ grow: 1, gap: 6 }, await waveN(L, bw, 26, at?.k ?? 0, { ...(peaks?.length ? { peaks } : { seed: r.id }), c: G }), tx(line, 14, L.muted, { wt: 700, ln: 1 })),
     back ? colN({ k: 'bk', w: 44, h: 44, r: 22, fit: true, al: 'c', jc: 'c', bg: alpha(L.text, 0.07), label: cl('cl.rc.back'), tap: tp.on(() => { haptic(6); backRec(r.id); }) }, img(b, 22)) : null);
 }

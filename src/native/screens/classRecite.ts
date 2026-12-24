@@ -4,7 +4,7 @@ import { colN, row, type N } from '../nativeUi';
 import { alpha, iconArt, img, mix, tx, type Built, type Look, type Taps } from './base';
 import { overlay } from './overlay';
 import { STOP, act, objArt } from './peopleParts';
-import { ask, btn, cap, green, head, letterDisc, link, orange, what } from './classParts';
+import { GO, ask, btn, cap, green, head, letterDisc, link, orange, what } from './classParts';
 import { playerRow } from './classRecs';
 import { classErrorKey, classKept, type Portion } from '../../together/cls';
 import { REC_BITS, REC_MAX_BYTES, REC_MAX_SECS, sendRec, stopPlay } from '../../together/clsRec';
@@ -83,9 +83,9 @@ export function openRecord(p: Portion) {
   const pg = overlay('class-rec', async (tp: Taps, L: Look, close): Promise<Built> => {
     const st = classKept()?.study, teacher = st?.teacher ?? '', W = innerWidth, O = orange(L), WHITE = '#ffffffff';
     if (step === 'sent') {
-      const fig = myFigureCode(), ck = await iconArt('check', 30, L.ink);
+      const fig = myFigureCode(), ck = await iconArt('check', 30, '#ffffffff');
       return { top: await head(tp, L, cl('cl.record'), teacher, () => close()),
-        body: colN({ p: [36, 24, 30, 24], gap: 16, al: 'c' }, fig ? tp.actor('cr-me', fig, 176, 220) : colN({ w: 72, h: 72, r: 36, fit: true, al: 'c', jc: 'c', bg: L.accent, anim: 'pop' }, img(ck, 30)),
+        body: colN({ p: [36, 24, 130, 24], gap: 16, al: 'c' }, fig ? tp.actor('cr-me', fig, 176, 220) : colN({ w: 72, h: 72, r: 36, fit: true, al: 'c', jc: 'c', bg: GO[0], anim: 'pop' }, img(ck, 30)),
           tx(cl(gone ? 'cl.sent' : 'cl.rc.kept'), 26, L.text, { wt: 900, ta: 'c' }), tx(cl(gone ? 'cl.rc.sentSub' : 'cl.rc.keptSub', { teacher }), 17, L.muted, { wt: 600, ta: 'c' })),
         dock: colN({ p: [12, 16, 16, 16], bg: L.bg }, btn(L, cl('cl.done'), tp.on(() => { haptic(8); close(); }))) };
     }
@@ -94,7 +94,7 @@ export function openRecord(p: Portion) {
     const line = (a: string, k: string, c = L.text) => tx(a, z, c, { k, f: 'q', wt: 400, lh: Math.round(z * 2.05), rtl: true, ta: 'c' });
     const text = colN({ k: 'txt', gap: 0 }, basmala ? line(basmala, 'bsm', L.muted) : null, ...ayat.map((a, i) => line(a, `a${i}`)));
     const flip = row({ k: 'show', gap: 12, al: 'c', minH: 52, p: [4, 14, 4, 16], r: 16, bg: L.card, bd: [2, L.line], label: cl('cl.rc.show'), tap: tp.on(() => { show = !show; haptic(6); pg.paint(); }) }, tx(cl('cl.rc.show'), 17, L.text, { wt: 800, grow: 1 }),
-      row({ w: 52, h: 32, r: 16, p: [4, 4, 4, 4], jc: show ? 'e' : 's', fit: true, bg: show ? L.accent : L.outline }, colN({ w: 24, h: 24, r: 12, bg: WHITE })));
+      row({ w: 52, h: 32, r: 16, p: [4, 4, 4, 4], jc: show ? 'e' : 's', fit: true, bg: show ? GO[0] : L.outline }, colN({ w: 24, h: 24, r: 12, bg: WHITE })));
     const out = why === 'cl.rc.mic' ? micSettings() : null;
     const err = why ? colN({ k: 'err', gap: 4, p: [12, 14, 12, 14], r: 16, bg: mix(O, L.card, L.dark ? 0.16 : 0.1) }, tx(cl(why), 16, L.text, { wt: 800 }), out ? link(L, cl('cl.rc.settings'), tp.on(() => { haptic(6); out(); }), green(L)) : null) : null;
 
@@ -110,13 +110,13 @@ export function openRecord(p: Portion) {
     if (step === 'hear') {
       const b = blob!;
       return { top: await head(tp, L, name, teacher, leave),
-        body: colN({ p: [16, 16, 30, 16], gap: 14 },
+        body: colN({ p: [16, 16, 170, 16], gap: 14 },
           colN({ k: 'me', r: 20, p: [16, 16, 18, 16], gap: 14, bg: L.card, bd: [2, L.line], edge: [4, L.line] }, cap(L, cl('cl.rc.listen')), await playerRow(tp, L, { id: OWN, secs, name, get: async () => b }, clock(secs), W - 68, peaks)),
           quiet ? colN({ k: 'qt', p: [12, 14, 12, 14], r: 16, bg: mix(O, L.card, L.dark ? 0.16 : 0.1) }, tx(cl('cl.rc.quiet'), 16, L.text, { wt: 800 })) : null, err, flip, show ? text : null),
         dock: colN({ p: [10, 16, 12, 16], gap: 6, bg: L.bg }, btn(L, busy ? cl('cl.rc.sending') : cl('cl.rc.send', { teacher }), tp.on(() => void send()), quiet ? 'grey' : 'go', { op: busy ? 0.6 : 1 }),
           row({ jc: 'c' }, link(L, cl('cl.rc.again'), tp.on(() => { haptic(6); stopPlay(); void begin(); })))) };
     }
-    const mic = await iconArt('mic', 24, L.ink);
+    const mic = await iconArt('mic', 24, '#ffffffff');
     return { top: await head(tp, L, cl('cl.record'), teacher, () => close()),
       body: colN({ p: [show ? 14 : 34, 16, 30, 16], gap: 18 },
         colN({ gap: 10, al: 'c' }, show ? null : st ? letterDisc(st.class, teacher, 84) : null, tx(name, 30, L.text, { wt: 900, ta: 'c' }), tx(cl('cl.rc.how'), 17, L.muted, { wt: 600, ta: 'c' })),

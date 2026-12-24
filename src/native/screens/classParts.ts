@@ -4,6 +4,7 @@ import { colN, row, type N } from '../nativeUi';
 import { nativeSheet } from '../kit';
 import { SEP, alpha, backBar, card, chip, iconArt, iconBtn, img, mix, tx, type Look, type Taps } from './base';
 import { overlay } from './overlay';
+import { WHITE, faceOf } from './classLook';
 import { cl } from '../../i18n/classroom';
 import { dir, lang, locale, surahName, t } from '../../i18n';
 import { loadMeta, type SurahMeta } from '../../data/quran';
@@ -12,7 +13,9 @@ import { dayNum, keyOf, localKey, weekBit } from '../../data/classPlan';
 import { hasPlugin } from '../../native';
 import { haptic, toast } from '../../ui/dom';
 
-export const green = (L: Look) => (L.dark ? '#ff3dd1ad' : '#ff0a7a5e');
+/** The one green button's colour and its foot (docs/style.md), and that green as words. */
+export const GO = ['#ff58cc02', '#ff58a700'] as const;
+export const green = (L: Look) => (L.dark ? '#ff7ad63a' : '#ff3f8a00');
 export const orange = (L: Look) => (L.dark ? '#ffff9b5e' : '#ffb8480a');
 export const red = (L: Look) => (L.dark ? '#ffff6b6b' : '#ffc8322f');
 
@@ -40,16 +43,17 @@ const dayLetters = (n: number) => (lang() === 'ar' ? 'سحنثرخج'[weekBit(n)
 // ---------------------------------------------------------------- pieces
 
 /** A card's small heading. */
-export const cap = (L: Look, s: string, c = green(L)) => tx(dir() === 'rtl' ? s : s.toUpperCase(), 13, c, { wt: 900, ls: dir() === 'rtl' ? 0 : 0.4, ln: 1 });
+export const upper = (s: string) => (dir() === 'rtl' ? s : s.toLocaleUpperCase(locale()));
+export const cap = (L: Look, s: string, c = L.muted) => tx(upper(s), 14, c, { wt: 900, ls: dir() === 'rtl' ? 0 : 0.4, ln: 1 });
 export type Btn = 'go' | 'grey' | 'again';
 /** A full-width button: flat with an edge under it. */
 export function btn(L: Look, label: string, tap: string, k: Btn = 'go', o: Partial<N> = {}, pre: N | null = null): N {
-  const bg = k === 'go' ? L.accent : k === 'again' ? mix(orange(L), L.card, L.dark ? 0.2 : 0.12) : L.card;
-  const c = k === 'go' ? L.ink : k === 'again' ? orange(L) : L.text;
+  const bg = k === 'go' ? GO[0] : k === 'again' ? mix(orange(L), L.card, L.dark ? 0.2 : 0.12) : L.card;
+  const c = k === 'go' ? '#ffffffff' : k === 'again' ? orange(L) : L.text;
   return row({ minH: 52, p: [12, 14, 12, 14], r: 16, gap: 8, al: 'c', jc: 'c', bg, tap, label,
     ...(k === 'go' ? {} : { bd: [2, k === 'again' ? mix(orange(L), L.card, 0.55) : L.outline] as [number, string] }),
-    edge: [4, k === 'go' ? mix(L.accent, '#ff000000', 0.72) : k === 'again' ? mix(orange(L), L.card, 0.55) : L.outline], ...o },
-    pre, tx(label, 17, c, { wt: 900, ta: 'c' }));
+    edge: [4, k === 'go' ? GO[1] : k === 'again' ? mix(orange(L), L.card, 0.55) : L.outline], ...o },
+    pre, tx(upper(label), 16, c, { wt: 900, ta: 'c', ls: dir() === 'rtl' ? 0 : 0.6 }));
 }
 /** A quiet word that does something. */
 export const link = (L: Look, label: string, tap: string, c = L.muted, o: Partial<N> = {}): N =>
@@ -135,8 +139,10 @@ export function pickSurah(now: number, done: (s: number) => void) {
 export interface RangeEdit { s: number; a: number; b: number; kind: 'new' | 'review'; due: string | null }
 /** One page for "set a portion" and "heard something else": what, from, to (and the day). */
 export function editRange(o: { title: string; sub: string; start: RangeEdit; due: boolean; lines: (s: number, a: number, b: number) => number;
-  acts: { label: string; k: Btn; go: (r: RangeEdit) => void }[]; other?: (kind: 'new' | 'review') => RangeEdit | null }) {
-  const r = { ...o.start };
+  acts: { label: string; k: Btn; go: (r: RangeEdit) => void }[]; other?: (kind: 'new' | 'review') => RangeEdit | null;
+  /** Given to several at once: who can get it, who is picked (changed here), and what to say about the ones picked. */
+  who?: { all: { who: string; name: string; fig: string | null }[]; on: Set<string>; say: (kind: 'new' | 'review') => string } }) {
+  const r = { ...o.start }, W = o.who;
   let send = true;
   const fit = () => { const n = ayahsOf(r.s) || 1; r.a = Math.min(Math.max(1, r.a || 1), n); r.b = Math.min(Math.max(r.a, r.b || r.a), n); };
   fit();
@@ -158,8 +164,23 @@ export function editRange(o: { title: string; sub: string; start: RangeEdit; due
     if (r.due && !dues.some(([k]) => k === r.due)) dues.splice(1, 0, [r.due, dayWord(dayNum(r.due))]);
     const out = { ...r, a, b }, sent = send;
     send = false;
+    let whoN: N | null = null;
+    if (W) {
+      const G = green(L), [ck, all] = await Promise.all([iconArt('check', 14, WHITE), iconArt('users', 26, L.text)]), D = 54, every = W.all.every((x) => W.on.has(x.who));
+      const one = (k: string, name: string, pic: N, on: boolean, tap: string) => colN({ k, w: 68, gap: 6, al: 'c', fit: true, p: [2, 0, 2, 0], tap, label: on ? `${name} ✓` : name },
+        colN({ w: D + 8, h: D + 8, r: (D + 8) / 2, al: 'c', jc: 'c', fit: true, bd: [3, on ? G : '#00000000'] }, pic,
+          on ? colN({ abs: [null, -2, -2, null], w: 24, h: 24, r: 12, bg: GO[0], bd: [2, L.bg], al: 'c', jc: 'c', anim: 'pop', k: 'on' }, img(ck, 14)) : null),
+        tx(name, 14, on ? L.text : L.muted, { wt: on ? 900 : 700, ln: 1, ta: 'c' }));
+      const pics = await Promise.all(W.all.map((x) => faceOf(x.who, x.name, x.fig, D)));
+      whoN = colN({ gap: 8 }, colN({ p: [0, 16, 0, 16] }, tx(cl('cl.who'), 14, L.muted, { wt: 800 })),
+        row({ id: 'who', hs: true, gap: 6, al: 's', p: [0, 12, 0, 12] },
+          one('all', cl('cl.everyone'), colN({ w: D, h: D, r: D / 2, bg: L.card, bd: [2, L.outline], al: 'c', jc: 'c', fit: true }, img(all, 26)), every, tp.on(() => { haptic(6); if (every) W.on.clear(); else for (const x of W.all) W.on.add(x.who); pg.paint(); })),
+          ...W.all.map((x, i) => one(x.who, x.name, pics[i], W.on.has(x.who), tp.on(() => { haptic(6); if (!W.on.delete(x.who)) W.on.add(x.who); pg.paint(); })))),
+        W.say(r.kind) ? colN({ p: [0, 16, 0, 16] }, tx(W.say(r.kind), 14, L.muted, { wt: 700 })) : null);
+    }
+    const some = !W || W.on.size > 0;
     return { top: await head(tp, L, o.title, o.sub, () => close()),
-      body: colN({ p: [16, 16, 140, 16], gap: 18 },
+      body: colN({ p: [16, 0, 170, 0], gap: 18 }, whoN, colN({ p: [0, 16, 0, 16], gap: 18 },
         row({ gap: 8 }, kind('new'), kind('review')),
         colN({ gap: 6 }, tx(cl('cl.surah'), 14, L.muted, { wt: 800 }),
           row({ h: 52, r: 14, p: [0, 14, 0, 14], al: 'c', gap: 8, bg: L.card, bd: [1.5, L.outline], edge: [3, L.outline], label: nameOf(r.s),
@@ -167,10 +188,10 @@ export function editRange(o: { title: string; sub: string; start: RangeEdit; due
             tx(nameOf(r.s), 18, L.text, { wt: 900, grow: 1, ln: 1 }), tx(t('common.ayat', { n }), 14, L.muted, { wt: 700, fit: true }), img(right, 18))),
         row({ gap: 12 }, step('a', cl('cl.from')), step('b', cl('cl.to'))),
         row({ gap: 10, al: 'c' }, a === 1 && b === n ? null : chip(L, cl('cl.whole'), set(() => { r.a = 1; r.b = n; })), tx(lines <= 1 ? cl('cl.words1') : cl('cl.words', { n: lines }), 14, L.muted, { wt: 600, grow: 1 })),
-        o.due ? colN({ gap: 8 }, tx(cl('cl.due'), 14, L.muted, { wt: 800 }), row({ gap: 8, wrap: true }, ...dues.map(([k, s]) => chip(L, s, set(() => { r.due = k; }), r.due === k, { k: `due${k}` })))) : null),
+        o.due ? colN({ gap: 8 }, tx(cl('cl.due'), 14, L.muted, { wt: 800 }), row({ gap: 8, wrap: true }, ...dues.map(([k, s]) => chip(L, s, set(() => { r.due = k; }), r.due === k, { k: `due${k}` })))) : null)),
       dock: colN({ p: [12, 16, 16, 16], gap: 10, bg: L.bg },
-        tx(what(out), 20, L.text, { wt: 900, ta: 'c', ln: 1 }),
-        row({ gap: 10 }, ...o.acts.map((x, i) => btn(L, x.label, tp.on(() => { haptic(12); close(() => x.go({ ...out, due: o.due ? r.due : null })); }), x.k, { k: `act${i}`, grow: 1 })))),
+        tx([what(out), o.due && r.due ? dueWord(r.due) : ''].filter(Boolean).join(SEP()), 18, L.text, { wt: 900, ta: 'c', ln: 1 }),
+        row({ gap: 10 }, ...o.acts.map((x, i) => btn(L, W ? cl('cl.giveN', { n: W.on.size }) : x.label, tp.on(() => { if (!some) { toast(cl('cl.giveWho')); return; } haptic(12); close(() => x.go({ ...out, due: o.due ? r.due : null })); }), some ? x.k : 'grey', { k: `act${i}`, grow: 1 })))),
       fields: (['a', 'b'] as const).map((id) => ({ id: `f:${id}`, num: true, c: L.text, hc: L.muted, z: 18, pad, enter: 'done' as const, ...(sent ? { value: String(r[id]) } : {}) })) };
   }, { onField: (f, v, submit) => { const x = Number(v.replace(/\D/g, '')) || 0; if (f === 'f:a') r.a = x; else r.b = x; if (submit) { fit(); send = true; } pg.paint(); } });
 }

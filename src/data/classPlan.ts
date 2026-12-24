@@ -10,7 +10,7 @@ export interface ClassRec { id: number; s: number; a: number; b: number; secs: n
 export type Held = [number, number, number, number, number, number];
 export interface AppNote { kept?: number[]; streak?: number }
 export interface Person {
-  who: string; name: string; at: string; joined: boolean; share: boolean; paused: boolean; figure: string | null; streak: number | null;
+  who: string; name: string; at: string; joined: boolean; share: boolean; paused: boolean; figure: string | null; /** a kept student's character, picked by the teacher */ look?: string | null; streak: number | null;
   /** this week's days: opened the Quran on their own phone (joined) / heard by the teacher, bits, Saturday = 1 */
   days: number | null; hdays: number; note: AppNote | null;
   portions: Portion[]; last: { s: number; a: number; b: number; kind: ClassKind }[] | null; heard: Hearing[]; held: Held[]; recs: ClassRec[]; cheered: string | null;
@@ -28,7 +28,8 @@ export interface Roster { class: ClassInfo; plan: ClassPlanState; at: string; go
 
 /** One tap at a lesson; the server's class_apply() takes the same (ids are made here, so nothing counts twice). */
 export type Op =
-  | { t: 'kept'; who: string; name: string; at: number }
+  | { t: 'kept'; who: string; name: string; look?: string; at: number }
+  | { t: 'look'; who: string; look: string }
   | { t: 'name'; who: string; name: string }
   | { t: 'drop' | 'back'; who: string }
   | { t: 'portion'; id: string; who: string; kind: ClassKind; s: number; a: number; b: number; due: string | null; at: number }
@@ -72,7 +73,7 @@ function heldWith(held: Held[], s: number, a: number, b: number, good: boolean, 
   return out.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
 }
 
-const kept = (who: string, name: string, at: number): Person => ({ who, name, at: new Date(at).toISOString(), joined: false, share: true, paused: false, figure: null, streak: null,
+const kept = (who: string, name: string, at: number, look: string | null = null): Person => ({ who, name, look, at: new Date(at).toISOString(), joined: false, share: true, paused: false, figure: null, streak: null,
   days: null, hdays: 0, note: null, portions: [], last: null, heard: [], held: [], recs: [], cheered: null });
 
 /** The roster after `op`; the same roster when the op changes nothing here. */
@@ -81,8 +82,9 @@ export function applyOp(r: Roster, op: Op, now = Date.now()): Roster {
   switch (op.t) {
     case 'kept':
       if (r.people.some((p) => p.who === op.who)) return r;
-      return { ...r, plan: { ...r.plan, used: r.plan.used + 1 }, people: [...r.people, kept(op.who, op.name, op.at)] };
+      return { ...r, plan: { ...r.plan, used: r.plan.used + 1 }, people: [...r.people, kept(op.who, op.name, op.at, op.look)] };
     case 'name': return one(op.who, (p) => ({ ...p, name: op.name }));
+    case 'look': return one(op.who, (p) => ({ ...p, look: op.look }));
     case 'drop': {
       const p = r.people.find((x) => x.who === op.who);
       if (!p) return r;

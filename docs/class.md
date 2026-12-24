@@ -12,6 +12,11 @@ it with no internet. Owner decision 2026-12-24 (10 teachers asked, 5 said yes to
 - No free text between teacher and students (fixed lines only, the server keeps an index), students never see each other,
   no ranking of students, no machine marking of a recitation.
 - Sold only through Google Play and the App Store, never by a code or a payment outside. The teacher pays, students never.
+- "It should be monaya driven" (2026-12-24): a class looks like the rest of Monaya, never like a work tool
+  (`src/native/screens/classLook.ts`): students are Monaya characters (their own when they share it, one the teacher picks
+  for a kept child), a portion is a card in its surah's colour with the student on it, a class's day is a cord of lanterns
+  over the teacher's character, one lit for each student heard. Orange only for someone really late. One green button a
+  page (docs/style.md).
 - English and Arabic for now; the other languages show English until they are translated.
 
 ## Switches
@@ -28,7 +33,7 @@ free month of everyone who teaches already starts that day.
 
 Tables (no table access, every call is a function): `classes`, `class_people` (joined, or kept with a `k…` id),
 `class_portions`, `class_heard`, `class_cheers`, `class_recordings`, `class_reports`, `class_tries`, `class_teachers`,
-`class_store`, `class_config`. Needs the Family migration before it. Tests: `supabase/tests/class.test.sql` (111).
+`class_store`, `class_config`. Needs the Family migration before it. Tests: `supabase/tests/class.test.sql` (117).
 
 - `class_apply(class, ops)` takes everything done at a lesson as small operations with ids made on the phone: the same ones
   sent twice change nothing. What it refuses comes back by op with a reason (`full`, `left`, `elsewhere`, `paused`, `often`).

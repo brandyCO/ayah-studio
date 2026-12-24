@@ -4,7 +4,7 @@
 import { colN, row, type N } from '../nativeUi';
 import { nativeSheet } from '../kit';
 import { alpha, card, chip, iconArt, img, mix, signInHero, surface, tx, type Built, type Look, type Taps } from './base';
-import { ask, btn, cap, dayWord, green, head, letterDisc, link, loadSurahs, orange, pickLine, pill, shapes, what } from './classParts';
+import { GO, ask, btn, cap, dayWord, green, head, letterDisc, link, loadSurahs, orange, pickLine, pill, shapes, what } from './classParts';
 import { cheerLine, portionCard, said } from './classCards';
 import { myRecs } from './classRecs';
 import { loadWaiting, stopPlay, tidyRecs } from '../../together/clsRec';
@@ -81,10 +81,10 @@ function join(root: HTMLElement, token: string): () => void {
     if (found.mine || found.full) {
       return { top, body: colN({ p: [24, 16, 120, 16], gap: 14 }, classCard(L, found.name, found.teacher), tx(cl(found.mine ? 'cl.x.own' : 'cl.x.full'), 16, L.muted, { wt: 600, ta: 'c' }), found.mine ? btn(L, cl('cl.set.mine'), tp.on(() => nav('#/class'))) : null) };
     }
-    const ck = await iconArt('check', 18, L.ink);
+    const ck = await iconArt('check', 18, '#ffffffff');
     const tick = (k: string, on: boolean, label: string, flip: () => void) => row({ k, gap: 12, al: 'c', minH: 48, tap: tp.on(() => { flip(); haptic(6); scr.paint(); }), label },
-      colN({ w: 28, h: 28, r: 8, fit: true, al: 'c', jc: 'c', bg: on ? L.accent : L.card, bd: [2, on ? L.accent : L.outline] }, on ? img(ck, 18) : null), tx(label, 16, L.text, { wt: 700, grow: 1 }));
-    return { top, body: colN({ p: [16, 16, 40, 16], gap: 16 }, classCard(L, found.name, found.teacher),
+      colN({ w: 28, h: 28, r: 8, fit: true, al: 'c', jc: 'c', bg: on ? GO[0] : L.card, bd: [2, on ? GO[0] : L.outline] }, on ? img(ck, 18) : null), tx(label, 16, L.text, { wt: 700, grow: 1 }));
+    return { top, body: colN({ p: [16, 16, 130, 16], gap: 16 }, classCard(L, found.name, found.teacher),
       colN({ gap: 6 }, tx(cl('cl.yourName'), 14, L.muted, { wt: 800 }), colN({ id: 'f:name', h: 52, r: 14, bg: L.card, bd: [1.5, L.outline] })),
       colN({ gap: 8 }, tx(cl('cl.age'), 14, L.muted, { wt: 800 }),
         row({ gap: 8, wrap: true }, ...(['13-15', '16-17', '18+'] as AgeBand[]).map((x, i) => chip(L, cl((['cl.a13', 'cl.a16', 'cl.a18'] as const)[i]), tp.on(() => { age = x; why = ''; haptic(6); scr.paint(); }), age === x, { k: x }))),
@@ -137,16 +137,16 @@ function study(root: HTMLElement): () => void {
     const G = green(L), O = orange(L), fig = myFigureCode();
     for (const x of [...st.heard, ...st.cheers]) if (!x.seen) fresh.add(x.id);
     const heard = st.heard.filter((x) => fresh.has(x.id)).slice(0, 4), cheers = st.cheers.filter((x) => fresh.has(x.id)).slice(0, 2);
-    const [ck, ag] = await Promise.all([iconArt('check', 16, L.ink), iconArt('reset', 16, O)]);
+    const [ck, ag] = await Promise.all([iconArt('check', 16, '#ffffffff'), iconArt('reset', 16, O)]);
     const line = (h: Hearing) => row({ k: h.id, gap: 10, al: 'c', minH: 46 },
-      colN({ w: 26, h: 26, r: 13, fit: true, al: 'c', jc: 'c', bg: h.good ? L.accent : mix(O, L.card, 0.22) }, img(h.good ? ck : ag, 16)),
+      colN({ w: 26, h: 26, r: 13, fit: true, al: 'c', jc: 'c', bg: h.good ? GO[0] : mix(O, L.card, 0.22) }, img(h.good ? ck : ag, 16)),
       colN({ grow: 1, gap: 1 }, tx(what(h), 17, L.text, { wt: 800, ln: 1 }), tx(said(h), 15, h.good ? G : O, { wt: 700 })));
     const news = heard.length || cheers.length ? row({ k: 'news', r: 20, p: [14, 16, 14, 12], gap: 10, al: 'c', bg: L.card, bd: [2, L.line], edge: [4, L.line], anim: 'pop' },
       fig ? tp.actor('cs-me', fig, 84, 104) : letterDisc(st.class, st.teacher, 48),
       colN({ grow: 1, gap: 6 }, { ...cap(L, heard.length ? cl('cl.said', { teacher: st.teacher }) : st.teacher), ln: 2 }, ...heard.map(line), ...cheers.map((c) => tx(cheerLine(c.line), 18, L.text, { wt: 800, k: c.id })))) : null;
     const old = st.heard.filter((x) => !fresh.has(x.id)).slice(0, 12);
     const past = old.length ? card(L, { k: 'past', gap: 2, p: [14, 16, 10, 16] }, cap(L, cl('cl.past')), ...old.map((h) => row({ k: h.id, minH: 50, gap: 10, al: 'c' },
-      colN({ w: 24, h: 24, r: 12, fit: true, al: 'c', jc: 'c', bg: h.good ? mix(L.accent, L.card, 0.8) : mix(O, L.card, 0.22) }, img(h.good ? ck : ag, 14)),
+      colN({ w: 24, h: 24, r: 12, fit: true, al: 'c', jc: 'c', bg: h.good ? mix(GO[0], L.card, 0.8) : mix(O, L.card, 0.22) }, img(h.good ? ck : ag, 14)),
       colN({ grow: 1, gap: 1 }, tx(what(h), 16, L.text, { wt: 800, ln: 1 }), tx(said(h), 14, L.muted, { wt: 600 })), tx(dayWord(dayOf(h.at), true), 14, L.muted, { wt: 700, fit: true })))) : null;
     const own = await myRecs(tp, L, innerWidth - 68), recs = own.length ? card(L, { k: 'recs', gap: 2, p: [14, 12, 12, 16] }, cap(L, cl('cl.myRecs')), ...own, tx(cl('cl.recGone'), 14, L.muted, { wt: 600, p: [6, 0, 0, 0] })) : null;
     const por = [...st.portions].sort((a, b) => (a.kind === 'new' ? 0 : 1) - (b.kind === 'new' ? 0 : 1));
@@ -184,7 +184,7 @@ function openMine() {
     const on = st.share, red = L.dark ? '#ffff6b6b' : '#ffc8322f';
     return colN({ gap: 12, p: [6, 20, 24, 20] }, tx(st.name, 21, L.text, { wt: 900, ta: 'c' }), await sees(L, cl('cl.sees'), !on),
       row({ gap: 12, al: 'c', minH: 52, tap: tp.on(() => { haptic(8); studyShare(!on); sh.update(); }), label: cl('cl.share') }, tx(cl('cl.share'), 17, L.text, { wt: 800, grow: 1 }),
-        row({ w: 52, h: 32, r: 16, p: [4, 4, 4, 4], jc: on ? 'e' : 's', fit: true, bg: on ? L.accent : L.outline }, colN({ w: 24, h: 24, r: 12, bg: '#ffffffff' }))),
+        row({ w: 52, h: 32, r: 16, p: [4, 4, 4, 4], jc: on ? 'e' : 's', fit: true, bg: on ? GO[0] : L.outline }, colN({ w: 24, h: 24, r: 12, bg: '#ffffffff' }))),
       row({ jc: 'b', gap: 12 }, link(L, cl('cl.report'), tp.on(() => { close(); pickLine(cl('cl.report'), cl('cl.reportSub'), [cl('cl.rp.name'), cl('cl.rp.person'), cl('cl.rp.other')], (i) => {
         void classReport((['name', 'person', 'other'] as const)[i]).then(() => toast(cl('cl.reported'))).catch(failed); }); })),
       link(L, cl('cl.leave'), tp.on(() => { close(); void ask(cl('cl.leaveAsk', { name: st.name }), cl('cl.leaveSub'), cl('cl.leave')).then((y) => { if (y) void classLeave().then(() => { tidyRecs(true); nav('#/goals'); }).catch(failed); }); }), red)));

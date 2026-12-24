@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(111);
+select plan(117);
 
 insert into auth.users (id, email) values
   ('a1a1a1a1-0000-0000-0000-000000000001', 'teacher@example.com'),
@@ -50,12 +50,18 @@ select is(pg_temp.send('[{"t":"kept","who":"kaaaaaaaaa1","name":"Ahmad 2"},{"t":
   '[]'::jsonb, 'three children are added at once');
 select is(jsonb_array_length(class_roster(pg_temp.cid()) -> 'people'), 3, 'and are in the class');
 select is(pg_temp.send('[{"t":"kept","who":"kaaaaaaaaa1","name":"Ahmad 2"}]'), '[]'::jsonb, 'the same batch again is fine');
+-- the character the teacher picks for a kept student
+select is(pg_temp.who('kaaaaaaaaa1') ->> 'look', null, 'no character until one is picked');
+select is(pg_temp.send('[{"t":"look","who":"kaaaaaaaaa1","look":"2010101001000a"}]'), '[]'::jsonb, 'the teacher picks a character for a kept student');
+select is(pg_temp.who('kaaaaaaaaa1') ->> 'look', '2010101001000a', 'and it is shown');
+select is(pg_temp.send('[{"t":"look","who":"kaaaaaaaaa1","look":"<svg>"}]') -> 0 ->> 'why', 'bad', 'only a character code');
+select is(pg_temp.send('[{"t":"look","who":"kaaaaaaaaa1"}]') -> 0 ->> 'why', 'bad', 'never none at all');
 select is(jsonb_array_length(class_roster(pg_temp.cid()) -> 'people'), 3, 'and adds nobody');
 select is(pg_temp.send('[{"t":"kept","who":"kaaaaaaaaa4","name":"0700 123 456"},{"t":"kept","who":"kaaaaaaaaa5","name":"Omar"}]'),
   '[{"i":0,"why":"name"}]'::jsonb, 'a phone number is refused, the next one still goes in');
 select is(pg_temp.send('[{"t":"name","who":"kaaaaaaaaa5","name":"Omar B"}]'), '[]'::jsonb, 'a nickname can be changed');
 select is(pg_temp.who('kaaaaaaaaa5') ->> 'name', 'Omar B', 'and is');
-select is(pg_temp.who('kaaaaaaaaa5') ->> 'figure', null, 'a kept child has no character');
+select is(pg_temp.who('kaaaaaaaaa5') ->> 'figure', null, 'a kept child has no account''s character');
 
 -- 3. A portion, heard, finished, undone.
 select is(pg_temp.send('[{"t":"portion","id":"p000000001","who":"kaaaaaaaaa1","kind":"new","s":67,"a":1,"b":10,"due":"2026-12-31"}]'), '[]'::jsonb, 'a portion for a kept child');
@@ -182,6 +188,7 @@ select pg_temp.act_as('a1a1a1a1-0000-0000-0000-000000000001');
 select is((select jsonb_array_length(p -> 'heard') from jsonb_array_elements(class_link(pg_temp.cid(), 'kaaaaaaaaa1', pg_temp.v('sara')) -> 'people') p where p ->> 'who' = pg_temp.v('sara')), 2,
   'what the teacher heard moves with them');
 select is(pg_temp.who(pg_temp.v('sara')) ->> 'name', 'Ahmad 2', 'under the name the teacher knows');
+select is(pg_temp.who(pg_temp.v('sara')) ->> 'look', null, 'with their own character from then on, not the picked one');
 
 -- 10. Taken off, leaving, closing.
 select is(pg_temp.send(format('[{"t":"drop","who":"%s"}]', pg_temp.v('sara'))), '[]'::jsonb, 'the teacher takes a joined student off');

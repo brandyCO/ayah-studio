@@ -47,6 +47,7 @@ create table if not exists public.class_people (
   who text not null check (who ~ '^k[a-z0-9]{10}$' or who ~ '^[a-z0-9]{8}$'),
   user_id uuid references auth.users (id) on delete cascade,
   name text not null check (char_length(name) between 1 and 24),
+  look text check (look ~ '^[0-9a-z]{14}([0-9a-z]{8})?$'), -- a kept student's character, picked by the teacher (a figure code)
   age_band text check (age_band in ('13-15', '16-17', '18+')),
   eu boolean not null default false,
   share boolean not null default true,
@@ -357,7 +358,8 @@ end $$;
 -- ---------------------------------------------------------------- the teacher: the lesson (works with no internet)
 
 -- One operation. `t` says which; ids are made on the phone. P0001 carries the reason the app shows.
---   kept {who, name, at}            a student the teacher keeps
+--   kept {who, name, look, at}      a student the teacher keeps, with the character picked for them
+--   look {who, look}                another character for a kept student
 --   name {who, name}                what the teacher calls someone
 --   drop {who} / back {who}         off the class (30 days to come back)
 --   portion {id, who, kind, s, a, b, due}   the next portion; it replaces the open one of its kind
@@ -399,7 +401,8 @@ begin
     n := public.class_clean(o ->> 'name', 24);
     if n is null then raise exception 'name' using errcode = 'P0001'; end if;
     if public.class_count(c.teacher) >= public.class_seats(c.teacher) then raise exception 'full' using errcode = 'P0001'; end if;
-    insert into public.class_people (class, who, name, joined_at) values (c.id, w, n, at);
+    insert into public.class_people (class, who, name, look, joined_at)
+      values (c.id, w, n, case when o ->> 'look' ~ '^[0-9a-z]{14}([0-9a-z]{8})?$' then o ->> 'look' end, at);
     return;
   end if;
 
@@ -409,6 +412,10 @@ begin
     n := public.class_clean(o ->> 'name', 24);
     if n is null then raise exception 'name' using errcode = 'P0001'; end if;
     update public.class_people set name = n where class = c.id and who = w;
+    return;
+  elsif t = 'look' then
+    if p.user_id is not null or coalesce(o ->> 'look', '') !~ '^[0-9a-z]{14}([0-9a-z]{8})?$' then raise exception 'bad' using errcode = 'P0001'; end if;
+    update public.class_people set look = o ->> 'look' where class = c.id and who = w;
     return;
   elsif t = 'drop' then
     update public.class_people set gone_at = now(), gone_by = 'teacher' where class = c.id and who = w and gone_at is null;
@@ -532,7 +539,7 @@ begin
              from public.class_people p where p.class = c.id and p.gone_at > now() - interval '30 days'),
     'people', (select coalesce(jsonb_agg(jsonb_build_object(
         'who', p.who, 'name', p.name, 'at', p.joined_at, 'joined', p.user_id is not null, 'share', p.share,
-        'paused', z.who is not null,
+        'look', case when p.user_id is null then p.look end, 'paused', z.who is not null,
         'figure', case when p.share then rp.figure end,
         'streak', case when p.share then rp.streak end,
         'days', case when p.share and p.user_id is not null then (select coalesce(sum(1 << (d.day - public.rank_week(lt.d))), 0) from public.rank_days d
