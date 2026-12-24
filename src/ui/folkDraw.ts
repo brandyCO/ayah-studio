@@ -10,12 +10,14 @@ import { VB, type ArmPart, type EyesPart, type Img, type Part, type Piece, type 
 // ---------- reading the SVG text figure.ts writes (elements with quoted attributes, no text, no comments)
 interface N { t: string; a: Record<string, string>; k: N[]; up: N | null; c: string[] }
 interface Doc { root: N; ids: Map<string, N> }
-function read(src: string): Doc {
+// read() in steps for the page-only fallback: stops every 150 tags so a slow phone keeps its frames
+function read(src: string): Doc { const g = reading(src); let r = g.next(); while (!r.done) r = g.next(); return r.value; }
+function* reading(src: string): Generator<void, Doc, void> {
   const ids = new Map<string, N>();
   const root: N = { t: '#', a: {}, k: [], up: null, c: [] };
   let cur = root;
   const tag = /<(\/?)([a-zA-Z][\w-]*)((?:\s+[\w:-]+="[^"]*")*)\s*(\/?)>/g, att = /([\w:-]+)="([^"]*)"/g;
-  let m: RegExpExecArray | null;
+  let m: RegExpExecArray | null, step = 0;
   while ((m = tag.exec(src))) {
     if (m[1]) { cur = cur.up ?? root; continue; }
     const a: Record<string, string> = {};
@@ -26,6 +28,7 @@ function read(src: string): Doc {
     cur.k.push(n);
     if (a.id) ids.set(a.id, n);
     if (!m[4]) cur = n;
+    if (++step % 150 === 0) yield;
   }
   return { root, ids };
 }
@@ -186,13 +189,19 @@ interface Pass { ids: Map<string, N>; w: number; h: number; keep: Set<N>; on: Se
 // GPU had to be read back each time it went onto the picture, which on a phone's WebView (and far more on an emulator's)
 // stalled the page (charrec run 4: 0.3-0.7 s of getImageData / drawImage a moment).
 /** Takes a picture's alpha down to the luminance of a mask drawn in `mk` (white keeps, black takes away). */
-function luminance(m: Ctx, w: number, h: number) {
-  const d = m.getImageData(0, 0, w, h), px = d.data;
-  for (let i = 0; i < px.length; i += 4) {
-    px[i + 3] = Math.round((0.2125 * px[i] + 0.7154 * px[i + 1] + 0.0721 * px[i + 2]) * (px[i + 3] / 255));
-    px[i] = px[i + 1] = px[i + 2] = 0;
+function luminance(m: Ctx, w: number, h: number) { for (const _ of lumBands(m, w, h)); }
+// in bands of ~40,000 pixels, a step each (the whole mask at once was ~110 ms on a 12x slower phone)
+function* lumBands(m: Ctx, w: number, h: number) {
+  const rows = Math.max(1, Math.floor(40000 / Math.max(1, w)));
+  for (let y = 0; y < h; y += rows) {
+    const bh = Math.min(rows, h - y), d = m.getImageData(0, y, w, bh), px = d.data;
+    for (let i = 0; i < px.length; i += 4) {
+      px[i + 3] = Math.round((0.2125 * px[i] + 0.7154 * px[i + 1] + 0.0721 * px[i + 2]) * (px[i + 3] / 255));
+      px[i] = px[i + 1] = px[i + 2] = 0;
+    }
+    m.putImageData(d, 0, y);
+    if (y + bh < h) yield;
   }
-  m.putImageData(d, 0, 0);
 }
 /** A mask made only of opaque white and black fills (the arms raised from behind the body: white keeps, black hides). */
 function plainMask(kids: N[], s: St): boolean {
@@ -290,14 +299,22 @@ function* steps(c: Ctx, n: N, m: M, s: St, P: Pass, kept: boolean, o: Box = [0, 
   t.restore();
   if (!lay) return;
   // A clip of several shapes, a mask: cut the layer down to them; then the layer goes on with its opacity.
-  const cut = (k: Ctx) => { t.save(); t.setTransform(1, 0, 0, 1, 0, 0); t.globalCompositeOperation = 'destination-in'; t.drawImage(k.canvas, 0, 0); t.restore(); };
-  if (clip && clip.k.length !== 1) { const k = ctx2d(canvas(w, h), true); shapes(k, clip.k, shift(mm, L), ST0, P, true); yield; cut(k); yield; }
+  // in bands of rows (clipped, so destination-in leaves the rest alone), a step each
+  const rows = Math.max(1, Math.floor(60000 / Math.max(1, w)));
+  function* cut(k: Ctx) {
+    for (let y = 0; y < h; y += rows) {
+      t.save(); t.setTransform(1, 0, 0, 1, 0, 0); t.beginPath(); t.rect(0, y, w, rows); t.clip();
+      t.globalCompositeOperation = 'destination-in'; t.drawImage(k.canvas, 0, 0); t.restore();
+      if (y + rows < h) yield;
+    }
+  }
+  if (clip && clip.k.length !== 1) { const k = ctx2d(canvas(w, h), true); shapes(k, clip.k, shift(mm, L), ST0, P, true); yield; yield* cut(k); yield; }
   if (mask) {
     const k = ctx2d(canvas(w, h), true);
     if (plainMask(mask.k, ST0)) maskShapes(k, mask.k, shift(mm, L), ST0);
-    else { shapes(k, mask.k, shift(mm, L), ST0, P, false); yield; luminance(k, w, h); }
+    else { shapes(k, mask.k, shift(mm, L), ST0, P, false); yield; yield* lumBands(k, w, h); }
     yield;
-    cut(k);
+    yield* cut(k);
     yield;
   }
   c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = op; c.drawImage(t.canvas, L[0] - o[0], L[1] - o[1]); c.restore();
@@ -536,4 +553,4 @@ function paintInto(c: Ctx, d: Doc, keep: N[], px: number): Generator<void, void,
   const P: Pass = { ids: d.ids, w: c.canvas.width, h: c.canvas.height, keep: new Set(keep), on, free: false };
   return steps(c, d.root, [px, 0, 0, px, -VB.x * px, -VB.y * px], ST0, P, false);
 }
-export const folkKit = { read, shot, paint: paintInto, all, first, has, cut };
+export const folkKit = { read, reading, shot, paint: paintInto, all, first, has, cut };

@@ -31,23 +31,38 @@ export function dayTest(o: { how?: string; n?: number; h?: number; workers?: num
   const K = o.workers ?? 2, WS = Array.from({ length: K }, () => new DayWorker()); let id = 0; const wait = new Map<number, Slot>();
   // slices: what is left to paint, one person at a time (the profile first)
   const jobs: { s: Slot; it: Generator<void, void, void>; cv: OffscreenCanvas | HTMLCanvasElement }[] = [];
-  // ≤ 6 ms of painting a frame, ≤ 2 ms (one shape at least) right after a late frame: a slow phone keeps its frames
-  const paintSome = (late: boolean) => {
-    const end = performance.now() + (late ? 2 : 6);
-    while (jobs.length && performance.now() < end) {
-      const j = jobs[0];
+  // Painting in each frame gets what the engine leaves of 16 ms (its own share = the frame's length minus what we
+  // painted in it), 1-6 ms; on a phone whose frames are late even without us (an emulator without a GPU draws ~5 a
+  // second) a steady 6 ms (a 2 ms cut there made the pictures take 40 s). More in idle time where the engine has a
+  // requestIdleCallback (Safari has none).
+  let mine = 0;
+  const paintFor = (ms: number) => {
+    const t0 = performance.now(), end = t0 + ms;
+    do {
+      const j = jobs[0]; if (!j) break;
       if (!j.it.next().done) continue;
       { jobs.shift(); put(j.s, j.cv as any, [VB.x, VB.y, VB.w, VB.h]); done(); }
-    }
+    } while (performance.now() < end);
+    mine += performance.now() - t0;
+  };
+  const budget = (frame: number) => { const own = frame - mine; mine = 0; return own > 16 ? 6 : Math.max(1, Math.min(6, 14 - own)); };
+  const ric = (window as any).requestIdleCallback as undefined | ((f: (d: { timeRemaining(): number }) => void, o?: object) => number);
+  let idling = false;
+  const idle = () => {
+    if (!ric || idling || !jobs.length) return;
+    idling = true;
+    ric((d) => { idling = false; const left = Math.min(8, d.timeRemaining() - 1); if (left > 1) paintFor(left); idle(); }, { timeout: 200 });
   };
   for (const W of WS) {
     W.onerror = (e) => errors.push(`worker: ${e.message}`);
     W.onmessage = (e) => {
       const s = wait.get(e.data.id)!;
       if (e.data.svg) {
-        const d = folkKit.read(e.data.svg), g0 = d.root.k[0], px = (s.h * dpr) / 262;
+        const px = (s.h * dpr) / 262, svg = e.data.svg as string;
         const cv: OffscreenCanvas | HTMLCanvasElement = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(Math.round(VB.w * px), Math.round(VB.h * px)) : Object.assign(document.createElement('canvas'), { width: Math.round(VB.w * px), height: Math.round(VB.h * px) });
-        jobs.push({ s, it: folkKit.paint(cv.getContext('2d', { willReadFrequently: true }) as any, d, g0.k, px), cv }); return;
+        // reading the 200 KB of SVG text is sliced too (it was one task of up to a second on the emulator)
+        const it = (function* () { const d = yield* folkKit.reading(svg); yield* folkKit.paint(cv.getContext('2d', { willReadFrequently: true }) as any, d, d.root.k[0].k, px); })();
+        jobs.push({ s, it, cv }); idle(); return;
       }
       if (e.data.img) { put(s, e.data.img, e.data.box); done(); }
       if (e.data.webp) { webp++; webpKb += e.data.webp.size / 1024; if (webp === slots.length) webpMs = performance.now() - t0; }
@@ -60,7 +75,7 @@ export function dayTest(o: { how?: string; n?: number; h?: number; workers?: num
   return new Promise((ok) => {
     const tick = (t: number) => {
       frames.push(t - last); last = t; box.scrollTop += 2;
-      if (how === 'slices') paintSome(frames[frames.length - 1] > 18);
+      if (how === 'slices') { paintFor(budget(frames[frames.length - 1])); idle(); }
       const wait = !tAll || (o.webp && how !== 'slices' && !webpMs && t - t0 < 30000);
       if ((wait && t - t0 < 60000) || t - t0 < tAll + 800) { requestAnimationFrame(tick); return; }
       po?.disconnect(); for (const W of WS) W.terminate(); box.remove();
