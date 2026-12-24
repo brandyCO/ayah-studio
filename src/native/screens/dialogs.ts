@@ -305,6 +305,43 @@ export function openNotesAskNative(o: { title: string; body: string; yes: string
   })();
 }
 
+/** The widget offer after a reminders yes (ui/widgetOffer.ts): a little home screen holding the user's real streak
+ *  widget, their character beside it pointing at it (always on its left, whatever the language), a bold line, one
+ *  sentence, a bright button and a quiet text button. */
+export function openWidgetOfferNative(o: { title: string; body: string; yes: string; no: string; onYes: () => void }) {
+  void (async () => {
+    const f = await import('../../ui/figure');
+    const { preview } = await import('./widgetsPage');
+    const code = (() => { try { return localStorage.getItem('rankFigure'); } catch { return null; } })();
+    const fig = f.parse(code) ?? f.DEFAULT;
+    const W = 96, Hh = 108;
+    const me = await drawn(`widget-offer:${code ?? 'd'}`, () => {
+      const d = document.createElement('div'); d.style.cssText = `width:${W}px;height:${Hh}px`;
+      d.innerHTML = f.figureSvg(fig, { still: true, pose: 'point' });
+      const g = d.firstElementChild as SVGElement | null; g?.setAttribute('width', String(W)); g?.setAttribute('height', String(Hh));
+      return d;
+    }, W, Hh).catch(() => '');
+    const card = await preview('streak', true);
+    nativeSheet(async (tp, L, close) => {
+      const icon = (k: number) => colN({ w: 30, h: 30, r: 9, bg: alpha(WHITE_S, 0.18 + 0.06 * (k % 2)) });
+      const home = colN({ w: 184, h: 168, r: 26, p: [14, 14, 12, 14], gap: 10, clip: true, bd: [1, alpha(L.accent, 0.35)],
+        g: { a: 150, s: [[0, mix(L.accent, '#ff0b1e18', 0.55)], [1, '#ff07130f']] } },
+        card, row({ gap: 9, jc: 'c' }, icon(0), icon(1), icon(2), icon(3)));
+      return colN({ gap: 12, p: [6, 4, 4, 4] },
+        row({ rtl: false, gap: 2, al: 'e', jc: 'c', anim: 'pop' }, me ? colN({ w: W, h: Hh + 4 },
+          colN({ abs: [24, null, null, 0], w: W, h: 84, r: 42, bg: alpha(L.accent, L.dark ? 0.12 : 0.1) }),
+          img(me, W, Hh)) : null, home),
+        tx(o.title, 22, L.text, { wt: 900, ta: 'c' }),
+        tx(o.body, 15, L.muted, { ta: 'c', lh: 22 }),
+        colN({ gap: 4, p: [6, 0, 0, 0] },
+          bigBtn(L, o.yes, tp.on(() => { haptic(8); close(); o.onYes(); })),
+          colN({ minH: 48, al: 'c', jc: 'c', tap: tp.on(() => { haptic(6); close(); }), label: o.no },
+            tx(o.no.toUpperCase(), 15, L.accent, { wt: 900, ls: 0.6, ta: 'c' }))));
+    });
+  })();
+}
+const WHITE_S = '#ffffffff';
+
 /** The Fajr chest's sheet (ui/fajrChest.ts): found (locked, two answers) or open (ready). Duolingo's Night Owl sheet:
  *  the chest large, a bold line, one sentence with the times, a bright button and a quiet text button under it. */
 export function openFajrChestNative(o: { state: 'locked' | 'ready'; light: number; title: string; body: string; yes: string; no: string; onYes: () => void; onNo?: () => void }) {

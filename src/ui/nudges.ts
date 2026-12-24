@@ -199,6 +199,8 @@ export function initNudges() {
   if (!isNative()) return;
   // A goal note tapped in the notification shade opens the goals screen on the Claim (src/ui/notifTap.ts).
   void scheduleRisk();
+  // A widget offer left due by a reminders yes during the onboarding: now that the tour is over (widgetOffer.ts).
+  if (localStorage.getItem('widgetOfferDue')) void import('./widgetOffer').then((m) => m.tryWidgetOffer());
   window.addEventListener('journey-changed', scheduleRiskSoon);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) scheduleRiskSoon(); });
   // The last lantern went out: offer to tell them the moment one is back (Duolingo's "get reminded the second it's
@@ -243,6 +245,7 @@ export async function requestNotes(): Promise<boolean> {
   noteYes();
   void scheduleRisk();
   window.dispatchEvent(new CustomEvent('notes-allowed'));
+  void import('./widgetOffer').then((m) => m.widgetOfferDue());
   return true;
 }
 /** The app's notification settings on the phone (when the prompt will not show any more). */
@@ -251,7 +254,7 @@ export async function openNoteSettings() {
   await registerPlugin<{ notifSettings(): Promise<void> }>('Review').notifSettings().catch(() => {});
   // Back from the settings: if reminders were turned on there, everything starts.
   const back = () => { if (document.hidden) return; document.removeEventListener('visibilitychange', back);
-    void perm().then((p) => { if (p === 'granted') { noteYes(); void scheduleRisk(); window.dispatchEvent(new CustomEvent('notes-allowed')); } }); };
+    void perm().then((p) => { if (p === 'granted') { noteYes(); void scheduleRisk(); window.dispatchEvent(new CustomEvent('notes-allowed')); void import('./widgetOffer').then((m) => m.widgetOfferDue()); } }); };
   document.addEventListener('visibilitychange', back);
 }
 
