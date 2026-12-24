@@ -3,8 +3,9 @@
 // teacher will see is said before joining; there is no writing to each other, only fixed lines.
 import { colN, row, type N } from '../nativeUi';
 import { nativeSheet } from '../kit';
-import { alpha, card, chip, iconArt, img, mix, signInHero, surface, tx, type Built, type Look, type Taps } from './base';
-import { GO, ask, btn, cap, dayWord, green, head, letterDisc, link, loadSurahs, orange, pickLine, pill, shapes, what } from './classParts';
+import { alpha, card, chip, iconArt, img, signInHero, surface, tx, type Built, type Look, type Taps } from './base';
+import { GO, ask, btn, cap, dayWord, green, head, link, loadSurahs, orange, pickLine, pill, shapes, what } from './classParts';
+import { classSky, markCoin, starCard } from './classLook';
 import { cheerLine, portionCard, said } from './classCards';
 import { myRecs } from './classRecs';
 import { loadWaiting, stopPlay, tidyRecs } from '../../together/clsRec';
@@ -63,15 +64,16 @@ function join(root: HTMLElement, token: string): () => void {
       return { top, body: colN({ p: [16, 16, 120, 16], gap: 14 },
         await signInHero(tp, L, { k: 'cj-in', title: cl('cl.join'), sub: cl('cl.studentIn'), label: cl('cl.joinSignIn'), tap: tp.on(open), code: myFigureCode(), dark: L.dark }), await sees(L), tx(cl('cl.young'), 14, L.muted, { wt: 600, ta: 'c' })) };
     }
+    const fig = myFigureCode(), me = fig ? tp.actor('cj-me', fig, 88, 112) : null;
     const mine = classKept()?.study;
     if (mine) {
-      return { top, body: colN({ p: [24, 16, 120, 16], gap: 14 }, classCard(L, mine.name, mine.teacher), tx(cl('cl.x.already'), 16, L.muted, { wt: 600, ta: 'c' }), btn(L, cl('cl.set.mine'), tp.on(() => location.replace('#/class/study')))) };
+      return { top, body: colN({ p: [24, 16, 120, 16], gap: 14 }, await classSky('cls', mine.name, mine.teacher, me), tx(cl('cl.x.already'), 16, L.muted, { wt: 600, ta: 'c' }), btn(L, cl('cl.set.mine'), tp.on(() => location.replace('#/class/study')))) };
     }
     const s = first; first = false;
     if (!found) {
       if (token && (busy || !why)) return { top, body: shapes(L) };
       return { top, body: colN({ p: [20, 16, 60, 16], gap: 14 },
-        tx(cl('cl.enterCode'), 21, L.text, { wt: 900 }),
+        row({ gap: 12, al: 'e' }, tx(cl('cl.enterCode'), 24, L.text, { wt: 900, grow: 1, self: 'c' }), me),
         colN({ id: 'f:code', h: 68, r: 18, bg: L.card, bd: [2, why ? orange(L) : L.outline] }),
         why ? tx(why, 15, orange(L), { wt: 700 }) : null,
         btn(L, cl('cl.check'), tp.on(() => void find(code)), code.length === 6 ? 'go' : 'grey', { op: busy ? 0.6 : 1 }),
@@ -79,12 +81,12 @@ function join(root: HTMLElement, token: string): () => void {
       fields: [{ id: 'f:code', num: true, hint: '000 000', c: L.text, hc: alpha(L.muted, 0.45), z: 32, pad: 18, enter: 'go', focus: true, ...(s ? { value: code } : {}) }] };
     }
     if (found.mine || found.full) {
-      return { top, body: colN({ p: [24, 16, 120, 16], gap: 14 }, classCard(L, found.name, found.teacher), tx(cl(found.mine ? 'cl.x.own' : 'cl.x.full'), 16, L.muted, { wt: 600, ta: 'c' }), found.mine ? btn(L, cl('cl.set.mine'), tp.on(() => nav('#/class'))) : null) };
+      return { top, body: colN({ p: [24, 16, 120, 16], gap: 14 }, await classSky('cls', found.name, found.teacher, me), tx(cl(found.mine ? 'cl.x.own' : 'cl.x.full'), 16, L.muted, { wt: 600, ta: 'c' }), found.mine ? btn(L, cl('cl.set.mine'), tp.on(() => nav('#/class'))) : null) };
     }
     const ck = await iconArt('check', 18, '#ffffffff');
     const tick = (k: string, on: boolean, label: string, flip: () => void) => row({ k, gap: 12, al: 'c', minH: 48, tap: tp.on(() => { flip(); haptic(6); scr.paint(); }), label },
       colN({ w: 28, h: 28, r: 8, fit: true, al: 'c', jc: 'c', bg: on ? GO[0] : L.card, bd: [2, on ? GO[0] : L.outline] }, on ? img(ck, 18) : null), tx(label, 16, L.text, { wt: 700, grow: 1 }));
-    return { top, body: colN({ p: [16, 16, 130, 16], gap: 16 }, classCard(L, found.name, found.teacher),
+    return { top, body: colN({ p: [16, 16, 130, 16], gap: 16 }, await classSky('cls', found.name, found.teacher, me),
       colN({ gap: 6 }, tx(cl('cl.yourName'), 14, L.muted, { wt: 800 }), colN({ id: 'f:name', h: 52, r: 14, bg: L.card, bd: [1.5, L.outline] })),
       colN({ gap: 8 }, tx(cl('cl.age'), 14, L.muted, { wt: 800 }),
         row({ gap: 8, wrap: true }, ...(['13-15', '16-17', '18+'] as AgeBand[]).map((x, i) => chip(L, cl((['cl.a13', 'cl.a16', 'cl.a18'] as const)[i]), tp.on(() => { age = x; why = ''; haptic(6); scr.paint(); }), age === x, { k: x }))),
@@ -108,11 +110,6 @@ function join(root: HTMLElement, token: string): () => void {
   load();
   return () => { stop(); scr.gone(); };
 }
-const classCard = (L: Look, name: string, teacher: string): N => {
-  const G = green(L);
-  return colN({ k: 'cls', r: 20, p: [18, 16, 18, 16], gap: 6, al: 'c', bg: mix(G, L.card, L.dark ? 0.12 : 0.08), bd: [2, mix(G, L.card, 0.42)], edge: [4, mix(G, L.card, 0.42)] },
-    tx(name, 25, L.text, { wt: 900, ta: 'c' }), tx(teacher, 16, L.muted, { wt: 700, ta: 'c' }));
-};
 /** What a teacher sees of a student, said before joining and in the class's settings (`off`: not shared). */
 async function sees(L: Look, title = cl('cl.sees'), off = false, choice: N | null = null): Promise<N> {
   const ck = await iconArt('check', 18, green(L));
@@ -134,24 +131,27 @@ function study(root: HTMLElement): () => void {
     if (!account() || (kept && !st)) { queueMicrotask(() => location.replace('#/class/join')); return { top: await head(tp, L, cl('cl.join'), '', back), body: shapes(L) }; }
     if (!st) return { top: await head(tp, L, cl('cl.fromTeacher'), '', back), body: err ? colN({ p: [40, 20, 120, 20], gap: 16 }, tx(err, 17, L.text, { wt: 700, ta: 'c' }), btn(L, t('common.reload'), tp.on(load), 'grey')) : shapes(L) };
     const top = await head(tp, L, st.name, st.teacher, back, { icon: 'gear', label: t('me.settings'), go: () => openMine() });
-    const G = green(L), O = orange(L), fig = myFigureCode();
+    const O = orange(L), fig = myFigureCode();
     for (const x of [...st.heard, ...st.cheers]) if (!x.seen) fresh.add(x.id);
     const heard = st.heard.filter((x) => fresh.has(x.id)).slice(0, 4), cheers = st.cheers.filter((x) => fresh.has(x.id)).slice(0, 2);
-    const [ck, ag] = await Promise.all([iconArt('check', 16, '#ffffffff'), iconArt('reset', 16, O)]);
-    const line = (h: Hearing) => row({ k: h.id, gap: 10, al: 'c', minH: 46 },
-      colN({ w: 26, h: 26, r: 13, fit: true, al: 'c', jc: 'c', bg: h.good ? GO[0] : mix(O, L.card, 0.22) }, img(h.good ? ck : ag, 16)),
-      colN({ grow: 1, gap: 1 }, tx(what(h), 17, L.text, { wt: 800, ln: 1 }), tx(said(h), 15, h.good ? G : O, { wt: 700 })));
-    const news = heard.length || cheers.length ? row({ k: 'news', r: 20, p: [14, 16, 14, 12], gap: 10, al: 'c', bg: L.card, bd: [2, L.line], edge: [4, L.line], anim: 'pop' },
-      fig ? tp.actor('cs-me', fig, 84, 104) : letterDisc(st.class, st.teacher, 48),
-      colN({ grow: 1, gap: 6 }, { ...cap(L, heard.length ? cl('cl.said', { teacher: st.teacher }) : st.teacher), ln: 2 }, ...heard.map(line), ...cheers.map((c) => tx(cheerLine(c.line), 18, L.text, { wt: 800, k: c.id })))) : null;
+    // Their character stands once: on what the teacher said, else on the portion.
+    let stands = false;
+    const me = (): N | null => { if (!fig || stands) return null; stands = true; return tp.actor('cs-me', fig, 88, 112); };
+    const line = async (h: Hearing, day = false) => row({ k: h.id, minH: 52, gap: 12, al: 'c', p: [0, 14, 0, 0] }, await markCoin(h.good, 34),
+      colN({ grow: 1, gap: 1 }, tx(what(h), 17, L.text, { wt: 800, ln: 1 }), tx(said(h), 14, L.muted, { wt: 700, ln: 2 })), day ? tx(dayWord(dayOf(h.at), true), 14, L.muted, { wt: 700, fit: true }) : null);
+    // What the teacher said since the last look. A Good or a kind word lights the evening: a star for each Good so far, the
+    // newest one coming alive. "Revise it" alone stays a plain card, the character holding out a hand.
+    const goods = st.heard.filter((x) => x.good), star = heard.find((x) => x.good), word = cheers[0], rest = [...heard.filter((x) => x !== star), ...(star ? cheers : cheers.slice(1))];
+    const more = await Promise.all(rest.map((x) => ('good' in x ? line(x) : row({ k: x.id, minH: 44, al: 'c', p: [0, 14, 0, 0] }, tx(cheerLine(x.line), 17, L.text, { wt: 800, grow: 1 })))));
+    const stars = Math.min(14, goods.length), news = star || word ? await starCard(L, { k: 'news', n: stars, lit: stars, born: star && star === goods[0] ? `n${star.id}` : undefined,
+      kicker: star ? cl('cl.said', { teacher: st.teacher }) : st.teacher, title: star ? said(star) : cheerLine(word.line), line: star ? what(star) : '', who: me() }, ...more)
+      : heard.length ? card(L, { k: 'news', gap: 4, p: [14, 0, 0, 16] }, row({ gap: 8, al: 'e', p: [0, 10, 0, 0] }, colN({ grow: 1, gap: 4, self: 'c', p: [0, 0, 12, 0] }, cap(L, cl('cl.said', { teacher: st.teacher })), tx(said(heard[0]), 22, L.text, { wt: 900 }), tx(what(heard[0]), 16, O, { wt: 800 })), me()), ...more.slice(1)) : null;
     const old = st.heard.filter((x) => !fresh.has(x.id)).slice(0, 12);
-    const past = old.length ? card(L, { k: 'past', gap: 2, p: [14, 16, 10, 16] }, cap(L, cl('cl.past')), ...old.map((h) => row({ k: h.id, minH: 50, gap: 10, al: 'c' },
-      colN({ w: 24, h: 24, r: 12, fit: true, al: 'c', jc: 'c', bg: h.good ? mix(GO[0], L.card, 0.8) : mix(O, L.card, 0.22) }, img(h.good ? ck : ag, 14)),
-      colN({ grow: 1, gap: 1 }, tx(what(h), 16, L.text, { wt: 800, ln: 1 }), tx(said(h), 14, L.muted, { wt: 600 })), tx(dayWord(dayOf(h.at), true), 14, L.muted, { wt: 700, fit: true })))) : null;
+    const past = old.length ? card(L, { k: 'past', gap: 2, p: [14, 0, 10, 14] }, cap(L, cl('cl.past')), ...await Promise.all(old.map((h) => line(h, true)))) : null;
     const own = await myRecs(tp, L, innerWidth - 68), recs = own.length ? card(L, { k: 'recs', gap: 2, p: [14, 12, 12, 16] }, cap(L, cl('cl.myRecs')), ...own, tx(cl('cl.recGone'), 14, L.muted, { wt: 600, p: [6, 0, 0, 0] })) : null;
     const por = [...st.portions].sort((a, b) => (a.kind === 'new' ? 0 : 1) - (b.kind === 'new' ? 0 : 1));
-    return { top, body: colN({ p: [14, 16, 60, 16], gap: 14 }, news,
-      ...(por.length ? await Promise.all(por.map((p, i) => portionCard(tp, L, p, { k: p.id, quiet: i > 0 }))) : [colN({ k: 'none', gap: 14, al: 'c', p: [20, 12, 12, 12] }, fig && !news ? tp.actor('cs-none', fig, 150, 186) : null, tx(cl('cl.noPortionS', { teacher: st.teacher }), 18, L.text, { wt: 800, ta: 'c' }), btn(L, t('tab.read'), tp.on(() => nav(lastRead())), 'grey', { w: 220 }))]),
+    return { top, body: colN({ p: [14, 16, 60, 16], gap: 16 }, news,
+      ...(por.length ? await Promise.all(por.map((p, i) => portionCard(tp, L, p, { k: p.id, quiet: i > 0, who: me() }))) : [colN({ k: 'none', gap: 14, al: 'c', p: [20, 12, 12, 12] }, fig && !stands ? tp.actor('cs-none', fig, 150, 186) : null, tx(cl('cl.noPortionS', { teacher: st.teacher }), 18, L.text, { wt: 800, ta: 'c' }), btn(L, t('tab.read'), tp.on(() => nav(lastRead())), 'grey', { w: 220 }))]),
       st.share ? null : row({ jc: 'c' }, pill(cl('cl.shareOff'), L.muted, L)), recs, past) };
   };
 
@@ -165,7 +165,7 @@ function study(root: HTMLElement): () => void {
     const st = classKept()?.study;
     if (!st || !root.isConnected || document.hidden) return;
     const ids = [...st.heard, ...st.cheers].filter((x) => !x.seen).map((x) => x.id), good = st.cheers.some((x) => !x.seen) || st.heard.some((x) => !x.seen && x.good);
-    if (good && !cheered) { cheered = true; scr.actor('cs-me')?.cheer?.(); }
+    if (ids.length && !cheered) { cheered = true; const a = scr.actor('cs-me'); if (good) a?.happy(); else a?.encourage(); }
     if (ids.length) { ids.forEach((i) => fresh.add(i)); studySeen(ids); }
   }
   void loadSurahs().then(() => scr.paint());

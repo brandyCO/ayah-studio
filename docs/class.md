@@ -14,9 +14,12 @@ it with no internet. Owner decision 2026-12-24 (10 teachers asked, 5 said yes to
 - Sold only through Google Play and the App Store, never by a code or a payment outside. The teacher pays, students never.
 - "It should be monaya driven" (2026-12-24): a class looks like the rest of Monaya, never like a work tool
   (`src/native/screens/classLook.ts`): students are Monaya characters (their own when they share it, one the teacher picks
-  for a kept child), a portion is a card in its surah's colour with the student on it, a class's day is a cord of lanterns
-  over the teacher's character, one lit for each student heard. Orange only for someone really late. One green button a
-  page (docs/style.md).
+  for a kept child), a portion is a card in its surah's colour with the student on it, a class's day is an
+  evening sky over the teacher's character: a point of light for each student, a star once they are heard, joined to the
+  one before (stars, not lanterns: a lantern is what a mistake costs elsewhere; which star is whose is never said). After
+  Good the new star springs up over the student, and on the student's own page a star stands for each Good. Reviews come
+  one at a time. Green tick = Good, orange = to revise. Orange words only for someone really late. One green button a page
+  (docs/style.md).
 - English and Arabic for now; the other languages show English until they are translated.
 
 ## Switches

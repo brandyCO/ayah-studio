@@ -1,17 +1,19 @@
 // What makes Monaya Class look like Monaya (docs/class.md; Marwan 2026-12-24 "It should be monaya driven"): students are
 // Monaya characters, a portion is a card in its surah's colour like a unit of the Learn path, marks are the path's coins,
-// a class's day is a string of lanterns under the hour's sky. Shared by the teacher's screens and the student's.
+// a class's day is an evening sky where each student heard lights a star, joined to the one before (Marwan 16:33Z: stars, a
+// lantern is what a mistake costs elsewhere). Shared by the teacher's screens and the student's.
 import { colN, row, type N } from '../nativeUi';
 import { alpha, drawn, iconArt, img, mix, svgArt, tx, type Look } from './base';
-import { letterDisc, today, weekLetters } from './classParts';
+import { GO, green, letterDisc, today, upper, weekLetters } from './classParts';
 import { argb, cssBox } from '../tokens';
 import { motifEl, surahTheme } from '../../ui/surahTheme';
-import { lanternFilled, lanternHung } from '../../ui/lanternArt';
 import { dir } from '../../i18n';
 import { DEFAULT, bustMarkup, encode, options, parse, PRICE, type Fig } from '../../ui/figure';
 import { weekBit, type Person } from '../../data/classPlan';
 
 export const WHITE = '#ffffffff';
+/** A card's title in white: a size down on the narrowest phones, so a surah and its ayat stay on one line. */
+const big = (z: number): [number, string, Partial<N>] => { const s = innerWidth < 350 ? z - 4 : z; return [s, WHITE, { wt: 900, lh: s + 6 }]; };
 
 // ---------------------------------------------------------------- the students' characters
 
@@ -46,39 +48,72 @@ export const AGAIN: [string, string] = ['#ffff9b3d', '#ffd4761a'];
 export function coin(w: number, c: string, e: string, kid: N | null = null, o: Partial<N> = {}): N {
   return colN({ w, h: Math.round(w * 0.77), r: -1, bg: c, edge: [Math.max(2, Math.round(w * 0.11)), e], al: 'c', jc: 'c', fit: true, ...o }, kid);
 }
-/** How a recitation went: the surah's colour with a tick, or orange to hear again. */
-export async function markCoin(s: number, good: boolean, w = 34, o: Partial<N> = {}): Promise<N> {
-  const h = hue(s), z = Math.round(w * 0.5);
-  return coin(w, good ? h.c : AGAIN[0], good ? h.e : AGAIN[1], img(await iconArt(good ? 'check' : 'reset', z, WHITE), z), o);
+/** How a recitation went: green with a tick, or orange to hear again (never the surah's colour: some are orange). */
+export async function markCoin(good: boolean, w = 34, o: Partial<N> = {}): Promise<N> {
+  const z = Math.round(w * 0.5);
+  return coin(w, good ? GO[0] : AGAIN[0], good ? GO[1] : AGAIN[1], img(await iconArt(good ? 'check' : 'reset', z, WHITE), z), o);
 }
 
-// ---------------------------------------------------------------- lanterns
+// ---------------------------------------------------------------- the class's sky
 
-export const lantern = (on: boolean, w: number, dark: boolean) => svgArt(`cl-ln:${on ? 1 : 0}${dark ? 'd' : 'l'}`, lanternFilled(on, dark), w, Math.round(w * 1.25), WHITE, '0 0 24 30');
-/** Seven days from Saturday as lanterns, lit where `bits` says so. */
-export async function weekLanterns(L: Look, bits: number): Promise<N> {
-  const at = weekBit(today()), ls = weekLetters(), W = 28, H = 35;
-  const [on, off] = await Promise.all([lantern(true, W, L.dark), lantern(false, W, L.dark)]);
-  return row({ jc: 'b', al: 'c' }, ...ls.map((d, i) => { const lit = !!(bits & (1 << i));
-    return colN({ k: `w${i}`, gap: 4, al: 'c', grow: 1 }, img(lit ? on : off, W, H, { op: lit || i <= at ? 1 : 0.5 }), tx(d, 13, i === at ? L.text : L.muted, { wt: i === at ? 900 : 700 })); }));
+/** A star of the class: a slim four-pointed one in warm white (Light's star is round and gold). */
+const spark = (x: number, y: number, r: number, c = '#fff4cf') => { const q = r * 0.17; return `<path transform="translate(${x.toFixed(1)} ${y.toFixed(1)})" d="M0 ${-r}Q${q} ${-q} ${r} 0Q${q} ${q} 0 ${r}Q${-q} ${q} ${-r} 0Q${-q} ${-q} 0 ${-r}Z" fill="${c}"/>`; };
+const STARS = 48, ROW = 14, ZIG = [0.62, 0.12, 0.78, 0.34, 0.95, 0.2, 0.6, 0, 0.72, 0.3, 0.9, 0.14, 0.55, 0.25];
+/** Where the stars of `n` students stand from the reading side: gentle up and down, at most 14 in a line. */
+function places(n: number, W: number): { x: number; y: number; r: number }[] {
+  const lines = Math.ceil(n / ROW), per = Math.ceil(n / lines);
+  return Array.from({ length: n }, (_, i) => { const l = Math.floor(i / per), m = Math.min(per, n - l * per), j = i - l * per, step = (W - 84) / m;
+    return { x: 20 + step * (j + 0.5), y: 20 + l * 34 + 26 * ZIG[(j + l * 5) % ROW], r: Math.min(11, 4 + step * 0.22) }; });
 }
-/** One lantern for each student hung on a cord from side to side (at most 12 a cord), lit as they are heard from the
- *  reading side on; which one is whose is never said. One picture, `W` wide. */
-export async function garland(lit: number, n: number, W: number): Promise<N> {
-  const cords = Math.ceil(n / 12), per = Math.ceil(n / cords), rtl = dir() === 'rtl', H = 50 + cords * 34;
-  const sag = (x: number) => 8 + 60 * (x / W) * (1 - x / W);
-  let out = '';
-  for (let r = 0; r < cords; r++) {
-    const m = Math.min(per, n - r * per), y0 = r * 34, step = (W - 24) / m, z = Math.min(1.08, (step - 3) / 15);
-    out += `<path d="M0 ${y0 + 8}Q${W / 2} ${y0 + 38} ${W} ${y0 + 8}" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.6"/>`;
-    for (let j = 0; j < m; j++) {
-      const x = 12 + step * (j + 0.5), at = rtl ? W - x : x;
-      out += `<g transform="translate(${(at - 12 * z).toFixed(1)} ${(y0 + sag(at) - 3.4 * z).toFixed(1)}) scale(${z.toFixed(3)})">${r * per + j < lit ? lanternFilled(true) : lanternHung()}</g>`;
-    }
+export const skyTop = (n: number) => (n > 0 && n <= STARS ? 34 + Math.ceil(n / ROW) * 34 : 40);
+export interface Sky { W: number; H: number; n: number; lit: number; /** the newest star comes alive when this key first shows */ born?: string }
+/** The evening over a class, in flat layers: a point of light for each student, a star for each one heard, a line from star
+ *  to star. Which one is whose is never said. The last kids of the box go on top; the
+ *  drawing stands on the foot, so words that need more room only add plain sky above it. */
+export async function sky(o: Sky, p: Partial<N>, ...kids: (N | null | false)[]): Promise<N> {
+  const { W, H } = o, rtl = dir() === 'rtl', n = o.n > STARS ? 0 : o.n, at = places(n, W), X = (x: number) => (rtl ? W - x : x), wait = !!o.born && o.lit > 0 && n > 0;
+  const lit = Math.min(n, o.lit), still = wait ? lit - 1 : lit;
+  const line = (a: number, b: number) => `<path d="M${X(at[a].x).toFixed(1)} ${at[a].y.toFixed(1)}L${X(at[b].x).toFixed(1)} ${at[b].y.toFixed(1)}" stroke="#fff4cf" stroke-opacity=".42" stroke-width="1.6" stroke-linecap="round"/>`;
+  const hill = (y: number, d: number, c: string) => `<path d="M0 ${y}C${W * 0.22} ${y - d} ${W * 0.4} ${y - d * 0.9} ${W * 0.56} ${y - d * 0.1}S${W * 0.86} ${y - d * 0.7} ${W} ${y - d * 0.3}V${H}H0Z" fill="${c}"/>`;
+  const mx = X(W * 0.665), my = H - 25;
+  let out = `<rect width="${W}" height="${H}" fill="#232c69"/>` + `<path d="M0 ${H * 0.52}C${W * 0.3} ${H * 0.42} ${W * 0.62} ${H * 0.62} ${W} ${H * 0.46}V${H}H0Z" fill="#2c3880"/><path d="M0 ${H * 0.76}C${W * 0.34} ${H * 0.62} ${W * 0.7} ${H * 0.84} ${W} ${H * 0.68}V${H}H0Z" fill="#374698"/>`
+    + `<path transform="translate(${X(W - 34)} 32)${rtl ? ' scale(-1 1)' : ''}" d="M4 -13A13.4 13.4 0 1 0 13 6.6A11 11 0 0 1 4 -13Z" fill="#ffe9ac"/>`
+    + (W < 300 ? '' : `<g fill="#1a2254"><path d="M${mx - 13} ${my + 12}v-12a13 13 0 0 1 9.500 -12.400L${mx} ${my - 17}l3.500 4.600a13 13 0 0 1 9.500 12.400v12Z"/><rect x="${mx + 19}" y="${my - 24}" width="6" height="38" rx="1"/><path d="M${mx + 17} ${my - 23}L${mx + 22} ${my - 33}L${mx + 27} ${my - 23}Z"/></g><rect x="${mx - 2.500}" y="${my}" width="5" height="9" rx="2.500" fill="#ffd66b"/>`)
+    + hill(H - 8, 15, '#1a2254') + hill(H - 2, 9, '#141a44');
+  for (let i = 1; i < still; i++) out += line(i - 1, i);
+  at.forEach((q, i) => { out += i < still ? `<circle cx="${X(q.x).toFixed(1)}" cy="${q.y.toFixed(1)}" r="${(q.r * 0.85).toFixed(1)}" fill="#fff4cf" fill-opacity=".13"/>${spark(X(q.x), q.y, q.r)}` : `<circle cx="${X(q.x).toFixed(1)}" cy="${q.y.toFixed(1)}" r="2.600" fill="#8f9ce0"/>`; });
+  const art = await svgArt(`cl-sky:${still}/${n}:${W}x${H}${rtl ? 'r' : ''}`, out, W, H, WHITE, `0 0 ${W} ${H}`);
+  const top: N[] = [];
+  if (wait) {
+    const q = at[lit - 1], D = 72, R = Math.min(17, q.r * 1.55), box = (k: string, key: string, anim: N['anim'], ad: number): N => ({ t: 'i', k: `${o.born}${k}`, img: key, w: D, h: D, abs: [null, null, H - q.y - D / 2, q.x - D / 2], anim, ad });
+    const [star, ring, join] = await Promise.all([svgArt(`cl-born:${R.toFixed(1)}`, `<circle cx="36" cy="36" r="${(R * 0.95).toFixed(1)}" fill="#fff4cf" fill-opacity=".18"/>${spark(36, 36, R, '#fffbe8')}`, D, D, WHITE, `0 0 ${D} ${D}`),
+      svgArt('cl-ring', '<circle cx="36" cy="36" r="24" fill="none" stroke="#fff4cf" stroke-opacity=".7" stroke-width="3"/>', D, D, WHITE, `0 0 ${D} ${D}`), lit > 1 ? svgArt(`cl-join:${lit}/${n}:${W}${rtl ? 'r' : ''}`, line(lit - 2, lit - 1), W, H, WHITE, `0 0 ${W} ${H}`) : '']);
+    if (join) top.push({ t: 'i', k: `${o.born}j`, img: join, abs: [null, 0, 0, 0], w: W, h: H, anim: 'fade', ad: 0.75 });
+    top.push(box('r', ring, 'out', 0.62), box('s', star, 'in', 0.4));
   }
-  return img(await svgArt(`cl-gl:${lit}/${n}:${W}${rtl ? 'r' : ''}`, out, W, H, WHITE, `0 0 ${W} ${H}`), W, H)!;
+  return colN({ r: 24, clip: true, minH: H, jc: 'e', bg: '#ff232c69', edge: [5, '#ff0e1232'], ...p }, { t: 'i', img: art, abs: [null, 0, 0, 0], w: W, h: H }, ...top, ...kids);
 }
-export const garlandH = (n: number) => 50 + Math.ceil(n / 12) * 34;
+/** Seven days from Saturday, a star on the days `bits` says so. */
+export async function weekStars(L: Look, bits: number): Promise<N> {
+  const at = weekBit(today()), ls = weekLetters(), D = 36, on = await starDot(D);
+  return row({ jc: 'b', al: 'c' }, ...ls.map((d, i) => { const lit = !!(bits & (1 << i)), c = colN({ w: D, h: D, r: D / 2, fit: true, bd: [2, i === at ? green(L) : L.line], op: i > at ? 0.6 : 1 });
+    return colN({ k: `w${i}`, gap: 6, al: 'c', grow: 1 }, lit ? img(on, D) : c, tx(d, 13, i === at ? L.text : L.muted, { wt: i === at ? 900 : 700 })); }));
+}
+/** A class met for the first time (joining, a class already joined): its name in the same evening, who teaches it, who joins. */
+export async function classSky(k: string, name: string, line: string, who: N | null): Promise<N> {
+  return sky({ W: Math.round(innerWidth - 32), H: 168, n: 9, lit: 9 }, { k, p: [0, 10, 0, 16] }, row({ gap: 6, al: 'e' },
+    colN({ grow: 1, gap: 3, p: [58, 0, 18, 0], self: 'e' }, tx(name, ...big(26)), line ? tx(line, 16, alpha(WHITE, 0.88), { wt: 700 }) : null), who));
+}
+/** The small evening round with one star: a Good that has just arrived, in a row. */
+export const starDot = (d: number) => svgArt('cl-wk', `<circle cx="18" cy="18" r="18" fill="#374698"/>${spark(18, 18, 11.5)}`, d, d, WHITE, '0 0 36 36');
+/** After a Good (the teacher's page) and when the teacher's word arrives (the student's): their star lights in the evening
+ *  sky, joined to the others, their character glad under it. `under` keeps its own room at the far side (rows of chips run to the edge). */
+export async function starCard(L: Look, o: Omit<Sky, 'W' | 'H'> & { k: string; kicker: string; title: string; line: string; who: N | null; tap?: string }, ...under: (N | null | false)[]): Promise<N> {
+  const W = Math.round(innerWidth - 32), rows = Math.min(3, Math.ceil((o.title.length * 13) / (W - 122)));
+  const top = await sky({ ...o, W, H: Math.max(146, skyTop(o.n) + 44 + rows * 31 + (o.line ? 24 : 0)) }, { r: 0, edge: undefined, p: [0, 10, 0, 16] }, row({ gap: 6, al: 'e' }, colN({ grow: 1, gap: 3, p: [0, 0, 18, 0], self: 'e' }, tx(upper(o.kicker), 14, '#ffffe08a', { wt: 900, ls: dir() === 'rtl' ? 0 : 0.4, ln: 2 }),
+    tx(o.title, ...big(25)), o.line ? tx(o.line, 15, alpha(WHITE, 0.88), { wt: 700 }) : null), o.who));
+  return colN({ k: o.k, r: 24, clip: true, bg: L.card, bd: [2, '#ff374698'], edge: [4, '#ff141a44'], tap: o.tap, label: o.tap ? o.title : undefined }, top, under.some(Boolean) ? colN({ p: [12, 0, 14, 14], gap: 10 }, ...under) : null);
+}
 
 // ---------------------------------------------------------------- a portion's card
 
@@ -94,7 +129,7 @@ export async function portionCard(L: Look, k: string, o: PortionCard, ...under: 
     row({ bg: h.c, clip: true, p: [14, 10, 0, 16], gap: 6, al: 'e', minH: o.who ? 132 : 92 },
       colN({ abs: [-6, -10, null, null], w: 130, h: 120, op: 0.17 }, img(mot, 130, 120)),
       colN({ grow: 1, gap: 6, p: [0, 0, 14, 0], self: 's' },
-        tx(o.kicker, 14, soft, { wt: 900, ln: 2 }), tx(o.title, 26, WHITE, { wt: 900, lh: 32 }), o.line ? tx(o.line, 15, soft, { wt: 700 }) : null,
+        tx(o.kicker, 14, soft, { wt: 900, ln: 2 }), tx(o.title, ...big(26)), o.line ? tx(o.line, 15, soft, { wt: 700 }) : null,
         o.pill ? row({ p: [4, 11, 4, 11], r: 99, bg: WHITE, fit: true, self: 's' }, tx(o.pill, 14, h.e, { wt: 900, ln: 1 })) : null,
         steps ? colN({ gap: 6 }, steps, tx(p!.say, 14, soft, { wt: 800 })) : null,
         o.book ? row({ minH: 36, p: [6, 13, 6, 10], gap: 6, r: 12, bg: alpha('#ff000000', 0.16), fit: true, self: 's', tap: o.book.tap, label: o.book.label }, img(bookK, 18), tx(o.book.label, 14, WHITE, { wt: 800, ln: 1 })) : null),

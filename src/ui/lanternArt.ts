@@ -16,9 +16,6 @@ const LIT: LampColours = { lb: '#f5a524', lbe: '#c4760a', lc: '#e08a12', lce: '#
 const OUT: LampColours = { lb: '#c9cfcb', lbe: '#9fa8a3', lc: '#b1b8b4', lce: '#8d9691', lw: '#e4e8e5' };
 const OUT_DARK: LampColours = { lb: '#5d6762', lbe: '#3f4743', lc: '#4d5551', lce: '#353c38', lw: '#3a423e' };
 
-/** Not lit yet, hung out under an evening sky (a class's students still to be heard): brass with dark glass. */
-const HUNG: LampColours = { lb: '#c79a55', lbe: '#93692f', lc: '#b3853f', lce: '#7f5926', lw: '#4a3a52' };
-
 /** The lantern's shapes (viewBox 24 × 30). `fill` gives each part's colour (class names on the web, so CSS can turn it
  *  out); `lit` keeps the glow and the flame. Smoke puffs (`ls`, hidden) wait above the cap for the blow-out. */
 function parts(c: (k: keyof LampColours) => string, lit: boolean, cls: boolean): string {
@@ -52,8 +49,6 @@ export function lanternFilled(lit: boolean, dark = false): string {
   const C = lit ? LIT : dark ? OUT_DARK : OUT;
   return parts((k) => C[k], lit, false);
 }
-/** The lantern waiting to be lit (HUNG). */
-export function lanternHung(): string { return parts((k) => HUNG[k], false, false); }
 /** The lantern's pieces for the blow-out moment, each its own picture over the same 24 × 30 box. */
 export function lanternPieces(dark = false): { lit: string; out: string; flame: string; glow: string } {
   const lit = parts((k) => LIT[k], false, false), out = lanternFilled(false, dark);
