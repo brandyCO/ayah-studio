@@ -66,8 +66,8 @@ export async function face(p: Person, size: number, op = 1): Promise<N> { return
 export async function faceOf(who: string, name: string, code: string | null, size: number, op = 1, way = wayOf(who)): Promise<N> {
   const f = parse(code ?? '');
   const k = f ? await drawn(`cl-b:${code}:${way}:${size}`, () => svgEl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="3 3 34 34" width="${size}" height="${size}">${personBust(f, way)}</svg>`), size, size) : '';
-  // Until it is drawn (a very slow phone, the first time only) their letter stands there, never an empty round.
-  if (!k || !drawnReady(k)) { const l = letterDisc(who, name, size, op); return k ? { ...l, kids: [...(l.kids ?? []), { ...img(k, size)!, abs: [0, 0, 0, 0] }] } : l; }
+  // Until it is drawn (a very slow phone, the first time only) their letter stands there, never an empty round (a look to pick from has no name: a plain round).
+  if (!k || (name && !drawnReady(k))) { const l = letterDisc(who, name, size, op); return k ? { ...l, kids: [...(l.kids ?? []), { ...img(k, size)!, abs: [0, 0, 0, 0] }] } : l; }
   return colN({ w: size, h: size, r: size / 2, bg: '#30808a86', fit: true, op }, img(k, size));
 }
 /** How tall a person is for their width. */
