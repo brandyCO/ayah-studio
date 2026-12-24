@@ -8,10 +8,16 @@
 import { colN, type N } from './nativeUi';
 import { img, svgArt } from './screens/base';
 
-/** The face (wider than tall, Duolingo's ~1.3 : 1) and its lip. The step's box keeps the path's spacing: 102 wide, 76
- *  tall, the face's middle 34 px down it (the gold trail between steps is laid by that). */
-export const COIN_W = 72, COIN_H = 56, COIN_LIP = 8, NODE_W = 102, NODE_H = 76, FACE_Y = 34 - COIN_H / 2, FACE_X = (NODE_W - COIN_W) / 2;
-const RING = 104, RING_W = 9;
+/** The face (wider than tall, Duolingo's ~1.3 : 1) and its lip, at Duolingo's sizes (screens upgrade 2026-12-24: a 70 dp
+ *  coin, a step every 82 dp, a 94 dp ring). The step's box: 96 wide, 68 tall, the face's middle `CY` px down it. */
+export const COIN_W = 70, COIN_H = 54, COIN_LIP = 8, NODE_W = 96, NODE_H = 68, FACE_Y = 4, FACE_X = (NODE_W - COIN_W) / 2;
+/** The face's middle in the step's box: what beside the path is centred on (pictures, chests in the bays). */
+export const CY = FACE_Y + COIN_H / 2;
+/** From one step to the next down the path (Duolingo's 82 dp), and the room that leaves between two steps' boxes. */
+export const PITCH = 82, STEP_GAP = PITCH - NODE_H;
+/** The user's character beside today's step: about as tall as Duolingo's (~110 dp). */
+export const BUD_W = 84, BUD_H = 110;
+const RING = 94, RING_W = 8;
 /** A Legendary unit's passed coin: gold (the web's --lp-gold, its edge) and the deep gold of its tick. */
 export const COIN_GOLD: [string, string] = ['#ffffc83d', '#ffd99a12'];
 export const TICK_GOLD = '#ffb86e00';
@@ -41,7 +47,7 @@ export function ringN(share: number, dark: boolean, o: { from?: number; k?: stri
 }
 /** A burst round a coin as it is passed: a ring of its colour springing out, then fading (all on the phone's clock). */
 export function burstN(k: string, ad: number, c = COIN_GOLD[0]): N {
-  const z = 118;
+  const z = 106;
   return colN({ abs: [FACE_Y + (COIN_H + COIN_LIP) / 2 - z / 2, null, null, (NODE_W - z) / 2], w: z, h: z, anim: 'out', k: `${k}:bo`, ad: ad + 0.2 },
     colN({ w: z, h: z, r: -1, bd: [5, c], anim: 'in', k: `${k}:bi`, ad }));
 }

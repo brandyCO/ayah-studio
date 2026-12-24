@@ -23,7 +23,7 @@ import { ct } from '../../i18n/course';
 import { dir, intlLoc, lang, t } from '../../i18n';
 import { methodCoins } from '../../data/hadithMethod';
 import '../../i18n/late'; // the English strings outside the first page
-import { CARET, NEXT, NEXT_RTL, TICK, hueOf, G, courseTip, downloadLevel, levelKept, tipNext, tipText, courseGroups, courseIcon, courseName, coursePractice, goLesson, openPathChest, placeAsk, levelAsk, pathModel, takeDueChests, type Act, type ChestStep, type Item, type PathModel, type Step } from '../../ui/courseModel';
+import { CARET, NEXT, NEXT_RTL, SWAY_MAX, TICK, hueOf, G, courseTip, downloadLevel, levelKept, tipNext, tipText, courseGroups, courseIcon, courseName, coursePractice, goLesson, openPathChest, placeAsk, levelAsk, pathModel, takeDueChests, type Act, type ChestStep, type Item, type PathModel, type Step } from '../../ui/courseModel';
 import { reviewWaiting, softReview } from '../../data/courseModel';
 import { chest } from '../../ui/chest';
 import { lampInner } from './courseViews';
@@ -40,7 +40,7 @@ import { motifEl, scenePictures } from '../../ui/surahTheme';
 import { myFigureCode } from '../../ui/actor';
 import { normalize } from '../../ui/figure';
 import { dpr } from '../stage';
-import { COIN_GOLD, LOCK, NODE_H, NODE_W, TICK_GOLD, burstN, coinFace, ringN, type Coin } from '../pathCoin';
+import { BUD_H, BUD_W, COIN_GOLD, COIN_W, CY, LOCK, NODE_H, NODE_W, STEP_GAP, TICK_GOLD, burstN, coinFace, ringN, type Coin } from '../pathCoin';
 import { closeCoinTip, coinTip } from '../coinTip';
 import { account } from '../../cloud/auth';
 import type { CourseFriend } from '../../together/ranks';
@@ -163,6 +163,12 @@ export function mount(root: HTMLElement): () => void {
       // the header landed on a black loading page and stretched flat, so the lesson simply rises in)
       lessonFromPath(() => goLesson(c, a.u, a.n), holdLeave);
     };
+    // today's lesson while a review is softly due: the review is offered first (as Continue did before the screens upgrade)
+    const start = (s: Step, a: Act) => {
+      const pr = coursePractice(c, map!);
+      if (s.k !== 'chest' && s.lead && pr && a.t === 'go' && softReview(c)) { ask = { title: ct('c.mreviewGo'), sub: ct('c.mreviewSoft'), go: { t: 'go', u: pr.u, n: 'review' }, label: ct('c.mreviewGo'), alt: { label: ct('c.mreviewOn'), go: a } }; scr.paint(); return; }
+      act(a);
+    };
     // Duolingo's popover (coinTip.ts): a tap on a coin opens its card under it; a coin whose place is not known yet, a
     // unit's unlock test and Legendary open as before
     const tipAt = (id: string, s: Step, ti: TipInfo) => {
@@ -175,7 +181,7 @@ export function mount(root: HTMLElement): () => void {
       haptic();
       const locked = a.t === 'locked', done = s.state === 'done';
       void coinTip({ at: [r[0], r[1] - sy, r[2], r[3]], L, title: ti.title, sub: locked ? ct('c.locked') : ti.sub, face: ti.face, lip: ti.lip, locked,
-        go: locked ? undefined : { label: done ? ct('c.practice') : ct('c.start'), c: ti.face, xp: done ? undefined : 15, run: () => act(a) },
+        go: locked ? undefined : { label: done ? ct('c.practice') : ct('c.start'), c: ti.face, xp: done ? undefined : 15, run: () => start(s, a) },
         alt: locked ? { label: ct('c.topics'), run: () => { location.hash = `#/learn/c/${c}/topics`; } } : undefined });
     };
     // the course's own questions, one a visit: once one is answered or put away, the next waits for the next visit
@@ -227,18 +233,12 @@ export function mount(root: HTMLElement): () => void {
         q.alt2 ? chunky(q.alt2.label, tp.on(() => { const g = q.alt2!.go; ask = null; act(g); }), L.soft, L.line, L.text, { bd: [2, L.line] }) : null,
         chunky(t('common.cancel'), tp.on(() => { ask = null; asksDone = true; scr.paint(); }), L.soft, L.line, L.text, { bd: [2, L.line] }));
     } else if (m.next || coursePractice(c, map)) {
-      const n = m.next, D = [...LW, 'lp-dock'], pr = coursePractice(c, map);
-      const cB = cssBox('button:lp-cont hue-green', D), cZ = cssSize('button:lp-cont hue-green', D);
-      const bT = cssText('b:', [...D, 'button:lp-cont hue-green', 'lp-cont-t']), sT = cssText('span:', [...D, 'button:lp-cont hue-green', 'lp-cont-t']);
-      // Continue to the step to do now, and Practice beside it (what slipped comes back; no lamps)
+      // No Continue bar (Duolingo's path: today's coin, its START and its popover start the lesson; screens upgrade
+      // 2026-12-24). Today's ring and Practice float at the side, within the thumb's reach, clear of the coins.
+      const pr = coursePractice(c, map);
       const bK = pr ? await svgArt('lp-bolt', G.bolt, 24, 24, WHITE) : '';
-      // one line at any text size (the dock: 16 + ring 60 + 10, the button's 18 + star 26 + 12 + 18, 16; Practice 70)
-      const head = n ? ct(n.act.t === 'go' ? 'c.startNext' : 'c.continue').toUpperCase() : '';
-      dock = row({ p: [10, 16, 16, 16], gap: 10, al: 'c' },
-        await dayRing(tp, L, () => scr.paint()),
-        n ? row({ grow: 1, ...cB, op: undefined, minH: cZ.minH || 58, gap: cZ.gap || 12, al: 'c', tap: tp.on(() => { haptic(); if (pr && n.act.t === 'go' && softReview(c)) { ask = { title: ct('c.mreviewGo'), sub: ct('c.mreviewSoft'), go: { t: 'go', u: pr.u, n: 'review' }, label: ct('c.mreviewGo'), alt: { label: ct('c.mreviewOn'), go: n.act } }; scr.paint(); return; } act(n.act); }), label: ct('c.continue') },
-          colN({ grow: 1 }, tx(head, fitZ(head, bT.z!, bT.wt ?? 900, innerWidth - 176 - (pr ? 70 : 0), bT.ls ?? 0), WHITE, { wt: bT.wt, ls: bT.ls, ln: 1 }), tx(n.what, sT.z!, alpha(WHITE, 0.92), { wt: sT.wt, ln: 1 })),
-          img(await svgArt('star-w', STAR, 26, 26, WHITE), 26)) : colN({ grow: 1 }),
+      dock = row({ p: [10, 16, 16, 16], jc: 'e' }, colN({ w: 60, gap: 10, al: 'c' },
+        colN({ r: 30, edge: [4, L.line], bd: [2, L.line], bg: L.card }, await dayRing(tp, L, () => scr.paint())),
         pr ? colN({ w: 60, h: 60, r: 18, jc: 'c', al: 'c', gap: 1, bg: '#ffff9f1c', edge: [5, '#ffcc7a0a'], tap: tp.on(() => {
           haptic();
           const rv = reviewWaiting(c), timed = timedOk(c) ? { label: ct('c.timed'), go: { t: 'go', u: pr.u, n: 'timed' } as Act } : undefined, mist = { label: ct('c.practiceMistakes'), go: { t: 'go', u: pr.u, n: 'practice' } as Act };
@@ -246,9 +246,9 @@ export function mount(root: HTMLElement): () => void {
             : { title: ct('c.practice'), sub: ct('c.practiceHub'), go: mist.go, label: mist.label, alt: timed };
           scr.paint(); }), label: ct('c.practice') },
           img(bK, 24), tx(ct('c.practice'), 10, WHITE, { wt: 900, ln: 1 }),
-          reviewWaiting(c) ? colN({ w: 14, h: 14, r: 7, bg: '#ffff4b4b', abs: [-4, -4, null, null] }) : null) : null);
+          reviewWaiting(c) ? colN({ w: 14, h: 14, r: 7, bg: '#ffff4b4b', abs: [-4, -4, null, null] }) : null) : null));
     }
-    // Boost hours: a glowing 2× chip over Continue while XP counts double.
+    // Boost hours: a glowing 2× chip over today's ring while XP counts double.
     const boost = !tip && !ask && dock ? boostChip(() => scr.paint()) : null;
     if (boost) dock = colN({ gap: 2 }, boost, dock);
     // The first show starts with the step to do now in the middle of the screen (laid out here, nothing read from the page).
@@ -410,6 +410,8 @@ let cpSoon: () => void = () => {};
 /** The first-visit tip shown now, and whether its part was outlined yet (the first unit card / level card only). */
 let hi: { tip: string | null; unit: boolean; level: boolean } = { tip: null, unit: false, level: false };
 const GOLD_HI = '#ffffc800';
+/** The pinned unit card's height (Duolingo's one-line banner). */
+const CARD_H = 68;
 const VIOLET: [string, string] = ['#ffce82ff', '#ffa568cc'];
 const unitOf = (hue: string) => [...LW, 'lp-list', `lp-unit hue-${hue}`];
 
@@ -435,18 +437,12 @@ async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap
   const fi = lv && it.k === 'unit' && lv.u === it.u.id ? it.steps.findIndex((x, i) => x.k !== 'chest' && ciOf(i) === lv.coin) : -1;
   const fDone = fi >= 0 && it.steps[fi].state === 'done';
   if (lv && fDone) lv.done = true;
-  const dotAt = new Map<number, number>();
   const uid0 = it.k === 'unit' ? it.u.id : `g${it.lv}`;
   if (lv && fDone) lv.fromId = `cn:${uid0}:${fi}`;
   let t1 = 0;
   if (lv && fDone && curI > fi) {
-    let t = 0.95;
-    for (let i = fi + 1; i <= curI; i++) {
-      const st = it.steps[i], pv = it.steps[i - 1];
-      if (walkedStep(pv) && (st.state === 'done' || (st.k !== 'chest' && st.lead))) { dotAt.set(i, t); t += trailN(pv, st, i === curI).length * 0.05; }
-    }
-    // the path glides to today's step meanwhile (0.95 s, 0.4 s): it catches the light once there
-    t1 = Math.max(t + 0.05, 1.4);
+    // the path glides to today's step (0.95 s, 0.4 s): it catches the light once there
+    t1 = 1.4;
   } else if (lv && it.k === 'unit' && lv.done && curI >= 0 && lv.opened.has(`${it.u.id}:*`)) t1 = 1.85; // today's step opened a new unit: its wash first (1.2-1.8 s)
   else if (lv && it.k === 'gate' && lv.done && curI >= 0 && lv.opened.has(`g${it.lv}:*`)) t1 = 1.5; // the level's last unit passed: its Checkpoint opens
   if (lv && t1) { lv.t1 = t1; lv.todayId = `cn:${uid0}:${curI}`; if (lv.fromId && lv.fromId !== lv.todayId) lv.hop = true; }
@@ -464,16 +460,13 @@ async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap
     // Duolingo's "Jump here?" on the first coin of every locked unit ahead: a test on it (and the units just before), passing opens everything up to it
     const locked = it.k === 'unit' && it.steps.every((x) => x.k === 'chest' || x.state === 'locked');
     const jumpHere = locked && i === 0 && st.k !== 'chest' && it.k === 'unit' ? () => jump(it.u) : undefined;
-    // a trail of light into a step from the one before it, once both are passed (or into today's step)
-    const prev = i > 0 ? it.steps[i - 1] : null;
-    const trail = walkedStep(prev) && (st.state === 'done' || (st.k !== 'chest' && st.lead));
     const ci = ciOf(i);
     const fx: Fx | null = !lv ? null : i === fi ? { k: fDone ? 'gold' : 'grow', at: lv.at, from: lv.from }
       : st.k !== 'chest' && st.lead && t1 ? { k: 'unlock', at: lv.at, t1 } : null;
     const uid = it.k === 'unit' ? it.u.id : `g${it.lv}`;
     const tt = st.k === 'coin' && it.k === 'unit' ? { title: it.title, sub: ct('c.lesson', { a: ci + 1, b: it.steps.filter((y) => y.k === 'coin').length || COINS }) } : { title: st.k !== 'chest' ? st.cap ?? st.label : '', sub: it.k === 'unit' ? it.title : '' };
-    let n = await stepNode(st, i, tp, L, act, S, i === buddyI ? buddy : '', jumpHere, hue, trail ? prev : null,
-      { fx, buddyTo: i === curI && buddyI !== curI, legend: it.k === 'unit' && it.legend, dots: dotAt.has(i) ? { at: lv!.at, t: dotAt.get(i)! } : null, id: `cn:${uid}:${i}`, tt, tip: o.tip });
+    let n = await stepNode(st, i, tp, L, act, S, i === buddyI ? buddy : '', jumpHere, hue,
+      { fx, buddyTo: i === curI && buddyI !== curI, legend: it.k === 'unit' && it.legend, id: `cn:${uid}:${i}`, tt, tip: o.tip });
     const pb = picBays.indexOf(i);
     if (i === powerAt && it.k === 'unit') {
       // the power chest (doc item 23): bigger, a few steps ahead, there for 2 days
@@ -490,12 +483,13 @@ async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap
       if (open && !lk) livingMake(id, dw, () => cpSoon());
       const k = lk ? '' : await drawnLater(`cppic:${id}:${open}:${dw}`, () => { const e = livingEl(id); e.style.width = e.style.height = `${dw}px`; if (!open) e.classList.add('grey'); const b = document.createElement('span'); b.className = 'screen lp'; b.style.cssText = 'display:block;min-height:0;padding:0;background:none'; b.append(e); return b; }, dw, dw);
       const side = st.x > 0 ? -1 : 1;
-      n = { ...n, kids: [colN({ abs: [33 - dw / 2, null, null, null], w: dw, h: dw, dx: side * reach, ...(lk ? { lv: lk.lv, lvi: lk.lvi } : {}), ...(reached ? { anim: 'pop' as const, k: `pic${lv!.at}:${id}:${lk ? 'l' : 's'}` } : {}) }, k ? img(k, dw) : null), ...(n.kids ?? [])] };
+      n = { ...n, kids: [colN({ abs: [CY - dw / 2, null, null, null], w: dw, h: dw, dx: side * reach, ...(lk ? { lv: lk.lv, lvi: lk.lvi } : {}), ...(reached ? { anim: 'pop' as const, k: `pic${lv!.at}:${id}:${lk ? 'l' : 's'}` } : {}) }, k ? img(k, dw) : null), ...(n.kids ?? [])] };
     }
     return n;
   })));
   const sB = cssBox('lp-steps', U);
-  const stepsN = colN({ gap: cssSize('lp-steps', U).gap || 24, al: 'c', p: sB.p ?? [14, 0, 4, 0] }, ...steps);
+  // a step every 82 dp (Duolingo's; pathCoin.ts PITCH)
+  const stepsN = colN({ gap: STEP_GAP, al: 'c', p: sB.p ?? [14, 0, 4, 0] }, ...steps);
   if (it.k === 'gate') {
     // the section card (Duolingo's): the level's name over a bar of its units passed, which fills as each is passed
     const BT = [...U, 'lp-banner cp-banner', 'lp-banner-t'], sb = cssBox('lp-banner cp-banner', U);
@@ -560,7 +554,7 @@ type CardRole = { role: 'new' | 'old'; way: 'up' | 'dn'; key: number; calm: bool
 async function cardRow(it: Extract<Item, { k: 'unit' }>, tp: Taps, c: CourseId, fs: CourseFriend[], sw?: CardRole): Promise<N> {
   const U = unitOf(it.hue), B = [...U, 'lp-banner cp-banner'], BT = [...B, 'lp-banner-t'];
   const bb = cssBox('lp-banner cp-banner', U);
-  const kT = cssText('lp-kicker', BT), hT = cssText('h2:', BT), barB = cssBox('lp-banner-bar', BT);
+  const kT = cssText('lp-kicker', BT), hT = cssText('h2:', BT);
   const gT = cssText('button:cp-guide', B);
   const bookK = await svgArt(`book2:${gT.c}`, G.book, 26, 26, gT.c ?? WHITE);
   const [motK, crownK] = await Promise.all([motifArt(it.u.id), it.mastered ? svgArt('cpcrown:w', G.crown, 16, 16, '#ffffe27a') : Promise.resolve('')]);
@@ -569,19 +563,21 @@ async function cardRow(it: Extract<Item, { k: 'unit' }>, tp: Taps, c: CourseId, 
   const words = !sw || sw.calm || sw.drop ? {} : { anim: `${sw.way}_${old ? 'out' : 'in'}` as N['anim'], k: `pw${old ? 'o' : 'i'}${sw.key}` };
   // the new card's colour over the old one; on a first show it pops in as before
   const card = old ? {} : sw ? { anim: sw.drop && !sw.calm ? 'slide' as const : 'fade' as const, k: `pf${sw.key}` } : { anim: 'pop' as const, k: 'pin' };
-  // the unit's own colour and motif (faint, behind its words); a gold frame once played Legendary, a crown once mastered
-  return row({ ...bb, ...(it.legend ? { bd: [3, GOLD_HI] as [number, string] } : {}), minH: 76, gap: 10, al: 'c', clip: true, ...card },
-    colN({ abs: [-12, 58, null, null], w: 104, h: 96, op: 0.16 }, img(motK, 104, 96)),
-    colN({ grow: 1, gap: 3, ...words },
-      row({ gap: 6, al: 'c' }, crownK ? img(crownK, 16) : null, tx(it.kicker, kT.z!, alpha(kT.c ?? WHITE, 0.88), { wt: kT.wt, ls: kT.ls }), await facesN(fs, WHITE, 22)),
-      // two lines at a fixed height (the phone's text size taken in), so the card never changes size between units
-      colN({ h: Math.round(44 * textScale()), jc: 'c' }, tx(it.title, Math.min(hT.z ?? 20, 18), hT.c ?? WHITE, { wt: hT.wt, ln: 2, lh: 22 })),
-      // the bar grows (or shrinks) from where it stood to this unit's share
-      colN({ p: [4, 0, 0, 0] }, row({ h: 6, r: 3, bg: barB.bg, clip: true }, it.pct > 0 ? colN({ h: 6, r: 3, bg: WHITE, pw: Math.max(0.04, it.pct), ...(old ? {} : { anim: 'fill' as const, k: 'pinbar' }) }) : null))),
-    // a chunky button in the unit's colour with a darker lip that sinks when pressed (Duolingo's guidebook); the card
-    // leaving has no button of its own (only the one on top is tapped or read out)
-    colN({ w: 54, h: 50, r: 14, jc: 'c', al: 'c', bg: bb.bg, bd: [2, bb.edge?.[1] ?? alpha(WHITE, 0.35)], edge: [4, bb.edge?.[1] ?? alpha(WHITE, 0.35)],
-      ...(old ? {} : { tap: tp.on(() => { haptic(); location.hash = `#/learn/c/${c}/${it.u.id}/guide`; }), label: ct('c.guidebook') }) },
+  // One line at 68 dp (Duolingo's, screens upgrade 2026-12-24): the kicker in small capitals over the title, then a
+  // divider and the Guidebook's book. The unit's own colour and motif (faint, behind its words); a gold frame once played
+  // Legendary, a crown once mastered. The title takes one line, smaller if it must, two only past 14 dp (never cut).
+  const BOOK = 64, tw = innerWidth - 32 - BOOK - 2 - 16 - 12 - (it.legend ? 6 : 0);
+  const tz = fitZ(it.title, 18, hT.wt ?? 900, tw), two = tz < 14;
+  const line = bb.edge?.[1] ?? alpha('#ff000000', 0.2);
+  return row({ ...bb, ...(it.legend ? { bd: [3, GOLD_HI] as [number, string] } : {}), p: [0, 0, 0, 0], minH: CARD_H, gap: 0, al: 'c', clip: true, ...card },
+    colN({ abs: [-14, BOOK + 30, null, null], w: 96, h: 88, op: 0.16 }, img(motK, 96, 88)),
+    colN({ grow: 1, gap: 2, jc: 'c', p: [8, 12, 8, 16], ...words },
+      row({ gap: 6, al: 'c' }, crownK ? img(crownK, 16) : null, tx(it.kicker.toUpperCase(), Math.min(kT.z ?? 12, 13), alpha(kT.c ?? WHITE, 0.88), { wt: kT.wt, ls: kT.ls, ln: 1 }), await facesN(fs, WHITE, 20)),
+      tx(it.title, two ? 14 : tz, hT.c ?? WHITE, { wt: hT.wt, ln: two ? 2 : 1, lh: two ? 17 : Math.round(tz * 1.2) })),
+    // the divider, then the Guidebook: the whole end of the card is its button; the card leaving has no button of its own
+    // (only the one on top is tapped or read out)
+    colN({ w: 2, h: CARD_H - 20, r: 1, bg: line }),
+    colN({ w: BOOK, h: CARD_H, jc: 'c', al: 'c', ...(old ? {} : { tap: tp.on(() => { haptic(); location.hash = `#/learn/c/${c}/${it.u.id}/guide`; }), label: ct('c.guidebook') }) },
       img(bookK, 26)));
 }
 
@@ -592,16 +588,17 @@ type TipInfo = { title: string; sub: string; face: string; lip: string };
 /** Today's coin's Start popover (set as its node is built), opened by the live moment once the character has hopped on. */
 let tipToday: (() => void) | null = null;
 type Fx = { k: 'gold' | 'grow'; at: number; from: number } | { k: 'unlock'; at: number; t1: number };
-interface StepX { /** the character's place beside this step, empty: it hops here during the live moment */ buddyTo?: boolean; /** the unit was played Legendary: its passed coins gold (Duolingo's, the only gold on the path) */ legend?: boolean; fx?: Fx | null; dots?: { at: number; t: number } | null; id?: string; tt?: { title: string; sub: string }; tip?: (id: string, s: Step, ti: TipInfo) => void }
+interface StepX { /** the character's place beside this step, empty: it hops here during the live moment */ buddyTo?: boolean; /** the unit was played Legendary: its passed coins gold (Duolingo's, the only gold on the path) */ legend?: boolean; fx?: Fx | null; id?: string; tt?: { title: string; sub: string }; tip?: (id: string, s: Step, ti: TipInfo) => void }
 
-async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => void, S: string[], buddy = '', jumpHere?: () => void, hue = 'green', from: Step | null = null, x: StepX = {}): Promise<N> {
+async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => void, S: string[], buddy = '', jumpHere?: () => void, hue = 'green', x: StepX = {}): Promise<N> {
   void i;
   const lead = s.k !== 'chest' && s.lead;
   const stepC = `lp-step${lead ? ' is-current' : ''}`;
   let node: N;
   let tap: string | undefined;
   if (s.k === 'chest') {
-    const cz = cssSize('chest', [...S, stepC, 'lp-chest']).w || 76;
+    // a chest no wider than a coin (Duolingo's sizes)
+    const cz = Math.min(cssSize('chest', [...S, stepC, 'lp-chest']).w || 76, COIN_W);
     const key = await drawn(`cpchest:${s.state}:${cz}`, () => {
       const e = chest(10, s.state, '');
       e.style.width = e.style.height = `${cz}px`;
@@ -655,15 +652,14 @@ async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => 
     // a lesson played without a mistake: a small gold star on its coin
     const perfK = s.k === 'coin' && s.perfect ? await svgArt('cpperf', STAR, 20, 20, '#ffffc800') : '';
     node = colN({ w: NODE_W, h: NODE_H, al: 'c', jc: 's' },
-      ...(from ? trailN(from, s, lead, x.dots ? { ...x.dots, key: k0 } : null, gold ? COIN_GOLD[0] : face) : []),
       ...parts,
       perfK ? colN({ abs: [0, null, null, NODE_W - 30], w: 28, h: 28, r: 14, bg: '#ffffffff', edge: [3, '#ffe6a800'], jc: 'c', al: 'c', label: ct('c.perfectStar') }, img(perfK, 20)) : null,
-      // the user's character beside the step to do now, on the side away from the path's swing; the button stays centred under START
-      buddy ? colN({ abs: [NODE_H - 74, null, null, s.x > 0 ? -64 : NODE_W + 4] }, tp.actor('buddy', buddy, 56, 74)) : null,
-      x.buddyTo ? colN({ abs: [NODE_H - 74, null, null, s.x > 0 ? -64 : NODE_W + 4], w: 56, h: 74, id: 'buddy-to' }) : null);
+      // the user's character beside the step to do now, on the side away from the path's swing, standing about as tall as
+      // Duolingo's (~110 dp), feet level with the coin's lip; the button stays centred under START
+      buddy ? colN({ abs: [NODE_H - BUD_H, null, null, s.x > 0 ? -BUD_W - 4 : NODE_W + 4] }, tp.actor('buddy', buddy, BUD_W, BUD_H)) : null,
+      x.buddyTo ? colN({ abs: [NODE_H - BUD_H, null, null, s.x > 0 ? -BUD_W - 4 : NODE_W + 4], w: BUD_W, h: BUD_H, id: 'buddy-to' }) : null);
   }
   const capT = cssText('lp-cap', [...S, stepC]);
-  const trail: N[] = []; // no dotted trail (Duolingo's)
   let start: N | null = null;
   if (lead || jumpHere) {
     const sB = cssBox('lp-start', [...S, stepC]), sT = cssText('lp-start', [...S, stepC]);
@@ -676,7 +672,7 @@ async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => 
       row({ ...sB, fit: true, gap: 8, al: 'c' }, tx((lead ? ct('c.start') : ct('c.jump')).toUpperCase(), sT.z!, hueC(hue, L), { wt: sT.wt, ls: sT.ls }), ...(lead ? await streakBits(sT.z!) : [])), img(tipK, 16, 9)));
   }
   return colN({ al: 'c', gap: cssSize('lp-step', S).gap || 6, dx: s.x, k: `s${s.label}` },
-    ...trail, start,
+    start,
     node,
     s.k !== 'chest' && s.cap ? tx(s.cap, capT.z!, capT.c!, { wt: capT.wt, ta: 'c' }) : null);
 }
@@ -705,10 +701,10 @@ async function landmark(it: Extract<Item, { k: 'unit' }>, lv: Live | null): Prom
   const reached = open && !!lv && lv.opened.has(`${it.u.id}:*`);
   return row({ jc: 'c', p: [8, 0, 0, 0] }, colN({ w: z, h: z, ...(lk ? { lv: lk.lv, lvi: lk.lvi } : {}), ...(reached ? { anim: 'pop' as const, k: `lm${lv!.at}:${id}:${lk ? 'l' : 's'}` } : {}) }, k ? img(k, z) : null));
 }
-/** The wide bays the path leaves beside a step (every fourth step swings out to ±70 px), clear of today's step. */
+/** The wide bays the path leaves beside a step (every fourth step swings out to ±68 px), clear of today's step. */
 function baysOf(steps: Step[], near = true): number[] {
   const curI = steps.findIndex((x) => x.k !== 'chest' && x.lead), out: number[] = [];
-  for (let q = 1; q < steps.length; q++) if (Math.abs(steps[q].x) === 70 && steps[q].k !== 'chest' && !(near && curI >= 0 && Math.abs(q - curI) < 2)) out.push(q);
+  for (let q = 1; q < steps.length; q++) if (Math.abs(steps[q].x) === SWAY_MAX && steps[q].k !== 'chest' && !(near && curI >= 0 && Math.abs(q - curI) < 2)) out.push(q);
   return out;
 }
 /** Today's hidden chest on the path (path idea 5): one a day per course, in a bay near where the learner stands, kept in
@@ -749,7 +745,7 @@ async function sideNode(st: Step, sd: Side, c: CourseId, title: string, dx: numb
     if (cs === 'locked') e.style.filter = 'grayscale(.85) opacity(.7)';
     return e;
   }, S2, S2);
-  return colN({ abs: [33 - S2 / 2, null, null, null], w: S2, h: S2, dx, anim: cs === 'ready' ? 'bob' : undefined, label: t('chest.open', { n: sd.light }),
+  return colN({ abs: [CY - S2 / 2, null, null, null], w: S2, h: S2, dx, anim: cs === 'ready' ? 'bob' : undefined, label: t('chest.open', { n: sd.light }),
     tap: cs === 'open' ? undefined : tp.on(() => {
       if (cs === 'locked') { haptic(); toast(ct('c.locked')); return; }
       if (sideOpening || goalClaimed(sd.key)) return;
@@ -797,7 +793,7 @@ async function powerNode(st: Step, pw: Power, c: CourseId, title: string, dx: nu
     if (cs === 'locked') e.style.filter = 'grayscale(.6) opacity(.8)';
     return e;
   }, S2, S2);
-  return colN({ abs: [33 - S2 / 2, null, null, null], w: S2, h: S2 + 22, dx, al: 'c', label: t('chest.open', { n: pw.light }),
+  return colN({ abs: [CY - S2 / 2, null, null, null], w: S2, h: S2 + 22, dx, al: 'c', label: t('chest.open', { n: pw.light }),
     tap: tp.on(() => {
       if (cs === 'locked') { haptic(); toast(ct('c.locked')); return; }
       if (powerOpening || goalClaimed(pw.key)) return;
@@ -849,7 +845,6 @@ function seenDiff(c: CourseId, m: PathModel): Live | null {
   try { localStorage.setItem(key, JSON.stringify({ r, o: [...open], g: 1 })); } catch { /* full: no moment */ }
   return best || opened.size ? { u: best?.u ?? '', coin: best?.coin ?? -1, from: best?.from ?? 0, done: false, t1: 0, at: Date.now() % 1e8, opened, played: false } : null;
 }
-const walkedStep = (x: Step | null) => !!x && (x.state === 'done' || x.state === 'open');
 /** The unit's colour (its current coin), for words drawn in it. */
 const hueC = (hue: string, L: Look) => { const c = cssBox(`button:lp-node current hue-${hue}`, [...LW, 'lp-list', `lp-unit hue-${hue}`, 'lp-steps', 'lp-step', 'lp-nodewrap']).bg ?? L.accent; return L.dark ? mix(c, WHITE, 0.25) : c; };
 /** The streak beside START (Duolingo's): today's flame and the days, dim until today's flame is lit. */
@@ -859,22 +854,6 @@ async function streakBits(z: number): Promise<N[]> {
   const tier = flameTier(st.days, st.litToday);
   const k = await drawn(`cpfl:${tier}:${document.documentElement.dataset.theme ?? ''}`, () => flame(tier, 18, true), 18, 18);
   return [row({ gap: 3, al: 'c', fit: true, op: st.litToday ? 1 : 0.5 }, img(k, 18), tx(String(st.days), z, '#ffff9600', { wt: 900 }))];
-}
-/** The trail of light from the step before (passed) into this one: small lights in the unit's colour (gold once played
- *  Legendary) in the gap between the two coins,
- *  along the path's swing (Duolingo's walked path). Laid by the steps' own sizes: a coin's centre 34 px down its box,
- *  100 px from the one before (142 with today's START over it). */
-function trailN(from: Step, s: Step, lead: boolean, an: { at: number; t: number; key: string } | null = null, c = COIN_GOLD[0]): N[] {
-  const dx = from.x - s.x, dy = -(lead ? 156 : 100) + (from.k === 'chest' ? 8 : 0), len = Math.hypot(dx, dy);
-  const dots: N[] = [];
-  for (let d = 46; d <= len - 50; d += 13) {
-    const f = d / len, r = 3.5;
-    if (lead && 34 + dy * f > -62) continue; // clear of today's START bubble
-    const j = dots.length;
-    dots.push(colN({ abs: [34 + dy * f - r, null, null, NODE_W / 2 + dx * f - r], w: 2 * r, h: 2 * r, r, bg: c, sh: [0, 6, alpha(c, 0.6)],
-      ...(an ? { anim: 'in' as const, k: `${an.key}:d${j}`, ad: an.t + j * 0.05 } : {}) }));
-  }
-  return dots; // laid over the coin's own box, so right to left mirrors them with the path
 }
 /** The unit's marks round its name on its divider: a crown once its review is passed, a gold frame once played
  *  Legendary, and a soft "practice" mark while items of it are due back (fading). */
