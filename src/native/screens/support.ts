@@ -1,11 +1,13 @@
 // #/me/support on the phone (docs/native.md): Support Monaya, a one-time purchase that keeps Monaya free and without ads for
-// everyone (Devoted thread 2026-12-24). Three amounts with the store's own prices, bought again whenever the user likes; it
-// unlocks nothing, its one sign is a small heart beside the name on Ranks and the profile (rank_face.sp). Never called
+// everyone (Devoted thread 2026-12-24). "You keep the door open for everyone" (Marwan "Okay" 2026-12-24): the user's own
+// character holds a door open, light comes out and people come in to read and learn. Three amounts with the store's own
+// prices; it unlocks nothing, its one sign is the supporter badge (supportBadge.ts: Monaya's marker with a heart, the same
+// for every amount, apart from the earned badges) beside the name on Ranks and the profile (rank_face.sp). Never called
 // charity, sadaqah or reward, and never a prize, a streak or a count of how much was given.
 import { colN, row, type N } from '../nativeUi';
-import { Taps, iconArt, iconBtn, img, meCard, surface, svgArt, tx, type Built, type Look } from './base';
+import { Taps, drawn, iconArt, iconBtn, img, meCard, surface, svgArt, tx, type Built, type Look } from './base';
 import { dvt } from '../../i18n/devoted';
-import { locale, t } from '../../i18n';
+import { dir, locale, t } from '../../i18n';
 import { haptic, toast } from '../../ui/dom';
 import { account, signIn } from '../../cloud/auth';
 import { canBuy, type Offer } from '../../cloud/billing';
@@ -14,16 +16,35 @@ import { support } from '../../data/support';
 import { isIOS } from '../../native';
 import { feel } from '../../haptics';
 import { myFigureCode } from '../../ui/actor';
-import { DEFAULT, encode, normalize, parse } from '../../ui/figure';
+import { DEFAULT, encode, figureSvg, normalize, parse, type Fig } from '../../ui/figure';
+import { SUPPORT_BADGE, supportBadgeArt } from './supportBadge';
 
-// The heart's colour role: Create's coral, flat with a darker edge (8 Dec rulebook: no gradient buttons).
-const CORAL = '#ffff6b4a', CORAL_E = '#ffd8492b', WHITE = '#ffffffff';
-const HEART = 'M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.2 5.3 3.1 1.7-1.9 3.2-3.1 5.3-3.1 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z';
-// One heart, two tones and a soft shine, on a pool of warm light (art may carry depth; buttons stay flat).
-const heartSvg = (lit: boolean) => `<defs><radialGradient id="g" cx="50%" cy="55%" r="50%"><stop offset="0" stop-color="#ff6b4a" stop-opacity=".28"/><stop offset="1" stop-color="#ff6b4a" stop-opacity="0"/></radialGradient></defs>`
-  + `<circle cx="24" cy="25" r="24" fill="url(#g)"/><g transform="translate(6 6) scale(1.5)"><path d="${HEART}" fill="#d8492b" transform="translate(0 1.2)"/>`
-  + `<path d="${HEART}" fill="${lit ? '#ff6b4a' : '#ff8a6e'}"/><path d="M6.6 7.2c-1.6.3-2.6 1.8-2.3 3.4" stroke="#fff" stroke-opacity=".7" stroke-width="1.6" fill="none" stroke-linecap="round"/></g>`;
+// Buttons: Read's teal, flat with a darker edge (8 Dec rulebook: no gradient buttons). The light is gold.
+const TEAL = '#ff0f8a6f', TEAL_E = '#ff0a5e4c', WHITE = '#ffffffff';
 const dayFmt = (ms: number) => new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(ms));
+const svgEl = (html: string) => { const t0 = document.createElement('template'); t0.innerHTML = html.trim(); return t0.content.firstElementChild as SVGSVGElement; };
+
+// The scene in a 362 × 300 box: a warm wall, a teal door with light pouring out onto the floor. `open` 0..1 swings the leaf.
+const GLOW = '<radialGradient id="dg" cx="45%" cy="62%" r="65%"><stop offset="0" stop-color="#fffbe9"/><stop offset=".55" stop-color="#ffe39a"/><stop offset="1" stop-color="#f5b648"/></radialGradient>';
+const sceneSvg = (dark: boolean, rtl: boolean) => `<defs>${GLOW}<linearGradient id="wl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${dark ? '#3a3a4a' : '#efe3cc'}"/><stop offset="1" stop-color="${dark ? '#2e2f3c' : '#e4d4b6'}"/></linearGradient></defs>`
+  + `<g${rtl ? ' transform="translate(362 0) scale(-1 1)"' : ''}>`
+  + '<rect width="362" height="300" fill="url(#wl)"/>'
+  + `<rect y="260" width="362" height="40" fill="${dark ? '#24252f' : '#cdbb9a'}"/>`
+  + '<path d="M120 260 L222 260 L292 300 L50 300 Z" fill="#ffe7a6" opacity=".75"/>'
+  + '<rect x="110" y="84" width="120" height="176" rx="10" fill="#0f6e5a"/><rect x="118" y="92" width="104" height="168" rx="4" fill="url(#dg)"/>'
+  + '<path d="M222 92 L266 100 L266 252 L222 260 Z" fill="#11866d"/><circle cx="256" cy="178" r="4" fill="#ffd479"/></g>';
+// A door badge per amount: ajar, half open, wide open (the same supporter badge for all three).
+const doorSvg = (open: number) => `<defs>${GLOW}</defs><path d="M30 84 L70 84 L96 98 L4 98 Z" fill="#ffd479" opacity=".7"/>`
+  + '<rect x="14" y="10" width="72" height="78" rx="12" fill="#0a5e4c"/><rect x="14" y="5" width="72" height="78" rx="12" fill="#11866d"/>'
+  + '<rect x="27" y="17" width="46" height="66" rx="5" fill="url(#dg)"/>'
+  + (open === 1 ? '<path d="M73 17 L38 21 L38 80 L73 83 Z" fill="#0a5e4c"/><circle cx="42" cy="52" r="2.8" fill="#ffd479"/>'
+    : open === 2 ? '<path d="M60 17 L73 17 L73 83 L60 83 Z" fill="#0c735d"/><path d="M60 17 L48 23 L48 80 L60 83 Z" fill="#0a5e4c"/><circle cx="51.5" cy="52" r="2.8" fill="#ffd479"/>' : '');
+// The people coming in: everyday readers in today's look, never anyone from the stories.
+const VISITORS: [Partial<Fig>, number, number, number][] = [
+  [{ body: 3, head: 4, headC: 5, outfit: 3, outC: 6, hold: 0, beard: 0 }, 8, 50, 0],
+  [{ body: 1, head: 4, headC: 3, outfit: 3, outC: 2, hold: 0, beard: 0 }, 44, 70, 0],
+  [{ body: 2, head: 1, outfit: 0, outC: 4, hold: 0, beard: 0, skin: 4 }, 142, 44, 10],
+];
 
 export function mount(root: HTMLElement): () => void {
   let offers: Offer[] | null = null, failed = false, busy = '', thanked = 0;
@@ -35,10 +56,14 @@ export function mount(root: HTMLElement): () => void {
   };
   // The thank-you: the heart pops beside the user's own character, who puts a hand on the heart, then cheers.
   const thank = () => {
-    feel('confirm'); thanked = Date.now(); scr.paint();
-    setTimeout(() => scr.actor('sp-me')?.move('grateful'), 120);
-    setTimeout(() => scr.actor('sp-me')?.move('cheer'), 1500);
-    setTimeout(() => { thanked = 0; scr.paint(); }, 4200);
+    // The character first, the screen's repaint after it: on a slow phone (QA run 441, 6x CPU) a repaint sent first held
+    // the gestures back until the thank-you had already gone. The words stay until the cheer has played.
+    feel('confirm'); thanked = Date.now();
+    const me = scr.actor('sp-me');
+    me?.move('grateful');
+    setTimeout(() => scr.paint(), 60);
+    setTimeout(() => scr.actor('sp-me')?.move('cheer'), 1700);
+    setTimeout(() => { thanked = 0; scr.paint(); }, 6500);
   };
   // QA (emulator): localStorage supportTest=1 → window.__spThanks() plays the thank-you without a purchase.
   if (import.meta.env.DEV || localStorage.getItem('supportTest') === '1') (window as unknown as { __spThanks?: () => void }).__spThanks = thank;
@@ -56,61 +81,71 @@ export function mount(root: HTMLElement): () => void {
 
   const scr = surface('me-support', root, async (tp: Taps, L: Look): Promise<Built> => {
     const s = support(), signedIn = !!account();
-    const [backK, heartK, smallK, keepK] = await Promise.all([
+    const W = Math.min(innerWidth, 480) - 32, k = W / 362, SH = Math.round(300 * k);
+    const [backK, sceneK, keepK, badgeK, badgeBig, ...doors] = await Promise.all([
       iconArt('back', 24, L.text),
-      svgArt('sp-heart:1', heartSvg(true), 96, 96, WHITE, '0 0 48 48'),
-      svgArt('sp-heart:s', `<g transform="scale(.75)"><path d="${HEART}" fill="#ffffff"/></g>`, 18, 18, WHITE, '0 0 18 18'),
-      iconArt('check', 18, CORAL_E),
+      svgArt(`sp-scene:${L.dark ? 1 : 0}:${dir() === 'rtl' ? 1 : 0}`, sceneSvg(L.dark, dir() === 'rtl'), W, SH, WHITE, '0 0 362 300'),
+      iconArt('check', 18, TEAL),
+      supportBadgeArt(34),
+      svgArt('sp-badge-big', SUPPORT_BADGE, 96, 96, WHITE, '0 0 100 100'),
+      ...[1, 2, 3].map((o) => svgArt(`sp-door:${o}`, doorSvg(o), 30, 30, WHITE, '0 0 100 100')),
     ]);
+    const visitors = await Promise.all(VISITORS.map(([f], i) => { const fw = Math.round(VISITORS[i][2] * k), fh = Math.round(fw * 1.31);
+      return drawn(`sp-v${i}:${fw}`, () => svgEl(figureSvg(normalize({ ...DEFAULT, ...f } as Fig), { still: true, plain: true })), fw, fh); }));
     const top = row({ p: [10, 12, 8, 12], gap: 6, al: 'c', bg: L.bg },
       iconBtn(backK, tp.on(() => { haptic(6); history.back(); }), t('common.back')),
       tx(dvt('dv.spTitle'), 19, L.text, { wt: 800, grow: 1, ln: 1 }));
 
-    // The user's own character (as in the app today) beside the heart; after a purchase the heart pops and the line thanks them.
-    const A = 112, AH = 140, thanks = thanked > 0;
-    const stage = row({ k: 'stage', jc: 'c', al: 'e', gap: 4, h: AH },
-      colN({ w: A, h: AH }, tp.actor('sp-me', code, A, AH)),
-      colN({ w: 104, h: AH, jc: 'c', al: 'c' }, img(heartK, thanks ? 104 : 80, thanks ? 104 : 80, { anim: thanks ? 'pop' : 'bob', k: thanks ? `sp-pop:${thanked}` : 'sp-bob' })));
-    const hero = colN({ k: 'hero', gap: 8, p: [14, 8, 6, 8] },
-      stage,
-      tx(dvt(thanks ? 'dv.spThanks' : 'dv.spHead'), 24, L.text, { wt: 900, ta: 'c', lh: 30, k: thanks ? 'h-thx' : 'h' }),
-      tx(thanks ? dvt('dv.spThanksSub') : dvt('dv.spSub'), 15, L.muted, { wt: 400, ta: 'c', lh: 21 }));
+    // The scene: the user's own character (today's look) holds the door, the visitors walk towards the light; after a
+    // purchase the supporter badge rises in the doorway and the line thanks them.
+    const thanks = thanked > 0, A = Math.round(92 * k), AH = Math.round(A * 1.31), floor = Math.round(36 * k);
+    const at = (x: number, w: number, h: number, up = 0) => ({ abs: [SH - floor - h - Math.round(up * k), null, null, Math.round(x * k)] as [number, null, null, number], w, h });
+    const scene = colN({ k: 'scene', w: W, h: SH, r: 24, clip: true },
+      img(sceneK, W, SH),
+      ...VISITORS.map(([, x, w0, up], i) => { const fw = Math.round(w0 * k), fh = Math.round(fw * 1.31); return colN(at(x, fw, fh, up), img(visitors[i], fw, fh)); }),
+      colN(at(214, A, AH), tp.actor('sp-me', code, A, AH)),
+      thanks ? colN({ abs: [Math.round(70 * k), null, null, Math.round(122 * k)], w: Math.round(96 * k), h: Math.round(96 * k) },
+        img(badgeBig, Math.round(96 * k), Math.round(96 * k), { anim: 'pop', k: `sp-pop:${thanked}` })) : null);
+    const hero = colN({ k: 'hero', gap: 8, p: [0, 0, 4, 0] },
+      row({ jc: 'c' }, scene),
+      tx(dvt(thanks ? 'dv.spThanks' : 'dv.spHead'), 24, L.text, { wt: 900, ta: 'c', lh: 30, k: thanks ? 'h-thx' : 'h', p: [10, 6, 0, 6] }),
+      tx(thanks ? dvt('dv.spThanksSub') : dvt('dv.spSub'), 15, L.muted, { wt: 400, ta: 'c', lh: 21, p: [0, 8, 0, 8] }));
 
-    // Already a supporter: the date it began, and the heart others see. No amounts, no totals.
+    // Already a supporter: the date it began and the badge others see. No amounts, no totals.
     const mine = s.on ? meCard(L, { k: 'mine', gap: 4 },
-      row({ gap: 10, al: 'c' },
-        colN({ w: 30, h: 30, r: 15, bg: CORAL, al: 'c', jc: 'c' }, img(smallK, 18, 18)),
+      row({ gap: 10, al: 'c' }, img(badgeK, 30, 30),
         tx(s.since ? dvt('dv.spSince', { date: dayFmt(s.since) }) : dvt('dv.spThanks'), 16, L.text, { wt: 800, grow: 1 })),
       tx(dvt('dv.spMark'), 13, L.muted, { wt: 400, lh: 18 })) : null;
 
-    // The three amounts: one, two and three hearts over the store's own price.
+    // The three amounts: the door a little wider each time, over the store's own price.
     const tile = (o: Offer, i: number): N => {
-      const on = busy === o.product, dim = !!busy && !on;
-      return colN({ k: `amt:${o.product}`, grow: 1, minH: 96, r: 18, bg: dim ? `#73${CORAL.slice(3)}` : CORAL, edge: [4, CORAL_E], al: 'c', jc: 'c', gap: 8,
-        p: [12, 6, 12, 6], tap: busy ? undefined : tp.on(give(o)), label: `${dvt((['dv.spA1', 'dv.spA2', 'dv.spA3'] as const)[i])} ${o.price}` },
-        row({ gap: 3, jc: 'c' }, ...Array.from({ length: i + 1 }, () => img(smallK, 16, 16))),
-        tx(dvt((['dv.spA1', 'dv.spA2', 'dv.spA3'] as const)[i]), 13, WHITE, { wt: 800, ta: 'c', ln: 1, op: 0.95 }),
+      const on = busy === o.product, dim = !!busy && !on, name = dvt((['dv.spA1', 'dv.spA2', 'dv.spA3'] as const)[i]);
+      return colN({ k: `amt:${o.product}`, grow: 1, minH: 100, r: 18, bg: dim ? `#73${TEAL.slice(3)}` : TEAL, edge: [4, TEAL_E], al: 'c', jc: 'c', gap: 4,
+        p: [10, 6, 11, 6], tap: busy ? undefined : tp.on(give(o)), label: `${name} ${o.price}` },
+        img(doors[i], 30, 30),
+        tx(name, 13, WHITE, { wt: 800, ta: 'c', ln: 2, lh: 16, op: 0.95 }),
         tx(on ? '…' : o.price, 18, WHITE, { wt: 900, ta: 'c', ln: 1 }));
     };
     let buyPart: N;
     if (!canBuy()) buyPart = tx(dvt('dv.spApp'), 15, L.muted, { wt: 400, ta: 'c', lh: 21 });
-    else if (!signedIn) buyPart = row({ k: 'signin', r: 16, minH: 54, bg: CORAL, edge: [4, CORAL_E], jc: 'c', al: 'c', p: [12, 16, 12, 16],
+    else if (!signedIn) buyPart = row({ k: 'signin', r: 16, minH: 54, bg: TEAL, edge: [4, TEAL_E], jc: 'c', al: 'c', p: [12, 16, 12, 16],
       tap: tp.on(async () => { haptic(8); await signIn().catch(() => { /* cancelled */ }); scr.paint(); }), label: dvt('dv.spSignIn') },
       tx(dvt('dv.spSignIn'), 17, WHITE, { wt: 900, ta: 'c' }));
-    else if (offers === null) buyPart = row({ gap: 10 }, ...[0, 1, 2].map((i) => colN({ k: `wait:${i}`, grow: 1, h: 96, r: 18, bg: L.card })));
+    else if (offers === null) buyPart = row({ gap: 10 }, ...[0, 1, 2].map((i) => colN({ k: `wait:${i}`, grow: 1, h: 100, r: 18, bg: L.card })));
     else if (!offers.length) buyPart = tx(failed ? dvt('dv.failed') : dvt('dv.spNotYet'), 15, L.muted, { wt: 400, ta: 'c', lh: 21 });
     else buyPart = row({ k: 'amts', gap: 10 }, ...offers.slice(0, 3).map(tile));
 
-    // What the support keeps free: true for everyone today, and it fills the screen with something worth reading.
+    // The badge, shown once on the page: the same for every amount.
+    const markRow = s.on ? null : meCard(L, { k: 'mark', gap: 0 }, row({ gap: 12, al: 'c' }, img(badgeK, 34, 34), tx(dvt('dv.spMark'), 14, L.muted, { wt: 600, lh: 19, grow: 1 })));
+    // What it keeps free: true for everyone today.
     const keeps = meCard(L, { k: 'keeps', gap: 10 },
       tx(dvt('dv.spKeeps'), 15, L.text, { wt: 900 }),
-      ...(['dv.spK1', 'dv.spK2', 'dv.spK3'] as const).map((k) => row({ gap: 10, al: 'c' },
-        colN({ w: 28, h: 28, r: 14, bg: `#24${CORAL.slice(3)}`, al: 'c', jc: 'c' }, img(keepK, 18, 18)),
-        tx(dvt(k), 15, L.text, { wt: 600, grow: 1, lh: 20 }))));
+      ...(['dv.spK1', 'dv.spK2', 'dv.spK3'] as const).map((kk) => row({ gap: 10, al: 'c' },
+        colN({ w: 28, h: 28, r: 14, bg: `#24${TEAL.slice(3)}`, al: 'c', jc: 'c' }, img(keepK, 18, 18)),
+        tx(dvt(kk), 15, L.text, { wt: 600, grow: 1, lh: 20 }))));
 
-    return { top, body: colN({ p: [0, 16, 120, 16], gap: 16 },
-      hero, mine, buyPart, keeps,
-      s.on ? null : tx(dvt('dv.spMark'), 13, L.muted, { wt: 400, ta: 'c', lh: 18 }),
+    return { top, body: colN({ p: [4, 16, 120, 16], gap: 16 },
+      hero, mine, buyPart, markRow, keeps,
       tx(dvt('dv.spOnce', { store: dvt(isIOS() ? 'dv.appStore' : 'dv.play') }), 12, L.muted, { wt: 400, ta: 'c', lh: 17, op: 0.85 })) };
   }, ['support-changed', 'theme-changed', 'account-changed']);
   void load();
