@@ -295,7 +295,30 @@ export function openNotesAskNative(o: { title: string; body: string; yes: string
         bellK ? colN({ abs: [6, null, null, 4], w: 34, h: 34, r: 17, bg: L.accent, al: 'c', jc: 'c', anim: 'pop' }, img(bellK, 18)) : null) : null,
       tx(o.title, 22, L.text, { wt: 900, ta: 'c' }),
       tx(o.body, 15, L.muted, { ta: 'c', lh: 22 }),
-      colN({ gap: 4, w: Math.min(innerWidth, 640) - 44, p: [6, 0, 0, 0] },
+      colN({ gap: 4, self: 'x', p: [6, 0, 0, 0] },
+        bigBtn(L, o.yes, tp.on(() => { haptic(8); answered = true; close(); o.onYes(); })),
+        colN({ minH: 48, al: 'c', jc: 'c', tap: tp.on(() => { haptic(6); answered = true; close(); o.onNo?.(); }), label: o.no },
+          tx(o.no.toUpperCase(), 15, L.accent, { wt: 900, ls: 0.6, ta: 'c' })))),
+      () => { if (!answered) o.onNo?.(); });
+  })();
+}
+
+/** The Fajr chest's sheet (ui/fajrChest.ts): found (locked, two answers) or open (ready). Duolingo's Night Owl sheet:
+ *  the chest large, a bold line, one sentence with the times, a bright button and a quiet text button under it. */
+export function openFajrChestNative(o: { state: 'locked' | 'ready'; light: number; title: string; body: string; yes: string; no: string; onYes: () => void; onNo?: () => void }) {
+  void (async () => {
+    const { chest, chestTier } = await import('../../ui/chest');
+    const Z = 132;
+    const art = await drawn(`fajr-chest2:${chestTier(o.light)}:${o.state}`, () => { const e = chest(o.light, o.state, ''); e.querySelectorAll('.ck-aura, .ck-amt').forEach((a) => a.remove()); e.style.width = e.style.height = `${Z}px`; return e; }, Z, Z).catch(() => '');
+    const moon = await iconArt('crescent', 18, '#ffffffff');
+    let answered = false;
+    nativeSheet(async (tp, L, close) => colN({ gap: 12, al: 'c', p: [6, 4, 4, 4] },
+      art ? colN({ w: Z, h: Z, self: 'c', anim: o.state === 'ready' ? 'bob' : 'pop' }, img(art, Z, Z),
+        colN({ abs: [2, -6, null, null], w: 34, h: 34, r: 17, bg: L.accent, bd: [3, L.card], al: 'c', jc: 'c' }, img(moon, 18))) : null,
+      tx(o.title, 22, L.text, { wt: 900, ta: 'c' }),
+      tx(o.body, 15, L.muted, { ta: 'c', lh: 22 }),
+      row({ gap: 6, al: 'c', jc: 'c', p: [2, 12, 2, 12], r: 999, bg: alpha(L.accent, 0.14) }, tx(`+${o.light} ✦`, 15, L.accent, { wt: 900 })),
+      colN({ gap: 4, self: 'x', p: [6, 0, 0, 0] },
         bigBtn(L, o.yes, tp.on(() => { haptic(8); answered = true; close(); o.onYes(); })),
         colN({ minH: 48, al: 'c', jc: 'c', tap: tp.on(() => { haptic(6); answered = true; close(); o.onNo?.(); }), label: o.no },
           tx(o.no.toUpperCase(), 15, L.accent, { wt: 900, ls: 0.6, ta: 'c' })))),
