@@ -11,7 +11,7 @@ import { Hood, fur, legTube, padFoot, woolCuff, openTo } from '../kit/parts';
 
 const NIGHT: Tone = { c: '#3A3F8F', sh: '#15174A', op: 0.5, hi: '#5A64C4' }, GOLD: Tone = { c: '#F6C64F', sh: '#A8641A', op: 0.42, hi: '#FFE89A' };
 const SLIPPER: Tone = { c: '#F6C64F', sh: '#A8641A', op: 0.42, hi: '#FFE89A' }, STOCK: Tone = { c: '#2A2E70', sh: '#101238', op: 0.5, hi: '#4650A8' };
-const PAPER = '#F8D3CF', STAR = '#FFE38A', INK = '#2B2153';
+const PAPER = '#D3EEF5', STAR = '#FFE38A', INK = '#2B2153';
 
 /** The gown: a short neck, small shoulders, then one smooth bell of night down to just above her ankles. */
 const GOWN = new Lathe([[62, 22, 20], [72, 32, 29, 0, 0], [86, 38, 34, 0, 1], [104, 47, 41, 0, 2], [126, 60, 51, 0, 3], [150, 86, 70, 0, 3], [172, 104, 84, 0, 3], [182, 102, 82, 0, 2], [186, 0, 0]]);
