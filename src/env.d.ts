@@ -17,4 +17,7 @@ interface ImportMetaEnv {
   readonly VITE_FONT_PACK?: string;
   /** '1' in the app builds: mushaf pages 4–604, translations and hadith lists download after the install (src/data/lateFiles.ts). */
   readonly VITE_LATE_FILES?: string;
+  /** '1' in test APKs: voice checking shown (src/voiceCheck.ts). */
+  readonly VITE_VOICE_CHECK?: string;
+  readonly VITE_NATIVE_STUDIO?: string;
 }

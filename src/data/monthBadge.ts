@@ -5,6 +5,7 @@
 // No month is celebrated beyond its own worship: no Hijri New Year or Mawlid theme (owner rule).
 import { allDays, badgeClaimed } from './journey';
 import { hijriDate } from './hijri';
+import { tOr } from '../i18n';
 
 /** Goals to meet in each month, Muharram … Dhu al-Hijjah. */
 export const MONTH_GOALS = [30, 20, 20, 20, 20, 20, 30, 40, 50, 30, 30, 40];
@@ -72,44 +73,11 @@ export function monthsWon(now = new Date()): HMonth[] {
   }
   return out;
 }
-/** A day inside Hijri month `year-month` (for its name in the reader's language). */
-function dayIn(year: number, month: number): Date {
-  // 1 Muharram 1 AH ≈ 16 July 622 (Julian) = 19 July 622 proleptic Gregorian; a mean month is 29.5306 days
-  const base = Date.UTC(622, 6, 19), days = ((year - 1) * 12 + (month - 1)) * 29.530589 + 14;
-  const d = new Date(base + days * 86400_000);
-  // step to the true month by the Umm al-Qura calendar (the estimate is a day or two off)
-  for (let i = 0; i < 20; i++) {
-    const h = hijriDate(d);
-    if (!h) break;
-    const diff = (year - h.year) * 12 + (month - h.month);
-    if (!diff) break;
-    d.setUTCDate(d.getUTCDate() + diff * 15);
-  }
-  return d;
-}
-// English and Arabic from our own list, so every phone says them alike; old WebViews (109) format the Umm al-Qura month
-// in English with the Gregorian name ("July" for Rajab: QA run 360).
+// Our own names in every language (i18n keys hm.1 … hm.12), so every phone says them alike: old WebViews (109) name the
+// Umm al-Qura months with Gregorian ones ("July" for Rajab, QA run 360) or not at all in many languages (run 380).
 const EN = ['Muharram', 'Safar', "Rabi' al-Awwal", "Rabi' al-Akhir", 'Jumada al-Ula', 'Jumada al-Akhirah', 'Rajab', "Sha'ban", 'Ramadan', 'Shawwal', "Dhu al-Qa'dah", 'Dhu al-Hijjah'];
-const AR = ['محرم', 'صفر', 'ربيع الأول', 'ربيع الآخر', 'جمادى الأولى', 'جمادى الآخرة', 'رجب', 'شعبان', 'رمضان', 'شوال', 'ذو القعدة', 'ذو الحجة'];
-const names = new Map<string, [Intl.DateTimeFormat, Intl.DateTimeFormat] | null>();
 /** The month's name in the reader's language ("Rajab", "رجب", "Recep"). */
-export function monthName(year: number, month: number, loc?: string): string {
-  const base = (loc ?? '').toLowerCase().split('-')[0], i = Math.max(0, Math.min(11, month - 1));
-  if (base === 'ar') return AR[i];
-  if (base === 'en' || !base) return EN[i];
-  let f = names.get(base);
-  if (f === undefined) {
-    try {
-      const h = new Intl.DateTimeFormat(loc, { calendar: 'islamic-umalqura', month: 'long' });
-      f = h.resolvedOptions().calendar === 'islamic-umalqura' ? [h, new Intl.DateTimeFormat(loc, { calendar: 'gregory', month: 'long' })] : null;
-    } catch { f = null; }
-    names.set(base, f);
-  }
-  if (!f) return EN[i];
-  try {
-    const d = dayIn(year, month), s = f[0].format(d);
-    // a calendar the phone cannot name comes out as a Gregorian month (the 7th: "July"): use our English name then
-    if (!s || /^\d+$/.test(s) || s === f[1].format(d) || s === f[1].format(new Date(Date.UTC(2001, i, 15)))) return EN[i];
-    return s.charAt(0).toLocaleUpperCase(loc) + s.slice(1);
-  } catch { return EN[i]; }
+export function monthName(_year: number, month: number, _loc?: string): string {
+  const i = Math.max(0, Math.min(11, month - 1));
+  return tOr(`hm.${i + 1}`, EN[i]);
 }

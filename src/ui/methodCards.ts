@@ -304,6 +304,12 @@ export function methodBossLesson(x: MethodCtx): Card[] {
   const b = benefitCard(h, i, no, 1, x.others, rnd); if (b) out.push(b);
   out.push(bossCard(m, no, rnd));
   const f = fitsCard(m, no, 1, x.others, rnd); if (f) out.push(f);
+  // never short (the check's 1 in 4 seeds left 7): when recent lessons used up the fresh ways, a line comes back a way met
+  // before, the Boss being the hadith's last recall
+  for (let n = 0, want = minEx(D.length, memo.length); out.length < want && n < pick.length * KINDS.length; n++) {
+    const [kind, lv] = KINDS[r++ % KINDS.length], y = memoryCard(h, i, kind, pick[n % pick.length], lv, rnd);
+    if (y && !out.some((z) => z.key === y.key)) out.splice(Math.min(out.length, 2 + n), 0, y);
+  }
   const bal = balance(out, x, memo, rnd, true);
   for (const y of bal) if (y.k !== 'read' && !LAMP_FMTS.has(fmtOf(y))) { y.noLamp = true; y.calm = true; }
   const whole = hadithCards(it.items, i, 0, rnd, it.foreign).find((y) => y.k === 'read' && y.key.startsWith('hadith:'));

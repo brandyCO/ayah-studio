@@ -5,6 +5,8 @@ import { isPerfect } from '../data/courseOpts';
 import { dueOf, dueUnits } from '../data/courseSpaced';
 import { COINS, ROUNDS, UNIT_ROUNDS, QURAN_COURSES, FOCUS, addRound, courseMap, currentCourse, isTopic, keepLevel, roundsDone, topicNow, topics, unitsDone, type CourseId, type CourseMap, type Topic, type Unit } from '../data/courses';
 import { isLived, numbersOf } from '../data/hadithCards';
+import { methodCoins } from '../data/hadithMethod';
+import { lang } from '../i18n';
 import { claimGoal } from '../data/journey';
 import { ct, type CourseKey } from '../i18n/course';
 import { unitKicker, unitTitle } from './courseRun';
@@ -77,6 +79,13 @@ export type Item =
     mastered: boolean; legend: boolean; due: number; flat: number; scene?: string; /** "I did it" said for its hadith (knowledge with action): a leaf on its divider, no points */ lived?: boolean }
   /** a level's Checkpoint: its name and how many of its units are passed (the section card above it fills with them) */
   | { k: 'gate'; lv: number; steps: Step[]; name: string; got: number; of: number };
+/** "Lesson a of b" for a unit: a method hadith counts its own lessons (plan + Boss), any other unit its 28 rounds. */
+export function lessonCount(c: CourseId, u: string, done: number): string {
+  const mc = methodCoins(c, u, lang() === 'ar');
+  if (!mc) return ct('c.lesson', { a: Math.min(done, UNIT_ROUNDS), b: UNIT_ROUNDS });
+  return ct('c.lesson', { a: mc.filter((x) => x < done).length + (done > UNIT_ROUNDS ? 1 : 0), b: mc.length + 1 });
+}
+
 export interface PathModel { items: Item[]; next: { what: string; act: Act } | null }
 
 /** The path round where the learner stands (`earlier` units before it; the rest fold behind "Show earlier"). */
@@ -92,14 +101,21 @@ export function pathModel(c: CourseId, map: CourseMap, earlier: number): PathMod
     const title = unitTitle(u, flat);
     const steps: Step[] = [];
     let i = 0;
-    for (let coin = 0; coin < COINS; coin++) {
-      const from = coin * ROUNDS;
-      const state: State = locked || done < from ? 'locked' : done >= from + ROUNDS ? 'done' : 'current';
+    // A method hadith (h1-h3) has one coin per lesson of its plan (fewer for a short hadith or an Arabic reader); the
+    // rest keep 7 coins × 4 rounds. The chest sits after the coin that takes the learner past step 16.
+    const mc = methodCoins(c, u.id, lang() === 'ar');
+    const starts = mc ?? Array.from({ length: COINS }, (_, k) => k * ROUNDS);
+    let chestPut = false;
+    for (let coin = 0; coin < starts.length; coin++) {
+      const from = starts[coin], to = starts[coin + 1] ?? UNIT_ROUNDS;
+      const state: State = locked || done < from ? 'locked' : done >= to ? 'done' : 'current';
       const lead = isCur && state === 'current';
       if (lead) next = { what: title, act: { t: 'go', u, n: done } };
-      const act: Act = state === 'locked' ? (locked && coin === 0 ? { t: 'unlock', u } : { t: 'locked' }) : { t: 'go', u, n: state === 'done' ? from + ROUNDS - 1 : done };
-      steps.push({ k: 'coin', state, rounds: done - from, lead, ...at(i++), label: `${title} · ${coin + 1}`, glyph: state === 'done' ? G.check : G.star, act, perfect: state === 'done' && isPerfect(c, u.id, coin) });
-      if (coin === 3) { // a chest half way: its Light once the coins before it are done
+      const act: Act = state === 'locked' ? (locked && coin === 0 ? { t: 'unlock', u } : { t: 'locked' }) : { t: 'go', u, n: state === 'done' ? (mc ? from : to - 1) : done };
+      // the ring: rounds played of this coin (a method coin is one lesson: it fills when passed)
+      steps.push({ k: 'coin', state, rounds: mc ? 0 : done - from, lead, ...at(i++), label: `${title} · ${coin + 1}`, glyph: state === 'done' ? G.check : G.star, act, perfect: state === 'done' && isPerfect(c, u.id, Math.floor(from / ROUNDS)) });
+      if (!chestPut && to >= 4 * ROUNDS && coin < starts.length - 1) { // a chest half way: its Light once the coins before it are done
+        chestPut = true;
         const ready = done >= 4 * ROUNDS, opened = roundsDone(c, `ch-${u.id}`) > 0;
         steps.push({ k: 'chest', state: opened ? 'open' : ready ? 'ready' : 'locked', ...at(i++), label: ct('c.unit', { n: k + 1 }), u, title });
       }
@@ -113,7 +129,7 @@ export function pathModel(c: CourseId, map: CourseMap, earlier: number): PathMod
       cap: legend ? ct('c.legend') : ct('c.review'), glyph: legend ? G.crown : G.trophy, legend,
       act: rState === 'locked' ? { t: 'locked' } : rState === 'done' ? { t: 'legend', u } : { t: 'go', u, n: UNIT_ROUNDS } });
     return { k: 'unit', u, lv, title, kicker: unitKicker(u, lv, k, total),
-      sub: `${unitGoal(c, u)} · ${ct('c.lesson', { a: Math.min(done, UNIT_ROUNDS), b: UNIT_ROUNDS })}`, pct: Math.min(1, done / (UNIT_ROUNDS + 1)), hue: HUES[hue++ % HUES.length], steps,
+      sub: `${unitGoal(c, u)} · ${lessonCount(c, u.id, done)}`, pct: mc ? Math.min(1, (starts.filter((x) => x < done).length + (done > UNIT_ROUNDS ? 1 : 0)) / (starts.length + 1)) : Math.min(1, done / (UNIT_ROUNDS + 1)), hue: HUES[hue++ % HUES.length], steps,
       mastered: done > UNIT_ROUNDS, legend, due: locked ? 0 : dueOf(c, u.id).length, flat, scene: (u as Unit & { sc?: string }).sc, lived: c === 'arbain' && numbersOf(u).some(isLived) };
   };
   const gate = (lv: number): Item => {
@@ -238,7 +254,7 @@ export async function topicRows(c: CourseId): Promise<{ map: CourseMap; rows: To
   map.levels.forEach((l, lv) => l.units.forEach((u) => {
     const done = roundsDone(c, u.id);
     const open = isOpen(c, u, i, pos.cp ? pos.flat - 1 : pos.flat);
-    rows.push({ u, lv, title: unitTitle(u, i), open, done, mark: !open ? '🔒' : done > UNIT_ROUNDS ? '✓' : `${Math.min(done, UNIT_ROUNDS)}/${UNIT_ROUNDS}`,
+    rows.push({ u, lv, title: unitTitle(u, i), open, done, mark: !open ? '🔒' : done > UNIT_ROUNDS ? '✓' : ((mc) => mc ? `${mc.filter((x) => x < done).length}/${mc.length + 1}` : `${Math.min(done, UNIT_ROUNDS)}/${UNIT_ROUNDS}`)(methodCoins(c, u.id, lang() === 'ar')),
       head: lv !== lvShown ? levelName(lv) : undefined });
     lvShown = lv; i++;
   }));

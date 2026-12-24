@@ -37,6 +37,7 @@ import { favouriteIds } from '../../data/reciterDownload';
 import { reciterById, reciterCredit } from '../../data/reciters';
 import { MUSHAF_MB, allowMushafDownload, mushafProgress } from '../../data/mushafDownload';
 import { PAGE_COUNT, lateFont } from '../../data/mushaf';
+import { VOICE_CHECK } from '../../voiceCheck';
 let appMode: 'dark' | 'light' | 'system' = 'system';
 void Promise.resolve().then(() => NUi.appearance?.({}).then((r) => { if (r.mode === 'dark' || r.mode === 'light' || r.mode === 'system') appMode = r.mode; }).catch(() => {}));
 
@@ -252,7 +253,7 @@ async function build(tp: Taps, L: Look, sub: Page | null, repaint: () => void): 
     await item('easy', 'book', t(easyOn() ? 'set.easyOn' : 'set.easyOff'), set(() => setEasy(!easyOn())), easyOn()),
     await item('usage', 'target', t(usageOn() ? 'set.usageOn' : 'set.usageOff'), set(() => setUsageOn(!usageOn())), usageOn()),
     note(t('set.usageHelp')),
-    await item('hk', 'mic', t('set.harakatHelp'), later(() => import('../../ui/harakatClips').then((m) => m.openHelpSheet()))),
+    VOICE_CHECK ? await item('hk', 'mic', t('set.harakatHelp'), later(() => import('../../ui/harakatClips').then((m) => m.openHelpSheet()))) : null,
     await item('tour', 'sparkle', t('menu.tour'), later(() => mushaf('tour'))),
     await item('fb', 'feedback', fe('fb.door'), later(() => import('../../ui/feedback').then((m) => m.openFeedback()))),
     acc ? await item('blk', 'lock', fe('fb.blocked'), later(() => import('../../ui/friends').then((m) => m.openBlocked()))) : null,
