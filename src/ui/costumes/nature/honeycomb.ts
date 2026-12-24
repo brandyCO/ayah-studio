@@ -167,10 +167,10 @@ export const honeycomb: Costume = {
     const far = F.far, near = F.near, foot = (i: 0 | 1) => k.foot(i, padFoot(k, i, BOOT, '#2A1406', { toes: [[0, 15]] }));
     const { a: wr, at } = held(F), grip = gripHand(at, wr, (DIP * Math.PI) / 180, f.skin, 1.06), dip = dipperArt(at, DIP);
     return [
-      { name: 'under', svg: `<rect x="-400" y="${GROUND + 6}" width="800" height="800" fill="${PAPER}"/>`, box: [-400, GROUND + 6, 800, 800], on: 'world', cell: 200, placed: true, when: { by: 'born', is: 0 } },
       { name: 'stream', svg: mass([`M-15,-60C-13,-300 -17,-600 -16,-920L16,-920C17,-600 13,-300 15,-60Q0,-46 -15,-60Z`], HONEY, { dx: 4, dy: 0 }) + `<path d="M-8,-90L-8,-900" stroke="${SHINE}" stroke-width="4" stroke-linecap="round" stroke-opacity=".8"/>`, on: 'stream', placed: true, cell: 30, box: [-40, -940, 80, 900], when: { by: 'pour', is: 1 } },
-      { name: 'pool', svg: mass([`M-96,${GROUND + 4}Q-92,${GROUND - 14} -40,${GROUND - 18}Q0,${GROUND - 26} 40,${GROUND - 18}Q92,${GROUND - 14} 96,${GROUND + 4}Q0,${GROUND + 16} -96,${GROUND + 4}Z`], HONEY, { dx: 0, dy: -4 }) + `<path d="M-50,${GROUND - 12}Q-20,${GROUND - 20} 14,${GROUND - 17}" stroke="${SHINE}" stroke-width="4" stroke-linecap="round" fill="none"/>`, on: 'pool', placed: true, cell: 20, box: [-120, GROUND - 40, 240, 70], when: { by: 'pool', is: 1 } },
+      { name: 'under', svg: `<rect x="-400" y="${GROUND + 6}" width="800" height="800" fill="${PAPER}"/>`, box: [-400, GROUND + 6, 800, 800], on: 'world', cell: 200, placed: true, when: { by: 'born', is: 0 } },
       ...k.floor({ rx: 70, tint: '#5A3A14' }).map((a) => ({ ...a, when: { by: 'born', is: 1 } })),
+      { name: 'pool', svg: mass([`M-96,${GROUND + 4}Q-92,${GROUND - 14} -40,${GROUND - 18}Q0,${GROUND - 26} 40,${GROUND - 18}Q92,${GROUND - 14} 96,${GROUND + 4}Q0,${GROUND + 16} -96,${GROUND + 4}Z`], HONEY, { dx: 0, dy: -4 }) + `<path d="M-50,${GROUND - 12}Q-20,${GROUND - 20} 14,${GROUND - 17}" stroke="${SHINE}" stroke-width="4" stroke-linecap="round" fill="none"/>`, on: 'pool', placed: true, cell: 20, box: [-120, GROUND - 40, 240, 70], when: { by: 'pool', is: 1 } },
       { name: 'legFar', svg: mass([D[far]], STOCK, { dx: -6, dy: -4 }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far),
       { name: 'legNear', svg: mass([D[near]], STOCK, { dx: -6, dy: -4 }), on: (p) => F.leg(near, p[0], p[1]), cell: 7 }, foot(near),
       { name: 'barrel', svg: barrelArt(), on: 'barrel', placed: true, cell: 8, box: [-124, TOP - 30, 248, BOT - TOP + 60], morph: [k.breath(0.03)] },
