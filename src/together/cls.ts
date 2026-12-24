@@ -24,7 +24,7 @@ export interface Study {
   class: string; name: string; teacher: string; who: string; me: string; share: boolean; record: boolean;
   portions: Portion[]; heard: (Hearing & { seen: boolean })[]; cheers: { id: string; line: number; at: string; seen: boolean }[]; recordings: StudyRec[];
 }
-export interface ClassState { teach: ClassInfo[]; plan: ClassPlanState | null; study: Study | null }
+export interface ClassState { teach: ClassInfo[]; plan: ClassPlanState | null; study: Study | null; /** The server's clock, ms (not kept). */ now?: number }
 
 /** The fixed lines (the server keeps an index, never free text): `cl.g0`… after Good, `cl.a0`… after Again, `cl.ch0`… cheers. */
 export const GOOD_LINES = 5, AGAIN_LINES = 8, CHEER_LINES = 6;
@@ -103,7 +103,12 @@ export const person = (cid: string, who: string): Person | null => roster(cid)?.
 /** Taps that have not reached the server yet. */
 export const waiting = (cid?: string) => { const q = store().q; return cid ? (q[cid]?.length ?? 0) : Object.values(q).reduce((n, l) => n + l.length, 0); };
 
-function take(st: ClassState | null) {
+let asked = 0;
+/** The server's clock when it last said how this account's class stands (0: not since the app started). */
+export const classAsked = () => asked;
+function take(state: ClassState | null) {
+  const { now, ...rest } = state ?? {}, st = state && (rest as ClassState);
+  if (now) { asked = now; dispatchEvent(new Event('class-asked')); }
   const m = store(), sig = () => JSON.stringify([m.k.st, Object.keys(m.k.rosters)]), was = m.k.at ? sig() : '';
   m.k.st = st?.study ? { ...st, study: withOut(st.study) } : st; m.k.at = Date.now();
   // A class closed for good takes its roster along; one still in the list keeps it.
@@ -346,7 +351,7 @@ export function watchClass() {
     if (!account()) return;
     if (waiting()) void flush();
     if (!mine()) return;
-    void refreshClass().then((st) => { if (st?.study) studySoon(); }).catch(() => {});
+    void refreshClass().then((st) => { if (st?.study) studySoon(); for (const c of openClasses()) void refreshRoster(c.id).catch(() => {}); }).catch(() => {});
   };
   onAccount((a) => {
     mem = null; shown.clear(); dispatchEvent(new Event('class-changed')); setTimeout(quiet, 4500);

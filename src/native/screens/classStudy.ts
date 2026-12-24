@@ -4,7 +4,7 @@
 import { colN, row, type N } from '../nativeUi';
 import { nativeSheet } from '../kit';
 import { alpha, card, chip, iconArt, img, signInHero, surface, tx, type Built, type Look, type Taps } from './base';
-import { GO, ask, btn, cap, dayWord, green, head, link, loadSurahs, orange, pickLine, pill, shapes, today, what } from './classParts';
+import { GO, ask, btn, cap, dayWord, green, head, link, loadSurahs, noticeOffer, noticeRow, orange, pickLine, pill, shapes, switchRow, today, what } from './classParts';
 import { Living, classSky, foot, markCoin, paper, person, stand, starCard } from './classLook';
 import type { Attitude } from '../../ui/attitudes';
 import { cheerLine, portionCard, said } from './classCards';
@@ -156,7 +156,7 @@ function study(root: HTMLElement): () => void {
     // The green button is on the first portion the teacher does not know is ready.
     const next = Math.max(0, por.findIndex((p) => !p.ready));
     return { top, body: colN({ p: [14, 16, 60, 16], gap: 16 }, heard.length || cheers.length ? mine.wait(tp, fig) : null, news,
-      ...(por.length ? await Promise.all(por.map(async (p, i) => portionCard(tp, L, p, { k: p.id, quiet: i !== next, who: await me() }))) : [colN({ k: 'none', gap: 14, al: 'c', p: [20, 12, 12, 12] }, stands ? null : await person(fig, 'curious', 170), tx(cl('cl.noPortionS', { teacher: st.teacher }), 18, L.text, { wt: 800, ta: 'c' }), btn(L, t('tab.read'), tp.on(() => nav(lastRead())), 'grey', { w: 220 }))]),
+      ...(por.length ? await Promise.all(por.map(async (p, i) => portionCard(tp, L, p, { k: p.id, quiet: i !== next, who: await me() }))) : [colN({ k: 'none', gap: 14, al: 'c', p: [20, 12, 12, 12] }, stands ? null : await person(fig, 'curious', 170), tx(cl('cl.noPortionS', { teacher: st.teacher }), 18, L.text, { wt: 800, ta: 'c' }), btn(L, t('tab.read'), tp.on(() => nav(lastRead())), 'grey', { w: 220 }), await noticeOffer(tp, L, cl('cl.nt.tellPor'), () => scr.paint()))]),
       st.share ? null : row({ jc: 'c' }, pill(cl('cl.shareOff'), L.muted, L)), recs, past) };
   };
 
@@ -189,8 +189,8 @@ function openMine() {
     if (!st) return colN({ h: 40 });
     const on = st.share, red = L.dark ? '#ffff6b6b' : '#ffc8322f';
     return colN({ gap: 12, p: [6, 20, 24, 20] }, tx(st.name, 21, L.text, { wt: 900, ta: 'c' }), await sees(L, cl('cl.sees'), !on),
-      row({ gap: 12, al: 'c', minH: 52, tap: tp.on(() => { haptic(8); studyShare(!on); sh.update(); }), label: cl('cl.share') }, tx(cl('cl.share'), 17, L.text, { wt: 800, grow: 1 }),
-        row({ w: 52, h: 32, r: 16, p: [4, 4, 4, 4], jc: on ? 'e' : 's', fit: true, bg: on ? GO[0] : L.outline }, colN({ w: 24, h: 24, r: 12, bg: '#ffffffff' }))),
+      switchRow(L, on, cl('cl.share'), '', tp.on(() => { haptic(8); studyShare(!on); sh.update(); })),
+      await noticeRow(tp, L, 'study', () => sh.update()),
       row({ jc: 'b', gap: 12 }, link(L, cl('cl.report'), tp.on(() => { close(); pickLine(cl('cl.report'), cl('cl.reportSub'), [cl('cl.rp.name'), cl('cl.rp.person'), cl('cl.rp.other')], (i) => {
         void classReport((['name', 'person', 'other'] as const)[i]).then(() => toast(cl('cl.reported'), { brief: true })).catch(failed); }); })),
       link(L, cl('cl.leave'), tp.on(() => { close(); void ask(cl('cl.leaveAsk', { name: st.name }), cl('cl.leaveSub'), cl('cl.leave')).then((y) => { if (y) void classLeave().then(() => { tidyRecs(true); nav('#/goals'); }).catch(failed); }); }), red)));

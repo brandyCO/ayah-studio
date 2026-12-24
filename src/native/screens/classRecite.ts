@@ -4,7 +4,7 @@ import { colN, row, type N } from '../nativeUi';
 import { alpha, iconArt, img, mix, tx, type Built, type Look, type Taps } from './base';
 import { overlay } from './overlay';
 import { STOP, act } from './peopleParts';
-import { GO, ask, btn, cap, green, head, link, orange, upper, what } from './classParts';
+import { GO, ask, btn, cap, green, head, link, noticeOffer, orange, upper, what } from './classParts';
 import { WHITE, foot, person, portionCard } from './classLook';
 import { playerRow } from './classRecs';
 import { classErrorKey, classKept, type Portion } from '../../together/cls';
@@ -89,7 +89,7 @@ export function openRecord(p: Portion) {
       const ck = await iconArt('check', 30, WHITE), H = Math.round(Math.min(340, Math.max(200, innerHeight * 0.4)));
       return { top: await head(tp, L, cl('cl.record'), teacher, () => close()),
         body: colN({ p: [Math.max(20, Math.round((innerHeight - H - 330) / 2)), 24, 24, 24], gap: 16, al: 'c' }, fig ? tp.actor('cr-me', fig, Math.round(H * 0.8), H) : colN({ w: 72, h: 72, r: 36, fit: true, al: 'c', jc: 'c', bg: GO[0], anim: 'pop' }, img(ck, 30)),
-          tx(cl(gone ? 'cl.sent' : 'cl.rc.kept'), 26, L.text, { wt: 900, ta: 'c' }), tx(cl(gone ? 'cl.rc.sentSub' : 'cl.rc.keptSub', { teacher }), 17, L.muted, { wt: 600, ta: 'c' })),
+          tx(cl(gone ? 'cl.sent' : 'cl.rc.kept'), 26, L.text, { wt: 900, ta: 'c' }), tx(cl(gone ? 'cl.rc.sentSub' : 'cl.rc.keptSub', { teacher }), 17, L.muted, { wt: 600, ta: 'c' }), await noticeOffer(tp, L, cl('cl.nt.tell', { teacher }), () => pg.paint())),
         dock: foot({ p: [12, 16, 16, 16], bg: L.bg }, btn(L, cl('cl.done'), tp.on(() => { haptic(8); close(); }))) };
     }
     // The text, larger when there is little of it, so it reads at arm's length.

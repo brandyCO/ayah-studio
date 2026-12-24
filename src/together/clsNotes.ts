@@ -1,6 +1,6 @@
 // What Monaya Class tells the user outside its own screens (docs/class.md): a mark the server refused, the bell's entries
 // (data/notifs.ts) for a student and a teacher, and the phone's own note the day before a portion is due. All worked out on
-// the phone from what cls.ts keeps; there is no server push yet. Loaded once at start, behind the class's switch.
+// the phone from what cls.ts keeps. With the app closed: clsCheck.ts. Loaded once at start, behind the class's switch.
 import { account } from '../cloud/auth';
 import { collectNotifs, moreNotifs, type Put } from '../data/notifs';
 import { cl, type ClassKey } from '../i18n/classroom';
@@ -11,6 +11,7 @@ import { scheduleInexact } from '../inexactNotes';
 import { toast } from '../ui/dom';
 import type { Op } from '../data/classPlan';
 import { classKept, openClasses, person, roster, watchClass } from './cls';
+import { noticesOn, noticesSeen, syncNotices } from './clsCheck';
 
 /** Older than this is not news any more (a new phone's first look at the class). */
 const NEWS = 7 * 864e5;
@@ -43,7 +44,7 @@ async function scheduleDue() {
     const { LocalNotifications } = await import('@capacitor/local-notifications');
     await LocalNotifications.cancel({ notifications: IDS.map((id) => ({ id })) });
     const st = classKept()?.study;
-    if (!st || !account() || (await LocalNotifications.checkPermissions()).display !== 'granted') return;
+    if (!st || !account() || !(await noticesOn())) return;
     const meta = await loadMeta();
     const notifications = st.portions.filter((p) => p.due && !p.ready).slice(0, 2).map((p, i) => {
       const at = new Date(`${p.due}T17:00:00`);
@@ -78,8 +79,10 @@ export function startClass() {
     const st = classKept();
     if (recs || st?.study || st?.teach.length) { recs = true; void import('./clsRec').then((m) => m.tidyRecs()).catch(() => {}); }
   };
-  const soon = () => { clearTimeout(t); t = window.setTimeout(() => { try { collectNotifs(true); } catch { /* ignore */ } void scheduleDue(); tidy(); }, 900); };
+  const soon = () => { clearTimeout(t); t = window.setTimeout(() => { try { collectNotifs(true); } catch { /* ignore */ } void scheduleDue(); void syncNotices(); tidy(); }, 900); };
   addEventListener('class-changed', soon);
+  addEventListener('class-notices', soon);
+  addEventListener('class-asked', () => { noticesSeen(); void syncNotices(); });
   addEventListener('online', soon);
   watchClass();
   soon();

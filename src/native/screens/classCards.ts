@@ -2,7 +2,7 @@
 // class with who needs them; and the portion card the student's own page shows too (classStudy.ts).
 import { colN, row, type N } from '../nativeUi';
 import { SEP, iconArt, img, mix, tx, type Look, type Taps } from './base';
-import { btn, cap, dueWord, green, link, loadSurahs, orange, what } from './classParts';
+import { btn, cap, dueWord, green, link, loadSurahs, onward, orange, what } from './classParts';
 import { WHITE, face, hue, markCoin, meet, portionCard as surahCard, starDot } from './classLook';
 import { account } from '../../cloud/auth';
 import { cl, type ClassKey } from '../../i18n/classroom';
@@ -62,7 +62,7 @@ async function teachCard(tp: Taps, L: Look): Promise<N | null> {
   meet(r.people, (p) => need(p, wordsOf).k === 'late');
   const live = r.people.filter((p) => !p.paused);
   const now = live.filter((p) => heardToday(p)).length, want = live.filter((p) => !heardToday(p) && ['rec', 'ready', 'late', 'none', 'quiet'].includes(need(p, wordsOf).k)).slice(0, 5);
-  const right = await iconArt('right', 20, L.muted);
+  const right = await onward(20, L.muted);
   const line = !live.length ? cl('cl.emptyTitle') : now ? `${cl('cl.ofN', { a: now, b: live.length })} ${cl('cl.heard')}` : want.length ? cl('cl.needN', { n: want.length }) : cl('cl.nStudents', { n: live.length });
   return row({ k: 'tc', gap: 12, al: 'c', p: [14, 14, 16, 16], r: 20, bg: L.card, bd: [2, L.line], edge: [4, L.line], tap: tp.on(() => { haptic(6); nav('#/class'); }), label: `${c.name}, ${line}` },
     colN({ grow: 1, gap: 3 }, cap(L, cl('cl.title')), tx(c.name, 19, L.text, { wt: 900, ln: 1 }), tx(line, 15, want.length && !now ? orange(L) : L.muted, { wt: 800, ln: 1 })),

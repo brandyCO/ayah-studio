@@ -60,6 +60,30 @@ export function btn(L: Look, label: string, tap: string, k: Btn = 'go', o: Parti
 export const link = (L: Look, label: string, tap: string, c = L.muted, o: Partial<N> = {}): N =>
   colN({ minH: 44, p: [0, 4, 0, 4], jc: 'c', fit: true, tap, label, ...o }, tx(label, 15, c, { wt: 800 }));
 
+/** Something on or off: its name, what it is for, the switch. */
+export const switchRow = (L: Look, on: boolean, label: string, sub: string, tap: string): N =>
+  row({ gap: 12, al: 'c', minH: 52, p: [6, 0, 6, 0], tap, label }, colN({ grow: 1, gap: 2 }, tx(label, 17, L.text, { wt: 800 }), sub ? tx(sub, 14, L.muted, { wt: 600 }) : null),
+    row({ w: 52, h: 32, r: 16, p: [4, 4, 4, 4], jc: on ? 'e' : 's', fit: true, bg: on ? GO[0] : L.outline }, colN({ w: 24, h: 24, r: 12, bg: '#ffffffff' })));
+/** The arrow at the end of a row that opens something: it points the way the language reads. */
+export const onward = (size: number, c: string) => iconArt(dir() === 'rtl' ? 'left' : 'right', size, c);
+/** Class notices on or off, as the phone answers; when it says no, where to change that. */
+export async function askNotices(on: boolean) {
+  haptic(8);
+  const is = await (await import('../../together/clsCheck')).setNotices(on);
+  if (on && !is) toast(cl('cl.nt.no'));
+}
+/** The switch for class notices (null where the phone has none to bring). */
+export async function noticeRow(tp: Taps, L: Look, who: 'study' | 'teach', done: () => void): Promise<N | null> {
+  const m = await import('../../together/clsCheck'), all = m.noticesAll(), on = await m.noticesOn();
+  if (!all && who === 'teach') return null;
+  return switchRow(L, on, cl('cl.nt.on'), cl(who === 'teach' ? 'cl.nt.onT' : all ? 'cl.nt.onSub' : 'cl.nt.onDue'), tp.on(() => { void askNotices(!on).then(done); }));
+}
+/** Offered where the answer is awaited, while the phone was not asked for leave yet (Android). */
+export async function noticeOffer(tp: Taps, L: Look, label: string, done: () => void): Promise<N | null> {
+  const m = await import('../../together/clsCheck');
+  return m.noticesAll() && (await m.noticesOffer()) ? row({ k: 'offer', jc: 'c' }, link(L, label, tp.on(() => { void askNotices(true).then(done); }), green(L))) : null;
+}
+
 const DISCS = ['#ff7c4dff', '#ffd9499b', '#ffc9761b', '#ff1599bd', '#ff24917f', '#ff8d56d8', '#ffd95b38', '#ff3f7de0', '#ff5d8f2c', '#ffb54848'];
 /** A student's letter on their own colour (a teacher's list has first names, no pictures). */
 export function letterDisc(who: string, name: string, size: number, op = 1): N {
@@ -149,7 +173,7 @@ export function editRange(o: { title: string; sub: string; start: RangeEdit; due
   fit();
   const pg = overlay('class-range', async (tp, L, close) => {
     const n = ayahsOf(r.s), a = Math.min(Math.max(1, r.a || 1), n), b = Math.min(Math.max(a, r.b || a), n);
-    const [plus, minus, right] = await Promise.all([iconArt('plus', 20, L.text), iconArt('minus', 20, L.text), iconArt('right', 18, L.muted)]);
+    const [plus, minus, right] = await Promise.all([iconArt('plus', 20, L.text), iconArt('minus', 20, L.text), onward(18, L.muted)]);
     const set = (f: () => void) => tp.on(() => { f(); fit(); send = true; haptic(6); pg.paint(); });
     const step = (id: 'a' | 'b', label: string) => colN({ gap: 6, grow: 1 }, tx(label, 14, L.muted, { wt: 800 }),
       row({ gap: 6, al: 'c' },

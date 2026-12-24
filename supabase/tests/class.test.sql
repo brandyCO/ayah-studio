@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(117);
+select plan(135);
 
 insert into auth.users (id, email) values
   ('a1a1a1a1-0000-0000-0000-000000000001', 'teacher@example.com'),
@@ -23,7 +23,7 @@ create function pg_temp.act_as(uid text, anon boolean default false) returns voi
   set local role authenticated;
 $$;
 create temp table t (k text primary key, v text);
-grant all on t to authenticated;
+grant all on t to authenticated, anon;
 create function pg_temp.v(x text) returns text language sql stable as $$ select v from t where k = x $$;
 create function pg_temp.cid() returns uuid language sql stable as $$ select v::uuid from t where k = 'class' $$;
 -- one person of the roster / one op sent
@@ -31,6 +31,15 @@ create function pg_temp.who(w text) returns jsonb language sql volatile as $$
   select p from jsonb_array_elements(public.class_roster((select v::uuid from t where k = 'class')) -> 'people') p where p ->> 'who' = w $$;
 create function pg_temp.send(o text) returns jsonb language sql volatile as $$
   select public.class_apply((select v::uuid from t where k = 'class'), o::jsonb) -> 'refused' $$;
+
+-- what a phone with the app closed hears, asked with its key alone (signed out)
+create function pg_temp.news(who text, since interval default interval '1 hour') returns jsonb language plpgsql volatile as $$
+declare k text := (select v from t where t.k = who); r jsonb;
+begin
+  reset role; perform set_config('request.jwt.claims', '{"role":"anon"}', true); set local role anon;
+  r := public.class_notice(k, (extract(epoch from now() - since) * 1000)::bigint);
+  reset role; return r -> 'new';
+end $$;
 
 -- 1. A class.
 select pg_temp.act_as('a1a1a1a1-0000-0000-0000-000000000001');
@@ -132,6 +141,22 @@ select is(pg_temp.who(pg_temp.v('sara')) ->> 'streak', null, 'and not that of on
 select is(pg_temp.send(format('[{"t":"portion","id":"p000000101","who":"%1$s","kind":"new","s":67,"a":1,"b":10},{"t":"cheer","id":"c000000001","who":"%1$s","line":3},{"t":"heard","id":"h000000101","who":"%1$s","kind":"review","s":78,"a":1,"b":40,"good":true,"line":1}]', pg_temp.v('bilal'))),
   '[]'::jsonb, 'a portion, a line and a review for Bilal');
 select is(pg_temp.send('[{"t":"cheer","id":"c000000002","who":"kaaaaaaaaa1","line":3}]') -> 0 ->> 'why', 'bad', 'a kept child has no phone to cheer');
+-- notices with the app closed
+insert into t select 'tkey', class_notice_key();
+select pg_temp.act_as('d4d4d4d4-0000-0000-0000-000000000004');
+select is(class_notice_key(), null, 'no notices key without a class');
+select pg_temp.act_as('b2b2b2b2-0000-0000-0000-000000000002');
+insert into t select 'old', class_notice_key();
+insert into t select 'bkey', class_notice_key(pg_temp.v('old'));
+select matches(pg_temp.v('bkey'), '^[0-9a-f]{64}$', 'a student''s phone gets a key');
+select throws_ok($$ select * from public.class_notice_keys $$, '42501', null, 'nobody reads the keys');
+select throws_ok($$ select class_news('a1a1a1a1-0000-0000-0000-000000000001', now()) $$, '42501', null, 'nor asks for someone else''s news');
+select is((select jsonb_agg(k order by k) from jsonb_object_keys(class_notice(pg_temp.v('bkey'), 0)) k), '["new", "now"]'::jsonb, 'it answers with a time and kinds, nothing else');
+select is(class_notice(pg_temp.v('bkey')) -> 'new', '[]'::jsonb, 'the first look is only where to count from');
+select is(class_notice(pg_temp.v('old'), 0), null, 'the key it had before is dead');
+select is(pg_temp.news('bkey'), '["portion"]'::jsonb, 'a portion is new, asked with the app closed and nobody signed in');
+select is(pg_temp.news('bkey', interval '0'), '[]'::jsonb, 'and not twice');
+select is(pg_temp.news('tkey'), '[]'::jsonb, 'the teacher has nothing waiting');
 select pg_temp.act_as('b2b2b2b2-0000-0000-0000-000000000002');
 select is(class_state() -> 'study' -> 'portions' -> 0 ->> 's', '67', 'Bilal sees it');
 select is(class_study('{"prog":[{"id":"p000000101","n":6}],"note":{"held":[[78,1,40]],"due":2},"seen":["c000000001"]}') -> 'study' -> 'portions' -> 0 ->> 'prog', '6', 'six ayat learned in the app');
@@ -161,8 +186,15 @@ select is(class_can_upload('c3c3c3c3-0000-0000-0000-000000000003/' || pg_temp.v(
 select pg_temp.act_as('a1a1a1a1-0000-0000-0000-000000000001');
 select is(class_can_read(pg_temp.v('path')), true, 'the teacher can');
 insert into t select 'rec', pg_temp.who(pg_temp.v('bilal')) -> 'recs' -> 0 ->> 'id';
+select is(pg_temp.news('tkey'), '["rec"]'::jsonb, 'the teacher''s phone hears that a recording waits');
+select pg_temp.act_as('a1a1a1a1-0000-0000-0000-000000000001');
 select is(pg_temp.send(format('[{"t":"heard","id":"h000000102","who":"%s","kind":"new","s":67,"a":1,"b":10,"good":true,"line":0,"rec":%s,"por":"p000000101"}]', pg_temp.v('bilal'), pg_temp.v('rec'))), '[]'::jsonb, 'and answers it');
 select is(pg_temp.who(pg_temp.v('bilal')) -> 'recs' -> 0 -> 'new', 'false'::jsonb, 'then it is no longer new');
+select is(pg_temp.news('tkey'), '[]'::jsonb, 'nor on the teacher''s phone');
+select is(pg_temp.news('bkey'), '["answer"]'::jsonb, 'and the student''s phone hears there is an answer, not which');
+select pg_temp.act_as('b2b2b2b2-0000-0000-0000-000000000002');
+select is(jsonb_array_length(class_study('{"seen":["h000000102"]}') -> 'study' -> 'heard') > 0, true, 'he reads it');
+select is(pg_temp.news('bkey'), '[]'::jsonb, 'then it is not said again');
 reset role;
 insert into class_recordings (class, who, user_id, surah, ayah_from, ayah_to, path, bytes, secs, created_at)
   select class, who, user_id, 67, 11, 15, path || n, 1000, 30, now() - n * interval '1 hour' from class_recordings, generate_series(1, 2) n where path = (select v from t where k = 'path');
@@ -197,11 +229,16 @@ select is(class_join(pg_temp.v('code'), 'Sara', '13-15') ->> 'error', 'code', 'w
 select pg_temp.act_as('b2b2b2b2-0000-0000-0000-000000000002');
 select is(class_leave() -> 'study', 'null'::jsonb, 'Bilal leaves');
 select is(array_length(class_recordings_gone(), 1), 1, 'his recording is to be deleted');
+select is(pg_temp.news('bkey'), null, 'and his key stops answering');
 select pg_temp.act_as('a1a1a1a1-0000-0000-0000-000000000001');
 select is(pg_temp.send(format('[{"t":"back","who":"%s"}]', pg_temp.v('bilal'))) -> 0 ->> 'why', 'left', 'a teacher cannot pull back someone who left');
 select is(class_close(pg_temp.cid()) -> 'teach' -> 0 ->> 'closed_at' is not null, true, 'the class is closed');
 select is(jsonb_array_length(class_reopen(pg_temp.cid()) -> 'teach'), 1, 'and opened again');
 select is(jsonb_array_length(class_roster(pg_temp.cid()) -> 'people'), 3, 'with the children who were in it');
+
+reset role; set local role anon;
+select lives_ok($$ select class_notice_off((select v from t where k = 'tkey')) $$, 'notices switched off');
+select is(pg_temp.news('tkey'), null, 'end the key');
 
 -- 11. Guessing codes stops after ten.
 select pg_temp.act_as('e5e5e5e5-0000-0000-0000-000000000005');

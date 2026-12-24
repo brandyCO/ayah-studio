@@ -41,7 +41,8 @@ free month of everyone who teaches already starts that day.
 
 Tables (no table access, every call is a function): `classes`, `class_people` (joined, or kept with a `k…` id),
 `class_portions`, `class_heard`, `class_cheers`, `class_recordings`, `class_reports`, `class_tries`, `class_teachers`,
-`class_store`, `class_config`. Needs the Family migration before it. Tests: `supabase/tests/class.test.sql` (117).
+`class_store`, `class_notice_keys`, `class_config`. Needs the Family migration before it. Tests:
+`supabase/tests/class.test.sql` (135).
 
 - `class_apply(class, ops)` takes everything done at a lesson as small operations with ids made on the phone: the same ones
   sent twice change nothing. What it refuses comes back by op with a reason (`full`, `left`, `elsewhere`, `paused`, `often`).
@@ -77,11 +78,50 @@ on screen are always the store's own text. Left to test with a real store accoun
 | `src/together/cls.ts` | the calls, what this phone keeps per account, the queue of taps (`clsQ:`), the student's unsent progress (`clsOut:`) |
 | `src/together/clsRec.ts` | recordings: sent, waiting for internet, played, cleared |
 | `src/together/clsNotes.ts` | the bell, the reminder the day before a portion is due, marks the server refused |
+| `src/together/clsCheck.ts`, `ClassCheckPlugin.java` | notices with the app closed: the switch, the key, the words ("Notices" below) |
 | `src/native/screens/classDoor.ts` | every address: `#/class`, `#/class/{who}`, `#/class/join`, `#/cj/{token}`, `#/class/study` |
 | `classTeach.ts`, `classStudy.ts`, `classRecite.ts`, `classRecs.ts`, `classCards.ts`, `classBuy.ts`, `classParts.ts` | teacher, student, recording page, players, the cards on Goals, the plan, shared pieces |
 | `src/i18n/classroom.ts` | `cl()`, English and Arabic |
 
 A student's portion opens Learn's own lesson on those ayat, and what they learn there counts for the portion.
+
+## Notices
+
+Few and kind: for a student a new portion, the teacher's answer to a recording, and a portion due tomorrow; for a teacher one
+notice when recordings are waiting, never one for each. The text says what kind of news it is and the teacher's name, never a
+mark, a mistake, a student's name or which surah. One notice of a kind until the app is opened. A switch sits with the class's
+settings (student and teacher); the phone's leave is asked only where someone is waiting for the answer ("Tell me when
+… answers"), never at the start. The app never promises a time.
+
+- **Due tomorrow** is set on the phone itself (Android and iPhone, `@capacitor/local-notifications`), no server.
+- **The rest, Android only, until the app has real push**: `ClassCheckPlugin.java` asks the server every two hours
+  (WorkManager: only with a connection, not on a low battery, never in the user's quiet hours or 22:00–07:00 when they have
+  none), only for people in a class with the switch on. Two hours is the best case: phones that stop background work (Tecno,
+  Xiaomi…) bring it late or not at all, so the app also asks the class each time it is opened, and the bell has everything.
+  On an iPhone only "due tomorrow" comes by itself.
+- **The key** (`class_notice_key()`): 32 random bytes made for this phone, kept on the server as a hash. `class_notice(key,
+  since)` works without signing in and answers only `{now, new: ["portion", "answer", "rec"]}`, or nothing for a dead key.
+  A key stops working when its owner is in no class any more, switches notices off, signs out or deletes the account, or after
+  120 days; the phone then asks no more. At most 4 for one person.
+- **Load**: 100 classes of 20 students with their teachers, all with their own phones, are 2,100 phones × 8 checks a day =
+  about 16,800 calls a day (0.3 a second; the free server slows down at 40 to 70 a second) and about 0.5 GB of the free
+  plan's 5 GB a month (an answer is about 1 KB with its headers). Every hour would be 31,500 calls and 0.95 GB.
+
+**Real push** takes the place of the check and keeps the kinds (`class_news()`), the words and the notice itself
+(`ClassCheckPlugin.tell()`). What it needs from the owner, once, about ten minutes at a computer:
+
+1. Firebase console → project "Ayah Studio" → Project settings → Your apps → add an Android app with the package
+   `com.brandyco.ayahstudio` (if it is not there yet) → download `google-services.json`. For the iPhone add an Apple app with the
+   same bundle id and download `GoogleService-Info.plist`.
+2. Same settings → Service accounts → Generate new private key. The file is a password: it goes into Supabase → Edge
+   Functions → Secrets as `FCM_SERVICE_ACCOUNT`, never into the repository or a chat.
+3. iPhone only: Apple Developer → Keys → new key with "Apple Push Notifications service" → download the `.p8` once → Firebase →
+   Project settings → Cloud Messaging → Apple app configuration → upload it with its key id and the team id.
+4. Supabase → Account → Access tokens → a new token with Edge Functions "Read and write" → the GitHub secret
+   `SUPABASE_ACCESS_TOKEN` (today's token cannot deploy a function).
+
+Then the build side: `@capacitor-firebase/messaging`, a table of push tokens beside `class_notice_keys`, an Edge Function called
+when a portion is set, a recording answered or sent, the push entitlement on the iPhone, and Data safety's "device ids".
 
 ## Store forms
 
@@ -94,8 +134,7 @@ A student's portion opens Learn's own lesson on those ayat, and what they learn 
 
 ## Not in this version
 
-Push notifications (the app tells students and teachers only when it is opened, plus the reminder set on the phone), attendance, more
-than one teacher in a class, a page for parents, the class on the web.
+Real push (see "Notices"), attendance, more than one teacher in a class, a page for parents, the class on the web.
 
 ## When this branch is merged
 

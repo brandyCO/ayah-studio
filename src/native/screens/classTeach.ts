@@ -5,7 +5,7 @@ import { colN, row, type N } from '../nativeUi';
 import { nativeSheet } from '../kit';
 import { SEP, alpha, card, chip, iconArt, img, mix, signInHero, surface, tx, type Built, type Look, type Taps } from './base';
 import { overlay } from './overlay';
-import { GO, ask, ayahsOf, btn, cap, dayFull, dayWord, dueWord, editRange, green, head, letterDisc, link, loadSurahs, nameOf, orange, pickLine, pill, red, shapes, shareText, today, what, type RangeEdit } from './classParts';
+import { GO, ask, ayahsOf, btn, cap, dayFull, dayWord, dueWord, editRange, green, head, letterDisc, link, loadSurahs, nameOf, noticeOffer, noticeRow, onward, orange, pickLine, pill, red, shapes, shareText, today, what, type RangeEdit } from './classParts';
 import { BODIES, Living, WHITE, classSky, coin, face, faceOf, figOf, foot, hue, markCoin, meet, newLook, paper, portionCard, sky, skyTop, stand, starCard, wayOf, weekStars } from './classLook';
 import { account, onAccount } from '../../cloud/auth';
 import { cl, type ClassKey } from '../../i18n/classroom';
@@ -185,7 +185,7 @@ function openSettings(cid: string) {
   let name = c0.name, by = c0.by, first = true, busy = false, soon = 0;
   const pg = overlay('class-set', async (tp, L, close) => {
     const c = openClasses().find((x) => x.id === cid) ?? c0, r = roster(cid), all = classKept()?.teach ?? [];
-    const right = await iconArt('right', 18, L.muted), me = myFigureCode(), s = first; first = false;
+    const right = await onward(18, L.muted), me = myFigureCode(), s = first; first = false;
     const dirty = name.trim() !== c.name || by.trim() !== c.by;
     const f = (id: string, label: string) => colN({ gap: 6 }, tx(label, 14, L.muted, { wt: 800 }), colN({ id, h: 50, r: 14, bg: L.card, bd: [1.5, L.outline] }));
     const door = (k: string, label: string, sub: string, go: () => void, c1 = L.text) => row({ k, minH: 52, p: [8, 2, 8, 2], gap: 10, al: 'c', tap: tp.on(() => { haptic(6); go(); }), label }, colN({ grow: 1, gap: 1 }, tx(label, 17, c1, { wt: 800 }), sub ? tx(sub, 14, L.muted, { wt: 600 }) : null), img(right, 18));
@@ -197,7 +197,7 @@ function openSettings(cid: string) {
         await classSky('seen', name.trim() || c.name, by.trim() || c.by, await stand(me, 'salam')),
         colN({ gap: 12 }, f('f:name', cl('cl.name')), f('f:by', cl('cl.by')), dirty ? btn(L, cl('cl.save'), tp.on(save), 'go', { op: busy ? 0.6 : 1 }) : null),
         card(L, { gap: 0, p: [4, 14, 4, 14] }, door('inv', cl('cl.invite'), cl('cl.inviteSub'), () => openInvite(cid)), door('add', cl('cl.addKept'), cl('cl.addKeptSub'), () => openAdd(cid)),
-          r?.plan.selling ? door('plan', cl('cl.pl.title'), cl('cl.pl.used', { a: r.plan.used, b: r.plan.seats }), openPlan) : null),
+          await noticeRow(tp, L, 'teach', () => pg.paint()), r?.plan.selling ? door('plan', cl('cl.pl.title'), cl('cl.pl.used', { a: r.plan.used, b: r.plan.seats }), openPlan) : null),
         r?.gone.length ? colN({ gap: 8 }, cap(L, cl('cl.gone'), L.muted), card(L, { gap: 0, p: [4, 14, 4, 14] }, ...r.gone.map((g) => row({ k: g.who, minH: 52, gap: 10, al: 'c' }, letterDisc(g.who, g.name, 32, 0.6),
           tx(g.name, 17, L.text, { wt: 800, grow: 1, ln: 1 }), g.by === 'student' ? tx(cl('cl.goneLeft'), 14, L.muted, { wt: 600, fit: true }) : chip(L, cl('cl.putBack'), tp.on(() => { haptic(10); act(cid, { t: 'back', who: g.who }); })))))) : null,
         colN({ gap: 8 }, cap(L, cl('cl.classes'), L.muted), card(L, { gap: 0, p: [4, 14, 4, 14] },
@@ -302,7 +302,7 @@ export function mount(root: HTMLElement, at = ''): () => void {
     const sharing = live.filter((p) => p.days !== null), opened = sharing.filter((p) => openedToday(p)).length;
     const G = green(L), wait = waiting(c.id), list = sorted(r, by, wordsOf);
     const all = n > 0 && now === n && !r.people.some((x) => ['rec', 'ready'].includes(need(x, wordsOf).k)); // a new recording is still theirs to hear
-    const rt = await iconArt('right', 18, L.muted);
+    const rt = await onward(18, L.muted);
 
     // The class's evening: a point of light for each student, a star once they are heard.
     const SW = Math.max(280, Math.round(innerWidth - 32)), me = myFigureCode(), SH = me ? skyTop(n) + 116 : 130, dim = alpha(WHITE, 0.85);
@@ -339,7 +339,8 @@ export function mount(root: HTMLElement, at = ''): () => void {
     }
     // Everyone has something to learn (or the list is by name): giving one to several at once stays a tap away at the end.
     if (by === 'name' || !groups[2].length) rows.push(btn(L, cl('cl.give'), giveTo, 'grey', { k: 'give' }));
-    return { top, body: colN({ p: [14, 16, 60, 16], gap: 16 }, n - now < 2 ? mine.wait(tp, me) : null, planLine, sumup, wait ? tx(cl('cl.wait', { n: wait }), 14, L.muted, { wt: 700 }) : null, ...rows) };
+    const offer = r.people.some((p) => p.recs.length) ? await noticeOffer(tp, L, cl('cl.nt.tellRec'), () => scr.paint()) : null;
+    return { top, body: colN({ p: [14, 16, 60, 16], gap: 16 }, n - now < 2 ? mine.wait(tp, me) : null, planLine, sumup, wait ? tx(cl('cl.wait', { n: wait }), 14, L.muted, { wt: 700 }) : null, ...rows, offer) };
   }
   function glad(cid: string) {
     const k = `${cid}:${today()}`;

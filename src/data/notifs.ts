@@ -245,8 +245,8 @@ async function phone(add: NEntry[]) {
   const sent = read<{ d: string; n: number }>(SENT, { d: today, n: 0 });
   if (sent.d !== today) { sent.d = today; sent.n = 0; }
   if (sent.n >= 3) return;
-  // Wins that are goal notes already have their own note (ui/nudges.ts).
-  const pick = add.filter((e) => p.phone[e.g] && e.ty !== 'goal' && e.ty !== 'weekGoal' && e.ty !== 'all')
+  // Wins that are goal notes already have their own note (ui/nudges.ts), and so does the class (together/clsCheck.ts).
+  const pick = add.filter((e) => p.phone[e.g] && !e.ty.startsWith('cls') && e.ty !== 'goal' && e.ty !== 'weekGoal' && e.ty !== 'all')
     .sort((a, b) => ORDER.indexOf(a.g) - ORDER.indexOf(b.g));
   if (!pick.length) return;
   const { notifText } = await import('../ui/notifText');

@@ -9,6 +9,7 @@
 --   class_cheers     a fixed line to a joined student (no free text either way)
 --   class_recordings a recitation a student (13+) sent to the teacher: bucket `class-recordings`, 14 days
 --   class_store      a teacher's store subscription (Google Play / App Store), written only by the billing function
+--   class_notice_keys  a phone's key for the notices that come with the app closed (class_notice): it opens nothing else
 --   class_config     `selling`: off until the store products exist. Off = every class is open and the app says nothing of paying
 --
 -- Everything a teacher does in a lesson goes through class_apply(): small operations with ids made on the phone, so a class
@@ -152,6 +153,15 @@ create index if not exists class_store_user on public.class_store (user_id);
 create table if not exists public.class_tries (user_id uuid not null references auth.users (id) on delete cascade, at timestamptz not null default now());
 create index if not exists class_tries_user on public.class_tries (user_id, at);
 
+-- Notices with the app closed (docs/class.md): a phone asks class_notice() with its own key instead of keeping a sign-in in
+-- the background. Only the key's hash is here, and all it can ever learn is which kinds of news wait for this account.
+create table if not exists public.class_notice_keys (
+  hash text primary key,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  made_at timestamptz not null default now()
+);
+create index if not exists class_notice_keys_user on public.class_notice_keys (user_id, made_at desc);
+
 -- A student reports the class or its teacher; the owner reads them in the SQL editor.
 create table if not exists public.class_reports (
   id bigint generated always as identity primary key,
@@ -167,7 +177,7 @@ do $$
 declare x text;
 begin
   foreach x in array array['class_config', 'class_teachers', 'classes', 'class_people', 'class_portions', 'class_heard',
-    'class_cheers', 'class_recordings', 'class_store', 'class_tries', 'class_reports'] loop
+    'class_cheers', 'class_recordings', 'class_store', 'class_tries', 'class_reports', 'class_notice_keys'] loop
     execute format('alter table public.%I enable row level security', x);
     execute format('revoke all on public.%I from public, anon, authenticated', x);
   end loop;
@@ -282,7 +292,7 @@ begin
     'teach', (select coalesce(jsonb_agg(public.class_info(x) order by x.created_at), '[]'::jsonb) from public.classes x
               where x.teacher = me and (x.closed_at is null or x.closed_at > now() - interval '30 days')),
     'plan', case when exists (select 1 from public.class_teachers t where t.user_id = me) then public.class_plan(me) end,
-    'study', study);
+    'study', study, 'now', floor(extract(epoch from now()) * 1000)::bigint);
 end $$;
 
 create or replace function public.class_state() returns jsonb
@@ -527,6 +537,15 @@ language sql stable security definer set search_path = '' set jit = off as $$
   from g, unnest(g.mr) r;
 $$;
 
+-- A recording waiting for the teacher: not marked, the same ayat not heard since, and not recorded again since.
+create or replace function public.class_waits(r public.class_recordings) returns boolean
+language sql stable set search_path = '' as $$
+  select not exists (select 1 from public.class_heard y where y.class = r.class and y.who = r.who and (y.recording = r.id
+      or (y.surah = r.surah and y.ayah_from <= r.ayah_from and y.ayah_to >= r.ayah_to and y.at > r.created_at)))
+    and not exists (select 1 from public.class_recordings z where z.class = r.class and z.who = r.who and not z.gone
+      and z.surah = r.surah and z.ayah_from = r.ayah_from and z.ayah_to = r.ayah_to and z.created_at > r.created_at);
+$$;
+
 -- Everything the teacher's screens need, in one answer (the phone keeps it and paints from it first). A joined student's
 -- character, streak and days come only while they share. `days` = this week's days they opened the Quran (joined), `hdays` =
 -- this week's days the teacher heard them: bits, Saturday first.
@@ -561,11 +580,7 @@ begin
         'held', public.class_held(c.id, p.who),
         'recs', (select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 's', r.surah, 'a', r.ayah_from, 'b', r.ayah_to, 'secs', r.secs,
             'path', r.path, 'por', r.portion, 'at', r.created_at,
-            -- Waiting for the teacher: not marked, the same ayat not heard since, and not recorded again since.
-            'new', not exists (select 1 from public.class_heard y where y.class = r.class and y.who = r.who and (y.recording = r.id
-                or (y.surah = r.surah and y.ayah_from <= r.ayah_from and y.ayah_to >= r.ayah_to and y.at > r.created_at)))
-              and not exists (select 1 from public.class_recordings z where z.class = r.class and z.who = r.who and not z.gone
-                and z.surah = r.surah and z.ayah_from = r.ayah_from and z.ayah_to = r.ayah_to and z.created_at > r.created_at)) order by r.created_at desc), '[]'::jsonb)
+            'new', public.class_waits(r)) order by r.created_at desc), '[]'::jsonb)
           from public.class_recordings r where r.class = c.id and r.who = p.who and p.share and not r.gone and r.expires_at > now()),
         'cheered', (select max(y.at) from public.class_cheers y where y.class = c.id and y.who = p.who)
       ) order by p.joined_at, p.who), '[]'::jsonb)
@@ -896,6 +911,63 @@ begin
       from public.class_store where user_id = me));
 end $$;
 
+-- ---------------------------------------------------------------- notices with the app closed
+
+-- What came for someone since a moment, as kinds only (never a name, an ayah or a mark):
+--   portion   the teacher set something new          answer   the teacher answered a recording
+--   rec       recordings wait for this teacher (one kind however many)
+-- Real push, when the app has it, sends the same kinds from here.
+create or replace function public.class_news(u uuid, since timestamptz) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(k), '[]'::jsonb) from (
+    select 'portion' as k where exists (select 1 from public.class_people p join public.classes c on c.id = p.class and c.closed_at is null
+      join public.class_portions x on x.class = p.class and x.who = p.who
+      where p.user_id = u and p.gone_at is null and x.state = 'open' and not x.ready and x.created_at > since)
+    union all
+    select 'answer' where exists (select 1 from public.class_people p join public.classes c on c.id = p.class and c.closed_at is null
+      join public.class_heard h on h.class = p.class and h.who = p.who
+      where p.user_id = u and p.gone_at is null and h.recording is not null and h.seen_at is null and h.made_at > since)
+    union all
+    select 'rec' where exists (select 1 from public.classes c join public.class_recordings r on r.class = c.id
+      join public.class_people p on p.class = r.class and p.who = r.who and p.gone_at is null and p.share
+      where c.teacher = u and c.closed_at is null and not r.gone and r.expires_at > now() and r.created_at > since and public.class_waits(r))
+  ) n;
+$$;
+
+-- Whether someone teaches an open class or studies in one: nobody else has notices, and their keys stop answering.
+create or replace function public.class_has(u uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.classes c where c.teacher = u and c.closed_at is null)
+    or exists (select 1 from public.class_people p join public.classes c on c.id = p.class and c.closed_at is null where p.user_id = u and p.gone_at is null);
+$$;
+
+-- A key for this phone (null without a class). The one it had goes; an account keeps the newest 4.
+create or replace function public.class_notice_key(p_old text default null) returns text
+language plpgsql volatile security definer set search_path = '' as $$
+declare me uuid := public.fam_me(); k text := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
+begin
+  delete from public.class_notice_keys where user_id = me and (hash = encode(sha256(coalesce(p_old, '')::bytea), 'hex')
+    or hash in (select x.hash from public.class_notice_keys x where x.user_id = me order by x.made_at desc, x.hash offset 3));
+  if not public.class_has(me) then return null; end if;
+  insert into public.class_notice_keys (hash, user_id) values (encode(sha256(k::bytea), 'hex'), me);
+  return k;
+end $$;
+
+-- Asked by the phone every two hours by day, signed in or not: null = the key is no longer good (left the class, signed
+-- out, older than 120 days) and the phone stops asking; else the kinds that came since `p_since` (ms, the last answer's `now`).
+create or replace function public.class_notice(p_key text, p_since bigint default null) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('now', floor(extract(epoch from now()) * 1000)::bigint,
+    'new', case when p_since is null then '[]'::jsonb else public.class_news(k.user_id, greatest(now() - interval '7 days', to_timestamp(p_since / 1000.0))) end)
+  from public.class_notice_keys k where k.hash = encode(sha256(p_key::bytea), 'hex') and k.made_at > now() - interval '120 days' and public.class_has(k.user_id);
+$$;
+
+-- Notices switched off, or signed out: the key itself is what may end it.
+create or replace function public.class_notice_off(p_key text) returns void
+language sql volatile security definer set search_path = '' as $$
+  delete from public.class_notice_keys where hash = encode(sha256(p_key::bytea), 'hex');
+$$;
+
 -- Nightly: people gone and classes closed over 30 days, old cheers, tries, answered reports' names stay for the owner.
 create or replace function public.class_tidy() returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
@@ -912,6 +984,7 @@ begin
   delete from public.class_portions where state <> 'open' and ended_at < now() - interval '400 days';
   delete from public.class_tries where at < now() - interval '2 days';
   delete from public.class_reports where at < now() - interval '400 days';
+  delete from public.class_notice_keys where made_at < now() - interval '120 days' or not public.class_has(user_id);
   return jsonb_build_object('recordings', a, 'classes', b, 'people', d);
 end $$;
 
@@ -944,8 +1017,11 @@ begin
     'class_preview(text)', 'class_join(text, text, text, boolean, boolean)', 'class_study(jsonb)', 'class_leave()', 'class_report(text)',
     'class_can_upload(text)', 'class_can_read(text)', 'class_can_clear(text)',
     'class_recording_add(text, integer, integer, integer, integer, text)', 'class_recording_drop(bigint)', 'class_recordings_gone()',
-    'class_recordings_purged(text[])', 'class_my_data()'] loop
+    'class_recordings_purged(text[])', 'class_my_data()', 'class_notice_key(text)'] loop
     execute format('grant execute on function public.%s to authenticated', f);
+  end loop;
+  foreach f in array array['class_notice(text, bigint)', 'class_notice_off(text)'] loop
+    execute format('grant execute on function public.%s to anon, authenticated', f);
   end loop;
   foreach f in array array['class_store_keep(uuid, text, text, integer, text, timestamptz, boolean, text)',
     'class_store_update(text, timestamptz, boolean, text)', 'class_selling(boolean)', 'class_orphan_files()'] loop
