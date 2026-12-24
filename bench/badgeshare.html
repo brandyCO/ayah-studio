@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Badge share card</title>
+<style>@font-face { font-family: 'Nunito'; src: url('/fonts/Nunito-latin.woff2') format('woff2'); font-weight: 200 1000; } body { margin: 0; background: #222; } canvas { width: 360px; margin: 6px; }</style>
+<!-- The badge share card (src/ui/badgeShare.ts): ?ids=pages-1,streak-4&fig=0 -->
+<body><script type="module">
+const q = new URLSearchParams(location.search);
+if (q.get('fig') !== '0') localStorage.setItem('rankFigure', (await import('/src/ui/figure.ts')).encode((await import('/src/ui/figure.ts')).DEFAULT));
+const i = await import('/src/i18n/index.ts'); await i.initI18n?.(); await import('/src/i18n/late.ts');
+const { BADGES } = await import('/src/data/badges.ts');
+const { badgeCanvas } = await import('/src/ui/badgeShare.ts');
+for (const id of (q.get('ids') ?? 'pages-0,streak-2,lessons-4').split(',')) {
+  const def = BADGES.find((b) => b.id === id); if (!def) continue;
+  document.body.append(await badgeCanvas(def, '2026-12-24'));
+}
+window.__ready = true;
+</script>

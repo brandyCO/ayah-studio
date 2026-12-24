@@ -18,6 +18,7 @@ import { haptic, toast } from '../../ui/dom';
 import { pageLast, pageSeconds, stats, weekOf, type Period, type Stats } from '../../data/journey';
 import { badgeDone, badgeStates, type BadgeState } from '../../data/badges';
 import { badgeGoal, badgeName, tierName } from '../../i18n/badges';
+import { dyt } from '../../i18n/daily';
 import { BADGE_LIGHT } from '../../data/goals';
 import { claimBadgeMoment } from '../../data/goalActions';
 import { bookmarks } from '../../data/bookmarks';
@@ -220,7 +221,14 @@ async function statsPage(tp: Taps, L: Look): Promise<Built> {
   const tapB = (b: BadgeState) => tp.on(() => {
     if (b.earned && !badgeDone(b.def.id)) { void claimBadgeMoment(b.def); return; }
     haptic(6);
-    toast(b.earned ? `${badgeName(b.def)} · ${t('bd.earned', { date: new Intl.DateTimeFormat(locale(), { dateStyle: 'medium' }).format(parse(b.earned)) })}` : `${badgeName(b.def)} · ${badgeGoal(b.def)}`);
+    // An earned badge opens its own sheet with Share (the badge share card); one still to earn says what it takes.
+    if (b.earned) {
+      const when = t('bd.earned', { date: new Intl.DateTimeFormat(locale(), { dateStyle: 'medium' }).format(parse(b.earned)) });
+      void import('./dialogs').then((m) => m.openBadgeNative({ tier: b.def.tier, icon: b.def.icon, name: badgeName(b.def), goal: badgeGoal(b.def), when,
+        share: dyt('dy.share'), close: t('common.close'), onShare: () => void import('../../ui/badgeShare').then((x) => x.shareBadge(b.def, b.earned)) }));
+      return;
+    }
+    toast(`${badgeName(b.def)} · ${badgeGoal(b.def)}`);
   });
   const claimRows = await Promise.all(waiting.map(async (b) => row({ k: `cl:${b.def.id}`, gap: 12, p: [12, 14, 12, 14], r: 20, tap: tapB(b), label: badgeName(b.def),
     g: { a: 160, s: [[0, alpha(L.accent, 0.22)], [1, alpha(L.accent, 0.08)]] }, bd: [1.5, L.accent], edge: [3, alpha(L.accent, 0.5)] },

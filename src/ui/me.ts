@@ -23,6 +23,7 @@ import { addMemorised, addDays, PAGE_TIMES, pageSeconds, setPageSeconds, stats, 
 import { CUSTOM_MAX, CUSTOM_TIMES, DHIKR, DHIKR_GOALS, MEMO_GOALS, PACES, PAGE_GOALS, REEL_GOALS, acceptTip, choosePace, dismissTip, goalTip, goals, needsPace, setGoals, todayGoals, type CustomGoal, type DhikrId, type GoalProgress, type GoalTip, type Pace } from '../data/goals';
 import { badgeDone, badgeStates, type BadgeDef, type BadgeGroup, type BadgeState } from '../data/badges';
 import { badgeGoal, badgeName, bt, tierName, type BadgeKey } from '../i18n/badges';
+import { dyt } from '../i18n/daily';
 import { iconCard, newIconCard, seasonOfferCard } from './appIcons';
 import { badgeMoment } from '../data/claims';
 import { addCustom, claimBadge, claimGoal, goalClaimed, lightOn } from '../data/journey';
@@ -185,7 +186,8 @@ export function openBadge(b: BadgeState, fresh = false) {
       h('h3', {}, badgeName(b.def)),
       h('p', { class: 'muted' }, badgeGoal(b.def)),
       b.earned
-        ? h('p', { class: 'bd-when' }, t('bd.earned', { date: new Intl.DateTimeFormat(locale(), { dateStyle: 'medium' }).format(parse(b.earned)) }))
+        ? h('div', {}, h('p', { class: 'bd-when' }, t('bd.earned', { date: new Intl.DateTimeFormat(locale(), { dateStyle: 'medium' }).format(parse(b.earned)) })),
+          h('button', { class: 'primary brand-btn', type: 'button', onclick: () => void import('./badgeShare').then((m) => m.shareBadge(b.def, b.earned)) }, dyt('dy.share')))
         : h('div', { class: 'bd-progress' }, h('span', { style: `width:${Math.round((100 * b.have) / n)}%` }), h('b', {}, b.def.fam === 'league' ? `${b.have} / ${n}` : `${b.have.toLocaleString()} / ${n.toLocaleString()}`))));
 }
 
