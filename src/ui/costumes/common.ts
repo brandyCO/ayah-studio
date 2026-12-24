@@ -92,7 +92,7 @@ export interface Sleeve {
 }
 /** A sleeve from the shoulder to the wrist. `hole`: the armhole as seen, which it fills, so it comes out from under the
  *  garment's edge; `lit`: where it runs on into the body, so no dark line parts them; `more`: cloth that hangs from it. */
-export function sleeve(v: View, sd: number, L: Limb, tone: Tone, o: { w: [number, number, number]; hand?: number; hole?: string; lit?: string[]; more?: (s: Sleeve) => string[] }): Sleeve {
+export function sleeve(v: View, sd: number, L: Limb, tone: Tone, o: { w: [number, number, number]; hand?: number; hole?: string; lit?: string[]; more?: (s: Sleeve) => string[]; /** How far its light side is moved: how broad its shade is. */ sh?: P2; /** Without the fold at its elbow. */ plain?: boolean; cast?: string[] }): Sleeve {
   const [w0, w1, w2] = o.w, dir = L.h.map((x, i) => x - L.e[i]) as P3, l = Math.hypot(...dir) || 1, up = L.e.map((x, i) => x - L.s[i]) as P3, lu = Math.hypot(...up) || 1;
   const wr = mixP(L.h, L.e, Math.min(0.5, (o.hand ?? 15) / l)), ru = Math.min(11, lu * 0.4), rf = Math.min(11, l * 0.35), a = mixP(L.e, L.s, ru / lu), b = mixP(L.e, L.h, rf / l);
   const P: P2[] = [], W: number[] = [], put = (p: P3, w: number) => { P.push(v.at(p)); W.push(w); };
@@ -115,10 +115,10 @@ export function sleeve(v: View, sd: number, L: Limb, tone: Tone, o: { w: [number
   const s2: P2 = P[0], A = Math.atan2(s2[1] - e[1], s2[0] - e[0]), B = Math.atan2(last[1] - e[1], last[0] - e[0]);
   let turn = B - A; while (turn > Math.PI) turn -= 2 * Math.PI; while (turn < -Math.PI) turn += 2 * Math.PI;
   const bend = Math.abs(turn), H = A + turn / 2, q = Math.min(26, w1 / Math.max(0.35, Math.sin(bend / 2))), c: P2 = [e[0] + Math.cos(H) * q, e[1] + Math.sin(H) * q];
-  const g = H + Math.PI + 0.3, fold = bend < 2.4 && ln(s2, e) > 14 ? leaf(soften([[c[0] + Math.cos(H) * 26, c[1] + Math.sin(H) * 26], [c[0] + Math.cos(g) * w1 * 0.6, c[1] + Math.sin(g) * w1 * 0.6], [c[0] + Math.cos(g + 0.45) * w1 * 1.25, c[1] + Math.sin(g + 0.45) * w1 * 1.25]], 16), 5.4) : '';
+  const g = H + Math.PI + 0.3, fold = !o.plain && bend < 2.4 && ln(s2, e) > 14 ? leaf(soften([[c[0] + Math.cos(H) * 26, c[1] + Math.sin(H) * 26], [c[0] + Math.cos(g) * w1 * 0.6, c[1] + Math.sin(g) * w1 * 0.6], [c[0] + Math.cos(g + 0.45) * w1 * 1.25, c[1] + Math.sin(g + 0.45) * w1 * 1.25]], 16), 5.4) : '';
   if (S.open < -0.1) S.upper = rope(P.slice(0, mid - 3), W.slice(0, mid - 3), true);
   const all = rope(P, W, false, bent);
-  S.svg = mass([all, ...more, o.hole], tone, { dx: -4.5, dy: -4, lit: o.lit, cast: [fold] });
+  S.svg = mass([all, ...more, o.hole], tone, { dx: o.sh?.[0] ?? -4.5, dy: o.sh?.[1] ?? -4, lit: o.lit, cast: [fold, ...(o.cast ?? [])] });
   return S;
 }
 

@@ -282,9 +282,9 @@ export function rope(P: P2[], W: number[], open = false, flat?: number): string 
 export const shift = (d: string | undefined, x: number, y: number) => (d ?? '').replace(/A[\d.]+,[\d.]+ \d+ \d \d |(-?[\d.]+),(-?[\d.]+)/g, (m, a, b) => (a === undefined ? m : `${f1(+a + x)},${f1(+b + y)}`));
 
 // ---------- paint
-export interface Tone { c: string; sh: string; op: number }
+export interface Tone { c: string; sh: string; op: number; /** Its lit edge, towards the light. */ hi?: string }
 /** The same drawing in its own darker colours. */
-const dusk = (svg: string) => svg.replace(/#([0-9A-Fa-f]{6})/g, (_, h) => `#${[0.87, 0.73, 0.83].map((k, i) => Math.round(parseInt(h.slice(i * 2, i * 2 + 2), 16) * k).toString(16).padStart(2, '0')).join('')}`);
+const dusk = (svg: string, by: P3 = [0.87, 0.73, 0.83]) => svg.replace(/#([0-9A-Fa-f]{6})/g, (_, h) => `#${by.map((k, i) => Math.round(parseInt(h.slice(i * 2, i * 2 + 2), 16) * k).toString(16).padStart(2, '0')).join('')}`);
 /** Several outlines as one: a mask, since Chromium joins the paths of a clip by geometry and now and then loses the part
  *  where two of them overlap (a buckle became a hole in its belt). One outline alone is a plain clip. */
 const union = (id: string, S: string[]) => (S.length > 1 ? `<mask id="${id}" maskUnits="userSpaceOnUse" x="-260" y="-260" width="520" height="620">${S.map((d) => `<path d="${d}" fill="#fff"/>`).join('')}</mask>` : `<clipPath id="${id}">${S.map((d) => `<path d="${d}"/>`).join('')}</clipPath>`);
@@ -294,12 +294,13 @@ const held = (id: string, S: string[]) => `${S.length > 1 ? 'mask' : 'clip-path'
  *  only: what lies over it and darkens it (`cast`) is joined to its own dark side, never laid on it twice; `lit` keeps the
  *  dark side away where the piece runs on into another (a shoulder into its sleeve). `over`: a pattern whose own colours
  *  turn to their own darker ones in the shade, so gold and cream never go grey under it. */
-export function mass(shapes: (string | undefined)[], t: Tone, o: { inner?: string; dx?: number; dy?: number; cut?: string; under?: string; over?: string; cast?: (string | undefined)[]; lit?: (string | undefined)[] } = {}): string {
+export function mass(shapes: (string | undefined)[], t: Tone, o: { inner?: string; dx?: number; dy?: number; cut?: string; under?: string; over?: string; cast?: (string | undefined)[]; lit?: (string | undefined)[]; /** How `over`'s colours darken (red, green, blue). */ dusk?: P3; /** How broad its lit edge is (0: none). */ hi?: number } = {}): string {
   const S = shapes.filter((d): d is string => !!d);
   if (!S.length) return '';
   const a = nid(), b = nid(), P = (x: string) => S.map((d) => `<path d="${d}"${x}/>`).join(''), dx = o.dx ?? -5, dy = o.dy ?? -5;
-  let g = `${union(a, S)}<mask id="${b}" maskUnits="userSpaceOnUse" x="-260" y="-260" width="520" height="620"><rect x="-260" y="-260" width="520" height="620" fill="#fff"/><g transform="translate(${f1(dx)} ${f1(dy)})">${P(' fill="#000"')}</g>${(o.lit ?? []).filter(Boolean).map((d) => `<path d="${d}" fill="#000"/>`).join('')}${(o.cast ?? []).filter(Boolean).map((d) => `<path d="${d}" fill="#fff"/>`).join('')}</mask>`
-    + `<g ${held(a, S)}>${P(` fill="${t.c}"`)}${o.inner ?? ''}${o.under ?? ''}<rect x="-260" y="-260" width="520" height="620" fill="${t.sh}" fill-opacity="${t.op}" mask="url(#${b})"/>${o.over ? `${o.over}<g mask="url(#${b})">${dusk(o.over).replace(/id="(\w+)"/g, 'id="$1d"').replace(/url\(#(\w+)\)/g, 'url(#$1d)')}</g>` : ''}</g>`;
+  const e = nid(), hw = t.hi ? o.hi ?? 2.6 : 0, edge = hw ? `<mask id="${e}" maskUnits="userSpaceOnUse" x="-260" y="-260" width="520" height="620"><rect x="-260" y="-260" width="520" height="620" fill="#fff"/><g transform="translate(${f1(hw * 0.8)} ${f1(hw)})">${P(' fill="#000"')}</g><rect x="-260" y="-260" width="520" height="620" fill="#000" mask="url(#${b})"/></mask>` : '';
+  let g = `${union(a, S)}${edge}<mask id="${b}" maskUnits="userSpaceOnUse" x="-260" y="-260" width="520" height="620"><rect x="-260" y="-260" width="520" height="620" fill="#fff"/><g transform="translate(${f1(dx)} ${f1(dy)})">${P(' fill="#000"')}</g>${(o.lit ?? []).filter(Boolean).map((d) => `<path d="${d}" fill="#000"/>`).join('')}${(o.cast ?? []).filter(Boolean).map((d) => `<path d="${d}" fill="#fff"/>`).join('')}</mask>`
+    + `<g ${held(a, S)}>${P(` fill="${t.c}"`)}${o.inner ?? ''}${hw ? `<rect x="-260" y="-260" width="520" height="620" fill="${t.hi}" mask="url(#${e})"/>` : ''}${o.under ?? ''}<rect x="-260" y="-260" width="520" height="620" fill="${t.sh}" fill-opacity="${t.op}" mask="url(#${b})"/>${o.over ? `${o.over}<g mask="url(#${b})">${dusk(o.over, o.dusk).replace(/id="(\w+)"/g, 'id="$1d"').replace(/url\(#(\w+)\)/g, 'url(#$1d)')}</g>` : ''}</g>`;
   // `cut`: a hole through it (a hood's opening).
   if (o.cut) { const c = nid(); g = `<clipPath id="${c}"><path clip-rule="evenodd" d="M-260,-260H260V360H-260Z${o.cut}"/></clipPath><g clip-path="url(#${c})">${g}</g>`; }
   return g;
