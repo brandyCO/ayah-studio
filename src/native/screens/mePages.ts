@@ -476,6 +476,7 @@ async function prayerPage(tp: Taps, L: Look): Promise<Built> {
 /** #/me/wardrobe: new earned pieces waiting in a chest (opened with the chest moment), then the way into the
  *  builder's wardrobe. */
 async function wardrobePage(tp: Taps, L: Look): Promise<Built> {
+  const warm = warming; // read before the first await: set only while warmWardrobe starts it
   const top = await back(tp, L, mpt('mp.wardrobe'));
   const { earnedPieces, grantPiece } = await import('../../data/wardrobe');
   const { WEIGHT, pieceArt } = await import('../../ui/wardrobeCard');
@@ -488,6 +489,7 @@ async function wardrobePage(tp: Taps, L: Look): Promise<Built> {
     b.openBuilder({ figure: code, wins: 0 }, () => scr?.paint(), 'wardrobe');
   }));
   let waiting: N | null = null;
+  let openChest: string | null = null;
   if (ids.length) {
     const best = ids.reduce((m, id) => Math.max(m, WEIGHT[WARDROBE[id].r]), 0);
     const { chestArt, chestTier } = await import('../../ui/chest');
@@ -501,18 +503,12 @@ async function wardrobePage(tp: Taps, L: Look): Promise<Built> {
       await celebrate({ kind: 'chest', kicker: rt('fb.newKicker'), title: rt('fb.newTitle'), sub: howText(WARDROBE[ids[0]].how, ids[0]), loot }, null, best);
       scr?.paint();
     });
+    openChest = open;
     waiting = card(L, { k: 'new', tap: open, label: rt('fb.newTitle') },
       row({ gap: 12 }, colN({ w: 96, h: 92 }, img(chestK, 96, 92)), colN({ grow: 1, gap: 4 }, tx(rt('fb.newTitle'), 17, L.text, { wt: 900 }),
         tx(ids.length > 1 ? rt('fb.newSub', { n: ids.length }) : rt('fb.newSub1'), 13, L.muted), row({ gap: 6 }, ...peeks.map((k) => colN({ w: 40, h: 40 }, img(k, 40)))))));
   }
   const shirtK = await iconArt('shirt', 20, L.ink);
-  // What is already theirs, rarest first.
-  const { ownsPiece } = await import('../../data/wardrobe');
-  const ORDER = ['mythic', 'legendary', 'epic', 'rare', 'cute'];
-  const mine = Object.keys(WARDROBE).filter((id) => ownsPiece(id)).sort((a, b) => ORDER.indexOf(WARDROBE[a].r) - ORDER.indexOf(WARDROBE[b].r));
-  const minePics = await Promise.all(mine.slice(0, 12).map((id) => drawnLater(`wd-p:${id}:56`, () => pieceArt(id, 56), 56, 56)));
-  const owned = mine.length ? card(L, { k: 'mine', tap: dress, label: mpt('mp.wardrobeGo') }, tx(`${rt('fb.tab.wardrobe')} · ${mine.length}`, 16, L.text, { wt: 900 }),
-    row({ wrap: true, gap: 8 }, ...minePics.map((k, i) => colN({ w: 64, h: 64, r: 14, al: 'c', jc: 'c', bg: L.soft, k: mine[i], tap: dress, label: mpt('mp.wardrobeGo') }, img(k, 56))))) : null;
   // The wardrobe itself: the character stands between its open cedar doors on a rail of hangers, one chunky button.
   const code = myFigureCode();
   // The character standing in the wardrobe as a picture of its own (a moving one was cut by the wardrobe's box and
@@ -533,26 +529,156 @@ async function wardrobePage(tp: Taps, L: Look): Promise<Built> {
     tx(mpt('mp.wardrobeText'), 15, L.muted, { lh: 22, ta: 'c' }),
     colN({ ...bb, minH: 50, p: [13, 18, 13, 18], r: bb.r ?? 16, al: 'c', jc: 'c', tap: dress, label: mpt('mp.wardrobeGo') },
       row({ gap: 8, fit: true }, img(shirtK, 20), tx(mpt('mp.wardrobeGo'), 17, '#ffffffff', { wt: 900 }))));
-  // What can still be won: the next few pieces, each with how it comes.
-  const { howText } = await import('../../ui/howText');
+  return { top, body: colN({ gap: 14, p: [6, 16, 120, 16] }, waiting, hero, ...(warm ? [] : await collection(tp, L, ids, openChest))) };
+}
+
+/** The wardrobe as a collection (owner 2026-12-24, "screens that show off and sell looks"; costume rulebook: a collection
+ *  screen with grey silhouettes): how many of the pieces this character can wear are theirs, then a section for each way
+ *  pieces come (streaks, league weeks, the seasons, companions and mounts) with its own "n of m". A piece that is theirs
+ *  shows in colour on their own character in its rarity's frame; one still to win is its grey shape, with how it comes or
+ *  a bar to it. Every tile opens the builder with that piece on (a locked one is tried on, never worn). */
+let wdAllPets = false;
+async function collection(tp: Taps, L: Look, waiting: string[], openChest: string | null): Promise<N[]> {
+  const [{ WARDROBE, options, parse, DEFAULT, figureSvg, bustMarkup, wearing }, { ANIMALS, ANIMAL_ORDER }, { ownsPiece, streakNeed, badgeFor },
+    { howText }, { rt }, { sht }, { pieceView }] = await Promise.all([import('../../ui/figure'), import('../../ui/animals'),
+    import('../../data/wardrobe'), import('../../ui/howText'), import('../../i18n/ranks'), import('../../i18n/shop'), import('../../ui/pieceView')]);
+  const code = myFigureCode();
+  const me = parse(code) ?? { ...DEFAULT };
   const RC: Record<string, string> = { cute: '#ffff7eb6', rare: '#ff3d8bfd', epic: '#ff8b5cf6', legendary: '#ffe6a100', mythic: '#ffe0458f' };
-  const toWin = Object.keys(WARDROBE).filter((id) => !ownsPiece(id) && !ids.includes(id)).sort((a, b) => ORDER.indexOf(WARDROBE[b].r) - ORDER.indexOf(WARDROBE[a].r)).slice(0, 6);
-  const winTiles = await Promise.all(toWin.map(async (id) => {
-    const c = RC[WARDROBE[id].r] ?? L.accent;
-    return colN({ k: `tw:${id}`, tap: dress, label: howText(WARDROBE[id].how, id), grow: 1, al: 'c', gap: 4, p: [8, 6, 10, 6], r: 16, bg: L.card, g: { a: 180, s: [[0, mix(c, L.card, 0.18)], [0.6, mix(c, L.card, 0.18)], [0.6, L.card], [1, L.card]] }, bd: [2, mix(c, L.card, 0.45)], edge: [4, mix(c, L.card, 0.5)] },
-      row({ p: [1, 7, 1, 7], r: 99, fit: true, bg: c, self: 's' } as Partial<N>, tx(rt(`fb.r.${WARDROBE[id].r}` as never).toUpperCase(), 9, '#ffffffff', { wt: 900 })),
-      colN({ w: 56, h: 56 }, img(await drawnLater(`wd-p:${id}:56`, () => pieceArt(id, 56), 56, 56), 56)),
-      tx(howText(WARDROBE[id].how, id), 11, L.muted, { wt: 800, ta: 'c', ln: 3 }));
-  }));
-  const winRows: N[] = [];
-  for (let i = 0; i < winTiles.length; i += 3) { const r = winTiles.slice(i, i + 3); while (r.length < 3) r.push(colN({ grow: 1 })); winRows.push(row({ gap: 8, al: 'x', k: `wr${i}` }, ...r)); }
-  return { top, body: colN({ gap: 14, p: [6, 16, 120, 16] }, waiting, hero, owned,
-    winRows.length ? tx(rt('fb.wardrobeSub'), 14, L.muted, { wt: 700 }) : null, ...winRows) };
+  const ORDER = ['mythic', 'legendary', 'epic', 'rare', 'cute'];
+  // Pieces this body can wear, never the Devoted looks (shown only once Devoted can be had).
+  const fits = (id: string) => { const [sl, v] = id.split(':'); return WARDROBE[id].how !== 'devoted' && options(sl as never, me).includes(Number(v)); };
+  const ids = Object.keys(WARDROBE).filter(fits);
+  // Earned and waiting in the chest counts as theirs (it shows in colour with New, and opens the chest).
+  const isNew = (id: string) => waiting.includes(id) && !ownsPiece(id);
+  const mine = (id: string) => ownsPiece(id) || isNew(id);
+  const best = streak().best;
+  const bstates = new Map(badgeStates().map((b) => [b.def.id, b]));
+  const progress = (id: string): [number, number] | null => {
+    const how = WARDROBE[id].how, need = streakNeed(how);
+    if (need) return [Math.min(best, need), need];
+    const b = badgeFor(how), st = b ? bstates.get(b) : undefined;
+    return st ? [Math.min(st.have, st.def.need), st.def.need] : null;
+  };
+  const W = Math.min(innerWidth, 720) - 32, cw = Math.floor((W - 16) / 3), A = Math.min(cw - 16, 96);
+  // The picture: an animal alone and large, a background as the disc behind the bust, anything worn on the user's own
+  // character (cropped to the hands or the head where it is small). Still to win: the same picture as a flat grey shape.
+  const art = (id: string, locked: boolean): HTMLElement => {
+    const [slot, v] = id.split(':');
+    const box = document.createElement('span');
+    // Grey like a locked award: every detail still there, so what it is reads even at 48 px (a flat shape of a held
+    // thing or glasses did not).
+    const shade = locked ? `filter:grayscale(1)${L.dark ? ' brightness(.8)' : ' contrast(.8)'};opacity:${L.dark ? 0.55 : 0.62};` : '';
+    box.style.cssText = `display:block;width:${A}px;height:${A}px;${shade}`;
+    if (slot === 'pet') {
+      const ns = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(ns, 'svg');
+      svg.setAttribute('width', String(A)); svg.setAttribute('height', String(A));
+      svg.innerHTML = `<g>${ANIMALS[Number(v)]?.art() ?? ''}</g>`;
+      // Measured in the page once, so every animal fills its tile whatever its own units.
+      const host = document.createElement('div');
+      host.style.cssText = 'position:fixed;left:-9999px;top:0;visibility:hidden';
+      host.append(svg); document.body.append(host);
+      let bb = { x: -50, y: -100, width: 100, height: 100 };
+      try { const r = (svg.firstElementChild as SVGGElement).getBBox(); if (r.width && r.height) bb = r; } catch { /* keep the guess */ }
+      host.remove();
+      const s = Math.max(bb.width, bb.height) * 1.12, cx = bb.x + bb.width / 2, foot = bb.y + bb.height;
+      svg.setAttribute('viewBox', `${cx - s / 2} ${foot - s * 0.95} ${s} ${s}`);
+      svg.insertAdjacentHTML('afterbegin', `<ellipse cx="${cx}" cy="${foot}" rx="${bb.width * 0.42}" ry="${s * 0.035}" fill="#000" opacity=".14"/>`);
+      svg.style.cssText = 'display:block;width:100%;height:100%';
+      box.append(svg);
+      return box;
+    }
+    const f = wearing(me, id);
+    if (slot === 'bg') { box.innerHTML = `<svg viewBox="2 2 36 36" width="${A}" height="${A}" style="display:block">${bustMarkup(f, 18)}</svg>`; return box; }
+    // A held thing shows in the whole character's hands (the hand crops sat off centre on the new character).
+    const crop = slot === 'hold' ? undefined : pieceView(f, slot, false);
+    const svg = figureSvg(f, { still: true });
+    box.innerHTML = crop ? svg.replace('viewBox="0 0 200 262"', `viewBox="${crop}"`) : svg;
+    const el = box.firstElementChild as SVGElement | null;
+    el?.setAttribute('style', 'display:block;width:100%;height:100%');
+    el?.setAttribute('preserveAspectRatio', 'xMidYMax meet');
+    return box;
+  };
+  const lockK = await iconArt('lock', 13, '#ffffffff');
+  const name = (id: string) => { const [sl, v] = id.split(':'); return rt(`fb.${sl}.${v}` as never); };
+  const dress = (id: string) => tp.on(() => {
+    haptic(6);
+    void import('../../ui/figureBuilder').then((b) => b.openBuilder({ figure: code || null, wins: 0 }, () => scr?.paint(), 'wardrobe', id));
+  });
+  const tile = (shared: boolean) => async (id: string): Promise<N> => {
+    const p = WARDROBE[id], own = mine(id), fresh = isNew(id), c = RC[p.r] ?? L.accent, nm = name(id);
+    const k = await drawnLater(`wd2:${id}:${own ? 1 : 0}:${L.dark ? 1 : 0}:${A}:${code}`, () => art(id, !own), A, A);
+    const pr = own ? null : progress(id);
+    // The rarity in its colour; a piece still to win: the bar to it, or how it comes (said once under the section's
+    // title when every piece there comes the same way).
+    const sub = own || (shared && !pr) ? tx(rt(`fb.r.${p.r}` as never), 11.5, own ? mix(c, L.text, L.dark ? 0.15 : 0.35) : L.muted, { wt: 900, ta: 'c', ln: 1 })
+      : pr ? colN({ gap: 4, self: 's', p: [0, 4, 0, 4] }, bar(L, pr[0] / pr[1], c, 7), tx(sht('sh.of', { n: pr[0], m: pr[1] }), 11, L.muted, { wt: 800, ta: 'c' }))
+        : tx(howText(p.how, id), 11, L.muted, { wt: 700, ta: 'c', ln: 3 });
+    return colN({ k: `wt:${id}`, w: cw, al: 'c', gap: 4, p: [10, 4, 10, 4], r: 18, tap: fresh && openChest ? openChest : dress(id), label: `${nm}, ${own ? rt(`fb.r.${p.r}` as never) : howText(p.how, id)}`,
+      bg: own ? mix(c, L.card, L.dark ? 0.16 : 0.1) : L.card, bd: [1.5, own ? mix(c, L.card, 0.5) : L.line], edge: [4, own ? mix(c, L.card, 0.6) : L.line] },
+      colN({ w: A, h: A }, img(k, A, A),
+        own ? null : colN({ abs: [null, -2, -2, null], w: 24, h: 24, r: 12, bg: alpha(L.text, L.dark ? 0.35 : 0.45), al: 'c', jc: 'c' }, img(lockK, 13)),
+        fresh ? row({ abs: [-4, null, null, -4], p: [2, 8, 2, 8], r: 99, fit: true, bg: c, edge: [2, mix(c, '#ff000000', 0.75)] }, tx(nt('nt.new').toUpperCase(), 10, '#ffffffff', { wt: 900 })) : null),
+      tx(nm, 13, own ? L.text : L.muted, { wt: 900, ta: 'c', ln: 2 }), sub);
+  };
+  const grid = (list: N[], k: string) => {
+    const rows: N[] = [];
+    for (let i = 0; i < list.length; i += 3) { const r = list.slice(i, i + 3); while (r.length < 3) r.push(colN({ w: cw })); rows.push(row({ k: `${k}${i}`, gap: 8, al: 'x' }, ...r)); }
+    return colN({ gap: 8 }, ...rows);
+  };
+  const ofHere = (n: number, m: number) => (dir() === 'rtl' ? '\u200f' : '') + bt('aw.of', { n, m });
+  const section = async (k: string, title: string, list: string[], cap = 0): Promise<N | null> => {
+    if (!list.length) return null;
+    const got = list.filter(mine).length;
+    const hows = new Set(list.map((id) => WARDROBE[id].how)), shared = hows.size === 1 && !list.some((id) => progress(id));
+    const shown = cap && !wdAllPets && list.length > cap ? list.slice(0, cap) : list;
+    const more = shown.length < list.length || (cap && wdAllPets && list.length > cap)
+      ? chip(L, wdAllPets ? mpt('mp.wdLess') : mpt('mp.wdMore', { n: list.length }), tp.on(() => { wdAllPets = !wdAllPets; haptic(4); scr?.paint(); }), false, { self: 'c' }) : null;
+    return colN({ k: `ws:${k}`, gap: 10 },
+      row({ al: 'c', gap: 8 }, tx(title, 20, L.text, { wt: 900, grow: 1 }), tx(ofHere(got, list.length), 14, got === list.length ? L.accent : L.muted, { wt: 800 })),
+      shared ? tx(howText(list[0] ? WARDROBE[list[0]].how : '', list[0]), 13, L.muted, { wt: 700, p: [-6, 0, 0, 0] }) : null,
+      grid(await Promise.all(shown.map(tile(shared))), `wg:${k}:`), more);
+  };
+  // Theirs first in each section, then the rest in their own order (rarest last: the one to chase).
+  const byOwn = (l: string[]) => [...l.filter(mine), ...l.filter((id) => !mine(id))];
+  const STREAKS = ['s7', 's30', 's100', 's365'], SEASONS = ['jumuah', 'ramadan', 'ten', 'qadr', 'fitr', 'hajj', 'adha'];
+  const streaks = ids.filter((id) => STREAKS.includes(WARDROBE[id].how)).sort((a, b) => STREAKS.indexOf(WARDROBE[a].how) - STREAKS.indexOf(WARDROBE[b].how));
+  const weeks = byOwn(ids.filter((id) => WARDROBE[id].how === 'week').sort((a, b) => ORDER.indexOf(WARDROBE[b].r) - ORDER.indexOf(WARDROBE[a].r)));
+  const seasons = byOwn(ids.filter((id) => SEASONS.includes(WARDROBE[id].how)).sort((a, b) => SEASONS.indexOf(WARDROBE[a].how) - SEASONS.indexOf(WARDROBE[b].how)));
+  const early = new Set([...streaks, ...weeks, ...seasons]);
+  const pets = byOwn(ANIMAL_ORDER.map((n) => `pet:${n}`).filter((id) => ids.includes(id) && !early.has(id)));
+  const placed = new Set([...streaks, ...weeks, ...seasons, ...pets]);
+  const rest = byOwn(ids.filter((id) => !placed.has(id)));
+  // The whole collection at the top: how many are theirs, a bar, and the count by rarity.
+  const total = ids.length, got = ids.filter(mine).length;
+  // The piece closest to theirs (goal gradient): its name and the bar to it.
+  const next = ids.filter((id) => !mine(id)).map((id) => [id, progress(id)] as const).filter(([, p]) => p && p[0] < p[1])
+    .sort((a, b) => b[1]![0] / b[1]![1] - a[1]![0] / a[1]![1])[0];
+  const nextK = next ? await drawnLater(`wd2:${next[0]}:0:${L.dark ? 1 : 0}:${A}:${code}`, () => art(next[0], true), A, A) : '';
+  const head = card(L, { k: 'wd-all', gap: 10, label: `${mpt('mp.wdAll')} ${ofHere(got, total)}` },
+    row({ al: 'e', gap: 8 }, tx(mpt('mp.wdAll'), 17, L.text, { wt: 900, grow: 1 }), tx(ofHere(got, total), 15, L.muted, { wt: 800 })),
+    bar(L, got / Math.max(1, total), L.accent, 12),
+    next ? row({ k: 'wd-next', gap: 10, al: 'c', p: [4, 0, 0, 0], tap: dress(next[0]), label: `${mpt('mp.wdNext', { name: name(next[0]) })} ${sht('sh.of', { n: next[1]![0], m: next[1]![1] })}` },
+      colN({ w: 44, h: 44, r: 12, bg: L.soft, al: 'c', jc: 'c', clip: true }, img(nextK, 44, 44)),
+      colN({ grow: 1, gap: 5 }, tx(mpt('mp.wdNext', { name: name(next[0]) }), 14, L.text, { wt: 800, ln: 1 }),
+        row({ gap: 8, al: 'c' }, colN({ grow: 1 }, bar(L, next[1]![0] / next[1]![1], RC[WARDROBE[next[0]].r] ?? L.accent, 8)),
+          tx(sht('sh.of', { n: next[1]![0], m: next[1]![1] }), 12, L.muted, { wt: 800 })))) : null,
+    waiting.length || next ? null : tx(rt('fb.wardrobeSub'), 13, L.muted, { lh: 19 }));
+  return [head, ...(await Promise.all([
+    section('streak', mpt('mp.wdStreak'), streaks),
+    section('week', mpt('mp.wdWeek'), weeks),
+    section('season', sht('sh.c.season'), seasons),
+    section('pets', mpt('mp.wdPets'), pets, 9),
+    section('more', rt('fb.tab.wardrobe'), rest),
+  ])).filter((x): x is N => !!x)];
 }
 
 let scr: { paint(): void } | null = null;
-/** The wardrobe's pictures drawn ahead while idle (opened from Me at once). */
-export function warmWardrobe(L: Look) { void wardrobePage(new Taps(), L).catch(() => {}); }
+/** The wardrobe's top drawn ahead while idle (opened from the profile at once); its collection's many pieces are drawn
+ *  when it opens, so a slow phone is not kept busy for a screen it may never open. */
+let warming = false;
+export function warmWardrobe(L: Look) { warming = true; const p = wardrobePage(new Taps(), L); warming = false; void p.catch(() => {}); }
 const PAGES: Record<string, (tp: Taps, L: Look) => Promise<Built>> = { streak: streakPage, level: levelPage, stats: statsPage, badges: badgesPage, library: libraryPage, prayer: prayerPage,
   wardrobe: wardrobePage,
   room: (tp, L) => import('./room').then((m) => m.roomPage(tp, L, () => scr?.paint())) };

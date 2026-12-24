@@ -11,7 +11,7 @@ import '../../i18n/late'; // the English strings outside the first page
 import { bt, type BadgeKey } from '../../i18n/badges';
 import { shopAdd, wallet } from '../../data/garden';
 import { setFigure, type Status } from '../../together/ranks';
-import { DEFAULT, PRICE, PRIZE, SWATCH, WARDROBE, DEVOTED_SETS, bustMarkup, encode, faced, figureSvg, type Xp, hairHidden, normalize, options, parse, random, type Fig, type Slot } from '../../ui/figure';
+import { DEFAULT, PRICE, PRIZE, SWATCH, WARDROBE, DEVOTED_SETS, bustMarkup, wearing as wearPiece, encode, faced, figureSvg, type Xp, hairHidden, normalize, options, parse, random, type Fig, type Slot } from '../../ui/figure';
 import { COLOUR, FACE, RARITY, SEASON_NAME, SIGN, TABS, WHOLE, key, label, owned, personaHow, personaName, piece, poseLabel, shopId, type Tab } from '../../ui/figureBuilder';
 import { hijriDate } from '../../data/hijri';
 import { askDevoted, devotedArt, devotedLock, devotedTag, DV_EDGE, DV_VIOLET } from './devotedTag';
@@ -35,8 +35,9 @@ type Pose = NonNullable<Parameters<typeof figureSvg>[1]>['pose'];
 const alpha8 = (c: string, a: number) => `#${Math.round(a * 255).toString(16).padStart(2, '0')}${c.slice(3)}`;
 const argb = (c: string) => (c.startsWith('#') && c.length === 7 ? `#ff${c.slice(1)}` : c);
 
-export function openBuilderNative(s: Pick<Status, 'figure' | 'wins'>, done: () => void, first: Tab = 'body') {
+export function openBuilderNative(s: Pick<Status, 'figure' | 'wins'>, done: () => void, first: Tab = 'body', tryOn?: string) {
   let f: Fig = parse(s.figure) ?? { ...DEFAULT };
+  if (tryOn) f = wearPiece(f, tryOn);
   let tab: Tab = first;
   /** A locked Devoted personality being tried on the big character (never kept). */
   let tryP: Persona | null = null;
