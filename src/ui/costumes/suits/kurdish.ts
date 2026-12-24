@@ -201,3 +201,4 @@ export const man: Costume = {
   },
   film: { bg: 'FFD9A8', at: [6, 40], high: 480 },
 };
+export { woman } from './kurdishDress';

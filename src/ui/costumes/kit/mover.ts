@@ -124,7 +124,7 @@ export class SuitMover {
     this.was = P;
     // ---- the faces and the hands
     const head = F.drawing(hy), n = since(play.mood, t); let m = this.faces.findIndex((q) => q[0] === n && q[1] === head); if (m < 0) m = this.faces.findIndex((q) => q[1] === head);
-    Object.assign(p, { head, mood: Math.max(0, m), breath: br, hand0: since(this.handAt[0], t), hand1: since(this.handAt[1], t), faceX: C.faceX, faceY: C.faceY, wide: C.wide, chin: C.chin, cheek: C.cheek, brow: C.brow, spin: -1 });
+    Object.assign(p, { head, mood: Math.max(0, m), breath: br, hand0: since(this.handAt[0], t), hand1: since(this.handAt[1], t), faceX: C.faceX, faceY: C.faceY, wide: C.wide, chin: C.chin, cheek: C.cheek, brow: C.brow, spin: -1, low: Math.max(0, P.pelvis[10] - F.pelvis[1]) });
     play.own?.(N);
     // (pressed down over his feet he widens, stretched he narrows)
     const tall = 1 - C.press, w1 = 1 + C.press * 0.7, ox = P.pelvis[9], base = G - C.up, put = (q: ArrayLike<number>): V3 => [ox + (q[0] - ox) * w1, base + (q[1] - base) * tall, q[2]], still = (k: string) => k === 'world' || F.own[k]?.on === 'world';

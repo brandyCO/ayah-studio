@@ -13,11 +13,11 @@ export const DRESS_REST: [Limb, Limb] = [
 ];
 const n = (x: number) => Math.round(x * 100) / 100;
 const pt = (p: P2) => `${n(p[0])},${n(p[1])}`;
-const TOP = new Lathe([[52, 28, 25], [64, 41, 35], [78, 49, 41], [92, 49, 41], [106, 44, 38], [118, 45, 39], [130, 50, 43]]);
-const SKIRT0 = new Lathe([[108, 44, 38], [120, 50, 43], [138, 61, 53], [160, 70, 61], [184, 77, 68], [205, 82, 73], [214, 83.5, 74.5]]);
+export const TOP = new Lathe([[52, 28, 25], [64, 41, 35], [78, 49, 41], [92, 49, 41], [106, 44, 38], [118, 45, 39], [130, 50, 43]]);
+export const SKIRT0 = new Lathe([[108, 44, 38], [120, 50, 43], [138, 61, 53], [160, 70, 61], [184, 77, 68], [205, 82, 73], [214, 83.5, 74.5]]);
 /** The skirt full of air: every height on it is the resting skirt's, its hem lifted and thrown wide by `puff`, trailing to
  *  one side by `sway`: there the hem rides up and its edge turns in under itself, as heavy cloth does, never to a point. */
-class Skirt extends Lathe {
+export class Skirt extends Lathe {
   private m: (y: number, t: number) => number;
   constructor(puff: number, sway: number) {
     const k = (y: number) => Math.max(0, (y - 116) / 92), base = (y: number) => y - puff * 17 * k(y) ** 1.4, far = Math.abs(sway);
@@ -34,11 +34,11 @@ class Skirt extends Lathe {
   decal(t: number, y: number, p: P2[], v: View) { return super.decal(t, this.m(y, t), p, v); }
   fold(p: P2[], v: View, w: number, b = false) { return super.fold(p.map(([t, y]) => [t, this.m(y, t)] as P2), v, w, b); }
 }
-const BELT = new Lathe([[101, 46.5, 40.5], [109, 47, 41], [118, 49.5, 43.5], [126, 52, 45.5]]);
-const VEST = new Lathe([[53, 31, 28], [64, 44.5, 38.5], [78, 52, 44.5], [91, 50.5, 43], [108, 46, 40]]);
+export const BELT = new Lathe([[101, 46.5, 40.5], [109, 47, 41], [118, 49.5, 43.5], [126, 52, 45.5]]);
+export const VEST = new Lathe([[53, 31, 28], [64, 44.5, 38.5], [78, 52, 44.5], [91, 50.5, 43], [108, 46, 40]]);
 /** The waistcoat a hair wider: what is cut from it leaves no thread along its edge. */
-const VESTX = new Lathe([[50, 31, 28], [64, 46.5, 40.5], [78, 54, 46.5], [91, 52.5, 45], [112, 48, 42]]);
-const SCARF_HOOD = new Lathe([[-72, 0, 0], [-68, 25, 26, 0, -2], [-54, 46, 48, 0, -2], [-30, 57, 57, 0, -2], [0, 58, 56, 0, -2], [28, 56, 52, 0, -1], [46, 48.5, 44], [57, 46, 41], [66, 48, 42], [74, 51, 44.5]]);
+export const VESTX = new Lathe([[50, 31, 28], [64, 46.5, 40.5], [78, 54, 46.5], [91, 52.5, 45], [112, 48, 42]]);
+export const SCARF_HOOD = new Lathe([[-72, 0, 0], [-68, 25, 26, 0, -2], [-54, 46, 48, 0, -2], [-30, 57, 57, 0, -2], [0, 58, 56, 0, -2], [28, 56, 52, 0, -1], [46, 48.5, 44], [57, 46, 41], [66, 48, 42], [74, 51, 44.5]]);
 const SLEEVE: [number, number, number] = [18, 16, 13.5];
 
 export function kurdishDress(f: Fig, deg: number, o: KurdPose = {}): string {
@@ -134,8 +134,8 @@ function legs(f: Fig, v: View, foot: [P3, P3], puff: number): string {
 function neck(f: Fig, v: View): string { return fill(new Lathe([[40, 19, 19], [70, 21, 20]]).outline(v), f.skin > 3 ? '#8E5530' : '#D97F5E'); }
 
 /** The flowered roll round the brow, padded and round, its gold drops on the forehead. */
-const ROLL = new Lathe([[-63, 47, 48, 0, -2], [-60.5, 55, 55, 0, -2], [-55, 61, 60.5, 0, -2], [-46, 64, 63, 0, -2], [-37, 62.5, 61.5, 0, -2], [-31, 57.5, 56.5, 0, -2], [-28, 51, 50, 0, -2]]);
-function roll(v: View, L: Cloth): { svg: string; d: string; drops: string } {
+export const ROLL = new Lathe([[-63, 47, 48, 0, -2], [-60.5, 55, 55, 0, -2], [-55, 61, 60.5, 0, -2], [-46, 64, 63, 0, -2], [-37, 62.5, 61.5, 0, -2], [-31, 57.5, 56.5, 0, -2], [-28, 51, 50, 0, -2]]);
+export function roll(v: View, L: Cloth): { svg: string; d: string; drops: string } {
   const lie = (y: number) => (t: number) => y - 3 * Math.cos((t * Math.PI) / 180), d = ROLL.outline(v, lie(-60), lie(-31)), K = 10;
   let fl = '';
   const beads: string[] = [], twist: string[] = [];

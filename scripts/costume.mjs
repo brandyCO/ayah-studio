@@ -59,7 +59,7 @@ try {
       }
       for (const n of [0, 1]) { const lo = Math.min(...len[n]), hi = Math.max(...len[n]); say.push(`arm ${n} from ${lo.toFixed(2)} to ${hi.toFixed(2)} of its length`); if (lo < 0.72 || hi > 1.2) say.push(`LOOK arm ${n}: foreshortened or stretched a lot`); }
       if (groin.length) say.push(`FAIL a hand in front of the groin at ${groin.slice(0, 12).join(' ')}`); if (cut.length) say.push(`LOOK it touches the frame at ${cut.slice(0, 12).join(' ')}`); if (fast.length) say.push(`LOOK the head goes over 26 units in a 30th at ${fast.slice(0, 12).join(' ')}`);
-      const c = window.__time(300); say.push(JSON.stringify(c)); if (c.points / 2 > 9000) say.push('LOOK many points: coarser grids where nothing bends'); if (c.megapixels > 9) say.push('LOOK large pictures'); return say;
+      if (drawing.cut?.length) say.push(`FAIL cut by the sheet they are measured on, give them a box: ${drawing.cut.join(' ')}`); const c = window.__time(300); say.push(JSON.stringify(c)); if (c.points / 2 > 9000) say.push('LOOK many points: coarser grids where nothing bends'); if (c.megapixels > 9) say.push('LOOK large pictures'); return say;
     });
     console.log(r.join('\n')); if (r.some((l) => l.startsWith('FAIL'))) bad = true;
   } else if (what === 'film') {
