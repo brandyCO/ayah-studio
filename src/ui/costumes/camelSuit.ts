@@ -147,18 +147,17 @@ function saddle(h: Egg, v: View): string {
 /** His own face under the suit's light: the same skin, beard and nose, each with its lit edge and its one hard shade, and the
  *  hood's shade over the brow (`gloom`). All of it is laid under his eyes: they stay as they are, clear and bright. */
 function litHead(h: string, f: Fig, gloom: string): string {
-  const e = h.indexOf('class="fg-eyes"'), end = h.lastIndexOf('<clipPath', e), [skin, shade] = COSTUME_KIT.skin[f.skin];
-  if (e < 0 || end < 0) return h;
+  const [skin, shade] = COSTUME_KIT.skin[f.skin];
   // (the turned head: its near side, its far side, and the beard over both)
-  const all = [...h.slice(0, end).matchAll(/<path d="([^"]+)" fill="(#\w{6})"\/>/g)], sides = all.filter((q) => q[2] === skin), face = sides[sides.length - 1], top = all[all.length - 1];
+  const all = [...h.slice(0, Math.max(0, h.indexOf('class="fg-eyes'))).matchAll(/<path d="([^"]+)" fill="(#\w{6})"\/>/g)], sides = all.filter((q) => q[2] === skin), face = sides[sides.length - 1], top = all[all.length - 1];
   if (!face) return h;
-  const beard = top.index > face.index ? top : null, hood = (c: string) => `<path fill-rule="evenodd" d="${gloom}" fill="${c}" fill-opacity=".42"/>`, whole = sides.map((q) => q[1]).join('');
-  const side = curve([[60, -70], [28, -34], [20.5, -14], [21.5, 1], [19, 11], [12, 18], [2, 22], [0, 40], [70, 40]], true), nose = poly(oval(-19.6, 24, 6.4, 7.6, 40));
+  const beard = top.index > face.index ? top : null, a = beard ? beard.index : face.index + face[0].length, from = a + (beard ? beard[0].length : 0), ny = +(/<rect x="-10" y="([\d.]+)"/.exec(h)?.[1] ?? 13), hood = (c: string) => `<path fill-rule="evenodd" d="${gloom}" fill="${c}" fill-opacity=".42"/>`, whole = sides.map((q) => q[1]).join('');
+  const side = curve([[60, -70], [28, -34], [20.5, -14], [21.5, 1], [19, 11], [12, 18], [2, 22], [0, 40], [70, 40]], true), nose = poly(oval(-19.6, ny + 11, 6.4, 7.6, 40));
   const lit = inside(whole, fill(whole, '#FFC9AC') + fill(shift(whole, 3.4, 2.4), skin) + fill(side, shade) + fill(nose, shade) + hood('#8E2C2C'));
   const hair = beard ? inside(beard[1], fill(beard[1], '#5C4334') + fill(shift(beard[1], 1.2, 2.2), beard[2]) + fill(curve([[60, -14], [28, 6], [22, 22], [13, 35], [1, 43.5], [-14, 47.5], [-34, 50], [0, 80], [70, 60]], true), '#231510') + hood('#3A0F12')) : '';
   // (the ear on that cheek is in the shade with it)
-  const a = beard ? beard.index : end, after = h.slice(end).replace(/<circle [^>]*r="(12|5\.5)" fill="#\w{6}"\/>/g, (c, r) => c.replace(/fill="[^"]*"/, `fill="${r === '12' ? shade : '#D07A58'}"`));
-  return h.slice(0, a) + lit + hair + (beard ? h.slice(a + beard[0].length, end) : '') + after;
+  const after = h.slice(from).replace(/<circle [^>]*r="(12|5\.5)" fill="#\w{6}"\/>/g, (c, r) => c.replace(/fill="[^"]*"/, `fill="${r === '12' ? shade : '#D07A58'}"`));
+  return h.slice(0, a) + lit + hair + after;
 }
 
 /** The camel's head worn as a hood. The opening is its mouth: the great upper lip hangs over his brow, the lower one is under
