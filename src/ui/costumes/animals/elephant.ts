@@ -31,12 +31,23 @@ function earArt(v: View, d: number): string {
   const faces = Math.cos(((v.deg + d * 26) * Math.PI) / 180) > -0.1, crease = lock(v, [[d * 70, -70, -10], [d * 78, -42, -8], [d * 74, -8, -10]], 4.5);
   return mass([e.outline(v)], HIDE, { dx: -7, dy: -6, inner: faces ? mass([inn.outline(v)], ROSE, { dx: -5, dy: -4, cast: [crease] }) : '' });
 }
-// ---------- the trunk: out of the brow, over to his right and down the outside of the hood's rim, its tip curled up by his beard
-const TRUNK: P3[] = [[0, -70, 66], [-22, -74, 84], [-48, -64, 90], [-74, -40, 84], [-88, -10, 78], [-88, 22, 76], [-84, 50, 80], [-92, 70, 86], [-108, 66, 92]];
-/** Each link's heading at rest (unwrapped, so the curl at the tip turns the long way back): `aim` lays the trunk out straight
- *  towards an angle (screen degrees: 180 left, 270 up). */
-const HEAD = (() => { let last = 0; return TRUNK.map((p, i) => { if (!i) return 0; const q = TRUNK[i - 1]; let h = Math.atan2(p[1] - q[1], p[0] - q[0]); if (i === 1 && h < 0) h += 2 * Math.PI; while (i > 1 && h - last > Math.PI) h -= 2 * Math.PI; while (i > 1 && last - h > Math.PI) h += 2 * Math.PI; last = h; return h; }); })();
-const aim = (i: number, deg: number) => ((deg * Math.PI) / 180 - HEAD[i]) * (i > TRUNK.length - 3 ? 0.75 : 1);
+// ---------- the trunk: drawn straight (so it bends cleanly every way), its shape always given by the scene: each link is laid at a
+// heading (screen degrees: 0 right, 90 down, 180 left, 270 up) taken from the poses below and mixed between them.
+const ROOT: P3 = [0, -70, 66], TB = 225, TL = 29, TZ = 0;
+const TRUNK: P3[] = Array.from({ length: 9 }, (_, i): P3 => [ROOT[0] + Math.cos(TB * Math.PI / 180) * TL * i, ROOT[1] + Math.sin(TB * Math.PI / 180) * TL * i, ROOT[2] + TZ * TL * i]);
+/** Its shapes, as the heading of each of its 8 links from the brow out. At rest it is raised, a happy curl up and out to his right,
+ *  clear of both eyes and ears; it reaches out level; curls round and down into his beard; rears straight up; trumpets out level. */
+const SHAPE = {
+  rest: [282, 268, 250, 230, 208, 186, 164, 140],
+  reach: [205, 196, 189, 184, 181, 181, 184, 192],
+  tick: [205, 170, 136, 106, 84, 58, 28, 2],
+  rear: [272, 266, 256, 242, 226, 210, 196, 186],
+  blow: [232, 216, 202, 192, 186, 182, 180, 180],
+};
+/** The trunk as it lies now (its own springs, in `will`), laid exactly in `own`: no physics, so it never twists or whips. */
+const TS = { t: -1, h: [] as number[], v: [] as number[] };
+/** Adjacent links never turn more than this on each other: it is always one round, thick curve. */
+const TURN = 36;
 const TW = [23, 21, 19, 17, 15, 13.5, 12, 11, 10.5];
 function trunkArt(P: P2[]): string {
   const S = soften(P, 10), m = S.length - 1, ws = S.map((_, i) => { const t = (i / m) * (TW.length - 1), k = Math.floor(t), u = t - k; return TW[k] + (TW[Math.min(TW.length - 1, k + 1)] - TW[k]) * u; });
@@ -58,78 +69,87 @@ function tailArt(P: P2[]): string {
 }
 /** The floor puffs where a foot comes down. */
 const puff = (F: Frame) => { const a = F.ankle; return [(a[0][0] + a[1][0]) / 2, F.ground] as P2; };
+/** The trumpet's blast: puffs of air thrown out of the trunk's tip, each its own piece so they travel out one after another. */
+const PUFFS = [[16, 13], [46, 19], [84, 25], [128, 31]];
+/** Drawn pointing right from a place inside the picture; the scene lays it at the tip, along the tip's heading. */
+const PQ: P3 = [-130, 150, 0];
+function puffArt(j: number): string {
+  const d: P2 = [1, 0], [x, r] = PUFFS[j], c: P2 = [PQ[0] + x, PQ[1]], n: P2 = [0, 1];
+  const blob = [[0, 0, 1], [-0.45, 0.5, 0.62], [-0.4, -0.55, 0.58], [0.5, 0.35, 0.5]].map(([u, w, k]) => poly(oval(c[0] + d[0] * u * r + n[0] * w * r, c[1] + d[1] * u * r + n[1] * w * r, r * k, r * k * 0.9, 18)));
+  const lines = j === 3 ? [-1.2, 0, 1.2].map((w) => leaf([[c[0] + n[0] * w * r - d[0] * r * 1.4, c[1] + n[1] * w * r - d[1] * r * 1.4], [c[0] + n[0] * w * r * 1.1 - d[0] * r * 0.6, c[1] + n[1] * w * r * 1.1 - d[1] * r * 0.6], [c[0] + n[0] * w * r * 1.2 + d[0] * r * 0.2, c[1] + n[1] * w * r * 1.2 + d[1] * r * 0.2]], 3)).map((l) => fill(l, '#FFFFFF', ' fill-opacity=".8"')).join('') : '';
+  return mass(blob, { c: '#FFFFFF', sh: '#B9ADD6', op: 0.35, hi: '#FFFFFF' }, { dx: -4, dy: -4 }) + lines;
+}
 const dust = (F: Frame) => { const [cx, gy] = puff(F); return [[-62, -6, 13], [-44, -14, 9], [-30, -4, 11], [30, -4, 11], [46, -13, 9], [64, -5, 13]].map(([x, y, r]) => fill(poly(oval(cx + x, gy + y, r, r * 0.7, 16)), '#E8E1F2', ' fill-opacity=".85"')).join(''); };
 
-/** The kit's cuff ends short of where the hand comes out: slid down the forearm so the wrist sits inside it. */
-const seat = (k: Kit, i: 0 | 1, p: Piece, by = 10): Piece => { const a = p as Art, [, e, w] = k.F.arms[i], l = Math.hypot(w[0] - e[0], w[1] - e[1]) || 1, d = by * k.F.k; return { ...a, svg: `<g transform="translate(${(((w[0] - e[0]) / l) * d).toFixed(2)} ${(((w[1] - e[1]) / l) * d).toFixed(2)})">${a.svg}</g>` }; };
 
 /** Content, the belly out, a hand resting on its side; the other hand up by his shoulder, open, half-warding the trunk off. */
 const STANCE: Stance<SuitPose> = { deg: -36, pose: {
   still: true, xp: 'happy', post: { hip: 6, chest: -8, hips: -0.08, shoulders: 0.06 },
-  arms: [{ s: [-52, 78, 0], e: [-100, 108, 6], h: [-110, 60, 34] }, { s: [52, 74, 0], e: [100, 106, -8], h: [80, 128, 58] }],
+  arms: [{ s: [-52, 78, 0], e: [-100, 108, 6], h: [-110, 60, 34] }, { s: [52, 74, 0], e: [100, 106, -8], h: [70, 110, 66] }],
   legs: [[[-26, 152, 2], [-32, 176, 8], [-34, 199, 2]], [[28, 152, 0], [38, 176, 10], [42, 199, -4]]], feet: [{ yaw: 10 }, { yaw: 22 }],
-  head: { x: 0, turn: 10, tilt: 4, gaze: [-0.5, 0.2] },
+  head: { x: 0, turn: 22, tilt: 4, gaze: [-0.5, 0.2] },
 } };
 
 // ---------- the scene
 const OPEN = 2.9, LOOP = 7.4;
 const T = { creep: OPEN + 0.7, touch: OPEN + 1.25, hold: OPEN + 1.6, burst: OPEN + 2.5, rear: OPEN + 3.4, blow: OPEN + 3.85, rock: OPEN + 4.25, settle: OPEN + 4.85, pat: OPEN + 5.45, home: OPEN + 6.35 };
 /** The trunk at his beard: he squeezes it all in, shoulders up, head down into them, both hands up. */
-const HOLD: Pose = { px: -3, py: 6, roll: -3, bend: -4, bend2: -5, tall: 0.96, press: 0.03, hy: -4, hr: -6, hp: -6, hh: 6, s0: -6, s1: -6, a0: 150, b0: 286, a1: 52, b1: 266, tk: 1, tc: 0.1, lid: 0.55, ears: 0.2, cheek: 0.8 };
+const HOLD: Pose = { px: -3, py: 6, roll: -3, bend: -4, bend2: -5, tall: 0.96, press: 0.03, hy: -4, hr: -6, hp: -6, hh: 6, s0: -6, s1: -6, a0: 150, b0: 286, a1: 52, b1: 266, tk: 1, lid: 0.55, ears: 0.2, cheek: 0.8 };
 /** It bursts out: head back, belly forward, the hands flung wide. */
-const BURST: Pose = { px: 6, py: -8, roll: 5, bend: 7, bend2: 9, tall: 1.03, press: -0.02, hy: 6, hr: 10, hp: 12, hh: -6, s0: -10, s1: -10, a0: 196, b0: 230, a1: 4, b1: 300, tk: 0, tc: 0, tr: 0.45, ta: 75, lid: 0.15, ears: 0.6, heel0: 20, cheek: 0 };
+const BURST: Pose = { px: 6, py: -8, roll: 5, bend: 7, bend2: 9, tall: 1.03, press: -0.02, hy: 6, hr: 10, hp: 12, hh: -6, s0: -10, s1: -10, a0: 196, b0: 230, a1: 4, b1: 300, tk: 0, trear: 0.55, lid: 0.15, ears: 0.6, heel0: 20, cheek: 0 };
 /** The trunk rears straight up and draws breath; he looks up at it, uneasy. */
-const REAR: Pose = { px: 2, py: -4, roll: 1, bend: 2, bend2: 3, tall: 1.02, hy: 4, hr: 2, hp: 14, hh: -2, s0: -2, s1: -2, a0: 150, b0: 250, a1: 40, b1: 300, tk: 0, tc: 0, tr: 0.9, ta: 85, lid: 0, ears: 0.9 };
+const REAR: Pose = { px: 2, py: -4, roll: 1, bend: 2, bend2: 3, tall: 1.02, hy: 4, hr: 2, hp: 14, hh: -2, s0: -2, s1: -2, a0: 150, b0: 250, a1: 40, b1: 300, tk: 0, trear: 1, lid: 0, ears: 0.9 };
 /** Blown back: rocked onto his heels, the barrel tipped back, toes up, arms windmilling forward. */
-const BACK: Pose = { px: 22, py: -2, roll: 14, bend: 10, bend2: 10, twist: 6, tall: 1, hy: 8, hr: 14, hp: 10, hh: -4, s0: -6, s1: -6, a0: 210, b0: 200, a1: -14, b1: 320, heel0: -16, heel1: -12, tk: 0, tc: 0, tr: 1, ta: 20, lid: 0.1, ears: -0.6 };
+const BACK: Pose = { px: 22, py: -2, roll: 14, bend: 10, bend2: 10, twist: 6, tall: 1, hy: 8, hr: 14, hp: 10, hh: -4, s0: -6, s1: -6, a0: 210, b0: 200, a1: -14, b1: 320, heel0: -16, heel1: -12, tk: 0, trear: 0, tblow: 1, lid: 0.1, ears: -0.6 };
 /** Rocked forward past the middle, on his toes, the arms back to catch it. */
-const FORE: Pose = { px: -12, py: 4, roll: -8, bend: -8, bend2: -8, twist: -3, tall: 0.98, hy: -4, hr: -8, hp: -6, hh: 4, s0: 2, s1: 2, a0: 120, b0: 200, a1: 56, b1: 330, heel0: 24, heel1: 26, tr: 0.3, ta: 40, ears: 0.5 };
+const FORE: Pose = { px: -12, py: 4, roll: -8, bend: -8, bend2: -8, twist: -3, tall: 0.98, hy: -4, hr: -8, hp: -6, hh: 4, s0: 2, s1: 2, a0: 120, b0: 200, a1: 56, b1: 330, heel0: 24, heel1: 26, tblow: 0.25, ears: 0.5 };
 
-const STEP = { a: 0.95, b: 1.5, c: 2.05, d: 2.45 };
+const STEP = { a: 0.95, b: 1.5, c: 2.05, d: 2.4 };
 const beats: Move[] = [
   // (the opening: he is out of the frame on the right; only the trunk comes in, straight out, sniffing)
-  { at: -0.05, in: 0.01, feel: 'snap', to: { go: 470, tr: 0.8, tc: 0, hy: -16, hr: -4, ears: 0 } },
-  { at: 0.15, in: 0.3, feel: 'pop', to: { tr: 1, hy: -20, px: -10 } },
-  { at: 0.55, in: 0.14, feel: 'snap', to: { tr: 0.85, hy: -12, px: -4 } },
+  { at: -0.05, in: 0.01, feel: 'snap', to: { go: 430, treach: 0.85, hy: -16, hr: -4, ears: 0 } },
+  { at: 0.15, in: 0.3, feel: 'pop', to: { treach: 1, hy: -20, px: -10 } },
+  { at: 0.55, in: 0.14, feel: 'snap', to: { treach: 0.9, hy: -12, px: -4 } },
   // (three heavy steps in after it: each foot up, over, and down hard; the planted foot never slides)
-  { at: STEP.a - 0.3, in: 0.3, feel: 'soft', to: { tr: 0, tc: 0.25 } },
+  { at: STEP.a - 0.3, in: 0.3, feel: 'soft', to: { treach: 0 } },
   { at: STEP.a - 0.12, in: 0.12, feel: 'soft', to: { y0: -22, heel0: 18, press: -0.02 } },
-  { at: STEP.a, in: 0.3, feel: 'soft', to: { go: 313, x1: 157, x0: -78, y0: 0, heel0: 0, roll: -4, px: 0 } },
-  { at: STEP.a + 0.3, in: 0.1, feel: 'snap', to: { press: 0.07, ears: 0.7 } },
-  { at: STEP.b - 0.12, in: 0.12, feel: 'soft', to: { y1: -22, heel1: 18, press: -0.02, ears: -0.2 } },
-  { at: STEP.b, in: 0.3, feel: 'soft', to: { go: 157, x0: 78, x1: -78, y1: 0, heel1: 0, roll: 4 } },
-  { at: STEP.b + 0.3, in: 0.1, feel: 'snap', to: { press: 0.07, ears: 0.7, hy: -4 } },
-  { at: STEP.c - 0.12, in: 0.12, feel: 'soft', to: { y0: -22, heel0: 18, press: -0.02, ears: -0.2 } },
-  { at: STEP.c, in: 0.3, feel: 'soft', to: { go: 0, x1: 78, x0: 0, y0: 0, heel0: 0, roll: -3 } },
-  { at: STEP.c + 0.3, in: 0.1, feel: 'snap', to: { press: 0.08, ears: 0.8, hy: 0 } },
-  { at: STEP.d, in: 0.22, feel: 'soft', to: { x1: 0, y1: 0, roll: 0, press: 0, ears: 0, tr: 0, tc: 0, hr: 0, hy: 0, px: 0 } },
+  { at: STEP.a, in: 0.3, feel: 'soft', to: { go: 287, x1: 143, x0: -72, y0: 0, heel0: 0, roll: -4, px: 0 } },
+  { at: STEP.a + 0.3, in: 0.1, feel: 'snap', lag: { press: 0.06, ears: 0.03 }, to: { py: 9, press: 0.1, ears: 0.9 } },
+  { at: STEP.b - 0.12, in: 0.12, feel: 'soft', to: { y1: -22, heel1: 18, py: 0, press: -0.03, ears: -0.3 } },
+  { at: STEP.b, in: 0.3, feel: 'soft', to: { go: 143, x0: 72, x1: -72, y1: 0, heel1: 0, roll: 4 } },
+  { at: STEP.b + 0.3, in: 0.1, feel: 'snap', lag: { press: 0.06, ears: 0.03 }, to: { py: 9, press: 0.1, ears: 0.9, hy: -4 } },
+  { at: STEP.c - 0.12, in: 0.12, feel: 'soft', to: { y0: -22, heel0: 18, py: 0, press: -0.03, ears: -0.3 } },
+  { at: STEP.c, in: 0.3, feel: 'soft', to: { go: 0, x1: 34, x0: 0, y0: 0, heel0: 0, roll: -3 } },
+  { at: STEP.c + 0.3, in: 0.1, feel: 'snap', lag: { press: 0.06, ears: 0.03 }, to: { py: 9, press: 0.11, ears: 1, hy: 0 } },
+  { at: STEP.d - 0.1, in: 0.1, feel: 'soft', to: { y1: -10 } },
+  { at: STEP.d, in: 0.16, feel: 'soft', to: { x1: 0, y1: 0, roll: 0, py: 0, press: 0, ears: 0, treach: 0, hr: 0, hy: 0, px: 0 } },
   // (the round: the trunk creeps round to his beard)
-  { at: T.creep, in: 0.45, feel: 'soft', to: { tk: 0.6, tc: 0.2, hy: 3, hp: 3 } },
-  { at: T.touch, in: 0.16, feel: 'snap', to: { tk: 1, px: -2, hh: 2, s0: -3, s1: -3 } },
+  { at: T.creep, in: 0.45, feel: 'soft', to: { tk: 0.6, hy: 3, hp: 3 } },
+  { at: T.touch, in: 0.26, feel: "soft", to: { tk: 1, px: -2, hh: 2, s0: -3, s1: -3 } },
   { at: T.hold, in: 0.3, feel: 'soft', to: HOLD, lag: leads(0, 0.04, 0.08) },
   { at: T.burst, in: 0.22, feel: 'pop', to: BURST, lag: leads(0, 0.03, 0.06) },
-  { at: T.rear, in: 0.3, feel: 'soft', to: REAR, lag: { tr: 0, ta: 0, tk: 0, hp: 0.06, a0: 0.08, a1: 0.08 } },
-  { at: T.blow, in: 0.16, feel: 'snap', to: BACK, lag: { tr: 0, ta: 0, ears: 0, px: 0.02, roll: 0.03, a0: 0.06, a1: 0.06, b0: 0.08, b1: 0.08 } },
+  { at: T.rear, in: 0.3, feel: 'soft', to: REAR, lag: { trear: 0, tk: 0, hp: 0.06, a0: 0.08, a1: 0.08 } },
+  { at: T.blow, in: 0.16, feel: 'snap', to: BACK, lag: { trear: 0, tblow: 0, ears: 0, px: 0.02, roll: 0.03, a0: 0.06, a1: 0.06, b0: 0.08, b1: 0.08 } },
   { at: T.rock, in: 0.3, feel: 'soft', to: FORE },
   { at: T.rock + 0.32, in: 0.24, feel: 'soft', to: { px: 6, roll: 4, bend: 3, bend2: 3, heel0: -6, heel1: -4, hp: 4, a0: 170, b0: 230, a1: 20, b1: 300 } },
-  { at: T.settle, in: 0.2, feel: 'pop', to: { px: 0, roll: 0, bend: -2, bend2: -2, twist: 0, heel0: 0, heel1: 0, press: 0.06, hy: 0, hr: -4, hp: -2, hh: 2, ears: 0.4, tr: 0, ta: 0, tc: 0.1 } },
+  { at: T.settle, in: 0.2, feel: 'pop', to: { px: 0, roll: 0, bend: -2, bend2: -2, twist: 0, heel0: 0, heel1: 0, press: 0.06, hy: 0, hr: -4, hp: -2, hh: 2, ears: 0.4, tblow: 0 } },
   { at: T.settle + 0.22, in: 0.3, feel: 'soft', to: { press: 0, ears: 0 } },
   // (the trunk pats his cheek, sorry; he grins)
-  { at: T.pat, in: 0.3, feel: 'soft', to: { tk: 0.85, tc: 0.1, hr: 6, hy: -3, lid: 0.3, a0: 160, b0: 260 } },
-  { at: T.home, in: 0.45, feel: 'soft', to: 'rest', lag: { tk: 0.06, tc: 0.08, ears: 0.1 } },
+  { at: T.pat, in: 0.3, feel: 'soft', to: { tk: 0.85, hr: 6, hy: -3, lid: 0.3, a0: 160, b0: 260 } },
+  { at: T.home, in: 0.45, feel: 'soft', to: 'rest', lag: { tk: 0.06, ears: 0.1 } },
 ];
 
 export const elephant: Costume = {
   id: 'elephant', who: { body: 0, skin: 2, hair: 1, beard: 1 }, stance: STANCE, heads: [0], swaps: [],
-  film: { bg: 'E6E1F2', at: [0, -60], high: 640 },
-  own: (F) => { const [cx, gy] = puff(F); return { dust: { on: 'world', at: [cx, gy, 0] } }; },
+  film: { bg: 'F4E3BE', at: [0, -52], high: 580 },
+  own: (F) => { const [cx, gy] = puff(F); return { dust: { on: 'world', at: [cx, gy, 0] }, blast: { on: 'world', at: PQ } }; },
   chains(F) {
     const B = (...p: P3[]) => F.body(...p);
     return {
       tail: { on: 'pelvis', s: { pts: B(...TAIL).map(flat), firm: [24, 14], keep: 0.6, most: 0.32 } },
       ear0: { on: 'head', s: { pts: F.inHead(...EARPTS(-1)), firm: [36, 24], keep: 0.4, most: 0.35 } },
       ear1: { on: 'head', s: { pts: F.inHead(...EARPTS(1)), firm: [36, 24], keep: 0.4, most: 0.35 } },
-      trunk: { on: 'head', s: { pts: F.inHead(...TRUNK), firm: [80, 56], keep: 0.8, most: 1.4 } },
+      trunk: { on: 'head', s: { pts: F.inHead(...TRUNK), firm: [60, 40], keep: 1 } },
     };
   },
   body(f, F, k) {
@@ -140,7 +160,7 @@ export const elephant: Costume = {
     const [h, kn, a] = legs[F.near].map((p) => v.at(p)), side = [54, 74, 96, 118, 134].map((y): P2 => [v.x(TORSO.pt(Math.round(-v.deg) + 30 + (y > 110 ? (y - 110) * 0.35 : 0), y)), y]), day = poly([...soften([...side, [h[0] + 18, h[1] + 8], [kn[0] + 14, kn[1] - 2], [(kn[0] + a[0]) / 2 + 12, (kn[1] + a[1]) / 2], [a[0] + 10, a[1] + 8]], 9), [-260, 240], [-260, 40]]);
     const far = F.far, near = F.near, trunkDeep = deepLathe(TORSO, v), nearLeg = deepEgg([28, 170, 4], [34, 40, 30], v), wraps = [0, 1].map((i) => ankleWool(k, i as 0 | 1, DEEP, { w: 31, points: 6, len: 3 }));
     const foot = (i: 0 | 1) => k.foot(i, padFoot(k, i, HIDE, '#D9CFEA', { toes: [[-15, 11], [0, 12], [15, 11]], long: 0.8, cast: [shift(wraps[i].D, 2, 4)] })), wrap = (i: 0 | 1) => ({ name: `wrap${i}`, svg: wraps[i].svg, on: `cuff${i}`, cell: 40 });
-    const cuff = (i: 0 | 1) => seat(k, i, woolCuff(k, i, PALE, { c: 19, open: openTo(k, i), points: 4, tip: 4, long: 14 }));
+    const cuff = (i: 0 | 1) => woolCuff(k, i, PALE, { c: 19, open: openTo(k, i), points: 4, tip: 4, long: 14, down: 10 });
     return [
       ...k.floor({ rx: 100 }),
       { name: 'dust', svg: dust(F), on: 'dust', placed: true, cell: 40 },
@@ -150,16 +170,17 @@ export const elephant: Costume = {
       { name: 'body', svg: mass([torso, D[near]], HIDE, { dx: -99, dy: 0, lit: [day], cast: [shift(collarD, 3, 8), pinch(v, legs[near])], inner: bib + folds, dusk: WARM }), deep: (x, y) => trunkDeep(x, y) * (1 - soft((y - 150) / 22)) + nearLeg(x, y) * soft((y - 150) / 22), on: (p) => (p[1] < 150 ? F.trunk(p[1]) : F.leg(near, p[0], p[1])), morph: [k.breath()], cell: 6.5 }, foot(near), wrap(near),
       { name: 'collar', svg: mass([collarD], ROSE, { dx: -99, dy: 0, lit: [shift(COLLAR.outline(v), -24, 6)], cast: [headShade(f, v, F.pose, 4, 13)] }), deep: deepLathe(COLLAR, v), on: 'chest', cell: 10 },
       'head',
+      ...PUFFS.map((_, j) => ({ name: `puff${j}`, svg: puffArt(j), on: 'blast', placed: true, cell: 40, fade: `puff${j}` })),
       ...k.hand(1), k.arm(1, [21, 18.5, 16.5], HIDE), cuff(1),
     ];
   },
   head(f, v, k, s) {
     const z = (p: P3) => v.z(p), P = TRUNK.map((p) => v.at(p)), trunk = trunkArt(P), earZ = (i: number) => z(EARC(i ? 1 : -1)), ear = (i: number) => k.hang(`ear${i}`, earArt(v, i ? 1 : -1), { deep: () => earZ(i) }), behind = [0, 1].filter((i) => earZ(i) < 0);
-    const [well, face, hood] = HOOD.pieces(f, v, { cast: [shift(poly(P.slice(0, 4)), 8, 10)], rimCast: [shift(trunk ? poly(P.slice(2, 7)) : '', 6, 10)], on: brow(v) });
+    const [well, face, hood] = HOOD.pieces(f, v, { on: brow(v) });
     const front: [number, ReturnType<typeof hoodEye>][] = [
       [z([-40, 0, 52]), hoodEye(EYE, 0, v, k, s)], [z([40, 0, 52]), hoodEye(EYE, 1, v, k, s)],
       [z([-24, 0, 90]) + 30, [{ name: 'tusk0', svg: tusk(v, -1), deep: () => z([-24, 0, 92]) + 30, on: 'head', cell: 40 }]], [z([24, 0, 90]) + 30, [{ name: 'tusk1', svg: tusk(v, 1), deep: () => z([24, 0, 92]) + 30, on: 'head', cell: 40 }]],
-      [z([0, 0, 100]) + 60, [k.hang('trunk', trunk, { deep: () => z([0, 0, 100]) + 60, cell: 6 })]],
+      [z([0, 0, 100]) + 60, [k.hang('trunk', trunk, { deep: () => z([0, 0, 100]) + 60, cell: 6, box: [-320, -460, 420, 520] })]],
     ];
     return [...behind.map(ear), well, face, hood, ...[0, 1].filter((i) => !behind.includes(i)).map(ear), ...front.sort((a, b) => a[0] - b[0]).flatMap((q) => q[1])];
   },
@@ -186,16 +207,37 @@ export const elephant: Costume = {
       C.py += shiver * 1.2 + laugh * 3; C.tk += beats(T.pat + 0.32, 3, 0.2) * 0.14; C.press += laugh * 0.02; C.s0 += shiver * 1.5; C.s1 += shiver * 1.5; C.hp += laugh * 2;
     },
     will({ t, C, K }) {
-      // (the trunk: tc curls it up (−) or in (+), tk brings its tip in to his beard, and it always has a slow wave of its own)
-      const sniff = t < 0.9 ? Math.sin(t * 22) * 0.09 : 0, tickle = Math.sin(t * 40) * 0.12 * Math.max(0, C.tk - 0.6) * 2.5;
-      for (let i = 1; i < 8; i++) { const r = i / 7; K.trunk.bend[i] = [(C.tr ?? 0) * aim(i, 180 + (C.ta ?? 0)) + C.tc * (0.16 - r * 0.04) + C.tk * (i < 3 ? 0 : ((i < 6 ? 98 : -16) * Math.PI / 180 - HEAD[i])) + (sniff + tickle) * r + 0.04 * Math.sin(t * 1.7 - i * 0.6), 0]; }
+      // (the trunk: its shape mixed from the poses, a sniff, a tickle wiggle and a slow wave of its own at the tip, then every
+      //  link's turn on the one before kept round)
+      const sniff = t < 0.9 ? Math.sin(t * 22) * 5 : 0, tickle = Math.sin(t * 30) * 3.5 * Math.max(0, C.tk - 0.6) * 2.5, H = SHAPE.rest.slice();
+      const by = (P: number[], w: number) => { if (w) for (let i = 0; i < 8; i++) H[i] += (P[i] - H[i]) * w; };
+      by(SHAPE.reach, C.treach ?? 0); by(SHAPE.tick, C.tk ?? 0); by(SHAPE.rear, C.trear ?? 0); by(SHAPE.blow, C.tblow ?? 0);
+      for (let i = 0; i < 8; i++) H[i] += ((sniff + tickle) * i) / 7 + 3 * Math.sin(t * 1.7 - i * 0.6) * (i / 7) + (C.tcurl ?? 0) * (i / 7) * (i / 7);
+      for (let i = 1; i < 8; i++) H[i] = H[i - 1] + Math.max(-TURN, Math.min(TURN, H[i] - H[i - 1]));
+      for (let i = 1; i < 9; i++) K.trunk.bend[i] = [((H[i - 1] - (i === 1 ? TB : H[i - 2])) * Math.PI) / 180, 0];
       for (let i = 1; i < 3; i++) { K.ear0.bend[i] = [C.ears * (i === 1 ? 0.5 : 0.25), 0]; K.ear1.bend[i] = [-C.ears * (i === 1 ? 0.5 : 0.25), 0]; }
-      for (let i = 1; i < 3; i++) K.tail.bend[i] = [0.15 * Math.sin(t * 3 - i), 0];
+      // (laid by its own springs, one per link, a little softer towards the tip: it leads with its root and the tip follows through)
+      const dt = t - TS.t; TS.t = t;
+      if (!(dt > 0 && dt < 0.1)) { TS.h = H.slice(); TS.v = H.map(() => 0); }
+      else for (let i = 0; i < 8; i++) { const w = 30 - i * 2.2, n = Math.max(1, Math.ceil(dt / 0.004)), h = dt / n; for (let j = 0; j < n; j++) { TS.v[i] += (w * w * (H[i] - TS.h[i]) - 2 * 0.72 * w * TS.v[i]) * h; TS.h[i] += TS.v[i] * h; } }
+      for (let i = 1; i < 8; i++) TS.h[i] = TS.h[i - 1] + Math.max(-TURN - 4, Math.min(TURN + 4, TS.h[i] - TS.h[i - 1]));
     },
     own(q) {
       // (each heavy step puffs the floor once)
       const { now, P, F } = q, [cx, gy] = puff(F), lands = [STEP.a + 0.3, STEP.b + 0.3, STEP.c + 0.3], g = Math.max(...lands.map((l) => { const u = (now - l) / 0.4; return u > 0 && u < 1 ? u : -1; }));
       P.dust = mat(grown(turned(0), g > 0 ? 0.5 + g * 0.9 : 0.001, g > 0 ? (0.6 + g * 0.6) * (1 - g * g) + 0.001 : 0.001), [cx, gy, 0] as V3);
+      { // (the trunk laid link by link in the head's plane at the headings of TS)
+        const K = q.K.trunk as unknown as { p: V3[]; m: Float64Array[]; seg: V3[] }, Hm = P.head;
+        for (let i = 1; i < 9 && TS.h.length; i++) {
+          const w = ((TS.h[i - 1] - TB) * Math.PI) / 180, c = Math.cos(w), d = Math.sin(w), g = K.seg[i], l: V3 = [g[0] * c - g[1] * d, g[0] * d + g[1] * c, g[2]], o = K.p[i - 1], M = K.m[i - 1];
+          K.p[i] = [0, 1, 2].map((r) => o[r] + Hm[r * 3] * l[0] + Hm[r * 3 + 1] * l[1] + Hm[r * 3 + 2] * l[2]) as V3;
+          for (let r = 0; r < 3; r++) { M[r * 3] = Hm[r * 3] * c + Hm[r * 3 + 1] * d; M[r * 3 + 1] = Hm[r * 3 + 1] * c - Hm[r * 3] * d; M[r * 3 + 2] = Hm[r * 3 + 2]; }
+          M[9] = o[0]; M[10] = o[1]; M[11] = o[2];
+        }
+      }
+      { const T8 = q.K.trunk.p, a = T8[7], b = T8[8]; P.blast = mat(turned((Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI), [b[0], b[1], 0] as V3); }
+      // (the blast: each puff shows a moment after the one before, then thins away)
+      for (let j = 0; j < 4; j++) { const u = (q.t - T.blow - 0.14 - j * 0.06) / 0.5; q.p[`puff${j}`] = u > 0 && u < 1 ? Math.min(1, u * 5) * (1 - u * u) : 0; }
       watch(q, [[0, 0], [0.9, 1], [STEP.d, 1], [T.creep, 2], [T.touch, 3], [T.burst, 1], [T.rear, 2], [T.settle, 1], [T.pat, 3], [T.home + 0.3, 1]], [1.2, T.creep - 0.1, T.settle + 0.3, T.home + 0.1]);
       void line;
     },
