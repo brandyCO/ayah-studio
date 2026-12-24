@@ -19,7 +19,7 @@ import { myFigureCode } from '../../ui/actor';
 import { DEFAULT, encode, figureSvg, normalize, parse, type Fig } from '../../ui/figure';
 import { SUPPORT_BADGE, supportBadgeArt } from './supportBadge';
 import { warmFeelings } from '../stageActor';
-import { attitudesFor, personSvg } from '../../ui/attitudes';
+import { personSvg, type Attitude } from '../../ui/attitudes';
 
 // Buttons: Read's teal, flat with a darker edge (8 Dec rulebook: no gradient buttons). The light is gold.
 const TEAL = '#ff0f8a6f', TEAL_E = '#ff0a5e4c', WHITE = '#ffffffff';
@@ -106,10 +106,20 @@ export function mount(root: HTMLElement): () => void {
       ...[1, 2, 3].map((o) => svgArt(`sp-door:${o}`, doorSvg(o), 30, 30, WHITE, '0 0 100 100')),
     ]);
     const meDoor = await drawn(`sp-medoor:${code}:${Math.round(92 * k)}`, () => svgEl(figureSvg(parse(code) ?? DEFAULT, { still: true, plain: true, pose: 'welcome' })), Math.round(92 * k), Math.round(92 * k * 1.31));
-    // The visitors turn toward the door (the shared attitudes: each its own tilt, gaze and arms, quiet ones only).
-    const toward = dir() === 'rtl' ? 'left' : 'right', moods = attitudesFor(VISITORS.map((_, i) => ({ id: `visitor${i}` })), { quiet: true });
+    // The visitors turn toward the door (the shared attitudes: each its own tilt, gaze and arms, eyes open).
+    const toward = dir() === 'rtl' ? 'left' : 'right', moods: Attitude[] = ['thinking', 'kind', 'eager']; // eyes open on the door, never closed while walking in
     const visitors = await Promise.all(VISITORS.map(([f], i) => { const fw = Math.round(VISITORS[i][2] * k), fh = Math.round(fw * 1.31);
-      return drawn(`sp-v${i}:${fw}:${toward}`, () => svgEl(personSvg(normalize({ ...DEFAULT, ...f } as Fig), moods[i], { toward })), fw, fh); }));
+      return drawn(`sp-v${i}:${fw}:${toward}`, () => {
+        // Drawn facing right and mirrored for Arabic, so the eyes look at the door too, not only the body.
+        const el = svgEl(personSvg(normalize({ ...DEFAULT, ...f } as Fig), moods[i], { toward: 'right' }));
+        if (toward === 'left') {
+          const vb = el.viewBox.baseVal, g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+          g.setAttribute('transform', `translate(${2 * vb.x + vb.width} 0) scale(-1 1)`);
+          while (el.firstChild) g.appendChild(el.firstChild);
+          el.appendChild(g);
+        }
+        return el;
+      }, fw, fh); }));
     const top = row({ p: [10, 12, 8, 12], gap: 6, al: 'c', bg: L.bg },
       iconBtn(backK, tp.on(() => { haptic(6); history.back(); }), t('common.back')),
       tx(dvt('dv.spTitle'), 19, L.text, { wt: 800, grow: 1, ln: 1 }));

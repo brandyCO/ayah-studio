@@ -77,7 +77,7 @@ function render0(sid: string, o: any) {
     c.onclick = (e) => tap(sid, o.body, bb, e.offsetX, e.offsetY + y0); s.wrap.append(c);
   }
   if (slid.length) { s.wrap.style.position = 'fixed'; s.wrap.append(ov!); }
-  for (const [code, x, ay, w, h] of acts) { const f = parse(code); if (!f) continue; const im = document.createElement('img'); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(figureSvg(f, { still: true, plain: true }).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')); im.style.cssText = `position:absolute;left:${x}px;top:${ay}px;width:${w}px;height:${h}px;z-index:3;pointer-events:none;object-fit:contain`; s.wrap.append(im); }
+  for (const [code, x, ay, w, h] of acts) { const f = parse(code); if (!f) continue; const im = document.createElement('img'); im.className = 'mock-actor'; im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(figureSvg(f, { still: true, plain: true }).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')); im.style.cssText = `position:absolute;left:${x}px;top:${ay}px;width:${w}px;height:${h}px;z-index:3;pointer-events:none;object-fit:contain`; s.wrap.append(im); }
   s.wrap.scrollTop = y;
   // The dock: pinned to the bottom of the surface, like the phone's.
   if (o.dock) {
