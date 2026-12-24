@@ -28,7 +28,7 @@ export function server(fig, o = {}) {
     ...(S.alone ? [] : [
       { mid: 'm2', role: S.org ? 'member' : 'organiser', share: true, joined_at: iso(-19), name: NAMES.a, figure: fig.a, streak: 41, me: false, days: 0b011111, today: false },
       { mid: 'm3', role: 'member', share: true, joined_at: iso(-18), name: NAMES.b, figure: fig.b, streak: 6, me: false, days: 0b111000, today: true },
-      { mid: 'm4', role: 'member', share: false, joined_at: iso(-2), name: NAMES.c, figure: null, streak: null, me: false, days: null, today: null }]),
+      { mid: 'm4', role: 'member', share: false, joined_at: iso(-2), name: NAMES.c, figure: o.shape ? null : fig.c, streak: null, me: false, days: null, today: null }]),
   ];
   const state = () => (!S.in ? null : { family: { id: 'fam1', name: S.name, created_at: iso(-20), code: S.org ? '482615' : null, code_until: S.org ? iso(1.4) : null, token: S.org ? 'AbCdEfGh12345678' : null, token_until: S.org ? iso(12) : null },
     me: { mid: 'm1', role: S.org ? 'organiser' : 'member', share: S.share, report_push: S.push, may_record: S.may && S.share, age_band: S.age }, members: members(), goals: S.goals, cheers: S.cheers, sent: S.sent });
@@ -108,7 +108,7 @@ const run = async () => {
   await p0.waitForTimeout(1200); // the dev server may reload the page once
   const fig = await p0.evaluate(async () => {
     const { FOLK } = await import('/src/ui/pathFolk.ts'), { DEFAULT, encode } = await import('/src/ui/figure.ts');
-    return { me: encode({ ...DEFAULT, ...{ hold: 0 } }), a: FOLK[1][0], b: FOLK[6][0], d: FOLK[5][0] };
+    return { me: encode({ ...DEFAULT, ...{ hold: 0 } }), a: FOLK[1][0], b: FOLK[6][0], c: encode({ ...DEFAULT, skin: 4, beard: 2, headC: 3, outC: 3, hold: 0 }), d: FOLK[5][0] };
   });
   if (opt.me) fig.me = opt.me;
   await ctx0.close();
@@ -117,9 +117,10 @@ const run = async () => {
     const miss = await p.waitForFunction(() => !globalThis.__nuiMissing().length, null, { timeout: 4000 }).then(() => []).catch(() => p.evaluate(() => globalThis.__nuiMissing()));
     if (miss.length) console.log(`  ${name}: pictures missing`, miss.slice(0, 6).join(', '));
     await p.waitForTimeout(200);
-    const stand = () => p.evaluate(async () => { const { figureSvg, parse } = await import('/src/ui/figure.ts'); globalThis.__nuiFigures((c) => figureSvg(parse(c), { still: true, size: 400 })); await Promise.all([...document.querySelectorAll('[data-fig]')].map((i) => i.decode().catch(() => {}))); });
-    await stand(); await p.waitForTimeout(250); await stand(); // a repaint in between takes the stills away
-    await p.screenshot({ path: `${out}/${name}.png` });
+    const stand = () => p.evaluate(async () => { const { figureSvg, parse } = await import('/src/ui/figure.ts'); const n = globalThis.__nuiFigures((c) => figureSvg(parse(c), { still: true, size: 400 })); await Promise.all([...document.querySelectorAll('[data-fig]')].map((i) => i.decode().catch(() => {}))); return n; });
+    // a repaint takes the stills away: again until they are still there once the picture is taken
+    const figs = () => p.evaluate(() => document.querySelectorAll('[data-fig]').length);
+    for (let n = 0; n < 6; n++) { const had = await stand(); await p.screenshot({ path: `${out}/${name}.png` }); if (await figs() === had) break; await p.waitForTimeout(400); }
     if (full) { await p.evaluate(() => { const w = [...document.querySelectorAll('[data-nui]')].filter((x) => x.scrollHeight > x.clientHeight + 4).pop(); if (w) w.scrollTop = 1e5; }); await p.waitForTimeout(500); await p.screenshot({ path: `${out}/${name}-2.png` }); }
     const un = await p.evaluate(() => globalThis.__nuiUnnamed().filter((x) => /fam/.test(x)));
     if (un.length) console.log(`  ${name}: no name for`, un.join(' | '));
@@ -139,7 +140,7 @@ const run = async () => {
     const F = await import('/src/native/screens/familyFlows.ts'), R = await import('/src/native/screens/familyRecite.ts'), W = await import('/src/native/screens/familyReport.ts'), C = await import('/src/native/screens/familyCheer.ts');
     const { fyt } = await import('/src/i18n/family.ts');
     const tap = (k) => globalThis.__nuiTap(fyt(k));
-    return ({ album: () => R.openAlbum(), recite: () => R.openRecite(112), report: () => W.openReport(), cheer: () => C.openCheer('m2'), dua: () => C.openCheer('m2', 'dua'), say: () => tap('fy.send'), heart: () => tap('fy.heart'), settings: () => F.settings(), invite: () => F.invite(), create: () => F.create(), join: () => F.join(), share: () => F.shareChoice(),
+    return ({ album: () => R.openAlbum(), recite: () => R.openRecite(112), report: () => W.openReport(), cheer: () => C.openCheer('m2'), dua: () => C.openCheer('m2', 'dua'), offer: () => C.openOffer(1), yes: () => tap('fy.accept'), goal: () => C.openGoal('m3'), goalsend: () => tap('fy.sendGoal'), say: () => tap('fy.send'), heart: () => tap('fy.heart'), settings: () => F.settings(), invite: () => F.invite(), create: () => F.create(), join: () => F.join(), share: () => F.shareChoice(),
       rec: () => tap('fy.recStart'), stop: () => tap('fy.recStop'), send: () => tap('fy.recSend') })[what]();
   }, what);
   scene('board', server(fig), {}, async (p) => { await shot(p, 'board', true); });
@@ -150,6 +151,8 @@ const run = async () => {
   scene('cheersent', server(fig), {}, async (p) => { await go(p, 'cheer'); await p.waitForTimeout(900); await go(p, 'say'); await p.waitForTimeout(1600); await shot(p, 'cheer-sent', true); });
   scene('cheeroff', server(fig), {}, async (p, S) => { await go(p, 'cheer'); await p.waitForTimeout(900); S.offline = true; await go(p, 'say'); await p.waitForTimeout(2600); await shot(p, 'cheer-offline'); });
   scene('goal', server(fig, { goals: [] }), {}, async (p) => { await tap(p, `${NAMES.a}.`); await p.waitForTimeout(700); await tap(p, L.goal); await shot(p, 'goal'); });
+  scene('goalsent', server(fig, { goals: [] }), {}, async (p) => { await go(p, 'goal'); await p.waitForTimeout(900); await go(p, 'goalsend'); await p.waitForTimeout(1800); await shot(p, 'goal-sent'); });
+  scene('offer', server(fig), {}, async (p, S) => { await go(p, 'offer'); await p.waitForTimeout(2600); await shot(p, 'offer'); await go(p, 'yes'); await p.waitForTimeout(700); await shot(p, 'offer-yes'); console.log('  goal 1:', S.goals.find((g) => g.id === 1)?.state); });
   scene('album', server(fig), {}, async (p) => { await go(p, 'album'); await shot(p, 'album', true); });
   // A connection that drops while a recitation is being sent: after the file went up, or after the album had it. It
   // reaches the family once, by itself, and nothing is left waiting.
@@ -162,6 +165,10 @@ const run = async () => {
   scene('recrefused', server(fig), {}, async (p, S) => { await go(p, 'recite'); await p.waitForTimeout(900); await go(p, 'rec'); await p.waitForTimeout(2500); await go(p, 'stop'); await p.waitForTimeout(900); S.refuse = true; await go(p, 'send'); await p.waitForTimeout(700); await shot(p, 'recite-refused'); });
   scene('recite', server(fig), {}, async (p, S) => { await go(p, 'recite'); await shot(p, 'recite'); await go(p, 'rec'); await p.waitForTimeout(3500); await shot(p, 'reciting'); await go(p, 'stop'); await shot(p, 'recited'); await go(p, 'send'); await p.waitForTimeout(900); await shot(p, 'recite-sent'); console.log('  sent:', JSON.stringify(S.calls.filter(([f]) => /storage|recording_add/.test(f)))); });
   scene('report', server(fig), {}, async (p) => { await go(p, 'report'); await shot(p, 'report', true); });
+  // Nobody without a face: someone with no character yet picks one to start from; one who never did stands there in a colour.
+  scene('look', server(fig, { in: false }), { ls: { rankFigure: '' } }, async (p) => { await go(p, 'create'); await p.waitForTimeout(800); await shot(p, 'look-create'); await p.evaluate(async () => { const { fyt } = await import('/src/i18n/family.ts'); globalThis.__nuiTap(`${fyt('fy.lookQ')} 2`); }); await shot(p, 'look-picked'); });
+  scene('lookjoin', server(fig, { in: false }), { ls: { rankFigure: '' }, hash: '#/fj/AbCdEfGh12345678' }, async (p) => { await p.waitForTimeout(900); await shot(p, 'look-join', true); });
+  scene('shape', server(fig, { shape: true, goals: [], reports: 0 }), {}, async (p) => { await shot(p, 'shape'); });
   scene('settings', server(fig), {}, async (p) => { await go(p, 'settings'); await shot(p, 'settings', true); });
   scene('invite', server(fig), {}, async (p) => { await go(p, 'invite'); await shot(p, 'invite', true); });
   scene('create', server(fig, { in: false }), {}, async (p) => { await go(p, 'create'); await shot(p, 'create'); });

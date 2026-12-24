@@ -330,7 +330,8 @@ begin
     'members', (select coalesce(jsonb_agg(jsonb_build_object(
         'mid', m.mid, 'role', m.role, 'share', m.share, 'joined_at', m.joined_at,
         'name', public.fam_name(m.user_id),
-        'figure', case when m.share then (select figure from public.rank_players where user_id = m.user_id) end,
+        -- who is in the family is no secret inside it: the name and the character always, the week only when shared
+        'figure', (select figure from public.rank_players where user_id = m.user_id),
         'streak', case when m.share then (select streak from public.rank_players where user_id = m.user_id) end,
         -- this week's days with points (Saturday bit 0 … Friday bit 6) and whether today counts yet, on their own
         -- clock (Ranks days are Islamic days: after Maghrib it is already tomorrow's)

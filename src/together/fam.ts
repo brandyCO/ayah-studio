@@ -123,6 +123,23 @@ function note(st: FamState | null) {
   } catch { /* full */ }
 }
 
+/** The character this account already has (made on another phone), asked before anyone is offered a new one. */
+export const accountLook = () => rpc<string | null>('rank_my_figure', {});
+/** Your name, character and streak reach the family through Ranks, which hears of a new account only at its first report:
+ *  told now (an account made a minute ago would stand there as "Member", with no character), then the family asked again. */
+export async function introduceMe() {
+  const here = () => { try { const c = localStorage.getItem('rankFigure'); return !c || c === localStorage.getItem('rankFigureSent'); } catch { return true; } };
+  try {
+    const r = await import('./ranks');
+    for (let i = 0; i < 3; i++) {
+      await r.report(true);
+      await r.rankStatus(true).catch(() => null);
+      if (here()) break;
+      await new Promise((ok) => { setTimeout(ok, 6000); }); // a report was on its way already
+    }
+    await refreshFam();
+  } catch { /* no connection: Ranks tells it with its next report */ }
+}
 export const famCreate = (name: string, age: AgeBand, eu: boolean) => rpc<FamState>('fam_create', { p_name: name.trim().slice(0, 40), p_age: age, p_eu: eu, p_kept: keptNow() }).then(take);
 export const famPreview = (p: string) => rpc<FamPreview | null>('fam_preview', { p });
 export const famJoin = (p: string, age: AgeBand, eu: boolean) => rpc<FamState | { error: string }>('fam_join', { p, p_age: age, p_eu: eu, p_kept: keptNow() })

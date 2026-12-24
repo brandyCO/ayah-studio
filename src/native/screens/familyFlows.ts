@@ -7,7 +7,7 @@ import { overlay } from './overlay';
 import { fieldStyle } from './dialogs';
 import { nativeSheet } from '../kit';
 import {
-  box, choice, codeBoxes, codeShown, disc, dockOf, GO, good, groupBand, INFO, mainBtn, objArt, part, personRow, pickChip, plainBtn, rowsBox, say, SIDE, STOP,
+  box, choice, codeBoxes, codeShown, disc, dockOf, figPic, GO, good, groupBand, INFO, lineOf, mainBtn, objArt, part, personRow, pickChip, plainBtn, rowsBox, say, SIDE, STOP,
   switchN, textBtn, tickArt, VIOLET, type Stander,
 } from './peopleParts';
 import { archBack, bandBar, failed, firstName, flameK, GHOST2, PLACES } from './familyNative';
@@ -15,10 +15,10 @@ import { account, onAccount } from '../../cloud/auth';
 import { allowNotifications } from '../../ui/widgets';
 import { isNative } from '../../native';
 import {
-  famClose, famCreate, famJoin, famKept, famLeave, famPreview, famRemove, famRename, famRenew, famSetPush, famSetShare, refreshFam, type AgeBand, type FamPreview, familyOn } from '../../together/fam';
+  accountLook, famClose, famCreate, famJoin, introduceMe, famKept, famLeave, famPreview, famRemove, famRename, famRenew, famSetPush, famSetShare, refreshFam, type AgeBand, type FamPreview, familyOn } from '../../together/fam';
 import { shareableLink } from '../../native';
 import { FOLK } from '../../ui/pathFolk';
-import { DEFAULT, encode } from '../../ui/figure';
+import { DEFAULT, encode, normalize, parse } from '../../ui/figure';
 import { myFigureCode } from '../../ui/nowArt';
 import { haptic, toast } from '../../ui/dom';
 import { streak } from '../../data/journey';
@@ -43,7 +43,7 @@ function withAccount(then: () => void) {
   let off = () => {};
   const pg = overlay('fam-sign', async (tp, L, close): Promise<Built> => ({
     top: await bandBar(tp, '', () => close()), bg: L.bg,
-    body: colN({ gap: 0 }, await groupBand(tp, L, [{ id: 'me', code: mine(), me: true }, { id: 'a', code: FOLK[1][0], off: true }, { id: 'b', code: FOLK[6][0], off: true }], { W: innerWidth, H: 240, c: VIOLET, ghost: FOLK[1][0], back: await archBack(innerWidth, 240), id: 'fam-sg' }),
+    body: colN({ gap: 0 }, await groupBand(tp, L, [{ id: 'me', code: mine(), me: true }, { id: 'a', code: FOLK[1][0], off: true }, { id: 'b', code: FOLK[6][0], off: true }], { W: innerWidth, H: 240, c: VIOLET, ghost: FOLK[1][0], back: await archBack(innerWidth, 240), id: 'fam-sg', pg: () => pg }),
       colN({ p: [26, 24, 0, 24], gap: 8 }, tx(fyt('fy.signIn'), 24, L.text, { wt: 900, ta: 'c' }), tx(fyt('fy.signInSub'), 16, L.muted, { wt: 700, ta: 'c', lh: 23 }))),
     dock: dockOf(L, mainBtn(fyt('fy.signInBtn'), tp.on(say(() => void import('../../ui/account').then((m) => m.openAccount()))))),
   }), { events: ['theme-changed'], onClose: () => off() });
@@ -61,24 +61,48 @@ const askAge = (tp: Taps, L: Look, a: AgeAsk, paint: () => void): N => colN({ k:
   a.age === '13-15' ? colN({ k: 'eu', gap: 10, p: [8, 0, 0, 0] }, tx(fyt('fy.eu'), 16, L.text, { wt: 700, lh: 22 }),
     row({ gap: 10 }, pickChip(L, fyt('fy.yes'), a.eu === true, tp.on(say(() => { a.eu = true; paint(); }))), pickChip(L, fyt('fy.no'), a.eu === false, tp.on(say(() => { a.eu = false; paint(); }))))) : null);
 
+// ---------- a character, for someone who has none yet ----------
+
+/** Four to start from (the app's own default man first): someone invited straight into the app stands in the family as a
+ *  person, never as a shape. Kept like any character made in the builder, where everything can be changed. */
+const LOOKS = [{ hold: 0 }, { body: 1, skin: 2, head: 4, headC: 3, outfit: 3, outC: 4, hold: 0 }, { body: 2, skin: 2, hair: 1, head: 0, outfit: 0, outC: 3, hold: 0 }, { body: 3, skin: 2, head: 4, headC: 6, outfit: 3, outC: 9, hold: 0 }]
+  .map((f) => encode(normalize({ ...DEFAULT, ...f })));
+interface LookAsk { code: string | null; /** none on this phone and none on the account */ ask: boolean }
+function lookAsk(paint: () => void): LookAsk {
+  const a: LookAsk = { code: myFigureCode(), ask: false };
+  // Their own from another phone comes back; it is never replaced by one picked here.
+  if (!a.code) void accountLook().catch(() => null).then((c) => { if (c && parse(c)) { wear(c); a.code = c; } else a.ask = true; paint(); });
+  return a;
+}
+const wear = (c: string) => { try { localStorage.setItem('rankFigure', c); } catch { /* full */ } dispatchEvent(new Event('my-look')); };
+async function askLook(tp: Taps, L: Look, a: LookAsk, paint: () => void): Promise<N | null> {
+  if (!a.ask) return null;
+  const pics = await Promise.all(LOOKS.map((c) => figPic(c, 60)));
+  return colN({ k: 'look', gap: 10 }, colN({ gap: 3 }, tx(fyt('fy.lookQ'), 19, L.text, { wt: 900 }), tx(fyt('fy.lookSub'), 14, L.muted, { wt: 700, lh: 20 })),
+    row({ gap: 8 }, ...LOOKS.map((c, i) => { const on = a.code === c; return colN({ k: `lk${i}`, grow: 1, h: 98, r: 14, al: 'c', jc: 'c', label: `${fyt('fy.lookQ')} ${i + 1}`, tap: tp.on(say(() => { a.code = c; paint(); })),
+      bg: on ? mix(INFO[0], L.card, L.dark ? 0.2 : 0.13) : L.card, bd: [2, on ? mix(INFO[0], L.card, 0.6) : lineOf(L)], edge: [4, on ? mix(INFO[0], L.card, 0.6) : lineOf(L)] }, img(pics[i], 60, 79)); })));
+}
+/** The look picked here is theirs from now on, on this phone first and with the account when it can be reached. */
+const keepLook = (a: LookAsk) => { if (a.ask && a.code) { a.ask = false; wear(a.code); } };
+
 // ---------- making a family ----------
 
 export function create() {
   withAccount(() => {
-    const age: AgeAsk = { age: null, eu: null };
+    const age: AgeAsk = { age: null, eu: null }, lk = lookAsk(() => pg.paint());
     let name = fyt('fy.namePh'), first = true, busy = false;
     const pg = overlay('fam-make', async (tp, L, close): Promise<Built> => {
-      const ok = !!name.trim() && ageDone(age);
+      const ok = !!name.trim() && ageDone(age) && !!lk.code;
       const go = async () => {
         if (busy) return;
         busy = true; pg.paint();
-        try { await famCreate(name, age.age!, !!age.eu); haptic(14); close(() => shareChoice(invite)); } catch (e) { failed(e); } finally { busy = false; pg.paint(); }
+        try { await famCreate(name, age.age!, !!age.eu); keepLook(lk); void introduceMe(); haptic(14); close(() => shareChoice(invite)); } catch (e) { failed(e); } finally { busy = false; pg.paint(); }
       };
       const f = first; first = false;
       return { top: await plainBar(tp, L, () => close()), bg: L.bg,
         body: colN(pad, title(L, fyt('fy.makeTitle')),
           colN({ gap: 10 }, tx(fyt('fy.nameQ'), 19, L.text, { wt: 900 }), colN({ id: 'f:fname', h: 54, r: 14, bg: L.card, bd: [2, L.line] })),
-          askAge(tp, L, age, () => pg.paint())),
+          await askLook(tp, L, lk, () => pg.paint()), askAge(tp, L, age, () => pg.paint())),
         dock: dockOf(L, mainBtn(fyt('fy.makeBtn'), tp.on(say(() => void go())), { off: !ok || busy, L })),
         fields: [{ id: 'f:fname', ...fieldStyle(L), z: 18, hint: fyt('fy.namePh'), enter: 'done', value: f ? name : undefined }] };
     }, { events: ['theme-changed'], onField: (_f, v) => { const had = !!name.trim(); name = v.slice(0, 40); if (had !== !!name.trim()) pg.paint(); } });
@@ -103,7 +127,7 @@ export function resumeInvite() {
 export function join(token = '') {
   withAccount(() => {
     try { sessionStorage.removeItem(INV); } catch { /* private window */ }
-    const age: AgeAsk = { age: null, eu: null };
+    const age: AgeAsk = { age: null, eu: null }, lk = lookAsk(() => pg.paint());
     let code = '', seen: FamPreview | null = null, bad = '', busy = false, first = true;
     const look = async (p: string) => {
       busy = true; bad = ''; pg.paint();
@@ -120,15 +144,15 @@ export function join(token = '') {
         const go = async () => {
           if (busy) return;
           busy = true; pg.paint();
-          try { await famJoin(token || code, age.age!, !!age.eu); haptic(14); close(() => { if (location.hash !== '#/me/family') location.hash = '#/me/family'; setTimeout(() => shareChoice(), 60); }); } catch (e) { failed(e); } finally { busy = false; pg.paint(); }
+          try { await famJoin(token || code, age.age!, !!age.eu); keepLook(lk); void introduceMe(); haptic(14); close(() => { if (location.hash !== '#/me/family') location.hash = '#/me/family'; setTimeout(() => shareChoice(), 60); }); } catch (e) { failed(e); } finally { busy = false; pg.paint(); }
         };
         // The people already there as shapes (nobody's look is shown before joining), the one joining in front of them.
-        const list: Stander[] = [{ id: 'me', code: mine(), me: true }, ...Array.from({ length: n }, (_, i): Stander => ({ id: `m${i}`, code: FOLK[[1, 6, 5, 0, 3][i % 5]]?.[0] ?? FOLK[1][0], off: true }))];
+        const list: Stander[] = [{ id: 'me', code: lk.code, off: !lk.code, me: true }, ...Array.from({ length: n }, (_, i): Stander => ({ id: `m${i}`, code: FOLK[[1, 6, 5, 0, 3][i % 5]]?.[0] ?? FOLK[1][0], off: true }))];
         return { top: await bandBar(tp, '', () => { if (token) close(); else { seen = null; code = ''; first = true; pg.paint(); } }), bg: L.bg,
-          body: colN({ gap: 0 }, await groupBand(tp, L, list, { W, H: 220, c: VIOLET, ghost: FOLK[1][0], back: await archBack(W, 220), id: 'fam-jn' }),
+          body: colN({ gap: 0 }, await groupBand(tp, L, list, { W, H: 220, c: VIOLET, ghost: FOLK[1][0], back: await archBack(W, 220), id: 'fam-jn', pg: () => pg }),
             colN({ ...pad }, colN({ gap: 4 }, tx(fyt('fy.joinQ', { name: s.name }), 26, L.text, { wt: 900, lh: 32 }),
-              tx([s.organiser ? fyt('fy.byOrg', { name: firstName(s.organiser) }) : '', fyt('fy.people', { n: s.members })].filter(Boolean).join(SEP()), 16, L.muted, { wt: 700 })), askAge(tp, L, age, () => pg.paint()))),
-          dock: dockOf(L, mainBtn(fyt('fy.joinBtn'), tp.on(say(() => void go())), { off: busy || !ageDone(age), L })) };
+              tx([s.organiser ? fyt('fy.byOrg', { name: firstName(s.organiser) }) : '', fyt('fy.people', { n: s.members })].filter(Boolean).join(SEP()), 16, L.muted, { wt: 700 })), await askLook(tp, L, lk, () => pg.paint()), askAge(tp, L, age, () => pg.paint()))),
+          dock: dockOf(L, mainBtn(fyt('fy.joinBtn'), tp.on(say(() => void go())), { off: busy || !ageDone(age) || !lk.code, L })) };
       }
       const f = first; first = false;
       return { top: await plainBar(tp, L, () => close()), bg: L.bg,
@@ -203,7 +227,7 @@ export function invite() {
     };
     const left = PLACES - (st?.members.length ?? 0), W = innerWidth;
     const plusK = await iconArt('share', 22, WHITE), qrK = qr && live ? await qrArt(url, 216) : '';
-    const people = st ? await groupBand(tp, L, [{ id: 'me', code: mine(), me: true }, ...(left > 0 ? [{ id: 'a', code: FOLK[1][0], add: true } as Stander] : []), ...(left > 1 ? [{ id: 'b', code: GHOST2, add: true } as Stander] : [])], { W, H: 210, c: VIOLET, ghost: FOLK[1][0], back: await archBack(W, 210), id: 'fam-iv' }) : null;
+    const people = st ? await groupBand(tp, L, [{ id: 'me', code: mine(), me: true }, ...(left > 0 ? [{ id: 'a', code: FOLK[1][0], add: true } as Stander] : []), ...(left > 1 ? [{ id: 'b', code: GHOST2, add: true } as Stander] : [])], { W, H: 210, c: VIOLET, ghost: FOLK[1][0], back: await archBack(W, 210), id: 'fam-iv', pg: () => pg }) : null;
     return { top: await bandBar(tp, '', () => close()), bg: L.bg,
       body: colN({ gap: 0 }, people, colN(pad, title(L, fyt('fy.inviteTitle'), left > 0 ? fyt('fy.inviteSub') : fyt('fy.e.full')),
         live && left > 0 ? box(L, { k: 'code', p: [16, 12, 16, 12], gap: 12 },

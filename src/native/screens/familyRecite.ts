@@ -18,7 +18,7 @@ import { FOLK } from '../../ui/pathFolk';
 import { DEFAULT, encode } from '../../ui/figure';
 import { myFigureCode } from '../../ui/nowArt';
 import { haptic, toast } from '../../ui/dom';
-import { lang, locale, surahName } from '../../i18n';
+import { dir, lang, locale, surahName } from '../../i18n';
 import { fyt, type FamKey } from '../../i18n/family';
 
 const WHITE = '#ffffffff';
@@ -97,8 +97,8 @@ export async function recRow(tp: Taps, L: Look, st: FamState, r: FamRecording, m
   return row({ k: `r${r.id}`, gap: 12, al: 'c', p: [11, 6, 11, 12], minH: 72 },
     await playBtn(tp, r.id, fyt('fy.tapPlay', { name: who }), () => famAudio(r)),
     colN({ grow: 1, gap: 3 },
-      row({ gap: 7, al: 'c' }, tx(t, 17, L.text, { wt: 900, ln: 1, fit: true }), isNew ? row({ p: [2, 7, 2, 7], r: 99, bg: '#ffffc800', fit: true }, tx(fyt('fy.alNew'), 12, '#ff5a3d00', { wt: 900, ln: 1 })) : null),
-      on ? colN({ p: [5, 0, 5, 0] }, track(L, at!.k)) : tx([own ? when : who, lengthText(r.secs), r.first ? fyt('fy.alFirst') : days ? fyt('fy.alDays', { n: days }) : ''].filter(Boolean).join(SEP()), 14, L.muted, { wt: 700, ln: 1 })),
+      !isNew ? tx(t, 17, L.text, { wt: 900, ln: 2, lh: 21 }) : row({ gap: 7, al: 'c' }, tx(t, 17, L.text, { wt: 900, ln: 1, fit: true }), row({ p: [2, 7, 2, 7], r: 99, bg: '#ffffc800', fit: true }, tx(fyt('fy.alNew'), 12, '#ff5a3d00', { wt: 900, ln: 1 }))),
+      on ? colN({ p: [5, 0, 5, 0] }, track(L, at!.k)) : tx([own ? when : who, lengthText(r.secs), r.first ? fyt('fy.alFirst') : days ? fyt('fy.alDays', { n: days }) : ''].filter(Boolean).join(SEP()), 14, L.muted, { wt: 700, ln: 2 })),
     heart ? colN({ w: 46, h: 46, r: 23, al: 'c', jc: 'c', fit: true, tap: fav, label: `${fyt('fy.alFav')}. ${t}` }, img(heart, 24)) : null);
 }
 
@@ -212,7 +212,7 @@ export function openRecite(surah0 = 0) {
     if (step === 'sent') {
       // Everyone gathers round to listen, one after another; what happens next is said plainly.
       const others = st.members.filter((m) => !m.me), H = 268, wait = !result && (await famWaiting()) > 0, alone = !others.length;
-      const band = await groupBand(tp, L, [{ id: 'me', code: mine(), me: true }, ...others.map((m, n) => ({ id: m.mid, code: m.figure, off: !m.figure, ...(wait ? {} : { pose: 'listen' as const, ad: 0.35 + n * 0.18 }) }))], { W, H, c: VIOLET, ghost: FOLK[1][0], back: await archBack(W, H), id: 'fam-rs' });
+      const band = await groupBand(tp, L, [{ id: 'me', code: mine(), me: true }, ...others.map((m, n) => ({ id: m.mid, code: m.figure, name: firstName(m.name), ...(wait ? {} : { pose: 'listen' as const, ad: 0.35 + n * 0.18 }) }))], { W, H, c: VIOLET, ghost: FOLK[1][0], back: await archBack(W, H), id: 'fam-rs', pg: () => pg });
       const starK = await objArt('report', 34);
       return { top: await bandBar(tp, '', () => close()), bg: L.bg,
         body: colN({ gap: 0 }, band,
@@ -247,7 +247,7 @@ export function openRecite(surah0 = 0) {
         dock: dockOf(L, bars(L, live, W - 2 * SIDE), row({ k: 'live', gap: 9, al: 'c', jc: 'c' }, colN({ w: 13, h: 13, r: 7, bg: STOP[0], fit: true, anim: 'pulse' }), tx(exactText(secs), 17, L.text, { wt: 900, ln: 1, fit: true })), mainBtn(fyt('fy.recStop'), tp.on(say(() => void stop())), { c: STOP })) };
     }
     if (step === 'hear') {
-      st.members.filter((m) => !m.me).forEach((m, n) => { if (m.figure) void posePic(m.figure, Math.round([166, 166, 152, 152, 140][n] / 1.31), 'listen'); });
+      st.members.filter((m) => !m.me).forEach((m, n) => { if (m.figure) void posePic(m.figure, Math.round([166, 166, 152, 152, 140][n] / 1.31), 'listen', 0, (n % 2 === 0) !== (dir() === 'rtl')); });
       return { top: await plainTitle(tp, L, name, leave), bg: L.bg,
         body: colN({ p: [8, SIDE, 28, SIDE], gap: 16 },
           await heard(tp, L, blob!, fyt('fy.recListen')),

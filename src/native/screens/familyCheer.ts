@@ -6,18 +6,18 @@ import { iconArt, img, mix, svgArt, tx, type Built, type Look, type Taps } from 
 import { overlay } from './overlay';
 import { fieldStyle } from './dialogs';
 import { nativeSheet } from '../kit';
-import { act, choice, dockOf, duoBand, give, INFO, mainBtn, objArt, part, pickChip, posePic, say, SIDE, standing, textBtn, tickArt, VIOLET, weekPills } from './peopleParts';
+import { act, box, choice, disc, dockOf, duoBand, give, INFO, mainBtn, objArt, part, pickChip, posePic, say, SIDE, standing, textBtn, tickArt, VIOLET, weekPills } from './peopleParts';
 import type { StageActor } from '../stageActor';
-import { archBack, bandBar, failed, firstName, memberOf, metaKept, needMeta, weekNames } from './familyNative';
+import { archBack, bandBar, dayName, failed, firstName, goalText, memberOf, metaKept, needMeta, weekNames } from './familyNative';
 import { plainBar } from './familyFlows';
-import { CHEERS, DUAS, famBack, famCheer, famGoalOffer, famKept, famSeen, type FamCheer, type FamGoal, type FamMember } from '../../together/fam';
-import { surahText, surahTranslation, loadMeta } from '../../data/quran';
-import { weekEndAt } from '../../data/rankDay';
+import { CHEERS, DUAS, famBack, famCheer, famGoalOffer, famGoalSet, famKept, famSeen, type FamCheer, type FamGoal, type FamMember } from '../../together/fam';
+import { surahText, surahTranslation, loadMeta, type SurahMeta } from '../../data/quran';
+import { rankDay, weekEndAt } from '../../data/rankDay';
 import { dayKey } from '../../data/readLog';
 import { DEFAULT, encode, parse, type PoseName } from '../../ui/figure';
 import { starPath } from '../../ui/flat';
 import { myFigureCode } from '../../ui/nowArt';
-import { haptic, toast } from '../../ui/dom';
+import { haptic } from '../../ui/dom';
 import { lang, locale, surahName, uiRef } from '../../i18n';
 import { fyt, type FamKey } from '../../i18n/family';
 
@@ -76,26 +76,28 @@ export function openCheer(mid: string, tab: 'cheer' | 'dua' = 'cheer') {
       }, 620);
     };
     const [gift, back, heartK, duaK] = await Promise.all([giftArt(which), archBack(W, BAND), objArt('heart', 26), objArt('dua', 26)]);
-    const band = await duoBand(tp, L, { id: 'me', code: dua ? duaCode(mine()) : mine(), me: true }, { id: mid, code: theirCode(m), off: !m?.figure, label: name }, { W, H: BAND, h: TALL, c: VIOLET, back, id: 'fam-say',
+    const band = await duoBand(tp, L, { id: 'me', code: dua ? duaCode(mine()) : mine(), me: true }, { id: mid, code: theirCode(m), name }, { W, H: BAND, h: TALL, c: VIOLET, back, id: 'fam-say', pg: () => pg,
       say: dua ? null : { text: cheerText(line), at: 'a', id: 'say' }, gift: step === 'sent' ? { img: gift, at: there ? 'b' : 'a', k: which, id: there ? 'g-b' : 'g-a' } : null });
     const done = step === 'sent';
     const top = await bandBar(tp, done ? '' : fyt(dua ? 'fy.duaForThem' : 'fy.cheerFor', { name }), () => close());
     if (done) {
-      const d = dua ? duas?.[line] : null;
+      const d = dua ? duas?.[line] : null, others = dua ? [] : (famKept()?.members ?? []).filter((x) => !x.me && x.mid !== mid);
       return { top, bg: L.bg, body: colN({ gap: 0, p: [0, 0, 28, 0] }, band,
         colN({ k: 'done', p: [24, 24, 0, 24], gap: 8, anim: 'fade' }, tx(fyt(later ? 'fy.sending' : 'fy.sentTo', { name }), 26, L.text, { wt: 900, ta: 'c', lh: 32 }),
           later ? null : tx(fyt('fy.sentNext', { name }), 16, L.muted, { wt: 700, ta: 'c', lh: 23 }),
           d ? colN({ k: 'd', p: [16, 0, 0, 0], gap: 8 }, ...duaCard(L, d)) : null),
-        !dua && m?.share && m.days ? await weekBox(L, fyt('fy.weekOf', { name }), m.days) : null),
+        !dua && m?.share && m.days ? await weekBox(L, fyt('fy.weekOf', { name }), m.days) : null,
+        others.length ? part(L, 'next', fyt('fy.cheerNext'), null, row({ gap: 8, al: 's' }, ...await Promise.all(others.map(async (x) => colN({ k: `n:${x.mid}`, w: 72, gap: 5, al: 'c', fit: true, label: fyt('fy.cheerFor', { name: firstName(x.name) }), tap: tp.on(say(() => close(() => openCheer(x.mid)))) },
+          await disc({ id: x.mid, name: x.name, code: x.figure }, 56), tx(firstName(x.name), 14, L.text, { wt: 800, ta: 'c', ln: 1 })))))) : null),
       dock: dockOf(L, mainBtn(fyt('fy.continue'), tp.on(say(() => close())))) };
     }
     const tint = (on: boolean) => ({ bg: on ? mix(INFO[0], L.card, L.dark ? 0.2 : 0.13) : L.card, bd: [2, on ? mix(INFO[0], L.card, 0.6) : L.line] as [number, string], edge: [4, on ? mix(INFO[0], L.card, 0.6) : L.line] as [number, string] });
     const blue = L.dark ? '#ff7fd3ff' : '#ff0f7fb5';
     const seg = (k: 'cheer' | 'dua', ic: string, text: string) => { const on = which === k; return row({ k: `t:${k}`, grow: 1, h: 48, r: 14, gap: 8, al: 'c', jc: 'c', label: text, tap: tp.on(say(() => { if (which !== k && step === 'pick') { which = k; line = 0; pg.paint(); } })), ...tint(on) }, img(ic, 26), tx(text, 16, on ? blue : L.text, { wt: 900, ln: 1 })); };
     // Each cheer with the user's own character saying it: its upper half, in that cheer's own pose.
-    const pw = 54, ph = Math.round(pw * 1.31), poses = dua ? [] : await Promise.all(CHEER_POSE.map((p) => posePic(mine(), pw, p)));
-    const tile = (i: number) => { const on = line === i; return row({ k: `c${i}`, grow: 1, minH: 74, r: 16, al: 'x', p: [6, 3, 6, 6], label: cheerText(i), tap: tp.on(say(() => { if (step !== 'pick') return; line = i; pg.paint(); perform(); })), ...tint(on) },
-      colN({ w: pw, jc: 'e', r: 11, clip: true, bg: mix(VIOLET[0], L.card, L.dark ? 0.3 : 0.2) }, colN({ w: pw, h: 60, fit: true, clip: true }, { ...img(poses[i], pw, ph)!, abs: [4, null, null, 0] })), colN({ grow: 1, jc: 'c', p: [0, 2, 0, 8] }, tx(cheerText(i), cheerText(i).length > 22 ? 13 : 14, on ? blue : L.text, { wt: 800, lh: cheerText(i).length > 22 ? 17 : 18 }))); };
+    const pw = 50, ph = Math.round(pw * 1.31), poses = dua ? [] : await Promise.all(CHEER_POSE.map((p) => posePic(mine(), pw, p)));
+    const tile = (i: number) => { const on = line === i; return row({ k: `c${i}`, grow: 1, minH: 74, r: 16, al: 'x', p: [6, 2, 6, 6], label: cheerText(i), tap: tp.on(say(() => { if (step !== 'pick') return; line = i; pg.paint(); perform(); })), ...tint(on) },
+      colN({ w: pw, jc: 'e', r: 11, clip: true, bg: mix(VIOLET[0], L.card, L.dark ? 0.3 : 0.2) }, colN({ w: pw, h: 60, fit: true, clip: true }, { ...img(poses[i], pw, ph)!, abs: [4, null, null, 0] })), colN({ grow: 1, jc: 'c', p: [0, 0, 0, 7] }, tx(cheerText(i), cheerText(i).length > 22 ? 13 : 14, on ? blue : L.text, { wt: 800, lh: cheerText(i).length > 22 ? 17 : 18 }))); };
     const list: N[] = dua ? (duas ?? []).map((d, i) => colN({ k: `d${i}`, r: 16, gap: 8, p: [14, 16, 14, 16], label: `${d.ref}. ${d.tr}`, tap: tp.on(say(() => { if (step !== 'pick') return; line = i; pg.paint(); })), ...tint(line === i) }, ...duaCard(L, d)))
       : Array.from({ length: Math.ceil(CHEERS / 2) }, (_, r) => row({ k: `r${r}`, gap: 10, al: 'x' }, tile(r * 2), r * 2 + 1 < CHEERS ? tile(r * 2 + 1) : colN({ grow: 1 })));
     return { top, bg: L.bg, body: colN({ gap: 0 }, band, colN({ p: [16, SIDE, 24, SIDE], gap: 14 },
@@ -130,10 +132,10 @@ export async function showWaiting(only?: number) {
       act(pg, 'fam-gt-b', (a) => (dua ? a.grateful() : a.excited()), 520);
       timer = window.setTimeout(on, 1900);
     };
-    const W = innerWidth, H = Math.max(BAND, Math.min(322, Math.round(innerHeight * 0.4))), code = theirCode(from), d = dua ? duas?.[c.line] : null;
+    const W = innerWidth, H = c.kind === 'dua' ? BAND - 26 : Math.max(BAND, Math.min(322, Math.round(innerHeight * 0.4))), code = theirCode(from), d = dua ? duas?.[c.line] : null;
     const [gift, bk] = await Promise.all([giftArt(c.kind), archBack(W, H)]);
     return { top: await bandBar(tp, '', () => { clearTimeout(timer); famSeen(all.map((x) => x.id)); close(); }), bg: L.bg, enter: 'up',
-      body: colN({ gap: 0, p: [0, 0, 28, 0] }, await duoBand(tp, L, { id: 'me', code: mine(), me: true }, { id: `f${c.id}`, code: code && dua && !answered ? duaCode(code) : code, off: !code, label: name }, { W, H, h: H - (BAND - TALL), c: VIOLET, back: bk, id: 'fam-gt',
+      body: colN({ gap: 0, p: [0, 0, 28, 0] }, await duoBand(tp, L, { id: 'me', code: mine(), me: true }, { id: `f${c.id}`, code: code && dua && !answered ? duaCode(code) : code, name }, { W, H, h: H - (BAND - TALL), c: VIOLET, back: bk, id: 'fam-gt', pg: () => pg,
         say: dua || answered ? null : { text: cheerText(c.line), at: 'b', id: 'say' }, gift: { img: gift, at, k: `${c.id}:${answered}`, id: `g-${at}` } }),
       colN({ k: `c${c.id}:${answered}`, p: [24, 24, 0, 24], gap: 8 },
         tx(answered ? fyt(dua ? 'fy.ameenSent' : 'fy.backSent', { name }) : fyt(dua ? 'fy.duaFor' : 'fy.n.cheer', { name }), W < 380 ? 24 : 26, L.text, { wt: 900, ta: 'c', lh: 31 }),
@@ -160,19 +162,66 @@ export async function showWaiting(only?: number) {
 
 // ---------- a small goal ----------
 
+/** The goal itself: what, by when, and the promise. */
+const goalBox = async (L: Look, g: Pick<FamGoal, 'kind' | 'target' | 'due' | 'promise'>, meta: SurahMeta[] | null): Promise<N> => box(L, {}, row({ gap: 12, al: 'c' }, img(await objArt('goal', 44), 44),
+  colN({ grow: 1, gap: 2 }, tx(goalText(g, meta), 18, L.text, { wt: 900 }), tx(fyt('fy.byDay', { day: dayName(g.due) }), 15, L.muted, { wt: 700 }), g.promise ? tx(fyt('fy.promised', { text: g.promise }), 15, L.muted, { wt: 700 }) : null)));
+
+/** A goal someone set for you, waiting for your yes: whoever set it hands it over, and it is yours to take or leave. */
+export function openOffer(id: number) {
+  const g = famKept()?.goals.find((x) => x.id === id && x.state === 'offered');
+  if (!g) return;
+  let yes = false, busy = false, gone = false, at: 'a' | 'b' = 'b';
+  const pg = overlay('fam-offer', async (tp, L, close): Promise<Built> => {
+    const by = memberOf(famKept(), g.set_by), name = firstName(by?.name ?? ''), W = innerWidth, meta = await needMeta();
+    const set = async (s: 'accepted' | 'declined') => {
+      if (busy) return;
+      busy = true; pg.paint();
+      try { await famGoalSet(g.id, s); } catch (e) { failed(e); busy = false; pg.paint(); return; }
+      if (s === 'declined') { close(); return; }
+      yes = true; busy = false; haptic(14); pg.paint();
+      act(pg, 'fam-of-a', (a) => a.cheer(1100)); act(pg, 'fam-of-b', (a) => a.excited(), 350);
+    };
+    return { top: await bandBar(tp, '', () => close()), bg: L.bg, enter: 'up', body: colN({ gap: 0, p: [0, 0, 28, 0] },
+      await duoBand(tp, L, { id: 'me', code: mine(), me: true }, { id: g.set_by, code: theirCode(by), name }, { W, H: BAND, h: TALL, c: VIOLET, back: await archBack(W, BAND), id: 'fam-of', pg: () => pg, gift: { img: await objArt('goal', 52), at, k: 'goal', id: `g-${at}` } }),
+      colN({ k: yes ? 'on' : 'ask', p: [24, 24, 0, 24], ...(yes ? { anim: 'fade' as const } : {}) }, tx(yes ? fyt('fy.goalOn') : fyt('fy.goalFrom', { name }), W < 380 ? 24 : 26, L.text, { wt: 900, ta: 'c', lh: 31 })),
+      colN({ k: 'what', p: [18, SIDE, 0, SIDE] }, await goalBox(L, g, meta))),
+    dock: yes ? dockOf(L, mainBtn(fyt('fy.continue'), tp.on(say(() => close())))) : dockOf(L, mainBtn(fyt('fy.accept'), tp.on(say(() => void set('accepted'))), { off: busy, L }), textBtn(L, fyt('fy.decline'), tp.on(say(() => void set('declined'))))) };
+  }, { events: ['theme-changed'], onClose: () => { gone = true; } });
+  // It comes across once they both stand there.
+  void standing(pg, theirCode(memberOf(famKept(), g.set_by)) ? ['fam-of-a', 'fam-of-b'] : ['fam-of-a']).then(() => {
+    setTimeout(() => { if (gone || at === 'a') return; give(pg.sid, 'g-b', 'g-a'); at = 'a'; pg.paint(); setTimeout(() => haptic(14), 480); act(pg, 'fam-of-a', (a) => a.excited(), 520); }, 700);
+  });
+}
+
 const DAYS = [3, 5, 7], PAGES = [5, 10, 20];
+/** Can `n` days still be learned in this week (their days so far, where they share them, and the days left)? On a Thursday
+ *  five days would be a goal nobody can reach, and one already reached is no goal: those are for the next week. */
+const fitsWeek = (n: number, m: FamMember | undefined, friday: string) => {
+  const left = Math.round((Date.parse(`${friday}T12:00:00Z`) - Date.parse(`${rankDay()}T12:00:00Z`)) / 864e5) + (m?.today ? 0 : 1), done = daysOf(m?.days ?? 0);
+  return done < n && n <= done + left;
+};
 export function openGoal(mid: string) {
-  let kind: FamGoal['kind'] = 'days', surah = 112, days = 5, pages = 5, promise = '', due = 0, busy = false;
+  let kind: FamGoal['kind'] = 'days', surah = 112, days = 5, pages = 5, promise = '', due = 0, busy = false, step: 'pick' | 'sent' = 'pick', there = false;
   const fri = weekEndAt(), dues = [0, 7, 21].map((d) => { const x = new Date(fri); x.setDate(x.getDate() + d); return dayKey(x); });
   void needMeta().then(() => pg.paint());
   const pg = overlay('fam-goal', async (tp, L, close): Promise<Built> => {
-    const st = famKept(), m = memberOf(st, mid), name = firstName(m?.name ?? ''), meta = metaKept();
+    const st = famKept(), m = memberOf(st, mid), name = firstName(m?.name ?? ''), meta = metaKept(), W = innerWidth;
+    const target = kind === 'surah' ? surah : kind === 'days' ? days : pages, weekOf = fitsWeek(days, m, dues[0]) ? dues[0] : dues[1], by = kind === 'days' ? weekOf : dues[due];
     const send = async () => {
       if (busy) return;
       busy = true; pg.paint();
-      const target = kind === 'surah' ? surah : kind === 'days' ? days : pages;
-      try { await famGoalOffer(mid, kind, target, dues[kind === 'days' ? 0 : due], promise); haptic(14); toast(fyt('fy.sentTo', { name })); close(); } catch (e) { failed(e); busy = false; pg.paint(); }
+      try { await famGoalOffer(mid, kind, target, by, promise); } catch (e) { failed(e); busy = false; pg.paint(); return; }
+      step = 'sent'; pg.paint();
+      setTimeout(() => { give(pg.sid, 'g-a', 'g-b'); there = true; pg.paint(); setTimeout(() => haptic(14), 480); act(pg, 'fam-go-b', (a) => a.excited(), 520); }, 620);
     };
+    // Sent: it goes across to them, like a cheer does, with what was asked and by when.
+    if (step === 'sent') {
+      return { top: await bandBar(tp, '', () => close()), bg: L.bg, body: colN({ gap: 0, p: [0, 0, 28, 0] },
+        await duoBand(tp, L, { id: 'me', code: mine(), me: true }, { id: mid, code: theirCode(m), name }, { W, H: BAND, h: TALL, c: VIOLET, back: await archBack(W, BAND), id: 'fam-go', pg: () => pg, gift: { img: await objArt('goal', 52), at: there ? 'b' : 'a', k: 'goal', id: there ? 'g-b' : 'g-a' } }),
+        colN({ k: 'done', p: [24, 24, 0, 24], gap: 8, anim: 'fade' }, tx(fyt('fy.sentTo', { name }), 26, L.text, { wt: 900, ta: 'c', lh: 32 }), tx(fyt('fy.sentNext', { name }), 16, L.muted, { wt: 700, ta: 'c', lh: 23 })),
+        colN({ k: 'what', p: [20, SIDE, 0, SIDE] }, await goalBox(L, { kind, target, due: by, promise: promise.trim() || null }, meta))),
+      dock: dockOf(L, mainBtn(fyt('fy.continue'), tp.on(say(() => close())))) };
+    }
     const set = (k: FamGoal['kind']) => tp.on(say(() => { kind = k; pg.paint(); }));
     const chevK = await iconArt('down', 20, L.muted), goalK = await objArt('goal', 64);
     const nums = (list: number[], v: number, f: (n: number) => void) => row({ k: 'nums', gap: 10, p: [0, 0, 4, 0] }, ...list.map((n) => pickChip(L, String(n), v === n, tp.on(say(() => { f(n); pg.paint(); })))));
@@ -182,7 +231,7 @@ export function openGoal(mid: string) {
       body: colN({ p: [4, 0, 28, 0], gap: 0 },
         row({ p: [0, SIDE, 0, SIDE], gap: 14, al: 'c' }, img(goalK, 64), tx(fyt('fy.goalTitle', { name }), 26, L.text, { wt: 900, lh: 32, grow: 1 })),
         colN({ p: [20, SIDE, 0, SIDE], gap: 10 },
-          choice(L, 'days', fyt('fy.gDays', { n: days }), kind === 'days', set('days')), kind === 'days' ? nums(DAYS, days, (n) => { days = n; }) : null,
+          choice(L, 'days', goalText({ kind: 'days', target: days, due: weekOf }, meta), kind === 'days', set('days')), kind === 'days' ? nums(DAYS, days, (n) => { days = n; }) : null,
           choice(L, 'surah', fyt('fy.gSurah', { surah: meta ? surahName(meta[surah - 1]) : '' }), kind === 'surah', set('surah')),
           kind === 'surah' ? row({ k: 'ps', h: 50, r: 14, p: [0, 14, 0, 14], gap: 8, al: 'c', bg: L.card, bd: [2, L.line], tap: pickS, label: meta ? surahName(meta[surah - 1]) : '' }, tx(meta ? `${surah}. ${surahName(meta[surah - 1])}` : '', 16, L.text, { wt: 800, grow: 1, ln: 1 }), img(chevK, 20)) : null,
           choice(L, 'pages', fyt('fy.gPages', { n: pages }), kind === 'pages', set('pages')), kind === 'pages' ? nums(PAGES, pages, (n) => { pages = n; }) : null),

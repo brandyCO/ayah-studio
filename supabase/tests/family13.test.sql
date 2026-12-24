@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(59);
+select plan(60);
 
 insert into auth.users (id, email) values
   ('a1a1a1a1-0000-0000-0000-000000000001', 'amina@example.com'),
@@ -50,8 +50,10 @@ select throws_ok($$ select fam_create('Guest', '18+') $$, '42501', null, 'no fam
 -- 2. Nobody reads the tables directly; sharing is each person's own choice.
 select pg_temp.act_as('b2b2b2b2-0000-0000-0000-000000000002');
 select throws_ok($$ select * from public.fam_members $$, '42501', null, 'no direct table access');
-select is((select m ->> 'figure' from jsonb_array_elements(fam_state() -> 'members') m where m ->> 'name' = 'Amina'), null,
-  'a member who does not share shows no character or streak');
+select isnt((select m ->> 'figure' from jsonb_array_elements(fam_state() -> 'members') m where m ->> 'name' = 'Amina'), null,
+  'a member who does not share is still there as themselves: name and character');
+select is((select (m -> 'streak') || (m -> 'days') || (m -> 'today') from jsonb_array_elements(fam_state() -> 'members') m where m ->> 'name' = 'Amina'),
+  '[null, null, null]'::jsonb, 'but no streak and nothing of their week');
 select pg_temp.act_as('a1a1a1a1-0000-0000-0000-000000000001');
 select is((fam_set_share(true) -> 'me' ->> 'share')::boolean, true, 'the organiser turns on sharing');
 select pg_temp.act_as('b2b2b2b2-0000-0000-0000-000000000002');

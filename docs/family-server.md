@@ -78,7 +78,7 @@ refresh quietly).
   "family": {"id": "uuid (upload path)", "name": "Our family", "created_at": "…", "code": "123456", "code_until": "…", "token": "…", "token_until": "…"},
   "me": {"mid": "k3m9…", "role": "organiser", "share": true, "report_push": 1, "may_record": true, "age_band": "18+"},
   "members": [{"mid": "…", "role": "member", "share": true, "joined_at": "…", "name": "Bilal",
-               "figure": "…", "streak": 3, "days": 37, "today": true, "me": false}],   // figure, streak, days, today: null unless sharing
+               "figure": "…", "streak": 3, "days": 37, "today": true, "me": false}],   // streak, days, today: null unless sharing; the figure always
   "goals": [{"id": 7, "member": "mid", "set_by": "mid", "kind": "surah", "target": 113, "ref": null,
              "promise": "Park on Saturday", "due": "2027-01-01", "state": "accepted", "done_at": null}],
   "cheers": [{"id": 4, "kind": "cheer", "line": 3, "at": "…", "from": "mid", "seen": false, "back": false}],
@@ -86,7 +86,8 @@ refresh quietly).
 }
 ```
 
-`code` and `token` are filled for the organiser only. `figure` and `streak` are null for anyone not sharing.
+`code` and `token` are filled for the organiser only. `streak`, `days` and `today` are null for anyone not sharing;
+the name and the character always show (24 Dec 2026: nobody stands in their own family as an empty shape).
 Goal kinds: `surah` (target = surah number), `days` (days this week, 1–7), `unit` (target = unit, `ref` = course
 id), `pages`. Share link: `#/fj/{token}` (screens thread picks the route).
 
@@ -160,9 +161,9 @@ recordings).
 
 **Family**
 
-You can make or join a family of up to 6 people aged 13 and up. Nothing about you is shown to your family until
-you turn on "Share my week with my family", and you can turn it off at any time. While it is on, your family sees
-your name, character, streak, the days you used the app, lessons, pages and minutes listened, what you memorised
+You can make or join a family of up to 6 people aged 13 and up. The people in your family see your name and your
+character. Nothing else about you is shown until you turn on "Share my week with my family", and you can turn it off
+at any time. While it is on, your family also sees your streak, the days you used the app, lessons, pages and minutes listened, what you memorised
 and your goals. Everyone in a family sees the same.
 
 Cheers and du'a are chosen from fixed lists. The only words you can type are a short promise attached to a goal,
