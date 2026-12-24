@@ -15,13 +15,15 @@ import { Hood, ankleWool, fur, legTube, padFoot, pinch, woolCuff, openTo } from 
 
 const BARK: Tone = { c: '#BC8B61', sh: '#5A2516', op: 0.42, hi: '#DDB088' }, SCALE = '#8E5C3D', FIBER: Tone = { c: '#7E4526', sh: '#2E120C', op: 0.5, hi: '#A8653A' }, ROOT: Tone = { c: '#6A3A22', sh: '#25100B', op: 0.5, hi: '#8C5634' };
 const FROND: Tone = { c: '#5DBE48', sh: '#0E5A3C', op: 0.56, hi: '#9CE46A' }, DATE: Tone = { c: '#C2521F', sh: '#5A1410', op: 0.5, hi: '#F08A45' }, RIB = '#C9EE86';
-const SAND: Tone = { c: '#EBC47E', sh: '#9A5A26', op: 0.4, hi: '#FBE1AA' }, WARM: P3 = [0.82, 0.66, 0.6], PAPER = '#BFE3F2';
+const SAND: Tone = { c: '#EBC47E', sh: '#9A5A26', op: 0.4, hi: '#FBE1AA' }, WARM: P3 = [0.82, 0.66, 0.6], PAPER = '#E8E2F4';
 
-const TORSO = new Lathe([[48, 22, 21], [62, 30, 28, 0, 0], [82, 32, 30, 0, 1], [104, 33, 32, 0, 3], [124, 37, 36, 0, 4], [142, 42, 39, 0, 3], [155, 31, 28, 0, 1], [161, 0, 0]]);
-const SHELL = new Lathe([[-104, 0, 0, 0, -6], [-98, 34, 33, 0, -6], [-80, 58, 58, 0, -5], [-50, 70, 70, 0, -4], [-12, 72, 71, 0, -2], [24, 70, 64, 0, 1], [48, 60, 53, 0, 4], [65, 50, 44, 0, 4], [71, 43, 38, 0, 4], [74, 24, 21, 0, 4]]);
-const COLLAR = new Lathe([[52, 38, 36, 0, 3], [62, 47, 44, 0, 3], [76, 50, 47, 0, 2], [96, 46, 44, 0, 2]]);
-const CROWN = new Lathe([[-118, 0, 0, 0, -6], [-114, 16, 15, 0, -6], [-106, 30, 28, 0, -6], [-97, 37, 35, 0, -6], [-90, 38, 36, 0, -6]]);
-const HOOD = new Hood({ shell: SHELL, tone: BARK, open: [54, 52, 6], rim: [62, 60, 4], rimTone: { c: '#F2C57C', sh: '#9A4A1C', op: 0.4, hi: '#FFE4AE' }, lining: '#4A2616', well: '#B9773F', dusk: WARM, sh: [-24, -10] });
+/** The trunk: one long stiff taper from the hood down to a root that flares over the hips. */
+const TORSO = new Lathe([[48, 30, 28], [62, 31, 29, 0, 0], [82, 31.5, 29.5, 0, 1], [104, 32.5, 30.5, 0, 2], [124, 35, 33, 0, 3], [142, 41, 38, 0, 3], [155, 33, 30, 0, 1], [161, 0, 0]]);
+/** The top of the trunk round his face: narrow under the crown, swelling just enough round the face, then running on down into the trunk. */
+const SHELL = new Lathe([[-112, 0, 0, 0, -6], [-108, 22, 21, 0, -6], [-94, 40, 39, 0, -5], [-66, 56, 55, 0, -4], [-24, 64, 62, 0, -2], [20, 65, 60, 0, 1], [48, 58, 52, 0, 4], [66, 46, 41, 0, 4], [78, 36, 33, 0, 4], [84, 24, 21, 0, 4]]);
+const COLLAR = new Lathe([[50, 36, 34, 0, 3], [60, 40, 38, 0, 3], [74, 38, 36, 0, 2], [88, 34, 32, 0, 2]]);
+const CROWN = new Lathe([[-124, 0, 0, 0, -6], [-120, 14, 13, 0, -6], [-113, 24, 22, 0, -6], [-105, 28, 26, 0, -6], [-98, 28, 26, 0, -6]]);
+const HOOD = new Hood({ shell: SHELL, tone: BARK, open: [50, 50, 6], rim: [57, 57, 4], rimTone: { c: '#F2C57C', sh: '#9A4A1C', op: 0.4, hi: '#FFE4AE' }, lining: '#4A2616', well: '#B9773F', dusk: WARM, sh: [-24, -10] });
 
 /** How he stands: chin up, weight on one leg, a hand on the hip, the other turned up beside his crown: look at it. */
 const STANCE: Stance<SuitPose> = { deg: -54, pose: {
@@ -33,15 +35,17 @@ const STANCE: Stance<SuitPose> = { deg: -54, pose: {
 
 /** The five fronds in the head's own space, root to tip: the two great arches, the two low ones, the tall one that bows forward over his brow. */
 const FRONDS: { pts: P3[]; w: number }[] = [
-  { pts: [[-6, -104, -8], [-30, -182, -14], [-96, -218, -14], [-170, -196, -8], [-214, -122, 0]], w: 50 },
-  { pts: [[6, -104, -8], [36, -182, -12], [104, -214, -12], [176, -186, -6], [214, -110, 2]], w: 50 },
-  { pts: [[-10, -100, 6], [-66, -138, 16], [-136, -128, 22], [-184, -76, 26], [-196, -8, 28]], w: 44 },
-  { pts: [[10, -100, 6], [68, -134, 12], [138, -122, 16], [184, -68, 20], [194, 0, 22]], w: 44 },
-  { pts: [[0, -104, 18], [2, -184, 26], [40, -236, 38], [98, -236, 48], [134, -186, 56]], w: 48 },
+  { pts: [[-6, -110, -10], [-40, -190, -16], [-120, -214, -16], [-200, -170, -10], [-238, -70, -2]], w: 34 },
+  { pts: [[6, -110, -10], [44, -188, -14], [126, -208, -14], [204, -160, -8], [236, -60, 0]], w: 34 },
+  { pts: [[-10, -106, 6], [-72, -150, 16], [-150, -132, 22], [-196, -60, 26], [-206, 40, 28]], w: 30 },
+  { pts: [[10, -106, 6], [74, -146, 12], [152, -126, 16], [196, -52, 20], [202, 48, 22]], w: 30 },
+  { pts: [[0, -112, 18], [4, -194, 26], [46, -246, 38], [112, -240, 48], [156, -170, 56]], w: 32 },
+  { pts: [[-4, -112, -20], [-14, -200, -26], [-64, -254, -30], [-132, -250, -26], [-178, -182, -20]], w: 30 },
+  { pts: [[-8, -104, 22], [-48, -126, 40], [-104, -100, 52], [-130, -36, 58], [-128, 40, 60]], w: 28 },
 ];
 const LOCK = 4;
 /** The tall frond flopped: hanging from its root down over his face. */
-const LOCK_DOWN: P3[] = [[0, -100, 30], [-10, -78, 74], [-14, -42, 86], [-8, -4, 84], [4, 30, 78]];
+const LOCK_DOWN: P3[] = [[0, -106, 30], [-10, -80, 74], [-14, -40, 86], [-6, 4, 84], [8, 52, 78]];
 /** A frond as seen: a midrib through its points and a blade in a few big saw teeth that point to its tip. */
 function frondArt(P0: P2[], w: number, teeth = 4): string {
   const P = soften(P0, 12), m = P.length - 1, L: P2[] = [], R: P2[] = [];
@@ -68,17 +72,19 @@ function bunchArt(at: P2, all: boolean): string {
   const K = (x: number) => x * BK, S: P2[] = soften([at, [at[0] + K(6), at[1] + K(14)], [at[0] + K(8), at[1] + K(30)], [at[0] + K(6), at[1] + K(46)]], 8), stalk = fill(rope(S, S.map((_, i) => 3.6 - i * 0.06)), '#E2A23A');
   return stalk + BUNCH.slice(0, all ? 7 : 6).map(([x, y, r]) => fill(rope([[at[0] + K(6), at[1] + K(y - 12)], [at[0] + K(x * 0.9), at[1] + K(y - 9)]], [1.4 * BK, 1.2 * BK]), '#E2A23A') + dateArt(at[0] + K(x), at[1] + K(y), r, BK)).join('');
 }
-/** The bark of his hood: the woven leaf-bases of a palm's trunk in rows round his face, a ring at his chin, the pruned stumps under the crown. */
-function barkOf(v: View): string {
+/** A date palm's bark: the bases of old fronds in crossed rows of diamonds, each dark below and lit on its upper edges. */
+function diamonds(L: Lathe, from: number, to: number, v: View, gap = 15): string {
   let s = '';
-  // (the trunk's rings carried up round his face: each a band of old leaf-bases, notched along its top, lit on its upper lip)
-  for (const y of [-56, -30, -4, 20]) {
-    const band: P2[] = [], low: P2[] = [], lip: P2[] = [];
-    for (let t = -180; t <= 180; t += 4) { const nt = Math.abs(((t + 180) % 24) - 12) / 12; band.push([t, y + 3 * nt]); low.push([t, y + 10]); lip.push([t, y + 3 * nt + 2.4]); }
-    s += fill(SHELL.patch([...band, ...low.reverse()], v), SCALE) + fill(SHELL.patch([...band, ...lip.reverse()], v), '#D7AB80', ' fill-opacity=".55"');
+  for (let y = from, r = 0; y <= to; y += gap * 0.62, r++) for (let t = -180 + (r % 2) * 15; t < 180; t += 30) {
+    if (L.face(t, y, v) < 0.08) continue; const w = 13.5, h = gap * 0.56;
+    s += fill(L.patch([[t - w, y], [t, y - h], [t + w, y], [t, y + h]], v), SCALE) + fill(L.patch([[t - w * 0.86, y - 0.6], [t, y - h * 0.86], [t + w * 0.86, y - 0.6], [t, y - h * 0.4]], v), '#D9AE82', ' fill-opacity=".75"');
   }
-  { const band: P2[] = [], low: P2[] = []; for (let t = -180; t <= 180; t += 6) { band.push([t, 44 + 2.5 * Math.sin((t * 3 * Math.PI) / 180)]); low.push([t, 53]); } s += fill(SHELL.patch([...band, ...low.reverse()], v), SCALE); }
-  for (let t = -180; t < 180; t += 36) { if (SHELL.face(t, -80, v) < 0.05) continue; const w = 15; s += fill(SHELL.patch([[t - w, -70], [t - w * 0.7, -84], [t, -94], [t + w * 0.7, -84], [t + w, -70], [t, -66]], v), '#9A6845') + fill(SHELL.patch([[t - w * 0.62, -82], [t, -92], [t + w * 0.62, -82], [t, -86]], v), '#D7AB80'); }
+  return s;
+}
+/** The bark of his hood: the diamonds all the way up, the pruned stumps under the crown. */
+function barkOf(v: View): string {
+  let s = diamonds(SHELL, -92, 78, v);
+  for (let t = -180; t < 180; t += 36) { if (SHELL.face(t, -96, v) < 0.05) continue; const w = 13; s += fill(SHELL.patch([[t - w, -88], [t - w * 0.7, -100], [t, -108], [t + w * 0.7, -100], [t + w, -88], [t, -84]], v), '#9A6845') + fill(SHELL.patch([[t - w * 0.62, -98], [t, -106], [t + w * 0.62, -98], [t, -102]], v), '#D7AB80'); }
   return s;
 }
 /** The heap of sand it grows out of, the date stone on top, the grains it throws, and the paper under the floor that hides him until he comes up. */
@@ -95,19 +101,19 @@ const OPEN = 2.3, LOOP = 8.4;
 const T = { show: 0.5, flop: 1.32, blow1: 2.1, fall1: 2.44, inhale: 2.9, blast: 3.36, drop: 3.46, catch: 3.84, look: 4.3, up: 4.82, shake: 5.06, toss: 5.62, gulp: 6.16, chew: 6.32, back: 7.3 };
 /** The opening's moments (seconds from the very start). */
 const O = { wiggle: 0.35, spike: 0.75, burst: 1.12, land: 1.5, open: 1.62 };
-const SHOW: Pose = { px: -8, py: -6, roll: -6, bend: -4, bend2: -4, tall: 1.03, hp: 6, hr: -4, s0: -6, a0: 205, b0: 268, w0: 10, heel1: 30, fan: 1, lid: 0 };
-const FLOP: Pose = { px: 6, py: 9, roll: 5, bend: 6, bend2: 7, tall: 0.97, hp: -6, hr: 6, hh: 4, s0: 5, s1: 4, a0: 142, b0: 188, w0: -20, heel1: 12, fan: 0, droop: 1 };
-const BLOW: Pose = { hp: 6, hh: 1, py: 6, bend: 3, bend2: 3 };
-const INHALE: Pose = { px: -4, py: -5, roll: -3, bend: -5, bend2: -6, tall: 1.05, hp: 12, s0: -8, s1: -8, a0: 150, b0: 214 };
-const BLAST: Pose = { px: 8, py: 6, roll: 7, bend: -8, bend2: -9, tall: 0.97, hp: 18, hr: 4, s0: 2, s1: 2, a0: 168, b0: 236, droop: -0.4, heel1: 4 };
+const SHOW: Pose = { px: -8, py: -6, roll: -6, bend: -8, bend2: 0, tall: 1.03, hp: 6, hr: -4, s0: -6, a0: 205, b0: 268, w0: 10, heel1: 30, fan: 1, lid: 0 };
+const FLOP: Pose = { px: 6, py: 9, roll: 5, bend: 13, bend2: 0, tall: 0.97, hp: -6, hr: 6, hh: 4, s0: 5, s1: 4, a0: 142, b0: 188, w0: -20, heel1: 12, fan: 0, droop: 1 };
+const BLOW: Pose = { hp: 6, hh: 1, py: 6, bend: 6, bend2: 0 };
+const INHALE: Pose = { px: -4, py: -5, roll: -3, bend: -11, bend2: 0, tall: 1.05, hp: 12, s0: -8, s1: -8, a0: 150, b0: 214 };
+const BLAST: Pose = { pin1: 0, a1: -25, b1: -62, w1: 10, px: 8, py: 6, roll: 7, bend: -17, bend2: 0, tall: 0.97, hp: 18, hr: 4, s0: 2, s1: 2, a0: 168, b0: 236, droop: -0.4, heel1: 4 };
 /** Down over the bent knee, the hand out flat under the falling date, eyes on it. */
-const CATCH: Pose = { px: -6, py: 13, roll: -4, bend: 8, bend2: 6, tall: 0.96, press: 0.03, hp: -10, hy: -6, hr: -6, s0: 4, a0: 112, b0: 172, w0: -8, droop: 0, heel1: 14 };
-const LOOK: Pose = { px: -2, py: 4, roll: -2, bend: 2, bend2: 2, tall: 1, press: 0, hp: -6, hy: -10, hr: -4, a0: 126, b0: 196 };
+const CATCH: Pose = { a1: 6, b1: -14, w1: 0, px: -6, py: 13, roll: -4, bend: 14, bend2: 0, tall: 0.96, press: 0.03, hp: -10, hy: -6, hr: -6, s0: 4, a0: 112, b0: 172, w0: -8, droop: 0, heel1: 14 };
+const LOOK: Pose = { pin1: 1, a1: 17, b1: 150, w1: 0, px: -2, py: 4, roll: -2, bend: 4, bend2: 0, tall: 1, press: 0, hp: -6, hy: -10, hr: -4, a0: 126, b0: 196 };
 /** He looks up at the palm: did you do that? */
-const UP: Pose = { px: 4, py: 2, roll: 4, bend: -3, bend2: -4, hp: 16, hy: 6, hr: 8, a0: 128, b0: 200 };
+const UP: Pose = { px: 4, py: 2, roll: 4, bend: -7, bend2: 0, hp: 16, hy: 6, hr: 8, a0: 128, b0: 200 };
 /** Down a little to throw: the date goes up. */
-const TOSS: Pose = { px: -4, py: 8, bend: 4, bend2: 3, press: 0.02, hp: 4, hy: 0, hr: -2, a0: 118, b0: 214, w0: 10 };
-const GULP: Pose = { px: 2, py: -4, roll: 2, bend: -6, bend2: -7, tall: 1.03, press: 0, hp: 20, hy: 4, hr: 4, a0: 138, b0: 236, w0: 0 };
+const TOSS: Pose = { px: -4, py: 8, bend: 7, bend2: 0, press: 0.02, hp: 4, hy: 0, hr: -2, a0: 118, b0: 214, w0: 10 };
+const GULP: Pose = { px: 2, py: -4, roll: 2, bend: -13, bend2: 0, tall: 1.03, press: 0, hp: 20, hy: 4, hr: 4, a0: 138, b0: 236, w0: 0 };
 const BLISS: Pose = { px: 4, py: 4, roll: 4, bend: 0, bend2: 0, tall: 0.99, hp: 2, hy: 2, hr: 6, s0: 3, s1: 3, a0: 148, b0: 206 };
 
 const beats: Move[] = [
@@ -121,8 +127,10 @@ const beats: Move[] = [
   { at: OPEN + T.show, in: 0.28, feel: 'pop', to: SHOW },
   { at: OPEN + T.flop, in: 0.26, feel: 'soft', to: FLOP, lag: leads(0.06, 0, 0.04) },
   { at: OPEN + T.blow1, in: 0.12, feel: 'soft', to: BLOW },
-  { at: OPEN + T.fall1, in: 0.22, feel: 'soft', to: { hp: -6, hh: 4, py: 9, bend: 6, bend2: 7 } },
-  { at: OPEN + T.inhale, in: 0.36, feel: 'soft', to: INHALE },
+  { at: OPEN + T.fall1, in: 0.22, feel: 'soft', to: { hp: -6, hh: 4, py: 9, bend: 13, bend2: 0 } },
+  // (the other hand flicks the frond's tip off his chin; it falls back, so both hands go to the hips for the big breath)
+  { at: OPEN + T.fall1 + 0.12, in: 0.18, feel: 'pop', to: { pin1: 0, a1: 40, b1: 205, w1: -20 } },
+  { at: OPEN + T.inhale, in: 0.36, feel: 'soft', to: { ...INHALE, pin1: 1, a1: 17, b1: 150, w1: 0 } },
   { at: OPEN + T.blast, in: 0.14, feel: 'snap', to: BLAST },
   { at: OPEN + T.catch, in: 0.22, feel: 'pop', to: CATCH, lag: leads(0, 0.04, 0) },
   { at: OPEN + T.look, in: 0.3, feel: 'soft', to: LOOK },
@@ -139,17 +147,17 @@ const MOUTH: V3 = [-14, 44, 0];
 const ID = [1, 0, 0, 0, 1, 0, 0, 0, 1], ease = (t: number) => soft(t);
 
 export const palm: Costume = {
-  id: 'palm', who: { body: 0, skin: 2, hair: 1, beard: 1 }, stance: STANCE, heads: [0, 32], swaps: [15], film: { bg: PAPER.slice(1) },
+  id: 'palm', who: { body: 0, skin: 2, hair: 1, beard: 1 }, stance: STANCE, heads: [0, 32], swaps: [15], film: { bg: PAPER.slice(1), at: [6, -20], high: 620 },
   chains(F) {
     const fr = (q: P3[]) => ({ on: 'head', s: { pts: F.inHead(...q), firm: [30, 16] as [number, number], keep: 0.55, most: 0.9 } });
     return { ...Object.fromEntries(FRONDS.map((q, i) => [`frond${i}`, fr(q.pts)])), lockd: { on: 'head', s: { pts: F.inHead(...LOCK_DOWN), firm: [24, 14], keep: 0.5, most: 0.6, weight: 900 } } };
   },
   own: (F) => ({ date: { on: 'head', at: F.inHead([70 + 4 + BUNCH[6][0] * BK, -84 + BUNCH[6][1] * BK, 12])[0] }, stone: { on: 'world', at: STONE }, heap: { on: 'world', at: [HEAP[0], HEAP[1], 0] } }),
   body(f, F, k) {
-    const v = F.view, legs = F.pose.legs, L = legTube([23, 22, 18.5, 15.5, 14.5]), D = legs.map((q) => tube(L.pts(q), L.w, v, 9)), torso = TORSO.outline(v), collarD = COLLAR.outline(v, undefined, fur(12, 80, 24, v.deg, 8, 7));
+    const v = F.view, legs = F.pose.legs, L = legTube([21, 20, 17, 14.5, 13.5]), D = legs.map((q) => tube(L.pts(q), L.w, v, 9)), torso = TORSO.outline(v), collarD = COLLAR.outline(v, undefined, fur(14, 80, 12, v.deg, 8, 5));
     // (the trunk: stacked rings, a woven sash of palm leaf at the waist)
     let bark = '';
-    [64, 86, 108, 130].forEach((y) => { const band: P2[] = [], low: P2[] = []; for (let t = -180; t <= 180; t += 6) { band.push([t, y + 2.5 * Math.sin((t * 3 * Math.PI) / 180)]); low.push([t, y + 9]); } bark += fill(TORSO.patch([...band, ...low.reverse()], v), SCALE); });
+    bark += diamonds(TORSO, 58, 150, v);
     const sashY = (th: number) => 118 + 2 * (1 - Math.cos((th * Math.PI) / 180)), row = (q: number) => Array.from({ length: 41 }, (_, i): P2 => { const t = -v.deg - 90 + i * 4.5; return [t, sashY(t) + q]; });
     const under = TORSO.patch([...row(5), ...row(10).reverse()], v), sash = `<path d="${TORSO.ring(sashY, v)}" stroke="#E9C46A" stroke-width="10" fill="none"/><path d="${TORSO.ring((th) => sashY(th) - 1.5, v)}" stroke="#F7DE93" stroke-width="3" fill="none"/>`;
     const [h, kn, a] = legs[F.near].map((p) => v.at(p)), side = [52, 72, 92, 112, 126].map((y): P2 => [v.x(TORSO.pt(Math.round(-v.deg) + 33 + (y > 100 ? (y - 100) * 0.35 : 0), y)), y]), day = poly([...soften([...side, [h[0] + 12, h[1] + 8], [kn[0] + 8, kn[1] - 2], [(kn[0] + a[0]) / 2 + 6, (kn[1] + a[1]) / 2], [a[0] + 5, a[1] + 8]], 9), [-260, 240], [-260, 40]]);
@@ -161,7 +169,7 @@ export const palm: Costume = {
       { name: 'legFar', svg: mass([D[far]], BARK, { dx: -10, dy: -6, cast: [shift(torso, 3, 9), pinch(v, legs[far])] }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far), wrap(far),
       { name: 'body', svg: mass([torso, D[near]], BARK, { dx: -99, dy: 0, lit: [day], cast: [shift(collarD, 3, 8), pinch(v, legs[near]), under], over: bark + sash, dusk: WARM }), deep: (x, y) => mix(trunkDeep(x, y), nearLeg(x, y), soft((y - 134) / 26)), on: (p) => (p[1] < 134 ? F.trunk(p[1]) : F.leg(near, p[0], p[1])), morph: [k.breath()], cell: 6.5 }, foot(near), wrap(near),
       ...k.hand(1), k.arm(1, [16, 13, 11.5], BARK), woolCuff(k, 1, FROND, { open: openTo(k, 1), points: 4, tip: 11 }),
-      { name: 'collar', svg: mass([collarD], FROND, { dx: -99, dy: 0, lit: [shift(COLLAR.outline(v), -24, 6)], cast: [headShade(f, v, F.pose, 4, 13)] }), deep: deepLathe(COLLAR, v), on: 'neck', cell: 10 },
+      { name: 'collar', svg: mass([collarD], FIBER, { dx: -99, dy: 0, lit: [shift(COLLAR.outline(v), -24, 6)], cast: [headShade(f, v, F.pose, 4, 13)] }), deep: deepLathe(COLLAR, v), on: 'neck', cell: 10 },
       HEAD,
       // (the date that falls: it goes where the scene puts it)
       { name: 'date', svg: dateArt(F.own.date.at[0], F.own.date.at[1], 0, BK), on: 'date', cell: 40, placed: true, when: { by: 'drop', is: 1 } },
@@ -177,7 +185,7 @@ export const palm: Costume = {
     const crown = mass([CROWN.outline(v, undefined, fur(10, -90, 16, v.deg, 4, 3))], FROND, { dx: -8, dy: -5 });
     const fr = FRONDS.map((q, i) => ({ i, z: z(q.pts[2]), art: k.hang(`frond${i}`, frondArt(q.pts.map((p) => v.at(p)), q.w), { deep: () => z(q.pts[2]) + 30, cell: 9, ...(i === LOCK ? { when: { by: 'lockhead', is: s * 2 } } : {}) }) }));
     const hang = v.at([70, -84, 12]), at: P2 = [hang[0] + 4, hang[1]], bunch = (all: boolean) => ({ name: `bunch${all ? '' : 'less'}`, svg: bunchArt(at, all), on: 'head', deep: () => z([70, -84, 12]) + 40, cell: 40, when: { by: 'drophead', is: s * 2 + (all ? 0 : 1) } });
-    const lockd = k.hang('lockd', frondArt(LOCK_DOWN.map((p) => v.at(p)), 40), { deep: () => 120, cell: 9, when: { by: 'lockhead', is: s * 2 + 1 } });
+    const lockd = k.hang('lockd', frondArt(LOCK_DOWN.map((p) => v.at(p)), 32), { deep: () => 120, cell: 9, when: { by: 'lockhead', is: s * 2 + 1 } });
     return [...fr.filter((q) => q.z < -10).map((q) => q.art), well, face, hood, { name: 'crown', svg: crown, on: 'head', deep: () => z([0, -100, 0]), cell: 20 }, ...fr.filter((q) => q.z >= -10).sort((a, b) => a.z - b.z).map((q) => q.art), bunch(true), bunch(false), lockd];
   },
   play: {
@@ -199,7 +207,7 @@ export const palm: Costume = {
       [OPEN + T.blow1, 'puff'], [OPEN + T.fall1 + 0.08, 'fed'], [OPEN + T.inhale, 'fill'], [OPEN + T.blast, 'blast'], [OPEN + T.drop + 0.06, 'oh'], [OPEN + T.drop + 0.2, 'track'], [OPEN + T.catch + 0.1, 'got'],
       [OPEN + T.up - 0.04, 'part'], [OPEN + T.up, 'ask'], [OPEN + T.shake + 0.3, 'sure'], [OPEN + T.toss - 0.1, 'aim'], [OPEN + T.chew, 'chew'], [OPEN + T.chew + 0.5, 'mmm'], [OPEN + T.chew + 0.8, 'chew'], [OPEN + T.chew + 1.0, 'mmm'],
       [OPEN + T.back + 0.05, 'part'], [OPEN + T.back + 0.12, 'grin']],
-    hands: [[[0, 'loose'], [O.burst, 'open'], [OPEN + T.show, 'open'], [OPEN + T.flop + 0.05, 'loose'], [OPEN + T.catch - 0.12, 'open'], [OPEN + T.toss + 0.2, 'open'], [OPEN + T.gulp + 0.1, 'loose'], [OPEN + T.back, 'open']], [[0, 'hip']]],
+    hands: [[[0, 'loose'], [O.burst, 'open'], [OPEN + T.show, 'open'], [OPEN + T.flop + 0.05, 'loose'], [OPEN + T.catch - 0.12, 'open'], [OPEN + T.toss + 0.2, 'open'], [OPEN + T.gulp + 0.1, 'loose'], [OPEN + T.back, 'open']], [[0, 'hip'], [OPEN + T.fall1 + 0.1, 'open'], [OPEN + T.inhale + 0.1, 'hip'], [OPEN + T.blast - 0.04, 'open'], [OPEN + T.look + 0.1, 'hip']]],
     will({ t, C, K }) {
       // (each frond bends down from its root when it wilts, up when it is fanned; the opening holds them shut in one spike)
       FRONDS.forEach((q, i) => {
@@ -219,7 +227,8 @@ export const palm: Costume = {
       p.lock = o > T.flop + 0.1 && o < T.blast + 0.04 ? 1 : 0; p.lockhead = p.head * 2 + p.lock;
       // (the forelock lifts on the puff and falls back)
       const puff = o > T.blow1 && o < T.fall1 + 0.2 ? Math.sin(Math.min(1, (o - T.blow1) / (T.fall1 + 0.2 - T.blow1)) * Math.PI) : 0;
-      for (let j = 1; j < 5; j++) K.lockd.bend[j] = [puff * [0, -0.5, -0.4, -0.3, -0.2][j], 0];
+      const push = o > T.fall1 + 0.16 && o < T.inhale ? Math.sin(Math.min(1, (o - T.fall1 - 0.16) / (T.inhale - T.fall1 - 0.16)) * Math.PI) : 0;
+      for (let j = 1; j < 5; j++) K.lockd.bend[j] = [puff * [0, -0.5, -0.4, -0.3, -0.2][j] - push * [0, 0, 0.12, 0.3, 0.4][j], 0];
       // ---- the date: on the bunch; knocked loose, it falls into his hand, rides it, is tossed up and gone into his mouth
       const drop = o > T.drop && o < T.gulp + 0.02 ? 1 : 0; p.drop = drop; p.drophead = p.head * 2 + (o > T.drop && o < T.back + 0.3 ? 1 : 0);
       if (drop) {
