@@ -3,7 +3,7 @@
 // a class's day is an evening sky where each student heard lights a star, joined to the one before (Marwan 16:33Z: stars, a
 // lantern is what a mistake costs elsewhere). Shared by the teacher's screens and the student's.
 import { colN, row, safe, type N } from '../nativeUi';
-import { alpha, drawn, iconArt, img, keepsRoom, mix, svgArt, tx, type Look, type Taps } from './base';
+import { alpha, drawn, drawnReady, iconArt, img, keepsRoom, mix, svgArt, tx, type Look, type Taps } from './base';
 import { GO, green, letterDisc, today, upper, weekLetters } from './classParts';
 import { argb, cssBox } from '../tokens';
 import { motifEl, surahTheme } from '../../ui/surahTheme';
@@ -66,7 +66,9 @@ export async function face(p: Person, size: number, op = 1): Promise<N> { return
 export async function faceOf(who: string, name: string, code: string | null, size: number, op = 1, way = wayOf(who)): Promise<N> {
   const f = parse(code ?? '');
   const k = f ? await drawn(`cl-b:${code}:${way}:${size}`, () => svgEl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="3 3 34 34" width="${size}" height="${size}">${personBust(f, way)}</svg>`), size, size) : '';
-  return k ? colN({ w: size, h: size, r: size / 2, bg: '#30808a86', fit: true, op }, img(k, size)) : letterDisc(who, name, size, op); // a plain round until it is drawn
+  // Until it is drawn (a very slow phone, the first time only) their letter stands there, never an empty round.
+  if (!k || !drawnReady(k)) { const l = letterDisc(who, name, size, op); return k ? { ...l, kids: [...(l.kids ?? []), { ...img(k, size)!, abs: [0, 0, 0, 0] }] } : l; }
+  return colN({ w: size, h: size, r: size / 2, bg: '#30808a86', fit: true, op }, img(k, size));
 }
 /** How tall a person is for their width. */
 const TALL = 1.31;
@@ -138,9 +140,9 @@ export async function sky(o: Sky, p: Partial<N>, ...kids: (N | null | false)[]):
   const line = (a: number, b: number) => `<path d="M${X(at[a].x).toFixed(1)} ${at[a].y.toFixed(1)}L${X(at[b].x).toFixed(1)} ${at[b].y.toFixed(1)}" stroke="#fff4cf" stroke-opacity=".42" stroke-width="1.6" stroke-linecap="round"/>`;
   const wave = (y: number, d: number, c: string) => `<path d="M0 ${y}C${W * 0.32} ${y - d} ${W * 0.66} ${y + d} ${W} ${y - d * 0.6}V${LH}H0Z" fill="${c}"/>`;
   const hill = (y: number, d: number, c: string) => `<path d="M0 ${y}C${W * 0.22} ${y - d} ${W * 0.4} ${y - d * 0.9} ${W * 0.56} ${y - d * 0.1}S${W * 0.86} ${y - d * 0.7} ${W} ${y - d * 0.3}V${LH}H0Z" fill="${c}"/>`;
-  const mx = X(W * 0.665), my = LH - 25;
+  // The masjid stands small on the far hill, clear of the words beside whoever stands in front.
   const land = wave(26, 14, '#2c3880') + wave(62, 15, '#374698')
-    + (W < 300 ? '' : `<g fill="#1a2254"><path d="M${mx - 13} ${my + 12}v-12a13 13 0 0 1 9.500 -12.400L${mx} ${my - 17}l3.500 4.600a13 13 0 0 1 9.500 12.400v12Z"/><rect x="${mx + 19}" y="${my - 24}" width="6" height="38" rx="1"/><path d="M${mx + 17} ${my - 23}L${mx + 22} ${my - 33}L${mx + 27} ${my - 23}Z"/></g><rect x="${mx - 2.500}" y="${my}" width="5" height="9" rx="2.500" fill="#ffd66b"/>`)
+    + (W < 300 ? '' : `<g transform="translate(${X(W * 0.725).toFixed(1)} ${LH - 27}) scale(${rtl ? -0.8 : 0.8} .8)"><g fill="#1a2254"><path d="M-13 14v-14a13 13 0 0 1 9.500 -12.400L0 -17l3.500 4.600a13 13 0 0 1 9.500 12.400v14Z"/><rect x="19" y="-24" width="6" height="40" rx="1"/><path d="M17 -23L22 -33L27 -23Z"/></g><rect x="-2.500" width="5" height="9" rx="2.500" fill="#ffd66b"/></g>`)
     + hill(LH - 8, 15, '#1a2254') + hill(LH - 2, 9, '#141a44');
   let out = `<path transform="translate(${X(W - 34)} 32)${rtl ? ' scale(-1 1)' : ''}" d="M4 -13A13.4 13.4 0 1 0 13 6.6A11 11 0 0 1 4 -13Z" fill="#ffe9ac"/>`;
   for (let i = 1; i < still; i++) out += line(i - 1, i);

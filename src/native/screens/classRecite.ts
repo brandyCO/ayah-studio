@@ -104,7 +104,7 @@ export function openRecord(p: Portion) {
     // One page from the first look to Send: the portion, one line for what this step needs (the text or not, the voice as it
     // comes in, the recording to hear), and the student large above the button, in the same place while they get ready and
     // recite by heart with their eyes closed. With the text open it takes their place.
-    const H = Math.round(Math.max(130, Math.min(430, innerHeight - (step === 'hear' ? 590 : 400))));
+    const H = Math.round(Math.max(130, Math.min(430, innerHeight - (step === 'hear' ? (quiet ? 680 : 590) : 400))));
     const por = await portionCard(L, 'por', { s: p.s, kicker: cl(p.kind === 'new' ? 'cl.capNew' : 'cl.capReview'), title: name, line: step === 'hear' ? '' : cl('cl.rc.how') });
     const me = async (way: Attitude) => { const s = show ? null : await person(fig, way, Math.round(H / 1.31)); return s && colN({ k: 'me', al: 'c' }, s); };
 
@@ -119,14 +119,15 @@ export function openRecord(p: Portion) {
           row({ k: 'stop', minH: 52, r: 16, p: [12, 14, 12, 14], al: 'c', jc: 'c', bg: STOP[0], edge: [4, STOP[1]], label: cl('cl.rc.stop'), tap: tp.on(() => void stop()) }, tx(upper(cl('cl.rc.stop')), 16, WHITE, { wt: 900, ta: 'c', ls: dir() === 'rtl' ? 0 : 0.5 }))) };
     }
     if (step === 'hear') {
-      const b = blob!;
+      const b = blob!, send1 = tp.on(() => void send()), again = tp.on(() => { haptic(6); stopPlay(); void begin(); });
       return { top: await head(tp, L, cl('cl.record'), teacher, leave),
         // (the one who says thank you once it is sent gets ready out of sight)
         body: colN({ p: [16, 16, 24, 16], gap: 14 }, fig ? tp.actor('cr-me', fig, 176, 220, { abs: [-900, null, null, 0] }) : null, por,
           colN({ k: 'pl', r: 20, p: [16, 16, 18, 16], gap: 14, bg: L.card, bd: [2, L.line], edge: [4, L.line] }, cap(L, cl('cl.rc.listen')), await playerRow(tp, L, { id: OWN, secs, name, get: async () => b }, clock(secs), W - 68, peaks)),
           quiet ? colN({ k: 'qt', p: [12, 14, 12, 14], r: 16, bg: mix(O, L.card, L.dark ? 0.16 : 0.1) }, tx(cl('cl.rc.quiet'), 16, L.text, { wt: 800 })) : null, err, flip, show ? text : await me('curious')),
-        dock: foot({ p: [10, 16, 12, 16], gap: 6, bg: L.bg }, btn(L, busy ? cl('cl.rc.sending') : cl('cl.rc.send', { teacher }), tp.on(() => void send()), quiet ? 'grey' : 'go', { op: busy ? 0.6 : 1 }),
-          row({ jc: 'c' }, link(L, cl('cl.rc.again'), tp.on(() => { haptic(6); stopPlay(); void begin(); })))) };
+        // With almost nothing heard, recording again is the button and sending it as it is the quiet word.
+        dock: foot({ p: [10, 16, 12, 16], gap: 6, bg: L.bg }, quiet && !busy ? btn(L, cl('cl.rc.again'), again, 'go') : btn(L, busy ? cl('cl.rc.sending') : cl('cl.rc.send', { teacher }), send1, 'go', { op: busy ? 0.6 : 1 }),
+          row({ jc: 'c' }, quiet && !busy ? link(L, cl('cl.rc.send', { teacher }), send1) : link(L, cl('cl.rc.again'), again))) };
     }
     const mic = await iconArt('mic', 24, WHITE);
     return { top: await head(tp, L, cl('cl.record'), teacher, () => close()),
