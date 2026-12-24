@@ -76,7 +76,8 @@ export async function passCard(tp: Taps, L: Look): Promise<N | null> {
     row({ jc: 'b', al: 's' }, ...tiles),
     row({ h: 10, r: 5, bg: alpha(L.text, 0.08), clip: true, al: 's' },
       ...(f > 0 ? [colN({ h: 10, r: 5, bg: GOLD, pw: Math.max(0.05, f) })] : [])),
-    tx(nextOk ? dvt('dv.mpNext', { n: next!.stop.day, lit: p.lit }) : dvt('dv.mpDone'), 13, L.muted, { wt: 700 }));
+    // Past the last free stop with the paid one still locked: say so, never "every gift is yours".
+    tx(nextOk ? dvt('dv.mpNext', { n: next!.stop.day, lit: p.lit }) : list.some((s) => stopState(s, p, ownsPiece) === 'devoted') ? dvt('dv.mpPaidLeft') : dvt('dv.mpDone'), 13, L.muted, { wt: 700 }));
 }
 
 /** Every month's set, from this month on: owned pieces in colour, the rest grey; a month still being drawn says so. */

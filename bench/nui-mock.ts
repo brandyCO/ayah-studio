@@ -1,5 +1,6 @@
 // A stand-in for the phone's NativeUi (benches): the trees drawn with nativeUi's own lay() + mockDraw() on canvases over
 // the page, the body scrolling, taps found in the tree and sent back like the phone does.
+import { figureSvg, parse } from '../src/ui/figure';
 import { lay, mockDraw, mockInk, canvasMeasure, mockClock, mockReplay, type N, type Box } from '../src/native/nativeUi';
 type L = (e: { sid: string; i: number; tap?: string; y: number }) => void;
 const imgs = new Map<string, HTMLImageElement>();
@@ -39,6 +40,10 @@ function render0(sid: string, o: any) {
   const laid: Record<string, number[]> = {};
   const find = (n: N, b: Box, x: number, y: number) => { x += b.x + (rtl ? -(n.dx ?? 0) : (n.dx ?? 0)); y += b.y; if (n.id) laid[n.id] = [x, y + (tb?.h ?? 0), b.w, b.h]; (n.kids ?? []).forEach((k, i) => find(k, b.kids![i], x, y)); };
   find(o.body, bb, 0, 0);
+  // The characters the phone's stage draws in their places (tp.actor): here a still of the look, so pictures show them.
+  const acts: [string, number, number, number, number][] = [];
+  const fa = (n: N, b: Box, x: number, y: number) => { x += b.x; y += b.y; if (n.t === 'a' && n.code && n.id && laid[n.id]) acts.push([n.code, ...(laid[n.id] as [number, number, number, number])]); (n.kids ?? []).forEach((k, i) => fa(k, b.kids![i], x, y)); };
+  fa(o.body, bb, 0, 0);
   if (o.top && tb) { const ft = (n: N, b: Box, x: number, y: number) => { x += b.x; y += b.y; if (n.id) laid[n.id] = [x, y, b.w, b.h]; (n.kids ?? []).forEach((k, i) => ft(k, b.kids![i], x, y)); }; ft(o.top, tb, 0, 0); }
   const d = 2;
   const cv = (b: Box, n: N) => { const c = document.createElement('canvas'); c.width = W * d; c.height = Math.ceil(b.h * d); c.style.cssText = `width:${W}px;height:${b.h}px;display:block`; const g = c.getContext('2d')!; g.scale(d, d); mockDraw(g, n, b, 0, 0, imgs as any, rtl); return c; };
@@ -72,6 +77,7 @@ function render0(sid: string, o: any) {
     c.onclick = (e) => tap(sid, o.body, bb, e.offsetX, e.offsetY + y0); s.wrap.append(c);
   }
   if (slid.length) { s.wrap.style.position = 'fixed'; s.wrap.append(ov!); }
+  for (const [code, x, ay, w, h] of acts) { const f = parse(code); if (!f) continue; const im = document.createElement('img'); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(figureSvg(f, { still: true, plain: true }).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')); im.style.cssText = `position:absolute;left:${x}px;top:${ay}px;width:${w}px;height:${h}px;z-index:3;pointer-events:none;object-fit:contain`; s.wrap.append(im); }
   s.wrap.scrollTop = y;
   // The dock: pinned to the bottom of the surface, like the phone's.
   if (o.dock) {
