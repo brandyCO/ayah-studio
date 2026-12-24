@@ -11,13 +11,15 @@
 //     see-through layers); what lies above is joined to it (`cast`).
 //  5. Detail: two or three main colours; big calm areas and a few large motifs, none smaller than an eye's glint.
 //  6. Folds: two to four short strokes running out to a point, only where the cloth is pinched or hangs.
-//  7. Check: at 9x zoom from the front, 18, 45, 90, 135 and 180 degrees, and in every main pose, beside the plain character.
+//  7. Attitude: each costume stands in its own way, never the same on both sides: the weight on one leg, the hips and the
+//     shoulders slanting against each other (`Posture`), the head turned and tilted, each hand with something to do.
+//  8. Check: at 9x zoom from the front, 18, 45, 90, 135 and 180 degrees, and in every main pose, beside the plain character.
 import { COSTUME_KIT, figureSvg, type Fig, type Xp, type PoseName } from '../figure';
-import { curve, fill, leaf, mass, rope, soften, tube, View, type P2, type P3, type Tone } from '../costume3d';
+import { beside, both, curve, fill, leaf, line, mass, oval, poly, rope, soften, View, type Lathe, type P2, type P3, type Posture, type Tone } from '../costume3d';
 
 type Hand = NonNullable<Parameters<typeof COSTUME_KIT.hand>[5]> | 'heart' | 'hip' | 'rest';
 /** One arm: shoulder, elbow and hand in space (u units), the hand's shape. */
-export interface Limb { s: P3; e: P3; h: P3; hand?: Hand; ang?: number }
+export interface Limb { s: P3; e: P3; h: P3; hand?: Hand; ang?: number; /** Raised beside or in front of the head: drawn over it. */ over?: boolean }
 
 function groupEnd(s: string, i: number) {
   const re = /<g[\s>]|<\/g>/g; re.lastIndex = i;
@@ -25,10 +27,12 @@ function groupEnd(s: string, i: number) {
   for (let m = re.exec(s); m; m = re.exec(s)) { d += m[0] === '</g>' ? -1 : 1; if (!d) return m.index + 4; }
   return s.length;
 }
+/** Where the head is on the body, and which way it looks. */
+export interface HeadPose { x?: number; y?: number; tilt?: number; /** Degrees it is turned on the shoulders. */ turn?: number; gaze?: P2; look?: { lid?: number; smile?: boolean } }
 /** The wearer's bare head at an angle, u units. */
-export function headOf(f: Fig, deg: number, xp?: Xp): string {
+export function headOf(f: Fig, deg: number, xp?: Xp, hd: HeadPose = {}): string {
   const front = Math.abs(((deg % 360) + 540) % 360 - 180) < 0.5;
-  const s = figureSvg(f, { still: true, plain: true, xp, ...(front ? {} : { turn: deg }) });
+  const s = figureSvg(f, { still: true, plain: true, xp, gaze: hd.gaze, look: hd.look, ...(front ? {} : { turn: deg }) });
   const a = s.indexOf('<g class="fg-head">'), b = groupEnd(s, a);
   // (the turned head's own soft side shade is left out: a costume lays its one hard step over the head, headShade)
   return s.slice(a, b).replace(/^<g class="fg-head"><g transform="[^"]*">/, '<g><g>').replace(/<path [^>]*fill="#2A1650"[^>]*\/>/g, '');
@@ -41,25 +45,6 @@ export function bodyFit(f: Fig): { wrap: (svg: string) => string; back: string }
   if (f.body < 2) return { wrap: (s) => s, back: '' };
   const k = 0.817, y = 52 * (1 - k);
   return { wrap: (s) => `<g transform="translate(0 ${y}) scale(${k})">${s}</g>`, back: ` transform="scale(${1 / k}) translate(0 ${-y})"` };
-}
-/** The open hand laid flat on the chest: its back to us, the fingers together, the thumb up. */
-function heartHand(x: number, y: number, ang: number, skin: number): string {
-  const [c, d] = COSTUME_KIT.skin[skin], cap = (a: string, w: number, col: string) => `<path d="${a}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`;
-  const F = [[-13.4, 27], [-4.6, 33], [4.4, 32], [13, 25]], shape = (col: string) => cap('M-9,-9Q0,-17 7,-27', 11.5, col) + `<path d="M-24,-13Q-8,-19 8,-18.5V18Q-8,18.5 -24,13Z" fill="${col}"/>` + F.map(([v, l]) => cap(`M4,${v}H${l}`, 10.6, col)).join('');
-  return `<g transform="translate(${x} ${y}) rotate(${(ang * 180) / Math.PI}) scale(1.06 ${Math.cos(ang) < 0 ? -1.06 : 1.06})"><g transform="translate(1.5 4)" opacity=".24">${shape('#2B0F3A')}</g>${shape(c)}`
-    + cap('M12,-9H25M12,0H29M12,8.8H24', 2, d) + cap('M-7,-11Q3,-13.5 9,-17.5', 2, d) + '</g>';
-}
-/** An arm at this angle: its depth, the shadow it lays on what is behind it, and itself. */
-export function limb(v: View, f: Fig, sd: number, L: Limb, tone: Tone, o: { w?: [number, number]; cuff?: (wrist: P3, dir: P3) => string; inner?: string } = {}): { z: number; d: string; svg: string; cast: string } {
-  const [w0, w1] = o.w ?? [21, 17];
-  const dir = L.h.map((x, i) => x - L.e[i]) as P3, l = Math.hypot(...dir) || 1, back = Math.min(16, l * 0.5);
-  const wr = L.h.map((x, i) => x - (dir[i] / l) * back) as P3;
-  const d = tube([L.s, L.e, wr], [w0, (w0 + w1) / 2, w1], v);
-  const hx = v.x(L.h), ex = v.x(L.e), ang = L.ang ?? Math.atan2(L.h[1] - L.e[1], Math.abs(hx - ex) < 1.5 ? 0 : hx - ex);
-  // (turned round, the hand's thumb side goes with it)
-  const side = sd * (v.c < -0.05 ? -1 : 1);
-  const hand = `<g transform="translate(${hx} ${L.h[1]}) scale(.9) translate(${-hx} ${-L.h[1]})">${L.hand === 'heart' ? heartHand(hx, L.h[1], ang, f.skin) : COSTUME_KIT.hand(hx, L.h[1], ang, f.skin, side, L.hand === 'hip' || L.hand === 'rest' ? 'fist' : L.hand ?? 'fist')}</g>`;
-  return { z: (v.z(L.s) + v.z(L.e) + v.z(L.h)) / 3, d, svg: hand + mass([d], tone, { dx: -4, dy: -3.5, inner: o.inner }) + (o.cuff?.(wr, dir) ?? ''), cast: fill(d, tone.sh, ` fill-opacity="${tone.op}" transform="translate(4.5 5)"`) };
 }
 export type { Fig, Xp, PoseName };
 
@@ -90,25 +75,30 @@ export interface Sleeve {
   svg: string;
   /** The wrist and the way the forearm points, on the screen; how squarely its opening faces us (-1..1); half its width there. */
   wrist: P2; dir: P2; open: number; w: number; elbow: P2;
+  /** The upper arm, where the forearm goes away from us and passes behind it. */
+  upper: string;
   /** The upper arm starts behind the body; the hand is behind it too. */
   far: boolean; behind: boolean; z: number;
+  /** From the elbow to the wrist. */
+  fore: string;
 }
 /** A sleeve from the shoulder to the wrist. `hole`: the armhole as seen, which it fills, so it comes out from under the
  *  garment's edge; `lit`: where it runs on into the body, so no dark line parts them; `more`: cloth that hangs from it. */
 export function sleeve(v: View, sd: number, L: Limb, tone: Tone, o: { w: [number, number, number]; hand?: number; hole?: string; lit?: string[]; more?: (s: Sleeve) => string[] }): Sleeve {
   const [w0, w1, w2] = o.w, dir = L.h.map((x, i) => x - L.e[i]) as P3, l = Math.hypot(...dir) || 1, up = L.e.map((x, i) => x - L.s[i]) as P3, lu = Math.hypot(...up) || 1;
   const wr = mixP(L.h, L.e, Math.min(0.5, (o.hand ?? 15) / l)), ru = Math.min(11, lu * 0.4), rf = Math.min(11, l * 0.35), a = mixP(L.e, L.s, ru / lu), b = mixP(L.e, L.h, rf / l);
-  const P: P2[] = [], W: number[] = [], put = (p: P3, w: number) => { P.push([v.x(p), p[1]]); W.push(w); };
+  const P: P2[] = [], W: number[] = [], put = (p: P3, w: number) => { P.push(v.at(p)); W.push(w); };
   // (from under the scarf, over the shoulder)
   for (let i = 0; i < 4; i++) put(mixP([L.s[0] * 0.8, L.s[1] - 5.5, L.s[2] * 0.8], L.s, i / 4), w0);
   for (let i = 0; i < 12; i++) put(mixP(L.s, a, i / 12), w0 + (w1 - w0) * (i / 12));
   for (let i = 0; i <= 10; i++) { const t = i / 10; put(mixP(mixP(a, L.e, t), mixP(L.e, b, t), t), w1); }
   const mid = P.length - 6;
   for (let i = 1; i <= 12; i++) put(mixP(b, wr, i / 12), w1 + (w2 - w1) * (i / 12));
-  const n = P.length, last = P[n - 1], e: P2 = [v.x(L.e), L.e[1]], el = P[mid + 1];
+  const n = P.length, last = P[n - 1], e = v.at(L.e), el = P[mid + 1];
   let ux = last[0] - e[0], uy = last[1] - e[1]; const m = Math.hypot(ux, uy) || 1; ux /= m; uy /= m;
-  const S: Sleeve = { front: [], svg: '', wrist: last, dir: [ux, uy], open: v.z(dir) / l, w: w2, elbow: el, far: (v.z(L.s) + v.z(L.e)) / 2 < -13, behind: v.z(L.h) < -12, z: (v.z(L.s) + v.z(L.e) + v.z(L.h)) / 3 };
+  const S: Sleeve = { front: [], svg: '', fore: '', upper: '', wrist: last, dir: [ux, uy], open: v.z(dir) / l, w: w2, elbow: el, far: (v.z(L.s) + v.z(L.e)) / 2 < -13, behind: v.z(L.h) < -12, z: (v.z(L.s) + v.z(L.e) + v.z(L.h)) / 3 };
   const more = o.more?.(S) ?? [], bent = mid + 5, fore = rope(P.slice(mid), W.slice(mid), false, bent - mid);
+  S.fore = fore;
   // (the nearer the arm, the more of it lies over her; out at the side it comes from behind the waistcoat's edge)
   const near = Math.max(0, Math.min(1, ((v.z(L.s) + v.z(L.e)) / 2 + 13) / 26));
   let k0 = 4 + Math.round((mid - 4) * (1 - near)); while (k0 < mid && ln(P[k0], P[4]) < 15) k0++;
@@ -117,8 +107,94 @@ export function sleeve(v: View, sd: number, L: Limb, tone: Tone, o: { w: [number
   const s2: P2 = P[0], A = Math.atan2(s2[1] - e[1], s2[0] - e[0]), B = Math.atan2(last[1] - e[1], last[0] - e[0]);
   let turn = B - A; while (turn > Math.PI) turn -= 2 * Math.PI; while (turn < -Math.PI) turn += 2 * Math.PI;
   const bend = Math.abs(turn), H = A + turn / 2, q = Math.min(26, w1 / Math.max(0.35, Math.sin(bend / 2))), c: P2 = [e[0] + Math.cos(H) * q, e[1] + Math.sin(H) * q];
-  const g = H + Math.PI + 0.3, fold = bend < 2.4 && ln(s2, e) > 14 ? leaf(soften([[c[0] + Math.cos(H) * 26, c[1] + Math.sin(H) * 26], [c[0] + Math.cos(g) * w1 * 0.6, c[1] + Math.sin(g) * w1 * 0.6], [c[0] + Math.cos(g + 0.45) * w1 * 1.25, c[1] + Math.sin(g + 0.45) * w1 * 1.25]]), 5.4) : '';
+  const g = H + Math.PI + 0.3, fold = bend < 2.4 && ln(s2, e) > 14 ? leaf(soften([[c[0] + Math.cos(H) * 26, c[1] + Math.sin(H) * 26], [c[0] + Math.cos(g) * w1 * 0.6, c[1] + Math.sin(g) * w1 * 0.6], [c[0] + Math.cos(g + 0.45) * w1 * 1.25, c[1] + Math.sin(g + 0.45) * w1 * 1.25]], 16), 5.4) : '';
+  if (S.open < -0.1) S.upper = rope(P.slice(0, mid - 3), W.slice(0, mid - 3), true);
   const all = rope(P, W, false, bent);
   S.svg = mass([all, ...more, o.hole], tone, { dx: -4.5, dy: -4, lit: o.lit, cast: [fold] });
   return S;
+}
+
+/** The hand at a sleeve's end: open and lying on something, or (`fist`, `point` and the figure's others) its own shape.
+ *  `on`: the body it rests on at the hip, its fingers forward along it. */
+export function handOf(v: View, f: Fig, d: number, l: Limb, s: Sleeve, on?: Lathe): { svg: string; d: string[]; at: P2; ang: number } {
+  const [ux, uy] = s.dir, W = s.wrist, side = d * (v.c < -0.05 ? -1 : 1), hip = l.hand === 'hip';
+  let ang = l.ang ?? Math.atan2(uy, ux);
+  if (hip && on) { const r = on.at(l.h[1]), g = Math.atan2(l.h[0] / r.a, l.h[2] / r.b) / (Math.PI / 180), x = v.at(on.pt(g * 0.3, l.h[1] + 7))[0] - v.at(l.h)[0]; ang = Math.atan2(7, x); }
+  const wave = l.hand === 'wave', lie = !l.hand || hip || wave || l.hand === 'heart' || l.hand === 'rest', at: P2 = lie ? [W[0] + ux * 6 + Math.cos(ang) * 13, W[1] + uy * 6 + Math.sin(ang) * 13] : v.at(l.h);
+  if (!lie) return { svg: `<g transform="translate(${r2(at[0])} ${r2(at[1])}) scale(.9) translate(${r2(-at[0])} ${r2(-at[1])})">${COSTUME_KIT.hand(at[0], at[1], ang, f.skin, side, l.hand as 'fist')}</g>`, d: [], at, ang };
+  const h = openHand(at, ang, f.skin, hip || l.hand === 'heart' ? (Math.cos(ang) > 0 ? -1 : 1) : ((Math.sin(ang) * side > 0 ? 1 : -1) as 1 | -1), { thumb: !hip, k: wave ? 1.04 : 0.98, curl: wave ? 0 : hip ? 0.38 : 0.3, spread: wave ? 1 : 0 });
+  return { ...h, at, ang };
+}
+/** A hand closed round something thin: the back of the hand, then (in front of the thing) four fingers side by side over it
+ *  and the thumb. `ax`: the way the thing runs, its far end; the fingers come over it from the hand's side. */
+export function holdHand(at: P2, ang: number, ax: number, skin: number): { back: string; front: string; d: string[] } {
+  // (the fingers cross it at a right angle, on whichever side goes with the arm; the thumb closes over them at the top)
+  const [c, d] = COSTUME_KIT.skin[skin], t: Tone = { c, sh: d, op: 0.8 }, ux = Math.cos(ax), uy = Math.sin(ax), q = -uy * Math.cos(ang) + ux * Math.sin(ang) < 0 ? -1 : 1, px = -uy * q, py = ux * q;
+  const T = (a: number, b: number): P2 => [at[0] + ux * a + px * b, at[1] + uy * a + py * b];
+  const back = curve([T(-15, -9), T(-6, -13.5), T(6, -13.5), T(15, -10), T(17, 0), T(13, 8), T(0, 10), T(-13, 8), T(-17, 0)], true);
+  const F = [-12, -4, 4, 12].map((a, i) => rope([T(a * 0.92, -9), T(a, 0), T(a * 1.02, [8, 10.6, 11, 9][i])], [4.8, 4.8, 4.4]));
+  const thumb = rope(soften([T(15, -12), T(20.5, -5), T(17.5, 2), T(9, 5)], 5), Array.from({ length: 16 }, (_, i) => 5.2 - i * 0.06));
+  const gaps = [-8, 0, 8].map((a) => fill(leaf(Array.from({ length: 7 }, (_, j) => T(a, 7.5 - j * 2.7)), 2.8, true), d)).join('');
+  // (the thumb: only the line where it lies on the forefinger, thin at both ends)
+  const under = fill(leaf(soften([T(14, 7.4), T(9, 10.6), T(3, 9.4), T(1.4, 5)], 6), 2.8, true), d);
+  return { back: mass([back], t, { dx: -2, dy: -2.6 }), front: mass(F, t, { dx: -2, dy: -2.6, inner: gaps }) + fill(thumb, c) + under, d: [back, ...F, thumb] };
+}
+export interface Cuff { tone: Tone; /** Half its width at the sleeve and at its own edge, how far it stands out. */ w: [number, number]; long: number; trim: string; lining: string; /** The sleeve's own last band under it. */ band?: { tone: Tone; w: number; long: number } }
+/** What ends a sleeve: its own band, a cuff standing out of it and the hand out of the cuff. A round opening seen at its
+ *  own angle: facing us, the lining shows and the cuff lies over the sleeve. */
+export function cuffHand(v: View, f: Fig, d: number, l: Limb, s: Sleeve, c: Cuff, on?: Lathe): { under: string; over: string; d: string[]; hand: string[]; at: P2 } {
+  const [ux, uy] = s.dir, W = s.wrist, T = (a: number, w: number): P2 => [W[0] + ux * a - uy * w, W[1] + uy * a + ux * w], q = (p: P2) => `${r2(p[0])},${r2(p[1])}`;
+  const bulge = (w: number) => -2 * s.open * w * 0.8, ring = (a: number, w: number, back = false) => `${back ? '' : `M${q(T(a, -w))}`}Q${q(T(a + bulge(w), 0))} ${q(T(a, back ? -w : w))}`;
+  const band = (a: number, b: number, w0: number, w1: number) => `${ring(a, w0)}L${q(T(b, w1))}${ring(b, w1, true)}Z`;
+  const mouth = (a: number, w: number) => poly(oval(0, 0, Math.abs(s.open) * w * 0.8, w, 40).map(([x, y]) => T(a + x, y)));
+  const way = `M${q(T(0.5, -60))}L${q(T(0.5, -c.w[0]))}${ring(0.5, c.w[0], false).replace(/^M[^Q]*/, '')}L${q(T(0.5, 60))}L${q(T(120, 60))}L${q(T(120, -60))}Z`, faces = s.open > 0.04, h = handOf(v, f, d, l, s, on), b = c.band, from = b ? b.long - 1 : 0;
+  const cuffD = band(from - 3, from + c.long, c.w[0], c.w[1]), bandD = b ? band(-1, b.long, b.w, b.w) : '';
+  // (the hand comes out of the cuff, its wrist behind the cuff's near side)
+  const inner = (faces ? fill(mouth(from + c.long, c.w[1]), c.lining) : '') + h.svg + mass([cuffD], c.tone, { dx: -2.6, dy: -2.6, cast: [shift2(bandD, ux * 3, uy * 3)] }) + line(ring(from + c.long - 1.2, c.w[1]), c.trim, 2.8);
+  const own = b ? mass([bandD], b.tone, { dx: -3, dy: -2.6 }) : '';
+  const D = [cuffD, bandD, ...(faces ? [mouth(from + c.long, c.w[1])] : []), ...h.d].filter(Boolean);
+  return s.open > -0.1 ? { under: '', over: both([way], inner) + own, d: D, hand: h.d, at: h.at } : { under: both([way], inner), over: beside(s.upper, own), d: D, hand: h.d, at: h.at };
+}
+const shift2 = (d: string, x: number, y: number) => (d ? d.replace(/(-?[\d.]+),(-?[\d.]+)/g, (_, a, b) => `${r2(+a + x)},${r2(+b + y)}`) : '');
+
+/** Cream cloth and gold: the same on every costume that has them. */
+export const CREAM_CLOTH: Tone = { c: '#FFF4E0', sh: '#C77F86', op: 0.32 }, GOLD: Tone = { c: '#F0AE2C', sh: '#A24E12', op: 0.42 };
+/** A five-petalled flower with two leaves, laid on a body. */
+export function bloom(S: Lathe, v: View, t: number, y: number, r: number, c: string, eye: string, turn: number, leafC: string, off?: P2[]): string {
+  if (S.face(t, y, v) < 0.1) return '';
+  if (off?.length) { const p = v.at(S.pt(t, y)); if (off.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < r + 13)) return ''; }
+  const lf = (a: number) => fill(S.decal(t, y, oval(r * 1.18 * Math.cos(a), r * 1.18 * Math.sin(a), r * 0.55, r * 0.27, 28, (a * 180) / Math.PI), v), leafC);
+  return lf(0.5 + (turn % 3) * 0.5) + lf(2.9 + (turn % 3) * 0.5) + [0, 1, 2, 3, 4].map((k) => { const a = (k / 5) * 2 * Math.PI - Math.PI / 2 + (turn % 2) * 0.3; return fill(S.decal(t, y, oval(r * 0.56 * Math.cos(a), r * 0.56 * Math.sin(a), r * 0.45, r * 0.45, 30), v), c); }).join('') + fill(S.decal(t, y, oval(0, 0, r * 0.32, r * 0.32, 26), v), eye);
+}
+let uid = 0;
+/** An arm where the body hides it: gone behind the body, back again in its armhole and wherever it lies in front. */
+export function behindBody(a: { svg: string; hole: string; front: string[] }, body: string[]): string {
+  const id = `ab${(++uid).toString(36)}`, w = (d: string, c: string) => (d ? `<path d="${d}" fill="${c}"/>` : '');
+  return `<mask id="${id}" maskUnits="userSpaceOnUse" x="-260" y="-260" width="520" height="620"><rect x="-260" y="-260" width="520" height="620" fill="#fff"/>${body.map((d) => w(d, '#000')).join('')}${a.hole ? `<path d="${a.hole}" fill="#fff" stroke="#fff" stroke-width="1"/>` : ''}${a.front.map((d) => w(d, '#fff')).join('')}</mask><g mask="url(#${id})">${a.svg}</g>`;
+}
+
+/** What every costume's pose has: the body's stand, its height against its rest (pressed or stretched from the soles), a
+ *  bow from the waist (0..1), the head. */
+export interface StandPose { sq?: number; bow?: number; head?: HeadPose; post?: Posture; /** A picture, not a frame of a film: a flower that would peep out from under a hand is left out. */ still?: boolean }
+/** The head's place on the body in this view: moved (x, y), tilted about the neck. */
+export function headAt(f: Fig, v: View, o: StandPose): { x: number; y: number; t: number; a: number; tf: string } {
+  const sq = o.sq ?? 1, G = f.body > 1 ? 183 : 216, hd = o.head ?? {}, side = v.s >= 0 ? 1 : -1, bow = o.bow ?? 0, a = bow * side * (5 + 9 * Math.abs(v.s));
+  const x = (hd.x ?? 0) + v.stand(56)[0] * v.c * (f.body > 1 ? 0.817 : 1), y = (hd.y ?? 0) + (52 - G) * (sq - 1) + bow * 7 * Math.max(0, v.c), t = (hd.tilt ?? 0) + a * 0.7;
+  return { x, y, t, a, tf: x || y || t ? `translate(0 ${r2(y)}) rotate(${r2(a)} 0 126) translate(${r2(x)} 0) rotate(${r2(t)} 0 56)` : '' };
+}
+/** The head's outline as it lies on a body in this view (a shade it throws), moved a little on. */
+export function headShade(f: Fig, v: View, o: StandPose, dx: number, dy: number): string {
+  const { x, y, t } = headAt(f, v, o), k = f.body > 1 ? 0.817 : 1, r = (t * Math.PI) / 180, P: P2[] = [];
+  for (let i = 0; i <= 24; i++) { const a = Math.PI + (i / 24) * Math.PI; P.push([50 * Math.cos(a), -16 + 50 * Math.sin(a)]); }
+  for (let i = 0; i <= 24; i++) { const a = (i / 24) * Math.PI, c = Math.cos(a), q = Math.sin(a); P.push([50 * Math.sign(c) * Math.abs(c) ** 0.8, 12 + 42 * q ** 0.8]); }
+  return poly(P.map(([a, b]) => { const X = a * Math.cos(r) - (b - 56) * Math.sin(r) + x, Y = a * Math.sin(r) + (b - 56) * Math.cos(r) + 56 + y; return [(X + dx) / k, 52 + (Y + dy - 52) / k] as P2; }));
+}
+/** The parts put together in a pose: what stands under the waist, what bows over it, the head, a hand in front of it. */
+export function posed(f: Fig, v: View, o: StandPose, far: string, low: string, top: string, head: string, over = '', ruff?: { far: string; mid: string; front: string }): string {
+  const sq = o.sq ?? 1, G = f.body > 1 ? 183 : 216, h = headAt(f, v, o), down = (o.bow ?? 0) * 7 * Math.max(0, v.c), wrap = bodyFit(f).wrap;
+  const R = (s: string) => (s && h.a ? `<g transform="translate(0 ${r2(down * 0.4)}) rotate(${r2(h.a)} 0 126)">${s}</g>` : s);
+  const B = (s: string) => (sq === 1 || !s ? s : `<g transform="translate(0 ${G}) scale(${r2(1 / Math.sqrt(sq))} ${r2(sq)}) translate(0 ${-G})">${s}</g>`);
+  const H = (s: string) => (s && h.tf ? `<g transform="${h.tf}">${s}</g>` : s);
+  // (`ruff`: something round the neck lies over the head's lower part, and a part of the head over that)
+  return H(ruff?.far ?? '') + B(wrap(R(far) + low + R(top))) + H(head) + (ruff ? B(wrap(R(ruff.mid))) + H(ruff.front) : '') + (over ? B(wrap(R(over))) : '');
 }

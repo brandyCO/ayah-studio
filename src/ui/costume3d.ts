@@ -11,13 +11,28 @@ const f1 = (v: number) => String(Math.round(v * 100) / 100);
 let uid = 0;
 const nid = () => `c3${(++uid).toString(36)}`;
 
+/** How a body stands: its hips moved to his left (units, the weight on that leg) and its chest over them, the hips' and
+ *  the shoulders' own slant (how far each unit to his left goes down). All of it runs out at the soles. */
+export interface Posture { hip?: number; chest?: number; hips?: number; shoulders?: number }
 /** The viewer's side: `deg` as figureSvg's `turn` (0 the front, 90 facing the right edge, 180 the back). */
 export class View {
   c: number; s: number;
-  constructor(public deg: number) { this.c = Math.cos(deg * RAD); this.s = Math.sin(deg * RAD); }
+  constructor(public deg: number, public post?: Posture) { this.c = Math.cos(deg * RAD); this.s = Math.sin(deg * RAD); }
   x(p: P3) { return p[0] * this.c + p[2] * this.s; }
   z(p: P3) { return -p[0] * this.s + p[2] * this.c; }
-  p(p: P3): P3 { return [this.x(p), p[1], this.z(p)]; }
+  /** Where a place on a standing body is seen (its posture with it). */
+  at(p: P3): P2 {
+    if (!this.post) return [this.x(p), p[1]];
+    const [m, k] = this.stand(p[1]);
+    return [this.x([p[0] + m, 0, p[2]]), p[1] + k * p[0]];
+  }
+  /** The body's own line at a height: how far it has moved to his left, and its slant. */
+  stand(y: number): [number, number] {
+    const q = this.post ?? {}, K: [number, number, number][] = [[78, q.chest ?? 0, q.shoulders ?? 0], [130, q.hip ?? 0, q.hips ?? 0], [206, 0, 0]];
+    if (y <= K[0][0]) return [K[0][1], K[0][2]];
+    for (let i = 1; i < 3; i++) if (y < K[i][0]) { const [a, b] = [K[i - 1], K[i]], t = (y - a[0]) / (b[0] - a[0]), u = t * t * (3 - 2 * t); return [a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u]; }
+    return [0, 0];
+  }
 }
 
 export const poly = (pts: P2[], close = true) => (pts.length ? `M${pts.map((p) => `${f1(p[0])},${f1(p[1])}`).join('L')}${close ? 'Z' : ''}` : '');
@@ -54,6 +69,8 @@ export function leaf(pts: P2[], w: number, both = false): string {
 /** A body of revolution round an upright axis, its section an oval: keys [y, half width, half depth, axis x?, axis z?]
  *  from top to bottom. A half width of 0 at an end closes it as a round pole. */
 export type Key = [y: number, a: number, b: number, x?: number, z?: number];
+/** A line round a body, its height at each angle (degrees); `fine`: how many points its near half is drawn with. */
+export interface Edge { (th: number): number; fine?: number }
 interface Row { y: number; a: number; b: number; x: number; z: number }
 export class Lathe {
   rows: Row[] = [];
@@ -80,7 +97,7 @@ export class Lathe {
   }
   /** The angle round the body (radians) at which its right edge stands in this view; its left edge is half a turn back. */
   private edge(r: Row, v: View) { return Math.atan2(r.a * v.c, r.b * v.s); }
-  private xy(th: number, r: Row, v: View): P2 { return [v.x([r.x + r.a * Math.sin(th), 0, r.z + r.b * Math.cos(th)]), r.y]; }
+  private xy(th: number, r: Row, v: View): P2 { return v.at([r.x + r.a * Math.sin(th), r.y, r.z + r.b * Math.cos(th)]); }
   /** A point on the surface: `th` degrees round from the front (90 the body's left hand side, screen right), height y;
    *  `out` lifts it off the surface. */
   pt(th: number, y: number, out = 0): P3 {
@@ -101,8 +118,10 @@ export class Lathe {
     };
     const rim = (f: (th: number) => number, dir: 1 | -1) => {
       const out: P2[] = [];
-      for (let i = 1; i < 48; i++) {
-        const k = dir > 0 ? i / 48 : 1 - i / 48;
+      // (an edge that ends in points asks for more of them: `fine`)
+      const m = (f as Edge).fine ?? 48;
+      for (let i = 1; i < m; i++) {
+        const k = dir > 0 ? i / m : 1 - i / m;
         let y = f(0), th = 0;
         for (let q = 0; q < 4; q++) { th = this.edge(this.at(y), v) - Math.PI + Math.PI * k; y = f(th / RAD); }
         out.push(this.xy(th, this.at(y), v));
@@ -187,8 +206,8 @@ export class Egg {
     // the shadow of an egg is an ellipse: the upper corner of M diag(r^2) M^T in the view's axes
     const ax = [0, 1, 2].map((k) => { const p: P3 = [this.m[0][k], this.m[1][k], this.m[2][k]]; return [v.x(p) * (this.r[k] + grow), p[1] * (this.r[k] + grow)]; });
     const A = ax.reduce((t, p) => t + p[0] * p[0], 0), B = ax.reduce((t, p) => t + p[0] * p[1], 0), C = ax.reduce((t, p) => t + p[1] * p[1], 0);
-    const cx = v.x(this.o), cy = this.o[1], sA = Math.sqrt(A), q = B / sA, w = Math.sqrt(Math.max(0, C - q * q)), pts: P2[] = [];
-    for (let i = 0; i < 48; i++) { const t = (i / 48) * 2 * Math.PI; pts.push([cx + sA * Math.cos(t), cy + q * Math.cos(t) + w * Math.sin(t)]); }
+    const [cx, cy] = v.at(this.o), sA = Math.sqrt(A), q = B / sA, w = Math.sqrt(Math.max(0, C - q * q)), pts: P2[] = [];
+    for (let i = 0; i < 84; i++) { const t = (i / 84) * 2 * Math.PI; pts.push([cx + sA * Math.cos(t), cy + q * Math.cos(t) + w * Math.sin(t)]); }
     return poly(pts);
   }
   /** A flat drawing on its surface: `dir` where, points across and down in units. */
@@ -199,7 +218,7 @@ export class Egg {
     // (from where it is hidden to where it hides again; a ring seen whole closes on itself)
     for (let t = 0; t <= 720; t += 6) {
       const q: P3 = [c * Math.sin(t * RAD), -lat, c * Math.cos(t * RAD)], on = this.face(q, v) > 0.01;
-      if (!on) { if (run.length > 2) return poly(run, false); run = []; from = true; } else if (from) { const p = this.pt(q, out); run.push([v.x(p), p[1]]); }
+      if (!on) { if (run.length > 2) return poly(run, false); run = []; from = true; } else if (from) { run.push(v.at(this.pt(q, out))); }
     }
     return run.length > 2 ? poly(run, false) : '';
   }
@@ -209,7 +228,7 @@ export class Egg {
   }
   line(dir: P3, pts: P2[], v: View, min = 0.04): string {
     let d = '', run: P2[] = [];
-    for (const p of pts) { const [e, w] = this.shift(dir, p); if (this.face(e, v) > min) run.push([v.x(w), w[1]]); else { if (run.length > 1) d += poly(run, false); run = []; } }
+    for (const p of pts) { const [e, w] = this.shift(dir, p); if (this.face(e, v) > min) run.push(v.at(w)); else { if (run.length > 1) d += poly(run, false); run = []; } }
     return d + (run.length > 1 ? poly(run, false) : '');
   }
   private shift(dir: P3, p: P2): [P3, P3] {
@@ -221,7 +240,7 @@ export class Egg {
     const e = n.map((x, i) => x + (t1[i] * p[0]) / k1 + (t2[i] * p[1]) / k2) as P3;
     return [e, this.pt(e)];
   }
-  private on(dir: P3, p: P2, v: View): P2 { const w = this.shift(dir, p)[1]; return [v.x(w), w[1]]; }
+  private on(dir: P3, p: P2, v: View): P2 { return v.at(this.shift(dir, p)[1]); }
 }
 
 /** A rope or a limb through points in space, its half width at each (thickest-first or tapering). */
@@ -230,7 +249,7 @@ export function tube(pts: P3[], w: number[], v: View, n = 18): string {
   const cr = (a: number, b: number, c: number, d: number, t: number) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
   for (let i = 0; i < k - 1; i++) for (let j = 0; j < n + (i === k - 2 ? 1 : 0); j++) {
     const q = [i - 1, i, i + 1, i + 2].map((x) => Math.max(0, Math.min(k - 1, x))), t = j / n, h = [0, 1, 2].map((a) => cr(pts[q[0]][a], pts[q[1]][a], pts[q[2]][a], pts[q[3]][a], t)) as P3;
-    P.push([v.x(h), h[1]]); W.push(cr(w[q[0]], w[q[1]], w[q[2]], w[q[3]], t));
+    P.push(v.at(h)); W.push(cr(w[q[0]], w[q[1]], w[q[2]], w[q[3]], t));
   }
   return rope(P, W);
 }
@@ -246,14 +265,17 @@ export function rope(P: P2[], W: number[], open = false, flat?: number): string 
   for (let i = 1; i < P.length; i++) at.push(at[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
   const free = (i: number) => (!open || at[i] > W[i]) && (flat === undefined || i <= flat || at[P.length - 1] - at[i] > W[i] * 0.98);
   let d = open ? '' : disc(P[0], W[0]);
+  // (the square end's two sides, each one line: its own short steps would show as teeth)
+  const L: P2[] = [], Q: P2[] = [];
   for (let i = 1; i < P.length; i++) {
     const a = P[i - 1], b = P[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), k = l > 0 ? (W[i - 1] - W[i]) / l : 2;
     if (Math.abs(k) < 1) {
       const t = Math.atan2(b[1] - a[1], b[0] - a[0]), q = Math.acos(k), on = (p: P2, r: number, s: number): P2 => [p[0] + r * Math.cos(t + s * q), p[1] + r * Math.sin(t + s * q)];
-      d += poly([on(a, W[i - 1], -1), on(a, W[i - 1], 1), on(b, W[i], 1), on(b, W[i], -1)]);
+      if (free(i) || i < P.length / 2) d += poly([on(a, W[i - 1], -1), on(a, W[i - 1], 1), on(b, W[i], 1), on(b, W[i], -1)]); else { L.push(on(a, W[i - 1], -1), on(b, W[i], -1)); Q.push(on(a, W[i - 1], 1), on(b, W[i], 1)); }
     }
     if (free(i)) d += disc(b, W[i]);
   }
+  if (L.length) d += poly([...Q, ...L.reverse()]);
   return d;
 }
 /** A path moved by (x, y); the radii of its arcs stay. */
@@ -263,6 +285,10 @@ export const shift = (d: string | undefined, x: number, y: number) => (d ?? '').
 export interface Tone { c: string; sh: string; op: number }
 /** The same drawing in its own darker colours. */
 const dusk = (svg: string) => svg.replace(/#([0-9A-Fa-f]{6})/g, (_, h) => `#${[0.87, 0.73, 0.83].map((k, i) => Math.round(parseInt(h.slice(i * 2, i * 2 + 2), 16) * k).toString(16).padStart(2, '0')).join('')}`);
+/** Several outlines as one: a mask, since Chromium joins the paths of a clip by geometry and now and then loses the part
+ *  where two of them overlap (a buckle became a hole in its belt). One outline alone is a plain clip. */
+const union = (id: string, S: string[]) => (S.length > 1 ? `<mask id="${id}" maskUnits="userSpaceOnUse" x="-260" y="-260" width="520" height="620">${S.map((d) => `<path d="${d}" fill="#fff"/>`).join('')}</mask>` : `<clipPath id="${id}">${S.map((d) => `<path d="${d}"/>`).join('')}</clipPath>`);
+const held = (id: string, S: string[]) => `${S.length > 1 ? 'mask' : 'clip-path'}="url(#${id})"`;
 /** `shapes` as one mass in a flat colour, what is worn on it (`inner`) inside its outline, and one hard shade on the side
  *  away from the light (top left) laid over both, so a pattern turns into the shade with the cloth under it. A piece has one shade
  *  only: what lies over it and darkens it (`cast`) is joined to its own dark side, never laid on it twice; `lit` keeps the
@@ -272,8 +298,8 @@ export function mass(shapes: (string | undefined)[], t: Tone, o: { inner?: strin
   const S = shapes.filter((d): d is string => !!d);
   if (!S.length) return '';
   const a = nid(), b = nid(), P = (x: string) => S.map((d) => `<path d="${d}"${x}/>`).join(''), dx = o.dx ?? -5, dy = o.dy ?? -5;
-  let g = `<clipPath id="${a}">${P('')}</clipPath><mask id="${b}" maskUnits="userSpaceOnUse" x="-260" y="-260" width="520" height="620"><rect x="-260" y="-260" width="520" height="620" fill="#fff"/><g transform="translate(${f1(dx)} ${f1(dy)})">${P(' fill="#000"')}</g>${(o.lit ?? []).filter(Boolean).map((d) => `<path d="${d}" fill="#000"/>`).join('')}${(o.cast ?? []).filter(Boolean).map((d) => `<path d="${d}" fill="#fff"/>`).join('')}</mask>`
-    + `<g clip-path="url(#${a})">${P(` fill="${t.c}"`)}${o.inner ?? ''}${o.under ?? ''}<rect x="-260" y="-260" width="520" height="620" fill="${t.sh}" fill-opacity="${t.op}" mask="url(#${b})"/>${o.over ? `${o.over}<g mask="url(#${b})">${dusk(o.over).replace(/id="(\w+)"/g, 'id="$1d"').replace(/url\(#(\w+)\)/g, 'url(#$1d)')}</g>` : ''}</g>`;
+  let g = `${union(a, S)}<mask id="${b}" maskUnits="userSpaceOnUse" x="-260" y="-260" width="520" height="620"><rect x="-260" y="-260" width="520" height="620" fill="#fff"/><g transform="translate(${f1(dx)} ${f1(dy)})">${P(' fill="#000"')}</g>${(o.lit ?? []).filter(Boolean).map((d) => `<path d="${d}" fill="#000"/>`).join('')}${(o.cast ?? []).filter(Boolean).map((d) => `<path d="${d}" fill="#fff"/>`).join('')}</mask>`
+    + `<g ${held(a, S)}>${P(` fill="${t.c}"`)}${o.inner ?? ''}${o.under ?? ''}<rect x="-260" y="-260" width="520" height="620" fill="${t.sh}" fill-opacity="${t.op}" mask="url(#${b})"/>${o.over ? `${o.over}<g mask="url(#${b})">${dusk(o.over).replace(/id="(\w+)"/g, 'id="$1d"').replace(/url\(#(\w+)\)/g, 'url(#$1d)')}</g>` : ''}</g>`;
   // `cut`: a hole through it (a hood's opening).
   if (o.cut) { const c = nid(); g = `<clipPath id="${c}"><path clip-rule="evenodd" d="M-260,-260H260V360H-260Z${o.cut}"/></clipPath><g clip-path="url(#${c})">${g}</g>`; }
   return g;
@@ -282,7 +308,9 @@ export const fill = (d: string | undefined, c: string, x = '') => (d ? `<path d=
 export const line = (d: string | undefined, c: string, w: number, x = '') => (d ? `<path d="${d}" fill="none" stroke="${c}" stroke-width="${f1(w)}" stroke-linecap="round" stroke-linejoin="round"${x}/>` : '');
 export const inside = (d: string, svg: string) => { const a = nid(); return `<clipPath id="${a}"><path d="${d}"/></clipPath><g clip-path="url(#${a})">${svg}</g>`; };
 /** `svg` held inside several outlines taken together. */
-export const both = (ds: (string | undefined)[], svg: string) => { const a = nid(); return `<clipPath id="${a}">${ds.filter(Boolean).map((d) => `<path d="${d}"/>`).join('')}</clipPath><g clip-path="url(#${a})">${svg}</g>`; };
+export const both = (ds: (string | undefined)[], svg: string) => { const a = nid(), S = ds.filter((d): d is string => !!d); return `${union(a, S)}<g ${held(a, S)}>${svg}</g>`; };
+/** `svg` where the outline `d` does not cover it: it lies behind that. */
+export const beside = (d: string, svg: string) => { if (!d || !svg) return svg; const a = nid(); return `<mask id="${a}" maskUnits="userSpaceOnUse" x="-260" y="-260" width="520" height="620"><rect x="-260" y="-260" width="520" height="620" fill="#fff"/><path d="${d}" fill="#000"/></mask><g mask="url(#${a})">${svg}</g>`; };
 /** Things in depth order, the farthest first. */
 export const stack = (list: [z: number, svg: string][]) => list.filter((q) => q[1]).sort((a, b) => a[0] - b[0]).map((q) => q[1]).join('');
 /** Points of an oval (units), for a decal or a patch. */
