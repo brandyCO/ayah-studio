@@ -556,3 +556,7 @@ dialog.hc-open::backdrop { background: rgba(10,8,30,.78); }
 @media (prefers-reduced-motion: reduce) { .cc-flow.map .cc-flow-i, .cc-flow.map .cc-flow-a { animation: cc-fade .3s both; animation-delay: 0s !important; } }
 @keyframes cc-fade { from { opacity: 0; } }
 .cc-flow-a { justify-self: center; font-style: normal; font-weight: 900; color: #ffc800; font-size: 20px; line-height: 1; }
+/* "You're acing this!" (jump-ahead offer after a strong run) */
+.cl-jump { padding-top: 12vh; }
+.cl-jump-t { margin: 0; font: 900 20px var(--ui-round); text-align: center; }
+.cl-btn.cl-btn-alt { background: var(--card); color: var(--text); box-shadow: 0 4px 0 var(--line); border: 2px solid var(--line); margin-top: 10px; }

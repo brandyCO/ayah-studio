@@ -218,8 +218,23 @@ function endFig(pass: boolean): Promise<string> {
     return d;
   }, W, H) : Promise.resolve('');
 }
+/** "You're acing this!" after a strong run (Duolingo's jump offer): the user's character, the offer, Take the test /
+ *  Not right now. The test decides; nothing opens without it. */
+async function jumpTree(r: LessonRun, taps: Taps, th: Look): Promise<Tree> {
+  const e = r.end!, sf = safe(), me = await endFig(true);
+  const body = colN({ p: [sf.t + 90, 24, 200 + sf.b, 24], gap: 16, al: 'c' },
+    me ? artN(me, 170, 190, { anim: 'drop', k: 'jmMe' }) : null,
+    tx(ct('c.acing'), 30, GOLD_E, { wt: 900, ta: 'c', anim: 'pop', k: 'jmT' }),
+    tx(e.jump ?? '', 20, th.text, { wt: 900, ta: 'c' }),
+    tx(ct('c.acingSub'), 16, th.muted, { wt: 700, ta: 'c', lh: 23 }));
+  const dock = colN({ p: [14, 16, 14 + sf.b, 16], gap: 10, bg: th.bg, k: 'end' },
+    btn(ct('c.jumpGo'), taps.on(() => r.endGo(true)), GREEN, GREEN_E),
+    btn(ct('c.notRightNow'), taps.on(() => r.endGo(false)), th.card, th.line, th.text, { bd: [2, th.line] }));
+  return { top: row({ h: 1 }), body, dock, bg: th.bg };
+}
 async function endTree(r: LessonRun, taps: Taps, th: Look): Promise<Tree> {
   if (r.endPage === 2) return goalsTree(r, taps, th);
+  if (r.endPage === 3) return jumpTree(r, taps, th);
   const e = r.end!, sf = safe();
   const W = 170, H = 190;
   const me = await endFig(e.pass);
@@ -232,12 +247,22 @@ async function endTree(r: LessonRun, taps: Taps, th: Look): Promise<Tree> {
     colN({ bg: th.card, r: 14, minH: 56, jc: 'c', al: 'c', p: [10, 4, 10, 4] },
       row({ gap: 4, al: 'c', fit: true }, ic ? img(ic, 20, 20) : null, tx(counted(value), 20, c === GOLD ? GOLD_E : c, { wt: 900, ta: 'c' }))));
   const acc = e.flawless ? ct('c.perfect') : `${e.acc}%`;
-  const body = colN({ p: [sf.t + 60, 20, 160 + sf.b, 20], gap: 18, al: 'c' },
+  // Duolingo's three tiles (Marwan 24 Dec, frame 6): Total XP gold, accuracy green with its praise word as the head, time
+  // blue; each with its mark beside the number. The time is never praised for speed (nothing timed on sacred text).
+  const accHead = e.flawless ? ct('c.perfect').replace(/[!！]$/, '') : e.acc >= 90 ? ct('c.tAmazing') : e.acc >= 75 ? ct('c.tGreat') : e.acc >= 60 ? ct('c.tGood') : ct('c.accuracy');
+  const [accK, timeK] = await Promise.all([
+    svgArt('end-target', '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.6"/><circle cx="12" cy="12" r="4.6" fill="none" stroke="currentColor" stroke-width="2.6"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/>', 20, 20, e.flawless ? GOLD_E : GREEN_E),
+    svgArt('end-clock', '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M12 7v5.4l3.4 2" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>', 20, 20, BLUE)]);
+  // Duolingo's balance (frame 6): the block sits in the middle of the screen, the tiles low and near Continue, not
+  // crowded at the top over an empty half (the extras below add their own height, so it moves up for them)
+  const extra = (e.boost ? 40 : 0) + (e.light ? 34 : 0) + (e.bonus ? 50 : 0) + (e.combo ? 50 : 0) + (e.best?.length ?? 0) * 40 + (e.review?.length ? 60 + e.review.length * 70 : 0);
+  const lead = Math.max(sf.t + 60, Math.round((innerHeight - 160 - sf.b - (me ? H : 0) - 230 - extra) / 2));
+  const body = colN({ p: [lead, 20, 160 + sf.b, 20], gap: 18, al: 'c' },
     me ? artN(me, W, H, { anim: 'drop', k: 'meIn' }) : null,
     tx(e.title, 30, !e.pass ? RED_E : e.legend ? VIOLET_E : GOLD_E, { wt: 900, ta: 'c' }),
     tx(e.sub, 16, th.muted, { ta: 'c', wt: 700 }),
     row({ gap: 10, pw: 1, al: 's', p: [8, 0, 0, 0] },
-      { ...tile(ct('c.xp'), String(e.xp), GOLD, GOLD_E, 'xp', xpK), id: 'lreward' }, tile(tc('morning.time'), e.time, BLUE, BLUE_E, 'tm', '', 1), tile(ct('c.accuracy'), acc, e.flawless ? GOLD : GREEN, e.flawless ? GOLD_E : GREEN_E, 'ac', '', 2)),
+      { ...tile(ct('c.tTotal'), String(e.xp), GOLD, GOLD_E, 'xp', xpK), id: 'lreward' }, tile(accHead, e.flawless ? '100%' : acc, e.flawless ? GOLD : GREEN, e.flawless ? GOLD_E : GREEN_E, 'ac', accK, 1), tile(ct('c.tTime'), e.time, BLUE, BLUE_E, 'tm', timeK, 2)),
     e.boost ? row({ self: 'c', r: 12, bg: alpha(GOLD_E, 0.16), p: [6, 14, 6, 14], anim: 'pop', fit: true, k: 'boost' }, tx(`2× ${e.boost}`, 14, GOLD_E, { wt: 900, ta: 'c' })) : null,
     e.light ? tx(ct('c.lightWon', { n: e.light }), 17, GOLD_E, { wt: 900, ta: 'c', anim: 'pop', k: 'light' }) : null,
     e.bonus ? row({ self: 'c', r: 14, bg: GOLD, edge: [4, GOLD_E], p: [8, 16, 8, 16], anim: 'pop', fit: true, k: 'bonus' }, tx(ct('c.perfectBonus', { n: e.bonus }), 15, '#ff6b4300', { wt: 900, ta: 'c' })) : null,

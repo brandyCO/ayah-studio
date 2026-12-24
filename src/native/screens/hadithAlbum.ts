@@ -35,29 +35,43 @@ export async function mount(root: HTMLElement): Promise<() => void> {
       hs?.forEach((x, i) => titles.set((u.p ?? 0) + i, x.ti));
     }));
     const n = all.filter((s) => s.earned).length;
-    const W = innerWidth - 32, gap = 10, cols = 3, cw = Math.floor((W - gap * (cols - 1)) / cols), ph = Math.round(cw * 312 / 300);
+    // Duolingo's collection look (Marwan 24 Dec, frame 5 "Your bookshelf"): a header with the count and the newest card,
+    // one big Review button, then two columns of large square tiles, the art filling each, its name under it.
+    const W = innerWidth - 32, gap = 14, cols = 2, cw = Math.floor((W - gap * (cols - 1)) / cols), ph = cw;
     const slot = async (s: CardState): Promise<N> => {
-      if (!s.earned) return colN({ w: cw, h: ph + 46, r: 14, bd: [2, L.line], jc: 'c', al: 'c', label: ct('c.cardHadith', { n: s.no }) }, tx(String(s.no), 22, L.muted, { wt: 900 }));
+      if (!s.earned) return colN({ w: cw, gap: 8, label: ct('c.cardHadith', { n: s.no }) },
+        colN({ w: cw, h: ph, r: 22, bg: L.line, edge: [4, L.muted], jc: 'c', al: 'c' }, tx(String(s.no), 34, L.muted, { wt: 900 })),
+        tx(ct('c.cardHadith', { n: s.no }), 14, L.muted, { wt: 800, ta: 'c', ln: 2 }));
       const title = cardAction(s.no, titles.get(s.no) ?? ct('c.cardHadith', { n: s.no }));
-      const k = await drawn(`hcard:${s.no}:${cw}`, () => sceneEl(s.no, cw), cw, ph);
+      const k = await drawn(`hcard:${s.no}:${cw}`, () => sceneEl(s.no, cw), cw, Math.round(cw * 312 / 300));
       const [rim, rim2] = TIER_RIM[s.tier];
-      return colN({ w: cw, r: 14, bg: L.card, bd: [3, argb(rim)], edge: [3, argb(rim2)], op: s.faded ? 0.55 : 1, tap: tp.on(() => { haptic(6); openCard(s, title); }), label: title },
-        img(k, cw - 6, ph - 6, { r: 11 }),
-        colN({ p: [6, 8, 8, 8], gap: 2 }, tx(title, 12, L.text, { wt: 900, ln: 2 }),
-          row({ al: 'c' }, tx(`#${s.no}`, 11, L.muted, { wt: 800, grow: 1 }), fresh.has(s.no) ? tx(ct('c.cardNew'), 11, argb(rim2), { wt: 900 }) : null)));
+      return colN({ w: cw, gap: 8, op: s.faded ? 0.6 : 1, tap: tp.on(() => { haptic(6); openCard(s, title); }), label: title },
+        colN({ w: cw, h: ph, r: 22, bg: argb(rim), edge: [4, argb(rim2)], clip: true, p: [3, 3, 3, 3] },
+          img(k, cw - 6, ph - 6, { r: 19 }),
+          fresh.has(s.no) ? row({ fit: true, p: [3, 9, 3, 9], r: 99, bg: argb(rim2), abs: [8, null, null, 8] }, tx(ct('c.cardNew'), 11, '#ffffffff', { wt: 900 })) : null),
+        tx(title, 15, L.text, { wt: 900, ta: 'c', ln: 2 }));
     };
     const slots = await Promise.all(all.map(slot));
     const rows: N[] = [];
-    for (let i = 0; i < slots.length; i += cols) rows.push(row({ gap }, ...slots.slice(i, i + cols)));
+    for (let i = 0; i < slots.length; i += cols) rows.push(row({ gap, al: 's' }, ...slots.slice(i, i + cols)));
     cardsSeen([...fresh]);
     const top = row({ p: [safe().t + 10, 16, 10, 16], gap: 8, al: 'c' },
-      iconBtn(await iconArt('back', 22, L.text), tp.on(() => { haptic(6); history.length > 1 ? history.back() : (location.hash = '#/learn'); }), lt('learn.backToPath')),
-      tx(ct('c.cards'), 22, L.text, { wt: 900, grow: 1, ln: 1 }));
-    const sum = colN({ p: [14, 16, 14, 16], r: 18, bg: L.card, bd: [2, L.line], gap: 6 },
-      tx(ct('c.cardsOf', { n, of: TOTAL }), 18, L.text, { wt: 900 }),
-      tx(ct(n ? 'c.cardsSub' : 'c.cardsEmpty'), 13, L.muted, { wt: 700 }),
-      row({ h: 10, r: 5, bg: L.soft }, n ? row({ w: Math.max(10, Math.round((W - 32) * n / TOTAL)), h: 10, r: 5, bg: argb(TIER_RIM[0][0]) }) : null));
-    return { top, body: colN({ p: [6, 16, 120, 16], gap }, sum, ...rows), bg: L.bg, dockB: 64 + safe().b };
+      iconBtn(await iconArt('back', 22, L.text), tp.on(() => { haptic(6); history.length > 1 ? history.back() : (location.hash = '#/learn'); }), lt('learn.backToPath')));
+    // the newest card won sits beside the title, like Duolingo's art in the corner
+    const newest = all.filter((s) => s.earned).sort((x, y) => (y.at ?? 0) - (x.at ?? 0))[0];
+    const corner = newest ? await drawn(`hcard:${newest.no}:76`, () => sceneEl(newest.no, 76), 76, 79) : '';
+    // Review: the card that faded first, else the first one won (its unit's review lesson)
+    const rv = all.find((s) => s.earned && s.faded) ?? all.find((s) => s.earned);
+    const BLUE = '#ff1cb0f6', BLUE_E = '#ff1899d6';
+    const head = colN({ gap: 14, p: [0, 0, 6, 0] },
+      row({ gap: 12, al: 'c' },
+        colN({ grow: 1, gap: 6 }, tx(ct('c.cards'), 26, L.text, { wt: 900, ln: 2 }), tx(ct(n ? 'c.cardsSub' : 'c.cardsEmpty'), 14, L.muted, { wt: 700, lh: 20 })),
+        corner ? colN({ w: 80, h: 80, r: 20, bg: argb(TIER_RIM[newest!.tier][0]), edge: [3, argb(TIER_RIM[newest!.tier][1])], clip: true, jc: 'c', al: 'c' }, img(corner, 76, 76, { r: 18 })) : null),
+      rv?.u ? row({ h: 52, r: 16, jc: 'c', al: 'c', bg: BLUE, edge: [4, BLUE_E], tap: tp.on(() => { haptic(); location.hash = `#/learn/c/${CARD_COURSE}/${rv.u}/review`; }), label: ct('c.cardsReview') },
+        tx(ct('c.cardsReview').toUpperCase(), 16, '#ffffffff', { wt: 900, ls: 0.6 })) : null,
+      row({ al: 'c', gap: 10, p: [10, 0, 0, 0] }, tx(ct('c.cardsShelf'), 20, L.text, { wt: 900, grow: 1 }), tx(ct('c.cardsOf', { n, of: TOTAL }), 14, L.muted, { wt: 800 })),
+      row({ h: 10, r: 5, bg: L.soft }, n ? row({ w: Math.max(10, Math.round(W * n / TOTAL)), h: 10, r: 5, bg: argb(TIER_RIM[0][0]) }) : null));
+    return { top, body: colN({ p: [6, 16, 120, 16], gap }, head, ...rows), bg: L.bg, dockB: 64 + safe().b };
   }, ['cards-changed', 'sync-arrived', 'theme-changed']);
 
   function openCard(s: CardState, title: string) {
