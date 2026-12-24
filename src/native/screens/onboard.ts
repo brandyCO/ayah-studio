@@ -92,11 +92,23 @@ export function mountOnboard(d: HTMLDialogElement, ctx: ObCtx) {
     const bub = colN({ ...bB, self: v.ask ? undefined : 'c', w: bw },
       tx(v.line, sayT.z!, sayT.c ?? L.text, { wt: sayT.wt, lh: sayT.lh, ta: v.ask ? 's' : 'c', w: tw, self: tw ? 'c' : undefined }), tail);
     const bubble = v.ask ? colN({ grow: 1, p: [0, 0, 44, 0] }, bub) : bub;
+    let noteCard: N | null = null;
+    if (v.note) {
+      // A notification as the phone shows it (light card, small app line, bold title, one line), tilted in like it just
+      // arrived. Its words are a real reminder of ours, never a promise we do not keep.
+      const nb = L.dark ? mix(WHITE, L.card, 0.06) : WHITE;
+      noteCard = (row({ self: 'c', w: Math.min(W - 48, 360), p: [12, 14, 12, 14], r: 18, bg: nb, bd: [1, L.line], gap: 12, al: 's', anim: 'up_in' },
+        colN({ w: 32, h: 32, r: 9, bg: accent, al: 'c', jc: 'c' }, img(bellK, 16)),
+        colN({ grow: 1, gap: 2 },
+          tx(`${v.note.app} · ${v.note.when}`, 12, L.muted, { wt: 700 }),
+          tx(v.note.title, 15, L.text, { wt: 900 }),
+          tx(v.note.body, 14, L.text, { lh: 19 }))));
+    }
     const me = tp.actor('ob', ctx.code, cw, ch);
     const talk = v.ask
       ? row({ gap: 6, al: 'e', p: [8, 0, 4, 0] }, me, bubble) // .ob-talk.ask: gap 6px, padding 8px 0 4px
       // .ob-talk: the bubble and the character centred in the room the page has (flex 1, gap 22, 4vh under it)
-      : colN({ al: 'c', jc: 'c', gap: 22, p: [0, 0, Math.round(H * 0.04), 0], minH: TALK_H() }, bubble, me, flameK ? img(flameK, 110) : null);
+      : colN({ al: 'c', jc: 'c', gap: noteCard ? 14 : 22, p: [0, 0, Math.round(H * 0.04), 0], minH: TALK_H() }, bubble, me, flameK ? img(flameK, 110) : null, noteCard);
 
     const LI = [...PG, 'ob-list'];
     const opt = (o: ObOpt, k: string | undefined): N => {
@@ -110,7 +122,7 @@ export function mountOnboard(d: HTMLDialogElement, ctx: ObCtx) {
     };
 
     const below: N[] = [];
-    function TALK_H() { return v.hint || v.opts.length || v.hifz || v.age ? undefined : Math.max(0, H - (sf.t + 12 + 40 + 8) - (12 + 56 + 5 + 16 + sf.b) - 8 - 24 - (v.gifts ? 14 + 60 : 0) - (v.safe ? 14 + 44 : 0) - (v.note ? 14 + 96 : 0) - (v.later ? 56 : 0)); } // the body's own padding (8 + 16) and a little room: never taller than the screen, so it never scrolls
+    function TALK_H() { return v.hint || v.opts.length || v.hifz || v.age ? undefined : Math.max(0, H - (sf.t + 12 + 40 + 8) - (12 + 56 + 5 + 16 + sf.b) - 8 - 24 - (v.gifts ? 14 + 60 : 0) - (v.safe ? 14 + 44 : 0) - (v.later ? 56 : 0)); } // the body's own padding (8 + 16) and a little room: never taller than the screen, so it never scrolls
     const hT = cssText('p:ob-hint', PG);
     if (v.hint) below.push(tx(v.hint, hT.z!, hT.c ?? L.muted, { wt: hT.wt, lh: hT.lh }));
     if (v.opts.length) below.push(colN({ gap: 10 }, ...v.opts.map((o, k) => opt(o, icK[k] || undefined))));
@@ -130,17 +142,6 @@ export function mountOnboard(d: HTMLDialogElement, ctx: ObCtx) {
     if (v.hifz) below.push(hifzForm(tp, L, v.hifz, accent, () => { ctx.hifzChanged(); scr.paint(); }));
     if (v.gifts) below.push(row({ self: 'c', p: [12, 20, 12, 20], r: 16, bg: '#ff5b3fc4', edge: [4, '#ff3a2392'], fit: true, tap: tp.on(() => { haptic(10); ctx.gifts(); }), label: fe('wg.title') },
       tx(fe('wg.title'), 16, WHITE, { wt: 900 })));
-    if (v.note) {
-      // A notification as the phone shows it (light card, small app line, bold title, one line), tilted in like it just
-      // arrived. Its words are a real reminder of ours, never a promise we do not keep.
-      const nb = L.dark ? mix(WHITE, L.card, 0.06) : WHITE;
-      below.push(row({ self: 'c', w: Math.min(W - 48, 360), p: [12, 14, 12, 14], r: 18, bg: nb, bd: [1, L.line], gap: 12, al: 's', anim: 'up_in' },
-        colN({ w: 32, h: 32, r: 9, bg: accent, al: 'c', jc: 'c' }, img(bellK, 16)),
-        colN({ grow: 1, gap: 2 },
-          tx(`${v.note.app} · ${v.note.when}`, 12, L.muted, { wt: 700 }),
-          tx(v.note.title, 15, L.text, { wt: 900 }),
-          tx(v.note.body, 14, L.text, { lh: 19 }))));
-    }
     if (v.safe) below.push(tx(v.safe, hT.z!, hT.c ?? L.muted, { wt: hT.wt, lh: hT.lh, ta: 'c' }));
 
     // The character and its words stay put; only what is under them scrolls (Marwan 2026-12-05). On the web the whole

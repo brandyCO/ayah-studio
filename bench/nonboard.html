@@ -3,6 +3,7 @@
 <style>@font-face { font-family: 'Nunito'; src: url('/fonts/Nunito-latin.woff2') format('woff2'); font-weight: 200 1000; }</style>
 <!-- The onboarding laid out by the phone's stand-in (bench/nui-mock.ts): ?s=heard|hifz|hello|notes (&lang=ar) -->
 <body><div id="app"></div><script type="module">
+globalThis.__nuiLog = [];
 await import('./nui-mock.ts');
 await document.fonts.load('900 16px Nunito');
 const { initI18n } = await import('/src/i18n/index.ts').catch(() => import('/src/i18n'));
@@ -20,5 +21,15 @@ const view = () => s === 'notes' ? { s, i: 5, n: 9, back: true, skip: false, lin
   : { s, i: 5, n: 9, back: true, skip: true, line: s === 'hifz' ? 'And you will see when you can hold it by heart.' : 'Where did you hear about us?', opts: s === 'hifz' ? [] : opts, hifz: hz, go: 'Continue', goOff: false, ask: true };
 const { mountOnboard } = await import('/src/native/screens/onboard.ts');
 mountOnboard(d, { code: '', view, pick() {}, next() {}, back() {}, skip() {}, gifts() {}, cue() {}, hifzChanged() {} });
+// The phone's stage draws the character in the 'ob' box; the stand-in shows the still figure there instead.
+await new Promise((r) => setTimeout(r, 900));
+const box = (globalThis.__nuiLog ?? []).map((e) => e.laid?.ob).filter(Boolean).pop();
+if (box && q.get('fig') !== '0') {
+  const f = await import('/src/ui/figure.ts');
+  const im = document.createElement('div'); im.innerHTML = f.figureSvg(f.DEFAULT, { still: true, pose: s === 'notes' ? 'happy' : undefined });
+  const g = im.firstElementChild; g.setAttribute('width', box[2]); g.setAttribute('height', box[3]);
+  im.style.cssText = `position:fixed;left:${box[0]}px;top:${box[1]}px;width:${box[2]}px;height:${box[3]}px;z-index:60;pointer-events:none`;
+  document.body.append(im);
+}
 window.__ready = true;
 </script>

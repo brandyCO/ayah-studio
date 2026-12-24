@@ -97,7 +97,8 @@ export function openOnboarding(preview = false) {
     else if (s === 'react' || s === 'heardSay' || s === 'done') charState(a, 'cheer', { ms: s === 'done' ? 2200 : 1800 });
     else if (s === 'pagesSay') charState(a, (pagesN ?? 1) >= 5 ? 'cheer' : 'right', { ms: 2000, streak: 1 });
     else if (s === 'tasbihSay') charState(a, (tasbihN ?? 0) >= 300 ? 'cheer' : tasbihN ? 'right' : 'talk', { ms: 2000, streak: 1 });
-    else if (s === 'few' || s === 'notes') charState(a, 'talk');
+    else if (s === 'few') charState(a, 'talk');
+    else if (s === 'notes') charState(a, 'wave', { ms: 1800 });
     else charState(a, 'think');
   };
   let heard: Heard | null = kept?.heard ?? null;
