@@ -111,19 +111,39 @@ PRIVATE BY DESIGN
   - Allows purchases of digital goods: No
   - Unrestricted internet access (a web browser): No
   - The expected result is Everyone / PEGI 3, possibly with "Users Interact".
-- **Data safety:**
-  - Encrypted in transit: Yes. Users can request deletion: Yes (in the app: Me → ⚙ → App → Account → Delete account).
-  - Collected, all optional and only when signed in:
-    - Name and email address (Google sign-in), for account management
-    - App activity (reading progress, goals, Ranks), for app functionality
-    - User-generated content (drafts, bookmarks, reflections), for app functionality
-  - Audio:
-    - Voice is sent only during "Follow my voice" with the harakat check on. It is processed in memory and not stored (mark it as processed ephemerally).
-    - Short clips are kept only if "Help improve the harakat check" is turned on.
-  - Device or other IDs: the app's random install id, sent with problem reports and Follow my voice beta counts, for analytics.
-  - Crash logs: only once a Sentry DSN is set.
-  - Not collected: location (prayer times are worked out on the phone), contacts, photos (your own media stays on the phone).
-  - Shared with third parties: none. Google speech recognition runs on the phone, or in Chrome on the web.
+- **Data safety** (checked against the code on 24 Dec 2026, main 50122307; the Play, App Store and web builds have voice
+  checking off: `VITE_VOICE_CHECK` is only set by android.yml for test APKs, release.yml leaves it out). Play's rule:
+  data that never leaves the device is not "collected".
+  - Does your app collect or share any of the required user data types? **Yes**
+  - Is all of the user data collected by your app encrypted in transit? **Yes**
+  - Do you provide a way for users to request that their data is deleted? **Yes** (in the app, and
+    https://ayah-studio.brandlift-888.workers.dev/privacy.html#delete)
+  - Data types, each **Collected: Yes, Shared: No, Processed ephemerally: No**, required/optional and purposes:
+    | Category → type | Optional? | Purposes | Why |
+    |---|---|---|---|
+    | Personal info → Name | Optional | Account management, App functionality | Google / Apple sign-in; the Ranks name |
+    | Personal info → Email address | Optional | Account management, Developer communications | sign-in; the email you may give with feedback |
+    | Personal info → User IDs | Optional | Account management, App functionality | the account id |
+    | Financial info → Purchase history | Optional | App functionality | Devoted purchases checked by the billing function (answer **No** if Devoted is not on sale at launch) |
+    | Photos and videos → Photos | Optional | Analytics | a screenshot you choose to attach to feedback / shake to report |
+    | App activity → App interactions | Optional | App functionality, Analytics | progress, streak, goals, Ranks points, friends, follows (synced when signed in); anonymous daily counts |
+    | App activity → In-app search history | Optional | App functionality | recent searches sync when signed in |
+    | App activity → Other user-generated content | Optional | App functionality | reflections, drafts, bookmarks, own goal names, lamp wall first names, feedback text |
+    | App activity → Other actions | Optional | App functionality, Fraud prevention, security, and compliance | blocks and player reports; XP farming notes |
+    | App info and performance → Crash logs | Required | Analytics | Sentry (on by default) |
+    | App info and performance → Diagnostics | Required | Analytics | Sentry app details, problem reports, native exit records |
+    | Device or other IDs | Required | Analytics, Fraud prevention, security, and compliance | the app's random install id (problem reports, fair-use limits at the edge proxy) |
+  - **Not collected** (answer No): Location (approximate or precise: prayer times and Maghrib are worked out on the phone,
+    sync strips it; only the time-zone offset goes with Ranks points, which is not a location), **Audio** (no sound leaves
+    the phone in public builds; "Record me" stays on the phone), Contacts, Calendar, Messages (cheers are fixed lists, no
+    chat), Health and fitness, Files and docs (your own media and logo stay on the phone), Web browsing, Financial info other
+    than purchase history.
+  - **When voice checking ships to the public** (or Family ships with recordings), change Audio to: **Voice or sound
+    recordings: Collected Yes, Shared No, Optional, App functionality.** Voice checking alone would be "Processed ephemerally:
+    Yes" (parts checked in memory, not stored), but the opt-in clips (Help improve the harakat check / Help Monaya listen
+    better) and Family recordings are stored, so answer Processed ephemerally: **No**.
+  - Security practices: no independent security review; not designed for children (Families policy: the target audience is
+    13+; the Kids space is a parent's mode on the parent's device).
 - **Foreground services** (Policy → App content → Foreground service permissions):
   - `dataSync`: keeps a reel export and reciter downloads running when the user leaves the app.
   - `mediaPlayback`: plays the recitation with the screen off.

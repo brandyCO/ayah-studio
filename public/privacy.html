@@ -16,7 +16,7 @@
 <body>
 <main>
   <h1>Privacy</h1>
-  <p class="muted">Monaya · last updated 13 November 2026</p>
+  <p class="muted">Monaya · last updated 24 December 2026</p>
 
   <h2>Without an account</h2>
   <p>Everything stays on your device: your bookmarks, reflections, the pages you read (for your sky), settings, reel drafts, the photos and videos you add,
@@ -32,11 +32,20 @@
   400 days. Nothing is counted in the Kids space. Me → ⚙ → App → Anonymous usage counts turns it off.
   When you export a reel, the reciter and the ayah range are counted the same way, for "Popular this week".</p>
 
-  <h2>If you sign in with Google</h2>
+  <h2>In short</h2>
+  <ul>
+    <li>No ads, ever. We do not sell your data or share it with advertisers or data brokers.</li>
+    <li>Your location never leaves your device. It is only used there to work out prayer times and Maghrib.</li>
+    <li>No sound from your microphone leaves your device in this version of Monaya. Recordings you make ("Record me")
+      stay on your device.</li>
+    <li>Signing in is optional. Without it, almost everything stays on your device.</li>
+  </ul>
+
+  <h2>If you sign in with Google or Apple</h2>
   <p>Signing in is optional. It keeps the following the same on your devices, stored with
   <a href="https://supabase.com">Supabase</a> (our database provider):</p>
   <ul>
-    <li>your name, email address and profile picture from your Google account;</li>
+    <li>your name, email address and profile picture from your Google or Apple account (with Apple you can hide your email; we then only see Apple’s relay address);</li>
     <li>your bookmarks (which ayat and when);</li>
     <li>your reflections — the private notes you write on an ayah, with their dates. Only you can read
       them; they are never shared with anyone, including people in a circle with you;</li>
@@ -80,6 +89,15 @@
   under a lamp is stored but never shown, only the count. You can take your lamp down at any time. Deleting
   your account deletes all of these.</p>
 
+  <h2>What other players can see</h2>
+  <p>In Ranks, other signed-in players see the name, character, avatar, frame, flag and room you choose, your level,
+  your weekly points and, on your profile, only the stats you choose to show. The flag is a country you pick yourself;
+  it is never taken from your location. Your time zone (not your location) is sent with your points so your week ends
+  at your own Friday Maghrib and you are placed with people on a similar clock. Friends and people who follow you can
+  see your milestones (a streak day, a level, a surah or juz finished), how far you are in a course, and "Reading now"
+  while you read or listen. "Keep my reading between me and Allah" hides all of this. You can block or report a
+  player from their profile; reports are read only by us.</p>
+
   <h2>Gifts to friends</h2>
   <p>When you send Light or a shop piece to a friend in Ranks, we store who sent it, to whom, what it was
   and when it was opened. Only the two of you see it. Opened gifts are deleted after a year; deleting your
@@ -88,6 +106,11 @@
   <h2>Removed features</h2>
   <p>Khatm circles, gifts of ayat as links and the ayah wall were removed from the app, and on 24 November
   2026 their stored data (juz taken, gift messages, wall entries) was deleted from our servers.</p>
+
+  <h2>Devoted (optional paid plan)</h2>
+  <p>If you buy Devoted, Google Play or the App Store handles the payment; we never see your card. Our server checks the
+  purchase with the store and keeps the plan, its dates and whether it renews, linked to your account, so your perks
+  work on every device. You manage or cancel it in the store.</p>
 
   <h2>Kids space and family circles</h2>
   <p>The Kids space keeps everything on your device: the child's name (if you give one), the surahs they
@@ -121,10 +144,28 @@
       Send. Report a problem sends the same app details and what was playing to our database and to Sentry.</li>
     <li>Recitations, word timings and text data come from Quran.com (QDC) and everyayah.com; your device
       downloads them directly.</li>
+    <li>Hadith texts and translations come from HadeethEnc.com and are bundled with the app or downloaded from our
+      own file server; nothing about you is sent.</li>
     <li>When you search the free background library, your search goes to Pixabay (or Pexels) through our
       small proxy, which keeps no record of who searched.</li>
-    <li><b>Tasmi' recordings</b> ("Record me" in Learn) stay on your device and are never uploaded.
-      <b>Follow my voice</b> uses your phone's speech recognition to turn your recitation into text while you
+    <li><b>Learning statistics:</b> to set how hard each course question is, the app sends anonymous running totals of
+      answers (which question, right or wrong, how long), with no account and no install id. If a signed-in player's
+      lessons look impossibly fast or are replayed many times in a day, a note is kept for us to look at, to keep
+      leagues fair; nothing is ever taken away automatically.</li>
+    <li><b>Your recordings</b> ("Record me" in Learn, to compare yourself with the reciter) stay on your device and are
+      never uploaded.</li>
+  </ul>
+
+  <h2>Voice checking (test versions only)</h2>
+  <p>The versions of Monaya in the Play Store, the App Store and on our website do not check your recitation and send
+  no sound. Test versions given to a small group of testers can. In those test versions only:</p>
+  <ul>
+    <li><b>Recite</b> on the mushaf and <b>Follow my voice</b> in lessons: when you are signed in, what you recite is
+      sent in short parts to our own server on Google Cloud with the words of the passage. The server follows the words
+      and checks them in memory, answers, and forgets it: no audio or text is stored or logged. Otherwise the phone's
+      own speech recogniser is used (in a web browser, Chrome sends the sound to Google to recognise it). Limited to one
+      hour a day per account.</li>
+    <li><b>Follow my voice</b> uses your phone's speech recognition to turn your recitation into text while you
       recite; the app keeps no audio and no text. In the Android app this is the phone's own recogniser (on the
       device when Android has its Arabic language pack); in a web browser it is the browser's, and Chrome sends
       the sound to Google to recognise it. When you are signed in and our harakat check is on, the phone's
@@ -143,6 +184,10 @@
       can say whether the harakat were right, and the check can be tuned. Teachers never see who shared a clip.
       At most 40 clips a day. Me → ⚙ → Help improve the harakat check turns it off or deletes every clip you
       shared; deleting your account deletes them too. Their words and labels are in Export my data.</li>
+    <li><b>Help Monaya listen better</b> (Recite, off unless you turn it on): when the check flags a mistake, that ayah's
+      recording (up to 20 seconds), what was flagged and your answer (Good catch / Not a mistake) are sent with the app's
+      random install id, so that reviewers can tag them and the check can be improved. Turning it off deletes every clip
+      sent from your device.</li>
   </ul>
 
   <h2 id="delete">Delete your Monaya account</h2>
@@ -154,14 +199,14 @@
     <li>Go to Me → ⚙ → App → Account → <b>Delete account</b> and confirm.</li>
   </ol>
   <p><b>Deleted at once:</b> your account, everything synced to it (progress, streak, goals, Light, bookmarks, reflections,
-  drafts, settings), your Ranks profile, points, friends, boards and challenges, and your voice clips if you shared any.
+  drafts, settings), your Ranks profile, points, friends, followers, boards, challenges and gifts, any Devoted purchase record (the store keeps its own receipt), and your voice clips if you shared any.
   <b>Kept:</b> only anonymous counts that were never linked to you (reels made per ayah, daily screen counts), and copies in
   the encrypted nightly backups, which are deleted after 30 days. If you cannot sign in any more, write to us on the
   <a href="./support.html">support page</a> and we will help.</p>
 
   <h2 id="contact">Contact</h2>
   <p>Questions or requests: write to us on the <a href="./support.html">support page</a>. Every message reaches us
-  by email and we reply to the address you give.</p>
+  by email and we reply to the address you give. See also the <a href="./terms.html">terms of use</a>.</p>
 </main>
 </body>
 </html>
