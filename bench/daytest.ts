@@ -1,5 +1,5 @@
 // The everyday stills' route, testable inside any page (the app's own WebView through DevTools, WebKit, Chromium):
-// window.__dayTest({ how: 'worker' | 'slices', n, h }) lays a profile and a league over the page, draws them and resolves
+// window.__dayTest({ how: 'worker' | 'slices' | 'none', n, h }) lays a profile and a league over the page, draws them and resolves
 // with the time until all show, the page's long tasks and its frame times while the list scrolls.
 //  - worker: built and painted in two workers (folkDraw's canvas renderer), handed over as bitmaps.
 //  - slices: the fallback where canvases in workers are not trusted (WebKit froze on them, 1-2 Dec): the SVG text comes
@@ -53,7 +53,9 @@ export function dayTest(o: { how?: string; n?: number; h?: number; workers?: num
       if (e.data.webp) { webp++; webpKb += e.data.webp.size / 1024; if (webp === slots.length) webpMs = performance.now() - t0; }
     };
   }
-  for (const s of slots) { wait.set(++id, s); WS[id % K].postMessage({ id, i: s.i, px: (s.h * dpr) / 262, rest: true, text: how === 'slices', webp: !!o.webp }); }
+  // none: the same page and scrolling with nothing drawn (the engine's own frame times, to compare against)
+  if (how === 'none') for (const _ of slots) done();
+  else for (const s of slots) { wait.set(++id, s); WS[id % K].postMessage({ id, i: s.i, px: (s.h * dpr) / 262, rest: true, text: how === 'slices', webp: !!o.webp }); }
   let last = performance.now();
   return new Promise((ok) => {
     const tick = (t: number) => {
