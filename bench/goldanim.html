@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><title>gold anim</title>
+<style>
+@font-face{font-family:Nunito;src:url(../public/fonts/Nunito-latin.woff2) format('woff2');font-weight:200 1000}
+html,body{margin:0;background:#131F24;font-family:Nunito;color:#fff;overflow:hidden}
+#st{position:relative;width:360px;height:640px;overflow:hidden;background:#131F24}
+#glow{position:absolute;left:50%;top:330px;width:520px;height:520px;margin:-260px;border-radius:50%;background:radial-gradient(circle,rgba(255,196,90,.42),rgba(255,160,60,.12) 45%,rgba(255,160,60,0) 70%)}
+#gs,#ch,#fl,#fx{position:absolute;left:50%;top:150px;width:240px;height:314px;margin-left:-120px}
+#ch>div{position:absolute;inset:0;transform-origin:50% 94%}
+#gs svg,#ch svg,#fl svg,#fx svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#ch .fg-shadow{display:none}
+#gs{z-index:0}#ch{z-index:1}#fl{z-index:2}#fx{z-index:3}
+.dk svg{filter:brightness(.15) saturate(.5)}
+.eo svg *{visibility:hidden}.eo svg .fg-eyes,.eo svg .fg-eyes *{visibility:visible}
+.eo svg .fg-eyes{transform-box:fill-box;transform-origin:center}
+#cap{position:absolute;left:0;right:0;top:34px;text-align:center;font-weight:800;font-size:17px;color:#9FB0BA;letter-spacing:.2px}
+#lab{position:absolute;left:0;right:0;top:462px;text-align:center}
+#lab u{text-decoration:none;display:inline-block;font-weight:900;font-size:12px;letter-spacing:1.2px;color:#3A2470;background:#FFC53D;border-radius:8px;padding:3px 9px;margin-bottom:6px}
+#lab a{display:block;margin:12px 28px 0;padding:11px 0;border-radius:14px;background:#2BB3A3;box-shadow:0 4px 0 #1B7E73;font-weight:900;font-size:15px;letter-spacing:.8px;color:#fff}
+#lab b{display:block;font-weight:900;font-size:23px;color:#FFD979}
+#lab i{display:block;font-style:normal;font-weight:700;font-size:15px;color:#C9D4DA;margin:3px 20px 0}
+</style>
+<body><div id="st"><div id="glow"></div><div id="cap"></div><div id="gs"></div><div id="ch"><div id="lit"></div><div id="dk" class="dk"></div><div id="eo" class="eo"></div></div><div id="fl"></div><div id="fx"></div><div id="lab"><u>LEGENDARY</u><b>The fanous is yours!</b><i>It copies your mood. Don't yawn near it!</i><a>WEAR IT</a></div></div>
+<script type="module" src="./goldanim.ts"></script></body>
