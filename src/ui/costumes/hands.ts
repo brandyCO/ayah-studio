@@ -22,18 +22,22 @@ export function gripHand(at: P2, ang: number, ax: number, skin: number, k = 1): 
   const front = f.map((d, i) => mass([d], t, { dx: -R(1.4) * (1 + 0), dy: -R(3), cast: [i < 3 ? shiftD(f[i + 1], 0.6 * k, 2.6 * k) : shiftD(thumb, 1, 2.4 * k)] })).join('');
   return { back: mass([palm], t, { dx: -R(2), dy: -R(3), cast: [shiftD(thumb, 1.5 * k, 3 * k)] }), front: front + mass([thumb], t, { dx: -R(1.5), dy: -R(2.6) }), d: [palm, ...f, thumb] };
 }
-/** The back of a hand set on the hip: four fingers side by side forward over it, their tips bent round it. One shape with one
- *  shade; between the fingers a line that runs out into the back of the hand. `side`: which way the fingers fall (1 down
- *  when it points left to right). */
-export function hipHand(at: P2, ang: number, skin: number, side: -1 | 1, k = 1): Hand {
-  const t = skinOf(skin), c = Math.cos(ang), s = Math.sin(ang), T = (x: number, y: number): P2 => [at[0] + (x * c - y * side * s) * k, at[1] + (x * s + y * side * c) * k];
-  const back = curve([T(-19, -9.5), T(-10, -12.6), T(0, -14.6), T(8, -12), T(10, 0), T(7, 16), T(0, 17.6), T(-10, 14), T(-19, 8.5)], true);
-  // (each: where across, how long, how it fans out)
-  const F: [number, number, number, number][] = [[-10.6, 19, -0.02, 5.7], [-0.6, 23, 0.06, 5.9], [9, 20, 0.16, 5.6], [16.2, 13, 0.2, 4.9]];
-  const along = ([y, l, a]: number[], u: number): P2 => { const q = l * u, b = a + 0.5 * Math.max(0, u - 0.4); return [4 + q * Math.cos(b), y * (0.92 + 0.08 * u) + q * Math.sin(b)]; };
-  const f = F.map((g) => rope(Array.from({ length: 13 }, (_, i) => T(...along(g, i / 12))), Array.from({ length: 13 }, (_, i) => (g[3] - 0.5 * (i / 12)) * k)));
-  const gaps = [0, 1, 2].map((i) => { const m = (u: number): P2 => { const p = along(F[i], u), q = along(F[i + 1], u); return T((p[0] + q[0]) / 2, (p[1] + q[1]) / 2); }; return leaf(soften([m(1.12), m(0.7), m(0.3), m(-0.1)], 7), 3.6 * k); });
-  const all = [back, ...f];
-  return { back: '', front: mass(all, t, { dx: -2.2 * k, dy: -3.4 * k, cast: gaps }), d: all };
+/** The back of a hand set on the hip: a narrow wrist, the back of it broad at the knuckles, four fingers side by side
+ *  forward over the hip, the thumb up along the waist, well apart from them. `ang`: the way the fingers point, `wr` the way
+ *  the forearm comes; `side`: which side of it is the thumb's (1: up, when the fingers point right). */
+export function hipHand(at: P2, ang: number, wr: number, skin: number, side: -1 | 1, k = 1): Hand {
+  const t = skinOf(skin), c = Math.cos(ang), s = Math.sin(ang), T = (x: number, y: number): P2 => [at[0] + (x * c + y * side * s) * k, at[1] + (x * s - y * side * c) * k];
+  let off = (wr - ang) * -side; while (off > Math.PI) off -= 2 * Math.PI; while (off < -Math.PI) off += 2 * Math.PI;
+  const wx = -13 - 15 * Math.cos(off), wy = -15 * Math.sin(off), nx = -Math.sin(off), ny = Math.cos(off), W = (q: number, u = 1): P2 => T(-13 + (wx + 13) * u + nx * q, wy * u + ny * q);
+  const back = curve([W(-8.6), W(-8.8, 0.4), T(-6, -12.4), T(3, -14.6), T(8, -8), T(9, 2), T(7, 11.4), T(-2, 13.4), T(-9, 10.6), W(8.8, 0.4), W(8.6)], true);
+  // (forefinger to little finger: where across, how long, how it fans out, how thick)
+  const F: [number, number, number, number][] = [[8.8, 21, 0.14, 5.9], [-0.8, 24, 0.03, 6.1], [-10, 21.5, -0.08, 5.8], [-17.4, 15.5, -0.18, 5]];
+  const on = ([y, l, a]: number[], u: number, w = 0): P2 => { const b = a - 0.36 * Math.max(0, u - 0.4); return T(3 + l * u * Math.cos(b) + w * Math.sin(b), y * 0.92 + l * u * Math.sin(b) - w * Math.cos(b)); };
+  const f = F.map((g) => rope(Array.from({ length: 13 }, (_, i) => on(g, i / 12)), Array.from({ length: 13 }, (_, i) => (g[3] - 0.7 * (i / 12)) * k)));
+  const thumb = finger([T(-11, 5), T(-4, 14), T(3, 21), T(11, 24.5)], [7.2 * k, 5.6 * k]);
+  // (each finger's own shade along its lower side: broad at the tip, run out to nothing at the knuckle)
+  const under = F.slice(0, 3).map((g) => leaf(soften([on(g, 1.3, g[3] * 0.7), on(g, 0.95, g[3] * 0.86), on(g, 0.5, g[3] * 0.92), on(g, 0.04, g[3] * 0.78)], 8), 6.4 * k));
+  const web = leaf(soften([T(14, 17.4), T(6, 15.8), T(0, 12.6), T(-4, 8)], 8), 5.4 * k), all = [thumb, back, ...f];
+  return { back: '', front: mass(all, t, { dx: -1.4 * k, dy: -3 * k, cast: [...under, web] }), d: all };
 }
 const shiftD = (d: string, x: number, y: number) => d.replace(/A[\d.]+,[\d.]+ \d+ \d \d |(-?[\d.]+),(-?[\d.]+)/g, (m, a, b) => (a === undefined ? m : `${Math.round((+a + x) * 100) / 100},${Math.round((+b + y) * 100) / 100}`));

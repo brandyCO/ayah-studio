@@ -21,17 +21,20 @@ export interface SuitPose extends StandPose {
   /** Hip, knee and ankle of each leg (his right, his left), and each foot: how far its toes turn out, its heel's lift. */
   legs: [[P3, P3, P3], [P3, P3, P3]]; feet?: [{ yaw: number; heel?: number }, { yaw: number; heel?: number }];
   lid?: number; look?: number; tail?: P3[]; head?: HeadPose; branch?: number;
+  /** The shade his feet throw on the ground (a picture; on a stage the ground has its own). */
+  ground?: boolean;
 }
 
 const n = (x: number) => Math.round(x * 100) / 100;
-const TORSO = new Lathe([[48, 24, 23], [62, 34, 31, 0, 0], [82, 39, 35, 0, 1], [101, 37, 35, 0, 4], [118, 43, 43, 0, 9], [132, 45, 45, 0, 8], [145, 39, 38, 0, 4], [154, 24, 24, 0, 1], [158, 0, 0]]);
+const TORSO = new Lathe([[48, 24, 23], [62, 34, 31, 0, 0], [82, 39, 36, 0, 1], [104, 41, 40, 0, 4], [124, 43, 43, 0, 6], [142, 42, 40, 0, 4], [155, 30, 28, 0, 1], [161, 0, 0]]);
 const HOOD = new Lathe([[-105, 0, 0, 0, -8], [-99, 36, 35, 0, -8], [-80, 61, 61, 0, -7], [-50, 74, 75, 0, -5], [-12, 77, 76, 0, -3], [24, 74, 68, 0, 1], [48, 63, 56, 0, 5], [65, 52, 46, 0, 5], [71, 44, 39, 0, 4], [74, 24, 21, 0, 4]]);
 const COLLAR = new Lathe([[52, 40, 38, 0, 3], [62, 51, 48, 0, 3], [76, 54, 51, 0, 2], [98, 50, 48, 0, 2]]);
 
 /** Fur in big plain points, each a little to one side. */
-const fur = (m: number, y: number, len: number, deg: number, from = 0): Edge => Object.assign((th: number) => {
+const fur = (m: number, y: number, len: number, deg: number, from = 0, up = 0): Edge => Object.assign((th: number) => {
   const q = ((((th + from) % 360) + 360) % 360) / 360 * m, i = Math.floor(q), t = 1 - (q - i);
-  return y + len * (i % 2 ? 0.7 : 1) * (t < 0.6 ? (t / 0.6) ** 0.85 : ((1 - t) / 0.4) ** 0.85) * (0.3 + 0.7 * Math.abs(Math.cos(((th + deg) * Math.PI) / 180)));
+  const face = Math.abs(Math.cos(((th + deg) * Math.PI) / 180));
+  return y - up * (1 - face) + len * (i % 2 ? 0.7 : 1) * (t < 0.6 ? (t / 0.6) ** 0.85 : ((1 - t) / 0.4) ** 0.85) * Math.max(0, 1.12 * face - 0.12);
 }, { fine: 260 });
 /** A lock in space, thick then running out to its tip. */
 const lock = (v: View, pts: P3[], w: number) => { const P = soften(pts.map((p) => v.at(p)), 9), m = P.length - 1; return rope(P, P.map((_, i) => { const t = i / m; return Math.max(0.4, w * (0.8 + 0.4 * Math.min(1, t * 2.4)) * (1 - t ** 2.1)); })); };
@@ -54,7 +57,7 @@ export function camelSuit(f: Fig, deg: number, o: SuitPose): string {
     if (!i && o.branch !== undefined) {
       const at: P2 = [W[0] + ux * 23, W[1] + uy * 23], h = gripHand(at, Math.atan2(uy, ux), (o.branch * Math.PI) / 180, f.skin, 1.06);
       over = h.back + branchArt(at, o.branch) + h.front; H = h.d;
-    } else { const a = l.ang ?? Math.atan2(uy, ux), at: P2 = [W[0] + ux * 9 + Math.cos(a) * 10, W[1] + uy * 9 + Math.sin(a) * 10], h = hipHand(at, a, f.skin, l.h[0] > 0 ? -1 : 1, 1.02); over = h.front; H = h.d; }
+    } else { const a = l.ang ?? Math.atan2(uy, ux), wr = Math.atan2(uy, ux), at: P2 = [W[0] + ux * 26 + Math.cos(a) * 9, W[1] + uy * 26 + Math.sin(a) * 9], h = hipHand(at, a, wr, f.skin, Math.cos(a) > 0 ? 1 : -1, 0.94); over = h.front; H = h.d; }
     if (s.open > -0.1) over += wool; else { under = over; over = wool; }
     return { ...s, hole: '', d0: i, under, over, top: !!l.over, all: [...(s.far ? [s.fore] : s.front), cuff, ...H], cuff, H, front: s.far ? [s.fore, cuff, ...H] : [] };
   }).sort((p, q) => p.z - q.z);
@@ -62,19 +65,16 @@ export function camelSuit(f: Fig, deg: number, o: SuitPose): string {
   // ---- the legs: hip, knee, ankle; the thigh full, the shin slim, the knee's own bare pad
   const L = o.legs.map((j, i) => {
     const [h, k, a] = j, mid = (p: P3, q: P3, t: number) => p.map((x, m) => x + (q[m] - x) * t) as P3;
-    const D = tube([h, mid(h, k, 0.55), k, mid(k, a, 0.5), a], [21, 20, 16.5, 14, 12.5], v);
+    const D = tube([h, mid(h, k, 0.55), k, mid(k, a, 0.4), mid(k, a, 0.7)], [25, 24.5, 20.5, 17, 15.5], v, 9);
     return { i, D, z: (v.z(k) + v.z(a)) / 2, a };
   }).sort((p, q) => p.z - q.z);
-  const collarD = COLLAR.outline(v, undefined, fur(9, 78, 21, deg, 8));
-  const torso = TORSO.outline(v), girthY = (th: number) => 106 - 12 * (1 - Math.cos((th * Math.PI) / 180)) / 2 * 1.6;
-  const belly = TORSO.patch(soften([[-44, 52], [-46, 84], [-46, 104], [-62, 122], [-58, 138], [-24, 150], [24, 150], [58, 138], [62, 122], [46, 104], [46, 84], [44, 52]], 6), v);
+  const collarD = COLLAR.outline(v, undefined, fur(9, 80, 22, deg, 8, 7));
+  const torso = TORSO.outline(v);
+  const belly = TORSO.patch(soften([[-44, 52], [-50, 90], [-58, 116], [-50, 136], [-16, 154], [16, 154], [50, 136], [58, 116], [50, 90], [44, 52]], 6), v);
   const feet = L.map((g) => footOf(g.i, g.a, o.feet?.[g.i] ?? { yaw: 10 }, v, deg));
-  const leg = (g: (typeof L)[number], q: number) => {
-    const near = q === 1, j = o.legs[g.i], K = v.at(j[1]), H = v.at(j[0]), an = v.at(j[2]), dx = an[0] - K[0], side = Math.sign(-dx || 1);
-    // (the cloth pinched at the back of the knee)
-    const pinch = [[1, 0.5]].map(([y, w]) => leaf(soften([[K[0] - side * 17, K[1] + y], [K[0] - side * 7, K[1] + y + 1.5], [K[0] + side * w * 4, K[1] + y - 1]], 7), 4.6));
-    return mass([g.D], SAND, { dx: -10, dy: -6, cast: [shift(torso, 3, near ? 5 : 9), ...(near ? [] : [shift(L[1].D, -7, 4)]), ...pinch], lit: near ? [poly(oval(H[0], H[1], 24, 20))] : [] }) + feet[q].svg;
-  };
+  // (the cloth pinched at the back of the knee; the far leg stands in the body's shade, the near one is one form with it)
+  const pinch = (g: (typeof L)[number]) => { const j = o.legs[g.i], K = v.at(j[1]), an = v.at(j[2]), q = Math.sign(K[0] - an[0] || 1); return leaf(soften([[K[0] - q * 29, K[1] - 1], [K[0] - q * 13, K[1] + 3], [K[0] + q * 2, K[1] - 0.5]], 7), 5.6); };
+  const [far, near] = L, farLeg = mass([far.D], SAND, { dx: -10, dy: -6, cast: [shift(torso, 3, 9), shift(near.D, -7, 4), pinch(far)] }) + feet[0].svg;
   // ---- the hump and its saddle
   const hump = new Egg([0, 66, -84], [46, 56, 50], -20), humpSvg = saddle(hump, v);
   // ---- the tail, flung up behind him
@@ -82,12 +82,17 @@ export function camelSuit(f: Fig, deg: number, o: SuitPose): string {
   const tailSvg = mass([tube(tail, [8.5, 6.6, 5.6, 5], v)], SAND, { dx: -3, dy: -2 }) + mass([brush(v, [tp(0, 8, 12), tp(0, 0, -4), tp(0, -16, -12), tp(0, -44, 4)], 12), brush(v, [tp(0, 8, 12), tp(0, 4, -6), tp(0, -6, -24), tp(0, -28, -36)], 12.4), poly(oval(...v.at(tp(0, -11, -14)), 7, 7, 24))], WOOL, { dx: -6, dy: -3 });
   // ---- together
   const h = hoodOf(f, hv, o), under = headShade(f, v, o, 4, 13), body = [torso, ...L.map((g) => g.D)];
-  const girth = TORSO.ring(girthY, v), row = (q: number) => Array.from({ length: 41 }, (_, i): P2 => { const t = -deg - 90 + i * 4.5; return [t, girthY(t) + q]; }), strapShade = TORSO.patch([...row(4), ...row(10).reverse()], v), strap = line(girth, RED.c, 11);
+  // (the saddle's girth: from the medal on his chest round under his arm to the hump, its own thin shade under it)
+  const girthY = (th: number) => 107 - 2.5 * (1 - Math.cos((th * Math.PI) / 180)), row = (q: number) => Array.from({ length: 41 }, (_, i): P2 => { const t = -deg - 90 + i * 4.5; return [t, girthY(t) + q]; });
+  const strapShade = TORSO.patch([...row(4), ...row(9).reverse()], v), strap = line(TORSO.ring(girthY, v), RED.c, 11);
   const bt = 24, bp = v.at(TORSO.pt(bt, girthY(bt), 1)), fb = Math.max(0.45, TORSO.face(bt, girthY(bt), v));
   const buckle = mass([poly(oval(bp[0], bp[1], 11.5 * fb, 12, 40))], GOLD, { dx: -3, dy: -3 }) + fill(poly(Array.from({ length: 16 }, (_, i): P2 => { const t = (i / 16) * 2 * Math.PI, q = i % 2 ? 4.6 : 7; return [bp[0] + q * fb * Math.sin(t), bp[1] - q * Math.cos(t)]; })), '#FFDE83');
-  const torsoSvg = mass([torso], SAND, { dx: -15, dy: -7, cast: [shift(collarD, 5, 9), strapShade, ...cast(5, 7)], inner: mass([belly], CREAM, { dx: 0, dy: 0 }), over: strap, dusk: WARM });
+  const torsoSvg = mass([torso, near.D], SAND, { dx: -13, dy: -7, cast: [shift(collarD, 3, 8), pinch(near), strapShade, ...cast(5, 7)], inner: mass([belly], CREAM, { dx: 0, dy: 0 }), over: strap, dusk: WARM }) + buckle + feet[1].svg;
   const arm = (a: (typeof A)[0], svg = a.svg) => a.under + svg + a.over;
-  let s = tailSvg + humpSvg + A.filter((a) => a.far || a.behind).map((a) => arm(a)).join('') + L.map((g, q) => leg(g, q)).join('') + torsoSvg + buckle, over = '';
+  // (dark where a sole presses down, a wide thin one under all of him)
+  const low = (q: number, ...e: [number, number, number, number][]) => fill(e.map(([x, y, a, b]) => poly(oval(x, y, a, b, 60))).join(''), '#16243F', ` fill-opacity="${q}"`);
+  const ground = o.ground ? low(0.13, [9, 217, 84, 10]) + low(0.25, ...L.map((g): [number, number, number, number] => [v.at([g.a[0], 0, g.a[2] + 12])[0] + 4, 215.5 + g.a[1] - 200, 32, 6])) : '';
+  let s = ground + tailSvg + humpSvg + A.filter((a) => a.far || a.behind).map((a) => arm(a)).join('') + farLeg + torsoSvg, over = '';
   for (const a of A) if (!a.behind || !a.far) { s += a.far ? arm(a, behindBody(a, body)) : arm(a); if (a.top) over += arm(a, both([a.fore], a.svg)); }
   s += mass([collarD], WOOL, { dx: -99, dy: 0, lit: [shift(COLLAR.outline(v), -24, 6)], cast: [under] });
   return posed(f, v, o, '', s, '', `${h.back}${h.front}`, over);
@@ -99,11 +104,11 @@ function footOf(i: number, a: P3, q: { yaw: number; heel?: number }, v: View, de
   // (its heel lifted, it turns about the toes)
   const P = (x: number, y: number, z: number): P3 => { const Z = z - 22, Y = y - 214, z1 = Z * Math.cos(up) + Y * Math.sin(up) + 22, y1 = 214 + Z * Math.sin(up) + Y * Math.cos(up); return [a[0] + x * c + z1 * s, y1, a[2] - x * s + z1 * c]; };
   const lift = P(0, 200, 0)[1] - 200;
-  const toe = [-1, 1].map((k) => new Egg(P(k * 9.5, 205, 16), [12.4, 11.2, 22], -(q.heel ?? 0), yaw + k * 8)).sort((p, r) => v.z(p.o) - v.z(r.o)), heel = new Egg(P(0, 205, -3), [16, 11.2, 16]);
+  const toe = [-1, 1].map((k) => new Egg(P(k * 11, 203, 17), [14.4, 13, 25], -(q.heel ?? 0), yaw + k * 8)).sort((p, r) => v.z(p.o) - v.z(r.o)), heel = new Egg(P(0, 203, -3), [19, 13, 18]);
   
-  const roll = new Lathe([[174 + lift, 0, 0, a[0], a[2]], [175.5 + lift, 10, 10, a[0], a[2]], [181 + lift, 17, 17, a[0], a[2]], [191 + lift, 20, 20, a[0], a[2]], [208 + lift, 18, 18, a[0], a[2]]]), D = roll.outline(v, undefined, fur(8, 191 + lift, 10, deg, i ? 20 : 46));
+  const roll = new Lathe([[182 + lift, 0, 0, a[0], a[2]], [183 + lift, 13, 13, a[0], a[2]], [187 + lift, 20, 20, a[0], a[2]], [195 + lift, 22.5, 22.5, a[0], a[2]], [208 + lift, 20, 20, a[0], a[2]]]), D = roll.outline(v, undefined, fur(8, 194 + lift, 9, deg, i ? 20 : 46));
   const flat = `M-260,0H260V${n(215 + a[1] - 200)}H-260Z`;
-  return { svg: inside(flat, mass([heel.outline(v), ...toe.map((e) => e.outline(v))], HOOF, { dx: -6, dy: -2.4, cast: [shift(D, 2, 4), v.c > 0.2 ? leaf(soften([v.at(P(0, 214, 34)), v.at(P(0, 204, 34)), v.at(P(0, 197, 24))], 6), 4) : ''] })) + mass([D], WOOL, { dx: -99, dy: 0, lit: [shift(roll.outline(v, undefined, 216), -11, 0)] }) };
+  return { svg: inside(flat, mass([heel.outline(v), ...toe.map((e) => e.outline(v))], HOOF, { dx: -6, dy: 0, cast: [shift(D, 2, 4), v.c > 0.2 ? leaf(soften([v.at(P(0, 214, 34)), v.at(P(0, 204, 34)), v.at(P(0, 197, 24))], 6), 4) : ''] })) + mass([D], WOOL, { dx: -99, dy: 0, lit: [shift(roll.outline(v, undefined, 216), -11, 0)] }) };
 }
 
 /** A leafy branch of acacia held at `at`: a bent stem, big leaves each with its dark half. */
@@ -166,7 +171,7 @@ function hoodOf(f: Fig, v: View, o: SuitPose): { back: string; front: string } {
   const strapP = [-1, 1].map((d) => fill(HOOD.patch([[d * 62, -58], [d * 71, -61], [d * 77, 8], [d * 68, 8]], v), RED.c)).join('');
   const rings = [-1, 1].map((d) => { const p = HOOD.pt(d * 67, -58, 1.5), fc = HOOD.face(d * 67, -58, v); return fc < 0.12 ? '' : mass([poly(oval(v.x(p), p[1], 9.5 * Math.min(1, 0.35 + fc), 9.5, 36))], GOLD, { dx: -3, dy: -3 }); }).join('');
   // his face, set back in the dark; the hood's edge and the great lip throw their shade on it
-  const back = v.s * 9, shade = [fill(HD, 'none'), ''].join('');
+  const back = v.s * 14, shade = [fill(HD, 'none'), ''].join('');
   const face = `<g transform="translate(${n(back)} 3)">${headOf(f, v.deg, o.xp, o.head)}</g>`, at = shift(HEAD_D, back, 3);
   const gloom = inside(at, `<path fill-rule="evenodd" d="M-260,-260H260V260H-260Z${shift(hole, 14, 23)}" fill="#8E2C2C" fill-opacity=".42"/>`);
   let s = (v.c > 0 ? crest : '') + shade + ears.filter((e) => e[0] < -6).map((e) => e[1]).join('');
@@ -181,14 +186,13 @@ function eye(v: View, d: number, lid: number, look: number): [number, string] {
   const o: P3 = [d * 53, -88, 22], ball = new Egg(o, [23, 23, 23]), z = v.z(o), dir: P3 = [d * 0.36, 0.12, 0.92], fc = ball.face(dir, v), D = ball.outline(v);
   let inner = '';
   if (fc > -0.3) {
-    const c = ball.pt(dir), k = Math.max(0, fc), x = v.x(c), w = 17 * (0.3 + 0.7 * k), y = c[1] + 1, h = 16.5, ly = y - h + 2 * h * lid, white = poly(oval(x, y, w, h, 60));
+    const c = ball.pt(dir), k = Math.max(0, fc), x = v.x(c), w = 17 * (0.3 + 0.7 * k), y = c[1] + 1, h = 16.5, ly = y - h + 2 * h * lid, dr = d * 5 * k, white = poly(oval(x, y, w, h, 60));
     const ix = x + look * 7 * k, iris = poly(oval(ix, y + 3, w * 0.62, 11.5, 40));
-    inner = inside(D, fill(white, '#FFF8EA') + inside(white, fill(iris, '#7A4527') + fill(poly(oval(ix, y + 3, w * 0.4, 8, 36)), '#2A1414') + fill(poly(oval(ix - w * 0.26, y - 1.5 + 4, 3.4 * k, 3.6, 24)), '#fff') + fill(`M${n(x - 40)},${n(y - 44)}H${n(x + 40)}V${n(ly - 4)}Q${n(x)},${n(ly + 14)} ${n(x - 40)},${n(ly - 4)}Z`, SAND.sh, ' fill-opacity=".34"'))
-      + mass([`M${n(x - 44)},${n(y - 44)}H${n(x + 44)}V${n(ly - 9)}Q${n(x)},${n(ly + 9.5)} ${n(x - 44)},${n(ly - 9)}Z`], { ...SAND, c: '#DDA25C' }, { dx: -99, dy: 0, lit: [shift(D, -7, -4)] }));
-    // the upper lid's line, thick in the middle, and its lashes
-    const lashes = soften([[x - w * 1.12, ly - 4.4], [x, ly + 2.4], [x + w * 1.12, ly - 4.4]], 10);
-    inner += v.s * d < 0.2 ? fill(leaf(lashes, 7.4, true), INK) : inside(D, fill(leaf(lashes, 7.4, true), INK));
-    if (fc > 0.1 && v.s * d < 0.2) inner += [[0.8, -2.6, 1.28, -1.6, 1.72, -8.5], [0.5, 0, 1.02, 3.4, 1.46, 0.6]].map(([a, p, b, q, c1, e]) => fill(leaf(soften([[x + d * w * a, ly + p], [x + d * w * b, ly + q], [x + d * w * c1, ly + e]], 9), 6.4), INK)).join('');
+    inner = inside(D, fill(white, '#FFF8EA') + inside(white, fill(iris, '#7A4527') + fill(poly(oval(ix, y + 3, w * 0.4, 8, 36)), '#2A1414') + fill(poly(oval(ix - w * 0.26, y - 1.5 + 4, 3.4 * k, 3.6, 24)), '#fff') + fill(`M${n(x - 40)},${n(y - 44)}H${n(x + 40)}V${n(ly - 4 + dr * 2)}Q${n(x)},${n(ly + 14)} ${n(x - 40)},${n(ly - 4 - dr * 2)}Z`, SAND.sh, ' fill-opacity=".34"'))
+      + mass([`M${n(x - 44)},${n(y - 44)}H${n(x + 44)}V${n(ly - 9 + dr * 2.4)}Q${n(x)},${n(ly + 9.5)} ${n(x - 44)},${n(ly - 9 - dr * 2.4)}Z`], { ...SAND, c: '#DDA25C' }, { dx: -99, dy: 0, lit: [shift(D, -7, -4)] }));
+    // the upper lid's line, heavy in the middle
+    const rim = soften([[x - w * 1.12, ly - 4.4 - dr], [x, ly + 2.4], [x + w * 1.12, ly - 4.4 + dr]], 10);
+    inner += v.s * d < 0.2 ? fill(leaf(rim, 7.4, true), INK) : inside(D, fill(leaf(rim, 7.4, true), INK));
   }
   return [z, mass([D], SAND, { dx: -8, dy: -7 }) + inner];
 }
@@ -209,7 +213,7 @@ function tassels(v: View): string {
 /** How he stands: the belly out, the shoulders back, the chin up. He holds out the leaves; the camel looks the other way. */
 export const SUIT_STANCE: { deg: number; pose: SuitPose } = { deg: -54, pose: {
   still: true, xp: 'happy', post: { hip: -16, chest: 6, hips: 0.12, shoulders: -0.12 },
-  arms: [{ s: [-34, 80, 0], e: [-76, 92, 18], h: [-108, 40, 54] }, { s: [34, 80, 0], e: [86, 107, -34], h: [62, 134, 2], ang: 2.85 }], branch: -68,
-  legs: [[[-18, 140, 2], [-26, 168, 12], [-28, 199, 2]], [[20, 142, 0], [36, 170, 8], [46, 200, -12]]], feet: [{ yaw: 6 }, { yaw: 48 }],
-  head: { x: 4, turn: 20, tilt: 8, gaze: [-0.4, -0.35] }, lid: 0.5, look: 1,
+  arms: [{ s: [-34, 80, 0], e: [-80, 98, 28], h: [-117, 48, 63] }, { s: [34, 80, 0], e: [96, 104, -44], h: [63, 121, -18], ang: 2.8 }], branch: -74,
+  legs: [[[-19, 140, 2], [-28, 167, 15], [-30, 199, 0]], [[21, 140, 0], [40, 167, 17], [48, 200, -14]]], feet: [{ yaw: 6 }, { yaw: 48 }],
+  head: { x: 4, turn: 20, tilt: 8, gaze: [-0.4, -0.35] }, lid: 0.56, look: 1, ground: true,
 } };
