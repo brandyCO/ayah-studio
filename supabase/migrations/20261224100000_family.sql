@@ -285,15 +285,16 @@ begin
                               or (p ~ '^[A-Za-z0-9]{16}$' and token = p and token_until > now()))
     for update;
   if not found then
+    -- Answered, not raised: a raise would roll the try back and leave codes open to guessing.
     insert into public.fam_join_tries (user_id) values (me);
-    raise exception 'That code is not valid any more' using errcode = 'P0002';
+    return jsonb_build_object('error', 'code');
   end if;
   if (select count(*) from public.fam_members where family = f.id) >= 6 then
     raise exception 'This family is full' using errcode = '22023';
   end if;
   if exists (select 1 from public.rank_blocks k join public.fam_members o on o.family = f.id
              where (k.blocker = me and k.blocked = o.user_id) or (k.blocker = o.user_id and k.blocked = me)) then
-    raise exception 'That code is not valid any more' using errcode = 'P0002';
+    return jsonb_build_object('error', 'code');   -- the same answer as a wrong code
   end if;
   insert into public.fam_members (family, user_id, mid, age_band, eu, base_days, base_kept)
     values (f.id, me, public.fam_rand(8, 'abcdefghijkmnpqrstuvwxyz23456789'), p_age, coalesce(p_eu, false), b,
