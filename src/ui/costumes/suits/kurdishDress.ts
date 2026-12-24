@@ -93,7 +93,7 @@ const HOOP = ((): string => {
 // ---------- the butterfly: it takes her flowers for a garden
 const WING = (d: 1 | -1) => { const at = (P: P2[]) => P.map(([x, y]): P2 => [x * d, y]), up = curve(at([[0, 1], [5, -9], [15, -17], [22, -14], [20, -4], [10, 3]]), true), low = curve(at([[0, 1], [10, 3], [16, 7], [14, 15], [7, 16], [1, 7]]), true); return mass([low], { c: '#FF9E3D', sh: '#D96A1F', op: 0.6, hi: '#FFBE6B' }, { dx: -2, dy: -2 }) + mass([up], { c: '#FFC83A', sh: '#EE8E1E', op: 0.6, hi: '#FFE382' }, { dx: -3 * d, dy: -3, over: fill(poly(oval(15 * d, -10.5, 3.2, 3.6, 20)), '#7A2E3A') + fill(poly(oval(10 * d, 9.5, 2.4, 2.4, 18)), '#FFF3D6') }); };
 const FEELERS = line('M-1,-9Q-3,-17 -8,-19M1,-9Q3,-17 8,-19', '#4A1626', 1.7) + fill(poly(oval(0, 0, 2.5, 9.5, 24)), '#4A1626') + fill(poly(oval(0, -9, 3, 3, 18)), '#4A1626');
-const FLY: V3 = [0, -150, 0];
+const FLY: V3 = [0, -150, 0], BIG = 1.55;
 
 // ---------- the woman
 /** Her moments; the opening's come before `O`. */
@@ -134,7 +134,7 @@ const turnedBy = (m: ArrayLike<number>, deg: number) => { const c = Math.cos((de
 const HZ = (2 * Math.PI) / LOOP;
 /** Where the butterfly is: after the hoop, on her flowers, on her finger, on her nose. */
 function butterfly({ t, P, F, C, now }: Now, _u: number | null, hoop: V3) {
-  const on = (b: string, at: V3): V3 => place(P[b], F.rests[b], at), top = on('crown', [30, -73, 8]), [, , w] = F.arms[1], d = (F.pose.arms[1], Math.atan2(w[1] - F.arms[1][1][1], w[0] - F.arms[1][1][0])), tip = on('hand1', [w[0] + Math.cos(d - 0.12) * 47, w[1] + Math.sin(d - 0.12) * 47, 0]), hand: V3 = [tip[0] + 1, tip[1] - 12, 0], nose = on('head', [17, 7, 52]);
+  const on = (b: string, at: V3): V3 => place(P[b], F.rests[b], at), top = on('crown', [30, -77, 8]), [, , w] = F.arms[1], d = (F.pose.arms[1], Math.atan2(w[1] - F.arms[1][1][1], w[0] - F.arms[1][1][0])), tip = on('hand1', [w[0] + Math.cos(d - 0.12) * 47, w[1] + Math.sin(d - 0.12) * 47, 0]), hand: V3 = [tip[0] + 1, tip[1] - 17, 0], nose = on('head', [17, 7, 52]);
   const way = (a: V3, c1: V3, c2: V3, b: V3, u: number): V3 => { const v = 1 - u; return [0, 1, 2].map((i) => v * v * v * a[i] + 3 * v * v * u * c1[i] + 3 * v * u * u * c2[i] + u * u * u * b[i]) as V3; };
   const add = (a: V3, x: number, y: number): V3 => [a[0] + x, a[1] + y, 0], over = add(hoop, 26 + 20 * Math.sin(now * 4), -92 + 16 * Math.sin(now * 5.3)), run = (from: number, to: number) => (t - from) / (to - from);
   let at = top, air = 0, u: number;
@@ -186,7 +186,7 @@ export const woman: Costume = {
   chains: (F) => ({ skirt: skirtChain(F), veil: { on: 'neck', s: { pts: veilLine(F), firm: [15, 9], keep: 0.4, most: 0.6, weight: 560, hangs: true, turn: 0.6 } }, bell0: bellChain(F, 0), bell1: bellChain(F, 1), drops: { on: 'head', swing: 'drops', s: { pts: F.inHead([0, -31, 60], [0, -21, 60], [0, -11, 60]).map(flat), firm: [10, 8], keep: 0.3, most: 0.8, weight: 700 } } }),
   own: (F) => ({ crown: { on: 'head', at: F.inHead([0, -46, 0])[0] }, fly: { on: 'chest', at: FLY }, wing0: { on: 'fly', at: FLY }, wing1: { on: 'fly', at: FLY }, hoop: { on: 'world', at: [0, 157, 0] } }),
   body: (f, F, k) => [{ name: 'hoop', svg: `<g transform="translate(0 157)">${HOOP}</g>`, on: 'hoop', cell: 60, when: { by: 'rolls', is: 1 } }, ...dressed(f, F, k),
-    ...([0, 1] as const).map((i): Piece => ({ name: `wing${i}`, svg: `<g transform="translate(${FLY[0]} ${FLY[1]})">${WING(i ? 1 : -1)}</g>`, on: `wing${i}`, cell: 30 })), { name: 'fly', svg: `<g transform="translate(${FLY[0]} ${FLY[1]})">${FEELERS}</g>`, on: 'fly', cell: 30 }],
+    ...([0, 1] as const).map((i): Piece => ({ name: `wing${i}`, svg: `<g transform="translate(${FLY[0]} ${FLY[1]}) scale(${BIG})">${WING(i ? 1 : -1)}</g>`, on: `wing${i}`, cell: 30 })), { name: 'fly', svg: `<g transform="translate(${FLY[0]} ${FLY[1]}) scale(${BIG})">${FEELERS}</g>`, on: 'fly', cell: 30 }],
   head(f, v) {
     const R = roll(v, L), s = scarf(v, R.d), deepH = deepLathe(SHELL, v), deepR = ((d) => (x: number) => d(x, -46))(deepLathe(ROLL, v)), under = faceUnder(s.hole, R.d);
     return [
