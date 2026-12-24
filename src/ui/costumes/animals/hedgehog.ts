@@ -101,17 +101,17 @@ const roll = (x: number) => -(x / BR) * (180 / Math.PI);
 const shake = (at: number, n: number, k: number, d = 0.065): Move[] => Array.from({ length: n + 1 }, (_, i) => ({ at: at + i * d, in: i === n ? 0.12 : d, feel: i === n ? 'pop' : 'snap', to: i === n ? { hr: 0, hy: 0, twist: 0 } : { hr: (i % 2 ? -1 : 1) * k, hy: (i % 2 ? -1 : 1) * k * 1.2, twist: (i % 2 ? -1 : 1) * k * 0.6 } }) as Move);
 const beats: Move[] = [
   // (rolling in, under the ball; the figure is curled under the floor)
-  { at: -0.05, in: 0.01, feel: 'snap', to: { ...CURL, blf: 1, blb: 0, skf: 1, bls: 1, blx: -520, bly: BR, blr: roll(-520), apk: 0, spn: -1 } },
+  { at: -0.05, in: 0.01, feel: 'snap', to: { ...CURL, blf: 1, blb: 0, skf: 1, skl: 1, bls: 1, blx: -520, bly: BR, blr: roll(-520), apk: 0, spn: -1 } },
   { at: 0, in: 1.1, feel: 'soft', to: { blx: 20, blr: roll(20) } },
   { at: 0.3, in: 0.12, feel: 'snap', to: { bly: BR + 12 } }, { at: 0.42, in: 0.14, feel: 'pop', to: { bly: BR } },
   { at: 0.72, in: 0.1, feel: 'snap', to: { bly: BR + 6 } }, { at: 0.82, in: 0.12, feel: 'pop', to: { bly: BR } },
   { at: 1.1, in: 0.26, feel: 'soft', to: { blx: -10, blr: roll(-10) } }, { at: 1.36, in: 0.24, feel: 'soft', to: { blx: 6, blr: roll(6) } }, { at: 1.6, in: 0.22, feel: 'soft', to: { blx: 0, blr: roll(0) } },
   // (a held stop, a squash, then the pop)
   { at: 1.95, in: 0.12, feel: 'snap', to: { bls: 1.06, bly: BR - 8 } },
-  { at: 2.07, in: 0.14, feel: 'pop', to: { up: 0, py: -16, press: -0.05, tall: 1.06, hp: 10, hh: -4, a0: 210, b0: 250, a1: -40, b1: 290, heel0: 18, heel1: 18, lid: 0, skf: 0 }, lag: { hp: 0.03, a0: 0.05, a1: 0.05 } },
-  { at: 2.07, in: 0.16, feel: 'snap', to: { bls: 0.62, blx: 46, bly: 250, blr: 140 } },
-  { at: 2.23, in: 0.005, feel: 'snap', to: { blf: 0, blb: 1 } }, { at: 2.23, in: 0.14, feel: 'snap', to: { bls: 0.42, blx: 40, bly: 175, blr: 200 } },
-  { at: 2.38, in: 0.005, feel: 'snap', to: { blb: 0 } },
+  { at: 2.07, in: 0.14, feel: 'pop', to: { up: 0, py: -16, press: -0.05, tall: 1.06, hp: 10, hh: -4, a0: 210, b0: 250, a1: -40, b1: 290, heel0: 18, heel1: 18, lid: 0 }, lag: { hp: 0.03, a0: 0.05, a1: 0.05 } },
+  { at: 2.07, in: 0.005, feel: 'snap', to: { blf: 0, blb: 1, skf: 0 } }, { at: 2.07, in: 0.16, feel: 'snap', to: { bls: 0.6, blx: 70, bly: 430, blr: 140 } },
+  { at: 2.23, in: 0.14, feel: 'snap', to: { bls: 0.42, blx: 40, bly: 175, blr: 200 } },
+  { at: 2.38, in: 0.005, feel: 'snap', to: { blb: 0 } }, { at: 2.2, in: 0.005, feel: 'snap', to: { skl: 0 } },
   { at: 2.36, in: 0.1, feel: 'snap', to: { py: 8, press: 0.08, tall: 0.98, heel0: 0, heel1: 0 } },
   ...shake(2.5, 3, 8),
   { at: 2.6, in: 0.45, feel: 'soft', to: 'rest', lag: { a0: 0.04, a1: 0.08, hp: 0.06 } },
@@ -132,7 +132,7 @@ const beats: Move[] = [
   { at: T.dizzy - 0.12, in: 0.1, feel: 'pop', to: { py: 6, press: 0.05 } },
   { at: T.dizzy, in: 0.18, feel: 'soft', to: { hr: 9, roll: 3 } }, { at: T.dizzy + 0.18, in: 0.18, feel: 'soft', to: { hr: -8, roll: -3 } }, { at: T.dizzy + 0.36, in: 0.2, feel: 'soft', to: { hr: 0, roll: 0 } },
   // (gives up: sinks, shrugs, shakes himself)
-  { at: T.sink, in: 0.3, feel: 'soft', to: { py: 18, press: 0.11, tall: 0.94, hp: 10, hy: 0, s0: -6, s1: -6, a0: 128, b0: 465, a1: 70, b1: 190 } },
+  { at: T.sink, in: 0.3, feel: 'soft', to: { py: 18, press: 0.11, tall: 0.94, hp: 10, hy: 0, s0: -6, s1: -6, a0: 205, b0: 205, a1: 70, b1: 190 } },
   { at: T.sink + 0.32, in: 0.12, feel: 'snap', to: { s0: 10, s1: 10, hp: 2 } }, { at: T.sink + 0.44, in: 0.14, feel: 'pop', to: { s0: 0, s1: 0 } },
   ...shake(T.shake, 4, 9, 0.06),
   // (the apple hops off; his near hand happens to be there)
@@ -168,12 +168,13 @@ export const hedgehog: Costume = {
       ...k.hand(1), k.arm(1, [17, 14.5, 13], LIMB), cuff(1),
       { name: 'legFar', svg: mass([D[far]], LIMB, { dx: -10, dy: -6, cast: [shift(torso, 3, 9), pinch(v, legs[far])] }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far), wrap(far),
       { name: 'legNear', svg: mass([D[near]], LIMB, { dx: -10, dy: -6, cast: [shift(torso, 3, 9), pinch(v, legs[near])] }), deep: nearLeg, on: (p) => F.leg(near, p[0], p[1]), cell: 7 },
-      { name: 'body', svg: mass([torso], FUR, { dx: -99, dy: 0, cast: [shift(collarD, 3, 8)], inner: bib, dusk: WARM }), deep: trunkDeep, on: (p) => F.trunk(Math.min(160, p[1])), morph: [k.breath()], cell: 6.5 }, foot(near), wrap(near),
+      { name: 'body', svg: mass([torso], FUR, { dx: -99, dy: 0, cast: [shift(collarD, 3, 8)], inner: v.z([0, 0, 100]) - v.z([0, 0, 0]) > -20 ? bib : '', dusk: WARM }), deep: trunkDeep, on: (p) => F.trunk(Math.min(160, p[1])), morph: [k.breath()], cell: 6.5 }, foot(near), wrap(near),
       { name: 'collar', svg: mass([collarD], SCARF, { dx: -99, dy: 0, lit: [shift(COLLAR.outline(v), -22, 6)], cast: [headShade(f, v, F.pose, 4, 13)] }), deep: deepLathe(COLLAR, v), on: 'chest', cell: 10 },
       'head',
       ...k.hand(0), k.arm(0, [17, 14.5, 13], LIMB), cuff(0),
       ...(home ? [{ name: 'appleFront', svg: appleArt(v), on: 'apl', placed: true, cell: 10, fade: 'apf' }] : []),
       ...(home ? [{ name: 'skirt', svg: fill(`M${cx - 300},${gy - 420}H${cx + 300}V${gy + 300}H${cx - 300}Z`, '#B5DDD0'), on: 'low', placed: true, cell: 60, fade: 'skf', box: [cx - 302, gy - 422, 604, 724] as [number, number, number, number] }] : []),
+      ...(home ? [{ name: 'skirtLow', svg: fill(`M${cx - 300},${gy + 1}H${cx + 300}V${gy + 300}H${cx - 300}Z`, '#B5DDD0'), on: 'low', placed: true, cell: 60, fade: 'skl', box: [cx - 302, gy - 2, 604, 304] as [number, number, number, number] }] : []),
       ...(home ? [{ name: 'ballShadow', svg: fill(poly(oval(cx, gy + 2, 92, 13, 24)), '#9DAF8E', ' fill-opacity=".55"'), on: 'bsh', placed: true, cell: 20, fade: 'skf', box: [cx - 100, gy - 14, 200, 30] as [number, number, number, number] }] : []),
       ...(home ? [{ name: 'ball', svg: ball, on: 'ball', placed: true, cell: 14, fade: 'blf', box: bbox }] : []),
     ];
@@ -186,10 +187,12 @@ export const hedgehog: Costume = {
     const coneD = tube(cone, [26, 21, 15, 10], v, 14), snoutP = { name: 'snout', on: 'head', svg: mass([coneD], { ...CREAM, sh: '#B07A48', op: 0.4 }, { dx: -7, dy: -6 }) + mass([nose.outline(v)], { c: '#2A1810', sh: '#000000', op: 0.4, hi: '#6A4A3A' }, { dx: -2, dy: -2, inner: fill(poly(oval(v.at(nose.o)[0] - 2.5, v.at(nose.o)[1] - 2.5, 2.2, 1.6, 10)), '#FFFFFF', ' fill-opacity=".7"') }), deep: deepEgg([0, -78, 92], [24, 30, 30], v), cell: 8 };
     const earsP = { name: 'ears', on: 'head', svg: ears.sort((a, b) => a[0] - b[0]).map((q) => q[1]).join(''), cell: 10 };
     const eyes: [number, ReturnType<typeof hoodEye>][] = [[z([-40, 0, 58]), hoodEye(EYE, 0, v, k, s)], [z([40, 0, 58]), hoodEye(EYE, 1, v, k, s)]];
+    // (turned away, in the tail chase: the back of the hood under its spikes, no face, the snout behind)
+    if (z([0, 0, 100]) - z([0, 0, 0]) < -20) return [snoutP, hood, earsP, crown];
     return [crown, well, face, hood, earsP, ...eyes.sort((a, b) => a[0] - b[0]).flatMap((q) => q[1]), snoutP];
   },
   play: {
-    open: OPEN, loop: LOOP, base: { lid: 0.15, blf: 0, blb: 0, skf: 0, bls: 0.5, blx: 52, bly: 205, blr: 0, apk: 0, spn: -1 }, beats,
+    open: OPEN, loop: LOOP, base: { lid: 0.15, blf: 0, blb: 0, skf: 0, bls: 0.5, blx: 52, bly: 205, blr: 0, apk: 0, spn: -1, skl: 0 }, beats,
     faces: {
       grump: { xp: 'calm', gaze: [1, 0.15], act: { mouth: 'flat' } },
       shut: { xp: 'calm', gaze: [0, 0.4], act: { mouth: 'flat', lids: { l: [1, 1], r: [1, 1] } } },
@@ -213,7 +216,7 @@ export const hedgehog: Costume = {
       P.ball = mat(grown(turned(C.blr), C.bls, C.bls), [cx + C.blx, gy - C.bly, 0] as V3);
       P.low = mat(grown(turned(0), 1, 1), [cx, gy, 0] as V3);
       const sq = 1 + (BR - C.bly) / 200; P.bsh = mat(grown(turned(0), C.bls * sq, C.bls), [cx + C.blx, gy, 0] as V3);
-      q.p.blf = C.blf > 0.5 ? 1 : 0; q.p.blb = C.blb > 0.5 ? 1 : 0; q.p.sp = C.blf > 0.5 ? 0 : 1; q.p.apb = q.p.sp && C.apk <= 0.5 ? 1 : 0; q.p.apf = q.p.sp && C.apk > 0.5 ? 1 : 0; q.p.skf = C.skf > 0.5 ? 1 : 0;
+      q.p.blf = C.blf > 0.5 ? 1 : 0; q.p.blb = C.blb > 0.5 ? 1 : 0; q.p.sp = C.blf > 0.5 ? 0 : 1; q.p.apb = q.p.sp && C.apk <= 0.5 ? 1 : 0; q.p.apf = q.p.sp && C.apk > 0.5 ? 1 : 0; q.p.skf = C.skf > 0.5 ? 1 : 0; q.p.skl = C.skl > 0.5 ? 1 : 0;
       q.p.spin = C.spn >= 0 ? Math.floor(C.spn) % 12 : -1;
       if (tremble) C.hr = (C.hr ?? 0) + tremble;
       // the apple: carried by the chest, or hopping along an arc into his near hand (apk 0..1)
