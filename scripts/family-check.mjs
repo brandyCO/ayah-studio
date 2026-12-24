@@ -1,6 +1,6 @@
 // Family (13 and up) on the phone's stand-in (bench/nfull.html), signed in, against a small family server kept here:
 // every page opened by its own taps, screenshots, and what the app asked the server for.
-//   npx vite --port 5199 &   node scripts/family-check.mjs OUT [lang=en] [dark=1] [w=390] [only=board,member,…]
+//   npx vite --port 5199 &   node scripts/family-check.mjs OUT [lang=en] [dark=1] [w=390] [only=board,member,…] [ts=1.3: the phone's largest text]
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -128,7 +128,7 @@ const run = async () => {
   const jobs = [];
   const scene = (name, S, o, f) => { if (!only || only.has(name)) jobs.push(() => play(name, S, o, f)); };
   const play = async (name, S, o, f) => {
-    const { ctx, p } = await open(b, S, { ...o, ls: { rankFigure: fig.me, ...o.ls } });
+    const { ctx, p } = await open(b, S, { ...o, ls: { rankFigure: fig.me, ...(opt.ts ? { phoneTextScale: opt.ts } : {}), ...o.ls } });
     await p.waitForTimeout(3200);
     try { await f(p, S); } catch (e) { console.log(name, 'FAILED', e.message); }
     await ctx.close();

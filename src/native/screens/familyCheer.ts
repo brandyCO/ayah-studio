@@ -93,11 +93,11 @@ export function openCheer(mid: string, tab: 'cheer' | 'dua' = 'cheer') {
     const blue = L.dark ? '#ff7fd3ff' : '#ff0f7fb5';
     const seg = (k: 'cheer' | 'dua', ic: string, text: string) => { const on = which === k; return row({ k: `t:${k}`, grow: 1, h: 48, r: 14, gap: 8, al: 'c', jc: 'c', label: text, tap: tp.on(say(() => { if (which !== k && step === 'pick') { which = k; line = 0; pg.paint(); } })), ...tint(on) }, img(ic, 26), tx(text, 16, on ? blue : L.text, { wt: 900, ln: 1 })); };
     // Each cheer with the user's own character saying it: its upper half, in that cheer's own pose.
-    const pw = 58, ph = Math.round(pw * 1.31), poses = dua ? [] : await Promise.all(CHEER_POSE.map((p) => posePic(mine(), pw, p)));
-    const tile = (i: number) => { const on = line === i; return row({ k: `c${i}`, grow: 1, h: 72, r: 16, gap: 4, al: 'c', p: [0, 10, 0, 6], clip: true, label: cheerText(i), tap: tp.on(say(() => { if (step !== 'pick') return; line = i; pg.paint(); perform(); })), ...tint(on) },
-      colN({ w: pw, h: 62, fit: true, clip: true }, { ...img(poses[i], pw, ph)!, abs: [2, null, null, 0] }), tx(cheerText(i), 14, on ? blue : L.text, { wt: 800, grow: 1, lh: 18, ln: 3 })); };
+    const pw = 54, ph = Math.round(pw * 1.31), poses = dua ? [] : await Promise.all(CHEER_POSE.map((p) => posePic(mine(), pw, p)));
+    const tile = (i: number) => { const on = line === i; return row({ k: `c${i}`, grow: 1, minH: 74, r: 16, al: 'x', p: [6, 3, 6, 6], label: cheerText(i), tap: tp.on(say(() => { if (step !== 'pick') return; line = i; pg.paint(); perform(); })), ...tint(on) },
+      colN({ w: pw, jc: 'e', r: 11, clip: true, bg: mix(VIOLET[0], L.card, L.dark ? 0.3 : 0.2) }, colN({ w: pw, h: 60, fit: true, clip: true }, { ...img(poses[i], pw, ph)!, abs: [4, null, null, 0] })), colN({ grow: 1, jc: 'c', p: [0, 2, 0, 8] }, tx(cheerText(i), cheerText(i).length > 22 ? 13 : 14, on ? blue : L.text, { wt: 800, lh: cheerText(i).length > 22 ? 17 : 18 }))); };
     const list: N[] = dua ? (duas ?? []).map((d, i) => colN({ k: `d${i}`, r: 16, gap: 8, p: [14, 16, 14, 16], label: `${d.ref}. ${d.tr}`, tap: tp.on(say(() => { if (step !== 'pick') return; line = i; pg.paint(); })), ...tint(line === i) }, ...duaCard(L, d)))
-      : Array.from({ length: Math.ceil(CHEERS / 2) }, (_, r) => row({ k: `r${r}`, gap: 10, al: 's' }, tile(r * 2), r * 2 + 1 < CHEERS ? tile(r * 2 + 1) : colN({ grow: 1 })));
+      : Array.from({ length: Math.ceil(CHEERS / 2) }, (_, r) => row({ k: `r${r}`, gap: 10, al: 'x' }, tile(r * 2), r * 2 + 1 < CHEERS ? tile(r * 2 + 1) : colN({ grow: 1 })));
     return { top, bg: L.bg, body: colN({ gap: 0 }, band, colN({ p: [16, SIDE, 24, SIDE], gap: 14 },
       row({ gap: 10 }, seg('cheer', heartK, fyt('fy.cheer')), seg('dua', duaK, fyt('fy.dua'))),
       colN({ k: `l:${which}`, gap: 10 }, ...list))),
