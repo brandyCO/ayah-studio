@@ -77,6 +77,8 @@ export async function person(code: string | null, way: Attitude, w: number, towa
 }
 /** Someone's place at the far side of a card: their feet on its edge, the empty air beside them over the words' margin. */
 const PW = 106, PH = Math.round(PW * TALL), place = (n: N | null): N | null => n && colN({ w: PW - 24, h: PH - 6, fit: true }, { ...n, abs: [null, -10, 0, null] });
+/** A plain card someone stands on: in light mode the paper's own tone, as a white robe on pure white loses its outline. */
+export const paper = (L: Look) => (L.dark ? L.card : '#FFFAF6EE');
 /** At rest in a card, turned towards its words. */
 export const stand = async (code: string | null, way: Attitude): Promise<N | null> => place(await person(code, way, PW, dir() === 'rtl' ? 'right' : 'left'));
 /** A character that stands still until it has something to show (a Good, a word from the teacher), then moves: the living one

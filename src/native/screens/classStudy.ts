@@ -5,7 +5,7 @@ import { colN, row, type N } from '../nativeUi';
 import { nativeSheet } from '../kit';
 import { alpha, card, chip, iconArt, img, signInHero, surface, tx, type Built, type Look, type Taps } from './base';
 import { GO, ask, btn, cap, dayWord, green, head, link, loadSurahs, orange, pickLine, pill, shapes, today, what } from './classParts';
-import { Living, classSky, foot, markCoin, person, stand, starCard } from './classLook';
+import { Living, classSky, foot, markCoin, paper, person, stand, starCard } from './classLook';
 import type { Attitude } from '../../ui/attitudes';
 import { cheerLine, portionCard, said } from './classCards';
 import { myRecs } from './classRecs';
@@ -148,7 +148,7 @@ function study(root: HTMLElement): () => void {
     const more = await Promise.all(rest.map((x) => ('good' in x ? line(x, true) : row({ k: x.id, minH: 44, al: 'c', p: [0, 14, 0, 0] }, tx(cheerLine(x.line), 17, L.text, { wt: 800, grow: 1 })))));
     const stars = Math.min(14, goods.length), news = star || word ? await starCard(L, { k: 'news', n: stars, lit: stars, born: star && star === goods[0] ? `n${star.id}` : undefined,
       kicker: star ? cl('cl.said', { teacher: st.teacher }) : st.teacher, title: star ? said(star) : cheerLine(word.line), line: star ? what(star) : '', who: await me('proud') }, ...more)
-      : heard.length ? card(L, { k: 'news', gap: 4, p: [14, 0, 0, 16] }, row({ gap: 8, al: 'e', p: [0, 10, 0, 0] }, colN({ grow: 1, gap: 4, self: 'c', p: [0, 0, 12, 0] }, cap(L, cl('cl.said', { teacher: st.teacher })), tx(said(heard[0]), 22, L.text, { wt: 900 }), tx(what(heard[0]), 16, O, { wt: 800 })), await me('calm')), ...more.slice(1)) : null;
+      : heard.length ? card(L, { k: 'news', bg: paper(L), gap: 4, p: [14, 0, 0, 16] }, row({ gap: 8, al: 'e', p: [0, 10, 0, 0] }, colN({ grow: 1, gap: 4, self: 'c', p: [0, 0, 12, 0] }, cap(L, cl('cl.said', { teacher: st.teacher })), tx(said(heard[0]), 22, L.text, { wt: 900 }), tx(what(heard[0]), 16, O, { wt: 800 })), await me('calm')), ...more.slice(1)) : null;
     const old = st.heard.filter((x) => !fresh.has(x.id)).slice(0, 12);
     const past = old.length ? card(L, { k: 'past', gap: 2, p: [14, 0, 10, 14] }, cap(L, cl('cl.past')), ...await Promise.all(old.map((h) => line(h, true)))) : null;
     const own = await myRecs(tp, L, innerWidth - 68), recs = own.length ? card(L, { k: 'recs', gap: 2, p: [14, 12, 12, 16] }, cap(L, cl('cl.myRecs')), ...own, tx(cl('cl.recGone'), 14, L.muted, { wt: 600, p: [6, 0, 0, 0] })) : null;

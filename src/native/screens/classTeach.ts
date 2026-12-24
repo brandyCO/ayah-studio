@@ -6,7 +6,7 @@ import { nativeSheet } from '../kit';
 import { SEP, alpha, card, chip, iconArt, img, mix, signInHero, surface, tx, type Built, type Look, type Taps } from './base';
 import { overlay } from './overlay';
 import { GO, ask, ayahsOf, btn, cap, dayFull, dayWord, dueWord, editRange, green, head, letterDisc, link, loadSurahs, nameOf, orange, pickLine, pill, red, shapes, shareText, today, what, type RangeEdit } from './classParts';
-import { BODIES, Living, WHITE, classSky, coin, face, faceOf, figOf, foot, hue, markCoin, meet, newLook, portionCard, sky, skyTop, stand, starCard, wayOf, weekStars } from './classLook';
+import { BODIES, Living, WHITE, classSky, coin, face, faceOf, figOf, foot, hue, markCoin, meet, newLook, paper, portionCard, sky, skyTop, stand, starCard, wayOf, weekStars } from './classLook';
 import { account, onAccount } from '../../cloud/auth';
 import { cl, type ClassKey } from '../../i18n/classroom';
 import { dir, t } from '../../i18n';
@@ -433,7 +433,7 @@ export function mount(root: HTMLElement, at = ''): () => void {
     const has = p.portions.some((x) => x.kind === 'new'), off = has ? null : offer(p, 'new');
     const offerCard = has ? null : off ? await portionCard(L, 'next', { s: off.s, kicker: [cl('cl.next'), off.due ? dueWord(off.due) : ''].filter(Boolean).join(SEP()), title: what(off), line: sizeOf(off), who: await actorN(), book: openAt(off) },
       row({ gap: 10 }, btn(L, cl('cl.nextChange'), tp.on(() => { haptic(6); openSet(c, p); }), 'grey', { grow: 1 }), btn(L, cl('cl.nextSet'), tp.on(() => { haptic(12); setPortion(c, p, off); }), 'go', { grow: 1 })))
-      : card(L, { k: 'none', gap: 12, p: [14, 16, 16, 16], al: 'x' }, row({ gap: 12, al: 'c' }, tx(cl('cl.noPortion'), 20, L.text, { wt: 900, grow: 1 }), await actorN()), btn(L, cl('cl.set'), tp.on(() => { haptic(8); openSet(c, p); })));
+      : card(L, { k: 'none', bg: fig ? paper(L) : L.card, gap: 12, p: [14, 16, 16, 16], al: 'x' }, row({ gap: 12, al: 'c' }, tx(cl('cl.noPortion'), 20, L.text, { wt: 900, grow: 1 }), await actorN()), btn(L, cl('cl.set'), tp.on(() => { haptic(8); openSet(c, p); })));
 
     // Reviews one at a time, the one that waited longest first; the rest only when asked for.
     const rv = reviews(p, wordsOf), show = more ? rv : rv.slice(0, 1);
