@@ -17,6 +17,10 @@ on:
         description: 'Native Studio (preview, bars, timeline, export drawn by the phone) on: test APKs only; off = what the public builds show (src/features.ts)'
         type: boolean
         default: true
+      family:
+        description: 'Family for 13 and up on (src/together/fam.ts). Only useful once its migration 20261224100000 is live'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -54,6 +58,7 @@ jobs:
           # Voice checking stays out of the Play, App Store and web builds until it is proven (owner 2026-12-24).
           VITE_VOICE_CHECK: ${{ inputs.voice_check == false && '0' || '1' }}
           VITE_NATIVE_STUDIO: ${{ inputs.native_studio == false && '0' || '1' }}
+          VITE_FAMILY: ${{ inputs.family && '1' || '0' }}
           # Cloudflare Turnstile site key (public) for the check before guest sign-ins; empty = no check.
       # A lighter install (owner decision 2026-11-30): mushaf pages 4–604, the translations other than English and the
       # hadith lists other than English and Arabic download after the install (src/data/lateFiles.ts); the word times
