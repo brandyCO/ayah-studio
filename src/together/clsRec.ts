@@ -24,7 +24,10 @@ const rows = async (): Promise<{ q: Row; m: Meta }[]> => {
 };
 const forget = (id: string) => tx('recordings', 'readwrite', (st) => st.delete(id) as IDBRequest<undefined>).catch(() => {});
 let wait: Waiting[] = [];
+let readFor: string | null = null;
 export const recsWaiting = () => wait;
+/** Whether what waits has been read for the account that is in now (the app just started: not yet). */
+export const waitingRead = () => !!account() && readFor === account()!.id;
 /** Reads what waits for this account's class (recordings made for a class that was left go). */
 export async function loadWaiting() {
   const me = account()?.id, cls = classKept()?.study?.class, out: Waiting[] = [];
@@ -33,6 +36,7 @@ export async function loadWaiting() {
     if (classKept() !== undefined && m.cls !== cls) { await forget(q.id); continue; }
     out.push({ id: q.id, blob: q.blob, at: q.at, s: m.s, a: m.a, b: m.b, secs: m.secs, por: m.por });
   }
+  readFor = me ?? null;
   if (JSON.stringify(out.map((x) => x.id)) !== JSON.stringify(wait.map((x) => x.id))) { wait = out; dispatchEvent(new Event('class-changed')); }
 }
 export async function dropWaiting(id: string) { await forget(id); await loadWaiting(); }
@@ -64,7 +68,8 @@ let sending = false;
 const rest = new Map<string, number>();
 /** What waited for a connection goes, now that there is one. */
 export async function sendWaiting() {
-  if (sending || navigator.onLine === false || !classKept()?.study) return;
+  if (sending || !classKept()?.study) return;
+  if (navigator.onLine === false) { await loadWaiting(); return; } // started without internet: the pages still say what waits
   sending = true;
   try {
     await loadWaiting();

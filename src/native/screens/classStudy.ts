@@ -9,7 +9,7 @@ import { Living, classSky, foot, markCoin, paper, person, stand, starCard } from
 import type { Attitude } from '../../ui/attitudes';
 import { cheerLine, portionCard, said } from './classCards';
 import { myRecs } from './classRecs';
-import { loadWaiting, stopPlay, tidyRecs } from '../../together/clsRec';
+import { loadWaiting, stopPlay, tidyRecs, waitingRead } from '../../together/clsRec';
 import { account, onAccount } from '../../cloud/auth';
 import { cl, type ClassKey } from '../../i18n/classroom';
 import { dir, t } from '../../i18n';
@@ -133,6 +133,8 @@ function study(root: HTMLElement): () => void {
     const kept = classKept(), st = kept?.study;
     if (!account() || (kept && !st)) { queueMicrotask(() => location.replace('#/class/join')); return { top: await head(tp, L, cl('cl.join'), '', back), body: shapes(L) }; }
     if (!st) return { top: await head(tp, L, cl('cl.fromTeacher'), '', back), body: err ? colN({ p: [40, 20, 120, 20], gap: 16 }, tx(err, 17, L.text, { wt: 700, ta: 'c' }), btn(L, t('common.reload'), tp.on(load), 'grey')) : shapes(L) };
+    // Just started: what is still on this phone is known before the card says anything about it.
+    if (!waitingRead()) await Promise.race([loadWaiting(), new Promise((r) => setTimeout(r, 800))]);
     const top = await head(tp, L, st.name, st.teacher, back, { icon: 'gear', label: t('me.settings'), go: () => openMine() });
     const O = orange(L), fig = myFigureCode();
     for (const x of [...st.heard, ...st.cheers]) if (!x.seen) fresh.add(x.id);
