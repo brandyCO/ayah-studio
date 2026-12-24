@@ -358,7 +358,7 @@ export function mount(root: HTMLElement, at = ''): () => void {
     const why = nd.k === 'paused' || nd.k === 'rec' || nd.k === 'ready' || nd.k === 'late' || nd.k === 'quiet' ? cl(`cl.r.${nd.k}` as ClassKey, { n: nd.n }) : '';
     const len = por ? por.b - por.a + 1 : 0, line = rec ? what(rec) : por ? what(por) + (p.joined && p.share && por.kind === 'new' && por.prog ? SEP() + cl('cl.ofN', { a: por.prog, b: len }) : '') : cl('cl.r.none');
     const lastDay = p.heard[0] ? dayOf(p.heard[0].at) : -1;
-    const end = done ? await markCoin(done.good, 38) : nd.k === 'late' ? pill(why, orange(L), L) : lastDay >= 0 && !rec ? tx(dayWord(lastDay, true), 14, L.muted, { wt: 700, fit: true }) : null;
+    const end = done ? await markCoin(done.good, 38) : nd.k === 'late' ? pill(why, orange(L), L) : lastDay >= 0 && !rec ? tx(today() - lastDay < 7 ? cl('cl.last', { day: dayWord(lastDay, true) }) : cl('cl.ago', { n: today() - lastDay }), 14, L.muted, { wt: 700, fit: true }) : null;
     return row({ k: p.who, minH: 72, p: [9, 14, 9, 12], gap: 12, al: 'c', tap: tp.on(() => { haptic(6); nav(`#/class/${p.who}`); }), label: [p.name, line, why].filter(Boolean).join(', '), op: p.paused ? 0.55 : 1 },
       await face(p, 52),
       colN({ grow: 1, gap: 2 }, tx(p.name, 18, L.text, { wt: 900, ln: 1 }), tx(line, 15, L.muted, { wt: 700, ln: 1 }),

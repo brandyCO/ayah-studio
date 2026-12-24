@@ -4,7 +4,7 @@
 import { colN, row, type N } from '../nativeUi';
 import { nativeSheet } from '../kit';
 import { alpha, card, chip, iconArt, img, signInHero, surface, tx, type Built, type Look, type Taps } from './base';
-import { GO, ask, btn, cap, dayWord, green, head, link, loadSurahs, orange, pickLine, pill, shapes, what } from './classParts';
+import { GO, ask, btn, cap, dayWord, green, head, link, loadSurahs, orange, pickLine, pill, shapes, today, what } from './classParts';
 import { Living, classSky, foot, markCoin, person, stand, starCard } from './classLook';
 import type { Attitude } from '../../ui/attitudes';
 import { cheerLine, portionCard, said } from './classCards';
@@ -141,11 +141,11 @@ function study(root: HTMLElement): () => void {
     let stands = false;
     const me = async (way: Attitude = 'eager'): Promise<N | null> => { if (!fig || stands) return null; stands = true; return mine.at(tp, fig, way); };
     const line = async (h: Hearing, day = false) => row({ k: h.id, minH: 52, gap: 12, al: 'c', p: [0, 14, 0, 0] }, await markCoin(h.good, 34),
-      colN({ grow: 1, gap: 1 }, tx(what(h), 17, L.text, { wt: 800, ln: 1 }), tx(said(h), 14, L.muted, { wt: 700, ln: 2 })), day ? tx(dayWord(dayOf(h.at), true), 14, L.muted, { wt: 700, fit: true }) : null);
+      colN({ grow: 1, gap: 1 }, tx(what(h), 17, L.text, { wt: 800, ln: 1 }), tx(said(h), 14, L.muted, { wt: 700, ln: 2 })), day ? tx(dayOf(h.at) === today() ? cl('cl.today') : dayWord(dayOf(h.at), true), 14, L.muted, { wt: 700, fit: true }) : null);
     // What the teacher said since the last look. A Good or a kind word lights the evening: a star for each Good so far, the
     // newest one coming alive. "Revise it" alone stays a plain card, the character holding out a hand.
     const goods = st.heard.filter((x) => x.good), star = heard.find((x) => x.good), word = cheers[0], rest = [...heard.filter((x) => x !== star), ...(star ? cheers : cheers.slice(1))];
-    const more = await Promise.all(rest.map((x) => ('good' in x ? line(x) : row({ k: x.id, minH: 44, al: 'c', p: [0, 14, 0, 0] }, tx(cheerLine(x.line), 17, L.text, { wt: 800, grow: 1 })))));
+    const more = await Promise.all(rest.map((x) => ('good' in x ? line(x, true) : row({ k: x.id, minH: 44, al: 'c', p: [0, 14, 0, 0] }, tx(cheerLine(x.line), 17, L.text, { wt: 800, grow: 1 })))));
     const stars = Math.min(14, goods.length), news = star || word ? await starCard(L, { k: 'news', n: stars, lit: stars, born: star && star === goods[0] ? `n${star.id}` : undefined,
       kicker: star ? cl('cl.said', { teacher: st.teacher }) : st.teacher, title: star ? said(star) : cheerLine(word.line), line: star ? what(star) : '', who: await me('proud') }, ...more)
       : heard.length ? card(L, { k: 'news', gap: 4, p: [14, 0, 0, 16] }, row({ gap: 8, al: 'e', p: [0, 10, 0, 0] }, colN({ grow: 1, gap: 4, self: 'c', p: [0, 0, 12, 0] }, cap(L, cl('cl.said', { teacher: st.teacher })), tx(said(heard[0]), 22, L.text, { wt: 900 }), tx(what(heard[0]), 16, O, { wt: 800 })), await me('calm')), ...more.slice(1)) : null;
