@@ -329,7 +329,9 @@ function complete(R: DayRig): Moment {
   // ---- the release: the pose, on one hip
   const pose: Pose = {
     man: plus({ ...armTo(S, f, fa + 5, fb + 8), tall: 1.018, hp: -4 }, hip(0.9)),
-    woman: plus({ ...armTo(S, n, -8, -132, { w: 6 }), ...armTo(S, f, 22, 56, { w: -26 }), tall: 1.01, hp: 2 }, hip(1.1)),
+    // (her hand to her heart the long way round: the forearm turns out and up along her side and over (228 = -132 + 360),
+    // never sweeping low across the front of her skirt)
+    woman: plus({ ...armTo(S, n, -8, 228, { w: 6 }), ...armTo(S, f, 22, 56, { w: -26 }), tall: 1.01, hp: 2 }, hip(1.1)),
     boy: plus({ ...armTo(S, n, 124, 142, { s: -7 }), ...armTo(S, f, 118, 136, { s: -7 }), py: -13 * k, tall: 1.04, hp: -6, ...feet(R, S, 6, 8, 0, 0, 30, 34) }, hip(0.7)),
     girl: plus({ ...clap(18, 2), tall: 1.012, hr: 6 * o, hp: 5 }, hip(-0.9)),
   }[who];

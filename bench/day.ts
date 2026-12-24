@@ -26,7 +26,7 @@ const pics = new Map<string, WebGLTexture>(); let px = 0;
 for (const p of D.parts) for (const c of [p.pic, p.kind === 'strip' ? p.other : undefined]) if (c && !pics.has(c.svg)) { const t = await texture(gl, c, KK * 1.15); pics.set(c.svg, t.t); px += t.w * t.h; }
 const drawMs = performance.now() - t0 - cutMs, mover = new DayMover(D.rig, m), at = D.parts.map(laid);
 let seen: ReturnType<typeof see> | undefined; const view = (M: typeof mover.moved) => (seen = see(M, D.rests, 1, 0, seen));
-const film = record((t) => view(mover.to(t)), { from: 0, n: Math.round(m.len * 30) + 1, fps: 30, loop: false, steps: ['mood', 'head', 'hand0', 'hand1', 'top0', 'top1', 'ground'] }), player = new Player(film);
+const film = record((t) => view(mover.to(t)), { from: 0, n: Math.round(m.len * 30) + 1, fps: 30, loop: false, steps: ['mood', 'head', 'hand0', 'hand1', 'top0', 'top1', 'out0', 'out1', 'ground'] }), player = new Player(film);
 const hide = new Set((q.get('hide') ?? '').split(',')), only = q.get('only')?.split(','), edge = q.get('edge') ? N('edge', 0) : undefined;
 function draw(t: number, k: number, x: number, y: number) {
   const M = q.get('film') ? player.to(t) : view(mover.to(t));
