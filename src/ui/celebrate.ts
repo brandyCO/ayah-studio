@@ -390,12 +390,13 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
       sfx.whoosh();
     };
     // The family's shaped award with its cast (ui/awardSet.ts) when it has one: the row tapped and the moment show the
-    // same badge; the Khatm keeps its doubled rosette.
+    // same badge, large, on one soft glow (coordinator 24 Dec: rays, wheel, laurels and petals fought its detail); the
+    // Khatm keeps its doubled rosette.
     return Promise.all([import('../native/moments/badgeScene'), import('./awardSet')]).then(([{ playBadgeMoment }, { AWARDS }]) => {
       const draw = khatm ? undefined : AWARDS[b.fam];
-      const art = draw ? { key: `award|${b.fam}`, px: 168, draw: (st: number, px: number, sc: number) => awardCanvas(draw, st, b.need, px, sc) } : undefined;
+      const art = draw ? { key: `award|${b.fam}`, px: 236, draw: (st: number, px: number, sc: number) => awardCanvas(draw, st, b.need, px, sc) } : undefined;
       return playBadgeMoment({
-      kind: m.kind, step: b.step, tier: b.tier, icon: b.icon, oldTier: b.step > 0 && !khatm ? TIERS[b.step - 1] : null, art,
+      kind: m.kind, step: b.step, tier: b.tier, icon: b.icon, oldTier: b.step > 0 && !khatm ? TIERS[b.step - 1] : null, art, plain: !!art,
       kicker: t(m.kind === 'medal' ? 'cel.badge' : 'cel.big'), title: khatm ? t('cel.khatm') : badgeName(b),
       sub: khatm ? t('cel.khatmSub', { date: new Intl.DateTimeFormat(locale(), { dateStyle: 'long' }).format(new Date()) }) : badgeGoal(b),
       ok: t('cel.ok'), lightWord: t('me.light'), light, combo: streakN >= 2 ? t('cel.combo', { n: streakN }) : '', roll,

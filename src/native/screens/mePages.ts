@@ -20,7 +20,7 @@ import { badgeDone, badgeStates, type BadgeState } from '../../data/badges';
 import { badgeGoal, badgeName, tierName } from '../../i18n/badges';
 import { BADGE_LIGHT } from '../../data/goals';
 import { claimBadgeMoment } from '../../data/goalActions';
-import { awardPic } from './awardPic';
+import { awardImg, overShape, shapePic } from './awardPic';
 import { nt } from '../../i18n/notifs';
 import { bookmarks } from '../../data/bookmarks';
 import { recentPages } from '../../data/history';
@@ -179,7 +179,7 @@ const minutes = (sec: number) => { const m = Math.floor(sec / 60); return m >= 6
 const timeLabel = (sec: number) => (sec % 60 ? t('me.minHalf', { n: Math.floor(sec / 60) }) : t('me.minN', { n: sec / 60 }));
 let period: Period = 'week';
 // A badge in a row (claims, Stats): native/screens/awardPic.ts.
-const badgePic = (b: BadgeState, size: number) => awardPic(b.def, !!b.earned, size);
+const badgePic = (b: BadgeState, size: number, bare = false, o: Partial<N> = {}) => awardImg(b.def, !!b.earned, size, false, bare, o);
 
 async function statsPage(tp: Taps, L: Look): Promise<Built> {
   const meta = await loadMeta();
@@ -230,7 +230,7 @@ async function statsPage(tp: Taps, L: Look): Promise<Built> {
     card(L, { k: 'bdoor', gap: 8, tap: tp.on(() => { haptic(6); location.hash = '#/me/badges'; }), label: bt('aw.title') },
       row({ gap: 8, al: 'c' }, tx(bt('aw.title'), 17, L.text, { wt: 900, grow: 1 }), tx(String(states.filter((b) => b.earned).length), 15, L.muted, { wt: 900 }),
         img(await iconArt(dir() === 'rtl' ? 'left' : 'right', 18, L.muted), 18)),
-      pics.length ? row({ gap: 6 }, ...pics.map((k) => img(k, 36, 36))) : tx(fe('g3.toEarn', { n: states.length }), 14, L.muted, { wt: 600 }))) };
+      pics.length ? row({ gap: 6 }, ...pics) : tx(fe('g3.toEarn', { n: states.length }), 14, L.muted, { wt: 600 }))) };
 }
 
 /** Waiting badge claims (each a row with its Claim) and what a tap on a badge does, shared by the two screens. */
@@ -246,20 +246,21 @@ async function badgeBits(tp: Taps, L: Look) {
   });
   const claimRows = await Promise.all(waiting.map(async (b) => row({ k: `cl:${b.def.id}`, gap: 12, p: [12, 14, 12, 14], r: 20, tap: tapB(b), label: badgeName(b.def),
     g: { a: 160, s: [[0, alpha(L.accent, 0.22)], [1, alpha(L.accent, 0.08)]] }, bd: [1.5, L.accent], edge: [3, alpha(L.accent, 0.5)] },
-    img(await badgePic(b, 56), 56, 56),
+    await badgePic(b, 56),
     colN({ grow: 1 }, tx(t('cel.badge'), 12, L.muted, { wt: 800 }), tx(badgeName(b.def), 15, L.text, { wt: 900 }), tx(`✦ ${BADGE_LIGHT[b.def.tier]}`, 13, '#ffd99a00', { wt: 900 })),
     chip(L, t('cel.claim'), tapB(b), true))));
   // Two or more waiting: one compact row (their medals stacked, how many, the Light inside) with Claim all, which plays
   // each badge's moment in turn, so four claims never push the screen's own content out of sight.
-  const P = 48, step = 22;
+  const P = 48, step = 30;
   const stack = waiting.slice(0, 3);
-  const pics = await Promise.all(stack.map((b) => badgePic(b, P)));
+  // Overlapping in one strip, their numbers ran together ("604 100 30"): the strip shows the badges alone.
+  const pics = await Promise.all(stack.map((b, i) => badgePic(b, P, true, { abs: [2, null, null, i * step], rtl: false })));
   const light = waiting.reduce((n, b) => n + BADGE_LIGHT[b.def.tier], 0);
   const all = tp.on(async () => { haptic(10); for (const b of [...waiting]) if (!badgeDone(b.def.id)) await claimBadgeMoment(b.def); });
   const strip = waiting.length < 2 ? claimRows : [row({ k: 'clall', gap: 12, p: [10, 14, 10, 12], r: 20, tap: all, label: `${bt('aw.newN')} ${waiting.length}`,
     g: { a: 160, s: [[0, alpha(L.accent, 0.22)], [1, alpha(L.accent, 0.08)]] }, bd: [1.5, L.accent], edge: [3, alpha(L.accent, 0.5)] },
     colN({ w: P + step * (stack.length - 1), h: P + 4 },
-      ...pics.map((k, i) => img(k, P, P, { abs: [2, null, null, i * step], rtl: false }))),
+      ...pics),
     colN({ grow: 1 }, row({ gap: 6, al: 'c' }, tx(bt('aw.newN'), 15, L.text, { wt: 900 }),
       row({ w: 14 + 8 * String(waiting.length).length, h: 22, r: 11, bg: L.accent, al: 'c', jc: 'c' }, tx(String(waiting.length), 12, '#ffffffff', { wt: 900 }))),
       tx(`✦ ${light}`, 13, '#ffd99a00', { wt: 900 })),
@@ -310,10 +311,12 @@ async function badgesPage(tp: Taps, L: Look): Promise<Built> {
     const draw = AWARDS[def.fam], AH = awardH(def.fam, A);
     const k = draw ? await drawn(`aw3:${AWARD_VERSION}:${def.id}:${num ?? '-'}:${L.dark ? 1 : 0}:${A}`, () => draw({ step: def.step, earned: !!top, num, w: A, h: AH, dark: L.dark }), A, AH, false, true)
       : await drawn(`aw2:${def.id}:${num ?? '-'}:${L.dark ? 1 : 0}:${A}`, () => art.awardArt(def.tier, def.step, def.icon, num, A, L.dark), A, A);
+    // Its plain shape first (no person: quick), so the grid is never empty on a first visit while the drawings fill in.
+    const sk = draw ? await shapePic(def, !!top, A, AH) : '';
     const name = bt(`f.${def.fam}` as BadgeKey);
     const tapOn = list.find((b) => b.earned && !badgeDone(b.def.id)) ?? list.find((b) => !b.earned) ?? top!;
     return colN({ k: `aw:${def.fam}`, w: cw, al: 'c', gap: 2, tap: tapB(tapOn), label: `${name} ${ofN(got.length, list.length)}` },
-      img(k, A, AH), tx(name, 14, L.text, { wt: 900, ta: 'c', ln: 2 }), tx(ofN(got.length, list.length), 12, L.muted, { wt: 700 }));
+      overShape(k, sk, A, AH), tx(name, 14, L.text, { wt: 900, ta: 'c', ln: 2 }), tx(ofN(got.length, list.length), 12, L.muted, { wt: 700 }));
   }));
   const grid: N[] = [];
   for (let i = 0; i < tiles.length; i += 3) grid.push(row({ k: `awr${i}`, gap: 8, al: 's' }, ...tiles.slice(i, i + 3)));

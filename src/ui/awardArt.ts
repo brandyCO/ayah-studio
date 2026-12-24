@@ -320,9 +320,12 @@ const CAST: Record<string, Partial<Fig>> = {
 
 // ------------------------------------------------------------------------------------------------ the badge
 /** Grey for a badge not won yet, on a dark and on a light screen: rim, then face (base, light, deep), then silhouette. */
+// 24 Dec critique: the rim and the face were one grey and the silhouette the strongest thing in it, so several read as a
+// bottle or a lump. Now the rim stands apart from the face (lighter on a dark screen, darker on a light one), the person
+// is a soft shade of the face kept inside its outline, and the light rim no longer fades into a white page.
 const LOCK = {
-  dark: { m: GREY, c: ['#3E4C53', '#4C5C64', '#2C383E'], fig: '#53636B', num: '#7C8E97', lock: '#5C6C74', hole: '#2C383E' },
-  light: { m: { lt: '#EEF2F4', b: '#DFE5E9', sh: '#CCD5DA', dp: '#AFBAC1' } as M, c: ['#CED7DC', '#D9E0E4', '#B6C1C8'], fig: '#AAB6BD', num: '#8A99A2', lock: '#9AA8B0', hole: '#E9EEF1' },
+  dark: { m: { lt: '#6A7A82', b: '#56666E', sh: '#46545B', dp: '#222C31' } as M, c: ['#2E393F', '#34414A', '#232D32'], fig: '#4A5A62', num: '#8A9BA4', lock: '#8A9BA4', hole: '#2E393F' },
+  light: { m: { lt: '#D2DAE0', b: '#BCC7CE', sh: '#AAB6BE', dp: '#8B99A2' } as M, c: ['#E8EDF0', '#F1F4F6', '#D5DDE2'], fig: '#C6D0D6', num: '#6F7F89', lock: '#7D8C95', hole: '#E8EDF0' },
 };
 /** The person 12 % larger than the first sketch (24 Dec critique: too small in the badge). */
 const BIG = 1.12;
@@ -380,7 +383,7 @@ export function badgeSvg(F: Fam, o: { step: number; earned: boolean; num: string
     <clipPath id="upL"><path d="M-100,-100 L300,-100 L300,40 L-100,300Z"/></clipPath><clipPath id="lowR"><path d="M60,-60 L80,-60 L80,80 L-80,80Z"/></clipPath>
     <filter id="K${id}"><feFlood flood-color="${cd}"/><feComposite in2="SourceAlpha" operator="in"/></filter>
     <filter id="G${id}"><feFlood flood-color="${L.fig}"/><feComposite in2="SourceAlpha" operator="in"/></filter></defs>
-  ${rim}${rimDeco}${inner}<g${silh}>${earned ? shadow : ''}${fig}${over}</g>${deco}${num}${lock}</svg>`;
+  ${rim}${rimDeco}${inner}${earned ? '' : `<g clip-path="url(#F${id})">`}<g${silh}>${earned ? shadow : ''}${fig}${over}</g>${earned ? '' : '</g>'}${deco}${num}${lock}</svg>`;
 }
 /** Diamond's rim cut like a crystal: thin facets between the outer edge and the inner one, lit and shaded in turn. */
 function facets(outer: string, innerD: string): string {
@@ -435,6 +438,18 @@ function svgEl(markup: string): SVGSVGElement {
   t.innerHTML = markup.trim();
   return t.content.firstElementChild as SVGSVGElement;
 }
+/** The badge's plain shape in its own colours (rim with its 3D edge, the face; no person, scene or number): laid under the
+ *  drawing so a screen shows every badge the moment it opens while the drawings fill in (24 Dec). Drawn with the same
+ *  outlines and colours as the drawing's rim, so the drawing lands on it without a seam. */
+function shapeSvg(F: Fam, o: AwardOpts): string {
+  const L = o.dark === false ? LOCK.light : LOCK.dark, m = o.earned ? METAL[o.step] : L.m, S = (d: number) => shapeD(F.shape, d);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 230" width="${o.w}" height="${o.h}"><defs><clipPath id="upL"><path d="M-100,-100 L300,-100 L300,40 L-100,300Z"/></clipPath></defs>
+  <path d="${S(0)}" transform="translate(0 6)" fill="${m.dp}"/><path d="${S(0)}" fill="${m.b}"/><path d="${S(0)}" fill="${m.lt}" clip-path="url(#upL)"/><path d="${S(5)}" fill="${m.sh}"/><path d="${S(9)}" fill="${o.earned ? F.c[0] : L.c[0]}"/></svg>`;
+}
+/** Each family's plain shape (see shapeSvg), cheap to draw: no person. */
+export const AWARD_SHAPES: Record<string, (o: AwardOpts) => SVGSVGElement> = Object.fromEntries(
+  FAMS.map((F) => [F.id, (o: AwardOpts) => svgEl(shapeSvg(F, o))]),
+);
 /** One drawing per family, in ui/awardSet.ts's AwardDraw shape. */
 export const AWARD_DRAWS: Record<string, (o: AwardOpts) => SVGSVGElement> = Object.fromEntries(
   FAMS.map((F) => [F.id, (o: AwardOpts) => svgEl(badgeSvg(F, o))]),

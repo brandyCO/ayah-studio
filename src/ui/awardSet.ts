@@ -19,12 +19,14 @@
 // (null: nothing won yet, draw the family's shape in grey); `earned` = this tier is won.
 // The cast's drawings (awardArt.ts, character thread): this module is only ever loaded on demand, so they stay off the
 // first load and every reader of AWARDS finds them filled.
-import { AWARD_DRAWS } from './awardArt';
+import { AWARD_DRAWS, AWARD_SHAPES } from './awardArt';
 
 export const AWARD_BOX = { w: 100, h: 115 };
 export interface AwardDraw { (o: { step: number; earned: boolean; num: string | null; w: number; h: number; dark: boolean }): SVGSVGElement | HTMLElement }
 /** Bump when a drawing changes, so phones draw it again instead of showing the kept picture. */
 export const AWARD_VERSION = 2;
 export const AWARDS: Partial<Record<string, AwardDraw>> = { ...AWARD_DRAWS };
+/** Each drawn family's plain shape in its colours (no person): shown under the drawing until it has filled in. */
+export const AWARD_SHAPES_OF: Partial<Record<string, AwardDraw>> = { ...AWARD_SHAPES };
 /** The slot's height for a width: the box's shape when the family has its drawing, square for the medal. */
 export const awardH = (fam: string, w: number) => (AWARDS[fam] ? Math.round((w * AWARD_BOX.h) / AWARD_BOX.w) : w);

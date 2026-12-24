@@ -300,9 +300,9 @@ async function profileKids(tp: Taps, L: Look, p: Profile, o: { mine: boolean; gu
   // —— BADGES: his ACHIEVEMENTS, big, four a row ——
   const defs = (p.badges?.top ?? []).map((id) => BADGES.find((x) => x.id === id)).filter((x): x is NonNullable<typeof x> => !!x);
   if (defs.length) {
-    const { awardPic } = await import('./awardPic');
-    const arts = await Promise.all(defs.slice(0, 8).map((d) => awardPic(d, true, 72, true)));
-    const cells = arts.map((k, i) => colN({ k: `b${i}`, grow: 1, al: 'c' }, img(k, 72, 72) ?? colN({ w: 72, h: 72 })));
+    const { awardImg } = await import('./awardPic');
+    const arts = await Promise.all(defs.slice(0, 8).map((d) => awardImg(d, true, 72, true)));
+    const cells = arts.map((n, i) => colN({ k: `b${i}`, grow: 1, al: 'c' }, n ?? colN({ w: 72, h: 72 })));
     const rows: N[] = [];
     for (let i = 0; i < cells.length; i += 4) rows.push(row({ k: `br${i}`, gap: 4 }, ...cells.slice(i, i + 4), ...Array.from({ length: Math.max(0, 4 - cells.slice(i, i + 4).length) }, (_, j) => colN({ k: `be${j}`, grow: 1 }))));
     kids.push(section('badges', label(L, ft('fr.badges') + (p.badges && p.badges.n > defs.length ? `${SEP()}${ft('fr.badgesN', { n: p.badges.n })}` : ''),

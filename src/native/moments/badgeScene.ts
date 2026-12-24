@@ -34,6 +34,9 @@ export interface BadgeMoment {
   /** Its own art instead of the medallion (a surah's Hifz badge, an app icon): drawn `px` square for a tier, plain
    *  (the scene adds the shadow), with a key naming it. The old tier of a tier-up is drawn the same way. */
   art?: { key: string; px: number; draw(step: number, px: number, sc: number): Promise<HTMLCanvasElement> };
+  /** An award drawn with its own scene (the cast badges, ui/awardSet.ts): it carries the detail, so the stage keeps one
+   *  soft glow behind it, the opening flare plays once and nothing turns (no rays, wheel, laurels or petals). */
+  plain?: boolean;
   /** Lines under the words (time spent, flawless, lamps). */
   stats?: { text: string; icon?: 'time' | 'flawless' | 'lamp' }[];
   /** The tier it had before (a tier-up breaks it first), or null. */
@@ -122,11 +125,11 @@ async function run(m: BadgeMoment): Promise<boolean> {
   s.layer({ k: 3, st: [[0, argb(night)], [1, argb(night3)]], cx: 0.5, cy: 0.4, rx: 0.9, ry: 0.6, x: 0, y: 0, w: W, h: H, p: rootL });
   // The opening flare under the stage (celebrate.ts → flare.ts): the badge's tier, or the flame / star / lantern's
   // rarity; legendary and up keep turning behind it.
-  const rar = (badge ? m.step : m.kind === 'flame' ? ((m.days ?? 0) >= 30 ? 3 : 2) : m.kind === 'unit' ? 3 : m.kind === 'star' ? 2 : 1) as Rarity;
-  const fl = nFlare(s, pics, rar, cx, cy, S * 1.5, SC, rar >= 3 ? 0 : 2600, rootL);
+  const rar = (m.plain ? 0 : badge ? m.step : m.kind === 'flame' ? ((m.days ?? 0) >= 30 ? 3 : 2) : m.kind === 'unit' ? 3 : m.kind === 'star' ? 2 : 1) as Rarity;
+  const fl = nFlare(s, pics, rar, cx, cy, S * 1.5, SC, rar >= 3 ? 0 : 2600, rootL, !!m.plain);
   // cel.css bm-wash: radial-gradient(circle at 50% 42%, white, tint .55 at 40 %, clear at 75 %), sized to the farthest corner.
   const wR = Math.hypot(W / 2, H * 0.58);
-  const washL = badge && m.step >= 3 ? s.layer({ k: 3, st: [[0, '#ffffffff'], [0.4, argb(m.step === 3 ? '#b496ff' : '#a0e6ff', 0.55)], [0.75, argb(m.step === 3 ? '#b496ff' : '#a0e6ff', 0)]],
+  const washL = badge && !m.plain && m.step >= 3 ? s.layer({ k: 3, st: [[0, '#ffffffff'], [0.4, argb(m.step === 3 ? '#b496ff' : '#a0e6ff', 0.55)], [0.75, argb(m.step === 3 ? '#b496ff' : '#a0e6ff', 0)]],
     cx: 0.5, cy: 0.5, rx: 0.5, ry: 0.5, x: W / 2 - wR, y: H * 0.42 - wR, w: 2 * wR, h: 2 * wR, p: rootL, op: 0 }) : -1;
 
   // ---- the stage: every drawing a layer on the 200-unit box
@@ -304,7 +307,13 @@ async function run(m: BadgeMoment): Promise<boolean> {
       ent(l, [{ opacity: 0, translate: '0px 0px' }, { opacity: 1, offset: 0.2 }, { opacity: 0, translate: `0px ${rise}px` }], 2200, end + ((i * 130) % 900), 'ease-out');
     }
   }
-  if (badge) switch (m.step) {
+  if (badge && m.plain) {
+    // One soft glow in the tier's metal, a little wider than the badge, breathing slowly once it is in.
+    const g = s.layer({ k: 3, st: [[0, argb(c[1], 0.42)], [0.5, argb(c[1], 0.18)], [1, argb(c[1], 0)]], cx: 0.5, cy: 0.5, rx: 0.5, ry: 0.5,
+      x: -30 * U, y: -30 * U, w: 260 * U, h: 260 * U, ox: 0.5, oy: 0.5, p: bodyL });
+    ent(g, from({ opacity: 0, scale: '.4' }), 800, 450, 'ease-out');
+    loops.push({ l: g, kfs: seg([{ scale: '1' }, { scale: '1.05' }, { scale: '1' }], 'ease-in-out'), d: 4200, dl: 1300, it: 0 });
+  } else if (badge) switch (m.step) {
     case 0: {
       ent(part('glow', BM.glow(c)), from({ opacity: 0, scale: '.3' }), 700, 550, 'ease-out');
       const dust = part('dust', BM.dust(c), { op: 0, oy: 0.82 });
@@ -368,7 +377,11 @@ async function run(m: BadgeMoment): Promise<boolean> {
       { scale: '.97 1.03', offset: 0.85 }, { translate: '0px 0px', rotate: '0deg', scale: '1', opacity: 1 }], 600, 750, 'cubic-bezier(.4, 0, .4, 1)', false],
     [[{ opacity: 0, scale: '.2', ry: -360 }, { opacity: 1, scale: '1.15', offset: 0.6 }, { scale: '1', ry: 0, opacity: 1 }], 750, 800, B1, true],
   ];
-  const [bk, bd, bdl, be, bflip] = badgeMv[m.step];
+  // An award rises into place, the same calm way for every tier: a flip showed its number mirrored and a spin turned its
+  // person upside down.
+  const plainMv: [KF[], number, number, string, boolean] = [[{ opacity: 0, translate: '0px 44px', scale: '.62' }, { opacity: 1, translate: '0px -8px', scale: '1.06', offset: 0.6 },
+    { translate: '0px 0px', scale: '1', opacity: 1 }], 720, 250, 'cubic-bezier(.25, 1, .4, 1)', false];
+  const [bk, bd, bdl, be, bflip] = m.plain ? plainMv : badgeMv[m.step];
   ent(badgeL, bk, bd, bdl, be, bflip);
   if (!reduced) {
     const mask = s.layer({ i: pic(`bm|shape|${art ? `${art.key}|${m.step}` : m.tier}|${bpx}|${SC}`, () => (art ? art.draw(m.step, bpx, SC) : urlCanvas(badgeShape(m.tier), bpx, bpx, SC))), x: bpx * 0.2, y: bpx * 0.2, w: bpx, h: bpx, p: badgeL, op: 0 });
@@ -399,7 +412,8 @@ async function run(m: BadgeMoment): Promise<boolean> {
     const ob = art ? art.px : BADGE_PX[oldStep], ox0 = (S - ob) / 2;
     const hr = S * 1.3;
     chHalo = s.layer({ k: 3, st: [[0, argb(c[1], 0.75)], [0.45, argb(c[1], 0.3)], [1, argb(c[1], 0)]], cx: 0.5, cy: 0.5, rx: 0.5, ry: 0.5, x: (S - hr) / 2, y: (S - hr) / 2, w: hr, h: hr, p: stageL, op: 0 });
-    for (let k = 0; k < 2; k++) chRings.push(s.layer({ i: svgPic(`chring|${c[0]}`, S, S, '0 0 200 200', `<circle cx="100" cy="100" r="80" fill="none" stroke="${c[0]}" stroke-width="${2.5 / U}"/>`), x: 0, y: 0, w: S, h: S, p: stageL, op: 0 }));
+    // An award charges with its halo and light only: rings and a shockwave over its detail were "too much".
+    for (let k = 0; k < (m.plain ? 0 : 2); k++) chRings.push(s.layer({ i: svgPic(`chring|${c[0]}`, S, S, '0 0 200 200', `<circle cx="100" cy="100" r="80" fill="none" stroke="${c[0]}" stroke-width="${2.5 / U}"/>`), x: 0, y: 0, w: S, h: S, p: stageL, op: 0 }));
     oldL = s.layer({ k: 1, c: '#00000000', x: ox0, y: ox0, w: ob, h: ob, p: stageL, op: 0, oy: 0.6 });
     const oldKey = `bm|badge|${art ? `${art.key}|${oldStep}` : `${m.oldTier}|${m.icon}`}|${SC}|${ob}`;
     s.layer({ i: pic(oldKey, () => badgePicOf(oldStep, m.oldTier!, ob)), x: -ob * 0.2, y: -ob * 0.2, w: ob * 1.4, h: ob * 1.4, p: oldL });
@@ -414,7 +428,7 @@ async function run(m: BadgeMoment): Promise<boolean> {
     }), x: -ob * 0.2, y: -ob * 0.2, w: ob * 1.4, h: ob * 1.4, p: oldL, op: 0 });
     const fr = S * 2.4;
     chFlash = s.layer({ k: 3, st: [[0, '#ffffffff'], [0.22, '#ffffffff'], [0.5, argb(c[0], 0.55)], [1, argb(c[0], 0)]], cx: 0.5, cy: 0.5, rx: 0.5, ry: 0.5, x: (S - fr) / 2, y: (S - fr) / 2, w: fr, h: fr, p: stageL, op: 0 });
-    chWave = s.layer({ i: svgPic(`chwave`, S, S, '0 0 200 200', `<circle cx="100" cy="100" r="60" fill="none" stroke="#fff" stroke-width="${5 / U}"/>`), x: 0, y: 0, w: S, h: S, p: stageL, op: 0 });
+    if (!m.plain) chWave = s.layer({ i: svgPic(`chwave`, S, S, '0 0 200 200', `<circle cx="100" cy="100" r="60" fill="none" stroke="#fff" stroke-width="${5 / U}"/>`), x: 0, y: 0, w: S, h: S, p: stageL, op: 0 });
   }
 
   // ---- the words, the Light, the button
@@ -540,7 +554,7 @@ async function run(m: BadgeMoment): Promise<boolean> {
           s.anim(oldL, [{ opacity: 1, transform: 'scale(1.14)' }, { opacity: 0, transform: 'scale(1.45)' }], { d: 220, easing: 'ease-out' });
           s.anim(chHalo, [{ opacity: 1, transform: 'scale(1.05)' }, { opacity: 0, transform: 'scale(1.6)' }], { d: 700, easing: 'ease-out' });
           s.anim(chFlash, [{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'scale(.8)', offset: 0.18 }, { opacity: 0, transform: 'scale(1.15)' }], { d: 650, easing: 'cubic-bezier(.2, .7, .3, 1)', fill: 'both' });
-          s.anim(chWave, [{ opacity: 0.9, transform: 'scale(.7)' }, { opacity: 0, transform: 'scale(2.6)' }], { d: 620, easing: 'cubic-bezier(.15, .7, .3, 1)', fill: 'both' });
+          if (chWave >= 0) s.anim(chWave, [{ opacity: 0.9, transform: 'scale(.7)' }, { opacity: 0, transform: 'scale(2.6)' }], { d: 620, easing: 'cubic-bezier(.15, .7, .3, 1)', fill: 'both' });
         });
         // The new tier lands out of the flash: it pops up stretched, squashes, settles.
         s.at(up - 60, () => {
@@ -586,7 +600,7 @@ async function run(m: BadgeMoment): Promise<boolean> {
     fl.still();
     if (numL >= 0) s.count(numL, m.light, m.light, 1);
     s.set(stageL, { op: 1 });
-    if (oldL >= 0) { for (const l of [oldL, chHalo, chFlash, chWave, ...chRings]) s.set(l, { op: 0 }); s.set(bodyL, { op: 1 }); }
+    if (oldL >= 0) { for (const l of [oldL, chHalo, chFlash, chWave, ...chRings]) if (l >= 0) s.set(l, { op: 0 }); s.set(bodyL, { op: 1 }); }
   }, { fin: true });
   s.data.start = 'in';
   s.own.push(...pics);

@@ -370,13 +370,13 @@ let hifzOpen = false, hifzGen = 0;
 async function waitingBadges(tp: Taps, L: Look): Promise<N[]> {
   const waiting = badgeStates().filter((b) => b.earned && !badgeDone(b.def.id)).sort((a, b) => b.def.step - a.def.step);
   if (!waiting.length) return [];
-  const { awardPic } = await import('./awardPic');
+  const { awardImg } = await import('./awardPic');
   const out: N[] = [];
   for (const b of waiting.slice(0, 3)) {
-    const k = await awardPic(b.def, true, 60, true);
+    const pic = await awardImg(b.def, true, 60, true);
     out.push(row({ k: `b:${b.def.id}`, gap: 12, p: [12, 14, 12, 14], r: 20, g: { a: 120, s: [[0, mix('#ffffc83d', L.card, 0.25)], [1, L.card]] }, bd: [2, '#ffe9b949'], edge: [4, '#ffd9a520'],
       tap: tp.on(() => { haptic(10); void claimBadgeMoment(b.def); }), label: t('cel.claim') },
-      img(k, 60) ?? colN({ w: 60, h: 60 }),
+      pic ?? colN({ w: 60, h: 60 }),
       colN({ grow: 1, gap: 2 }, tx(t('cel.badge'), 12, L.muted, { wt: 800 }), tx(bt(`f.${b.def.fam}` as BadgeKey), 16, L.text, { wt: 900, ln: 3 }),
         tx(`${tierName(b.def.step)}${SEP()}✦ ${BADGE_LIGHT[b.def.tier]}`, 13, '#ffc08a12', { wt: 800 })),
       row({ p: [8, 14, 8, 14], r: 14, bg: '#ff58cc02', edge: [3, '#ff58a700'], fit: true }, tx(t('cel.claim').toUpperCase(), 14, '#ffffffff', { wt: 900 }))));
