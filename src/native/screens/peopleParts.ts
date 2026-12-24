@@ -107,8 +107,9 @@ const LETTER: string[] = ['#ffff6b4a', '#ff12a594', '#ff1cb0f6', '#ffa560e8', '#
 const pick = (id: string) => { let n = 0; for (const ch of id) n = (n * 31 + ch.charCodeAt(0)) >>> 0; return LETTER[n % LETTER.length]; };
 /** A person's disc: their character's head and shoulders, else the first letter of their name on a colour of their own. */
 export async function disc(p: { id: string; name: string; code?: string | null }, size: number): Promise<N> {
-  const f = parse(p.code);
-  const k = f ? await drawn(`pp-b:${p.code}:${size}`, () => html(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="3 3 34 34" width="${size}" height="${size}">${bustMarkup(f)}</svg>`), size, size) : '';
+  // One picture for every small size: a face drawn on one page is there at once on the next.
+  const f = parse(p.code), d = Math.max(56, size);
+  const k = f ? await drawn(`pp-b:${p.code}:${d}`, () => html(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="3 3 34 34" width="${d}" height="${d}">${bustMarkup(f)}</svg>`), d, d) : '';
   // Still being made (a slow phone): its round place shows, so a row never looks broken; the face covers it.
   if (k) return drawnReady(k) ? img(k, size)! : colN({ w: size, h: size, r: size / 2, fit: true, bg: '#2e808080' }, img(k, size));
   return colN({ w: size, h: size, r: size / 2, al: 'c', jc: 'c', bg: pick(p.id), fit: true }, tx([...p.name.trim()][0]?.toLocaleUpperCase(locale()) ?? '?', Math.round(size * 0.46), WHITE, { wt: 900, ta: 'c' }));
