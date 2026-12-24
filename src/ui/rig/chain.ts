@@ -13,7 +13,7 @@ export interface ChainSpec {
 const D = 1 / 240;
 export class Chain {
   p: V3[] = []; private v: V3[] = []; private seg: V3[]; private len: number[]; private past = -1;
-  /** His own will: added turns of each link (radians round z then x), a flick of the tail or an ear's twitch. */
+  /** His own will: how far each link is turned from how it was made (radians round z then x; each its own, not added to the one before), a flick of the tail or an ear's twitch, a cloth folded right over. */
   bend: [number, number][] = [];
   /** Each link as a bone (turn, and the joint it starts from), for a drawing bound to it. */
   m: Mat[] = [];
@@ -54,7 +54,9 @@ export class Chain {
       const d = [p[0] - o[0], p[1] - o[1], p[2] - o[2]], l = Math.hypot(d[0], d[1], d[2]) || 1;
       for (let r = 0; r < 3; r++) { p[r] = o[r] + (d[r] / l) * L; v[r] = (p[r] - old[r]) / h; }
       R = turnTo(R, q, [d[0] / l, d[1] / l, d[2] / l]);
-      const M = this.m[i - 1]; for (let r = 0; r < 9; r++) M[r] = R[r]; M[9] = o[0]; M[10] = o[1]; M[11] = o[2];
+      const M = this.m[i - 1]; for (let r = 0; r < 9; r++) M[r] = R[r];
+      if (w) { const c = Math.cos(w[0]), d = Math.sin(w[0]), e = Math.cos(w[1]), f = Math.sin(w[1]); for (let r = 0; r < 9; r += 3) { const x = R[r], y = R[r + 1] * e + R[r + 2] * f; M[r] = x * c + y * d; M[r + 1] = y * c - x * d; M[r + 2] = R[r + 2] * e - R[r + 1] * f; } } // (the drawing turns with its will)
+      M[9] = o[0]; M[10] = o[1]; M[11] = o[2];
     }
   }
 }
