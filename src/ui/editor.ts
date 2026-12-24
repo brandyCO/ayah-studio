@@ -115,7 +115,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   const perfEditor = perfStart('Open studio → preview ready');
   // The reel's fonts start downloading now, alongside the text (on a slow connection they used to
   // wait for it: ~90 KB more after the data).
-  void Promise.all([document.fonts.load('80px "UthmanicHafs"'), document.fonts.load('40px Nunito', 'Aa')]).catch(() => {});
+  void Promise.all([document.fonts.load('80px "UthmanicHafs"'), document.fonts.load('40px Nunito', 'Aa'), document.fonts.load('600 40px "Cormorant Garamond"', 'Aa')]).catch(() => {});
   const [s, allAr, allEn, allWbw, wordMap, , draft] = await Promise.all([surahMeta(n), surahText(n), surahTranslation(n, currentTranslation()), surahWordMeanings(n), loadWordMap(), loadLibrary(),
     draftId ? getDraft(draftId).catch(() => undefined) : undefined]);
   from = Math.max(1, Math.min(from || 1, s.ayahs));
@@ -2444,6 +2444,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     document.fonts.load('80px "UthmanicHafs"', arabic[0]),
     document.fonts.load('54px "AmiriQuran"', s.ar),
     document.fonts.load('40px Nunito', 'Aa'),
+    document.fonts.load('600 40px "Cormorant Garamond"', 'Aa'),
   ])]).catch(() => {});
   void loadAudio();
   void loadScenes();

@@ -287,7 +287,7 @@ const ALLOWED: Partial<Record<keyof Look, readonly unknown[]>> = {
   scrim: ['light', 'normal', 'strong'],
   textSize: ['s', 'm', 'l'],
   textPos: ['upper', 'center', 'lower'],
-  enFont: ['serif', 'sans', 'round'],
+  enFont: ['serif', 'sans', 'round', 'elegant'],
   pause: PAUSES,
   gap: ['hold', 'clear'],
 };

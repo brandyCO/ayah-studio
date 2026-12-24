@@ -31,6 +31,8 @@ export const FONT_EN = '"Noto Serif", Georgia, "Times New Roman", serif';
 export const FONT_EN_SANS = 'system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 export const FONT_UI = 'system-ui, "Segoe UI", Roboto, sans-serif';
 /** Rounder translation font (kid-friendly moods); English only, never the Arabic (rule 5). */
+/** Cormorant Garamond 600 (OFL, Latin subset made from Google Fonts' variable TTF). */
+export const FONT_EN_ELEGANT = '"Cormorant Garamond", "Noto Serif", Georgia, serif';
 export const FONT_EN_ROUND = 'Nunito, "Varela Round", system-ui, sans-serif';
 
 export const AR_LINE = 1.8;
@@ -46,16 +48,17 @@ export const AR_SIZES = {
 const AR_MIN = 64;
 export const EN_MIN = 32;
 /** The Arabic size slider (px of a whole ayah on the 1080 px frame; Medium = 80). Owner decision
- *  2026-10-13: 52 px is the smallest still readable on a phone (~19 px on screen), 92 px the largest. */
+ *  2026-10-13: 52 px is the smallest still readable on a phone (~19 px on screen). The largest was 92;
+ *  160 since 2026-12-24 so a short ayah can fill the frame like the best reels (long ones still shrink to fit). */
 export const AR_SIZE_MIN = 52;
-export const AR_SIZE_MAX = 92;
+export const AR_SIZE_MAX = 160;
 export const AR_SIZE_MEDIUM = 80;
 export const clampArSize = (v: number) => Math.min(AR_SIZE_MAX, Math.max(AR_SIZE_MIN, Math.round(v)));
 /** The S / M / L closest to a slider size (kept for gifts, which only know those three). */
 export const nearestTextSize = (v: number): TextSize => (v < 75 ? 's' : v > 86 ? 'l' : 'm');
 
 export type TextSize = 's' | 'm' | 'l';
-export type EnFont = 'serif' | 'sans' | 'round';
+export type EnFont = 'serif' | 'sans' | 'round' | 'elegant';
 const SIZE_SCALE: Record<TextSize, number> = { s: 0.88, m: 1, l: 1.14 };
 
 /**
@@ -173,7 +176,7 @@ export function frameLayout(st: FrameStyle): FrameLayout {
     half: scaled(AR_SIZES.half, k, arMin),
     words: scaled(AR_SIZES.words, k, arMin),
   };
-  const enFont = st.enFont === 'sans' ? FONT_EN_SANS : st.enFont === 'round' ? FONT_EN_ROUND : FONT_EN;
+  const enFont = st.enFont === 'sans' ? FONT_EN_SANS : st.enFont === 'round' ? FONT_EN_ROUND : st.enFont === 'elegant' ? FONT_EN_ELEGANT : FONT_EN;
   return { ar, en, text: { top, bottom }, title, credit, watermark, mark, arSizes, enSizes: st.learn ? [72, 64, 56, 48, 40, EN_MIN] : scaled(EN_SIZES, k, EN_MIN), enFont };
 }
 

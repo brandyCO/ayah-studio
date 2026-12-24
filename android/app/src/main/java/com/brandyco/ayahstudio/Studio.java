@@ -25,6 +25,7 @@ final class Studio {
             case "ar": f = asset("studio-fonts/UthmanicHafs.ttf"); break;
             case "name": f = asset("studio-fonts/AmiriQuran.ttf"); break;
             case "round": f = asset("studio-fonts/Nunito-latin.ttf"); break;
+            case "elegant": f = asset("studio-fonts/CormorantGaramond.ttf"); break;
             case "sans": f = Typeface.DEFAULT; break;
             case "ui": f = Typeface.create(Typeface.DEFAULT, 500, false); break;
             default: f = Typeface.SERIF; break;

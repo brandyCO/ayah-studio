@@ -8,7 +8,7 @@
 //    render()), with its effect's start / end, lines, size, font, colour and the word timings for the highlight;
 //  - the surah name + reference per stretch, the credit and the Monaya mark.
 // What the phone does not draw yet is listed by `unsupported()`: such a reel is made by the web engine as before.
-import { AR_LINE, EN_LINE, FONT_EN_ROUND, FONT_EN_SANS, H, SAFE, setFrame, TITLE_SIZES, W, type Fit } from '../../engine/layout';
+import { AR_LINE, EN_LINE, FONT_EN_ELEGANT, FONT_EN_ROUND, FONT_EN_SANS, H, SAFE, setFrame, TITLE_SIZES, W, type Fit } from '../../engine/layout';
 import { GRADES, darkK, GRAIN_DEFAULT, SCRIM_STRENGTH, VIGNETTE_DEFAULT } from '../../engine/moods';
 import { markShown } from '../../engine/mark';
 import { textPlaces } from '../../engine/render';
@@ -29,7 +29,7 @@ export interface SpecText {
   size: number;
   lh: number;
   top: number;
-  font: 'ar' | 'serif' | 'sans' | 'round';
+  font: 'ar' | 'serif' | 'sans' | 'round' | 'elegant';
   dir: 'rtl' | 'ltr';
   color: string;
   op: number;
@@ -97,7 +97,7 @@ export function unsupported(project: Project, tl: Timeline): string[] {
   return out;
 }
 
-const fontOf = (f: string): SpecText['font'] => (f === FONT_EN_SANS ? 'sans' : f === FONT_EN_ROUND ? 'round' : 'serif');
+const fontOf = (f: string): SpecText['font'] => (f === FONT_EN_SANS ? 'sans' : f === FONT_EN_ROUND ? 'round' : f === FONT_EN_ELEGANT ? 'elegant' : 'serif');
 
 /** The moments where what shows or where it sits can change. */
 function edges(tl: Timeline): number[] {

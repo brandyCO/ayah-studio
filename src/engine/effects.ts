@@ -12,7 +12,7 @@ export type TextEffect =
 
 export const TEXT_EFFECTS: { value: TextEffect; label: string }[] = [
   { value: 'recite', label: 'As recited' },
-  { value: 'cascade', label: 'Word cascade' },
+  { value: 'cascade', label: 'Depth focus' },
   { value: 'goldline', label: 'Golden line' },
   { value: 'rise', label: 'Gentle rise' },
   { value: 'fade', label: 'Fade' },
@@ -39,7 +39,7 @@ const SPEC: Record<TextEffect, [number, number]> = {
   mist: [1.1, 0.6], dissolve: [0.7, 0.6], glow: [0.7, 0.4], bloom: [0.6, 0.4], sweep: [0.6, 0.35],
   ink: [1.4, 0.35], lines: [0.5, 0.35], drift: [0.8, 0.4], settle: [0.9, 0.35], zoom: [0.9, 0.35],
   push: [0.7, 0.4], still: [0.12, 0.12],
-  cascade: [0.8, 0.35], recite: [0.55, 0.35], goldline: [1.0, 0.35],
+  cascade: [1.0, 0.35], recite: [0.7, 0.35], goldline: [1.0, 0.35],
 };
 
 export interface TextBlock {
@@ -380,13 +380,16 @@ interface WordSpec {
   y: number; scale: number; blur: number; // start pose (frame units, factor, blur radius)
   ghost: number; // opacity of words still to come (0 = hidden)
   timed: boolean; // starts each word when it is recited (block.words)
+  mask?: boolean; // words rise out of their own line (clipped to it) instead of floating in
+  bloom?: number; // a halo of light behind each word as it arrives (peak alpha), fading over ~1.2 s
+  push?: number; // the block drifts towards the viewer by this much over its time (depth)
 }
 interface LineSpec { kind: 'line'; dur: number; gap: number; edge: number; gold: string }
 type Motion = WordSpec | LineSpec;
 
 const MOTION: Partial<Record<TextEffect, Motion>> = {
-  cascade: { kind: 'word', dur: 0.8, gap: 0.075, y: 22, scale: 0.94, blur: 6, ghost: 0, timed: false },
-  recite: { kind: 'word', dur: 0.55, gap: 0.075, y: 10, scale: 1, blur: 5, ghost: 0.16, timed: true },
+  cascade: { kind: 'word', dur: 1.0, gap: 0.09, y: 0, scale: 1.2, blur: 6, ghost: 0, timed: false, push: 0.02 },
+  recite: { kind: 'word', dur: 0.7, gap: 0.075, y: 0.55, scale: 1, blur: 6, ghost: 0, timed: true, mask: true, bloom: 0.75, push: 0.035 },
   goldline: { kind: 'line', dur: 1.15, gap: 0.3, edge: 140, gold: '#f6d38a' },
 };
 
@@ -461,20 +464,43 @@ function drawMotion(ctx: CanvasRenderingContext2D, mo: Motion, b: TextBlock, bas
     const boxes = wordBoxes(b, key, widths);
     const starts = unitStarts(mo, b, boxes.length, gStart);
     const soft = mo.blur > 0 ? blurredSprite(key, base, 6) : null;
+    const halo = mo.bloom ? sprite(`${key}|halo`, base.k, W, -pad, n * lineH + pad, (x) => {
+      x.direction = b.dir; x.font = `${b.size}px ${b.font}`; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillStyle = b.color; x.shadowColor = rgba(b.color, 1); x.shadowBlur = 28 * base.k;
+      b.lines.forEach((line, i) => x.fillText(line, W / 2, lineH * (i + 0.5)));
+    }) : null;
+    ctx.save();
+    if (mo.push) {
+      // Depth: the whole block comes a little closer while it is on screen.
+      const life = Math.max(1, (starts[starts.length - 1] ?? 0) + 3);
+      const s = 1 + mo.push * EMPH(Math.min(1, Math.max(0, age / life)));
+      const cy = top + (n * lineH) / 2;
+      ctx.translate(W / 2, cy); ctx.scale(s, s); ctx.translate(-W / 2, -cy);
+    }
+    const rise = mo.mask ? mo.y * b.size : mo.y;
     boxes.forEach((bx, i) => {
       const raw = (age - starts[i]) / mo.dur;
       const p = EMPH(Math.min(1, Math.max(0, raw)));
-      const op = mo.ghost + (1 - mo.ghost) * p;
+      const op = raw <= 0 ? mo.ghost : mo.ghost + (1 - mo.ghost) * Math.min(1, p * 1.25);
       if (op * A <= 0.002) return;
-      const clip = { x0: bx.x0, x1: bx.x1, ...rows(bx.line) };
-      const y = top + (1 - p) * mo.y;
+      const r = rows(bx.line);
+      // Masked: while it rises the word is cut to its own line, so it comes up out of the line itself.
+      const clip = mo.mask && raw > 0 && raw < 1
+        ? { x0: bx.x0, x1: bx.x1, y0: lineH * bx.line - b.size * 0.15, y1: lineH * (bx.line + 1) + b.size * 0.25 }
+        : { x0: bx.x0, x1: bx.x1, ...r };
+      const y = top + (raw <= 0 ? 0 : (1 - p) * rise);
       ctx.save();
       if (mo.scale !== 1 && p < 1) {
         const cx = (bx.x0 + bx.x1) / 2, cy = top + lineH * (bx.line + 0.5);
         const s = mo.scale + (1 - mo.scale) * p;
         ctx.translate(cx, cy); ctx.scale(s, s); ctx.translate(-cx, -cy);
       }
-      const f = soft && raw < 1 ? Math.min(1, (1 - p) * 1.4) * (raw <= 0 ? 0.5 : 1) : 0;
+      if (halo && raw > 0) {
+        const since = (age - starts[i]);
+        const lb = mo.bloom! * Math.min(1, since / 0.25) * Math.max(0, 1 - since / 1.4) ** 1.6;
+        if (lb > 0.01) { ctx.globalAlpha = A * lb; put(ctx, halo, 0, y, { x0: bx.x0, x1: bx.x1, ...r }); }
+      }
+      const f = soft && raw > 0 && raw < 1 ? Math.min(1, (1 - p) * 1.4) : 0;
       if (f > 0.01) {
         ctx.globalAlpha = A * op * f;
         put(ctx, soft!, 0, y, clip);
@@ -483,6 +509,7 @@ function drawMotion(ctx: CanvasRenderingContext2D, mo: Motion, b: TextBlock, bas
       put(ctx, base, 0, y, clip);
       ctx.restore();
     });
+    ctx.restore();
     return;
   }
   // Golden line: each line is uncovered in reading order behind a soft edge; a band of warm light

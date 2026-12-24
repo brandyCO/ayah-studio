@@ -196,6 +196,17 @@ function wordStarts(a: TimedAyah, ev: TimedEvent): number[] | null {
   return out;
 }
 
+/** 'recite': the translation is uncovered at the pace of the recitation (its words spread evenly from
+ *  the first recited word to the last), never ahead of the reciter. Pacing only: a translation's words
+ *  do not match the Arabic one to one, so this is never shown as word sync. */
+function enPacing(lines: string[], ar: number[] | null, start: number, end: number): number[] | null {
+  if (!ar || !ar.length) return null;
+  const a = Math.max(start, ar[0]), z = Math.min(end - 0.6, ar[ar.length - 1]);
+  if (z <= a) return null;
+  const n = lines.reduce((s, l) => s + l.split(' ').filter(Boolean).length, 0);
+  return Array.from({ length: n }, (_, i) => a + ((z - a) * i) / Math.max(1, n - 1));
+}
+
 function ayahAt(tl: Timeline, t: number): TimedAyah | null {
   return tl.ayat.find((a) => t >= a.start && t < a.end) ?? null;
 }
@@ -664,13 +675,15 @@ export function render(ctx: CanvasRenderingContext2D, t: number, project: Projec
     drawOverlays(ctx, t, project.overlays, [...tAvoid, tShown], tRegion, info?.overlays);
   }
 
+  let arWords: number[] | null = null;
   posedText(() => {
   // Ayah text: each event shows from its first recited word until the next (word-timed).
   if (ev) {
     setTextShadow(ctx, colors.ar);
     const hl = project.highlight && ayah ? highlightAt(ayah, ev, t, colors.hl ?? '#f2c46b') : null;
     const tajweed = project.tajweed && ayah ? tajweedLines(ayah.words, ev.first, ev.ar.counts, ayah.tajweed) : null;
-    drawText(ctx, fx, ev, t, { lines: ev.ar.lines, size: ev.ar.size, lh: AR_LINE, top: arTop, font: FONT_AR, dir: 'rtl', color: colors.ar, opacity: 1, hl, tajweed, words: fx === 'recite' && ayah ? wordStarts(ayah, ev) : null, breath: cine ? breathAt(tl.breath, t) : 0 });
+    arWords = fx === 'recite' && ayah ? wordStarts(ayah, ev) : null;
+    drawText(ctx, fx, ev, t, { lines: ev.ar.lines, size: ev.ar.size, lh: AR_LINE, top: arTop, font: FONT_AR, dir: 'rtl', color: colors.ar, opacity: 1, hl, tajweed, words: arWords, breath: cine ? breathAt(tl.breath, t) : 0 });
   }
   });
   if (en) {
@@ -678,7 +691,7 @@ export function render(ctx: CanvasRenderingContext2D, t: number, project: Projec
     setTextShadow(ctx, colors.en);
     // Synced meanings are English; a whole-ayah translation runs in its own direction (e.g. Urdu).
     const dir = project.translationMode === 'words' ? 'ltr' : tl.translation.dir;
-    const drawEn = () => drawText(ctx, fx, en, t, { lines: en.lines, size: en.size, lh: EN_LINE, top: enTop, font: lay.enFont, dir, color: colors.en, opacity: 0.92 });
+    const drawEn = () => drawText(ctx, fx, en, t, { lines: en.lines, size: en.size, lh: EN_LINE, top: enTop, font: lay.enFont, dir, color: colors.en, opacity: 0.92, words: enPacing(en.lines, arWords, en.start, en.end) });
     // Moved on its own: drawn straight onto its own place (the block's move is already in it).
     if (enPose !== IDENTITY && enBox && enShown) mapped(enBox, enShown, drawEn);
     else posedText(drawEn);

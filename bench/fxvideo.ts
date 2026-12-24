@@ -2,8 +2,8 @@
 // /bench/fxvideo.html?fx=recite&s=112&from=1&to=4&r=1007&dur=3.48,3.19,3.59,4.55&bg=night&w=720
 import { render } from '../src/engine/render';
 import { buildTimeline } from '../src/engine/timeline';
-import { newProject, frameStyle, type Project } from '../src/engine/project';
-import { planClipReel } from '../src/engine/recitation';
+import { newProject, frameStyle, pacing, type Project } from '../src/engine/project';
+import { planClipReel, arrangeReel } from '../src/engine/recitation';
 import { loadBackground, backgroundById } from '../src/engine/backgrounds';
 import { reciterById } from '../src/data/reciters';
 import { loadMeta, surahText, surahTranslation } from '../src/data/quran';
@@ -17,7 +17,7 @@ const rid = Number(q.get('r') ?? 1007);
 const durs = (q.get('dur') ?? '').split(',').map(Number);
 
 async function main() {
-  await document.fonts.load('80px UthmanicHafs'); await document.fonts.load('60px AmiriQuran');
+  await document.fonts.load('80px UthmanicHafs'); await document.fonts.load('60px AmiriQuran'); await document.fonts.load('600 40px "Cormorant Garamond"', 'Aa');
   const meta = await loadMeta();
   const ar = (await surahText(S)).slice(from - 1, to);
   const en = (await surahTranslation(S, 'en.sahih')).slice(from - 1, to);
@@ -31,19 +31,25 @@ async function main() {
   p.scenes = [q.get('bg') ?? 'night'];
   if (q.get('hl')) p.highlight = true;
   if (q.get('size')) p.arSize = Number(q.get('size'));
-  const plan = planClipReel(from, durs, { texts: ar, segments: ar.map((_, i) => wj.a[String(from + i)] as unknown[]) });
+  if (q.get('font')) p.enFont = q.get('font') as Project['enFont'];
+  if (q.get('look')) { p.kb = true; p.cinema = true; p.gap = 'hold'; }
+  p.tightStart = false;
+  const plan0 = planClipReel(from, durs, { texts: ar, segments: ar.map((_, i) => wj.a[String(from + i)] as unknown[]) });
+  const plan = arrangeReel(plan0, pacing(p));
   const tl = buildTimeline(ctx, {
     surah: meta[S - 1], reciter: reciterById(rid), plan, arabic: ar, english: en,
     meanings: ar.map(() => []), mode: 'ayah', wordsPerStep: 2, translationMode: 'ayah', style: frameStyle(p),
     sceneMode: 'single', sceneCount: 1, sceneLengths: [],
   });
-  const media = [await loadBackground(backgroundById(p.scenes[0])!)];
+  const id = p.scenes[0];
+  const bgo = id.startsWith('photo:') ? { id, label: id, kind: 'image' as const, src: `/backgrounds/tasbih/${id.slice(6)}.webp`, thumb: '' } : backgroundById(id)!;
+  const media = [await loadBackground(bgo)];
   const k = c.width / W;
   const frame = (t: number) => { ctx.setTransform(k, 0, 0, k, 0, 0); render(ctx, t, p, tl, media); };
   for (let i = 0; i < 3; i++) { frame(1); await new Promise((r) => setTimeout(r, 50)); }
   Object.assign(window, {
     dbg: () => tl.ayat.map((a) => ({ seq: a.seq, words: a.words, ev: a.events.map((e) => ({ first: e.first, last: e.last, start: e.start, counts: e.ar.counts, lines: e.ar.lines })) })),
-    fxReady: { duration: tl.duration, offsets: plan.offsets },
+    fxReady: { duration: tl.duration, offsets: plan.offsets, offsets0: plan0.offsets },
     frameAt: (t: number) => { frame(t); return c.toDataURL('image/jpeg', 0.92); },
   });
 }
