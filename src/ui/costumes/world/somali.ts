@@ -217,9 +217,9 @@ export const somali: Costume = {
     return [
       { name: 'well', svg: fill(curve(RIM.map(([t, y]) => { const p = HOOD.pt(t, y); return [v.x(p), y] as P2; }), true), '#C9663E'), deep: () => 20, on: 'head' },
       { name: 'face', svg: (q) => `<g transform="translate(${n(v.s * 5)} 0)">${inside(HEAD_D, bareFace(f, v, q, under))}</g>`, deep: bareDeep(v), on: 'head', cell: 9 },
-      { name: 'lit', svg: (() => { const at = (x: number, y: number, z: number) => { const [X, Y] = v.at([x, y, z]); return [n(X + v.s * 5), n(Y)]; }; const [cx, cy] = at(-26, 16, 42), [nx, ny] = at(7, 13, 54);
-        // (two flat, clean-edged lit shapes in a warmer, lighter brown: a crescent on the near cheek and a drop on the nose tip)
-        return `<path d="M${n(cx - 14)},${n(cy - 2)}a14,9 0 0 0 28,0a14,6 0 0 1 -28,0Z" fill="#A9693F"/><ellipse cx="${nx}" cy="${ny}" rx="3.2" ry="4" fill="#A9693F"/>`; })(), deep: (x: number, y: number) => bareDeep(v)(x, y) + 1, on: 'head', cell: 9 },
+      { name: 'lit', svg: (() => { const at = (x: number, y: number, z: number) => { const [X, Y] = v.at([x, y, z]); return [n(X + v.s * 5), n(Y)]; }; const [cx, cy] = at(-25, 26, 40), [nx, ny] = at(7, 13, 54);
+        // (two flat, clean-edged lit shapes in a warmer, lighter brown: a soft round patch low on the near cheek and a drop on the nose tip)
+        return `<ellipse cx="${cx}" cy="${cy}" rx="12" ry="7" transform="rotate(-12 ${cx} ${cy})" fill="#A0633C"/><ellipse cx="${nx}" cy="${ny}" rx="3.2" ry="4" fill="#A9693F"/>`; })(), deep: (x: number, y: number) => bareDeep(v)(x, y) + 1, on: 'head', cell: 9 },
       { name: 'hood', svg: mass([cloth], SHAWL, { dx: -9, dy: -7, cut: shows ? hole : undefined, cast: folds, over: shows && edge ? mass([edge], BORDER, { dx: -2, dy: -2 }) : '' }), deep: (x: number, y: number) => deepLathe(HOOD, v)(x, Math.max(y, -58)), on: 'head', cell: 9 },
     ];
   },
