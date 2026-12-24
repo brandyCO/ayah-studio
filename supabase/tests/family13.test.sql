@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(56);
+select plan(60);
 
 insert into auth.users (id, email) values
   ('a1a1a1a1-0000-0000-0000-000000000001', 'amina@example.com'),
@@ -50,8 +50,10 @@ select throws_ok($$ select fam_create('Guest', '18+') $$, '42501', null, 'no fam
 -- 2. Nobody reads the tables directly; sharing is each person's own choice.
 select pg_temp.act_as('b2b2b2b2-0000-0000-0000-000000000002');
 select throws_ok($$ select * from public.fam_members $$, '42501', null, 'no direct table access');
-select is((select m ->> 'figure' from jsonb_array_elements(fam_state() -> 'members') m where m ->> 'name' = 'Amina'), null,
-  'a member who does not share shows no character or streak');
+select isnt((select m ->> 'figure' from jsonb_array_elements(fam_state() -> 'members') m where m ->> 'name' = 'Amina'), null,
+  'a member who does not share is still there as themselves: name and character');
+select is((select (m -> 'streak') || (m -> 'days') || (m -> 'today') from jsonb_array_elements(fam_state() -> 'members') m where m ->> 'name' = 'Amina'),
+  '[null, null, null]'::jsonb, 'but no streak and nothing of their week');
 select pg_temp.act_as('a1a1a1a1-0000-0000-0000-000000000001');
 select is((fam_set_share(true) -> 'me' ->> 'share')::boolean, true, 'the organiser turns on sharing');
 select pg_temp.act_as('b2b2b2b2-0000-0000-0000-000000000002');
@@ -164,7 +166,16 @@ select throws_ok(format($$ select fam_cheer(%L, 'cheer', 1) $$, (select v from t
 reset role;
 insert into public.rank_blocks values ('d4d4d4d4-0000-0000-0000-000000000004', 'c3c3c3c3-0000-0000-0000-000000000003');
 select pg_temp.act_as('d4d4d4d4-0000-0000-0000-000000000004');
-select throws_ok(format($$ select fam_join(%L, '18+') $$, (select v from t where k = 'token')), 'P0002', null, 'no joining a family with someone you blocked');
+select is(fam_join((select v from t where k = 'token'), '18+') ->> 'error', 'code', 'no joining a family with someone you blocked');
+select is(fam_join('000000', '18+') ->> 'error', 'code', 'a wrong code is answered, not raised');
+reset role;
+select is((select count(*)::int from public.fam_join_tries where user_id = 'd4d4d4d4-0000-0000-0000-000000000004'), 2,
+  'and both wrong tries are counted');
+insert into public.fam_join_tries (user_id) select 'd4d4d4d4-0000-0000-0000-000000000004' from generate_series(1, 8);
+select pg_temp.act_as('d4d4d4d4-0000-0000-0000-000000000004');
+select throws_ok($$ select fam_join('000001', '18+') $$, '22023', null, 'the eleventh try today is refused');
+reset role;
+delete from public.fam_join_tries;
 reset role;
 delete from public.rank_blocks;
 

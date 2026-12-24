@@ -285,15 +285,16 @@ begin
                               or (p ~ '^[A-Za-z0-9]{16}$' and token = p and token_until > now()))
     for update;
   if not found then
+    -- Answered, not raised: a raise would roll the try back and leave codes open to guessing.
     insert into public.fam_join_tries (user_id) values (me);
-    raise exception 'That code is not valid any more' using errcode = 'P0002';
+    return jsonb_build_object('error', 'code');
   end if;
   if (select count(*) from public.fam_members where family = f.id) >= 6 then
     raise exception 'This family is full' using errcode = '22023';
   end if;
   if exists (select 1 from public.rank_blocks k join public.fam_members o on o.family = f.id
              where (k.blocker = me and k.blocked = o.user_id) or (k.blocker = o.user_id and k.blocked = me)) then
-    raise exception 'That code is not valid any more' using errcode = 'P0002';
+    return jsonb_build_object('error', 'code');   -- the same answer as a wrong code
   end if;
   insert into public.fam_members (family, user_id, mid, age_band, eu, base_days, base_kept)
     values (f.id, me, public.fam_rand(8, 'abcdefghijkmnpqrstuvwxyz23456789'), p_age, coalesce(p_eu, false), b,
@@ -329,7 +330,8 @@ begin
     'members', (select coalesce(jsonb_agg(jsonb_build_object(
         'mid', m.mid, 'role', m.role, 'share', m.share, 'joined_at', m.joined_at,
         'name', public.fam_name(m.user_id),
-        'figure', case when m.share then (select figure from public.rank_players where user_id = m.user_id) end,
+        -- who is in the family is no secret inside it: the name and the character always, the week only when shared
+        'figure', (select figure from public.rank_players where user_id = m.user_id),
         'streak', case when m.share then (select streak from public.rank_players where user_id = m.user_id) end,
         -- this week's days with points (Saturday bit 0 … Friday bit 6) and whether today counts yet, on their own
         -- clock (Ranks days are Islamic days: after Maghrib it is already tomorrow's)
