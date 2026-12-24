@@ -180,7 +180,7 @@ function highlightAt(a: TimedAyah, ev: TimedEvent, t: number, color: string): Hi
 
 /** When each token of the event's lines starts being recited (reading order), for the 'recite'
  *  effect. Only real word timings (rule 8): without them, null (the words then come in one by one). */
-function wordStarts(a: TimedAyah, ev: TimedEvent): number[] | null {
+export function wordStarts(a: TimedAyah, ev: TimedEvent): number[] | null {
   if (!a.seq || !ev.ar.counts) return null;
   const first = new Map<number, number>();
   for (const r of a.seq) if (r[1] >= ev.start - 0.05 && !first.has(r[0])) first.set(r[0], r[1]);
@@ -199,7 +199,7 @@ function wordStarts(a: TimedAyah, ev: TimedEvent): number[] | null {
 /** 'recite': the translation is uncovered at the pace of the recitation (its words spread evenly from
  *  the first recited word to the last), never ahead of the reciter. Pacing only: a translation's words
  *  do not match the Arabic one to one, so this is never shown as word sync. */
-function enPacing(lines: string[], ar: number[] | null, start: number, end: number): number[] | null {
+export function enPacing(lines: string[], ar: number[] | null, start: number, end: number): number[] | null {
   if (!ar || !ar.length) return null;
   const a = Math.max(start, ar[0]), z = Math.min(end - 0.6, ar[ar.length - 1]);
   if (z <= a) return null;

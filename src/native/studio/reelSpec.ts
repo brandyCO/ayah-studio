@@ -11,7 +11,7 @@
 import { AR_LINE, EN_LINE, FONT_EN_ELEGANT, FONT_EN_ROUND, FONT_EN_SANS, H, SAFE, setFrame, TITLE_SIZES, W, type Fit } from '../../engine/layout';
 import { GRADES, darkK, GRAIN_DEFAULT, SCRIM_STRENGTH, VIGNETTE_DEFAULT } from '../../engine/moods';
 import { markShown } from '../../engine/mark';
-import { textPlaces } from '../../engine/render';
+import { enPacing, textPlaces, wordStarts } from '../../engine/render';
 import { isGl, sceneSpans } from '../../engine/scenes';
 import { touchLevel } from '../../engine/touches';
 import { hasAdjust } from '../../engine/adjust';
@@ -35,6 +35,8 @@ export interface SpecText {
   op: number;
   /** Word highlight (Arabic, with word timings): words of the event, words per line, [word, start, end] reel times. */
   hl?: { first: number; counts: number[]; words: string[]; seq: [number, number, number][]; color: string };
+  /** 'recite': reel time each word starts (Arabic: its recitation; translation: paced along it). */
+  words?: number[] | null;
 }
 
 export interface SpecTitle { t0: number; t1: number; top: number; name: string | null; ref: string }
@@ -87,7 +89,6 @@ function gradeLayers(g: string | undefined, amount: number): [string, string][] 
 export function unsupported(project: Project, tl: Timeline): string[] {
   const out: string[] = [];
   if (project.cinema) out.push('cinema');
-  if (['recite', 'cascade', 'goldline'].includes(project.textEffect)) out.push('word-motion');
   if (project.touches?.some((x) => [0, tl.duration / 2, tl.duration].some((t) => touchLevel(project.touches, project.touchSpans, x, t) > 0) || project.touchSpans?.[x])) out.push('touches');
   if (project.motion && (project.motion.text || project.motion.bg || project.motion.en || project.motion.title)) out.push('motion');
   if (project.overlays?.length) out.push('overlays');
@@ -124,7 +125,7 @@ export function reelSpec(project: Project, tl: Timeline, media: SpecMedia[], ran
   const cuts = edges(tl);
   const text: SpecText[] = [];
   const titles: SpecTitle[] = [];
-  const same = (a: SpecText, b: SpecText) => a.g0 === b.g0 && a.g1 === b.g1 && a.top === b.top && a.font === b.font && a.lines.join('\n') === b.lines.join('\n');
+  const same = (a: SpecText, b: SpecText) => a.g0 === b.g0 && a.g1 === b.g1 && a.top === b.top && a.font === b.font && a.lines.join('\n') === b.lines.join('\n') && (a.words ?? []).join() === (b.words ?? []).join();
   const push = (x: SpecText) => {
     const last = [...text].reverse().find((y) => y.font === x.font && y.t1 === x.t0);
     if (last && same(last, x)) last.t1 = x.t1; else text.push(x);
@@ -134,8 +135,9 @@ export function reelSpec(project: Project, tl: Timeline, media: SpecMedia[], ran
     if (t1 - t0 < 1e-6) continue;
     const t = (t0 + t1) / 2;
     const { ayah, ev, en, arTop, enTop, titleTop } = textPlaces(t, project, tl);
+    const arWords = project.textEffect === 'recite' && ev && ayah ? wordStarts(ayah, ev) : null;
     if (ev && ayah) {
-      push({
+      push({ words: arWords,
         t0, t1, g0: ev.start, g1: ev.end, lines: ev.ar.lines, size: ev.ar.size, lh: AR_LINE, top: arTop, font: 'ar', dir: 'rtl',
         color: project.colors.ar, op: 1,
         hl: project.highlight && ayah.seq && ev.ar.counts
@@ -145,7 +147,7 @@ export function reelSpec(project: Project, tl: Timeline, media: SpecMedia[], ran
     }
     if (en) {
       const dir = project.translationMode === 'words' ? 'ltr' : tl.translation.dir;
-      push({ t0, t1, g0: en.start, g1: en.end, lines: (en as Fit).lines, size: en.size, lh: EN_LINE, top: enTop, font: fontOf(lay.enFont), dir, color: project.colors.en, op: 0.92 });
+      push({ t0, t1, g0: en.start, g1: en.end, lines: (en as Fit).lines, size: en.size, lh: EN_LINE, top: enTop, font: fontOf(lay.enFont), dir, color: project.colors.en, op: 0.92, words: project.textEffect === 'recite' ? enPacing((en as Fit).lines, arWords, en.start, en.end) : null });
     }
     const head = headerAyah(tl, t);
     const name = project.surahName !== false ? head.surah.ar : null;
