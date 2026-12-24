@@ -7,9 +7,10 @@
 import { Egg, Lathe, View, curve, fill, inside, leaf, line, mass, oval, poly, shift, soften, type P2, type P3, type Tone } from '../../costume3d';
 import { HEAD_D, headShade } from '../common';
 import { COSTUME_KIT } from '../../figure';
-import { type V3 } from '../../rig/skeleton';
-import { HEAD, deepLathe, type Costume, type Move, type Piece } from '../kit/build';
-import { mix, soft, type Frame, type Stance, type SuitPose } from '../kit/frame';
+import { mat, type V3 } from '../../rig/skeleton';
+import { HEAD, deepLathe, type Costume, type Move, type Now, type Piece, type Pose } from '../kit/build';
+import { grown, mix, soft, turned, type Frame, type Stance, type SuitPose } from '../kit/frame';
+import { leads } from '../kit/mover';
 import { bareDeep, bareFace, clothCuff } from '../kit/parts';
 
 const VOILE: Tone = { c: '#36B9B1', sh: '#0E5C66', op: 0.48, hi: '#7FDCD3' }, SHAWL: Tone = { c: '#F58A2C', sh: '#A8331C', op: 0.46, hi: '#FFB55E' };
@@ -57,12 +58,93 @@ function sailArt(F: Frame) {
   return line(fringe, GOLD, 3.2) + mass([out], SHAWL, { dx: -10, dy: -4, cast: folds, over: mass([band], BORDER, { dx: -3, dy: -2, over: dots }) + line(curve(edge), GOLD, 2.6) });
 }
 
-const beats: Move[] = [];
-const O = 0.5, LOOP = 6;
+/** The top of the dabqaad's bowl, where the smoke leaves it. */
+function potTop(F: Frame): V3 { const [, e1, w1] = F.arms[1], a1 = Math.atan2(w1[1] - e1[1], w1[0] - e1[0]); return [w1[0] + Math.cos(a1) * 30, w1[1] + Math.sin(a1) * 30 - 2 - 56, 0]; }
+const PUFFS = 8, SHEET: P2 = [0, 120], TENT: P2 = [0, 168];
+/** The garbasaar on its own, falling: a long shawl in the air, its border and fringe, waving as it comes down. */
+function sheetArt() {
+  const [cx, cy] = SHEET, top = wavy([cx - 110, cy - 30], [cx + 110, cy - 30], -10, 1, 5), bot = wavy([cx + 110, cy + 30], [cx - 110, cy + 30], -10, 1, 5);
+  const out = poly(soften([...top, ...bot], 3)), band = poly([...bot, ...bot.map(([x, y]) => [x, y - 12] as P2).reverse()]);
+  const fringe = bot.filter((_, i) => i % 2 === 0).map(([x, y]) => `M${n(x)},${n(y)}l0,9`).join('');
+  const folds = [-60, -10, 45].map((x) => leaf(soften([[cx + x, cy - 26], [cx + x + 8, cy], [cx + x - 2, cy + 22]], 6), 6));
+  return line(fringe, GOLD, 3.2) + mass([out], SHAWL, { dx: -6, dy: -6, cast: folds, over: mass([band], BORDER, { dx: -2, dy: -2, over: bot.filter((_, i) => i % 3 === 1).map(([x, y]) => `<circle cx="${n(x)}" cy="${n(y - 6)}" r="2.3" fill="${GOLD}"/>`).join('') }) + line(curve(bot), GOLD, 2.4) });
+}
+/** Landed: the shawl lies over her like a little tent, a red border and fringe round its foot on the ground. */
+function tentArt() {
+  const [cx] = TENT, foot = 212, P: P2[] = soften([[cx - 112, foot], [cx - 96, foot - 40], [cx - 64, foot - 92], [cx - 20, foot - 116], [cx + 24, foot - 114], [cx + 66, foot - 88], [cx + 96, foot - 38], [cx + 114, foot]], 10);
+  const rim = wavy([cx + 114, foot], [cx - 112, foot], 6, 2, 3), band = poly([...rim, ...rim.map(([x, y]) => [x, y - 13] as P2).reverse()]);
+  const fringe = rim.filter((_, i) => i % 2 === 0).map(([x, y]) => `M${n(x)},${n(y)}l0,8`).join('');
+  const folds = [[-50, -0.5], [0, 0], [48, 0.5]].map(([x, k]) => leaf(soften([[cx + x * 0.3, foot - 110], [cx + x * 0.8 + k * 6, foot - 60], [cx + x * 1.1, foot - 10]], 6), 7));
+  return `<ellipse cx="${cx}" cy="${foot + 2}" rx="120" ry="10" fill="#000" fill-opacity=".12"/>` + line(fringe, GOLD, 3.2) + mass([poly([...P, ...rim])], SHAWL, { dx: -10, dy: -6, cast: folds, over: mass([band], BORDER, { dx: -2, dy: -2, over: rim.filter((_, i) => i % 3 === 1).map(([x, y]) => `<circle cx="${n(x)}" cy="${n(y - 6.5)}" r="2.3" fill="${GOLD}"/>`).join('') }) + line(curve(rim), GOLD, 2.4) });
+}
+/** How the sail moves: it fills round (the free edge out to a circle about its middle, the edge at her back and the corner in
+ *  her fist stay), and a ripple runs along it (two waves a quarter apart, so the play can turn them into one that travels). */
+function sailMoves(F: Frame) {
+  const P = sailPts(F), c: P2 = [mix(mix(P.tip[0], P.low[0], 0.5), P.hip[0], 0.3), mix(mix(P.tip[1], P.low[1], 0.5), P.hip[1], 0.3)];
+  const free = [...wavy(P.tip, P.low, 30, 0, 0), ...wavy(P.low, P.hip, 12, 0, 0).slice(1)], R = Math.max(...free.map(([x, y]) => Math.hypot(x - c[0], y - c[1]))) * 1.04;
+  // (the edge's distance from the middle, by direction: the sail's own shape, to be pushed out to a circle)
+  const edgeAt = (a: number) => { let best = 1e9, r = R * 0.6; for (const [x, y] of free) { const b = Math.atan2(y - c[1], x - c[0]), d = Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a))); if (d < best) { best = d; r = Math.hypot(x - c[0], y - c[1]); } } return r; };
+  const back = [P.head, P.back, P.hip], segD = (x: number, y: number) => Math.min(...back.slice(1).map((b, i) => { const a = back[i], dx = b[0] - a[0], dy = b[1] - a[1], u = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy))); return Math.hypot(x - a[0] - dx * u, y - a[1] - dy * u); }));
+  const w = (x: number, y: number) => soft((segD(x, y) - 6) / 46) * soft((Math.hypot(x - P.tip[0], y - P.tip[1]) - 8) / 34);
+  const fill = { by: 'fill', d: (_p: V3, x: number, y: number): V3 => { const a = Math.atan2(y - c[1], x - c[0]), k = R / Math.max(20, edgeAt(a)) - 1; return [(x - c[0]) * (k + 0.16) * w(x, y), (y - c[1]) * k * 0.92 * w(x, y) - 10 * w(x, y), 0]; } };
+  const rip = (by: string, ph: number) => ({ by, d: (_p: V3, x: number, y: number): V3 => { const a = Math.atan2(y - c[1], x - c[0]), r = Math.hypot(x - c[0], y - c[1]) / R, q = 7 * Math.sin(a * 3 + ph) * w(x, y) * r; return [Math.cos(a) * q, Math.sin(a) * q, 0]; } });
+  // (the smoke inside it: soft pale clouds in the shawl's middle, seen through the voile of it)
+  const haze = `<defs><radialGradient id="smz"><stop offset="0" stop-color="#FFF4E0" stop-opacity=".55"/><stop offset="1" stop-color="#FFF4E0" stop-opacity="0"/></radialGradient></defs><ellipse cx="${n(c[0] - 6)}" cy="${n(c[1] + 4)}" rx="${n(R * 0.62)}" ry="${n(R * 0.5)}" fill="url(#smz)"/>`;
+  return { morph: [fill, rip('ripA', 0), rip('ripB', Math.PI / 2)], haze, mid: c, R };
+}
+
+// ---------- the scene
+const LOOP = 8.4, O = 2.4;
+/** Its moments. */
+const T = { land: 1.1, wig: 1.32, pop: 1.86, home: 2.25, idea: O + 0.9, waft: O + 1.45, puff1: O + 1.9, puff2: O + 2.4, puff3: O + 2.9, lift: O + 3.45, high: O + 3.9, let: O + 4.75, down: O + 5.15, touch: O + 6.05, laugh: O + 6.3, back: O + 7.3 };
+/** The idea: a sly look down at the dabqaad, the head tipped to it. */
+const IDEA: Pose = { a1: 40, b1: 34, w1: -15, hy: -16, hr: 10, hp: -8, hh: 4, bend: 2, roll: 2, px: 2 };
+/** Wafting: the dabqaad up high and out, swirled like a call: come, come into the shawl. */
+const up1 = (a: number, b: number): Pose => ({ a1: a, b1: b, w1: 19.23 - b });
+const WAFT: Pose = { ...up1(-30, -64), f1: 32, s1: -12, hy: 10, hr: -10, hp: 10, hh: -6, bend: -3, bend2: -5, roll: -3, px: -2 };
+/** Lift-off: up and away, toes stretched long, the sail a full round over her, the incense flung out for balance, eyes wide. */
+const LIFT: Pose = { a0: 236, b0: 256, f0: 46, s0: -18, ...up1(-6, -24), f1: 32, s1: -16, fill: 1, hp: 16, hr: -6, hy: 4, hh: -9, tall: 1.1, py: -6, press: -0.03, bend: -6, bend2: -8, heel0: 56, heel1: 64, x0: -8, x1: 10, roll: -4 };
+/** Laughing on the ground again: folded a little, the head down, shoulders up. */
+const LAUGH: Pose = { a1: 40, b1: 50, w1: -30, s0: -6, s1: -8, hp: -10, hr: 8, hy: 6, hh: 6, bend: 6, bend2: 6, tall: 0.97, py: 4, press: 0.02, roll: 3 };
+const R0 = { a0: 224.18605099703805, b0: 246.96359613142454, f0: 45.739221279991426 };
+
+const beats: Move[] = [
+  // ---- the opening: the garbasaar floats down out of the sky alone and settles like a little tent; it twitches; she pops
+  //      up out from under it and it flies up into her hand, full of air, then settles round her
+  { at: 0, in: 0.001, feel: 'soft', to: { press: 0.1, tall: 0.85, py: 14, fill: 1 } },
+  { at: T.pop - 0.01, in: 0.001, feel: 'soft', to: { press: 0.08, tall: 0.86, py: 12, fill: 1, hp: -8, hh: 8 } },
+  { at: T.pop, in: 0.14, feel: 'snap', to: { press: -0.04, tall: 1.12, py: -12, up: 26, heel0: 30, heel1: 36, hp: 14, hh: -8, s0: -14, s1: -10 } },
+  { at: T.pop + 0.2, in: 0.18, feel: 'soft', to: { up: 0, press: 0.05, tall: 0.96, py: 8, heel0: 0, heel1: 0, hp: -4, hh: 4 } },
+  { at: T.pop + 0.3, in: 0.4, feel: 'soft', to: { fill: 0 } },
+  { at: T.home, in: 0.3, feel: 'pop', to: 'rest', lag: leads(0.03, 0, 0.05) },
+  // ---- the round: the incense goes up into the shawl
+  { at: T.idea, in: 0.3, feel: 'pop', to: IDEA, lag: leads(0.06, 0, 0) },
+  { at: T.waft, in: 0.3, feel: 'pop', to: WAFT, lag: leads(0, 0.03, 0.05) },
+  ...[0, 1, 2, 3].map((j): Move => ({ at: T.waft + 0.32 + j * 0.26, in: 0.24, feel: 'soft', to: j % 2 ? up1(-30, -64) : up1(-14, -86) })),
+  // (it fills in steps, and with each she goes up a little more on her toes, and looks up at it)
+  { at: T.puff1, in: 0.16, feel: 'pop', to: { fill: 0.3, heel0: 10, heel1: 14, tall: 1.02, py: -2 } },
+  { at: T.puff2, in: 0.16, feel: 'pop', to: { fill: 0.58, heel0: 20, heel1: 26, tall: 1.04, py: -4, hy: 18, hr: -14, a0: 230 } },
+  { at: T.puff3, in: 0.16, feel: 'pop', to: { fill: 0.82, heel0: 32, heel1: 40, tall: 1.06, py: -6, s0: -10, a0: 234, b0: 254 } },
+  { at: T.lift - 0.12, in: 0.1, feel: 'soft', to: { tall: 0.97, py: 3, heel0: 24, heel1: 30 } },
+  { at: T.lift, in: 0.26, feel: 'snap', to: { ...LIFT, up: 70 }, lag: leads(0, 0.02, 0.04) },
+  { at: T.high, in: 0.55, feel: 'soft', to: { up: 96, ...up1(4, -10), hy: -4, hr: 6 } },
+  // (she lets a little out at the corner: a puff of smoke escapes, the sail sags, and down she floats like a leaf)
+  { at: T.let, in: 0.18, feel: 'pop', to: { fill: 0.6, a0: 230, s0: -6, hy: -18, hr: -8, hp: 4 } },
+  { at: T.down, in: 0.9, feel: 'soft', to: { up: 0 } },
+  { at: T.down, in: 0.45, feel: 'soft', to: { px: 8, roll: 5, hr: 8, x0: 4, x1: -4 } }, { at: T.down + 0.45, in: 0.45, feel: 'soft', to: { px: -6, roll: -4, hr: -6, x0: -4, x1: 6 } },
+  { at: T.touch, in: 0.12, feel: 'snap', to: { press: 0.05, py: 9, heel0: 0, heel1: 0, x0: 0, x1: 0, px: 0, tall: 0.95, fill: 0.2 } },
+  { at: T.laugh, in: 0.3, feel: 'pop', to: { ...LAUGH, fill: 0, ...R0, s0: -6 }, lag: leads(0.03, 0, 0.04) },
+  { at: T.back, in: 0.4, feel: 'soft', to: 'rest', lag: leads(0.03, 0, 0.05) },
+];
 
 export const somali: Costume = {
   id: 'somali', who: { body: 1, skin: SKIN_I, hair: 0, beard: 0 }, stance: STANCE, heads: [0, 30], swaps: [15],
   film: { bg: 'F6D9A8', at: [-10, 40], high: 470 },
+  own(F) {
+    const tp = sailPts(F).tip, pt = potTop(F), o: Record<string, { on: string; at: V3 }> = { whiffB: { on: 'hand0', at: [tp[0], tp[1], 0] }, midB: { on: 'chest', at: [sailMoves(F).mid[0], sailMoves(F).mid[1], 0] }, topB: { on: 'head', at: F.inHead([-10, -250, 0])[0] }, sheetB: { on: 'world', at: [SHEET[0], SHEET[1], 0] }, tentB: { on: 'world', at: [TENT[0], TENT[1], 0] } };
+    for (let i = 0; i < PUFFS; i++) o[`pf${i}`] = { on: 'hand1', at: pt };
+    return o;
+  },
   body(f, F, k) {
     const v = F.view, B = DIRAC, bodyD = B.outline(v, 48, HEM), deepB = deepLathe(B, v), shade = headShade(f, v, F.pose, 2, 10), legs = F.pose.legs;
     // ---- under the hem only her sandals
@@ -70,6 +152,8 @@ export const somali: Costume = {
       const a = legs[i][2], yaw = ((i ? 1 : -1) * (F.pose.feet?.[i].yaw ?? 8) * Math.PI) / 180, c = Math.cos(yaw), q = Math.sin(yaw), Pp = (x: number, y: number, z: number): P3 => [a[0] + x * c + z * q, y, a[2] + 3 - x * q + z * c], yd = (yaw * 180) / Math.PI;
       return mass([new Egg(Pp(0, 210, 12), [13.5, 4.5, 24], 0, yd).outline(v)], SOLE) + mass([new Egg(Pp(0, 206, 16), [12, 6, 18], -3, yd).outline(v)], { c: '#C98262', sh: '#7A3A2A', op: 0.5 }, { dx: -2, dy: -2 });
     };
+    // ---- aloft: the feet hang, toes stretched down, a sandal strap over each
+    const pointed = (i: 0 | 1) => { const x = legs[i][2][0] + (i ? 3 : -3), d = i ? 4 : -2, SK = { c: '#C98262', sh: '#7A3A2A', op: 0.5 }; const P: P2[] = soften([[x - 7, 192], [x + 6, 192], [x + 7, 200], [x + 9 + d * 0.5, 208], [x + 7 + d, 217], [x + 2 + d, 221], [x - 3 + d * 0.6, 218], [x - 6, 210], [x - 9, 202]], 5), sole: P2[] = soften([[x + 9 + d * 0.5, 210], [x + 7 + d, 218], [x + 2 + d, 222], [x - 3 + d * 0.6, 219]], 4); return mass([poly(P)], SK, { dx: -2, dy: -1 }) + line(curve(sole), SOLE.c, 3.2) + line(curve(soften([[x - 6, 207], [x + 1, 204], [x + 8, 205]], 3)), SOLE.c, 3.4) + `<circle cx="${n(x + 1)}" cy="${n(204.5)}" r="2.2" fill="${GOLD}"/>`; };
     // ---- the dirac: voile, gold round the neck, three big pale blossoms near the hem, soft folds where it falls
     const neck = (y: number): P2[] => Array.from({ length: 37 }, (_, q) => { const t = -180 + q * 10; return [t, y + 3 * Math.cos((t * Math.PI) / 180)]; });
     const band = B.patch([...neck(50), ...neck(56).reverse()], v);
@@ -93,17 +177,25 @@ export const somali: Costume = {
     const drapeEdge = soften([[-24, 58], [-14, 76], [-12, 100], [-20, 124], [-30, 140]], 8), drapeIn = drapeEdge.map(([x, y]) => [x - 9, y + 1] as P2);
     const drape = mass([poly(drapeP)], SHAWL, { dx: -6, dy: -4, cast: [leaf(soften([[-50, 60], [-34, 92], [-40, 132]], 6), 7), leaf(soften([[-30, 64], [-22, 96], [-28, 128]], 6), 5)], over: mass([poly([...drapeEdge, ...drapeIn.reverse()])], BORDER, { dx: -2, dy: -1 }) + line(curve(drapeEdge), GOLD, 2.4) });
     const tuft = (() => { const [, e0, w0] = F.arms[0], a = Math.atan2(w0[1] - e0[1], w0[0] - e0[0]), c: P2 = [w0[0] + Math.cos(a) * 24, w0[1] + Math.sin(a) * 24 - 16]; const T: P2[] = soften([[c[0] - 12, c[1] + 6], [c[0] - 6, c[1] - 6], [c[0] + 4, c[1] - 12], [c[0] + 18, c[1] - 4], [c[0] + 22, c[1] + 12], [c[0] + 10, c[1] + 8], [c[0] + 2, c[1] + 10]], 4), E: P2[] = soften([[c[0] + 4, c[1] - 12], [c[0] + 18, c[1] - 4], [c[0] + 22, c[1] + 12]], 4); return mass([poly(T)], SHAWL, { dx: -3, dy: -3, over: line(poly(E, false), BORDER.c, 4) + E.filter((_, i) => i % 3 === 1).map(([x, y]) => `<path d="M${n(x)},${n(y)}l2,7" stroke="${GOLD}" stroke-width="2.4" stroke-linecap="round"/>`).join('') }); })();
+    const SM = sailMoves(F), tp = sailPts(F).tip, WHIFF = [[0, -6, 9], [10, -14, 7], [-6, -18, 6], [4, -26, 5]].map(([x, y, r]) => `<circle cx="${n(tp[0] + x)}" cy="${n(tp[1] + y)}" r="${r}" fill="#F2EEF6" fill-opacity=".85"/>`).join('');
+    const pt = potTop(F), PUFF = [[0, 0, 11], [-9, 4, 8], [9, 3, 8], [2, -7, 8]].map(([x, y, r]) => `<circle cx="${n(pt[0] + x)}" cy="${n(pt[1] + y)}" r="${r}" fill="#F4F0F8" fill-opacity=".62"/>`).join('') + `<circle cx="${n(pt[0] - 3)}" cy="${n(pt[1] - 2)}" r="5" fill="#FFFFFF" fill-opacity=".55"/>`;
     const sailOn = (p: V3) => { const h = F.arms[0][2], d = Math.hypot(p[0] - h[0], p[1] - h[1]), u = Math.exp(-((d / 70) ** 2)); return [['hand0', u], ['chest', 1 - u]] as [string, number][]; };
     return [
+      { name: 'sheet', svg: sheetArt(), on: 'sheetB', cell: 12, placed: true, morph: [{ by: 'sw', d: (_p: V3, x: number): V3 => [0, 12 * Math.sin((x - SHEET[0]) / 34), 0] }], when: { by: 'stage', is: 1 } },
+      { name: 'tent', svg: tentArt(), on: 'tentB', cell: 10, placed: true, morph: [{ by: 'bump', d: (_p: V3, x: number, y: number): V3 => { const k = Math.exp(-(((x - 6) / 34) ** 2)) * soft((200 - y) / 60); return [0, -22 * k, 0]; } }, { by: 'sq', d: (_p: V3, x: number, y: number): V3 => [x * 0.12, (212 - y) * 0.2, 0] }], when: { by: 'stage', is: 2 } },
       ...k.floor({ rx: 70 }),
-      { name: 'sail', svg: sailArt(F), on: sailOn, cell: 10, placed: true },
+      { name: 'sail', svg: sailArt(F), on: sailOn, cell: 10, placed: true, morph: SM.morph },
+      { name: 'haze', svg: SM.haze, on: sailOn, cell: 10, placed: true, morph: SM.morph, fade: 'haze' },
+      { name: 'whiff', svg: WHIFF, on: 'whiffB', cell: 40, placed: true },
       ...(far === 1 ? arm(1) : []), ...(far === 0 ? arm(0) : []),
-      k.foot(far, foot(far)), k.foot(near, foot(near)),
+      { ...k.foot(far, foot(far)), when: { by: 'aloft', is: 0 } }, { ...k.foot(near, foot(near)), when: { by: 'aloft', is: 0 } },
+      ...([far, near] as const).map((i): Piece => ({ name: `point${i}`, svg: pointed(i), on: `cuff${i}`, cell: 6, placed: true, when: { by: 'aloft', is: 1 } })),
       { name: 'neck', svg: fill(new Lathe([[40, 18, 18], [60, 20, 19]]).outline(v), SKIN.c), on: 'neck', cell: 40 },
       { name: 'dress', svg: dress, on: F.robe(0.25), deep: deepB, cell: 8, morph: [k.breath(0.02)] },
       { name: 'drape', svg: drape, on: (p: V3) => F.trunk(p[1]), cell: 8 },
       HEAD,
       ...(near === 1 ? arm(1) : []), ...(near === 0 ? arm(0) : []),
+      ...Array.from({ length: PUFFS }, (_, i): Piece => ({ name: `pf${i}`, svg: PUFF, on: `pf${i}`, cell: 40, placed: true })),
     ];
   },
   head(f, v) {
@@ -118,9 +210,58 @@ export const somali: Costume = {
     ];
   },
   play: {
-    open: O, loop: LOOP, base: {}, beats,
-    faces: { warm: { xp: 'happy', gaze: [-0.3, -0.1] } },
-    mood: [[0, 'warm']],
+    open: O, loop: LOOP, base: { fill: 0, haze: 0 }, beats, lag: { fill: 0.03, haze: 0 },
+    faces: {
+      warm: { xp: 'happy', gaze: [-0.3, -0.1] }, part: { xp: 'happy', act: { mouth: 'part' } }, oh: { xp: 'wow', act: { mouth: 'oh' } },
+      dome: { xp: 'happy', gaze: [-0.4, -0.7], act: { mouth: 'part' } },
+      sly: { xp: 'aside', gaze: [0.8, 0.6], act: { mouth: 'side', lids: { l: [0.35, 0.15], r: [0.35, 0.15] } } },
+      waft: { xp: 'happy', gaze: [-0.7, -0.6], act: { mouth: 'side' } }, look: { xp: 'wow', gaze: [-0.8, -0.8], act: { mouth: 'oh' } },
+      wide: { xp: 'excited', gaze: [0.2, 0.7], act: { mouth: 'oh', lids: { l: [0, 0], r: [0, 0] } } }, glee: { xp: 'excited', gaze: [0.5, 0.3], act: { mouth: 'cheer', lids: { l: [0.4, 0.4], r: [0.4, 0.4], arch: 1 } } },
+      oops: { xp: 'wow', gaze: [-0.8, -0.7], act: { mouth: 'oh', lids: { l: [0.1, 0.1], r: [0.1, 0.1] } } },
+      laugh: { xp: 'excited', act: { mouth: 'cheer', lids: { l: [0.7, 0.7], r: [0.7, 0.7], arch: 1, shut: true } } },
+    },
+    mood: [[0, 'dome'], [0.6, 'dome/half'], [0.66, 'dome'], [T.land - 0.04, 'oh'], [T.land + 0.08, 'laugh'], [T.home + 0.1, 'warm/half'], [T.home + 0.16, 'warm'],
+      [O, 'warm'], [O + 0.5, 'warm/half'], [O + 0.55, 'warm'], [T.idea, 'part'], [T.idea + 0.05, 'sly'], [T.waft, 'waft'], [T.puff2, 'look'], [T.lift - 0.04, 'oh'], [T.lift + 0.02, 'wide'],
+      [T.high, 'glee'], [T.let, 'oops'], [T.down + 0.3, 'glee'], [T.touch, 'oh'], [T.laugh, 'laugh'], [T.back, 'warm/half'], [T.back + 0.06, 'warm']],
     hands: [[[0, 'fist']], [[0, 'fist']]],
+    play({ t, C }) {
+      // (aloft: she bobs on it)
+      const air = soft((t - T.lift) / 0.3) * (1 - soft((t - T.touch + 0.3) / 0.3)); C.up += Math.sin((t - T.lift) * 5.2) * 5 * air; C.heel0 += Math.sin((t - T.lift) * 4.1) * 5 * air; C.heel1 += Math.sin((t - T.lift) * 4.1 + 1.4) * 5 * air;
+      C.haze = Math.min(1, Math.max(0, C.fill * 1.3));
+    },
+    own(q: Now) {
+      const { t, C, P, p, L } = q, set = (k: string, s: number, dx = 0, dy = 0) => { const M = P[k]; P[k] = mat(grown(Array.from(M).slice(0, 9), Math.max(0.001, s), Math.max(0.001, s)), [M[9] + dx, M[10] + dy, M[11]]); };
+      if (Math.abs(C.up) > 1) { set('sole0', 0); set('sole1', 0); }
+      p.aloft = C.up > 14 ? 1 : 0;
+      // (the opening: the shawl alone falls like a leaf, side to side, turning; it lands and is a tent; it twitches twice;
+      //  she is under it, unseen, until it pops)
+      p.stage = t < T.land ? 1 : t < T.pop + 0.1 ? 2 : 0;
+      // (as she pops up the tent whips up off her, towards her hand, and is the sail)
+      if (t >= T.pop && t < T.pop + 0.1) { const u = (t - T.pop) / 0.1; p.bump = 0; p.sq = -0.3 * u; P.tentB = mat(grown(turned(-20 * u), 1 - 0.35 * u, 1 + 0.4 * u), [TENT[0] - 50 * u, TENT[1] - 90 * u, 0]); }
+      if (t < T.pop) {
+        p.hand0 = -1; p.hand1 = -1;
+        for (const a of ['arm0', 'arm1']) L[a] = [[0, 200, 0], [0, 200.01, 0], [0, 200.02, 0]];
+        for (const k in P) if (k !== 'sheetB' && k !== 'tentB' && k !== 'world') P[k] = mat(grown(turned(0), 0.001, 0.001), [0, 200, 0]);
+        const u = Math.min(1, t / T.land), e = 1 - (1 - u) * (1 - u) * (1 - u) * 0.4 - (1 - u) * 0.6, sway = Math.sin(u * Math.PI * 2.5) * (1 - u);
+        P.sheetB = mat(grown(turned(sway * 16), 1 - 0.25 * Math.abs(sway), 1), [SHEET[0] + sway * 60, -360 + (TENT[1] + 10 - -360) * e, 0]);
+        p.sw = Math.sin(t * 9) * (1 - u * 0.5);
+        const w = t - T.land, land = Math.max(0, 1 - w / 0.12), wg = (a: number) => Math.max(0, Math.sin(Math.min(1, Math.max(0, (t - a) / 0.2)) * Math.PI));
+        p.sq = t >= T.land ? land * 0.5 - wg(T.wig) * 0.15 : 0; p.bump = wg(T.wig) + wg(T.wig + 0.26) * 1.2 + wg(T.pop - 0.16) * 0.6;
+        P.tentB = mat(turned(Math.sin(t * 30) * wg(T.wig + 0.26) * 2), [TENT[0], TENT[1], 0]);
+      }
+      // (the ripple runs along the free edge all the time, smaller as the sail goes taut)
+      const w = 2 * Math.PI * Math.round(LOOP / 1.4) / LOOP, slack = 1 - 0.75 * Math.min(1, C.fill);
+      p.ripA = Math.sin((t - O) * w) * slack; p.ripB = Math.cos((t - O) * w) * slack; p.fill = C.fill; p.haze = C.haze;
+      // (the smoke streams out of the dabqaad, up over her head and into the shawl, each puff growing, then sinking in)
+      const pot = P.pf0, mid = P.midB, top = P.topB, on = soft((t - T.waft - 0.2) / 0.2) * (1 - soft((t - T.lift + 0.1) / 0.2));
+      for (let i = 0; i < PUFFS; i++) {
+        const u = ((((t - T.waft) * 1.1 + i / PUFFS) % 1) + 1) % 1, a = 1 - u, c1 = [pot[9] - 6, pot[10] - 120], c2 = [mid[9] + 70, top[10] + 30];
+        const bx = a * a * a * pot[9] + 3 * a * a * u * c1[0] + 3 * a * u * u * c2[0] + u * u * u * (mid[9] - 30), by = a * a * a * pot[10] + 3 * a * a * u * c1[1] + 3 * a * u * u * c2[1] + u * u * u * (mid[10] - 50);
+        const sz = on * (0.4 + 0.65 * Math.sin(Math.PI * Math.min(1, u * 1.1))) * (u < 0.72 ? 1 : Math.max(0, (0.95 - u) / 0.23));
+        P[`pf${i}`] = mat(grown(turned(u * 40), Math.max(0.001, sz), Math.max(0.001, sz)), [bx, by, pot[11]]);
+      }
+      // (the whiff of smoke let out at the corner: it puffs out, rises and goes)
+      const u = (t - T.let) / 0.8; set('whiffB', u > 0 && u < 1 ? Math.sin(Math.PI * Math.min(1, u * 1.3)) * (0.6 + u) : 0, -u * 26, -u * 30);
+    },
   },
 };
