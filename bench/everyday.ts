@@ -2,7 +2,7 @@
 // costumes"): ?mode=probe shows the heads the costumes borrow. __draw(who, size) / __plain(who, size); ?mode=sheet = today beside new, large, 88 and 36 px, paper and dark.
 import { DEFAULT, figureSvg, normalize, setAnime, setClean, type Fig } from '../src/ui/figure';
 import { headOf } from '../src/ui/costumes/common';
-import { DAY_STANCE, everyday } from '../src/ui/costumes/everyday';
+import { DAY_REST, DAY_STANCE, everyday } from '../src/ui/costumes/everyday';
 setAnime(true); setClean(false);
 const q = new URLSearchParams(location.search);
 export const WHO: Record<string, Partial<Fig>> = {
@@ -14,21 +14,21 @@ export const WHO: Record<string, Partial<Fig>> = {
 const fig = (who: string) => normalize({ ...DEFAULT, hold: 0, ...WHO[who] } as Fig);
 const plain = (who: string, size: number) => figureSvg(fig(who), { plain: true, still: true, xp: 'happy' }).replace(/<svg [^>]*>/, `<svg viewBox="0 0 200 262" width="${size}" height="${Math.round(size * 1.31)}">`);
 const probe = (who: string, deg: number, size: number) => `<svg viewBox="-100 -110 200 262" width="${size}" height="${Math.round(size * 1.31)}"><rect x="-100" y="-110" width="200" height="262" fill="#eee"/>${headOf(fig(who), deg, 'happy')}</svg>`;
-export function draw(who: string, size: number, dd = 0, o: any = {}): string {
-  const f = fig(who), kid = f.body > 1, hy = kid ? 110.2 : 88, st = (DAY_STANCE as any)[who];
+export function draw(who: string, size: number, dd = 0, o: any = {}, rest = false): string {
+  const f = fig(who), kid = f.body > 1, hy = kid ? 110.2 : 88, st = ((rest ? DAY_REST : DAY_STANCE) as any)[who];
   return `<svg viewBox="0 0 200 262" width="${size}" height="${Math.round(size * 1.31)}"><rect x="38" y="242.6" width="124" height="10.4" rx="5.2" fill="#1d2440" opacity=".16"/><g transform="translate(100 ${hy}) scale(.74)">${everyday(f, st.deg + dd, { ...st.pose, ...o })}</g></svg>`;
 }
 const cell = (s: string, t: string) => `<div class="cell">${s}<b>${t}</b></div>`;
 let h = '';
 if (q.get('mode') === 'probe') for (const w of Object.keys(WHO)) h += `<div class="row">${cell(plain(w, 200), w)}${[0, 24, -24].map((d) => cell(probe(w, d, 200), `${d}`)).join('')}</div>`;
 const SZ = +(q.get('size') ?? 220), only = q.get('who')?.split(',') ?? Object.keys(WHO);
-if (!q.get('mode')) h += `<div class="row">${only.map((w) => cell(plain(w, SZ), 'today') + cell(draw(w, SZ), 'new')).join('')}</div>`;
+if (!q.get('mode')) h += `<div class="row">${only.map((w) => cell(plain(w, SZ), 'today') + cell(draw(w, SZ, 0, {}, true), 'standing') + cell(draw(w, SZ), 'acting')).join('')}</div>`;
 if (q.get('bg')) document.body.style.background = `#${q.get('bg')}`;
 if (q.get('mode') === 'sheet') {
   // today beside new: large on paper and on dark, then 88 and 36 px on both
   const W = Object.keys(WHO), lab = (t: string, c: string) => `<div style="font:800 22px Nunito;color:${c};padding:14px 20px 0">${t}</div>`;
-  const blk = (bg: string, c: string) => `<div style="background:${bg}">${lab(bg === '#131F24' ? 'Dark' : 'Paper', c)}<div class="row">${W.map((w) => cell(plain(w, 230), 'today') + cell(draw(w, 230), 'new')).join('')}</div>`
-    + `<div class="row" style="padding-left:24px">${[88, 36].map((z) => W.map((w) => cell(plain(w, z), '') + cell(draw(w, z), '')).join('<div style="width:14px"></div>')).join('<div style="width:40px"></div>')}</div></div>`;
+  const blk = (bg: string, c: string) => `<div style="background:${bg}">${lab(bg === '#131F24' ? 'Dark' : 'Paper', c)}<div class="row">${W.map((w) => cell(plain(w, 200), 'today') + cell(draw(w, 200, 0, {}, true), 'new, standing') + cell(draw(w, 200), 'new, acting')).join('<div style="width:18px"></div>')}</div>`
+    + `<div class="row" style="padding-left:24px">${[88, 36].map((z) => W.map((w) => cell(plain(w, z), '') + cell(draw(w, z, 0, {}, true), '')).join('<div style="width:14px"></div>')).join('<div style="width:40px"></div>')}</div></div>`;
   h = blk('#FAF6EE', '#3C3C3C') + blk('#131F24', '#DCE6F0');
 }
 document.getElementById('g')!.innerHTML = h;
