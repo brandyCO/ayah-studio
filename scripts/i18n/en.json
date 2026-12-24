@@ -1101,7 +1101,7 @@
   "nudge.wgAdd": "Add to home screen",
   "nudge.offGo": "Open settings",
   "fc.foundTitle": "You found a Fajr chest!",
-  "fc.foundBody": "It opens at Fajr, {fajr}. Open it before Dhuhr, {dhuhr}, or it's gone.",
+  "fc.foundBody": "It opens at Fajr, {fajr}, and waits for you until Dhuhr, {dhuhr}.",
   "fc.remind": "Remind me at Fajr",
   "fc.noRemind": "Don't remind me",
   "fc.ok": "Got it",
