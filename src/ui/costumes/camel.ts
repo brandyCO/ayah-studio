@@ -25,7 +25,13 @@ export interface CamelPose extends StandPose {
   sq?: number; head?: HeadPose;
   /** Each foot moved from where it stands (his right, his left), and how far its toes turn out (degrees). */
   feet?: [P3, P3]; toes?: [number, number];
+  /** Drawn for cutting (camelAlive.ts): every piece that moves by itself in a group of its own, `data-l` its name and
+   *  `data-o` the place it turns about. The picture is the same.
+   *  'face': only his face in the hood, for another look on it. */
+  cut?: boolean | 'face';
 }
+/** A piece that moves by itself, named for the cut. */
+const piece = (on: CamelPose['cut'], k: string, svg: string, at?: P2) => (on && svg ? `<g data-l="${k}"${at ? ` data-o="${at.map((q) => Math.round(q * 100) / 100).join(',')}"` : ''}>${svg}</g>` : svg);
 export const CAMEL_REST: [Limb, Limb] = [
   { s: [-44, 88, 0], e: [-77, 118, -2], h: [-84, 158, 16] },
   { s: [44, 88, 0], e: [77, 118, -2], h: [84, 158, 16] },
@@ -50,12 +56,14 @@ const lock = (v: View, pts: P3[], w: number) => { const P = soften(pts.map((p) =
 
 export function camel(f: Fig, deg: number, o: CamelPose = {}): string {
   const v = new View(deg, o.post), hv = new View(deg + (o.head?.turn ?? 0)), front = v.c;
+  const G = (k: string, svg: string, at?: P2) => piece(o.cut, k, svg, at);
   const chew = (o.chew ?? 0) * 9, lift = (o.lip ?? 0) * 7, foot = o.feet ?? [[0, 0, 0], [0, 0, 0]] as [P3, P3], toe = o.toes ?? [9, 9];
+  if (o.cut === 'face') return posed(f, v, o, '', '', '', hoodOf(f, hv, o, chew, lift).back);
   // ---- his arms first: the suit's own cloth from under the ruff to the wrist, one line, ending in wool
   const A = (o.arms ?? CAMEL_REST).map((l, i) => {
     const d = i ? 1 : -1, s0 = v.at(l.s), s = sleeve(v, d, l, SAND, { w: [24, 21.5, 16.5], hand: 17, lit: [poly(oval(s0[0], s0[1] - 4, 25, 25, 28))] });
-    const w = woolHand(v, f, d, l, s, i ? undefined : o.branch);
-    return { ...s, hole: '', front: s.far ? [s.fore, ...w.d] : [], under: w.under, over: w.over, top: !!l.over, all: [...(s.far ? [s.fore] : s.front), ...w.d], near: !s.far, d };
+    const w = woolHand(v, f, d, l, s, i ? undefined : o.branch, o.cut);
+    return { ...s, hole: '', front: s.far ? [s.fore, ...w.d] : [], under: w.under, over: w.over, top: !!l.over, all: [...(s.far ? [s.fore] : s.front), ...w.d], near: !s.far, d, k: `arm${i}`, joint: s0, d0: i };
   }).sort((p, q) => p.z - q.z);
   const cast = (x: number, y: number) => A.filter((a) => !a.behind).flatMap((a) => a.all.map((d) => shift(d, x, y)));
   // ---- the body and legs, one mass
@@ -89,36 +97,41 @@ export function camel(f: Fig, deg: number, o: CamelPose = {}): string {
     + mass([upD], { ...WOOL, c: '#BC7B3B' }, { dx: -99, dy: 0, lit: side, cast: [under, ...[0, 72, 144, 216, 288].map((t) => RUFF.fold([[t, 66], [t, 59], [t + (t > 180 ? -5 : 5), 52]], v, 4.6))] });
   // ---- together, the farthest first
   const h = hoodOf(f, hv, o, chew, lift), bodyParts = [body, ...legs], shade = [shift(lowD, 3, 8), ...cast(4, 6), ...cast(-3, 5)];
-  const parts = (list: typeof A) => list.map((a) => a.under + a.svg + a.over).join('');
-  let s = tailZ < 0 ? tailSvg : '';
-  if (!humpNear) s += humpSvg;
+  // (cut, the hand that holds the branch is in pieces of its own: its palm, the branch, its fingers)
+  const own = (a: (typeof A)[0]) => o.cut && !a.d0 && o.branch !== undefined;
+  const arm = (a: (typeof A)[0], svg = a.svg) => (own(a) ? G(a.k, a.under + svg, a.joint) + a.over : G(a.k, a.under + svg + a.over, a.joint));
+  const parts = (list: typeof A) => list.map((a) => arm(a)).join('');
+  const tailG = G('tail', tailSvg, v.at(tail[0])), humpG = G('hump', humpSvg, v.at([0, 130, -52]));
+  let s = tailZ < 0 ? tailG : '';
+  if (!humpNear) s += humpG;
   s += parts(A.filter((a) => a.far || a.behind));
   const feetSvg = feet.map((q) => q.svg).join('');
-  s += mass([...legs, body], SAND, { dx: -9, dy: -5, cast: [...shade, ...folds], lit: [poly(oval(...v.at([0, 180, 0]), 34, 18))], inner: mass([bib], BELLY, { dx: 0, dy: 0 }) }) + feetSvg;
-  if (tailZ >= 0 && !humpNear) s += tailSvg;
+  s += G('torso', mass([...legs, body], SAND, { dx: -9, dy: -5, cast: [...shade, ...folds], lit: [poly(oval(...v.at([0, 180, 0]), 34, 18))], inner: mass([bib], BELLY, { dx: 0, dy: 0 }) })) + G('feet', feetSvg);
+  if (tailZ >= 0 && !humpNear) s += tailG;
   let over = '';
   for (const a of A) if (!a.behind || !a.far) {
-    s += a.far ? a.under + behindBody(a, bodyParts) + a.over : a.under + a.svg + a.over;
-    if (a.top) over += a.under + both([a.fore], a.svg) + a.over;
+    // (cut, an arm drawn over the head is drawn there only: under it lies nothing but its shoulder)
+    s += a.top && o.cut ? G(`${a.k}-up`, a.svg, a.joint) : a.far ? arm(a, behindBody(a, bodyParts)) : arm(a);
+    if (a.top) over += arm(a, both([a.fore], a.svg));
   }
-  if (humpNear) s += tailSvg + humpSvg;
-  return posed(f, v, o, '', s, '', h.back, over, { far: h.far, mid: ruff, front: h.front });
+  if (humpNear) s += tailG + humpG;
+  return posed(f, v, o, '', s, '', h.back, over, { far: h.far, mid: G('ruff', ruff), front: h.front });
 }
 
 /** The end of a sleeve: the hand, and the suit's wool falling over its wrist in three locks. With a `branch`, the hand holds it. */
-function woolHand(v: View, f: Fig, d: number, l: Limb, s: Sleeve, branch?: number): { under: string; over: string; d: string[] } {
+function woolHand(v: View, f: Fig, d: number, l: Limb, s: Sleeve, branch?: number, cut?: CamelPose['cut']): { under: string; over: string; d: string[] } {
   const [ux, uy] = s.dir, W = s.wrist, T = (a: number, w: number): P2 => [W[0] + ux * a - uy * w, W[1] + uy * a + ux * w], c = 19.5, bulge = -s.open * c * 0.8;
   // (its upper edge a soft ring, its lower one the locks: pointed, bulging, the middle one the longest)
   const top = Array.from({ length: 11 }, (_, i): P2 => { const w = -c + (i / 10) * 2 * c; return T(-13 + bulge * (1 - (w / c) ** 2), w * 0.95); }), low: P2[] = [];
   const L: [number, number, boolean][] = [[0.3, 7, true], [0.4, 13, d > 0], [0.3, 7, false]]; let at = c;
   for (const [w, len, back] of L) { const b = at - w * 2 * c; for (let i = 0; i <= 14; i++) { const t = i / 14, x = at + (b - at) * t; low.push(T(7 + bulge * (1 - (x / c) ** 2) + len * curl(back ? 1 - t : t, 0.6) - 3 * Math.abs(x / c) ** 3, x)); } at = b; }
   const D = poly([...top, ...low]), wool = mass([D], { ...WOOL, c: '#BC7B3B' }, { dx: -4, dy: -2, cast: [0.4, -0.4].map((q) => tube2(T(9, q * c), T(1, q * c * 0.94), T(-8, q * c * 0.7))) });
-  let hand: string, H: string[];
+  let hand: string, H: string[], grip = '';
   if (branch !== undefined) {
     const at2: P2 = [W[0] + ux * 17, W[1] + uy * 17], a = (branch * Math.PI) / 180, h = holdHand(at2, Math.atan2(uy, ux), a, f.skin);
-    hand = h.back + branchArt(at2, branch) + h.front; H = h.d;
+    hand = piece(cut, 'palm', h.back) + piece(cut, 'branch', branchArt(at2, branch), at2); grip = h.front; H = h.d;
   } else { const h = handOf(v, f, d, l, s, BODY); hand = h.svg; H = h.d; }
-  return s.open > -0.1 ? { under: '', over: hand + wool, d: [D, ...H] } : { under: hand, over: wool, d: [D, ...H] };
+  return s.open > -0.1 ? { under: '', over: hand + (grip ? piece(cut, 'grip', grip + wool) : wool), d: [D, ...H] } : { under: hand + grip, over: wool, d: [D, ...H] };
 }
 const tube2 = (a: P2, b: P2, c: P2) => { const p = soften([a, b, c]); const m = p.length - 1; return poly([...p.map(([x, y], i): P2 => { const [q, r] = [p[Math.max(0, i - 1)], p[Math.min(m, i + 1)]], l = Math.hypot(r[0] - q[0], r[1] - q[1]) || 1, w = 2 * (1 - i / m) ** 0.7; return [x - ((r[1] - q[1]) / l) * w, y + ((r[0] - q[0]) / l) * w]; }), ...p.map(([x, y], i): P2 => { const [q, r] = [p[Math.max(0, i - 1)], p[Math.min(m, i + 1)]], l = Math.hypot(r[0] - q[0], r[1] - q[1]) || 1, w = 2 * (1 - i / m) ** 0.7; return [x + ((r[1] - q[1]) / l) * w, y - ((r[0] - q[0]) / l) * w]; }).reverse()]); };
 /** A leafy branch of acacia held at `at`: its stem runs both ways out of the hand, big leaves in pairs above it. */
@@ -172,33 +185,37 @@ function hoodOf(f: Fig, v: View, o: CamelPose, chew: number, lift: number): { fa
   const open: P2[] = oval(0, 8, 45, 47.5, 120), rim = open.map(([x, y]) => { const r = HOOD.at(y); return [deg((x / r.a)), y] as P2; });
   const hole = HOOD.patch(rim, v), loop = rim.map(([t, y]) => { const p = HOOD.pt(t, y); return [v.x(p), y] as P2; });
   const shows = v.c > -0.35;
+  // (its pieces, when it is cut)
+  const G = (k: string, svg: string, at?: P2) => piece(o.cut, k, svg, at);
   // ears, small and set back, out to the sides
   const ear = [-1, 1].map((d) => {
     const flick = d > 0 ? (o.ear ?? 0) * 14 : 0, roll = d * -32 - d * flick, m: P3 = [d * 66, -78 - flick * 0.5, -20];
     const e = new Egg(m, [19, 11.5, 9], 0, 0, roll), q = new Egg([m[0] + d, m[1], -14], [12, 6, 5], 0, 0, roll);
-    return [v.z(m), (v.z(m) > 0 ? inside(HOOD.outline(v), fill(shift(e.outline(v), 4, 5), SAND.sh, ' fill-opacity=".3"')) : '') + mass([e.outline(v)], SAND, { dx: -3, dy: -3, inner: v.c > 0.2 ? fill(q.outline(v), '#E89A84') : '' })] as [number, string];
+    return [v.z(m), G(d < 0 ? 'ear0' : 'ear1', (v.z(m) > 0 ? inside(HOOD.outline(v), fill(shift(e.outline(v), 4, 5), SAND.sh, ' fill-opacity=".3"')) : '') + mass([e.outline(v)], SAND, { dx: -3, dy: -3, inner: v.c > 0.2 ? fill(q.outline(v), '#E89A84') : '' }), v.at([d * 54, -70, -18]))] as [number, string];
   });
   // the long nose, the two great lips hanging over his brow, the lower lip under his chin
   const bridge = new Egg([0, -61, 44], [35, 19, 44], 12), fl = o.flap ?? 0, lips = [-1, 1].map((d) => new Egg([d * 18.5 + chew * 0.8, -45 - lift - fl * d * 7 + chew * d * 0.35, 80 - lift * 0.4 + Math.abs(fl) * 5], [26.5, 18 + fl * d * 3, 27], 14, d * 9, d * 8 + fl * 10 + chew * 0.8));
   const jaw = new Egg([-chew * 1.15, 57 + Math.abs(chew) * 0.6 + lift * 0.3, 40], [43, 21, 36], 6, 0, -chew * 0.8); // (a camel's jaw slides across, against the lip)
-  const nose = [-1, 1].map((d) => fill(lips[d < 0 ? 0 : 1].decal([d * 0.12, -0.78, 0.6], oval(0, 0, 6.6, 3.1, 44, -16).map(([a, b]) => [a * -d, b + (a * a) * 0.03] as P2), v), INK)).join('');
+  const nose = [-1, 1].map((d) => fill(lips[d < 0 ? 0 : 1].decal([d * 0.12, -0.78, 0.6], oval(0, 0, 6.6, 3.1, 44, -16).map(([a, b]) => [a * -d, b + (a * a) * 0.03] as P2), v), INK));
   let cleft = '';
   if (v.c > 0.2) {
     const q = [[-0.2, 0.75], [0.25, 0.8], [0.7, 0.55]].map(([y, z]) => { const p = lips[0].pt([0.72, y, z]); return [v.x([chew * 0.8, 0, p[2]]), p[1]] as P2; });
     cleft = line(curve(q), SAND.sh, 3.4, ' stroke-opacity=".75"');
   }
-  const dots = [-1, 1].map((d) => [[0.5, 0.05, 0.85], [0.75, 0.2, 0.62], [0.42, 0.36, 0.86]].map((q) => { const e = lips[d < 0 ? 0 : 1], w: P3 = [d * q[0], q[1], q[2]]; if (e.face(w, v) < 0.25) return ''; const p = e.pt(w); return `<circle cx="${n(v.x(p))}" cy="${n(p[1])}" r="1.9" fill="${SAND.sh}" fill-opacity=".5"/>`; }).join('')).join('');
+  const dots = [-1, 1].map((d) => [[0.5, 0.05, 0.85], [0.75, 0.2, 0.62], [0.42, 0.36, 0.86]].map((q) => { const e = lips[d < 0 ? 0 : 1], w: P3 = [d * q[0], q[1], q[2]]; if (e.face(w, v) < 0.25) return ''; const p = e.pt(w); return `<circle cx="${n(v.x(p))}" cy="${n(p[1])}" r="1.9" fill="${SAND.sh}" fill-opacity=".5"/>`; }).join(''));
   // (the twig it chews sticks out at one side: what makes the chewing show from far away)
   let twig = '';
   if (o.twig !== undefined && nosyOf(v)) {
     const p = lips[0].pt([-0.42, 0.62, 0.62]), x = v.x(p), dx = v.x([-0.8, 0, 0.6]);
     twig = twigArt(x, p[1], Math.sign(dx || -1) * Math.max(0.35, Math.abs(dx)), o.twig, 1.15);
   }
-  const muzzle = twig + mass([bridge.outline(v)], SAND, { dx: -4, dy: -4 }) + noseband(bridge, v) + mass(lips.map((e) => e.outline(v)), MUZ, { dx: -5, dy: -5 }) + nose + cleft + dots;
+  const muzzle = G('twig', twig) + G('bridge', mass([bridge.outline(v)], SAND, { dx: -4, dy: -4 }) + noseband(bridge, v)) + (o.cut
+    ? lips.map((e, i) => G(`lip${i}`, mass([e.outline(v)], MUZ, { dx: -5, dy: -5 }) + nose[i] + dots[i], v.at([i ? 6 : -6, -56, 70]))).join('') + G('cleft', cleft) // (each half chews on its own)
+    : mass(lips.map((e) => e.outline(v)), MUZ, { dx: -5, dy: -5 }) + nose.join('') + cleft + dots.join(''));
   // (the lower lip: a crescent hanging round the chin, cut by the opening's own edge)
   const jawSvg = mass([jaw.outline(v)], MUZ, { dx: -5, dy: -6, cut: shows ? hole : undefined,
     inner: (shows ? line(HOOD.line([...rim, rim[0]], v), LIP, 9 * Math.min(1, Math.max(0, v.c * 2.2)) + 0.01) : '') });
-  const eyes = [-1, 1].map((d) => eye(v, d, o.lid ?? 0.36, o.look ?? 0));
+  const eyes = [-1, 1].map((d) => eye(v, d, o.lid ?? 0.36, o.look ?? 0, o.cut));
   // the wool on its crown, running down the back of the neck
   const L3 = (w: number, ...q: P3[]) => lock(v, q, w), fore = L3(11, [4, -88, 14], [11, -99, 26], [5, -92, 44], [-16, -76, 56]), LIGHT: Tone = { ...WOOL, c: '#BC7B3B' };
   const tuft = mass([L3(12, [-4, -82, -8], [-14, -95, -8], [-27, -98, -10], [-42, -90, -12]), L3(11, [10, -82, -8], [20, -93, -8], [28, -103, -10], [27, -116, -10])], WOOL, { dx: -4, dy: -3 })
@@ -209,20 +226,22 @@ function hoodOf(f: Fig, v: View, o: CamelPose, chew: number, lift: number): { fa
   const rings = [-1, 1].map((d) => { const p = HOOD.pt(d * 63, -53, 1.5), fc = HOOD.face(d * 63, -53, v); return fc < 0.12 ? '' : mass([`M${n(v.x(p) - 7.5 * Math.min(1, 0.35 + fc))},${n(p[1])}a${n(7.5 * Math.min(1, 0.35 + fc))},7.5 0 1 0 ${n(15 * Math.min(1, 0.35 + fc))},0a${n(7.5 * Math.min(1, 0.35 + fc))},7.5 0 1 0 ${n(-15 * Math.min(1, 0.35 + fc))},0Z`], GOLD, { dx: -2, dy: -2 }); }).join('');
   const farEar = ear.filter((e) => e[0] < -4).map((e) => e[1]).join(''), nearEar = ear.filter((e) => e[0] >= -4).map((e) => e[1]).join('');
   const nosy = v.c > -0.25;
-  let s = (v.c > 0 ? crest : '') + farEar + (nosy ? '' : muzzle);
+  let s = (v.c > 0 ? G('crest', crest) : '') + farEar + (nosy ? '' : muzzle);
+  let shade = '';
+  if (o.cut === 'face') s = '';
   if (shows) {
-    s += fill(curve(loop, true), LINING) + line(curve(loop, true), LINING, 7) + `<g transform="translate(${n(v.s * 7)} 3)">${both([shift(HOOD.outline(v), -v.s * 7, -3), Math.abs(v.s) > (f.body % 2 ? 0.82 : 0.6) ? `M0,-40H${v.s > 0 ? 80 : -80}V50H0Z` : ''], headOf(f, v.deg, o.xp, o.head))}</g>`;
+    s += G('face', fill(curve(loop, true), LINING) + line(curve(loop, true), LINING, 7) + `<g transform="translate(${n(v.s * 7)} 3)">${both([shift(HOOD.outline(v), -v.s * 7, -3), Math.abs(v.s) > (f.body % 2 ? 0.82 : 0.6) ? `M0,-40H${v.s > 0 ? 80 : -80}V50H0Z` : ''], headOf(f, v.deg, o.xp, o.head))}</g>`);
+    if (o.cut === 'face') return { far: '', back: s, front: '' };
     // the hood's edge and the great lip lay their shade on his face
-    if (hole) s += inside(hole, inside(shift(HEAD_D, v.s * (7 - 9 * v.s ** 4), 3), `<path fill-rule="evenodd" d="M-200,-200H200V200H-200Z${shift(hole, 6, 9)}" fill="${LINING}" fill-opacity=".34"/>` + inside(shift(hole, 6, 9), fill(lips.map((e) => shift(e.outline(v), 3, 12)).join(''), LINING, ' fill-opacity=".34"'))));
+    if (hole) shade = inside(hole, inside(shift(HEAD_D, v.s * (7 - 9 * v.s ** 4), 3), `<path fill-rule="evenodd" d="M-200,-200H200V200H-200Z${shift(hole, 6, 9)}" fill="${LINING}" fill-opacity=".34"/>` + inside(shift(hole, 6, 9), fill(lips.map((e) => shift(e.outline(v), 3, 12)).join(''), LINING, ' fill-opacity=".34"'))));
   }
-  s += mass([HOOD.outline(v)], SAND, { dx: -8, dy: -6, cut: shows ? hole : undefined, inner: strap + poll }) + (shows ? line(HOOD.line([...rim, rim[0]], v), WOOL.c, 5) : '');
-  s += rings;
-  if (v.c <= 0) s += crest;
+  s += G('hood', shade + mass([HOOD.outline(v)], SAND, { dx: -8, dy: -6, cut: shows ? hole : undefined, inner: strap + poll }) + (shows ? line(HOOD.line([...rim, rim[0]], v), WOOL.c, 5) : '') + rings);
+  if (v.c <= 0) s += G('crest', crest);
   s += nearEar;
-  const parts: [number, string][] = [[v.z([0, 0, 10]), tuft], ...eyes];
+  const parts: [number, string][] = [[v.z([0, 0, 10]), G('tuft', tuft, v.at([4, -80, 6]))], ...eyes];
   if (nosy) parts.push([v.z([0, 0, 50]) + (v.c > 0 ? 30 : 0), muzzle]);
-  parts.push([v.z([0, 0, 60]) + (v.c > 0 ? 32 : 0), foreSvg]);
-  return { far: nosy ? '' : jawSvg, back: s, front: (nosy ? jawSvg : '') + tassels(v, o.tass ?? 0) + stack(parts) };
+  parts.push([v.z([0, 0, 60]) + (v.c > 0 ? 32 : 0), G('fore', foreSvg, v.at([4, -84, 10]))]);
+  return { far: nosy ? '' : jawSvg, back: s, front: (nosy ? G('jaw', jawSvg) : '') + tassels(v, o.tass ?? 0, o.cut) + stack(parts) };
 }
 const nosyOf = (v: View) => v.c > -0.25;
 /** A twig of acacia, its foot at (x, y), pointing out along `dir` (-1 left … 1 right, shorter as it turns away), swung `a` degrees. */
@@ -236,28 +255,30 @@ export function twigArt(x: number, y: number, dir: number, a: number, k = 1): st
 }
 const deg = (sin: number) => (Math.asin(Math.max(-1, Math.min(1, sin))) * 180) / Math.PI;
 
-function eye(v: View, d: number, lid: number, look: number): [number, string] {
+function eye(v: View, d: number, lid: number, look: number, cut?: CamelPose['cut']): [number, string] {
   const o: P3 = [d * 45, -78, 18], ball = new Egg(o, [20, 20, 20]), z = v.z(o), dir: P3 = [d * 0.36, 0.1, 0.92], fc = ball.face(dir, v);
-  const D = ball.outline(v);
+  const D = ball.outline(v), e = d < 0 ? 0 : 1, at = v.at(o), G = (k: string, svg: string) => piece(cut, `${k}${e}`, svg, at);
   let inner = '';
   if (fc > -0.3) {
     const c = ball.pt(dir), x = v.x(c) + look * 3 * Math.max(0, fc), k = Math.max(0, fc), w = 14.5 * (0.3 + 0.7 * k), y = c[1] + 1, h = 14.5;
     const white = `M${n(x - w)},${n(y)}a${n(w)},${h} 0 1 0 ${n(2 * w)},0a${n(w)},${h} 0 1 0 ${n(-2 * w)},0Z`, ly = y - h + 2 * h * lid;
-    inner = fill(white, '#3E2620') + inside(white, `<ellipse cx="${n(x)}" cy="${n(y + 12)}" rx="${n(w * 0.8)}" ry="9" fill="#8A5A3C"/>`)
-      + inside(white, `<ellipse cx="${n(x - w * 0.34)}" cy="${n(Math.min(ly + 7.5, y + 7.5))}" rx="${n(3.6 * Math.min(1, w / 14))}" ry="${n(4 * Math.min(1, (1.2 - lid) * 1.5))}" fill="#fff"/><circle cx="${n(x + w * 0.36)}" cy="${n(y + 8.5)}" r="1.9" fill="#fff"/>`)
-      + inside(D, fill(`M${n(x - 40)},${n(y - 44)}H${n(x + 40)}V${n(ly - 9)}Q${n(x)},${n(ly + 9.5)} ${n(x - 40)},${n(ly - 9)}Z`, '#D49A52'))
-      + line(`M${n(x - w * 0.98)},${n(ly - 2.6)}Q${n(x)},${n(ly + 3.6)} ${n(x + w * 0.98)},${n(ly - 2.6)}`, INK, 3.8);
+    inner = G('iris', fill(white, '#3E2620') + inside(white, `<ellipse cx="${n(x)}" cy="${n(y + 12)}" rx="${n(w * 0.8)}" ry="9" fill="#8A5A3C"/>`)
+      + inside(white, `<ellipse cx="${n(x - w * 0.34)}" cy="${n(Math.min(ly + 7.5, y + 7.5))}" rx="${n(3.6 * Math.min(1, w / 14))}" ry="${n(4 * Math.min(1, (1.2 - lid) * 1.5))}" fill="#fff"/><circle cx="${n(x + w * 0.36)}" cy="${n(y + 8.5)}" r="1.9" fill="#fff"/>`))
+      // (cut, the lid is whole: the round eye itself is the window it slides in)
+      + G('lid', (cut ? (q: string) => q : (q: string) => inside(D, q))(fill(`M${n(x - 40)},${n(y - 44)}H${n(x + 40)}V${n(ly - 9)}Q${n(x)},${n(ly + 9.5)} ${n(x - 40)},${n(ly - 9)}Z`, '#D49A52')));
+    let lash = line(`M${n(x - w * 0.98)},${n(ly - 2.6)}Q${n(x)},${n(ly + 3.6)} ${n(x + w * 0.98)},${n(ly - 2.6)}`, INK, 3.8);
     // the lashes sweep out past the lid
-    if (fc > 0.1 && v.s * d < 0.2) inner += line([0, 1].map((q) => `M${n(x + d * w * (0.95 - q * 0.45))},${n(ly - 2.6 + q * 1.8)}q${n(d * 4)},${n(0.5 + q * 1.5)} ${n(d * (8 - q * 2.5))},${n(-1.5 + q * 5)}`).join(''), INK, 2.7);
+    if (fc > 0.1 && v.s * d < 0.2) lash += line([0, 1].map((q) => `M${n(x + d * w * (0.95 - q * 0.45))},${n(ly - 2.6 + q * 1.8)}q${n(d * 4)},${n(0.5 + q * 1.5)} ${n(d * (8 - q * 2.5))},${n(-1.5 + q * 5)}`).join(''), INK, 2.7);
+    inner += G('lash', lash);
   }
-  return [z, mass([D], SAND, { dx: -4, dy: -4 }) + inner];
+  return [z, G('ball', mass([D], SAND, { dx: -4, dy: -4 })) + inner];
 }
 function noseband(e: Egg, v: View): string {
   const run: P2[] = [];
   for (let a = -110; a <= 110; a += 6) { const t = (a * Math.PI) / 180, q: P3 = [Math.sin(t), -Math.cos(t), 0.42]; if (e.face(q, v) > -0.02) { const p = e.pt(q, 1.03); run.push([v.x(p), p[1]]); } }
   return run.length > 2 ? line(curve(run), RED.c, 8) + line(curve(run), CREAM, 2.4, ' stroke-dasharray="0.1 7"') : '';
 }
-function tassels(v: View, sw: number): string {
+function tassels(v: View, sw: number, cut?: CamelPose['cut']): string {
   let s = '';
   for (const d of [-1, 1]) {
     const th = d * 67, y = 14, fc = HOOD.face(th, y, v);
@@ -265,8 +286,8 @@ function tassels(v: View, sw: number): string {
     const p = HOOD.pt(th, y, 3), x = v.x(p), w = 7 * Math.min(1, 0.5 + fc * 0.6);
     // (three threads below a red bell, like the sash's fringe; a gold ball over them)
     const threads = [-0.62, 0, 0.62].map((e) => `M${n(x + e * w * 1.1)},${y + 22}l${n(e * 1.4)},9`).join('');
-    s += `<g transform="rotate(${n(sw * 26)} ${n(x)} ${y})">` + line(threads, RED.c, 4.8 * Math.min(1, w / 7)) + mass([curve([[x - w * 0.5, y + 3], [x + w * 0.5, y + 3], [x + w * 1.05, y + 13], [x + w * 1.12, y + 23], [x, y + 25.5], [x - w * 1.12, y + 23], [x - w * 1.05, y + 13]], true)], RED, { dx: -3, dy: -1.4 })
-      + mass([poly(oval(x, y, w, 7, 40))], GOLD, { dx: -2, dy: -2 }) + '</g>';
+    s += piece(cut, d < 0 ? 'tass0' : 'tass1', `<g transform="rotate(${n(sw * 26)} ${n(x)} ${y})">` + line(threads, RED.c, 4.8 * Math.min(1, w / 7)) + mass([curve([[x - w * 0.5, y + 3], [x + w * 0.5, y + 3], [x + w * 1.05, y + 13], [x + w * 1.12, y + 23], [x, y + 25.5], [x - w * 1.12, y + 23], [x - w * 1.05, y + 13]], true)], RED, { dx: -3, dy: -1.4 })
+      + mass([poly(oval(x, y, w, 7, 40))], GOLD, { dx: -2, dy: -2 }) + '</g>', [x, y]);
   }
   return s;
 }
