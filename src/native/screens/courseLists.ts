@@ -42,7 +42,7 @@ export function mountTopics(root: HTMLElement, c: CourseId): () => void {
   const scr = surface('course-topics', root, async (tp, L) => {
     const top = await bar(tp, L, ct('c.topics'), K);
     const got = await topicRows(c).catch(() => null);
-    if (!got) return { top, body: colN({ p: [40, 24, 0, 24] }, tx(ct('c.offline'), 16, L.text, { ta: 'c' })), sky: sky(L), bg: L.bg };
+    if (!got) return { top, body: colN({ p: [24, 0, 0, 0] }, await (await import('./emptyNote')).emptyNote(tp, L, { k: 'cl-off', line: ct('c.offline'), icon: 'book' })), sky: sky(L), bg: L.bg };
     const sub = cssText('p:muted small', B), qB = cssBox('cp-topic-q', B), qT = cssText('cp-topic-q', B);
     const hT = cssText('h3:gb-h', LST), hZ = cssSize('h3:gb-h', LST);
     const kids: N[] = [txt(ct('c.topicsSub'), { ...sub, c: sub.c ?? L.muted }), row({ id: 'f:q', minH: 44, ...qB, p: [0, 0, 0, 0] })];

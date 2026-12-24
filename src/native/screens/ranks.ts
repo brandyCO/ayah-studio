@@ -388,7 +388,7 @@ export function mount(root: HTMLElement): () => void {
 
   /** `hallView`: who won most often (top 10), then every week's #1 of each league, newest first. */
   async function hallKids(tp: Taps, L: Look, hf: import('../../together/ranks').Hall): Promise<N[]> {
-    if (!hf.recent.length) return [tx(rt('rk.hallEmpty'), 15, L.muted, { wt: 400 })];
+    if (!hf.recent.length) return [await emptyNote(tp, L, { k: 'rk-hall', line: rt('rk.hallEmpty'), icon: 'trophy' })];
     const cupK = await import('../../ui/rankAvatars').then((m) => drawn('rk:cup1', () => m.trophy(1) as unknown as HTMLElement, 28, 28));
     const day = (w: string) => new Date(`${w}T12:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
     const face = async (r: Row, sub2: string, i?: number) => row({ k: `h${i ?? 'w'}:${r.pid}:${sub2}`, gap: 10, p: [8, 10, 8, 10], r: tok('r-m', 'n') || 14,

@@ -224,7 +224,7 @@ async function statsPage(tp: Taps, L: Look): Promise<Built> {
     // An earned badge opens its own sheet with Share (the badge share card); one still to earn says what it takes.
     if (b.earned) {
       const when = t('bd.earned', { date: new Intl.DateTimeFormat(locale(), { dateStyle: 'medium' }).format(parse(b.earned)) });
-      void import('./dialogs').then((m) => m.openBadgeNative({ tier: b.def.tier, icon: b.def.icon, name: badgeName(b.def), goal: badgeGoal(b.def), when,
+      void import('./dialogs').then((m) => m.openBadgeNative({ def: b.def, tier: b.def.tier, icon: b.def.icon, name: badgeName(b.def), goal: badgeGoal(b.def), when,
         share: dyt('dy.share'), close: t('common.close'), onShare: () => void import('../../ui/badgeShare').then((x) => x.shareBadge(b.def, b.earned)) }));
       return;
     }

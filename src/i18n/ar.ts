@@ -1613,7 +1613,7 @@ const ar: Partial<Record<Key, string>> & Record<string, string> = {
   'nudge.wgAdd': "أضِفها إلى الشاشة الرئيسية",
   'nudge.offGo': "افتح الإعدادات",
   'fc.foundTitle': "وجدت صندوق الفجر!",
-  'fc.foundBody': "يُفتح عند الفجر، {fajr}. افتحه قبل الظهر، {dhuhr}، وإلا ذهب.",
+  'fc.foundBody': "يُفتح عند الفجر، {fajr}، وينتظرك حتى الظهر، {dhuhr}.",
   'fc.remind': "ذكّرني عند الفجر",
   'fc.noRemind': "لا تذكّرني",
   'fc.ok': "حسنًا",

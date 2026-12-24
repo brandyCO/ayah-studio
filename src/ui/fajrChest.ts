@@ -1,14 +1,15 @@
 // The Fajr chest on screen (data/fajrChest.ts has the rules). Found after Isha: a sheet with the locked chest, when it
 // opens and until when, "Remind me at Fajr" / "Don't remind me" (Duolingo's "REMIND ME LATER / DON'T REMIND ME"). After
 // Fajr: the first quiet moment the app is open shows it ready, "Open it" plays the chest moment with its Light.
-import { t, lang, intlLoc } from '../i18n';
+import { t, locale } from '../i18n';
 import '../i18n/late';
 import { kitOn, isNative } from '../native';
 import { h, haptic } from './dom';
 import { fajrChest, fajrState, findFajrChest, openFajrChest, setFajrRemind, type FajrChest } from '../data/fajrChest';
 
 const NOTE = 3661;
-const time = (ms: number) => new Date(ms).toLocaleTimeString(intlLoc(lang()), { hour: 'numeric', minute: '2-digit' });
+// In the reader's own wording (Arabic ص / م), Western digits, isolated (FSI … PDI) so a time never jumbles inside an RTL line.
+const time = (ms: number) => `\u2068${new Date(ms).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' })}\u2069`;
 const SHOWN = 'fajrShown'; // the night whose open chest was offered this morning (device-only)
 
 let busy = false;

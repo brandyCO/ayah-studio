@@ -307,17 +307,20 @@ export function openNotesAskNative(o: { title: string; body: string; yes: string
 
 /** An earned badge (Me → badges, tapped once claimed): the badge large, its name, what it took and the day, and Share
  *  (ui/badgeShare.ts: the 1080 × 1350 card with the user's character). Duolingo lets an achievement be shared the same way. */
-export function openBadgeNative(o: { tier: string; icon: string; name: string; goal: string; when: string; share: string; close: string; onShare: () => void }) {
+export function openBadgeNative(o: { def?: import('../../data/badges').BadgeDef; tier: string; icon: string; name: string; goal: string; when: string; share: string; close: string; onShare: () => void }) {
   void (async () => {
     const { badgePic } = await import('../../ui/badge');
-    const Z = 168;
-    const pic = await drawn(`badge-sheet:${o.tier}:${o.icon}`, () => {
-      const d = document.createElement('div'); d.style.cssText = `width:${Z}px;height:${Z}px`;
-      d.innerHTML = `<img src="${badgePic(o.tier as never, o.icon as never, true)}" width="${Z}" height="${Z}" alt="">`;
+    const { awardPic } = await import('../../ui/badgeShare');
+    // The family's drawn award (awardSet.ts) in its taller shape when there is one, else the medal.
+    const [src, ar] = o.def ? awardPic(o.def, document.documentElement.classList.contains('dark')) : [badgePic(o.tier as never, o.icon as never, true), 1];
+    const Z = 168, ZW = Math.round(ar < 1 ? Z * ar * 1.1 : Z), ZH = Math.round(ar < 1 ? Z * 1.1 : Z);
+    const pic = await drawn(`badge-sheet:${o.def?.id ?? o.tier}:${o.icon}:${ar}`, () => {
+      const d = document.createElement('div'); d.style.cssText = `width:${ZW}px;height:${ZH}px`;
+      d.innerHTML = `<img src="${src}" width="${ZW}" height="${ZH}" alt="">`;
       return d;
-    }, Z, Z).catch(() => '');
+    }, ZW, ZH).catch(() => '');
     nativeSheet(async (tp, L, close) => colN({ gap: 10, p: [6, 4, 4, 4] },
-      pic ? colN({ w: Z, h: Z, self: 'c', anim: 'pop' }, img(pic, Z, Z)) : null,
+      pic ? colN({ w: ZW, h: ZH, self: 'c', anim: 'pop' }, img(pic, ZW, ZH)) : null,
       tx(o.name, 22, L.text, { wt: 900, ta: 'c' }),
       tx(o.goal, 15, L.muted, { ta: 'c', lh: 21 }),
       tx(o.when, 13, L.muted, { ta: 'c', wt: 700 }),
