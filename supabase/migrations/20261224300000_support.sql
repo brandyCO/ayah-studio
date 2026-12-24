@@ -62,7 +62,7 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke all on function public.support_on(uuid) from public, anon, authenticated;
 
--- rank_face as in 20261214120000_devoted_tenure.sql, plus 'sp' (shown like the rest of a public face; hidden when private
+-- rank_face as in 20261224120000_rank_board_look.sql (frames thread: flame, fresh), plus 'sp' (shown like the rest of a public face; hidden when private
 -- or blocked).
 create or replace function public.rank_face(p public.rank_players, me uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
@@ -75,6 +75,8 @@ language sql stable security definer set search_path = '' as $$
     else (select jsonb_build_object('name', p.name, 'avatar', p.avatar, 'frame', p.frame, 'figure', p.figure, 'room', p.room, 'tier', p.tier,
       'me', p.user_id = me, 'pid', p.pid, 'xp', p.total, 'lamp', p.lamp, 'flag', p.flag, 'fx', p.fx,
       'persona', case when public.rank_devoted_persona(p.persona) and not d.on then 'calm' else p.persona end, 'dv', d.on, 'dvm', case when d.on then public.devoted_months(p.user_id) else 0 end,
+      'flame', case when p.show & 2 = 2 or p.user_id = me then p.streak else null end,
+      'fresh', coalesce(p.look_at > now() - interval '7 days', false),
       'sp', public.support_on(p.user_id))
       from (select coalesce((public.devoted_state(p.user_id)->>'on')::boolean, false) as on) d) end;
 $$;

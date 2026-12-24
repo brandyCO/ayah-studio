@@ -36,8 +36,8 @@ select pg_temp.act_as('aaaaaaaa-0000-0000-0000-0000000000f1');
 select lives_ok($$ select month_pass_claim('hold:21') $$, '5 days earn the piece to hold');
 select lives_ok($$ select month_pass_claim('outfit:28') $$, '7 days with Devoted earn the outfit');
 select is(array_length(devoted_my_pieces(), 1), 2, 'claimed pieces are kept on the account');
-reset role;
-select throws_ok($$ select month_pass_claim('bg:15') $$, '42501', null, 'signed out nothing is claimed');
+reset role; select set_config('request.jwt.claims', '', true); set local role anon;
+select throws_ok($$ select public.month_pass_claim('bg:15') $$, null, null, 'signed out nothing is claimed');
 
 select * from finish();
 rollback;

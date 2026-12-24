@@ -29,9 +29,9 @@ select is((support_keep('aaaaaaaa-0000-0000-0000-0000000000a1', 'play', 'support
 select is((support_keep('aaaaaaaa-0000-0000-0000-0000000000a1', 'play', 'support_1', 'r1')->>'times')::int, 1, 'the same purchase counts once');
 select throws_ok($$ select support_keep('bbbbbbbb-0000-0000-0000-0000000000b2', 'play', 'support_1', 'r1') $$, '42501', null, 'a purchase never moves to another account');
 
-select pg_temp.act_as('bbbbbbbb-0000-0000-0000-0000000000b2');
-select is((select (rank_face(p, auth.uid())->>'sp')::boolean from rank_players p where p.name = 'Amal'), true, 'others see the supporter mark');
-select is((select (rank_face(p, auth.uid())->>'sp')::boolean from rank_players p where p.name = 'Bilal'), false, 'no mark without a purchase');
+reset role;  -- rank_players has no app access: read the faces as the database, seen by Bilal
+select is((select (rank_face(p, 'bbbbbbbb-0000-0000-0000-0000000000b2')->>'sp')::boolean from rank_players p where p.name = 'Amal'), true, 'others see the supporter mark');
+select is((select (rank_face(p, 'bbbbbbbb-0000-0000-0000-0000000000b2')->>'sp')::boolean from rank_players p where p.name = 'Bilal'), false, 'no mark without a purchase');
 
 reset role; set local role service_role;
 select support_refund('r1');
