@@ -4,7 +4,7 @@
 // woman's hair and neck stay under a cream scarf; the girl wears the roll on her own hair.
 import { Egg, Lathe, View, both, curve, fill, inside, line, mass, oval, poly, shift, type P2, type P3, type Tone } from '../costume3d';
 import { HEAD_D, bodyFit, headOf, limb, type Fig, type Limb } from './common';
-import { KURD, type Cloth, type KurdPose } from './kurdish';
+import { KURD, posed, type Cloth, type KurdPose } from './kurdish';
 
 const SCARF: Tone = { c: '#FFF4E0', sh: '#7B5B86', op: 0.24 }, GOLD: Tone = { c: '#F9C846', sh: '#A24E12', op: 0.42 }, DEEP = '#B9742A';
 export const DRESS_REST: [Limb, Limb] = [
@@ -14,16 +14,32 @@ export const DRESS_REST: [Limb, Limb] = [
 const n = (x: number) => Math.round(x * 100) / 100;
 const pt = (p: P2) => `${n(p[0])},${n(p[1])}`;
 const TOP = new Lathe([[52, 28, 25], [64, 41, 35], [78, 49, 41], [92, 49, 41], [106, 44, 38], [118, 45, 39], [130, 50, 43]]);
-const SKIRT = new Lathe([[108, 44, 38], [120, 50, 43], [138, 61, 53], [160, 70, 61], [184, 77, 68], [205, 82, 73]]);
+const SKIRT0 = new Lathe([[108, 44, 38], [120, 50, 43], [138, 61, 53], [160, 70, 61], [184, 77, 68], [205, 82, 73]]);
+/** The skirt full of air: every height on it is the resting skirt's, its hem lifted and thrown wide by `puff`, trailing to
+ *  one side by `sway`. */
+class Skirt extends Lathe {
+  private m: (y: number) => number;
+  constructor(puff: number, sway: number) {
+    const k = (y: number) => Math.max(0, (y - 116) / 92), m = (y: number) => y - puff * 17 * k(y) ** 1.4;
+    super(SKIRT0.rows.filter((_, i) => i % 5 === 0 || i === SKIRT0.rows.length - 1).map((r) => [m(r.y), r.a * (1 + puff * 0.34 * k(r.y)), r.b * (1 + puff * 0.34 * k(r.y)), sway * k(r.y) ** 1.3, 0] as [number, number, number, number, number]), 3);
+    this.m = m;
+  }
+  private f = (y: undefined | number | ((t: number) => number)) => (y === undefined ? undefined : (t: number) => this.m(typeof y === 'function' ? y(t) : y));
+  outline(v: View, a?: number | ((t: number) => number), b?: number | ((t: number) => number)) { return super.outline(v, this.f(a), this.f(b)); }
+  ring(g: (t: number) => number, v: View) { return super.ring((t) => this.m(g(t)), v); }
+  line(p: P2[], v: View) { return super.line(p.map(([t, y]) => [t, this.m(y)] as P2), v); }
+  face(t: number, y: number, v: View) { return super.face(t, this.m(y), v); }
+  decal(t: number, y: number, p: P2[], v: View) { return super.decal(t, this.m(y), p, v); }
+}
 const BELT = new Lathe([[103, 45.5, 39.5], [111, 47.5, 41.5], [119, 49, 43]]);
 const VEST = new Lathe([[53, 31, 28], [64, 44.5, 38.5], [78, 52.5, 44.5], [91, 51, 43.5], [101, 48, 41.5]]);
 const SCARF_HOOD = new Lathe([[-72, 0, 0], [-68, 25, 26, 0, -2], [-54, 46, 48, 0, -2], [-30, 57, 57, 0, -2], [0, 58, 56, 0, -2], [28, 56, 52, 0, -1], [48, 49, 45], [60, 43, 39], [68, 42, 37]]);
 
 export function kurdishDress(f: Fig, deg: number, o: KurdPose = {}): string {
-  const v = new View(deg), L: Cloth = o.look ?? KURD.slate, front = v.c, fit = bodyFit(f), girl = f.body === 3, sw = o.fringe ?? 0;
+  const v = new View(deg), L: Cloth = o.look ?? KURD.slate, front = v.c, fit = bodyFit(f), girl = f.body === 3, sw = o.fringe ?? 0, foot = o.feet ?? ([[0, 0, 0], [0, 0, 0]] as [P3, P3]), SKIRT = new Skirt(o.puff ?? 0, o.sway ?? 0);
   const velvet = L.sash, velvetD = L.sash.sh;
   // ---- the toes of her shoes, under the hem
-  const shoes = [-1, 1].map((d) => { const e = new Egg([d * 28, 208, 42], [16, 9, 26], -4, d * 6); return [v.z(e.o), mass([e.outline(v)], velvet, { dx: -3, dy: -3.5 })] as [number, string]; }).sort((a, b) => a[0] - b[0]).map((q) => q[1]).join('');
+  const shoes = [-1, 1].map((d, i) => { const [X, Y, Z] = foot[i], e = new Egg([d * 28 + X, 208 + Y, 42 + Z], [16, 9, 26], -4 - Math.max(-34, Y * 1.1), d * 6); return [v.z(e.o), mass([e.outline(v)], velvet, { dx: -3, dy: -3.5 })] as [number, string]; }).sort((a, b) => a[0] - b[0]).map((q) => q[1]).join('');
   // ---- the skirt: its hem in soft waves, folds from the belt, flowers all over, a woven border
   const wave = (k: number, y: number) => (th: number) => y + k * Math.cos((th * Math.PI * 9) / 180);
   const hem = SKIRT.outline(v, 108, wave(2.6, 202)), under = SKIRT.outline(v, 190, wave(3, 207));
@@ -64,17 +80,21 @@ export function kurdishDress(f: Fig, deg: number, o: KurdPose = {}): string {
   }).sort((a, b) => a.z - b.z);
   const near = (z: number) => z > -22;
   // ---- together
-  let s = A.filter((a) => !near(a.z)).map((a) => a.point + a.svg).join('');
-  s += (front > -0.2 ? '' : shoes) + skirt.replace(/^/, front > -0.2 ? shoes : '') + bod + vest + both([TOP.outline(v), VEST.outline(v), hem], belt);
+  const far = A.filter((a) => !near(a.z)).map((a) => a.point + a.svg).join(''), low = shoes + legs(f, v, foot, o.puff ?? 0) + skirt;
+  let s = bod + vest + both([TOP.outline(v), VEST.outline(v), hem], belt);
   const on = [hem, TOP.outline(v), VEST.outline(v, 53, 100)];
   s += both(on, A.filter((a) => near(a.z)).map((a) => a.cast).join(''));
   s += A.filter((a) => near(a.z)).map((a) => a.point + a.svg).join('');
   // ---- the head
   const H = girl && f.head < 2 ? ownHair(f, v, L, o) : scarf(f, v, L, o);
   if (H.cape) s += both([...on, ...A.map((a) => a.d)], fill(shift(H.cape, 2, 6), velvetD, ' fill-opacity=".24"'));
-  s = fit.wrap(s);
-  if (!H.cape) s = fit.wrap(neck(f, v)) + s + (front > 0 ? both([HEAD_D], '') : '');
-  return s + H.svg;
+  else s = neck(f, v) + s;
+  return posed(f, v, o, fit.wrap, far, low, s, H.svg);
+}
+/** Under the lifted hem: her loose white trousers down to the shoes. */
+function legs(f: Fig, v: View, foot: [P3, P3], puff: number): string {
+  if (puff < 0.02 && foot.every((q) => q.every((x) => !x))) return '';
+  return [-1, 1].map((d, i) => { const [X, Y, Z] = foot[i]; return new Lathe([[150, 28, 26, d * 24, 0], [184, 25, 24, d * 27 + X * 0.7, 6 + Z * 0.7], [203 + Y, 17, 17, d * 28 + X, 22 + Z]]).outline(v); }).map((d) => mass([d], SCARF, { dx: -4, dy: -3 })).join('');
 }
 function neck(f: Fig, v: View): string { return fill(new Lathe([[40, 19, 19], [70, 21, 20]]).outline(v), f.skin > 3 ? '#8E5530' : '#D97F5E'); }
 
