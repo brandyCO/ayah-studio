@@ -10,7 +10,7 @@ import '../i18n/late'; // the English strings outside the first page
 import { shopAdd, shopHas, wallet } from '../data/garden';
 import { setFigure, type Status } from '../together/ranks';
 import {
-  DEFAULT, PRICE, PRIZE, SWATCH, WARDROBE, bustMarkup, encode, faced, figureSvg, hairHidden, normalize, options, parse, random, rides,
+  DEFAULT, PRICE, PRIZE, SWATCH, WARDROBE, bustMarkup, encode, faced, figureSvg, hairHidden, normalize, options, parse, random, rides, wearing,
   type Fig, type PoseName, type Rarity, type Slot, type Xp,
 } from './figure';
 import { h, haptic, toast } from './dom';
@@ -63,10 +63,12 @@ function disc(f: Fig, size: number) {
 }
 
 /** Opens the builder; `done` runs after the character was saved (or taken off). */
-export function openBuilder(s: Pick<Status, 'figure' | 'wins'>, done: () => void, first: Tab = 'body') {
+/** `tryOn`: a wardrobe piece put on the character as it opens (one still to win is tried on, never worn). */
+export function openBuilder(s: Pick<Status, 'figure' | 'wins'>, done: () => void, first: Tab = 'body', tryOn?: string) {
   // On the phone the builder is the kit's own screen, built from these same parts (docs/native.md: no page behind).
-  if (hasPlugin('NativeUi') || (globalThis as { __nui?: unknown }).__nui) { void import('../native/screens/builder').then((m) => m.openBuilderNative(s, done, first)); return; }
+  if (hasPlugin('NativeUi') || (globalThis as { __nui?: unknown }).__nui) { void import('../native/screens/builder').then((m) => m.openBuilderNative(s, done, first, tryOn)); return; }
   let f: Fig = parse(s.figure) ?? { ...DEFAULT };
+  if (tryOn) f = wearing(f, tryOn);
   let tab: Tab = first;
   const champion = (s.wins ?? 0) > 0;
 

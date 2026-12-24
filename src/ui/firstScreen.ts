@@ -98,7 +98,9 @@ export function openFirstScreen(done: () => void) {
     } }, how === 'apple' ? appleLogo() : googleG(), t(how === 'apple' ? 'acc.apple' : 'acc.google'));
     const back = h('button', { class: 'fs1-link', onclick: () => { haptic(8); swap(foot, [startBtn, haveBtn]); tag.textContent = fe('fw.tagline'); } }, t('common.back'));
     tag.textContent = fe('fw.signText');
-    swap(foot, [appleSignInAvailable() ? btn('apple') : '', googleSignInAvailable() ? btn('google') : '', back]);
+    const legal = (page: 'privacy' | 'terms', k: 'acc.privacy' | 'acc.terms') => h('a', { class: 'fs1-legal', href: `${import.meta.env.BASE_URL}${page}.html`, target: '_blank', rel: 'noopener' }, t(k));
+    swap(foot, [appleSignInAvailable() ? btn('apple') : '', googleSignInAvailable() ? btn('google') : '', back,
+      h('p', { class: 'fs1-legals' }, legal('privacy', 'acc.privacy'), legal('terms', 'acc.terms'))]);
     who?.wave(1600);
   }
   function swap(box: HTMLElement, kids: (Node | string)[]) {

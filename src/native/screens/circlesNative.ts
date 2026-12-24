@@ -4,7 +4,7 @@
 // rename, remove), invite, leave / delete. Built from the circle data; the same strings and calls as the web.
 import { colN, row, type N } from '../nativeUi';
 import { overlay } from './overlay';
-import { alpha, backBar, iconArt, img, mix, svgArt, tx, type Built, type Look, type Taps } from './base';
+import { alpha, backBar, iconArt, img, mix, svgArt, tx, type Built, type Look, type Taps, SEP } from './base';
 import { cssBox, cssText } from '../tokens';
 import { account } from '../../cloud/auth';
 import { KIDS_SURAHS } from '../../data/kids';
@@ -62,8 +62,8 @@ export function openCirclesNative(start: Mode = { k: 'list' }) {
         return colN({ k: `d${s}`, w: 20, h: 24, r: 8, al: 'c', jc: 'c', bd: st === 'learning' ? [1.5, GOLD] : undefined, bg: st === 'learned' ? alpha(GOLD, 0.16) : undefined, anim: st === 'learning' ? 'pulse' : undefined },
           img(st === 'learned' ? on : off, 16, 20));
       })))),
-      learning.length ? tx(t('fam.learningNow', { list: learning.join(' · ') }), 13, L.text, { wt: 700 }) : null,
-      learned.length ? tx(t('fam.learned', { list: learned.join(' · ') }), 13, L.muted, { wt: 600 }) : tx(t('fam.noneLearned'), 13, L.muted, { wt: 600 }));
+      learning.length ? tx(t('fam.learningNow', { list: learning.join(SEP()) }), 13, L.text, { wt: 700 }) : null,
+      learned.length ? tx(t('fam.learned', { list: learned.join(SEP()) }), 13, L.muted, { wt: 600 }) : tx(t('fam.noneLearned'), 13, L.muted, { wt: 600 }));
   }
 
   async function build(tp: Taps, L: Look, close: () => void): Promise<Built> {
@@ -151,7 +151,7 @@ export function openCirclesNative(start: Mode = { k: 'list' }) {
       if (!s) kids.push(err ? tx(err, 15, L.muted, { wt: 500 }) : colN({ h: 160, r: 20, bg: alpha(L.text, 0.05) }));
       else {
         const me = account()?.id, link = kidsLink();
-        kids.push(tx(s.members.map((m) => m.name).join(' · '), 13, L.muted, { wt: 700 }));
+        kids.push(tx(s.members.map((m) => m.name).join(SEP()), 13, L.muted, { wt: 700 }));
         for (const ch of s.children) {
           const notes = s.notes.filter((n) => n.child_id === ch.id).slice(0, 3);
           kids.push(colN({ k: ch.id, gap: 10, p: [14, 14, 14, 14], r: 20, bg: L.card, bd: [1, L.line], edge: [4, alpha(L.text, 0.08)] },
@@ -162,7 +162,7 @@ export function openCirclesNative(start: Mode = { k: 'list' }) {
               const mine = n.from_id === me;
               return colN({ k: n.id, gap: 4, p: [10, 12, 10, 12], r: 14, bg: alpha(GOLD, 0.12) },
                 tx(`“${n.body}”`, 15, L.text, { wt: 600, lh: 21 }),
-                row({ gap: 8, al: 'c' }, tx(`— ${n.from_name}${n.surah ? ` · ${t('fam.forSurah', { surah: surahName(meta[n.surah - 1]) })}` : ''}${n.seen_at ? ` · ${t('fam.seen')}` : ''}`, 12, L.muted, { wt: 600, grow: 1 }),
+                row({ gap: 8, al: 'c' }, tx(`— ${n.from_name}${n.surah ? `${SEP()}${t('fam.forSurah', { surah: surahName(meta[n.surah - 1]) })}` : ''}${n.seen_at ? `${SEP()}${t('fam.seen')}` : ''}`, 12, L.muted, { wt: 600, grow: 1 }),
                   mine || canManage(s, ch) ? tx(t('fam.deleteNote'), 12, '#ffe03131', { wt: 800, tap: tp.on(() => void act(() => deleteNote(n.id), t('fam.noteDeleted'))) }) : null));
             }),
             row({ gap: 8 }, chipN(L, t('fam.leaveNote'), tp.on(() => go({ k: 'note', id, ch }))),
