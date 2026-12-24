@@ -17,7 +17,7 @@
 import { COSTUME_KIT, figureSvg, type Fig, type Xp, type PoseName } from '../figure';
 import { beside, both, curve, fill, leaf, line, mass, oval, poly, rope, soften, View, type Lathe, type P2, type P3, type Posture, type Tone } from '../costume3d';
 
-type Hand = NonNullable<Parameters<typeof COSTUME_KIT.hand>[5]> | 'heart' | 'hip' | 'rest';
+type Hand = NonNullable<Parameters<typeof COSTUME_KIT.hand>[5]> | 'heart' | 'hip' | 'rest' | 'loose';
 /** One arm: shoulder, elbow and hand in space (u units), the hand's shape. */
 export interface Limb { s: P3; e: P3; h: P3; hand?: Hand; ang?: number; /** Raised beside or in front of the head: drawn over it. */ over?: boolean }
 
@@ -128,9 +128,9 @@ export function handOf(v: View, f: Fig, d: number, l: Limb, s: Sleeve, on?: Lath
   const [ux, uy] = s.dir, W = s.wrist, side = d * (v.c < -0.05 ? -1 : 1), hip = l.hand === 'hip';
   let ang = l.ang ?? Math.atan2(uy, ux);
   if (hip && on) { const r = on.at(l.h[1]), g = Math.atan2(l.h[0] / r.a, l.h[2] / r.b) / (Math.PI / 180), x = v.at(on.pt(g * 0.3, l.h[1] + 7))[0] - v.at(l.h)[0]; ang = Math.atan2(7, x); }
-  const wave = l.hand === 'wave', lie = !l.hand || hip || wave || l.hand === 'heart' || l.hand === 'rest', at: P2 = lie ? [W[0] + ux * 6 + Math.cos(ang) * 13, W[1] + uy * 6 + Math.sin(ang) * 13] : v.at(l.h);
+  const wave = l.hand === 'wave', lie = !l.hand || hip || wave || l.hand === 'heart' || l.hand === 'rest' || l.hand === 'loose', at: P2 = lie ? [W[0] + ux * 6 + Math.cos(ang) * 13, W[1] + uy * 6 + Math.sin(ang) * 13] : v.at(l.h);
   if (!lie) return { svg: `<g transform="translate(${r2(at[0])} ${r2(at[1])}) scale(.9) translate(${r2(-at[0])} ${r2(-at[1])})">${COSTUME_KIT.hand(at[0], at[1], ang, f.skin, side, l.hand as 'fist')}</g>`, d: [], at, ang };
-  const h = openHand(at, ang, f.skin, hip || l.hand === 'heart' ? (Math.cos(ang) > 0 ? -1 : 1) : ((Math.sin(ang) * side > 0 ? 1 : -1) as 1 | -1), { thumb: !hip, k: wave ? 1.1 : 1.06, curl: wave ? 0 : hip ? 0.38 : 0.3, spread: wave ? 1 : 0 });
+  const h = openHand(at, ang, f.skin, hip || l.hand === 'heart' ? (Math.cos(ang) > 0 ? -1 : 1) : ((Math.sin(ang) * side > 0 ? 1 : -1) as 1 | -1), l.hand === 'loose' ? { thumb: true, k: 1.12, curl: 0.2, spread: 0.55 } : { thumb: !hip, k: wave ? 1.1 : 1.06, curl: wave ? 0 : hip ? 0.38 : 0.3, spread: wave ? 1 : 0 });
   return { ...h, at, ang };
 }
 /** A hand closed round something thin: the back of the hand, then (in front of the thing) three thick fingers side by side

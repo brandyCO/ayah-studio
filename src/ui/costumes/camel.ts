@@ -138,7 +138,7 @@ function woolHand(v: View, f: Fig, d: number, l: Limb, s: Sleeve, branch?: numbe
     const at2: P2 = [W[0] + ux * 17, W[1] + uy * 17], a = (branch * Math.PI) / 180, h = holdHand(at2, Math.atan2(uy, ux), a, f.skin);
     hand = piece(cut, 'palm', h.back) + piece(cut, 'branch', branchArt(at2, branch), at2); grip = h.front; H = h.d;
   } else { const h = handOf(v, f, d, l, s, BODY); hand = h.svg; H = h.d; }
-  return s.open > -0.1 ? { under: '', over: hand + (grip ? piece(cut, 'grip', grip + wool) : wool), d: [D, ...H] } : { under: hand + grip, over: wool, d: [D, ...H] };
+  return s.open > -0.1 ? { under: '', over: hand + (cut === 'rig' && grip ? piece(cut, 'grip', grip) + piece(cut, 'wool0', wool) : grip ? piece(cut, 'grip', grip + wool) : wool), d: [D, ...H] } : { under: hand + grip, over: wool, d: [D, ...H] };
 }
 const tube2 = (a: P2, b: P2, c: P2) => { const p = soften([a, b, c]); const m = p.length - 1; return poly([...p.map(([x, y], i): P2 => { const [q, r] = [p[Math.max(0, i - 1)], p[Math.min(m, i + 1)]], l = Math.hypot(r[0] - q[0], r[1] - q[1]) || 1, w = 2 * (1 - i / m) ** 0.7; return [x - ((r[1] - q[1]) / l) * w, y + ((r[0] - q[0]) / l) * w]; }), ...p.map(([x, y], i): P2 => { const [q, r] = [p[Math.max(0, i - 1)], p[Math.min(m, i + 1)]], l = Math.hypot(r[0] - q[0], r[1] - q[1]) || 1, w = 2 * (1 - i / m) ** 0.7; return [x + ((r[1] - q[1]) / l) * w, y - ((r[0] - q[0]) / l) * w]; }).reverse()]); };
 /** A leafy branch of acacia held at `at`: its stem runs both ways out of the hand, big leaves in pairs above it. */
