@@ -248,6 +248,8 @@ export const kashmiri: Costume = {
       // (a breath in the cold, every so often: it leaves his mouth, grows, rises, goes)
       const BR = [T.land + 0.55, O + 0.55, O + 1.25, T.back + 0.45].filter((b) => b < O + LOOP), bi = BR.findIndex((b) => t >= b && t < b + 0.7), bu = bi < 0 ? 1 : (t - BR[bi]) / 0.7;
       set('puff', bi < 0 ? 0 : Math.sin(Math.PI * Math.min(1, bu * 1.2)) * (0.6 + bu * 0.7), bu * 14, -bu * 12);
+      // (his right hand never leaves the pheran: no hand is drawn there)
+      p.hand0 = -1;
       const out = C.arm > 0.02, a = 1;
        p.out = out ? 1 : 0; p.steamOn = out && t < T.sip ? 1 : 0; const fr = C.fr > 0.5; p.cupAt = out ? (fr ? 2 : 1) : 0; p.hand1f = out && fr ? p.hand1 : -1; if (!out || fr) p.hand1 = -1;
       // (the cup stays upright in his hand, only tipped to his mouth for the sip; its steam rises from it)
