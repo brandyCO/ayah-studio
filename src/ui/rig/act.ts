@@ -25,16 +25,16 @@ export interface Beat<C extends string> {
   /** What it changes; the rest stays as it was. */ to: Partial<Record<C, number>>;
   /** How long after `at` a channel starts, where it is not the usual (`Scene.lag`): who leads this move. */ lag?: Partial<Record<C, number>>;
 }
-export interface Scene<C extends string> { loop: number; /** Every channel at the start. */ base: Record<C, number>; beats: Beat<C>[]; lag: Partial<Record<C, number>> }
+export interface Scene<C extends string> { loop: number; /** An opening before the part that goes round (seconds): its beats come once. */ open?: number; /** Every channel at the start. */ base: Record<C, number>; beats: Beat<C>[]; lag: Partial<Record<C, number>> }
 
 /** All channels at a time, into `out`. */
 export function acted<C extends string>(s: Scene<C>, t: number, out = {} as Record<C, number>): Record<C, number> {
-  const was = { ...s.base }, T = ((t % s.loop) + s.loop) % s.loop; for (const c in s.base) out[c] = s.base[c];
+  const was = { ...s.base }, open = s.open ?? 0, round = Math.floor((t - open) / s.loop), T = open && t < open ? t : t - round * s.loop; for (const c in s.base) out[c] = s.base[c];
   for (const b of s.beats) for (const c in b.to) {
     const d = b.to[c]! - was[c]; was[c] = b.to[c]!; if (!d) continue;
-    const u = (T - b.at - (b.lag?.[c] ?? s.lag[c] ?? 0)) / b.in, f = b.feel ?? 'soft';
-    // (this time round, and what is left of the last)
-    out[c] += d * (arrive(u, f) + arrive(u + s.loop / b.in, f) - 1);
+    const u = (T - b.at - (b.lag?.[c] ?? s.lag[c] ?? 0)) / b.in, f = b.feel ?? 'soft', again = open ? b.at >= open : true;
+    // (the opening is over once it goes round; this time round, and what is left of the last)
+    out[c] += d * (open && (!again || round < 1) ? (!again && round > 0 ? 1 : arrive(u, f)) : arrive(u, f) + arrive(u + s.loop / b.in, f) - 1);
   }
   return out;
 }
