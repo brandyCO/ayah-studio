@@ -37,6 +37,15 @@ async function toolIcon(b: Btn, c: string): Promise<N> {
   return ic(b.icon ?? 'more', 26, c);
 }
 
+let mcx: CanvasRenderingContext2D | null = null;
+function chipW(text: string): { fit?: boolean; w?: number; clip?: boolean } {
+  mcx ??= document.createElement('canvas').getContext('2d');
+  if (!mcx) return { fit: true };
+  mcx.font = '800 13px Nunito';
+  const need = mcx.measureText(text).width + 20 + 4 + 14, max = Math.floor(innerWidth * 0.46);
+  return need > max ? { w: max, clip: true } : { fit: true };
+}
+
 async function topTree(m: TopModel, tap: Tap): Promise<N> {
   const box = cssBox('<header> studio-top', S);
   const chip = cssBox('<button> chip top-ayat', ['studio', 'studio-top']), ct = cssText('<button> chip top-ayat', ['studio', 'studio-top']);
@@ -46,7 +55,8 @@ async function topTree(m: TopModel, tap: Tap): Promise<N> {
   return row({ ...box, p: [p[0] + safe().t, p[1], p[2], p[3]], jc: 'b', gap: 8 },
     row({ gap: 6, grow: 1 },
       await ctl(m.close, tap),
-      row({ ...chip, fit: true, tap: tap(m.ayah.on), label: m.ayah.label, h: 32, minH: undefined, gap: 4, jc: 'c' },
+      // At most 46 % of the width, as the web's .top-ayat (max-width: 46vw): on a 360 px phone the drafts button ran into 1080P (run 451)
+      row({ ...chip, ...chipW(m.ayah.text ?? ''), tap: tap(m.ayah.on), label: m.ayah.label, h: 32, minH: undefined, gap: 4, jc: 'c' },
         txt(m.ayah.text ?? '', { ...ct, z: 13, wt: 800, f: undefined, ln: 1 }), await ic('down', 14, ct.c ?? '#ff1f2a37')),
       await ctl(m.drafts, tap)),
     row({ gap: 10, fit: true },
