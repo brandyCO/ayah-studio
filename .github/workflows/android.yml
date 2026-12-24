@@ -14,9 +14,9 @@ on:
         type: boolean
         default: true
       native_studio:
-        description: 'Native Studio (preview, bars, timeline, export drawn by the phone) on: test APKs only; off = what the public builds show (src/features.ts)'
+        description: 'Native Studio (preview, bars, timeline, export drawn by the phone) on: test APKs only, off by default until it passes on the rig (run 428: bars and timeline never showed); off = what the public builds show (src/features.ts)'
         type: boolean
-        default: true
+        default: false
 
 permissions:
   contents: read
