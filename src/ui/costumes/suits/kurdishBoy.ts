@@ -21,7 +21,7 @@ const BIG = 1.3, DROP = 0;
 const END: P3[] = [[-46, -44, -34], [-54, -30, -38], [-57, -14, -39], [-58, -1, -39], [-58, 11, -38]];
 
 /** His moments; the opening's come before `O`. */
-const O = 3.0, LOOP = 7.8, W = { stop: 1.0, sniff: 1.12, up: 1.62, grab: 2.02, push: 2.2, home: 2.62, idea: O + 0.95, grip: O + 1.55, hide: O + 1.85, peek: O + 2.75, seen: O + 3.72, duck: O + 3.86, pop: O + 4.5, thunk: O + 5.0, lift: O + 5.5, rest: O + 6.6 };
+const O = 3.0, LOOP = 7.1, W = { stop: 1.0, sniff: 1.12, up: 1.62, grab: 2.02, push: 2.2, home: 2.62, idea: O + 0.35, grip: O + 0.95, hide: O + 1.25, peek: O + 2.15, seen: O + 3.12, duck: O + 3.26, pop: O + 3.9, thunk: O + 4.4, lift: O + 4.9, rest: O + 5.95 };
 const FLY = 0.46;
 /** Down inside it, as far as it goes. */
 const IN: Pose = { hat: 72, hatr: 0, py: 27, tall: 0.95, press: 0.02, bend: 3, bend2: 3, roll: 0, hr: -4, hy: 0, hp: 0, hh: 4, s0: -8, s1: -8, pin0: 1, pin1: 1, life: 0.2, cheek: 0 };
@@ -87,7 +87,7 @@ export const boy: Costume = {
       warm: { xp: 'happy', gaze: [0.05, 0], act: { mouth: 'smile' } }, joy: { xp: 'excited', gaze: [0, -0.1], act: { mouth: 'cheer' } }, laugh: { xp: 'excited', act: { mouth: 'cheer', lids: { l: [0.84, 0.84], r: [0.84, 0.84], arch: 1.1, shut: true } } }, left: { xp: 'happy', gaze: [-0.95, 0.1], act: { mouth: 'side' } }, right: { xp: 'happy', gaze: [0.95, 0.1], act: { mouth: 'side' } },
       plan: { xp: 'happy', gaze: [0, 0], act: { mouth: 'grit' } }, peekL: { xp: 'happy', gaze: [-1, 0.05], act: { mouth: 'side' } }, peekR: { xp: 'happy', gaze: [1, 0.05], act: { mouth: 'side' } }, peek: { xp: 'happy', gaze: [0, 0.2], act: { mouth: 'smile' } }, seen: { xp: 'wow', gaze: [0, 0], act: { mouth: 'oh' } }, oops: { xp: 'wow', gaze: [0, -0.4], act: { mouth: 'oh' } },
     },
-    mood: [[0, 'joy'], [W.home + 0.1, 'warm/half'], [W.home + 0.14, 'warm'], [O, 'warm'], [O + 0.5, 'warm/half'], [O + 0.53, 'warm/shut'], [O + 0.6, 'warm/half'], [O + 0.63, 'warm'], [W.idea - 0.06, 'warm/half'], [W.idea - 0.02, 'left'], [W.idea + 0.32, 'right'], [W.grip - 0.02, 'plan'], [W.hide + 0.1, 'peek'], [W.peek + 0.34, 'peekL'], [W.peek + 0.66, 'peekR'], [W.seen, 'seen'], [W.pop - 0.1, 'joy'], [W.thunk, 'oops'], [W.lift + 0.24, 'laugh'], [W.lift + 0.95, 'joy'], [W.rest + 0.04, 'warm/half'], [W.rest + 0.08, 'warm']],
+    mood: [[0, 'joy'], [W.home + 0.1, 'warm/half'], [W.home + 0.14, 'warm'], [O, 'warm'], [W.idea - 0.06, 'warm/half'], [W.idea - 0.02, 'left'], [W.idea + 0.32, 'right'], [W.grip - 0.02, 'plan'], [W.hide + 0.1, 'peek'], [W.peek + 0.34, 'peekL'], [W.peek + 0.66, 'peekR'], [W.seen, 'seen'], [W.pop - 0.1, 'joy'], [W.thunk, 'oops'], [W.lift + 0.24, 'laugh'], [W.lift + 0.95, 'joy'], [W.rest + 0.04, 'warm/half'], [W.rest + 0.08, 'warm'], [O + 6.66, 'warm/half'], [O + 6.69, 'warm/shut'], [O + 6.76, 'warm/half'], [O + 6.79, 'warm']],
     hands: [[[0, 'open'], [W.grab - 0.08, 'half'], [W.grab, 'on'], [W.pop - 0.04, 'open'], [W.lift, 'half'], [W.lift + 0.14, 'on']], [[0, 'open'], [W.grab - 0.08, 'half'], [W.grab, 'on'], [W.home + 0.08, 'hip'], [W.grip - 0.04, 'half'], [W.grip + 0.12, 'on'], [W.pop - 0.04, 'open'], [W.lift + 0.44, 'half'], [W.rest + 0.1, 'hip']]],
     play({ t, C, beats }) {
       // (in on quick little steps, a skid, a look round)
@@ -108,5 +108,5 @@ export const boy: Costume = {
     },
     own({ t, C, p }) { p.seen = t >= W.up ? 1 : 0; p.worn = C.hat > -12 && C.hat < 14 ? 1 : 0; if (C.hat > 48) p.mood = -1; if (t < W.up) { p.mood = -1; p.hand0 = -1; p.hand1 = -1; } },
   },
-  film: { bg: 'F6C79B', at: [4, 52], high: 470 },
+  film: { bg: 'F6C79B', at: [4, 36], high: 500 },
 };

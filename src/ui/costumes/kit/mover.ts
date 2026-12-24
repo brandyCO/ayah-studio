@@ -38,7 +38,7 @@ export class SuitMover {
   private scene: Scene<string>; private base: Base; private ch: Record<string, Chain> = {}; private still: { pelvis: number[]; chest: number[]; head: number[]; dx: number }; private was: Record<string, Mat> | null = null; private play: Play; private handAt: [number, number][][] = []; private legs: { l1: number; l2: number; side: number }[];
   constructor(c: Costume, public F: Frame, private wait: Clip) {
     const P = (this.play = c.play); this.open = P.open ?? 0; this.loop = P.loop; this.rest = { ...restOf(F), ...(P.base as Record<string, number> | undefined) };
-    for (const k in P.base) if (/^[aubfw][01]$/.test(k)) throw new Error(`${c.id}: ${k} is the arm's own channel: give yours another name`);
+    for (const k in P.base) if (/^[aubf][01]$/.test(k)) throw new Error(`${c.id}: ${k} is the arm's own channel: give yours another name`);
     // (a channel only its beats speak of starts at nothing)
     for (const b of P.beats) if (b.to !== 'rest') for (const k in b.to) this.rest[k] ??= 0;
     const beats = P.beats.map((b) => ({ ...b, to: b.to === 'rest' ? this.rest : b.to })) as Beat<string>[], end = { ...this.rest }, from = { ...this.rest };
