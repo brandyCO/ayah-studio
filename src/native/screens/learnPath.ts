@@ -7,7 +7,7 @@ import { playerRoom } from '../readerBars';
 import '../../ui/learn.css';
 import '../../ui/learnPath.css';
 import { colN, row, safe, type N } from '../nativeUi';
-import { BUD_H, BUD_W, COIN_W, CY, LOCK, NODE_H, NODE_W, STEP_GAP, coinFace } from '../pathCoin';
+import { BUD_H, BUD_W, CHEST_H, CY, LOCK, NODE_H, NODE_W, STEP_GAP, buddyAt, chestBox, coinFace } from '../pathCoin';
 import { nativeSheet } from '../kit';
 import { Taps, alpha, drawn, mix, surface, svgArt, tx, img, ui, type Look } from './base';
 import { flat, idsAt, startAt, topRow } from './coursePath';
@@ -27,7 +27,7 @@ import { lt, type LearnKey } from '../../i18n/learn';
 import { fe } from '../../i18n/front';
 import { ct } from '../../i18n/course';
 import { CARET, SWAY, SWAY_MAX, TICK, G as CG } from '../../ui/courseModel';
-import { chest } from '../../ui/chest';
+import { chest, chestTier } from '../../ui/chest';
 import { hifzBadge, juzGateArt } from '../../ui/hifzBadge';
 import { surahTheme, scenePictures } from '../../ui/surahTheme';
 import { livingEl } from '../../ui/livingPics';
@@ -189,13 +189,16 @@ export async function mount(root: HTMLElement): Promise<() => void> {
       let node: N;
       if (st.kind === 'chest') {
         const state = st.state === 'current' ? 'ready' : st.state === 'done' ? 'open' : 'locked';
-        const key = await drawn(`lpchest:${chestLight(st.s, st.k ?? 0)}:${state}:${COIN_W}`, () => {
-          const e = chest(chestLight(st.s, st.k ?? 0), state, '');
-          e.style.width = e.style.height = `${COIN_W}px`; // no wider than a coin (Duolingo's sizes)
+        // about a coin's size whatever its tier (pathCoin.ts chestBox; the rhythm of sizes stays, 60-78 dp), foot level
+        // with the coins' lips; the step's own box takes the tap
+        const light = chestLight(st.s, st.k ?? 0), { B, top } = chestBox(chestTier(light));
+        const key = await drawn(`lpchest:${light}:${state}:${B}`, () => {
+          const e = chest(light, state, '');
+          e.style.width = e.style.height = `${B}px`;
           if (state === 'locked') e.style.filter = 'grayscale(.85) opacity(.7)';
           return e;
-        }, COIN_W + 8, COIN_W + 8);
-        node = colN({ al: 'c', tap: tapCard, label, anim: state === 'ready' ? 'wiggle' : undefined }, img(key, COIN_W + 8));
+        }, B, B);
+        node = colN({ w: NODE_W, h: CHEST_H, tap: tapCard, label }, colN({ abs: [top, null, null, (NODE_W - B) / 2], w: B, h: B, anim: state === 'ready' ? 'wiggle' : undefined }, img(key, B)));
       } else {
         // Duolingo's lesson button (Marwan 2026-12-07: "obnoxious, not clean"): one flat colour, one white icon, one darker
         // lip under it; done and the step to do now in the surah's colour, the rest flat grey. No shine, ring or numbers.
@@ -215,7 +218,7 @@ export async function mount(root: HTMLElement): Promise<() => void> {
       }
       // the user's character beside the step to do now, as on the course paths: away from the path's swing, about as tall
       // as Duolingo's (~110 dp), feet level with the coin's lip; the coin stays centred under START
-      if (lead && buddy && st.kind !== 'chest') node = { ...node, kids: [...(node.kids ?? []), colN({ abs: [NODE_H - BUD_H, null, null, x > 0 ? -BUD_W - 8 : NODE_W + 8] }, tp.actor('buddy', buddy, BUD_W, BUD_H))] };
+      if (lead && buddy && st.kind !== 'chest') node = { ...node, kids: [...(node.kids ?? []), ...buddyAt(tp.actor('buddy', buddy, BUD_W, BUD_H), x, L.dark ? undefined : mix(hue[0], WHITE, 0.18))] };
       return colN({ al: 'c', gap: cssSize('lp-step', S).gap || 6, dx: x, k: sk },
         // START opens the step like its button (QA run 147: people tap the bubble, as on Duolingo)
         lead ? (fx ? colN({ al: 'c', anim: 'in', k: `${fx}:s`, ad: 0.5 }, startBubble(lt('learn.start'), hue[0], { id: 'start', tap: tapCard, label }))

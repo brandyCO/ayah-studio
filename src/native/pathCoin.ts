@@ -15,8 +15,25 @@ export const COIN_W = 70, COIN_H = 54, COIN_LIP = 8, NODE_W = 96, NODE_H = 68, F
 export const CY = FACE_Y + COIN_H / 2;
 /** From one step to the next down the path (Duolingo's 82 dp), and the room that leaves between two steps' boxes. */
 export const PITCH = 82, STEP_GAP = PITCH - NODE_H;
+/** A path chest about a coin's size whatever its tier (Duolingo's): the chest art fills only part of its box (the wood
+ *  chest about half of it, low down), so the box grows until the chest itself is 60-78 dp wide (wood → pearl); `top` puts
+ *  its foot level with the coin's lip, and the step's box is `CHEST_H` tall so the amount under it stays clear. */
+const CHEST_FRAC = [0.52, 0.89, 0.95, 0.96, 0.96], CHEST_VIS = [60, 66, 70, 74, 78];
+export const CHEST_H = NODE_H + 12;
+export function chestBox(tier: number): { B: number; top: number } {
+  const t = Math.max(0, Math.min(4, tier)), B = Math.round(CHEST_VIS[t] / CHEST_FRAC[t]);
+  return { B, top: Math.round(FACE_Y + COIN_H + COIN_LIP - 0.89 * B) };
+}
 /** The user's character beside today's step: about as tall as Duolingo's (~110 dp). */
 export const BUD_W = 84, BUD_H = 110;
+/** The user's character beside a step (its `actor`), away from the path's swing (`x` > 0: on the step's left), feet level
+ *  with the coin's lip. With `disc` (light mode) it stands in front of a pale round of the unit's colour, so a white robe
+ *  still reads on the white page. */
+export function buddyAt(actor: N, x: number, disc?: string): N[] {
+  const left = x > 0 ? -BUD_W - 8 : NODE_W + 8, D = 100, top = NODE_H - BUD_H;
+  const back = disc ? colN({ abs: [top + BUD_H * 0.6 - D / 2, null, null, left + BUD_W / 2 - D / 2], w: D, h: D, r: D / 2, bg: disc }) : null;
+  return back ? [back, colN({ abs: [top, null, null, left] }, actor)] : [colN({ abs: [top, null, null, left] }, actor)];
+}
 const RING = 94, RING_W = 8;
 /** A Legendary unit's passed coin: gold (the web's --lp-gold, its edge) and the deep gold of its tick. */
 export const COIN_GOLD: [string, string] = ['#ffffc83d', '#ffd99a12'];

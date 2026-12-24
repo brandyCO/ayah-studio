@@ -25,7 +25,7 @@ import { methodCoins } from '../../data/hadithMethod';
 import '../../i18n/late'; // the English strings outside the first page
 import { CARET, NEXT, NEXT_RTL, SWAY_MAX, TICK, hueOf, G, courseTip, downloadLevel, levelKept, tipNext, tipText, courseGroups, courseIcon, courseName, coursePractice, goLesson, openPathChest, placeAsk, levelAsk, pathModel, takeDueChests, type Act, type ChestStep, type Item, type PathModel, type Step } from '../../ui/courseModel';
 import { reviewWaiting, softReview } from '../../data/courseModel';
-import { chest } from '../../ui/chest';
+import { chest, chestTier } from '../../ui/chest';
 import { lampInner } from './courseViews';
 import { dayRing } from './dayRing';
 import { boostChip, boostChipGone } from './boostChip';
@@ -40,7 +40,7 @@ import { motifEl, scenePictures } from '../../ui/surahTheme';
 import { myFigureCode } from '../../ui/actor';
 import { normalize } from '../../ui/figure';
 import { dpr } from '../stage';
-import { BUD_H, BUD_W, COIN_GOLD, COIN_W, CY, LOCK, NODE_H, NODE_W, STEP_GAP, TICK_GOLD, burstN, coinFace, ringN, type Coin } from '../pathCoin';
+import { BUD_H, BUD_W, CHEST_H, COIN_GOLD, CY, LOCK, NODE_H, NODE_W, STEP_GAP, TICK_GOLD, burstN, coinFace, buddyAt, chestBox, ringN, type Coin } from '../pathCoin';
 import { closeCoinTip, coinTip } from '../coinTip';
 import { account } from '../../cloud/auth';
 import type { CourseFriend } from '../../together/ranks';
@@ -597,20 +597,20 @@ async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => 
   let node: N;
   let tap: string | undefined;
   if (s.k === 'chest') {
-    // a chest no wider than a coin (Duolingo's sizes)
-    const cz = Math.min(cssSize('chest', [...S, stepC, 'lp-chest']).w || 76, COIN_W);
-    const key = await drawn(`cpchest:${s.state}:${cz}`, () => {
+    // about a coin's size (Duolingo's; pathCoin.ts chestBox), its foot level with the coins' lips
+    const { B, top } = chestBox(chestTier(10));
+    const key = await drawn(`cpchest:${s.state}:${B}`, () => {
       const e = chest(10, s.state, '');
-      e.style.width = e.style.height = `${cz}px`;
+      e.style.width = e.style.height = `${B}px`;
       if (s.state === 'locked') e.style.filter = 'grayscale(.85) opacity(.7)';
       return e;
-    }, cz + 8, cz + 8);
+    }, B, B);
     const ready = s.state === 'ready';
-    // a ready chest wobbles now and then (Duolingo's), still otherwise
-    node = colN({ al: 'c', anim: ready ? 'wiggle' : undefined, id: ready ? `chest-${s.u.id}` : undefined, tap: tp.on(() => {
+    // a ready chest wobbles now and then (Duolingo's), still otherwise; the step's own box takes the tap
+    node = colN({ w: NODE_W, h: CHEST_H, id: ready ? `chest-${s.u.id}` : undefined, tap: tp.on(() => {
       if (!ready) { if (s.state === 'locked') toast(ct('c.locked')); return; }
       haptic(); void openPathChest(currentCourse(), s.u, s.title, null);
-    }), label: s.label }, img(key, cz + 8));
+    }), label: s.label }, colN({ abs: [top, null, null, (NODE_W - B) / 2], w: B, h: B, anim: ready ? 'wiggle' : undefined }, img(key, B)));
   } else {
     const wrapC = [...S, `lp-step${s.state === 'done' ? ' walked' : ''}`, 'lp-nodewrap'];
     // the unit's own colours (its coin to do now), whatever this coin's state: its card, its unlock
@@ -656,7 +656,7 @@ async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => 
       perfK ? colN({ abs: [0, null, null, NODE_W - 30], w: 28, h: 28, r: 14, bg: '#ffffffff', edge: [3, '#ffe6a800'], jc: 'c', al: 'c', label: ct('c.perfectStar') }, img(perfK, 20)) : null,
       // the user's character beside the step to do now, on the side away from the path's swing, standing about as tall as
       // Duolingo's (~110 dp), feet level with the coin's lip; the button stays centred under START
-      buddy ? colN({ abs: [NODE_H - BUD_H, null, null, s.x > 0 ? -BUD_W - 8 : NODE_W + 8] }, tp.actor('buddy', buddy, BUD_W, BUD_H)) : null,
+      ...(buddy ? buddyAt(tp.actor('buddy', buddy, BUD_W, BUD_H), s.x, L.dark ? undefined : mix(face, WHITE, 0.18)) : []),
       x.buddyTo ? colN({ abs: [NODE_H - BUD_H, null, null, s.x > 0 ? -BUD_W - 8 : NODE_W + 8], w: BUD_W, h: BUD_H, id: 'buddy-to' }) : null);
   }
   const capT = cssText('lp-cap', [...S, stepC]);
@@ -738,14 +738,14 @@ function sideChest(c: CourseId, m: PathModel): Side | null {
 let sideOpening = false;
 /** The hidden chest in its bay: shut and grey until its step is reached, then bobbing to be opened, open once claimed. */
 async function sideNode(st: Step, sd: Side, c: CourseId, title: string, dx: number, tp: Taps): Promise<N> {
-  const cs = goalClaimed(sd.key) ? 'open' : st.state === 'locked' ? 'locked' : 'ready', cz = sd.light > 10 ? 72 : 60, S2 = cz + 8;
-  const k = await drawn(`cpside:${sd.light}:${cs}:${cz}`, () => {
+  const cs = goalClaimed(sd.key) ? 'open' : st.state === 'locked' ? 'locked' : 'ready', { B: S2, top } = chestBox(chestTier(sd.light));
+  const k = await drawn(`cpside:${sd.light}:${cs}:${S2}`, () => {
     const e = chest(sd.light, cs, '');
-    e.style.width = e.style.height = `${cz}px`;
+    e.style.width = e.style.height = `${S2}px`;
     if (cs === 'locked') e.style.filter = 'grayscale(.85) opacity(.7)';
     return e;
   }, S2, S2);
-  return colN({ abs: [CY - S2 / 2, null, null, null], w: S2, h: S2, dx, anim: cs === 'ready' ? 'bob' : undefined, label: t('chest.open', { n: sd.light }),
+  return colN({ abs: [top, null, null, null], w: S2, h: S2, dx, anim: cs === 'ready' ? 'bob' : undefined, label: t('chest.open', { n: sd.light }),
     tap: cs === 'open' ? undefined : tp.on(() => {
       if (cs === 'locked') { haptic(); toast(ct('c.locked')); return; }
       if (sideOpening || goalClaimed(sd.key)) return;
