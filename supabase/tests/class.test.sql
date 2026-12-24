@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(101);
+select plan(105);
 
 insert into auth.users (id, email) values
   ('a1a1a1a1-0000-0000-0000-000000000001', 'teacher@example.com'),
@@ -71,6 +71,8 @@ select is(pg_temp.who('kaaaaaaaaa1') -> 'last' -> 0, '{"s":67,"a":1,"b":10,"kind
 select is(pg_temp.send('[{"t":"heard","id":"h000000003","who":"kaaaaaaaaa1","kind":"new","s":67,"a":1,"b":10,"good":true,"por":"p000000001"}]'), '[]'::jsonb, 'sent again');
 select is(jsonb_array_length(pg_temp.who('kaaaaaaaaa1') -> 'heard'), 3, 'counts once');
 select is((pg_temp.who('kaaaaaaaaa1') ->> 'hdays')::int, 1 << (current_date - rank_week(current_date)), 'and today is marked in the week, once');
+select is(pg_temp.send('[{"t":"line","id":"h000000003","line":4}]'), '[]'::jsonb, 'a line picked after the tap');
+select is(jsonb_path_query_first(pg_temp.who('kaaaaaaaaa1'), '$.heard[*] ? (@.id == "h000000003").line'), '4'::jsonb, 'is kept with the hearing');
 select is(pg_temp.send('[{"t":"unheard","id":"h000000003"}]'), '[]'::jsonb, 'undo');
 select is(jsonb_array_length(pg_temp.who('kaaaaaaaaa1') -> 'portions'), 1, 'opens the portion again');
 select is(pg_temp.send('[{"t":"portion","id":"p000000003","who":"kaaaaaaaaa1","kind":"new","s":67,"a":11,"b":15},{"t":"portion","id":"p000000004","who":"kaaaaaaaaa1","kind":"review","s":78,"a":1,"b":40}]'),
@@ -85,8 +87,11 @@ select is(pg_temp.send(format('[{"t":"heard","id":"h000000011","who":"kaaaaaaaaa
   (extract(epoch from now() - interval '9 days') * 1000)::bigint, (extract(epoch from now() - interval '1 day') * 1000)::bigint)), '[]'::jsonb, 'two hearings of Al-Baqarah');
 select is((select jsonb_agg(jsonb_build_array(h -> 0, h -> 1, h -> 2, h -> 4, h -> 5)) from jsonb_array_elements(pg_temp.who('kaaaaaaaaa2') -> 'held') h),
   '[[2,1,20,1,0],[2,21,25,0,1]]'::jsonb, 'the first 20 are held, 21 to 25 were weak the last time');
+select is(pg_temp.send(format('[{"t":"heard","id":"h000000013","who":"kaaaaaaaaa2","kind":"new","s":36,"a":1,"b":5,"good":true,"at":%s},{"t":"heard","id":"h000000014","who":"kaaaaaaaaa2","kind":"new","s":36,"a":6,"b":10,"good":false,"at":%s}]',
+  (extract(epoch from now() - interval '2 days') * 1000)::bigint, (extract(epoch from now() - interval '1 day') * 1000)::bigint)), '[]'::jsonb, 'five ayat Good, the next five Again');
+select is((select jsonb_agg(h -> 5) from jsonb_array_elements(pg_temp.who('kaaaaaaaaa2') -> 'held') h where h ->> 0 = '36'), '[0]'::jsonb, 'does not count against the five held');
 select is((select (pg_temp.who('kaaaaaaaaa2') -> 'held' -> 0 ->> 3)::int), (extract(epoch from now() - interval '9 days') / 86400)::int, 'with the day of the last Good');
-select is(jsonb_array_length(class_history(pg_temp.cid(), 'kaaaaaaaaa2')), 2, 'the whole history can be read');
+select is(jsonb_array_length(class_history(pg_temp.cid(), 'kaaaaaaaaa2')), 4, 'the whole history can be read');
 
 -- 5. Off the class and back.
 select is(pg_temp.send('[{"t":"drop","who":"kaaaaaaaaa1"}]'), '[]'::jsonb, 'a child is taken off');

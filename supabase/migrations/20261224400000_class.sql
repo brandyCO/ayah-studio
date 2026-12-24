@@ -364,6 +364,7 @@ end $$;
 --   unportion {id}                  no portion after all
 --   heard {id, who, kind, s, a, b, good, line, rec, por, at}   finishes the portion when Good reaches its last ayah
 --   unheard {id}                    undo
+--   line {id, line}                 the fixed line said with a hearing (or none), picked after the tap
 --   cheer {id, who, line, at}       a fixed line to a joined student
 create or replace function public.class_op(c public.classes, o jsonb) returns void
 language plpgsql volatile security definer set search_path = '' as $$
@@ -380,6 +381,9 @@ declare
 begin
   if t = 'unportion' then
     update public.class_portions set state = 'gone', ended_at = now() where class = c.id and id = i and state = 'open';
+    return;
+  elsif t = 'line' then
+    update public.class_heard set line = (o ->> 'line')::int where class = c.id and id = i;
     return;
   elsif t = 'unheard' then
     delete from public.class_heard where class = c.id and id = i returning * into h;
@@ -499,16 +503,18 @@ end $$;
 -- What someone holds by heart as the teacher heard it: [surah, from, to, last Good (days since 1970), Goods since the last
 -- Again, 1 when the last hearing was Again], in blocks of 20 ayat so a long surah's parts age on their own.
 create or replace function public.class_held(cid uuid, p_who text) returns jsonb
-language sql stable security definer set search_path = '' as $$
+language sql stable security definer set search_path = '' set jit = off as $$
   with x as (
     select h.surah as s, k as blk, greatest(h.ayah_from, k * 20 + 1) as a, least(h.ayah_to, k * 20 + 20) as b, h.good, h.at, h.made_at
     from public.class_heard h, generate_series((h.ayah_from - 1) / 20, (h.ayah_to - 1) / 20) k
     where h.class = cid and h.who = p_who),
-  z as (select s, blk, max(at) filter (where not good) as again from x group by s, blk),
+  y as (select x.*, range_agg(int4range(a, b, '[]')) filter (where good) over (partition by s, blk) as mr from x),
+  -- an Again counts against what is held only where it covers some of it (the next ayat still being learned do not)
+  z as (select y.*, max(at) filter (where not good and int4range(a, b, '[]') && mr) over (partition by s, blk) as again from y where mr is not null),
   g as (
-    select x.s, x.blk, range_agg(int4range(x.a, x.b, '[]')) filter (where x.good) as mr, max(x.at) filter (where x.good) as last,
-      count(*) filter (where x.good and (z.again is null or x.at > z.again)) as goods, max(x.at) = max(z.again) as weak
-    from x join z using (s, blk) group by x.s, x.blk)
+    select s, blk, mr, max(at) filter (where good) as last, count(*) filter (where good and (again is null or at > again)) as goods,
+      coalesce(max(again) >= max(at) filter (where good), false) as weak
+    from z group by s, blk, mr)
   select coalesce(jsonb_agg(jsonb_build_array(g.s, lower(r), upper(r) - 1, floor(extract(epoch from g.last) / 86400)::int, g.goods,
       case when g.weak then 1 else 0 end) order by g.s, lower(r)), '[]'::jsonb)
   from g, unnest(g.mr) r;
@@ -518,7 +524,7 @@ $$;
 -- character, streak and days come only while they share. `days` = this week's days they opened the Quran (joined), `hdays` =
 -- this week's days the teacher heard them: bits, Saturday first.
 create or replace function public.class_roster(p_class uuid) returns jsonb
-language plpgsql stable security definer set search_path = '' as $$
+language plpgsql stable security definer set search_path = '' set jit = off as $$
 declare c public.classes := public.class_mine(p_class);
 begin
   return jsonb_build_object('class', public.class_info(c), 'plan', public.class_plan(c.teacher), 'at', now(),

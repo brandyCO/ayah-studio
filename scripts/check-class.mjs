@@ -65,9 +65,10 @@ for (let s = 1; s <= 114; s++) {
 // reviews
 const late = (ops) => C.reviews(me(play([add, ...ops])), len, now);
 is(late([hear('new', 78, 1, 40, true, null, 2)]), [], 'heard two days ago: not yet');
-is(late([hear('new', 78, 1, 40, true, null, 7)]), [{ s: 78, a: 1, b: 40, late: 4, weak: false }], 'a week ago: four days late, as one');
+is(late([hear('new', 78, 1, 40, true, null, 7)]).map(({ last: _, ...v }) => v), [{ s: 78, a: 1, b: 40, late: 4, weak: false }], 'a week ago: four days late, as one');
 is(late([hear('new', 78, 1, 40, true, null, 20), hear('review', 78, 1, 40, true, null, 9)]).map((x) => x.late), [2], 'heard well twice: a week between');
 is(late([hear('new', 78, 1, 40, true, null, 5), hear('review', 78, 1, 20, false, null, 3)]).map((x) => [x.a, x.b, x.weak]), [[1, 40, true]], 'Again brings it back the next day');
+is(late([hear('new', 67, 1, 5, true, null, 1), hear('new', 67, 6, 10, false, null, 0)]).length, 0, 'Again on the next ayat leaves the held ones alone');
 is(late([hear('new', 78, 1, 40, true, null, 9), set('v', 'review', 78, 1, 40)]), [], 'what is set is not asked twice');
 is(late(Array.from({ length: 15 }, (_, i) => hear('new', 2, i * 19 + 1, Math.min(286, (i + 1) * 19), true, null, 30))).length > 4, true, 'Al-Baqarah comes in parts');
 is(C.holds(me(play([add, hear('new', 114, 1, 6), hear('new', 78, 1, 20), hear('new', 78, 21, 40), hear('new', 67, 1, 10)])), ayahs), { full: [78, 114], part: [{ s: 67, a: 1, b: 10 }] }, 'held by heart');

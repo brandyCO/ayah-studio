@@ -1,0 +1,174 @@
+// The pieces Monaya Class's screens share (docs/class.md): the teacher's (classTeach.ts) and the student's (classStudy.ts).
+// Flat with a 3D edge, one accent, orange only for "again" / "not yet".
+import { colN, row, type N } from '../nativeUi';
+import { nativeSheet } from '../kit';
+import { SEP, alpha, backBar, card, chip, iconArt, iconBtn, img, mix, tx, type Look, type Taps } from './base';
+import { overlay } from './overlay';
+import { cl } from '../../i18n/classroom';
+import { dir, lang, locale, surahName, t } from '../../i18n';
+import { loadMeta, type SurahMeta } from '../../data/quran';
+import { dayNum, keyOf, localKey, weekBit } from '../../data/classPlan';
+import { hasPlugin } from '../../native';
+import { haptic, toast } from '../../ui/dom';
+
+export const green = (L: Look) => (L.dark ? '#ff3dd1ad' : '#ff0a7a5e');
+export const orange = (L: Look) => (L.dark ? '#ffff9b5e' : '#ffb8480a');
+export const red = (L: Look) => (L.dark ? '#ffff6b6b' : '#ffc8322f');
+
+let meta: SurahMeta[] = [];
+export const loadSurahs = async () => { meta = await loadMeta(); return meta; };
+export const ayahsOf = (s: number) => meta[s - 1]?.ayahs ?? 0;
+/** The surah's name in a list: in Arabic without the word سورة and the harakat its full form carries. */
+export const nameOf = (s: number) => (meta[s - 1] ? surahName(meta[s - 1]).replace(/[\u064B-\u065F\u0670]/g, '').replace(/^سور[ةه]\s+/, '') : String(s));
+/** "Al-Mulk 1–10", or the surah alone when it is all of it. */
+export const what = (r: { s: number; a: number; b: number }) =>
+  r.a === 1 && r.b === ayahsOf(r.s) ? nameOf(r.s) : `${nameOf(r.s)} ${r.a}${r.b > r.a ? `–${r.b}` : ''}`;
+
+const fmt = (o: Intl.DateTimeFormatOptions) => { const m = new Map<string, Intl.DateTimeFormat>(); return (n: number) => {
+  const k = String(locale()); let f = m.get(k); if (!f) m.set(k, f = new Intl.DateTimeFormat(locale(), { ...o, timeZone: 'UTC' })); return f.format(new Date(n * 86_400_000)); }; };
+const longDay = fmt({ weekday: 'long' }), shortDay = fmt({ weekday: 'short' }), dated = fmt({ day: 'numeric', month: 'short' }), full = fmt({ weekday: 'long', day: 'numeric', month: 'long' });
+export const today = (now = Date.now()) => dayNum(localKey(now));
+/** A day as said at a lesson: the weekday within a week either way, else its date. */
+export const dayWord = (n: number, short = false) => (Math.abs(n - today()) < 7 ? (short ? shortDay : longDay)(n) : dated(n));
+export const dayFull = (n: number) => full(n);
+export const dueWord = (key: string) => { const n = dayNum(key), d = n - today(); return d === 0 ? cl('cl.dueToday') : d === 1 ? cl('cl.dueTomorrow') : d < 0 ? cl('cl.r.late', { n: -d }) : cl('cl.dueDay', { day: dayWord(n) }); };
+/** The week's day names from Saturday, one or two letters each. */
+export const weekLetters = () => { const sat = today() - weekBit(today()); return Array.from({ length: 7 }, (_, i) => dayLetters(sat + i)); };
+const dayLetters = (n: number) => (lang() === 'ar' ? 'سحنثرخج'[weekBit(n)] : shortDay(n).replace(/\.$/, '').slice(0, 2));
+
+// ---------------------------------------------------------------- pieces
+
+/** A card's small heading. */
+export const cap = (L: Look, s: string, c = green(L)) => tx(dir() === 'rtl' ? s : s.toUpperCase(), 13, c, { wt: 900, ls: dir() === 'rtl' ? 0 : 0.4, ln: 1 });
+export type Btn = 'go' | 'grey' | 'again';
+/** A full-width button: flat with an edge under it. */
+export function btn(L: Look, label: string, tap: string, k: Btn = 'go', o: Partial<N> = {}, pre: N | null = null): N {
+  const bg = k === 'go' ? L.accent : k === 'again' ? mix(orange(L), L.card, L.dark ? 0.2 : 0.12) : L.card;
+  const c = k === 'go' ? L.ink : k === 'again' ? orange(L) : L.text;
+  return row({ minH: 52, p: [12, 14, 12, 14], r: 16, gap: 8, al: 'c', jc: 'c', bg, tap, label,
+    ...(k === 'go' ? {} : { bd: [2, k === 'again' ? mix(orange(L), L.card, 0.55) : L.outline] as [number, string] }),
+    edge: [4, k === 'go' ? mix(L.accent, '#ff000000', 0.72) : k === 'again' ? mix(orange(L), L.card, 0.55) : L.outline], ...o },
+    pre, tx(label, 17, c, { wt: 900, ta: 'c' }));
+}
+/** A quiet word that does something. */
+export const link = (L: Look, label: string, tap: string, c = L.muted, o: Partial<N> = {}): N =>
+  colN({ minH: 44, p: [0, 4, 0, 4], jc: 'c', fit: true, tap, label, ...o }, tx(label, 15, c, { wt: 800 }));
+
+const DISCS = ['#ff7c4dff', '#ffd9499b', '#ffc9761b', '#ff1599bd', '#ff24917f', '#ff8d56d8', '#ffd95b38', '#ff3f7de0', '#ff5d8f2c', '#ffb54848'];
+/** A student's letter on their own colour (a teacher's list has first names, no pictures). */
+export function letterDisc(who: string, name: string, size: number, op = 1): N {
+  let x = 0;
+  for (const ch of who) x = (x * 31 + ch.charCodeAt(0)) >>> 0;
+  const g = [...name.trim().replace(/^ال(?=..)/, '')][0] ?? '?';
+  return colN({ w: size, h: size, r: size / 2, al: 'c', jc: 'c', bg: DISCS[x % DISCS.length], op, fit: true }, tx(g.toUpperCase(), Math.round(size * 0.44), '#ffffffff', { wt: 900 }));
+}
+/** Seven days from Saturday, filled where `bits` says so; today's empty one has a ring. */
+export function weekDots(L: Look, bits: number, size: number, letters = false): N {
+  const at = weekBit(today()), ls = letters ? weekLetters() : [];
+  return row({ gap: letters ? 0 : Math.max(3, size * 0.4), jc: letters ? 'b' : 's', al: 'c' }, ...Array.from({ length: 7 }, (_, i) => {
+    const on = !!(bits & (1 << i));
+    const dot = colN({ k: `d${i}`, w: size, h: size, r: size / 2, fit: true, bg: on ? green(L) : alpha(L.text, L.dark ? 0.13 : 0.1), ...(i === at && !on ? { bd: [Math.max(1, size / 12), alpha(green(L), 0.7)] as [number, string] } : {}) });
+    return letters ? colN({ k: `w${i}`, gap: 6, al: 'c', w: 40, fit: true }, dot, tx(ls[i], 12, i === at ? L.text : L.muted, { wt: i === at ? 900 : 700 })) : dot;
+  }));
+}
+export const pill = (s: string, c: string, L: Look): N => row({ p: [3, 9, 3, 9], r: 99, bg: alpha(c, L.dark ? 0.18 : 0.12), fit: true, al: 'c' }, tx(s, 13, c, { wt: 800, ln: 1 }));
+/** Grey shapes while a page's first answer is on its way. */
+export const shapes = (L: Look, n = 4): N => colN({ gap: 12, p: [16, 16, 120, 16] }, ...Array.from({ length: n }, (_, i) => colN({ k: `sk${i}`, h: i ? 74 : 120, r: 20, bg: alpha(L.text, 0.06) })));
+/** Back · title with a small line under it · buttons. */
+export async function head(tp: Taps, L: Look, title: string, sub: string, back: () => void, ...acts: { icon: string; label: string; go: () => void }[]): Promise<N> {
+  const [b, ...ks] = await Promise.all([iconArt('back', 22, L.text), ...acts.map((a) => iconArt(a.icon, 22, L.text))]);
+  const top = backBar(L, b, tp.on(() => { haptic(6); back(); }), t('common.close'), title, ...acts.map((a, i) => iconBtn(ks[i], tp.on(() => { haptic(6); a.go(); }), a.label)));
+  if (sub) {
+    const bar = top.kids?.[0];
+    const i = bar?.kids?.findIndex((x) => x.t === 'x') ?? -1;
+    if (bar?.kids && i >= 0) bar.kids[i] = colN({ grow: 1 }, { ...bar.kids[i], grow: undefined }, tx(sub, 13, L.muted, { wt: 700, ln: 1 }));
+  }
+  return top;
+}
+
+// ---------------------------------------------------------------- asking and sharing
+
+/** One question, two answers. */
+export function ask(title: string, sub: string, yes: string, danger = true): Promise<boolean> {
+  return new Promise((ok) => {
+    let said = false;
+    nativeSheet((tp, L, close) => colN({ gap: 12, p: [6, 20, 24, 20] },
+      tx(title, 21, L.text, { wt: 900, ta: 'c' }), sub ? tx(sub, 15, L.muted, { wt: 500, ta: 'c' }) : null,
+      btn(L, yes, tp.on(() => { haptic(10); said = true; close(); }), danger ? 'again' : 'go', { k: 'yes' }),
+      btn(L, t('common.cancel'), tp.on(close), 'grey', { k: 'no' })), () => ok(said));
+  });
+}
+/** A short list to pick one line from. */
+export function pickLine(title: string, sub: string, lines: string[], done: (i: number) => void) {
+  nativeSheet((tp, L, close) => colN({ gap: 10, p: [6, 20, 24, 20] },
+    tx(title, 21, L.text, { wt: 900, ta: 'c' }), sub ? tx(sub, 15, L.muted, { wt: 500, ta: 'c' }) : null,
+    ...lines.map((s, i) => btn(L, s, tp.on(() => { haptic(10); close(); done(i); }), 'grey', { k: `l${i}` }))));
+}
+export async function shareText(text: string) {
+  try {
+    if (hasPlugin('Share')) { const { Share } = await import('@capacitor/share'); await Share.share({ text }); return; }
+    if (navigator.share) { await navigator.share({ text }); return; }
+    await navigator.clipboard.writeText(text); toast(t('copy.done'));
+  } catch { /* closed */ }
+}
+
+// ---------------------------------------------------------------- which ayat
+
+const letters = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f\u064B-\u065F\u0670]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[^\p{L}\p{N}]/gu, '');
+/** The 114 surahs with a search box. */
+export function pickSurah(now: number, done: (s: number) => void) {
+  let q = '';
+  const pg = overlay('class-surah', async (tp, L, close) => {
+    const f = letters(q);
+    const rows = meta.filter((m) => !f || String(m.n) === f || letters(m.en).includes(f) || letters(m.ar).includes(f));
+    return { top: await head(tp, L, cl('cl.surah'), '', () => close()),
+      body: colN({ p: [12, 16, 120, 16], gap: 0 },
+        colN({ id: 'f:q', h: 48, r: 14, bg: L.card, bd: [1.5, L.outline] }),
+        colN({ h: 8 }),
+        ...rows.map((m) => row({ k: `s${m.n}`, minH: 52, gap: 12, al: 'c', p: [6, 4, 6, 4], tap: tp.on(() => { haptic(6); close(() => done(m.n)); }), label: nameOf(m.n) },
+          tx(String(m.n), 14, L.muted, { wt: 800, w: 34 }), tx(nameOf(m.n), 17, m.n === now ? green(L) : L.text, { wt: 800, grow: 1, ln: 1 }), tx(String(m.ayahs), 13, L.muted, { wt: 700, fit: true })))),
+      fields: [{ id: 'f:q', hint: cl('cl.surah'), c: L.text, hc: L.muted, z: 16, pad: 14, enter: 'search', rtl: dir() === 'rtl' }] };
+  }, { onField: (_f, v) => { q = v; pg.paint(); } });
+}
+
+export interface RangeEdit { s: number; a: number; b: number; kind: 'new' | 'review'; due: string | null }
+/** One page for "set a portion" and "heard something else": what, from, to (and the day). */
+export function editRange(o: { title: string; sub: string; start: RangeEdit; due: boolean; lines: (s: number, a: number, b: number) => number;
+  acts: { label: string; k: Btn; go: (r: RangeEdit) => void }[]; other?: (kind: 'new' | 'review') => RangeEdit | null }) {
+  const r = { ...o.start };
+  let send = true;
+  const fit = () => { const n = ayahsOf(r.s) || 1; r.a = Math.min(Math.max(1, r.a || 1), n); r.b = Math.min(Math.max(r.a, r.b || r.a), n); };
+  fit();
+  const pg = overlay('class-range', async (tp, L, close) => {
+    const n = ayahsOf(r.s), a = Math.min(Math.max(1, r.a || 1), n), b = Math.min(Math.max(a, r.b || a), n);
+    const [plus, minus, right] = await Promise.all([iconArt('plus', 20, L.text), iconArt('minus', 20, L.text), iconArt('right', 18, L.muted)]);
+    const set = (f: () => void) => tp.on(() => { f(); fit(); send = true; haptic(6); pg.paint(); });
+    const step = (id: 'a' | 'b', label: string) => colN({ gap: 6, grow: 1 }, tx(label, 14, L.muted, { wt: 800 }),
+      row({ gap: 6, al: 'c' },
+        colN({ w: 44, h: 48, r: 14, al: 'c', jc: 'c', fit: true, bg: L.card, bd: [1.5, L.outline], edge: [3, L.outline], tap: set(() => { r[id]--; if (id === 'a' && o.start.a === 0) r.b--; }), label: `${label} −` }, img(minus, 20)),
+        colN({ id: `f:${id}`, grow: 1, h: 48, r: 14, bg: L.card, bd: [1.5, L.outline] }),
+        colN({ w: 44, h: 48, r: 14, al: 'c', jc: 'c', fit: true, bg: L.card, bd: [1.5, L.outline], edge: [3, L.outline], tap: set(() => { r[id]++; if (r.a > r.b) r.b = r.a; }), label: `${label} +` }, img(plus, 20))));
+    const lines = o.lines(r.s, a, b);
+    const kind = (k: 'new' | 'review') => chip(L, cl(k === 'new' ? 'cl.kNew' : 'cl.kReview'), set(() => { if (r.kind === k) return; r.kind = k; const x = o.other?.(k); if (x) Object.assign(r, x); }), r.kind === k);
+    const t0 = today();
+    const dues: [string | null, string][] = [[null, cl('cl.noDue')], [keyOf(t0 + 1), cl('cl.tomorrow')], ...Array.from({ length: 6 }, (_, i) => [keyOf(t0 + 2 + i), dayWord(t0 + 2 + i)] as [string, string])];
+    if (r.due && !dues.some(([k]) => k === r.due)) dues.splice(1, 0, [r.due, dayWord(dayNum(r.due))]);
+    const out = { ...r, a, b }, sent = send;
+    send = false;
+    return { top: await head(tp, L, o.title, o.sub, () => close()),
+      body: colN({ p: [16, 16, 140, 16], gap: 18 },
+        row({ gap: 8 }, kind('new'), kind('review')),
+        colN({ gap: 6 }, tx(cl('cl.surah'), 14, L.muted, { wt: 800 }),
+          row({ h: 52, r: 14, p: [0, 14, 0, 14], al: 'c', gap: 8, bg: L.card, bd: [1.5, L.outline], edge: [3, L.outline], label: nameOf(r.s),
+            tap: tp.on(() => { haptic(6); pickSurah(r.s, (s) => { if (s !== r.s) { r.s = s; r.a = 1; r.b = Math.min(ayahsOf(s), s >= 78 ? 999 : 5); } fit(); send = true; pg.paint(); }); }) },
+            tx(nameOf(r.s), 18, L.text, { wt: 900, grow: 1, ln: 1 }), tx(String(n), 14, L.muted, { wt: 700, fit: true }), img(right, 18))),
+        row({ gap: 12 }, step('a', cl('cl.from')), step('b', cl('cl.to'))),
+        row({ gap: 10, al: 'c' }, a === 1 && b === n ? null : chip(L, cl('cl.whole'), set(() => { r.a = 1; r.b = n; })), tx(lines <= 1 ? cl('cl.words1') : cl('cl.words', { n: lines }), 14, L.muted, { wt: 600, grow: 1 })),
+        o.due ? colN({ gap: 8 }, tx(cl('cl.due'), 14, L.muted, { wt: 800 }), row({ gap: 8, wrap: true }, ...dues.map(([k, s]) => chip(L, s, set(() => { r.due = k; }), r.due === k, { k: `due${k}` })))) : null),
+      dock: colN({ p: [12, 16, 16, 16], gap: 10, bg: L.bg },
+        tx(what(out), 20, L.text, { wt: 900, ta: 'c', ln: 1 }),
+        row({ gap: 10 }, ...o.acts.map((x, i) => btn(L, x.label, tp.on(() => { haptic(12); close(() => x.go({ ...out, due: o.due ? r.due : null })); }), x.k, { k: `act${i}`, grow: 1 })))),
+      fields: (['a', 'b'] as const).map((id) => ({ id: `f:${id}`, num: true, c: L.text, hc: L.muted, z: 18, pad: 14, enter: 'done' as const, ...(sent ? { value: String(r[id]) } : {}) })) };
+  }, { onField: (f, v, submit) => { const x = Number(v.replace(/\D/g, '')) || 0; if (f === 'f:a') r.a = x; else r.b = x; if (submit) { fit(); send = true; } pg.paint(); } });
+}
+export { SEP, card };

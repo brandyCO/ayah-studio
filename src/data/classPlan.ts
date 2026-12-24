@@ -28,6 +28,7 @@ export type Op =
   | { t: 'unportion'; id: string }
   | { t: 'heard'; id: string; who: string; kind: ClassKind; s: number; a: number; b: number; good: boolean; line: number | null; rec: number | null; por: string | null; at: number }
   | { t: 'unheard'; id: string }
+  | { t: 'line'; id: string; line: number | null }
   | { t: 'cheer'; id: string; who: string; line: number; at: number };
 
 const DAY = 86_400_000;
@@ -50,7 +51,8 @@ function heldWith(held: Held[], s: number, a: number, b: number, good: boolean, 
   for (let k = Math.floor((a - 1) / BLOCK); k <= Math.floor((b - 1) / BLOCK); k++) {
     const lo = k * BLOCK + 1, hi = lo + BLOCK - 1, from = Math.max(a, lo), to = Math.min(b, hi);
     const mine = out.filter((h) => h[0] === s && h[1] >= lo && h[2] <= hi);
-    if (!good) { for (const h of mine) { h[4] = 0; h[5] = 1; } continue; }
+    // Again counts against what is held only where it covers some of it (the next ayat still being learned do not)
+    if (!good) { if (mine.some((h) => h[1] <= to && h[2] >= from)) for (const h of mine) { h[4] = 0; h[5] = 1; } continue; }
     const goods = (mine[0] && !mine[0][5] ? mine[0][4] : 0) + 1;
     let f = from, t = to;
     const rest: Held[] = [];
@@ -110,6 +112,7 @@ export function applyOp(r: Roster, op: Op, now = Date.now()): Roster {
       return { ...p, heard: p.heard.filter((x) => x !== h),
         portions: back ? [...p.portions, { id: h.por!, kind: h.kind, s: h.s, a: h.a, b: h.b, due: null, at: h.at, prog: 0, ready: false }] : p.portions };
     }) };
+    case 'line': return { ...r, people: r.people.map((p) => (p.heard.some((h) => h.id === op.id) ? { ...p, heard: p.heard.map((h) => (h.id === op.id ? { ...h, line: op.line } : h)) } : p)) };
     case 'cheer': return one(op.who, (p) => ({ ...p, cheered: new Date(op.at).toISOString() }));
   }
 }
@@ -125,7 +128,7 @@ export function thisWeek(r: Roster, now = Date.now()): Roster {
 
 /** Days until a heard portion wants hearing again, by how many times in a row it was Good. */
 const AGAIN_IN = [1, 3, 7, 14, 30, 45];
-export interface Review { s: number; a: number; b: number; late: number; weak: boolean }
+export interface Review { s: number; a: number; b: number; late: number; weak: boolean; /** the day it was last Good */ last: number }
 
 /** Every review due today or earlier, the latest first; neighbouring parts of a surah together while they stay about five
  *  pages (`len` = words of an ayah; a page holds about 130). */
@@ -138,7 +141,7 @@ export function reviews(p: Person, len: (s: number, a: number) => number, now = 
     // what is set as a portion now is not asked twice
     if (p.portions.some((x) => x.s === s && x.a <= b && x.b >= a)) continue;
     const prev = out.at(-1);
-    if (prev && prev.s === s && prev.b === a - 1 && words(s, prev.a, b) <= 640) { prev.b = b; prev.late = Math.max(prev.late, late); prev.weak ||= !!weak; } else out.push({ s, a, b, late, weak: !!weak });
+    if (prev && prev.s === s && prev.b === a - 1 && words(s, prev.a, b) <= 640) { prev.b = b; prev.late = Math.max(prev.late, late); prev.last = Math.min(prev.last, last); prev.weak ||= !!weak; } else out.push({ s, a, b, late, weak: !!weak, last });
   }
   return out.sort((x, y) => Number(y.weak) - Number(x.weak) || y.late - x.late || x.s - y.s);
 }
@@ -162,7 +165,7 @@ export const openedToday = (p: Person, now = Date.now()) => p.days !== null && !
 export const quietDays = (p: Person, now = Date.now()) => todayNum(now) - todayNum(Date.parse(p.heard[0]?.at ?? p.at));
 
 export type Need = 'paused' | 'rec' | 'ready' | 'late' | 'none' | 'review' | 'quiet' | 'ok' | 'heard';
-/** Why this student comes where they do, with the number that goes with it (days late, days quiet). */
+/** Why this student comes where they do, with the number that goes with it (days late, days quiet, reviews waiting). */
 export function need(p: Person, len: (s: number, a: number) => number, now = Date.now()): { k: Need; n: number; score: number } {
   if (p.paused) return { k: 'paused', n: 0, score: -100 };
   if (p.recs.some((x) => x.new)) return { k: 'rec', n: p.recs.filter((x) => x.new).length, score: 900 };
@@ -171,10 +174,11 @@ export function need(p: Person, len: (s: number, a: number) => number, now = Dat
   const today = todayNum(now), late = Math.max(0, ...p.portions.map((x) => (x.due ? today - dayNum(x.due) : 0)));
   if (late > 0) return { k: 'late', n: late, score: 700 + Math.min(99, late) };
   if (!p.portions.length) return { k: 'none', n: 0, score: 600 + Math.min(99, quietDays(p, now)) };
-  const r = reviews(p, len, now)[0];
-  if (r && r.late > 0) return { k: 'review', n: r.late, score: 500 + Math.min(99, r.late) };
-  const q = quietDays(p, now);
-  if (q >= 3) return { k: 'quiet', n: q, score: 400 + Math.min(99, q) };
+  // Not heard for over a week: a weekly lesson was missed. Old reviews come after that and never as an alarm: with a class
+  // of twenty there are always some.
+  const q = quietDays(p, now), rv = reviews(p, len, now);
+  if (q >= 8) return { k: 'quiet', n: q, score: 500 + Math.min(99, q) };
+  if (rv.length) return { k: 'review', n: rv.length, score: (rv[0].weak ? 400 : 300) + Math.min(99, rv.length) };
   return { k: 'ok', n: q, score: q };
 }
 

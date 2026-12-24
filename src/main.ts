@@ -156,6 +156,7 @@ const BUILDERS: Record<string, () => Promise<{ mount(root: HTMLElement, at?: str
   news: () => import('./native/screens/news'),
   notifications: () => import('./native/screens/notifications'),
   ranks: () => import('./native/screens/ranks'),
+  class: () => import('./native/screens/classTeach'),
   drafts: () => import('./native/screens/drafts'),
   hadith: () => import('./native/screens/hadith'),
   season: () => import('./native/screens/season'),
@@ -174,7 +175,7 @@ const FRAME_TAB: Record<string, 'goals' | 'me' | 'ranks'> = { season: 'me', goal
 // Full pages opened over a tab (News, Mail, a hadith and My hadiths, the room, the wardrobe): no tab bar on them, and the
 // player and the reader's bars step aside while they show, as under the rival page and the shop (QA 8 Dec: the bars
 // showed over them with a recitation playing). Back returns to the screen they were opened from (backButton.ts).
-const FULL = new Set(['news', 'notifications', 'hadith', 'me:room', 'me:wardrobe', 'me:devoted']);
+const FULL = new Set(['news', 'notifications', 'hadith', 'class', 'me:room', 'me:wardrobe', 'me:devoted']);
 const fullHash = (h: string) => { const [, v, a] = h.split('/'); return FULL.has(v) || (v === 'me' && FULL.has(`me:${a}`)); };
 const frameTab = (k: string) => (FULL.has(k) ? undefined : FRAME_TAB[k] ?? (k.startsWith('me:') ? 'me' : undefined));
 const builder = (k: string) => {
@@ -403,6 +404,9 @@ async function route() {
     } else if (view === 'hadith') {
       // A prayer notification's hadith (#/hadith/{id}) or My hadiths (#/hadith).
       { const b = builder('hadith'); c = b ? (await b()).mount(screen, String(Number(a) || 0)) : await (await import('./ui/hadith')).showHadith(screen, Number(a) || 0); }
+    } else if (view === 'class' && builder('class')) {
+      // Monaya Class (docs/class.md): the teacher's class, one student (#/class/{who}); the phone's kit only.
+      c = (await builder('class')!()).mount(screen, a || '');
     } else if (view === 'notifications') {
       { const b = builder('notifications'); c = b ? (await b()).mount(screen) : await (await import('./ui/notifications')).showNotifications(screen); }
     } else if (view === 'drafts') {
