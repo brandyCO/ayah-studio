@@ -132,7 +132,7 @@ export const cloud: Costume = {
       sly: { xp: 'happy', gaze: [0.6, -0.1] }, whee: { xp: 'excited', gaze: [0, -0.3], act: { mouth: 'cheer' } },
       grin: { xp: 'happy', gaze: [0, -0.2] }, hop: { xp: 'excited', gaze: [0.1, -0.4], act: { mouth: 'cheer' } },
       what: { xp: 'wow', gaze: [0.1, -0.9], act: { mouth: 'oh' } }, wet: { xp: 'think', gaze: [0, 0.4], act: { mouth: 'worry', lids: { l: [0.7, 0.8], r: [0.7, 0.8], shut: true } } },
-      sad: { xp: 'think', gaze: [0, -1], act: { mouth: 'worry', lids: { l: [0, 0.4], r: [0, 0.4], arch: 0.2 } } }, love: { xp: 'happy', gaze: [0, 0], act: { mouth: 'smile', lids: { l: [0.7, 0.8], r: [0.7, 0.8], arch: -0.3, shut: true } } },
+      sad: { xp: 'think', gaze: [0, -1], act: { mouth: 'worry', lids: { l: [0, 0.4], r: [0, 0.4], arch: 0.2 } } }, love: { xp: 'happy', gaze: [0, 0], act: { mouth: 'smile', lids: { l: [0.7, 0.8], r: [0.7, 0.8], arch: 1, shut: true } } },
       wow: { xp: 'wow', gaze: [0.1, -1], act: { mouth: 'gasp' } }, yay: { xp: 'excited', gaze: [0, -0.6], act: { mouth: 'cheer' } }, part: { xp: 'excited', gaze: [0, -0.4], act: { mouth: 'part' } },
     },
     mood: [[0, 'sly'], [O.legs, 'whee'], [OPEN - 0.12, 'part'], [OPEN - 0.06, 'grin'], [OPEN + T.bounce - 0.1, 'grin'], [OPEN + T.bounce, 'hop'], [OPEN + T.bounce + 0.95, 'grin'],
