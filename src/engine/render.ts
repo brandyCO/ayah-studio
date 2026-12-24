@@ -178,6 +178,24 @@ function highlightAt(a: TimedAyah, ev: TimedEvent, t: number, color: string): Hi
   return null;
 }
 
+/** When each token of the event's lines starts being recited (reading order), for the 'recite'
+ *  effect. Only real word timings (rule 8): without them, null (the words then come in one by one). */
+function wordStarts(a: TimedAyah, ev: TimedEvent): number[] | null {
+  if (!a.seq || !ev.ar.counts) return null;
+  const first = new Map<number, number>();
+  for (const r of a.seq) if (r[1] >= ev.start - 0.05 && !first.has(r[0])) first.set(r[0], r[1]);
+  const out: number[] = [];
+  let idx = ev.first, last = ev.start;
+  ev.ar.lines.forEach((line, li) => {
+    const n = line.split(' ').filter(Boolean).length;
+    for (let k = 0; k < n; k++) {
+      if (k < ev.ar.counts![li]) { last = Math.max(last, first.get(idx) ?? last); idx++; }
+      out.push(last);
+    }
+  });
+  return out;
+}
+
 function ayahAt(tl: Timeline, t: number): TimedAyah | null {
   return tl.ayat.find((a) => t >= a.start && t < a.end) ?? null;
 }
@@ -652,7 +670,7 @@ export function render(ctx: CanvasRenderingContext2D, t: number, project: Projec
     setTextShadow(ctx, colors.ar);
     const hl = project.highlight && ayah ? highlightAt(ayah, ev, t, colors.hl ?? '#f2c46b') : null;
     const tajweed = project.tajweed && ayah ? tajweedLines(ayah.words, ev.first, ev.ar.counts, ayah.tajweed) : null;
-    drawText(ctx, fx, ev, t, { lines: ev.ar.lines, size: ev.ar.size, lh: AR_LINE, top: arTop, font: FONT_AR, dir: 'rtl', color: colors.ar, opacity: 1, hl, tajweed, breath: cine ? breathAt(tl.breath, t) : 0 });
+    drawText(ctx, fx, ev, t, { lines: ev.ar.lines, size: ev.ar.size, lh: AR_LINE, top: arTop, font: FONT_AR, dir: 'rtl', color: colors.ar, opacity: 1, hl, tajweed, words: fx === 'recite' && ayah ? wordStarts(ayah, ev) : null, breath: cine ? breathAt(tl.breath, t) : 0 });
   }
   });
   if (en) {
