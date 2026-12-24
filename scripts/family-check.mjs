@@ -62,9 +62,10 @@ export function server(fig, o = {}) {
   };
   return S;
 }
-export async function open(b, S, { signedOut = false, hash = '#/me/family', ls = {} } = {}) {
+export async function open(b, S, { signedOut = false, hash = '#/me/family', ls = {}, slow = 0 } = {}) {
   const ctx = await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2, colorScheme: dark ? 'dark' : 'light', timezoneId: 'Asia/Beirut', locale: lang === 'ar' ? 'ar-LB' : 'en-GB', hasTouch: true, permissions: ['microphone'] });
   const p = await ctx.newPage();
+  if (slow) await p.addInitScript((ms) => { globalThis.__nuiSlowArt = ms; }, slow);
   p.on('pageerror', (e) => console.log('  page error:', e.message, (e.stack ?? '').split('\n').slice(1, 5).map((l) => l.trim().replace(base, '')).join(' < ')));
   p.on('console', (m) => { if (m.type() === 'error' && !/404|Failed to load|ERR_/.test(m.text())) console.log('  console:', m.text().slice(0, 200)); });
   await p.route(/supabase\.co\//, async (r) => {
@@ -144,6 +145,8 @@ const run = async () => {
       rec: () => tap('fy.recStart'), stop: () => tap('fy.recStop'), send: () => tap('fy.recSend') })[what]();
   }, what);
   scene('board', server(fig), {}, async (p) => { await shot(p, 'board', true); });
+  // A slow phone, two seconds a picture: the people step in as they are drawn (never a bare shadow), and are all there once drawn.
+  scene('slow', server(fig), { slow: 2000 }, async (p) => { for (const n of [1, 2, 3]) { await shot(p, `slow-${n}`); await p.waitForTimeout(1200); } await go(p, 'recite'); await p.waitForTimeout(900); await go(p, 'rec'); await p.waitForTimeout(2500); await go(p, 'stop'); await p.waitForTimeout(900); await go(p, 'send'); await p.waitForTimeout(700); await shot(p, 'slow-sent-1'); await p.waitForTimeout(3000); await shot(p, 'slow-sent-2'); });
   scene('intro', server(fig, { in: false }), {}, async (p) => { await shot(p, 'intro', true); });
   scene('alone', server(fig, { alone: true, share: false, recs: [], goals: [], reports: 0 }), {}, async (p) => { await shot(p, 'alone', true); });
   scene('member', server(fig), {}, async (p) => { await tap(p, `${NAMES.a}.`); await shot(p, 'member', true); await tap(p, L.cheer); await shot(p, 'cheer', true); });

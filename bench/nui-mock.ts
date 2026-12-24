@@ -169,7 +169,7 @@ const tls: any[] = [];
   return false;
 };
 (globalThis as any).__nui = {
-  font: async () => {}, art: async (o: any) => { const i = new Image(); i.src = `data:image/png;base64,${o.png}`; await i.decode(); imgs.set(o.key, i); artLanded(); },
+  font: async () => {}, art: async (o: any) => { const ms = (globalThis as any).__nuiSlowArt; if (ms) await new Promise((r) => setTimeout(r, ms)); const i = new Image(); i.src = `data:image/png;base64,${o.png}`; await i.decode(); imgs.set(o.key, i); artLanded(); },
   drop: async (o: any) => { for (const k of o.keys ?? []) imgs.delete(k); },
   show: async (o: any) => render(o.sid, o), update: async (o: any) => render(o.sid, o),
   move: async (o: any) => { const x = surf.get(o.sid); if (!x) return; if (o.x != null) { x.o.x = o.x; x.wrap.style.left = `${o.x}px`; } if (o.y != null) { x.o.y = o.y; x.wrap.style.top = `${o.y}px`; } if (o.op != null) x.wrap.style.opacity = String(o.op); if (o.sy != null) { const w = x.wrap, a = w.scrollTop, b = Math.max(0, o.sy), t0 = performance.now(), d = o.ms || 0; (globalThis as any).__nuiScrollTo = b; if (!d) w.scrollTop = b; else { const f = () => { const k = Math.min(1, (performance.now() - t0) / d); w.scrollTop = a + (b - a) * (1 - Math.pow(1 - k, 2.6)); if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); } } }, hide: async (o: any) => { surf.get(o.sid)?.wrap.remove(); surf.delete(o.sid); return { y: 0 }; },

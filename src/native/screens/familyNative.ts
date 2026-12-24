@@ -6,7 +6,7 @@ import { colN, row, safe, type N } from '../nativeUi';
 import { alpha, drawn, iconArt, img, surface, svgArt, SEP, tx, type Built, type Look, type Screen, type Taps } from './base';
 import { overlay } from './overlay';
 import {
-  box, dockOf, GO, good, groupBand, lineOf, footOf, gearArt, mainBtn, newsRow, objArt, part, personRow, pillN, plainBtn, rowsBox, say, SIDE, tickArt, upper, VIOLET,
+  box, disc, dockOf, GO, good, groupBand, lineOf, footOf, gearArt, mainBtn, newsRow, objArt, part, personRow, pillN, plainBtn, rowsBox, say, SIDE, tickArt, upper, VIOLET, warmGroup,
   weekPills, type Stander,
 } from './peopleParts';
 import { account, onAccount } from '../../cloud/auth';
@@ -26,6 +26,16 @@ export const PLACES = 6;
 export const GHOST = FOLK[1][0], GHOST2 = encode({ ...DEFAULT, hold: 0 });
 const mine = () => myFigureCode() ?? encode({ ...DEFAULT, hold: 0 });
 export const firstName = (s: string) => s.trim().split(/\s+/)[0] || s;
+/** Everyone but the user, in the order they stand (the ones who share first). */
+export const othersOf = (st: FamState) => st.members.filter((m) => !m.me).sort((a, b) => Number(b.share) - Number(a.share) || (b.streak ?? 0) - (a.streak ?? 0));
+/** Places in the band: everyone, and the empty ones an organiser can fill. */
+const placesOf = (st: FamState, others = othersOf(st)) => { const org = st.me.role === 'organiser'; return 1 + others.length + Number(org && PLACES > st.members.length) + Number(org && !others.length); };
+/** The page's people drawn ahead, in a quiet moment on Me (familyCard.ts). */
+export function warmHome(st: FamState) {
+  const others = othersOf(st);
+  warmGroup(others.map((m) => m.figure), placesOf(st, others), innerWidth);
+  for (const m of others) void disc({ id: m.mid, name: m.name, code: m.figure }, 52);
+}
 export const memberOf = (st: FamState | null | undefined, mid: string) => st?.members.find((m) => m.mid === mid);
 export const failed = (e: unknown) => toast(fyt(famErrorKey(e) as FamKey));
 
@@ -144,7 +154,7 @@ async function intro(tp: Taps, L: Look, leave: () => void): Promise<Built> {
 
 async function board(tp: Taps, L: Look, st: FamState, leave: () => void, err: string): Promise<Built> {
   const W = innerWidth, meta = metaKept(), me = memberOf(st, st.me.mid), org = st.me.role === 'organiser';
-  const others = st.members.filter((m) => !m.me).sort((a, b) => Number(b.share) - Number(a.share) || (b.streak ?? 0) - (a.streak ?? 0));
+  const others = othersOf(st);
   const alone = !others.length, left = PLACES - st.members.length;
   const cheerM = () => import('./familyCheer'), flows = () => import('./familyFlows');
   const invite = tp.on(say(() => void flows().then((m) => m.invite())));

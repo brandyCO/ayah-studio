@@ -4,8 +4,8 @@
 import { canvasMeasure, colN, lay, row, safe, type N } from '../nativeUi';
 import { alpha, iconArt, img, mix, SEP, svgArt, tx, type Built, type Look, type Taps } from './base';
 import { overlay } from './overlay';
-import { act, box, dockOf, groupBand, INFO, lineOf, mainBtn, objArt, pickChip, plainBtn, posePic, reached, rowsBox, say, SIDE, STOP, textBtn, VIOLET, waveN } from './peopleParts';
-import { archBack, bandBar, failed, firstName, memberOf, metaKept, needMeta } from './familyNative';
+import { act, box, dockOf, groupBand, INFO, lineOf, mainBtn, objArt, pickChip, plainBtn, reached, rowsBox, say, SIDE, STOP, textBtn, VIOLET, warmGroup, waveN } from './peopleParts';
+import { archBack, bandBar, failed, firstName, memberOf, metaKept, needMeta, othersOf } from './familyNative';
 import { ask, plainBar, plainTitle, shareChoice } from './familyFlows';
 import { pickSurah } from './familyCheer';
 import { famAudio, famDeleteRecording, famErrorKey, famFav, famKept, famKeptRecordings, famRecordings, famSendRecording, famWaiting, type FamRecording, type FamState } from '../../together/fam';
@@ -14,11 +14,12 @@ import { micSettings } from '../../ui/follow';
 import { surahText, type SurahMeta } from '../../data/quran';
 import { trees, started } from '../../data/garden';
 import { quietPlayer } from '../../ui/playerHub';
+import { whenQuiet } from '../../quiet';
 import { FOLK } from '../../ui/pathFolk';
 import { DEFAULT, encode } from '../../ui/figure';
 import { myFigureCode } from '../../ui/nowArt';
 import { haptic, toast } from '../../ui/dom';
-import { dir, lang, locale, surahName } from '../../i18n';
+import { lang, locale, surahName } from '../../i18n';
 import { fyt, type FamKey } from '../../i18n/family';
 
 const WHITE = '#ffffffff';
@@ -211,7 +212,7 @@ export function openRecite(surah0 = 0) {
     }
     if (step === 'sent') {
       // Everyone gathers round to listen, one after another; what happens next is said plainly.
-      const others = st.members.filter((m) => !m.me), H = 268, wait = !result && (await famWaiting()) > 0, alone = !others.length;
+      const others = othersOf(st), H = 268, wait = !result && (await famWaiting()) > 0, alone = !others.length;
       const band = await groupBand(tp, L, [{ id: 'me', code: mine(), me: true }, ...others.map((m, n) => ({ id: m.mid, code: m.figure, name: firstName(m.name), ...(wait ? {} : { pose: 'listen' as const, ad: 0.35 + n * 0.18 }) }))], { W, H, c: VIOLET, ghost: FOLK[1][0], back: await archBack(W, H), id: 'fam-rs', pg: () => pg });
       const starK = await objArt('report', 34);
       return { top: await bandBar(tp, '', () => close()), bg: L.bg,
@@ -247,7 +248,6 @@ export function openRecite(surah0 = 0) {
         dock: dockOf(L, bars(L, live, W - 2 * SIDE), row({ k: 'live', gap: 9, al: 'c', jc: 'c' }, colN({ w: 13, h: 13, r: 7, bg: STOP[0], fit: true, anim: 'pulse' }), tx(exactText(secs), 17, L.text, { wt: 900, ln: 1, fit: true })), mainBtn(fyt('fy.recStop'), tp.on(say(() => void stop())), { c: STOP })) };
     }
     if (step === 'hear') {
-      st.members.filter((m) => !m.me).forEach((m, n) => { if (m.figure) void posePic(m.figure, Math.round([166, 166, 152, 152, 140][n] / 1.31), 'listen', 0, (n % 2 === 0) !== (dir() === 'rtl')); });
       return { top: await plainTitle(tp, L, name, leave), bg: L.bg,
         body: colN({ p: [8, SIDE, 28, SIDE], gap: 16 },
           await heard(tp, L, blob!, fyt('fy.recListen')),
@@ -266,6 +266,8 @@ export function openRecite(surah0 = 0) {
       dock: dockOf(L, mainBtn(fyt('fy.recStart'), tp.on(say(() => void begin())), { icon: micW, off: !ar.length, L })) };
   }, { events: ['fam-play', 'fam-changed', 'theme-changed'], onClose: () => { clearInterval(tick); void rec.stop(); stopPlay(); } });
   void load(surah);
+  // The family gathers round once it is sent: drawn while a surah is chosen and recited.
+  whenQuiet(() => { const st = famKept(); if (st) warmGroup(othersOf(st).map((m) => m.figure), st.members.length, innerWidth, 'listen'); }, 800, 5000);
 }
 /** The voice while it is recorded: the newest at the end, as many as fit; a flat line means nothing is heard. */
 function bars(L: Look, live: number[], W: number): N {

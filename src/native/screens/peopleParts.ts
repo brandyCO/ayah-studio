@@ -3,7 +3,7 @@
 // tap does come from the caller. Sizes and roles from docs/style.md (flat, a chunky foot, one green button a screen).
 import { colN, gap, row, safe, Ui, type N } from '../nativeUi';
 import type { StageActor } from '../stageActor';
-import { alpha, drawn, drawnLater, iconArt, img, mix, svgArt, tx, type Look, type Taps } from './base';
+import { alpha, drawn, drawnDone, drawnLater, drawnReady, iconArt, img, mix, svgArt, tx, type Look, type Taps } from './base';
 import { figureSvg, bustMarkup, parse, type PoseName, type Xp } from '../../ui/figure';
 import { circlePath, edge, shine, starPath, two } from '../../ui/flat';
 import { haptic } from '../../ui/dom';
@@ -59,11 +59,28 @@ export const switchN = (L: Look, on: boolean, tap: string, label: string): N => 
 // ---------- pictures ----------
 
 const html = (s: string) => { const d = document.createElement('div'); d.innerHTML = s; return d.firstElementChild as SVGElement; };
-/** A person's whole character, standing still (`w` wide, 1.31 as tall). '' for no character. */
-export const figPic = (code: string | null | undefined, w: number, pose?: 'cheer' | 'salam' | 'dua'): Promise<string> => {
+/** The widths each person's standing picture was asked for at (figNow). */
+const widths = new Map<string, Set<number>>();
+/** A person's whole character, standing still (`w` wide, 1.31 as tall). '' for no character. `first`: wanted on screen now. */
+export const figPic = (code: string | null | undefined, w: number, pose?: 'cheer' | 'salam' | 'dua', first = false): Promise<string> => {
   const f = parse(code);
-  return f ? drawn(`pp-f:${code}:${pose ?? ''}:${w}`, () => html(figureSvg({ ...f, pet: 0 }, { size: w, still: true, plain: true, ...(pose === 'cheer' ? { cheer: true } : pose ? { pose } : {}) })), w, Math.round(w * 1.31)) : Promise.resolve('');
+  if (code && f && !pose) widths.set(code, (widths.get(code) ?? new Set()).add(w));
+  return f ? drawn(`pp-f:${code}:${pose ?? ''}:${w}`, () => html(figureSvg({ ...f, pet: 0 }, { size: w, still: true, plain: true, ...(pose === 'cheer' ? { cheer: true } : pose ? { pose } : {}) })), w, Math.round(w * 1.31), first) : Promise.resolve('');
 };
+const coming = new Set<string>();
+/** What can be shown of a person this very moment: the picture wanted (`want`, or their standing one at this width), else
+ *  the same person standing at the nearest width the phone already holds. '' = nothing yet. A slow phone takes seconds to
+ *  make a picture, so the page paints itself again when the one wanted has come. */
+async function figNow(code: string, w: number, want: Promise<string> = figPic(code, w, undefined, true), near = true): Promise<string> {
+  const key = await want;
+  if (!key || drawnReady(key)) return key;
+  if (!coming.has(key)) { coming.add(key); void drawnDone(key).then((ok) => { coming.delete(key); if (ok) dispatchEvent(new Event('kit-art')); }); }
+  if (near) for (const x of [...widths.get(code) ?? []].filter((x) => x > w * 0.7 && x < w * 1.5).sort((a, b) => Math.abs(a - w) - Math.abs(b - w))) {
+    const k = await figPic(code, x);
+    if (drawnReady(k)) return k;
+  }
+  return '';
+}
 /** Family listening to one of their own is glad (eyes closed, a smile); the plain listening face reads as doubt when still. */
 const GLAD: Partial<Record<PoseName, Xp>> = { listen: 'thanks' };
 /** The same person in a feeling, their hands free for it (a cheer to pick): the page doesn't wait for it, the phone draws it
@@ -92,7 +109,8 @@ const pick = (id: string) => { let n = 0; for (const ch of id) n = (n * 31 + ch.
 export async function disc(p: { id: string; name: string; code?: string | null }, size: number): Promise<N> {
   const f = parse(p.code);
   const k = f ? await drawn(`pp-b:${p.code}:${size}`, () => html(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="3 3 34 34" width="${size}" height="${size}">${bustMarkup(f)}</svg>`), size, size) : '';
-  if (k) return img(k, size)!;
+  // Still being made (a slow phone): its round place shows, so a row never looks broken; the face covers it.
+  if (k) return drawnReady(k) ? img(k, size)! : colN({ w: size, h: size, r: size / 2, fit: true, bg: '#2e808080' }, img(k, size));
   return colN({ w: size, h: size, r: size / 2, al: 'c', jc: 'c', bg: pick(p.id), fit: true }, tx([...p.name.trim()][0]?.toLocaleUpperCase(locale()) ?? '?', Math.round(size * 0.46), WHITE, { wt: 900, ta: 'c' }));
 }
 
@@ -183,6 +201,17 @@ function spots(n: number, W: number): { x: number; h: number; z: number; y: numb
   const step = Math.min(98, (W - 24 - 112) / Math.max(1, n - 1)); // shoulder to shoulder, nobody's hands behind the next
   return Array.from({ length: n }, (_, i) => { const s = seat(i), a = Math.abs(s); return { x: W / 2 + (s - mid) * step, h: H[Math.min(3, a)], z: a, y: Math.min(3, a) * 6 }; });
 }
+const widthOf = (h: number) => Math.round(h / 1.31);
+/** A raised hand is the one away from the middle, so nobody stands in front of it (both ways round: Arabic mirrors the row). */
+const mirrored = (x: number, W: number) => (x > W / 2) !== (dir() === 'rtl');
+/** The others of a group of `n` (the user first, then `codes` in their order) drawn ahead for its band, in a quiet moment:
+ *  opened then, everyone stands there at once. */
+export function warmGroup(codes: (string | null | undefined)[], n: number, W: number, pose?: PoseName) {
+  const at = spots(Math.max(n, codes.length + 1), W);
+  codes.forEach((c, i) => { const s = at[i + 1]; if (c) void (pose ? posePic(c, widthOf(s.h), pose, 0, mirrored(s.x, W)) : figPic(c, widthOf(s.h))); });
+}
+/** Who had no picture yet when a band was painted, and when it came: they step in then. */
+const late = new Map<string, number>();
 export interface Page { actor(id: string): StageActor | undefined }
 /** Characters (code and width) that have stood alive in this session: their parts are with the phone from then on. */
 const lived = new Set<string>(), waking = new Set<string>();
@@ -190,7 +219,7 @@ const lived = new Set<string>(), waking = new Set<string>();
  *  seconds to draw a character's parts, and nobody should be missing from their own family meanwhile (12x: an empty place
  *  for as long as the page was looked at). `pg`: the page it is on. */
 async function living(tp: Taps, pg: () => Page, id: string, code: string, w: number, h: number): Promise<(N | null)[]> {
-  const key = `${code}|${w}`, still = lived.has(key) ? null : await figPic(code, w);
+  const key = `${code}|${w}`, still = lived.has(key) ? null : (await figNow(code, w)) || (await figPic(code, w));
   if (still && !waking.has(key)) {
     waking.add(key);
     void (async () => {
@@ -214,14 +243,18 @@ export async function groupBand(tp: Taps, L: Look, people: Stander[], o: { W: nu
   const at = spots(people.length, o.W), [bg, foot] = o.c, sil = mix(bg, '#ff000000', L.dark ? 0.72 : 0.78);
   const plusK = people.some((p) => p.add) ? await iconArt('plus', 22, bg) : '';
   const nodes = await Promise.all(people.map(async (p, i) => {
-    const s = at[i], w = Math.round(s.h / 1.31), h = s.h, x = Math.round(s.x - w / 2);
+    const s = at[i], w = widthOf(s.h), h = s.h, x = Math.round(s.x - w / 2);
     const place = { abs: [null, null, 12 + s.y, x] as (number | null)[], w, h };
     const shade = colN({ abs: [null, null, 8 + s.y, Math.round(s.x - w * 0.36)], w: Math.round(w * 0.72), h: 14, r: -1, bg: '#33000000' });
     if (p.me && p.code) return { z: s.z, n: [shade, colN({ ...place, k: `s:${p.id}`, tap: p.tap, label: p.label }, ...await living(tp, o.pg, o.id ?? 'grp-me', p.code, w, h))] };
-    // A raised hand is the one away from the middle, so nobody stands in front of it (both ways round: Arabic mirrors the row).
-    const flip = (s.x > o.W / 2) !== (dir() === 'rtl');
-    const pic = p.add ? [img(await silPic(p.code ?? o.ghost, w, sil), w, h)] : p.off || !p.code ? await shapeOf(p, w, h, sil) : [img(p.pose ? await posePic(p.code, w, p.pose, 0, flip) : await figPic(p.code, w), w, h)];
-    return { z: s.z, n: [shade, colN({ ...place, k: `s:${p.id}`, tap: p.tap, label: p.label ?? p.name, ...(p.ad != null ? { anim: 'in' as const, ad: p.ad } : {}) }, ...pic,
+    // A character still being made is not there yet (never a bare shadow): they step in the moment they are drawn.
+    const seen = `${o.id ?? 'grp'}:${p.id}`, fig = p.add ? await figNow(p.code ?? o.ghost, w, silPic(p.code ?? o.ghost, w, sil), false)
+      : !p.off && p.code && parse(p.code) ? await figNow(p.code, w, p.pose ? posePic(p.code, w, p.pose, 0, mirrored(s.x, o.W)) : undefined) : null;
+    if (fig === '') { late.set(seen, Infinity); return { z: s.z, n: [] }; }
+    if (late.get(seen) === Infinity) late.set(seen, performance.now());
+    const stepsIn = performance.now() - (late.get(seen) ?? -Infinity) < 1500;
+    const pic = fig ? [img(fig, w, h)] : await shapeOf(p, w, h, sil);
+    return { z: s.z, n: [shade, colN({ ...place, k: `s:${p.id}`, tap: p.tap, label: p.label ?? p.name, ...(p.ad != null ? { anim: 'in' as const, ad: p.ad } : stepsIn ? { anim: 'in' as const } : {}) }, ...pic,
       p.add ? colN({ abs: [Math.round(h * 0.46), null, null, Math.round(w / 2 - 19)], w: 38, h: 38, r: 19, al: 'c', jc: 'c', bg: WHITE, edge: [3, mix(bg, WHITE, 0.4)] }, img(plusK, 22)) : null)] };
   }));
   return colN({ k: 'band', h: o.H, bg, clip: true },
