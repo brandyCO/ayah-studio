@@ -9,7 +9,7 @@ const WHO: Record<string, Partial<Fig>> = {
   man: { body: 0, skin: 2, hair: 1, beard: 1, head: 0, headC: 0, outfit: 0, outC: 2, hold: 0 },
   woman: { body: 1, skin: 1, head: 2, headC: 6, outfit: 3, outC: 9, hold: 0, beard: 0 },
   boy: { body: 2, skin: 4, hair: 2, hairC: 0, head: 0, outfit: 0, outC: 5, hold: 0, beard: 0 },
-  girl: { body: 3, skin: 3, hair: 4, hairC: 1, head: 0, outfit: 3, outC: 8, hold: 0, beard: 0 },
+  girl: { body: 3, skin: 3, hair: 5, hairC: 1, head: 0, outfit: 3, outC: 8, hold: 0, beard: 0 },
 };
 const SUITS: Record<string, (f: Fig, deg: number, o?: any) => string> = { camel, kurdish };
 const fig = (who: string) => normalize({ ...DEFAULT, ...WHO[who] } as Fig);

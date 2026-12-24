@@ -2,6 +2,7 @@
 // round and round, very full trousers gathered at the waist and the ankle, white knitted shoes, a turban wrapped from a
 // checked cloth with its fringe left hanging. Nothing else in the wardrobe has this outline.
 import { Lathe, Egg, View, both, fill, inside, line, mass, oval, poly, shift, tube, type P2, type P3, type Tone } from '../costume3d';
+import { kurdishDress } from './kurdishDress';
 import { HEAD_D, bodyFit, headOf, limb, type Fig, type Limb, type Xp } from './common';
 
 export interface Cloth { suit: Tone; suitD: string; sash: Tone; petals: string[]; stitch: string }
@@ -24,6 +25,7 @@ const LEG = [-1, 1].map((d) => new Lathe([[122, 27, 38, d * 28], [140, 35.5, 44,
 const pt = (p: P2) => `${n(p[0])},${n(p[1])}`;
 
 export function kurdish(f: Fig, deg: number, o: KurdPose = {}): string {
+  if (f.body % 2) return kurdishDress(f, deg, o);
   const v = new View(deg), L = o.look ?? KURD.slate, front = v.c, fit = bodyFit(f);
   // ---- shoes: white knitted, turned up a little at the toe
   const shoes = [-1, 1].map((d) => {

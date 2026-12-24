@@ -15,6 +15,12 @@ export interface CamelPose {
   lid?: number; chew?: number; lip?: number; look?: number; ear?: number;
   /** The tail's swing (-1..1) and the hump's wobble (units). */
   tail?: number; hump?: number;
+  /** Its lips blown out, one after the other (-1..1); the tassels' swing (-1..1). */
+  flap?: number; tass?: number;
+  /** The body's height against its rest, pressed or stretched from the soles; the head's own place and tilt on it. */
+  sq?: number; head?: { x?: number; y?: number; tilt?: number };
+  /** Each foot moved from where it stands (his right, his left). */
+  feet?: [P3, P3];
 }
 export const CAMEL_REST: [Limb, Limb] = [
   { s: [-48, 90, 0], e: [-72, 124, 2], h: [-83, 164, 12] },
@@ -22,21 +28,23 @@ export const CAMEL_REST: [Limb, Limb] = [
 ];
 
 const BODY = new Lathe([[56, 38, 34], [74, 54, 47], [98, 64, 55], [122, 71, 60], [140, 72, 60], [155, 65, 56], [166, 50, 44], [173, 28, 26], [177, 0, 0]]);
-const LEG = [-1, 1].map((d) => new Lathe([[126, 30, 38, d * 41], [148, 37, 41, d * 38], [165, 38.5, 37, d * 38.5], [176, 33, 31, d * 39], [186, 28, 27, d * 39, 1], [195, 27, 25, d * 39, 2]]));
+const legOf = (d: number, [x, y, z]: P3) => new Lathe(([[126, 30, 38, d * 41, 0], [148, 37, 41, d * 38, 0], [165, 38.5, 37, d * 38.5, 0], [176, 33, 31, d * 39, 0], [186, 28, 27, d * 39, 1], [195, 27, 25, d * 39, 2]] as [number, number, number, number, number][])
+  .map(([h, a, b, X, Z]) => { const k = Math.min(1, Math.max(0, (h - 130) / 56)); return [h + y * k, a, b, X + x * k, Z + z * k]; }));
 const HOOD = new Lathe([[-90, 0, 0], [-85, 30, 30, 0, -2], [-70, 52, 52, 0, -2], [-44, 64, 62, 0, -1], [-10, 66, 62], [20, 63, 56, 0, 4], [44, 55, 47, 0, 8], [66, 48, 42, 0, 6]]);
 
 export function camel(f: Fig, deg: number, o: CamelPose = {}): string {
   const v = new View(deg), front = v.c, fit = bodyFit(f);
-  const chew = (o.chew ?? 0) * 5, lift = (o.lip ?? 0) * 7;
+  const chew = (o.chew ?? 0) * 9, lift = (o.lip ?? 0) * 7, foot = o.feet ?? [[0, 0, 0], [0, 0, 0]] as [P3, P3];
   // ---- the body and legs, one mass
-  const legs = LEG.map((l) => l.outline(v)), body = BODY.outline(v);
+  const legs = [-1, 1].map((d, i) => legOf(d, foot[i]).outline(v)), body = BODY.outline(v);
   const belly = BODY.patch(Array.from({ length: 48 }, (_, i) => { const t = (i / 48) * 2 * Math.PI, q = (x: number) => Math.sign(x) * Math.abs(x) ** 0.78; return [41 * q(Math.cos(t)), 122 + 46 * q(Math.sin(t))] as P2; }), v);
-  const feet = [-1, 1].map((d) => {
+  const feet = [-1, 1].map((d, i) => {
+    const [X, Y, Z] = foot[i], at = (keys: [number, number, number, number, number][]) => new Lathe(keys.map(([h, a, b, x, z]) => [h + Y, a, b, x + X, z + Z]));
     // two broad toes, spread a little, the wool of the leg falling over them
-    const toes = [-1, 1].map((k) => new Egg([d * 39 + k * 12.5, 206.5, 9], [16.5, 11, 30], 0, k * 9)).sort((a, b) => v.z(a.o) - v.z(b.o));
-    const fet = new Lathe([[185, 28, 27, d * 39, 2], [195, 30, 29, d * 39, 4], [207, 29, 29, d * 39, 5]]), hem = (y: number, o: number) => (th: number) => y + (Math.abs((((th / 34 + o) % 1) + 1) % 1 - 0.5) - 0.25) * 14;
-    const hoof = fill(new Lathe([[188, 27, 27, d * 39, 2], [207, 27.5, 27, d * 39, 4]]).outline(v), HOOF.c) + toes.map((e) => mass([e.outline(v)], HOOF, { dx: -3, dy: -4 })).join('');
-    return [v.z([d * 38, 0, 6]), hoof, fill(fet.outline(v, 187, hem(203, 0.5)), '#8B5530') + mass([fet.outline(v, 185, hem(198, 0))], WOOL, { dx: -4, dy: -3 })] as [number, string, string];
+    const toes = [-1, 1].map((k) => new Egg([d * 39 + k * 12.5 + X, 206.5 + Y, 9 + Z], [16.5, 11, 30], Math.min(34, -Y * 1.3), k * 9)).sort((a, b) => v.z(a.o) - v.z(b.o));
+    const fet = at([[185, 28, 27, d * 39, 2], [195, 30, 29, d * 39, 4], [207, 29, 29, d * 39, 5]]), hem = (y: number, o: number) => (th: number) => y + Y + (Math.abs((((th / 34 + o) % 1) + 1) % 1 - 0.5) - 0.25) * 14;
+    const hoof = fill(at([[188, 27, 27, d * 39, 2], [207, 27.5, 27, d * 39, 4]]).outline(v), HOOF.c) + toes.map((e) => mass([e.outline(v)], HOOF, { dx: -3, dy: -4 })).join('');
+    return [v.z([d * 38 + X, 0, 6 + Z]), hoof, fill(fet.outline(v, 187 + Y, hem(203, 0.5)), '#8B5530') + mass([fet.outline(v, 185 + Y, hem(198, 0))], WOOL, { dx: -4, dy: -3 })] as [number, string, string];
   }).sort((a, b) => a[0] - b[0]);
   const hoofs = feet.map((q) => q[1]).join(''), wool = feet.map((q) => q[2]).join('');
   // ---- the hump and its saddle cloth
@@ -70,7 +78,12 @@ export function camel(f: Fig, deg: number, o: CamelPose = {}): string {
   if (humpNear) s += tailSvg + humpSvg;
   // the collar's shade on the shoulders and the chest
   s += both([body, ...A.filter((a) => near(a.z) || a.z < -26).map((a) => a.d), hump.outline(v, 2)], fill(shift(colD, 3, 8), WOOL.sh, ` fill-opacity=".26"${fit.back}`));
-  return h.far + fit.wrap(s) + h.back + collar + h.front;
+  // pressed or stretched from the soles; the head rides on the neck and keeps its own shape
+  const sq = o.sq ?? 1, G = f.body > 1 ? 183 : 214, hd = o.head ?? {};
+  const B = (d: string) => (sq === 1 ? d : `<g transform="translate(0 ${G}) scale(${n(1 / Math.sqrt(sq))} ${n(sq)}) translate(0 ${-G})">${d}</g>`);
+  const hx = hd.x ?? 0, hy = (hd.y ?? 0) + (52 - G) * (sq - 1), H = (d: string) => (d && (hx || hy || hd.tilt) ? `<g transform="translate(${n(hx)} ${n(hy)}) rotate(${n(hd.tilt ?? 0)} 0 56)">${d}</g>` : d);
+  const C = hx || hy || hd.tilt ? `<g transform="translate(${n(hx * 0.6)} ${n(hy)}) rotate(${n((hd.tilt ?? 0) * 0.35)} 0 56)">${collar}</g>` : collar;
+  return H(h.far) + B(fit.wrap(s)) + H(h.back) + C + H(h.front);
 }
 
 const n = (x: number) => Math.round(x * 100) / 100;
@@ -132,12 +145,12 @@ function hoodOf(f: Fig, v: View, o: CamelPose, chew: number, lift: number): { fa
     return [v.z(m), (v.z(m) > 0 ? inside(HOOD.outline(v), fill(shift(e.outline(v), 4, 5), SAND.sh, ' fill-opacity=".3"')) : '') + mass([e.outline(v)], SAND, { dx: -3, dy: -3, inner: v.c > 0.2 ? fill(q.outline(v), '#E89A84') : '' })] as [number, string];
   });
   // the long nose, the two great lips hanging over his brow, the lower lip under his chin
-  const bridge = new Egg([0, -61, 44], [35, 19, 44], 12), lips = [-1, 1].map((d) => new Egg([d * 18.5 + chew, -45 - lift, 80 - lift * 0.4], [26.5, 18, 27], 14, d * 9, d * 8));
-  const jaw = new Egg([chew * 0.7, 57, 40], [43, 21, 36], 6);
+  const bridge = new Egg([0, -61, 44], [35, 19, 44], 12), fl = o.flap ?? 0, lips = [-1, 1].map((d) => new Egg([d * 18.5 + chew * 0.45, -45 - lift - fl * d * 7, 80 - lift * 0.4 + Math.abs(fl) * 5], [26.5, 18 + fl * d * 3, 27], 14, d * 9, d * 8 + fl * 10));
+  const jaw = new Egg([-chew, 57 + Math.abs(chew) * 0.35 + lift * 0.3, 40], [43, 21, 36], 6, 0, -chew * 0.5); // (a camel's jaw slides across, against the lip)
   const nose = [-1, 1].map((d) => fill(lips[d < 0 ? 0 : 1].decal([d * 0.12, -0.78, 0.6], ([[-6.5, 3.2], [-4, -2], [1, -3.6], [6.6, -1.8], [4, 1.8], [-1, 4]] as P2[]).map(([a, b]) => [a * -d, b] as P2), v), INK)).join('');
   let cleft = '';
   if (v.c > 0.2) {
-    const q = [[-0.2, 0.75], [0.25, 0.8], [0.7, 0.55]].map(([y, z]) => { const p = lips[0].pt([0.72, y, z]); return [v.x([chew, 0, p[2]]), p[1]] as P2; });
+    const q = [[-0.2, 0.75], [0.25, 0.8], [0.7, 0.55]].map(([y, z]) => { const p = lips[0].pt([0.72, y, z]); return [v.x([chew * 0.45, 0, p[2]]), p[1]] as P2; });
     cleft = line(curve(q), SAND.sh, 3.4, ' stroke-opacity=".75"');
   }
   const dots = [-1, 1].map((d) => [[0.5, 0.05, 0.85], [0.75, 0.2, 0.62], [0.42, 0.36, 0.86]].map((q) => { const e = lips[d < 0 ? 0 : 1], w: P3 = [d * q[0], q[1], q[2]]; if (e.face(w, v) < 0.25) return ''; const p = e.pt(w); return `<circle cx="${n(v.x(p))}" cy="${n(p[1])}" r="1.9" fill="${SAND.sh}" fill-opacity=".5"/>`; }).join('')).join('');
@@ -166,7 +179,7 @@ function hoodOf(f: Fig, v: View, o: CamelPose, chew: number, lift: number): { fa
   s += nearEar;
   const parts: [number, string][] = [[v.z([0, 0, 10]), lock], ...eyes];
   if (nosy) parts.push([v.z([0, 0, 50]) + (v.c > 0 ? 30 : 0), muzzle]);
-  return { far: nosy ? '' : jawSvg, back: s, front: (nosy ? jawSvg : '') + tassels(v) + stack(parts) };
+  return { far: nosy ? '' : jawSvg, back: s, front: (nosy ? jawSvg : '') + tassels(v, o.tass ?? 0) + stack(parts) };
 }
 const deg = (sin: number) => (Math.asin(Math.max(-1, Math.min(1, sin))) * 180) / Math.PI;
 
@@ -191,14 +204,14 @@ function noseband(e: Egg, v: View): string {
   for (let a = -110; a <= 110; a += 6) { const t = (a * Math.PI) / 180, q: P3 = [Math.sin(t), -Math.cos(t), 0.42]; if (e.face(q, v) > -0.02) { const p = e.pt(q, 1.03); run.push([v.x(p), p[1]]); } }
   return run.length > 2 ? line(curve(run), RED.c, 8) + line(curve(run), CREAM, 2.4, ' stroke-dasharray="0.1 7"') : '';
 }
-function tassels(v: View): string {
+function tassels(v: View, sw: number): string {
   let s = '';
   for (const d of [-1, 1]) {
     const th = d * 67, y = 14, fc = HOOD.face(th, y, v);
     if (fc < 0.12) continue;
     const p = HOOD.pt(th, y, 3), x = v.x(p), w = 7 * Math.min(1, 0.5 + fc * 0.6);
-    s += mass([`M${n(x - w * 0.55)},${y + 4}L${n(x + w * 0.55)},${y + 4}Q${n(x + w * 1.3)},${y + 18} ${n(x + w * 1.05)},${y + 31}L${n(x + w * 0.4)},${y + 28.5}L${n(x)},${y + 32}L${n(x - w * 0.4)},${y + 28.5}L${n(x - w * 1.05)},${y + 31}Q${n(x - w * 1.3)},${y + 18} ${n(x - w * 0.55)},${y + 4}Z`], RED, { dx: -2.5, dy: -1 })
-      + mass([`M${n(x - w)},${y}a${n(w)},7 0 1 0 ${n(2 * w)},0a${n(w)},7 0 1 0 ${n(-2 * w)},0Z`], GOLD, { dx: -2, dy: -2 });
+    s += `<g transform="rotate(${n(sw * 26)} ${n(x)} ${y})">` + mass([`M${n(x - w * 0.55)},${y + 4}L${n(x + w * 0.55)},${y + 4}Q${n(x + w * 1.3)},${y + 18} ${n(x + w * 1.05)},${y + 31}L${n(x + w * 0.4)},${y + 28.5}L${n(x)},${y + 32}L${n(x - w * 0.4)},${y + 28.5}L${n(x - w * 1.05)},${y + 31}Q${n(x - w * 1.3)},${y + 18} ${n(x - w * 0.55)},${y + 4}Z`], RED, { dx: -2.5, dy: -1 })
+      + mass([`M${n(x - w)},${y}a${n(w)},7 0 1 0 ${n(2 * w)},0a${n(w)},7 0 1 0 ${n(-2 * w)},0Z`], GOLD, { dx: -2, dy: -2 }) + '</g>';
   }
   return s;
 }
