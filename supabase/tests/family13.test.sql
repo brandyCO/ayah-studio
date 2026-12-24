@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(54);
+select plan(56);
 
 insert into auth.users (id, email) values
   ('a1a1a1a1-0000-0000-0000-000000000001', 'amina@example.com'),
@@ -127,6 +127,11 @@ select is((select count(*)::int from jsonb_array_elements(fam_reports() -> 0 -> 
   'and never the viewer, or anyone not sharing');
 select pg_temp.act_as('a1a1a1a1-0000-0000-0000-000000000001');
 select is(fam_state() -> 'family' ->> 'id', (select v from t where k = 'fid'), 'the state carries the family id (for the upload path)');
+select ok(jsonb_typeof((select x -> 'days' from jsonb_array_elements(fam_state() -> 'members') x where x ->> 'share' = 'true' limit 1)) = 'number',
+  'a sharing member shows this week''s days');
+select is((select count(*)::int from jsonb_array_elements(fam_state() -> 'members') x
+           where x ->> 'share' = 'false' and (x -> 'today' <> 'null'::jsonb or x -> 'days' <> 'null'::jsonb)), 0,
+  'and nothing for someone who does not share');
 select pg_temp.act_as('a1a1a1a1-0000-0000-0000-000000000001');
 select is((fam_reports() -> 0 -> 'body' ->> 'hidden')::int, 1, 'a report counts the members who share nothing');
 
