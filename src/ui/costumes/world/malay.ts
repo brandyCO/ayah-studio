@@ -28,40 +28,61 @@ const DEG = 20;
 const STANCE: Stance<SuitPose> = { deg: DEG, pose: {
   still: true, xp: 'happy', post: { hip: 3, chest: -9, hips: 0, shoulders: 0.04 },
   arms: [{ s: [-30, 82, 0], e: [-80, 50, 8], h: [-66, -10, 14] }, { s: [30, 82, 0], e: [80, 100, -8], h: [54, 120, 2], ang: 3.0 }],
-  legs: [[[-11, 138, 2], [-10, 168, 6], [-9, 199, 8]], [[11, 138, 0], [11, 168, 4], [11, 199, 2]]], feet: [{ yaw: 40 }, { yaw: 18 }],
+  legs: [[[-13, 138, 2], [-15, 168, 6], [-15, 199, 8]], [[13, 138, 0], [15, 168, 4], [15, 199, 2]]], feet: [{ yaw: 40 }, { yaw: 18 }],
   head: { turn: 10, tilt: -5, gaze: [0.3, -0.2] },
 } };
 
 /** A narrow trouser leg, hip to ankle, `X` its ankle. */
-const legOf = (d: number, [X, , Z]: P3) => new Lathe(([[116, 12, 18], [130, 20, 23], [148, 19, 21], [168, 17, 19], [186, 15.5, 17], [199, 14.5, 16]] as [number, number, number][])
-  .map(([y, a, b]) => { const k = Math.max(0, (y - 116) / 83); return [y, a, b, d * 13 * (1 - k) + X * k, Z * k] as [number, number, number, number, number]; }));
+const legOf = (d: number, [X, , Z]: P3) => new Lathe(([[116, 12, 18], [130, 18, 21], [148, 15.5, 18], [168, 14, 16.5], [186, 13, 15], [199, 12.5, 14]] as [number, number, number][])
+  .map(([y, a, b]) => { const k = Math.max(0, (y - 116) / 83); return [y, a, b, d * 13 * (1 - k) + (X + d * 3) * k, Z * k] as [number, number, number, number, number]; }));
 
 /** The tanjak, in the head's own place: a stiff band round the crown, and its peak folded up out of the front like a fin,
  *  three facets each a shade of its own, gold songket lines along the folds. */
 function tanjak(v: View) {
-  const C = new Lathe([[-84, 0, 0, 0, -2], [-83, 30, 34, 0, -2], [-79, 46, 52, 0, -2], [-70, 54, 61, 0, -2], [-56, 57, 64, 0, -2], [-42, 58, 65, 0, -2], [-34, 57, 64, 0, -2]]);
+  const C = new Lathe([[-70, 0, 0, 0, -2], [-69, 34, 38, 0, -2], [-66, 50, 56, 0, -2], [-60, 56, 63, 0, -2], [-50, 58, 65, 0, -2], [-42, 58, 65, 0, -2], [-34, 57, 64, 0, -2]]);
   const out = C.outline(v), P = (p: P3) => v.at(p);
-  // (the front: the cloth's two folded edges cross the band in a V up to the foot of the peak, each edged in gold)
-  const vee: P2[] = [[-58, -36], [-24, -58], [4, -82], [30, -58], [62, -36]], lap = C.patch([...vee, [62, -34], [-58, -34]], v);
-  const veeLine = C.line(vee, v);
-  // (the peak: one crisp blade standing up out of the top of the V, leaning a little back and to his left; two facets that
-  //  meet along a crease, one lit, one in shade, two gold bands across)
-  const apex: P3 = [40, -140, -16], L0: P3 = [-30, -76, 42], M0: P3 = [6, -86, 54], R0: P3 = [46, -72, 20];
-  // (its edges sweep in like a sail's and its tip turns out: never a straight cone)
-  const Q = (p: P3, k: number): P2 => { const a0 = P(p), b0 = P(apex), m: P2 = [(a0[0] + b0[0]) / 2, (a0[1] + b0[1]) / 2], dx = b0[0] - a0[0], dy = b0[1] - a0[1], l = Math.hypot(dx, dy) || 1; return [m[0] - (dy / l) * k, m[1] + (dx / l) * k]; };
-  const facet = (p: P3, q: P3, kp: number, kq: number) => { const A = P(p), B = P(q), X = P(apex), cp = Q(p, kp), cq = Q(q, kq); return `M${n(A[0])},${n(A[1])}Q${n(cp[0])},${n(cp[1])} ${n(X[0])},${n(X[1])}Q${n(cq[0])},${n(cq[1])} ${n(B[0])},${n(B[1])}Z`; };
-  const at = (p: P3, t: number, k: number): P2 => { const A = P(p), X = P(apex), c = Q(p, k), u = 1 - t; return [u * u * A[0] + 2 * u * t * c[0] + t * t * X[0], u * u * A[1] + 2 * u * t * c[1] + t * t * X[1]]; };
-  const band = (q: P3, r: P3, kq: number, kr: number, t0: number, t1: number) => poly([at(q, t0, kq), at(r, t0, kr), at(r, t1, kr), at(q, t1, kq)]);
-  const lit = mass([facet(L0, M0, 9, 0)], SONGKET, { dx: -2, dy: -2, over: fill(band(L0, M0, 9, 0, 0.34, 0.42) + band(L0, M0, 9, 0, 0.6, 0.66), GOLD) });
-  const dark = mass([facet(M0, R0, 0, -8)], FOLD, { dx: -2, dy: -2, over: fill(band(M0, R0, 0, -8, 0.34, 0.42) + band(M0, R0, 0, -8, 0.6, 0.66), GOLD_SH) });
-  const peak = lit + dark + line(poly([P(M0), P(apex)], false), '#C04868', 1.6);
-  const front = poly([P(L0), P(R0), P(apex)]);
+  // (the folds: one stiff square of songket folded into broad, sharp, overlapping pleats standing round the front of the band,
+  //  each rising higher than the one before towards his left, the last growing into the peak: up and leaning back. The
+  //  back ones first, each fold's leading edge in gold, the tallest two banded with songket gold)
+  const rim = (a: number, y = -60): P3 => { const r = (a * Math.PI) / 180; return [58 * Math.sin(r), y, 64 * Math.cos(r)]; };
+  const folds: { a0: number; a1: number; top: P3; tone: Tone; bands: number; belly?: number }[] = [
+    { a0: -25, a1: 95, top: [40, -148, 10], tone: SONGKET, bands: 2, belly: 16 },
+    { a0: -55, a1: 70, top: [16, -112, 30], tone: FOLD, bands: 2 },
+    { a0: -80, a1: 55, top: [-8, -96, 36], tone: SONGKET, bands: 1 },
+    { a0: -120, a1: 15, top: [-32, -84, 32], tone: FOLD, bands: 0 },
+  ];
+  const lerp = (A: P2, B: P2, t: number): P2 => [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t];
+  let peak = '', front = '';
+  for (const fo of folds) {
+    const A = P(rim(fo.a0)), B = P(rim(fo.a1)), X = P(fo.top), M = P(rim((fo.a0 + fo.a1) / 2, -56));
+    // (a stiff fold: straight edges, its foot following the band's curve, the edge in front a touch hollow)
+    const hollow = lerp(lerp(A, X, 0.5), M, 0.08), bm = lerp(B, X, 0.5), bl = Math.hypot(X[0] - B[0], X[1] - B[1]) || 1, belly: P2 = [bm[0] + ((X[1] - B[1]) / bl) * -(fo.belly ?? 0), bm[1] + ((B[0] - X[0]) / bl) * -(fo.belly ?? 0)], shape = fo.belly ? `M${n(A[0])},${n(A[1])}L${n(hollow[0])},${n(hollow[1])}L${n(X[0])},${n(X[1])}Q${n(belly[0])},${n(belly[1])} ${n(B[0])},${n(B[1])}L${n(M[0])},${n(M[1])}Z` : poly([A, hollow, X, B, M]);
+    let over = line(poly([A, hollow, X], false), GOLD, 3);
+    for (let j = 0; j < fo.bands; j++) { const t0 = 0.34 + j * 0.26, t1 = t0 + 0.06; const R = (t: number): P2 => fo.belly ? [(1 - t) ** 2 * B[0] + 2 * t * (1 - t) * belly[0] + t * t * X[0], (1 - t) ** 2 * B[1] + 2 * t * (1 - t) * belly[1] + t * t * X[1]] : lerp(B, X, t); over += fill(poly([lerp(A, X, t0), R(t0), R(t1), lerp(A, X, t1)]), fo.tone === SONGKET ? GOLD : GOLD_SH); }
+    peak += mass([shape], fo.tone, { dx: -3, dy: -2, over });
+    front += shape;
+  }
   // (the band: a gold border at its lower edge, a row of small gold diamonds above it)
   const ring = line(C.ring(() => -38, v), GOLD, 3.4), dots = Array.from({ length: 16 }, (_, i) => i * 22.5).filter((t) => C.face(t, -50, v) > 0.25).map((t) => fill(C.decal(t, -50, [[0, -3.6], [3, 0], [0, 3.6], [-3, 0]], v), GOLD)).join('');
   const knot = mass([poly(oval(P([40, -58, -42])[0], P([40, -58, -42])[1], 13, 8, 24, -30))], FOLD, { dx: -2, dy: -2 });
-  const svg = knot + mass([out], SONGKET, { dx: -6, dy: -5, over: dots + mass([lap], FOLD, { dx: -2, dy: -3, over: '' }) + line(veeLine, GOLD, 3) + ring }) + peak;
+  const svg = knot + mass([out], SONGKET, { dx: -6, dy: -5, over: dots + ring }) + peak;
   return { svg, out: out + front };
 }
+
+/** A grown man's brows: two thick level strokes of his hair's colour above the eyes, wherever the turned head has them
+ *  (figure.ts: each eye round (±19.5, -2), its top at -23.6), a little heavier at the nose. */
+function browed(art: string): string {
+  const E = [...art.matchAll(/translate\((-?[\d.]+) -?[\d.]+\) scale\(([\d.]+) 1\) translate\((-?[\d.]+) -?[\d.]+\)"><g class="fg-eyes/g)];
+  let b = '';
+  for (const e of E) {
+    const d = -Math.sign(+e[3]) || 1, X = (x: number) => +e[1] + +e[2] * (x + +e[3]), cx = d * 19.5;
+    const inn = X(cx - d * 15), out = X(cx + d * 17), mid = X(cx + d * 2);
+    b += `<path d="M${n(inn)},${n(-30.5)}Q${n(mid)},${n(-37)} ${n(out)},${n(-32.5)}L${n(out)},${n(-29.8)}Q${n(mid)},${n(-32.6)} ${n(inn)},${n(-25.8)}Z" fill="#2A1A12"/>`;
+  }
+  return art + b;
+}
+/** The face a little longer and its jaw squarer: everything below the eyes eased down, the lower cheeks out. */
+const GROWN = { by: 'grown', d: (_: V3, x: number, y: number): V3 => { const lo = Math.max(0, Math.min(1, (y - 18) / 40)); return [x * 0.07 * lo * (1 - lo) * 4, 7 * lo, 0]; } };
 
 export const malay: Costume = {
   id: 'malay', who: { body: 0, skin: SKIN_I, hair: 1, beard: 0 }, stance: STANCE, heads: [0, 30], swaps: [15],
@@ -86,7 +107,7 @@ export const malay: Costume = {
     const bow = (y: number, q: number) => (th: number) => y + q * Math.cos(((th + v.deg) * Math.PI) / 180);
     let loz = ''; for (const [y, m, o] of [[124, 12, 0], [137, 13, 0.5]] as [number, number, number][]) for (let i = 0; i < m; i++) { const t = (i + o) * (360 / m); if (SAMPING.face(t, y, v) > 0.3) loz += fill(SAMPING.decal(t, y, [[0, -4.4], [3.2, 0], [0, 4.4], [-3.2, 0]], v), GOLD); }
     const hem = SAMPING.patch([...Array.from({ length: 37 }, (_, q): P2 => [-180 + q * 10, 151]), ...Array.from({ length: 37 }, (_, q): P2 => [180 - q * 10, 159.5])], v);
-    const wrapEdge = SAMPING.line(soften([[-30, 114], [-26, 130], [-20, 146], [-16, 161]], 6), v);
+    const wrapEdge = SAMPING.line(soften([[-30, 114], [-26, 130], [-20, 146], [-18, 151]], 6), v);
     const samp = mass([SAMPING.outline(v, bow(112, 1.5), bow(162, 2))], SONGKET, { dx: -10, dy: -4, cast: [SAMPING.fold([[30, 120], [36, 140], [34, 158]], v, 5), SAMPING.fold([[-66, 122], [-72, 142], [-70, 158]], v, 5)], over: loz + mass([hem], { c: GOLD, sh: GOLD_SH, op: 0.4 }, { dx: -1, dy: -1 }) + line(wrapEdge, GOLD, 3) + line(SAMPING.ring(bow(112.5, 1.5), v), GOLD, 3.2) });
     const cuff = (i: 0 | 1) => clothCuff(k, i, { tone: SILK, trim: GOLD, w: [10, 12.5], long: 9 });
     const W: [number, number, number] = [14, 12.5, 11];
@@ -106,13 +127,13 @@ export const malay: Costume = {
   head(f, v) {
     const T = tanjak(v), under = fill(shift(T.out, 2, 7), '#3A0A18', ' fill-opacity=".28"');
     return [
-      { name: 'face', svg: (q) => bareFace(f, v, q, under), deep: bareDeep(v), on: 'head', cell: 9 },
+      { name: 'face', svg: (q) => browed(bareFace(f, v, q, under)), deep: bareDeep(v), on: 'head', cell: 9, morph: [GROWN] },
       { name: 'tanjak', svg: T.svg, deep: () => v.z([0, 0, 0]) + 20, on: 'cap', cell: 40 },
     ];
   },
   play: {
-    loop: 3.2, beats: [] as Move[],
-    faces: { proud: { xp: 'happy', gaze: [0.3, -0.2] } },
+    loop: 3.2, beats: [] as Move[], base: { grown: 1 },
+    faces: { proud: { xp: 'happy', gaze: [0.3, -0.2], act: { mouth: 'smile', lids: { l: [0.28, 0.2], r: [0.28, 0.2] } } } },
     mood: [[0, 'proud']],
     hands: [[[0, 'pinch']], [[0, 'hip']]],
   },
