@@ -1623,8 +1623,8 @@ const ar: Partial<Record<Key, string>> & Record<string, string> = {
   'sel.oneSurah': 'المقطع يضم آيات من سورة واحدة فقط',
   'ed.maxScenes': '{n, plural, zero {# مشهد} one {مشهد واحد} two {مشهدان} few {# مشاهد} many {# مشهدًا} other {# مشهد}} على الأكثر',
 
-  'boost.on': 'نقاط ×2 · {prayer} · {left}',
-  'boost.next': 'نقاط ×2 القادمة: بعد {prayer} · {time}',
+  'boost.on': 'نقاط ×2، {prayer}، {left}',
+  'boost.next': 'نقاط ×2 القادمة: بعد {prayer}، {time}',
   'boost.chip': 'نقاط ×2',
   'boost.tag': 'مضاعفة {prayer}',
   'boost.nextLine': 'المضاعفة القادمة: نقاط ×2 لساعة بعد {prayer}، من {time}',

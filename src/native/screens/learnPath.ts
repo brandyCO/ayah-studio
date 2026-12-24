@@ -10,7 +10,7 @@ import { colN, row, safe, type N } from '../nativeUi';
 import { BUD_H, BUD_W, CHEST_H, CY, LOCK, NODE_H, NODE_W, STEP_GAP, buddyAt, chestBox, coinFace } from '../pathCoin';
 import { nativeSheet } from '../kit';
 import { Taps, alpha, drawn, mix, surface, svgArt, tx, img, ui, type Look } from './base';
-import { flat, idsAt, startAt, topRow } from './coursePath';
+import { flat, homeArrow, idsAt, startAt, topRow } from './coursePath';
 import { boostChip, boostChipGone } from './boostChip';
 import { livingMake, livingNow } from '../livingKit';
 import { CHUNK_SIZES, hifzAt, hifzNext, juzGate, setChunk, started, surahJuz, tree, trees, type ChunkSize } from '../../data/garden';
@@ -92,6 +92,7 @@ export async function mount(root: HTMLElement): Promise<() => void> {
   let earlier = 1, first = true, card: Card | null = null;
   // The unit card pinned under the top bar (Duolingo's): the unit whose divider last passed under it as the path scrolls.
   let pinKey: string | null = null, sy = 0, divs: [string, number][] = [], unitKeys: string[] = [];
+  const home = homeArrow(SID, () => scr);
   const AHEAD = 3;
   const openRuns = new Set<string>();
   // a living picture made: the path painted again once (a few at a time)
@@ -149,7 +150,7 @@ export async function mount(root: HTMLElement): Promise<() => void> {
     { const byJuz = new Map<number, number>(); ord.forEach((s, k) => byJuz.set(juzOf[s - 1], k)); for (const [j, k] of byJuz) gates.set(k, j); }
     const dueList = reviewSteps();
     let due = pos < ord.length ? [...dueList] : [];
-    let leadDone = false, leadKey: string | null = null;
+    let leadDone = false, leadKey: string | null = null, leadInk: string | null = null;
     unitKeys = [];
     const unitMap = new Map<string, { u: PathUnit; m: SurahMeta }>();
     const code = myFigureCode();
@@ -175,6 +176,7 @@ export async function mount(root: HTMLElement): Promise<() => void> {
         try { sessionStorage.setItem('lpLead', sk); } catch { /* ignore */ }
       }
       const hue: [string, string] = st.kind === 'page' ? HUE.teal : st.kind === 'similar' ? HUE.violet : st.kind === 'chest' ? HUE.amber : themeHue(m.n);
+      if (lead) leadInk = hue[0];
       const tapCard = tp.on(() => {
         haptic();
         const sub = st.kind === 'page' ? surahName(m) : `${surahName(m)} · ${m.n}:${st.range[0]}${st.range[1] > st.range[0] ? `–${st.range[1]}` : ''}`;
@@ -470,8 +472,11 @@ export async function mount(root: HTMLElement): Promise<() => void> {
     const pin = pinKey ? unitMap.get(pinKey) : undefined;
     const topAll = pin ? colN({}, top, await unitCard(pin.u, pin.m)) : top;
     divs = idsAt(body, 'div:');
+    // Back to my place: Duolingo's round arrow over the dock once the step to do now is scrolled out of sight
+    const homeAt = startAt(body, topAll);
+    dock = await home.dock(tp, L, homeAt, dock, !card, leadInk);
     let at: number | undefined;
-    if (first) { first = false; at = startAt(body, topAll); sy = at ?? 0; }
+    if (first) { first = false; at = homeAt; sy = at ?? 0; }
     return { top: topAll, body, dock, dockB: tabRoom(), sky: sky(L), bg: flat(L), at };
   }, ['journey-changed', 'sync-arrived', 'theme-changed', 'lamps-changed', 'garden-changed', 'my-look', 'bar-room', 'goals-changed']);
 
@@ -611,6 +616,6 @@ export async function mount(root: HTMLElement): Promise<() => void> {
     if (key !== pinKey) { pinKey = key; scr.paint(); }
   };
   let off: { remove: () => void } | null = null, dead = false;
-  void ui().addListener('scroll', (e) => { if (e.sid !== SID) return; sy = e.y; repin(); }).then((h) => { if (dead) h.remove(); else off = h; }).catch(() => {});
+  void ui().addListener('scroll', (e) => { if (e.sid !== SID) return; sy = e.y; repin(); home.scrolled(sy); }).then((h) => { if (dead) h.remove(); else off = h; }).catch(() => {});
   return () => { dead = true; off?.remove(); clearTimeout(soonT); boostChipGone(); scr.gone(); };
 }

@@ -538,6 +538,7 @@ const en = {
   'c.didSome': "A little",
   'c.didNot': "Not yet",
   'c.calmTitle': "Here's how it goes",
+  'c.backHere': "Back to my lesson",
 };
 export type CourseKey = keyof typeof en;
 
@@ -1075,6 +1076,7 @@ const ar: Partial<Record<CourseKey, string>> = {
   'c.didSome': "قليلًا",
   'c.didNot': "ليس بعد",
   'c.calmTitle': "هكذا تُقرأ",
+  'c.backHere': "العودة إلى درسي",
 };
 
 /** A course string, {name} placeholders filled from `vars`. */

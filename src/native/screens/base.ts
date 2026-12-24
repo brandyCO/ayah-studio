@@ -312,6 +312,8 @@ export interface Screen { paint(): void; gone(): void;
   /** Sends only a new top (built by `make`) while the screen is shown and idle, the body left as the phone has it: a pinned
    *  card changing as the list scrolls (a whole path rebuilt took ~1 s at 6x CPU); otherwise a full paint. */
   paintTop(make: (tp: Taps, L: Look) => Promise<N>): void;
+  /** The same for the dock alone (the path's back-to-my-place arrow coming and going as it scrolls). */
+  paintDock(make: (tp: Taps, L: Look) => Promise<N>): void;
   /** The character in `tp.actor(id)`'s place glides to the box `to` was laid in (`ms`), until the next paint puts it there. */
   moveActor(id: string, to: string, ms: number): boolean; /** where the boxes with an `id` went after each paint (CSS px of the window) */ onLaid(f: (laid: Record<string, [number, number, number, number]>) => void): void; /** the character standing in `tp.actor(id)`'s place (to play its feelings) */ actor(id: string): StageActor | undefined }
 /** A screen of the phone's own that failed or is slow to build goes to the crash reports (once per screen and kind). */
@@ -545,7 +547,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       kitShown(sid, root);
       (globalThis as { __uiAt?: number }).__uiAt = performance.now(); // when a screen last reached the phone (the emulator check)
       if (!w0) saveSnap(sid, L.dark, s);
-      topSeq++; // a top sent by paintTop before this paint is older than this one
+      topSeq++; dockSeq++; // a top or dock sent by paintTop / paintDock before this paint is older than this one
       lastLaid = res?.laid ?? {};
       place(lastLaid, b.glide ?? 0);
       for (const f of laidFns) f(res?.laid ?? {});
@@ -654,24 +656,27 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
   if (onField) void ui().addListener('field', (e) => { if (e.sid === sid) onField(e.fid, e.value, e.submit); })
     .then((h) => { if (gone) h.remove(); else offF = h; }).catch(() => {});
   void paint();
-  let topSeq = 0, topN = 0;
-  async function paintTop(make: (tp: Taps, L: Look) => Promise<N>) {
+  let topSeq = 0, dockSeq = 0, topN = 0;
+  async function paintTop(make: (tp: Taps, L: Look) => Promise<N>, part: 'top' | 'dock' = 'top') {
     if (gone) return;
     if (!shown || building || held || away()) { soon(); return; }
-    const my = ++topSeq, tp = new PartTaps(`pt${++topN}:`), L = look();
+    const seq = () => (part === 'top' ? topSeq : dockSeq);
+    const my = part === 'top' ? ++topSeq : ++dockSeq, tp = new PartTaps(`pt${++topN}:`), L = look();
     try {
-      const top = await make(tp, L);
-      if (gone || my !== topSeq || building || away()) { if (!gone) soon(); return; }
+      const n = await make(tp, L);
+      if (gone || my !== seq() || building || away()) { if (!gone && my === seq()) soon(); return; }
       keepTaps(taps, tp); // its buttons answer like the rest of the screen's
-      const res = await ui().update({ sid, top: { ...top, id: top.id ?? topId } } as Surface);
-      if (gone || my !== topSeq) return;
+      if (part === 'dock') dockIds = idsOf(n, new Set());
+      const res = await ui().update({ sid, [part]: { ...n, id: n.id ?? (part === 'top' ? topId : '__dock') } } as unknown as Surface);
+      if (gone || my !== seq()) return;
       lastLaid = res?.laid ?? lastLaid;
       for (const f of laidFns) f(lastLaid);
-    } catch (e) { console.warn('native screen top', sid, e); soon(); }
+    } catch (e) { console.warn('native screen', part, sid, e); soon(); }
   }
   return {
     paint: soon,
     paintTop: (make) => { void paintTop(make); },
+    paintDock: (make) => { void paintTop(make, 'dock'); },
     moveActor: (id, to, ms) => { const a = actors.get(id), r = lastLaid[to]; if (!a || !r || gone) return false; a.place({ x: r[0], y: r[1], w: r[2], h: r[3] }, ms); return true; },
     onLaid: (f) => { laidFns.push(f); },
     actor: (id) => actors.get(id),

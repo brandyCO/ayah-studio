@@ -111,6 +111,7 @@ export function mount(root: HTMLElement): () => void {
   root.append(tabBar('learn')); // the app's frame (the phone draws its own bar from it)
   const c = currentCourse();
   let units: Extract<Item, { k: 'unit' }>[] = [], pinId: string | null = null, sy = 0, divs: [string, number][] = [];
+  const home = homeArrow(SID, () => scr);
   // the pinned card changing to the next unit while scrolling (Marwan 22 Dec, "smoothly changing colours and titles"): the
   // card it was stays under the new one for the change, then goes (`pinPrev`); `pinDir` 1 = down the path, -1 = back up
   let pinPrev: string | null = null, pinDir = 1, pinKey = 0, pinT = 0;
@@ -251,6 +252,9 @@ export function mount(root: HTMLElement): () => void {
     // Boost hours: a glowing 2× chip over today's ring while XP counts double.
     const boost = !tip && !ask && dock ? boostChip(() => scr.paint()) : null;
     if (boost) dock = colN({ gap: 2 }, boost, dock);
+    // Back to my place: the arrow over the dock once the step to do now is scrolled out of sight (only with the plain dock).
+    const leadHue = units.find((u) => u.steps.some((x) => x.k !== 'chest' && x.lead))?.hue ?? units[0]?.hue;
+    dock = await home.dock(tp, L, startAt(body, topAll), dock, !tip && !ask, leadHue ? unitInk(leadHue) : null);
     // The first show starts with the step to do now in the middle of the screen (laid out here, nothing read from the page).
     let at: number | undefined;
     if (first) {
@@ -296,7 +300,7 @@ export function mount(root: HTMLElement): () => void {
   };
   let off: { remove: () => void } | null = null, dead = false, soonT = 0;
   cpSoon = () => { if (!soonT && !dead) soonT = window.setTimeout(() => { soonT = 0; if (!dead) scr.paint(); }, 400); };
-  void ui().addListener('scroll', (e) => { if (e.sid !== SID) return; sy = e.y; repin(); }).then((h) => { if (dead) h.remove(); else off = h; }).catch(() => {});
+  void ui().addListener('scroll', (e) => { if (e.sid !== SID) return; sy = e.y; repin(); home.scrolled(sy); }).then((h) => { if (dead) h.remove(); else off = h; }).catch(() => {});
   root.addEventListener('screen-shown', () => { waveDue = true; friendsDue = true; });
   // the reward flow ended with the path already on screen: built again, so its chests are taken and opened
   const onDue = (e: Event) => { if ((e as CustomEvent).detail === c && !dead && !document.hidden && /^#\/learn\/?$/.test(location.hash)) scr.paint(); };
@@ -414,6 +418,37 @@ const GOLD_HI = '#ffffc800';
 const CARD_H = 68;
 const VIOLET: [string, string] = ['#ffce82ff', '#ffa568cc'];
 const unitOf = (hue: string) => [...LW, 'lp-list', `lp-unit hue-${hue}`];
+/** A unit's coin face (its step to do now), read from the same CSS the coins use. */
+export const unitInk = (hue: string) => cssBox(`button:lp-node current new hue-${hue}`, [...unitOf(hue), 'lp-steps', 'lp-step', 'lp-nodewrap']).bg ?? null;
+const HOME_UP = 'M12 19V6M6 11.5 12 5.5l6 6', HOME_DOWN = 'M12 5v13M6 12.5l6 6 6-6';
+/** Duolingo's round arrow back to the step to do now (24 Dec): it sits over the dock once that step is scrolled more than
+ *  0.6 of a screen away, points up or down to it, and a tap glides the path back. Only with the plain dock (no tip or
+ *  question). Scrolling repaints the dock alone, and only when the arrow comes, goes or turns. */
+export function homeArrow(sid: string, scr: () => { paintDock(make: (tp: Taps, L: Look) => Promise<N>): void }) {
+  let at: number | undefined, base: N | null = null, ink: string | null = null, dir: 0 | 1 | -1 = 0, sy = 0;
+  const way = (): 0 | 1 | -1 => at == null || !base || Math.abs(sy - at) < innerHeight * 0.6 ? 0 : sy > at ? 1 : -1;
+  const go = () => { if (at == null) return; haptic(4); void ui().move({ sid, sy: at, ms: 420 }).catch(() => {}); };
+  const node = async (tp: Taps, L: Look, dock: N, d: 1 | -1): Promise<N> => {
+    const c = ink ?? L.muted, k = await svgArt(`cp-home:${d}:${c}`, `<path d="${d > 0 ? HOME_UP : HOME_DOWN}" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`, 24, 24, c);
+    return colN({ k: 'home-dock' }, row({ p: [0, 16, 0, 16], jc: 'e', k: `home${d}` }, colN({ w: 60, al: 'c' },
+      colN({ w: 50, h: 50, r: 25, jc: 'c', al: 'c', bg: L.card, bd: [2, L.line], edge: [4, L.line], anim: 'pop', tap: tp.on(go), label: ct('c.backHere') }, img(k, 24)))), dock);
+  };
+  return {
+    /** In a full build: the scroll that centres the step to do now, the dock made, whether it is the plain one, the unit's
+     *  colour for the arrow. Returns the dock to show. */
+    dock: async (tp: Taps, L: Look, step: number | undefined, dock: N | undefined, plain: boolean, colour: string | null) => {
+      at = step; base = plain ? dock ?? null : null; ink = colour; dir = way();
+      return base && dir ? node(tp, L, base, dir) : dock;
+    },
+    scrolled: (y: number) => {
+      sy = y;
+      const d = way(), b = base;
+      if (d === dir || !b) return;
+      dir = d;
+      scr().paintDock((tp, L) => (d ? node(tp, L, b, d) : Promise.resolve(b)));
+    },
+  };
+}
 
 async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap, act: (a: Act) => void, more: () => void, jump: (u: Unit) => void, o: { first: boolean; jumpLv: number | null; live?: Live | null; side?: Side | null; power?: Power | null; friends?: CourseFriend[]; tip?: (id: string, s: Step, ti: TipInfo) => void }): Promise<N | null> {
   if (it.k === 'earlier') {
