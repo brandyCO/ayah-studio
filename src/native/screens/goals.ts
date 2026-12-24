@@ -8,7 +8,7 @@ import '../../ui/me.css';
 import { cssBox, cssText } from '../tokens';
 import { avDrawn, avImg, meCard, PartTaps, keepTaps, Taps, waitingFor, alpha, bar, card, chip, drawn, drawnDone, drawnLater, iconArt, imageArt, img, look, mix, surface, svgArt, topBar, iconBtn, lightChipN, tx, type Built, type Look, SEP } from './base';
 import { allDays, streak, todayRec, goalClaimed, pageReadSince, lightOn, stats } from '../../data/journey';
-import { LANTERNS, needsPace, todayGoals, weekGoals, weekClaimed, weekAllId, resetsAt, lightFor, choosePace, ALL_LIGHT, WEEK_ALL_LIGHT, PACES, type GoalProgress, type Pace } from '../../data/goals';
+import { LANTERNS, needsPace, todayGoals, weekGoals, weekClaimed, weekAllId, resetsAt, lightFor, choosePace, weekStepsUp, ALL_LIGHT, WEEK_ALL_LIGHT, PACES, type GoalProgress, type Pace, type WeekGoals } from '../../data/goals';
 import { KAHF_LIGHT, KAHF_PAGES, isFriday } from '../../data/friday';
 import { badgeStates, badgeDone } from '../../data/badges';
 import { BADGE_LIGHT } from '../../data/goals';
@@ -459,6 +459,16 @@ async function allRow(tp: Taps, L: Look, k: string, label: string, n: number, of
       barEnd(qBar(L, n / of, AMBER, track(L), met && claimed && doneLine ? doneLine : `${n} / ${of}`, `w:${label}`), await chestN(tp, light, claimed ? 'open' : met ? 'ready' : 'locked', claim, 50), 50)));
 }
 /** Three goals at a time (me.ts `goalsList`): chests waiting, then the goals to do (closest first), then the done ones. */
+/** Under the week's goals: the bigger goals picked for next week, or (a goal met and opened, none picked yet) a way back to
+ *  the picker when its sheet was skipped. */
+function weekNextNote(tp: Taps, L: Look, wk: GoalProgress[]): N | null {
+  const nx = goalSettings().next?.weekly ?? {};
+  const picked = (Object.keys(nx) as (keyof WeekGoals)[]).map((k) => goalText(k, nx[k] as number));
+  if (picked.length) return row({ k: 'wknext', p: [4, 6, 0, 6], jc: 'c' }, tx(t('wkp.next', { goal: picked.join(SEP()) }), 13, L.accent, { wt: 800, ta: 'c' }));
+  const g = wk.find((x) => weekClaimed(x.id) && weekStepsUp(x.kind as keyof WeekGoals, x.target).length);
+  if (!g) return null;
+  return row({ k: 'wkpick', jc: 'c', p: [2, 0, 0, 0] }, chip(L, t('wkp.again'), tp.on(() => void import('./weekPick').then((m) => m.openWeekPick(g.kind as keyof WeekGoals, g.target)))));
+}
 async function goalsList(tp: Taps, L: Look, list: GoalProgress[], key: string, week: boolean): Promise<N[]> {
   const SHOWN = 3;
   const sorted = order(list, week);
@@ -466,7 +476,7 @@ async function goalsList(tp: Taps, L: Look, list: GoalProgress[], key: string, w
   const out: N[] = [];
   for (const g of open ? sorted : sorted.slice(0, SHOWN)) {
     if (out.length) out.push(rule(L, `dv:${g.id}`));
-    out.push(await goalRow(tp, L, g, week ? weekClaimed(g.id) : goalClaimed(g.id), () => void claimGoalChest(g)));
+    out.push(await goalRow(tp, L, g, week ? weekClaimed(g.id) : goalClaimed(g.id), () => void claimGoalChest(g).then(() => { if (week) void import('./weekPick').then((m) => m.maybeWeekPick(g)); })));
   }
   // The folded goals' pictures (icons, chests) are drawn ahead while idle, so More goals opens at once (Marwan 2026-12-05:
   // "it takes too long to drop down").
@@ -547,6 +557,8 @@ async function goalsCard(tp: Taps, L: Look, want: GoalTab = goalTab): Promise<N>
   else if (tab === 'week') {
     if (wk.length > 1) kids.push(await allRow(tp, L, 'wall', t('wkg.chest'), wk.filter((g) => g.done >= g.target).length, wk.length, WEEK_ALL_LIGHT, weekClaimed(weekAllId()), () => void claimWeekChest()));
     kids.push(...await goalsList(tp, L, wk, 'week', true));
+    const nextLine = weekNextNote(tp, L, wk);
+    if (nextLine) kids.push(nextLine);
   } else {
     if (isFriday()) kids.push(await kahfBox(tp, L));
     const tip = goalTip();
