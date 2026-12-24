@@ -46,22 +46,23 @@ export interface Art {
   name: string; svg: string | ((q: Face) => string) | undefined; /** The bone it holds to, or how each of its places does. */ on: string | ((p: V3) => Weights);
   /** How far towards us it is: what turns slides round by it. */ deep?: (x: number, y: number) => number; /** How fine its grid is. */ cell?: number;
   morph?: Skin['morph'] extends undefined ? never : NonNullable<Parameters<typeof skin>[4]['morph']>; keys?: Parameters<typeof skin>[4]['keys']; when?: { by: string; is: number }; box?: Pic['box']; cols?: number; rows?: number;
-  /** Drawn where it lies already (made from the frame's joints): a child's costume does not make it smaller again. */ placed?: boolean; /** Seen while he spins too (rig/mesh.ts). */ always?: boolean;
+  /** Drawn where it lies already (made from the frame's joints): a child's costume does not make it smaller again. */ placed?: boolean; /** Seen while he spins too (rig/mesh.ts). */ always?: boolean; /** A param that says how solid it is, 0 to 1 (a glow, smoke). */ fade?: string;
 }
 export type Piece = Art | Part | typeof HEAD;
 export const HEAD = 'head' as const;
-export interface Drawing { parts: Part[]; bones: string[]; rests: V3[] }
+export interface Drawing { parts: Part[]; bones: string[]; rests: V3[]; /** Pieces that ran past the sheet they are measured on and were cut there: they need a `box` of their own. */ cut: string[] }
 
 const S = 1.2, X0 = -260, Y0 = -240, BW = 540, BH = 500, PAD = 2;
 let sheet: CanvasRenderingContext2D | undefined;
 /** A drawing with the box it really fills. */
-async function inked(svg: string): Promise<Pic | null> {
+async function inked(svg: string, over: () => void): Promise<Pic | null> {
   if (!svg) return null;
   const W = BW * S, H = BH * S, im = new Image(); im.src = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${X0} ${Y0} ${BW} ${BH}" width="${W}" height="${H}">${svg}</svg>`)}`; await im.decode();
   if (!sheet) { const cv = document.createElement('canvas'); cv.width = W; cv.height = H; sheet = cv.getContext('2d', { willReadFrequently: true })!; }
   sheet.clearRect(0, 0, W, H); sheet.drawImage(im, 0, 0);
   const a = new Uint32Array(sheet.getImageData(0, 0, W, H).data.buffer); let x0 = W, y0 = H, x1 = -1, y1 = 0;
   for (let i = 0; i < a.length; i++) if (a[i] >>> 26) { const x = i % W, y = (i / W) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; }
+  if (x1 >= 0 && (!x0 || !y0 || x1 === W - 1 || y1 === H - 1)) over();
   return x1 < 0 ? null : { svg, box: [x0 / S + X0 - PAD, y0 / S + Y0 - PAD, (x1 + 1 - x0) / S + PAD * 2, (y1 + 1 - y0) / S + PAD * 2] };
 }
 
@@ -80,10 +81,10 @@ function sleeveArt(w: [number, number, number], t: Tone, lit: number, box: Pic['
 export class Kit {
   /** `still`: all of him is drawn as one picture (a turn), so what would hang or stand by the bones has to be drawn as it flies. */
   constructor(public F: Frame, public f: Fig, private mover: Pick<SuitMover, 'hands'>, public still = false) {}
-  /** A sleeve from shoulder to wrist, always as wide as it is, lit along its upper side: half its width at the shoulder, the elbow and the wrist; `band`: how wide its light and its shade are. */
-  arm(i: 0 | 1, w: [number, number, number], t: Tone, o: { band?: [number, number]; name?: string; when?: Strip['when']; round?: number } = {}): Strip | Art {
+  /** A sleeve from shoulder to wrist, always as wide as it is, lit along its upper side: half its width at the shoulder, the elbow and the wrist; `band`: how wide its light and its shade are; `from`: only from there on (0 the shoulder, 1 the elbow), for a forearm drawn once more over what its shoulder lies under. */
+  arm(i: 0 | 1, w: [number, number, number], t: Tone, o: { band?: [number, number]; name?: string; when?: Strip['when']; round?: number; from?: number } = {}): Strip | Art {
     if (this.still) { const l = this.F.pose.arms[i]; return { name: o.name ?? `arm${i}`, on: `fore${i}`, svg: mass([tube([l.s, l.e, this.F.wrist(i)], w, this.F.view, 9)], t, { dx: -4, dy: -7 }) }; }
-    const g = this.F.k, [a, b, c] = w.map((x) => x * g), box: Pic['box'] = [-a, -24, U + V + a + 4, 48], at = (u: number) => (u < 0 ? a * Math.sqrt(Math.max(0, 1 - (u / a) ** 2)) : u < U ? mix(a, b, u / U) : mix(b, c, (u - U) / V));
+    const g = this.F.k, [a, b, c] = w.map((x) => x * g), x0 = o.from === undefined ? -a : o.from * U, box: Pic['box'] = [x0, -24, U + V + 4 - x0, 48], at = (u: number) => (u < 0 ? a * Math.sqrt(Math.max(0, 1 - (u / a) ** 2)) : u < U ? mix(a, b, u / U) : mix(b, c, (u - U) / V));
     return { kind: 'strip', name: o.name ?? `arm${i}`, pic: sleeveArt(w, t, 1, box), other: sleeveArt(w, t, -1, box), line: `arm${i}`, at: [0, U, U + V], round: o.round ?? 0.42, cols: 56, rows: 6, wide: Float32Array.from({ length: 57 }, (_, k) => at(box[0] + (box[2] * k) / 56)), band: (o.band ?? [2.1, 7.6]).map((x) => x * g) as [number, number], when: o.when };
   }
   /** What is drawn on a sleeve (a stripe, a band of flowers): its picture along the arm, x 0 the shoulder, 60 the elbow, 108 the wrist, y across it. */
@@ -141,10 +142,10 @@ export function drawnTurned(c: Costume, f: Fig, by: number): string {
 }
 /** A costume on this person, drawn once and bound. */
 export async function build(c: Costume, f: Fig, F: Frame, mover: SuitMover): Promise<Drawing> {
-  const kit = new Kit(F, f, mover), flatView = new View(0), parts: Part[] = [];
+  const kit = new Kit(F, f, mover), flatView = new View(0), parts: Part[] = [], cut: string[] = [];
   const put = async (p: Art, view: View, x: { suffix?: string; when?: Art['when'] } = {}, svg = p.svg as string | undefined, name = p.name) => {
-    const pic = p.box && svg ? { svg, box: p.box } : await inked(svg ?? ''); if (!pic) return;
-    const cell = p.cell ?? 14, on = p.on; parts.push(skin(name + (x.suffix ?? ''), pic, F.bones, view, { cols: p.cols ?? Math.max(2, Math.round(pic.box[2] / cell)), rows: p.rows ?? Math.max(2, Math.round(pic.box[3] / cell)), deep: p.deep ?? (() => 0), hold: typeof on === 'string' ? () => [[on, 1]] : on, morph: p.morph, keys: p.keys, when: p.when ?? x.when })); parts[parts.length - 1].always = p.always;
+    const pic = p.box && svg ? { svg, box: p.box } : await inked(svg ?? '', () => cut.push(name)); if (!pic) return;
+    const cell = p.cell ?? 14, on = p.on; parts.push(skin(name + (x.suffix ?? ''), pic, F.bones, view, { cols: p.cols ?? Math.max(2, Math.round(pic.box[2] / cell)), rows: p.rows ?? Math.max(2, Math.round(pic.box[3] / cell)), deep: p.deep ?? (() => 0), hold: typeof on === 'string' ? () => [[on, 1]] : on, morph: p.morph, keys: p.keys, when: p.when ?? x.when })); Object.assign(parts[parts.length - 1], { always: p.always, fade: p.fade });
   };
   const heads = async () => {
     for (let s = 0; s < F.heads.length; s++) {
@@ -158,7 +159,7 @@ export async function build(c: Costume, f: Fig, F: Frame, mover: SuitMover): Pro
   };
   for (const p of c.body(f, F, kit)) { if (p === HEAD) await heads(); else if ('kind' in p) parts.push(p); else await put(p.placed ? p : { ...p, svg: typeof p.svg === 'string' ? kit.fit(p.svg) : p.svg, deep: p.deep && kit.deep(p.deep) }, flatView); }
   if (c.spin) for (let i = 0; i < c.spin.n; i++) await put({ name: `spin${i}`, svg: drawnTurned(c, f, (360 * i) / c.spin.n), on: c.spin.on ?? 'pelvis', cell: 60, when: { by: 'spin', is: i } }, flatView);
-  return { bones: F.bones, rests: F.bones.map((b) => F.rests[b]), parts };
+  return { bones: F.bones, rests: F.bones.map((b) => F.rests[b]), parts, cut };
 }
 export { BODY };
 export type { Egg, Lathe };

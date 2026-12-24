@@ -3,7 +3,7 @@
 // __at(t) one frame, __sheet(times, per), __time(n) the cost of a frame. docs/costume-recipe.md says how it is used.
 import { setAnime, setClean, type Fig } from '../src/ui/figure';
 import { costume, filmOf, wear } from '../src/ui/costumes/kit/all';
-import { lay, laid, see, shows } from '../src/ui/rig/mesh';
+import { lay, laid, see, shows, solid } from '../src/ui/rig/mesh';
 import { Player } from '../src/ui/rig/film';
 import { pack } from '../src/ui/rig/pack';
 import { Painter, texture } from '../src/ui/rig/webgl';
@@ -26,8 +26,8 @@ function draw(t: number, k: number, x: number, y: number) {
   D.parts.forEach((p, i) => {
     if (!shows(p, M.p) || hide.has(p.name) || (only && !only.includes(p.name))) return;
     lay(p, M, at[i]); brush.begin(k, x, y);
-    brush.part(p, pics.get(p.pic.svg)!, at[i], at[i].a, 1, p.kind === 'strip' ? p.shade?.tint : undefined);
-    if (p.kind === 'strip' && p.other) brush.part(p, pics.get(p.other.svg)!, at[i], at[i].b!, 1);
+    brush.part(p, pics.get(p.pic.svg)!, at[i], at[i].a, solid(p, M.p), p.kind === 'strip' ? p.shade?.tint : undefined);
+    if (p.kind === 'strip' && p.other) brush.part(p, pics.get(p.other.svg)!, at[i], at[i].b!, solid(p, M.p));
   });
 }
 const bg = (q.get('bg') ?? paper).match(/../g)?.map((h) => parseInt(h, 16) / 255) as [number, number, number] | undefined; // (`&bg=`: a colour)

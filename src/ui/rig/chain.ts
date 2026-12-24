@@ -9,6 +9,8 @@ export interface ChainSpec {
    *  link swings on the one before, so a long chain needs 0.55 or more, or its tip goes wild); its weight. */
   firm: [number, number]; keep?: number; weight?: number;
   /** Roughly how far a link may swing from how it lies on the one before (radians): stiff wool never folds. */ most?: number;
+  /** Cloth that hangs: it wants to fall as it was made whichever way its bone turns (a wide sleeve from a wrist, a veil). */ hangs?: boolean;
+  /** How much its drawing turns with each link (1). A skirt is 0.2: its hem is carried to the side but stays level. */ turn?: number;
 }
 const D = 1 / 240;
 export class Chain {
@@ -39,7 +41,7 @@ export class Chain {
     const m = this.frame(a, b, k), n = this.seg.length, keep = this.s.keep ?? 0.32, G = this.s.weight ?? 0, most = this.s.most ?? 1e3;
     this.p[0] = this.root(m);
     // (R: the turn of the link before, from how it was made to how it lies now)
-    let R = [m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8]];
+    let R = this.s.hangs ? [1, 0, 0, 0, 1, 0, 0, 0, 1] : [m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8]];
     for (let i = 1; i < n; i++) {
       const s = this.seg[i], w = this.bend[i], o = this.p[i - 1], L = this.len[i];
       let q: V3 = [s[0], s[1], s[2]];
@@ -56,6 +58,7 @@ export class Chain {
       R = turnTo(R, q, [d[0] / l, d[1] / l, d[2] / l]);
       const M = this.m[i - 1]; for (let r = 0; r < 9; r++) M[r] = R[r];
       if (w) { const c = Math.cos(w[0]), d = Math.sin(w[0]), e = Math.cos(w[1]), f = Math.sin(w[1]); for (let r = 0; r < 9; r += 3) { const x = R[r], y = R[r + 1] * e + R[r + 2] * f; M[r] = x * c + y * d; M[r + 1] = y * c - x * d; M[r + 2] = R[r + 2] * e - R[r + 1] * f; } } // (the drawing turns with its will)
+      if (this.s.turn !== undefined) { const g = Math.atan2(M[3], M[0]) * this.s.turn, c = Math.cos(g), d = Math.sin(g); M.set([c, -d, 0, d, c, 0, 0, 0, 1]); }
       M[9] = o[0]; M[10] = o[1]; M[11] = o[2];
     }
   }
