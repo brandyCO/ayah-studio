@@ -32,8 +32,8 @@ export interface Moment {
   len: number; beats: Beat<Ch>[]; lag?: Partial<Record<Ch, number>>; start?: Pose;
   faces: DayFace[]; mood: [number, number][];
   hands: [[number, HandShape][], [number, HandShape][]];
-  /** The near arm laid over the head while raised. */ top?: [number, 0 | 1][];
-  /** The far arm laid over the head and the hijab (hands at the face or the chin). */ farTop?: [number, 0 | 1][];
+  /** The near arm laid over the head while raised (1), or only its forearm over the hijab, coming out from under it (2). */ top?: [number, 0 | 1 | 2][];
+  /** The far arm laid over the head and the hijab (hands at the face or the chin), or only its forearm (2). */ farTop?: [number, 0 | 1 | 2][];
   /** Standing on the floor (its shadow shows). */ ground?: [number, 0 | 1][];
   flight?: (t: number) => Flight;
   /** Haptic ticks (seconds). */ ticks?: number[];
@@ -166,7 +166,7 @@ export class DayMover {
     const head = hy * sg > SWAP ? 1 : 0, m = this.m;
     const fs = this.plan.faces; let mood = since(this.plan.mood, t); if (fs[mood]?.head !== head) { const alt = fs.findIndex((q, j) => q.head === head && q.xp === fs[mood].xp && j !== mood); mood = alt >= 0 ? alt : fs.findIndex((q) => q.head === head); }
     const top = m.top ? since(m.top, t) : 0, p: Params = { head, mood, ground: m.ground ? since(m.ground, t) : 1 };
-    for (const i of [0, 1] as const) { const j = since(this.plan.handAt[i], t), on = i === R.near ? top : m.farTop ? since(m.farTop, t) : 0; p[`hand${i}`] = j + on * 100; p[`top${i}`] = on; }
+    for (const i of [0, 1] as const) { const j = since(this.plan.handAt[i], t), on = i === R.near ? top : m.farTop ? since(m.farTop, t) : 0; p[`hand${i}`] = j + (on ? 100 : 0); p[`top${i}`] = on === 1 ? 1 : 0; p[`out${i}`] = on === 2 ? 1 : 0; }
     for (const c of FACE_CH) p[c] = C[c] + (c === 'chin' ? (blow / (11 * R.k)) * 0.25 : 0);
     const bones = R.bones.map((b, i) => { const src = P[b], o = (this.out[i] ??= new Float64Array(12)); if (src) o.set(src); else { o.set([1, 0, 0, 0, 1, 0, 0, 0, 1, ...R.rests[b]]); } return o; });
     this.moved = { bones, lines, p };
