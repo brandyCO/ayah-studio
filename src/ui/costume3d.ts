@@ -1,0 +1,255 @@
+// Costumes drawn as turned solids (owner 2026-12-24: sale-quality costumes, "every angle including the back"). A costume
+// is a handful of round bodies in space (a body of revolution with an oval section, an egg, a rope) with its patterns
+// laid on their surface; a view turns them round the upright axis and writes flat SVG, one hard cel step, no outlines.
+// So the front, the three-quarter, the side and the back are the same costume by construction, at any angle.
+// Units are the figure's own u units (figure.ts): the head's centre at 0,0, y down, z towards the viewer at 0 degrees.
+
+export type P2 = [number, number];
+export type P3 = [number, number, number];
+const RAD = Math.PI / 180;
+const f1 = (v: number) => String(Math.round(v * 100) / 100);
+let uid = 0;
+const nid = () => `c3${(++uid).toString(36)}`;
+
+/** The viewer's side: `deg` as figureSvg's `turn` (0 the front, 90 facing the right edge, 180 the back). */
+export class View {
+  c: number; s: number;
+  constructor(public deg: number) { this.c = Math.cos(deg * RAD); this.s = Math.sin(deg * RAD); }
+  x(p: P3) { return p[0] * this.c + p[2] * this.s; }
+  z(p: P3) { return -p[0] * this.s + p[2] * this.c; }
+  p(p: P3): P3 { return [this.x(p), p[1], this.z(p)]; }
+}
+
+export const poly = (pts: P2[], close = true) => (pts.length ? `M${pts.map((p) => `${f1(p[0])},${f1(p[1])}`).join('L')}${close ? 'Z' : ''}` : '');
+/** A closed or open soft curve through the points (Catmull-Rom as beziers). */
+export function curve(pts: P2[], close = false, k = 1 / 6): string {
+  const n = pts.length;
+  if (n < 3) return poly(pts, close);
+  const at = (i: number) => (close ? pts[(i + n) % n] : pts[Math.max(0, Math.min(n - 1, i))]);
+  let d = `M${f1(pts[0][0])},${f1(pts[0][1])}`;
+  for (let i = 0; i < (close ? n : n - 1); i++) {
+    const a = at(i - 1), b = at(i), c = at(i + 1), e = at(i + 2);
+    d += `C${f1(b[0] + (c[0] - a[0]) * k)},${f1(b[1] + (c[1] - a[1]) * k)} ${f1(c[0] - (e[0] - b[0]) * k)},${f1(c[1] - (e[1] - b[1]) * k)} ${f1(c[0])},${f1(c[1])}`;
+  }
+  return d + (close ? 'Z' : '');
+}
+
+/** A body of revolution round an upright axis, its section an oval: keys [y, half width, half depth, axis x?, axis z?]
+ *  from top to bottom. A half width of 0 at an end closes it as a round pole. */
+export type Key = [y: number, a: number, b: number, x?: number, z?: number];
+interface Row { y: number; a: number; b: number; x: number; z: number }
+export class Lathe {
+  rows: Row[] = [];
+  constructor(keys: Key[], seg = 9) {
+    const K = keys.map((k) => [k[0], k[1], k[2], k[3] ?? 0, k[4] ?? 0]);
+    const n = K.length, mir = (e: number[], q: number[]) => (e[1] === 0 ? [q[0], -q[1], -q[2], q[3], q[4]] : e.map((v, i) => 2 * v - q[i]));
+    const at = (i: number) => (i < 0 ? mir(K[0], K[1]) : i >= n ? mir(K[n - 1], K[n - 2]) : K[i]);
+    for (let i = 0; i < n - 1; i++) for (let j = 0; j < seg; j++) this.push(at(i - 1), at(i), at(i + 1), at(i + 2), j / seg);
+    this.push(at(n - 3), at(n - 2), at(n - 1), at(n), 1);
+  }
+  private push(p: number[], q: number[], r: number[], s: number[], t: number) {
+    const v = q.map((_, i) => 0.5 * (2 * q[i] + (r[i] - p[i]) * t + (2 * p[i] - 5 * q[i] + 4 * r[i] - s[i]) * t * t + (3 * q[i] - p[i] - 3 * r[i] + s[i]) * t * t * t));
+    const last = this.rows[this.rows.length - 1];
+    this.rows.push({ y: last ? Math.max(last.y, v[0]) : v[0], a: Math.max(0, v[1]), b: Math.max(0, v[2]), x: v[3], z: v[4] });
+  }
+  at(y: number): Row {
+    const R = this.rows;
+    if (y <= R[0].y) return { ...R[0], y };
+    if (y >= R[R.length - 1].y) return { ...R[R.length - 1], y };
+    let i = 1;
+    while (R[i].y < y) i++;
+    const p = R[i - 1], q = R[i], t = q.y > p.y ? (y - p.y) / (q.y - p.y) : 0, m = (u: number, v: number) => u + (v - u) * t;
+    return { y, a: m(p.a, q.a), b: m(p.b, q.b), x: m(p.x, q.x), z: m(p.z, q.z) };
+  }
+  /** The angle round the body (radians) at which its right edge stands in this view; its left edge is half a turn back. */
+  private edge(r: Row, v: View) { return Math.atan2(r.a * v.c, r.b * v.s); }
+  private xy(th: number, r: Row, v: View): P2 { return [v.x([r.x + r.a * Math.sin(th), 0, r.z + r.b * Math.cos(th)]), r.y]; }
+  /** A point on the surface: `th` degrees round from the front (90 the body's left hand side, screen right), height y;
+   *  `out` lifts it off the surface. */
+  pt(th: number, y: number, out = 0): P3 {
+    const r = this.at(y), t = th * RAD;
+    return [r.x + (r.a + out) * Math.sin(t), y, r.z + (r.b + out) * Math.cos(t)];
+  }
+  /** How squarely a place on it faces the viewer: 1 straight on, 0 at the edge, below 0 turned away. */
+  face(th: number, y: number, v: View) { const r = this.at(y); return Math.cos(th * RAD - (this.edge(r, v) - Math.PI / 2)); }
+  /** Its outline between two heights, the lower and upper ends optionally following a line round it (y at an angle). */
+  outline(v: View, top?: number | ((th: number) => number), bottom?: number | ((th: number) => number)): string {
+    const R = this.rows, y0 = R[0].y, y1 = R[R.length - 1].y;
+    const fn = (f: typeof top, d: number) => (typeof f === 'function' ? f : () => f ?? d), T = fn(top, y0), B = fn(bottom, y1);
+    const side = (off: number) => {
+      const ends = (f: (th: number) => number) => { let y = f(0); for (let k = 0; k < 4; k++) y = f((this.edge(this.at(y), v) + off) / RAD); return y; };
+      const a = ends(T), b = ends(B), out: P2[] = [];
+      for (const y of [a, ...R.map((r) => r.y).filter((y) => y > a && y < b), b]) { const r = this.at(y); out.push(this.xy(this.edge(r, v) + off, r, v)); }
+      return out;
+    };
+    const rim = (f: (th: number) => number, dir: 1 | -1) => {
+      const out: P2[] = [];
+      for (let i = 1; i < 24; i++) {
+        const k = dir > 0 ? i / 24 : 1 - i / 24;
+        let y = f(0), th = 0;
+        for (let q = 0; q < 4; q++) { th = this.edge(this.at(y), v) - Math.PI + Math.PI * k; y = f(th / RAD); }
+        out.push(this.xy(th, this.at(y), v));
+      }
+      return out;
+    };
+    return poly([...side(-Math.PI), ...(bottom !== undefined || R[R.length - 1].a > 0 ? rim(B, 1) : []), ...side(0).reverse(), ...(top !== undefined || R[0].a > 0 ? rim(T, -1) : [])]);
+  }
+  /** Points along a line on the surface, each with whether it faces the viewer; what has turned away lies on the edge. */
+  private trace(pts: P2[], v: View, close: boolean, step = 4): { p: P2; vis: boolean }[] {
+    let mid = 0;
+    for (const p of pts) mid += p[0];
+    mid = (mid / pts.length) * RAD;
+    const seen = this.edge(this.at(pts[0][1]), v) - Math.PI / 2, turn = Math.round((seen - mid) / (2 * Math.PI)) * 2 * Math.PI;
+    const out: { p: P2; vis: boolean }[] = [], n = pts.length;
+    for (let i = 0; i < (close ? n : n - 1); i++) {
+      const a = pts[i], b = pts[(i + 1) % n], m = Math.max(1, Math.ceil(Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])) / step));
+      for (let j = 0; j < m + (!close && i === n - 2 ? 1 : 0); j++) {
+        const t = j / m, y = a[1] + (b[1] - a[1]) * t, r = this.at(y), e = this.edge(r, v), th = (a[0] + (b[0] - a[0]) * t) * RAD + turn;
+        const q = Math.max(e - Math.PI, Math.min(e, th));
+        out.push({ p: this.xy(q, r, v), vis: q === th });
+      }
+    }
+    return out;
+  }
+  /** A pattern's shape on the surface, [degrees round, height] points; '' once it has turned right away. */
+  patch(pts: P2[], v: View): string {
+    const t = this.trace(pts, v, true);
+    return t.some((q) => q.vis) ? poly(t.map((q) => q.p)) : '';
+  }
+  /** A line on the surface, only where it faces the viewer. */
+  line(pts: P2[], v: View): string {
+    let d = '', run: P2[] = [];
+    const flush = () => { if (run.length > 1) d += poly(run, false); run = []; };
+    for (const q of this.trace(pts, v, false)) { if (q.vis) run.push(q.p); else flush(); }
+    flush();
+    return d;
+  }
+  /** A line all the way round (its height at each angle), the half that faces the viewer. */
+  ring(f: (th: number) => number, v: View): string {
+    const out: P2[] = [];
+    for (let i = 0; i <= 40; i++) {
+      let y = f(0), th = 0;
+      for (let q = 0; q < 4; q++) { th = this.edge(this.at(y), v) - Math.PI + (Math.PI * i) / 40; y = f(th / RAD); }
+      out.push(this.xy(th, this.at(y), v));
+    }
+    return poly(out, false);
+  }
+  /** A small flat drawing laid on the surface round (th, y): its points in units across and down, foreshortened. */
+  decal(th: number, y: number, pts: P2[], v: View): string {
+    const r = this.at(y), t = th * RAD, per = Math.hypot(r.a * Math.cos(t), r.b * Math.sin(t)) || 1;
+    return this.patch(pts.map((p) => [th + p[0] / per / RAD, y + p[1]]), v);
+  }
+}
+
+/** An egg: radii [x, y, z] round a centre, first tipped (degrees: `pitch` its front down, `yaw` round, `roll`). */
+export class Egg {
+  private m: number[][];
+  constructor(public o: P3, public r: P3, pitch = 0, yaw = 0, roll = 0) {
+    const mk = (a: number, i: number, j: number) => { const M = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], c = Math.cos(a * RAD), s = Math.sin(a * RAD); M[i][i] = c; M[j][j] = c; M[i][j] = -s; M[j][i] = s; return M; };
+    const mul = (A: number[][], B: number[][]) => A.map((row) => B[0].map((_, j) => row.reduce((t, x, k) => t + x * B[k][j], 0)));
+    this.m = mul(mk(yaw, 2, 0), mul(mk(-pitch, 1, 2), mk(roll, 0, 1)));
+  }
+  /** The point of its surface in a direction (its own axes, before tipping). */
+  pt(d: P3, out = 1): P3 {
+    const l = Math.hypot(...d) || 1, q = d.map((x, i) => (x / l) * this.r[i] * out);
+    return this.m.map((row, i) => this.o[i] + row[0] * q[0] + row[1] * q[1] + row[2] * q[2]) as P3;
+  }
+  face(d: P3, v: View): number {
+    const n = d.map((x, i) => x / this.r[i]), w = this.m.map((row) => row[0] * n[0] + row[1] * n[1] + row[2] * n[2]) as P3;
+    return v.z(w) / (Math.hypot(...w) || 1);
+  }
+  outline(v: View, grow = 0): string {
+    // the shadow of an egg is an ellipse: the upper corner of M diag(r^2) M^T in the view's axes
+    const ax = [0, 1, 2].map((k) => { const p: P3 = [this.m[0][k], this.m[1][k], this.m[2][k]]; return [v.x(p) * (this.r[k] + grow), p[1] * (this.r[k] + grow)]; });
+    const A = ax.reduce((t, p) => t + p[0] * p[0], 0), B = ax.reduce((t, p) => t + p[0] * p[1], 0), C = ax.reduce((t, p) => t + p[1] * p[1], 0);
+    const cx = v.x(this.o), cy = this.o[1], sA = Math.sqrt(A), q = B / sA, w = Math.sqrt(Math.max(0, C - q * q)), pts: P2[] = [];
+    for (let i = 0; i < 48; i++) { const t = (i / 48) * 2 * Math.PI; pts.push([cx + sA * Math.cos(t), cy + q * Math.cos(t) + w * Math.sin(t)]); }
+    return poly(pts);
+  }
+  /** A flat drawing on its surface: `dir` where, points across and down in units. */
+  /** The side of a band round its waist that faces the viewer: a line at one latitude (-1..1 of its height). */
+  ring(lat: number, v: View, out = 1.01): string {
+    const c = Math.sqrt(1 - lat * lat);
+    let d = '', run: P2[] = [];
+    for (let t = 0; t <= 720; t += 6) {
+      const q: P3 = [c * Math.sin(t * RAD), -lat, c * Math.cos(t * RAD)], on = this.face(q, v) > 0.01;
+      if (on) { const p = this.pt(q, out); run.push([v.x(p), p[1]]); }
+      if ((!on || t === 720) && run.length) { if (run.length > 2 && t > 90) { d = poly(run, false); if (!on) return d; } run = []; }
+    }
+    return d;
+  }
+  decal(dir: P3, pts: P2[], v: View, min = 0.04): string {
+    if (this.face(dir, v) < min) return '';
+    return poly(pts.map((p) => this.on(dir, p, v)));
+  }
+  line(dir: P3, pts: P2[], v: View, min = 0.04): string {
+    let d = '', run: P2[] = [];
+    for (const p of pts) { const [e, w] = this.shift(dir, p); if (this.face(e, v) > min) run.push([v.x(w), w[1]]); else { if (run.length > 1) d += poly(run, false); run = []; } }
+    return d + (run.length > 1 ? poly(run, false) : '');
+  }
+  private shift(dir: P3, p: P2): [P3, P3] {
+    const l = Math.hypot(...dir) || 1, n = dir.map((x) => x / l) as P3;
+    let t1: P3 = [n[2], 0, -n[0]]; const L = Math.hypot(...t1) || 1; t1 = L < 1e-6 ? [1, 0, 0] : (t1.map((x) => x / L) as P3);
+    const t2: P3 = [-(n[1] * t1[2] - n[2] * t1[1]), -(n[2] * t1[0] - n[0] * t1[2]), -(n[0] * t1[1] - n[1] * t1[0])];
+    if (t2[1] < 0) { t2[0] = -t2[0]; t2[1] = -t2[1]; t2[2] = -t2[2]; }
+    const k1 = Math.hypot(t1[0] * this.r[0], t1[1] * this.r[1], t1[2] * this.r[2]) || 1, k2 = Math.hypot(t2[0] * this.r[0], t2[1] * this.r[1], t2[2] * this.r[2]) || 1;
+    const e = n.map((x, i) => x + (t1[i] * p[0]) / k1 + (t2[i] * p[1]) / k2) as P3;
+    return [e, this.pt(e)];
+  }
+  private on(dir: P3, p: P2, v: View): P2 { const w = this.shift(dir, p)[1]; return [v.x(w), w[1]]; }
+}
+
+/** A rope or a limb through points in space, its half width at each (thickest-first or tapering). */
+export function tube(pts: P3[], w: number[], v: View, n = 18): string {
+  const P: P2[] = [], W: number[] = [], k = pts.length;
+  const cr = (a: number, b: number, c: number, d: number, t: number) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+  for (let i = 0; i < k - 1; i++) for (let j = 0; j < n + (i === k - 2 ? 1 : 0); j++) {
+    const q = [i - 1, i, i + 1, i + 2].map((x) => Math.max(0, Math.min(k - 1, x))), t = j / n, h = [0, 1, 2].map((a) => cr(pts[q[0]][a], pts[q[1]][a], pts[q[2]][a], pts[q[3]][a], t)) as P3;
+    P.push([v.x(h), h[1]]); W.push(cr(w[q[0]], w[q[1]], w[q[2]], w[q[3]], t));
+  }
+  // (drawn as its two edges with round ends; where it runs towards the viewer the edges close up on a disc)
+  const L: P2[] = [], R: P2[] = [];
+  let nx = 0, ny = 1;
+  for (let i = 0; i < P.length; i++) {
+    const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (l > 0.4) { nx = -(b[1] - a[1]) / l; ny = (b[0] - a[0]) / l; }
+    L.push([P[i][0] + nx * W[i], P[i][1] + ny * W[i]]); R.push([P[i][0] - nx * W[i], P[i][1] - ny * W[i]]);
+  }
+  const disc = (p: P2, r: number) => `M${f1(p[0] - r)},${f1(p[1])}A${f1(r)},${f1(r)} 0 1 0 ${f1(p[0] + r)},${f1(p[1])}A${f1(r)},${f1(r)} 0 1 0 ${f1(p[0] - r)},${f1(p[1])}Z`;
+  // (piece by piece, all turning the same way, so a tight bend never opens a hole in itself)
+  let d = '';
+  for (let i = 1; i < P.length; i++) {
+    const q = [L[i - 1], L[i], R[i], R[i - 1]], ar = q.reduce((t, a, j) => { const b = q[(j + 1) % 4]; return t + a[0] * b[1] - b[0] * a[1]; }, 0);
+    d += poly(ar > 0 ? q.reverse() : q) + disc(P[i], W[i]);
+  }
+  return d + disc(P[0], W[0]);
+}
+/** A path moved by (x, y); the radii of its arcs stay. */
+export const shift = (d: string | undefined, x: number, y: number) => (d ?? '').replace(/A[\d.]+,[\d.]+ \d+ \d \d |(-?[\d.]+),(-?[\d.]+)/g, (m, a, b) => (a === undefined ? m : `${f1(+a + x)},${f1(+b + y)}`));
+
+// ---------- paint
+export interface Tone { c: string; sh: string; op: number }
+/** `shapes` as one mass in a flat colour, what is worn on it (`inner`) inside its outline, and one hard shade on the side
+ *  away from the light (top left) laid over both, so a pattern turns into the shade with the cloth under it. */
+export function mass(shapes: (string | undefined)[], t: Tone, o: { inner?: string; dx?: number; dy?: number; cut?: string; under?: string } = {}): string {
+  const S = shapes.filter((d): d is string => !!d);
+  if (!S.length) return '';
+  const a = nid(), b = nid(), P = (x: string) => S.map((d) => `<path d="${d}"${x}/>`).join(''), dx = o.dx ?? -5, dy = o.dy ?? -5;
+  let g = `<clipPath id="${a}">${P('')}</clipPath><mask id="${b}" maskUnits="userSpaceOnUse" x="-260" y="-260" width="520" height="620"><rect x="-260" y="-260" width="520" height="620" fill="#fff"/><g transform="translate(${f1(dx)} ${f1(dy)})">${P(' fill="#000"')}</g></mask>`
+    + `<g clip-path="url(#${a})">${P(` fill="${t.c}"`)}${o.inner ?? ''}${o.under ?? ''}<rect x="-260" y="-260" width="520" height="620" fill="${t.sh}" fill-opacity="${t.op}" mask="url(#${b})"/></g>`;
+  // `cut`: a hole through it (a hood's opening).
+  if (o.cut) { const c = nid(); g = `<clipPath id="${c}"><path clip-rule="evenodd" d="M-260,-260H260V360H-260Z${o.cut}"/></clipPath><g clip-path="url(#${c})">${g}</g>`; }
+  return g;
+}
+export const fill = (d: string | undefined, c: string, x = '') => (d ? `<path d="${d}" fill="${c}"${x}/>` : '');
+export const line = (d: string | undefined, c: string, w: number, x = '') => (d ? `<path d="${d}" fill="none" stroke="${c}" stroke-width="${f1(w)}" stroke-linecap="round" stroke-linejoin="round"${x}/>` : '');
+export const inside = (d: string, svg: string) => { const a = nid(); return `<clipPath id="${a}"><path d="${d}"/></clipPath><g clip-path="url(#${a})">${svg}</g>`; };
+/** `svg` held inside several outlines taken together. */
+export const both = (ds: (string | undefined)[], svg: string) => { const a = nid(); return `<clipPath id="${a}">${ds.filter(Boolean).map((d) => `<path d="${d}"/>`).join('')}</clipPath><g clip-path="url(#${a})">${svg}</g>`; };
+/** Things in depth order, the farthest first. */
+export const stack = (list: [z: number, svg: string][]) => list.filter((q) => q[1]).sort((a, b) => a[0] - b[0]).map((q) => q[1]).join('');
+/** Points of an oval (units), for a decal or a patch. */
+export const oval = (x: number, y: number, rx: number, ry: number, n = 20, tilt = 0): P2[] => Array.from({ length: n }, (_, i) => {
+  const t = (i / n) * 2 * Math.PI, a = rx * Math.cos(t), b = ry * Math.sin(t), c = Math.cos(tilt * RAD), s = Math.sin(tilt * RAD);
+  return [x + a * c - b * s, y + a * s + b * c] as P2;
+});
