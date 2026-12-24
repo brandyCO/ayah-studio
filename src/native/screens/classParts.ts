@@ -157,7 +157,7 @@ export function pickSurah(now: number, done: (s: number) => void) {
         rows.length ? null : tx(t('search.none', { q: q.trim() }), 15, L.muted, { wt: 700, ta: 'c', p: [24, 12, 0, 12] }),
         ...rows.map((m) => row({ k: `s${m.n}`, minH: 52, gap: 12, al: 'c', p: [6, 4, 6, 4], tap: tp.on(() => { haptic(6); close(() => done(m.n)); }), label: nameOf(m.n) },
           tx(String(m.n), 14, L.muted, { wt: 800, w: 34 }), tx(nameOf(m.n), 17, m.n === now ? green(L) : L.text, { wt: 800, grow: 1, ln: 1 }), tx(t('common.ayat', { n: m.ayahs }), 13, L.muted, { wt: 700, fit: true })))),
-      fields: [{ id: 'f:q', hint: cl('cl.surah'), c: L.text, hc: L.muted, z: 16, pad: 14, enter: 'search', rtl: dir() === 'rtl' }] };
+      fields: [{ id: 'f:q', hint: cl('cl.surahQ'), c: L.text, hc: L.muted, z: 16, pad: 14, enter: 'search', rtl: dir() === 'rtl' }] };
   }, { onField: (_f, v) => { q = v; pg.paint(); } });
 }
 

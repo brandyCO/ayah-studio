@@ -95,12 +95,12 @@ function join(root: HTMLElement, token: string): () => void {
       age === '13-15' ? tick('eu', eu, cl('cl.eu'), () => { eu = !eu; }) : null,
       // Asked, never chosen for them (students from 13 on).
       await sees(L, cl('cl.shareAsk'), share === false, row({ gap: 8, wrap: true }, ...([true, false] as const).map((x) => chip(L, cl(x ? 'cl.shareYes' : 'cl.shareNo'), tp.on(() => { share = x; why = ''; haptic(6); scr.paint(); }), share === x, { k: `s${x}` }))))),
-    dock: foot({ p: [10, 16, 16, 16], gap: 8, bg: L.bg }, why ? tx(why, 15, orange(L), { wt: 700, ta: 'c' }) : null, btn(L, cl('cl.joinBtn'), tp.on(() => void go()), 'go', { op: busy ? 0.6 : 1 })),
+    dock: foot({ p: [10, 16, 16, 16], gap: 8, bg: L.bg }, why ? tx(why, 15, orange(L), { wt: 700, ta: 'c' }) : null, btn(L, cl('cl.joinBtn'), tp.on(() => void go()), name.trim() && age && share !== null ? 'go' : 'grey', { op: busy ? 0.6 : 1 })),
     fields: [{ id: 'f:name', c: L.text, hc: L.muted, z: 18, pad: 14, enter: 'done', rtl: dir() === 'rtl', ...(s ? { value: name } : {}) }] };
   };
 
   const scr = surface('class-join', root, build, ['theme-changed', 'class-changed'], (f, v, submit) => {
-    if (f === 'f:name') { name = v.slice(0, 24); return; }
+    if (f === 'f:name') { const was = !!name.trim(); name = v.slice(0, 24); if (was !== !!name.trim()) scr.paint(); return; }
     const was = code; code = digits(v);
     if (code.length === 6 && (submit || (code !== was && code !== asked))) void find(code);
     else if (was.length === 6 !== (code.length === 6) || (why && code !== asked)) { why = ''; scr.paint(); }
@@ -156,7 +156,7 @@ function study(root: HTMLElement): () => void {
     // The green button is on the first portion the teacher does not know is ready.
     const next = Math.max(0, por.findIndex((p) => !p.ready));
     return { top, body: colN({ p: [14, 16, 60, 16], gap: 16 }, heard.length || cheers.length ? mine.wait(tp, fig) : null, news,
-      ...(por.length ? await Promise.all(por.map(async (p, i) => portionCard(tp, L, p, { k: p.id, quiet: i !== next, who: await me() }))) : [colN({ k: 'none', gap: 14, al: 'c', p: [20, 12, 12, 12] }, stands ? null : await person(fig, 'curious', 170), tx(cl('cl.noPortionS', { teacher: st.teacher }), 18, L.text, { wt: 800, ta: 'c' }), btn(L, t('tab.read'), tp.on(() => nav(lastRead())), 'grey', { w: 220 }), await noticeOffer(tp, L, cl('cl.nt.tellPor'), () => scr.paint()))]),
+      ...(por.length ? await Promise.all(por.map(async (p, i) => portionCard(tp, L, p, { k: p.id, quiet: i !== next, who: await me() }))) : [colN({ k: 'none', gap: 14, al: 'c', p: [20, 12, 12, 12] }, stands ? null : await person(fig, 'curious', 170), tx(cl('cl.noPortionS', { teacher: st.teacher }), 18, L.text, { wt: 800, ta: 'c' }), btn(L, t('tab.read'), tp.on(() => nav(lastRead())), 'go', { w: 220 }), await noticeOffer(tp, L, cl('cl.nt.tellPor'), () => scr.paint()))]),
       st.share ? null : row({ jc: 'c' }, pill(cl('cl.shareOff'), L.muted, L)), recs, past) };
   };
 

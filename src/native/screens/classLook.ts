@@ -165,8 +165,8 @@ export async function weekStars(L: Look, bits: number): Promise<N> {
     return colN({ k: `w${i}`, gap: 6, al: 'c', grow: 1 }, lit ? img(on, D) : c, tx(d, 13, i === at ? L.text : L.muted, { wt: i === at ? 900 : 700 })); }));
 }
 /** A class met for the first time (joining, a class already joined): its name in the same evening, who teaches it, who joins. */
-export async function classSky(k: string, name: string, line: string, who: N | null): Promise<N> {
-  return sky({ W: Math.round(innerWidth - 32), H: who ? skyTop(9) + 116 : 140, n: 9, lit: 9 }, { k, p: [0, 10, 0, 16] }, row({ gap: 6, al: 'e' },
+export async function classSky(k: string, name: string, line: string, who: N | null, lit = 9): Promise<N> {
+  return sky({ W: Math.round(innerWidth - 32), H: who ? skyTop(9) + 116 : 140, n: 9, lit }, { k, p: [0, 10, 0, 16] }, row({ gap: 6, al: 'e' },
     colN({ grow: 1, gap: 3, p: [skyTop(9), 0, 18, 0], self: 'e' }, tx(name, ...big(26)), line ? tx(line, 16, alpha(WHITE, 0.88), { wt: 700 }) : null), who));
 }
 /** The small evening round with one star: a Good that has just arrived, in a row. */
@@ -194,7 +194,7 @@ export async function portionCard(L: Look, k: string, o: PortionCard, ...under: 
     row({ bg: h.c, clip: true, p: [14, 10, 0, 16], gap: 6, al: 'e', minH: o.who ? 132 : 92 },
       colN({ abs: [-6, -10, null, null], w: 130, h: 120, op: 0.17 }, img(mot, 130, 120)),
       colN({ grow: 1, gap: 6, p: [0, 0, 14, 0], self: 's' },
-        tx(o.kicker, 14, soft, { wt: 900, ln: 2 }), tx(o.title, ...big(26)), o.line ? tx(o.line, 15, soft, { wt: 700 }) : null,
+        tx(o.kicker, 14, soft, { wt: 900, ln: 2 }), tx(o.title, ...big(26)), o.line ? colN({ p: [0, o.who ? 0 : innerWidth < 360 ? 40 : 78, 0, 0] }, tx(o.line, 15, soft, { wt: 700 })) : null,
         o.pill ? row({ p: [4, 11, 4, 11], r: 99, bg: WHITE, fit: true, self: 's' }, tx(o.pill, 14, h.e, { wt: 900, ln: 1 })) : null,
         steps ? colN({ gap: 6 }, steps, tx(p!.say, 14, soft, { wt: 800 })) : null,
         o.book ? row({ minH: 36, p: [6, 13, 6, 10], gap: 6, r: 12, bg: alpha('#ff000000', 0.16), fit: true, self: 's', tap: o.book.tap, label: o.book.label }, img(bookK, 18), tx(o.book.label, 14, WHITE, { wt: 800, ln: 1 })) : null),

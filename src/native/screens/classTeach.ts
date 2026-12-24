@@ -151,18 +151,18 @@ function openAdd(cid: string) {
     name = ''; send = true; haptic(10);
   };
   const pg = overlay('class-add', async (tp, L, close) => {
-    const [plus, ck] = await Promise.all([iconArt('plus', 22, '#ffffffff'), iconArt('check', 18, green(L))]);
-    const s = send, faces = await Promise.all(added.map((n) => faceOf(looks.get(n)?.who ?? n, n, looks.get(n)?.look ?? null, 40))); send = false;
+    const [plus, ck] = await Promise.all([iconArt('plus', 22, name.trim() ? '#ffffffff' : L.text), iconArt('check', 18, green(L))]);
+    const s = send, typed = !!name.trim(),  faces = await Promise.all(added.map((n) => faceOf(looks.get(n)?.who ?? n, n, looks.get(n)?.look ?? null, 40))); send = false;
     return { top: await head(tp, L, cl('cl.addTitle'), '', () => close()),
       body: colN({ p: [16, 16, 24, 16], gap: 14 },
         row({ gap: 8, al: 'c' }, colN({ id: 'f:name', grow: 1, h: 52, r: 14, bg: L.card, bd: [1.5, L.outline] }),
-          colN({ w: 52, h: 52, r: 14, fit: true, al: 'c', jc: 'c', bg: GO[0], edge: [4, GO[1]], label: cl('cl.addKept'), tap: tp.on(() => { add(name); pg.paint(); }) }, img(plus, 22))),
+          colN({ w: 52, h: 52, r: 14, fit: true, al: 'c', jc: 'c', ...(typed ? { bg: GO[0], edge: [4, GO[1]] as [number, string] } : { bg: L.card, bd: [2, L.outline] as [number, string], edge: [4, L.outline] as [number, string] }), label: cl('cl.addKept'), tap: tp.on(() => { add(name); pg.paint(); }) }, img(plus, 22))),
         colN({ gap: 10 }, tx(cl('cl.lookAsk'), 14, L.muted, { wt: 800 }), await kindRow(tp, L, kind, (b) => { kind = kind === b ? null : b; pg.paint(); })),
         note ? tx(note, 15, orange(L), { wt: 700 }) : tx(cl('cl.addHint'), 14, L.muted, { wt: 600 }),
         full ? btn(L, cl('cl.pl.see'), tp.on(() => { haptic(8); openPlan(); }), 'grey') : null,
         added.length ? card(L, { gap: 0, p: [6, 14, 6, 14] }, ...added.map((n, i) => row({ k: `${n}${added.length - i}`, h: 56, gap: 12, al: 'c', anim: i ? undefined : 'pop' }, faces[i], tx(n, 17, L.text, { wt: 800, grow: 1, ln: 1 }), img(ck, 18)))) : null,
         tx(cl('cl.addNote'), 14, L.muted, { wt: 500 })),
-      dock: foot({ p: [10, 16, 16, 16], bg: L.bg }, btn(L, cl('cl.done'), tp.on(() => { if (name.trim()) add(name); if (note) { pg.paint(); return; } haptic(8); close(); }), added.length || name.trim() ? 'go' : 'grey')),
+      dock: foot({ p: [10, 16, 16, 16], bg: L.bg }, btn(L, cl('cl.done'), tp.on(() => { if (name.trim()) add(name); if (note) { pg.paint(); return; } haptic(8); close(); }), added.length && !typed ? 'go' : 'grey')),
       fields: [{ id: 'f:name', hint: cl('cl.addPh'), c: L.text, hc: L.muted, z: 18, pad: 14, enter: 'done', focus: true, rtl: dir() === 'rtl', ...(s ? { value: name } : {}) }] };
   }, { onField: (_f, v, submit) => { const was = !!name.trim(); name = v; if (submit || /[,،\n]/.test(v)) { add(v); pg.paint(); } else if (was !== !!v.trim()) pg.paint(); } });
 }
@@ -262,10 +262,11 @@ export function mount(root: HTMLElement, at = ''): () => void {
     const ks = await Promise.all((['check', 'pen', 'user', 'share'] as const).map((i) => iconArt(i, 20, green(L))));
     return card(L, { gap: 14, p: [16, 16, 16, 16] }, ...(['cl.i1', 'cl.i2', 'cl.i3', 'cl.i4'] as const).map((k, i) => row({ gap: 12, al: 's' }, img(ks[i], 20), tx(cl(k), 16, L.text, { wt: 600, grow: 1 }))));
   };
+  const filled = () => !!name.trim() && !!teacher.trim() && adult;
   async function make(tp: Taps, L: Look, has: boolean): Promise<Built> {
     const ck = await iconArt('check', 18, '#ffffffff'), closed = (classKept()?.teach ?? []).filter((x) => x.closed_at), s = first;
     first = false;
-    if (s && !teacher) teacher = '';
+    if (s && !teacher) teacher = curClass()?.by ?? ''; // another class of the same teacher's
     const f = (id: string, label: string) => colN({ gap: 6 }, tx(label, 14, L.muted, { wt: 800 }), colN({ id, h: 52, r: 14, bg: L.card, bd: [1.5, L.outline] }));
     const go = () => {
       if (busy) return;
@@ -276,16 +277,16 @@ export function mount(root: HTMLElement, at = ''): () => void {
     };
     return { top: await head(tp, L, has ? cl('cl.newClass') : cl('cl.title'), '', () => (has ? nav('#/class') : history.length > 1 ? history.back() : nav('#/me'))),
       body: colN({ p: [16, 16, 60, 16], gap: 16 },
-        has ? null : colN({ gap: 6, p: [2, 2, 0, 2] }, tx(cl('cl.introTitle'), 25, L.text, { wt: 900 }), tx(cl('cl.introSub'), 16, L.muted, { wt: 600 })),
+        has ? null : await classSky('intro', cl('cl.introTitle'), cl('cl.introSub'), await stand(myFigureCode(), 'kind')),
         closed.length && !has ? card(L, {}, ...closed.map((x) => row({ k: x.id, gap: 10, al: 'c' }, colN({ grow: 1 }, tx(x.name, 17, L.text, { wt: 800 }), tx(cl('cl.closed', { day: dayWord(dayOf(x.closed_at!) + 30) }), 14, L.muted, { wt: 600 })),
           chip(L, cl('cl.reopen'), tp.on(() => { void classReopen(x.id).then(() => scr.paint()).catch(failed); }))))) : null,
         f('f:name', cl('cl.name')), f('f:by', cl('cl.by')),
         row({ gap: 12, al: 'c', minH: 48, tap: tp.on(() => { adult = !adult; haptic(6); scr.paint(); }), label: cl('cl.adult') },
           colN({ w: 28, h: 28, r: 8, fit: true, al: 'c', jc: 'c', bg: adult ? GO[0] : L.card, bd: [2, adult ? GO[0] : L.outline] }, adult ? img(ck, 18) : null), tx(cl('cl.adult'), 16, L.text, { wt: 700, grow: 1 })),
-        btn(L, cl('cl.make'), tp.on(go), 'go', { op: busy ? 0.6 : 1 }),
+        btn(L, cl('cl.make'), tp.on(go), filled() ? 'go' : 'grey', { op: busy ? 0.6 : 1 }),
         has ? null : await points(L),
         has || classKept()?.study ? null : row({ jc: 'c' }, link(L, cl('cl.imStudent'), tp.on(() => nav('#/class/join')), green(L)))),
-      fields: [{ id: 'f:name', hint: cl('cl.namePh') }, { id: 'f:by', hint: cl('cl.byPh') }].map((x) => ({ ...x, c: L.text, hc: alpha(L.muted, 0.75), z: 18, pad: 14, enter: 'done' as const, rtl: dir() === 'rtl' })) };
+      fields: [{ id: 'f:name', hint: cl('cl.namePh') }, { id: 'f:by', hint: cl('cl.byPh'), ...(s && teacher ? { value: teacher } : {}) }].map((x) => ({ ...x, c: L.text, hc: alpha(L.muted, 0.75), z: 18, pad: 14, enter: 'done' as const, rtl: dir() === 'rtl' })) };
   }
 
   // —— my class ——
@@ -293,7 +294,7 @@ export function mount(root: HTMLElement, at = ''): () => void {
     const top = await head(tp, L, cl('cl.title'), c.name, () => nav('#/me'), { icon: 'plus', label: cl('cl.addTitle'), go: () => addSheet(c) }, { icon: 'gear', label: t('me.settings'), go: () => openSettings(c.id) });
     const live = r.people.filter((p) => !p.paused), n = live.length;
     if (!r.people.length) {
-      return { top, body: colN({ p: [28, 16, 120, 16], gap: 16 }, tx(cl('cl.emptyTitle'), 25, L.text, { wt: 900 }), tx(cl('cl.emptySub'), 16, L.muted, { wt: 600 }), ...addCards(tp, L, c)) };
+      return { top, body: colN({ p: [14, 16, 120, 16], gap: 16 }, await classSky('empty', cl('cl.emptyTitle'), cl('cl.emptySub'), await stand(myFigureCode(), 'salam'), 0), ...addCards(tp, L, c)) };
     }
     const now = live.filter((p) => heardToday(p)).length;
     // Between lessons the card says how the last one went, so it never shows a class "at 0" all week.
@@ -456,7 +457,7 @@ export function mount(root: HTMLElement, at = ''): () => void {
     const cells = [...h.part.map((x) => ({ k: `${x.s}:${x.a}`, s: x.s, on: false, say: `${x.a}–${x.b}`, name: nameOf(x.s) })), ...(amma ? [{ k: 'amma', s: 0, on: true, say: '37', name: cl('cl.juzAmma') }] : []),
       ...h.full.filter((s) => !amma || s < 78).map((s) => ({ k: `f${s}`, s, on: true, say: String(s), name: nameOf(s) }))];
     const IN = innerWidth - 32 - 28, per = Math.max(3, Math.floor(IN / 80)), CW = Math.floor(IN / per), fits = per * 2, cut = !allHeld && cells.length > fits;
-    const heldCard = card(L, { k: 'hd', gap: 12, p: [14, 14, 14, 14] }, row({ al: 'c', gap: 8 }, { ...cap(L, cl('cl.held')), grow: 1 }, h.full.length ? tx(cl('cl.heldN', { n: h.full.length }), 14, L.muted, { wt: 800, fit: true }) : null),
+    const heldCard = card(L, { k: 'hd', gap: cut ? 2 : 12, p: [14, 14, cut ? 4 : 14, 14] }, row({ al: 'c', gap: 8, p: [0, 0, cut ? 10 : 0, 0] }, { ...cap(L, cl('cl.held')), grow: 1 }, h.full.length ? tx(cl('cl.heldN', { n: h.full.length }), 14, L.muted, { wt: 800, fit: true }) : null),
       cells.length ? row({ wrap: true, gap: 0 }, ...(cut ? cells.slice(0, fits) : cells).map((x) => {
         const t = x.s ? hue(x.s) : { c: '#ffffc83d', e: '#ffd99a12' };
         return colN({ k: x.k, w: CW, gap: 5, al: 'c', fit: true, p: [0, 1, 10, 1] }, coin(48, x.on ? t.c : mix(t.c, L.card, 0.24), x.on ? t.e : mix(t.c, L.card, 0.5), tx(x.say, x.on ? 16 : 13, x.on ? (x.s ? WHITE : '#ff7a4a00') : L.text, { wt: 900, ln: 1, ta: 'c' })), tx(x.name, 13, L.muted, { wt: 700, ln: 1, ta: 'c' }));
@@ -486,7 +487,7 @@ export function mount(root: HTMLElement, at = ''): () => void {
       dock: foot({ p: [10, 16, 14, 16], bg: L.bg }, next ? btn(L, cl('cl.nextStudent', { name: next.name }), tp.on(() => { haptic(8); history.replaceState(history.state, '', `#/class/${next.who}`); dispatchEvent(new HashChangeEvent('hashchange')); }), doneHere ? 'go' : 'grey', {}, await face(next, 32)) : btn(L, cl('cl.done'), tp.on(() => { haptic(8); nav('#/class'); }), doneHere ? 'go' : 'grey')) };
   }
 
-  const scr = surface(who ? `class-${who}` : 'class', root, build, ['theme-changed', 'class-changed', 'class-play'], (f, v) => { if (f === 'f:name') name = v.slice(0, 40); else if (f === 'f:by') teacher = v.slice(0, 40); });
+  const scr = surface(who ? `class-${who}` : 'class', root, build, ['theme-changed', 'class-changed', 'class-play'], (f, v) => { const was = filled(); if (f === 'f:name') name = v.slice(0, 40); else if (f === 'f:by') teacher = v.slice(0, 40); if (was !== filled()) scr.paint(); });
   function load() {
     const had = err;
     err = '';
