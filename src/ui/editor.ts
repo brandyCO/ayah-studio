@@ -88,6 +88,7 @@ const EFFECT_GROUPS: { label: string; items: TextEffect[] }[] = [
 ];
 const TRANSITION_ICONS: Record<Transition, string> = {
   crossfade: '◐', blur: '◍', black: '●', white: '○', zoom: '⊕', leak: '☀', mist: '☁', parallax: '⇅', wipe: '⇠', iris: '◎', lightbloom: '✺', clouddrift: '☁', cut: '│',
+  girih: '✵', lanterns: '❂', ink: '✒', watercolor: '❦', sweep: '⟋', flare: '✧', bloom: '❋', bokeh: '⁘', clouds: '☁', smoke: '≋', ripple: '◉', rain: '⁖', golden: '◒', nightfall: '☾', film: '▤', intolight: '✦',
 };
 
 /** An entry of a bar: opens a panel, flips a setting, or runs an action. */

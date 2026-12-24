@@ -12,7 +12,7 @@ import { AR_LINE, EN_LINE, FONT_EN_ROUND, FONT_EN_SANS, H, SAFE, setFrame, TITLE
 import { GRADES, darkK, GRAIN_DEFAULT, SCRIM_STRENGTH, VIGNETTE_DEFAULT } from '../../engine/moods';
 import { markShown } from '../../engine/mark';
 import { textPlaces } from '../../engine/render';
-import { sceneSpans } from '../../engine/scenes';
+import { isGl, sceneSpans } from '../../engine/scenes';
 import { touchLevel } from '../../engine/touches';
 import { hasAdjust } from '../../engine/adjust';
 import type { Project } from '../../engine/project';
@@ -93,6 +93,7 @@ export function unsupported(project: Project, tl: Timeline): string[] {
   if (markShown(project.mark)) out.push('mark');
   if (tl.outro > 0 || tl.notes.length) out.push('cards');
   if (project.tajweed) out.push('tajweed');
+  if (isGl(project.transition) && tl.scenes.length > 1) out.push('gl-transition'); // AGSL port to come (Android 13+)
   return out;
 }
 

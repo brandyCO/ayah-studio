@@ -4,6 +4,8 @@ import type { BackgroundMedia } from './backgrounds';
 import { pxScale } from './effects';
 import { H, W } from './layout';
 import { blurCanvas } from './textCache';
+import { gpuTransition } from './gpu';
+import { GL_TRANSITIONS } from './glTransitions';
 
 /**
  * Single: one background · Per ayah: one scene per ayah (changes in the pause between ayat) ·
@@ -40,7 +42,11 @@ export const CLIP_FITS: { value: ClipFit; label: string }[] = [
 ];
 /** Slowest playback for "Slow down" (slower would look frozen); beyond it the slowed clip loops. */
 export const MIN_RATE = 0.25;
-export type Transition = 'crossfade' | 'blur' | 'black' | 'white' | 'zoom' | 'leak' | 'mist' | 'parallax' | 'wipe' | 'iris' | 'lightbloom' | 'clouddrift' | 'cut';
+export type GlId = 'girih' | 'lanterns' | 'ink' | 'watercolor' | 'sweep' | 'flare' | 'bloom' | 'bokeh' | 'clouds' | 'smoke' | 'ripple' | 'rain' | 'golden' | 'nightfall' | 'film' | 'intolight';
+export type Transition = 'crossfade' | 'blur' | 'black' | 'white' | 'zoom' | 'leak' | 'mist' | 'parallax' | 'wipe' | 'iris' | 'lightbloom' | 'clouddrift' | 'cut' | GlId;
+const GL = new Map(GL_TRANSITIONS.map((g) => [g.id, g]));
+/** A transition drawn by a gl-transitions shader (needs the graphics chip; crossfade without one). */
+export const isGl = (tr: Transition): tr is GlId => GL.has(tr);
 
 export const TRANSITIONS: { value: Transition; label: string }[] = [
   { value: 'crossfade', label: 'Crossfade' },
@@ -56,6 +62,8 @@ export const TRANSITIONS: { value: Transition; label: string }[] = [
   { value: 'lightbloom', label: 'Light bloom' },
   { value: 'clouddrift', label: 'Drift through clouds' },
   { value: 'cut', label: 'Cut' },
+  // Calm ones from gl-transitions (MIT; owner 2026-12-24: found free, picked one by one, rebuilt on the GPU).
+  ...GL_TRANSITIONS.map((g) => ({ value: g.id as GlId, label: g.label })),
 ];
 
 /** Cloud puffs for "Drift through clouds": [x, y offset, radius (× W), vertical squash]. */
@@ -66,6 +74,7 @@ const CLOUDS: [number, number, number, number][] = [
 
 /** Seconds per transition (shortened to half of a short neighbouring scene). */
 const DUR: Record<Transition, number> = {
+  ...Object.fromEntries(GL_TRANSITIONS.map((g) => [g.id, g.dur])) as Record<GlId, number>,
   crossfade: 1.2, blur: 1.4, black: 1.4, white: 1.4, zoom: 1.2, leak: 1.6, mist: 1.8, parallax: 1.6, wipe: 1.4, iris: 1.4, lightbloom: 1.8, clouddrift: 2, cut: 0,
 };
 
@@ -304,6 +313,23 @@ function blurred(ctx: CanvasRenderingContext2D, paint: (c: CanvasRenderingContex
   ctx.restore();
 }
 
+/** Two scenes painted into their own layers at the canvas's pixel size, then joined by a gl-transitions shader. */
+const pair: HTMLCanvasElement[] = [];
+function glPair(ctx: CanvasRenderingContext2D, from: (c: CanvasRenderingContext2D) => void, to: (c: CanvasRenderingContext2D) => void, id: string, glsl: string, progress: number) {
+  const cw = ctx.canvas.width, ch = ctx.canvas.height;
+  const ls = [from, to].map((paint, i) => {
+    const l = (pair[i] ??= document.createElement('canvas'));
+    if (l.width !== cw || l.height !== ch) { l.width = cw; l.height = ch; }
+    const g = l.getContext('2d')!;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, cw, ch);
+    g.setTransform(ctx.getTransform());
+    paint(g);
+    return l;
+  });
+  return gpuTransition(ctx, ls[0], ls[1], id, glsl, progress);
+}
+
 /** Draws `paint` through a soft gradient mask (soft wipe / iris), via an offscreen layer. */
 let layer: HTMLCanvasElement | null = null;
 function masked(ctx: CanvasRenderingContext2D, paint: (c: CanvasRenderingContext2D) => void, mask: (c: CanvasRenderingContext2D) => CanvasGradient) {
@@ -343,6 +369,13 @@ export function drawScenes(ctx: CanvasRenderingContext2D, t: number, spans: Scen
     ctx.restore();
   };
   const bump = Math.sin(Math.PI * p); // 0 → 1 → 0 across the transition
+  if (isGl(tr)) {
+    const g = GL.get(tr)!;
+    // Each shader eases on its own, so it gets the raw progress.
+    if (glPair(ctx, (c) => drawScene(c, a, t, media[a.entry], {}, clips?.[a.entry], kb), (c) => drawScene(c, b, t, media[b.entry], {}, clips?.[b.entry], kb), g.id, g.glsl, clamp01(raw))) return;
+    A();
+    return over(() => B(), p);
+  }
   switch (tr) {
     case 'cut':
       return p < 0.5 ? A() : B();
