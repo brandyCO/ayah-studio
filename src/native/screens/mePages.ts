@@ -258,7 +258,7 @@ const argb = (hex: string) => `#ff${hex.slice(1)}`;
  *  then every badge family as a big medal with its count, its name and how many of its five tiers are won (a family
  *  with none yet is a plain shape), then the Hijri month badges. */
 async function badgesPage(tp: Taps, L: Look): Promise<Built> {
-  const { states, tapB, claimRows } = await badgeBits(tp, L);
+  const { states, tapB, claimRows, waiting } = await badgeBits(tp, L);
   const [{ records }, art] = await Promise.all([import('../../data/records'), import('../../ui/recordArt')]);
   const rec = records();
   const nf = new Intl.NumberFormat(locale());
@@ -293,8 +293,10 @@ async function badgesPage(tp: Taps, L: Look): Promise<Built> {
   }));
   const grid: N[] = [];
   for (let i = 0; i < tiles.length; i += 3) grid.push(row({ k: `awr${i}`, gap: 8, al: 's' }, ...tiles.slice(i, i + 3)));
+  // Two waiting claims at most up top (the records are what this screen is for); the rest one tap away, in turn.
+  const more = waiting.length > 2 ? row({ k: 'clmore', jc: 'c' }, chip(L, `+${waiting.length - 2}`, tapB(waiting[2]))) : null;
   return { top: await back(tp, L, bt('aw.title')), body: colN({ gap: 12, p: [6, 16, 120, 16] },
-    ...claimRows,
+    ...claimRows.slice(0, 2), more,
     cards.length ? tx(bt('aw.records'), 20, L.text, { wt: 900 }) : null,
     cards.length ? row({ id: 'hs:records', hs: true, w: innerWidth, dx: -16, p: [2, 16, 8, 16], gap: 10, jc: 's', al: 's' }, ...cards) : null,
     tx(t('bd.badges'), 20, L.text, { wt: 900 }),
