@@ -3,7 +3,7 @@
 // tap does come from the caller. Sizes and roles from docs/style.md (flat, a chunky foot, one green button a screen).
 import { colN, gap, row, safe, Ui, type N } from '../nativeUi';
 import type { StageActor } from '../stageActor';
-import { alpha, drawn, drawnDone, drawnLater, drawnReady, iconArt, img, mix, svgArt, tx, type Look, type Taps } from './base';
+import { alpha, drawn, drawnDone, drawnLater, drawnReady, iconArt, img, keepsRoom, mix, svgArt, tx, type Look, type Taps } from './base';
 import { figureSvg, bustMarkup, parse, type PoseName, type Xp } from '../../ui/figure';
 import { circlePath, edge, shine, starPath, two } from '../../ui/flat';
 import { haptic } from '../../ui/dom';
@@ -37,9 +37,9 @@ export const plainBtn = (L: Look, text: string, tap: string, o: { icon?: string;
 /** A button of words only (Not now). */
 export const textBtn = (L: Look, text: string, tap: string, c = L.muted): N =>
   row({ k: 'text', h: 46, al: 'c', jc: 'c', tap, label: text }, tx(upper(text), 15, c, { wt: 900, ls: 0.6, ln: 1 }));
-/** Buttons stacked at the foot of the screen, a line over them. */
+/** Buttons stacked at the foot of the screen, a line over them; the page over them scrolls clear of them. */
 export const dockOf = (L: Look, ...kids: (N | null | false)[]): N =>
-  colN({ bg: L.bg }, colN({ h: 2, bg: L.line }), colN({ gap: 10, p: [12, SIDE, 14 + safe().b, SIDE] }, ...kids));
+  keepsRoom(colN({ bg: L.bg }, colN({ h: 2, bg: L.line }), colN({ gap: 10, p: [12, SIDE, 14 + safe().b, SIDE] }, ...kids)));
 
 /** A part of the page: its name in small capitals, what is in it. `end`: something at the end of the name's line. */
 export const part = (L: Look, k: string, name: string, end: N | null, ...kids: (N | null | false | undefined)[]): N => colN({ k, gap: 10, p: [24, SIDE, 0, SIDE] },

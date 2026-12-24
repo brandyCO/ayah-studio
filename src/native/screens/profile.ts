@@ -283,7 +283,7 @@ export function mount(root: HTMLElement): () => void {
     const top = await (await import('./mainTop')).mainTopBar(tp, L, [], { devoted: true });
     const [hero, ...kids] = await profileKids(tp, L, p, { mine: true, guest, buttons, change: (next) => { prof = next; scr.paint(); }, refresh: () => void load(), paint: () => scr.paint() });
     const fam = guest ? null : await (await import('./familyCard')).familyCard(tp, L); // Family (13 and up), behind its switch
-    if (fam) kids.push(fam);
+    if (fam) kids.splice(1, 0, fam); // right under your name, before numbers and settings: a cheer waiting is seen without scrolling
     // Doors: the wardrobe, stats & badges, the library.
     const door = (k: string, label: string, hash: string) => row({ k, p: [14, 16, 14, 16], r: 18, bg: PP.card, bd: [1, PP.cardLine], al: 'c', tap: tp.on(() => { haptic(6); location.hash = hash; }) },
       tx(label, 16, PP.text, { wt: 900, grow: 1 }), tx('›', 22, PP.muted, { wt: 900 }));

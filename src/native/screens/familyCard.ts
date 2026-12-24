@@ -1,4 +1,4 @@
-// Family (13 and up) on the Me tab: the way in. In a family: its faces and how many learned today. Not in one yet: an
+// Family (13 and up) on the Me tab: the way in. In a family: the others' faces and how many learned today. Not in one yet: an
 // invitation once, after seven days in a row (a good moment, never on a first week), put away for good with Not now.
 // Behind the launch switch; profile.ts places it with one line.
 import { colN, row, type N } from '../nativeUi';
@@ -22,14 +22,14 @@ export async function familyCard(tp: Taps, L: Look): Promise<N | null> {
   if (st) {
     // Its pages' code and its people fetched and drawn in a quiet moment, so the tap finds everyone there.
     if (!warmed) { warmed = true; whenQuiet(() => { void Promise.all([import('./familyNative'), import('./familyRecite'), import('./familyCheer')]).then(([m]) => m.warmHome(st)).catch(() => { warmed = false; }); }, 1500); }
-    const people = [...st.members].sort((a, b) => Number(b.me) - Number(a.me)).slice(0, 4), n = st.members.filter((m) => m.today).length;
+    const others = st.members.filter((m) => !m.me), people = (others.length ? others : st.members).slice(0, 3), n = st.members.filter((m) => m.today).length;
     const wait = st.cheers.some((c) => !c.seen);
     const [chev, ...faces] = await Promise.all([iconArt('right', 20, L.muted), ...people.map((m) => disc({ id: m.mid, name: m.name, code: m.me ? myFigureCode() : m.figure }, 38))]);
     return box(L, { k: 'family', tap: go, label: st.family.name }, row({ gap: 12, al: 'c' },
       // Faces over one another, each with the card's own colour round it.
       colN({ w: 42 + 26 * (faces.length - 1), h: 42, fit: true }, ...faces.map((f, i) => colN({ k: `f${i}`, abs: [0, null, null, 26 * i], w: 42, h: 42, r: 21, bg: L.card, al: 'c', jc: 'c' }, f))),
-      colN({ grow: 1, gap: 1 }, tx(st.family.name, 17, L.text, { wt: 900, ln: 1 }),
-        wait ? tx(fyt('fy.waiting'), 14, good(L), { wt: 800, ln: 1 }) : tx(n ? fyt('fy.nToday', { n }) : fyt('fy.title'), 14, n ? good(L) : L.muted, { wt: 800, ln: 1 })),
+      colN({ grow: 1, gap: 1 }, tx(st.family.name, 17, L.text, { wt: 900, ln: 2 }),
+        wait ? tx(fyt('fy.waiting'), 14, good(L), { wt: 800, ln: 2 }) : tx(n ? fyt('fy.nToday', { n }) : fyt('fy.title'), 14, n ? good(L) : L.muted, { wt: 800, ln: 1 })),
       img(chev, 20)));
   }
   if (streak().days < 7 || localStorage.getItem(LATER)) return null;
