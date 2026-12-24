@@ -402,6 +402,12 @@ export async function claimDevotedSet(month: number) {
   if (!account()) return;
   try { await rpc('devoted_claim_set', { p_month: month }); } catch { /* offline: the pieces stay on this phone, retried next time */ }
 }
+/** Keeps one piece of the month's set on the account (data/monthPass.ts). The server checks the days played and, for the
+ *  outfit, Devoted. */
+export async function claimMonthPiece(piece: string) {
+  if (!account()) return;
+  try { await rpc('month_pass_claim', { p_piece: piece }); } catch { /* offline: kept on this phone, sent again next time */ }
+}
 export async function pullDevotedPieces() {
   if (!account()) return;
   try {

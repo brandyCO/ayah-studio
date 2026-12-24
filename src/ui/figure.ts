@@ -114,7 +114,7 @@ export const isPiece = (slot: string, v: number) => PIECES.includes(`${slot}:${v
  *  good once earned; seasons come back every year). */
 export type Rarity = 'cute' | 'rare' | 'epic' | 'legendary' | 'mythic';
 export type How = 'week' | 's7' | 's30' | 's100' | 's365' | 'jumuah' | 'ramadan' | 'ten' | 'qadr' | 'fitr' | 'hajj' | 'adha'
-  | 'lessons25' | 'nights30' | 'juz5' | 'juz30' | 'devoted' | `b:${string}`;
+  | 'lessons25' | 'nights30' | 'juz5' | 'juz30' | 'devoted' | 'month' | `b:${string}`;
 export const WARDROBE: Record<string, { r: Rarity; how: How }> = {
   'glasses:3': { r: 'cute', how: 'week' }, 'hold:7': { r: 'cute', how: 'week' }, 'hold:6': { r: 'rare', how: 'week' },
   'bg:8': { r: 'rare', how: 'week' }, 'bg:9': { r: 'epic', how: 'week' }, 'outfit:7': { r: 'epic', how: 'week' },
@@ -128,12 +128,10 @@ export const WARDROBE: Record<string, { r: Rarity; how: How }> = {
   // ten nights from the 21st.
   'outfit:25': { r: 'epic', how: 'ramadan' }, 'hold:20': { r: 'cute', how: 'ramadan' }, 'outfit:26': { r: 'epic', how: 'ten' },
   'outfit:27': { r: 'rare', how: 'jumuah' },
-  // Devoted monthly looks (DEVOTED_SETS): claimed in their Hijri month while Devoted is on, kept for good after.
-  'outfit:28': { r: 'legendary', how: 'devoted' }, 'hold:21': { r: 'epic', how: 'devoted' }, 'bg:15': { r: 'epic', how: 'devoted' },
-  'outfit:29': { r: 'legendary', how: 'devoted' }, 'hold:22': { r: 'epic', how: 'devoted' }, 'bg:16': { r: 'epic', how: 'devoted' },
-  'outfit:30': { r: 'legendary', how: 'devoted' }, 'hold:23': { r: 'epic', how: 'devoted' }, 'bg:17': { r: 'epic', how: 'devoted' },
-  ...Object.fromEntries([31, 32, 33, 34, 35, 36, 37, 38, 39].flatMap((o, i) => [[`outfit:${o}`, { r: 'legendary', how: 'devoted' }],
-    [`hold:${24 + i}`, { r: 'epic', how: 'devoted' }], [`bg:${18 + i}`, { r: 'epic', how: 'devoted' }]])),
+  // The month's set (DEVOTED_SETS, data/monthPass.ts; owner 24 Dec 2026): the scene and the piece to hold are earned by
+  // anyone on lit days of their Hijri month ('month'); the outfit is the Devoted stop ('devoted'). All kept for good.
+  ...Object.fromEntries([28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39].flatMap((o, i) => [[`outfit:${o}`, { r: 'legendary', how: 'devoted' }],
+    [`hold:${21 + i}`, { r: 'epic', how: 'month' }], [`bg:${15 + i}`, { r: 'epic', how: 'month' }]])),
   // Rare looks: companions and mounts (animals.ts), earned by long goals only, never sold.
   ...Object.fromEntries(ANIMAL_ORDER.map((n) => [`pet:${n}`, { r: ANIMALS[n].r, how: ANIMALS[n].how }])),
   'outfit:6': { r: 'legendary', how: 'week' },
@@ -145,6 +143,12 @@ export const DEVOTED_SETS: Record<number, string[]> = {
   1: ['outfit:34', 'hold:27', 'bg:21'], 2: ['outfit:35', 'hold:28', 'bg:22'], 3: ['outfit:36', 'hold:29', 'bg:23'],
   4: ['outfit:37', 'hold:30', 'bg:24'], 5: ['outfit:38', 'hold:31', 'bg:25'], 6: ['outfit:39', 'hold:32', 'bg:26'],
 };
+/** Months whose set has passed the art bar (drawn on the approved base character, reads at 40 px, own reveal, approved
+ *  by the owner as a still and in motion). Rajab, Sha'ban and Ramadan were approved on video on 13 Dec 2026; the
+ *  character thread adds the others here as each passes. Pieces of other months are never earned, shown or sold. */
+export const PASS_READY = new Set<number>([7, 8, 9]);
+/** A piece of a month's set that may be shown (its month passed the art bar). */
+export const setShown = (id: string) => PASS_READY.has(devotedMonth(id));
 /** The Hijri month a Devoted piece belongs to, or 0. */
 export const devotedMonth = (id: string): number => Number(Object.keys(DEVOTED_SETS).find((m) => DEVOTED_SETS[+m].includes(id)) ?? 0);
 /** The week's piece (week 0 = 2026-11-09), as the server gives it. */

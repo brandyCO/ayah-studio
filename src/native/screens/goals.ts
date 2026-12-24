@@ -209,17 +209,19 @@ async function build(tp: Taps, L: Look): Promise<Built> {
   const rivalP = part(tp, L, 'rival', (t) => rivalPart(t, L), 1200);
   const lanternsP = dayOne ? Promise.resolve(null) : part(tp, L, 'lanterns', (t) => lanternsCard(t, L), 1200);
   const monthP = paced ? Promise.resolve(null) : part(tp, L, 'month', (t) => import('./monthCard').then((m) => m.monthCards(t, L)), 1200);
+  // the month's set (data/monthPass.ts), earned by lit days
+  const passP = paced || dayOne ? Promise.resolve(null) : part(tp, L, 'pass', (t) => import('./monthPassCard').then((m) => m.passCard(t, L)), 1200);
   // goalsMore's own code is never waited for long either: its cards join when it is in
   const more = await Promise.race([moreP, new Promise<null>((r) => setTimeout(() => r(null), 1200))]);
   if (!more) void moreP.then(() => switchOnly(), () => {});
   const none = Promise.resolve(null);
-  const [top, hero, hifz, season, badges, goalsN, rival, lanterns, month, course, next, pray, gifts, ayah, hadith] = await Promise.all([topP, heroP, hifzP, seasonP, badgesP, goalsP, rivalP, lanternsP, monthP,
+  const [top, hero, hifz, season, badges, goalsN, rival, lanterns, month, pass, course, next, pray, gifts, ayah, hadith] = await Promise.all([topP, heroP, hifzP, seasonP, badgesP, goalsP, rivalP, lanternsP, monthP, passP,
     more ? part(tp, L, 'course', (t) => more.courseCard(t, L), 2500) : none, more ? part(tp, L, 'next', (t) => more.nextUpCard(t, L), 2500) : none,
     more ? part(tp, L, 'pray', (t) => more.prayerStrip(t, L, dayOne), 1200) : none, more ? part(tp, L, 'gifts', (t) => more.weekGiftsCard(t, L), 1200) : none,
     more ? part(tp, L, 'ayah', (t) => more.ayahDayCard(t, L, repaint).catch(() => null), 1200) : none, more ? part(tp, L, 'hadith', (t) => more.hadithCard(t, L).catch(() => null), 1200) : none]);
   // In the web's order (ui/me.ts '@goals'): hero, hifz, course, prizes, goals, Next up, lanterns, prayer line, gifts, ayah, hadith.
   const kids: (N | null)[] = [hero ? { ...hero, id: 'gdHero' } : null, hifz ? { ...hifz, id: 'gdHifz' } : null, course, season,
-    ...(badges ?? []), goalsN, ...(month ?? []), rival, next, lanterns, pray, gifts, ayah, hadith];
+    ...(badges ?? []), goalsN, ...(month ?? []), pass, rival, next, lanterns, pray, gifts, ayah, hadith];
   // the goal card's other tabs, built while idle so a switch never waits
   if (!paced) {
     const gen = ++warmTabs;

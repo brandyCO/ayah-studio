@@ -7,8 +7,14 @@ import { devotedMonth, type How } from './figure';
 import { dvt } from '../i18n/devoted';
 
 export function howText(how: How | string, piece?: string): string {
-  if (how === 'devoted') { const m = piece ? devotedMonth(piece) : 0; return m ? dvt('dv.lookHow', { month: dvt(`dv.month.${m}` as never) }) : dvt('dv.lockHead'); }
+  // The month's set (data/monthPass.ts): the scene on 1 lit day of its Hijri month, the piece to hold on 5, the outfit
+  // on 7 with Devoted.
+  if (how === 'devoted' || how === 'month') {
+    const m = piece ? devotedMonth(piece) : 0;
+    if (!m) return dvt('dv.lockHead');
+    const month = dvt(`dv.month.${m}` as never);
+    return how === 'devoted' ? dvt('dv.lookHow', { month }) : dvt(piece?.startsWith('bg:') ? 'dv.lookHowBg' : 'dv.lookHowHold', { month });
+  }
   if (how.startsWith('b:')) { const d = BADGES.find((b) => b.id === how.slice(2)); return d ? badgeGoal(d) : ''; }
-  if (how === 'devoted') return '';
   return rt(`fb.how.${how}` as RankKey);
 }

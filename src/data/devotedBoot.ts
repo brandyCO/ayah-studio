@@ -36,13 +36,4 @@ export function initDevoted() {
     const n = streak().days, why = n >= 7 && isFireDay(n) && streak().litToday ? 'streak' : 'usual';
     t = window.setTimeout(() => void import('../native/screens/devoted').then((m) => m.offerAfterMoment(why)), 1200);
   });
-  // The lanterns ran out in a lesson: once the learner is back on the path (never inside the lesson), the offer of
-  // lanterns that never run out, with the free week ready.
-  window.addEventListener('hashchange', () => {
-    if (location.hash !== '#/learn') return;
-    clearTimeout(t);
-    t = window.setTimeout(() => void import('./learnLamps').then(({ lamps }) => {
-      if (location.hash === '#/learn' && lamps().n === 0) void import('../native/screens/devoted').then((m) => m.offerAfterMoment('lamps'));
-    }), 1200);
-  });
 }

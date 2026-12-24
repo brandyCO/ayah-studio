@@ -199,9 +199,9 @@ export function mount(root: HTMLElement, at?: string): () => void {
       ...(dv ? { bg: alpha(VIOLET, 0.32), r: last ? 14 : 0 } : {}) },
       v === '✓' ? colN({ w: 24, h: 24, r: 12, al: 'c', jc: 'c', bg: GOLD }, img(checkK, 14, 14)) : tx(v ?? '–', 13, dv ? INK : SOFT, { wt: dv ? 900 : 600, ta: 'c', lh: 17 }));
     const ROWS: [DevotedKey, string, string][] = [
-      ...(VOICE_CHECK ? [['dv.cVoice', dvt('dv.vDay', { n: FREE_VOICE_CHECKS }), dvt('dv.vAll')] as [DevotedKey, string, string]] : []), ['dv.cLamps', dvt('dv.vDay', { n: 5 }), dvt('dv.vAll')],
-      ['dv.cFreeze', '1', dvt('dv.vFreeze')], ['dv.cTasbih', dvt('dv.vPreview'), dvt('dv.vFull')],
-      ['dv.cLook', '–', '✓'], ['dv.cPersona', '4', '12'], ['dv.cHifz', '–', dvt('dv.soon')], ['dv.cStudio', '–', dvt('dv.soon')]];
+      ...(VOICE_CHECK ? [['dv.cVoice', dvt('dv.vDay', { n: FREE_VOICE_CHECKS }), dvt('dv.vAll')] as [DevotedKey, string, string]] : []),
+      ['dv.cFreeze', '1', dvt('dv.vFreeze')],
+      ['dv.cLook', dvt('dv.vSetFree'), dvt('dv.vSetAll')], ['dv.cPersona', '4', '12']];
     const table = card({ gap: 0 },
       row({ al: 'e', p: [0, 0, 6, 0] }, tx(dvt('dv.cmpHead'), 19, INK, { wt: 900, grow: 1 }),
         colN({ w: C1, al: 'c', p: [0, 0, 8, 0] }, tx(dvt('dv.cmpFree'), 13, SOFT, { wt: 800 })),
