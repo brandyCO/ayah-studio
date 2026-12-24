@@ -70,6 +70,8 @@ export function camel(f: Fig, deg: number, o: CamelPose = {}): string {
   if (!humpNear) s += humpSvg;
   s += A.filter((a) => !near(a.z)).map((a) => a.svg).join('');
   if (front <= -0.15) s += hoofs;
+  // standing with the feet together: the wool behind closes the slit between the legs, so nothing blinks through it
+  if (foot.every((q) => q.every((n) => Math.abs(n) < 0.5))) s += fill(poly([[-15, 160, 0], [15, 160, 0], [12, 205, 0], [-12, 205, 0]].map((q) => [v.x(q as P3), q[1]] as P2)), '#8C5A2E');
   s += mass([...legs, body], SAND, { dx: -7, dy: -5, inner: fill(belly, BELLY) + A.filter((a) => near(a.z)).map((a) => a.cast).join('') });
   if (front > -0.15) s += hoofs;
   s += wool;
@@ -145,12 +147,12 @@ function hoodOf(f: Fig, v: View, o: CamelPose, chew: number, lift: number): { fa
     return [v.z(m), (v.z(m) > 0 ? inside(HOOD.outline(v), fill(shift(e.outline(v), 4, 5), SAND.sh, ' fill-opacity=".3"')) : '') + mass([e.outline(v)], SAND, { dx: -3, dy: -3, inner: v.c > 0.2 ? fill(q.outline(v), '#E89A84') : '' })] as [number, string];
   });
   // the long nose, the two great lips hanging over his brow, the lower lip under his chin
-  const bridge = new Egg([0, -61, 44], [35, 19, 44], 12), fl = o.flap ?? 0, lips = [-1, 1].map((d) => new Egg([d * 18.5 + chew * 0.45, -45 - lift - fl * d * 7, 80 - lift * 0.4 + Math.abs(fl) * 5], [26.5, 18 + fl * d * 3, 27], 14, d * 9, d * 8 + fl * 10));
-  const jaw = new Egg([-chew, 57 + Math.abs(chew) * 0.35 + lift * 0.3, 40], [43, 21, 36], 6, 0, -chew * 0.5); // (a camel's jaw slides across, against the lip)
+  const bridge = new Egg([0, -61, 44], [35, 19, 44], 12), fl = o.flap ?? 0, lips = [-1, 1].map((d) => new Egg([d * 18.5 + chew * 0.8, -45 - lift - fl * d * 7 + chew * d * 0.35, 80 - lift * 0.4 + Math.abs(fl) * 5], [26.5, 18 + fl * d * 3, 27], 14, d * 9, d * 8 + fl * 10 + chew * 0.8));
+  const jaw = new Egg([-chew * 1.15, 57 + Math.abs(chew) * 0.6 + lift * 0.3, 40], [43, 21, 36], 6, 0, -chew * 0.8); // (a camel's jaw slides across, against the lip)
   const nose = [-1, 1].map((d) => fill(lips[d < 0 ? 0 : 1].decal([d * 0.12, -0.78, 0.6], ([[-6.5, 3.2], [-4, -2], [1, -3.6], [6.6, -1.8], [4, 1.8], [-1, 4]] as P2[]).map(([a, b]) => [a * -d, b] as P2), v), INK)).join('');
   let cleft = '';
   if (v.c > 0.2) {
-    const q = [[-0.2, 0.75], [0.25, 0.8], [0.7, 0.55]].map(([y, z]) => { const p = lips[0].pt([0.72, y, z]); return [v.x([chew * 0.45, 0, p[2]]), p[1]] as P2; });
+    const q = [[-0.2, 0.75], [0.25, 0.8], [0.7, 0.55]].map(([y, z]) => { const p = lips[0].pt([0.72, y, z]); return [v.x([chew * 0.8, 0, p[2]]), p[1]] as P2; });
     cleft = line(curve(q), SAND.sh, 3.4, ' stroke-opacity=".75"');
   }
   const dots = [-1, 1].map((d) => [[0.5, 0.05, 0.85], [0.75, 0.2, 0.62], [0.42, 0.36, 0.86]].map((q) => { const e = lips[d < 0 ? 0 : 1], w: P3 = [d * q[0], q[1], q[2]]; if (e.face(w, v) < 0.25) return ''; const p = e.pt(w); return `<circle cx="${n(v.x(p))}" cy="${n(p[1])}" r="1.9" fill="${SAND.sh}" fill-opacity=".5"/>`; }).join('')).join('');
