@@ -1,0 +1,6 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>daytest</title>
+<body style="margin:0;background:#131F24"><script type="module">
+import { dayTest } from './daytest.ts';
+const q = new URLSearchParams(location.search);
+if (q.get('auto') !== '0') dayTest({ how: q.get('how') || 'worker', workers: +(q.get('workers') || 2) }).then((r) => { window.__res = r; document.title = 'done'; });
+</script></body>

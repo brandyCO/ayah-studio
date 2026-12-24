@@ -112,6 +112,72 @@ function outline(n: N): Path2D | null {
   }
   return p;
 }
+const WHITE = /^(#fff|#ffffff|white)$/i, BLACK = /^(#000|#000000|black)$/i;
+/** A box in pixels: x0, y0, x1, y1. */
+type Box = [number, number, number, number];
+/** The points and control points of a path's outline (a curve never leaves them), in its own units; an arc counted
+ *  generously round its ends. */
+function pathPts(d: string, add: (x: number, y: number) => void) {
+  let i = 0, x = 0, y = 0, sx = 0, sy = 0, cmd = '';
+  const sp = () => { while (i < d.length && /[\s,]/.test(d[i])) i++; };
+  const num = () => { sp(); const m = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/.exec(d.slice(i, i + 40)); if (!m) return NaN; i += m[0].length; return +m[0]; };
+  const flag = () => { sp(); const c = d[i++]; return c === '1' ? 1 : 0; };
+  while (i < d.length) {
+    sp(); if (i >= d.length) break;
+    if (/[a-zA-Z]/.test(d[i])) cmd = d[i++];
+    const rel = cmd === cmd.toLowerCase(), C = cmd.toUpperCase();
+    const ox = rel ? x : 0, oy = rel ? y : 0;
+    if (C === 'Z') { x = sx; y = sy; continue; }
+    const at = i;
+    if (C === 'M' || C === 'L' || C === 'T') { const a = num(), b = num(); if (isNaN(b)) break; x = ox + a; y = oy + b; add(x, y); if (C === 'M') { sx = x; sy = y; cmd = rel ? 'l' : 'L'; } }
+    else if (C === 'H') { const a = num(); if (isNaN(a)) break; x = ox + a; add(x, y); }
+    else if (C === 'V') { const a = num(); if (isNaN(a)) break; y = oy + a; add(x, y); }
+    else if (C === 'C' || C === 'S' || C === 'Q') {
+      const k = C === 'C' ? 3 : 2; let a = 0, b = 0;
+      for (let j = 0; j < k; j++) { a = num(); b = num(); if (isNaN(b)) return; add(ox + a, oy + b); }
+      x = ox + a; y = oy + b;
+    } else if (C === 'A') {
+      const rx = Math.abs(num()), ry = Math.abs(num()); num(); flag(); flag(); const a = num(), b = num();
+      if (isNaN(b)) break;
+      const nx = ox + a, ny = oy + b, r = Math.max(rx, ry, Math.hypot(nx - x, ny - y) / 2) * 2;
+      add(x - r, y - r); add(x + r, y + r); add(nx - r, ny - r); add(nx + r, ny + r); x = nx; y = ny;
+    } else break;
+    if (i === at) break;
+  }
+}
+/** Where a shape can paint, in its own units (stroke and anti-aliasing left to the caller). */
+function reach(n: N): Box | null {
+  const a = n.a, b: Box = [Infinity, Infinity, -Infinity, -Infinity];
+  const add = (x: number, y: number) => { if (x < b[0]) b[0] = x; if (y < b[1]) b[1] = y; if (x > b[2]) b[2] = x; if (y > b[3]) b[3] = y; };
+  if (n.t === 'path') { if (a.d) pathPts(a.d, add); }
+  else if (n.t === 'rect') { const x = n0(a.x), y = n0(a.y); add(x, y); add(x + n0(a.width), y + n0(a.height)); }
+  else if (n.t === 'circle') { const r = n0(a.r); add(n0(a.cx) - r, n0(a.cy) - r); add(n0(a.cx) + r, n0(a.cy) + r); }
+  else if (n.t === 'ellipse') { add(n0(a.cx) - n0(a.rx), n0(a.cy) - n0(a.ry)); add(n0(a.cx) + n0(a.rx), n0(a.cy) + n0(a.ry)); }
+  else if (n.t === 'line') { add(n0(a.x1), n0(a.y1)); add(n0(a.x2), n0(a.y2)); }
+  else { const v = nums(a.points ?? ''); for (let i = 0; i + 1 < v.length; i += 2) add(v[i], v[i + 1]); }
+  return b[0] <= b[2] ? b : null;
+}
+/** Adds to `b` where the shapes of a clip path or mask can paint, in pixels (`white`: only a plain mask's white shapes,
+ *  as its black ones only take away). False when a shape's reach is not known (then the whole picture is used). */
+function boxOf(kids: N[], m: M, s: St, b: Box, white: boolean, fill: boolean): boolean {
+  for (const k of kids) {
+    const mm = k.a.transform ? mul(m, tf(k.a.transform)) : m, ss = inherit(s, k.a);
+    if (k.t === 'g') { if (!boxOf(k.k, mm, ss, b, white, fill)) return false; continue; }
+    if (!SHAPE.has(k.t)) continue;
+    if (white && BLACK.test(ss.fill)) continue;
+    const r = reach(k);
+    if (!r) continue;
+    const sc = Math.hypot(mm[0], mm[1]) + Math.hypot(mm[2], mm[3]);
+    const g = fill || ss.stroke === 'none' ? 0 : (ss.sw * Math.max(ss.ml, 1) * sc) / 2;
+    for (const [x, y] of [[r[0], r[1]], [r[2], r[1]], [r[0], r[3]], [r[2], r[3]]]) {
+      const X = mm[0] * x + mm[2] * y + mm[4], Y = mm[1] * x + mm[3] * y + mm[5];
+      if (!isFinite(X) || !isFinite(Y)) return false;
+      b[0] = Math.min(b[0], X - g); b[1] = Math.min(b[1], Y - g); b[2] = Math.max(b[2], X + g); b[3] = Math.max(b[3], Y + g);
+    }
+  }
+  return true;
+}
+const shift = (m: M, o: Box): M => (o[0] || o[1] ? [m[0], m[1], m[2], m[3], m[4] - o[0], m[5] - o[1]] : m);
 const ref = (u: string | undefined, ids: Map<string, N>) => { const m = u && /url\(\s*#([^)\s]+)\s*\)/.exec(u); return m ? ids.get(m[1]) : undefined; };
 /** What one drawing pass draws: only `keep` (and what lies under it), through `on` (their groups); `free` = leave out the
  *  clip paths of the groups round them (the pupils, drawn whole and clipped by the player where they look). */
@@ -119,7 +185,6 @@ interface Pass { ids: Map<string, N>; w: number; h: number; keep: Set<N>; on: Se
 // Every canvas of a pass is drawn in memory (willReadFrequently), as the picture it ends on is read back: a layer on the
 // GPU had to be read back each time it went onto the picture, which on a phone's WebView (and far more on an emulator's)
 // stalled the page (charrec run 4: 0.3-0.7 s of getImageData / drawImage a moment).
-const layer = (P: Pass) => ctx2d(canvas(P.w, P.h), true);
 /** Takes a picture's alpha down to the luminance of a mask drawn in `mk` (white keeps, black takes away). */
 function luminance(m: Ctx, w: number, h: number) {
   const d = m.getImageData(0, 0, w, h), px = d.data;
@@ -129,7 +194,6 @@ function luminance(m: Ctx, w: number, h: number) {
   }
   m.putImageData(d, 0, 0);
 }
-const WHITE = /^(#fff|#ffffff|white)$/i, BLACK = /^(#000|#000000|black)$/i;
 /** A mask made only of opaque white and black fills (the arms raised from behind the body: white keeps, black hides). */
 function plainMask(kids: N[], s: St): boolean {
   for (const k of kids) {
@@ -180,7 +244,13 @@ function shapes(c: Ctx, kids: N[], m: M, s: St, P: Pass, fillOnly: boolean) {
     else paint(c, k, mm, ss, k.a.opacity ? +k.a.opacity : 1);
   }
 }
-function draw(c: Ctx, n: N, m: M, s: St, P: Pass, kept: boolean) {
+function draw(c: Ctx, n: N, m: M, s: St, P: Pass, kept: boolean) { for (const _ of steps(c, n, m, s, P, kept)); }
+/** draw(), one shape at a time: it pauses after each shape and each layer step, its layers kept until it goes on, so a
+ *  picture can be painted over several frames (the page's fallback where canvases in workers are not trusted). `m` is
+ *  always the full picture's matrix; `o` = where the canvas drawn on lies in the picture, `cb` = the part of it the clips
+ *  round this shape leave (a layer covers only the box its shapes, clip and mask can reach inside `cb`: whole-picture
+ *  layers were ~90 % of the time, copied back and forth). */
+function* steps(c: Ctx, n: N, m: M, s: St, P: Pass, kept: boolean, o: Box = [0, 0, P.w, P.h], cb: Box = o): Generator<void, void, void> {
   if (n.t === 'clipPath' || n.t === 'mask' || n.t === 'defs' || n.a.display === 'none') return;
   if (!kept) { if (P.keep.has(n)) kept = true; else if (!P.on.has(n)) return; }
   const mm = n.a.transform ? mul(m, tf(n.a.transform)) : m;
@@ -191,26 +261,47 @@ function draw(c: Ctx, n: N, m: M, s: St, P: Pass, kept: boolean) {
   const mask = ref(n.a.mask, P.ids);
   const both = leaf && ss.fill !== 'none' && ss.stroke !== 'none';
   const lay = !!mask || (!!clip && clip.k.length !== 1) || (op < 1 && (!leaf || both));
-  const t = lay ? layer(P) : c;
+  // The layer's box: what the group's own shapes can reach, cut down to its clip and its mask's white (each only when known).
+  let L = o;
+  const b: Box = [cb[0], cb[1], cb[2], cb[3]];
+  const within = (kids: N[], s0: St, white: boolean, fill: boolean) => {
+    const k: Box = [Infinity, Infinity, -Infinity, -Infinity];
+    if (!boxOf(kids, mm, s0, k, white, fill)) return;
+    b[0] = Math.max(b[0], Math.floor(k[0]) - 2); b[1] = Math.max(b[1], Math.floor(k[1]) - 2);
+    b[2] = Math.min(b[2], Math.ceil(k[2]) + 2); b[3] = Math.min(b[3], Math.ceil(k[3]) + 2);
+  };
+  if (clip) within(clip.k, ST0, false, true);
+  if (lay) {
+    within(leaf ? [{ ...n, a: { ...n.a, transform: '' } }] : n.k, ss, false, false);
+    if (mask) within(mask.k, ST0, plainMask(mask.k, ST0), false);
+    L = b[2] > b[0] && b[3] > b[1] ? b : [o[0], o[1], o[0] + 1, o[1] + 1];
+  }
+  const inner: Box = lay ? L : b[2] > b[0] && b[3] > b[1] ? b : [cb[0], cb[1], cb[0], cb[1]];
+  const w = L[2] - L[0], h = L[3] - L[1];
+  const t = lay ? ctx2d(canvas(w, h), true) : c;
+  if (lay) yield;
   t.save();
   if (clip && clip.k.length === 1) {
     const k = clip.k[0], km = k.a.transform ? mul(mm, tf(k.a.transform)) : mm, p = SHAPE.has(k.t) ? outline(k) : null;
-    if (p) { t.setTransform(...km); t.clip(p, (k.a['clip-rule'] as CanvasFillRule) ?? 'nonzero'); }
+    if (p) { t.setTransform(...shift(km, L)); t.clip(p, (k.a['clip-rule'] as CanvasFillRule) ?? 'nonzero'); }
   }
-  if (leaf) { if (kept) paint(t, n, mm, ss, lay ? 1 : op); }
-  else for (const k of n.k) draw(t, k, mm, ss, P, kept);
+  if (leaf) { if (kept) { paint(t, n, shift(mm, L), ss, lay ? 1 : op); yield; } }
+  else for (const k of n.k) yield* steps(t, k, mm, ss, P, kept, L, inner);
   t.restore();
   if (!lay) return;
   // A clip of several shapes, a mask: cut the layer down to them; then the layer goes on with its opacity.
   const cut = (k: Ctx) => { t.save(); t.setTransform(1, 0, 0, 1, 0, 0); t.globalCompositeOperation = 'destination-in'; t.drawImage(k.canvas, 0, 0); t.restore(); };
-  if (clip && clip.k.length !== 1) { const k = layer(P); shapes(k, clip.k, mm, ST0, P, true); cut(k); }
+  if (clip && clip.k.length !== 1) { const k = ctx2d(canvas(w, h), true); shapes(k, clip.k, shift(mm, L), ST0, P, true); yield; cut(k); yield; }
   if (mask) {
-    const k = ctx2d(canvas(P.w, P.h), true);
-    if (plainMask(mask.k, ST0)) maskShapes(k, mask.k, mm, ST0);
-    else { shapes(k, mask.k, mm, ST0, P, false); luminance(k, P.w, P.h); }
+    const k = ctx2d(canvas(w, h), true);
+    if (plainMask(mask.k, ST0)) maskShapes(k, mask.k, shift(mm, L), ST0);
+    else { shapes(k, mask.k, shift(mm, L), ST0, P, false); yield; luminance(k, w, h); }
+    yield;
     cut(k);
+    yield;
   }
-  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = op; c.drawImage(t.canvas, 0, 0); c.restore();
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = op; c.drawImage(t.canvas, L[0] - o[0], L[1] - o[1]); c.restore();
+  yield;
 }
 
 /** The box of a picture's pixels that show (x1 < 0: none): rows from the top and the bottom, then only the columns
@@ -437,4 +528,12 @@ export function bitmaps(ps: Record<string, Piece>): Transferable[] {
 
 /** The reader and the drawing step, for the native player's picture worker (src/native/stageBuild.ts), which cuts a
  *  character in a few more ways (a body with its arms taken off for a feeling) and draws the feelings' arm pieces. */
-export const folkKit = { read, shot, all, first, has, cut };
+/** Paints `keep` of the drawing straight into `c` on the same grid as `shot` (1 unit = `px` pixels, VB's corner at 0, 0),
+ *  one shape per step of the returned generator: call next() until the frame's time is used, go on next frame. */
+function paintInto(c: Ctx, d: Doc, keep: N[], px: number): Generator<void, void, void> {
+  const on = new Set<N>();
+  for (const k of keep) for (let u = k.up; u; u = u.up) on.add(u);
+  const P: Pass = { ids: d.ids, w: c.canvas.width, h: c.canvas.height, keep: new Set(keep), on, free: false };
+  return steps(c, d.root, [px, 0, 0, px, -VB.x * px, -VB.y * px], ST0, P, false);
+}
+export const folkKit = { read, shot, paint: paintInto, all, first, has, cut };
