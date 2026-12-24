@@ -85,6 +85,7 @@ final class StudioRender {
         JSONArray cl = bg.optJSONArray("clips");
         clips = new JSONObject[media.length];
         for (int i = 0; cl != null && i < cl.length() && i < clips.length; i++) clips[i] = cl.optJSONObject(i);
+        readPoses();
         text = new StudioText(this, spec);
         grainTile = makeGrain();
         JSONObject ts = spec.getJSONObject("titleStyle");
@@ -153,9 +154,53 @@ final class StudioRender {
         }
     }
 
+    // ---------------------------------------------------------------- the user's moves (reelSpec.ts posesOf)
+    private float poseFps = 30;
+    private float[] poseBg, poseAr, poseEn, poseTitle;
+    private static float[] floats(JSONArray a) {
+        if (a == null) return null;
+        float[] out = new float[a.length()];
+        for (int i = 0; i < out.length; i++) out[i] = (float) a.optDouble(i);
+        return out;
+    }
+    private void readPoses() {
+        JSONObject p = spec.optJSONObject("poses");
+        if (p == null) return;
+        poseFps = (float) p.optDouble("fps", 30);
+        poseBg = floats(p.optJSONArray("bg")); poseAr = floats(p.optJSONArray("ar"));
+        poseEn = floats(p.optJSONArray("en")); poseTitle = floats(p.optJSONArray("title"));
+    }
+    private final float[] poseOut = new float[3];
+    /** The map p' = s·p + (tx, ty) at t (between two samples: interpolated), or null when not moved. */
+    float[] poseAt(float[] a, float t) {
+        if (a == null || a.length < 3) return null;
+        int n = a.length / 3;
+        float f = Math.max(0, t * poseFps);
+        int i = Math.min(n - 1, (int) Math.floor(f));
+        int j = Math.min(n - 1, i + 1);
+        float u = Math.min(1, f - i);
+        for (int q = 0; q < 3; q++) poseOut[q] = a[i * 3 + q] + (a[j * 3 + q] - a[i * 3 + q]) * u;
+        if (poseOut[0] == 1 && poseOut[1] == 0 && poseOut[2] == 0) return null;
+        return poseOut;
+    }
+    /** Applies a pose to the canvas; returns the scale (for sharp text) or 1. */
+    static float apply(Canvas c, float[] m) {
+        if (m == null) return 1;
+        c.translate(m[1], m[2]);
+        c.scale(m[0], m[0]);
+        return m[0];
+    }
+    float[] arPose(float t) { return poseAt(poseAr, t); }
+    float[] enPose(float t) { return poseAt(poseEn, t); }
+
     void draw(Canvas c, float t, float k) {
         c.save();
-        drawScenes(c, t, k);
+        if (poseBg != null) {
+            c.save();
+            float s = apply(c, poseAt(poseBg, t));
+            drawScenes(c, t, k * s);
+            c.restore();
+        } else drawScenes(c, t, k);
         JSONObject fin = spec.optJSONObject("fin");
         // The filter of the scene on screen: its own, else the reel's (changes mid-transition).
         Span sc = spans.isEmpty() ? null : spans.get(spans.size() - 1);
@@ -530,6 +575,9 @@ final class StudioRender {
         for (Title x : titles) if (t >= x.t0 && t < x.t1) { cur = x; break; }
         if (cur == null && !titles.isEmpty()) cur = titles.get(t <= 0 ? 0 : titles.size() - 1);
         if (cur == null) return;
-        text.title(c, cur.top, cur.name, cur.ref, nameSz, refSz, nameH, titleColor, k);
+        c.save();
+        float s = apply(c, poseAt(poseTitle, t));
+        text.title(c, cur.top, cur.name, cur.ref, nameSz, refSz, nameH, titleColor, k * s);
+        c.restore();
     }
 }

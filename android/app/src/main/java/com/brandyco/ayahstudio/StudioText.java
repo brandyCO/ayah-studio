@@ -190,7 +190,14 @@ final class StudioText {
     }
 
     void draw(Canvas c, float t, float k) {
-        for (Item it : items) if (t >= it.t0 && t < it.t1) block(c, it, t, k);
+        for (Item it : items) if (t >= it.t0 && t < it.t1) {
+            float[] m = it.font.equals("ar") ? r.arPose(t) : r.enPose(t);
+            if (m == null) { block(c, it, t, k); continue; }
+            c.save();
+            float s = StudioRender.apply(c, m);
+            block(c, it, t, k * s);
+            c.restore();
+        }
     }
 
     private Paint textPaint(Item it, float k) {

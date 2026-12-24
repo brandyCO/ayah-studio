@@ -11,7 +11,8 @@
 import { AR_LINE, EN_LINE, FONT_EN_ELEGANT, FONT_EN_ROUND, FONT_EN_SANS, H, SAFE, setFrame, TITLE_SIZES, W, type Fit } from '../../engine/layout';
 import { GRADES, darkK, GRAIN_DEFAULT, SCRIM_STRENGTH, VIGNETTE_DEFAULT } from '../../engine/moods';
 import { markShown } from '../../engine/mark';
-import { enPacing, textPlaces, wordStarts } from '../../engine/render';
+import { enPacing, textLayout, textPlaces, wordStarts } from '../../engine/render';
+import { fitBgPose, IDENTITY, poseAt, type Rect } from '../../engine/motion';
 import { isGl, sceneSpans } from '../../engine/scenes';
 import { touchLevel } from '../../engine/touches';
 import { hasAdjust } from '../../engine/adjust';
@@ -70,6 +71,9 @@ export interface ReelSpec {
   titleStyle: { name: number; ref: number; color: string; nameH: number };
   credit: { y: number; text: string } | null;
   wm: { y: number; x: number | null } | null;
+  /** The user's moves (motion tracks), sampled at `fps` from t = 0: per sample [s, tx, ty], the affine map
+   *  p' = s·p + (tx, ty) for the background, the Arabic, the translation and the name + reference. */
+  poses?: { fps: number; bg?: number[]; ar?: number[]; en?: number[]; title?: number[] } | null;
 }
 
 const ADJ = (a: { c?: number; s?: number; w?: number } | null | undefined) =>
@@ -90,7 +94,6 @@ export function unsupported(project: Project, tl: Timeline): string[] {
   const out: string[] = [];
   if (project.cinema) out.push('cinema');
   if (project.touches?.some((x) => [0, tl.duration / 2, tl.duration].some((t) => touchLevel(project.touches, project.touchSpans, x, t) > 0) || project.touchSpans?.[x])) out.push('touches');
-  if (project.motion && (project.motion.text || project.motion.bg || project.motion.en || project.motion.title)) out.push('motion');
   if (project.overlays?.length) out.push('overlays');
   if (markShown(project.mark)) out.push('mark');
   if (tl.outro > 0 || tl.notes.length) out.push('cards');
@@ -182,5 +185,36 @@ export function reelSpec(project: Project, tl: Timeline, media: SpecMedia[], ran
     titleStyle: { name: z.name, ref: z.ref, color: project.colors.title, nameH: project.surahName !== false ? z.name * 1.4 : 0 },
     credit: lay.credit !== null ? { y: lay.credit, text: `Recited by ${reciterCredit(tl.reciter)}` } : null,
     wm: lay.watermark !== null ? { y: lay.watermark, x: project.wmX ?? null } : null,
+    poses: posesOf(project, tl),
   };
+}
+
+const POSE_FPS = 30;
+let measure: CanvasRenderingContext2D | null = null;
+
+/** The user's moves as maps per frame (render()'s own geometry: textLayout() and fitBgPose()). */
+function posesOf(project: Project, tl: Timeline): ReelSpec['poses'] {
+  const m = project.motion;
+  if (!m || !(m.text || m.bg || m.en || m.title)) return null;
+  measure ??= (typeof document !== 'undefined' ? document.createElement('canvas') : new OffscreenCanvas(4, 4)).getContext('2d') as CanvasRenderingContext2D;
+  const n = Math.ceil(tl.duration * POSE_FPS) + 1;
+  const bg: number[] = [], ar: number[] = [], en: number[] = [], title: number[] = [];
+  const r = (x: number) => Math.round(x * 1000) / 1000;
+  const map = (from: Rect, to: Rect) => {
+    const k = (to.x1 - to.x0) / Math.max(1, from.x1 - from.x0);
+    return [k, (to.x0 + to.x1) / 2 - k * (from.x0 + from.x1) / 2, (to.y0 + to.y1) / 2 - k * (from.y0 + from.y1) / 2];
+  };
+  for (let i = 0; i < n; i++) {
+    const t = Math.min(tl.duration, i / POSE_FPS);
+    setFrame(project.format);
+    const b = m.bg ? fitBgPose(poseAt(m.bg, t), W, H) : IDENTITY;
+    bg.push(r(b.s), r(W / 2 + b.x - b.s * W / 2), r(H / 2 + b.y - b.s * H / 2));
+    const g = textLayout(measure, t, project, tl);
+    const p = g.textPose;
+    const text = [p.s, g.tcx + p.x - p.s * g.tcx, g.tcy + p.y - p.s * g.tcy];
+    ar.push(...text.map(r));
+    en.push(...(g.enPose !== IDENTITY && g.enBox && g.enShown ? map(g.enBox, g.enShown) : text).map(r));
+    title.push(...(g.titlePose !== IDENTITY ? map(g.tBase, g.tShown) : g.inBlock ? text : [1, 0, 0]).map(r));
+  }
+  return { fps: POSE_FPS, ...(m.bg ? { bg } : {}), ar, en, title };
 }
