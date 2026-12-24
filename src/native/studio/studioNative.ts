@@ -26,6 +26,12 @@ interface StudioPlugin {
   previewPause(): Promise<void>;
   previewSeek(o: { t: number }): Promise<void>;
   previewClose(): Promise<void>;
+  timelineOpen(o: Rect & { hidden?: boolean }): Promise<void>;
+  timelineSpec(o: { spec: string }): Promise<void>;
+  timelineView(o: { left: number; pps: number; vy: number }): Promise<void>;
+  timelinePeaks(o: { data: string; rate: number }): Promise<void>;
+  timelineThumb(o: { key: string; png: string }): Promise<void>;
+  timelineClose(): Promise<void>;
   addListener(e: 'previewTime', f: (e: { t: number; playing: boolean }) => void): Promise<PluginListenerHandle>;
   addListener(e: 'previewEnded' | 'previewReady', f: () => void): Promise<PluginListenerHandle>;
   addListener(e: 'previewFail', f: (e: { error: string }) => void): Promise<PluginListenerHandle>;
@@ -247,4 +253,59 @@ export class NativePreview {
     this.open = false;
     if (this.wavName) void Studio.drop({ names: [this.wavName] });
   }
+}
+
+/** The timeline drawn by the phone (StudioTimeline.java) over the page's spine canvas, which keeps the gestures. */
+export class NativeTimeline {
+  private q: Promise<unknown> = Promise.resolve();
+  private rect = '';
+  private dead = false;
+  onFail: (why: unknown) => void = () => {};
+  constructor(private box: () => DOMRect, private playing: () => boolean) {}
+  private run(f: () => Promise<unknown>) { this.q = this.q.then(() => (this.dead ? undefined : f())).catch((e) => { if (!this.dead) this.onFail(e); }); }
+  /** Opens or moves the view where the page's canvas is (call each frame: it only talks when the place changed). */
+  place(show: boolean) {
+    const r = this.box(), k = `${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.width)},${Math.round(r.height)},${show}`;
+    if (k === this.rect) return;
+    const first = !this.rect;
+    this.rect = k;
+    this.run(() => Studio.timelineOpen({ x: r.x, y: r.y, w: r.width, h: r.height, hidden: !show }).then(() => { if (first) this.flush(); }));
+  }
+  private pending: { spec?: object; view?: [number, number, number]; peaks?: [Float32Array, number] } = {};
+  private flush() {
+    const p = this.pending;
+    this.pending = {};
+    if (p.peaks) this.peaks(...p.peaks);
+    if (p.spec) this.spec(p.spec);
+    if (p.view) this.view(...p.view);
+  }
+  readonly mirror = {
+    spec: (s: object) => this.spec(s),
+    view: (l: number, p: number, v: number) => this.view(l, p, v),
+    peaks: (p: Float32Array, rate: number) => this.peaks(p, rate),
+    thumb: (key: string, img: HTMLImageElement) => this.thumb(key, img),
+    follows: () => this.playing(),
+  };
+  spec(s: object) { if (!this.rect) { this.pending.spec = s; return; } const t = JSON.stringify(s); this.run(() => Studio.timelineSpec({ spec: t })); }
+  view(l: number, p: number, v: number) {
+    if (!this.rect) { this.pending.view = [l, p, v]; return; }
+    void Studio.timelineView({ left: l, pps: p, vy: v }).catch(() => {}); // (not queued: the newest wins, never late)
+  }
+  peaks(p: Float32Array, rate: number) {
+    if (!this.rect) { this.pending.peaks = [p, rate]; return; }
+    const u8 = new Uint8Array(p.buffer, p.byteOffset, p.byteLength);
+    let bin = '';
+    for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode(...u8.subarray(i, i + 0x8000));
+    const data = btoa(bin);
+    this.run(() => Studio.timelinePeaks({ data, rate }));
+  }
+  thumb(key: string, img: HTMLImageElement) {
+    const c = document.createElement('canvas'), h = 52 * 2, w = Math.max(1, Math.round((h * img.naturalWidth) / Math.max(1, img.naturalHeight)));
+    c.width = w; c.height = h;
+    c.getContext('2d')!.drawImage(img, 0, 0, w, h);
+    let png = '';
+    try { png = c.toDataURL('image/jpeg', 0.85).split(',')[1] ?? ''; } catch { return; } // (a picture from elsewhere without CORS)
+    this.run(() => Studio.timelineThumb({ key, png }));
+  }
+  close() { this.dead = true; void Studio.timelineClose().catch(() => {}); }
 }

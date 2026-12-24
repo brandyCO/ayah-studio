@@ -38,7 +38,8 @@ final class StudioPreview extends TextureView implements TextureView.SurfaceText
     private StudioRender render;
     private float duration;
     private MediaPlayer player;
-    private boolean playing, dirty = true, tick;
+    private volatile boolean playing;
+    private boolean dirty = true, tick;
     private float t, startAt; // reel time shown; where play started (no audio: the wall clock)
     private long startNs;
     private long lastReport;
@@ -132,7 +133,9 @@ final class StudioPreview extends TextureView implements TextureView.SurfaceText
     }
 
     /** Reel time now: the recitation's own clock while it plays (smooth: its timestamp, moved on by the system clock). */
-    private float now() {
+    boolean isPlaying() { return playing; }
+
+    float now() {
         if (!playing) return t;
         if (player != null) {
             try {

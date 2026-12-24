@@ -10,6 +10,7 @@ import { loadMeta, surahText, surahTranslation } from '../src/data/quran';
 import type { TextEffect } from '../src/engine/effects';
 import { W } from '../src/engine/layout';
 import { reelSpec, unsupported } from '../src/native/studio/reelSpec';
+import { createSpine } from '../src/ui/spine';
 
 const q = new URLSearchParams(location.search);
 const width = Number(q.get('w') ?? 720);
@@ -54,6 +55,27 @@ async function main() {
   const k = c.width / W;
   const frame = (t: number) => { ctx.setTransform(k, 0, 0, k, 0, 0); render(ctx, t, p, tl, media); };
   for (let i = 0; i < 3; i++) { frame(1); await new Promise((r) => setTimeout(r, 50)); }
+  if (q.get('spine')) {
+    // The timeline as the page draws it, beside what it hands the phone (android/parity: StudioTimeline).
+    const sel = q.get('sel');
+    const sp = createSpine({ timeline: () => tl, plan: () => plan, time: () => Number(q.get('t') ?? 2), playing: () => false, scenes: () => p.scenes,
+      transition: () => p.transition, snap: () => false, selection: () => (sel === 'audio' ? { kind: 'audio', index: 1 } : sel === 'scene' ? { kind: 'scene', index: 0 } : null), select: () => {},
+      onScrubStart: () => {}, seek: () => {}, resizeScenes: () => {}, moveScene: () => {}, addScene: () => {}, audioTrim: () => null, trimAudio: () => {}, setGap: () => {},
+      tail: () => 0, setTail: () => {}, keys: () => [1.5], lanes: () => [{ id: 'text', label: 'Text', items: tl.ayat.map((a, i) => ({ id: String(i), from: a.start, to: a.end, label: `Ayah ${a.ayah}`, color: '#5b4a9e', readonly: true })) }] } as Parameters<typeof createSpine>[0]);
+    sp.el.style.cssText = 'position:fixed;left:0;top:0;width:390px;height:200px;background:#000';
+    document.body.append(sp.el);
+    const ac = new OfflineAudioContext(1, 44100 * Math.ceil(tl.duration), 44100), buf = ac.createBuffer(1, 44100 * Math.ceil(tl.duration), 44100), d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.sin(i / 7) * Math.abs(Math.sin(i / 9000)) * (0.3 + 0.7 * Math.abs(Math.sin(i / 50000)));
+    sp.setAudio(buf);
+    await new Promise((r) => setTimeout(r, 300));
+    sp.frame(); await new Promise((r) => requestAnimationFrame(r)); sp.invalidate(); sp.frame();
+    const dump: Record<string, unknown> = {};
+    sp.mirrorTo({ spec: (x) => (dump.spec = x), view: (l, pp, v) => (dump.view = [l, pp, v]), follows: () => false, thumb: () => {},
+      peaks: (pk, rate) => { const u8 = new Uint8Array(pk.buffer.slice(0)); let bin = ''; for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode(...u8.subarray(i, i + 0x8000)); dump.peaks = btoa(bin); dump.rate = rate; } });
+    sp.frame();
+    Object.assign(window, { spineDump: dump });
+    sp.mirrorTo(null); sp.frame();
+  }
   Object.assign(window, {
     dbg: () => tl.ayat.map((a) => ({ seq: a.seq, words: a.words, ev: a.events.map((e) => ({ first: e.first, last: e.last, start: e.start, counts: e.ar.counts, lines: e.ar.lines })) })),
     fxReady: { duration: tl.duration, offsets: plan.offsets, offsets0: plan0.offsets },

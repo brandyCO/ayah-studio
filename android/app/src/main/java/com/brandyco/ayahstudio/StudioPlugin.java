@@ -125,13 +125,15 @@ public class StudioPlugin extends Plugin {
                     preview.setZ(1f);
                 }
                 place(call, parent, web, dpr);
+                if (timeline != null) timeline.follow(preview);
                 if (specText != null) preview.load(new JSONObject(specText), dir(), wav, Math.round(call.getDouble("w", 1.0).floatValue() * dpr));
                 call.resolve();
             } catch (Exception e) { call.reject(String.valueOf(e)); }
         });
     }
 
-    private void place(PluginCall call, ViewGroup parent, WebView web, float dpr) {
+    private void place(PluginCall call, ViewGroup parent, WebView web, float dpr) { place(preview, call, parent, web, dpr); }
+    private void place(android.view.View preview, PluginCall call, ViewGroup parent, WebView web, float dpr) {
         ViewGroup.LayoutParams lp = preview.getLayoutParams();
         lp.width = Math.max(1, Math.round(call.getDouble("w", 1.0).floatValue() * dpr));
         lp.height = Math.max(1, Math.round(call.getDouble("h", 1.0).floatValue() * dpr));
@@ -177,6 +179,67 @@ public class StudioPlugin extends Plugin {
                 if (preview.getParent() instanceof ViewGroup) ((ViewGroup) preview.getParent()).removeView(preview);
                 preview = null;
             }
+            call.resolve();
+        });
+    }
+
+    // ------------------------------------------------------------------ the timeline (StudioTimeline)
+    private StudioTimeline timeline;
+
+    /** Places the timeline over the page's (CSS px of the web view); the page's canvas under it keeps the gestures. */
+    @PluginMethod
+    public void timelineOpen(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            WebView web = getBridge().getWebView();
+            if (web == null || !(web.getParent() instanceof ViewGroup)) { call.reject("no web view"); return; }
+            ViewGroup parent = (ViewGroup) web.getParent();
+            if (timeline == null || timeline.getParent() == null) {
+                timeline = new StudioTimeline(getContext());
+                parent.addView(timeline, parent.indexOfChild(web) + 1, new ViewGroup.LayoutParams(1, 1));
+                timeline.setZ(1f);
+            }
+            place(timeline, call, parent, web, getContext().getResources().getDisplayMetrics().density);
+            timeline.follow(preview);
+            call.resolve();
+        });
+    }
+    @PluginMethod
+    public void timelineSpec(PluginCall call) {
+        try {
+            final JSONObject spec = new JSONObject(call.getString("spec"));
+            getActivity().runOnUiThread(() -> { if (timeline != null) { timeline.setSpec(spec); timeline.follow(preview); } call.resolve(); });
+        } catch (Exception e) { call.reject(String.valueOf(e)); }
+    }
+    @PluginMethod
+    public void timelineView(PluginCall call) {
+        final float l = call.getDouble("left", 0.0).floatValue(), pp = call.getDouble("pps", 60.0).floatValue(), v = call.getDouble("vy", 0.0).floatValue();
+        getActivity().runOnUiThread(() -> { if (timeline != null) timeline.setView(l, pp, v); call.resolve(); });
+    }
+    /** The waveform's peaks: float32 little-endian, base64, `rate` a second. */
+    @PluginMethod
+    public void timelinePeaks(PluginCall call) {
+        try {
+            byte[] b = android.util.Base64.decode(call.getString("data", ""), android.util.Base64.DEFAULT);
+            java.nio.FloatBuffer fb = java.nio.ByteBuffer.wrap(b).order(java.nio.ByteOrder.LITTLE_ENDIAN).asFloatBuffer();
+            final float[] pk = new float[fb.remaining()];
+            fb.get(pk);
+            final float rate = call.getDouble("rate", 500.0).floatValue();
+            getActivity().runOnUiThread(() -> { if (timeline != null) timeline.setPeaks(pk, rate); call.resolve(); });
+        } catch (Exception e) { call.reject(String.valueOf(e)); }
+    }
+    @PluginMethod
+    public void timelineThumb(PluginCall call) {
+        try {
+            byte[] b = android.util.Base64.decode(call.getString("png", ""), android.util.Base64.DEFAULT);
+            final android.graphics.Bitmap bm = android.graphics.BitmapFactory.decodeByteArray(b, 0, b.length);
+            final String key = call.getString("key", "");
+            getActivity().runOnUiThread(() -> { if (timeline != null && bm != null) timeline.thumb(key, bm); call.resolve(); });
+        } catch (Exception e) { call.reject(String.valueOf(e)); }
+    }
+    @PluginMethod
+    public void timelineClose(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            if (timeline != null) { timeline.follow(null); if (timeline.getParent() instanceof ViewGroup) ((ViewGroup) timeline.getParent()).removeView(timeline); timeline = null; }
             call.resolve();
         });
     }

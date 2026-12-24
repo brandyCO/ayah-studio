@@ -2273,6 +2273,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   // the stage, the recitation playing on the phone. The web canvas still draws whenever the phone cannot (a feature
   // not ported yet: `unsupported`), and while a layer is being moved or a dialog covers the stage.
   let nprev: import('../native/studio/studioNative').NativePreview | null = null;
+  let ntl: import('../native/studio/studioNative').NativeTimeline | null = null;
   let nativeOk = false, nativePlaying = false, nAnchorT = 0, nAnchorAt = 0, nSyncTimer = 0, nSeekT = -1, nRect = '';
   void import('../native/studio/studioNative').then(async ({ NativePreview }) => {
     if (!(await NativePreview.available()) || !alive) return;
@@ -2282,6 +2283,12 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     nprev.onFail = (why) => { nativeOk = false; nprev?.show(false); console.warn('native preview', why); };
     nat.sync = syncNative;
     syncNative();
+    // The timeline too (StudioTimeline.java): drawn by the phone, moving on the preview's clock while it plays.
+    const { NativeTimeline } = await import('../native/studio/studioNative');
+    if (!alive) return;
+    ntl = new NativeTimeline(() => (spine.el.querySelector('canvas') ?? spine.el).getBoundingClientRect(), () => nativePlaying);
+    ntl.onFail = (why) => { console.warn('native timeline', why); ntl?.close(); ntl = null; spine.mirrorTo(null); };
+    spine.mirrorTo(ntl.mirror);
   });
   function syncNative() {
     if (!nprev) return;
@@ -2705,6 +2712,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
       void prepareOverlays(project.overlays, t, true)?.then((ch) => { if (ch) dirty = true; });
     }
     spine.frame();
+    if (ntl) ntl.place(!studio.classList.contains('panel-open') && !studio.classList.contains('full') && overlay.hidden && premiereBar.hidden && !document.querySelector('dialog[open]'));
     if (!dirty) return;
     // A phone that cannot keep 60 fps even at the smallest preview plays a steady 30 instead of an
     // uneven 35–50 (each frame the same length looks smoother than more frames at uneven times).
@@ -3082,7 +3090,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     exporting?.abort();
     pause();
     clearTimeout(nSyncTimer);
-    nprev?.close(); nbars?.stop(); barsWatch?.disconnect();
+    nprev?.close(); ntl?.close(); nbars?.stop(); barsWatch?.disconnect();
     void ac?.close();
     for (const m of media) disposeMedia(m);
     URL.revokeObjectURL(resultUrl);
