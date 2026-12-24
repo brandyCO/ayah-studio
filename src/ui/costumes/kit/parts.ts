@@ -62,14 +62,15 @@ export function bareFace(f: Fig, v: View, q: Face, under = ''): string {
 export const bareDeep = (v: View) => deepEgg([0, -4, 0], [51, 70, 48], v, 1e-4);
 
 // ---------- a creature's eyes on a hood
-export interface EyeSpec { /** Where (its right one: x below 0), how big its ball is, which way it looks out. */ at: P3; r: number; dir: P3; /** The eye in it: half its width and height, its iris, its pupil as parts of that. */ w: number; h: number; iris: string; ball: Tone; lid: string; /** Its lid's lit part. */ lit: string; ink: string; white?: string; pupil?: P2; slant?: number; /** Wide awake instead of heavy-lidded: a large iris (its lower glow, its pupil), two lights, one lash line that runs out to a point. */ open?: { glow: string; pupil: string } }
+export interface EyeSpec { /** Where (its right one: x below 0), how big its ball is, which way it looks out. */ at: P3; r: number; dir: P3; /** The eye in it: half its width and height, its iris, its pupil as parts of that. */ w: number; h: number; iris: string; ball: Tone; lid: string; /** Its lid's lit part. */ lit: string; ink: string; white?: string; pupil?: P2; slant?: number; /** Wide awake instead of heavy-lidded: a large iris (its lower glow, its pupil), two lights, one lash line that runs out to a point. */ open?: { glow: string; pupil: string }; /** The bone it is on, when the creature's head moves by itself. */ on?: string }
 /** Where eyes look, one drawing each: an eye does not glide, it jumps. */
 export const LOOKS = [-0.95, -0.35, 0.3, 1];
 /** Param `look` (0..3) and channel `lid` (0 open, 1 shut) move them: `watch`. */
 export function hoodEye(e: EyeSpec, i: 0 | 1, v: View, k: Kit, s: number): Piece[] {
+  const on = e.on ?? 'head';
   const d = i ? 1 : -1, o: P3 = [d * Math.abs(e.at[0]), e.at[1], e.at[2]], ball = new Egg(o, [e.r, e.r, e.r]), dir: P3 = [d * e.dir[0], e.dir[1], e.dir[2]], fc = ball.face(dir, v), D = ball.outline(v), deep = deepEgg(o, [e.r, e.r, e.r], v), u = e.r / 23, sl = e.slant ?? 5;
   const c = ball.pt(dir), q = Math.max(0, fc), x = v.x(c), w = e.w * (0.3 + 0.7 * q), y = c[1] + 1 * u, h = e.h, dr = d * sl * q, white = poly(oval(x, y, w, h, 60)), [pw, ph] = e.pupil ?? [0.4, 0.48];
-  const parts: Piece[] = [{ name: `ball${i}`, svg: mass([D], e.ball, { dx: -8 * u, dy: -7 * u }), deep, on: 'head' }];
+  const parts: Piece[] = [{ name: `ball${i}`, svg: mass([D], e.ball, { dx: -8 * u, dy: -7 * u }), deep, on }];
   if (fc <= -0.3) return parts;
   const ly = y, seen = (look: number) => { const ix = x + look * 7 * u * q, iris = poly(oval(ix, y + 3 * u, w * 0.62, h * 0.7, 40)); return inside(D, fill(white, e.white ?? '#FFF8EA') + inside(white, fill(iris, e.iris) + fill(poly(oval(ix, y + 3 * u, w * pw, h * ph, 36)), '#2A1414') + fill(poly(oval(ix - w * 0.26, y + 2.5 * u, 3.4 * u * q, 3.6 * u, 24)), '#fff') + fill(`M${n2(x - 40)},${n2(y - 44)}H${n2(x + 40)}V${n2(ly - 4 + dr * 2)}Q${n2(x)},${n2(ly + 14 * u)} ${n2(x - 40)},${n2(ly - 4 - dr * 2)}Z`, e.ball.sh, ' fill-opacity=".34"'))); };
   const out = Math.sign(v.x([d, 0, 0]) || d), wq = e.w * (0.35 + 0.65 * q), awake = (look: number) => {
@@ -77,13 +78,13 @@ export function hoodEye(e: EyeSpec, i: 0 | 1, v: View, k: Kit, s: number): Piece
     const dot = (c: string, a: number, b: number, dx: number, dy: number, o = '') => fill(poly(oval(ix + dx, iy + dy, a, b, 36)), c, o), lash = fill(leaf(soften([[X(-out), y + 2 * u], [X(-out * 0.72), y - h * 0.9], [X(out * 0.15), y - h * 1.06], [X(out * 0.84), y - h * 0.74], [X(out * 1.1), y - h * 0.22]], 10), 5.4 * u * (0.55 + 0.45 * q), true), e.ink);
     return inside(D, fill(D1, e.white ?? '#FFF9EE') + inside(D1, dot(e.iris, wq * 0.78, h * 0.84, 0, 0) + dot(e.open!.glow, wq * 0.6, h * 0.36, 0, h * 0.32) + dot(e.open!.pupil, wq * 0.42, h * 0.5, 0, 0) + dot('#FFFFFF', 4.6 * u * (0.5 + 0.5 * q), 5 * u, -wq * 0.3, -h * 0.34) + dot('#FFFFFF', 2 * u, 2.2 * u, wq * 0.32, h * 0.3, ' fill-opacity=".85"')) + lash);
   };
-  LOOKS.forEach((l, j) => parts.push({ name: `look${i}${j}`, svg: (e.open ? awake : seen)(l), deep, on: 'head', cell: 12, when: { by: `look${s}`, is: j } }));
+  LOOKS.forEach((l, j) => parts.push({ name: `look${i}${j}`, svg: (e.open ? awake : seen)(l), deep, on, cell: 12, when: { by: `look${s}`, is: j } }));
   // (its lid: a cloth that comes down over the ball, its edge a soft curve)
   const ox = v.x(o), R = e.r + 0.4, edge = (X: number, lid: number) => { const t = (X - x + 44 * u) / (88 * u), a = y - h + 2 * h * lid - 9 * u, m = dr * 2.4; return (1 - t) ** 2 * (a - m) + 2 * t * (1 - t) * (a + 18.5 * u) + t * t * (a + m); };
-  parts.push(skin(`lid${i}@${s}`, { svg: `<rect x="-1" y="-1" width="22" height="22" fill="${e.lid}"/><rect x="-1" y="-1" width="9" height="22" fill="${e.lit}"/>`, box: [0, 0, 20, 20] }, k.F.bones, new View(k.F.turns[s]), { cols: 30, rows: 3, deep, hold: () => [['head', 1]], when: k.F.heads.length > 1 ? { by: 'head', is: s } : undefined, keys: { by: 'lid', at: Array.from({ length: 14 }, (_, j) => j / 13), to: (t, a, b) => { const X = ox - R + 2 * R * a, Y = Math.sqrt(Math.max(0, R * R - (X - ox) ** 2)), top = o[1] - Y, low = Math.max(top, Math.min(o[1] + Y, edge(X, t))); return [X, top + (low - top) * b]; } } }));
+  parts.push(skin(`lid${i}@${s}`, { svg: `<rect x="-1" y="-1" width="22" height="22" fill="${e.lid}"/><rect x="-1" y="-1" width="9" height="22" fill="${e.lit}"/>`, box: [0, 0, 20, 20] }, k.F.bones, new View(k.F.turns[s]), { cols: 30, rows: 3, deep, hold: () => [[on, 1]], when: k.F.heads.length > 1 ? { by: 'head', is: s } : undefined, keys: { by: 'lid', at: Array.from({ length: 14 }, (_, j) => j / 13), to: (t, a, b) => { const X = ox - R + 2 * R * a, Y = Math.sqrt(Math.max(0, R * R - (X - ox) ** 2)), top = o[1] - Y, low = Math.max(top, Math.min(o[1] + Y, edge(X, t))); return [X, top + (low - top) * b]; } } }));
   if (e.open) return parts;
   const rim = fill(leaf(soften([[x - w * 1.12, ly - 4.4 * u - dr], [x, ly + 2.4 * u], [x + w * 1.12, ly - 4.4 * u + dr]], 10), 7.4 * u, true), e.ink);
-  parts.push({ name: `rim${i}`, svg: rim, deep, on: 'head', morph: [{ by: 'rim', d: () => [0, 2 * h, 0] }], cell: 12 });
+  parts.push({ name: `rim${i}`, svg: rim, deep, on, morph: [{ by: 'rim', d: () => [0, 2 * h, 0] }], cell: 12 });
   return parts;
 }
 /** Where its eyes look and when they blink (a costume's `own` calls it). */
