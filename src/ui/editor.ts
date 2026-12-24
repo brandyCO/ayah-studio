@@ -20,7 +20,7 @@ import { TEXT_EFFECTS } from '../engine/effects';
 import { exportVideo } from '../engine/export';
 import { STATUS_LIMIT, statusParts } from '../engine/status';
 import { FORMATS, H, isFormat, setFrame, W, type Format } from '../engine/layout';
-import { FONT_EN, FONT_EN_ROUND, FONT_EN_SANS, AR_SIZE_MAX, AR_SIZE_MEDIUM, AR_SIZE_MIN, clampArSize, nearestTextSize, type EnFont, type TitlePos, type TitleSize } from '../engine/layout';
+import { FONT_EN, FONT_EN_ELEGANT, FONT_EN_ROUND, FONT_EN_SANS, AR_SIZE_MAX, AR_SIZE_MEDIUM, AR_SIZE_MIN, clampArSize, nearestTextSize, type EnFont, type TitlePos, type TitleSize } from '../engine/layout';
 import { applyMood, COLOURS, currentMood, darkOf, GRADES, GRAIN_DEFAULT, MOODS, SCRIM_STRENGTH, VIGNETTE_DEFAULT } from '../engine/moods';
 import {
   applyLook, cleanDedication, DEDICATION_MAX, giveEnding, OUTRO, TAIL_MAX, type Look, frameStyle, lookOf, MAX_AYAT, newProject, pacing, PAUSES, restoreProject,
@@ -81,6 +81,7 @@ const MODES: { value: TextMode; label: string }[] = [
 
 /** Text effects by kind, for the effect picker. */
 const EFFECT_GROUPS: { label: string; items: TextEffect[] }[] = [
+  { label: ui('ed.fx.recited'), items: ['recite', 'cascade', 'goldline'] }, // word by word, on the reciter's timings
   { label: ui('ed.fx.motion'), items: ['fade', 'rise', 'descend', 'drift', 'still'] },
   { label: ui('ed.fx.focus'), items: ['blur-in', 'focus', 'mist', 'dissolve'] },
   { label: ui('ed.fx.light'), items: ['glow', 'sweep', 'bloom'] },
@@ -1336,7 +1337,8 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
       row(ui('ed.font'), chips<EnFont>([ // each name drawn in its own font: a live preview
         { value: 'serif', label: ui('ed.serif'), style: `font-family:${FONT_EN}` },
         { value: 'sans', label: ui('ed.sans'), style: `font-family:${FONT_EN_SANS}` },
-        { value: 'round', label: ui('ed.round'), style: `font-family:${FONT_EN_ROUND};font-weight:600` }], () => project.enFont, (v) => { project.enFont = v; rebuild(); })),
+        { value: 'round', label: ui('ed.round'), style: `font-family:${FONT_EN_ROUND};font-weight:600` },
+        { value: 'elegant', label: ui('ed.elegant'), style: `font-family:${FONT_EN_ELEGANT};font-weight:600` }], () => project.enFont, (v) => { project.enFont = v; rebuild(); })),
       section(ui('tr.which')),
       translationList(() => project.translation ?? currentTranslation(), (id) => {
         project.translation = id;
@@ -2272,6 +2274,11 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   // --- the preview drawn by the phone (Android 12+, feature nativeStudio): the native export's own renderer over
   // the stage, the recitation playing on the phone. The web canvas still draws whenever the phone cannot (a feature
   // not ported yet: `unsupported`), and while a layer is being moved or a dialog covers the stage.
+  /** A native Studio part that failed (today's Studio takes over): to the crash reports, so the first phone runs show it. */
+  const reportNative = (part: string, why: unknown) => {
+    console.warn(`native studio ${part}`, why);
+    void import('../errors').then((m) => m.sentry()).then((S) => S?.captureMessage(`native studio ${part}: ${String(why)}`, { level: 'warning', tags: { studio: part } })).catch(() => {});
+  };
   let nprev: import('../native/studio/studioNative').NativePreview | null = null;
   let ntl: import('../native/studio/studioNative').NativeTimeline | null = null;
   let nativeOk = false, nativePlaying = false, nAnchorT = 0, nAnchorAt = 0, nSyncTimer = 0, nSeekT = -1, nRect = '';
@@ -2280,14 +2287,14 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     nprev = new NativePreview(() => canvas.getBoundingClientRect());
     nprev.onTime = (x, on) => { if (nativePlaying) { nAnchorT = x; nAnchorAt = performance.now(); if (!on) nativePlaying = false; } };
     nprev.onEnded = () => { if (nativePlaying) { nAnchorT = tl?.duration ?? nAnchorT; pause(); } };
-    nprev.onFail = (why) => { nativeOk = false; nprev?.show(false); console.warn('native preview', why); };
+    nprev.onFail = (why) => { nativeOk = false; nprev?.show(false); reportNative('preview', why); };
     nat.sync = syncNative;
     syncNative();
     // The timeline too (StudioTimeline.java): drawn by the phone, moving on the preview's clock while it plays.
     const { NativeTimeline } = await import('../native/studio/studioNative');
     if (!alive) return;
     ntl = new NativeTimeline(() => (spine.el.querySelector('canvas') ?? spine.el).getBoundingClientRect(), () => nativePlaying);
-    ntl.onFail = (why) => { console.warn('native timeline', why); ntl?.close(); ntl = null; spine.mirrorTo(null); };
+    ntl.onFail = (why) => { reportNative('timeline', why); ntl?.close(); ntl = null; spine.mirrorTo(null); };
     spine.mirrorTo(ntl.mirror);
   });
   function syncNative() {
@@ -2321,7 +2328,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
       return !studio.classList.contains('full') && (k === 'top' || !studio.classList.contains('panel-open'));
     };
     nbars = studioBars(box, up, (why) => {
-      console.warn('native studio bars', why);
+      reportNative('bars', why);
       nbars?.stop(); nbars = null; barsWatch?.disconnect();
       studio.classList.remove('nbars');
     });
@@ -2951,12 +2958,13 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
       let coverJpeg: Blob | null = null;
       // The phone's own engine when it can make this reel (Android 12+, flag nativeStudio); else the web engine.
       const { nativeExportFor, exportVideoNative } = await import('../native/studio/studioNative');
-      const native = (await nativeExportFor(project, tl!)).ok;
+      let native = (await nativeExportFor(project, tl!)).ok;
       const run = (p: typeof path) => native
         ? exportVideoNative({ project: structuredClone(project), timeline: tl!, audio: audio!, media: [...media], height: quality, signal, onProgress: setProgress, onCover: (b) => { coverJpeg = b; } })
           .catch((e) => {
             if (signal.aborted) throw e;
-            console.warn('Native export failed, using the web engine', e);
+            reportNative('export', e);
+            native = false; // (the web engine's container, mp4 or webm)
             return exportVideo({ project: structuredClone(project), timeline: tl!, audio: audio!, media: [...media], path: p, height: quality, signal, onProgress: setProgress, onCover: (b) => { coverJpeg = b; } });
           })
         : exportVideo({

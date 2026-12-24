@@ -1118,6 +1118,7 @@
   "hm.monthsSub": "Meet your goals through a Hijri month to win its badge."
  },
  "studio": {
+  "ed.fx.recited": "As recited",
   "ed.fx.motion": "Fade & motion",
   "ed.fx.focus": "Soft focus",
   "ed.fx.light": "Light",
@@ -1379,6 +1380,7 @@
   "ed.serif": "Serif",
   "ed.sans": "Sans",
   "ed.round": "Round",
+  "ed.elegant": "Elegant",
   "ed.layout": "Layout",
   "ed.top": "Top",
   "ed.below-the-ayah": "Below the ayah",
@@ -5019,6 +5021,9 @@
   "fx.push": "Slow push",
   "fx.descend": "Descend",
   "fx.still": "Still",
+  "fx.recite": "As recited",
+  "fx.cascade": "Depth focus",
+  "fx.goldline": "Golden line",
   "tr.crossfade": "Crossfade",
   "tr.blur": "Blur dissolve",
   "tr.black": "Dip to black",

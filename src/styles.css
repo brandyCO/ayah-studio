@@ -755,6 +755,9 @@ body[data-view="reel"] .chip.on, body[data-view="reel"] .tab.on { background: va
 @keyframes fx-bloom { 0% { opacity: 0; text-shadow: 0 0 22px #fff } 30% { opacity: 1; text-shadow: 0 0 18px #fff } 75% { opacity: 1; text-shadow: none } 100% { opacity: 0 } }
 @keyframes fx-sweep { 0% { opacity: 0; background-position: 150% 0 } 20% { opacity: 1; background-position: 150% 0 } 80% { opacity: 1; background-position: -50% 0 } 100% { opacity: 0; background-position: -50% 0 } }
 @keyframes fx-ink { 0% { clip-path: inset(0 0 0 100%) } 55%, 85% { clip-path: inset(0 0 0 0); opacity: 1 } 100% { clip-path: inset(0 0 0 0); opacity: 0 } }
+@keyframes fx-recite { 0% { opacity: 0; filter: blur(4px); transform: translateY(9px) } 35%, 80% { opacity: 1; filter: none; transform: none; text-shadow: 0 0 10px #fff9 } 100% { opacity: 0 } }
+@keyframes fx-cascade { 0% { opacity: 0; filter: blur(5px); transform: scale(1.2) } 40%, 80% { opacity: 1; filter: none; transform: none } 100% { opacity: 0 } }
+@keyframes fx-goldline { 0% { opacity: 0; color: #fff } 30% { opacity: 1; color: #f2c46b; text-shadow: 0 0 10px #f2c46b88 } 80% { opacity: 1; color: #fff } 100% { opacity: 0 } }
 @keyframes fx-settle { 0% { opacity: 0; transform: scale(1.18) } 40%, 80% { opacity: 1; transform: none } 100% { opacity: 0 } }
 @keyframes fx-zoom { 0% { opacity: 0; transform: scale(.82) } 40%, 80% { opacity: 1; transform: none } 100% { opacity: 0 } }
 @keyframes fx-push { 0% { opacity: 0; transform: scale(1) } 25% { opacity: 1 } 85% { opacity: 1; transform: scale(1.12) } 100% { opacity: 0; transform: scale(1.12) } }
@@ -762,6 +765,7 @@ body[data-view="reel"] .chip.on, body[data-view="reel"] .tab.on { background: va
 .fx-drift { animation-name: fx-drift } .fx-still { animation-name: fx-still } .fx-blur-in { animation-name: fx-blur }
 .fx-focus { animation-name: fx-focus } .fx-mist { animation-name: fx-mist } .fx-dissolve { animation-name: fx-dissolve }
 .fx-glow { animation-name: fx-glow } .fx-bloom { animation-name: fx-bloom } .fx-ink { animation-name: fx-ink }
+.fx-recite { animation-name: fx-recite } .fx-cascade { animation-name: fx-cascade } .fx-goldline { animation-name: fx-goldline }
 .fx-settle { animation-name: fx-settle } .fx-zoom { animation-name: fx-zoom } .fx-push { animation-name: fx-push }
 .fx-sweep {
   animation-name: fx-sweep; color: transparent; background: linear-gradient(100deg, #fff 40%, #ffe9b0 50%, #fff 60%) 0 0 / 250% 100%;
