@@ -165,3 +165,223 @@ export function hi5Beats(k: number, A: number, bottom: number, head: number) {
   const { up } = flightOf(k, A), hit = up + 0.02;
   return { h, in: when(0, d, vis), out: when(up, d, (t) => !vis(t)), hit, fall: hit + 0.3, look: Math.max(0.08, up - 0.34), below: (y: number) => when(up, d, (t) => h(t) < y) };
 }
+
+// ---------- The hop (owner 2026-12-24, on the card "how 5 and 10 in a row move in the air": "duolinog ryhtym is like a
+// real jump"). Duolingo's own clip, measured frame by frame (rulebook section 16): a crouch of 0.13 s, up in 0.2 s, a
+// top that lasts 0.6–0.73 s while the arms pump every 0.1 s, down in 0.2 s, a squash of two frames on landing; the hop
+// is a quarter of the body's height. A long top only reads as a jump when the hop is small and busy, so nothing is still
+// up there: the arms swap every 0.1 s, the hips and the hem answer each beat, and the body itself keeps drifting (up to
+// the middle of the top, then a little down) instead of locking. He comes on and goes off the way the owner asked on
+// 2026-12-23: up from under the screen (a real jump onto his spot, under the one gravity) and out of the bottom.
+
+/** The hop's height (units): a quarter of the body (the head's top is about 232 above the feet). */
+export const HOP = 60;
+/** Where his feet stand (units above the scene's ground) for a hop whose top is `A`. */
+export const hopStand = (A: number) => A - HOP;
+/** A real jump from `k` under the scene's ground onto his spot `S`, rising `over` above it first (s). */
+function jumpOn(k: number, S: number, over = 30) {
+  const top = Math.sqrt((2 * (k + S + over)) / G);
+  return { top, land: top + Math.sqrt((2 * over) / G), over };
+}
+/** The way off: a small hop of `X` and the fall out of the bottom (160 under where he started), from `t0` (s). */
+function jumpOff(t0: number, k: number, S: number, X = 34) {
+  const top = t0 + Math.sqrt((2 * X) / G);
+  return { top, end: top + Math.sqrt((2 * (X + S + k + 160)) / G), X };
+}
+/** The hop itself from `t0`: up 0.2 s, the top 0.6 s, down 0.2 s (Duolingo's rhythm). */
+const HOP_UP = 0.2, HOP_TOP = 0.6, HOP_DOWN = 0.2;
+/** Fists pumping, one up and one down, swapping every 0.1 s from `t0` to `t1` (`first` the hand that goes up first),
+ *  the body answering each beat: a lean towards the raised fist, the hips the other way, the hem kicking. */
+function pumps(t0: number, t1: number, first: 0 | 1): Key[] {
+  const out: Key[] = [];
+  const UP = [[-0.3, -1.12], [0.3, -1.12]], DN = [[-0.58, 0.08], [0.58, 0.08]];
+  for (let i = 0, t = t0; t <= t1 + 1e-6; i++, t += 0.1) {
+    const a = (i + first) % 2, s = a ? 1 : -1;
+    out.push({ t, e: 'io', h0: a ? DN[0] : UP[0], h1: a ? UP[1] : DN[1], tilt: 3 * s, hip: -2 * s, bend: 2 * s, sq: i % 2 ? 0.985 : 1.03, flare: i % 2 ? 0.14 : 0.3, dip: i % 2 ? 0.8 : -0.6 });
+  }
+  return out;
+}
+
+/** Five in a row, the hop. He jumps up onto his spot from under the screen, eyes on the 5 (wide eyes as he sees it) and
+ *  lands with a squash; his eyes come to you, he crouches (arms back, a set grin) and hops: up in 0.2 s into the hit, one
+ *  fist high at the 5 and the other hand open to you (four frames), then six beats of fists pumping at the top, laughing
+ *  at you, down in 0.2 s with his arms out, a two-frame squash, a nod at you ("yes!"), and he hops off and falls out of
+ *  the bottom, arms floating up. `k` how far under the scene's ground he starts, `A` the top of the hop. */
+export const HOP5_MS = 2750;
+function hop5Keys(k: number, A: number): Key[] {
+  const S = hopStand(A), on = jumpOn(k, S), L = on.land;
+  const c0 = L + 0.17, t0 = c0 + 0.13, hit = t0 + HOP_UP, down = hit + HOP_TOP, land = down + HOP_DOWN;
+  const off = jumpOff(land + 0.36, k, S);
+  const keys: Key[] = [
+    // Up from under the screen, stretched by the speed, the arms trailing, eyes up at the 5.
+    { t: 0, h: -k, sq: 1.12, flare: -0.16, h0: [-0.2, 0.96], h1: [0.4, 0.84], open: [false, false], look: [0, -2.2], snap: 1.5, arm: 1.6, wob: 1 },
+    { t: on.top * 0.45, open: [true, true] },
+    { t: on.top, e: 'o2', h: S + on.over },
+    // He sees it on the way up: wide eyes first, then the arms come out to land.
+    { t: on.top - 0.12, face: 'wow', look: [0, -2.6] },
+    { t: on.top + 0.02, e: 'o3', sq: 1.02, flare: 0.1, h0: [-0.7, 0.28], h1: [0.72, 0.24] },
+    // Lands on his spot: a two-frame squash, the hem puffing out, then the springs settle it.
+    { t: L, e: 'i2', h: S, sq: 1.04 },
+    { t: L + 0.01, sq: 0.86, dip: 3, flare: 0.28, h0: [-0.74, 0.36], h1: [0.76, 0.32], snap: 1.6, wob: 1.3 },
+    { t: L + 0.077, sq: 0.86, dip: 3 },
+    { t: L + 0.17, e: 'o3', sq: 1, dip: 0, flare: 0.05 },
+    // His eyes come to you.
+    { t: L + 0.08, look: [0, -2.4] },
+    { t: L + 0.14, e: 'o3', look: [0, 0], face: 'excited' },
+    // The crouch (0.13 s): squashed, leaning away from the side he will punch, both arms swung down and back, a set grin.
+    { t: c0, face: 'set', open: [false, false], h0: [-0.62, 0.3], h1: [0.62, 0.28], tilt: 0 },
+    { t: t0, e: 'io', sq: 0.84, dip: 5, tilt: -3, bend: -2, flare: -0.08, h0: [-0.44, 0.72], h1: [0.42, 0.74] },
+    // Up in 0.2 s, stretched, into the hit at the top: fist high at the 5, the other hand open to you (four frames).
+    { t: t0 + 0.09, e: 'o2', sq: 1.12, dip: -2, tilt: 2, bend: 3, flare: -0.12, h0: [-0.6, -0.02], h1: [0.3, -0.7] },
+    { t: hit - 0.02, open: [true, false] },
+    { t: hit, e: 'o2', sq: 1.12, dip: -4, tilt: 5, bend: 6, flare: 0.22, h0: [-0.84, -0.22], h1: [0.32, -1.12], hz: [0.45, 0], snap: 2.2, arm: 2.4, wob: 1.6 },
+    { t: hit + 0.067, sq: 1.12, dip: -4, tilt: 5, bend: 6, h0: [-0.84, -0.22], h1: [0.32, -1.12] },
+    { t: hit + 0.03, face: 'laugh' },
+    // The top: fists pumping every 0.1 s, laughing at you; the body never still.
+    { t: hit + 0.08, open: [false, false], hz: [0, 0], snap: 1.9, arm: 2.4 },
+    ...pumps(hit + 0.13, down - 0.07, 0),
+    { t: down, e: 'io', h0: [-0.56, -0.96], h1: [0.56, -0.96], tilt: 0, hip: 0, bend: 0, sq: 1.04, flare: 0.2, dip: 0 },
+    // Down in 0.2 s, the arms out to land.
+    { t: down + 0.14, e: 'o3', h0: [-0.8, 0.08], h1: [0.8, 0.06], sq: 1.06, flare: 0.3 },
+    // Lands: a two-frame squash, then settled.
+    { t: land, sq: 1.06 },
+    { t: land + 0.01, sq: 0.84, dip: 4, flare: 0.34, h0: [-0.76, 0.34], h1: [0.78, 0.3], snap: 1.6, wob: 1.4 },
+    { t: land + 0.077, sq: 0.84, dip: 4 },
+    { t: land + 0.18, e: 'o3', sq: 1, dip: 0, flare: 0.05 },
+    // Shares it: grinning at you, one hand open to you, a nod ("yes!").
+    { t: land + 0.06, face: 'happy' },
+    { t: land + 0.2, e: 'o3', h0: [-0.72, -0.1], h1: [0.5, 0.36], hz: [0.4, 0], open: [true, false] },
+    { t: land + 0.24, e: 'io', dip: 3 },
+    { t: land + 0.32, e: 'io', dip: -0.5 },
+    // Off: a quick crouch, a small hop, and the fall out of the bottom, arms floating up.
+    { t: off.top - 0.087 - 0.08, sq: 1, dip: 0 },
+    { t: off.top - 0.087, e: 'io', h: S, sq: 0.9, dip: 3, hz: [0, 0] },
+    { t: off.top, e: 'o2', h: S + off.X, sq: 1.06, dip: -1, flare: 0.2 },
+    { t: off.top + 0.2, e: 'o2', h0: [-0.64, -0.76], h1: [0.5, -0.92], open: [true, true], flare: 0.4 },
+    { t: off.end, e: 'i2', h: -k - 160, sq: 1.1 },
+  ];
+  // (the hop's own height: up in 0.2 s to most of it, drifting up to the middle of the top and a little down, down in 0.2 s)
+  keys.push({ t: t0, h: S }, { t: hit, e: 'o2', h: S + HOP * 0.88 }, { t: hit + HOP_TOP / 2, e: 'io', h: A }, { t: down, e: 'io', h: S + HOP * 0.9 }, { t: land, e: 'i2', h: S });
+  return keys.sort((a, b) => a.t - b.t);
+}
+function hop5Chart(k: number, A: number): Chart {
+  const key = `p|${Math.round(k)}|${Math.round(A)}`;
+  let c = charts.get(key);
+  if (!c) {
+    const keys = hop5Keys(k, A);
+    c = { keys, d: Math.max(HOP5_MS / 1000, Math.max(...keys.map((x) => x.t))) };
+    charts.set(key, c); if (charts.size > 8) charts.delete(charts.keys().next().value!);
+  }
+  return c;
+}
+/** The move as the player asks for it (stageMoves.ts MOVES row5h): `t` s in. Its ground is where his feet stand
+ *  (hopStand), so his shadow is on it while he stands and shrinks while he is up. Version 1 is the mirror. */
+export function hop5(t: number, k: number, o: { v?: number; a?: number }): Want {
+  const K = k > 1 ? k : 560, A = o.a ?? 150, w = sample(hop5Chart(K, A), t, (o.v ?? 0) % 2 === 1);
+  w.ty -= hopStand(A);
+  return w;
+}
+
+/** Ten in a row, the hop for two (the high five; contact only between two of the same kind, rulebook section 3). Both
+ *  jump up onto their spots from under the screen, apart; the friend notices the user first and grins, the user catches
+ *  the look a beat later and grins back. They crouch together, near hands cocked, and hop in towards each other: up in
+ *  0.2 s, the hands meet high between them (the impact pose four frames). At the top they spring a little apart: the
+ *  friend shakes the stinging hand every 0.1 s, laughing, while the user pumps both fists; down in 0.2 s, a two-frame
+ *  squash, both turn to you (the user both arms up), and they hop off and fall out of the bottom. Version: bit 0 = the
+ *  side (0 on the left), bit 1 = who (0 the user, 1 the friend). */
+export const HOP10_MS = 2950;
+function hop10Keys(k: number, A: number, friend: boolean): Key[] {
+  const X0 = -HI5_APART, X = -HI5_MEET, S = hopStand(A), on = jumpOn(k, S), L = on.land;
+  const nt = L + (friend ? 0.06 : 0.14), c0 = L + 0.26, t0 = c0 + 0.13, hit = t0 + HOP_UP, down = hit + HOP_TOP, land = down + HOP_DOWN;
+  const off = jumpOff(land + 0.38, k, S);
+  const keys: Key[] = [
+    // Up from under the screen, apart, stretched by the speed, arms trailing, eyes on the 10.
+    { t: 0, h: -k, tx: X0, sq: 1.12, flare: -0.16, h0: [-0.2, 0.96], h1: [0.36, 0.88], open: [false, false], look: [0, -2.2], snap: 1.5, arm: 1.6, wob: 1 },
+    { t: on.top * 0.45, open: [true, true] },
+    { t: on.top, e: 'o2', h: S + on.over },
+    { t: on.top + 0.02, e: 'o3', sq: 1.02, flare: 0.1, h0: [-0.7, 0.28], h1: [0.72, 0.24] },
+    { t: L, e: 'i2', h: S, sq: 1.04 },
+    { t: L + 0.01, sq: 0.86, dip: 3, flare: 0.28, h0: [-0.74, 0.36], h1: [0.76, 0.32], snap: 1.6, wob: 1.3 },
+    { t: L + 0.077, sq: 0.86, dip: 3 },
+    { t: L + 0.17, e: 'o3', sq: 1, dip: 0, flare: 0.05 },
+    // Notice: eyes to the other one first (the eyes lead by four frames), then the grin and a lean in.
+    { t: nt - 0.06, look: [0, -2.2] },
+    { t: nt, e: 'o3', look: [1.9, -0.4], face: friend ? 'wow' : 'happy', tilt: 3 },
+    { t: nt + 0.08, face: 'excited' },
+    // The crouch together (0.13 s): squashed, leaning away, the near hand cocked high and back, a set grin.
+    { t: c0, face: 'set', tilt: 0, h0: [-0.6, 0.3], h1: [0.6, 0.26] },
+    { t: t0, e: 'io', sq: 0.85, dip: 4, tilt: -5, bend: -3, flare: -0.08, h0: [-0.34, 0.5], h1: [0.08, -0.88], look: [1.5, -1.5] },
+    // Up in 0.2 s and in towards each other, the swing at the top: up and in, stretched, the hand flat out to meet the
+    // other's (the impact pose, four frames).
+    { t: t0, tx: X0 },
+    { t: t0 + 0.1, e: 'o2', sq: 1.1, tilt: 3, bend: 2, flare: -0.1, h0: [-0.56, 0.1], h1: [0.5, -0.96] },
+    { t: hit, e: 'o2', tx: X, sq: 1.12, dip: -3, tilt: 10, bend: 8, flare: 0.22, h0: [-0.74, 0.02], h1: [0.9, -0.84], hz: [0, 0.3], snap: 2.2, arm: 2.4, wob: 1.6 },
+    { t: hit + 0.067, tx: X, sq: 1.12, dip: -3, tilt: 10, bend: 8, h0: [-0.74, 0.02], h1: [0.9, -0.84] },
+    { t: hit + 0.02, face: 'laugh' },
+    // Springing a little apart, still up.
+    { t: hit + 0.24, e: 'o3', tx: X - 10, hz: [0, 0], snap: 1.9, arm: 2.4 },
+  ];
+  if (friend) keys.push(
+    // The joke: the friend shakes the stinging hand every 0.1 s, laughing, eyes on it, then to you, the other arm up.
+    { t: hit + 0.1, look: [1.2, -1.2], tilt: 4, bend: 3, sq: 1.04, flare: 0.18 },
+    ...[0, 1, 2, 3, 4].map((i) => ({ t: hit + 0.14 + i * 0.1, e: 'io' as const, h1: i % 2 ? [0.42, -0.42] : [0.52, -0.3], h0: [-0.6, 0.16], sq: i % 2 ? 0.99 : 1.03, hip: i % 2 ? -1.5 : 1.5, flare: i % 2 ? 0.14 : 0.28, dip: i % 2 ? 0.8 : -0.4 })),
+    { t: hit + 0.36, look: [0, 0] },
+    { t: down - 0.02, e: 'io', h0: [-0.5, -0.92], face: 'excited', tilt: 0, hip: 0, bend: 0 },
+  );
+  else keys.push(
+    // The user pumps both fists every 0.1 s, eyes on the friend, then on you.
+    { t: hit + 0.1, look: [1.6, -0.6] },
+    ...pumps(hit + 0.14, down - 0.06, 1),
+    { t: hit + 0.34, e: 'o3', look: [0, 0], face: 'excited' },
+  );
+  keys.push(
+    // Down in 0.2 s, arms out to land, drifting a little further apart.
+    { t: down, e: 'io', h0: [-0.56, -0.9], h1: [0.56, -0.9], tilt: 0, hip: 0, bend: 0, sq: 1.04, flare: 0.2, dip: 0 },
+    { t: down + 0.14, e: 'o3', h0: [-0.8, 0.08], h1: [0.8, 0.06], sq: 1.06, flare: 0.3 },
+    { t: land, e: 'io', tx: X - 14, sq: 1.06 },
+    { t: land + 0.01, sq: 0.84, dip: 4, flare: 0.34, h0: [-0.76, 0.34], h1: [0.78, 0.3], snap: 1.6, wob: 1.4 },
+    { t: land + 0.077, sq: 0.84, dip: 4 },
+    { t: land + 0.18, e: 'o3', sq: 1, dip: 0, flare: 0.05 },
+    // Both turn to you: the user throws both arms up, the friend laughs, one arm up.
+    { t: land + 0.06, look: [0, 0], face: friend ? 'laugh' : 'happy' },
+    { t: land + 0.22, e: 'o3', h0: friend ? [-0.5, -0.92] : [-0.52, -0.94], h1: friend ? [0.6, 0.32] : [0.5, -0.92], open: [true, true] },
+    { t: land + 0.26, e: 'io', dip: 2.5 },
+    { t: land + 0.34, e: 'io', dip: -0.5 },
+    // Off: a quick crouch, a small hop and the fall out of the bottom, drifting apart, arms floating up.
+    { t: off.top - 0.087 - 0.08, sq: 1, dip: 0 },
+    { t: off.top - 0.087, e: 'io', h: S, sq: 0.9, dip: 3, tx: X - 14 },
+    { t: off.top, e: 'o2', h: S + off.X, sq: 1.06, dip: -1, flare: 0.2 },
+    { t: off.top + 0.2, e: 'o2', h0: [-0.62, -0.76], h1: [0.6, -0.8], flare: 0.4 },
+    { t: off.end, e: 'i2', h: -k - 160, tx: X - 34, sq: 1.1 },
+    // (the hop's own height, as the five's)
+    { t: t0, h: S }, { t: hit, e: 'o2', h: S + HOP * 0.88 }, { t: hit + HOP_TOP / 2, e: 'io', h: A }, { t: down, e: 'io', h: S + HOP * 0.9 }, { t: land, e: 'i2', h: S },
+  );
+  return keys.sort((a, b) => a.t - b.t);
+}
+function hop10Chart(k: number, A: number, friend: boolean): Chart {
+  const key = `q|${Math.round(k)}|${Math.round(A)}|${friend ? 1 : 0}`;
+  let c = charts.get(key);
+  if (!c) {
+    const keys = hop10Keys(k, A, friend);
+    c = { keys, d: Math.max(HOP10_MS / 1000, Math.max(...keys.map((x) => x.t))) };
+    charts.set(key, c); if (charts.size > 8) charts.delete(charts.keys().next().value!);
+  }
+  return c;
+}
+/** The move as the player asks for it (stageMoves.ts MOVES hi5h). `v` bit 0: on the right (the mirror); bit 1: the
+ *  friend's part. */
+export function hop10(t: number, k: number, o: { v?: number; a?: number }): Want {
+  const v = o.v ?? 0, K = k > 1 ? k : 560, A = o.a ?? 150, w = sample(hop10Chart(K, A, (v & 2) !== 0), t, (v & 1) === 1);
+  w.ty -= hopStand(A);
+  return w;
+}
+/** The scene's beats for the hop (rowScene.ts), as joy5Beats, plus when the feet land (a haptic tick each). */
+export function hopBeats(pair: boolean, k: number, A: number, bottom: number, head: number) {
+  const c = pair ? hop10Chart(k, A, false) : hop5Chart(k, A), h = (t: number) => heightAt(c, t), d = c.d;
+  const vis = (t: number) => h(t) + head * 1.12 > -bottom;
+  const S = hopStand(A), L = jumpOn(k, S).land, t0 = L + (pair ? 0.39 : 0.3), hit = t0 + HOP_UP, down = hit + HOP_TOP;
+  return {
+    h, in: when(0, d, vis), out: when(down + HOP_DOWN + 0.3, d, (t) => !vis(t)), hit, fall: down, look: pair ? L + 0.14 : L - 0.12,
+    lands: [L, down + HOP_DOWN], below: (y: number) => when(down, d, (t) => h(t) < y),
+  };
+}

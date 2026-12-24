@@ -13,7 +13,7 @@
 import { ct } from '../../i18n/course';
 import { reduced, momentLight } from '../../ui/juice';
 import { AIR, AIR_TOP, AIR_VERSIONS, airArc, airBeats, airOf, type AirArc, type AirBeats } from '../../ui/moveLib';
-import { HI5_APART, hi5Beats, joy5Beats } from '../../ui/actedMoves';
+import { HI5_APART, hi5Beats, hopBeats, hopStand, joy5Beats } from '../../ui/actedMoves';
 import { myFigureCode } from '../../ui/actor';
 import { DEFAULT, encode, parse } from '../../ui/figure';
 import { G } from '../../ui/physics';
@@ -40,7 +40,13 @@ interface Plan {
   numY: number; apex: number; v: number; bottom: number; numUp: number; roof: number;
   /** Played pose to pose (actedMoves.ts): five in a row. */
   acted: boolean;
+  /** The hop (Duolingo's rhythm) instead of the flight from below: he stands on his spot, his shadow under him. */
+  hop: boolean;
 }
+/** How five and ten move: the hop (owner 2026-12-24, "duolinog ryhtym is like a real jump"), or the one flight from
+ *  below the screen it replaced (kept to compare: localStorage flag:rowArc = 1 on this device). */
+export type Rhythm = 'hop' | 'arc';
+export const rowRhythm = (): Rhythm => { try { return localStorage.getItem('flag:rowArc') === '1' ? 'arc' : 'hop'; } catch { return 'hop'; } };
 /** The big number's font size (CSS px) and the bottom of its ink below its centre. */
 const NUM_SIZE = (n: 5 | 10) => (n === 10 ? 132 : 116);
 const inkBelow = (size: number) => { const edge = Math.round(size * 0.06), h = Math.round(size * 1.08) + edge; return -h / 2 + size * 0.9 + edge; };
@@ -50,7 +56,7 @@ const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
  *  as high as keeps the head clear of the number (ten sits the number higher, for a higher flight); the uppercut's fist
  *  just reaches the number, the cartwheel goes a little higher (upside down at the top) and "oops" goes too high, past
  *  the number, which waits for it to fall back clear. */
-function plan(n: 5 | 10, v: number): Plan {
+function plan(n: 5 | 10, v: number, r: Rhythm = 'hop'): Plan {
   const W = innerWidth, H = innerHeight, big = n === 10, pair = isHi(n, v), acted = n === 5 || pair, name = acted ? 'joy' : airOf(v).name;
   // (the pair share the width: each a little smaller, so both fit side by side with room for their arms)
   const aw = Math.round(pair ? Math.min(W * 0.42, 176, H * 0.22) : Math.min(W * 0.46, 188, H * 0.24)), u = aw / FIG_W;
@@ -86,9 +92,11 @@ function plan(n: 5 | 10, v: number): Plan {
     numY = Math.round(ground - (apex + FIST - 12) * u - inkBelow(size));
   }
   apex = Math.round(apex);
-  // (the character is placed with its ground just over the top of its flight, moveLib.ts AIR_TOP: it flies below it)
-  rect.y = ground - Math.round((apex + AIR_TOP + GROUND) * u);
-  return { W, H, aw, u, rect, ground, rise, numY, apex, v, bottom, numUp: (ground - numY) / u, roof: roofOf(numY), acted };
+  // (the character is placed with its ground just over the top of its flight, moveLib.ts AIR_TOP: it flies below it;
+  // the hop's ground is the spot he stands on, so his shadow lies under him)
+  const hop = acted && r === 'hop';
+  rect.y = ground - Math.round(((hop ? hopStand(apex) : apex + AIR_TOP) + GROUND) * u);
+  return { W, H, aw, u, rect, ground, rise, numY, apex, v, bottom, numUp: (ground - numY) / u, roof: roofOf(numY), acted, hop };
 }
 
 /** The template "{n} in a row!" in this language, split round the number: words before it, words after it (a piece
@@ -122,12 +130,12 @@ function bigNumber(s: string, size: number, sc: number) {
   };
 }
 
-let warmed: { n: 5 | 10; v: number; code: string; p: Plan; me: StageActor; fr: StageActor | null } | null = null;
+let warmed: { n: 5 | 10; v: number; r: Rhythm; code: string; p: Plan; me: StageActor; fr: StageActor | null } | null = null;
 /** Ten's versions from HI on are the high five (HI + the side the user is on); below it, ten plays an air move by its
  *  number (kept for the previews). */
 const HI = 100;
 const isHi = (n: 5 | 10, v: number) => n === 10 && v >= HI;
-const moveOf = (n: 5 | 10, v: number) => (n === 5 ? 'row5' : isHi(n, v) ? 'hi5' : 'row10');
+const moveOf = (n: 5 | 10, v: number, hop = false) => (n === 5 ? (hop ? 'row5h' : 'row5') : isHi(n, v) ? (hop ? 'hi5h' : 'hi5') : 'row10');
 /** The version the player is asked for: the side (and for the high five, bit 1 for the friend's part). */
 const trackV = (n: 5 | 10, v: number) => (isHi(n, v) ? v - HI : v);
 /** The key its versions are remembered under and how many it has: five is acted (the move and its mirror), ten is
@@ -152,11 +160,11 @@ export function friendCode(code: string | null | undefined): string | null {
 /** Gets the moment for `n` in a row ready ahead (its pictures and the character's flight, with its turned pictures), so
  *  it starts the instant the answer is checked. Asked when the run reaches 3 (for 5) and 8 (for 10). The move is chosen
  *  here (never the one played last); `v` asks for one (moveLib.ts airOf). */
-export function warmInARow(n: 5 | 10, code?: string | null, v?: number): void {
+export function warmInARow(n: 5 | 10, code?: string | null, v?: number, r: Rhythm = rowRhythm()): void {
   if (!momentsNative() || !stage.stageOn()) return;
   const c = code ?? undefined;
-  if (warmed && warmed.n === n && (v === undefined || warmed.v === v)) return;
-  const mv = chooseV(n, v), p = plan(n, mv), hi = isHi(n, mv);
+  if (warmed && warmed.n === n && warmed.r === r && (v === undefined || warmed.v === v)) return;
+  const mv = chooseV(n, v), p = plan(n, mv, r), hi = isHi(n, mv);
   drawPictures(n, p);
   // (a character got ready for another size or the other count is let go of: its pictures are drawn for its width)
   if (warmed && (warmed.p.aw !== p.aw || !!warmed.fr !== hi)) dropInARow();
@@ -165,10 +173,10 @@ export function warmInARow(n: 5 | 10, code?: string | null, v?: number): void {
   const fr = hi ? warmed?.fr ?? stageActor('cel-actor row-actor', friendCode(c), p.aw) : null;
   // (its turned pictures drawn in quiet moments between answers, kept on the device; asked for at once when it plays)
   if (!reduced()) {
-    void me.warmMove(moveOf(n, mv), p.rise, p.apex, false, trackV(n, mv));
-    if (fr) void fr.warmMove('hi5', p.rise, p.apex, false, (trackV(n, mv) ^ 1) | 2);
+    void me.warmMove(moveOf(n, mv, p.hop), p.rise, p.apex, false, trackV(n, mv));
+    if (fr) void fr.warmMove(moveOf(n, mv, p.hop), p.rise, p.apex, false, (trackV(n, mv) ^ 1) | 2);
   }
-  warmed = { n, v: mv, code: c ?? '', p, me, fr };
+  warmed = { n, v: mv, r, code: c ?? '', p, me, fr };
 }
 /** Lets go of a character got ready for a run that broke (or a lesson left). */
 export function dropInARow(): void { warmed?.me.hide(0, 0); warmed?.fr?.hide(0, 0); warmed = null; }
@@ -239,20 +247,21 @@ function edgeTimes(A: AirArc, bottom: number) {
 /** Plays the moment for `n` (5 or 10) right answers in a row; resolves once it is gone. Nothing without the phone's
  *  moments or the Stage. With Reduce Motion there is no flight: the number fades in over the dim with the character
  *  standing under it, smiling, and fades away again. `v` asks for one move (moveLib.ts airOf), else it is chosen. */
-export async function playInARow(n: 5 | 10, code?: string | null, v?: number): Promise<void> {
+export async function playInARow(n: 5 | 10, code?: string | null, v?: number, r: Rhythm = rowRhythm()): Promise<void> {
   if (!momentsNative() || !stage.stageOn()) return;
-  warmInARow(n, code, v);
+  warmInARow(n, code, v, r);
   const w = warmed;
   if (!w) return;
   warmed = null;
   const { p, me, fr } = w, mv = w.v, acted = p.acted, hi = isHi(n, mv), { name, dir } = acted ? { name: 'joy', dir: mv % 2 ? -1 : 1 } : airOf(mv);
-  const big = n === 10, lite = momentLight(), still = reduced(), g = moveOf(n, mv), dur = still ? 1500 : MOVE_MS[g];
+  const big = n === 10, lite = momentLight(), still = reduced(), g = moveOf(n, mv, p.hop), dur = still ? 1500 : MOVE_MS[g];
   const P = drawPictures(n, p);
   const { W, H, u, ground, numY } = p;
   const cx = W / 2, px = (x: number) => cx + x * u, py = (y: number) => ground - y * u;
   // The flight (one gravity, moveLib.ts; the acted five keyed pose to pose, actedMoves.ts) and what the scene answers
   // it with.
-  const A = airArc(p.rise, p.apex), J = acted ? (hi ? hi5Beats : joy5Beats)(p.rise, p.apex, p.bottom, HEAD) : null;
+  const A = airArc(p.rise, p.apex), J = !acted ? null : p.hop ? hopBeats(hi, p.rise, p.apex, p.bottom, HEAD)
+    : { ...(hi ? hi5Beats : joy5Beats)(p.rise, p.apex, p.bottom, HEAD), lands: [] as number[] };
   const B: AirBeats = J ? {
     // (the number bursts above them as their heads come in; at the hit, sparks at the fist, or where the two hands meet)
     num: J.in + 0.03, hit: false, lines: true, orb: null, splash: -1,
@@ -380,6 +389,8 @@ export async function playInARow(n: 5 | 10, code?: string | null, v?: number): P
     s.hap(ms(E.in), [8]);
     // (the acted five: a light tick as he sees the number; the high five: when the friend's look meets the user's)
     if (J) s.hap(ms(J.look), [6]);
+    // (the hop: a soft tick each time his feet land)
+    for (const t of J?.lands ?? []) s.hap(ms(t), [7]);
     for (const b of B.bursts) s.hap(ms(b.t), b.p > 0.8 ? [14] : [8]);
     if (!B.bursts.some((b) => Math.abs(b.t - numT) < 0.03)) s.hap(nT, [10]);
     if (B.splash > 0) s.hap(ms(B.splash), [12]);
