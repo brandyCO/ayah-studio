@@ -87,7 +87,7 @@ export function suitFace(h: string, f: Fig, deg: number, gloom: string, act: Act
   if (act.lids) {
     const { l, r, arch = 0, shut = false } = act.lids, E = [...after.matchAll(/translate\((-?[\d.]+) -?[\d.]+\) scale\(([\d.]+) 1\) translate\((-?[\d.]+) -?[\d.]+\)"><g class="fg-eyes/g)];
     const L = ([-1, 1] as const).flatMap((d) => { const e = E.find((q) => Math.sign(+q[3]) === -d); return e ? [lidOf(d, (x) => +e[1] + +e[2] * (x + +e[3]), d < 0 ? l : r, arch, shut)] : []; });
-    const art = inside(whole, L.map((q) => inside(q.skin, lit + hood('#8E2C2C')) + fill(q.fold, '#C9684A') + fill(q.edge, LASH)).join('')), nose = after.lastIndexOf('<g transform="translate(', after.indexOf('data-p="n"'));
+    const art = inside(whole, L.map((q) => inside(q.skin, lit + hood('#8E2C2C')) + fill(q.fold, '#C9684A') + fill(q.edge, LASH)).join('')), n = after.indexOf('data-p="n"'), nose = n < 0 ? after.length - 8 : after.lastIndexOf('<g transform="translate(', n); // (straight from the front it has no nose of its own: over all of it, before its last two ends)
     after = after.slice(0, nose).replace(/<path d="M-?\d\.\d+,-12\.81[^"]*" fill="#22160F"\/>/g, '') + art + after.slice(nose);
   }
   return h.slice(0, a) + cheek + hairs + after;
