@@ -86,9 +86,9 @@ export function openRecord(p: Portion) {
   const pg = overlay('class-rec', async (tp: Taps, L: Look, close): Promise<Built> => {
     const st = classKept()?.study, teacher = st?.teacher ?? '', W = innerWidth, O = orange(L), fig = myFigureCode();
     if (step === 'sent') {
-      const ck = await iconArt('check', 30, WHITE);
+      const ck = await iconArt('check', 30, WHITE), H = Math.round(Math.min(340, Math.max(200, innerHeight * 0.4)));
       return { top: await head(tp, L, cl('cl.record'), teacher, () => close()),
-        body: colN({ p: [Math.max(28, Math.round((innerHeight - 620) / 2)), 24, 24, 24], gap: 16, al: 'c' }, fig ? tp.actor('cr-me', fig, 176, 220) : colN({ w: 72, h: 72, r: 36, fit: true, al: 'c', jc: 'c', bg: GO[0], anim: 'pop' }, img(ck, 30)),
+        body: colN({ p: [Math.max(20, Math.round((innerHeight - H - 330) / 2)), 24, 24, 24], gap: 16, al: 'c' }, fig ? tp.actor('cr-me', fig, Math.round(H * 0.8), H) : colN({ w: 72, h: 72, r: 36, fit: true, al: 'c', jc: 'c', bg: GO[0], anim: 'pop' }, img(ck, 30)),
           tx(cl(gone ? 'cl.sent' : 'cl.rc.kept'), 26, L.text, { wt: 900, ta: 'c' }), tx(cl(gone ? 'cl.rc.sentSub' : 'cl.rc.keptSub', { teacher }), 17, L.muted, { wt: 600, ta: 'c' })),
         dock: foot({ p: [12, 16, 16, 16], bg: L.bg }, btn(L, cl('cl.done'), tp.on(() => { haptic(8); close(); }))) };
     }

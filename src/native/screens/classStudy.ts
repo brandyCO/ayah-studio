@@ -153,8 +153,10 @@ function study(root: HTMLElement): () => void {
     const past = old.length ? card(L, { k: 'past', gap: 2, p: [14, 0, 10, 14] }, cap(L, cl('cl.past')), ...await Promise.all(old.map((h) => line(h, true)))) : null;
     const own = await myRecs(tp, L, innerWidth - 68), recs = own.length ? card(L, { k: 'recs', gap: 2, p: [14, 12, 12, 16] }, cap(L, cl('cl.myRecs')), ...own, tx(cl('cl.recGone'), 14, L.muted, { wt: 600, p: [6, 0, 0, 0] })) : null;
     const por = [...st.portions].sort((a, b) => (a.kind === 'new' ? 0 : 1) - (b.kind === 'new' ? 0 : 1));
+    // The green button is on the first portion the teacher does not know is ready.
+    const next = Math.max(0, por.findIndex((p) => !p.ready));
     return { top, body: colN({ p: [14, 16, 60, 16], gap: 16 }, heard.length || cheers.length ? mine.wait(tp, fig) : null, news,
-      ...(por.length ? await Promise.all(por.map(async (p, i) => portionCard(tp, L, p, { k: p.id, quiet: i > 0, who: await me() }))) : [colN({ k: 'none', gap: 14, al: 'c', p: [20, 12, 12, 12] }, stands ? null : await person(fig, 'curious', 170), tx(cl('cl.noPortionS', { teacher: st.teacher }), 18, L.text, { wt: 800, ta: 'c' }), btn(L, t('tab.read'), tp.on(() => nav(lastRead())), 'grey', { w: 220 }))]),
+      ...(por.length ? await Promise.all(por.map(async (p, i) => portionCard(tp, L, p, { k: p.id, quiet: i !== next, who: await me() }))) : [colN({ k: 'none', gap: 14, al: 'c', p: [20, 12, 12, 12] }, stands ? null : await person(fig, 'curious', 170), tx(cl('cl.noPortionS', { teacher: st.teacher }), 18, L.text, { wt: 800, ta: 'c' }), btn(L, t('tab.read'), tp.on(() => nav(lastRead())), 'grey', { w: 220 }))]),
       st.share ? null : row({ jc: 'c' }, pill(cl('cl.shareOff'), L.muted, L)), recs, past) };
   };
 

@@ -94,7 +94,11 @@ export function imageArt(url: string, w: number, h: number): Promise<string> {
 // The personality changes how the user's own character looks at rest, so every picture is keyed by it too.
 /** The full key `drawn` gives a picture. */
 export const drawnKey = (key0: string) => `${key0}~${restFace()}`;
-export function drawn(key0: string, make: () => HTMLElement | SVGElement, w: number, h: number, first = false): Promise<string> {
+/** `lazy`: `make` runs only when the picture's turn comes (a costly drawing, like an award with its person, never holds the
+ *  screen being built; leave it off when `make` reads state that may change before then). `svg`: `make` gives a drawing
+ *  that is an <svg> of its own (shapes and attributes, no page layout), pictured from its markup (svgOwn) instead of
+ *  through the page: an award with its person in about a fifth of the time (24 Dec, 6x CPU: 1.2-2.3 s -> 0.15-0.36 s). */
+export function drawn(key0: string, make: () => HTMLElement | SVGElement, w: number, h: number, first = false, lazy = false, svg = false): Promise<string> {
   const key = drawnKey(key0);
   if (made.has(key)) {
     // Wanted now (`first`: a piece tapped to try on) while it still waits its turn: it goes to the front of the queue.
@@ -108,7 +112,7 @@ export function drawn(key0: string, make: () => HTMLElement | SVGElement, w: num
   const now = Promise.resolve(key);
   made.set(key, now);
   if (hasArt(key)) return now;
-  const el = make() as HTMLElement;
+  let el = lazy ? null : make() as HTMLElement;
   const job = async () => {
     waiting.delete(key);
     await loadKept();
@@ -117,6 +121,7 @@ export function drawn(key0: string, make: () => HTMLElement | SVGElement, w: num
     host.style.cssText = `position:fixed;left:-${w + 4000}px;top:0;width:${w}px;height:${h}px;pointer-events:none;contain:strict`;
     const box = document.createElement('div');
     box.style.cssText = `width:${w}px;height:${h}px;display:flex;align-items:center;justify-content:center`;
+    try { el ??= make() as HTMLElement; } catch { made.delete(key); landed(key, false); return; }
     box.append(el);
     host.append(box);
     document.body.append(host);
@@ -124,6 +129,7 @@ export function drawn(key0: string, make: () => HTMLElement | SVGElement, w: num
     // its place in the queue goes to the next picture, but this one carries on and is sent when done.
     const pic = (async () => {
       try {
+        if (svg) return await svgOwn(key, el!, w, h);
         // Pictures inside (flags, app icons) are decoded first, so the picture never holds an empty box.
         await Promise.all([...box.querySelectorAll('img')].map((i) => i.decode().catch(() => {})));
         await new Promise((r) => { const tm = setTimeout(r, 120); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(tm); r(0); })); });
@@ -138,8 +144,25 @@ export function drawn(key0: string, make: () => HTMLElement | SVGElement, w: num
   pumpDraws();
   return now;
 }
+/** A drawing that is an <svg> of its own, pictured from its markup: what the stylesheet hides in it (a figure's spare
+ *  arms and faces, by class) taken out, the faces its text needs carried inside it, then drawn as an image. Only the
+ *  elements with a class are asked for their style, never every shape (the page picture's cost). */
+async function svgOwn(key: string, el: Element, w: number, h: number): Promise<string> {
+  const src = el instanceof SVGSVGElement ? el : el.querySelector('svg');
+  if (!src) return '';
+  const c = src.cloneNode(true) as SVGSVGElement;
+  const a = src.querySelectorAll('[class]'), b = c.querySelectorAll('[class]');
+  a.forEach((x, i) => { if (getComputedStyle(x).display === 'none') b[i].remove(); });
+  if (c.querySelector('text')) {
+    const css = await import('../domPicture').then((m) => m.fontFaces(c.textContent ?? '', new Set()));
+    if (css) { const st = document.createElementNS('http://www.w3.org/2000/svg', 'style'); st.textContent = css; c.prepend(st); }
+  }
+  return art(key, c, w, h);
+}
 const drawQ: (() => Promise<void>)[] = [];
 const waiting = new Map<string, () => Promise<void>>();
+/** Pictures asked for whose key starts with `prefix` and are not on the phone yet (measurements, QA). */
+export const drawnWaiting = (prefix: string) => [...made.keys()].filter((k) => k.startsWith(prefix) && !hasArt(k)).length;
 /** Whether a picture made by `drawn` (its full key, as it returned) is on the phone yet. */
 export const drawnReady = (key: string) => hasArt(key);
 const landing = new Map<string, ((ok: boolean) => void)[]>();
@@ -180,8 +203,8 @@ function pumpDraws() {
   }
 }
 /** `drawn` (which no longer holds a screen either): kept for the screens that call it by this name. */
-export function drawnLater(key: string, make: () => HTMLElement | SVGElement, w: number, h: number, first = false): Promise<string> {
-  return drawn(key, make, w, h, first);
+export function drawnLater(key: string, make: () => HTMLElement | SVGElement, w: number, h: number, first = false, lazy = false, svg = false): Promise<string> {
+  return drawn(key, make, w, h, first, lazy, svg);
 }
 // A picture made in the background: its key is the answer at once (the phone draws it the moment it arrives), and one
 // that never came is asked again on the next paint.

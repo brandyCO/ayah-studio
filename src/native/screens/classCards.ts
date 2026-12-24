@@ -1,9 +1,9 @@
 // Monaya Class on Goals (docs/class.md): a student's portion with what the teacher said since they last looked, and a teacher's
 // class with who needs them; and the portion card the student's own page shows too (classStudy.ts).
 import { colN, row, type N } from '../nativeUi';
-import { SEP, iconArt, img, tx, type Look, type Taps } from './base';
+import { SEP, iconArt, img, mix, tx, type Look, type Taps } from './base';
 import { btn, cap, dueWord, green, link, loadSurahs, orange, what } from './classParts';
-import { face, markCoin, meet, portionCard as surahCard, starDot } from './classLook';
+import { WHITE, face, hue, markCoin, meet, portionCard as surahCard, starDot } from './classLook';
 import { account } from '../../cloud/auth';
 import { cl, type ClassKey } from '../../i18n/classroom';
 import { AGAIN_LINES, CHEER_LINES, GOOD_LINES, classKept, curClass, loadLens, openClasses, roster, sayReady, startPortion, wordsOf } from '../../together/cls';
@@ -26,15 +26,19 @@ export async function portionCard(tp: Taps, L: Look, p: Portion, o: { k: string;
   // A recitation can be sent between lessons (13 and up, when the class may have recordings): on the class's own page only.
   const st = classKept()?.study, sent = !!st?.recordings.some((r) => r.s === p.s && r.a === p.a && r.b === p.b && r.at > p.at && !st.heard.some((h) => h.rec === r.id));
   const record = st?.record && !o.slim ? tp.on(() => { haptic(8); void import('./classRecite').then((m) => m.openRecord(p)); }) : '';
-  const mic = record ? await iconArt('mic', 20, L.text) : '';
-  // Learned all of it: telling the teacher is the green one; until then the next lesson is, and telling them a quiet line.
-  const tell = all && !p.ready, next = btn(L, cl(all || review ? 'cl.recite' : p.prog ? 'cl.goOn' : 'cl.start'), start, tell ? 'grey' : go, { k: 'st' });
+  // One button, the thing to do next (telling the teacher once all of it is learned, until then the next lesson); what else can
+  // be done with the portion is a quiet line under it, in the surah's colour, that says what happens.
+  const tell = all && !p.ready, ink = L.dark ? mix(hue(p.s).c, WHITE, 0.5) : hue(p.s).e;
+  const main = tell ? btn(L, cl('cl.imReady'), ready, go, { k: 'rd' }) : btn(L, cl(all || review ? 'cl.recite' : p.prog ? 'cl.goOn' : 'cl.start'), start, go, { k: 'st' });
+  const also = async (k: string, icon: string, say: string, tap: string) => row({ k, minH: 48, gap: 12, al: 'c', p: [0, 6, 0, 6], tap, label: say }, img(await iconArt(icon, 22, ink), 22), tx(say, 16, ink, { wt: 800, grow: 1 }));
+  const more = (await Promise.all([
+    tell ? also('st', 'book', cl('cl.recite'), start) : null,
+    record ? also('rc', 'mic', cl(sent ? 'cl.recNew' : 'cl.record'), record) : null,
+    tell || p.ready ? null : also('rd', 'check', cl('cl.imReady'), ready)])).filter(Boolean) as N[];
   const kick = [o.title ?? cl(review ? 'cl.capReview' : 'cl.capNew'), p.due ? dueWord(p.due) : ''].filter(Boolean).join(SEP());
   const card = await surahCard(L, o.k, { s: p.s, kicker: kick, title: what(p), line: review && all ? cl('cl.recited') : '', prog: review ? null : { a: p.prog, b: len, say: cl('cl.mineLearned', { a: p.prog, b: len }) }, who: o.who },
     p.ready ? row({ gap: 8, al: 'c', minH: 40 }, img(ck, 18), tx(cl(sent ? 'cl.sent' : 'cl.toldReady'), 16, G, { wt: 800, grow: 1 }), sent ? null : link(L, cl('cl.undo'), ready)) : null,
-    ...(tell ? [btn(L, cl('cl.imReady'), ready, go, { k: 'rd' }), next] : [next]),
-    record ? btn(L, cl(sent ? 'cl.rc.again' : 'cl.record'), record, 'grey', { k: 'rc' }, img(mic, 20)) : null,
-    tell || p.ready ? null : row({ k: 'rd', jc: 'c' }, link(L, cl('cl.imReady'), ready)));
+    main, more.length ? colN({ k: 'also', gap: 0 }, ...more) : null);
   return o.open ? { ...card, tap: tp.on(o.open), label: `${kick}, ${what(p)}` } : card;
 }
 

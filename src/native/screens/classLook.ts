@@ -65,7 +65,7 @@ const svgEl = (html: string) => { const d = document.createElement('div'); d.inn
 export async function face(p: Person, size: number, op = 1): Promise<N> { return faceOf(p.who, p.name, figOf(p), size, op); }
 export async function faceOf(who: string, name: string, code: string | null, size: number, op = 1, way = wayOf(who)): Promise<N> {
   const f = parse(code ?? '');
-  const k = f ? await drawn(`cl-b:${code}:${way}:${size}`, () => svgEl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="3 3 34 34" width="${size}" height="${size}">${personBust(f, way)}</svg>`), size, size) : '';
+  const k = f ? await drawn(`cl-b:${code}:${way}:${size}`, () => svgEl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="3 3 34 34" width="${size}" height="${size}">${personBust(f, way)}</svg>`), size, size, false, true, true) : '';
   // Until it is drawn (a very slow phone, the first time only) their letter stands there, never an empty round (a look to pick from has no name: a plain round).
   if (!k || (name && !drawnReady(k))) { const l = letterDisc(who, name, size, op); return k ? { ...l, kids: [...(l.kids ?? []), { ...img(k, size)!, abs: [0, 0, 0, 0] }] } : l; }
   return colN({ w: size, h: size, r: size / 2, bg: '#30808a86', fit: true, op }, img(k, size));
@@ -75,7 +75,7 @@ const TALL = 1.31;
 /** The whole person at rest in their way, facing out of the page. */
 export async function person(code: string | null, way: Attitude, w: number, toward?: 'left' | 'right'): Promise<N | null> {
   const f = parse(code ?? ''), h = Math.round(w * TALL);
-  return f ? img(await drawn(`cl-p:${code}:${way}:${toward ?? 'mid'}:${w}`, () => svgEl(personSvg(f, way, { size: w, toward })), w, h), w, h) : null;
+  return f ? img(await drawn(`cl-p:${code}:${way}:${toward ?? 'mid'}:${w}`, () => svgEl(personSvg(f, way, { size: w, toward })), w, h, false, true, true), w, h) : null;
 }
 /** Someone's place at the far side of a card: their feet on its edge, the empty air beside them over the words' margin. */
 const PW = 106, PH = Math.round(PW * TALL), place = (n: N | null): N | null => n && colN({ w: PW - 24, h: PH - 6, fit: true }, { ...n, abs: [null, -10, 0, null] });
