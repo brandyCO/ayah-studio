@@ -1,14 +1,14 @@
 // A costume, taken apart into what moves by itself and bound to its bones. A costume file gives its pieces in the order they
 // are drawn (from behind to in front) and says what each holds to; everything else is made here: the pictures, their grids,
 // the drawings of every hand and face its scene uses, once for each drawing of the head that shows them.
-import { Egg, Lathe, View, type P3, type Tone } from '../../costume3d';
+import { Egg, Lathe, View, mass, tube, type P3, type Tone } from '../../costume3d';
 import type { Fig, Xp } from '../common';
 import type { Acting } from '../suitFace';
 import { skin, type Part, type Params, type Pic, type Skin, type Strip, type Weights } from '../../rig/mesh';
 import type { Chain } from '../../rig/chain';
 import type { Beat } from '../../rig/act';
 import type { Mat, V3 } from '../../rig/skeleton';
-import { BODY, Frame, mix, soft, type Hang, type Stance } from './frame';
+import { BODY, Frame, mix, soft, type Hang, type Stance, type SuitPose } from './frame';
 import { HANDS, between, handArt, type HandName, type Shape } from './hand';
 import type { SuitMover } from './mover';
 
@@ -19,7 +19,7 @@ export type Track<T> = [number, T][];
 /** A pose arrived at: from when, in how long, how (../../rig/act.ts). `rest`: back to where the scene began. */
 export interface Move extends Omit<Beat<string>, 'to' | 'lag'> { to: Pose | 'rest'; lag?: Pose }
 /** All that changes while a costume's hooks run: the scene's channels, the bones so far, the params the drawing reads. */
-export interface Now { t: number; C: Record<string, number>; P: Record<string, Mat>; p: Params; K: Record<string, Chain>; F: Frame; /** Up and down like a wave that begins and ends at nothing: `n` times from `at`, each `each` seconds. */ beats: (at: number, n: number, each: number) => number; /** The moment since it all began, never going back. */ now: number; breath: number }
+export interface Now { t: number; C: Record<string, number>; P: Record<string, Mat>; p: Params; K: Record<string, Chain>; F: Frame; /** The lines its own strips lie on (a ribbon, a rope): `L.sash = [...]`, as many places as `lines` said. */ L: Record<string, V3[]>; /** Up and down like a wave that begins and ends at nothing: `n` times from `at`, each `each` seconds. */ beats: (at: number, n: number, each: number) => number; /** The moment since it all began, never going back. */ now: number; breath: number }
 export interface Play {
   /** Its opening, played once (seconds), then the part that goes round. */ open?: number; loop: number;
   /** Its poses: `base` on top of the stance itself; `beats` in their order; `lag`: who comes late (added to the usual). */ base?: Pose; beats: Move[]; lag?: Pose;
@@ -37,6 +37,7 @@ export interface Costume {
   /** Its pieces from behind to in front; what `head` gives lies where `HEAD` stands in it. */
   body(f: Fig, F: Frame, k: Kit): Piece[]; head(f: Fig, v: View, k: Kit, s: number): Piece[];
   play: Play;
+  /** He turns round quickly: all of him drawn at `n` turns from the same pieces, one for each value of the param `spin` (0: as he stands, each next one further to the right; -1 none). `pose`: how he holds himself meanwhile. */ spin?: { n: number; pose?: Partial<SuitPose>; face: string; hands?: [HandName, HandName]; on?: string };
   /** The film's paper and its frame: the place of the picture in the middle, how high the frame is. */ film?: { bg?: string; at?: [number, number]; high?: number };
 }
 /** A piece of the picture. One whose drawing is asked for by face is drawn once for each face shown. */
@@ -44,7 +45,7 @@ export interface Art {
   name: string; svg: string | ((q: Face) => string) | undefined; /** The bone it holds to, or how each of its places does. */ on: string | ((p: V3) => Weights);
   /** How far towards us it is: what turns slides round by it. */ deep?: (x: number, y: number) => number; /** How fine its grid is. */ cell?: number;
   morph?: Skin['morph'] extends undefined ? never : NonNullable<Parameters<typeof skin>[4]['morph']>; keys?: Parameters<typeof skin>[4]['keys']; when?: { by: string; is: number }; box?: Pic['box']; cols?: number; rows?: number;
-  /** Drawn where it lies already (made from the frame's joints): a child's costume does not make it smaller again. */ placed?: boolean;
+  /** Drawn where it lies already (made from the frame's joints): a child's costume does not make it smaller again. */ placed?: boolean; /** Seen while he spins too (rig/mesh.ts). */ always?: boolean;
 }
 export type Piece = Art | Part | typeof HEAD;
 export const HEAD = 'head' as const;
@@ -76,14 +77,16 @@ function sleeveArt(w: [number, number, number], t: Tone, lit: number, box: Pic['
 }
 /** What a costume file makes its standard pieces with. */
 export class Kit {
-  constructor(public F: Frame, public f: Fig, private mover: SuitMover) {}
+  /** `still`: all of him is drawn as one picture (a turn), so what would hang or stand by the bones has to be drawn as it flies. */
+  constructor(public F: Frame, public f: Fig, private mover: Pick<SuitMover, 'hands'>, public still = false) {}
   /** A sleeve from shoulder to wrist, always as wide as it is, lit along its upper side: half its width at the shoulder, the elbow and the wrist; `band`: how wide its light and its shade are. */
-  arm(i: 0 | 1, w: [number, number, number], t: Tone, o: { band?: [number, number]; name?: string; when?: Strip['when']; round?: number } = {}): Strip {
+  arm(i: 0 | 1, w: [number, number, number], t: Tone, o: { band?: [number, number]; name?: string; when?: Strip['when']; round?: number } = {}): Strip | Art {
+    if (this.still) { const l = this.F.pose.arms[i]; return { name: o.name ?? `arm${i}`, on: `fore${i}`, svg: mass([tube([l.s, l.e, this.F.wrist(i)], w, this.F.view, 9)], t, { dx: -4, dy: -7 }) }; }
     const g = this.F.k, [a, b, c] = w.map((x) => x * g), box: Pic['box'] = [-a, -24, U + V + a + 4, 48], at = (u: number) => (u < 0 ? a * Math.sqrt(Math.max(0, 1 - (u / a) ** 2)) : u < U ? mix(a, b, u / U) : mix(b, c, (u - U) / V));
     return { kind: 'strip', name: o.name ?? `arm${i}`, pic: sleeveArt(w, t, 1, box), other: sleeveArt(w, t, -1, box), line: `arm${i}`, at: [0, U, U + V], round: o.round ?? 0.42, cols: 56, rows: 6, wide: Float32Array.from({ length: 57 }, (_, k) => at(box[0] + (box[2] * k) / 56)), band: (o.band ?? [2.1, 7.6]).map((x) => x * g) as [number, number], when: o.when };
   }
   /** What is drawn on a sleeve (a stripe, a band of flowers): its picture along the arm, x 0 the shoulder, 60 the elbow, 108 the wrist, y across it. */
-  onArm(i: 0 | 1, svg: string, box: Pic['box'], o: { name?: string; when?: Strip['when'] } = {}): Strip { return { kind: 'strip', name: o.name ?? `trim${i}`, pic: { svg, box }, line: `arm${i}`, at: [0, U, U + V], round: 0.42, cols: 40, rows: 3, when: o.when }; }
+  onArm(i: 0 | 1, svg: string, box: Pic['box'], o: { name?: string; when?: Strip['when'] } = {}): Strip | Art { if (this.still) return { name: o.name ?? `trim${i}`, on: `fore${i}`, svg: undefined }; return { kind: 'strip', name: o.name ?? `trim${i}`, pic: { svg, box }, line: `arm${i}`, at: [0, U, U + V], round: 0.42, cols: 40, rows: 3, when: o.when }; }
   /** His hand in every shape the scene asks for, and the in-betweens. `k`: its size; `side`: which side its thumb is on (1: up when it points right). `part`: only what lies behind, or in front of, something it holds. */
   hand(i: 0 | 1, o: { k?: number; side?: 1 | -1; press?: string; part?: 'back' | 'front'; tone?: Tone; shapes?: Record<string, Shape>; art?: (s: Shape, w: [number, number], wr: number, side: 1 | -1) => { back: string; front: string } } = {}): Art[] {
     const [, e, w] = this.F.arms[i], wr = Math.atan2(w[1] - e[1], w[0] - e[0]), all: Record<string, Shape> = { ...HANDS, ...o.shapes }, side = o.side ?? (Math.cos(wr) > 0 ? 1 : -1);
@@ -94,8 +97,8 @@ export class Kit {
   }
   /** The shade under all of him, and one under each foot. */
   floor(o: { rx?: number; op?: number; tint?: string } = {}): Skin[] {
-    const F = this.F, el = (name: string, [cx, cy]: V3, rx: number, ry: number, op: number): Skin => skin(name, { svg: `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${o.tint ?? '#16243F'}" fill-opacity="${op}"/>`, box: [cx - rx - 1, cy - ry - 1, rx * 2 + 2, ry * 2 + 2] }, F.bones, new View(0), { cols: 1, rows: 1, deep: () => 0, hold: () => [[name, 1]] }), k = F.k;
-    return [el('floor', [(F.ankle[0][0] + F.ankle[1][0]) / 2, F.ground + 1, 0], (o.rx ?? 84) * k, 10 * k, o.op ?? 0.13), el('sole0', F.rests.sole0, 32 * k, 6 * k, 0.25), el('sole1', F.rests.sole1, 32 * k, 6 * k, 0.25)];
+    const F = this.F, el = (name: string, [cx, cy]: V3, rx: number, ry: number, op: number): Skin => skin(name, { svg: `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${o.tint ?? '#16243F'}" fill-opacity="${op}"/>`, box: [cx - rx - 1, cy - ry - 1, rx * 2 + 2, ry * 2 + 2] }, F.bones, new View(0), { cols: 1, rows: 1, deep: () => 0, hold: () => [[name, 1]] }), k = F.k, on = (p: Skin): Skin => ({ ...p, always: true });
+    return [on(el('floor', [(F.ankle[0][0] + F.ankle[1][0]) / 2, F.ground + 1, 0], (o.rx ?? 84) * k, 10 * k, o.op ?? 0.13)), el('sole0', F.rests.sole0, 32 * k, 6 * k, 0.25), el('sole1', F.rests.sole1, 32 * k, 6 * k, 0.25)];
   }
   /** A foot that bends at its ball. */
   foot(i: 0 | 1, svg: string): Art { const a = this.F.pose.legs[i][2]; return { name: `foot${i}`, svg, on: this.F.foot(i), deep: deepEgg([a[0], 200, a[2] + 10], [30, 30, 34], this.F.view), cell: 5 }; }
@@ -105,6 +108,8 @@ export class Kit {
   fit(svg: string) { const k = this.F.k; return k === 1 || !svg ? svg : `<g transform="translate(0 ${52 * (1 - k)}) scale(${k})">${svg}</g>`; }
   /** Something hanging. */
   hang(name: string, svg: string | undefined, o: Partial<Art> & { chain?: string } = {}): Art { const c = o.chain ?? name; return { name, svg, on: (p) => this.F.onChain(c, p), cell: 7, ...o }; }
+  /** A ribbon, a rope, a scarf in the air: `svg` drawn straight along x (from 0, `long` units, y across it), laid along the line `name` of `n` joints that the costume's own hook gives (`L`). */
+  ribbon(name: string, svg: string, o: { long: number; wide: number; n: number; cols?: number; when?: Strip['when']; always?: boolean }): Strip { return { kind: 'strip', name, pic: { svg, box: [0, -o.wide / 2, o.long, o.wide] }, line: name, at: Array.from({ length: o.n }, (_, j) => (o.long * j) / (o.n - 1)), round: 0, cols: o.cols ?? 48, rows: 2, when: o.when, always: o.always }; }
   /** Breath: what the chest does to a piece that lies on it. */
   breath(d = 0.03) { const F = this.F, top = F.neck[1] - 16 * F.k, low = F.pelvis[1] + 12 * F.k; return { by: 'breath', d: (p: V3): V3 => { const k = d * soft((p[1] - top) / (34 * F.k)) * soft((low - p[1]) / (34 * F.k)); return [(p[0] - F.waist[0]) * k, -1.4 * F.k * soft((F.pelvis[1] - 6 - p[1]) / (80 * F.k)), p[2] * k]; } }; }
 }
@@ -123,12 +128,22 @@ export function faceOf(P: Play, name: string): Face {
 }
 
 export const bonesOf = (F: Frame) => F.bones;
+/** All of him as one picture, turned `by` degrees further, from the very pieces he is made of. */
+export function drawnTurned(c: Costume, f: Fig, by: number): string {
+  const o = c.spin!, F = new Frame({ ...c.stance, deg: c.stance.deg + by, pose: { ...c.stance.pose, ...o.pose } }, [0], [], c.reach); F.hang(c.chains?.(F) ?? {}, c.own?.(F) ?? {});
+  const [h0, h1] = o.hands ?? ['half', 'half'], k = new Kit(F, f, { hands: [[[h0, h0, 0]], [[h1, h1, 0]]] }, true), q = faceOf(c.play, o.face), v = F.home;
+  const svg = (p: Piece) => (p === HEAD || 'kind' in p ? '' : ((s) => (p.placed ? s : k.fit(s)))((typeof p.svg === 'function' ? p.svg(q) : p.svg) ?? ''));
+  // (an arm lies behind him or in front, as it is turned)
+  const behind = [0, 1].map((i) => { const l = F.pose.arms[i]; return F.view.z(l.e) + F.view.z(l.h) < 0; }), back: string[] = [], mid: string[] = [], front: string[] = [];
+  for (const p of c.body(f, F, k)) { if (p === HEAD) { mid.push(...c.head(f, v, k, 0).map((a) => (a === HEAD || 'kind' in a ? '' : (typeof a.svg === 'function' ? a.svg(q) : a.svg) ?? ''))); continue; } const arm = /^(arm|hand|cuff|trim)[01]/.exec(p.name), i = arm ? +p.name[arm[0].length - 1] : -1; (i < 0 ? mid : behind[i] ? back : front).push(svg(p)); }
+  return [...back, ...mid, ...front].join('');
+}
 /** A costume on this person, drawn once and bound. */
 export async function build(c: Costume, f: Fig, F: Frame, mover: SuitMover): Promise<Drawing> {
   const kit = new Kit(F, f, mover), flatView = new View(0), parts: Part[] = [];
   const put = async (p: Art, view: View, x: { suffix?: string; when?: Art['when'] } = {}, svg = p.svg as string | undefined, name = p.name) => {
     const pic = p.box && svg ? { svg, box: p.box } : await inked(svg ?? ''); if (!pic) return;
-    const cell = p.cell ?? 14, on = p.on; parts.push(skin(name + (x.suffix ?? ''), pic, F.bones, view, { cols: p.cols ?? Math.max(2, Math.round(pic.box[2] / cell)), rows: p.rows ?? Math.max(2, Math.round(pic.box[3] / cell)), deep: p.deep ?? (() => 0), hold: typeof on === 'string' ? () => [[on, 1]] : on, morph: p.morph, keys: p.keys, when: p.when ?? x.when }));
+    const cell = p.cell ?? 14, on = p.on; parts.push(skin(name + (x.suffix ?? ''), pic, F.bones, view, { cols: p.cols ?? Math.max(2, Math.round(pic.box[2] / cell)), rows: p.rows ?? Math.max(2, Math.round(pic.box[3] / cell)), deep: p.deep ?? (() => 0), hold: typeof on === 'string' ? () => [[on, 1]] : on, morph: p.morph, keys: p.keys, when: p.when ?? x.when })); parts[parts.length - 1].always = p.always;
   };
   const heads = async () => {
     for (let s = 0; s < F.heads.length; s++) {
@@ -141,6 +156,7 @@ export async function build(c: Costume, f: Fig, F: Frame, mover: SuitMover): Pro
     }
   };
   for (const p of c.body(f, F, kit)) { if (p === HEAD) await heads(); else if ('kind' in p) parts.push(p); else await put(p.placed ? p : { ...p, svg: typeof p.svg === 'string' ? kit.fit(p.svg) : p.svg, deep: p.deep && kit.deep(p.deep) }, flatView); }
+  if (c.spin) for (let i = 0; i < c.spin.n; i++) await put({ name: `spin${i}`, svg: drawnTurned(c, f, (360 * i) / c.spin.n), on: c.spin.on ?? 'pelvis', cell: 60, when: { by: 'spin', is: i } }, flatView);
   return { bones: F.bones, rests: F.bones.map((b) => F.rests[b]), parts };
 }
 export { BODY };

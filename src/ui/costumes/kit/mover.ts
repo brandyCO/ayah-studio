@@ -107,7 +107,7 @@ export class SuitMover {
     };
     arm(0); arm(1);
     // ---- its own bones go with theirs; what hangs follows, with a little will of its own
-    const was = this.was ?? P, K = this.ch, p: Params = {}, N = { t, C, P, p, K, F, beats, now, breath: br };
+    const was = this.was ?? P, K = this.ch, p: Params = {}, own: Record<string, V3[]> = {}, N = { t, C, P, p, K, F, L: own, beats, now, breath: br };
     const goes = (k: string) => { const q = F.own[k], M = P[q.on]; if (M) P[k] = mat(M, place(M, F.rests[q.on], q.at)); };
     for (const k in F.own) goes(k);
     play.will?.(N);
@@ -119,12 +119,12 @@ export class SuitMover {
     this.was = P;
     // ---- the faces and the hands
     const head = F.drawing(hy), n = since(play.mood, t); let m = this.faces.findIndex((q) => q[0] === n && q[1] === head); if (m < 0) m = this.faces.findIndex((q) => q[1] === head);
-    Object.assign(p, { head, mood: Math.max(0, m), breath: br, hand0: since(this.handAt[0], t), hand1: since(this.handAt[1], t), faceX: C.faceX, faceY: C.faceY, wide: C.wide, chin: C.chin, cheek: C.cheek, brow: C.brow });
+    Object.assign(p, { head, mood: Math.max(0, m), breath: br, hand0: since(this.handAt[0], t), hand1: since(this.handAt[1], t), faceX: C.faceX, faceY: C.faceY, wide: C.wide, chin: C.chin, cheek: C.cheek, brow: C.brow, spin: -1 });
     play.own?.(N);
     // (pressed down over his feet he widens, stretched he narrows)
     const tall = 1 - C.press, w1 = 1 + C.press * 0.7, ox = P.pelvis[9], base = G - C.up, put = (q: ArrayLike<number>): V3 => [ox + (q[0] - ox) * w1, base + (q[1] - base) * tall, q[2]], still = (k: string) => k === 'world' || F.own[k]?.on === 'world';
     const links = Object.keys(F.chains).flatMap((k) => K[k].m), names = [...BODY, ...Object.keys(F.own)], bones = [...names.map((k) => P[k]), ...links].map((m, i) => { const o = (this.out[i] ??= new Float64Array(12)); if (i < names.length && still(names[i])) { o.set(m); return o; } const q = put([m[9], m[10], m[11]]); for (let j = 0; j < 9; j++) o[j] = m[j] * (j < 3 ? w1 : j < 6 ? tall : 1); o[9] = q[0]; o[10] = q[1]; o[11] = q[2]; return o; });
-    for (const l in lines) lines[l] = lines[l].map(put);
+    for (const l in lines) lines[l] = lines[l].map(put); Object.assign(lines, own);
     this.moved = { bones, lines, p };
   }
   private out: Mat[] = [];
