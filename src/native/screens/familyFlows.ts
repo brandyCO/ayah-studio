@@ -26,6 +26,8 @@ import { t } from '../../i18n';
 import { fyt } from '../../i18n/family';
 
 const WHITE = '#ffffffff';
+/** Behind a character in light mode: a white robe loses its outline on a pure white card. */
+const PAPER = '#fffaf6ee';
 const mine = () => myFigureCode() ?? encode({ ...DEFAULT, hold: 0 });
 const blue = (L: Look) => (L.dark ? '#ff5cc8ff' : '#ff1482bd');
 const myName = () => firstName(account()?.name ?? fyt('fy.you'));
@@ -80,7 +82,7 @@ async function askLook(tp: Taps, L: Look, a: LookAsk, paint: () => void): Promis
   const pics = await Promise.all(LOOKS.map((c) => figPic(c, 60)));
   return colN({ k: 'look', gap: 10 }, colN({ gap: 3 }, tx(fyt('fy.lookQ'), 19, L.text, { wt: 900 }), tx(fyt('fy.lookSub'), 14, L.muted, { wt: 700, lh: 20 })),
     row({ gap: 8 }, ...LOOKS.map((c, i) => { const on = a.code === c; return colN({ k: `lk${i}`, grow: 1, h: 98, r: 14, al: 'c', jc: 'c', label: `${fyt('fy.lookQ')} ${i + 1}`, tap: tp.on(say(() => { a.code = c; paint(); })),
-      bg: on ? mix(INFO[0], L.card, L.dark ? 0.2 : 0.13) : L.card, bd: [2, on ? mix(INFO[0], L.card, 0.6) : lineOf(L)], edge: [4, on ? mix(INFO[0], L.card, 0.6) : lineOf(L)] }, img(pics[i], 60, 79)); })));
+      bg: on ? mix(INFO[0], L.card, L.dark ? 0.2 : 0.13) : L.dark ? L.card : PAPER, bd: [2, on ? mix(INFO[0], L.card, 0.6) : lineOf(L)], edge: [4, on ? mix(INFO[0], L.card, 0.6) : lineOf(L)] }, img(pics[i], 60, 79)); })));
 }
 /** The look picked here is theirs from now on, on this phone first and with the account when it can be reached. */
 const keepLook = (a: LookAsk) => { if (a.ask && a.code) { a.ask = false; wear(a.code); } };
