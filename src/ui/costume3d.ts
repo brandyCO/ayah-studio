@@ -170,13 +170,13 @@ export class Egg {
   /** The side of a band round its waist that faces the viewer: a line at one latitude (-1..1 of its height). */
   ring(lat: number, v: View, out = 1.01): string {
     const c = Math.sqrt(1 - lat * lat);
-    let d = '', run: P2[] = [];
+    let run: P2[] = [], from = false;
+    // (from where it is hidden to where it hides again; a ring seen whole closes on itself)
     for (let t = 0; t <= 720; t += 6) {
       const q: P3 = [c * Math.sin(t * RAD), -lat, c * Math.cos(t * RAD)], on = this.face(q, v) > 0.01;
-      if (on) { const p = this.pt(q, out); run.push([v.x(p), p[1]]); }
-      if ((!on || t === 720) && run.length) { if (run.length > 2 && t > 90) { d = poly(run, false); if (!on) return d; } run = []; }
+      if (!on) { if (run.length > 2) return poly(run, false); run = []; from = true; } else if (from) { const p = this.pt(q, out); run.push([v.x(p), p[1]]); }
     }
-    return d;
+    return run.length > 2 ? poly(run, false) : '';
   }
   decal(dir: P3, pts: P2[], v: View, min = 0.04): string {
     if (this.face(dir, v) < min) return '';
