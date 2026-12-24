@@ -37,6 +37,7 @@ jobs:
       - run: node scripts/check-selectors.mjs
       - run: node scripts/check-native-guards.mjs
       - run: node scripts/check-feed-kinds.mjs
+      - run: node scripts/check-course-keys.mjs
       - run: node scripts/check-i18n.mjs
       - name: Untranslated strings (warning only until the backlog is empty)
         continue-on-error: true
