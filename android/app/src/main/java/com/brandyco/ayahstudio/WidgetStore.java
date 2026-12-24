@@ -34,6 +34,21 @@ final class WidgetStore {
         return v.isEmpty() ? fallback : v;
     }
 
+    /** A label in the plural form for n (the app hands `forms.{key}`: zero / one / two / few / many / other, and `strings.lang`). */
+    static String plural(JSONObject data, String key, int n, String fallback) {
+        JSONObject s = data.optJSONObject("strings");
+        JSONObject all = data.optJSONObject("forms"), f = all == null ? null : all.optJSONObject(key);
+        if (f != null) {
+            try {
+                String lang = s == null ? "" : s.optString("lang", "");
+                java.util.Locale loc = lang.isEmpty() ? java.util.Locale.getDefault() : java.util.Locale.forLanguageTag(lang);
+                String v = f.optString(android.icu.text.PluralRules.forLocale(loc).select(n), "");
+                if (!v.isEmpty()) return v;
+            } catch (Throwable ignored) { /* fall back to the plain label */ }
+        }
+        return str(data, key, fallback);
+    }
+
     static String dayKey(Calendar c) {
         return String.format(java.util.Locale.ROOT, "%04d-%02d-%02d",
             c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH));

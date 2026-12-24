@@ -30,7 +30,7 @@ export async function preview(kind: WidgetKind, lit = false): Promise<N> {
     // lit: the offer after a reminders yes shows the widget as it will look once today's flame is lit (≥ 1 day)
     const s0 = streak(), s = lit ? { ...s0, days: Math.max(1, s0.days), litToday: true } : s0;
     const fk = await drawn(`wg-fl:${flameTier(s.days, s.litToday)}`, () => flame(flameTier(s.days, s.litToday), 46, true), 46, 46);
-    return pvBox(false, row({ grow: 1, al: 'c', gap: 8 }, img(fk, 46), colN({ grow: 1 }, big(String(s.days)), tx(t('w.dayStreak'), 10.5, SOFT, { wt: 400, lh: 13, ln: 2 }))));
+    return pvBox(false, row({ grow: 1, al: 'c', gap: 8 }, img(fk, 46), colN({ grow: 1 }, big(String(s.days)), tx(t('w.dayStreak', { n: s.days }), 10.5, SOFT, { wt: 400, lh: 13, ln: 2 }))));
   }
   if (kind === 'tasbih') {
     const d = DHIKR[0];
