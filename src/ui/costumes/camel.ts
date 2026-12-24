@@ -28,7 +28,7 @@ export interface CamelPose extends StandPose {
   /** Drawn for cutting (camelAlive.ts): every piece that moves by itself in a group of its own, `data-l` its name and
    *  `data-o` the place it turns about. The picture is the same.
    *  'face': only his face in the hood, for another look on it. */
-  cut?: boolean | 'face';
+  cut?: boolean | 'face' | 'rig';
 }
 /** A piece that moves by itself, named for the cut. */
 const piece = (on: CamelPose['cut'], k: string, svg: string, at?: P2) => (on && svg ? `<g data-l="${k}"${at ? ` data-o="${at.map((q) => Math.round(q * 100) / 100).join(',')}"` : ''}>${svg}</g>` : svg);
@@ -65,7 +65,8 @@ export function camel(f: Fig, deg: number, o: CamelPose = {}): string {
     const w = woolHand(v, f, d, l, s, i ? undefined : o.branch, o.cut);
     return { ...s, hole: '', front: s.far ? [s.fore, ...w.d] : [], under: w.under, over: w.over, top: !!l.over, all: [...(s.far ? [s.fore] : s.front), ...w.d], near: !s.far, d, k: `arm${i}`, joint: s0, d0: i };
   }).sort((p, q) => p.z - q.z);
-  const cast = (x: number, y: number) => A.filter((a) => !a.behind).flatMap((a) => a.all.map((d) => shift(d, x, y)));
+  // ('rig': for the skeleton. Every piece whole and by itself, nothing hidden or shaded by another that will move)
+  const rig = o.cut === 'rig', cast = (x: number, y: number) => (rig ? [] : A).filter((a) => !a.behind).flatMap((a) => a.all.map((d) => shift(d, x, y)));
   // ---- the body and legs, one mass
   const legL = [-1, 1].map((d, i) => legOf(d, foot[i])), legs = legL.map((l) => l.outline(v)), body = BODY.outline(v);
   const bib = BODY.patch(soften([[-34, 60], [-43, 84], [-47, 112], [-44, 138], [-30, 155], [0, 161], [30, 155], [44, 138], [47, 112], [43, 84], [34, 60]], 6), v);
@@ -107,6 +108,12 @@ export function camel(f: Fig, deg: number, o: CamelPose = {}): string {
   s += parts(A.filter((a) => a.far || a.behind));
   const feetSvg = feet.map((q) => G(`foot${q.i}`, q.svg, q.at)).join('');
   s += G('torso', mass([...legs, body], SAND, { dx: -9, dy: -5, cast: [...shade, ...folds], lit: [poly(oval(...v.at([0, 180, 0]), 34, 18))], inner: mass([bib], BELLY, { dx: 0, dy: 0 }) })) + feetSvg;
+  if (rig) {
+    const leg = (i: number) => G(`leg${i}`, mass([legs[i]], SAND, { dx: -9, dy: -5, cast: [shift(body, 1, 7)] })), [far, near] = v.s < 0 ? [0, 1] : [1, 0];
+    const arms = A.map((a) => G(`arm${a.d0}`, a.svg, a.joint) + (a.d0 ? G('hand1', a.under + a.over) : a.under + a.over)).join('');
+    s = tailG + humpG + leg(far) + leg(near) + G('torso', mass([body], SAND, { dx: -9, dy: -5, cast: shade, inner: mass([bib], BELLY, { dx: 0, dy: 0 }) })) + feetSvg + arms;
+    return posed(f, v, o, '', s, '', h.back, '', { far: h.far, mid: G('ruff', ruff), front: h.front });
+  }
   if (tailZ >= 0 && !humpNear) s += tailG;
   let over = '';
   for (const a of A) if (!a.behind || !a.far) {
