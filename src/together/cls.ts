@@ -207,6 +207,8 @@ export async function classCreate(name: string, by: string): Promise<ClassInfo |
   }
   return c;
 }
+/** The state the billing function answers a purchase with (cloud/billing.ts buyClass). */
+export const planBought = (st: unknown) => { if (st && typeof st === 'object' && 'teach' in st) take(st as ClassState); };
 export const classInvite = (cid: string, fresh = false) => rpc<ClassState>('class_invite', { p_class: cid, p_new: fresh }).then(take);
 export const classRename = (cid: string, name: string, by: string) => rpc<ClassState>('class_rename', { p_class: cid, p_name: name.trim().slice(0, 40), p_by: by.trim().slice(0, 40) }).then(take);
 export const classClose = (cid: string) => flush().then(() => rpc<ClassState>('class_close', { p_class: cid })).then(take);

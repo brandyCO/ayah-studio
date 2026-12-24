@@ -42,7 +42,8 @@ interface Bought { product: string; token?: string; jws?: string; basePlan?: str
 interface BillingPlugin {
   ready(): Promise<{ ok: boolean; why?: string }>;
   offers(o: { subs: string[]; products: string[] }): Promise<{ items: Offer[] }>;
-  buy(o: { product: string; basePlan: string; token: string; account: string }): Promise<Bought & { cancelled?: boolean; pending?: boolean }>;
+  /** `replace` (Android): the larger base plan of a subscription this account has already, in place of the one it has */
+  buy(o: { product: string; basePlan: string; token: string; account: string; replace?: boolean }): Promise<Bought & { cancelled?: boolean; pending?: boolean }>;
   owned(): Promise<{ items: Bought[] }>;
   finish(o: { token?: string; id?: string }): Promise<void>;
   manage(o: { product: string }): Promise<void>;
@@ -105,13 +106,13 @@ export async function classOffers(): Promise<Offer[]> {
 }
 
 /** Buys a class plan for this teacher; the server (billing op 'class' → class_store_keep) sets the seats and paid_until.
- *  Returns the class state the server sends back. */
-export async function buyClass(o: Offer): Promise<{ result: BuyResult; state?: unknown }> {
+ *  Returns the class state the server sends back. `replace`: a larger plan in place of the one they pay for now. */
+export async function buyClass(o: Offer, replace = false): Promise<{ result: BuyResult; state?: unknown }> {
   const a = account();
   if (!a) return { result: 'signin' };
   try {
     const acct = isIOS() ? a.id : [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(a.id)))].map((x) => x.toString(16).padStart(2, '0')).join('');
-    const b = await Billing.buy({ product: o.product, basePlan: o.basePlan, token: o.token, account: acct });
+    const b = await Billing.buy({ product: o.product, basePlan: o.basePlan, token: o.token, account: acct, replace });
     if (b.cancelled) return { result: 'cancelled' };
     if (b.pending) return { result: 'pending' };
     const state = await classSettle(b);

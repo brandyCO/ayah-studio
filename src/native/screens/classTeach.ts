@@ -12,15 +12,17 @@ import { dir, t } from '../../i18n';
 import { AGAIN_LINES, CHEER_LINES, GOOD_LINES, act, classClose, classCreate, classErrorKey, classHistory, classInvite, classKept, classLink, classLinkUrl, classRename, classReopen, curClass, flush, loadLens, newId, newKept, openClasses, refreshClass, refreshRoster, roster, setCurClass, undoHeard, waiting, wordsOf } from '../../together/cls';
 import { playerRow, lengthText } from './classRecs';
 import { recAudio, stopPlay } from '../../together/clsRec';
-import { dayNum, heardToday, holds, localKey, need, nextDue, nextNew, openedToday, reviews, sorted, type ClassInfo, type ClassKind, type ClassRec, type Hearing, type Person, type Portion, type Roster } from '../../data/classPlan';
+import { FREE_SEATS, dayNum, heardToday, holds, localKey, need, nextDue, nextNew, openedToday, planNow, reviews, sorted, type ClassInfo, type ClassKind, type ClassRec, type Hearing, type Person, type Portion, type Roster } from '../../data/classPlan';
 import { myFigureCode } from '../../ui/actor';
 import { haptic, toast } from '../../ui/dom';
+import { isIOS } from '../../native';
 
 const nav = (h: string) => { location.hash = h; };
 const LINE_WORDS = 8.6; // a line of the Madinah mushaf, in words
 const linesOf = (s: number, a: number, b: number) => { let n = 0; for (let i = a; i <= b; i++) n += wordsOf(s, i); return Math.max(1, Math.round(n / LINE_WORDS)); };
 const lineText = (h: { good: boolean; line: number | null }) => (h.line === null ? '' : cl(`${h.good ? 'cl.g' : 'cl.a'}${Math.min(h.line, (h.good ? GOOD_LINES : AGAIN_LINES) - 1)}` as ClassKey));
 const dayOf = (iso: string) => dayNum(localKey(Date.parse(iso)));
+const openPlan = () => void import('./classBuy').then((m) => m.openPlan());
 const failed = (e: unknown) => toast(cl(classErrorKey(e) as ClassKey));
 
 // ---------------------------------------------------------------- marks
@@ -82,18 +84,18 @@ function openInvite(cid: string) {
 }
 
 function openAdd(cid: string) {
-  let name = '', send = true, note = '', at = -1e9;
+  let name = '', send = true, note = '', full = false, at = -1e9;
   const added: string[] = [];
   const add = (raw: string) => {
     const r = roster(cid);
     if (!r) return;
-    note = '';
+    note = ''; full = false;
     let seats = r.plan.seats - r.plan.used;
     for (const one of raw.split(/[,،\n]+/).map((x) => x.replace(/\s+/g, ' ').trim().slice(0, 24)).filter(Boolean)) {
       // The same name again right after it was added is the keyboard sending it twice, not a second student.
       if (added.includes(one) && performance.now() - at < 1500) continue;
       if (roster(cid)!.people.some((p) => p.name.toLowerCase() === one.toLowerCase())) { note = cl('cl.sameName', { name: one }); name = one; send = true; return; }
-      if (seats-- <= 0) { note = cl('cl.full', { n: r.plan.seats }); return; }
+      if (seats-- <= 0) { note = cl('cl.full', { n: r.plan.seats }); full = r.plan.selling; return; }
       act(cid, { t: 'kept', who: newKept(), name: one, at: Date.now() });
       added.unshift(one); at = performance.now();
     }
@@ -107,6 +109,7 @@ function openAdd(cid: string) {
         row({ gap: 8, al: 'c' }, colN({ id: 'f:name', grow: 1, h: 52, r: 14, bg: L.card, bd: [1.5, L.outline] }),
           colN({ w: 52, h: 52, r: 14, fit: true, al: 'c', jc: 'c', bg: L.accent, edge: [4, mix(L.accent, '#ff000000', 0.72)], label: cl('cl.addKept'), tap: tp.on(() => { add(name); pg.paint(); }) }, img(plus, 22))),
         note ? tx(note, 15, orange(L), { wt: 700 }) : tx(cl('cl.addHint'), 14, L.muted, { wt: 600 }),
+        full ? btn(L, cl('cl.pl.see'), tp.on(() => { haptic(8); openPlan(); }), 'grey') : null,
         added.length ? card(L, { gap: 0, p: [6, 14, 6, 14] }, ...added.map((n, i) => row({ k: `${n}${added.length - i}`, h: 46, gap: 10, al: 'c', anim: i ? undefined : 'pop' }, letterDisc(n, n, 30), tx(n, 17, L.text, { wt: 800, grow: 1, ln: 1 }), img(ck, 18)))) : null,
         tx(cl('cl.addNote'), 14, L.muted, { wt: 500 })),
       dock: colN({ p: [10, 16, 16, 16], bg: L.bg }, btn(L, cl('cl.done'), tp.on(() => { if (name.trim()) add(name); if (note) { pg.paint(); return; } haptic(8); close(); }), added.length || name.trim() ? 'go' : 'grey')),
@@ -141,7 +144,8 @@ function openSettings(cid: string) {
     return { top: await head(tp, L, c.name, '', () => close()),
       body: colN({ p: [16, 16, 60, 16], gap: 18 },
         colN({ gap: 12 }, f('f:name', cl('cl.name')), f('f:by', cl('cl.by')), dirty ? btn(L, cl('cl.save'), tp.on(save), 'go', { op: busy ? 0.6 : 1 }) : null),
-        card(L, { gap: 0, p: [4, 14, 4, 14] }, door('inv', cl('cl.invite'), cl('cl.inviteSub'), () => openInvite(cid)), door('add', cl('cl.addKept'), cl('cl.addKeptSub'), () => openAdd(cid))),
+        card(L, { gap: 0, p: [4, 14, 4, 14] }, door('inv', cl('cl.invite'), cl('cl.inviteSub'), () => openInvite(cid)), door('add', cl('cl.addKept'), cl('cl.addKeptSub'), () => openAdd(cid)),
+          r?.plan.selling ? door('plan', cl('cl.pl.title'), cl('cl.pl.used', { a: r.plan.used, b: r.plan.seats }), openPlan) : null),
         r?.gone.length ? colN({ gap: 8 }, cap(L, cl('cl.gone'), L.muted), card(L, { gap: 0, p: [4, 14, 4, 14] }, ...r.gone.map((g) => row({ k: g.who, minH: 52, gap: 10, al: 'c' }, letterDisc(g.who, g.name, 32, 0.6),
           tx(g.name, 17, L.text, { wt: 800, grow: 1, ln: 1 }), g.by === 'student' ? tx(cl('cl.goneLeft'), 14, L.muted, { wt: 600, fit: true }) : chip(L, cl('cl.putBack'), tp.on(() => { haptic(10); act(cid, { t: 'back', who: g.who }); })))))) : null,
         colN({ gap: 8 }, cap(L, cl('cl.classes'), L.muted), card(L, { gap: 0, p: [4, 14, 4, 14] },
@@ -246,9 +250,14 @@ export function mount(root: HTMLElement, at = ''): () => void {
       now ? null : tx(cl('cl.start1'), 14, L.muted, { wt: 600 }),
       sharing.length ? tx(cl('cl.openedToday', { a: opened, b: sharing.length }), 14, L.muted, { wt: 600 }) : null);
     const sort = (k: typeof by, label: string) => chip(L, label, tp.on(() => { by = k; haptic(6); scr.paint(); }), by === k, { k: `by${k}` });
-    const [ck, gk] = await Promise.all([iconArt('check', 16, G), iconArt('check', 15, L.muted)]);
+    const [ck, gk, rt] = await Promise.all([iconArt('check', 16, G), iconArt('check', 15, L.muted), iconArt('right', 18, L.muted)]);
+    // The plan, only when it asks something of the teacher: students over it, a payment that failed, a free month in its last week.
+    const pl = r.plan.selling ? planNow(r.plan) : null, over = r.plan.used - r.plan.seats, ends = pl?.trial ? dayOf(r.plan.trial_until!) : 0;
+    const say = !pl ? '' : over > 0 ? cl('cl.pl.paused', { n: over }) : pl.unpaid ? cl('cl.pl.pay', { store: cl(isIOS() ? 'cl.pl.apple' : 'cl.pl.play') }) : pl.trial && r.plan.used > FREE_SEATS && ends - today() <= 7 ? cl('cl.pl.trial', { day: dayWord(ends) }) : '';
+    const planLine = say ? card(L, { k: 'plan', gap: 0, p: [12, 14, 12, 16], tap: tp.on(() => { haptic(6); openPlan(); }), label: `${say} ${cl('cl.pl.see')}` },
+      row({ gap: 10, al: 'c' }, colN({ grow: 1, gap: 2 }, tx(say, 15, over > 0 || pl!.unpaid ? orange(L) : L.text, { wt: 800 }), tx(cl('cl.pl.see'), 15, G, { wt: 900 })), img(rt, 18))) : null;
     return { top, body: colN({ p: [14, 0, 40, 0], gap: 14 },
-      colN({ p: [0, 16, 0, 16], gap: 12 }, sumup, row({ gap: 8, wrap: true }, sort('need', cl('cl.needFirst')), sort('name', cl('cl.az')), recs ? sort('rec', cl('cl.recN', { n: recs })) : null)),
+      colN({ p: [0, 16, 0, 16], gap: 12 }, planLine, sumup, row({ gap: 8, wrap: true }, sort('need', cl('cl.needFirst')), sort('name', cl('cl.az')), recs ? sort('rec', cl('cl.recN', { n: recs })) : null)),
       wait ? tx(cl('cl.wait', { n: wait }), 14, L.muted, { wt: 700, p: [0, 16, 0, 16] }) : null,
       colN({ gap: 0 }, ...list.map((p) => studentRow(tp, L, p, !!now, ck, gk)))) };
   }
@@ -347,9 +356,10 @@ export function mount(root: HTMLElement, at = ''): () => void {
     const next = sorted(r, 'need', wordsOf).find((x) => x.who !== p.who && !x.paused && !heardToday(x));
     return { top: await head(tp, L, p.name, c.name, () => nav('#/class'), { icon: 'pen', label: cl('cl.rename'), go: () => openEdit(c, p) }),
       body: colN({ p: [14, 16, 30, 16], gap: 12 },
-        p.paused ? tx(cl('cl.r.paused'), 16, O, { wt: 800 }) : null,
-        heardCard, ...strays, ...p.portions.map(portion), offerCard, reviewCard,
-        btn(L, cl('cl.hearOther'), tp.on(() => { haptic(6); const l = p.last?.[0]; openHear(c, p, { kind: 'review', s: l?.s ?? 114, a: l?.a ?? 1, b: l?.b ?? 6, due: null }, null); }), 'grey', { k: 'ho' }),
+        p.paused ? card(L, { k: 'pz', gap: 10, p: [14, 16, 16, 16] }, tx(cl('cl.w.paused', { name: p.name, n: r.plan.seats }), 16, O, { wt: 800 }), r.plan.selling ? btn(L, cl('cl.pl.see'), tp.on(() => { haptic(8); openPlan(); }), 'grey') : null) : null,
+        // Paused: nothing to mark (the server would refuse it), everything kept stays to read.
+        ...(p.paused ? [heardCard] : [heardCard, ...strays, ...p.portions.map(portion), offerCard, reviewCard]),
+        p.paused ? null : btn(L, cl('cl.hearOther'), tp.on(() => { haptic(6); const l = p.last?.[0]; openHear(c, p, { kind: 'review', s: l?.s ?? 114, a: l?.a ?? 1, b: l?.b ?? 6, due: null }, null); }), 'grey', { k: 'ho' }),
         recsCard, weekCard, heldCard, pastCard,
         p.heard.length ? btn(L, cl('cl.parent'), tp.on(() => { haptic(8); void shareText(parentText(c, p)); }), 'grey', { k: 'pa' }, img(sh, 18)) : null,
         p.joined ? btn(L, cl('cl.cheer'), tp.on(() => { haptic(6); pickLine(cl('cl.cheerTitle', { name: p.name }), '', Array.from({ length: CHEER_LINES }, (_, i) => cl(`cl.ch${i}` as ClassKey)), (i) => { act(c.id, { t: 'cheer', id: newId(), who: p.who, line: i, at: Date.now() }); toast(cl('cl.cheered', { name: p.name })); }); }), 'grey', { k: 'ch' }) : null),

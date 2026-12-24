@@ -17,6 +17,13 @@ export interface Person {
 }
 export interface ClassInfo { id: string; name: string; by: string; created_at: string; closed_at: string | null; code: string; code_until: string; token: string; token_until: string; people: number }
 export interface ClassPlanState { selling: boolean; seats: number; used: number; trial_until: string | null; paid: { until: string; seats: number; renews: boolean; store: string; state: string } | null }
+/** Students a teacher always has free (the server's class_seats). */
+export const FREE_SEATS = 5;
+/** Where a teacher stands with the store: paying, in the free month, or a payment the store could not take. */
+export function planNow(p: ClassPlanState, now = Date.now()) {
+  const paid = !!p.paid && Date.parse(p.paid.until) > now;
+  return { paid, trial: !paid && !!p.trial_until && Date.parse(p.trial_until) > now, unpaid: /grace|hold/.test(p.paid?.state ?? '') };
+}
 export interface Roster { class: ClassInfo; plan: ClassPlanState; at: string; gone: { who: string; name: string; at: string; by: string }[]; people: Person[] }
 
 /** One tap at a lesson; the server's class_apply() takes the same (ids are made here, so nothing counts twice). */

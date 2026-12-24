@@ -3200,6 +3200,11 @@ Ideas doc: Claude Doc "Kids space: ideas to grow it" (section "Learn tab: the ju
       `20261222110000_rank_farm_flags.sql`, pgTAP `rank_farm_flags.test.sql`. **Hadith level** on your own profile (once a
       hadith was met): Met / Understood / By heart / Lived of the Forty (`src/data/hadithLevel.ts`, owned by the courses
       thread; tap → the card album)
+- [ ] **Monaya Class** (owner 2026-12-24; `docs/class.md`): a teacher's Quran class on the phone's kit, offline first. Under-13
+      students are a nickname and marks the teacher keeps (no account); 13+ join with a code, share only if they say so and can
+      send a recording (14 days). Fixed lines only, no ranking, no machine marking. Behind `VITE_CLASS=1` / `flag:class`;
+      selling through the stores behind `class_selling()` (off). English + Arabic for now. Migration
+      `20261224400000_class.sql`, pgTAP `class.test.sql` (111), `scripts/check-class.mjs`. Not merged, not live
 
 ## Repository layout (target)
 

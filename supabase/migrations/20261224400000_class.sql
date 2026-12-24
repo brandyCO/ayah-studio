@@ -237,7 +237,7 @@ language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('selling', k.selling, 'seats', public.class_seats(u), 'used', public.class_count(u),
     'trial_until', case when k.selling then greatest((select t.first_at from public.class_teachers t where t.user_id = u), k.selling_since) + interval '30 days' end,
     'paid', (select jsonb_build_object('until', s.expires_at, 'seats', s.seats, 'renews', s.renews, 'store', s.store, 'state', s.state)
-             from public.class_store s where s.user_id = u order by s.expires_at desc limit 1))
+             from public.class_store s where s.user_id = u order by s.expires_at > now() desc, s.seats desc, s.expires_at desc limit 1))
   from public.class_config k;
 $$;
 
@@ -601,7 +601,8 @@ end $$;
 
 -- ---------------------------------------------------------------- the student (13 and up)
 
--- A typed code or a link's token. A wrong one is counted and comes back as null: raising would undo the count.
+-- A typed code or a link's token. A wrong code is counted and comes back as null: raising would undo the count. Ten wrong
+-- codes a day close the codes only; the teacher's link (16 letters, not to be guessed) still opens.
 create or replace function public.class_find(me uuid, p text) returns public.classes
 language plpgsql volatile security definer set search_path = '' as $$
 declare c public.classes;
@@ -612,7 +613,7 @@ begin
      and not exists (select 1 from public.class_people x where x.class = c.id and x.user_id = me and x.gone_by = 'teacher') then
     return c;
   end if;
-  insert into public.class_tries (user_id) values (me);
+  if p ~ '^[0-9]{6}$' then insert into public.class_tries (user_id) values (me); end if;
   return null;
 end $$;
 
@@ -620,7 +621,7 @@ create or replace function public.class_preview(p text) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare me uuid := public.fam_me(); c public.classes;
 begin
-  if (select count(*) from public.class_tries where user_id = me and at > now() - interval '1 day') >= 10 then
+  if p ~ '^[0-9]{6}$' and (select count(*) from public.class_tries where user_id = me and at > now() - interval '1 day') >= 10 then
     return jsonb_build_object('error', 'tries');
   end if;
   c := public.class_find(me, p);
@@ -635,7 +636,7 @@ declare me uuid := public.fam_me(); c public.classes; n text := public.class_cle
 begin
   if n is null then return jsonb_build_object('error', 'name'); end if;
   if p_age is null or p_age not in ('13-15', '16-17', '18+') then raise exception 'bad age' using errcode = '22023'; end if;
-  if (select count(*) from public.class_tries where user_id = me and at > now() - interval '1 day') >= 10 then
+  if p ~ '^[0-9]{6}$' and (select count(*) from public.class_tries where user_id = me and at > now() - interval '1 day') >= 10 then
     return jsonb_build_object('error', 'tries');
   end if;
   c := public.class_find(me, p);

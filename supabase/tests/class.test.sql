@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(110);
+select plan(111);
 
 insert into auth.users (id, email) values
   ('a1a1a1a1-0000-0000-0000-000000000001', 'teacher@example.com'),
@@ -200,6 +200,7 @@ select is(jsonb_array_length(class_roster(pg_temp.cid()) -> 'people'), 3, 'with 
 select pg_temp.act_as('e5e5e5e5-0000-0000-0000-000000000005');
 do $$ begin for i in 1..10 loop perform public.class_join('12345' || (i % 10), 'Eve', '18+'); end loop; end $$;
 select is(class_join(pg_temp.v('code'), 'Eve', '18+') ->> 'error', 'tries', 'ten wrong codes a day, counted');
+select is(class_preview(pg_temp.v('token')) ->> 'teacher', 'Ustadha Maryam', 'the link from the teacher still opens');
 
 -- 12. The stores, when selling is on.
 reset role;
