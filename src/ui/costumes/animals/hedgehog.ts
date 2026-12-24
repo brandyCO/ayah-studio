@@ -68,7 +68,8 @@ function crownArt(v: View): string {
   return mass([CROWN.outline(v, -6)], SPINE, { dx: -8, dy: -6 }) + coat(CROWN, v, 4, -0.72, 0.9, 60, 14, [0, -0.3, -0.6], 0.4);
 }
 // ---------- the apple, stuck on the spines high on his back, a spike through it, a leaf
-const APPLE_AT: P3 = [34, 72, -118];
+const APPLE_AT: P3 = [22, 50, -118];
+const appleAt = (F: Frame): V3 => { const [x, y] = F.view.at(APPLE_AT); return [x, y, 0]; };
 function appleArt(v: View): string {
   const [x, y] = v.at(APPLE_AT), r = 21, body = poly(soften([[x - r, y - 2], [x - r * 0.8, y - r * 0.8], [x - 4, y - r * 0.9], [x, y - r * 0.72], [x + 4, y - r * 0.9], [x + r * 0.8, y - r * 0.8], [x + r, y - 2], [x + r * 0.7, y + r * 0.82], [x, y + r * 0.95], [x - r * 0.7, y + r * 0.82]], 6));
   const shine = poly(oval(x - 8, y - 8, 5, 7, 12, -25)), stem = poly([[x - 1.5, y - r * 0.74], [x + 2, y - r * 1.25], [x + 4.5, y - r * 1.2], [x + 1.5, y - r * 0.7]]);
@@ -80,10 +81,10 @@ function appleArt(v: View): string {
 /** Grumpy but kind: weight on one hip, the near hand on that hip; the far arm thrown up over his shoulder, reaching back for
  *  the apple, his fingertips a hand short of it. Head turned a little towards it, eyes sideways. */
 const STANCE: Stance<SuitPose> = { deg: -40, pose: {
-  still: true, xp: 'aside', post: { hip: 8, chest: -6, hips: 0.1, shoulders: -0.04 },
-  arms: [{ s: [-36, 76, 0], e: [-90, 96, 8], h: [-52, 120, 32], ang: 3.0 }, { s: [34, 72, 0], e: [62, 34, -26], h: [40, 16, -70] }],
+  still: true, xp: 'aside', post: { hip: 4, chest: 8, hips: 0.06, shoulders: 0.02 },
+  arms: [{ s: [-36, 76, 0], e: [-64, 108, 30], h: [-24, 102, 70] }, { s: [34, 72, 0], e: [60, 106, 24], h: [18, 104, 70] }],
   legs: [[[-30, 154, 2], [-34, 178, 8], [-34, 199, 2]], [[30, 154, 0], [38, 178, 8], [40, 199, -4]]], feet: [{ yaw: 8 }, { yaw: 24 }],
-  head: { x: 0, turn: 18, tilt: -8, gaze: [1, 0.15] },
+  head: { x: 0, turn: 30, tilt: -4, gaze: [1, -0.05] },
 } };
 
 // ---------- the scene (the still first)
@@ -92,13 +93,15 @@ const STANCE: Stance<SuitPose> = { deg: -40, pose: {
 // the hip, and the apple is there. Then: he spots the apple again, reaches over his shoulder, on tiptoe, strains, trembles...
 // gives up and sinks; shakes his whole coat to drop it, the apple stays; a long kind sigh, a little smile, hand back to the hip.
 // His rhythm: slow and heavy, long holds, one quick shake. Older than the turtle, warmer than the elephant.
-const OPEN = 3.1, LOOP = 6.8, T = { spot: OPEN + 0.6, reach: OPEN + 1.1, strain: OPEN + 1.7, give: OPEN + 2.7, shake: OPEN + 3.4, sigh: OPEN + 4.3, home: OPEN + 5.2 };
+const OPEN = 3.1, LOOP = 9.4, T = { spot: OPEN + 0.5, try1: OPEN + 0.9, try2: OPEN + 2.3, spin: OPEN + 3.7, dizzy: OPEN + 4.6, sink: OPEN + 5.1, shake: OPEN + 5.6, catch: OPEN + 6.0, joy: OPEN + 6.5, back: OPEN + 7.9, home: OPEN + 8.5 };
+const R0 = { a0: 144.98, b0: 323.9, a1: 85.56, b1: 183.57 };
 /** Curled up small under the ball. */
-const CURL: Pose = { up: -120, py: 70, press: 0.08, tall: 0.9, hp: -24, hh: 14, a0: 96, b0: 300, a1: 74, b1: 244, lid: 0.9 };
+const CURL: Pose = { up: -120, py: 70, press: 0.08, tall: 0.9, hp: -24, hh: 14, a0: 215, b0: 300, a1: -35, b1: 240, lid: 0.9 };
 const roll = (x: number) => -(x / BR) * (180 / Math.PI);
+const shake = (at: number, n: number, k: number, d = 0.065): Move[] => Array.from({ length: n + 1 }, (_, i) => ({ at: at + i * d, in: i === n ? 0.12 : d, feel: i === n ? 'pop' : 'snap', to: i === n ? { hr: 0, hy: 0, twist: 0 } : { hr: (i % 2 ? -1 : 1) * k, hy: (i % 2 ? -1 : 1) * k * 1.2, twist: (i % 2 ? -1 : 1) * k * 0.6 } }) as Move);
 const beats: Move[] = [
   // (rolling in, under the ball; the figure is curled under the floor)
-  { at: -0.05, in: 0.01, feel: 'snap', to: { ...CURL, blf: 1, blb: 0, skf: 1, bls: 1, blx: -520, bly: BR, blr: roll(-520) } },
+  { at: -0.05, in: 0.01, feel: 'snap', to: { ...CURL, blf: 1, blb: 0, skf: 1, bls: 1, blx: -520, bly: BR, blr: roll(-520), apk: 0, spn: -1 } },
   { at: 0, in: 1.1, feel: 'soft', to: { blx: 20, blr: roll(20) } },
   { at: 0.3, in: 0.12, feel: 'snap', to: { bly: BR + 12 } }, { at: 0.42, in: 0.14, feel: 'pop', to: { bly: BR } },
   { at: 0.72, in: 0.1, feel: 'snap', to: { bly: BR + 6 } }, { at: 0.82, in: 0.12, feel: 'pop', to: { bly: BR } },
@@ -110,25 +113,45 @@ const beats: Move[] = [
   { at: 2.23, in: 0.005, feel: 'snap', to: { blf: 0, blb: 1 } }, { at: 2.23, in: 0.14, feel: 'snap', to: { bls: 0.42, blx: 40, bly: 175, blr: 200 } },
   { at: 2.38, in: 0.005, feel: 'snap', to: { blb: 0 } },
   { at: 2.36, in: 0.1, feel: 'snap', to: { py: 8, press: 0.08, tall: 0.98, heel0: 0, heel1: 0 } },
-  // (the shake, head to seat)
-  { at: 2.5, in: 0.06, feel: 'snap', to: { hr: 9, hy: 10 } }, { at: 2.56, in: 0.06, feel: 'snap', to: { hr: -9, hy: -10 } }, { at: 2.62, in: 0.06, feel: 'snap', to: { hr: 6, hy: 6 } }, { at: 2.68, in: 0.1, feel: 'pop', to: { hr: 0, hy: 0 } },
+  ...shake(2.5, 3, 8),
   { at: 2.6, in: 0.45, feel: 'soft', to: 'rest', lag: { a0: 0.04, a1: 0.08, hp: 0.06 } },
-  // (the round: the apple again)
-  { at: T.spot, in: 0.18, feel: 'soft', to: { hy: 14, hp: -6 } },
-  { at: T.reach, in: 0.3, feel: 'soft', to: { a1: -34, b1: 335, py: -12, tall: 1.04, heel0: 24, heel1: 24, hr: 12, hp: -8, hy: 22 }, lag: { a1: 0.06 } },
-  { at: T.strain, in: 0.2, feel: 'snap', to: { a1: -40, b1: 350, py: -18, hy: 26, tall: 1.06, heel0: 32, heel1: 32 } },
-  { at: T.give, in: 0.14, feel: 'snap', to: { a1: -45.7, b1: 303.7, py: 14, tall: 0.95, heel0: 0, heel1: 0, press: 0.09, hr: 0, hp: 8, hy: 6 } },
-  { at: T.give + 0.14, in: 0.2, feel: 'pop', to: { py: 6, press: 0.05 } },
-  { at: T.shake, in: 0.07, feel: 'snap', to: { hr: -10, hy: -12 } }, { at: T.shake + 0.07, in: 0.07, feel: 'snap', to: { hr: 10, hy: 12 } }, { at: T.shake + 0.14, in: 0.07, feel: 'snap', to: { hr: -8, hy: -10 } }, { at: T.shake + 0.21, in: 0.07, feel: 'snap', to: { hr: 8, hy: 10 } }, { at: T.shake + 0.28, in: 0.12, feel: 'pop', to: { hr: 0, hy: 4 } },
-  { at: T.shake + 0.5, in: 0.2, feel: 'soft', to: { hy: 16, hp: -4 } },
-  { at: T.sigh, in: 0.5, feel: 'soft', to: { py: 12, press: 0.1, hp: 4, hy: 4, tall: 0.96 } }, { at: T.sigh + 0.6, in: 0.5, feel: 'soft', to: { py: 0, press: 0.03, hp: 0, tall: 1 } },
+  // (try 1: over the shoulder, up on his toes)
+  { at: T.spot, in: 0.14, feel: 'snap', to: { hp: -8, hy: 8 } },
+  { at: T.try1, in: 0.22, feel: 'pop', to: { a1: -48, b1: 350, a0: 200, b0: 240, py: -18, tall: 1.07, heel0: 34, heel1: 34, hr: 12, hy: 28, hp: -10, bend2: -6 }, lag: { a1: 0.04, a0: 0.08 } },
+  { at: T.try1 + 0.5, in: 0.25, feel: 'soft', to: { a1: -54, b1: 356, py: -22, heel0: 40, heel1: 40 } },
+  { at: T.try1 + 1.0, in: 0.16, feel: 'snap', to: { ...R0, py: 10, tall: 0.97, heel0: 0, heel1: 0, hr: 0, hy: 10, hp: 6, press: 0.07, bend2: 0 } },
+  // (try 2: round the waist from below, twisted)
+  { at: T.try2, in: 0.24, feel: 'pop', to: { a1: 50, b1: 320, a0: 150, b0: 200, twist: 28, bend: 14, py: 14, press: 0.06, hy: 34, hr: -6, hp: 4 }, lag: { a1: 0.03, twist: 0.04 } },
+  { at: T.try2 + 0.45, in: 0.2, feel: 'snap', to: { a1: 44, b1: 314, twist: 34, bend: 18 } }, { at: T.try2 + 0.7, in: 0.2, feel: 'snap', to: { a1: 54, b1: 326, twist: 26 } },
+  { at: T.try2 + 1.05, in: 0.2, feel: 'snap', to: { ...R0, twist: 0, bend: 0, py: 0, press: 0.03, hy: 10, hr: 0 } },
+  // (try 3: round after it like a dog after its tail)
+  { at: T.spin - 0.12, in: 0.12, feel: 'snap', to: { py: 10, press: 0.08 } },
+  { at: T.spin, in: 0.005, feel: 'snap', to: { spn: 0 } }, { at: T.spin, in: 0.78, feel: 'soft', to: { spn: 23.99 } },
+  { at: T.spin, in: 0.1, feel: 'pop', to: { py: -4, press: -0.02 } },
+  { at: T.dizzy - 0.12, in: 0.005, feel: 'snap', to: { spn: -1 } },
+  { at: T.dizzy - 0.12, in: 0.1, feel: 'pop', to: { py: 6, press: 0.05 } },
+  { at: T.dizzy, in: 0.18, feel: 'soft', to: { hr: 9, roll: 3 } }, { at: T.dizzy + 0.18, in: 0.18, feel: 'soft', to: { hr: -8, roll: -3 } }, { at: T.dizzy + 0.36, in: 0.2, feel: 'soft', to: { hr: 0, roll: 0 } },
+  // (gives up: sinks, shrugs, shakes himself)
+  { at: T.sink, in: 0.3, feel: 'soft', to: { py: 18, press: 0.11, tall: 0.94, hp: 10, hy: 0, s0: -6, s1: -6, a0: 128, b0: 465, a1: 70, b1: 190 } },
+  { at: T.sink + 0.32, in: 0.12, feel: 'snap', to: { s0: 10, s1: 10, hp: 2 } }, { at: T.sink + 0.44, in: 0.14, feel: 'pop', to: { s0: 0, s1: 0 } },
+  ...shake(T.shake, 4, 9, 0.06),
+  // (the apple hops off; his near hand happens to be there)
+  { at: T.shake + 0.2, in: 0.005, feel: 'snap', to: { apk: 0.001 } }, { at: T.shake + 0.2, in: 0.4, feel: 'soft', to: { apk: 1 } },
+  { at: T.shake + 0.3, in: 0.2, feel: 'pop', to: { a0: 150, b0: 336, py: 6, press: 0.05, tall: 0.98 } },
+  { at: T.catch, in: 0.08, feel: 'snap', to: { a0: 154, b0: 340, py: 10 } }, { at: T.catch + 0.08, in: 0.14, feel: 'pop', to: { a0: 148, b0: 334, py: 6 } },
+  { at: T.catch + 0.1, in: 0.16, feel: 'snap', to: { hp: 14, hy: -14, hr: 4 } },
+  { at: T.joy, in: 0.2, feel: 'pop', to: { py: -14, tall: 1.05, press: -0.03, a0: 146, b0: 330, a1: -30, b1: 300, hp: 6, hy: -6, heel0: 14, heel1: 14 }, lag: { a1: 0.05 } },
+  { at: T.joy + 0.24, in: 0.16, feel: 'pop', to: { py: 2, tall: 1, press: 0.02, heel0: 0, heel1: 0 } },
+  // (and it pops back onto his spines; he looks after it)
+  { at: T.back, in: 0.5, feel: 'soft', to: { apk: 0 } }, { at: T.back, in: 0.18, feel: 'snap', to: { a0: 160, b0: 250, hy: 24, hp: -6 } },
   { at: T.home, in: 0.5, feel: 'soft', to: 'rest', lag: { a0: 0.05, a1: 0.1 } },
 ];
 
 export const hedgehog: Costume = {
   id: 'hedgehog', who: { body: 0, skin: 2, hair: 1, hairC: 6, beard: 3, age: 1, brows: 2 }, stance: STANCE, heads: [0], swaps: [],
   film: { bg: 'B5DDD0', at: [0, 30], high: 480 },
-  own: (F) => { const [cx, gy] = spot(F); return { ball: { on: 'world', at: [cx, gy, 0] }, bsh: { on: 'world', at: [cx, gy, 0] }, low: { on: 'world', at: [cx, gy, 0] } }; },
+  spin: { n: 12, face: 'chase', hands: ['flat', 'flat'], pose: { head: { x: 0, turn: 30, tilt: -4, gaze: [0.99, -0.05] } } },
+  own: (F) => { const [cx, gy] = spot(F); return { apl: { on: 'world', at: appleAt(F) }, ball: { on: 'world', at: [cx, gy, 0] }, bsh: { on: 'world', at: [cx, gy, 0] }, low: { on: 'world', at: [cx, gy, 0] } }; },
   body(f, F, k) {
     const v = F.view, legs = F.pose.legs, L = legTube([25, 24.5, 22, 20, 19]), D = legs.map((q) => tube(L.pts(q), L.w, v, 9)), torso = TORSO.outline(v), collarD = COLLAR.outline(v, undefined, fur(10, 86, 7, v.deg, 10, 2));
     const bib = mass([TORSO.patch(soften([[-30, 66], [-36, 92], [-46, 120], [-48, 146], [-30, 162], [0, 166], [30, 162], [48, 146], [46, 120], [36, 92], [30, 66]], 7), v)], CREAM, { dx: -8, dy: -7, hi: 0 });
@@ -136,11 +159,12 @@ export const hedgehog: Costume = {
     const foot = (i: 0 | 1) => k.foot(i, padFoot(k, i, SPINE, '#E9C79A', { toes: [[-12, 10], [0, 11], [12, 10]], long: 0.9, cast: [shift(wraps[i].D, 2, 4)] })), wrap = (i: 0 | 1) => ({ name: `wrap${i}`, svg: wraps[i].svg, on: `cuff${i}`, cell: 40 });
     const [cx, gy] = spot(F), ball = ballArt(F), bbox: [number, number, number, number] = [cx - 150, gy - 150, 300, 300];
     const cuff = (i: 0 | 1) => woolCuff(k, i, CREAM, { c: 16, open: openTo(k, i), points: 5, down: 10 });
+    const home = F.pose.head?.gaze?.[0] !== 0.99;
     return [
       ...k.floor({ rx: 96 }),
-      { name: 'ballBack', svg: ball, on: 'ball', placed: true, cell: 14, fade: 'blb', box: bbox },
+      ...(home ? [{ name: 'ballBack', svg: ball, on: 'ball', placed: true, cell: 14, fade: 'blb', box: bbox }] : []),
       { name: 'spines', svg: spinesArt(v), deep: deepEgg(BACK.o, BACK.r, v), on: (p) => F.trunk(Math.min(160, Math.max(56, p[1]))), cell: 8, box: [-240, -60, 480, 320], fade: 'sp' },
-      { name: 'apple', svg: appleArt(v), on: 'chest', cell: 10, fade: 'sp' },
+      { name: 'apple', svg: appleArt(v), on: 'apl', placed: true, cell: 10, fade: 'apb' },
       ...k.hand(1), k.arm(1, [17, 14.5, 13], LIMB), cuff(1),
       { name: 'legFar', svg: mass([D[far]], LIMB, { dx: -10, dy: -6, cast: [shift(torso, 3, 9), pinch(v, legs[far])] }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far), wrap(far),
       { name: 'legNear', svg: mass([D[near]], LIMB, { dx: -10, dy: -6, cast: [shift(torso, 3, 9), pinch(v, legs[near])] }), deep: nearLeg, on: (p) => F.leg(near, p[0], p[1]), cell: 7 },
@@ -148,9 +172,10 @@ export const hedgehog: Costume = {
       { name: 'collar', svg: mass([collarD], SCARF, { dx: -99, dy: 0, lit: [shift(COLLAR.outline(v), -22, 6)], cast: [headShade(f, v, F.pose, 4, 13)] }), deep: deepLathe(COLLAR, v), on: 'chest', cell: 10 },
       'head',
       ...k.hand(0), k.arm(0, [17, 14.5, 13], LIMB), cuff(0),
-      { name: 'skirt', svg: fill(`M${cx - 300},${gy - 420}H${cx + 300}V${gy + 300}H${cx - 300}Z`, '#B5DDD0'), on: 'low', placed: true, cell: 60, fade: 'skf', box: [cx - 302, gy - 422, 604, 724] },
-      { name: 'ballShadow', svg: fill(poly(oval(cx, gy + 2, 92, 13, 24)), '#9DAF8E', ' fill-opacity=".55"'), on: 'bsh', placed: true, cell: 20, fade: 'skf', box: [cx - 100, gy - 14, 200, 30] },
-      { name: 'ball', svg: ball, on: 'ball', placed: true, cell: 14, fade: 'blf', box: bbox },
+      ...(home ? [{ name: 'appleFront', svg: appleArt(v), on: 'apl', placed: true, cell: 10, fade: 'apf' }] : []),
+      ...(home ? [{ name: 'skirt', svg: fill(`M${cx - 300},${gy - 420}H${cx + 300}V${gy + 300}H${cx - 300}Z`, '#B5DDD0'), on: 'low', placed: true, cell: 60, fade: 'skf', box: [cx - 302, gy - 422, 604, 724] as [number, number, number, number] }] : []),
+      ...(home ? [{ name: 'ballShadow', svg: fill(poly(oval(cx, gy + 2, 92, 13, 24)), '#9DAF8E', ' fill-opacity=".55"'), on: 'bsh', placed: true, cell: 20, fade: 'skf', box: [cx - 100, gy - 14, 200, 30] as [number, number, number, number] }] : []),
+      ...(home ? [{ name: 'ball', svg: ball, on: 'ball', placed: true, cell: 14, fade: 'blf', box: bbox }] : []),
     ];
   },
   head(f, v, k, s) {
@@ -164,28 +189,39 @@ export const hedgehog: Costume = {
     return [crown, well, face, hood, earsP, ...eyes.sort((a, b) => a[0] - b[0]).flatMap((q) => q[1]), snoutP];
   },
   play: {
-    open: OPEN, loop: LOOP, base: { lid: 0.15, blf: 0, blb: 0, skf: 0, bls: 0.5, blx: 52, bly: 205, blr: 0 }, beats,
+    open: OPEN, loop: LOOP, base: { lid: 0.15, blf: 0, blb: 0, skf: 0, bls: 0.5, blx: 52, bly: 205, blr: 0, apk: 0, spn: -1 }, beats,
     faces: {
       grump: { xp: 'calm', gaze: [1, 0.15], act: { mouth: 'flat' } },
       shut: { xp: 'calm', gaze: [0, 0.4], act: { mouth: 'flat', lids: { l: [1, 1], r: [1, 1] } } },
       pop: { xp: 'excited', gaze: [-0.2, -0.4], act: { mouth: 'cheer' } },
       dizzy: { xp: 'wow', gaze: [-0.6, 0.2], act: { mouth: 'part' } },
       spot: { xp: 'wow', gaze: [1, -0.3], act: { mouth: 'oh' } },
+      chase: { xp: 'excited', gaze: [1, -0.2], act: { mouth: 'oh' } },
+      surprise: { xp: 'wow', gaze: [-0.4, 0.9], act: { mouth: 'oh' } },
+      joy: { xp: 'excited', gaze: [-0.3, 0.5], act: { mouth: 'cheer' } },
+      puzzled: { xp: 'wow', gaze: [1, -0.5], act: { mouth: 'part' } },
       strain: { xp: 'wow', gaze: [1, -0.7], act: { mouth: 'flat' } },
       sink: { xp: 'calm', gaze: [0.3, 0.6], act: { mouth: 'flat' } },
       shake: { xp: 'set', gaze: [0, 0], act: { mouth: 'flat', lids: { l: [1, 1], r: [1, 1] } } },
       sigh: { xp: 'happy', gaze: [0.6, -0.2], act: { mouth: 'smile' } },
     },
-    mood: [[0, 'shut'], [2.07, 'pop'], [2.45, 'dizzy'], [2.75, 'grump'], [T.spot, 'spot'], [T.reach + 0.1, 'strain'], [T.give, 'sink'], [T.shake, 'shake'], [T.shake + 0.45, 'spot'], [T.sigh, 'sigh'], [T.home + 0.6, 'grump']],
-    hands: [[[0, 'half'], [2.07, 'open'], [2.6, 'hip']], [[0, 'half'], [2.07, 'open'], [2.6, 'open'], [T.strain, 'point'], [T.give, 'loose'], [T.home, 'open']]],
+    mood: [[0, 'shut'], [2.07, 'pop'], [2.45, 'dizzy'], [2.75, 'grump'], [T.spot, 'spot'], [T.try1 + 0.1, 'strain'], [T.try1 + 1.0, 'sink'], [T.try2, 'strain'], [T.try2 + 1.05, 'sink'], [T.spin - 0.1, 'chase'], [T.dizzy - 0.1, 'dizzy'], [T.sink, 'sink'], [T.shake, 'dizzy'], [T.catch + 0.1, 'surprise'], [T.joy, 'joy'], [T.back, 'puzzled'], [T.home + 0.4, 'grump']],
+    hands: [[[0, 'half'], [2.07, 'open'], [2.6, 'flat'], [T.try1, 'open'], [T.try1 + 1.0, 'flat'], [T.try2, 'open'], [T.try2 + 1.05, 'flat'], [T.shake + 0.3, 'open'], [T.home, 'flat']],
+      [[0, 'half'], [2.07, 'open'], [2.6, 'flat'], [T.try1, 'open'], [T.try1 + 1.0, 'flat'], [T.try2, 'open'], [T.try2 + 1.05, 'flat'], [T.joy, 'open'], [T.home, 'flat']]],
     own(q) {
-      const { P, F, C, t } = q, [cx, gy] = spot(F), tremble = t > T.strain + 0.15 && t < T.give ? Math.sin(t * 64) * 1.4 : 0;
+      const { P, F, C, t } = q, [cx, gy] = spot(F), tremble = (t > T.try1 + 0.3 && t < T.try1 + 1.0) || (t > T.try2 + 0.3 && t < T.try2 + 1.0) ? Math.sin(t * 64) * 1.4 : 0;
       P.ball = mat(grown(turned(C.blr), C.bls, C.bls), [cx + C.blx, gy - C.bly, 0] as V3);
       P.low = mat(grown(turned(0), 1, 1), [cx, gy, 0] as V3);
       const sq = 1 + (BR - C.bly) / 200; P.bsh = mat(grown(turned(0), C.bls * sq, C.bls), [cx + C.blx, gy, 0] as V3);
-      q.p.blf = C.blf > 0.5 ? 1 : 0; q.p.blb = C.blb > 0.5 ? 1 : 0; q.p.sp = C.blf > 0.5 ? 0 : 1; q.p.skf = C.skf > 0.5 ? 1 : 0;
+      q.p.blf = C.blf > 0.5 ? 1 : 0; q.p.blb = C.blb > 0.5 ? 1 : 0; q.p.sp = C.blf > 0.5 ? 0 : 1; q.p.apb = q.p.sp && C.apk <= 0.5 ? 1 : 0; q.p.apf = q.p.sp && C.apk > 0.5 ? 1 : 0; q.p.skf = C.skf > 0.5 ? 1 : 0;
+      q.p.spin = C.spn >= 0 ? Math.floor(C.spn) % 12 : -1;
       if (tremble) C.hr = (C.hr ?? 0) + tremble;
-      watch(q, [[0, 3], [T.spot, 1], [T.give, 2], [T.sigh, 1], [T.home, 3]], [2.9, T.reach - 0.2, T.sigh - 0.3, T.home + 1.2]);
+      // the apple: carried by the chest, or hopping along an arc into his near hand (apk 0..1)
+      const M = P.chest, r = F.rests.chest, a = appleAt(F), on: V3 = [M[0] * (a[0] - r[0]) + M[1] * (a[1] - r[1]) + M[2] * (a[2] - r[2]) + M[9], M[3] * (a[0] - r[0]) + M[4] * (a[1] - r[1]) + M[5] * (a[2] - r[2]) + M[10], 0];
+      const H = P.hand0, k = Math.max(0, Math.min(1, C.apk)), e = k * k * (3 - 2 * k), to: V3 = [H[9] + 4, H[10] - 20, 0];
+      const at: V3 = [on[0] + (to[0] - on[0]) * e, on[1] + (to[1] - on[1]) * e - 150 * Math.sin(Math.PI * e), 0];
+      P.apl = mat(grown(turned(k > 0 && k < 1 ? 540 * e : 0), 1, 1), at);
+      watch(q, [[0, 3], [T.spot, 1], [T.sink, 2], [T.catch, 2], [T.back, 1], [T.home, 3]], [2.9, T.try2 - 0.2, T.joy + 0.6, T.home + 0.6]);
     },
   },
 };
