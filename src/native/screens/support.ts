@@ -19,6 +19,7 @@ import { myFigureCode } from '../../ui/actor';
 import { DEFAULT, encode, figureSvg, normalize, parse, type Fig } from '../../ui/figure';
 import { SUPPORT_BADGE, supportBadgeArt } from './supportBadge';
 import { warmFeelings } from '../stageActor';
+import { attitudesFor, personSvg } from '../../ui/attitudes';
 
 // Buttons: Read's teal, flat with a darker edge (8 Dec rulebook: no gradient buttons). The light is gold.
 const TEAL = '#ff0f8a6f', TEAL_E = '#ff0a5e4c', WHITE = '#ffffffff';
@@ -105,8 +106,10 @@ export function mount(root: HTMLElement): () => void {
       ...[1, 2, 3].map((o) => svgArt(`sp-door:${o}`, doorSvg(o), 30, 30, WHITE, '0 0 100 100')),
     ]);
     const meDoor = await drawn(`sp-medoor:${code}:${Math.round(92 * k)}`, () => svgEl(figureSvg(parse(code) ?? DEFAULT, { still: true, plain: true, pose: 'welcome' })), Math.round(92 * k), Math.round(92 * k * 1.31));
+    // The visitors turn toward the door (the shared attitudes: each its own tilt, gaze and arms, quiet ones only).
+    const toward = dir() === 'rtl' ? 'left' : 'right', moods = attitudesFor(VISITORS.map((_, i) => ({ id: `visitor${i}` })), { quiet: true });
     const visitors = await Promise.all(VISITORS.map(([f], i) => { const fw = Math.round(VISITORS[i][2] * k), fh = Math.round(fw * 1.31);
-      return drawn(`sp-v${i}:${fw}`, () => svgEl(figureSvg(normalize({ ...DEFAULT, ...f } as Fig), { still: true, plain: true })), fw, fh); }));
+      return drawn(`sp-v${i}:${fw}:${toward}`, () => svgEl(personSvg(normalize({ ...DEFAULT, ...f } as Fig), moods[i], { toward })), fw, fh); }));
     const top = row({ p: [10, 12, 8, 12], gap: 6, al: 'c', bg: L.bg },
       iconBtn(backK, tp.on(() => { haptic(6); history.back(); }), t('common.back')),
       tx(dvt('dv.spTitle'), 19, L.text, { wt: 800, grow: 1, ln: 1 }));
