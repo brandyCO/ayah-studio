@@ -65,10 +65,14 @@ public class BillingPlugin extends Plugin {
     @PluginMethod
     public void offers(PluginCall call) {
         JSArray subs = call.getArray("subs", new JSArray());
+        // one-time products (Support Monaya) are asked for on their own: Play queries one product type at a time
+        JSArray once = call.getArray("products", new JSArray());
+        boolean inapp = subs.length() == 0 && once.length() > 0;
         List<QueryProductDetailsParams.Product> ps = new ArrayList<>();
         try {
-            for (int i = 0; i < subs.length(); i++)
-                ps.add(QueryProductDetailsParams.Product.newBuilder().setProductId(subs.getString(i)).setProductType(BillingClient.ProductType.SUBS).build());
+            JSArray ids = inapp ? once : subs;
+            for (int i = 0; i < ids.length(); i++)
+                ps.add(QueryProductDetailsParams.Product.newBuilder().setProductId(ids.getString(i)).setProductType(inapp ? BillingClient.ProductType.INAPP : BillingClient.ProductType.SUBS).build());
         } catch (Exception e) { call.reject("bad ids"); return; }
         if (ps.isEmpty()) { JSObject o = new JSObject(); o.put("items", new JSArray()); call.resolve(o); return; }
         connected(call, () -> client.queryProductDetailsAsync(QueryProductDetailsParams.newBuilder().setProductList(ps).build(), (r, res) -> {
@@ -76,6 +80,21 @@ public class BillingPlugin extends Plugin {
             JSArray items = new JSArray();
             for (ProductDetails d : res.getProductDetailsList()) {
                 details.put(d.getProductId(), d);
+                ProductDetails.OneTimePurchaseOfferDetails one = d.getOneTimePurchaseOfferDetails();
+                if (inapp) {
+                    if (one == null) continue;
+                    JSObject o = new JSObject();
+                    o.put("plan", "support");
+                    o.put("price", one.getFormattedPrice());
+                    o.put("micros", one.getPriceAmountMicros());
+                    o.put("currency", one.getPriceCurrencyCode());
+                    o.put("trialDays", 0);
+                    o.put("basePlan", "");
+                    o.put("token", "");
+                    o.put("product", d.getProductId());
+                    items.put(o);
+                    continue;
+                }
                 List<ProductDetails.SubscriptionOfferDetails> offers = d.getSubscriptionOfferDetails();
                 if (offers == null) continue;
                 for (ProductDetails.SubscriptionOfferDetails od : offers) {
@@ -113,11 +132,13 @@ public class BillingPlugin extends Plugin {
     public void buy(PluginCall call) {
         ProductDetails d = details.get(call.getString("product", ""));
         String token = call.getString("token", "");
-        if (d == null || token.isEmpty()) { call.reject("offers not loaded"); return; }
+        boolean once = d != null && BillingClient.ProductType.INAPP.equals(d.getProductType());
+        if (d == null || (!once && token.isEmpty())) { call.reject("offers not loaded"); return; }
         if (buying != null) { call.reject("busy"); return; }
+        BillingFlowParams.ProductDetailsParams.Builder pb = BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(d);
+        if (!once) pb.setOfferToken(token);
         BillingFlowParams p = BillingFlowParams.newBuilder()
-            .setProductDetailsParamsList(java.util.Collections.singletonList(
-                BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(d).setOfferToken(token).build()))
+            .setProductDetailsParamsList(java.util.Collections.singletonList(pb.build()))
             .setObfuscatedAccountId(call.getString("account", ""))
             .build();
         connected(call, () -> getActivity().runOnUiThread(() -> {
@@ -160,10 +181,14 @@ public class BillingPlugin extends Plugin {
     /** What the store holds for this phone's Google account (Restore purchases); with no call, sent as events. */
     @PluginMethod
     public void owned(PluginCall call) {
+        // subscriptions, then one-time purchases not consumed yet (a Support Monaya the server has not kept: kept now)
         Then q = () -> client.queryPurchasesAsync(QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.SUBS).build(), (r, list) -> {
             JSArray items = new JSArray();
             for (Purchase p : list) if (p.getPurchaseState() == Purchase.PurchaseState.PURCHASED) { items.put(of(p)); if (call == null) notifyListeners("bought", of(p)); }
-            if (call != null) { JSObject o = new JSObject(); o.put("items", items); call.resolve(o); }
+            client.queryPurchasesAsync(QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.INAPP).build(), (r2, list2) -> {
+                for (Purchase p : list2) if (p.getPurchaseState() == Purchase.PurchaseState.PURCHASED) { items.put(of(p)); if (call == null) notifyListeners("bought", of(p)); }
+                if (call != null) { JSObject o = new JSObject(); o.put("items", items); call.resolve(o); }
+            });
         });
         if (call == null) { if (client.isReady()) q.run(); return; }
         connected(call, q);

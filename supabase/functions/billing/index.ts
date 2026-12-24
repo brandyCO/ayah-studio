@@ -3,6 +3,7 @@
 //
 //   POST { op: 'play', token, product }   a Google Play purchase token (the signed-in user's JWT in Authorization)
 //   POST { op: 'apple', jws, product }    a StoreKit 2 signed transaction
+//   POST { op: 'support', token | jws, product }  Support Monaya, a one-time (consumable) purchase: support_keep()
 //   POST ?rtdn=KEY                        Google Play real-time notifications (Pub/Sub push): renewals, cancels, refunds
 //   POST ?apple=KEY                       App Store Server Notifications v2
 //
@@ -75,6 +76,21 @@ async function play(uid: string, token: string) {
   return data;
 }
 
+// Support Monaya on Play: a one-time product, consumed once kept so it can be bought again.
+const SUPPORT = /^support[._][a-z0-9_]{1,20}$/;
+async function playSupport(uid: string, token: string, product: string) {
+  const base = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PACKAGE}/purchases/products/${encodeURIComponent(product)}/tokens/${encodeURIComponent(token)}`;
+  const r = await fetch(base, { headers: { authorization: `Bearer ${await googleToken()}` } });
+  if (!r.ok) throw new Error(`Play said ${r.status}`);
+  const p = await r.json() as { purchaseState?: number; consumptionState?: number; obfuscatedExternalAccountId?: string };
+  if (p.purchaseState !== 0) throw new Error('This purchase is not paid');
+  if (p.obfuscatedExternalAccountId !== await sha(uid)) throw new Error('This purchase belongs to another account');
+  const { data, error } = await admin.rpc('support_keep', { uid, p_store: 'play', p_product: product, p_ref: await sha(token) });
+  if (error) throw new Error(error.message);
+  if (p.consumptionState !== 1) await fetch(`${base}:consume`, { method: 'POST', headers: { authorization: `Bearer ${await googleToken()}` } }).catch(() => null);
+  return data;
+}
+
 // --- Apple ---------------------------------------------------------------------------------------------------------
 let roots: Uint8Array[] | null = null;
 async function verifiers(): Promise<SignedDataVerifier[]> {
@@ -102,9 +118,20 @@ async function apple(uid: string, jws: string) {
   return data;
 }
 
+async function appleSupport(uid: string, jws: string) {
+  const t = await firstOk((v) => v.verifyAndDecodeTransaction(jws)) as AppleTx & { transactionId?: string };
+  if ((t.appAccountToken ?? '').toLowerCase() !== uid.toLowerCase()) throw new Error('This purchase belongs to another account');
+  if (!SUPPORT.test(t.productId ?? '') || t.revocationDate) throw new Error('Not a Support Monaya purchase');
+  const { data, error } = await admin.rpc('support_keep', { uid, p_store: 'apple', p_product: t.productId, p_ref: await sha(`apple:${t.transactionId}`) });
+  if (error) throw new Error(error.message);
+  return data;
+}
+
 // --- notifications from the stores --------------------------------------------------------------------------------
 async function rtdn(body: { message?: { data?: string } }) {
-  const n = JSON.parse(atob(body.message?.data ?? '') || '{}') as { subscriptionNotification?: { purchaseToken?: string } };
+  const n = JSON.parse(atob(body.message?.data ?? '') || '{}') as { subscriptionNotification?: { purchaseToken?: string }; voidedPurchaseNotification?: { purchaseToken?: string; productType?: number } };
+  // a refunded / charged-back one-time purchase (Support Monaya): the mark goes
+  if (n.voidedPurchaseNotification?.purchaseToken && n.voidedPurchaseNotification.productType === 2) { await admin.rpc('support_refund', { p_ref: await sha(n.voidedPurchaseNotification.purchaseToken) }); return; }
   const token = n.subscriptionNotification?.purchaseToken;
   if (!token) return; // a test notification or a one-time product
   const f = playFacts(await playSub(token));
@@ -113,7 +140,8 @@ async function rtdn(body: { message?: { data?: string } }) {
 async function appleNotify(body: { signedPayload?: string }) {
   const n = await firstOk((v) => v.verifyAndDecodeNotification(body.signedPayload ?? '')) as { data?: { signedTransactionInfo?: string; signedRenewalInfo?: string } };
   if (!n.data?.signedTransactionInfo) return;
-  const t = await firstOk((v) => v.verifyAndDecodeTransaction(n.data!.signedTransactionInfo!)) as AppleTx;
+  const t = await firstOk((v) => v.verifyAndDecodeTransaction(n.data!.signedTransactionInfo!)) as AppleTx & { transactionId?: string };
+  if (SUPPORT.test(t.productId ?? '')) { if (t.revocationDate) await admin.rpc('support_refund', { p_ref: await sha(`apple:${t.transactionId}`) }); return; }
   const r = n.data.signedRenewalInfo ? await firstOk((v) => v.verifyAndDecodeRenewalInfo(n.data!.signedRenewalInfo!)) as { autoRenewStatus?: number } : null;
   const f = appleFacts(t);
   await admin.rpc('devoted_update', { p_ref: await sha(`apple:${t.originalTransactionId}`), p_expires: f.expires, p_renews: r ? r.autoRenewStatus === 1 : true, p_state: f.state });
@@ -134,7 +162,11 @@ Deno.serve(async (req) => {
     const user = createClient(env('SUPABASE_URL'), env('SUPABASE_ANON_KEY'), { global: { headers: { authorization: req.headers.get('authorization') ?? '' } }, auth: { persistSession: false } });
     const { data: { user: u } } = await user.auth.getUser();
     if (!u || u.is_anonymous) return json({ error: 'signin' }, 401);
-    const b = await req.json() as { op?: string; token?: string; jws?: string };
+    const b = await req.json() as { op?: string; token?: string; jws?: string; product?: string };
+    if (b.op === 'support' && typeof b.product === 'string' && SUPPORT.test(b.product)) {
+      if (typeof b.token === 'string' && b.token.length < 4000) return json({ support: await playSupport(u.id, b.token, b.product) });
+      if (typeof b.jws === 'string' && b.jws.length < 20000) return json({ support: await appleSupport(u.id, b.jws) });
+    }
     if (b.op === 'play' && typeof b.token === 'string' && b.token.length < 4000) return json({ devoted: await play(u.id, b.token) });
     if (b.op === 'apple' && typeof b.jws === 'string' && b.jws.length < 20000) return json({ devoted: await apple(u.id, b.jws) });
     return json({ error: 'bad request' }, 400);
