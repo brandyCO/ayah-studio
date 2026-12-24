@@ -168,7 +168,7 @@ export const LOOP = 10.4;
 const UP = 3.5, NO = 5.95;
 export class CamelMover {
   private bw: Base; private br: Base; private ch: Record<string, Chain> = {}; private was: Record<string, Mat> | null = null; now = 0; moved!: Moved; pose!: Pose;
-  private s = { yaw: new Spring(7, 1.5, 0.72), late: new Spring(0, 0.9, 0.8), tilt: new Spring(0, 1.6, 0.6), nod: new Spring(0, 1.7, 0.6), lid: new Spring(0.52, 4.5, 0.95), look: new Spring(0.2, 6, 0.9), jaw: new Spring(0, 5, 0.8), lip: new Spring(0, 6, 0.6), up: new Spring(0, 2, 0.8), faceX: new Spring(0, 2.4, 0.7), twist: new Spring(0, 2.6, 0.45), aim: new Spring(0, 2.2, 0.75), soft: new Spring(0, 3, 0.9) };
+  private s = { yaw: new Spring(7, 1.5, 0.72), late: new Spring(0, 0.9, 0.8), tilt: new Spring(0, 1.6, 0.6), nod: new Spring(0, 1.7, 0.6), lid: new Spring(0.52, 4.5, 0.95), look: new Spring(0.2, 6, 0.9), jaw: new Spring(0, 5, 0.8), lip: new Spring(0, 6, 0.6), up: new Spring(0, 2, 0.8), faceX: new Spring(0, 2.4, 0.7), twist: new Spring(0, 2.6, 0.45), aim: new Spring(0, 2.2, 0.75), soft: new Spring(0, 3, 0.9), pat: new Spring(0, 1.55, 0.72) };
   constructor(private wait: Clip, private reach: Clip) { this.bw = baseOf(wait, 28.8, 35.4); this.br = baseOf(reach, 0.2, 4.4); for (const k in CHAINS) this.ch[k] = new Chain(CHAINS[k].s, ['rWrist', 'lWrist', 'grip'].includes(CHAINS[k].on) ? [0, 0, 0] : jointOf(CHAINS[k].on)); }
   /** The recorded people at a moment of the scene: he waits; he holds something up, and lets it down; he waits. */
   private body(t: number): Shot {
@@ -203,7 +203,10 @@ export class CamelMover {
     // ---- the hand that holds the branch goes where the recorded one went, as high as the muzzle, and always clear of him
     const h0 = P0.rWrist, high = t > UP && t < 8.2 ? soft((130 - h0[10]) / 80) : 0, k = S.aim.step(high, dt), prod = beats(t, UP + 1.6, 2, 0.4) * k;
     const gx = h0[9] * VIEW.c + h0[11] * VIEW.s, gz = -h0[9] * VIEW.s + h0[11] * VIEW.c, clear = -76 - 18 * k - 44 * k * (1 - k) - 16 * soft((t - NO - 0.9) / 0.4) * (1 - soft((t - NO - 1.8) / 0.5)) + 9 * prod, d = gx - clear, hx0 = clear + (d > 0 ? 0 : d) - 2.5 * Math.exp(-Math.abs(d) / 8), hz = mix(gz, -8, k), hy0 = mix(h0[10], 6, k * k) - 5 * prod;
-    const P = solve(shotNow, FRAME, undefined, { r: [[hx0 * VIEW.c - hz * VIEW.s, hy0, hx0 * VIEW.s + hz * VIEW.c], 1] });
+    // ---- and when he laughs, the other one comes to his belly and shakes with it
+    const pat = Math.max(0, S.pat.step(wish(t, 0, [NO + 0.2, 1], [NO + 2.15, 0]), dt)), q0 = P0.lWrist, at: V3 = [17 - 2 * ha, 125 - 5 * ha, 50], out = 14 * Math.sin(Math.PI * Math.min(1, pat));
+    const rest: V3 = [q0[9] * VIEW.c + q0[11] * VIEW.s, q0[10], -q0[9] * VIEW.s + q0[11] * VIEW.c], put = (v: V3): V3 => [v[0] * VIEW.c - v[2] * VIEW.s, v[1], v[0] * VIEW.s + v[2] * VIEW.c], to = rest.map((v, i) => mix(v, at[i], pat)) as V3; to[2] += out;
+    const P = solve(shotNow, FRAME, undefined, { r: [put([hx0, hy0, hz]), 1], l: [put(to), Math.min(1, pat * 3)] });
     this.pose = P;
     // ---- the branch in the fist: across it, seen from here
     const w = P.rWrist, hx = w[1] * VIEW.c + w[7] * VIEW.s, hy = w[4], g = (this.hands[0][1]?.[0] ?? Math.atan2(hy, hx)) + 68 * D + S.twist.step(wish(t, 0, [UP + 0.1, -58], [UP + 1.15, -22], [NO + 0.35, -40], [NO + 1.1, -98], [NO + 1.62, 0]), dt) * D, c = Math.cos(g), s = Math.sin(g), ax: V3 = [c * VIEW.c, s, c * VIEW.s], ay: V3 = [-s * VIEW.c, c, -s * VIEW.s], az: V3 = [-VIEW.s, 0, VIEW.c];
