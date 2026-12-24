@@ -21,7 +21,7 @@ export interface Strip extends Base {
   /** Added to its points, along the line and across it, times a param: fingers that curl. */ morph?: { by: string; d: Float32Array }[];
   /** The same piece lit from its other side: shown where it turns away from the light. */
   other?: Pic; /** Laid as a shade on what is under it: moved `by`, gone softly past `x` to either side of him, below `y`, and past `u` along
-   *  the line (each: where, over how far). */ shade?: { by: [number, number]; op: number; /** Its colour (0..1 each): only the picture's shape counts. */ tint: [number, number, number]; x: [number, number]; y: [number, number]; u: [number, number] };
+   *  the line (each: where, over how far). */ shade?: { /** A param: how much of it there is. */ on?: string; by: [number, number]; op: number; /** Its colour (0..1 each): only the picture's shape counts. */ tint: [number, number, number]; x: [number, number]; y: [number, number]; u: [number, number] };
 }
 export type Part = Skin | Strip;
 export type Params = Record<string, number>;
@@ -83,7 +83,7 @@ export function lay(p: Part, M: Seen, out: Laid) {
     // (lit from the upper left: which of its sides is away from it)
     const dark = soft(0.5 - (-ty * 0.6 + tx * 0.8) * 1.5);
     // (a sleeve that points at us throws no long shade)
-    const flat = p.shade ? p.shade.op * soft((run / ((du * (b - a)) / 2) - 0.3) / 0.35) : 0;
+    const flat = p.shade ? p.shade.op * (p.shade.on ? M.p[p.shade.on] ?? 0 : 1) * soft((run / ((du * (b - a)) / 2) - 0.3) / 0.35) : 0;
     for (let j = 0; j <= p.rows; j++) {
       const i = j * m + k; let w = by + (bh * j) / p.rows, e = 0;
       if (p.morph) for (const q of p.morph) { const v = M.p[q.by] ?? 0; if (v) { e += q.d[i * 2] * v; w += q.d[i * 2 + 1] * v; } }
