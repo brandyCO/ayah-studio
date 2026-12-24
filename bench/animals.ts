@@ -32,13 +32,14 @@ if (q.get('still')) {
   const view = (M: typeof mover.moved) => see(M, D.rests, 1, 0, seen);
   const film = record((t) => (seen = view(mover.to(t))), { from: act.loop, n: Math.round(act.loop * 30), fps: 30, loop: true, steps: ['mood', 'head', 'look0', 'look1', 'hand0', 'hand1'] }), player = new Player(film);
   const hide = new Set((q.get('hide') ?? '').split(','));
+  const BG = (q.get('bg') ?? 'ffffff').match(/../g)!.map((h) => parseInt(h, 16) / 255) as [number, number, number];
   const draw = (t: number, k: number, x: number, y: number) => {
     const M = q.get('live') ? (seen = view(mover.to(t))) : player.to(t);
     D.parts.forEach((p, i) => { if (!shows(p, M.p) || hide.has(p.name)) return; lay(p, M, at[i]); brush.begin(k, x, y); brush.part(p, pics.get(p.pic.svg)!, at[i], at[i].a, 1, p.kind === 'strip' ? p.shade?.tint : undefined); if (p.kind === 'strip' && p.other) brush.part(p, pics.get(p.other.svg)!, at[i], at[i].b!, 1); });
   };
   const size = (a: number, b: number) => { cv.width = a; cv.height = b; };
-  w.__at = (t: number) => { if (cv.width !== W * KK) size(W * KK, H * KK); brush.begin(KK, 0, 0, [1, 1, 1]); draw(t, KK, X0 * KK, Y0 * KK); };
-  w.__sheet = (ts: number[], per: number) => { size(per * W * KK, Math.ceil(ts.length / per) * H * KK); brush.begin(KK, 0, 0, [1, 1, 1]); ts.forEach((t, i) => draw(t, KK, ((i % per) * W + X0) * KK, (Math.floor(i / per) * H + Y0) * KK)); };
+  w.__at = (t: number) => { if (cv.width !== W * KK) size(W * KK, H * KK); brush.begin(KK, 0, 0, BG); draw(t, KK, X0 * KK, Y0 * KK); };
+  w.__sheet = (ts: number[], per: number) => { size(per * W * KK, Math.ceil(ts.length / per) * H * KK); brush.begin(KK, 0, 0, BG); ts.forEach((t, i) => draw(t, KK, ((i % per) * W + X0) * KK, (Math.floor(i / per) * H + Y0) * KK)); };
   w.__time = (n: number) => { let a = performance.now(); mover.to(0); for (let i = 1; i <= n; i++) mover.to(i / 60); return { solveMs: (performance.now() - a) / n, parts: D.parts.length, megapixels: +(px / 1e6).toFixed(2), cutMs: Math.round(cutMs) }; };
   w.__rest = restOf(B); w.__loop = act.loop; w.__ready = true;
 }

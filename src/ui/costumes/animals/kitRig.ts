@@ -33,7 +33,7 @@ export interface HeadTools extends Tools {
   s: 0 | 1; v: View; back: View; when: { by: string; is: number };
   M: (key: string, o: Opt, name?: string) => Skin[]; hang: (k: string, z: number) => Skin[];
   /** The two eyes on the hood, its lids keyed. */
-  eye: (i: number, o: P3, r: number, dir: P3, lidC: string, litC: string, w?: number, h?: number) => Part[];
+  eye: (i: number, o: P3, r: number, dir: P3, lidC: string, litC: string, w?: number, h?: number, slant?: number) => Part[];
   faces: Part[]; head: () => Weights; has: (key: string) => boolean;
 }
 
@@ -165,8 +165,8 @@ export async function kitDrawing(B: Built, f: Fig, faces: Face[]): Promise<Drawi
       { by: 'faceX', d: () => X(1) }, { by: 'faceY', d: (): V3 => [0, 1, 0] }, { by: 'wide', d: (_: V3, x: number, y: number) => X((x - cx) * 0.4 * Math.exp(-(((x - cx) / 24) ** 2) - ((y - 43) / 11) ** 2)) }, { by: 'chin', d: (_: V3, _x: number, y: number): V3 => [0, 7 * soft((y - 37) / 14), 0] },
       { by: 'cheek', d: (_: V3, _x: number, y: number): V3 => [0, -6 * Math.exp(-(((y - 15) / 9) ** 2)), 0] }, { by: 'brow', d: (_: V3, _x: number, y: number): V3 => [0, -5 * (1 - soft((y + 21) / 15)) * soft((y + 40) / 10), 0] },
     ];
-    const eye = (i: number, o: P3, R: number, dir0: P3, lidC: string, litC: string, w = 17, hh = 16.5): Part[] => {
-      const d = i ? 1 : -1, oo: P3 = [d * Math.abs(o[0]), o[1], o[2]], deep = deepEgg(oo, [R, R, R], v), ox = v.x(oo), ball = new Egg(oo, [R, R, R]), dir: P3 = [dir0[0] * d, dir0[1], dir0[2]], fc = ball.face(dir, v), c = ball.pt(dir), k = Math.max(0, fc), sc = R / 23, x0 = v.x(c), y0 = c[1] + 1, h = hh * sc, dr = d * 5 * k * 2.4 * sc;
+    const eye = (i: number, o: P3, R: number, dir0: P3, lidC: string, litC: string, w = 17, hh = 16.5, slant = 1): Part[] => {
+      const d = i ? 1 : -1, oo: P3 = [d * Math.abs(o[0]), o[1], o[2]], deep = deepEgg(oo, [R, R, R], v), ox = v.x(oo), ball = new Egg(oo, [R, R, R]), dir: P3 = [dir0[0] * d, dir0[1], dir0[2]], fc = ball.face(dir, v), c = ball.pt(dir), k = Math.max(0, fc), sc = R / 23, x0 = v.x(c), y0 = c[1] + 1, h = hh * sc, dr = d * 5 * k * 2.4 * sc * slant;
       const edge = (x: number, lid: number) => { const q = (x - x0 + 44 * sc) / (88 * sc), a = y0 - h + 2 * h * lid - 9 * sc; return (1 - q) ** 2 * (a - dr) + 2 * q * (1 - q) * (a + 18.5 * sc) + q * q * (a + dr); };
       const Rr = R * 0.98;
       const lid = fc > -0.3 ? [skin(`lid${i}@${s}`, { svg: `<rect x="-1" y="-1" width="22" height="22" fill="${lidC}"/><rect x="-1" y="-1" width="9" height="22" fill="${litC}"/>`, box: [0, 0, 20, 20] }, BONES, back, { cols: 14, rows: 3, deep, hold: head, when, keys: { by: 'lid', at: Array.from({ length: 14 }, (_, j) => j / 13), to: (q, a, b) => { const x = ox - Rr + 2 * Rr * a, Y = Math.sqrt(Math.max(0, Rr * Rr - (x - ox) ** 2)), top = oo[1] - Y, low = Math.max(top, Math.min(oo[1] + Y, edge(x, q))); return [x, top + (low - top) * b]; } } })] : [];

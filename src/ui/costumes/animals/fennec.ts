@@ -12,14 +12,14 @@ const FUR: Tone = { c: '#F3B878', sh: '#B8541F', op: 0.4, hi: '#FFD9A6' }, CREAM
 const PINK: Tone = { c: '#F5AE9A', sh: '#B85A4E', op: 0.4 }, TEAL: Tone = { c: '#1FA39A', sh: '#0B4A55', op: 0.45, hi: '#57D2C4' }, INK = '#2E1A14', TIP: Tone = { c: '#6A3A26', sh: '#2A120C', op: 0.45, hi: '#8A5236' };
 const WARM: P3 = [0.86, 0.7, 0.62];
 export const TORSO = new Lathe([[50, 22, 21], [62, 30, 28, 0, 0], [82, 33, 31, 0, 1], [104, 34, 33, 0, 3], [124, 36, 36, 0, 4], [142, 35, 34, 0, 3], [155, 26, 24, 0, 1], [161, 0, 0]]);
-export const HOOD = new Lathe([[-96, 0, 0, 0, -6], [-90, 33, 32, 0, -6], [-74, 56, 55, 0, -5], [-44, 68, 68, 0, -3], [-10, 71, 70, 0, -2], [24, 68, 63, 0, 1], [46, 58, 52, 0, 4], [62, 46, 41, 0, 4], [68, 32, 28, 0, 4]]);
+export const HOOD = new Lathe([[-112, 0, 0, 0, -6], [-106, 34, 33, 0, -6], [-92, 56, 55, 0, -5], [-68, 68, 67, 0, -3], [-44, 71, 70, 0, -3], [-10, 71, 70, 0, -2], [24, 68, 63, 0, 1], [46, 58, 52, 0, 4], [62, 46, 41, 0, 4], [68, 32, 28, 0, 4]]);
 const COLLAR = new Lathe([[54, 37, 35, 0, 3], [62, 46, 44, 0, 3], [72, 48, 46, 0, 2], [86, 44, 43, 0, 2]]);
 
 /** An ear: a great pointed leaf on a plane leaning out from the top of the hood, its pink inside with cream fluff.
  *  `EAR(d)`: its middle line, base to tip (head space). */
 const EU = (d: number): P3 => { const l = Math.hypot(0.5, 1, 0.12); return [(d * 0.5) / l, -1 / l, -0.12 / l]; };
 const EA = (d: number): P3 => { const l = Math.hypot(1, 0.5); return [1 / l, (d * 0.5) / l, 0]; };
-const EB = (d: number): P3 => [d * 34, -84, -10];
+const EB = (d: number): P3 => [d * 34, -100, -10];
 const onEar = (d: number, u: number, w: number, out = 0): P3 => { const U = EU(d), A = EA(d), B = EB(d), cup = 9 * (1 - Math.min(1, (u / 40) ** 2)) * Math.min(1, w / 40); return [B[0] + A[0] * u + U[0] * w, B[1] + A[1] * u + U[1] * w, B[2] + A[2] * u + U[2] * w - cup + out]; };
 export const EAR = (d: number): P3[] => [0, 52, 104, 160].map((w) => onEar(d, 0, w));
 const EDGE: P2[] = [[-31, 0], [-34, 22], [-31, 52], [-20, 88], [-7, 116], [0, 128], [8, 114], [21, 84], [31, 48], [32, 20], [29, 0], [0, -12]].map(([u, w]) => [u * 1.28, w * 1.3] as P2);
@@ -33,18 +33,21 @@ function ear(v: View, d: number): string {
 }
 /** The cheeks: a soft ruff of cream fur each side of the opening. */
 function ruff(v: View, d: number): string {
-  // (three soft points of cream fur, out and down from beside the opening)
-  const P: P3[] = [[d * 56, -14, 30], [d * 74, -4, 22], [d * 62, 8, 30], [d * 80, 20, 18], [d * 64, 30, 26], [d * 76, 46, 12], [d * 56, 50, 22], [d * 50, 20, 34]];
-  return mass([poly(soften(P.map((p) => v.at(p)), 4))], CREAM, { dx: -4, dy: -3 });
+  // (three fat soft points of cream fur, out and down from beside the opening)
+  const lobe = (y: number, out: number, r: number, tilt: number) => new Egg([d * (56 + out), y, 24 - out * 0.4], [r * 0.5, r, r * 0.45], 0, d * 30, d * tilt).outline(v);
+  return mass([lobe(-4, 10, 15, -40), lobe(16, 16, 16, -30), lobe(36, 10, 14, -20)], CREAM, { dx: -4, dy: -4 });
 }
-const EYE = { o: [38, -84, 42] as P3, r: 19, dir: [0.38, 0.1, 0.92] as P3, iris: '#43261A', tone: FUR, lidC: '#E39E5C', ink: INK, w: 18, h: 18 };
+/** The muzzle: a cone of eggs out of the brow, broad where it grows, narrow at the nose. */
+const MUZZLE: [P3, P3][] = [[[0, -70, 50], [22, 17, 22]], [[0, -66, 72], [17, 13.5, 24]], [[0, -63, 94], [12, 10.5, 20]], [[0, -62, 111], [8.6, 8, 12]]];
+const EYE = { o: [33, -82, 44] as P3, r: 18.5, dir: [0.3, 0.06, 0.95] as P3, iris: '#43261A', tone: FUR, lidC: '#E39E5C', ink: INK, w: 19.5, h: 20, slant: 0.05, rimW: 4.6 };
 
 export function fennecHood(f: Fig, v: View, o: KitPose): { back: string; front: string } {
-  const snout = new Egg([0, -70, 60], [21, 17, 46], 8), chin = new Egg([0, -60, 66], [16, 10, 36], 4), nose = new Egg([0, -71, 104], [9.5, 7.6, 7], 4);
-  const muzzle = mass([snout.outline(v)], FUR, { dx: -7, dy: -7, inner: fill(chin.outline(v), CREAM.c) }) + mass([nose.outline(v)], { c: '#2B1B17', sh: '#000', op: 0.4, hi: '#6B4A40' }, { dx: -3, dy: -3 });
+  const MZ = MUZZLE.map(([o, r]) => new Egg(o, r, 6)), chin = new Egg([0, -55, 80], [14, 8.5, 34], 2), nose = new Egg([0, -63, 121], [9, 7.4, 7], 4), snout = MZ[1];
+  const mouth = v.c > -0.2 ? fill(leaf(soften([v.at([-10, -57, 104]), v.at([0, -55, 118]), v.at([10, -57, 104])], 7), 3, true), INK) : '';
+  const muzzle = mass(MZ.map((e) => e.outline(v)), FUR, { dx: -7, dy: -7, inner: fill(chin.outline(v), CREAM.c) + mouth }) + mass([nose.outline(v)], { c: '#2B1B17', sh: '#000', op: 0.4, hi: '#6B4A40' }, { dx: -3, dy: -3 });
   const base = hoodBase(f, v, o, HOOD, FUR, { ...FUR, c: '#FFD49F', hi: '#FFE9C8' }, '#5E2A1C', WARM, [62, 58, 53, 50, 6], [shift(snout.outline(v), 9, 12)]);
   // (the dark streak from each eye, the fox's own mark)
-  const streak = [-1, 1].map((d) => { const s = HOOD.patch(soften([[d * 24, -70], [d * 26, -60], [d * 31, -44], [d * 35, -52], [d * 32, -66]], 6), v); return fill(s, TIP.c, ' fill-opacity=".55"'); }).join('');
+  const streak = [-1, 1].map((d) => { const s = HOOD.patch(soften([[d * 22, -78], [d * 18, -66], [d * 13, -54], [d * 17, -60], [d * 25, -72]], 6), v); return fill(s, TIP.c, ' fill-opacity=".55"'); }).join('');
   const ears = [-1, 1].map((d) => [v.z([d * 50, 0, -13]), ear(v, d)] as [number, string]);
   const eyes = [-1, 1].map((d) => animalEye(v, d, EYE, o.lid ?? 0.4, o.look ?? 0));
   if (o.rig) {
@@ -73,9 +76,9 @@ export const FENNEC: Kit = {
 };
 export const FENNEC_STANCE: { deg: number; pose: KitPose } = { deg: -44, pose: {
   still: true, xp: 'wow', post: { hip: -10, chest: 8, hips: 0.1, shoulders: -0.1 },
-  arms: [{ s: [-30, 80, 0], e: [-72, 104, -26], h: [-46, 128, -30], ang: 0.2 }, { s: [30, 76, 0], e: [70, 100, 10], h: [104, 62, 8], way: 'half' }],
+  arms: [{ s: [-30, 80, 0], e: [-58, 108, 12], h: [-78, 84, 40], way: 'half' }, { s: [30, 76, 0], e: [70, 100, 10], h: [104, 62, 8], way: 'half' }],
   legs: [[[-17, 142, 2], [-24, 170, 14], [-24, 200, 2]], [[19, 142, 0], [34, 170, 18], [40, 200, -10]]], feet: [{ yaw: 8, heel: 22 }, { yaw: 34, heel: 30 }],
-  head: { x: 2, turn: 16, tilt: -8, gaze: [-0.6, -0.4] }, lid: 0.3, look: 1, ground: true,
+  head: { x: 2, turn: 16, tilt: -8, gaze: [-0.6, -0.4] }, lid: 0.04, look: 1, ground: true,
 } };
 
 // ---------- on bones
@@ -87,9 +90,9 @@ export const FENNEC_RIG: KitRigSpec = {
     ear1: { on: 'head', s: { pts: inHead(...EAR(1)), firm: [40, 26], keep: 0.42, most: 0.35 } },
   }),
   headParts: (T) => {
-    const { M, hang, v, faces, head } = T, eyeP = (i: number) => T.eye(i, EYE.o, EYE.r, EYE.dir, EYE.lidC, '#F3B878', EYE.w, EYE.h);
+    const { M, hang, v, faces, head } = T, eyeP = (i: number) => T.eye(i, EYE.o, EYE.r, EYE.dir, EYE.lidC, '#F3B878', EYE.w, EYE.h, EYE.slant);
     const earP = (i: number) => hang(`ear${i}`, v.z([i ? 55 : -55, 0, -13])), behind = [0, 1].filter((i) => v.z([i ? 55 : -55, 0, -13]) < -2);
-    const order: [number, () => ReturnType<typeof M>][] = [[v.z([-60, 0, 20]), () => M('ruff0', { deep: () => v.z([-60, 0, 22]), hold: head, cell: 9 })], [v.z([60, 0, 20]), () => M('ruff1', { deep: () => v.z([60, 0, 22]), hold: head, cell: 9 })], [v.z([-40, 0, 40]), () => eyeP(0) as never], [v.z([40, 0, 40]), () => eyeP(1) as never], [v.z([0, 0, 60]) + 40, () => M('snout', { deep: deepEgg([0, -70, 66], [24, 18, 46], v), hold: head, cell: 10 })]];
+    const order: [number, () => ReturnType<typeof M>][] = [[v.z([-60, 0, 20]), () => M('ruff0', { deep: () => v.z([-60, 0, 22]), hold: head, cell: 9 })], [v.z([60, 0, 20]), () => M('ruff1', { deep: () => v.z([60, 0, 22]), hold: head, cell: 9 })], [v.z([-33, 0, 44]), () => eyeP(0) as never], [v.z([33, 0, 44]), () => eyeP(1) as never], [v.z([0, 0, 60]) + 40, () => M('snout', { deep: deepEgg([0, -66, 80], [22, 16, 44], v), hold: head, cell: 10 })]];
     return [...behind.flatMap(earP), ...M('well', { deep: () => 8, hold: head }), ...faces, ...M('hood', { deep: deepLathe(HOOD, v, 0.86), hold: head, cell: 9 }), ...M('streak', { deep: deepLathe(HOOD, v, 0.86), hold: head, cell: 9 }),
       ...[0, 1].filter((i) => !behind.includes(i)).flatMap(earP), ...order.sort((a, b) => a[0] - b[0]).flatMap((q) => q[1]())];
   },
@@ -117,7 +120,7 @@ const WHIP: Pose = { px: 14, py: 2, roll: 10, bend: 6, bend2: 5, twist: 14, hy: 
 const TALL: Pose = { px: 0, py: -10, roll: 2, bend: -2, bend2: -3, twist: 6, tall: 1.06, hy: 22, hr: 0, hp: 6, hx: 0, hh: -4, a1: 50, b1: -70, w1: -10, heel0: 42, heel1: 44, q1: 1, q2: 0, lid: 0.15, life: 0.1, brow: 1 };
 const JUMP: Pose = { px: -4, py: -60, roll: -4, bend: -6, bend2: -6, twist: 0, tall: 1.08, hy: 0, hr: -4, hp: 10, hh: -6, a0: -128, b0: -104, w0: 10, pin0: 0, a1: -54, b1: -82, w1: -10, y0: -34, y1: -40, heel0: 26, heel1: 26, q1: -1.4, lid: 0, wide: 0.4, brow: 1 };
 const LAND: Pose = { px: 6, py: 16, roll: 6, bend: 5, bend2: 4, tall: 0.94, press: 0.05, hy: 8, hr: 8, hp: -4, hh: 4, a0: 118, b0: 96, w0: 0, a1: 56, b1: 24, w1: 0, y0: 0, y1: 0, heel0: 0, heel1: 0, q1: -1.1, lid: 0.25, wide: 0, brow: 0.6 };
-const SHY: Pose = { px: 2, py: 6, roll: -4, bend: -3, bend2: -4, tall: 0.97, press: 0.02, hy: -4, hr: -12, hp: -6, hh: 3, a0: 131, b0: 52, pin0: 1, a1: 80, b1: -150, w1: 10, q1: -0.3, q3: 1, lid: 0.55, brow: 0 };
+const SHY: Pose = { px: 2, py: 6, roll: -4, bend: -3, bend2: -4, tall: 0.97, press: 0.02, hy: -4, hr: -12, hp: -6, hh: 3, a1: 40, b1: -96, w1: -10, q1: -0.3, q3: 1, lid: 0.55, brow: 0 };
 const beats = [
   { at: T.hear, in: 0.1, feel: 'snap', to: { q2: 1.2 } },
   { at: T.lean, in: 0.28, feel: 'pop', to: LEAN, lag: { q2: 0, hy: 0.02, hr: 0.04, px: 0.08, roll: 0.1, bend: 0.12, a1: 0.14 } },

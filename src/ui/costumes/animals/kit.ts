@@ -189,15 +189,15 @@ export function hoodBase(f: Fig, v: View, o: KitPose, L: Lathe, tone: Tone, rimT
 /** One of the animal's eyes on the hood: a round ball of the cloth, a white, an iris, a lid of the cloth, the lid's line.
  *  `rig`: the ball, what it looks out of at four looks, the lid's line. */
 export const LOOKS = [-0.95, -0.35, 0.3, 1];
-export interface EyeSpec { o: P3; r: number; dir: P3; iris: string; tone: Tone; lidC: string; ink: string; w?: number; h?: number; white?: string }
+export interface EyeSpec { o: P3; r: number; dir: P3; iris: string; tone: Tone; lidC: string; ink: string; w?: number; h?: number; white?: string; /** How the lid's line slants: 1 sleepy down at the outer corner (the camel), below 0 wide and alert. */ slant?: number; /** The lid line's thickness. */ rimW?: number }
 export function animalEye(v: View, d: number, e: EyeSpec, lid: number, look: number, rig?: Rig): [number, string] {
-  const ball = new Egg(e.o, [e.r, e.r, e.r]), z = v.z(e.o), dir: P3 = [e.dir[0] * d, e.dir[1], e.dir[2]], fc = ball.face(dir, v), D = ball.outline(v), i = d < 0 ? 0 : 1, sc = e.r / 23;
+  const o: P3 = [d * Math.abs(e.o[0]), e.o[1], e.o[2]], ball = new Egg(o, [e.r, e.r, e.r]), z = v.z(o), dir: P3 = [e.dir[0] * d, e.dir[1], e.dir[2]], fc = ball.face(dir, v), D = ball.outline(v), i = d < 0 ? 0 : 1, sc = e.r / 23;
   let inner = '';
   if (fc > -0.3) {
-    const c = ball.pt(dir), k = Math.max(0, fc), x = v.x(c), w = (e.w ?? 17) * sc * (0.3 + 0.7 * k), y = c[1] + 1, h = (e.h ?? 16.5) * sc, ly = y - h + 2 * h * lid, dr = d * 5 * k * sc, white = poly(oval(x, y, w, h, 60));
+    const c = ball.pt(dir), k = Math.max(0, fc), x = v.x(c), w = (e.w ?? 17) * sc * (0.3 + 0.7 * k), y = c[1] + 1, h = (e.h ?? 16.5) * sc, ly = y - h + 2 * h * lid, dr = d * 5 * k * sc * (e.slant ?? 1), white = poly(oval(x, y, w, h, 60));
     const seen = (lk: number) => { const ix = x + lk * 7 * k * sc, iris = poly(oval(ix, y + 3 * sc, w * 0.62, 11.5 * sc, 40)); return inside(D, fill(white, e.white ?? '#FFF8EA') + inside(white, fill(iris, e.iris) + fill(poly(oval(ix, y + 3 * sc, w * 0.4, 8 * sc, 36)), '#1E1414') + fill(poly(oval(ix - w * 0.26, y + 2.5 * sc, 3.4 * k * sc, 3.6 * sc, 24)), '#fff') + fill(`M${n(x - 40 * sc)},${n(y - 44 * sc)}H${n(x + 40 * sc)}V${n(ly - 4 * sc + dr * 2)}Q${n(x)},${n(ly + 14 * sc)} ${n(x - 40 * sc)},${n(ly - 4 * sc - dr * 2)}Z`, e.tone.sh, ' fill-opacity=".34"'))); };
     const drop = inside(D, mass([`M${n(x - 44 * sc)},${n(y - 44 * sc)}H${n(x + 44 * sc)}V${n(ly - 9 * sc + dr * 2.4)}Q${n(x)},${n(ly + 9.5 * sc)} ${n(x - 44 * sc)},${n(ly - 9 * sc - dr * 2.4)}Z`], { ...e.tone, c: e.lidC }, { dx: -99, dy: 0, lit: [shift(D, -7, -4)] }));
-    const rim = fill(leaf(soften([[x - w * 1.12, ly - 4.4 * sc - dr], [x, ly + 2.4 * sc], [x + w * 1.12, ly - 4.4 * sc + dr]], 10), 7.4 * sc, true), e.ink);
+    const rim = fill(leaf(soften([[x - w * 1.12, ly - 4.4 * sc - dr], [x, ly + 2.4 * sc], [x + w * 1.12, ly - 4.4 * sc + dr]], 10), (e.rimW ?? 7.4) * sc, true), e.ink);
     if (rig) { LOOKS.forEach((q, j) => { rig[`look${i}${j}`] = seen(q); }); rig[`rim${i}`] = rim; }
     inner = seen(look) + drop + (v.s * d < 0.2 ? rim : inside(D, rim));
   }
