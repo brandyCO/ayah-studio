@@ -129,7 +129,7 @@ export function camel(f: Fig, deg: number, o: CamelPose = {}): string {
 function woolHand(v: View, f: Fig, d: number, l: Limb, s: Sleeve, branch?: number, cut?: CamelPose['cut']): { under: string; over: string; d: string[] } {
   const [ux, uy] = s.dir, W = s.wrist, T = (a: number, w: number): P2 => [W[0] + ux * a - uy * w, W[1] + uy * a + ux * w], c = 19.5, bulge = -s.open * c * 0.8;
   // (its upper edge a soft ring, its lower one the locks: pointed, bulging, the middle one the longest)
-  const top = Array.from({ length: 11 }, (_, i): P2 => { const w = -c + (i / 10) * 2 * c; return T(-13 + bulge * (1 - (w / c) ** 2), w * 0.95); }), low: P2[] = [];
+  const top = Array.from({ length: 11 }, (_, i): P2 => { const w = -c + (i / 10) * 2 * c; return T(-13 + (cut === 'rig' ? -7 : bulge) * (1 - (w / c) ** 2), w * (cut === 'rig' ? 0.88 : 0.95)); }), low: P2[] = [];
   const L: [number, number, boolean][] = [[0.3, 7, true], [0.4, 13, d > 0], [0.3, 7, false]]; let at = c;
   for (const [w, len, back] of L) { const b = at - w * 2 * c; for (let i = 0; i <= 14; i++) { const t = i / 14, x = at + (b - at) * t; low.push(T(7 + bulge * (1 - (x / c) ** 2) + len * curl(back ? 1 - t : t, 0.6) - 3 * Math.abs(x / c) ** 3, x)); } at = b; }
   const D = poly([...top, ...low]), wool = mass([D], { ...WOOL, c: '#BC7B3B' }, { dx: -4, dy: -2, cast: [0.4, -0.4].map((q) => tube2(T(9, q * c), T(1, q * c * 0.94), T(-8, q * c * 0.7))) });
@@ -142,7 +142,7 @@ function woolHand(v: View, f: Fig, d: number, l: Limb, s: Sleeve, branch?: numbe
 }
 const tube2 = (a: P2, b: P2, c: P2) => { const p = soften([a, b, c]); const m = p.length - 1; return poly([...p.map(([x, y], i): P2 => { const [q, r] = [p[Math.max(0, i - 1)], p[Math.min(m, i + 1)]], l = Math.hypot(r[0] - q[0], r[1] - q[1]) || 1, w = 2 * (1 - i / m) ** 0.7; return [x - ((r[1] - q[1]) / l) * w, y + ((r[0] - q[0]) / l) * w]; }), ...p.map(([x, y], i): P2 => { const [q, r] = [p[Math.max(0, i - 1)], p[Math.min(m, i + 1)]], l = Math.hypot(r[0] - q[0], r[1] - q[1]) || 1, w = 2 * (1 - i / m) ** 0.7; return [x + ((r[1] - q[1]) / l) * w, y - ((r[0] - q[0]) / l) * w]; }).reverse()]); };
 /** A leafy branch of acacia held at `at`: its stem runs both ways out of the hand, big leaves in pairs above it. */
-function branchArt(at: P2, a: number): string {
+export function branchArt(at: P2, a: number): string {
   const G: Tone = { c: '#5DB848', sh: '#1E6A3A', op: 0.6 }, r = (a * Math.PI) / 180, T = (u: number, w: number): P2 => [at[0] + u * Math.cos(r) - w * Math.sin(r), at[1] + u * Math.sin(r) + w * Math.cos(r)], bend = (u: number) => 0.0022 * u * u;
   const lf = (u: number, q: number, L: number, w: number) => { const S = (x: number, y: number): P2 => { const c = Math.cos(q), n1 = Math.sin(q); return T(u + x * c - y * n1, bend(u) + x * n1 + y * c); }; return { d: curve([S(0, 0), S(L * 0.28, -w), S(L * 0.62, -w * 0.86), S(L, 0), S(L * 0.62, w * 0.86), S(L * 0.28, w), S(0, 0)]) + 'Z', dark: poly([S(0, 0), S(L, 0), S(L * 0.62, w * 1.2), S(L * 0.28, w * 1.4)]) }; };
   const stem = line(poly(Array.from({ length: 12 }, (_, i) => T(-20 + i * 6.6, bend(-20 + i * 6.6))), false), '#7A4A24', 4.6);
@@ -196,9 +196,9 @@ function hoodOf(f: Fig, v: View, o: CamelPose, chew: number, lift: number): { fa
   const G = (k: string, svg: string, at?: P2) => piece(o.cut, k, svg, at);
   // ears, small and set back, out to the sides
   const ear = [-1, 1].map((d) => {
-    const flick = d > 0 ? (o.ear ?? 0) * 14 : 0, roll = d * -32 - d * flick, m: P3 = [d * 66, -78 - flick * 0.5, -20];
+    const flick = d > 0 ? (o.ear ?? 0) * 14 : 0, roll = d * -32 - d * flick, m: P3 = [d * (o.cut === 'rig' ? 61 : 66), -78 - flick * 0.5, -20];
     const e = new Egg(m, [19, 11.5, 9], 0, 0, roll), q = new Egg([m[0] + d, m[1], -14], [12, 6, 5], 0, 0, roll);
-    return [v.z(m), G(d < 0 ? 'ear0' : 'ear1', (v.z(m) > 0 ? inside(HOOD.outline(v), fill(shift(e.outline(v), 4, 5), SAND.sh, ' fill-opacity=".3"')) : '') + mass([e.outline(v)], SAND, { dx: -3, dy: -3, inner: v.c > 0.2 ? fill(q.outline(v), '#E89A84') : '' }), v.at([d * 54, -70, -18]))] as [number, string];
+    return [v.z(m), G(d < 0 ? 'ear0' : 'ear1', (v.z(m) > 0 && o.cut !== 'rig' ? inside(HOOD.outline(v), fill(shift(e.outline(v), 4, 5), SAND.sh, ' fill-opacity=".3"')) : '') + mass([e.outline(v)], SAND, { dx: -3, dy: -3, inner: v.c > 0.2 ? fill(q.outline(v), '#E89A84') : '' }), v.at([d * 54, -70, -18]))] as [number, string];
   });
   // the long nose, the two great lips hanging over his brow, the lower lip under his chin
   const bridge = new Egg([0, -61, 44], [35, 19, 44], 12), fl = o.flap ?? 0, lips = [-1, 1].map((d) => new Egg([d * 18.5 + chew * 0.8, -45 - lift - fl * d * 7 + chew * d * 0.35, 80 - lift * 0.4 + Math.abs(fl) * 5], [26.5, 18 + fl * d * 3, 27], 14, d * 9, d * 8 + fl * 10 + chew * 0.8));
@@ -237,7 +237,8 @@ function hoodOf(f: Fig, v: View, o: CamelPose, chew: number, lift: number): { fa
   let shade = '';
   if (o.cut === 'face') s = '';
   if (shows) {
-    s += G('face', fill(curve(loop, true), LINING) + line(curve(loop, true), LINING, 7) + `<g transform="translate(${n(v.s * 7)} 3)">${both([shift(HOOD.outline(v), -v.s * 7, -3), Math.abs(v.s) > (f.body % 2 ? 0.82 : 0.6) ? `M0,-40H${v.s > 0 ? 80 : -80}V50H0Z` : ''], headOf(f, v.deg, o.xp, o.head))}</g>`);
+    const mid = [v.x(HOOD.pt(0, 8)), 8], room = loop.map(([x, y]): P2 => [mid[0] + (x - mid[0]) * 1.09, mid[1] + (y - mid[1]) * 1.07]); // (for the skeleton: no more of his face than can ever show)
+    s += G('face', (o.cut === 'rig' ? (q: string) => inside(curve(room, true), q) : (q: string) => q)(fill(curve(loop, true), LINING) + line(curve(loop, true), LINING, 7) + `<g transform="translate(${n(v.s * 7)} 3)">${both([shift(HOOD.outline(v), -v.s * 7, -3), Math.abs(v.s) > (f.body % 2 ? 0.82 : 0.6) ? `M0,-40H${v.s > 0 ? 80 : -80}V50H0Z` : ''], headOf(f, v.deg, o.xp, o.head))}</g>`));
     if (o.cut === 'face') return { far: '', back: s, front: '' };
     // the hood's edge and the great lip lay their shade on his face
     if (hole) shade = inside(hole, inside(shift(HEAD_D, v.s * (7 - 9 * v.s ** 4), 3), `<path fill-rule="evenodd" d="M-200,-200H200V200H-200Z${shift(hole, 6, 9)}" fill="${LINING}" fill-opacity=".34"/>` + inside(shift(hole, 6, 9), fill(lips.map((e) => shift(e.outline(v), 3, 12)).join(''), LINING, ' fill-opacity=".34"'))));
