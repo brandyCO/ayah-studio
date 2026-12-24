@@ -59,7 +59,7 @@ export function bareFace(f: Fig, v: View, q: Face, under = ''): string {
   const deg = Math.abs(v.deg) < 0.6 ? 0.6 : v.deg, art = suitFace(headOf(f, deg, q.xp, { gaze: q.gaze, look: q.lid === undefined ? undefined : { lid: q.lid } }), f, deg, '', q.act);
   return under ? art + inside(HEAD_D, under) : art;
 }
-export const bareDeep = (v: View) => deepEgg([0, -4, 0], [50, 62, 48], v);
+export const bareDeep = (v: View) => deepEgg([0, -4, 0], [51, 70, 48], v, 1e-4);
 
 // ---------- a creature's eyes on a hood
 export interface EyeSpec { /** Where (its right one: x below 0), how big its ball is, which way it looks out. */ at: P3; r: number; dir: P3; /** The eye in it: half its width and height, its iris, its pupil as parts of that. */ w: number; h: number; iris: string; ball: Tone; lid: string; /** Its lid's lit part. */ lit: string; ink: string; white?: string; pupil?: P2; slant?: number; /** Wide awake instead of heavy-lidded: a large iris (its lower glow, its pupil), two lights, one lash line that runs out to a point. */ open?: { glow: string; pupil: string } }
@@ -79,8 +79,8 @@ export function hoodEye(e: EyeSpec, i: 0 | 1, v: View, k: Kit, s: number): Piece
   };
   LOOKS.forEach((l, j) => parts.push({ name: `look${i}${j}`, svg: (e.open ? awake : seen)(l), deep, on: 'head', cell: 12, when: { by: `look${s}`, is: j } }));
   // (its lid: a cloth that comes down over the ball, its edge a soft curve)
-  const ox = v.x(o), R = e.r - 0.4, edge = (X: number, lid: number) => { const t = (X - x + 44 * u) / (88 * u), a = y - h + 2 * h * lid - 9 * u, m = dr * 2.4; return (1 - t) ** 2 * (a - m) + 2 * t * (1 - t) * (a + 18.5 * u) + t * t * (a + m); };
-  parts.push(skin(`lid${i}@${s}`, { svg: `<rect x="-1" y="-1" width="22" height="22" fill="${e.lid}"/><rect x="-1" y="-1" width="9" height="22" fill="${e.lit}"/>`, box: [0, 0, 20, 20] }, k.F.bones, new View(k.F.turns[s]), { cols: 14, rows: 3, deep, hold: () => [['head', 1]], when: k.F.heads.length > 1 ? { by: 'head', is: s } : undefined, keys: { by: 'lid', at: Array.from({ length: 14 }, (_, j) => j / 13), to: (t, a, b) => { const X = ox - R + 2 * R * a, Y = Math.sqrt(Math.max(0, R * R - (X - ox) ** 2)), top = o[1] - Y, low = Math.max(top, Math.min(o[1] + Y, edge(X, t))); return [X, top + (low - top) * b]; } } }));
+  const ox = v.x(o), R = e.r + 0.4, edge = (X: number, lid: number) => { const t = (X - x + 44 * u) / (88 * u), a = y - h + 2 * h * lid - 9 * u, m = dr * 2.4; return (1 - t) ** 2 * (a - m) + 2 * t * (1 - t) * (a + 18.5 * u) + t * t * (a + m); };
+  parts.push(skin(`lid${i}@${s}`, { svg: `<rect x="-1" y="-1" width="22" height="22" fill="${e.lid}"/><rect x="-1" y="-1" width="9" height="22" fill="${e.lit}"/>`, box: [0, 0, 20, 20] }, k.F.bones, new View(k.F.turns[s]), { cols: 30, rows: 3, deep, hold: () => [['head', 1]], when: k.F.heads.length > 1 ? { by: 'head', is: s } : undefined, keys: { by: 'lid', at: Array.from({ length: 14 }, (_, j) => j / 13), to: (t, a, b) => { const X = ox - R + 2 * R * a, Y = Math.sqrt(Math.max(0, R * R - (X - ox) ** 2)), top = o[1] - Y, low = Math.max(top, Math.min(o[1] + Y, edge(X, t))); return [X, top + (low - top) * b]; } } }));
   if (e.open) return parts;
   const rim = fill(leaf(soften([[x - w * 1.12, ly - 4.4 * u - dr], [x, ly + 2.4 * u], [x + w * 1.12, ly - 4.4 * u + dr]], 10), 7.4 * u, true), e.ink);
   parts.push({ name: `rim${i}`, svg: rim, deep, on: 'head', morph: [{ by: 'rim', d: () => [0, 2 * h, 0] }], cell: 12 });
@@ -94,8 +94,8 @@ export function watch(q: Now, looks: Track<number>, blinks: number[], lid = q.C.
 
 // ---------- cuffs and feet
 /** A full roll of wool or fur round a wrist, its edge over the hand in plain points. */
-export function woolCuff(k: Kit, i: 0 | 1, t: Tone, o: { c?: number; open?: number; points?: number; long?: number; tip?: number } = {}): Piece {
-  const [, e, W0] = k.F.arms[i], q = k.F.k, a = Math.atan2(W0[1] - e[1], W0[0] - e[0]), ux = Math.cos(a), uy = Math.sin(a), c = (o.c ?? 17.5) * q, L = (o.long ?? 16) * q, m = o.points ?? 3, tip = (o.tip ?? 8) * q, B = -(o.open ?? 0) * c * 0.6, T = (l: number, w: number): P2 => [W0[0] + ux * l - uy * w, W0[1] + uy * l + ux * w], arc = (w: number) => B * (1 - (w / c) ** 2), low: P2[] = [];
+export function woolCuff(k: Kit, i: 0 | 1, t: Tone, o: { c?: number; open?: number; points?: number; long?: number; tip?: number; /** So far further down over the hand (10 closes a bare wrist). */ down?: number } = {}): Piece {
+  const [, e, W1] = k.F.arms[i], q = k.F.k, a = Math.atan2(W1[1] - e[1], W1[0] - e[0]), ux = Math.cos(a), uy = Math.sin(a), W0 = [W1[0] + ux * (o.down ?? 0) * q, W1[1] + uy * (o.down ?? 0) * q], c = (o.c ?? 17.5) * q, L = (o.long ?? 16) * q, m = o.points ?? 3, tip = (o.tip ?? 8) * q, B = -(o.open ?? 0) * c * 0.6, T = (l: number, w: number): P2 => [W0[0] + ux * l - uy * w, W0[1] + uy * l + ux * w], arc = (w: number) => B * (1 - (w / c) ** 2), low: P2[] = [];
   for (let j = 0; j <= 16 * m; j++) { const w = c - (j / (16 * m)) * 2 * c, u = (j / (16 * m)) * m, t = u - Math.floor(Math.min(u, m - 0.001)); low.push(T(5 * q + arc(w) + tip * (t < 0.5 ? (t / 0.5) ** 0.8 : ((1 - t) / 0.5) ** 0.8), w * 1.02)); }
   const top = soften([T(6 * q, -c), T(-3 * q, -c * 1.12), T(-L * 0.75, -c * 0.98), T(-L + arc(0) * 0.5, 0), T(-L * 0.75, c * 0.98), T(-3 * q, c * 1.12), T(6 * q, c)], 8);
   return { name: `wool${i}`, svg: mass([poly([...top, ...low])], t, { dx: -99, dy: 0, lit: [shift(poly([...top, T(16 * q, c), T(16 * q, -c)]), -10 * q, -5 * q)] }), on: `fore${i}`, cell: 40, placed: true };

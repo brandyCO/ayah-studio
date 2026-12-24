@@ -8,7 +8,7 @@ import type { Mat, V3 } from './skeleton';
 /** A picture: its drawing and the box it fills, in the figure's units. */
 export interface Pic { svg: string; box: [number, number, number, number] }
 export type Weights = [bone: string, share: number][];
-interface Base { name: string; pic: Pic; cols: number; rows: number; /** A param that says how solid it is (0 gone .. 1): a glow, smoke, a puff of breath. */ fade?: string; /** Seen only while a param has this value (one face of several). */ when?: { by: string; is: number }; /** Seen while he spins too (param `spin`: which drawing of all of him turned shows, -1 none). */ always?: boolean }
+interface Base { name: string; pic: Pic; cols: number; rows: number; /** A param that says how solid it is (0 gone .. 1): a glow, smoke, a puff of breath. */ fade?: string; /** Seen only while a param has this value (one face of several). */ when?: { by: string; is: number; and?: { by: string; is: number } }; /** Seen while he spins too (param `spin`: which drawing of all of him turned shows, -1 none). */ always?: boolean }
 export interface Skin extends Base {
   kind: 'skin'; rest: Float32Array; bone: Uint8Array; share: Float32Array;
   /** Added to its points, as made, times a param: a chest that fills, an iris that looks aside. */
@@ -52,7 +52,7 @@ export const bends = (p: Pick<Strip, 'cols' | 'rows' | 'pic'>, o: Record<string,
 /** Is a part seen at this moment? While he spins, one whole drawing of him turned stands for all his parts. */
 /** How solid a part is. */
 export const solid = (p: Part, q: Params) => (p.fade ? Math.max(0, Math.min(1, q[p.fade] ?? 0)) : 1);
-export const shows = (p: Part, q: Params) => solid(p, q) > 0.004 && (!p.when || q[p.when.by] === p.when.is) && (p.always || p.when?.by === 'spin' || !(q.spin >= 0));
+export const shows = (p: Part, q: Params) => solid(p, q) > 0.004 && (!p.when || (q[p.when.by] === p.when.is && (!p.when.and || q[p.when.and.by] === p.when.and.is))) && (p.always || p.when?.by === 'spin' || !(q.spin >= 0));
 /** The points of a part at this moment on the screen (x, y pairs), and how much of each shows. */
 export interface Laid { xy: Float32Array; a: Float32Array; /** `other`'s share at each point. */ b?: Float32Array }
 export const laid = (p: Part): Laid => { const n = (p.cols + 1) * (p.rows + 1); return { xy: new Float32Array(n * 2), a: new Float32Array(n).fill(1), b: p.kind === 'strip' && p.other ? new Float32Array(n) : undefined }; };

@@ -24,7 +24,7 @@ const STANCE: Stance<SuitPose> = { deg: 24, pose: {
 const END: P3[] = [[-5, -52, 64], [-5, -34, 69], [-4, -16, 71], [-3, 2, 71], [-2, 20, 70], [-1, 34, 69]], UP = [0, 3.3, 3.42, 3.5, 3.46, 3.3], LEAN = [0, 0.02, 0.06, 0.12, 0.22, 0.34];
 
 /** Two bells of cloth pulled in at the waist and the ankle, a red band closing each. */
-function trousers(k: Kit) {
+export function trousers(k: Kit) {
   const v = k.F.view, H = k.F.pose, sash = SASH.outline(v), D = [0, 1].map((i) => { const a = H.legs[i][2], d = i ? 1 : -1; return legOf(d, [a[0] - d * 35, a[1] - 199, a[2] - 2], 0, 0); }), near = k.F.near;
   const band = [0, 1].map((i) => { const [X, Y, Z] = H.legs[i][2]; return new Lathe([[192, 22, 24, X, Z], [198 + Y - 199, 23.5, 25.5, X, Z], [204 + Y - 199, 22, 24, X, Z]]).outline(v); });
   const leg = (i: 0 | 1): Piece => {
@@ -40,13 +40,13 @@ function trousers(k: Kit) {
   return { leg, cuff, near, far: k.F.far };
 }
 /** White knitted shoes, turned up a little at the toe. */
-function shoe(k: Kit, i: 0 | 1): Piece {
+export function shoe(k: Kit, i: 0 | 1): Piece {
   const v = k.F.view, H = k.F.pose, a = H.legs[i][2], yaw = (i ? 1 : -1) * (H.feet?.[i].yaw ?? 10), P = footAt([a[0], a[1], a[2]], yaw, k.F.stance.ball ?? 17), e = new Egg(P(0, 204.5, 10), [20.5, 12.5, 31], -5, yaw), toe = new Egg(P(0, 199, 37), [11.5, 9.5, 11], -30, yaw), sole = new Egg(P(0, 212.4, 10), [21.5, 4.6, 33], 0, yaw);
   const knit = [0.86, 0.5].map((z) => e.line([0, -0.62, z], [[-13, 5], [-7, 1.4], [0, 0], [7, 1.4], [13, 5]], v)).join('');
   return k.foot(i, mass([sole.outline(v)], SOLE, { dx: -4, dy: -1 }) + mass([e.outline(v), toe.outline(v)], { ...SHOE, hi: '#FFFFFF' }, { dx: -5, dy: -4, over: line(knit, L.sash.c, 3) }));
 }
 /** The jacket, open to the waist over a cream shirt, its edges bound in red and gold. */
-function jacket(k: Kit, f: Fig): string {
+export function jacket(k: Kit, f: Fig): string {
   const v = k.F.view, vee = soften([[-35, 48], [-32, 64], [-21, 90], [-10, 116]], 6), right = vee.map(([t, y]) => [-t, y] as P2), head = headShade(f, v, k.F.pose, 3, 12);
   const shirt = mass([TORSO.patch([...vee, ...right.slice().reverse()], v)], CREAM, { dx: -99, dy: 0, lit: [TORSO.patch([[-60, 40], [8, 40], [4, 130], [-60, 130]], v)], hi: 0, cast: [head, TORSO.fold([[3, 80], [2, 97], [3, 113]], v, 3.6)], over: [86, 99].map((y) => fill(TORSO.decal(-6, y, oval(0, 0, 3, 3, 18), v), L.sash.c)).join('') });
   const trim = [vee, right].map((q, i) => line(TORSO.line(q.map(([t, y]) => [t + (i ? 4.6 : -4.6), y] as P2), v), L.sash.c, 9.4) + line(TORSO.line(q.map(([t, y]) => [t + (i ? 9.6 : -9.6), y] as P2), v), L.stitch, 3)).join('');
@@ -54,20 +54,20 @@ function jacket(k: Kit, f: Fig): string {
   return mass([new Lathe([[46, 27, 26], [64, 33, 31]]).outline(v)], CREAM, { dx: -4, dy: 0, hi: 0, cast: [head] }) + mass([TORSO.outline(v, 52, 130)], L.suit, { dx: -14, dy: -6, cast: [head, TORSO.fold([[-52, 106], [-62, 98], [-76, 94]], v, 5), TORSO.fold([[62, 108], [74, 99], [86, 95]], v, 5)], over: trim }) + shirt + col;
 }
 /** The sash wound round him: three soft turns, a row of large flowers. */
-function sash(k: Kit): string {
+export function sash(k: Kit): string {
   const v = k.F.view, bow = (y: number, q: number) => (th: number) => y + q * Math.cos(((th + v.deg) * Math.PI) / 180), wind = [[-150, 117, 8], [-40, 116, 9], [70, 118, 8], [-95, 129.5, -7], [15, 130.5, -8], [125, 129.5, -7]].map(([t, y, a]) => SASH.fold([[t - 42, y - a * 0.4], [t, y], [t + 42, y + a * 0.4]], v, 5, true));
   let fl = ''; for (let i = 0; i < 9; i++) { const t = i * 40 - 20, q = i % 3; if (Math.abs(((t - 56 + 540) % 360) - 180) > 16 && SASH.face(t, 123, v) > 0.34) fl += bloom(SASH, v, t, bow(123.4, 2.2)(t), 9.8, L.petals[q === 1 ? 1 : 0], q === 1 ? L.petals[0] : L.sash.c, i, L.petals[2]); }
   return mass([SASH.outline(v, bow(107, 2), bow(139, 2.6))], L.sash, { dx: -11, dy: -5, cast: wind, over: fl + line(SASH.ring(bow(108.4, 2), v), L.stitch, 3) + line(SASH.ring(bow(137.6, 2.6), v), L.stitch, 3) });
 }
 /** One of the sash's two ends, hanging: its fringe, its gold stripe. `Q`: a place on it, down (0..1) and across (-1..1). */
-function sashEnd(P: P2[], w: [number, number]): string {
+export function sashEnd(P: P2[], w: [number, number]): string {
   const [a, b] = P, len = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / len, uy = (b[1] - a[1]) / len, Q = (t: number, e: number): P2 => { const q = mix(w[0], w[1], t ** 0.7) * e; return [a[0] + ux * len * t - uy * q, a[1] + uy * len * t + ux * q]; }, side = (e: number) => Array.from({ length: 9 }, (_, i) => Q(i / 8, e));
   const tuft = [-0.78, -0.26, 0.26, 0.78].map((e) => { const [x, y] = Q(0.99, e); return `M${n(x)},${n(y)}l${n(ux * 7 - uy * e * 1.6)},${n(uy * 7 + ux * e * 1.6)}`; }).join('');
   return line(tuft, L.petals[0], 4.6) + mass([poly([...side(-1), ...side(1).reverse()])], L.sash, { dx: -4, dy: -1, over: line(`M${Q(0.8, -1.1).map(n).join(',')}L${Q(0.8, 1.1).map(n).join(',')}`, L.stitch, 3.4) });
 }
 /** The turban: a great checked cloth wound over a crown, two turns crossing over the brow, each with its two dark stripes.
  *  `tuck`: the fold its loose end is pushed under. */
-function wound(v: View, big = 1): { back: string; tuck: string; edge: string } {
+export function wound(v: View, big = 1): { back: string; tuck: string; edge: string } {
   const E = (y: number, r: P3, pitch: number, roll: number) => new Egg([0, y * big + 34 * (big - 1), -2], [r[0] * big, r[1] * big, r[2] * big], pitch, 0, roll), crown = E(-64, [55, 35, 54], -5, 0), brow = E(-37, [63, 17, 61], -8, 1), one = E(-54, [62.5, 16.5, 61], -6, 13), two = E(-49.5, [64, 16, 62.5], -4, -13), D = (e: Egg) => e.outline(v);
   const check = [0.3, 0.55, 0.77].map((lat, j) => Array.from({ length: 14 }, (_, i) => { const a = ((i + (j % 2) * 0.5) * 2 * Math.PI) / 14, c = Math.sqrt(1 - lat * lat), k = 6.6 - j * 0.7; return fill(crown.decal([c * Math.sin(a), -lat, c * Math.cos(a)], [[0, -k], [k * 1.05, 0], [0, k], [-k * 1.05, 0]], v, 0.14), CHECK); }).join('')).join('');
   const stripes = (e: Egg) => fill(e.belt(0.3, 4.6, v), CHECK) + fill(e.belt(-0.18, 4.6, v), CHECK);
@@ -83,7 +83,7 @@ function wound(v: View, big = 1): { back: string; tuck: string; edge: string } {
 const SHAPES: Record<string, Shape> = { heart: { ...HANDS.hip, web: 0.5, thumb: [[-11, 5], [-3, 14], [5, 19.5], [13, 22]], tw: [6.8, 5.4], curl: 0.35, press: 0.9 } };
 const KNOT = 56;
 /** The checked cloth's loose end: two dark stripes down it, a red line, its fringe. */
-function looseEnd(P: P2[], w: [number, number]): string {
+export function looseEnd(P: P2[], w: [number, number]): string {
   const [a, b] = [P[0], P[P.length - 1]], ln = b[1] - a[1], Q = (t: number, e: number): P2 => [mix(a[0], b[0], t) + mix(w[0], w[1], soft(t * 1.4)) * e, a[1] + ln * t], side = (e: number) => Array.from({ length: 11 }, (_, i) => Q(i / 10, e)), dia = (t: number, e: number, k: number) => { const [x, y] = Q(t, e); return `M${n(x)},${n(y - k)}L${n(x + k)},${n(y)}L${n(x)},${n(y + k)}L${n(x - k)},${n(y)}Z`; };
   const tuft = [-0.88, -0.63, -0.38, -0.13, 0.13, 0.38, 0.63, 0.88].map((e) => { const [x, y] = Q(0.99, e); return `M${n(x)},${n(y)}l${n(e * 1.6)},9`; }).join('');
   const rows = [0.16, 0.34, 0.52, 0.7].flatMap((t, r) => (r % 2 ? [-0.62, -0.02, 0.6] : [-0.32, 0.3]).map((e) => dia(t, e, 6)));
@@ -202,3 +202,5 @@ export const man: Costume = {
   film: { bg: 'FFD9A8', at: [6, 40], high: 480 },
 };
 export { woman } from './kurdishDress';
+export { girl } from './kurdishGirl';
+export { boy } from './kurdishBoy';
