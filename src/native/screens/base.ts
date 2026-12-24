@@ -8,7 +8,7 @@ const safeTop = () => safe().t;
 import { stageActor, type StageActor } from '../stageActor';
 import { dpr } from '../stage';
 import { kitHidden, kitShown } from '../kitTop';
-import { dir } from '../../i18n';
+import { dir, lang } from '../../i18n';
 import '../../i18n/late'; // the English strings outside the first page
 import { restFace } from '../../data/persona';
 import { themeById, themeId } from '../../ui/theme';
@@ -56,10 +56,12 @@ export function look(): Look {
 
 const made = new Map<string, Promise<string>>();
 /** A text field's box is known by its outline alone: it is drawn at least 3:1 against what is round it (WCAG 1.4.11), and a
- *  box drawn without one gets one. A field showing focus in the accent keeps it. */
+ *  box drawn without one gets one. A field showing focus in the accent keeps it; one laid over boxes of its own (a code's
+ *  six) says so with a border of 0. */
 function outlineFields(n: N | undefined, ids: Set<string>, c: string, accent: string) {
   if (!n) return;
-  if (n.id && ids.has(n.id) && n.bd?.[1] !== accent) n.bd = [Math.max(1.5, Number(n.bd?.[0] ?? 0)), c];
+  if (n.id && ids.has(n.id) && n.bd?.[0] === 0) delete n.bd;
+  else if (n.id && ids.has(n.id) && n.bd?.[1] !== accent) n.bd = [Math.max(1.5, Number(n.bd?.[0] ?? 0)), c];
   for (const k of n.kids ?? []) outlineFields(k as N, ids, c, accent);
 }
 /** A line icon of the app (icons.ts) in a colour, sent once. */
@@ -195,6 +197,11 @@ function remember(key: string, p0: Promise<string>) {
 export const css = (c: string) => `rgba(${parseInt(c.slice(3, 5), 16)},${parseInt(c.slice(5, 7), 16)},${parseInt(c.slice(7, 9), 16)},${parseInt(c.slice(1, 3), 16) / 255})`;
 
 // ---------- pieces ----------
+
+/** The separator between bits of a line: a middle dot, but in the Arabic-script languages an Arabic comma (there a dot
+ *  reads as the digit zero, Marwan 2026-12-24). */
+const ARABIC_SCRIPT = new Set(['ar', 'ur', 'fa', 'ps', 'ckb']);
+export const SEP = () => (ARABIC_SCRIPT.has(lang()) ? '، ' : ' · ');
 
 export const tx = (s: string, z: number, c: string, o: Partial<N> = {}) => txt(s, { z, c, wt: 700, lh: Math.round(z * 1.3), ...o });
 export const img = (key: string, w: number, h = w, o: Partial<N> = {}): N | null => (key ? { t: 'i', img: key, w, h, ...o } : null);

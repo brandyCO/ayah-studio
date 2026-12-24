@@ -113,6 +113,33 @@ function tap(sid: string, n: N, b: Box, px: number, py: number) {
   return out;
 };
 (globalThis as any).__nuiLive = () => [...surf.keys()];
+/** Benches (pictures): the live characters stand on the phone's Stage, which this stand-in has not; `svgOf(code)` gives a
+ *  still, put where the topmost screen left the place for it (gone with the screen's next drawing). */
+(globalThis as any).__nuiFigures = (svgOf: (code: string) => string) => {
+  const [, x] = [...surf].filter(([, q]) => q.o.scroll !== undefined || q.o.body).pop() ?? [];
+  if (!x) return 0;
+  let n = 0;
+  const rtl = x.o.rtl ?? document.documentElement.dir === 'rtl', W = x.o.w || innerWidth, tb = x.o.top ? lay(x.o.top, W, m, rtl) : null;
+  const put = (k: N, b: Box, px: number, py: number) => {
+    px += b.x + (rtl ? -(k.dx ?? 0) : (k.dx ?? 0)); py += b.y;
+    if (k.t === 'a' && k.code) {
+      const i = new Image(); i.src = `data:image/svg+xml,${encodeURIComponent(svgOf(k.code).replace(/^<svg(?![^>]*xmlns)/, '<svg xmlns="http://www.w3.org/2000/svg"'))}`; i.dataset.fig = '1';
+      i.style.cssText = `position:absolute;left:${px}px;top:${py}px;width:${b.w}px;height:${b.h}px;object-fit:contain;object-position:50% 100%;z-index:1;pointer-events:none`;
+      x.wrap.append(i); n++;
+    }
+    (k.kids ?? []).forEach((c, i) => put(c, b.kids![i], px, py));
+  };
+  x.wrap.querySelectorAll('[data-fig]').forEach((e) => e.remove());
+  if (x.o.top && tb) put(x.o.top, tb, 0, 0);
+  put(x.o.body, lay(x.o.body, W, m, rtl), 0, tb?.h ?? 0);
+  return n;
+};
+/** Benches: pictures the screens name that never came (a hole on the phone). */
+(globalThis as any).__nuiMissing = () => {
+  const out = new Set<string>(), walk = (k: N) => { if (!k) return; const i = (k as any).img; if (i && !imgs.has(i)) out.add(i); (k.kids ?? []).forEach(walk); };
+  for (const [, x] of surf) for (const n of [x.o.dock, x.o.top, x.o.body]) if (n) walk(n);
+  return [...out];
+};
 /** Benches (accessibility scan): every tappable node TalkBack would read with no name — no `label` and no text inside. */
 (globalThis as any).__nuiUnnamed = () => {
   const out: string[] = [];

@@ -165,6 +165,7 @@ const BUILDERS: Record<string, () => Promise<{ mount(root: HTMLElement, at?: str
   translation: () => import('./native/screens/translation').then((m) => ({ mount: (r: HTMLElement) => m.mount(r, 1), mountReader: m.mount })),
   'me:widgets': () => import('./native/screens/widgetsPage'),
   'me:devoted': () => import('./native/screens/devoted'),
+  'me:family': () => import('./native/screens/familyNative'),
   'me:settings': () => import('./native/screens/settings').then((m) => ({ mount: (r: HTMLElement, at?: string) => m.mountSettings(r, at) })),
   ...Object.fromEntries(['streak', 'level', 'stats', 'badges', 'library', 'prayer', 'room', 'wardrobe'].map((k) => [`me:${k}`, () => import('./native/screens/mePages').then((m) => ({ mount: (r: HTMLElement) => m.mountPage(r, k) }))])),
 };
@@ -174,7 +175,7 @@ const FRAME_TAB: Record<string, 'goals' | 'me' | 'ranks'> = { season: 'me', goal
 // Full pages opened over a tab (News, Mail, a hadith and My hadiths, the room, the wardrobe): no tab bar on them, and the
 // player and the reader's bars step aside while they show, as under the rival page and the shop (QA 8 Dec: the bars
 // showed over them with a recitation playing). Back returns to the screen they were opened from (backButton.ts).
-const FULL = new Set(['news', 'notifications', 'hadith', 'me:room', 'me:wardrobe', 'me:devoted']);
+const FULL = new Set(['news', 'notifications', 'hadith', 'me:room', 'me:wardrobe', 'me:devoted', 'me:family']);
 const fullHash = (h: string) => { const [, v, a] = h.split('/'); return FULL.has(v) || (v === 'me' && FULL.has(`me:${a}`)); };
 const frameTab = (k: string) => (FULL.has(k) ? undefined : FRAME_TAB[k] ?? (k.startsWith('me:') ? 'me' : undefined));
 const builder = (k: string) => {
@@ -369,6 +370,14 @@ async function route() {
       history.replaceState(null, '', '#/goals');
       const b = builder('goals');
       c = b ? (await b()).mount(screen) : await (await import('./ui/me')).showMe(screen, '@goals');
+    } else if ((view === 'fj' && a) || (view === 'me' && a === 'family' && !KIT())) {
+      // A family's invite link (13 and up): the family's own screen, then the invite over it. On the web, the app is named.
+      const bf = builder('me:family');
+      if (view === 'fj') history.replaceState(null, '', bf ? '#/me/family' : '#/me');
+      if (bf) { c = (await bf()).mount(screen); setTimeout(() => void import('./native/screens/familyFlows').then((m) => m.openInvite(a)), 400); } else {
+        c = await (await import('./ui/me')).showMe(screen);
+        void Promise.all([import('./ui/dom'), import('./i18n/family')]).then(([d, f]) => d.toast(f.fyt('fy.appOnly')));
+      }
     } else if (view === 'me') {
       const { showMe, showMeSettings } = await import('./ui/me');
       // A widget lantern (#/me/du:wake…) or a dhikr reminder (#/me/tasbih): the phone's own Me, its session over it.
@@ -560,6 +569,8 @@ later(() => void import('./cloud/auth').then(({ onAccount }) => onAccount((a) =>
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !afterFirst) void import('./together/relight').then((m) => m.takeRelights()); });
 // The Ramadan season: its reminders, and the teaser for a new user once their account has synced (first day only).
 setTimeout(() => void import('./ui/seasonCard').then((m) => m.initSeason()), 2500);
+// Family, 13 and up (together/fam.ts), behind its launch switch: asked again quietly, what waited is sent.
+later(() => { try { if (import.meta.env.VITE_FAMILY === '1' || localStorage.getItem('flag:family') === 'on') setTimeout(() => void import('./together/fam').then((m) => m.watchFamily()), 2500); } catch { /* storage blocked */ } });
 // Devoted, the paid plan (data/devotedBoot.ts): what the account has, its perks, the offer after good moments.
 setTimeout(() => void import('./data/devotedBoot').then((m) => m.initDevoted()), 3000);
 // Ranks: the day's checked totals go to the server when they change (signed in with Google only).
