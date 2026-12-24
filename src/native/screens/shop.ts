@@ -22,7 +22,7 @@ import { wallet } from '../../data/garden';
 import { lightOn, stats } from '../../data/journey';
 import { dayKey } from '../../data/readLog';
 import { lampNext, lampOf, limitedNow, weekPrize } from '../../data/shop';
-import { weekPiece, WARDROBE, parse, figureSvg } from '../../ui/figure';
+import { weekPiece, WARDROBE, setShown, parse, figureSvg } from '../../ui/figure';
 import { seasonNow } from '../../data/wardrobe';
 import { weekEndAt } from '../../data/rankDay';
 import { roomLook } from '../../data/roomItems';
@@ -201,7 +201,15 @@ export function openShopNative(c: ShopCtx) {
   /** `.sh-tile`: the rarity's pale shelf on top (dark: its colour in the card), ribbon in the corner, name, price or how it is won. */
   /** A Devoted monthly look carries the Devoted tag where a piece shows its rarity (owner 2026-12-13). */
   // Devoted's monthly pieces only while Devoted can be had (devotedSale.ts).
-  function sold(l: Ware[]) { return devotedShown() ? l : l.filter((w) => !(w.id.startsWith('fg:') && WARDROBE[w.id.slice(3)]?.how === 'devoted')); }
+  // A month's set only once its art passed the bar (setShown); the outfit only while Devoted can be had.
+  function sold(l: Ware[]) {
+    return l.filter((w) => {
+      if (!w.id.startsWith('fg:')) return true;
+      const id = w.id.slice(3), how = WARDROBE[id]?.how;
+      if (how === 'devoted') return devotedShown() && setShown(id);
+      return how !== 'month' || setShown(id) || w.state() === 'own';
+    });
+  }
   const dvPiece = (w: Ware) => w.id.startsWith('fg:') && WARDROBE[w.id.slice(3)]?.how === 'devoted' && dvShopArt;
   const tile = (tp: Taps, L: Look, w: Ware, starK: string, lockK: string, wide = false): N => {
     const [rc, r2l] = RAR[w.rar];

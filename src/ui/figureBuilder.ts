@@ -10,7 +10,7 @@ import '../i18n/late'; // the English strings outside the first page
 import { shopAdd, shopHas, wallet } from '../data/garden';
 import { setFigure, type Status } from '../together/ranks';
 import {
-  DEFAULT, PRICE, PRIZE, SWATCH, WARDROBE, bustMarkup, encode, faced, figureSvg, hairHidden, normalize, options, parse, random, rides,
+  DEFAULT, PRICE, PRIZE, SWATCH, WARDROBE, setShown, bustMarkup, encode, faced, figureSvg, hairHidden, normalize, options, parse, random, rides,
   type Fig, type PoseName, type Rarity, type Slot, type Xp,
 } from './figure';
 import { h, haptic, toast } from './dom';
@@ -195,7 +195,7 @@ export function openBuilder(s: Pick<Status, 'figure' | 'wins'>, done: () => void
     if (tab === 'wardrobe') {
       // Every piece this body can wear, rarest first; earned ones can be worn, the rest tried on.
       const all = Object.entries(WARDROBE).map(([k, p]) => { const [sl, v] = k.split(':'); return { slot: sl as Slot, v: Number(v), p }; })
-        .filter((x) => options(x.slot, f).includes(x.v) && (x.p.how !== 'devoted' || devotedShown()))
+        .filter((x) => options(x.slot, f).includes(x.v) && (x.p.how === 'devoted' ? devotedShown() && setShown(`${x.slot}:${x.v}`) : x.p.how !== 'month' || setShown(`${x.slot}:${x.v}`) || owned(x.slot, x.v)))
         .sort((a, b) => RARITY.indexOf(a.p.r) - RARITY.indexOf(b.p.r) || Number(owned(b.slot, b.v)) - Number(owned(a.slot, a.v)));
       kids.push(h('p', { class: 'muted small fb-wd-sub' }, rt('fb.wardrobeSub')), h('div', { class: 'fb-grid' }, ...all.map((x) => tile(x.slot, x.v))));
     } else if (tab === 'persona') {

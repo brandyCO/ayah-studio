@@ -11,7 +11,7 @@ import '../../i18n/late'; // the English strings outside the first page
 import { bt, type BadgeKey } from '../../i18n/badges';
 import { shopAdd, wallet } from '../../data/garden';
 import { setFigure, type Status } from '../../together/ranks';
-import { DEFAULT, PRICE, PRIZE, SWATCH, WARDROBE, DEVOTED_SETS, bustMarkup, encode, faced, figureSvg, type Xp, hairHidden, normalize, options, parse, random, type Fig, type Slot } from '../../ui/figure';
+import { DEFAULT, PRICE, PRIZE, SWATCH, WARDROBE, DEVOTED_SETS, setShown, bustMarkup, encode, faced, figureSvg, type Xp, hairHidden, normalize, options, parse, random, type Fig, type Slot } from '../../ui/figure';
 import { COLOUR, FACE, RARITY, SEASON_NAME, SIGN, TABS, WHOLE, key, label, owned, personaHow, personaName, piece, poseLabel, shopId, type Tab } from '../../ui/figureBuilder';
 import { hijriDate } from '../../data/hijri';
 import { askDevoted, devotedArt, devotedLock, devotedTag, DV_EDGE, DV_VIOLET } from './devotedTag';
@@ -282,7 +282,7 @@ export function openBuilderNative(s: Pick<Status, 'figure' | 'wins'>, done: () =
       }, x === tab)))];
     if (tab === 'wardrobe') {
       const all = Object.entries(WARDROBE).map(([k, p]) => { const [sl, v] = k.split(':'); return { slot: sl as Slot, v: Number(v), p }; })
-        .filter((x) => options(x.slot, f).includes(x.v) && (x.p.how !== 'devoted' || devotedShown()))
+        .filter((x) => options(x.slot, f).includes(x.v) && (x.p.how === 'devoted' ? devotedShown() && setShown(`${x.slot}:${x.v}`) : x.p.how !== 'month' || setShown(`${x.slot}:${x.v}`) || owned(x.slot, x.v)))
         .sort((a, b) => RARITY.indexOf(a.p.r) - RARITY.indexOf(b.p.r) || Number(owned(b.slot, b.v)) - Number(owned(a.slot, a.v)));
       // This month's Devoted look first, under its own heading with the tag (owner 2026-12-13).
       const month = DEVOTED_SETS[hijriDate(new Date())?.month ?? 0] ?? [];
