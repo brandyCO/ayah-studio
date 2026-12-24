@@ -291,6 +291,12 @@ export async function playInARow(n: 5 | 10, code?: string | null, v?: number, r:
   const fl = 220;
   const flash = B.hit ? s.layer({ k: 3, st: [[0, argb(WHITE, 0.95)], [0.35, argb('#FFE9A0', 0.55)], [1, argb(GOLD, 0)]], cx: 0.5, cy: 0.5, rx: 0.5, ry: 0.5,
     x: cx - fl / 2, y: numY + (name === 'uppercut' ? inkBelow(NUM_SIZE(n)) * 0.7 : 0) - fl / 2, w: fl, h: fl, op: 0 }) : -1;
+  // The hop's floor (owner 2026-12-24, "standing in the air"): a lit spot where he lands, so he always stands on
+  // something and his own shadow lies on it; it opens as he lands on it, pulses with each landing, goes as he leaves.
+  const standY = py(hopStand(p.apex)), pw = Math.round((hi ? 2 * HI5_APART + FIG_W * 0.95 : FIG_W * 1.2) * u), ph = Math.round(pw * (hi ? 0.15 : 0.22));
+  const poolOut = J && p.hop ? s.layer({ k: 1, c: '#00000000', x: cx - pw / 2, y: standY - ph / 2, w: pw, h: ph, ox: 0.5, oy: 0.5, op: 0 }) : -1;
+  const pool = poolOut >= 0 ? s.layer({ k: 3, st: [[0, argb('#FFF3CF', 0.7)], [0.42, argb('#FFD978', 0.3)], [1, argb('#FFD978', 0)]], cx: 0.5, cy: 0.5, rx: 0.5, ry: 0.5,
+    x: 0, y: 0, w: pw, h: ph, ox: 0.5, oy: 0.5, p: poolOut }) : -1;
   // The number and its words, pivoting on the number's foot so it lands with a squash.
   const holder = s.layer({ k: 1, c: '#00000000', x: cx - P.numW / 2, y: numY - P.numH / 2, w: P.numW, h: P.numH, ox: 0.5, oy: name === 'uppercut' ? 0.95 : 0.85, op: 0 });
   const numL = s.layer({ i: P.num, x: 0, y: 0, w: P.numW, h: P.numH, p: holder, ox: 0.5, oy: 0.85 });
@@ -360,6 +366,13 @@ export async function playInARow(n: 5 | 10, code?: string | null, v?: number, r:
     if (rays >= 0) {
       s.anim(rays, [{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1)' }], { d: 420, dl: nT, easing: spring, fill: 'backwards' });
       s.anim(rays, [{ transform: 'rotate(0deg)' }, { transform: `rotate(${36 * dir}deg)` }], { d: dur, easing: 'linear' });
+    }
+    if (J && pool >= 0) {
+      const L0 = ms(J.lands[0]), L1 = ms(J.lands[1]), t0 = Math.max(0, L0 - 180), t1 = L1 + 520, d = t1 - t0, o = (t: number) => (t - t0) / d;
+      s.anim(poolOut, [{ opacity: 0, offset: 0 }, { opacity: 1, offset: o(L0 + 40) }, { opacity: 1, offset: o(L1 + 240) }, { opacity: 0, offset: 1 }], { d, dl: t0, easing: 'linear', fill: 'both' });
+      const pd = L1 - L0 + 300, q = (t: number) => t / pd;
+      s.anim(pool, [{ transform: 'scale(.55, .7)', offset: 0 }, { transform: 'scale(1.16, 1.28)', offset: q(80) }, { transform: 'scale(1)', offset: q(300) },
+        { transform: 'scale(1)', offset: q(L1 - L0) }, { transform: 'scale(1.14, 1.26)', offset: q(L1 - L0 + 80) }, { transform: 'scale(1)', offset: 1 }], { d: pd, dl: L0, easing: 'ease-out', fill: 'backwards' });
     }
     if (J && starPop >= 0) {
       const hit = ms(J.hit - 0.04);
