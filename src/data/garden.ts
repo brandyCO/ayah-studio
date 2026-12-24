@@ -14,6 +14,7 @@
 import { stats } from './journey';
 import { heldLight } from '../together/outbox';
 import type { Mushaf } from './mushaf';
+import { VOICE_CHECK } from '../voiceCheck';
 
 export type ChunkSize = 1 | 2 | 3 | 5 | 'half' | 'page';
 export const CHUNK_SIZES: ChunkSize[] = [1, 2, 3, 5, 'half', 'page'];
@@ -329,9 +330,11 @@ export function linkTo(s: number, to: number) {
 }
 /** The whole surah from memory: the tree is full grown (or, already full, watered: when it was thirsty
  *  the next watering moves further away after a smooth recitation and closer after a few slips). */
-/** `voiced`: the recitation was heard by the phone's voice follow-along; a badge climbs only then (owner 2026-11-30).
+/** `voiced`: the recitation was heard by the phone's voice follow-along; a badge climbs only then (owner 2026-11-30;
+ *  builds without voice checking count every recitation as heard).
  *  `held` in the answer: it would have climbed. */
 export function reciteWhole(s: number, ayahs: number, smooth: boolean, voiced = true): { from: number; to: number; held?: boolean } | null {
+  if (!VOICE_CHECK) voiced = true; // no voice follow-along in this build: a badge cannot wait for one (src/voiceCheck.ts)
   const t = load().trees[s];
   if (!t) return null;
   const now = Date.now();
