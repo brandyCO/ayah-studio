@@ -160,7 +160,7 @@ export function mount(root: HTMLElement): () => void {
             chip(L, chL, tp.on(() => fx?.challenge(f.pid, name, () => void refresh())), false, { p: [4, 14, 4, 14], minH: 34 }, swK)));
       }));
       kids.push(colN({ gap: 10, k: 'friends' }, tx(nwt('nw.friends'), tok('fs-h2', 'n') || 20, L.text, { wt: 900 }), ...cards));
-    } else kids.push(tx(ft('fr.empty'), 14, L.muted, { wt: 600 }));
+    } else kids.push(await (await import('./emptyNote')).emptyNote(tp, L, { k: 'fr-empty', line: ft('fr.empty'), icon: 'users' }));
     // —— the feed ——
     kids.push(...await feed(tp, L, d));
     // —— people you follow ——

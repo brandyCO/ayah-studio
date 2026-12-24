@@ -26,6 +26,7 @@ import { nwt } from '../../i18n/news';
 import { locale, timeLeft } from '../../i18n';
 import { haptic, toast } from '../../ui/dom';
 import { myFigureCode } from '../../ui/actor';
+import { emptyNote } from './emptyNote';
 
 type View = 'league' | 'friends' | 'global';
 const TIER = ['#ffc8693a', '#ff4f55c9', '#ff12a594', '#ffc0507a', '#ffe9a514'];
@@ -118,8 +119,8 @@ export function mount(root: HTMLElement): () => void {
     }
     const sk = (n: number) => Array.from({ length: n }, (_, i) => row({ k: `sk${i}`, h: 58, r: 16, bg: alpha(L.text, L.dark ? 0.06 : 0.04) }));
     // `rk.offline` + Reload, as the page, when nothing could be fetched and nothing was kept.
-    const off = (n: number) => !offline || loading ? sk(n) : [tx(rt('rk.offline'), tok('fs-m', 'n') || 16, L.muted, { wt: 400, lh: 24 }),
-      row({ ...cssBox('chip'), fit: true, p: [8, 14, 8, 14], tap: tp.on(() => void load(true)) }, tx(tc('common.reload'), 15, L.text, { wt: 800 }))];
+    const offNote = offline && !loading ? await emptyNote(tp, L, { k: 'rk-off', line: rt('rk.offline'), icon: 'trophy', act: { label: tc('common.reload'), tap: tp.on(() => void load(true)) } }) : null;
+    const off = (n: number) => !offline || loading || !offNote ? sk(n) : [offNote];
     // Each tab's body is kept with its taps while its data is the same object (Marwan 2026-12-07: tabs must switch at
     // once): a switch back to a tab already shown puts its kept body in place.
     const kept = async (v: View, deps: unknown[], make: (t: Taps) => Promise<N>): Promise<N> => {
