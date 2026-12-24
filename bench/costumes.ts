@@ -15,10 +15,11 @@ function groupEnd(s: string, i: number) {
 }
 /** The character with costume layers: behind the robe, over the robe (under the arms), over the arms, behind the
  *  head, over the head. All in the figure's own u units. */
-type DO = { pose?: string; xp?: string; turn?: number; arms?: [F.ArmS | null, F.ArmS | null] };
+type DO = { pose?: string; xp?: string; turn?: number; arms?: [F.ArmS | null, F.ArmS | null]; after?: (hands: ([number, number] | null)[]) => string };
 function dress(f: Partial<Fig>, size: number, L: Layers, recolor: [string, string][] = [], o: DO = {}) {
   const fig = normalize({ ...DEFAULT, ...f } as Fig);
-  let s = o.arms ? F.figureArms(fig, o.arms, o.xp as any).svg.replace('<svg viewBox="0 0 200 262"', `<svg viewBox="0 0 200 262" width="${size}" height="${Math.round(size * 1.31)}"`)
+  const fa = o.arms ? F.figureArms(fig, o.arms, o.xp as any) : null;
+  let s = fa ? fa.svg.replace('<svg viewBox="0 0 200 262"', `<svg viewBox="0 0 200 262" width="${size}" height="${Math.round(size * 1.31)}"`)
     : figureSvg(fig, { still: true, plain: true, size, ...o } as any);
   for (const [a, b] of recolor) s = s.split(a).join(b).split(a.toLowerCase()).join(b);
   const m = /<g class="fg-bob"><g transform="([^"]+)">/.exec(s)!;
@@ -31,6 +32,7 @@ function dress(f: Partial<Fig>, size: number, L: Layers, recolor: [string, strin
     ? [[iHeadEnd, g(L.top)], [iHead, g(L.back) + g((L.mid ?? '') + (L.over ?? ''))], [iBody, L.behind ?? '']]
     : [[iHeadEnd, g(L.top)], [iHead, g(L.back)], [iFrontEnd, L.over ?? ''], [iFront, L.mid ?? ''], [iBody, L.behind ?? '']];
   for (const [i, x] of ins.sort((a, b) => b[0] - a[0])) s = s.slice(0, i) + x + s.slice(i);
+  if (o.after && fa) s = s.replace(/<\/svg>$/, o.after(fa.hands) + '</svg>');
   return s.replace('<svg ', '<svg style="overflow:visible" ');
 }
 
@@ -125,26 +127,61 @@ const atlas = (size: number) => {
   return dress({ ...GIRL }, size, { mid, top, over });
 };
 
-// 5. Rare: the date palm (fronds arch out and droop like a fountain; trunk rings, not a lattice, so it never reads as a pineapple)
-const palm = (size: number) => {
-  const B = '#A87A4C', BD = '#8A5F38', LF = '#3EAF5C', LFD = '#2A8C47', DT = '#E8963A', DTD = '#C4721F';
-  // A frond in local units pointing right from the crown: a tapered arch whose lower edge is combed into leaflets.
-  const frond = (a: number, len: number, droop: number, mir: number) => {
-    const pt = (t: number) => [len * t, -26 * Math.sin(Math.PI * t * .8) + droop * t * t];
-    const up: number[][] = [], lo: number[][] = [];
-    for (let k = 0; k <= 10; k++) { const t = k / 10, [x, y] = pt(t), w = 13 * (1 - t) + 2.5; up.push([x, y - w * .6]); lo.push([x + (k % 2 ? 4 : 0), y + w * (k % 2 ? 2.1 : .7)]); }
-    const d = 'M' + up.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' L') + ' L' + lo.reverse().map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' L') + ' Z';
-    const rib = 'M' + range(0, 10, 1).map((k) => pt(k / 10).map((v) => v.toFixed(1)).join(',')).join(' L');
-    return `<g transform="translate(0,-60) scale(${mir},1) rotate(${a})">${cel(d, LF, LFD, 2.6)}${st(rib, '#86DB95', 2.2)}</g>`;
-  };
-  const fronds = [[-2, 132, 84], [-26, 124, 62], [-52, 106, 40]].map(([a, l, d]) => frond(a, l, d, 1) + frond(a, l, d, -1)).join('') + frond(-84, 64, 14, 1) + frond(-96, 60, 12, -1);
-  const rings = (y0: number, y1: number) => range(y0, y1, 15).map((y, j) => st(`M-90,${y} Q0,${y + 8} 90,${y}`, BD, 3.2) + range(-80, 80, 32).map((x) => st(`M${x + (j % 2) * 16},${y + 2} l-3,8`, BD, 2.6)).join('')).join('');
-  const mid = clip(`<path d="${TM}"/>`, rings(72, 204));
-  const bunch = (sd: number) => range(0, 9, 1).map((k) => { const r = Math.floor(k / 3), c = k % 3; return ell(sd * (52 + c * 8 - r * 2), -36 + r * 10 + (c % 2) * 3, 5.2, 6.6, (k + r) % 2 ? DTD : DT); }).join('') + st(`M${sd * 56},-58 Q${sd * 58},-48 ${sd * 60},-40`, '#7A5A2E', 2.4);
-  const back = fronds + cel(ellD(0, -6, 62, 66), LF, LFD);
-  const top = hood(LF, LFD, false, range(-60, 60, 20).map((x) => st(`M${x},-80 Q${x * 1.08},-40 ${x * 1.2},4`, LFD, 3)).join('')) + bunch(-1) + bunch(1);
-  return dress({ ...MAN, hair: 0 }, size, { mid, back, top }, [['#E2C08E', B], ['#CCA46C', BD]]);
+// 5. Rare: the date palm, a whole suit. The onesie is the trunk: rows of frond bases all over the body (brown, so it
+// never reads as a pineapple); the hood is the crown, a ring of short leaf bases round his face and five fat fronds
+// arching out; dates hang in two bunches. He offers you one (dates for iftar). Main colour brown, accent the green crown.
+const PB = '#A9784A', PBD = '#875A33', PBL = '#C8955F', PL = '#42B05E', PLD = '#2C8C48', PLL = '#7ED68E', PD = '#E8913A', PDD = '#B86A1E';
+// One fat frond in local units pointing right: a wide soft leaf that arches and droops at the tip, its lower edge in
+// three shallow scallops (the leaflets), a light rib along it.
+const fatFrond = (len: number, droop: number, w: number) => {
+  const pt = (t: number) => [len * t, -22 * Math.sin(Math.PI * t * .85) + droop * t * t * t];
+  const N = 24, up: number[][] = [], lo: number[][] = [];
+  for (let k = 0; k <= N; k++) {
+    const t = k / N, [x, y] = pt(t), [x2, y2] = pt(Math.min(1, t + .01)), dx = x2 - x, dy = y2 - y, l = Math.hypot(dx, dy) || 1;
+    const nx = -dy / l, ny = dx / l, hw = w * Math.pow(Math.sin(Math.PI * Math.pow(t, .75)), .9) * (1 - t * .35) + .5;
+    const sc = 1 - .28 * Math.pow(Math.abs(Math.sin(Math.PI * 3.5 * t)), 3) * (t > .12 ? 1 : 0);
+    up.push([x + nx * hw * .45, y + ny * hw * .45]); lo.push([x - nx * hw * sc, y - ny * hw * sc]);
+  }
+  const f = (p: number[]) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`;
+  const d = `M${up.map(f).join(' L')} L${lo.reverse().map(f).join(' L')} Z`;
+  const rib = 'M' + range(0, 20, 1).map((k) => f(pt(k / 24))).join(' L');
+  return cel(d, PL, PLD, 3.4) + st(rib, PLL, 2.8);
 };
+const palmCrown = (back: boolean) => {
+  const fr = (x: number, y: number, a: number, mir: number, len: number, droop: number, w: number) => `<g transform="translate(${x} ${y}) scale(${mir} 1) rotate(${a})">${fatFrond(len, droop, w)}</g>`;
+  const fronds = fr(-8, -66, -4, -1, 120, 64, 40) + fr(8, -66, -4, 1, 120, 64, 40) + fr(-4, -72, -42, -1, 100, 46, 36) + fr(4, -72, -42, 1, 100, 46, 36) + fr(0, -74, -82, 1, 66, 30, 32);
+  const bunch = (sd: number) => {
+    const stem = st(`M${sd * 54},-44 Q${sd * 59},-38 ${sd * 60},-30`, '#C79A3E', 3.6);
+    const dates = [[0, 0], [-8, 6], [8, 6], [0, 12], [-8, 18], [8, 18], [0, 24]].map(([dx, dy]) => {
+      const x = sd * 60 + dx, y = -28 + dy;
+      return ell(x, y, 6.4, 8, PDD) + ell(x - 1.2, y - 1.4, 5, 6.4, PD) + ell(x - 2.2, y - 4, 1.6, 2.2, '#F8C27A');
+    }).join('');
+    return stem + dates;
+  };
+  // The hood is the top of the trunk (its rings), the fronds spring from its crown.
+  const rings = range(-72, 60, 24).map((y) => `<path d="M-70,${y + 10} Q0,${y + 20} 70,${y + 10} L70,${y + 15} Q0,${y + 25} -70,${y + 15} Z" fill="${PBD}"/>` + st(`M-70,${y + 7} Q0,${y + 17} 70,${y + 7}`, PBL, 2.6)).join('');
+  const chev = trunkV(ellD(0, -6, 62, 66), -82, 64, -80, 80);
+  const hoodT = back ? cel(ellD(0, -6, 62, 66), PB, PBD, 4) + chev : hood(PB, PBD, false, chev);
+  return fronds + hoodT + (back ? '' : bunch(-1) + bunch(1));
+};
+// The trunk: stacked rings, each a soft band bulging down with a lit top edge, a dark lower edge and the notched stubs
+// of old fronds at the sides.
+const trunk = (path: string, y0: number, y1: number) => clip(`<path d="${path}"/>`, range(y0, y1, 24).map((y) =>
+  `<path d="M-90,${y + 14} Q0,${y + 26} 90,${y + 14} L90,${y + 20} Q0,${y + 32} -90,${y + 20} Z" fill="${PBD}"/>` + st(`M-90,${y + 11} Q0,${y + 23} 90,${y + 11}`, PBL, 3)
+  + [-1, 1].map((sd) => `<path d="M${sd * 88},${y + 6} L${sd * 64},${y + 16} L${sd * 88},${y + 22} Z" fill="${PBD}"/>`).join('')).join(''));
+const trunkV = (path: string, y0: number, y1: number, x0 = -102, x1 = 102) => clip(`<path d="${path}"/>`, range(y0, y1, 22).map((y, j) => range(x0, x1, 32).map((x) => {
+  const cx = x + (j % 2) * 16;
+  return `<path d="M${cx - 16},${y + 14} L${cx},${y - 5} L${cx + 16},${y + 14} L${cx + 16},${y + 21} L${cx},${y + 3} L${cx - 16},${y + 21} Z" fill="${PBD}"/>`
+    + st(`M${cx - 12},${y + 9} L${cx},${y - 5} L${cx + 12},${y + 9}`, PBL, 2.8);
+}).join('')).join(''));
+const TRUNK = q.get('trunk') === 'rings' ? trunk : trunkV;
+const palm = (size: number) => {
+  // He holds out one date on his open hand (dates for iftar).
+  const date = (h: number[] | null) => h ? `<g transform="translate(${h[0]} ${h[1] - 9}) scale(.74)">${ell(0, 0, 9, 11.5, PDD)}${ell(-1.5, -1.8, 7, 9.2, PD)}${ell(-3, -6, 2.2, 3, '#F8C27A')}${st('M1,-11 Q4,-17 9,-18', '#7A5A2E', 2.2)}</g>` : '';
+  return dress({ ...MAN, hair: 0 }, size, { mid: TRUNK(TM, 58, 206), top: palmCrown(false) }, [['#E2C08E', PB], ['#CCA46C', PBD]],
+    { xp: 'happy', arms: [{ x: -84, y: 160 }, { x: 112, y: 108, hand: 'cup', bend: .3 }], after: (hs) => date(hs[1]) });
+};
+const palmBack = (size: number) => dress({ ...MAN, hair: 0 }, size, { mid: TRUNK(TM, 58, 206), top: palmCrown(true) }, [['#E2C08E', PB], ['#CCA46C', PBD]], { turn: 180 });
 
 // 6. Rare: the rain cloud (rain is mercy): a cloud sits on her head, strands of raindrops hang round her face
 const cloud = (size: number) => {
@@ -232,7 +269,7 @@ const EVERY: C[] = [
   { n: 'Atlas dress and doppa', w: 'Uyghur, East Turkestan', t: "Atlas silk's flame stripes, a dress that flares from the waist, a black doppa with white almonds, long plaits.", draw: atlas },
 ];
 const RARE: C[] = [
-  { n: 'Date palm', t: 'Fronds arch out from a green crown, the robe is the trunk, dates hang on both sides.', draw: palm },
+  { n: 'Date palm', t: 'His whole suit is the trunk; five fat fronds arch out of the crown round his face, dates hang on both sides, and he offers you one.', draw: palm, back: palmBack },
   { n: 'Rain cloud', t: 'A cloud sits on her head with strands of raindrops round her face; drops on the robe. Rain is mercy.', draw: cloud },
   { n: 'Camel', t: "The hood is its head: the sleepy muzzle hangs over his brow, chewing a stalk. Hump and rope tail on the back, hooves on his feet.", draw: camel, back: camelSide },
 ];
