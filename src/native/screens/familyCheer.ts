@@ -34,9 +34,9 @@ async function loadDuas(): Promise<Dua[]> {
   return (duas = await Promise.all(DUAS.map(async ([s, a]) => { const [ar, tr] = await Promise.all([surahText(s), lang() === 'ar' ? [] as string[] : surahTranslation(s).catch(() => [] as string[])]); return { ar: ar[a - 1], tr: tr[a - 1] ?? '', ref: uiRef(meta[s - 1], a) }; })));
 }
 const rtlText = (s: string) => /[\u0590-\u08ff]/.test(s);
-/** A du'a from the Quran, whole: the ayah, its translation (none in Arabic), where it is. */
+/** A du'a from the Quran, whole: the ayah, where it is (right under it, never below the fold), its translation (none in Arabic). */
 const duaCard = (L: Look, d: Dua, z = 25): N[] => [tx(d.ar, z, L.text, { f: 'q', wt: 400, lh: Math.round(z * 1.95), rtl: true, ta: 'c' }),
-  ...(d.tr ? [tx(d.tr, 15, L.muted, { wt: 600, ta: 'c', lh: 22, rtl: rtlText(d.tr) })] : []), tx(d.ref, 13, L.muted, { wt: 800, ta: 'c' })];
+  tx(d.ref, 13, L.muted, { wt: 800, ta: 'c' }), ...(d.tr ? [tx(d.tr, 15, L.muted, { wt: 600, ta: 'c', lh: 22, rtl: rtlText(d.tr) })] : [])];
 
 // ---------- the two of you ----------
 

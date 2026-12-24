@@ -120,7 +120,7 @@ const run = async () => {
     const stand = () => p.evaluate(async () => { const { figureSvg, parse } = await import('/src/ui/figure.ts'); const n = globalThis.__nuiFigures((c) => figureSvg(parse(c), { still: true, size: 400 })); await Promise.all([...document.querySelectorAll('[data-fig]')].map((i) => i.decode().catch(() => {}))); return n; });
     // a repaint takes the stills away: again until they are still there once the picture is taken
     const figs = () => p.evaluate(() => document.querySelectorAll('[data-fig]').length);
-    for (let n = 0; n < 6; n++) { const had = await stand(); await p.screenshot({ path: `${out}/${name}.png` }); if (await figs() === had) break; await p.waitForTimeout(400); }
+    for (let n = 0; n < 10; n++) { const had = await stand(); await p.screenshot({ path: `${out}/${name}.png` }); if (await figs() === had && (had || n > 1)) break; await p.waitForTimeout(400); }
     if (full) { await p.evaluate(() => { const w = [...document.querySelectorAll('[data-nui]')].filter((x) => x.scrollHeight > x.clientHeight + 4).pop(); if (w) w.scrollTop = 1e5; }); await p.waitForTimeout(500); await p.screenshot({ path: `${out}/${name}-2.png` }); }
     const un = await p.evaluate(() => globalThis.__nuiUnnamed().filter((x) => /fam/.test(x)));
     if (un.length) console.log(`  ${name}: no name for`, un.join(' | '));
