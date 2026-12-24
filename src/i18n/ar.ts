@@ -6,6 +6,9 @@ import type { Key } from './en';
 const ar: Partial<Record<Key, string>> & Record<string, string> = {
   // names defined in the engine in English (looked up with tOr())
   'fx.rise': 'صعود لطيف',
+  'fx.recite': 'كما تُتلى',
+  'fx.cascade': 'عمق وتركيز',
+  'fx.goldline': 'السطر الذهبي',
   'fx.fade': 'تلاشٍ',
   'fx.blur-in': 'ظهور ضبابي',
   'fx.focus': 'سحب التركيز',
@@ -208,6 +211,7 @@ const ar: Partial<Record<Key, string>> & Record<string, string> = {
   'common.surahTitle': '{name} · {n}',
 
   // editor
+  'ed.fx.recited': 'مع التلاوة',
   'ed.fx.motion': 'حركة وتلاشٍ',
   'ed.fx.focus': 'تركيز ناعم',
   'ed.fx.light': 'ضوء',
@@ -565,6 +569,7 @@ const ar: Partial<Record<Key, string>> & Record<string, string> = {
   'ed.serif': 'مذيّل',
   'ed.sans': 'بسيط',
   'ed.round': 'مستدير',
+  'ed.elegant': 'أنيق',
   'ed.layout': 'التخطيط',
   'ed.top': 'أعلى',
   'ed.below-the-ayah': 'تحت الآية',

@@ -1,6 +1,7 @@
 // English strings of the reel studio only (editor, Quick reel, watermark panel): loaded with the
 // editor (loadStudioStrings() in index.ts), so the first load carries only what the other screens need.
 const studio = {
+  'ed.fx.recited': 'As recited',
   'ed.fx.motion': 'Fade & motion',
   'ed.fx.focus': 'Soft focus',
   'ed.fx.light': 'Light',
@@ -262,6 +263,7 @@ const studio = {
   'ed.serif': 'Serif',
   'ed.sans': 'Sans',
   'ed.round': 'Round',
+  'ed.elegant': 'Elegant',
   'ed.layout': 'Layout',
   'ed.top': 'Top',
   'ed.below-the-ayah': 'Below the ayah',
