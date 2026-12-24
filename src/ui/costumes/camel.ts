@@ -7,6 +7,8 @@ import { HEAD_D, bodyFit, headOf, limb, type Fig, type Limb, type Xp } from './c
 const SAND: Tone = { c: '#E9BE80', sh: '#A2532A', op: 0.3 }, MUZ: Tone = { c: '#F6DDB0', sh: '#A2532A', op: 0.26 };
 const BELLY = '#F9E9C8', DARK = '#9A6234', WOOL: Tone = { c: '#A86F3C', sh: '#4E2412', op: 0.34 }, HOOF: Tone = { c: '#7C5233', sh: '#331608', op: 0.4 };
 const RED: Tone = { c: '#D8434A', sh: '#5E1033', op: 0.36 }, CREAM = '#FFF3DC', INK = '#3A2320', GOLD: Tone = { c: '#F6BE3B', sh: '#A24E12', op: 0.4 };
+// (the sleeves a step deeper than the body, so an arm in front of it always reads)
+const SLEEVE: Tone = { c: '#DDAC69', sh: '#A2532A', op: 0.34 };
 const LINING = '#8A4A2C', LIP = '#C4705A';
 
 export interface CamelPose {
@@ -30,7 +32,7 @@ export const CAMEL_REST: [Limb, Limb] = [
 ];
 
 const BODY = new Lathe([[56, 38, 34], [74, 54, 47], [98, 64, 55], [122, 71, 60], [140, 72, 60], [155, 65, 56], [166, 50, 44], [173, 28, 26], [177, 0, 0]]);
-const legOf = (d: number, [x, y, z]: P3) => new Lathe(([[126, 30, 38, d * 41, 0], [148, 37, 41, d * 38, 0], [165, 38.5, 37, d * 38.5, 0], [176, 33, 31, d * 39, 0], [186, 28, 27, d * 39, 1], [195, 27, 25, d * 39, 2]] as [number, number, number, number, number][])
+const legOf = (d: number, [x, y, z]: P3) => new Lathe(([[126, 30, 38, d * 41, 0], [148, 37, 41, d * 38, 0], [165, 37, 37, d * 39.5, 0], [176, 31, 31, d * 42, 0], [186, 26, 26, d * 43.5, 1], [195, 25, 24, d * 43.5, 2]] as [number, number, number, number, number][])
   .map(([h, a, b, X, Z]) => { const k = Math.min(1, Math.max(0, (h - 130) / 56)); return [h + y * k, a, b, X + x * k, Z + z * k]; }));
 const HOOD = new Lathe([[-90, 0, 0], [-85, 30, 30, 0, -2], [-70, 52, 52, 0, -2], [-44, 64, 62, 0, -1], [-10, 66, 62], [20, 63, 56, 0, 4], [44, 55, 47, 0, 8], [66, 48, 42, 0, 6]]);
 
@@ -43,14 +45,14 @@ export function camel(f: Fig, deg: number, o: CamelPose = {}): string {
   const feet = [-1, 1].map((d, i) => {
     const [X, Y, Z] = foot[i], at = (keys: [number, number, number, number, number][]) => new Lathe(keys.map(([h, a, b, x, z]) => [h + Y, a, b, x + X, z + Z]));
     // two broad toes, spread a little, the wool of the leg falling over them
-    const toes = [-1, 1].map((k) => new Egg([d * 39 + k * 12.5 + X, 206.5 + Y, 9 + Z], [16.5, 11, 30], Math.min(34, -Y * 1.3), k * 9)).sort((a, b) => v.z(a.o) - v.z(b.o));
-    const fet = at([[185, 28, 27, d * 39, 2], [195, 30, 29, d * 39, 4], [207, 29, 29, d * 39, 5]]), hem = (y: number, o: number) => (th: number) => y + Y + (Math.abs((((th / 34 + o) % 1) + 1) % 1 - 0.5) - 0.25) * 14;
-    const hoof = fill(at([[188, 27, 27, d * 39, 2], [207, 27.5, 27, d * 39, 4]]).outline(v), HOOF.c) + toes.map((e) => mass([e.outline(v)], HOOF, { dx: -3, dy: -4 })).join('');
-    return [v.z([d * 38 + X, 0, 6 + Z]), hoof, fill(fet.outline(v, 187 + Y, hem(203, 0.5)), '#8B5530') + mass([fet.outline(v, 185 + Y, hem(198, 0))], WOOL, { dx: -4, dy: -3 })] as [number, string, string];
+    const toes = [-1, 1].map((k) => new Egg([d * 43.5 + k * 11.5 + X, 206.5 + Y, 9 + Z], [15.5, 11, 29], Math.min(34, -Y * 1.3), k * 9)).sort((a, b) => v.z(a.o) - v.z(b.o));
+    const fet = at([[180, 27, 27, d * 43.5, 2], [195, 28.5, 28.5, d * 43.5, 4], [207, 27.5, 28, d * 43.5, 5]]), top = (th: number) => 185.5 + Y + 4.5 * Math.cos((th * Math.PI) / 180), hem = (y: number, o: number) => (th: number) => y + Y + (Math.abs((((th / 34 + o) % 1) + 1) % 1 - 0.5) - 0.25) * 14;
+    const hoof = fill(at([[188, 25.5, 26, d * 43.5, 2], [207, 26, 26, d * 43.5, 4]]).outline(v), HOOF.c) + toes.map((e) => mass([e.outline(v)], HOOF, { dx: -3, dy: -4 })).join('');
+    return [v.z([d * 43 + X, 0, 6 + Z]), hoof, fill(fet.outline(v, 192 + Y, hem(203, 0.5)), '#8B5530') + mass([fet.outline(v, top, hem(198, 0))], WOOL, { dx: -4, dy: -3 })] as [number, string, string];
   }).sort((a, b) => a[0] - b[0]);
   const hoofs = feet.map((q) => q[1]).join(''), wool = feet.map((q) => q[2]).join('');
   // ---- the hump and its saddle cloth
-  const hw = o.hump ?? 0, hump = new Egg([0, 94 - hw, -56 + hw * 0.4], [46, 54 + hw, 42], -14);
+  const hw = o.hump ?? 0, hump = new Egg([0, 90 - hw, -61 + hw * 0.4], [47, 55 + hw, 43], -14);
   const humpSvg = saddle(hump, v);
   // ---- the tail
   const tw = (o.tail ?? 0) * 16, tail: P3[] = [[0, 146, -46], [34, 163 - tw * 0.2, -78], [80 + tw * 0.4, 152 - tw * 0.6, -86], [104 + tw * 0.5, 117 - tw, -74]];
@@ -58,7 +60,7 @@ export function camel(f: Fig, deg: number, o: CamelPose = {}): string {
   const tailSvg = mass([tube(tail, [9, 7, 6, 5.5], v)], SAND, { dx: -2, dy: -3 }) + mass(tuft.map((e) => e.outline(v)), WOOL, { dx: -3, dy: -3 });
   const tailZ = v.z([20, 0, -66]);
   // ---- the arms, growing out of the shoulders
-  const A = (o.arms ?? CAMEL_REST).map((l, i) => limb(v, f, i ? 1 : -1, l, SAND, { w: [22, 16.5], cuff: (w, d) => cuff(v, w, d) })).sort((a, b) => a.z - b.z);
+  const A = (o.arms ?? CAMEL_REST).map((l, i) => limb(v, f, i ? 1 : -1, l, SLEEVE, { w: [22, 16.5], cuff: (w, d) => cuff(v, w, d) })).sort((a, b) => a.z - b.z);
   const near = (z: number) => z > -26, humpNear = v.z([0, 0, -52]) >= 6;
   // ---- the woolly collar, over the hood's lower edge
   const COL = new Lathe([[40, 50, 48, 0, 4], [54, 61, 56, 0, 4], [70, 67, 61, 0, 2], [98, 62, 56]]);
@@ -72,8 +74,6 @@ export function camel(f: Fig, deg: number, o: CamelPose = {}): string {
   if (!humpNear) s += humpSvg;
   s += A.filter((a) => !near(a.z)).map((a) => a.svg).join('');
   if (front <= -0.15) s += hoofs;
-  // standing with the feet together: the wool behind closes the slit between the legs, so nothing blinks through it
-  if (foot.every((q) => q.every((n) => Math.abs(n) < 0.5))) s += fill(poly([[-15, 160, 0], [15, 160, 0], [12, 205, 0], [-12, 205, 0]].map((q) => [v.x(q as P3), q[1]] as P2)), '#8C5A2E');
   s += mass([...legs, body], SAND, { dx: -7, dy: -5, inner: fill(belly, BELLY) + A.filter((a) => near(a.z)).map((a) => a.cast).join('') });
   if (front > -0.15) s += hoofs;
   s += wool;
@@ -139,7 +139,7 @@ function diamonds(h: Egg, v: View, at: (th: number, lat: number) => P3): string 
 /** The camel's head, worn as a hood: what goes under the woolly collar, and what hangs over it (the lip, the crest). */
 function hoodOf(f: Fig, v: View, o: CamelPose, chew: number, lift: number): { far: string; back: string; front: string } {
   // The opening: the wearer's face from brow to chin (degrees round the hood, height).
-  const open: P2[] = oval(0, 8, 45, 47.5, 48), rim = open.map(([x, y]) => { const r = HOOD.at(y); return [deg((x / r.a)), y] as P2; });
+  const open: P2[] = oval(0, 8, 45, 47.5, 120), rim = open.map(([x, y]) => { const r = HOOD.at(y); return [deg((x / r.a)), y] as P2; });
   const hole = HOOD.patch(rim, v), loop = rim.map(([t, y]) => { const p = HOOD.pt(t, y); return [v.x(p), y] as P2; });
   const shows = v.c > -0.35;
   // ears, small and set back, out to the sides
@@ -151,7 +151,7 @@ function hoodOf(f: Fig, v: View, o: CamelPose, chew: number, lift: number): { fa
   // the long nose, the two great lips hanging over his brow, the lower lip under his chin
   const bridge = new Egg([0, -61, 44], [35, 19, 44], 12), fl = o.flap ?? 0, lips = [-1, 1].map((d) => new Egg([d * 18.5 + chew * 0.8, -45 - lift - fl * d * 7 + chew * d * 0.35, 80 - lift * 0.4 + Math.abs(fl) * 5], [26.5, 18 + fl * d * 3, 27], 14, d * 9, d * 8 + fl * 10 + chew * 0.8));
   const jaw = new Egg([-chew * 1.15, 57 + Math.abs(chew) * 0.6 + lift * 0.3, 40], [43, 21, 36], 6, 0, -chew * 0.8); // (a camel's jaw slides across, against the lip)
-  const nose = [-1, 1].map((d) => fill(lips[d < 0 ? 0 : 1].decal([d * 0.12, -0.78, 0.6], ([[-6.5, 3.2], [-4, -2], [1, -3.6], [6.6, -1.8], [4, 1.8], [-1, 4]] as P2[]).map(([a, b]) => [a * -d, b] as P2), v), INK)).join('');
+  const nose = [-1, 1].map((d) => fill(lips[d < 0 ? 0 : 1].decal([d * 0.12, -0.78, 0.6], oval(0, 0, 6.6, 3.1, 22, -16).map(([a, b]) => [a * -d, b + (a * a) * 0.03] as P2), v), INK)).join('');
   let cleft = '';
   if (v.c > 0.2) {
     const q = [[-0.2, 0.75], [0.25, 0.8], [0.7, 0.55]].map(([y, z]) => { const p = lips[0].pt([0.72, y, z]); return [v.x([chew * 0.8, 0, p[2]]), p[1]] as P2; });
@@ -166,8 +166,8 @@ function hoodOf(f: Fig, v: View, o: CamelPose, chew: number, lift: number): { fa
   }
   const muzzle = twig + mass([bridge.outline(v)], SAND, { dx: -4, dy: -4 }) + noseband(bridge, v) + mass(lips.map((e) => e.outline(v)), MUZ, { dx: -5, dy: -5 }) + nose + cleft + dots;
   // (the lower lip: a crescent hanging round the chin, cut by the opening's own edge)
-  const jm = jaw.pt([0, 0.62, 0.7]), jawSvg = mass([jaw.outline(v)], MUZ, { dx: -5, dy: -6, cut: shows ? hole : undefined,
-    inner: (shows ? line(HOOD.line([...rim, rim[0]], v), LIP, 9 * Math.min(1, Math.max(0, v.c * 2.2)) + 0.01) : '') + (v.c > 0.2 ? line(`M${n(v.x(jm) - 6 * v.c)},${n(jm[1] + 1)}q${n(6 * v.c)},4 ${n(12 * v.c)},0`, SAND.sh, 3, ' stroke-opacity=".6"') : '') });
+  const jawSvg = mass([jaw.outline(v)], MUZ, { dx: -5, dy: -6, cut: shows ? hole : undefined,
+    inner: (shows ? line(HOOD.line([...rim, rim[0]], v), LIP, 9 * Math.min(1, Math.max(0, v.c * 2.2)) + 0.01) : '') });
   const eyes = [-1, 1].map((d) => eye(v, d, o.lid ?? 0.36, o.look ?? 0));
   // the wool on its crown, running down the back of the neck
   const egg = (x: number, y: number, z: number, a: number, b: number, c: number, r = 0) => new Egg([x, y, z], [a, b, c], 0, 0, r).outline(v);
@@ -176,15 +176,17 @@ function hoodOf(f: Fig, v: View, o: CamelPose, chew: number, lift: number): { fa
   const crest = mass(crestD, WOOL, { dx: -4, dy: -4 });
   const strap = [-1, 1].map((d) => fill(HOOD.patch([[d * 58, -52], [d * 67, -56], [d * 71, 14], [d * 63, 14]], v), RED.c)).join('');
   const poll = fill(HOOD.patch([...arc(62, 298, (t) => -64 + 11 * t * t, 24), ...arc(298, 62, (t) => -55 + 11 * t * t, 24)], v), RED.c);
+  const rings = [-1, 1].map((d) => { const p = HOOD.pt(d * 63, -53, 1.5), fc = HOOD.face(d * 63, -53, v); return fc < 0.12 ? '' : mass([`M${n(v.x(p) - 7.5 * Math.min(1, 0.35 + fc))},${n(p[1])}a${n(7.5 * Math.min(1, 0.35 + fc))},7.5 0 1 0 ${n(15 * Math.min(1, 0.35 + fc))},0a${n(7.5 * Math.min(1, 0.35 + fc))},7.5 0 1 0 ${n(-15 * Math.min(1, 0.35 + fc))},0Z`], GOLD, { dx: -2, dy: -2 }); }).join('');
   const farEar = ear.filter((e) => e[0] < -4).map((e) => e[1]).join(''), nearEar = ear.filter((e) => e[0] >= -4).map((e) => e[1]).join('');
   const nosy = v.c > -0.25;
   let s = (v.c > 0 ? crest : '') + farEar + (nosy ? '' : muzzle);
   if (shows) {
-    s += fill(curve(loop, true), LINING) + line(curve(loop, true), LINING, 7) + `<g transform="translate(${n(v.s * 7)} 0)">${both([shift(HOOD.outline(v), -v.s * 7, 0), Math.abs(v.s) > 0.5 ? `M0,-40H${v.s > 0 ? 80 : -80}V50H0Z` : ''], headOf(f, v.deg, o.xp))}</g>`;
+    s += fill(curve(loop, true), LINING) + line(curve(loop, true), LINING, 7) + `<g transform="translate(${n(v.s * 7)} 0)">${both([shift(HOOD.outline(v), -v.s * 7, 0), Math.abs(v.s) > (f.body % 2 ? 0.82 : 0.6) ? `M0,-40H${v.s > 0 ? 80 : -80}V50H0Z` : ''], headOf(f, v.deg, o.xp))}</g>`;
     // the hood's edge and the great lip lay their shade on his face
     if (hole) s += inside(hole, inside(shift(HEAD_D, v.s * (7 - 9 * v.s ** 4), 0), `<path fill-rule="evenodd" d="M-200,-200H200V200H-200Z${shift(hole, 6, 9)}" fill="${LINING}" fill-opacity=".34"/>` + inside(shift(hole, 6, 9), fill(lips.map((e) => shift(e.outline(v), 3, 12)).join(''), LINING, ' fill-opacity=".34"'))));
   }
   s += mass([HOOD.outline(v)], SAND, { dx: -8, dy: -6, cut: shows ? hole : undefined, inner: strap + poll }) + (shows ? line(HOOD.line([...rim, rim[0]], v), WOOL.c, 5) : '');
+  s += rings;
   if (v.c <= 0) s += crest;
   s += nearEar;
   const parts: [number, string][] = [[v.z([0, 0, 10]), lock], ...eyes];
