@@ -10,16 +10,16 @@ import { mass, poly, type P2, type P3 } from '../src/ui/costume3d';
 const K = 2.72, CX = 540, GY = 1398, CY = GY - 216 * K, HER = F.body % 2 === 1, KID = F.body > 1;
 
 // ---- the clock (seconds)
-const DROP = 0.3, WIG = 0.62, HOP = 1.02, HOPS = 0.34, TAP = 1.85, GO = 2.22, JUMP = GO + 0.1, G = 2300, TOP = -112;
-const V0 = Math.sqrt(-2 * G * TOP), LAND = JUMP + (2 * V0) / G, PROUD = LAND + 0.62, SALAM = PROUD + 1.25, RISE = SALAM + 1.12, TURN = SALAM + 1.85, TURNS = 1.3, GLAD = TURN + TURNS + 0.1;
-const END = GLAD + 1.5;
+const DROP = 0.3, WIG = 0.62, HOP = 1.02, HOPS = 0.34, TAP = 1.72, GO = 2.08, JUMP = GO + 0.1, G = 2300, TOP = -112;
+const V0 = Math.sqrt(-2 * G * TOP), LAND = JUMP + (2 * V0) / G, PROUD = LAND + 0.62, SALAM = PROUD + 1, RISE = SALAM + 1.05, TURN = SALAM + 1.62, TURNS = 1.3, GLAD = TURN + TURNS + 0.1;
+const END = GLAD + 1.35;
 
 // ---- arms
 const S: P3 = HER ? [39, 84, 0] : [43, 86, 0], w = HER ? 0.92 : 1;
 const A = (e: P3, h: P3, hand?: 'wave' | 'palm') => pair(arm(S, [e[0] * w, e[1], e[2]], [h[0] * w, h[1], h[2]], hand));
 const TUCK = A([62, 116, 10], [28, 128, 42]), UPARMS = A([84, 62, 4], [98, 16, 10], 'wave'), WIDE = A([90, 80, 4], [126, 52, 12], 'wave'), BRACE = A([80, 112, 8], [108, 138, 20], 'wave'), OPEN = A([76, 116, 4], [92, 150, 18], 'wave');
 const SASH = A([80, 110, -4], [47, 126, 42]), OUT = A([78, 112, 0], [104, 142, 10]);
-const HEART: Arms = [arm([-S[0], S[1], S[2]], [-72 * w, 117, 20], [6, 105, 47]), arm(S, [68 * w, 118, -2], [72 * w, 154, 10])];
+const HEART: Arms = [arm([-S[0], S[1], S[2]], [-72 * w, HER ? 113 : 117, 20], [0, HER ? 102 : 107, 47], 'heart', HER ? -0.12 : -0.16), arm(S, [68 * w, 118, -2], [72 * w, 154, 10])];
 const ARMS: [number, Arms, number][] = [[0, TUCK, 1], [JUMP - 0.02, UPARMS, 3.6], [JUMP + 0.26, WIDE, 3.2], [LAND - 0.03, BRACE, 4.4], [LAND + 0.26, OPEN, 2.4], [PROUD, SASH, 2.7], [SALAM, HEART, 2.6], [RISE + 0.3, OPEN, 2.2], [TURN + 0.06, OUT, 2.6], [GLAD - 0.12, SASH, 2.6]];
 const XPS: [number, Xp][] = [[0, 'excited'], [LAND + 0.3, 'happy'], ...(HER || KID ? [] : [[PROUD + 0.12, 'set'], [SALAM - 0.1, 'happy']] as [number, Xp][]), [SALAM + 0.14, 'thanks'], [RISE + 0.12, 'happy'], [GLAD + 0.22, 'laugh'], [GLAD + 1.05, 'happy']];
 
@@ -151,7 +151,7 @@ function frame(t: number): string {
   if (t >= GO) {
     const k = out(seg(t, GO, GO + 0.42)), R = 1750 * k;
     if (k < 1) s += `<circle cx="${CX}" cy="1210" r="${n(R + 90 * Math.min(1, k * 6))}" fill="#FFD9A0"/><clipPath id="rv"><circle cx="${CX}" cy="1210" r="${n(R)}"/></clipPath><g clip-path="url(#rv)">`;
-    s += scene('#F4814A', '#FFAA62', '#DB633C', '#FFD3A1', '#BF4B30', 445 * spr(t - GO - 0.1, 1.7, 0.42)) + petals(t);
+    s += scene('#F07843', '#FFA75E', '#DB633C', '#FFD3A1', '#BF4B30', 445 * spr(t - GO - 0.1, 1.7, 0.42)) + petals(t);
     if (k < 1) s += '</g>';
   }
   if (t < GO) { const h = t < DROP ? 1 - (t / DROP) ** 2 : -hopY(t) / 60, k = 1 - 0.5 * Math.min(1, h); s += `<ellipse cx="${CX}" cy="${GY + 20}" rx="${n(330 * k)}" ry="${n(34 * k)}" fill="#170B28" opacity=".45"/>`; }
@@ -163,6 +163,6 @@ function frame(t: number): string {
   s += c.front + '</g>';
   if (t < TAP + 0.05) { const a = seg(t, 0.5, 0.75) * (1 - seg(t, TAP, TAP + 0.05)), p = 1 + 0.03 * Math.sin((t - 0.6) * TAU * 0.9); s += `<g opacity="${n(a)}" transform="translate(540 1636) scale(${n(p)})"><text font-size="58" font-weight="900" fill="#E8D4FF">Tap to open</text></g>`; }
   s += press(t, TAP, CX, 1262);
-  return s + words(t, { tag: 'EVERYDAY', pill: ['#E2F6E0', '#A9D9AE', '#1D7044'], name: 'Kurdish', line: 'Put it on. Stand a little taller.', soft: '#FFF0DA', btn: '#B5432A', btnEdge: '#FFD0A8' }, LAND + 0.12, LAND + 0.24, PROUD + 0.05, PROUD - 0.1);
+  return s + words(t, { tag: 'EVERYDAY', pill: ['#E2F6E0', '#A9D9AE', '#1D7044'], name: 'Kurdish', line: 'Put it on. Stand a little taller.', soft: '#5E1B12', btn: '#B5432A', btnEdge: '#FFD0A8' }, LAND + 0.12, LAND + 0.24, PROUD + 0.05, PROUD - 0.1);
 }
 export const kurdishShow = { frame, END, marks: { TAP, GO, JUMP, LAND, PROUD, SALAM, RISE, TURN, GLAD, END } };

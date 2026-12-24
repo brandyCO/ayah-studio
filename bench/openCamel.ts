@@ -9,10 +9,10 @@ import { both, mass, poly, type P2, type P3 } from '../src/ui/costume3d';
 const K = 2.72, CX = 528, GY = 1398, CY = GY - 216 * K; // u units to the page: the soles stand at 216
 
 // ---- the clock (seconds)
-const LANDBAG = 0.3, WIG = 0.72, EARS = 1.02, PEEK = 1.42, TAP = 2.62, GO = 3.02, G = 2300, FROM = 215, TOP = -105;
+const LANDBAG = 0.3, WIG = 0.72, EARS = 1.02, PEEK = 1.42, TAP = 2.3, GO = 2.68, G = 2300, FROM = 215, TOP = -105;
 const V0 = Math.sqrt(2 * G * (FROM - TOP)), UP = V0 / G, LAND = GO + UP + Math.sqrt((-2 * TOP) / G);
-const PROUD = LAND + 0.55, CHEW = PROUD + 0.75, CHEWS = 1.44, INHALE = CHEW + CHEWS + 0.14, PFF = INHALE + 0.2, LAUGH = PFF + 0.5, TURN = LAUGH + 1.05, TURNS = 1.25, WAVE = TURN + TURNS - 0.1;
-const END = WAVE + 1.75;
+const PROUD = LAND + 0.55, CHEW = PROUD + 0.3, CHEWS = 0.92, INHALE = CHEW + CHEWS + 0.06, PFF = INHALE + 0.18, LAUGH = PFF + 0.5, TURN = LAUGH + 0.92, TURNS = 1.25, WAVE = TURN + TURNS - 0.1;
+const END = WAVE + 1.6;
 
 // ---- arms
 const S: P3 = [48, 90, 0];
@@ -25,7 +25,7 @@ function armsAt(t: number): Arms {
   if (w > 0) { const sw = Math.sin((t - WAVE - 0.18) * TAU * 2.1) * seg(t, WAVE + 0.15, WAVE + 0.35) * (1 - seg(t, WAVE + 0.95, WAVE + 1.2)), W = mir(arm(S, [96, 82, 8], [106 + sw * 13, 38 - Math.abs(sw) * 3, 16], 'wave')); a = [mixArms(a, [W, W], w)[0], a[1]]; }
   return a;
 }
-const XPS: [number, Xp][] = [[0, 'excited'], [LAND + 0.3, 'happy'], [PROUD + 0.05, 'proud'], [CHEW + 0.42, 'aside'], [PFF + 0.03, 'wow'], [LAUGH + 0.02, 'laugh'], [TURN - 0.1, 'happy'], [WAVE + 0.62, 'laugh'], [WAVE + 1.2, 'happy']];
+const XPS: [number, Xp][] = [[0, 'excited'], [LAND + 0.3, 'happy'], [PROUD + 0.05, 'proud'], [CHEW + 0.22, 'aside'], [PFF + 0.03, 'wow'], [LAUGH + 0.02, 'laugh'], [TURN - 0.1, 'happy'], [WAVE + 0.62, 'laugh'], [WAVE + 1.2, 'happy']];
 
 // ---- the body's own movement
 /** How far down from his place he is (u). */
@@ -41,7 +41,9 @@ function sqAt(t: number): number {
   const s = t - LAND;
   let v = 1 - 0.27 * ring(s, 2.7, 0.24);
   v += 0.035 * io(seg(t, INHALE, PFF - 0.03)) * (1 - seg(t, PFF, PFF + 0.08)) - 0.05 * ring(t - PFF - 0.02, 5, 0.12) * (t > PFF ? 1 : 0);
-  if (t > LAUGH) { const e = 1 - seg(t, LAUGH + 0.75, LAUGH + 1); v += -0.018 * e + 0.034 * e * Math.sin((t - LAUGH) * TAU * 4.4); }
+  // (it chews with its whole weight, and takes him along)
+  if (t > CHEW && t < CHEW + CHEWS) v += 0.024 * Math.cos(((t - CHEW) / CHEWS) * TAU * 4) * Math.sin(Math.PI * seg(t, CHEW, CHEW + CHEWS));
+  if (t > LAUGH) { const e = 1 - seg(t, LAUGH + 0.66, LAUGH + 0.88); v += -0.018 * e + 0.034 * e * Math.sin((t - LAUGH) * TAU * 4.4); }
   v -= 0.05 * Math.sin(seg(t, TURN - 0.16, TURN + 0.05) * Math.PI);
   if (t > WAVE + 0.6) { const e = 1 - seg(t, WAVE + 1.1, WAVE + 1.3); v += 0.022 * e * Math.sin((t - WAVE - 0.6) * TAU * 4.2); }
   return v + 0.011 * Math.sin((t - LAND) * TAU * 0.5) * seg(t, LAND + 0.5, LAND + 0.9);
@@ -51,7 +53,7 @@ const DEGS: number[] = [];
 /** The turn is wound up the other way first, then thrown, and swings a little past its place before it settles. */
 function degAt(t: number): number {
   if (t < GO) return -14;
-  if (t < TURN - 0.24) return mix(-14, REST_DEG, io(seg(t, GO + 0.1, LAND))) + 1.7 * Math.sin((t - LAND) * TAU * 0.34) * seg(t, LAND + 0.4, LAND + 1);
+  if (t < TURN - 0.24) return mix(-14, REST_DEG, io(seg(t, GO + 0.1, LAND))) + 1.7 * Math.sin((t - LAND) * TAU * 0.34) * seg(t, LAND + 0.4, LAND + 1) + 7 * Math.sin(((t - CHEW) / CHEWS) * TAU * 2 - 0.6) * io(seg(t, CHEW, CHEW + 0.15)) * (1 - io(seg(t, CHEW + CHEWS - 0.15, CHEW + CHEWS + 0.05)));
   if (!DEGS.length) {
     let x = degAt(TURN - 0.241), v = 0;
     const w = TAU * 2.9;
@@ -85,11 +87,11 @@ function twigFlight(t: number): string {
   return (near > 0 ? `<ellipse cx="${n(x)}" cy="1432" rx="${n(70 * near)}" ry="${n(8 * near)}" fill="#3A0D2A" opacity=".38"/>` : '') + `<g transform="translate(${n(x)} ${n(y)}) rotate(${n(a)})">${twigArt(25 * Z, 0, -1, 0, Z)}</g>`;
 }
 function pose(t: number): CamelPose {
-  const chewE = Math.sin(Math.PI * Math.min(1, seg(t, CHEW - 0.02, CHEW + CHEWS)) ** 0.8) ** 0.5, chew = t > CHEW && t < CHEW + CHEWS ? Math.sin(((t - CHEW) / CHEWS) * TAU * 3) * Math.min(1, chewE * 1.1) : 0;
+  const chewE = Math.sin(Math.PI * Math.min(1, seg(t, CHEW - 0.02, CHEW + CHEWS)) ** 0.8) ** 0.5, chew = t > CHEW && t < CHEW + CHEWS ? Math.sin(((t - CHEW) / CHEWS) * TAU * 2) * Math.min(1, chewE * 1.1) : 0;
   const pf = t - PFF, flapE = pf > 0 && pf < 0.5 ? Math.min(1, pf / 0.03) * (1 - seg(pf, 0.34, 0.5)) : 0, flap = flapE * Math.sin(pf * TAU * 9.5);
   let lid = 0.4;
   // peeking: half open, a slow blink, the tap wakes it; on him: bored, more so while it chews, shut tight as it blows
-  lid = mix(lid, 1, Math.sin(Math.PI * seg(t, 2.2, 2.46)));
+  lid = mix(lid, 1, Math.sin(Math.PI * seg(t, 2.02, 2.22)));
   if (t > TAP && t < GO) lid = mix(lid, 0.02, seg(t, TAP, TAP + 0.05));
   if (t >= GO && t < LAND + 0.1) lid = 0.12;
   if (t >= LAND + 0.1) lid = mix(0.12, 0.42, io(seg(t, LAND + 0.1, LAND + 0.5)));
@@ -97,13 +99,13 @@ function pose(t: number): CamelPose {
   if (t > INHALE) lid = mix(lid, 1, seg(t, INHALE, PFF)) ;
   if (t > PFF + 0.45) lid = mix(1, 0.5, io(seg(t, PFF + 0.45, PFF + 0.7)));
   for (const b of [PROUD + 0.35, TURN + TURNS - 0.05, WAVE + 0.95]) lid = Math.max(lid, Math.sin(Math.PI * seg(t, b, b + 0.2)));
-  const look = t < TAP ? -1.6 * io(seg(t, 1.72, 1.82)) + 3.2 * io(seg(t, 1.98, 2.1)) - 1.6 * io(seg(t, 2.3, 2.38)) : 0;
+  const look = t < TAP ? -1.6 * io(seg(t, 1.66, 1.75)) + 3.2 * io(seg(t, 1.86, 1.96)) - 1.6 * io(seg(t, 2.06, 2.14)) : 0;
   const lip = io(seg(t, INHALE, PFF - 0.02)) * (1 - seg(t, PFF + 0.42, PFF + 0.56)) + (chew ? 0.1 : 0);
   const step = t > TURN && t < TURN + TURNS ? ((t - TURN) / TURNS) * TAU * 1.5 : -1, lift = (i: number) => (step < 0 ? 0 : -11 * Math.max(0, Math.sin(step + i * Math.PI)) );
   // in the air: the legs trail, kick out at the top, then reach for the rug
   const kick = t < LAND ? io(seg(t, GO + 0.26, GO + 0.44)) * (1 - io(seg(t, GO + 0.58, LAND - 0.04))) : 0, trail = t >= GO && t < LAND ? Math.sin(Math.PI * seg(t, GO, GO + 0.36)) : 0, air = kick + trail > 0.001;
   const flick = Math.sin(seg(t, 1.24, 1.36) * TAU) + Math.sin(seg(t, PROUD + 0.5, PROUD + 0.66) * TAU);
-  const tilt = -7 * io(seg(t, INHALE, PFF)) * (1 - seg(t, PFF, PFF + 0.12)) + flapE * 3 + flap * 2.2 + (t > LAUGH ? -5 * io(seg(t, LAUGH, LAUGH + 0.14)) * (1 - io(seg(t, LAUGH + 0.75, LAUGH + 1.02))) : 0) - 4 * ring(t - LAND - 0.03, 2.4, 0.3) * seg(t, LAND, LAND + 0.05) + (chew ? chew * 2.4 : 0) + 3 * io(seg(t, WAVE, WAVE + 0.3));
+  const tilt = -7 * io(seg(t, INHALE, PFF)) * (1 - seg(t, PFF, PFF + 0.12)) + flapE * 3 + flap * 2.2 + (t > LAUGH ? -5 * io(seg(t, LAUGH, LAUGH + 0.14)) * (1 - io(seg(t, LAUGH + 0.66, LAUGH + 0.9))) : 0) - 4 * ring(t - LAND - 0.03, 2.4, 0.3) * seg(t, LAND, LAND + 0.05) + (chew ? chew * 3.6 : 0) + 3 * io(seg(t, WAVE, WAVE + 0.3));
   return {
     xp: at(XPS, t), arms: armsAt(t), lid, look, chew, flap, lip, sq: sqAt(t), twig: t < SPIT ? twigAt(t, chew) : undefined, ear: lagAt('ear', t) + flick * 0.9, hump: lagAt('hump', t), tass: lagAt('tass', t) + flap * 0.3,
     tail: lagAt('tail', t) + (t > LAND ? 0.22 * Math.sin((t - LAND) * TAU * 0.62) : 0), head: { tilt, y: flapE * 2 },
