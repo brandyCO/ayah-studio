@@ -4,7 +4,7 @@
 // and rains on him alone, from the fringe over his forehead and from its underside onto his boots); he hugs it, it melts
 // (eyes shut), goes white, puffs up and beams, and a big rainbow grows out from behind it on both sides.
 // It arrives the way clouds do: drifting in low from the side, legs tucked up, then it lets down two legs and lands.
-import { Egg, Lathe, View, fill, inside, mass, oval, poly, type P2, type P3, type Tone } from '../../costume3d';
+import { Egg, Lathe, View, fill, inside, mass, oval, poly, shift, type P2, type P3, type Tone } from '../../costume3d';
 import { mat, place, type V3 } from '../../rig/skeleton';
 import { HEAD, type Art, type Costume, type Move, type Now, type Pose } from '../kit/build';
 import { soft, type Stance, type SuitPose } from '../kit/frame';
@@ -14,28 +14,36 @@ import { tube } from '../../costume3d';
 
 const WHITE: Tone = { c: '#F6F9FF', sh: '#6F86B4', op: 0.42, hi: '#FFFFFF' }, STORM: Tone = { c: '#9FAFC9', sh: '#3B4A6E', op: 0.5, hi: '#C2CEE2' };
 const SLEEVE: Tone = { c: '#EEF3FD', sh: '#6F86B4', op: 0.45, hi: '#FFFFFF' }, SLEEVE_S: Tone = { c: '#B3C1D9', sh: '#3B4A6E', op: 0.5, hi: '#CCD7E8' };
-const BASE = '#C9D5EA', BASE_S = '#7D8DAA', BOOT: Tone = { c: '#FFC93C', sh: '#B0560E', op: 0.42, hi: '#FFE38A' };
+const BOOT: Tone = { c: '#FFC93C', sh: '#B0560E', op: 0.42, hi: '#FFE38A' };
 const DROP: Tone = { c: '#7FC4F5', sh: '#2C6FB8', op: 0.5, hi: '#D8F0FF' }, PAPER = '#FFE9D6', INK = '#2A3352';
 
 /** Only where his face sits and how the rim's puffs turn with his head: never drawn itself. */
 const SHELL = new Lathe([[-114, 0, 0, 0, -4], [-106, 46, 44, 0, -4], [-86, 76, 72, 0, -3], [-52, 96, 90, 0, -2], [-4, 102, 96, 0, 0], [40, 98, 90, 0, 2], [72, 80, 72, 0, 3], [94, 52, 46, 0, 3], [106, 0, 0, 0, 3]]);
-const HOOD = new Hood({ shell: SHELL, tone: WHITE, open: [58, 62, 12], rim: [64, 68, 11], rimTone: WHITE, lining: '#B4C3DD', well: '#C9D5EA', sh: [-18, -12] });
+const HOOD = new Hood({ shell: SHELL, tone: WHITE, open: [50, 53, 10], rim: [56, 59, 9], rimTone: WHITE, lining: '#B4C3DD', well: '#C9D5EA', sh: [-18, -12] });
 /** The cloud's body in the picture as it stands (a boy's size): a lopsided heap, flat underneath. */
-const CORE: [P3, number][] = [[[0, -22, 24], 98], [[-96, 18, 8], 50], [[98, 30, 6], 46], [[-62, 72, 18], 46], [[8, 78, 20], 48], [[74, 74, 14], 42], [[-112, 52, 8], 34], [[118, 60, 4], 32]];
+const B = 142;
+const CORE_D = `M-146,${B}H150Q178,${B} 178,${B - 26}A58,58 0 0 0 146,24A64,64 0 0 0 52,-6L-56,-6A64,64 0 0 0 -146,22A60,60 0 0 0 -176,${B - 26}Q-176,${B} -146,${B}Z`;
 /** Its three big puffs, each its own: they squash, wobble, swell when it is happy and sag when it is gloomy. */
-const PUFFS: [P3, number][] = [[[-50, -106, -6], 54], [[48, -94, -10], 42], [[134, -16, -2], 42]], BASE_Y = 108, MID: V3 = [4, -26, 0];
+const PUFFS: [P3, number][] = [[[0, -88, 10], 76], [[98, -34, -6], 56], [[-100, -30, 0], 54]], BASE_Y = 142, MID: V3 = [4, -26, 0];
+/** The main puff rides on his head (its eyes are on it): where it sits in his head's picture. */
+const TOP: P3 = [-2, -96, 10];
 /** Its eyes, on the cloud above his face, in his head's picture. */
-const EYES: P3[] = [[-24, -100, 40], [24, -100, 40]];
+const EYES: P3[] = [[-16, -104, 50], [16, -104, 50]];
 
 /** How he stands: square on his two short legs, feet apart, arms out a little from the cloud as if about to bounce. */
-const STANCE: Stance<SuitPose> = { deg: -26, kid: true, pose: {
+const STANCE: Stance<SuitPose> = { deg: -8, kid: true, pose: {
   still: true, xp: 'happy', post: { hip: 4, chest: -2, hips: -0.05, shoulders: 0.06 },
   arms: [{ s: [-100, 40, 0], e: [-142, 58, 12], h: [-172, 80, 26] }, { s: [100, 42, 0], e: [140, 60, -8], h: [170, 84, 6] }],
   legs: [[[-22, 152, 2], [-26, 176, 8], [-28, 199, 2]], [[22, 152, 0], [28, 176, 10], [32, 199, 6]]], feet: [{ yaw: 14 }, { yaw: 22 }],
-  head: { x: 2, turn: 8, tilt: 3, gaze: [0, -0.2] },
+  head: { x: 2, turn: 0, tilt: 3, gaze: [0, -0.2] },
 } };
 
-const egg = ([o, r]: [P3, number], v: View) => new Egg(o, [r, r * 0.9, r * 0.8]).outline(v);
+const egg = ([o, r]: [P3, number], v: View) => new Egg(o, [r, r * 0.92, r * 0.8]).outline(v);
+/** One calm cloud shape: a single fill, one shade along its lower right edge, one light along its upper left. */
+function calm(D: string[], t: Tone, dx = -14, dy = -12): string {
+  const all = D.join('');
+  return fill(all, t.c) + inside(all, `<path d="${all}" fill="${t.sh}" fill-opacity="${t.op * 0.8}"/>` + fill(D.map((d) => shift(d, dx, dy)).join(''), t.c) + `<path d="${D.map((d) => shift(d, 7, 6)).join('')}M-400,-400H400V400H-400Z" fill-rule="evenodd" fill="${t.hi ?? '#fff'}" fill-opacity=".7"/>`);
+}
 function dropArt(x: number, y: number, k = 1): string {
   const d = `M${x},${y - 9 * k}C${x + 2 * k},${y - 4 * k} ${x + 6 * k},${y} ${x + 6 * k},${y + 4 * k}A${6 * k},${6 * k} 0 0 1 ${x - 6 * k},${y + 4 * k}C${x - 6 * k},${y} ${x - 2 * k},${y - 4 * k} ${x},${y - 9 * k}Z`;
   return mass([d], DROP, { dx: -2 * k, dy: -2 * k }) + fill(poly(oval(x - 2 * k, y + 2 * k, 1.4 * k, 2.6 * k, 12)), '#FFFFFF', ' fill-opacity=".8"');
@@ -84,19 +92,19 @@ const OPEN = 2.1, LOOP = 7.6;
 const T = { bounce: 0.45, plink: 1.5, pour: 1.95, up: 3.0, away: 3.3, hug: 3.75, melt: 4.4, bow: 4.6, cheer: 5.15, back: 6.6 };
 const O = { drift: 1.25, legs: 1.3, land: 1.72 };
 /** Down, then up on his toes, arms flung out: happy. */
-const BOUNCE: Pose = { py: -8, tall: 1.04, press: -0.02, heel0: 18, heel1: 18, hp: 6, hr: -5, a0: 196, b0: 214, a1: -16, b1: -34 };
+const BOUNCE: Pose = { py: -8, tall: 1.04, press: -0.02, heel0: 18, heel1: 18, hp: 3, hr: -5, a0: 196, b0: 214, a1: -16, b1: -34 };
 /** A drop on the nose: he stops, one hand out palm up, looks up. */
-const PLINK: Pose = { py: 2, tall: 1, press: 0, heel0: 0, heel1: 0, hp: 10, hr: 4, hy: -4, a0: 134, b0: 178, w0: -10, a1: 40, b1: 62 };
+const PLINK: Pose = { py: 2, tall: 1, press: 0, heel0: 0, heel1: 0, hp: 5, hr: 4, hy: -4, a0: 134, b0: 178, w0: -10, a1: 40, b1: 62 };
 /** The rain pours: shoulders up, head down, arms pulled in, knees together. */
-const HUDDLE: Pose = { px: 2, py: 8, roll: 3, bend: 6, tall: 0.95, press: 0.03, hp: -10, hr: 6, hh: 3, s0: -7, s1: -7, a0: 118, b0: 74, a1: 62, b1: 106, x0: 4, x1: -4 };
+const HUDDLE: Pose = { px: 2, py: 8, roll: 3, bend: 6, tall: 0.95, press: 0.03, hp: -5, hr: 6, hh: 3, s0: -7, s1: -7, a0: 138, b0: 278, w0: 20, a1: 42, b1: 262, w1: -20, x0: 4, x1: -4 };
 /** He looks up at it. */
-const LOOK: Pose = { bend: 0, py: 4, tall: 0.98, press: 0.01, hp: 14, hr: -2, hh: 0, hy: 2, s0: -3, s1: -3 };
+const LOOK: Pose = { bend: 0, py: 4, tall: 0.98, press: 0.01, hp: 6, hr: -2, hh: 0, hy: 2, s0: -3, s1: -3 };
 /** Both arms round his cloud, cheek pressed to it, eyes shut. */
-const HUG: Pose = { px: -2, py: 5, roll: -1, bend: 0, tall: 0.98, press: 0.02, hp: -2, hr: -6, hy: -2, hx: -3, s0: 0, s1: 0, a0: 111, b0: 8, w0: 10, a1: 69, b1: 172, w1: -10, x0: 0, x1: 0 };
+const HUG: Pose = { px: 0, py: 5, roll: 0, bend: 0, tall: 0.98, press: 0.02, hp: -2, hr: -9, hy: 0, hx: -2, s0: -3, s1: -3, a0: 184, b0: 104, w0: -30, a1: -4, b1: 76, w1: 30, x0: 0, x1: 0 };
 /** It melts: the squeeze lets go, he looks up. */
-const MELT: Pose = { px: 0, py: 2, roll: 0, tall: 1.0, press: 0, hp: 12, hr: 2, hx: 0, hy: 0 };
+const MELT: Pose = { px: 0, py: 2, roll: 0, tall: 1.0, press: 0, hp: 6, hr: 2, hx: 0, hy: 0, a0: 200, b0: 232, w0: 0, a1: -20, b1: -52, w1: 0 };
 /** Up off the floor, both arms up. */
-const CHEER: Pose = { py: -6, up: 14, tall: 1.05, press: -0.02, hp: 8, hr: -4, a0: 236, b0: 252, a1: -56, b1: -72, heel0: 10, heel1: 10 };
+const CHEER: Pose = { py: -6, up: 14, tall: 1.05, press: -0.02, hp: 4, hr: -4, a0: 236, b0: 252, a1: -56, b1: -72, heel0: 10, heel1: 10 };
 
 const beats: Move[] = [
   // (the opening: drifting in from the left, low, the legs tucked up into it; down come the legs, and it lands)
@@ -132,17 +140,17 @@ export const cloud: Costume = {
     ...Object.fromEntries(FACE_RAIN.map(([x], i) => [`rain${i}`, { on: 'head', at: F.inHead([x, -56, 74])[0] }])),
     ...Object.fromEntries(UNDER_RAIN.map(([x], i) => [`under${i}`, { on: 'waist', at: [x, BASE_Y + 6, 40] as V3 }])),
     ...Object.fromEntries(UNDER_RAIN.map(([x], i) => [`splash${i}`, { on: 'floor', at: [x, F.ground + 2, 40] as V3 }])),
-    ...Object.fromEntries(PUFFS.map(([o], i) => [`puff${i}`, { on: 'chest', at: o as V3 }])),
-    nose: { on: 'head', at: F.inHead(NOSE)[0] }, puddle: { on: 'floor', at: [2, F.ground + 3, 0] as V3 }, bow: { on: 'chest', at: MID },
+    ...Object.fromEntries(PUFFS.map(([o], i) => [`puff${i}`, i ? { on: 'chest', at: o as V3 } : { on: 'head', at: F.inHead(TOP)[0] }])),
+    nose: { on: 'head', at: F.inHead(NOSE)[0] }, body: { on: 'chest', at: MID }, puddle: { on: 'floor', at: [2, F.ground + 3, 0] as V3 }, bow: { on: 'chest', at: MID },
   }),
   body(f, F, k) {
     const v = F.view, legs = F.pose.legs, L = legTube([18, 17, 15.5, 14, 14]), D = legs.map((q) => tube(L.pts(q), L.w, v, 9));
-    const core = [...CORE.map((q) => egg(q, v))], cut = `M-300,-300H300V${BASE_Y}H-300Z`, band = (c: string) => fill(poly(oval(0, BASE_Y + 150, 250, 168, 80)), c);
-    const cloudArt = (t: Tone, b: string) => inside(cut, fill(poly(oval(4, -10, 128, 104, 60)), t.c) + mass(core, t, { dx: -22, dy: -16, inner: band(b) }));
-    const puffArt = ([o, r]: [P3, number], t: Tone) => mass([egg([o, r], v)], t, { dx: -14, dy: -11 });
+    const core = [CORE_D];
+    const cloudArt = (t: Tone) => calm(core, t, -18, -14);
+    const puffArt = ([o, r]: [P3, number], t: Tone) => calm([egg([o, r], v)], t, -12, -10);
     const near = F.near, far = F.far, foot = (i: 0 | 1) => k.foot(i, padFoot(k, i, BOOT, '#E28A1E', { toes: [[0, 16]] }));
-    const onCloud = (p: V3) => { const u = Math.min(1, Math.max(0, (p[1] + 120) / 260)); return [['chest', 0.85 - u * 0.35], ['neck', 0.15 - u * 0.15], ['waist', u * 0.5]] as [string, number][]; };
-    const cb = box(-190, -200, 380, 330), cdeep = (x: number, y: number) => 20 + 30 * Math.sqrt(Math.max(0, 1 - (x / 170) ** 2)) + (y < -60 ? 0 : 0);
+    const onCloud = 'body';
+    const cb = box(-230, -210, 460, 370), cdeep = (x: number, y: number) => 20 + 30 * Math.sqrt(Math.max(0, 1 - (x / 170) ** 2)) + (y < -60 ? 0 : 0);
     const both = (a: Art, name: string, st: 0 | 1): Art => ({ ...a, name, when: { by: 'storm', is: st } });
     const sleeve = (i: 0 | 1): Art[] => {
       const a = k.arm(i, [17, 15, 13], SLEEVE) as Art, b = k.arm(i, [17, 15, 13], SLEEVE_S) as Art, S = F.arms[i][0];
@@ -161,9 +169,9 @@ export const cloud: Costume = {
       { name: 'bow', svg: bowArt(MID), on: 'bow', placed: true, cell: 14, box: box(MID[0] - 226, MID[1] - 216, 452, 266), when: { by: 'shine', is: 1 } },
       { name: 'legFar', svg: mass([D[far]], BOOT, { dx: -8, dy: -4 }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far),
       { name: 'legNear', svg: mass([D[near]], BOOT, { dx: -8, dy: -4 }), on: (p) => F.leg(near, p[0], p[1]), cell: 7 }, foot(near),
-      { name: 'cloud', svg: cloudArt(WHITE, BASE), box: cb, deep: cdeep, on: onCloud, morph: [k.breath(0.04)], cell: 10, placed: true, when: { by: 'storm', is: 0 } },
-      { name: 'cloudStorm', svg: cloudArt(STORM, BASE_S), box: cb, deep: cdeep, on: onCloud, morph: [k.breath(0.04)], cell: 10, placed: true, when: { by: 'storm', is: 1 } },
-      ...PUFFS.flatMap((q, i): Art[] => [
+      { name: 'cloud', svg: cloudArt(WHITE), box: cb, deep: cdeep, on: onCloud, morph: [k.breath(0.04)], cell: 10, placed: true, when: { by: 'storm', is: 0 } },
+      { name: 'cloudStorm', svg: cloudArt(STORM), box: cb, deep: cdeep, on: onCloud, morph: [k.breath(0.04)], cell: 10, placed: true, when: { by: 'storm', is: 1 } },
+      ...PUFFS.map(([o, r], i): [P3, number] => [i ? o : (F.own.puff0.at as P3), r]).flatMap((q, i): Art[] => [
         { name: `puff${i}`, svg: puffArt(q, WHITE), on: `puff${i}`, placed: true, cell: 12, box: box(q[0][0] - q[1] - 30, q[0][1] - q[1] - 26, q[1] * 2 + 50, q[1] * 2 + 44), when: { by: 'storm', is: 0 } },
         { name: `puffS${i}`, svg: puffArt(q, STORM), on: `puff${i}`, placed: true, cell: 12, box: box(q[0][0] - q[1] - 30, q[0][1] - q[1] - 26, q[1] * 2 + 50, q[1] * 2 + 44), when: { by: 'storm', is: 1 } }]),
       // (the rain from its underside, falling straight down onto his boots, and where it splashes)
@@ -180,7 +188,7 @@ export const cloud: Costume = {
   },
   head(f, v, k, s) {
     const hb = box(-150, -180, 300, 290), [well, face] = HOOD.pieces(f, v, {}) as [Art, Art, Art], hole = HOOD.hole(v), ring = rimPuffs(v);
-    const rim = (t: Tone): string => inside(hole, ring.map((d) => fill(d, t.sh, ' fill-opacity=".22" transform="translate(2 5)"')).join('')) + ring.map((d) => fill(d, t.c)).join('') + fill(HOOD.roll(v), 'none');
+    const rim = (t: Tone): string => `<path d="${HOOD.roll(v)}${hole}" fill-rule="evenodd" fill="${t.c}"/>` + inside(hole, `<path d="M-300,-300H300V300H-300Z${shift(hole, 0, 8)}" fill-rule="evenodd" fill="${t.sh}" fill-opacity=".3"/>`); void ring;
     const eyes: Art[] = [];
     // (its eyes: content, gloomy, beaming in three looks each; hugged; a blink)
     [0, 1, 2].forEach((kind) => [-1, 0, 1].forEach((look, j) => eyes.push({ name: `eye${kind}${j}`, svg: eyeArt(v, kind, look, kind === 1 ? '#8E9FBD' : '#DCE5F5'), on: 'head', deep: () => 60, cell: 12, box: hb, when: { by: `eye${s}`, is: kind * 3 + j } })));
@@ -193,8 +201,8 @@ export const cloud: Costume = {
       // (drifting in: a sly grin; landing: wide eyes)
       sly: { xp: 'happy', gaze: [0.6, -0.1] }, whee: { xp: 'excited', gaze: [0, -0.3], act: { mouth: 'cheer' } },
       grin: { xp: 'happy', gaze: [0, -0.2] }, hop: { xp: 'excited', gaze: [0.1, -0.4], act: { mouth: 'cheer' } },
-      what: { xp: 'wow', gaze: [0.1, -0.9], act: { mouth: 'oh' } }, wet: { xp: 'think', gaze: [0, 0.4], act: { mouth: 'worry', lids: { l: [0.7, 0.8], r: [0.7, 0.8], shut: true } } },
-      sad: { xp: 'think', gaze: [0, -1], act: { mouth: 'worry', lids: { l: [0, 0.4], r: [0, 0.4], arch: 0.2 } } }, love: { xp: 'happy', gaze: [0, 0], act: { mouth: 'smile', lids: { l: [0.7, 0.8], r: [0.7, 0.8], arch: 1, shut: true } } },
+      what: { xp: 'wow', gaze: [0.1, -0.9], act: { mouth: 'oh' } }, wet: { xp: 'think', gaze: [0, 0.5], act: { mouth: 'worry' } },
+      sad: { xp: 'sleepy', gaze: [0, -1], act: { mouth: 'worry' } }, love: { xp: 'peace', gaze: [0, 0], act: { mouth: 'smile' } },
       wow: { xp: 'wow', gaze: [0.1, -1], act: { mouth: 'gasp' } }, yay: { xp: 'excited', gaze: [0, -0.6], act: { mouth: 'cheer' } }, part: { xp: 'excited', gaze: [0, -0.4], act: { mouth: 'part' } },
     },
     mood: [[0, 'sly'], [O.legs, 'whee'], [OPEN - 0.12, 'part'], [OPEN - 0.06, 'grin'], [OPEN + T.bounce - 0.1, 'grin'], [OPEN + T.bounce, 'hop'], [OPEN + T.bounce + 0.95, 'grin'],
@@ -218,9 +226,11 @@ export const cloud: Costume = {
       F.heads.forEach((_, s) => { p[`eye${s}`] = s === p.head ? id : -1; });
       // (its puffs: they swell when it is happy, sag when gloomy, squash in the hug and in his bounces, and wobble each its own way)
       const swell = -ramp(T.plink - 0.25, T.hug + 0.1, 0.4) + 1.1 * ramp(T.melt, T.back, 0.35), hug = ramp(T.hug, T.melt, 0.25), bob = (C.py ?? 0) * 0.004 - (C.up ?? 0) * 0.002;
+      // (the cloud itself stays level: it follows his chest, but only leans a touch with him, never tips)
+      { const a = place(P.pelvis, F.rests.pelvis, MID), lean = 0, sq = 1 - 0.04 * hug + bob * 0.5; P.body = mat([Math.cos(lean) * (2 - sq), -Math.sin(lean) * sq, 0, Math.sin(lean) * (2 - sq), Math.cos(lean) * sq, 0, 0, 0, 1], [a[0], a[1] + 4 * hug, 0]); }
       PUFFS.forEach(([c], i) => {
         const w = Math.sin(((t - OPEN) / LOOP) * Math.PI * 2 * (6 + i * 2) + i * 2.1), sq = bob * (1 + i * 0.3), sx = 1 + 0.06 * swell + 0.05 * hug + sq * 0.8 + w * 0.02, sy = 1 + 0.08 * swell - 0.07 * hug - sq - w * 0.02;
-        const at = place(P.chest, F.rests.chest, c as V3); P[`puff${i}`] = mat([sx, 0, 0, 0, sy, 0, 0, 0, 1], [at[0] + w * 1.5, at[1] - 7 * swell + 5 * hug + c[1] * (1 - sy) * 0.15, 0]);
+        const at = i ? place(P.chest, F.rests.chest, c as V3) : place(P.head, F.rests.head, F.own.puff0.at); P[`puff${i}`] = mat([sx, 0, 0, 0, sy, 0, 0, 0, 1], [at[0] + w * 1.5, at[1] - 7 * swell + 5 * hug + c[1] * (1 - sy) * 0.15, 0]);
       });
       // (the rain: a first drop onto his nose, then it pours; straight down, as rain falls)
       const away = (n: string) => mat([1, 0, 0, 0, 1, 0, 0, 0, 1], [F.own[n].at[0], 900, 0]), first = o < T.pour;
