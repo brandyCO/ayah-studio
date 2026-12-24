@@ -12,6 +12,7 @@ import { t, uiRef } from '../i18n';
 import { reelLook, reelReciter } from './prefs';
 import { hasPlugin } from '../native';
 import type { NativeBar, SelModel, Act } from '../native/readerBars';
+import { VOICE_CHECK } from '../voiceCheck';
 
 const fmtLength = (sec: number) => {
   const s = Math.round(sec);
@@ -61,7 +62,7 @@ export function selectionController(o: SelectionOptions) {
     h('button', { class: 'icon-btn', 'aria-label': t('sel.copy'), title: t('sel.copyTitle'), onclick: () => { const sel = current(); if (sel) void import('./copyAyat').then((m) => m.openCopy(o.meta[sel.surah - 1], sel.lo, sel.hi)); } }, icon('copy', 20)),
     o.onTranslate && h('button', { class: 'chip', onclick: () => { const sel = current(); if (sel) o.onTranslate!(sel); } }, t('sel.translation')),
     o.onReflect && h('button', { class: 'chip', title: t('sel.reflectTitle'), onclick: () => { const sel = current(); if (sel) o.onReflect!(sel); } }, icon('pen', 18), t('sel.reflect')),
-    o.onMemorise && h('button', { class: 'chip sel-memo', title: t('sel.memoTitle'), onclick: () => { const sel = current(); if (sel) o.onMemorise!(sel); } }, icon('sprout', 18), t('sel.memo')),
+    o.onMemorise && h('button', { class: 'chip sel-memo', title: t(VOICE_CHECK ? 'sel.memoTitle' : 'sel.memoTitleNv'), onclick: () => { const sel = current(); if (sel) o.onMemorise!(sel); } }, icon('sprout', 18), t('sel.memo')),
     h('button', { class: 'primary brand-btn', onclick: () => {
       const sel = current();
       if (sel) location.hash = `#/reel/${sel.surah}/${sel.lo}-${sel.hi}`;
