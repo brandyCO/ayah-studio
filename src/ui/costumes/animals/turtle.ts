@@ -73,29 +73,29 @@ const IN: Pose = { py: 66, press: 0.06, tall: 0.92, hp: -22, hh: 12, hy: 0, a0: 
 const GLAD: Pose = { py: -14, press: -0.04, tall: 1.05, hp: 12, hh: -6, hy: 4, hr: 4, a0: 205, b0: 250, a1: -25, b1: 290, heel0: 20, heel1: 20, lid: 0 };
 const beats: Move[] = [
   // (the opening: under the floor, only the house above it)
-  { at: -0.05, in: 0.01, feel: 'snap', to: { ...IN, up: -120, shf: 1, skf: 1, shs: 1, shy: 0, shr: 0, shx: 0 } },
+  { at: -0.05, in: 0.01, feel: 'snap', to: { ...IN, up: -120, shf: 1, hbk: 0, skf: 1, shs: 1, shy: 0, shr: 0, shx: 0 } },
   { at: 0.3, in: 0.08, feel: 'snap', to: { shr: 5 } }, { at: 0.38, in: 0.1, feel: 'snap', to: { shr: -4 } }, { at: 0.48, in: 0.14, feel: 'pop', to: { shr: 0 } },
   { at: 0.66, in: 0.1, feel: 'snap', to: { shy: 5, shs: 1.07 } }, { at: 0.76, in: 0.12, feel: 'pop', to: { shy: 0, shs: 1 } },
-  { at: 1.0, in: 0.16, feel: 'pop', to: { up: 0, py: 20, tall: 0.97, shy: 80, shs: 1.05 } },
+  { at: 1.0, in: 0.16, feel: 'pop', to: { up: 0, py: 20, tall: 0.97, shy: 80, shs: 1.05, a0: 150, b0: 200, a1: 30, b1: 340 } },
   { at: 1.16, in: 0.12, feel: 'pop', to: { press: 0.1 } }, { at: 1.28, in: 0.14, feel: 'soft', to: { press: 0.06 } },
-  { at: 1.45, in: 0.14, feel: 'pop', to: { a0: 160, b0: 150, a1: 20, b1: 30 } },
-  { at: 1.6, in: 0.1, feel: 'snap', to: { b0: 120, b1: 60 } }, { at: 1.7, in: 0.1, feel: 'snap', to: { b0: 175, b1: 5 } },
+  { at: 1.45, in: 0.14, feel: 'pop', to: { a0: 160, b0: 150, a1: 20, b1: 390 } },
+  { at: 1.6, in: 0.1, feel: 'snap', to: { b0: 120, b1: 420 } }, { at: 1.7, in: 0.1, feel: 'snap', to: { b0: 175, b1: 365 } },
   { at: 1.92, in: 0.18, feel: 'pop', to: { ...GLAD, up: 0, py: -6, tall: 1.03, a0: 150, b0: 250, a1: 30, b1: 290, skf: 0 }, lag: { hp: 0.04, a0: 0.06, a1: 0.06 } },
-  { at: 1.88, in: 0.22, feel: 'snap', to: { shs: 0.7, shy: 315, shx: 20, shr: 200 } },
-  { at: 2.12, in: 0.2, feel: 'snap', to: { shs: 0.7, shy: 92, shx: 6, shr: 450 } },
-  { at: 2.31, in: 0.01, feel: 'snap', to: { shf: 0 } }, { at: 2.32, in: 0.08, feel: 'snap', to: { press: 0.08, py: 8 } }, { at: 2.42, in: 0.01, feel: 'snap', to: { shr: 0 } },
+  { at: 1.88, in: 0.22, feel: 'snap', to: { shs: 0.7, shy: 250, shx: 20, shr: 200 } },
+  { at: 2.12, in: 0.2, feel: 'snap', to: { shs: 0.7, shy: 118, shx: -30, shr: 450 } },
+  { at: 2.27, in: 0.005, feel: 'snap', to: { hbk: 1 } }, { at: 2.335, in: 0.005, feel: 'snap', to: { shf: 0 } }, { at: 2.36, in: 0.01, feel: 'snap', to: { shr: 0 } }, { at: 2.32, in: 0.08, feel: 'snap', to: { press: 0.08, py: 8 } },
   { at: 2.45, in: 0.36, feel: 'soft', to: 'rest', lag: { a0: 0.04, a1: 0.08, hp: 0.06 } },
   // (the round)
   { at: T.look, in: 0.16, feel: 'soft', to: { hy: 10, hp: 4 } },
   { at: T.boo - 0.06, in: 0.01, feel: 'snap', to: { shs: 1.08, shy: 0, shx: 0, shr: 0, skf: 1 } },
-  { at: T.boo, in: 0.04, feel: 'snap', to: { shf: 1 } },
+  { at: T.boo, in: 0.005, feel: 'snap', to: { shf: 1, hbk: 0 } },
   { at: T.boo, in: 0.12, feel: 'snap', to: { ...IN, up: -35, shs: 1 }, lag: { py: 0.02, a0: 0.03, a1: 0.03 } },
   { at: T.boo + 0.12, in: 0.1, feel: 'snap', to: { shs: 0.96, press: 0.09 } }, { at: T.boo + 0.22, in: 0.16, feel: 'pop', to: { shs: 1, press: 0.06 } },
   { at: T.peek, in: 0.26, feel: 'soft', to: { up: -46, py: 60, press: 0.03, hp: 4, hr: 4, hy: -14, hh: 0, shl: 30 } },
     { at: T.left, in: 0.08, feel: 'snap', to: { hy: -10 } }, { at: T.right, in: 0.08, feel: 'snap', to: { hy: 8 } }, { at: T.us, in: 0.1, feel: 'snap', to: { hy: 0, hr: 6 } },
   { at: T.out, in: 0.16, feel: 'pop', to: { ...GLAD, up: 0, skf: 0, shl: 0 }, lag: { a0: 0.05, a1: 0.07 } },
-  { at: T.out - 0.02, in: 0.2, feel: 'snap', to: { shs: 0.7, shy: 315, shx: 20, shr: 200 } },
-  { at: T.out + 0.2, in: 0.18, feel: 'snap', to: { shs: 0.7, shy: 92, shx: 6, shr: 450 } }, { at: T.out + 0.37, in: 0.01, feel: 'snap', to: { shf: 0 } }, { at: T.out + 0.5, in: 0.01, feel: 'snap', to: { shr: 0 } },
+  { at: T.out - 0.02, in: 0.2, feel: 'snap', to: { shs: 0.7, shy: 250, shx: 20, shr: 200 } },
+  { at: T.out + 0.2, in: 0.18, feel: 'snap', to: { shs: 0.7, shy: 118, shx: -30, shr: 450 } }, { at: T.out + 0.32, in: 0.005, feel: 'snap', to: { hbk: 1 } }, { at: T.out + 0.385, in: 0.005, feel: 'snap', to: { shf: 0 } }, { at: T.out + 0.41, in: 0.01, feel: 'snap', to: { shr: 0 } },
   { at: T.hop, in: 0.1, feel: 'snap', to: { up: 0, press: 0.06 } }, { at: T.hop + 0.1, in: 0.12, feel: 'pop', to: { up: 26, press: -0.04 } }, { at: T.hop + 0.22, in: 0.1, feel: 'snap', to: { up: 0, press: 0.07 } },
   { at: T.hop + 0.32, in: 0.12, feel: 'pop', to: { up: 20, press: -0.03 } }, { at: T.hop + 0.44, in: 0.1, feel: 'snap', to: { up: 0, press: 0.05 } },
   { at: T.home, in: 0.42, feel: 'soft', to: 'rest', lag: { a0: 0.05, a1: 0.1 } },
@@ -103,7 +103,7 @@ const beats: Move[] = [
 
 export const turtle: Costume = {
   id: 'turtle', who: { body: 2, skin: 3, hair: 1, eyes: 2, brows: 3 }, stance: STANCE, heads: [0], swaps: [],
-  film: { bg: 'CFEDEA', at: [0, -55], high: 540 },
+  film: { bg: 'CFEDEA', at: [0, -10], high: 440 },
   own: (F) => { const [cx, gy] = spot(F); return { cov: { on: 'world', at: [cx, gy, 0] }, low: { on: 'world', at: [cx, gy, 0] } }; },
   body(f, F, k) {
     const v = F.view, legs = F.pose.legs, L = legTube([24, 23, 19, 16, 15]), D = legs.map((q) => tube(L.pts(q), L.w, v, 9)), torso = TORSO.outline(v), collarD = COLLAR.outline(v, undefined, fur(3, 80, 24, v.deg, 40, 3));
@@ -115,6 +115,7 @@ export const turtle: Costume = {
     return [
       ...k.floor(),
       { name: 'cave', svg: Hs.cave, on: 'cov', placed: true, cell: 30, fade: 'shf' },
+      { name: 'houseBack', svg: Hs.shell, on: 'cov', placed: true, cell: 30, fade: 'hbf' },
       { name: 'shell', svg: shell, deep: deepLathe(DOME, v), on: 'chest', cell: 8, fade: 'bk' },
       ...k.hand(0), k.arm(0, [16, 13.5, 12], SEA), woolCuff(k, 0, BELLY, { c: 16, open: openTo(k, 0), points: 5, down: 10 }),
       { name: 'legFar', svg: mass([D[far]], SEA, { dx: -10, dy: -6, cast: [shift(torso, 3, 9), pinch(v, legs[far])] }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far), wrap(far),
@@ -134,7 +135,7 @@ export const turtle: Costume = {
     return [well, face, hood, ...eyes.sort((a, b) => a[0] - b[0]).flatMap((q) => q[1])];
   },
   play: {
-    open: OPEN, loop: LOOP, base: { lid: 0.1, shf: 0, skf: 0, shs: 0.7, shy: 92, shx: 6, shr: 0, shl: 0 }, beats,
+    open: OPEN, loop: LOOP, base: { lid: 0.1, hbk: 0, shf: 0, skf: 0, shs: 0.7, shy: 92, shx: 6, shr: 0, shl: 0 }, beats,
     faces: {
       hide: { xp: 'think', gaze: [0.3, 0.6], act: { mouth: 'flat', lids: { l: [0.7, 0.7], r: [0.7, 0.7] } } },
       blink: { xp: 'wow', gaze: [0.2, -0.3], act: { mouth: 'part', lids: { l: [0.1, 0], r: [0.1, 0] } } },
@@ -151,7 +152,7 @@ export const turtle: Costume = {
       const L = (C.shl ?? 0) * Math.PI / 180, px = R * C.shs, lx = px - px * Math.cos(L), ly = -px * Math.sin(L);
       P.cov = mat(grown(turned(C.shr + tremble + (C.shl ?? 0)), C.shs, C.shs), [cx + C.shx + lx, gy - C.shy + ly, 0] as V3);
       P.low = mat(grown(turned(0), 1, 1), [cx, gy, 0] as V3);
-      q.p.shf = Math.max(0, Math.min(1, C.shf)); q.p.bk = C.shf > 0.02 ? 0 : 1; q.p.skf = Math.max(0, Math.min(1, C.skf));
+      const on = C.shf > 0.5, back = (C.hbk ?? 0) > 0.5; q.p.shf = on && !back ? 1 : 0; q.p.hbf = on && back ? 1 : 0; q.p.bk = on ? 0 : 1; q.p.skf = Math.max(0, Math.min(1, C.skf));
       watch(q, [[0, 1], [2.4, 2], [T.look, 0], [T.boo, 1], [T.left, 0], [T.right, 3], [T.us, 2], [T.home, 2]], [2.05, T.look + 0.5, T.peek + 0.25, T.us + 0.2, T.home + 0.6]);
     },
   },
