@@ -83,6 +83,8 @@ const en = {
   'sel.memo': 'Memorise',
   'sel.recite': 'Recite',
   'sel.memoTitle': 'Memorise these ayat on the page: listen, practise, then recite them to the app',
+  /** sel.memoTitle for builds without voice checking (src/voiceCheck.ts). */
+  'sel.memoTitleNv': 'Memorise these ayat on the page: listen, practise, then recite them from memory',
   'tab.ranks': "Ranks",
   'mushaf.listen': 'Listen from this page',
   'mushaf.memorise': 'Memorise this page',
