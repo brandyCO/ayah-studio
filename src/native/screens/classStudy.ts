@@ -155,7 +155,7 @@ function study(root: HTMLElement): () => void {
     const por = [...st.portions].sort((a, b) => (a.kind === 'new' ? 0 : 1) - (b.kind === 'new' ? 0 : 1));
     // The green button is on the first portion the teacher does not know is ready.
     const next = Math.max(0, por.findIndex((p) => !p.ready));
-    return { top, body: colN({ p: [14, 16, 60, 16], gap: 16 }, heard.length || cheers.length ? mine.wait(tp, fig) : null, news,
+    return { top, before: mine.step, body: colN({ p: [14, 16, 60, 16], gap: 16 }, heard.length || cheers.length ? mine.wait(tp, fig) : null, news,
       ...(por.length ? await Promise.all(por.map(async (p, i) => portionCard(tp, L, p, { k: p.id, quiet: i !== next, who: await me() }))) : [colN({ k: 'none', gap: 14, al: 'c', p: [20, 12, 12, 12] }, stands ? null : await person(fig, 'curious', 170), tx(cl('cl.noPortionS', { teacher: st.teacher }), 18, L.text, { wt: 800, ta: 'c' }), btn(L, t('tab.read'), tp.on(() => nav(lastRead())), 'go', { w: 220 }), await noticeOffer(tp, L, cl('cl.nt.tellPor'), () => scr.paint()))]),
       st.share ? null : row({ jc: 'c' }, pill(cl('cl.shareOff'), L.muted, L)), recs, past) };
   };

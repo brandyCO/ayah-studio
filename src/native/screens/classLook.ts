@@ -91,20 +91,25 @@ export const stand = async (code: string | null, way: Attitude): Promise<N | nul
 /** A character that stands still until it has something to show (a Good, a word from the teacher), then moves: the living one
  *  is made out of sight while the page is read, so it takes the still one's place at once and nothing waits for it. */
 export class Living {
-  private on = false;
+  private on = false; private now = false; private tp: Taps | null = null; private over = false;
   private shown: { code: string | null; k: string } | null = null;
-  constructor(private id: string, private pg: () => { paint(): void; actor(id: string): StageActor | undefined }) {}
+  constructor(private id: string, private pg: () => { paint(): void; actor(id: string): StageActor | undefined; moveActor(id: string, to: string, ms: number): boolean }) {}
+  /** One drawing of the page keeps to one answer: woken half way through, the still one had left the card and the living one
+   *  the page, so the place was empty until the next drawing (a slow phone, 24 Dec). */
+  private awake(tp: Taps) { if (this.tp !== tp) { this.tp = tp; this.now = this.on; } return this.now; }
   /** What stands in the card: the still picture, or the living one once it is awake. */
   async at(tp: Taps, code: string | null, way: Attitude): Promise<N | null> {
-    if (this.on && code) return place(tp.actor(this.id, code, PW, PH));
+    if (this.awake(tp) && code) return place(tp.actor(this.id, code, PW, PH));
     const k = await personPic(code, way, PW, inward());
     if (!k) return null;
     // Another way of standing that is not drawn yet: they keep the one on the screen, their place is never empty.
     if (this.shown?.code !== code || drawnReady(k)) this.shown = { code, k };
-    return place(img(this.shown!.k, PW, PH));
+    return place(img(this.shown!.k, PW, PH, { id: `${this.id}-at` }));
   }
   /** Goes in the page anywhere: the living one waiting above its top edge. */
-  wait(tp: Taps, code: string | null): N | null { return this.on || !code ? null : tp.actor(this.id, code, PW, PH, { abs: [-900, null, null, 0] }); }
+  wait(tp: Taps, code: string | null): N | null { return this.awake(tp) || !code ? null : tp.actor(this.id, code, PW, PH, { abs: [-900, null, null, 0] }); }
+  /** The page's `before`: the living one steps in front of the still one just before the page without it is sent. */
+  step = () => { if (this.now && !this.over) this.over = this.pg().moveActor(this.id, `${this.id}-at`, 0); };
   wake(play: (a: StageActor) => void, late = 0) {
     let tries = 0;
     const go = () => {

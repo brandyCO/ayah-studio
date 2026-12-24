@@ -341,7 +341,7 @@ export function mount(root: HTMLElement, at = ''): () => void {
     // Everyone has something to learn (or the list is by name): giving one to several at once stays a tap away at the end.
     if (by === 'name' || !groups[2].length) rows.push(btn(L, cl('cl.give'), giveTo, 'grey', { k: 'give' }));
     const offer = r.people.some((p) => p.recs.length) ? await noticeOffer(tp, L, cl('cl.nt.tellRec'), () => scr.paint()) : null;
-    return { top, body: colN({ p: [14, 16, 60, 16], gap: 16 }, n - now < 2 ? mine.wait(tp, me) : null, planLine, sumup, wait ? tx(cl('cl.wait', { n: wait }), 14, L.muted, { wt: 700 }) : null, ...rows, offer) };
+    return { top, before: mine.step, body: colN({ p: [14, 16, 60, 16], gap: 16 }, n - now < 2 ? mine.wait(tp, me) : null, planLine, sumup, wait ? tx(cl('cl.wait', { n: wait }), 14, L.muted, { wt: 700 }) : null, ...rows, offer) };
   }
   function glad(cid: string) {
     const k = `${cid}:${today()}`;
@@ -477,7 +477,7 @@ export function mount(root: HTMLElement, at = ''): () => void {
     const doneHere = todays.length > 0 && (has || !off) && !p.recs.some((x) => x.new);
     const next = sorted(r, 'need', wordsOf).find((x) => x.who !== p.who && !x.paused && !heardToday(x));
     return { top: await head(tp, L, p.name, c.name, () => nav('#/class'), { icon: 'pen', label: cl('cl.rename'), go: () => openEdit(c, p) }),
-      body: colN({ p: [14, 16, 24, 16], gap: 16 }, theirs.wait(tp, fig),
+      before: theirs.step, body: colN({ p: [14, 16, 24, 16], gap: 16 }, theirs.wait(tp, fig),
         p.paused ? card(L, { k: 'pz', gap: 10, p: [14, 16, 16, 16] }, tx(cl('cl.w.paused', { name: p.name, n: r.plan.seats }), 16, O, { wt: 800 }), r.plan.selling ? btn(L, cl('cl.pl.see'), tp.on(() => { haptic(8); openPlan(); }), 'grey') : null) : null,
         // Paused: nothing to mark (the server would refuse it), everything kept stays to read.
         ...(p.paused ? [heardCard] : [heardCard, ...strays, ...portions, offerCard, reviewCard]),
