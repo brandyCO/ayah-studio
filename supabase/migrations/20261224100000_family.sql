@@ -319,7 +319,7 @@ begin
   if not found then return null; end if;
   select * into f from public.families where id = r.family;
   return jsonb_build_object(
-    'family', jsonb_build_object('name', f.name, 'created_at', f.created_at,
+    'family', jsonb_build_object('id', f.id, 'name', f.name, 'created_at', f.created_at,
       'code', case when r.role = 'organiser' then f.code end,
       'code_until', case when r.role = 'organiser' then f.code_until end,
       'token', case when r.role = 'organiser' then f.token end,
