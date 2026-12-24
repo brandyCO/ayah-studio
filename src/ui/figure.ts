@@ -2253,7 +2253,8 @@ function look5(f: Fig, xp: Xp | null): { e: EyeP; m: MouthP; nod: number; brow: 
     // Phase 2 (the v5 feelings sheet): grateful, shy, determined, excited, relief, listening, a yawn.
     case 'thanks': e.closed = 'happy'; m = { shape: 'smile', side: 1 }; nod = -.3; break;
     case 'shy': e.lookX = 1; e.lid = .18; e.cheek = .4; m = { shape: 'smile', side: 1 }; break;
-    case 'set': e.lid = .32; e.lidTilt = GS ? -.3 : -.7; m = { shape: 'smile', side: 1 }; break;
+    // Determined = a building grin (lids a little down, cheeks up), never a glare (24 Dec: the old tilt read as cross).
+    case 'set': e.lid = .26; e.lidTilt = -.22; e.cheek = .45; m = { shape: 'grin', side: m.side || 1 }; break;
     // Wide happy eyes; the sparkle in them only on women and children (never star eyes on a man).
     case 'excited': e.cheek = .4; e.pupil = 1.12; if (f.body !== MAN) e.sparkle = 1; m = { shape: 'grin', side: m.side || 1 }; break;
     case 'relief': e.closed = 'calm'; m = beard ? { shape: 'open', open: .3 } : { shape: 'o', open: .35 }; break;
@@ -2269,7 +2270,7 @@ function look5(f: Fig, xp: Xp | null): { e: EyeP; m: MouthP; nod: number; brow: 
  *  wide as an eye in a darker hair colour (rulebook 14.1), tilting at most 20°; they act with the eyes, so a kind face's
  *  inner ends rise and a set face's come down a little (determined, never cross). */
 const GOLD_BROW: Partial<Record<Xp | 'none', [number, number, number]>> = {
-  none: [0, 3, .45], calm: [1, 4, .4], happy: [-3, 2, .75], laugh: [-5, 6, .95], wow: [-8, 5, 1], set: [1, -9, .3],
+  none: [0, 3, .45], calm: [1, 4, .4], happy: [-3, 2, .75], laugh: [-5, 6, .95], wow: [-8, 5, 1], set: [-1, -4, .5],
   sleepy: [3, 2, .2], kind: [-2, 13, .55], proud: [-1, -4, .5], star: [-5, 4, .9], think: [-3, 0, .6], excited: [-5, 3, .85],
   thanks: [-2, 9, .6], shy: [-1, 10, .5], relief: [-1, 9, .5], listen: [-3, 6, .55], yawn: [-4, 8, .6], dua: [0, 8, .45],
   peace: [0, 6, .45], wink: [-2, -2, .6], aside: [-2, 3, .6], read: [2, 4, .35],

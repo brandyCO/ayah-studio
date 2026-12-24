@@ -175,7 +175,7 @@ export function hi5Beats(k: number, A: number, bottom: number, head: number) {
 // 2026-12-23: up from under the screen (a real jump onto his spot, under the one gravity) and out of the bottom.
 
 /** The hop's height (units): a quarter of the body (the head's top is about 232 above the feet). */
-export const HOP = 60;
+export const HOP = 84;
 /** Where his feet stand (units above the scene's ground) for a hop whose top is `A`. */
 export const hopStand = (A: number) => A - HOP;
 /** A real jump from `k` under the scene's ground onto his spot `S`, rising `over` above it first (s). */
@@ -227,17 +227,18 @@ function hop5Keys(k: number, A: number): Key[] {
     { t: L + 0.17, e: 'o3', sq: 1, dip: 0, flare: 0.05 },
     // His eyes come to you.
     { t: L + 0.08, look: [0, -2.4] },
-    { t: L + 0.14, e: 'o3', look: [0, 0], face: 'excited' },
+    { t: L + 0.03, face: 'happy' },
+    { t: L + 0.14, e: 'o3', look: [0, 0] },
     // The crouch (0.13 s): squashed, leaning away from the side he will punch, both arms swung down and back, still
     // grinning at you (the narrowed 'set' look read as a glare at the learner at phone size).
-    { t: c0, face: 'excited', open: [false, false], h0: [-0.62, 0.3], h1: [0.62, 0.28], tilt: 0 },
+    { t: c0, face: 'set', open: [false, false], h0: [-0.62, 0.3], h1: [0.62, 0.28], tilt: 0 },
     { t: t0, e: 'io', sq: 0.84, dip: 5, tilt: -3, bend: -2, flare: -0.08, h0: [-0.44, 0.72], h1: [0.42, 0.74] },
     // Up in 0.2 s, stretched, into the hit at the top: fist high at the 5, the other hand open to you (four frames).
     { t: t0 + 0.09, e: 'o2', sq: 1.12, dip: -2, tilt: 2, bend: 3, flare: -0.12, h0: [-0.6, -0.02], h1: [0.76, -0.64] },
     { t: hit - 0.02, open: [true, false] },
     { t: hit, e: 'o2', sq: 1.12, dip: -4, tilt: 5, bend: 6, flare: 0.22, h0: [-0.84, -0.22], h1: [0.86, -0.98], hz: [0.2, 0], snap: 2.2, arm: 2.4, wob: 1.6 },
     { t: hit + 0.067, sq: 1.12, dip: -4, tilt: 5, bend: 6, h0: [-0.84, -0.22], h1: [0.86, -0.98] },
-    { t: hit + 0.03, face: 'laugh' },
+    { t: t0 + 0.05, face: 'laugh' },
     // The top: fists pumping every 0.1 s, laughing at you; the body never still.
     { t: hit + 0.08, open: [false, false], hz: [0, 0], snap: 1.9, arm: 2.4 },
     ...pumps(hit + 0.13, down - 0.07, 0),

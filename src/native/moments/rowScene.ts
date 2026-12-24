@@ -31,7 +31,7 @@ const FIG_W = 200, FIG_H = 262, GROUND = 250, HEAD = 232;
 const FIST = 245, CLAP = 292;
 /** Where the acted five's fist is at the top of its hit (units from the middle, above the feet): sparks fly from it;
  *  and the middle of the starburst behind his fist and head. */
-const FIST_X = 40, FIST_UP = 255, STAR_X = 22, STAR_UP = 212, HOP_STAR_X = 84, HOP_STAR_UP = 246;
+const FIST_X = 40, FIST_UP = 255, STAR_X = 22, STAR_UP = 212, HOP_STAR_X = 104, HOP_STAR_UP = 254;
 /** Where the two hands meet at the high five's hit (units above the feet). */
 const HANDS_UP = 250;
 
@@ -318,7 +318,7 @@ export async function playInARow(n: 5 | 10, code?: string | null, v?: number, r:
   // (never over the words: its top, even at the pop's overshoot, stays 6 px under them; rulebook section 6)
   // (the pair's: smaller, behind the two hands where they meet)
   // (the hop's: a smaller punch flash centred on the raised fist, beside his head, never behind it)
-  const sz = Math.round(FIG_W * (hi ? 1.05 : p.hop ? 0.72 : 1.3) * u);
+  const sz = Math.round(FIG_W * (hi ? 1.05 : p.hop ? 0.6 : 1.3) * u);
   const scy = Math.max(py(p.apex + (hi ? HANDS_UP - 6 : p.hop ? HOP_STAR_UP : STAR_UP)), postBot + 6 + sz * 0.57);
   const sxy = [px(hi ? 0 : (p.hop ? HOP_STAR_X : STAR_X) * dir) - sz / 2, scy - sz / 2];
   const starOut = J && P.star ? s.layer({ k: 1, c: '#00000000', x: sxy[0], y: sxy[1], w: sz, h: sz, ox: 0.5, oy: 0.5 }) : -1;
