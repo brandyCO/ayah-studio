@@ -4,7 +4,7 @@ Owner decision 2026-12-24: Family ships with the public launch, for people aged 
 accounts, no teachers. Spec: the section "Launch version: Family for 13 and up" in the Claude Doc "Monaya Family:
 the parent and child plan, A to Z". If it isn't ready and checked in time, the app launches without it.
 
-Migration `supabase/migrations/20261224100000_family.sql`, tests `supabase/tests/family13.test.sql` (37 checks).
+Migration `supabase/migrations/20261224100000_family.sql`, tests `supabase/tests/family13.test.sql` (53 checks).
 Not live: it goes in only on Marwan's go (supabase.yml).
 
 ## Rules the server keeps
@@ -26,9 +26,21 @@ Not live: it goes in only on Marwan's go (supabase.yml).
   10 a day. The first recording of each surah is kept; any other is kept 14 days. Only the family's current
   members can play a file (signed link, set it to 10 minutes in the app). Never sent to the voice-check server,
   never used for training.
-- Leaving: a member leaves any time; their recordings leave the album. The organiser names who takes over,
-  otherwise the family closes. A closed family's recordings stay downloadable by their owners for 30 days.
-- Blocked players can't join each other's family.
+- Leaving: a member leaves any time; their recordings leave the album at once and stay downloadable by their owner
+  for 30 days. Back in the same family within those 30 days, they come back as they were (firsts kept again).
+  A rejoin gets a new `mid`. The organiser names who takes over, otherwise the family closes.
+- The organiser's account deleted (or removed in any way): the earliest member takes over; the last one out closes
+  the family. A closed family's recordings stay downloadable by their owners for 30 days.
+- A seventh person is refused ("This family is full"); the check holds the family row, so two at once can't both pass.
+- Blocked players can't join a family with each other, and can't cheer or set goals for each other inside one.
+- Account deletion: rows go with the account. Files can't be deleted by the database: the app deletes the user's
+  folder first; `fam_orphan_files()` (owner only) lists any left behind for a sweep with the service key.
+- A report is still made when nobody else shares: `members` is empty and `hidden` says how many don't share.
+- Time zones: the report is due 15 min after the viewer's own Friday Maghrib: Ranks' time if they report to Ranks,
+  else the Maghrib their phone sent with `fam_set_clock(utc_off, next_friday_maghrib)` (call it when Family opens
+  and after each Friday), else 18:00 on their clock. "Saturday morning" = 08:00 on their clock. A report stays fresh
+  for 30 h until read, so members in later time zones who finish their Friday afterwards are still counted.
+- A `days` goal is marked done by itself once the member's days with points reach it.
 
 ## Data shape (for the screens)
 
@@ -44,6 +56,7 @@ refresh quietly).
 | `fam_state()` | member | see below, or null when not in a family |
 | `fam_set_share(on)` | member | state |
 | `fam_set_push(0 off / 1 Friday / 2 Saturday morning)` | member | – |
+| `fam_set_clock(utc_off_minutes, next_friday_maghrib)` | member | – |
 | `fam_renew_invite()`, `fam_rename(name)`, `fam_remove(mid)`, `fam_close()` | organiser | state / null |
 | `fam_leave(next_mid?)` | member (organiser names who takes over) | null |
 | `fam_cheer(to_mid, 'cheer' \| 'dua', line)` | member | id |

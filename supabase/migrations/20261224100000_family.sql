@@ -18,7 +18,7 @@
 create table if not exists public.families (
   id uuid primary key default gen_random_uuid(),
   name text not null check (char_length(name) between 1 and 40),
-  organiser uuid not null references auth.users (id) on delete cascade,
+  organiser uuid references auth.users (id) on delete set null,   -- moved on by fam_after_leave()
   code text not null check (code ~ '^[0-9]{6}$'),
   code_until timestamptz not null,
   token text not null unique check (token ~ '^[A-Za-z0-9]{16}$'),
@@ -41,6 +41,8 @@ create table if not exists public.fam_members (
   joined_at timestamptz not null default now(),
   base_days numeric,                                         -- active days a week, 4 weeks before joining
   base_kept smallint,                                        -- surahs memorised when joining (the app sends it)
+  utc_off smallint check (utc_off between -720 and 840),     -- the phone's clock (fam_set_clock), for people not in Ranks
+  week_end timestamptz,                                      -- the phone's next Friday Maghrib (fam_set_clock)
   primary key (family, user_id),
   unique (family, mid)
 );
@@ -48,14 +50,15 @@ create unique index if not exists fam_members_one_family on public.fam_members (
 
 -- Every family a person was ever in (kept after they leave, for the measure; deleted with the account).
 create table if not exists public.fam_history (
+  id bigint generated always as identity primary key,
   user_id uuid not null references auth.users (id) on delete cascade,
   family uuid not null,
   joined_at timestamptz not null,
   left_at timestamptz,
   base_days numeric,
-  base_kept smallint,
-  primary key (user_id, family, joined_at)
+  base_kept smallint
 );
+create index if not exists fam_history_user on public.fam_history (user_id, joined_at);
 
 create table if not exists public.fam_join_tries (
   user_id uuid not null references auth.users (id) on delete cascade,
@@ -297,6 +300,9 @@ begin
             least(greatest(p_kept, 0), 114));
   insert into public.fam_history (user_id, family, joined_at, base_days, base_kept)
     values (me, f.id, now(), b, least(greatest(p_kept, 0), 114));
+  -- Back in the same family within 30 days: their recordings come back as they were.
+  update public.fam_recordings set expires_at = case when first then null else created_at + interval '14 days' end
+    where family = f.id and user_id = me and not gone;
   return public.fam_state();
 end $$;
 
@@ -396,7 +402,9 @@ begin
   delete from public.fam_members where family = fid and user_id = u;
   update public.fam_history set left_at = now() where family = fid and user_id = u and left_at is null;
   update public.fam_goals set state = 'gone' where family = fid and (member = u) and state in ('offered', 'accepted');
-  update public.fam_recordings set gone = true, expires_at = now() where family = fid and user_id = u and not gone;
+  -- out of the album at once (fam_recordings / fam_can_read need a current member); the owner keeps them 30 days
+  update public.fam_recordings set expires_at = least(coalesce(expires_at, 'infinity'), now() + interval '30 days')
+    where family = fid and user_id = u and not gone;
   delete from public.fam_reports where family = fid and viewer = u;
 end $$;
 revoke all on function public.fam_drop(uuid, uuid) from public, anon, authenticated;
@@ -448,6 +456,39 @@ begin
   return null;
 end $$;
 
+-- Whenever someone leaves (themself, removed, or their account deleted): with no organiser left, the earliest
+-- member takes over; with nobody left, the family closes (its recordings go after 30 days).
+create or replace function public.fam_after_leave() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare nxt uuid;
+begin
+  if (select closed_at from public.families where id = old.family) is not null then return null; end if;
+  if not exists (select 1 from public.fam_members where family = old.family and role = 'organiser') then
+    select user_id into nxt from public.fam_members where family = old.family order by joined_at limit 1;
+    if nxt is null then
+      update public.families set closed_at = now(), organiser = null where id = old.family;
+      update public.fam_recordings set expires_at = least(coalesce(expires_at, 'infinity'), now() + interval '30 days')
+        where family = old.family and not gone;
+    else
+      update public.fam_members set role = 'organiser' where family = old.family and user_id = nxt;
+      update public.families set organiser = nxt where id = old.family;
+    end if;
+  end if;
+  update public.fam_history set left_at = now() where family = old.family and user_id = old.user_id and left_at is null;
+  return null;
+end $$;
+revoke all on function public.fam_after_leave() from public, anon, authenticated;
+drop trigger if exists fam_after_leave on public.fam_members;
+create trigger fam_after_leave after delete on public.fam_members for each row execute function public.fam_after_leave();
+
+-- Files whose row is gone (an account deleted before its app removed them): for a sweep with the service key.
+create or replace function public.fam_orphan_files() returns table (name text, bytes bigint)
+language sql stable security definer set search_path = '' as $$
+  select o.name, (o.metadata ->> 'size')::bigint from storage.objects o
+  where o.bucket_id = 'family-recordings' and not exists (select 1 from public.fam_recordings x where x.path = o.name);
+$$;
+revoke all on function public.fam_orphan_files() from public, anon, authenticated;
+
 -- ---------------------------------------------------------------- cheers, du'a, hearts
 
 -- Any member to another member who shares their week; ≤ 30 a day sent.
@@ -460,6 +501,10 @@ declare
 begin
   select * into t from public.fam_members where family = r.family and mid = p_to and user_id <> r.user_id;
   if not found then raise exception 'No such member' using errcode = 'P0002'; end if;
+  if exists (select 1 from public.rank_blocks where (blocker = r.user_id and blocked = t.user_id)
+             or (blocker = t.user_id and blocked = r.user_id)) then
+    raise exception 'No such member' using errcode = 'P0002';
+  end if;
   if (select count(*) from public.fam_cheers where from_user = r.user_id and at > now() - interval '1 day') >= 30 then
     raise exception 'That is enough for today' using errcode = '22023';
   end if;
@@ -495,7 +540,10 @@ declare
   i bigint;
 begin
   select user_id into t from public.fam_members where family = r.family and mid = p_to and user_id <> r.user_id;
-  if t is null then raise exception 'No such member' using errcode = 'P0002'; end if;
+  if t is null or exists (select 1 from public.rank_blocks where (blocker = r.user_id and blocked = t)
+                         or (blocker = t and blocked = r.user_id)) then
+    raise exception 'No such member' using errcode = 'P0002';
+  end if;
   if p_due < current_date - 1 or p_due > current_date + 31 then raise exception 'bad day' using errcode = '22023'; end if;
   if p_kind = 'surah' and p_target not between 1 and 114 then raise exception 'bad surah' using errcode = '22023'; end if;
   if p_kind = 'days' and p_target not between 1 and 7 then raise exception 'bad days' using errcode = '22023'; end if;
@@ -729,12 +777,35 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 -- When a viewer's week ends: their own Friday Maghrib (kept by Ranks), else 18:00 on their clock, + 15 min.
+-- Their clock: Ranks' (kept with each report), else the one the phone gave Family.
+create or replace function public.fam_off(u uuid) returns int
+language sql stable security definer set search_path = '' as $$
+  select coalesce((select utc_off from public.rank_players where user_id = u),
+                  (select utc_off from public.fam_members where user_id = u), 0)::int;
+$$;
+-- "Saturday morning" (report_push 2): 08:00 on their clock the day after.
 create or replace function public.fam_report_due(u uuid, wk date) returns timestamptz
 language sql stable security definer set search_path = '' as $$
-  select coalesce((select ends_at from public.rank_weeks where user_id = u and week = wk),
-                  public.rank_end_guess(wk, (select utc_off from public.rank_players where user_id = u)))
-         + interval '15 minutes';
+  select case when (select report_push from public.fam_members where user_id = u) = 2
+    then ((public.rank_week_last(wk) + 1)::timestamp + interval '8 hours' - make_interval(mins => public.fam_off(u))) at time zone 'UTC'
+    else coalesce((select ends_at from public.rank_weeks where user_id = u and week = wk),
+                  (select week_end from public.fam_members where user_id = u
+                     and week_end::date between public.rank_week_last(wk) - 1 and public.rank_week_last(wk) + 1),
+                  public.rank_end_guess(wk, public.fam_off(u))) + interval '15 minutes' end;
 $$;
+
+-- The phone's clock and its next Friday Maghrib (prayer times are worked out on the phone; no location is sent).
+create or replace function public.fam_set_clock(p_off int, p_week_end timestamptz) returns void
+language plpgsql security definer set search_path = '' as $$
+declare r public.fam_members := public.fam_mine_row();
+begin
+  if p_off not between -720 and 840 then raise exception 'bad clock' using errcode = '22023'; end if;
+  if p_week_end is not null and p_week_end not between now() - interval '1 day' and now() + interval '8 days' then
+    raise exception 'bad time' using errcode = '22023';
+  end if;
+  update public.fam_members set utc_off = p_off, week_end = coalesce(p_week_end, week_end)
+    where family = r.family and user_id = r.user_id;
+end $$;
 
 -- The report a viewer gets: every other member who shares, in the order they joined (never sorted by results).
 create or replace function public.fam_build_report(fid uuid, viewer uuid, wk date) returns jsonb
@@ -756,9 +827,8 @@ declare
   n int := 0;
 begin
   for v in
-    select m.family, m.user_id, (now() + make_interval(mins => coalesce(p.utc_off, 0)))::date as today
+    select m.family, m.user_id, (now() + make_interval(mins => public.fam_off(m.user_id)))::date as today
     from public.fam_members m join public.families f on f.id = m.family and f.closed_at is null
-    left join public.rank_players p on p.user_id = m.user_id
     where (select count(*) from public.fam_members o where o.family = m.family) >= 2
   loop
     foreach wk in array array[public.rank_week(v.today - 7), public.rank_week(v.today)] loop
@@ -771,6 +841,15 @@ begin
       end if;
     end loop;
   end loop;
+  -- Members in later time zones finish their Friday after the viewer's report was made: refresh it until read
+  -- (≤ 30 h).
+  update public.fam_reports set body = public.fam_build_report(family, viewer, week)
+    where read_at is null and made_at > now() - interval '30 hours';
+  -- A days goal is met by itself once the member's days with points reach it.
+  update public.fam_goals g set state = 'done', done_at = now()
+    where g.state = 'accepted' and g.kind = 'days'
+      and (select count(*) from public.rank_days d where d.user_id = g.member and d.score > 0
+           and d.day between public.rank_week(g.due) and g.due) >= g.target;
   return n;
 end $$;
 
@@ -866,7 +945,7 @@ revoke all on public.family_effect from public, anon, authenticated;
 -- ---------------------------------------------------------------- grants
 
 revoke all on function public.fam_member_week(uuid, uuid, date), public.fam_report_due(uuid, date),
-  public.fam_build_report(uuid, uuid, date), public.fam_build_reports(), public.fam_tidy()
+  public.fam_build_report(uuid, uuid, date), public.fam_build_reports(), public.fam_tidy(), public.fam_off(uuid)
   from public, anon, authenticated;
 
 do $$
@@ -874,7 +953,7 @@ declare f text;
 begin
   foreach f in array array[
     'fam_create(text, text, boolean, integer)', 'fam_preview(text)', 'fam_join(text, text, boolean, integer)',
-    'fam_state()', 'fam_set_share(boolean)', 'fam_set_push(integer)', 'fam_renew_invite()', 'fam_rename(text)',
+    'fam_state()', 'fam_set_share(boolean)', 'fam_set_clock(integer, timestamptz)', 'fam_set_push(integer)', 'fam_renew_invite()', 'fam_rename(text)',
     'fam_leave(text)', 'fam_remove(text)', 'fam_close()', 'fam_cheer(text, text, integer)',
     'fam_cheers_seen(bigint[])', 'fam_back(bigint)',
     'fam_goal_offer(text, text, integer, date, text, text)', 'fam_goal_set(bigint, text)',

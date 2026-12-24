@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(37);
+select plan(53);
 
 insert into auth.users (id, email) values
   ('a1a1a1a1-0000-0000-0000-000000000001', 'amina@example.com'),
@@ -125,12 +125,71 @@ select is((select (m ->> 'days')::int from jsonb_array_elements(fam_reports() ->
   'the report shows the days (Saturday to Tuesday)');
 select is((select count(*)::int from jsonb_array_elements(fam_reports() -> 0 -> 'body' -> 'members') m where m ->> 'name' = 'Bilal'), 0,
   'and never the viewer, or anyone not sharing');
+select pg_temp.act_as('a1a1a1a1-0000-0000-0000-000000000001');
+select is((fam_reports() -> 0 -> 'body' ->> 'hidden')::int, 1, 'a report counts the members who share nothing');
+
+-- 7b. Time zones: the phone's clock, and the Saturday-morning choice.
+select pg_temp.act_as('b2b2b2b2-0000-0000-0000-000000000002');
+select lives_ok($$ select fam_set_clock(180, null) $$, 'the phone gives its clock (no location)');
+select lives_ok($$ select fam_set_push(2) $$, 'report on Saturday morning');
+reset role;
+update public.rank_players set utc_off = null where user_id = 'b2b2b2b2-0000-0000-0000-000000000002';
+select is(fam_report_due('b2b2b2b2-0000-0000-0000-000000000002', date '2027-01-02'),
+  timestamptz '2027-01-09 05:00:00+00', 'Saturday 08:00 on a UTC+3 clock');
+update public.fam_members set report_push = 1, week_end = timestamptz '2027-01-08 15:10:00+00'
+  where user_id = 'b2b2b2b2-0000-0000-0000-000000000002';
+select is(fam_report_due('b2b2b2b2-0000-0000-0000-000000000002', date '2027-01-02'),
+  timestamptz '2027-01-08 15:25:00+00', 'else 15 minutes after the Maghrib the phone sent');
+
+-- 7c. A seventh person, and blocked people.
+reset role;
+insert into auth.users (id) select ('e0000000-0000-0000-0000-00000000000' || i)::uuid from generate_series(1, 3) i;
+insert into public.fam_members (family, user_id, mid, age_band)
+  select (select v from t where k = 'fid')::uuid, ('e0000000-0000-0000-0000-00000000000' || i)::uuid, 'extra00' || i, '18+'
+  from generate_series(1, 3) i;
+select pg_temp.act_as('d4d4d4d4-0000-0000-0000-000000000004');
+select throws_ok(format($$ select fam_join(%L, '18+') $$, (select v from t where k = 'token')), '22023', null, 'a seventh person is refused');
+reset role;
+delete from public.fam_members where mid like 'extra%';
+insert into public.rank_blocks values ('b2b2b2b2-0000-0000-0000-000000000002', 'a1a1a1a1-0000-0000-0000-000000000001');
+select pg_temp.act_as('a1a1a1a1-0000-0000-0000-000000000001');
+select throws_ok(format($$ select fam_cheer(%L, 'cheer', 1) $$, (select v from t where k = 'bmid')), 'P0002', null, 'no cheers to someone who blocked you');
+reset role;
+insert into public.rank_blocks values ('d4d4d4d4-0000-0000-0000-000000000004', 'c3c3c3c3-0000-0000-0000-000000000003');
+select pg_temp.act_as('d4d4d4d4-0000-0000-0000-000000000004');
+select throws_ok(format($$ select fam_join(%L, '18+') $$, (select v from t where k = 'token')), 'P0002', null, 'no joining a family with someone you blocked');
+reset role;
+delete from public.rank_blocks;
+
+-- 7d. Leaving and coming back: recordings leave the album, the owner keeps them 30 days, back as they were.
+select pg_temp.act_as('c3c3c3c3-0000-0000-0000-000000000003');
+select is(fam_leave(), null, 'a member leaves');
+select pg_temp.act_as('a1a1a1a1-0000-0000-0000-000000000001');
+select is(jsonb_array_length(fam_recordings()), 0, 'their recordings leave the album');
+select pg_temp.act_as('c3c3c3c3-0000-0000-0000-000000000003');
+select is((select count(*)::int from storage.objects where bucket_id = 'family-recordings'), 2, 'the owner can still download their own');
+select is(jsonb_array_length(fam_join((select v from t where k = 'token'), '13-15', true) -> 'members'), 3, 'and can come back');
+reset role;
+select is((select expires_at from public.fam_recordings where first and user_id = 'c3c3c3c3-0000-0000-0000-000000000003'), null,
+  'the first recording is kept again');
+reset role;
+update public.fam_members set share = true where user_id = 'c3c3c3c3-0000-0000-0000-000000000003';
+update t set v = (select mid from public.fam_members where user_id = 'c3c3c3c3-0000-0000-0000-000000000003') where k = 'cmid';
 
 -- 8. Leaving and handing over.
 select pg_temp.act_as('a1a1a1a1-0000-0000-0000-000000000001');
 select is(fam_leave((select v from t where k = 'cmid')), null, 'the organiser leaves, naming who takes over');
 select pg_temp.act_as('c3c3c3c3-0000-0000-0000-000000000003');
 select is(fam_state() -> 'me' ->> 'role', 'organiser', 'the new organiser');
+
+-- 9. The organiser's account is deleted: the family carries on with the next member; the last one out closes it.
+reset role;
+delete from auth.users where id = 'c3c3c3c3-0000-0000-0000-000000000003';
+select pg_temp.act_as('b2b2b2b2-0000-0000-0000-000000000002');
+select is(fam_state() -> 'me' ->> 'role', 'organiser', 'the next member takes over');
+select is(fam_leave(), null, 'the last member leaves');
+reset role;
+select isnt((select closed_at from public.families where id = (select v from t where k = 'fid')::uuid), null, 'and the family is closed');
 
 select * from finish();
 rollback;
