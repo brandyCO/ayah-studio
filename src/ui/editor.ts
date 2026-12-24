@@ -5,6 +5,7 @@
 // live in the preview, even while playing, and can be undone.
 import { feature, setFeature } from '../features';
 import { hasPlugin } from '../native';
+import { tag, panelModels, whyNot } from '../native/studio/panelModel';
 import { mark } from '../usage';
 import { starButton } from './favStar';
 import { favouritesFirst } from '../data/reciterDownload';
@@ -184,7 +185,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   let ac: AudioContext | null = null;
   let src: AudioBufferSourceNode | null = null;
   let playing = false;
-  const nat = { sync: () => {}, bars: () => {} }; // the phone's preview gets each edit, its bars each state (set once they are there)
+  const nat = { sync: () => {}, bars: () => {}, panel: (_c: Node[] | null) => false }; // the phone's preview gets each edit, its bars each state (set once they are there)
   let stopAt = 0; // reel time where a short listen (playAround) pauses; 0: play on
   let t = 0;
   let startCtx = 0;
@@ -351,26 +352,67 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     dirty = true;
     nat.sync();
   };
-  const chips = <T extends string>(items: { value: T; label: string; style?: string }[], get: () => T | null, set: (v: T) => void, enabled: (v: T) => boolean = () => true) =>
-    h('div', { class: 'chips' }, ...items.map((it) =>
+  const chips = <T extends string>(items: { value: T; label: string; style?: string }[], get: () => T | null, set: (v: T) => void, enabled: (v: T) => boolean = () => true) => {
+    const pick = (v: T) => { if (get() !== v && !exporting) { set(v); changed(); } };
+    return tag(h('div', { class: 'chips' }, ...items.map((it) =>
       h('button', {
         class: `chip${get() === it.value ? ' on' : ''}`, style: it.style,
         disabled: !enabled(it.value),
-        onclick: () => { if (get() !== it.value && !exporting) { set(it.value); changed(); } },
-      }, it.label)));
-  const row = (label: string, ...kids: Node[]) => h('div', { class: 'sub-row' }, h('span', { class: 'muted small' }, label), ...kids);
-  const note = (text: string) => h('p', { class: 'muted small' }, text);
+        onclick: () => pick(it.value),
+      }, it.label))),
+    { k: 'chips', items: items.map((it) => ({ label: it.label, on: get() === it.value, off: !enabled(it.value) })), pick: (i) => pick(items[i].value) });
+  };
+  /** Kids without a model of their own (a value read out beside the label) make the whole row page-only. */
+  // Page controls that keep their own handlers, with the model the phone's panel draws (studioPanel.ts).
+  /** A value read out beside a row's label. */
+  const valSpan = (a: Record<string, unknown>, text = '') => { const el = h('span', a, text); return tag(el, { k: 'val', get text() { return el.textContent ?? ''; } }); };
+  /** A range slider: the phone's pad sets its value and fires its own input + change. */
+  const rng = (a: Record<string, unknown>) => {
+    const el = h('input', a) as HTMLInputElement;
+    const lo = () => Number(el.min || 0), hi = () => Number(el.max || 1), st = () => Number(el.step || 0);
+    return tag(el, { k: 'slider', label: '', show: '', get v() { return hi() > lo() ? (Number(el.value) - lo()) / (hi() - lo()) : 0; },
+      set(v) { let x = lo() + v * (hi() - lo()); if (st()) x = lo() + Math.round((x - lo()) / st()) * st(); el.value = String(x); el.dispatchEvent(new Event('input')); el.dispatchEvent(new Event('change')); refreshUI(); } });
+  };
+  /** A row of action chips (page buttons): the phone's chips press them. */
+  const chipBox = (a: Record<string, unknown>, ...kids: (Node | null | false | undefined)[]) => {
+    const el = h('div', a, ...(kids.filter(Boolean) as Node[]));
+    const bs = [...el.children] as HTMLButtonElement[];
+    return tag(el, { k: 'chips', items: bs.map((b) => ({ label: b.textContent ?? '', on: b.classList.contains('on') && bs.length > 1, off: b.disabled })), pick: (i) => { bs[i]?.click(); refreshUI(); } });
+  };
+  const tabBox = (a: Record<string, unknown>, ...kids: Node[]) => {
+    const el = h('div', a, ...kids);
+    const bs = [...el.children] as HTMLButtonElement[];
+    return tag(el, { k: 'tabs', items: bs.map((b) => ({ label: b.textContent ?? '', on: b.classList.contains('on') })), pick: (i) => bs[i]?.click() });
+  };
+  const gridBox = (a: Record<string, unknown>, ...kids: Node[]) => {
+    const el = h('div', a, ...kids);
+    const bs = [...el.children] as HTMLButtonElement[];
+    return tag(el, { k: 'swatches', items: bs.map((b) => ({ c: b.style.background || undefined, icon: b.classList.contains('eyedropper') ? 'eyedropper' : undefined, label: b.getAttribute('aria-label') ?? '', on: b.classList.contains('on') })), pick: (i) => bs[i]?.click() });
+  };
+  const row = (label: string, ...kids: Node[]) => {
+    const el = h('div', { class: 'sub-row' }, h('span', { class: 'muted small' }, label), ...kids);
+    const ms = panelModels(kids);
+    return ms ? tag(el, { k: 'row', label, kids: ms }) : el;
+  };
+  const note = (text: string) => tag(h('p', { class: 'muted small' }, text), { k: 'note', text });
   /** In place of options that need word timings (rule 8): one line and the way to a reciter who has them. */
-  const untimed = () => h('div', { class: 'untimed' }, h('p', { class: 'muted small' }, ui('ed.untimed')),
-    h('button', { class: 'chip', onclick: () => {
+  const untimed = () => {
+    const go = () => {
       const audioTool = TOOLS.find((x) => x.id === 'audio')!;
       tool = audioTool; selection = null; layerSel = null;
       option = audioTool.options.find((o) => o.id === 'reciter') ?? null;
       refreshUI();
-    } }, icon('mic', 16), ui('ed.pickTimed')));
-  const tile = (o: { on: boolean; label: string; art: Node; onclick: () => void; title?: string }) =>
-    h('button', { class: `tile${o.on ? ' on' : ''}`, title: o.title ?? o.label, onclick: () => { if (!exporting) o.onclick(); } },
-      h('span', { class: 'tile-art' }, o.art), h('span', { class: 'tile-label' }, o.label));
+    };
+    return tag(h('div', { class: 'untimed' }, h('p', { class: 'muted small' }, ui('ed.untimed')),
+      h('button', { class: 'chip', onclick: go }, icon('mic', 16), ui('ed.pickTimed'))),
+    { k: 'row', label: '', kids: [{ k: 'note', text: ui('ed.untimed') }, { k: 'btn', label: ui('ed.pickTimed'), icon: 'mic', on: go }] });
+  };
+  const tile = (o: { on: boolean; label: string; art: Node; onclick: () => void; title?: string }) => {
+    const artEl = h('span', { class: 'tile-art' }, o.art);
+    return tag(h('button', { class: `tile${o.on ? ' on' : ''}`, title: o.title ?? o.label, onclick: () => { if (!exporting) o.onclick(); } },
+      artEl, h('span', { class: 'tile-label' }, o.label)),
+    { k: 'tile', label: o.label, on: o.on, art: artEl, pick: () => { if (!exporting) o.onclick(); } });
+  };
   const dot = (c: string) => h('span', { class: 'dot', style: `background:${c}` });
 
   // Text modes other than Ayah need word timings (rule 8: never guess sync).
@@ -608,7 +650,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     const D = v.duration, slot = span.to - span.from;
     const clip = (): Clip => fitClips()[sc.entry] ?? { in: 0, fit: 'loop' };
     const start = () => clipIn(clip(), D);
-    const label = h('span', { class: 'clip-time' });
+    const label = valSpan({ class: 'clip-time' });
     const info = h('p', { class: 'muted small' });
     const show = () => {
       const avail = D - start();
@@ -620,7 +662,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
             : clip().fit === 'slow' ? `it plays at ${Math.round(Math.max(MIN_RATE, avail / slot) * 100)}% speed${avail / slot < MIN_RATE ? ', then loops' : ''}.`
               : 'it stops on its last frame.');
     };
-    const slider = h('input', { class: 'clip-slider', type: 'range', min: '0', max: String(Math.max(0, D - 0.1).toFixed(1)), step: '0.1', value: String(start()) });
+    const slider = rng({ class: 'clip-slider', type: 'range', min: '0', max: String(Math.max(0, D - 0.1).toFixed(1)), step: '0.1', value: String(start()) });
     slider.addEventListener('input', () => {
       if (exporting) return;
       pause();
@@ -784,8 +826,9 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
       () => (learning() ? 'on' : 'off'), (v) => { setLearn(v === 'on'); }, (v) => v === 'off' || wordTimed())),
     note(ui(wordTimed() ? 'ed.learn-note' : 'ed.learn-needs-timings')),
   ];
-  const tajweedLegend = () => h('div', { class: 'tajweed-legend' }, ...TAJWEED_LEGEND.map((x) =>
-    h('span', {}, h('i', { style: `background:${x.color}` }), ui(`tj.${x.group}` as 'tj.madd2'))));
+  const tajweedLegend = () => tag(h('div', { class: 'tajweed-legend' }, ...TAJWEED_LEGEND.map((x) =>
+    h('span', {}, h('i', { style: `background:${x.color}` }), ui(`tj.${x.group}` as 'tj.madd2')))),
+  { k: 'legend', items: TAJWEED_LEGEND.map((x) => ({ c: x.color, label: ui(`tj.${x.group}` as 'tj.madd2') })) });
   /** Slow motion for the background videos (never the recitation); remembered on this device. */
   function setSlowmo(v: number) {
     project.slowmo = v;
@@ -796,8 +839,8 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   const sizePct = (v: number) => Math.round(((v - AR_SIZE_MIN) / (AR_SIZE_MAX - AR_SIZE_MIN)) * 100);
   const sizeSlider = (): Node[] => {
     const cur = () => project.arSize ?? ({ s: 70, m: AR_SIZE_MEDIUM, l: 92 } as const)[project.textSize];
-    const label = h('span', { class: 'clip-time' }, `${sizePct(cur())} %`);
-    const slider = h('input', { class: 'clip-slider', type: 'range', min: String(AR_SIZE_MIN), max: String(AR_SIZE_MAX), step: '1', value: String(cur()), 'aria-label': ui('ed.text-size') });
+    const label = valSpan({ class: 'clip-time' }, `${sizePct(cur())} %`);
+    const slider = rng({ class: 'clip-slider', type: 'range', min: String(AR_SIZE_MIN), max: String(AR_SIZE_MAX), step: '1', value: String(cur()), 'aria-label': ui('ed.text-size') });
     let raf = 0;
     const set = (save: boolean) => {
       if (exporting) return;
@@ -830,8 +873,8 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   const tailPanel = (): Node[] => {
     const fmt = (v: number) => (v ? `+${v.toFixed(1)} s` : ui('ed.off'));
     const slider = (get: () => number, set: (v: number) => void, label: string, show: () => number) => {
-      const out = h('span', { class: 'clip-time' }, fmt(get()));
-      const el = h('input', { class: 'clip-slider', type: 'range', min: '0', max: String(TAIL_MAX), step: '0.5', value: String(get()), 'aria-label': label });
+      const out = valSpan({ class: 'clip-time' }, fmt(get()));
+      const el = rng({ class: 'clip-slider', type: 'range', min: '0', max: String(TAIL_MAX), step: '0.5', value: String(get()), 'aria-label': label });
       el.addEventListener('input', () => { out.textContent = fmt(Number(el.value)); });
       el.addEventListener('change', () => {
         if (exporting) return;
@@ -1107,8 +1150,8 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     const has = project.cover !== undefined;
     const at = has ? clock(project.cover!) : '';
     return [
-      row(ui('ed.cover'), h('span', { class: 'clip-time' }, has ? at : ui('ed.cover-none'))),
-      h('div', { class: 'chips' },
+      row(ui('ed.cover'), valSpan({ class: 'clip-time' }, has ? at : ui('ed.cover-none'))),
+      chipBox({ class: 'chips' },
         h('button', { class: 'chip on', onclick: () => {
           if (exporting) return;
           project.cover = ms(t);
@@ -1210,7 +1253,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   const highlightPanel = () => !wordTimed() ? [untimed()] : [
     chips<'on' | 'off'>([{ value: 'on', label: ui('ed.highlight-on') }, { value: 'off', label: ui('ed.off') }],
       () => (project.highlight ? 'on' : 'off'), (v) => { project.highlight = v === 'on'; if (project.highlight) previewText(); }, (v) => v === 'off' || wordTimed()),
-    h('div', { class: 'colour-grid' }, ...HL_COLOURS.map((c) =>
+    gridBox({ class: 'colour-grid' }, ...HL_COLOURS.map((c) =>
       h('button', {
         class: `swatch${project.colors.hl === c ? ' on' : ''}`, style: `background:${c}`, 'aria-label': `${ui('ed.highlight')}: ${c}`,
         onclick: () => { if (!exporting) { project.colors.hl = c; project.highlight = true; changed(); previewText(); } },
@@ -1227,19 +1270,18 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     note(ui('ed.a-mood-sets-the-text-effect-transition-c')),
   ];
 
+  let fxGroup = -1; // the effect tab picked while the panel is open (-1: the tab of the effect in use)
   const effectPanel = () => {
-    const wrap = h('div', {});
-    let group = Math.max(0, EFFECT_GROUPS.findIndex((g) => g.items.includes(project.textEffect)));
-    const draw = () => wrap.replaceChildren(
-      h('div', { class: 'tabs' }, ...EFFECT_GROUPS.map((g, i) =>
-        h('button', { class: `tab${i === group ? ' on' : ''}`, onclick: () => { group = i; draw(); } }, g.label))),
+    const group = fxGroup >= 0 ? fxGroup : Math.max(0, EFFECT_GROUPS.findIndex((g) => g.items.includes(project.textEffect)));
+    return [
+      tabBox({ class: 'tabs' }, ...EFFECT_GROUPS.map((g, i) =>
+        h('button', { class: `tab${i === group ? ' on' : ''}`, onclick: () => { fxGroup = i; refreshUI(); } }, g.label))),
       h('div', { class: 'tiles' }, ...EFFECT_GROUPS[group].items.map((fx) => tile({
         on: project.textEffect === fx, label: tOr(`fx.${fx}`, TEXT_EFFECTS.find((e) => e.value === fx)!.label),
         art: h('span', { class: `fx-sample fx-${fx}` }, 'آية'),
-        onclick: () => { project.textEffect = fx; changed(false); draw(); previewText(); },
-      }))));
-    draw();
-    return [wrap, note(ui('ed.calm-effects-only-ink-reveal-and-light-s'))];
+        onclick: () => { project.textEffect = fx; changed(false); refreshUI(); previewText(); },
+      }))),
+      note(ui('ed.calm-effects-only-ink-reveal-and-light-s'))];
   };
 
   const transitionPanel = () => [
@@ -1252,7 +1294,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
 
   /** Colour grid (no hue/saturation picker) + eyedropper to take a colour from the video. */
   const colourPanel = (key: keyof TextColors, label: string) => () => [
-    h('div', { class: 'colour-grid' },
+    gridBox({ class: 'colour-grid' },
       h('button', {
         class: `swatch eyedropper${picking === key ? ' on' : ''}`, 'aria-label': `${label}: ${ui('ed.pickFromVideo')}`, title: ui('ed.pickFromVideo'),
         onclick: () => { picking = picking === key ? null : key; refreshUI(); if (picking) toast(ui('ed.tapVideo')); },
@@ -1291,22 +1333,23 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     chips<'on' | 'off'>([{ value: 'off', label: ui('ed.off') }, { value: 'on', label: ui('qr.on') }], () => (get() ? 'on' : 'off'), (v) => set(v === 'on'), enabled);
   /** A 0–100 % slider for a fine amount; the preview follows while dragging. */
   const amountSlider = (label: string, get: () => number, set: (v: number) => void, pct = (v: number) => `${Math.round(v * 100)} %`): Node[] => {
-    const out = h('span', { class: 'clip-time' }, pct(get()));
-    const el = h('input', { class: 'clip-slider', type: 'range', min: '0', max: '1', step: '0.01', value: String(get()), 'aria-label': label });
+    const out = valSpan({ class: 'clip-time' }, pct(get()));
+    const el = rng({ class: 'clip-slider', type: 'range', min: '0', max: '1', step: '0.01', value: String(get()), 'aria-label': label });
     const apply = (done: boolean) => { if (exporting) return; const v = Number(el.value); out.textContent = pct(v); set(v); dirty = true; if (done) changed(false); };
     el.addEventListener('input', () => apply(false));
     el.addEventListener('change', () => apply(true));
-    return [row(label, out), el];
+    const r = h('div', { class: 'sub-row' }, h('span', { class: 'muted small' }, label), out);
+    return [tag(r, { k: 'skip' }), tag(el, { k: 'slider', label, v: get(), show: pct(get()), set: (v) => { if (exporting) return; set(Math.round(v * 100) / 100); dirty = true; changed(false); refreshUI(); } })];
   };
   const setAmount = (k: keyof NonNullable<Project['amounts']>, v: number) => { project.amounts = { ...project.amounts, [k]: Math.round(v * 100) / 100 }; };
-  const section = (label: string) => h('p', { class: 'panel-section' }, label);
+  const section = (label: string) => tag(h('p', { class: 'panel-section' }, label), { k: 'sec', text: label });
 
   /** Look → Looks: My styles, the styles and the moods in one place (tabs). */
   let lookTab: 'mine' | 'styles' | 'moods' = 'styles';
   const looksPanel = (): Node[] => {
     const tabs: [typeof lookTab, string][] = [['mine', ui('ed.my-styles')], ['styles', ui('ed.styles')], ['moods', ui('ed.mood')]];
     const body = lookTab === 'mine' ? [myStylesRow()] : lookTab === 'moods' ? moodPanel() : stylePanel().slice(3);
-    return [h('div', { class: 'tabs' }, ...tabs.map(([k, label]) => h('button', { class: `tab${k === lookTab ? ' on' : ''}`, onclick: () => { lookTab = k; refreshUI(); } }, label))), ...body];
+    return [tabBox({ class: 'tabs' }, ...tabs.map(([k, label]) => h('button', { class: `tab${k === lookTab ? ' on' : ''}`, onclick: () => { lookTab = k; refreshUI(); } }, label))), ...body];
   };
 
   /** Text → Mode: how the text steps along, words per step and the learning reel. */
@@ -1323,7 +1366,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     ...sizeSlider(),
     row(ui('ed.position'), chips<TextPos>([{ value: 'upper', label: ui('ed.higher') }, { value: 'center', label: ui('ed.centre') }, { value: 'lower', label: ui('ed.lower') }],
       () => project.textPos, (v) => { project.textPos = v; })),
-    h('div', { class: 'chips' }, h('button', { class: 'chip', onclick: () => selectLayer('text') }, icon('move', 16), ui('ed.move-text'))),
+    chipBox({ class: 'chips' }, h('button', { class: 'chip', onclick: () => selectLayer('text') }, icon('move', 16), ui('ed.move-text'))),
   ];
 
   /** Text → Translation: on/off, synced or whole ayah, the font and which translation, in one panel. */
@@ -1364,7 +1407,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
       () => { const c = fitClips(); return project.scenes.length && project.scenes.every((_, k) => c[k]?.whole) ? 'whole' : 'fill'; },
       (v) => { const c = fitClips(); project.scenes.forEach((_, k) => setWhole(c, k, v === 'whole')); scenesChanged(); changed(); })),
     note(ui('ed.frame-note')),
-    h('div', { class: 'chips' }, h('button', { class: 'chip', onclick: () => selectLayer('bg') }, icon('move', 16), ui('ed.move-bg'))),
+    chipBox({ class: 'chips' }, h('button', { class: 'chip', onclick: () => selectLayer('bg') }, icon('move', 16), ui('ed.move-bg'))),
   ];
   /** Shows scene k whole (fitted) or cropped to fill the frame. */
   function setWhole(c: (Clip | null)[], k: number, on: boolean) {
@@ -1376,8 +1419,8 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   /** A −1 … +1 slider (0 in the middle); the preview follows while dragging. */
   const signedSlider = (label: string, get: () => number, set: (v: number) => void): Node[] => {
     const fmt = (v: number) => (Math.abs(v) < 0.005 ? '0' : `${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * 100)}`);
-    const out = h('span', { class: 'clip-time' }, fmt(get()));
-    const el = h('input', { class: 'clip-slider', type: 'range', min: '-1', max: '1', step: '0.01', value: String(get()), 'aria-label': label });
+    const out = valSpan({ class: 'clip-time' }, fmt(get()));
+    const el = rng({ class: 'clip-slider', type: 'range', min: '-1', max: '1', step: '0.01', value: String(get()), 'aria-label': label });
     const apply = (done: boolean) => { if (exporting) return; const v = Number(el.value); out.textContent = fmt(v); set(v); dirty = true; if (done) changed(false); };
     el.addEventListener('input', () => apply(false));
     el.addEventListener('change', () => apply(true));
@@ -1424,7 +1467,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     if (!items.length) return [note(ui('ed.applied-none'))];
     return [
       ...items.map((i) => row(i.label, h('button', { class: 'chip', onclick: () => { if (exporting) return; i.off(); rebuild(); changed(); refreshUI(); } }, ui('ed.off')))),
-      h('div', { class: 'chips' }, h('button', { class: 'chip', onclick: offAll }, icon('reset', 16), ui('ed.applied-clear'))),
+      chipBox({ class: 'chips' }, h('button', { class: 'chip', onclick: offAll }, icon('reset', 16), ui('ed.applied-clear'))),
     ];
   };
 
@@ -1443,8 +1486,8 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     const curPreset = () => !project.echo ? 'off' : (Object.keys(ECHO_PRESETS) as (keyof typeof ECHO_PRESETS)[]).find((k) => JSON.stringify(ECHO_PRESETS[k]) === JSON.stringify(project.echo)) ?? null;
     const slider = (key: keyof Echo, label: string): Node[] => {
       const pct = (v: number) => `${Math.round(v * 100)} %`;
-      const out = h('span', { class: 'clip-time' }, pct(e()[key]));
-      const el = h('input', { class: 'clip-slider', type: 'range', min: '0', max: '1', step: '0.01', value: String(e()[key]), 'aria-label': label });
+      const out = valSpan({ class: 'clip-time' }, pct(e()[key]));
+      const el = rng({ class: 'clip-slider', type: 'range', min: '0', max: '1', step: '0.01', value: String(e()[key]), 'aria-label': label });
       el.addEventListener('input', () => { out.textContent = pct(Number(el.value)); apply({ ...e(), [key]: Number(el.value), ...(key !== 'amount' && !project.echo ? { amount: 0.3 } : {}) }, true); });
       el.addEventListener('change', () => apply({ ...e(), [key]: Number(el.value) }, false));
       return [row(label, out), el];
@@ -1471,8 +1514,8 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     };
     const names: [AmbienceId | 'off', string][] = [['off', ui('ed.off')], ...AMBIENCES.map((id) => [id, ui(`amb.${id}`)] as [AmbienceId, string])];
     const vol = () => project.ambience?.vol ?? 0.4;
-    const out = h('span', { class: 'clip-time' }, `${Math.round(vol() * 100)} %`);
-    const el = h('input', { class: 'clip-slider', type: 'range', min: '0.05', max: '1', step: '0.01', value: String(vol()), 'aria-label': ui('ed.nature-vol') });
+    const out = valSpan({ class: 'clip-time' }, `${Math.round(vol() * 100)} %`);
+    const el = rng({ class: 'clip-slider', type: 'range', min: '0.05', max: '1', step: '0.01', value: String(vol()), 'aria-label': ui('ed.nature-vol') });
     el.addEventListener('input', () => { out.textContent = `${Math.round(Number(el.value) * 100)} %`; if (project.ambience) apply({ ...project.ambience, vol: Number(el.value) }, true); });
     el.addEventListener('change', () => { if (project.ambience) apply({ ...project.ambience, vol: Number(el.value) }, false); });
     return [
@@ -1486,7 +1529,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   let soundTab: 'echo' | 'nature' = 'echo';
   const soundPanel = (): Node[] => {
     const tabs: [typeof soundTab, string][] = [['echo', ui('ed.echo')], ['nature', ui('ed.nature')]];
-    return [h('div', { class: 'tabs' }, ...tabs.map(([k, label]) => h('button', { class: `tab${k === soundTab ? ' on' : ''}`, onclick: () => { soundTab = k; refreshUI(); } }, label))),
+    return [tabBox({ class: 'tabs' }, ...tabs.map(([k, label]) => h('button', { class: `tab${k === soundTab ? ' on' : ''}`, onclick: () => { soundTab = k; refreshUI(); } }, label))),
       ...(soundTab === 'echo' ? echoPanel() : naturePanel())];
   };
 
@@ -1510,8 +1553,9 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
         const parts: [keyof TextColors, string, string][] = [['ar', ui('ed.ayah'), 'Ayah'], ['en', ui('ed.translation'), 'Translation'], ['title', ui('ed.surah-name'), 'Surah name']];
         const cur = parts.find((x) => x[0] === colourKey)!;
         return [
-          h('div', { class: 'tabs' }, ...parts.map(([k, label]) => h('button', { class: `tab${k === colourKey ? ' on' : ''}`, onclick: () => { colourKey = k; picking = null; refreshUI(); } },
+          tag(h('div', { class: 'tabs' }, ...parts.map(([k, label]) => h('button', { class: `tab${k === colourKey ? ' on' : ''}`, onclick: () => { colourKey = k; picking = null; refreshUI(); } },
             h('span', { class: 'dot', style: `background:${project.colors[k]};margin-inline-end:6px;vertical-align:-3px` }), label))),
+          { k: 'tabs', items: parts.map(([k, label]) => ({ label, on: k === colourKey, dot: project.colors[k] })), pick: (i) => { colourKey = parts[i][0]; picking = null; refreshUI(); } }),
           ...colourPanel(cur[0], cur[2])(),
         ];
       } },
@@ -1637,7 +1681,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     };
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
     setTimeout(() => input.focus(), 60);
-    return [input, h('div', { class: 'chips' }, h('button', { class: 'chip on', onclick: go }, ui(edit ? 'common.done' : 'ov.add-text'))), note(ui('ov.text-note'))];
+    return [input, chipBox({ class: 'chips' }, h('button', { class: 'chip on', onclick: go }, ui(edit ? 'common.done' : 'ov.add-text'))), note(ui('ov.text-note'))];
   }
   function overlayOptions(id: string): Opt[] {
     const o = overlayById(id);
@@ -1685,7 +1729,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
       { id: 'ov-order', icon: 'right', label: ui('ed.order'), disabled: () => list().length < 2, panel: () => {
         const l = list(), i = l.indexOf(o);
         const move = (j: number) => { l.splice(i, 1); l.splice(j, 0, o); changed(); };
-        return [h('div', { class: 'chips' },
+        return [chipBox({ class: 'chips' },
           h('button', { class: 'chip', disabled: i >= l.length - 1, onclick: () => move(l.length - 1) }, ui('ov.front')),
           h('button', { class: 'chip', disabled: i === 0, onclick: () => move(0) }, ui('ov.back'))),
           note(ui('ov.order-note'))];
@@ -1807,8 +1851,8 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     const clipOf = () => { const c = fitClips(); return (c[entry] ??= { in: 0, fit: 'loop' }); };
     const cur = project.clips?.[entry];
     const slider = (label: string, min: number, get: () => number, put: (v: number) => void, fmt: (v: number) => string): Node[] => {
-      const out = h('span', { class: 'clip-time' }, fmt(get()));
-      const el = h('input', { class: 'clip-slider', type: 'range', min: String(min), max: '1', step: '0.01', value: String(get()), 'aria-label': label });
+      const out = valSpan({ class: 'clip-time' }, fmt(get()));
+      const el = rng({ class: 'clip-slider', type: 'range', min: String(min), max: '1', step: '0.01', value: String(get()), 'aria-label': label });
       const apply = (done: boolean) => { if (exporting) return; const v = Number(el.value); out.textContent = fmt(v); put(v); dirty = true; if (done) changed(false); };
       el.addEventListener('input', () => apply(false));
       el.addEventListener('change', () => apply(true));
@@ -1833,7 +1877,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
 
   /** Apply to all (CapCut): copies these settings of the selected scene onto every scene. */
   function applyAll(pick: () => Partial<Clip>): Node {
-    return h('div', { class: 'chips' }, h('button', { class: 'chip', onclick: () => {
+    return chipBox({ class: 'chips' }, h('button', { class: 'chip', onclick: () => {
       if (exporting) return;
       const v = pick(), c = fitClips();
       project.scenes.forEach((_, k) => {
@@ -1881,7 +1925,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
         ...styleOpts('scene', () => { const c = project.clips?.[tl?.scenes[i]?.entry ?? i]; return c ? pickKeys(c, SCENE_STYLE) : {}; },
           (v) => { const e = tl?.scenes[i]?.entry ?? i, c = fitClips(), x = (c[e] ??= { in: 0, fit: 'loop' }); for (const k of SCENE_STYLE) delete x[k]; Object.assign(x, v); }),
         { id: 'order', icon: 'right', label: ui('ed.order'), disabled: () => count < 2, panel: () => [
-          h('div', { class: 'chips' },
+          chipBox({ class: 'chips' },
             h('button', { class: 'chip', disabled: i === 0, onclick: () => moveScene(i, i - 1) }, icon('left', 16), ui('ed.move-left')),
             h('button', { class: 'chip', disabled: i >= count - 1, onclick: () => moveScene(i, i + 1) }, ui('ed.move-right'), icon('right', 16))),
           note(ui('ed.order-note'))] },
@@ -2030,6 +2074,9 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     panelTitle.textContent = option ? (option.id.startsWith('c-') ? ui('ed.colourOf', { what: option.label }) : option.label) : '';
     // Keep the same nodes in place (a focused search box would lose the phone keyboard).
     const next = content ?? [];
+    studio.classList.toggle('npanel', nat.panel(content ?? null));
+    if (import.meta.env.DEV && option) ((globalThis as { __stPanel?: Record<string, string> }).__stPanel ??= {})[option.id] = content ? whyNot(content) || 'ok' : 'none';
+    if (import.meta.env.DEV) (globalThis as { __stPanelModel?: unknown }).__stPanelModel = content && panelNow(content);
     if (next.length !== panelBody.childNodes.length || next.some((x, i) => panelBody.childNodes[i] !== x)) panelBody.replaceChildren(...next);
     canvas.classList.toggle('picking', !!picking);
     spine.invalidate();
@@ -2318,6 +2365,20 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     return !!nprev && nativeOk && !exporting && !layerSel && !selectedOverlay() && !touch.guides()
       && !document.querySelector('dialog[open]') && !studio.classList.contains('premiere');
   }
+  /** The open panel as the phone draws it (studioPanel.ts), or null when a part of it has no model yet. */
+  function panelNow(content: Node[]): import('../native/studio/studioPanel').PanelModel | null {
+    const body = panelModels(content);
+    if (!body || !option) return null;
+    const o = option;
+    return {
+      key: o.id, title: panelTitle.textContent ?? '', h: Math.round(panel.getBoundingClientRect().height) || 320,
+      resetLabel: ui('ed.reset'), doneLabel: ui('common.done'),
+      reset: RESETS[o.id] ? () => { if (exporting || !RESETS[o.id]) return; RESETS[o.id](); rebuild(); changed(); refreshUI(); } : null,
+      done: () => { picking = null; openOption(null); },
+      scrub: tl ? { v: t, max: tl.duration, set: (x) => { if (!tl || exporting) return; if (playing) pause(); t = Math.min(tl.duration, Math.max(0, x)); spine.reveal(t); dirty = true; refreshUI(); } } : null,
+      body,
+    };
+  }
   // --- the bars drawn by the phone (same switch as the preview): top bar, transport and tool bar as kit trees from the
   // editor's state (src/native/studio/studioBars.ts). The page's bars keep their place unseen; panels, the quality
   // menu and the export page are still the page's, and the phone's tool bar steps aside under them.
@@ -2367,6 +2428,23 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
       });
     };
     nat.bars();
+    // Panels: drawn by the phone when every part of the open panel has a model (studioPanel.ts); else the page's sheet.
+    void import('../native/studio/studioPanel').then(({ nativePanel }) => {
+      if (!alive || !nbars) return;
+      const sheetBox = () => panel.getBoundingClientRect();
+      const np = nativePanel(() => Math.max(0, innerHeight - sheetBox().bottom), () => !panel.hidden && overlay.hidden && premiereBar.hidden && !studio.classList.contains('full'), (why) => {
+        reportNative('panel', why);
+        np?.stop(); nat.panel = () => false; studio.classList.remove('npanel');
+      });
+      if (!np) return;
+      barsWatch?.observe(panel, { attributes: true, attributeFilter: ['hidden'] });
+      nat.panel = (content) => {
+        const m = content ? panelNow(content) : null;
+        np.set(m);
+        return !!m;
+      };
+      refreshUI();
+    });
   });
   window.visualViewport?.addEventListener('resize', resize);
 
@@ -2855,10 +2933,10 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     box.value = captionText();
     const opts = h('div', { class: 'caption-opts' });
     const paint = () => opts.replaceChildren(
-      h('div', { class: 'chips' }, ...(['ar', 'en', 'both'] as CaptionLang[]).map((v) =>
+      chipBox({ class: 'chips' }, ...(['ar', 'en', 'both'] as CaptionLang[]).map((v) =>
         h('button', { class: `chip${captionLang() === v ? ' on' : ''}`, onclick: () => { setPref('captionLang', v); box.value = captionText(); paint(); } },
           ui(`ed.cap-lang-${v}`)))),
-      h('div', { class: 'chips' },
+      chipBox({ class: 'chips' },
         h('button', { class: `chip${captionAyat() ? ' on' : ''}`, onclick: () => { setPref('captionAyat', captionAyat() ? 'off' : 'on'); box.value = captionText(); paint(); } },
           ui('ed.cap-ayat'))));
     paint();
@@ -2875,7 +2953,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     const go = (hash: string) => { try { sessionStorage.setItem('reelKeepLook', '1'); } catch { /* private window */ } location.hash = hash; };
     return h('div', { class: 'make-another' },
       h('p', { class: 'small' }, ui('ed.another')),
-      h('div', { class: 'chips' },
+      chipBox({ class: 'chips' },
         a <= s.ayahs ? h('button', { class: 'chip on', onclick: () => go(`#/reel/${n}/${a}-${b}`) }, ui('ed.another-next', { ref: `${n}:${a}${b > a ? `–${b}` : ''}` })) : null,
         h('button', { class: 'chip', onclick: () => go(`#/s/${n}/${Math.min(s.ayahs, to + 1)}`) }, ui('ed.another-pick'))));
   }
