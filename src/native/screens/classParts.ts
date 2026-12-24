@@ -19,17 +19,17 @@ let meta: SurahMeta[] = [];
 export const loadSurahs = async () => { meta = await loadMeta(); return meta; };
 export const ayahsOf = (s: number) => meta[s - 1]?.ayahs ?? 0;
 /** The surah's name in a list: in Arabic without the word سورة and the harakat its full form carries. */
-export const nameOf = (s: number) => (meta[s - 1] ? surahName(meta[s - 1]).replace(/[\u064B-\u065F\u0670]/g, '').replace(/^سور[ةه]\s+/, '') : String(s));
+export const nameOf = (s: number) => (meta[s - 1] ? surahName(meta[s - 1]).replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '').replace(/ٱ/g, 'ا').replace(/^سور[ةه]\s+/, '') : String(s));
 /** "Al-Mulk 1–10", or the surah alone when it is all of it. */
 export const what = (r: { s: number; a: number; b: number }) =>
   r.a === 1 && r.b === ayahsOf(r.s) ? nameOf(r.s) : `${nameOf(r.s)} ${r.a}${r.b > r.a ? `–${r.b}` : ''}`;
 
 const fmt = (o: Intl.DateTimeFormatOptions) => { const m = new Map<string, Intl.DateTimeFormat>(); return (n: number) => {
   const k = String(locale()); let f = m.get(k); if (!f) m.set(k, f = new Intl.DateTimeFormat(locale(), { ...o, timeZone: 'UTC' })); return f.format(new Date(n * 86_400_000)); }; };
-const longDay = fmt({ weekday: 'long' }), shortDay = fmt({ weekday: 'short' }), dated = fmt({ day: 'numeric', month: 'short' }), full = fmt({ weekday: 'long', day: 'numeric', month: 'long' });
+const longDay = fmt({ weekday: 'long' }), shortDay = fmt({ weekday: 'short' }), dated = fmt({ day: 'numeric', month: 'short' }), weekOn = fmt({ weekday: 'short', day: 'numeric', month: 'short' }), full = fmt({ weekday: 'long', day: 'numeric', month: 'long' });
 export const today = (now = Date.now()) => dayNum(localKey(now));
 /** A day as said at a lesson: the weekday within a week either way, else its date. */
-export const dayWord = (n: number, short = false) => (Math.abs(n - today()) < 7 ? (short ? shortDay : longDay)(n) : dated(n));
+export const dayWord = (n: number, short = false) => { const d = n - today(); return Math.abs(d) < 7 ? (short ? shortDay : longDay)(n) : d > 0 && d < 14 ? weekOn(n) : dated(n); };
 export const dayFull = (n: number) => full(n);
 export const dueWord = (key: string) => { const n = dayNum(key), d = n - today(); return d === 0 ? cl('cl.dueToday') : d === 1 ? cl('cl.dueTomorrow') : d < 0 ? cl('cl.r.late', { n: -d }) : cl('cl.dueDay', { day: dayWord(n) }); };
 /** The week's day names from Saturday, one or two letters each. */
@@ -68,7 +68,7 @@ export function weekDots(L: Look, bits: number, size: number, letters = false): 
   return row({ gap: letters ? 0 : Math.max(3, size * 0.4), jc: letters ? 'b' : 's', al: 'c' }, ...Array.from({ length: 7 }, (_, i) => {
     const on = !!(bits & (1 << i));
     const dot = colN({ k: `d${i}`, w: size, h: size, r: size / 2, fit: true, bg: on ? green(L) : alpha(L.text, L.dark ? 0.13 : 0.1), ...(i === at && !on ? { bd: [Math.max(1, size / 12), alpha(green(L), 0.7)] as [number, string] } : {}) });
-    return letters ? colN({ k: `w${i}`, gap: 6, al: 'c', w: 40, fit: true }, dot, tx(ls[i], 12, i === at ? L.text : L.muted, { wt: i === at ? 900 : 700 })) : dot;
+    return letters ? colN({ k: `w${i}`, gap: 6, al: 'c', grow: 1 }, dot, tx(ls[i], 12, i === at ? L.text : L.muted, { wt: i === at ? 900 : 700 })) : dot;
   }));
 }
 export const pill = (s: string, c: string, L: Look): N => row({ p: [3, 9, 3, 9], r: 99, bg: alpha(c, L.dark ? 0.18 : 0.12), fit: true, al: 'c' }, tx(s, 13, c, { wt: 800, ln: 1 }));
@@ -114,7 +114,7 @@ export async function shareText(text: string) {
 
 // ---------------------------------------------------------------- which ayat
 
-const letters = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f\u064B-\u065F\u0670]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[^\p{L}\p{N}]/gu, '');
+const letters = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f\u064B-\u065F\u0670\u06D6-\u06ED]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[^\p{L}\p{N}]/gu, '');
 /** The 114 surahs with a search box. */
 export function pickSurah(now: number, done: (s: number) => void) {
   let q = '';
@@ -126,7 +126,7 @@ export function pickSurah(now: number, done: (s: number) => void) {
         colN({ id: 'f:q', h: 48, r: 14, bg: L.card, bd: [1.5, L.outline] }),
         colN({ h: 8 }),
         ...rows.map((m) => row({ k: `s${m.n}`, minH: 52, gap: 12, al: 'c', p: [6, 4, 6, 4], tap: tp.on(() => { haptic(6); close(() => done(m.n)); }), label: nameOf(m.n) },
-          tx(String(m.n), 14, L.muted, { wt: 800, w: 34 }), tx(nameOf(m.n), 17, m.n === now ? green(L) : L.text, { wt: 800, grow: 1, ln: 1 }), tx(String(m.ayahs), 13, L.muted, { wt: 700, fit: true })))),
+          tx(String(m.n), 14, L.muted, { wt: 800, w: 34 }), tx(nameOf(m.n), 17, m.n === now ? green(L) : L.text, { wt: 800, grow: 1, ln: 1 }), tx(t('common.ayat', { n: m.ayahs }), 13, L.muted, { wt: 700, fit: true })))),
       fields: [{ id: 'f:q', hint: cl('cl.surah'), c: L.text, hc: L.muted, z: 16, pad: 14, enter: 'search', rtl: dir() === 'rtl' }] };
   }, { onField: (_f, v) => { q = v; pg.paint(); } });
 }
@@ -145,13 +145,13 @@ export function editRange(o: { title: string; sub: string; start: RangeEdit; due
     const set = (f: () => void) => tp.on(() => { f(); fit(); send = true; haptic(6); pg.paint(); });
     const step = (id: 'a' | 'b', label: string) => colN({ gap: 6, grow: 1 }, tx(label, 14, L.muted, { wt: 800 }),
       row({ gap: 6, al: 'c' },
-        colN({ w: 44, h: 48, r: 14, al: 'c', jc: 'c', fit: true, bg: L.card, bd: [1.5, L.outline], edge: [3, L.outline], tap: set(() => { r[id]--; if (id === 'a' && o.start.a === 0) r.b--; }), label: `${label} −` }, img(minus, 20)),
+        colN({ w: 44, h: 48, r: 14, al: 'c', jc: 'c', fit: true, bg: L.card, bd: [1.5, L.outline], edge: [3, L.outline], tap: set(() => { r[id]--; }), label: `${label} −` }, img(minus, 20)),
         colN({ id: `f:${id}`, grow: 1, h: 48, r: 14, bg: L.card, bd: [1.5, L.outline] }),
         colN({ w: 44, h: 48, r: 14, al: 'c', jc: 'c', fit: true, bg: L.card, bd: [1.5, L.outline], edge: [3, L.outline], tap: set(() => { r[id]++; if (r.a > r.b) r.b = r.a; }), label: `${label} +` }, img(plus, 20))));
     const lines = o.lines(r.s, a, b);
     const kind = (k: 'new' | 'review') => chip(L, cl(k === 'new' ? 'cl.kNew' : 'cl.kReview'), set(() => { if (r.kind === k) return; r.kind = k; const x = o.other?.(k); if (x) Object.assign(r, x); }), r.kind === k);
     const t0 = today();
-    const dues: [string | null, string][] = [[null, cl('cl.noDue')], [keyOf(t0 + 1), cl('cl.tomorrow')], ...Array.from({ length: 6 }, (_, i) => [keyOf(t0 + 2 + i), dayWord(t0 + 2 + i)] as [string, string])];
+    const dues: [string | null, string][] = [[null, cl('cl.noDue')], [keyOf(t0 + 1), cl('cl.tomorrow')], ...Array.from({ length: 6 }, (_, i) => [keyOf(t0 + 2 + i), i < 5 ? dayWord(t0 + 2 + i) : cl('cl.weekOn')] as [string, string])];
     if (r.due && !dues.some(([k]) => k === r.due)) dues.splice(1, 0, [r.due, dayWord(dayNum(r.due))]);
     const out = { ...r, a, b }, sent = send;
     send = false;
@@ -161,7 +161,7 @@ export function editRange(o: { title: string; sub: string; start: RangeEdit; due
         colN({ gap: 6 }, tx(cl('cl.surah'), 14, L.muted, { wt: 800 }),
           row({ h: 52, r: 14, p: [0, 14, 0, 14], al: 'c', gap: 8, bg: L.card, bd: [1.5, L.outline], edge: [3, L.outline], label: nameOf(r.s),
             tap: tp.on(() => { haptic(6); pickSurah(r.s, (s) => { if (s !== r.s) { r.s = s; r.a = 1; r.b = Math.min(ayahsOf(s), s >= 78 ? 999 : 5); } fit(); send = true; pg.paint(); }); }) },
-            tx(nameOf(r.s), 18, L.text, { wt: 900, grow: 1, ln: 1 }), tx(String(n), 14, L.muted, { wt: 700, fit: true }), img(right, 18))),
+            tx(nameOf(r.s), 18, L.text, { wt: 900, grow: 1, ln: 1 }), tx(t('common.ayat', { n }), 14, L.muted, { wt: 700, fit: true }), img(right, 18))),
         row({ gap: 12 }, step('a', cl('cl.from')), step('b', cl('cl.to'))),
         row({ gap: 10, al: 'c' }, a === 1 && b === n ? null : chip(L, cl('cl.whole'), set(() => { r.a = 1; r.b = n; })), tx(lines <= 1 ? cl('cl.words1') : cl('cl.words', { n: lines }), 14, L.muted, { wt: 600, grow: 1 })),
         o.due ? colN({ gap: 8 }, tx(cl('cl.due'), 14, L.muted, { wt: 800 }), row({ gap: 8, wrap: true }, ...dues.map(([k, s]) => chip(L, s, set(() => { r.due = k; }), r.due === k, { k: `due${k}` })))) : null),

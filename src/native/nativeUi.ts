@@ -415,15 +415,15 @@ export function mockDraw(cx: CanvasRenderingContext2D, n: N, b: Box, x: number, 
     cx.fillStyle = cssCol(n.c ?? '#ff000000');
     const lines = wrap(cx, n.s ?? '', b.w, n.ln ?? 0);
     const lh = kitLineH(n);
-    const ar = /[؀-ۿ]/.test(n.s ?? '');
-    cx.direction = rtl || ar ? 'rtl' : 'ltr';
+    // As the phones (FIRSTSTRONG_*): the first letter decides the line's direction, the screen's own without one.
+    const strong = /\p{L}/u.exec(n.s ?? '')?.[0], dirn = strong ? (/[\u0590-\u08ff\ufb1d-\ufeff]/.test(strong) ? 'rtl' : 'ltr') : rtl ? 'rtl' : 'ltr';
     lines.forEach((l, i) => {
       const lw = cx.measureText(l).width;
       const ta = n.ta ?? 's';
       const start = rtl ? b.w - lw : 0, end = rtl ? 0 : b.w - lw;
       const lx = ta === 'c' ? (b.w - lw) / 2 : ta === 'e' ? end : start;
       cx.textAlign = 'left';
-      cx.direction = 'ltr';
+      cx.direction = dirn;
       cx.textBaseline = 'middle';
       if (n.sh) { // a text halo, as the phones draw it: twice with a soft shadow, then the text
         cx.save(); cx.shadowColor = cssCol(n.sh[2]); cx.shadowBlur = n.sh[1]; cx.shadowOffsetY = n.sh[0];

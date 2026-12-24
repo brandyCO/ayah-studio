@@ -24,7 +24,7 @@ export async function showDawn() {
   waitingStill = true;
   const still = await whenStill().finally(() => { waitingStill = false; });
   if (!still || !dawnDue(now)) return;
-  if (/^#\/(reel|kids|rc|rb|t)(\/|$)/.test(location.hash) || document.querySelector('dialog[open], .cel')) return;
+  if (/^#\/(reel|kids|class|cj|rc|rb|t)(\/|$)/.test(location.hash) || document.querySelector('dialog[open], .cel')) return;
   let first;
   try { first = (await loadDuas()).wake[0]; } catch { return; }
   set('dawnSeen', dayKey(now));

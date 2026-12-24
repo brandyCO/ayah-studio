@@ -604,14 +604,14 @@ function pairSolo(p: Profile) {
 let playing = false;
 export async function friendMilestone(list: Friend[]) {
   const route = location.hash;
-  if (playing || document.hidden || document.querySelector('dialog[open], .cel') || /^#\/(reel|kids|t\/)/.test(route)) return;
+  if (playing || document.hidden || document.querySelector('dialog[open], .cel') || /^#\/(reel|kids|class|cj|t\/)/.test(route)) return;
   if (!myFigureCode()) return;
   const f = friendMilestoneDue(list);
   if (!f) return;
   // Never on the tap that opened the tab or a sheet (QA gate 2026-12-07): it waits for a still screen, else next time.
   playing = true;
   const { whenStill } = await import('../quiet');
-  if (!(await whenStill(1800, 60_000)) || document.querySelector('dialog[open], .cel') || /^#\/(reel|kids|t\/)/.test(location.hash)) { playing = false; return; }
+  if (!(await whenStill(1800, 60_000)) || document.querySelector('dialog[open], .cel') || /^#\/(reel|kids|class|cj|t\/)/.test(location.hash)) { playing = false; return; }
   try { localStorage.setItem(`frMs:${f.pid}:${f.streak}`, '1'); } catch { playing = false; return; }
   try { await powerUp(f.streak, { friend: { code: f.private ? null : f.figure ?? null, name: f.name ?? '', lamp: f.private ? '' : lampPill(f.lamp, true), lampN: f.private ? undefined : f.lamp } }); } finally { playing = false; }
 }
@@ -621,7 +621,7 @@ export async function friendMilestone(list: Friend[]) {
  *  (the others are marked seen with it). Once a day per friend. Without a character: a small card with the discs. */
 export async function friendDayMoment(list: Friend[]) {
   const route = location.hash;
-  if (playing || document.hidden || document.querySelector('dialog[open], .cel, .fd-moment') || /^#\/(reel|kids|t\/)/.test(route)) return;
+  if (playing || document.hidden || document.querySelector('dialog[open], .cel, .fd-moment') || /^#\/(reel|kids|class|cj|t\/)/.test(route)) return;
   const today = dayKey();
   try { for (const f of list) localStorage.setItem(`frUp:${today}:${f.pid}`, '1'); } catch { return; }
   const me = myFigureCode();

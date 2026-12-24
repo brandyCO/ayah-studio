@@ -8,7 +8,7 @@ import { overlay } from './overlay';
 import { ask, ayahsOf, btn, cap, dayFull, dayWord, dueWord, editRange, green, head, letterDisc, link, loadSurahs, nameOf, orange, pickLine, pill, red, shapes, shareText, today, weekDots, what, type RangeEdit } from './classParts';
 import { account, onAccount } from '../../cloud/auth';
 import { cl, type ClassKey } from '../../i18n/classroom';
-import { dir } from '../../i18n';
+import { dir, t } from '../../i18n';
 import { AGAIN_LINES, CHEER_LINES, GOOD_LINES, act, classClose, classCreate, classErrorKey, classHistory, classInvite, classKept, classLink, classLinkUrl, classRename, classReopen, curClass, flush, loadLens, newId, newKept, openClasses, refreshClass, refreshRoster, roster, setCurClass, undoHeard, waiting, wordsOf } from '../../together/cls';
 import { dayNum, heardToday, holds, localKey, need, nextDue, nextNew, openedToday, reviews, sorted, type ClassInfo, type ClassKind, type Hearing, type Person, type Portion, type Roster } from '../../data/classPlan';
 import { myFigureCode } from '../../ui/actor';
@@ -80,7 +80,7 @@ function openInvite(cid: string) {
 }
 
 function openAdd(cid: string) {
-  let name = '', send = true, note = '';
+  let name = '', send = true, note = '', at = -1e9;
   const added: string[] = [];
   const add = (raw: string) => {
     const r = roster(cid);
@@ -88,10 +88,12 @@ function openAdd(cid: string) {
     note = '';
     let seats = r.plan.seats - r.plan.used;
     for (const one of raw.split(/[,،\n]+/).map((x) => x.replace(/\s+/g, ' ').trim().slice(0, 24)).filter(Boolean)) {
+      // The same name again right after it was added is the keyboard sending it twice, not a second student.
+      if (added.includes(one) && performance.now() - at < 1500) continue;
       if (roster(cid)!.people.some((p) => p.name.toLowerCase() === one.toLowerCase())) { note = cl('cl.sameName', { name: one }); name = one; send = true; return; }
       if (seats-- <= 0) { note = cl('cl.full', { n: r.plan.seats }); return; }
       act(cid, { t: 'kept', who: newKept(), name: one, at: Date.now() });
-      added.unshift(one);
+      added.unshift(one); at = performance.now();
     }
     name = ''; send = true; haptic(10);
   };
@@ -112,16 +114,14 @@ function openAdd(cid: string) {
 
 /** One line of text asked on a page of its own (a name). */
 function openName(title: string, value: string, done: (v: string) => void) {
-  let v = value, first = true;
-  const pg = overlay('class-name', async (tp, L, close) => {
+  let v = value, first = true, saveNow = () => {};
+  overlay('class-name', async (tp, L, close) => {
     const s = first; first = false;
     const save = () => { const x = v.replace(/\s+/g, ' ').trim().slice(0, 24); if (!x) { toast(cl('cl.e.name')); return; } haptic(10); close(() => done(x)); };
     saveNow = save;
     return { top: await head(tp, L, title, '', () => close()), body: colN({ p: [16, 16, 40, 16], gap: 14 }, colN({ id: 'f:v', h: 52, r: 14, bg: L.card, bd: [1.5, L.outline] }), btn(L, cl('cl.save'), tp.on(save))),
       fields: [{ id: 'f:v', c: L.text, hc: L.muted, z: 18, pad: 14, enter: 'done', focus: true, rtl: dir() === 'rtl', ...(s ? { value } : {}) }] };
   }, { onField: (_f, x, submit) => { v = x; if (submit) saveNow(); } });
-  let saveNow = () => {};
-  void pg;
 }
 
 function openSettings(cid: string) {
@@ -171,7 +171,7 @@ let by: 'need' | 'name' | 'rec' = 'need';
 
 export function mount(root: HTMLElement, at = ''): () => void {
   const who = /^(k[a-z0-9]{10}|[a-z0-9]{8})$/.test(at) ? at : '';
-  let form = at === 'new', err = '', busy = false, adult = false, name = '', teacher = '', past: Hearing[] | null = null, more = false, first = true;
+  let form = at === 'new', err = '', busy = false, adult = false, name = '', teacher = '', past: Hearing[] | null = null, more = false, first = true, early = '';
   let stop: (() => void) | null = null;
 
   const build = async (tp: Taps, L: Look): Promise<Built> => {
@@ -224,7 +224,7 @@ export function mount(root: HTMLElement, at = ''): () => void {
 
   // —— my class ——
   async function home(tp: Taps, L: Look, c: ClassInfo, r: Roster): Promise<Built> {
-    const top = await head(tp, L, cl('cl.title'), c.name, () => nav('#/me'), { icon: 'plus', label: cl('cl.addKept'), go: () => addSheet(c) }, { icon: 'gear', label: c.name, go: () => openSettings(c.id) });
+    const top = await head(tp, L, cl('cl.title'), c.name, () => nav('#/me'), { icon: 'plus', label: cl('cl.addTitle'), go: () => addSheet(c) }, { icon: 'gear', label: t('me.settings'), go: () => openSettings(c.id) });
     const live = r.people.filter((p) => !p.paused), n = live.length;
     if (!r.people.length) {
       return { top, body: colN({ p: [28, 16, 120, 16], gap: 16 }, tx(cl('cl.emptyTitle'), 25, L.text, { wt: 900 }), tx(cl('cl.emptySub'), 16, L.muted, { wt: 600 }), ...addCards(tp, L, c)) };
@@ -239,7 +239,7 @@ export function mount(root: HTMLElement, at = ''): () => void {
     const list = sorted(r, by === 'name' ? 'name' : 'need', wordsOf).filter((p) => by !== 'rec' || p.recs.some((q) => q.new));
     const sumup = colN({ k: 'today', r: 20, p: [14, 16, 16, 16], gap: 8, bg: mix(G, L.card, L.dark ? 0.12 : 0.08), bd: [2, mix(G, L.card, 0.42)], edge: [4, mix(G, L.card, 0.42)] },
       cap(L, last < 0 || now ? cl('cl.today') : cl('cl.lastLesson', { day: dayWord(last) })),
-      row({ gap: 8, al: 'e' }, tx(cl('cl.ofN', { a: did, b: n }), 32, L.text, { wt: 900, fit: true, lh: 38 }), tx(cl(now || last < 0 ? 'cl.heardToday' : 'cl.heardThen'), 16, L.muted, { wt: 700, grow: 1, lh: 26 })),
+      row({ gap: 8, al: 'e' }, tx(cl('cl.ofN', { a: did, b: n }), 32, L.text, { wt: 900, fit: true, lh: 38 }), tx(cl('cl.heard'), 16, L.muted, { wt: 700, grow: 1, lh: 26 })),
       bar(L, n ? did / n : 0, G, 12),
       now ? null : tx(cl('cl.start1'), 14, L.muted, { wt: 600 }),
       sharing.length ? tx(cl('cl.openedToday', { a: opened, b: sharing.length }), 14, L.muted, { wt: 600 }) : null);
@@ -289,19 +289,22 @@ export function mount(root: HTMLElement, at = ''): () => void {
           colN({ grow: 1 }, tx(what(h), 17, L.text, { wt: 800, ln: 1 }), h.line === null && !on ? null : h.line === null ? null : tx(lineText(h), 14, L.muted, { wt: 600, ln: 1 })),
           on ? chip(L, cl('cl.undo'), tp.on(() => { haptic(8); undoHeard(c.id, h.id); open.id = ''; })) : tx(cl(h.good ? 'cl.mGood' : 'cl.mAgain'), 15, h.good ? G : O, { wt: 900, fit: true })),
         on ? colN({ gap: 8, p: [0, 0, 8, 0] }, tx(cl(h.good ? 'cl.sayGood' : 'cl.sayAgain', { name: p.name }), 14, L.muted, { wt: 700 }),
-          row({ gap: 8, wrap: true }, ...Array.from({ length: n }, (_, i) => chip(L, cl(`${h.good ? 'cl.g' : 'cl.a'}${i}` as ClassKey), tp.on(() => { haptic(8); act(c.id, { t: 'line', id: h.id, line: h.line === i ? null : i }); }), h.line === i, { k: `ln${i}` })))) : null);
+          row({ gap: 8, wrap: true }, ...Array.from({ length: n }, (_, i) => chip(L, cl(`${h.good ? 'cl.g' : 'cl.a'}${i}` as ClassKey), tp.on(() => { haptic(8); act(c.id, { t: 'line', id: h.id, line: h.line === i ? null : i }); if (h.line !== i) { open.id = ''; scr.paint(); } }), h.line === i, { k: `ln${i}` })))) : null);
     })) : null;
 
     const portion = (x: Portion) => {
+      // Set just now for another day: no Good or Again right under the thumb that set it.
+      const later = x.due !== null && dayNum(x.due) > now && dayOf(x.at) === now && !x.ready && early !== x.id;
       const late = x.due !== null && dayNum(x.due) < now, again = todays.find((h) => h.por === x.id), len = x.b - x.a + 1;
       return card(L, { k: x.kind, gap: 10, p: [14, 16, 16, 16] },
-        row({ gap: 8, al: 'c' }, tx([cl(x.kind === 'new' ? 'cl.capNew' : 'cl.capReview'), x.due ? dueWord(x.due) : ''].filter(Boolean).join(SEP()), 14, late ? O : G, { wt: 900, grow: 1, ln: 1 }), link(L, cl('cl.nextChange'), tp.on(() => { haptic(6); openSet(c, p, x); }))),
+        row({ gap: 8, al: 'c' }, tx([cl(x.kind === 'new' ? 'cl.capNew' : 'cl.capReview'), x.due ? dueWord(x.due) : ''].filter(Boolean).join(SEP()), 14, late ? O : G, { wt: 900, grow: 1, ln: 2 }), link(L, cl('cl.nextChange'), tp.on(() => { haptic(6); openSet(c, p, x); }))),
         tx(what(x), 24, L.text, { wt: 900 }),
         x.ready ? pill(cl('cl.r.ready'), G, L) : null,
         p.joined && p.share && x.kind === 'new' ? colN({ gap: 6 }, bar(L, x.prog / len, G, 10), tx(cl('cl.learned', { a: x.prog, b: len }), 14, L.muted, { wt: 700 })) : null,
+        ...(later && !again ? [row({ jc: 'c' }, link(L, cl('cl.hearNow'), tp.on(() => { haptic(6); early = x.id; scr.paint(); })))] : [
         again ? tx(cl('cl.hearAgain'), 14, L.muted, { wt: 700 }) : null,
         goodAgain((good) => mark(c, p, x, good, x), !!again),
-        row({ jc: 'c' }, link(L, cl('cl.part'), tp.on(() => { haptic(6); openHear(c, p, { kind: x.kind, s: x.s, a: x.a, b: Math.max(x.a, Math.round((x.a + x.b) / 2)), due: null }, x); }))));
+        row({ jc: 'c' }, link(L, cl('cl.part'), tp.on(() => { haptic(6); openHear(c, p, { kind: x.kind, s: x.s, a: x.a, b: Math.max(x.a, Math.round((x.a + x.b) / 2)), due: null }, x); })))]));
     };
     const off = p.portions.some((x) => x.kind === 'new') ? null : offer(p, 'new');
     const offerCard = p.portions.some((x) => x.kind === 'new') ? null : off ? card(L, { k: 'next', gap: 10, p: [14, 16, 16, 16] }, cap(L, cl('cl.next')), tx(what(off), 24, L.text, { wt: 900 }),

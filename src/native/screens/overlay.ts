@@ -3,7 +3,7 @@
 // browser's back close it; a new address closes it too. Text fields come through `fields` and `onField` as on any
 // kit screen.
 import { pageOver, surface, type Built, type Look, type Taps } from './base';
-import { stepBack } from '../kit';
+import { sheetLeaving, stepBack } from '../kit';
 
 /** `close(then)`: the page goes at the tap; `then` (opening where something is done: the mushaf, the tasbih, a lesson)
  *  runs once the step back over the page's history entry has landed. Run in the same tick, the late step back used to
@@ -32,6 +32,7 @@ export function overlay(sid: string, build: (tp: Taps, L: Look, close: (then?: (
     o.onClose?.();
   };
   if (leaving && history.state?.kitPage === leaving) history.replaceState({ ...history.state, kitPage: n }, '');
+  else if (sheetLeaving()) history.replaceState({ ...history.state, kitSheet: undefined, kitPage: n }, '');
   else history.pushState({ ...(history.state ?? {}), kitPage: n }, '');
   leaving = 0;
   const onPop = () => { if (history.state?.kitPage !== n) shut(); };
