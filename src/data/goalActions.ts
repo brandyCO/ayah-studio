@@ -22,7 +22,7 @@ async function play(run: () => Promise<void>, mark: () => void) {
   try { await run(); } finally {
     playing = false;
     mark();
-    void import('../ui/nudges').then((m) => m.maybeAskNudges());
+    void import('../ui/nudges').then((m) => m.afterGoodMoment());
   }
 }
 /** A chest's tier as it opens (Duolingo's upgrading chest, doc item 22: free, never sold). It starts Common and gets 4 tries

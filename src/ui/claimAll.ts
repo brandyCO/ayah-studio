@@ -104,6 +104,6 @@ export async function claimEverything(): Promise<{ n: number; later: boolean }> 
   window.dispatchEvent(new Event('journey-changed'));
   const [{ harvest }, { pieceArt }] = await Promise.all([import('./harvest'), import('./wardrobeCard')]);
   await harvest(all.map((c) => ({ label: c.label, light: c.light, art: c.piece ? pieceArt(c.piece, 40) : undefined })));
-  void import('./nudges').then((m) => m.maybeAskNudges());
+  void import('./nudges').then((m) => m.afterGoodMoment());
   return { n: all.length, later };
 }

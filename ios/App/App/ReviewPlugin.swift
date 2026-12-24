@@ -10,6 +10,7 @@ public class ReviewPlugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "Review"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "ask", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "notifSettings", returnType: CAPPluginReturnPromise),
     ]
 
     @objc func ask(_ call: CAPPluginCall) {
@@ -19,6 +20,14 @@ public class ReviewPlugin: CAPPlugin, CAPBridgedPlugin {
             guard let scene else { call.reject("no active scene"); return }
             AppStore.requestReview(in: scene)
             call.resolve(["shown": true])
+        }
+    }
+
+    /// The app's own notification settings (src/ui/nudges.ts), once the system no longer shows its prompt.
+    @objc func notifSettings(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard let url = URL(string: UIApplication.openNotificationSettingsURLString) else { call.reject("no url"); return }
+            UIApplication.shared.open(url) { ok in ok ? call.resolve() : call.reject("not opened") }
         }
     }
 }

@@ -273,7 +273,10 @@ export function openThanksNative(later = false) {
 
 /** Reminders, asked in context (design guidelines 2026-12-22: after a good moment, with the reason, never as the app
  *  opens): the person's own character with a thumbs up, why the notes help, Yes please / Not now. */
-export function openNotesAskNative(o: { yes: () => void; no?: () => void }) {
+/** Our reminders ask (ui/nudges.ts askNotes; when, in data/notesAsk.ts). Duolingo's sheet as in Marwan's screenshot 01:
+ *  the user's own character, one bold line saying why now, one sentence, one bright button and a quiet text button
+ *  under it (never two equal buttons). `bell`: the bell badge (not on the "open settings" ask). */
+export function openNotesAskNative(o: { title: string; body: string; yes: string; no: string; bell?: boolean; onYes: () => void; onNo?: () => void }) {
   void (async () => {
     const f = await import('../../ui/figure');
     const code = (() => { try { return localStorage.getItem('rankFigure'); } catch { return null; } })();
@@ -285,18 +288,18 @@ export function openNotesAskNative(o: { yes: () => void; no?: () => void }) {
       const g = d.firstElementChild as SVGElement | null; g?.setAttribute('width', String(W)); g?.setAttribute('height', String(Hh));
       return d;
     }, W, Hh).catch(() => '');
-    const bellK = await iconArt('bell', 18, '#ffffffff');
+    const bellK = o.bell === false ? '' : await iconArt('bell', 18, '#ffffffff');
     let answered = false;
     nativeSheet(async (tp, L, close) => colN({ gap: 12, al: 'c', p: [6, 4, 4, 4] },
-      me ? colN({ al: 'c', anim: 'pop' }, img(me, W, Hh)) : null,
-      row({ gap: 8, al: 'c' },
-        colN({ w: 30, h: 30, r: 15, bg: L.accent, al: 'c', jc: 'c', anim: 'pop' }, img(bellK, 18)),
-        tx(t('nudge.askTitle'), 22, L.text, { wt: 900, ta: 'c' })),
-      tx(t('nudge.askBody'), 15, L.muted, { ta: 'c', lh: 22 }),
-      colN({ gap: 10, w: Math.min(innerWidth, 640) - 44, p: [6, 0, 0, 0] },
-        bigBtn(L, t('nudge.yes'), tp.on(() => { haptic(8); answered = true; close(); o.yes(); })),
-        bigBtn(L, t('nudge.notNow'), tp.on(() => { haptic(6); answered = true; close(); o.no?.(); }), { on: false }))),
-      () => { if (!answered) o.no?.(); });
+      me ? colN({ al: 'c', anim: 'pop' }, img(me, W, Hh),
+        bellK ? colN({ abs: [6, null, null, 4], w: 34, h: 34, r: 17, bg: L.accent, al: 'c', jc: 'c', anim: 'pop' }, img(bellK, 18)) : null) : null,
+      tx(o.title, 22, L.text, { wt: 900, ta: 'c' }),
+      tx(o.body, 15, L.muted, { ta: 'c', lh: 22 }),
+      colN({ gap: 4, w: Math.min(innerWidth, 640) - 44, p: [6, 0, 0, 0] },
+        bigBtn(L, o.yes, tp.on(() => { haptic(8); answered = true; close(); o.onYes(); })),
+        colN({ minH: 48, al: 'c', jc: 'c', tap: tp.on(() => { haptic(6); answered = true; close(); o.onNo?.(); }), label: o.no },
+          tx(o.no.toUpperCase(), 15, L.accent, { wt: 900, ls: 0.6, ta: 'c' })))),
+      () => { if (!answered) o.onNo?.(); });
   })();
 }
 

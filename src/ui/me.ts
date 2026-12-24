@@ -685,7 +685,7 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
     } finally {
       playing = false;
       mark();
-      void import('./nudges').then((m) => m.maybeAskNudges());
+      void import('./nudges').then((m) => m.afterGoodMoment());
     }
   };
   const openAdhkarSession = (p: 's' | 'm') => { haptic(); void import('./adhkar').then((m) => m.openAdhkar(p)); };
@@ -730,7 +730,7 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
       claimGoal(id, n);
     } finally {
       playing = false;
-      void import('./nudges').then((m) => m.maybeAskNudges());
+      void import('./nudges').then((m) => m.afterGoodMoment());
     }
   };
   const claimGoalRow = (g: GoalProgress, from?: Element) => {

@@ -1,5 +1,10 @@
 package com.brandyco.ayahstudio;
 
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.Settings;
+
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -27,5 +32,25 @@ public class ReviewPlugin extends Plugin {
                 call.resolve(r);
             }));
         });
+    }
+
+    /** The app's own notification settings (src/ui/nudges.ts): where reminders are turned back on once the phone
+     *  stops showing its permission prompt (refused twice on Android 13+). Older phones open the app's details page. */
+    @PluginMethod
+    public void notifSettings(PluginCall call) {
+        try {
+            Intent i;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                i.putExtra(Settings.EXTRA_APP_PACKAGE, getContext().getPackageName());
+            } else {
+                i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getContext().getPackageName(), null));
+            }
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("no settings", e);
+        }
     }
 }

@@ -133,3 +133,14 @@ html.lite .ob-sky { display: none; }
 .ob-hifz { display: grid; gap: 4px; padding-bottom: 8px; }
 .ob-hifz .spinner { justify-self: center; margin: 24px; }
 .ob-hifz .hg-promise { margin-top: 14px; }
+/* The reminders step's sample notification: a light card as the phone shows it, tilted in like it just arrived. */
+.ob-note { display: flex; gap: 12px; align-items: flex-start; align-self: center; width: min(100% - 48px, 360px); margin: 14px auto 0;
+  padding: 12px 14px; border-radius: 18px; background: var(--card, #fff); border: 1px solid var(--line, rgba(0,0,0,.08));
+  animation: ob-note-in .42s cubic-bezier(.2,.9,.3,1.2) both; }
+.ob-note-ic { flex: none; width: 32px; height: 32px; border-radius: 9px; background: var(--accent); color: #fff; display: grid; place-items: center; }
+.ob-note-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; text-align: start; }
+.ob-note-txt small { font-size: 12px; font-weight: 700; color: var(--muted); }
+.ob-note-txt b { font-size: 15px; font-weight: 900; }
+.ob-note-txt span { font-size: 14px; line-height: 1.35; }
+@keyframes ob-note-in { from { opacity: 0; transform: translateY(-14px) rotate(-1.5deg); } }
+@media (prefers-reduced-motion: reduce) { .ob-note { animation: none; } }
