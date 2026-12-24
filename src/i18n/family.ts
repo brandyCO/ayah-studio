@@ -171,6 +171,8 @@ const en = {
   'fy.recFirst': 'Your first {surah}. We\'ll keep it.',
   'fy.recNext': 'They can listen now. We\'ll tell you when someone sends a heart.',
   'fy.recNextOff': 'It\'s safe on this phone. It goes to your family when you\'re back online.',
+  'fy.recSaved': 'Saved in your album',
+  'fy.recAlone': 'Your family will hear it when they join.',
   'fy.recQueued': 'Not sent yet. We\'ll try again.',
   'fy.recMic': 'Allow the microphone to record.',
   'fy.recSpace': 'Free up 5 MB on your phone to record.',
@@ -403,6 +405,8 @@ const ar: Partial<Record<FamKey, string>> = {
   'fy.recFirst': 'أول تلاوة لك من {surah}. سنحتفظ بها.',
   'fy.recNext': 'يمكنهم الاستماع الآن. سنخبرك حين يصلك قلب.',
   'fy.recNextOff': 'هي محفوظة على هذا الهاتف، وتصل إلى عائلتك حين تعود إلى الإنترنت.',
+  'fy.recSaved': 'حُفظت في ألبومك',
+  'fy.recAlone': 'ستسمعها عائلتك حين تنضمّ.',
   'fy.recQueued': 'لم تُرسل بعد. سنحاول مرة أخرى.',
   'fy.recMic': 'اسمح باستخدام الميكروفون للتسجيل.',
   'fy.recSpace': 'أفرغ 5 ميغابايت في هاتفك لتسجّل.',
@@ -467,7 +471,10 @@ const ar: Partial<Record<FamKey, string>> = {
   'fy.waiting': 'جديد من عائلتك',
 };
 
+/** A surah's name inside an Arabic sentence, as it is written in one: «سورة الإخلاص», without the marks its title carries. */
+const inLine = (s: string) => s.replace(/[\u064b-\u0652\u0670]/g, '').replace(/\u0671/g, '\u0627');
 export function fyt(key: FamKey, vars?: Record<string, string | number>): string {
+  if (vars?.surah && lang() === 'ar') vars = { ...vars, surah: inLine(String(vars.surah)) };
   const s = (lang() === 'ar' ? ar[key] : tr('family', key)) ?? en[key];
   return fill(s, vars);
 }

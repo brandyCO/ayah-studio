@@ -4,7 +4,7 @@
 import { colN, row, type N } from '../nativeUi';
 import { alpha, iconArt, img, mix, SEP, svgArt, tx, type Built, type Look, type Taps } from './base';
 import { overlay } from './overlay';
-import { box, dockOf, groupBand, INFO, lineOf, mainBtn, objArt, pickChip, plainBtn, rowsBox, say, SIDE, STOP, textBtn, VIOLET, waveN } from './peopleParts';
+import { act, box, dockOf, groupBand, INFO, lineOf, mainBtn, objArt, pickChip, plainBtn, posePic, reached, rowsBox, say, SIDE, STOP, textBtn, VIOLET, waveN } from './peopleParts';
 import { archBack, bandBar, failed, firstName, memberOf, metaKept, needMeta } from './familyNative';
 import { ask, plainBar, plainTitle, shareChoice } from './familyFlows';
 import { pickSurah } from './familyCheer';
@@ -182,6 +182,7 @@ export function openRecite(surah0 = 0) {
     try {
       const r = await famSendRecording({ blob, surah, from, to, secs });
       result = r || null; step = 'sent'; haptic(14);
+      act(pg, 'fam-rs', (a) => a.grateful(), 700);
     } catch (e) { failed(e); } finally { busy = false; pg.paint(); }
   };
   /** This recitation, to listen to before it is sent, and once it is. */
@@ -201,12 +202,19 @@ export function openRecite(surah0 = 0) {
         dock: dockOf(L, share ? mainBtn(fyt('fy.shareBtn'), tp.on(say(() => close(() => shareChoice())))) : mainBtn(fyt('fy.close'), tp.on(say(() => close())))) };
     }
     if (step === 'sent') {
-      const others = st.members.filter((m) => !m.me).slice(0, 4), H = 260, wait = !result && (await famWaiting()) > 0;
+      // Everyone gathers round to listen, one after another; what happens next is said plainly.
+      const others = st.members.filter((m) => !m.me), H = 268, wait = !result && (await famWaiting()) > 0, alone = !others.length;
+      const band = await groupBand(tp, L, [{ id: 'me', code: mine(), me: true }, ...others.map((m, n) => ({ id: m.mid, code: m.figure, off: !m.figure, ...(wait ? {} : { pose: 'listen' as const, ad: 0.35 + n * 0.18 }) }))], { W, H, c: VIOLET, ghost: FOLK[1][0], back: await archBack(W, H), id: 'fam-rs' });
+      const starK = await objArt('report', 34);
       return { top: await bandBar(tp, '', () => close()), bg: L.bg,
-        body: colN({ gap: 0 }, await groupBand(tp, L, [{ id: 'me', code: mine(), me: true }, ...others.map((m) => ({ id: m.mid, code: m.figure ?? FOLK[1][0], off: !m.figure }))], { W, H, c: VIOLET, ghost: FOLK[1][0], back: await archBack(W, H), id: 'fam-rs' }),
-          colN({ p: [26, SIDE, 28, SIDE], gap: 6 }, tx(fyt(wait ? 'fy.recQueued' : 'fy.recSent'), 26, L.text, { wt: 900, ta: 'c', lh: 32 }), result?.first ? tx(fyt('fy.recFirst', { surah: name }), 17, L.muted, { wt: 700, ta: 'c', lh: 24 }) : null,
-            // What was sent, to hear once more.
-            blob ? colN({ p: [14, 0, 0, 0] }, await heard(tp, L, blob, name)) : null)),
+        body: colN({ gap: 0 }, band,
+          colN({ p: [24, SIDE, 28, SIDE], gap: 20 },
+            colN({ gap: 8, p: [0, 8, 0, 8] }, tx(fyt(wait ? 'fy.recQueued' : alone ? 'fy.recSaved' : 'fy.recSent'), 26, L.text, { wt: 900, ta: 'c', lh: 32 }),
+              tx(fyt(wait ? 'fy.recNextOff' : alone ? 'fy.recAlone' : 'fy.recNext'), 16, L.muted, { wt: 700, ta: 'c', lh: 23 })),
+            wait || alone ? null : await reached(L, others.map((m) => ({ id: m.mid, name: m.name, code: m.figure }))),
+            // What was sent, to hear once more, and that it is kept when it is the first of its surah.
+            colN({ gap: 12 }, blob ? await heard(tp, L, blob, name) : null,
+              result?.first ? row({ k: 'first', gap: 12, al: 'c', p: [2, 8, 0, 8] }, img(starK, 34), tx(fyt('fy.recFirst', { surah: name }), 16, L.text, { wt: 800, grow: 1, lh: 22 })) : null))),
         dock: dockOf(L, mainBtn(fyt('fy.continue'), tp.on(say(() => close())))) };
     }
     // A short passage is written larger while it is recited, so it reads at arm's length. The Bismillah stands over a surah
@@ -221,6 +229,7 @@ export function openRecite(surah0 = 0) {
         dock: dockOf(L, bars(L, live, W - 2 * SIDE), row({ k: 'live', gap: 9, al: 'c', jc: 'c' }, colN({ w: 13, h: 13, r: 7, bg: STOP[0], fit: true, anim: 'pulse' }), tx(lengthText(secs), 17, L.text, { wt: 900, ln: 1, fit: true })), mainBtn(fyt('fy.recStop'), tp.on(say(() => void stop())), { c: STOP })) };
     }
     if (step === 'hear') {
+      st.members.filter((m) => !m.me).forEach((m, n) => { if (m.figure) void posePic(m.figure, Math.round([166, 166, 152, 152, 140][n] / 1.31), 'listen'); });
       return { top: await plainTitle(tp, L, name, leave), bg: L.bg,
         body: colN({ p: [8, SIDE, 28, SIDE], gap: 16 },
           await heard(tp, L, blob!, fyt('fy.recListen')),

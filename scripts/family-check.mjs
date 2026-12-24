@@ -123,19 +123,22 @@ const run = async () => {
     await ctx.close();
   };
   const L = lang === 'ar' ? { cheer: 'تشجيع', dua: 'دعاء', goal: 'هدف' } : { cheer: 'Cheer', dua: "Du'a", goal: 'Goal' };
+  // Opens a page by its own function (the taps are checked apart, `taps`), or presses its main button.
+  const go = (p, what) => p.evaluate(async (what) => {
+    const F = await import('/src/native/screens/familyFlows.ts'), R = await import('/src/native/screens/familyRecite.ts'), W = await import('/src/native/screens/familyReport.ts'), C = await import('/src/native/screens/familyCheer.ts');
+    const { fyt } = await import('/src/i18n/family.ts');
+    const tap = (k) => globalThis.__nuiTap(fyt(k));
+    return ({ album: () => R.openAlbum(), recite: () => R.openRecite(112), report: () => W.openReport(), cheer: () => C.openCheer('m2'), dua: () => C.openCheer('m2', 'dua'), say: () => tap('fy.send'), heart: () => tap('fy.heart'), settings: () => F.settings(), invite: () => F.invite(), create: () => F.create(), join: () => F.join(), share: () => F.shareChoice(),
+      rec: () => tap('fy.recStart'), stop: () => tap('fy.recStop'), send: () => tap('fy.recSend') })[what]();
+  }, what);
   scene('board', server(fig), {}, async (p) => { await shot(p, 'board', true); });
   scene('intro', server(fig, { in: false }), {}, async (p) => { await shot(p, 'intro', true); });
   scene('alone', server(fig, { alone: true, share: false, recs: [], goals: [], reports: 0 }), {}, async (p) => { await shot(p, 'alone', true); });
-  scene('member', server(fig), {}, async (p) => { await tap(p, `${NAMES.a}.`); await shot(p, 'member', true); await tap(p, L.cheer); await shot(p, 'cheer', true); await tap(p, L.dua); await shot(p, 'dua'); });
+  scene('member', server(fig), {}, async (p) => { await tap(p, `${NAMES.a}.`); await shot(p, 'member', true); await tap(p, L.cheer); await shot(p, 'cheer', true); });
+  scene('dua', server(fig), {}, async (p) => { await go(p, 'dua'); await shot(p, 'dua'); await go(p, 'say'); await p.waitForTimeout(1800); await shot(p, 'dua-sent', true); });
+  scene('cheersent', server(fig), {}, async (p) => { await go(p, 'cheer'); await p.waitForTimeout(900); await go(p, 'say'); await p.waitForTimeout(1600); await shot(p, 'cheer-sent', true); });
+  scene('cheeroff', server(fig), {}, async (p, S) => { await go(p, 'cheer'); await p.waitForTimeout(900); S.offline = true; await go(p, 'say'); await p.waitForTimeout(2600); await shot(p, 'cheer-offline'); });
   scene('goal', server(fig, { goals: [] }), {}, async (p) => { await tap(p, `${NAMES.a}.`); await p.waitForTimeout(700); await tap(p, L.goal); await shot(p, 'goal'); });
-  // Opens a page by its own function (the taps are checked apart, `taps`), or presses its main button.
-  const go = (p, what) => p.evaluate(async (what) => {
-    const F = await import('/src/native/screens/familyFlows.ts'), R = await import('/src/native/screens/familyRecite.ts'), W = await import('/src/native/screens/familyReport.ts');
-    const { fyt } = await import('/src/i18n/family.ts');
-    const tap = (k) => globalThis.__nuiTap(fyt(k));
-    return ({ album: () => R.openAlbum(), recite: () => R.openRecite(112), report: () => W.openReport(), settings: () => F.settings(), invite: () => F.invite(), create: () => F.create(), join: () => F.join(), share: () => F.shareChoice(),
-      rec: () => tap('fy.recStart'), stop: () => tap('fy.recStop'), send: () => tap('fy.recSend') })[what]();
-  }, what);
   scene('album', server(fig), {}, async (p) => { await go(p, 'album'); await shot(p, 'album', true); });
   scene('recite', server(fig), {}, async (p, S) => { await go(p, 'recite'); await shot(p, 'recite'); await go(p, 'rec'); await p.waitForTimeout(3500); await shot(p, 'reciting'); await go(p, 'stop'); await shot(p, 'recited'); await go(p, 'send'); await p.waitForTimeout(900); await shot(p, 'recite-sent'); console.log('  sent:', JSON.stringify(S.calls.filter(([f]) => /storage|recording_add/.test(f)))); });
   scene('report', server(fig), {}, async (p) => { await go(p, 'report'); await shot(p, 'report', true); });
@@ -146,7 +149,8 @@ const run = async () => {
   scene('link', server(fig, { in: false }), { hash: '#/fj/AbCdEfGh12345678' }, async (p) => { await shot(p, 'link'); });
   scene('out', server(fig, { in: false }), { signedOut: true }, async (p) => { await shot(p, 'out'); });
   scene('share', server(fig, { share: false }), {}, async (p) => { await go(p, 'share'); await shot(p, 'share'); });
-  scene('received', server(fig, { cheers: [{ id: 5, from: 'm2', kind: 'dua', line: 2, at: iso(-0.1) }] }), {}, async (p) => { await p.waitForTimeout(900); await shot(p, 'received'); });
+  scene('received', server(fig, { cheers: [{ id: 5, from: 'm2', kind: 'dua', line: 2, at: iso(-0.1) }] }), {}, async (p) => { await p.waitForTimeout(2400); await shot(p, 'received'); });
+  scene('gotcheer', server(fig, { cheers: [{ id: 5, from: 'm3', kind: 'cheer', line: 7, at: iso(-0.1) }] }), {}, async (p) => { await p.waitForTimeout(2400); await shot(p, 'got-cheer', true); await go(p, 'heart'); await shot(p, 'heart-back'); });
   // Outside Family's own screens: the Me card, the settings row, the bell and where its entries lead.
   const cheer = { cheers: [{ id: 5, from: 'm2', kind: 'dua', line: 2, at: iso(-0.1) }, { id: 6, from: 'm3', kind: 'cheer', line: 0, at: iso(-0.2) }] };
   const lit = Object.fromEntries(Array.from({ length: 9 }, (_, i) => [new Date(Date.now() - i * day).toLocaleDateString('sv', { timeZone: 'Asia/Beirut' }), { o: 1, f: 1, g: 1, c: 1 }]));

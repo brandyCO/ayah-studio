@@ -1,7 +1,8 @@
 // Pieces for screens about people learning together, drawn by the phone (docs/native.md): Family (13 and up,
 // familyNative.ts) and a teacher's class. No strings and no server calls of their own: words, pictures' codes and what a
 // tap does come from the caller. Sizes and roles from docs/style.md (flat, a chunky foot, one green button a screen).
-import { colN, gap, row, safe, type N } from '../nativeUi';
+import { colN, gap, row, safe, Ui, type N } from '../nativeUi';
+import type { StageActor } from '../stageActor';
 import { alpha, drawn, drawnLater, iconArt, img, mix, svgArt, tx, type Look, type Taps } from './base';
 import { figureSvg, bustMarkup, parse, type PoseName } from '../../ui/figure';
 import { circlePath, edge, shine, starPath, two } from '../../ui/flat';
@@ -156,7 +157,7 @@ export async function personRow(L: Look, p: Person): Promise<N> {
 
 // ---------- the group, standing together ----------
 
-export interface Stander { id: string; code: string | null; /** not sharing: only their shape */ off?: boolean; /** an empty place: a shape with a plus */ add?: boolean; /** the user's own: alive */ me?: boolean; /** comes in after this many seconds */ ad?: number; tap?: string; label?: string }
+export interface Stander { id: string; code: string | null; /** not sharing: only their shape */ off?: boolean; /** an empty place: a shape with a plus */ add?: boolean; /** the user's own: alive */ me?: boolean; /** comes in after this many seconds */ ad?: number; /** in this feeling, their hands free */ pose?: PoseName; tap?: string; label?: string }
 /** The bigger the group the smaller each, the user's own in the middle and in front, the others a step back on each side. */
 function spots(n: number, W: number): { x: number; h: number; z: number; y: number }[] {
   // The k-th person's place: 0 in the middle, then right, left, right…
@@ -175,7 +176,7 @@ export async function groupBand(tp: Taps, L: Look, people: Stander[], o: { W: nu
     const place = { abs: [null, null, 12 + s.y, x] as (number | null)[], w, h };
     const shade = colN({ abs: [null, null, 8 + s.y, Math.round(s.x - w * 0.36)], w: Math.round(w * 0.72), h: 14, r: -1, bg: '#33000000' });
     if (p.me && p.code) return { z: s.z, n: [shade, colN({ ...place, k: `s:${p.id}`, tap: p.tap, label: p.label }, tp.actor(o.id ?? 'grp-me', p.code, w, h))] };
-    const k = p.add ? await silPic(p.code ?? o.ghost, w, sil) : p.off || !p.code ? await plainPic(w, sil) : await figPic(p.code, w);
+    const k = p.add ? await silPic(p.code ?? o.ghost, w, sil) : p.off || !p.code ? await plainPic(w, sil) : p.pose ? await posePic(p.code, w, p.pose) : await figPic(p.code, w);
     return { z: s.z, n: [shade, colN({ ...place, k: `s:${p.id}`, tap: p.tap, label: p.label, ...(p.ad != null ? { anim: 'in' as const, ad: p.ad } : {}) }, img(k, w, h),
       p.add ? colN({ abs: [Math.round(h * 0.46), null, null, Math.round(w / 2 - 19)], w: 38, h: 38, r: 19, al: 'c', jc: 'c', bg: WHITE, edge: [3, mix(bg, WHITE, 0.4)] }, img(plusK, 22)) : null)] };
   }));
@@ -188,9 +189,9 @@ export async function groupBand(tp: Taps, L: Look, people: Stander[], o: { W: nu
 /** Two people facing one another at the top of a page, `a` at the line's start: what one gives the other is seen between
  *  them. `say`: words over one of them, in a bubble; `gift`: a small picture beside one of them. Both alive (unless `off`). */
 export async function duoBand(tp: Taps, L: Look, a: Stander, b: Stander, o: {
-  W: number; H: number; c: Role; back?: string; id: string; say?: { text: string; at: 'a' | 'b'; id?: string } | null; gift?: { img: string; at: 'a' | 'b'; k: string; id?: string } | null;
+  W: number; H: number; c: Role; back?: string; id: string; /** how tall they stand */ h?: number; say?: { text: string; at: 'a' | 'b'; id?: string } | null; gift?: { img: string; at: 'a' | 'b'; k: string; id?: string } | null;
 }): Promise<N> {
-  const [bg, foot] = o.c, h = 172, w = Math.round(h / 1.31), sil = mix(bg, '#ff000000', L.dark ? 0.72 : 0.78), mid = { a: Math.round(o.W * 0.27), b: Math.round(o.W * 0.73) };
+  const [bg, foot] = o.c, h = o.h ?? 172, w = Math.round(h / 1.31), sil = mix(bg, '#ff000000', L.dark ? 0.72 : 0.78), mid = { a: Math.round(o.W * 0.27), b: Math.round(o.W * 0.73) };
   const one = async (p: Stander, at: 'a' | 'b'): Promise<N[]> => {
     const x = mid[at] - w / 2;
     const place = { abs: [null, null, 12, x] as (number | null)[], w, h };
@@ -203,12 +204,29 @@ export async function duoBand(tp: Taps, L: Look, a: Stander, b: Stander, o: {
     o.back ? { ...img(o.back, o.W, o.H)!, abs: [0, null, null, 0] } : null,
     colN({ abs: [null, 0, 0, 0], h: 40, bg: foot }), ...A, ...B,
     // The words over whoever says them (or has them now), the tail pointing at them.
-    s ? colN({ k: `say:${s.at}`, id: s.id, abs: s.at === 'a' ? [null, null, 12 + h + 4, 18] : [null, 18, 12 + h + 4, null], fit: true, gap: 0,
-      p: s.at === 'a' ? [0, 48, 0, 0] : [0, 0, 0, 48] }, // never wider than the band less its margins
-      colN({ r: 20, bg: L.card, p: [13, 18, 13, 18], fit: true }, tx(s.text, 22, L.text, { wt: 900, lh: 28, ta: 'c' })),
-      row({ jc: s.at === 'a' ? 's' : 'e', al: 's', p: [0, mid.a - 18 - 14, 0, mid.a - 18 - 14] }, img(tail, 30, 19))) : null,
+    s ? colN({ k: `say:${s.at}:${s.text}`, id: s.id, anim: 'tipu', abs: s.at === 'a' ? [null, null, 12 + h + 4, 18] : [null, 18, 12 + h + 4, null], fit: true, gap: 0,
+      p: s.at === 'a' ? [0, 18, 0, 0] : [0, 0, 0, 18] }, // never wider than the band less its margins
+      colN({ r: 20, bg: L.card, p: [13, 18, 13, 18], fit: true }, tx(s.text, 20, L.text, { wt: 900, lh: 25, ta: 'c' })),
+      colN({ h: 19 }), { ...img(tail, 30, 19)!, abs: s.at === 'a' ? [null, null, 0, mid.a - 18 - 15] : [null, mid.a - 18 - 15, 0, null] }) : null,
     g ? colN({ k: `g:${g.k}:${g.at}`, id: g.id, abs: [null, null, 12 + h - 40, (g.at === 'a' ? mid.a + 34 : mid.b - 34 - 52)], w: 52, h: 52, anim: 'in' }, img(g.img, 52)) : null);
 }
+
+/** Who something reached: each one's face with a green tick, their name under it, one after another. */
+export async function reached(L: Look, people: { id: string; name: string; code?: string | null }[], ad = 0.35, step = 0.18): Promise<N> {
+  const tick = await tickArt(14);
+  return row({ k: 'reached', gap: 14, jc: 'c', al: 's', wrap: true }, ...await Promise.all(people.map(async (p, i) => colN({ k: `r:${p.id}`, w: 64, fit: true, gap: 6, al: 'c', label: p.name },
+    colN({ w: 52, h: 52, fit: true }, await disc(p, 52), colN({ k: `t:${p.id}`, abs: [null, -5, -3, null], w: 24, h: 24, r: 12, bg: GO[0], bd: [3, L.bg], al: 'c', jc: 'c', anim: 'in', ad: ad + i * step + 0.25 }, img(tick, 14))),
+    tx(p.name.trim().split(/\s+/)[0], 13, L.muted, { wt: 800, ta: 'c', ln: 1 })))));
+}
+/** Something the character in a page's `tp.actor(id)` place does, once it stands there (`late` ms from now; not at all when
+ *  the page has gone or there is no character). */
+export function act(pg: { actor(id: string): StageActor | undefined }, id: string, f: (a: StageActor) => void, late = 0) {
+  let tries = 0;
+  const go = () => { const a = pg.actor(id); if (a) f(a); else if (++tries < 20) setTimeout(go, 120); };
+  setTimeout(go, late);
+}
+/** What is given goes from one to the other: the picture in node `from` flies to where `to` is laid next (paint right after). */
+export const give = (sid: string, from: string, to: string, ms = 520) => void Ui.hero?.({ from: { sid, id: from }, to: { sid, id: to }, ms }).catch(() => {});
 
 // ---------- choices ----------
 
