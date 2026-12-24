@@ -40,7 +40,8 @@ export function mount(root: HTMLElement): () => void {
     setTimeout(() => scr.actor('sp-me')?.move('cheer'), 1500);
     setTimeout(() => { thanked = 0; scr.paint(); }, 4200);
   };
-  if (import.meta.env.DEV) (window as unknown as { __spThanks?: () => void }).__spThanks = thank;
+  // QA (emulator): localStorage supportTest=1 → window.__spThanks() plays the thank-you without a purchase.
+  if (import.meta.env.DEV || localStorage.getItem('supportTest') === '1') (window as unknown as { __spThanks?: () => void }).__spThanks = thank;
   const give = (o: Offer) => async () => {
     if (busy) return;
     busy = o.product; haptic(10); scr.paint();
