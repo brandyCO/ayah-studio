@@ -47,7 +47,7 @@ export const POINTS = { page: 10, minute: 2, surah: 30, reel: 15, lesson: 15, fl
 
 /** A player on a board. A private player shows no name or avatar (name null). */
 export interface Row { name: string | null; score: number; me: boolean; lamp?: number; pid?: string | null; xp?: number | null; tier?: number; move?: number; avatar?: number | null; frame?: number; private?: boolean; blocked?: boolean; figure?: string | null; room?: string | null; flag?: string | null; fx?: number; persona?: string; dv?: boolean; dvm?: number;
-  /** The flame streak, when the player shows it (rank_board_look). */ streak?: number | null; /** Changed their look in the last 7 days. */ fresh?: boolean; /** Bought Support Monaya (claude/devoted-critical, rank_face.sp). */ sp?: boolean }
+  /** The flame streak, when the player shows it (rank_board_look). */ flame?: number | null; /** Changed their look in the last 7 days. */ fresh?: boolean; /** Bought Support Monaya (claude/devoted-critical, rank_face.sp). */ sp?: boolean }
 export type Metric = 'all' | 'pages' | 'listen' | 'surahs' | 'reels';
 export const METRICS: Metric[] = ['all', 'pages', 'listen', 'surahs', 'reels'];
 /** This week's quest, the same for everyone (server: rank_quest). */

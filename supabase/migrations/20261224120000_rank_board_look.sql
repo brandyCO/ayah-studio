@@ -1,5 +1,5 @@
 -- The board as a shop window (Ranks selling design, Marwan 24 Dec "Okay"): each row carries, besides what it had,
---   streak  the flame streak, only when the player shows it on their profile (show bit 2) or it is their own row
+--   flame   the flame streak, only when the player shows it on their profile (show bit 2) or it is their own row
 --           (never for a private or blocked player: those faces carry neither field);
 --   fresh   true for 7 days after the player changed their character, avatar, frame or room (a small "new" mark).
 -- No new reads: both come from the row itself. look_at is stamped by a trigger, so the rank_set_* functions stay as they are.
@@ -32,7 +32,7 @@ language sql stable security definer set search_path = '' as $$
     else (select jsonb_build_object('name', p.name, 'avatar', p.avatar, 'frame', p.frame, 'figure', p.figure, 'room', p.room, 'tier', p.tier,
       'me', p.user_id = me, 'pid', p.pid, 'xp', p.total, 'lamp', p.lamp, 'flag', p.flag, 'fx', p.fx,
       'persona', case when public.rank_devoted_persona(p.persona) and not d.on then 'calm' else p.persona end, 'dv', d.on, 'dvm', case when d.on then public.devoted_months(p.user_id) else 0 end,
-      'streak', case when p.show & 2 = 2 or p.user_id = me then p.streak else null end,
+      'flame', case when p.show & 2 = 2 or p.user_id = me then p.streak else null end,
       'fresh', coalesce(p.look_at > now() - interval '7 days', false))
       from (select coalesce((public.devoted_state(p.user_id)->>'on')::boolean, false) as on) d) end;
 $$;
