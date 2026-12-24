@@ -4,8 +4,9 @@
 // The head is drawn twice, turned aside and nearly facing us; a big turn changes from one drawing to the other while it is
 // fastest, the way it is done by hand, and neither is ever bent far.
 import { Egg, Lathe, View, mass, poly, soften, type P2, type P3 } from '../costume3d';
-import { HOOD, LOOKS, SAND, SUIT_STANCE, TORSO, camelSuit, hoodOf, type SuitPose } from './camelSuit';
+import { BALL, HEM, HOOD, HUMP, LOOKS, SAND, SUIT_STANCE, TORSO, camelSuit, hoodOf, type SuitPose } from './camelSuit';
 import type { Fig, Xp } from './common';
+import type { Acting } from './suitFace';
 import { expR, mat, type Mat, type V3 } from '../rig/skeleton';
 import type { ChainSpec } from '../rig/chain';
 import { skin, type Part, type Pic, type Skin, type Strip, type Weights } from '../rig/mesh';
@@ -24,8 +25,8 @@ const sleeveOf = (i: number): V3[] => { const { s, e, h } = H.arms[i], l = Math.
 export const ARMS = [sleeveOf(0), sleeveOf(1)], REST = {
   pelvis: spine(146), waist: spine(126), chest: spine(100), neck: spine(66), head: [0, 56, 0] as V3, seat: [H.head!.x! + VIEW.stand(56)[0] * VIEW.c, 56, 0] as V3, tilt: H.head!.tilt!,
   hip: [leg(0, 0), leg(1, 0)], knee: [leg(0, 1), leg(1, 1)], ankle: [leg(0, 2), leg(1, 2)],
-  // (the toes: what a foot turns about; which way it points)
-  toe: [0, 1].map((i): V3 => { const a = H.legs[i][2], y = ((i ? 1 : -1) * H.feet![i].yaw * Math.PI) / 180; return at(VIEW, [a[0] + Math.sin(y) * 30, 214, a[2] + Math.cos(y) * 30]); }),
+  // (the ball of the foot: what it turns about; which way it points)
+  toe: [0, 1].map((i): V3 => { const a = H.legs[i][2], y = ((i ? 1 : -1) * H.feet![i].yaw * Math.PI) / 180; return at(VIEW, [a[0] + Math.sin(y) * BALL, 214, a[2] + Math.cos(y) * BALL]); }),
   way: [0, 1].map((i): V3 => { const y = ((i ? 1 : -1) * H.feet![i].yaw * Math.PI) / 180, p: P3 = [Math.sin(y), 0, Math.cos(y)]; return [VIEW.x(p), 0, VIEW.z(p)]; }),
 };
 
@@ -36,7 +37,9 @@ const across = (q: V3[]) => q.map(flat);
 const grip = ((): V3 => { const [, e, w] = ARMS[0], a = Math.atan2(w[1] - e[1], w[0] - e[0]); return [w[0] + Math.cos(a) * 23, w[1] + Math.sin(a) * 23, 0]; })(), stem = (u: number): V3 => { const r = (H.branch! * Math.PI) / 180, w = -0.0028 * u * u; return [grip[0] + u * Math.cos(r) - w * Math.sin(r), grip[1] + u * Math.sin(r) + w * Math.cos(r), 0]; };
 export const CHAINS: Record<string, { on: string; s: ChainSpec }> = {
   tail: { on: 'pelvis', s: { pts: across(inBody([0, 138, -34], [0, 155, -50], [0, 169, -72], [0, 178, -97], [0, 175, -124], [0, 163, -147], [0, 145, -158], [0, 124, -152])), firm: [26, 16], keep: 0.6, most: 0.3 } },
-  hump: { on: 'chest', s: { pts: inBody([0, 112, -58], [0, 84, -78], [0, 52, -88], [0, 22, -92]), firm: [34, 22], keep: 0.26, most: 0.14 } },
+  hump: { on: 'chest', s: { pts: inBody([0, 112, -58], [0, 84, -78], [0, 52, -88], [0, 22, -92]), firm: [27, 16], keep: 0.26, most: 0.2 } },
+  // (the tassels round its cloth swing as one: this is how far)
+  fringe: { on: 'hump.1', s: { pts: across(inBody([14, 88, -84], [14, 106, -84])), firm: [15, 15], keep: 0.2, most: 0.7, weight: 900 } },
   wool: { on: 'chest', s: { pts: inBody([0, 54, 0], [0, 78, 0], [0, 106, 0]), firm: [34, 21], keep: 0.34, most: 0.16 } },
   ear0: { on: 'head', s: { pts: inHead([-46, -81, -24], [-58, -87, -25], [-74, -94, -26], [-94, -103, -28]), firm: [36, 24], keep: 0.32, most: 0.35 } },
   ear1: { on: 'head', s: { pts: inHead([46, -81, -24], [58, -87, -25], [74, -94, -26], [94, -103, -28]), firm: [36, 24], keep: 0.32, most: 0.35 } },
@@ -49,12 +52,12 @@ export const CHAINS: Record<string, { on: string; s: ChainSpec }> = {
 /** The camel's own mouth, moved on its head: its two upper lips, the lower one. */
 export const MOUTH: Record<string, V3> = { lip0: at(HEADS[0], [-10, -62, 84]), lip1: at(HEADS[0], [10, -62, 84]), jaw: at(HEADS[0], [0, 52, 20]) };
 const LINKS = Object.keys(CHAINS).flatMap((k) => CHAINS[k].s.pts.slice(1).map((_, i) => `${k}.${i}`));
-export const BONES = ['pelvis', 'waist', 'chest', 'neck', 'head', 'hip0', 'knee0', 'foot0', 'hip1', 'knee1', 'foot1', 'fore0', 'hand0', 'fore1', 'hand1', 'floor', 'sole0', 'sole1', ...Object.keys(MOUTH), ...LINKS];
+export const BONES = ['pelvis', 'waist', 'chest', 'neck', 'head', 'hip0', 'knee0', 'foot0', 'hip1', 'knee1', 'foot1', 'fore0', 'hand0', 'fore1', 'hand1', 'floor', 'sole0', 'sole1', 'ball0', 'ball1', 'cuff0', 'cuff1', ...Object.keys(MOUTH), ...LINKS];
 const floorAt = (i: number): V3 => [REST.ankle[i][0] + 2, 215, 0];
 /** Each bone's joint where the pieces were drawn. */
 export const RESTS: Record<string, V3> = {
   pelvis: REST.pelvis, waist: REST.waist, chest: REST.chest, neck: REST.neck, head: REST.head, hip0: REST.hip[0], knee0: REST.knee[0], foot0: REST.toe[0], hip1: REST.hip[1], knee1: REST.knee[1], foot1: REST.toe[1],
-  fore0: ARMS[0][2], hand0: ARMS[0][2], fore1: ARMS[1][2], hand1: ARMS[1][2], floor: [REST.pelvis[0], 216, 0], sole0: floorAt(0), sole1: floorAt(1), ...MOUTH,
+  fore0: ARMS[0][2], hand0: ARMS[0][2], fore1: ARMS[1][2], hand1: ARMS[1][2], floor: [REST.pelvis[0], 216, 0], sole0: floorAt(0), sole1: floorAt(1), ball0: REST.toe[0], ball1: REST.toe[1], cuff0: REST.ankle[0], cuff1: REST.ankle[1], ...MOUTH,
   ...Object.fromEntries(Object.keys(CHAINS).flatMap((k) => CHAINS[k].s.pts.slice(0, -1).map((p, i) => [`${k}.${i}`, p]))),
 };
 /** Where a chain's bone has its joint. */
@@ -115,17 +118,7 @@ function sleevePic(lit: number): Pic {
 }
 
 /** One face of his: its drawing of the head, what it does, where it looks. */
-export interface Face { head: 0 | 1; xp: Xp; gaze?: [number, number]; lid?: number; /** A mouth of the scene's own: wide open for joy, open in alarm, turned down; or on its way to one of these. */ mouth?: 'cheer' | 'gasp' | 'part' | 'oh' | 'worry' }
-/** His mouth of a feeling (figure.ts: `wow` and `excited` for an open one, `think` and `dua` for a line) made another. */
-function mouthed(face: string, m?: Face['mouth']): string {
-  if (!m) return face;
-  if (m === 'worry') return face.replace(/M-6\.9,[\d.]+ Q5,[\d.]+ 16\.9,[\d.]+/g, 'M-7,43.5 Q3,34 17,40.5');
-  const [d, teeth, tongue] = ({
-    cheer: ['M-13,32 Q5,31 26,27 Q27,52 8,53 Q-13,51 -13,32 Z', 11, [8, 53, 12, 7]], gasp: ['M-9,46 Q-10,32 5,30.5 Q22,29 21,44 Q19,49 6,49.5 Q-8,50 -9,46 Z', 8.5, [7, 51, 10, 5]],
-    part: ['M-9,35 Q6,34 21,31.5 Q22,43 8,44 Q-8,44 -9,35 Z', 9.5, [8, 46, 9, 4]], oh: ['M-3,43 Q-4,35 6,34 Q17,33 16,42 Q14,46 6,46 Q-2,46.5 -3,43 Z', 0, [7, 48, 7, 4]],
-  } as const)[m];
-  return face.replace(/M-12,34 Q5,32 25,30[^"]*Z/g, d).replace(/<rect x="-17" y="26" width="44" height="[\d.]+" rx="3" fill="#fff"\/>(<ellipse [^>]*\/>)?/g, () => { const [x, y, a, b] = tongue; return `<rect x="-17" y="26" width="46" height="${teeth}" rx="3" fill="#fff"/><ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="#F15A5A"/>`; });
-}
+export interface Face { head: 0 | 1; xp: Xp; gaze?: [number, number]; lid?: number; act?: Acting }
 export interface Drawing { parts: Part[]; bones: string[]; rests: V3[] }
 
 /** This person's camel, drawn once and bound. `faces`: every face the scene uses, in the order of its param `mood`. */
@@ -136,7 +129,7 @@ export async function camelSuitDrawing(f: Fig, faces: Face[]): Promise<Drawing> 
   const G = new View(0), made = new Map<string, Pic | null>(), pic = async (key: string, svg: string | undefined) => made.set(key, await inked(svg ?? ''));
   for (const k in body) await pic(k, body[k]);
   for (const i of [0, 1]) for (const k in heads[i]) if (k !== 'face') await pic(`${k}@${i}`, heads[i][k]);
-  for (const [j, q] of faces.entries()) { const rig: Record<string, string> = {}; hoodOf(f, HEADS[q.head], pose({ rig, xp: q.xp, head: { gaze: q.gaze, look: q.lid === undefined ? undefined : { lid: q.lid } } })); await pic(`face${j}`, mouthed(rig.face, q.mouth)); }
+  for (const [j, q] of faces.entries()) { const rig: Record<string, string> = {}; hoodOf(f, HEADS[q.head], pose({ rig, xp: q.xp, head: { gaze: q.gaze, look: q.lid === undefined ? undefined : { lid: q.lid } }, act: q.act })); await pic(`face${j}`, rig.face); }
   type Opt = Omit<Parameters<typeof skin>[4], 'cols' | 'rows'> & { cell?: number };
   const make = (key: string, view: View, o: Opt): Skin[] => { const p = made.get(key); if (!p) return []; const c = o.cell ?? 14; return [skin(key, p, BONES, view, { ...o, cols: Math.max(2, Math.round(p.box[2] / c)), rows: Math.max(2, Math.round(p.box[3] / c)) })]; };
   const rigid = (b: string) => (): Weights => [[b, 1]], none = () => 0, X = (m: number): V3 => [m, 0, 0];
@@ -146,15 +139,18 @@ export async function camelSuitDrawing(f: Fig, faces: Face[]): Promise<Drawing> 
   const trunkDeep = deepLathe(TORSO, VIEW), nearLeg = deepEgg([24, 160, 4], [34, 60, 30], VIEW), fill = { by: 'breath', d: (p: V3): V3 => { const k = 0.03 * soft((p[1] - 50) / 34) * soft((158 - p[1]) / 34); return [(p[0] - REST.waist[0]) * k, -1.4 * soft((140 - p[1]) / 80), p[2] * k]; } };
   const [far, near] = [0, 1].map((i) => strip(`arm${i}`, sleevePic(1), `arm${i}`, [0, U, U + V], 0.42, 56, { other: sleevePic(-1) }));
   const floor = (name: string, bone: string, [cx, cy]: V3, rx: number, ry: number, op: number): Skin => skin(name, { svg: `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="#16243F" fill-opacity="${op}"/>`, box: [cx - rx - 1, cy - ry - 1, rx * 2 + 2, ry * 2 + 2] }, BONES, G, { cols: 1, rows: 1, deep: none, hold: rigid(bone) });
-  const foot = (key: string, i: number) => make(key, G, { deep: deepEgg([H.legs[i][2][0], 200, H.legs[i][2][2] + 10], [30, 30, 34], VIEW), hold: rigid(`foot${i}`), cell: 20 });
+  const foot = (key: string, i: number) => make(key, G, { deep: deepEgg([H.legs[i][2][0], 200, H.legs[i][2][2] + 10], [30, 30, 34], VIEW), hold: (p) => { const w = REST.way[i], b = REST.toe[i], k = soft(((p[0] - b[0]) * w[0] + (p[2] - b[2]) * w[2] + 7) / 13); return [[`foot${i}`, 1 - k], [`ball${i}`, k]]; }, cell: 5 });
   const hand = (key: string, bone: string, is?: number) => make(key, G, { deep: none, hold: rigid(bone), cell: 40, when: is === undefined ? undefined : { by: 'hand', is } });
   const chain = (key: string, k = key, cell = 7) => make(key, G, { deep: none, hold: (p) => onChain(k, p), cell });
+  // (the hump, and how low the cloth's hem is at a place across it: its tassels hang from there)
+  const humpDeep = deepEgg([0, 66, -84], [46, 56, 50], VIEW), onHump = (p: V3): Weights => { const k = soft((118 - p[1]) / 60); return [['waist', 0.5 * (1 - k)], ['chest', 0.5 * (1 - k)], ...onChain('hump', p).map(([b, w]): [string, number] => [b, w * k])]; };
+  const hems = Array.from({ length: 61 }, (_, i): P2 => { const t = ((i * 3 - 90 - VIEW.deg) * Math.PI) / 180, p = VIEW.at(HUMP.pt([Math.cos(HEM) * Math.sin(t), -Math.sin(HEM), Math.cos(HEM) * Math.cos(t)], 1.03)); return [p[0], p[1] - 3]; }), hem = (x: number) => hems.reduce((a, b) => (Math.abs(b[0] - x) < Math.abs(a[0] - x) ? b : a))[1];
   const parts: Part[] = [
     floor('floor', 'floor', [9, 217, 0], 84, 10, 0.13), floor('sole0', 'sole0', floorAt(0), 32, 6, 0.25), floor('sole1', 'sole1', floorAt(1), 32, 6, 0.25),
-    ...make('tail', G, { deep: none, hold: (p) => { const q = onChain('tail', p), tip = q.filter(([b]) => +b.slice(5) > 4).reduce((a, [, w]) => a + w, 0); return tip ? [...q.filter(([b]) => +b.slice(5) < 5), ['tail.5', tip]] : q; }, cell: 7 }), ...make('hump', G, { deep: deepEgg([0, 66, -84], [46, 56, 50], VIEW), hold: (p) => { const k = soft((118 - p[1]) / 60); return [['waist', 0.5 * (1 - k)], ['chest', 0.5 * (1 - k)], ...onChain('hump', p).map(([b, w]): [string, number] => [b, w * k])]; } }),
+    ...make('tail', G, { deep: none, hold: (p) => { const q = onChain('tail', p), tip = q.filter(([b]) => +b.slice(5) > 4).reduce((a, [, w]) => a + w, 0); return tip ? [...q.filter(([b]) => +b.slice(5) < 5), ['tail.5', tip]] : q; }, cell: 7 }), ...make('hump', G, { deep: humpDeep, hold: onHump }), ...make('fringe', G, { deep: humpDeep, hold: (p) => onHump([p[0], Math.min(p[1], hem(p[0])), p[2]]), morph: [{ by: 'fringe', d: (_, x, y) => { const q = Math.max(0, y - hem(x)); return [-q * (0.75 + 0.25 * Math.sin(x * 0.21)), -q * 0.12, 0]; } }], cell: 5 }), ...make('cloth', G, { deep: humpDeep, hold: onHump, cell: 9 }),
     ...hand('palm', 'hand0'), ...chain('branch', 'branch', 12), ...hand('grip', 'hand0'), far, ...hand('wool0', 'fore0'),
-    ...make('legFar', G, { deep: none, hold: (p) => legHold(0, p[0], p[1]), cell: 7 }), ...foot('footFar', 0),
-    ...make('body', G, { deep: (x, y) => mix(trunkDeep(x, y), nearLeg(x, y), soft((y - 134) / 26)), hold: (p) => (p[1] < 134 ? trunk(p[1]) : legHold(1, p[0], p[1])), morph: [fill], cell: 6.5 }), ...foot('footNear', 1),
+    ...make('legFar', G, { deep: none, hold: (p) => legHold(0, p[0], p[1]), cell: 7 }), ...foot('footFar', 0), ...make('wrapFar', G, { deep: none, hold: rigid('cuff0'), cell: 40 }),
+    ...make('body', G, { deep: (x, y) => mix(trunkDeep(x, y), nearLeg(x, y), soft((y - 134) / 26)), hold: (p) => (p[1] < 134 ? trunk(p[1]) : legHold(1, p[0], p[1])), morph: [fill], cell: 6.5 }), ...foot('footNear', 1), ...make('wrapNear', G, { deep: none, hold: rigid('cuff1'), cell: 40 }),
     ...['rest', 'ease', 'loose', 'half', 'open'].flatMap((k, i) => hand(k, 'hand1', i)), near, ...hand('wool1', 'fore1'),
     ...make('collar', G, { deep: deepLathe(TORSO, VIEW), hold: (p) => { const up = 1 - soft((p[1] - 52) / 34); return [['neck', up], ...onChain('wool', p).map(([b, w]): [string, number] => [b, w * (1 - up)])]; }, cell: 10 }),
   ];

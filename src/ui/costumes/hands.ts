@@ -22,15 +22,27 @@ export function gripHand(at: P2, ang: number, ax: number, skin: number, k = 1): 
   const front = f.map((d, i) => mass([d], t, { dx: -R(1.4) * (1 + 0), dy: -R(3), cast: [i < 3 ? shiftD(f[i + 1], 0.6 * k, 2.6 * k) : shiftD(thumb, 1, 2.4 * k)] })).join('');
   return { back: mass([palm], t, { dx: -R(2), dy: -R(3), cast: [shiftD(thumb, 1.5 * k, 3 * k)] }), front: front + mass([thumb], t, { dx: -R(1.5), dy: -R(2.6) }), d: [palm, ...f, thumb] };
 }
+/** A hand that holds his own hip, seen from outside: the back of it broad and close, the four fingers short, wrapped round
+ *  forward and in, their tips pressed into the cloth; the thumb is behind, out of sight. `under`: what they press on is
+ *  darker round them. */
+function heldHip(T: (x: number, y: number) => P2, W: (q: number, u?: number) => P2, t: Tone, k: number, press: string): Hand {
+  const F: [number, number, number, number][] = [[11.4, 21, 0.2, 6], [3, 24.5, 0.05, 6.3], [-5.8, 23, -0.08, 6.1], [-13.8, 17.5, -0.2, 5.4]];
+  const on = ([y, l, a]: number[], u: number, w = 0): P2 => { const b = a - 0.55 * Math.max(0, u - 0.35); return T(1 + l * u * Math.cos(b) + w * Math.sin(b), y + l * u * Math.sin(b) - w * Math.cos(b)); };
+  const f = F.map((g) => rope(Array.from({ length: 11 }, (_, i) => on(g, i / 10)), Array.from({ length: 11 }, (_, i) => (g[3] - 0.5 * (i / 10)) * k)));
+  const back = curve([W(-9), W(-9.4, 0.5), T(-9, -13.4), T(1, -17), T(6, -9), T(7, 3), T(4, 15.4), T(-7, 14.6), W(9.6, 0.5), W(9)], true);
+  const under = F.slice(0, 3).map((g) => leaf(soften([on(g, 1.25, g[3] * 0.62), on(g, 0.9, g[3] * 0.84), on(g, 0.5, g[3] * 0.92), on(g, 0.16, g[3] * 0.84)], 8), 4.6 * k)), all = [back, ...f];
+  return { back: '', front: fill(f.map((d) => shiftD(d, -0.4 * k, 3 * k)).join(''), press, ' fill-opacity=".34"') + mass(all, t, { dx: -1.2 * k, dy: -2.6 * k, cast: under }), d: all };
+}
 /** The back of a hand set on the hip: a narrow wrist, the back of it broad at the knuckles, four fingers side by side
  *  forward over the hip, the thumb up along the waist, well apart from them. `ang`: the way the fingers point, `wr` the way
  *  the forearm comes; `side`: which side of it is the thumb's (1: up, when the fingers point right). `way`: or hanging loose,
  *  its fingers half curled, or thrown wide open; `ease` and `half` are on the way between these. */
 export type HandWay = 'set' | 'ease' | 'loose' | 'half' | 'open';
-export function hipHand(at: P2, ang: number, wr: number, skin: number, side: -1 | 1, k = 1, way: HandWay = 'set'): Hand {
+export function hipHand(at: P2, ang: number, wr: number, skin: number, side: -1 | 1, k = 1, way: HandWay = 'set', press = '#B24A1E'): Hand {
   const t = skinOf(skin), c = Math.cos(ang), s = Math.sin(ang), T = (x: number, y: number): P2 => [at[0] + (x * c + y * side * s) * k, at[1] + (x * s - y * side * c) * k];
   let off = (wr - ang) * -side; while (off > Math.PI) off -= 2 * Math.PI; while (off < -Math.PI) off += 2 * Math.PI;
   const wx = -13 - 15 * Math.cos(off), wy = -15 * Math.sin(off), nx = -Math.sin(off), ny = Math.cos(off), W = (q: number, u = 1): P2 => T(-13 + (wx + 13) * u + nx * q, wy * u + ny * q);
+  if (way === 'set') return heldHip(T, W, t, k, press);
   const back = curve([W(-8.6), W(-8.8, 0.4), T(-6, -12.4), T(3, -14.6), T(8, -8), T(9, 2), T(7, 11.4), T(-2, 13.4), T(-9, 10.6), W(8.8, 0.4), W(8.6)], true);
   // (forefinger to little finger: where across, how long, how it fans out, how thick)
   const F: [number, number, number, number][] = [[8.8, 21, 0.14, 5.9], [-0.8, 24, 0.03, 6.1], [-10, 21.5, -0.08, 5.8], [-17.4, 15.5, -0.18, 5]], fan = { set: 1, ease: 1.1, loose: 1, half: 1.9, open: 2.9 }[way], curl = { set: 0.36, ease: 0.75, loose: 1.05, half: 0.42, open: -0.2 }[way], tall = { set: 1, ease: 0.97, loose: 0.94, half: 1.04, open: 1.12 }[way];

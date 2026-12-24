@@ -24,24 +24,24 @@ const OFFER: Record<Ch, number> = {
   x0: 0, y0: 0, heel0: 0, x1: 0, y1: 0, heel1: 0, lid: 0.56, ears: 0, tail: 0, life: 1, pout: 0, faceX: 0, faceY: 0, wide: 0, chin: 0, cheek: 0, brow: 0,
 };
 /** Down over his knees, the leaves pulled back to him, his eyes already on where they will go. */
-const COIL: Pose = { px: 9, py: 17, roll: 7, bend: 4, bend2: 3, twist: 5, tall: 0.95, press: 0.03, hr: 5, hy: 5, hp: -5, hh: 3, s0: 3, s1: -2, a0: 132, u0: 48, b0: 216, f0: 50, w0: -6, a1: 40, u1: 44, b1: 116, f1: 30, w1: 14, pin: 0, life: 0.2, ears: 0, lid: 0.62, tail: -0.6, brow: 0.3 };
+const COIL: Pose = { px: 9, py: 17, roll: 7, bend: 4, bend2: 3, twist: 5, tall: 0.95, press: 0.03, hr: 5, hy: 5, hp: -5, hh: 3, s0: 3, s1: -2, a0: 132, u0: 50, b0: 216, f0: 48, w0: -6, a1: 14, u1: 56, b1: 52, f1: 44, w1: -14, pin: 0, life: 0.2, ears: 0, lid: 0.62, tail: -0.6, brow: 0.3 };
 /** All of him one long line up to its nose, on his toes, the other arm thrown back. */
-const SHOW: Pose = { px: -15, py: -19, roll: -11, bend: -6, bend2: -6, twist: -7, tall: 1.06, press: -0.02, hr: -4, hy: -3, hp: 4, hx: 3, hh: -4, s0: -9, s1: -3, a0: 197, u0: 60, b0: 206, f0: 66, w0: 26, a1: 15, u1: 56, b1: 24, f1: 54, w1: -12, pin: 0, heel0: 30, heel1: 30, x0: 0, x1: 0, life: 0.12, ears: 0.34, lid: 0.18, tail: 2.6, brow: 0.8, cheek: 0.5, wide: 0.2 };
+const SHOW: Pose = { px: -15, py: -19, roll: -11, bend: -6, bend2: -6, twist: -7, tall: 1.06, press: -0.02, hr: -4, hy: -3, hp: 4, hx: 3, hh: -4, s0: -9, s1: -3, a0: 197, u0: 56, b0: 206, f0: 52, w0: 26, a1: 15, u1: 56, b1: 24, f1: 46, w1: -12, pin: 0, heel0: 40, heel1: 36, x0: 0, x1: 0, life: 0.12, ears: 0.34, lid: 0.18, tail: 2.6, brow: 0.8, cheek: 0.5, wide: 0.2 };
 /** It bends to the leaves; he holds his breath. */
-const SNIFF: Pose = { hy: -5, hp: -8, hr: -10, hx: -3, hh: 3, a0: 190, b0: 200, f0: 68, w0: 18, lid: 0.3, ears: 0.2, px: -13, py: -17, bend2: -4, brow: 1, wide: -0.3, cheek: 0, a1: 19, b1: 31 };
+const SNIFF: Pose = { hy: -5, hp: -8, hr: -10, hx: -3, hh: 3, a0: 190, b0: 200, f0: 54, w0: 18, lid: 0.3, ears: 0.2, px: -13, py: -17, bend2: -4, brow: 1, wide: -0.3, cheek: 0, a1: 19, b1: 31 };
 /** Its head goes the other way, nose high, and he goes with it: one foot off the floor, an arm in the air. */
-const SNUB: Pose = { hy: 34, hp: 9, hr: 17, hx: 9, hh: -2, lid: 0.86, ears: -0.42, pout: 1, px: 15, py: -4, roll: 12, bend: 7, bend2: 6, twist: 12, tall: 1.02, press: 0, s0: -2, s1: -10, a0: 176, u0: 58, b0: 236, f0: 58, w0: 10, a1: 8, u1: 60, b1: -30, f1: 60, w1: -14, x0: -9, y0: -25, heel0: -24, heel1: 4, tail: -0.4, life: 0.1, brow: 1, wide: 0.2, cheek: 0 };
+const SNUB: Pose = { hy: 34, hp: 9, hr: 17, hx: 9, hh: -2, lid: 0.86, ears: -0.42, pout: 1, px: 15, py: -4, roll: 12, bend: 7, bend2: 6, twist: 12, tall: 1.02, press: 0, s0: -2, s1: -10, a0: 176, u0: 54, b0: 236, f0: 50, w0: 10, a1: 8, u1: 56, b1: -30, f1: 48, w1: -14, x0: -9, y0: -22, heel0: 20, heel1: 4, tail: -0.4, life: 0.1, brow: 1, wide: 0.2, cheek: 0 };
 /** Caught: the foot is back, the weight comes the other way. */
 const CATCH: Pose = { px: -7, py: 9, roll: -5, bend: -5, bend2: -3, twist: 2, tall: 0.98, press: 0.03, y0: 0, x0: -5, heel0: 0, heel1: 0, a1: 26, b1: -14, w1: 10, a0: 150, b0: 206, w0: 0, s1: -4, hr: 13, hh: 1, tail: 0.1 };
 /** The body gives up; its nose stays high. */
-const SINK: Pose = { px: 7, py: 3, roll: -5, bend: -8, bend2: -9, twist: 0, tall: 0.95, press: 0.01, hr: 9, hx: 5.5, hy: 33, hp: 11, hh: 5, s0: 5, s1: 5, a0: 118, u0: 32, b0: 106, f0: 26, w0: -22, a1: 28, u1: 44, b1: 90, f1: 28, w1: 10, x0: -5, life: 0.5, tail: -0.5, ears: -0.25, lid: 0.8, pout: 0.3, brow: 0, wide: 0 };
+const SINK: Pose = { px: 10, py: 6, roll: -11, bend: -12, bend2: -14, twist: 0, tall: 0.96, press: 0.01, hr: 10, hx: 2, hy: 30, hp: -2, hh: 11, s0: 5, s1: 5, a0: 118, u0: 46, b0: 172, f0: 46, w0: -92, a1: 24, u1: 48, b1: 112, f1: 32, w1: -8, x0: -5, life: 0.5, tail: -0.5, ears: -0.25, lid: 0.8, pout: 0.3, brow: 0, wide: 0 };
 /** It steals a look at the leaves. */
-const PEEK: Pose = { hy: 25, hp: 3, hr: 4, hx: 0, lid: 0.3, ears: 0.26, pout: 0 };
+const PEEK: Pose = { hy: 24, hp: -3, hr: 10, hx: 0, lid: 0.3, ears: 0.26, pout: 0 };
 
 type S = Scene<Ch>;
 export const LOOP = 7.6;
 /** The scene's moments. */
-const T = { coil: 1.35, show: 1.66, sniff: 2.52, dip: 3.5, no: 3.62, catch: 4.02, sink: 4.42, peek: 5.42, see: 6.12, again: 6.4 };
+const T = { coil: 1.35, show: 1.66, sniff: 2.52, dip: 3.5, no: 3.62, catch: 4.02, sink: 4.42, sigh: 5.14, peek: 5.62, see: 6.26, again: 6.54 };
 const HEAD = (h: number, body: number, arms: number): Pose => ({ hy: h, hp: h, hr: h, hx: h, hh: h, px: body, py: body, roll: body, bend: body * 0.7, bend2: body * 0.4, twist: body * 0.5, a0: arms, b0: arms + 0.04, w0: arms + 0.07, a1: arms, b1: arms + 0.05, w1: arms + 0.09, x0: body, y0: body, heel0: body, heel1: body });
 const beats: Beat<Ch>[] = [
   { at: T.coil, in: 0.26, feel: 'soft', to: COIL },
@@ -51,8 +51,11 @@ const beats: Beat<Ch>[] = [
   { at: T.no, in: 0.2, feel: 'pop', to: SNUB, lag: HEAD(0, 0.06, 0.1) },
   { at: T.catch, in: 0.24, feel: 'pop', to: CATCH },
   { at: T.sink, in: 0.42, feel: 'soft', to: SINK },
+  // (a breath in, and all of it out: the shoulders go, the head goes with them)
+  { at: T.sigh - 0.24, in: 0.2, feel: 'soft', to: { tall: 1, s0: 0, s1: 0, hh: 7, hp: 1, py: 2 } },
+  { at: T.sigh, in: 0.34, feel: 'soft', to: { tall: 0.93, s0: 9, s1: 9, hh: 15, hp: -8, hr: 15, py: 7, faceY: 2, a0: 113, b0: 168 } },
   { at: T.peek, in: 0.2, feel: 'soft', to: PEEK },
-  { at: T.see, in: 0.16, feel: 'soft', to: { py: 9, bend: -4, bend2: -4, hh: 6, brow: 1, s0: 3, s1: 3, a0: 122, b0: 128, w0: -20 } },
+  { at: T.see, in: 0.16, feel: 'soft', to: { py: 8, tall: 0.97, bend: -5, bend2: -6, hh: 6, hp: 3, hr: 5, faceY: 0, brow: 1, s0: 3, s1: 3, a0: 128, b0: 152, w0: -30, a1: 26, b1: 108 } },
   { at: T.again, in: 0.27, feel: 'pop', to: OFFER, lag: { hy: 0.1, hp: 0.1, hr: 0.08, lid: 0.12, ears: 0.12, pin: 0.05 } },
 ];
 /** Who comes when, in an everyday move: the hips, the back, the shoulders, the arm, the hand, the head. */
@@ -60,12 +63,19 @@ const scene: S = { loop: LOOP, base: OFFER, beats, lag: { bend: 0.02, bend2: 0.0
 
 /** His faces. */
 export const FACES: Face[] = [
-  { head: 0, xp: 'happy', gaze: [-0.4, -0.35] }, { head: 0, xp: 'happy', gaze: [-0.4, -0.35], lid: 1 }, { head: 0, xp: 'think', gaze: [-0.9, 0.35] }, { head: 0, xp: 'excited', gaze: [-0.55, -0.55], mouth: 'cheer' }, { head: 0, xp: 'think', gaze: [-0.55, -0.75] },
-  { head: 1, xp: 'wow', gaze: [-0.75, -0.3], mouth: 'gasp' }, { head: 1, xp: 'wow', gaze: [0.75, 0.5], mouth: 'gasp' }, { head: 1, xp: 'dua', mouth: 'worry' }, { head: 1, xp: 'think', gaze: [0.1, -0.9], mouth: 'worry' }, { head: 1, xp: 'excited', gaze: [-0.2, -0.8] }, { head: 0, xp: 'aside', gaze: [-0.4, -0.75] }, { head: 0, xp: 'wow', gaze: [-0.75, -0.3], mouth: 'gasp' },
-  // (on the way from one to the next: 12 to joy and back, 13 to alarm, 14 his eyes going shut, 15 opening, 16 to hope, 17 half a blink)
-  { head: 0, xp: 'excited', gaze: [-0.65, -0.3], mouth: 'part' }, { head: 0, xp: 'wow', gaze: [-0.65, -0.55], mouth: 'oh' }, { head: 1, xp: 'wow', gaze: [0.3, 0.6], lid: 0.55, mouth: 'oh' }, { head: 1, xp: 'think', gaze: [0.1, -0.3], lid: 0.5, mouth: 'worry' }, { head: 1, xp: 'excited', gaze: [-0.05, -0.85], mouth: 'part' }, { head: 0, xp: 'happy', gaze: [-0.4, -0.35], lid: 0.5 },
+  // (0 hopeful, 1 a blink, 2 what he has in mind, 3 joy, 4 holding his breath)
+  { head: 0, xp: 'happy', gaze: [-0.4, -0.35] }, { head: 0, xp: 'happy', gaze: [-0.4, -0.35], act: { lids: { l: [0.72, 0.72], r: [0.72, 0.72], arch: -0.35, shut: true } } }, { head: 0, xp: 'think', gaze: [-0.9, 0.35], act: { lids: { l: [0.26, 0.16], r: [0.26, 0.16] } } },
+  { head: 0, xp: 'excited', gaze: [-0.55, -0.55], act: { mouth: 'cheer' } }, { head: 0, xp: 'think', gaze: [-0.55, -0.75], act: { lids: { l: [0, 0.36], r: [0, 0.36], arch: 0.1 } } },
+  // (5 turned away from: alarm, 6 the leaves, lost, 7 shut, 8 up at it, asking, 9 hope again)
+  { head: 1, xp: 'wow', gaze: [-0.75, -0.3], act: { mouth: 'gasp' } }, { head: 1, xp: 'wow', gaze: [-0.55, 0.7], act: { mouth: 'gasp', lids: { l: [0.02, 0.42], r: [0.02, 0.42], arch: 0.05 } } }, { head: 1, xp: 'think', gaze: [-0.5, 1], act: { mouth: 'worry', lids: { l: [0.6, 0.8], r: [0.6, 0.8], arch: -0.1, shut: true } } },
+  { head: 1, xp: 'think', gaze: [0.1, -0.9], act: { mouth: 'worry', lids: { l: [0, 0.4], r: [0, 0.4], arch: 0.1 } } }, { head: 1, xp: 'excited', gaze: [-0.2, -0.8] }, { head: 0, xp: 'aside', gaze: [-0.4, -0.75], act: { lids: { l: [0, 0.3], r: [0, 0.3], arch: 0.1 } } }, { head: 0, xp: 'wow', gaze: [-0.75, -0.3], act: { mouth: 'gasp' } },
+  // (on the way from one to the next: 12 to joy and back, 13 to alarm, 14 his eyes going down to the leaves, 15 opening, 16 to hope, 17 half a blink)
+  { head: 0, xp: 'excited', gaze: [-0.65, -0.3], act: { mouth: 'part' } }, { head: 0, xp: 'wow', gaze: [-0.65, -0.55], act: { mouth: 'oh' } }, { head: 1, xp: 'wow', gaze: [-0.55, 0.9], act: { mouth: 'oh', lids: { l: [0.14, 0.5], r: [0.14, 0.5] } } }, { head: 1, xp: 'think', gaze: [0, -0.3], act: { mouth: 'worry', lids: { l: [0.32, 0.6], r: [0.32, 0.6] } } },
+  { head: 1, xp: 'excited', gaze: [-0.05, -0.85], act: { mouth: 'part', lids: { l: [0, 0.2], r: [0, 0.2] } } }, { head: 0, xp: 'happy', gaze: [-0.4, -0.35], act: { lids: { l: [0.42, 0.42], r: [0.42, 0.42] } } },
+  // (18 the leaves he has left, 19 lower still)
+  { head: 1, xp: 'think', gaze: [-0.55, 1], act: { mouth: 'worry', lids: { l: [0.18, 0.54], r: [0.18, 0.54] } } }, { head: 1, xp: 'think', gaze: [-0.55, 1], act: { mouth: 'worry', lids: { l: [0.42, 0.68], r: [0.42, 0.68] } } },
 ];
-const MOOD: [number, number][] = [[0, 0], [0.7, 17], [0.735, 1], [0.8, 17], [0.835, 0], [T.coil - 0.05, 17], [T.coil - 0.015, 1], [T.coil + 0.07, 2], [T.show + 0.05, 12], [T.show + 0.1, 3], [T.sniff + 0.02, 12], [T.sniff + 0.07, 10], [T.sniff + 0.34, 4], [T.no + 0.03, 13], [T.no + 0.07, 5], [T.catch, 6], [T.sink + 0.08, 14], [T.sink + 0.14, 7], [T.see - 0.09, 15], [T.see - 0.04, 8], [T.see + 0.11, 16], [T.see + 0.16, 9], [T.again + 0.1, 3], [T.again + 0.46, 12], [T.again + 0.52, 0]];
+const MOOD: [number, number][] = [[0, 0], [0.7, 17], [0.735, 1], [0.8, 17], [0.835, 0], [T.coil - 0.05, 17], [T.coil - 0.015, 1], [T.coil + 0.07, 2], [T.show + 0.05, 12], [T.show + 0.1, 3], [T.sniff + 0.02, 12], [T.sniff + 0.07, 10], [T.sniff + 0.34, 4], [T.no + 0.03, 13], [T.no + 0.07, 5], [T.catch + 0.05, 6], [T.sink + 0.05, 14], [T.sink + 0.1, 18], [T.sigh - 0.06, 19], [T.sigh, 7], [T.see - 0.09, 19], [T.see - 0.05, 15], [T.see, 8], [T.see + 0.13, 16], [T.see + 0.18, 9], [T.again + 0.1, 3], [T.again + 0.46, 12], [T.again + 0.52, 0]];
 const LOOK: [number, number][] = [[0, 3], [0.95, 2], [1.12, 3], [T.show + 0.16, 1], [T.show + 0.34, 0], [T.no, 3], [T.peek - 0.05, 1], [T.peek + 0.1, 0], [T.again + 0.06, 3]];
 /** Its lids over the leaves, and its blinks. */
 const BLINK = [0.9, T.show + 0.14, T.peek - 0.06, T.again + 0.04];
@@ -73,7 +83,7 @@ const HAND: [number, number][] = [[0, 0], [T.coil + 0.03, 1], [T.coil + 0.08, 2]
 const beatsOf = (t: number, at: number, n: number, each: number) => { const q = (t - at) / each; return q < 0 || q > n ? 0 : Math.sin(q * 2 * Math.PI) * Math.min(1, q * 2, (n - q) * 2); };
 const breath = (t: number) => { const p = (((((t * 3) / LOOP) % 1) + 1) % 1); return p < 0.38 ? soft(p / 0.38) : p < 0.46 ? 1 : p < 0.94 ? 1 - soft((p - 0.46) / 0.48) : 0; };
 
-const BODY = ['pelvis', 'waist', 'chest', 'neck', 'head', 'hip0', 'knee0', 'foot0', 'hip1', 'knee1', 'foot1', 'fore0', 'hand0', 'fore1', 'hand1', 'floor', 'sole0', 'sole1'] as const;
+const BODY = ['pelvis', 'waist', 'chest', 'neck', 'head', 'hip0', 'knee0', 'foot0', 'hip1', 'knee1', 'foot1', 'fore0', 'hand0', 'fore1', 'hand1', 'floor', 'sole0', 'sole1', 'ball0', 'ball1', 'cuff0', 'cuff1'] as const;
 const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], at2 = (a: V3, deg: number, l: number): V3 => [a[0] + Math.cos(deg * D) * l, a[1] + Math.sin(deg * D) * l, 0];
 /** A turn that also makes its part wider and taller. */
 const grown = (R: number[], w: number, h: number) => R.map((x, i) => x * (i % 3 === 1 ? h : w));
@@ -112,8 +122,10 @@ export class CamelSuitMover {
     P.head = mat(turned(hr, hy, hp), add(place(P.neck, REST.neck, REST.seat), [C.hx, C.hh - br * 0.7, 0]));
     // ---- the legs: feet where they stand, knees where they were drawn
     for (const i of [0, 1] as const) {
-      const heel = C[`heel${i}`], w = REST.way[i], toe = add(REST.toe[i], [C[`x${i}`], C[`y${i}`], -REST.toe[i][2]]), R = expR([-w[2] * heel * D, 0, w[0] * heel * D]);
-      P[`foot${i}`] = mat(R, toe); const an = place(P[`foot${i}`], flat(REST.toe[i]), REST.ankle[i]), hip = place(P.pelvis, REST.pelvis, REST.hip[i]), k = joint(hip, an, LEG[i].l1, LEG[i].l2, LEG[i].side);
+      const heel = C[`heel${i}`], w = REST.way[i], toe = add(REST.toe[i], [C[`x${i}`], C[`y${i}`], -REST.toe[i][2]]), lean = (k: number) => expR([-w[2] * heel * k * D, 0, w[0] * heel * k * D]), R = lean(1);
+      P[`foot${i}`] = mat(R, toe); P[`ball${i}`] = mat(lean(heel > 0 ? Math.min(1, Math.max(0, -C[`y${i}`] / 9)) : 1), toe); // (on the floor its toes stay flat, in the air they hang)
+      const an = place(P[`foot${i}`], flat(REST.toe[i]), REST.ankle[i]), hip = place(P.pelvis, REST.pelvis, REST.hip[i]), k = joint(hip, an, LEG[i].l1, LEG[i].l2, LEG[i].side);
+      P[`cuff${i}`] = mat(lean(0.5), flat(an)); // (the wool stays round the ankle, half with the foot)
       P[`hip${i}`] = limb(REST.hip[i], REST.knee[i], flat(hip), k); P[`knee${i}`] = limb(REST.knee[i], REST.ankle[i], k, flat(an));
       P[`sole${i}`] = mat(grown(turned(0), 1 - 0.022 * Math.max(0, -C[`y${i}`]) - heel * 0.004, 1), [RESTS[`sole${i}`][0] + C[`x${i}`], 215, 0]);
     }
@@ -131,7 +143,8 @@ export class CamelSuitMover {
     const was = this.was ?? P, K = this.ch, flick = (a: number) => Math.max(0, beatsOf(t, a, 0.5, 0.26)) * 0.5;
     for (let i = 1; i < 8; i++) K.tail.bend[i] = [C.tail * (0.1 + i * 0.045) + 0.055 * Math.sin((t / LOOP) * 6 * Math.PI - i * 0.55) * (0.4 + C.life), 0];
     for (let i = 1; i < 4; i++) { K.ear1.bend[i] = [(-C.ears - flick(0.42) - flick(T.peek + 0.34)) * (i === 1 ? 1 : 0.35), 0]; K.ear0.bend[i] = [(C.ears + flick(0.6)) * (i === 1 ? 1 : 0.35), 0]; }
-    for (const k in K) K[k].step(this.now, was[CHAINS[k].on], P[CHAINS[k].on]);
+    for (const k in K) { const on = CHAINS[k].on; if (!P[on]) { const [c, i] = on.split('.'); P[on] = Float64Array.from(K[c].m[+i]); } K[k].step(this.now, was[on] ?? P[on], P[on]); }
+    const hung = K.fringe.m[0], on = P[CHAINS.fringe.on], fringe = Math.atan2(hung[3], hung[0]) - Math.atan2(on[3], on[0]);
     this.was = P;
     // ---- its mouth: it chews, sniffs at the leaves, blows out its lips
     const chew = (beatsOf(t, 0.12, 2, 0.6) + beatsOf(t, T.again + 0.62, 1, 0.58)) * 4.6, sniff = Math.max(0, beatsOf(t, T.sniff + 0.3, 1, 0.24)) + Math.max(0, beatsOf(t, T.sniff + 0.56, 1, 0.24)), puff = beatsOf(t, T.no + 0.2, 4, 0.1) * 2.6, Hm = P.head;
@@ -140,7 +153,7 @@ export class CamelSuitMover {
     // ---- the faces
     const head = hy > SWAP ? 1 : 0, look = since(LOOK, t), shut = Math.max(...BLINK.map((b) => 1 - Math.min(1, Math.abs(t - b) / 0.07))), lid = Math.min(1, Math.max(0, mix(C.lid, 1, Math.max(0, shut) ** 0.6)));
     let mood = since(MOOD, t); if (FACES[mood].head !== head) mood = t < T.sink ? (head ? 5 : 11) : head ? 9 : 3; // (the same feeling in the other drawing of his head)
-    const p: Params = { head, look0: head ? -1 : look, look1: head ? look : -1, hand: since(HAND, t), mood, breath: br, lid, rim: lid - 0.5, faceX: C.faceX, faceY: C.faceY + sniff * 0.6, wide: C.wide, chin: C.chin + Math.abs(shake) * 0.05, cheek: C.cheek, brow: C.brow };
+    const p: Params = { head, look0: head ? -1 : look, look1: head ? look : -1, hand: since(HAND, t), mood, breath: br, lid, rim: lid - 0.5, faceX: C.faceX, faceY: C.faceY + sniff * 0.6, wide: C.wide, chin: C.chin + Math.abs(shake) * 0.05, cheek: C.cheek, brow: C.brow, fringe };
     for (const k of ['arm0', 'arm1']) this.joints[k] = lines[k][2];
     // (pressed down over his feet he widens, stretched he narrows)
     const tall = 1 - C.press, w1 = 1 + C.press * 0.7, ox = P.pelvis[9], put = (q: ArrayLike<number>): V3 => [ox + (q[0] - ox) * w1, 216 + (q[1] - 216) * tall, q[2]];

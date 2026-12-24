@@ -10,7 +10,7 @@
 import { Egg, Lathe, View, both, curve, fill, inside, leaf, line, mass, oval, poly, rope, shift, soften, stack, tube, type Edge, type P2, type P3, type Tone } from '../costume3d';
 import { GOLD as OLD_GOLD, HEAD_D, behindBody, headOf, headShade, posed, sleeve, type Fig, type HeadPose, type Limb, type StandPose, type Xp } from './common';
 import { gripHand, hipHand, type HandWay } from './hands';
-import { COSTUME_KIT } from '../figure';
+import { suitFace, type Acting } from './suitFace';
 
 export const SAND: Tone = { c: '#F4C077', sh: '#B24A1E', op: 0.38, hi: '#FFDC9E' }, CREAM: Tone = { c: '#FCE6BE', sh: '#C46A36', op: 0.38, hi: '#FFF8E6' };
 const WOOL: Tone = { c: '#8E4B2A', sh: '#401712', op: 0.5, hi: '#B4693A' }, HOOF: Tone = { c: '#6E3A2A', sh: '#2A0F12', op: 0.5, hi: '#8F5038' };
@@ -21,7 +21,7 @@ export interface SuitPose extends StandPose {
   xp?: Xp; arms: [Limb, Limb];
   /** Hip, knee and ankle of each leg (his right, his left), and each foot: how far its toes turn out, its heel's lift. */
   legs: [[P3, P3, P3], [P3, P3, P3]]; feet?: [{ yaw: number; heel?: number }, { yaw: number; heel?: number }];
-  lid?: number; look?: number; tail?: P3[]; head?: HeadPose; branch?: number;
+  lid?: number; look?: number; tail?: P3[]; head?: HeadPose; branch?: number; act?: Acting;
   /** The shade his feet throw on the ground (a picture; on a stage the ground has its own). */
   ground?: boolean;
   /** Drawn for the skeleton (camelSuitRig.ts): every piece that moves by itself is put in here, under its name. */
@@ -33,6 +33,10 @@ export const TORSO = new Lathe([[48, 24, 23], [62, 34, 31, 0, 0], [82, 39, 36, 0
 export const HOOD = new Lathe([[-105, 0, 0, 0, -8], [-99, 36, 35, 0, -8], [-80, 61, 61, 0, -7], [-50, 74, 75, 0, -5], [-12, 77, 76, 0, -3], [24, 74, 68, 0, 1], [48, 63, 56, 0, 5], [65, 52, 46, 0, 5], [71, 44, 39, 0, 4], [74, 24, 21, 0, 4]]);
 export const COLLAR = new Lathe([[52, 40, 38, 0, 3], [62, 51, 48, 0, 3], [76, 54, 51, 0, 2], [98, 50, 48, 0, 2]]);
 
+const mid2 = (p: P2, q: P2) => (p[0] + q[0]) / 2;
+export const HUMP = new Egg([0, 66, -84], [46, 56, 50], -20);
+/** Where the cloth over it ends (how low, an angle), and how long its tassels are. */
+export const HEM = -0.42;
 /** Fur in big plain points, each a little to one side. */
 const fur = (m: number, y: number, len: number, deg: number, from = 0, up = 0): Edge => Object.assign((th: number) => {
   const q = ((((th + from) % 360) + 360) % 360) / 360 * m, i = Math.floor(q), t = 1 - (q - i);
@@ -78,16 +82,21 @@ export function camelSuit(f: Fig, deg: number, o: SuitPose): string {
   }).sort((p, q) => p.z - q.z);
   const collarD = COLLAR.outline(v, undefined, fur(9, 80, 22, deg, 8, 7));
   const torso = TORSO.outline(v);
-  const belly = TORSO.patch(soften([[-44, 52], [-50, 90], [-58, 116], [-50, 136], [-16, 154], [16, 154], [50, 136], [58, 116], [50, 90], [44, 52]], 6), v);
+  const belly = TORSO.patch(soften([[-34, 50], [-30, 74], [-46, 96], [-60, 118], [-52, 138], [-24, 152], [0, 155], [24, 152], [52, 138], [60, 118], [46, 96], [30, 74], [34, 50]], 7), v), bib = mass([belly], CREAM, { dx: -8, dy: -7, hi: 0 });
+  // (where the light ends on him: one line down his side, over the hip and down the near leg)
+  const day = ((): string => {
+    const g = L[1], [h, k, a] = o.legs[g.i].map((p) => v.at(p)), side = [52, 72, 92, 112, 126].map((y): P2 => { const p = TORSO.pt(Math.round(-deg) + 33 + (y > 100 ? (y - 100) * 0.35 : 0), y); return [v.x(p), y]; });
+    return poly([...soften([...side, [h[0] + 13, h[1] + 8], [k[0] + 9, k[1] - 2], [mid2(k, a) + 7, (k[1] + a[1]) / 2], [a[0] + 5, a[1] + 8]], 9), [-260, 240], [-260, 40]]);
+  })();
   const feet = L.map((g) => footOf(g.i, g.a, o.feet?.[g.i] ?? { yaw: 10 }, v, deg));
   // (the cloth pinched at the back of the knee; the far leg stands in the body's shade, the near one is one form with it)
   const pinch = (g: (typeof L)[number]) => { const j = o.legs[g.i], K = v.at(j[1]), an = v.at(j[2]), q = Math.sign(K[0] - an[0] || 1); return leaf(soften([[K[0] - q * 29, K[1] - 1], [K[0] - q * 13, K[1] + 3], [K[0] + q * 2, K[1] - 0.5]], 7), 5.6); };
-  const [far, near] = L, farLeg = mass([far.D], SAND, { dx: -10, dy: -6, cast: [shift(torso, 3, 9), shift(near.D, -7, 4), pinch(far)] }) + feet[0].svg;
+  const [far, near] = L, farLeg = mass([far.D], SAND, { dx: -10, dy: -6, cast: [shift(torso, 3, 9), shift(near.D, -7, 4), pinch(far)] }) + feet[0].svg + feet[0].wrap;
   // ---- the hump and its saddle
-  const hump = new Egg([0, 66, -84], [46, 56, 50], -20), humpSvg = saddle(hump, v);
+  const hump = HUMP, humpSvg = saddle(hump, v, o.rig);
   // ---- the tail, flung up behind him
   const tail = o.tail ?? [[0, 138, -34], [0, 166, -66], [0, 180, -112], [0, 162, -148]] as P3[], E = tail[tail.length - 1], tp = (x: number, y: number, z: number): P3 => [E[0] + x, E[1] + y, E[2] + z];
-  const tailSvg = mass([tube(tail, [8.5, 6.6, 5.6, 5], v)], SAND, { dx: -3, dy: -2 }) + mass([brush(v, [tp(0, 8, 12), tp(0, 0, -4), tp(0, -16, -12), tp(0, -44, 4)], 12), brush(v, [tp(0, 8, 12), tp(0, 4, -6), tp(0, -6, -24), tp(0, -28, -36)], 12.4), poly(oval(...v.at(tp(0, -11, -14)), 7, 7, 24))], WOOL, { dx: -6, dy: -3 });
+  const tailSvg = mass([tube(tail, [8.5, 6.6, 5.6, 5], v)], SAND, { dx: -3, dy: -2 }) + mass([brush(v, [tp(0, 9, 13), tp(0, 1, -3), tp(0, -16, -13), tp(0, -34, -10), tp(0, -53, 5)], 14), brush(v, [tp(0, 9, 13), tp(0, 1, -5), tp(0, -14, -21), tp(0, -31, -25)], 11), brush(v, [tp(0, 9, 13), tp(0, 1, 0), tp(0, -14, -4), tp(0, -34, 6)], 11)], WOOL, { dx: -6, dy: -3 });
   // ---- together
   const h = hoodOf(f, hv, o), under = headShade(f, v, o, 4, 13), body = [torso, ...L.map((g) => g.D)];
   // (the saddle's girth: from the medal on his chest round under his arm to the hump, its own thin shade under it)
@@ -95,11 +104,11 @@ export function camelSuit(f: Fig, deg: number, o: SuitPose): string {
   const strapShade = TORSO.patch([...row(4), ...row(9).reverse()], v), strap = line(TORSO.ring(girthY, v), RED.c, 11);
   const bt = 24, bp = v.at(TORSO.pt(bt, girthY(bt), 1)), fb = Math.max(0.45, TORSO.face(bt, girthY(bt), v));
   const buckle = mass([poly(oval(bp[0], bp[1], 11.5 * fb, 12, 40))], GOLD, { dx: -3, dy: -3 }) + fill(poly(Array.from({ length: 16 }, (_, i): P2 => { const t = (i / 16) * 2 * Math.PI, q = i % 2 ? 4.6 : 7; return [bp[0] + q * fb * Math.sin(t), bp[1] - q * Math.cos(t)]; })), '#FFDE83');
-  const torsoSvg = mass([torso, near.D], SAND, { dx: -13, dy: -7, cast: [shift(collarD, 3, 8), pinch(near), strapShade, ...cast(5, 7)], inner: mass([belly], CREAM, { dx: 0, dy: 0 }), over: strap, dusk: WARM }) + buckle + feet[1].svg;
+  const torsoSvg = mass([torso, near.D], SAND, { dx: -99, dy: 0, lit: [day], cast: [shift(collarD, 3, 8), pinch(near), strapShade, ...cast(5, 7)], inner: bib, over: strap, dusk: WARM }) + buckle + feet[1].svg + feet[1].wrap;
   // (the body and its near leg are one cloth; no arm's shade is painted on it: that comes and goes with the arm)
   if (o.rig) {
-    Object.assign(o.rig, { hump: humpSvg, tail: tailSvg, legFar: mass([far.D], SAND, { dx: -10, dy: -6, cast: [shift(torso, 3, 9), pinch(far)] }), footFar: feet[0].svg, footNear: feet[1].svg,
-      body: mass([torso, near.D], SAND, { dx: -13, dy: -7, cast: [shift(collarD, 3, 8), pinch(near), strapShade], inner: mass([belly], CREAM, { dx: 0, dy: 0 }), over: strap, dusk: WARM }) + buckle,
+    Object.assign(o.rig, { tail: tailSvg, legFar: mass([far.D], SAND, { dx: -10, dy: -6, cast: [shift(torso, 3, 9), pinch(far)] }), footFar: feet[0].svg, footNear: feet[1].svg, wrapFar: feet[0].wrap, wrapNear: feet[1].wrap,
+      body: mass([torso, near.D], SAND, { dx: -99, dy: 0, lit: [day], cast: [shift(collarD, 3, 8), pinch(near), strapShade], inner: bib, over: strap, dusk: WARM }) + buckle,
       collar: mass([collarD], WOOL, { dx: -99, dy: 0, lit: [shift(COLLAR.outline(v), -24, 6)], cast: [under] }) });
     return '';
   }
@@ -113,17 +122,21 @@ export function camelSuit(f: Fig, deg: number, o: SuitPose): string {
   return posed(f, v, o, '', s, '', `${h.back}${h.front}`, over);
 }
 
-/** A camel's foot: two broad toes with a pale nail each, a roll of wool over the ankle. */
-function footOf(i: number, a: P3, q: { yaw: number; heel?: number }, v: View, deg: number): { svg: string } {
+/** A camel's foot: a rounded heel, a waist under the arch, two broad toes, all on one soft pale sole;
+ *  a roll of wool over the ankle. Its heel lifted, it turns about the ball (`BALL` in front of the ankle), the toes stay. */
+export const BALL = 17;
+function footOf(i: number, a: P3, q: { yaw: number; heel?: number }, v: View, deg: number): { svg: string; wrap: string } {
   const d = i ? 1 : -1, yaw = d * q.yaw, c = Math.cos((yaw * Math.PI) / 180), s = Math.sin((yaw * Math.PI) / 180), up = ((q.heel ?? 0) * Math.PI) / 180;
-  // (its heel lifted, it turns about the toes)
-  const P = (x: number, y: number, z: number): P3 => { const Z = z - 22, Y = y - 214, z1 = Z * Math.cos(up) + Y * Math.sin(up) + 22, y1 = 214 + Z * Math.sin(up) + Y * Math.cos(up); return [a[0] + x * c + z1 * s, y1, a[2] - x * s + z1 * c]; };
-  const lift = P(0, 200, 0)[1] - 200;
-  const toe = [-1, 1].map((k) => new Egg(P(k * 11, 203, 17), [14.4, 13, 25], -(q.heel ?? 0), yaw + k * 8)).sort((p, r) => v.z(p.o) - v.z(r.o)), heel = new Egg(P(0, 203, -3), [19, 13, 18]);
-  
-  const roll = new Lathe([[182 + lift, 0, 0, a[0], a[2]], [183 + lift, 13, 13, a[0], a[2]], [187 + lift, 20, 20, a[0], a[2]], [195 + lift, 22.5, 22.5, a[0], a[2]], [208 + lift, 20, 20, a[0], a[2]]]), D = roll.outline(v, undefined, fur(8, 194 + lift, 9, deg, i ? 20 : 46));
-  const flat = `M-260,0H260V${n(215 + a[1] - 200)}H-260Z`;
-  return { svg: inside(flat, mass([heel.outline(v), ...toe.map((e) => e.outline(v))], HOOF, { dx: -6, dy: 0, cast: [shift(D, 2, 4), v.c > 0.2 ? leaf(soften([v.at(P(0, 214, 34)), v.at(P(0, 204, 34)), v.at(P(0, 197, 24))], 6), 4) : ''] })) + mass([D], WOOL, { dx: -99, dy: 0, lit: [shift(roll.outline(v, undefined, 216), -11, 0)] }) };
+  const P = (x: number, y: number, z: number): P3 => { const Z = z - BALL, Y = y - 214, t = up * Math.min(1, Math.max(0, (BALL + 5 - z) / 14)), z1 = Z * Math.cos(t) + Y * Math.sin(t) + BALL, y1 = 214 + Z * Math.sin(t) + Y * Math.cos(t); return [a[0] + x * c + z1 * s, y1, a[2] - x * s + z1 * c]; };
+  const lift = P(0, 200, 0)[1] - 200, sorted = <T extends { o: P3 }>(l: T[]) => l.sort((p, r) => v.z(p.o) - v.z(r.o));
+  const toe = sorted([-1, 1].map((k) => new Egg(P(k * 10.6, 203.4, 25), [13.4, 12.2, 19], 0, yaw + k * 9))), ball = new Egg(P(0, 201.5, 8), [18, 12.6, 19], -(q.heel ?? 0) * 0.6, yaw), heel = new Egg(P(0, 202, -11), [15.5, 13.6, 15], -(q.heel ?? 0), yaw);
+  // (the sole: seen from the side, one pale band from the heel's round to the toes', thin under the arch)
+  const at = (z: number, y: number) => v.at(P(0, y, z)), side = Math.abs(v.x([s, 0, c])), wide = Math.sqrt(1 - side * side) * 24, ends = [at(-27, 214), at(45, 214)].map((p) => p[0]).sort((p, r) => p - r), x0 = ends[0] - wide, x1 = ends[1] + wide;
+  const sole = poly([...soften([[x0, 206.5], [x0 + (x1 - x0) * 0.2, 208.2], [x0 + (x1 - x0) * 0.62, 210.4], [x0 + (x1 - x0) * 0.8, 208.8], [x1, 207]], 8), [x1, 220], [x0, 220]]);
+  const slab = rope(soften([-12, 2, 14, 26].map((z) => at(z, 208.4)), 5), Array(16).fill(5.6));
+  const roll = new Lathe([[182 + lift, 0, 0, a[0], a[2]], [183 + lift, 13, 13, a[0], a[2]], [187 + lift, 20, 20, a[0], a[2]], [195 + lift, 22.5, 22.5, a[0], a[2]], [208 + lift, 20, 20, a[0], a[2]]]), D = roll.outline(v, undefined, fur(8, 196 + lift, 8, deg, i ? 20 : 46));
+  const flat = `M-260,0H260V${n(215 + a[1] - 200)}H-260Z`, between = v.c > 0.2 ? leaf(soften([v.at(P(0, 214, 44)), v.at(P(0, 203, 44)), v.at(P(0, 194, 30))], 6), 3.6) : '';
+  return { svg: inside(flat, mass([slab, heel.outline(v), ball.outline(v), ...toe.map((e) => e.outline(v))], HOOF, { dx: -6, dy: 0, inner: fill(sole, '#E0A469'), cast: [shift(D, 2, 4), between] })), wrap: mass([D], WOOL, { dx: -99, dy: 0, lit: [shift(roll.outline(v, undefined, 216), -11, 0)] }) };
 }
 
 /** A leafy branch of acacia held at `at`: a bent stem, big leaves each with its dark half. */
@@ -135,10 +148,10 @@ export function branchArt(at: P2, a: number): string {
 }
 
 /** The woven cloth over the hump: red, one broad cream band, a gold edge, a few big tassels. */
-function saddle(h: Egg, v: View): string {
+function saddle(h: Egg, v: View, rig?: Record<string, string>): string {
   const at = (th: number, lat: number): P3 => { const c = Math.cos(lat), t = (th * Math.PI) / 180; return [c * Math.sin(t), -Math.sin(lat), c * Math.cos(t)]; };
   const ring = (lat: number) => { let d = '', run: P2[] = []; for (let t = -180; t <= 180; t += 6) { const q = at(t, lat); if (h.face(q, v) > 0.02) run.push(v.at(h.pt(q, 1.025))); else { if (run.length > 1) d += curve(run); run = []; } } return d + (run.length > 1 ? curve(run) : ''); };
-  const low = -0.42, out = h.outline(v, 1.4);
+  const low = HEM, out = h.outline(v, 1.4);
   const near: P2[] = [];
   for (let t = -180; t < 180; t += 5) { const p = h.pt(at(t - v.deg, low), 1.02); if (v.z(p) - v.z(h.o) >= -1) near.push(v.at(p)); }
   // (only its near side: at the edge it turns back)
@@ -155,23 +168,9 @@ function saddle(h: Egg, v: View): string {
     const [x, y] = v.at(h.pt(q, 1.03)), w = 5.4 * Math.min(1, 0.5 + fc);
     tassels += mass([curve([[x - w * 0.5, y - 3], [x + w * 0.5, y - 3], [x + w, y + 9], [x + w * 1.05, y + 16], [x, y + 18], [x - w * 1.05, y + 16], [x - w, y + 9]], true)], GOLD, { dx: -2.4, dy: -1 });
   }
-  return mass([h.outline(v)], SAND, { dx: -14, dy: -8, cast: [h.outline(v)] }) + tassels + inside(cut, mass([out], RED, { dx: -14, dy: -8, over: woven, dusk: WARM }));
-}
-
-/** His own face under the suit's light: the same skin, beard and nose, each with its lit edge and its one hard shade, and the
- *  hood's shade over the brow (`gloom`). All of it is laid under his eyes: they stay as they are, clear and bright. */
-function litHead(h: string, f: Fig, gloom: string): string {
-  const [skin, shade] = COSTUME_KIT.skin[f.skin];
-  // (the turned head: its near side, its far side, and the beard over both)
-  const all = [...h.slice(0, Math.max(0, h.indexOf('class="fg-eyes'))).matchAll(/<path d="([^"]+)" fill="(#\w{6})"\/>/g)], sides = all.filter((q) => q[2] === skin), face = sides[sides.length - 1], top = all[all.length - 1];
-  if (!face) return h;
-  const beard = top.index > face.index ? top : null, a = beard ? beard.index : face.index + face[0].length, from = a + (beard ? beard[0].length : 0), ny = +(/<rect x="-10" y="([\d.]+)"/.exec(h)?.[1] ?? 13), nx = 9 + +(/translate\((-?[\d.]+) [\d.]+\) scale\([\d.]+ 1\) translate\(0 -[\d.]+\)"><g data-p="n"/.exec(h)?.[1] ?? -28.6), hood = (c: string) => `<path fill-rule="evenodd" d="${gloom}" fill="${c}" fill-opacity=".42"/>`, whole = sides.map((q) => q[1]).join('');
-  const side = curve([[60, -70], [28, -34], [20.5, -14], [21.5, 1], [19, 11], [12, 18], [2, 22], [0, 40], [70, 40]], true), nose = poly(oval(nx, ny + 11, 6.4, 7.6, 40));
-  const lit = inside(whole, fill(whole, '#FFC9AC') + fill(shift(whole, 3.4, 2.4), skin) + fill(side, shade) + fill(nose, shade) + hood('#8E2C2C'));
-  const hair = beard ? inside(beard[1], fill(beard[1], '#5C4334') + fill(shift(beard[1], 1.2, 2.2), beard[2]) + fill(curve([[60, -14], [28, 6], [22, 22], [13, 35], [1, 43.5], [-14, 47.5], [-34, 50], [0, 80], [70, 60]], true), '#231510') + hood('#3A0F12')) : '';
-  // (the ear on that cheek is in the shade with it)
-  const after = h.slice(from).replace(/<circle [^>]*r="(12|5\.5)" fill="#\w{6}"\/>/g, (c, r) => c.replace(/fill="[^"]*"/, `fill="${r === '12' ? shade : '#D07A58'}"`));
-  return h.slice(0, a) + lit + hair + after;
+  const ball = mass([h.outline(v)], SAND, { dx: -14, dy: -8, cast: [h.outline(v)] }), cloth = inside(cut, mass([out], RED, { dx: -14, dy: -8, over: woven, dusk: WARM }));
+  if (rig) Object.assign(rig, { hump: ball, fringe: tassels, cloth });
+  return ball + tassels + cloth;
 }
 
 /** The camel's head worn as a hood. The opening is its mouth: the great upper lip hangs over his brow, the lower one is under
@@ -203,7 +202,7 @@ export function hoodOf(f: Fig, v: View, o: SuitPose): { back: string; front: str
   const rings = [-1, 1].map((d) => { const p = HOOD.pt(d * 67, -58, 1.5), fc = HOOD.face(d * 67, -58, v); return fc < 0.12 ? '' : mass([poly(oval(v.x(p), p[1], 9.5 * Math.min(1, 0.35 + fc), 9.5, 36))], GOLD, { dx: -3, dy: -3 }); }).join('');
   // his face, set back in the dark; the hood's edge and the great lip throw their shade on it
   const back = v.s * 14, shade = [fill(HD, 'none'), ''].join('');
-  const at = shift(HEAD_D, back, 3), face = `<g transform="translate(${n(back)} 3)">${litHead(headOf(f, v.deg, o.xp, o.head), f, `M-260,-260H260V260H-260Z${shift(hole, 14 - back, 20)}`)}</g>`;
+  const at = shift(HEAD_D, back, 3), face = `<g transform="translate(${n(back)} 3)">${suitFace(headOf(f, v.deg, o.xp, o.head), f, v.deg, `M-260,-260H260V260H-260Z${shift(hole, 14 - back, 20)}`, o.act)}</g>`;
   const inHood = (window: string) => inside(window, fill(HD, LINING) + inside(shift(at, -Math.sign(v.s) * 2.5, 0), face));
   const shell = mass([HD], SAND, { dx: -26, dy: -10, cut: hole, cast: [shift(lipD.join(''), 9, 13), shift(bridge.outline(v), 9, 11)], over: strapP, dusk: WARM })
     + mass([roll], { ...SAND, c: '#FFD596', hi: '#FFEBC4' }, { dx: -5, dy: -5, cut: hole, cast: [shift(lipD[0], 6, 13), shift(lipD[1], 6, 13)] }) + rings;
@@ -254,7 +253,7 @@ function tassel(v: View, d: number): string {
 /** How he stands: the belly out, the shoulders back, the chin up. He holds out the leaves; the camel looks the other way. */
 export const SUIT_STANCE: { deg: number; pose: SuitPose } = { deg: -54, pose: {
   still: true, xp: 'happy', post: { hip: -16, chest: 6, hips: 0.12, shoulders: -0.12 },
-  arms: [{ s: [-34, 80, 0], e: [-80, 98, 28], h: [-117, 48, 63] }, { s: [34, 80, 0], e: [100, 107, -48], h: [70, 115, -26], ang: 3.2 }], branch: -74,
+  arms: [{ s: [-34, 80, 0], e: [-80, 98, 28], h: [-117, 48, 63] }, { s: [34, 80, 0], e: [92, 104, -42], h: [48, 117, -24], ang: 2.82 }], branch: -74,
   legs: [[[-19, 140, 2], [-28, 167, 15], [-30, 199, 0]], [[21, 140, 0], [40, 167, 17], [48, 200, -14]]], feet: [{ yaw: 6 }, { yaw: 48 }],
   head: { x: 4, turn: 20, tilt: 8, gaze: [-0.4, -0.35] }, lid: 0.56, look: 1, ground: true,
 } };
