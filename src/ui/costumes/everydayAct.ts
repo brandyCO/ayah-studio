@@ -32,8 +32,9 @@ export interface Moment {
   len: number; beats: Beat<Ch>[]; lag?: Partial<Record<Ch, number>>; start?: Pose;
   faces: DayFace[]; mood: [number, number][];
   hands: [[number, HandShape][], [number, HandShape][]];
-  /** The near arm laid over the head while raised (1), or only its forearm over the hijab, coming out from under it (2). */ top?: [number, 0 | 1 | 2][];
-  /** The far arm laid over the head and the hijab (hands at the face or the chin), or only its forearm (2). */ farTop?: [number, 0 | 1 | 2][];
+  /** The near arm laid over the head while raised (1), or only its forearm over the hijab, coming out from under it (2), or
+   *  only its hand (3: the arm stays under the hijab, the hand tucked behind the other one). */ top?: [number, 0 | 1 | 2 | 3][];
+  /** The far arm laid over the head and the hijab (hands at the face or the chin), or only its forearm (2), or only its hand (3). */ farTop?: [number, 0 | 1 | 2 | 3][];
   /** Standing on the floor (its shadow shows). */ ground?: [number, 0 | 1][];
   flight?: (t: number) => Flight;
   /** Haptic ticks (seconds). */ ticks?: number[];

@@ -49,12 +49,18 @@ export function dayFace(h: string, f: Fig, deg: number, act: DayActing = {}): st
   // (the turned head: its near side, its far side, and the beard over both)
   const all = [...h.slice(0, Math.max(0, h.indexOf('class="fg-eyes'))).matchAll(/<path d="([^"]+)" fill="(#\w{6})"\/>/g)], sides = all.filter((q) => q[2] === skin), face = sides[sides.length - 1], top = all[all.length - 1];
   if (!face) return h;
-  const beard = top.index > face.index ? top : null, a = beard ? beard.index : face.index + face[0].length, from = a + (beard ? beard[0].length : 0), ny = +(/<rect x="-10" y="([\d.]+)"/.exec(h)?.[1] ?? 13), nx = 9 + +(/translate\((-?[\d.]+) [\d.]+\) scale\([\d.]+ 1\) translate\(0 -[\d.]+\)">(?:<g transform="matrix\([^)]*\)">)?<g data-p="n"/.exec(h)?.[1] ?? -28.6), whole = sides.map((q) => q[1]).join('');
+  // (only a bearded face has a beard: on a boy the last shape before the eyes is the hair at his temple)
+  const beard = f.beard && top.index > face.index ? top : null, a = beard ? beard.index : face.index + face[0].length, from = a + (beard ? beard[0].length : 0), ny = +(/<rect x="-10" y="([\d.]+)"/.exec(h)?.[1] ?? 13), nx = 9 + +(/translate\((-?[\d.]+) [\d.]+\) scale\([\d.]+ 1\) translate\(0 -[\d.]+\)">(?:<g transform="matrix\([^)]*\)">)?<g data-p="n"/.exec(h)?.[1] ?? -28.6), whole = sides.map((q) => q[1]).join('');
   const side = curve([[60, -70], [28, -34], [20.5, -14], [21.5, 1], [19, 11], [12, 18], [2, 22], [0, 40], [70, 40]], true), nose = poly(oval(nx, ny + 11, 6.4, 7.6, 40));
   const lit = fill(whole, '#FFC9AC') + fill(shift(whole, 3.4, 2.4), skin) + fill(side, shade), cheek = inside(whole, lit + fill(nose, shade));
   const dark = curve([[70, -90], [30, -72], [38, -40], [38, -14], [27, 6], [22, 22], [13, 35], [1, 43.5], [-14, 47.5], [-34, 50], [0, 80], [70, 60]], true);
   const hairs = beard ? inside(beard[1], fill(beard[1], '#5C4334') + fill(shift(beard[1], 1.2, 2.2), beard[2]) + fill(dark, '#231510')) : '';
   // (the cheeks' round blush takes the skin's own shade; a round nose keeps its colour, under the light it is no darker)
+  // (the light is laid over the whole skin, and under the cap the hair lies on that skin: what was drawn over the skin
+  // before the light (the hair at the back and at the temples, the cap's lower edge) comes again on top of it, so the hair
+  // is the same at every angle and never lit away. Their clips are already in the picture; only the drawn shapes repeat.)
+  const head = sides[0], over = (from0: number, to: number) => from0 < to ? h.slice(from0, to).replace(/<clipPath[\s\S]*?<\/clipPath>/g, '').replace(new RegExp(`<path d="[^"]+" fill="${skin}"\\/>`, 'g'), '') : '';
+  const again = head === face ? '' : over(head.index + head[0].length, face.index) + over(face.index + face[0].length, a);
   let after = h.slice(from).replace(/<circle [^>]*r="12" fill="#\w{6}"\/>/g, (c) => c.replace(/fill="[^"]*"/, `fill="${shade}"`));
   if (beard) {
     const own = [...after.slice(after.lastIndexOf('data-p="m"')).matchAll(/<path d="([^"]+)" fill="#3A2A22"\/>/g)].map((q) => q[1]);
@@ -66,5 +72,9 @@ export function dayFace(h: string, f: Fig, deg: number, act: DayActing = {}): st
     const art = inside(whole, L.map((q) => inside(q.skin, lit) + fill(q.fold, '#C9684A') + fill(q.edge, LASH)).join('')), nose = after.lastIndexOf('<g transform="translate(', after.indexOf('data-p="n"'));
     after = after.slice(0, nose).replace(/<path d="M-?4\.83,-12\.81[^"]*" fill="#22160F"\/>/g, '') + art + after.slice(nose);
   }
-  return h.slice(0, a) + cheek + hairs + after;
+  // (her round nose was the colour of her lips and closed lids, and with the eyes shut it stood out as a red ball: closer to
+  // her skin, the shade line under it kept)
+  if (f.body === 1) { const [fe, , sk] = [COSTUME_KIT.feat[f.skin], 0, COSTUME_KIT.skin[f.skin][1]], mixC = (x: string, y: string, t: number) => `#${[1, 3, 5].map((i) => Math.round(parseInt(x.slice(i, i + 2), 16) * (1 - t) + parseInt(y.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('')}`;
+    after = after.replace(/(<g data-p="n">(?:<g [^>]*>)?<rect [^>]*fill=")(#\w{6})"/, (all, pre, c) => (c.toUpperCase() === fe.toUpperCase() ? `${pre}${mixC(fe, sk, 0.7)}"` : all)); }
+  return h.slice(0, a) + cheek + again + hairs + after;
 }

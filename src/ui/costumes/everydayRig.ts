@@ -108,10 +108,12 @@ function sleevePic(len: number, c: string, hi: string, sh: string, op: number, l
   return { svg: row(-16, 32, c) + row(lit > 0 ? -16 : 8, 8, hi) + row(lit > 0 ? 8 : -16, 8, sh, ` fill-opacity="${op}"`), box: [-22, -24, len + 34, 48] };
 }
 
-/** The sleeve from just above the elbow down (a short soft edge at the elbow: the cape lies over the upper arm, the forearm comes out from under it), for a forearm laid over the hijab. */
-function foreOnly(p: Pic, U: number, i: number, lit: number): Pic {
-  const id = `fo${i}${lit > 0 ? 'l' : 'd'}`, [x, y, w, h] = p.box;
-  return { svg: `<defs><linearGradient id="${id}g" gradientUnits="userSpaceOnUse" x1="${U - 5}" y1="0" x2="${U - 1}" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff"/></linearGradient><mask id="${id}m" maskUnits="userSpaceOnUse" x="${x}" y="${y}" width="${w}" height="${h}"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#${id}g)"/></mask></defs><g mask="url(#${id}m)">${p.svg}</g>`, box: p.box };
+/** The sleeve from a little past the elbow down, for a forearm laid over the hijab: the cape lies over the upper arm and the
+ *  bend, the forearm comes out from under it at one clean edge (a soft edge at the bend itself read as a smudge where the
+ *  sleeve folds, and a short forearm showed only that). */
+function foreOnly(p: Pic, U: number, V: number, i: number, lit: number): Pic {
+  const id = `fo${i}${lit > 0 ? 'l' : 'd'}`, [x, y, w, h] = p.box, c = U + V * 0.3;
+  return { svg: `<defs><linearGradient id="${id}g" gradientUnits="userSpaceOnUse" x1="${c - 0.7}" y1="0" x2="${c}" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff"/></linearGradient><mask id="${id}m" maskUnits="userSpaceOnUse" x="${x}" y="${y}" width="${w}" height="${h}"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#${id}g)"/></mask></defs><g mask="url(#${id}m)">${p.svg}</g>`, box: p.box };
 }
 
 /** This person on bones, drawn once. `faces`: every face the moments use, in the order of the param `mood`. */
@@ -146,7 +148,7 @@ export async function dayDrawing(f: Fig, faces: DayFace[], hands: [HandStep[], H
     const d = i ? 1 : -1, L = arms[i], s = sleeve(v, d, L, T, { w: robed ? ABAYA_ARM : THOBE_ARM, hand: robed ? 16 : 17 }), [S0, E, Wr] = rest.arms[i], U = ln(S0, E), V = ln(E, Wr);
     const wide = (u: number) => (u < 0 ? W3[0] * Math.sqrt(Math.max(0, 1 - (u / W3[0]) ** 2)) : u < U ? mix(W3[0], W3[1], u / U) : mix(W3[1], W3[2], Math.min(1, (u - U) / V)));
     const lit = sleevePic(U + V, T.c, hi, T.sh, T.op, 1), dark = sleevePic(U + V, T.c, hi, T.sh, T.op, -1), cols = Math.round((U + V + 34) / 2.2);
-    const strip = (name: string, when?: Strip['when'], fore = false): Strip => ({ kind: 'strip', name, pic: fore ? foreOnly(lit, U, i, 1) : lit, line: `arm${i}`, at: [0, U, U + V], round: 0.42, cols, rows: 6, other: fore ? foreOnly(dark, U, i, -1) : dark, wide: Float32Array.from({ length: cols + 1 }, (_, q) => wide(lit.box[0] + (lit.box[2] * q) / cols)), band: [2.1 * k, 7.6 * k], when });
+    const strip = (name: string, when?: Strip['when'], fore = false): Strip => ({ kind: 'strip', name, pic: fore ? foreOnly(lit, U, V, i, 1) : lit, line: `arm${i}`, at: [0, U, U + V], round: 0.42, cols, rows: 6, other: fore ? foreOnly(dark, U, V, i, -1) : dark, wide: Float32Array.from({ length: cols + 1 }, (_, q) => wide(lit.box[0] + (lit.box[2] * q) / cols)), band: [2.1 * k, 7.6 * k], when });
     // (the cuff and the hand at the wrist, as cuffHand draws them; each hand shape its own picture)
     await pic(`cuff${i}`, cuffOnly(v, s, robed, T, band, white));
     for (const [j, h] of hands[i].entries()) await pic(`hand${i}${j}`, handOnly(f, d, s, h, k));

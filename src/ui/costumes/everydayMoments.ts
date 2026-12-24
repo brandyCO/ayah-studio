@@ -348,7 +348,9 @@ function complete(R: DayRig): Moment {
   if (who === 'girl') {
     // (two claps up by her cheek: the palms really meet, part a little, meet again)
     const shut = clap(18, 2), part = clap(30, 1, 10);
-    beats.push(b(0.42, 0.06, part, 'soft'), b(0.48, 0.05, shut, 'snap'), b(0.56, 0.06, part, 'soft'), b(0.62, 0.05, shut, 'snap'), out(-0.8, { hr: 7 * o }));
+    // (both hands on one clock: with the far forearm a beat late the palms passed each other and never met)
+    const one = { a0: 0.015, a1: 0.015, b0: 0.02, b1: 0.02, w0: 0.03, w1: 0.03 } as Partial<Record<Ch, number>>;
+    beats.push(b(0.42, 0.06, part, 'soft', one), b(0.48, 0.05, shut, 'pop', one), b(0.56, 0.06, part, 'soft', one), b(0.62, 0.07, shut, 'soft', one), out(-0.8, { hr: 7 * o }));
   }
   const shape: HandShape = { man: 'fist', woman: 'flat', boy: 'open', girl: 'flat' }[who] as HandShape;
   const end = { man: F(0, 'thanks'), woman: F(0, 'thanks'), boy: F(0, 'laugh'), girl: F(0, 'wink') }[who];
@@ -363,7 +365,7 @@ function complete(R: DayRig): Moment {
       girl: both([[0, 'loose'], [0.1, shape]], [[0, 'loose'], [0.12, shape]]),
     }[who],
     // (the forearms that come up to the chest come out from under the hijab while they move, the upper arms stay under it)
-    top: who === 'woman' ? [[0, 0], [0.32, 2]] : who === 'girl' ? [[0, 0], [0.17, 2]] : [[0, 0]], farTop: who === 'girl' ? [[0, 0], [0.17, 2]] : undefined,
+    top: who === 'woman' ? [[0, 0], [0.32, 2]] : who === 'girl' ? [[0, 0], [0.17, 2]] : [[0, 0]], farTop: who === 'girl' ? [[0, 0], [0.17, 2], [0.7, 3]] : undefined,
     ground: [[0, 1]], ticks: [0.3],
   };
 }
