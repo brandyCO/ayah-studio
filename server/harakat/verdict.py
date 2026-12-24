@@ -4,6 +4,7 @@
 # ayah's final part, holds it whole: `checked` lists the words this part judged, so the app can clear older marks.
 import difflib, os
 from harakat import fit, model_form
+from wordfit import word_fit
 
 CONF = 0.9
 TAJ_DIFF = 2
@@ -93,7 +94,13 @@ def mistakes(ours: dict, mu: list | None, words: list[str], cut: bool, final: bo
     said = set(ours['said']); wrong = set(ours['wrong']); unclear = set(ours['unclear']); skipped = set(ours['skipped'])
     run = sorted(said | wrong)
     if not run:
-        return {'mistakes': [], 'checked': []}
+        # our follower made out nothing (it can lose its place right after a skip): the whole ayah's fit still can
+        if cut or not (final and last) or lp is None:
+            return {'mistakes': [], 'checked': []}
+        fs, ft = word_fit(lp, words, mu, lambda i: True)
+        out = [{'i': i, 'type': 'skip'} for i in sorted(fs)]
+        out += [{'i': min(i + 1, len(words) - 1), 'type': 'extra', 'heard': words[i], 'at': None} for i in sorted(ft)]
+        return {'mistakes': one_word(out, mu is not None), 'checked': list(range(len(words)))}
     lo, hi = run[0], run[-1]
     judged = [i for i in range(lo, hi + 1) if (lo < i < hi) or (i == lo and not cut) or (i == hi and final and last)]
     if not cut and lo > 0:  # the window holds the ayah's start: words before the first one heard were left out (or not made out)
@@ -150,6 +157,19 @@ def mistakes(ours: dict, mu: list | None, words: list[str], cut: bool, final: bo
         if taj:
             e = max(taj, key=lambda x: abs(x['exp'] - x['got']))
             out.append({'i': i, 'type': 'tajweed', 'letter': e['letter'], 'rule': e['rule'], 'exp': e['exp'], 'got': e['got'], 'conf': e['conf']})
+    # words left out or said twice by how well the audio fits (wordfit.py): words with the words around them inside this window
+    n = len(words)
+    fs, ft = word_fit(lp, words, mu, lambda i: i in jset and (i >= 3 or not cut) and (i < n - 3 or (final and last)))
+    marked = {m['i'] for m in out if m['type'] in ('skip', 'wrong')}
+    for m in out:  # both models agree on this word: it goes first when neighbours compete (one_word)
+        if m['type'] == 'skip' and m['i'] in fs:
+            m['_by'] = 'both'
+    for i in sorted(fs - marked):
+        out.append({'i': i, 'type': 'skip', '_by': 'fit'})
+    for i in sorted(ft):
+        j = min(i + 1, n - 1)  # the second time comes before the next word
+        if not any(m['type'] == 'extra' and m['i'] == j for m in out):
+            out.append({'i': j, 'type': 'extra', 'heard': words[i], 'at': None})
     # a word said in addition (before word i), between two words heard: Muaalem must also hear sounds inserted there
     for x in ours.get('extra', []):
         i = x['i']
@@ -169,9 +189,9 @@ def one_word(out: list, mu_ran: bool) -> list:
     main = [m for m in out if m['type'] in ('skip', 'wrong')]
     if not main:
         return [{k: v for k, v in m.items() if k != '_by'} for m in out]
-    # the surest word of each run is the one that is off: Muaalem's deletes first, then our own fit test
+    # the surest word of each run is the one that is off: both models agreeing first, then Muaalem's deletes, then our fit test
     first = {}
-    for m in sorted(main, key=lambda m: (m['type'] != 'wrong', m.get('_by') != 'mu', m['i'])):
+    for m in sorted(main, key=lambda m: (m['type'] != 'wrong', ['both', 'mu', 'fit'].index(m['_by']) if m.get('_by') in ('both', 'mu', 'fit') else 3, m['i'])):
         if not any(abs(m['i'] - j) == 1 for j in first):
             first[m['i']] = m
     keep = []
@@ -180,7 +200,7 @@ def one_word(out: list, mu_ran: bool) -> list:
         nb = any(abs(i - j) == 1 for j in first)
         if t in ('haraka', 'letter', 'tajweed') and nb:
             continue
-        if t == 'skip' and i not in first and nb and (m.get('_by') != 'mu' or not mu_ran):
+        if t == 'skip' and i not in first and nb and (m.get('_by') not in ('mu', 'both') or not mu_ran):
             continue
         keep.append({k: v for k, v in m.items() if k != '_by'})
     return keep
