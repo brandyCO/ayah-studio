@@ -180,6 +180,16 @@ public class SpeechPlugin extends Plugin {
         requestPermissionForAlias("mic", call, "micChecked");
     }
 
+    /** The app's page in the phone's settings: after two refusals Android never asks again, so this is the only way back. */
+    @PluginMethod
+    public void micSettings(PluginCall call) {
+        try {
+            getContext().startActivity(new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                android.net.Uri.fromParts("package", getContext().getPackageName(), null)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+            call.resolve();
+        } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
+    }
+
     @PermissionCallback
     private void micChecked(PluginCall call) {
         JSObject r = new JSObject();

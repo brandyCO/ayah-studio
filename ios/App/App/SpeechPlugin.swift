@@ -2,6 +2,7 @@ import Foundation
 import AVFoundation
 import Speech
 import Capacitor
+import UIKit
 
 /// "Follow my voice" (src/ui/follow.ts) on the iPhone: Apple's speech recogniser in Arabic, on the device when the
 /// phone has it, listening one utterance at a time like Android's SpeechPlugin.java (same calls and events):
@@ -16,6 +17,7 @@ public class SpeechPlugin: CAPPlugin, CAPBridgedPlugin {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "available", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "mic", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "micSettings", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "start", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise),
     ]
@@ -43,6 +45,14 @@ public class SpeechPlugin: CAPPlugin, CAPBridgedPlugin {
             call.resolve(["available": false, "onDevice": false, "arabic": "no"]); return
         }
         call.resolve(["available": r.isAvailable, "onDevice": r.supportsOnDeviceRecognition, "arabic": "yes"])
+    }
+
+    /// The app's page in the phone's settings: once refused, iOS never asks again.
+    @objc func micSettings(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
+            call.resolve()
+        }
     }
 
     @objc func mic(_ call: CAPPluginCall) {

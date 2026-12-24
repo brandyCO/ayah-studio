@@ -10,6 +10,7 @@ import { ask, plainBar, plainTitle, shareChoice } from './familyFlows';
 import { pickSurah } from './familyCheer';
 import { famAudio, famDeleteRecording, famErrorKey, famFav, famKept, famKeptRecordings, famRecordings, famSendRecording, famWaiting, type FamRecording, type FamState } from '../../together/fam';
 import { Recorder } from '../../ui/tasmi';
+import { micSettings } from '../../ui/follow';
 import { surahText, type SurahMeta } from '../../data/quran';
 import { trees, started } from '../../data/garden';
 import { quietPlayer } from '../../ui/playerHub';
@@ -222,7 +223,10 @@ export function openRecite(surah0 = 0) {
     const say1 = ar.slice(from - 1, to), chars = say1.reduce((n, a) => n + a.length, 0), z = step === 'rec' ? (chars < 170 ? 38 : chars < 420 ? 33 : 29) : 28;
     const line = (a: string, k: string, c = L.text) => tx(a, z, c, { k, f: 'q', wt: 400, lh: Math.round(z * 2.05), rtl: true, ta: 'c' });
     const text = colN({ k: 'txt', gap: 0, p: [2, 0, 0, 0] }, from === 1 && surah !== 1 && surah !== 9 && basmala ? line(basmala, 'bsm', L.muted) : null, ...say1.map((a, i) => line(a, `a${from + i}`)));
-    const err = note ? row({ k: 'err', r: 14, p: [12, 14, 12, 14], bg: mix(STOP[0], L.card, L.dark ? 0.2 : 0.1) }, tx(note, 15, L.dark ? '#ffff9a9a' : '#ffc22626', { wt: 800, lh: 21, grow: 1 })) : null;
+    // A refused microphone is only allowed again in the phone's settings, so the way there stands right under the reason.
+    const toSettings = note === fyt('fy.recMic') ? micSettings() : null;
+    const err = note ? colN({ k: 'err', r: 14, p: [12, 14, 12, 14], gap: 10, bg: mix(STOP[0], L.card, L.dark ? 0.2 : 0.1) }, tx(note, 15, L.dark ? '#ffff9a9a' : '#ffc22626', { wt: 800, lh: 21 }),
+      toSettings ? plainBtn(L, fyt('fy.recSettings'), tp.on(say(toSettings)), { k: 'set' }) : null) : null;
     if (step === 'rec') {
       return { top: await plainTitle(tp, L, name, () => { clearInterval(tick); void rec.stop(); step = 'pick'; pg.paint(); }), bg: L.bg,
         body: colN({ p: [4, 20, 40, 20], gap: 10 }, text),
