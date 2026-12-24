@@ -1,4 +1,4 @@
--- Nudge a friend (supabase/migrations/20261224100000_rank_nudges.sql): friends only, once a day, never across a
+-- Nudge a friend (supabase/migrations/20261224110000_rank_nudges.sql): friends only, once a day, never across a
 -- block; the receiver sees who, the sender sees whom they nudged; the table cannot be read.
 begin;
 create extension if not exists pgtap with schema extensions;
