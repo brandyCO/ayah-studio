@@ -148,10 +148,10 @@ export async function dayDrawing(f: Fig, faces: DayFace[], hands: [HandStep[], H
   }));
   const handParts = (i: number, top?: boolean): Part[] => [
     ...hands[i].flatMap((_, j) => make(`hand${i}${j}`, G, { deep: none, hold: rigid(`hand${i}`), cell: 40, when: { by: `hand${i}`, is: j + (top ? 100 : 0) } }, `hand${i}${j}${top ? 'top' : ''}`)),
-    ...make(`cuff${i}`, G, { deep: none, hold: rigid(`fore${i}`), cell: 40, when: i === R.near ? { by: `top${i}`, is: top ? 1 : 0 } : undefined }, `cuff${i}${top ? 'top' : ''}`)];
+    ...make(`cuff${i}`, G, { deep: none, hold: rigid(`fore${i}`), cell: 40, when: { by: `top${i}`, is: top ? 1 : 0 } }, `cuff${i}${top ? 'top' : ''}`)];
   const far = R.near ? 0 : 1, nearI = R.near;
-  // far arm: behind everything of the body
-  parts.push(armParts[far].strip(`arm${far}`), ...handParts(far));
+  // far arm: behind everything of the body (param `top${far}` 0), or over the head and hijab (1: hands at the face or chin)
+  parts.push(armParts[far].strip(`arm${far}`, { by: `top${far}`, is: 0 }), ...handParts(far));
   // ---- the shoes under the hem: the far one, then the near one
   const shoeHold = (i: number) => rigid(`foot${i}`), shoeOrder = [far, nearI];
   for (const i of shoeOrder) parts.push(...make(`shoe${i}`, G, { deep: none, hold: shoeHold(i), cell: 12 }));
@@ -185,7 +185,8 @@ export async function dayDrawing(f: Fig, faces: DayFace[], hands: [HandStep[], H
       }
     }
   }
-  // near arm raised: over the head
+  // far arm over the head (under the near one), then the near arm raised: over the head
+  parts.push(armParts[far].strip(`arm${far}top`, { by: `top${far}`, is: 1 }), ...handParts(far, true));
   parts.push(armParts[nearI].strip(`arm${nearI}top`, { by: `top${nearI}`, is: 1 }), ...handParts(nearI, true));
   return { rig: R, parts, bones: R.bones, rests: R.bones.map((b) => R.rests[b]) };
 }

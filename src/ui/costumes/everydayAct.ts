@@ -25,7 +25,7 @@ export type Pose = Partial<Record<Ch, number>>;
 /** The face between two drawings (../kit/build.ts `acting`): the mouth widens, the jaw drops, the cheeks push up, the brows rise. */
 export const FACE_CH = ['faceX', 'faceY', 'wide', 'chin', 'cheek', 'brow'] as const;
 /** Where a flying body is at a time: moved (x, y) and turned (degrees) about its hips, and stretched along its way (press < 0). */
-export interface Flight { x: number; y: number; spin: number; press: number }
+export interface Flight { x: number; y: number; spin: number; press: number; /** What it turns about: the hips (default) or the chest (a cartwheel, so the head stays near the middle). */ about?: 'chest' }
 
 /** A moment: its length, its poses, and what changes at once. */
 export interface Moment {
@@ -33,6 +33,7 @@ export interface Moment {
   faces: DayFace[]; mood: [number, number][];
   hands: [[number, HandShape][], [number, HandShape][]];
   /** The near arm laid over the head while raised. */ top?: [number, 0 | 1][];
+  /** The far arm laid over the head and the hijab (hands at the face or the chin). */ farTop?: [number, 0 | 1][];
   /** Standing on the floor (its shadow shows). */ ground?: [number, 0 | 1][];
   flight?: (t: number) => Flight;
   /** Haptic ticks (seconds). */ ticks?: number[];
@@ -156,7 +157,8 @@ export class DayMover {
     // ---- flying: the whole body moved and turned about its hips, stretched along its way
     const piv = flat(P.pelvis.subarray(9, 12) as unknown as V3), cs = Math.cos(F.spin * D), sn = Math.sin(F.spin * D), Rz = [cs, -sn, 0, sn, cs, 0, 0, 0, 1];
     const flying = !!this.m.flight, pr = C.press + F.press, sq = 1 - pr, sw = 1 + pr * 0.6, o0 = flying ? piv[1] : rest.ground;
-    const place2 = (q: V3): V3 => { const x = (q[0] - piv[0]) * sw, y = (q[1] - o0) * sq + o0 - piv[1]; return [piv[0] + x * cs - y * sn + F.x, piv[1] + x * sn + y * cs + F.y, q[2]]; };
+    const pv = F.about === 'chest' ? flat(P.chest.subarray(9, 12) as unknown as V3) : piv; // (turned about this; squashed about the hips)
+    const place2 = (q: V3): V3 => { const x = (q[0] - pv[0]) * sw, y = (q[1] - o0) * sq + o0 - pv[1]; return [pv[0] + x * cs - y * sn + F.x, pv[1] + x * sn + y * cs + F.y, q[2]]; };
     const ROT = (m: Mat): Mat => { const o = new Float64Array(12), Sm = Array.from(m.subarray(0, 9), (x, j) => x * (j < 3 ? sw : j < 6 ? sq : 1)), Rm = mul(Rz, Sm); for (let j = 0; j < 9; j++) o[j] = Rm[j]; const q = place2([m[9], m[10], m[11]]); o[9] = q[0]; o[10] = q[1]; o[11] = q[2]; return o; };
     for (const key in P) if (key !== 'floor' && !key.startsWith('sole')) P[key] = ROT(P[key]);
     for (const l in lines) lines[l] = lines[l].map(place2);
@@ -164,7 +166,7 @@ export class DayMover {
     const head = hy * sg > SWAP ? 1 : 0, m = this.m;
     const fs = this.plan.faces; let mood = since(this.plan.mood, t); if (fs[mood]?.head !== head) { const alt = fs.findIndex((q, j) => q.head === head && q.xp === fs[mood].xp && j !== mood); mood = alt >= 0 ? alt : fs.findIndex((q) => q.head === head); }
     const top = m.top ? since(m.top, t) : 0, p: Params = { head, mood, ground: m.ground ? since(m.ground, t) : 1 };
-    for (const i of [0, 1] as const) { const j = since(this.plan.handAt[i], t), on = i === R.near ? top : 0; p[`hand${i}`] = j + on * 100; p[`top${i}`] = on; }
+    for (const i of [0, 1] as const) { const j = since(this.plan.handAt[i], t), on = i === R.near ? top : m.farTop ? since(m.farTop, t) : 0; p[`hand${i}`] = j + on * 100; p[`top${i}`] = on; }
     for (const c of FACE_CH) p[c] = C[c] + (c === 'chin' ? (blow / (11 * R.k)) * 0.25 : 0);
     const bones = R.bones.map((b, i) => { const src = P[b], o = (this.out[i] ??= new Float64Array(12)); if (src) o.set(src); else { o.set([1, 0, 0, 0, 1, 0, 0, 0, 1, ...R.rests[b]]); } return o; });
     this.moved = { bones, lines, p };

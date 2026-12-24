@@ -127,15 +127,17 @@ const legs = (R: DayRig, S: ReturnType<typeof sides>, nr: [number, number, numbe
 /** 10 in a row, the bigger brother (about 0.9 s in view): a higher arc that comes in turned and opens to face you at the top,
  *  with both arms; still one smooth throw in and out, nothing held. Each person again their own:
  *  the man opens into a V of fists with a leap of the legs, head thrown back, laughing;
- *  the woman rises with her hands together at her chest and opens them wide at the top, palms up ("there it is"), knees neat;
+ *  the woman rises with her hands together under her chin, puts them to her cheeks at the top, then throws one arm up;
  *  the boy cartwheels through the air in his star, a whole turn;
  *  the girl kicks her feet up behind her with both fists up, then pushes her glasses up as she drops, proud of it. */
 function ten(R: DayRig): Moment {
   const S = sides(R), n = S.near, f = S.far, fc = S.face, hs = Math.sign(R.dh) || 1, who = R.who;
-  const lean = { man: [-8, 6], woman: [-4, 3], boy: [0, 0], girl: [6, -10] }[who], drift = { man: 22, woman: 12, boy: 30, girl: 16 }[who];
-  const J0 = jump(380 * R.k, 112 * R.k, drift * fc, lean[0] * fc, lean[1] * fc), T = J0.up, end = J0.len;
-  // the boy's whole turn, all of it while he is in view: upright as he comes in and as he goes, fastest at the top
-  const J = who === 'boy' ? { ...J0, flight: (t: number): Flight => { const q = J0.flight(t), u = Math.max(0, Math.min(1, (t - 0.22) / (end - 0.46))); return { ...q, spin: -360 * fc * u * u * (3 - 2 * u) }; } } : J0;
+  const lean = { man: [-8, 6], woman: [-4, 3], boy: [0, 0], girl: [6, -10] }[who], drift = { man: 22, woman: 12, boy: 0, girl: 16 }[who];
+  const J0 = jump(380 * R.k, (who === 'boy' ? 220 : 112) * R.k, drift * fc, lean[0] * fc, lean[1] * fc), T = J0.up, end = J0.len;
+  // the boy's whole turn, about his chest (his head stays near the middle), higher than the others and all of it while every
+  // part of him is in view: it starts once his feet are clear of the bottom edge and ends before they reach it again
+  let tIn = 0; while (tIn < T && J0.flight(tIn).y > -16 * R.k) tIn += 0.005;
+  const J = who === 'boy' ? { ...J0, flight: (t: number): Flight => { const q = J0.flight(t), u = Math.max(0, Math.min(1, (t - tIn) / (end - 2 * tIn))); return { ...q, spin: -360 * fc * u * u * (3 - 2 * u), about: 'chest' }; } } : J0;
   const grin = (t: number): Beat<Ch>[] => [b(t - 0.08, 0.07, { wide: 0.5, chin: 0.4, cheek: 0.3 }, 'pop'), b(t + 0.02, 0.18, { wide: 0, chin: 0, cheek: 0 }, 'soft')];
   const turnIn = who === 'boy' ? {} : { twist: 22 * hs, hy: 26 * hs };
   const beats: Beat<Ch>[] = [
@@ -145,7 +147,7 @@ function ten(R: DayRig): Moment {
     b(T + 0.16, 0.2, { bend: 5 * fc, bend2: 3 * fc, hp: 0, tall: 0.96, press: 0.03 }, 'soft'),
     b(T + 0.34, 0.3, { bend: -3 * fc, bend2: -3 * fc, hp: -8, tall: 1.05, press: 0, ...feet(R, S, -2, -2, 0, 0, 38, 40) } as Pose, 'soft'),
   ];
-  let hands: Moment['hands'], faces: DayFace[], mood: [number, number][], top: [number, 0 | 1][] = [[0, 0]], tick = T - 0.1;
+  let hands: Moment['hands'], faces: DayFace[], mood: [number, number][], top: [number, 0 | 1][] = [[0, 0]], farTop: [number, 0 | 1][] | undefined, tick = T - 0.1;
   const both = (near: [number, HandShape][], far: [number, HandShape][]): Moment['hands'] => (n === 0 ? [near, far] : [far, near]);
   if (who === 'man') {
     beats.push(
@@ -160,16 +162,20 @@ function ten(R: DayRig): Moment {
     hands = both([[0, 'loose'], [0.2, 'fist'], [T + 0.3, 'half']], [[0, 'loose'], [0.22, 'fist'], [T + 0.32, 'half']]);
     faces = [F(0, 'excited'), F(0, 'laugh'), F(0, 'happy')]; mood = [[0, 0], [T - 0.12, 1], [T + 0.34, 2]]; top = [[0, 0], [T - 0.14, 1]];
   } else if (who === 'woman') {
+    // hands together under her chin as she rises (both over the hijab, never low in front of her), then at the top both to
+    // (the forearm angles stay on the inner side of hanging, below -180 for up, so no hand ever swings down past her lap)
+    // her cheeks ("oh!"), then the near arm thrown up while the far hand stays at her cheek; the arm stays up as she falls
     beats.push(
-      // hands together at her chest as she rises, then opened wide at the top, palms up
-      b(0, 0.2, { ...armTo(S, n, 14, -58, { w: 10 }), ...armTo(S, f, 14, -54) }, 'pop'),
-      b(0.24, 0.2, { ...armTo(S, n, 18, -70, { s: 3, w: 14 }), ...armTo(S, f, 18, -66, { s: 3 }), ...legs(R, S, [26, 6, 22], [26, 6, 22]) } as Pose, 'soft'),
-      b(T - 0.12, 0.12, { ...armTo(S, n, 98, 112, { s: -6, w: -18 }), ...armTo(S, f, 96, 110, { s: -6 }), hp: -12, hr: 6 * S.out[n], ...legs(R, S, [30, 10, 18], [24, 4, 24]) } as Pose, 'pop'),
-      b(T + 0.18, 0.4, { ...armTo(S, n, 70, 96, { s: -2, w: 0 }), ...armTo(S, f, 66, 92), hr: 3 * S.out[n], ...legs(R, S, [6, 2, 36], [4, 0, 36]) } as Pose, 'drift'),
-      ...grin(T - 0.1),
+      b(0, 0.2, { ...armTo(S, n, -26, -154, { w: 10 }), ...armTo(S, f, -26, -154, { w: 10 }) }, 'pop'),
+      b(0.24, 0.2, { ...armTo(S, n, -22, -158, { s: 2, w: 12 }), ...armTo(S, f, -22, -158, { s: 2, w: 12 }), ...legs(R, S, [26, 6, 22], [26, 6, 22]) } as Pose, 'soft'),
+      b(T - 0.22, 0.12, { ...armTo(S, n, 55, -170, { s: -8, w: 8 }), ...armTo(S, f, 55, -170, { s: -8, w: 8 }), hp: -6, ...legs(R, S, [30, 8, 20], [28, 6, 22]) } as Pose, 'pop'),
+      b(T + 0.0, 0.12, { ...armTo(S, n, 158, -190, { s: -12, u: 1.04, f: 1.04 }), hp: -12, hr: 6 * S.out[n] } as Pose, 'snap'),
+      b(T + 0.22, 0.32, { ...armTo(S, n, 142, -202, { s: -7, u: 1, f: 1 }), ...armTo(S, f, 52, -168, { s: -6, w: 8 }), hp: -6, hr: 3 * S.out[n], ...legs(R, S, [6, 2, 36], [4, 0, 36]) } as Pose, 'drift'),
+      ...grin(T + 0.0),
     );
-    hands = both([[0, 'loose'], [0.12, 'half'], [T - 0.12, 'open'], [T + 0.3, 'loose']], [[0, 'loose'], [0.12, 'half'], [T - 0.1, 'open'], [T + 0.32, 'loose']]);
-    faces = [F(0, 'wow'), F(0, 'laugh'), F(0, 'happy')]; mood = [[0, 0], [T - 0.1, 1], [T + 0.34, 2]];
+    hands = both([[0, 'loose'], [0.1, 'half'], [T - 0.22, 'flat'], [T, 'open']], [[0, 'loose'], [0.1, 'half'], [T - 0.2, 'flat']]);
+    faces = [F(0, 'wow'), F(0, 'excited'), F(0, 'laugh'), F(0, 'happy')]; mood = [[0, 0], [T - 0.2, 1], [T + 0.02, 2], [T + 0.4, 3]];
+    top = [[0, 1]]; farTop = [[0, 1]];
   } else if (who === 'boy') {
     beats.push(
       b(0, 0.14, { ...armTo(S, n, 96, 104, { s: -4 }), ...armTo(S, f, 94, 100, { s: -4 }), y0: -6 * R.k, y1: -6 * R.k, x0: -22 * R.k * fc, x1: 22 * R.k * fc, toe0: 12, toe1: 12, bend: 0, bend2: 0, hp: -6 } as Pose, 'pop'),
@@ -193,7 +199,68 @@ function ten(R: DayRig): Moment {
     hands = both([[0, 'loose'], [0.2, 'fist'], [T + 0.14, 'point'], [T + 0.44, 'half']], [[0, 'loose'], [0.22, 'fist'], [T + 0.2, 'open']]);
     faces = [F(0, 'excited'), F(0, 'laugh'), F(0, 'proud')]; mood = [[0, 0], [T - 0.12, 1], [T + 0.3, 2]]; top = [[0, 0], [T - 0.14, 1]];
   }
-  return { len: end + 0.05, beats, flight: J.flight, ground: [[0, 0]], ticks: [tick], faces, mood, hands, top };
+  return { len: end + 0.05, beats, flight: J.flight, ground: [[0, 0]], ticks: [tick], faces, mood, hands, top, farTop };
 }
 
-export const MOMENTS: Record<string, (R: DayRig) => Moment> = { rest, five, ten };
+/** Right (0.5 s): the eyes come up from the answer to you (through half a blink), one quick nod, and the smile widens from
+ *  the cheeks up. Nothing else moves, except each person's own touch: the man's nod is firm, the woman tilts her head into
+ *  hers, the boy gives two quick nods with a bounce of the shoulders, the girl's eyes squeeze shut with the smile. */
+function right(R: DayRig): Moment {
+  const S = sides(R), n = S.near, who = R.who, down: [number, number] = [0, 0.4];
+  const nod = { man: 9, woman: 7, boy: 6, girl: 7 }[who], tilt = { man: 0, woman: 7, boy: 0, girl: 4 }[who] * S.out[n];
+  const beats: Beat<Ch>[] = [
+    b(0, 0.06, { hp: 3 }, 'soft'),
+    b(0.1, 0.07, { hp: nod, hr: tilt, bend: 1.5 * S.face, s0: 1, s1: 1 }, 'snap', { bend: 0.03, s0: 0.03, s1: 0.03 }),
+    b(0.18, 0.16, { hp: -1, s0: 0, s1: 0, bend: 0 }, 'soft'),
+    b(0.12, 0.14, { cheek: 0.6, wide: 0.25, faceY: -0.2 }, 'soft'),
+    b(0.3, 0.16, { hp: 0 }, 'soft'),
+  ];
+  if (who === 'boy') beats.push(b(0.2, 0.06, { hp: nod * 0.8, py: -3 * R.k, s0: -3, s1: -3 }, 'snap'), b(0.27, 0.14, { hp: -1, py: 0, s0: 0, s1: 0 }, 'soft'));
+  const faces = [F(0, 'happy', { gaze: down }), F(0, 'happy'), F(0, who === 'girl' ? 'laugh' : 'happy', who === 'girl' ? {} : { smile: true })];
+  return { len: 0.5, beats, faces, mood: [[0, 0], [0.08, 1], [0.16, 2]], hands: [[[0, 'loose']], [[0, 'loose']]], ground: [[0, 1]], ticks: [0.1] };
+}
+
+/** Wrong (0.6 s): a kind look, never sad or mocking: the head tilts a touch, the lids soften (open at the nose), a soft
+ *  closed smile and one slow small nod ("it's fine, next one"). Each their own: the man only that, steady; the woman's open
+ *  hand comes up a little at her side; the boy shrugs it off; the girl gives a small brave nod and a breath. */
+function wrong(R: DayRig): Moment {
+  const S = sides(R), n = S.near, who = R.who, tilt = 6 * S.out[n];
+  const soft = { lids: { l: [0.12, 0.34] as [number, number], r: [0.12, 0.34] as [number, number] } };
+  const beats: Beat<Ch>[] = [
+    b(0, 0.16, { hr: tilt, hp: 2 }, 'soft'),
+    b(0.2, 0.18, { hp: 6 }, 'soft', { hr: 0 }),
+    b(0.4, 0.2, { hp: 1, hr: tilt * 0.7 }, 'soft'),
+  ];
+  if (who === 'woman') beats.push(b(0.12, 0.2, { ...armTo(S, n, 22, 74, { w: -14 }) }, 'soft'), b(0.42, 0.18, { ...armTo(S, n, 14, 40) }, 'soft'));
+  if (who === 'boy') beats.push(b(0.1, 0.12, { s0: -6, s1: -6, ...armTo(S, n, 16, 58, { w: -10 }), ...armTo(S, S.far, 16, 58) }, 'pop'), b(0.3, 0.22, { s0: 0, s1: 0, ...armTo(S, n, 6, 12), ...armTo(S, S.far, 6, 12) }, 'soft'));
+  if (who === 'girl') beats.push(b(0.08, 0.2, { tall: 1.012 }, 'soft'), b(0.36, 0.22, { tall: 1 }, 'soft'));
+  const hands: Moment['hands'] = who === 'woman' ? (n === 0 ? [[[0, 'loose'], [0.12, 'open'], [0.44, 'loose']], [[0, 'loose']]] : [[[0, 'loose']], [[0, 'loose'], [0.12, 'open'], [0.44, 'loose']]])
+    : who === 'boy' ? [[[0, 'loose'], [0.1, 'open'], [0.34, 'loose']], [[0, 'loose'], [0.1, 'open'], [0.34, 'loose']]] : [[[0, 'loose']], [[0, 'loose']]];
+  return { len: 0.6, beats, faces: [F(0, 'happy'), F(0, 'kind', { act: soft })], mood: [[0, 0], [0.06, 1]], hands, ground: [[0, 1]], ticks: [0.22] };
+}
+
+/** Lesson complete (1 s): turned a little away as it ends, they turn to face you and open both hands out at the waist, palms
+ *  up ("there it is"), the shoulders settling with a breath out; the sleeves swing out and settle. Each their own: the man
+ *  ends with a small nod, the woman with a soft bow of the head, the boy opens wide and bounces up on his toes, the girl
+ *  tilts her head and winks. */
+function complete(R: DayRig): Moment {
+  const S = sides(R), n = S.near, f = S.far, who = R.who, hs = Math.sign(R.dh) || 1;
+  const wide = who === 'boy' ? 18 : 0;
+  const beats: Beat<Ch>[] = [
+    // (the eyes and head lead the turn, the shoulders follow, the hips last)
+    b(0, 0.3, { hy: 0, twist: 0 }, 'soft', { twist: 0.06 }),
+    b(0.12, 0.26, { ...armTo(S, n, 30 + wide, 84 + wide, { w: -22 }), ...armTo(S, f, 28 + wide, 82 + wide, { w: -22 }), s0: -3, s1: -3, tall: 1.012 }, 'pop', { [`b${n}`]: 0.06, [`b${f}`]: 0.08 } as Partial<Record<Ch, number>>),
+    b(0.5, 0.34, { s0: 1.5, s1: 1.5, tall: 0.995, bend: 1 * S.face }, 'soft'),
+  ];
+  if (who === 'man') beats.push(b(0.56, 0.12, { hp: 6 }, 'snap'), b(0.7, 0.24, { hp: 0 }, 'soft'));
+  if (who === 'woman') beats.push(b(0.54, 0.22, { hp: 7, hr: 3 * S.out[n] }, 'soft'), b(0.8, 0.2, { hp: 1 }, 'soft'));
+  if (who === 'boy') beats.push(b(0.44, 0.1, { py: -8 * R.k, ...feet(R, S, 0, 0, 0, 0, 30, 30) }, 'pop'), b(0.56, 0.16, { py: 0, ...feet(R, S, 0, 0, 0, 0, 0, 0) }, 'soft'));
+  if (who === 'girl') beats.push(b(0.5, 0.2, { hr: 8 * S.out[n] }, 'soft'));
+  const faces = [F(1, 'happy'), F(0, 'happy'), who === 'girl' ? F(0, 'wink') : F(0, 'happy', { smile: true })];
+  return {
+    len: 1, start: { hy: 22 * hs, twist: 14 * hs }, beats, faces, mood: [[0, 0], [0.1, 1], [who === 'girl' ? 0.58 : 0.4, 2]],
+    hands: [[[0, 'loose'], [0.14, 'open']], [[0, 'loose'], [0.16, 'open']]], ground: [[0, 1]], ticks: [0.3],
+  };
+}
+
+export const MOMENTS: Record<string, (R: DayRig) => Moment> = { rest, five, ten, right, wrong, complete };
