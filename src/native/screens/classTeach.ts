@@ -301,19 +301,19 @@ export function mount(root: HTMLElement, at = ''): () => void {
     const did = now || last < 0 ? now : live.filter((p) => p.heard.some((h) => dayOf(h.at) === last)).length;
     const sharing = live.filter((p) => p.days !== null), opened = sharing.filter((p) => openedToday(p)).length;
     const G = green(L), wait = waiting(c.id), list = sorted(r, by, wordsOf);
-    const all = n > 0 && now === n;
+    const all = n > 0 && now === n && !r.people.some((x) => ['rec', 'ready'].includes(need(x, wordsOf).k)); // a new recording is still theirs to hear
     const rt = await iconArt('right', 18, L.muted);
 
     // The class's evening: a point of light for each student, a star once they are heard.
-    const SW = Math.max(280, Math.round(innerWidth - 32)), me = myFigureCode(), SH = skyTop(n) + (me ? 116 : 92), dim = alpha(WHITE, 0.85);
+    const SW = Math.max(280, Math.round(innerWidth - 32)), me = myFigureCode(), SH = me ? skyTop(n) + 116 : 130, dim = alpha(WHITE, 0.85);
     const key = `${c.id}:${last}`, was = starsSeen.get(key), born = now && was !== undefined && did > was ? `${key}:${did}` : undefined;
     starsSeen.set(key, did);
     const sumup = await sky({ W: SW, H: SH, n, lit: did, born }, { k: 'today', p: [0, 10, 0, 16] },
       row({ gap: 10, al: 'e' },
-        colN({ grow: 1, gap: 0, p: [0, 0, 18, 0] }, tx(last < 0 || now ? cl('cl.today') : cl('cl.lastLesson', { day: dayWord(last) }), 15, dim, { wt: 800 }),
+        colN({ grow: 1, gap: 0, p: [skyTop(n), 0, 18, 0] }, tx(last < 0 || now ? cl('cl.today') : cl('cl.lastLesson', { day: dayWord(last) }), 15, dim, { wt: 800 }),
           all ? tx(cl('cl.allHeard'), 24, WHITE, { wt: 900 }) : row({ gap: 7, al: 'e' }, tx(cl('cl.ofN', { a: did, b: n }), 32, WHITE, { wt: 900, fit: true, lh: 38 }), tx(cl('cl.heard'), 16, dim, { wt: 800, grow: 1, lh: 26 })),
           now ? null : tx(cl('cl.start1'), 14, dim, { wt: 700 }),
-          sharing.length ? tx(cl('cl.openedToday', { a: opened, b: sharing.length }), 14, dim, { wt: 700 }) : null),
+          now && opened ? tx(cl('cl.openedToday', { a: opened, b: sharing.length }), 14, dim, { wt: 700 }) : null),
         await mine.at(tp, me, all ? 'thankful' : 'kind')));
     if (all) glad(c.id);
 
@@ -352,11 +352,13 @@ export function mount(root: HTMLElement, at = ''): () => void {
     return colN({ k: p.who, w, fit: true, gap: 6, al: 'c', p: [2, 2, 8, 2], tap: tp.on(() => { haptic(6); nav(`#/class/${p.who}`); }), label: `${p.name}, ${cl('cl.r.none')}` }, await face(p, 60), tx(p.name, 15, L.text, { wt: 800, ln: 1, ta: 'c' }));
   }
   async function studentRow(tp: Taps, L: Look, c: ClassInfo, p: Person): Promise<N> {
-    const G = green(L), nd = need(p, wordsOf), done = p.heard.find((h) => dayOf(h.at) === today()), por = p.portions.find((x) => x.kind === 'new') ?? p.portions[0];
+    const G = green(L), nd = need(p, wordsOf), rec = nd.k === 'rec' ? p.recs.find((x) => x.new) : undefined, done = rec ? undefined : p.heard.find((h) => dayOf(h.at) === today());
+    // What the row is about: the recitation that waits, else the portion they are on.
+    const por = (nd.k === 'ready' && p.portions.find((x) => x.ready)) || p.portions.find((x) => x.kind === 'new') || p.portions[0];
     const why = nd.k === 'paused' || nd.k === 'rec' || nd.k === 'ready' || nd.k === 'late' || nd.k === 'quiet' ? cl(`cl.r.${nd.k}` as ClassKey, { n: nd.n }) : '';
-    const len = por ? por.b - por.a + 1 : 0, line = por ? what(por) + (p.joined && p.share && por.kind === 'new' && por.prog ? SEP() + cl('cl.ofN', { a: por.prog, b: len }) : '') : cl('cl.r.none');
+    const len = por ? por.b - por.a + 1 : 0, line = rec ? what(rec) : por ? what(por) + (p.joined && p.share && por.kind === 'new' && por.prog ? SEP() + cl('cl.ofN', { a: por.prog, b: len }) : '') : cl('cl.r.none');
     const lastDay = p.heard[0] ? dayOf(p.heard[0].at) : -1;
-    const end = done ? await markCoin(done.good, 38) : nd.k === 'late' ? pill(why, orange(L), L) : lastDay >= 0 ? tx(dayWord(lastDay, true), 14, L.muted, { wt: 700, fit: true }) : null;
+    const end = done ? await markCoin(done.good, 38) : nd.k === 'late' ? pill(why, orange(L), L) : lastDay >= 0 && !rec ? tx(dayWord(lastDay, true), 14, L.muted, { wt: 700, fit: true }) : null;
     return row({ k: p.who, minH: 72, p: [9, 14, 9, 12], gap: 12, al: 'c', tap: tp.on(() => { haptic(6); nav(`#/class/${p.who}`); }), label: [p.name, line, why].filter(Boolean).join(', '), op: p.paused ? 0.55 : 1 },
       await face(p, 52),
       colN({ grow: 1, gap: 2 }, tx(p.name, 18, L.text, { wt: 900, ln: 1 }), tx(line, 15, L.muted, { wt: 700, ln: 1 }),
@@ -395,7 +397,7 @@ export function mount(root: HTMLElement, at = ''): () => void {
     const live = r.people.filter((x) => !x.paused), litN = live.filter((x) => heardToday(x)).length, on0 = !!top0 && open.id === top0.id;
 
     // A recording sent to the teacher: played and marked where the portion stands; one of another portion has its own card.
-    const isNew = (q: ClassRec) => q.new, forPor = (x: Portion) => p.recs.filter((q) => isNew(q) && q.por === x.id);
+    const isNew = (q: ClassRec) => q.new, forPor = (x: Portion) => p.recs.filter((q) => isNew(q) && q.por === x.id), rank = (x: Portion) => (forPor(x).length ? 0 : x.ready ? 1 : 2);
     const play = async (q: ClassRec) => playerRow(tp, L, { id: q.id, secs: q.secs, name: what(q), get: () => recAudio(q) }, [dayOf(q.at) === now ? cl('cl.today') : dayWord(dayOf(q.at)), lengthText(q.secs)].join(SEP()), innerWidth - 68);
     const players = new Map(await Promise.all(p.recs.filter(isNew).map(async (q) => [q.id, await play(q)] as const)));
     // The student's character stands on the first portion of the page.
@@ -426,7 +428,8 @@ export function mount(root: HTMLElement, at = ''): () => void {
         goodAgain((good) => { stopPlay(); mark(c, p, x, good, x, rec?.id ?? null); }, !!again && !rec),
         row({ jc: 'c', gap: 28 }, link(L, cl('cl.part'), tp.on(() => { haptic(6); openHear(c, p, { kind: x.kind, s: x.s, a: x.a, b: Math.max(x.a, Math.round((x.a + x.b) / 2)), due: null }, x); })), change)]));
     };
-    const portions = await Promise.all(p.portions.map(portion));
+    // What waits for the teacher first: a recording to hear, then one ready to recite.
+    const ports = [...p.portions].sort((x, y) => rank(x) - rank(y)), portions = await Promise.all(ports.map(portion));
     const has = p.portions.some((x) => x.kind === 'new'), off = has ? null : offer(p, 'new');
     const offerCard = has ? null : off ? await portionCard(L, 'next', { s: off.s, kicker: [cl('cl.next'), off.due ? dueWord(off.due) : ''].filter(Boolean).join(SEP()), title: what(off), line: sizeOf(off), who: await actorN(), book: openAt(off) },
       row({ gap: 10 }, btn(L, cl('cl.nextChange'), tp.on(() => { haptic(6); openSet(c, p); }), 'grey', { grow: 1 }), btn(L, cl('cl.nextSet'), tp.on(() => { haptic(12); setPortion(c, p, off); }), 'go', { grow: 1 })))
@@ -464,11 +467,12 @@ export function mount(root: HTMLElement, at = ''): () => void {
     !past && (older.length > 3 || p.heard.length >= 8) ? row({ jc: 'c' }, link(L, cl('cl.more'), tp.on(() => { void classHistory(c.id, p.who).then((l) => { past = l.filter((x) => dayOf(x.at) !== now); scr.paint(); }).catch(failed); }))) : null) : null;
 
     // The evening a Good brings is drawn while the student recites, so it is there with the tap.
-    const first = shine ? undefined : p.portions[0], ahead = first ? `${first.id}:${litN}:${live.length}:${fig}` : '';
+    const first = shine ? undefined : ports[0], ahead = first ? `${first.id}:${litN}:${live.length}:${fig}` : '';
     if (first && ahead !== drawnAhead) { drawnAhead = ahead; whenQuiet(() => { void starCard(L, { k: 'pre', n: live.length, lit: heardToday(p) ? litN : litN + 1, born: 'pre', kicker: '', title: what(first), line: cl('cl.star'), who: null }); void stand(fig, 'proud'); }, 700, 5000); }
 
     // Next is the green button once this one is heard and has their next portion; until then that is what is left to do.
-    const doneHere = todays.length > 0 && (has || !off);
+    // (a recording still to hear: its Good is the page's one green button)
+    const doneHere = todays.length > 0 && (has || !off) && !p.recs.some((x) => x.new);
     const next = sorted(r, 'need', wordsOf).find((x) => x.who !== p.who && !x.paused && !heardToday(x));
     return { top: await head(tp, L, p.name, c.name, () => nav('#/class'), { icon: 'pen', label: cl('cl.rename'), go: () => openEdit(c, p) }),
       body: colN({ p: [14, 16, 24, 16], gap: 16 }, theirs.wait(tp, fig),
