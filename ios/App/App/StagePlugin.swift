@@ -226,6 +226,8 @@ final class StageBendy {
     private var hzv: [CGFloat] = [0, 0], fr = [false, false]
     private var elw: [StageSpring] = []
     private var elT: [CGPoint?] = [nil, nil]
+    /// bendy.ts elE: the drawn elbow eased to a new pose's (a pose following another moved it in one frame).
+    private var elE: [CGPoint?] = [nil, nil]
     private var shape: [String?] = [nil, nil]
     private var open = [false, false]
     private var ao: CGFloat = 0
@@ -454,7 +456,15 @@ final class StageBendy {
         sq.step(w.sq, dt); sq.k = k0; sq.c = cq
         bulge.step(w.bulge, dt); bend.step(w.bend, dt); hip.step(w.hip, dt); tilt.step(w.tilt, dt); dip.step(w.dip, dt)
         flare.step(w.flare, dt)
-        for i in 0..<2 { elw[i].step(elT[i] != nil ? 1 : 0, dt) }
+        for i in 0..<2 {
+            elw[i].step(elT[i] != nil ? 1 : 0, dt)
+            if let T = elT[i] {
+                if let E = elE[i], elw[i].x >= 0.02 {
+                    let a = 1 - exp(-dt * 16)
+                    elE[i] = CGPoint(x: E.x + (T.x - E.x) * a, y: E.y + (T.y - E.y) * a)
+                } else { elE[i] = T }
+            }
+        }
         if w.wob != 1 { for (j, s) in loose.enumerated() { s.c = c0[j] } }
         let nk = at(100, neck.y)
         hx.step(nk.x, dt); hy.step(nk.y, dt); hs.step(sq.x, dt)
@@ -853,11 +863,20 @@ final class StageBendy {
         let bow = max(-26, min(30, 2 * a + 3 + vp))
         var C = CGPoint(x: S.x + dx / 2 + nx * bow, y: S.y + dy / 2 + ny * bow)
         let ew = elw[i].x
-        if ew > 0.001, let eT = elT[i] {
+        if ew > 0.001, let eT = elE[i] ?? elT[i] {
             let E = at(eT.x, eT.y), cex = 2 * E.x - (S.x + H.x) / 2, cey = 2 * E.y - (S.y + H.y) / 2, k = min(1, ew)
             C.x += (cex - C.x) * k + nx * vp * 0.5 * k; C.y += (cey - C.y) * k + ny * vp * 0.5 * k
         }
-        let cx = H.x - C.x, cy = H.y - C.y, cd = hypot(cx, cy) == 0 ? 1 : hypot(cx, cy)
+        var cx = H.x - C.x, cy = H.y - C.y, cd = hypot(cx, cy) == 0 ? 1 : hypot(cx, cy)
+        // bendy.ts: near the hand (or pointing back at the shoulder) the bend's direction swings, so the hand leans to
+        // the shoulder-to-hand line (the cuff covered the fist for two frames of the 5 in a row's punch).
+        let sx = H.x - S.x, sy = H.y - S.y, sdd = hypot(sx, sy) == 0 ? 1 : hypot(sx, sy)
+        let dot = (cx * sx + cy * sy) / (cd * sdd)
+        let lw = min(1, max(0, max((R.r * 1.6 - cd) / (R.r * 1.2), (0.25 - dot) / 0.5)))
+        if lw > 0 {
+            cx = cx / cd * (1 - lw) + sx / sdd * lw; cy = cy / cd * (1 - lw) + sy / sdd * lw
+            cd = hypot(cx, cy) == 0 ? 1 : hypot(cx, cy)
+        }
         let Wr = CGPoint(x: H.x - cx / cd * R.r * 0.55, y: H.y - cy / cd * R.r * 0.55)
         return Arm(S: S, C: C, W: Wr, H: H, ang: atan2(cy, cx), sd: sd)
     }

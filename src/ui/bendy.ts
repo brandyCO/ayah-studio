@@ -268,6 +268,9 @@ export class Bendy {
   private hands: { x: Spring; y: Spring }[];
   /** Each arm's pull towards a drawn elbow (0 none, 1 the curve runs through it) and that elbow. */
   private elw: Spring[]; private elT: (number[] | null)[] = [null, null];
+  /** The drawn elbow the curve is pulled through, easing to a new pose's (a pose that follows another moved it in one
+   *  frame, and the bend jumped past the hand). */
+  private elE: (number[] | null)[] = [null, null];
   private shape: (string | null)[] = [null, null];
   /** How far the rubber arms have taken over from the drawn ones (0 the drawing, 1 the rubber arms). */
   private ao = 0;
@@ -380,7 +383,12 @@ export class Bendy {
     this.sq.step(w.sq, dt); this.sq.k = k0; this.sq.c = cq;
     this.bulge.step(w.bulge, dt); this.bend.step(w.bend, dt); this.hip.step(w.hip, dt); this.tilt.step(w.tilt, dt); this.dip.step(w.dip, dt);
     this.flare.step(w.flare ?? 0, dt);
-    for (let i = 0; i < 2; i++) this.elw[i].step(this.elT[i] ? 1 : 0, dt);
+    for (let i = 0; i < 2; i++) {
+      this.elw[i].step(this.elT[i] ? 1 : 0, dt);
+      const T = this.elT[i], E = this.elE[i];
+      if (T && (!E || this.elw[i].x < 0.02)) this.elE[i] = [T[0], T[1]];
+      else if (T && E) { const a = 1 - Math.exp(-dt * 16); E[0] += (T[0] - E[0]) * a; E[1] += (T[1] - E[1]) * a; }
+    }
     if (c0) loose.forEach((sp, j) => { sp.c = c0[j]; });
     // The head chases the top of the body's curve, and squashes after the body does.
     const nk = this.at(100, this.neck[1]);
@@ -703,13 +711,22 @@ export class Bendy {
     const bow = Math.max(-26, Math.min(30, 2 * a + 3 + vp));
     const C = [S[0] + dx / 2 + nx * bow, S[1] + dy / 2 + ny * bow];
     // A drawn pose's elbow (hands on the hips, a hand at the chin): the curve is pulled through it, still rubbery.
-    const ew = this.elw[i].x, eT = this.elT[i];
+    const ew = this.elw[i].x, eT = this.elE[i] ?? this.elT[i];
     if (ew > 0.001 && eT) {
       const E = this.at(eT[0], eT[1]), Ce = [2 * E[0] - (S[0] + H[0]) / 2, 2 * E[1] - (S[1] + H[1]) / 2], k = Math.min(1, ew);
       C[0] += (Ce[0] - C[0]) * k + nx * vp * 0.5 * k; C[1] += (Ce[1] - C[1]) * k + ny * vp * 0.5 * k;
     }
     // The sleeve ends inside the hand.
-    const cx = H[0] - C[0], cy = H[1] - C[1], cd = Math.hypot(cx, cy) || 1;
+    // Its direction is the curve's at the hand, unless the bend's pull brings the curve's control point close to the hand
+    // (a punch swinging from out to up): there that direction swings wildly, the cuff landed on the fist and the hand
+    // turned across the arm (a white ball for two frames, owner 2026-12-24), so it leans to the shoulder-to-hand line.
+    let cx = H[0] - C[0], cy = H[1] - C[1], cd = Math.hypot(cx, cy) || 1;
+    const sx = H[0] - S[0], sy = H[1] - S[1], sdd = Math.hypot(sx, sy) || 1, dot = (cx * sx + cy * sy) / (cd * sdd);
+    // (and never pointing back towards the shoulder: the hand lagging under a bend that has already swung above it)
+    const lw = Math.min(1, Math.max(0, (R.r * 1.6 - cd) / (R.r * 1.2), (0.25 - dot) / 0.5));
+    if (lw > 0) {
+      cx = (cx / cd) * (1 - lw) + (sx / sdd) * lw; cy = (cy / cd) * (1 - lw) + (sy / sdd) * lw; cd = Math.hypot(cx, cy) || 1;
+    }
     const Wr = [H[0] - (cx / cd) * R.r * 0.55, H[1] - (cy / cd) * R.r * 0.55];
     return { S, C, W: Wr, H, ang: Math.atan2(cy, cx), sd };
   }

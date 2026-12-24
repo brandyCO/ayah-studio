@@ -212,6 +212,8 @@ final class StageBendy {
     private final float[] hzv = new float[2]; private final boolean[] fr = new boolean[2];
     private final Spring[] elw = new Spring[2];
     private final float[][] elT = new float[2][]; // null: no drawn elbow
+    /** bendy.ts elE: the drawn elbow eased to a new pose's (a pose following another moved it in one frame). */
+    private final float[][] elE = new float[2][];
     private final String[] shape = new String[2];
     private final boolean[] open = new boolean[2];
     private float ao;
@@ -442,7 +444,12 @@ final class StageBendy {
         sq.step(w.sq, dt); sq.k = k0; sq.c = cq;
         bulge.step(w.bulge, dt); bend.step(w.bend, dt); hip.step(w.hip, dt); tilt.step(w.tilt, dt); dip.step(w.dip, dt);
         flare.step(w.flare, dt);
-        for (int i = 0; i < 2; i++) elw[i].step(elT[i] != null ? 1 : 0, dt);
+        for (int i = 0; i < 2; i++) {
+            elw[i].step(elT[i] != null ? 1 : 0, dt);
+            float[] T = elT[i], E = elE[i];
+            if (T != null && (E == null || elw[i].x < 0.02f)) elE[i] = new float[]{T[0], T[1]};
+            else if (T != null) { float a = 1 - (float) Math.exp(-dt * 16); E[0] += (T[0] - E[0]) * a; E[1] += (T[1] - E[1]) * a; }
+        }
         if (w.wob != 1) { sq.c = c0q; bulge.c = c0b; bend.c = c0e; hip.c = c0h; tilt.c = c0t; }
         // The head chases the top of the body's curve, and squashes after the body does.
         at(100, neck[1], nk);
@@ -875,13 +882,22 @@ final class StageBendy {
         float vp = (X.v * nx + Yy.v * ny) * -0.03f * farms;
         float bow = Math.max(-26, Math.min(30, 2 * a + 3 + vp));
         A.C[0] = A.S[0] + dx / 2 + nx * bow; A.C[1] = A.S[1] + dy / 2 + ny * bow;
-        float ew = elw[i].x; float[] eT = elT[i];
+        float ew = elw[i].x; float[] eT = elE[i] != null ? elE[i] : elT[i];
         if (ew > 0.001f && eT != null) {
             float[] E = at(eT[0], eT[1], new float[2]);
             float cex = 2 * E[0] - (A.S[0] + A.H[0]) / 2, cey = 2 * E[1] - (A.S[1] + A.H[1]) / 2, k = Math.min(1, ew);
             A.C[0] += (cex - A.C[0]) * k + nx * vp * 0.5f * k; A.C[1] += (cey - A.C[1]) * k + ny * vp * 0.5f * k;
         }
         float cx = A.H[0] - A.C[0], cy = A.H[1] - A.C[1], cd = (float) Math.hypot(cx, cy); if (cd == 0) cd = 1;
+        // bendy.ts: near the hand (or pointing back at the shoulder) the bend's direction swings, so the hand leans to
+        // the shoulder-to-hand line (the cuff covered the fist for two frames of the 5 in a row's punch).
+        float sx = A.H[0] - A.S[0], sy = A.H[1] - A.S[1], sdd = (float) Math.hypot(sx, sy); if (sdd == 0) sdd = 1;
+        float dot = (cx * sx + cy * sy) / (cd * sdd);
+        float lw = Math.min(1, Math.max(0, Math.max((R.r * 1.6f - cd) / (R.r * 1.2f), (0.25f - dot) / 0.5f)));
+        if (lw > 0) {
+            cx = cx / cd * (1 - lw) + sx / sdd * lw; cy = cy / cd * (1 - lw) + sy / sdd * lw;
+            cd = (float) Math.hypot(cx, cy); if (cd == 0) cd = 1;
+        }
         A.W[0] = A.H[0] - cx / cd * R.r * 0.55f; A.W[1] = A.H[1] - cy / cd * R.r * 0.55f;
         A.ang = (float) Math.atan2(cy, cx); A.sd = sd;
         return A;
