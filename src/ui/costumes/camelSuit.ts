@@ -79,7 +79,7 @@ export function camelSuit(f: Fig, deg: number, o: SuitPose): string {
   const hump = new Egg([0, 66, -84], [46, 56, 50], -20), humpSvg = saddle(hump, v);
   // ---- the tail, flung up behind him
   const tail = o.tail ?? [[0, 138, -34], [0, 166, -66], [0, 180, -112], [0, 162, -148]] as P3[], E = tail[tail.length - 1], tp = (x: number, y: number, z: number): P3 => [E[0] + x, E[1] + y, E[2] + z];
-  const tailSvg = mass([tube(tail, [8.5, 6.6, 5.6, 5], v)], SAND, { dx: -3, dy: -2 }) + mass([brush(v, [tp(0, 8, 12), tp(0, 0, -4), tp(0, -16, -12), tp(0, -44, 4)], 12), brush(v, [tp(0, 8, 12), tp(0, 4, -6), tp(0, -6, -24), tp(0, -28, -36)], 12.4), poly(oval(...v.at(tp(0, -9, -13)), 6, 6, 24))], WOOL, { dx: -6, dy: -3 });
+  const tailSvg = mass([tube(tail, [8.5, 6.6, 5.6, 5], v)], SAND, { dx: -3, dy: -2 }) + mass([brush(v, [tp(0, 8, 12), tp(0, 0, -4), tp(0, -16, -12), tp(0, -44, 4)], 12), brush(v, [tp(0, 8, 12), tp(0, 4, -6), tp(0, -6, -24), tp(0, -28, -36)], 12.4), poly(oval(...v.at(tp(0, -11, -14)), 7, 7, 24))], WOOL, { dx: -6, dy: -3 });
   // ---- together
   const h = hoodOf(f, hv, o), under = headShade(f, v, o, 4, 13), body = [torso, ...L.map((g) => g.D)];
   const girth = TORSO.ring(girthY, v), row = (q: number) => Array.from({ length: 41 }, (_, i): P2 => { const t = -deg - 90 + i * 4.5; return [t, girthY(t) + q]; }), strapShade = TORSO.patch([...row(4), ...row(10).reverse()], v), strap = line(girth, RED.c, 11);
@@ -99,7 +99,7 @@ function footOf(i: number, a: P3, q: { yaw: number; heel?: number }, v: View, de
   // (its heel lifted, it turns about the toes)
   const P = (x: number, y: number, z: number): P3 => { const Z = z - 22, Y = y - 214, z1 = Z * Math.cos(up) + Y * Math.sin(up) + 22, y1 = 214 + Z * Math.sin(up) + Y * Math.cos(up); return [a[0] + x * c + z1 * s, y1, a[2] - x * s + z1 * c]; };
   const lift = P(0, 200, 0)[1] - 200;
-  const toe = [-1, 1].map((k) => new Egg(P(k * 9.5, 205, 16), [12.4, 12.6, 22], -(q.heel ?? 0), yaw + k * 8)).sort((p, r) => v.z(p.o) - v.z(r.o)), heel = new Egg(P(0, 205, -3), [16, 12.6, 16]);
+  const toe = [-1, 1].map((k) => new Egg(P(k * 9.5, 205, 16), [12.4, 11.2, 22], -(q.heel ?? 0), yaw + k * 8)).sort((p, r) => v.z(p.o) - v.z(r.o)), heel = new Egg(P(0, 205, -3), [16, 11.2, 16]);
   
   const roll = new Lathe([[174 + lift, 0, 0, a[0], a[2]], [175.5 + lift, 10, 10, a[0], a[2]], [181 + lift, 17, 17, a[0], a[2]], [191 + lift, 20, 20, a[0], a[2]], [208 + lift, 18, 18, a[0], a[2]]]), D = roll.outline(v, undefined, fur(8, 191 + lift, 10, deg, i ? 20 : 46));
   const flat = `M-260,0H260V${n(215 + a[1] - 200)}H-260Z`;
