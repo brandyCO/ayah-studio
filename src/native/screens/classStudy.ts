@@ -6,6 +6,8 @@ import { nativeSheet } from '../kit';
 import { alpha, card, chip, iconArt, img, mix, signInHero, surface, tx, type Built, type Look, type Taps } from './base';
 import { ask, btn, cap, dayWord, green, head, letterDisc, link, loadSurahs, orange, pickLine, pill, shapes, what } from './classParts';
 import { cheerLine, portionCard, said } from './classCards';
+import { myRecs } from './classRecs';
+import { loadWaiting, stopPlay, tidyRecs } from '../../together/clsRec';
 import { account, onAccount } from '../../cloud/auth';
 import { cl, type ClassKey } from '../../i18n/classroom';
 import { dir, t } from '../../i18n';
@@ -146,13 +148,14 @@ function study(root: HTMLElement): () => void {
     const past = old.length ? card(L, { k: 'past', gap: 2, p: [14, 16, 10, 16] }, cap(L, cl('cl.past')), ...old.map((h) => row({ k: h.id, minH: 50, gap: 10, al: 'c' },
       colN({ w: 24, h: 24, r: 12, fit: true, al: 'c', jc: 'c', bg: h.good ? mix(L.accent, L.card, 0.8) : mix(O, L.card, 0.22) }, img(h.good ? ck : ag, 14)),
       colN({ grow: 1, gap: 1 }, tx(what(h), 16, L.text, { wt: 800, ln: 1 }), tx(said(h), 14, L.muted, { wt: 600 })), tx(dayWord(dayOf(h.at), true), 14, L.muted, { wt: 700, fit: true })))) : null;
+    const own = await myRecs(tp, L, innerWidth - 68), recs = own.length ? card(L, { k: 'recs', gap: 2, p: [14, 12, 12, 16] }, cap(L, cl('cl.myRecs')), ...own, tx(cl('cl.recGone'), 14, L.muted, { wt: 600, p: [6, 0, 0, 0] })) : null;
     const por = [...st.portions].sort((a, b) => (a.kind === 'new' ? 0 : 1) - (b.kind === 'new' ? 0 : 1));
     return { top, body: colN({ p: [14, 16, 60, 16], gap: 14 }, news,
       ...(por.length ? await Promise.all(por.map((p, i) => portionCard(tp, L, p, { k: p.id, quiet: i > 0 }))) : [colN({ k: 'none', gap: 14, al: 'c', p: [20, 12, 12, 12] }, fig && !news ? tp.actor('cs-none', fig, 150, 186) : null, tx(cl('cl.noPortionS', { teacher: st.teacher }), 18, L.text, { wt: 800, ta: 'c' }), btn(L, t('tab.read'), tp.on(() => nav(lastRead())), 'grey', { w: 220 }))]),
-      st.share ? null : row({ jc: 'c' }, pill(cl('cl.shareOff'), L.muted, L)), past) };
+      st.share ? null : row({ jc: 'c' }, pill(cl('cl.shareOff'), L.muted, L)), recs, past) };
   };
 
-  const scr = surface('class-study', root, build, ['theme-changed', 'class-changed']);
+  const scr = surface('class-study', root, build, ['theme-changed', 'class-changed', 'class-play']);
   function load() {
     err = '';
     if (account()) void refreshClass().catch((e) => { if (classKept() === undefined) err = cl(classErrorKey(e) as ClassKey); }).then(() => { scr.paint(); setTimeout(seen, 1800); });
@@ -166,10 +169,11 @@ function study(root: HTMLElement): () => void {
     if (ids.length) { ids.forEach((i) => fresh.add(i)); studySeen(ids); }
   }
   void loadSurahs().then(() => scr.paint());
+  void loadWaiting();
   let was = account()?.id ?? null;
   const stop = onAccount((a) => { if ((a?.id ?? null) === was) return; was = a?.id ?? null; scr.paint(); load(); });
   load();
-  return () => { stop(); scr.gone(); };
+  return () => { stop(); stopPlay(); scr.gone(); };
 }
 
 /** The class from the student's side: what the teacher sees, sharing, reporting, leaving. */
@@ -183,6 +187,6 @@ function openMine() {
         row({ w: 52, h: 32, r: 16, p: [4, 4, 4, 4], jc: on ? 'e' : 's', fit: true, bg: on ? L.accent : L.outline }, colN({ w: 24, h: 24, r: 12, bg: '#ffffffff' }))),
       row({ jc: 'b', gap: 12 }, link(L, cl('cl.report'), tp.on(() => { close(); pickLine(cl('cl.report'), cl('cl.reportSub'), [cl('cl.rp.name'), cl('cl.rp.person'), cl('cl.rp.other')], (i) => {
         void classReport((['name', 'person', 'other'] as const)[i]).then(() => toast(cl('cl.reported'))).catch(failed); }); })),
-      link(L, cl('cl.leave'), tp.on(() => { close(); void ask(cl('cl.leaveAsk', { name: st.name }), cl('cl.leaveSub'), cl('cl.leave')).then((y) => { if (y) void classLeave().then(() => nav('#/goals')).catch(failed); }); }), red)));
+      link(L, cl('cl.leave'), tp.on(() => { close(); void ask(cl('cl.leaveAsk', { name: st.name }), cl('cl.leaveSub'), cl('cl.leave')).then((y) => { if (y) void classLeave().then(() => { tidyRecs(true); nav('#/goals'); }).catch(failed); }); }), red)));
   });
 }

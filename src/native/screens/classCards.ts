@@ -23,17 +23,22 @@ export async function portionCard(tp: Taps, L: Look, p: Portion, o: { k: string;
   const ready = tp.on(() => { haptic(p.ready ? 6 : 14); sayReady(p, !p.ready); });
   const review = p.kind === 'review', go = o.quiet ? 'grey' : 'go';
   const tell = o.quiet || o.slim ? row({ k: 'rd', jc: 'c' }, link(L, cl('cl.imReady'), ready)) : btn(L, cl('cl.imReady'), ready, 'grey', { k: 'rd' });
+  // A recitation can be sent between lessons (13 and up, when the class may have recordings): on the class's own page only.
+  const st = classKept()?.study, sent = !!st?.recordings.some((r) => r.s === p.s && r.a === p.a && r.b === p.b && r.at > p.at && !st.heard.some((h) => h.rec === r.id));
+  const record = st?.record && !o.slim ? tp.on(() => { haptic(8); void import('./classRecite').then((m) => m.openRecord(p)); }) : '';
+  const mic = record ? await iconArt('mic', 20, L.text) : '';
   return colN({ k: o.k, r: 20, p: [14, 16, 18, 16], gap: 10, bg: mix(G, L.card, L.dark ? 0.12 : 0.08), bd: [2, mix(G, L.card, 0.42)], edge: [4, mix(G, L.card, 0.42)], tap: o.open ? tp.on(o.open) : undefined, label: o.open ? o.title : undefined },
     o.title ? cap(L, o.title) : null,
     colN({ gap: 2 }, tx(what(p), 24, L.text, { wt: 900 }), tx([cl(review ? 'cl.capReview' : 'cl.capNew'), p.due ? dueWord(p.due) : ''].filter(Boolean).join(SEP()), 15, late ? orange(L) : L.muted, { wt: 800 })),
     review ? null : colN({ gap: 6 }, bar(L, p.prog / len, G, 12), tx(cl('cl.mineLearned', { a: p.prog, b: len }), 14, L.muted, { wt: 700 })),
     review && all && !p.ready ? row({ gap: 8, al: 'c' }, img(ck, 18), tx(cl('cl.recited'), 15, G, { wt: 800, grow: 1 })) : null,
-    p.ready ? row({ gap: 8, al: 'c', minH: 44 }, img(ck, 18), tx(cl('cl.toldReady'), 16, G, { wt: 800, grow: 1 }), link(L, cl('cl.undo'), ready)) : null,
+    p.ready ? row({ gap: 8, al: 'c', minH: 44 }, img(ck, 18), tx(cl(sent ? 'cl.sent' : 'cl.toldReady'), 16, G, { wt: 800, grow: 1 }), sent ? null : link(L, cl('cl.undo'), ready)) : null,
     // Learned all of it: telling the teacher comes first; until then the next lesson does.
     ...(all || review
       ? all && !p.ready ? [btn(L, cl('cl.imReady'), ready, go, { k: 'rd' }), btn(L, cl('cl.recite'), start, 'grey', { k: 'st' })]
         : [btn(L, cl('cl.recite'), start, go, { k: 'st' }), p.ready ? null : tell]
-      : [btn(L, cl(p.prog ? 'cl.goOn' : 'cl.start'), start, go, { k: 'st' }), p.ready ? null : tell]));
+      : [btn(L, cl(p.prog ? 'cl.goOn' : 'cl.start'), start, go, { k: 'st' }), p.ready ? null : tell]),
+    record ? btn(L, cl(sent ? 'cl.rc.again' : 'cl.record'), record, 'grey', { k: 'rc' }, img(mic, 20)) : null);
 }
 
 /** For a student, "From your teacher": the portion and, on top, what the teacher said since the student last looked. */

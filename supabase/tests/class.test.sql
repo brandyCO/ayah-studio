@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(105);
+select plan(110);
 
 insert into auth.users (id, email) values
   ('a1a1a1a1-0000-0000-0000-000000000001', 'teacher@example.com'),
@@ -157,6 +157,26 @@ select is(class_can_read(pg_temp.v('path')), true, 'the teacher can');
 insert into t select 'rec', pg_temp.who(pg_temp.v('bilal')) -> 'recs' -> 0 ->> 'id';
 select is(pg_temp.send(format('[{"t":"heard","id":"h000000102","who":"%s","kind":"new","s":67,"a":1,"b":10,"good":true,"line":0,"rec":%s,"por":"p000000101"}]', pg_temp.v('bilal'), pg_temp.v('rec'))), '[]'::jsonb, 'and answers it');
 select is(pg_temp.who(pg_temp.v('bilal')) -> 'recs' -> 0 -> 'new', 'false'::jsonb, 'then it is no longer new');
+reset role;
+insert into class_recordings (class, who, user_id, surah, ayah_from, ayah_to, path, bytes, secs, created_at)
+  select class, who, user_id, 67, 11, 15, path || n, 1000, 30, now() - n * interval '1 hour' from class_recordings, generate_series(1, 2) n where path = (select v from t where k = 'path');
+select pg_temp.act_as('a1a1a1a1-0000-0000-0000-000000000001');
+create function pg_temp.fresh() returns bigint language sql as $$ select count(*) from jsonb_array_elements(pg_temp.who(pg_temp.v('bilal')) -> 'recs') x where (x ->> 'new')::boolean $$;
+select is(pg_temp.fresh(), 1::bigint, 'the same ayat sent twice: only the last one waits');
+select is(pg_temp.send(format('[{"t":"heard","id":"h000000103","who":"%s","kind":"review","s":67,"a":11,"b":20,"good":true}]', pg_temp.v('bilal'))), '[]'::jsonb, 'heard sitting together since');
+select is(pg_temp.fresh(), 0::bigint, 'so nothing waits');
+reset role;
+delete from class_recordings where path ~ '[12]$';
+insert into class_portions (class, id, who, kind, surah, ayah_from, ayah_to, ready) values (pg_temp.cid(), 'preadyready1', pg_temp.v('bilal'), 'review', 100, 1, 11, true);
+insert into class_recordings (class, who, user_id, portion, surah, ayah_from, ayah_to, path, bytes, secs)
+  select pg_temp.cid(), pg_temp.v('bilal'), 'b2b2b2b2-0000-0000-0000-000000000002', 'preadyready1', 100, 1, 11, 'x/y/drop' || n, 1000, 30 from generate_series(1, 2) n;
+select pg_temp.act_as('b2b2b2b2-0000-0000-0000-000000000002');
+create function pg_temp.drop_rec(n int) returns text language sql as $$ select p ->> 'ready' from jsonb_array_elements(class_recording_drop((select (r ->> 'id')::bigint from jsonb_array_elements(class_state() -> 'study' -> 'recordings') r where r ->> 'path' = 'x/y/drop' || n)) -> 'study' -> 'portions') p where p ->> 'id' = 'preadyready1' $$;
+select is(pg_temp.drop_rec(1), 'true', 'one of two deleted: still ready to be heard');
+select is(pg_temp.drop_rec(2), 'false', 'both deleted: not ready any more');
+reset role;
+delete from class_recordings where path like 'x/y/%'; delete from class_portions where id = 'preadyready1';
+select pg_temp.act_as('a1a1a1a1-0000-0000-0000-000000000001');
 
 -- 9. A kept child who turned 13 and joined.
 select is((select jsonb_array_length(p -> 'heard') from jsonb_array_elements(class_link(pg_temp.cid(), 'kaaaaaaaaa1', pg_temp.v('sara')) -> 'people') p where p ->> 'who' = pg_temp.v('sara')), 2,

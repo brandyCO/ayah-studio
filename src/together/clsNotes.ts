@@ -72,8 +72,15 @@ export function startClass() {
   addEventListener('class-refused', (e) => refused((e as CustomEvent).detail));
   addEventListener('class-full', () => toast(cl('cl.w.storage')));
   let t = 0;
-  const soon = () => { clearTimeout(t); t = window.setTimeout(() => { try { collectNotifs(true); } catch { /* ignore */ } void scheduleDue(); }, 900); };
+  /** The recordings' own work (clsRec.ts), only for someone with a class, or whose copies are still on this phone. */
+  let recs = false;
+  const tidy = () => {
+    const st = classKept();
+    if (recs || st?.study || st?.teach.length) { recs = true; void import('./clsRec').then((m) => m.tidyRecs()).catch(() => {}); }
+  };
+  const soon = () => { clearTimeout(t); t = window.setTimeout(() => { try { collectNotifs(true); } catch { /* ignore */ } void scheduleDue(); tidy(); }, 900); };
   addEventListener('class-changed', soon);
+  addEventListener('online', soon);
   watchClass();
   soon();
 }

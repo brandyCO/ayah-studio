@@ -101,7 +101,8 @@ export function applyOp(r: Roster, op: Op, now = Date.now()): Roster {
       return { ...p,
         heard: [{ ...h, at: new Date(at).toISOString() }, ...p.heard], held: heldWith(p.held, op.s, op.a, op.b, op.good, Math.floor(at / DAY)),
         hdays: sameWeek(day, todayNum(now)) ? p.hdays | (1 << weekBit(day)) : p.hdays,
-        recs: op.rec ? p.recs.map((x) => (x.id === op.rec ? { ...x, new: false } : x)) : p.recs,
+        // Marked, or the same ayat heard since it was sent: it waits no more (as the server says it).
+        recs: p.recs.some((x) => x.new) ? p.recs.map((x) => (x.id === op.rec || (x.s === op.s && x.a >= op.a && x.b <= op.b && Date.parse(x.at) < at) ? { ...x, new: false } : x)) : p.recs,
         portions: done ? p.portions.filter((x) => x !== por) : p.portions.map((x) => (x === por ? { ...x, ready: false } : x)),
         last: done ? [{ s: por.s, a: por.a, b: por.b, kind: por.kind }, ...(p.last ?? []).filter((x) => x.kind !== por.kind)] : p.last };
     });
@@ -109,7 +110,7 @@ export function applyOp(r: Roster, op: Op, now = Date.now()): Roster {
       const h = p.heard.find((x) => x.id === op.id);
       if (!h) return p;
       const back = h.good && h.por && !p.portions.some((x) => x.kind === h.kind);
-      return { ...p, heard: p.heard.filter((x) => x !== h),
+      return { ...p, heard: p.heard.filter((x) => x !== h), recs: h.rec ? p.recs.map((x) => (x.id === h.rec ? { ...x, new: true } : x)) : p.recs,
         portions: back ? [...p.portions, { id: h.por!, kind: h.kind, s: h.s, a: h.a, b: h.b, due: null, at: h.at, prog: 0, ready: false }] : p.portions };
     }) };
     case 'line': return { ...r, people: r.people.map((p) => (p.heard.some((h) => h.id === op.id) ? { ...p, heard: p.heard.map((h) => (h.id === op.id ? { ...h, line: op.line } : h)) } : p)) };

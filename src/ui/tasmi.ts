@@ -19,6 +19,8 @@ export class Recorder {
   private mr: MediaRecorder | null = null;
   private chunks: Blob[] = [];
   private stream: MediaStream | null = null;
+  /** `bits`: the sound's bit rate (a recitation sent over the phone's data is kept small). */
+  constructor(private bits = 0) {}
   get on() { return !!this.mr && this.mr.state === 'recording'; }
   static get supported() { return typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia; }
   /** Starts recording: '' when it did, else why not ('denied', 'busy' or 'failed'). */
@@ -30,7 +32,7 @@ export class Recorder {
       this.chunks = [];
       // a type the WebView can record and play back (Android: Opus in WebM; iPhone: AAC in MP4)
       const type = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/aac'].find((t) => MediaRecorder.isTypeSupported?.(t));
-      this.mr = type ? new MediaRecorder(this.stream, { mimeType: type }) : new MediaRecorder(this.stream);
+      this.mr = new MediaRecorder(this.stream, { ...(type ? { mimeType: type } : {}), ...(this.bits ? { audioBitsPerSecond: this.bits } : {}) });
       this.mr.ondataavailable = (e) => { if (e.data.size) this.chunks.push(e.data); };
       this.mr.start(1000);
       return '';
@@ -53,7 +55,21 @@ export class Recorder {
       mr.stop();
     });
   }
+  private ear: { ac: AudioContext; an: AnalyserNode; buf: Float32Array<ArrayBuffer> } | null = null;
+  /** How loud the voice is right now, 0–1 (a moving picture of it while recording; 0 when it can't be told). */
+  level(): number {
+    if (!this.stream) return 0;
+    try {
+      if (!this.ear) { const ac = new AudioContext(), an = ac.createAnalyser(); an.fftSize = 2048; ac.createMediaStreamSource(this.stream).connect(an); this.ear = { ac, an, buf: new Float32Array(an.fftSize) }; }
+      this.ear.an.getFloatTimeDomainData(this.ear.buf);
+      let s = 0;
+      for (const v of this.ear.buf) s += v * v;
+      return Math.min(1, Math.sqrt(s / this.ear.buf.length) * 6);
+    } catch { return 0; }
+  }
   release() {
+    void this.ear?.ac.close().catch(() => {});
+    this.ear = null;
     this.stream?.getTracks().forEach((x) => x.stop());
     this.stream = null;
     this.mr = null;

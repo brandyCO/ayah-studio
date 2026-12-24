@@ -10,7 +10,9 @@ import { account, onAccount } from '../../cloud/auth';
 import { cl, type ClassKey } from '../../i18n/classroom';
 import { dir, t } from '../../i18n';
 import { AGAIN_LINES, CHEER_LINES, GOOD_LINES, act, classClose, classCreate, classErrorKey, classHistory, classInvite, classKept, classLink, classLinkUrl, classRename, classReopen, curClass, flush, loadLens, newId, newKept, openClasses, refreshClass, refreshRoster, roster, setCurClass, undoHeard, waiting, wordsOf } from '../../together/cls';
-import { dayNum, heardToday, holds, localKey, need, nextDue, nextNew, openedToday, reviews, sorted, type ClassInfo, type ClassKind, type Hearing, type Person, type Portion, type Roster } from '../../data/classPlan';
+import { playerRow, lengthText } from './classRecs';
+import { recAudio, stopPlay } from '../../together/clsRec';
+import { dayNum, heardToday, holds, localKey, need, nextDue, nextNew, openedToday, reviews, sorted, type ClassInfo, type ClassKind, type ClassRec, type Hearing, type Person, type Portion, type Roster } from '../../data/classPlan';
 import { myFigureCode } from '../../ui/actor';
 import { haptic, toast } from '../../ui/dom';
 
@@ -292,18 +294,29 @@ export function mount(root: HTMLElement, at = ''): () => void {
           row({ gap: 8, wrap: true }, ...Array.from({ length: n }, (_, i) => chip(L, cl(`${h.good ? 'cl.g' : 'cl.a'}${i}` as ClassKey), tp.on(() => { haptic(8); act(c.id, { t: 'line', id: h.id, line: h.line === i ? null : i }); if (h.line !== i) { open.id = ''; scr.paint(); } }), h.line === i, { k: `ln${i}` })))) : null);
     })) : null;
 
+    // A recording sent to the teacher: played and marked where the portion stands; one of another portion has its own card.
+    const isNew = (q: ClassRec) => q.new, forPor = (x: Portion) => p.recs.filter((q) => isNew(q) && q.por === x.id);
+    const play = async (q: ClassRec) => playerRow(tp, L, { id: q.id, secs: q.secs, name: what(q), get: () => recAudio(q) }, [dayOf(q.at) === now ? cl('cl.today') : dayWord(dayOf(q.at)), lengthText(q.secs)].join(SEP()), innerWidth - 68);
+    const players = new Map(await Promise.all(p.recs.filter(isNew).map(async (q) => [q.id, await play(q)] as const)));
+    const strays = p.recs.filter((q) => isNew(q) && !p.portions.some((x) => x.id === q.por)).map((q) => card(L, { k: `rec${q.id}`, gap: 12, p: [14, 16, 16, 16] }, cap(L, cl('cl.newRec')), tx(what(q), 24, L.text, { wt: 900 }), players.get(q.id)!,
+      goodAgain((good) => { stopPlay(); mark(c, p, { kind: 'review', s: q.s, a: q.a, b: q.b }, good, null, q.id); })));
+    const heardRecs = p.recs.filter((q) => !q.new).slice(0, 3);
+    const recsCard = heardRecs.length ? card(L, { k: 'recs', gap: 12, p: [14, 16, 14, 16] }, cap(L, cl('cl.recs')), ...(await Promise.all(heardRecs.map(async (q) => colN({ k: `o${q.id}`, gap: 8 }, tx(what(q), 17, L.text, { wt: 800, ln: 1 }), await play(q))))), tx(cl('cl.recGone'), 14, L.muted, { wt: 600 })) : null;
+
     const portion = (x: Portion) => {
+      const [rec] = forPor(x);
       // Set just now for another day: no Good or Again right under the thumb that set it.
-      const later = x.due !== null && dayNum(x.due) > now && dayOf(x.at) === now && !x.ready && early !== x.id;
+      const later = !rec && x.due !== null && dayNum(x.due) > now && dayOf(x.at) === now && !x.ready && early !== x.id;
       const late = x.due !== null && dayNum(x.due) < now, again = todays.find((h) => h.por === x.id), len = x.b - x.a + 1;
       return card(L, { k: x.kind, gap: 10, p: [14, 16, 16, 16] },
         row({ gap: 8, al: 'c' }, tx([cl(x.kind === 'new' ? 'cl.capNew' : 'cl.capReview'), x.due ? dueWord(x.due) : ''].filter(Boolean).join(SEP()), 14, late ? O : G, { wt: 900, grow: 1, ln: 2 }), link(L, cl('cl.nextChange'), tp.on(() => { haptic(6); openSet(c, p, x); }))),
         tx(what(x), 24, L.text, { wt: 900 }),
-        x.ready ? pill(cl('cl.r.ready'), G, L) : null,
+        rec ? pill(cl('cl.newRec'), G, L) : x.ready ? pill(cl('cl.r.ready'), G, L) : null,
+        ...forPor(x).map((q) => players.get(q.id)!),
         p.joined && p.share && x.kind === 'new' ? colN({ gap: 6 }, bar(L, x.prog / len, G, 10), tx(cl('cl.learned', { a: x.prog, b: len }), 14, L.muted, { wt: 700 })) : null,
         ...(later && !again ? [row({ jc: 'c' }, link(L, cl('cl.hearNow'), tp.on(() => { haptic(6); early = x.id; scr.paint(); })))] : [
         again ? tx(cl('cl.hearAgain'), 14, L.muted, { wt: 700 }) : null,
-        goodAgain((good) => mark(c, p, x, good, x), !!again),
+        goodAgain((good) => { stopPlay(); mark(c, p, x, good, x, rec?.id ?? null); }, !!again && !rec),
         row({ jc: 'c' }, link(L, cl('cl.part'), tp.on(() => { haptic(6); openHear(c, p, { kind: x.kind, s: x.s, a: x.a, b: Math.max(x.a, Math.round((x.a + x.b) / 2)), due: null }, x); })))]));
     };
     const off = p.portions.some((x) => x.kind === 'new') ? null : offer(p, 'new');
@@ -335,15 +348,15 @@ export function mount(root: HTMLElement, at = ''): () => void {
     return { top: await head(tp, L, p.name, c.name, () => nav('#/class'), { icon: 'pen', label: cl('cl.rename'), go: () => openEdit(c, p) }),
       body: colN({ p: [14, 16, 30, 16], gap: 12 },
         p.paused ? tx(cl('cl.r.paused'), 16, O, { wt: 800 }) : null,
-        heardCard, ...p.portions.map(portion), offerCard, reviewCard,
+        heardCard, ...strays, ...p.portions.map(portion), offerCard, reviewCard,
         btn(L, cl('cl.hearOther'), tp.on(() => { haptic(6); const l = p.last?.[0]; openHear(c, p, { kind: 'review', s: l?.s ?? 114, a: l?.a ?? 1, b: l?.b ?? 6, due: null }, null); }), 'grey', { k: 'ho' }),
-        weekCard, heldCard, pastCard,
+        recsCard, weekCard, heldCard, pastCard,
         p.heard.length ? btn(L, cl('cl.parent'), tp.on(() => { haptic(8); void shareText(parentText(c, p)); }), 'grey', { k: 'pa' }, img(sh, 18)) : null,
         p.joined ? btn(L, cl('cl.cheer'), tp.on(() => { haptic(6); pickLine(cl('cl.cheerTitle', { name: p.name }), '', Array.from({ length: CHEER_LINES }, (_, i) => cl(`cl.ch${i}` as ClassKey)), (i) => { act(c.id, { t: 'cheer', id: newId(), who: p.who, line: i, at: Date.now() }); toast(cl('cl.cheered', { name: p.name })); }); }), 'grey', { k: 'ch' }) : null),
       dock: colN({ p: [10, 16, 14, 16], bg: L.bg }, next ? btn(L, cl('cl.nextStudent', { name: next.name }), tp.on(() => { haptic(8); history.replaceState(history.state, '', `#/class/${next.who}`); dispatchEvent(new HashChangeEvent('hashchange')); }), todays.length ? 'go' : 'grey') : btn(L, cl('cl.done'), tp.on(() => { haptic(8); nav('#/class'); }), todays.length ? 'go' : 'grey')) };
   }
 
-  const scr = surface(who ? `class-${who}` : 'class', root, build, ['theme-changed', 'class-changed'], (f, v) => { if (f === 'f:name') name = v.slice(0, 40); else if (f === 'f:by') teacher = v.slice(0, 40); });
+  const scr = surface(who ? `class-${who}` : 'class', root, build, ['theme-changed', 'class-changed', 'class-play'], (f, v) => { if (f === 'f:name') name = v.slice(0, 40); else if (f === 'f:by') teacher = v.slice(0, 40); });
   function load() {
     err = '';
     if (!account()) return;
@@ -357,5 +370,5 @@ export function mount(root: HTMLElement, at = ''): () => void {
   let was = account()?.id ?? null;
   stop = onAccount((a) => { if ((a?.id ?? null) === was) return; was = a?.id ?? null; scr.paint(); load(); });
   load();
-  return () => { stop?.(); scr.gone(); void flush(); };
+  return () => { stop?.(); stopPlay(); scr.gone(); void flush(); };
 }

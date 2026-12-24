@@ -229,6 +229,14 @@ export async function classJoin(p: string, name: string, age: AgeBand, eu: boole
 }
 export const classLeave = () => rpc<ClassState>('class_leave').then(take);
 export const classReport = (reason: 'name' | 'person' | 'other') => rpc('class_report', { p_reason: reason });
+// The recordings' own calls (clsRec.ts sends, plays and clears them).
+export const recAdd = (path: string, r: { s: number; a: number; b: number; secs: number; por: string | null }) =>
+  rpc<ClassState>('class_recording_add', { p_path: path, p_surah: r.s, p_from: r.a, p_to: r.b, p_secs: Math.min(1800, Math.max(1, Math.round(r.secs))), p_portion: r.por }).then(take);
+export const recDrop = (rid: number) => rpc<ClassState>('class_recording_drop', { p_id: rid }).then(take);
+export const recsGone = () => rpc<string[] | null>('class_recordings_gone').then((l) => l ?? []);
+export const recsPurged = (paths: string[]) => rpc<number>('class_recordings_purged', { p_paths: paths });
+/** Every recording this phone may hear now: one's own and one's students'. */
+export const recIds = (): number[] => { const m = store(); return [...(m.k.st?.study?.recordings ?? []).map((r) => r.id), ...Object.values(m.k.rosters).flatMap((r) => r.people.flatMap((p) => p.recs.map((x) => x.id)))]; };
 
 /** What the student's phone tells the class, kept until it has gone: ayat learned, "I'm ready", what was seen. */
 interface Out { prog?: Record<string, { n: number; ready?: boolean }>; seen?: string[]; share?: boolean }

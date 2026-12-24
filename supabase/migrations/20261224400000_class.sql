@@ -554,7 +554,11 @@ begin
         'held', public.class_held(c.id, p.who),
         'recs', (select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 's', r.surah, 'a', r.ayah_from, 'b', r.ayah_to, 'secs', r.secs,
             'path', r.path, 'por', r.portion, 'at', r.created_at,
-            'new', not exists (select 1 from public.class_heard y where y.recording = r.id)) order by r.created_at desc), '[]'::jsonb)
+            -- Waiting for the teacher: not marked, the same ayat not heard since, and not recorded again since.
+            'new', not exists (select 1 from public.class_heard y where y.class = r.class and y.who = r.who and (y.recording = r.id
+                or (y.surah = r.surah and y.ayah_from <= r.ayah_from and y.ayah_to >= r.ayah_to and y.at > r.created_at)))
+              and not exists (select 1 from public.class_recordings z where z.class = r.class and z.who = r.who and not z.gone
+                and z.surah = r.surah and z.ayah_from = r.ayah_from and z.ayah_to = r.ayah_to and z.created_at > r.created_at)) order by r.created_at desc), '[]'::jsonb)
           from public.class_recordings r where r.class = c.id and r.who = p.who and p.share and not r.gone and r.expires_at > now()),
         'cheered', (select max(y.at) from public.class_cheers y where y.class = c.id and y.who = p.who)
       ) order by p.joined_at, p.who), '[]'::jsonb)
@@ -801,9 +805,12 @@ end $$;
 
 create or replace function public.class_recording_drop(p_id bigint) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
-declare me uuid := public.fam_me();
+declare me uuid := public.fam_me(); r public.class_recordings;
 begin
-  update public.class_recordings set gone = true where id = p_id and user_id = me;
+  update public.class_recordings set gone = true where id = p_id and user_id = me and not gone returning * into r;
+  -- Sending it had said "ready to recite": nothing left to hear takes that back.
+  update public.class_portions p set ready = false where p.class = r.class and p.who = r.who and p.id = r.portion and p.state = 'open'
+    and not exists (select 1 from public.class_recordings x where x.class = p.class and x.who = p.who and x.portion = p.id and not x.gone);
   return public.class_state_of(me);
 end $$;
 
