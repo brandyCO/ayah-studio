@@ -27,7 +27,9 @@ export const REEL_GOALS = [0, 1, 2, 3] as const;
 export const DHIKR_GOALS = [0, 33, 100, 300, 1000] as const;
 
 // Weekly goals (owner request 2026-11-09): reset at Friday Maghrib, one week everywhere like Ranks (F9, 2026-11-13).
-export const WEEK_PAGES = [0, 7, 14, 25, 50, 100] as const;
+/** Weekly pages: past 100 (about 14 a day) the steps go on for the most loyal readers: a juz a day (140), 30 a day, 300,
+ *  60 a day. */
+export const WEEK_PAGES = [0, 7, 14, 25, 50, 100, 140, 210, 300, 420] as const;
 /** Minutes of recitation listened to. */
 export const WEEK_LISTEN = [0, 30, 60, 120, 300] as const;
 export const WEEK_SURAHS = [0, 1, 2, 3, 5] as const;
@@ -151,6 +153,12 @@ function parseGoals(raw: string | null): Goals {
   }
 }
 export function setGoals(g: Goals) {
+  // a weekly goal changed by hand after a bigger one was picked for next week: the latest choice wins
+  if (g.next) {
+    const was = goals().weekly;
+    for (const k of Object.keys(g.next.weekly) as (keyof WeekGoals)[]) if (g.weekly[k] !== was[k]) delete g.next.weekly[k];
+    if (!Object.keys(g.next.weekly).length) delete g.next;
+  }
   try {
     g.since = dayKey();
     g.at = Date.now();
@@ -325,7 +333,7 @@ const DHIKR_LIGHT: Record<number, number> = { 33: 5, 100: 10, 300: 20, 1000: 40 
 export function lightFor(g: Pick<GoalProgress, 'kind' | 'target' | 'week'>): number {
   if (g.week) {
     switch (g.kind) {
-      case 'pages': return 3 * g.target;
+      case 'pages': return g.target <= 100 ? 3 * g.target : 300 + (g.target - 100); // past 100 a page adds 1, not 3
       case 'listen': return Math.round(g.target / 2);
       case 'surahs': return 40 * g.target;
       case 'nights': return 15 * g.target;
