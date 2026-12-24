@@ -90,8 +90,19 @@ export function mount(root: HTMLElement): () => void {
   }
   const scr = surface('family', root, build, ['fam-changed', 'theme-changed', 'my-look', 'journey-changed', 'online', 'offline', 'fam-play']);
   const offA = onAccount(() => again());
-  // Cheers waiting are shown once the board is up (one page, the newest first, the rest counted).
-  const w = window.setTimeout(() => { void import('./familyCheer').then((m) => m.showWaiting()).catch(() => {}); void import('./familyFlows').then((m) => m.resumeInvite()).catch(() => {}); }, 900);
+  // Where a notification or the bell leads (`famOpen`, notifText.ts and famNotes.ts), else the cheers waiting, once the
+  // board is up (one page, the newest first, the rest counted).
+  const open = () => {
+    const to = sessionStorage.getItem('famOpen') ?? '', [what, id] = to.split(':');
+    if (to) sessionStorage.removeItem('famOpen');
+    if (!account() || !famKept()) return;
+    if (what === 'member' && memberOf(famKept(), id)) return void openMember(id);
+    if (what === 'album') return void import('./familyRecite').then((m) => m.openAlbum());
+    if (what === 'report') return void import('./familyReport').then((m) => m.openReport());
+    void import('./familyCheer').then((m) => m.showWaiting(what === 'cheer' ? Number(id) : undefined)).catch(() => {});
+    void import('./familyFlows').then((m) => m.resumeInvite()).catch(() => {});
+  };
+  const w = window.setTimeout(open, sessionStorage.getItem('famOpen') ? 250 : 900);
   const stale = () => { if (!document.hidden && Date.now() - famKeptAt() > 60_000) again(); };
   document.addEventListener('visibilitychange', stale);
   return () => { clearTimeout(w); offA(); document.removeEventListener('visibilitychange', stale); void import('./familyRecite').then((m) => m.stopPlay()).catch(() => {}); scr.gone(); };
@@ -154,6 +165,7 @@ async function board(tp: Taps, L: Look, st: FamState, leave: () => void, err: st
 
   const nToday = st.members.filter((m) => m.today).length;
   const offer = st.goals.find((g) => g.member === st.me.mid && g.state === 'offered');
+  const waiting = st.cheers.some((c) => !c.seen);
   const rep = (famKeptReports() ?? []).find((r) => !r.read);
   const recs = famKeptRecordings() ?? [];
   const { recRow } = await import('./familyRecite');
@@ -163,6 +175,8 @@ async function board(tp: Taps, L: Look, st: FamState, leave: () => void, err: st
     body: colN({ gap: 0, p: [0, 0, 28, 0] },
       await people(tp, L, stand, W),
       offline ? row({ k: 'off', p: [10, SIDE, 10, SIDE], jc: 'c', bg: alpha(L.text, L.dark ? 0.08 : 0.05) }, tx(fyt('fy.offline'), 14, L.muted, { wt: 700, ta: 'c' })) : null,
+      waiting ? colN({ k: 'wait', p: [16, SIDE, 0, SIDE] }, row({ r: 16, bg: L.card, bd: [2, lineOf(L)], edge: [4, footOf(L)], p: [11, 12, 11, 14], gap: 12, al: 'c', label: fyt('fy.waiting'),
+        tap: tp.on(say(() => void cheerM().then((m) => m.showWaiting()))) }, img(heartK, 34), tx(fyt('fy.waiting'), 17, L.text, { wt: 900, grow: 1 }), img(chevK, 20))) : null,
       offer ? colN({ k: 'offer', p: [16, SIDE, 0, SIDE] }, await offerCard(tp, L, st, offer, meta)) : null,
       rep ? colN({ k: 'rep', p: [16, SIDE, 0, SIDE] }, row({ r: 16, bg: VIOLET[0], edge: [4, VIOLET[1]], p: [12, 12, 12, 14], gap: 12, al: 'c', tap: tp.on(say(() => void import('./familyReport').then((m) => m.openReport(rep.week)))), label: fyt('fy.repReady') },
         img(starK, 44), colN({ grow: 1, gap: 1 }, tx(fyt('fy.repReady'), 18, WHITE, { wt: 900 }), tx(fyt('fy.repSee'), 14, '#e6ffffff', { wt: 700 })), img(chevW, 22))) : null,

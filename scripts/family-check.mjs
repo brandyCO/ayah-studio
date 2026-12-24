@@ -117,7 +117,7 @@ const run = async () => {
   const jobs = [];
   const scene = (name, S, o, f) => { if (!only || only.has(name)) jobs.push(() => play(name, S, o, f)); };
   const play = async (name, S, o, f) => {
-    const { ctx, p } = await open(b, S, { ls: { rankFigure: fig.me }, ...o });
+    const { ctx, p } = await open(b, S, { ...o, ls: { rankFigure: fig.me, ...o.ls } });
     await p.waitForTimeout(3200);
     try { await f(p, S); } catch (e) { console.log(name, 'FAILED', e.message); }
     await ctx.close();
@@ -147,6 +147,15 @@ const run = async () => {
   scene('out', server(fig, { in: false }), { signedOut: true }, async (p) => { await shot(p, 'out'); });
   scene('share', server(fig, { share: false }), {}, async (p) => { await go(p, 'share'); await shot(p, 'share'); });
   scene('received', server(fig, { cheers: [{ id: 5, from: 'm2', kind: 'dua', line: 2, at: iso(-0.1) }] }), {}, async (p) => { await p.waitForTimeout(900); await shot(p, 'received'); });
+  // Outside Family's own screens: the Me card, the settings row, the bell and where its entries lead.
+  const cheer = { cheers: [{ id: 5, from: 'm2', kind: 'dua', line: 2, at: iso(-0.1) }, { id: 6, from: 'm3', kind: 'cheer', line: 0, at: iso(-0.2) }] };
+  const lit = Object.fromEntries(Array.from({ length: 9 }, (_, i) => [new Date(Date.now() - i * day).toLocaleDateString('sv', { timeZone: 'Asia/Beirut' }), { o: 1, f: 1, g: 1, c: 1 }]));
+  const down = (p) => p.evaluate(() => { const w = [...document.querySelectorAll('[data-nui]')].filter((x) => x.scrollHeight > x.clientHeight + 4).pop(); if (w) w.scrollTop = 1e5; });
+  scene('me', server(fig, cheer), { hash: '#/me' }, async (p) => { await p.waitForTimeout(1500); await down(p); await shot(p, 'me'); });
+  scene('meinvite', server(fig, { in: false }), { hash: '#/me', ls: { rankFigure: fig.me, journey: { days: lit } } }, async (p) => { await p.waitForTimeout(1500); await down(p); await shot(p, 'meinvite'); });
+  scene('row', server(fig), { hash: '#/me/settings' }, async (p) => { await shot(p, 'row'); });
+  scene('bell', server(fig, cheer), { hash: '#/notifications' }, async (p) => { await p.waitForTimeout(2500); await shot(p, 'bell'); });
+  scene('frombell', server(fig), { }, async (p) => { await p.evaluate(() => { sessionStorage.setItem('famOpen', 'report'); dispatchEvent(new HashChangeEvent('hashchange')); }); await p.waitForTimeout(1500); await shot(p, 'frombell'); });
   const lanes = +(opt.lanes ?? 3);
   await Promise.all(Array.from({ length: lanes }, async () => { for (let j; (j = jobs.shift());) await j(); }));
   await b.close();

@@ -9,6 +9,7 @@ import { Offline, isOffline, sendLater, watchOutbox } from './outbox';
 import { dayKey } from '../data/readLog';
 import { utcOff, weekEndAt } from '../data/rankDay';
 import { tx } from '../data/db';
+import { markRead } from '../data/notifs';
 
 /** The launch switch: on in builds made with VITE_FAMILY=1, or on one phone with localStorage `flag:family` = on. */
 export function familyOn(): boolean {
@@ -45,7 +46,7 @@ export const DUAS: [number, number][] = [[2, 201], [3, 8], [14, 40], [14, 41], [
 
 // --- the server ---
 const KEPT = 'famKept';
-type Kept = { who: string; at: number; st: FamState | null; reports?: FamReport[]; recs?: FamRecording[]; recsAt?: number };
+type Kept = { who: string; at: number; st: FamState | null; reports?: FamReport[]; repsAt?: number; recs?: FamRecording[]; recsAt?: number };
 
 /** A refusal by the server, with the reason in its own words (mapped to the screen's strings by `famErrorKey`). */
 export class FamError extends Error {}
@@ -91,7 +92,7 @@ export const famKeptAt = () => readKept()?.at ?? 0;
 let asking: Promise<FamState | null> | null = null;
 /** Asks the server for the family now (one at a time); keeps and announces the answer. */
 export function refreshFam(): Promise<FamState | null> {
-  if (!asking) asking = rpc<FamState | null>('fam_state').then((st) => { note(st); writeKept({ st }); return st; }).finally(() => { asking = null; });
+  if (!asking) asking = rpc<FamState | null>('fam_state').then((st) => { note(st); writeKept({ st, at: Date.now() }); return st; }).finally(() => { asking = null; });
   return asking;
 }
 /** The family, from memory when fresh enough, else asked. */
@@ -101,7 +102,7 @@ export async function famState(maxAge = 60_000): Promise<FamState | null> {
   try { return await refreshFam(); } catch (e) { if (k) return k.st; throw e; }
 }
 const take = (st: FamState | null) => {
-  note(st); writeKept(st ? { st } : { st, recs: [], reports: [] });
+  note(st); writeKept({ st, at: Date.now(), ...(st ? {} : { recs: [], reports: [] }) });
   if (!st) void dropAudio([]);
   return st;
 };
@@ -132,6 +133,7 @@ export async function famSetPush(v: 0 | 1 | 2) {
   await rpc('fam_set_push', { p: v });
   const st = famKept();
   if (st) writeKept({ st: { ...st, me: { ...st.me, report_push: v } } });
+  void import('./famNotes').then((m) => m.scheduleReport());
 }
 export const famRenew = () => rpc<FamState>('fam_renew_invite').then(take);
 export const famRename = (name: string) => rpc<FamState>('fam_rename', { p_name: name.trim().slice(0, 40) }).then(take);
@@ -159,6 +161,7 @@ export function famSeen(ids: number[]) {
   if (!ids.length) return;
   const st = famKept();
   if (st) writeKept({ st: { ...st, cheers: st.cheers.map((c) => (ids.includes(c.id) ? { ...c, seen: true } : c)) } });
+  markRead(ids.map((id) => `fmc:${id}`)); // seen here = read in the bell too
   void rpc('fam_cheers_seen', { p_ids: ids }).catch((e) => { if (isOffline(e)) { watchOutbox((fn, a) => rpc(fn, a)); sendLater(`fam:seen:${ids.join(',')}`, 'fam_cheers_seen', { p_ids: ids }); } });
 }
 /** The heart back (cheer) or Ameen (du'a), once. */
@@ -179,11 +182,23 @@ export const famGoalSet = (id: number, state: 'accepted' | 'declined' | 'done' |
 // --- the weekly report ---
 export async function famReports(maxAge = 10 * 60_000): Promise<FamReport[]> {
   const k = readKept();
-  if (k?.reports && Date.now() - (k.at ?? 0) < maxAge) return k.reports;
-  try { const r = (await rpc<FamReport[] | null>('fam_reports')) ?? []; writeKept({ reports: r }); return r; } catch (e) { if (k?.reports) return k.reports; throw e; }
+  if (k?.reports && Date.now() - (k.repsAt ?? 0) < maxAge) return k.reports;
+  try {
+    const r = (await rpc<FamReport[] | null>('fam_reports')) ?? [];
+    // Read here while there was no connection: it stays read, and the server is told again.
+    const mine = new Set((famKeptReports() ?? []).filter((x) => x.read).map((x) => x.week));
+    for (const x of r) if (!x.read && mine.has(x.week)) { x.read = true; void rpc('fam_report_read', { p_week: x.week }).catch(() => {}); }
+    writeKept({ reports: r, repsAt: Date.now() });
+    return r;
+  } catch (e) { if (k?.reports) return k.reports; throw e; }
 }
 export const famKeptReports = () => readKept()?.reports ?? null;
-export const famReportRead = (week: string) => void rpc('fam_report_read', { p_week: week }).catch(() => {});
+export function famReportRead(week: string) {
+  const reports = famKeptReports();
+  if (reports?.some((r) => r.week === week && !r.read)) writeKept({ reports: reports.map((r) => (r.week === week ? { ...r, read: true } : r)) });
+  markRead([`fmw:${week}`]);
+  void rpc('fam_report_read', { p_week: week }).catch(() => {});
+}
 
 // --- recordings ---
 export const REC_BUCKET = 'family-recordings';
@@ -358,7 +373,12 @@ export function famClock() {
 /** After sign-in and on return: the family is asked again quietly, old files swept, the week note sent. */
 export function watchFamily() {
   if (!familyOn()) return;
-  const quiet = () => { if (!account()) return; void refreshFam().then((st) => { if (st) { void famPurge(); void famSendWaiting(); famWeekNoteSoon(); famClock(); } }).catch(() => {}); };
+  const notes = () => import('./famNotes');
+  void notes().then((m) => m.watchFamNotes());
+  const quiet = () => { if (!account()) return; void refreshFam().then((st) => {
+    if (st) { void famPurge(); void famSendWaiting(); famWeekNoteSoon(); famClock(); void famRecordings(10 * 60_000).catch(() => {}); void famReports().catch(() => {}); }
+    void notes().then((m) => m.scheduleReport());
+  }).catch(() => {}); };
   onAccount(() => setTimeout(quiet, 4000));
   document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - famKeptAt() > 5 * 60_000) quiet(); });
   addEventListener('online', () => setTimeout(quiet, 1500));

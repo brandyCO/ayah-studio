@@ -153,7 +153,9 @@ export async function signOut() {
 export async function deleteAccount() {
   const sb = await supabase();
   // shared harakat clip files are not in the database, so they go first (best effort)
-  await import('./clipFiles').then((m) => m.removeMyClipFiles(sb)).catch(() => {});
+  await Promise.all([import('./clipFiles').then((m) => m.removeMyClipFiles(sb)).catch(() => {}),
+    // and so do the recitations sent to a family
+    import('../together/fam').then((m) => m.removeMyFamilyFiles()).catch(() => {})]);
   const { error } = await sb.rpc('delete_my_account');
   if (error) throw error;
   await signOut();

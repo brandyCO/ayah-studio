@@ -12,6 +12,8 @@ import {
 } from './peopleParts';
 import { archBack, bandBar, failed, firstName, flameK, GHOST2, PLACES } from './familyNative';
 import { account, onAccount } from '../../cloud/auth';
+import { allowNotifications } from '../../ui/widgets';
+import { isNative } from '../../native';
 import {
   famClose, famCreate, famJoin, famKept, famLeave, famPreview, famRemove, famRename, famRenew, famSetPush, famSetShare, refreshFam, type AgeBand, type FamPreview, familyOn } from '../../together/fam';
 import { shareableLink } from '../../native';
@@ -20,6 +22,7 @@ import { DEFAULT, encode } from '../../ui/figure';
 import { myFigureCode } from '../../ui/nowArt';
 import { haptic, toast } from '../../ui/dom';
 import { streak } from '../../data/journey';
+import { t } from '../../i18n';
 import { fyt } from '../../i18n/family';
 
 const WHITE = '#ffffffff';
@@ -239,6 +242,11 @@ export function settings() {
     }));
     const push = st.me.report_push;
     const wait = (p: Promise<unknown>) => void p.catch(failed);
+    // Asked for here, where the reason is plain (the note itself comes from the phone, famNotes.ts).
+    const setPush = (v: 0 | 1 | 2) => wait((async () => {
+      if (v && isNative() && !(await allowNotifications())) toast(t('rem.denied'));
+      await famSetPush(v);
+    })());
     const save = async () => { try { await famRename(name); naming = false; } catch (e) { failed(e); } pg.paint(); };
     const nm = naming;
     const people = await Promise.all(others.map(async (m) => row({ k: m.mid, gap: 12, al: 'c', p: [10, 8, 10, 14] }, await disc({ id: m.mid, name: m.name, code: m.figure }, 40),
@@ -246,7 +254,7 @@ export function settings() {
     return { top: await plainBar(tp, L, () => close()), bg: L.bg,
       body: colN({ gap: 0, p: [4, 0, 32, 0] }, colN({ p: [8, SIDE, 0, SIDE] }, title(L, fyt('fy.settings'))),
         part(L, 'you', fyt('fy.yourData'), null, rowsBox(L, 'y', [line('sh', fyt('fy.shareRow'), sw, { sub: st.me.share ? fyt('fy.sameAll') : fyt('fy.shareRowOff'), end: switchN(L, st.me.share, sw, fyt('fy.shareRow')) })])),
-        part(L, 'rep', fyt('fy.pushHead'), null, rowsBox(L, 'r', ([[1, 'fy.pushFri'], [2, 'fy.pushSat'], [0, 'fy.pushOff']] as const).map(([v, k]) => row({ k, gap: 12, al: 'c', p: [13, 14, 13, 14], minH: 54, tap: tp.on(say(() => wait(famSetPush(v)))), label: fyt(k) },
+        part(L, 'rep', fyt('fy.pushHead'), null, rowsBox(L, 'r', ([[1, 'fy.pushFri'], [2, 'fy.pushSat'], [0, 'fy.pushOff']] as const).map(([v, k]) => row({ k, gap: 12, al: 'c', p: [13, 14, 13, 14], minH: 54, tap: tp.on(say(() => setPush(v))), label: fyt(k) },
           tx(fyt(k), 17, L.text, { wt: 800, grow: 1 }), colN({ w: 24, h: 24, r: 12, fit: true, al: 'c', jc: 'c', bd: [push === v ? 7 : 2, push === v ? GO[0] : mix(L.outline, L.line, 0.5)] }))))),
         org ? part(L, 'fam', st.family.name, null, nm
           ? colN({ k: 'nm', gap: 12 }, colN({ id: 'f:fname', h: 54, r: 14, bg: L.card, bd: [2, L.line] }), mainBtn(fyt('fy.save'), tp.on(say(() => void save()))))

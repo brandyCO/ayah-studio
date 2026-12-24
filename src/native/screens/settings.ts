@@ -22,6 +22,9 @@ import { surahTranslation } from '../../data/quran';
 import { METHODS, PRAYERS, locatePrayer, prayerDay, prayerSettings, setPrayerSettings } from '../../data/prayer';
 import { dvt } from '../../i18n/devoted';
 import { isDevoted } from '../../data/devoted';
+import { famKept, familyOn } from '../../together/fam';
+import { cachedCircles } from '../../together/circles';
+import { fyt } from '../../i18n/family';
 import { REMINDER_TIMES, allowNotifications, dhikrReminders, setDhikrReminders } from '../../ui/widgets';
 import { ALERT_PRAYERS, BEFORE, SOUNDS, anyAlert, askExact, exactAllowed, prayerAlerts, previewSound, setPrayerAlerts } from '../../ui/prayerAlerts';
 import { RISK_TIMES, nudgeSettings, setNudgeSettings } from '../../ui/nudges';
@@ -120,6 +123,7 @@ async function build(tp: Taps, L: Look, sub: Page | null, repaint: () => void): 
       await door('prayer', 'mosque', '#fff59f00', t('set.rowPrayer'), t('set.rowPrayerSub'), page('prayer')),
       await door('notes', 'bell', '#ffff6b4a', t('set.rowNotes'), t('set.rowNotesSub'), page('notes')),
       await door('quran', 'crescent', '#ff6c5ce7', t('menu.gYours'), t('set.rowQuran'), page('quran')),
+      familyOn() ? await door('family', 'users', '#ffe5548c', fyt('fy.title'), famKept()?.family.name ?? fyt('fy.cardTitle'), later(() => go('#/me/family'))) : null,
       await door('app', 'gear', '#ff4caf2a', t('set.app'), t('set.rowApp'), page('app')),
       await door('gifts', 'calendar', '#ffe0a106', fe('wg.title'), fe('wg.doorSub'), later(() => import('../../ui/weekGifts').then((m) => m.openWeekGifts()))),
       await door('fb', 'feedback', '#ff1c7ed6', fe('fb.door'), fe('fb.doorSub'), later(() => import('../../ui/feedback').then((m) => m.openFeedback()))),
@@ -230,7 +234,8 @@ async function build(tp: Taps, L: Look, sub: Page | null, repaint: () => void): 
 
   if (sub === 'quran') return { top, body: body(section('', 'q',
     await item('ram', 'crescent', t('menu.ramadan'), later(() => mushaf('ramadan'))),
-    await item('circ', 'users', t('menu.circles'), later(() => import('../../ui/circles').then((m) => m.openCircles()))),
+    // The older family circles (children's surahs): with Family on, only for those who have one, so there is one Family.
+    familyOn() && !cachedCircles().length ? null : await item('circ', 'users', t('menu.circles'), later(() => import('../../ui/circles').then((m) => m.openCircles()))),
     await item('kids', 'moon', t('menu.kids'), later(() => import('../../ui/kids').then((m) => m.openKidsSpace()))))) };
 
   // app

@@ -17,17 +17,20 @@ const REWARD = new Set<NEntry['ty']>(['goal', 'weekGoal', 'all', 'weekAll', 'bad
 const toFriends = nav('#/news');
 const toLeague = nav('#/ranks', ['rankView', 'league']);
 const toChallenges = nav('#/me/challenges');
+// Family (13 and up): its screen, and there the very cheer, goal, recitation or report (`famOpen`, read once by familyNative.ts).
+const toFamily = (open = '') => nav('#/me/family', open ? ['famOpen', open] : undefined);
 
 let mods: Promise<{
   rt: typeof import('../i18n/ranks').rt; ft: typeof import('../i18n/friends').ft; clt: typeof import('../i18n/challenges').clt;
   goalLabel: typeof import('./goalName').goalLabel; badgeName: typeof import('../i18n/badges').badgeName;
   meta: { en: string; ar: string }[] | null; surahName: typeof import('../i18n').surahName; levelLabel: typeof import('../data/xp').levelLabel;
+  fyt: typeof import('../i18n/family').fyt;
 }> | null = null;
 /** The other modules' words, loaded once. */
 export const loadWords = () => (mods ??= Promise.all([
   import('../i18n/ranks'), import('../i18n/friends'), import('../i18n/challenges'), import('./goalName'), import('../i18n/badges'),
-  import('../data/quran').then((q) => q.loadMeta()).catch(() => null), import('../i18n'), import('../data/xp'),
-]).then(([r, f, c, g, b, meta, i, x]) => ({ rt: r.rt, ft: f.ft, clt: c.clt, goalLabel: g.goalLabel, badgeName: b.badgeName, meta: meta as { en: string; ar: string }[] | null, surahName: i.surahName, levelLabel: x.levelLabel })));
+  import('../data/quran').then((q) => q.loadMeta()).catch(() => null), import('../i18n'), import('../data/xp'), import('../i18n/family'),
+]).then(([r, f, c, g, b, meta, i, x, fy]) => ({ rt: r.rt, ft: f.ft, clt: c.clt, goalLabel: g.goalLabel, badgeName: b.badgeName, meta: meta as { en: string; ar: string }[] | null, surahName: i.surahName, levelLabel: x.levelLabel, fyt: fy.fyt })));
 
 type Words = Awaited<ReturnType<typeof loadWords>>;
 /** Synchronous once `loadWords()` has resolved (the screen awaits it first). `waiting`: rewards still to claim. */
@@ -79,6 +82,19 @@ function baseView(e: NEntry, w: Words, waiting: Set<string>): NView {
     case 'prize': return { icon: 'trophy', title: nt('nt.prize'), act: wait ? nt('nt.claim') : undefined, ...toLeague };
     case 'kahf': return { icon: 'book', title: nt('nt.kahf'), sub: nt('nt.kahfSub'), act: nt('nt.read'), ...nav('#/s/18') };
     case 'season': return { icon: 'crescent', title: ((d.n ?? 0) > 1 ? nt('nt.seasonN', { n: d.n ?? 0 }) : nt('nt.season1')), sub: nt('nt.seasonSub'), ...nav('#/season') };
+    case 'famCheer': return { icon: 'heart', title: w.fyt('fy.n.cheer', { name }), act: nt('nt.see'), ...toFamily(`cheer:${d.n}`) };
+    case 'famDua': return { icon: 'hands', title: w.fyt('fy.n.dua', { name }), act: nt('nt.see'), ...toFamily(`cheer:${d.n}`) };
+    case 'famGoal': return { icon: 'target', title: w.fyt('fy.n.goal', { name }), act: nt('nt.see'), ...toFamily() };
+    case 'famBack': return { icon: 'heart', title: w.fyt('fy.n.back', { name }), ...toFamily() };
+    case 'famAmeen': return { icon: 'hands', title: w.fyt('fy.n.ameen', { name }), ...toFamily() };
+    case 'famJoin': return { icon: 'users', title: w.fyt('fy.n.joined', { name }), act: nt('nt.see'), ...toFamily(d.id ? `member:${d.id}` : '') };
+    case 'famLeft': return { icon: 'users', title: w.fyt('fy.n.left', { name }), ...toFamily() };
+    case 'famRec': case 'famFav': {
+      const m = w.meta?.[(d.n ?? 1) - 1], surah = m ? w.surahName(m) : String(d.n);
+      return e.ty === 'famRec' ? { icon: 'mic', title: w.fyt('fy.n.rec', { name, surah }), act: w.fyt('fy.recListen'), ...toFamily('album') }
+        : { icon: 'heart', title: w.fyt('fy.n.fav', { surah }), ...toFamily('album') };
+    }
+    case 'famRep': return { icon: 'star', title: w.fyt('fy.n.report'), sub: w.fyt('fy.repSee'), act: nt('nt.see'), ...toFamily('report') };
   }
 }
 
