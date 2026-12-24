@@ -315,7 +315,7 @@ export function turnSvg(svg: string, psi: number, prof?: Profile, kk: number | (
         }
         if (!seen) continue; // turned right away from the viewer
         const sc = Math.sqrt(Math.abs(mm[0] * mm[3] - mm[1] * mm[2])), W = (w ?? 1) * sc;
-        if (fl) s += `<path d="${fill}"${attrs(k.a, GEOM_SW)}${st ? ' stroke="none"' : ''}/>`.replace(/ stroke="[^"]*"(?= stroke="none")/, '');
+        if (fl) s += `<path d="${fill}"${st ? attrs(k.a, GEOM_SW).replace(/ stroke="[^"]*"/, '') + ' stroke="none"' : attrs(k.a, GEOM_SW)}/>`;
         if (!st) continue;
         if (line) s += `<path d="${line}"${attrs(k.a, GEOM_SW_F)} fill="none" stroke-width="${r2(W)}"/>`;
         // (near the edge: pieces in sixths of the width, joined by round ends)

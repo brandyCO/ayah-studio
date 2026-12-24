@@ -68,14 +68,14 @@ export function suitFace(h: string, f: Fig, deg: number, gloom: string, act: Act
   // (the turned head: its near side, its far side, and the beard over both)
   const all = [...h.slice(0, Math.max(0, h.indexOf('class="fg-eyes'))).matchAll(/<path d="([^"]+)" fill="(#\w{6})"\/>/g)], sides = all.filter((q) => q[2] === skin), face = sides[sides.length - 1], top = all[all.length - 1];
   if (!face) return h;
-  const beard = top.index > face.index ? top : null, a = beard ? beard.index : face.index + face[0].length, from = a + (beard ? beard[0].length : 0), ny = +(/<rect x="-10" y="([\d.]+)"/.exec(h)?.[1] ?? 13), nx = 9 + +(/translate\((-?[\d.]+) [\d.]+\) scale\([\d.]+ 1\) translate\(0 -[\d.]+\)"><g data-p="n"/.exec(h)?.[1] ?? -28.6), hood = (c: string) => (bare ? '' : `<path fill-rule="evenodd" d="${gloom}" fill="${c}" fill-opacity=".42"/>`), whole = sides.map((q) => q[1]).join('');
+  const beard = top.index > face.index ? top : null, a = beard ? beard.index : face.index + face[0].length, from = a + (beard ? beard[0].length : 0), ny = +(/<rect x="-(?:10|9)" y="([\d.]+)"/.exec(h)?.[1] ?? 13), nx = 9 + +(/translate\((-?[\d.]+) [\d.]+\) scale\([\d.]+ 1\) translate\(0 -[\d.]+\)">(?:<g transform="matrix\([^)]*\)">)?<g data-p="n"/.exec(h)?.[1] ?? -28.6), hood = (c: string) => (bare ? '' : `<path fill-rule="evenodd" d="${gloom}" fill="${c}" fill-opacity=".42"/>`), whole = sides.map((q) => q[1]).join('');
   const side = curve([[60, -70], [28, -34], [20.5, -14], [21.5, 1], [19, 11], [12, 18], [2, 22], [0, 40], [70, 40]], true), nose = poly(oval(nx, ny + 11, 6.4, 7.6, 40));
   const lit = fill(whole, '#FFC9AC') + fill(shift(whole, 3.4, 2.4), skin) + fill(side, shade), cheek = inside(whole, lit + (beard ? fill(nose, shade) : '') + hood('#8E2C2C'));
   const dark = curve([[70, -90], [30, -72], [38, -40], [38, -14], [27, 6], [22, 22], [13, 35], [1, 43.5], [-14, 47.5], [-34, 50], [0, 80], [70, 60]], true);
   const hairs = beard ? inside(beard[1], fill(beard[1], '#5C4334') + fill(shift(beard[1], 1.2, 2.2), beard[2]) + fill(dark, '#231510') + hood('#3A0F12')) : '';
   // (the hood covers his ears: from the temple to the beard his hair runs down in one line)
   const at = (t: number) => 50 * Math.sin(Math.max(-90, Math.min(90, t + deg)) * D), burn = (s: -1 | 1, a: number[]) => { const e = soften(a.map((t, i): P2 => [at(s * t), -17 + i * 7.5]), 6); return poly([...e, [s * 70, 20.5], [s * 70, -17]]); };
-  let after = bare ? h.slice(from) : h.slice(from).replace(/<circle [^>]*r="(12|5\.5)" fill="#\w{6}"\/>/g, (c, r) => c.replace(/fill="[^"]*"/, `fill="${r === '12' ? shade : '#D07A58'}"`));
+  let after = bare ? h.slice(from) : h.slice(from).replace(/<circle [^>]*r="(12|5\.5)" fill="#\w{6}"\/>/g, (c, r, i: number, all: string) => (all.slice(Math.max(0, i - 160), i).includes('data-p="n"') ? c : c.replace(/fill="[^"]*"/, `fill="${r === '12' ? shade : '#D07A58'}"`))); // (his ears; a round nose keeps its colour)
   if (beard) {
     const own = [...after.slice(after.lastIndexOf('data-p="m"')).matchAll(/<path d="([^"]+)" fill="#3A2A22"\/>/g)].map((q) => q[1]), whole = bare ? own : [...own, burn(-1, [56, 60, 63, 64.5, 64, 64]), burn(1, [50, 57, 62.5, 64, 63, 62])];
     after = after.replace(/<\/g><\/g>$/, `${whole.map((d) => inside(d, fill(d, HAIR) + fill(dark, '#231510'))).join('')}</g></g>`);
