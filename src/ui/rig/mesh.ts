@@ -8,7 +8,7 @@ import type { Mat, V3 } from './skeleton';
 /** A picture: its drawing and the box it fills, in the figure's units. */
 export interface Pic { svg: string; box: [number, number, number, number] }
 export type Weights = [bone: string, share: number][];
-interface Base { name: string; pic: Pic; cols: number; rows: number; /** How much it shows (0..1) with these params. */ show?: (p: Params) => number }
+interface Base { name: string; pic: Pic; cols: number; rows: number; /** Seen only while a param has this value (one face of several). */ when?: { by: string; is: number } }
 export interface Skin extends Base {
   kind: 'skin'; rest: Float32Array; bone: Uint8Array; share: Float32Array;
   /** Added to its points, as made, times a param: a chest that fills, an iris that looks aside. */
@@ -20,7 +20,8 @@ export interface Strip extends Base {
   kind: 'strip'; line: string; /** Where along the picture each joint lies, and a corner's roundness (0: a chain's soft curve). */ at: number[]; round: number;
   /** Added to its points, along the line and across it, times a param: fingers that curl. */ morph?: { by: string; d: Float32Array }[];
   /** The same piece lit from its other side: shown where it turns away from the light. */
-  other?: Pic; /** Laid as a shade on what is under it: moved, and only where `on` is (0..1 at a place of the picture, `u` along the line). */ shade?: { by: [number, number]; on: (x: number, y: number, u: number) => number; op: number };
+  other?: Pic; /** Laid as a shade on what is under it: moved `by`, gone softly past `x` to either side of him, below `y`, and past `u` along
+   *  the line (each: where, over how far). */ shade?: { by: [number, number]; op: number; /** Its colour (0..1 each): only the picture's shape counts. */ tint: [number, number, number]; x: [number, number]; y: [number, number]; u: [number, number] };
 }
 export type Part = Skin | Strip;
 export type Params = Record<string, number>;
@@ -28,7 +29,7 @@ export type Params = Record<string, number>;
 export interface Moved { bones: Mat[]; lines: Record<string, V3[]>; p: Params }
 
 /** A grid over a picture's box, bound: `deep` gives each point its depth towards the viewer, `hold` its bones. */
-export function skin(name: string, pic: Pic, bones: string[], view: { c: number; s: number }, o: { cols: number; rows: number; deep: (x: number, y: number) => number; hold: (p: V3) => Weights; morph?: { by: string; d: (p: V3, x: number, y: number) => V3 }[]; keys?: { by: string; at: number[]; to: (k: number, i: number, j: number) => [number, number] }; show?: Base['show'] }): Skin {
+export function skin(name: string, pic: Pic, bones: string[], view: { c: number; s: number }, o: { cols: number; rows: number; deep: (x: number, y: number) => number; hold: (p: V3) => Weights; morph?: { by: string; d: (p: V3, x: number, y: number) => V3 }[]; keys?: { by: string; at: number[]; to: (k: number, i: number, j: number) => [number, number] }; when?: Base['when'] }): Skin {
   const n = (o.cols + 1) * (o.rows + 1), rest = new Float32Array(n * 3), bone = new Uint8Array(n * 3), share = new Float32Array(n * 3), [bx, by, bw, bh] = pic.box, morph = o.morph?.map((q) => ({ by: q.by, d: new Float32Array(n * 3) }));
   const space = (x: number, y: number): V3 => { const z = o.deep(x, y); return [x * view.c - z * view.s, y, x * view.s + z * view.c]; };
   for (let j = 0, i = 0; j <= o.rows; j++) for (let k = 0; k <= o.cols; k++, i++) {
@@ -37,7 +38,7 @@ export function skin(name: string, pic: Pic, bones: string[], view: { c: number;
     o.morph?.forEach((q, m) => morph![m].d.set(q.d(p, x, y), i * 3));
   }
   const keys = o.keys && { by: o.keys.by, at: o.keys.at, rest: o.keys.at.map((v) => { const r = new Float32Array(n * 3); for (let j = 0, i = 0; j <= o.rows; j++) for (let k = 0; k <= o.cols; k++, i++) r.set(space(...o.keys!.to(v, k / o.cols, j / o.rows)), i * 3); return r; }) };
-  return { kind: 'skin', name, pic, cols: o.cols, rows: o.rows, rest, bone, share, morph, keys, show: o.show };
+  return { kind: 'skin', name, pic, cols: o.cols, rows: o.rows, rest, bone, share, morph, keys, when: o.when };
 }
 
 /** What a strip's points can do of their own: `d` along and across it at a place of its picture, for each param. */
@@ -47,17 +48,31 @@ export const bends = (p: Pick<Strip, 'cols' | 'rows' | 'pic'>, o: Record<string,
   return { by, d };
 });
 
+/** Is a part seen at this moment? */
+export const shows = (p: Part, q: Params) => !p.when || q[p.when.by] === p.when.is;
 /** The points of a part at this moment on the screen (x, y pairs), and how much of each shows. */
 export interface Laid { xy: Float32Array; a: Float32Array; /** `other`'s share at each point. */ b?: Float32Array }
 export const laid = (p: Part): Laid => { const n = (p.cols + 1) * (p.rows + 1); return { xy: new Float32Array(n * 2), a: new Float32Array(n).fill(1), b: p.kind === 'strip' && p.other ? new Float32Array(n) : undefined }; };
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const soft = (t: number) => { const u = t < 0 ? 0 : t > 1 ? 1 : t; return u * u * (3 - 2 * u); };
 
+/** A moment as it is seen from the front, all a part needs: each bone as two rows of its turn and where it puts the origin
+ *  (8 numbers), each line's joints (x, y pairs), the params. A film of these is all a phone plays (./film). */
+export interface Seen { T: Float32Array; lines: Record<string, Float32Array>; p: Params }
 /** `rests`: where each bone's joint is as made. `c`, `s`: the view. */
-export function lay(p: Part, M: Moved, rests: V3[], c: number, s: number, out: Laid) {
-  if (p.kind === 'skin') return laySkin(p, M, rests, c, s, out);
-  const L = M.lines[p.line], n = L.length, [bx, by, bw, bh] = p.pic.box, m = p.cols + 1, du = bw / p.cols;
-  for (let i = 0; i < n; i++) { Q[i * 2] = L[i][0] * c + L[i][2] * s; Q[i * 2 + 1] = L[i][1]; }
+export function see(M: Moved, rests: V3[], c: number, s: number, o: Seen = { T: new Float32Array(M.bones.length * 8), lines: {}, p: M.p }): Seen {
+  for (let b = 0; b < rests.length; b++) {
+    const m = M.bones[b], r = rests[b], T = o.T, a = b * 8;
+    for (let j = 0; j < 3; j++) { T[a + j] = m[j] * c + m[6 + j] * s; T[a + 4 + j] = m[3 + j]; }
+    T[a + 3] = m[9] * c + m[11] * s - T[a] * r[0] - T[a + 1] * r[1] - T[a + 2] * r[2]; T[a + 7] = m[10] - T[a + 4] * r[0] - T[a + 5] * r[1] - T[a + 6] * r[2];
+  }
+  for (const k in M.lines) { const L = M.lines[k], q = (o.lines[k] ??= new Float32Array(L.length * 2)); for (let i = 0; i < L.length; i++) { q[i * 2] = L[i][0] * c + L[i][2] * s; q[i * 2 + 1] = L[i][1]; } }
+  o.p = M.p; return o;
+}
+/** Where a part's points are at that moment. */
+export function lay(p: Part, M: Seen, out: Laid) {
+  if (p.kind === 'skin') return laySkin(p, M, out);
+  Q = M.lines[p.line]; const n = Q.length / 2, [bx, by, bw, bh] = p.pic.box, m = p.cols + 1, du = bw / p.cols;
   // (its middle line, one place beyond each end, and which way it runs there)
   for (let k = -1; k <= m; k++) along(n, p.at, bx + du * k, p.round, (k + 1) * 2);
   for (let k = 0; k < m; k++) { const x = C[k * 2 + 4] - C[k * 2], y = C[k * 2 + 5] - C[k * 2 + 1], l = Math.hypot(x, y) || 1; D[k * 2] = x / l; D[k * 2 + 1] = y / l; }
@@ -71,12 +86,12 @@ export function lay(p: Part, M: Moved, rests: V3[], c: number, s: number, out: L
       const i = j * m + k; let w = by + (bh * j) / p.rows, e = 0;
       if (p.morph) for (const q of p.morph) { const v = M.p[q.by] ?? 0; if (v) { e += q.d[i * 2] * v; w += q.d[i * 2 + 1] * v; } }
       if (turn > 0 ? w > far : w < -far) w = turn > 0 ? far : -far;
-      const X = x + tx * e - ty * w + (p.shade?.by[0] ?? 0), Y = y + ty * e + tx * w + (p.shade?.by[1] ?? 0);
-      out.xy[i * 2] = X; out.xy[i * 2 + 1] = Y; if (out.b) out.b[i] = dark; if (p.shade) out.a[i] = p.shade.op * p.shade.on(X, Y, u);
+      const h = p.shade, X = x + tx * e - ty * w + (h ? h.by[0] : 0), Y = y + ty * e + tx * w + (h ? h.by[1] : 0);
+      out.xy[i * 2] = X; out.xy[i * 2 + 1] = Y; if (out.b) out.b[i] = dark; if (h) out.a[i] = h.op * soft((h.x[0] - Math.abs(X)) / h.x[1]) * soft((h.y[0] - Y) / h.y[1]) * soft((h.u[0] - u) / h.u[1]);
     }
   }
 }
-const Q = new Float64Array(64), C = new Float64Array(256), D = new Float64Array(256); // (a strip's joints, its middle line, its direction)
+let Q: Float32Array = new Float32Array(0); const C = new Float64Array(256), D = new Float64Array(256); // (a strip's joints, its middle line, its direction)
 /** A place `u` along the line of joints, into `C` at `o`. */
 function along(n: number, at: number[], u: number, r: number, o: number) {
   let i = 0; while (i < n - 2 && u > at[i + 1]) i++;
@@ -95,11 +110,8 @@ function along(n: number, at: number[], u: number, r: number, o: number) {
   const A = next ? a : a - 2, J = next ? b : a, B = next ? b + 2 : b, t = next ? (k - 1 + r) / r / 2 : 0.5 + k / r / 2;
   for (let j = 0; j < 2; j++) { const x = mix(Q[J + j], Q[A + j], r), y = mix(Q[J + j], Q[B + j], r); C[o + j] = (1 - t) * (1 - t) * x + 2 * t * (1 - t) * Q[J + j] + t * t * y; }
 }
-let T = new Float64Array(0);
-function laySkin(p: Skin, M: Moved, rests: V3[], c: number, s: number, out: Laid) {
-  const n = out.a.length, B = M.bones.length; if (T.length < B * 8) T = new Float64Array(B * 8);
-  // (each bone as it is seen: two rows of its turn, and where it puts the origin)
-  for (let b = 0; b < B; b++) { const m = M.bones[b], r = rests[b]; for (let j = 0; j < 3; j++) { T[b * 8 + j] = m[j] * c + m[6 + j] * s; T[b * 8 + 4 + j] = m[3 + j]; } for (const k of [0, 4]) T[b * 8 + k + 3] = (k ? m[10] : m[9] * c + m[11] * s) - T[b * 8 + k] * r[0] - T[b * 8 + k + 1] * r[1] - T[b * 8 + k + 2] * r[2]; }
+function laySkin(p: Skin, M: Seen, out: Laid) {
+  const n = out.a.length, T = M.T;
   let R = p.rest, R2 = R, h = 0;
   if (p.keys) { const v = M.p[p.keys.by] ?? 0, A = p.keys.at; let i = 0; while (i < A.length - 2 && v > A[i + 1]) i++; h = Math.max(0, Math.min(1, (v - A[i]) / (A[i + 1] - A[i]))); R = p.keys.rest[i]; R2 = p.keys.rest[i + 1]; }
   for (let i = 0; i < n; i++) {

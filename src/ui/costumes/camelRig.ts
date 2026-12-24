@@ -124,7 +124,7 @@ export async function camelDrawing(f: Fig): Promise<Drawing> {
   const thigh = [-40, 40].map((x) => deepBall([x, 158, 0], [40, 60, 36])), leg = (i: number) => make(`leg${i}`, { deep: (x, y) => mix(body(x, y), thigh[i](x, y), soft((y - 138) / 28)), hold: (p) => legs(i ? 'l' : 'r', p[1]), cell: 9 });
   const foot = (i: number) => make(`foot${i}`, { deep: deepBall([i ? 42 : -42, 200, 6], [40, 26, 26]), hold: () => [[i ? 'lAnkle' : 'rAnkle', 1]], cell: 18 });
   // (an arm's shade on him, where it lies over him)
-  const near: Strip = { ...sleeve(1), name: 'arm1-shade', other: undefined, shade: { by: [-3, 7], op: 0.3, on: (x, y, u) => soft((58 - Math.abs(x)) / 16) * soft((168 - y) / 14) * soft((ARM - 4 - u) / 26) } };
+  const near: Strip = { ...sleeve(1), name: 'arm1-shade', other: undefined, shade: { by: [-3, 7], op: 0.3, tint: [0.42, 0.18, 0.06], x: [58, 16], y: [168, 14], u: [ARM - 4, 26] } };
   // ---- the head
   const hood = deepLathe(HOOD), deepFace = (x: number, y: number) => hood(x, y) - 9;
   // (what his face does between its pictures: the mouth widens, the jaw drops, the cheeks push up under the eyes, the brows rise)
@@ -132,7 +132,7 @@ export async function camelDrawing(f: Fig): Promise<Drawing> {
     { by: 'wide', d: (_, x, y) => X((x + 21) * 0.4 * Math.exp(-(((x + 21) / 24) ** 2) - ((y - 41) / 11) ** 2)) }, { by: 'jaw', d: (_, _x, y) => [0, 8 * soft((y - 35) / 14), 0] },
     { by: 'cheek', d: (_, _x, y) => [0, -6 * Math.exp(-(((y - 13) / 9) ** 2)), 0] }, { by: 'brow', d: (_, _x, y) => [0, -5 * (1 - soft((y + 23) / 15)) * soft((y + 42) / 10), 0] },
   ];
-  const face = (c: Cut, name: string, show?: (p: Params) => number) => make('face', { deep: deepFace, hold: head, morph: [{ by: 'faceX', d: () => X(1) }, { by: 'faceY', d: () => [0, 1, 0] }, ...acts], show, cell: 10 }, c, name);
+  const face = (c: Cut, name: string, is: number) => make('face', { deep: deepFace, hold: head, morph: [{ by: 'faceX', d: () => X(1) }, { by: 'faceY', d: () => [0, 1, 0] }, ...acts], when: { by: 'mood', is }, cell: 10 }, c, name);
   const ear = (i: number) => make(`ear${i}`, { deep: () => VIEW.z(CHAINS[`ear${i}`].s.pts[1]), hold: (p) => onChain(`ear${i}`, p), cell: 7 });
   const hang = (k: string, cell = 9) => make(k, { deep: () => VIEW.z(CHAINS[k].s.pts[2]), hold: (p) => onChain(k, p), cell });
   const tassel = (i: number): Strip => { const c = get(`tass${i}`), at = VIEW.at(CHAINS[`tass${i}`].s.pts[0]); return strip(`tass${i}`, straight(c, [at[0], 12], Math.PI / 2, [-6, -13, 48, 26]), `tass${i}`, [0, 10, 21, 34], 0, 8, 2); };
@@ -159,7 +159,7 @@ export async function camelDrawing(f: Fig): Promise<Drawing> {
     bones: BONES, rests: RESTS, parts: [
       tail, hump, sleeve(0), leg(farLeg), leg(1 - farLeg), foot(farLeg), torso, foot(1 - farLeg), near, sleeve(1), hand('hand1', 1, { little: finger(0), middle: finger(1), fore: finger(2), thumb }),
       make('ear0', { deep: () => VIEW.z(CHAINS.ear0.s.pts[1]), hold: (p) => onChain('ear0', p), cell: 7 }), make('crest', { deep: () => VIEW.z([0, -30, -56]), hold: (p) => [['head', 1 - soft((p[1] - 10) / 50) * 0.6], ['neck', soft((p[1] - 10) / 50) * 0.6]] }),
-      neck, hollow, ...faces.map((c, i) => face(c, `face${i}`, (p) => (p.mood === i ? 1 : 0))),
+      neck, hollow, ...faces.map((c, i) => face(c, `face${i}`, i)),
       make('hood', { deep: hood, hold: (p) => [['head', 1 - soft((p[1] - 34) / 40) * 0.6], ['neck', soft((p[1] - 34) / 40) * 0.6]] }), ear(1),
       make('ruff', { deep: deepLathe(RUFF), hold: (p) => { const y = p[1], up = 1 - soft((y - 48) / 34); return [['neck', up], ...onChain('ruff', [0, y, 0]).map(([b, w]): [string, number] => [b, w * (1 - up)])] as Weights; }, cell: 12 }),
       ...order.filter((k) => front[k]).flatMap((k) => front[k]()),
