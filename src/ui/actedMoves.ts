@@ -298,6 +298,69 @@ export function hop5(t: number, k: number, o: { v?: number; a?: number }): Want 
   return w;
 }
 
+/** Five in a row, one jump (rough, 2026-12-24; owner: "I'd love that jump that comes in and out smoothly", "no freezing
+ *  in air", after the hop's "too much and chewy and cheesy and too long"). One honest flight under G (flightOf): he
+ *  shoots up from under the screen already smiling, arms at rest; just before the top he gathers (a small squash) and one
+ *  fist sweeps out to his side and up, "yes!" (never past his cheek), the body stretching after it (a drawn pose with a firm elbow, not a
+ *  rubber arm); a small nod, and he falls straight out of the bottom with the fist still up. Nothing is held: the top is only the parabola slowing. No wide
+ *  eyes, no pumps, no landing, no second hop; the 5 is the show. */
+export const CALM5_MS = 1300;
+function calmTimes(k: number, A: number) {
+  const { up: T, end } = flightOf(k, A);
+  return { T, end, f0: Math.max(0.05, T - 0.26), f1: T - 0.13, hit: T + 0.01 };
+}
+function calm5Keys(k: number, A: number): Key[] {
+  const { T, end, hit } = calmTimes(k, A);
+  const keys: Key[] = [
+    // Shooting up from below, stretched by the speed, smiling, eyes up where he is going.
+    { t: 0, h: -k, sq: 1.1, flare: -0.12, face: 'happy', open: [false, false], look: [0, -1.4], snap: 1.4, arm: 1.6, wob: 1.4 },
+    // The stretch eases off as the rise slows; eyes come to you just before the top.
+    { t: T - 0.16, e: 'o2', sq: 1.03, flare: 0 },
+    { t: T - 0.16, look: [0, -1.4] },
+    { t: T - 0.1, e: 'o3', look: [0, 0] },
+    // The gather just before the top (a little squashed), then "yes!": the punch up, the body stretching after it and
+    // leaning in, then one small nod as the flight turns over.
+    { t: hit - 0.26, e: 'io', sq: 1.03, tilt: 0, dip: 0 },
+    { t: hit - 0.14, e: 'io', sq: 0.96, tilt: -2, dip: 2 },
+    { t: hit, e: 'o2', sq: 1.07, tilt: 4, dip: -2 },
+    { t: hit + 0.1, e: 'io', dip: 3.5, sq: 1.02 },
+    { t: hit + 0.2, e: 'io', dip: 0, tilt: 2, sq: 1.06 },
+    // The flight itself: up to the top, then out of the bottom, stretched again by the fall.
+    { t: T, e: 'o2', h: A },
+    { t: end, e: 'i2', h: -k - 160, sq: 1.1, flare: 0.2 },
+  ];
+  return keys.sort((a, b) => a.t - b.t);
+}
+type CalmChart = Chart & ReturnType<typeof calmTimes>;
+function calm5Chart(k: number, A: number): CalmChart {
+  const key = `c|${Math.round(k)}|${Math.round(A)}`;
+  let c = charts.get(key) as CalmChart | undefined;
+  if (!c) {
+    const keys = calm5Keys(k, A);
+    c = { keys, d: Math.max(CALM5_MS / 1000, Math.max(...keys.map((x) => x.t))), ...calmTimes(k, A) };
+    charts.set(key, c); if (charts.size > 8) charts.delete(charts.keys().next().value!);
+  }
+  return c;
+}
+/** The move as the player asks for it (stageMoves.ts MOVES row5c), placed like joy5 (its ground AIR_TOP above the top
+ *  of the flight). Version 1 is the mirror. The arms are the drawn ones at rest except for the fist: punched up from
+ *  f0, kept as he falls (an arm let go on the way out swaps back to its drawing in plain sight). */
+export function calm5(t: number, k: number, o: { v?: number; a?: number }): Want {
+  const K = k > 1 ? k : 560, A = o.a ?? 150, m = (o.v ?? 0) % 2 === 1, c = calm5Chart(K, A), w = sample(c, t, m);
+  w.ty -= A + AIR_TOP;
+  w.hands = [null, null];
+  // (the arm leaves 0.27 s before the hit, out to the side first, then up: the spring brings the fist up as the flight turns over)
+  if (t >= c.f1) w.pose = [m ? 'fistL' : 'fist', 1, 1];
+  else if (t >= c.f0) w.pose = [m ? 'fistOutL' : 'fistOut', 1, 1];
+  return w;
+}
+/** The one-jump five's beats for the scene (rowScene.ts), in the shape of joy5Beats. */
+export function calmBeats(k: number, A: number, bottom: number, head: number) {
+  const c = calm5Chart(k, A), h = (t: number) => heightAt(c, t), d = c.d;
+  const vis = (t: number) => h(t) + head * 1.12 > -bottom;
+  return { h, in: when(0, d, vis), out: when(c.T, d, (t) => !vis(t)), hit: c.hit, fall: c.T + 0.1, look: c.T - 0.1, lands: [] as number[] };
+}
+
 /** Ten in a row, the hop for two (the high five; contact only between two of the same kind, rulebook section 3). Both
  *  jump up onto their spots from under the screen, apart; the friend notices the user first and grins, the user catches
  *  the look a beat later and grins back. They crouch together, near hands cocked, and hop in towards each other: up in

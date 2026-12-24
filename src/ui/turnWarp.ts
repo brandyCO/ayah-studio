@@ -54,7 +54,11 @@ function tf(s: string | undefined): M {
 
 // ---------- outlines as dense polylines (in the fragment's own units, after its transforms)
 type Sub = { p: number[]; closed: boolean };
-const STEP = 1.1;
+let STEP = 1.1;
+/** Sets how far apart the points of a turned outline lie (default 1.1 units) and returns the last setting: a still
+ *  picture shown at list size is drawn with fewer points (each turned point is most of a turn's cost). */
+export function warpStep(v: number): number { const o = STEP; STEP = v; return o; }
+
 function pathSubs(d: string): Sub[] {
   const out: Sub[] = [];
   const tok = d.match(/[a-zA-Z]|-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi) ?? [];
@@ -392,7 +396,10 @@ export interface PartRule { inset: number; min: number; hide: number; free?: boo
   edgeOut?: number;
   /** Cut down to less than this share of itself, it is gone (default 0.2): an eye's last part at the edge is the white
    *  of its corner, which read as a stray white tick on the cheek's edge, not as the far eye. */
-  minShow?: number }
+  minShow?: number;
+  /** Drawn off the middle (a mouth to one side), it slides that share of the way back to the middle while the head
+   *  turns towards its side (all of it by 40°), and narrows with it: it never runs on into the face's edge. */
+  centre?: number }
 
 /** A face's features turned `psi` round the head `prof` (a sphere): each one (an eye with its lid and shine, the nose,
  *  the mouth, a cheek: shapes that touch make one) keeps its own drawing and slides round as a whole, narrowing gently
@@ -457,8 +464,10 @@ export function turnRigid(svg: string, psi: number, prof: Profile, o: { min?: nu
   const order = [...box.entries()].sort((p, q) => (ruleOf.get(p[0])?.cut ? 1 : 0) - (ruleOf.get(q[0])?.cut ? 1 : 0));
   for (const [r, b] of order) {
     const cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2, R = prof.at(cy);
-    const t = Math.asin(Math.max(-1, Math.min(1, cx / R))), a = t + ps;
     const rule = ruleOf.get(r);
+    // (`centre`: where it rides round, not where it is drawn; the front view is unchanged)
+    const cv = rule?.centre && cx * ps > 0 ? Math.min(1, Math.abs(ps) / 0.7) : 0, cw = 1 - (rule?.centre ?? 0) * cv * cv * (3 - 2 * cv);
+    const cx1 = cx * cw, t = Math.asin(Math.max(-1, Math.min(1, cx1 / R))), a = t + ps;
     // `layer`: the face in two passes round the head. 'back' draws (before the head) only what has gone round past the
     // edge, where the head hides it but for what stands out of its outline (a nose's tip passing behind the cheek); 'front'
     // draws the rest, opaque to the last (no part fades to a see-through ghost).
@@ -472,10 +481,10 @@ export function turnRigid(svg: string, psi: number, prof: Profile, o: { min?: nu
       const E = ea ? (side > 0 ? ea[1] - ein : ea[0] + ein) : side * (R + (rule.edgeOut ?? 0));
       const c = Math.cos(Math.max(-Math.PI, Math.min(Math.PI, a)));
       if (c < -0.6) { place.set(r, null); continue; }
-      const sc = rule.min + (1 - rule.min) * Math.max(0, c), hw = ((b[2] - b[0]) / 2) * sc;
+      const sc = (rule.min + (1 - rule.min) * Math.max(0, c)) * (1 - 0.3 * (1 - cw)), hw = ((b[2] - b[0]) / 2) * sc;
       // Set into the face while it faces the viewer (a profile keeps its eye clear of the edge); from 50° on it moves
       // out onto the surface, reaches the edge and goes on past it.
-      const Ri = R * rule.inset, ai = Math.max(-H, Math.min(H, Math.asin(Math.max(-1, Math.min(1, cx / Ri))) + ps));
+      const Ri = R * rule.inset, ai = Math.max(-H, Math.min(H, Math.asin(Math.max(-1, Math.min(1, cx1 / Ri))) + ps));
       const v = Math.max(0, Math.min(1, (side * a - 0.87) / (H - 0.87))), u = v * v * (3 - 2 * v);
       const Xs = Math.abs(a) <= H ? R * Math.sin(a) : Math.sign(a) * (R + R * (Math.abs(a) - H));
       const X = Ri * Math.sin(ai) * (1 - u) + Xs * u + along(r);
@@ -500,7 +509,7 @@ export function turnRigid(svg: string, psi: number, prof: Profile, o: { min?: nu
     }
     if (rule) {
       // Round its own sphere (radius R·inset), so it stays exactly where it was drawn while the head faces the viewer.
-      const Ri = R * rule.inset, aa = Math.asin(Math.max(-1, Math.min(1, cx / Ri))) + ps;
+      const Ri = R * rule.inset, aa = Math.asin(Math.max(-1, Math.min(1, cx1 / Ri))) + ps;
       const c = Math.cos(Math.max(-Math.PI, Math.min(Math.PI, aa)));
       if (o.layer && ((o.layer === 'back') !== (c < 0) || c < -0.97)) { place.set(r, null); continue; }
       if (o.layer === 'back') {
@@ -510,7 +519,7 @@ export function turnRigid(svg: string, psi: number, prof: Profile, o: { min?: nu
         continue;
       }
       if (!o.layer && c < rule.hide) { place.set(r, null); continue; }
-      const ac = Math.max(-H, Math.min(H, aa)), sc = rule.min + (1 - rule.min) * Math.max(0, c);
+      const ac = Math.max(-H, Math.min(H, aa)), sc = (rule.min + (1 - rule.min) * Math.max(0, c)) * (1 - 0.3 * (1 - cw));
       const hw = ((b[2] - b[0]) / 2) * sc, lim = rule.free ? Infinity : R * 0.97 - hw + (rule.out ?? 0) * outAt(ac);
       let X = Math.max(-Math.max(0, lim), Math.min(Math.max(0, lim), Ri * Math.sin(ac)));
       const on = rule.past && Math.abs(aa) > H ? Math.sign(aa) * R * (Math.abs(aa) - H) * (rule.past === true ? 3 : rule.past) : 0;

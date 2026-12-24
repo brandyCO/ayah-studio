@@ -9,7 +9,7 @@ import { G, clamp, fallTime, fly, hands, hemIn, hops, inertia, smooth, speedFor,
 export { G, fallTime } from './physics';
 import { AIR_VERSIONS, air } from './moveLib';
 import { GROUND, GROUND_MS, ground } from './groundMoves';
-import { HI5_MS, HOP10_MS, HOP5_MS, JOY5_MS, hi5, hop10, hop5, joy5 } from './actedMoves';
+import { CALM5_MS, HI5_MS, HOP10_MS, HOP5_MS, JOY5_MS, calm5, hi5, hop10, hop5, joy5 } from './actedMoves';
 
 
 /** Hands, in arm lengths from each shoulder (x out from the body is −, in towards the middle +, for the left arm). */
@@ -552,11 +552,12 @@ function row10(t: number, _d: number, _R: BendyRig, _T: number, k: number, o: Mo
 function high5(t: number, _d: number, _R: BendyRig, _T: number, k: number, o: MoveOpts = {}) { return hi5(t, k, o); }
 /** Five and ten in a row, the hop (owner 2026-12-24: Duolingo's rhythm, "like a real jump"). */
 function row5h(t: number, _d: number, _R: BendyRig, _T: number, k: number, o: MoveOpts = {}) { return hop5(t, k, o); }
+function row5c(t: number, _d: number, _R: BendyRig, _T: number, k: number, o: MoveOpts = {}) { return calm5(t, k, o); }
 function hi5h(t: number, _d: number, _R: BendyRig, _T: number, k: number, o: MoveOpts = {}) { return hop10(t, k, o); }
-export const MOVES: Record<string, Move> = { leap5, leap10, row5, row10, hi5: high5, row5h, hi5h, power, gift, promise, promiseEnd };
+export const MOVES: Record<string, Move> = { leap5, leap10, row5, row10, hi5: high5, row5h, row5c, hi5h, power, gift, promise, promiseEnd };
 // The ground moves (groundMoves.ts), each by its own name; version 1 plays it the other way round.
 for (const g of GROUND) MOVES[g] = (t, _d, _R, _T, _k, o = {}) => ground(g, t, (o.v ?? 0) % 2 ? -1 : 1);
-export const MOVE_MS: Record<string, number> = { leap5: 1520, leap10: 1660, row5: JOY5_MS, row10: 1400, hi5: HI5_MS, row5h: HOP5_MS, hi5h: HOP10_MS, power: 6200, gift: 4400, promise: 3200, promiseEnd: 4400 };
+export const MOVE_MS: Record<string, number> = { leap5: 1520, leap10: 1660, row5: JOY5_MS, row10: 1400, hi5: HI5_MS, row5h: HOP5_MS, row5c: CALM5_MS, hi5h: HOP10_MS, power: 6200, gift: 4400, promise: 3200, promiseEnd: 4400 };
 /** How many versions a move has (3 if not listed): the air moves, each in its two directions. */
-export const MOVE_VERSIONS: Record<string, number> = { row5: 2, row10: AIR_VERSIONS, hi5: 4, row5h: 2, hi5h: 4 };
+export const MOVE_VERSIONS: Record<string, number> = { row5: 2, row10: AIR_VERSIONS, hi5: 4, row5h: 2, row5c: 2, hi5h: 4 };
 for (const g of GROUND) { MOVE_MS[g] = GROUND_MS[g]; MOVE_VERSIONS[g] = 2; }
