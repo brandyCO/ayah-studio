@@ -23,7 +23,7 @@ Images are in `store/`, made by `node scripts/store-screenshots.mjs` after `npm 
 
 Settings:
 
-- **App name:** Ayah Studio
+- **App name:** Monaya: Quran & Dhikr (Arabic listing: منايا: قران وذكر)
 - **Category:** Books & Reference (or Education)
 - **Tags:** Quran, Islam, Education
 - **Contains ads:** No
@@ -36,7 +36,7 @@ Read the mushaf, memorise with a path, and turn ayat into calm recitation reels.
 
 **Full description:**
 
-Ayah Studio is a calm companion for the Quran: read it, memorise it, and share it.
+Monaya is a calm companion for the Quran: read it, memorise it, and share it.
 
 READ THE MUSHAF
 • Full-screen Madinah mushaf pages in the King Fahd Complex fonts, offline from the first open
@@ -46,8 +46,8 @@ READ THE MUSHAF
 
 MEMORISE WITH A PATH
 • A step-by-step path through each surah: meaning first, listen, practise, then recite from memory
-• Tasmi' on the real mushaf page, with "Follow my voice" to check where you stopped
-• Reviews come back at the right time, and every surah you learn grows its own tree
+• Tasmi' on the real mushaf page: recite from memory, then mark any word you missed
+• Reviews come back at the right time, and every surah you hold earns its own Hifz badge
 
 TURN AN AYAH INTO A REEL
 • Pick ayat and a reciter, and get a 9:16 video for Reels, TikTok, Shorts or WhatsApp Status
@@ -70,7 +70,7 @@ PRIVATE BY DESIGN
 
 **Full description:**
 
-آية ستوديو رفيق هادئ مع القرآن: تقرؤه، وتحفظه، وتشاركه.
+منايا رفيق هادئ مع القرآن: تقرؤه، وتحفظه، وتشاركه.
 
 اقرأ المصحف
 • صفحات مصحف المدينة كاملة بخطوط مجمع الملك فهد، تعمل دون إنترنت منذ أول فتح
@@ -80,8 +80,8 @@ PRIVATE BY DESIGN
 
 احفظ خطوة بخطوة
 • مسار لكل سورة: المعنى أولًا، ثم الاستماع، ثم التمرين، ثم التسميع من الحفظ
-• تسميع على صفحة المصحف نفسها، مع «تابع صوتي» ليعرف أين توقفت
-• المراجعة تعود في وقتها، وكل سورة تحفظها تنبت شجرتها
+• تسميع على صفحة المصحف نفسها: اقرأ من حفظك، ثم علّم الكلمات التي فاتتك
+• المراجعة تعود في وقتها، وكل سورة تحفظها تنال وسام حفظها
 
 اصنع من الآية مقطعًا
 • اختر الآيات والقارئ، واحصل على فيديو عمودي لإنستغرام وتيك توك ويوتيوب وحالة واتساب
