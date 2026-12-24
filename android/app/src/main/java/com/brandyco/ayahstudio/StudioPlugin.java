@@ -1,6 +1,8 @@
 package com.brandyco.ayahstudio;
 
 import android.os.Build;
+import android.view.ViewGroup;
+import android.webkit.WebView;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -95,5 +97,87 @@ public class StudioPlugin extends Plugin {
             }
         } catch (Exception ignored) {}
         call.resolve();
+    }
+
+    // ------------------------------------------------------------------ the preview (StudioPreview)
+    private StudioPreview preview;
+
+    /** Places the preview over the page's stage (CSS px of the web view) and loads the reel description. */
+    @PluginMethod
+    public void previewOpen(PluginCall call) {
+        final String specText = call.getString("spec");
+        final String wav = call.getString("wav");
+        getActivity().runOnUiThread(() -> {
+            try {
+                WebView web = getBridge().getWebView();
+                if (web == null || !(web.getParent() instanceof ViewGroup)) { call.reject("no web view"); return; }
+                ViewGroup parent = (ViewGroup) web.getParent();
+                float dpr = getContext().getResources().getDisplayMetrics().density;
+                if (preview == null || preview.getParent() == null) {
+                    preview = new StudioPreview(getContext());
+                    preview.out = new StudioPreview.Out() {
+                        @Override public void time(float t, boolean playing) { JSObject e = new JSObject(); e.put("t", t); e.put("playing", playing); notifyListeners("previewTime", e); }
+                        @Override public void ended() { notifyListeners("previewEnded", new JSObject()); }
+                        @Override public void failed(String why) { JSObject e = new JSObject(); e.put("error", why); notifyListeners("previewFail", e); }
+                        @Override public void ready() { notifyListeners("previewReady", new JSObject()); }
+                    };
+                    parent.addView(preview, parent.indexOfChild(web) + 1, new ViewGroup.LayoutParams(1, 1));
+                    preview.setZ(1f);
+                }
+                place(call, parent, web, dpr);
+                if (specText != null) preview.load(new JSONObject(specText), dir(), wav, Math.round(call.getDouble("w", 1.0).floatValue() * dpr));
+                call.resolve();
+            } catch (Exception e) { call.reject(String.valueOf(e)); }
+        });
+    }
+
+    private void place(PluginCall call, ViewGroup parent, WebView web, float dpr) {
+        ViewGroup.LayoutParams lp = preview.getLayoutParams();
+        lp.width = Math.max(1, Math.round(call.getDouble("w", 1.0).floatValue() * dpr));
+        lp.height = Math.max(1, Math.round(call.getDouble("h", 1.0).floatValue() * dpr));
+        preview.setLayoutParams(lp);
+        int[] a = new int[2], b = new int[2];
+        web.getLocationInWindow(a);
+        parent.getLocationInWindow(b);
+        preview.setX(call.getDouble("x", 0.0).floatValue() * dpr + a[0] - b[0]);
+        preview.setY(call.getDouble("y", 0.0).floatValue() * dpr + a[1] - b[1]);
+        preview.setVisibility(call.getBoolean("hidden", false) ? android.view.View.INVISIBLE : android.view.View.VISIBLE);
+    }
+
+    @PluginMethod
+    public void previewMove(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            WebView web = getBridge().getWebView();
+            if (preview != null && web != null && web.getParent() instanceof ViewGroup) place(call, (ViewGroup) web.getParent(), web, getContext().getResources().getDisplayMetrics().density);
+            call.resolve();
+        });
+    }
+
+    /** A new reel description after an edit (and the recitation file when it changed). */
+    @PluginMethod
+    public void previewSpec(PluginCall call) {
+        try {
+            if (preview != null) preview.load(new JSONObject(call.getString("spec")), dir(), call.getString("wav"), Math.max(1, preview.getWidth()));
+            call.resolve();
+        } catch (Exception e) { call.reject(String.valueOf(e)); }
+    }
+
+    @PluginMethod
+    public void previewPlay(PluginCall call) { if (preview != null) preview.play(call.getDouble("t", 0.0).floatValue()); call.resolve(); }
+    @PluginMethod
+    public void previewPause(PluginCall call) { if (preview != null) preview.pause(); call.resolve(); }
+    @PluginMethod
+    public void previewSeek(PluginCall call) { if (preview != null) preview.seek(call.getDouble("t", 0.0).floatValue()); call.resolve(); }
+
+    @PluginMethod
+    public void previewClose(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            if (preview != null) {
+                preview.close();
+                if (preview.getParent() instanceof ViewGroup) ((ViewGroup) preview.getParent()).removeView(preview);
+                preview = null;
+            }
+            call.resolve();
+        });
     }
 }

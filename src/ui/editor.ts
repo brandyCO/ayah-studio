@@ -181,6 +181,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   let ac: AudioContext | null = null;
   let src: AudioBufferSourceNode | null = null;
   let playing = false;
+  const nat = { sync: () => {} }; // the phone's preview gets each edit (set once it is there)
   let stopAt = 0; // reel time where a short listen (playAround) pauses; 0: play on
   let t = 0;
   let startCtx = 0;
@@ -342,6 +343,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     spine.invalidate();
     scheduleSave();
     dirty = true;
+    nat.sync();
   };
   const chips = <T extends string>(items: { value: T; label: string; style?: string }[], get: () => T | null, set: (v: T) => void, enabled: (v: T) => boolean = () => true) =>
     h('div', { class: 'chips' }, ...items.map((it) =>
@@ -2250,6 +2252,38 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   const ro = new ResizeObserver(resize);
   ro.observe(canvas);
   fitStage();
+
+  // --- the preview drawn by the phone (Android 12+, feature nativeStudio): the native export's own renderer over
+  // the stage, the recitation playing on the phone. The web canvas still draws whenever the phone cannot (a feature
+  // not ported yet: `unsupported`), and while a layer is being moved or a dialog covers the stage.
+  let nprev: import('../native/studio/studioNative').NativePreview | null = null;
+  let nativeOk = false, nativePlaying = false, nAnchorT = 0, nAnchorAt = 0, nSyncTimer = 0, nSeekT = -1, nRect = '';
+  void import('../native/studio/studioNative').then(async ({ NativePreview }) => {
+    if (!(await NativePreview.available()) || !alive) return;
+    nprev = new NativePreview(() => canvas.getBoundingClientRect());
+    nprev.onTime = (x, on) => { if (nativePlaying) { nAnchorT = x; nAnchorAt = performance.now(); if (!on) nativePlaying = false; } };
+    nprev.onEnded = () => { if (nativePlaying) { nAnchorT = tl?.duration ?? nAnchorT; pause(); } };
+    nprev.onFail = (why) => { nativeOk = false; nprev?.show(false); console.warn('native preview', why); };
+    nat.sync = syncNative;
+    syncNative();
+  });
+  function syncNative() {
+    if (!nprev) return;
+    clearTimeout(nSyncTimer);
+    nSyncTimer = window.setTimeout(() => {
+      if (!nprev || !alive || !tl || !mediaReady || !audio || exporting) return;
+      void import('../native/studio/reelSpec').then(({ unsupported }) => {
+        if (!nprev || !tl || !audio) return;
+        if (unsupported(project, tl).length) { nativeOk = false; nprev.show(false); return; }
+        void nprev.update(project, tl, media, audio).then(() => { nativeOk = true; nSeekT = -1; dirty = true; });
+      });
+    }, 120);
+  }
+  /** Whether the phone shows the picture this frame (else the web canvas draws it). */
+  function nativeShows() {
+    return !!nprev && nativeOk && !exporting && !layerSel && !selectedOverlay() && !touch.guides()
+      && !document.querySelector('dialog[open]') && !studio.classList.contains('premiere');
+  }
   window.visualViewport?.addEventListener('resize', resize);
 
   // --- loading ---
@@ -2287,6 +2321,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   }
   function rebuild() {
     fitStage();
+    nat.sync();
     if (!plan) return;
     const trId = project.translation ?? currentTranslation();
     if (englishBy.has(trId)) english = englishBy.get(trId)!;
@@ -2437,6 +2472,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     mediaReady = true;
     if (tl) setStatus('');
     dirty = true;
+    nat.sync();
   }
 
   // Fonts must be ready before text is measured for layout (never waited on for long: the recitation must not wait).
@@ -2460,6 +2496,14 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     // Still on the opening frame it was parked on (G3): the first play starts the reel from its beginning.
     if (parkedAt !== null && t === parkedAt) t = 0;
     parkedAt = null;
+    if (nprev && nativeOk) {
+      // The phone plays the recitation and moves the picture; its clock comes back (onTime).
+      nprev.play(t);
+      nativePlaying = true; nAnchorT = t; nAnchorAt = performance.now();
+      playing = true;
+      setPlayIcon();
+      return;
+    }
     src = ac.createBufferSource();
     src.buffer = audio;
     src.connect(ac.destination);
@@ -2491,13 +2535,19 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
 
   function pause() {
     stopAt = 0;
+    if (nativePlaying) {
+      nativePlaying = false;
+      t = Math.min(tl?.duration ?? Infinity, nAnchorT + (performance.now() - nAnchorAt) / 1000);
+      nprev?.pause();
+      nprev?.seek(t);
+    }
     if (src) {
       src.onended = null;
       try { src.stop(); } catch { /* already stopped */ }
       src.disconnect();
       src = null;
     }
-    if (playing && ac) t = startT + ac.currentTime - startCtx;
+    if (playing && ac && src) t = startT + ac.currentTime - startCtx;
     playing = false;
     setPlayIcon();
     dirty = true;
@@ -2568,7 +2618,11 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     if (exporting || !tl || !mediaReady) return;
     pacePlayback(now);
     if (firstReel && audio) { firstReel = false; void startPremiere(ui('ed.first-reel')); }
-    if (playing && ac) {
+    if (playing && nativePlaying) {
+      t = Math.min(tl.duration, nAnchorT + (now - nAnchorAt) / 1000);
+      if (stopAt && t >= stopAt) pause();
+      dirty = true;
+    } else if (playing && ac) {
       t = startT + ac.currentTime - startCtx;
       if (t >= tl.duration) {
         pause();
@@ -2591,7 +2645,13 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     if (playing && cap30 && now - lastDrawAt < 30) return;
     lastDrawAt = now;
     dirty = false;
-    render(pctx, t, project, tl, media, drawn);
+    const onPhone = nativeShows();
+    if (nprev) {
+      const r = canvas.getBoundingClientRect(), key = `${r.left}|${r.top}|${r.width}|${r.height}`;
+      if (key !== nRect) { nRect = key; nprev.place(onPhone); } else nprev.show(onPhone);
+      if (onPhone && !nativePlaying && t !== nSeekT) { nSeekT = t; nprev.seek(t); }
+    }
+    if (!onPhone) render(pctx, t, project, tl, media, drawn);
     firstFrameShown();
     if (mediaReady && audio) perfEditor();
     const guides = touch.guides();
@@ -2954,6 +3014,8 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     spine.dispose();
     exporting?.abort();
     pause();
+    clearTimeout(nSyncTimer);
+    nprev?.close();
     void ac?.close();
     for (const m of media) disposeMedia(m);
     URL.revokeObjectURL(resultUrl);

@@ -19,7 +19,18 @@ interface StudioPlugin {
   cancel(o: { id: number }): Promise<void>;
   drop(o: { names: string[] }): Promise<void>;
   addListener(e: 'progress', f: (e: { id: number; f: number }) => void): Promise<PluginListenerHandle>;
+  previewOpen(o: Rect & { spec?: string; wav?: string; hidden?: boolean }): Promise<void>;
+  previewMove(o: Rect & { hidden?: boolean }): Promise<void>;
+  previewSpec(o: { spec: string; wav?: string }): Promise<void>;
+  previewPlay(o: { t: number }): Promise<void>;
+  previewPause(): Promise<void>;
+  previewSeek(o: { t: number }): Promise<void>;
+  previewClose(): Promise<void>;
+  addListener(e: 'previewTime', f: (e: { t: number; playing: boolean }) => void): Promise<PluginListenerHandle>;
+  addListener(e: 'previewEnded' | 'previewReady', f: () => void): Promise<PluginListenerHandle>;
+  addListener(e: 'previewFail', f: (e: { error: string }) => void): Promise<PluginListenerHandle>;
 }
+interface Rect { x: number; y: number; w: number; h: number }
 const Studio = registerPlugin<StudioPlugin>('Studio');
 
 let readyP: Promise<{ ok: boolean; dir: string } | null> | null = null;
@@ -76,9 +87,9 @@ async function mediaFile(m: BackgroundMedia | undefined, signal: AbortSignal): P
   return b.kind === 'video' ? { k: 'video', f: name, d: m?.video?.duration ?? 0 } : { k: 'image', f: name };
 }
 
-/** The recitation as 16-bit PCM WAV (interleaved). */
-function wav(a: AudioBuffer): Blob {
-  const ch = a.numberOfChannels, n = a.length, rate = a.sampleRate;
+/** The recitation as 16-bit PCM WAV (interleaved; `mono`: the channels mixed into one, for the preview). */
+function wav(a: AudioBuffer, mono = false): Blob {
+  const ch = mono ? 1 : a.numberOfChannels, n = a.length, rate = a.sampleRate;
   const buf = new ArrayBuffer(44 + n * ch * 2);
   const v = new DataView(buf);
   const str = (o: number, s: string) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
@@ -86,7 +97,8 @@ function wav(a: AudioBuffer): Blob {
   str(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, ch, true);
   v.setUint32(24, rate, true); v.setUint32(28, rate * ch * 2, true); v.setUint16(32, ch * 2, true); v.setUint16(34, 16, true);
   str(36, 'data'); v.setUint32(40, n * ch * 2, true);
-  const data = [...Array(ch)].map((_, c) => a.getChannelData(c));
+  const all = [...Array(a.numberOfChannels)].map((_, c) => a.getChannelData(c));
+  const data = mono && all.length > 1 ? [Float32Array.from(all[0], (x, i) => (x + all[1][i]) / 2)] : all;
   const out = new Int16Array(buf, 44);
   for (let i = 0, o = 0; i < n; i++) for (let c = 0; c < ch; c++) {
     const s = Math.max(-1, Math.min(1, data[c][i]));
@@ -147,5 +159,92 @@ export async function exportVideoNative(o: NativeExportOptions): Promise<Blob> {
   } finally {
     progress.delete(id);
     o.signal.removeEventListener('abort', abort);
+  }
+}
+
+// ------------------------------------------------------------------ the preview drawn by the phone
+/**
+ * The Studio's preview by the phone (StudioPreview.java): the same renderer as the native export, over the page's
+ * stage, with the recitation playing on the phone and its clock coming back here (`onTime`). The editor keeps the
+ * project and the timeline; it calls `update()` after edits, and `play` / `pause` / `seek`. A reel the phone does not
+ * draw yet (`unsupported`), a dialog over the stage or a selection being moved shows the web canvas instead (`show(false)`).
+ */
+export class NativePreview {
+  private open = false;
+  private hidden = true;
+  private audioRef: AudioBuffer | null = null;
+  private wavName = '';
+  private specText = '';
+  private busy: Promise<void> = Promise.resolve();
+  private subs: PluginListenerHandle[] = [];
+  private ac = new AbortController();
+  onTime: (t: number, playing: boolean) => void = () => {};
+  onEnded: () => void = () => {};
+  onFail: (why: string) => void = () => {};
+  /** Shown on the phone right now (else the web canvas draws). */
+  get shown() { return this.open && !this.hidden; }
+
+  static async available(): Promise<boolean> {
+    if (!feature('nativeStudio')) return false;
+    return !!(await ready())?.ok;
+  }
+
+  constructor(private stage: () => DOMRect) {}
+
+  private rect(): Rect { const r = this.stage(); return { x: r.left, y: r.top, w: r.width, h: r.height }; }
+
+  /** Sends the reel (and the recitation when it changed); queued so edits arrive in order. */
+  update(project: Project, tl: Timeline, media: (BackgroundMedia | undefined)[], audio: AudioBuffer | null) {
+    this.busy = this.busy.then(async () => {
+      const files: SpecMedia[] = [];
+      for (const m of media) files.push(await mediaFile(m, this.ac.signal));
+      let wavName: string | undefined;
+      if (audio && audio !== this.audioRef) {
+        const old = this.wavName;
+        wavName = `p-${nextId++}.wav`;
+        await writeFile(wavName, wav(audio, true), this.ac.signal);
+        this.audioRef = audio; this.wavName = wavName;
+        if (old) void Studio.drop({ names: [old] });
+      }
+      const spec = JSON.stringify(reelSpec(project, tl, files));
+      if (spec === this.specText && !wavName) return;
+      this.specText = spec;
+      if (!this.open) {
+        await this.listen();
+        await Studio.previewOpen({ ...this.rect(), spec, wav: wavName ?? this.wavName, hidden: this.hidden });
+        this.open = true;
+      } else await Studio.previewSpec({ spec, wav: wavName });
+    }).catch((e) => { if (!this.ac.signal.aborted) this.onFail(String(e)); });
+    return this.busy;
+  }
+
+  private async listen() {
+    if (this.subs.length) return;
+    this.subs.push(
+      await Studio.addListener('previewTime', (e) => this.onTime(e.t, e.playing)),
+      await Studio.addListener('previewEnded', () => this.onEnded()),
+      await Studio.addListener('previewFail', (e) => this.onFail(e.error)),
+    );
+  }
+
+  /** Puts the preview over the stage again (after a resize) and shows or hides it. */
+  place(show = !this.hidden) {
+    const was = this.hidden;
+    this.hidden = !show;
+    if (this.open && (show || !was)) void Studio.previewMove({ ...this.rect(), hidden: this.hidden });
+  }
+  show(on: boolean) { if (on === this.hidden) this.place(on); }
+
+  play(t: number) { if (this.open) void Studio.previewPlay({ t }); }
+  pause() { if (this.open) void Studio.previewPause(); }
+  seek(t: number) { if (this.open) void Studio.previewSeek({ t }); }
+
+  close() {
+    this.ac.abort();
+    for (const s of this.subs) void s.remove();
+    this.subs = [];
+    if (this.open) void Studio.previewClose();
+    this.open = false;
+    if (this.wavName) void Studio.drop({ names: [this.wavName] });
   }
 }
