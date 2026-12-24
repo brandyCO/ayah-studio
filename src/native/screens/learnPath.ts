@@ -215,7 +215,7 @@ export async function mount(root: HTMLElement): Promise<() => void> {
       }
       // the user's character beside the step to do now, as on the course paths: away from the path's swing, about as tall
       // as Duolingo's (~110 dp), feet level with the coin's lip; the coin stays centred under START
-      if (lead && buddy && st.kind !== 'chest') node = { ...node, kids: [...(node.kids ?? []), colN({ abs: [NODE_H - BUD_H, null, null, x > 0 ? -BUD_W - 4 : NODE_W + 4] }, tp.actor('buddy', buddy, BUD_W, BUD_H))] };
+      if (lead && buddy && st.kind !== 'chest') node = { ...node, kids: [...(node.kids ?? []), colN({ abs: [NODE_H - BUD_H, null, null, x > 0 ? -BUD_W - 8 : NODE_W + 8] }, tp.actor('buddy', buddy, BUD_W, BUD_H))] };
       return colN({ al: 'c', gap: cssSize('lp-step', S).gap || 6, dx: x, k: sk },
         // START opens the step like its button (QA run 147: people tap the bubble, as on Duolingo)
         lead ? (fx ? colN({ al: 'c', anim: 'in', k: `${fx}:s`, ad: 0.5 }, startBubble(lt('learn.start'), hue[0], { id: 'start', tap: tapCard, label }))

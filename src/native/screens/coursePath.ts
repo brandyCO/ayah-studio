@@ -656,8 +656,8 @@ async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => 
       perfK ? colN({ abs: [0, null, null, NODE_W - 30], w: 28, h: 28, r: 14, bg: '#ffffffff', edge: [3, '#ffe6a800'], jc: 'c', al: 'c', label: ct('c.perfectStar') }, img(perfK, 20)) : null,
       // the user's character beside the step to do now, on the side away from the path's swing, standing about as tall as
       // Duolingo's (~110 dp), feet level with the coin's lip; the button stays centred under START
-      buddy ? colN({ abs: [NODE_H - BUD_H, null, null, s.x > 0 ? -BUD_W - 4 : NODE_W + 4] }, tp.actor('buddy', buddy, BUD_W, BUD_H)) : null,
-      x.buddyTo ? colN({ abs: [NODE_H - BUD_H, null, null, s.x > 0 ? -BUD_W - 4 : NODE_W + 4], w: BUD_W, h: BUD_H, id: 'buddy-to' }) : null);
+      buddy ? colN({ abs: [NODE_H - BUD_H, null, null, s.x > 0 ? -BUD_W - 8 : NODE_W + 8] }, tp.actor('buddy', buddy, BUD_W, BUD_H)) : null,
+      x.buddyTo ? colN({ abs: [NODE_H - BUD_H, null, null, s.x > 0 ? -BUD_W - 8 : NODE_W + 8], w: BUD_W, h: BUD_H, id: 'buddy-to' }) : null);
   }
   const capT = cssText('lp-cap', [...S, stepC]);
   let start: N | null = null;
