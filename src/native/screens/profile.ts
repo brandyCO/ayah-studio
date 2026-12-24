@@ -244,6 +244,9 @@ async function profileKids(tp: Taps, L: Look, p: Profile, o: { mine: boolean; gu
     kids.push(row({ k: 'make', p: [16, 0, 0, 0] }, wideBtn(L, 'mk', mpt('mp.roomMake'), tp.on(() => { haptic(8); void import('../../ui/figureBuilder').then((m) => m.openBuilder({ figure: null, wins: 0 }, () => o.change({ ...p }))); }), { primary: true })));
   }
 
+  // —— WEARING NOW / IN THEIR ROOM: their look as a shop window (profileLook.ts) ——
+  if (code && fig && !p.private && !o.guest) kids.push(...await import('./profileLook').then((m) => m.lookKids(tp, L, p, code, { mine: o.mine, name, paint: o.paint }, label, section)));
+
   // —— the friend streak (theirs, when friends) ——
   const { flame } = await import('../../ui/flame');
   if (p.friend) {
