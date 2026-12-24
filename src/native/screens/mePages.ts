@@ -177,7 +177,21 @@ async function levelPage(tp: Taps, L: Look): Promise<Built> {
 const minutes = (sec: number) => { const m = Math.floor(sec / 60); return m >= 60 ? t('me.hm', { h: Math.floor(m / 60), m: m % 60 }) : t('me.min', { n: m }); };
 const timeLabel = (sec: number) => (sec % 60 ? t('me.minHalf', { n: Math.floor(sec / 60) }) : t('me.minN', { n: sec / 60 }));
 let period: Period = 'week';
-const badgePic = (b: BadgeState, size: number) => import('../../ui/badge').then((m) => drawn(`bdg:${b.def.tier}:${b.def.icon}:${!!b.earned}:${size}`, () => m.badgeArt(b.def.tier, b.def.icon, !!b.earned, size, true), size, size));
+// A badge in a row (claims, Stats): the family's drawn award when it has one (ui/awardSet.ts), else its medal. Square
+// slot either way, the award fitted inside it, so rows keep their height.
+const badgePic = (b: BadgeState, size: number) => Promise.all([import('../../ui/badge'), import('../../ui/awardSet')]).then(([m, a]) => {
+  const draw = a.AWARDS[b.def.fam];
+  if (!draw) return drawn(`bdg:${b.def.tier}:${b.def.icon}:${!!b.earned}:${size}`, () => m.badgeArt(b.def.tier, b.def.icon, !!b.earned, size, true), size, size);
+  const w = Math.round((size * a.AWARD_BOX.w) / a.AWARD_BOX.h);
+  return drawn(`awd:${a.AWARD_VERSION}:${b.def.id}:${!!b.earned}:${size}:${look().dark ? 1 : 0}`, () => {
+    const box = document.createElement('div');
+    box.style.cssText = `width:${size}px;height:${size}px;display:flex;align-items:center;justify-content:center`;
+    const el = draw({ step: b.def.step, earned: !!b.earned, num: String(b.def.need), w, h: size, dark: look().dark });
+    el.setAttribute('width', String(w)); el.setAttribute('height', String(size));
+    box.append(el);
+    return box;
+  }, size, size);
+});
 
 async function statsPage(tp: Taps, L: Look): Promise<Built> {
   const meta = await loadMeta();
@@ -300,14 +314,18 @@ async function badgesPage(tp: Taps, L: Look): Promise<Built> {
   const fams = new Map<string, BadgeState[]>();
   for (const b of states) fams.set(b.def.fam, [...(fams.get(b.def.fam) ?? []), b]);
   const W = Math.min(innerWidth, 720) - 32, cw = Math.floor((W - 16) / 3), A = Math.min(cw - 4, 112);
+  const { AWARDS, AWARD_VERSION, awardH } = await import('../../ui/awardSet');
   const tiles = await Promise.all([...fams.values()].map(async (list) => {
     const got = list.filter((b) => b.earned), top = got[got.length - 1];
     const def = (top ?? list[0]).def, num = top ? nf.format(def.need) : null;
-    const k = await drawn(`aw2:${def.id}:${num ?? '-'}:${L.dark ? 1 : 0}:${A}`, () => art.awardArt(def.tier, def.step, def.icon, num, A, L.dark), A, A);
+    // The family's drawn award (character thread, ui/awardSet.ts) in its own taller shape, else the medal.
+    const draw = AWARDS[def.fam], AH = awardH(def.fam, A);
+    const k = draw ? await drawn(`aw3:${AWARD_VERSION}:${def.id}:${num ?? '-'}:${L.dark ? 1 : 0}:${A}`, () => draw({ step: def.step, earned: !!top, num, w: A, h: AH, dark: L.dark }), A, AH)
+      : await drawn(`aw2:${def.id}:${num ?? '-'}:${L.dark ? 1 : 0}:${A}`, () => art.awardArt(def.tier, def.step, def.icon, num, A, L.dark), A, A);
     const name = bt(`f.${def.fam}` as BadgeKey);
     const tapOn = list.find((b) => b.earned && !badgeDone(b.def.id)) ?? list.find((b) => !b.earned) ?? top!;
     return colN({ k: `aw:${def.fam}`, w: cw, al: 'c', gap: 2, tap: tapB(tapOn), label: `${name} ${ofN(got.length, list.length)}` },
-      img(k, A, A), tx(name, 14, L.text, { wt: 900, ta: 'c', ln: 2 }), tx(ofN(got.length, list.length), 12, L.muted, { wt: 700 }));
+      img(k, A, AH), tx(name, 14, L.text, { wt: 900, ta: 'c', ln: 2 }), tx(ofN(got.length, list.length), 12, L.muted, { wt: 700 }));
   }));
   const grid: N[] = [];
   for (let i = 0; i < tiles.length; i += 3) grid.push(row({ k: `awr${i}`, gap: 8, al: 's' }, ...tiles.slice(i, i + 3)));
