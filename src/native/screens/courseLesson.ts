@@ -11,7 +11,7 @@ import { LAMPS, REFILL_PRICE, lamps, refillLamps } from '../../data/learnLamps';
 import { devotedArt, devotedPerkRow, type DevotedArt } from './devotedTag';
 import { dvt } from '../../i18n/devoted';
 import { loadMeta } from '../../data/quran';
-import { lang, surahName, t as tc } from '../../i18n';
+import { dir, lang, surahName, t as tc } from '../../i18n';
 import '../../i18n/late'; // the English strings outside the first page
 import { ct } from '../../i18n/course';
 import { lt } from '../../i18n/learn';
@@ -28,7 +28,7 @@ import { earnTarget, untilNext } from '../../ui/learnLamps';
 import { sfx } from '../../ui/sfx';
 import { drawn, img, svgArt, ui } from './base';
 import { newPad, onTrace, traceGuide, tracePad, traceScore, type TraceGuide } from '../lessonParts';
-import { DEFAULT, encode, figureSvg, parse } from '../../ui/figure';
+import { DEFAULT, encode, figureArms, figureSvg, parse } from '../../ui/figure';
 import { sceneStill } from '../../ui/courseScenes';
 import { livingMake, livingNow } from '../livingKit';
 import { lessonStyles, openPageView, pageViewAvailable, type PageView } from '../mushafPageView';
@@ -211,9 +211,12 @@ const counted = (v: string) => { const m = /^(\D*)(\d+)(.*)$/.exec(v); return m 
 function endFig(pass: boolean, pose?: 'point', W = 170, H = 190): Promise<string> {
   const code = (() => { try { return localStorage.getItem('rankFigure'); } catch { return null; } })();
   const fig = parse(code);
-  return fig ? drawn(`cl-end:${pass ? 1 : 0}:${pose ?? ''}:${W}:${code}`, () => {
+  return fig ? drawn(`cl-end:${pass ? 1 : 0}:${pose ?? ''}${pose && dir() === 'rtl' ? 'L' : ''}:${W}:${code}`, () => {
     const d = document.createElement('div'); d.style.cssText = `width:${W}px;height:${H}px`;
-    d.innerHTML = figureSvg(fig, pose ? { still: true, pose } : { still: true, cheer: pass });
+    // "ahead" follows the reading direction: in a right-to-left language the character's right arm points left
+    // (its own drawn arm and a face looking that way, not a mirrored picture, so a side detail stays on its side)
+    d.innerHTML = pose && dir() === 'rtl' ? figureArms(fig, [{ x: -100, y: 70, hand: 'point' }, null], 'asideL').svg
+      : figureSvg(fig, pose ? { still: true, pose } : { still: true, cheer: pass });
     const g = d.firstElementChild as SVGElement | null; g?.setAttribute('width', String(W)); g?.setAttribute('height', String(H));
     return d;
   }, W, H) : Promise.resolve('');
@@ -258,7 +261,9 @@ async function endTree(r: LessonRun, taps: Taps, th: Look): Promise<Tree> {
     svgArt('end-clock', '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M12 7v5.4l3.4 2" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>', 20, 20, BLUE)]);
   // Duolingo's balance (frame 6): the block sits in the middle of the screen, the tiles low and near Continue, not
   // crowded at the top over an empty half (the extras below add their own height, so it moves up for them)
-  const extra = (e.boost ? 40 : 0) + (e.light ? 34 : 0) + (e.bonus ? 50 : 0) + (e.combo ? 50 : 0) + (e.best?.length ?? 0) * 40 + (e.review?.length ? 60 + e.review.length * 70 : 0);
+  // "Up next" earns the space the empty half used to be (the coordinator 24 Dec): the lesson the path opens next
+  const upNext = e.pass && e.next && !e.review?.length ? e.next : '';
+  const extra = (upNext ? 96 : 0) + (e.boost ? 40 : 0) + (e.light ? 34 : 0) + (e.bonus ? 50 : 0) + (e.combo ? 50 : 0) + (e.best?.length ?? 0) * 40 + (e.review?.length ? 60 + e.review.length * 70 : 0);
   const lead = Math.max(sf.t + 60, Math.round((innerHeight - 160 - sf.b - (me ? H : 0) - 230 - extra) / 2));
   const body = colN({ p: [lead, 20, 160 + sf.b, 20], gap: 18, al: 'c' },
     me ? artN(me, W, H, { anim: 'drop', k: 'meIn' }) : null,
@@ -271,6 +276,8 @@ async function endTree(r: LessonRun, taps: Taps, th: Look): Promise<Tree> {
     e.bonus ? row({ self: 'c', r: 14, bg: GOLD, edge: [4, GOLD_E], p: [8, 16, 8, 16], anim: 'pop', fit: true, k: 'bonus' }, tx(ct('c.perfectBonus', { n: e.bonus }), 15, '#ff6b4300', { wt: 900, ta: 'c' })) : null,
     e.combo ? row({ self: 'c', r: 14, bg: alpha(AMBER, 0.18), p: [8, 16, 8, 16], anim: 'pop', fit: true, k: 'combo' }, tx(ct('c.comboBonus', { n: e.combo.n, x: e.combo.xp }), 15, AMBER_E, { wt: 900, ta: 'c' })) : null,
     ...(e.best ?? []).map((b, k) => row({ self: 'c', r: 12, bg: alpha(VIOLET_E, 0.14), p: [6, 14, 6, 14], anim: 'pop', fit: true, k: `best${k}` }, tx(`★ ${b}`, 14, VIOLET_E, { wt: 900, ta: 'c' }))),
+    upNext ? colN({ w: Math.min(innerWidth, 640) - 40, gap: 4, r: 16, bd: [2, th.line], bg: th.card, p: [12, 16, 12, 16], anim: 'pop', k: 'upnext' },
+      tx(ct('c.upNext').toUpperCase(), 13, BLUE_E, { wt: 900, ls: 0.6 }), tx(upNext, 16, th.text, { wt: 800 })) : null,
     // the lines missed in this lesson, once more (each with its voice where it has one)
     e.review?.length ? colN({ pw: 1, gap: 8, k: 'review' }, ...viewNodes([{ t: 'kicker', s: ct('c.toReview') }, ...e.review.map((l) => ({ t: 'box' as const, cls: 'cc-echo', kids: [{ t: 'ar' as const, s: l.s, size: 'mid' as const }, ...(l.play ? [{ t: 'play' as const, play: l.play }] : [])] }))], taps, th, true, { at: 'rv' })) : null);
   // what goes with it (Try it today, the league) on a screen of its own: an end screen never scrolls

@@ -125,6 +125,7 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
       e.light ? h('p', { class: 'cl-light' }, ct('c.lightWon', { n: e.light })) : '',
       e.bonus ? h('p', { class: 'cl-bonus' }, ct('c.perfectBonus', { n: e.bonus })) : '',
       ...(e.best ?? []).map((b) => h('p', { class: 'cl-best' }, '★ ', b)),
+      e.pass && e.next && !e.review?.length ? h('div', { class: 'cl-next' }, h('b', {}, ct('c.upNext')), h('span', {}, e.next)) : '',
       e.review?.length ? h('div', { class: 'cl-review' }, h('b', { class: 'cc-kicker' }, ct('c.toReview')), ...e.review.map((l) => h('div', { class: 'cc-echo' },
         h('span', { class: 'cc-ar cc-ar-mid', lang: 'ar', dir: 'rtl' }, l.s),
         l.play ? h('button', { class: 'cc-play', type: 'button', 'aria-label': ct('c.play'), onclick: l.play }, h('span', { 'aria-hidden': 'true' }, '▶')) : ''))) : ''));
