@@ -227,7 +227,7 @@ const beats: Move[] = [
   { at: W.gasp + 0.24, in: 0.2, feel: 'soft', to: { py: 4, tall: 1.0, s0: -5, s1: -4, hh: 0, a0: 190, b0: 238 } },
   // ---- that he can do too; no, he cannot
   ...step(0, W.follow - 0.02, 0, { in: 0.28, lift: 14 }), { at: W.follow, in: 0.42, feel: 'soft', to: { hr: -31, roll: -11, bend: -10, bend2: -9, px: -6, hx: -5, hh: 3, py: 6, tall: 1.0, a1: 6, b1: 316, a0: 186, u0: 50, b0: 178, f0: 50, w0: 0, heel1: 30 }, lag: { roll: 0.06, heel1: 0.1 } },
-  { at: W.over, in: 0.18, feel: 'soft', to: { hr: -37, roll: -25, px: -21, py: 5, y1: -32, x1: 22, heel1: -14, a0: 168, b0: 146, a1: -8, b1: 318 } },
+  { at: W.over, in: 0.18, feel: 'soft', to: { hr: -37, roll: -25, px: -21, py: 5, y1: -32, x1: 22, heel1: -14, a0: 162, b0: 120, a1: -8, b1: 318 } },
   { at: W.save - 0.03, in: 0.09, feel: 'soft', to: { open: 1 } },
   { at: W.save + 0.04, in: 0.2, feel: 'pop', to: { hr: 12, roll: 15, px: 22, py: 19, tall: 0.92, press: 0.04, bend: 8, bend2: 6, hx: 0, hh: 4, y1: 0, x1: 22, heel1: 0, heel0: 28, a1: 28, b1: 330, a0: 204, b0: 226, f0: 46, s0: -4, s1: -8 }, lag: { hr: 0.06, y1: -0.05, x1: -0.05, heel1: 0 } },
   // ---- all the air goes out of him: that was close
@@ -359,5 +359,5 @@ export const falconer2: Costume = {
       const blink = BLINK.some((b) => Math.abs(t - b) < 0.05); p.bird = t < W.front ? 0 : t < W.land ? 2 : 1; p.spread = C.open > 0.32 ? 1 : 0; p.baway = C.bdh < -8 ? 1 : 0; p.beye = blink ? 2 : since(EYES, t);
     },
   },
-  film: { bg: '8CCDEB', at: [40, 14], high: 548 },
+  film: { bg: '8CCDEB', at: [38, 8], high: 572 },
 };
