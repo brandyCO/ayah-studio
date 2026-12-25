@@ -47,7 +47,7 @@ const TUFT = new Egg([0, -80, -10], [70, 30, 66]);
 /** Embarrassed: knees knocked in, toes turned in, one hand rubbing the back of his neck, the other tugging at his wool. */
 const STANCE: Stance<SuitPose> = { deg: -22, kid: true, pose: {
   still: true, xp: 'happy', post: { hip: -4, chest: 6, hips: -0.06, shoulders: 0.1 },
-  arms: [{ s: [-30, 78, 0], e: [-76, 112, -4], h: [-62, 96, 46] }, { s: [30, 78, 0], e: [58, 100, -22], h: [56, 124, -44] }],
+  arms: [{ s: [-30, 78, 0], e: [-76, 112, -4], h: [-62, 96, 46] }, { s: [30, 78, 0], e: [56, 94, -26], h: [42, 100, -50] }],
   legs: [[[-20, 146, 2], [-4, 174, 12], [-30, 199, 2]], [[20, 146, 0], [4, 174, 12], [30, 199, 0]]], feet: [{ yaw: -18 }, { yaw: -14 }],
   head: { x: 0, turn: -4, tilt: 12, gaze: [-0.7, -0.55] },
 } };
@@ -55,7 +55,7 @@ const STANCE: Stance<SuitPose> = { deg: -22, kid: true, pose: {
 // The ball he arrives in (a sphere of the same wool) and the wool that puffs up with each hiccup (the fleece again, swelling
 // from its bottom, drawn over his face). Both are pictures moved by world bones; `carry` takes a picture point along with
 // his chest.
-const BALL = new Egg([0, 22, 4], [126, 126, 116]), BR = 126, PUFF_AT: P3 = [0, 146, -6];
+const BALL = new Egg([0, 22, 4], [126, 126, 116]), BR = 126, PUFF_AT: P3 = [0, 104, -6];
 const BG = '#7DB8E8';
 const spot = (F: Frame) => { const a = F.ankle; return [(a[0][0] + a[1][0]) / 2, F.ground] as P2; };
 function carry(P: Record<string, Mat>, F: Frame, a: P2): V3 {
@@ -67,7 +67,7 @@ const puffSvg = (v: View) => mass([FLEECE.outline(v, 18)], WOOL, { dx: -20, dy: 
 
 const OPEN = 2.6, LOOP = 9.0;
 /** On four thin legs under the ball: crouched, arms straight down as front legs. */
-const FOUR: Pose = { up: 0, py: 14, press: 0.04, tall: 0.95, hp: -20, a0: 141, b0: 266, a1: 35, b1: 89 };
+const FOUR: Pose = { up: 0, py: 14, press: 0.04, tall: 0.95, hp: -20, a0: 141, b0: 266, a1: 28, b1: 144 };
 const H1 = 3.0, H2 = 4.1, H3 = 5.2, PFF = 6.75, TINY = 8.2;
 const hic = (at: number, up: number, fp: number, fpw = 1, hold = 0): Move[] => [
   { at, in: 0.07, feel: 'snap', to: { up, press: -0.1, tall: 1.08, hp: -12, hr: -4, s0: -8, s1: -8, a0: 128, b0: 210, a1: -32, b1: -60, heel0: 22, heel1: 22, fp, fpw } },
@@ -79,9 +79,10 @@ const shiver = (at: number, n: number, k: number): Move[] => Array.from({ length
 const beats: Move[] = [
   // (the ball falls in alone; he waits under the floor)
   { at: -0.05, in: 0.01, feel: 'snap', to: { ...FOUR, up: -120, wbf: 1, skf: 1, wck: 0, wbx: 0, wby: 760, wbs: 1, wsq: 1, fp: 1, fpw: 1 } },
-  { at: 0.0, in: 0.4, feel: 'soft', to: { wby: BR } },
-  { at: 0.4, in: 0.06, feel: 'snap', to: { wsq: 0.76 } }, { at: 0.46, in: 0.18, feel: 'snap', to: { wsq: 1.08, wby: BR + 80 } },
-  { at: 0.64, in: 0.16, feel: 'soft', to: { wby: BR, wsq: 1 } }, { at: 0.8, in: 0.05, feel: 'snap', to: { wsq: 0.88 } }, { at: 0.85, in: 0.2, feel: 'pop', to: { wsq: 1 } },
+  ...[0.25, 0.5, 0.75, 1].map((f, i) => ({ at: i * 0.075, in: 0.075, feel: 'snap', to: { wby: 760 - (760 - BR) * f * f, wsq: 1 + 0.08 * f } }) as Move),
+  { at: 0.3, in: 0.05, feel: 'snap', to: { wsq: 0.7 } }, { at: 0.35, in: 0.14, feel: 'snap', to: { wsq: 1.1, wby: BR + 70 } },
+  { at: 0.49, in: 0.13, feel: 'soft', to: { wby: BR, wsq: 1 } }, { at: 0.62, in: 0.05, feel: 'snap', to: { wsq: 0.84 } }, { at: 0.67, in: 0.18, feel: 'pop', to: { wsq: 1 } },
+  { at: 0.9, in: 0.08, feel: 'snap', to: { wsq: 1.04 } }, { at: 0.98, in: 0.1, feel: 'pop', to: { wsq: 0.96 } },
   // (it gathers itself, hops, and comes down on four thin legs)
   { at: 1.12, in: 0.1, feel: 'snap', to: { wsq: 0.84 } }, { at: 1.22, in: 0.14, feel: 'snap', to: { wsq: 1.06, wby: BR + 120 } },
   { at: 1.36, in: 0.005, feel: 'snap', to: { skf: 0, up: 0, wck: 1, py: -40, wsq: 1 } },
@@ -97,8 +98,8 @@ const beats: Move[] = [
   { at: H1 + 0.6, in: 0.3, feel: 'soft', to: 'rest' },
   ...hic(H2, 20, 1.13),
   { at: H2 + 0.6, in: 0.3, feel: 'soft', to: 'rest' },
-  ...hic(H3, 50, 1.2, 1.3, 0.3),
-  { at: H3 + 0.92, in: 0.3, feel: 'soft', to: { a0: 141, b0: 266, a1: 35, b1: 89 } },
+  ...hic(H3, 50, 1.13, 1.45, 0.3),
+  { at: H3 + 0.92, in: 0.3, feel: 'soft', to: { a0: 141, b0: 266, a1: 28, b1: 144 } },
   // only his eyes show... then the air goes out with a shiver
   { at: PFF, in: 0.2, feel: 'snap', to: { fp: 1, fpw: 1, press: 0.08, tall: 0.94 } }, ...shiver(PFF, 5, 4),
   { at: PFF + 0.3, in: 0.24, feel: 'pop', to: { press: 0, tall: 1, s0: -7, s1: -7 } },
@@ -170,7 +171,7 @@ export const sheep: Costume = {
       P.wb = mat(grown(turned(0), sx, sy), at);
       P.wsh = mat(grown(turned(0), (1 - k) * Math.max(0.3, 1 - (C.wby - BR) / 500) + k, 1), [at[0], gy, 0] as V3);
       P.low = mat(grown(turned(0), 1, 1), [cx, gy, 0] as V3);
-      P.pf = mat(grown(turned(0), C.fp * C.fpw, C.fp * (1 + (C.fpw - 1) * 0.5)), carry(P, F, [px, py]));
+      P.pf = mat(grown(turned(0), C.fp * C.fpw, C.fp * (1 - (C.fpw - 1) * 0.3)), carry(P, F, [px, py + 30 * (C.fpw - 1)]));
       q.p.wbf = C.wbf > 0.5 ? 1 : 0; q.p.flv = q.p.wbf && C.wbs > 0.95 ? 0 : 1; q.p.skf = C.skf > 0.5 ? 1 : 0; q.p.pfv = C.fp > 1.01 ? 1 : 0;
       watch(q, [[0, 2], [H1, 1], [H3 + 0.5, 1]], [2.9, 7.6]);
     },
