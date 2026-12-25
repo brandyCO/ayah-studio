@@ -186,12 +186,22 @@ export function forgetDrawn(keys: string[]) {
   dropArt(gone);
 }
 let drawing = 0;
-// A screen on its way to its first show goes first: pictures wait until it reached the phone (at most 1.5 s), so a
-// tab tapped while pictures were being made is not slowed by them (QA 12 Dec: Goals took ~6 s after Read at 6x).
+// A screen on its way to its first show goes first: pictures wait until it reached the phone (at most 4 s), so a
+// tab tapped while pictures were being made is not slowed by them (QA 12 Dec: Goals took ~6 s after Read at 6x). The
+// screens built ahead wait too (`openDone`): at 12x a page tapped while Goals, Ranks and Me were built ahead reached the
+// phone 2.7 s late, and the shop took 7-14 s behind the pictures drawn ahead for the profile (QA 2026-12-25; 1.5 s of
+// holding was shorter than a 12x build).
 let opening = 0, holdTill = 0, holdT = 0;
+const openWaiters: (() => void)[] = [];
 function holdDraws(on: boolean) {
-  if (on) { if (!opening++) holdTill = performance.now() + 1500; return; }
-  if (opening > 0 && !--opening) pumpDraws();
+  if (on) { if (!opening++) holdTill = performance.now() + 4000; return; }
+  if (opening > 0 && !--opening) { pumpDraws(); for (const f of openWaiters.splice(0)) f(); }
+}
+/** Resolves once no screen is on its way to its first show (or its hold ran out). */
+function openDone(): Promise<void> {
+  const wait = holdTill - performance.now();
+  if (opening <= 0 || wait <= 0) return Promise.resolve();
+  return new Promise((r) => { openWaiters.push(r); setTimeout(r, wait + 5); });
 }
 function pumpDraws() {
   if (opening > 0 && drawQ.length) {
@@ -505,12 +515,15 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
         // loaded; nothing reaches the phone until the screen is shown.
         warmed = true;
         if (!MOCK()) await uiFont().catch(() => {});
+        await openDone(); // a screen being opened goes first
+        if (gone || shown || !away()) return void (warmed = false);
         const wt = new Taps(), wl = look();
         const wb = await build(wt, wl).catch(() => null);
         // Kept for its first show (same look): the tap shows it at once; a fresh build follows.
         if (wb) warm = { t: wt, b: wb, at: Date.now(), dark: wl.dark };
         // …and sent to the phone already, unseen and put away at once: the tap only brings it back (`keep`), the way a
         // tab visited before comes back (QA 12 Dec: cold Learn and Me took 250-600 ms to send and lay out at 6x).
+        if (wb && !MOCK()) await openDone();
         if (wb && !MOCK() && !gone && !shown && away() && root.isConnected && !quranText(wb.body) && !quranText(wb.top)) {
           const res = await ui().show({ ...surfaceOf(wb, wl), op: 0, dpr: dpr(), rtl: dir() === 'rtl' }).catch(() => null);
           if (res && !gone && !shown) {
