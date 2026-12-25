@@ -330,6 +330,10 @@ study only: never in a repository, never in a picture we send. Hold every still 
 10. *One rare idea* a child would draw from memory.
 11. *Whose is it?* Does it remind you of a known logo, film or game character? Then change it (the crescent came too close to a
     film studio's logo).
+12. *Is she covered?* For **every woman's and girl's costume**: loose, no shape of waist, hips, seat or thighs in any pose, from the belt to
+    below the knees one long layer all the way round that belongs to the costume (the horse: her saddle blanket), wide sleeves, hair hidden.
+    A raised foot may push the hem, only below the knee is ever seen. Look at the crouch and the jump too, not only at the still.
+    Her weight on one leg shows in the feet, shoulders and head, never as a swung hip (`hip` 5 at the most).
 
 **The film** (`node scripts/costume.mjs measure ID` prints these for a costume, beside the official numbers)
 
@@ -364,6 +368,16 @@ Each action, as they draw it:
 - **Folds and seams:** `folds`, `stitches`, `hairs`, `curls`.
 - **Faces:** `act.lids`, new: `act.low` (cheeks push the lower lids up: a smile that reaches the eyes), `act.brow` (brows; all faces of a costume or
   none), mouths `grin`, `pout`, `wobble`. Lids now lie on the eyes under a headscarf too (they were 2 units off: look at every woman again).
+- **A long layer** (`horse2.ts`, `cloth`): a `Lathe` that widens evenly from belt to hem (a bulge draws the hip it should hide), a chain on the pelvis
+  with `hangs: true, turn: 0.2` (its hem swings late but stays level), points going over from the trunk at the belt to the robe at the hem
+  (`fall`), `on: partly(k, 'cloth', fall, 88, 182)`, and in `own` its links lifted when the hem would go through the floor.
+- **A young face** (women, girls, boys): `smooth: true` beside `lids`: no crease over a lowered lid and no line under a raised cheek, they make her old.
+- **Hair over a hand, a hand over hair:** draw the lock twice, the second only while she holds it (`when: { by: 'comb', is: 1 }`). An arm that passes
+  from under a hood to over it: the piece on top starts outside the hood's edge (`from: 1.08`), or the whole arm lies on top with no `from` at all (a round shoulder), never a cut end.
+- **The face is hidden for 0.8 s at the most**, and then one eye comes free first.
+- **The entrance:** something of the thing itself is in the frame on the first drawing (a hoof, a wing tip); the whole of it by 0.3 s.
+- **Traps:** a chain firmer than about 60 shakes; an arm drawn with `hand: 'hip'` keeps `pin1` at 1 until you set it to 0; an angle passes through every
+  value on its way (320 to 283, not -40 to 283, or the hand drops to the floor); a lifted foot counts from `lift: 13`.
 - **Feet and weight:** `kit/steps.ts`. `...step(1, at, 14)` is one real step (heel off, over, down on the heel, flat); `step(1, at, 10, { y: 30 })`
   keeps the foot up in the air; `weight(0)` puts him on one leg, `windUp(at, x)` dips before he goes. A foot held up in the resting pose: `play.base:
   { y1: -24, heel1: 30 }`. The knee bends the way it is drawn in the stance: put it 6 to 10 in front of the line from hip to ankle and it always bends forward.
