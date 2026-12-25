@@ -95,14 +95,33 @@ function shawlArt(v: View): string {
   const zig = SHAWL.patch(Array.from({ length: 73 }, (_, i): P2 => [-180 + i * 5, hem(-180 + i * 5) - (i % 2 ? 9 : 15)]).concat(Array.from({ length: 73 }, (_, i): P2 => [180 - i * 5, hem(180 - i * 5) - 12])), v);
   return mass([out], CAPE, { ...lit(shadeOf(SHAWL, v, 0.34), 'cloth', CAPE), over: fill(band, '#EBD9B4'), dusk: WARM }); void zig;
 }
-/** The near side held open: the shawl's edge from his shoulder to his hand and down, showing its saffron lining. */
+/** His near ear, lifted open like a tent flap: hide outside (its thick rolled top edge), saffron inside, a woven teal border. */
+const shiftPath = (d: string, x: number, y: number) => d.replace(/(-?[\d.]+),(-?[\d.]+)/g, (_, a, b) => `${+a + x},${+b + y}`);
+/** A band along the outline points S, on the inside of the shape P, w wide in the middle and tapering to nothing at both ends. */
+const bandPts = (S: P2[], P: P2[], w: number): P2[] => {
+  const c = P.reduce((a, q) => [a[0] + q[0] / P.length, a[1] + q[1] / P.length], [0, 0]), n = S.length - 1;
+  const inn = S.map((q, i): P2 => { const dx = c[0] - q[0], dy = c[1] - q[1], l = Math.hypot(dx, dy) || 1, k = w * Math.pow(Math.sin((Math.PI * i) / n), 0.5); return [q[0] + (dx / l) * k, q[1] + (dy / l) * k]; });
+  return [...S, ...inn.reverse()];
+};
+const shiftPts = (S: P2[], x: number, y: number) => S.map((q): P2 => [q[0] + x, q[1] + y]);
+const band = (S: P2[], P: P2[], w: number, c: string) => fill(poly(soften(bandPts(S, P, w), 4)), c);
 const flapArt = (v: View, W: P3) => {
-  // (the cloak's near side lifted like a tent flap: its saffron lining, two folds falling from his hand, the teal edge rolled over its outer side)
-  const P = [[50, -18, -4], [(56 + W[0]) / 2 + 4, (20 + W[1]) / 2 - 10, (4 + W[2]) / 2], [W[0], W[1], W[2]], [W[0] + 100, W[1] + 34, W[2] - 2], [262, 124, 36], [272, 196, 28], [190, 204, 16], [118, 194, 6], [72, 180, -4], [58, 110, -4]].map((p) => v.at(p as P3)), d = poly(soften(P, 10));
+  // (from the side of his head at eye height up over his fist, out and down to below his hip; the fist holds its inner edge)
+  const P = ([[44, -30, -4], [W[0] - 12, W[1] - 66, W[2]], [W[0] + 64, W[1] - 100, W[2] + 4], [W[0] + 150, W[1] - 78, W[2] + 6], [304, 40, 30], [306, 118, 26], [284, 166, 20], [244, 178, 16], [210, 196, 12], [164, 230, 8], [118, 212, 4], [72, 184, -4], [58, 110, -4], [50, 20, -4]] as P3[]).map((p) => v.at(p)), d = poly(soften(P, 14));
   const crease = (a: P3, b: P3, c: P3, w: number) => leaf(soften([v.at(a), v.at(b), v.at(c)], 6), w);
-  const folds = [crease([W[0] + 6, W[1] + 6, W[2]], [W[0] + 56, 110, 36], [184, 192, 22], 11), crease([W[0] + 2, W[1] + 10, W[2]], [W[0] + 16, 112, 24], [132, 192, 10], 9), crease([W[0] - 2, W[1] + 12, W[2]], [W[0] - 18, 110, 16], [90, 186, 4], 7)];
-  const edge = `M${P[2][0]},${P[2][1]}Q${P[3][0]},${P[3][1]} ${P[4][0]},${P[4][1]}T${P[5][0]},${P[5][1]}`;
-  return mass([d], ROSE, { dx: -6, dy: -4, cast: folds, over: line(edge, '#2D6378', 15) + line(edge, '#4F8EA3', 4) + line(`M${P[5][0]},${P[5][1]}L${P[6][0]},${P[6][1]}L${P[7][0]},${P[7][1]}`, '#EBD9B4', 9) });
+  const folds = [crease([W[0] + 30, W[1] + 10, W[2]], [W[0] + 80, 110, 30], [214, 194, 14], 12), crease([W[0] + 4, W[1] + 16, W[2]], [W[0] + 6, 120, 20], [150, 212, 6], 9)];
+  const S = soften(P.slice(0, 6), 14), rim = 'M' + S.map((q) => q.join(',')).join('L');
+  const B = soften(P.slice(5, 12), 12), border = 'M' + B.map((q) => q.join(',')).join('L');
+  const outer = fill(poly(bandPts(shiftPts(S, 4, 14), P, 30)), ROSE.sh, ' fill-opacity=".3"') + line(border, '#1E4A5C', 16) + line(border, CAPE.c, 12) + `<path d="${border}" fill="none" stroke="#EBD9B4" stroke-width="4" stroke-dasharray="6 7" stroke-linecap="round"/>` + band(S, P, 38, HIDE.c) + band(S, P, 12, HIDE.hi!);
+  return mass([d], ROSE, { dx: -6, dy: -4, cast: folds }) + outer;
+};
+/** His far ear hanging down his far side from his head to below his hip, folded over once at the top like a shawl. */
+const farEarArt = (v: View) => {
+  const P = ([[-40, -46, -30], [-100, -44, -34], [-150, 4, -34], [-172, 84, -32], [-168, 168, -30], [-136, 214, -28], [-84, 210, -26], [-50, 150, -22], [-34, 60, -22]] as P3[]).map((p) => v.at(p)), d = poly(soften(P, 12));
+  const T = ([[-40, -46, -28], [-100, -44, -32], [-154, 20, -32], [-144, 50, -30], [-84, 42, -26], [-36, 30, -22]] as P3[]).map((p) => v.at(p)), top = poly(soften(T, 10));
+  const B = soften(([[-168, 168, -30], [-136, 214, -28], [-84, 210, -26], [-50, 150, -22]] as P3[]).map((p) => v.at(p)), 10), border = 'M' + B.map((q) => q.join(',')).join('L');
+  const over = mass([top], HIDE, { dx: -5, dy: -6, cast: [shift(top, 2, 9)] }) + line(border, '#1E4A5C', 15) + line(border, CAPE.c, 12) + `<path d="${border}" fill="none" stroke="#EBD9B4" stroke-width="4" stroke-dasharray="6 7" stroke-linecap="round"/>`;
+  return mass([d], HIDE, { ...lit(shadeOf(TORSO, v, 0.4), 'cloth', HIDE), dusk: WARM, over });
 };
 const TAIL: P3[] = [[0, 150, -56], [0, 164, -72], [0, 180, -78], [0, 194, -74]];
 function tailArt(P: P2[]): string {
@@ -206,9 +225,9 @@ export const elephantA: Costume = {
     return [
       ...k.floor({ rx: 100 }),
       { name: 'dust', svg: dust(F), on: 'dust', placed: true, cell: 40 },
-      { name: 'shawl', svg: shawlArt(v), deep: () => -200, on: 'chest', cell: 8 },
       { name: 'tail', svg: tail, on: (p) => F.onChain('tail', p), cell: 7 },
       ...k.hand(0), k.arm(0, [21, 18.5, 16.5], HIDE), cuff(0),
+      { name: 'farEar', svg: farEarArt(v), on: 'chest', cell: 8 },
       { name: 'legFar', svg: mass([D[far]], HIDE, { dx: -10, dy: -6, cast: [shift(torso, 3, 9), pinch(v, legs[far])] }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far), wrap(far),
       { name: 'body', svg: mass([torso, D[near]], HIDE, { ...lit(shadeOf(TORSO, v, 0.36), 'cloth', HIDE), cast: [shift(collarD, 3, 8), pinch(v, legs[near])], inner: bib + folds, dusk: WARM }), deep: (x, y) => trunkDeep(x, y) * (1 - soft((y - 150) / 22)) + nearLeg(x, y) * soft((y - 150) / 22), on: (p) => (p[1] < 150 ? F.trunk(p[1]) : F.leg(near, p[0], p[1])), morph: [k.breath()], cell: 6.5 }, foot(near), wrap(near),
       { name: 'collar', svg: mass([collarD], ROSE, { dx: -99, dy: 0, lit: [shift(COLLAR.outline(v), -24, 6)], cast: [headShade(f, v, F.pose, 4, 13)] }), deep: deepLathe(COLLAR, v), on: 'chest', cell: 10 },
@@ -227,7 +246,7 @@ export const elephantA: Costume = {
     ];
     void ear; void behind; void tusk;
     // (where the ears leave the head: two teal lobes behind the hood that run on into the cloak)
-    const lobe = (d: number) => ({ name: `lobe${d > 0 ? 1 : 0}`, svg: mass([new Egg([d * 66, -36, -16], [34, 58, 10], 4 * d, d * 18, 0).outline(v)], CAPE, { dx: -6, dy: -5, over: line(new Egg([d * 66, -36, -16], [34, 58, 10], 4 * d, d * 18, 0).outline(v), '#EBD9B4', 0) }), deep: () => -60, on: 'head' } as never);
+    const lobe = (d: number) => ({ name: `lobe${d > 0 ? 1 : 0}`, svg: mass([new Egg([d * 66, -36, -16], [34, 58, 10], 4 * d, d * 18, 0).outline(v)], HIDE, { dx: -6, dy: -5, over: line(new Egg([d * 66, -36, -16], [34, 58, 10], 4 * d, d * 18, 0).outline(v), '#EBD9B4', 0) }), deep: () => -60, on: 'head' } as never);
     return [lobe(-1), well, face, hood, ...front.sort((a, b) => a[0] - b[0]).flatMap((q) => q[1])];
   },
   play: {
