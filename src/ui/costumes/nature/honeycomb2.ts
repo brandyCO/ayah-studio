@@ -167,7 +167,7 @@ const T = { lift: 0.2, form: 0.8, reach: 2.6, snap: 3.0, look: 3.5, shake: 4.25,
 const LIFT: Pose = { px: -6, roll: -5, bend: -4, hp: 5, hr: -2, heel0: 10, heel1: 10, py: -3, a0: 206, b0: 258, a1: 46, b1: 360, tall: 1.02 };
 const WAIT: Pose = { px: -8, py: -6, roll: -6, bend: -6, hp: 7, hr: -3, heel0: 26, heel1: 26, a0: 208, b0: 260, tall: 1.03, hh: -2 };
 const FLINCH: Pose = { px: 22, py: 4, roll: 10, bend: 8, hp: 2, hr: 3, heel0: 0, heel1: 0, a0: 206, b0: 256, a1: 52, b1: 374, tall: 0.95, s0: -6, s1: -6 };
-const CROSS: Pose = { px: 8, py: 2, roll: 2, bend: 2, hp: -10, hr: 2, a0: 204, b0: 256, a1: -12, b1: 226, tall: 0.98 };
+const CROSS: Pose = { px: 8, py: 2, roll: 2, bend: 2, hp: -10, hr: 2, a0: 204, b0: 256, a1: -22, b1: 204, tall: 0.98 };
 const OPENW: Pose = { px: 0, py: 1, roll: 0, bend: -2, hp: -4, hr: 0, a0: 204, b0: 256, tall: 1 };
 const BLISS: Pose = { px: 0, py: -3, roll: -2, bend: -3, hp: 8, hr: -6, a0: 204, b0: 256, a1: 4, b1: 218, tall: 1.04, s0: -4, s1: -4 };
 /** A pose with his weight over one leg, on top of what it already does: the cell is heavy, so the hips carry it. */
@@ -192,8 +192,8 @@ const beats: Move[] = [
   { at: OPEN + T.snap + 0.3, in: 0.2, feel: 'soft', to: { py: 2, tall: 0.96 } },
   { at: OPEN + T.look, in: 0.3, feel: 'soft', to: W(CROSS, 1, 1.6) },
   // (his free hand creeps up for the drop on his nose and stops short, twice: he daren't touch it)
-  { at: OPEN + T.look + 0.32, in: 0.16, feel: 'soft', to: { a1: -18, b1: 214 } },
-  { at: OPEN + T.look + 0.5, in: 0.2, feel: 'soft', to: { a1: -12, b1: 224 } },
+  { at: OPEN + T.look + 0.32, in: 0.16, feel: 'soft', to: { a1: -26, b1: 198 } },
+  { at: OPEN + T.look + 0.5, in: 0.2, feel: 'soft', to: { a1: -21, b1: 206 } },
   // (two big shakes, each held at its end, his hand gripping the rim)
   { at: OPEN + T.shake, in: 0.16, feel: 'soft', to: { hr: 15, roll: 10, px: 16, twist: 9, a1: 21.7, b1: 302 } },
   { at: OPEN + T.shake + 0.18, in: 0.3, feel: 'soft', to: { hr: 12, roll: 8, px: 14, twist: 7 } },
@@ -266,7 +266,7 @@ export const honeycomb2: Costume = {
     faces: {
       fall: { xp: 'wow', gaze: [0, -0.6], act: { mouth: 'oh' } }, set: { xp: 'happy', gaze: [0.2, -0.3] }, happy: { xp: 'happy', gaze: [-0.5, -0.6] },
       want: { xp: 'excited', gaze: [-0.1, -0.9], act: { mouth: 'oh' } }, wait: { xp: 'excited', gaze: [0, -0.5], act: { mouth: 'cheer' } },
-      oops: { xp: 'wow', gaze: [0, 0], act: { mouth: 'gasp' } }, cross: { xp: 'wow', gaze: [0.05, 0.95], act: { mouth: 'part', brow: [[7, 3, 0.7], [7, 3, 0.7]] } }, shake: { xp: 'wow', gaze: [0.05, 0.95], act: { mouth: 'blow', brow: [[8, 3, 0.8], [8, 3, 0.8]] } },
+      oops: { xp: 'wow', gaze: [0, 0], act: { mouth: 'gasp' } }, cross: { xp: 'wow', gaze: [0.05, 0.95], act: { mouth: 'part', brow: [[11, -3, 0.9], [11, -3, 0.9]] } }, shake: { xp: 'wow', gaze: [0.05, 0.95], act: { mouth: 'puff', brow: [[12, -4, 0.9], [12, -4, 0.9]] } },
       slide: { xp: 'excited', gaze: [0, 0.5], act: { mouth: 'oh' } }, sly: { xp: 'think', gaze: [-0.75, -0.7], act: { mouth: 'side', low: [0.45, 0.45] } }, bliss: { xp: 'happy', gaze: [0, 0], act: { mouth: 'smile' } },
     },
     mood: [[0, 'fall'], [0.75, 'set'], [1.9, 'happy'], [2.15, 'sly'], [OPEN + T.lift + 0.14, 'want'], [OPEN + T.form + 1.21, 'wait'], [OPEN + T.snap + 0.04, 'oops'], [OPEN + T.look + 0.01, 'cross'], [OPEN + T.shake + 0.01, 'shake'], [OPEN + T.slide + 0.01, 'slide'], [OPEN + T.gulp + 0.04, 'bliss'], [OPEN + T.back + 0.2, 'sly']],
