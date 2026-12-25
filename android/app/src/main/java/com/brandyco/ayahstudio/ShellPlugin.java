@@ -51,7 +51,7 @@ public class ShellPlugin extends Plugin {
     /** Everything back as the page is: picture gone, page in place, the native stage drawn again. */
     private void end() {
         main.removeCallbacks(safety);
-        if (anim != null) { ValueAnimator a = anim; anim = null; a.removeAllListeners(); a.cancel(); }
+        if (anim != null) { ValueAnimator a = anim; anim = null; a.removeAllListeners(); a.removeAllUpdateListeners(); a.cancel(); }
         WebView w = web();
         if (w != null) { w.setTranslationX(0); w.setTranslationY(0); }
         if (hiddenStage != null) { hiddenStage.setAlpha(1); hiddenStage = null; }
@@ -249,7 +249,9 @@ public class ShellPlugin extends Plugin {
                 });
                 anim = a;
                 // Starts with the next frame, once the page's new frame is on the glass.
-                w.postOnAnimation(a::start);
+                // end() may run before that frame (another move, the app paused): then it never starts, as its views are gone
+                // (AYAH-STUDIO-18: NPE in setAlpha on a null picture).
+                w.postOnAnimation(() -> { if (anim == a) a.start(); });
                 call.resolve();
             } catch (Exception e) { end(); call.reject(String.valueOf(e)); }
         });
