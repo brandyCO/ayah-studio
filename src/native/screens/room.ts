@@ -34,6 +34,9 @@ type RoomPic = typeof import('../../ui/room').roomPicture;
 type Probe = NonNullable<ReturnType<RoomPic>>;
 const colours = (night: boolean) => ({ WALL: night ? '#ff3b3466' : '#fff3e2c7', FLOOR: night ? '#ff5b4a7a' : '#ffc99a6a', FLOOR2: night ? '#ff463a62' : '#ffb5875a' });
 let pics: { roomPicture: RoomPic; probe: Probe } | null = null;
+// What of the time the room's picture shows (ui/room.ts roomTime), set once that module is in: never the hour, so the picture
+// the phone kept is shown after a restart until the sky or the day changes (rig 2026-12-25).
+let roomTimeOf = () => String(new Date().getHours());
 // The last picture of each size the phone holds (shown under a new one until it lands), and the last one asked for.
 const ready = new Map<string, string>(), asked = new Map<string, string>();
 // The pictures made while decorating (each piece tried on, and those drawn ahead): let go of when the sheet closes.
@@ -54,8 +57,8 @@ function roomArt(roomPicture: RoomPic, probe: Probe, dec: boolean, first = false
   const shown = roomLookShown();
   const best = Math.max(streak().best, streak().days);
   const { WALL } = colours(probe.night);
-  const sig = JSON.stringify([shown, new Date().getHours(), best, prizeWins().length, badgeStates().filter((b) => b.earned).length, themeId(), probe.sit]);
-  const k0 = `roomfull5:${Hs}:${sceneW}:${sh}:${sig}`;
+  const sig = JSON.stringify([shown, roomTimeOf(), best, prizeWins().length, badgeStates().filter((b) => b.earned).length, themeId(), probe.sit]);
+  const k0 = `roomfull6:${Hs}:${sceneW}:${sh}:${sig}`;
   const k = drawnLater(k0, () => {
     const parts = roomPicture(sceneW, undefined, true);
     if (!parts) return document.createElement('div');
@@ -116,7 +119,8 @@ export function openRoomTrying(slot: Slot, id: string) { pendingTry = { slot, id
 export async function roomPage(tp: Taps, L: Look, repaint: () => void, warm = false): Promise<Built> {
   const tryNow = !warm ? pendingTry : null;
   if (tryNow) { pendingTry = null; setRoomTry(tryNow.slot, tryNow.id); }
-  const { roomPicture, shareChar } = await import('../../ui/room');
+  const { roomPicture, shareChar, roomTime } = await import('../../ui/room');
+  roomTimeOf = roomTime;
   const probe = roomPicture(100);
   if (!probe) {
     const backK = await iconArt('back', 24, L.text);
@@ -290,14 +294,14 @@ function openPlace(first: Slot | undefined, repaint: () => void) {
 export function openVisitNative(v: import('../../ui/room').Visit & { name: string | null }) {
   haptic(6);
   void import('./overlay').then(({ overlay }) => overlay('visit', async (tp, L, close) => {
-    const { roomPicture } = await import('../../ui/room');
+    const { roomPicture, roomTime } = await import('../../ui/room');
     const backK = await iconArt('back', 24, L.text);
     const top = row({ p: [10, 12, 8, 12], gap: 6, bg: L.bg },
       iconBtn(backK, tp.on(() => { haptic(6); close(); }), mpt('mp.back')),
       tx(rt('room.visit', { name: v.name ?? '' }), 22, L.text, { wt: 900, grow: 1, ln: 1 }));
     const W = Math.min(innerWidth, 720), H = Math.round(W * 0.625);
     let parts: ReturnType<typeof roomPicture> = null;
-    const k = await drawn(`visit:${W}:${JSON.stringify([v.figure, v.room, v.badges, v.best, new Date().getHours(), themeId()])}`,
+    const k = await drawn(`visit:${W}:${JSON.stringify([v.figure, v.room, v.badges, v.best, roomTime(), themeId()])}`,
       () => { parts = roomPicture(W, v); return parts?.scene ?? document.createElement('div'); }, W, H);
     parts ??= roomPicture(W, v);
     const p = parts as ReturnType<typeof roomPicture>;

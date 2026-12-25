@@ -127,6 +127,20 @@ function hijriDay(now = new Date()): 'ashura' | 'white' | null {
 
 /** Today's special touch (round 5): Jumu'ah on Fridays, the odd nights of Ramadan's last ten (an Islamic night begins
  *  at sunset, so the evening before counts), the day of Arafah (9 Dhul Hijjah). */
+/** The sky the room's window shows now (its picture's night look too). */
+export const roomSky = (now = new Date()): Sky => skyOf(now.getHours());
+/** What of the time and the calendar a picture of the room shows (the sky, the season, a special day, Ramadan's iftar hour
+ *  and night): a picture kept under it stays right until one of these changes, so a phone opened an hour later shows the
+ *  picture it kept instead of drawing the room again (rig 2026-12-25: Me's room was keyed by the hour). */
+export function roomTime(now = new Date()): string {
+  const season = seasonNow(now);
+  let ram = '';
+  if (season === 'ramadan') {
+    const mg = maghribOf(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`).getTime();
+    ram = `${now.getTime() >= mg && now.getTime() < mg + 60 * 60e3 ? 'i' : ''}${ramadanNight(now) ?? ''}`;
+  }
+  return [skyOf(now.getHours()), season ?? '', specialNow(now) ?? '', hijriDay(now) ?? '', ram].join(':');
+}
 export function specialNow(now = new Date()): Special | null {
   const hr = now.getHours();
   const hj = hijri(now);
