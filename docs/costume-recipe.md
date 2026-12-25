@@ -196,9 +196,9 @@ Two rows that are close are refused: the later one changes. (Changes asked for a
 | 7 | Elephant | man, beard | great round barrel, trunk | lilac grey | ticklish | the trunk tickles his beard, then blows him back | the trunk looks in first from the side |
 | 8 | Turtle | **boy** | low dome, crouched | **sea teal, terracotta shell** | shy, then glad | pulls in, one eye looks out | a shell alone; legs, arms, last the head |
 | 9 | Hedgehog | man, **grey beard** | pear in a halo of spines | chestnut, cream | warm, clumsy | **an apple is stuck on his back spines where he cannot reach it** (not a hug: that is the cactus) | rolls in as a ball and unrolls |
-| 10 | Sheep | **boy** | lumpy cloud on thin dark legs, knock-kneed | cloud white, charcoal | **embarrassed** | **hiccups: each one puffs the wool bigger until only his eyes are left** (not sleep: that is the crescent) | a ball of wool, four thin legs drop out of it |
+| 10 | Sheep, an **Awassi** | **boy** | lumpy cloud on short legs, long hanging ears, the wide flat tail | cream wool, chestnut face | **embarrassed** | **hiccups: each one puffs the wool bigger until only his eyes are left** (not sleep: that is the crescent). Never a black face: that is a known cartoon | a ball of wool, four legs drop out of it |
 | 11 | Cat | woman | slim S, long tail | ginger tabby | sly | a great stretch, a wiggle, then plays it cool | falls from above, turns, lands on her feet |
-| 12 | Oryx | man | upright, two long straight horns | white, black mask | dignified | the two horns become one in profile: he winks | walks in as if in a frieze |
+| 12 | Oryx (lead) | man, beard | upright, two long straight horns | white, chocolate, a terracotta scarf | dignified | he turns to the side so the two horns become one, winks; the horns' weight pulls him onto one leg; nobody saw | a frieze of one-horned cut-outs trots in step and closes up into him |
 | 13 | Date palm | man | tall fountain of five fat fronds | green, amber trunk | loves to be looked at | fronds flop over his eyes, he blows them up, a date drops | a date stone in the sand shoots up |
 | 14 | Rain cloud | **boy** | wide puffy ball, tiny legs | white, blue grey | moody | it rains on him alone, he hugs it | drifts in low and lets down two legs |
 | 15 | Crescent night | **girl** | big C over the head | indigo, gold | drowsy | the moon nods off and tips her over | rises like the moon |
@@ -269,3 +269,16 @@ tone; pale rose and sand hide hands and are never used). Take yours from here; i
 - To hide him in an opening, everything needs `when: { by: 'there', is: 1 }`: body, arms AND the pieces from `head()`.
 - What grows by `press` is a scribble on the floor above 0.8: show it only from there on, and never flatten it more than 0.45 as a wind-up.
 - One eye can be shut while the other looks: lids over 1 (nose + outer) count as shut, each eye by itself.
+- **Cut-outs and echoes** (`src/ui/rig/flat.ts`, `flat: [colours]` in the costume): the whole of him drawn again in one flat colour, as
+  often as there are colours, each copy a step to the side (`echo1` ... `echoN`, tens of units, may be negative, 0 = not drawn);
+  `flat` 1 makes him a cut-out himself, `dye` lets his own colours run down from the top. Give the floor `plain`, or it is dyed too.
+- **Two things that become one when he turns** (the horns): turn both onto the middle line with their full 3 x 3 matrices, not with an
+  angle in the picture. The head carries a real turn towards us, so an angle copied flat leaves two tips.
+- Long stiff things (horns, a rod, a mast) want a hard spring (`firm` 70 and more, `most` under 0.1), or they wave like grass.
+- Every hood now has a dark inside that reaches its rim when the head turns (`Hood.pieces`): no background shows beside the face any
+  more, and no extra piece is needed to seal it. Hooves are shared too: `hoof()` in `kit/parts.ts`.
+- **What touches in the outline must differ in colour.** A dark cuff that ends where a dark tail begins reads as one long arm. Move the
+  tail, or give its root the other colour.
+- An elbow bent right back on itself needs a wider bend: `k.arm(i, w, tone, { round: 0.75 })`. If it still ends in a stump, the elbow
+  is too near the hand: move it out until both halves of the arm can be seen.
+- Before a costume is called finished, look at it beside the two most like it, as black outlines 48 px high.

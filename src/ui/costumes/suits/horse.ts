@@ -8,7 +8,7 @@ import type { Weights } from '../../rig/mesh';
 import { expR, mat, place } from '../../rig/skeleton';
 import { HEAD, deepEgg, deepLathe, type Art, type Costume, type Kit, type Move, type Now, type Piece, type Pose } from '../kit/build';
 import { D as RAD, add, flat, mul, soft, type Frame, type Stance, type SuitPose } from '../kit/frame';
-import { Hood, brush, footAt, hoodEye, legTube, lock, n2, openTo, partly, pinch, watch, woolCuff, type EyeSpec } from '../kit/parts';
+import { Hood, brush, hoof, hoodEye, legTube, lock, n2, openTo, partly, pinch, watch, woolCuff, type EyeSpec } from '../kit/parts';
 
 const COAT: Tone = { c: '#B4502F', sh: '#5A1426', op: 0.42, hi: '#D8744A' }, DEEP: Tone = { c: '#7D2F2C', sh: '#33101F', op: 0.5, hi: '#A04A3E' }, MANE: Tone = { c: '#FFEAC4', sh: '#C77F55', op: 0.42, hi: '#FFF9EA' };
 const TURQ: Tone = { c: '#18B4AC', sh: '#0A4168', op: 0.46, hi: '#63D8C6' }, HOOF: Tone = { c: '#4C2B3A', sh: '#1B0C1E', op: 0.55, hi: '#7A4A58' }, GOLD: Tone = { ...OLD_GOLD, hi: '#FFD766' }, WARM: P3 = [0.85, 0.69, 0.6], MILK = '#FFF6E2', INK = '#2C1119';
@@ -46,14 +46,6 @@ const strand = (v: View, pts: P3[], w: number) => { const P = soften(pts.map((p)
 /** Where her fingers take hold of it. */
 const GRAB: V3 = [...new View(STANCE.deg + STANCE.pose.head!.turn!).at(LOCK[4]), 0];
 
-/** The smallest shape round some places. */
-function hull(P: P2[]): P2[] { const S = [...P].sort((a, b) => a[0] - b[0] || a[1] - b[1]), half = (Q: P2[]) => { const h: P2[] = []; for (const p of Q) { while (h.length > 1 && (h[h.length - 1][0] - h[h.length - 2][0]) * (p[1] - h[h.length - 2][1]) - (h[h.length - 1][1] - h[h.length - 2][1]) * (p[0] - h[h.length - 2][0]) <= 0) h.pop(); h.push(p); } h.pop(); return h; }; return [...half(S), ...half(S.reverse())]; }
-/** A hoof: a little cone, wider where it stands, cut straight; the white stocking over it. */
-function hoof(k: Kit, i: 0 | 1): { foot: string; sock: string; D: string } {
-  const v = k.F.view, a = k.F.pose.legs[i][2], q = k.F.pose.feet![i], P = footAt(a, (i ? 1 : -1) * q.yaw, k.F.stance.ball ?? 17, q.heel), ring = (y: number, r: number, z: number, f = 1.12) => Array.from({ length: 40 }, (_, j) => { const t = (j / 40) * 2 * Math.PI; return v.at(P(Math.cos(t) * r, y, z + Math.sin(t) * r * f)); });
-  const low = ring(214, 21, 6), up = ring(191, 14.5, 0), D = poly(hull([...low, ...up])), sock = poly(hull([...ring(166, 13.5, -4, 1), ...ring(186, 15, -1), ...ring(194, 19.5, 1, 1.05)])), pale = poly(hull([...low, ...ring(210.5, 20.6, 6)]));
-  return { D, foot: mass([D], HOOF, { dx: 7, dy: -4, inner: fill(pale, '#80525C'), cast: [shift(sock, -2, 4)] }), sock };
-}
 const tasselOn = (x: number, y: number, w: number, t: Tone, l = 17) => mass([curve([[x - w * 0.5, y - 2], [x + w * 0.5, y - 2], [x + w, y + l * 0.5], [x + w * 1.05, y + l], [x, y + l + 2], [x - w * 1.05, y + l], [x - w, y + l * 0.5]], true)], t, { dx: 2.4, dy: -1 }) + mass([poly(oval(x, y, w * 0.92, w * 0.8, 24))], GOLD, { dx: 1.6, dy: -1.6 });
 /** The saddle cloth she wears as a skirt: one broad pattern, a cream hem with a gold line, tassels. */
 function saddleCloth(v: View): { cloth: string; tassels: string } {
@@ -131,7 +123,7 @@ export const horse: Costume = {
   },
   own: (F) => { const [nape, crown, e0, e1, grab] = F.inHead([0, -82, -38], [0, -134, -30], G([-12, -150, 0]), G([12, -150, 0]), LOCK[4]).map(flat); return { nape: { on: 'head', at: nape }, crown: { on: 'nape', at: crown }, ear0: { on: 'crown', at: e0 }, ear1: { on: 'crown', at: e1 }, grab: { on: 'lock2.3', at: grab }, dust0: { on: 'world', at: [F.ankle[1][0] - 6, F.ground - 4, 0] }, dust1: { on: 'world', at: [F.ankle[0][0] - 6, F.ground - 4, 0] } }; },
   body(f, F, k) {
-    const v = F.view, L = legTube([24, 22.5, 17.5, 14, 12.8]), legs = F.pose.legs, S = saddleCloth(v), torso = TORSO.outline(v), H = [hoof(k, 0), hoof(k, 1)], near = F.near, far = F.far;
+    const v = F.view, L = legTube([24, 22.5, 17.5, 14, 12.8]), legs = F.pose.legs, S = saddleCloth(v), torso = TORSO.outline(v), H = [hoof(k, 0, HOOF, '#80525C'), hoof(k, 1, HOOF, '#80525C')], near = F.near, far = F.far;
     const leg = (i: 0 | 1): Piece[] => [k.foot(i, H[i].foot), { name: `leg${i}`, svg: mass([tube(L.pts(legs[i]), L.w, v, 9)], COAT, { dx: 7, dy: -4, cast: [pinch(v, legs[i], 5)], dusk: WARM }), deep: deepEgg([i ? 20 : -20, 168, 6], [24, 60, 30], v), on: (p) => F.leg(i, p[0], p[1]), cell: 7 }, { name: `sock${i}`, svg: mass([H[i].sock], MANE, { dx: 5, dy: -3 }), on: `cuff${i}`, cell: 12 }];
     const free = F.robe(0.5), skirt = partly(k, 'skirt', free, 116, 170);
     const collar = (th: number) => 92 + 9 * Math.max(0, Math.cos((th * Math.PI) / 180)) ** 2, row = (q: number) => Array.from({ length: 41 }, (_, i): P2 => { const t = -v.deg - 90 + i * 4.5; return [t, collar(t) + q]; }), belt = TORSO.patch([...row(-6), ...row(6).reverse()], v);

@@ -38,6 +38,7 @@ export interface Costume {
   /** Its pieces from behind to in front; what `head` gives lies where `HEAD` stands in it. */
   body(f: Fig, F: Frame, k: Kit): Piece[]; head(f: Fig, v: View, k: Kit, s: number): Piece[];
   play: Play;
+  /** His colour as a cut-out, then those of the ones that follow him: ../../rig/flat.ts draws them when its scene asks for it. */ flat?: string[];
   /** He turns round quickly: all of him drawn at `n` turns from the same pieces, one for each value of the param `spin` (0: as he stands, each next one further to the right; -1 none). `pose`: how he holds himself meanwhile. */ spin?: { n: number; pose?: Partial<SuitPose>; face: string; hands?: [HandName, HandName]; on?: string };
   /** The film's paper and its frame: the place of the picture in the middle, how high the frame is. */ film?: { bg?: string; at?: [number, number]; high?: number };
 }
@@ -99,7 +100,7 @@ export class Kit {
   }
   /** The shade under all of him, and one under each foot. */
   floor(o: { rx?: number; op?: number; tint?: string } = {}): Skin[] {
-    const F = this.F, el = (name: string, [cx, cy]: V3, rx: number, ry: number, op: number): Skin => skin(name, { svg: `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${o.tint ?? '#16243F'}" fill-opacity="${op}"/>`, box: [cx - rx - 1, cy - ry - 1, rx * 2 + 2, ry * 2 + 2] }, F.bones, new View(0), { cols: 1, rows: 1, deep: () => 0, hold: () => [[name, 1]] }), k = F.k, on = (p: Skin): Skin => ({ ...p, always: true });
+    const F = this.F, el = (name: string, [cx, cy]: V3, rx: number, ry: number, op: number): Skin => skin(name, { svg: `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${o.tint ?? '#16243F'}" fill-opacity="${op}"/>`, box: [cx - rx - 1, cy - ry - 1, rx * 2 + 2, ry * 2 + 2] }, F.bones, new View(0), { cols: 1, rows: 1, deep: () => 0, hold: () => [[name, 1]] }), k = F.k, on = (p: Skin): Skin => ({ ...p, always: true, plain: true });
     return [on(el('floor', [(F.ankle[0][0] + F.ankle[1][0]) / 2, F.ground + 1, 0], (o.rx ?? 84) * k, 10 * k, o.op ?? 0.13)), el('sole0', F.rests.sole0, 32 * k, 6 * k, 0.25), el('sole1', F.rests.sole1, 32 * k, 6 * k, 0.25)];
   }
   /** A foot that bends at its ball. */

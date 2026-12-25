@@ -21,7 +21,7 @@ const HOOD = new Hood({ shell: SHELL, tone: BARK, open: [46, 51, 6], rim: [54, 5
 
 const STANCE: Stance<SuitPose> = { deg: 16, pose: {
   still: true, xp: 'happy', post: { hip: -9, chest: 9, hips: 0.12, shoulders: -0.12 },
-  arms: [{ s: [-46, 86, 0], e: [-102, 104, -8], h: [-64, 138, 8], hand: 'hip' }, { s: [46, 88, 4], e: [90, 124, 8], h: [122, 92, 34], hand: 'rest' }],
+  arms: [{ s: [-46, 86, 0], e: [-112, 97, -8], h: [-62, 119, 8], hand: 'hip' }, { s: [46, 88, 4], e: [90, 124, 8], h: [122, 92, 34], hand: 'rest' }],
   legs: [[[-22, 142, 0], [-33, 170, 5], [-30, 197, 2]], [[22, 142, 0], [27, 170, 14], [34, 197, 10]]], feet: [{ yaw: 26 }, { yaw: 18 }],
   head: { turn: -4, tilt: 5, gaze: [0, 0] },
 } };
@@ -115,17 +115,21 @@ const beats: Move[] = [
   { at: W.off, in: 0.09, feel: 'snap', to: { tug: 0, tall: 0.93, py: 9, press: 0.03, hh: 6, hr: 3, hp: -4, roll: 2, px: 2, heel0: 0, heel1: 0, a0: 204, u0: 56, b0: 612, f0: 52, s0: -6, s1: 2, bend: -1, bend2: -1 } },
   { at: W.look, in: 0.24, feel: 'soft', to: { gust: 0.3, tall: 1.02, py: 1, press: 0, hh: -2, hr: 5, hp: 10, roll: 0, bend: -2, bend2: -3, px: 1, a0: 203, b0: 632, s0: -6, s1: 0, brow: 1 }, lag: { hp: 0.03, b0: 0.06 } },
   // ---- well. It always comes back
-  { at: W.sigh, in: 0.42, feel: 'soft', to: { gust: 0, tall: 0.965, py: 6, hh: 4, hr: -3, hp: -4, bend: 2, bend2: 3, px: -1, a0: 170, u0: 60, b0: 530, f0: 40, s0: 3, s1: 5, brow: 0 }, lag: { hr: 0.08, hp: 0.05, b0: 0.05 } }, { at: W.sigh + 0.36, in: 0.22, feel: 'soft', to: { a0: 168.29, u0: 64.94, b0: 396.72, f0: 26, pin0: 1, s0: 5 } },
-  { at: W.hold, in: 0.46, feel: 'soft', to: { raise: 1, tilt: 0, slide: 56, a1: -14, u1: 54, b1: 278, f1: 50, w1: 0, s1: -7, s0: 3, px: -5, roll: -4, tall: 1, py: 2, hr: -4, hp: 0, hh: 1, bend: -1, bend2: -1 }, lag: { a1: 0, b1: 0.07, tilt: 0.05 } },
+  { at: W.sigh, in: 0.42, feel: 'soft', to: { gust: 0, tall: 0.965, py: 6, hh: 4, hr: -3, hp: -4, bend: 2, bend2: 3, px: -1, a0: 170, u0: 60, b0: 530, f0: 40, s0: 3, s1: 5, brow: 0 }, lag: { hr: 0.08, hp: 0.05, b0: 0.05 } }, { at: W.sigh + 0.36, in: 0.22, feel: 'soft', to: { a0: 170.66, u0: 70.73, b0: 371.58, f0: 31.47, pin0: 1, s0: 5 } },
+  { at: W.hold, in: 0.46, feel: 'soft', to: { raise: 1, tilt: 0, slide: 56, a1: -20, u1: 54, b1: 270, f1: 50, w1: 0, s1: -7, s0: 3, u0: 78, f0: 44, px: -9, roll: -4, tall: 1, py: 2, hr: -4, hp: 0, hh: 1, bend: -1, bend2: -1 }, lag: { a1: 0, b1: 0.07, tilt: 0.05 } },
   { at: W.peek, in: 0.12, feel: 'soft', to: { hr: 2, hp: 6 } }, { at: W.peek + 0.44, in: 0.2, feel: 'soft', to: { hr: -3, hp: 1 } },
-  { at: W.land, in: 0.08, feel: 'snap', to: { a1: 0, b1: 291, tilt: 5, s1: 0, py: 9, press: 0.03, roll: -1, hh: 4, tall: 0.96 } },
-  { at: W.land + 0.08, in: 0.34, feel: 'pop', to: { a1: -16, b1: 276, tilt: -2, s1: -7, py: 1, press: 0, roll: -5, hh: 0, tall: 1.01 } },
+  { at: W.land, in: 0.08, feel: 'snap', to: { a1: -4, b1: 284, tilt: 4, s1: 0, py: 9, px: -6, press: 0.03, roll: -1, hh: 4, tall: 0.96 } },
+  { at: W.land + 0.08, in: 0.34, feel: 'pop', to: { a1: -22, b1: 268, tilt: -3, s1: -7, py: 1, press: 0, roll: -5, hh: 0, tall: 1.01 } },
+  // (its weight makes him find his feet again: one, and the other)
+  { at: W.land + 0.05, in: 0.09, feel: 'soft', to: { x1: 13, y1: -13, heel1: 10 } }, { at: W.land + 0.14, in: 0.07, feel: 'snap', to: { y1: 0, heel1: 0, px: -3 } },
+  { at: W.land + 0.34, in: 0.09, feel: 'soft', to: { x0: 8, y0: -10, heel0: 8 } }, { at: W.land + 0.43, in: 0.07, feel: 'snap', to: { y0: 0, heel0: 0 } },
   { at: W.see, in: 0.22, feel: 'soft', to: { hr: 7, hp: 7, brow: 0.6 } },
   // ---- back on, over his head
   { at: W.back - 0.16, in: 0.15, feel: 'soft', to: { tilt: 9, a1: -4, b1: 286, py: 5, roll: 2, tall: 0.97 } },
   { at: W.back, in: 0.3, feel: 'soft', to: { tilt: -46, a1: -28, u1: 54, b1: 262, f1: 50, slide: 40, py: -2, roll: -3, tall: 1.03, hr: 0, hp: 4, s1: -10 } },
   { at: W.on, in: 0.07, feel: 'snap', to: { py: 13, press: 0.07, hh: 9, tall: 0.92, hp: -3, hr: 0, roll: 0, brow: 0 } },
   { at: W.on + 0.08, in: 0.3, feel: 'pop', to: { py: 0, press: 0, hh: 0, tall: 1, hp: 0, bend: 0, bend2: 0, px: 0 } },
+  { at: W.on + 0.16, in: 0.1, feel: 'soft', to: { x1: 0, y1: -9 } }, { at: W.on + 0.26, in: 0.07, feel: 'snap', to: { y1: 0 } }, { at: W.plant + 0.1, in: 0.1, feel: 'soft', to: { x0: 0, y0: -8 } }, { at: W.plant + 0.2, in: 0.07, feel: 'snap', to: { y0: 0 } },
   { at: W.plant - 0.2, in: 0.22, feel: 'soft', to: { raise: 0, tilt: 0, slide: 0, a1: 60.62, u1: 57.9, b1: 316.16, f1: 50.51, s1: 0 } },
   // ---- an olive: his hand is there before it is
   { at: W.out, in: 0.24, feel: 'soft', to: { pin0: 0, a0: 158, u0: 50, b0: 532, f0: 40, w0: 0, s0: -2, roll: -1.5, hr: 3 }, lag: { b0: 0.03 } },
@@ -149,7 +153,7 @@ export const olive: Costume = {
     const S = stickLine(F), stick = rope(soften(S, 10), Array.from({ length: 51 }, (_, i) => 5.6 - (i / 50) * 1.6)), knob = poly(oval(S[0][0], S[0][1], 9.5, 8.5, 40)), W3: [number, number, number] = [23, 16.5, 14.5];
     const all = ([
       ...k.floor({ rx: 92 }), ...TWIGS.map((_, i) => twig(i, false)), ...BUNCHES.flatMap((q) => bunch(q, false)),
-      ...leg(F.far), ...leg(F.near), k.arm(0, W3, BARK),
+      ...leg(F.far), ...leg(F.near), k.arm(0, W3, BARK, { round: 0.75 }),
       { name: 'body', svg: mass([TRUNK.outline(v), ...legs.map((q) => tube(L.pts(q), L.w, v, 9)), new Egg([-42, 128, 14], [15, 18, 14]).outline(v), new Egg([50, 116, 6], [13, 15, 12]).outline(v)], BARK, { dx: -13, dy: -7, inner: groove(10, [-44, 62, 26], [-50, 96, 24], [-38, 134, 34], [-44, 168, 24], [-36, 196, 16]) + groove(9, [-18, 96, 46], [-24, 124, 44], [-14, 150, 40], [-20, 176, 28]) + groove(10, [22, 84, 44], [12, 112, 47], [26, 146, 42], [22, 172, 34], [34, 194, 24]) + groove(7, [44, 116, 26], [48, 146, 24], [42, 172, 24]) + knot(TRUNK, v, -4, 132, 8), cast: [headShade(f, v, F.pose, 3, 20)] }), deep: deepLathe(TRUNK, v), on: split, morph: [k.breath(0.03)], cell: 7 },
       ...k.hand(0), leafCuff(k, 0), k.arm(1, W3, BARK),
       HEAD,
@@ -230,7 +234,7 @@ export const olive: Costume = {
     },
     own({ p, t, C }) { p.there = C.whirl > 0.5 ? 0 : 1; p.whirl = t < W.crown + 0.1 ? 1 : 0; if (!p.there) { p.head = p.mood = p.hand0 = p.hand1 = -1; for (const b of BUNCHES) p[`c${b.id}`] = p[`f${b.id}`] = p[`g${b.id}`] = -1; } },
   },
-  film: { bg: 'D9D0FA', at: [18, -22], high: 596 },
+  film: { bg: 'D9D0FA', at: [21, -24], high: 604 },
 };
 /** Leaves round a wrist. */
 const leafCuff = (k: Kit, i: 0 | 1): Piece => woolCuff(k, i, RIM, { c: 18, points: 1, tip: 0, long: i ? 19 : 9, down: 3 });
