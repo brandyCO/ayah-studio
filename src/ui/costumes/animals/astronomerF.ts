@@ -247,7 +247,7 @@ function kitLoaf(): string {
 /** The loaf's tail, hanging down the back of the hood from its root at 0,0. */
 const loafTail = () => tailArt([[0, 0], [-9, 6], [-14, 16], [-13, 28], [-9, 36]], 3.8, 3.2);
 /** A little tuft that pops up on the frozen kitten's tail. */
-const tuft = (x: number, y: number) => mass([poly(soften([[x - 3, y], [x - 5, y - 9], [x - 1, y - 4], [x + 1, y - 12], [x + 3, y - 4], [x + 6, y - 8], [x + 4, y]], 1))], SAND, { dx: -1, dy: -1 });
+const tuft = (x: number, y: number) => line(`M${x - 2},${y}q-3,-6 -2,-10M${x + 1},${y}q1,-7 3,-11M${x + 3},${y + 1}q3,-4 6,-6`, SAND.ink!, 1.3);
 /** The reed pen alone, centred, for flying. */
 const penAir = () => mass([poly([[-24, -3], [16, -2.4], [26, 0], [16, 2.4], [-24, 3]])], { c: '#B9783A', sh: '#5A3010', op: 0.45, hi: '#E2A562', ink: '#3A1E08', inkW: 1.2 }, { dx: -1, dy: -1, over: fill(poly([[20, -1], [26, 0], [20, 1]]), '#2A1408') });
 /** Her own brows, drawn where the app's brows sit (so they follow any turn): `mb` per side [up, inner end higher, round]. */
@@ -318,11 +318,11 @@ const pinArt = (x: number, y: number) => { const P: P2[] = []; for (let i = 0; i
 const LOOP = 11;
 const Z0: Pose = { y0: 0, y1: 0, a0: 123, b0: 344, u0: 0, w0: 0, heel0: 0, heel1: 0, tall: 1, hp: 0, hr: 0, hy: 0, hh: 0, px: 0, py: 0, roll: 0, twist: 0, bend: 0, rsl: 0, x0: 0, x1: 0, a1: -36, b1: 305, w1: 0 };
 /** Sighting on tiptoe, the free hand on her hip like a strict teacher. */
-const SIGHT: Pose = { ...Z0, a0: 90, b0: -270, u0: -60, py: -8, heel0: 40, heel1: 40, tall: 1.12, hp: 6, hr: 10, hy: 4, px: 2, roll: 2, twist: 4, a1: -60, b1: 314, w1: 6 };
+const SIGHT: Pose = { ...Z0, a0: 102, b0: -276, u0: -62, py: -8, heel0: 40, heel1: 40, tall: 1.12, hp: 2, hr: 10, hy: 4, px: 2, roll: 2, twist: 4, a1: -60, b1: 314, w1: 6 };
 const STARTLE: Pose = { ...Z0, a0: 110, b0: -60, heel0: 6, tall: 1.03, hp: -6, hr: 6, hy: -14, hh: 2, px: 4, roll: -4, twist: -6, bend: -4, rsl: -26, a1: -54, b1: 310, w1: 4 };
 const BACK: Pose = { ...Z0, a0: 160, b0: -180, heel0: 0, heel1: 10, tall: 1.0, hp: 2, hr: -8, hy: -50, hh: -2, px: -6, roll: -4, twist: -44, bend: 2, rsl: -16, x0: -8, a1: 60, b1: 340, w1: 10 };
 /** The test: the pen raised beside her face like a teacher's finger, wagging along with the spot. */
-const SLY: Pose = { ...Z0, a0: 130, b0: -130, heel0: 10, heel1: 10, tall: 1.03, hp: 8, hr: -8, hy: -12, px: -2, roll: -3, twist: -6, rsl: -4, a1: -54, b1: 312, w1: 8 };
+const SLY: Pose = { ...Z0, a0: 138, b0: -148, heel0: 10, heel1: 10, tall: 1.03, hp: 8, hr: -8, hy: -12, px: -2, roll: -3, twist: -6, rsl: -4, a1: -54, b1: 312, w1: 8 };
 const SLYL: Pose = { ...SLY, w0: -24, roll: -5 }, SLYR: Pose = { ...SLY, w0: 22, roll: -1 };
 const NOSE: Pose = { ...Z0, a0: 145, b0: -210, y1: -16, x1: 14, heel0: 10, heel1: 0, tall: 1.02, hp: -16, hr: 8, hy: 2, hh: 4, px: 18, py: 2, roll: 22, twist: 6, bend: -18, rsl: 12, a1: -30, b1: 300, w1: -10 };
 const SQUASH: Pose = { ...SIGHT, a0: 145, b0: -210, u0: 0, heel0: 0, heel1: 0, tall: 0.94, hp: 14, py: 8, hh: -6 };
@@ -340,14 +340,11 @@ const beats: Move[] = [
   { at: 5.42, in: 0.2, feel: 'soft', to: SLY },
   { at: 5.7, in: 0.22, feel: 'snap', to: NOSE },
   { at: 6.92, in: 0.1, feel: 'snap', to: SQUASH },
-  { at: 7.06, in: 0.28, feel: 'soft', to: FIX },
-  { at: 7.3, in: 0.1, feel: 'soft', to: { ...FIX, b0: -92, hh: 0 } },
-  { at: 7.44, in: 0.16, feel: 'soft', to: { ...FIX, a0: 95, b0: -110, u0: -30, hh: 0 } },
-  { at: 7.62, in: 0.4, feel: 'soft', to: SIGHT },
+  { at: 7.1, in: 0.5, feel: 'soft', to: SIGHT },
   { at: 8.3, in: 1.0, feel: 'soft', to: BREATH },
   { at: 9.4, in: 1.0, feel: 'soft', to: SIGHT },
 ];
-const RB = [[48, 26], [58, 44], [72, 54], [100, 58], [140, 64], [180, 70], [197, 75], [201, 72]], RT = [[48, 26], [58, 41], [72, 49], [100, 52], [140, 56], [180, 59], [184, 60], [188, 57]];
+const RB = [[48, 26], [58, 44], [72, 54], [100, 58], [140, 64], [180, 70], [197, 75], [201, 72]], RT = [[48, 26], [58, 43], [72, 51], [100, 55], [140, 60], [180, 65], [184, 66], [188, 63]];
 const RW = [[48, -6], [58, -6], [72, -4], [100, 1], [140, 7], [180, 12], [197, 14], [201, 14]];
 const lerpT = (T: number[][], y: number) => { if (y <= T[0][0]) return T[0][1]; for (let i = 1; i < T.length; i++) if (y <= T[i][0]) { const [y0, v0] = T[i - 1], [y1, v1] = T[i]; return v0 + ((v1 - v0) * (y - y0)) / (y1 - y0); } return T[T.length - 1][1]; };
 const hemW = (y: number) => Math.max(0, Math.min(1, (y - 118) / 64));
@@ -372,7 +369,7 @@ const win = (t: number, a: number, b: number) => (t >= a && t < b ? 1 : 0);
 
 export const astronomerF: Costume = {
   id: 'astronomerF', who: { body: 1, skin: SKIN_I, hair: 0, beard: 0 }, stance: STANCE, heads: [-40, 0, 30], swaps: [-20, 15],
-  film: { bg: '2E2D5C', at: [-12, 46], high: 505 },
+  film: { bg: '2E2D5C', at: [-10, 46], high: 532 },
   own(F) {
     const D = discAt(F), c: V3 = [D.c[0], D.c[1], 0];
     const w = { on: 'world', at: [0, 0, 0] as V3 };
@@ -400,7 +397,7 @@ export const astronomerF: Costume = {
       { name: 'lidU', svg: big(c, lidArt(c, true)), on: 'lidU', cell: 12, placed: true, morph: [LIDS(c, true)], fade: 'lv', box: bigBox(c, c[0] - A - 4, c[1] - A - 4, 2 * A + 8, A + 6) },
       { name: 'lidL', svg: big(c, lidArt(c, false)), on: 'lidL', cell: 12, placed: true, morph: [LIDS(c, false)], fade: 'lv', box: bigBox(c, c[0] - A - 4, c[1] - 2, 2 * A + 8, A + 6) }];
     const pen = (from: number, name: string): Piece => ({ name, svg: penArt(F, from), on: 'hand0', cell: 30, placed: true, fade: 'pn' });
-    const arm = (i: 0 | 1): Piece[] => i === 0 ? [...k.hand(0, { part: 'back' }), pen(-16, 'pen'), ...k.hand(0, { part: 'front' }), k.arm(0, W, NIGHT), cuff(0), pen(13, 'nib'), { name: 'pointer', svg: pointerArt(F), on: 'hand0', cell: 30, placed: true, fade: 'pp' }]
+    const arm = (i: 0 | 1): Piece[] => i === 0 ? [...k.hand(0, { part: 'back' }).map((q) => ({ ...q, fade: 'hv' })), pen(-16, 'pen'), ...k.hand(0, { part: 'front' }).map((q) => ({ ...q, fade: 'hv' })), k.arm(0, W, NIGHT), cuff(0), pen(13, 'nib'), { name: 'pointer', svg: pointerArt(F), on: 'hand0', cell: 30, placed: true, fade: 'pp' }]
       : [{ name: 'lining', svg: sleeveArt(F, true), on: 'fore1', cell: 30, placed: true }, ...k.hand(1, { part: 'back', tone: RING_HAND }), ...k.hand(1, { part: 'front', tone: RING_HAND }), k.arm(1, W, NIGHT), { name: 'sleeve1', svg: sleeveArt(F, false), on: 'fore1', cell: 30, placed: true }];
     const kp = (name: string, svg: string, fade: string, bx: number[], on = 'kit'): Piece => ({ name, svg: big2([0, 0], svg), on, cell: 5, placed: true, fade, box: bx.map((q) => q * KS) as [number, number, number, number] });
     const feet = [far, near].map((i) => ({ ...k.foot(i, foot(i)), fade: 'ft' }));
@@ -464,7 +461,7 @@ export const astronomerF: Costume = {
       warm: { xp: 'kind', gaze: [0.25, -0.7], mb: [[3, 1.5, 0.7], [3, 1.5, 0.7]], act: { mouth: 'smile' } },
     } as unknown as NonNullable<Costume['play']>['faces'],
     mood: [[0, 'sight'], [1.31, 'startle'], [2.35, 'strict'], [4.1, 'sly'], [5.85, 'nose'], [6.92, 'shut'], [7.08, 'warm'], [7.95, 'sightw']],
-    hands: [[[0, 'hip'], [1.3, 'open'], [1.95, 'fist'], [5.85, 'open'], [7.66, 'hip']], [[0, 'fist']]],
+    hands: [[[0, 'hip'], [1.3, 'open'], [1.95, 'fist'], [5.85, 'open'], [7.3, 'hip']], [[0, 'fist']]],
     own(q: Now) {
       const { t, C, P, F, p } = q, D = discAt(F), M = P.disc;
       const swd = key(t, SWAY) + (t >= 7.6 && t < 10 ? 3.5 * Math.sin((2 * Math.PI * (t - 7.6)) / 2.4) : 0);
@@ -476,8 +473,8 @@ export const astronomerF: Costume = {
       p.rtu = key(t, TALL); p.rth = key(t - 0.1, TALL); p.rwu = key(t, TW); p.rwh = key(t - 0.1, TW);
       const ub = t - 1.4, blow = ub > 0 && ub < 2 ? -30 * Math.exp(-ub * 3.2) * Math.cos(2 * Math.PI * ub * 1.3) : 0;
       p.rs = Math.max(-30, Math.min(30, ((C.rsl ?? 0) - (C.px ?? 0)) * 1.5 + blow)); p.hb = (p.rs ?? 0) * 0.5;
-      const sight = t < 1.37 || t >= 7.56;
-      p.tt = sight ? 1 : 0; p.ft = sight ? 0 : 1;
+      const sight = t < 1.37 || t >= 7.5;
+      p.tt = sight ? 1 : 0; p.ft = sight ? 0 : 1; p.hv = t < 1.29 || t >= 7.36 ? 0 : 1;
       p.pn = win(t, 3.95, 5.85); p.pp = win(t, 2.3, 3.95); p.pf = win(t, 5.85, 6.9);
       // ---- the hood pushed down over her eyes for 4 frames when the kitten lands
       p.hd = t < 6.92 || t >= 7.12 ? 0 : t < 6.95 ? (t - 6.92) / 0.03 : t < 7.05 ? 1 : 1 - (t - 7.05) / 0.07;
