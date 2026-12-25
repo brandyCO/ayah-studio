@@ -10,7 +10,7 @@ import { badgeClaimed, earnBadges, earnedBadges, lifetime, streak, totals } from
 export type BadgeTier = 'bronze' | 'silver' | 'gold' | 'platinum' | 'diamond' | 'emerald';
 export const TIERS = ['bronze', 'silver', 'gold', 'platinum', 'diamond'] as const;
 export type BadgeIcon = 'flame' | 'page' | 'book' | 'mushaf' | 'juz' | 'beads' | 'reel' | 'target' | 'listen' | 'heart'
-  | 'cave' | 'clock' | 'sprout' | 'tree' | 'drop' | 'sun' | 'lantern' | 'moon' | 'calendar' | 'shield' | 'trophy' | 'crown' | 'share' | 'layers' | 'flag' | 'hifz' | 'repeat';
+  | 'cave' | 'clock' | 'sprout' | 'tree' | 'drop' | 'sun' | 'lantern' | 'moon' | 'calendar' | 'shield' | 'trophy' | 'crown' | 'share' | 'layers' | 'flag';
 
 export type BadgeGroup = 'read' | 'listen' | 'learn' | 'dua' | 'goals' | 'ranks' | 'create';
 export interface BadgeDef {
@@ -59,10 +59,8 @@ const FAMILIES: [string, BadgeIcon, BadgeGroup, () => number, number[]][] = [
   ['listen', 'listen', 'listen', () => Math.floor(totals().listen / 3600), [1, 10, 50, 200, 500]],
   ['lessons', 'target', 'learn', life('ls'), [1, 25, 100, 300, 1000]],
   ['memo', 'heart', 'learn', tot('memorised'), [10, 100, 500, 1500, 6236]],
-  // Was "Trees grown" / "Trees watered": the trees left on 23 Nov 2026, the counts did not (a surah recited whole from
-  // memory = its Hifz badge; a review = gl:wa claims), so the ids stay and held badges stay held.
-  ['trees', 'hifz', 'learn', trees, [1, 5, 15, 38, 114]],
-  ['water', 'repeat', 'learn', life('wa'), [5, 25, 100, 300, 1000]],
+  ['trees', 'tree', 'learn', trees, [1, 5, 15, 38, 114]],
+  ['water', 'drop', 'learn', life('wa'), [5, 25, 100, 300, 1000]],
   ['strong', 'layers', 'learn', strong, [1, 10, 50, 200, 604]],
   ['dhikr', 'beads', 'dua', tot('dhikr'), [1000, 10000, 50000, 100000, 500000]],
   ['adhkar', 'sun', 'dua', life('ad'), [7, 30, 100, 365, 1000]],

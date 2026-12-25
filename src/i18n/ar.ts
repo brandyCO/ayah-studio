@@ -197,7 +197,6 @@ const ar: Partial<Record<Key, string>> & Record<string, string> = {
   'ios.keepOpen': 'أبقِ Monaya مفتوحًا حتى يجهز مقطعك: الـiPhone يوقفه مؤقتًا في الخلفية.',
   'acc.soon': 'تسجيل الدخول قيد الإعداد — قريبًا.',
   'acc.privacy': 'الخصوصية',
-  'acc.terms': 'شروط الاستخدام',
   'acc.syncNow': 'زامن الآن',
   'acc.export': 'تصدير بياناتي',
   'acc.exportFailed': 'تعذّر التصدير: {msg}',

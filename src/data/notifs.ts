@@ -26,7 +26,8 @@ export type NType =
   | 'goal' | 'weekGoal' | 'all' | 'weekAll' | 'badge' | 'pieces' | 'level' | 'fire' | 'chestCh' | 'pact' | 'gift'
   | 'follow' | 'ask' | 'challenge' | 'chNoAnswer' | 'gesture' | 'cheer' | 'feat'
   | 'passed' | 'passedBy' | 'lastHours' | 'result' | 'prize'
-  | 'kahf' | 'season';
+  | 'kahf' | 'season'
+  | 'famCheer' | 'famDua' | 'famGoal' | 'famBack' | 'famAmeen' | 'famJoin' | 'famLeft' | 'famRec' | 'famFav' | 'famRep';
 export interface NEntry {
   /** Stable key of the event: the same event is never added twice. */ k: string;
   g: NGroup; ty: NType; at: string;
@@ -245,8 +246,9 @@ async function phone(add: NEntry[]) {
   const sent = read<{ d: string; n: number }>(SENT, { d: today, n: 0 });
   if (sent.d !== today) { sent.d = today; sent.n = 0; }
   if (sent.n >= 3) return;
-  // Wins that are goal notes already have their own note (ui/nudges.ts), and so does the class (together/clsCheck.ts).
-  const pick = add.filter((e) => p.phone[e.g] && !e.ty.startsWith('cls') && e.ty !== 'goal' && e.ty !== 'weekGoal' && e.ty !== 'all')
+  // Wins that are goal notes already have their own note (ui/nudges.ts), and so has the family's report (famNotes.ts) and the
+  // class (together/clsCheck.ts).
+  const pick = add.filter((e) => p.phone[e.g] && !e.ty.startsWith('cls') && e.ty !== 'goal' && e.ty !== 'weekGoal' && e.ty !== 'all' && e.ty !== 'famRep')
     .sort((a, b) => ORDER.indexOf(a.g) - ORDER.indexOf(b.g));
   if (!pick.length) return;
   const { notifText } = await import('../ui/notifText');

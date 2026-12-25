@@ -21,7 +21,10 @@ import { currentTranslation, setTranslation, translationGroups, translationInfo 
 import { surahTranslation } from '../../data/quran';
 import { METHODS, PRAYERS, locatePrayer, prayerDay, prayerSettings, setPrayerSettings } from '../../data/prayer';
 import { dvt } from '../../i18n/devoted';
-import { devotedShown, isDevoted } from '../../data/devoted';
+import { isDevoted } from '../../data/devoted';
+import { famKept, familyOn } from '../../together/fam';
+import { cachedCircles } from '../../together/circles';
+import { fyt } from '../../i18n/family';
 import { classKept, classOn, openClasses } from '../../together/cls';
 import { cl } from '../../i18n/classroom';
 import { REMINDER_TIMES, allowNotifications, dhikrReminders, setDhikrReminders } from '../../ui/widgets';
@@ -125,12 +128,13 @@ async function build(tp: Taps, L: Look, sub: Page | null, repaint: () => void): 
     const page = (p: Page) => tp.on(() => { haptic(6); go(`#/me/settings/${p}`); });
     // Devoted first, on the main list (QA run 183: it sat under Reading, where nobody looks for it).
     return { top: await backBtn(t('me.settings'), () => go('#/me')), body: body(
-      devotedShown() ? card(L, { k: 'devoted', gap: 0 }, await item('dv', 'star', isDevoted() ? dvt('dv.on') : dvt('dv.title'), later(() => go('#/me/devoted')))) : null,
+      card(L, { k: 'devoted', gap: 0 }, await item('dv', 'star', isDevoted() ? dvt('dv.on') : dvt('dv.title'), later(() => go('#/me/devoted')))),
       meCard(L, { k: 'doors', gap: 2, p: [8, 8, 8, 8] },
       await door('reading', 'book', '#ff12a594', t('set.reading'), t('set.rowReading'), page('reading')),
       await door('prayer', 'mosque', '#fff59f00', t('set.rowPrayer'), t('set.rowPrayerSub'), page('prayer')),
       await door('notes', 'bell', '#ffff6b4a', t('set.rowNotes'), t('set.rowNotesSub'), page('notes')),
       await door('quran', 'crescent', '#ff6c5ce7', t('menu.gYours'), t('set.rowQuran'), page('quran')),
+      familyOn() ? await door('family', 'users', '#ffe5548c', fyt('fy.title'), famKept()?.family.name ?? fyt('fy.cardTitle'), later(() => go('#/me/family'))) : null,
       ...(classOn() ? await classDoors(door, (h) => later(() => go(h))) : []),
       await door('app', 'gear', '#ff4caf2a', t('set.app'), t('set.rowApp'), page('app')),
       await door('gifts', 'calendar', '#ffe0a106', fe('wg.title'), fe('wg.doorSub'), later(() => import('../../ui/weekGifts').then((m) => m.openWeekGifts()))),
@@ -242,7 +246,8 @@ async function build(tp: Taps, L: Look, sub: Page | null, repaint: () => void): 
 
   if (sub === 'quran') return { top, body: body(section('', 'q',
     await item('ram', 'crescent', t('menu.ramadan'), later(() => mushaf('ramadan'))),
-    await item('circ', 'users', t('menu.circles'), later(() => import('../../ui/circles').then((m) => m.openCircles()))),
+    // The older family circles (children's surahs): with Family on, only for those who have one, so there is one Family.
+    familyOn() && !cachedCircles().length ? null : await item('circ', 'users', t('menu.circles'), later(() => import('../../ui/circles').then((m) => m.openCircles()))),
     await item('kids', 'moon', t('menu.kids'), later(() => import('../../ui/kids').then((m) => m.openKidsSpace()))))) };
 
   // app
@@ -271,8 +276,6 @@ async function build(tp: Taps, L: Look, sub: Page | null, repaint: () => void): 
     acc ? await item('blk', 'lock', fe('fb.blocked'), later(() => import('../../ui/friends').then((m) => m.openBlocked()))) : null,
     await item('help', 'help', fe('fb.help'), later(() => window.open(supportUrl(), '_blank', 'noopener'))),
     await item('rep', 'flag', t('set.report'), later(() => import('../../ui/report').then((m) => m.openReport()))),
-    await item('priv', 'show', t('acc.privacy'), later(() => import('../../legal').then((m) => m.openLegal('privacy')))),
-    await item('terms', 'book', t('acc.terms'), later(() => import('../../legal').then((m) => m.openLegal('terms')))),
     shakeAvailable() ? await item('shake', 'flag', fe('fb.shake'), set(() => setShakeOn(!shakeOn())), shakeOn()) : null)) };
 }
 

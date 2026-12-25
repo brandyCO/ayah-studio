@@ -3,11 +3,11 @@
 // tap does come from the caller. Sizes and roles from docs/style.md (flat, a chunky foot, one green button a screen).
 import { colN, gap, row, safe, Ui, type N } from '../nativeUi';
 import type { StageActor } from '../stageActor';
-import { alpha, drawn, drawnLater, iconArt, img, mix, svgArt, tx, type Look, type Taps } from './base';
-import { figureSvg, bustMarkup, parse, type PoseName } from '../../ui/figure';
+import { alpha, drawn, drawnDone, drawnLater, drawnReady, iconArt, img, keepsRoom, mix, svgArt, tx, type Look, type Taps } from './base';
+import { figureSvg, bustMarkup, parse, type PoseName, type Xp } from '../../ui/figure';
 import { circlePath, edge, shine, starPath, two } from '../../ui/flat';
 import { haptic } from '../../ui/dom';
-import { locale } from '../../i18n';
+import { dir, locale } from '../../i18n';
 
 export const SIDE = 16;
 /** A role's colour and its foot (docs/style.md). */
@@ -37,9 +37,9 @@ export const plainBtn = (L: Look, text: string, tap: string, o: { icon?: string;
 /** A button of words only (Not now). */
 export const textBtn = (L: Look, text: string, tap: string, c = L.muted): N =>
   row({ k: 'text', h: 46, al: 'c', jc: 'c', tap, label: text }, tx(upper(text), 15, c, { wt: 900, ls: 0.6, ln: 1 }));
-/** Buttons stacked at the foot of the screen, a line over them. */
+/** Buttons stacked at the foot of the screen, a line over them; the page over them scrolls clear of them. */
 export const dockOf = (L: Look, ...kids: (N | null | false)[]): N =>
-  colN({ bg: L.bg }, colN({ h: 2, bg: L.line }), colN({ gap: 10, p: [12, SIDE, 14 + safe().b, SIDE] }, ...kids));
+  keepsRoom(colN({ bg: L.bg }, colN({ h: 2, bg: L.line }), colN({ gap: 10, p: [12, SIDE, 14 + safe().b, SIDE] }, ...kids)));
 
 /** A part of the page: its name in small capitals, what is in it. `end`: something at the end of the name's line. */
 export const part = (L: Look, k: string, name: string, end: N | null, ...kids: (N | null | false | undefined)[]): N => colN({ k, gap: 10, p: [24, SIDE, 0, SIDE] },
@@ -59,18 +59,41 @@ export const switchN = (L: Look, on: boolean, tap: string, label: string): N => 
 // ---------- pictures ----------
 
 const html = (s: string) => { const d = document.createElement('div'); d.innerHTML = s; return d.firstElementChild as SVGElement; };
-/** A person's whole character, standing still (`w` wide, 1.31 as tall). '' for no character. */
-export const figPic = (code: string | null | undefined, w: number, pose?: 'cheer' | 'salam' | 'dua'): Promise<string> => {
+/** The widths each person's standing picture was asked for at (figNow). */
+const widths = new Map<string, Set<number>>();
+/** A person's whole character, standing still (`w` wide, 1.31 as tall). '' for no character. `first`: wanted on screen now. */
+export const figPic = (code: string | null | undefined, w: number, pose?: 'cheer' | 'salam' | 'dua', first = false): Promise<string> => {
   const f = parse(code);
-  return f ? drawn(`pp-f:${code}:${pose ?? ''}:${w}`, () => html(figureSvg({ ...f, pet: 0 }, { size: w, still: true, plain: true, ...(pose === 'cheer' ? { cheer: true } : pose ? { pose } : {}) })), w, Math.round(w * 1.31)) : Promise.resolve('');
+  if (code && f && !pose) widths.set(code, (widths.get(code) ?? new Set()).add(w));
+  return f ? drawn(`pp-f:${code}:${pose ?? ''}:${w}`, () => html(figureSvg({ ...f, pet: 0 }, { size: w, still: true, plain: true, ...(pose === 'cheer' ? { cheer: true } : pose ? { pose } : {}) })), w, Math.round(w * 1.31), first) : Promise.resolve('');
 };
+const coming = new Set<string>();
+/** What can be shown of a person this very moment: the picture wanted (`want`, or their standing one at this width), else
+ *  the same person standing at the nearest width the phone already holds. '' = nothing yet. A slow phone takes seconds to
+ *  make a picture, so the page paints itself again when the one wanted has come. */
+async function figNow(code: string, w: number, want: Promise<string> = figPic(code, w, undefined, true), near = true): Promise<string> {
+  const key = await want;
+  if (!key || drawnReady(key)) return key;
+  if (!coming.has(key)) { coming.add(key); void drawnDone(key).then((ok) => { coming.delete(key); if (ok) dispatchEvent(new Event('kit-art')); }); }
+  if (near) for (const x of [...widths.get(code) ?? []].filter((x) => x > w * 0.7 && x < w * 1.5).sort((a, b) => Math.abs(a - w) - Math.abs(b - w))) {
+    const k = await figPic(code, x);
+    if (drawnReady(k)) return k;
+  }
+  return '';
+}
+/** Family listening to one of their own is glad (eyes closed, a smile); the plain listening face reads as doubt when still. */
+const GLAD: Partial<Record<PoseName, Xp>> = { listen: 'thanks' };
 /** The same person in a feeling, their hands free for it (a cheer to pick): the page doesn't wait for it, the phone draws it
- *  the moment it is made. `hold`: standing with that in their hands instead. */
-export const posePic = (code: string, w: number, pose: PoseName | null, hold = 0): Promise<string> => {
-  const f = parse(code);
-  return f ? drawnLater(`pp-p:${code}:${pose ?? ''}:${hold}:${w}`, () => html(figureSvg({ ...f, pet: 0, hold }, { size: w, still: true, plain: true, ...(pose === 'cheer' ? { cheer: true } : pose ? { pose } : {}) })), w, Math.round(w * 1.31)) : Promise.resolve('');
+ *  the moment it is made. `hold`: standing with that in their hands instead. `flip`: seen in a mirror (their other hand up). */
+export const posePic = (code: string, w: number, pose: PoseName | null, hold = 0, flip = false): Promise<string> => {
+  const f = parse(code), xp = pose ? GLAD[pose] : undefined;
+  return f ? drawnLater(`pp-p:${code}:${pose ?? ''}:${hold}:${w}${flip ? ':m' : ''}`, () => {
+    const el = html(figureSvg({ ...f, pet: 0, hold }, { size: w, still: true, plain: true, ...(xp ? { xp } : {}), ...(pose === 'cheer' ? { cheer: true } : pose ? { pose } : {}) }));
+    if (flip) el.innerHTML = `<g transform="matrix(-1 0 0 1 200 0)">${el.innerHTML}</g>`;
+    return el;
+  }, w, Math.round(w * 1.31)) : Promise.resolve('');
 };
-/** Someone who doesn't share (or isn't known yet): a plain person, never a guess at who they are. */
+/** Someone not known yet (or with no character of their own): a plain person, never a guess at who they are. */
 export const plainPic = (w: number, c: string): Promise<string> => svgArt(`pp-n:${w}:${c}`, `<g fill="currentColor"><path d="M66 246V214Q66 206 74 206H94V252Q94 256 88 256H74Q66 256 66 246ZM106 206H126Q134 206 134 214V246Q134 256 126 256H112Q106 256 106 252Z"/><path d="M100 112C140 112 158 134 162 172L167 216Q168 230 154 230H46Q32 230 33 216L38 172C42 134 60 112 100 112Z"/><rect x="58" y="22" width="84" height="100" rx="40"/></g>`, w, Math.round(w * 1.31), c, '0 0 200 262');
 /** The same shape in one flat colour: a place not taken yet. */
 export const silPic = (code: string, w: number, c: string): Promise<string> => {
@@ -84,9 +107,11 @@ const LETTER: string[] = ['#ffff6b4a', '#ff12a594', '#ff1cb0f6', '#ffa560e8', '#
 const pick = (id: string) => { let n = 0; for (const ch of id) n = (n * 31 + ch.charCodeAt(0)) >>> 0; return LETTER[n % LETTER.length]; };
 /** A person's disc: their character's head and shoulders, else the first letter of their name on a colour of their own. */
 export async function disc(p: { id: string; name: string; code?: string | null }, size: number): Promise<N> {
-  const f = parse(p.code);
-  const k = f ? await drawn(`pp-b:${p.code}:${size}`, () => html(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="3 3 34 34" width="${size}" height="${size}">${bustMarkup(f)}</svg>`), size, size) : '';
-  if (k) return img(k, size)!;
+  // One picture for every small size: a face drawn on one page is there at once on the next.
+  const f = parse(p.code), d = Math.max(56, size);
+  const k = f ? await drawn(`pp-b:${p.code}:${d}`, () => html(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="3 3 34 34" width="${d}" height="${d}">${bustMarkup(f)}</svg>`), d, d) : '';
+  // Still being made (a slow phone): its round place shows, so a row never looks broken; the face covers it.
+  if (k) return drawnReady(k) ? img(k, size)! : colN({ w: size, h: size, r: size / 2, fit: true, bg: '#2e808080' }, img(k, size));
   return colN({ w: size, h: size, r: size / 2, al: 'c', jc: 'c', bg: pick(p.id), fit: true }, tx([...p.name.trim()][0]?.toLocaleUpperCase(locale()) ?? '?', Math.round(size * 0.46), WHITE, { wt: 900, ta: 'c' }));
 }
 
@@ -146,38 +171,91 @@ export function weekPills(L: Look, mask: number, names: string[], tickK: string,
 /** A person: disc, name, one line of good news, the week, one button. */
 export async function personRow(L: Look, p: Person): Promise<N> {
   const d = await disc(p, 52);
-  return row({ k: `p:${p.id}`, gap: 12, al: 'c', p: [12, 12, 12, 12], minH: 78, tap: p.tap, label: `${p.name}. ${p.line}` },
-    p.off ? { ...d, op: 0.55 } : d,
-    colN({ grow: 1, gap: 2 },
-      row({ gap: 7, al: 'c' }, tx(p.name, 17, L.text, { wt: 900, ln: 1, fit: true }), p.tag ? pillN(p.tag, L.muted, alpha(L.text, L.dark ? 0.1 : 0.06)) : null),
-      row({ gap: 4, al: 'c' }, p.icon ? img(p.icon, 16) : null, tx(p.line, 14, p.lineC ?? L.muted, { wt: 800, ln: 2, grow: 1 })),
-      p.days != null ? row({ p: [5, 0, 0, 0] }, weekDots(L, p.days)) : null),
+  // The person and the button side by side, never one inside the other: a screen reader reads a tappable row as one.
+  return row({ k: `p:${p.id}`, gap: 0, al: 'c', p: [0, p.act ? 12 : 0, 0, 0] },
+    row({ grow: 1, gap: 12, al: 'c', p: [12, 12, 12, 12], minH: 78, tap: p.tap, label: `${p.name}. ${p.line}` },
+      p.off ? { ...d, op: 0.55 } : d,
+      colN({ grow: 1, gap: 2 },
+        row({ gap: 7, al: 'c' }, tx(p.name, 17, L.text, { wt: 900, ln: 1, fit: true }), p.tag ? pillN(p.tag, L.muted, alpha(L.text, L.dark ? 0.1 : 0.06)) : null),
+        row({ gap: 4, al: 'c' }, p.icon ? img(p.icon, 16) : null, tx(p.line, 14, p.lineC ?? L.muted, { wt: 800, ln: 2, grow: 1 })),
+        p.days != null ? row({ p: [5, 0, 0, 0] }, weekDots(L, p.days)) : null)),
     p.act ? colN({ w: 48, h: 44, r: 14, al: 'c', jc: 'c', fit: true, bg: L.card, bd: [2, lineOf(L)], edge: [4, footOf(L)], tap: p.act.tap, label: p.act.label }, img(p.act.icon, 26)) : null);
+}
+
+/** One slim line of news over the people: a picture, what it is, where it leads. `over`: a small line over it (who it is
+ *  from); `c`: in a colour of its own (the week's report). */
+export async function newsRow(L: Look, o: { k: string; icon: string; text: string; over?: string; tap: string; c?: Role }): Promise<N> {
+  const chev = await iconArt('right', 20, o.c ? WHITE : L.muted);
+  return row({ k: o.k, r: 16, minH: 56, p: [8, 12, 8, 12], gap: 12, al: 'c', tap: o.tap, label: o.over ? `${o.over}. ${o.text}` : o.text, ...(o.c ? { bg: o.c[0], edge: [4, o.c[1]] as [number, string] } : { bg: L.card, bd: [2, lineOf(L)] as [number, string], edge: [4, footOf(L)] as [number, string] }) },
+    img(o.icon, 32), colN({ grow: 1, gap: 0 }, o.over ? tx(o.over, 13, o.c ? '#e6ffffff' : L.muted, { wt: 800, ln: 1 }) : null, tx(o.text, 16, o.c ? WHITE : L.text, { wt: 900, lh: 21, ln: 2 })), img(chev, 20));
 }
 
 // ---------- the group, standing together ----------
 
-export interface Stander { id: string; code: string | null; /** not sharing: only their shape */ off?: boolean; /** an empty place: a shape with a plus */ add?: boolean; /** the user's own: alive */ me?: boolean; /** comes in after this many seconds */ ad?: number; /** in this feeling, their hands free */ pose?: PoseName; tap?: string; label?: string }
+export interface Stander { id: string; code: string | null; /** their name: with no character of their own they stand there in their own colour, its first letter on them */ name?: string; /** only a shape (someone not known yet) */ off?: boolean; /** an empty place: a shape with a plus */ add?: boolean; /** the user's own: alive */ me?: boolean; /** comes in after this many seconds */ ad?: number; /** in this feeling, their hands free */ pose?: PoseName; tap?: string; label?: string }
 /** The bigger the group the smaller each, the user's own in the middle and in front, the others a step back on each side. */
 function spots(n: number, W: number): { x: number; h: number; z: number; y: number }[] {
   // The k-th person's place: 0 in the middle, then right, left, right…
   const seat = (i: number) => (i === 0 ? 0 : i % 2 ? (i + 1) / 2 : -i / 2);
   const min = Math.min(...Array.from({ length: n }, (_, i) => seat(i))), max = Math.max(...Array.from({ length: n }, (_, i) => seat(i)));
   const mid = (min + max) / 2, H = [184, 166, 152, 140];
-  const step = Math.min(82, (W - 40 - 92) / Math.max(1, n - 1));
+  const step = Math.min(98, (W - 24 - 112) / Math.max(1, n - 1)); // shoulder to shoulder, nobody's hands behind the next
   return Array.from({ length: n }, (_, i) => { const s = seat(i), a = Math.abs(s); return { x: W / 2 + (s - mid) * step, h: H[Math.min(3, a)], z: a, y: Math.min(3, a) * 6 }; });
 }
+const widthOf = (h: number) => Math.round(h / 1.31);
+/** A raised hand is the one away from the middle, so nobody stands in front of it (both ways round: Arabic mirrors the row). */
+const mirrored = (x: number, W: number) => (x > W / 2) !== (dir() === 'rtl');
+/** The others of a group of `n` (the user first, then `codes` in their order) drawn ahead for its band, in a quiet moment:
+ *  opened then, everyone stands there at once. */
+export function warmGroup(codes: (string | null | undefined)[], n: number, W: number, pose?: PoseName) {
+  const at = spots(Math.max(n, codes.length + 1), W);
+  codes.forEach((c, i) => { const s = at[i + 1]; if (c) void (pose ? posePic(c, widthOf(s.h), pose, 0, mirrored(s.x, W)) : figPic(c, widthOf(s.h))); });
+}
+/** Who had no picture yet when a band was painted, and when it came: they step in then. */
+const late = new Map<string, number>();
+export interface Page { actor(id: string): StageActor | undefined }
+/** Characters (code and width) that have stood alive in this session: their parts are with the phone from then on. */
+const lived = new Set<string>(), waking = new Set<string>();
+/** A living character's place, with the same person as a still picture under it until they stand there: a slow phone takes
+ *  seconds to draw a character's parts, and nobody should be missing from their own family meanwhile (12x: an empty place
+ *  for as long as the page was looked at). `pg`: the page it is on. */
+async function living(tp: Taps, pg: () => Page, id: string, code: string, w: number, h: number): Promise<(N | null)[]> {
+  const key = `${code}|${w}`, still = lived.has(key) ? null : (await figNow(code, w)) || (await figPic(code, w));
+  if (still && !waking.has(key)) {
+    waking.add(key);
+    void (async () => {
+      const end = performance.now() + 30_000;
+      let a: StageActor | undefined;
+      while (!(a = pg().actor(id)) && performance.now() < end) await new Promise((r) => { setTimeout(r, 120); });
+      await a?.ready;
+      waking.delete(key);
+      if (a) { lived.add(key); dispatchEvent(new Event('kit-art')); }
+    })();
+  }
+  return [still ? { ...img(still, w, h)!, k: 'still', abs: [0, null, null, 0] } : null, tp.actor(id, code, w, h)];
+}
+/** Someone with no character: their shape in their own colour with their first letter, or a plain dark one. */
+async function shapeOf(p: Stander, w: number, h: number, sil: string): Promise<(N | null)[]> {
+  const ch = p.off ? '' : [...(p.name ?? '').trim()][0]?.toLocaleUpperCase(locale()) ?? '';
+  return [img(await plainPic(w, ch ? pick(p.id) : sil), w, h), ch ? colN({ abs: [Math.round(h * 0.52), 0, null, 0], h: Math.round(h * 0.26), al: 'c', jc: 'c' }, tx(ch, Math.round(h * 0.2), WHITE, { wt: 900, ta: 'c', ln: 1 })) : null];
+}
 /** The coloured top of a group's page: the people on it, shoulder to shoulder, reaching up under the status bar. */
-export async function groupBand(tp: Taps, L: Look, people: Stander[], o: { W: number; H: number; c: Role; ghost: string; back?: string; id?: string }): Promise<N> {
+export async function groupBand(tp: Taps, L: Look, people: Stander[], o: { W: number; H: number; c: Role; ghost: string; back?: string; id?: string; pg: () => Page }): Promise<N> {
   const at = spots(people.length, o.W), [bg, foot] = o.c, sil = mix(bg, '#ff000000', L.dark ? 0.72 : 0.78);
   const plusK = people.some((p) => p.add) ? await iconArt('plus', 22, bg) : '';
   const nodes = await Promise.all(people.map(async (p, i) => {
-    const s = at[i], w = Math.round(s.h / 1.31), h = s.h, x = Math.round(s.x - w / 2);
+    const s = at[i], w = widthOf(s.h), h = s.h, x = Math.round(s.x - w / 2);
     const place = { abs: [null, null, 12 + s.y, x] as (number | null)[], w, h };
     const shade = colN({ abs: [null, null, 8 + s.y, Math.round(s.x - w * 0.36)], w: Math.round(w * 0.72), h: 14, r: -1, bg: '#33000000' });
-    if (p.me && p.code) return { z: s.z, n: [shade, colN({ ...place, k: `s:${p.id}`, tap: p.tap, label: p.label }, tp.actor(o.id ?? 'grp-me', p.code, w, h))] };
-    const k = p.add ? await silPic(p.code ?? o.ghost, w, sil) : p.off || !p.code ? await plainPic(w, sil) : p.pose ? await posePic(p.code, w, p.pose) : await figPic(p.code, w);
-    return { z: s.z, n: [shade, colN({ ...place, k: `s:${p.id}`, tap: p.tap, label: p.label, ...(p.ad != null ? { anim: 'in' as const, ad: p.ad } : {}) }, img(k, w, h),
+    if (p.me && p.code) return { z: s.z, n: [shade, colN({ ...place, k: `s:${p.id}`, tap: p.tap, label: p.label }, ...await living(tp, o.pg, o.id ?? 'grp-me', p.code, w, h))] };
+    // A character still being made is not there yet (never a bare shadow): they step in the moment they are drawn.
+    const seen = `${o.id ?? 'grp'}:${p.id}`, fig = p.add ? await figNow(p.code ?? o.ghost, w, silPic(p.code ?? o.ghost, w, sil), false)
+      : !p.off && p.code && parse(p.code) ? await figNow(p.code, w, p.pose ? posePic(p.code, w, p.pose, 0, mirrored(s.x, o.W)) : undefined) : null;
+    if (fig === '') { late.set(seen, Infinity); return { z: s.z, n: [] }; }
+    if (late.get(seen) === Infinity) late.set(seen, performance.now());
+    const stepsIn = performance.now() - (late.get(seen) ?? -Infinity) < 1500;
+    const pic = fig ? [img(fig, w, h)] : await shapeOf(p, w, h, sil);
+    return { z: s.z, n: [shade, colN({ ...place, k: `s:${p.id}`, tap: p.tap, label: p.label ?? p.name, ...(p.ad != null ? { anim: 'in' as const, ad: p.ad } : stepsIn ? { anim: 'in' as const } : {}) }, ...pic,
       p.add ? colN({ abs: [Math.round(h * 0.46), null, null, Math.round(w / 2 - 19)], w: 38, h: 38, r: 19, al: 'c', jc: 'c', bg: WHITE, edge: [3, mix(bg, WHITE, 0.4)] }, img(plusK, 22)) : null)] };
   }));
   return colN({ k: 'band', h: o.H, bg, clip: true },
@@ -189,14 +267,14 @@ export async function groupBand(tp: Taps, L: Look, people: Stander[], o: { W: nu
 /** Two people facing one another at the top of a page, `a` at the line's start: what one gives the other is seen between
  *  them. `say`: words over one of them, in a bubble; `gift`: a small picture beside one of them. Both alive (unless `off`). */
 export async function duoBand(tp: Taps, L: Look, a: Stander, b: Stander, o: {
-  W: number; H: number; c: Role; back?: string; id: string; /** how tall they stand */ h?: number; say?: { text: string; at: 'a' | 'b'; id?: string } | null; gift?: { img: string; at: 'a' | 'b'; k: string; id?: string } | null;
+  W: number; H: number; c: Role; back?: string; id: string; pg: () => Page; /** how tall they stand */ h?: number; say?: { text: string; at: 'a' | 'b'; id?: string } | null; gift?: { img: string; at: 'a' | 'b'; k: string; id?: string } | null;
 }): Promise<N> {
   const [bg, foot] = o.c, h = o.h ?? 172, w = Math.round(h / 1.31), sil = mix(bg, '#ff000000', L.dark ? 0.72 : 0.78), mid = { a: Math.round(o.W * 0.27), b: Math.round(o.W * 0.73) };
   const one = async (p: Stander, at: 'a' | 'b'): Promise<N[]> => {
     const x = mid[at] - w / 2;
     const place = { abs: [null, null, 12, x] as (number | null)[], w, h };
     return [colN({ abs: [null, null, 8, Math.round(mid[at] - w * 0.36)], w: Math.round(w * 0.72), h: 14, r: -1, bg: '#33000000' }),
-      colN({ ...place, k: `s:${p.id}`, label: p.label }, p.code && !p.off ? tp.actor(`${o.id}-${at}`, p.code, w, h) : img(await plainPic(w, sil), w, h))];
+      colN({ ...place, k: `s:${p.id}`, label: p.label ?? p.name }, ...(p.code && !p.off ? await living(tp, o.pg, `${o.id}-${at}`, p.code, w, h) : await shapeOf(p, w, h, sil)))];
   };
   const [A, B] = await Promise.all([one(a, 'a'), one(b, 'b')]);
   const s = o.say, g = o.gift, tail = s ? await svgArt(`pp-tail:${L.card}`, '<path d="M2 0H28C24 4 20 10 16 17Q15 19 13.6 17Q8 7 2 0Z" fill="currentColor"/>', 30, 19, L.card, '0 0 30 19') : '';
@@ -206,7 +284,7 @@ export async function duoBand(tp: Taps, L: Look, a: Stander, b: Stander, o: {
     // The words over whoever says them (or has them now), the tail pointing at them.
     s ? colN({ k: `say:${s.at}:${s.text}`, id: s.id, anim: 'tipu', abs: s.at === 'a' ? [null, null, 12 + h + 4, 18] : [null, 18, 12 + h + 4, null], fit: true, gap: 0,
       p: s.at === 'a' ? [0, 18, 0, 0] : [0, 0, 0, 18] }, // never wider than the band less its margins
-      colN({ r: 20, bg: L.card, p: [13, 18, 13, 18], fit: true }, tx(s.text, 20, L.text, { wt: 900, lh: 25, ta: 'c' })),
+      colN({ r: 20, bg: L.card, p: [13, 18, 13, 18], fit: true }, tx(s.text, s.text.length > 24 && o.W < 380 ? 18 : 20, L.text, { wt: 900, lh: 25, ta: 'c' })),
       colN({ h: 19 }), { ...img(tail, 30, 19)!, abs: s.at === 'a' ? [null, null, 0, mid.a - 18 - 15] : [null, mid.a - 18 - 15, 0, null] }) : null,
     g ? colN({ k: `g:${g.k}:${g.at}`, id: g.id, abs: [null, null, 12 + h - 40, (g.at === 'a' ? mid.a + 34 : mid.b - 34 - 52)], w: 52, h: 52, anim: 'in' }, img(g.img, 52)) : null);
 }
@@ -220,10 +298,17 @@ export async function reached(L: Look, people: { id: string; name: string; code?
 }
 /** Something the character in a page's `tp.actor(id)` place does, once it stands there (`late` ms from now; not at all when
  *  the page has gone or there is no character). */
-export function act(pg: { actor(id: string): StageActor | undefined }, id: string, f: (a: StageActor) => void, late = 0) {
+export function act(pg: Page, id: string, f: (a: StageActor) => void, late = 0) {
   let tries = 0;
   const go = () => { const a = pg.actor(id); if (a) f(a); else if (++tries < 20) setTimeout(go, 120); };
   setTimeout(go, late);
+}
+/** Once these characters stand there (at most `ms`): a small scene starts when the people in it are seen, not while the
+ *  page still opens (a slow phone needs a moment to draw them). Someone with no character is not waited for. */
+export async function standing(pg: Page, ids: string[], ms = 3500): Promise<void> {
+  const end = performance.now() + ms, wait = (n: number) => new Promise<void>((r) => { setTimeout(r, n); });
+  while (ids.some((id) => !pg.actor(id)) && performance.now() < end) await wait(60);
+  await Promise.race([Promise.all(ids.map((id) => pg.actor(id)?.ready)), wait(Math.max(0, end - performance.now()))]);
 }
 /** What is given goes from one to the other: the picture in node `from` flies to where `to` is laid next (paint right after). */
 export const give = (sid: string, from: string, to: string, ms = 520) => void Ui.hero?.({ from: { sid, id: from }, to: { sid, id: to }, ms }).catch(() => {});
@@ -249,7 +334,7 @@ export function codeBoxes(L: Look, value: string, n: number, W: number, bad = fa
         d ? tx(d, 28, bad ? STOP[0] : L.text, { wt: 900, ta: 'c' }) : null); }));
 }
 /** A code to show: big digits, three and three. */
-export const codeShown = (L: Look, code: string): N => row({ k: 'code', gap: 8, jc: 'c', al: 'c', rtl: false },
+export const codeShown = (L: Look, code: string): N => row({ k: 'code', gap: 8, jc: 'c', al: 'c', rtl: false, label: [...code].join(' ') },
   ...[...code].flatMap((d, i) => [i === Math.ceil(code.length / 2) ? colN({ k: 'mid', w: 6, fit: true }) : null,
     colN({ k: `d${i}`, w: 42, h: 56, r: 12, al: 'c', jc: 'c', fit: true, bg: L.dark ? alpha(L.text, 0.08) : mix(VIOLET[0], L.card, 0.09) }, tx(d, 30, L.dark ? '#ffb9afff' : VIOLET[1], { wt: 900, ta: 'c' }))]));
 

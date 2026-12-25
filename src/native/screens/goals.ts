@@ -6,7 +6,7 @@ import { LIGHT_STAR } from '../../ui/lanternArt';
 import { colN, row, type N } from '../nativeUi';
 import '../../ui/me.css';
 import { cssBox, cssText } from '../tokens';
-import { avDrawn, avImg, meCard, PartTaps, keepTaps, Taps, waitingFor, alpha, bar, card, chip, drawn, drawnDone, drawnLater, iconArt, imageArt, img, look, mix, surface, svgArt, topBar, iconBtn, lightChipN, tx, type Built, type Look, SEP } from './base';
+import { avDrawn, avImg, meCard, PartTaps, keepTaps, Taps, waitingFor, alpha, bar, card, chip, drawn, drawnDone, drawnLater, iconArt, imageArt, img, look, mix, surface, svgArt, topBar, iconBtn, lightChipN, tx, type Built, type Look } from './base';
 import { allDays, streak, todayRec, goalClaimed, pageReadSince, lightOn, stats } from '../../data/journey';
 import { LANTERNS, needsPace, todayGoals, weekGoals, weekClaimed, weekAllId, resetsAt, lightFor, choosePace, ALL_LIGHT, WEEK_ALL_LIGHT, PACES, type GoalProgress, type Pace } from '../../data/goals';
 import { KAHF_LIGHT, KAHF_PAGES, isFriday } from '../../data/friday';
@@ -212,19 +212,17 @@ async function build(tp: Taps, L: Look): Promise<Built> {
   const rivalP = part(tp, L, 'rival', (t) => rivalPart(t, L), 1200);
   const lanternsP = dayOne ? Promise.resolve(null) : part(tp, L, 'lanterns', (t) => lanternsCard(t, L), 1200);
   const monthP = paced ? Promise.resolve(null) : part(tp, L, 'month', (t) => import('./monthCard').then((m) => m.monthCards(t, L)), 1200);
-  // the month's set (data/monthPass.ts), earned by lit days
-  const passP = paced || dayOne ? Promise.resolve(null) : part(tp, L, 'pass', (t) => import('./monthPassCard').then((m) => m.passCard(t, L)), 1200);
   // goalsMore's own code is never waited for long either: its cards join when it is in
   const more = await Promise.race([moreP, new Promise<null>((r) => setTimeout(() => r(null), 1200))]);
   if (!more) void moreP.then(() => switchOnly(), () => {});
   const none = Promise.resolve(null);
-  const [top, hero, hifz, klass, season, badges, goalsN, rival, lanterns, month, pass, course, next, pray, gifts, ayah, hadith] = await Promise.all([topP, heroP, hifzP, classP, seasonP, badgesP, goalsP, rivalP, lanternsP, monthP, passP,
+  const [top, hero, hifz, klass, season, badges, goalsN, rival, lanterns, month, course, next, pray, gifts, ayah, hadith] = await Promise.all([topP, heroP, hifzP, classP, seasonP, badgesP, goalsP, rivalP, lanternsP, monthP,
     more ? part(tp, L, 'course', (t) => more.courseCard(t, L), 2500) : none, more ? part(tp, L, 'next', (t) => more.nextUpCard(t, L), 2500) : none,
     more ? part(tp, L, 'pray', (t) => more.prayerStrip(t, L, dayOne), 1200) : none, more ? part(tp, L, 'gifts', (t) => more.weekGiftsCard(t, L), 1200) : none,
     more ? part(tp, L, 'ayah', (t) => more.ayahDayCard(t, L, repaint).catch(() => null), 1200) : none, more ? part(tp, L, 'hadith', (t) => more.hadithCard(t, L).catch(() => null), 1200) : none]);
   // In the web's order (ui/me.ts '@goals'): hero, hifz, course, prizes, goals, Next up, lanterns, prayer line, gifts, ayah, hadith.
   const kids: (N | null)[] = [hero ? { ...hero, id: 'gdHero' } : null, ...(klass ?? []), hifz ? { ...hifz, id: 'gdHifz' } : null, course, season,
-    ...(badges ?? []), goalsN, ...(month ?? []), pass, rival, next, lanterns, pray, gifts, ayah, hadith];
+    ...(badges ?? []), goalsN, ...(month ?? []), rival, next, lanterns, pray, gifts, ayah, hadith];
   // the goal card's other tabs, built while idle so a switch never waits
   if (!paced) {
     const gen = ++warmTabs;
@@ -333,7 +331,7 @@ async function hifzCard(tp: Taps, L: Look): Promise<N> {
       const chunk = tr?.chunk ?? pathChunk();
       const a = learned + 1, b = typeof chunk === 'number' ? Math.min(m.ayahs, learned + chunk) : 0;
       const ref = b > a ? lt('learn.stepAyat', { a, b }) : b === a ? lt('learn.stepAyah', { a }) : lt('learn.ht.from', { a });
-      rows.push(line(`n${s}`, img(book, 24), lt('learn.ht.new'), `${surahName(m)}${SEP()}${ref}`, `#/learn/${s}`, hc, he));
+      rows.push(line(`n${s}`, img(book, 24), lt('learn.ht.new'), `${surahName(m)} · ${ref}`, `#/learn/${s}`, hc, he));
     }
   }
   const pr = practiceTarget();
@@ -383,7 +381,7 @@ async function waitingBadges(tp: Taps, L: Look): Promise<N[]> {
       tap: tp.on(() => { haptic(10); void claimBadgeMoment(b.def); }), label: t('cel.claim') },
       img(k, 60) ?? colN({ w: 60, h: 60 }),
       colN({ grow: 1, gap: 2 }, tx(t('cel.badge'), 12, L.muted, { wt: 800 }), tx(bt(`f.${b.def.fam}` as BadgeKey), 16, L.text, { wt: 900, ln: 3 }),
-        tx(`${tierName(b.def.step)}${SEP()}✦ ${BADGE_LIGHT[b.def.tier]}`, 13, '#ffc08a12', { wt: 800 })),
+        tx(`${tierName(b.def.step)} · ✦ ${BADGE_LIGHT[b.def.tier]}`, 13, '#ffc08a12', { wt: 800 })),
       row({ p: [8, 14, 8, 14], r: 14, bg: '#ff58cc02', edge: [3, '#ff58a700'], fit: true }, tx(t('cel.claim').toUpperCase(), 14, '#ffffffff', { wt: 900 }))));
   }
   if (waiting.length > 3) out.push(row({ jc: 'c' }, chip(L, `+${waiting.length - 3}`, tp.on(() => { location.hash = '#/me/badges'; }))));
@@ -617,7 +615,7 @@ function paceCard(tp: Taps, L: Look): N {
   const line = (p: Pace) => {
     const v = PACES[p];
     const dk = Object.values(v.dhikr).reduce((a, b) => a + (b ?? 0), 0);
-    return [goalText('pages', v.pages), v.memorise ? goalText('memorise', v.memorise) : '', t('pace.dhikr', { n: dk }), v.adhkar ? t('goal.eAdhkar') : ''].filter(Boolean).join(SEP());
+    return [goalText('pages', v.pages), v.memorise ? goalText('memorise', v.memorise) : '', t('pace.dhikr', { n: dk }), v.adhkar ? t('goal.eAdhkar') : ''].filter(Boolean).join(' · ');
   };
   const h2 = cssText('h2.me-h'), sm = cssText('span.muted small');
   return meCard(L, { k: 'pace' }, tx(t('pace.title'), h2.z ?? 22, L.text, { wt: h2.wt ?? 900 }), tx(t('pace.sub'), sm.z ?? 13, L.muted, { wt: 500 }),

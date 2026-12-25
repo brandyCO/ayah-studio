@@ -349,18 +349,6 @@ function computeStreak(k: string): Streak {
   };
 }
 
-/** The longest run of lit days still kept, with its last day: the date of the longest-streak record. */
-export function bestRun(): { n: number; end: string } | null {
-  const cov = covered();
-  let best: { n: number; end: string } | null = null;
-  for (const k of [...cov].sort()) {
-    if (cov.has(addDays(k, 1))) continue;
-    const n = streakOn(k, cov);
-    if (!best || n >= best.n) best = { n, end: k };
-  }
-  return best;
-}
-
 export type DayState = Streak['week'][number]['state'];
 /** Each day from `from` to `to` (day keys, inclusive) as the streak shows it: the streak screen's month (≤ 62 days). */
 export function dayStates(from: string, to: string, now = new Date()): { day: string; state: DayState }[] {
@@ -567,7 +555,7 @@ const LANTERN_KEYS = ['wake', 'salah:fajr', 'salah:dhuhr', 'salah:asr', 'salah:m
 export function dayCounts(k: string, d: Readonly<DayRec>): Record<string, number> {
   const lit = (d.dm ?? []).filter((x) => LANTERN_KEYS.includes(x)).length;
   return {
-    ls: d.ls ?? 0, lf: d.lf ?? 0, ad: (d.ad ? 1 : 0) + (d.am ? 1 : 0), lt: lit, nt: d.dm?.includes('sleep') ? 1 : 0, fd: lit >= 7 ? 1 : 0,
+    ls: d.ls ?? 0, ad: (d.ad ? 1 : 0) + (d.am ? 1 : 0), lt: lit, nt: d.dm?.includes('sleep') ? 1 : 0, fd: lit >= 7 ? 1 : 0,
     gd: d.g ? 1 : 0, gw: (d.cl ?? []).filter((x) => /^w:.*:all$/.test(x)).length,
     kf: parse(k).getDay() === 5 && d.s?.includes(18) ? 1 : 0, wa: (d.cl ?? []).filter((x) => x.startsWith('gl:wa:')).length,
   };

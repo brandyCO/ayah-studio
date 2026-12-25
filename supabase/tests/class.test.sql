@@ -37,7 +37,7 @@ create function pg_temp.news(who text, since interval default interval '1 hour')
 declare k text := (select v from t where t.k = who); r jsonb;
 begin
   reset role; perform set_config('request.jwt.claims', '{"role":"anon"}', true); set local role anon;
-  r := public.class_notice(k, (extract(epoch from now() - since) * 1000)::bigint);
+  r := public.class_notice(k, ceil(extract(epoch from now() - since) * 1000)::bigint);
   reset role; return r -> 'new';
 end $$;
 

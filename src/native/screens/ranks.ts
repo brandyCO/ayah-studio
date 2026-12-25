@@ -9,7 +9,7 @@ import { avK, ptsK, vsPill } from './rivalParts';
 import '../../ui/ranks.css';
 import { nativeSheet } from '../kit';
 import { cssBox, cssText, tok } from '../tokens';
-import { avImg, meCard, topBar, PartTaps, keepTaps, Taps, alpha, card, chip, drawn, iconArt, imageArt, iconBtn, img, look, mix, surface, svgArt, tx, type Built, type Look, lightStarK, SEP } from './base';
+import { avImg, meCard, topBar, PartTaps, keepTaps, Taps, alpha, card, chip, drawn, iconArt, imageArt, iconBtn, img, look, mix, surface, svgArt, tx, type Built, type Look, lightStarK } from './base';
 import {
   LEAGUE, LEAGUE_GOAL, METRICS, POINTS, claimLeagueGoal, leagueGoalId, leagueTarget, createChallenge, boardGoal, boardRanks, createBoard, joinBoard, leaveBoard, myBoards, rankHall, setBoardGoal, cancelChallenge, answerChallenge, claimChallenge, myChallenges, myFriends, newestNews, rankGlobal, rankLeague, rankMoments,
   peekKept, rankStatus, refreshCached, scheduleLeagueNote, takeRankMoments, weekEnds, tierOf, type Challenge, type League, type Metric, type Row, type Status,
@@ -230,7 +230,7 @@ export function mount(root: HTMLElement): () => void {
     row({ gap: 10, al: 'c' },
       colN({ w: 44, h: 44, al: 'c', jc: 'c' }, img(em, 44, 44)),
       colN({ grow: 1, gap: 1 }, tx(rt('rk.leagueTitle', { tier: tierName(st.tier) }), 18, '#ffffffff', { wt: 800, ln: 2 }),
-        tx(lg.waiting ? rt('rk.zoneUp') : `${rt('rk.zoneUp')}${SEP()}${ends}`, tok('fs-2xs', 'n') || 12, '#ebffffff', { wt: 600, ln: 2 })),
+        tx(lg.waiting ? rt('rk.zoneUp') : `${rt('rk.zoneUp')} · ${ends}`, tok('fs-2xs', 'n') || 12, '#ebffffff', { wt: 600, ln: 2 })),
       row({ gap: 6, al: 'c', fit: true, p: [5, 6, 5, 10], r: 99, bg: '#f0ffffff', edge: [3, '#2e000000'], tap: tp.on(openHow), label: `${num(st.week)} ${rt('rk.ptsWeek')}` },
         img(ptsW, 16), tx(num(st.week), 15, '#ff2b2160', { wt: 900 }),
         colN({ w: 20, h: 20, r: 10, al: 'c', jc: 'c', bg: VIOLET }, tx('i', 12, '#ffffffff', { wt: 900 })))),
@@ -416,7 +416,7 @@ export function mount(root: HTMLElement): () => void {
       tx(rt('rk.boards'), 20, L.text, { wt: 800 }),
       list.length ? colN({ gap: 0, r: 16, bg: L.card, bd: [1, L.line], clip: true, k: 'bl' }, ...list.flatMap((b, i) => [i ? colN({ h: 1, bg: L.line }) : null, row({ k: `b:${b.id}`, gap: 8, p: [14, 14, 14, 14], al: 'c',
         tap: tp.on(() => { haptic(); openB = b; metric = 'all'; bRows = null; bGoal = null; scr.paint(); void load(false); }), label: b.name },
-      img(usersK, 18), tx(b.name, 16, L.text, { wt: 600, ln: 2, lh: 20 }), tx(`${SEP()}${rt('rk.members', { n: b.members })}`, 13, L.muted, { wt: 500, ln: 2, grow: 1 }))]))
+      img(usersK, 18), tx(b.name, 16, L.text, { wt: 600, ln: 2, lh: 20 }), tx(` · ${rt('rk.members', { n: b.members })}`, 13, L.muted, { wt: 500, ln: 2, grow: 1 }))]))
         : tx(rt('rk.noBoards'), 15, L.muted, { wt: 400 }),
       row({ ...bb, fit: true, p: [12, 18, 12, 18], r: bb.r ?? 14, tap: tp.on(newBoard) }, tx(`＋ ${rt('rk.create')}`, bt.z ?? 15, bt.c ?? '#ffffffff', { wt: bt.wt ?? 800 })),
       row({ gap: 8, al: 'c' }, colN({ id: 'f:code', grow: 1, h: 46, r: 14, bg: L.card, bd: [1.5, L.line] }), chip(L, rt('rk.join'), tp.on(() => void join()))),
@@ -538,7 +538,7 @@ export function mount(root: HTMLElement): () => void {
     const done = all.filter((c) => !!c.start && c.over && c.claimed).slice(0, 3);
     if (run.length) out.push(row({ gap: 8, al: 'c', k: 'chh' }, h2(rt('rk.chs'))));
     for (const c of run) { const n = await challengeCard(tp, L, c, redo); if (n) out.push(n); }
-    if (done.length) out.push(tx(done.map((c) => `${c.friend?.name ?? rt('rk.private')} ${num(c.me ?? 0)}–${num(c.them ?? 0)}`).join(SEP()), 13, L.muted, { wt: 500 }));
+    if (done.length) out.push(tx(done.map((c) => `${c.friend?.name ?? rt('rk.private')} ${num(c.me ?? 0)}–${num(c.them ?? 0)}`).join(' · '), 13, L.muted, { wt: 500 }));
     const nwK = await iconArt('news', 18, L.text);
     out.push(row({ jc: 'c', p: [16, 0, 0, 0] }, chip(L, `${nwt('nw.seeNews')} ›`, tp.on(() => { location.hash = '#/news'; }), false, {}, nwK)));
     return out;

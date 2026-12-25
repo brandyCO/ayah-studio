@@ -136,11 +136,27 @@ when a portion is set, a recording answered or sent, the push entitlement on the
 
 Real push (see "Notices"), attendance, more than one teacher in a class, a page for parents, the class on the web.
 
-## When this branch is merged
+## Going live and the way back
 
-- `src/ui/attitudes.ts`, `turnWarp.ts`, `hands.ts` and `figure.ts` come from `claude/char-moments` (710ee8e1). One line
-  differs: `ANIME` in `figure.ts` is `false` here, so every character looks exactly as in the app today (60 looks compared,
-  no pixel changed). On `claude/char-moments` it is `true`, together with the living characters drawn to match on both
-  phones: merging that branch, keep its line. Merging the costume branch, keep its last line in `figure.ts` (`COSTUME_KIT`).
-- `keepsRoom()` in `base.ts` and the bench's dock are the Family branch's (806395384), taken word for word.
-- The first load is 0.1 KB over its budget (118.6 of 118.5 KB): settle it when the branches are put together.
+The server part goes first, on its own (a pull request with only the migration, its test, this file and
+`supabase/way-back/class-pause.sql`), then `supabase.yml` on main: look for "Applying migration 20261224400000_class.sql" in
+its log (the deploy job always ends red at the Edge Functions step). Nothing in the app calls it until a build has `VITE_CLASS=1`
+(android.yml input `class`). Checked on a copy of the database (2026-12-25): the 287 functions, 88 tables and the storage rules
+that were there before are the same after it, letter for letter.
+
+To pause it without a build: run `supabase/way-back/class-pause.sql` in the SQL editor. Every class call and recording stops,
+the app says "could not do that, try again", nothing is deleted, and an account can still be deleted with its classes. Running the
+migration file again opens it with everything as it was (checked on the same copy).
+
+## Putting it with the other branches
+
+It was grown on the screens upgrade and Devoted branches and then carried over alone onto `claude/next-update` as one commit.
+
+- `src/ui/figure.ts` is untouched: the class's people standing their own way are drawn by `src/ui/figureStand.ts`, a cut-down copy
+  from the character branch, used only by `src/ui/attitudes.ts` (924 pictures compared with the class branch: the same). When the
+  character branch is merged, point `attitudes.ts` at its `figure.ts` and delete the copy; keep `turnWarp.ts` and `hands.ts` from it.
+- `peopleParts.ts` is Family's version, whole.
+- The plan page (`classBuy.ts`, off) links only the privacy policy: add the terms of use from the screens upgrade
+  (`src/legal.ts`) before anything is sold.
+- The class part of the `billing` function (not deployed) waits on `claude/devoted-critical` with Support Monaya's.
+- `base.ts`: `Built.before` and the changed `drawn` are the class's.

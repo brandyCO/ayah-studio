@@ -10,11 +10,11 @@ import { overlay } from './overlay';
 import { cl, type ClassKey } from '../../i18n/classroom';
 import { t } from '../../i18n';
 import { haptic, toast } from '../../ui/dom';
-import { isIOS } from '../../native';
+import { isIOS, isNative } from '../../native';
+import { PUBLIC_URL } from '../../cloud/config';
 import { FREE_SEATS, dayNum, localKey, planNow } from '../../data/classPlan';
 import { classErrorKey, classKept, curClass, planBought, refreshClass, refreshRoster, roster } from '../../together/cls';
 import { CLASS, buyClass, classOffers, classSeats, manage, restore, type Offer } from '../../cloud/billing';
-import { openLegal } from '../../legal';
 
 const dayOf = (iso: string) => dayNum(localKey(Date.parse(iso)));
 const store = () => cl(isIOS() ? 'cl.pl.apple' : 'cl.pl.play');
@@ -73,7 +73,8 @@ export function openPlan() {
     const small = colN({ k: 'small', gap: 0, al: 'c' },
       now.paid || now.unpaid ? link(L, cl('cl.pl.manage', { store: store() }), tp.on(() => { haptic(6); void manage(isIOS() ? CLASS.apple[0] : CLASS.play); }), L.text) : null,
       link(L, cl('cl.pl.restore'), tp.on(once(async () => { const any = await restore(); await fresh(); toast(cl(any ? 'cl.pl.restored' : 'cl.pl.nothing')); }))),
-      row({ gap: 20, jc: 'c' }, link(L, t('acc.terms'), tp.on(() => { haptic(6); openLegal('terms'); })), link(L, t('acc.privacy'), tp.on(() => { haptic(6); openLegal('privacy'); }))));
+      // The terms of use join it with the page of theirs (src/legal.ts), before anything is sold (docs/class.md).
+      link(L, t('acc.privacy'), tp.on(() => { haptic(6); window.open(`${isNative() ? PUBLIC_URL : import.meta.env.BASE_URL}privacy.html`, '_blank', 'noopener'); })));
     return { top, body: colN({ p: [16, 16, 24, 16], gap: 16 }, status, plans, good, small),
       dock: chosen ? foot({ p: [10, 16, 14, 16], gap: 8, bg: L.bg },
         btn(L, have ? cl('cl.pl.change', { n: pick }) : cl('cl.pl.take'), tp.on(take(chosen, !!have)), 'go', { op: busy ? 0.6 : 1 }),

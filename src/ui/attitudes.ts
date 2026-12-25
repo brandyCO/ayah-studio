@@ -7,7 +7,8 @@
 // Each person keeps one attitude of their own, picked from their id (`attitudeOf`), changed only for a reason (just
 // heard, late, sent a cheer); in a list no two neighbours match (`attitudesFor`). Drawn once as a still SVG, so a slow
 // phone pays only to rasterise it, like any other picture.
-import { bustMarkup, capeHead, figureSvg, type ArmS, type Fig, type Xp } from './figure';
+import type { Fig, Xp } from './figure';
+import { bustMarkup, capeHead, figureSvg, type ArmS } from './figureStand';
 
 export type Attitude = 'calm' | 'curious' | 'proud' | 'modest' | 'thinking' | 'cheerful' | 'listening' | 'kind' | 'eager' | 'thankful'
   /** Only for a reason, never a person's own: greeting with the salam, focused before reciting. */
@@ -124,7 +125,7 @@ export function personSvg(f: Fig, a: Attitude, o: { size?: number; label?: strin
 }
 /** The person's round portrait in their attitude: the same markup as bustMarkup (a 40 × 40 box, radius r). */
 export function personBust(f: Fig, a: Attitude, r = 17): string {
-  return kept(`b${JSON.stringify(f)}|${a}|${r}`, () => bustMarkup(f, r, false, bustOpts(f, a)));
+  return kept(`b${JSON.stringify(f)}|${a}|${r}`, () => bustMarkup(f, r, bustOpts(f, a)));
 }
 /** A portrait shows the head and shoulders at 50–70 px: the head tilts and the eyes look further, and a hand on the heart
  *  or the fists at the chest come up into the window (they would sit just under it). */

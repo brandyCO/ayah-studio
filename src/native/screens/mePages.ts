@@ -1,7 +1,7 @@
 // Me's own pages built by the phone (docs/native.md): #/me/streak (the streak card, the numbers, the next fire day, a
 // month of lit days) and #/me/level (the level, XP to the next, what the next levels unlock). From the journey and XP.
 import { colN, row, type N } from '../nativeUi';
-import { Taps, meCard, alpha, bar, card, chip, drawn, drawnLater, iconArt, imageArt, iconBtn, img, look, mix, surface, tx, type Built, type Look, SEP } from './base';
+import { Taps, meCard, alpha, bar, card, chip, drawn, drawnLater, iconArt, imageArt, iconBtn, img, look, mix, surface, tx, type Built, type Look } from './base';
 import { tok, cssBox } from '../tokens';
 import { streakCard, skyNow } from './goals';
 import { addDays, dayStates, streak } from '../../data/journey';
@@ -9,7 +9,7 @@ import { dayKey } from '../../data/readLog';
 import { isFireDay } from '../../data/fireDays';
 import { MAX_LEVEL, levelLabel, levelProgress, levelStart, lookBand, myXp } from '../../data/xp';
 import { ICON_TIERS } from '../../data/iconTiers';
-import { dir, lang, locale } from '../../i18n';
+import { lang, locale } from '../../i18n';
 import '../../i18n/late'; // the English strings outside the first page
 import { fe } from '../../i18n/front';
 import { bt, type BadgeKey } from '../../i18n/badges';
@@ -20,7 +20,6 @@ import { badgeDone, badgeStates, type BadgeState } from '../../data/badges';
 import { badgeGoal, badgeName, tierName } from '../../i18n/badges';
 import { BADGE_LIGHT } from '../../data/goals';
 import { claimBadgeMoment } from '../../data/goalActions';
-import { nt } from '../../i18n/notifs';
 import { bookmarks } from '../../data/bookmarks';
 import { recentPages } from '../../data/history';
 import { loadMeta, type SurahMeta } from '../../data/quran';
@@ -177,21 +176,7 @@ async function levelPage(tp: Taps, L: Look): Promise<Built> {
 const minutes = (sec: number) => { const m = Math.floor(sec / 60); return m >= 60 ? t('me.hm', { h: Math.floor(m / 60), m: m % 60 }) : t('me.min', { n: m }); };
 const timeLabel = (sec: number) => (sec % 60 ? t('me.minHalf', { n: Math.floor(sec / 60) }) : t('me.minN', { n: sec / 60 }));
 let period: Period = 'week';
-// A badge in a row (claims, Stats): the family's drawn award when it has one (ui/awardSet.ts), else its medal. Square
-// slot either way, the award fitted inside it, so rows keep their height.
-const badgePic = (b: BadgeState, size: number) => Promise.all([import('../../ui/badge'), import('../../ui/awardSet')]).then(([m, a]) => {
-  const draw = a.AWARDS[b.def.fam];
-  if (!draw) return drawn(`bdg:${b.def.tier}:${b.def.icon}:${!!b.earned}:${size}`, () => m.badgeArt(b.def.tier, b.def.icon, !!b.earned, size, true), size, size);
-  const w = Math.round((size * a.AWARD_BOX.w) / a.AWARD_BOX.h);
-  return drawn(`awd:${a.AWARD_VERSION}:${b.def.id}:${!!b.earned}:${size}:${look().dark ? 1 : 0}`, () => {
-    const box = document.createElement('div');
-    box.style.cssText = `width:${size}px;height:${size}px;display:flex;align-items:center;justify-content:center`;
-    const el = draw({ step: b.def.step, earned: !!b.earned, num: String(b.def.need), w, h: size, dark: look().dark });
-    el.setAttribute('width', String(w)); el.setAttribute('height', String(size));
-    box.append(el);
-    return box;
-  }, size, size);
-});
+const badgePic = (b: BadgeState, size: number) => import('../../ui/badge').then((m) => drawn(`bdg:${b.def.tier}:${b.def.icon}:${!!b.earned}:${size}`, () => m.badgeArt(b.def.tier, b.def.icon, !!b.earned, size, true), size, size));
 
 async function statsPage(tp: Taps, L: Look): Promise<Built> {
   const meta = await loadMeta();
@@ -204,7 +189,7 @@ async function statsPage(tp: Taps, L: Look): Promise<Built> {
     const d = (st[k] as number) - (last[k] as number);
     return d ? tx(`${d > 0 ? '▲' : '▼'} ${show(Math.abs(d))}`, 11, d > 0 ? '#ff2f9e44' : '#ffe5484d', { wt: 900 }) : null;
   };
-  const names = st.surahList.slice(-3).map((x) => surahName(meta[x - 1])).join(SEP());
+  const names = st.surahList.slice(-3).map((x) => surahName(meta[x - 1])).join(' · ');
   const all: [keyof Stats, string, string, boolean, (n: number) => string, string?][] = [
     ['light', String(st.light), t('me.light'), false, String], ['pages', String(st.pages), t('me.pages'), true, String],
     ['ayat', String(st.ayat), t('me.ayat'), false, String], ['listen', minutes(st.listen), t('me.listened'), true, minutes],
@@ -227,9 +212,40 @@ async function statsPage(tp: Taps, L: Look): Promise<Built> {
   const tab = (p: Period, label: string) => colN({ grow: 1, h: 38, al: 'c', jc: 'c', r: 12, tap: tp.on(() => { if (period === p) return; haptic(); period = p; scr?.paint(); }),
     ...(p === period ? { bg: L.card, edge: [3, L.line] as [number, string] } : {}) }, tx(label, 14, p === period ? L.accent : L.muted, { wt: p === period ? 900 : 700 }));
   const empty = all.every(([k]) => zero(k));
-  const { states, claimRows } = await badgeBits(tp, L);
-  const earned = states.filter((b) => b.earned).sort((a, b) => (b.earned ?? '').localeCompare(a.earned ?? '')).slice(0, 5);
-  const pics = await Promise.all(earned.map((b) => badgePic(b, 36)));
+  // —— badges: waiting claims, then each family with what is earned and the next ——
+  const states = badgeStates();
+  const waiting = states.filter((b) => b.earned && !badgeDone(b.def.id)).sort((a, b) => b.def.step - a.def.step);
+  const fams = new Map<string, BadgeState[]>();
+  for (const b of states) fams.set(b.def.fam, [...(fams.get(b.def.fam) ?? []), b]);
+  const tapB = (b: BadgeState) => tp.on(() => {
+    if (b.earned && !badgeDone(b.def.id)) { void claimBadgeMoment(b.def); return; }
+    haptic(6);
+    toast(b.earned ? `${badgeName(b.def)} · ${t('bd.earned', { date: new Intl.DateTimeFormat(locale(), { dateStyle: 'medium' }).format(parse(b.earned)) })}` : `${badgeName(b.def)} · ${badgeGoal(b.def)}`);
+  });
+  const claimRows = await Promise.all(waiting.map(async (b) => row({ k: `cl:${b.def.id}`, gap: 12, p: [12, 14, 12, 14], r: 20, tap: tapB(b), label: badgeName(b.def),
+    g: { a: 160, s: [[0, alpha(L.accent, 0.22)], [1, alpha(L.accent, 0.08)]] }, bd: [1.5, L.accent], edge: [3, alpha(L.accent, 0.5)] },
+    img(await badgePic(b, 56), 56, 56),
+    colN({ grow: 1 }, tx(t('cel.badge'), 12, L.muted, { wt: 800 }), tx(badgeName(b.def), 15, L.text, { wt: 900 }), tx(`✦ ${BADGE_LIGHT[b.def.tier]}`, 13, '#ffd99a00', { wt: 900 })),
+    chip(L, t('cel.claim'), tapB(b), true))));
+  const famRows = await Promise.all([...fams.values()].filter((l) => l.some((b) => b.earned || b.have > 0)).map(async (list) => {
+    const next = list.find((b) => !b.earned);
+    const got = list.filter((b) => b.earned);
+    const hero = next ?? got[got.length - 1];
+    const pics = await Promise.all(got.map(async (b) => colN({ tap: tapB(b), fit: true }, img(await badgePic(b, 36), 36, 36))));
+    const p = next ? Math.min(1, next.have / next.def.need) : 1;
+    // Duolingo's achievement row: the badge to win next large, its name and tier, a chunky bar with the count inside,
+    // the ones already won small beside it.
+    return card(L, { k: `fam:${list[0].def.fam}`, gap: 8 },
+      row({ gap: 14, al: 'c' },
+        colN({ tap: tapB(hero), w: 72, h: 72, al: 'c', jc: 'c', op: hero.earned ? 1 : 0.9 }, img(await badgePic(hero, 72), 72, 72)),
+        colN({ grow: 1, gap: 6 },
+          row({ gap: 8 }, tx(badgeName(list[list.length - 1].def).replace(/\s*·.*$/, ''), 16, L.text, { wt: 900, grow: 1, ln: 2 }),
+            row({ p: [2, 8, 2, 8], r: 99, fit: true, bg: next ? alpha(L.text, 0.07) : '#ff2f9e44' }, tx(next ? tierName(next.def.step) : '✓', 11, next ? L.muted : '#ffffffff', { wt: 900 }))),
+          row({ h: 18, r: 9, bg: mix('#fff59f00', L.card, 0.2), clip: true, al: 's' },
+            p > 0 ? colN({ h: 18, r: 9, g: { a: 180, s: [[0, '#ffffc53d'], [1, '#fff59f00']] }, pw: Math.max(0.06, p) }, colN({ abs: [3, 7, null, 7], h: 4, r: 2, bg: '#59ffffff' })) : null,
+            row({ abs: [0, 0, 0, 0], jc: 'c', al: 'c' }, tx(next ? `${next.have.toLocaleString()} / ${next.def.need.toLocaleString()}` : '✓', 12, p >= 0.5 ? '#ffffffff' : L.muted, { wt: 900 }))),
+          pics.length ? row({ gap: 4, wrap: true }, ...pics) : null)));
+  }));
   return { top: await back(tp, L, mpt('mp.stats')), body: colN({ gap: 12, p: [6, 16, 120, 16] },
     ...claimRows,
     card(L, { k: 'stats' }, tx(t('me.stats'), 17, L.text, { wt: 900 }),
@@ -238,105 +254,10 @@ async function statsPage(tp: Taps, L: Look): Promise<Built> {
       tx(last && all.some(([k]) => (last[k] as number) > 0) ? t('wk.sub') : t('me.honest', { time: timeLabel(pageSeconds()) }), 12, L.muted, { wt: 600 }),
       empty ? null : chip(L, fe('ws.share'), tp.on(() => { haptic(8); void import('../../ui/weekStory').then((m) => m.shareStory()); }))),
     goldenShelf(tp, L),
-    // The badges have their own screen now (records + awards, like Duolingo's Achievements): a door to it.
-    card(L, { k: 'bdoor', gap: 8, tap: tp.on(() => { haptic(6); location.hash = '#/me/badges'; }), label: bt('aw.title') },
-      row({ gap: 8, al: 'c' }, tx(bt('aw.title'), 17, L.text, { wt: 900, grow: 1 }), tx(String(states.filter((b) => b.earned).length), 15, L.muted, { wt: 900 }),
-        img(await iconArt(dir() === 'rtl' ? 'left' : 'right', 18, L.muted), 18)),
-      pics.length ? row({ gap: 6 }, ...pics.map((k) => img(k, 36, 36))) : tx(fe('g3.toEarn', { n: states.length }), 14, L.muted, { wt: 600 }))) };
-}
-
-/** Waiting badge claims (each a row with its Claim) and what a tap on a badge does, shared by the two screens. */
-async function badgeBits(tp: Taps, L: Look) {
-  const states = badgeStates();
-  const waiting = states.filter((b) => b.earned && !badgeDone(b.def.id)).sort((a, b) => b.def.step - a.def.step);
-  const fams = new Map<string, BadgeState[]>();
-  for (const b of states) fams.set(b.def.fam, [...(fams.get(b.def.fam) ?? []), b]);
-  const tapB = (b: BadgeState) => tp.on(() => {
-    if (b.earned && !badgeDone(b.def.id)) { void claimBadgeMoment(b.def); return; }
-    haptic(6);
-    toast(b.earned ? `${badgeName(b.def)}${SEP()}${t('bd.earned', { date: new Intl.DateTimeFormat(locale(), { dateStyle: 'medium' }).format(parse(b.earned)) })}` : `${badgeName(b.def)}${SEP()}${badgeGoal(b.def)}`);
-  });
-  const claimRows = await Promise.all(waiting.map(async (b) => row({ k: `cl:${b.def.id}`, gap: 12, p: [12, 14, 12, 14], r: 20, tap: tapB(b), label: badgeName(b.def),
-    g: { a: 160, s: [[0, alpha(L.accent, 0.22)], [1, alpha(L.accent, 0.08)]] }, bd: [1.5, L.accent], edge: [3, alpha(L.accent, 0.5)] },
-    img(await badgePic(b, 56), 56, 56),
-    colN({ grow: 1 }, tx(t('cel.badge'), 12, L.muted, { wt: 800 }), tx(badgeName(b.def), 15, L.text, { wt: 900 }), tx(`✦ ${BADGE_LIGHT[b.def.tier]}`, 13, '#ffd99a00', { wt: 900 })),
-    chip(L, t('cel.claim'), tapB(b), true))));
-  // Two or more waiting: one compact row (their medals stacked, how many, the Light inside) with Claim all, which plays
-  // each badge's moment in turn, so four claims never push the screen's own content out of sight.
-  const P = 48, step = 22;
-  const stack = waiting.slice(0, 3);
-  const pics = await Promise.all(stack.map((b) => badgePic(b, P)));
-  const light = waiting.reduce((n, b) => n + BADGE_LIGHT[b.def.tier], 0);
-  const all = tp.on(async () => { haptic(10); for (const b of [...waiting]) if (!badgeDone(b.def.id)) await claimBadgeMoment(b.def); });
-  const strip = waiting.length < 2 ? claimRows : [row({ k: 'clall', gap: 12, p: [10, 14, 10, 12], r: 20, tap: all, label: `${bt('aw.newN')} ${waiting.length}`,
-    g: { a: 160, s: [[0, alpha(L.accent, 0.22)], [1, alpha(L.accent, 0.08)]] }, bd: [1.5, L.accent], edge: [3, alpha(L.accent, 0.5)] },
-    colN({ w: P + step * (stack.length - 1), h: P + 4 },
-      ...pics.map((k, i) => img(k, P, P, { abs: [2, null, null, i * step], rtl: false }))),
-    colN({ grow: 1 }, row({ gap: 6, al: 'c' }, tx(bt('aw.newN'), 15, L.text, { wt: 900 }),
-      row({ w: 14 + 8 * String(waiting.length).length, h: 22, r: 11, bg: L.accent, al: 'c', jc: 'c' }, tx(String(waiting.length), 12, '#ffffffff', { wt: 900 }))),
-      tx(`✦ ${light}`, 13, '#ffd99a00', { wt: 900 })),
-    chip(L, nt('nt.claimAll'), all, true))];
-  return { states, waiting, tapB, claimRows: strip };
-}
-
-// The month as a word ("Dec 23, 2026", "23 ديسمبر 2026"): numbers and slashes alone come out jumbled in Arabic.
-const dateOf = (k?: string) => (k ? (dir() === 'rtl' ? '\u200f' : '') + new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'short', year: 'numeric' }).format(parse(k)).replace(/ /g, dir() === 'rtl' ? '\u200f \u200f' : ' ') : '');
-const argb = (hex: string) => `#ff${hex.slice(1)}`;
-// "2 of 5" begins with a right-to-left mark in RTL, so it reads 2 من 5 however the line's direction is guessed.
-const ofN = (n: number, m: number) => (dir() === 'rtl' ? '\u200f' : '') + bt('aw.of', { n, m });
-
-/** #/me/badges laid out like Duolingo's Achievements (Marwan 24 Dec, "everything in screenshot"), with our own art:
- *  waiting claims, then Personal records (cards sideways: the emblem with the number, what it is, the day it was set),
- *  then every badge family as a big medal with its count, its name and how many of its five tiers are won (a family
- *  with none yet is a plain shape), then the Hijri month badges. */
-async function badgesPage(tp: Taps, L: Look): Promise<Built> {
-  const { states, tapB, claimRows } = await badgeBits(tp, L);
-  const [{ records }, art] = await Promise.all([import('../../data/records'), import('../../ui/recordArt')]);
-  const rec = records();
-  const nf = new Intl.NumberFormat(locale());
-  const RB = 112;
-  const emblem = rec.league ? (await import('../../ui/rankMoment')).tierEmblem : undefined;
-  const leagueName = rec.league ? await Promise.all([import('../../i18n/ranks'), import('../../together/ranks')]).then(([r, k]) => r.rt(`rk.tier.${k.tierOf(rec.league!.tier)}` as never)) : '';
-  const recCard = async (kind: 'streak' | 'perfect' | 'xp' | 'league', title: string, sub: string, num: string | null, tier = 0) => {
-    const c = argb(art.recordHue(kind, tier));
-    const k = await drawn(`rec2:${kind}:${num}:${tier}:${c}`, () => art.recordArt(kind, num, RB, tier, emblem), RB, RB);
-    return colN({ k: `rec:${kind}`, w: 150, h: 196, r: 20, al: 'c', gap: 2, p: [12, 8, 12, 8], label: `${title} ${num ?? ''} ${sub}`,
-      g: { a: 180, s: [[0, mix(c, L.card, 0.38)], [1, mix(c, L.card, 0.14)]] }, bd: [1.5, mix(c, L.card, 0.5)], edge: [4, mix(c, L.card, 0.6)] },
-      img(k, RB, RB), tx(title, 14, L.text, { wt: 900, ta: 'c', ln: 2 }), sub ? tx(sub, 12, L.muted, { wt: 700, ta: 'c', ln: 1 }) : null);
-  };
-  const cards = (await Promise.all([
-    rec.streak ? recCard('streak', bt('aw.streak'), dateOf(rec.streak.day), nf.format(rec.streak.n)) : null,
-    rec.perfect ? recCard('perfect', bt('aw.perfect'), dateOf(rec.perfect.day), nf.format(rec.perfect.n)) : null,
-    rec.xp ? recCard('xp', bt('aw.xp'), dateOf(rec.xp.day), nf.format(rec.xp.n)) : null,
-    rec.league ? recCard('league', bt('aw.league'), leagueName, rec.league.place ? `#${rec.league.place}` : null, rec.league.tier) : null,
-  ])).filter((x): x is N => !!x);
-  // —— awards: one per family, three to a row ——
-  const fams = new Map<string, BadgeState[]>();
-  for (const b of states) fams.set(b.def.fam, [...(fams.get(b.def.fam) ?? []), b]);
-  const W = Math.min(innerWidth, 720) - 32, cw = Math.floor((W - 16) / 3), A = Math.min(cw - 4, 112);
-  const { AWARDS, AWARD_VERSION, awardH } = await import('../../ui/awardSet');
-  const tiles = await Promise.all([...fams.values()].map(async (list) => {
-    const got = list.filter((b) => b.earned), top = got[got.length - 1];
-    const def = (top ?? list[0]).def, num = top ? nf.format(def.need) : null;
-    // The family's drawn award (character thread, ui/awardSet.ts) in its own taller shape, else the medal.
-    const draw = AWARDS[def.fam], AH = awardH(def.fam, A);
-    const k = draw ? await drawn(`aw3:${AWARD_VERSION}:${def.id}:${num ?? '-'}:${L.dark ? 1 : 0}:${A}`, () => draw({ step: def.step, earned: !!top, num, w: A, h: AH, dark: L.dark }), A, AH)
-      : await drawn(`aw2:${def.id}:${num ?? '-'}:${L.dark ? 1 : 0}:${A}`, () => art.awardArt(def.tier, def.step, def.icon, num, A, L.dark), A, A);
-    const name = bt(`f.${def.fam}` as BadgeKey);
-    const tapOn = list.find((b) => b.earned && !badgeDone(b.def.id)) ?? list.find((b) => !b.earned) ?? top!;
-    return colN({ k: `aw:${def.fam}`, w: cw, al: 'c', gap: 2, tap: tapB(tapOn), label: `${name} ${ofN(got.length, list.length)}` },
-      img(k, A, AH), tx(name, 14, L.text, { wt: 900, ta: 'c', ln: 2 }), tx(ofN(got.length, list.length), 12, L.muted, { wt: 700 }));
-  }));
-  const grid: N[] = [];
-  for (let i = 0; i < tiles.length; i += 3) grid.push(row({ k: `awr${i}`, gap: 8, al: 's' }, ...tiles.slice(i, i + 3)));
-  // Records first (what this screen is for), then the waiting claims as one compact row, then the badges.
-  return { top: await back(tp, L, bt('aw.title')), body: colN({ gap: 12, p: [6, 16, 120, 16] },
-    cards.length ? tx(bt('aw.records'), 20, L.text, { wt: 900 }) : null,
-    cards.length ? row({ id: 'hs:records', hs: true, w: innerWidth, dx: -16, p: [2, 16, 8, 16], gap: 10, jc: 's', al: 's' }, ...cards) : null,
-    ...claimRows,
-    tx(t('bd.badges'), 20, L.text, { wt: 900 }),
-    colN({ gap: 18 }, ...grid),
-    await import('./monthCard').then((m) => m.monthShelf(tp, L)).catch(() => null)) };
+    await import('./monthCard').then((m) => m.monthShelf(tp, L)).catch(() => null),
+    tx(t('bd.badges'), 18, L.text, { wt: 900 }),
+    ...famRows,
+    famRows.length ? null : tx(fe('g3.toEarn', { n: states.length }), 14, L.muted, { wt: 600 })) };
 }
 
 /** The golden mushaf: the 30 juz as books on two shelves, each spine filling with gold as its pages are counted. */
@@ -476,7 +397,6 @@ async function prayerPage(tp: Taps, L: Look): Promise<Built> {
 /** #/me/wardrobe: new earned pieces waiting in a chest (opened with the chest moment), then the way into the
  *  builder's wardrobe. */
 async function wardrobePage(tp: Taps, L: Look): Promise<Built> {
-  const warm = warming; // read before the first await: set only while warmWardrobe starts it
   const top = await back(tp, L, mpt('mp.wardrobe'));
   const { earnedPieces, grantPiece } = await import('../../data/wardrobe');
   const { WEIGHT, pieceArt } = await import('../../ui/wardrobeCard');
@@ -489,7 +409,6 @@ async function wardrobePage(tp: Taps, L: Look): Promise<Built> {
     b.openBuilder({ figure: code, wins: 0 }, () => scr?.paint(), 'wardrobe');
   }));
   let waiting: N | null = null;
-  let openChest: string | null = null;
   if (ids.length) {
     const best = ids.reduce((m, id) => Math.max(m, WEIGHT[WARDROBE[id].r]), 0);
     const { chestArt, chestTier } = await import('../../ui/chest');
@@ -497,18 +416,24 @@ async function wardrobePage(tp: Taps, L: Look): Promise<Built> {
     const peeks = await Promise.all(ids.slice(0, 3).map((id) => drawnLater(`wd-p:${id}`, () => pieceArt(id, 40), 40, 40)));
     const open = tp.on(async () => {
       const { howText } = await import('../../ui/howText');
-      const loot = ids.map((id) => { const [slot, v] = id.split(':'); return { kind: 'item' as const, art: pieceArt(id, 56), label: `${rt(`fb.${slot}.${v}` as never)}${SEP()}${rt(`fb.r.${WARDROBE[id].r}` as never)}`, rare: ['epic', 'legendary', 'mythic'].includes(WARDROBE[id].r) }; });
+      const loot = ids.map((id) => { const [slot, v] = id.split(':'); return { kind: 'item' as const, art: pieceArt(id, 56), label: `${rt(`fb.${slot}.${v}` as never)} · ${rt(`fb.r.${WARDROBE[id].r}` as never)}`, rare: ['epic', 'legendary', 'mythic'].includes(WARDROBE[id].r) }; });
       for (const id of ids) grantPiece(id);
       const { celebrate } = await import('../../ui/celebrate');
       await celebrate({ kind: 'chest', kicker: rt('fb.newKicker'), title: rt('fb.newTitle'), sub: howText(WARDROBE[ids[0]].how, ids[0]), loot }, null, best);
       scr?.paint();
     });
-    openChest = open;
     waiting = card(L, { k: 'new', tap: open, label: rt('fb.newTitle') },
       row({ gap: 12 }, colN({ w: 96, h: 92 }, img(chestK, 96, 92)), colN({ grow: 1, gap: 4 }, tx(rt('fb.newTitle'), 17, L.text, { wt: 900 }),
         tx(ids.length > 1 ? rt('fb.newSub', { n: ids.length }) : rt('fb.newSub1'), 13, L.muted), row({ gap: 6 }, ...peeks.map((k) => colN({ w: 40, h: 40 }, img(k, 40)))))));
   }
   const shirtK = await iconArt('shirt', 20, L.ink);
+  // What is already theirs, rarest first.
+  const { ownsPiece } = await import('../../data/wardrobe');
+  const ORDER = ['mythic', 'legendary', 'epic', 'rare', 'cute'];
+  const mine = Object.keys(WARDROBE).filter((id) => ownsPiece(id)).sort((a, b) => ORDER.indexOf(WARDROBE[a].r) - ORDER.indexOf(WARDROBE[b].r));
+  const minePics = await Promise.all(mine.slice(0, 12).map((id) => drawnLater(`wd-p:${id}:56`, () => pieceArt(id, 56), 56, 56)));
+  const owned = mine.length ? card(L, { k: 'mine', tap: dress, label: mpt('mp.wardrobeGo') }, tx(`${rt('fb.tab.wardrobe')} · ${mine.length}`, 16, L.text, { wt: 900 }),
+    row({ wrap: true, gap: 8 }, ...minePics.map((k, i) => colN({ w: 64, h: 64, r: 14, al: 'c', jc: 'c', bg: L.soft, k: mine[i], tap: dress, label: mpt('mp.wardrobeGo') }, img(k, 56))))) : null;
   // The wardrobe itself: the character stands between its open cedar doors on a rail of hangers, one chunky button.
   const code = myFigureCode();
   // The character standing in the wardrobe as a picture of its own (a moving one was cut by the wardrobe's box and
@@ -529,157 +454,27 @@ async function wardrobePage(tp: Taps, L: Look): Promise<Built> {
     tx(mpt('mp.wardrobeText'), 15, L.muted, { lh: 22, ta: 'c' }),
     colN({ ...bb, minH: 50, p: [13, 18, 13, 18], r: bb.r ?? 16, al: 'c', jc: 'c', tap: dress, label: mpt('mp.wardrobeGo') },
       row({ gap: 8, fit: true }, img(shirtK, 20), tx(mpt('mp.wardrobeGo'), 17, '#ffffffff', { wt: 900 }))));
-  return { top, body: colN({ gap: 14, p: [6, 16, 120, 16] }, waiting, hero, ...(warm ? [] : await collection(tp, L, ids, openChest))) };
-}
-
-/** The wardrobe as a collection (owner 2026-12-24, "screens that show off and sell looks"; costume rulebook: a collection
- *  screen with grey silhouettes): how many of the pieces this character can wear are theirs, then a section for each way
- *  pieces come (streaks, league weeks, the seasons, companions and mounts) with its own "n of m". A piece that is theirs
- *  shows in colour on their own character in its rarity's frame; one still to win is its grey shape, with how it comes or
- *  a bar to it. Every tile opens the builder with that piece on (a locked one is tried on, never worn). */
-let wdAllPets = false;
-async function collection(tp: Taps, L: Look, waiting: string[], openChest: string | null): Promise<N[]> {
-  const [{ WARDROBE, options, parse, DEFAULT, figureSvg, bustMarkup, wearing }, { ANIMALS, ANIMAL_ORDER }, { ownsPiece, streakNeed, badgeFor },
-    { howText }, { rt }, { sht }, { pieceView }] = await Promise.all([import('../../ui/figure'), import('../../ui/animals'),
-    import('../../data/wardrobe'), import('../../ui/howText'), import('../../i18n/ranks'), import('../../i18n/shop'), import('../../ui/pieceView')]);
-  const code = myFigureCode();
-  const me = parse(code) ?? { ...DEFAULT };
+  // What can still be won: the next few pieces, each with how it comes.
+  const { howText } = await import('../../ui/howText');
   const RC: Record<string, string> = { cute: '#ffff7eb6', rare: '#ff3d8bfd', epic: '#ff8b5cf6', legendary: '#ffe6a100', mythic: '#ffe0458f' };
-  const ORDER = ['mythic', 'legendary', 'epic', 'rare', 'cute'];
-  // Pieces this body can wear, never the Devoted looks (shown only once Devoted can be had).
-  const fits = (id: string) => { const [sl, v] = id.split(':'); return WARDROBE[id].how !== 'devoted' && options(sl as never, me).includes(Number(v)); };
-  const ids = Object.keys(WARDROBE).filter(fits);
-  // Earned and waiting in the chest counts as theirs (it shows in colour with New, and opens the chest).
-  const isNew = (id: string) => waiting.includes(id) && !ownsPiece(id);
-  const mine = (id: string) => ownsPiece(id) || isNew(id);
-  const best = streak().best;
-  const bstates = new Map(badgeStates().map((b) => [b.def.id, b]));
-  const progress = (id: string): [number, number] | null => {
-    const how = WARDROBE[id].how, need = streakNeed(how);
-    if (need) return [Math.min(best, need), need];
-    const b = badgeFor(how), st = b ? bstates.get(b) : undefined;
-    return st ? [Math.min(st.have, st.def.need), st.def.need] : null;
-  };
-  const W = Math.min(innerWidth, 720) - 32, cw = Math.floor((W - 16) / 3), A = Math.min(cw - 16, 96);
-  // The picture: an animal alone and large, a background as the disc behind the bust, anything worn on the user's own
-  // character (cropped to the hands or the head where it is small). Still to win: the same picture as a flat grey shape.
-  const art = (id: string, locked: boolean): HTMLElement => {
-    const [slot, v] = id.split(':');
-    const box = document.createElement('span');
-    // Grey like a locked award: every detail still there, so what it is reads even at 48 px (a flat shape of a held
-    // thing or glasses did not).
-    const shade = locked ? `filter:grayscale(1)${L.dark ? ' brightness(.8)' : ' contrast(.8)'};opacity:${L.dark ? 0.55 : 0.62};` : '';
-    box.style.cssText = `display:block;width:${A}px;height:${A}px;${shade}`;
-    if (slot === 'pet') {
-      const ns = 'http://www.w3.org/2000/svg';
-      const svg = document.createElementNS(ns, 'svg');
-      svg.setAttribute('width', String(A)); svg.setAttribute('height', String(A));
-      svg.innerHTML = `<g>${ANIMALS[Number(v)]?.art() ?? ''}</g>`;
-      // Measured in the page once, so every animal fills its tile whatever its own units.
-      const host = document.createElement('div');
-      host.style.cssText = 'position:fixed;left:-9999px;top:0;visibility:hidden';
-      host.append(svg); document.body.append(host);
-      let bb = { x: -50, y: -100, width: 100, height: 100 };
-      try { const r = (svg.firstElementChild as SVGGElement).getBBox(); if (r.width && r.height) bb = r; } catch { /* keep the guess */ }
-      host.remove();
-      const s = Math.max(bb.width, bb.height) * 1.12, cx = bb.x + bb.width / 2, foot = bb.y + bb.height;
-      svg.setAttribute('viewBox', `${cx - s / 2} ${foot - s * 0.95} ${s} ${s}`);
-      svg.insertAdjacentHTML('afterbegin', `<ellipse cx="${cx}" cy="${foot}" rx="${bb.width * 0.42}" ry="${s * 0.035}" fill="#000" opacity=".14"/>`);
-      svg.style.cssText = 'display:block;width:100%;height:100%';
-      box.append(svg);
-      return box;
-    }
-    const f = wearing(me, id);
-    if (slot === 'bg') { box.innerHTML = `<svg viewBox="2 2 36 36" width="${A}" height="${A}" style="display:block">${bustMarkup(f, 18)}</svg>`; return box; }
-    // A held thing shows in the whole character's hands (the hand crops sat off centre on the new character).
-    const crop = slot === 'hold' ? undefined : pieceView(f, slot, false);
-    const svg = figureSvg(f, { still: true });
-    box.innerHTML = crop ? svg.replace('viewBox="0 0 200 262"', `viewBox="${crop}"`) : svg;
-    const el = box.firstElementChild as SVGElement | null;
-    el?.setAttribute('style', 'display:block;width:100%;height:100%');
-    el?.setAttribute('preserveAspectRatio', 'xMidYMax meet');
-    return box;
-  };
-  const lockK = await iconArt('lock', 13, '#ffffffff');
-  const name = (id: string) => { const [sl, v] = id.split(':'); return rt(`fb.${sl}.${v}` as never); };
-  const dress = (id: string) => tp.on(() => {
-    haptic(6);
-    void import('../../ui/figureBuilder').then((b) => b.openBuilder({ figure: code || null, wins: 0 }, () => scr?.paint(), 'wardrobe', id));
-  });
-  const tile = (shared: boolean) => async (id: string): Promise<N> => {
-    const p = WARDROBE[id], own = mine(id), fresh = isNew(id), c = RC[p.r] ?? L.accent, nm = name(id);
-    const k = await drawnLater(`wd2:${id}:${own ? 1 : 0}:${L.dark ? 1 : 0}:${A}:${code}`, () => art(id, !own), A, A);
-    const pr = own ? null : progress(id);
-    // The rarity in its colour; a piece still to win: the bar to it, or how it comes (said once under the section's
-    // title when every piece there comes the same way).
-    const sub = own || (shared && !pr) ? tx(rt(`fb.r.${p.r}` as never), 11.5, own ? mix(c, L.text, L.dark ? 0.15 : 0.35) : L.muted, { wt: 900, ta: 'c', ln: 1 })
-      : pr ? colN({ gap: 4, self: 's', p: [0, 4, 0, 4] }, bar(L, pr[0] / pr[1], c, 7), tx(sht('sh.of', { n: pr[0], m: pr[1] }), 11, L.muted, { wt: 800, ta: 'c' }))
-        : tx(howText(p.how, id), 11, L.muted, { wt: 700, ta: 'c', ln: 3 });
-    return colN({ k: `wt:${id}`, w: cw, al: 'c', gap: 4, p: [10, 4, 10, 4], r: 18, tap: fresh && openChest ? openChest : dress(id), label: `${nm}, ${own ? rt(`fb.r.${p.r}` as never) : howText(p.how, id)}`,
-      bg: own ? mix(c, L.card, L.dark ? 0.16 : 0.1) : L.card, bd: [1.5, own ? mix(c, L.card, 0.5) : L.line], edge: [4, own ? mix(c, L.card, 0.6) : L.line] },
-      colN({ w: A, h: A }, img(k, A, A),
-        own ? null : colN({ abs: [null, -2, -2, null], w: 24, h: 24, r: 12, bg: alpha(L.text, L.dark ? 0.35 : 0.45), al: 'c', jc: 'c' }, img(lockK, 13)),
-        fresh ? row({ abs: [-4, null, null, -4], p: [2, 8, 2, 8], r: 99, fit: true, bg: c, edge: [2, mix(c, '#ff000000', 0.75)] }, tx(nt('nt.new').toUpperCase(), 10, '#ffffffff', { wt: 900 })) : null),
-      tx(nm, 13, own ? L.text : L.muted, { wt: 900, ta: 'c', ln: 2 }), sub);
-  };
-  const grid = (list: N[], k: string) => {
-    const rows: N[] = [];
-    for (let i = 0; i < list.length; i += 3) { const r = list.slice(i, i + 3); while (r.length < 3) r.push(colN({ w: cw })); rows.push(row({ k: `${k}${i}`, gap: 8, al: 'x' }, ...r)); }
-    return colN({ gap: 8 }, ...rows);
-  };
-  const ofHere = (n: number, m: number) => (dir() === 'rtl' ? '\u200f' : '') + bt('aw.of', { n, m });
-  const section = async (k: string, title: string, list: string[], cap = 0): Promise<N | null> => {
-    if (!list.length) return null;
-    const got = list.filter(mine).length;
-    const hows = new Set(list.map((id) => WARDROBE[id].how)), shared = hows.size === 1 && !list.some((id) => progress(id));
-    const shown = cap && !wdAllPets && list.length > cap ? list.slice(0, cap) : list;
-    const more = shown.length < list.length || (cap && wdAllPets && list.length > cap)
-      ? chip(L, wdAllPets ? mpt('mp.wdLess') : mpt('mp.wdMore', { n: list.length }), tp.on(() => { wdAllPets = !wdAllPets; haptic(4); scr?.paint(); }), false, { self: 'c' }) : null;
-    return colN({ k: `ws:${k}`, gap: 10 },
-      row({ al: 'c', gap: 8 }, tx(title, 20, L.text, { wt: 900, grow: 1 }), tx(ofHere(got, list.length), 14, got === list.length ? L.accent : L.muted, { wt: 800 })),
-      shared ? tx(howText(list[0] ? WARDROBE[list[0]].how : '', list[0]), 13, L.muted, { wt: 700, p: [-6, 0, 0, 0] }) : null,
-      grid(await Promise.all(shown.map(tile(shared))), `wg:${k}:`), more);
-  };
-  // Theirs first in each section, then the rest in their own order (rarest last: the one to chase).
-  const byOwn = (l: string[]) => [...l.filter(mine), ...l.filter((id) => !mine(id))];
-  const STREAKS = ['s7', 's30', 's100', 's365'], SEASONS = ['jumuah', 'ramadan', 'ten', 'qadr', 'fitr', 'hajj', 'adha'];
-  const streaks = ids.filter((id) => STREAKS.includes(WARDROBE[id].how)).sort((a, b) => STREAKS.indexOf(WARDROBE[a].how) - STREAKS.indexOf(WARDROBE[b].how));
-  const weeks = byOwn(ids.filter((id) => WARDROBE[id].how === 'week').sort((a, b) => ORDER.indexOf(WARDROBE[b].r) - ORDER.indexOf(WARDROBE[a].r)));
-  const seasons = byOwn(ids.filter((id) => SEASONS.includes(WARDROBE[id].how)).sort((a, b) => SEASONS.indexOf(WARDROBE[a].how) - SEASONS.indexOf(WARDROBE[b].how)));
-  const early = new Set([...streaks, ...weeks, ...seasons]);
-  const pets = byOwn(ANIMAL_ORDER.map((n) => `pet:${n}`).filter((id) => ids.includes(id) && !early.has(id)));
-  const placed = new Set([...streaks, ...weeks, ...seasons, ...pets]);
-  const rest = byOwn(ids.filter((id) => !placed.has(id)));
-  // The whole collection at the top: how many are theirs, a bar, and the count by rarity.
-  const total = ids.length, got = ids.filter(mine).length;
-  // The piece closest to theirs (goal gradient): its name and the bar to it.
-  const next = ids.filter((id) => !mine(id)).map((id) => [id, progress(id)] as const).filter(([, p]) => p && p[0] < p[1])
-    .sort((a, b) => b[1]![0] / b[1]![1] - a[1]![0] / a[1]![1])[0];
-  const nextK = next ? await drawnLater(`wd2:${next[0]}:0:${L.dark ? 1 : 0}:${A}:${code}`, () => art(next[0], true), A, A) : '';
-  const head = card(L, { k: 'wd-all', gap: 10, label: `${mpt('mp.wdAll')} ${ofHere(got, total)}` },
-    row({ al: 'e', gap: 8 }, tx(mpt('mp.wdAll'), 17, L.text, { wt: 900, grow: 1 }), tx(ofHere(got, total), 15, L.muted, { wt: 800 })),
-    bar(L, got / Math.max(1, total), L.accent, 12),
-    next ? row({ k: 'wd-next', gap: 10, al: 'c', p: [4, 0, 0, 0], tap: dress(next[0]), label: `${mpt('mp.wdNext', { name: name(next[0]) })} ${sht('sh.of', { n: next[1]![0], m: next[1]![1] })}` },
-      colN({ w: 44, h: 44, r: 12, bg: L.soft, al: 'c', jc: 'c', clip: true }, img(nextK, 44, 44)),
-      colN({ grow: 1, gap: 5 }, tx(mpt('mp.wdNext', { name: name(next[0]) }), 14, L.text, { wt: 800, ln: 1 }),
-        row({ gap: 8, al: 'c' }, colN({ grow: 1 }, bar(L, next[1]![0] / next[1]![1], RC[WARDROBE[next[0]].r] ?? L.accent, 8)),
-          tx(sht('sh.of', { n: next[1]![0], m: next[1]![1] }), 12, L.muted, { wt: 800 })))) : null,
-    waiting.length || next ? null : tx(rt('fb.wardrobeSub'), 13, L.muted, { lh: 19 }));
-  return [head, ...(await Promise.all([
-    section('streak', mpt('mp.wdStreak'), streaks),
-    section('week', mpt('mp.wdWeek'), weeks),
-    section('season', sht('sh.c.season'), seasons),
-    section('pets', mpt('mp.wdPets'), pets, 9),
-    section('more', rt('fb.tab.wardrobe'), rest),
-  ])).filter((x): x is N => !!x)];
+  const toWin = Object.keys(WARDROBE).filter((id) => !ownsPiece(id) && !ids.includes(id)).sort((a, b) => ORDER.indexOf(WARDROBE[b].r) - ORDER.indexOf(WARDROBE[a].r)).slice(0, 6);
+  const winTiles = await Promise.all(toWin.map(async (id) => {
+    const c = RC[WARDROBE[id].r] ?? L.accent;
+    return colN({ k: `tw:${id}`, tap: dress, label: howText(WARDROBE[id].how, id), grow: 1, al: 'c', gap: 4, p: [8, 6, 10, 6], r: 16, bg: L.card, g: { a: 180, s: [[0, mix(c, L.card, 0.18)], [0.6, mix(c, L.card, 0.18)], [0.6, L.card], [1, L.card]] }, bd: [2, mix(c, L.card, 0.45)], edge: [4, mix(c, L.card, 0.5)] },
+      row({ p: [1, 7, 1, 7], r: 99, fit: true, bg: c, self: 's' } as Partial<N>, tx(rt(`fb.r.${WARDROBE[id].r}` as never).toUpperCase(), 9, '#ffffffff', { wt: 900 })),
+      colN({ w: 56, h: 56 }, img(await drawnLater(`wd-p:${id}:56`, () => pieceArt(id, 56), 56, 56), 56)),
+      tx(howText(WARDROBE[id].how, id), 11, L.muted, { wt: 800, ta: 'c', ln: 3 }));
+  }));
+  const winRows: N[] = [];
+  for (let i = 0; i < winTiles.length; i += 3) { const r = winTiles.slice(i, i + 3); while (r.length < 3) r.push(colN({ grow: 1 })); winRows.push(row({ gap: 8, al: 'x', k: `wr${i}` }, ...r)); }
+  return { top, body: colN({ gap: 14, p: [6, 16, 120, 16] }, waiting, hero, owned,
+    winRows.length ? tx(rt('fb.wardrobeSub'), 14, L.muted, { wt: 700 }) : null, ...winRows) };
 }
 
 let scr: { paint(): void } | null = null;
-/** The wardrobe's top drawn ahead while idle (opened from the profile at once); its collection's many pieces are drawn
- *  when it opens, so a slow phone is not kept busy for a screen it may never open. */
-let warming = false;
-export function warmWardrobe(L: Look) { warming = true; const p = wardrobePage(new Taps(), L); warming = false; void p.catch(() => {}); }
-const PAGES: Record<string, (tp: Taps, L: Look) => Promise<Built>> = { streak: streakPage, level: levelPage, stats: statsPage, badges: badgesPage, library: libraryPage, prayer: prayerPage,
+/** The wardrobe's pictures drawn ahead while idle (opened from Me at once). */
+export function warmWardrobe(L: Look) { void wardrobePage(new Taps(), L).catch(() => {}); }
+const PAGES: Record<string, (tp: Taps, L: Look) => Promise<Built>> = { streak: streakPage, level: levelPage, stats: statsPage, badges: statsPage, library: libraryPage, prayer: prayerPage,
   wardrobe: wardrobePage,
   room: (tp, L) => import('./room').then((m) => m.roomPage(tp, L, () => scr?.paint())) };
 export const PAGE_KEYS = Object.keys(PAGES);

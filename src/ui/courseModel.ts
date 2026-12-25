@@ -12,9 +12,7 @@ import { ct, type CourseKey } from '../i18n/course';
 import { unitKicker, unitTitle } from './courseRun';
 import { haptic, toast } from './dom';
 
-export const SWAY = [0, 44, 68, 44, 0, -44, -68, -44];
-/** The path's widest swing: the steps there leave a bay on the other side (a picture, a chest). */
-export const SWAY_MAX = 68;
+export const SWAY = [0, 46, 70, 46, 0, -46, -70, -46];
 export const HUES = ['green', 'blue', 'violet', 'amber', 'teal', 'rose'];
 const LV: CourseKey[] = ['c.lv1', 'c.lv2', 'c.lv3', 'c.lv4', 'c.lv5'];
 const JOB: CourseKey[] = ['c.lvJob1', 'c.lvJob2', 'c.lvJob3', 'c.lvJob4', 'c.lvJob5'];

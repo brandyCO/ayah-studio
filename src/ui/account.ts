@@ -73,7 +73,7 @@ export function openAccount() {
             appleSignInAvailable() ? signInButton('apple') : '',
             googleSignInAvailable() ? signInButton('google') : '')
           : h('p', { class: 'muted small' }, t('acc.soon')),
-        legalLinks());
+        h('p', { class: 'muted small' }, h('a', { href: `${import.meta.env.BASE_URL}privacy.html`, target: '_blank', rel: 'noopener' }, t('acc.privacy'))));
       return;
     }
     statusLine = h('p', { class: 'muted small sync-status' });
@@ -87,7 +87,7 @@ export function openAccount() {
         h('button', { class: 'menu-item', onclick: () => void exportData().catch((e) => toast(t('acc.exportFailed', { msg: e instanceof Error ? e.message : String(e) }))) }, icon('download', 18), t('acc.export')),
         h('button', { class: 'menu-item', onclick: () => void signOut().then(() => toast(t('acc.signedOut'))) }, icon('reply', 18), t('acc.signOut')),
         h('button', { class: 'menu-item danger', onclick: () => confirmDelete() }, `✕  ${t('acc.deleteMenu')}`)),
-      legalLinks());
+      h('p', { class: 'muted small' }, h('a', { href: `${import.meta.env.BASE_URL}privacy.html`, target: '_blank', rel: 'noopener' }, t('acc.privacy'))));
     statusLine.textContent = statusText(syncStatus());
   }
 
@@ -138,6 +138,8 @@ export async function exportData() {
   const { data: monayaClass } = await sb.rpc('class_my_data');
   // Harakat clips you shared to improve the check (their words and labels; the sound stays with the teachers).
   const { data: harakatClips } = await sb.rpc('harakat_my_clips');
+  // Family (13 and up): your membership, the cheers, du'a and goals you sent and got, your recitations' details, your week notes.
+  const { data: myFamily } = await sb.rpc('fam_my_data');
   const file = {
     exported: new Date().toISOString(),
     account: { name: a.name, email: a.email, created: profile?.created_at ?? null },
@@ -146,6 +148,7 @@ export async function exportData() {
     circles: { memberships: circles ?? [] },
     family: { childrenYouAdded: children ?? [], notesYouWrote: notes ?? [] },
     harakatClips: harakatClips ?? [],
+    myFamily: myFamily ?? null,
     thisDevice: {
       bookmarks: bookmarkRecords(),
       reflections: reflections().map((r) => ({ ayah: `${r.s}:${r.a}`, paragraphs: r.entries.filter((e) => !e.deleted).map((e) => ({ date: new Date(e.at).toISOString(), text: e.text })) })),
@@ -165,8 +168,3 @@ export async function exportData() {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-/** Privacy and Terms of use (no dot between them: in Arabic it reads as a zero), under the sign-in buttons and the account menu. */
-function legalLinks(): HTMLElement {
-  const a = (page: 'privacy' | 'terms', k: 'acc.privacy' | 'acc.terms') => h('a', { href: `${import.meta.env.BASE_URL}${page}.html`, target: '_blank', rel: 'noopener' }, t(k));
-  return h('p', { class: 'muted small', style: 'display:flex;flex-wrap:wrap;gap:6px 20px' }, a('privacy', 'acc.privacy'), a('terms', 'acc.terms'));
-}

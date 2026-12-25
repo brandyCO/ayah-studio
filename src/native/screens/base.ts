@@ -56,10 +56,12 @@ export function look(): Look {
 
 const made = new Map<string, Promise<string>>();
 /** A text field's box is known by its outline alone: it is drawn at least 3:1 against what is round it (WCAG 1.4.11), and a
- *  box drawn without one gets one. A field showing focus in the accent keeps it. */
+ *  box drawn without one gets one. A field showing focus in the accent keeps it; one laid over boxes of its own (a code's
+ *  six) says so with a border of 0. */
 function outlineFields(n: N | undefined, ids: Set<string>, c: string, accent: string) {
   if (!n) return;
-  if (n.id && ids.has(n.id) && n.bd?.[1] !== accent) n.bd = [Math.max(1.5, Number(n.bd?.[0] ?? 0)), c];
+  if (n.id && ids.has(n.id) && n.bd?.[0] === 0) delete n.bd;
+  else if (n.id && ids.has(n.id) && n.bd?.[1] !== accent) n.bd = [Math.max(1.5, Number(n.bd?.[0] ?? 0)), c];
   for (const k of n.kids ?? []) outlineFields(k as N, ids, c, accent);
 }
 /** A line icon of the app (icons.ts) in a colour, sent once. */

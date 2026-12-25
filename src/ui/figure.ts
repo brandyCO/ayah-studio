@@ -7,9 +7,7 @@
 // when one is set, so a code is 14 digits as before or 22.
 
 import { ANIMALS, ANIMAL_ORDER } from './animals';
-import { FIST_CREASES, gripSpec, handSvg, openHandSpec, pointSpec, thumbSpec } from './hands';
 import { restFace } from '../data/persona';
-import { bounds, Profile, shadeFor, turnRigid, turnSvg, warpStep, type PartRule } from './turnWarp';
 
 export const SLOTS = ['face', 'skin', 'body', 'hair', 'hairC', 'beard', 'head', 'headC', 'outfit', 'outC', 'glasses', 'hold', 'pose', 'bg',
   'eyes', 'brows', 'mouth', 'cheeks', 'age', 'wrap', 'pattern', 'acc', 'pet'] as const;
@@ -116,7 +114,7 @@ export const isPiece = (slot: string, v: number) => PIECES.includes(`${slot}:${v
  *  good once earned; seasons come back every year). */
 export type Rarity = 'cute' | 'rare' | 'epic' | 'legendary' | 'mythic';
 export type How = 'week' | 's7' | 's30' | 's100' | 's365' | 'jumuah' | 'ramadan' | 'ten' | 'qadr' | 'fitr' | 'hajj' | 'adha'
-  | 'lessons25' | 'nights30' | 'juz5' | 'juz30' | 'devoted' | 'month' | `b:${string}`;
+  | 'lessons25' | 'nights30' | 'juz5' | 'juz30' | 'devoted' | `b:${string}`;
 export const WARDROBE: Record<string, { r: Rarity; how: How }> = {
   'glasses:3': { r: 'cute', how: 'week' }, 'hold:7': { r: 'cute', how: 'week' }, 'hold:6': { r: 'rare', how: 'week' },
   'bg:8': { r: 'rare', how: 'week' }, 'bg:9': { r: 'epic', how: 'week' }, 'outfit:7': { r: 'epic', how: 'week' },
@@ -130,10 +128,12 @@ export const WARDROBE: Record<string, { r: Rarity; how: How }> = {
   // ten nights from the 21st.
   'outfit:25': { r: 'epic', how: 'ramadan' }, 'hold:20': { r: 'cute', how: 'ramadan' }, 'outfit:26': { r: 'epic', how: 'ten' },
   'outfit:27': { r: 'rare', how: 'jumuah' },
-  // The month's set (DEVOTED_SETS, data/monthPass.ts; owner 24 Dec 2026): the scene and the piece to hold are earned by
-  // anyone on lit days of their Hijri month ('month'); the outfit is the Devoted stop ('devoted'). All kept for good.
-  ...Object.fromEntries([28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39].flatMap((o, i) => [[`outfit:${o}`, { r: 'legendary', how: 'devoted' }],
-    [`hold:${21 + i}`, { r: 'epic', how: 'month' }], [`bg:${15 + i}`, { r: 'epic', how: 'month' }]])),
+  // Devoted monthly looks (DEVOTED_SETS): claimed in their Hijri month while Devoted is on, kept for good after.
+  'outfit:28': { r: 'legendary', how: 'devoted' }, 'hold:21': { r: 'epic', how: 'devoted' }, 'bg:15': { r: 'epic', how: 'devoted' },
+  'outfit:29': { r: 'legendary', how: 'devoted' }, 'hold:22': { r: 'epic', how: 'devoted' }, 'bg:16': { r: 'epic', how: 'devoted' },
+  'outfit:30': { r: 'legendary', how: 'devoted' }, 'hold:23': { r: 'epic', how: 'devoted' }, 'bg:17': { r: 'epic', how: 'devoted' },
+  ...Object.fromEntries([31, 32, 33, 34, 35, 36, 37, 38, 39].flatMap((o, i) => [[`outfit:${o}`, { r: 'legendary', how: 'devoted' }],
+    [`hold:${24 + i}`, { r: 'epic', how: 'devoted' }], [`bg:${18 + i}`, { r: 'epic', how: 'devoted' }]])),
   // Rare looks: companions and mounts (animals.ts), earned by long goals only, never sold.
   ...Object.fromEntries(ANIMAL_ORDER.map((n) => [`pet:${n}`, { r: ANIMALS[n].r, how: ANIMALS[n].how }])),
   'outfit:6': { r: 'legendary', how: 'week' },
@@ -145,12 +145,6 @@ export const DEVOTED_SETS: Record<number, string[]> = {
   1: ['outfit:34', 'hold:27', 'bg:21'], 2: ['outfit:35', 'hold:28', 'bg:22'], 3: ['outfit:36', 'hold:29', 'bg:23'],
   4: ['outfit:37', 'hold:30', 'bg:24'], 5: ['outfit:38', 'hold:31', 'bg:25'], 6: ['outfit:39', 'hold:32', 'bg:26'],
 };
-/** Months whose set has passed the art bar (drawn on the approved base character, reads at 40 px, own reveal, approved
- *  by the owner as a still and in motion). Rajab, Sha'ban and Ramadan were approved on video on 13 Dec 2026; the
- *  character thread adds the others here as each passes. Pieces of other months are never earned, shown or sold. */
-export const PASS_READY = new Set<number>([7, 8, 9]);
-/** A piece of a month's set that may be shown (its month passed the art bar). */
-export const setShown = (id: string) => PASS_READY.has(devotedMonth(id));
 /** The Hijri month a Devoted piece belongs to, or 0. */
 export const devotedMonth = (id: string): number => Number(Object.keys(DEVOTED_SETS).find((m) => DEVOTED_SETS[+m].includes(id)) ?? 0);
 /** The week's piece (week 0 = 2026-11-09), as the server gives it. */
@@ -235,217 +229,6 @@ export function random(keepFace: number): Fig {
 
 // --- drawing (viewBox 0 0 200 262; the ground at y 250) ---
 let uid = 0;
-/** The anime finish (owner 2026-12-23, "anime quality for the whole character"): hard-edged cel shadows from one light at
- *  the top left, anime eyes (the white shaded under the lid, a lit iris, two catch lights, the lid's line), hands with a
- *  thumb and fingers, the robe's folds. Owner pick "A" (2026-12-23). OFF here: this branch only
- *  carries the attitudes' drawing, and the living characters' part of the finish (Android, iPhone) is on
- *  claude/char-moments, where it is on; merging that branch, take its line (docs/class.md). */
-let ANIME = false;
-export const setAnime = (on: boolean) => { ANIME = on; };
-/** The gold standard finish (rulebook sec 14 + 17; Marwan "ok" 2026-12-24, on the bench until he approves it): every
- *  shade a hard step that leans 14 degrees towards violet (warm skin goes rosy, white cloth lavender), a third deep tone
- *  only where two shades meet, brows that act with each feeling, oval eyes under a heavier lid, sleeves outlined where
- *  they cross cloth of their own colour, the robe's folds and the beard's shadow on the chest. */
-let GS = false;
-/** Today's look, cleaned (2026-12-24: resting hands smaller at the hips, the arms hanging in front of the robe with a
- *  deep line round the sleeve). REJECTED by the owner the same day ("the arm is like hanging, sticking from the body";
- *  "I want to keep the today"): off, kept only for the bench. The character is Today's look as it is. */
-let CLEAN = false;
-export const setClean = (on: boolean) => { CLEAN = on; };
-const tidy = () => GS || CLEAN;
-/** White and near-white cloth, which needs its edge kept on a light ground. */
-const lightCloth = (c: string) => hsl(c)[2] > .9;
-const GOLD_ORIG = new Map<Pair, Pair>();
-function hsl(hex: string): [number, number, number] {
-  const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
-  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
-  if (!d) return [0, 0, l];
-  const s2 = d / (1 - Math.abs(2 * l - 1));
-  const h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  return [h * 60, s2, l];
-}
-function hex(h: number, s2: number, l: number): string {
-  h = ((h % 360) + 360) % 360; s2 = Math.max(0, Math.min(1, s2)); l = Math.max(0, Math.min(1, l));
-  const c = (1 - Math.abs(2 * l - 1)) * s2, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = l - c / 2;
-  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
-  const v = (q: number) => Math.round((q + m) * 255);
-  return `#${((1 << 24) | (v(r) << 16) | (v(g) << 8) | v(b)).toString(16).slice(1)}`;
-}
-/** A shade step of `base`: `dl` darker, its hue turned `dh` degrees towards violet (265°) the short way round. A
- *  white or grey shades to lavender. */
-export function goldShade(base: string, dl = .1, dh = 14, ds = .04): string {
-  const [h, s2, l] = hsl(base);
-  if (s2 < .08) return hex(250, .45, l - dl * .85);
-  const to = 265, diff = ((to - h + 540) % 360) - 180;
-  // (a saturated colour keeps its saturation, never louder than .8: a vivid blue's shade must not turn electric)
-  return hex(h + Math.sign(diff) * Math.min(Math.abs(diff), dh), Math.min(s2 + ds, Math.max(s2 - .1, .8)), l - dl);
-}
-/** The deep tone: where two shades meet (under the beard, a sleeve crossing the robe, the neck). */
-const deepOf = (shadeHex: string) => goldShade(shadeHex, .09, 8, -.1);
-export function setGold(on: boolean) {
-  GS = on;
-  for (const list of [SKIN, CLOTH, HAIR, HEADC]) for (const pr of list) {
-    if (!GOLD_ORIG.has(pr)) GOLD_ORIG.set(pr, [pr[0], pr[1]]);
-    const o = GOLD_ORIG.get(pr)!;
-    pr[1] = on ? (list === SKIN ? goldShade(o[0], .065, 8, -.2) : goldShade(o[0], .1)) : o[1];
-  }
-}
-// ---------- gold standard costume sample (rulebook 14.2 + 18): the brass fanous, worn by the user's own character.
-// Bench only (`setSuit`): nothing in the app sets it until Marwan approves. The suit rides on the covered-head parts (its
-// dome is the cape, its window the face opening) and the robe (its glass), so it turns at every angle like they do.
-let SUIT = '';
-/** The flame on the dome copies the face (the costume's joke): a calm flame, a dancing one when he laughs, tall on a wow,
- *  a tiny dim one with a curl of smoke when he is sleepy. `SUIT_FLAME` scales it for the moments (0 = out). */
-let SUIT_XP: Xp | null = null, SUIT_FLAME = 1, SUIT_NOTOP = false;
-/** A still's attitude (attitudes.ts): where the eyes look (−1..1 each way) and the arms of a turned body (pose units,
- *  [screen-left = the character's right, screen-right]), set only while one figure is drawn. */
-/** An attitude's touch on its face: the lids lifted (a soft open look instead of half-closed), a closed smile. */
-let LOOK: { lid?: number; smile?: boolean } | null = null;
-let GAZE: [number, number] | null = null, ATT_ARMS: [ArmS | null, ArmS | null] | null = null;
-/** A turned body's forearms that lie over a hijab's cape (drawn after the head, as poseArms' `front`). */
-let TURN_FORE = '';
-export function setSuit(name: string, flame = 1) { SUIT = name; SUIT_FLAME = flame; }
-export const suitOn = () => !!SUIT;
-/** The flame alone (u units, its base at the dome's tip), for a moment that lifts it off the dome. */
-export function suitFlameSvg(xp: Xp | null, k = 1): string { const a = SUIT_XP, b = SUIT_FLAME; SUIT_XP = xp; SUIT_FLAME = k; try { return suitFlame(); } finally { SUIT_XP = a; SUIT_FLAME = b; } }
-const BR = { b: '#F2B33A', sh: '#C77A2A', dp: '#8E4A1C', lt: '#FFD979', hole: '#7A3A12' };
-const TEAL_G = { b: '#3CCFBC', sh: '#22A3A0', lt: '#8AEADB' }, SLEEVE_G: Pair = ['#1E8C88', '#156070'], RUBY_G = { b: '#E8475F', sh: '#A82852', lt: '#FF8C9A' };
-const LAMP = { b: '#FFE7A0', core: '#FFF8DC' };
-const LANTERN_DOME = 'M0,-100 C12,-86 28,-78 48,-66 C78,-46 90,-8 86,30 C84,56 80,76 76,90 L78,98 Q79,108 68,108 L-68,108 Q-79,108 -78,98 L-76,90 C-80,76 -84,56 -86,30 C-90,-8 -78,-46 -48,-66 C-28,-78 -12,-86 0,-100 Z';
-/** A star-shaped piercing in the brass with the lamp's light coming through. */
-const pierce = (x: number, y: number, r = 5) => `<path d="${star4(x, y, r * 1.5)}" fill="${BR.hole}"/><path d="${star4(x, y - .6, r * .9)}" fill="${LAMP.core}"/>`;
-
-// The two ideas set aside (gold 2 sheet): a paper lantern that squeezes like an accordion, and a storm lantern whose glass
-// fogs up when he breathes (he wipes a peephole with his sleeve).
-const PAPER_DOME = 'M0,-96 C56,-96 92,-50 92,6 C92,62 56,108 0,108 C-56,108 -92,62 -92,6 C-92,-50 -56,-96 0,-96 Z';
-const STORM_DOME = 'M0,-92 C50,-92 80,-42 80,8 C80,58 58,94 52,108 L-52,108 C-58,94 -80,58 -80,8 C-80,-42 -50,-92 0,-92 Z';
-const PAPER = { b: '#FFE9C2', sh: '#F2B880', rib: '#E39A5C', red: '#D9443F', redSh: '#A82A3A' };
-const IRON = { b: '#4A5563', sh: '#2E3742', lt: '#7D8A9A' };
-function paperDome(opening: boolean, flat: number): string {
-  const d = PAPER_DOME;
-  let s = `<path d="${d}" fill="${PAPER.b}"/>`;
-  if (celOn() && !flat) s += cel(d, PAPER.sh, -18, -8);
-  s += clipped(d, Array.from({ length: 11 }, (_, i) => { const y = -86 + i * 19; return `<path d="M-100,${y} Q0,${y + 10} 100,${y}" fill="none" stroke="${PAPER.rib}" stroke-width="2.6" opacity=".8"/>`; }).join(''));
-  s += rr(-34, -104, 68, 14, 5, PAPER.redSh) + rr(-34, -106, 68, 11, 5, PAPER.red) + rr(-40, 100, 80, 14, 5, PAPER.redSh) + rr(-40, 98, 80, 11, 5, PAPER.red);
-  if (opening) s += `<ellipse cx="0" cy="8" rx="50" ry="56" fill="#7A3A12"/>`;
-  if (!SUIT_NOTOP) s += `<path d="M0,-106 V-122" stroke="${PAPER.redSh}" stroke-width="3"/><circle cx="0" cy="-128" r="7" fill="none" stroke="${PAPER.red}" stroke-width="3.4"/>`;
-  return s;
-}
-function stormDome(opening: boolean, flat: number): string {
-  const d = STORM_DOME;
-  let s = `<path d="${d}" fill="#CDEFF5" opacity="${opening ? .0 : .55}"/>`;
-  s += clipped(d, [-56, -26, 26, 56].map((x) => `<path d="M${x * .3},-96 Q${x * 1.15},10 ${x * .9},112" fill="none" stroke="${IRON.sh}" stroke-width="4"/>`).join(''));
-  s += `<path d="${d}" fill="none" stroke="${IRON.sh}" stroke-width="4"/>` + rr(-58, 98, 116, 14, 5, IRON.sh) + rr(-58, 96, 116, 11, 5, IRON.b);
-  if (!SUIT_NOTOP) s += rr(-26, -102, 52, 12, 5, IRON.b) + `<path d="M-30,-100 Q0,-140 30,-100" fill="none" stroke="${IRON.sh}" stroke-width="4"/>`;
-  return s;
-}
-/** The glass over his face: a sheen, a fog patch from his breath and the peephole he wiped in it. */
-function stormGlass(): string {
-  const d = STORM_DOME;
-  return `<path d="${d}" fill="#CDEFF5" opacity=".22"/>` + clipped(d, `<path fill-rule="evenodd" d="M-80,10 C-60,-10 -20,0 0,20 C30,40 70,20 80,30 L80,110 L-80,110 Z M-30,30 a26,16 0 1 0 52,0 a26,16 0 1 0 -52,0 Z" fill="#FFFFFF" opacity=".55"/>`)
-    + `<path d="M-50,-60 C-62,-36 -66,-10 -62,14" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".8"/>`;
-}
-function otherBody(P: Plan, back: boolean): string {
-  const y1 = 116, y2 = P.hem - 22, W = 120;
-  if (SUIT === 'paper') return rr(-W, y1 - 12, 2 * W, y2 - y1 + 40, 0, PAPER.b) + Array.from({ length: 5 }, (_, i) => `<path d="M-120,${y1 + i * 16} Q0,${y1 + i * 16 + 8} 120,${y1 + i * 16}" fill="none" stroke="${PAPER.rib}" stroke-width="2.6"/>`).join('') + rr(-W, y2 + 4, 2 * W, 26, 0, PAPER.red);
-  void back;
-  return rr(-W, y1 - 12, 2 * W, y2 - y1 + 40, 0, '#C9473B') + rr(-W, y1 - 12, 2 * W, 10, 0, '#F2B33A') + rr(-W, y2, 2 * W, 8, 0, '#F2B33A') + `<circle cx="0" cy="${(y1 + y2) / 2}" r="9" fill="#F2B33A"/>`;
-}
-/** The finial (a brass knob on the dome's tip) and the flame over it. */
-const suitTop = () => `<path d="M-7,-96 L7,-96 L4,-106 L-4,-106 Z" fill="${BR.sh}"/><circle cx="0" cy="-110" r="6.5" fill="${BR.b}"/><circle cx="-2" cy="-112" r="2.2" fill="${BR.lt}"/>` + suitFlame();
-function suitFlame(): string {
-  if (SUIT_FLAME <= 0) return '';
-  const xp = SUIT_XP, k = SUIT_FLAME;
-  const h = (xp === 'wow' ? 46 : xp === 'laugh' ? 34 : xp === 'happy' ? 31 : xp === 'sleepy' ? 13 : xp === 'set' ? 29 : 27) * k;
-  const w = (xp === 'wow' ? 11 : xp === 'sleepy' ? 7 : 12) * Math.min(1.2, .6 + .4 * k), y0 = -118, lean = xp === 'happy' ? 3 : xp === 'kind' ? -2 : 0;
-  const tear = (hh: number, ww: number, dx: number) => `M0,${y0} C${-ww},${y0} ${-ww},${n2(y0 - hh * .45)} ${n2(dx)},${n2(y0 - hh)} C${ww},${n2(y0 - hh * .45)} ${ww},${y0} 0,${y0} Z`;
-  const go = xp === 'sleepy' ? .5 : 1;
-  let s = [[1.1, .07], [.82, .12], [.56, .2]].map(([r, op]) => `<circle cx="0" cy="${n2(y0 - h * .4)}" r="${n2(h * r)}" fill="#FFD27A" opacity="${n2(op * go)}"/>`).join('');
-  s += `<path d="${tear(h, w, lean)}" fill="#FF8A2B"/><path d="${tear(h * .66, w * .62, lean * .6)}" fill="#FFC53D"/><path d="${tear(h * .34, w * .34, 0)}" fill="#FFF6C8"/>`;
-  // laughing: a second little tip dances beside the first
-  if (xp === 'laugh') s += `<path d="M5,${y0 - 6} C11,${y0 - 10} 12,${y0 - 20} 10,${n2(y0 - h * .8)} C6,${y0 - 18} 2,${y0 - 12} 5,${y0 - 6} Z" fill="#FFB238"/>`;
-  if (xp === 'wow') s += `<path d="${star4(14, y0 - h * .8, 5)}" fill="#FFF3B0"/>`;
-  if (xp === 'sleepy') s += `<path d="M1,${y0 - 16} q-6,-6 0,-12 q6,-6 0,-12" fill="none" stroke="#B9B2D6" stroke-width="2.6" stroke-linecap="round" opacity=".8"/>`;
-  return s;
-}
-/** The dome: brass with its cel shade, pierced stars, a teal band set with ruby glass, the finial and the flame. `opening`:
- *  the front (the face's window cut through it); the back has more piercings where the window was. */
-function suitDome(opening: boolean, flat: number): string {
-  const d = LANTERN_DOME;
-  let s = `<path d="${d}" fill="${BR.b}"/>`;
-  if (celOn() && !flat) s += cel(d, BR.sh, -16, -7);
-  // ridges down the dome (the panels of the beaten brass), a step deeper
-  s += clipped(d, [-58, -30, 30, 58].map((x) => `<path d="M${x * .2},-100 Q${x * 1.05},-30 ${x},126" fill="none" stroke="${BR.sh}" stroke-width="3" opacity=".55"/>`).join(''));
-  const holes: [number, number][] = [[-20, -74], [0, -82], [20, -74], [-42, -58], [42, -58], [-64, -28], [64, -28], [-70, 4], [70, 4], [-72, 40], [72, 40]];
-  if (!opening) holes.push([0, -50], [-26, -30], [26, -30], [0, -8], [-36, 10], [36, 10], [-18, 36], [18, 36], [0, 60]);
-  s += holes.map(([x, y]) => pierce(x, y)).join('');
-  // the teal band at the base with its ruby glass, then the brass skirt with rivets
-  const band = 'M-90,76 H90 V92 H-90 Z';
-  s += clipped(d, `<path d="${band}" fill="${TEAL_G.sh}"/><path d="${band}" fill="${TEAL_G.b}" transform="translate(0 -3)"/>`
-    + (opening ? [-64, -32, 32, 64] : [-64, -32, 0, 32, 64]).map((x) => `<ellipse cx="${x}" cy="84" rx="7" ry="6" fill="${RUBY_G.sh}"/><ellipse cx="${x - 1}" cy="83" rx="5" ry="4.4" fill="${RUBY_G.b}"/><circle cx="${x - 2.6}" cy="81.4" r="1.6" fill="#fff"/>`).join('')
-    + [-60, -30, 0, 30, 60].map((x) => `<circle cx="${x}" cy="100" r="2.6" fill="${BR.dp}"/>`).join(''));
-  // the dark inside behind the face (seen round its edges)
-  if (opening) s += `<path d="${capsuleD(0, 49, -44, 58)}" fill="#5A2A10"/>`;
-  // (turned, the finial and the flame stand flat on the tip: carried round the dome's profile they thinned to a line)
-  if (!SUIT_NOTOP) s += suitTop();
-  // one warm highlight streak on the lit side of the dome
-  if (celOn() && !flat) s += `<path d="M-62,-18 C-60,-42 -48,-58 -30,-70" fill="none" stroke="${BR.lt}" stroke-width="6" stroke-linecap="round"/>`;
-  return s;
-}
-/** The window's frame round the face: a pointed brass arch with a sill under the chin (never over the eyes or brows). */
-function suitFrame(): string {
-  const inner = 'M-44,62 L-44,-8 Q-42,-34 0,-50 Q42,-34 44,-8 L44,62 Z';
-  const outer = 'M-54,70 L-54,-10 Q-52,-42 0,-62 Q52,-42 54,-10 L54,70 Z';
-  let s = `<path fill-rule="evenodd" d="${outer} ${inner}" fill="${BR.sh}"/><path fill-rule="evenodd" d="${outer} ${inner}" fill="${BR.b}" transform="translate(-2 -2)"/>`;
-  s += `<path d="${inner}" fill="none" stroke="${BR.dp}" stroke-width="2.4"/>`;
-  s += rr(-58, 60, 116, 12, 4, BR.sh) + rr(-58, 58, 116, 9, 4, BR.b) + `<circle cx="0" cy="-56" r="3.4" fill="${RUBY_G.b}"/>`;
-  return s;
-}
-/** The lantern's body over the torso (u units): a brass collar under the dome, a warm glass middle with its eight-point
- *  star (the light belly), teal glass either side, brass mullions and a stepped brass base. */
-function suitBody(P: Plan, back = false): string {
-  const y1 = (P.kid ? 104 : 108) + 8, y2 = P.hem - 22, W = 120;
-  let s = rr(-W, y1, 2 * W, y2 - y1, 0, TEAL_G.b);
-  // side glass: lighter towards the middle where the lamp is
-  s += rr(-W, y1, W - 22, y2 - y1, 0, TEAL_G.sh) + rr(-60, y1, 38, y2 - y1, 0, TEAL_G.b) + rr(22, y1, 38, y2 - y1, 0, TEAL_G.b) + rr(22, y1, W - 22, y2 - y1, 0, TEAL_G.sh) + rr(40, y1, 20, y2 - y1, 0, TEAL_G.b);
-  // the warm middle pane and its star
-  s += rr(-22, y1, 44, y2 - y1, 0, LAMP.b);
-  const cy = (y1 + y2) / 2;
-  s += `<g transform="translate(0 ${n2(cy)})"><g fill="${BR.sh}"><rect x="-11" y="-11" width="22" height="22"/><rect x="-11" y="-11" width="22" height="22" transform="rotate(45)"/></g><g fill="${LAMP.core}"><rect x="-7" y="-7" width="14" height="14"/><rect x="-7" y="-7" width="14" height="14" transform="rotate(45)"/></g></g>`;
-  if (!back) s += `<path d="M-14,${y1 + 8} L-15,${y1 + 22}" stroke="#fff" stroke-width="3.4" stroke-linecap="round" opacity=".8"/>`;
-  // brass: mullions, the collar under the dome, the stepped base
-  s += [-22, 22, -60, 60].map((x) => rr(x - 3.5, y1, 7, y2 - y1, 2, BR.b) + rr(x + 1, y1, 2.5, y2 - y1, 1, BR.sh)).join('');
-  s += rr(-W, y1 - 12, 2 * W, 14, 0, BR.b) + rr(-W, y1 - 2, 2 * W, 4, 0, BR.sh);
-  s += rr(-W, y2, 2 * W, 30, 0, BR.b) + rr(-W, y2 + 12, 2 * W, 5, 0, BR.sh) + [-48, -16, 16, 48].map((x) => `<circle cx="${x}" cy="${y2 + 6}" r="2.6" fill="${BR.dp}"/>`).join('');
-  return s;
-}
-/** The fanous's flared brass base (wider than the robe, like the tray a lantern stands on) with its ruby glass:
- *  the lantern's silhouette at the hem, drawn outside the robe's clip. */
-function suitFlare(P: Plan, back = false): string {
-  const hw = P.hemW, yb = P.hem - 9, w1 = hw + 11, w2 = hw + 2, h = 13;
-  const tray = `M${-w1},${yb} L${w1},${yb} L${w2},${yb + h} L${-w2},${yb + h} Z`;
-  let s = `<path d="${tray}" fill="${BR.sh}" transform="translate(0 3)"/><path d="${tray}" fill="${BR.b}"/>`
-    + `<path d="M${-w1},${yb} L${w1},${yb} L${w1 - 1.5},${yb + 4} L${-w1 + 1.5},${yb + 4} Z" fill="${BR.lt}"/>`
-    + `<path d="M${-w2 - 2},${yb + h - 5} L${w2 + 2},${yb + h - 5} L${w2},${yb + h} L${-w2},${yb + h} Z" fill="${BR.dp}" opacity=".55"/>`;
-  s += [-.62, -.21, .21, .62].map((u) => { const x = n2(u * hw); return `<ellipse cx="${x}" cy="${yb + 8}" rx="5" ry="3.8" fill="${RUBY_G.sh}"/><ellipse cx="${x}" cy="${yb + 7.4}" rx="3.6" ry="2.6" fill="${RUBY_G.b}"/>`; }).join('');
-  void back;
-  return s;
-}
-/** The cel shapes (not the eyes) are left out of the turned drawings, which carry their own core shade (TSH) that stays
- *  with the light while the body turns under it. */
-let CEL = true;
-const celOn = () => ANIME && CEL;
-function noCel<T>(fn: () => T): T { const was = CEL; CEL = false; try { return fn(); } finally { CEL = was; } }
-function withCel<T>(fn: () => T): T { const was = CEL; CEL = true; try { return fn(); } finally { CEL = was; } }
-/** Drawing a turned still (an attitude): its arms keep today's sleeves and hands (the cel step, the hand with its thumb
- *  and creases), which the turnaround leaves flat because its body's shade cannot follow a turn. */
-let STILL_TURN = false;
-/** The part of shape `d` that the light at the top left does not reach (a hard-edged cel shadow): `d` less itself moved
- *  `(dx, dy)` towards the light. `tf`: a transform the shape is drawn with. */
-function cel(d: string, c: string, dx = -10, dy = -7, tf = ''): string {
-  const id = `fg${++uid}`, t = tf ? ` transform="${tf}"` : '';
-  return `<clipPath id="${id}"><path d="${d}"${t}/></clipPath><g clip-path="url(#${id})"><g${t}><path fill-rule="evenodd" fill="${c}" transform="translate(${dx} ${dy})" d="M-999,-999H999V999H-999Z${d}"/></g></g>`;
-}
 /** A shape in two tones: the shade underneath, the base shifted up-left and clipped to the shape. v5: flat colour
  *  only, no outline and no gradient. While a robe is drawn onto the v5 body (ROBE5), the robe's own outline is the v5
  *  torso, so it is one flat fill, and the old lap is left to the v5 body. */
@@ -974,7 +757,6 @@ function robeOf(f: Fig, robe: string, hem: number, sit: boolean): string {
 
 /** The sleeve colour: the outfit's, the champion's (white thobe / black abaya) or the robe of light's emerald. */
 function sleeve(f: Fig): Pair {
-  if (SUIT) return SUIT === 'paper' ? [PAPER.red, PAPER.redSh] : SUIT === 'storm' ? [IRON.b, IRON.sh] : SLEEVE_G;
   if (f.outfit === 7) return ['#16a37a', '#0a5a43'];
   if (f.outfit === 23) return ['#c02d44', '#6e1424'];
   if (f.outfit === 24) return ['#3b2b96', '#170f4a'];
@@ -1804,16 +1586,6 @@ const OLD = (P: Plan) => `translate(0 ${P.top}) scale(${P.sx} ${P.sy}) translate
 const rr = (x: number, y: number, w: number, h: number, r: number, c: string, extra = '') =>
   `<rect x="${n2(x)}" y="${n2(y)}" width="${n2(w)}" height="${n2(h)}" rx="${n2(Math.min(r, w / 2, h / 2))}" fill="${c}"${extra ? ' ' + extra : ''}/>`;
 const cap = (pts: number[][], w: number, c: string) => `<polyline points="${pts.map((p) => n2(p[0]) + ',' + n2(p[1])).join(' ')}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
-/** Takes out the group that starts with `open` (its own nested groups with it): [that group, the rest]. */
-function takeGroup(svg: string, open: string): [string, string] {
-  const i = svg.indexOf(open);
-  if (i < 0) return ['', svg];
-  let d = 0, j = i;
-  const re = /<g[\s>]|<\/g>/g;
-  re.lastIndex = i;
-  for (let m = re.exec(svg); m; m = re.exec(svg)) { d += m[0] === '</g>' ? -1 : 1; if (!d) { j = m.index + 4; break; } }
-  return j > i ? [svg.slice(i, j), svg.slice(0, i) + svg.slice(j)] : ['', svg];
-}
 const capsuleD = (cx: number, hw: number, y0: number, y1: number) => `M${n2(cx - hw)},${n2(y0 + hw)} A${n2(hw)},${n2(hw)} 0 0 1 ${n2(cx + hw)},${n2(y0 + hw)} L${n2(cx + hw)},${n2(y1 - hw * .8)} Q${n2(cx + hw)},${y1} ${n2(cx + hw * .2)},${y1} L${n2(cx - hw * .2)},${y1} Q${n2(cx - hw)},${y1} ${n2(cx - hw)},${n2(y1 - hw * .8)} Z`;
 /** The torso: a half-circle top, straight sides that flare a little, a soft hem (u units, or the old box units). */
 function torsoD(P: Plan, old = false): string {
@@ -1822,50 +1594,10 @@ function torsoD(P: Plan, old = false): string {
   return `M${X(-W)},${Y(cy)} A${rx},${ry} 0 0 1 ${X(W)},${Y(cy)} L${X(hw)},${Y(hem - 16)} Q${X(hw)},${Y(hem)} ${X(hw - 16)},${Y(hem)} L${X(-hw + 16)},${Y(hem)} Q${X(-hw)},${Y(hem)} ${X(-hw)},${Y(hem - 16)} Z`;
 }
 const SHOE = '#6B4530';
-let HEAD_P: Profile | null = null;
-/** The head's half-width at height y (its outline, as the turn carries it). */
-const headHalf = (y: number) => (HEAD_P ??= new Profile([`<path d="${HEADPATH}"/>`])).at(y);
-/** The robe's outline as a turn shows it: the torso narrowed by `m` (√(cos²ψ + 0.84² sin²ψ) for the robe itself, less
- *  for a line inside it). */
-/** The inside of hair that hangs round the back (a rounded rect, as the standing figure draws it), turned: the back
- *  half of a round section seen from in front, so in the front view it is exactly the flat shape (its dark inside showing
- *  beside the head or the neck) and turning it slides round behind with its section. Its outside (`turnSvg` of the back,
- *  which folds away out of view) comes over it as the turn goes on. */
-function insideTurn(x: number, y: number, w: number, h: number, r: number, fill: string, psi: number, prof: Profile, k: number): string {
-  const cs = Math.cos(psi), sn = Math.sin(psi), pts: [number, number][] = [];
-  const arc = (cx: number, cy: number, a0: number) => { for (let i = 0; i <= 8; i++) { const a = a0 + (i / 8) * (Math.PI / 2); pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } };
-  const edge = (x0: number, y0: number, x1: number, y1: number) => { for (let i = 1; i < 12; i++) pts.push([x0 + ((x1 - x0) * i) / 12, y0 + ((y1 - y0) * i) / 12]); };
-  arc(x + w - r, y + r, -Math.PI / 2); edge(x + w, y + r, x + w, y + h - r);
-  arc(x + w - r, y + h - r, 0); edge(x + w - r, y + h, x + r, y + h);
-  arc(x + r, y + h - r, Math.PI / 2); edge(x, y + h - r, x, y + r);
-  arc(x + r, y + r, Math.PI); edge(x + r, y, x + w - r, y);
-  const d = pts.map(([px, py], i) => { const R = prof.at(py), z = -k * Math.sqrt(Math.max(0, R * R - px * px)); return `${i ? 'L' : 'M'}${n2(px * cs + z * sn)},${n2(py)}`; }).join('');
-  return `<path d="${d}Z" fill="${fill}"/>`;
-}
-function torsoSil(P: Plan, m: number): string {
-  const W = P.W, cy = P.top + W, hw = P.hemW, hem = P.hem, X = (u: number) => n2(u * m);
-  return `M${X(-W)},${cy} A${n2(Math.max(0.5, W * m))},${W} 0 0 1 ${X(W)},${cy} L${X(hw)},${hem - 16} Q${X(hw)},${hem} ${X(hw - 16)},${hem} L${X(-hw + 16)},${hem} Q${X(-hw)},${hem} ${X(-hw)},${hem - 16} Z`;
-}
-
-/** The robe's outline as a polygon (its shoulder arc sampled), narrowed by m, its side s narrowed again by q (which may go
- *  past the middle): the part of the robe that stands in front of an arm going round behind it. The near edge keeps the
- *  robe's own shape (a cut straight down showed as a hard line across the sleeve and the hair). */
-function robeCover(P: Plan, m: number, s: number, q: number, qs = q): string {
-  const W = P.W, cy = P.top + W, hw = P.hemW, hem = P.hem, pts: number[][] = [];
-  for (let i = 0; i <= 16; i++) { const a = Math.PI * (1 - i / 16); pts.push([W * Math.cos(a), cy - W * Math.sin(a), q]); }
-  // (`qs`: the side below the shoulder's arc and the hem, which may lag the arc so the side runs clear of a hand)
-  pts.push([hw, hem - 16, qs], [hw - 4, hem - 4, qs], [hw - 16, hem, qs], [-hw + 16, hem, qs], [-hw + 4, hem - 4, qs], [-hw, hem - 16, qs]);
-  return 'M' + pts.map(([x, y, k]) => `${n2(x * s > 0 ? x * m * k : x * m)},${n2(y)}`).join(' L') + ' Z';
-}
-/** The robe's half width at height y (its outline: the shoulder arc, then the sides out to the hem). */
-function robeHalf(P: Plan, y: number): number {
-  const W = P.W, cy = P.top + W;
-  return y <= cy ? Math.sqrt(Math.max(0, W * W - (cy - y) ** 2)) : W + (P.hemW - W) * Math.min(1, (y - cy) / Math.max(1, P.hem - 16 - cy));
-}
 
 // ---------- arms and hands (u units)
-type Hand = 'fist' | 'wave' | 'cup' | 'palm' | 'thumb' | 'point' | 'raise' | 'grip';
-type ArmS = { x: number; y: number; hand?: Hand; bend?: number; elbow?: number[]; front?: boolean; elbowIn?: boolean; /** a turned still's hand behind the back */ back?: boolean };
+type Hand = 'fist' | 'wave' | 'cup' | 'palm' | 'thumb' | 'point' | 'raise';
+type ArmS = { x: number; y: number; hand?: Hand; bend?: number; elbow?: number[]; front?: boolean; elbowIn?: boolean };
 /** A two-piece arm (equal capsules sharing an elbow) from the shoulder S0 to the hand H. */
 function armPts(S0: number[], H: number[], bend: number, sd: number, elbowIn?: boolean, EL?: number[]) {
   const dx = H[0] - S0[0], dy = H[1] - S0[1], d = Math.hypot(dx, dy) || 1;
@@ -1881,16 +1613,9 @@ function armPts(S0: number[], H: number[], bend: number, sd: number, elbowIn?: b
 /** A hand: a big circle, fingers only for a wave, a point or a thumbs up; a cupped palm for du'a. */
 function hand5(h: number[], ang: number, type: Hand, S: string, sd: number): string {
   const [x, y] = h, r = 25;
-  if (type === 'wave' || type === 'point') {
-    // A palm, four fingers and a thumb (hands.ts: the players draw the same shapes): open and fanned for a wave, a fist
-    // with the index straight out on the side that is up for a point.
-    const Sd = SKIN.find(([a]) => a === S)?.[1] ?? shade(S, -.12);
-    const H = type === 'wave' ? openHandSpec(sd < 0 ? -1 : 1, 1.15) : pointSpec(sd * (Math.cos(ang) * sd < 0 ? 1 : -1) < 0 ? -1 : 1);
-    return `<g transform="translate(${n2(x)} ${n2(y)}) rotate(${n2(ang * 180 / Math.PI)})">${handSvg(H, S, Sd)}</g>`;
-  }
-  if (type === 'grip' && ANIME) {
-    const Sd = SKIN.find(([a]) => a === S)?.[1] ?? shade(S, -.12);
-    return `<g transform="translate(${n2(x)} ${n2(y)})">${handSvg(gripSpec(sd < 0 ? 1 : -1), S, Sd)}</g>`;
+  if (type === 'wave') {
+    const base = [x - Math.cos(ang) * 10, y - Math.sin(ang) * 10];
+    return [-62, -24, 10, 44].map((a, i) => { const aa = ang + a * Math.PI / 180 * -sd, L = [30, 40, 40, 32][i]; return cap([base, [base[0] + Math.cos(aa) * L, base[1] + Math.sin(aa) * L]], 17.5, S); }).join('');
   }
   if (type === 'cup') return `<g transform="translate(${n2(x)},${n2(y)}) rotate(${n2(sd * 8)})"><path d="M-23,-9 Q-23,-13 -19,-13 L19,-13 Q23,-13 23,-9 Q23,15 0,15 Q-23,15 -23,-9 Z" fill="${S}"/></g>`;
   if (type === 'raise') {
@@ -1902,46 +1627,16 @@ function hand5(h: number[], ang: number, type: Hand, S: string, sd: number): str
   if (type === 'thumb') {
     // A thumbs up that cannot be misread: a squarer fist with two finger creases (one shade darker) and the thumb
     // rising from its inner top corner, leaning a little outward (a lone digit in the middle read as a raised finger).
-    const Sd = SKIN.find(([a]) => a === S)?.[1] ?? shade(S, -.12);
-    return `<g transform="translate(${n2(x)} ${n2(y)})">${handSvg(thumbSpec(sd < 0 ? 1 : -1), S, Sd)}</g>`;
+    const Sd = SKIN.find(([a]) => a === S)?.[1] ?? shade(S, -.12), i = -sd;
+    const crease = (yy: number) => `<path d="M${n2(x - i * 20)},${n2(yy)} L${n2(x + i * 4)},${n2(yy)}" stroke="${Sd}" stroke-width="3.2" stroke-linecap="round"/>`;
+    return cap([[x + i * 11, y - 8], [x + i * 8, y - r - 20]], 17, S) + rr(x - 23, y - 17, 46, 40, 16, S) + crease(y + 2) + crease(y + 12);
   }
-  // Gold: a hand hanging at rest is relaxed (fingers together, a little curled, the thumb in front towards the body),
-  // smaller than a fist, so it reads as a hand at the hip, never a paddle.
-  if (ANIME && tidy() && type === 'fist' && Math.sin(ang) > .55) return restHand(x, y, ang, S, sd);
-  if (celOn()) return animeHand(x, y, ang, S, sd);
+  if (type === 'point') {
+    const ux = Math.cos(ang), uy = Math.sin(ang), nx = -uy * sd, ny = ux * sd, top = ny < 0 ? 1 : -1;
+    const bx = x + nx * top * 9, by = y + ny * top * 9;
+    return `<circle cx="${n2(x)}" cy="${n2(y)}" r="${r}" fill="${S}"/>` + cap([[bx, by], [bx + ux * 41, by + uy * 41]], 16.7, S);
+  }
   return `<circle cx="${n2(x)}" cy="${n2(y)}" r="${r}" fill="${S}"/>`;
-}
-/** The anime hand at rest or raised: a palm with the fingers together (two creases part them), the thumb on the side
- *  towards the body (or the head, raised), and its underside a hard step darker. Drawn along the forearm's angle. */
-function animeHand(x: number, y: number, ang: number, S: string, sd: number): string {
-  const Sd = SKIN.find(([a]) => a === S)?.[1] ?? shade(S, -.12), sn = Math.sin(ang);
-  const t = Math.abs(sn) > .3 ? Math.sign(sd * sn) || 1 : Math.sign(-Math.cos(ang)) || 1;
-  // (local units: x out along the forearm, y across it; t = the side the thumb is on)
-  const palm = `M-15,-15 Q-15,-19 -7,-19.5 L7,-20 Q25,-20 25,0 Q25,20 7,20 L-7,19.5 Q-15,19 -15,15 Z`;
-  const thumb = `M-9,${-t * 13} Q-2,${-t * 26} 9,${-t * 24} Q15,${-t * 22.5} 12,${-t * 17} Q6,${-t * 13} 1,${-t * 9} Z`;
-  const cr = (yy: number, x0: number) => `<path d="M${x0},${yy} L22,${yy}" stroke="${Sd}" stroke-width="2.6" stroke-linecap="round"/>`;
-  const id = `fg${++uid}`;
-  return `<g transform="translate(${n2(x)} ${n2(y)}) rotate(${n2(ang * 180 / Math.PI)})"><path d="${palm}" fill="${S}"/><clipPath id="${id}"><path d="${palm}"/></clipPath>`
-    + `<g clip-path="url(#${id})"><path d="M-30,${t * 10} Q6,${t * 15} 40,${t * 7} L40,${t * 40} L-30,${t * 40} Z" fill="${Sd}"/></g>`
-    + FIST_CREASES(t).map(([yy, x0]) => cr(yy, x0)).join('')
-    + `<path d="${thumb}" fill="${S}"/><path d="M-1,${-t * 11} Q5,${-t * 15.5} 10,${-t * 16.5}" fill="none" stroke="${Sd}" stroke-width="2.6" stroke-linecap="round"/></g>`;
-}
-let HANDK = 1;
-function restHand(x: number, y: number, ang: number, S: string, sd: number): string {
-  const Sd = SKIN.find(([a]) => a === S)?.[1] ?? shade(S, -.12), t = sd;
-  // (local units: x down the forearm to the fingertips, y across it; t = the side towards the body, where the palm faces
-  // and the thumb lies in front). A soft mitten widening from the wrist, the fingers' tips curling in towards the palm,
-  // two short finger lines at the tip, the thumb a lobe in front; one hard shade away from the light.
-  const Y = (v: number) => n2(v * t);
-  const palm = `M-12,${Y(-11)} C2,${Y(-15)} 17,${Y(-15.5)} 23.5,${Y(-7)} C28,${Y(-1)} 27,${Y(9)} 19,${Y(12.5)} C11,${Y(15.5)} 0,${Y(14)} -12,${Y(11)} Z`;
-  const thumb = `M-7,${Y(8)} C-1,${Y(19)} 9,${Y(21)} 14,${Y(16.5)} C17,${Y(13)} 12,${Y(9)} 5,${Y(6.5)} Z`;
-  // the light from the top left, in the hand's own units
-  const c = Math.cos(ang), sn = Math.sin(ang), lx = -10 * c - 7 * sn, ly = 10 * sn - 7 * c;
-  const id = `fg${++uid}`, id2 = `fg${++uid}`;
-  const shadeIn = (d: string, cid: string) => `<clipPath id="${cid}"><path d="${d}"/></clipPath><g clip-path="url(#${cid})"><path fill-rule="evenodd" fill="${Sd}" transform="translate(${n2(lx * .55)} ${n2(ly * .55)})" d="M-99,-99H99V99H-99Z${d}"/></g>`;
-  return `<g transform="translate(${n2(x)} ${n2(y)}) rotate(${n2(ang * 180 / Math.PI)})${HANDK !== 1 ? ` scale(${HANDK})` : ''}"><path d="${palm}" fill="${S}"/>${shadeIn(palm, id)}`
-    + `<path d="M15.5,${Y(-9)} Q21.5,${Y(-7.5)} 24.5,${Y(-3)} M13,${Y(-2.5)} Q19,${Y(-1.5)} 24,${Y(2.5)}" fill="none" stroke="${Sd}" stroke-width="2.3" stroke-linecap="round"/>`
-    + `<path d="${thumb}" fill="${S}"/>${shadeIn(thumb, id2)}</g>`;
 }
 /** A watch on the wrist (round 5's accessory): a dark band across the sleeve's end with a gold face. */
 function watch5(W: number[], ang: number): string {
@@ -1956,15 +1651,12 @@ const foreCast = (pts: number[][], c: string) => {
 };
 /** A whole front arm's shade on the robe: none round the shoulder (it rose there as a lump by the collar), starting a
  *  little way down the upper arm, then the full rim to the wrist. */
-const armCast = (pts: number[][], c: string, w = 48) => {
+const armCast = (pts: number[][], c: string) => {
   const [S, N] = pts, d = Math.hypot(N[0] - S[0], N[1] - S[1]) || 1, k = Math.min(.45, 14 / d);
   const s0 = [S[0] + (N[0] - S[0]) * k, S[1] + (N[1] - S[1]) * k], W = pts[pts.length - 1];
-  return `<path d="M${[s0, ...pts.slice(1)].map((q) => `${n2(q[0])},${n2(q[1])}`).join(' L')}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"/>`
-    + `<circle cx="${n2(W[0])}" cy="${n2(W[1])}" r="${w / 2}" fill="${c}"/>`;
+  return `<path d="M${[s0, ...pts.slice(1)].map((q) => `${n2(q[0])},${n2(q[1])}`).join(' L')}" fill="none" stroke="${c}" stroke-width="48" stroke-linejoin="round"/>`
+    + `<circle cx="${n2(W[0])}" cy="${n2(W[1])}" r="24" fill="${c}"/>`;
 };
-/** Gold: a sleeve over the robe casts its shade away from the light (down and right) and keeps a thin deep line round
- *  its edge, so a white sleeve on a white thobe reads as an arm (rulebook 17.3: a line where same colours overlap). */
-const goldArmCast = (pts: number[][], c: string) => `<g transform="translate(4 5)">${armCast(pts, c, 46)}</g>${armCast(pts, deepOf(c), 43)}`;
 /** One arm. `part`: the whole arm, or the upper arm / forearm alone (a hijab's cape covers the upper arm and the
  *  forearm lies over it). `front`: across the body, it casts one shade step onto the torso so a white sleeve still
  *  reads on a white thobe (`over`: a cape's outline, for a forearm lying over it); `rim` gives the same step all round (the rig's arms turn, so no fixed clip can follow them). */
@@ -1982,28 +1674,17 @@ function arm5(P: Plan, k: Pair, skin: string, sd: number, a: ArmS, o: { part?: '
   // (On the cape only: below it the whole arm, drawn first, already casts it on the robe.)
   // A hanging arm casts the same step on the robe where it lies over it (friend streak report 2026-12-08: a sleeve in
   // the robe's own colour vanished into it and the hands looked loose beside the hem).
-  else if (!a.front && part === 'all') { const id = `fg${++uid}`; g += `<clipPath id="${id}"><path d="${torsoD(P)}"/></clipPath><g clip-path="url(#${id})">${tidy() ? goldArmCast(pts, k[1]) : armCast(pts, k[1])}</g>`; }
-  else if (a.front && (part !== 'fore' || o.over)) { const id = `fg${++uid}`; g += `<clipPath id="${id}"><path d="${part === 'fore' ? o.over : torsoD(P)}"/></clipPath><g clip-path="url(#${id})">${part === 'fore' ? foreCast(pts, k[1]) : part === 'upper' ? cap(pts, 48, k[1]) : tidy() ? goldArmCast(pts, k[1]) : armCast(pts, k[1])}</g>`; }
-  HANDK = P.kid ? .84 : 1;
+  else if (!a.front && part === 'all') { const id = `fg${++uid}`; g += `<clipPath id="${id}"><path d="${torsoD(P)}"/></clipPath><g clip-path="url(#${id})">${armCast(pts, k[1])}</g>`; }
+  else if (a.front && (part !== 'fore' || o.over)) { const id = `fg${++uid}`; g += `<clipPath id="${id}"><path d="${part === 'fore' ? o.over : torsoD(P)}"/></clipPath><g clip-path="url(#${id})">${part === 'fore' ? foreCast(pts, k[1]) : part === 'upper' ? cap(pts, 48, k[1]) : armCast(pts, k[1])}</g>`; }
   if (part !== 'upper' && ht !== 'wave') g += hand5(H, A.ang, ht, skin, sd);
-  // (anime: the sleeve's underside a hard step darker, the lit cloth laid over it towards the light)
-  // (clean: light cloth keeps a soft deep edge so a white sleeve reads on a white ground, and the lit cloth stays inside the
-  // sleeve's outline instead of poking past it on the lit side, where it left the sleeve's edge broken)
-  if (CLEAN && lightCloth(k[0])) g += cap(pts, 42.4, deepOf(k[1]));
-  const lo = CLEAN ? -2.4 : -3.5;
-  g += celOn() ? cap(pts, 38, k[1]) + `<g transform="translate(${lo} ${lo})">${cap(pts, 31, k[0])}</g>` : cap(pts, 38, k[0]);
+  g += cap(pts, 38, k[0]);
   const W = pts[pts.length - 1];
-  // Gold: every sleeve ends in a cuff (rulebook 14.1), a band a step deeper than the sleeve, so the sleeve has a clean
-  // end above the hand.
-  if (GS && part !== 'upper' && !o.cuff && ht !== 'wave') o = { ...o, cuff: SUIT ? BR.b : goldShade(k[0], .06, 8) };
   if (part !== 'upper' && o.cuff) { const p = pts[pts.length - 2], dd = Math.hypot(W[0] - p[0], W[1] - p[1]) || 1, ux = (W[0] - p[0]) / dd, uy = (W[1] - p[1]) / dd; g += `<line x1="${n2(W[0] - ux * 13)}" y1="${n2(W[1] - uy * 13)}" x2="${n2(W[0] - ux * 3)}" y2="${n2(W[1] - uy * 3)}" stroke="${o.cuff}" stroke-width="38"/>`; }
   if (part !== 'upper' && o.watch) g += watch5(W, A.ang);
   if (part !== 'upper' && ht === 'wave') g += hand5(W, A.ang, 'wave', skin, sd);
   return g;
 }
-/** Gold: the arms hang close beside the robe with a soft bend at the elbow, the hands at the hips touching the robe's
- *  edge (not paddles held out from the body), so the silhouette reads arm, hand, robe. */
-const restArm = (P: Plan, sd: number): ArmS => (tidy() ? { x: sd * (P.kid ? (CLEAN && !GS ? 64 : 58.5) : 70), y: P.kid ? 152 : 178, bend: .1 } : { x: sd * P.rest[0], y: P.rest[1] });
+const restArm = (P: Plan, sd: number): ArmS => ({ x: sd * P.rest[0], y: P.rest[1] });
 /** The cuff band of the robes that have one. */
 const cuffOf = (f: Fig) => f.outfit === 23 ? '#FFC800' : f.outfit === 24 || f.outfit === 26 ? '#FFD84A' : f.outfit === 7 || f.outfit === 25 ? '#f2c14e' : f.outfit === 27 ? '#e6cd8a' : f.outfit === 28 ? '#9e2a2b' : f.outfit === 29 ? '#cfd8ff' : f.outfit === 30 ? '#d8dde8' : DV_CUFF[f.outfit] ?? '';
 
@@ -2018,7 +1699,7 @@ const TWO = (l: [number, number], r: [number, number], m: [number, number], s: n
  *  (dl / dr, u units) and the item shows. */
 const HOLD: Record<number, HoldSpec> = {
   1: ONE([126, 200], [50, 128], 1.5),                                        // masbaha, hanging from the hand
-  2: TWO([66, 206], [134, 206], [0, 146], 1.5, { dl: [-2, 12], dr: [2, 12], lh: 'grip', rh: 'grip' }), // an open mushaf, held from below
+  2: TWO([66, 206], [134, 206], [0, 146], 1.5, { dl: [-4, 16], dr: [4, 16] }), // an open mushaf
   3: TWO([76, 202], [124, 202], [0, 165], 1.5, { top: true, dl: [-14, 4], dr: [14, 4] }), // the book stand (sitting), the mushaf over the hands
   5: ONE([142, 196], [90, 118], 1.6),                                        // lantern
   6: ONE([142, 196], [90, 118], 1.6),                                        // golden lantern
@@ -2026,12 +1707,12 @@ const HOLD: Record<number, HoldSpec> = {
   8: ONE([152, 122], [70, 60], 1.1),                                         // crescent balloon, the hand raised
   9: ONE([142, 196], [90, 118], 1.6),                                        // fanous
   10: TWO([66, 204], [146, 176], [0, 140], 1.4),                             // suhoor drum and its stick
-  11: TWO([68, 206], [132, 206], [0, 150], 1.5, { dl: [2, 14], dr: [-2, 14], lh: 'grip', rh: 'grip' }), // plate of dates
+  11: TWO([68, 206], [132, 206], [0, 150], 1.5, { dl: [2, 14], dr: [-2, 14] }), // plate of dates
   12: TWO([80, 204], [120, 204], [0, 158], 1.6, { dl: [-4, 20], dr: [4, 20] }), // mabkhara
   13: TWO([70, 214], [160, 206], [16, 140], 1.6, { top: true, dl: [0, 10], dr: [6, 2] }), // finjan and dallah, over the hands
   14: TWO([70, 214], [138, 196], [8, 140], 1.6, { top: true, dl: [0, 10], dr: [6, 2] }), // tea glass and teapot, over the hands
   15: TWO([84, 206], [116, 206], [0, 160], 1.5, { dl: [-2, 12], dr: [2, 12] }), // bouquet
-  16: TWO([68, 210], [132, 210], [0, 150], 1.5, { dl: [0, 10], dr: [0, 10], lh: 'grip', rh: 'grip' }), // Eid gift
+  16: TWO([68, 210], [132, 210], [0, 150], 1.5, { dl: [0, 10], dr: [0, 10] }), // Eid gift
   17: ONE([140, 222], [54, 132], 1.6, { top: true }),                     // rosewater, over the hand
   18: ONE([142, 186], [88, 116], 1.5),                                       // mishkat
   19: TWO([86, 210], [114, 210], [0, 150], 1.6, { dl: [-6, 16], dr: [6, 16] }), // orb of the heavens
@@ -2095,21 +1776,10 @@ function holdParts(f: Fig, P: Plan, capeOver: boolean, ride = false): { back: st
     item = `<g class="fg-item" data-o="${H.o[0]} ${H.o[1]}" transform="translate(${n2(mu)} ${n2(mv)}) scale(${s}) translate(${-H.o[0]} ${-H.o[1]})">${item}</g>`;
   }
   const sides: [number, [number, number] | null | undefined, Hand | undefined, [number, number] | undefined, [number, number] | undefined][] = [[-1, H?.l, H?.lh, H?.dl, H?.el], [1, H?.r, H?.rh, H?.dr, H?.er]];
-  let arms = '', foreArms = '', upper = '', rest = '';
+  let arms = '', foreArms = '', upper = '';
   for (const [sd, o, hd, nd, eo] of sides) {
     const watchOn = sd === watchSide;
-    // A free hand hangs at the side in front of the robe, its sleeve shaded where it lies over it (profile report
-    // 2026-12-24: hung behind the body, the hand poked out past the hem alone, like a tail).
-    if (!H || !o) {
-      const ra = restArm(P, sd);
-      if (!tidy()) rest += arm5(P, k, skin, sd, ra, { watch: watchOn, cuff });
-      // Gold: outlined where it crosses the robe.
-      // (under a cape the whole resting arm goes under it, the hand a little closer in, so the sleeve comes straight
-      // down out of the cape's edge instead of lying over the cape or jutting out from under it like a pad)
-      else if (capeOver) upper += arm5(P, k, skin, sd, { ...ra, x: sd * (P.kid ? 52 : 60), y: ra.y + 4 }, { watch: watchOn, cuff });
-      else arms += arm5(P, k, skin, sd, ra, { watch: watchOn, cuff });
-      continue;
-    }
+    if (!H || !o) { back += arm5(P, k, skin, sd, restArm(P, sd), { watch: watchOn, cuff }); continue; }
     let [x, y] = at(o);
     if (nd) { x += nd[0] * kx; y += nd[1] * ky; }
     const inFront = Math.abs(x) < P.W + 8 || y < P.top + 40;
@@ -2122,8 +1792,6 @@ function holdParts(f: Fig, P: Plan, capeOver: boolean, ride = false): { back: st
   // The hands go over what they hold, except a small thing held up (`top`: a cup, a bottle), which the v5 hands and
   // sleeves would hide: it goes over them, the hand peeking out behind it.
   const over = (a: string, it: string) => (H?.top ? a + it : it + a);
-  // (`fg-ab`: the free arm, which the bendy player takes off when it moves its own.)
-  if (rest) front += `<g class="fg-ab">${rest}</g>`;
   if (capeOver) { front += upper + arms; fore += over(foreArms, item); arms = ''; }
   else front += over(arms, item);
   return { back, front, fore };
@@ -2132,11 +1800,7 @@ function holdParts(f: Fig, P: Plan, capeOver: boolean, ride = false): { back: st
 // ---------- eyes and mouth (u units, on the head)
 type EyeP = { lookX?: number; lookY?: number; pupil?: number; lid?: number; lidTilt?: number; cheek?: number; closed?: 'happy' | 'calm' | 'squeeze'; sparkle?: number; wink?: number; lash?: boolean };
 type MouthP = { shape: 'smile' | 'flat' | 'frown' | 'grin' | 'o' | 'open'; open?: number; side?: number };
-const EYE = '#FFFFFF', PUPIL = '#3C3C3C', MOUTH_V5 = '#B03A3A', TONGUE_V5 = '#F15A5A';
-/** Gold: the mouth's inside a deep warm brown, the tongue rose (rulebook 14.1). */
-const mouthIn = () => (GS ? '#6A2630' : MOUTH_V5), tongueC = () => (GS ? '#E7707F' : TONGUE_V5);
-/** The anime eye's colours: the iris's shaded top, its body, its lit bottom; the pupil and the lid's line; the white's shade. */
-const IRIS = ['#3B2416', '#6E4529', '#B98250'], PUPIL_A = '#22160F', EYE_SH = '#D9E0EE';
+const EYE = '#FFFFFF', PUPIL = '#3C3C3C', MOUTH = '#B03A3A', TONGUE = '#F15A5A';
 function eye5(cx: number, cy: number, side: number, e: EyeP, S: string, F: string): string {
   const w = 30, H0 = 40, x = cx - w / 2;
   const lid = Math.max(0, Math.min(1, e.lid || 0));
@@ -2153,60 +1817,19 @@ function eye5(cx: number, cy: number, side: number, e: EyeP, S: string, F: strin
   const ps = e.pupil || 1;
   const pw = 13 * ps, ph = 20 * ps;
   const pcx = cx + Math.max(-1, Math.min(1, e.lookX || 0)) * (w / 2 - pw / 2 - 2.5), pcy = top + h / 2 - 6 + Math.max(-1, Math.min(1, e.lookY || 0)) * 8;
-  const oval = (c: string, grow = 0) => GS ? `<ellipse cx="${n2(cx)}" cy="${n2(top + h / 2)}" rx="${n2(w / 2 + grow)}" ry="${n2(h / 2 + grow)}" fill="${c}"/>` : rr(x - grow, top - grow, w + 2 * grow, h + 2 * grow, w / 2 + grow, c);
-  let g = oval(EYE);
+  let g = rr(x, top, w, h, w / 2, EYE);
   let inner = rr(pcx - pw / 2, pcy - ph / 2, pw, ph, pw / 2, PUPIL) + `<circle cx="${n2(pcx + 3.4)}" cy="${n2(pcy - 5.5 * ps)}" r="${n2(3.3 * ps)}" fill="#fff"/>`;
   if (e.sparkle) inner += `<circle cx="${n2(pcx - 3)}" cy="${n2(pcy + 5)}" r="1.8" fill="#fff"/>`;
-  if (ANIME) {
-    // The anime eye: the white shaded under the upper lid, an iris darker at its top and lit along its bottom, the pupil,
-    // a large catch light up on the light's side and a small one under it (a second light, never a star).
-    const iw = 18 * ps, ih = 26 * ps, ix = pcx - iw / 2, iy = pcy - ih / 2 + 1, ic = `fg${++uid}`;
-    inner = `<path d="M${n2(x - 2)},${n2(top - 2)} H${n2(x + w + 2)} V${n2(top + 12)} Q${n2(cx)},${n2(top + 19)} ${n2(x - 2)},${n2(top + 12)} Z" fill="${EYE_SH}"/>`
-      + `<clipPath id="${ic}"><rect x="${n2(ix)}" y="${n2(iy)}" width="${n2(iw)}" height="${n2(ih)}" rx="${n2(iw / 2)}"/></clipPath>`
-      + rr(ix, iy, iw, ih, iw / 2, IRIS[1]) + `<g clip-path="url(#${ic})">`
-      + `<ellipse cx="${n2(pcx)}" cy="${n2(iy + ih * .78)}" rx="${n2(iw * .5)}" ry="${n2(ih * .36)}" fill="${IRIS[2]}"/>`
-      + `<rect x="${n2(ix - 2)}" y="${n2(iy - 2)}" width="${n2(iw + 4)}" height="${n2(ih * .36 + 2)}" fill="${IRIS[0]}"/>`
-      + rr(pcx - 4.6 * ps, pcy - 6.6 * ps, 9.2 * ps, 14 * ps, 4.6 * ps, PUPIL_A) + '</g>'
-      + `<ellipse cx="${n2(pcx + 3.6 * ps)}" cy="${n2(pcy - 5.6 * ps)}" rx="${n2(3.9 * ps)}" ry="${n2(4.8 * ps)}" fill="#fff"/>`
-      + `<circle cx="${n2(pcx - 3.4 * ps)}" cy="${n2(pcy + 6.4 * ps)}" r="${n2(1.9 * ps)}" fill="#fff"/>`;
-    if (e.sparkle) inner += `<path d="${star4(pcx - 4 * ps, pcy - 7 * ps, 3 * ps)}" fill="#fff"/>`;
-  }
-  g += `<clipPath id="${id}">${oval('#000')}</clipPath><g clip-path="url(#${id})"><g class="fg-pu">${inner}</g></g>`;
-  // The lid and the cheek's push are skin over the eye only, held to the eye by a clip a hair larger than it (covering its
-  // soft edge): spilling past it, they painted a block of skin over a beard once the head turned.
-  const lc = `fg${++uid}`, lw = (lid > .02 || (e.cheek || 0) > .02) ? `<clipPath id="${lc}">${oval('#000', 1.2)}</clipPath>` : '';
-  let over = '';
+  g += `<clipPath id="${id}"><rect x="${n2(x)}" y="${n2(top)}" width="${w}" height="${h}" rx="${w / 2}"/></clipPath><g clip-path="url(#${id})"><g class="fg-pu">${inner}</g></g>`;
   if (lid > .02) {
     const ly = top - 1 + (h + 2) * lid, t = (e.lidTilt || 0) * 10;
     const yo = ly + t, yi = ly - t, xl = x - 3, xr = x + w + 3;
     const yl = side < 0 ? yo : yi, yr = side < 0 ? yi : yo;
-    // (anime: the lid's edge sags a little in the middle, relaxed, so a lowered lid never reads as a frown)
-    over += ANIME ? `<path d="M${n2(xl)},${n2(top - 3)} L${n2(xr)},${n2(top - 3)} L${n2(xr)},${n2(yr)} Q${n2(cx)},${n2((yl + yr) / 2 + 5)} ${n2(xl)},${n2(yl)} Z" fill="${S}"/>`
-      : `<path d="M${n2(xl)},${n2(top - 3)} L${n2(xr)},${n2(top - 3)} L${n2(xr)},${n2(yr)} L${n2(xl)},${n2(yl)} Z" fill="${S}"/>`;
+    g += `<path d="M${n2(xl)},${n2(top - 3)} L${n2(xr)},${n2(top - 3)} L${n2(xr)},${n2(yr)} L${n2(xl)},${n2(yl)} Z" fill="${S}"/>`;
   }
   if ((e.cheek || 0) > .02) {
     const c = e.cheek || 0, cyy = bot - h * .5 * c;
-    over += `<path d="M${n2(x - 3)},${n2(bot + 3)} L${n2(x - 3)},${n2(cyy + 7)} Q${n2(cx)},${n2(cyy - 9 * c)} ${n2(x + w + 3)},${n2(cyy + 7)} L${n2(x + w + 3)},${n2(bot + 3)} Z" fill="${S}"/>`;
-  }
-  if (over) g += `${lw}<g clip-path="url(#${lc})">${over}</g>`;
-  if (ANIME) {
-    // The lid's line: along the top of the open eye, or along a lowered lid's edge, a touch past the outer corner.
-    // A tapered stroke: thin at the inner corner, fullest past the middle, closing at the outer one.
-    const ly = top - 1 + (h + 2) * lid, t = (e.lidTilt || 0) * 10, yo = ly + t, yi = ly - t;
-    if (lid > .02) {
-      const ym = (yi + yo) / 2 + 2.5;
-      g += `<path d="M${n2(cx - side * 14)},${n2(yi + .5)} Q${n2(cx)},${n2(ym + 1.2)} ${n2(cx + side * 16)},${n2(yo + 1.5)} Q${n2(cx)},${n2(ym - 2.6)} ${n2(cx - side * 14)},${n2(yi + .5)} Z" fill="${PUPIL_A}"/>`;
-    } else {
-      // sampled round the eye's top from the inner corner over to just past the outer one
-      const c0 = top + 15, out: string[] = [], inn: string[] = [];
-      for (let k = 0; k <= 14; k++) {
-        const q = k / 14, th = Math.PI * (side < 0 ? 0.12 + 0.92 * q : 0.88 - 0.92 * q);
-        const wd = (GS ? 1.3 : 1) + (GS ? 5.4 : 4.2) * Math.sin(Math.PI * Math.min(1, q * 1.25)) ** .7 * (q > .8 ? 1 - (q - .8) * 2.6 : 1);
-        const ro = 15 + wd * .78, ri = 15 - wd * .22, c = Math.cos(th), sn2 = Math.sin(th);
-        out.push(`${n2(cx + c * ro)},${n2(c0 - sn2 * ro)}`); inn.unshift(`${n2(cx + c * ri)},${n2(c0 - sn2 * ri)}`);
-      }
-      g += `<path d="M${out.join(' L')} L${inn.join(' L')} Z" fill="${PUPIL_A}"/>`;
-    }
+    g += `<path d="M${n2(x - 3)},${n2(bot + 3)} L${n2(x - 3)},${n2(cyy + 7)} Q${n2(cx)},${n2(cyy - 9 * c)} ${n2(x + w + 3)},${n2(cyy + 7)} L${n2(x + w + 3)},${n2(bot + 3)} Z" fill="${S}"/>`;
   }
   // Lashes (round 5's eye shape 2): one soft flick at the outer corner.
   if (e.lash) g += cap([[cx + side * 12, top + 8], [cx + side * 20, top + 1]], 5, PUPIL);
@@ -2215,15 +1838,6 @@ function eye5(cx: number, cy: number, side: number, e: EyeP, S: string, F: strin
 function mouth5(mx: number, my: number, m: MouthP, F: string, onDark: string | null): string {
   const k = m.shape, sd = m.side || 1, W = 17;
   let a = Math.max(0, Math.min(1, m.open == null ? 1 : m.open));
-  if (GS && onDark && (k === 'smile' || k === 'flat')) {
-    // Gold: inside a beard the mouth is always open enough to read: a small smile, a skin lip round its dark inside and
-    // the top teeth (a sleepy or flat one smaller, no teeth).
-    const op = k === 'flat' ? .45 : 1, L = mx - (k === 'flat' ? 9 : 14) * sd, R = mx + (k === 'flat' ? 9 : 15) * sd;
-    const d = `M${n2(L)},${n2(my - 3)} Q${n2(mx)},${n2(my - 1 - 2 * op)} ${n2(R)},${n2(my - 5 - 2 * op)} Q${n2(mx + 2 * sd)},${n2(my + 2 + 9 * op)} ${n2(L)},${n2(my - 3)} Z`;
-    const id = `fg${++uid}`;
-    return `<path d="${d}" fill="none" stroke="${onDark}" stroke-width="5.5" stroke-linejoin="round"/><path d="${d}" fill="${mouthIn()}"/>`
-      + (k === 'flat' ? '' : `<clipPath id="${id}"><path d="${d}"/></clipPath><g clip-path="url(#${id})">${rr(mx - 20, my - 12, 40, 9 + op * 1.5, 2, '#fff')}<ellipse cx="${n2(mx + 2 * sd)}" cy="${n2(my + 8)}" rx="7" ry="3.4" fill="${tongueC()}"/></g>`);
-  }
   if (k === 'smile' || k === 'flat') {
     const d = k === 'flat' ? `M${n2(mx - W * .7)},${my + 1} Q${n2(mx)},${my + 3} ${n2(mx + W * .7)},${my - 1}`
       : `M${n2(mx - W * sd)},${my - 3} Q${n2(mx - 2 * sd)},${my + 11} ${n2(mx + W * sd)},${my - 7}`;
@@ -2235,11 +1849,9 @@ function mouth5(mx: number, my: number, m: MouthP, F: string, onDark: string | n
   // The 'o' sits a little lower and smaller, clear of the nose (it touched it on a surprised face).
   if (k === 'o') { const r = 6 + 4 * a; H = 10 + 10 * a; d = `M${n2(mx - r)},${my - 2} a${n2(r)},${n2(H / 2)} 0 1 0 ${n2(2 * r)},0 a${n2(r)},${n2(H / 2)} 0 1 0 ${n2(-2 * r)},0Z`; }
   else { if (k === 'grin') { a = .42; } H = 6 + 13 * a; const L = mx - W * sd, R = mx + (W + 3) * sd; d = `M${n2(L)},${my - 4} Q${n2(mx)},${my - 6} ${n2(R)},${my - 8} Q${n2(R - sd)},${n2(my - 4 + H)} ${n2(mx + 2 * sd)},${n2(my - 4 + H)} Q${n2(L + sd)},${n2(my - 4 + H - 2)} ${n2(L)},${my - 4} Z`; }
-  let g = `<clipPath id="${id}"><path d="${d}"/></clipPath><path d="${d}" fill="${mouthIn()}"/><g clip-path="url(#${id})">`;
-  // (the teeth as wide and tall as the mouth needs, no more: clipped anyway, but a turned head places the mouth by its
-  // shapes' box, and a band reaching far above it set the mouth out past the beard's edge in profile)
-  if (k !== 'o') g += rr(mx - 22, my - 12, 44, 12 - 1 + 4.5 * Math.min(1, a + .3), 3, '#fff');
-  if (k !== 'grin') g += `<ellipse cx="${n2(mx + 2 * sd)}" cy="${n2(my - 4 + H + 2)}" rx="10" ry="${n2(3 + 4 * a)}" fill="${tongueC()}"/>`;
+  let g = `<clipPath id="${id}"><path d="${d}"/></clipPath><path d="${d}" fill="${MOUTH}"/><g clip-path="url(#${id})">`;
+  if (k !== 'o') g += rr(mx - 30, my - 30, 60, 30 - 1 + 4.5 * Math.min(1, a + .3), 3, '#fff');
+  if (k !== 'grin') g += `<ellipse cx="${n2(mx + 2 * sd)}" cy="${n2(my - 4 + H + 2)}" rx="10" ry="${n2(3 + 4 * a)}" fill="${TONGUE}"/>`;
   g += '</g>';
   return g;
 }
@@ -2274,8 +1886,7 @@ function look5(f: Fig, xp: Xp | null): { e: EyeP; m: MouthP; nod: number; brow: 
     // Phase 2 (the v5 feelings sheet): grateful, shy, determined, excited, relief, listening, a yawn.
     case 'thanks': e.closed = 'happy'; m = { shape: 'smile', side: 1 }; nod = -.3; break;
     case 'shy': e.lookX = 1; e.lid = .18; e.cheek = .4; m = { shape: 'smile', side: 1 }; break;
-    // Determined = a building grin (lids a little down, cheeks up), never a glare (24 Dec: the old tilt read as cross).
-    case 'set': e.lid = .26; e.lidTilt = -.22; e.cheek = .45; m = { shape: 'grin', side: m.side || 1 }; break;
+    case 'set': e.lid = .32; e.lidTilt = -.7; m = { shape: 'smile', side: 1 }; break;
     // Wide happy eyes; the sparkle in them only on women and children (never star eyes on a man).
     case 'excited': e.cheek = .4; e.pupil = 1.12; if (f.body !== MAN) e.sparkle = 1; m = { shape: 'grin', side: m.side || 1 }; break;
     case 'relief': e.closed = 'calm'; m = beard ? { shape: 'open', open: .3 } : { shape: 'o', open: .35 }; break;
@@ -2284,82 +1895,45 @@ function look5(f: Fig, xp: Xp | null): { e: EyeP; m: MouthP; nod: number; brow: 
     // Reading (the room): lids lowered, pupils down at the mushaf in the hands, the head bowed a little.
     case 'read': e.lid = .42; e.lookY = 1; e.lookX = 0; e.cheek = .2; m = { shape: 'smile', side: 1 }; nod = .35; break;
   }
-  if (GAZE) { e.lookX = GAZE[0]; e.lookY = GAZE[1]; }
-  if (LOOK) { if (LOOK.lid !== undefined && !e.closed) e.lid = LOOK.lid; if (LOOK.smile) m = { shape: 'smile', side: m.side || 1 }; }
   return { e, m, nod, brow };
 }
 /** Eyes, brows, nose, mouth and cheek marks for one feeling (u units). */
-/** Gold brows for each feeling: [lift (u, up < 0), tilt (degrees, inner end up > 0), arch 0..1]. Thick rounded slabs as
- *  wide as an eye in a darker hair colour (rulebook 14.1), tilting at most 20°; they act with the eyes, so a kind face's
- *  inner ends rise and a set face's come down a little (determined, never cross). */
-const GOLD_BROW: Partial<Record<Xp | 'none', [number, number, number]>> = {
-  none: [0, 3, .45], calm: [1, 4, .4], happy: [-3, 2, .75], laugh: [-5, 6, .95], wow: [-8, 5, 1], set: [-1, -4, .5],
-  sleepy: [3, 2, .2], kind: [-2, 13, .55], proud: [-1, -4, .5], star: [-5, 4, .9], think: [-3, 0, .6], excited: [-5, 3, .85],
-  thanks: [-2, 9, .6], shy: [-1, 10, .5], relief: [-1, 9, .5], listen: [-3, 6, .55], yawn: [-4, 8, .6], dua: [0, 8, .45],
-  peace: [0, 6, .45], wink: [-2, -2, .6], aside: [-2, 3, .6], read: [2, 4, .35],
-};
-function goldBrows(f: Fig, xp: Xp | null, covered: boolean, dy: number, parts: boolean): string {
-  const [lift0, tilt, arch] = GOLD_BROW[xp ?? 'none'] ?? GOLD_BROW.none!;
-  const hat = !covered && [1, 3, 6, 7, 8, 9].includes(f.head);
-  // Under a brim or a hijab's band the brows rise only as far as the cloth (it would hide them).
-  const lift = covered || hat ? Math.max(lift0, -2) + 1.5 : lift0;
-  const hc = f.age === 1 && f.hairC < 5 ? HAIR[5][0] : HAIR[f.hairC][0];
-  const c = goldShade(hc, .08, 6), X = (dx: number) => dx * (covered ? .88 : 1);
-  let g = '';
-  for (const d of [-1, 1]) {
-    const bx = X(d * 19.5), by = -31 + dy + lift, hw = 14.5, ins = bx - d * hw, out = bx + d * hw, a = arch * 5.5;
-    // A slab thicker at the inner end, tapering to a rounded outer end, bowed upwards by the arch.
-    const fine = f.body === WOMAN || f.body === GIRL, tIn = fine ? 3.7 : 4.6, tOut = fine ? 2.5 : 3.2;
-    const path = `M${n2(ins)},${n2(by - tIn)} Q${n2(bx)},${n2(by - a - tIn - 1)} ${n2(out)},${n2(by - tOut)} `
-      + `Q${n2(out + d * 3.4)},${n2(by)} ${n2(out)},${n2(by + tOut)} Q${n2(bx)},${n2(by - a + tIn - 1)} ${n2(ins)},${n2(by + tIn)} `
-      + `Q${n2(ins - d * 4.4)},${n2(by)} ${n2(ins)},${n2(by - tIn)} Z`;
-    const rot = xp === 'think' && d > 0 ? -10 : d * tilt;
-    const b = `<path d="${path}" fill="${c}" transform="rotate(${n2(rot)} ${n2(bx)} ${n2(by)})"/>`;
-    g += parts ? `<g data-p="b${d + 1}">${b}</g>` : b;
-  }
-  return g;
-}
-function features5(f: Fig, xp: Xp | null, covered: boolean, beard: boolean, parts = false, brows: 'in' | 'out' | 'only' = 'in'): string {
-  if (brows === 'only') return GS && !f.brows && f.face !== 2 ? goldBrows(f, xp, covered, look5(f, xp).nod * 7, false) : '';
+function features5(f: Fig, xp: Xp | null, covered: boolean, beard: boolean): string {
   const [S, Sd] = SKIN[f.skin], F = FEAT[f.skin];
   const { e, m, nod, brow } = look5(f, xp);
   const open = m.shape === 'open' || m.shape === 'grin' || m.shape === 'o';
   const dy = nod * 7, ey = -2 + dy, my = (beard ? 41 : 36) + (m.shape === 'o' ? 6 : open ? -3 : 0) + dy, X = (dx: number) => dx * (covered ? .88 : 1);
   let s = '';
-  // Turned (headTurn): each part marked, so it goes round the head on its own (turnWarp.ts turnRigid `parts`).
-  const P = (k: string, svg: string) => (parts && svg ? `<g data-p="${k}">${svg}</g>` : svg);
   // Cheek marks (round 5): blush, freckles, both, or a rosier blush.
-  if (f.cheeks === 1 || f.cheeks === 3 || f.cheeks === 4) for (const d of [-1, 1]) s += P(`c${d + 1}`, rr(X(d * 30) - 12, 18 + dy, 24, f.cheeks === 4 ? 14 : 11, 6, '#FF8FA3', 'opacity=".5"'));
-  if (f.cheeks === 2 || f.cheeks === 3) for (const d of [-1, 1]) s += P(`c${d + 1}`, [[-6, 20], [2, 24], [8, 19]].map(([a, b]) => `<circle cx="${n2(X(d * 30) + a)}" cy="${n2(b + dy)}" r="2.2" fill="${Sd}"/>`).join(''));
+  if (f.cheeks === 1 || f.cheeks === 3 || f.cheeks === 4) for (const d of [-1, 1]) s += rr(X(d * 30) - 12, 18 + dy, 24, f.cheeks === 4 ? 14 : 11, 6, '#FF8FA3', 'opacity=".5"');
+  if (f.cheeks === 2 || f.cheeks === 3) for (const d of [-1, 1]) s += [[-6, 20], [2, 24], [8, 19]].map(([a, b]) => `<circle cx="${n2(X(d * 30) + a)}" cy="${n2(b + dy)}" r="2.2" fill="${Sd}"/>`).join('');
   // Closed or winking eyes never blink (a blink would flatten their arcs into lines).
-  s += `<g class="fg-eyes${e.closed || e.wink ? ' shut' : ''}">${[-1, 1].map((d) => P(`e${d + 1}`, eye5(X(d * 19.5), ey, d, e, S, F))).join('')}</g>`;
-  if (GS && !f.brows && brows === 'in') s += goldBrows(f, xp, covered, dy, parts);
+  s += `<g class="fg-eyes${e.closed || e.wink ? ' shut' : ''}">${[-1, 1].map((d) => eye5(X(d * 19.5), ey, d, e, S, F)).join('')}</g>`;
   // Brows (round 5, none by default): rounded bars in the hair's colour that lift with surprise.
   if (f.brows) {
     const hc = f.age === 1 && f.hairC < 5 ? HAIR[5][0] : HAIR[f.hairC][0];
     for (const d of [-1, 1]) {
       const bx = X(d * 19.5), by = -30 + dy + brow - (e.closed ? -2 : 0), tilt = d * (xp === 'think' && d > 0 ? -8 : 0);
-      s += P(`b${d + 1}`, f.brows === 3 ? `<path d="M${n2(bx - 13)},${n2(by + 4)} Q${n2(bx)},${n2(by - 6)} ${n2(bx + 13)},${n2(by + 4)}" fill="none" stroke="${hc}" stroke-width="6" stroke-linecap="round" transform="rotate(${tilt} ${n2(bx)} ${n2(by)})"/>`
-        : `<g transform="rotate(${tilt} ${n2(bx)} ${n2(by)})">${rr(bx - 13, by - (f.brows === 2 ? 4.5 : 3), 26, f.brows === 2 ? 9 : 6, 4.5, hc)}</g>`);
+      s += f.brows === 3 ? `<path d="M${n2(bx - 13)},${n2(by + 4)} Q${n2(bx)},${n2(by - 6)} ${n2(bx + 13)},${n2(by + 4)}" fill="none" stroke="${hc}" stroke-width="6" stroke-linecap="round" transform="rotate(${tilt} ${n2(bx)} ${n2(by)})"/>`
+        : `<g transform="rotate(${tilt} ${n2(bx)} ${n2(by)})">${rr(bx - 13, by - (f.brows === 2 ? 4.5 : 3), 26, f.brows === 2 ? 9 : 6, 4.5, hc)}</g>`;
     }
   }
   // Smile lines for an older look.
-  if (f.age === 1) for (const d of [-1, 1]) s += P(`l${d + 1}`, `<path d="M${n2(X(d * 38))},${n2(-6 + dy)} q${d * 4},6 0,12" fill="none" stroke="${Sd}" stroke-width="3" stroke-linecap="round"/>`);
+  if (f.age === 1) for (const d of [-1, 1]) s += `<path d="M${n2(X(d * 38))},${n2(-6 + dy)} q${d * 4},6 0,12" fill="none" stroke="${Sd}" stroke-width="3" stroke-linecap="round"/>`;
   if (f.head === 5) return s;   // a niqab covers the nose and mouth
-  s += P('m', mouth5(X(5 * (m.side || 1)), my, m, F, beard ? S : null));
-  s += P('n', (beard ? rr(-10, 13 + dy, 20, 17, 8.5, S) : GS ? rr(-7.5, 12 + dy, 15, 12.5, 6.2, shade(S, -.06)) : rr(-9, 11 + dy, 18, 15, 7.5, F))
-    + (celOn() ? `<path d="M${beard ? 4 : 3},${n2((beard ? 28 : 24.5) + dy)} Q${beard ? 10 : 9},${n2((beard ? 25 : 22) + dy)} ${beard ? 9 : 8},${n2((beard ? 18 : 16) + dy)}" fill="none" stroke="${beard || GS ? Sd : shade(F, -.25)}" stroke-width="${GS && !beard ? 2.8 : 3.4}" stroke-linecap="round"/>` : ''));
+  s += mouth5(X(5 * (m.side || 1)), my, m, F, beard ? S : null);
+  s += beard ? rr(-10, 13 + dy, 20, 17, 8.5, S) : rr(-9, 11 + dy, 18, 15, 7.5, F);
   return s;
 }
 
 // ---------- head (u units): shape, ears, hair, beard, feelings, glasses, headwear
 const HEADPATH = 'M-50,-16 A50,50 0 0 1 50,-16 L50,12 Q50,54 8,54 L-8,54 Q-50,54 -50,12 Z';
 /** Headwear that wraps the face like a hijab (the face shows in an oval, the cloth falls over the shoulders). */
-export const capeHead = (f: Fig) => !!SUIT || covers(f) || f.head === 2;
+const capeHead = (f: Fig) => covers(f) || f.head === 2;
 /** The cloth of a covered head. */
-const clothOf = (f: Fig): Pair => SUIT ? [BR.b, BR.sh] : f.head === 10 ? ['#FBF3E4', '#E2D0AE'] : f.head === 11 ? ['#3B2B96', '#2A1E78'] : f.head === 2 ? ['#FFFFFF', '#E6E9F0'] : HEADC[f.headC];
+const clothOf = (f: Fig): Pair => f.head === 10 ? ['#FBF3E4', '#E2D0AE'] : f.head === 11 ? ['#3B2B96', '#2A1E78'] : f.head === 2 ? ['#FFFFFF', '#E6E9F0'] : HEADC[f.headC];
 /** The hijab's cape (u units). A khimar (wrap 1) falls longer and wider. */
-const capeD = (long: boolean) => SUIT ? (SUIT === 'paper' ? PAPER_DOME : SUIT === 'storm' ? STORM_DOME : LANTERN_DOME) : long
+const capeD = (long: boolean) => long
   ? 'M-64,-8 A64,68 0 0 1 64,-8 L66,40 Q76,96 98,136 Q102,150 84,152 L-84,152 Q-102,150 -98,136 Q-76,96 -66,40 Z'
   : 'M-64,-8 A64,68 0 0 1 64,-8 L66,40 Q70,86 86,108 Q90,124 70,126 L-70,126 Q-90,124 -86,108 Q-70,86 -66,40 Z';
 function hair5(f: Fig, part: 'nape' | 'back' | 'top' | 'side'): string {
@@ -2394,30 +1968,11 @@ function hair5(f: Fig, part: 'nape' | 'back' | 'top' | 'side'): string {
     default: return top('M-56,4 Q-58,-76 0,-76 Q58,-76 56,4 Q40,-36 4,-36 Q-14,-34 -28,-22 Q-44,-10 -56,4 Z');
   }
 }
-/** The back half of a top's hair: the same crown, but no fringe (a fringe is only at the front): its ends round off
- *  into the head just above the ear and close across the back of the head over the nape's hair (which covers the head's
- *  full width there), so from behind it is one mass of hair: no arch of the front hairline showing at the back, no
- *  pointed lock hanging out beside the ear, no ledge where the crown's hair meets the nape's. */
-function backOfTop(top: string): string {
-  return top.replace(/<path d="(M(-?[\d.]+),(-?[\d.]+) Q[^Q]+Q\S+ (-?[\d.]+),(-?[\d.]+))[^"]*"/, (all, outer, x0, y0, x1, y1) =>
-    `<path d="${outer} Q${n2(+x1 * 0.99)},-5 ${n2(+x1 * 0.88)},-5 L${n2(+x0 * 0.88)},-5 Q${n2(+x0 * 0.99)},-5 ${x0},${y0} Z"`);
-}
 function beard5(f: Fig, scaleX: number): string {
   const len = [0, 0, 10, 26][f.beard] ?? 0, B = 78 + len;
   const hc = f.age === 1 && f.hairC < 5 ? HAIR[5][0] : HAIR[f.hairC][0];
   const d = `M-50,4 L-50,30 Q-49,${B - 4} 0,${B} Q49,${B - 4} 50,30 L50,4 L45,6 Q42,30 26,31 Q12,23 0,23 Q-12,23 -26,31 Q-42,30 -45,6 Z`;
-  const tf = scaleX !== 1 ? `scale(${scaleX} 1)` : '';
-  let g = `<path d="${d}" fill="${hc}"${tf ? ` transform="${tf}"` : ''}/>`;
-  if (celOn()) {
-    // Anime hair: the side away from the light a hard step darker, strands of light flowing down the lit side.
-    // (each strand a pointed leaf of light, widest in its middle, the way anime draws a shine on hair)
-    const hl = shade(hc, .2), leaf = (x0: number, y0: number, x1: number, y1: number, w: number) => {
-      const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, L = Math.hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / L * w, ny = (x1 - x0) / L * w;
-      return `M${n2(x0)},${n2(y0)} Q${n2(mx + nx)},${n2(my + ny)} ${n2(x1)},${n2(y1)} Q${n2(mx - nx * .3)},${n2(my - ny * .3)} ${n2(x0)},${n2(y0)} Z`;
-    };
-    g += cel(d, shade(hc, -.32), -14, -7, tf) + `<path${tf ? ` transform="${tf}"` : ''} fill="${hl}" d="${leaf(-44, 22, -27, B - 16, 5)} ${leaf(-32, 42, -16, B - 6, 4.2)} ${leaf(-14, B - 26, -4, B - 3, 3)}"/>`;
-  }
-  return g;
+  return `<path d="${d}" fill="${hc}"${scaleX !== 1 ? ` transform="scale(${scaleX} 1)"` : ''}/>`;
 }
 function glasses5(f: Fig): string {
   if (!f.glasses) return '';
@@ -2434,10 +1989,7 @@ function headwear5(f: Fig): string {
   const [C, Cd] = HEADC[f.headC];
   switch (f.head) {
     case 1: {
-      // (clean: a white kufi keeps a soft deep edge round its dome and band, so its top shows on a light ground)
-      const ed = CLEAN && lightCloth(C) ? `stroke="${deepOf(Cd)}" stroke-width="4.4" stroke-linejoin="round"` : '';
-      let g = (ed ? `<path d="M-53,-40 A53,40 0 0 1 53,-40 Z" fill="none" ${ed}/>` + rr(-55, -49, 110, 13, 6.5, 'none', ed) : '')
-        + `<path d="M-53,-40 A53,40 0 0 1 53,-40 Z" fill="${C}"/>` + (celOn() ? cel('M-53,-40 A53,40 0 0 1 53,-40 Z', Cd, -14, -8) : '') + rr(-55, -49, 110, 13, 6.5, Cd);
+      let g = `<path d="M-53,-40 A53,40 0 0 1 53,-40 Z" fill="${C}"/>` + rr(-55, -49, 110, 13, 6.5, Cd);
       for (const a of [-50, -25, 0, 25, 50]) { const x = 46 * Math.sin(a * Math.PI / 180), sc = Math.cos(a * Math.PI / 180); g += `<g transform="translate(${n2(x)},-63) scale(${n2(sc)},1) rotate(45)">${rr(-4, -4, 8, 8, 2.5, Cd)}</g>`; }
       return g;
     }
@@ -2462,8 +2014,7 @@ function headwear5(f: Fig): string {
   return '';
 }
 /** A head covered like a hijab: the cape and the cloth round the face (behind the face), then the band in front. */
-function coveredBack(f: Fig, opening = true, flat = 0): string {
-  if (SUIT) return SUIT === 'paper' ? paperDome(opening, flat) : SUIT === 'storm' ? stormDome(opening, flat) : suitDome(opening, flat);
+function coveredBack(f: Fig): string {
   const [C, Cd] = clothOf(f);
   let s = '';
   if (f.wrap === 3) s += `<circle cx="0" cy="-78" r="30" fill="${C}"/>`;
@@ -2471,26 +2022,17 @@ function coveredBack(f: Fig, opening = true, flat = 0): string {
   // so the cape lies visibly over the robe in any colour; a light cloth's shade is too pale on white, so one step more.
   const light = parseInt(C.slice(1, 3), 16) + parseInt(C.slice(3, 5), 16) + parseInt(C.slice(5, 7), 16) > 640;
   const hem = light ? shade(Cd, -.12) : Cd;
-  // The deeper hem lies only under the lower part: where its edge met the cloth's own edge (the hood's top and sides) it
-  // bled through the cloth's anti-aliased edge as a dark hairline (a line down the hood where its front and back meet).
-  // `flat` (a turn, 0..1 as it goes side-on): the hem's top edge straightens into a line round the cape. Its corners,
-  // rising with the cape's rounded corners, are the silhouette's, not the cloth's: carried round they stood up as a peak
-  // in the middle of the hem seen from the side.
-  const cd = capeD(f.wrap === 1), top = 34 + flat * ((f.wrap === 1 ? 145 : 119) - 34);
-  s += `<path d="${cd}" fill="${C}"/>` + clipped(cd, clipped(`M-200,${n2(top)} H200 V300 H-200 Z`, `<path d="${cd}" fill="${hem}"/>`) + `<path d="${cd}" fill="${C}" transform="translate(0 -7)"/>`);
+  s += `<path d="${capeD(f.wrap === 1)}" fill="${hem}"/>` + clipped(capeD(f.wrap === 1), `<path d="${capeD(f.wrap === 1)}" fill="${C}" transform="translate(0 -7)"/>`);
   if (f.head === 2) { // the shemagh's check, in red on white (or the chosen colour)
     const ink = f.headC === 0 ? '#E8434F' : HEADC[f.headC][0], id = `fg${++uid}`;
     s += `<clipPath id="${id}"><path d="${capeD(false)}"/></clipPath><g clip-path="url(#${id})" stroke="${ink}" stroke-width="3" opacity=".75">`
       + Array.from({ length: 16 }, (_, i) => `<path d="M${-120 + i * 16},-90 L${-180 + i * 16},140M${-180 + i * 16},-90 L${-120 + i * 16},140"/>`).join('') + '</g>';
   }
   if (f.head === 11) s += [[-50, 70, 4], [44, 96, 3.6], [-30, 110, 3], [60, 40, 3]].map(([x, y, r]) => `<path d="${star4(x, y, r * 1.8)}" fill="#FFD84A"/>`).join('');
-  // Gold: the cloth's side away from the light a hard step darker (rulebook 14.1: one shape + a shade band + a streak).
-  if (GS && celOn() && !flat) s += cel(cd, Cd, -18, -6);
-  if (opening) s += `<path d="${capsuleD(0, 49, -44, 58)}" fill="${Cd}"/>`;
+  s += `<path d="${capsuleD(0, 49, -44, 58)}" fill="${Cd}"/>`;
   return s;
 }
 function coveredFront(f: Fig): string {
-  if (SUIT) return SUIT === 'paper' ? `<ellipse cx="0" cy="8" rx="55" ry="61" fill="none" stroke="${PAPER.red}" stroke-width="8"/>` : SUIT === 'storm' ? stormGlass() : suitFrame();
   const [C, Cd] = clothOf(f);
   let s = '';
   // The niqab: a veil panel with its own lower edge, so it reads as cloth over the face, not the hijab closing over it.
@@ -2505,22 +2047,14 @@ function coveredFront(f: Fig): string {
     s += rr(-54, -56, 108, 12, 6, '#2A2B33') + rr(-52, -44, 104, 11, 5.5, '#2A2B33');
     return s;
   }
-  const band = 'M-50,-2 Q-52,-58 0,-60 Q52,-58 50,-2 L41,-12 Q36,-34 0,-36 Q-36,-34 -41,-12 Z';
-  s += `<path d="${band}" fill="${C}"/>`;
-  if (GS && celOn()) {
-    s += cel(band, Cd, -12, -5);
-    // one highlight streak along the lit side of the band, warm (none on a white or cream cloth: it would not show)
-    if (hsl(C)[1] > .12 && hsl(C)[2] < .85) s += `<path d="M-44,-16 Q-46,-46 -16,-55" fill="none" stroke="${goldShade(C, -.15, -18)}" stroke-width="5" stroke-linecap="round"/>`;
-  }
+  s += `<path d="M-50,-2 Q-52,-58 0,-60 Q52,-58 50,-2 L41,-12 Q36,-34 0,-36 Q-36,-34 -41,-12 Z" fill="${C}"/>`;
   if (f.wrap === 2) s += `<path d="M60,40 Q74,92 30,110 Q-10,124 -62,104 Q-58,96 -50,94 Q-6,108 30,92 Q56,76 50,44 Z" fill="${Cd}"/>`;
-  // (the pin under the chin in a group of its own: a turned head hides it with that side of the face, headTurn)
-  if (f.head === 10) s += `<path d="M-46,-8 Q-48,-54 0,-56 Q48,-54 46,-8" fill="none" stroke="#E8B04A" stroke-width="5" stroke-linecap="round"/><g data-pin="1"><circle cx="40" cy="44" r="7" fill="#FFF8EE"/><circle cx="38" cy="42" r="2.4" fill="#fff"/></g>`;
-  else if (f.head === 11) s += `<path d="M-46,-8 Q-48,-54 0,-56 Q48,-54 46,-8" fill="none" stroke="#FFD84A" stroke-width="5" stroke-linecap="round"/><g data-pin="1"><path d="${crescentAt(40, 44, 8)}" fill="#FFD84A"/></g>`;
-  else if (f.head === 4 && f.wrap !== 2) s += `<g data-pin="1"><circle cx="40" cy="44" r="6.5" fill="#FFC800"/></g>`;
+  if (f.head === 10) s += `<path d="M-46,-8 Q-48,-54 0,-56 Q48,-54 46,-8" fill="none" stroke="#E8B04A" stroke-width="5" stroke-linecap="round"/><circle cx="40" cy="44" r="7" fill="#FFF8EE"/><circle cx="38" cy="42" r="2.4" fill="#fff"/>`;
+  else if (f.head === 11) s += `<path d="M-46,-8 Q-48,-54 0,-56 Q48,-54 46,-8" fill="none" stroke="#FFD84A" stroke-width="5" stroke-linecap="round"/><path d="${crescentAt(40, 44, 8)}" fill="#FFD84A"/>`;
+  else if (f.head === 4 && f.wrap !== 2) s += `<circle cx="40" cy="44" r="6.5" fill="#FFC800"/>`;
   return s;
 }
 function head5(f: Fig, o: { xp?: Xp | null; all?: boolean } = {}): string {
-  SUIT_XP = o.xp ?? null;
   const [S, Sd] = SKIN[f.skin];
   const covered = capeHead(f);
   const beard = f.body === MAN && f.beard > 0;
@@ -2531,645 +2065,16 @@ function head5(f: Fig, o: { xp?: Xp | null; all?: boolean } = {}): string {
   if (!covered) s += [-1, 1].map((d) => `<circle cx="${d * 50}" cy="4" r="12" fill="${S}"/><circle cx="${d * 50 - d * 2.5}" cy="5" r="5.5" fill="${Sd}"/>`).join('');
   s += covered ? `<path d="${capsuleD(0, 44, -40, 52)}" fill="${S}"/>` : `<path d="${HEADPATH}" fill="${S}"/>`;
   const hat = [1, 3, 6, 7, 8, 9].includes(f.head);
-  if (celOn()) {
-    // The face's shade: down the side away from the light, and the band a cap's brim throws on the forehead.
-    const fd = covered ? capsuleD(0, 44, -40, 52) : HEADPATH;
-    s += cel(fd, Sd, -13, -6);
-    if (!covered && hat) { const id = `fg${++uid}`; s += `<clipPath id="${id}"><path d="${fd}"/></clipPath><path clip-path="url(#${id})" d="M-60,-46 H60 V-33 Q44,-27 30,-31 Q14,-25 -2,-30 Q-20,-26 -34,-31 Q-48,-27 -60,-32 Z" fill="${Sd}"/>`; }
-  }
   if (!covered && hat && f.hair) { const id = `fg${++uid}`; s += `<clipPath id="${id}"><path d="${HEADPATH}"/></clipPath><g clip-path="url(#${id})">${hair5(f, 'side')}</g>`; }
   if (beard) s += beard5(f, covered ? .88 : 1);
   if (f.face !== 2) {
-    if (o.all) s += `<g class="fg-xp fg-x0">${features5(f, null, covered, beard, false, 'out')}</g>` + XPS.map((x) => `<g class="fg-xp fg-x-${x}">${features5(f, x, covered, beard, false, 'out')}</g>`).join('');
-    else s += features5(f, o.xp ?? null, covered, beard, false, 'out');
+    if (o.all) s += `<g class="fg-xp fg-x0">${features5(f, null, covered, beard)}</g>` + XPS.map((x) => `<g class="fg-xp fg-x-${x}">${features5(f, x, covered, beard)}</g>`).join('');
+    else s += features5(f, o.xp ?? null, covered, beard);
   }
   if (!covered && !hat) s += hair5(f, 'top');
   if (covered) s += coveredFront(f);
   s += glasses5(f);
   if (!covered) s += headwear5(f);
-  // Gold: the brows go over the fringe (as an anime face draws them), held under a brim or a hijab's band.
-  if (GS && !f.brows && f.face !== 2) {
-    if (o.all) s += `<g class="fg-xp fg-x0">${features5(f, null, covered, beard, false, 'only')}</g>` + XPS.map((x) => `<g class="fg-xp fg-x-${x}">${features5(f, x, covered, beard, false, 'only')}</g>`).join('');
-    else s += features5(f, o.xp ?? null, covered, beard, false, 'only');
-  }
-  return s;
-}
-
-// ---------- turned (u units): a spin is a turnaround, never a flat picture squeezed like paper (owner 2026-12-22)
-const mirrorX = (c: string) => (c ? `<g transform="scale(-1 1)">${c}</g>` : '');
-/** The head turned `deg` degrees (±45, ±90, ±135, 180): the skin, the face, the hair and what is worn each turn round
- *  their own sphere, so the face slides round the head (its far eye narrowing), the ears come round with it (the near one
- *  over the cheek in profile, the far one gone behind), and past a quarter turn the back of the head shows (the hair down
- *  to the nape, the hijab's cloth, a cap from behind). Hair tied at the back moves the other way and comes in front of
- *  the head once the head shows its back. */
-/** How each part of a face goes round the head (turnWarp.ts PartRule): the eyes ride a little inside the surface and stay
- *  readable edge-on, the far one gone behind the nose and cheek past about 70°; the nose rides on the surface and stands
- *  out of a profile; the mouth reaches the front edge in profile; cheeks, brows and smile lines go with their side. */
-const FACE_PARTS: Record<string, PartRule> = {
-  e: { inset: 0.78, min: 0.55, hide: 0.14, cut: true, minShow: 0.45 }, b: { inset: 0.8, min: 0.5, hide: 0.14, cut: true },
-  n: { inset: 1, min: 0.9, hide: -0.2, free: true }, m: { inset: 0.72, min: 0.48, hide: -0.32, centre: 0.85 },
-  c: { inset: 0.86, min: 0.4, hide: 0.1, cut: true }, l: { inset: 0.92, min: 0.4, hide: 0.05, cut: true },
-};
-/** A bare head's face (drawn in two passes, before and after the head): the mouth too slides past the cheek's edge and
- *  is cut by it, like the eyes, never fading. */
-const FACE_TURN: Record<string, PartRule> = { ...FACE_PARTS, m: { ...FACE_PARTS.m, cut: true } };
-/** Inside a face opening (a hijab): the far eye and cheek go behind the cloth's edge. */
-const IN_OPENING: Record<string, PartRule> = Object.fromEntries(Object.entries(FACE_TURN).map(([k, r]) => [k, r.cut ? { ...r, cut: 'o', cutIn: 4 / 98 } : r]));
-/** The turnaround's core shade: one cool violet laid thin over whatever it covers (skin, hair, cloth all go a step
- *  darker the same way), on the side away from the light, which stays put while the body turns under it. */
-const TSH = '#2A1650', TSH_OP = 0.17;
-const shadeW = (psi: number) => 0.8 * Math.abs(Math.sin(psi));
-/** And the rim of light along that side's silhouette (light from behind: it lifts the shadow side off the background,
- *  a thin flat band, never a glow), only while turned. */
-const RIM = '#FFFFFF', RIM_OP = 0.2;
-const rimW = (psi: number) => 0.2 * Math.abs(Math.sin(psi)) ** 1.5;
-/** Turned, the nose grows a bridge: skin sloping from the face's front down to the top of its tip, so in profile the nose
- *  comes out of the face instead of a ball stuck on its edge. Kept inside the nose's own width (so it goes round exactly
- *  where the nose does) and nothing while the face is to the front. */
-function bridge(svg: string, sn: number, S: string): string {
-  const m = Math.abs(sn) ** 1.5, d = Math.sign(sn) || 1;
-  if (m < 0.08) return svg;
-  return svg.replace(/(<g data-p="n">)(<rect x="(-?[\d.]+)" y="(-?[\d.]+)" width="([\d.]+)" height="([\d.]+)" rx="([\d.]+)")/, (all, g, r, x, y, w) => {
-    const top = +y, half = +w / 2, cx = +x + half;
-    // A soft fillet from the nose's top into the far eye's cheek line (no point rising into the eye: a thorn of skin
-    // with a splinter of eye white beside it).
-    const p = `M${n2(cx - d * (2 + 6 * m))},${n2(top + 7)} Q${n2(cx - d * 1)},${n2(top + 0.5 - 2 * m)} ${n2(cx + d * half * 0.72)},${n2(top + 2)} Z`;
-    return `${g}<path d="${p}" fill="${S}"/>${r}`;
-  });
-}
-/** Hair under a cap seen from the side: the strip at the temple grows into a hairline that sweeps back from the
- *  forehead to a sideburn in front of the ear (`m` 0..1: how far that side has come round to the viewer). Drawn in the
- *  front view's own units, as the profile's points carried back round the skull, so it turns with the head. */
-function sideburn(d: number, m: number, Hc: string): string {
-  // At m = 0 exactly the front view's strip at the temple (its edge at x = ±46.5, 18.4 from the ear in profile, down to
-  // y 8), so nothing jumps as a side comes round; at m = 1 the hairline of a profile.
-  // Its foot runs up behind the ear (which covers it), never a sliver of hair showing under the ear.
-  const E = 18.4, pts: [number, number][] = [[-6, -48], [29, -48], [25, -37], [19.5, -26], [15.5, -15], [13.5, -4], [13, 10], [10.5, 17], [-6, 9]];
-  const x = (X: number, y: number) => { const r = y > 12 ? 50 - (y - 12) * 0.4 : 50, P = X < 0 ? X : E + (X - E) * m; return P <= 0 ? -(r + 3) : -Math.sqrt(Math.max(0, r * r - P * P)); };
-  const yy = (y: number) => (y > 8 ? 8 + (y - 8) * m : y);
-  return `<path d="${pts.map(([X, y], i) => `${i ? 'L' : 'M'}${n2(d * -x(X, y))},${n2(yy(y))}`).join('')}Z" fill="${Hc}"/>`;
-}
-function hairBackTurn(f: Fig, psi: number): string {
-  const cs = Math.cos(psi), sn = Math.sin(psi);
-  if (f.hair === 4) {
-    const [Hc, Hd] = HAIR[f.age === 1 && f.hairC < 5 ? 5 : f.hairC], piece = rr(-60, -46, 120, 70, 30, Hc), pp = new Profile([piece]);
-    return insideTurn(-60, -46, 120, 70, 30, Hd, psi, pp, 0.95) + insideTurn(-60, -46, 120, 40, 20, Hc, psi, pp, 0.95)
-      + turnSvg(piece, Math.PI + psi, pp, 0.95);
-  }
-  const b = hair5(f, 'back');
-  if (f.hair === 10) {
-    const i = b.indexOf('<circle cx="54"');
-    if (i > 0) return [[-1, b.slice(0, i)], [1, b.slice(i)]].map(([d, g]) => `<g transform="translate(${n2(+d * 54 * (cs - 1) - 8 * sn)} 0)">${g}</g>`).join('');
-  }
-  return b;
-}
-function headTurn(f: Fig, xp: Xp | null, deg: number): string {
-  SUIT_XP = xp;
-  const psi = (deg * Math.PI) / 180, back = Math.PI + psi, cs = Math.cos(psi), sn = Math.sin(psi);
-  const [S, Sd] = SKIN[f.skin];
-  const covered = capeHead(f), beard = f.body === MAN && f.beard > 0, hat = [1, 3, 6, 7, 8, 9].includes(f.head);
-  const [Hc] = HAIR[f.age === 1 && f.hairC < 5 ? 5 : f.hairC];
-  let s = '';
-  // The eyes look the way the head turns (the pupils slide inside their whites).
-  const look = (svg: string) => svg.replace(/class="fg-pu"/g, `class="fg-pu" transform="translate(${n2(5 * sn)} 0)"`);
-  // Hair tied behind (a bun, a ponytail) turns the other way round the back of the head.
-  // A ponytail swept to one side in the front view swings round to hang off the back of the head in profile (its
-  // middle from 55 to −60) and lies over the back of the head from behind; a bun rides round the crown.
-  const tdx = f.hair === 5 ? -sn * 34 : 55 * cs - 60 * sn - 55;
-  const tied = !covered && (f.hair === 5 || f.hair === 11) ? `<g transform="translate(${n2(tdx)} 0)">${hair5(f, 'back')}</g>` : '';
-  // A covered head's cape goes round too: a round hood over shoulders less deep than they are wide (its silhouette
-  // changes as it turns, never the same bell from every side), front and back each carried round, shaded on the far side.
-  const capeP = covered ? new Profile([`<path d="${capeD(f.wrap === 1)}"/>`]) : null;
-  if (covered && capeP) {
-    const kc = (y: number) => (y < 30 ? 1 : Math.max(0.6, 1 - ((y - 30) / 90) * 0.4)), cd = capeD(f.wrap === 1), w = shadeW(psi);
-    const fv = Math.min(1, Math.abs(sn) / 0.5), flat = fv * fv * (3 - 2 * fv);
-    SUIT_NOTOP = true;
-    s += turnSvg(mirrorX(coveredBack(f, false, flat)) + shadeFor(cd, back, capeP, TSH, w, 0.85, TSH_OP), back, capeP, kc)
-      + turnSvg(coveredBack(f, false, flat) + shadeFor(cd, psi, capeP, TSH, w, 0.85, TSH_OP), psi, capeP, kc);
-    SUIT_NOTOP = false;
-    if (SUIT) s += suitTop();
-  } else if (!tied) s += hairBackTurn(f, psi);
-  if (tied && cs > -0.2) s += tied;
-  // Ears: each where its side of the head has turned to; behind the head while it faces away or sideways. Coming round
-  // to the front, the cheek's edge uncovers it from the outside in (the ear drawn over the head outside a line that
-  // moves from the head's outline in to the ear's inner edge), so it never jumps in front of the cheek in one step.
-  const ear = (side: number) => {
-    const a = (side * Math.PI) / 2 + psi, x = 50 * Math.sin(a), d = Math.abs(x) < 1 ? 0 : Math.sign(x);
-    const tv = Math.max(0, Math.min(1, (Math.cos(a) - 0.1) / 0.5)), t = tv * tv * (3 - 2 * tv);
-    const svg = `<circle cx="${n2(x)}" cy="4" r="12" fill="${S}"/><circle cx="${n2(x - d * 2.5 * Math.abs(Math.sin(a)))}" cy="5" r="5.5" fill="${Sd}"/>`;
-    if (t <= 0 || t >= 1 || !d) return { back: t < 1 ? svg : '', front: t >= 1 ? svg : '' };
-    const R = headHalf(4) + 1, Xc = d * (R + t * (Math.abs(x) - 13 - R)), id = `fg${++uid}`;
-    return { back: svg, front: `<clipPath id="${id}"><rect x="${n2(d > 0 ? Xc : Xc - 300)}" y="-40" width="300" height="80"/></clipPath><g clip-path="url(#${id})">${svg}</g>` };
-  };
-  const ears = covered ? [] : [ear(-1), ear(1)];
-  for (const e of ears) s += e.back;
-  if (covered) {
-    // The face's opening (the hood's inside, the face, the band over the forehead) turns as one piece round the hood;
-    // the eyes, nose and mouth slide round inside it. From behind, only the cloth.
-    const C = clothOf(f), oval = `<path d="${capsuleD(0, 44, -40, 52)}"/>`, ovalP = new Profile([oval]);
-    const block = `<path d="${capsuleD(0, 49, -44, 58)}" fill="${C[1]}"/><path d="${capsuleD(0, 44, -40, 52)}" fill="${S}"/>`;
-    // The band and veil (and a pin) lie over the face, so they go on after it in one turn with the opening.
-    // The opening rides the hood (so from the side the face sits at the hood's front edge, the nose just proud of it).
-    // From the side the face stands just out of the hood's front edge, the nose and lips proud of it, the frame of cloth
-    // round it going with it (one part: the opening, its band, veil and pin all placed the same way, opaque to the edge).
-    const hood = capeP ?? ovalP, OPEN = { o: { inset: 0.78, min: 0.42, hide: -0.5, out: 14, past: capeP ? 0.3 : undefined } };
-    // The opening's frame stays inside the hood's outline, which lets it out forward only round the face (where the face
-    // stands proud of the cloth): over the forehead the hood curves back over it, never a second dome on its brow.
-    // Where it stands proud the outline is the frame's own, its rounded top meeting the hood's edge lower down (a soft
-    // concave corner, as cloth meets a brow), never a straight cut; past side-on it slides back into the hood with the face.
-    // (two outlines: the frame's own for the cloth, a little further forward for the nose and lips standing proud of it)
-    let hc = '', hf = '';
-    if (capeP) {
-      const kc = (y: number) => (y < 30 ? 1 : Math.max(0.6, 1 - ((y - 30) / 90) * 0.4));
-      // (past side-on the frame narrows into the hood's edge with the face, below, so this stays with it to the end)
-      const side = Math.sign(sn) || 1;
-      const ot = /transform="([^"]+)"/.exec(turnRigid(`<g data-p="o">${block}</g>`, psi, hood, { parts: OPEN }))?.[1];
-      const hoodOut = turnSvg(`<path d="${capeD(f.wrap === 1)}" fill="#000"/>`, psi, capeP, kc);
-      const clip = (fwd: number) => {
-        const id = `fg${++uid}`, on = ot && Math.abs(sn) > 0.05;
-        s += `<clipPath id="${id}">${hoodOut}${on ? `<path d="${capsuleD(0, 49, -20, 58)}" transform="translate(${n2(side * fwd)} 0) ${ot}"/>` : ''}</clipPath>`;
-        return id;
-      };
-      hc = clip(0);
-      hf = clip(16);
-    }
-    const turnB = (svg: string, only?: string) => { const t = turnRigid(`<g data-p="o">${block}</g>` + svg, psi, hood, { parts: OPEN, only }); return hc && t ? `<g clip-path="url(#${hc})">${t}</g>` : t; };
-    // Past side-on the face goes on round the hood's front edge: the opening (its frame, the face, the band and veil over
-    // it) is foreshortened into that edge, narrowing towards it until it is gone by about 115°, while the hood's outline
-    // takes back what stood proud of it (the nose first). Never a straight line wiping across the face.
-    let squeeze = '';
-    if (capeP && cs < 0) {
-      const v = Math.min(1, -cs / 0.42), u = v * v * (3 - 2 * v), side = Math.sign(sn) || 1;
-      const ot = /translate\(([-\d.]+) [-\d.]+\) scale\(([-\d.]+) 1\)/.exec(turnRigid(`<g data-p="o">${block}</g>`, psi, hood, { parts: OPEN }) ?? '');
-      // (its front edge, standing proud of the hood side-on, comes back to the hood's outline as it narrows)
-      const Xr = ot ? +ot[1] + side * 49 * +ot[2] : side * capeP.at(10), Xp = Xr + (side * (capeP.at(10) - 2) - Xr) * u;
-      squeeze = `transform="translate(${n2(Xp)} 0) scale(${n2(Math.max(0.001, 1 - u) * 1000) / 1000} 1) translate(${n2(-Xr)} 0)"`;
-    }
-    const opening = s.length;
-    s += turnB('');
-    // (the face's features inside the same outline: past side-on the face goes on round the hood's edge, out of sight)
-    const inHood = (t: string) => (hf && t ? `<g clip-path="url(#${hf})">${t}</g>` : t);
-    // A beard under a hood: opaque and held inside the hood's outline, going round its edge with the face, no fading.
-    if (beard && cs > -0.6) {
-      const B = 78 + ([0, 0, 10, 26][f.beard] ?? 0), bd = beard5(f, 0.88);
-      s += inHood(turnSvg(bd, psi, new Profile([oval, bd]), 0.7, (y) => 14 + Math.max(0, (y - 20) / (B - 20)) ** 1.6 * 28, 0));
-    }
-    // Eyes, cheeks and mouth are held by the face's own outline (round its corners too, never out over the cloth); the
-    // nose alone may stand out past it, in profile.
-    if (f.face !== 2) {
-      const ft = look(features5(f, xp, true, beard, true)), [noseG, rest] = takeGroup(ft, '<g data-p="n">');
-      const turnF = (svg: string) => turnRigid(`<g data-p="o" data-drop="1">${block}</g>` + svg, psi, hood, { parts: { ...OPEN, ...IN_OPENING, n: { ...FACE_PARTS.n, inset: 1.06, hide: -2 } }, drop: 'data-drop', follow: 'o' });
-      const ot = hf ? /transform="([^"]+)"/.exec(turnRigid(`<g data-p="o">${block}</g>`, psi, hood, { parts: OPEN }))?.[1] : undefined;
-      let fr = turnF(rest);
-      if (ot && fr) { const id = `fg${++uid}`; s += `<clipPath id="${id}"><path d="${capsuleD(0, 44, -40, 52)}" transform="${ot}"/></clipPath>`; fr = `<g clip-path="url(#${id})">${fr}</g>`; }
-      s += (hc && fr ? `<g clip-path="url(#${hc})">${fr}</g>` : fr) + (noseG ? inHood(turnF(noseG)) : '');
-    }
-    const cf = coveredFront(f), pin = /<g data-pin="1">([\s\S]*?)<\/g>$/.exec(cf);
-    s += turnB(`<g data-p="o" data-over="1">${pin ? cf.slice(0, pin.index) : cf}</g>`, 'data-over');
-    // The pin rides the hood's front edge and goes round out of sight with the face.
-    if (pin) s += inHood(turnRigid(`<g data-p="o" data-drop="1">${block}</g><g data-p="q">${pin[1]}</g>`, psi, hood, { parts: { ...OPEN, q: { inset: 0.9, min: 0.5, hide: 0.12, cut: true, with: 'o', minShow: 0.45 } }, drop: 'data-drop', follow: 'o' }));
-    if (squeeze) s = s.slice(0, opening) + `<g${hf ? ` clip-path="url(#${hf})"` : ''}><g ${squeeze}>${s.slice(opening)}</g></g>`;
-    const gl = glasses5(f).replace(/ class="fg-twinkle"/g, '');
-    if (gl) s += turnGlasses(gl, psi, hood);
-  } else {
-    // The back of the head: skin, the hair down to the nape (short hair higher, long hair and curls all the way).
-    const ny = !f.hair ? null : f.hair === 4 || f.hair === 9 ? 70 : f.hair === 2 ? 34 : f.hair === 5 || f.hair === 10 || f.hair === 11 ? 36 : 32;
-    // Short hair comes down behind each ear (which covers where it meets the temple) and curves down to the nape: seen
-    // from the side it wraps the ear instead of cutting across the head in a straight line; long hair covers the ears.
-    // (long hair and curls cover the whole back of the head: the head's own outline with a hair-coloured edge, as a clip
-    // to the outline left the skin's soft edge as a pale line round the head over the hair hanging behind it)
-    const nape = ny === null ? '' : ny > 40 ? `<path d="${HEADPATH}" fill="${Hc}" stroke="${Hc}" stroke-width="1.2" stroke-linejoin="round"/>` : clipped(HEADPATH,
-      `<path d="M-70,-100 L70,-100 L70,10 L50,10 C49,14 47,${ny - 2} 42,${ny + 2} Q30,${ny + 14} 0,${ny + 16} Q-30,${ny + 14} -42,${ny + 2} C-47,${ny - 2} -49,14 -50,10 L-70,10 Z" fill="${Hc}"/>`);
-    const skull = `<path d="${HEADPATH}"/>`, headP = new Profile([skull]);
-    const w = shadeW(psi), rim = rimW(psi);
-    // The skull sculpted for the turn (a profile, not the front view's outline spun round): the cranium rounds out behind
-    // the ear, the jaw tucks in under it towards the neck, the face keeps its front. As the depth at each height (the
-    // front and back half-depths' mean) and how far that height's section sits forward of the turning axis.
-    const sF = (y: number) => (y < 40 ? 1 : 1 - ((y - 40) / 14) * 0.06);
-    const sB = (y: number) => (y <= -16 ? 1.07 : y <= 12 ? 1.07 - ((y + 16) / 28) * 0.09 : 0.98 - ((y - 12) / 42) ** 1.4 * 0.42);
-    const kS = (y: number) => (sF(y) + sB(y)) / 2, fS = (y: number) => (headP.at(y) * (sF(y) - sB(y))) / 2, fB = (y: number) => -fS(y);
-    // One shade over head and hair alike: the hair's crown and the head behind it share the profile the shade is laid
-    // by, so its edge runs on unbroken from the crown's hair down the nape (no step where one piece of hair meets another).
-    const topH = !hat && f.hair ? hair5(f, 'top') : '', hp = topH ? new Profile([topH, skull]) : headP;
-    // (long hair goes on past the head's outline, round its sides and down the back: there the outline is inside the hair,
-    // so its rim of light stays on the crown above it, never a pale line drawn through the hair)
-    const rimOn = (x: string) => (f.hair === 4 && x ? clipped('M-300,-300 H300 V-46 H-300 Z', x) : x);
-    const litOf = (d: string, psi_: number) => shadeFor(d, psi_, hp, TSH, w, kS, TSH_OP, 0.55) + rimOn(shadeFor(d, psi_, hp, RIM, rim, kS, RIM_OP));
-    const lit = (psi_: number) => litOf(HEADPATH, psi_);
-    // The beard (a flatter shell than the head with a jaw: seen from the side its back edge runs from the sideburn down and
-    // forward along the jaw, and its chin juts a little past the face), opaque all the way round, no fading ghost: what of
-    // it turns past its edge goes into the edge (no seam), and its far side fills it out from behind.
-    // Turned, the corner where the beard's cheek line meets the moustache rounds off (side-on it stood out as a notch of
-    // skin under the cheek, a stair step by the nose).
-    const bm = Math.min(1, Math.abs(sn) * 1.6);
-    // (the front view's two curves as cubics, eased into one smooth line, its tangent unbroken where cheek meets lip)
-    const L = (a: number, b: number) => n2(a + (b - a) * bm);
-    const cheek = `C43,22 ${L(36.67, 34)},${L(30.33, 29)} ${L(26, 22)},${L(31, 28)} C${L(16.67, 12)},${L(25.67, 27)} ${L(8, 6)},23 0,23 `
-      + `C${L(-8, -6)},23 ${L(-16.67, -12)},${L(25.67, 27)} ${L(-26, -22)},${L(31, 28)} C${L(-36.67, -34)},${L(30.33, 29)} -43,22 -45,6`;
-    const bd = beard ? beard5(f, 1).replace('Q42,30 26,31 Q12,23 0,23 Q-12,23 -26,31 Q-42,30 -45,6', cheek) : '';
-    let beardOn = '', mouthClip = '';
-    if (bd) {
-      const B = 78 + ([0, 0, 10, 26][f.beard] ?? 0);
-      const bp = new Profile([skull, bd]), bf = (y: number) => 10 + Math.max(0, (y - 20) / (B - 20)) ** 1.6 * 30;
-      // (seen from the side its back edge runs down from under the ear to the jaw, as a beard grows from the sideburn,
-      // then forward under the jaw: carried round at the hang's offset all the way up, its back edge leaned forward from
-      // the ear and left a wedge of bare cheek between it and the hair behind, side-on and turned away. Held back there,
-      // its section is deeper by as much, so its front stays where it was.)
-      const bb = (y: number) => (y < 46 ? 6 : 6 + ((y - 46) / Math.max(1, B - 46)) ** 1.4 * (bf(B) - 6));
-      const bk = (y: number) => 0.7 + Math.max(0, bf(y) - bb(y)) / Math.max(12, bp.at(y));
-      const tb = turnSvg(bd, psi, bp, bk, bb, 0);
-      // Its far side too (against the jaw, hidden by it, but where it hangs below the chin it is the beard's own back,
-      // which a head turned away shows round the neck: a solid beard, never a sliver at the cheek), and the neck, which
-      // then stands nearer than the beard: it hides the beard's middle, so only its sides show past it.
-      // Turned away, the body comes between: the robe's shoulders and back hide what of the beard hangs below them
-      // (from behind only its sides show, round the neck above the shoulders; never a beard over the robe's back). The
-      // robe seen at this angle is its outline drawn narrower (the turned torso, as bodyTurn draws it); it grows over
-      // the beard from the middle as the turn goes on, so nothing pops.
-      const P = plan(f), g = Math.max(0, Math.min(1, (-cs - 0.15) / 0.4));
-      let hide = '';
-      if (g > 0.02) {
-        hide = `fg${++uid}`;
-        s += `<clipPath id="${hide}"><path clip-rule="evenodd" d="M-300,-300 H300 V500 H-300 Z ${torsoSil(P, Math.sqrt(cs * cs + 0.84 * 0.84 * sn * sn) * g * (3 - 2 * g) * g)}"/></clipPath>`;
-      }
-      const behind = (x: string) => (hide && x ? `<g clip-path="url(#${hide})">${x}</g>` : x);
-      // (the back half comes round from the first degree of a turn, half of it side-on: drawn only once turned away, it
-      // appeared all at once at 90°; the neck comes in front of it as the head turns away)
-      // (on the same section's middle as the front, and shallow behind it: a beard has no back, only its outline seen from
-      // behind, so side-on it lies under the jaw behind the front half's edge, never a band reaching back under the ear)
-      if (cs < 0.9998) s += behind(turnSvg(mirrorX(bd), back, bp, 0.3, (y) => -bb(y), 0.6));
-      if (cs < 0.3) {
-        // (opaque, coming out from behind the beard's front half on the face's side as the head turns away: faded in,
-        // it laid a see-through block of skin over the beard's back half; whole before the back half shows below the jaw
-        // at 92°, which came in as a dark band across the neck for a few degrees and went again under it)
-        // (and it goes down into the robe, as the body's own neck does: on top of the robe's back its rounded end stood on
-        // the collar like a block pasted on)
-        const nv = Math.min(1, (0.3 - cs) / 0.3), no = nv * nv * (3 - 2 * nv), w2 = 34 * no;
-        if (w2 > 0.3) {
-          const nc = `fg${++uid}`;
-          s += `<clipPath id="${nc}"><path clip-rule="evenodd" d="M-300,-300 H300 V500 H-300 Z ${torsoSil(P, Math.sqrt(cs * cs + 0.84 * 0.84 * sn * sn))}"/></clipPath>`
-            + `<g clip-path="url(#${nc})">${rr(sn > 0 ? 17 - w2 : -17, 40, w2, P.top - 16, Math.min(12, w2 / 2), Sd)}</g>`;
-        }
-      }
-      beardOn = behind(tb);
-      // (the mouth's outline in a beard: the beard and the face, so side-on it reaches the beard's front, no further)
-      const paths = (x: string) => [...x.matchAll(/<path d="([^"]+)"/g)].map((m) => `<path d="${m[1]}"/>`).join('');
-      mouthClip = `fg${++uid}`;
-      s += `<clipPath id="${mouthClip}">${paths(tb)}${paths(turnSvg(`<path d="${HEADPATH}"/>`, psi, headP, kS, fS))}</clipPath>`;
-    } else if (f.face !== 2 && Math.abs(sn) > 0.2) {
-      // Without a beard the face's own outline holds the mouth: side-on its smile stays on the lips' corner of the
-      // profile, never a sliver of teeth standing out in the air past the chin.
-      mouthClip = `fg${++uid}`;
-      s += `<clipPath id="${mouthClip}">${turnSvg(`<path d="${HEADPATH}"/>`, psi, headP, kS, fS)}</clipPath>`;
-    }
-    // (the nose on its own: past side-on it goes round behind the cheek as the cheek's edge comes over it from the
-    // face's side, over 15°, instead of dropping behind the head whole at 90° with half of it gone in one step)
-    const [noseG, feat] = takeGroup(f.face !== 2 ? bridge(look(features5(f, xp, false, beard, true)), sn, S) : '', '<g data-p="n">');
-    const nb = cs < 0 ? Math.min(1, -cs / 0.26) : 0;
-    const noseBack = noseG && cs < 0.3 ? turnRigid(noseG, psi, headP, { parts: FACE_TURN, fwd: fS, layer: 'back' }) : '';
-    if (feat && cs < 0.3) s += turnRigid(feat, psi, headP, { parts: FACE_TURN, fwd: fS, layer: 'back' });
-    if (noseBack && nb >= 1) s += noseBack;
-    s += turnSvg(`<path d="${HEADPATH}" fill="${S}"/>${nape}` + lit(back), back, headP, kS, fB);
-    // (the face's overlap onto the back of the head narrows away over the last 15° before the back view: over hair it
-    // stood as a line of skin down the head's edge, changing sides at 180°)
-    const faceSeam = 0.5 * Math.max(0, Math.min(1, (1 + cs) / (1 - Math.cos(Math.PI / 12))));
-    const face = turnSvg(`<path d="${HEADPATH}" fill="${S}"/>` + lit(psi), psi, headP, kS, fS, faceSeam);
-    // Long hair falls past the jaw: turned well away, the strip of jaw still showing beside the hair behind the head goes
-    // under the hair from the chin up to the ear's lobe (it stood as a crack of skin from the ear down to the shoulders,
-    // narrowing to a line at the back view). The two halves of one shape, so no edge of skin shows round the hair's.
-    // Long hair turned away falls over the side of the face below the ear: the face's edge shows only above a line that
-    // climbs from the jaw (three quarters from behind, a little cheek under the ear) to the ear's lobe (from behind: no
-    // skin under the ear; it started at 0.8 and higher, which left a crescent of cheek at 135 degrees and a sliver of
-    // skin under the ear at 157.5).
-    if (f.hair === 4 && cs < -0.5) {
-      const v = Math.min(1, (-cs - 0.5) / 0.42), yc = n2(70 - v * v * (3 - 2 * v) * 58), up = `fg${++uid}`, dn = `fg${++uid}`;
-      // (the hair's edge slanting up towards the back of the head, so the skin's end comes to a point, not a square end)
-      // (the hair's edge a round lock through the ear's side, falling 32 degrees and curving on down towards the chin:
-      // a straight cut read as the cheek sliced off)
-      const sd = Math.sign(sn) || 1, lx = n2(sd * 7), ly = n2(+yc + 64), lock = `<circle cx="${lx}" cy="${ly}" r="75.5"/>`;
-      s += `<clipPath id="${up}"><path clip-rule="evenodd" d="M-300,-300 H300 V500 H-300 Z M${n2(+lx - 75.5)},${ly} a75.5,75.5 0 1,0 151,0 a75.5,75.5 0 1,0 -151,0 Z"/></clipPath><clipPath id="${dn}">${lock}</clipPath>`
-        + `<g clip-path="url(#${up})">${face}</g><g clip-path="url(#${dn})">${turnSvg(`<path d="${HEADPATH}" fill="${Hc}"/>`, psi, headP, kS, fS, faceSeam)}</g>`;
-    } else s += face;
-    // Each temple's hair (not clipped to the head: the clip's soft edge let the skin show as a line down the middle of
-    // the hair in profile); a side turning away keeps its strip, which goes round the edge with it.
-    // (turned away, the side still in view keeps a profile's hairline: going on to the back view it narrowed again and
-    // left a sliver of skin standing between the hair and the edge, from the cap down to the ear)
-    const side = hat && f.hair ? [-1, 1].map((d) => sideburn(d, -d * sn > 0 && cs < 0 ? 1 : Math.max(0, Math.min(1, -d * sn * 1.4)), Hc)).join('') : '';
-    if (side) s += turnSvg(side, psi, headP, kS, fS);
-    s += beardOn;
-    let noseOn = '';
-    if (noseG && cs >= 0) noseOn = turnRigid(noseG, psi, headP, { parts: FACE_TURN, fwd: fS, layer: 'front' });
-    else if (noseBack && nb < 1) {
-      const ho = /d="([^"]+)"/.exec(turnSvg(`<path d="${HEADPATH}"/>`, psi, headP, kS, fS))?.[1] ?? '';
-      const kv = nb * nb * (3 - 2 * nb), k = 0.75 + 0.25 * kv, id = `fg${++uid}`;
-      s += `<clipPath id="${id}"><path clip-rule="evenodd" d="M-300,-300 H300 V500 H-300 Z ${ho.replace(/(-?[\d.]+),(-?[\d.]+)/g, (_, x, y) => `${n2(+x * k)},${y}`)}"/></clipPath>`;
-      noseOn = `<g clip-path="url(#${id})">${noseBack}</g>`;
-    }
-    if (feat && mouthClip) {
-      const [mg, rest] = takeGroup(feat, '<g data-p="m">');
-      s += turnRigid(rest, psi, headP, { parts: FACE_TURN, fwd: fS, layer: 'front' }) + noseOn;
-      const mt = mg ? turnRigid(mg, psi, headP, { parts: { m: { ...FACE_TURN.m, edgeOut: 4 } }, fwd: fS, layer: 'front' }) : '';
-      if (mt) s += `<g clip-path="url(#${mouthClip})">${mt}</g>`;
-    } else if (feat) s += turnRigid(feat, psi, headP, { parts: FACE_TURN, fwd: fS, layer: 'front' }) + noseOn;
-    else s += noseOn;
-    for (const e of ears) s += e.front;
-    if (topH) {
-      const bt = backOfTop(topH).replace(/fill="[^"]*"/g, `fill="${Hc}"`), pd = (x: string) => /<path d="([^"]+)"/.exec(x)?.[1];
-      const flipD = (d: string) => d.replace(/(-?[\d.]+),(-?[\d.]+)/g, (_, x, y) => `${n2(-x)},${y}`);
-      const bd0 = pd(bt), td = pd(topH);
-      // (the copy facing away keeps what turns past the edge on the edge: no thin lock of hair left standing out there)
-      const sm = (v: number) => { const c = Math.max(0, Math.min(1, v / 0.15)); return 0.5 * c * c * (3 - 2 * c); };
-      // A style swept to one side is wider on that side, and the turn carries every point round the head's widest reach
-      // (the profile's): the narrow side's edge sat inside it, so turned it came in from the head's edge and opened a
-      // stripe of scalp and sky between the front and the back (hair 2, 3, 8). Under the front, each side is filled out
-      // to the other side's reach where its hair runs to the edge, growing in as the head turns (face on, the style keeps
-      // its own outline); the back's copy is filled out to both sides the same way (with its mirror).
-      const reach = (dx: number) => new Profile([`<g transform="translate(${dx} 0)">${topH}</g>`]);
-      const PR = reach(1000), PL = reach(-1000), [y0, y1] = PR.span(), w = Math.min(1, Math.abs(sn) / 0.3), wf = w * w * (3 - 2 * w);
-      let fillOut = '';
-      if (wf > 0) for (const sd of [-1, 1]) {
-        const out: string[] = [], inn: string[] = [];
-        for (let y = y0; y <= y1 + 0.01; y += y < y0 + 8 ? 0.5 : 2) {
-          const R = PR.at(y) - 1000, L = PL.at(y) - 1000, own = sd < 0 ? L : R, other = sd < 0 ? R : L;
-          // (only where this side's hair reaches well out: a row holding a lock on the other side alone, or the end of
-          // the fringe, is the forehead, which stays as drawn; the upper half is all crown; a hair past the reach, so it meets the back's copy with an
-          // overlap, never edge to edge, where a hairline of scalp showed between them)
-          const q = y < (y0 + y1) / 2 ? 1 : other > 0 ? Math.max(0, Math.min(1, (own / other - 0.45) / 0.2)) : 0, g = Math.max(0, other - own + 1.5) * wf * q * q * (3 - 2 * q);
-          out.push(`${n2(sd * (own + g))},${n2(y)}`); inn.push(`${n2(sd * (own - 1.5))},${n2(y)}`);
-        }
-        fillOut += `<path d="M${out.join(' L')} L${inn.reverse().join(' L')} Z" fill="${Hc}"/>`;
-      }
-      s += turnSvg(bt + mirrorX(bt) + (bd0 ? litOf(flipD(bd0), back) : ''), back, hp, 1, undefined, sm(-cs))
-        + turnSvg(fillOut + topH + (td ? litOf(td, psi) : ''), psi, hp, 1, undefined, sm(cs));
-    }
-    const gl = glasses5(f).replace(/ class="fg-twinkle"/g, '');
-    if (gl) s += turnGlasses(gl, psi, headP);
-    const hw = headwear5(f);
-    if (hw) { const wp = new Profile([hw]); s += turnSvg(mirrorX(hw), back, wp) + turnSvg(hw, psi, wp); }
-  }
-  if (tied && cs <= -0.2) s += tied;
-  return s;
-}
-/** Glasses turned with the head: each lens goes with its eye (the far one gone with it past about 70°), the bridge
- *  with the nose, and a temple arm runs back from the near lens to the ear once the head is side-on. */
-function turnGlasses(gl: string, psi: number, prof: Profile): string {
-  let i = 0;
-  const marked = gl.replace(/<(circle|rect)\b/g, (m) => `<g data-p="${i < 2 ? `g${i++}` : 'n'}">${m}`).replace(/(<(?:circle|rect)\b[^>]*\/>)/g, '$1</g>')
-    .replace(/<path d="M-4/, '<g data-p="n"><path d="M-4').replace(/(stroke-linecap="round"\/>)(?![\s\S]*stroke-linecap="round"\/>)/, '$1</g>');
-  // (the far lens goes with its eye, round the head's edge and cut there, narrowing as it goes: faded out, it stood as a
-  // see-through ring over the cheek for a few degrees)
-  let s = turnRigid(marked, psi, prof, { parts: { g: { inset: 0.8, min: 0.45, hide: 0.14, cut: true }, n: { inset: 1, min: 0.6, hide: -0.25, free: true } } });
-  // The temple arm: from the near lens's back edge (turnRigid's own placing of a `g` part) to the top of the near ear.
-  const sn = Math.sin(psi), cs = Math.cos(psi), a = Math.abs(sn), R = prof.at(-2);
-  if (a > 0.45 && cs > -0.35) {
-    const c = /stroke="(#[0-9A-Fa-f]{6})"/.exec(gl)?.[1] ?? '#33343F', d = Math.sign(sn), ap = Math.abs(Math.atan2(sn, cs));
-    const fc = Math.cos(ap - 0.433), lx = d * R * 0.8 * Math.sin(Math.min(Math.PI / 2, ap - 0.433)), hw = 22 * (0.45 + 0.55 * Math.max(0, fc));
-    const ex = -d * 50 * cs, op = Math.min(1, (a - 0.45) / 0.25);
-    if (fc > 0.14) s += `<path d="M${n2(lx - d * hw)},-7 L${n2(ex)},-5" stroke="${c}" stroke-width="4.5" stroke-linecap="round" fill="none" opacity="${n2(op)}"/>`;
-  }
-  return s;
-}
-/** The body turned `psi` (a spin's turnaround, owner 2026-12-22: "never like a paper"): the robe's front and back each
- *  carried round a flattened ellipse (so its buttons and trim go round its side and its back comes into view past a
- *  quarter turn), the shoes lining up in profile with their toes forward, and the arms hanging where the shoulders have
- *  turned to (each keeps its width, the far one behind the robe). Held items wait (the spin's arms are the player's). */
-const front_ = (f: Fig) => front(f);
-function bodyTurn(f: Fig, P: Plan, psi: number, nape: string): string {
-  const k = sleeve(f), skin = SKIN[f.skin][0], cuff = cuffOf(f), D = 0.84, w = shadeW(psi);
-  const cs = Math.cos(psi), sn = Math.sin(psi), t = torsoD(P), tp = new Profile([`<path d="${t}"/>`]);
-  // x' = x cos ψ + z sin ψ, depth z' = −x sin ψ + z cos ψ (z: towards the viewer before turning).
-  const X = (x: number, z: number) => x * cs + z * sn, Z = (x: number, z: number) => -x * sn + z * cs;
-  let s = '';
-  // Shoes: the far one first; seen from the side they show their length, toes the way the face looks. From the front
-  // view to the side one shape becomes the other (`b` 0..1 over about 12°..30°): the round heel firms up, the toe rounds
-  // forward, the sole comes in and the far shoe darkens, so a slow turn shows no step at the feet.
-  if (!P.sit) {
-    const shoes = [-1, 1].map((sd) => { const cx = sd * (P.shoeW / 2 + 4); return { x: X(cx, 6), z: Z(cx, 6) }; }).sort((a, b) => a.z - b.z);
-    const L = P.shoeW * Math.abs(cs) + 34 * Math.abs(sn), d = Math.sign(sn) || 1, G = P.G;
-    const bv = Math.max(0, Math.min(1, (Math.abs(sn) - 0.2) / 0.3)), b = bv * bv * (3 - 2 * bv);
-    const y0 = G - 15, y1 = G + 1 - 2 * b, rh = 8 - 3 * b, rtx = 8 + 2 * b, rty = 8 + b, rb = 8 * (1 - b), sw = d > 0 ? 1 : 0;
-    for (const q of shoes) {
-      const x0 = q.x - L / 2 + 7 * sn, x1 = x0 + L, [h, t] = d > 0 ? [x0, x1] : [x1, x0];
-      const fv = Math.max(0, Math.min(1, -q.z / 8)), col = shade(SHOE, -0.12 * b * fv * fv * (3 - 2 * fv));
-      const A = (rx: number, ry: number, x: number, y: number) => (rx > 0.05 ? `A${n2(rx)},${n2(ry)} 0 0 ${sw} ${n2(x)},${n2(y)}` : `L${n2(x)},${n2(y)}`);
-      const shape = `M${n2(h)},${n2(y1 - rb)} L${n2(h)},${n2(y0 + rh)} ${A(rh, rh, h + d * rh, y0)} L${n2(t - d * rtx)},${y0} ${A(rtx, rty, t, y0 + rty)}`
-        + ` L${n2(t)},${n2(y1 - rb)} ${A(rb, rb, t - d * rb, y1)} L${n2(h + d * rb)},${n2(y1)} ${A(rb, rb, h, y1 - rb)} Z`;
-      s += `<path d="${shape}" fill="${col}"/>`;
-      if (b > 0.01) s += clipped(shape, `<rect x="${n2(Math.min(h, t) - 1)}" y="${G - 4}" width="${n2(L + 2)}" height="8" fill="${shade(SHOE, -0.3)}"${b < 1 ? ` opacity="${n2(b)}"` : ''}/>`);
-    }
-  }
-  s += rr(-17, 40, 34, P.top - 30, 12, SKIN[f.skin][1]);
-  // Long hair hanging behind the shoulders: in the front view its dark inside shows beside the neck, exactly as the
-  // standing figure has it; turning, it goes round with the back (lying on the robe where the robe is wider, its own
-  // round section above it, so side-on it falls behind the neck as a mass, never a line), its own colour from behind.
-  // Turned away it lies over the robe's front too: what of the front has gone round out of sight piles up on the robe's
-  // edge, which is inside the hair where the hair is wider (a pale line across it).
-  let hang = '';
-  const hd = /<rect x="(-?[\d.]+)" y="(-?[\d.]+)" width="([\d.]+)" height="([\d.]+)" rx="([\d.]+)"/.exec(nape);
-  if (hd) {
-    const [x, y, wd, h, r] = hd.slice(1).map(Number), [Hc, Hd] = HAIR[f.age === 1 && f.hairC < 5 ? 5 : f.hairC];
-    const d = `M${x + r},${y} H${x + wd - r} A${r},${r} 0 0 1 ${x + wd},${y + r} V${y + h - r} A${r},${r} 0 0 1 ${x + wd - r},${y + h} H${x + r} A${r},${r} 0 0 1 ${x},${y + h - r} V${y + r} A${r},${r} 0 0 1 ${x + r},${y} Z`;
-    const hp = new Profile([`<path d="${t}"/>`, `<path d="${d}"/>`]);
-    s = insideTurn(x, y, wd, h, r, Hd, psi, hp, D) + s;
-    hang = turnSvg(`<path d="${d}" fill="${Hc}"/>` + shadeFor(d, Math.PI + psi, hp, TSH, w, D, TSH_OP), Math.PI + psi, hp, D);
-  }
-  const hangD = cs < 0 ? /<path d="([^"]+)"/.exec(hang)?.[1] : undefined;
-  // What is held (owner 2026-12-23, "props at every angle"): the item as the front view holds it, turned round its own
-  // upright axis with the body (its back the front's mirror, as the head's is) and carried to where the turn puts it,
-  // out in front of the chest or at the side; the hands that hold it go there with it, and it is drawn in depth order
-  // with them and the robe (the far hand behind it, the near one over it, all of it behind the robe once turned away).
-  const held = heldTurn(f, P);
-  const things = (held?.parts ?? []).map((q) => {
-    // (its glow is light round it, the same from every side: kept flat, behind it, and out of its outline)
-    // (its lines kept whole wherever they face the viewer: a stick or a frame reaches its own outline, where a seam on
-    // the body would thin away, and went thin even from the front)
-    const ic = `<g transform="translate(${n2(-q.cx)} 0)">${q.item}</g>`, ip = new Profile([ic]), ix = X(q.cx, q.z);
-    const svg = `<g transform="translate(${n2(ix)} 0)">${q.glow ? `<g transform="translate(${n2(-q.cx)} 0)">${q.glow}</g>` : ''}`
-      + `${turnSvg(mirrorX(ic), Math.PI + psi, ip, 0.9, undefined, 0.5, true)}${turnSvg(ic, psi, ip, 0.9, undefined, 0.5, true)}</g>`;
-    const z = Z(q.cx, q.z), rs = Math.sqrt(cs * cs + 0.84 * 0.84 * sn * sn) * held!.rh;
-    // In front of the robe while its middle is nearer than the body's, or while it is mostly out beside the robe's side.
-    return { ahead: z >= 0 || Math.abs(ix) > rs + 0.4 * q.ri, z: z + (held!.top ? 0.5 : -0.5), svg: `<g class="fg-tarm fg-tarm${q.sd < 0 ? 0 : 1}">${svg}</g>` };
-  });
-  // The arms: shoulders and hands where the turn has carried them, the hands a little forward of the body.
-  const arms = [-1, 1].map((sd) => {
-    const hh = held?.hands[sd] ?? attArm(P, sd), R = hh ?? restArm(P, sd), rz = hh ? hh.z : 9;
-    const S0 = shoulder(P, sd), sx = X(S0[0], 0), hx = X(R.x, rz);
-    const e = Math.abs(sx) < .5 ? sd * (cs < 0 ? -1 : 1) : Math.sign(sx);
-    // (each arm in a group of its own: the phone's turned body is drawn without the arms that act, folkDraw.ts)
-    // How far an arm has gone round behind the body (`u`): 0 at the hand's depth from the front view, 1 at its depth from
-    // behind. It goes a step smaller and into the body's shade as it goes, and the robe's side comes over it from the
-    // shoulder out to the hand (the arm drawn over the robe outside a line that grows from inside the shoulder out to
-    // the robe's own edge), so in a slow turn it slips behind the body instead of jumping there.
-    // (the arm going round to the back from the front view slips behind the robe's side over its first 40°, `fp`: at
-    // the hand's own depth it reached the back within 13°, so the robe's outline narrowed over the sleeve took it
-    // away in a quick arc, the vest showing through it and the hand cut by a straight line)
-    // (a hand holding something out in front stays in front of the robe: no slip behind its side)
-    const ad = Math.acos(Math.max(-1, Math.min(1, cs))) * 180 / Math.PI, fv0 = !hh && sd * sn > 0 && ad < 40 ? ad / 40 : -1;
-    const fp = fv0 < 0 ? -1 : fv0 * fv0 * (3 - 2 * fv0);
-    const z = Z(R.x, rz), uv = Math.max(0, Math.min(1, (9 - z) / 18)), u = fp >= 0 ? fp : uv * uv * (3 - 2 * uv);
-    const kk: Pair = u > 0 ? [shade(k[0], -0.1 * u), shade(k[1], -0.1 * u)] : k;
-    const aim: ArmS = hh ? { ...hh, x: hx, elbow: hh.elbow ? [hx + (hh.elbow[0] - hh.x) * cs, hh.elbow[1]] : undefined } : { x: hx, y: R.y };
-    // (a still's arms keep today's look: the outline step only on light cloth, where a white sleeve would vanish into a
-    // white thobe; elsewhere it read as a dark line round the arm)
-    const arm = STILL_TURN ? withCel(() => arm5({ ...P, sh: [Math.abs(sx), P.sh[1]] }, kk, u > 0 ? shade(skin, -0.1 * u) : skin, e, aim, { rim: lightCloth(kk[0]), cuff, watch: f.acc === 1 && sd < 0 }))
-      : arm5({ ...P, sh: [Math.abs(sx), P.sh[1]] }, kk, u > 0 ? shade(skin, -0.1 * u) : skin, e, aim, { rim: true, cuff, watch: f.acc === 1 && sd < 0 });
-    // An attitude's hand across the body under a hijab: the cape covers the upper arm, the forearm lies over the cape
-    // (its outline narrowed with the turn), as the front view's poses have it.
-    if (!held?.hands[sd] && hh?.front && u < 1 && capeHead(f)) {
-      const over = capeD(f.wrap === 1).replace(/(-?[\d.]+),(-?[\d.]+)/g, (_, x, y) => `${n2(+x * cs)},${y}`);
-      TURN_FORE += withCel(() => arm5({ ...P, sh: [Math.abs(sx), P.sh[1]] }, kk, skin, e, aim, { part: 'fore', over, cuff, watch: f.acc === 1 && sd < 0 }));
-    } else if (STILL_TURN && !held?.hands[sd] && hh?.front && u < 1 && f.beard && hh.y < 128) {
-      // A hand up at the chest or chin of a bearded man lies over the beard (the head is drawn after the body).
-      TURN_FORE += withCel(() => arm5({ ...P, sh: [Math.abs(sx), P.sh[1]] }, kk, skin, e, aim, { part: 'fore', cuff, watch: f.acc === 1 && sd < 0 }));
-    }
-    const sy = P.sh[1];
-    let g = u > 0 ? `<g transform="translate(${n2(sx)} ${n2(sy)}) scale(${n2(1 - 0.08 * u)}) translate(${n2(-sx)} ${n2(-sy)})">${arm}</g>` : arm;
-    let clip = '';
-    if (fp > 0) {
-      // The robe's side comes over it from inside the shoulder out to its own edge, the side line held clear of the
-      // hand until the end, when the hand goes behind the robe's edge as it moves in behind it.
-      const mr = Math.sqrt(cs * cs + D * D * sn * sn), cy = P.top + P.W, sy = P.sh[1];
-      // (the side line passing inside the hand's inner edge low on the hand, where it comes nearest the robe's corner)
-      const qa0 = Math.max(0, (Math.abs(sx) - 22) / (mr * robeHalf(P, sy))), fh = Math.max(0.2, Math.min(1, (R.y + 12 - cy) / (P.hem - 16 - cy)));
-      const qs0 = Math.max(qa0, Math.min(1, (Math.abs(hx) - 24 - P.W * mr * qa0 * (1 - fh)) / (fh * P.hemW * mr)));
-      clip = `fg${++uid}`;
-      s += `<clipPath id="${clip}"><path clip-rule="evenodd" d="M-300,-300 H300 V500 H-300 Z ${robeCover(P, mr, Math.sign(hx) || 1, qa0 + fp * (1 - qa0), qs0 + fp * (1 - qs0))}"/></clipPath>`;
-    } else if (u > 0 && u < 1) {
-      clip = `fg${++uid}`;
-      s += `<clipPath id="${clip}"><path clip-rule="evenodd" d="M-300,-300 H300 V500 H-300 Z ${torsoSil(P, Math.sqrt(cs * cs + D * D * sn * sn) * (0.4 + 0.6 * u))}"/></clipPath>`;
-    }
-    // Turned away, the arm lies on the robe's front, which goes round behind its back from the shoulder down: the robe's
-    // back comes over the arm from inside the shoulder (sleeve top hidden from ~113°) out past the hand (~168°), where
-    // the slip above takes over. Drawn whole until then, the arm lay across the back as if reaching behind it.
-    const pv = hh ? 0 : Math.max(0, Math.min(1, (ad - 113) / 55));
-    const pc = pv * pv * (3 - 2 * pv);
-    if (u < 1 && pv > 0) {
-      const mr = Math.sqrt(cs * cs + D * D * sn * sn), rc = `fg${++uid}`;
-      // (never past the robe's own edge: what reaches out beyond it stays in view)
-      const q0 = (Math.abs(sx) - 22) / (mr * robeHalf(P, sy));
-      s += `<clipPath id="${rc}"><path clip-rule="evenodd" d="M-300,-300 H300 V500 H-300 Z ${robeCover(P, mr, Math.sign(hx) || 1, q0 + pc * (1 - q0))}"/></clipPath>`;
-      g = `<g clip-path="url(#${rc})">${g}</g>`;
-    }
-    // (and, turned away, under the long hair lying over the shoulders as it goes: drawn over the hair at its last
-    // degrees, its sleeve's top showed as a pale wedge over the hair on the far shoulder)
-    // (the hair falls over the sleeve's top as the robe does, then over the rest as it slips behind)
-    let gh = g;
-    const hm = u < 1 ? Math.max(pc, u * u * (3 - 2 * u)) : 0;
-    if (hangD && hm > 0) {
-      // (the hair's outline, narrowed like the robe's, comes over the arm from the middle out as it goes)
-      const hc = `fg${++uid}`, m = hm, sq = hangD.replace(/(-?[\d.]+),(-?[\d.]+)/g, (_, x, y) => `${n2(+x * m)},${y}`);
-      s += `<clipPath id="${hc}"><path clip-rule="evenodd" d="M-300,-300 H300 V500 H-300 Z ${sq}"/></clipPath>`;
-      gh = `<g clip-path="url(#${hc})">${g}</g>`;
-    }
-    return { u, z, svg: `<g class="fg-tarm fg-tarm${sd < 0 ? 0 : 1}"${clip ? ` clip-path="url(#${clip})"` : ''}>${gh}</g>` };
-  });
-  // The item goes with the arm that keeps it (the right one, kept whole by a pose holding one thing), in depth order:
-  // in front of the robe while its middle is (or it reaches past the robe's side), behind it once turned away.
-  const sorted = (list: typeof arms, ahead: boolean) => [...list.map((a) => ({ z: a.z, svg: a.svg })), ...things.filter((t) => t.ahead === ahead)]
-    .sort((a, b) => a.z - b.z).map((a) => a.svg).join('');
-  s += sorted(arms.filter((a) => a.u >= 1), false);
-  // The robe: its back (and what is carried on it, and long hair down the back), then its front.
-  ROBE5 = torsoD(P, true);
-  const id = `fg${++uid}`;
-  const front = `<clipPath id="${id}"><path d="${t}"/></clipPath><path d="${t}" fill="${k[0]}"/><g clip-path="url(#${id})">${SUIT ? (SUIT === 'fanous' ? suitBody(P) : otherBody(P, false)) : `<g transform="${OLD(P)}">${robeBody(f)}</g>`}</g>${SUIT === 'fanous' ? suitFlare(P) : ''}`
-    + (front_(f) ? `<g transform="${OLD(P)}">${front_(f)}</g>` : '') + shadeFor(t, psi, tp, TSH, w, D, TSH_OP);
-  ROBE5 = '';
-  const bk = back(f);
-  // The robe's back: its far edge and hem a step deeper (the cloth lifted up and across). Turning away from the back view
-  // the side band narrows away and the hem's top edge straightens into a line round the robe and fades (the front has
-  // none, so side-on it would stop in the middle of the hem): both are the silhouette's
-  // (its side, its rounded corners), and carried round with the cloth they stood as a stripe and a notch down the
-  // middle of the robe seen from the side.
-  const fv = Math.min(1, Math.abs(sn) / 0.5), fl = fv * fv * (3 - 2 * fv), ht = -100 + fl * (P.hem - 6 + 100);
-  const backPic = `<path d="${t}" fill="${k[0]}"/>` + clipped(t, clipped(`M-300,${n2(ht)} H300 V500 H-300 Z`, `<path d="${t}" fill="${k[1]}"${fl > 0 ? ` opacity="${n2(1 - 0.85 * fl)}"` : ''}/>`
-    + `<path d="${t}" fill="${k[0]}" transform="translate(${n2(5 * (1 - fl))} -6)"/>`)) + (SUIT ? clipped(t, suitBody(P, true)) + (SUIT === 'fanous' ? suitFlare(P, true) : '') : '') + (bk ? `<g transform="${OLD(P)}">${bk}</g>` : '');
-  s += turnSvg(mirrorX(backPic) + shadeFor(t, Math.PI + psi, tp, TSH, w, D, TSH_OP), Math.PI + psi, tp, D) + (cs < 0 ? turnSvg(front, psi, tp, D) + hang : hang + turnSvg(front, psi, tp, D));
-  s += sorted(arms.filter((a) => a.u < 1), true);
-  return s;
-}
-/** An attitude's arm for a turned body (u units, with its depth: hands across the body before the chest), or none to
- *  leave it at rest; a hand that holds something keeps it (heldTurn comes first). */
-function attArm(P: Plan, sd: number): (ArmS & { z: number }) | undefined {
-  const T = ATT_ARMS?.[sd < 0 ? 0 : 1];
-  if (!T) return undefined;
-  const kx = P.kid ? 62 / 72 : 1, ky = P.kid ? 114 / 146 : 1;
-  return { ...T, x: T.x * kx, y: P.top + (T.y - 58) * ky, elbow: T.elbow ? [T.elbow[0] * kx, P.top + (T.elbow[1] - 58) * ky] : undefined, z: T.front ? 14 : T.back ? -34 : 9 };
-}
-/** What is held, for a turned body: each thing as the front view places it (u units), its upright axis `cx`, how far in
- *  front of the body it is held (`z`: before the chest where it is carried in front, else beside the body) and the hand
- *  it goes with; and the hands that hold (by side, with their depth). A pot in one hand and its cup in the other are two
- *  things, each turning on its own axis where its hand carries it. None for the du'a hands, the book stand or a seat. */
-const GLOW = /<circle[^>]*class="fg-glow"[^>]*\/>/g;
-/** Holds of two things, one in each hand (old box units: what lies left of the middle is the left hand's). */
-const PAIRS = new Set([10, 13, 14, 31]);
-/** A drawing's elements at its top level. */
-function topLevel(svg: string): string[] {
-  const out: string[] = [], re = /<(\/?)([a-zA-Z]+)[^>]*?(\/?)>/g;
-  let depth = 0, start = 0, m: RegExpExecArray | null;
-  while ((m = re.exec(svg))) {
-    if (depth === 0) start = m.index;
-    if (m[1]) depth--; else if (!m[3]) depth++;
-    if (depth === 0) out.push(svg.slice(start, re.lastIndex));
-  }
-  return out;
-}
-type Thing = { item: string; glow: string; cx: number; ri: number; z: number; sd: number };
-function heldTurn(f: Fig, P: Plan): { parts: Thing[]; rh: number; top: boolean; hands: Record<number, ArmS & { z: number }> } | null {
-  const H = HOLD[f.hold];
-  if (!H || P.sit || f.hold === 3) return null;
-  const kx = P.kid ? 62 / 72 : 1, ky = P.kid ? 114 / 146 : 1;
-  const map = (u: number, v: number) => [u * kx, P.top + (v - 58) * ky];
-  const s = H.s * (P.kid ? .88 : 1), [mu, mv] = map(H.m[0], H.m[1]);
-  const at = (p: [number, number]) => [mu + (p[0] - H.o[0]) * s, mv + (p[1] - H.o[1]) * s];
-  let art = '';
-  ITEM_ONLY = true;
-  try { art = holds(f); } finally { ITEM_ONLY = false; }
-  const place = (a: string) => (a ? `<g class="fg-item" transform="translate(${n2(mu)} ${n2(mv)}) scale(${s}) translate(${-H.o[0]} ${-H.o[1]})">${a}</g>` : '');
-  const hands: Record<number, ArmS & { front: boolean; z: number }> = {};
-  for (const [sd, o, hd, nd, eo] of [[-1, H.l, H.lh, H.dl, H.el], [1, H.r, H.rh, H.dr, H.er]] as const) {
-    if (!o) continue;
-    let [x, y] = at(o as [number, number]);
-    if (nd) { x += nd[0] * kx; y += nd[1] * ky; }
-    const inFront = Math.abs(x) < P.W + 8 || y < P.top + 40;
-    hands[sd] = { x, y, hand: hd, bend: .45, front: inFront, z: 9, elbow: eo ? [x + eo[0] * kx, y + eo[1] * ky] : undefined };
-  }
-  // Before the chest: the robe's front there (its half width, as deep as the turned robe is) and half the thing beyond it
-  // (held close: a wide thing would otherwise swing out past the picture's edge); beside the body otherwise.
-  const depth = (cx: number, ri: number, yc: number, front: boolean) => {
-    if (!front) return 9;
-    const rh = robeHalf(P, Math.min(P.hem - 10, Math.max(P.top + 10, yc))), q = Math.min(1, Math.abs(cx) / Math.max(1, rh));
-    return 0.84 * rh * Math.sqrt(1 - q * q) + Math.min(0.6 * ri, 10);
-  };
-  const groups: [number, string][] = PAIRS.has(f.hold) && H.l && H.r
-    ? [-1, 1].map((sd) => [sd, topLevel(art).filter((e) => { const [a, , b] = bounds(e); return (a + b) / 2 < 100 === sd < 0; }).join('')])
-    : [[1, art]];
-  const parts: Thing[] = [];
-  let rh = 0;
-  for (const [sd, a] of groups) {
-    if (!a) continue;
-    const item = place(a.replace(GLOW, '')), glow = place(a.match(GLOW)?.join('') ?? '');
-    const [x0, y0, x1, y1] = bounds(item), cx = (x0 + x1) / 2, ri = (x1 - x0) / 2, yc = (y0 + y1) / 2;
-    // (one thing in both hands is in front when either hand is; a thing in one hand goes where that hand is)
-    const front = groups.length > 1 ? !!hands[sd]?.front : Object.values(hands).some((h) => h.front);
-    const z = depth(cx, ri, yc, front);
-    parts.push({ item, glow, cx, ri, z, sd });
-    for (const k of groups.length > 1 ? [sd] : [-1, 1]) if (hands[k]) hands[k].z = z;
-    rh = Math.max(rh, robeHalf(P, Math.min(P.hem - 10, Math.max(P.top + 10, yc))));
-  }
-  for (const h of Object.values(hands)) h.front = true;
-  return { parts, rh, top: !!H.top, hands };
-}
-/** The body seen from behind (a spin's back half): the robe's back in its colour with its shaded edge, the shoes, and
- *  what is carried on the back now in front of it. */
-function body5Back(f: Fig, P: Plan): string {
-  const k = sleeve(f);
-  let s = '';
-  if (!P.sit) s += rr(-P.shoeW - 4, P.G - 15, P.shoeW, 16, 8, SHOE) + rr(4, P.G - 15, P.shoeW, 16, 8, SHOE);
-  else { const h = P.G - 4 - (P.hem - 10); s += rr(-P.hemW - 22, P.hem - 10, 2 * P.hemW + 44, h, h / 2, k[1]) + rr(-P.hemW - 14, P.hem - 10, 2 * P.hemW + 28, h * .55, h * .275, k[0]); }
-  s += rr(-17, 40, 34, P.top - 30, 12, SKIN[f.skin][1]);
-  const t = torsoD(P);
-  s += `<path d="${t}" fill="${k[1]}"/>` + clipped(t, `<path d="${t}" fill="${k[0]}" transform="translate(5 -6)"/>`);
-  const bk = back(f);
-  if (bk) s += `<g transform="${OLD(P)}">${bk}</g>`;
   return s;
 }
 
@@ -3188,54 +2093,18 @@ function body5(f: Fig, P: Plan): string {
   const bk = back(f);
   if (bk) s += `<g transform="${OLD(P)}">${bk}</g>`;
   // Shoes under the hem, or a lap when sitting.
-  if (!P.sit) s += rr(-P.shoeW - 4, P.G - 15, P.shoeW, 16, 8, SHOE) + rr(4, P.G - 15, P.shoeW, 16, 8, SHOE)
-    + (GS ? [-P.shoeW - 4, 4].map((x) => rr(x, P.G - 7, P.shoeW, 8, 4, goldShade(SHOE, .1)) + rr(x + 6, P.G - 13, P.shoeW * .42, 3.6, 1.8, goldShade(SHOE, -.16, -10))).join('') : '');
+  if (!P.sit) s += rr(-P.shoeW - 4, P.G - 15, P.shoeW, 16, 8, SHOE) + rr(4, P.G - 15, P.shoeW, 16, 8, SHOE);
   else { const h = P.G - 4 - (P.hem - 10); s += rr(-P.hemW - 22, P.hem - 10, 2 * P.hemW + 44, h, h / 2, k[1]) + rr(-P.hemW - 14, P.hem - 10, 2 * P.hemW + 28, h * .55, h * .275, k[0]); }
   // The neck (under the head).
-  s += rr(-17, 40, 34, P.top - 30, 12, GS ? deepOf(SKIN[f.skin][1]) : SKIN[f.skin][1]);
+  s += rr(-17, 40, 34, P.top - 30, 12, SKIN[f.skin][1]);
   ROBE5 = torsoD(P, true);
   const id = `fg${++uid}`;
-  if (CLEAN && lightCloth(k[0])) s += `<path d="${torsoD(P)}" fill="none" stroke="${deepOf(k[1])}" stroke-width="4.4" stroke-linejoin="round"/>`;
-  s += `<clipPath id="${id}"><path d="${torsoD(P)}"/></clipPath><path d="${torsoD(P)}" fill="${k[0]}"/><g clip-path="url(#${id})">${SUIT ? (SUIT === 'fanous' ? suitBody(P) : otherBody(P, false)) : `<g transform="${OLD(P)}">${robeBody(f)}</g>`}</g>`;
-  const flare = SUIT === 'fanous' ? suitFlare(P) : '';
+  s += `<clipPath id="${id}"><path d="${torsoD(P)}"/></clipPath><path d="${torsoD(P)}" fill="${k[0]}"/><g clip-path="url(#${id})"><g transform="${OLD(P)}">${robeBody(f)}</g></g>`;
   ROBE5 = '';
-  if (celOn()) s += SUIT ? `<g opacity=".28">${cel(torsoD(P), '#3A2470', -16, -6)}</g>` : GS ? goldRobe(f, P, k) : robeShade(P, k[1]);
   const fr = front(f);
   if (fr) s += `<g transform="${OLD(P)}">${fr}</g>`;
-  s += flare;
   void S;
   return s;
-}
-
-/** Gold robe: the side away from the light (cool shade), two hard folds falling from under the arms that open at the hem,
- *  the hem's underside, the shade under the collar, and the beard's shadow on the chest (deep where it meets the side's
- *  shade); on coloured cloth one warm light along the lit shoulder. */
-function goldRobe(f: Fig, P: Plan, k: Pair): string {
-  const d = torsoD(P), y0 = P.top, h = P.hem - y0, hw = P.hemW, c = k[1], dp = deepOf(c);
-  const fold = (x: number, top: number, w: number, lean: number) => `M${n2(x)},${n2(top)} Q${n2(x + lean * .5 + w * .35)},${n2(top + (P.hem - top) * .55)} ${n2(x + lean + w)},${n2(P.hem + 2)} L${n2(x + lean - w * .5)},${n2(P.hem + 2)} Q${n2(x + lean * .5 - w * .2)},${n2(top + (P.hem - top) * .6)} ${n2(x)},${n2(top)} Z`;
-  let inner = `<path d="${fold(-hw * .5, y0 + h * .42, 12, -7)} ${fold(hw * .44, y0 + h * .36, 15, 8)}" fill="${c}"/>`;
-  // the hem's underside: a band that curls in at the hem
-  inner += `<path d="M${-hw},${n2(P.hem - 7)} Q0,${n2(P.hem - 2)} ${hw},${n2(P.hem - 7)} V${P.hem + 2} H${-hw} Z" fill="${c}"/>`;
-  inner += `<path d="M-30,${n2(y0 - 4)} Q0,${n2(y0 + 16)} 30,${n2(y0 - 4)} Z" fill="${c}"/>`;
-  if (f.body === MAN && f.beard > 0) {
-    const len = [0, 0, 10, 26][f.beard] ?? 0, B = 78 + len;
-    inner += `<path d="M-40,${y0} Q-38,${n2(B + 2)} 4,${n2(B + 9)} Q46,${n2(B + 2)} 48,${y0} Z" fill="${c}"/>`
-      + `<path d="M22,${n2(y0 + 4)} Q40,${n2(B - 4)} 6,${n2(B + 9)} Q40,${n2(B + 4)} 48,${y0} Z" fill="${dp}"/>`;
-  }
-  let lit = '';
-  if (hsl(k[0])[1] > .08) lit = `<path d="M${n2(-P.W + 6)},${n2(y0 + P.W)} A${P.W - 6},${P.W - 6} 0 0 1 ${n2(-P.W * .2)},${n2(y0 + 7)}" fill="none" stroke="${goldShade(k[0], -.12, -18)}" stroke-width="5" stroke-linecap="round" opacity=".9"/>`;
-  const id = `fg${++uid}`;
-  return cel(d, c, -16, -6) + `<clipPath id="${id}"><path d="${d}"/></clipPath><g clip-path="url(#${id})">${inner}${lit}</g>`;
-}
-/** The anime robe's shade: the side away from the light, the shade under the collar and the arms, and the cloth's folds
- *  falling from the waist to the hem (pointed where they start, opening at the hem), with the hem's own small folds. */
-function robeShade(P: Plan, c: string): string {
-  const d = torsoD(P), y0 = P.top, h = P.hem - y0, wy = y0 + h * .46, hw = P.hemW;
-  const fold = (x: number, top: number, w: number, lean: number) => `M${n2(x)},${n2(top)} Q${n2(x + lean * .4 + w * .5)},${n2((top + P.hem) / 2)} ${n2(x + lean + w)},${n2(P.hem + 2)} L${n2(x + lean - w * .4)},${n2(P.hem + 2)} Q${n2(x + lean * .4 - w * .1)},${n2((top + P.hem) / 2 + 6)} ${n2(x)},${n2(top)} Z`;
-  const id = `fg${++uid}`;
-  const inner = `<path d="M-30,${n2(y0 - 4)} Q0,${n2(y0 + 16)} 30,${n2(y0 - 4)} Z" fill="${c}"/>`
-    + `<path d="${fold(-hw * .42, wy, 11, -6)} ${fold(hw * .18, wy + 10, 9, 4)} ${fold(hw * .62, wy - 8, 13, 9)} ${fold(-hw * .02, wy + h * .3, 7, 0)}" fill="${c}"/>`;
-  return cel(d, c, -16, -6) + `<clipPath id="${id}"><path d="${d}"/></clipPath><g clip-path="url(#${id})">${inner}</g>`;
 }
 
 // ---------- the actor's raised arms and the rig (u units)
@@ -3266,7 +2135,7 @@ const pcOf = (P: Plan, [u, v]: number[]) => `${n2((100 + u * K) / 2)}% ${n2((P.h
 // like the raised arms). [screen-left arm, screen-right arm]; null = that arm hangs at rest.
 export type PoseName = 'happy' | 'proud' | 'cheer' | 'encourage' | 'think' | 'surprised' | 'salam' | 'dua' | 'heart' | 'pump' | 'point' | 'thumb'
   | 'grateful' | 'shy' | 'determined' | 'excited' | 'relief' | 'welcome' | 'listen' | 'sleepy' | 'takbir' | 'qiyam'
-  | 'clap' | 'laugh' | 'peek' | 'amazed' | 'hug' | 'chin' | 'offer' | 'fist' | 'fistL' | 'fistOut' | 'fistOutL';
+  | 'clap' | 'laugh' | 'peek' | 'amazed' | 'hug' | 'chin' | 'offer';
 const POSES: Record<PoseName, [ArmS | null, ArmS | null]> = {
   happy: [{ x: -114, y: 116 }, { x: 114, y: 116 }],                                                  // a right answer: arms open
   proud: [{ x: -64, y: 150, elbow: [-98, 116], front: true }, { x: 64, y: 150, elbow: [98, 116], front: true }], // hands on the hips
@@ -3284,13 +2153,6 @@ const POSES: Record<PoseName, [ArmS | null, ArmS | null]> = {
   grateful: [{ x: 4, y: 116, elbow: [-90, 140], front: true }, { x: 26, y: 122, elbow: [92, 146], front: true }], // both hands on the heart
   shy: [{ x: -8, y: 168, elbow: [-60, 130], front: true }, { x: 12, y: 172, elbow: [62, 132], front: true }], // hands together low, fidgeting
   determined: [{ x: -62, y: 150, elbow: [-96, 118], front: true }, { x: 88, y: -4, elbow: [106, 96] }], // a fist up, a hand on the hip
-  // Five in a row, one jump (2026-12-24): one fist punched straight up the outside at the top ("yes!", never across the
-  // face), the elbow nearly straight and firm, the other arm left at rest; and its mirror.
-  fist: [null, { x: 82, y: -64, elbow: [100, 24] }],
-  fistL: [{ x: -82, y: -64, elbow: [-100, 24] }, null],
-  // on the way up it sweeps out to the side (never up past the cheek)
-  fistOut: [null, { x: 112, y: 30, elbow: [92, 84] }],
-  fistOutL: [{ x: -112, y: 30, elbow: [-92, 84] }, null],
   excited: [{ x: -68, y: 50, elbow: [-64, 122], front: true }, { x: 68, y: 50, elbow: [64, 122], front: true }], // fists by the cheeks
   relief: [null, { x: 30, y: -42, elbow: [108, -2], front: true }],                   // a hand wipes the forehead
   welcome: [{ x: -118, y: 46 }, { x: 118, y: 46 }],                                                 // arms open wide
@@ -3342,7 +2204,6 @@ export const POSE_FACE: Record<PoseName, Xp> = {
   grateful: 'thanks', shy: 'shy', determined: 'set', excited: 'excited', relief: 'relief', welcome: 'happy', listen: 'listen', sleepy: 'yawn',
   takbir: 'read', qiyam: 'read',
   clap: 'happy', laugh: 'laugh', peek: 'aside', amazed: 'wow', hug: 'thanks', chin: 'think', offer: 'kind',
-  fist: 'happy', fistL: 'happy', fistOut: 'happy', fistOutL: 'happy',
 };
 /** Where one arm is `t` of the way from rest to a pose (u units): on the way it swings out in an arc and bends a
  *  little; past 1 it overshoots (the follow-through), then settles. A cup, a point or a thumbs up stays a fist until
@@ -3443,8 +2304,6 @@ export function bendyRig(f: Fig) {
     w: 38 * K, ws: 46 * K, r: 25 * K, u2b: [K, 0, 0, K, 100, P.hy] as [number, number, number, number, number, number],
     cape: capeHead(f) ? capeD(f.wrap === 1) : null, torso: torsoD(P), mount: rides(f) ? ANIMALS[f.pet]!.back! : null,
     face: [100, P.hy + 7 * K, 51 * K],
-    // The anime finish: the sleeve's cel step (arm5's under-stroke) and the anime hand at rest (animeHand).
-    cel: ANIME ? k[1] : null,
   };
 }
 /** One arm's place in a feeling's pose for the bendy player (box units): the hand, the elbow when the drawing names one,
@@ -3619,8 +2478,7 @@ function rideParts(f: Fig, r: ReturnType<typeof ridePlan>): { back: string; fron
 
 const kid = (f: Fig) => f.body === BOY || f.body === GIRL;
 /** The whole character, standing on the ground. An actor also carries every feeling's face and raised arms. */
-export function figureSvg(f: Fig, o: { label?: string; size?: number; still?: boolean; actor?: boolean; cheer?: boolean; xp?: Xp; pose?: PoseName; ride?: boolean; plain?: boolean; turn?: number;
-  arms?: [ArmS | null, ArmS | null]; gaze?: [number, number]; look?: { lid?: number; smile?: boolean }; tilt?: number; lean?: number; inner?: boolean } = {}): string {
+export function figureSvg(f: Fig, o: { label?: string; size?: number; still?: boolean; actor?: boolean; cheer?: boolean; xp?: Xp; pose?: PoseName; ride?: boolean; plain?: boolean } = {}): string {
   // The user's own character at rest wears its personality's face (data/persona.ts REST_FACE), seated, holding the
   // day's mushaf or lantern, with a companion or not; `plain` for the builder's tiles, which show the parts themselves.
   if (!o.xp && !o.pose && !o.cheer && !o.actor && !o.plain && isMyFigure(f)) { const rf = restFace(); if (rf) o = { ...o, xp: rf as Xp }; }
@@ -3630,35 +2488,18 @@ export function figureSvg(f: Fig, o: { label?: string; size?: number; still?: bo
   // what is held, and its face.
   const pa = o.pose ? poseArms(f, P, o.pose, 1) : null;
   if (o.pose && !o.xp) o = { ...o, xp: POSE_FACE[o.pose] };
-  // Turned (a spin's turnaround, owner 2026-12-22: "never like a paper"): the head drawn at that angle; seen from
-  // behind past a quarter turn, the body is its back. Its arms hang at rest or hold what is held (bodyTurn), or take an
-  // attitude's arms (`arms`); the phone's acting characters hide them and draw their own (folkDraw.ts).
-  const turned = o.turn !== undefined, turn = turned ? ((o.turn! % 360) + 540) % 360 - 180 : 0;
-  const hp = o.cheer || turned ? { back: '', front: '', fore: '' } : pa ? { back: pa.back, front: pa.under, fore: pa.front } : holdParts(f, P, cape, !!(o.ride && rides(f)));
+  const hp = o.cheer ? { back: '', front: '', fore: '' } : pa ? { back: pa.back, front: pa.under, fore: pa.front } : holdParts(f, P, cape, !!(o.ride && rides(f)));
   const up = o.cheer ? raisedArms(f, P, 'up') : '';
-  GAZE = o.gaze ?? null; LOOK = o.look ?? null;
-  // (a turned still is a picture, mostly seen at list size: its turned outlines with points 2.4 units apart instead of
-  // 1.1, under half the cost; a chord's sag stays under a tenth of a pixel at 260 px)
-  const step0 = o.still && turned ? warpStep(2.4) : -1;
-  STILL_TURN = !!(o.still && turned);
-  let hd: string;
-  try { hd = turned ? noCel(() => headTurn(f, o.xp ?? null, turn)) : head5(f, o.actor ? { all: true } : { xp: o.xp ?? (o.cheer ? 'happy' : null) }); } finally { GAZE = null; LOOK = null; }
+  const hd = head5(f, o.actor ? { all: true } : { xp: o.xp ?? (o.cheer ? 'happy' : null) });
   const nape = capeHead(f) || !hair5(f, 'nape') ? '' : `<g class="fg-nape">${hair5(f, 'nape')}</g>`;
-  ATT_ARMS = turned ? o.arms ?? null : null; TURN_FORE = '';
-  let tb = '', tf = '';
-  try { tb = turned ? noCel(() => bodyTurn(f, P, (turn * Math.PI) / 180, nape)) : ''; tf = TURN_FORE; } finally { ATT_ARMS = null; TURN_FORE = ''; STILL_TURN = false; if (step0 > 0) warpStep(step0); }
-  const body = turned ? `<g transform="${T}">${tb}</g>`
-    : `<g transform="${T}">${nape}<g class="fg-arms fg-ab">${hp.back}</g>${body5(f, P)}<g class="fg-arms">${hp.front}</g>${o.cheer ? up : ''}</g>`;
-  // An attitude's head tilt turns it about the neck (u y 46), its lean the whole figure about the feet.
-  const head = `<g class="fg-head">${o.tilt ? `<g transform="rotate(${n2(o.tilt)} 100 ${n2(P.hy + 46 * K)})">` : ''}<g transform="${T}">${hd}</g>${o.tilt ? '</g>' : ''}</g>`;
-  const fore = hp.fore || tf ? `<g class="fg-arms fg-fore"><g transform="${T}">${hp.fore}${tf}</g></g>` : '';
+  const body = `<g transform="${T}">${nape}<g class="fg-arms fg-ab">${hp.back}</g>${body5(f, P)}<g class="fg-arms">${hp.front}</g>${o.cheer ? up : ''}</g>`;
+  const head = `<g class="fg-head"><g transform="${T}">${hd}</g></g>`;
+  const fore = hp.fore ? `<g class="fg-arms fg-fore"><g transform="${T}">${hp.fore}</g></g>` : '';
   const act = o.actor ? `<g class="fg-up"><g transform="${T}">${raisedArms(f, P, 'up')}</g></g><g class="fg-wv">${raisedArms(f, P, 'wave')}</g>` : '';
   const size = o.size ? ` width="${o.size}" height="${Math.round(o.size * 1.31)}"` : '';
   const shadow = rr(100 - (P.kid ? 46 : 56), 242.6, P.kid ? 92 : 112, 10.4, 5.2, '#1d2440', 'class="fg-shadow" opacity=".16"');
   const open = `<svg viewBox="0 0 200 262"${size} class="fg${P.kid ? ' fg-k' : ''}${o.still ? ' still' : ''}${o.ride && rides(f) ? ' fg-rides' : ''}" ${o.label ? `role="img" aria-label="${o.label}"` : 'aria-hidden="true"'}>`;
-  const lean = (svg: string) => (o.lean ? `<g transform="rotate(${n2(o.lean)} 100 ${n2(P.hy + P.G * K)})">${svg}</g>` : svg);
-  if (o.inner) return `${body}${head}${fore}`;
-  const actG = `<g class="fg-act"><g class="fg-bob">${lean(`${body}${head}${fore}${act}`)}</g></g>`;
+  const actG = `<g class="fg-act"><g class="fg-bob">${body}${head}${fore}${act}</g></g>`;
   if (o.ride && rides(f)) {
     const r = ridePlan(f), m = rideParts(f, r), cid = `fg-rc${r.ay}`;
     // The rider, cut at its seat (the draped robe hides the edge); `data-r` lets an actor move it on a layer instead.
@@ -3807,11 +2648,10 @@ function dvScene(bg: number, x: number, y: number, r: number): string {
   }
 }
 /** Head and shoulders for an avatar disc: SVG markup in the disc's own units (centre 20,20, radius r). */
-export function bustMarkup(f: Fig, r = 17, zoom = false, att?: Parameters<typeof figureSvg>[1]): string {
+export function bustMarkup(f: Fig, r = 17, zoom = false): string {
   const P = plan(f), T = U(P), cape = capeHead(f);
   const hp = holdParts(f, P, cape);
-  // (an attitude, attitudes.ts: the figure as that still draws it, turned, tilted, looking its way)
-  const inner = att ? figureSvg(f, { ...att, lean: 0, inner: true }) : `<g transform="${T}">${capeHead(f) ? '' : hair5(f, 'nape')}<g class="fg-arms">${hp.back}</g>${body5(f, P)}<g class="fg-arms">${hp.front}</g></g>`
+  const inner = `<g transform="${T}">${capeHead(f) ? '' : hair5(f, 'nape')}<g class="fg-arms">${hp.back}</g>${body5(f, P)}<g class="fg-arms">${hp.front}</g></g>`
     + `<g class="fg-head"><g transform="${T}">${head5(f, { xp: !zoom && isMyFigure(f) ? ((restFace() || null) as Xp | null) : null })}</g></g>${hp.fore ? `<g transform="${T}">${hp.fore}</g>` : ''}`;
   const id = `fg${++uid}`;
   const [a, b] = BG[f.bg];

@@ -22,7 +22,7 @@ export const CLASS = { play: 'class', apple: ['class.month', 'class.big.month'] 
 export const classSeats = (o: Offer) => (o.basePlan === 'big' || o.product === 'class.big.month' ? 60 : 30);
 
 export interface Offer {
-  plan: Plan | 'class' | 'support';
+  plan: Plan | 'class';
   /** the store's own price text in the user's currency ("$39.99", "LBP 1,790,000"): never made up by us */
   price: string;
   micros: number;

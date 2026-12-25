@@ -145,6 +145,8 @@ export async function report(now = false): Promise<void> {
 }
 /** Keeps the server's numbers in step (main.ts). */
 export function watchRanks() {
+  // Family, 13 and up (fam.ts), behind its launch switch: asked again quietly, and what waited offline is sent.
+  setTimeout(() => void import('./fam').then((m) => m.watchFamily()).catch(() => {}), 2500);
   watchMaghrib(totals);
   watchOutbox((fn, args) => rpc(fn, args).then((v) => { dropCache(); return v; }));
   // An action kept offline that the server then refused (e.g. the player went private): say so once.
@@ -401,12 +403,6 @@ export async function sendPersona() {
 export async function claimDevotedSet(month: number) {
   if (!account()) return;
   try { await rpc('devoted_claim_set', { p_month: month }); } catch { /* offline: the pieces stay on this phone, retried next time */ }
-}
-/** Keeps one piece of the month's set on the account (data/monthPass.ts). The server checks the days played and, for the
- *  outfit, Devoted. */
-export async function claimMonthPiece(piece: string) {
-  if (!account()) return;
-  try { await rpc('month_pass_claim', { p_piece: piece }); } catch { /* offline: kept on this phone, sent again next time */ }
 }
 export async function pullDevotedPieces() {
   if (!account()) return;
@@ -881,7 +877,10 @@ export async function preloadProfiles(pids: (string | null | undefined)[]) {
   };
   await Promise.all([next(), next()]);
 }
-export const myFriends = (fresh = false) => cached('friends', () => rpc<Friends>('rank_my_friends', { d: rankDay() }), fresh);
+/** Always a whole Friends (AYAH-STUDIO-22/23: the answer can be null, e.g. no rank row yet, and callers read .friends). */
+export const friendsOf = (v: Partial<Friends> | null | undefined): Friends => ({
+  friends: Array.isArray(v?.friends) ? v.friends : [], asks: Array.isArray(v?.asks) ? v.asks : [], sent: Array.isArray(v?.sent) ? v.sent : [] });
+export const myFriends = (fresh = false) => cached('friends', () => rpc<Friends>('rank_my_friends', { d: rankDay() }), fresh).then(friendsOf);
 /** Friends on the Learn path (path idea 9, migration 20261213200000_rank_course_places.sql): how far this player reached
  *  in each course (a unit's place on it), sent when it changes; and the friends who reached a place in a course (never a
  *  private or blocked one), kept like the other answers so the path shows them at once. */

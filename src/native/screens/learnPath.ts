@@ -7,7 +7,7 @@ import { playerRoom } from '../readerBars';
 import '../../ui/learn.css';
 import '../../ui/learnPath.css';
 import { colN, row, safe, type N } from '../nativeUi';
-import { BUD_H, BUD_W, CHEST_H, CY, LOCK, NODE_H, NODE_W, STEP_GAP, buddyAt, chestBox, coinFace } from '../pathCoin';
+import { LOCK, NODE_H, NODE_W, coinFace } from '../pathCoin';
 import { nativeSheet } from '../kit';
 import { Taps, alpha, drawn, mix, surface, svgArt, tx, img, ui, type Look } from './base';
 import { flat, idsAt, startAt, topRow } from './coursePath';
@@ -26,8 +26,8 @@ import '../../i18n/late'; // the English strings outside the first page
 import { lt, type LearnKey } from '../../i18n/learn';
 import { fe } from '../../i18n/front';
 import { ct } from '../../i18n/course';
-import { CARET, SWAY, SWAY_MAX, TICK, G as CG } from '../../ui/courseModel';
-import { chest, chestTier } from '../../ui/chest';
+import { CARET, SWAY, TICK, G as CG } from '../../ui/courseModel';
+import { chest } from '../../ui/chest';
 import { hifzBadge, juzGateArt } from '../../ui/hifzBadge';
 import { surahTheme, scenePictures } from '../../ui/surahTheme';
 import { livingEl } from '../../ui/livingPics';
@@ -152,6 +152,8 @@ export async function mount(root: HTMLElement): Promise<() => void> {
     let leadDone = false, leadKey: string | null = null;
     unitKeys = [];
     const unitMap = new Map<string, { u: PathUnit; m: SurahMeta }>();
+    type Next = { what: string; hue: [string, string]; glyph: string; run: () => void };
+    let next = null as Next | null;
     const code = myFigureCode();
     const buddy = code ? (() => { const b = parse(code); return b ? encode(normalize(b)) : ''; })() : '';
     const st0 = streak();
@@ -175,6 +177,7 @@ export async function mount(root: HTMLElement): Promise<() => void> {
         try { sessionStorage.setItem('lpLead', sk); } catch { /* ignore */ }
       }
       const hue: [string, string] = st.kind === 'page' ? HUE.teal : st.kind === 'similar' ? HUE.violet : st.kind === 'chest' ? HUE.amber : themeHue(m.n);
+      if (lead) next = { what: `${surahName(m)} · ${label}`, hue, glyph: glyphOf(st), run: () => runStep(st) };
       const tapCard = tp.on(() => {
         haptic();
         const sub = st.kind === 'page' ? surahName(m) : `${surahName(m)} · ${m.n}:${st.range[0]}${st.range[1] > st.range[0] ? `–${st.range[1]}` : ''}`;
@@ -189,16 +192,13 @@ export async function mount(root: HTMLElement): Promise<() => void> {
       let node: N;
       if (st.kind === 'chest') {
         const state = st.state === 'current' ? 'ready' : st.state === 'done' ? 'open' : 'locked';
-        // about a coin's size whatever its tier (pathCoin.ts chestBox; the rhythm of sizes stays, 60-78 dp), foot level
-        // with the coins' lips; the step's own box takes the tap
-        const light = chestLight(st.s, st.k ?? 0), { B, top } = chestBox(chestTier(light));
-        const key = await drawn(`lpchest:${light}:${state}:${B}`, () => {
-          const e = chest(light, state, '');
-          e.style.width = e.style.height = `${B}px`;
+        const key = await drawn(`lpchest:${chestLight(st.s, st.k ?? 0)}:${state}`, () => {
+          const e = chest(chestLight(st.s, st.k ?? 0), state, '');
+          e.style.width = e.style.height = '80px';
           if (state === 'locked') e.style.filter = 'grayscale(.85) opacity(.7)';
           return e;
-        }, B, B);
-        node = colN({ w: NODE_W, h: CHEST_H, tap: tapCard, label }, colN({ abs: [top, null, null, (NODE_W - B) / 2], w: B, h: B, anim: state === 'ready' ? 'wiggle' : undefined }, img(key, B)));
+        }, 88, 88);
+        node = colN({ al: 'c', tap: tapCard, label, anim: state === 'ready' ? 'wiggle' : undefined }, img(key, 88));
       } else {
         // Duolingo's lesson button (Marwan 2026-12-07: "obnoxious, not clean"): one flat colour, one white icon, one darker
         // lip under it; done and the step to do now in the surah's colour, the rest flat grey. No shine, ring or numbers.
@@ -212,13 +212,11 @@ export async function mount(root: HTMLElement): Promise<() => void> {
         const gk = (st0: PathStep['state']) => `lp:${st0 === 'done' ? 'check' : st0 === 'locked' && st.kind === 'new' ? 'lock' : st.kind}`;
         if (lead && fx) {
           node = colN({ w: NODE_W, h: NODE_H, al: 'c', jc: 's' },
-            colN({ abs: [0, null, null, 0], w: NODE_W, h: NODE_H, anim: 'out', k: `${fx}:o`, ad: 0.35 }, await coinFace({ face: gf, lip: ge, glyph: glyph('locked'), ic: gi, gk: gk('locked'), gz, flat: true }),
-            colN({ abs: [0, null, null, 0], w: NODE_W, h: NODE_H, anim: 'in', k: `${fx}:i`, ad: 0.35 }, await coinFace({ face: fill, lip: edge, glyph: glyph(st.state), ic, gk: gk(st.state), gz, flat: st.state === 'locked', tap: tapCard, label }))));
-        } else node = colN({ w: NODE_W, h: NODE_H, al: 'c', jc: 's' }, await coinFace({ face: fill, lip: edge, glyph: glyph(st.state), ic, gk: gk(st.state), gz, flat: st.state === 'locked', tap: tapCard, label }));
+            colN({ abs: [0, null, null, 0], w: NODE_W, h: NODE_H, anim: 'out', k: `${fx}:o`, ad: 0.35 }, await coinFace({ face: gf, lip: ge, glyph: glyph('locked'), ic: gi, gk: gk('locked'), gz }),
+            colN({ abs: [0, null, null, 0], w: NODE_W, h: NODE_H, anim: 'in', k: `${fx}:i`, ad: 0.35 }, await coinFace({ face: fill, lip: edge, glyph: glyph(st.state), ic, gk: gk(st.state), gz, tap: tapCard, label }))));
+        } else node = colN({ w: NODE_W, h: NODE_H, al: 'c', jc: 's' }, await coinFace({ face: fill, lip: edge, glyph: glyph(st.state), ic, gk: gk(st.state), gz, tap: tapCard, label }));
       }
-      // the user's character beside the step to do now, as on the course paths: away from the path's swing, about as tall
-      // as Duolingo's (~110 dp), feet level with the coin's lip; the coin stays centred under START
-      if (lead && buddy && st.kind !== 'chest') node = { ...node, kids: [...(node.kids ?? []), ...buddyAt(tp.actor('buddy', buddy, BUD_W, BUD_H), x, L.dark ? alpha(WHITE, 0.08) : mix(hue[0], WHITE, 0.32), L.dark ? undefined : mix(hue[0], WHITE, 0.18))] };
+      const side = x > 0 ? 'l' : 'r';
       return colN({ al: 'c', gap: cssSize('lp-step', S).gap || 6, dx: x, k: sk },
         // START opens the step like its button (QA run 147: people tap the bubble, as on Duolingo)
         lead ? (fx ? colN({ al: 'c', anim: 'in', k: `${fx}:s`, ad: 0.5 }, startBubble(lt('learn.start'), hue[0], { id: 'start', tap: tapCard, label }))
@@ -231,11 +229,15 @@ export async function mount(root: HTMLElement): Promise<() => void> {
             act: { label: ct('c.jumpGo'), hue, run: () => { card = null; startQuick(jump); location.hash = `#/learn/${jump[0]}/tasmi`; } } };
           scr.paint();
         }), label: ct('c.jump') }) : null,
-        node);
+        row({ al: 'c', gap: 8, fit: true },
+          lead && buddy && side === 'r' ? tp.actor('buddy', buddy, 56, 74) : null,
+          node,
+          lead && buddy && side === 'l' ? tp.actor('buddy', buddy, 56, 74) : null));
     }
 
     async function reviewNode(s: number, i: number, lead: boolean): Promise<N> {
       const m = meta[s - 1], label = lt('learn.reviewOf', { name: surahName(m) });
+      if (lead) next = { what: label, hue: HUE.blue, glyph: G.drop, run: () => { location.hash = `#/learn/${s}`; } };
       const tr = tree(s), hz = tr ? hifzAt(tr) : null;
       void hz;
       const go = tp.on(() => { haptic(); location.hash = `#/learn/${s}`; });
@@ -254,19 +256,19 @@ export async function mount(root: HTMLElement): Promise<() => void> {
 
     const unitKey = (u: PathUnit) => `${u.s}:${u.part}`;
     const unitTitle = (u: PathUnit, m: SurahMeta) => u.of > 1 ? `${surahName(m)} · ${u.part}/${u.of}` : surahName(m);
-    /** The unit card pinned under the top bar (Duolingo's one-line banner, 68 dp; screens upgrade 2026-12-24): the kicker in
-     *  small capitals over the surah, then a divider and the book (its options). */
+    /** The unit card pinned under the top bar (Duolingo's): kicker, the surah, its progress, and its options. */
     async function unitCard(u: PathUnit, m: SurahMeta): Promise<N> {
+      const done = u.steps.filter((x) => x.state === 'done').length;
       const kicker = u.of > 1 ? lt('learn.unitPart', { n: m.n, k: u.part, of: u.of }) : lt('learn.unitSurah', { n: m.n });
       const [hc, he] = themeHue(m.n);
       const bookK = await svgArt('book2:w', CG.book, 26, 26, WHITE); // Duolingo's guidebook: a solid notebook (Marwan 10:41)
-      const H = 68, BOOK = 64;
-      return colN({ p: [0, 16, 8, 16] }, row({ bg: hc, edge: [5, he], r: 16, minH: H, al: 'c', clip: true, k: 'pin', anim: 'pop' },
-        colN({ grow: 1, gap: 2, jc: 'c', p: [8, 12, 8, 16] },
-          tx(kicker.toUpperCase(), 13, alpha(WHITE, 0.88), { wt: 900, ls: 0.6, ln: 1 }),
-          tx(surahName(m), 18, WHITE, { wt: 900, ln: 1, lh: 22 })),
-        colN({ w: 2, h: H - 20, r: 1, bg: he }),
-        colN({ w: BOOK, h: H, jc: 'c', al: 'c', tap: tp.on(() => openUnit(m)), label: ct('c.guidebook') }, img(bookK, 26))));
+      const pct = u.steps.length ? done / u.steps.length : 0;
+      return colN({ p: [0, 16, 8, 16] }, row({ bg: hc, edge: [5, he], r: 16, p: [12, 12, 12, 16], minH: 76, gap: 10, al: 'c', clip: true, k: 'pin', anim: 'pop' },
+        colN({ grow: 1, gap: 3 },
+          tx(kicker.toUpperCase(), 13, alpha(WHITE, 0.88), { wt: 900, ls: 0.6 }),
+          colN({ h: 44, jc: 'c' }, tx(surahName(m), 18, WHITE, { wt: 900, ln: 2, lh: 22 })),
+          colN({ p: [4, 0, 0, 0] }, row({ h: 6, r: 3, bg: alpha('#ff000000', 0.18), clip: true }, pct > 0 ? colN({ h: 6, r: 3, bg: WHITE, pw: Math.max(0.04, pct) }) : null))),
+        colN({ w: 54, h: 50, r: 14, jc: 'c', al: 'c', bg: hc, bd: [2, he], edge: [4, he], tap: tp.on(() => openUnit(m)), label: ct('c.guidebook') }, img(bookK, 26))));
     }
     /** Between units in the path: a quiet dashed line with the next surah's name (Duolingo's). */
     const dash = (c: string, end: boolean) => colN({ grow: 1, h: 2, clip: true },
@@ -290,11 +292,11 @@ export async function mount(root: HTMLElement): Promise<() => void> {
       const out: Promise<N>[] = [];
       const steps: Promise<N>[] = [];
       let i = 0;
-      // Bays as the web's sceneBeside: where the path swings out to ±68, clear of the step to do now; pictures take
+      // Bays as the web's sceneBeside: where the path swings out to ±70, clear of the step to do now; pictures take
       // every other bay (which first turns with the unit), centred in the bay the path leaves.
       const curI = u.steps.findIndex((x) => x.state === 'current');
       const bays: number[] = [];
-      for (let q = 1; q < u.steps.length; q++) if (Math.abs(SWAY[q % SWAY.length]) === SWAY_MAX && !(curI >= 0 && !leadDone && Math.abs(q - curI) < 2)) bays.push(q);
+      for (let q = 1; q < u.steps.length; q++) if (Math.abs(SWAY[q % SWAY.length]) === 70 && !(curI >= 0 && !leadDone && Math.abs(q - curI) < 2)) bays.push(q);
       const flip = (m.n + u.part) % 2, picBays = bays.filter((_, n) => (n + flip) % 2 === 0);
       const pics = scenePictures(m.n, u.part, picBays.length);
       const cw = innerWidth - 32, dw = Math.max(80, Math.min(116, 0.3 * cw)), reach = Math.min(0.25 * cw + 53, 200);
@@ -315,7 +317,7 @@ export async function mount(root: HTMLElement): Promise<() => void> {
           const id = pics[pb], lk = livingNow(id, dw);
           if (!lk) livingMake(id, dw, soon);
           steps.push(Promise.all([n, lk ? null : picture(id, true)]).then(([sn, pic]) =>
-            ({ ...sn, kids: [colN({ abs: [CY - dw / 2, null, null, null], w: dw, h: dw, dx: side * reach, ...(lk ? { lv: lk.lv, lvi: lk.lvi } : {}) }, pic), ...(sn.kids ?? [])] })));
+            ({ ...sn, kids: [colN({ abs: [33 - dw / 2, null, null, null], w: dw, h: dw, dx: side * reach, ...(lk ? { lv: lk.lv, lvi: lk.lvi } : {}) }, pic), ...(sn.kids ?? [])] })));
         } else steps.push(n);
         i++;
       }
@@ -323,7 +325,7 @@ export async function mount(root: HTMLElement): Promise<() => void> {
       unitKeys.push(key); unitMap.set(key, { u, m });
       if (leadDone && !leadKey) leadKey = key;
       out.push(Promise.all([firstU ? null : divider(u, m), Promise.all(steps), u.last ? hifzEnd(m) : null]).then(([bn, sts, he]) =>
-        colN({ gap: cssSize('lp-unit', [...W, 'lp-list']).gap || 10, k: `u${m.n}:${u.part}` }, bn, colN({ gap: STEP_GAP, al: 'c', p: cssBox('lp-steps', [...W, 'lp-list', 'lp-unit']).p ?? [14, 0, 4, 0] }, ...sts), he)));
+        colN({ gap: cssSize('lp-unit', [...W, 'lp-list']).gap || 10, k: `u${m.n}:${u.part}` }, bn, colN({ gap: cssSize('lp-steps', [...W, 'lp-list', 'lp-unit']).gap || 24, al: 'c', p: cssBox('lp-steps', [...W, 'lp-list', 'lp-unit']).p ?? [14, 0, 4, 0] }, ...sts), he)));
       return Promise.all(out);
     }
 
@@ -339,6 +341,7 @@ export async function mount(root: HTMLElement): Promise<() => void> {
       const lead = cur && !leadDone;
       if (cur) leadDone = true;
       const title = lt('learn.gateTitle', { n: j });
+      if (lead) next = { what: lt('learn.gateKicker', { n: j }), hue: HUE.violet, glyph: G.mic, run: () => startGate(j, gatePage(j)) };
       const kP = drawn(`lpgate:${j}:${state}`, () => juzGateArt(j, state, 112), 116, 116);
       if (rvP) out.push(colN({ gap: 14, al: 'c' }, ...await rvP));
       const k = await kP;
@@ -422,7 +425,7 @@ export async function mount(root: HTMLElement): Promise<() => void> {
     const top = colN({ id: 'gdLearn' },
       await topRow(tp, L, 'memorise', [], 'streak'));
 
-    // —— the dock: a card for the step tapped, or the day's ring and Practice ——
+    // —— the dock: a card for the step tapped, or the day's ring, Continue and Practice ——
     let dock: N | undefined;
     if (card) {
       const c = card;
@@ -451,14 +454,25 @@ export async function mount(root: HTMLElement): Promise<() => void> {
       colN({ abs: [4, 4, 4, 4] }, img(ringK, 52)),
       met ? img(checkK, 22) : tx(target ? `${doneN}/${target}` : '+', target ? dN.z! : 20, dN.c!, { wt: dN.wt }),
       met ? null : tx(lt(target ? 'learn.dayToday' : 'learn.dayGoal').toUpperCase(), dS.z!, alpha(dN.c!, 0.65), { wt: dS.wt, ls: dS.ls }));
-      // No Continue bar (Duolingo's path: today's coin and its START open its card here; screens upgrade 2026-12-24).
-      // Today's ring and Practice float at the side, within the thumb's reach, clear of the coins.
       const pr = practiceTarget();
-      const bK = pr ? await svgArt('lp-bolt', G.bolt, 24, 24, WHITE) : '';
-      dock = row({ p: [10, 16, 16, 16], jc: 'e' }, colN({ w: dZ.w || 60, gap: 10, al: 'c' }, day,
-        pr ? colN({ w: 56, h: 56, r: 18, jc: 'c', al: 'c', bg: HUE.amber[0], edge: [4, HUE.amber[1]], tap: tp.on(() => { haptic(); location.hash = pr.href; }), label: fe('pr.btn') },
-          img(bK, 24), tx(fe('pr.btn'), 10, WHITE, { wt: 900, ln: 1 })) : null));
-      // Boost hours: a glowing 2× chip over today's ring while XP counts double.
+      const parts: N[] = [day];
+      const nx = next as Next | null;
+      if (nx) {
+        const n = nx;
+        const gK = await svgArt(`lpcont:${n.glyph.length}`, n.glyph, 26, 26, WHITE);
+        const cB = cssBox('lp-cont', [...W, 'lp-dock']), cZ = cssSize('lp-cont', [...W, 'lp-dock']);
+        const bT = cssText('b:', [...W, 'lp-dock', 'lp-cont', 'lp-cont-t']), sT = cssText('span:', [...W, 'lp-dock', 'lp-cont', 'lp-cont-t']);
+        parts.push(row({ grow: 1, bg: n.hue[0], edge: [cB.edge?.[0] ?? 5, n.hue[1]], sh: cB.sh, r: cB.r, p: cB.p, minH: cZ.minH || 58, gap: cZ.gap || 12, al: 'c', tap: tp.on(() => { haptic(); n.run(); }), label: lt('learn.contAria', { what: n.what }) },
+          colN({ grow: 1 }, tx(lt('learn.continue').toUpperCase(), bT.z!, WHITE, { wt: bT.wt, ls: bT.ls }), tx(n.what, sT.z!, alpha(WHITE, 0.92), { wt: sT.wt, ln: 1 })),
+          img(gK, 26)));
+      }
+      if (pr) {
+        const bK = await svgArt('lp-bolt', G.bolt, 24, 24, WHITE);
+        parts.push(colN({ w: 56, h: 56, r: 18, jc: 'c', al: 'c', bg: HUE.amber[0], edge: [4, HUE.amber[1]], tap: tp.on(() => { haptic(); location.hash = pr.href; }), label: fe('pr.btn') },
+          img(bK, 24), tx(fe('pr.btn'), 10, WHITE, { wt: 900, ln: 1 })));
+      }
+      dock = row({ p: [10, 16, 16, 16], gap: cssSize('lp-dock', W).gap || 10, al: 'c' }, ...parts);
+      // Boost hours: a glowing 2× chip over Continue while XP counts double.
       const boost = boostChip(() => scr.paint());
       if (boost) dock = colN({ gap: 2 }, boost, dock);
     }

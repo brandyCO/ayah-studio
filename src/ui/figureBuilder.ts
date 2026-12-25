@@ -10,7 +10,7 @@ import '../i18n/late'; // the English strings outside the first page
 import { shopAdd, shopHas, wallet } from '../data/garden';
 import { setFigure, type Status } from '../together/ranks';
 import {
-  DEFAULT, PRICE, PRIZE, SWATCH, WARDROBE, setShown, bustMarkup, encode, faced, figureSvg, hairHidden, normalize, options, parse, random, rides, wearing,
+  DEFAULT, PRICE, PRIZE, SWATCH, WARDROBE, bustMarkup, encode, faced, figureSvg, hairHidden, normalize, options, parse, random, rides,
   type Fig, type PoseName, type Rarity, type Slot, type Xp,
 } from './figure';
 import { h, haptic, toast } from './dom';
@@ -20,7 +20,7 @@ import { sfx } from './sfx';
 import { ownsPiece, pieceYears } from '../data/wardrobe';
 import { bt, type BadgeKey } from '../i18n/badges';
 import { PERSONAS, isDevotedPersona, persona, setPersona, type Persona } from '../data/persona';
-import { devotedShown, isDevoted } from '../data/devoted';
+import { isDevoted } from '../data/devoted';
 import { dvt, type DevotedKey } from '../i18n/devoted';
 import { gesture, type Gesture } from './rig';
 import { mountKind } from './animals';
@@ -63,12 +63,10 @@ function disc(f: Fig, size: number) {
 }
 
 /** Opens the builder; `done` runs after the character was saved (or taken off). */
-/** `tryOn`: a wardrobe piece put on the character as it opens (one still to win is tried on, never worn). */
-export function openBuilder(s: Pick<Status, 'figure' | 'wins'>, done: () => void, first: Tab = 'body', tryOn?: string) {
+export function openBuilder(s: Pick<Status, 'figure' | 'wins'>, done: () => void, first: Tab = 'body') {
   // On the phone the builder is the kit's own screen, built from these same parts (docs/native.md: no page behind).
-  if (hasPlugin('NativeUi') || (globalThis as { __nui?: unknown }).__nui) { void import('../native/screens/builder').then((m) => m.openBuilderNative(s, done, first, tryOn)); return; }
+  if (hasPlugin('NativeUi') || (globalThis as { __nui?: unknown }).__nui) { void import('../native/screens/builder').then((m) => m.openBuilderNative(s, done, first)); return; }
   let f: Fig = parse(s.figure) ?? { ...DEFAULT };
-  if (tryOn) f = wearing(f, tryOn);
   let tab: Tab = first;
   const champion = (s.wins ?? 0) > 0;
 
@@ -197,7 +195,7 @@ export function openBuilder(s: Pick<Status, 'figure' | 'wins'>, done: () => void
     if (tab === 'wardrobe') {
       // Every piece this body can wear, rarest first; earned ones can be worn, the rest tried on.
       const all = Object.entries(WARDROBE).map(([k, p]) => { const [sl, v] = k.split(':'); return { slot: sl as Slot, v: Number(v), p }; })
-        .filter((x) => options(x.slot, f).includes(x.v) && (x.p.how === 'devoted' ? devotedShown() && setShown(`${x.slot}:${x.v}`) : x.p.how !== 'month' || setShown(`${x.slot}:${x.v}`) || owned(x.slot, x.v)))
+        .filter((x) => options(x.slot, f).includes(x.v))
         .sort((a, b) => RARITY.indexOf(a.p.r) - RARITY.indexOf(b.p.r) || Number(owned(b.slot, b.v)) - Number(owned(a.slot, a.v)));
       kids.push(h('p', { class: 'muted small fb-wd-sub' }, rt('fb.wardrobeSub')), h('div', { class: 'fb-grid' }, ...all.map((x) => tile(x.slot, x.v))));
     } else if (tab === 'persona') {
@@ -224,7 +222,7 @@ export function openBuilder(s: Pick<Status, 'figure' | 'wins'>, done: () => void
           h('span', { class: 'fb-name small' }, personaName(p)), h('span', { class: 'fb-how' }, personaHow(p)), locked ? h('span', { class: 'fb-dv-lock', 'aria-hidden': 'true' }, '🔒') : null);
       };
       kids.push(h('p', { class: 'muted small fb-wd-sub' }, rt('fb.personaNote')), h('div', { class: 'fb-grid fb-pgrid' }, ...PERSONAS.filter((p) => !isDevotedPersona(p)).map(tileOf)),
-        ...(devotedShown() ? [h('p', { class: 'muted small fb-wd-sub' }, dvt('dv.personaNote')), h('div', { class: 'fb-grid fb-pgrid' }, ...PERSONAS.filter(isDevotedPersona).map(tileOf))] : []));
+        h('p', { class: 'muted small fb-wd-sub' }, dvt('dv.personaNote')), h('div', { class: 'fb-grid fb-pgrid' }, ...PERSONAS.filter(isDevotedPersona).map(tileOf)));
     } else if (tab === 'skin' || tab === 'bg') kids.push(swatches(tab));
     else {
       const c = COLOUR[tab];

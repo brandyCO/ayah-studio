@@ -2,7 +2,6 @@
 // title; streak flame, Light, lanterns as flat icon + number (statItems, shared with the Read bar and the surah list),
 // spread with equal gaps; then News and the bell, plain icons; 56 high with a line under it.
 // `lead` pills (the path's course and Topics) sit first. Every picture comes from the phone's kept art at once.
-import { DEVOTED_SALE } from '../../devotedSale';
 import { colN, row, safe, type N } from '../nativeUi';
 import { Taps, alpha, drawn, mix, iconArt, svgArt, img, lightStarK, tx, type Look } from './base';
 import { BAR_GREY, flame, flameTier } from '../../ui/flame';
@@ -67,13 +66,11 @@ export async function mainTopBar(tp: Taps, L: Look, lead: N[] = [], o: { bg?: st
   if (o.devoted) {
     const [{ devotedArt, devotedTag, crestArt, SHEEN_KEY }, { isDevoted }, { dvt }, { toast }] = await Promise.all([import('./devotedTag'), import('../../data/devoted'), import('../../i18n/devoted'), import('../../ui/dom')]);
     const on = isDevoted();
-    if (on || DEVOTED_SALE) {
     // A member wears the badge itself (the jewel, Marwan 2026-12-14): their status at a glance, like Super's badge. A tap
     // says "Devoted member" (they are in already, no sales page); someone without Devoted taps the tag to the Devoted page.
     dvChip = row({ k: 'mt-dv', h: 44, al: 'c', jc: 'c', fit: true, label: on ? dvt('dv.member') : dvt('dv.tag'),
       tap: tp.on(() => { haptic(6); if (on) toast(dvt('dv.member')); else location.hash = '#/me/devoted'; }) },
       on ? img(await crestArt(28), 28, 28, { anim: 'sheen', k: SHEEN_KEY }) : devotedTag(await devotedArt())); // a soft light passes every 7 s
-    }
   }
   const [stats, newsK, bellK] = await Promise.all([
     statItems((f) => tp.on(f), L.dark),

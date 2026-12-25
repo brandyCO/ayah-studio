@@ -82,7 +82,6 @@ const late = {
   'ios.keepOpen': 'Keep Monaya open until your reel is ready: the iPhone pauses it in the background.',
   'acc.soon': 'Sign-in is being set up — coming soon.',
   'acc.privacy': 'Privacy',
-  'acc.terms': 'Terms of use',
   'acc.syncNow': 'Sync now',
   'acc.export': 'Export my data',
   'acc.exportFailed': 'Export failed: {msg}',

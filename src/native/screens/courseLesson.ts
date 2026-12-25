@@ -8,6 +8,8 @@ import type { Gesture } from '../../ui/feelings';
 import { feel } from '../../haptics';
 import { FLAG } from '../../ui/courseModel';
 import { LAMPS, REFILL_PRICE, lamps, refillLamps } from '../../data/learnLamps';
+import { devotedArt, devotedPerkRow, type DevotedArt } from './devotedTag';
+import { dvt } from '../../i18n/devoted';
 import { loadMeta } from '../../data/quran';
 import { lang, surahName, t as tc } from '../../i18n';
 import '../../i18n/late'; // the English strings outside the first page
@@ -308,7 +310,7 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
       ...[0, 1, 2].map((j) => row({ w: 8, h: 8, r: 4, bg: j < d.n ? GOLD_E : alpha(th.text, 0.16) }))))) : null;
   const top = colN({ bg: th.bg }, bar, dots, head.length ? colN({ p: [0, 16, 8, 16], gap: 10 }, ...head) : null);
   // every lantern out: the screen dims a little until one is lit again (as the web's .lamp-out)
-  if (r.out) { const dim = n > 0 ? th.bg : mix('#ff0c1018', th.bg, 0.16); return { top: { ...top, bg: dim }, body: lampsOutNode(r, taps, th, n > 0 ? bigOn : bigOff, meta), bg: dim }; }
+  if (r.out) { const dim = n > 0 ? th.bg : mix('#ff0c1018', th.bg, 0.16); return { top: { ...top, bg: dim }, body: lampsOutNode(r, taps, th, n > 0 ? bigOn : bigOff, meta, await devotedArt()), bg: dim }; }
   const card = r.card!;
   const kids: N[] = [];
   let fields: Tree['fields'], fid = '';
@@ -631,7 +633,7 @@ function pieceNode(s: string, ar: boolean, tap: string, th: Look, hadith: boolea
 }
 
 /** The lamps are out: wait, earn one, or light all five for Light (the page's lampsOut, from data). */
-function lampsOutNode(r: LessonRun, taps: Taps, th: Look, bigK: string, meta: Awaited<ReturnType<typeof loadMeta>> | null): N {
+function lampsOutNode(r: LessonRun, taps: Taps, th: Look, bigK: string, meta: Awaited<ReturnType<typeof loadMeta>> | null, dvA: DevotedArt | null = null): N {
   const { n } = lamps();
   const s = earnTarget();
   const ghost = (label: string, tap: string) => btn(label, tap, th.card, th.line, th.text, { bd: [2, th.line] });
@@ -647,6 +649,7 @@ function lampsOutNode(r: LessonRun, taps: Taps, th: Look, bigK: string, meta: Aw
       if (!refillLamps()) { toast(lt('learn.lampsNoLight', { n: REFILL_PRICE }), { action: { label: ct('c.shop'), on: () => { void import('../../ui/shop').then((m) => m.openShop()); } } }); return; }
       sfx.pop(4); toast(lt('learn.lampsRefilled')); r.resume();
     })),
+    dvA ? devotedPerkRow(dvA, (f) => taps.on(f), dvt('dv.pLamps'), dvt('dv.pLampsSub'), { card: th.card, text: th.text, muted: th.muted }) : null,
     gap(4),
     ghost(lt('learn.backToPath'), taps.on(() => r.quit())));
 }
