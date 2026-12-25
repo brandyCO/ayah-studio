@@ -4,7 +4,7 @@
 // kit screen.
 import { pageOver, surface, type Built, type Look, type Taps } from './base';
 import type { StageActor } from '../stageActor';
-import { sheetLeaving, stepBack } from '../kit';
+import { closesOnBack, sheetLeaving, stepBack } from '../kit';
 
 /** `close(then)`: the page goes at the tap; `then` (opening where something is done: the mushaf, the tasbih, a lesson)
  *  runs once the step back over the page's history entry has landed. Run in the same tick, the late step back used to
@@ -26,6 +26,7 @@ export function overlay(sid: string, build: (tp: Taps, L: Look, close: (then?: (
   const shut = () => {
     if (!open) return;
     open = false;
+    offBack();
     barBack();
     removeEventListener('popstate', onPop);
     removeEventListener('hashchange', shut);
@@ -36,6 +37,7 @@ export function overlay(sid: string, build: (tp: Taps, L: Look, close: (then?: (
   else if (sheetLeaving()) history.replaceState({ ...history.state, kitSheet: undefined, kitPage: n }, '');
   else history.pushState({ ...(history.state ?? {}), kitPage: n }, '');
   leaving = 0;
+  const offBack = closesOnBack('kitPage', n, o.stay ? null : () => close());
   const onPop = () => {
     if (history.state?.kitPage === n) return;
     const stay = closing ? null : o.stay?.();

@@ -67,10 +67,14 @@ addEventListener('hashchange', () => { if (!READ.test(location.hash)) try { sess
 async function init() {
   if (!isNative()) return;
   const { App } = await import('@capacitor/app');
-  void App.addListener('backButton', ({ canGoBack }) => {
+  const back = (canGoBack: boolean) => {
     if (moments > 0) return;
     const h = location.hash;
-    if (modal(history.state)) { history.back(); return; }
+    if (modal(history.state)) {
+      // a kit sheet or page on top closes in this very task (native/kit.ts), the rest when the step back has landed
+      if (!(globalThis as { __kitBack?: (run: () => void) => boolean }).__kitBack?.(() => back(canGoBack))) history.back();
+      return;
+    }
     // A reader opened by a button on another screen goes back there, whatever the history holds (QA 8 Dec: Goals' Read a
     // page, then back, left the app).
     const rf = READ.test(h) ? readFrom() : null;
@@ -90,6 +94,7 @@ async function init() {
     if (root === null) { location.replace(home()); return; }
     if (canGoBack) { overStale(); history.back(); return; }
     location.replace(root ?? home());
-  });
+  };
+  void App.addListener('backButton', ({ canGoBack }) => back(canGoBack));
 }
 void init();

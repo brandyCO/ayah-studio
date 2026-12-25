@@ -49,7 +49,73 @@ let stepsBack = 0;
  *  (replaceState), or the step back closed the new page the moment it opened. */
 let leaving = 0;
 export const sheetLeaving = () => !!leaving && history.state?.kitSheet === leaving;
-addEventListener('popstate', (e) => { if (stepsBack > 0) { stepsBack--; (e as { kitStep?: boolean }).kitStep = true; } });
+/** An address opened while a step back was still to land: on a slow phone that takes seconds, and the step then undid the
+ *  page just opened (a sheet closed, then the page's own ‹ tapped: QA 2026-12-25, 12x). It is opened again. Opening one
+ *  tells `popstate` too, which is not the step landing: the Navigation API tells them apart, on an older browser (before
+ *  Chrome 102) the address does, as a step never changes it. */
+let want: { hash: string; at: number } | null = null, pushing = false, stepHash = '';
+const navApi = (globalThis as { navigation?: EventTarget }).navigation;
+navApi?.addEventListener('navigate', (e) => {
+  const n = e as Event & { hashChange?: boolean; navigationType?: string; destination?: { url: string } };
+  pushing = stepsBack > 0 && !!n.hashChange && n.navigationType !== 'traverse';
+  if (pushing && n.destination) want = { hash: new URL(n.destination.url).hash, at: performance.now() };
+});
+addEventListener('popstate', (e) => {
+  if (stepsBack <= 0) return;
+  if (!navApi && location.hash !== stepHash) { want = { hash: location.hash, at: performance.now() }; return; }
+  if (pushing) { pushing = false; return; }
+  stepsBack--;
+  (e as { kitStep?: boolean }).kitStep = true;
+  if (stepsBack) return;
+  if (backs) window.setTimeout(nextBack, 0);
+  const w = want, top = tops[tops.length - 1], st = history.state as Record<string, unknown> | null;
+  want = null;
+  // Landed on the entry of something already closed: its place is taken, so no back is spent on nothing later.
+  const dead = (['kitSheet', 'kitPage'] as const).some((k) => st?.[k] && !tops.some((x) => x.key === k && x.n === st[k]));
+  if (w && location.hash !== w.hash && performance.now() - w.at < 10_000) {
+    if (dead) location.replace(w.hash); else location.hash = w.hash;
+  } else if (top && top.hash === location.hash && st?.[top.key] !== top.n) {
+    // a sheet opened meanwhile (⋯ → Play a juz) lost its entry to the step, and back then went past it
+    history[dead ? 'replaceState' : 'pushState'](JSON.parse(top.entry), '');
+  }
+});
+/** The kit's open sheets and pages, the top one last. Android's back closes the top one at once, as its own button would
+ *  (backButton.ts), not only when a step back through the history has landed behind the pictures being made (2-7 s at 12x,
+ *  QA 2026-12-25); only while its history entry is the current one, as anything opened over it has its own. `close` is null
+ *  for a page that may ask to stay (unsaved work): it goes through the history. */
+interface Top { key: 'kitSheet' | 'kitPage'; n: number; entry: string; hash: string; close: (() => void) | null }
+const tops: Top[] = [];
+export function closesOnBack(key: Top['key'], n: number, close: Top['close']): () => void {
+  const it: Top = { key, n, entry: JSON.stringify(history.state), hash: location.hash, close };
+  tops.push(it);
+  return () => { const i = tops.indexOf(it); if (i >= 0) tops.splice(i, 1); };
+}
+let backTick = false, backs = 0, backLate = 0, backRun = () => {};
+/** The next back that waited (below): once the step before it has landed, or 4 s after it was pressed. */
+function nextBack() {
+  clearTimeout(backLate);
+  if (!backs || backTick || stepsBack > 0) return;
+  backs--;
+  backRun();
+  if (backs) { backLate = window.setTimeout(() => { stepsBack = 0; nextBack(); }, 4000); window.setTimeout(nextBack, 0); }
+}
+/** `run` is the back button's own work: a press while the last one's step is still to land waits for it (two steps asked
+ *  for at once can land as one, and the page under the sheet stayed). */
+(globalThis as { __kitBack?: (run: () => void) => boolean }).__kitBack = (run) => {
+  if (backTick || stepsBack > 0) {
+    backs++;
+    backRun = run;
+    clearTimeout(backLate);
+    backLate = window.setTimeout(() => { stepsBack = 0; nextBack(); }, 4000);
+    return true;
+  }
+  const it = tops[tops.length - 1];
+  if (!it?.close || it.entry !== JSON.stringify(history.state)) return false;
+  backTick = true;
+  it.close();
+  window.setTimeout(() => { backTick = false; if (backs) nextBack(); }, 0); // after the close's own tick, which asks for the step
+  return true;
+};
 /** `tall`: a long list (every surah): straight into the scrolling panel, laid out once instead of twice. */
 /** `bare`: the content brings its own panel (its colour and corners: the season's teaser), only the safe area added. */
 export function nativeSheet(build: (t: Taps, L: Look, close: () => void) => N | Promise<N>, onClose?: () => void, tall = false, bare = false, o: { frac?: number; light?: boolean } = {}): Sheet {
@@ -65,6 +131,8 @@ export function nativeSheet(build: (t: Taps, L: Look, close: () => void) => N | 
   sheetsOpen++;
   window.dispatchEvent(new CustomEvent('kit-sheets', { detail: sheetsOpen }));
   history[sheetLeaving() ? 'replaceState' : 'pushState']({ ...(history.state ?? {}), kitSheet: n }, '');
+  const offBack = closesOnBack('kitSheet', n, () => close());
+  const unshown: (() => void)[] = [];
   const onPop = (e: Event) => { if (!(e as { kitStep?: boolean }).kitStep) close(true); };
   addEventListener('popstate', onPop);
   addEventListener('hashchange', onPop);
@@ -73,7 +141,7 @@ export function nativeSheet(build: (t: Taps, L: Look, close: () => void) => N | 
     const L = look();
     taps = new Taps();
     const content = await build(taps, L, () => close());
-    markShown(content); // its pictures before those drawn ahead, also right after the tap that opened it
+    unshown.push(markShown(content)); // its pictures before those drawn ahead, also right after the tap that opened it
     if (bare) return colN({ bg: content.bg, r: content.r, clip: true, p: [0, 0, safe().b, 0] }, { ...content, r: undefined });
     // As the web's `.sheet.bottom` (styles.css): its corners, 1 px line and padding; no grip, as on the web.
     const b = cssBox('dialog:sheet bottom'), p = b.p ?? [16, 18, 16, 18];
@@ -113,6 +181,8 @@ export function nativeSheet(build: (t: Taps, L: Look, close: () => void) => N | 
   function close(fromHistory = false) {
     if (closed) return;
     closed = true;
+    offBack();
+    for (const off of unshown) off(); // the page under it first again
     sheetsOpen = Math.max(0, sheetsOpen - 1);
     window.dispatchEvent(new CustomEvent('kit-sheets', { detail: sheetsOpen }));
     removeEventListener('popstate', onPop);
@@ -123,7 +193,7 @@ export function nativeSheet(build: (t: Taps, L: Look, close: () => void) => N | 
     if (!fromHistory && history.state?.kitSheet === n) {
       const at = location.hash;
       leaving = n;
-      window.setTimeout(() => { if (leaving === n) leaving = 0; if (location.hash === at && history.state?.kitSheet === n) { stepsBack++; history.back(); } }, 0);
+      window.setTimeout(() => { if (leaving === n) leaving = 0; if (location.hash === at && history.state?.kitSheet === n) stepBack(); }, 0);
     }
     void tapOff.then((h) => h.remove()).catch(() => {});
     void ui().move({ sid: panelId, y: H - ph + 24, op: 0, ms: 160, ease: 'css' }).catch(() => {});
@@ -161,4 +231,4 @@ export function coverOn(on: boolean) {
   sheetsOpen = Math.max(0, sheetsOpen + (on ? 1 : -1));
   window.dispatchEvent(new CustomEvent('kit-sheets', { detail: sheetsOpen }));
 }
-export function stepBack() { stepsBack++; history.back(); }
+export function stepBack() { stepsBack++; stepHash = location.hash; history.back(); }
