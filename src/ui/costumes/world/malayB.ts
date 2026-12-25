@@ -14,7 +14,7 @@ import { footAt, bareDeep, bareFace, clothCuff } from '../kit/parts';
 import { grown, mul, soft, turned, type Stance, type SuitPose } from '../kit/frame';
 import { leads } from '../kit/mover';
 import { lit, turned as shadeOf } from '../kit/stuff';
-import { sideLeg } from './footSide';
+import { legPiece } from './footSide';
 
 const SILK: Tone = { c: '#13926B', sh: '#04473A', op: 0.5, hi: '#3FC293', ink: '#03362B' } as Tone, TROUSER: Tone = { c: '#0F7A5B', sh: '#033A30', op: 0.5, hi: '#2FA47D' };
 const SONGKET: Tone = { c: '#6A0F2C', sh: '#2A030F', op: 0.52, hi: '#94264A', ink: '#22020C' } as Tone, FOLD: Tone = { c: '#520A22', sh: '#22020C', op: 0.5 }, GOLD = '#F4C14C', GOLD_SH = '#A8701C';
@@ -32,7 +32,7 @@ const DEG = 20;
 const STANCE: Stance<SuitPose> = { deg: DEG, pose: {
   still: true, xp: 'happy', post: { hip: 3, chest: -9, hips: 0, shoulders: 0.04 },
   arms: [{ s: [-30, 82, 0], e: [-70, 100, 14], h: [-92, 76, 34], ang: 3.0 }, { s: [30, 82, 0], e: [84, 60, 6], h: [118, 22, 12], ang: 3.0 }],
-  legs: [[[-13, 138, 2], [-22, 166, 10], [-26, 194, 16]], [[13, 138, 0], [20, 168, 4], [26, 199, 2]]], feet: [{ yaw: 40 }, { yaw: 18 }],
+  legs: [[[-13, 138, 2], [-22, 166, 10], [-26, 194, 16]], [[13, 138, 0], [20, 168, 4], [26, 199, 2]]], feet: [{ yaw: 80 }, { yaw: -80 }],
   head: { turn: 10, tilt: -5, gaze: [0.3, -0.2] },
 } };
 
@@ -263,8 +263,7 @@ export const malayB: Costume = {
       ...arm(far),
       leg(far), leg(near),
       // (the feet drawn whole, hem to sandal, where this pose puts them: the front heel lifted by the pull, the back foot dug in)
-      { name: 'lowF', svg: sideLeg({ hem: [-37, 194], ankle: [-40, 200], toe: [-62, 209], lift: 7, hw: 11, hh: 7, calf: 8.5, cloth: TROUSER, skin: SKIN, ink: '#062A22', shoe: { sole: SOLE, strap: LEATHER } }), on: 'world', placed: true, cell: 20, box: [-75, 180, 60, 36] },
-      { name: 'lowB', svg: sideLeg({ hem: [32, 199], ankle: [33, 202], toe: [56, 209], hw: 11, hh: 7, calf: 8.5, cloth: TROUSER, skin: SKIN, ink: '#062A22', shoe: { sole: SOLE, strap: LEATHER } }), on: 'world', placed: true, cell: 20, box: [12, 185, 60, 32] },
+      ...([0, 1] as const).map((i) => legPiece(F, i, { dir: -1, hem3: [legs[i][2][0] + (i ? 3 : -3), 199, legs[i][2][2]], foot: 24, lift: 6, hw: 14.5, hh: 8, calf: 8.5, cloth: TROUSER, skin: SKIN, ink: '#062A22', shoe: { sole: SOLE, strap: LEATHER } }, F.bag(i))),
       { name: 'neck', svg: fill(new Lathe([[36, 17, 17], [56, 19, 18]]).outline(v), SKIN.c), on: 'neck', cell: 40 },
       { name: 'baju', svg: baju, on: (p: V3) => F.trunk(p[1]), deep: deepLathe(BAJU, v), cell: 8, morph: [k.breath(0.02)] },
       { name: 'samping', svg: samp, on: F.robe(0.3), deep: deepLathe(SAMPING, v), cell: 8, morph: [{ by: 'grown', d: (p: V3): V3 => { const w = Math.max(0, p[1] - 116) / 46; return [-w * w * 26 - w * 6, -w * w * 6, 0]; } }] },

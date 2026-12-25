@@ -14,7 +14,7 @@ import { grown, mix, soft, turned, type Frame, type Stance, type SuitPose } from
 import { leads } from '../kit/mover';
 import { bareDeep, bareFace, clothCuff } from '../kit/parts';
 import { lit, turned as shadeOf } from '../kit/stuff';
-import { sideLeg } from './footSide';
+import { legPiece } from './footSide';
 import { HANDS, type Shape } from '../kit/hand';
 /** Laid round a big ball, seen from the back: fingers spread a little and bent along its curve, pressing in. */
 const CUP: Shape = { ...HANDS.flat, F: [[9, 21, 0.16, 6], [-0.6, 24, 0.04, 6.2], [-9.6, 22, -0.08, 5.9], [-16.4, 16.5, -0.2, 5.1]], curl: 0.5, bend: 0.32, thin: 0.6, press: 1 };
@@ -32,7 +32,7 @@ const HEMY = 164, DEG = 24;
 const STANCE: Stance<SuitPose> = { deg: DEG, pose: {
   still: true, xp: 'happy', post: { hip: 11, chest: -7, hips: -0.1, shoulders: 0.12 },
   arms: [{ s: [-40, 84, 0], e: [-80, 122, 22], h: [-22, 104, 52] }, { s: [40, 84, 0], e: [74, 112, 4], h: [56, 140, 34] }],
-  legs: [[[-22, 138, 2], [-32, 168, 10], [-38, 199, 10]], [[22, 138, 0], [30, 168, 6], [36, 199, -4]]], feet: [{ yaw: 40 }, { yaw: 14 }],
+  legs: [[[-22, 138, 2], [-32, 168, 10], [-38, 199, 10]], [[22, 138, 0], [30, 168, 6], [36, 199, -4]]], feet: [{ yaw: 80 }, { yaw: -80 }],
   head: { turn: -10, tilt: -6, y: -1, gaze: [0.15, 0] },
 } };
 
@@ -213,9 +213,8 @@ export const pearldiverA: Costume = {
     return [
       ...k.floor({ rx: 70 }),
       leg(F.far), leg(F.near),
-      // (the lower legs drawn whole, hem to toes, where this pose puts them: the back heel up pushing off, the front foot sliding)
-      { name: 'lowB', svg: sideLeg({ hem: [84, 183], ankle: [79, 199], toe: [106, 213], lift: 10, cloth: WHITE, skin: SKIN, ink: '#3A2418' }), on: 'world', placed: true, cell: 20, box: [50, 160, 70, 60] },
-      { name: 'lowF', svg: sideLeg({ hem: [2, 192], ankle: [-2, 204], toe: [-30, 213], cloth: WHITE, skin: SKIN, ink: '#3A2418' }), on: 'world', placed: true, cell: 20, box: [-50, 170, 75, 50] },
+      // (the lower legs drawn whole, hem to toes, following the pose: both feet point at the pearl)
+      ...([0, 1] as const).map((i) => legPiece(F, i, { dir: -1, cloth: WHITE, skin: SKIN, ink: '#3A2418' }, (p: V3) => F.leg(i, p[0], p[1]))),
       { name: 'neck', svg: fill(new Lathe([[40, 19, 19], [60, 21, 20]]).outline(v), SKIN.c), on: 'neck', cell: 40 },
       { name: 'tunic', svg: tunic, on: F.robe(0.2), deep: deepB, cell: 8, morph: [k.breath(0.03), { by: 'draw', d: (_p, x, y) => { const q = soft((y - 56) / 30) * (1 - soft((y - 112) / 20)); return [(x - 4) * 0.12 * q, -3 * q, 0]; } }] },
       k.arm(1, W, NAVY), cuff(1),
@@ -255,7 +254,7 @@ export const pearldiverA: Costume = {
     ];
   },
   play: {
-    open: 0, loop: 2, base: { chin: 0, wide: 0, haul: 0, puff: 0, red: 0, clip: 0, oy: 0, open: 0, glintK: 0, draw: 0, pin0: 0, pin1: 0 }, beats: [{ at: 0, in: 0.001, feel: 'soft', to: { a0: 172, b0: 140, f0: 40, w0: 10, a1: 214, b1: 176, f1: 40, s0: 4, s1: 6, hp: -6, hr: -14, hy: -26, hh: 10, tall: 0.9, py: 18, bend: -10, bend2: -8, heel0: 34, heel1: 34, y1: -4, x0: 6, x1: 46, roll: 12, px: 20 } }, { at: 1.9, in: 0.08, feel: 'soft', to: 'rest' }],
+    open: 0, loop: 2, base: { chin: 0, wide: 0, haul: 0, puff: 0, red: 0, clip: 0, oy: 0, open: 0, glintK: 0, draw: 0, pin0: 0, pin1: 0 }, beats: [{ at: 0, in: 0.001, feel: 'soft', to: { a0: 172, b0: 140, f0: 40, w0: 10, a1: 214, b1: 176, f1: 40, s0: 4, s1: 6, hp: -6, hr: -14, hy: -26, hh: 10, tall: 0.9, py: 18, bend: -10, bend2: -8, heel0: 34, heel1: 24, y1: -6, x0: 6, x1: 46, roll: 12, px: 20 } }, { at: 1.9, in: 0.08, feel: 'soft', to: 'rest' }],
     faces: { f: { xp: 'happy', gaze: [-0.4, -0.3], act: { mouth: 'grit', lids: { l: [0.95, 0.95], r: [0.1, 0.25], arch: 0.8, shut: true } } } },
     mood: [[0, 'f']],
     hands: [[[0, 'cup']], [[0, 'cup']]],

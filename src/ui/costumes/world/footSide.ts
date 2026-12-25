@@ -2,6 +2,10 @@
 // coming out of it, the ankle, and a foot (bare or in a sandal) with toe, ball and heel. The heel can be lifted while the toes
 // stay on the floor. Used where the rig's own shin and foot break (deep bends, lifted heels): the world outfits' men.
 import { fill, line, mass, poly, soften, type P2, type Tone } from '../../costume3d';
+import type { Weights } from '../../rig/mesh';
+import type { V3 } from '../../rig/skeleton';
+import type { Frame } from '../kit/frame';
+import type { Art } from '../kit/build';
 
 export interface SideLeg {
   /** The middle of the hem's lower edge; the ankle; the tip of the toes (on the floor or wherever they rest). */
@@ -50,4 +54,19 @@ export function sideLeg(o: SideLeg): string {
   // (the front lip of the hem passes in front of the calf)
   const lip = `M${n(L - 1.5)},${n(hem[1] - 1)}Q${n(hem[0])},${n(hem[1] + 4.5)} ${n(R + 1.5)},${n(hem[1] - 1)}L${n(R - 1)},${n(hem[1] - 2.5)}Q${n(hem[0])},${n(hem[1] + 1)} ${n(L + 1)},${n(hem[1] - 2.5)}Z`;
   return shoe + clothArt + legArt + fill(lip, cloth.c) + `<path d="M${n(L - 1.5)},${n(hem[1] - 1)}Q${n(hem[0])},${n(hem[1] + 4.5)} ${n(R + 1.5)},${n(hem[1] - 1)}" fill="none" stroke="${ink}" stroke-width="1.6"/>`;
+}
+
+
+/** The same lower leg as a piece that follows the pose: drawn at the rest pose's knee and ankle, the hem and calf held by
+ *  whatever holds the trouser there (`hemOn`), the foot by the foot bone, softly from one into the other at the ankle, so no
+ *  gap opens when the knee bends or the heel lifts. `dir`: the way the toes point (-1 left, 1 right; the stance's feet must point the same way, yaw ±90, so the heel lifts about the ball); `at`: how far down from
+ *  knee to ankle the hem sits. */
+export function legPiece(F: Frame, i: 0 | 1, o: Omit<SideLeg, 'hem' | 'ankle' | 'toe'> & { dir: -1 | 1; at?: number; foot?: number; floor?: number; hem3?: V3 }, hemOn: (p: V3) => Weights): Art {
+  const v = F.view, [, k, a] = F.pose.legs[i], K = v.at(k), A = v.at(a), u = o.at ?? 0.55, floor = o.floor ?? 209, L = o.foot ?? 26;
+  const H3 = o.hem3 && v.at(o.hem3), hem: P2 = H3 ? [H3[0], H3[1]] : [K[0] + (A[0] - K[0]) * u, K[1] + (A[1] - K[1]) * u], ankle: P2 = [A[0] - o.dir * 2, Math.min(A[1], floor - 9)], toe: P2 = [ankle[0] + o.dir * L, floor - 1];
+  const svg = sideLeg({ ...o, hem, ankle, toe });
+  const y0 = Math.max(ankle[1] - 12, hem[1] - 2), sm = (x: number) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
+  const on = (p: V3): Weights => { const t = sm((p[1] - y0) / 16), out: Weights = []; for (const [b, w] of hemOn(p)) out.push([b, w * (1 - t)]); for (const [b, w] of F.foot(i)(p)) out.push([b, w * t]); return out; };
+  const xs = [hem[0], ankle[0], toe[0]], x0 = Math.min(...xs) - 28, x1 = Math.max(...xs) + 28;
+  return { name: `low${i}`, svg, on, cell: 6, box: [x0, hem[1] - (o.hh ?? 13) - 8, x1 - x0, floor + 8 - (hem[1] - (o.hh ?? 13) - 8)] } as Art;
 }
