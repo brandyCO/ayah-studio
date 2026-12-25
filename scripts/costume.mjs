@@ -56,7 +56,9 @@ try {
           // (the middle of the hand and its fingertips, as it is drawn, seen from his own hips: in front of his lap? a hand
           // that only passes there is something to look at, one that stays there is never allowed)
           const [, E, V] = F.arms[n], o = F.pose.arms[n], a = o.hand === 'hip' && o.ang !== undefined ? o.ang : Math.atan2(V[1] - E[1], V[0] - E[0]), H = M.bones[B.indexOf(`hand${n}`)], c = Math.cos(a), s1 = Math.sin(a), k = F.k, seen = (l) => { const x = w[0] + (H[0] * c + H[1] * s1) * l * k - pel[9], y = w[1] + (H[3] * c + H[4] * s1) * l * k - pel[10]; return [(pel[0] * x + pel[3] * y) / k, (pel[1] * x + pel[4] * y) / k]; }, low = ([x, y], wide, from) => Math.abs(x) < wide && y > from && y < 55;
-          if (M.p[`hand${n}`] !== -1 && (low(seen(15), 34, -26) || low(seen(28), 34, -14))) { lap[n]++; if (lap[n] === 4) groin.push(`${(t - 0.1).toFixed(2)}`); else if (lap[n] === 1) by.push(t.toFixed(2)); } else lap[n] = 0; }
+          // (a hand that rests behind his back, still there, is behind him: nobody sees it)
+          const back = o.h[2] < -40 && Math.hypot(w[0] - pel[9] - V[0] + F.pelvis[0], w[1] - pel[10] - V[1] + F.pelvis[1]) < 14 * k;
+          if (!back && M.p[`hand${n}`] !== -1 && (low(seen(15), 34, -26) || low(seen(28), 34, -14))) { lap[n]++; if (lap[n] === 4) groin.push(`${(t - 0.1).toFixed(2)}`); else if (lap[n] === 1) by.push(t.toFixed(2)); } else lap[n] = 0; }
         const hd = M.bones[B.indexOf('head')]; if (last && Math.hypot(hd[9] - last[0], hd[10] - last[1]) > 26) fast.push(t.toFixed(2)); last = [hd[9], hd[10]];
         const d = shot(t + (open ? 0 : loop)), W = cv.width, H = cv.height, off = (x, y) => { const i = (y * W + x) * 4; return Math.abs(d[i] - r0) + Math.abs(d[i + 1] - g0) + Math.abs(d[i + 2] - b0) > 24; };
         let edge = 0; for (let x = 0; x < W; x++) edge += off(x, 0) + off(x, H - 1); for (let y = 0; y < H; y++) edge += off(0, y) + off(W - 1, y); if (edge > 2) cut.push(t.toFixed(2));

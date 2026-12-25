@@ -303,3 +303,5 @@ tone; pale rose and sand hide hands and are never used). Take yours from here; i
   each one is alone. Change the newer one: her colour, or how he arrives.
 - Something that grows (the cactus that is watered): show the cause, then the change, three times, quicker each time, the last one too
   much. Before each growth it is squashed; hand over from the stand-in to him at the moment he leaves the pot, when nothing can be read.
+- A thing of the opening that goes away (the fennec's burrow): do not only flatten it, take it out of the picture when it is flat, or a
+  hair's line of it stays over the feet for good. Sand or ground that meets the frame is drawn 100 units wider than the frame.
