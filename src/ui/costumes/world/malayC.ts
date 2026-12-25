@@ -201,7 +201,7 @@ function shinSvg(back: boolean): string {
 // ---------- the beats (held still for the stills; the film after they pass)
 /** 1 Showing it off: weight on his back leg, hip pushed out, the front foot forward on its heel (toes up); the line hand up
  *  to the side, the other on his hip; chest up; his head turned to us, not to the kite. */
-const SHOW: Pose = { a0: 214, b0: 236, u0: 52, f0: 46, w0: 0, a1: 17, b1: 137, s0: -6, s1: 0, px: -44, x0: -128, x1: -70, heel0: -62, heel1: 4, y0: -4, y1: 0, roll: 10, hp: 12, hr: -10, hy: 22, hh: -6, tall: 1.05, py: -2, bend: -10, bend2: -8, twist: 8, legK: 0, lt0: 214, ls0: 104, lt1: 234, ls1: 122 };
+const SHOW: Pose = { a0: 214, b0: 236, u0: 52, f0: 46, w0: 0, a1: 17, b1: 137, u1: 52, f1: 46, s0: -6, s1: 0, px: -44, x0: -128, x1: -70, heel0: -62, heel1: 4, y0: -4, y1: 0, roll: 10, hp: 12, hr: -10, hy: 22, hh: -6, tall: 1.05, py: -2, bend: -10, bend2: -8, twist: 8, legK: 0, lt0: 214, ls0: 104, lt1: 234, ls1: 122 };
 /** 2 The kite pulls first: yanked off his feet up toward it, both fists on the line, feet kicking out behind. */
 const YANK: Pose = { a0: 236, b0: 230, u0: 66, f0: 56, w0: 0, a1: 172, b1: 238, u1: 46, f1: 44, w1: 0, s0: -8, s1: -8, px: -110, py: -40, roll: -30, bend: -6, bend2: -6, tall: 1.08, hp: 4, hr: 6, hy: 4, hh: 6, x0: -38, x1: 0, y0: -14, y1: -54, heel0: 34, heel1: 46, twist: 0, legK: 0, lt0: 214, ls0: 104, lt1: 234, ls1: 122 };
 /** 3 Digs in: hips back and low, leaning away, heels gouging the ground with the toes up, both fists on the taut line. */
@@ -214,27 +214,51 @@ const RIDE: Pose = { a0: 174, b0: 204, u0: 50, f0: 44, w0: 0, a1: -40, b1: -66, 
 const TUG: Pose = { ...SHOW, a0: 204, b0: 212, px: -56, roll: 2, hy: 10, x0: -150, y0: -22, py: -14 };
 const CHUCKLE: Pose = { ...SHOW, hp: 18, hr: -16, hy: 16, roll: 12, bend: -12, y1: -14, x1: -60, py: 20 };
 /** Landing: hips and back first, the head still up; then the head follows. */
-const SATB: Pose = { ...SAT, hp: DIG.hp, hr: DIG.hr, hy: DIG.hy, hh: DIG.hh };
-const T = { show: 0.3, tug: 1.42, chuckle: 1.62, yank: 2.5, dig: 3.25, slack: 4.55, fall: 4.72, head: 4.86, scoop: 6.1, rideOn: 6.55, rideOff: 8.3, back: 8.4, end: 9.4 };
-const beats: Move[] = [
-  { at: T.show, in: 0.4, feel: 'soft', to: SHOW },
+const SATB: Pose = { ...SAT, py: 40, lt0: 228, lt1: 250, ls0: 140, ls1: 128, hp: -4, hr: 24, hy: -16, hh: 16 };
+/** The seat bounce: hips up a little, legs flying higher, the head still behind. */
+const BOUNCE: Pose = { ...SAT, py: 22, roll: 6, lt0: 246, lt1: 262, ls0: 150, ls1: 140, a0: 240, b0: 250, hp: 6, hr: 16, hy: -16, hh: 6 };
+/** High in the air: stretched from the fists, legs trailing behind and paddling. */
+const FLY: Pose = { ...YANK, a0: 244, b0: 240, u0: 72, f0: 62, a1: 236, b1: 248, u1: 64, f1: 56, px: -120, py: -250, roll: -42, bend: -10, bend2: -10, tall: 1.12, x0: 60, x1: 110, y0: -240, y1: -200, heel0: 60, heel1: 70, hp: 6, hr: 10 };
+/** Wins a bit: one foot stamped back, chest up, a grin. */
+const WIN: Pose = { ...DIG, px: -26, py: 26, roll: 22, x0: -150, x1: -30, heel1: -10, hy: -6, hr: 4 };
+/** Heels slip forward again. */
+const SLIP: Pose = { ...DIG, px: -74, py: 42, roll: 34, x0: -196, x1: -150, heel0: -60, heel1: -54 };
+/** Up in a jolt: the rim hits his seat, legs and arms fly up. */
+const POP: Pose = { ...RIDE, a0: 200, b0: 214, a1: -66, b1: -90, py: -96, px: -110, x0: -220, x1: -190, y0: -96, y1: -106, roll: 4, lt0: 196, lt1: 214, ls0: 122, ls1: 136, hp: -4, hr: 6 };
+/** Tipped out: thrown forward, arms out. */
+const TIP: Pose = { ...SHOW, a0: 196, b0: 212, a1: -20, b1: -40, u1: 50, f1: 44, px: -120, py: -110, roll: -26, x0: -170, x1: -110, y0: -110, y1: -70, heel0: 20, heel1: 20, legK: 0, hy: 8, hr: 6 };
+/** Lands on one foot: knees give, the free arm swings out for balance, the other foot still up. */
+const LAND: Pose = { ...SHOW, a0: 186, b0: 206, a1: -10, b1: 10, u1: 52, f1: 46, px: -92, py: 34, roll: -14, tall: 0.92, bend: 8, x0: -112, x1: -40, y0: 0, y1: -40, heel0: 10, heel1: 30, hy: 10, hr: 14, hp: 0, legK: 0 };
+const T = { tug: 1.42, chuckle: 1.62, yank: 2.5, fly: 2.78, dig: 3.4, win: 3.95, slip: 4.45, slack: 4.95, fall: 5.12, bounce: 5.3, head: 5.48, scoop: 6.78, laugh: 6.98, rideOn: 7.1, rideOff: 8.9, tip: 8.95, land: 9.25, proud: 9.7, end: 10.6 };
+const KO = 0.6;
+const beats: Move[] = ([
+  { at: -0.55, in: 0.45, feel: 'soft', to: SHOW },
   { at: T.tug, in: 0.12, feel: 'snap', to: TUG },
   { at: T.chuckle, in: 0.3, feel: 'soft', to: CHUCKLE },
   { at: T.yank, in: 0.22, feel: 'snap', to: YANK },
-  { at: T.dig, in: 0.3, feel: 'pop', to: DIG },
-  { at: T.fall, in: 0.2, feel: 'snap', to: SATB },
-  { at: T.head, in: 0.24, feel: 'pop', to: SAT },
-  { at: T.scoop, in: 0.45, feel: 'soft', to: RIDE },
-  { at: T.back, in: 0.5, feel: 'soft', to: 'rest', near: true },
-];
+  { at: T.fly, in: 0.3, feel: 'soft', to: FLY },
+  { at: T.dig, in: 0.22, feel: 'pop', to: DIG },
+  { at: T.win, in: 0.18, feel: 'pop', to: WIN },
+  { at: T.slip, in: 0.16, feel: 'snap', to: SLIP },
+  { at: T.fall, in: 0.18, feel: 'snap', to: SATB },
+  { at: T.bounce, in: 0.12, feel: 'soft', to: BOUNCE },
+  { at: T.bounce + 0.12, in: 0.14, feel: 'snap', to: SAT },
+  { at: T.head, in: 0.26, feel: 'pop', to: SAT },
+  { at: T.scoop, in: 0.12, feel: 'snap', to: POP },
+  { at: T.laugh, in: 0.3, feel: 'pop', to: RIDE },
+  { at: T.tip, in: 0.22, feel: 'snap', to: TIP },
+  { at: T.land, in: 0.14, feel: 'snap', to: LAND },
+  { at: T.proud, in: 0.4, feel: 'pop', to: SHOW },
+] as Move[]).map((m) => ({ ...m, at: m.at + KO }));
 type KK = [number, number, number, number, number, number, number];
 /** The kite's keys (loop seconds): x, y, tilt, wide, high, sag of the line. It acts first every time. */
 const A: KK = [0, -292, -330, -4, 1, 1, 8];
 const KEYS: KK[] = [A, [1.25, -292, -330, -4, 1, 1, 8], [1.33, -312, -354, -14, 0.96, 1.04, 0], [1.62, -296, -336, -6, 1, 1, 4], [2.32, -292, -330, -4, 1, 1, 6],
-  [2.44, -330, -350, -28, 0.9, 1.08, 0], [3.12, -318, -344, -24, 0.9, 1.08, 0], [3.3, -326, -312, -22, 0.9, 1.08, 0], [4.52, -332, -316, -24, 0.9, 1.08, 0],
-  [4.62, -290, -290, 2, 1, 1, 34], [4.92, -250, -230, 26, 1, 1, 62], [5.4, -238, -242, 32, 1, 1, 62], [5.7, -120, -330, 22, 0.98, 1, 40],
-  [5.95, -10, 30, 16, 0.98, 1, 18], [6.16, -36, 76, -6, 1.1, 0.98, 2], [6.55, -156, -138, -6, 1.1, 0.98, 0], [8.3, -156, -138, -6, 1.1, 0.98, 0],
-  [8.55, -200, -270, -4, 1, 1, 4], [9.05, -292, -330, -4, 1, 1, 8], [9.4, -292, -330, -4, 1, 1, 8]];
+  [2.44, -330, -360, -28, 0.9, 1.08, 0], [2.8, -320, -520, -34, 0.9, 1.08, 0], [3.1, -330, -540, -30, 0.9, 1.08, 0], [3.42, -326, -320, -22, 0.9, 1.08, 0],
+  [3.95, -310, -320, -18, 0.92, 1.06, 0], [4.45, -340, -310, -26, 0.9, 1.08, 0], [4.92, -336, -316, -24, 0.9, 1.08, 0],
+  [5.02, -290, -290, 2, 1, 1, 34], [5.36, -250, -230, 26, 1, 1, 62], [5.9, -238, -242, 32, 1, 1, 62], [6.2, -150, -130, 60, 0.96, 1, 50],
+  [6.45, 40, 420, 20, 1, 1, 30], [6.62, -20, 300, 4, 1.1, 0.98, 10], [6.8, -60, -50, -8, 1.1, 0.98, 0], [7.1, -156, -138, -6, 1.1, 0.98, 0], [8.9, -156, -138, -6, 1.1, 0.98, 0],
+  [9.1, -180, -200, 34, 1.05, 1, 4], [9.6, -260, -300, 4, 1, 1, 8], [10.0, -292, -330, -4, 1, 1, 8], [10.6, -292, -330, -4, 1, 1, 8]];
 const sm = (x: number) => { const c = Math.max(0, Math.min(1, x)); return c * c * (3 - 2 * c); };
 function kiteAt(t: number): number[] {
   let j = 0; while (j < KEYS.length - 2 && KEYS[j + 1][0] <= t) j++;
@@ -242,11 +266,11 @@ function kiteAt(t: number): number[] {
   return a.slice(1).map((v, i) => v + (b[i + 1] - v) * u);
 }
 /** The ride's rocking: 0 outside, a slow swing inside. */
-const rockAt = (t: number) => (t < T.rideOn - 0.1 || t > T.rideOff + 0.1 ? 0 : sm((t - T.rideOn + 0.1) / 0.3) * sm((T.rideOff + 0.1 - t) / 0.3)) * Math.sin((2 * Math.PI * (t - T.rideOn)) / 1.25);
+const rockAt = (t: number) => (t < T.rideOn - 0.1 || t > T.rideOff + 0.1 ? 0 : sm((t - T.rideOn + 0.1) / 0.3) * sm((T.rideOff + 0.1 - t) / 0.3)) * Math.sin((2 * Math.PI * (t - T.rideOn)) / 1.2);
 /** A jolt: a damped spring kicked at each tug. */
 const kick = (t: number, at: number, k: number) => (t < at ? 0 : k * Math.exp(-(t - at) * 5) * Math.sin((t - at) * 16));
 /** The wing bends in the wind and at every jolt; the tassels follow a little later. */
-const bendAt = (t: number) => 0.35 * Math.sin((2 * Math.PI * t * 6) / T.end) + kick(t, 1.33, 0.7) + kick(t, 2.44, 1.2) + kick(t, 4.6, -0.9) + kick(t, 6.16, 0.8) + 0.4 * rockAt(t);
+const bendAt = (t: number) => 0.35 * Math.sin((2 * Math.PI * t * 6) / T.end) + kick(t, 1.33, 0.7) + kick(t, 2.44, 1.2) + kick(t, 5.0, -0.9) + kick(t, 6.8, 0.9) + kick(t, 9.0, -0.8) + 0.4 * rockAt(t);
 const wingBend = { by: 'bend', d: (q: V3): V3 => { const x = q[0] / (126 * S); return [0, -x * x * 22, 0]; } };
 const tasselSwing = { by: 'tsw', d: (q: V3): V3 => { const d = Math.max(0, Math.min(1, (q[1] / S + 64) / 44)); return [d * d * 22 * Math.sign(q[0]), -d * 3, 0]; } };
 export const malayC: Costume = {
@@ -298,29 +322,30 @@ export const malayC: Costume = {
     ];
   },
   play: {
-    open: 0, loop: T.end, base: { bend: 0, tsw: 0, legK: 0, lt0: 214, ls0: 104, lt1: 234, ls1: 122 }, beats,
+    open: KO, loop: T.end, base: { bend: 0, tsw: 0, legK: 0, lt0: 214, ls0: 104, lt1: 234, ls1: 122 }, beats,
     faces: {
       show: { xp: 'happy', gaze: [0, 0], act: { mouth: 'cheer' } },
       oop: { xp: 'wow', gaze: [-1, -0.6], act: { mouth: 'gasp' } },
       chuckle: { xp: 'happy', gaze: [0, 0], act: { mouth: 'cheer', lids: { l: [1, 1], r: [1, 1], arch: 1, shut: true } } },
       yank: { xp: 'wow', gaze: [-1, -0.8], act: { mouth: 'gasp' } },
+      grin: { xp: 'happy', gaze: [-1, -0.3], act: { mouth: 'grit' } },
       dig: { xp: 'wow', gaze: [-1, -0.4], act: { mouth: 'grit', lids: { l: [1, 0.6], r: [0.6, 1], arch: 0, shut: true }, low: [0.9, 0.9] } },
       sat: { xp: 'wow', gaze: [-1, -0.3], act: { mouth: 'gasp' } },
       puzzled: { xp: 'wow', gaze: [-1, -0.7] },
       laugh: { xp: 'happy', gaze: [0, -0.3], act: { mouth: 'cheer', lids: { l: [1, 1], r: [1, 1], arch: 1, shut: true } } },
     },
-    mood: [[0, 'show'], [T.tug - 0.02, 'oop'], [T.chuckle, 'chuckle'], [T.yank - 0.12, 'show'], [T.yank - 0.04, 'yank'], [T.dig - 0.05, 'dig'], [T.slack + 0.06, 'sat'], [5.2, 'puzzled'], [T.scoop + 0.05, 'laugh'], [T.back + 0.1, 'show'], [T.end, 'show']],
-    hands: [[[0, 'fist'], [T.end, 'fist']], [[0, 'hip'], [T.yank, 'fist'], [T.fall, 'flat'], [T.scoop + 0.1, 'open'], [T.back + 0.2, 'hip'], [T.end, 'hip']]],
+    mood: ([[0, 'show'], [T.tug - 0.02, 'oop'], [T.chuckle, 'chuckle'], [T.yank - 0.12, 'show'], [T.yank - 0.04, 'yank'], [T.dig - 0.05, 'dig'], [T.win, 'grin'], [T.slip - 0.02, 'yank'], [T.slip + 0.2, 'dig'], [T.slack + 0.06, 'sat'], [5.8, 'puzzled'], [T.scoop - 0.02, 'oop'], [T.laugh, 'laugh'], [T.tip - 0.02, 'oop'], [T.land + 0.05, 'yank'], [T.proud, 'show'], [T.end, 'show']] as [number, string][]).map(([a, f]) => [a + KO, f] as [number, string]),
+    hands: ([[[0, 'fist'], [T.end, 'fist']], [[0, 'hip'], [T.yank, 'fist'], [T.fall, 'flat'], [T.scoop, 'open'], [T.proud + 0.15, 'hip'], [T.end, 'hip']]] as [number, string][][]).map((h) => h.map(([a, f]) => [a + KO, f] as [number, string])) as never,
     play({ t, C }) {
-      const u = t % T.end;
-      if (u > T.yank + 0.2 && u < T.dig) { const k = sm((u - T.yank - 0.2) / 0.15); C.y0 += k * 12 * Math.sin(u * 19); C.y1 += k * 12 * Math.sin(u * 19 + 2.2); }
-      if (u > T.dig + 0.3 && u < T.slack) { const d = u - T.dig - 0.3, sh = 2.4 * Math.sin(u * 57) * sm(d / 0.1); C.px += sh - d * 16; C.x0 += -d * 16; C.x1 += -d * 16; C.roll += sh * 0.5; C.hr += sh * 0.6; }
-      const rk = rockAt(u), ph = (2 * Math.PI * (u - T.rideOn)) / 1.25, inR = Math.abs(rk) > 0 || (u > T.rideOn - 0.1 && u < T.rideOff + 0.1) ? 1 : 0;
-      C.px += rk * 7; C.py += -Math.abs(rk) * 2; C.roll += rk * 4;
-      if (inR) { C.ls0 += 14 * Math.sin(ph - 0.6); C.ls1 += 14 * Math.sin(ph - 1.3); }
+      const u = Math.max(0, t - KO) % T.end;
+      if (u > T.yank + 0.15 && u < T.dig + 0.05) { const k = sm((u - T.yank - 0.15) / 0.15) * sm((T.dig + 0.05 - u) / 0.15); C.y0 += k * 26 * Math.sin(u * 17); C.y1 += k * 26 * Math.sin(u * 17 + 2.2); C.x0 += k * 18 * Math.cos(u * 17); C.x1 += k * 18 * Math.cos(u * 17 + 2.2); const sw = k * 40 * Math.sin((2 * Math.PI * (u - T.fly)) / 0.9); C.px += sw; C.x0 += sw; C.x1 += sw; C.roll += sw * 0.25; }
+      if (u > T.dig + 0.2 && u < T.slack && (u < T.win || u > T.slip)) { const d = u - (u > T.slip ? T.slip : T.dig + 0.2), sh = 2.4 * Math.sin(u * 57) * sm(d / 0.1); C.px += sh - d * 16; C.x0 += -d * 16; C.x1 += -d * 16; C.roll += sh * 0.5; C.hr += sh * 0.6; }
+      const rk = rockAt(u), ph = (2 * Math.PI * (u - T.rideOn)) / 1.2, inR = Math.abs(rk) > 0 || (u > T.rideOn - 0.1 && u < T.rideOff + 0.1) ? 1 : 0;
+      const lag = rockAt(u - 0.18); C.px += lag * 16; C.py += -Math.abs(lag) * 5; C.roll += lag * 12; C.hr += -rockAt(u - 0.3) * 8; C.a1 += lag * 22; C.b1 += rockAt(u - 0.3) * 30;
+      if (inR) { C.ls0 += 18 * Math.sin(ph - 0.6); C.ls1 += 18 * Math.sin(ph - 1.3); }
     },
     own(q: Now) {
-      const { t, P, L, C, p, F } = q, u = t % T.end, rk = rockAt(u), [x0k, y, r0, sx, sy, sag] = kiteAt(u), x = x0k + rk * 7, r = r0 + rk * 6, R = mul(turned(r), [sx, 0, 0, 0, sy, 0, 0, 0, 1]);
+      const { t, P, L, C, p, F } = q, u = Math.max(0, t - KO) % T.end, rk = rockAt(u), [x0k, y, r0, sx, sy, sag] = kiteAt(u), x = x0k + rk * 14, r = r0 + rk * 12, R = mul(turned(r), [sx, 0, 0, 0, sy, 0, 0, 0, 1]);
       p.bend = bendAt(u); p.tsw = Math.max(-1.4, Math.min(1.4, -bendAt((u + T.end - 0.2) % T.end) * 0.9 + rk * 0.6));
       P.kiteB = mat(R, [x, y, 0]);
       p.legK = Math.round(C.legK ?? 0);
