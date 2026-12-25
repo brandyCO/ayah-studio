@@ -73,12 +73,14 @@ function tailArt(P: P2[], part: 'back' | 'front'): string {
  *  paw rests on the edge of a little table beside her, by a cup; the far one is tucked to her chest; she looks at us. */
 const STANCE: Stance<SuitPose> = { deg: -30, pose: {
   still: true, xp: 'happy', post: { hip: 0, chest: 2 },
-  arms: [{ s: [-30, 76, 0], e: [-70, 132, 18], h: [-116, 118, 26] }, { s: [30, 74, 0], e: [50, 108, 30], h: [26, 96, 58] }],
+  arms: [{ s: [-30, 76, 0], e: [-62, 132, 18], h: [-98, 116, 26] }, { s: [30, 74, 0], e: [50, 108, 30], h: [26, 96, 58] }],
   legs: [[[-18, 138, 6], [-18, 168, 12], [-20, 199, 18]], [[18, 138, 6], [18, 168, 12], [20, 199, 18]]], feet: [{ yaw: 6 }, { yaw: -6 }],
   head: { x: 0, turn: 22, tilt: -6, gaze: [0.1, 0.05] },
 } };
 // The little table beside her and the cup on it (its own bone, so the cup can go over the edge).
-const TABLE: P3 = [-152, 140, 30], CUP: P3 = [-140, 123, 34];
+const TABLE: P3 = [-152, 140, 30], CUP: P3 = [-118, 123, 34];
+/** Where her mouth is (set when the costume is built; the licking paw goes there). */
+let LIP: V3 = [0, 0, 0];
 /** A paw: a soft round mitten in cream with three toe lines, along the wrist's way. */
 function paw(w: [number, number], wr: number, g: number): { back: string; front: string } {
   const c = Math.cos(wr), s = Math.sin(wr), at = (u: number, v: number): P2 => [w[0] + (c * u - s * v) * g, w[1] + (s * u + c * v) * g];
@@ -90,49 +92,59 @@ function paw(w: [number, number], wr: number, g: number): { back: string; front:
 // The opening: she falls from above upside down, turns over in the air and lands sitting. Then the cup: a look at it, a tiny
 // push and a look at us, again, then it tips on the edge and holds... falls. Nothing. She looks away and licks her paw. Her
 // tail whips it back up onto the table.
-const OPEN = 1.35, P1 = 2.3, P2_ = 3.7, P3_ = 5.1, FALL = 6.0, AWAY = 7.0, LICK = 7.5, BACK = 9.2, LOOP = 10.6;
-const nudge = (at: number, cx: number, cr = 0): Move[] => [
-  { at: at - 0.05, in: 0.14, feel: 'soft', to: { a0: 126, b0: 190, hr: -3 } },
-  { at: at + 0.09, in: 0.07, feel: 'snap', to: { cx, cr } },
-  { at: at + 0.16, in: 0.3, feel: 'soft', to: { a0: 129, b0: 198, hr: 0 } },
+const OPEN = 1.7, P1 = 2.5, P2_ = 4.0, P3_ = 5.5, FALL = 6.9, AWAY = 8.0, LICK = 8.5, BACK = 10.3, LOOP = 11.9, STEP = -28;
+/** A push: she leans in low over the cup, head down, and slides it a third of the table along (her paw goes with it); then
+ *  she snaps upright to look at us. */
+const push = (at: number, n: number): Move[] => [
+  { at: at - 0.35, in: 0.3, feel: 'soft', to: { px: -18 - 10 * n, roll: -24, bend: -14, hp: 22, hy: -12, hr: -8, pin0: 1 } },
+  { at: at, in: 0.22, feel: 'soft', to: { cx: STEP * n, px: -26 - 10 * n, roll: -28 } },
+  { at: at + 0.3, in: 0.12, feel: 'snap', to: { px: -4, roll: 3, bend: 0, hp: -6, hy: 14, hr: 4, tall: 1.04 } },
+  { at: at + 0.42, in: 0.2, feel: 'pop', to: { roll: 0, hp: -3, tall: 1 } },
 ];
 const flick = (at: number, k = 1): Move[] => [{ at, in: 0.12, feel: 'snap', to: { tk: k } }, { at: at + 0.14, in: 0.1, feel: 'snap', to: { tk: -0.5 * k } }, { at: at + 0.26, in: 0.3, feel: 'pop', to: { tk: 0 } }];
 const beats: Move[] = [
-  { at: -0.05, in: 0.01, feel: 'snap', to: { up: 720, roll: 175, a0: 200, b0: 230, a1: -20, b1: -40, tall: 1.06, cx: 0, cy: 0, cr: 0, tk: 0, tf: 0 } },
-  { at: 0, in: 0.5, feel: 'soft', to: { up: 30 } },
-  { at: 0.12, in: 0.3, feel: 'pop', to: { roll: -8, a0: 150, b0: 170, a1: 40, b1: 20 } },
-  { at: 0.5, in: 0.07, feel: 'snap', to: { up: 0, roll: 0, press: 0.14, tall: 0.88 } },
-  { at: 0.58, in: 0.22, feel: 'pop', to: { press: -0.02, tall: 1.03 } },
-  { at: 0.86, in: 0.4, feel: 'soft', to: 'rest' },
-  ...flick(1.5),
-  ...nudge(P1, -5),
-  ...flick(3.3, 0.7),
-  ...nudge(P2_, -11),
-  ...flick(4.7),
-  ...nudge(P3_, -17, -5),
-  { at: P3_ + 0.3, in: 0.12, feel: 'snap', to: { cr: -8 } }, { at: P3_ + 0.42, in: 0.16, feel: 'soft', to: { cr: -6 } }, { at: P3_ + 0.6, in: 0.3, feel: 'soft', to: { cr: -7 } },
-  { at: FALL, in: 0.14, feel: 'snap', to: { cx: -30, cy: 20, cr: -28, tf: 1 } },
-  { at: FALL + 0.14, in: 0.14, feel: 'snap', to: { cx: -44, cy: 70, cr: -49 } },
-  { at: FALL + 0.28, in: 0.08, feel: 'snap', to: { cy: 60, cr: -43 } }, { at: FALL + 0.36, in: 0.1, feel: 'snap', to: { cy: 70, cr: -45 } },
-  { at: AWAY, in: 0.7, feel: 'soft', to: { hy: -22, hp: 4, hr: 3 } },
-  { at: LICK, in: 0.45, feel: 'soft', to: { a0: 170, b0: 290, tf: 0 } },
-  ...[8.0, 8.35, 8.7].flatMap((t): Move[] => [{ at: t, in: 0.1, feel: 'snap', to: { hp: -4, b0: 282 } }, { at: t + 0.12, in: 0.18, feel: 'soft', to: { hp: 4, b0: 290 } }]),
-  { at: BACK - 0.1, in: 0.25, feel: 'soft', to: { a0: 129, b0: 198, hy: 0, hp: 0, hr: 0 } },
-  { at: BACK, in: 0.1, feel: 'snap', to: { tk: 2.2 } },
-  { at: BACK + 0.06, in: 0.2, feel: 'soft', to: { cx: -30, cy: -40, cr: -20 } },
-  { at: BACK + 0.26, in: 0.16, feel: 'snap', to: { cx: 0, cy: 0, cr: 0 } },
-  { at: BACK + 0.2, in: 0.35, feel: 'pop', to: { tk: 0 } },
-  { at: BACK + 0.42, in: 0.06, feel: 'snap', to: { cy: 2 } }, { at: BACK + 0.48, in: 0.12, feel: 'pop', to: { cy: 0 } },
+  { at: -0.05, in: 0.01, feel: 'snap', to: { up: 640, roll: 175, a0: 200, b0: 230, a1: -20, b1: -40, tall: 1.06, cx: 0, cy: 0, cr: 0, tk: 0, tf: 0, pin0: 0 } },
+  { at: 0, in: 0.8, feel: 'soft', to: { up: 20 } },
+  { at: 0.22, in: 0.42, feel: 'soft', to: { roll: -6, a0: 150, b0: 170, a1: 40, b1: 20 } },
+  { at: 0.8, in: 0.07, feel: 'snap', to: { up: 0, roll: 0, press: 0.14, tall: 0.88 } },
+  { at: 0.88, in: 0.22, feel: 'pop', to: { press: -0.02, tall: 1.03 } },
+  { at: 1.15, in: 0.45, feel: 'soft', to: 'rest' },
+  ...flick(1.9),
+  ...push(P1, 1), ...flick(3.6, 0.7), ...push(P2_, 2), ...flick(5.1),
+  // the third push takes it over the edge: it tips and teeters, she freezes looking at us, eyes huge
+  { at: P3_ - 0.35, in: 0.3, feel: 'soft', to: { px: -48, roll: -24, bend: -14, hp: 22, hy: -12, hr: -8, pin0: 1 } },
+  { at: P3_, in: 0.22, feel: 'soft', to: { cx: STEP * 2.75, cr: -6, px: -54, roll: -28 } },
+  { at: P3_ + 0.3, in: 0.12, feel: 'snap', to: { px: -4, roll: 3, bend: 0, hp: -8, hy: 16, hr: 3, tall: 1.06, pin0: 0 } },
+  { at: P3_ + 0.42, in: 0.2, feel: 'pop', to: { roll: 0, tall: 1.03 } },
+  ...[0, 1, 2, 3].map((i): Move => ({ at: P3_ + 0.35 + i * 0.22, in: 0.2, feel: 'soft', to: { cr: i % 2 ? -5 : -13 } })),
+  { at: P3_ + 1.25, in: 0.2, feel: 'soft', to: { cr: -9 } },
+  // it falls, lands on its corner, rolls over and lies on its side, rolling a little back under the table
+  { at: FALL, in: 0.12, feel: 'snap', to: { cx: STEP * 2.75 - 14, cy: 18, cr: -26, tf: 1 } },
+  { at: FALL + 0.12, in: 0.13, feel: 'snap', to: { cx: STEP * 2.75 - 22, cy: 62, cr: -40 } },
+  { at: FALL + 0.25, in: 0.08, feel: 'snap', to: { cy: 54, cr: -34 } }, { at: FALL + 0.33, in: 0.12, feel: 'snap', to: { cy: 66, cr: -38 } },
+  { at: FALL + 0.45, in: 0.8, feel: 'soft', to: { cx: 30, cy: 68, cr: -45 } },
+  { at: FALL + 0.4, in: 0.3, feel: 'soft', to: { tall: 1, hp: -4 } },
+  // nothing... then she slowly looks away and licks her paw
+  { at: AWAY, in: 0.7, feel: 'soft', to: { hy: 22, hp: 2, hr: 4 } },
+  { at: LICK, in: 0.45, feel: 'soft', to: { pin0: 1, a0: 170, b0: 290, tf: 0 } },
+  ...[8.95, 9.3, 9.65].flatMap((t): Move[] => [{ at: t, in: 0.1, feel: 'snap', to: { hp: 9, tng: 1 } }, { at: t + 0.12, in: 0.18, feel: 'soft', to: { hp: 2, tng: 0 } }]),
+  // she leans down, scoops the cup up with her paw and sets it back on the table, then sits up sweetly
+  { at: BACK - 0.3, in: 0.3, feel: 'soft', to: { pin0: 0, a0: 129, b0: 198, hy: -12, hp: 14, hr: 0 } },
+  { at: BACK, in: 0.4, feel: 'soft', to: { pin0: 1, px: -30, roll: -30, bend: -18, press: 0.06, hp: 24 } },
+  { at: BACK + 0.45, in: 0.5, feel: 'soft', to: { cx: 0, cy: 0, cr: 0, px: -10, roll: -10, bend: -6, press: 0, hp: 8 } },
+  { at: BACK + 0.95, in: 0.1, feel: 'snap', to: { cy: 3 } }, { at: BACK + 1.05, in: 0.12, feel: 'pop', to: { cy: 0 } },
+  { at: BACK + 1.1, in: 0.4, feel: 'soft', to: { pin0: 0, px: 0, roll: 0, bend: 0, hy: 0, hp: 0 } },
+  ...flick(BACK + 1.3, 0.6),
   { at: LOOP - 0.4, in: 0.3, feel: 'soft', to: 'rest' },
 ];
 
 export const cat: Costume = {
   id: 'cat', who: { body: 1, skin: 1, hair: 5, eyes: 1 }, stance: STANCE, heads: [0], swaps: [],
   film: { bg: 'B0A2E8', at: [-40, -20], high: 500 },
-  own: (F) => { const c = F.view.at(CUP); return { cup: { on: 'world', at: [c[0], c[1], 0] } }; },
+  own: (F) => { const c = F.view.at(CUP), h = F.rests.head; LIP = [h[0] - 10, h[1] - 40, 0]; return { cup: { on: 'world', at: [c[0], c[1], 0] } }; },
   chains(F) {
     const B = (...p: P3[]) => F.body(...p);
-    return { tail: { on: 'pelvis', s: { pts: B(...TAIL).map(flat), firm: [22, 13], keep: 0.6, most: 0.32 } } };
+    return { tail: { on: 'pelvis', s: { pts: B(...TAIL).map(flat), firm: [22, 13], keep: 0.6, most: 0.5 } } };
   },
   body(f, F, k) {
     const v = F.view, legs = F.pose.legs, L = legTube([20, 19, 16, 14, 13]), D = legs.map((q) => tube(L.pts(q), L.w, v, 9)), torso = TORSO.outline(v), collarD = COLLAR.outline(v);
@@ -167,11 +179,12 @@ export const cat: Costume = {
     const z = (p: P3) => v.z(p), M = muzzle(v), earZ = (i: number) => z([i ? 44 : -44, 0, -8]);
     const earP = (i: number) => ({ name: `ear${i}`, on: 'head', svg: ear(v, i ? 1 : -1), cell: 10, box: [-200, -220, 400, 260] as [number, number, number, number] }), behind = [0, 1].filter((i) => earZ(i) < -2);
     const [well, face, hood] = HOOD.pieces(f, v, { cast: M.D.map((d) => shift(d, 6, 8)), on: marks(v) });
-    const front: [number, Piece[]][] = [[z([-24, 0, 56]), catEye(0, v, k, s)], [z([24, 0, 56]), catEye(1, v, k, s)], [z([0, 0, 70]) + 40, [{ name: 'muzzle', svg: M.svg, deep: deepEgg([0, -60, 66], [22, 12, 14], v), on: 'head', cell: 10 }]]];
+    const tongue = fill(poly(soften(oval(v.x([-4, -34, 62]), -24, 7, 5, 14), 2)), '#F07A86');
+    const front: [number, Piece[]][] = [[999, [{ name: 'tongue', svg: tongue, on: 'head', cell: 20, fade: 'tngv' }]], [z([-24, 0, 56]), catEye(0, v, k, s)], [z([24, 0, 56]), catEye(1, v, k, s)], [z([0, 0, 70]) + 40, [{ name: 'muzzle', svg: M.svg, deep: deepEgg([0, -60, 66], [22, 12, 14], v), on: 'head', cell: 10 }]]];
     return [...behind.map(earP), well, face, hood, ...[0, 1].filter((i) => !behind.includes(i)).map(earP), ...front.sort((a, b) => a[0] - b[0]).flatMap((q) => q[1])];
   },
   play: {
-    open: OPEN, loop: LOOP, base: { lid: 0, cx: 0, cy: 0, cr: 0, tk: 0, tf: 0 }, beats,
+    open: OPEN, loop: LOOP, base: { lid: 0, cx: 0, cy: 0, cr: 0, tk: 0, tf: 0, tng: 0 }, pins: (t: number) => [t > LICK - 0.2 && t < BACK - 0.1 ? { on: 'head', at: LIP, grip: 20 } : { on: 'cup', grip: 20 }, undefined], beats,
     faces: {
       sweet: { xp: 'happy', gaze: [0.1, 0.05], act: { mouth: 'smile' } },
       fall: { xp: 'wow', gaze: [0, 0.6], act: { mouth: 'oh' } },
@@ -179,9 +192,9 @@ export const cat: Costume = {
       us: { xp: 'happy', gaze: [0.05, 0.05], act: { mouth: 'flat' } },
       tip: { xp: 'wow', gaze: [0.05, 0.05], act: { mouth: 'flat' } },
       away: { xp: 'happy', gaze: [0.9, 0.3], act: { mouth: 'flat' } },
-      lick: { xp: 'happy', gaze: [0.6, -0.4], act: { mouth: 'smile', lids: { l: [0.9, 0.9], r: [0.9, 0.9] } } },
+      lick: { xp: 'happy', gaze: [0.6, -0.4], act: { mouth: 'smile', lids: { l: [0.55, 0.55], r: [0.55, 0.55] } } },
     },
-    mood: [[0, 'fall'], [0.6, 'sweet'], [1.6, 'cup'], [P1 + 0.25, 'us'], [P2_ - 0.4, 'cup'], [P2_ + 0.25, 'us'], [P3_ - 0.4, 'cup'], [P3_ + 0.25, 'tip'], [FALL + 0.2, 'us'], [AWAY, 'away'], [LICK + 0.4, 'lick'], [BACK - 0.1, 'cup'], [BACK + 0.6, 'sweet']],
+    mood: [[0, 'fall'], [0.9, 'sweet'], [1.8, 'cup'], [P1 + 0.3, 'us'], [P2_ - 0.4, 'cup'], [P2_ + 0.3, 'us'], [P3_ - 0.4, 'cup'], [P3_ + 0.3, 'tip'], [FALL + 0.4, 'us'], [AWAY, 'away'], [LICK + 0.4, 'lick'], [BACK - 0.3, 'cup'], [BACK + 1.15, 'sweet']],
     hands: [[[0, 'fist']], [[0, 'fist']]],
     will({ t, C, K }) {
       const live = 1 - C.tf;
@@ -191,6 +204,7 @@ export const cat: Costume = {
       const { P, F, C } = q, c = F.view.at(CUP);
       // (the cup's turn is applied twice down the line, so half of it is asked for)
       P.cup = mat(grown(turned(C.cr), 1, 1), [c[0] + C.cx, c[1] + C.cy, 0] as V3);
+      q.p.tngv = C.tng > 0.5 ? 1 : 0;
       watch(q, [[0, 2]], [1.2, 3.0, 4.4, 6.6, 9.8]);
     },
   },
