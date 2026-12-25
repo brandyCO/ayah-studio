@@ -140,14 +140,56 @@ export function plush(x: number, y: number, r: number, o: { rot?: number; mood?:
     + line(seam, PL.seam, 1.5, ' stroke-dasharray="3 3"') + line(D, PL.ink, 2.4) + patch + sock(2, '#8FD3C0', '#FFFFFF') + sock(3, '#F59AB8', '#FFE08A') + face
     + `<circle cx="${x - ex - e * 2}" cy="${ey + e * 3}" r="${e * 1.4}" fill="#F27A6A" opacity=".4"/><circle cx="${x + ex + e * 2}" cy="${ey + e * 3}" r="${e * 1.4}" fill="#F27A6A" opacity=".4"/>`;
 }
-/** A lump pushing up under the blanket (a knee or an elbow wriggling), drawn round its base at [0, 0]: placed on a bone that slides along the heap's top. */
+/** A lump pushing up under the blanket (a knee or an elbow wriggling), drawn round its base at [0, 0]: part of the heap's
+ *  outline (its base sinks into the heap, so its fill covers the heap's own edge), a soft shade below, ink only along its top. */
 export function lump(r: number): string {
-  const D = smooth([[-r * 1.3, r * 0.5], [-r * 0.9, -r * 0.25], [-r * 0.3, -r * 0.82], [r * 0.3, -r * 0.8], [r * 0.95, -r * 0.2], [r * 1.3, r * 0.5], [0, r * 0.7]]);
-  return cloth(D, B, { folds: [[[-r * 0.7, -r * 0.1], [-r * 0.95, r * 0.4]], [[r * 0.6, -r * 0.2], [r * 0.9, r * 0.4]]], light: [-r * 0.25, -r * 0.5, r * 0.55, r * 0.22] }) + line(smooth([[-r * 1.2, r * 0.45], [0, r * 0.62], [r * 1.2, r * 0.45]], false), B.sh, 4, ' stroke-opacity=".5"');
+  const top: P2[] = [[-r * 1.5, r * 0.55], [-r * 1.0, -r * 0.05], [-r * 0.45, -r * 0.6], [r * 0.15, -r * 0.72], [r * 0.7, -r * 0.4], [r * 1.15, r * 0.05], [r * 1.5, r * 0.55]];
+  const D = smooth([...top, [r * 0.8, r * 1.1], [-r * 0.8, r * 1.1]]);
+  return fill(D, B.c) + inside(D, `<ellipse cx="${r * 0.1}" cy="${r * 0.95}" rx="${r * 1.15}" ry="${r * 0.42}" fill="${B.sh}" opacity=".45"/><ellipse cx="${-r * 0.35}" cy="${-r * 0.3}" rx="${r * 0.55}" ry="${r * 0.2}" fill="${B.hi}" opacity=".35"/>`)
+    + line(smooth(top.slice(1, 6), false), B.ink, 2.8);
 }
-/** Her stockinged foot poking out of the blanket's end, toes up, a cream slipper half off: drawn with its heel at [0, 0], pointing right. */
-export function sockOut(stock: string, ink: string): string {
-  return `<path d="M-14,-12C6,-18 26,-20 36,-14C46,-8 46,6 36,10C22,14 4,14 -14,12Z" fill="${stock}" stroke="${ink}" stroke-width="2.4" stroke-linejoin="round"/>`
-    + `<path d="M24,-17C30,-12 30,8 24,12" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-opacity=".7"/>`
-    + `<path d="M-4,4C10,8 30,8 40,2" fill="none" stroke="${ink}" stroke-width="1.4" stroke-opacity=".35"/>`;
+/** Her slipper poking out of the blanket's end, toes up: a cream slipper with a sole line, a cuff round the ankle and a small
+ *  gold star on the toe. Drawn with its heel at [0, 0], pointing right. */
+export function sockOut(cream: string, ink: string): string {
+  const D = 'M-12,-14C6,-20 28,-22 38,-15C48,-8 48,7 38,11C22,15 4,15 -12,13Z';
+  return `<path d="M-22,-12C-16,-16 -10,-16 -6,-14L-6,12C-10,14 -16,14 -22,10Z" fill="#2A2E70" stroke="${ink}" stroke-width="2.2"/>`
+    + `<path d="${D}" fill="${cream}" stroke="${ink}" stroke-width="2.4" stroke-linejoin="round"/>`
+    + `<path d="M-10,11C6,15 26,15 40,8" fill="none" stroke="#B8986A" stroke-width="4" stroke-linecap="round"/>`
+    + `<path d="M-14,-15C-8,-6 -8,6 -14,14" fill="none" stroke="${ink}" stroke-width="2"/><path d="M-12,-15C-5,-6 -5,6 -12,14L-4,13C2,5 2,-7 -4,-17Z" fill="#E9D6FF" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round"/>`
+    + sewnStar(26, -4, 7, 10) + `<path d="M14,-17C24,-19 34,-17 39,-12" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-opacity=".7" stroke-linecap="round"/>`;
+}
+/** A flying length of the blanket along a line of points from her fist: narrow in the fist, wider as it goes, the gold side to
+ *  us, the night side rolled along the outer edge (`side` = which side of the line that is), the hem in soft waves, the end in
+ *  three rounded waves. The drawings of the sweep before and after its top. */
+function ribbon(Q: P2[], w0: number, w1: number, side = 1, wave = 10): string {
+  const n = 40, at = (t: number): P2 => { const m = (Q.length - 1) * t, j = Math.min(Q.length - 2, Math.floor(m)), u = m - j, a = Q[Math.max(0, j - 1)], b = Q[j], c = Q[j + 1], d = Q[Math.min(Q.length - 1, j + 2)];
+    const h = (p: number, q: number, r: number, s2: number) => 0.5 * (2 * q + (r - p) * u + (2 * p - 5 * q + 4 * r - s2) * u * u + (3 * q - p - 3 * r + s2) * u * u * u); return [h(a[0], b[0], c[0], d[0]), h(a[1], b[1], c[1], d[1])]; };
+  const C = Array.from({ length: n + 1 }, (_, k) => at(k / n)), N = C.map((p, k) => { const q = C[Math.min(n, k + 1)], o = C[Math.max(0, k - 1)], dx = q[0] - o[0], dy = q[1] - o[1], m = Math.hypot(dx, dy) || 1; return [(-dy / m) * side, (dx / m) * side] as P2; });
+  const u = (k: number) => k / n, w = (k: number) => w0 + (w1 - w0) * u(k) ** 1.4, wv = (k: number) => wave * Math.sin(u(k) * 24) * u(k) ** 1.5;
+  const I = C.map((p, k) => [p[0] - N[k][0] * w(k) * 0.25, p[1] - N[k][1] * w(k) * 0.25] as P2), O = C.map((p, k) => [p[0] + N[k][0] * (w(k) * 0.75 + wv(k)), p[1] + N[k][1] * (w(k) * 0.75 + wv(k))] as P2);
+  const R = C.map((p, k) => [p[0] + N[k][0] * (w(k) * 0.62 + wv(k) * 0.4 - 6), p[1] + N[k][1] * (w(k) * 0.62 + wv(k) * 0.4 - 6)] as P2);
+  const e0 = O[n], e1 = I[n], dir = [C[n][0] - C[n - 1][0], C[n][1] - C[n - 1][1]], dm = Math.hypot(dir[0], dir[1]) || 1;
+  const end: P2[] = [0.25, 0.5, 0.75].map((t, j) => [e0[0] + (e1[0] - e0[0]) * t + (dir[0] / dm) * (j % 2 ? 6 : 16), e0[1] + (e1[1] - e0[1]) * t + (dir[1] / dm) * (j % 2 ? 6 : 16)]);
+  const ev = (A: P2[]) => A.filter((_, k) => k % 2 === 0), D = smooth([...ev(O), ...end, ...ev(I).reverse()]), rim = smooth([...ev(O), ...ev(R).reverse()]);
+  const folds = [0.25, 0.55, 0.85].map((f) => [I[0], ...[10, 20, 30, 40].map((k) => [I[k][0] + (O[k][0] - I[k][0]) * f, I[k][1] + (O[k][1] - I[k][1]) * f] as P2)]);
+  return cloth(D, G, { folds }) + cloth(rim, B, { edge: ev(O).slice(1) });
+}
+/** The sweep in drawings, from her fist (about [-104, -14]): 0 the hem drags along the floor and lifts, 1 it rises behind her,
+ *  2 nearly over, 3 the full arch (held), then the canopy falls over her. */
+export function sweep(i: number): string {
+  const link = smooth([[-26, 58], [-4, 54], [-30, 26], [-74, 0], [-106, -18], [-100, 0], [-66, 22], [-40, 50]]);
+  const lk = cloth(link, B, { edge: [[-106, -18], [-74, 0], [-30, 26], [-4, 54]], folds: [[[-12, 52], [-50, 24], [-96, -4]]] });
+  if (i === 0) return lk + ribbon([[-102, -10], [-96, 60], [-50, 150], [30, 186], [120, 196], [176, 194]], 14, 70, -1, 6);
+  if (i === 1) return lk + ribbon([[-104, -14], [-120, -80], [-70, -150], [10, -150], [86, -96], [130, -10], [150, 80]], 14, 110, -1, 10);
+  if (i === 2) return lk + ribbon([[-104, -14], [-128, -96], [-70, -176], [30, -180], [116, -120], [156, -30], [150, 40]], 14, 140, -1, 11);
+  return flight();
+}
+/** The blanket falling over her: a soft dome billowing down, the gold lining showing under its hem, the far (right) edge still
+ *  higher. Drawn so its top lands on the heap's outline (the `canopy` bone brings it down and flattens it). */
+export function canopy(): string {
+  const top: P2[] = [[-160, 176], [-168, 150], [-150, 120], [-112, 96], [-56, 84], [0, 70], [48, 50], [98, 52], [142, 70], [176, 104], [190, 138]];
+  const hem: P2[] = [[190, 138], [178, 178], [140, 168], [100, 192], [56, 180], [10, 200], [-34, 188], [-80, 202], [-124, 192], [-160, 176]];
+  const D = smooth([...top, ...hem.slice(1, -1)]);
+  const lining = smooth([...hem, [-130, 178], [-84, 186], [-36, 172], [8, 184], [52, 164], [96, 174], [136, 154], [170, 140]]);
+  return cloth(lining, G, {}) + cloth(D, B, { folds: [[[-90, 104], [-100, 150], [-110, 178]], [[30, 76], [40, 120], [36, 160]], [[110, 66], [130, 110], [140, 150]]], stars: [[-20, 120, 15, 10], [-110, 150, 12, -20], [120, 112, 11, 0]], light: [-20, 96, 90, 24] });
 }
