@@ -840,4 +840,64 @@ function fire7With(R: DayRig, aim: Aim): Moment {
   };
 }
 
-export const MOMENTS: Record<string, (R: DayRig) => Moment> = { rest, five, ten, right, wrong, complete, flawless, kept, fire7 };
+/** The 7-day promise kept: quiet, the opposite of day 7. Seven small lights wake one by one at their feet (the days); a slow
+ *  wave of light runs along them and their eyes follow it to the seventh, which answers a little brighter; they look up at
+ *  you, breathe in (the seven swell with the breath) and out with a content smile, eyes softly shut, then open to you; each
+ *  their own small sign. No flame; nothing raised, nothing joined: no pose of prayer or of an oath. */
+function promise(R: DayRig): Moment {
+  const S = sides(R), n = S.near, f = S.far, who = R.who, k = R.k, kid = who === 'boy' || who === 'girl';
+  const ss = (u: number) => { const v = Math.min(1, Math.max(0, u)); return v * v * (3 - 2 * v); };
+  const bump = (t: number, at: number, w: number) => { const u = (t - at) / w; return u <= -1 || u >= 1 ? 0 : 0.5 + 0.5 * Math.cos(Math.PI * u); };
+  const G = R.rest.ground, cx = R.rest.pelvis[0], sp = (kid ? 29 : 35) * k, len = 2.35;
+  // ---- where the lights are and when: woken 0.06 s apart, the wave 0.08 s apart, the breath in and out
+  const P = (j: number): [number, number] => [cx + (j - 3) * sp, G + 14 * k + 6 * k * (1 - ((j - 3) / 3) ** 2)];
+  const wake = (j: number) => 0.08 + 0.06 * j, wave = (j: number) => 0.52 + 0.075 * j, seventh = wave(6);
+  const breath = (t: number) => ss((t - 1.12) / 0.36) * (1 - ss((t - 1.52) / 0.42));
+  const xOf = (j: number) => P(j)[0] / (3 * sp); // -1 .. 1 across the row
+  const r = R.rest.arms;
+  const lo = (i: 0 | 1, da: number, db: number, w = 0): Pose => { const [a, bb] = restArm(R, S, i); return armTo(S, i, a + da, bb + db, { w }); };
+  const look = (j: number, down = 15): Pose => ({ hy: 10 * xOf(j) * S.face, hp: down, hr: -3 * xOf(j) * S.face, px: 3 * xOf(j) * k, bend2: 1.5 * xOf(j) * S.face });
+  const beats: Beat<Ch>[] = [
+    // standing easy, eyes down at their feet as the lights wake
+    b(0, 0.3, { ...look(0, 14), py: 1 * k, ...lo(n, 3, 4), ...lo(f, 3, 4) }, 'drift'),
+    // the wave: the eyes (and a little of the head and weight) follow it along the row
+    b(wave(0) - 0.06, 0.2, look(1), 'drift'), b(wave(2), 0.2, look(3.5), 'drift'), b(wave(4), 0.18, look(5.5), 'drift'),
+    // the seventh answers brighter: a small lift of surprise and joy
+    b(seventh - 0.02, 0.12, { ...look(6, 10), py: -2 * k, tall: 1.015, s0: 2, s1: 2 }, 'soft'),
+    // up to you, and the breath in: chest opens, shoulders rise, the hands drift a little out
+    b(1.1, 0.38, { hy: 0, hp: -3, hr: 0, px: 0, bend2: 0, py: -3 * k, tall: 1.04, bend: -3 * S.face, s0: 8, s1: 8, ...lo(n, 14, 18, -8), ...lo(f, 14, 18, -8) }, 'drift'),
+    // and out: a touch lower than before, the head tilting into the smile
+    b(1.52, 0.42, { hp: 3, py: 2 * k, tall: 0.99, bend: 0, s0: -2, s1: -2, hr: 6 * S.out[n], ...lo(n, 2, 3), ...lo(f, 2, 3) }, 'drift'),
+  ];
+  // ---- the end: each their own small sign, looking at you
+  if (who === 'man') beats.push(b(1.95, 0.12, { hp: 9, hr: 2 * S.out[n], py: 1 * k }, 'soft'), b(2.07, 0.18, { hp: -2, py: 0, ...lo(n, 18, 34, -14) }, 'soft')); // (one sure nod, the near hand opening a little at his side)
+  if (who === 'woman') beats.push(b(1.95, 0.3, { hr: 10 * S.out[n], hp: 1, py: 0, ...lo(n, 16, 28, -12), ...lo(f, 12, 20, -8) }, 'drift')); // (the head tilts further, a hand opens a little at her side)
+  if (who === 'boy') beats.push(b(1.92, 0.12, { py: -3 * k, tall: 1.02, ...feet(R, S, 3, 3, 0, 0, 26, 26) }, 'soft'), b(2.04, 0.14, { py: 0, tall: 1, ...feet(R, S, 0, 0, 0, 0, 0, 0), ...lo(f, 10, 38) }, 'soft')); // (up on his toes and down, a small fist at his side)
+  if (who === 'girl') beats.push(b(1.9, 0.14, { s0: 11, s1: 11, hp: 6, py: 2 * k, tall: 0.98 }, 'soft'), b(2.06, 0.16, { s0: 0, s1: 0, hp: 0, py: -2 * k, ...feet(R, S, 2, 2, 0, 0, 20, 20) }, 'soft'), b(2.2, 0.1, { py: 0, ...feet(R, S, 0, 0, 0, 0, 0, 0) }, 'soft')); // (a little scrunch of happiness, then a tiny bounce)
+  // ---- faces: soft and happy on the lights, a little brighter at the seventh, to you, eyes softly shut on the breath out
+  const gz = (j: number): Partial<DayFace> => ({ gaze: [0.6 * xOf(j), 0.9] });
+  const content: Partial<DayFace> = { smile: true, act: { lids: { l: [1, 1], r: [1, 1], arch: 0.55, shut: true } } };
+  const faces: DayFace[] = [F(0, 'happy', { ...gz(0), smile: true }), F(0, 'happy', { ...gz(2), smile: true }), F(0, 'happy', { ...gz(4), smile: true }), F(0, 'excited', { ...gz(6), smile: true, snap: true }), F(0, 'happy', { gaze: [0, 0], smile: true }), F(0, 'happy', content), F(0, 'happy', { gaze: [0, 0], smile: true })];
+  const shut = who === 'girl' ? 1.86 : 1.58;
+  const mood: [number, number][] = [[0, 0], [wave(1) - 0.04, 1], [wave(3) - 0.04, 2], [seventh - 0.04, 3], [1.08, 4], [shut, 5], [shut + 0.34, 6]];
+  const hands: Moment['hands'] = who === 'boy' ? (f === 0 ? [[[0, 'loose'], [2.06, 'fist']], [[0, 'loose']]] : [[[0, 'loose']], [[0, 'loose'], [2.06, 'fist']]]) : [[[0, 'loose']], [[0, 'loose']]];
+  // ---- the seven lights: wake with a pop, swell as the wave passes, the seventh brightest; they breathe with them, then twinkle
+  const lamps: NonNullable<Moment['lamps']> = [];
+  for (let j = 0; j < 7; j++) {
+    const [x, y] = P(j), last = j === 6, sg = j % 2 ? 1 : -1;
+    lamps.push({
+      kind: 'spark', size: last ? 2.6 : 1.8, front: 1, reach: 0,
+      at: (t) => {
+        const w = t - wake(j);
+        if (w <= 0) return { x, y, turn: 0, grow: 0, glow: 0, flare: 0, fade: 0 };
+        const pop = w < 0.1 ? popIn(w / 0.1) : 1, sq = 0.3 * Math.exp(-w / 0.03), wv = bump(t, wave(j), last ? 0.12 : 0.09);
+        const grow = pop * (1 + (last ? 0.5 : 0.32) * wv + 0.2 * breath(t) + 0.04 * ss((t - 2) / 0.2) * Math.sin(2 * Math.PI * (1.2 * t + j * 0.37)));
+        return { x, y: y - (last ? 6 : 4) * k * wv - 2 * k * breath(t), turn: sg * (12 * (1 - pop) + 8 * wv), grow, sx: 1 + sq, sy: 1 - sq, glow: 0, flare: 0, fade: 1 };
+      },
+    });
+  }
+  void r;
+  return { len, beats, faces, mood, hands, lamps, ground: [[0, 1]], ticks: [seventh, 1.12], top: [[0, 0]], farTop: [[0, 0]] };
+}
+
+export const MOMENTS: Record<string, (R: DayRig) => Moment> = { rest, five, ten, right, wrong, complete, flawless, kept, fire7, promise };
