@@ -7,8 +7,11 @@ import { HEAD, deepLathe, type Art, type Costume, type Kit, type Piece } from '.
 import { D, Frame, flat, mul, soft, turned as turn, type Stance, type SuitPose } from '../kit/frame';
 import { bareDeep, bareFace, clothCuff, n2 as n } from '../kit/parts';
 import { cuffLine, folds, inkArm, lit, openArm, scarfEnd, strandArt, turned } from '../kit/stuff';
+import { reach, type Reach } from '../kit/real';
+import { strides } from '../kit/steps';
 import { LEGS, legArt, legBones, legShades, stand } from './horseLegs';
 import { mat, place, type Mat, type V3 } from '../../rig/skeleton';
+import type { Beat, Feel } from '../../rig/act';
 import type { Weights } from '../../rig/mesh';
 
 const COAT: Tone = { c: '#C4612F', sh: '#4B1440', op: 0.5, hi: '#F2A062', back: '#A8544A', ink: '#35102A' }, MANE: Tone = { c: '#FFE8BC', sh: '#A65C6E', op: 0.46, hi: '#FFFDF3', back: '#F0BE9C', ink: '#6B3038' }, MUZZLE: Tone = { c: '#6B2A33', sh: '#22081F', op: 0.55, hi: '#A85A58', ink: '#22081F' };
@@ -84,8 +87,14 @@ const tassels = (v: View) => { let s = ''; for (let t = -180; t < 180; t += 15) 
 /** The front of the blanket, over the horse's chest: where it is cut out for the neck, and a breast strap along that edge. */
 const CHEST: P2[] = soften([[22, 96], [30, 122], [46, 142], [70, 148], [96, 140], [116, 124]], 9);
 const strap = () => { const L = CHEST, m = L.length - 1, d = rope(L, L.map(() => 7)), at = (u: number) => L[Math.round(u * m)]; return mass([d], CORAL, { dx: -2, dy: -3, over: [0.1, 0.24, 0.38, 0.52, 0.66, 0.8, 0.94].map((u) => { const [x, y] = at(u); return fill(poly([[x, y - 4.6], [x + 4.6, y], [x, y + 4.6], [x - 4.6, y]]), MILK); }).join('') }) + (() => { const [x, y] = at(0.56); return mass([poly(oval(x, y + 1, 10, 10, 36))], GOLD, { dx: -2.4, dy: -2.8 }) + mass([poly(oval(x, y + 1, 4.6, 4.6, 24))], TEAL, { dx: -1.2, dy: -1.4 }); })(); };
+/** Nor does it lie on the floor in front when the horse goes down on its knees. */
+const DIPS = { by: 'dip', d: ([x, y]: V3): V3 => [0, -0.42 * Math.max(0, Math.min(y, 200) - 126) * soft((x + 40) / 110), 0] };
+/** (nor behind, when its hind quarters come down) */
+const DIPB = { by: 'dipb', d: ([x, y]: V3): V3 => [0, -0.42 * Math.max(0, Math.min(y, 200) - 126) * soft((-10 - x) / 90), 0] };
 /** On its hind legs the blanket rides up over the haunch. */
 const RIDES = { by: 'rear', d: ([x, y]: V3): V3 => { const back = soft((34 - x) / 96), low = Math.max(0, Math.min(y, 186) - 108); return [-3 * back * soft(low / 60), -0.5 * low * back, 0]; } };
+/** Her coat's skirt does the same behind her: no corner of it hangs down off the saddle. */
+const LIFTS = { by: 'rear', d: ([x, y]: V3): V3 => { const back = soft((26 - x) / 70), low = Math.max(0, y - 98); return [12 * back * soft(low / 30), -0.34 * low * back, 0]; } };
 /** Its rump, behind the blanket; its tail grows from it. */
 const RUMP: Art = { name: 'rump', svg: mass([curve([[-58, 100], [-88, 98], [-110, 110], [-118, 130], [-114, 150], [-98, 160], [-74, 160], [-50, 152], [-40, 126]], true)], COAT, { dx: -6, dy: -7, dusk: WARM }), on: 'barrel', cell: 12, placed: true };
 /** The apple, round 0,0: what it is all about. */
@@ -93,7 +102,7 @@ const RED: Tone = { c: '#E23B4E', sh: '#6B0F45', op: 0.5, hi: '#FF9A8E', ink: '#
 const apple = () => `<g transform="scale(1.3)">${appleArt()}</g>`, appleArt = () => mass([leaf(soften([[1, -13], [2, -19], [6, -25]], 6), 4.4, true)], PLUM, { dx: -1, dy: 0 }) + mass([poly(soften([[0, -12], [7, -16], [15, -12], [17.5, -1], [13, 11], [5, 16.5], [0, 15], [-5, 16.5], [-13, 11], [-17.5, -1], [-15, -12], [-7, -16], [0, -12]], 6))], RED, { dx: -5, dy: -5, shine: fill(poly(oval(-8, -5, 3.4, 5.4, 20, 0.5)), '#fff', ' fill-opacity=".85"') }) + mass([poly(soften([[3, -15], [9, -24], [20, -25], [15, -16], [3, -15]], 6))], GREEN, { dx: -1.4, dy: -1.6 });
 
 // ---------- she: a coat, a scarf wound round her head, its end flying
-const TORSO = new Lathe([[50, 24, 22], [62, 34, 30], [80, 38.5, 34], [96, 39, 35], [118, 38, 36]]), COWL = new Lathe([[42, 34, 31], [48, 43, 39], [57, 47, 42], [65, 46, 40], [72, 40, 35], [77, 32, 28]]);
+const TORSO = new Lathe([[50, 24, 22], [62, 34, 30], [80, 38.5, 34], [96, 39, 35], [118, 38, 36]]), SKIRT = new Lathe([[84, 37.4, 33.4], [92, 40, 36.6, 0, 1], [101, 45, 44.5, 0, 3], [110, 50, 53, 0, 5.5], [120, 54.5, 60, 0, 7], [130, 58.5, 65, 0, 8], [139, 61.5, 69, 0, 8.5]]), COWL = new Lathe([[42, 34, 31], [48, 43, 39], [57, 47, 42], [65, 46, 40], [72, 40, 35], [77, 32, 28]]);
 const SHELL = new Lathe([[-79, 0, 0], [-76, 22, 23, 0, -2], [-64, 43, 44, 0, -2], [-32, 57, 57, 0, -2], [0, 59.5, 57, 0, -2], [24, 58, 54, 0, -1], [40, 52.5, 48], [52, 43, 40], [60, 31, 30], [64, 18, 17], [65.5, 0, 0]]), BAND = new Lathe([-58, -54, -48, -42, -36, -30].map((y, i): [number, number, number, number, number] => { const q = SHELL.at(y), o = [0.4, 1.4, 2, 2, 1.4, 0.5][i]; return [y, q.a + o, q.b + o, 0, -2]; }));
 const RIM = oval(0, 7, 41, 43, 80).map(([x, y]) => [(Math.asin(Math.max(-1, Math.min(1, x / SHELL.at(y).a))) * 180) / Math.PI, y] as P2);
 const VEIL: P2[] = [[-34, 46], [-56, 52], [-72, 70], [-82, 94], [-92, 118], [-104, 140]];
@@ -104,11 +113,112 @@ const palm = (F: Frame, i: 0 | 1, far = 23): V3 => { const [, e, w] = F.arms[i],
 const REIN = 7, RLONG = 96, reins = () => { const P = Array.from({ length: 25 }, (_, i): P2 => [(i * RLONG) / 24, 0]); return line(poly(P, false), CORAL.ink!, 6.6) + line(poly(P, false), CORAL.c, 4) + line(poly(P.map(([x, y]): P2 => [x, y - 1]), false), CORAL.hi!, 1.1); };
 const FRAME = new Frame(STANCE, [-26, 0], [-13]);
 
-// ---------- what the horse does: its neck link by link (n0 to n3) and its head (ht), degrees; hv: looks back at her; he: its eye; jw: its mouth; e0, e1: its ears; br: up on its hind legs; gx0, gy0, gh0: its near front hoof (from its place, off the floor, tipped), fr0: that leg is held up instead, la: how far forward, ka: folded at the knee; gx1 to kb: the far one (its hind hooves are x0, y0, heel0 and x1, y1, heel1); fl: its forelock swings; tl: its tail, vl: her scarf's end
+// ---------- what the horse does: its neck link by link (n0 to n3) and its head (ht), degrees; hv: looks back at her; jw: its mouth; e0, e1: its ears; br: up on its hind legs; gx0, gy0, gh0: its near front hoof (from its place, off the floor, tipped), fr0: that leg is held up instead, la: how far forward, ka: folded at the knee; gx1 to kb: the far one (its hind hooves are x0, y0, heel0 and x1, y1, heel1); fl: its forelock swings; tl: its tail, vl: her scarf's end; rh: which hand has the reins
+const O = 2.9, LOOP = 10.6;
+/** The story. In at a gallop, it stops dead, takes fright and rears; then it wants her apple, and gets it. */
+const T = { brake: 0.96, dip: 1.26, rear: 1.52, land: 2.22, pat: O + 0.45, nose: O + 1.55, show: O + 2.45, first: O + 3.05, second: O + 3.75, huff: O + 4.6, shrug: O + 5.15, bite: O + 5.7, peek: O + 5.8, snap: O + 6.2, look: O + 6.85, laugh: O + 7.7, hug: O + 8.05, back: O + 9.75 };
+type Q = Record<string, number>;
+const TRUNK: Q = { px: 0, py: 0, up: 0, roll: 0, bend: 0, bend2: 0, tall: 1, press: 0, hr: 0, hy: 0, hp: 0, hx: 0, hh: 0, s0: 0, s1: 0 };
+/** She: her body and her two hands (0: the near one). It: only what is said changes. */
+const her = (at: number, d: number, feel: Feel, body: Q, h0: Reach, h1: Reach, lag?: Q): Beat<string> => ({ at, in: d, feel, to: reach(FRAME, { ...TRUNK, ...body }, [h0, h1]), lag });
+const its = (at: number, d: number, feel: Feel, to: Q, lag?: Q): Beat<string> => ({ at, in: d, feel, to, lag });
+const REINS: [Reach, Reach] = [{ at: [30, 106], z: 44 }, { at: [86, 96], z: 46 }];
+/** Its eye, and the apple (0 none, 1 in her near hand, 3 in its mouth): from when. */
+type Look = (typeof LOOKS)[number];
+const EYES: [number, Look][] = [[0, 'wide'], [T.dip, 'back'], [T.rear, 'wide'], [T.land + 0.12, 'shut'], [T.land + 0.3, 'ahead'], [T.pat + 0.3, 'half'], [T.nose, 'ahead'], [T.nose + 0.12, 'shut'], [T.nose + 0.2, 'back'], [T.show + 0.24, 'wide'], [T.first + 0.42, 'back'], [T.second - 0.04, 'wide'], [T.huff - 0.12, 'half'], [T.huff + 0.06, 'shut'], [T.peek, 'back'], [T.snap - 0.02, 'wide'], [T.snap + 0.34, 'shut'], [T.snap + 0.42, 'half'], [T.look + 0.5, 'back'], [T.look + 0.76, 'half'], [T.hug + 0.2, 'glad'], [T.back + 0.1, 'ahead'], [T.back + 0.5, 'shut'], [T.back + 0.58, 'ahead']];
+const APPLE: [number, number][] = [[0, 0], [T.show + 0.1, 1], [T.snap + 0.2, 3], [T.hug + 0.05, 0]];
+/** Its bites: how much of the apple is left after each. */
+const BITES: [number, number][] = [[T.snap + 0.62, 0.8], [T.snap + 0.98, 0.56], [T.snap + 1.34, 0.32], [T.snap + 1.7, 0]];
+const HUG = [T.hug + 0.12, T.back + 0.12];
+const last = <V>(L: [number, V][], t: number): V => { let v = L[0][1]; for (const [a, b] of L) if (t >= a) v = b; return v; };
+const spring = (u: number, k = 1) => (u <= 0 ? 0 : Math.exp(-u * 9) * Math.sin(u * 30) * k);
+/** At a gallop: each leg swings on in its turn, is put down ahead and is ridden over. */
+const STRIDE = 0.34, go = (t: number) => -440 * Math.max(0, 1 - t / (T.brake + 0.08)) ** 1.25;
+const swings = (from: number): [first: number, ...then: [number, number, number][]] => { const L: [number, number, number][] = []; for (let a = from; a < T.brake; a += STRIDE) L.push([a, a + 0.19, a + STRIDE > T.brake ? 0 : go(a + 0.27)]); return [go(from - 0.1), ...L]; };
+
+/** Where its hooves step while it stands: which (as in C), when, how far from its place. */
+const HOOVES: [x: string, y: string, heel: string, [number, number][]][] = [
+  ['x0', 'y0', 'heel0', [[T.pat + 0.3, -5], [T.nose + 0.3, 0], [T.first - 0.02, -12], [T.second, -30], [T.huff + 0.02, 8], [T.snap + 0.02, 14], [T.snap + 0.4, 0]]], ['x1', 'y1', 'heel1', [[T.first + 0.1, -8], [T.second + 0.1, -24], [T.huff + 0.12, 6], [T.snap + 0.5, 0]]],
+  ['gx0', 'gy0', 'gh0', [[T.nose + 0.2, 9], [T.first + 0.05, -7], [T.second + 0.07, -22], [T.huff + 0.06, 8], [T.snap, 18], [T.snap + 0.34, 0]]], ['gx1', 'gy1', 'gh1', [[T.first + 0.14, -5], [T.second + 0.16, -15], [T.huff + 0.16, 12], [T.snap + 0.46, 0]]],
+];
+const TIGHT = { l: [0.7, 0.7] as [number, number], r: [0.7, 0.7] as [number, number], shut: true, tight: true }, GLAD = { l: [0.7, 0.7] as [number, number], r: [0.7, 0.7] as [number, number], arch: 1, shut: true };
 const PLAY: Costume['play'] = {
-  open: 1, loop: 6, base: { hv: 0, he: 0, n0: 0, n1: 0, n2: 0, n3: 0, ht: 0, jw: 0, e0: 0, e1: 0, br: 0, gx0: 0, gy0: 0, gh0: 0, fr0: 0, la: 0, ka: 0, gx1: 0, gy1: 0, gh1: 0, fr1: 0, lb: 0, kb: 0, fl: 0, tl: 0, vl: 0, ap: 0, slack: 10, rh: 0, hug: 0 }, beats: [],
-  faces: { proud: { xp: 'happy', gaze: [-0.15, 0.05], act: { mouth: 'smile' } }, whoa: { xp: 'wow', gaze: [0.5, -0.5], act: { mouth: 'gasp' } }, sly: { xp: 'happy', gaze: [0.8, -0.5], act: { mouth: 'grin' } }, love: { xp: 'happy', act: { mouth: 'smile', lids: { l: [0.7, 0.7], r: [0.7, 0.7], arch: 1, shut: true } } } }, mood: [[0, 'proud'], [2, 'whoa'], [3, 'sly'], [4, 'love'], [5, 'proud']],
-  hands: [[[0, 'fist'], [2, 'fist'], [3, 'half'], [4, 'on'], [5, 'fist']], [[0, 'fist'], [2, 'open'], [3, 'flat'], [4, 'on']]],
+  open: O, loop: LOOP, breaths: 3,
+  base: { roll: -3, bend: -3, hr: 4, hv: 0, n0: 2, n1: -4, n2: -2, n3: 4, ht: 4, jw: 0, e0: 0, e1: 14, br: 0, gx0: 0, gy0: 0, gh0: 0, fr0: 0, la: 0, ka: 0, gx1: 0, gy1: 0, gh1: 0, fr1: 0, lb: 0, kb: 0, fl: 0, tl: 8, vl: 0, slack: 10, rh: 0 },
+  beats: [
+    // ---- in at a gallop, low over its neck
+    her(0.001, 0.01, 'soft', { roll: 11, bend: 8, bend2: 3, hr: -8, tall: 1.02 }, { at: [52, 92], z: 46 }, { at: [92, 88], z: 46 }), its(0.001, 0.01, 'soft', { n0: 16, n1: 8, n2: 4, n3: 2, ht: -8, jw: 6, e0: -14, e1: -14, tl: 44, vl: 52, fl: -20 }),
+    // ---- its front hooves dig in: it stops, she does not
+    its(T.brake, 0.16, 'pop', { br: -15, px: 4, py: 12, n0: -4, n1: -12, n2: -4, n3: 0, ht: 18, jw: 0, e0: 10, e1: 16, gx0: 46, gh0: -18, gx1: 56, gh1: -20, x0: 18, x1: 24, tl: 16, fl: 24, vl: -10 }),
+    her(T.brake + 0.08, 0.16, 'pop', { px: 4, py: 12, roll: 17, bend: 12, bend2: 6, hr: -10, hx: 5, tall: 0.98 }, { at: [62, 86], z: 46 }, { at: [90, 74], z: 46 }),
+    // ---- something frightens it: down it goes, its ears flat, before it goes up
+    its(T.dip, 0.2, 'soft', { br: 4, px: -7, py: 11, n0: 18, n1: 4, n2: -6, n3: -10, ht: 14, e0: -64, e1: -58, la: 36, ka: 66, lb: 62, kb: 52, gx0: 8, gh0: 0, gx1: 16, gh1: 0, x0: 10, x1: 26, tl: 12 }),
+    her(T.dip + 0.1, 0.18, 'soft', { px: -7, py: 11, roll: 2, bend: 0, hr: 6, hh: 4, tall: 0.97 }, { at: [44, 96], z: 46 }, { at: [84, 92], z: 46 }),
+    // ---- up: the horse first, she is thrown back after it
+    its(T.rear - 0.1, 0.16, 'soft', { n0: -24, n1: -12, n2: -4, n3: -2, ht: -6, jw: 13 }), its(T.rear + 0.1, 0.24, 'soft', { n0: 10, n1: 22, n2: 2, n3: -4, ht: -10, e0: -34, e1: -30, fl: -14 }), its(T.rear, 0.24, 'pop', { br: -44, px: -22, py: -58, tl: 52, x0: 4, x1: 24 }), its(T.rear, 0.14, 'soft', { fr0: 1, fr1: 1 }),
+    her(T.rear + 0.09, 0.24, 'pop', { px: -22, py: -58, roll: -30, hr: 24, hx: -10, tall: 1.05 }, { at: [62, 78], z: 34 }, { at: [-66, -34], z: -20 }, { px: -0.09, py: -0.09, a1: 0.05, b1: 0.09 }), its(T.rear + 0.09, 0.24, 'soft', { vl: 44 }),
+    // ---- down: its front hooves hit, then its body, then she
+    its(T.land - 0.08, 0.14, 'soft', { la: 8, ka: 4, lb: 22, kb: 6 }), its(T.land + 0.08, 0.1, 'soft', { fr0: 0, fr1: 0, gx0: 12, gx1: 22 }), its(T.land, 0.15, 'soft', { br: 4, px: 4, n0: 9, n1: 4, n2: -4, n3: -6, ht: 10, jw: 0, tl: 26, e0: -10, e1: -10 }), its(T.land + 0.06, 0.12, 'soft', { py: 12 }),
+    her(T.land + 0.12, 0.16, 'pop', { px: 4, py: 12, roll: 17, bend: 11, bend2: 5, hr: -8, hh: 9, tall: 0.92 }, { at: [50, 98], z: 46 }, { at: [88, 90], z: 46 }, { px: 0, py: -0.06 }), its(T.land + 0.14, 0.2, 'soft', { vl: 0, fl: 0 }),
+    { at: T.land + 0.38, in: 0.3, feel: 'pop', to: 'rest' },
+    // ---- well done: she pats its neck; it leans into her hand
+    her(T.pat, 0.24, 'pop', { px: 3, py: 3, roll: 9, bend: 6, bend2: 2, hr: 6, tall: 1.03 }, { at: [90, 50], z: 52 }, { at: [80, 100], z: 46 }), its(T.pat, 0.2, 'soft', { rh: 1 }), its(T.pat + 0.22, 0.34, 'soft', { n0: 5, n1: -4, n2: -4, n3: 4, ht: 13, e0: -16, e1: -4, br: 2 }),
+    // ---- it smells something: its ears first, then all its neck comes round to her sleeve
+    its(T.nose, 0.12, 'pop', { e0: 14, e1: 16, ht: 0, n0: 0 }), its(T.nose + 0.18, 0.26, 'pop', { hv: 1, n0: 30, n1: 0, n2: -8, n3: -4, ht: 6, tl: 20, br: -3, px: -5 }),
+    her(T.nose + 0.36, 0.2, 'pop', { px: -5, py: -2, roll: -9, bend: -5, bend2: -2, hr: 8, s0: -5, s1: -5, tall: 1.05 }, { at: [6, 84], z: 46 }, { at: [62, 66], z: 46 }),
+    // ---- this? out it comes, from nowhere, and up it goes
+    her(T.show - 0.1, 0.14, 'soft', { px: 0, py: 5, roll: 2, bend: -1, hr: 3, tall: 0.97 }, { at: [-64, 92], z: 10 }, { at: [66, 74], z: 46 }),
+    her(T.show + 0.05, 0.24, 'pop', { px: -6, py: -9, roll: -12, bend: -8, bend2: -2, hr: 10, tall: 1.08, s0: -4 }, { at: [-80, 6], z: 4 }, { at: [60, 70], z: 46 }), its(T.show + 0.26, 0.16, 'pop', { n0: 24, n1: -4, n2: -10, n3: -8, ht: -4, jw: 10, e0: 22, e1: 22, br: -3 }),
+    // ---- it stretches, she holds it off by its nose; once more, harder
+    its(T.first, 0.24, 'pop', { n0: 28, n1: 4, n2: 0, n3: -2, ht: 8, jw: 14, px: -15, br: -3, tl: 26 }), her(T.first + 0.07, 0.22, 'pop', { px: -15, py: 1, roll: -18, bend: -11, hr: 15, hx: -4, tall: 1.05 }, { at: [-86, -4], z: 2 }, { at: [31, 62], on: 'world', z: 44 }, { px: -0.07 }),
+    its(T.first + 0.42, 0.2, 'soft', { n0: 24, n1: 0, n2: -5, n3: -4, ht: 4, jw: 4, px: -5 }), her(T.first + 0.44, 0.2, 'soft', { px: -5, py: 2, roll: -12, bend: -8, hr: 12, tall: 1.03 }, { at: [-84, 8], z: 2 }, { at: [44, 60], on: 'world', z: 44 }),
+    its(T.second, 0.22, 'pop', { n0: 30, n1: 7, n2: 3, n3: -1, ht: 12, jw: 17, px: -27, py: 5, br: -4, tl: 34 }), her(T.second + 0.06, 0.24, 'pop', { px: -27, py: 5, roll: -24, bend: -14, hr: 20, hx: -7, tall: 1.07 }, { at: [-88, -14], z: 0 }, { at: [18, 64], on: 'world', z: 44 }, { px: -0.06, py: -0.06 }),
+    // ---- then not. It does not care for apples at all. She is left leaning on nothing
+    its(T.huff, 0.26, 'pop', { hv: 0, n0: 3, n1: -7, n2: -5, n3: 0, ht: -26, jw: 0, e0: -22, e1: -16, px: 9, py: -7, br: -5, tl: 46, fl: 0 }), its(T.huff + 0.34, 0.16, 'pop', { tl: -4 }), its(T.huff + 0.6, 0.3, 'soft', { tl: 8 }),
+    her(T.huff + 0.12, 0.2, 'pop', { px: 9, py: -7, roll: 7, bend: 6, hr: -4, hx: 3, tall: 0.99 }, { at: [-84, 56], z: 30 }, { at: [86, 66], z: 46 }, { px: -0.1, py: -0.1 }),
+    // ---- as it likes: then she will eat it
+    her(T.shrug, 0.26, 'soft', { px: 7, py: -4, roll: -5, bend: -4, hr: 7, s0: -9, s1: -9, tall: 1.03 }, { at: [-78, 34], z: 34 }, { at: [76, 80], z: 46 }),
+    her(T.bite, 0.3, 'soft', { px: 5, py: 3, roll: 1, bend: 0, bend2: 0, hr: -2, hh: 1, tall: 1 }, { at: [54, 52], z: 62 }, REINS[1]), its(T.peek, 0.1, 'pop', { e0: 16 }), its(T.peek + 0.14, 0.2, 'soft', { n0: 5, ht: -18 }),
+    // ---- SNAP
+    its(T.snap - 0.1, 0.1, 'soft', { n0: -4, n1: -10, e1: 18 }), its(T.snap, 0.12, 'snap', { hv: 1, n0: 20, n1: -4, n2: -6, n3: -4, ht: 24, jw: 17, br: 4, px: 10 }), its(T.snap + 0.14, 0.05, 'soft', { jw: 6 }),
+    her(T.snap + 0.18, 0.14, 'pop', { px: 8, py: -8, roll: -17, bend: -9, hr: 13, hh: -3, s0: -8, s1: -8, tall: 1.1 }, { at: [-78, 18], z: 30 }, { at: [40, 100], z: 50 }, { px: -0.04, py: -0.02, a1: 0.03, b1: 0.05 }),
+    its(T.snap + 0.34, 0.22, 'pop', { hv: 0, n0: 2, n1: -8, n2: -4, n3: 2, ht: -6, e0: -8, e1: 6, br: 0, tl: 16 }),
+    // ---- she looks at her hand: nothing in it; at the horse: it knows nothing of any apple
+    her(T.look, 0.26, 'soft', { px: 0, py: 6, roll: 2, bend: 3, bend2: 2, hr: -6, hh: 6, tall: 0.98 }, { at: [22, 74], z: 56 }, REINS[1]), her(T.look + 0.46, 0.18, 'pop', { px: -3, py: -2, roll: -5, bend: -3, hr: 9, hh: 0, tall: 1.03 }, { at: [14, 78], z: 54 }, REINS[1]),
+    // ---- she laughs, and in her arms it goes; it leans into her
+    her(T.laugh, 0.2, 'pop', { px: -4, py: -6, roll: -11, bend: -6, hr: 11, tall: 1.05, s0: -4, s1: -4 }, { at: [8, 84], z: 50 }, REINS[1]), its(T.laugh + 0.12, 0.2, 'soft', { e0: -14, e1: 0, ht: 8, jw: 0 }),
+    her(T.hug, 0.3, 'pop', { px: 10, py: 5, roll: 17, bend: 14, hr: 14, hx: 6, tall: 1.02 }, { at: [76, 80], z: 44 }, { at: [88, 46], z: 40 }), its(T.hug + 0.16, 0.34, 'soft', { n0: -5, n1: -10, n2: 2, n3: 8, ht: 12, fl: -26, tl: -4, e0: -12, e1: -8 }),
+    { at: T.back, in: 0.36, feel: 'pop', to: 'rest' },
+  ],
+  faces: {
+    ride: { xp: 'excited', gaze: [0.7, 0], act: { mouth: 'cheer' } }, oof: { xp: 'happy', act: { mouth: 'grit', lids: TIGHT } }, uh: { xp: 'wow', gaze: [0.7, 0.5], act: { mouth: 'worry' } }, whoa: { xp: 'wow', gaze: [0.5, -0.5], act: { mouth: 'gasp' } }, phew: { xp: 'happy', act: { mouth: 'blow', lids: GLAD } },
+    proud: { xp: 'happy', gaze: [0.3, 0.05], act: { mouth: 'smile' } }, good: { xp: 'happy', gaze: [0.9, 0.2], act: { mouth: 'cheer' } }, oh: { xp: 'wow', gaze: [0.8, 0.7], act: { mouth: 'oh' } }, sly: { xp: 'happy', gaze: [0.9, 0.4], act: { mouth: 'side' } }, this: { xp: 'happy', gaze: [-0.9, -0.5], act: { mouth: 'cheer' } }, no: { xp: 'happy', gaze: [0.8, 0.3], act: { mouth: 'grin' } }, push: { xp: 'happy', act: { mouth: 'grit', lids: TIGHT } },
+    eh: { xp: 'wow', gaze: [0.9, -0.1], act: { mouth: 'part' } }, well: { xp: 'happy', gaze: [-0.6, 0.7], act: { mouth: 'side' } }, yum: { xp: 'happy', gaze: [0.8, 0.8], act: { mouth: 'gasp' } }, air: { xp: 'wow', gaze: [0.9, 0.6], act: { mouth: 'gasp' } }, empty: { xp: 'wow', gaze: [0.4, 0.95], act: { mouth: 'part' } }, you: { xp: 'wow', gaze: [0.95, -0.2], act: { mouth: 'oh' } }, laugh: { xp: 'happy', act: { mouth: 'cheer', lids: GLAD } }, love: { xp: 'happy', act: { mouth: 'smile', lids: GLAD } },
+  },
+  mood: [[0, 'ride'], [T.brake + 0.06, 'oof'], [T.dip + 0.08, 'uh'], [T.rear + 0.06, 'whoa'], [T.land + 0.1, 'oof'], [T.land + 0.42, 'phew'], [O, 'proud'], [T.pat + 0.04, 'good'], [T.nose + 0.32, 'oh'], [T.nose + 0.72, 'sly'], [T.show + 0.05, 'this'], [T.first - 0.12, 'no'], [T.first + 0.1, 'push'], [T.first + 0.44, 'no'], [T.second + 0.08, 'push'], [T.huff + 0.12, 'eh'], [T.shrug, 'well'], [T.bite + 0.12, 'yum'], [T.snap + 0.17, 'air'], [T.look, 'empty'], [T.look + 0.46, 'you'], [T.laugh, 'laugh'], [T.hug + 0.1, 'love'], [T.back + 0.14, 'proud']],
+  hands: [[[0, 'fist'], [T.pat, 'on'], [T.nose + 0.36, 'half'], [T.show - 0.08, 'fist'], [T.show + 0.06, 'half'], [T.snap + 0.2, 'open'], [T.look, 'open'], [T.laugh, 'half'], [T.hug, 'on'], [T.back + 0.1, 'fist']], [[0, 'fist'], [T.rear + 0.08, 'open'], [T.land + 0.1, 'fist'], [T.nose + 0.36, 'half'], [T.first, 'flat'], [T.huff + 0.1, 'open'], [T.shrug + 0.05, 'fist']]],
+  play({ t, C, beats }) {
+    if (t < T.brake + 0.3) {
+      // (hind legs, then front ones; between two strides it is off the floor)
+      const u = Math.max(0, 1 - Math.max(0, t - T.brake + 0.06) / 0.14), a = (t / STRIDE) * 2 * Math.PI, F2: Q = { go: 0, x0: 0, y0: 0, heel0: 0, x1: 0, y1: 0, heel1: 0 };
+      strides(t, C, go(t), [swings(-0.14), swings(-0.06)], 26); strides(t, F2, go(t), [swings(0.06), swings(0.14)], 34);
+      for (const [k, q] of [['gx0', 'x0'], ['gy0', 'y0'], ['gh0', 'heel0'], ['gx1', 'x1'], ['gy1', 'y1'], ['gh1', 'heel1']]) C[k] += F2[q];
+      C.br += 11 * Math.sin(a) * u; C.py += (-9 + 11 * Math.cos(a - 0.6)) * u; C.roll += 7 * Math.sin(a - 0.9) * u; C.hr -= 6 * Math.sin(a - 1.4) * u; C.hh += 4 * Math.cos(a - 1.6) * u; C.n0 -= 9 * Math.sin(a - 0.3) * u; C.ht += 6 * Math.sin(a - 0.8) * u;
+    }
+    // (up there it paws the air, one leg after the other, and sways to keep its balance)
+    const up = Math.max(0, Math.min(1, (t - T.rear - 0.16) / 0.1)) * (1 - Math.max(0, Math.min(1, (t - T.land + 0.12) / 0.08))), w = (t - T.rear) * 2 * Math.PI * 3; C.la += 17 * Math.sin(w) * up; C.ka += 22 * Math.sin(w + 1) * up; C.lb -= 17 * Math.sin(w) * up; C.kb -= 20 * Math.sin(w + 1) * up; C.br += 2.4 * Math.sin(w * 0.5) * up;
+    C.b1 += 9 * Math.sin(w * 0.8) * up; C.py += 7 * spring(t - T.land - 0.05);
+    const pat = beats(T.pat + 0.2, 3, 0.27); C.b0 += pat * 5; C.w0 -= pat * 9; C.py += Math.abs(pat) * 0.8; C.n0 += pat * 1.2;
+    const sniff = beats(T.nose + 0.5, 3, 0.16); C.ht += sniff * 3; C.jw += Math.max(0, sniff) * 2;
+    // (pushing: both of them shake)
+    const hard = (Math.max(0, Math.min(1, (t - T.first - 0.18) / 0.1)) * (t < T.first + 0.42 ? 0.5 : 0) + Math.max(0, Math.min(1, (t - T.second - 0.18) / 0.2)) * (t < T.huff - 0.04 ? 1 : 0)) * Math.sin(t * 2 * Math.PI * 12); C.px += hard * 1.4; C.n3 += hard * 1.8; C.hr += hard; C.jw += hard * 2;
+    for (const [x, y, heel, S] of HOOVES) { let from = 0; for (const [at, to] of S) { const u = Math.max(0, Math.min(1, (t - at) / 0.17)), v = Math.sin(u * Math.PI); if (t >= at) { C[x] = from + (to - from) * soft(u); C[y] -= 15 * v; C[heel] += 22 * v; } from = to; } }
+    // (it stamps: twice)
+    for (const a of [T.huff + 0.42, T.huff + 0.66]) { const q = (t - a) / 0.18; if (q > 0 && q < 1) { C.gy0 -= 17 * Math.sin(q * Math.PI); C.gh0 += 24 * Math.sin(q * Math.PI); } C.py += 1.6 * spring(t - a - 0.18); }
+    // (it chews, its ears going with it)
+    const chew = t > T.snap + 0.5 && t < T.laugh + 0.5 ? Math.max(0, Math.sin(((t - T.snap - 0.5) / 0.36) * 2 * Math.PI)) : 0; C.jw += chew * 9; C.ht += chew * 1.6; C.e0 -= chew * 4;
+    const ha = beats(T.laugh + 0.08, 2, 0.17); C.py += ha * 2; C.hh += ha * 2; C.s0 -= ha * 3; C.s1 -= ha * 3; const hold = beats(T.hug + 0.5, 1, 1.1); C.roll += hold * 2.4; C.n1 += hold * 2; C.hr += hold * 2;
+  },
   will({ C, K, P, F }) {
     // (she leans, the horse hardly does)
     P.barrel = mat(turn(C.br + 0.2 * C.roll), place(P.pelvis, F.pelvis, F.own.barrel.at));
@@ -117,11 +227,16 @@ const PLAY: Costume['play'] = {
     along('neck', C.n0, C.n1, C.n2, C.n3); along('tail', C.tl, C.tl * 0.3, C.tl * 0.1, 0, 0, 0); along('veil', C.vl, 0, 0, 0, 0);
   },
   own(q) {
-    const { C, K, P, F, p, L } = q;
+    const { t, C, K, P, F, p, L } = q;
     stand(q, P.barrel, { hn: { x: C.go + C.x0, y: C.y0, turn: C.heel0 }, hf: { x: C.go + C.x1, y: C.y1, turn: C.heel1 }, fn: { x: C.go + C.gx0, y: C.gy0, turn: C.gh0, free: C.fr0, up: C.la, fold: C.ka }, ff: { x: C.go + C.gx1, y: C.gy1, turn: C.gh1, free: C.fr1, up: C.lb, fold: C.kb } });
-    p.hv = C.hv > 0.5 ? 1 : 0; p.he = Math.round(C.he); p.ap = Math.round(C.ap); p.rr = C.fr0 > 0.3 ? 1 : 0; p.rear = Math.max(0, Math.min(1, -C.br / 44)); p.hug = C.hug > 0.5 ? 1 : 0;
-    const N = K.neck.m[3], R = F.rests, hd: Mat = mat(mul(N, turn(C.ht)), place(N, R['neck.3'], F.own.hd.at)), on = (k: string, deg: number) => { P[k] = mat(mul(hd, turn(deg)), place(hd, F.own.hd.at, F.own[k].at)); }, s = p.hv ? -1 : 1, k = p.hv ? 'L' : 'R';
-    P.apple0 = mat([1, 0, 0, 0, 1, 0, 0, 0, 1], place(P.hand0, R.hand0, F.own.apple0.at)); P.apple1 = mat([1, 0, 0, 0, 1, 0, 0, 0, 1], place(P.hand1, R.hand1, F.own.apple1.at)); p.push = C.rh > 0.5 ? 1 : 0; P.hd = hd; on(`jaw${k}`, s * C.jw); on(`ear0${k}`, s * C.e0); on(`ear1${k}`, s * C.e1); on(`fore${k}`, s * C.fl);
+    // (what stands on the floor here are its hooves, not her feet)
+    P.foot0 = P.hoof_hn; P.foot1 = P.hoof_hf; P.floor[10] = F.ground - 11;
+    const HANG = K.cloth.m[K.cloth.m.length - 1]; p.hv = C.hv > 0.5 ? 1 : 0; p.he = LOOKS.indexOf(last(EYES, t)); p.ap = last(APPLE, t); p.rr = C.fr0 > 0.3 ? 1 : 0; p.rear = Math.max(0, Math.min(1, -C.br / 44)); p.dip = Math.max(0, Math.min(1.4, (100 * Math.sin(Math.atan2(P.barrel[3], P.barrel[0])) + 45 * Math.sin(Math.atan2(HANG[3], HANG[0]) - Math.atan2(P.barrel[3], P.barrel[0])) + C.py - 6) / 24)); p.dipb = Math.max(0, Math.min(1.4, (-100 * Math.sin(Math.atan2(P.barrel[3], P.barrel[0])) * (1 - p.rear) - 45 * Math.sin(Math.atan2(HANG[3], HANG[0]) - Math.atan2(P.barrel[3], P.barrel[0])) + C.py - 6) / 24)); p.hug = t > HUG[0] && t < HUG[1] ? 1 : 0; p.push = 1 - p.hug;
+    // (its head goes round: narrow in the middle of the way, dipping a little)
+    const v = Math.max(0, Math.min(1, C.hv)), thin = 1 - 0.42 * Math.sin(Math.PI * v), N = K.neck.m[3], R = F.rests, hd: Mat = mat(mul(mul(N, turn(C.ht)), [thin, 0, 0, 0, 1, 0, 0, 0, 1]), place(N, R['neck.3'], F.own.hd.at)), on = (k: string, deg: number) => { P[k] = mat(mul(hd, turn(deg)), place(hd, F.own.hd.at, F.own[k].at)); }, s = p.hv ? -1 : 1, k = p.hv ? 'L' : 'R'; hd[10] += 9 * Math.sin(Math.PI * v);
+    const born = Math.min(1, Math.max(0.01, (t - T.show - 0.1) / 0.1)), big = t < T.show + 1 ? born * (1 + spring(t - T.show - 0.2, 0.4)) : 1, whole = (z: number) => [z, 0, 0, 0, z, 0, 0, 0, 1];
+    P.apple0 = mat(whole(big), place(P.hand0, R.hand0, F.own.apple0.at)); P.hd = hd; on(`jaw${k}`, s * C.jw); on(`ear0${k}`, s * C.e0); on(`ear1${k}`, s * C.e1); on(`fore${k}`, s * C.fl);
+    const left = last([[0, 1], ...BITES] as [number, number][], t); P.apple2 = mat(whole(Math.max(0.001, left)), place(hd, F.own.hd.at, [...at(s as 1 | -1)([100 - 10 * (1 - left), 34 + C.jw * 0.5]), 0] as V3));
     // (the reins sag between its mouth and her hand)
     const a = place(hd, F.own.hd.at, [...at(s as 1 | -1)([72, 24]), 0] as V3), b0 = place(P.hand0, R.hand0, palm(F, 0)), b1 = place(P.hand1, R.hand1, palm(F, 1)), b = b0.map((n, i) => n + (b1[i] - n) * C.rh), far = Math.hypot(b[0] - a[0], b[1] - a[1]), sag = Math.max(C.slack, Math.min(18, (RLONG - far) * 0.45));
     L.rein = Array.from({ length: REIN }, (_, i): V3 => { const u = i / (REIN - 1); return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u + sag * 4 * u * (1 - u), 0]; });
@@ -139,7 +254,7 @@ export const horse3: Costume = {
   },
   own: (F) => {
     const p = (q: P2): V3 => [q[0], q[1], 0], side = (s: 1 | -1, n2: string) => { const A = at(s); return { [`jaw${n2}`]: { on: 'hd', at: p(A([30, 34])) }, [`ear0${n2}`]: { on: 'hd', at: p(A([-3, -18])) }, [`ear1${n2}`]: { on: 'hd', at: p(A([10, -22])) }, [`fore${n2}`]: { on: 'hd', at: p(A([2, -24])) } }; };
-    return { ...legBones(), barrel: { on: 'pelvis', at: flat(F.body([0, 126, 0])[0]) }, hd: { on: 'neck.3', at: p(POLL) }, ...side(1, 'R'), ...side(-1, 'L'), apple0: { on: 'hand0', at: palm(F, 0, 37) }, apple1: { on: 'hand1', at: palm(F, 1, 37) } };
+    return { ...legBones(), barrel: { on: 'pelvis', at: flat(F.body([0, 126, 0])[0]) }, hd: { on: 'neck.3', at: p(POLL) }, ...side(1, 'R'), ...side(-1, 'L'), apple0: { on: 'hand0', at: palm(F, 0, 37) }, apple2: { on: 'hd', at: [0, 0, 0] as V3 } };
   },
   body(f: Fig, F: Frame, k: Kit) {
     const v = F.view, near = F.near, far = F.far, W3: [number, number, number] = [19, 18.5, 16.5];
@@ -147,9 +262,12 @@ export const horse3: Costume = {
     // (the coat is closed from the right shoulder down, with a row of gold knots)
     const flap = TORSO.line([[-20, 54], [-14, 70], [-4, 84], [8, 104]], v), knots = [[-17, 62], [-10, 77], [0, 92]].map(([t, y]) => { const [x, Y] = v.at(TORSO.pt(t, y, 1)); return mass([poly(oval(x, Y, 4, 4, 20))], GOLD, { dx: -1.2, dy: -1.2 }); }).join('');
     const neck = rope(soften(NECK, 8), soften(NW.map((w, i): P2 => [i, w]), 8).map((q) => q[1])), onBarrel = (u: number) => (p: V3): Weights => { const q = soft((p[1] - 112) / 46) * u * soft((Math.min(...CHEST.map(([x, y]) => Math.hypot(p[0] - x, p[1] - y))) - 4) / 58); return [['barrel', 1 - q], ...F.onChain('cloth', p).map(([b, w]): [string, number] => [b, w * q])]; };
+    // (its skirt lies over the saddle: at the waist it goes with her, its hem with the horse)
+    const hem = (t: number) => 134 + 2.6 * Math.sin((t * 6 + 40) * D) * Math.max(0, Math.cos((t + v.deg) * D)), round = (d: number) => line(poly(Array.from({ length: 73 }, (_, i) => -v.deg - 90 + i * 2.5).map((t) => v.at(SKIRT.pt(t, hem(t) - d, 1))), false), d > 5 ? GOLD.ink! : GOLD.c, d > 5 ? 1.8 : 4.4), falls = [[-58, 100], [-30, 112], [-2, 98], [30, 114], [58, 102]].map(([t, y]) => SKIRT.fold([[-v.deg + t, 137], [-v.deg + t * 0.94, (137 + y) / 2], [-v.deg + t * 0.8, y]], v, 7));
+    const skirt = (): Art => ({ name: 'skirt', svg: mass([SKIRT.outline(v, 84, hem)], SAFFRON, { ...lit(turned(SKIRT, v, 0.34), 'cloth', SAFFRON), cast: falls, over: round(5.6) + round(2.6) }), on: (p): Weights => { const q = soft((p[1] - 88) / 26); return [...F.trunk(p[1]).map(([b, w]): [string, number] => [b, w * (1 - q)]), ['barrel', q]]; }, deep: deepLathe(SKIRT, v), cell: 6, morph: [LIFTS] });
     const seat = (t: number) => 100 - 11 * Math.max(0, -Math.cos(t * D)) ** 2 - 7 * Math.max(0, Math.cos(t * D)) ** 3, rimTop = Array.from({ length: 37 }, (_, i) => { const t = -v.deg - 90 + i * 5; return v.at(SADDLE.pt(t, seat(t) + 1, 1)); }), flapEnd = (t: number) => 116 + 8 * Math.cos((t + v.deg) * 2 * D);
     const hand = (i: 0 | 1) => k.hand(i, { k: 1.04, tone: SKIN }), cuff = (i: 0 | 1) => clothCuff(k, i, { tone: CORAL, trim: GOLD.c, w: [12.5, 14.5], long: 14 });
-    const near0 = (svg: string, i: 0 | 1, x: number, y: number) => ({ name: `apple${i}`, svg: `<g transform="translate(${n(x)} ${n(y)})">${svg}</g>`, on: `apple${i}`, cell: 40, placed: true, when: { by: 'ap', is: i + 1 } }) as Art, held = (i: 0 | 1) => { const [x, y] = palm(F, i, 37); return near0(apple(), i, x, y); };
+    const appleAt = (i: 0 | 2, [x, y]: number[]): Art => ({ name: `apple${i}`, svg: `<g transform="translate(${n(x)} ${n(y)})">${apple()}</g>`, on: `apple${i}`, cell: 40, placed: true, when: { by: 'ap', is: i + 1 } });
     const front = `M${CHEST.map(([x, y]) => `${n(x)},${n(y)}`).join('L')}L150,124L150,260L-150,260L-150,60L22,60Z`, sleeve = (i: 0 | 1): Piece[] => [...inkArm(k, i, W3, SAFFRON), k.arm(i, W3, SAFFRON, { band: [2.6, 12] }), ...cuffLine(k, i, W3[2], SAFFRON, { x: 110.5 })];
     const legOf = (i: number, when?: Art['when'], name?: string) => legArt(k, LEGS[i], { coat: COAT, hair: MANE, hoof: HOOF, warm: WARM }, when, name);
     return [
@@ -157,16 +275,16 @@ export const horse3: Costume = {
       ...legOf(0), ...legOf(1), RUMP, ...legOf(2), ...legOf(3, { by: 'rr', is: 0 }),
       ...sleeve(far).map((p): Piece => ({ ...(p as Art), when: { by: 'push', is: 0 } })),
       { name: 'coat', svg: mass([coat], SAFFRON, { ...lit(turned(TORSO, v, 0.36), 'cloth', SAFFRON), cast: [shift(collar, 3, 9)], over: line(flap, SAFFRON.ink!, 2.4) }) + knots, on: (p) => F.trunk(p[1]), deep: deepLathe(TORSO, v), morph: [k.breath()], cell: 7 },
-      { name: 'neck', svg: mass([neck], COAT, { dx: -13, dy: -5, dusk: WARM, glow: [70, 118, 34], marks: folds([[[86, 108], [102, 98], [114, 82]]], COAT.ink!, 2.4) }), on: (p) => F.onChain('neck', p), cell: 7, placed: true },
-      { name: 'blanket', svg: inside(front, blanket(F)), on: onBarrel(0.45), cell: 8, morph: [RIDES] },
-      { name: 'strap', svg: inside(neck + CLOTH.outline(v), strap()), on: (p): Weights => { const q = 0.6 * soft((p[0] - 88) / 30); return [['barrel', 1 - q], ...F.onChain('neck', p).map(([b, w]): [string, number] => [b, w * q])]; }, cell: 9 }, { name: 'tassels', svg: tassels(v), on: onBarrel(0.45), cell: 9, morph: [RIDES] },
+      { name: 'neck', svg: mass([neck], COAT, { dx: -13, dy: -5, dusk: WARM, glow: [70, 118, 34], marks: folds([[[86, 108], [102, 98], [114, 82]]], COAT.ink!, 2.4) }), on: (p) => F.onChain('neck', p), cell: 7, placed: true, morph: [DIPS] },
+      { name: 'blanket', svg: inside(front, blanket(F)), on: onBarrel(0.45), cell: 8, morph: [RIDES, DIPS, DIPB] },
+      { name: 'strap', svg: inside(neck + CLOTH.outline(v), strap()), on: (p): Weights => { const q = 0.6 * soft((p[0] - 88) / 30); return [['barrel', 1 - q], ...F.onChain('neck', p).map(([b, w]): [string, number] => [b, w * q])]; }, cell: 9 }, { name: 'tassels', svg: tassels(v), on: onBarrel(0.45), cell: 9, morph: [RIDES, DIPS, DIPB] },
       ...legOf(3, { by: 'rr', is: 1 }, 'fnUp'),
       k.hang('veil', scarfEnd(VEIL, [13, 18], TEAL, CORAL.c, GOLD), { placed: true, cell: 8 }),
-      { name: 'saddle', svg: mass([SADDLE.outline(v, seat, flapEnd)], PLUM, { ...lit(turned(SADDLE, v, 0.34), 'cloth', PLUM) }) + line(poly(rimTop, false), GOLD.ink!, 7.4) + line(poly(rimTop, false), GOLD.c, 4.6), on: 'barrel', cell: 14 },
+      { name: 'saddle', svg: mass([SADDLE.outline(v, seat, flapEnd)], PLUM, { ...lit(turned(SADDLE, v, 0.34), 'cloth', PLUM) }) + line(poly(rimTop, false), GOLD.ink!, 7.4) + line(poly(rimTop, false), GOLD.c, 4.6), on: 'barrel', cell: 14 }, skirt(),
       ...LOCKS.map(({ at: q, w }, i): Art => k.hang(`lock${i}`, plume(q, w, 2), { placed: true, cell: 6 })),
-      ...horseHead(1, 'R'), ...horseHead(-1, 'L'), k.ribbon('rein', reins(), { long: RLONG, wide: 12, n: REIN, cols: 60, always: true }),
-      ...sleeve(far).map((p): Piece => ({ ...(p as Art), name: `${(p as Art).name}f`, when: { by: 'push', is: 1 } })), held(1), ...[...hand(far), cuff(far)].map((p): Piece => ({ ...(p as Art), when: { ...((p as Art).when ?? { by: 'hug', is: 0 }), and: { by: 'hug', is: 0 } } }) as Piece),
-      ...hand(near), cuff(near), held(0), ...sleeve(near),
+      appleAt(2, [0, 0]), ...horseHead(1, 'R'), ...horseHead(-1, 'L'), k.ribbon('rein', reins(), { long: RLONG, wide: 12, n: REIN, cols: 60, always: true }),
+      ...sleeve(far).map((p): Piece => ({ ...(p as Art), name: `${(p as Art).name}f`, when: { by: 'push', is: 1 } })), ...[...hand(far), cuff(far)].map((p): Piece => ({ ...(p as Art), when: { ...((p as Art).when ?? { by: 'hug', is: 0 }), and: { by: 'hug', is: 0 } } }) as Piece),
+      ...hand(near), cuff(near), appleAt(0, palm(F, 0, 37)), ...sleeve(near),
       { name: 'cowl', svg: mass([collar], TEAL, { ...lit(turned(COWL, v, 0.36), 'cloth', TEAL), cast: [headShade(f, v, F.pose, 2, 9), ...cr], marks: fill(cr.join(''), TEAL.ink!, ' fill-opacity=".3"') }), on: (p) => { const u = soft((p[1] - 50) / 26); return [['neck', 1 - u], ['chest', u]]; }, deep: deepLathe(COWL, v), cell: 8 },
       HEAD,
     ];
@@ -182,5 +300,5 @@ export const horse3: Costume = {
     ];
   },
   play: PLAY,
-  film: { bg: 'C9C3F5', at: [18, 62], high: 470 },
+  film: { bg: 'C9C3F5', at: [0, 40], high: 512 },
 };

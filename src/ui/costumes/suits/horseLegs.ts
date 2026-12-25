@@ -1,7 +1,7 @@
 // A horse's four legs under a rider: each one a band bent round its real joints (haunch, stifle, hock, fetlock behind; shoulder,
 // knee, fetlock in front), its hoof put down where it stands. A hoof on the floor stays where it is while the horse moves over it;
 // a front leg can also be held up and folded (`free`), from the horse's own shoulder.
-import { fill, leaf, mass, poly, soften, type P2, type P3, type Tone } from '../../costume3d';
+import { fill, leaf, line, mass, poly, soften, type P2, type P3, type Tone } from '../../costume3d';
 import type { Art, Kit, Piece } from '../kit/build';
 import { D, soft, turned as turn } from '../kit/frame';
 import type { Now } from '../kit/build';
@@ -16,13 +16,15 @@ export const LEGS: Leg[] = [
 const N = 11, HIGH = 15, long = (l: Leg) => l.long[1] + l.long[2];
 /** Its haunch, from the hip down to the stifle: round, the leg comes out from under it. Drawn straight down from the hip. */
 function haunch(l: Leg, coat: Tone, warm: P3): string {
-  const [x, y] = l.root, L = l.long[0];
-  return mass([poly(soften([[x - 6, y - 24], [x + 16, y - 16], [x + 24, y + 6], [x + 20, y + L], [x + 6, y + L + 15], [x - 10, y + L + 11], [x - 22, y + L - 6], [x - 27, y + 4], [x - 22, y - 16], [x - 6, y - 24]], 8))], coat, { dx: -7, dy: -7, dusk: warm });
+  const [x, y] = l.root, L = l.long[0], T: P2[] = soften([[x + 22, y - 8], [x + 24, y + 6], [x + 20, y + L - 2], [x + 6, y + L + 11], [x - 9, y + L + 7], [x - 21, y + L - 9], [x - 25, y + 6]], 8);
+  // (no line at the top: there it is one with the rump)
+  return mass([poly([...T, ...soften([[x - 25, y + 6], [x - 22, y - 14], [x - 6, y - 24], [x + 14, y - 20], [x + 22, y - 8]], 8)])], { ...coat, ink: undefined, hi: undefined }, { dx: -7, dy: -7, dusk: warm }) + line(poly(T, false), coat.ink!, 2.7);
 }
 /** Its forearm, from the shoulder to the knee: thick above, the knee a round cap that sits over the lower leg. Drawn straight down. */
 function forearm(l: Leg, coat: Tone, warm: P3): string {
-  const [x, y] = l.root, L = l.long[0];
-  return mass([poly(soften([[x - 4, y - 19], [x + 14, y - 13], [x + 20, y + 3], [x + 16.5, y + L * 0.56], [x + 14.5, y + L - 3], [x + 11, y + L + 9], [x, y + L + 13], [x - 11, y + L + 9], [x - 13.4, y + L - 2], [x - 14.6, y + L * 0.5], [x - 19, y + 3], [x - 16, y - 13], [x - 4, y - 19]], 8))], coat, { dx: -6, dy: -5, dusk: warm });
+  const [x, y] = l.root, L = l.long[0], T: P2[] = soften([[x + 19, y - 2], [x + 16.5, y + L * 0.56], [x + 14.5, y + L - 3], [x + 11, y + L + 9], [x, y + L + 13], [x - 11, y + L + 9], [x - 13.4, y + L - 2], [x - 14.6, y + L * 0.5], [x - 18, y - 2]], 8);
+  // (no line at the top: there it is one with the chest)
+  return mass([poly([...T, ...soften([[x - 18, y - 2], [x - 15, y - 13], [x - 3, y - 18], [x + 13, y - 13], [x + 19, y - 2]], 8)])], { ...coat, ink: undefined, hi: undefined }, { dx: -6, dy: -5, dusk: warm }) + line(poly(T, false), coat.ink!, 2.7);
 }
 /** Its lower front leg, from the knee to the fetlock. */
 function shin(l: Leg, coat: Tone, warm: P3): string {
@@ -55,7 +57,7 @@ export const legBones = () => Object.fromEntries(LEGS.flatMap((l) => {
   const bone = (part: string, x: number, y: number) => [`${part}_${l.id}`, { on: 'barrel', at: [x, y, 0] as V3 }], [x, y] = l.root;
   return [bone('hoof', l.sole[0], l.sole[1] - HIGH), bone('hair', l.sole[0], l.sole[1] - HIGH), bone('shade', ...l.sole), ...(l.hind ? [bone('haunch', x, y)] : [bone('fore', x, y), bone('shin', x, y + l.long[0])])];
 }));
-export const legShades = (): Art[] => LEGS.map((l) => ({ name: `shade-${l.id}`, svg: `<ellipse cx="${l.sole[0] + 1}" cy="${l.sole[1] + 1}" rx="22" ry="5" fill="#16243F" fill-opacity=".22"/>`, on: `shade_${l.id}`, cell: 60, placed: true, always: true, plain: true }));
+export const legShades = (): Art[] => LEGS.map((l) => ({ name: `shade-${l.id}`, svg: `<ellipse cx="${l.sole[0] + 1}" cy="${l.sole[1] - 1}" rx="24" ry="5" fill="#16243F" fill-opacity=".22"/>`, on: `shade_${l.id}`, cell: 60, placed: true, always: true, plain: true }));
 
 /** A line through three joints, its corner rounded: the bend starts `r` before the joint and ends `r` after it. */
 function bent([a, b, c]: P2[], r: number): P2[] {
@@ -78,7 +80,9 @@ export function stand({ P, F, L }: Now, body: Mat, held: Record<string, Held>): 
       const stifle = two(A, hock, p, q, 1); pts = [stifle, hock, J]; P[`haunch_${l.id}`] = mat(turn(Math.atan2(A[0] - stifle[0], stifle[1] - A[1]) / D), [A[0], A[1], 0]);
     } else {
       const f = h.free ?? 0, big = 1 + 0.5 * f, [p, q] = l.long.map((n) => n * big); let knee = two(A, J, p, q, 1);
-      if (f > 0) { const u = tilt - (h.up ?? 0) * D, v = u + (h.fold ?? 0) * D, K = add(A, dir(u), p), E = add(K, dir(v), q); knee = mix2(knee, K, f); J = mix2(J, E, f); hoof = a * (1 - f) + (v + 0.35) * f; }
+      if (f > 0) { const u = tilt - (h.up ?? 0) * D, v = u + (h.fold ?? 0) * D, K = add(A, dir(u), p), E = add(K, dir(v), q); knee = mix2(knee, K, f); J = mix2(J, E, f); J[1] = Math.min(J[1], l.sole[1] - HIGH); hoof = a * (1 - f) + (v + 0.35) * f; }
+      // (as far as it reaches: high up it hangs over the floor)
+      const far = Math.hypot(J[0] - A[0], J[1] - A[1]) / ((p + q) * 1.1); if (far > 1) { J = [A[0] + (J[0] - A[0]) / far, A[1] + (J[1] - A[1]) / far]; knee = two(A, J, p, q, 1); }
       // (a held-up leg is nearer to us: longer, and a little thicker)
       const limb = (a: P2, b: P2, n: number): Mat => { const w = 1 + 0.12 * f, d = Math.hypot(b[0] - a[0], b[1] - a[1]), k = d / n, u = (b[0] - a[0]) / d, v = (b[1] - a[1]) / d; return mat([v * w, u * k, 0, -u * w, v * k, 0, 0, 0, 1], [a[0], a[1], 0]); };
       P[`fore_${l.id}`] = limb(A, knee, l.long[0]); P[`shin_${l.id}`] = limb(knee, J, l.long[1]); pts = [A, knee, J];

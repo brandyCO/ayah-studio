@@ -449,3 +449,25 @@ In the costume's file the same pose is `reach(FRAME, body, hands)` (`kit/real.ts
 **Eyes squeezed shut** (a sneeze, a loud noise, something sour): `act.lids` with `tight: true` draws them as > <. Calm shut eyes stay `shut`; happy ones are `shut` with `arch` +1.
 
 **Cloth that reaches the floor.** When he is down, a sleeve or a sash longer than the height left lies on the floor: `onFloor(q, chain, way)` (`kit/steps.ts`), called in `own`, lays it to one side with its length kept. Always the same side, or it flips from one drawing to the next.
+
+## 17. Two who play a scene (the Kurdish woman and the wind, the rider and her horse)
+
+What made those two films work, and belongs in every scene where something else moves too:
+
+1. **The held breath.** Before the big thing everything is still for 0.15 to 0.4 s: gathered low, ears flat, eyes wide. Without it a leap is only fast.
+2. **The opposite recoil.** What pulls lets go, and whoever pulled against it falls the other way, a beat later (0.1 to 0.15 s), with the arms last. In the push both tremble; when it ends neither simply returns to rest.
+3. **The second one has its own time.** It decides, the other finds out. Its beats are written on their own (`her()` and `its()` in `suits/horse3.ts`, one beat each, never both in one), and the answer comes 0.1 to 0.4 s after. Most of the humour is in that gap. A look that says "I do not care" is held for about a second.
+4. **One thing leads.** An animal's ears, then its eye, then its neck, then its feet. A neck on a chain drags: throw its head up 0.1 s before its body rears, or it is left behind on the floor.
+5. **Land from the ground up**: the hooves, then the body goes down on them, then the rider, then scarf, mane and tassels.
+
+**An animal that stands** (`suits/horseLegs.ts`): a hoof is put on the floor and stays there; the leg between it and the body is worked out from both (`stand()`, called in `own`). Where the hooves step is a list of its own (`HOOVES`), so that no leg slides. A leg that folds far is two solid pieces, forearm over shin, each on its bone; one band bent that far makes lumps. The haunch is a round piece of its own, open at the top where it runs into the rump. `P.foot0` and `P.foot1` are set to the hooves, so that `check` and `measure` look at what really stands on the floor.
+
+**What is not a movement** (which way it looks, an apple in the hand or in its mouth, a hand over or under) is read from a list by the clock (`last(EYES, t)`), never tweened: on its way from "ahead" to "shut" an eye would pass through every other drawing.
+
+**A head that turns to the other side** is two drawings: narrow in the middle of the way (0.58 of its width), a little lower, changed there.
+
+**Long cloth on something that rears or kneels**: a morph with a param from its angle lifts the hem where it would lie on the floor (`RIDES`, `DIPS`); what is under the cloth takes the same morph.
+
+**A chain's bends** (`will`): each is counted from how it was drawn, the next link does not inherit it. Add them up along the chain (`along()`).
+
+**The hand must be seen to belong to an arm.** A hand in front of something with its sleeve behind it is a loose hand. Draw the sleeve again in front (`sleeve(far)` with a param).
