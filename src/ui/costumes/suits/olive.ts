@@ -109,11 +109,13 @@ const beats: Move[] = [
   { at: O - 0.3, in: 0.28, feel: 'soft', to: 'rest' },
   // ---- the wind: he leans into it, no more than he must
   { at: W.wind, in: 0.42, feel: 'soft', to: { gust: 1, px: -5, roll: -4, bend: -3, bend2: -2, hr: -4, hp: -2, brow: 0.3 } },
-  { at: W.tug, in: 0.3, feel: 'soft', to: { gust: 1.6, tug: 1, tall: 1.06, hh: -5, py: -2, hr: 2, hp: 5, s0: -3, s1: -3, heel0: 8, heel1: 8 } },
-  { at: W.off, in: 0.09, feel: 'snap', to: { tug: 0, tall: 0.93, py: 9, press: 0.03, hh: 6, hr: 3, hp: -4, roll: 2, px: 2, heel0: 0, heel1: 0, s0: 2, s1: 2 } },
-  { at: W.look, in: 0.24, feel: 'soft', to: { gust: 0.3, tall: 1.02, py: 1, press: 0, hh: -2, hr: 5, hp: 10, roll: 0, bend: -2, bend2: -3, px: 1, s0: 0, s1: 0, brow: 1 }, lag: { hp: 0.03 } },
+  // (a hand goes up, out past the side, and holds on to it; it pulls him on to his toes)
+  { at: W.wind + 0.26, in: 0.2, feel: 'soft', to: { pin0: 0, a0: 178, u0: 56, b0: 545, f0: 46, s0: -3 }, lag: { b0: 0.02 } }, { at: W.wind + 0.43, in: 0.18, feel: 'soft', to: { a0: 226, u0: 60, b0: 632, f0: 58, s0: -10 }, lag: { b0: 0.03 } },
+  { at: W.tug, in: 0.3, feel: 'soft', to: { gust: 1.6, tug: 1, tall: 1.11, hh: -7, py: -7, roll: 3, px: 3, hr: 3, hp: 7, a0: 238, u0: 74, b0: 626, f0: 74, s0: -17, s1: -5, heel0: 24, heel1: 24, bend: 2, bend2: 2 } },
+  { at: W.off, in: 0.09, feel: 'snap', to: { tug: 0, tall: 0.93, py: 9, press: 0.03, hh: 6, hr: 3, hp: -4, roll: 2, px: 2, heel0: 0, heel1: 0, a0: 204, u0: 56, b0: 612, f0: 52, s0: -6, s1: 2, bend: -1, bend2: -1 } },
+  { at: W.look, in: 0.24, feel: 'soft', to: { gust: 0.3, tall: 1.02, py: 1, press: 0, hh: -2, hr: 5, hp: 10, roll: 0, bend: -2, bend2: -3, px: 1, a0: 203, b0: 632, s0: -6, s1: 0, brow: 1 }, lag: { hp: 0.03, b0: 0.06 } },
   // ---- well. It always comes back
-  { at: W.sigh, in: 0.42, feel: 'soft', to: { gust: 0, tall: 0.965, py: 6, hh: 4, hr: -3, hp: -4, bend: 2, bend2: 3, px: -1, s0: 5, s1: 5, brow: 0 }, lag: { hr: 0.08, hp: 0.05 } },
+  { at: W.sigh, in: 0.42, feel: 'soft', to: { gust: 0, tall: 0.965, py: 6, hh: 4, hr: -3, hp: -4, bend: 2, bend2: 3, px: -1, a0: 170, u0: 60, b0: 530, f0: 40, s0: 3, s1: 5, brow: 0 }, lag: { hr: 0.08, hp: 0.05, b0: 0.05 } }, { at: W.sigh + 0.36, in: 0.22, feel: 'soft', to: { a0: 168.29, u0: 64.94, b0: 396.72, f0: 26, pin0: 1, s0: 5 } },
   { at: W.hold, in: 0.46, feel: 'soft', to: { raise: 1, tilt: 0, slide: 56, a1: -14, u1: 54, b1: 278, f1: 50, w1: 0, s1: -7, s0: 3, px: -5, roll: -4, tall: 1, py: 2, hr: -4, hp: 0, hh: 1, bend: -1, bend2: -1 }, lag: { a1: 0, b1: 0.07, tilt: 0.05 } },
   { at: W.peek, in: 0.12, feel: 'soft', to: { hr: 2, hp: 6 } }, { at: W.peek + 0.44, in: 0.2, feel: 'soft', to: { hr: -3, hp: 1 } },
   { at: W.land, in: 0.08, feel: 'snap', to: { a1: 0, b1: 291, tilt: 5, s1: 0, py: 9, press: 0.03, roll: -1, hh: 4, tall: 0.96 } },
@@ -183,7 +185,7 @@ export const olive: Costume = {
       peep: { xp: 'happy', gaze: [0.5, -0.95], act: { mouth: 'side', lids: { l: [0.06, 0.1], r: [0.85, 0.85], arch: -0.4, shut: true } } }, there: { xp: 'happy', gaze: [0.8, -0.8], act: { mouth: 'cheer' } }, palm: { xp: 'happy', gaze: [-0.9, 0.75], act: { mouth: 'smile', lids: { l: [0.24, 0.34], r: [0.24, 0.34] } } },
     },
     mood: [[0, 'peace'], [W.nose + 0.06, 'cross'], [W.puff - 0.04, 'puff'], [W.puff + 0.16, 'calm/shut'], [W.puff + 0.22, 'calm'], [L(0.5), 'calm/shut'], [L(0.57), 'calm'], [W.wind + 0.12, 'wind'], [W.tug + 0.04, 'hard'], [W.off + 0.08, 'gone'], [W.look + 0.44, 'well/shut'], [W.look + 0.5, 'well'], [W.sigh + 0.06, 'sigh'], [W.sigh + 0.5, 'peace'], [W.peek, 'peep'], [W.peek + 0.44, 'peace'], [W.see, 'there/shut'], [W.see + 0.06, 'there'], [W.on - 0.04, 'hard'], [W.on + 0.16, 'peace'], [W.catch + 0.16, 'palm/shut'], [W.catch + 0.22, 'palm'], [W.close + 0.12, 'calm/shut'], [W.close + 0.18, 'calm']],
-    hands: [[[0, 'hip'], [W.out + 0.04, 'open'], [W.catch - 0.02, 'half'], [W.close, 'fist'], [W.rest + 0.3, 'hip']], [[0, 'loose'], [W.stick - 0.2, 'open'], [W.stick - 0.02, 'fist']]],
+    hands: [[[0, 'hip'], [W.wind + 0.3, 'open'], [W.wind + 0.56, 'fist'], [W.off, 'open'], [W.sigh + 0.1, 'half'], [W.sigh + 0.5, 'hip'], [W.out + 0.04, 'open'], [W.catch - 0.02, 'half'], [W.close, 'fist'], [W.rest + 0.3, 'hip']], [[0, 'loose'], [W.stick - 0.2, 'open'], [W.stick - 0.02, 'fist']]],
     play({ t, C, beats }) {
       // ---- his fingers wait on the stick; the wind shakes him a little; the plate-spinner's hand under the turning crown
       const go = (n: number, h = 0) => Math.sin(((t - O) / LOOP) * 2 * Math.PI * n + h), g = Math.max(0, C.gust - 1) * (t > O ? 1 : 0); C.px += g * go(72) * 2.4; C.hr += g * go(88, 1) * 2; C.b0 += g * go(64) * 3;
