@@ -14,7 +14,7 @@ import { mat, place, type V3 } from '../../rig/skeleton';
 import { reach } from '../kit/real';
 import { onFloor, step } from '../kit/steps';
 
-import { BLUE, CHEST, CREAM, END as LOOSE, FELT, KNOT, RED, RIBBON, RLONG, RN, SASH, SHAPES, SKIN, carrying, jacket, looseEnd, sash, sashEnd, shoe, sparrow, steamArt, sugarArt, teaArt, trayArt, trousers, vest, wound } from './kurdish2';
+import { BLUE, CHEST, CREAM, END as LOOSE, FELT, KNOT, RED, RIBBON, RLONG, RN, SASH, SHAPES, SKIN, carrying, jacket, looseEnd, sash, sashEnd, shoe, sparrow, sugarArt, teaArt, trayArt, trousers, vest, wound } from './kurdish2';
 
 const STANCE: Stance<SuitPose> = { deg: 24, pose: {
   still: true, xp: 'happy', post: { hip: -15, chest: 9, hips: 0.14, shoulders: -0.2 },
@@ -28,6 +28,8 @@ const HOLD: V3 = [-131, -3, 30], SLOT = [-29, 27], CUP = -4, BIRD: V3 = [HOLD[0]
 const O = 3.05, LOOP = 12.4, SPIN = 8, T = { in: 0.32, stop: 1.4, hail: 1.76, look: 2.02, drop: 2.34, cup0: 2.47, cup1: 2.58, bird: O + 0.45, land: O + 1.02, see: O + 1.44, left: O + 2.24, hop: O + 2.42, right: O + 3.14, again: O + 3.94, off: O + 4.28, catch: O + 5.12, phew: O + 6.3, peck: O + 6.5, met: O + 7.1, laugh: O + 8.4, go: O + 9.4, toss: O + 10.54, back: O + 11.12, home: O + 11.34 };
 /** The scarf's loose end hangs from beside his ear, so it is seen from both sides (as in the first drawing from where he stands). */
 const END = LOOSE.map(([x, y, z]): P3 => [x + z * Math.tan((STANCE.deg * Math.PI) / 180), y, 0]);
+/** (it comes from well inside the winding, so that no turn or swing shows where it begins) */
+const ROOT: P3 = [END[0][0] - 27, END[0][1] - 17, 0];
 const FRAME = new Frame(STANCE, [0], []), BODY0: Pose = { px: 0, py: 0, roll: 0, bend: 0, bend2: 0, tall: 1, press: 0, twist: 0, hr: 0, hy: 0, hp: 0, hx: 0, hh: 0, s0: 0, s1: 0 };
 /** All of him in one pose: the trunk, the hand under the tray, the other. */
 const pose = (body: Pose, h0: [number, number, number?], h1: [number, number, number?]): Pose => reach(FRAME, { ...BODY0, ...body } as Record<string, number>, [{ at: [h0[0], h0[1]], z: h0[2] ?? 14 }, { at: [h1[0], h1[1]], z: h1[2] ?? 14 }]);
@@ -98,6 +100,8 @@ const tips = (F: Frame, i: 0 | 1): V3 => { const [, e, w] = F.arms[i], a = Math.
 /** The tray on his fingers, what stands on it, what flies off it, and who comes to it. */
 /** Where the glass comes down, and his fingertips just in time. */
 const MEET: V3 = [274, 162, 0];
+/** Two wisps of steam that keep apart. */
+const wisps = () => { const c = (P: P2[], w: number) => fill(leaf(soften(P, 9), w, true), '#FFFFFF', ' fill-opacity=".85"'); return c([[-3, 0], [-9, -9], [-2, -19], [-8, -30], [-3, -40]], 4.4) + c([[8, -4], [3.5, -12], [9.5, -20], [6, -28]], 3); };
 /** What the air does to each glass's steam, and a shove to its tea: carried from one step to the next. */
 const AIR = [0, 1].map(() => ({ t: 0, x: 0, vx: 0, steam: 0, slop: 0, dv: 0 }));
 function stir(i: number, t: number, x: number, a: number) {
@@ -165,13 +169,13 @@ export const kurdish3: Costume = {
       HEAD,
       ...(k.still ? [] : [
         { ...thing('tray', 'tray', trayArt()), when: { by: 'tr', is: 1 } },
-        ...[0, 1].flatMap((i): Art[] => [{ ...thing(`tea${i}`, `tea${i}`, big(teaArt()), SLOT[i], CUP), cell: 4, morph: [{ by: `slop${i}`, d: (_, x, y) => { const h = HOLD[1] + CUP - y, u = x - HOLD[0] - SLOT[i]; return [0, u * soft((12.5 - Math.abs(u)) / 3) * soft((40 - h) / 4) * soft((h - 16) / 16), 0]; } }] }, { ...thing(`steam${i}`, `steam${i}`, steamArt(), SLOT[i], CUP - 46), fade: `steam${i}`, cell: 5, morph: [{ by: `wind${i}`, d: (_, _x, y) => { const h = Math.max(0, HOLD[1] + CUP - 46 - y) / 40; return [h ** 1.5, 0.22 * h * h, 0]; } }] }]),
+        ...[0, 1].flatMap((i): Art[] => [{ ...thing(`tea${i}`, `tea${i}`, big(teaArt()), SLOT[i], CUP), cell: 4, morph: [{ by: `slop${i}`, d: (_, x, y) => { const h = HOLD[1] + CUP - y, u = x - HOLD[0] - SLOT[i]; return [0, u * soft((12.5 - Math.abs(u)) / 3) * soft((40 - h) / 4) * soft((h - 16) / 16), 0]; } }] }, { ...thing(`steam${i}`, `steam${i}`, wisps(), SLOT[i], CUP - 46), fade: `steam${i}`, cell: 5, morph: [{ by: `wind${i}`, d: (_, _x, y) => { const h = Math.max(0, HOLD[1] + CUP - 46 - y) / 40; return [h ** 1.5, 0.22 * h * h, 0]; } }] }]),
         ...bird, { ...thing('sugar', 'tray', sugarArt(), 7, 3), when: { by: 'tr', is: 1 } },
       ]),
     ];
   },
   head(f, v, k) {
-    const q = wound(v), shade = `<g opacity=".3" transform="translate(3 9)">${q.edge}</g>`, P = END.map((p) => v.at(p));
+    const q = wound(v), shade = `<g opacity=".3" transform="translate(3 9)">${q.edge}</g>`, P = [ROOT, ...END].map((p) => v.at(p));
     return [
       ...(k.still ? [] : [k.hang('end', looseEnd(P, [13, 21]), { cell: 6 })]),
       { name: 'face', svg: (s) => bareFace(f, v, s, shade), deep: bareDeep(v), on: 'head', cell: 9 },
@@ -201,5 +205,5 @@ export const kurdish3: Costume = {
       L.ribbon = ribbon(Math.min(t, 1.46), [F.waist[0] + C.go, F.waist[1] - 3 - C.up, 0]); serve(q);
     },
   },
-  film: { bg: 'FFDC7A', at: [-16, 6], high: 656 },
+  film: { bg: 'FFDC7A', at: [-12, 3], high: 690 },
 };
