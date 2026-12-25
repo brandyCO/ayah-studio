@@ -122,7 +122,7 @@ const flapArt = (v: View, W: P3) => {
   // (from the side of his head at eye height up over his fist, out and down to below his hip; the fist holds its inner edge)
   // (narrow where it joins the head, wide and round at the top, its outer edge waving once, one soft lobe at the bottom; the
   // fist holds its front edge and the ear gathers into folds that fan out from the fist)
-  const P = ([[40, -44, -4], [W[0] + 6, W[1] - 54, W[2]], [W[0] + 60, W[1] - 112, W[2] + 4], [W[0] + 150, W[1] - 126, W[2] + 6], [W[0] + 214, W[1] - 84, W[2] + 6], [334, 30, 30], [332, 92, 28], [318, 146, 24], [282, 198, 18], [226, 228, 12], [178, 214, 8], [W[0] + 40, W[1] + 70, W[2]], [W[0] + 10, W[1] + 16, W[2]], [52, 4, -4]] as P3[]).map((p) => v.at(p)), d = poly(soften(P, 14));
+  const P = ([[40, -44, -4], [W[0] + 30, W[1] - 50, W[2]], [W[0] + 76, W[1] - 108, W[2] + 4], [W[0] + 150, W[1] - 126, W[2] + 6], [W[0] + 214, W[1] - 84, W[2] + 6], [334, 30, 30], [332, 92, 28], [318, 146, 24], [282, 198, 18], [226, 228, 12], [178, 214, 8], [W[0] + 40, W[1] + 70, W[2]], [W[0] + 10, W[1] + 16, W[2]], [52, 4, -4]] as P3[]).map((p) => v.at(p)), d = poly(soften(P, 14));
   const fist = v.at([W[0] + 8, W[1] + 10, W[2]] as P3), fan = (to: P3, w: number, bend: number) => { const t = v.at(to), m: P2 = [(fist[0] + t[0]) / 2 + bend, (fist[1] + t[1]) / 2 - bend * 0.4]; return leaf(soften([fist, m, t], 6), w); };
   const folds = [fan([300, 60, 28], 9, -6), fan([300, 140, 24], 11, 0), fan([236, 200, 12], 12, 6), fan([168, 200, 8], 8, 10)];
   const S = soften(P.slice(0, 6), 14);
@@ -184,14 +184,15 @@ function tailArt(P: P2[]): string {
 /** The floor puffs where a foot comes down. */
 const puff = (F: Frame) => { const a = F.ankle; return [(a[0][0] + a[1][0]) / 2, F.ground] as P2; };
 /** The trumpet's blast: puffs of air thrown out of the trunk's tip, each its own piece so they travel out one after another. */
-const PUFFS = [[16, 13], [46, 19], [84, 25], [128, 31]];
+const PUFFS: [number, number, number][] = [[66, 0, 58], [150, -58, 22], [140, 62, 18], [196, 8, 15]];
 /** Drawn pointing right from a place inside the picture; the scene lays it at the tip, along the tip's heading. */
 const PQ: P3 = [-130, 150, 0];
 function puffArt(j: number): string {
-  const d: P2 = [1, 0], [x, r] = PUFFS[j], c: P2 = [PQ[0] + x, PQ[1]], n: P2 = [0, 1];
-  const blob = [[0, 0, 1], [-0.45, 0.5, 0.62], [-0.4, -0.55, 0.58], [0.5, 0.35, 0.5]].map(([u, w, k]) => poly(oval(c[0] + d[0] * u * r + n[0] * w * r, c[1] + d[1] * u * r + n[1] * w * r, r * k, r * k * 0.9, 18)));
-  const lines = j === 3 ? [-1.2, 0, 1.2].map((w) => leaf([[c[0] + n[0] * w * r - d[0] * r * 1.4, c[1] + n[1] * w * r - d[1] * r * 1.4], [c[0] + n[0] * w * r * 1.1 - d[0] * r * 0.6, c[1] + n[1] * w * r * 1.1 - d[1] * r * 0.6], [c[0] + n[0] * w * r * 1.2 + d[0] * r * 0.2, c[1] + n[1] * w * r * 1.2 + d[1] * r * 0.2]], 3)).map((l) => fill(l, '#FFFFFF', ' fill-opacity=".8"')).join('') : '';
-  return mass(blob, { c: '#FFFFFF', sh: '#B9ADD6', op: 0.35, hi: '#FFFFFF' }, { dx: -4, dy: -4 }) + lines;
+  // (one big round white burst, and three small puffs flying off it)
+  const [x, y, r] = PUFFS[j], c: P2 = [PQ[0] + x, PQ[1] + y];
+  const lumps = j ? [[0, 0, 1], [-0.5, 0.3, 0.6], [0.4, -0.35, 0.55]] : [[0, 0, 1], [-0.55, -0.5, 0.55], [0.1, -0.72, 0.5], [0.66, -0.4, 0.52], [0.78, 0.25, 0.5], [0.35, 0.7, 0.52], [-0.35, 0.72, 0.5], [-0.75, 0.15, 0.5]];
+  const blob = lumps.map(([u, w, k]) => poly(oval(c[0] + u * r, c[1] + w * r, r * k, r * k, 22)));
+  return mass(blob, { c: '#FFFFFF', sh: '#C9C2DE', op: 0.3, hi: '#FFFFFF' }, { dx: -5, dy: -5 });
 }
 /** The hide: his great ear pulled down over him like a tent pitched on the floor; its rolled top edge sits just under his eyes and
  * its hem spreads on the floor (drawn in world units at his feet, H = the top edge's height above the floor). */
@@ -220,8 +221,8 @@ const STANCE: Stance<SuitPose> = { deg: -36, pose: {
 // ---------- the scene
 /** Where the cloak-ear is hinged on the head: it swings round this so the fist on its edge goes where his hand goes. */
 const EAR_ROOT: P3 = [44, -36, -4], FL = { t: -9, th: 0, v: 0, s: 1 }, SG = { t: -9, x: 0, v: 0 }, BL = { t: -9, x: 0, v: 0 };
-const OPEN = 2.9, LOOP = 11.6;
-const T0 = { hide: OPEN + 0.35, peek: OPEN + 1.4, spot: OPEN + 2.25, open: OPEN + 3.0, hug: OPEN + 4.6, rear: OPEN + 6.7, blow: OPEN + 7.35, rock: OPEN + 8.35, settle: OPEN + 9.05, home: OPEN + 10.5 };
+const OPEN = 2.9, LOOP = 12.1;
+const T0 = { hide: OPEN + 0.35, peek: OPEN + 1.4, spot: OPEN + 2.25, open: OPEN + 3.0, hug: OPEN + 4.6, rear: OPEN + 6.7, blow: OPEN + 7.35, rock: OPEN + 8.2, settle: OPEN + 9.65, home: OPEN + 11.0 };
 const T = { ...T0, creep: T0.peek, touch: T0.spot, hold: T0.hide, burst: T0.hug + 0.1, pat: T0.settle + 1.15 };
 /** He pulls the ear round himself like a cloak and ducks into it: only his eyes over its edge. */
 const HIDE_: Pose = { px: 8, py: 40, roll: 6, bend: 8, bend2: 6, tall: 0.86, press: 0.12, hy: -6, hr: 8, hp: -16, hh: 14, s0: -8, s1: -10, a0: 100, b0: 95, a1: 120, b1: 196, tk: 0, treach: 0, lid: 0.3, ears: -0.8, x1: 12 };
@@ -277,8 +278,14 @@ const beats: Move[] = [
   { at: T.rear - 0.12, in: 0.12, feel: 'soft', to: { y1: -22, heel1: 16 } },
   { at: T.rear, in: 0.3, feel: 'soft', to: { ...REAR, y1: 0, heel1: 0, bl: 1, a1: 10, b1: 210 }, lag: { trear: 0, tk: 0, hp: 0.06, a0: 0.08, a1: 0.08 } },
   { at: T.blow, in: 0.16, feel: 'snap', to: { ...BACK, y1: -18, heel1: 12, bl: 0, sf: 1 }, lag: { trear: 0, tblow: 0, ears: 0, px: 0.02, roll: 0.03, a0: 0.06, a1: 0.06, b0: 0.08, b1: 0.08 } },
+  // (startled: up on his toes, eyes wide, trunk straight up, ears at their widest, held)
+  { at: T.blow + 0.22, in: 0.2, feel: 'pop', to: { px: 4, py: -16, roll: 2, bend: -4, bend2: -6, twist: 0, tall: 1.1, press: -0.06, hy: 0, hr: 0, hp: 16, hh: -8, a1: -60, b1: 300, heel0: 22, heel1: 24, y0: 0, y1: 0, trear: 1, tblow: 0, ears: 1, sup: 1 } },
+  // (then he sinks down slowly and looks round to see who did that: one way, then the other)
   { at: T.rock - 0.12, in: 0.12, feel: 'soft', to: { y0: -22, heel0: 16 } },
-  { at: T.rock, in: 0.3, feel: 'soft', to: { ...FORE, y0: 0, heel0: 0, y1: 0, heel1: 0, sf: 0 } },
+  { at: T.rock, in: 0.55, feel: 'soft', to: { ...FORE, px: -6, py: 10, roll: -3, bend: 2, bend2: 2, twist: 0, tall: 0.95, hy: -16, hr: -8, hp: 2, y0: 0, heel0: 0, y1: 0, heel1: 0, trear: 0, tblow: 0, sup: 0, ears: 0.3 } },
+  { at: T.rock + 0.55, in: 0.12, feel: 'soft', to: { y1: -18, heel1: 14 } },
+  { at: T.rock + 0.67, in: 0.4, feel: 'soft', to: { hy: 16, hr: 6, px: 6, roll: 3, y1: 0, heel1: 0 } },
+  { at: T.rock + 1.2, in: 0.2, feel: 'soft', to: { sf: 0 } },
   { at: T.settle, in: 0.2, feel: 'pop', to: { px: 0, roll: 0, bend: -2, bend2: -2, twist: 0, heel0: 0, heel1: 30, press: 0.06, hy: 0, hr: -4, hp: -2, hh: 2, ears: 0.4, tblow: 0 } },
   { at: T.settle + 0.55, in: 0.3, feel: 'soft', to: { press: 0, ears: 0 } },
   // (the trunk pats his cheek, sorry; he grins)
@@ -340,7 +347,7 @@ export const elephantA: Costume = {
     return [lobe(-1), well, face, hood, ...front.sort((a, b) => a[0] - b[0]).flatMap((q) => q[1]), { name: 'folds', svg: rootArt(v, P), deep: () => z([0, 0, 100]) + 70, on: 'head', cell: 9 } as never];
   },
   play: {
-    open: OPEN, loop: LOOP, base: { lid: 0.2, heel0: 26, y0: -14, heel1: 30, tcurl: 0, sf: 0, tnt: 0, ttip: 0, lbf: 1, bl: 0 }, beats, lag: { tail: 0.05, ears: 0.04 },
+    open: OPEN, loop: LOOP, base: { lid: 0.2, heel0: 26, y0: -14, heel1: 30, tcurl: 0, sf: 0, tnt: 0, ttip: 0, lbf: 1, bl: 0, sup: 0 }, beats, lag: { tail: 0.05, ears: 0.04 },
     faces: {
       come: { xp: 'think', gaze: [0.75, 0.35], act: { mouth: 'smile', brow: [[0, 0, 0.4], [8, -0.2, 0.6]] } },
       calm: { xp: 'happy', gaze: [-0.5, 0.2] }, shy: { xp: 'wow', gaze: [0.35, -0.15], act: { mouth: 'smile' } }, curious: { xp: 'think', gaze: [-1, -0.1] }, step: { xp: 'happy', gaze: [-0.6, 0] },
@@ -348,12 +355,12 @@ export const elephantA: Costume = {
       hold: { xp: 'happy', gaze: [-0.4, 0.5], act: { mouth: 'flat', lids: { l: [0.66, 0.7], r: [0.66, 0.7], arch: 0.8 } } },
       laugh: { xp: 'excited', gaze: [0, -0.6], act: { mouth: 'cheer', lids: { l: [1, 1], r: [1, 1], arch: 1, shut: true } } },
       uneasy: { xp: 'wow', gaze: [-0.3, -1], act: { mouth: 'worry', lids: { l: [0, 0.2], r: [0, 0.2] } } },
-      blown: { xp: 'wow', gaze: [0, -0.4], act: { mouth: 'gasp' } }, dizzy: { xp: 'happy', gaze: [0.2, -0.4], act: { mouth: 'oh' } },
+      blown: { xp: 'wow', gaze: [0, -0.9], act: { mouth: 'gasp' } }, look: { xp: 'wow', gaze: [-1, 0.1], act: { mouth: 'oh' } }, look2: { xp: 'think', gaze: [1, 0], act: { mouth: 'oh' } }, dizzy: { xp: 'happy', gaze: [0.2, -0.4], act: { mouth: 'oh' } },
       snug: { xp: 'happy', gaze: [0, 0], act: { mouth: 'smile', lids: { l: [1, 1], r: [1, 1], arch: 0.7, shut: true } } },
       grin: { xp: 'happy', gaze: [-0.6, -0.1], act: { mouth: 'smile' } }, part: { xp: 'excited', gaze: [-0.3, -0.2], act: { mouth: 'part' } },
     },
     // (the still: "come in": warm, one brow up, eyes to the space under the cloak)
-    mood: [[0, 'curious'], [0.9, 'step'], [STEP.d, 'come'], [T.hide - 0.05, 'shy'], [T.peek, 'curious'], [T.spot - 0.05, 'uh'], [T.open, 'come'], [T.hug, 'laugh'], [T.hug + 0.5, 'snug'], [T.rear - 0.05, 'uneasy'], [T.blow, 'blown'], [T.rock + 0.2, 'dizzy'], [T.settle + 0.1, 'grin'], [T.home, 'come']],
+    mood: [[0, 'curious'], [0.9, 'step'], [STEP.d, 'come'], [T.hide - 0.05, 'shy'], [T.peek, 'curious'], [T.spot - 0.05, 'uh'], [T.open, 'come'], [T.hug, 'laugh'], [T.hug + 0.5, 'snug'], [T.rear - 0.05, 'uneasy'], [T.blow, 'blown'], [T.rock, 'look'], [T.rock + 0.6, 'look2'], [T.settle + 0.1, 'grin'], [T.home, 'come']],
     // (the still: the far hand on his hip, the near one gripping the lifted edge; the film's own hands come back with the film)
     hands: [[[0, 'half'], [STEP.a + 0.2, 'hip'], [T.hide - 0.05, 'half'], [T.open, 'open'], [T.hug, 'half'], [T.home + 0.2, 'hip']], [[0, 'fist']]],
     play({ t, C, beats }) {
@@ -389,13 +396,15 @@ export const elephantA: Costume = {
         const b0 = C.bl ?? 0, bt = q.now - BL.t;
         if (bt <= 0 || bt > 0.1) Object.assign(BL, { x: b0, v: 0 }); else for (let k = 0, n = Math.ceil(bt / 0.004); k < n; k++) { const h = bt / n; BL.v += (130 * (b0 - BL.x) - 13 * BL.v) * h; BL.x += BL.v * h; }
         BL.t = q.now; const bl = BL.x, wrapped = bl > 0.52, on = g > 0.04 && bl < 0.85;
-        q.p.blf = wrapped ? 1 : 0; q.p.arf = wrapped ? 0 : 1; q.p.sf = on ? 1 : 0; q.p.tnt = tn ? 1 : 0; q.p.flf = on || tn || wrapped ? 0 : 1; q.p.lbf = on ? 0 : 1;
+        q.p.blf = wrapped ? 1 : 0; q.p.arf = wrapped ? 0 : 1; q.p.sf = on ? 1 : 0; q.p.tnt = tn ? 1 : 0; q.p.flf = on || tn || wrapped ? 0 : 1; q.p.lbf = on || wrapped ? 0 : 1;
         for (const [nm, d] of [['bl0', -1], ['bl1', 1]] as const) { const D = q.P[nm], u = Math.min(1.08, bl), r = (1 - u) * 18 * -d, sx = Math.max(0.12, 2 * u - 1) * (u < 0.5 ? -1 : 1) || 0.12; q.P[nm] = mat(mul(grown(turned(r), Math.max(0.06, 2 * u - 1), 1), D), [D[9], D[10], D[11]] as V3); void sx; }
-        for (const [nm, d] of [['sail', 1], ['sail0', -1]] as const) { const D = q.P[nm], sc = d > 0 ? 0.9 + 0.1 * g : 0.62 + 0.38 * g, r = (1 - Math.min(1.1, g)) * 34 * d; q.P[nm] = mat(mul(grown(turned(r), sc, sc), D), [D[9], D[10], D[11]] as V3); }
+        for (const [nm, d] of [['sail', 1], ['sail0', -1]] as const) { const D = q.P[nm], sc = d > 0 ? 0.9 + 0.1 * g : 0.62 + 0.38 * g, r = ((1 - Math.min(1.1, g)) * 34 - 26 * (C.sup ?? 0)) * d; let M = mat(mul(grown(turned(r), sc, sc), D), [D[9], D[10], D[11]] as V3);
+          { const gy = puff(q.F)[1], low = M[10] + Math.abs(M[3]) * 330 + M[4] * 200, top = M[10]; if (low > gy - 4 && low > top + 1) { const k = Math.max(0.5, (gy - 4 - top) / (low - top)); M = mat(mul(grown(turned(0), 1, k), M), [M[9], M[10], M[11]] as V3); } }
+          q.P[nm] = M; }
       }
       { // (the ear swings about its hinge, and stretches a little, so the fist on its edge is where his hand is)
         const D = q.P.flp, W = q.F.wrist(1), r0: P2 = [W[0] - EAR_ROOT[0], W[1] - EAR_ROOT[1]], a: P2 = [D[0] * r0[0] + D[1] * r0[1], D[3] * r0[0] + D[4] * r0[1]], H = q.P.hand1, b: P2 = [H[9] - D[9], H[10] - D[10]];
-        const th0 = Math.max(-18, Math.min(30, ((((Math.atan2(b[1], b[0]) - Math.atan2(a[1], a[0])) * 180) / Math.PI + 540) % 360) - 180)), s0 = Math.max(0.62, Math.min(1.2, Math.hypot(b[0], b[1]) / (Math.hypot(a[0], a[1]) || 1)));
+        const th0 = Math.max(-18, Math.min(16, ((((Math.atan2(b[1], b[0]) - Math.atan2(a[1], a[0])) * 180) / Math.PI + 540) % 360) - 180)), s0 = Math.max(0.62, Math.min(1.2, Math.hypot(b[0], b[1]) / (Math.hypot(a[0], a[1]) || 1)));
         // (the ear is heavy: it starts a little after the fist and settles last, with a small swing past)
         const dt = q.now - FL.t; if (dt <= 0 || dt > 0.1) Object.assign(FL, { th: th0, v: 0, s: s0 }); else for (let k = 0, n = Math.ceil(dt / 0.004); k < n; k++) { const h = dt / n; FL.v += (200 * (th0 - FL.th) - 16 * FL.v) * h; FL.th += FL.v * h; FL.s += (s0 - FL.s) * Math.min(1, h * 14); }
         FL.t = q.now; const th = FL.th, s = FL.s;
@@ -416,7 +425,8 @@ export const elephantA: Costume = {
       }
       { const T8 = q.K.trunk.p, a = T8[7], b = T8[8]; P.blast = mat(turned((Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI), [b[0], b[1], 0] as V3); }
       // (the blast: each puff shows a moment after the one before, then thins away)
-      for (let j = 0; j < 4; j++) { const u = (q.t - T.blow - 0.14 - j * 0.06) / 0.5; q.p[`puff${j}`] = u > 0 && u < 1 ? Math.min(1, u * 5) * (1 - u * u) : 0; }
+      for (let j = 0; j < 4; j++) { const u = (q.t - T.blow - 0.1 - (j ? 0.08 : 0)) / 0.55; q.p[`puff${j}`] = u > 0 && u < 1 ? 1 : 0; }
+      { const u = Math.max(0, Math.min(1, (q.t - T.blow - 0.1) / 0.55)), sc = 0.3 + 0.62 * (1 - (1 - u) ** 3); P.blast = mat(mul(grown(turned(0), sc, sc), P.blast), [P.blast[9] - 30, P.blast[10] + 70, 0] as V3); }
       watch(q, [[0, 0], [0.9, 1], [STEP.d, 1], [T.creep, 2], [T.touch, 3], [T.burst, 1], [T.rear, 2], [T.settle, 1], [T.pat, 3], [T.home + 0.3, 1]], [1.2, T.creep - 0.1, T.settle + 0.3, T.home + 0.1]);
       void line;
     },
