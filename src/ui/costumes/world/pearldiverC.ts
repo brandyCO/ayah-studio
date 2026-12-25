@@ -23,7 +23,7 @@ const WOOD: Tone = { c: '#7A4A26', sh: '#2E140C', op: 0.5, hi: '#B47A44', ink: '
 const STRAND = '#9C5A2A';
 
 /** The shirt: lean, to the middle of his thigh, a little wider at the hem. */
-const SHIRT = new Lathe([[46, 27, 25], [56, 43, 36], [70, 54, 44], [90, 53, 43], [108, 49, 41], [126, 50, 42], [142, 54, 45], [154, 56.5, 46.5], [159, 55.5, 45.5]]);
+const SHIRT = new Lathe([[46, 27, 25], [56, 43, 36], [70, 54, 44], [90, 53, 43], [108, 49, 41], [126, 50, 42], [138, 53.5, 44.5], [148, 55.5, 46], [152, 54.5, 45]]);
 /** The rope round his waist. */
 const BELT = new Lathe([[117, 50, 42], [119.5, 52.6, 44.4], [123, 53.4, 45.2], [126.5, 52.6, 44.4], [129, 50, 42]]);
 const KNOT = 34;
@@ -31,7 +31,7 @@ const KNOT = 34;
 const STANCE: Stance<SuitPose> = { deg: 22, pose: {
   still: true, xp: 'happy', post: { hip: -12, chest: 8, hips: 0.12, shoulders: -0.16 },
   arms: [{ s: [-44, 84, 0], e: [-92, 70, 10], h: [-140, 40, 20] }, { s: [44, 86, 0], e: [88, 54, 6], h: [104, -8, 10] }],
-  legs: [[[-22, 138, 2], [-32, 168, 8], [-38, 199, 8]], [[22, 138, 0], [38, 168, 6], [50, 199, -4]]], feet: [{ yaw: -24 }, { yaw: 30 }],
+  legs: [[[-22, 138, 2], [-32, 168, 8], [-38, 199, 8]], [[22, 138, 0], [38, 168, 6], [50, 199, -4]]], feet: [{ yaw: 40 }, { yaw: -36 }],
   head: { turn: -12, tilt: 6, y: -1, gaze: [0.3, 0] },
 } };
 
@@ -39,15 +39,15 @@ const STANCE: Stance<SuitPose> = { deg: 22, pose: {
 const leg3 = (d: number, [X, Y, Z]: P3, rows: [number, number, number, number, number][]) => new Lathe(rows.map(([y, a, b, x, z]) => { const k = Math.min(1, Math.max(0, (y - 124) / 72)); return [y + Y * k, a, b, d * x + X * k, z + Z * k]; }));
 function trousers(k: Kit) {
   const v = k.F.view, H = k.F.pose, near = k.F.near, off = (i: number): P3 => { const a = H.legs[i][2], d = i ? 1 : -1; return [a[0] - d * 34, a[1] - 199, a[2] - 2]; };
-  const L = [0, 1].map((i) => leg3(i ? 1 : -1, off(i), [[110, 8, 20, 21, 0], [122, 26, 34, 23, 0], [138, 36, 40, 25, 0], [154, 38, 39, 27, 0], [168, 34, 34, 30, 1], [178, 27.5, 28, 32, 1], [184, 23, 24, 33, 1]]));
-  const roll = [0, 1].map((i) => leg3(i ? 1 : -1, off(i), [[179, 22, 23, 32.5, 1], [181, 26, 27, 32.5, 1], [184.4, 27, 28, 33, 1], [187.6, 25.4, 26.4, 33, 1], [189, 20, 21, 33, 1]]));
+  const L = [0, 1].map((i) => leg3(i ? 1 : -1, off(i), [[110, 8, 20, 21, 0], [122, 26, 34, 23, 0], [138, 36, 40, 25, 0], [154, 38, 39, 27, 0], [166, 32, 32, 30, 1], [176, 23, 24, 32, 1], [182, 18.5, 19.5, 33, 1]]));
+  const roll = [0, 1].map((i) => leg3(i ? 1 : -1, off(i), [[177, 18, 19, 32.5, 1], [179, 20.5, 21.5, 32.5, 1], [182.4, 21.4, 22.4, 33, 1], [185.6, 20, 21, 33, 1], [187, 16.5, 17.5, 33, 1]]));
   const shin = [0, 1].map((i) => leg3(i ? 1 : -1, off(i), [[180, 14, 15, 33, 1], [188, 12.6, 13.4, 33.5, 2], [196, 10.4, 11.4, 34, 2], [201, 10, 11, 34, 2]]));
   const leg = (i: 0 | 1): Piece => {
     const l = L[i], d = i ? 1 : -1, crease: string[] = [];
     for (const [t, y1, b] of [[-90, 160, 7], [-40, 150, -8], [10, 166, 7], [60, 152, -7], [110, 162, 6]]) crease.push(l.fold([[t * d, 130], [(t + b * 0.5) * d, (130 + y1) / 2], [(t + b * 2) * d, y1]], v, 4.6));
-    return { name: `leg${i}`, svg: mass([l.outline(v)], LINEN, { ...lit(round(l, v, 0.36), 'cloth', LINEN, { k: 0.75 }), cast: [shift(SHIRT.outline(v, 140, 159), 0, 8), ...crease, ...(i === near ? [] : [shift(L[near].outline(v), 6, 4)])], marks: fill(crease.join(''), LINEN.ink!, ' fill-opacity=".4"') }), on: k.F.bag(i, 0.26, 6), deep: deepLathe(l, v), cell: 8 };
+    return { name: `leg${i}`, svg: mass([l.outline(v)], LINEN, { ...lit(round(l, v, 0.36), 'cloth', LINEN, { k: 0.75 }), cast: [shift(SHIRT.outline(v, 134, 152), 0, 8), ...crease, ...(i === near ? [] : [shift(L[near].outline(v), 6, 4)])], marks: fill(crease.join(''), LINEN.ink!, ' fill-opacity=".4"') }), on: k.F.bag(i, 0.26, 6), deep: deepLathe(l, v), cell: 8 };
   };
-  const cuff = (i: 0 | 1): Piece => { const r = roll[i]; return { name: `roll${i}`, svg: mass([r.outline(v)], LINEN, { ...lit(round(r, v, 0.36), 'cloth', LINEN, { k: 0.3 }), over: line(r.ring(() => 184.6 + off(i)[1] * 0.8, v), LINEN.sh!, 1.6, ' stroke-opacity=".5"') }), on: `cuff${i}`, cell: 40 }; };
+  const cuff = (i: 0 | 1): Piece => { const r = roll[i]; return { name: `roll${i}`, svg: mass([r.outline(v)], LINEN, { ...lit(round(r, v, 0.36), 'cloth', LINEN, { k: 0.3 }), over: line(r.ring(() => 182.4 + off(i)[1] * 0.8, v), LINEN.sh!, 1.6, ' stroke-opacity=".5"') }), on: `cuff${i}`, cell: 40 }; };
   const calf = (i: 0 | 1): Piece => { const s = shin[i]; return { name: `shin${i}`, svg: mass([s.outline(v)], SKIN, { dx: -4, dy: 0, hi: 2 }), on: `cuff${i}`, cell: 40 }; };
   return { leg, cuff, calf, near, far: k.F.far };
 }
@@ -64,10 +64,19 @@ function foot(k: Kit, i: 0 | 1): Piece {
 function shirt(k: Kit, f: Fig): string {
   const v = k.F.view, head = headShade(f, v, k.F.pose, 3, 12), neck = SHIRT.patch(soften([[-24, 46], [-18, 58], [0, 63], [18, 58], [24, 46]], 6), v);
   const placket = SHIRT.line([[0, 60], [0, 96]], v), buttons = [70, 81, 92].map((y) => mass([SHIRT.decal(0, y, oval(0, 0, 2.6, 2.6, 18), v)], { ...CAP, inkW: 0.9 }, { dx: -0.6, dy: -0.6, hi: 0 })).join('');
-  const pulls = [[[-52, 112], [-62, 102], [-74, 99]], [[56, 114], [68, 104], [80, 101]], [[-30, 136], [-36, 146], [-34, 156]], [[34, 138], [40, 148], [38, 156]]].map((q) => SHIRT.fold(q as P2[], v, 4.2));
-  const hem = line(SHIRT.ring(() => 155.6, v), NAVY.hi!, 2, ' stroke-opacity=".55"');
-  return mass([SHIRT.outline(v, 48, 159)], NAVY, { ...lit(round(SHIRT, v, 0.36), 'cloth', NAVY, { k: 0.8 }), cut: neck, cast: [head, ...pulls], marks: fill(pulls.join(''), NAVY.ink!, ' fill-opacity=".5"') + hem })
-    + line(placket, NAVY.ink!, 2.2) + buttons;
+  const pulls = [[[-52, 112], [-62, 102], [-74, 99]], [[56, 114], [68, 104], [80, 101]], [[-30, 130], [-36, 140], [-34, 149]], [[34, 132], [40, 141], [38, 149]]].map((q) => SHIRT.fold(q as P2[], v, 4.2));
+  const hem = line(SHIRT.ring(() => 149, v), NAVY.hi!, 2, ' stroke-opacity=".55"');
+  const seam = [-1, 1].filter((d) => SHIRT.face(d * 62, 76, v) > 0.05).map((d) => SHIRT.line(soften([[d * 50, 56], [d * 60, 66], [d * 64, 80], [d * 66, 96]], 6), v)).join('');
+  pulls.push(...[-1, 1].flatMap((d) => [[[d * 68, 100], [d * 58, 92], [d * 46, 90]], [[d * 70, 110], [d * 58, 106], [d * 44, 108]]].map((q) => SHIRT.fold(q as P2[], v, 3.4))));
+  return mass([SHIRT.outline(v, 48, 152)], NAVY, { ...lit(round(SHIRT, v, 0.36), 'cloth', NAVY, { k: 0.8 }), cut: neck, cast: [head, ...pulls], marks: fill(pulls.join(''), NAVY.ink!, ' fill-opacity=".5"') + hem })
+    + line(placket, NAVY.ink!, 2.2) + buttons + line(seam, NAVY.ink!, 1.6, ' stroke-opacity=".6"');
+}
+/** The nose clip, off his face: a smooth wooden clip on a thin cord round his neck, resting on his chest beside the beard. */
+function cord(k: Kit): string {
+  const v = k.F.view, A = SHIRT.line(soften([[-22, 50], [-30, 66], [-40, 84], [-44, 94]], 8), v), B = SHIRT.line(soften([[22, 50], [4, 70], [-26, 88], [-44, 94]], 8), v);
+  if (SHIRT.face(-44, 96, v) < 0.1) return '';
+  const [[x, y]] = k.F.body(SHIRT.pt(-44, 100, 2)), body = poly(soften([[x - 7, y - 4], [x + 7, y - 4], [x + 8, y + 2], [x + 3, y + 7], [x - 3, y + 7], [x - 8, y + 2]], 3));
+  return line(A + B, '#3A1E12', 1.5, ' stroke-opacity=".85"') + mass([body], WOOD, { dx: -1.2, dy: -1.6, hi: 1, over: line(`M${n(x)},${n(y - 3)}V${n(y + 6)}`, WOOD.ink!, 1.2, ' stroke-opacity=".6"') });
 }
 /** The rope round his waist, its twist, and a neat reef knot in front with two short whipped ends. */
 function belt(k: Kit): string {
@@ -82,11 +91,11 @@ function knot(k: Kit): string {
 
 // ---------- his head: the knitted cap, the clip on his nose
 /** The cap: a dome of white knit sitting down to his brow and over his ears' tops, a ribbed band at its edge. */
-const CAPL = new Lathe([[-88, 0.5, 0.5, 0, -4], [-86.4, 16, 15, 0, -4], [-82, 31, 30, 0, -4], [-75, 43, 42, 0, -4], [-66, 52, 51, 0, -4], [-57, 57, 56, 0, -4], [-49, 59, 58, 0, -4], [-43, 59.6, 58.6, 0, -4]]);
+const CAPL = new Lathe([[-84, 0.5, 0.5, 0, -4], [-82.4, 18, 17, 0, -4], [-78, 34, 33, 0, -4], [-71, 46, 45, 0, -4], [-62, 54, 53, 0, -4], [-52, 58.4, 57.4, 0, -4], [-43, 60, 59, 0, -4], [-36, 60.4, 59.4, 0, -6]]);
 function cap(v: View): string {
-  const out = CAPL.outline(v), rows = [-86, -97, -106].map((y) => line(CAPL.ring(() => y, v), CAP.sh!, 1.3, ' stroke-opacity=".28"')).join('');
-  const band = CAPL.outline(v, -52, -43), dots = Array.from({ length: 24 }, (_, j) => j * 15 - 180).filter((t) => CAPL.face(t, -60, v) > 0.25).map((t) => fill(CAPL.decal(t, -60, oval(0, 0, 1.6, 1.6, 10), v), '#B8B0D6')).join('');
-  return mass([out], CAP, { ...lit(round(CAPL, v, 0.4), 'knit', CAP), over: rows + dots + mass([band], CAP, { dx: 0, dy: -2.4, hi: 0 }) + line(Array.from({ length: 30 }, (_, j) => j * 12 - 180).filter((t) => CAPL.face(t, -47, v) > 0.2).map((t) => CAPL.line([[t, -51.4], [t, -44]], v)).join(''), CAP.sh!, 1.1, ' stroke-opacity=".35"') });
+  const out = CAPL.outline(v), rows = [-76, -66, -56].map((y) => line(CAPL.ring(() => y, v), CAP.sh!, 1.3, ' stroke-opacity=".28"')).join('');
+  const dots = Array.from({ length: 24 }, (_, j) => j * 15 - 180).filter((t) => CAPL.face(t, -47, v) > 0.25).map((t) => fill(CAPL.decal(t, -47, oval(0, 0, 1.6, 1.6, 10), v), '#B8B0D6')).join('');
+  return mass([out], CAP, { ...lit(round(CAPL, v, 0.4), 'knit', CAP), over: rows + dots + line(Array.from({ length: 30 }, (_, j) => j * 12 - 180).filter((t) => CAPL.face(t, -40, v) > 0.2).map((t) => CAPL.line([[t, -42], [t, -37]], v)).join(''), CAP.sh!, 1.1, ' stroke-opacity=".35"') });
 }
 /** The clip divers pinch their nose with: two pads of dark wood joined by a bow over the bridge. */
 function clip(v: View): string {
@@ -113,8 +122,8 @@ const HTONE: Tone = { c: SKIN.c, sh: SKIN.sh, op: 0.95, ink: SKIN.ink, inkW: 1.5
 // ---------- the key poses, held long enough to look at
 const T = { hug: 1.5, shove: 3.0, push: 4.5, end: 6 };
 const WAVE: Pose = { a0: 178, b0: 164, f0: 46, w0: 20, a1: -64, b1: -104, w1: 0, s0: -4, s1: -12, hp: 4, hr: -12, hy: -14, hh: -6, tall: 1.09, py: -10, bend: -6, bend2: -6, roll: -14, px: 10, heel0: 30, heel1: 20, x0: 2, x1: 34, y0: 0, y1: -38, twist: 0, qx: 0, qy: 0 };
-const HUG: Pose = { a0: 148, b0: 206, f0: 44, w0: 16, a1: 210, b1: 186, f1: 50, s0: 4, s1: 6, hp: -4, hr: -30, hy: -20, hh: 8, tall: 0.92, py: 18, bend: 8, bend2: 8, heel0: 10, heel1: 30, x0: 0, x1: 44, y0: 0, y1: -46, twist: 0, roll: -40, px: 22, qx: 16, qy: 0 };
-const SHOVE: Pose = { a0: 192, b0: 188, f0: 52, w0: -14, a1: 198, b1: 192, f1: 52, w1: -14, s0: -6, s1: -8, hp: 24, hr: -14, hy: -36, hh: 4, tall: 1.0, py: 18, bend: -4, bend2: -6, heel0: 0, heel1: 56, x0: 26, x1: 84, y0: 0, y1: 0, twist: 0, roll: -36, px: 64, qx: 0, qy: 0 };
+const HUG: Pose = { a0: 172, b0: 224, f0: 44, w0: 20, a1: 210, b1: 186, f1: 50, s0: 4, s1: 6, hp: -4, hr: -30, hy: -20, hh: 8, tall: 0.92, py: 18, bend: 8, bend2: 8, heel0: 10, heel1: 30, x0: 0, x1: 44, y0: 0, y1: -46, twist: 0, roll: -40, px: 22, qx: 16, qy: 0 };
+const SHOVE: Pose = { a0: 192, b0: 188, f0: 52, w0: -14, a1: 198, b1: 192, f1: 52, w1: -14, s0: -6, s1: -8, hp: 34, hr: -4, hy: -30, hh: 14, tall: 1.0, py: 20, bend: -8, bend2: -8, heel0: 0, heel1: 56, x0: 30, x1: 88, y0: 0, y1: 0, twist: 0, roll: -30, px: 64, qx: 0, qy: 0 };
 const PUSH: Pose = { a0: 180, b0: 178, f0: 52, w0: -10, a1: 30, b1: 132, f1: 40, w1: 0, s0: -8, s1: -6, hp: 14, hr: 12, hy: 30, hh: -6, tall: 1.06, py: -2, bend: 10, bend2: 8, heel0: 40, heel1: 0, x0: 10, x1: 70, y0: 0, y1: 0, twist: 26, roll: 12, px: 62, qx: -10, qy: 0 };
 const beats: Move[] = [
   { at: 0.05, in: 0.2, feel: 'soft', to: WAVE },
@@ -139,18 +148,18 @@ export const pearldiverC: Costume = {
       ...hand(1, 1), ...sleeve(1), ...end(1),
       { name: 'pearl', svg: pearlArt(), on: 'pearlB', cell: 60, placed: true },
       foot(k, t.far), t.calf(t.far), t.leg(t.far), t.cuff(t.far), foot(k, t.near), t.calf(t.near), t.leg(t.near), t.cuff(t.near),
+      ...hand(0, -1), ...sleeve(0), ...end(0),
       { name: 'shirt', svg: shirt(k, f), on: F.robe(0.25), deep: dS, morph: [k.breath()], cell: 8 },
+      { name: 'cord', svg: cord(k), on: F.robe(0.25), deep: dS, cell: 12 },
       { name: 'belt', svg: belt(k), on: F.robe(0.25), deep: deepLathe(BELT, v), cell: 9 },
       { name: 'knot', svg: knot(k) || undefined, on: F.robe(0.25), deep: deepLathe(BELT, v), cell: 20 },
-      ...hand(0, -1), ...sleeve(0), ...end(0),
       HEAD,
     ];
   },
   head(f, v) {
-    const shade = fill(shift(CAPL.outline(v, -58, -43), 2, 6), '#3A2E58', ' fill-opacity=".25"');
+    const shade = fill(shift(CAPL.outline(v, -48, -36), 2, 5), '#3A2E58', ' fill-opacity=".25"');
     return [
       { name: 'face', svg: (q) => bareFace(f, v, q, shade), deep: bareDeep(v), on: 'head', cell: 9 },
-      { name: 'clip', svg: clip(v), deep: () => v.z([0, 0, 0]) + 30, on: 'head', cell: 30 },
       { name: 'cap', svg: cap(v), deep: () => v.z([0, 0, 0]) + 26, on: 'head', cell: 12 },
     ];
   },
@@ -159,7 +168,7 @@ export const pearldiverC: Costume = {
     faces: {
       proud: { xp: 'happy', gaze: [0.3, 0], act: { mouth: 'cheer' } },
       bliss: { xp: 'happy', gaze: [0, 0], act: { mouth: 'smile', lids: { l: [1, 1], r: [1, 1], arch: 1, shut: true } } },
-      push: { xp: 'wow', gaze: [-0.8, 0.1], act: { mouth: 'grit', lids: { l: [0.4, 0.4], r: [0.4, 0.4], arch: 0.2 } } },
+      push: { xp: 'happy', gaze: [-1, 0.7], act: { mouth: 'grit', lids: { l: [0.62, 0.3], r: [0.3, 0.62], arch: 0 } } },
       shoo: { xp: 'happy', gaze: [0.6, 0], act: { mouth: 'part' } },
     },
     mood: [[0, 'proud'], [T.hug - 0.2, 'bliss'], [T.shove - 0.2, 'push'], [T.push - 0.2, 'shoo'], [T.end, 'proud']],
