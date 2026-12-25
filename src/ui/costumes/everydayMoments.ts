@@ -755,7 +755,9 @@ function aimed(R: DayRig, build: (aim: Aim) => Moment, rounds = 2): Moment {
  *  - the girl: up high on her palm, on her toes, the other arm out for balance, chin up, proud.
  *  The flame is carried by the holding hand (`hold`), so it stays on the palm whatever the body does. */
 function kept(R: DayRig): Moment { return aimed(R, (aim) => keptWith(R, aim)); }
-function keptWith(R: DayRig, aim: Aim): Moment {
+/** Streak kept v5b (passed 25 Dec, kept beside v5c: its laugh shut the woman's and boy's eyes beside the flame). */
+function keptV5b(R: DayRig): Moment { return aimed(R, (aim) => keptWith(R, aim, true)); }
+function keptWith(R: DayRig, aim: Aim, v5b = false): Moment {
   const S = sides(R), n = S.near, f = S.far, who = R.who, k = R.k, o = S.out[n], fc = S.face, kid = who === 'boy' || who === 'girl', fem = who === 'woman' || who === 'girl';
   const [mx] = chestMid(R), chest = R.rest.chest[1];
   // ---- one hand holds it (the palm up under it), the other stands as a wall against the wind, which comes from its side
@@ -869,12 +871,23 @@ function keptWith(R: DayRig, aim: Aim): Moment {
   //  there either while the flame is still under the chin; the next one comes once it is out to the side). A laugh shuts the
   //  eyes, so it starts only once the flame is out at the side: on the way out they look up at you, eyes open)
   const down: Partial<DayFace> = { gaze: [0.4 * away, 0.8] }, worried = (o2 = 0.18): Partial<DayFace> => ({ snap: true, gaze: [0.45 * away, 0.9], act: { mouth: 'worry', lids: { l: [0, o2], r: [0, o2] } } });
-  const faces: DayFace[] = {
+  // (v5c: the flame stays beside them to the end, so the eyes never shut near it: the laugh is the open-eyed one, and every face
+  //  after it is lit comes without a blink; v5b's laugh closed the eyes into arcs beside it for a third of a second)
+  const laugh = v5b ? F(0, 'laugh', { snap: true }) : F(0, 'happy', { snap: true, act: { mouth: 'laugh' } }), last = (fc: DayFace) => (v5b ? fc : { ...fc, snap: true });
+  const before: Record<string, DayFace[]> = {
     man: [F(0, 'calm'), F(0, 'calm', down), F(0, 'think', worried()), F(0, 'wow', { gaze: [0, 0.6], snap: true }), F(0, 'happy', { smile: true, snap: true }), F(0, 'happy')],
     woman: [F(0, 'calm'), F(0, 'calm', down), F(0, 'think', worried()), F(0, 'excited', { gaze: [0, 0.6], snap: true }), F(0, 'excited', { gaze: [0, 0] }), F(0, 'laugh', { snap: true }), F(0, 'happy', { smile: true })],
     boy: [F(0, 'calm'), F(0, 'calm', down), F(0, 'think', worried(0.14)), F(0, 'excited', { gaze: [0, 0.5], snap: true }), F(0, 'excited', { gaze: [0, 0] }), F(0, 'laugh', { snap: true }), F(0, 'happy', { smile: true })],
     girl: [F(0, 'calm'), F(0, 'calm', down), F(0, 'think', worried(0.15)), F(0, 'excited', { gaze: [0, 0.6], snap: true }), F(0, 'proud', { snap: true }), F(0, 'happy', { smile: true })],
-  }[who];
+  };
+  const now: Record<string, DayFace[]> = {
+    man: [F(0, 'calm'), F(0, 'calm', down), F(0, 'think', worried()), F(0, 'wow', { gaze: [0, 0.6], snap: true }), F(0, 'happy', { smile: true, snap: true }), last(F(0, 'happy'))],
+    woman: [F(0, 'calm'), F(0, 'calm', down), F(0, 'think', worried()), F(0, 'excited', { gaze: [0, 0.6], snap: true }), F(0, 'excited', { gaze: [0, 0], snap: true }), laugh, last(F(0, 'happy', { smile: true }))],
+    boy: [F(0, 'calm'), F(0, 'calm', down), F(0, 'think', worried(0.14)), F(0, 'excited', { gaze: [0, 0.5], snap: true }), F(0, 'excited', { gaze: [0, 0], snap: true }), laugh, last(F(0, 'happy', { smile: true }))],
+    // (the girl's proud face lowers the lids half way: beside the flame that read as eyes going shut over it, so she stays wide)
+    girl: [F(0, 'calm'), F(0, 'calm', down), F(0, 'think', worried(0.15)), F(0, 'excited', { gaze: [0, 0.6], snap: true }), F(0, 'excited', { gaze: [0, 0], snap: true }), last(F(0, 'happy', { smile: true }))],
+  };
+  const faces = (v5b ? before : now)[who];
   const mood: [number, number][] = { man: [[0, 0], [0.03, 1], [0.11, 2], [0.58, 3], [0.84, 4], [1.3, 5]], woman: [[0, 0], [0.03, 1], [0.11, 2], [0.58, 3], [0.84, 4], [1.03, 5], [1.36, 6]], boy: [[0, 0], [0.03, 1], [0.11, 2], [0.57, 3], [0.82, 4], [1.0, 5], [1.36, 6]], girl: [[0, 0], [0.03, 1], [0.11, 2], [0.58, 3], [0.88, 4], [1.3, 5]] }[who] as [number, number][];
   const hold2 = (h: [number, HandShape][], s: [number, HandShape][]): Moment['hands'] => (hh === 0 ? [h, s] : [s, h]);
   // (the holding hand rises half curled and opens flat only once it is under the flame: flat on the way up it read as 'stop')
@@ -1625,4 +1638,4 @@ function promiseWith(R: DayRig, aim: Aim): Moment {
   return { len, beats, faces, mood, hands, lamps, top, farTop, ground: [[0, 1]], ticks: kind === 'careful' ? [0.9, tap, land, blink] : [0.9, land, blink], hem: 0.45, drape: 0.85 };
 }
 
-export const MOMENTS: Record<string, (R: DayRig) => Moment> = { rest, five, ten, right, right2: rightV2, wrong, wrong2: wrongV2, complete, complete3: completeV3, flawless, kept, kept4: keptV4, fire7, fire7v2: fire7V2, promise };
+export const MOMENTS: Record<string, (R: DayRig) => Moment> = { rest, five, ten, right, right2: rightV2, wrong, wrong2: wrongV2, complete, complete3: completeV3, flawless, kept, kept5: keptV5b, kept4: keptV4, fire7, fire7v2: fire7V2, promise };
