@@ -28,6 +28,12 @@ export interface DayPose extends StandPose {
   /** The body bent (./everydayBend.ts): leaning, sitting, running. */ bend?: Bend;
   /** Legs of their own (sitting, running): the robe stops at `seat` and each leg is a cloth tube hip, knee, ankle with its shoe. */
   legs?: [Leg, Leg]; seat?: number;
+  /** With legs of their own standing wide (crouching, landing): the robe goes on down between the legs as one cloth, rising between them. */
+  tent?: boolean;
+  /** Standing wide in the robe: it widens from the hips into a broad A and its hem rises between the legs (0..0.5). */
+  spread?: number;
+  /** The hem blown up by a rush of air from below (0..1): raised, rippling. */
+  lift?: number;
   /** All of him moved down (sitting on the floor: the floor stays where it was). */ drop?: number;
 }
 /** A leg in his robe: hip, knee and ankle (standing body space), the shoe's tip raised from flat and turned out (degrees). */
@@ -90,6 +96,12 @@ export function kufi(v: View, [c, d]: [string, string]): string {
 export const skinNeck = (f: Fig) => (f.skin > 3 ? '#8E5530' : '#D97F5E');
 
 // ---------- the thobe (man, boy)
+/** The robe widened below the hips for a wide stance (`spread`). */
+function spreadRobe(k: number): Lathe {
+  const sm = (t: number) => { const u = Math.min(1, Math.max(0, t)); return u * u * (3 - 2 * u); };
+  return new Lathe(ROBE_KEYS.map(([y, a, b]) => [y, a * (1 + k * sm((y - 118) / 88)), b * (1 + k * 0.35 * sm((y - 118) / 88))]));
+}
+const ROBE_KEYS: [number, number, number][] = [[52, 30, 27], [63, 44, 37], [77, 53, 44], [93, 53, 44], [110, 50, 42], [128, 51, 43], [150, 55, 46], [176, 59, 50], [198, 62, 53], [206, 62.5, 53.5]];
 export const THOBE = new Lathe([[52, 30, 27], [63, 44, 37], [77, 53, 44], [93, 53, 44], [110, 50, 42], [128, 51, 43], [150, 55, 46], [176, 59, 50], [198, 62, 53], [206, 62.5, 53.5]]);
 export const THOBE_ARM: [number, number, number] = [19, 16.5, 14.5];
 export const THOBE_REST: [Limb, Limb] = [
@@ -97,16 +109,17 @@ export const THOBE_REST: [Limb, Limb] = [
   { s: [42, 85, 0], e: [70, 116, -2], h: [75, 152, 12] },
 ];
 function thobe(f: Fig, deg: number, o0: DayPose): string {
+  const R = o0.spread ? spreadRobe(o0.spread) : THOBE;
   const { v, va, o } = views(deg, o0), hv = new View(deg + (o.head?.turn ?? 0)), T0 = tone(CLOTH[f.outC] ?? CLOTH[0]), T = o.ink ? inked(T0) : T0, front = v.c;
   const foot = o.feet ?? ([[0, 0, 0], [0, 0, 0]] as [P3, P3]), toes = o.toes ?? [8, 8], arms = o.arms ?? THOBE_REST;
   const bow = (y: number, k: number) => (th: number) => y + k * Math.cos(((th + deg) * Math.PI) / 180);
   const seam = lighter({ ...T, c: T.sh }, 0.35), white = T0.c === '#FFFFFF', trim = white ? '#C5D0E6' : seam;
   // ---- the arms first: they darken what they lie on
   const A = arms.map((l, i) => {
-    const d = i ? 1 : -1, hole = THOBE.patch(oval(90 * d, 81, 27, 14, 72), v), s0 = va.at(l.s);
+    const d = i ? 1 : -1, hole = R.patch(oval(90 * d, 81, 27, 14, 72), v), s0 = va.at(l.s);
     const s = sleeve(va, d, l, T, { w: THOBE_ARM, hand: 17, hole, lit: [poly(oval(s0[0], s0[1] + 2, 23, 23, 28)), hole] });
     const cuff = { tone: T, w: [14.2, 15.4] as [number, number], long: 8, trim, lining: white ? '#E2E8F3' : lighter(T, 0.25) };
-    const c = o.ink ? kitCuff(va, f, d, l, s, cuff, o.grip?.[i] ?? KIT_HAND[l.hand ?? 'rest'] ?? 'loose') : cuffHand(v, f, d, l, s, cuff, THOBE);
+    const c = o.ink ? kitCuff(va, f, d, l, s, cuff, o.grip?.[i] ?? KIT_HAND[l.hand ?? 'rest'] ?? 'loose') : cuffHand(v, f, d, l, s, cuff, R);
     return { ...s, front: [...s.front, ...c.d], shade: s.front, hs: [...c.hand, poly(oval(...s.wrist, 15, 15, 32))], hole, under: c.under, over: c.over, top: !!l.over };
   }).sort((p, q) => p.z - q.z);
   const cast = (x: number, y: number) => A.filter((a) => !a.behind).flatMap((a) => [...a.shade.map((d) => shift(d, x, y)), ...a.hs.map((d) => shift(d, x * 0.5, y * 0.5))]), head0 = headShade(f, v, o, 2, 10);
@@ -132,16 +145,27 @@ function thobe(f: Fig, deg: number, o0: DayPose): string {
     return { z: v.z(g.k), back: v.z(g.k) < v.z(g.h) - 6, svg: shoe + leg };
   }).sort((p, q) => p.z - q.z);
   // ---- the robe: one long cloth from the collar to the ankle, a few long folds where it hangs from the hips
-  const hemY = o.legs ? (o.seat ?? 156) : bow(203, 2.4), robeD = THOBE.outline(v, 52, hemY), folds: string[] = [];
-  for (const [t, y0, y1, b] of [[-150, 140, 198, 5], [-96, 150, 200, -6], [-30, 156, 201, 4], [40, 146, 200, -5], [104, 152, 199, 6], [160, 142, 198, -5]]) if (!o.legs) folds.push(THOBE.fold([[t, y0], [t + b * 0.5, (y0 + y1) / 2], [t + b, y1]], v, 6));
+  const hemY = o.legs ? (o.seat ?? 156) : o.lift ? (th: number) => 203 - o.lift! * 16 + o.lift! * 6 * Math.sin((3 * th * Math.PI) / 180 + 0.8) : o.spread ? (th: number) => bow(203, 2.4)(th) - o.spread! * 34 * Math.cos((th * Math.PI) / 180) ** 2 : bow(203, 2.4), robeD = R.outline(v, 52, hemY), folds: string[] = [];
+  for (const [t, y0, y1, b] of [[-150, 140, 198, 5], [-96, 150, 200, -6], [-30, 156, 201, 4], [40, 146, 200, -5], [104, 152, 199, 6], [160, 142, 198, -5]]) if (!o.legs) folds.push(R.fold([[t, y0], [t + b * 0.5, (y0 + y1) / 2], [t + b, y1]], v, 6));
   // (pulled across the chest by the arm that is raised or crossed: two short folds from the armhole)
-  for (const a of A) if (!a.behind && a.top) folds.push(THOBE.fold([[a.z > 0 ? 70 : -70, 92], [a.z > 0 ? 48 : -48, 100], [a.z > 0 ? 30 : -30, 104]], v, 4));
-  const hemLine = o.legs ? '' : line(THOBE.ring(typeof hemY === 'number' ? () => hemY : hemY, v), trim, 2.4);
+  for (const a of A) if (!a.behind && a.top) folds.push(R.fold([[a.z > 0 ? 70 : -70, 92], [a.z > 0 ? 48 : -48, 100], [a.z > 0 ? 30 : -30, 104]], v, 4));
+  const hemLine = o.legs ? '' : line(R.ring(typeof hemY === 'number' ? () => hemY : hemY, v), trim, 2.4);
   // the placket down the front: a seam with three buttons, and the stand collar round the neck
-  const placket = THOBE.face(0, 100, v) > 0.05 ? line(THOBE.line([[0, 58], [0, 84], [0, 112], [0, 132]], v), T.c === '#FFFFFF' ? '#B7C4DE' : seam, 2.6)
-    + [74, 92, 110].map((y) => fill(THOBE.decal(0, y, oval(0, 0, 2.8, 2.8, 18), v), white ? '#AFBCD8' : seam)).join('') : '';
-  const light = o.ink ? lit(round(THOBE, v, 0.36), 'cloth', T, { k: 0.8 }) : {};
-  const robe = mass([robeD], T, { dx: -8, dy: -4, ...light, cast: [...folds, head0, ...cast(4, 8)], over: (o.mark?.(THOBE, v) ?? '') + placket + hemLine, marks: o.ink ? fill(folds.join(''), T.ink!, ' fill-opacity=".28"') : undefined });
+  const placket = R.face(0, 100, v) > 0.05 ? line(R.line([[0, 58], [0, 84], [0, 112], [0, 132]], v), T.c === '#FFFFFF' ? '#B7C4DE' : seam, 2.6)
+    + [74, 92, 110].map((y) => fill(R.decal(0, y, oval(0, 0, 2.8, 2.8, 18), v), white ? '#AFBCD8' : seam)).join('') : '';
+  const light = o.ink ? lit(round(R, v, 0.36), 'cloth', T, { k: 0.8 }) : {};
+  // (the robe going on down between wide legs: from the cut over each knee to the ankle, its hem rising between them)
+  let tentSvg = '';
+  if (o.tent && o.legs) {
+    const S = typeof hemY === 'number' ? hemY : 156, [g0, g1] = o.legs, r = 54, up = Math.min(g0.k[1], g1.k[1]) + 10;
+    const P = (p: P3) => v.at(p).map(n).join(',');
+    const mid: P3 = [(g0.a[0] + g1.a[0]) / 2, up, (g0.a[2] + g1.a[2]) / 2];
+    const bottom = `M${P([g0.a[0] - 8, g0.a[1] + 3, g0.a[2]])}Q${P([(g0.a[0] + mid[0]) / 2, g0.a[1] - 2, g0.a[2]])} ${P(mid)}Q${P([(g1.a[0] + mid[0]) / 2, g1.a[1] - 2, g1.a[2]])} ${P([g1.a[0] + 8, g1.a[1] + 3, g1.a[2]])}`;
+    const d = `M${P([-r, S - 6, 0])}Q${P([g0.k[0] - 16, g0.k[1], g0.k[2]])} ${P([g0.a[0] - 8, g0.a[1] + 3, g0.a[2]])}` + bottom.replace(/^M[^Q]*/, '') + `Q${P([g1.k[0] + 16, g1.k[1], g1.k[2]])} ${P([r, S - 6, 0])}Z`;
+    const crease = [g0, g1].map((g) => line(`M${P([g.h[0] * 0.5, S, g.h[2] + 4])}Q${P([g.k[0] * 0.8, (S + g.k[1]) / 2, g.k[2]])} ${P([mid[0] + (g.k[0] - mid[0]) * 0.4, up - 4, mid[2]])}`, T.ink ?? T.sh, 1.6, ' stroke-opacity=".3"')).join('');
+    tentSvg = mass([d], T, { dx: -6, dy: -3, over: crease + line(bottom, trim, 2.4) });
+  }
+  const robe = mass([robeD], T, { dx: -8, dy: -4, ...light, cast: [...folds, head0, ...cast(4, 8)], over: (o.mark?.(R, v) ?? '') + placket + hemLine, marks: o.ink ? fill(folds.join(''), T.ink!, ' fill-opacity=".28"') : undefined });
   const neck = fill(new Lathe([[40, 20, 20], [70, 22, 21]]).outline(v), skinNeck(f));
   const COL = new Lathe([[47, 25.5, 24.5], [58, 29.5, 28], [62, 31.5, 29.5]]), colD = COL.outline(v);
   const collar = mass([colD], T, { dx: -3.5, dy: 0, cast: [head0], over: line(COL.ring(() => 61.2, v), trim, 1.8) });
@@ -149,7 +173,7 @@ function thobe(f: Fig, deg: number, o0: DayPose): string {
   if (o.rig) Object.assign(o.rig, { neck, collar, robe: mass([robeD], T, { dx: -8, dy: -4, cast: [...folds.slice(0, 6), head0], over: placket + hemLine }) });
   // ---- together: an arm that starts behind him comes back over him from the elbow on
   const far = A.filter((a) => a.far || a.behind).map((a) => a.under + a.svg + a.over).join('');
- let s = neck + robe + collar + L.filter((g) => !g.back).map((g) => g.svg).join(''), over = '';
+ let s = neck + tentSvg + robe + collar + L.filter((g) => !g.back).map((g) => g.svg).join(''), over = '';
   for (const a of A) if (!a.behind || !a.far) { const q = a.under + behindBody(a, [robeD]) + a.over; if (a.top) over += q; else s += q; }
   void front;
   const low = o.legs ? L.filter((g) => g.back).map((g) => g.svg).join('') : shoes;
