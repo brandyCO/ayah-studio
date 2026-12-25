@@ -180,10 +180,10 @@ export const lion: Costume = {
         let a = t < O ? open(from) : 1, b = t < O ? open(from + 0.06) : 1; const pull = Math.cos(C.pull * (1.45 + 0.1 * j)), wave = C.blast * 0.17, snore = 0.022 * go(3, -j * 0.8);
         if (a > 0.9) { a = a * pull + snore + wave * (0.75 + 0.8 * go(56, j * 1.3)) - (C.pull < 0 ? C.pull * 0.8 : 0); b = b * Math.cos(C.pull * (1.6 + 0.1 * j)) + snore * 1.4 + wave * (1 + 1.1 * go(56, j * 1.3 - 1.2)) - (C.pull < 0 ? C.pull : 0); }
         const [x, y, r] = back[j], sway = 1.3 * go(3, l.deg * 0.02 - j) + C.blast * 4 * go(72, l.deg * 1.7), g = lean + C.sag * side * 17 + sway + r * 0.35, h = g + C.sag * side * 21 + sway + r * 0.9, wide = 1 + 0.12 * Math.sqrt(Math.max(0, 1 - Math.min(1, a * a))), T = place(P[l.id] = mat(folded(l.deg, a, wide, g), place(H, R.head, [o[0], o[1], 0])), o, R[`${l.id}t`]);
-        P[`${l.id}t`] = mat(folded(l.deg, b, wide, h), add(T, [x * 0.8, y * 0.8, 0])); q.p[`o${l.id}`] = C.hidden > 0.5 || t < 0.1 ? 2 : a * 0.42 + b * 0.58 < 0 ? 0 : 1;
+        P[`${l.id}t`] = mat(folded(l.deg, b, wide, h), add(T, [x * 0.8, y * 0.8, 0])); q.p[`o${l.id}`] = C.hidden > 0.5 ? 2 : a * 0.42 + b * 0.58 < 0 ? 0 : 1;
       }
     },
-    own(q) { const { p, t, C } = q; p.there = C.hidden > 0.5 || t < 0.1 ? 0 : 1; p.stem = C.press < 0.8 ? 1 : -1; p.arms = t > W.raa ? 1 : 0; if (!p.arms) p.hand0 = p.hand1 = -1; if (!p.there) p.head = p.mood = -1; watch(q, [[0, 1], [W.wake, 2], [W.done, 1]], [W.wake + 0.16, W.done + 0.25], C.lid); },
+    own(q) { const { p, t, C } = q; p.there = C.hidden > 0.5 ? 0 : 1; p.stem = C.press < 0.8 ? 1 : -1; p.arms = t > W.raa ? 1 : 0; if (!p.arms) p.hand0 = p.hand1 = -1; if (!p.there) p.head = p.mood = -1; watch(q, [[0, 1], [W.wake, 2], [W.done, 1]], [W.wake + 0.16, W.done + 0.25], C.lid); },
   },
   film: { bg: 'A6DDB0', at: [-12, -4], high: 556 },
 };
