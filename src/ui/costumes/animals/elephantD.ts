@@ -27,8 +27,8 @@ const SHAPE = {
   creep: [-4, 2, 16, 44, 74, 80, 56, 24, 4, -2, 12, 42, 76, 106, 128, 146],
   hide: [-4, -14, -34, -60, -84, -96, -100, -104, -112, -130, -156, -186, -216, -244, -266, -280],
   held: [-4, -20, -40, -50, -50, -40, -20, 0, -20, -50, -80, -100, -110, -100, -80, -60],
-  bow: [-4, 2, 16, 44, 74, 80, 56, 30, 14, 10, 0, -20, -50, -84, -112, -130],
-  offer: [-4, -14, -34, -60, -90, -120, -150, -170, -180, -184, -180, -168, -150, -128, -108, -96],
+  bow: [-4, 2, 16, 34, 40, 30, 16, 6, 0, -4, -6, -16, -44, -80, -110, -130],
+  offer: [-4, -20, -45, -70, -90, -100, -90, -64, -30, 6, 36, 58, 70, 76, 78, 78],
   // (watching the tossed date fall to us: up, over, the tip hanging down towards the lower right)
   watch: [-4, -14, -34, -60, -80, -90, -80, -60, -36, -10, 14, 36, 54, 66, 72, 74],
 };
@@ -70,7 +70,7 @@ const beats: Move[] = [
   { at: T.caught + 0.4, in: 0.3, feel: 'soft', to: { press: 0.05 } },
   // (the trunk bows and offers the date to us; he steps back, folds his arms, one brow up)
   { at: T.bow, in: 0.42, feel: 'pop', to: { tg: 0, tb: 1 } },
-  { at: T.bow - 0.12, in: 0.2, feel: 'soft', to: { a0: 176, b0: 150, s0: -4, a1: 100, b1: 175, s1: -4 }, lag: { b0: 0.03, b1: 0.05 } },
+  { at: T.bow - 0.3, in: 0.3, feel: 'soft', to: { a0: 176, b0: 150, s0: -4, a1: -5, b1: 135, s1: -4 }, lag: { b0: 0.03, b1: 0.05 } },
   { at: T.fold, in: 0.36, feel: 'pop', to: { ...BOW, x0: -20, y0: -14, heel0: 12 }, lag: { esp: 0, a0: 0.04, a1: 0.07, b0: 0.08, b1: 0.11 } },
   { at: T.fold + 0.24, in: 0.14, feel: 'snap', to: { y0: 0, heel0: 0 } },
   // (he cannot keep it in: he laughs, head back, belly forward)
@@ -174,14 +174,17 @@ export const elephantD: Costume = {
     will({ t, C, K }) {
       const H = SHAPE.rest.slice(), by = (P: number[], w: number) => { if (w) for (let i = 0; i < N; i++) H[i] += (P[i] - H[i]) * w; };
       by(SHAPE.creep, C.tc ?? 0); by(SHAPE.hide, C.th ?? 0); by(SHAPE.held, C.tg ?? 0); by(SHAPE.bow, C.tb ?? 0); by(SHAPE.offer, C.tf ?? 0); by(SHAPE.watch, C.tw ?? 0);
-      const sniff = Math.sin(t * 20) * 4 * Math.max(0, (C.tc ?? 0) - 0.4);
+      const sniff = Math.sin(t * 20) * 4 * Math.max(0, (C.tc ?? 0) - 0.4), nd = (t % LOOP) - 5.55, nod = 16 * Math.exp(-nd * nd / 0.02) * (C.tb ?? 0);
+      for (let i = N - 4; i < N; i++) H[i] += nod * (i - N + 5) / 4;
+      const tf = C.tf ?? 0, mid = 4 * tf * (1 - tf);
+      for (let i = 5; i < N; i++) H[i] += 80 * mid * Math.min(1, (i - 4) / 6);
       for (let i = 0; i < N; i++) H[i] += (sniff * i) / (N - 1) + 2.5 * Math.sin(t * (6 * Math.PI / LOOP) - i * 0.5) * (i / (N - 1));
       for (let i = 1; i < N; i++) H[i] = H[i - 1] + Math.max(-TURN, Math.min(TURN, H[i] - H[i - 1]));
-      for (let i = 1; i <= N; i++) K.trunk.bend[i] = [((H[i - 1] - (i === 1 ? TB : H[i - 2])) * Math.PI) / 180, 0];
       const dt = t - TS.t; TS.t = t;
       if (!(dt > 0 && dt < 0.1)) { TS.h = H.slice(); TS.v = H.map(() => 0); }
       else for (let i = 0; i < N; i++) { const w = 52 - i * 1.6, n = Math.max(1, Math.ceil(dt / 0.004)), h = dt / n; for (let j = 0; j < n; j++) { TS.v[i] += (w * w * (H[i] - TS.h[i]) - 2 * 0.72 * w * TS.v[i]) * h; TS.h[i] += TS.v[i] * h; } }
       for (let i = 1; i < N; i++) TS.h[i] = TS.h[i - 1] + Math.max(-TURN - 4, Math.min(TURN + 4, TS.h[i] - TS.h[i - 1]));
+      for (let i = 1; i <= N; i++) K.trunk.bend[i] = [((TS.h[i - 1] - (i === 1 ? TB : TS.h[i - 2])) * Math.PI) / 180, 0];
     },
     own(q) {
       const { P, C, F } = q;
@@ -196,8 +199,8 @@ export const elephantD: Costume = {
         }
       }
       // (the date in the trunk's finger; tossed to us it grows and flies out towards the camera)
-      const Kp = q.K.trunk.p, a = Kp[N - 2], b = Kp[N], ang = Math.atan2(b[1] - a[1], b[0] - a[0]), fly = Math.max(0, Math.min(1, (q.t % LOOP - T.toss) / 0.55));
-      const s = (1 + fly * 0.6) * (1 + 0.4 * Math.max(0, Math.min(1, C.tb ?? 0))), tq = 7 + 16 * Math.max(0, Math.min(1, C.tb ?? 0)), at: V3 = [b[0] + Math.cos(ang) * tq + fly * 70, b[1] + Math.sin(ang) * tq - 50 * Math.sin(Math.PI * fly) + 620 * fly * fly, b[2]];
+      const Kp = q.K.trunk.p, a = Kp[N - 1], b = Kp[N], ang = Math.atan2(b[1] - a[1], b[0] - a[0]), fly = Math.max(0, Math.min(1, (q.t % LOOP - T.toss) / 0.55));
+      const s = (1 + fly * 0.6) * (1 + 0.4 * Math.max(0, Math.min(1, C.tb ?? 0))), tq = 6 + 6 * Math.max(0, Math.min(1, C.tb ?? 0)), at: V3 = [b[0] + Math.cos(ang) * tq + fly * 70, b[1] + Math.sin(ang) * tq - 50 * Math.sin(Math.PI * fly) + 620 * fly * fly, b[2]];
       P.tipd = mat(grown(turned((ang * 90) / Math.PI), s, s), at);
       const tt = q.t % LOOP; q.p.dh = tt < T.grab || tt >= T.let + 0.04 ? 1 : 0; q.p.dt = tt >= T.grab && tt < T.toss + 0.55 ? 1 : 0;
       // (the ears: rest or saffron face by how far spread; the near one swapped for the lifted one while he holds it)
