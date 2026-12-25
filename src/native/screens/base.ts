@@ -615,6 +615,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       if (!shown && (enter === 'fade' || enter === 'up')) s.op = 0; // never one opaque frame before the move (QA run 153)
       if (shown) b.before?.();
       const res = shown ? await ui().update(b.slide ? { ...s, slide: b.slide, ...(b.depth ? { depth: true } : {}) } : s) : await ui().show({ ...s, dpr: dpr(), rtl: dir() === 'rtl' });
+      if (gone) return; // left while the phone was drawing it: nothing more is sent to a page already taken away
       if (!shown) opened(sid);
       if (!shown && entered === null) {
         entered = enter;
