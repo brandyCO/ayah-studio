@@ -83,8 +83,8 @@ export function lit(t: Turned, kind: Stuff, tone: Tone, o: { k?: number; size?: 
 }
 /** A lock of hair as one ribbon: it lies along `P`, `W` its half width at each place; its lower side in the shade, a pale band on the upper one, a few drawn lines
  *  that run with it. */
-export function strandArt(P: P2[], W: number[], tone: Tone, o: { lines?: number; cast?: (string | undefined)[]; gloss?: [number, number] } = {}): string {
-  const m = P.length - 1, N = P.map((_, i): P2 => { const a = P[Math.max(0, i - 1)], b = P[Math.min(m, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, x = -(b[1] - a[1]) / l, y = (b[0] - a[0]) / l, away = x * LIGHT[0] + y * LIGHT[1] < 0 ? 1 : -1; return [x * away, y * away]; });
+export function strandArt(P: P2[], W: number[], tone: Tone, o: { lines?: number; cast?: (string | undefined)[]; gloss?: [number, number]; side?: 1 | -1 } = {}): string {
+  const m = P.length - 1, N = P.map((_, i): P2 => { const a = P[Math.max(0, i - 1)], b = P[Math.min(m, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, x = -(b[1] - a[1]) / l, y = (b[0] - a[0]) / l, away = x * LIGHT[0] + y * LIGHT[1] < 0 ? 1 : -1; return [x * (o.side ?? away), y * (o.side ?? away)]; });
   // (where the lock turns over, its shade changes sides softly, not in one step)
   const S = N.map((n, i) => { let x = 0, y = 0; for (let j = Math.max(0, i - 4); j <= Math.min(m, i + 4); j++) { const f = N[j][0] * n[0] + N[j][1] * n[1] < 0 ? -1 : 1; x += N[j][0] * (f < 0 ? 0.4 : 1); y += N[j][1] * (f < 0 ? 0.4 : 1); } const l = Math.hypot(x, y) || 1; return [x / l, y / l] as P2; });
   const on = (i: number, k: number, e = 0): P2 => [P[i][0] + S[i][0] * (W[i] * k + e), P[i][1] + S[i][1] * (W[i] * k + e)], at = (a: number, b: number, k: (t: number) => number) => { const L: P2[] = []; for (let i = Math.round(m * a); i <= Math.round(m * b); i++) L.push(on(i, k((i / m - a) / (b - a)))); return L; };
