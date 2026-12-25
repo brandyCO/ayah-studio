@@ -52,9 +52,18 @@ export function trousers(k: Kit) {
 }
 /** White knitted shoes, a thick seam down the middle, turned up at the toe. */
 export function shoe(k: Kit, i: 0 | 1, stripe = RED.c): Piece {
-  const v = k.F.view, H = k.F.pose, a = H.legs[i][2], yaw = (i ? 1 : -1) * (H.feet?.[i].yaw ?? 10), P = footAt([a[0], a[1], a[2]], yaw, k.F.stance.ball ?? 17), e = new Egg(P(0, 203.6, 10), [21.5, 14, 33], -6, yaw), toe = new Egg(P(0, 199, 42), [12.5, 10.5, 13], -34, yaw), sole = new Egg(P(0, 212.2, 11), [22.6, 5, 35], 0, yaw);
+  const H = k.F.pose; return k.foot(i, shoeArt(k.F.view, H.legs[i][2], (i ? 1 : -1) * (H.feet?.[i].yaw ?? 10), k.F.stance.ball ?? 17, stripe));
+}
+/** The same shoe on any ankle. `tip`: he stands on its toes. */
+export function shoeArt(v: View, a: P3, yaw: number, ball = 17, stripe = RED.c, tip = false): string {
+  const P = footAt([a[0], a[1], a[2]], yaw, ball);
+  if (tip) {
+    const up = new Egg(P(0, 186, 16), [18, 14, 31], 52, yaw), cap = new Egg(P(0, 203, 34), [18.5, 11, 17], 0, yaw), under = new Egg(P(0, 211.4, 35), [18.5, 4.6, 18], 0, yaw), laid = [0.72, 0.42, 0.12].map((z) => up.line([0, -0.62, z], [[-15, 5], [-7, 1.4], [0, 0], [7, 1.4], [15, 5]], v)).join('');
+    return mass([under.outline(v)], SOLE, { dx: -4, dy: -1 }) + mass([up.outline(v), cap.outline(v)], CREAM, { ...lit(round(up, v, 0.36), 'knit', CREAM), over: line(laid, '#D9C3D8', 2) + fill(cap.belt(-0.5, 3.4, v), stripe) });
+  }
+  const e = new Egg(P(0, 203.6, 10), [21.5, 14, 33], -6, yaw), toe = new Egg(P(0, 199, 42), [12.5, 10.5, 13], -34, yaw), sole = new Egg(P(0, 212.2, 11), [22.6, 5, 35], 0, yaw);
   const knit = [0.8, 0.5, 0.2].map((z) => e.line([0, -0.62, z], [[-15, 5], [-7, 1.4], [0, 0], [7, 1.4], [15, 5]], v)).join('');
-  return k.foot(i, mass([sole.outline(v)], SOLE, { dx: -4, dy: -1 }) + mass([e.outline(v), toe.outline(v)], CREAM, { ...lit(round(e, v, 0.36), 'knit', CREAM), over: line(knit, '#D9C3D8', 2) + fill(e.belt(-0.62, 3.4, v), stripe) }));
+  return mass([sole.outline(v)], SOLE, { dx: -4, dy: -1 }) + mass([e.outline(v), toe.outline(v)], CREAM, { ...lit(round(e, v, 0.36), 'knit', CREAM), over: line(knit, '#D9C3D8', 2) + fill(e.belt(-0.62, 3.4, v), stripe) });
 }
 /** The jacket, open to the sash over a cream shirt, a gold cord along its edge. */
 export function jacket(k: Kit, f: Fig): string {
@@ -96,12 +105,15 @@ export function sashEnd(P: P2[], w: [number, number]): string {
 }
 
 /** The turban: a great checked cloth wound over a crown, each turn laid over the last. */
-export function wound(v: View): { back: string; edge: string } {
-  const E = (y: number, r: P3, pitch: number, roll: number, z = -2) => new Egg([0, y, z], r, pitch, 0, roll), crown = E(-74, [53, 37, 52], -6, 0), low = E(-42, [62, 17, 60], -9, 1), one = E(-54, [68, 19.5, 65], -7, 13), two = E(-60, [68.5, 19.5, 66], -5, -12), top = E(-79, [59, 17, 57], -8, 7), D = (e: Egg) => e.outline(v);
-  const check = [0.42, 0.66, 0.86].map((lat, j) => Array.from({ length: 13 }, (_, i) => { const a = ((i + (j % 2) * 0.5) * 2 * Math.PI) / 13, c = Math.sqrt(1 - lat * lat), q = 7.4 - j * 0.8; return fill(crown.decal([c * Math.sin(a), -lat, c * Math.cos(a)], [[0, -q], [q * 1.05, 0], [0, q], [-q * 1.05, 0]], v, 0.14), NAVY); }).join('')).join('');
+type Turn = [y: number, r: P3, pitch: number, roll: number];
+const HIS: Record<'crown' | 'low' | 'one' | 'two' | 'top', Turn> = { crown: [-74, [53, 37, 52], -6, 0], low: [-42, [62, 17, 60], -9, 1], one: [-54, [68, 19.5, 65], -7, 13], two: [-60, [68.5, 19.5, 66], -5, -12], top: [-79, [59, 17, 57], -8, 7] };
+/** `T`: how it is wound, from its crown down (a boy in his father's turban has his own); `big`: its checks and stripes with it. */
+export function wound(v: View, T = HIS, big = 1): { back: string; edge: string } {
+  const [crown, low, one, two, top] = (['crown', 'low', 'one', 'two', 'top'] as const).map((k) => { const [y, r, pitch, roll] = T[k]; return new Egg([0, y, -2], r, pitch, 0, roll); }), D = (e: Egg) => e.outline(v);
+  const check = [0.42, 0.66, 0.86].map((lat, j) => Array.from({ length: 13 }, (_, i) => { const a = ((i + (j % 2) * 0.5) * 2 * Math.PI) / 13, c = Math.sqrt(1 - lat * lat), q = (7.4 - j * 0.8) * big; return fill(crown.decal([c * Math.sin(a), -lat, c * Math.cos(a)], [[0, -q], [q * 1.05, 0], [0, q], [-q * 1.05, 0]], v, 0.14), NAVY); }).join('')).join('');
   // (along each turn: a dark stripe, then a row of small diamonds)
   const row = (e: Egg, lat: number, m: number, q: number, from = 0) => Array.from({ length: m }, (_, i) => { const a = ((i + from) * 2 * Math.PI) / m, c = Math.sqrt(1 - lat * lat); return fill(e.decal([c * Math.sin(a), -lat, c * Math.cos(a)], [[0, -q], [q * 1.1, 0], [0, q], [-q * 1.1, 0]], v, 0.1), NAVY); }).join('');
-  const band = (e: Egg) => fill(e.belt(0.42, 3.6, v), NAVY) + row(e, -0.02, 18, 4.4) + fill(e.belt(-0.44, 3.6, v), NAVY);
+  const band = (e: Egg) => fill(e.belt(0.42, 3.6 * big, v), NAVY) + row(e, -0.02, 18, 4.4 * big) + fill(e.belt(-0.44, 3.6 * big, v), NAVY);
   const pull = (e: Egg, at: number[], w = 4) => at.map((a) => { const P: P2[] = []; for (let i = 0; i <= 10; i++) { const t = ((a + i * 5) * Math.PI) / 180, la = -0.5 + 0.05 * i, c = Math.sqrt(1 - la * la), q: P3 = [c * Math.sin(t), -la, c * Math.cos(t)]; if (e.face(q, v) < 0.02) return ''; P.push(v.at(e.pt(q, 1))); } return leaf(P, w, true); });
   const roll = (e: Egg, over: string, cast: (string | undefined)[]) => mass([D(e)], CREAM, { ...lit(round(e, v, 0.4), 'cloth', CREAM), over, cast });
   const back = roll(crown, check, [shift(D(top), 0, -6)]) + roll(top, fill(top.belt(0.1, 4, v), NAVY), [shift(D(one), 0, -6), shift(D(two), 0, -6), ...pull(top, [-60, 30, 110])])

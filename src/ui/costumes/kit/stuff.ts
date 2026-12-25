@@ -15,8 +15,9 @@ const LIGHT: P3 = [-0.52, -0.55, 0.65];
 /** A round thing under the light. `dark`: all of it that is in the shade; `end`: the line where that begins; `top`: the line where it is brightest. */
 export interface Turned { dark: string; end: P2[]; top: P2[]; mid: P2; size: number }
 
-/** Any surface seen from in front: row `i` of `n`, `u` degrees across it (-90 its left edge, 90 its right one). */
-function shaded(n: number, at: (i: number, u: number) => P3, least: number, spill: number): Turned {
+/** Any surface seen from in front: row `i` of `n`, `u` degrees across it (-90 its left edge, 90 its right one). `egg`: the middle of a closed one: its last rows lie
+ *  inside its outline when it is tipped, so what is all in the shade there runs on outwards. */
+function shaded(n: number, at: (i: number, u: number) => P3, least: number, spill: number, egg?: P2): Turned {
   const end: P2[] = [], top: P2[] = [], out: P2[] = [], all: P2[] = [];
   const light = (i: number, u: number) => {
     const h = 0.25, p = at(Math.max(0, i - h), u), q = at(Math.min(n, i + h), u), r = at(i, u - 1), s = at(i, u + 1), a = [s[0] - r[0], s[1] - r[1], s[2] - r[2]], b = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
@@ -28,7 +29,7 @@ function shaded(n: number, at: (i: number, u: number) => P3, least: number, spil
     // (from the right: the shade is all that hangs together with the far edge)
     for (let j = L.length - 1; j >= 0; j--) if (L[j] >= least) { last = j === L.length - 1 ? 90 : -88 + 4 * j + (4 * (L[j] - least)) / (L[j] - L[j + 1]); break; }
     const j = (bu + 88) / 4, [a, b, c] = [L[j - 1], L[j], L[j + 1]], more = j > 0 && j < L.length - 1 && a + c < 2 * b ? (2 * (a - c)) / (a - 2 * b + c) : 0; // (between the places looked at)
-    const p = at(i, last), e = at(i, 90), t = at(i, Math.max(-62, Math.min(62, bu + more))), w = at(i, -90); end.push(last <= -90 ? [w[0] - 30, w[1]] : last >= 90 ? [e[0] + 8, e[1]] : [p[0], p[1]]); out.push([e[0] + spill, e[1]]); top.push([t[0], t[1]]); all.push([w[0], w[1]], [e[0], e[1]]);
+    const p = at(i, last), e = at(i, 90), t = at(i, Math.max(-62, Math.min(62, bu + more))), w = at(i, -90); const off = (q: P3, by: number): P2 => { const x = q[0] - egg![0], y = q[1] - egg![1], l = Math.hypot(x, y) || 1; return [q[0] + (by * x) / l, q[1] + (by * y) / l]; }; end.push(last <= -90 ? egg ? off(w, 34) : [w[0] - 30, w[1]] : last >= 90 ? [e[0] + 8, e[1]] : [p[0], p[1]]); out.push(egg && last < 90 ? off(e, spill) : [e[0] + spill, e[1]]); top.push([t[0], t[1]]); all.push([w[0], w[1]], [e[0], e[1]]);
   }
   const E = soften(end, 3), o0 = out[0], o1 = out[n], xs = all.map((p) => p[0]), ys = all.map((p) => p[1]), wide = Math.max(...xs) - Math.min(...xs);
   // (it runs on past the first and the last row: what is drawn there is cut by the outline)
@@ -39,7 +40,7 @@ function shaded(n: number, at: (i: number, u: number) => P3, least: number, spil
 export function turned(o: Lathe | Egg | { pts: P3[]; w: number[] }, v: View, least = 0.3, o2: { from?: number; to?: number; spill?: number } = {}): Turned {
   const { from, to, spill = 60 } = o2;
   if (o instanceof Lathe) { const y0 = from ?? o.rows[0].y, y1 = to ?? o.rows[o.rows.length - 1].y, n = 22; return shaded(n, (i, u) => { const y = y0 + ((y1 - y0) * i) / n, r = o.at(y), e = Math.atan2(r.a * v.c, r.b * v.s) * 180 / Math.PI - 90, p = o.pt(e + u, y), q = v.at(p); return [q[0], q[1], v.z(p)]; }, least, spill); }
-  if (o instanceof Egg) { const n = 20; return shaded(n, (i, u) => { const a = ((i / n) * 172 - 86) * Math.PI / 180, b = u * Math.PI / 180, x = Math.cos(a) * Math.sin(b), z = Math.cos(a) * Math.cos(b), p = o.pt([x * v.c - z * v.s, Math.sin(a), x * v.s + z * v.c]), q = v.at(p); return [q[0], q[1], v.z(p)]; }, least, spill); }
+  if (o instanceof Egg) { const n = 20; return shaded(n, (i, u) => { const a = ((i / n) * 172 - 86) * Math.PI / 180, b = u * Math.PI / 180, x = Math.cos(a) * Math.sin(b), z = Math.cos(a) * Math.cos(b), p = o.pt([x * v.c - z * v.s, Math.sin(a), x * v.s + z * v.c]), q = v.at(p); return [q[0], q[1], v.z(p)]; }, least, spill, v.at(o.o)); }
   const P = o.pts.map((p): P3 => [...v.at(p), v.z(p)] as P3), m = P.length - 1, n = 22, at = (t: number): [P3, number] => { const x = Math.max(0, Math.min(m - 1e-6, t * m)), j = Math.floor(x), f = x - j, cr = (g: (q: number) => number) => { const [p, q, r, s] = [j - 1, j, j + 1, j + 2].map((k) => g(Math.max(0, Math.min(m, k)))); return 0.5 * (2 * q + (r - p) * f + (2 * p - 5 * q + 4 * r - s) * f * f + (3 * q - p - 3 * r + s) * f * f * f); }; return [[0, 1, 2].map((a) => cr((k) => P[k][a])) as P3, cr((k) => o.w[k])]; };
   return shaded(n, (i, u) => { const t = i / n, [c, w] = at(t), [a] = at(Math.max(0, t - 0.02)), [b] = at(Math.min(1, t + 0.02)), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, x = -(b[1] - a[1]) / l, y = (b[0] - a[0]) / l, side = x > 0 ? 1 : -1, r = u * Math.PI / 180; return [c[0] + side * x * w * Math.sin(r), c[1] + side * y * w * Math.sin(r), c[2] + w * Math.cos(r)]; }, least, spill);
 }
