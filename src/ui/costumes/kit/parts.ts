@@ -108,9 +108,9 @@ export function woolCuff(k: Kit, i: 0 | 1, t: Tone, o: { c?: number; open?: numb
   return { name: `wool${i}`, svg: mass([poly([...top, ...low])], t, { dx: -99, dy: 0, lit: [shift(poly([...top, T(16 * q, c), T(16 * q, -c)]), -10 * q, -5 * q)] }), on: `fore${i}`, cell: 40, placed: true };
 }
 /** A cloth cuff: a band on the sleeve's end, a wider cuff standing out of it with its own trim along the edge, the hand coming out under it. */
-export function clothCuff(k: Kit, i: 0 | 1, o: { tone: Tone; trim: string; w: [number, number]; long: number; band?: { tone: Tone; w: number; long: number }; name?: string }): Piece {
+export function clothCuff(k: Kit, i: 0 | 1, o: { tone: Tone; trim: string; w: [number, number]; long: number; back?: number; band?: { tone: Tone; w: number; long: number }; name?: string }): Piece {
   const [, e, W0] = k.F.arms[i], q = k.F.k, a = Math.atan2(W0[1] - e[1], W0[0] - e[0]), ux = Math.cos(a), uy = Math.sin(a), op = openTo(k, i), T = (l: number, w: number): P2 => [W0[0] + (ux * l - uy * w) * q, W0[1] + (uy * l + ux * w) * q];
-  const ring = (l: number, w: number) => Array.from({ length: 13 }, (_, j): P2 => { const y = -w + (2 * w * j) / 12; return T(l - op * w * 0.62 * (1 - (y / w) ** 2), y); }), tube1 = (l0: number, l1: number, w0: number, w1: number) => poly([...ring(l0, w0), ...ring(l1, w1).reverse()]), b = o.band, from = b ? b.long - 2 : 0, c = tube1(from - 2, from + o.long, o.w[0], o.w[1]), B = b ? tube1(-3, b.long, b.w * 0.97, b.w) : '';
+  const ring = (l: number, w: number) => Array.from({ length: 13 }, (_, j): P2 => { const y = -w + (2 * w * j) / 12; return T(l - op * w * 0.62 * (1 - (y / w) ** 2), y); }), tube1 = (l0: number, l1: number, w0: number, w1: number) => poly([...ring(l0, w0), ...ring(l1, w1).reverse()]), b = o.band, from = b ? b.long - 2 : 0, c = tube1(from - (o.back ?? 2), from + o.long, o.w[0], o.w[1]), B = b ? tube1(-3, b.long, b.w * 0.97, b.w) : '';
   return { name: o.name ?? `cuff${i}`, svg: mass([c], o.tone, { dx: -3.4, dy: -3.4, cast: [shift(B, ux * 3, uy * 3)] }) + line(poly(ring(from + o.long - 1.3, o.w[1] - 0.6), false), o.trim, 3 * q) + (b ? mass([B], b.tone, { dx: -3.4, dy: -3.2 }) : ''), on: `fore${i}`, cell: 40, placed: true };
 }
 /** How open to us a sleeve's end is: whether its hole is seen (above 0) or its hand comes over it. */
