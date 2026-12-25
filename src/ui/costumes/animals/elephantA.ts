@@ -192,7 +192,7 @@ function puffArt(j: number): string {
   const [x, y, r] = PUFFS[j], c: P2 = [PQ[0] + x, PQ[1] + y];
   const lumps = j ? [[0, 0, 1], [-0.5, 0.3, 0.6], [0.4, -0.35, 0.55]] : [[0, 0, 1], [-0.55, -0.5, 0.55], [0.1, -0.72, 0.5], [0.66, -0.4, 0.52], [0.78, 0.25, 0.5], [0.35, 0.7, 0.52], [-0.35, 0.72, 0.5], [-0.75, 0.15, 0.5]];
   const blob = lumps.map(([u, w, k]) => poly(oval(c[0] + u * r, c[1] + w * r, r * k, r * k, 22)));
-  return mass(blob, { c: '#FFFFFF', sh: '#C9C2DE', op: 0.3, hi: '#FFFFFF' }, { dx: -5, dy: -5 });
+  return mass(blob, { c: '#FFFFFF', sh: '#A9A3BC', op: 0.5, hi: '#FFFFFF' }, { dx: -8, dy: -10 });
 }
 /** The hide: his great ear pulled down over him like a tent pitched on the floor; its rolled top edge sits just under his eyes and
  * its hem spreads on the floor (drawn in world units at his feet, H = the top edge's height above the floor). */
@@ -220,7 +220,7 @@ const STANCE: Stance<SuitPose> = { deg: -36, pose: {
 
 // ---------- the scene
 /** Where the cloak-ear is hinged on the head: it swings round this so the fist on its edge goes where his hand goes. */
-const EAR_ROOT: P3 = [44, -36, -4], FL = { t: -9, th: 0, v: 0, s: 1 }, SG = { t: -9, x: 0, v: 0 }, BL = { t: -9, x: 0, v: 0 };
+const EAR_ROOT: P3 = [44, -36, -4], FL = { t: -9, th: 0, v: 0, s: 1 }, SG = { t: -9, x: 0, v: 0 }, BL = { t: -9, x: 0, v: 0 }, BZ = { at: -9, x: 0, y: 0 };
 const OPEN = 2.9, LOOP = 12.1;
 const T0 = { hide: OPEN + 0.35, peek: OPEN + 1.4, spot: OPEN + 2.25, open: OPEN + 3.0, hug: OPEN + 4.6, rear: OPEN + 6.7, blow: OPEN + 7.35, rock: OPEN + 8.2, settle: OPEN + 9.65, home: OPEN + 11.0 };
 const T = { ...T0, creep: T0.peek, touch: T0.spot, hold: T0.hide, burst: T0.hug + 0.1, pat: T0.settle + 1.15 };
@@ -320,13 +320,13 @@ export const elephantA: Costume = {
       { name: 'dust', svg: dust(F), on: 'dust', placed: true, cell: 40 },
       { name: 'tail', svg: tail, on: (p) => F.onChain('tail', p), cell: 7 },
       // (his far arm stays inside the cloak all the time: only the near hand acts)
+      ...PUFFS.map((_, j) => ({ name: `puff${j}`, svg: puffArt(j), on: 'blast', placed: true, cell: 40, fade: `puff${j}` })),
       { name: 'farEar', svg: farEarArt(v), on: 'chest', cell: 8, fade: 'flf' },
       { name: 'sail0', svg: sailArt(v, -1, 0.6), on: 'sail0', cell: 8, fade: 'sf' },
       { name: 'legFar', svg: mass([D[far]], HIDE, { dx: -10, dy: -6, cast: [shift(torso, 3, 9), pinch(v, legs[far])] }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far), wrap(far),
       { name: 'body', svg: mass([torso, D[near]], HIDE, { ...lit(shadeOf(TORSO, v, 0.36), 'cloth', HIDE), cast: [shift(collarD, 3, 8), pinch(v, legs[near])], inner: bib + folds, dusk: WARM }), deep: (x, y) => trunkDeep(x, y) * (1 - soft((y - 150) / 22)) + nearLeg(x, y) * soft((y - 150) / 22), on: (p) => (p[1] < 150 ? F.trunk(p[1]) : F.leg(near, p[0], p[1])), morph: [k.breath()], cell: 6.5 }, foot(near), wrap(near),
       { name: 'collar', svg: mass([collarD], ROSE, { dx: -99, dy: 0, lit: [shift(COLLAR.outline(v), -24, 6)], cast: [headShade(f, v, F.pose, 4, 13)] }), deep: deepLathe(COLLAR, v), on: 'chest', cell: 10 },
       'head',
-      ...PUFFS.map((_, j) => ({ name: `puff${j}`, svg: puffArt(j), on: 'blast', placed: true, cell: 40, fade: `puff${j}` })),
       { name: 'flap', svg: flapArt(v, ((w) => [w[0] - 6, w[1] - 46, w[2]] as P3)(F.wrist(1))), on: 'flp', cell: 8, fade: 'flf' },
       { name: 'sail', svg: sailArt(v), on: 'sail', cell: 8, fade: 'sf' },
       ...[...k.hand(1), k.arm(1, [21, 18.5, 16.5], HIDE), cuff(1)].map((x) => (typeof x === 'string' ? x : { ...x, fade: 'arf' })),
@@ -357,7 +357,7 @@ export const elephantA: Costume = {
       uneasy: { xp: 'wow', gaze: [-0.3, -1], act: { mouth: 'worry', lids: { l: [0, 0.2], r: [0, 0.2] } } },
       blown: { xp: 'wow', gaze: [0, -0.9], act: { mouth: 'gasp' } }, look: { xp: 'wow', gaze: [-1, 0.1], act: { mouth: 'oh' } }, look2: { xp: 'think', gaze: [1, 0], act: { mouth: 'oh' } }, dizzy: { xp: 'happy', gaze: [0.2, -0.4], act: { mouth: 'oh' } },
       snug: { xp: 'happy', gaze: [0, 0], act: { mouth: 'smile', lids: { l: [1, 1], r: [1, 1], arch: 0.7, shut: true } } },
-      grin: { xp: 'happy', gaze: [-0.6, -0.1], act: { mouth: 'smile' } }, part: { xp: 'excited', gaze: [-0.3, -0.2], act: { mouth: 'part' } },
+      grin: { xp: 'excited', gaze: [-0.6, -0.1], act: { mouth: 'smile' } }, part: { xp: 'excited', gaze: [-0.3, -0.2], act: { mouth: 'part' } },
     },
     // (the still: "come in": warm, one brow up, eyes to the space under the cloak)
     mood: [[0, 'curious'], [0.9, 'step'], [STEP.d, 'come'], [T.hide - 0.05, 'shy'], [T.peek, 'curious'], [T.spot - 0.05, 'uh'], [T.open, 'come'], [T.hug, 'laugh'], [T.hug + 0.5, 'snug'], [T.rear - 0.05, 'uneasy'], [T.blow, 'blown'], [T.rock, 'look'], [T.rock + 0.6, 'look2'], [T.settle + 0.1, 'grin'], [T.home, 'come']],
@@ -396,7 +396,7 @@ export const elephantA: Costume = {
         const b0 = C.bl ?? 0, bt = q.now - BL.t;
         if (bt <= 0 || bt > 0.1) Object.assign(BL, { x: b0, v: 0 }); else for (let k = 0, n = Math.ceil(bt / 0.004); k < n; k++) { const h = bt / n; BL.v += (130 * (b0 - BL.x) - 13 * BL.v) * h; BL.x += BL.v * h; }
         BL.t = q.now; const bl = BL.x, wrapped = bl > 0.52, on = g > 0.04 && bl < 0.85;
-        q.p.blf = wrapped ? 1 : 0; q.p.arf = wrapped ? 0 : 1; q.p.sf = on ? 1 : 0; q.p.tnt = tn ? 1 : 0; q.p.flf = on || tn || wrapped ? 0 : 1; q.p.lbf = on || wrapped ? 0 : 1;
+        q.p.blf = wrapped ? 1 : 0; q.p.arf = wrapped ? 0 : 1; q.p.sf = on ? 1 : 0; q.p.tnt = tn ? 1 : 0; q.p.flf = (on && g > 0.22) || tn || wrapped ? 0 : 1; q.p.lbf = on || wrapped ? 0 : 1;
         for (const [nm, d] of [['bl0', -1], ['bl1', 1]] as const) { const D = q.P[nm], u = Math.min(1.08, bl), r = (1 - u) * 18 * -d, sx = Math.max(0.12, 2 * u - 1) * (u < 0.5 ? -1 : 1) || 0.12; q.P[nm] = mat(mul(grown(turned(r), Math.max(0.06, 2 * u - 1), 1), D), [D[9], D[10], D[11]] as V3); void sx; }
         for (const [nm, d] of [['sail', 1], ['sail0', -1]] as const) { const D = q.P[nm], sc = d > 0 ? 0.9 + 0.1 * g : 0.62 + 0.38 * g, r = ((1 - Math.min(1.1, g)) * 34 - 26 * (C.sup ?? 0)) * d; let M = mat(mul(grown(turned(r), sc, sc), D), [D[9], D[10], D[11]] as V3);
           { const gy = puff(q.F)[1], low = M[10] + Math.abs(M[3]) * 330 + M[4] * 200, top = M[10]; if (low > gy - 4 && low > top + 1) { const k = Math.max(0.5, (gy - 4 - top) / (low - top)); M = mat(mul(grown(turned(0), 1, k), M), [M[9], M[10], M[11]] as V3); } }
@@ -425,8 +425,12 @@ export const elephantA: Costume = {
       }
       { const T8 = q.K.trunk.p, a = T8[7], b = T8[8]; P.blast = mat(turned((Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI), [b[0], b[1], 0] as V3); }
       // (the blast: each puff shows a moment after the one before, then thins away)
-      for (let j = 0; j < 4; j++) { const u = (q.t - T.blow - 0.1 - (j ? 0.08 : 0)) / 0.55; q.p[`puff${j}`] = u > 0 && u < 1 ? 1 : 0; }
-      { const u = Math.max(0, Math.min(1, (q.t - T.blow - 0.1) / 0.55)), sc = 0.3 + 0.62 * (1 - (1 - u) ** 3); P.blast = mat(mul(grown(turned(0), sc, sc), P.blast), [P.blast[9] - 30, P.blast[10] + 70, 0] as V3); }
+      for (let j = 0; j < 4; j++) { const u = (q.t - T.blow - 0.1 - (j ? 0.08 : 0)) / 0.9; q.p[`puff${j}`] = u > 0 && u < 1 ? Math.min(1, (1 - u) / 0.35) : 0; }
+      { // (the burst leaves the tip where it was blown, then drifts off up to the left, spreading as it thins)
+        const u = Math.max(0, Math.min(1, (q.t - T.blow - 0.1) / 0.9)), sc = 0.3 + 0.7 * (1 - (1 - u) ** 3);
+        if (q.t < T.blow + 0.1 || BZ.at !== T.blow) Object.assign(BZ, { at: q.t >= T.blow + 0.1 ? T.blow : -9, x: P.blast[9] - 50, y: P.blast[10] + 40 });
+        const e = 1 - (1 - u) ** 2; P.blast = mat(mul(grown(turned(0), sc, sc), turned(0)), [BZ.x - 120 * e, BZ.y - 50 * e, 0] as V3);
+      }
       watch(q, [[0, 0], [0.9, 1], [STEP.d, 1], [T.creep, 2], [T.touch, 3], [T.burst, 1], [T.rear, 2], [T.settle, 1], [T.pat, 3], [T.home + 0.3, 1]], [1.2, T.creep - 0.1, T.settle + 0.3, T.home + 0.1]);
       void line;
     },
