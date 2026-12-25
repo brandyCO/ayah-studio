@@ -5,12 +5,15 @@
 // Her feeling: it smells too good to stop. The joke: it makes her sneeze, and the flowers are blown off her dress.
 import { Egg, Lathe, View, curve, fill, inside, leaf, line, mass, oval, poly, shift, soften, tube, type P2, type P3, type Tone } from '../../costume3d';
 import { HEAD_D, headShade, type Fig } from '../common';
-import { HEAD, deepLathe, type Art, type Costume, type Kit, type Piece, type Pose } from '../kit/build';
-import { D, flat, mix, soft, type Frame, type Stance, type SuitPose } from '../kit/frame';
+import { HEAD, deepLathe, type Art, type Costume, type Kit, type Now, type Piece } from '../kit/build';
+import { D, Frame, flat, grown, mix, near, soft, turned, type Stance, type SuitPose } from '../kit/frame';
 import { bareDeep, bareFace, clothCuff, legTube, n2 as n } from '../kit/parts';
 import { cuffLine, elbowFolds, inkArm, lit, turned as round } from '../kit/stuff';
 import { shoe } from './kurdish2';
-import type { V3 } from '../../rig/skeleton';
+import { reach, type Reach } from '../kit/real';
+import { step, strides } from '../kit/steps';
+import { mat, place, type Mat, type V3 } from '../../rig/skeleton';
+import type { Beat, Feel } from '../../rig/act';
 import type { Weights } from '../../rig/mesh';
 
 const ROSE: Tone = { c: '#E8437F', sh: '#560A55', op: 0.46, hi: '#FFA6BE', back: '#C452A6', ink: '#470A38' }, INDIGO: Tone = { c: '#3F42B0', sh: '#150B4E', op: 0.52, hi: '#8E9BF2', back: '#6E5AD0', ink: '#170E45' }, GOLD: Tone = { c: '#FBB43E', sh: '#8A2A1C', op: 0.5, hi: '#FFE9A8', back: '#E88A4E', ink: '#4A1420', inkW: 1.1 };
@@ -133,30 +136,178 @@ function tuft(): string {
   return L.map((d) => mass([d], LEAF, { dx: -3, dy: -2 })).join('');
 }
 
+// ---------- where the cloth is: from her belt, from the hem that swings, from the corner in her hand
+const onSkirt = (F: Frame, p: V3): Weights => {
+  const [[, y0], [, y1]] = F.body([0, 106, 0], [0, 140, 0]), u = soft((p[1] - y0) / (y1 - y0)), g = 1 - soft((Math.hypot(p[0] - CORNER[0], (p[1] - CORNER[1]) * 0.8) - 5) / 82);
+  return [['grab', g], ...F.trunk(p[1]).map(([q, w]): [string, number] => [q, w * (1 - u) * (1 - g)]), ...F.onChain('skirt', p).map(([q, w]): [string, number] => [q, w * u * (1 - g)])];
+};
+/** Specks of gold from the bells, on their way to her nose; the breath of the sneeze. Both round 0,0. */
+const pollen = () => ([[0, 0, 3.4], [9, -7, 2.6], [16, 4, 3], [-9, 6, 2.4], [5, 11, 2.2], [23, -4, 2.2], [-3, -12, 2]] as P3[]).map(([x, y, r]) => fill(poly(oval(x, y, r + 1.3, r + 1.3, 16)), '#B85A12') + fill(poly(oval(x, y, r, r, 16)), '#FFD23E')).join('');
+const gust = () => ([[[0, -10], [-34, -24], [-78, -30], [-104, -18]], [[-4, 2], [-44, 2], [-96, 6], [-132, 0]], [[0, 14], [-30, 24], [-66, 36], [-88, 32]]] as P2[][]).map((q, i) => fill(leaf(soften(q, 8), [10, 13, 9][i], true), '#FFFFFF')).join('');
+
+// ---------- the scene
+const O = 2.15, LOOP = 9.6;
+const T = { stop: 1.05, pop: 0.92, grow: 1.42, smell: O + 0.35, tickle: O + 1.2, in1: O + 1.5, in2: O + 2.05, sneeze: O + 2.66, up: O + 3.24, look: O + 3.86, gasp: O + 4.2, call: O + 4.86, shake: O + 5.16, joy: O + 5.62, nose: O + 6.86, hold: O + 7.12, hop: O + 7.86, laugh: O + 8.32, back: O + 9.1 };
+const FRAME = new Frame(STANCE, [0, 32], [16]);
+type Q = Record<string, number>;
+const TRUNK: Q = { px: 0, py: 0, up: 0, roll: 0, bend: 0, bend2: 0, twist: 0, tall: 1.06, press: 0, hr: 0, hy: 0, hp: 0, hx: 0, hh: 0, s0: 0, s1: 0 };
+/** A whole pose: her body, and where her hands are. */
+const pose = (at: number, d: number, feel: Feel, body: Q, h0: Reach, h1: Reach, lag?: Q): Beat<string> => ({ at, in: d, feel, to: reach(FRAME, { ...TRUNK, ...body }, [h0, h1]), lag });
+const feet = (at: number, d: number, feel: Feel, to: Q): Beat<string> => ({ at, in: d, feel, to });
+const SMELL: [Q, Reach, Reach] = [{ px: -14, py: -4, tall: 1.07, roll: -9, bend: -6, bend2: -5, hr: -7 }, { at: [-100, 52], z: 18, turn: 12 }, { at: [106, 110], z: -6 }];
+
+/** Where each flower goes when it is blown off, and how it comes home: hops from place to place, each in its own way. */
+type Way = 'home' | 'nose' | 'lily' | 'band' | 'other' | P2;
+interface Hop { at: number; in: number; to: Way; high: number; /** Turns it makes on the way. */ spin?: number; /** How hard it lands. */ hit?: number }
+const blown = (d: number, to: P2, high: number, spin: number, long = 0.44): Hop => ({ at: T.sneeze + 0.05 + d, in: long, to, high, spin, hit: 1.2 });
+const FLOOR = 199, WAYS: Hop[][] = [
+  // (quick and small: does not wait to be called, three little hops)
+  [blown(0, [-150, FLOOR], 36, -1), { at: T.call - 0.22, in: 0.2, to: [-118, FLOOR], high: 26 }, { at: T.call + 0.04, in: 0.2, to: [-92, FLOOR], high: 26 }, { at: T.call + 0.3, in: 0.26, to: 'home', high: 34 }],
+  // (the big one: gathers itself, one great leap, lands so that she feels it)
+  [blown(0.03, [-206, FLOOR + 3], 84, -2, 0.5), { at: T.shake + 0.3, in: 0.44, to: 'home', high: 170, spin: 1, hit: 2.2 }],
+  // (goes to the wrong place first, looks, hops over)
+  [blown(0.05, [-178, FLOOR - 5], 60, 2), { at: T.shake + 0.1, in: 0.3, to: [-120, FLOOR], high: 44 }, { at: T.shake + 0.46, in: 0.34, to: 'other', high: 90 }, { at: T.shake + 1.12, in: 0.22, to: 'home', high: 26 }],
+  // (by way of the lily and her headband, and down her sleeve)
+  [blown(0.02, [-234, FLOOR - 3], 120, -2, 0.54), { at: T.shake + 0.52, in: 0.4, to: 'lily', high: 60, spin: -1 }, { at: T.shake + 1.02, in: 0.3, to: 'band', high: 46 }, { at: T.shake + 1.46, in: 0.36, to: 'home', high: 30, spin: 1 }],
+  // (blown up out of sight; the last, she misses it; it comes down on her nose)
+  [{ at: T.sneeze + 0.06, in: 0.5, to: [-70, -330], high: 20, spin: 2 }, { at: T.nose - 0.46, in: 0.46, to: 'nose', high: -40, spin: 1, hit: 0.7 }, { at: T.hop, in: 0.4, to: 'home', high: 64, spin: -1 }],
+  [blown(0.07, [-122, FLOOR + 2], 130, 2, 0.5), { at: T.shake + 0.24, in: 0.24, to: [-84, FLOOR + 2], high: 40 }, { at: T.shake + 0.56, in: 0.36, to: 'home', high: 110, spin: 1 }],
+];
+/** The place where each flower goes that goes to the wrong one first. */
+const OTHER = 4;
+const spring = (u: number, k = 1) => (u <= 0 ? 0 : Math.exp(-u * 9) * Math.sin(u * 30) * k);
+function flowers({ t, P, p, K, F, C }: Now) {
+  const M = (b: string): Mat => { const [c, j] = b.split('.'); return j ? K[c].m[+j] : P[b]; }, at = (q: V3): V3 => { const o: V3 = [0, 0, 0]; for (const [b, w] of onSkirt(F, q)) if (w > 1e-4) { const x = place(M(b), F.rests[b], q); o[0] += x[0] * w; o[1] += x[1] * w; } return o; };
+  const home = (i: number): [V3, number] => { const [x, y] = FLOWERS[i], a = at([x, y, 0]), b = at([x + 8, y, 0]); return [a, Math.atan2(b[1] - a[1], b[0] - a[0]) / D]; }, inHead = (x: number, y: number): V3 => { const [q] = F.inHead([x, y, 56]); return place(P.head, F.head, [q[0], q[1], 0]); };
+  const lily = place(P.hand0, F.rests.hand0, holdAt(F)), stand = (w: Way, i: number): [V3, number] => w === 'home' ? home(i) : w === 'other' ? home(OTHER) : w === 'nose' ? [inHead(0, 14), C.hr * 0.5] : w === 'band' ? [add3(inHead(-6, -66), 0, -10), C.hr] : w === 'lily' ? [[lily[0] + 6, lily[1] - 118, 0], 0] : [[w[0], w[1], 0], 0];
+  FLOWERS.forEach(([, , r, , , w], i) => {
+    const say = (n: 0 | 1 | 2, q: V3 = [0, 0, 0], a = 0, sx = 1, sy = 1) => { p[`fs${i}`] = n; P[`fly${i}`] = mat(grown(turned(a), sx, sy), q); };
+    if (t < O) {
+      // (she comes in a plain dress; they come out on it one after another, from the hem up)
+      const u = (t - T.pop - i * 0.075) / 0.2; if (u <= 0) return say(0); if (u > 2.2) return say(1); const s = Math.min(1, u * 1.5) + spring(u * 0.22, 0.9), [q, a] = home(i); return say(2, q, a - 60 * Math.max(0, 1 - u), s * w, s);
+    }
+    const W = WAYS[i], k = W.findIndex((h) => t < h.at + h.in); let n = k < 0 ? W.length : k; const h = W[n];
+    const last = W[n - 1], rest = last ? t - last.at - last.in : 9, going = h && t >= h.at;
+    if (!going) {
+      const to = last?.to ?? 'home', [q, a] = stand(to, i); if (to === 'home' && rest > 0.4) return say(1);
+      const sq = spring(rest, 0.5 * (last?.hit ?? 1)), floor = Array.isArray(to), lies = floor && n === 1 ? 1 - soft((t - (T.gasp + 0.1 + i * 0.07)) / 0.16) : 0, gather = h ? soft((t - h.at + 0.14) / 0.12) * 0.3 : 0, up = 1 - 0.56 * lies, sy = up * (1 - sq - gather), sx = 1 + (sq + gather) * 0.6 + lies * 0.12;
+      // (on the floor it sits with its lower edge down, and rocks a little: it lives)
+      return say(2, [q[0], q[1] - (floor ? r * sy * 0.92 : 0), 0], floor ? Math.sin(t * 9 + i * 2) * 5 * (1 - lies) : a, sx * (to === 'home' ? w : 1), sy);
+    }
+    const u = (t - h.at) / h.in, [a0, r0] = stand(last?.to ?? 'home', i), [b0, r1] = stand(h.to, i), low = (x: Way | undefined) => (Array.isArray(x) ? r * 0.92 : 0), e = h.high < 0 ? u ** 1.6 : u, x = mix(a0[0], b0[0], u), y = mix(a0[1] - low(last?.to), b0[1] - low(h.to), e) - Math.abs(h.high) * 4 * u * (1 - u) * (h.high < 0 ? 0 : 1), sp = h.spin ?? 0, tip = Math.cos(u * Math.PI * 2 * Math.abs(sp)), long = 0.16 * Math.abs(1 - 2 * u);
+    say(2, [x + (h.high < 0 ? 26 * Math.sin(u * 9) * (1 - u) : 0), y, 0], mix(r0, r1, u) + sp * 200 * soft(u) + (sp ? 0 : (b0[0] - a0[0]) * 0.25 * Math.sin(Math.PI * u)), Math.max(0.3, Math.abs(tip)) * (1 - long * 0.5), 1 + long);
+  });
+}
+const add3 = (q: V3, x: number, y: number): V3 => [q[0] + x, q[1] + y, 0];
+
+const SHUT = (arch: number, a = 0.7) => ({ l: [a, a] as [number, number], r: [a, a] as [number, number], arch, shut: true }), HALF = (a = 0.4, arch = 0) => ({ l: [a, a] as [number, number], r: [a, a] as [number, number], arch });
+const arrives = (i: number) => { const h = WAYS[i][WAYS[i].length - 1]; return h.at + h.in; };
+const PLAY: Costume['play'] = {
+  open: O, loop: LOOP, base: {}, breaths: 3,
+  beats: [
+    // ---- in on her own feet, the skirt swept along; stop; the flowers come out, the lily grows out of her fist
+    pose(0.001, 0.01, 'soft', { roll: -9, bend: -3, bend2: -2, tall: 1.04, hr: 4 }, { at: [-92, 86], z: 18 }, { at: [116, 96], z: -16 }),
+    pose(T.stop - 0.12, 0.26, 'pop', { px: 12, py: 12, roll: 7, bend: 5, bend2: 3, tall: 1, hr: -4, hp: -4 }, { at: [-96, 92], z: 18 }, { at: [120, 108], z: -6 }), feet(T.stop - 0.1, 0.2, 'soft', { heel0: -16 }), feet(T.stop + 0.24, 0.12, 'soft', { heel0: 0 }),
+    pose(T.grow - 0.12, 0.3, 'pop', { px: -6, py: -12, roll: -2, tall: 1.12, hr: -6, hh: -3, s0: -4 }, { at: [-106, 6], z: 10, turn: 0 }, { at: [118, 88], z: -6 }), feet(T.grow - 0.1, 0.24, 'pop', { heel0: 26, heel1: 26 }), feet(T.grow + 0.32, 0.2, 'soft', { heel0: 0, heel1: 30 }),
+    pose(T.grow + 0.38, 0.32, 'soft', ...SMELL),
+    // ---- she cannot stop smelling it: two sniffs, nearer each time
+    pose(T.smell, 0.22, 'soft', { px: -20, py: -7, tall: 1.1, roll: -11, bend: -7, bend2: -6, hr: -9, hh: -3, s0: -4, s1: -4 }, { at: [-92, 50], z: 18, turn: 14 }, { at: [106, 108], z: -6 }),
+    pose(T.smell + 0.36, 0.24, 'soft', { px: -24, py: -9, tall: 1.12, roll: -12, bend: -8, bend2: -7, hr: -11, hh: -4, s0: -6, s1: -6 }, { at: [-88, 48], z: 18, turn: 16 }, { at: [108, 106], z: -6 }),
+    // ---- something tickles
+    pose(T.tickle, 0.16, 'pop', { px: -8, py: 2, tall: 1.03, roll: -3, bend: -2, hr: 6, hh: 1 }, { at: [-112, 58], z: 14, turn: -4 }, { at: [106, 112], z: -4 }), feet(T.tickle, 0.2, 'soft', { heel1: 8 }),
+    // ---- in ... in ... each breath lifts her chest and shoulders and leans her further back
+    pose(T.in1, 0.26, 'soft', { px: 14, py: -7, tall: 1.12, roll: 5, bend: 6, bend2: 4, hr: 8, hh: -3, s0: -7, s1: -7 }, { at: [-120, 54], z: 16, turn: -6 }, { at: [102, 106], z: -6 }), feet(T.in1, 0.24, 'soft', { heel0: -20, heel1: 0 }),
+    pose(T.in1 + 0.36, 0.16, 'soft', { px: 10, py: -2, tall: 1.07, roll: 3, bend: 3, bend2: 2, hr: 5, s0: -3, s1: -3 }, { at: [-118, 60], z: 16, turn: -8 }, { at: [102, 110], z: -6 }),
+    pose(T.in2, 0.24, 'soft', { px: 25, py: -13, tall: 1.18, roll: 10, bend: 9, bend2: 7, hr: 15, hh: -5, s0: -11, s1: -11 }, { at: [-114, 26], z: 8, turn: 8 }, { at: [98, 88], z: -10 }), feet(T.in2, 0.22, 'soft', { y0: -24, x0: 12, heel0: -10, heel1: 6 }),
+    // ---- TSHOO: folded from the hips, the front foot catches her, the back leg flies up
+    pose(T.sneeze, 0.12, 'snap', { px: -42, py: 26, tall: 0.93, roll: -23, bend: -17, bend2: -13, hr: -14, hh: 5, press: 0.02 }, { at: [-120, 84], z: 10, turn: -46 }, { at: [108, 86], z: -26 }, { s0: 0, s1: 0, a0: 0.03, b0: 0.06, w0: 0.08, a1: 0.05, b1: 0.09, w1: 0.12 }), feet(T.sneeze, 0.12, 'soft', { x0: -34, y0: 0, heel0: 0 }), feet(T.sneeze + 0.02, 0.18, 'pop', { x1: 26, y1: -50, heel1: 10 }),
+    // ---- up again, all in a daze; one eye first
+    pose(T.up, 0.34, 'pop', { px: 8, py: 6, tall: 1, roll: 5, bend: 3, bend2: -4, hr: -10, hh: 3, s0: 5, s1: 5 }, { at: [-104, 92], z: 16, turn: -14 }, { at: [104, 116], z: 4 }), feet(T.up - 0.06, 0.26, 'soft', { x1: -14, y1: 0, heel1: 0 }), ...step(0, T.up + 0.2, 6, { in: 0.24, lift: 16 }),
+    // ---- where have they gone? she leans over and looks down at her dress
+    pose(T.look, 0.26, 'soft', { px: 6, py: 10, tall: 0.98, roll: 7, bend: 5, bend2: 4, hr: 12, hy: 18, hh: 5, twist: 14 }, { at: [-112, 70], z: 14, turn: -10 }, { at: [118, 88], z: 4 }),
+    pose(T.gasp, 0.16, 'snap', { px: 12, py: -10, up: 13, tall: 1.14, roll: 4, bend: 2, hr: -2, hh: -5, s0: -10, s1: -10, hy: 6 }, { at: [-120, 22], z: 8, turn: -12 }, { at: [126, 66], z: -4 }), feet(T.gasp, 0.14, 'soft', { heel0: 30, heel1: 30, x1: -4 }),
+    feet(T.gasp + 0.2, 0.14, 'drift', { up: 0, py: 4, x0: -6, x1: 10, heel0: 0, heel1: 0 }), feet(T.gasp + 0.36, 0.18, 'soft', { py: -3 }),
+    // ---- she bends down to them, calls, gathers herself, and shakes the skirt up high
+    pose(T.call, 0.22, 'soft', { px: -10, py: 34, tall: 0.92, twist: -18, roll: -5, bend: -9, bend2: -6, hr: -2, hh: 3 }, { at: [-116, 70], z: 12, turn: -16 }, { at: [116, 142], z: 12 }), feet(T.call, 0.22, 'soft', { x0: -24, x1: 18, heel1: 18 }),
+    pose(T.shake, 0.2, 'pop', { px: 2, py: -16, tall: 1.13, twist: 10, roll: 4, bend: 4, bend2: 3, hr: -4, s1: -6 }, { at: [-118, 40], z: 12, turn: -4 }, { at: [130, 60], z: -2 }, { a1: 0, b1: 0.03, w1: 0.09 }), feet(T.shake, 0.2, 'pop', { heel0: 24, heel1: 24, x1: 6, x0: -8 }),
+    pose(T.shake + 0.24, 0.2, 'soft', { px: 0, py: 0, tall: 1.03, roll: -2, bend: -2, hr: -5 }, { at: [-116, 48], z: 12, turn: -6 }, { at: [126, 88], z: 4 }), feet(T.shake + 0.24, 0.2, 'soft', { heel0: 0, heel1: 8 }),
+    // ---- up on her toes: they are all coming
+    pose(T.joy, 0.26, 'pop', { px: 4, py: -24, tall: 1.14, roll: -4, bend: -4, bend2: -3, hr: 7, hh: -2, s0: -4, s1: -4 }, { at: [-108, -6], z: 8, turn: 2 }, { at: [124, 72], z: -4 }), feet(T.joy, 0.24, 'pop', { x0: 14, x1: -14, heel0: 34, heel1: 34 }),
+    // ---- one is missing: she counts, looks up ...
+    pose(T.shake + 1.52, 0.28, 'soft', { px: 14, py: 2, tall: 1.05, roll: 8, bend: 3, bend2: 3, hr: 10, hy: 10 }, { at: [-112, 60], z: 14, turn: -8 }, { at: [112, 104], z: 4 }), feet(T.shake + 1.52, 0.26, 'soft', { heel0: 0, heel1: 0, x0: -8, x1: 6 }),
+    // ---- ... and there it is, on her nose
+    pose(T.nose, 0.12, 'snap', { px: 8, py: 14, tall: 0.97, roll: 3, bend: 0, bend2: -2, hr: -3, hh: 4, s0: -4, s1: -4 }, { at: [-118, 60], z: 12, turn: -10 }, { at: [118, 100], z: 4 }),
+    // ---- not again: she holds her breath on one leg
+    pose(T.hold, 0.3, 'soft', { px: 26, py: -8, tall: 1.13, roll: 9, bend: 5, bend2: 4, hr: 4, hh: -4, s0: -10, s1: -10 }, { at: [-124, 56], z: 4, turn: -4 }, { at: [124, 78], z: -10 }), feet(T.hold, 0.26, 'soft', { y0: -44, x0: 14, heel0: -6, x1: -4 }),
+    // ---- it hops home by itself; all the air goes out of her
+    pose(T.hop + 0.08, 0.36, 'soft', { px: -2, py: 13, tall: 0.96, roll: -3, bend: -4, bend2: -4, hr: -8, hh: 6, s0: 7, s1: 7 }, { at: [-106, 92], z: 16, turn: -12 }, { at: [106, 120], z: 4 }), feet(T.hop + 0.08, 0.28, 'soft', { y0: 0, x0: -10, heel0: 0, x1: 0 }),
+    // ---- and laughs at herself
+    pose(T.laugh, 0.26, 'pop', { px: 10, py: -6, tall: 1.08, roll: 8, bend: 5, bend2: 5, hr: 9, hh: -2, s0: -3, s1: -3 }, { at: [-122, 56], z: 12, turn: -8 }, { at: [112, 104], z: 0 }), feet(T.laugh, 0.24, 'soft', { heel0: -18 }),
+    pose(T.back, 0.34, 'soft', ...SMELL), feet(T.back, 0.3, 'soft', { heel0: 0, heel1: 30, x0: 0, x1: 0 }),
+  ],
+  faces: {
+    warm: { xp: 'happy', gaze: [-0.62, -0.08], act: { mouth: 'cheer' } }, near: { xp: 'happy', gaze: [-0.95, 0.1], act: { mouth: 'smile' } }, bliss: { xp: 'happy', act: { mouth: 'smile', lids: SHUT(1) } }, tickle: { xp: 'wow', gaze: [-0.8, 0.5], act: { mouth: 'wobble' } },
+    in1: { xp: 'wow', gaze: [-0.4, -0.5], act: { mouth: 'part', lids: HALF(0.42) } }, in2: { xp: 'happy', act: { mouth: 'gasp', lids: SHUT(-0.5) } }, tshoo: { xp: 'happy', act: { mouth: 'blow', lids: SHUT(-0.8) } },
+    daze: { xp: 'happy', act: { mouth: 'wobble', lids: SHUT(-0.2) } }, peek: { xp: 'wow', gaze: [0.1, 0.4], act: { mouth: 'wobble', lids: HALF(0.4) } }, look: { xp: 'wow', gaze: [0.3, 0.95], act: { mouth: 'part' } }, gasp: { xp: 'wow', gaze: [0.25, 0.9], act: { mouth: 'gasp' } }, there: { xp: 'wow', gaze: [-0.95, 0.75], act: { mouth: 'oh' } },
+    call: { xp: 'excited', gaze: [-0.9, 0.6], act: { mouth: 'cheer' } }, joy: { xp: 'excited', gaze: [0.1, 0.9], act: { mouth: 'cheer' } }, count: { xp: 'wow', gaze: [0.3, 0.9], act: { mouth: 'part' } }, sky: { xp: 'wow', gaze: [-0.3, -0.95], act: { mouth: 'part' } }, nose: { xp: 'wow', gaze: [0, 0.6], act: { mouth: 'flat' } },
+    hold: { xp: 'happy', act: { mouth: 'puff', lids: SHUT(-0.6) } }, phew: { xp: 'happy', act: { mouth: 'blow', lids: SHUT(-0.2) } }, laugh: { xp: 'happy', act: { mouth: 'cheer', lids: SHUT(1) } },
+  },
+  mood: [[0, 'warm'], [T.pop, 'joy'], [T.grow, 'warm'], [O, 'near'], [T.smell, 'bliss'], [T.tickle - 0.02, 'tickle'], [T.in1, 'in1'], [T.in2, 'in2'], [T.sneeze, 'tshoo'], [T.up + 0.02, 'daze'], [T.up + 0.36, 'peek'], [T.look, 'look'], [T.gasp, 'gasp'], [T.gasp + 0.38, 'there'], [T.call, 'call'], [T.joy + 0.1, 'joy'], [T.shake + 1.54, 'count'], [T.shake + 1.76, 'sky'], [T.nose, 'nose'], [T.hold + 0.04, 'hold'], [T.hop + 0.12, 'phew'], [T.laugh, 'laugh'], [T.back, 'near']],
+  hands: [[[0, 'fist']], [[0, 'pinch']]],
+  play({ t, C, beats: go }) {
+    if (t < T.stop + 0.1) { const u = Math.min(1, t / T.stop); strides(t, C, 350 * (1 - u) ** 1.4, [[360, [0.02, 0.24, 210], [0.46, 0.68, 44], [0.9, 1.06, 0]], [290, [0.24, 0.46, 116], [0.68, 0.9, 0]]]); C.py -= 7 * Math.abs(Math.sin((t / 0.22) * Math.PI)) * (1 - u); }
+    // (the breath held: it trembles more and more)
+    const held = Math.max(0, Math.min(1, (t - T.in2 - 0.16) / 0.4)) * (t < T.sneeze ? 1 : 0) + Math.max(0, Math.min(1, (t - T.hold - 0.2) / 0.4)) * (t < T.hop ? 1 : 0), s = Math.sin(t * 2 * Math.PI * 13) * held; C.px += s * 1.5; C.hr += s * 1.2; C.w0 += s * 3; C.b1 += s * 1.5;
+    const ha = go(T.laugh + 0.2, 3, 0.18); C.py += ha * 2.4; C.s0 -= ha * 3; C.s1 -= ha * 3; C.hh += ha * 2;
+    // (each one that comes home is felt)
+    for (let i = 0; i < 6; i++) { const q = spring(t - arrives(i), i === 1 ? 13 : 5); C.py += q; C.px += q * 0.3; }
+  },
+  own(q) {
+    const { t, P, p, F, C } = q; flowers(q);
+    // ---- the lily grows out of her fist; its bells hang, each by its own thread
+    const g = t < O ? soft((t - T.grow) / 0.16) * (1 + spring(t - T.grow - 0.1, 0.5)) : 1, k = Math.max(0.001, g), L = P.lily, a = Math.atan2(L[3], L[0]) / D;
+    P.lily = Float64Array.from(L, (x, i) => (i < 9 ? x * k : x)); HUNG.forEach(([, , , s], j) => { P[`bl${j}`] = mat(grown(turned(a + near((p.bells / D) * (0.6 + 0.2 * ((j * 3) % 5)), 0) * 0.8), k, k), place(P.lily, F.rests.lily, F.rests[`bl${j}`])); void s; });
+    const b = t < O ? Math.max(0, Math.min(1, (t - T.pop - 0.5) / 0.14)) : 1, B = P.bloom, bs = Math.max(0.001, b * (1 + (t < O ? spring(t - T.pop - 0.58, 0.5) : 0))); P.bloom = Float64Array.from(B, (x, i) => (i < 9 ? x * bs : x));
+    // ---- gold dust from the bells to her nose, and what comes out of it
+    const nose = place(P.head, F.head, [...F.inHead([0, 14, 58])[0].slice(0, 2), 0] as V3), bell = place(P.lily, F.rests.lily, [holdAt(F)[0] + 14, holdAt(F)[1] - 50, 0]), u = (t - T.smell - 0.4) / (T.tickle - T.smell - 0.38);
+    p.pollen = u > 0 && u < 1.1 ? Math.min(1, u * 5) * Math.min(1, (1.1 - u) * 6) : 0; P.pollen = mat(grown(turned(u * 70), 1 - 0.45 * Math.max(0, u), 1 - 0.45 * Math.max(0, u)), [mix(bell[0], nose[0] - 4, soft(u)), mix(bell[1], nose[1], soft(u)) + Math.sin(u * 7) * 5, 0]);
+    const w = (t - T.sneeze - 0.03) / 0.3; p.gust = w > 0 && w < 1 ? 0.92 * (1 - w * w) : 0; P.gust = mat(grown(turned(-34 + C.hr * 0.2), 0.45 + 0.8 * soft(w), 0.7 + 0.3 * w), [nose[0] - 26 - 60 * Math.max(0, w), nose[1] + 24 + 30 * Math.max(0, w), 0]);
+  },
+};
+
 export const woman2: Costume = {
   id: 'kurdishDress2', who: { body: 1, skin: 2, hair: 0, beard: 0 }, stance: STANCE, heads: [0, 32], swaps: [16],
   chains: (F) => ({
     skirt: { on: 'pelvis', s: { pts: F.body([0, 118, 0], [0, 140, 0], [0, 162, 0], [0, 184, 0], [0, 207, 0]).map(flat), firm: [21, 13], keep: 0.34, most: 0.4, weight: 420, hangs: true, turn: 0.08 } },
     veil: { on: 'neck', s: { pts: veilLine(F), firm: [15, 9], keep: 0.4, most: 0.6, weight: 560, hangs: true, turn: 0.6 } }, bell0: bellChain(F, 0), bell1: bellChain(F, 1),
+    bells: { on: 'lily', swing: 'bells', s: { pts: [-84, -66, -48].map((y): V3 => [holdAt(F)[0] + 4, holdAt(F)[1] + y, 0]), firm: [9, 7], keep: 0.22, most: 1.1, weight: 700, hangs: true } },
     drops: { on: 'head', swing: 'drops', s: { pts: F.inHead([0, -37, 60], [0, -27, 60], [0, -17, 60]).map(flat), firm: [10, 8], keep: 0.3, most: 0.8, weight: 700 } },
   }),
-  own: (F) => ({ crown: { on: 'head', at: F.inHead([0, -52, 0])[0] }, lily: { on: 'hand0', at: holdAt(F) }, grab: { on: 'hand1', at: [CORNER[0], CORNER[1], 0] } }),
+  own: (F) => ({
+    crown: { on: 'head', at: F.inHead([0, -52, 0])[0] }, bloom: { on: 'head', at: F.inHead([30, -56, 56])[0] }, lily: { on: 'hand0', at: holdAt(F) }, grab: { on: 'hand1', at: [CORNER[0], CORNER[1], 0] },
+    ...Object.fromEntries(HUNG.map(([x, y], j) => [`bl${j}`, { on: 'lily', at: [holdAt(F)[0] + x, holdAt(F)[1] + y, 0] as V3 }])), ...Object.fromEntries(FLOWERS.map(([x, y], i) => [`fly${i}`, { on: 'pelvis', at: [x, y, 0] as V3 }])), pollen: { on: 'world', at: [0, 0, 0] }, gust: { on: 'world', at: [0, 0, 0] },
+  }),
   body(f, F, k) {
-    const v = F.view, W: [number, number, number] = [18, 17, 14], near = F.near, far = F.far, [[, y0], [, y1]] = F.body([0, 106, 0], [0, 140, 0]);
-    const skirtOn = (p: V3): Weights => { const u = soft((p[1] - y0) / (y1 - y0)), g = 1 - soft((Math.hypot(p[0] - CORNER[0], (p[1] - CORNER[1]) * 0.8) - 5) / 82); return [['grab', g], ...F.trunk(p[1]).map(([q, w]): [string, number] => [q, w * (1 - u) * (1 - g)]), ...F.onChain('skirt', p).map(([q, w]): [string, number] => [q, w * u * (1 - g)])]; };
+    const v = F.view, W: [number, number, number] = [18, 17, 14], near = F.near, far = F.far;
+    const skirtOn = (p: V3) => onSkirt(F, p);
     const side = (i: 0 | 1): 1 | -1 => { const [a, e, w] = F.arms[i]; return (e[0] - a[0]) * (w[1] - e[1]) - (e[1] - a[1]) * (w[0] - e[0]) > 0 ? 1 : -1; };
     const falls = [fall(k, 0, LONG[0], 8, -14.5), fall(k, 1, LONG[1], -14, 2)], cuff = (i: 0 | 1) => clothCuff(k, i, { tone: CREAM, trim: GOLD.c, w: [11.5, 12.8], long: 13 });
     const sleeve = (i: 0 | 1): Piece[] => [...inkArm(k, i, W, ROSE), k.arm(i, W, ROSE, { band: [2.6, 11] }), elbowFolds(k, i, 17, ROSE.ink!, side(i)), ...cuffLine(k, i, 13, ROSE)];
     // (the waistcoat's armhole over the sleeve's round top)
     const strap = (i: 0 | 1): Piece => { const d = i ? 1 : -1, ho = VESTX.patch(oval(94 * d, 88, 44, 29, 72), v), keep = VESTX.patch([[80 * d, 44], [30 * d, 44], [30 * d, 118], [80 * d, 118]], v), rim = VEST.line([...oval(94 * d, 88, 44, 29, 72), [94 * d + 44, 88]] as P2[], v); return { name: `strap${i}`, svg: keep && ho ? inside(keep, inside(`M-260,-260H260V360H-260Z${ho}`.replace('M-260', 'M-260'), '') + `<g>${vestCut(k, f, ho)}</g>`) + inside(VEST.outline(v, 52, 120), inside(keep, line(rim, INDIGO.ink!, 6.4) + line(rim, GOLD.c, 4))) : undefined, on: (p) => F.trunk(p[1]), deep: deepLathe(TOP, v), cell: 9, morph: [k.breath()] }; };
-    const arm = (i: 0 | 1): Piece[] => [...(i ? [{ name: 'tuft', svg: tuftArt(), on: 'grab', cell: 9, placed: true }] : [falls[i][0]]), ...k.hand(i, { k: 1.02, tone: SKIN, part: i ? undefined : 'back' }), ...(i ? [] : lily(F)), ...(i ? [] : k.hand(0, { k: 1.02, tone: SKIN, part: 'front' })), cuff(i), ...sleeve(i), strap(i), ...(i ? [] : [falls[i][1]])];
+    const arm = (i: 0 | 1): Piece[] => [...(i ? [{ name: 'corner', svg: tuftArt(), on: 'grab', cell: 9, placed: true }] : [falls[i][0]]), ...k.hand(i, { k: 1.02, tone: SKIN, part: i ? undefined : 'back' }), ...(i ? [] : lily(F)), ...(i ? [] : k.hand(0, { k: 1.02, tone: SKIN, part: 'front' })), cuff(i), ...sleeve(i), strap(i), ...(i ? [] : [falls[i][1]])];
     return [
       ...k.floor({ rx: 92 }), k.hang('veil', veil(veilLine(F).map(([x, y]) => [x, y] as P2), [17, 20]), { cell: 9, placed: true }),
       ...falls[1], shoe(k, far, INDIGO.c), ...trouser(k, far), shoe(k, near, INDIGO.c), ...trouser(k, near), { name: 'within', svg: within(), on: skirtOn, cell: 9 }, { name: 'petti', svg: petti(), on: skirtOn, cell: 8 }, { name: 'skirt', svg: skirtArt(), on: skirtOn, cell: 7 },
-      ...FLOWERS.map(([x, y, r, kind, a, w], i): Art => ({ name: `fl${i}`, svg: `<g transform="translate(${x} ${y}) scale(${w} 1)">${blossom(r, kind, a)}</g>`, on: skirtOn, cell: 9 })),
+      ...FLOWERS.map(([x, y, r, kind, a, w], i): Art => ({ name: `fl${i}`, svg: `<g transform="translate(${x} ${y}) scale(${w} 1)">${blossom(r, kind, a)}</g>`, on: skirtOn, cell: 9, ...(k.still ? {} : { when: { by: `fs${i}`, is: 1 } }) })),
       { name: 'front', svg: front(k, f), on: (p) => F.trunk(p[1]), deep: deepLathe(TOP, v), cell: 8, morph: [k.breath()] }, { name: 'vest', svg: vest(k, f), on: (p) => F.trunk(p[1]), deep: deepLathe(TOP, v), cell: 8, morph: [k.breath()] },
       ...arm(far), { name: 'cowl', svg: cowl(v, f, k), on: (p) => { const u = soft((p[1] - 50) / 26); return [['neck', 1 - u], ['chest', u]]; }, deep: deepLathe(COWL, v), cell: 8 }, ...arm(near),
       HEAD,
+      ...(k.still ? [] : [
+        // (on their own: hers as well, but they go where they like)
+        ...FLOWERS.map(([x, y, r, kind, a], i): Art => ({ name: `fly${i}`, svg: `<g transform="translate(${x} ${y})">${blossom(r, kind, a)}</g>`, on: `fly${i}`, cell: 40, placed: true, plain: true, when: { by: `fs${i}`, is: 2 } })),
+        { name: 'pollen', svg: pollen(), on: 'pollen', cell: 40, placed: true, plain: true, fade: 'pollen' } as Art, { name: 'gust', svg: gust(), on: 'gust', cell: 40, placed: true, plain: true, fade: 'gust' } as Art,
+      ]),
     ];
   },
   head(f, v) {
@@ -168,14 +319,11 @@ export const woman2: Costume = {
       { name: 'well', svg: fill(curve(well, true), '#D08A7C'), deep: () => 20, on: 'head' }, { name: 'face', svg: (q) => `<g transform="translate(${n(v.s * 5)} 0)">${inside(HEAD_D, bareFace(f, v, q, under))}</g>`, deep: bareDeep(v), on: 'head', cell: 9 },
       { name: 'scarf', svg: mass([cloth], CREAM, { ...lit(round(SHELL, v, 0.36), 'cloth', CREAM), cut: v.c > -0.3 ? hole : undefined, cast: [...folds, shift(R, 1, 8)], marks: fill(folds.join(''), CREAM.ink!, ' fill-opacity=".2"') }) + inside(cloth, line(hole, CREAM.ink!, 2.4)), deep: deepH, on: 'head', cell: 9 },
       { name: 'drops', svg: drops(v), deep: deepR, on: 'crown', cell: 8, morph: [{ by: 'drops', d: (_: V3, _x: number, y: number): V3 => [(y + 40) * 0.9, 0, 0] }] },
-      { name: 'band', svg: band(v), deep: deepR, on: 'crown', cell: 12 }, { name: 'blooms', svg: bloomAt(74, -62, 16, 1, 0.4) + bloomAt(8, -62, 15, 1, 0.2) + bloomAt(40, -65, 22, 0, 0), deep: deepR, on: 'crown', cell: 9 },
+      { name: 'band', svg: band(v), deep: deepR, on: 'crown', cell: 12 }, { name: 'blooms', svg: bloomAt(74, -62, 16, 1, 0.4) + bloomAt(8, -62, 15, 1, 0.2) + bloomAt(40, -65, 22, 0, 0), deep: deepR, on: 'bloom', cell: 9 },
     ];
   },
-  play: {
-    open: 1, loop: 4, base: { px: -8, roll: -6, bend: -3, bend2: -3, tall: 1.09, heel1: 30, heel0: -10 } as Pose, beats: [], breaths: 2,
-    faces: { warm: { xp: 'happy', gaze: [-0.62, -0.08], act: { mouth: 'cheer' } } }, mood: [[0, 'warm']], hands: [[[0, 'fist']], [[0, 'pinch']]],
-  },
-  film: { bg: 'BDE6DC', at: [0, 40], high: 460 },
+  play: PLAY,
+  film: { bg: 'BDE6DC', at: [-14, 8], high: 520 },
 };
 const vestCut = (k: Kit, f: Fig, ho: string) => { const s = vest(k, f), a = `vc${Math.round(Math.abs(k.F.view.deg) * 10)}${ho.length}`; return `<clipPath id="${a}"><path clip-rule="evenodd" d="M-260,-260H260V360H-260Z${ho}"/></clipPath><g clip-path="url(#${a})">${s}</g>`; };
 /** The corner of the skirt, out between her finger and thumb. */
@@ -189,7 +337,7 @@ function trouser(k: Kit, i: 0 | 1): Piece[] {
     { name: `ankle${i}`, svg: mass([poly([...ring(-6, 14.6), ...ring(1.5, 14.6).reverse()])], INDIGO, { dx: -3, dy: -2, over: line(poly(ring(-2.2, 15), false), GOLD.c, 2) }), on: `cuff${i}`, cell: 30 }];
 }
 const holdAt = (F: Frame): V3 => { const [, e, w] = F.arms[0], l = Math.hypot(w[0] - e[0], w[1] - e[1]); return [w[0] + ((w[0] - e[0]) / l) * 27, w[1] + ((w[1] - e[1]) / l) * 27, 0]; };
-const lily = (F: Frame): Piece[] => { const [x, y] = holdAt(F), at = (svg: string) => `<g transform="translate(${n(x)} ${n(y)})">${svg}</g>`; return [{ name: 'lily', svg: at(lilyStem() + HUNG.slice(0, 2).map((h) => bellArt(h, true)).join('') + tuft() + HUNG.slice(2).map((h) => bellArt(h, false)).join('')), on: 'lily', cell: 40, placed: true }]; };
+const lily = (F: Frame): Piece[] => { const [x, y] = holdAt(F), at = (svg: string) => `<g transform="translate(${n(x)} ${n(y)})">${svg}</g>`, bells = (js: number[], back: boolean): Piece[] => js.map((j) => ({ name: `bl${j}`, svg: at(bellArt(HUNG[j], back)), on: `bl${j}`, cell: 40, placed: true })); return [{ name: 'lily', svg: at(lilyStem()), on: 'lily', cell: 40, placed: true }, ...bells([0, 1], true), { name: 'tuft0', svg: at(tuft()), on: 'lily', cell: 12, placed: true }, ...bells([2, 3, 4], false)]; };
 /** The scarf's long end, out behind her on the wind. */
 const veilLine = (F: Frame): V3[] => { const [x, y] = F.neck; return ([[8, -24], [40, -15], [72, -23], [106, -25], [136, -46], [158, -80]] as P2[]).map(([a, b]): V3 => [x + a, y + b, 0]); };
 function veil(P: P2[], w: [number, number]): string {
