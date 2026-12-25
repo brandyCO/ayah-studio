@@ -23,7 +23,9 @@ const WOOD: Tone = { c: '#7A4A26', sh: '#2E140C', op: 0.5, hi: '#B47A44', ink: '
 const STRAND = '#9C5A2A';
 
 /** The shirt: lean, to the middle of his thigh, a little wider at the hem. */
-const SHIRT = new Lathe([[46, 27, 25], [56, 43, 36], [70, 54, 44], [90, 53, 43], [108, 49, 41], [126, 50, 42], [138, 53.5, 44.5], [148, 55.5, 46], [152, 54.5, 45]]);
+/** The shirt's hem: falling in two soft waves, not cut straight. */
+const hemY = (t: number) => 152.4 + 1.6 * Math.sin((t * 2 + 30) * Math.PI / 180);
+const SHIRT = new Lathe([[46, 27, 25], [56, 43, 36], [70, 54, 44], [90, 53, 43], [108, 49, 41], [126, 50, 42], [138, 53.5, 44.5], [148, 55.5, 46], [151, 55, 45.6], [153.4, 52.6, 43.4], [155, 48, 39.6]]);
 /** The rope round his waist. */
 const BELT = new Lathe([[117, 50, 42], [119.5, 52.6, 44.4], [123, 53.4, 45.2], [126.5, 52.6, 44.4], [129, 50, 42]]);
 const KNOT = 34;
@@ -31,7 +33,7 @@ const KNOT = 34;
 const STANCE: Stance<SuitPose> = { deg: 22, pose: {
   still: true, xp: 'happy', post: { hip: -12, chest: 8, hips: 0.12, shoulders: -0.16 },
   arms: [{ s: [-44, 84, 0], e: [-92, 70, 10], h: [-140, 40, 20] }, { s: [44, 86, 0], e: [88, 54, 6], h: [104, -8, 10] }],
-  legs: [[[-22, 138, 2], [-32, 168, 8], [-38, 199, 8]], [[22, 138, 0], [38, 168, 6], [50, 199, -4]]], feet: [{ yaw: 40 }, { yaw: -36 }],
+  legs: [[[-22, 138, 2], [-32, 168, 8], [-38, 199, 8]], [[22, 138, 0], [38, 168, 6], [50, 199, -4]]], feet: [{ yaw: 72 }, { yaw: -70 }],
   head: { turn: -12, tilt: 6, y: -1, gaze: [0.3, 0] },
 } };
 
@@ -44,9 +46,11 @@ function cut(pts: P3[], w: number[], v: View, open = false): string {
 }
 /** A rolled cuff seen round the calf: a band across the leg between two points, its corners softened. */
 function band(A: P2, B: P2, wa: number, wb: number): string {
-  const L = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, n: P2 = [-(B[1] - A[1]) / L, (B[0] - A[0]) / L], b = 1.6, u: P2 = [(B[0] - A[0]) / L, (B[1] - A[1]) / L];
-  const at = (p: P2, s: number, w: number, o: number): P2 => [p[0] + n[0] * w * s + u[0] * o, p[1] + n[1] * w * s + u[1] * o];
-  return poly(soften([at(A, -1, wa, 0), at(A, 0, wa, -b), at(A, 1, wa, 0), at(B, 1, wb, 0), at(B, 0, wb, b), at(B, -1, wb, 0)], 3));
+  // (a ring round the calf seen a little from above: both its edges bow down towards the foot, its two ends turn away behind the leg)
+  const L = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, n: P2 = [-(B[1] - A[1]) / L, (B[0] - A[0]) / L], u: P2 = [(B[0] - A[0]) / L, (B[1] - A[1]) / L], c = 4.4;
+  const at = (p: P2, s: number, w: number, o: number): P2 => [p[0] + n[0] * w * s + u[0] * (o + c * (1 - s * s)), p[1] + n[1] * w * s + u[1] * (o + c * (1 - s * s))];
+  const S = Array.from({ length: 13 }, (_, j) => -1 + j / 6);
+  return poly([...S.map((q) => at(A, q, wa, 0)), at(B, 1, wb, -1.4), ...S.slice().reverse().map((q) => at(B, q, wb, 0)), at(A, -1, wa, 1.4)]);
 }
 const to3 = (p: P3, q: P3, t: number): P3 => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
 function trousers(k: Kit) {
@@ -54,16 +58,16 @@ function trousers(k: Kit) {
   const leg = (i: 0 | 1): Piece => {
     const [hip, knee, a] = H.legs[i], d = i ? 1 : -1, top: P3 = [hip[0] - d * 4, hip[1] - 22, hip[2]];
     const cloth = { pts: [top, hip, to3(hip, knee, 0.55), knee, to3(knee, a, 0.26), to3(knee, a, 0.46)], w: [29, 31, 30, 27, 22, 19] };
-    const roll = { pts: [to3(knee, a, 0.4), to3(knee, a, 0.46), to3(knee, a, 0.53)], w: [19.6, 20.4, 19.4] };
-    const calf = { pts: [to3(knee, a, 0.45), to3(knee, a, 0.82), to3(a, a, 0), [a[0], a[1] + 4, a[2]] as P3], w: [12.4, 11.6, 9.8, 9.6] };
-    const crease = [[0.25, -9, 0.45, 2], [0.62, 10, 0.86, 4], [1.05, -6, 1.28, -3]].map(([t0, x0, t1, x1]) => { const A = t0 < 1 ? to3(hip, knee, t0) : to3(knee, a, t0 - 1), B = t1 < 1 ? to3(hip, knee, t1) : to3(knee, a, t1 - 1); return soften([v.at([A[0] + x0, A[1], A[2] + 30]), v.at([(A[0] + B[0]) / 2 + (x0 + x1) / 2 + 3, (A[1] + B[1]) / 2, A[2] + 30]), v.at([B[0] + x1, B[1], B[2] + 30])], 4); });
-    const C = cut(cloth.pts, cloth.w, v), R = band(v.at(roll.pts[0]), v.at(roll.pts[2]), roll.w[0], roll.w[2]), S = tube(calf.pts, calf.w, v, 9);
-    const ring = line(poly(soften([v.at(to3(knee, a, 0.47)).map((q, j) => q + (j ? 0 : -10)) as P2, v.at(to3(knee, a, 0.49)), v.at(to3(knee, a, 0.47)).map((q, j) => q + (j ? 0 : 10)) as P2], 3), false), LINEN.sh!, 1.5, ' stroke-opacity=".5"');
+    const sl = Math.hypot(a[0] - knee[0], a[1] - knee[1], a[2] - knee[2]) || 1, hemAt = (d: number) => to3(knee, a, 0.44 + d / sl), roll = { pts: [hemAt(-4), hemAt(1), hemAt(6.5)], w: [20.4, 21, 20.2] };
+    const calf = { pts: [to3(knee, a, 0.45), to3(knee, a, 0.82), to3(knee, a, 0.94), to3(a, a, 0)], w: [12.4, 11.6, 10.2, 9.8] };
+    const crease = [[[hip, -d * 10, 0.2], [hip, -d * 4, 0.62], [knee, 6, 0]], [[knee, -2, 0.12], [knee, 4, 0.3], [knee, 8, 0.4]]].map((q) => soften((q as [P3, number, number][]).map(([o, x, t]) => { const e = o === hip ? to3(hip, knee, t) : to3(knee, a, t); return v.at([e[0] + x, e[1], e[2] + 24]); }), 4));
+    const C = cut(cloth.pts, cloth.w, v), R = band(v.at(roll.pts[0]), v.at(roll.pts[2]), roll.w[0], roll.w[2]), under = band(v.at(hemAt(4)), v.at(hemAt(10)), 13, 11), S = tube(calf.pts, calf.w, v, 9);
+    const ring = '';
     return {
       name: `leg${i}`, on: (p) => k.F.leg(i, p[0], p[1]), cell: 5, deep: deepEgg([a[0], 168, 4], [28, 60, 30], v),
-      svg: mass([S], SKIN, { dx: -3, dy: 0, hi: 1.6 })
-        + mass([C], LINEN, { ...lit(round(cloth, v, 0.36), 'cloth', LINEN, { k: 0.75 }), cast: [shift(SHIRT.outline(v, 134, 152), 0, 8), shift(R, 0, 5)], marks: crease.map((q) => line(poly(q, false), LINEN.sh!, 2.2, ' stroke-opacity=".45"')).join('') })
-        + mass([R], LINEN, { ...lit(round(roll, v, 0.36), 'cloth', LINEN, { k: 0.4 }), over: ring }),
+      svg: mass([S], SKIN, { dx: -3, dy: 0, hi: 1.6, over: fill(under, SKIN.sh!, ' fill-opacity=".35"') })
+        + mass([C], LINEN, { ...lit(round(cloth, v, 0.36), 'cloth', LINEN, { k: 0.75 }), cast: [shift(SHIRT.outline(v, 134, 152), 0, 8), shift(R, 0, 5)], marks: crease.map((q) => line(poly(q, false), LINEN.sh!, 2.4, ' stroke-opacity=".32"')).join('') })
+        + mass([R], { ...LINEN, c: '#FFF6E6' }, { ...lit(round(roll, v, 0.36), 'cloth', LINEN, { k: 0.3 }), over: ring }),
     };
   };
   return { leg, near, far: k.F.far };
@@ -71,10 +75,12 @@ function trousers(k: Kit) {
 /** A bare foot, flat on the ground: a long sole, the ankle bone, five toes, the big one apart. */
 function foot(k: Kit, i: 0 | 1): Piece {
   const v = k.F.view, H = k.F.pose, a = H.legs[i][2], yaw = (i ? 1 : -1) * (H.feet?.[i].yaw ?? 10), P = footAt([a[0], a[1], a[2]], yaw, k.F.stance.ball ?? 17);
-  const sole = new Egg(P(0, 205, 9), [13.5, 7.4, 27], -4, yaw), heel = new Egg(P(0, 203, -10), [11.5, 9, 11], 0, yaw), ball = new Egg(P(0, 206.4, 26), [14.6, 5.6, 9], 0, yaw);
-  const toes = [[-7.5, 34.5, 5, 4.4], [-1.5, 35.6, 3.6, 3.4], [3.6, 35, 3.3, 3.1], [8, 33.6, 3, 2.9], [11.6, 31.6, 2.7, 2.6]].map(([x, z, r, h]) => new Egg(P(x, 208.4 - h * 0.4, z), [r, h, r * 1.2], 0, yaw));
-  const nails = toes.slice(0, 3).map((e) => fill(e.decal([0, -0.55, 0.65], oval(0, 0, 1.6, 1.2, 12), v, 0.2), SKIN.hi!, ' fill-opacity=".9"')).join('');
-  return k.foot(i, mass([heel.outline(v), sole.outline(v), ball.outline(v), ...toes.map((e) => e.outline(v))], SKIN, { dx: -3, dy: -1.6, hi: 1.6, over: nails + line(toes.slice(1).map((e) => { const [x, y] = v.at(e.pt([-0.9, -0.3, 0.2])); return `M${n(x)},${n(y - 2.4)}v4`; }).join(''), SKIN.ink!, 1, ' stroke-opacity=".6"') }));
+  // (one clean outline seen from the side: the ankle going into the top of the foot behind the arch, a round heel, the instep sloping to the toes, a flat sole)
+  const side: [number, number][] = [[-7, 188], [-8.6, 196], [-14, 200.4], [-16.4, 205.4], [-14.4, 210.4], [-6, 211.6], [10, 211.2], [24, 211.2], [33, 211], [38.6, 209], [39.4, 205.6], [37, 203], [30, 202.4], [22, 200.6], [12, 197], [6, 193], [5, 188]];
+  const out = poly(soften(side.map(([z, y]) => v.at(P(0, y, z))), 5));
+  const toe = (z: number, y0: number) => { const [x0, y1] = v.at(P(0, y0, z)), [x2, y2] = v.at(P(0, y0 + 4.6, z + 0.6)); return `M${n(x0)},${n(y1)}L${n(x2)},${n(y2)}`; };
+  const nail = v.at(P(0, 205.4, 36));
+  return k.foot(i, mass([out], SKIN, { dx: -3, dy: -1.6, hi: 1.6, over: line([toe(31, 204.6), toe(26.4, 203.6)].join(''), SKIN.ink!, 1.2, ' stroke-opacity=".55"') + fill(poly(oval(nail[0], nail[1], 2.2, 1.6, 12)), SKIN.hi!, ' fill-opacity=".85"') + line(poly(soften([v.at(P(0, 199, -9.6)), v.at(P(0, 202.6, -12)), v.at(P(0, 206.6, -12.4))], 2), false), SKIN.sh!, 1.4, ' stroke-opacity=".45"') }));
 }
 /** The shirt, its round neck and a short opening with three buttons; a line where each side seam pulls. */
 function shirt(k: Kit, f: Fig): string {
@@ -84,7 +90,7 @@ function shirt(k: Kit, f: Fig): string {
   const hem = line(SHIRT.ring(() => 149, v), NAVY.hi!, 2, ' stroke-opacity=".55"');
   const seam = [-1, 1].filter((d) => SHIRT.face(d * 62, 76, v) > 0.05).map((d) => SHIRT.line(soften([[d * 50, 56], [d * 60, 66], [d * 64, 80], [d * 66, 96]], 6), v)).join('');
   pulls.push(...[-1, 1].flatMap((d) => [[[d * 68, 100], [d * 58, 92], [d * 46, 90]], [[d * 70, 110], [d * 58, 106], [d * 44, 108]]].map((q) => SHIRT.fold(q as P2[], v, 3.4))));
-  return mass([SHIRT.outline(v, 48, 152)], NAVY, { ...lit(round(SHIRT, v, 0.36), 'cloth', NAVY, { k: 0.8 }), cut: neck, cast: [head, ...pulls], marks: fill(pulls.join(''), NAVY.ink!, ' fill-opacity=".5"') + hem })
+  return mass([SHIRT.outline(v, 48, hemY)], NAVY, { ...lit(round(SHIRT, v, 0.36), 'cloth', NAVY, { k: 0.8 }), cut: neck, cast: [head, ...pulls], marks: fill(pulls.join(''), NAVY.ink!, ' fill-opacity=".5"') + hem })
     + line(placket, NAVY.ink!, 2.2) + buttons;
 }
 /** The nose clip, off his face: a smooth wooden clip on a thin cord round his neck, resting on his chest beside the beard. */
@@ -167,7 +173,7 @@ export const pearldiverC: Costume = {
       { name: 'pshadow', svg: pearlShadow(), on: 'pearlB', cell: 60, placed: true },
       ...hand(1, 1), ...sleeve(1), ...end(1),
       { name: 'pearl', svg: pearlArt(), on: 'pearlB', cell: 60, placed: true },
-      foot(k, t.far), t.leg(t.far), foot(k, t.near), t.leg(t.near),
+      t.leg(t.far), foot(k, t.far), t.leg(t.near), foot(k, t.near),
       { name: 'shirt', svg: shirt(k, f), on: (p) => F.trunk(p[1]), deep: dS, morph: [k.breath()], cell: 8 },
       { name: 'cord', svg: cord(k), on: (p) => F.trunk(p[1]), deep: dS, cell: 12 },
       { name: 'belt', svg: belt(k), on: (p) => F.trunk(p[1]), deep: deepLathe(BELT, v), cell: 9 },
