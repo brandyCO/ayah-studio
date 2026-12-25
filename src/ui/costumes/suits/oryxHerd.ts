@@ -99,9 +99,10 @@ export function herdAt(q: Now): void {
     M(n.head, mat(R(tip), poll));
     if (me) {
       // ---- it looks round: the wedge folds up, the shield opens out of it, a little too far, and back
+      // (it never narrows to a strip: the other drawing of it comes in on a blink)
       const u = (t - HERD.look) / 0.1, back = (t - HERD.sit + 0.02) / 0.1, w = back > 0 ? 1 - 2 * Math.min(1, back) : u < 0 ? -1 : -1 + 2 * Math.min(1, u); p.herdLook = w > 0 ? 1 : 0;
-      const k = Math.max(0.16, Math.abs(w)), z = p.herdLook ? 1.2 : 1, wide = k * (1 + ring(t, HERD.look + 0.09, 0.14, 5, 0.07) * (w > 0 ? 1 : 0)), H = mat(R(p.herdLook ? -4 + ring(t, HERD.look + 0.08, 5, 4, 0.1) + 5 * soft((t - HERD.blink) / 0.1) : tip, wide * z, z), poll); M(p.herdLook ? n.look : n.head, H); if (!p.herdLook) M(n.look, H);
-      const shut = Math.max(0, 1 - Math.abs(t - HERD.blink) / 0.055), E = mat(mul(H, [1, 0, 0, 0, Math.max(0.08, 1 - shut), 0, 0, 0, 1]), place(H, POLL, [...EYES, 0])); M(n.eyes, E);
+      const k = Math.max(0.78, Math.abs(w)), z = p.herdLook ? 1.2 : 1, wide = k * (1 + ring(t, HERD.look + 0.09, 0.14, 5, 0.07) * (w > 0 ? 1 : 0)), H = mat(R(p.herdLook ? -4 + ring(t, HERD.look + 0.08, 5, 4, 0.1) + 5 * soft((t - HERD.blink) / 0.1) : tip, wide * z, z), poll); M(p.herdLook ? n.look : n.head, H); if (!p.herdLook) M(n.look, H);
+      const shut = Math.max(0, ...[HERD.look + 0.05, HERD.blink, HERD.sit + 0.03].map((b) => 1 - Math.abs(t - b) / 0.055)), E = mat(mul(H, [1, 0, 0, 0, Math.max(0.08, 1 - shut), 0, 0, 0, 1]), place(H, POLL, [...EYES, 0])); M(n.eyes, E);
     }
     // ---- the tail
     const wag = on * 9 * Math.sin(c * 0.5) + stop * 16 + (me ? path(t, [[0, 0], [HERD.rear, -46, 0.16]]) : 0) + over * 3, tail = mat(R(pitch * 0.25 + wag), place(rump, HIP, DOCK)); M(n.tail, tail); M(n.tuft, mat(R(pitch * 0.12 + wag * 1.7 + on * 6 * Math.sin(c * 0.5 - 1)), place(tail, DOCK, TUFT)));
