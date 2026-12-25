@@ -49,7 +49,10 @@ export class Hood {
   deep(v: View) { return deepLathe(this.q.shell, v, 0.86); }
   /** What a hood is made of, from behind to in front: the dark behind, his face, the hood. */
   pieces(f: Fig, v: View, o: Parameters<Hood['art']>[1] = {}): [Piece, Piece, Piece] {
-    const deep = this.deep(v); return [{ name: 'well', svg: this.well(v), deep: () => 8, on: 'head' }, { name: 'face', svg: (q) => this.face(f, v, q), deep: (x, y) => deep(x, y) - 14, on: 'head', cell: 9 }, { name: 'hood', svg: this.art(v, o), deep, on: 'head', cell: 9 }];
+    const deep = this.deep(v), nums = (this.hole(v).match(/-?\d*\.?\d+/g) ?? []).map(Number), xs = nums.filter((_, i) => i % 2 === 0), ys = nums.filter((_, i) => i % 2), [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    // (the dark is far back in its middle and fast to the rim at its edge: however he turns, nothing looks through between them)
+    const back = (x: number, y: number) => { const r = Math.hypot((2 * x - x0 - x1) / Math.max(1, x1 - x0), (2 * y - y0 - y1) / Math.max(1, y1 - y0)), k = Math.min(1, Math.max(0, (r - 0.62) / 0.38)); return 8 + (deep(x, y) - 1 - 8) * k; };
+    return [{ name: 'well', svg: this.well(v), deep: back, on: 'head', cell: 9 }, { name: 'face', svg: (q) => this.face(f, v, q), deep: (x, y) => deep(x, y) - 14, on: 'head', cell: 9 }, { name: 'hood', svg: this.art(v, o), deep, on: 'head', cell: 9 }];
   }
 }
 
@@ -121,6 +124,16 @@ export function padFoot(k: Kit, i: 0 | 1, t: Tone, sole: string, o: { toes?: [nu
   const pale = poly([...soften([[x0, 206.5], [X(0.2), 208.2], [X(0.62), 210.4], [X(0.8), 208.8], [x1, 207]], 8), [x1, 220], [x0, 220]]), slab = rope(soften([-12, 2, 14, 26 * L].map((z) => at(z, 208.4)), 5), Array(16).fill(5.6));
   const parts = v.c > 0.2 && toe.length > 1 ? toe.slice(1).map((_, j) => { const x = ((o.toes ?? [[-10.6, 0], [10.6, 0]])[j][0] + (o.toes ?? [[-10.6, 0], [10.6, 0]])[j + 1][0]) / 2; return leaf(soften([v.at(P(x, 214, 44 * L)), v.at(P(x, 203, 44 * L)), v.at(P(x, 194, 30 * L))], 6), 3.6); }) : [];
   return inside(`M-260,0H260V${n2(215 + a[1] - 200)}H-260Z`, mass([slab, heel.outline(v), ball.outline(v), ...toe.map((e) => e.outline(v))], t, { dx: -6, dy: 0, inner: fill(pale, sole), cast: [...(o.cast ?? []), ...parts] }));
+}
+/** The smallest shape round some places. */
+export function hull(P: P2[]): P2[] { const S = [...P].sort((a, b) => a[0] - b[0] || a[1] - b[1]), half = (Q: P2[]) => { const h: P2[] = []; for (const p of Q) { while (h.length > 1 && (h[h.length - 1][0] - h[h.length - 2][0]) * (p[1] - h[h.length - 2][1]) - (h[h.length - 1][1] - h[h.length - 2][1]) * (p[0] - h[h.length - 2][0]) <= 0) h.pop(); h.push(p); } h.pop(); return h; }; return [...half(S), ...half(S.reverse())]; }
+/** A hoof: a little cone, wider where it stands, cut straight, `pale` its lower edge; and the outline of the stocking over it (`sock`).
+ *  `long`: how much longer than wide; `split`: the colour of the line between its two toes. */
+export function hoof(k: Kit, i: 0 | 1, t: Tone, pale: string, o: { long?: number; split?: string } = {}): { foot: string; sock: string; D: string; /** A place on the stocking: degrees round (0 in front), height. */ at: (deg: number, y: number) => P2 } {
+  const v = k.F.view, a = k.F.pose.legs[i][2], q = k.F.pose.feet![i], L = o.long ?? 1.12, P = footAt(a, (i ? 1 : -1) * q.yaw, k.F.stance.ball ?? 17, q.heel), ring = (y: number, r: number, z: number, f = L) => Array.from({ length: 40 }, (_, j) => { const u = (j / 40) * 2 * Math.PI; return v.at(P(Math.cos(u) * r, y, z + Math.sin(u) * r * f)); });
+  const low = ring(214, 21, 6), up = ring(191, 14.5, 0), D = poly(hull([...low, ...up])), sock = poly(hull([...ring(166, 13.5, -4, 1), ...ring(186, 15, -1), ...ring(194, 19.5, 1, 1.05)])), rim = poly(hull([...low, ...ring(210.5, 20.6, 6)]));
+  const cleft = o.split ? fill(leaf(soften([[0, 216, 6 + 21 * L], [0, 206, 5 + 19.4 * L], [0, 194, 1 + 15.5 * L]].map((p) => v.at(P(p[0], p[1], p[2]))), 6), 5), o.split) : '';
+  return { D, foot: mass([D], t, { dx: 7, dy: -4, inner: fill(rim, pale) + cleft, cast: [shift(sock, -2, 4)] }), sock, at: (deg, y) => { const u = (deg * Math.PI) / 180, r = 13.5 + 6 * Math.max(0, (y - 166) / 28) ** 1.6; return v.at(P(Math.sin(u) * r, y, -4 + ((y - 166) / 28) * 5 + Math.cos(u) * r)); } };
 }
 /** A roll of wool or fur over an ankle. */
 export function ankleWool(k: Kit, i: 0 | 1, t: Tone, o: { w?: number; points?: number; len?: number; from?: number } = {}): { D: string; svg: string } {

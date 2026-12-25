@@ -35,6 +35,11 @@ export class Painter {
     gl.viewport(0, 0, W, H); gl.useProgram(this.pr); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); if (bg) { gl.clearColor(...bg, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
     gl.uniform4f(this.un.m, (2 * k) / W, (-2 * k) / H, (2 * x) / W - 1, 1 - (2 * y) / H); gl.uniform1i(this.un.t, 0);
   }
+  /** Only between two heights of the figure (units; none: everywhere). `k`, `y`: as `begin` had them. */
+  between(k: number, y: number, from?: number, to?: number) {
+    const gl = this.gl, H = gl.drawingBufferHeight; if (from === undefined && to === undefined) { gl.disable(gl.SCISSOR_TEST); return; }
+    const a = Math.round(Math.max(0, y + (from ?? -1e4) * k)), b = Math.round(Math.min(H, y + (to ?? 1e4) * k)); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, H - b, gl.drawingBufferWidth, Math.max(0, b - a));
+  }
   /** One part: its picture, how much of it shows (at each point, and altogether), and a colour laid over it. */
   part(p: Part, tex: WebGLTexture, at: Laid, a: Float32Array, op = 1, tint?: [number, number, number]) {
     const gl = this.gl, m = this.mesh(p), put = (b: WebGLBuffer, d: Float32Array | null, k: string, n: number) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); if (d) gl.bufferData(gl.ARRAY_BUFFER, d, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(this.at[k]); gl.vertexAttribPointer(this.at[k], n, gl.FLOAT, false, 0, 0); };

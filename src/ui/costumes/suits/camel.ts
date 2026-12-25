@@ -3,14 +3,17 @@
 // and one accent, the red harness with its gold.
 // Its joke: he offers the leaves, hopeful; the camel on his head sniffs, says no, and takes him along with it; he sinks;
 // it steals a look; he sees that, and offers them again.
+// How he arrives: a woven saddlebag lands and stirs; two ears, then the camel's eyes look over its rim; the leaves come up
+// beside it, it turns away; all of it ducks, and he bursts out while the bag falls open into the rug he lands on.
 import { Egg, Lathe, View, curve, fill, inside, leaf, line, mass, oval, poly, rope, shift, soften, tube, type P2, type P3, type Tone } from '../../costume3d';
 import { GOLD as OLD_GOLD, headShade } from '../common';
 import { gripHand } from '../hands';
 import { expR, mat, place, type V3 } from '../../rig/skeleton';
 import type { Weights } from '../../rig/mesh';
 import { HEAD, deepEgg, deepLathe, type Costume, type Move, type Now, type Pose } from '../kit/build';
-import { add, flat, mix, mul, soft, type Frame, type Stance, type SuitPose } from '../kit/frame';
+import { add, flat, grown, mix, mul, soft, turned, type Frame, type Stance, type SuitPose } from '../kit/frame';
 import { leads } from '../kit/mover';
+import { FLIP, FLOOR, X as BAG_X, bagPieces, knot, lip } from './camelBag';
 import { Hood, ankleWool, brush, fur, hoodEye, legTube, lock, n2 as n, openTo, padFoot, partly, pinch, tasselArt, watch, woolCuff, type EyeSpec } from '../kit/parts';
 
 const SAND: Tone = { c: '#F4C077', sh: '#B24A1E', op: 0.38, hi: '#FFDC9E' }, CREAM: Tone = { c: '#FCE6BE', sh: '#C46A36', op: 0.38, hi: '#FFF8E6' };
@@ -90,7 +93,7 @@ const tassel = (v: View, d: number) => { const th = d * 72.5, fc = SHELL.face(th
 
 // ---------- the scene
 /** Its moments. */
-const T = { coil: 1.35, show: 1.66, sniff: 2.52, dip: 3.5, no: 3.62, catch: 4.02, sink: 4.42, sigh: 5.14, peek: 5.62, see: 6.26, again: 6.54 };
+const O = 3.65, T = { land: 0.2, stir: 0.42, ears: 0.68, eyes: 0.98, twig: 1.26, away: 1.66, hope: 1.8, duck: 2.18, go: 2.38, out: 2.44, open: 2.46, top: 2.7, rug: 2.99, stand: 3.18, coil: O + 1.35, show: O + 1.66, sniff: O + 2.52, dip: O + 3.5, no: O + 3.62, catch: O + 4.02, sink: O + 4.42, sigh: O + 5.14, peek: O + 5.62, see: O + 6.26, again: O + 6.54 };
 /** Down over his knees, the leaves pulled back to him, his eyes already on where they will go. */
 const COIL: Pose = { px: 9, py: 17, roll: 7, bend: 4, bend2: 3, twist: 5, tall: 0.95, press: 0.03, hr: 5, hy: 5, hp: -5, hh: 3, s0: 3, s1: -2, a0: 132, u0: 50, b0: 216, f0: 48, w0: -6, a1: 14, u1: 56, b1: 52, f1: 44, w1: -14, pin1: 0, life: 0.2, ears: 0, lid: 0.62, tail: -0.6, brow: 0.3 };
 /** All of him one long line up to its nose, on his toes, the other arm thrown back. */
@@ -106,7 +109,29 @@ const SINK: Pose = { px: 10, py: 6, roll: -11, bend: -12, bend2: -14, twist: 0, 
 /** It steals a look at the leaves. */
 const PEEK: Pose = { hy: 24, hp: -3, hr: 10, hx: 0, lid: 0.3, ears: 0.26, pout: 0 };
 
+// ---- in the bag, and out of it (`up`: how far he is above the floor)
+const HID: Pose = { up: -262, px: 10, hr: -4, hy: 6, life: 0, lid: 1, ears: 0.3, a0: 190, u0: 50, b0: 232, f0: 40, w0: -10, a1: 60, u1: 46, b1: 240, f1: 38, pin1: 0, tail: 0 };
+/** Thrown up out of it, one long line from his toes to the leaves; then his arms open. */
+const BURST: Pose = { px: -2, roll: -4, bend: -4, bend2: -5, tall: 1.07, press: -0.03, hr: -4, hy: 2, hp: 7, hh: -4, s0: -9, s1: -9, a0: 246, u0: 58, b0: 258, f0: 52, w0: -20, a1: -52, u1: 62, b1: -82, f1: 50, w1: -8, x0: -4, y0: -4, heel0: 34, x1: 0, y1: -14, heel1: 40, ears: -0.5, lid: 0, tail: 2.6, brow: 0.8, cheek: 0.4, wide: 0.3 };
+const OPEN: Pose = { a0: 206, u0: 60, b0: 233, f0: 54, w0: -6, a1: -26, u1: 68, b1: -50, f1: 50, x0: -10, y0: -10, x1: 8, y1: -24 };
+const FLOAT: Pose = { roll: 3, bend: 2, bend2: 3, tall: 1, press: 0, hp: -4, hr: 3, hh: 0, s0: -4, s1: -4, a0: 194, u0: 60, b0: 222, a1: -8, b1: -34, x0: -12, y0: -26, x1: 12, y1: -10, heel0: 14, heel1: 20, ears: 0.6, lid: 0.2, tail: 2.4 };
+/** Down on the rug, all his weight; its lids drop. */
+const LAND: Pose = { py: 25, px: 3, roll: 5, bend: 6, bend2: 4, tall: 0.95, press: 0.05, hr: 7, hy: 4, hp: -9, hh: 6, s0: 4, s1: 3, a0: 172, u0: 56, b0: 206, f0: 46, w0: -4, a1: 18, u1: 66, b1: -6, f1: 46, w1: -12, x0: -7, y0: 0, x1: 7, y1: 0, heel0: 0, heel1: 0, ears: -0.5, lid: 0.95, tail: -0.8, brow: 0, cheek: 0, wide: 0.2 };
+
 const beats: Move[] = [
+  { at: 0.001, in: 0.01, feel: 'soft', to: HID },
+  { at: T.ears, in: 0.16, feel: 'pop', to: { up: -166, ears: 0.85 } },
+  { at: T.eyes, in: 0.2, feel: 'pop', to: { up: -107, lid: 0.42, hr: -2, hp: 3, ears: 0 } },
+  { at: T.twig, in: 0.2, feel: 'pop', to: { a0: 218, u0: 64, b0: 250, f0: 64, w0: -40, px: 11, hx: 2, hr: 2, lid: 0.3 }, lag: { hr: 0.08, lid: 0.14 } },
+  { at: T.away, in: 0.2, feel: 'pop', to: { hy: 33, hp: 8, hr: 9, lid: 0.88, ears: -0.4, pout: 1, a0: 224, b0: 254 } },
+  // (now he comes up himself: why does it not eat?)
+  { at: T.hope, in: 0.2, feel: 'pop', to: { up: -66, hr: 6, a0: 212, b0: 246, u0: 54, f0: 48, w0: -36, px: 11 } },
+  { at: T.duck, in: 0.14, feel: 'soft', to: { ...HID, hy: 4, hp: -6, pout: 0, a0: 238, b0: 258 } },
+  { at: T.go, in: 0.08, feel: 'soft', to: { ...BURST, up: 0 } },
+  { at: T.out, in: 0.16, feel: 'pop', to: OPEN },
+  { at: T.top - 0.06, in: 0.3, feel: 'drift', to: FLOAT },
+  { at: T.rug - 0.02, in: 0.1, feel: 'soft', to: LAND },
+  { at: T.stand, in: 0.3, feel: 'pop', to: 'rest', lag: { lid: 0.1, ears: 0.08, pin1: 0.04 } },
   { at: T.coil, in: 0.26, feel: 'soft', to: COIL },
   { at: T.show, in: 0.25, feel: 'pop', to: SHOW },
   { at: T.sniff, in: 0.3, feel: 'soft', to: SNIFF },
@@ -122,6 +147,19 @@ const beats: Move[] = [
   { at: T.again, in: 0.27, feel: 'pop', to: 'rest', lag: { hy: 0.1, hp: 0.1, hr: 0.08, lid: 0.12, ears: 0.12, pin1: 0.05 } },
 ];
 
+/** The bag's own life: how high it is, how it leans, how it is squashed, how far it has fallen open. */
+function bagAt(t: number) {
+  const after = (at: number, hz: number, die: number) => (t < at ? 0 : Math.exp(-(t - at) / die) * Math.cos((t - at) * hz * 2 * Math.PI)), span = (a: number, b: number) => (t < a || t > b ? 0 : Math.sin((Math.PI * (t - a)) / (b - a)));
+  const drop = t < T.land ? 430 * (1 - (t / T.land) ** 1.7) : 0, stir = span(T.stir, T.stir + 0.3), u = t - T.open;
+  const press = soft((t - T.duck - 0.02) / 0.16) * (t < T.go ? 1 : 0), burst = span(T.go - 0.001, T.go + 0.14);
+  return {
+    drop, lean: 5.5 * stir * Math.sin((t - T.stir) * 2 * Math.PI * 4) + 3 * after(T.ears, 4.5, 0.09) * (t > T.ears ? Math.min(1, (t - T.ears) * 30) : 0) + press * 1.6 * Math.sin(t * 2 * Math.PI * 13),
+    tall: 1 + (t < T.land ? 0.1 : 0) - 0.2 * after(T.land, 4.2, 0.09) + 0.05 * after(T.eyes + 0.02, 5, 0.08) - 0.24 * press + 0.2 * burst,
+    pushL: 0.8 * Math.max(0, Math.sin((t - T.stir) * 2 * Math.PI * 4)) * stir + 0.5 * span(T.twig - 0.06, T.twig + 0.16) + 0.5 * press, pushR: 0.8 * Math.max(0, -Math.sin((t - T.stir) * 2 * Math.PI * 4)) * stir + 0.45 * span(T.away - 0.04, T.away + 0.16) + 0.5 * press,
+    // (it falls open like cloth: over the floor and back once)
+    fall: u <= 0 ? 0 : Math.min(1.1, 1 - Math.exp(-u * 8.5) * (Math.cos(u * 11) + 0.5 * Math.sin(u * 11))),
+  };
+}
 const LOOP = 7.6, mouth = (F: Frame): Record<string, V3> => { const [lip0, lip1, jaw] = F.inHead([-10, -62, 84], [10, -62, 84], [0, 52, 20]); return { lip0, lip1, jaw }; };
 /** A part of the head moved on it: how far, how much round. */
 const nudge = (q: Now, k: string, o: V3, r: number) => { const H = q.P.head; q.P[k] = mat(mul(H, expR([0, 0, r])), place(H, q.F.head, add(q.F.own[k].at, o))); };
@@ -141,11 +179,12 @@ export const camel: Costume = {
       tuft: { on: 'head', s: { pts: F.inHead([10, -92, -12], [18, -110, -14], [33, -124, -14], [58, -124, -11]), firm: [36, 25], keep: 0.38, most: 0.18 } },
       fore: { on: 'head', s: { pts: F.inHead([10, -92, -2], [2, -103, 16], [-14, -104, 35], [-42, -90, 44]), firm: [34, 20], keep: 0.36, most: 0.22 } },
       tass0: { on: 'head', s: { pts: hung(-72.5), firm: [16, 34], keep: 0.36, most: 0.34, weight: 1500 } }, tass1: { on: 'head', s: { pts: hung(72.5), firm: [16, 34], keep: 0.36, most: 0.34, weight: 1500 } },
+      ...Object.fromEntries(([0, 1] as const).map((i) => { const [x, y] = knot(i, 0); return [`rope${i}`, { on: `knot${i}`, s: { pts: [0, 12, 25, 38, 52].map((d): V3 => [x, y + d, 0]), firm: [30, 20] as [number, number], keep: 0.55, most: 0.5 } }]; })),
       branch: { on: 'hand0', s: { pts: [-22, 0, 20, 38, 56, 80].map(stem), firm: [64, 34], keep: 0.36, most: 0.2 } },
     };
   },
-  /** (its two upper lips, its lower one) */
-  own: (F) => Object.fromEntries(Object.entries(mouth(F)).map(([k, at]) => [k, { on: 'head', at }])),
+  /** (its two upper lips, its lower one; his bag and where its tassels are tied) */
+  own: (F) => ({ ...Object.fromEntries(Object.entries(mouth(F)).map(([k, at]) => [k, { on: 'head', at }])), bag: { on: 'world', at: [BAG_X, FLOOR, 0] }, ...Object.fromEntries(([0, 1] as const).map((i) => [`knot${i}`, { on: 'world', at: [...knot(i, 0), 0] as V3 }])) }),
   body(f, F, k) {
     const v = F.view, legs = F.pose.legs, L = legTube(), D = legs.map((q) => tube(L.pts(q), L.w, v, 9)), torso = TORSO.outline(v), collarD = COLLAR.outline(v, undefined, fur(9, 80, 22, v.deg, 8, 7));
     // ---- the tail
@@ -162,8 +201,9 @@ export const camel: Costume = {
     const bt = 24, bp = v.at(TORSO.pt(bt, girth(bt), 1)), fb = Math.max(0.45, TORSO.face(bt, girth(bt), v)), buckle = mass([poly(oval(bp[0], bp[1], 11.5 * fb, 12, 40))], GOLD, { dx: -3, dy: -3 }) + fill(poly(Array.from({ length: 16 }, (_, i): P2 => { const t = (i / 16) * 2 * Math.PI, q = i % 2 ? 4.6 : 7; return [bp[0] + q * fb * Math.sin(t), bp[1] - q * Math.cos(t)]; })), '#FFDE83');
     const far = F.far, near = F.near, trunkDeep = deepLathe(TORSO, v), nearLeg = deepEgg([24, 160, 4], [34, 60, 30], v), wraps = [0, 1].map((i) => ankleWool(k, i as 0 | 1, WOOL)), foot = (i: 0 | 1) => k.foot(i, padFoot(k, i, HOOF, '#E0A469', { cast: [shift(wraps[i].D, 2, 4)] })), wrap = (i: 0 | 1) => ({ name: `wrap${i}`, svg: wraps[i].svg, on: `cuff${i}`, cell: 40 });
     const { a: wr, at } = held(F), grip = gripHand(at, wr, (BRANCH * Math.PI) / 180, f.skin, 1.06);
+    const bag = bagPieces();
     return [
-      ...k.floor(),
+      bag.rug, bag.inside, ...k.floor(),
       { name: 'tail', svg: tail, on: (p) => { const q = F.onChain('tail', p), tip = q.filter(([b]) => +b.slice(5) > 4).reduce((s, [, w]) => s + w, 0); return tip ? [...q.filter(([b]) => +b.slice(5) < 5), ['tail.5', tip]] : q; }, cell: 7 },
       { name: 'hump', svg: S.hump, deep: deepHump, on: onHump }, { name: 'fringe', svg: S.fringe, deep: deepHump, on: (p) => onHump([p[0], Math.min(p[1], hem(p[0])), p[2]]), morph: [{ by: 'fringe', d: (_, x, y) => { const q = Math.max(0, y - hem(x)); return [-q * (0.75 + 0.25 * Math.sin(x * 0.21)), -q * 0.12, 0]; } }], cell: 5 }, { name: 'cloth', svg: S.cloth, deep: deepHump, on: onHump, cell: 9 },
       { name: 'palm', svg: grip.back, on: 'hand0', cell: 40, placed: true }, k.hang('branch', branchArt(at, BRANCH), { cell: 12, placed: true }), { name: 'grip', svg: grip.front, on: 'hand0', cell: 40, placed: true }, k.arm(0, [17.5, 14, 12], SAND), woolCuff(k, 0, WOOL, { open: openTo(k, 0) }),
@@ -172,6 +212,7 @@ export const camel: Costume = {
       ...k.hand(1), k.arm(1, [17.5, 14, 12], SAND), woolCuff(k, 1, WOOL, { open: openTo(k, 1) }),
       { name: 'collar', svg: mass([collarD], WOOL, { dx: -99, dy: 0, lit: [shift(COLLAR.outline(v), -24, 6)], cast: [headShade(f, v, F.pose, 4, 13)] }), deep: deepLathe(COLLAR, v), on: partly(k, 'wool', () => [['neck', 1]], 52, 86), cell: 10 },
       HEAD,
+      bag.outside, ...([0, 1] as const).map((i) => { const [x, y] = knot(i, 0); return k.hang(`rope${i}`, tasselArt(x, y + 6, 10, RED, GOLD, 1.3), { placed: true, plain: true }); }),
     ];
   },
   head(f, v, k, s) {
@@ -187,7 +228,7 @@ export const camel: Costume = {
     ];
   },
   play: {
-    loop: LOOP, base: { lid: 0.56 }, beats, lag: { tail: 0.05, ears: 0.03 }, smear: [{ at: T.no + 0.135, dx: -11 }],
+    open: O, loop: LOOP, base: { lid: 0.56 }, beats, lag: { tail: 0.05, ears: 0.03 }, smear: [{ at: T.no + 0.135, dx: -11 }],
     faces: {
       hope: { xp: 'happy', gaze: [-0.4, -0.35] }, plan: { xp: 'think', gaze: [-0.9, 0.35], act: { lids: { l: [0.26, 0.16], r: [0.26, 0.16] } } }, joy: { xp: 'excited', gaze: [-0.55, -0.55], act: { mouth: 'cheer' } }, held: { xp: 'think', gaze: [-0.55, -0.75], act: { lids: { l: [0, 0.36], r: [0, 0.36], arch: 0.1 } } },
       alarm: { xp: 'wow', gaze: [-0.75, -0.3], act: { mouth: 'gasp' } }, lost: { xp: 'wow', gaze: [-0.55, 0.7], act: { mouth: 'gasp', lids: { l: [0.02, 0.42], r: [0.02, 0.42], arch: 0.05 } } }, sad: { xp: 'think', gaze: [-0.5, 1], act: { mouth: 'worry', lids: { l: [0.6, 0.8], r: [0.6, 0.8], arch: -0.1, shut: true } } },
@@ -196,23 +237,32 @@ export const camel: Costume = {
       part: { xp: 'excited', gaze: [-0.65, -0.3], act: { mouth: 'part' } }, oh: { xp: 'wow', gaze: [-0.65, -0.55], act: { mouth: 'oh' } }, down: { xp: 'wow', gaze: [-0.55, 0.9], act: { mouth: 'oh', lids: { l: [0.14, 0.5], r: [0.14, 0.5] } } }, opening: { xp: 'think', gaze: [0, -0.3], act: { mouth: 'worry', lids: { l: [0.32, 0.6], r: [0.32, 0.6] } } },
       hoping: { xp: 'excited', gaze: [-0.05, -0.85], act: { mouth: 'part', lids: { l: [0, 0.2], r: [0, 0.2] } } }, left: { xp: 'think', gaze: [-0.55, 1], act: { mouth: 'worry', lids: { l: [0.18, 0.54], r: [0.18, 0.54] } } }, lower: { xp: 'think', gaze: [-0.55, 1], act: { mouth: 'worry', lids: { l: [0.42, 0.68], r: [0.42, 0.68] } } },
     },
-    mood: [[0, 'hope'], [0.7, 'hope/half'], [0.735, 'hope/shut'], [0.8, 'hope/half'], [0.835, 'hope'], [T.coil - 0.05, 'hope/half'], [T.coil - 0.015, 'hope/shut'], [T.coil + 0.07, 'plan'], [T.show + 0.05, 'part'], [T.show + 0.1, 'joy'], [T.sniff + 0.02, 'part'], [T.sniff + 0.07, 'up'], [T.sniff + 0.34, 'held'], [T.no + 0.03, 'oh'], [T.no + 0.07, 'alarm'], [T.catch + 0.05, 'lost'], [T.sink + 0.05, 'down'], [T.sink + 0.1, 'left'], [T.sigh - 0.06, 'lower'], [T.sigh, 'sad'], [T.see - 0.09, 'lower'], [T.see - 0.05, 'opening'], [T.see, 'ask'], [T.see + 0.13, 'hoping'], [T.see + 0.18, 'again'], [T.again + 0.1, 'joy'], [T.again + 0.46, 'part'], [T.again + 0.52, 'hope']],
-    hands: [undefined, [[0, 'hip'], [T.coil + 0.03, 'loose'], [T.show + 0.03, 'open'], [T.sink + 0.1, 'loose'], [T.again + 0.13, 'hip']]],
-    play({ C, beats }) {
+    mood: [[0, 'hope'], [T.hope - 0.1, 'ask'], [T.duck, 'joy'], [T.rug, 'oh'], [T.stand, 'part'], [T.stand + 0.06, 'hope'], [O + 0.7, 'hope/half'], [O + 0.735, 'hope/shut'], [O + 0.8, 'hope/half'], [O + 0.835, 'hope'], [T.coil - 0.05, 'hope/half'], [T.coil - 0.015, 'hope/shut'], [T.coil + 0.07, 'plan'], [T.show + 0.05, 'part'], [T.show + 0.1, 'joy'], [T.sniff + 0.02, 'part'], [T.sniff + 0.07, 'up'], [T.sniff + 0.34, 'held'], [T.no + 0.03, 'oh'], [T.no + 0.07, 'alarm'], [T.catch + 0.05, 'lost'], [T.sink + 0.05, 'down'], [T.sink + 0.1, 'left'], [T.sigh - 0.06, 'lower'], [T.sigh, 'sad'], [T.see - 0.09, 'lower'], [T.see - 0.05, 'opening'], [T.see, 'ask'], [T.see + 0.13, 'hoping'], [T.see + 0.18, 'again'], [T.again + 0.1, 'joy'], [T.again + 0.46, 'part'], [T.again + 0.52, 'hope']],
+    hands: [undefined, [[0, 'loose'], [T.go, 'open'], [T.stand + 0.08, 'hip'], [T.coil + 0.03, 'loose'], [T.show + 0.03, 'open'], [T.sink + 0.1, 'loose'], [T.again + 0.13, 'hip']]],
+    play({ t, C, beats }) {
+      if (t > T.go && t < T.rug) C.up = t < T.top ? mix(38, -262, (1 - (t - T.go) / (T.top - T.go)) ** 2) : 38 * (1 - ((t - T.top) / (T.rug - T.top)) ** 2);
+      const offer = Math.abs(beats(T.twig + 0.12, 2, 0.17)) * 13; C.b0 += offer; C.w0 += offer * 0.5;
       C.px += beats(T.show + 0.3, 8, 0.125) * 0.5; // (on his toes, held)
       const shake = beats(T.show + 0.27, 3, 0.2) * 9 + beats(T.again + 0.34, 2, 0.22) * 6, wave = beats(T.no + 0.2, 1.5, 0.26) * 24;
       C.a0 += shake * 0.12; C.b0 += shake * 0.4; C.w0 += shake * 0.6; C.a1 += wave * 0.6; C.b1 += wave; C.chin += Math.abs(shake) * 0.05;
     },
-    will({ t, C, K, beats }) {
+    will({ t, C, K, P, beats }) {
+      if (t < O) {
+        const b = bagAt(t), R = grown(turned(b.lean), 1 + (1 - b.tall) * 0.55, b.tall), at: V3 = [BAG_X, FLOOR - b.drop, 0]; P.bag = mat(R, at);
+        for (const i of [0, 1] as const) { const [x, y] = knot(i, b.fall); P[`knot${i}`] = mat(turned(b.lean), place(P.bag, [BAG_X, FLOOR, 0], [x, y, 0])); }
+      } else for (const i of [0, 1] as const) P[`knot${i}`] = mat(turned(0), [...knot(i, 1), 0]);
+      for (const i of [0, 1] as const) { const q = t < O ? soft(bagAt(t).fall) : 1; for (let j = 1; j < 5; j++) K[`rope${i}`].bend[j] = [(i ? -1.5 : 1.5) * q, 0]; }
       const flick = (a: number) => Math.max(0, beats(a, 0.5, 0.26)) * 0.5;
-      for (let i = 1; i < 8; i++) K.tail.bend[i] = [C.tail * (0.1 + i * 0.045) + 0.055 * Math.sin((t / LOOP) * 6 * Math.PI - i * 0.55) * (0.4 + C.life), 0];
-      for (let i = 1; i < 4; i++) { K.ear1.bend[i] = [(-C.ears - flick(0.42) - flick(T.peek + 0.34)) * (i === 1 ? 1 : 0.35), 0]; K.ear0.bend[i] = [(C.ears + flick(0.6)) * (i === 1 ? 1 : 0.35), 0]; }
+      for (let i = 1; i < 8; i++) K.tail.bend[i] = [C.tail * (0.1 + i * 0.045) + 0.055 * Math.sin(((t - O) / LOOP) * 6 * Math.PI - i * 0.55) * (0.4 + C.life), 0];
+      for (let i = 1; i < 4; i++) { K.ear1.bend[i] = [(-C.ears - flick(O + 0.42) + flick(T.ears + 0.16) - flick(T.peek + 0.34)) * (i === 1 ? 1 : 0.35), 0]; K.ear0.bend[i] = [(C.ears + flick(O + 0.6) - flick(T.ears + 0.06)) * (i === 1 ? 1 : 0.35), 0]; }
     },
     own(q) {
       // (its mouth: it chews, sniffs at the leaves, blows out its lips)
-      const { C, p, beats } = q, chew = (beats(0.12, 2, 0.6) + beats(T.again + 0.62, 1, 0.58)) * 4.6, sniff = Math.max(0, beats(T.sniff + 0.3, 1, 0.24)) + Math.max(0, beats(T.sniff + 0.56, 1, 0.24)), puff = beats(T.no + 0.2, 4, 0.1) * 2.6, up = C.pout * 1.5 - sniff * 4.5, x = chew * 0.5 - sniff * 2;
+      const { t, C, P, p, F, beats } = q, b = bagAt(t), f = t < O ? b.fall : 1; Object.assign(p, { fall: f, sack: f < FLIP ? 1 : 0, well: 1 - soft(f / 0.22), rug: t > T.open ? 1 : 0, lift: t < T.rug ? 0 : 15 * Math.exp(-(t - T.rug) * 6.5) * Math.max(0, Math.sin((t - T.rug) * 2 * Math.PI * 2.7)), pushL: b.pushL, pushR: b.pushR, cut: f < FLIP ? (FLOOR - b.drop + (lip(f) - FLOOR) * (t < O ? b.tall : 1)) / 10 : t < T.top ? 22 : 90 });
+      if (t < T.top) P.floor = mat(grown(turned(0), mix(1.5 * Math.max(0.3, 1 - b.drop / 500), 0.7, soft((f - 0.2) / 0.6)), 1), [BAG_X + (F.rests.floor[0] - (F.ankle[0][0] + F.ankle[1][0]) / 2) * 1.5, 216, 0]);
+      const chew = (beats(O + 0.12, 2, 0.6) + beats(T.again + 0.62, 1, 0.58)) * 4.6, sniff = Math.max(0, beats(T.sniff + 0.3, 1, 0.24)) + Math.max(0, beats(T.sniff + 0.56, 1, 0.24)), puff = beats(T.no + 0.2, 4, 0.1) * 2.6, up = C.pout * 1.5 - sniff * 4.5, x = chew * 0.5 - sniff * 2;
       nudge(q, 'lip0', [x, up - chew * 0.5 - puff, sniff * 3], chew * 0.012); nudge(q, 'lip1', [x, up + chew * 0.5 + puff, sniff * 3], chew * 0.012); nudge(q, 'jaw', [-chew * 0.9, Math.abs(chew) * 0.5 + sniff * 1.5 + Math.abs(puff), 0], -chew * 0.01); p.faceY += sniff * 0.6;
-      watch(q, [[0, 3], [0.95, 2], [1.12, 3], [T.show + 0.16, 1], [T.show + 0.34, 0], [T.no, 3], [T.peek - 0.05, 1], [T.peek + 0.1, 0], [T.again + 0.06, 3]], [0.9, T.show + 0.14, T.peek - 0.06, T.again + 0.04]);
+      watch(q, [[0, 0], [T.eyes + 0.2, 3], [T.eyes + 0.32, 2], [T.twig + 0.12, 0], [T.away - 0.02, 3], [T.duck, 2], [T.stand, 3], [O, 3], [O + 0.95, 2], [O + 1.12, 3], [T.show + 0.16, 1], [T.show + 0.34, 0], [T.no, 3], [T.peek - 0.05, 1], [T.peek + 0.1, 0], [T.again + 0.06, 3]], [T.eyes + 0.26, O + 0.9, T.show + 0.14, T.peek - 0.06, T.again + 0.04]);
     },
   },
 };
