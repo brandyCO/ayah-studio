@@ -180,15 +180,16 @@ const beatsFilm: Move[] = [
   { at: OPEN + S.stretch, in: 0.36, feel: 'soft', to: { ...feetless(STRETCH), a0: 104, b0: 424, tall: 1.18, py: -22, hp: 28, b1: 290 }, lag: leads(0.06, 0, 0.05) },
   { at: OPEN + S.notice, in: 0.24, feel: 'snap', to: { ...feetless(NOTICE), b1: 284 }, lag: leads(-0.05, 0.03, 0) },
   { at: OPEN + S.gale, in: 0.32, feel: 'pop', to: { ...feetless(GALE), b1: 352, bend: 40, bend2: 34, roll: 6, hr: -38 }, lag: leads(0.05, 0, 0.06) },
-  { at: OPEN + S.dip, in: 0.14, feel: 'soft', to: { px: 14, py: 18, roll: 14, bend: 12, bend2: 4, tall: 0.92, hp: -8, hr: 6, a0: 104, b0: 424, a1: 0, b1: 320, droop: 0.3, fan: 0.4 } },
-  { at: OPEN + S.leap, in: 0.13, feel: 'snap', to: { px: -30, py: -14, roll: -68, bend: 30, bend2: 14, tall: 1.1, hp: 12, hr: -10, a0: 150, b0: 518, a1: 120, b1: 120, droop: -0.3, fan: 1.0 } },
-  { at: OPEN + S.catch - 0.06, in: 0.08, feel: 'snap', to: { ...feetless(LUNGE), a0: 122, b0: 492, a1: 128, b1: 172 }, lag: leads(-0.03, 0.03, 0) },
-  { at: OPEN + S.catch + 0.02, in: 0.1, feel: 'soft', to: { droop: 0.4, fan: 1.05 } },
+  { at: OPEN + S.dip, in: 0.14, feel: 'soft', to: { px: 14, py: 18, roll: 14, bend: 12, bend2: 4, tall: 0.92, hp: -8, hr: 6, a0: 104, b0: 424, a1: -60, b1: 320, droop: 0.3, fan: 0.4 } },
+  { at: OPEN + S.leap, in: 0.13, feel: 'snap', to: { px: -30, py: -14, roll: -68, bend: 30, bend2: 14, tall: 1.1, hp: 12, hr: -10, a0: 150, b0: 518, a1: -230, b1: 120, droop: 0.15, fan: 0.35 } },
+  { at: OPEN + S.catch - 0.06, in: 0.08, feel: 'snap', to: { ...feetless(LUNGE), a0: 122, b0: 492, a1: -232, b1: 172 }, lag: leads(-0.03, 0.03, 0) },
+  { at: OPEN + S.catch + 0.02, in: 0.1, feel: 'soft', to: { droop: 0.4, fan: 0.45 } },
   { at: OPEN + S.catch + 0.13, in: 0.6, feel: 'soft', to: { droop: -0.1, fan: 0.6 } },
-  { at: OPEN + S.out, in: 0.6, feel: 'soft', to: { ...feetless(LUNGE), a0: 122, b0: 492, a1: 128, b1: 172, py: 22, tall: 0.92, hp: 2, roll: -16, droop: 0.55, fan: 0.2 } },
-  { at: OPEN + S.lift, in: 0.5, feel: 'soft', to: { px: 0, py: 0, roll: 0, bend: 4, bend2: 0, tall: 1.02, hp: -6, hr: -4, hy: 0, a0: 104, b0: 424, a1: CARRY[0], b1: CARRY[1], w1: 0 } },
+  { at: OPEN + S.out, in: 0.6, feel: 'soft', to: { ...feetless(LUNGE), a0: 122, b0: 492, a1: -232, b1: 172, py: 22, tall: 0.92, hp: 2, roll: -16, droop: 0.55, fan: 0.2 } },
+  { at: OPEN + S.lift, in: 0.5, feel: 'soft', to: { px: 0, py: 0, roll: 0, bend: 4, bend2: 0, tall: 1.02, hp: -6, hr: -4, hy: 0, a0: 104, b0: 424, a1: CARRY[0] - 360, b1: CARRY[1], w1: 0 } },
   { at: OPEN + S.duck, in: 0.2, feel: 'soft', to: { py: 6, hp: 8, hr: -2 } },
-  { at: OPEN + S.push + 0.1, in: 0.4, feel: 'soft', to: { ...feetless(CROWNED), b1: 266, hp: 4 }, lag: leads(-0.06, 0, 0) },
+  { at: OPEN + S.push + 0.1, in: 0.16, feel: 'soft', to: { a1: -200, b1: 160 }, lag: leads(-0.06, 0, 0) },
+  { at: OPEN + S.push + 0.28, in: 0.16, feel: 'snap', to: { ...feetless(CROWNED), a1: -60, b1: 340, hp: 4 } },
   { at: OPEN + S.level, in: 0.07, feel: 'soft', to: { py: 12, tall: 1.02 } },
   { at: OPEN + S.level + 0.08, in: 0.3, feel: 'soft', to: { py: 0, tall: 1.06 } },
   { at: OPEN + S.neck, in: 1, feel: 'soft', to: { hp: 22, py: -2 } },
@@ -266,9 +267,9 @@ const ID = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 const HOLD: Shape = { ...HANDS.fist, tilt: 0.1, F: [[10.6, 14.5, -0.05, 6.4], [1.6, 16.5, -0.02, 6.6], [-7.4, 15, 0, 6.3], [-15.2, 11.4, 0.04, 5.5]], from: 5, curl: 0.35, bend: 0.4, thin: 0.4, thumb: [[-10, 9], [-3, 20], [7, 25], [18, 22]], tw: [7.2, 6.2], over: true };
 
 export const palm3: Costume = {
-  id: 'palm3', who: { body: 0, skin: 2, hair: 1, beard: 1 }, stance: STANCE, heads: [0, 32], swaps: [15], film: { bg: PAPER.slice(1), at: [-28, -40], high: 760 },
+  id: 'palm3', who: { body: 0, skin: 2, hair: 1, beard: 1 }, stance: STANCE, heads: [0, 32], swaps: [15], film: { bg: PAPER.slice(1), at: [-40, -46], high: 660 },
   chains(F) {
-    const fr = (q: P3[]) => ({ on: 'head', s: { pts: F.inHead(...q), firm: [20, 8] as [number, number], keep: 0.6, most: 0.22 } });
+    const fr = (q: P3[]) => ({ on: 'head', s: { pts: F.inHead(...q), firm: [36, 16] as [number, number], keep: 0.6, most: 0.15 } });
     return { ...Object.fromEntries(FRONDS.map((q, i) => [`frond${i}`, fr(q.pts)])) };
   },
   own: (F) => ({ date: { on: 'head', at: F.inHead([70 + 4 + BUNCH[6][0] * BK, -84 + BUNCH[6][1] * BK, 12])[0] }, stone: { on: 'world', at: STONE }, sprout: { on: 'world', at: SPROUT }, heap: { on: 'world', at: [HEAP[0], HEAP[1], 0] }, sap: { on: 'world', at: [0, 0, 0] }, sapS: { on: 'world', at: [0, 0, 0] }, sapF: { on: 'world', at: [0, 0, 0] } }),
@@ -320,7 +321,7 @@ export const palm3: Costume = {
     return [...fr.filter((q) => q.z < -10).map((q) => q.art), well, face, hood, { name: 'crown', svg: crown, on: 'head', deep: () => z([0, -100, 0]), cell: 20, morph: [{ by: 'lean', d: bow }] }, ...fr.filter((q) => q.z >= -10).sort((a, b) => a.z - b.z).map((q) => q.art), bunch(true)];
   },
   play: {
-    open: OPEN, loop: LOOP, base: { heel1: 44, y1: -24 }, beats, lag: { fan: 0.14, droop: 0.16 }, smear: [{ at: OPEN + S.leap + 0.08, dx: -10, k: 0.12 }],
+    open: OPEN, loop: LOOP, base: { heel1: 44, y1: -24 }, beats, lag: { fan: 0.14, droop: 0.16 },
     faces: {
       // (the opening: squeezed shut down there, then out, wide)
       shut: { xp: 'think', gaze: [0, 0.2], act: { mouth: 'grit', lids: { l: [0.7, 0.8], r: [0.7, 0.8], shut: true } } }, out: { xp: 'excited', gaze: [-0.2, -0.6], act: { mouth: 'cheer' } },
@@ -352,13 +353,16 @@ export const palm3: Costume = {
       [OPEN + S.stretch, 'proud'], [OPEN + S.notice - 0.04, 'notice'], [OPEN + S.gale, 'grin'], [OPEN + S.sway, 'catch'], [OPEN + S.catch + 0.3, 'relief'],
       [OPEN + S.out + 0.7, 'fond'], [OPEN + S.push - 0.05, 'track'], [OPEN + S.level + 0.1, 'across'], [OPEN + S.neck + 0.15, 'up'], [OPEN + S.laugh, 'laugh'], [OPEN + S.down, 'fond'], [OPEN + S.rest + 0.1, 'host']],
     hands: PAL ? ([[[[0, 'open']], [[0, 'open']]], [[[0, 'loose']], [[0, 'open']]], [[[0, 'hip']], [[0, 'open']]], [[[0, 'hold']], [[0, 'hold']]], [[[0, 'hip']], [[0, 'tray']]]][PAL - 1]) as never : [[[0, 'loose'], [O.burst, 'open'], [O.open + 0.1, 'loose'], [OPEN + S.stretch, 'open'], [OPEN + S.notice, 'loose'], [OPEN + S.leap, 'hold'], [OPEN + S.lift, 'loose'], [OPEN + S.rest, 'loose']],
-      [[0, 'hip'], [OPEN + S.stretch, 'open'], [OPEN + S.leap, 'hold'], [OPEN + S.push + 0.2, 'tray'], [OPEN + S.rest, 'hip']]],
+      [[0, 'hip'], [OPEN + S.stretch, 'open'], [OPEN + S.leap, 'hold'], [OPEN + S.push, 'open'], [OPEN + S.push + 0.36, 'tray'], [OPEN + S.rest, 'hip']]],
     will({ t, C, K }) {
       // (each frond bends down from its root when it wilts, up when it is fanned; )
       FRONDS.forEach((q, i) => {
         const P = q.pts, d = Math.sign(P[4][0] - P[0][0] || 1), c = K[`frond${i}`], share = [0, 0.34, 0.42, 0.5, 0.42];
         const th = Math.atan2(P[2][0] - P[0][0], -(P[2][1] - P[0][1])), sp = C.spike ?? 0;
         for (let j = 1; j < 5; j++) c.bend[j] = [(d * (C.droop ?? 0) * share[j] - d * (C.fan ?? 0) * 0.16 * share[j]) + sp * (j === 1 ? -th * 0.9 : -d * 0.42) + 0.04 * Math.sin(((t - OPEN) / LOOP) * 6 * Math.PI + i + j * 0.6), 0];
+        // (in the dive the whole crown streams back as one clean drawing, never whipping into thin points)
+        const sw = Math.min(1, Math.max(0, (t - OPEN - S.leap + 0.04) / 0.06), Math.max(0, (OPEN + S.catch + 0.08 - t) / 0.12));
+        if (sw > 0) for (let j = 1; j < 5; j++) c.bend[j] = [c.bend[j][0] * (1 - sw) - 0.5 * share[j] * sw, 0];
       });
     },
     play({ C, beats }) { const ch = beats(OPEN + S.laugh + 0.15, 2, 0.4); C.py += ch * 16; C.tall -= ch * 0.05; C.bend += ch * 8; C.hp += ch * 5; C.droop += ch * 0.4; },
@@ -384,7 +388,7 @@ export const palm3: Costume = {
         const F = q.F, sc = 1.6, O2 = o, ss = (a: number, b: number) => soft(Math.max(0, Math.min(1, (O2 - a) / (b - a))));
         const key = (K: [number, number][], ease = (u: number) => u * u * (3 - 2 * u)) => { if (O2 <= K[0][0]) return K[0][1]; for (let n = 1; n < K.length; n++) if (O2 < K[n][0]) { const u = (O2 - K[n - 1][0]) / (K[n][0] - K[n - 1][0]); return K[n - 1][1] + (K[n][1] - K[n - 1][1]) * ease(u); } return K[K.length - 1][1]; };
         const floor = (tl: number, sq = 1): [number[], number[]] => { const cx = tl < 0 ? -18 : 18, cy = 22, c = Math.cos(tl), s2 = Math.sin(tl), R = [c * sc / sq, -s2 * sc * sq, s2 * sc / sq, c * sc * sq];
-          return [R, [-150 - (R[0] * cx + R[1] * cy) + cx * sc, GROUND - (R[2] * cx + R[3] * cy)]]; };
+          return [R, [-112 - (R[0] * cx + R[1] * cy) + cx * sc, GROUND - (R[2] * cx + R[3] * cy)]]; };
         const rot = (tl: number, k = sc): number[] => [Math.cos(tl) * k, -Math.sin(tl) * k, Math.sin(tl) * k, Math.cos(tl) * k];
         const hands = (): [number[], number[]] => { const b = [P.hand0[9], P.hand0[10]], r = rot(-0.86 + Math.sin(Math.max(0, O2 - S.catch) * 14) * 0.12 * Math.exp(-Math.max(0, O2 - S.catch) * 5)); return [r, [b[0] - 22, b[1] - 22 * sc + 30]]; };
         const tray = (): [number[], number[]] => { const h = place(P.hand1, F.rests.hand1, inPalm(F, 1)); return [rot(0.04), [h[0] - 12, h[1] - 22 * sc - 24 + beatsOf(O2, S.laugh + 0.35, 2, 0.4) * 9]]; };
@@ -396,7 +400,7 @@ export const palm3: Costume = {
         else if (O2 < S.catch) M = blend(floor(tilt), hands(), ss(S.catch - 0.07, S.catch));
         else if (O2 < S.lift) M = hands();
         else if (O2 < S.push) M = blend(hands(), chest(), ss(S.lift, S.lift + 0.5));
-        else if (O2 < S.level) { const A = chest(), B = tray(), u = (O2 - S.push) / (S.level - S.push), e = u * u * (3 - 2 * u); const ex = ss(S.push + 0.12, S.level - 0.05); M = [rot(mix(-0.5, 0.04, e)), [mix(A[1][0], B[1][0], ex), mix(A[1][1], B[1][1], u) - 4 * 290 * u * (1 - u)]]; }
+        else if (O2 < S.level) { const A = chest(), B = tray(), u = (O2 - S.push) / (S.level - S.push), e = u * u * (3 - 2 * u); const ex = ss(S.push + 0.12, S.level - 0.05); M = [rot(mix(-0.5, 0.04, e)), [mix(A[1][0], B[1][0], ex) - 70 * Math.sin(Math.PI * Math.min(1, u * 1.4)), mix(A[1][1], B[1][1], u) - 4 * 205 * u * (1 - u)]]; }
         else if (O2 < S.hop) { const B = tray(), d = O2 - S.level; M = [B[0], [B[1][0], B[1][1] + 9 * Math.exp(-d * 7) * Math.cos(d * 14)]]; }
         else if (O2 < S.land) { const u = (O2 - S.hop) / (S.land - S.hop), A = tray(), B = floor(0); const ux = 1 - (1 - Math.min(1, u * 1.5)) ** 2; M = [A[0].map((x, n) => mix(x, B[0][n], u)), [mix(A[1][0], B[1][0], ux), mix(A[1][1], B[1][1], u * u) - Math.sin(Math.PI * Math.min(1, u * 1.2)) * 60]]; }
         else { const d = O2 - S.land; M = floor(0, 1 + 0.16 * Math.exp(-d * 9) * Math.cos(d * 22) * (d < 0.6 ? 1 : 0)); }
