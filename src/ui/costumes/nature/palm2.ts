@@ -18,53 +18,61 @@ const FROND: Tone = { c: '#56B043', sh: '#0C4A34', op: 0.5, hi: '#B4E36A' }, UND
 const SAND: Tone = { c: '#EBC47E', sh: '#9A5A26', op: 0.4, hi: '#FBE1AA' }, WARM: P3 = [0.82, 0.66, 0.6], PAPER = '#E8E2F4';
 
 /** The trunk: one long stiff taper from the hood down to a root that flares over the hips. */
-const TORSO = new Lathe([[48, 30, 28], [62, 31, 29, 0, 0], [82, 31.5, 29.5, 0, 1], [104, 32.5, 30.5, 0, 2], [124, 35, 33, 0, 3], [142, 41, 38, 0, 3], [155, 33, 30, 0, 1], [161, 0, 0]]);
+const TORSO = new Lathe([[48, 32, 30], [62, 33, 31, 0, 0], [82, 34, 32, 0, 1], [104, 36, 34, 0, 2], [124, 40, 37, 0, 3], [142, 47, 43, 0, 3], [155, 38, 34, 0, 1], [161, 0, 0]]);
 /** The top of the trunk round his face: narrow under the crown, swelling just enough round the face, then running on down into the trunk. */
-const SHELL = new Lathe([[-112, 0, 0, 0, -6], [-108, 22, 21, 0, -6], [-94, 40, 39, 0, -5], [-66, 56, 55, 0, -4], [-24, 64, 62, 0, -2], [20, 65, 60, 0, 1], [48, 58, 52, 0, 4], [66, 46, 41, 0, 4], [78, 36, 33, 0, 4], [84, 24, 21, 0, 4]]);
+const SHELL = new Lathe([[-112, 0, 0, 0, -6], [-110, 34, 32, 0, -6], [-102, 52, 50, 0, -5], [-80, 59, 57, 0, -4], [-30, 62, 60, 0, -2], [20, 63, 59, 0, 1], [48, 60, 55, 0, 4], [66, 52, 47, 0, 4], [78, 42, 38, 0, 4], [84, 30, 27, 0, 4]]);
 const COLLAR = new Lathe([[50, 36, 34, 0, 3], [60, 40, 38, 0, 3], [74, 38, 36, 0, 2], [88, 34, 32, 0, 2]]);
 const CROWN = new Lathe([[-124, 0, 0, 0, -6], [-120, 14, 13, 0, -6], [-113, 24, 22, 0, -6], [-105, 28, 26, 0, -6], [-98, 28, 26, 0, -6]]);
-const HOOD = new Hood({ shell: SHELL, tone: BARK, open: [50, 50, 6], rim: [57, 57, 4], rimTone: { c: '#F2C57C', sh: '#9A4A1C', op: 0.4, hi: '#FFE4AE' }, lining: '#4A2616', well: '#B9773F', dusk: WARM, sh: [-24, -10] });
+const HOOD = new Hood({ shell: SHELL, tone: BARK, open: [54, 54, 6], rim: [61, 61, 4], rimTone: { c: '#F2C57C', sh: '#9A4A1C', op: 0.4, hi: '#FFE4AE' }, lining: '#4A2616', well: '#B9773F', dusk: WARM, sh: [-24, -10] });
 
 /** How he stands: chin up, weight on one leg, a hand on the hip, the other turned up beside his crown: look at it. */
 const STANCE: Stance<SuitPose> = { deg: -54, pose: {
-  still: true, xp: 'happy', post: { hip: -14, chest: 6, hips: 0.12, shoulders: -0.1 },
-  arms: [{ s: [-32, 80, 0], e: [-70, 112, 34], h: [-100, 104, 74], hand: 'palm' }, { s: [32, 75, 0], e: [88, 92, -46], h: [46, 116, -34], ang: 3.05, hand: 'hip' }],
-  legs: [[[-18, 140, 2], [-26, 168, 12], [-28, 199, 0]], [[20, 140, 0], [32, 168, 22], [34, 198, 18]]], feet: [{ yaw: 6 }, { yaw: 34, heel: 24 }],
-  head: { x: 4, turn: 14, tilt: 6, gaze: [0.1, 0.05] },
+  still: true, xp: 'kind', post: { hip: 8, chest: -26, hips: -0.1, shoulders: 0.16 },
+  arms: [{ s: [-32, 80, 0], e: [-72, 110, 36], h: [-108, 100, 80], hand: 'palm' }, { s: [32, 75, 0], e: [88, 92, -46], h: [46, 116, -34], ang: 3.05, hand: 'hip' }],
+  legs: [[[-18, 140, 2], [-34, 166, 18], [-44, 199, 8]], [[20, 140, 0], [30, 170, -4], [40, 196, -14]]], feet: [{ yaw: 10 }, { yaw: 30, heel: 0.8 }],
+  head: { x: -6, turn: 14, tilt: 8, gaze: [0.35, 0.1] },
 } };
 
 /** The five fronds in the head's own space, root to tip: the two great arches, the two low ones, the tall one that bows forward over his brow. */
 const FRONDS: { pts: P3[]; w: number }[] = [
-  { pts: [[-10, -106, 6], [-80, -160, 16], [-164, -136, 22], [-212, -50, 26], [-214, 70, 28]], w: 46 },
-  { pts: [[10, -106, 6], [82, -156, 12], [166, -130, 16], [208, -40, 20], [206, 76, 22]], w: 46 },
-  { pts: [[0, -112, 18], [10, -206, 26], [64, -250, 38], [130, -224, 48], [164, -130, 56]], w: 44 },
-  { pts: [[-4, -112, -20], [-18, -210, -26], [-76, -256, -30], [-146, -228, -26], [-182, -140, -20]], w: 42 },
-  { pts: [[-8, -104, 22], [-54, -130, 40], [-112, -96, 52], [-136, -20, 58], [-130, 64, 60]], w: 40 },
+  { pts: [[-10, -106, 6], [-58, -150, 16], [-118, -134, 22], [-150, -66, 26], [-150, 22, 28]], w: 40 },
+  { pts: [[10, -106, 6], [70, -150, 12], [140, -130, 16], [178, -56, 20], [180, 30, 22]], w: 40 },
+  { pts: [[0, -112, 18], [14, -194, 26], [70, -230, 38], [128, -204, 48], [150, -130, 56]], w: 48 },
+  { pts: [[-4, -112, -20], [-6, -198, -26], [-50, -236, -30], [-104, -214, -26], [-128, -150, -20]], w: 36 },
+  { pts: [[-8, -104, 22], [-30, -136, 40], [-74, -122, 52], [-96, -70, 58], [-92, -8, 60]], w: 34 },
 ];
+/** Which fronds are behind (darker) and which one is the big front one. */
+const BACK = [false, false, false, true, false];
 const LOCK = 4;
 /** The tall frond flopped: hanging from its root down over his face. */
 const LOCK_DOWN: P3[] = [[0, -106, 30], [-10, -80, 74], [-14, -40, 86], [-6, 4, 84], [8, 52, 78]];
 /** The box a frond's picture needs: its points and its width all round. */
-const boxOf = (P: P2[], w: number): [number, number, number, number] => { const xs = P.map((p) => p[0]), ys = P.map((p) => p[1]), x0 = Math.min(...xs) - w - 8, y0 = Math.min(...ys) - w - 8; return [x0, y0, Math.max(...xs) + w + 8 - x0, Math.max(...ys) + w + 8 - y0]; };
-/** A frond as seen: a stiff amber rib and two rows of long leaflets that lean to the tip and hang under their own weight;
- *  the far row in shade, the near row lit, every leaflet its own blade so the frond reads heavy and full. */
-function frondArt(P0: P2[], w: number): string {
-  const P = soften(P0, 18), m = P.length - 1, near: string[] = [], far: string[] = [], lit: string[] = [];
-  const dir = (i: number): P2 => { const a = P[Math.max(0, i - 1)], b = P[Math.min(m, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
-  const n = 16;
-  for (let k = 1; k <= n; k++) {
-    const t = 0.08 + (0.9 * k) / n, i = Math.min(m - 1, Math.round(t * m)), [dx, dy] = dir(i), o = P[i], len = w * (0.6 + 0.8 * Math.sin(Math.PI * Math.min(1, t * 1.05)) ** 0.7) * (1 - 0.15 * t);
-    for (const sd of [1, -1]) {
-      // (out from the rib, leaning toward the tip, then bowing down: gravity)
-      const nx = -dy * sd, ny = dx * sd, lean = 0.55, ex = nx + dx * lean, ey = ny + dy * lean, l = Math.hypot(ex, ey), ux = ex / l, uy = ey / l;
-      const pts: P2[] = Array.from({ length: 7 }, (_, q) => { const u = q / 6, sag = len * 0.42 * u * u; return [o[0] + ux * len * u + dx * len * 0.12 * u, o[1] + uy * len * u + sag]; });
-      const blade = leaf(pts, 19 * (1 - 0.5 * t * t), true), up = ny < 0.15;
-      (up ? near : far).push(blade);
-      if (up) lit.push(leaf(pts.slice(0, 5).map(([x, y]) => [x, y - 1.6] as P2), 3.6, true));
+const boxOf = (P: P2[], w: number): [number, number, number, number] => { const xs = P.map((p) => p[0]), ys = P.map((p) => p[1]), x0 = Math.min(...xs) - w * 1.8 - 10, y0 = Math.min(...ys) - w * 1.8 - 10; return [x0, y0, Math.max(...xs) + w * 1.8 + 10 - x0, Math.max(...ys) + w * 2.2 + 10 - y0]; };
+/** A frond as seen: one strong blade along an amber rib, cut by a few deep notches into lobes that lean to the tip and
+ *  hang under their weight; only the last stretch breaks into separate leaflets. The underside is in shade. */
+function frondArt(P0: P2[], w: number, back = false): string {
+  const P = soften(P0, 24), m = P.length - 1, at = (t: number) => Math.min(m, Math.max(0, t * m));
+  const pt = (t: number): P2 => { const x = at(t), i = Math.min(m - 1, Math.floor(x)), f = x - i; return [P[i][0] + (P[i + 1][0] - P[i][0]) * f, P[i][1] + (P[i + 1][1] - P[i][1]) * f]; };
+  const dir = (t: number): P2 => { const a = pt(Math.max(0, t - 0.03)), b = pt(Math.min(1, t + 0.03)), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+  /** A point off the rib at t: `out` across, `fw` along, hanging by `sag`. */
+  const off = (t: number, sd: number, out: number, fw: number, sag: number): P2 => { const [x, y] = pt(t), [dx, dy] = dir(t); return [x - dy * sd * out + dx * fw, y + dx * sd * out + dy * fw + sag]; };
+  const wide = (t: number) => w * (0.5 + 0.6 * Math.sin(Math.PI * Math.min(1, 0.12 + t * 1.1)) ** 0.7);
+  const lobes = 6, end = 0.96, sides: P2[][] = [];
+  for (const sd of [1, -1]) {
+    const E: P2[] = [pt(0.02)];
+    for (let k = 0; k < lobes; k++) {
+      const a = 0.05 + ((end - 0.05) * k) / lobes, b = 0.05 + ((end - 0.05) * (k + 1)) / lobes, L = wide((a + b) / 2), h = L * 0.34;
+      E.push(off(a, sd, L * 0.22, 0, 0), off(a + (b - a) * 0.35, sd, L * 0.7, 0, h * 0.3), off(b, sd, L * 1.02, L * 0.3, h), off(b, sd, L * 0.86, L * 0.36, h * 1.08), off(b - (b - a) * 0.1, sd, L * 0.24, 0, 0));
     }
+    E.push(pt(end + 0.02));
+    sides.push(soften(E, 5));
   }
-  const R2 = P.slice(0, Math.round(m * 0.92)), rib = rope(R2, R2.map((_, i) => Math.max(1, 4.2 * (1 - i / m)))), core = rope(P, P.map((_, i) => w * 0.42 * Math.sin(Math.PI * Math.min(1, 0.1 + i / m)) ** 0.6 * (1 - 0.5 * i / m)));
-  return mass([core, ...far], UNDER, { dx: 0, dy: 0 }) + fill(rib, '#9DB54C') + mass(near, FROND, { dx: 0, dy: 0 }) + fill(lit.join(''), FROND.hi!, ' fill-opacity=".55"');
+  const blade = poly([...sides[0], ...sides[1].slice().reverse()]);
+  const my = (E: P2[]) => E.reduce((a, p) => a + p[1], 0) / E.length, lowE = my(sides[0]) > my(sides[1]) ? sides[0] : sides[1], low = poly([...P.map((p) => p), ...lowE.slice().reverse()]);
+  // (the tip: one last pointed leaflet on the rib)
+  const tips = [leaf([pt(0.93), pt(0.97), pt(1)], 10, true)];
+  const tone = back ? UNDER : FROND, rib = rope(P.slice(0, Math.round(m * 0.97)), P.slice(0, Math.round(m * 0.97)).map((_, i) => Math.max(1.2, 5 * (1 - i / m))));
+  return mass([blade, ...tips], tone, { dx: 0, dy: 0, cast: [low] }) + fill(rib, back ? '#3F7D3C' : '#B9C860');
 }
 /** One date: a long glossy oval with its cap. */
 function dateArt(x: number, y: number, a: number, k = 1): string {
@@ -79,12 +87,12 @@ function bunchArt(at: P2, all: boolean): string {
 }
 /** A date palm's bark: the cut bases of old fronds, big shield-shaped boots in staggered rows like roof tiles, each lit on
  *  its rounded top and casting a deep crescent of shade on the row under it; dark fibre shows in the seams. */
-function diamonds(L: Lathe, from: number, to: number, v: View, gap = 26): string {
+function diamonds(L: Lathe, from: number, to: number, v: View, gap = 26, calm?: (t: number, y: number) => boolean): string {
   let s = '';
   const rows: number[] = []; for (let y = to; y >= from; y -= gap) rows.push(y);
   rows.forEach((y, r) => {
-    for (let t = -180 + (r % 2) * 30; t < 180; t += 60) {
-      if (L.face(t, y, v) < 0.02) continue; const w = 30, h = gap * 0.95;
+    for (let t = -180 + (r % 2) * 36; t < 180; t += 72) {
+      if (L.face(t, y, v) < 0.02 || calm?.(t, y)) continue; const w = 38, h = gap * 0.95;
       const boot: P2[] = [[t - w, y - h * 0.55], [t - w * 0.7, y - h * 0.95], [t, y - h * 1.08], [t + w * 0.7, y - h * 0.95], [t + w, y - h * 0.55], [t + w * 0.82, y], [t + w * 0.4, y + h * 0.3], [t, y + h * 0.38], [t - w * 0.4, y + h * 0.3], [t - w * 0.82, y]];
       s += fill(L.patch(boot.map(([a, b]) => [a + 2, b + 7] as P2), v), '#3E180E', ' fill-opacity=".55"') + fill(L.patch(boot, v), SCALE) + fill(L.patch([[t - w * 0.62, y - h * 0.6], [t, y - h * 0.94], [t + w * 0.62, y - h * 0.6], [t + w * 0.3, y - h * 0.48], [t, y - h * 0.6], [t - w * 0.3, y - h * 0.48]], v), '#E2B98A', ' fill-opacity=".8"');
       s += fill(L.patch([[t - 2, y + h * 0.1], [t + 2, y + h * 0.1], [t + 1, y + h * 0.36], [t - 1, y + h * 0.36]], v), '#5C2C18', ' fill-opacity=".6"');
@@ -94,7 +102,7 @@ function diamonds(L: Lathe, from: number, to: number, v: View, gap = 26): string
 }
 /** The bark of his hood: the boots all the way up, the pruned stumps under the crown. */
 function barkOf(v: View): string {
-  return diamonds(SHELL, -84, 70, v, 38);
+  return diamonds(SHELL, -90, 70, v, 46, (t, y) => Math.abs(((t + 540) % 360) - 180) > 110 && y > -78);
 }
 /** The heap of sand it grows out of, the date stone on top, the grains it throws, and the paper under the floor that hides him until he comes up. */
 const GROUND = 216, HEAP: P3 = [8, GROUND + 4, 0], STONE: V3 = [8, GROUND - 40, 0];
@@ -164,7 +172,7 @@ export const palm2: Costume = {
     const v = F.view, legs = F.pose.legs, L = legTube([21, 20, 17, 14.5, 13.5]), D = legs.map((q) => tube(L.pts(q), L.w, v, 9)), torso = TORSO.outline(v), collarD = COLLAR.outline(v, undefined, fur(14, 80, 12, v.deg, 8, 5));
     // (the trunk: stacked rings, a woven sash of palm leaf at the waist)
     let bark = '';
-    bark += diamonds(TORSO, 58, 150, v, 32);
+    bark += diamonds(TORSO, 62, 150, v, 40);
     const sashY = (th: number) => 118 + 2 * (1 - Math.cos((th * Math.PI) / 180)), row = (q: number) => Array.from({ length: 41 }, (_, i): P2 => { const t = -v.deg - 90 + i * 4.5; return [t, sashY(t) + q]; });
     const under = TORSO.patch([...row(5), ...row(10).reverse()], v), sash = `<path d="${TORSO.ring(sashY, v)}" stroke="#E9C46A" stroke-width="10" fill="none"/><path d="${TORSO.ring((th) => sashY(th) - 1.5, v)}" stroke="#F7DE93" stroke-width="3" fill="none"/>`;
     const [h, kn, a] = legs[F.near].map((p) => v.at(p)), side = [52, 72, 92, 112, 126].map((y): P2 => [v.x(TORSO.pt(Math.round(-v.deg) + 33 + (y > 100 ? (y - 100) * 0.35 : 0), y)), y]), day = poly([...soften([...side, [h[0] + 12, h[1] + 8], [kn[0] + 8, kn[1] - 2], [(kn[0] + a[0]) / 2 + 6, (kn[1] + a[1]) / 2], [a[0] + 5, a[1] + 8]], 9), [-260, 240], [-260, 40]]);
@@ -174,7 +182,7 @@ export const palm2: Costume = {
       ...k.floor({ rx: 70 }),
       ...k.hand(0), k.arm(0, [16, 13, 11.5], BARK), woolCuff(k, 0, FROND, { open: openTo(k, 0), points: 4, tip: 11 }),
       // (the date he offers you, on his open palm)
-      { name: 'offer', svg: (() => { const q = inPalm(F); return dateArt(q[0] - 4, q[1] + 2, -70, BK * 1.5); })(), on: 'hand0', cell: 40, when: { by: 'drop', is: 0 } },
+      { name: 'offer', svg: (() => { const q = inPalm(F); return dateArt(q[0] - 8, q[1] - 6, -78, BK * 1.9); })(), on: 'hand0', cell: 40, when: { by: 'drop', is: 0 } },
       { name: 'legFar', svg: mass([D[far]], BARK, { dx: -10, dy: -6, cast: [shift(torso, 3, 9), pinch(v, legs[far])] }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far), wrap(far),
       { name: 'body', svg: mass([torso, D[near]], BARK, { dx: -99, dy: 0, lit: [day], cast: [shift(collarD, 3, 8), pinch(v, legs[near]), under], over: bark + sash, dusk: WARM }), deep: (x, y) => mix(trunkDeep(x, y), nearLeg(x, y), soft((y - 134) / 26)), on: (p) => (p[1] < 134 ? F.trunk(p[1]) : F.leg(near, p[0], p[1])), morph: [k.breath()], cell: 6.5 }, foot(near), wrap(near),
       { name: 'collar', svg: mass([collarD], FIBER, { dx: -99, dy: 0, lit: [shift(COLLAR.outline(v), -24, 6)], cast: [headShade(f, v, F.pose, 4, 13)] }), deep: deepLathe(COLLAR, v), on: 'neck', cell: 10 },
@@ -192,7 +200,7 @@ export const palm2: Costume = {
   head(f, v, k, s) {
     const z = (p: P3) => v.z(p), [well, face, hood] = HOOD.pieces(f, v, { on: barkOf(v) });
     const crown = mass([CROWN.outline(v, undefined, fur(10, -90, 16, v.deg, 4, 3))], FROND, { dx: -8, dy: -5 });
-    const fr = FRONDS.map((q, i) => ({ i, z: z(q.pts[2]), art: k.hang(`frond${i}`, frondArt(q.pts.map((p) => v.at(p)), q.w), { box: boxOf(q.pts.map((p) => v.at(p)), q.w), deep: () => z(q.pts[2]) + 30, cell: 9, ...(i === LOCK ? { when: { by: 'lockhead', is: s * 2 } } : {}) }) }));
+    const fr = FRONDS.map((q, i) => ({ i, z: z(q.pts[2]), art: k.hang(`frond${i}`, frondArt(q.pts.map((p) => v.at(p)), q.w, BACK[i]), { box: boxOf(q.pts.map((p) => v.at(p)), q.w), deep: () => z(q.pts[2]) + 30, cell: 9, ...(i === LOCK ? { when: { by: 'lockhead', is: s * 2 } } : {}) }) }));
     const hang = v.at([70, -84, 12]), at: P2 = [hang[0] + 4, hang[1]], bunch = (all: boolean) => ({ name: `bunch${all ? '' : 'less'}`, svg: bunchArt(at, all), on: 'head', deep: () => z([70, -84, 12]) + 40, cell: 40, when: { by: 'drophead', is: s * 2 + (all ? 0 : 1) } });
     const lockd = k.hang('lockd', frondArt(LOCK_DOWN.map((p) => v.at(p)), 34), { box: boxOf(LOCK_DOWN.map((p) => v.at(p)), 32), deep: () => 120, cell: 9, when: { by: 'lockhead', is: s * 2 + 1 } });
     return [...fr.filter((q) => q.z < -10).map((q) => q.art), well, face, hood, { name: 'crown', svg: crown, on: 'head', deep: () => z([0, -100, 0]), cell: 20 }, ...fr.filter((q) => q.z >= -10).sort((a, b) => a.z - b.z).map((q) => q.art), bunch(true), bunch(false), lockd];
@@ -210,12 +218,13 @@ export const palm2: Costume = {
       ask: { xp: 'think', gaze: [0.2, -1], act: { mouth: 'side', lids: { l: [0.08, 0.44], r: [0.08, 0.44], arch: 0.1 } } }, sure: { xp: 'happy', gaze: [0.2, -1], act: { mouth: 'smile' } },
       aim: { xp: 'excited', gaze: [-0.3, -0.9], act: { mouth: 'gasp' } }, chew: { xp: 'happy', gaze: [0, 0], act: { mouth: 'flat', lids: { l: [0.7, 0.8], r: [0.7, 0.8], arch: -0.3, shut: true } } }, mmm: { xp: 'happy', gaze: [0, 0], act: { mouth: 'smile', lids: { l: [0.7, 0.8], r: [0.7, 0.8], arch: -0.3, shut: true } } },
       part: { xp: 'excited', gaze: [-0.3, -0.4], act: { mouth: 'part' } },
+      host: { xp: 'kind', gaze: [0.35, 0.1] },
     },
     mood: [[0, 'shut'], [O.burst + 0.04, 'part'], [O.burst + 0.08, 'out'], [O.open + 0.5, 'part'], [O.open + 0.56, 'grin'],
       [OPEN + 0.3, 'grin/half'], [OPEN + 0.34, 'grin/shut'], [OPEN + 0.4, 'grin/half'], [OPEN + 0.44, 'grin'], [OPEN + T.show, 'show'], [OPEN + T.flop + 0.06, 'part'], [OPEN + T.flop + 0.12, 'flat'],
       [OPEN + T.blow1, 'puff'], [OPEN + T.fall1 + 0.08, 'fed'], [OPEN + T.inhale, 'fill'], [OPEN + T.blast, 'blast'], [OPEN + T.drop + 0.06, 'oh'], [OPEN + T.drop + 0.2, 'track'], [OPEN + T.catch + 0.1, 'got'],
       [OPEN + T.up - 0.04, 'part'], [OPEN + T.up, 'ask'], [OPEN + T.shake + 0.3, 'sure'], [OPEN + T.toss - 0.1, 'aim'], [OPEN + T.chew, 'chew'], [OPEN + T.chew + 0.5, 'mmm'], [OPEN + T.chew + 0.8, 'chew'], [OPEN + T.chew + 1.0, 'mmm'],
-      [OPEN + T.back + 0.05, 'part'], [OPEN + T.back + 0.12, 'grin']],
+      [OPEN + T.back + 0.05, 'part'], [OPEN + T.back + 0.12, 'host']],
     hands: [[[0, 'loose'], [O.burst, 'open'], [OPEN + T.show, 'open'], [OPEN + T.flop + 0.05, 'loose'], [OPEN + T.catch - 0.12, 'open'], [OPEN + T.toss + 0.2, 'open'], [OPEN + T.gulp + 0.1, 'loose'], [OPEN + T.back, 'open']], [[0, 'hip'], [OPEN + T.blast - 0.04, 'open'], [OPEN + T.look + 0.1, 'hip'], [OPEN + T.chew, 'flat'], [OPEN + T.back, 'hip']]],
     will({ t, C, K }) {
       // (each frond bends down from its root when it wilts, up when it is fanned; )
