@@ -260,7 +260,7 @@ export const falconer2: Costume = {
   chains(F) {
     const B = (...p: P3[]) => F.body(...p).map(flat), N = nest(F), w = F.arms[1][2], j: P2 = [w[0] + 8, w[1] + 14];
     return {
-      cloth: { on: 'head', s: { pts: F.inHead(...END).map(flat), firm: [20, 10], keep: 0.55, most: 0.5, weight: 260 } }, coat: { on: 'pelvis', s: { pts: B([0, 138, -40], [-22, 162, -51], [-42, 180, -60], [-68, 194, -66], [-94, 198, -72]), firm: [24, 11], keep: 0.5, most: 0.5 } }, hem: { on: 'pelvis', s: { pts: B([0, 126, 0], [0, 154, 0], [0, 186, 0]), firm: [22, 14], keep: 0.4, most: 0.3, turn: 0.3 } },
+      cloth: { on: 'head', s: { pts: F.inHead(...END).map(flat), firm: [20, 11], keep: 0.5, most: 0.42, weight: 260, broad: true } }, coat: { on: 'pelvis', s: { pts: B([0, 138, -40], [-22, 162, -51], [-42, 180, -60], [-68, 194, -66], [-94, 198, -72]), firm: [24, 11], keep: 0.5, most: 0.5 } }, hem: { on: 'pelvis', s: { pts: B([0, 126, 0], [0, 154, 0], [0, 186, 0]), firm: [22, 14], keep: 0.4, most: 0.3, turn: 0.3 } },
       rump: { on: 'bird', s: { pts: [[0, -14, -14], [0, 16, -26], [0, 46, -34]].map((p) => N.at(p as P3)), firm: [30, 18], keep: 0.45, most: 0.4 } }, jess: { on: 'hand1', s: { pts: [0, 12, 24, 36].map((y): V3 => [j[0] + y * 0.12, j[1] + y, 0]), firm: [10, 7], keep: 0.4, most: 0.9, weight: 500 } },
     };
   },
