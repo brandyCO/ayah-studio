@@ -620,8 +620,8 @@ function keptWith(R: DayRig, aim: Aim): Moment {
   const down: Partial<DayFace> = { gaze: [0.4 * away, 0.8] }, worried = (o2 = 0.18): Partial<DayFace> => ({ snap: true, gaze: [0.45 * away, 0.9], act: { mouth: 'worry', lids: { l: [0, o2], r: [0, o2] } } });
   const faces: DayFace[] = {
     man: [F(0, 'calm'), F(0, 'calm', down), F(0, 'think', worried()), F(0, 'wow', { gaze: [0, 0.6], snap: true }), F(0, 'happy', { smile: true, snap: true }), F(0, 'happy')],
-    woman: [F(0, 'calm'), F(0, 'calm', down), F(0, 'think', worried()), F(0, 'excited', { gaze: [0, 0.6], snap: true }), F(0, 'excited', { gaze: [0, 0] }), F(0, 'laugh'), F(0, 'happy', { smile: true })],
-    boy: [F(0, 'calm'), F(0, 'calm', down), F(0, 'think', worried(0.14)), F(0, 'excited', { gaze: [0, 0.5], snap: true }), F(0, 'excited', { gaze: [0, 0] }), F(0, 'laugh'), F(0, 'happy', { smile: true })],
+    woman: [F(0, 'calm'), F(0, 'calm', down), F(0, 'think', worried()), F(0, 'excited', { gaze: [0, 0.6], snap: true }), F(0, 'excited', { gaze: [0, 0] }), F(0, 'laugh', { snap: true }), F(0, 'happy', { smile: true })],
+    boy: [F(0, 'calm'), F(0, 'calm', down), F(0, 'think', worried(0.14)), F(0, 'excited', { gaze: [0, 0.5], snap: true }), F(0, 'excited', { gaze: [0, 0] }), F(0, 'laugh', { snap: true }), F(0, 'happy', { smile: true })],
     girl: [F(0, 'calm'), F(0, 'calm', down), F(0, 'think', worried(0.15)), F(0, 'excited', { gaze: [0, 0.6], snap: true }), F(0, 'proud', { snap: true }), F(0, 'happy', { smile: true })],
   }[who];
   const mood: [number, number][] = { man: [[0, 0], [0.03, 1], [0.11, 2], [0.58, 3], [0.84, 4], [1.3, 5]], woman: [[0, 0], [0.03, 1], [0.11, 2], [0.58, 3], [0.84, 4], [1.03, 5], [1.36, 6]], boy: [[0, 0], [0.03, 1], [0.11, 2], [0.57, 3], [0.82, 4], [1.0, 5], [1.36, 6]], girl: [[0, 0], [0.03, 1], [0.11, 2], [0.58, 3], [0.88, 4], [1.3, 5]] }[who] as [number, number][];
