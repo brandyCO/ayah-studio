@@ -17,8 +17,8 @@ const SCUTE = '#34548A', SPOT = '#C99A50', INK = '#13312F', SEAWARM: P3 = [0.8, 
 
 const TORSO = new Lathe([[50, 22, 21], [64, 31, 29, 0, 0], [86, 35, 33, 0, 2], [108, 38, 37, 0, 5], [128, 40, 39, 0, 6], [146, 38, 35, 0, 3], [158, 27, 24, 0, 1], [164, 0, 0]]);
 /** The shell: a low wide dome standing off his back, from the shoulders to below the hips. */
-const DOME = new Lathe([[-140, 0, 0, 0, -70], [-128, 76, 40, 0, -80], [-90, 136, 66, 0, -92], [-30, 170, 80, 0, -100], [40, 180, 84, 0, -102], [110, 168, 78, 0, -98], [170, 126, 60, 0, -88], [204, 60, 34, 0, -76], [214, 0, 0, 0, -70]]);
-const LIP = new Lathe([[-150, 0, 0, 0, -66], [-138, 86, 42, 0, -76], [-98, 148, 68, 0, -88], [-34, 184, 82, 0, -96], [40, 194, 86, 0, -98], [114, 180, 80, 0, -94], [176, 136, 64, 0, -84], [212, 66, 38, 0, -72], [224, 0, 0, 0, -66]]);
+const DOME = new Lathe([[-166, 0, 0, 0, -70], [-154, 76, 40, 0, -80], [-116, 136, 66, 0, -92], [-56, 170, 80, 0, -100], [14, 180, 84, 0, -102], [84, 168, 78, 0, -98], [144, 126, 60, 0, -88], [178, 60, 34, 0, -76], [188, 0, 0, 0, -70]]);
+const LIP = new Lathe([[-176, 0, 0, 0, -66], [-164, 86, 42, 0, -76], [-124, 148, 68, 0, -88], [-60, 184, 82, 0, -96], [14, 194, 86, 0, -98], [88, 180, 80, 0, -94], [150, 136, 64, 0, -84], [186, 66, 38, 0, -72], [210, 0, 0, 0, -66]]);
 /** The turtle's head: rounder and wider than a hood, a soft brow over the opening. */
 const SKULL = new Lathe([[-85.12, 0.0, 0.0, 0, -4], [-79.96, 35.3, 33.6, 0, -4], [-67.92, 55.4, 52.1, 0, -3], [-47.28, 66.4, 61.3, 0, -1], [-18.04, 68.0, 63.0, 0, 1], [9.48, 63.8, 58.0, 0, 3], [30.119999999999997, 54.6, 48.7, 0, 5], [43.88, 42.8, 37.8, 0, 5], [50.76, 30.2, 25.2, 0, 4]]);
 const COLLAR = new Lathe([[50, 36, 34, 0, 3], [58, 45, 43, 0, 3], [68, 48, 46, 0, 2], [82, 44, 43, 0, 2]]);
@@ -56,11 +56,11 @@ function house(F: Frame) {
 }
 
 /** Crouched low, knees out, shoulders up; both hands drawn together under his chin: shy. */
-const STANCE: Stance<SuitPose> = { deg: -26, kid: true, pose: {
-  still: true, xp: 'happy', post: { hip: -8, chest: 20, hips: 0.1, shoulders: -0.06 },
-  arms: [{ s: [-30, 80, 0], e: [-92, 96, 0], h: [-58, 98, 30] }, { s: [30, 78, 0], e: [92, 94, 4], h: [58, 96, 32] }],
-  legs: [[[-18, 140, 2], [-22, 170, -4], [-24, 199, -30]], [[20, 140, 0], [30, 166, 28], [28, 196, 34]]], feet: [{ yaw: 10, heel: 22 }, { yaw: 20, heel: 0 }],
-  head: { x: 0, turn: 8, tilt: -10, gaze: [0.3, -0.6] },
+const STANCE: Stance<SuitPose> = { deg: -56, kid: false, pose: {
+  still: true, xp: 'happy', post: { hip: -18, chest: 38, hips: 0.12, shoulders: -0.04 },
+  arms: [{ s: [-30, 80, 0], e: [-94, 104, 0], h: [-38, 94, 40] }, { s: [30, 78, 0], e: [94, 102, 6], h: [38, 92, 42] }],
+  legs: [[[-18, 140, 2], [-22, 170, -24], [-22, 199, -58]], [[20, 140, 0], [26, 162, 40], [26, 199, 62]]], feet: [{ yaw: 10, heel: 22 }, { yaw: 20, heel: 0 }],
+  head: { x: 0, turn: 20, tilt: -4, gaze: [-0.7, -0.1] },
 } };
 
 // ---------- the scene
@@ -106,7 +106,7 @@ const beats: Move[] = [
 
 export const turtleD: Costume = {
   id: 'turtleD', who: { body: 2, skin: 3, hair: 1, eyes: 2, brows: 3 }, stance: STANCE, heads: [0], swaps: [],
-  film: { bg: 'CFEDEA', at: [0, -10], high: 440 },
+  film: { bg: 'CFEDEA', at: [70, 50], high: 560 },
   own: (F) => { const [cx, gy] = spot(F); return { cov: { on: 'world', at: [cx, gy, 0] }, low: { on: 'world', at: [cx, gy, 0] } }; },
   body(f, F, k) {
     const v = F.view, legs = F.pose.legs, L = legTube([24, 23, 19, 16, 15]), D = legs.map((q) => tube(L.pts(q), L.w, v, 9)), torso = TORSO.outline(v), collarD = COLLAR.outline(v, undefined, fur(3, 80, 24, v.deg, 40, 3));
@@ -114,7 +114,7 @@ export const turtleD: Costume = {
     const seams = [96, 120, 142].map((y) => fill(TORSO.patch([[-36, y - 1.6], [36, y - 1.6], [36, y + 1.6], [-36, y + 1.6]], v), '#D6A85A', ' fill-opacity=".6"')).join('') + fill(TORSO.patch([[-1.4, 70], [1.4, 70], [1.4, 152], [-1.4, 152]], v), '#D6A85A', ' fill-opacity=".45"');
     const belly = mass([plate], BELLY, { dx: -8, dy: -7, hi: 0, inner: inside(plate, seams) });
     const shell = mass([LIP.outline(v)], RIM, { ...lit(shadeOf(LIP, v, 0.34), 'horn', RIM) }) + mass([DOME.outline(v)], SHELLT, { ...lit(shadeOf(DOME, v, 0.36), 'horn', SHELLT), over: scutes(v) });
-    const strap = (d: number) => mass([tube([[d * 24, 56, -34], [d * 30, 62, 18], [d * 40, 92, 40], [d * 44, 120, 30], [d * 42, 136, -16]] as P3[], [15, 15, 14, 14, 13], v, 9)], STRAP, { ...lit(shadeOf(TORSO, v, 0.36), 'leather', STRAP) });
+    const strap = (d: number) => { const band = TORSO.patch(soften([[d * 22, 54], [d * 26, 80], [d * 30, 110], [d * 30, 138], [d * 44, 138], [d * 44, 110], [d * 40, 80], [d * 36, 54]] as P2[], 6), v), buckle = TORSO.patch([[d * 26, 102], [d * 48, 102], [d * 48, 114], [d * 26, 114]] as P2[], v), hole = TORSO.patch([[d * 31, 105], [d * 43, 105], [d * 43, 111], [d * 31, 111]] as P2[], v); return mass([band], STRAP, { dx: -4, dy: -3, over: fill(buckle, '#D9A441') + fill(hole, '#5A3A22') + line(buckle, '#6A4316', 2.4) }); };
     const Hs = house(F), far = F.far, near = F.near, trunkDeep = deepLathe(TORSO, v), nearLeg = deepEgg([22, 160, 4], [30, 60, 28], v), wraps = [0, 1].map((i) => ankleWool(k, i as 0 | 1, BELLY, { w: 21, points: 6 })), foot = (i: 0 | 1) => k.foot(i, padFoot(k, i, SEA, '#F3D7A0', { long: 0.95, cast: [shift(wraps[i].D, 2, 4)] })), wrap = (i: 0 | 1) => ({ name: `wrap${i}`, svg: wraps[i].svg, on: `cuff${i}`, cell: 40 });
     return [
       ...k.floor(),
@@ -139,7 +139,7 @@ export const turtleD: Costume = {
     return HOOD.pieces(f, v, {});
   },
   play: {
-    open: OPEN, loop: LOOP, base: { lid: 0.1, y1: -14, heel1: 24, hbk: 0, shf: 0, skf: 0, shs: 0.7, shy: 92, shx: 6, shr: 0, shl: 0 }, beats: [],
+    open: OPEN, loop: LOOP, base: { lid: 0.1, y1: -14, heel1: 24, hbk: 0, shf: 0, skf: 0, shs: 0.7, shy: 126, shx: 6, shr: 0, shl: 0 }, beats: [],
     faces: {
       hide: { xp: 'think', gaze: [0.3, 0.6], act: { mouth: 'flat', lids: { l: [0.7, 0.7], r: [0.7, 0.7] } } },
       blink: { xp: 'wow', gaze: [0.2, -0.3], act: { mouth: 'part', lids: { l: [0.1, 0], r: [0.1, 0] } } },
@@ -148,8 +148,9 @@ export const turtleD: Costume = {
       boo: { xp: 'wow', gaze: [0, -0.4], act: { mouth: 'oh' } },
       peek: { xp: 'wow', gaze: [-1, -0.1], act: { mouth: 'flat' } }, peekR: { xp: 'wow', gaze: [1, -0.1], act: { mouth: 'flat' } },
       us: { xp: 'wow', gaze: [0.6, -0.2], act: { mouth: 'part' } }, glad: { xp: 'excited', gaze: [0.3, -0.5], act: { mouth: 'cheer' } },
+      haul: { xp: 'think', gaze: [-0.8, -0.05], act: { mouth: 'grit' } },
     },
-    mood: [[0, 'hide'], [1.9, 'blink'], [2.6, 'shy'], [T.look, 'look'], [T.boo - 0.03, 'boo'], [T.boo + 0.1, 'hide'], [T.peek + 0.1, 'peek'], [T.right, 'peekR'], [T.us, 'us'], [T.out, 'glad'], [T.home + 0.2, 'shy']],
+    mood: [[0, 'hide'], [1.9, 'blink'], [2.6, 'shy'], [T.look, 'look'], [T.boo - 0.03, 'boo'], [T.boo + 0.1, 'hide'], [T.peek + 0.1, 'peek'], [T.right, 'peekR'], [T.us, 'us'], [T.out, 'glad'], [T.home + 0.2, 'haul']],
     hands: [[[0, 'fist']], [[0, 'fist']]],
     own(q) {
       const { P, F, C, t } = q, [cx, gy] = spot(F), tremble = t > T.boo + 0.3 && t < T.peek ? Math.sin(t * 70) * 1.6 : 0;
