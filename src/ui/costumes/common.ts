@@ -36,8 +36,26 @@ export function headOf(f: Fig, deg: number, xp?: Xp, hd: HeadPose = {}): string 
   const a = s.indexOf('<g class="fg-head">'), b = groupEnd(s, a);
   // (the turned head's own soft side shade is left out: a costume lays its one hard step over the head, headShade)
   const h = s.slice(a, b).replace(/^<g class="fg-head"><g transform="[^"]*">/, '<g><g>').replace(/<path [^>]*fill="#2A1650"[^>]*\/>/g, '');
-  return front || Math.cos((deg * Math.PI) / 180) < 0.3 ? h : noseLine(h, f.skin);
+  const r = rounded(h);
+  return front || Math.cos((deg * Math.PI) / 180) < 0.3 ? r : noseLine(r, f.skin);
 }
+/** Outlines that come as many short straight steps (a turned head, the line of his lids), drawn through the same points as
+ *  curves, so that no steps are seen on it large; where it really has a corner (over 40 degrees) the corner stays. */
+const rounded = (svg: string) => svg.replace(/ d="(M[^A-KN-Y"]+)"/gi, (all, d: string) => {
+  const out = d.split(/(?=M)/).map((part) => {
+    const n = (part.match(/-?[\d.]+/g) ?? []).map(Number), shut = /Z\s*$/i.test(part), P: P2[] = [];
+    for (let i = 0; i < n.length; i += 2) { const l = P[P.length - 1]; if (!l || Math.hypot(n[i] - l[0], n[i + 1] - l[1]) > 0.02) P.push([n[i], n[i + 1]]); }
+    if (shut && P.length > 1 && Math.hypot(P[0][0] - P[P.length - 1][0], P[0][1] - P[P.length - 1][1]) < 0.02) P.pop();
+    if (P.length < 8) return part;
+    const m = P.length, at = (i: number) => P[(i + m) % m], r = (v: number) => Math.round(v * 100) / 100;
+    // (how the line runs through each point: along its two neighbours; nothing at a corner or at an open end)
+    const way = P.map((q, i): P2 | null => { if (!shut && (!i || i === m - 1)) return null; const a = at(i - 1), b = at(i + 1), u = [q[0] - a[0], q[1] - a[1]], v = [b[0] - q[0], b[1] - q[1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return u[0] * v[0] + u[1] * v[1] < 0.766 * Math.hypot(u[0], u[1]) * Math.hypot(v[0], v[1]) ? null : [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; });
+    let s = `M${P[0][0]},${P[0][1]}`;
+    for (let i = 0; i < (shut ? m : m - 1); i++) { const a = P[i], b = at(i + 1), l = Math.hypot(b[0] - a[0], b[1] - a[1]) / 3, t = way[i] ?? [(b[0] - a[0]) / (3 * l), (b[1] - a[1]) / (3 * l)], e = way[(i + 1) % m] ?? [(b[0] - a[0]) / (3 * l), (b[1] - a[1]) / (3 * l)]; s += `C${r(a[0] + t[0] * l)},${r(a[1] + t[1] * l)} ${r(b[0] - e[0] * l)},${r(b[1] - e[1] * l)} ${b[0]},${b[1]}`; }
+    return s + (shut ? 'Z' : '');
+  }).join('');
+  return ` d="${out}"`;
+});
 /** The shaded side of the nose, as the face has it from the front: the turned head is drawn without its shades, and a
  *  bearded man's nose, the colour of his skin, was lost over the moustache. */
 const noseLine = (h: string, skin: number) => h.replace(/<rect x="-(?:10|9)" y="([\d.-]+)" width="(20|18)" height="1[75]" rx="[87].5" fill="#(\w{6})"\/>/g, (all, y, w, c) => {

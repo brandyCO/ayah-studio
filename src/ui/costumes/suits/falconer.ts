@@ -289,5 +289,5 @@ export const falconer: Costume = {
       const blink = BLINK.some((b) => Math.abs(t - b) < 0.05); p.bird = t < W.front ? 0 : t < W.land ? 2 : 1; p.spread = C.open > 0.32 ? 1 : 0; p.beye = blink ? 2 : since(EYES, t);
     },
   },
-  film: { bg: '8CCDEB', at: [31, 24], high: 544 },
+  film: { bg: '8CCDEB', at: [38, 20], high: 556 },
 };
