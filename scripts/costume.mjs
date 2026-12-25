@@ -15,7 +15,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const words = process.argv.slice(2), opt = Object.fromEntries(words.filter((w) => w.startsWith('--')).map((w) => { const [k, ...v] = w.slice(2).split('='); return [k, v.join('=')]; })), [what, id, out, ...rest] = words.filter((w) => !w.startsWith('--'));
 const host = process.env.BENCH ?? 'http://127.0.0.1:5199', box = opt.box?.split(',').map(Number);
 const br = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] }), p = await br.newPage(); let bad = false, stop; const broken = new Promise((_, no) => { stop = no; }); broken.catch(() => {});
-p.on('pageerror', (e) => { bad = true; console.log('ERROR', e.message); stop(new Error('stopped')); });
+p.on('pageerror', (e) => { bad = true; console.log('ERROR', e.message, (e.stack ?? '').split('\n').slice(1, 4).join(' | ')); stop(new Error('stopped')); });
 async function open(k, extra = '') {
   await p.goto(`${host}/bench/rig.html?c=${id}&k=${k}${box ? `&w=${box[0]}&h=${box[1]}&x=${box[2]}&y=${box[3]}` : ''}${opt.q ? `&${opt.q}` : ''}${extra}`);
   await Promise.race([p.waitForFunction(() => window.__ready, null, { timeout: 120000 }).catch(() => { throw new Error('the page did not get ready'); }), broken]);
