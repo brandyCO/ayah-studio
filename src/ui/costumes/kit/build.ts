@@ -47,7 +47,7 @@ export interface Art {
   name: string; svg: string | ((q: Face) => string) | undefined; /** The bone it holds to, or how each of its places does. */ on: string | ((p: V3) => Weights);
   /** How far towards us it is: what turns slides round by it. */ deep?: (x: number, y: number) => number; /** How fine its grid is. */ cell?: number;
   morph?: Skin['morph'] extends undefined ? never : NonNullable<Parameters<typeof skin>[4]['morph']>; keys?: Parameters<typeof skin>[4]['keys']; when?: { by: string; is: number; and?: { by: string; is: number } }; box?: Pic['box']; cols?: number; rows?: number;
-  /** Drawn where it lies already (made from the frame's joints): a child's costume does not make it smaller again. */ placed?: boolean; /** Seen while he spins too (rig/mesh.ts). */ always?: boolean; /** A param that says how solid it is, 0 to 1 (a glow, smoke). */ fade?: string;
+  /** Drawn where it lies already (made from the frame's joints): a child's costume does not make it smaller again. */ placed?: boolean; /** Seen while he spins too (rig/mesh.ts). */ always?: boolean; /** Not him, but a thing he is in or on: it keeps its colours and is never hidden with him (rig/flat.ts). */ plain?: boolean; /** A param that says how solid it is, 0 to 1 (a glow, smoke). */ fade?: string;
 }
 export type Piece = Art | Part | typeof HEAD;
 export const HEAD = 'head' as const;
@@ -146,7 +146,7 @@ export async function build(c: Costume, f: Fig, F: Frame, mover: SuitMover): Pro
   const kit = new Kit(F, f, mover), flatView = new View(0), parts: Part[] = [], cut: string[] = [];
   const put = async (p: Art, view: View, x: { suffix?: string; when?: Art['when'] } = {}, svg = p.svg as string | undefined, name = p.name) => {
     const pic = p.box && svg ? { svg, box: p.box } : await inked(svg ?? '', () => cut.push(name)); if (!pic) return;
-    const cell = p.cell ?? 14, on = p.on; parts.push(skin(name + (x.suffix ?? ''), pic, F.bones, view, { cols: p.cols ?? Math.max(2, Math.round(pic.box[2] / cell)), rows: p.rows ?? Math.max(2, Math.round(pic.box[3] / cell)), deep: p.deep ?? (() => 0), hold: typeof on === 'string' ? () => [[on, 1]] : on, morph: p.morph, keys: p.keys, when: p.when && x.when ? { ...p.when, and: x.when } : p.when ?? x.when })); Object.assign(parts[parts.length - 1], { always: p.always, fade: p.fade });
+    const cell = p.cell ?? 14, on = p.on; parts.push(skin(name + (x.suffix ?? ''), pic, F.bones, view, { cols: p.cols ?? Math.max(2, Math.round(pic.box[2] / cell)), rows: p.rows ?? Math.max(2, Math.round(pic.box[3] / cell)), deep: p.deep ?? (() => 0), hold: typeof on === 'string' ? () => [[on, 1]] : on, morph: p.morph, keys: p.keys, when: p.when && x.when ? { ...p.when, and: x.when } : p.when ?? x.when })); Object.assign(parts[parts.length - 1], { always: p.always, fade: p.fade, plain: p.plain });
   };
   const heads = async () => {
     for (let s = 0; s < F.heads.length; s++) {

@@ -187,7 +187,7 @@ Two rows that are close are refused: the later one changes. (Changes asked for a
 
 | # | Costume | Wearer | Outline | Main colours | Feeling | The joke | How it arrives |
 |---|---|---|---|---|---|---|---|
-| 1 | Camel | man, beard | long drooping nose, hump | sand, brown wool, red | hopeful, snubbed | it refuses his leaves and takes him along | a saddlebag wiggles, he springs out of it |
+| 1 | Camel | man, beard | long drooping nose, hump | sand, brown wool, red | hopeful, snubbed | it refuses his leaves and takes him along | a saddlebag drops and stirs, the camel's eyes look over its rim, then the leaves, then his own; he bursts out and the bag falls open into the round rug he stands on |
 | 2 | Kurdish | man, woman, boy, girl | wide trousers in at the ankle; wound turban | cobalt, red sash, cream | hearty welcome | the turban's end keeps falling over his eyes | he turns once and the long sash winds itself round him |
 | 3 | Arabian horse | woman | tall arched neck over her, mane flying, tail like a flag | mahogany, cream mane, turquoise | spirited | the mane she tosses so finely lands on her own face | gallops in and pulls up in a slide |
 | 4 | Falconer | man, short beard | one arm out with a bird on it | cream, plum, tan leather | patient | the falcon copies him, then gets there first | the bird sweeps round and lands, his arm goes down with it |
@@ -282,3 +282,16 @@ tone; pale rose and sand hide hands and are never used). Take yours from here; i
 - An elbow bent right back on itself needs a wider bend: `k.arm(i, w, tone, { round: 0.75 })`. If it still ends in a stump, the elbow
   is too near the hand: move it out until both halves of the arm can be seen.
 - Before a costume is called finished, look at it beside the two most like it, as black outlines 48 px high.
+- **Something he climbs out of** (a bag, a pot, a well): set the own parameter `cut` (tens of units, the height of the rim in front of
+  him). Everything of his below it is not drawn; pieces marked `plain` (the bag, its floor, its shadow) are drawn whole. 40 and more, or
+  no `cut`: all of him shows. No piece the colour of the floor is needed to hide him any more. A hand that lies on the rim must be
+  inside the rim's own width, or it is cut off in the open air beside the bag.
+- **A cloth that changes its shape** (a bag that falls open into a rug, `suits/camelBag.ts`): one function gives every point of the cloth
+  for any stage of the fall; each side of it is a skin with `keys` (the same grid at a dozen stages). Swap inside for outside at the
+  one stage where that wall lies flat, never by fading, and let its cord, folds and patterns live on the cloth so they fall with it.
+- A film of somebody arriving wants one look at him **before** he arrives: the camel's eyes first, then the leaves, then the man's own
+  hopeful eyes. By the time he bursts out we already know what he wants.
+- Changing an approved loop: write down where the bones, the face and the eyes are at a dozen moments before you start, and compare
+  them again at the end. The camel's opening was added without moving anything in his loop.
+- Eyes shut with a bowed head: put the lid line in the middle of the eye (`lids` about 0.6), not at its bottom, or the face is all
+  forehead. A side view that lasts longer than half a second shows both eyes: turn the head back until it does.

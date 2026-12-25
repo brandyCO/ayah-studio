@@ -30,10 +30,11 @@ function draw(t: number, k: number, x: number, y: number) {
     lay(p, M, at[i]);
   });
   for (const s of passes(M.p, flat)) {
-    brush.begin(k, x + s.dx * k, y); brush.between(k, y, s.from, s.to);
+    brush.begin(k, x + s.dx * k, y); brush.between(k, y, s.from, s.to); let whole = true;
     D.parts.forEach((p, i) => {
       if (!shows(p, M.p) || hide.has(p.name) || (only && !only.includes(p.name))) return;
       const tint = p.plain ? undefined : s.tint;
+      if (s.cut !== undefined && whole !== !!p.plain) { whole = !!p.plain; brush.between(k, y, s.from, whole ? s.to : s.cut); }
       brush.part(p, pics.get(p.pic.svg)!, at[i], at[i].a, solid(p, M.p), tint ?? (p.kind === 'strip' ? p.shade?.tint : undefined));
       if (p.kind === 'strip' && p.other) brush.part(p, pics.get(p.other.svg)!, at[i], at[i].b!, solid(p, M.p), tint);
     });
