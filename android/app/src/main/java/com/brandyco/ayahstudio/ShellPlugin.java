@@ -248,8 +248,10 @@ public class ShellPlugin extends Plugin {
                     }
                 });
                 anim = a;
-                // Starts with the next frame, once the page's new frame is on the glass.
-                w.postOnAnimation(a::start);
+                // Starts with the next frame, once the page's new frame is on the glass; never when the move was ended before that
+                // frame came (another screen opened, or the phone's back): its pictures are gone by then, and its first step
+                // closed the app (QA 2026-12-25, 12x).
+                w.postOnAnimation(() -> { if (anim == a) a.start(); });
                 call.resolve();
             } catch (Exception e) { end(); call.reject(String.valueOf(e)); }
         });
