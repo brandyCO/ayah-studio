@@ -1,0 +1,253 @@
+// ROUGH IDEA A (25 Dec): the proud host. A tanjak twice as tall, a wide songket samping with a bold row of pucuk rebung,
+// both hands on his hips, feet apart.
+// The Malay baju Melayu (outfit, man). One shape in plain black: a tall slim upright man, a stiff folded tanjak on his head
+// whose peak rises up and back like a fin, a short wrapped samping flaring at his hips over straight trousers, one hand up
+// at the tanjak's peak, the other on his hip. Emerald silk; the samping and the tanjak of one maroon songket woven with gold.
+// He is precise: everything about him is folded just so, heels together, chin up. He is the only clean-shaven man in the set.
+// It arrives the way a tanjak is made: a flat square of songket folds itself in three snaps, and he is under it.
+// Its joke: the last fold of the peak will not stay; he pinches it straight, it springs back; one exact tap, and it stays.
+import { Egg, Lathe, View, fill, leaf, line, mass, oval, poly, shift, soften, type P2, type P3, type Tone } from '../../costume3d';
+import { headShade } from '../common';
+import { COSTUME_KIT } from '../../figure';
+import { mat, type V3 } from '../../rig/skeleton';
+import { HEAD, deepEgg, deepLathe, type Costume, type Move, type Now, type Piece, type Pose } from '../kit/build';
+import { footAt, bareDeep, bareFace, clothCuff } from '../kit/parts';
+import { grown, mul, soft, turned, type Stance, type SuitPose } from '../kit/frame';
+import { leads } from '../kit/mover';
+
+const SILK: Tone = { c: '#13926B', sh: '#04473A', op: 0.5, hi: '#3FC293' }, TROUSER: Tone = { c: '#0F7A5B', sh: '#033A30', op: 0.5, hi: '#2FA47D' };
+const SONGKET: Tone = { c: '#8E1D3A', sh: '#3E0618', op: 0.52, hi: '#B83656' }, FOLD: Tone = { c: '#6E1430', sh: '#300414', op: 0.5 }, GOLD = '#F4C14C', GOLD_SH = '#A8701C';
+const LEATHER: Tone = { c: '#5A2E1C', sh: '#24100A', op: 0.45 }, SOLE: Tone = { c: '#2E160C', sh: '#120604', op: 0.4 };
+const n = (x: number) => Math.round(x * 100) / 100, SKIN_I = 3, SKIN: Tone = { c: COSTUME_KIT.skin[SKIN_I][0], sh: COSTUME_KIT.skin[SKIN_I][1], op: 0.8 };
+
+/** The baju: narrow at the shoulders, straight down; only its top shows above the samping. */
+const BAJU = new Lathe([[46, 23, 21], [56, 34, 29], [70, 40, 34], [90, 39, 33], [110, 37, 31], [126, 39, 33], [140, 41, 35]]);
+/** The samping: wrapped tight at the waist, flaring a little, short: it ends above the knee. */
+const SAMPING = new Lathe([[112, 38, 32], [120, 41, 35], [134, 48, 40], [148, 56, 46], [160, 62, 50], [166, 61, 49]]);
+const DEG = 20;
+
+/** How he stands: very straight, heels together and toes out, chest up, chin a little high; his right hand up at the peak
+ *  of the tanjak, pinching it; his left on his hip. */
+const STANCE: Stance<SuitPose> = { deg: DEG, pose: {
+  still: true, xp: 'happy', post: { hip: 3, chest: -9, hips: 0, shoulders: 0.04 },
+  arms: [{ s: [-30, 82, 0], e: [-86, 96, -6], h: [-58, 118, 4], ang: 3.0 }, { s: [30, 82, 0], e: [86, 96, -6], h: [58, 118, 4], ang: 3.0 }],
+  legs: [[[-16, 138, 2], [-24, 168, 6], [-30, 199, 8]], [[16, 138, 0], [24, 168, 4], [30, 199, 2]]], feet: [{ yaw: 40 }, { yaw: 18 }],
+  head: { turn: 10, tilt: -5, gaze: [0.3, -0.2] },
+} };
+
+/** A narrow trouser leg, hip to ankle, `X` its ankle. */
+const legOf = (d: number, [X, , Z]: P3) => new Lathe(([[116, 12, 18], [130, 18, 21], [148, 15.5, 18], [168, 14, 16.5], [186, 13, 15], [199, 12.5, 14]] as [number, number, number][])
+  .map(([y, a, b]) => { const k = Math.max(0, (y - 116) / 83); return [y, a, b, d * 13 * (1 - k) + (X + d * 3) * k, Z * k] as [number, number, number, number, number]; }));
+
+/** The tanjak, in the head's own place: a stiff band round the crown, and its peak folded up out of the front like a fin,
+ *  three facets each a shade of its own, gold songket lines along the folds. */
+function tanjak(v: View) {
+  const C = new Lathe([[-70, 0, 0, 0, -2], [-69, 34, 38, 0, -2], [-66, 50, 56, 0, -2], [-60, 56, 63, 0, -2], [-50, 58, 65, 0, -2], [-42, 58, 65, 0, -2], [-34, 57, 64, 0, -2]]);
+  const out = C.outline(v), P = (p: P3) => v.at(p);
+  // (the folds: one stiff square of songket folded into broad, sharp, overlapping pleats standing round the front of the band,
+  //  each rising higher than the one before towards his left, the last growing into the peak: up and leaning back. The
+  //  back ones first, each fold's leading edge in gold, the tallest two banded with songket gold)
+  const rim = (a: number, y = -60): P3 => { const r = (a * Math.PI) / 180; return [58 * Math.sin(r), y, 64 * Math.cos(r)]; };
+  const folds: { a0: number; a1: number; top: P3; tone: Tone; bands: number; belly?: number }[] = [
+    { a0: -25, a1: 95, top: [58, -196, 4], tone: SONGKET, bands: 3, belly: 22 },
+    { a0: -55, a1: 70, top: [20, -138, 30], tone: FOLD, bands: 2 },
+    { a0: -80, a1: 55, top: [-8, -96, 36], tone: SONGKET, bands: 1 },
+    { a0: -120, a1: 15, top: [-32, -84, 32], tone: FOLD, bands: 0 },
+  ];
+  const lerp = (A: P2, B: P2, t: number): P2 => [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t];
+  let peak = '', top = '', front = '', box: [number, number, number, number] = [0, 0, 1, 1];
+  for (const fo of folds) {
+    const A = P(rim(fo.a0)), B = P(rim(fo.a1)), X = P(fo.top), M = P(rim((fo.a0 + fo.a1) / 2, -56));
+    // (a stiff fold: straight edges, its foot following the band's curve, the edge in front a touch hollow)
+    const hollow = lerp(lerp(A, X, 0.5), M, 0.08), bm = lerp(B, X, 0.5), bl = Math.hypot(X[0] - B[0], X[1] - B[1]) || 1, belly: P2 = [bm[0] + ((X[1] - B[1]) / bl) * -(fo.belly ?? 0), bm[1] + ((B[0] - X[0]) / bl) * -(fo.belly ?? 0)], shape = fo.belly ? `M${n(A[0])},${n(A[1])}L${n(hollow[0])},${n(hollow[1])}L${n(X[0])},${n(X[1])}Q${n(belly[0])},${n(belly[1])} ${n(B[0])},${n(B[1])}L${n(M[0])},${n(M[1])}Z` : poly([A, hollow, X, B, M]);
+    let over = line(poly([A, hollow, X], false), GOLD, 3);
+    for (let j = 0; j < fo.bands; j++) { const t0 = 0.34 + j * 0.26, t1 = t0 + 0.06; const R = (t: number): P2 => fo.belly ? [(1 - t) ** 2 * B[0] + 2 * t * (1 - t) * belly[0] + t * t * X[0], (1 - t) ** 2 * B[1] + 2 * t * (1 - t) * belly[1] + t * t * X[1]] : lerp(B, X, t); over += fill(poly([lerp(A, X, t0), R(t0), R(t1), lerp(A, X, t1)]), fo.tone === SONGKET ? GOLD : GOLD_SH); }
+    const art = mass([shape], fo.tone, { dx: -3, dy: -2, over }); if (fo === folds[0]) { top = art; box = [Math.min(A[0], B[0], X[0], belly[0]) - 8, X[1] - 8, Math.max(A[0], B[0], X[0], belly[0]) - Math.min(A[0], B[0], X[0], belly[0]) + 16, Math.max(A[1], B[1], M[1]) - X[1] + 14]; } else peak += art;
+    front += shape;
+  }
+  // (the band: a gold border at its lower edge, a row of small gold diamonds above it)
+  const ring = line(C.ring(() => -38, v), GOLD, 3.4), dots = Array.from({ length: 16 }, (_, i) => i * 22.5).filter((t) => C.face(t, -50, v) > 0.25).map((t) => fill(C.decal(t, -50, [[0, -3.6], [3, 0], [0, 3.6], [-3, 0]], v), GOLD)).join('');
+  const knot = mass([poly(oval(P([40, -58, -42])[0], P([40, -58, -42])[1], 13, 8, 24, -30))], FOLD, { dx: -2, dy: -2 });
+  const svg = knot + mass([out], SONGKET, { dx: -6, dy: -5, over: dots + ring }) + peak;
+  return { svg, top, box, hinge: P(HINGE), out: out + front };
+}
+/** Where the peak is hinged: the foot of its last fold, towards his left (the head's own place). */
+const HINGE: P3 = [34, -66, 22];
+
+/** The square of songket of the opening, in its four states, drawn round `CL` (the picture's own place): flat; folded once
+ *  corner to corner; folded again and standing; folded into a tanjak. */
+const CL: P2 = [0, -60];
+function clothArt(k: number): string {
+  const D = (pts: P2[]): P2[] => pts.map(([x, y]) => [CL[0] + x, CL[1] + y]), G = (pts: P2[]) => poly(D(pts));
+  const loz = (x: number, y: number, r: number) => fill(G([[x, y - r], [x + r * 0.7, y], [x, y + r], [x - r * 0.7, y]]), GOLD);
+  if (k === 0) {
+    const sq: P2[] = [[0, -44], [78, 0], [0, 44], [-78, 0]], inn: P2[] = [[0, -34], [60, 0], [0, 34], [-60, 0]];
+    return mass([G(sq)], SONGKET, { dx: -4, dy: -4, over: line(G(inn), GOLD, 3.4) + loz(0, 0, 10) + loz(-30, 0, 5) + loz(30, 0, 5) + loz(0, -18, 5) + loz(0, 18, 5) });
+  }
+  if (k === 1) {
+    const tri: P2[] = [[-80, 8], [80, 8], [0, -40]];
+    return mass([G(tri)], SONGKET, { dx: -4, dy: -3, over: line(G([[-60, 1], [60, 1]]), GOLD, 3.2) + loz(0, -12, 8) + loz(-28, -2, 4.5) + loz(28, -2, 4.5) }) + mass([G([[-80, 8], [80, 8], [72, 14], [-72, 14]])], FOLD, { dx: -1, dy: -1 });
+  }
+  if (k === 2) {
+    const fin: P2[] = [[-50, 24], [52, 24], [18, -74]];
+    return mass([G(fin)], SONGKET, { dx: -3, dy: -2, over: line(G([[-50, 24], [18, -74]]), GOLD, 3) + fill(G([[-30, -4], [36, -4], [32, 4], [-34, 4]]), GOLD) + fill(G([[-16, -34], [26, -34], [23, -28], [-18, -28]]), GOLD) }) + mass([G([[2, 24], [52, 24], [18, -74]])], FOLD, { dx: -1, dy: -1 });
+  }
+  const band = G(soften([[-52, 6], [52, 6], [54, 34], [-54, 34]], 4));
+  return mass([G([[-6, 8], [62, 8], [44, -92]])], SONGKET, { dx: -3, dy: -2, over: fill(G([[2, -20], [56, -20], [54, -13], [4, -13]]), GOLD) }) + mass([G([[-34, 8], [30, 8], [10, -46]])], FOLD, { dx: -2, dy: -2, over: line(G([[-34, 8], [10, -46]]), GOLD, 3) }) + mass([G([[-56, 8], [-2, 8], [-30, -26]])], SONGKET, { dx: -2, dy: -2, over: line(G([[-56, 8], [-30, -26]]), GOLD, 3) }) + mass([band], SONGKET, { dx: -4, dy: -3, over: line(G([[-54, 30], [54, 30]]), GOLD, 3) + loz(-26, 19, 4) + loz(0, 19, 4) + loz(26, 19, 4) });
+}
+
+/** A grown man's brows: two thick level strokes of his hair's colour above the eyes, wherever the turned head has them
+ *  (figure.ts: each eye round (±19.5, -2), its top at -23.6), a little heavier at the nose. */
+function browed(art: string): string {
+  const E = [...art.matchAll(/translate\((-?[\d.]+) -?[\d.]+\) scale\(([\d.]+) 1\) translate\((-?[\d.]+) -?[\d.]+\)"><g class="fg-eyes/g)];
+  let b = '';
+  for (const e of E) {
+    const d = -Math.sign(+e[3]) || 1, X = (x: number) => +e[1] + +e[2] * (x + +e[3]), cx = d * 19.5;
+    const inn = X(cx - d * 15), out = X(cx + d * 17), mid = X(cx + d * 2);
+    b += `<path d="M${n(inn)},${n(-30.5)}Q${n(mid)},${n(-37)} ${n(out)},${n(-32.5)}L${n(out)},${n(-29.8)}Q${n(mid)},${n(-32.6)} ${n(inn)},${n(-25.8)}Z" fill="#2A1A12"/>`;
+  }
+  return art + b;
+}
+/** The face a little longer and its jaw squarer: everything below the eyes eased down, the lower cheeks out. */
+const GROWN = { by: 'grown', d: (_: V3, x: number, y: number): V3 => { const lo = Math.max(0, Math.min(1, (y - 18) / 40)); return [x * 0.07 * lo * (1 - lo) * 4, 7 * lo, 0]; } };
+
+// ---- the acting
+const LOOP = 5.6, O = 2.5;
+const T = { fall: 0.6, s1: 0.8, s2: 1.05, s3: 1.3, drop: 1.5, land: 1.6, up: 1.8, home: 2.15, admire: O + 0.25, flop: O + 0.85, reach: O + 1.5, push: O + 1.85, let: O + 2.15, flop2: O + 2.5, eye: O + 3.05, tap: O + 3.55, done: O + 3.8, back: O + 4.8 };
+/** Before: chin up, watching the square above him, his right hand raised beside his head to conduct the folds. */
+const WAIT: Pose = { a0: 198, b0: 258, f0: 40, w0: -10, hp: 14, hy: -4, hh: -4, tall: 1.03, py: -3 };
+/** The peak has dropped: everything about him lifts, hands too. */
+const SHOCK: Pose = { a0: 196, b0: 214, f0: 44, w0: 10, px: -10, x0: -30, x1: -4, hp: 10, hr: -6, hy: -14, hh: -6, tall: 1.07, py: -8, press: -0.03, bend: -5, bend2: -6, a1: -10, b1: 300, f1: 40, s1: -8, roll: -2, heel0: 10, heel1: 10 };
+/** Reaching up with his left hand to the drooping tip. */
+/** His near arm hangs low, out to the side: clear of the hat and of the lap. */
+const LOW0: Pose = { a0: 172, b0: 56, u0: 58, f0: 26, w0: 0, s0: 2 };
+const PINCH: Pose = { ...LOW0, px: 0, x0: 0, x1: 0, a1: -30, b1: 286, u1: 54, f1: 46, s1: -10, hy: -8, hr: 6, hp: 4, tall: 1.03, py: -3, roll: 2, heel0: 0, heel1: 0 };
+const PUSHED: Pose = { a1: -58, b1: 264, u1: 54, f1: 47, s1: -14, hy: -4, hr: 2, hp: 8, tall: 1.06, py: -6 };
+/** Bigger: it has done it again. */
+const SHOCK2: Pose = { px: -18, x0: -24, x1: -16, hp: 14, hr: -10, hy: -18, hh: -8, tall: 1.1, py: -12, press: -0.04, bend: -7, bend2: -8, a1: 10, b1: 330, f1: 42, s1: -10, a0: 204, b0: 220, f0: 44, roll: -3, heel0: 16, heel1: 16 };
+/** He looks at it sideways, eyes narrow: one exact tap. */
+const EYE: Pose = { ...LOW0, px: 0, x0: 0, x1: 0, hy: -22, hr: 10, hp: 2, hh: 2, tall: 1, py: 0, a1: -24, b1: 266, u1: 54, f1: 46, s1: -6, roll: 3, heel0: 0, heel1: 0, press: 0, bend: 0, bend2: 0 };
+const TAP: Pose = { a1: -36, b1: 250, u1: 56, f1: 47 };
+const LAUGH: Pose = { a1: 17, b1: 137, u1: 56, f1: 31, w1: 0, hp: 12, hr: -6, hy: 4, hh: -4, roll: -2, bend: -3, tall: 1.02 };
+const PROUD: Pose = { hp: 10, hr: -4, hy: 8, hh: -4, tall: 1.05, py: -5, bend: -4, bend2: -5, roll: 0 };
+const beats: Move[] = [
+  // ---- the opening: bowed, waiting; the songket square comes down and folds itself in three snaps; a tanjak lands on him
+  { at: 0, in: 0.001, feel: 'soft', to: WAIT },
+  // each snap: the hand draws in and closes, rises on the toes; then flicks open as he drops; the cloth answers a moment later
+  ...[T.s1, T.s2, T.s3].flatMap((at, i): Move[] => [
+    { at: at - 0.2, in: 0.12, feel: 'soft', to: { b0: 280, w0: -40, f0: 36, heel0: 12, heel1: 12, py: -7, tall: 1.05, hp: 15 + i * 2 } },
+    { at: at - 0.06, in: 0.06, feel: 'snap', to: { b0: 236, w0: 28, f0: 44, heel0: 0, heel1: 0, py: 2, tall: 1.0, hp: 12 } },
+    { at: at + 0.04, in: 0.12, feel: 'soft', to: { b0: 256, w0: 0, f0: 40, py: -3, tall: 1.03 } }]),
+  { at: T.drop - 0.04, in: 0.1, feel: 'soft', to: { hp: 4, a0: 212, b0: 283, f0: 36, w0: 0 } },
+  { at: T.land, in: 0.07, feel: 'snap', to: { press: 0.14, py: 16, tall: 0.9, hp: -12, bend: 5 } },
+  { at: T.up, in: 0.2, feel: 'pop', to: 'rest', lag: leads(0, 0.02, 0.03) },
+  { at: T.up + 0.01, in: 0.2, feel: 'pop', to: { press: -0.03, py: -8, tall: 1.07, hp: 10, hh: -4, heel0: 8, heel1: 8, a0: 250, b0: 290, f0: 46 }, lag: leads(0, 0.02, 0.03) },
+  { at: T.home, in: 0.34, feel: 'pop', to: 'rest', lag: leads(0.03, 0, 0.04) },
+  // ---- the round: the peak will not stay
+  { at: T.admire, in: 0.4, feel: 'soft', to: { hp: 8, hy: 6, tall: 1.03, py: -3 } },
+  { at: T.flop + 0.06, in: 0.16, feel: 'snap', to: { ...SHOCK, y0: -14 }, lag: leads(0, 0.02, 0.04) },
+  { at: T.flop + 0.2, in: 0.1, feel: 'snap', to: { y0: 0 } },
+  { at: T.reach - 0.2, in: 0.3, feel: 'soft', to: LOW0 },
+  { at: T.reach, in: 0.34, feel: 'soft', to: PINCH, lag: leads(0.04, 0, 0) },
+  { at: T.push, in: 0.12, feel: 'soft', to: { a1: -40, b1: 276 } },
+  { at: T.push + 0.12, in: 0.14, feel: 'soft', to: PUSHED },
+  { at: T.push + 0.3, in: 0.1, feel: 'snap', to: { w1: 24 } },
+  { at: T.push + 0.4, in: 0.14, feel: 'soft', to: { w1: 0 } },
+  { at: T.let, in: 0.3, feel: 'soft', to: { a1: -6, b1: 290, f1: 44, hp: 6, hy: 0, hr: 0, tall: 1.04 } },
+  { at: T.flop2 + 0.05, in: 0.14, feel: 'snap', to: SHOCK2, lag: leads(0, 0.02, 0.03) },
+  { at: T.eye, in: 0.38, feel: 'soft', to: EYE, lag: leads(0.05, 0, 0.02) },
+  { at: T.tap - 0.16, in: 0.12, feel: 'soft', to: { a1: -22, b1: 272, hr: 12 } },
+  { at: T.tap, in: 0.05, feel: 'snap', to: TAP },
+  { at: T.tap + 0.08, in: 0.12, feel: 'soft', to: { a1: -24, b1: 266 } },
+  // the laugh: his arm comes down, he bounces twice
+  { at: T.tap + 0.2, in: 0.2, feel: 'pop', to: { ...LAUGH, py: 6, press: 0.05 } },
+  { at: T.tap + 0.4, in: 0.12, feel: 'pop', to: { py: -6, press: -0.02, heel0: 8, heel1: 8 } },
+  { at: T.tap + 0.54, in: 0.12, feel: 'soft', to: { py: 4, press: 0.04, heel0: 0, heel1: 0 } },
+  { at: T.tap + 0.68, in: 0.12, feel: 'pop', to: { py: -4, press: -0.01, heel0: 6, heel1: 6 } },
+  { at: T.done + 0.1, in: 0.4, feel: 'pop', to: 'rest', lag: leads(0.05, 0, 0.06) },
+  { at: T.done + 0.11, in: 0.4, feel: 'pop', to: PROUD, lag: leads(0.05, 0, 0) },
+  { at: T.back, in: 0.5, feel: 'soft', to: 'rest', lag: leads(0.03, 0, 0.04) },
+];
+/** How far the peak has dropped (degrees), over time: it falls with a bounce; pushed up; falls again; the tap snaps it home. */
+function flopAt(t: number): number {
+  const drop = (t0: number) => { const u = t - t0; if (u <= 0) return 0; return 118 * (1 - Math.exp(-u * 9) * Math.cos(u * 22)); };
+  if (t < T.push) return drop(T.flop);
+  if (t < T.push + 0.24) { const u = (t - T.push) / 0.24; return drop(T.flop) * (1 - u * u * (3 - 2 * u)); }
+  if (t < T.flop2) return 0;
+  if (t < T.tap + 0.04) return drop(T.flop2);
+  const u = t - T.tap - 0.04; return 150 * Math.exp(-u * 30) * Math.cos(u * 16) * (u < 0.06 ? 1 : 0) + -9 * Math.exp(-u * 7) * Math.sin(u * 26);
+}
+
+export const malayA: Costume = {
+  id: 'malayA', who: { body: 0, skin: SKIN_I, hair: 1, beard: 0 }, stance: STANCE, heads: [0, 30], swaps: [15],
+  film: { bg: 'F4C9F0', at: [0, 12], high: 490 },
+  own(F) { return { cap: { on: 'head', at: F.inHead([0, -40, 0])[0] }, peakB: { on: 'cap', at: F.inHead(HINGE)[0] }, clothB: { on: 'world', at: [CL[0], CL[1], 0] } }; },
+  body(f, F, k) {
+    const v = F.view, H = F.pose, legs = H.legs, shade = headShade(f, v, F.pose, 2, 10), near = F.near, far = F.far;
+    // ---- trousers: two straight emerald tubes
+    const L = [0, 1].map((i) => legOf(i ? 1 : -1, legs[i][2]));
+    const leg = (i: 0 | 1): Piece => ({ name: `leg${i}`, svg: mass([L[i].outline(v)], TROUSER, { dx: -8, dy: -4, cast: [L[i].fold([[(i ? 1 : -1) * 20, 172], [(i ? 1 : -1) * 26, 186], [(i ? 1 : -1) * 18, 198]], v, 4)] }), on: F.bag(i), deep: deepLathe(L[i], v), cell: 7 });
+    // ---- the ankle: a short skin column from inside the trouser hem down into the sandal, carried by the foot, so no gap shows
+    const ankle = (i: 0 | 1): Piece => { const d = i ? 1 : -1, a = legs[i][2], cx = a[0] + d * 3; return { ...k.foot(i, fill(new Lathe([[184, 8, 8, cx, a[2]], [207, 8.5, 8.5, cx, a[2]]]).outline(v), SKIN.sh)), name: `ankle${i}` }; };
+    // ---- capal: open leather sandals, a strap over the instep
+    const shoe = (i: 0 | 1): Piece => {
+      const a = legs[i][2], yaw = (i ? 1 : -1) * (H.feet?.[i].yaw ?? 10), Q = footAt([a[0], a[1], a[2]], yaw, F.stance.ball ?? 17);
+      const sole = new Egg(Q(0, 209, 10), [15, 2.6, 27], 0, yaw), foot = new Egg(Q(0, 205, 9), [11.5, 4.8, 24], -4, yaw), strap = new Egg(Q(0, 203.4, 12), [12.4, 3, 5], -6, yaw);
+      return k.foot(i, mass([sole.outline(v)], SOLE, { dx: -3, dy: -1 }) + mass([foot.outline(v)], SKIN, { dx: -3, dy: -3 }) + mass([strap.outline(v)], LEATHER, { dx: -2, dy: -2 }));
+    };
+    // ---- the baju: emerald, the stand-up collar with a gold edge, five gold buttons down the opening
+    const placket: P2[] = [[-2, 54], [-2, 104]], buttons = [60, 70, 80, 90, 100].map((y) => fill(BAJU.decal(-2, y, oval(0, 0, 3.4, 3.4, 16), v), GOLD) + fill(BAJU.decal(-2.8, y - 0.8, oval(0, 0, 1.3, 1.3, 10), v), '#FFF0BE')).join('');
+    const collar = new Lathe([[42, 21, 20], [53, 23, 22]]).outline(v), baju = mass([BAJU.outline(v, 46, 140)], SILK, { dx: -12, dy: -5, cast: [shade, BAJU.fold([[-50, 70], [-56, 90], [-52, 108]], v, 5)], over: line(BAJU.line(placket, v), SILK.sh, 2.4) + buttons });
+    const coll = mass([collar], SILK, { dx: -3, dy: 0, over: line(new Lathe([[42, 21, 20], [53, 23, 22]]).ring(() => 43, v), GOLD, 2.6) });
+    // ---- the samping: maroon songket, a wide gold band at its hem, small gold lozenges, the wrap's edge slanting down the front
+    const bow = (y: number, q: number) => (th: number) => y + q * Math.cos(((th + v.deg) * Math.PI) / 180);
+    let loz = ''; for (let i = 0; i < 14; i++) { const t = i * (360 / 14); if (SAMPING.face(t, 142, v) > 0.3) loz += fill(SAMPING.decal(t, 142, [[0, -13], [7.5, 8], [-7.5, 8]], v), GOLD) + fill(SAMPING.decal(t, 144, [[0, -5], [3, 3], [-3, 3]], v), FOLD.c); } for (let i = 0; i < 10; i++) { const t = (i + 0.5) * 36; if (SAMPING.face(t, 124, v) > 0.3) loz += fill(SAMPING.decal(t, 124, [[0, -4.4], [3.2, 0], [0, 4.4], [-3.2, 0]], v), GOLD); }
+    const hem = SAMPING.patch([...Array.from({ length: 37 }, (_, q): P2 => [-180 + q * 10, 152]), ...Array.from({ length: 37 }, (_, q): P2 => [180 - q * 10, 164])], v);
+    const wrapEdge = SAMPING.line(soften([[-30, 114], [-26, 130], [-20, 146], [-18, 151]], 6), v);
+    const samp = mass([SAMPING.outline(v, bow(112, 1.5), bow(162, 2))], SONGKET, { dx: -10, dy: -4, cast: [SAMPING.fold([[30, 120], [36, 140], [34, 158]], v, 5), SAMPING.fold([[-66, 122], [-72, 142], [-70, 158]], v, 5)], over: loz + mass([hem], { c: GOLD, sh: GOLD_SH, op: 0.4 }, { dx: -1, dy: -1 }) + line(wrapEdge, GOLD, 3) + line(SAMPING.ring(bow(112.5, 1.5), v), GOLD, 3.2) });
+    const cuff = (i: 0 | 1) => clothCuff(k, i, { tone: SILK, trim: GOLD, w: [10, 12.5], long: 9 });
+    const W: [number, number, number] = [14, 12.5, 11];
+    const arm = (i: 0 | 1): Piece[] => [...k.hand(i, { part: 'back' }), ...k.hand(i, { part: 'front' }), k.arm(i, W, SILK), cuff(i)];
+    return [
+      ...k.floor({ rx: 60 }),
+      ...arm(far),
+      ankle(far), leg(far), shoe(far), ankle(near), leg(near), shoe(near),
+      { name: 'neck', svg: fill(new Lathe([[36, 17, 17], [56, 19, 18]]).outline(v), SKIN.c), on: 'neck', cell: 40 },
+      { name: 'baju', svg: baju, on: (p: V3) => F.trunk(p[1]), deep: deepLathe(BAJU, v), cell: 8, morph: [k.breath(0.02)] },
+      { name: 'samping', svg: samp, on: F.robe(0.3), deep: deepLathe(SAMPING, v), cell: 8 },
+      { name: 'collar', svg: coll, on: 'neck', cell: 40 },
+      HEAD,
+      ...arm(near),
+      ...[0, 1, 2, 3].map((j): Piece => ({ name: `cloth${j}`, svg: clothArt(j), on: 'clothB', cell: 12, placed: true, when: { by: 'fold', is: j } })),
+    ];
+  },
+  head(f, v) {
+    const T = tanjak(v), under = fill(shift(T.out, 2, 7), '#3A0A18', ' fill-opacity=".28"');
+    return [
+      { name: 'face', svg: (q) => browed(bareFace(f, v, q, under)), deep: bareDeep(v), on: 'head', cell: 9, morph: [GROWN], when: { by: 'hat', is: 1 } },
+      { name: 'faceB', svg: (q) => browed(bareFace(f, v, q)), deep: bareDeep(v), on: 'head', cell: 9, morph: [GROWN], when: { by: 'hat', is: 0 } },
+      // (the peak bends over from the band as one cloth: the root turns little, the rest more and more, then all of it)
+      { name: 'peak', svg: T.top, box: T.box, deep: () => v.z([0, 0, 0]) + 19, on: 'cap', cols: 10, rows: 16, when: { by: 'hat', is: 1 }, keys: { by: 'flop', at: Array.from({ length: 19 }, (_, j) => -20 + j * 10), to: (deg, a, b) => {
+        const [bx, by, bw, bh] = T.box, x = bx + bw * a, y = by + bh * b, [hx, hy] = T.hinge, s = Math.max(0, hy - y), w = soft(Math.min(1, s / 34)), r = (deg * w * Math.PI) / 180, dx = x - hx, dy = y - hy;
+        return [hx + dx * Math.cos(r) - dy * Math.sin(r), hy + dx * Math.sin(r) + dy * Math.cos(r)]; } } },
+      { name: 'tanjak', svg: T.svg, deep: () => v.z([0, 0, 0]) + 20, on: 'cap', cell: 40, when: { by: 'hat', is: 1 } },
+    ];
+  },
+  play: {
+    open: 0, loop: 2, base: { grown: 1, hat: 1, fold: 9, flop: 0 }, beats: [{ at: 0, in: 0.001, feel: 'soft', to: 'rest' }],
+    faces: {
+      wait: { xp: 'happy', act: { mouth: 'smile', lids: { l: [0.8, 0.8], r: [0.8, 0.8], arch: 0.6, shut: true } } },
+      proud: { xp: 'happy', gaze: [0.3, -0.2], act: { mouth: 'smile', lids: { l: [0.28, 0.2], r: [0.28, 0.2] } } },
+      up: { xp: 'happy', gaze: [0.5, -0.9], act: { mouth: 'smile', lids: { l: [0.18, 0.12], r: [0.18, 0.12] } } },
+      shock: { xp: 'wow', gaze: [0.7, -0.6], act: { mouth: 'gasp', lids: { l: [0, 0], r: [0, 0] } } },
+      shock2: { xp: 'excited', gaze: [0.8, -0.5], act: { mouth: 'oh', lids: { l: [0, 0], r: [0, 0] } } },
+      fix: { xp: 'happy', gaze: [0.8, -0.7], act: { mouth: 'flat', lids: { l: [0.2, 0.2], r: [0.2, 0.2] } } },
+      sly: { xp: 'aside', gaze: [0.9, -0.6], act: { mouth: 'side', lids: { l: [0.5, 0.35], r: [0.5, 0.35] } } },
+      glee: { xp: 'excited', gaze: [0.2, -0.3], act: { mouth: 'cheer', lids: { l: [0.7, 0.7], r: [0.7, 0.7], arch: 1, shut: true } } },
+    },
+    mood: [[0, 'proud']],
+    hands: [[[0, 'hip']], [[0, 'hip']]],
+    own(q: Now) { const { p } = q; p.hat = 1; p.fold = 9; p.flop = 0; },
+  },
+};
+void deepEgg; void leaf;
