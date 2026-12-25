@@ -1,11 +1,11 @@
-// The Kurdish boy's trousers when he is not standing: down on one knee, tying his shoe; or sat down with a bump, his knees together to the side.
+// The Kurdish boy's trousers when he is not standing: down on one knee, tying his shoe; or sat down with a bump, one knee up and the other leg out to the side.
 // Drawn on him as he stands, the floor so much higher as he is lower (`KNEEL`); two bones carry it: his hips above, the floor below.
 import { Egg, View, fill, leaf, line, mass, poly, shift, soften, type P2 } from '../../costume3d';
 import type { Art, Kit, Piece } from '../kit/build';
 import { soft, type Frame } from '../kit/frame';
 import { lit, turned } from '../kit/stuff';
 import { mat, type V3 } from '../../rig/skeleton';
-import { BLUE, GOLD, RED, SASH, shoeArt } from './kurdish2';
+import { BLUE, CREAM, GOLD, RED, SASH, SOLE, shoeArt } from './kurdish2';
 
 /** How far his hips are from where they are when he stands. */
 export const KNEEL: P2 = [-8, 27];
@@ -27,10 +27,19 @@ function bag(out: P2[], egg: Egg, creases: P2[][], cast: string[], weave: P2[][]
 export const kneelBones: Record<string, { on: string; at: V3 }> = { kneel: { on: 'world', at: [0, 0, 0] }, sit0: { on: 'world', at: [0, 0, 0] }, sit1: { on: 'world', at: [0, 0, 0] } };
 /** How far his hips are from there when he sits on the floor. */
 export const SIT: P2 = [-6, 45];
+/** The floor under him then, on him as he stands. */
+const LOW = 145;
 /** The bone that stays on the floor while he kneels. */
 export const kneelAt = (P: Record<string, ArrayLike<number>>) => { P.kneel = mat([1, 0, 0, 0, 1, 0, 0, 0, 1], [KNEEL[0], KNEEL[1], 0]); };
-/** Where his legs are when he sits: `up` from the floor (he is not down yet), each foot thrown up and out by its own angle. */
-export const sitAt = (P: Record<string, ArrayLike<number>>, up: number, fly: [number, number]) => { const [x, y] = [0, 132]; for (const i of [0, 1]) { const a = ((i ? -1 : 1) * fly[i] * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a); P[`sit${i}`] = mat([c, -s, 0, s, c, 0, 0, 0, 1], [SIT[0] + x - (x * c - y * s), SIT[1] - up + y - (x * s + y * c), 0]); } };
+/** Where his legs are when he sits: `up` from the floor (he is not down yet); each leg raised by an angle, and how far it is out: along the
+ *  floor for one that lies, in height for the knee that is up. */
+export const sitAt = (P: Record<string, ArrayLike<number>>, up: number, fly: [number, number], out: [number, number], kick: boolean) => {
+  const X = [0, 132];
+  for (const i of [0, 1] as const) {
+    const a = (-fly[i] * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), lies = i === 1 || kick, w = lies ? out[i] : 1, h = lies ? 1 : out[i], [x, y] = [X[0], lies ? X[1] : LOW];
+    P[`sit${i}`] = mat([c * w, -s * h, 0, s * w, c * h, 0, 0, 0, 1], [SIT[0] + x - (x * c * w - y * s * h), SIT[1] - up + y - (x * s * w + y * c * h), 0]);
+  }
+};
 /** Where the goat's hooves press on his knee, from its top. */
 export const HOOVES = [15, -3];
 /** On one knee: `back` lies behind his sash (the knee on the floor, that foot on its toes behind him), `front` over it (the knee that is up). */
@@ -52,27 +61,36 @@ export function kneelLegs(k: Kit, F: Frame, when: Art['when']): { back: Piece[];
     ],
   };
 }
-/** Sat on the floor, looking at us: one knee drawn up on each side, a wedge of him to be seen between them, his feet flat and apart. Each leg
- *  is on a bone of its own (`sit0`, `sit1`), so that a foot can fly up by itself. The far leg first. */
-const SAT: [P2[], P2[]] = [
-  [[-9, 152], [-8, 138], [-13, 118], [-23, 101], [-38, 88], [-54, 83], [-69, 88], [-78, 103], [-81, 120], [-79, 136], [-72, 146], [-54, 149], [-38, 148], [-24, 153]],
-  [[10, 151], [9, 137], [15, 118], [26, 102], [41, 90], [57, 85], [71, 91], [80, 105], [82, 121], [80, 136], [73, 145], [56, 148], [41, 147], [26, 152]],
-];
+/** Sat on the floor, turned a little to one side, two legs that are never a pair: the near knee up with its shoe flat in front of him
+ *  (`KNEE_UP`), the far leg stretched out along the floor to the side, its sole to us (`OUT`). As he falls (`kick`) the near one is thrown out
+ *  too. Each leg is on a bone of its own (`sit0`, `sit1`). The far leg first. */
+const KNEE_UP: P2[] = [[24, 128], [6, 115], [-14, 103], [-32, 92], [-50, 82], [-65, 78], [-79, 83], [-88, 96], [-88, 112], [-85, 128], [-86, 139], [-78, 148], [-64, 151], [-50, 149], [-45, 139], [-45, 126], [-40, 116], [-32, 123], [-20, 135], [-6, 145], [10, 151], [28, 152], [44, 149], [38, 139]];
+const OUT: P2[] = [[-24, 126], [2, 121], [28, 119], [46, 121], [62, 128], [80, 131], [92, 134], [95, 146], [91, 158], [76, 161], [52, 162], [26, 162], [2, 162], [-20, 157], [-30, 146], [-31, 134]];
+/** A foot that shows its sole, its leg coming from the left. */
+function soleFoot(at: P2, turn: number): string {
+  const up = poly(S([[-9, -11], [2, -15], [9, -25], [18, -29], [25, -20], [24, 6], [18, 17], [6, 16], [-8, 12], [-9, -11]], 7)), sole = poly(S([[17, -30], [26, -28], [30, -17], [28, -4], [28, 8], [24, 17], [16, 18], [11, 10], [12, -2], [9, -14], [11, -25], [17, -30]], 8)), inner = S([[18, -25], [24.5, -23], [26.6, -15], [24.6, -4], [24.6, 7], [21.6, 13], [17, 13.6], [14.4, 8], [15.4, -3], [12.6, -13], [14, -21], [18, -25]], 8);
+  return `<g transform="translate(${at[0]} ${at[1]}) rotate(${turn})">${mass([up], CREAM, { dx: -4, dy: -4, over: line(poly(S([[-6, 13], [-1, 0], [3, -14]], 6), false), RED.c, 3.2) })}${mass([sole], SOLE, { dx: -3, dy: -3, marks: line(poly(inner, false), SOLE.sh, 1.3, ' stroke-opacity=".5" stroke-dasharray="3 2.4"') })}</g>`;
+}
 export function sitLegs(F: Frame, when: Art['when']): Piece[] {
-  const ON = 216 - SIT[1] / 0.817, closed = (L: P2[]) => poly(S([...L, L[0]], 8));
-  const O = (i: 0 | 1, name: string, svg: string, held = 0): Art => ({ name: `${name}${i}`, svg, cell: 7, when, on: ([x, y]) => { const top = soft((146 - y) / 36), w = held ? 1 : 0.6 * top + (1 - top) * soft((Math.abs(x) - 4) / 44); return [['pelvis', 1 - w], [`sit${i}`, w]]; } }); // (the knee goes as one, only the thigh's root stays)
-  const leg = (i: 0 | 1): Piece[] => {
-    const d = i ? 1 : -1, X = (q: P2[]) => q.map(([x, y]): P2 => [x * d, y + (i ? 1 : 0)]), up = i ? 3 : 0;
-    const C = [[[-70, 146], [-65, 134], [-67, 121]], [[-52, 149], [-52, 137], [-47, 126]], [[-39, 146], [-42, 136], [-38, 128]], [[-8, 146], [-17, 134], [-30, 127]], [[-6, 134], [-15, 124], [-25, 119]]].map((q) => X(q as P2[]));
-    const weave = [[[-62, 91], [-69, 112], [-66, 142]], [[-48, 90], [-54, 112], [-55, 144]], [[-34, 97], [-39, 116], [-44, 142]], [[-20, 106], [-24, 122], [-22, 140]]].map((q) => X(q as P2[]));
+  const ON = 216 - SIT[1] / 0.817, kicked = { by: 'kick', is: 1 }, drawnUp = { by: 'kick', is: 0 };
+  // (his shoe goes with the bone; the cloth above it more and more, its root stays with his hips)
+  const O = (i: 0 | 1, name: string, svg: string, w: (x: number, y: number) => number, and?: { by: string; is: number }): Art => ({ name: `${name}${i}`, svg, cell: 7, when: and ? { ...when!, and } : when, on: ([x, y]) => { const u = w(x, y); return [['pelvis', 1 - u], [`sit${i}`, u]]; } });
+  const all = () => 1, along = (x: number) => soft((x + 6) / 46), upward = (x: number) => 1 - 0.65 * soft((x + 40) / 40);
+  const out = (i: 0 | 1, and?: { by: string; is: number }): Piece[] => {
+    const down = i ? 0 : 5, D = (q: P2[]) => q.map(([x, y]): P2 => [i ? Math.max(x, -16 + Math.abs(y - 143) * 0.35) : x - 4, y + down]); // (the far one's root hides behind the near thigh)
     return [
-      O(i, 'sshoe', `<g transform="translate(${58 * d} ${(ON - up - 216).toFixed(1)})">${shoeArt(FLAT, [0, 199, 0], 38 * d)}</g>`, 1), O(i, 'sband', band([56 * d, 140 - up], [57 * d, 152 - up], 18), 1),
-      O(i, 'sleg', bag(SAT[i], new Egg([50 * d, 114, 0], [33, 36, 27]), C, i ? [shift(closed(SAT[0]), 9, 3)] : [], weave)),
+      O(i, 'sshoe', soleFoot([98 + (i ? 0 : -4), 146 + down], i ? 7 : 3), all, and),
+      O(i, 'sleg', bag(D(OUT), new Egg([34, 141 + down, 0], [66, 24, 26]), [[[86, 137], [74, 139], [60, 145]], [[87, 152], [76, 151], [64, 154]], [[48, 122], [52, 132], [48, 146]], [[36, 121], [38, 130], [33, 140]]].map((q) => D(q as P2[])), i ? [shift(poly(S([...KNEE_UP, KNEE_UP[0]], 9)), 13, 4)] : [], [[[0, 126], [40, 125], [84, 136]], [[-4, 139], [40, 138], [88, 145]], [[-4, 151], [40, 152], [86, 153]]].map((q) => D(q as P2[]))), along, and),
+      O(i, 'sband', band(D([[88, 145]])[0], D([[100, 145.5]])[0], 13.6), all, and),
     ];
   };
-  // (what he sits on, all of it in the shade of his knees)
-  const seat = poly(S([[-36, 122], [36, 122], [40, 138], [26, ON - 9], [0, ON - 6], [-26, ON - 9], [-40, 138], [-36, 122]], 8));
-  return [{ name: 'seat', svg: mass([seat], BLUE, { cast: [seat] }), cell: 14, when, on: 'pelvis' }, ...leg(1), ...leg(0)];
+  const drawn = [
+    O(0, 'ushoe', `<g transform="translate(-66 ${(ON + 5 - 216).toFixed(1)})">${shoeArt(FLAT, [0, 199, 0], -50)}</g>`, all, drawnUp), O(0, 'uband', band([-65, 144], [-66, 156], 17), all, drawnUp),
+    O(0, 'uleg', bag(KNEE_UP, new Egg([-20, 96, 0], [100, 66, 50]), [[[-56, 149], [-55, 138], [-59, 126]], [[-67, 150], [-68, 137], [-74, 126]], [[-78, 147], [-79, 137], [-82, 128]], [[-42, 118], [-52, 112], [-62, 114]], [[-38, 119], [-40, 106], [-50, 97]]], [poly(S([[-46, 118], [-34, 110], [-14, 118], [8, 132], [34, 136], [52, 150], [20, 162], [-10, 156], [-46, 118]], 8))], [[[-60, 80], [-68, 108], [-66, 148]], [[-72, 82], [-79, 108], [-76, 146]], [[-46, 87], [-28, 100], [6, 132]], [[-42, 100], [-22, 116], [12, 146]]]), upward, drawnUp),
+  ];
+  // (what he sits on, all of it in the shade of his leg)
+  const seat = poly(S([[-10, 122], [30, 122], [34, 140], [24, ON - 3], [6, ON - 2], [-8, ON - 6], [-12, 140], [-10, 122]], 8));
+  return [{ name: 'seat', svg: mass([seat], BLUE, { cast: [seat] }), cell: 14, when, on: 'pelvis' }, ...out(1), ...out(0, kicked), ...drawn];
 }
 /** Where the laces come out of that shoe, on him as he stands. */
 export const EYELET: P2 = [64, 147];

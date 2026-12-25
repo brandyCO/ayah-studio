@@ -487,3 +487,4 @@ What made those two films work, and belongs in every scene where something else 
 11. **A hand that lies on something** needs its fingers drawn after that thing: a small piece on its own bone over the goat's back (`FINGERS`), or the hand and its cuff once more after the head for a turban's rim (`brim`). A hand that holds a fixed thing gets a fixed place and angle in `will` (`keepsLace`), so it does not turn over as he leans.
 12. **A forearm that would cross the lap** on its way takes the outside way: `way: [0, -1]` on the pose it goes to.
 13. **When a foot flies up**, the knee turns as one and only the thigh's root stays; blending across the leg's width tears its edge.
+14. **A seat is two different legs**, never a matching pair of knees: one knee up with its shoe flat in front, the other leg stretched to the side with its sole to us (`sitLegs`, `sitAt`). Test it as a black shape and at phone size: count two legs and two shoes.
