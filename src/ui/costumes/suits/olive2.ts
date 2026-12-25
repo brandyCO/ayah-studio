@@ -139,32 +139,32 @@ const beats: Move[] = [
   // ---- well then
   { at: W.crouch, in: 0.16, feel: 'soft', to: { py: 17, tall: 0.9, press: 0.05, low: 1.1, slip: 0, hr: 4, a1: -2, u1: 74, b1: 296, f1: 66 } },
   { at: W.pop, in: 0.13, feel: 'pop', to: { py: -8, tall: 1.09, press: -0.02, low: 0, big: 0, hh: -4, hp: 6, hr: 2, a1: -34, u1: 76, b1: 268, f1: 70, a0: 176, u0: 58, b0: 200, f0: 34, s0: -6, s1: -8, life: 1 } },
-  ...step(0, W.pop + 0.08, 0, { in: 0.24, lift: 17 }), ...step(1, W.pop + 0.3, 0, { in: 0.24, lift: 17, heel: 6, flat: 0.01 }),
+  ...step(0, W.pop + 0.08, 0, { in: 0.24, lift: 17, strike: 3 }), ...step(1, W.pop + 0.3, 0, { in: 0.24, lift: 17, heel: 6, flat: 0.01, strike: 3 }),
   { at: W.stick + 0.02, in: 0.07, feel: 'snap', to: { py: 6, tall: 0.97, raise: 0, a0: 167, u0: 62, b0: 186, f0: 19, s0: 0 } },
   { at: W.bow - 0.02, in: 0.22, feel: 'pop', to: 'rest', lag: { lift: -0.04 } },
   // ---- the wind: it pulls at his hat, and he goes along with it, he will not let go
   { at: W.gust, in: 0.3, feel: 'soft', to: { gust: 0.7, tip: 8, px: -16, py: 11, tall: 0.95, roll: -7, bend: -4, hr: 9, hy: 12, hp: 2, a1: -34, u1: 80, b1: 312, f1: 74, a0: 176, b0: 200, tilt: -6, heel1: 8 } },
   { at: W.pull, in: 0.14, feel: 'pop', to: { gust: 1.4, tip: 14, px: 10, py: -9, roll: 15, bend: 6, bend2: 5, tall: 1.12, hr: -9, hh: -3, hy: 8, s1: -14, a1: -52, u1: 82, b1: 312, f1: 76, raise: 1, tilt: 16, a0: 172, u0: 62, b0: 152, f0: 44, s0: 4, heel0: 34, heel1: 0 } },
-  ...step(0, W.hop, 28, { in: 0.2, lift: 19 }), { at: W.hop, in: 0.18, feel: 'pop', to: { px: 25, py: 8, tall: 0.95, roll: 9, a1: -44, b1: 306, tip: 4, a0: 186, b0: 176, tilt: 4 } },
-  ...step(1, W.hop + 0.24, 46, { in: 0.2, lift: 18, heel: 6, flat: 0.01 }), { at: W.hop + 0.26, in: 0.18, feel: 'pop', to: { px: 42, py: -13, tall: 1.17, roll: 18, bend: 9, hr: -11, a1: -60, u1: 84, b1: 306, f1: 78, tip: 18, a0: 178, b0: 144, tilt: 22, heel0: 34 } },
+  ...step(0, W.hop, 28, { in: 0.2, lift: 19, strike: 3 }), { at: W.hop, in: 0.18, feel: 'pop', to: { px: 25, py: 8, tall: 0.95, roll: 9, a1: -44, b1: 306, tip: 4, a0: 186, b0: 176, tilt: 4 } },
+  ...step(1, W.hop + 0.24, 46, { in: 0.2, lift: 18, heel: 6, flat: 0.01, strike: 3 }), { at: W.hop + 0.26, in: 0.18, feel: 'pop', to: { px: 42, py: -13, tall: 1.17, roll: 18, bend: 9, hr: -11, a1: -60, u1: 84, b1: 306, f1: 78, tip: 18, a0: 178, b0: 144, tilt: 22, heel0: 34 } },
   // ---- gone: he sits back on his heels
   { at: W.off, in: 0.09, feel: 'snap', to: { gust: 0.7, px: 16, py: 29, tall: 0.85, press: 0.05, roll: -11, bend: -7, bend2: -5, hr: 8, hh: 6, a1: -10, u1: 62, b1: 330, f1: 50, s1: 2, a0: 196, u0: 58, b0: 204, f0: 46, tilt: -14, heel0: 0, heel1: 0 } },
   { at: W.look, in: 0.24, feel: 'soft', to: { gust: 0.15, px: 34, py: 2, tall: 1.04, press: 0, roll: -4, bend: -5, bend2: -5, hr: 14, hp: 13, hy: 10, hh: -3, a1: 12, u1: 60, b1: 344, f1: 50, s1: -4, a0: 164, u0: 60, b0: 188, f0: 30, tilt: 0, raise: 0 } },
   // ---- and on his head? One finger goes to look
-  ...step(0, W.feel - 0.04, 22, { in: 0.28, lift: 14 }), { at: W.feel - 0.12, in: 0.24, feel: 'soft', to: { gust: 0, px: 30, py: 9, roll: 6, bend: 4, bend2: 4, hr: 23, hp: -4, hy: 0, hh: 3, a1: -46, u1: 84, b1: 250, f1: 80, w1: 0, s1: -13, a0: 158, u0: 60, b0: 176, f0: 26, tall: 0.98 } },
+  ...step(0, W.feel - 0.04, 22, { in: 0.28, lift: 14, strike: 3 }), { at: W.feel - 0.12, in: 0.24, feel: 'soft', to: { gust: 0, px: 30, py: 9, roll: 6, bend: 4, bend2: 4, hr: 23, hp: -4, hy: 0, hh: 3, a1: -46, u1: 84, b1: 250, f1: 80, w1: 0, s1: -13, a0: 158, u0: 60, b0: 176, f0: 26, tall: 0.98 } },
   { at: W.feel + 0.2, in: 0.08, feel: 'snap', to: { b1: 242, hh: 5 } }, { at: W.feel + 0.3, in: 0.12, feel: 'soft', to: { b1: 253, hh: 2 } }, { at: W.feel + 0.44, in: 0.08, feel: 'snap', to: { b1: 242, hh: 5 } }, { at: W.feel + 0.54, in: 0.12, feel: 'soft', to: { b1: 256, hh: 1 } },
   // ---- there it comes: his stick up, under it
-  ...step(0, W.up, 34, { in: 0.24, lift: 16 }), ...step(1, W.up + 0.2, 42, { in: 0.2, lift: 14, heel: 6, flat: 0.01 }), { at: W.up, in: 0.2, feel: 'pop', to: { px: 46, py: -7, tall: 1.08, roll: 4, bend: -2, bend2: -2, hr: 8, hp: 12, hy: -8, hh: 0, a0: 186, u0: 80, b0: 256, f0: 74, s0: -10, tilt: -6, raise: 1, slide: 80, a1: 14, u1: 62, b1: 372, f1: 50, s1: 0 }, lag: { tilt: -0.04, slide: -0.06 } },
+  ...step(0, W.up, 34, { in: 0.24, lift: 16, strike: 3 }), ...step(1, W.up + 0.2, 42, { in: 0.2, lift: 14, heel: 6, flat: 0.01, strike: 3 }), { at: W.up, in: 0.2, feel: 'pop', to: { px: 46, py: -7, tall: 1.08, roll: 4, bend: -2, bend2: -2, hr: 8, hp: 12, hy: -8, hh: 0, a0: 186, u0: 80, b0: 256, f0: 74, s0: -10, tilt: -6, raise: 1, slide: 80, a1: 14, u1: 62, b1: 372, f1: 50, s1: 0 }, lag: { tilt: -0.04, slide: -0.06 } },
   { at: W.land, in: 0.07, feel: 'snap', to: { py: 29, tall: 0.86, press: 0.06, roll: 5, a0: 172, u0: 80, b0: 242, f0: 58, hh: 6, hp: 6, a1: 26, b1: 384 } },
   // ---- his weight under it: to the left, further, to the right, and there
-  ...step(0, W.left - 0.04, -24, { in: 0.24, lift: 18 }), { at: W.left, in: 0.24, feel: 'pop', to: { px: 14, py: 5, tall: 1.02, press: 0, roll: 13, bend: 6, a0: 188, u0: 82, b0: 240, f0: 74, tilt: -13, sway: 14, hr: 12, hp: 10, hh: 0, a1: -14, u1: 70, b1: 330, f1: 58, heel1: 0 } },
-  ...step(0, W.right - 0.02, 66, { in: 0.26, lift: 19 }), { at: W.right, in: 0.24, feel: 'pop', to: { px: 76, py: 17, tall: 0.92, roll: 9, bend: 7, bend2: 5, a0: 186, u0: 82, b0: 274, f0: 74, tilt: 10, sway: -13, hr: 14, hp: 11, a1: 34, u1: 60, b1: 392, f1: 50, heel1: 0 } },
-  ...step(1, W.right + 0.22, 60, { in: 0.2, lift: 15, heel: 6, flat: 0.01 }),
+  ...step(0, W.left - 0.04, -24, { in: 0.24, lift: 18, strike: 3 }), { at: W.left, in: 0.24, feel: 'pop', to: { px: 14, py: 5, tall: 1.02, press: 0, roll: 13, bend: 6, a0: 188, u0: 82, b0: 240, f0: 74, tilt: -13, sway: 14, hr: 12, hp: 10, hh: 0, a1: -14, u1: 70, b1: 330, f1: 58, heel1: 0 } },
+  ...step(0, W.right - 0.02, 66, { in: 0.26, lift: 19, strike: 3 }), { at: W.right, in: 0.24, feel: 'pop', to: { px: 76, py: 11, tall: 0.92, roll: 9, bend: 7, bend2: 5, a0: 186, u0: 82, b0: 274, f0: 74, tilt: 10, sway: -13, hr: 14, hp: 11, a1: 34, u1: 60, b1: 392, f1: 50, heel1: 0 } },
+  ...step(1, W.right + 0.22, 60, { in: 0.2, lift: 6, heel: 6, flat: 0.01, strike: 3 }),
   { at: W.still, in: 0.18, feel: 'pop', to: { px: 52, py: -7, tall: 1.09, roll: 5, bend: 2, bend2: 0, a0: 184, u0: 82, b0: 252, f0: 76, tilt: -4, sway: 0, hr: 6, hp: 2, hy: 8, a1: 4, u1: 64, b1: 356, f1: 56, s1: -5, heel0: 24, heel1: 8 } },
   // ---- up with it, and two steps to be under it
   { at: W.dip, in: 0.17, feel: 'soft', to: { py: 27, tall: 0.86, press: 0.05, a0: 164, u0: 72, b0: 238, f0: 54, hp: 8, hy: -4, heel0: 0, heel1: 0, hh: 5, a1: 24, b1: 380 } },
   { at: W.toss, in: 0.09, feel: 'snap', to: { py: -14, tall: 1.13, press: -0.03, a0: 198, u0: 82, b0: 264, f0: 76, hh: -4, hp: 14, heel0: 28, heel1: 4 } },
-  ...step(0, W.toss + 0.2, -8, { in: 0.18, lift: 16 }), ...step(1, W.plop - 0.03, 0, { in: 0.18, lift: 15, heel: 6, flat: 0.01 }), { at: W.toss + 0.12, in: 0.3, feel: 'soft', to: { px: -4, py: 3, tall: 1.02, press: 0, roll: -3, bend: 0, a0: 172, u0: 60, b0: 196, f0: 46, s0: 0, slide: 0, raise: 0, tilt: -10, a1: 6, u1: 62, b1: 350, f1: 50, hp: 13, hr: -2, hy: 0 } },
+  ...step(0, W.toss + 0.2, -8, { in: 0.18, lift: 16, strike: 3 }), ...step(1, W.plop - 0.03, 0, { in: 0.18, lift: 15, heel: 6, flat: 0.01, strike: 3 }), { at: W.toss + 0.12, in: 0.3, feel: 'soft', to: { px: -4, py: 3, tall: 1.02, press: 0, roll: -3, bend: 0, a0: 172, u0: 60, b0: 196, f0: 46, s0: 0, slide: 0, raise: 0, tilt: -10, a1: 6, u1: 62, b1: 350, f1: 50, hp: 13, hr: -2, hy: 0 } },
   { at: W.plop - 0.05, in: 0.01, feel: 'soft', to: { low: 0.94, slip: -13, lift: 0 } },
   // ---- on. Quite far on. He stands there; is somebody there?
   { at: W.plop, in: 0.07, feel: 'snap', to: { py: 32, tall: 0.84, press: 0.08, roll: 0, hh: 11, hp: -4, hr: 3, a1: 30, b1: 372, a0: 160, b0: 172, tilt: 6, heel1: 0, s0: 5, s1: 5 } },
@@ -176,7 +176,7 @@ const beats: Move[] = [
   // ---- he laughs, takes it by the brim, and: good day
   { at: W.eyes + 0.2, in: 0.16, feel: 'soft', to: { py: 8, tall: 0.96, hp: -2, hr: -4, roll: 3, slide: 0, raise: 0, a0: 176, u0: 60, b0: 190, f0: 40, tilt: -4 } },
   { at: W.take, in: 0.24, feel: 'soft', to: { py: 11, tall: 0.95, roll: -4, px: -10, a1: -42, u1: 80, b1: 276, f1: 74, s1: -8, slip: 4, low: 0, hr: 2, raise: 0 } },
-  ...step(0, W.tip - 0.1, 0, { in: 0.24, lift: 15 }), { at: W.tip, in: 0.26, feel: 'pop', to: 'rest', lag: { lift: -0.06, x0: -0.1, y0: -0.1, heel0: -0.1 } },
+  ...step(0, W.tip - 0.1, 0, { in: 0.24, lift: 15, strike: 3 }), { at: W.tip, in: 0.26, feel: 'pop', to: 'rest', lag: { lift: -0.06, x0: -0.1, y0: -0.1, heel0: -0.1 } },
 ];
 /** Where the brim is held: in the crown's own space. */
 const HOLD: P2 = [50, -9], REACH = 40;
@@ -261,7 +261,7 @@ export const olive2: Costume = {
       const u = t - W.pop - 0.02; if (u > 0 && u < 0.6) { const k = 1 - Math.exp(-9 * u) * Math.cos(u * 17), y0 = P.head[10] + 8; for (const b in P) if (/^beard/.test(b)) { const M = P[b]; M[3] *= k; M[4] *= k; M[5] *= k; M[10] = y0 + (M[10] - y0) * k; } }
     },
   },
-  film: { bg: 'D9D0FA', at: [30, -46], high: 640 },
+  film: { bg: 'D9D0FA', at: [31, -52], high: 668 },
 };
 /** Where his hat was last, in his hand and on the stick, for each one playing. */
 const LAST = new WeakMap<object, { hand: number[]; stick: number[] }>();
