@@ -21,6 +21,8 @@ import { mpt } from '../../i18n/mePages';
 import { dir, locale, t } from '../../i18n';
 import '../../i18n/late'; // the English strings outside the first page
 import { myFigureCode } from '../../ui/actor';
+import type { StageActor } from '../stageActor';
+import { figPic } from './peopleParts';
 import { haptic, toast } from '../../ui/dom';
 
 const TIER_RING = ['#ffc47a4c', '#ffa9b0f2', '#ff5fcfc0', '#ffe891aa', '#fff2c14e'];
@@ -121,7 +123,7 @@ const pill = (L: Look, s: string, c = L.muted, bg = alpha(L.text, L.dark ? 0.1 :
   row({ p: [3, 10, 3, 10], r: 99, bg, fit: true }, tx(s, 12, c, { wt: 800, ln: 1 }));
 
 /** The profile's pieces: [band with the character, …sections]. */
-async function profileKids(tp: Taps, L: Look, p: Profile, o: { mine: boolean; guest?: boolean; heroK: string; W: number; change: (next: Profile) => void; refresh: () => void; paint: () => void }): Promise<N[]> {
+async function profileKids(tp: Taps, L: Look, p: Profile, o: { mine: boolean; guest?: boolean; heroK: string; W: number; change: (next: Profile) => void; refresh: () => void; paint: () => void; actor?: (id: string) => StageActor | undefined }): Promise<N[]> {
   const pid = p.pid!;
   const tier = p.tier ?? 0;
   const tc = tcOf(tier);
@@ -137,7 +139,8 @@ async function profileKids(tp: Taps, L: Look, p: Profile, o: { mine: boolean; gu
   // character in the middle … that place to be the room itself … when it's pressed it opens the whole room"; no profile
   // picture, as Duolingo's). A tap opens the whole room; yours has Dress up at hand. A player keeping private: the banner
   // and the plain avatar disc. Earned frames stay where small avatars show (boards, friends, Ranks). ——
-  const room = !p.private && code ? await roomBand(p, o.mine, slot, o.W, o.paint) : '';
+  const band = !p.private && code ? await roomBand(p, o.mine, slot, o.W, o.paint) : null;
+  const room = band?.k ?? '';
   const openRoom = tp.on(() => {
     haptic(6);
     if (o.mine) { location.hash = '#/me/room'; return; }
@@ -149,11 +152,18 @@ async function profileKids(tp: Taps, L: Look, p: Profile, o: { mine: boolean; gu
     const chip = (k: string, text: string, ic: string, tap: string, end: boolean) => row({ k, abs: [12, end ? 12 : null, null, end ? null : 12], h: 32, r: 16,
       p: [0, end ? 14 : 10, 0, end ? 10 : 14], gap: 6, al: 'c', fit: true, bg: '#73000000', tap, label: text },
       end ? img(ic, 20) : null, tx(text, 13, '#ffffffff', { wt: 800, ln: 1 }), end ? null : img(ic, 16));
+    const at: [number, null, null, number] = [ROOM_H - BIG_H - 6, null, null, (o.W - BIG_W) / 2];
+    const still = await standStill(`pf-${slot}`, code, o.actor);
     heroKids = [
+      // the room's own wall and floor until its picture is in, never an empty band (rig 2026-12-25: Me after a cold start)
+      colN({ abs: [0, null, null, 0], w: o.W, h: ROOM_H, bg: band!.wall }),
+      colN({ abs: [band!.floorY, null, null, 0], w: o.W, h: ROOM_H - band!.floorY, bg: band!.floor }),
       img(room, o.W, ROOM_H, { abs: [0, null, null, 0], rtl: false }),
       colN({ abs: [ROOM_H - 30, null, null, (o.W - 150) / 2], w: 150, h: 28, r: -1, bg: '#2e000000' }),
       // The character is the biggest thing here (Marwan 24 Dec: the character in the middle, the costume easy to read).
-      { ...tp.actor(`pf-${slot}`, code, BIG_W, BIG_H), abs: [ROOM_H - BIG_H - 6, null, null, (o.W - BIG_W) / 2] },
+      // Their still picture stands in their place until the phone's own character is ready to stand there.
+      still ? img(still, BIG_W, Math.round(BIG_W * 1.31), { k: 'still', abs: at }) : null,
+      { ...tp.actor(`pf-${slot}`, code, BIG_W, BIG_H), abs: at },
       chip('rmc', o.mine ? mpt('mp.room') : ft('fr.visit'), doorK, openRoom, false),
       o.mine ? chip('dress', rt('room.edit'), shirtK, tp.on(() => { haptic(8); dressUp(o.paint); }), true) : null,
     ];
@@ -338,11 +348,14 @@ async function profileKids(tp: Taps, L: Look, p: Profile, o: { mine: boolean; gu
 /** The profile's hero picture: the person's room, wider than the screen and cut round the middle, so the character standing
  *  in front of it stays the focus (their seat and shelves at the sides, the window above). Without the room's own seated
  *  character; a room with nothing bought yet still has its wall, floor, window and the starter pieces. */
-async function roomBand(p: Profile, mine: boolean, slot: string, W: number, paint: () => void): Promise<string> {
+async function roomBand(p: Profile, mine: boolean, slot: string, W: number, paint: () => void): Promise<{ k: string; wall: string; floor: string; floorY: number }> {
   const room = await import('../../ui/room');
   const visit = mine ? undefined : { figure: p.figure ?? null, room: p.room ?? null, badges: p.badges?.top, best: p.streak };
   const RW = Math.round(W * 1.5), RH = Math.round(RW * 0.625);
-  const k = await drawnLater(`proomh:${W}:${slot}:${JSON.stringify([mine ? localStorage.getItem('roomLook') : p.room ?? null, p.badges?.top ?? [], p.streak ?? 0, new Date().getHours()])}`, () => {
+  // Kept by what it shows of the time (its sky, the season, the day), never the hour: the phone keeps pictures between
+  // starts, so Me opened an hour later shows the room at once. First in the queue: it is the page's biggest picture and
+  // was drawn last, behind everything drawn ahead (rig 2026-12-25: the room stayed empty 30 s after a cold start at 6x).
+  const k = await drawn(`proomh2:${W}:${slot}:${JSON.stringify([mine ? localStorage.getItem('roomLook') : p.room ?? null, p.badges?.top ?? [], p.streak ?? 0, room.roomTime()])}`, () => {
     const box = document.createElement('div');
     box.style.cssText = `position:relative;width:${W}px;height:${ROOM_H}px;overflow:hidden`;
     const pic = room.roomPicture(RW, visit, false);
@@ -353,8 +366,33 @@ async function roomBand(p: Profile, mine: boolean, slot: string, W: number, pain
       box.append(pic.scene);
     }
     return box;
-  }, W, ROOM_H);
-  return steady(`room:${slot}`, k, paint);
+  }, W, ROOM_H, true);
+  // The scene's floor starts at 146 of its 200 (room.ts backSvg), the scene placed as above.
+  const night = room.roomSky() === 'night';
+  return { k: steady(`room:${slot}`, k, paint), wall: night ? '#ff3b3466' : '#fff3e2c7', floor: night ? '#ff5b4a7a' : '#ffc99a6a',
+    floorY: Math.round(-(RH - ROOM_H) * 0.55 + RH * 0.73) };
+}
+// Characters the phone stood up already (slot + code): no still picture under them again.
+const stood = new Set<string>(), standing = new Set<string>();
+/** A still picture of the character standing in their place, until the phone's own character is ready there: on a slow
+ *  phone its pieces take many seconds after a cold start, and the profile stood empty meanwhile (rig 2026-12-25, 6x: up to
+ *  ~25 s; Family's people do the same, peopleParts.ts living()). '' once it stands. */
+async function standStill(id: string, code: string, actorOf?: (id: string) => StageActor | undefined): Promise<string> {
+  const key = `${id}|${code}`;
+  if (!actorOf || stood.has(key)) return '';
+  const still = await figPic(code, BIG_W, undefined, true);
+  if (still && !standing.has(key)) {
+    standing.add(key);
+    void (async () => {
+      const end = performance.now() + 60_000;
+      let a: StageActor | undefined;
+      while (!(a = actorOf(id)) && performance.now() < end) await new Promise((r) => { setTimeout(r, 150); });
+      await a?.ready;
+      standing.delete(key);
+      if (a) { stood.add(key); dispatchEvent(new Event('kit-art')); }
+    })();
+  }
+  return still;
 }
 function dressUp(paint: () => void) {
   void import('../../ui/figureBuilder').then((b) => {
@@ -497,7 +535,7 @@ export function mount(root: HTMLElement): () => void {
       tx(p.name ?? ft('fr.you2'), 22, ink, { wt: 900, grow: 1, ln: 1 }),
       guest ? null : bandBtn(shirtK, tp.on(() => { haptic(6); location.hash = '#/me/wardrobe'; }), mpt('mp.wardrobe')),
       bandBtn(gearK, tp.on(() => { location.hash = '#/me/settings'; }), t('me.settings')));
-    const kids = await profileKids(tp, L, p, { mine: true, guest, heroK, W, change: (next) => { prof = next; scr.paint(); }, refresh: () => void load(), paint: () => scr.paint() });
+    const kids = await profileKids(tp, L, p, { mine: true, guest, heroK, W, change: (next) => { prof = next; scr.paint(); }, refresh: () => void load(), paint: () => scr.paint(), actor: (id) => scr.actor(id) });
     const fam = guest ? null : await (await import('./familyCard')).familyCard(tp, L); // Family (13 and up), behind its switch
     // right under your name, before numbers and settings: a cheer waiting is seen without scrolling
     if (fam) kids.splice(1, 0, colN({ k: 'famBox', p: [14, SIDE, 0, SIDE] }, fam));
@@ -555,7 +593,7 @@ export function openNativeProfile(r: Row, onChange: () => void = () => {}) {
         onBlocked: () => { p = { ...p, blocked: true }; scr.paint(); onChange(); },
       }))), label: ft('fr.more') }, tx('⋯', 24, ink, { wt: 900 })));
     if (p.blocked) return { top, body: colN({ gap: 14, p: [6, 16, 60, 16] }, card(L, { k: 'blocked' }, tx(ft('fr.blocked'), 15, L.muted, { wt: 700 }))) };
-    const kids = await profileKids(tp, L, p, { mine: false, heroK, W, change: (n) => { p = n; scr.paint(); }, refresh: () => { onChange(); void refresh(); }, paint: () => scr.paint() });
+    const kids = await profileKids(tp, L, p, { mine: false, heroK, W, change: (n) => { p = n; scr.paint(); }, refresh: () => { onChange(); void refresh(); }, paint: () => scr.paint(), actor: (id) => scr.actor(id) });
     return { top, bg: L.bg, body: colN({ gap: 0, p: [0, 0, 60, 0] }, ...kids) };
   };
   const scr = surface('profile', host, build, ['theme-changed', 'rank-cache', 'my-look']);
