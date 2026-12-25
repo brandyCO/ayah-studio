@@ -12,10 +12,11 @@ import { reach, type Reach } from '../kit/real';
 import { Hood, clothCuff, legTube, padFoot } from '../kit/parts';
 import { cuffLine, inkArm, lit, turned } from '../kit/stuff';
 import { tube } from '../../costume3d';
-import { blanketBack, blanketFront, capTip, crescent, heap, star as starPet } from './moonBlanketArt';
+import { blanketBack, blanketFront, capTip, crescent, heap, plush } from './moonBlanketArt';
 
 const INK = '#1E1A4A';
 const NIGHT: Tone = { c: '#3B4296', sh: '#161A52', op: 0.46, hi: '#5A64C4', back: '#2A2F78', ink: INK, inkW: 1.6 };
+const LILAC: Tone = { c: '#CDBCEF', sh: '#8A74C0', op: 0.5, hi: '#FFFFFF', ink: '#4A3A7A', inkW: 1.5 };
 const SLEEVE: Tone = { ...NIGHT, c: '#4A52A8', hi: '#6A74D0' };
 const CREAM: Tone = { c: '#FFF1CF', sh: '#B8986A', op: 0.42, hi: '#FFFFFF', ink: '#6A5230', inkW: 1.4 };
 const STOCK: Tone = { c: '#2A2E70', sh: '#101238', op: 0.5, ink: INK, inkW: 1.3 };
@@ -43,11 +44,11 @@ const DRAPE = { by: 'lie', d: (p: [number, number, number]): [number, number, nu
 const GROUND = 199;
 /** Which pose the drawings belong to at time t (the poses are held from 1 + i·1.2 s). */
 const poseAt = (t: number) => Math.max(0, Math.min(2, Math.round((t - 1.2) / 1.2)));
-const STARS: Record<number, string> = { 0: starPet(162, 140, 34, { rot: -14, arm: 10 }), 1: starPet(160, -50, 34, { rot: 34, arm: 18, leg: 12 }) };
+const STARS: Record<number, string> = { 0: plush(170, 150, 34, { rot: -14, arm: 10 }), 1: plush(150, -30, 30, { rot: 34, arm: 18, leg: 12 }), 2: plush(-14, 180, 24, { rot: -30, mood: 1, arm: -20 }) };
 const FRAME = new Frame(STANCE, [-30, 0, 30], [-15, 15]);
 type Raw = { body: Record<string, number>; hands: [Reach?, Reach?] };
 /** The story in seven poses: drag, yawn up tall, look back, catch it low, hug it on one leg, flump back, sink into it. */
-const RAW: Raw[] = [{"body": {"px": 4, "py": -14, "roll": 8, "bend": -4, "bend2": -6, "twist": 6, "hy": -6, "hr": 16, "tall": 1.05, "x0": -16, "x1": 20, "heel1": 20}, "hands": [{"at": [-20, 40], "on": "world", "z": 30}, {"at": [4, -118], "on": "world", "z": -6}]}, {"body": {"px": -14, "py": 4, "roll": -12, "bend": -6, "twist": -14, "hy": -14, "hr": -6, "tall": 1.0, "x0": -40, "x1": 36, "heel1": 34}, "hands": [{"at": [-60, 130], "on": "world", "z": 20}, {"at": [120, 20], "on": "world", "z": 0}]}, {"body": {"px": 40, "py": 100, "roll": -6, "bend": -4, "bend2": 0, "tall": 0.9, "hr": -12, "hy": -6, "x0": -30, "x1": -6}, "hands": [{"at": [-40, 150], "on": "world", "z": 30}, {"at": [-20, 160], "on": "world", "z": 30}]}];
+const RAW: Raw[] = [{"body": {"px": 6, "py": -18, "roll": 10, "bend": 8, "bend2": 8, "hr": 22, "hy": -6, "tall": 1.06, "x0": -14, "x1": 18, "heel0": 46, "heel1": 46}, "hands": [{"at": [-50, -80], "on": "world", "z": -14}, {"at": [92, 96], "on": "world", "z": -4}]}, {"body": {"px": -6, "py": -6, "roll": 8, "bend": -2, "twist": -10, "hy": -10, "hr": 8, "tall": 1.04, "x0": -8, "x1": 50, "y1": -40, "heel0": 30, "heel1": 40}, "hands": [{"at": [-78, -56], "on": "world", "z": -14}, {"at": [-14, 64], "on": "world", "z": 26}]}, {"body": {"px": 10, "py": 40, "roll": -28, "bend": 10, "tall": 0.92, "hr": -40, "hy": -6, "x0": -30, "x1": -6}, "hands": [{"at": [-30, 150], "on": "world", "z": -10}, {"at": [-60, 136], "on": "world", "z": 10}]}];
 export const MP_POSES = RAW.map((r) => reach(FRAME, r.body, r.hands));
 const beats: Move[] = [{ at: 0.001, in: 0.01, feel: 'soft', to: 'rest' }, ...MP_POSES.map((p, i): Move => ({ at: 1 + i * 1.2, in: 0.3, feel: 'soft', to: p })), { at: 9.4, in: 0.4, feel: 'soft', to: 'rest' }];
 
@@ -60,29 +61,34 @@ export const moonpillow3: Costume = {
     const foot = (i: 0 | 1) => k.foot(i, padFoot(k, i, CREAM, '#C8A878', { toes: [[0, 15]] }));
     const B = turned(GOWN, v, 0.36), stars = [[-30, 112, 7], [24, 140, 9], [-46, 168, 6], [40, 178, 5]].map(([th, y, r]) => GOWN.decal(th, y, star(0, 0, r), v)).join('');
     const hem = GOWN.line(Array.from({ length: 37 }, (_, i) => [-180 + i * 10, 186 + 2 * Math.sin(i * 1.3)] as [number, number]), v);
-    const gown = mass([GOWN.outline(v)], NIGHT, { ...lit(B, 'cloth', NIGHT, { k: 0.8 }), over: fill(stars, STAR) + `<path d="${hem}" fill="none" stroke="${CREAM.c}" stroke-width="4"/>`, cast: [head] });
+    const gown = mass([GOWN.outline(v)], LILAC, { ...lit(B, 'cloth', LILAC, { k: 0.8 }), over: fill(stars, '#B8A6E6') + `<path d="${hem}" fill="none" stroke="#B8A6E6" stroke-width="4"/>`, cast: [head] });
     const [skinC, skinS] = COSTUME_KIT.skin[f.skin], tone: Tone = { c: skinC, sh: skinS, op: 0.95, ink: '#7E3A2C', inkW: 1.5 };
     const W3: [number, number, number] = [21, 19, 16], sleeve = (i: 0 | 1) => [...inkArm(k, i, W3, SLEEVE), k.arm(i, W3, SLEEVE, { band: [2.6, 12] }), ...cuffLine(k, i, 10, SLEEVE, { name: `end${i}` })];
     const cuff = (i: 0 | 1) => clothCuff(k, i, { tone: CREAM, trim: '#FFFFFF', w: [16, 18.5], long: 13, back: 9 });
     const W = (name: string, svg: string, is: number) => ({ name, svg, on: 'bed', placed: true, cell: 8, box: [-260, -160, 520, 400] as [number, number, number, number], when: { by: 'pp', is } });
     return [
       ...k.floor({ rx: 70, tint: '#2A2060' }),
-      W('back0', blanketBack(0), 0), W('back1', blanketBack(1), 1), W('star0', STARS[0], 0),
+      W('back0', blanketBack(0, 28, -4), 0), W('back1', blanketBack(1, 18, -4), 1), W('star0', STARS[0], 0),
       leg(far), foot(far), leg(near), foot(near),
       { name: 'gown', svg: gown, deep: k.deep(deepLathe(GOWN, v)), on: (p) => F.trunk(p[1]), morph: [k.breath(), POOL, DRAPE], cell: 5 },
       ...sleeve(far), ...k.hand(far, { k: 1, tone }), cuff(far),
-      W('front0', blanketFront(0), 0),
+      W('front0', blanketFront(0, 28, -4), 0), W('front1', blanketFront(1, 18, -4), 1), W('heap', heap(PAPER), 2),
       HEAD,
       ...sleeve(near), ...k.hand(near, { k: 1, tone }), cuff(near),
-      W('star1', STARS[1], 1), W('heap', heap([-34, 114, 40, 44]), 2),
+      W('star1', STARS[1], 1), W('star2', STARS[2], 2),
     ];
   },
   head(f, v) {
     const T = turned(SHELL, v, 0.36);
     const [well, face, hood] = HOOD.pieces(f, v, { paint: lit(T, 'cloth', NIGHT, { k: 0.8 }) as never, rimPaint: { dx: -3, dy: -3 } as never });
-    const H = hood as unknown as { deep: (x: number, y: number) => number }, cap = { ...(hood as object), name: 'cap', svg: capTip([[-6, -70], [20, -108], [44, -118], [82, -108], [116, -80], [134, -42], [136, -10]], 50) + crescent(138, 18, 28, -60), deep: (x: number, y: number) => H.deep(Math.min(60, Math.max(-60, x)), Math.max(-100, y)) + 10, when: { by: 'capOn', is: 1 } };
-    return [well, cap as typeof hood, face, hood];
+    const H = hood as unknown as { deep: (x: number, y: number) => number }, deep = (x: number, y: number) => H.deep(Math.min(60, Math.max(-60, x)), Math.max(-100, y)) + 10;
+    const CAP: [number, number][] = [[-6, -70], [20, -108], [44, -118], [82, -108], [116, -80], [134, -42], [136, -10]];
+    // (asleep, the tip flops down over her shoulder onto the heap)
+    const flop = CAP.map(([x, y], k): [number, number] => { const a = (k / 6) * 1.5, c = Math.cos(a), s = Math.sin(a), dx = x - 10, dy = y + 90; return [10 + dx * c - dy * s, -90 + dx * s + dy * c]; }), fe = flop[6];
+    const cap = { ...(hood as object), name: 'cap', svg: capTip(CAP, 58, 26) + crescent(138, 18, 28, -60), deep, when: { by: 'capOn', is: 1 } };
+    const cap2 = { ...(hood as object), name: 'cap2', svg: capTip(flop, 58, 26) + crescent(fe[0] - 2, fe[1] + 26, 28, 30), deep, when: { by: 'capOn', is: 2 } };
+    return [well, cap as typeof hood, cap2 as typeof hood, face, hood];
   },
-  play: { open: 0.5, loop: 10, base: {}, beats, lag: {}, own(q) { q.p.lie = ss((Math.abs(q.C.roll ?? 0) - 28) / 40); q.p.pool = ss(((q.C.py ?? 0) - 8) / 30) * (1 - q.p.lie); q.p.pp = poseAt(q.t); q.p.capOn = q.p.pp === 2 ? 0 : 1; }, faces: { sleepy: { xp: 'sleepy' }, peace: { xp: 'peace' } }, mood: [[0, 'sleepy'], [8.0, 'peace'], [9.3, 'sleepy']], hands: [[[0, 'loose'], [1.05, 'fist'], [1.9, 'loose'], [7.05, 'open'], [8.0, 'flat']], [[0, 'loose'], [1.05, 'fist'], [1.9, 'loose'], [7.05, 'open'], [8.0, 'flat']]] },
+  play: { open: 0.5, loop: 10, base: {}, beats, lag: {}, own(q) { q.p.lie = ss((Math.abs(q.C.roll ?? 0) - 28) / 40); q.p.pool = ss(((q.C.py ?? 0) - 8) / 30) * (1 - q.p.lie); q.p.pp = poseAt(q.t); q.p.capOn = q.p.pp === 2 ? 2 : 1; }, faces: { sleepy: { xp: 'sleepy' }, peace: { xp: 'peace' } }, mood: [[0, 'sleepy'], [8.0, 'peace'], [9.3, 'sleepy']], hands: [[[0, 'loose'], [1.0, 'open'], [2.2, 'fist'], [3.4, 'flat'], [9.3, 'loose']], [[0, 'loose'], [1.0, 'loose'], [2.2, 'half'], [3.4, 'flat'], [9.3, 'loose']]] },
 };
 void poly; void oval;
