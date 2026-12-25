@@ -25,7 +25,7 @@ export const tasselArt = (x: number, y: number, w: number, t: Tone, knot: Tone, 
 // ---------- a hood
 export interface HoodSpec {
   /** Its shape. */ shell: Lathe; tone: Tone; /** The opening: half its width, half its height, how high its middle is; the rolled rim round it. */ open: [number, number, number]; rim: [number, number, number]; rimTone: Tone;
-  /** The dark inside, and what shows behind that. */ lining: string; well: string; /** How patterns on it darken. */ dusk?: P3; /** How broad its shade is. */ sh?: P2;
+  /** The dark inside, and what shows behind that. */ lining: string; well: string; /** How patterns on it darken. */ dusk?: P3; /** How broad its shade is. */ sh?: P2; /** The colour of a deeper shade on his forehead, right under its edge. */ deep?: string;
 }
 /** A creature or a thing worn as a hood: a thick rolled rim, inside it the dark, in the dark his face. */
 export class Hood {
@@ -37,8 +37,10 @@ export class Hood {
     const back = v.s * 14, hole = this.hole(v), roll = this.roll(v), w = Math.sign(v.s), at = shift(HEAD_D, back, 3), art = `<g transform="translate(${n2(back)} 3)">${suitFace(headOf(f, v.deg, q.xp, { gaze: q.gaze, look: q.lid === undefined ? undefined : { lid: q.lid } }), f, v.deg, `M-260,-260H260V260H-260Z${shift(hole, 14 - back, 20)}`, q.act)}</g>`;
     // (on the side he turns away from the rim is thin: there the dark ends with the opening, or it would look out past it)
     const dark = Math.abs(v.s) > 0.3 ? [-1.8, -6, -12].map((x) => shift(hole, w * x, 0)).join('') + shift(hole, w * -8, -5) + shift(hole, w * -8, 6) : roll;
-    return inside(roll, inside(dark, fill(this.q.shell.outline(v), this.q.lining) + inside(shift(at, -w * 2.5, 0), art)));
+    return inside(roll, inside(dark, fill(this.q.shell.outline(v), this.q.lining) + inside(shift(at, -w * 2.5, 0), art + this.under(hole, back))));
   }
+  /** Right under its edge the shade is deeper, and softer the further in. */
+  private under(hole: string, back: number): string { const { deep } = this.q; return deep ? [15, 10, 6].map((d) => `<path d="M-260,-260H260V260H-260Z${shift(hole, 12 - back, d)}" fill="${deep}" fill-opacity=".17" fill-rule="evenodd"/>`).join('') : ''; }
   /** The cloth behind the opening: a turn never looks past it. */
   well(v: View) { const roll = this.roll(v); return fill(roll, this.q.well) + fill(shift(roll, 0, 11), this.q.well); }
   /** The hood itself and its rim. `cast`: what throws its shade on it; `on`: what is painted on it; `outline`: another shape than the shell's. */
