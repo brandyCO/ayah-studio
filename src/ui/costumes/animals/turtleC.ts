@@ -9,11 +9,12 @@ import { headShade } from '../common';
 import { deepEgg, deepLathe, type Costume, type Move, type Pose } from '../kit/build';
 import { grown, soft, turned, type Frame, type Stance, type SuitPose } from '../kit/frame';
 import { mat, type V3 } from '../../rig/skeleton';
+import { lit, turned as shadeOf } from '../kit/stuff';
 import { Hood, bareDeep, bareFace, ankleWool, fur, hoodEye, legTube, padFoot, pinch, watch, woolCuff, openTo, type EyeSpec } from '../kit/parts';
 import { tube } from '../../costume3d';
 
 const SEA: Tone = { c: '#D9B062', sh: '#86602A', op: 0.42, hi: '#F2D493' }, BELLY: Tone = { c: '#F8C9A0', sh: '#C47A4A', op: 0.3, hi: '#FFE4CC' };
-const SHELLT: Tone = { c: '#4A6FA5', sh: '#1E335C', op: 0.46, hi: '#86A9DA' }, RIM: Tone = { c: '#F4E3B5', sh: '#A88A52', op: 0.4, hi: '#FFF6DC' };
+const SHELLT: Tone = { c: '#4A6FA5', sh: '#1E1F5C', op: 0.52, hi: '#9CC0EE', back: '#3E5E9A', ink: '#141A40' }, RIM: Tone = { c: '#F4E3B5', sh: '#A0705E', op: 0.46, hi: '#FFF8E2', back: '#D9B490', ink: '#6A4A36' };
 const SCUTE = '#34548A', SPOT = '#1F8E86', INK = '#13312F', SEAWARM: P3 = [0.8, 0.86, 0.84];
 
 const TORSO = new Lathe([[50, 22, 21], [64, 31, 29, 0, 0], [86, 35, 33, 0, 2], [108, 38, 37, 0, 5], [128, 40, 39, 0, 6], [146, 38, 35, 0, 3], [158, 27, 24, 0, 1], [164, 0, 0]]);
@@ -27,7 +28,7 @@ function bodyShell(v: View): string {
   const plate = (d: number, y: number, w: number, h: number) => DOME.patch(soften([[d - w, y], [d - w * 0.55, y - h], [d + w * 0.55, y - h], [d + w, y], [d + w * 0.55, y + h], [d - w * 0.55, y + h]] as P2[], 2), v);
   const raised = (d: number, y: number, w: number, h: number) => { const e = plate(d, y, w, h), top = plate(d - 2, y - 2, w * 0.84, h * 0.8); return fill(e, SHELLT.sh, ' fill-opacity=".55"') + fill(top, '#5A80B8') + fill(plate(d - 6, y - 7, w * 0.42, h * 0.3), '#86A9DA', ' fill-opacity=".7"'); };
   const plates = [raised(150, 60, 46, 34), raised(80, 74, 30, 26), raised(220, 74, 30, 26), raised(110, 116, 28, 22), raised(190, 116, 28, 22), raised(30, 104, 26, 24), raised(-30, 104, 26, 24), raised(-100, 90, 28, 24)].join('');
-  return mass([out], SHELLT, { dx: -22, dy: -10, inner: plates }) + fill(ring(26, 0), RIM.c) + fill(ring(26, 20), RIM.hi as string, ' fill-opacity=".85"') + fill(ring(7, 0), RIM.sh, ' fill-opacity=".55"');
+  return mass([out], SHELLT, { ...lit(shadeOf(DOME, v, 0.36), 'horn', SHELLT), inner: plates }) + fill(ring(26, 0), RIM.c) + fill(ring(26, 20), RIM.hi as string, ' fill-opacity=".85"') + fill(ring(7, 0), RIM.sh, ' fill-opacity=".55"');
 }
 const LIP = new Lathe([[-8, 0, 0, 0, -44], [-4, 150, 100, 0, -50], [10, 166, 108, 0, -50], [30, 170, 110, 0, -48], [44, 156, 100, 0, -46], [50, 0, 0, 0, -44]]);
 /** The turtle's head: rounder and wider than a hood, a soft brow over the opening. */
@@ -162,7 +163,7 @@ export const turtleC: Costume = {
     return [{ name: 'face', svg: (q: never) => bareFace(f, v, q), deep: bareDeep(v), on: 'head', cell: 9 } as never];
   },
   play: {
-    open: OPEN, loop: LOOP, base: { lid: 0.1, hbk: 0, shf: 0, skf: 0, shs: 0.7, shy: 92, shx: 6, shr: 0, shl: 0 }, beats: STILL ? [] : beats,
+    open: OPEN, loop: LOOP, base: { lid: 0.1, y1: -18, heel1: 30, hbk: 0, shf: 0, skf: 0, shs: 0.7, shy: 92, shx: 6, shr: 0, shl: 0 }, beats: STILL ? [] : beats,
     faces: {
       hide: { xp: 'think', gaze: [0.3, 0.6], act: { mouth: 'flat', lids: { l: [0.7, 0.7], r: [0.7, 0.7] } } },
       blink: { xp: 'wow', gaze: [0.2, -0.3], act: { mouth: 'part', lids: { l: [0.1, 0], r: [0.1, 0] } } },
