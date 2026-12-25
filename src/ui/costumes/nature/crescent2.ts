@@ -14,7 +14,7 @@ const SLIPPER: Tone = { c: '#F6C64F', sh: '#A8641A', op: 0.42, hi: '#FFE89A' }, 
 const PAPER = '#D3EEF5', STAR = '#FFE38A', INK = '#2B2153';
 
 /** The gown: a short neck, small shoulders, then one smooth bell of night down to just above her ankles. */
-const GOWN = new Lathe([[62, 22, 20], [72, 32, 29, 0, 0], [86, 38, 34, 0, 1], [104, 46, 41, 0, 2], [126, 56, 50, 0, 3], [146, 70, 62, 0, 3], [162, 86, 76, 0, 3], [176, 96, 84, 0, 3], [188, 102, 88, 0, 2], [193, 0, 0]]);
+const GOWN = new Lathe([[62, 22, 20], [72, 32, 29, 0, 0], [86, 38, 34, 0, 1], [104, 46, 41, 0, 2], [126, 56, 50, 0, 3], [146, 70, 62, 0, 3], [162, 86, 76, 0, 3], [176, 96, 84, 0, 3], [186, 101, 87, 0, 2], [192, 98, 84, 0, 1], [194, 0, 0]]);
 /** The hood: round and snug round her face, so her face is big in it. */
 const SHELL = new Lathe([[-104, 0, 0, 0, -4], [-100, 24, 23, 0, -4], [-86, 44, 42, 0, -3], [-60, 60, 58, 0, -2], [-20, 68, 64, 0, 0], [22, 68, 62, 0, 1], [46, 60, 54, 0, 2], [58, 50, 44, 0, 2], [64, 38, 34, 0, 2], [66, 26, 24, 0, 2]]);
 /** Her collar: a ring of gold petals round the neck, its points falling over the gown. */
@@ -24,8 +24,8 @@ const HOOD = new Hood({ shell: SHELL, tone: NIGHT, open: [52, 52, 6], rim: [59, 
 /** How she stands: sleepy, her weight on one foot, head tipped, hands loosely together at her side. */
 const STANCE: Stance<SuitPose> = { deg: -18, kid: true, pose: {
   still: true, xp: 'sleepy', post: { hip: 22, chest: 34, hips: 0.2, shoulders: -0.2 },
-  arms: [{ s: [-34, 80, 0], e: [-80, 82, 30], h: [-120, 78, 40], hand: 'palm' }, { s: [34, 80, 0], e: [30, 128, -20], h: [10, 160, -30], hand: 'palm' }],
-  legs: [[[-14, 150, 2], [-30, 170, 26], [-38, 198, 20]], [[14, 150, 0], [0, 166, 30], [-10, 186, 34]]], feet: [{ yaw: -30, heel: 0.7 }, { yaw: 14, heel: 0.9 }],
+  arms: [{ s: [-34, 80, 0], e: [-92, 84, 30], h: [-146, 80, 40], hand: 'palm' }, { s: [34, 80, 0], e: [30, 128, -20], h: [10, 160, -30], hand: 'palm' }],
+  legs: [[[-14, 150, 2], [-30, 170, 26], [-38, 198, 20]], [[14, 150, 0], [18, 176, 12], [22, 200, 6]]], feet: [{ yaw: -30, heel: 0.7 }, { yaw: 14, heel: 0.9 }],
   head: { x: -18, turn: 0, tilt: -18, gaze: [0, 0] },
 } };
 
@@ -81,33 +81,27 @@ function bedArt(face: number): string {
 const PILLOW: Tone = { c: '#FBE7AE', sh: '#D6A85C', op: 0.42, hi: '#FFF8DC', ink: '#A47A34', inkW: 2.2 };
 /** Its shape, from one curve: a middle line round MC (radius MRAD) from the upper tip, round the left, to the lower tip;
  *  the cloth is MW thick either side at the belly and thins smoothly to two slim points. In the pillow's own coordinates. */
-const MC: P2 = [40, -20], MRAD = 250, MW = 72, MA0 = -76, MA1 = -224, PX = 73, PY = 46;
+const MC: P2 = [40, -20], MRAD = 250, MW = 72, MA0 = -76, MA1 = -224, PX = 82, PY = 46;
 /** A point s (0 upper tip .. 1 lower tip) on the middle line, k = -1 inner edge .. 1 outer edge. */
-const mp = (s: number, k: number): P2 => { const th = ((MA0 + (MA1 - MA0) * s) * Math.PI) / 180, r = MRAD + k * MW * Math.pow(Math.sin(Math.PI * s), 0.7); return [MC[0] + r * Math.cos(th), MC[1] + r * Math.sin(th)]; };
+const SA = 0.79, mp = (s: number, k: number): P2 => { const th = ((MA0 + (MA1 - MA0) * s) * Math.PI) / 180, r = MRAD + k * MW * Math.pow(Math.sin(Math.PI * s), 0.7) * (1 - 0.2 * Math.exp(-(((s - SA) / 0.045) ** 2))); return [MC[0] + r * Math.cos(th), MC[1] + r * Math.sin(th)]; };
 const run = (k: number, a = 0, b = 1, n = 60) => Array.from({ length: n + 1 }, (_, i) => mp(a + ((b - a) * i) / n, k));
 const line = (P: P2[]) => 'M' + P.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('L');
 const PILL_D = line([...run(1, 0, 1, 90), ...run(-1, 0, 1, 90).reverse()]) + 'Z';
 /** Where on the outer edge her hidden hand comes round (nearest to her arm's height). */
 const reach = (y: number): number => { let best = 0, d = 1e9; for (let i = 20; i <= 100; i++) { const s = i / 100, p = mp(s, 1); if (Math.abs(p[1] - y) < d) { d = Math.abs(p[1] - y); best = s; } } return best; };
-/** Over her arm: the pillow's front closes over the forearm (the cloth puffs above and below it) and only her fingertips
- *  come round its outer edge. */
-function hugArt(): string {
-  const y0 = 56 - PY, y1 = 122 - PY, s = reach(90 - PY), xin = mp(s, -1)[0] + 4, o = mp(s, 1);
-  const m = (y0 + y1) / 2, top = `M${xin},${y0}Q${xin - 30},${y0 - 10} ${xin - 62},${y0 + 4}`, bot = `M${xin},${y1}Q${xin - 30},${y1 + 10} ${xin - 62},${y1 - 4}`;
-  const band = `M${xin},${y0}Q${xin - 30},${y0 - 10} ${xin - 62},${y0 + 4}Q${xin - 80},${m} ${xin - 62},${y1 - 4}Q${xin - 30},${y1 + 10} ${xin},${y1}Q${xin + 12},${m} ${xin},${y0}Z`;
-  const puff = `<path d="${top}" stroke="#FFF8DC" stroke-width="5" fill="none" stroke-linecap="round"/><path d="${bot}" stroke="#C8924A" stroke-width="5" stroke-opacity=".6" fill="none" stroke-linecap="round"/>`
-    + `<path d="M${xin - 62},${y0 + 4}Q${xin - 80},${m} ${xin - 62},${y1 - 4}" stroke="#D9A85A" stroke-width="5" stroke-opacity=".55" fill="none" stroke-linecap="round"/>`
-    + `<path d="M${xin},${y0 + 2}Q${xin + 10},${m} ${xin},${y1 - 2}" stroke="#C8924A" stroke-width="4" stroke-opacity=".75" fill="none" stroke-linecap="round"/>`;
-  const tips = [[-14, 7], [-2, 7.5], [10, 7], [21, 6]].map(([dy, r]) => `<ellipse cx="${o[0] - 4}" cy="${o[1] + dy}" rx="${r + 2}" ry="${r * 0.78}" fill="#FFCA9F" stroke="#C97D5A" stroke-width="1.6"/>`).join('');
-  // (the cloth puffs out round her wrist where the arm goes in)
-  const lip = `<path d="M${xin - 8},${y0 + 6}Q${xin + 26},${m} ${xin - 8},${y1 - 6}Z" fill="${PILLOW.c}"/><path d="M${xin - 6},${y0 + 7}Q${xin + 24},${m} ${xin - 6},${y1 - 7}" stroke="${PILLOW.ink}" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M${xin + 2},${y0 + 16}Q${xin + 14},${m} ${xin + 2},${y1 - 16}" stroke="#E2B46A" stroke-width="5" stroke-opacity=".6" fill="none" stroke-linecap="round"/>`;
-  return `<g transform="translate(${PX} ${PY})">` + inside(band, pillowInner(false)) + inside(PILL_D, puff) + lip + tips + '</g>';
+/** Her fingertips: her arm passes behind the moon and her fingers come round its outer edge, bent over onto the front. */
+function tipsArt(): string {
+  const o = mp(SA, 1), sh = '#E39C78', sk = '#FFCA9F';
+  return `<g transform="translate(${PX} ${PY})">` + [[-15, 0.9], [-4, 1], [7, 0.95], [17, 0.8]].map(([dy, l]) => {
+    const x0 = o[0] - 7, y0 = o[1] + dy, x1 = o[0] + 9 * l, y1 = y0 + 4 * l, d = `M${x0},${y0 - 1}Q${o[0] + 2},${y0 - 6} ${x1},${y1}`;
+    return `<path d="${d}" stroke="${sh}" stroke-width="10" fill="none" stroke-linecap="round" transform="translate(0 1.6)"/><path d="${d}" stroke="${sk}" stroke-width="8.6" fill="none" stroke-linecap="round"/>`;
+  }).join('') + '</g>';
 }
-function pillowArt(): string { return `<g transform="translate(${PX} ${PY})">` + pillowInner() + '</g>'; }
+function pillowArt(glow = false): string { return `<g transform="translate(${PX} ${PY})">` + (glow ? `<filter id="moonGlow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="16"/></filter><path d="${PILL_D}" fill="#FFF6D2" stroke="#FFF6D2" stroke-width="30" stroke-linejoin="round" opacity=".5" filter="url(#moonGlow)"/>` : pillowInner(false)) + '</g>'; }
 function pillowInner(glow = true): string {
   const D = PILL_D;
   // (its own soft light round it, then the stuffed shading: a pale back along the outer curve, a warm hollow inside)
-  const halo = `<path d="${D}" stroke="#FFF6D2" stroke-width="44" stroke-opacity=".13" fill="none" stroke-linejoin="round"/><path d="${D}" stroke="#FFF6D2" stroke-width="22" stroke-opacity=".2" fill="none" stroke-linejoin="round"/>`;
+  const halo = `<filter id="moonGlow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="16"/></filter><path d="${D}" fill="#FFF6D2" stroke="#FFF6D2" stroke-width="30" stroke-linejoin="round" opacity=".5" filter="url(#moonGlow)"/>`;
   const back = `<path d="${line(run(0.45, 0.14, 0.78, 30))}" stroke="#FFFBEA" stroke-width="22" stroke-opacity=".7" fill="none" stroke-linecap="round"/>`;
   const hollow = `<path d="${line(run(-0.82, 0.06, 0.94, 40))}" stroke="#D9A85A" stroke-width="26" stroke-opacity=".5" fill="none" stroke-linecap="round"/>`;
   const lo = mp(0.86, 1), floor = fill(`M${lo[0] - 40},${lo[1] - 40}Q${lo[0]},${lo[1] + 6} ${lo[0] + 80},${lo[1]}L${lo[0] + 80},${lo[1] + 60}L${lo[0] - 60},${lo[1] + 60}Z`, '#C8924A', ' fill-opacity=".4"');
@@ -170,16 +164,18 @@ export const crescent2: Costume = {
     const mb = (() => { const P = [MA, MB, [MFACE[0] - 60, MFACE[1] - 50] as P2, [10, -190] as P2].map(home), xs = P.map((p) => p[0]), ys = P.map((p) => p[1]); return [Math.min(...xs) - 50, Math.min(...ys) - 50, Math.max(...xs) - Math.min(...xs) + 100, Math.max(...ys) - Math.min(...ys) + 100] as [number, number, number, number]; })();
     return [
       { name: 'under', svg: `<rect x="-400" y="${GROUND + 3}" width="800" height="700" fill="${PAPER}"/>`, box: [-400, GROUND + 3, 800, 700], on: 'world', cell: 200, placed: true, when: { by: 'born', is: 0 } },
+      { name: 'glow', svg: pillowArt(true), on: 'bed', placed: true, cell: 10, box: [-340, -360, 560, 640] },
+      // (her arm passes behind the moon; only her fingertips come round its far edge)
+      k.arm(0, [18, 20, 26], NIGHT), woolCuff(k, 0, GOLD, { open: openTo(k, 0), points: 5, tip: 6 }),
       { name: 'pillow', svg: pillowArt(), on: 'bed', placed: true, cell: 10, box: [-320, -340, 520, 600] },
+      { name: 'tips', svg: tipsArt(), on: 'bed', placed: true, cell: 6, box: [-260, 20, 120, 160] },
       ...k.floor({ rx: 64, tint: '#2B2153' }).map((a) => ({ ...a, when: { by: 'born', is: 1 } })),
       { name: 'legFar', svg: mass([D[far]], STOCK, { dx: -6, dy: -4 }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far),
       { name: 'legNear', svg: mass([D[near]], STOCK, { dx: -6, dy: -4 }), on: (p) => F.leg(near, p[0], p[1]), cell: 7 }, foot(near),
       { name: 'gown', svg: mass([gown], NIGHT, { dx: -16, dy: -6, cast: [headShade(f, v, F.pose, 4, 12)], over: light + folds + stars + hem }), deep: deepLathe(GOWN, v), on: (p) => F.trunk(p[1]), morph: [k.breath()], cell: 7 },
-      { name: 'collar', svg: mass([COLLAR.outline(v, undefined, fur(9, 84, 10, v.deg, 10))], GOLD, { dx: -8, dy: -5, cast: [headShade(f, v, F.pose, 4, 12)] }) + fill(star(v.x(COLLAR.pt(-v.deg, 70)), 72, 7), '#FFF4C8'), deep: deepLathe(COLLAR, v), on: 'neck', cell: 10 },
+      { name: 'collar', svg: mass([COLLAR.outline(v)], GOLD, { dx: -8, dy: -5, cast: [headShade(f, v, F.pose, 4, 12)] }) + fill(star(v.x(COLLAR.pt(-v.deg, 70)), 72, 7), '#FFF4C8'), deep: deepLathe(COLLAR, v), on: 'neck', cell: 10 },
       HEAD,
-      k.arm(0, [18, 20, 26], NIGHT), woolCuff(k, 0, GOLD, { open: openTo(k, 0), points: 5, tip: 6 }),
       // (her other arm is round the far side of the pillow, out of sight; the near one sinks into the cloth)
-      { name: 'hug', svg: hugArt(), on: 'bed', placed: true, cell: 8, box: [-280, 0, 300, 160] },
     ];
   },
   head(f, v) {
@@ -191,7 +187,7 @@ export const crescent2: Costume = {
     return [well, face, hood];
   },
   play: {
-    open: OPEN, loop: LOOP, base: { y1: -18, heel1: 40 }, beats, lag: { tip: 0.05, roll: 0.03 },
+    open: OPEN, loop: LOOP, base: {}, beats, lag: { tip: 0.05, roll: 0.03 },
     faces: { calm: { xp: 'calm', gaze: [0, 0] }, dream: { xp: 'sleepy', gaze: [0, 0], act: { mouth: 'smile' } }, kind: { xp: 'kind', gaze: [0, 0] }, peace: { xp: 'peace', gaze: [0, 0] }, relief: { xp: 'relief', gaze: [0, 0] }, listen: { xp: 'listen', gaze: [0, 0] }, shy: { xp: 'shy', gaze: [0, 0] }, yawn: { xp: 'yawn', gaze: [0, 0] }, happy: { xp: 'happy', gaze: [0, 0] }, wow: { xp: 'wow', gaze: [-0.4, -0.8], act: { mouth: 'oh' } }, oops: { xp: 'wow', gaze: [-0.6, -0.6], act: { mouth: 'gasp' } }, push: { xp: 'set', gaze: [0, -0.9], act: { mouth: 'grit' } }, soft: { xp: 'happy', gaze: [-0.5, -0.9], act: { mouth: 'smile' } } },
     mood: [[0, 'peace'], [1.75, 'kind'], [2.0, 'soft'], [OPEN + T.nod + 0.1, 'wow'], [OPEN + T.deep + 0.08, 'oops'], [OPEN + T.shove, 'push'], [OPEN + T.wake + 0.06, 'wow'], [OPEN + T.phew, 'relief'], [OPEN + T.look, 'soft'], [OPEN + T.back + 0.3, 'dream']],
     hands: [[[0, 'pinch'], [OPEN + T.nod, 'open'], [OPEN + T.shove, 'flat'], [OPEN + T.wake + 0.2, 'open'], [OPEN + T.phew + 0.1, 'pinch'], [OPEN + T.back, 'loose']], [[0, 'open'], [OPEN + T.shove, 'flat'], [OPEN + T.wake + 0.2, 'open'], [OPEN + T.back, 'on']]],
