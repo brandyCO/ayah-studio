@@ -111,9 +111,9 @@ const LOOK_B: Pose = { hy: 6, hr: 9, hp: 11, hh: -4, px: 17, roll: 10, twist: 13
 const LOOK_C: Pose = { hy: -2, hr: -3, hp: 14, hh: -6, px: 2, roll: -1, twist: -3, bend: -4, bend2: -5, tall: 1.06, press: -0.03, x1: 6, heel0: 32, heel1: 32, a0: 236, b0: 262, a1: 2, b1: 18, w1: 10, rsl: 2 };
 const THINK: Pose = { hy: 2, hr: 6, hp: 6, hh: 1, px: -3, roll: -2, twist: -2, bend: 1, bend2: 1, tall: 1, press: 0, x1: 6, heel0: 0, heel1: 0, a0: 2, b0: 284, a1: 10, b1: -30, w1: 0, rsl: -3 };
 const CROUCH: Pose = { hy: 2, hr: 4, hp: 5, hh: 2, px: -6, roll: -3, twist: -4, bend: 7, bend2: 4, tall: 0.94, press: 0.07, x1: 6, heel0: 0, heel1: 0, a0: 140, b0: 120, a1: 16, b1: -24, rsl: -6 };
-const LUNGE: Pose = { hy: 6, hr: 12, hp: 12, hh: -3, px: 24, py: -10, roll: 13, twist: 15, bend: -6, bend2: -6, tall: 1.09, press: -0.04, x1: 28, heel0: 55, y0: -26, x0: -10, heel1: 0, a0: 186, b0: 178, a1: -52, b1: -40, w1: -12, rsl: 24 };
+const LUNGE: Pose = { hy: 6, hr: 12, hp: 12, hh: -3, px: 24, py: -10, roll: 13, twist: 15, bend: -6, bend2: -6, tall: 1.09, press: -0.04, x1: 28, heel0: 55, y0: -26, x0: -10, heel1: 0, a0: 186, b0: 178, a1: -58, b1: -42, w1: -14, rsl: 24 };
 const LAND: Pose = { hy: 6, hr: 10, hp: 2, hh: 3, px: 15, py: 2, roll: 6, twist: 8, bend: 7, bend2: 4, tall: 0.94, press: 0.08, x1: 28, heel0: 0, y0: 0, x0: -4, a0: 150, b0: 125, a1: -30, b1: -30, w1: 0, rsl: 15 };
-const SHOW: Pose = { hy: 0, hr: 2, hp: 2, hh: 0, px: 6, py: 0, roll: 1, twist: 0, bend: -2, bend2: -3, tall: 1.03, press: -0.01, x1: 10, x0: 0, heel0: 10, heel1: 10, a0: 200, b0: 248, a1: 68, b1: 250, w1: 0, rsl: 6 };
+const SHOW: Pose = { hy: 0, hr: 2, hp: 2, hh: 0, px: 6, py: 0, roll: 1, twist: 0, bend: -2, bend2: -3, tall: 1.03, press: -0.01, x1: 10, x0: 0, heel0: 10, heel1: 10, a0: 200, b0: 248, a1: 12, b1: -42, w1: 8, rsl: 6 };
 const BODY_LAGS = leads(0, 0.05, 0.1);
 
 const beats: Move[] = [
