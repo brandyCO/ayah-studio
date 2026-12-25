@@ -2,7 +2,8 @@
 // one to the next, and its airs in between. Every hop is thrown: its front goes first, its hind legs last, it goes over in one arc, it is
 // pressed together as it lands and comes up again; its ears and its tail arrive after it.
 import type { P2 } from '../../costume3d';
-import type { Now } from '../kit/build';
+import { mat, type V3 } from '../../rig/skeleton';
+import type { Art, Now } from '../kit/build';
 import { soft } from '../kit/frame';
 import { goatAt, type Goat, type GoatEye } from './goatKid';
 
@@ -52,5 +53,10 @@ export function goatPlays(q: Now, part: GoatPart, spot: (on: [On, number, number
     size: 0.78, at: [at[0], at[1] + 8 * ready + 9 * land - 7 * lift - 3 * stamp + 3 * hit], way,
     hoof: hoof.map(([x, y]): P2 => [x, y - 8 * lift]), up: m('up') + tip + F.up + 5 * stamp - 5 * ready, arch: m('arch') + 9 * ready - 10 * air + 9 * Math.max(0, land), neck: m('neck') + F.neck - 10 * ready - 13 * late - 6 * hit + 6 * air, head: m('head') + F.head - 6 * ready - 9 * late + 5 * stamp,
     ears: [ear(0) + F.e0 - 0.9 * late - 0.7 * air - 0.35 * lift, ear(1) + F.e1 - 0.8 * late - 0.6 * air - 0.35 * lift], tail: m('tail') + F.tail + wag + 22 * late + 14 * air, tall: 1 - 0.1 * ready - 0.13 * land + 0.08 * air - 0.03 * hit, eye,
-  });
+  });  // (its shade on the floor, only while its hooves are on it or near)
+  const G = q.F.ground, high0 = G - Math.max(...hoof.map((h) => h[1])), xs = hoof.map((h) => h[0]), x0 = Math.min(...xs), x1 = Math.max(...xs);
+  q.p.g_shade = 1 - clamp(high0 / 44); q.P.g_shade = mat([(x1 - x0 + 26) / 60, 0, 0, 0, 1, 0, 0, 0, 1], [(x0 + x1) / 2, G + 1, 0]);
 }
+/** The shade under it. */
+export const goatShade: Art = { name: 'g_shade', svg: '<ellipse cx="0" cy="0" rx="34" ry="5.5" fill="#16243F" fill-opacity=".17"/>', on: 'g_shade', fade: 'g_shade', placed: true, plain: true };
+export const goatShadeBone = { g_shade: { on: 'world', at: [0, 0, 0] as V3 } };

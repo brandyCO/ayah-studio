@@ -12,13 +12,13 @@ import { expR, mat, place, type Mat, type V3 } from '../../rig/skeleton';
 import { reach, type Reach } from '../kit/real';
 import { onFloor } from '../kit/steps';
 import { EYELET, KNEE, LACE, LOOP_LONG, laceArt, loopArt, kneelAt, kneelBones, kneelLegs, sitLegs } from './boyLegs';
-import { goatPlays, type GoatPart, type On, type Perch } from './boyGoat';
+import { goatPlays, goatShade, goatShadeBone, type GoatPart, type On, type Perch } from './boyGoat';
 import { goatBones, goatPieces } from './goatKid';
 import { BLUE, CHEST, CREAM, FELT, RED, SASH, jacket, looseEnd, sash, sashEnd, shoe, shoeArt, trousers, vest, wound } from './kurdish2';
 
 const STANCE: Stance<SuitPose> = { deg: 20, kid: true, pose: {
   still: true, xp: 'happy', post: { hip: -7, chest: 5, hips: 0.12, shoulders: -0.12 },
-  arms: [{ s: [-42, 85, 0], e: [-86, 52, 14], h: [-84, 4, 40], hand: 'rest' }, { s: [42, 85, 0], e: [66, 122, -8], h: [72, 156, 14] }],
+  arms: [{ s: [-42, 85, 0], e: [-86, 52, 14], h: [-84, 4, 40], hand: 'rest' }, { s: [42, 85, 0], e: [80, 111, -20], h: [82, 137, 16] }],
   legs: [[[-22, 138, 0], [-27, 168, 8], [-26, 199, 12]], [[22, 138, 0], [34, 168, 6], [40, 199, 4]]], feet: [{ yaw: 14 }, { yaw: 40 }],
   head: { turn: 4, tilt: 4, gaze: [0, 0] },
 } };
@@ -201,7 +201,7 @@ export const kurdishBoy2: Costume = {
       bags: { on: 'pelvis', swing: 'bags', s: { pts: F.body([0, 132, 30], [0, 172, 30]).map(flat), firm: [16, 16], keep: 0.24, most: 0.5, weight: 200 } },
     };
   },
-  own: (F) => ({ hat: { on: 'head', at: F.inHead([0, -54, 0])[0] }, ...goatBones(), ...kneelBones }),
+  own: (F) => ({ hat: { on: 'head', at: F.inHead([0, -54, 0])[0] }, ...goatBones(), ...goatShadeBone, ...kneelBones }),
   body(f, F, k) {
     const v = F.view, t = trousers(k), [[kx, ky]] = F.body(SASH.pt(50, 124, 3)), dS = deepLathe(SASH, v), W: [number, number, number] = [18.5, 17, 15];
     const bend = (i: 0 | 1): 1 | -1 => { const [a, e, w] = F.arms[i]; return (e[0] - a[0]) * (w[1] - e[1]) - (e[1] - a[1]) * (w[0] - e[0]) > 0 ? 1 : -1; };
@@ -211,7 +211,7 @@ export const kurdishBoy2: Costume = {
     const down = kneelLegs(k, F, { by: 'lg', is: 1 }), up = (...L: Piece[]): Piece[] => L.map((p) => ({ ...(p as Art), when: LEGS }));
     // (his foot: flat, or up on its toes)
     const foot = (i: 0 | 1): Piece[] => { const by = `tip${i}`, H = F.pose; return [{ ...(shoe(k, i) as Art), when: { ...STANDS, and: { by, is: 0 } } }, ...(k.still ? [] : [{ name: by, svg: shoeArt(v, H.legs[i][2], (i ? 1 : -1) * (H.feet?.[i].yaw ?? 10), F.stance.ball ?? 17, RED.c, true), on: `ball${i}`, cell: 9, when: { ...STANDS, and: { by, is: 1 } } } as Art])]; };
-    return [...k.floor({ rx: 88 }), ...later([ ...(k.still ? [] : [k.hang('end', looseEnd(END.map((p) => F.home.at(p)), [16, 25]), { cell: 6, placed: true })]), ...arm(1), ...arm(0), ...foot(t.far), ...up(t.leg(t.far), t.cuff(t.far)), ...foot(t.near), ...up(t.leg(t.near), t.cuff(t.near)), ...(k.still ? [] : down.back),
+    return [...k.floor({ rx: 88 }), ...(k.still ? [] : [goatShade]), ...later([ ...(k.still ? [] : [k.hang('end', looseEnd(END.map((p) => F.home.at(p)), [16, 25]), { cell: 6, placed: true })]), ...arm(1), ...arm(0), ...foot(t.far), ...up(t.leg(t.far), t.cuff(t.far)), ...foot(t.near), ...up(t.leg(t.near), t.cuff(t.near)), ...(k.still ? [] : down.back),
       { name: 'jacket', svg: jacket(k, f), on: (p) => F.trunk(p[1]), deep: deepLathe(CHEST, v), morph: [k.breath()], cell: 8 },
       { name: 'vest', svg: vest(k, f), on: (p) => F.trunk(p[1]), deep: deepLathe(FELT, v), morph: [k.breath()], cell: 8 },
       { name: 'sash', svg: sash(k), on: (p) => F.trunk(p[1]), deep: dS, morph: [k.breath(0.02)], cell: 9 },
