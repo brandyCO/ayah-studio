@@ -20,8 +20,10 @@ const STANCE: Stance<SuitPose> = { deg: -30, pose: { still: true, xp: 'happy', p
   head: { x: 0, turn: 2, tilt: 8, gaze: [0, 0.05] } } };
 
 // ---------- the trunk: a chain of 16 links on the head, drawn straight up, laid every frame at a heading per link (screen degrees)
-const ROOT: P3 = [14, -72, 76], TB = 45, TL = 20, N = 16, CB = Math.cos((TB * Math.PI) / 180), SB = Math.sin((TB * Math.PI) / 180);
+const ROOT: P3 = [14, -64, 80], TB = 45, TL = 20, N = 16, CB = Math.cos((TB * Math.PI) / 180), SB = Math.sin((TB * Math.PI) / 180);
 const TRUNK: P3[] = Array.from({ length: N + 1 }, (_, i): P3 => [ROOT[0] + CB * TL * i, ROOT[1] + SB * TL * i, ROOT[2]]);
+/** Where the held date lies on the straight trunk as drawn (screen x, y). */
+const DREST = (v: View): [number, number] => { const hd = Math.atan2(SB, CB * v.c), Ld = TL * Math.hypot(SB, CB * v.c), r0 = v.at(ROOT), tl = N * Ld + 24; return [r0[0] + Math.cos(hd) * tl, r0[1] + Math.sin(hd) * tl]; };
 const SHAPE = {
   rest: [-4, 2, 16, 44, 74, 80, 56, 24, 4, -2, -4, -14, -40, -40, 10, 60],
   creep: [-4, 2, 16, 44, 74, 80, 56, 24, 4, -2, 12, 42, 76, 106, 128, 146],
@@ -41,11 +43,11 @@ const TURN = 36;
 // ---------- the poses (channels; arm angles as the stills measured them)
 const REST_ARMS = { a0: 179.6, b0: 53.2, a1: 34, b1: -12.4 };
 /** Caught: knees give, shoulders up to his ears, head dropped to the empty palm, the far hand rising. */
-const CAUGHT: Pose = { px: 16, py: 8, roll: -3, bend: -6, bend2: -8, tall: 0.98, press: 0.05, hy: 10, hr: 6, hp: -4, s0: -14, s1: -14, a0: 157.5, u0: 56.1, b0: 247.7, f0: 26.8, a1: 66, u1: 46.4, b1: -4, f1: 22.3, esp: 1, tc: 0, tg: 1 };
+const CAUGHT: Pose = { px: 16, py: 8, roll: -3, bend: -6, bend2: -8, tall: 0.98, press: 0.05, hy: 10, hr: 6, hp: -4, s0: -14, s1: -14, a0: 157.5, u0: 56.1, b0: -112.3, f0: 26.8, a1: 66, u1: 46.4, b1: -4, f1: 22.3, esp: 1, tc: 0, tg: 1 };
 /** The trunk's bow: he leans back, arms folded, one brow up, eyes on the trunk. */
-const BOW: Pose = { px: -18, py: -2, roll: 4, bend: 12, bend2: 12, tall: 1.02, press: 0, hy: 18, hr: -14, hp: 10, s0: -4, s1: -4, a0: 139.1, u0: 56.7, b0: -8, f0: 84, a1: 119.7, u1: 56.2, b1: 194.1, f1: 74.2, esp: 0 };
+const BOW: Pose = { px: -18, py: -2, roll: 4, bend: 12, bend2: 12, tall: 1.02, press: 0, hy: 18, hr: -14, hp: 10, s0: -4, s1: -4, a0: 139.1, u0: 56.7, b0: -8, f0: 114, a1: 119.7, u1: 56.2, b1: 194.1, f1: 74.2, esp: 0 };
 /** The welcome: his fist lifts the ear by its edge, the other arm opens wide. */
-const WELCOME: Pose = { px: 10, py: -4, roll: -2, bend: 4, bend2: 8, tall: 1.02, hy: 6, hr: -2, hp: 6, s0: 0, s1: -4, a0: 189.4 + 360 - 360, u0: 51.1, b0: 189.4, f0: 34.8, a1: -56.4, u1: 69.9, b1: 275.4, f1: 60.8 };
+const WELCOME: Pose = { px: 10, py: -4, roll: -2, bend: 4, bend2: 8, tall: 1.02, hy: 6, hr: -2, hp: 6, s0: 0, s1: -4, a0: 189.4 + 360 - 360, u0: 51.1, b0: 189.4 - 360, f0: 34.8, a1: -56.4, u1: 69.9, b1: 275.4, f1: 60.8 };
 
 const LOOP = 9.6;
 const T = { sniff: 0.9, look: 1.75, back: 2.9, snatch: 3.42, grab: 3.6, caught: 3.88, bow: 5.0, fold: 5.15, laugh: 6.55, reach: 6.95, lift: 7.3, toss: 8.45, down: 8.6, let: 8.84, home: 9.05 };
@@ -70,7 +72,7 @@ const beats: Move[] = [
   { at: T.caught + 0.4, in: 0.3, feel: 'soft', to: { press: 0.05 } },
   // (the trunk bows and offers the date to us; he steps back, folds his arms, one brow up)
   { at: T.bow, in: 0.42, feel: 'pop', to: { tg: 0, tb: 1 } },
-  { at: T.bow - 0.3, in: 0.3, feel: 'soft', to: { a0: 176, b0: 150, s0: -4, a1: -5, b1: 135, s1: -4 }, lag: { b0: 0.03, b1: 0.05 } },
+  { at: T.bow - 0.3, in: 0.3, feel: 'soft', to: { a0: 176, b0: -60, s0: -4, a1: -10, b1: 162, s1: -4 }, lag: { b0: 0.03, b1: 0.05 } },
   { at: T.fold, in: 0.36, feel: 'pop', to: { ...BOW, x0: -20, y0: -14, heel0: 12 }, lag: { esp: 0, a0: 0.04, a1: 0.12, b0: 0.08, b1: 0.02 } },
   { at: T.fold + 0.24, in: 0.14, feel: 'snap', to: { y0: 0, heel0: 0 } },
   // (he cannot keep it in: he laughs, head back, belly forward)
@@ -102,7 +104,7 @@ const swing = (d: number) => (_p: V3, x: number, y: number): V3 => { const rx = 
 export const elephantD: Costume = {
   id: 'elephantD.elephantD', who: { body: 0, skin: 2, hair: 1, beard: 1 }, stance: STANCE, heads: [0], swaps: [],
   film: { bg: 'FFE88F', at: [20, -30], high: 560 },
-  own: (F) => ({ grip2: { on: 'world', at: [0, 0, 0] }, grip: { on: 'world', at: [0, 0, 0] }, tipd: { on: 'world', at: [-150 * F.view.c, 160, -150 * F.view.s] } }),
+  own: (F) => ({ grip2: { on: 'world', at: [0, 0, 0] }, grip: { on: 'world', at: [0, 0, 0] }, tipd: { on: 'world', at: [DREST(F.view)[0] * F.view.c, DREST(F.view)[1], DREST(F.view)[0] * F.view.s] } }),
   chains(F) { return { trunk: { on: 'head', s: { pts: F.inHead(...TRUNK), firm: [60, 40], keep: 1 } } }; },
   body(f, F, k) {
     const v = F.view, L = F.pose.legs, LT = legTube([36, 36, 34, 28, 14]), D = L.map((q) => tube(LT.pts(q), LT.w, v, 9)), torso = TORSO.outline(v);
@@ -123,11 +125,14 @@ export const elephantD: Costume = {
     const dw = F.arms[near], dl = Math.hypot(dw[2][0] - dw[1][0], dw[2][1] - dw[1][1]) || 1, dc: P2 = [dw[2][0] + ((dw[2][0] - dw[1][0]) / dl) * 20 + 4, dw[2][1] + ((dw[2][1] - dw[1][1]) / dl) * 20 - 26];
     const Fw = new Frame({ ...STANCE, pose: { ...STANCE.pose, arms: [STANCE.pose.arms[0], WELCOME_ARM] } }, [0], [], F.reach); WW.at = Fw.rests[`hand${near}`] as V3; WW.root = F.inHead(ROOT)[0];
     const fw = v.at(Fw.wrist(near)), flapOn = (p: V3): [string, number][] => { const w = soft(1 - Math.hypot(gx(p) - fw[0], p[1] - fw[1]) / 170); return [['head', 1 - w], ['grip2', w]]; };
+    // (the date held in the trunk's finger: drawn at the straight trunk's tip and carried by the trunk's own links, so it stays in the finger)
+    const hd = Math.atan2(SB, CB * v.c), [tx, ty] = DREST(v);
+    const chainDate = `<g transform="translate(${tx.toFixed(2)} ${ty.toFixed(2)}) scale(1.2) translate(${(-tx).toFixed(2)} ${(-ty).toFixed(2)})">${dateArt([tx, ty], (hd * 180) / Math.PI - 90)}</g>`;
     return [
       ...k.floor({ rx: 130 }),
       ...ears(far ? 1 : -1, 'earF'),
       { name: 'legFar', svg: mass([D[far]], I.hide, { dx: -10, dy: -6, cast: [shift(torso, 3, 9), pinch(v, L[far])] }) + line(D[far], I.hide.ink!, 2), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far),
-      { name: 'body', svg: mass([torso, D[near]], I.hide, { ...lit(shadeOf(TORSO, v, 0.36), 'cloth', I.hide), cast: [pinch(v, L[near])], inner: belly + crease }) + line(torso, I.hide.ink!, 2.2), deep: (x, y) => tdeep(x, y) * (1 - soft((y - 168) / 20)) + nearLeg(x, y) * soft((y - 168) / 20), on: (p) => { if (p[1] < 150) return F.trunk(p[1]); const u = Math.min(1, (p[1] - 150) / 50), wy = u * u * (3 - 2 * u); const Q = L[near], dl = (i: number) => { const [a, b] = [Q[i], Q[i + 1]], ux = b[0] - a[0], uy = b[1] - a[1], q = Math.max(0, Math.min(1, ((p[0] - a[0]) * ux + (p[1] - a[1]) * uy) / (ux * ux + uy * uy))); return Math.hypot(p[0] - a[0] - ux * q, p[1] - a[1] - uy * q); }, o = 1 - (1 - soft((Math.min(dl(0), dl(1)) - 34) / 40)) * wy; return [...F.leg(near, p[0], p[1]).map(([b, w]): [string, number] => [b, w * (1 - o)]), ...F.trunk(p[1]).map(([b, w]): [string, number] => [b, w * o])]; }, cell: 6.5 }, foot(near),
+      { name: 'body', svg: mass([torso, D[near]], I.hide, { ...lit(shadeOf(TORSO, v, 0.36), 'cloth', I.hide), cast: [pinch(v, L[near])], inner: belly + crease }) + line(torso, I.hide.ink!, 2.2), deep: (x, y) => tdeep(x, y) * (1 - soft((y - 168) / 20)) + nearLeg(x, y) * soft((y - 168) / 20), on: (p) => { if (p[1] < 140) return F.trunk(p[1]); const u = Math.min(1, (p[1] - 140) / 64), wy = u * u * (3 - 2 * u); const Q = L[near], dl = (i: number) => { const [a, b] = [Q[i], Q[i + 1]], ux = b[0] - a[0], uy = b[1] - a[1], q = Math.max(0, Math.min(1, ((p[0] - a[0]) * ux + (p[1] - a[1]) * uy) / (ux * ux + uy * uy))); return Math.hypot(p[0] - a[0] - ux * q, p[1] - a[1] - uy * q); }, o = 1 - (1 - soft((Math.min(dl(0), dl(1)) - 26) / 64)) * wy;     return [...F.leg(near, p[0], p[1]).map(([b, w]): [string, number] => [b, w * (1 - o)]), ...F.trunk(p[1]).map(([b, w]): [string, number] => [b, w * o])]; }, cell: 6.5 }, foot(near),
       k.arm(far, [22, 20, 18], I.hide), cuff(far), ...k.hand(far, { tone }),
       { name: 'shade', svg: headShade(f, v, F.pose, 4, 13), on: 'chest', cell: 10 },
       'head',
@@ -136,9 +141,11 @@ export const elephantD: Costume = {
       { name: 'flap', svg: flapArt(v, I, Fw.wrist(near)), on: flapOn, cell: 8, fade: 'flap' },
       k.arm(near, [22, 20, 18], I.hide), cuff(near), ...k.hand(near, { tone }),
       { name: 'date', svg: dateArt(dc, 0.9), on: `hand${near}`, cell: 20, fade: 'dh' },
-      { name: 'dateTip', svg: dateArt([-150, 160], 0), on: 'tipd', placed: true, cell: 20, fade: 'dt' },
+      { name: 'dateTip', svg: dateArt(DREST(v), 0), on: 'tipd', placed: true, cell: 20, fade: 'dt' },
+      k.hang('dateC', chainDate, { chain: 'trunk', cell: 20, fade: 'dcb', deep: () => WW.root[2] - 1 }),
       k.hang('trunk', trunkArt(v, I, ROOT, Array(N).fill((Math.atan2(SB, CB * v.c) * 180) / Math.PI), false, TL * Math.hypot(SB, CB * v.c), true), { deep: () => WW.root[2], cell: 6, box: [-50, -130, 320, 320] }),
-      { name: 'dateTipF', svg: dateArt([-150, 160], 0), on: 'tipd', placed: true, cell: 20, fade: 'df' },
+      { name: 'dateTipF', svg: dateArt(DREST(v), 0), on: 'tipd', placed: true, cell: 20, fade: 'df' },
+      k.hang('dateCF', chainDate, { chain: 'trunk', cell: 20, fade: 'dcf', deep: () => WW.root[2] + 1 }),
     ];
   },
   head(f, v) {
@@ -201,10 +208,10 @@ export const elephantD: Costume = {
         }
       }
       // (the date in the trunk's finger; tossed to us it grows and flies out towards the camera)
-      const Kp = q.K.trunk.p, a = Kp[N - 1], b = Kp[N], ang = Math.atan2(b[1] - a[1], b[0] - a[0]), fly = Math.max(0, Math.min(1, (q.t % LOOP - T.toss) / 0.55));
-      const s = (1 + fly * 0.6) * (1 + 0.4 * Math.max(0, Math.min(1, C.tb ?? 0))), tq = 11 + 3 * Math.max(0, Math.min(1, C.tb ?? 0)), at: V3 = [b[0] + Math.cos(ang) * tq + fly * 70, b[1] + Math.sin(ang) * tq - 50 * Math.sin(Math.PI * fly) + 620 * fly * fly, b[2]];
+      const Kp = q.K.trunk.p, a = Kp[N - 1], b = Kp[N], vw = q.F.view, sx = vw.x(b) - vw.x(a), ls = Math.hypot(sx, b[1] - a[1]) || 1, ang = Math.atan2(b[1] - a[1], sx), fly = Math.max(0, Math.min(1, (q.t % LOOP - T.toss) / 0.55));
+      const s = (1 + fly * 0.6) * (1 + 0.4 * Math.max(0, Math.min(1, C.tb ?? 0))), tq = 11 - 10 * Math.max(0, -Math.sin(ang)) + 3 * Math.max(0, Math.min(1, C.tb ?? 0)), at: V3 = [b[0] + ((b[0] - a[0]) / ls) * tq + (22 * Math.max(0, -(b[1] - a[1]) / ls) ** 2) / vw.c + fly * 70, b[1] + ((b[1] - a[1]) / ls) * tq - 50 * Math.sin(Math.PI * fly) + 620 * fly * fly, b[2] + ((b[2] - a[2]) / ls) * tq];
       P.tipd = mat(grown(turned((ang * 90) / Math.PI), s, s), at);
-      const tt = q.t % LOOP; q.p.dh = tt < T.grab || tt >= T.let + 0.04 ? 1 : 0; const dt = tt >= T.grab && tt < T.toss + 0.55 ? 1 : 0, fr = (C.tf ?? 0) + (C.tw ?? 0) > 0.5 ? 1 : 0; q.p.dt = dt * (1 - fr); q.p.df = dt * fr;
+      const tt = q.t % LOOP; q.p.dh = tt < T.grab || tt >= T.toss + 0.1 ? 1 : 0; const dt = tt >= T.grab && tt < T.toss + 0.1 ? 1 : 0, fr = (C.tf ?? 0) + (C.tw ?? 0) > 0.5 ? 1 : 0; q.p.dt = 0; q.p.df = 0; q.p.dcb = dt * (1 - fr); q.p.dcf = dt * fr;
       // (the ears: rest or saffron face by how far spread; the near one swapped for the lifted one while he holds it)
       q.p.esp = C.esp; q.p.esw = C.esw; const wide = C.esp > 0.62 ? 1 : 0, mid = !wide && C.esp > 0.3 ? 1 : 0, lift = C.elg > 0.5 ? 1 : 0;
       q.p.earFR = 1 - wide - mid; q.p.earFM = mid; q.p.earFW = wide; q.p.earNR = lift ? 0 : 1 - wide - mid; q.p.earNM = lift ? 0 : mid; q.p.earNW = lift ? 0 : wide; const fl = lift && (C.elf > 0.55 || q.t % LOOP > T.lift + 0.3) ? 1 : 0; q.p.earL = lift * (1 - fl); q.p.flap = fl;

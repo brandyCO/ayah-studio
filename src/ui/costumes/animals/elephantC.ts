@@ -4,7 +4,7 @@
 // face opening, his beard on its edge. Two main colours and one accent. The trunk is a second character with a will of its own.
 // Idea 1 "clay": warm clay hide, bone-cream belly and ear lining, a deep teal accent. The trunk wants the date he offers the guest.
 // Idea 2 "slate": deep slate hide, saffron inside the ears, coral cuffs. The trunk is shy of guests and hides under the tent flap.
-import { Egg, Lathe, View, fill, leaf, line, mass, oval, poly, rope, shift, soften, tube, type P2, type P3, type Tone } from '../../costume3d';
+import { Egg, Lathe, View, fill, inside, leaf, line, mass, oval, poly, rope, shift, soften, tube, type P2, type P3, type Tone } from '../../costume3d';
 import { headShade } from '../common';
 import { deepEgg, deepLathe, type Costume, type Kit, type Piece } from '../kit/build';
 import { soft, type Frame, type Stance, type SuitPose } from '../kit/frame';
@@ -26,7 +26,7 @@ export const SLATE: Idea = {
 
 // ---------- shapes (the same for both ideas)
 /** The pear: narrow at his chest, widest low at his hips, sitting right down on his thighs. */
-export const TORSO = new Lathe([[48, 30, 28], [60, 50, 46, 0, 0], [80, 64, 58, 0, 3], [104, 78, 68, 0, 8], [128, 96, 80, 0, 12], [150, 110, 86, 0, 12], [168, 106, 80, 0, 8], [182, 84, 62, 0, 4], [190, 0, 0, 0, 2]]);
+export const TORSO = new Lathe([[48, 30, 28], [60, 50, 46, 0, 0], [80, 64, 58, 0, 3], [104, 78, 68, 0, 8], [128, 96, 80, 0, 12], [150, 110.5, 86.0, 0, 12.0], [154, 110.5, 86.0, 0, 11.0], [158, 110.1, 85.7, 0, 10.0], [162, 109.2, 85.0, 0, 9.0], [166, 107.3, 83.5, 0, 8.0], [170, 104.1, 81.0, 0, 7.0], [174, 99.4, 77.3, 0, 6.0], [177, 94.4, 73.4, 0, 5.2], [180, 87.7, 68.2, 0, 4.5], [183, 78.5, 61.1, 0, 3.8], [185.5, 67.7, 52.7, 0, 3.1], [187.5, 54.9, 42.7, 0, 2.6], [189, 39.1, 30.4, 0, 2.2], [190, 0.0, 0, 0, 2]]);
 export const SHELL = new Lathe([[-104, 0, 0, 0, -6], [-98, 40, 39, 0, -6], [-80, 68, 66, 0, -5], [-48, 82, 80, 0, -3], [-10, 85, 82, 0, -1], [24, 80, 74, 0, 2], [48, 68, 60, 0, 5], [64, 54, 47, 0, 5], [72, 38, 32, 0, 4]]);
 
 /** Its ear hanging on his shoulder: from the side of the head, out over the shoulder, a broad round flap with one soft lobe at the
@@ -76,8 +76,9 @@ export function trunkArt(v: View, I: Idea, root: P3, heads: number[], held = fal
   const finger = poly(soften(fl, 5));
   const tip = fill(end, I.deep) + fill(shift(end, -1, -1), I.hide.c, ' fill-opacity=".35"') + nos;
   const date = held ? dateArt([e[0] + ux * w * 0.9 + nx * w * 0.5, e[1] + uy * w * 0.9 + ny * w * 0.5], ang) : '';
-  const R = rope(S, ws), u0 = Math.atan2(S[1][1] - S[0][1], S[1][0] - S[0][0]), cx0 = S[0][0] + Math.cos(u0) * ws[0] * 0.15, cy0 = S[0][1] + Math.sin(u0) * ws[0] * 0.15, cap = poly(oval(cx0, cy0, ws[0] * 0.95, ws[0] * 0.95, 32)), melt = fill(poly(oval(cx0, cy0, ws[0] * 1.02, ws[0] * 1.02, 32)), I.hide.c);
-  return mass([R, finger, cap], I.hide, { dx: -6, dy: -6, cast: [rings], over: tip }) + (melted ? melt : '') + date;
+  const R = rope(S, ws), u0 = Math.atan2(S[1][1] - S[0][1], S[1][0] - S[0][0]), up = Math.max(0, Math.min(1, (-Math.sin(u0) - 0.3) / 0.5)), CAPB = -0.2 + 0.55 * up, CAPR = 1.0 + 0.3 * up, cx0 = S[0][0] - Math.cos(u0) * ws[0] * CAPB, cy0 = S[0][1] - Math.sin(u0) * ws[0] * CAPB + ws[0] * 0.1, cap = poly(oval(cx0, cy0, ws[0] * CAPR, ws[0] * CAPR, 40)), melt = inside(SHELL.outline(v), fill(poly(oval(cx0, cy0, ws[0] * (CAPR + 0.07), ws[0] * (CAPR + 0.07), 40)), I.hide.c));
+  const body = mass([R, finger, cap], I.hide, { dx: -6, dy: -6, cast: [rings], over: tip }) + (melted ? melt : '');
+  return body + date;
 }
 
 // ---------- the poses
