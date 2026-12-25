@@ -124,6 +124,21 @@ export function turned(roll: number, yaw = 0, pitch = 0): number[] {
 }
 /** A turn that also makes its part wider and taller. */
 export const grown = (R: number[], w: number, h: number) => R.map((x, i) => x * (i % 3 === 1 ? h : w));
+/** A petal, a lock of hair, a flap seen as it folds over: drawn out or shut along its own way `deg` (`k` 1: as it is drawn, 0: seen
+ *  from its end, -1: folded right over), a little wider in between (`wide`), then turned by `roll`. Two pictures of it take
+ *  turns where `k` passes 0 and it has no length: one lying behind, one in front (see the lion's mane). */
+export const folded = (deg: number, k: number, wide = 1, roll = 0) => { const c = Math.cos(deg * D), s = Math.sin(deg * D), a = k - 1, b = wide - 1; return mul(turned(roll), [1 + a * c * c + b * s * s, (a - b) * c * s, 0, (a - b) * c * s, 1 + a * s * s + b * c * c, 0, 0, 0, 1]); };
+const RINGS = new WeakMap<object, { now: number; r: number[][] }>();
+/** Rings of hair, petals or leaves that hang on behind what carries them, each on a spring of its own. `on`: where it is now
+ *  (x, y, degrees); `stiff`: one a ring, about 15 (heavy) to 25 (light); `most`: the farthest each of the three may stay
+ *  behind. Gives how far each ring is behind. `key`: an object of this costume's own (its chains). */
+export function trailing(key: object, now: number, on: [number, number, number], stiff: number[], most: [number, number, number] = [20, 20, 15]): number[][] {
+  const start = () => stiff.map(() => [...on, 0, 0, 0]), m = RINGS.get(key) ?? { now, r: start() }, dt = now - m.now;
+  if (dt < 0 || dt > 0.2) m.r = start();
+  else for (let n = Math.ceil(dt * 240), h = dt / (n || 1); n > 0; n--) m.r.forEach((r, j) => { for (let k = 0; k < 3; k++) { r[k + 3] += ((on[k] - r[k]) * stiff[j] ** 2 - r[k + 3] * stiff[j] * 0.72) * h; r[k] += r[k + 3] * h; } });
+  m.now = now; RINGS.set(key, m);
+  return m.r.map((r) => on.map((x, k) => most[k] * Math.tanh((r[k] - x) / most[k])));
+}
 /** A limb's bone: from the way it was drawn (a to b) to where it lies now, longer or shorter with it. */
 export function limb(a: V3, b: V3, A: V3, B: V3): Mat {
   const r = Math.atan2(b[1] - a[1], b[0] - a[0]), q = Math.atan2(B[1] - A[1], B[0] - A[0]), k = Math.hypot(B[0] - A[0], B[1] - A[1]) / (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1), c = Math.cos(r), s = Math.sin(r), e = Math.max(0.5, k) - 1;

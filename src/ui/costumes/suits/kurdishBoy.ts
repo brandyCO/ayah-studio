@@ -55,7 +55,7 @@ const beats: Move[] = [
   { at: W.thunk + 0.1, in: 0.2, feel: 'pop', to: { py: 3, tall: 1, press: 0, hh: 1, hp: 2, a0: 172, b0: 206, a1: 8, b1: -26, s0: -5, s1: -5, hats: 0 } },
   { at: W.lift, in: 0.24, feel: 'soft', to: { pin0: 1, a0: 212, b0: 280 }, lag: { a0: 0, b0: 0 } },
   { at: W.lift + 0.26, in: 0.14, feel: 'pop', to: { hat: -4, hatr: -6, hr: -9, hp: 6, roll: -3, bend: 4, bend2: 5, py: 2, s0: -8, cheek: 0.7, life: 0.6 } },
-  { at: W.lift + 0.44, in: 0.24, feel: 'soft', to: { pin1: 0, a1: HIP.a1, u1: HIP.u1, b1: HIP.b1, f1: HIP.f1, w1: 0, py: 6 } },
+  { at: W.lift + 0.44, in: 0.24, feel: 'soft', to: { pin1: 0, a1: HIP.a1, u1: HIP.u1, b1: HIP.b1, f1: HIP.f1, w1: 0, py: 6 }, lag: { a1: 0.13, u1: 0.13, b1: 0, f1: 0 } },
   { at: W.rest, in: 0.34, feel: 'pop', to: 'rest' },
 ];
 
@@ -111,5 +111,5 @@ export const boy: Costume = {
     },
     own({ t, C, p }) { p.seen = t >= W.up ? 1 : 0; p.worn = C.hat > -12 && C.hat < 14 ? 1 : 0; if (C.hat > 48) p.mood = -1; if (t < W.up) { p.mood = -1; p.hand0 = -1; p.hand1 = -1; } },
   },
-  film: { bg: 'F6C79B', at: [4, -4], high: 516 },
+  film: { bg: 'CFE59A', at: [4, -4], high: 516 },
 };

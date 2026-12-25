@@ -229,14 +229,14 @@ tone; pale rose and sand hide hands and are never used). Take yours from here; i
 | Kurdish man | FFDC7A | Hedgehog | B5DDD0 | Olive | D9D0FA |
 | Kurdish woman | BFE6DD | Sheep | 7DB8E8 | Uyghur | 8FE3C6 |
 | Kurdish girl | E6D3F5 | Cat | B0A2E8 | Kashmiri | A3B8E0 |
-| Kurdish boy | CFE59A | Oryx | D3DE86 | Somali | EFF0A8 |
+| Kurdish boy | CFE59A | Oryx | D3DE86 | Somali | F5E0D6 |
 | Horse | DCC6F2 | Date palm | as filmed | Amazigh | 8FC6C9 |
 | Falconer | 8CCDEB | Rain cloud | F9DC5C | Malay | F4C9F0 |
 | Lion | A6DDB0 | Crescent | 8F86D6 | Pearl diver | 86CFC6 |
 | Fennec | A9BFF2 | Honeycomb | 9BE0DA | Astronomer | F6D86B |
 | Elephant | FFE88F | Pomegranate | C4EBC0 |  |  |
 
-## 12. Learned on the way (the Kurdish four, the horse, the falconer)
+## 12. Learned on the way (the Kurdish four, the horse, the falconer, the lion)
 
 - Hands: none ever rests or passes in front of the lap; a crouch keeps its hands at the chest or beside the hips. `check` fails a
   hand that stays there and prints one that passes. The hand on the far hip needs `ang` about 3.0 or it lies on the thigh.
@@ -250,3 +250,15 @@ tone; pale rose and sand hide hands and are never used). Take yours from here; i
 - Something held or worn that acts by itself (a bird, a hood's own head) needs its own bones set in `will`, its own timing and its
   own feeling, against the wearer's.
 - Keep 10 % of air round the widest pose, the top of the frame above all.
+- **Petals, locks and flaps that fold over** (`folded()` in `kit/frame.ts`): scale a piece along its own way, 1 as drawn, 0 seen from
+  its end, -1 folded right over; two pictures take turns where it passes 0, one behind and one in front. The lion's whole mane
+  closes like a bud with it. Give the front picture no shade cast by its neighbours: folded over, it is the one in the light.
+- **Many parts on one carrier** (a mane, leaves, a frill): `trailing()` in `kit/frame.ts` gives each ring a spring of its own, so the
+  outer ones come last. No chain needed for each part.
+- Something that comes out of the ground: `press` from 0.985 to 0 lets it grow from the floor line.
+- A hood whose mouth opens wide: put the upper half of the opening on a bone of its own and fill the inside (`well`) higher than you
+  think, or the background shows between the teeth.
+- An animal's paws and hooves: a closed hand bent down at the wrist, held at the chest, reads as a hoof; an open one never does.
+- What crosses the wearer goes behind the head and in front of the chest, never across the face (put it just before `HEAD`).
+- Hairlines across hair, tails and folds are gone since 25 Dec: `rope()` no longer lays flat pieces over rounds. Take the new
+  `costume3d.ts` and film once more if yours shows any.
