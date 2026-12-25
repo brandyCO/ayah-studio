@@ -58,6 +58,8 @@ export const switchN = (L: Look, on: boolean, tap: string, label: string): N => 
 
 // ---------- pictures ----------
 
+// Every person here is an <svg> of its own, so `drawn` pictures them from their markup, in their turn (its `lazy` and `svg`):
+// about a fifth of the time of a page picture, which on a slow phone is a page that fills at once or in ten seconds.
 const html = (s: string) => { const d = document.createElement('div'); d.innerHTML = s; return d.firstElementChild as SVGElement; };
 /** The widths each person's standing picture was asked for at (figNow). */
 const widths = new Map<string, Set<number>>();
@@ -65,7 +67,7 @@ const widths = new Map<string, Set<number>>();
 export const figPic = (code: string | null | undefined, w: number, pose?: 'cheer' | 'salam' | 'dua', first = false): Promise<string> => {
   const f = parse(code);
   if (code && f && !pose) widths.set(code, (widths.get(code) ?? new Set()).add(w));
-  return f ? drawn(`pp-f:${code}:${pose ?? ''}:${w}`, () => html(figureSvg({ ...f, pet: 0 }, { size: w, still: true, plain: true, ...(pose === 'cheer' ? { cheer: true } : pose ? { pose } : {}) })), w, Math.round(w * 1.31), first) : Promise.resolve('');
+  return f ? drawn(`pp-f:${code}:${pose ?? ''}:${w}`, () => html(figureSvg({ ...f, pet: 0 }, { size: w, still: true, plain: true, ...(pose === 'cheer' ? { cheer: true } : pose ? { pose } : {}) })), w, Math.round(w * 1.31), first, true, true) : Promise.resolve('');
 };
 const coming = new Set<string>();
 /** What can be shown of a person this very moment: the picture wanted (`want`, or their standing one at this width), else
@@ -91,7 +93,7 @@ export const posePic = (code: string, w: number, pose: PoseName | null, hold = 0
     const el = html(figureSvg({ ...f, pet: 0, hold }, { size: w, still: true, plain: true, ...(xp ? { xp } : {}), ...(pose === 'cheer' ? { cheer: true } : pose ? { pose } : {}) }));
     if (flip) el.innerHTML = `<g transform="matrix(-1 0 0 1 200 0)">${el.innerHTML}</g>`;
     return el;
-  }, w, Math.round(w * 1.31)) : Promise.resolve('');
+  }, w, Math.round(w * 1.31), false, true, true) : Promise.resolve('');
 };
 /** Someone not known yet (or with no character of their own): a plain person, never a guess at who they are. */
 export const plainPic = (w: number, c: string): Promise<string> => svgArt(`pp-n:${w}:${c}`, `<g fill="currentColor"><path d="M66 246V214Q66 206 74 206H94V252Q94 256 88 256H74Q66 256 66 246ZM106 206H126Q134 206 134 214V246Q134 256 126 256H112Q106 256 106 252Z"/><path d="M100 112C140 112 158 134 162 172L167 216Q168 230 154 230H46Q32 230 33 216L38 172C42 134 60 112 100 112Z"/><rect x="58" y="22" width="84" height="100" rx="40"/></g>`, w, Math.round(w * 1.31), c, '0 0 200 262');
@@ -101,7 +103,7 @@ export const silPic = (code: string, w: number, c: string): Promise<string> => {
   if (!f) return Promise.resolve('');
   const css = `#${c.slice(3)}`;
   return drawn(`pp-s:${code}:${w}:${c}`, () => html(figureSvg({ ...f, pet: 0, hold: 0 }, { size: w, still: true, plain: true })
-    .replace(/<rect[^>]*class="fg-shadow"[^>]*\/>/, '').replace(/(fill|stroke)="(?!none|url\(#[^"]*clip)[^"]+"/g, `$1="${css}"`).replace(/ opacity="[^"]*"/g, '')), w, Math.round(w * 1.31));
+    .replace(/<rect[^>]*class="fg-shadow"[^>]*\/>/, '').replace(/(fill|stroke)="(?!none|url\(#[^"]*clip)[^"]+"/g, `$1="${css}"`).replace(/ opacity="[^"]*"/g, '')), w, Math.round(w * 1.31), false, true, true);
 };
 const LETTER: string[] = ['#ffff6b4a', '#ff12a594', '#ff1cb0f6', '#ffa560e8', '#fff59f00', '#ffe5548c'];
 const pick = (id: string) => { let n = 0; for (const ch of id) n = (n * 31 + ch.charCodeAt(0)) >>> 0; return LETTER[n % LETTER.length]; };
@@ -109,7 +111,7 @@ const pick = (id: string) => { let n = 0; for (const ch of id) n = (n * 31 + ch.
 export async function disc(p: { id: string; name: string; code?: string | null }, size: number): Promise<N> {
   // One picture for every small size: a face drawn on one page is there at once on the next.
   const f = parse(p.code), d = Math.max(56, size);
-  const k = f ? await drawn(`pp-b:${p.code}:${d}`, () => html(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="3 3 34 34" width="${d}" height="${d}">${bustMarkup(f)}</svg>`), d, d) : '';
+  const k = f ? await drawn(`pp-b:${p.code}:${d}`, () => html(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="3 3 34 34" width="${d}" height="${d}">${bustMarkup(f)}</svg>`), d, d, false, true, true) : '';
   // Still being made (a slow phone): its round place shows, so a row never looks broken; the face covers it.
   if (k) return drawnReady(k) ? img(k, size)! : colN({ w: size, h: size, r: size / 2, fit: true, bg: '#2e808080' }, img(k, size));
   return colN({ w: size, h: size, r: size / 2, al: 'c', jc: 'c', bg: pick(p.id), fit: true }, tx([...p.name.trim()][0]?.toLocaleUpperCase(locale()) ?? '?', Math.round(size * 0.46), WHITE, { wt: 900, ta: 'c' }));

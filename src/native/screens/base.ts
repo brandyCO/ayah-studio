@@ -204,6 +204,17 @@ function pumpDraws() {
     void job().finally(() => { drawing--; pumpDraws(); });
   }
 }
+/** The pictures a screen that just reached the phone is still waiting for go before everything drawn ahead for other
+ *  screens, in the order they were asked for: the badges warmed after Me or Goals are ~24 s of drawing at 6x CPU, and a page
+ *  opened meanwhile (the family's cheers, Me's own room) stood with empty boxes behind them (QA 2026-12-25). */
+function shownFirst(s: Pick<Surface, 'top' | 'body' | 'dock'>) {
+  if (!drawQ.length) return;
+  const keys: string[] = [];
+  for (const n of [s.top, s.body, s.dock]) imgsIn(n, keys);
+  const mine = new Set(keys.map((k) => waiting.get(k)));
+  const now = drawQ.filter((j) => mine.has(j));
+  if (now.length) drawQ.splice(0, drawQ.length, ...now, ...drawQ.filter((j) => !mine.has(j)));
+}
 /** `drawn` (which no longer holds a screen either): kept for the screens that call it by this name. */
 export function drawnLater(key: string, make: () => HTMLElement | SVGElement, w: number, h: number, first = false, lazy = false, svg = false): Promise<string> {
   return drawn(key, make, w, h, first, lazy, svg);
@@ -580,6 +591,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
         else if (enter === 'up') { await ui().move({ sid, y: 24, op: 0, ms: 0 }).catch(() => {}); void ui().move({ sid, y: 0, op: 1, ms: 260 }).catch(() => {}); }
       }
       shown = true;
+      if (!covered()) shownFirst(s);
       kitShown(sid, root);
       (globalThis as { __uiAt?: number }).__uiAt = performance.now(); // when a screen last reached the phone (the emulator check)
       if (!w0) saveSnap(sid, L.dark, s);
