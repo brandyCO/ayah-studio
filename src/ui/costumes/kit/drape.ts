@@ -23,14 +23,14 @@ const three = (name: string, b: number, n: number): Weights => {
 /** How far along the cloth (0 its root, 1 its end), and where that is held. */
 export interface Hold { u: number; to: V3 }
 export interface Cloth {
-  /** Where its root is. */ root: V3; /** Further holds, in their order along it. */ holds?: Hold[]; /** The floor (y), where it is seen lying. */ floor: number;
+  /** Where its root is. */ root: V3; /** Further holds, in their order along it. */ holds?: Hold[]; /** The floor (y), where it is seen lying. */ floor: number; /** It lies down before it comes this far out (x), and curls back towards us. */ edge?: number;
   /** So much of it (0..1) is wound up already: only the rest hangs from the root. */ reel?: number;
   /** Where it should lie when nothing happens (`lying`), and how much it is drawn there (0..1): so a round ends as it began. */ lies?: V3[]; calm?: number;
   /** How heavy it is (1), and wind. */ heavy?: number; wind?: V3; /** Which way it lies down when it comes to the floor (-1 left, 1 right). */ way?: 1 | -1;
   /** How wide it is at each joint (1: as drawn); how far it is turned over there (degrees; 180: its lining to us). */ wide?: (i: number) => number; over?: (i: number) => number;
 }
 export class Drape {
-  private p: V3[]; private q: V3[]; private last = -1; private quick: number[];
+  private p: V3[]; private q: V3[]; private last: number | null = null; private quick: number[]; private laid: V3[] | null = null;
   /** `n` links, `long` in all. Its picture lies straight along x from `at`; its lining's as well. */
   constructor(readonly name: string, readonly n: number, readonly long: number, readonly at: P2) { this.p = Array.from({ length: n + 1 }, (_, i) => [0, i * (long / n), 0]); this.q = this.p.map((a) => [...a]); this.quick = this.p.map(() => 0); }
   /** Its bones, for a costume's `own`: those of its right side, those of its lining. */
@@ -43,10 +43,21 @@ export class Drape {
   put(pts: V3[]) { this.p = pts.map((a) => [...a]); this.q = pts.map((a) => [...a]); }
   /** Thrown: every part of it gets this speed (units a second), its end the most. */
   throw(v: V3) { this.q = this.p.map((a, i) => a.map((x, m) => x - (v[m] * STEP * i) / this.n) as V3); }
+  /** Laid along a way round somebody (z towards us, looked at from a little above): its right side where that is before them, its lining
+   *  where it is behind them. `near`: how much nearer to it than a frame ago (1: it is there). Let go of, it flies on from there. */
+  round({ P, now }: Pick<Now, 'P' | 'now'>, way: V3[], wide: (i: number) => number = () => 1, near = 1) {
+    if (near < 1) { const from = this.laid ?? this.p.map((a): V3 => [a[0], a[1] + a[2] * (FLOOR - 0.2), a[2]]); way = way.map((q, i) => q.map((x, m) => mix(from[i][m], x, near)) as V3); } this.laid = way;
+    const N = this.n, h = this.long / N, y = (q: V3) => q[1] + q[2] * 0.2, most = Math.max(1, ...way.map((q) => Math.abs(q[2])));
+    const was = this.p; this.p = way.map((q) => [q[0], y(q), 0]); this.q = this.p.map((a, i) => a.map((x, m) => (x + was[i][m]) / 2) as V3); this.last = now; this.quick.fill(0);
+    for (let i = 0; i <= N; i++) {
+      const lo = Math.max(0, i - 1), hi = Math.min(N, i + 1), a = way[lo], b = way[hi], l = h * (hi - lo), z = way[i][2] / most;
+      for (const [s, k] of [['', soft((z + 0.26) / 0.14)], ['back', soft((0.26 - z) / 0.14)]] as const) P[`${this.name}${s}.${i}`] = mat([(b[0] - a[0]) / l, 0, 0, (y(b) - y(a)) / l, wide(i) * k, 0, 0, 0, 1], [way[i][0], y(way[i]), 0]);
+    }
+  }
   /** Its share of a frame (1/60 s), then its bones in `P`. */
   step({ P, now }: Pick<Now, 'P' | 'now'>, c: Cloth) {
     const N = this.n, h = this.long / N, g = 2100 * (c.heavy ?? 1), from = Math.max(0, Math.min(N - 1, Math.round((c.reel ?? 0) * N))), H = [{ i: from, to: c.root }, ...(c.holds ?? []).map((o) => ({ i: Math.max(1, Math.min(N, Math.round(o.u * N))), to: o.to }))].filter((o, j) => !j || o.i > from), pin = new Map(H.map((o) => [o.i, o.to]));
-    if ((this.last < 0 || now < this.last || now > this.last + 0.2) && c.lies) this.put(c.lies); this.last = now;
+    if ((this.last === null || now < this.last || now > this.last + 0.2) && c.lies) this.put(c.lies); this.last = now; this.laid = null;
     const hold = () => { for (let i = 0; i < from; i++) this.p[i] = [...c.root]; for (const o of H) this.p[o.i] = [...o.to]; };
     for (let s = 0; s < 2; s++) {
       for (let i = from; i <= N; i++) {
@@ -67,6 +78,7 @@ export class Drape {
       }
       // (what comes down on the floor goes out along it and towards us, not onto itself)
       const last = H[H.length - 1].i; if (c.way) for (let i = last + 1; i <= N; i++) { const lo = soft((p[i][1] - c.floor + 26) / 26) * (1 - (c.calm ?? 0)); p[i][0] += c.way * 0.16 * lo; p[i][2] += 0.05 * lo * (i / N); }
+      if (c.edge !== undefined) for (let i = from + 1; i <= N; i++) { const d = Math.sign(c.edge), o = (p[i][0] - c.edge) * d; if (o > 0 && p[i][1] > c.floor - 50) { p[i][0] -= d * o * 0.3; if (p[i][1] > c.floor - 8) p[i][2] += 0.3; } }
       hold();
     }
     // ---- pulled between two holds: a straight line, a little longer than it was
@@ -87,7 +99,7 @@ export class Drape {
       if (i < from) { for (const s of ['', 'back']) P[`${this.name}${s}.${i}`] = mat([0, 0, 0, 0, 0, 0, 0, 0, 1], to); continue; }
       const [T, B] = A[i - from], v = Math.hypot(at[0] - this.q[i][0], at[1] - this.q[i][1]) / STEP; this.quick[i] = mix(this.quick[i], Math.min(1, v / 620), 0.2);
       // (it turns as it flies; what is pulled does not)
-      const w = Math.cos(((c.over?.(i) ?? 0) + 130 * this.quick[i] ** 1.5 * Math.sin(i * 0.72 - now * 9)) * (1 - taut[i]) * D);
+      const w = Math.cos(((c.over?.(i) ?? 0) + 66 * this.quick[i] ** 1.5 * Math.sin(i * 0.4 - now * 7)) * (1 - taut[i]) * D);
       for (const [s, k] of [['', Math.max(0, w)], ['back', Math.max(0, -w)]] as const) P[`${this.name}${s}.${i}`] = mat([T[0], B[0] * k, 0, T[1], B[1] * k, 0, 0, 0, 1], to);
     }
   }
@@ -116,6 +128,8 @@ export class Fall {
     const top = this.fit([0, this.belt])[1], low = this.fit([0, this.hem[2]])[1], u = Math.max(0, Math.min(1.1, (p[1] - top) / (low - top))), [kx, kw, ky] = this.knee, [hx, hw, hy] = this.hem, y = 52 + (p[1] - 52) / this.F.k, t = Math.max(-1, Math.min(1.1, (y - ky) / (hy - ky))), x = mix(kx, hx, Math.max(0, t)), w = t < 0 ? mix(kw, kw * 0.62, -t) : mix(kw, hw, t), b = Math.max(0, Math.min(this.across, ((p[0] / this.F.k - x) / w + 1) * 0.5 * this.across));
     const v = Math.min(1, u), a = (1 - v) ** 2, m = 2 * v * (1 - v), e = v * v; return [['pelvis', a], ...three(`${this.name}0.`, b, this.across).map(([q, s]): [string, number] => [q, s * m]), ...three(`${this.name}1.`, b, this.across).map(([q, s]): [string, number] => [q, s * e])];
   };
+  /** It starts anew where she is now. */
+  anew() { this.last = -1; }
   /** `wound`: how far it is wrapped round her legs (0..1); `air`: how far it stands out by itself; `swing`: how quick it answers. */
   step({ P, F, C, now }: Pick<Now, 'P' | 'F' | 'C' | 'now'>, o: { wound?: number; air?: number; floor?: number } = {}) {
     const n = this.across + 1, jump = this.last < 0 || now < this.last || now > this.last + 0.2, dt = Math.min(1 / 60, Math.max(0, now - this.last)); this.last = now;

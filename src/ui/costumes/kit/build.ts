@@ -39,9 +39,11 @@ export interface Costume {
   body(f: Fig, F: Frame, k: Kit): Piece[]; head(f: Fig, v: View, k: Kit, s: number): Piece[];
   play: Play;
   /** His colour as a cut-out, then those of the ones that follow him: ../../rig/flat.ts draws them when its scene asks for it. */ flat?: string[];
-  /** He turns round quickly: all of him drawn at `n` turns from the same pieces, one for each value of the param `spin` (0: as he stands, each next one further to the right; -1 none). `pose`: how he holds himself meanwhile. */ spin?: { n: number; pose?: Partial<SuitPose>; face: string; hands?: [HandName, HandName]; on?: string };
+  /** He turns round quickly: all of him drawn at `n` turns from the same pieces, one for each value of the param `spin` (0: as he stands, each next one further to the right; -1 none). `pose`: how he holds himself meanwhile. */ spin?: Turned & { /** Further sets of drawings, holding himself otherwise: their numbers go on from the first set's. */ then?: Turned[]; on?: string };
   /** The film's paper and its frame: the place of the picture in the middle, how high the frame is. */ film?: { bg?: string; at?: [number, number]; high?: number };
 }
+/** He at `n` turns, holding himself like this. */
+export interface Turned { n: number; pose?: Partial<SuitPose>; face: string; hands?: [HandName, HandName] }
 /** A piece of the picture. One whose drawing is asked for by face is drawn once for each face shown. */
 export interface Art {
   name: string; svg: string | ((q: Face) => string) | undefined; /** The bone it holds to, or how each of its places does. */ on: string | ((p: V3) => Weights);
@@ -49,8 +51,10 @@ export interface Art {
   morph?: Skin['morph'] extends undefined ? never : NonNullable<Parameters<typeof skin>[4]['morph']>; keys?: Parameters<typeof skin>[4]['keys']; when?: { by: string; is: number; and?: { by: string; is: number } }; box?: Pic['box']; cols?: number; rows?: number;
   /** Drawn where it lies already (made from the frame's joints): a child's costume does not make it smaller again. */ placed?: boolean; /** Seen while he spins too (rig/mesh.ts). */ always?: boolean; /** Not him, but a thing he is in or on: it keeps its colours and is never hidden with him (rig/flat.ts). */ plain?: boolean; /** A param that says how solid it is, 0 to 1 (a glow, smoke). */ fade?: string;
 }
-export type Piece = Art | Part | typeof HEAD;
+export type Piece = Art | Part | typeof HEAD | typeof SPIN;
 export const HEAD = 'head' as const;
+/** Where he lies among his pieces while he spins (his head then where `HEAD` is); without it he lies before them all. */
+export const SPIN = 'spin' as const;
 export interface Drawing { parts: Part[]; bones: string[]; rests: V3[]; /** Pieces that ran past the sheet they are measured on and were cut there: they need a `box` of their own. */ cut: string[] }
 
 const S = 1.2, X0 = -260, Y0 = -240, BW = 540, BH = 500, PAD = 2;
@@ -143,14 +147,14 @@ export function faceOf(P: Play, name: string): Face {
 }
 
 export const bonesOf = (F: Frame) => F.bones;
-/** All of him as one picture, turned `by` degrees further, from the very pieces he is made of. */
-export function drawnTurned(c: Costume, f: Fig, by: number): string {
-  const o = c.spin!, F = new Frame({ ...c.stance, deg: c.stance.deg + by, pose: { ...c.stance.pose, ...o.pose } }, [0], [], c.reach); F.hang(c.chains?.(F) ?? {}, c.own?.(F) ?? {});
+/** All of him as one picture (or his head only, or the rest of him), turned `by` degrees further, from the very pieces he is made of. */
+export function drawnTurned(c: Costume, f: Fig, by: number, o: Turned = c.spin!, only?: 'body' | 'head'): string {
+  const F = new Frame({ ...c.stance, deg: c.stance.deg + by, pose: { ...c.stance.pose, ...o.pose } }, [0], [], c.reach); F.hang(c.chains?.(F) ?? {}, c.own?.(F) ?? {});
   const [h0, h1] = o.hands ?? ['half', 'half'], k = new Kit(F, f, { hands: [[[h0, h0, 0]], [[h1, h1, 0]]] }, true), q = faceOf(c.play, o.face), v = F.home;
-  const svg = (p: Piece) => (p === HEAD || 'kind' in p ? '' : ((s) => (p.placed ? s : k.fit(s)))((typeof p.svg === 'function' ? p.svg(q) : p.svg) ?? ''));
+  const svg = (p: Piece) => (p === HEAD || p === SPIN || 'kind' in p ? '' : ((s) => (p.placed ? s : k.fit(s)))((typeof p.svg === 'function' ? p.svg(q) : p.svg) ?? ''));
   // (an arm lies behind him or in front, as it is turned)
   const behind = [0, 1].map((i) => { const l = F.pose.arms[i]; return F.view.z(l.e) + F.view.z(l.h) < 0; }), back: string[] = [], mid: string[] = [], front: string[] = [];
-  for (const p of c.body(f, F, k)) { if (p === HEAD) { mid.push(...c.head(f, v, k, 0).map((a) => (a === HEAD || 'kind' in a ? '' : (typeof a.svg === 'function' ? a.svg(q) : a.svg) ?? ''))); continue; } const arm = /^(arm|hand|cuff|trim)[01]/.exec(p.name), i = arm ? +p.name[arm[0].length - 1] : -1; (i < 0 ? mid : behind[i] ? back : front).push(svg(p)); }
+  for (const p of c.body(f, F, k)) { if (p === SPIN) continue; if (p === HEAD) { if (only !== 'body') mid.push(...c.head(f, v, k, 0).map((a) => (a === HEAD || a === SPIN || 'kind' in a ? '' : (typeof a.svg === 'function' ? a.svg(q) : a.svg) ?? ''))); continue; } if (only === 'head') continue; const arm = /^(arm|hand|cuff|trim)[01]/.exec(p.name), i = arm ? +p.name[arm[0].length - 1] : -1; (i < 0 ? mid : behind[i] ? back : front).push(svg(p)); }
   return [...back, ...mid, ...front].join('');
 }
 /** A costume on this person, drawn once and bound. */
@@ -164,14 +168,16 @@ export async function build(c: Costume, f: Fig, F: Frame, mover: SuitMover): Pro
     for (let s = 0; s < F.heads.length; s++) {
       const v = F.heads[s], back = new View(F.turns[s]), x = { suffix: `@${s}`, when: F.heads.length > 1 ? { by: 'head', is: s } : undefined };
       for (const p of c.head(f, v, kit, s)) {
-        if (p === HEAD) continue; if ('kind' in p) { parts.push(p); continue; }
+        if (p === HEAD || p === SPIN) continue; if ('kind' in p) { parts.push(p); continue; }
         if (typeof p.svg !== 'function') { await put(p, back, x); continue; }
         for (const [j, [name, on]] of mover.faces.entries()) if (on === s) await put({ ...p, morph: p.morph ?? acting(mouthAt(v.deg)), when: { by: 'mood', is: j } }, back, {}, p.svg(faceOf(c.play, name)), `${p.name}${j}`);
       }
     }
   };
-  for (const p of c.body(f, F, kit)) { if (p === HEAD) await heads(); else if ('kind' in p) parts.push(p); else await put(p.placed ? p : { ...p, svg: typeof p.svg === 'string' ? kit.fit(p.svg) : p.svg, deep: p.deep && kit.deep(p.deep) }, flatView); }
-  if (c.spin) for (let i = 0; i < c.spin.n; i++) await put({ name: `spin${i}`, svg: drawnTurned(c, f, (360 * i) / c.spin.n), on: c.spin.on ?? 'pelvis', cell: 60, when: { by: 'spin', is: i } }, flatView);
+  const all = c.body(f, F, kit), apart = all.includes(SPIN), sets = c.spin ? [c.spin, ...(c.spin.then ?? [])] : [];
+  const spun = async (only?: 'body' | 'head') => { let m = 0; for (const o of sets) for (let i = 0; i < o.n; i++, m++) await put({ name: `spin${only === 'head' ? 'head' : ''}${m}`, svg: drawnTurned(c, f, (360 * i) / o.n, o, only), on: c.spin!.on ?? 'pelvis', cell: 60, when: { by: 'spin', is: m } }, flatView); };
+  for (const p of all) { if (p === HEAD) { await heads(); if (apart) await spun('head'); } else if (p === SPIN) await spun('body'); else if ('kind' in p) parts.push(p); else await put(p.placed ? p : { ...p, svg: typeof p.svg === 'string' ? kit.fit(p.svg) : p.svg, deep: p.deep && kit.deep(p.deep) }, flatView); }
+  if (!apart) await spun();
   return { bones: F.bones, rests: F.bones.map((b) => F.rests[b]), parts, cut };
 }
 export { BODY };

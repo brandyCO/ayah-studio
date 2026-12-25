@@ -7,7 +7,7 @@ import { headShade } from '../common';
 import type { V3 } from '../../rig/skeleton';
 import type { Weights } from '../../rig/mesh';
 import { mat, place } from '../../rig/skeleton';
-import { HEAD, deepEgg, deepLathe, type Art, type Costume, type Kit, type Move, type Now, type Piece } from '../kit/build';
+import { HEAD, SPIN, deepEgg, deepLathe, type Art, type Costume, type Kit, type Move, type Now, type Piece } from '../kit/build';
 import { D as RAD, add, flat, grown, mix, soft, trailing, turned, type Frame, type Stance, type SuitPose } from '../kit/frame';
 import { Hood, footAt, legTube, partly, woolCuff } from '../kit/parts';
 
@@ -163,7 +163,7 @@ export const olive: Costume = {
       ...RING.filter((q) => q.id[0] === 'b').flatMap((q) => bunch(q, true)), ...RING.filter((q) => q.id[0] === 'u').flatMap((q) => bunch(q, true)),
       ...k.hand(1, { part: 'back' }), { name: 'stick', svg: mass([stick, knob], { ...BARK, c: '#CB9455', hi: '#F0C68A' }, { dx: -3, dy: -2 }) + mass([slim(S[1][0], S[1][1] - 8, -32, 27), slim(S[1][0], S[1][1] - 6, 18, 22)], LEAF, { dx: -2, dy: -3 }), on: 'stick', placed: true, cell: 30 }, ...k.hand(1, { part: 'front' }), leafCuff(k, 1),
       { name: 'olive', svg: mass([poly(oval(0, 0, 9, 11.5, 40))], OLIVE, { dx: -3, dy: -4 }) + fill(poly(oval(-3, -4.4, 2, 3, 20)), '#fff', ' fill-opacity=".8"'), on: 'olive', placed: true, cell: 20 },
-    ] as Piece[]).map((x) => (x === HEAD || x.when ? x : { ...x, when: { by: 'there', is: 1 } } as Piece));
+    ] as Piece[]).map((x) => (x === HEAD || x === SPIN || x.when ? x : { ...x, when: { by: 'there', is: 1 } } as Piece));
     // (the whirl in front of all of it, its lowest row first; single leaves)
     return [...all, ...ROWS.map((q, i): Piece => ({ name: q.id, svg: whirlArt(q.w, q.h, i % 2 ? DEEP : LEAF, i), on: q.id, placed: true, cell: 30, when: { by: 'whirl', is: 1 } })), ...LOOSE.map((id, i): Piece => ({ name: id, svg: mass([slim(-15, 0, 0, 31, 0.38, i % 2 ? 0.16 : -0.16)], [LEAF, SILVER, DEEP][i % 3], { dx: -2, dy: -3 }), on: id, placed: true, cell: 16 }))];
   },
