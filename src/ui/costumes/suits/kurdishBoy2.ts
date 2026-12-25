@@ -113,9 +113,9 @@ function legsOf(t: number, C: Now['C']): number {
   const low = C.py > 17; return C.lg < -0.5 || (low && t > T.back && t < T.back + 0.5) ? 2 : C.lg > 0.5 || (low && t > T.rise && t < T.rise + 0.4) ? 1 : 0;
 }
 /** His hand never goes through the floor when he sinks: it stays on it, and his elbow gives. */
-function handOnFloor({ P, C, F, L }: Now, i: number): void {
+function handOnFloor({ P, C, F, L }: Now, i: number, above = 0): void {
   const [, e0, w0] = F.arms[i], l = Math.hypot(w0[0] - e0[0], w0[1] - e0[1]), tip = place(P[`hand${i}`], F.rests[`hand${i}`], [w0[0] + ((w0[0] - e0[0]) / l) * 24, w0[1] + ((w0[1] - e0[1]) / l) * 24, w0[2]]);
-  const [S, e, w] = L[`arm${i}`], over = Math.max(tip[1] + 3, w[1] + 3) + 6 - (F.ground - C.up); if (over <= 0) return;
+  const [S, e, w] = L[`arm${i}`], over = Math.max(tip[1] + 3, w[1] + 3) + 6 + above - (F.ground - C.up); if (over <= 0) return;
   const W: V3 = [w[0], w[1] - over, 0], far = (a: V3, b: V3) => Math.hypot(b[0] - a[0], b[1] - a[1]), E = joint(S, W, far(S, e), far(e, w), bentTo(S, e, w)), way = (a: V3, b: V3) => Math.atan2(b[1] - a[1], b[0] - a[0]);
   P[`hand${i}`] = mat(P[`hand${i}`].slice(0, 9), W); P[`fore${i}`] = mat(mul(expR([0, 0, way(E, W) - way(e, w)]), P[`fore${i}`].slice(0, 9)), W); P[`upper${i}`] = mat(mul(expR([0, 0, way(S, E) - way(S, e)]), P[`upper${i}`].slice(0, 9)), S); L[`arm${i}`] = [S, E, W];
 }
@@ -251,7 +251,7 @@ export const kurdishBoy2: Costume = {
       C.hatr += beats(W.up + 0.18, 1, 0.3) * 5;
     },
     will(q) {
-      const { t, C, P, F, K } = q; if (t >= W.up) { handOnFloor(q, 0); handOnFloor(q, 1); }
+      const { t, C, P, F, K } = q; if (t >= W.up) { handOnFloor(q, 0); handOnFloor(q, 1, 5.5 * soft((t - T.kneel - 0.1) / 0.3) * soft((T.rise + 0.15 - t) / 0.15)); } // (on one knee: up on his shoe)
       const m = P.hat, a = (C.hatr * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), wide = 1 + C.hats * 0.55, high = 1 - C.hats;
       const R = [0, 1, 2].flatMap((i) => [(m[i * 3] * c + m[i * 3 + 1] * s) * wide, (-m[i * 3] * s + m[i * 3 + 1] * c) * high, m[i * 3 + 2]]), late = lags(t, P.head), h = C.hat + 40 * C.hats + late.y, on: V3 = [m[9] + m[1] * h, m[10] + m[4] * h, m[11]];
       // by itself: over its two shoes
