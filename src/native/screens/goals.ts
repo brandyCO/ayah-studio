@@ -127,12 +127,12 @@ export function mount(root: HTMLElement): () => void {
   // the hadith and the ayah of the day too, 30-60 s of work at 6x on the emulator).
   const drop = (re: RegExp) => { for (const k of [...parts.keys()]) if (re.test(k)) parts.delete(k); };
   const SOME: [string, RegExp][] = [['notifs-changed', /^top$/], ['rank-cache', /^(rival|goals:ch|top)$/], ['weekgift-changed', /^gifts$/],
-    ['prayer-changed', /^(hero|pray|lanterns)$/], ['my-look', /^(hero|next|top)$/], ['pacts-changed', /^(lanterns|goals:)/]];
+    ['prayer-changed', /^(hero|pray|lanterns)$/], ['my-look', /^(hero|next|top)$/], ['pacts-changed', /^(lanterns|goals:)/], ['class-changed', /^class$/]];
   const some = SOME.map(([e, re]) => [e, () => drop(re)] as const);
   for (const [e, f] of some) addEventListener(e, f);
   switchOnly = () => scr.paint();
   waitingFor.set(SID, () => [...making.keys()]);
-  const scr = surface(SID, root, build, ['journey-changed', 'goals-changed', 'garden-changed', 'sync-arrived', 'theme-changed', 'notifs-changed', 'rank-cache', 'weekgift-changed', 'prayer-changed', 'my-look', 'pacts-changed']);
+  const scr = surface(SID, root, build, ['journey-changed', 'goals-changed', 'garden-changed', 'sync-arrived', 'theme-changed', 'notifs-changed', 'rank-cache', 'weekgift-changed', 'prayer-changed', 'my-look', 'pacts-changed', 'class-changed']);
   // a chest left for later in a lesson, or a notification's Claim: only once Goals is the screen shown
   const bring = () => {
     if (!root.isConnected || root.classList.contains('screen-kept') || root.classList.contains('screen-warm')) return;
@@ -190,6 +190,7 @@ async function part<T extends N | N[] | null>(tp: Taps, L: Look, name: string, m
   return p!.n as T;
 }
 let warmTabs = 0;
+const classFlag = () => { try { return import.meta.env.VITE_CLASS === '1' || localStorage.getItem('flag:class') === 'on'; } catch { return false; } };
 
 async function build(tp: Taps, L: Look): Promise<Built> {
   // Every card starts at once and each is waited for only up to its own time, then joins when ready (QA run 178: one
@@ -203,6 +204,8 @@ async function build(tp: Taps, L: Look): Promise<Built> {
   // the ones at the top get 4 s, the rest 2.5 s (QA run 140: Goals' first build took ~90 s on a cold start)
   const heroP = part(tp, L, 'hero', (t) => streakCard(t, L), 4000);
   const hifzP = part(tp, L, 'hifz', (t) => hifzCard(t, L), 4000);
+  // a class (together/cls.ts), behind its switch: the teacher's own, or what the teacher set
+  const classP = classFlag() ? part(tp, L, 'class', (t) => import('./classCards').then((m) => m.classCards(t, L)), 2500) : Promise.resolve([]);
   const seasonP = part(tp, L, 'season', (t) => seasonCard(t, L), 2500);
   const badgesP = part(tp, L, 'badges', (t) => waitingBadges(t, L), 2500);
   const goalsP = paced ? Promise.resolve(paceCard(tp, L)) : part(tp, L, `goals:${goalTab}`, (t) => goalsCard(t, L, goalTab), 4000);
@@ -213,12 +216,12 @@ async function build(tp: Taps, L: Look): Promise<Built> {
   const more = await Promise.race([moreP, new Promise<null>((r) => setTimeout(() => r(null), 1200))]);
   if (!more) void moreP.then(() => switchOnly(), () => {});
   const none = Promise.resolve(null);
-  const [top, hero, hifz, season, badges, goalsN, rival, lanterns, month, course, next, pray, gifts, ayah, hadith] = await Promise.all([topP, heroP, hifzP, seasonP, badgesP, goalsP, rivalP, lanternsP, monthP,
+  const [top, hero, hifz, klass, season, badges, goalsN, rival, lanterns, month, course, next, pray, gifts, ayah, hadith] = await Promise.all([topP, heroP, hifzP, classP, seasonP, badgesP, goalsP, rivalP, lanternsP, monthP,
     more ? part(tp, L, 'course', (t) => more.courseCard(t, L), 2500) : none, more ? part(tp, L, 'next', (t) => more.nextUpCard(t, L), 2500) : none,
     more ? part(tp, L, 'pray', (t) => more.prayerStrip(t, L, dayOne), 1200) : none, more ? part(tp, L, 'gifts', (t) => more.weekGiftsCard(t, L), 1200) : none,
     more ? part(tp, L, 'ayah', (t) => more.ayahDayCard(t, L, repaint).catch(() => null), 1200) : none, more ? part(tp, L, 'hadith', (t) => more.hadithCard(t, L).catch(() => null), 1200) : none]);
   // In the web's order (ui/me.ts '@goals'): hero, hifz, course, prizes, goals, Next up, lanterns, prayer line, gifts, ayah, hadith.
-  const kids: (N | null)[] = [hero ? { ...hero, id: 'gdHero' } : null, hifz ? { ...hifz, id: 'gdHifz' } : null, course, season,
+  const kids: (N | null)[] = [hero ? { ...hero, id: 'gdHero' } : null, ...(klass ?? []), hifz ? { ...hifz, id: 'gdHifz' } : null, course, season,
     ...(badges ?? []), goalsN, ...(month ?? []), rival, next, lanterns, pray, gifts, ayah, hadith];
   // the goal card's other tabs, built while idle so a switch never waits
   if (!paced) {

@@ -48,7 +48,7 @@ public class BillingPlugin: CAPPlugin, CAPBridgedPlugin {
                         let u = intro.period.unit, v = intro.period.value
                         trial = u == .day ? v : u == .week ? v * 7 : u == .month ? v * 30 : v * 365
                     }
-                    let plan = p.id.contains("family") ? "family" : p.id == "devoted.month" ? "month" : "year"
+                    let plan = p.id.hasPrefix("class.") ? "class" : p.id.contains("family") ? "family" : p.id == "devoted.month" ? "month" : "year"
                     items.append(["plan": plan, "price": p.displayPrice, "micros": NSDecimalNumber(decimal: p.price * 1_000_000).int64Value,
                                   "currency": p.priceFormatStyle.currencyCode, "trialDays": trial, "ramadan": p.id == "devoted.year.ramadan", "winback": p.id == "devoted.year.winback",
                                   "basePlan": plan, "token": p.id, "product": p.id])

@@ -134,6 +134,8 @@ export async function exportData() {
   // Family circles (docs/kids.md K6): the children you added (with their surahs) and the notes you wrote.
   const { data: children } = await sb.from('circle_children').select('name,created_at,circles(name),family_parts(surah,status,at)').eq('added_by', a.id);
   const { data: notes } = await sb.from('family_notes').select('child_id,surah,from_name,body,created_at,seen_at').eq('from_id', a.id);
+  // Monaya Class: a teacher's classes, students and marks; a student's membership, marks and recordings' details.
+  const { data: monayaClass } = await sb.rpc('class_my_data');
   // Harakat clips you shared to improve the check (their words and labels; the sound stays with the teachers).
   const { data: harakatClips } = await sb.rpc('harakat_my_clips');
   // Family (13 and up): your membership, the cheers, du'a and goals you sent and got, your recitations' details, your week notes.
@@ -142,6 +144,7 @@ export async function exportData() {
     exported: new Date().toISOString(),
     account: { name: a.name, email: a.email, created: profile?.created_at ?? null },
     synced: docs,
+    monayaClass: monayaClass ?? null,
     circles: { memberships: circles ?? [] },
     family: { childrenYouAdded: children ?? [], notesYouWrote: notes ?? [] },
     harakatClips: harakatClips ?? [],

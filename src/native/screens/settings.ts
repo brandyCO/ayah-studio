@@ -25,6 +25,8 @@ import { isDevoted } from '../../data/devoted';
 import { famKept, familyOn } from '../../together/fam';
 import { cachedCircles } from '../../together/circles';
 import { fyt } from '../../i18n/family';
+import { classKept, classOn, openClasses } from '../../together/cls';
+import { cl } from '../../i18n/classroom';
 import { REMINDER_TIMES, allowNotifications, dhikrReminders, setDhikrReminders } from '../../ui/widgets';
 import { ALERT_PRAYERS, BEFORE, SOUNDS, anyAlert, askExact, exactAllowed, prayerAlerts, previewSound, setPrayerAlerts } from '../../ui/prayerAlerts';
 import { RISK_TIMES, nudgeSettings, setNudgeSettings } from '../../ui/nudges';
@@ -59,6 +61,15 @@ function setEasy(on: boolean) {
 }
 const go = (hash: string) => { location.hash = hash; };
 const mushaf = (intent: import('../../ui/tabs').Intent) => void import('../../ui/tabs').then((m) => m.goMushaf(intent));
+
+/** Monaya Class's rows (behind its switch): the class taught, the class joined, or both ways in. */
+async function classDoors(door: (k: string, icon: string, tint: string, title: string, line: string, tap: string) => Promise<N>, to: (h: string) => string): Promise<N[]> {
+  const st = classKept(), taught = openClasses()[0];
+  return Promise.all([
+    st?.study && !taught ? null : door('class', 'users', '#ff0a8f6c', cl(taught ? 'cl.set.mine' : 'cl.set.teach'), taught?.name ?? cl('cl.set.teachSub'), to('#/class')),
+    taught && !st?.study ? null : door('study', 'book', '#ff4a7be0', st?.study?.name ?? cl('cl.set.study'), st?.study?.teacher ?? cl('cl.set.studySub'), to(st?.study ? '#/class/study' : '#/class/join')),
+  ].filter(Boolean) as Promise<N>[]);
+}
 
 async function build(tp: Taps, L: Look, sub: Page | null, repaint: () => void): Promise<Built> {
   const timeFmt = new Intl.DateTimeFormat(locale(), { hour: 'numeric', minute: '2-digit' });
@@ -124,6 +135,7 @@ async function build(tp: Taps, L: Look, sub: Page | null, repaint: () => void): 
       await door('notes', 'bell', '#ffff6b4a', t('set.rowNotes'), t('set.rowNotesSub'), page('notes')),
       await door('quran', 'crescent', '#ff6c5ce7', t('menu.gYours'), t('set.rowQuran'), page('quran')),
       familyOn() ? await door('family', 'users', '#ffe5548c', fyt('fy.title'), famKept()?.family.name ?? fyt('fy.cardTitle'), later(() => go('#/me/family'))) : null,
+      ...(classOn() ? await classDoors(door, (h) => later(() => go(h))) : []),
       await door('app', 'gear', '#ff4caf2a', t('set.app'), t('set.rowApp'), page('app')),
       await door('gifts', 'calendar', '#ffe0a106', fe('wg.title'), fe('wg.doorSub'), later(() => import('../../ui/weekGifts').then((m) => m.openWeekGifts()))),
       await door('fb', 'feedback', '#ff1c7ed6', fe('fb.door'), fe('fb.doorSub'), later(() => import('../../ui/feedback').then((m) => m.openFeedback()))),

@@ -21,6 +21,10 @@ on:
         description: 'Family for 13 and up on (src/together/fam.ts). Only useful once its migration 20261224100000 is live'
         type: boolean
         default: false
+      class:
+        description: 'Monaya Class on (src/together/cls.ts, docs/class.md). Only useful once its migration 20261224400000 is live'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -59,6 +63,7 @@ jobs:
           VITE_VOICE_CHECK: ${{ inputs.voice_check == false && '0' || '1' }}
           VITE_NATIVE_STUDIO: ${{ inputs.native_studio == false && '0' || '1' }}
           VITE_FAMILY: ${{ inputs.family && '1' || '0' }}
+          VITE_CLASS: ${{ inputs.class && '1' || '0' }}
           # Cloudflare Turnstile site key (public) for the check before guest sign-ins; empty = no check.
       # A lighter install (owner decision 2026-11-30): mushaf pages 4–604, the translations other than English and the
       # hadith lists other than English and Arabic download after the install (src/data/lateFiles.ts); the word times

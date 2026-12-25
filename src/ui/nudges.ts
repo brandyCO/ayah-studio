@@ -56,7 +56,7 @@ const said = (): Said => {
 };
 
 const quiet = (d = new Date()) => d.getHours() >= 22 || d.getHours() < 6;
-const busyScreen = () => /^#\/(reel|kids|me)(\/|$)/.test(location.hash)
+const busyScreen = () => /^#\/(reel|kids|me|class|cj)(\/|$)/.test(location.hash)
   || !!document.querySelector('dialog[open], .cel');
 
 /** Called after every rewards check: says what became true since the last look. */

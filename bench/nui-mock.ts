@@ -95,13 +95,13 @@ function tap(sid: string, n: N, b: Box, px: number, py: number) {
   walk(n, b, 0, 0);
   if (hit) ls.forEach((f) => f({ sid, i: 0, tap: hit, y: 0 }));
 }
-/** Benches: taps the first node of any surface whose label starts with `label` (a modal dialog on the page makes the
+/** Benches: taps the node of the top surface whose label is `label`, else the first that starts with it (a modal dialog on the page makes the
  *  stand-in's canvases inert, unlike the phone's own surfaces). */
 (globalThis as any).__nuiTap = (label: string) => {
   (globalThis as any).__nuiTapAt = performance.now();
-  for (const [sid, x] of surf) for (const n of [x.o.dock, x.o.top, x.o.body]) {
+  for (const exact of [true, false]) for (const [sid, x] of [...surf].reverse()) for (const n of [x.o.dock, x.o.top, x.o.body]) {
     let hit: string | undefined;
-    const walk = (k: N) => { if (hit) return; if (k.tap && k.label && k.label.startsWith(label)) hit = k.tap; (k.kids ?? []).forEach(walk); };
+    const walk = (k: N) => { if (hit) return; if (k.tap && k.label && (exact ? k.label === label : k.label.startsWith(label))) hit = k.tap; (k.kids ?? []).forEach(walk); };
     if (n) walk(n);
     if (hit) { ls.forEach((f) => f({ sid, i: 0, tap: hit, y: 0 })); return true; }
   }

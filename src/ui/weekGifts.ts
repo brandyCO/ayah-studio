@@ -327,7 +327,7 @@ export function maybeWeekGifts() {
 }
 
 const BUSY = 'dialog[open], .cel, .ul, .gd, .rw, body[data-popup]';
-const busyRoute = () => /^#\/(reel|kids|t\/)/.test(location.hash);
+const busyRoute = () => /^#\/(reel|kids|class|cj|t\/)/.test(location.hash);
 /** Opens today's calendar at the first still moment (src/quiet.ts whenStill: the screen left alone 3.5 s, never over a
  *  page being turned, a sheet, a moment or a toast). Until then it keeps trying while the app is on screen (QA gate
  *  2026-12-07: given up after one wait, it never came while the Ramadan teaser was open); hidden, the return offers it. */

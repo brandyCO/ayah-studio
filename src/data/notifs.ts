@@ -22,6 +22,7 @@ import { scheduleInexact } from '../inexactNotes';
 export type NGroup = 'win' | 'friend' | 'league' | 'news';
 export const GROUPS: NGroup[] = ['win', 'friend', 'league', 'news'];
 export type NType =
+  | 'clsHeard' | 'clsCheer' | 'clsPortion' | 'clsReady' | 'clsRec' | 'clsJoin'
   | 'goal' | 'weekGoal' | 'all' | 'weekAll' | 'badge' | 'pieces' | 'level' | 'fire' | 'chestCh' | 'pact' | 'gift'
   | 'follow' | 'ask' | 'challenge' | 'chNoAnswer' | 'gesture' | 'cheer' | 'feat'
   | 'passed' | 'passedBy' | 'lastHours' | 'result' | 'prize'
@@ -245,8 +246,9 @@ async function phone(add: NEntry[]) {
   const sent = read<{ d: string; n: number }>(SENT, { d: today, n: 0 });
   if (sent.d !== today) { sent.d = today; sent.n = 0; }
   if (sent.n >= 3) return;
-  // Wins that are goal notes already have their own note (ui/nudges.ts), and so has the family's report (famNotes.ts).
-  const pick = add.filter((e) => p.phone[e.g] && e.ty !== 'goal' && e.ty !== 'weekGoal' && e.ty !== 'all' && e.ty !== 'famRep')
+  // Wins that are goal notes already have their own note (ui/nudges.ts), and so has the family's report (famNotes.ts) and the
+  // class (together/clsCheck.ts).
+  const pick = add.filter((e) => p.phone[e.g] && !e.ty.startsWith('cls') && e.ty !== 'goal' && e.ty !== 'weekGoal' && e.ty !== 'all' && e.ty !== 'famRep')
     .sort((a, b) => ORDER.indexOf(a.g) - ORDER.indexOf(b.g));
   if (!pick.length) return;
   const { notifText } = await import('../ui/notifText');

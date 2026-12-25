@@ -84,7 +84,7 @@ public class BillingPlugin extends Plugin {
                     ProductDetails.PricingPhase recur = ph.get(ph.size() - 1), first = ph.get(0);
                     boolean ramadan = "ramadan".equals(od.getOfferId()), winback = "winback".equals(od.getOfferId());
                     JSObject o = new JSObject();
-                    o.put("plan", "devoted_family".equals(d.getProductId()) ? "family" : od.getBasePlanId());
+                    o.put("plan", "devoted_family".equals(d.getProductId()) ? "family" : "class".equals(d.getProductId()) ? "class" : od.getBasePlanId());
                     // The Ramadan and win-back years show their own first-year price; every other offer its recurring price.
                     ProductDetails.PricingPhase shown = ramadan || winback ? first : recur;
                     o.put("price", shown.getFormattedPrice());
@@ -115,15 +115,28 @@ public class BillingPlugin extends Plugin {
         String token = call.getString("token", "");
         if (d == null || token.isEmpty()) { call.reject("offers not loaded"); return; }
         if (buying != null) { call.reject("busy"); return; }
-        BillingFlowParams p = BillingFlowParams.newBuilder()
+        BillingFlowParams.Builder f = BillingFlowParams.newBuilder()
             .setProductDetailsParamsList(java.util.Collections.singletonList(
                 BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(d).setOfferToken(token).build()))
-            .setObfuscatedAccountId(call.getString("account", ""))
-            .build();
+            .setObfuscatedAccountId(call.getString("account", ""));
+        // `replace`: from one base plan of a subscription to a larger one (Monaya Class, 30 to 60 students). Play wants the
+        // purchase it takes over from; without it the store only answers "already owned".
+        if (!Boolean.TRUE.equals(call.getBoolean("replace", false))) { launch(call, f); return; }
+        connected(call, () -> client.queryPurchasesAsync(QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.SUBS).build(), (r, list) -> {
+            for (Purchase p : list) if (p.getProducts().contains(d.getProductId()) && p.getPurchaseState() == Purchase.PurchaseState.PURCHASED) {
+                f.setSubscriptionUpdateParams(BillingFlowParams.SubscriptionUpdateParams.newBuilder().setOldPurchaseToken(p.getPurchaseToken())
+                    .setSubscriptionReplacementMode(BillingFlowParams.SubscriptionUpdateParams.ReplacementMode.CHARGE_PRORATED_PRICE).build());
+                break;
+            }
+            launch(call, f);
+        }));
+    }
+    private void launch(PluginCall call, BillingFlowParams.Builder f) {
         connected(call, () -> getActivity().runOnUiThread(() -> {
+            if (buying != null) { call.reject("busy"); return; }
             buying = call;
             call.setKeepAlive(true);
-            BillingResult r = client.launchBillingFlow(getActivity(), p);
+            BillingResult r = client.launchBillingFlow(getActivity(), f.build());
             if (r.getResponseCode() != BillingClient.BillingResponseCode.OK) { buying = null; call.setKeepAlive(false); call.reject("launch: " + r.getResponseCode()); }
         }));
     }
