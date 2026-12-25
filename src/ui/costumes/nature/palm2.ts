@@ -8,6 +8,8 @@
 import { Lathe, View, fill, leaf, mass, oval, poly, rope, shift, soften, tube, type P2, type P3, type Tone } from '../../costume3d';
 import { headShade } from '../common';
 import { mat, place, type V3 } from '../../rig/skeleton';
+import { HANDS, type Shape } from '../kit/hand';
+import { step, weight } from '../kit/steps';
 import { HEAD, deepEgg, deepLathe, type Costume, type Move, type Now, type Pose } from '../kit/build';
 import { mix, soft, type Frame, type Stance, type SuitPose } from '../kit/frame';
 import { leads } from '../kit/mover';
@@ -23,7 +25,7 @@ const TORSO = new Lathe([[48, 32, 30], [62, 33, 31, 0, 0], [82, 34, 32, 0, 1], [
 const SHELL = new Lathe([[-112, 0, 0, 0, -6], [-110, 34, 32, 0, -6], [-102, 52, 50, 0, -5], [-80, 59, 57, 0, -4], [-30, 62, 60, 0, -2], [20, 63, 59, 0, 1], [48, 60, 55, 0, 4], [66, 52, 47, 0, 4], [78, 42, 38, 0, 4], [84, 30, 27, 0, 4]]);
 const COLLAR = new Lathe([[50, 36, 34, 0, 3], [60, 40, 38, 0, 3], [74, 38, 36, 0, 2], [88, 34, 32, 0, 2]]);
 const CROWN = new Lathe([[-124, 0, 0, 0, -6], [-120, 14, 13, 0, -6], [-113, 24, 22, 0, -6], [-105, 28, 26, 0, -6], [-98, 28, 26, 0, -6]]);
-const HOOD = new Hood({ shell: SHELL, tone: BARK, open: [54, 54, 6], rim: [61, 61, 4], rimTone: { c: '#F2C57C', sh: '#9A4A1C', op: 0.4, hi: '#FFE4AE' }, lining: '#4A2616', well: '#B9773F', dusk: WARM, sh: [-24, -10] });
+const HOOD = new Hood({ shell: SHELL, tone: BARK, open: [54, 54, 6], rim: [61, 61, 4], rimTone: { c: '#9A5A30', sh: '#3A1236', op: 0.45, hi: '#C08050', ink: '#4A2014', inkW: 1.4 }, lining: '#4A2616', well: '#B9773F', dusk: WARM, sh: [-24, -10] });
 
 /** How he stands: chin up, weight on one leg, a hand on the hip, the other turned up beside his crown: look at it. */
 const STANCE: Stance<SuitPose> = { deg: -54, pose: {
@@ -114,8 +116,8 @@ function heapArt(): { heap: string; stone: string; grains: string; under: string
 }
 
 // ---------- the scene
-const OPEN = 2.3, LOOP = 8.4;
-const T = { show: 0.5, flop: 1.32, blow1: 2.1, fall1: 2.44, inhale: 2.9, blast: 3.36, drop: 3.46, catch: 3.84, look: 4.3, up: 4.82, shake: 5.06, toss: 5.62, gulp: 6.16, chew: 6.32, back: 7.3 };
+const OPEN = 2.3, LOOP = 9.4;
+const T = { show: 0.56, flop: 1.48, blow1: 2.35, fall1: 2.73, inhale: 3.25, blast: 3.76, drop: 3.88, catch: 4.3, look: 4.82, up: 5.4, shake: 5.67, toss: 6.29, gulp: 6.9, chew: 7.08, back: 8.18 };
 /** The opening's moments (seconds from the very start). */
 const O = { wiggle: 0.35, spike: 0.75, burst: 1.12, land: 1.5, open: 1.62 };
 const SHOW: Pose = { px: -8, py: -6, roll: -6, bend: -8, bend2: 0, tall: 1.03, hp: 6, hr: -4, s0: -6, a0: 198, b0: 226, w0: 14, heel1: 30, fan: 1, lid: 0 };
@@ -131,8 +133,10 @@ const UP: Pose = { px: 4, py: 2, roll: 4, bend: -7, bend2: 0, hp: 16, hy: 6, hr:
 /** Down a little to throw: the date goes up. */
 const TOSS: Pose = { px: -4, py: 8, bend: 7, bend2: 0, press: 0.02, hp: 4, hy: 0, hr: -2, a0: 118, b0: 214, w0: 10 };
 const GULP: Pose = { px: 2, py: -4, roll: 2, bend: -13, bend2: 0, tall: 1.03, press: 0, hp: 20, hy: 4, hr: 4, a0: 138, b0: 236, w0: 0 };
-const BLISS: Pose = { pin1: 0, a1: 43, b1: 186, w1: -8, px: 4, py: 4, roll: 4, bend: 0, bend2: 0, tall: 0.99, hp: 2, hy: 2, hr: 6, s0: 3, s1: 3, a0: 148, b0: 206 };
+const BLISS: Pose = { pin1: 0, a1: 34, b1: 214, w1: -8, px: 4, py: 4, roll: 4, bend: 0, bend2: 0, tall: 0.99, hp: 2, hy: 2, hr: 6, s0: 3, s1: 3, a0: 148, b0: 206 };
 
+/** A pose with his weight over one leg (kit/steps.ts weight()), on top of what it already does. */
+const W = (P: Pose, on: 0 | 1, k: number): Pose => { const w = weight(on, k); return { ...P, ...Object.fromEntries(Object.entries(w).map(([key, x]) => [key, (P[key] ?? 0) + x])) }; };
 const beats: Move[] = [
   // (the opening: under the sand; a wiggle, the frond tips break through, he shoots up, lands, the crown settles)
   { at: -0.05, in: 0.02, feel: 'soft', to: { up: -640, press: 0, fan: 0 } },
@@ -141,24 +145,31 @@ const beats: Move[] = [
   { at: O.land, in: 0.12, feel: 'soft', to: { up: 0, tall: 0.94, press: 0.04, py: 6 } },
   { at: O.open, in: 0.36, feel: 'pop', to: { tall: 1, press: 0, py: 0 } },
   // (the round)
-  { at: OPEN + T.show, in: 0.28, feel: 'pop', to: SHOW },
-  { at: OPEN + T.flop, in: 0.26, feel: 'soft', to: FLOP, lag: leads(0.06, 0, 0.04) },
+  { at: OPEN + T.show, in: 0.28, feel: 'pop', to: W(SHOW, 0, 1.8) },
+  { at: OPEN + T.flop, in: 0.26, feel: 'soft', to: W(FLOP, 1, 1.6), lag: leads(0.06, 0, 0.04) },
   { at: OPEN + T.blow1, in: 0.12, feel: 'soft', to: BLOW },
   { at: OPEN + T.fall1, in: 0.22, feel: 'soft', to: { hp: -6, hh: 4, py: 9, bend: 13, bend2: 0 } },
-  { at: OPEN + T.inhale, in: 0.36, feel: 'soft', to: INHALE },
-  { at: OPEN + T.blast, in: 0.14, feel: 'snap', to: BLAST },
-  { at: OPEN + T.catch, in: 0.22, feel: 'pop', to: CATCH, lag: leads(0, 0.04, 0) },
-  { at: OPEN + T.look, in: 0.3, feel: 'soft', to: LOOK },
-  { at: OPEN + T.up, in: 0.2, feel: 'pop', to: UP, lag: leads(0, 0.05, 0.08) },
-  { at: OPEN + T.toss, in: 0.16, feel: 'soft', to: TOSS },
+  { at: OPEN + T.inhale, in: 0.36, feel: 'soft', to: W(INHALE, 0, 1.4) },
+  { at: OPEN + T.blast, in: 0.14, feel: 'snap', to: W(BLAST, 1, 2) },
+  { at: OPEN + T.catch, in: 0.22, feel: 'pop', to: W(CATCH, 0, 2.2), lag: leads(0, 0.04, 0) },
+  { at: OPEN + T.look, in: 0.3, feel: 'soft', to: W(LOOK, 1, 1.2) },
+  { at: OPEN + T.up, in: 0.2, feel: 'pop', to: W(UP, 0, 1.8), lag: leads(0, 0.05, 0.08) },
+  { at: OPEN + T.toss, in: 0.16, feel: 'soft', to: W(TOSS, 1, 1.6) },
   { at: OPEN + T.gulp, in: 0.14, feel: 'pop', to: GULP },
-  { at: OPEN + T.chew, in: 0.4, feel: 'soft', to: BLISS },
+  { at: OPEN + T.chew, in: 0.4, feel: 'soft', to: W(BLISS, 1, 1.2) },
   { at: OPEN + T.back, in: 0.34, feel: 'pop', to: 'rest', lag: { hy: 0.06, hp: 0.06, hr: 0.05 } },
+  // (his feet: a real step with most changes, so the weight goes somewhere; back in place at rest, the back foot lifted again)
+  ...step(0, OPEN + T.show - 0.04, -20), ...step(1, OPEN + T.flop - 0.04, 14), ...step(0, OPEN + T.inhale, 0), ...step(1, OPEN + T.blast, 30, { in: 0.2 }),
+  ...step(0, OPEN + T.catch - 0.06, -14, { in: 0.2 }), ...step(1, OPEN + T.look, 0), ...step(0, OPEN + T.up - 0.04, -22), ...step(1, OPEN + T.toss - 0.04, -4),
+  ...step(0, OPEN + T.chew, 0), ...step(1, OPEN + T.back - 0.04, 0, { y: 24, flat: 44 }),
 ];
 
 /** Where the date lies in his open hand, and where his mouth is, both as drawn. */
 const inPalm = (F: Frame): V3 => { const [, e, w] = F.arms[0], a = Math.atan2(w[1] - e[1], w[0] - e[0]); return [w[0] + Math.cos(a) * 30 + Math.sin(a) * 6, w[1] + Math.sin(a) * 30 - Math.cos(a) * 6 - 10, 0]; };
 const MOUTH: V3 = [-14, 44, 0];
+/** Palm up, seen from its side, to offer: the four fingers together underneath, a little cupped, the thumb lying in front. */
+const TRAY: Shape = { ...HANDS.flat, tilt: -0.25, F: [[4, 21, 0.02, 5.6], [0.5, 22.5, 0, 5.8], [-3, 21, -0.02, 5.6], [-6.5, 17, -0.04, 5]], curl: -0.12, bend: 0.3,
+  thumb: [[-9, -2], [-2, -9], [7, -12], [15, -11]], tw: [7, 5.4], over: true };
 const ID = [1, 0, 0, 0, 1, 0, 0, 0, 1], ease = (t: number) => soft(t);
 
 export const palm2: Costume = {
@@ -180,7 +191,7 @@ export const palm2: Costume = {
     const H = heapArt();
     return [
       ...k.floor({ rx: 70 }),
-      ...k.hand(0), k.arm(0, [16, 13, 11.5], BARK), woolCuff(k, 0, FROND, { open: openTo(k, 0), points: 4, tip: 11 }),
+      ...k.hand(0, { shapes: { tray: TRAY } }), k.arm(0, [16, 13, 11.5], BARK), woolCuff(k, 0, FROND, { open: openTo(k, 0), points: 4, tip: 11 }),
       // (the date he offers you, on his open palm)
       { name: 'offer', svg: (() => { const q = inPalm(F); return dateArt(q[0] - 2, q[1] + 1, -72, BK * 1.3); })(), on: 'hand0', cell: 40, when: { by: 'drop', is: 0 } },
       { name: 'legFar', svg: mass([D[far]], BARK, { dx: -10, dy: -6, cast: [shift(torso, 3, 9), pinch(v, legs[far])] }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far), wrap(far),
@@ -206,7 +217,7 @@ export const palm2: Costume = {
     return [...fr.filter((q) => q.z < -10).map((q) => q.art), well, face, hood, { name: 'crown', svg: crown, on: 'head', deep: () => z([0, -100, 0]), cell: 20 }, ...fr.filter((q) => q.z >= -10).sort((a, b) => a.z - b.z).map((q) => q.art), bunch(true), bunch(false), lockd];
   },
   play: {
-    open: OPEN, loop: LOOP, base: { heel1: 44, y1: -24 }, beats, lag: { fan: 0.04, droop: 0.06 }, smear: [{ at: OPEN + T.blast + 0.05, dx: 8, k: 0.14 }],
+    open: OPEN, loop: LOOP, base: { heel1: 44, y1: -24 }, beats, lag: { fan: 0.08, droop: 0.1 }, smear: [{ at: OPEN + T.blast + 0.05, dx: 8, k: 0.14 }],
     faces: {
       // (the opening: squeezed shut down there, then out, wide)
       shut: { xp: 'think', gaze: [0, 0.2], act: { mouth: 'grit', lids: { l: [0.7, 0.8], r: [0.7, 0.8], shut: true } } }, out: { xp: 'excited', gaze: [-0.2, -0.6], act: { mouth: 'cheer' } },
@@ -218,14 +229,14 @@ export const palm2: Costume = {
       ask: { xp: 'think', gaze: [0.2, -1], act: { mouth: 'side', lids: { l: [0.08, 0.44], r: [0.08, 0.44], arch: 0.1 } } }, sure: { xp: 'happy', gaze: [0.2, -1], act: { mouth: 'smile' } },
       aim: { xp: 'excited', gaze: [-0.3, -0.9], act: { mouth: 'gasp' } }, chew: { xp: 'happy', gaze: [0, 0], act: { mouth: 'flat', lids: { l: [0.7, 0.8], r: [0.7, 0.8], arch: -0.3, shut: true } } }, mmm: { xp: 'happy', gaze: [0, 0], act: { mouth: 'smile', lids: { l: [0.7, 0.8], r: [0.7, 0.8], arch: -0.3, shut: true } } },
       part: { xp: 'excited', gaze: [-0.3, -0.4], act: { mouth: 'part' } },
-      host: { xp: 'happy', gaze: [0.35, 0.1], act: { mouth: 'smile', low: [0.2, 0.2] } },
+      host: { xp: 'think', gaze: [0.35, 0.1], act: { mouth: 'smile', low: [0.45, 0.45] } },
     },
     mood: [[0, 'shut'], [O.burst + 0.04, 'part'], [O.burst + 0.08, 'out'], [O.open + 0.5, 'part'], [O.open + 0.56, 'grin'],
-      [OPEN + 0.3, 'grin/half'], [OPEN + 0.34, 'grin/shut'], [OPEN + 0.4, 'grin/half'], [OPEN + 0.44, 'grin'], [OPEN + T.show, 'show'], [OPEN + T.flop + 0.06, 'part'], [OPEN + T.flop + 0.12, 'flat'],
-      [OPEN + T.blow1, 'puff'], [OPEN + T.fall1 + 0.08, 'fed'], [OPEN + T.inhale, 'fill'], [OPEN + T.blast, 'blast'], [OPEN + T.drop + 0.06, 'oh'], [OPEN + T.drop + 0.2, 'track'], [OPEN + T.catch + 0.1, 'got'],
-      [OPEN + T.up - 0.04, 'part'], [OPEN + T.up, 'ask'], [OPEN + T.shake + 0.3, 'sure'], [OPEN + T.toss - 0.1, 'aim'], [OPEN + T.chew, 'chew'], [OPEN + T.chew + 0.5, 'mmm'], [OPEN + T.chew + 0.8, 'chew'], [OPEN + T.chew + 1.0, 'mmm'],
-      [OPEN + T.back + 0.05, 'part'], [OPEN + T.back + 0.12, 'host']],
-    hands: [[[0, 'loose'], [O.burst, 'open'], [OPEN + T.show, 'open'], [OPEN + T.flop + 0.05, 'loose'], [OPEN + T.catch - 0.12, 'open'], [OPEN + T.toss + 0.2, 'open'], [OPEN + T.gulp + 0.1, 'loose'], [OPEN + T.back, 'flat']], [[0, 'hip'], [OPEN + T.blast - 0.04, 'open'], [OPEN + T.look + 0.1, 'hip'], [OPEN + T.chew, 'flat'], [OPEN + T.back, 'hip']]],
+      [OPEN + T.show, 'show'], [OPEN + T.flop + 0.12, 'flat'],
+      [OPEN + T.blow1, 'puff'], [OPEN + T.fall1 + 0.08, 'fed'], [OPEN + T.inhale, 'fill'], [OPEN + T.blast, 'blast'], [OPEN + T.drop + 0.2, 'track'], [OPEN + T.catch + 0.1, 'got'],
+      [OPEN + T.up, 'ask'], [OPEN + T.shake + 0.3, 'sure'], [OPEN + T.toss - 0.1, 'aim'], [OPEN + T.chew, 'chew'], [OPEN + T.chew + 0.6, 'mmm'],
+      [OPEN + T.back + 0.12, 'host']],
+    hands: [[[0, 'loose'], [O.burst, 'open'], [OPEN + T.show, 'open'], [OPEN + T.flop + 0.05, 'loose'], [OPEN + T.catch - 0.12, 'open'], [OPEN + T.toss + 0.2, 'open'], [OPEN + T.gulp + 0.1, 'loose'], [OPEN + T.back, 'tray']], [[0, 'hip'], [OPEN + T.blast - 0.04, 'open'], [OPEN + T.look + 0.1, 'hip'], [OPEN + T.chew, 'flat'], [OPEN + T.back, 'hip']]],
     will({ t, C, K }) {
       // (each frond bends down from its root when it wilts, up when it is fanned; )
       FRONDS.forEach((q, i) => {
