@@ -28,10 +28,17 @@ const OPEN = oval(2, 4, 47, 47, 80), RIM = OPEN.map(([x, y]) => [(Math.asin(Math
  *  the right laid flat on her chest. */
 const STANCE: Stance<SuitPose> = { deg: DEG, pose: {
   still: true, xp: 'happy', post: { hip: -6, chest: 4, hips: 0.04, shoulders: -0.06 },
-  arms: [{ s: [-36, 84, 0], e: [-52, 118, 18], h: [-12, 100, 40] }, { s: [36, 84, 0], e: [76, 52, 10], h: [92, -18, 14] }],
+  arms: [{ s: [-36, 84, 0], e: [-54, 120, 20], h: [-14, 104, 42] }, { s: [36, 84, 0], e: [86, 50, 6], h: [128, -6, 10] }],
   legs: [[[-14, 138, 0], [-14, 168, 6], [-14, 199, 8]], [[14, 138, 0], [16, 168, 4], [18, 199, 4]]], feet: [{ yaw: 10 }, { yaw: 14 }],
   head: { turn: 14, tilt: -6, gaze: [0.4, -0.5] },
 } };
+
+/** A reed pen in the hand on her chest, its nib up. */
+function penArt(F: Frame): string {
+  const [, e, w] = F.arms[0], a = Math.atan2(w[1] - e[1], w[0] - e[0]), c: P2 = [w[0] + Math.cos(a) * 20, w[1] + Math.sin(a) * 20], d = -1.15, ux = Math.cos(d), uy = Math.sin(d), nx = -uy, ny = ux;
+  const at = (l: number, q: number): P2 => [c[0] + ux * l + nx * q, c[1] + uy * l + ny * q];
+  return mass([poly([at(-4, -3), at(26, -2.6), at(36, 0), at(26, 2.6), at(-4, 3)])], { c: '#B9783A', sh: '#5A3010', op: 0.45, hi: '#E2A562' }, { dx: -1, dy: -1, over: fill(poly([at(30, -1), at(36, 0), at(30, 1)]), '#2A1408') + line(`M${n(at(6, -2.8)[0])},${n(at(6, -2.8)[1])}L${n(at(6, 2.8)[0])},${n(at(6, 2.8)[1])}`, '#5A3010', 1.4) });
+}
 
 // ---------- the disc
 const R = 58, A = 14, BIG = 3.4;
@@ -40,7 +47,7 @@ const big = (c: P2, svg: string) => `<g transform="translate(${n(c[0])} ${n(c[1]
 const bigBox = (c: P2, x: number, y: number, w: number, h: number): [number, number, number, number] => [c[0] + (x - c[0]) * BIG, c[1] + (y - c[1]) * BIG, w * BIG, h * BIG];
 /** Where the ring is (between finger and thumb) and the disc's middle, below it. */
 function discAt(F: Frame): { ring: P2; c: P2 } {
-  const [, e, w] = F.arms[1], a = Math.atan2(w[1] - e[1], w[0] - e[0]), ring: P2 = [w[0] + Math.cos(a) * 31, w[1] + Math.sin(a) * 31];
+  const [, e, w] = F.arms[1], a = Math.atan2(w[1] - e[1], w[0] - e[0]), ring: P2 = [w[0] + Math.cos(a) * 40, w[1] + Math.sin(a) * 40];
   return { ring, c: [ring[0], ring[1] + R + 17] };
 }
 /** The disc: a brass ring with its scale, the dark plate inside, the lace of the rete over it with star pointers, the sight
@@ -109,6 +116,21 @@ const beats: Move[] = [
   { at: T.rest, in: 0.5, feel: 'soft', to: 'rest', lag: leads(0.03, 0, 0.05) },
 ];
 
+const TRAIL = 6, JUMPS = [T.away + 0.1, T.turn + 0.2];
+/** The star's own little life: it crouches before a hop, lands with a squash and a bounce, and pops in with one. */
+function squash(t: number) {
+  let x = 1, y = 1, lift = 0, spin = 0;
+  const pop = t - T.pop; if (pop > 0 && pop < 0.5) { const e = Math.exp(-pop * 9) * Math.sin(pop * 26); x += 0.25 * e; y -= 0.25 * e; }
+  for (const j of JUMPS) {
+    const pre = j - t; if (pre > 0 && pre < 0.18) { const u = 1 - pre / 0.18; x += 0.18 * u; y -= 0.22 * u; lift -= 4 * u; }
+    const d = t - (j + 0.16); if (d > 0 && d < 0.7) { const e = Math.exp(-d * 7); x += 0.3 * e * Math.cos(d * 22); y -= 0.3 * e * Math.cos(d * 22); lift += Math.abs(Math.sin(d * 11)) * 12 * e; }
+    if (t > j && t < j + 0.16) spin += 180 * soft((t - j) / 0.16);
+  }
+  const l = t - T.sits; if (l > 0 && l < 0.7) { const e = Math.exp(-l * 7); x += 0.35 * e * Math.cos(l * 22); y -= 0.35 * e * Math.cos(l * 22); }
+  // (caught halfway: it freezes, then shivers once)
+  const c = t - T.caught; if (c > 0 && c < 0.3) { x += 0.06 * Math.sin(c * 60); }
+  return { x, y, lift, spin };
+}
 /** Where the star is at time t (picture units) and how bright. */
 function starAt(t: number, disc: P2): { p: P2; k: number } {
   const jump = (a: P2, b: P2, t0: number, d = 0.16): P2 => { const u = soft((t - t0) / d); return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - Math.sin(Math.PI * u) * 30]; };
@@ -128,10 +150,10 @@ const mul = (a: ArrayLike<number>, b: ArrayLike<number>) => [0, 1, 2].flatMap((r
 
 export const astronomer: Costume = {
   id: 'astronomer', who: { body: 1, skin: SKIN_I, hair: 0, beard: 0 }, stance: STANCE, heads: [0, 30], swaps: [15],
-  film: { bg: 'F6D86B', at: [-10, 20], high: 560 },
+  film: { bg: 'E2B3AE', at: [0, 20], high: 580 },
   own(F) {
     const D = discAt(F), c: V3 = [D.c[0], D.c[1], 0];
-    return { disc: { on: 'hand1', at: c }, alid: { on: 'disc', at: c }, lidU: { on: 'disc', at: c }, lidL: { on: 'disc', at: c }, star: { on: 'world', at: STAR0 } };
+    return { disc: { on: 'hand1', at: c }, alid: { on: 'disc', at: c }, lidU: { on: 'disc', at: c }, lidL: { on: 'disc', at: c }, star: { on: 'world', at: STAR0 }, ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`tr${i}`, { on: 'world', at: STAR0 }])) };
   },
   body(f, F, k) {
     const v = F.view, B = ROBE, bodyD = B.outline(v, 48, HEM), deepB = deepLathe(B, v), shade = headShade(f, v, F.pose, 2, 10), legs = F.pose.legs, D = discAt(F);
@@ -144,13 +166,14 @@ export const astronomer: Costume = {
     const band = B.patch([...Array.from({ length: 37 }, (_, q): P2 => [-180 + q * 10, 197]), ...Array.from({ length: 37 }, (_, q): P2 => [180 - q * 10, HEM - 0.5])], v);
     const folds = [[-44, 140, 200, -6], [-10, 146, 202, 3], [24, 142, 200, 5], [58, 138, 198, 8]].map(([t, y0, y1, b]) => B.fold([[t, y0], [t + b * 0.5, (y0 + y1) / 2], [t + b, y1]], v, 5));
     const robe = mass([bodyD], NIGHT, { dx: -14, dy: -5, cast: [shade, ...folds], over: dots + hemRow + mass([band], BRASS, { dx: -1, dy: -1 }) + line(B.ring(() => 186, v), BRASS.c, 2.4) });
-    const cuff = (i: 0 | 1) => clothCuff(k, i, { tone: NIGHT, trim: BRASS.c, w: [11, 14], long: 12 });
+    const cuff = (i: 0 | 1) => clothCuff(k, i, { tone: NIGHT, trim: BRASS.c, w: [13, 25], long: 24, band: { tone: BRASS, w: 13.5, long: 5 } });
     const W: [number, number, number] = [15, 13.5, 12], far = F.far, near = F.near;
     const c = D.c, disc: Piece[] = [{ name: 'disc', svg: big(c, discArt(c)), on: 'disc', cell: 30, placed: true, box: bigBox(c, c[0] - R - 4, c[1] - R - 30, 2 * R + 8, 2 * R + 34) }, { name: 'alid', svg: big(c, alidade(c)), on: 'alid', cell: 30, placed: true, box: bigBox(c, c[0] - R, c[1] - 8, 2 * R, 16) },
       { name: 'lidU', svg: big(c, lidArt(c, true)), on: 'lidU', cell: 12, placed: true, morph: [LIDS(c, true)], fade: 'lv', box: bigBox(c, c[0] - A - 4, c[1] - A - 4, 2 * A + 8, A + 6) },
       { name: 'lidL', svg: big(c, lidArt(c, false)), on: 'lidL', cell: 12, placed: true, morph: [LIDS(c, false)], fade: 'lv', box: bigBox(c, c[0] - A - 4, c[1] - 2, 2 * A + 8, A + 6) }];
-    const arm = (i: 0 | 1): Piece[] => [...k.hand(i, { part: 'back' }), ...k.hand(i, { part: 'front' }), k.arm(i, W, NIGHT), cuff(i)];
+    const arm = (i: 0 | 1): Piece[] => [...k.hand(i, { part: 'back' }), ...k.hand(i, { part: 'front' }), k.arm(i, W, NIGHT), cuff(i), ...(i === 0 ? [{ name: 'pen', svg: penArt(F), on: 'hand0', cell: 30, placed: true } as Piece] : [])];
     return [
+      ...Array.from({ length: TRAIL }, (_, i): Piece => ({ name: `tr${i}`, svg: `<circle cx="${STAR0[0]}" cy="${STAR0[1]}" r="9" fill="#FFF4C2" fill-opacity=".55"/><circle cx="${STAR0[0]}" cy="${STAR0[1]}" r="4.5" fill="#FFFFFF" fill-opacity=".8"/>`, on: `tr${i}`, cell: 20, placed: true, box: [STAR0[0] - 12, STAR0[1] - 12, 24, 24] })),
       { name: 'star', svg: starArt(), on: 'star', cell: 20, placed: true, fade: 'stv', box: [STAR0[0] - 32, STAR0[1] - 32, 64, 64] },
       ...k.floor({ rx: 74 }),
       ...(far === 1 ? arm(1) : []), ...(far === 0 ? arm(0) : []),
@@ -188,7 +211,7 @@ export const astronomer: Costume = {
     mood: [[0, 'through'], [0.9, 'side'], [1.2, 'through'], [T.shrink + 0.2, 'calm'], [T.shrink + 0.6, 'calm/half'], [T.shrink + 0.65, 'calm'],
       [O, 'calm'], [T.look, 'upA'], [T.away, 'down'], [T.back, 'where'], [T.find, 'oh'], [T.find + 0.4, 'upB'], [T.turn, 'down'], [T.back2, 'where'], [T.find2, 'upC'],
       [T.find2 + 0.35, 'sly'], [T.peek, 'sly'], [T.caught, 'caught'], [T.drift, 'wonder'], [T.warm + 0.9, 'wonder/half'], [T.warm + 0.95, 'wonder'], [T.rest + 0.3, 'calm']],
-    hands: [[[0, 'pinch']], [[0, 'flat']]],
+    hands: [[[0, 'fist']], [[0, 'fist']]],
     play({ t, C }) {
       // (the disc hangs: it sways a little all the time, and swings when the star lands on it)
       C.sway = Math.sin(t * ((2 * Math.PI * 6) / LOOP)) * 2.5 + C.sw * 9 * Math.sin((t - T.sits) * 12) * Math.exp(-Math.max(0, t - T.sits) * 2);
@@ -201,13 +224,15 @@ export const astronomer: Costume = {
       // (the opening: big over her face, the sight hole on her eye, then it swings down and away to her hand)
       if (C.sh > 0.001) {
         const eye = place(P.head, F.rests.head, F.inHead([12, -2, 52])[0]), s = (1 + (BIG - 1) * C.sh) / BIG, u = C.sh;
-        rot = mul(turned(0), [s, 0, 0, 0, s, 0, 0, 0, s]); pos = [pos[0] + (eye[0] - pos[0]) * u, pos[1] + (eye[1] - pos[1]) * u - 26 * Math.sin(Math.PI * u) * (1 - u), pos[2]];
+        rot = mul(turned(0), [s, 0, 0, 0, s, 0, 0, 0, s]); pos = [pos[0] + (eye[0] - pos[0]) * u, pos[1] + (eye[1] + 34 - pos[1]) * u - 26 * Math.sin(Math.PI * u) * (1 - u), pos[2]];
       }
       P.disc = mat(rot, pos); P.lidU = P.disc; P.lidL = P.disc;
       P.alid = mat(mul(rot, turned((C.al ?? 0) * 40)), pos);
       p.eo = Math.max(0, Math.min(1, C.eo)); p.lv = C.eo < 0.985 ? 1 : 0;
-      const s = starAt(t, [pos[0], pos[1]]), tw = 1.35 + 0.15 * Math.sin(t * 9) * s.k;
-      P.star = mat(grown(turned(Math.sin(t * 2) * 8), tw * Math.max(0.001, s.k), tw * Math.max(0.001, s.k)), [s.p[0], s.p[1], 0]); p.stv = s.k > 0.01 ? 1 : 0;
+      const s = starAt(t, [pos[0], pos[1]]), tw = 1.3 + 0.1 * Math.sin(t * 9) * s.k, sq = squash(t), Z = (x: number) => Math.max(0.001, x);
+      P.star = mat(grown(turned(Math.sin(t * 2) * 8 + sq.spin), Z(tw * s.k * sq.x), Z(tw * s.k * sq.y)), [s.p[0], s.p[1] - sq.lift, 0]); p.stv = s.k > 0.01 ? 1 : 0;
+      // (a trail of light behind it while it moves)
+      for (let i = 0; i < TRAIL; i++) { const b = starAt(t - 0.035 * (i + 1), [pos[0], pos[1]]), d = Math.hypot(b.p[0] - s.p[0], b.p[1] - s.p[1]), k = Math.min(1, d / 14) * s.k * (1 - i / TRAIL); P[`tr${i}`] = mat(grown(turned(0), Z(k * (1 - i * 0.12)), Z(k * (1 - i * 0.12))), [b.p[0], b.p[1], 0]); }
     },
   },
 };
