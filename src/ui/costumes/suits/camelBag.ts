@@ -37,35 +37,35 @@ const BANDS: [number, number, string][] = [[0, 0.45, RED.c], [0.45, 0.475, GOLD.
 /** A big diamond with its own heart, woven into it. */
 const gem = (at: (s: number, a: number) => P2, s: number, a: number, h: number, w: number, c: string, heart?: string) => { const D = (k: number) => poly([at(s - h * k, a), at(s, a + w * k), at(s + h * k, a), at(s, a - w * k)]); return fill(D(1), c) + (heart ? fill(D(0.42), heart) : ''); };
 /** Its rim: a thick twisted cord. */
-function cord(P: P2[], w: number): string {
+function cord(P: P2[], w: number, ink?: string): string {
   const L = [0]; for (let i = 1; i < P.length; i++) L.push(L[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
   let twist = ''; for (let l = 6, i = 1; l < L[L.length - 1] - 3; l += 11) { while (L[i] < l) i++; const u = (l - L[i - 1]) / (L[i] - L[i - 1]), x = mix(P[i - 1][0], P[i][0], u), y = mix(P[i - 1][1], P[i][1], u), d = Math.atan2(P[i][1] - P[i - 1][1], P[i][0] - P[i - 1][0]), c = Math.cos(d), n = Math.sin(d), T = (a: number, b: number): P2 => [x + a * c - b * n, y + a * n + b * c]; twist += line(curve([T(-3, w * 1.05), T(-0.6, 0), T(3, -w * 1.05)]), GOLD.sh, 1.5, ' stroke-opacity=".5"'); }
-  return mass([rope(P, P.map(() => w))], GOLD, { dx: -1.5, dy: -3.4, inner: twist, hi: 1.7 });
+  return mass([rope(P, P.map(() => w))], { ...GOLD, ink }, { dx: -1.5, dy: -3.4, inner: twist, hi: 1.7 });
 }
 /** The sack seen from outside. */
-function outside(): string {
+function outside(ink?: string): string {
   const edge = [...arc(1, -Q, Q), ...Array.from({ length: 27 }, (_, i) => cloth(1 - i * 0.026, Q, 0)), ...arc(0.3, Q, -Q), ...Array.from({ length: 27 }, (_, i) => cloth(0.324 + i * 0.026, -Q, 0))], at = (s: number, a: number) => cloth(s, a, 0);
   let woven = BANDS.map(([a, b, c]) => fill(poly([...arc(b, -Q, Q), ...arc(a, Q, -Q)]), c)).join('');
   for (let i = -5; i <= 5; i++) woven += gem(at, 0.612, (i * 2 * Math.PI) / M, 0.082, 0.135, RED.c, GOLD.c) + gem(at, 0.862, ((i + 0.5) * 2 * Math.PI) / M, 0.047, 0.068, MILK);
   // (cloth gathers under the cord, and is pushed together where it sits on the floor)
   const fold = (a: number, s0: number, s1: number, lean: number, w: number) => curve([at(s0, a - w), at(s0, a + w), at((s0 + s1) / 2, a + lean + w * 0.55), at(s1, a + lean * 1.7), at((s0 + s1) / 2, a + lean - w * 0.35)], true);
-  return mass([poly(edge)], RED, { dx: -20, dy: -9, over: woven, dusk: WARM, hi: 3, cast: [fold(-0.92, 0.99, 0.58, 0.1, 0.075), fold(-0.2, 0.99, 0.7, -0.05, 0.06), fold(0.34, 0.99, 0.62, 0.07, 0.07), fold(-0.62, 0.31, 0.5, 0.07, 0.09), fold(0.16, 0.31, 0.47, -0.06, 0.09), poly([...arc(0.975, -Q, Q), ...arc(0.945, Q, -Q)])] }) + cord(arc(1, -Q * 1.02, Q * 1.02), 5.4);
+  return mass([poly(edge)], { ...RED, ink }, { dx: -20, dy: -9, over: woven, dusk: WARM, hi: 3, cast: [fold(-0.92, 0.99, 0.58, 0.1, 0.075), fold(-0.2, 0.99, 0.7, -0.05, 0.06), fold(0.34, 0.99, 0.62, 0.07, 0.07), fold(-0.62, 0.31, 0.5, 0.07, 0.09), fold(0.16, 0.31, 0.47, -0.06, 0.09), poly([...arc(0.975, -Q, Q), ...arc(0.945, Q, -Q)])] }) + cord(arc(1, -Q * 1.02, Q * 1.02), 5.4, ink);
 }
 /** What is seen past its rim: the far wall, dark, darkest down in it. */
-function inside(): string {
+function inside(ink?: string): string {
   const far = (s: number) => arc(s, Q, 3 * Q), all = poly(arc(1, 0, 4 * Q, 0, 80)), at = (s: number, a: number) => cloth(s, a, 0);
   let gems = ''; for (let i = -4; i <= 4; i++) gems += gem(at, 0.862, Math.PI + ((i + 0.5) * 2 * Math.PI) / M, 0.047, 0.068, '#B98A83');
-  return fill(all, DARK) + fill(poly([...far(1), ...far(0.93).reverse()]), '#8E1F3C') + gems + fill(poly([...arc(0.84, Q, 3 * Q), ...arc(1, -Q, Q).map(([x, y]): P2 => [x, y + 6])]), DEEP) + cord(arc(1, Q * 0.98, 3.02 * Q), 5);
+  return fill(all, DARK) + fill(poly([...far(1), ...far(0.93).reverse()]), '#8E1F3C') + gems + fill(poly([...arc(0.84, Q, 3 * Q), ...arc(1, -Q, Q).map(([x, y]): P2 => [x, y + 6])]), DEEP) + cord(arc(1, Q * 0.98, 3.02 * Q), 5, ink);
 }
 /** The rug from above, only half as flat as it will lie: its far half stands up for a moment. */
 const HIGH = 0.4, at0 = (s: number, a: number): P2 => [X + REACH * s * Math.sin(a), REACH * s * HIGH * Math.cos(a)];
-function rug(): string {
+function rug(ink?: string): string {
   const ring = (s: number, dy = 0) => poly(Array.from({ length: 96 }, (_, i) => { const [x, y] = at0(s, (i * 2 * Math.PI) / 96); return [x, y + dy] as P2; }));
   let tufts = '', gems = ''; const N = 52;
   for (let i = 0; i < N; i++) { const a = ((i + 0.5) * 2 * Math.PI) / N, w = 0.043; tufts += fill(poly([at0(0.98, a - w * 0.6), at0(0.98, a + w * 0.6), at0(1.1, a + w), at0(1.085, a), at0(1.1, a - w)]), i % 2 ? '#F2C04A' : '#FFE9BF'); }
   for (let i = 0; i < M; i++) { const a = (i * 2 * Math.PI) / M; gems += gem(at0, 0.612, a, 0.082, 0.135, RED.c, GOLD.c) + gem(at0, 0.862, a + Math.PI / M, 0.047, 0.068, MILK); }
   for (let i = 0; i < 10; i++) gems += gem(at0, 0.29, (i * 2 * Math.PI) / 10, 0.09, 0.2, GOLD.c, RED.c);
-  return fill(ring(1.075, 17), '#16243F', ' fill-opacity=".16"') + tufts + fill(ring(1, 9), '#8E1B38') + BANDS.slice().reverse().map(([, b, c]) => fill(ring(b), c)).join('') + gems + mass([rope(Array.from({ length: 97 }, (_, i) => at0(0.985, (i * 2 * Math.PI) / 96)), Array(97).fill(4.6))], GOLD, { dx: -2, dy: -5, hi: 2 });
+  return fill(ring(1.075, 17), '#16243F', ' fill-opacity=".16"') + (ink ? `<g stroke="${ink}" stroke-width="2.4" stroke-linejoin="round">${tufts}</g>` : '') + tufts + (ink ? fill(ring(1.012, 10.6), ink) : '') + fill(ring(1, 9), '#8E1B38') + BANDS.slice().reverse().map(([, b, c]) => fill(ring(b), c)).join('') + gems + mass([rope(Array.from({ length: 97 }, (_, i) => at0(0.985, (i * 2 * Math.PI) / 96)), Array(97).fill(4.6))], { ...GOLD, ink, inkW: 1 }, { dx: -2, dy: -5, hi: 2 });
 }
 
 const STAGES = Array.from({ length: 13 }, (_, i) => i / 12 * 1.12);
@@ -75,15 +75,15 @@ function found(x: number, y: number, side: 1 | -1): [s: number, a: number, m: nu
   let lo = 0.28, hi = 1.12; for (let i = 0; i < 24; i++) { const s = (lo + hi) / 2, [a] = on(s); if (cloth(s, a, 0)[1] > y) lo = s; else hi = s; }
   const s = (lo + hi) / 2, [a, m] = on(s); return [s, a, m];
 }
-/** Its three pictures. Params: `fall`; `sack`, `well`, `rug`: how much of each shows; `lift`: the rug's edge, thrown up; `pushL`, `pushR`: somebody inside. */
-export function bagPieces(): { rug: Art; inside: Art; outside: Art } {
+/** Its three pictures. Params: `fall`; `sack`, `well`, `rug`: how much of each shows; `lift`: the rug's edge, thrown up; `pushL`, `pushR`: somebody inside. `ink`: a drawn line round all of it. */
+export function bagPieces(ink?: string): { rug: Art; inside: Art; outside: Art } {
   const lies = (box: [number, number, number, number], side: 1 | -1): Art['keys'] => { const seen = new Map<string, [number, number, number]>(); return { by: 'fall', at: STAGES, to: (f, i, j) => { const k = `${i.toFixed(4)},${j.toFixed(4)}`; let q = seen.get(k); if (!q) seen.set(k, (q = found(box[0] + box[2] * i, box[1] + box[3] * j, side))); return cloth(q[0], q[1], f, q[2]); } }; };
   const O: [number, number, number, number] = [X - 138, 42, 276, 202], I: [number, number, number, number] = [X - 127, 24, 254, 76], R: [number, number, number, number] = [X - 170, -72, 340, 152], all = { on: 'bag', placed: true, plain: true } as const, push = (d: number) => (_: V3, x: number, y: number): V3 => [d * 17 * Math.exp(-(((y - 146) / 40) ** 2)) * soft((d * (x - X)) / 110), 0, 0];
   const polar = (x: number, y: number) => { const u = (x - X) / REACH, v = y / (REACH * HIGH); return [Math.hypot(u, v), Math.atan2(u, v)]; };
   return {
-    rug: { ...all, name: 'rug', svg: rug(), box: R, cols: 40, rows: 18, fade: 'rug', keys: { by: 'fall', at: STAGES, to: (f, i, j) => { const [s, a] = polar(R[0] + R[2] * i, R[1] + R[3] * j); return cloth(s, a, f); } }, morph: [{ by: 'lift', d: (_, x, y) => [0, -(Math.min(1.1, polar(x, y)[0]) ** 4), 0] }] },
-    inside: { ...all, name: 'inside', svg: inside(), box: I, cols: 24, rows: 8, fade: 'well', keys: lies(I, -1) },
-    outside: { ...all, name: 'outside', svg: outside(), box: O, cols: 30, rows: 20, fade: 'sack', keys: lies(O, 1), morph: [{ by: 'pushL', d: push(-1) }, { by: 'pushR', d: push(1) }] },
+    rug: { ...all, name: 'rug', svg: rug(ink), box: R, cols: 40, rows: 18, fade: 'rug', keys: { by: 'fall', at: STAGES, to: (f, i, j) => { const [s, a] = polar(R[0] + R[2] * i, R[1] + R[3] * j); return cloth(s, a, f); } }, morph: [{ by: 'lift', d: (_, x, y) => [0, -(Math.min(1.1, polar(x, y)[0]) ** 4), 0] }] },
+    inside: { ...all, name: 'inside', svg: inside(ink), box: I, cols: 24, rows: 8, fade: 'well', keys: lies(I, -1) },
+    outside: { ...all, name: 'outside', svg: outside(ink), box: O, cols: 30, rows: 20, fade: 'sack', keys: lies(O, 1), morph: [{ by: 'pushL', d: push(-1) }, { by: 'pushR', d: push(1) }] },
   };
 }
 /** Where its tassels are tied: the two sides of the rim. */
