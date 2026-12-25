@@ -2,30 +2,36 @@
 // hair and beard closed into one clean edge where the hood covers his ears, and acted: the heavy line of his upper lids
 // moves like a brow (up at the nose for a worry, down over a tired eye, shut), his mouth has the scene's own shapes.
 // The shape of his face, his eyes, his nose and his beard stay as they are.
-import { curve, fill, inside, patched, leaf, oval, poly, rope, shift, soften, type P2 } from '../costume3d';
+import { curve, fill, inside, nid, patched, leaf, oval, poly, rope, shift, soften, type P2 } from '../costume3d';
 import { COSTUME_KIT } from '../figure';
 import type { Fig } from './common';
 
 export interface Acting {
   /** Wide open for joy (`cheer`), open in alarm (`gasp`), or on its way to one of these (`part`, `oh`), blowing, teeth on
-   *  teeth (`grit`): on top of `xp` 'excited' or 'wow'. Turned down (`worry`, `sob`), closed: `smile`, `flat`, drawn to one
-   *  `side`: on top of 'think'. */
-  mouth?: 'cheer' | 'gasp' | 'part' | 'oh' | 'blow' | 'grit' | 'worry' | 'sob' | 'smile' | 'flat' | 'side';
+   *  teeth (`grit`), all teeth in a broad smile (`grin`): on top of `xp` 'excited' or 'wow'. Turned down (`worry`, `sob`), closed: `smile`, `flat`, drawn to one
+   *  `side`, small and sulky (`pout`), not sure of itself (`wobble`): on top of 'think'. */
+  mouth?: 'cheer' | 'gasp' | 'part' | 'oh' | 'blow' | 'grit' | 'grin' | 'worry' | 'sob' | 'smile' | 'flat' | 'side' | 'pout' | 'wobble';
   /** How far each upper lid is down, at the nose and at the outer corner (0 open, 1 shut), and how much its line is arched;
    *  `shut`: there it closes. */
   lids?: { l: [number, number]; r: [number, number]; arch?: number; shut?: boolean };
+  /** How far the cheeks push each lower lid up (0..1): a smile that reaches the eyes, or a hard squint. */
+  low?: [number, number];
+  /** Brows, for the eye on the picture's left and on its right: how high (units), how much higher the end at the nose is than the other (below 0: set, determined), how round (0..1). One costume has them in all its faces or in none. */
+  brow?: [Brow, Brow];
 }
+export type Brow = [up: number, tilt: number, arch: number];
 const HAIR = '#3A2A22', LASH = '#22160F', D = Math.PI / 180;
 
 const blend = (a: string, b: string, t: number) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
 
 type Mouth = NonNullable<Acting['mouth']>;
 /** Mouths that are one line, and open ones: the outline, how far down the teeth come, the tongue (`grit`: teeth on teeth). */
-const LINES: Partial<Record<Mouth, string>> = { worry: 'M-7,43.5 Q3,34 17,40.5', sob: 'M-8,45 Q-3,37.5 4,40.5 Q11,43.5 17,42', smile: 'M-7.5,37 Q5,47.5 18.5,34.5', flat: 'M-4,40.5 Q5,41 14,39.5', side: 'M-7,41.5 Q6,45 17,35.5' };
+const LINES: Partial<Record<Mouth, string>> = { worry: 'M-7,43.5 Q3,34 17,40.5', sob: 'M-8,45 Q-3,37.5 4,40.5 Q11,43.5 17,42', smile: 'M-7.5,37 Q5,47.5 18.5,34.5', flat: 'M-4,40.5 Q5,41 14,39.5', side: 'M-7,41.5 Q6,45 17,35.5', pout: 'M-2,42.5 Q5,35.5 12,40', wobble: 'M-9,41.5 Q-5,36.5 -1,40 Q3,43.5 7,39.5 Q11,35.5 17,39' };
 const OPEN: Partial<Record<Mouth, [string, number, [number, number, number, number]]>> = {
   cheer: ['M-13,32 Q5,31 26,27 Q27,52 8,53 Q-13,51 -13,32 Z', 11, [8, 53, 12, 7]], gasp: ['M-10,46 Q-12,31 5,29.5 Q24,28 22.5,45 Q20,52 6,52.5 Q-8,52.5 -10,46 Z', 8, [7, 54, 10.5, 6]],
   part: ['M-9,35 Q6,34 21,31.5 Q22,43 8,44 Q-8,44 -9,35 Z', 9.5, [8, 46, 9, 4]], oh: ['M-3,43 Q-4,35 6,34 Q17,33 16,42 Q14,46 6,46 Q-2,46.5 -3,43 Z', 0, [7, 48, 7, 4]],
   blow: ['M1,41 Q1,35 7,35 Q13,35 13,41 Q13,46.5 7,46.5 Q1,46.5 1,41 Z', 0, [7, 52, 1, 1]], grit: ['M-10,36 Q-9,32.5 -4,32.5 Q8,32 19,30 Q24,30 23.5,36 Q23,43.5 18,44.5 Q6,47 -5,46 Q-10,45 -10,36 Z', 24, [7, 60, 1, 1]],
+  grin: ['M-14,32.5 Q6,36.5 27.5,27 Q26,42.5 9,45.5 Q-9,47 -14,32.5 Z', 24, [7, 64, 1, 1]],
 };
 const BITE = '<path d="M-14,39.6 Q6,40 27,36.6" fill="none" stroke="#B9A9A4" stroke-width="2.2"/>', inMouth = (m: Mouth) => { const [, teeth, [x, y, a, b]] = OPEN[m]!; return `<rect x="-17" y="26" width="46" height="${teeth}" rx="3" fill="#fff"/>${m === 'grit' ? BITE : ''}<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="#F15A5A"/>`; };
 /** His mouth of a feeling (figure.ts: `wow` and `excited` for an open one, `think` and `dua` for a line) made another. */
@@ -48,11 +54,11 @@ function plainMouth(h: string, lip: string, m: Mouth): string {
 }
 
 type Lid = { skin: string; fold: string; edge: string };
-/** An upper lid over an eye (figure.ts: 30 by 40, round (±19.5, -2); `X`: where the turned head has it): the skin that comes
+/** An upper lid over an eye (figure.ts: 30 by 40, round (`cx`, -2): nearer the nose under a scarf; `X`: where the turned head has it): the skin that comes
  *  down, the crease where it folds in, and its lashes along the edge, wherever that is; open, it is the line he always has.
  *  Past `shut` nothing of the eye is left, and in a laugh the cheeks push it up: no crease. */
-function lidOf(d: -1 | 1, X: (x: number) => number, [inn, out]: [number, number], arch: number, shut: boolean): Lid {
-  const cx = d * 19.5, w = shut ? 2 : 0, R = 16.2 + w, top = -23.6 - w, low = 19.4 + w, N = 48, dome: P2[] = [], edge: P2[] = [], run: [P2, number][] = [];
+function lidOf(d: -1 | 1, cx: number, X: (x: number) => number, [inn, out]: [number, number], arch: number, shut: boolean): Lid {
+  const w = shut ? 2 : 0, R = 16.2 + w, top = -23.6 - w, low = 19.4 + w, N = 48, dome: P2[] = [], edge: P2[] = [], run: [P2, number][] = [];
   for (let i = 0; i <= N; i++) {
     const k = -0.99 * Math.cos((Math.PI * i) / N), u = (k / 0.99 + 1) / 2, x = X(cx + d * k * R), ring = Math.sqrt(1 - k * k), y0 = top + R - R * ring, y1 = low - R + R * ring, want = top + (low - top) * (inn + (out - inn) * u) - arch * 13 * (1 - k * k), y = Math.max(y0, Math.min(y1, want));
     dome.push([x, y0]); edge.push([x, shut ? y1 : y]);
@@ -66,12 +72,16 @@ function lidOf(d: -1 | 1, X: (x: number) => number, [inn, out]: [number, number]
  *  its one hard shade, and the hood's shade over the brow (`gloom`; '' for a bare head: his ears and his hair stay). All of that is laid under his eyes: they stay clear. */
 export function suitFace(h: string, f: Fig, deg: number, gloom: string, act: Acting = {}): string {
   const bare = !gloom;
+  // (the pin of her own scarf stays in the drawer: a suit has its own opening, and the pin looked out at its rim as a yellow dot)
+  h = h.replace(/<circle[^>]*fill="#FFC800"[^>]*\/>/g, '');
   // (a clean-shaven face's nose: its own darker skin, only lifted towards the light it now stands in)
   h = h.replace(/(<rect x="-9" y="[\d.]+" width="18" height="15" rx="7\.5" fill=")(#\w{6})/g, (_, a: string, c: string) => a + blend(c, COSTUME_KIT.skin[f.skin][0], 0.42));
   const [skin, shade] = COSTUME_KIT.skin[f.skin]; h = mouthed(h, shade, act.mouth);
   // (the turned head: its near side, its far side, and the beard over both)
   const all = [...h.slice(0, Math.max(0, h.indexOf('class="fg-eyes'))).matchAll(/<path d="([^"]+)" fill="(#\w{6})"\/>/g)], sides = all.filter((q) => q[2] === skin), face = sides[sides.length - 1], top = all[all.length - 1];
   if (!face) return h;
+  // (in a scarf the face is a window of its own, moved and narrowed as she turns: what is laid on it later goes with it)
+  const put = /<g transform="(translate\(-?[\d.]+ [\d.]+\) scale\([\d.]+ 1\) translate\(0 -[\d.]+\))"><g data-p="o"><g transform="matrix\(1 0 0 1 0 0\)">$/.exec(h.slice(0, face.index))?.[1], laid = (svg: string) => (put ? `<g transform="${put}">${svg}</g>` : svg);
   const beard = top.index > face.index ? top : null, a = beard ? beard.index : face.index + face[0].length, from = a + (beard ? beard[0].length : 0), ny = +(/<rect x="-(?:10|9)" y="([\d.]+)"/.exec(h)?.[1] ?? 13), nx = 9 + +(/translate\((-?[\d.]+) [\d.]+\) scale\([\d.]+ 1\) translate\(0 -[\d.]+\)">(?:<g transform="matrix\([^)]*\)">)?<g data-p="n"/.exec(h)?.[1] ?? -28.6), hood = (c: string) => (bare ? '' : `<path fill-rule="evenodd" d="${gloom}" fill="${c}" fill-opacity=".42"/>`), whole = sides.map((q) => q[1]).join('');
   const side = curve([[60, -70], [28, -34], [20.5, -14], [21.5, 1], [19, 11], [12, 18], [2, 22], [0, 40], [70, 40]], true), nose = poly(oval(nx, ny + 11, 6.4, 7.6, 40));
   const lit = fill(whole, '#FFC9AC') + fill(shift(whole, 3.4, 2.4), skin) + fill(side, shade), cheek = inside(whole, lit + (beard ? fill(nose, shade) : '') + hood('#8E2C2C'));
@@ -86,11 +96,15 @@ export function suitFace(h: string, f: Fig, deg: number, gloom: string, act: Act
     const own = [...after.slice(after.lastIndexOf('data-p="m"')).matchAll(new RegExp(`<path d="([^"]+)" fill="${hair}"/>`, 'g'))].map((q) => q[1]), whole = bare ? own : [...own, burn(-1, [56, 60, 63, 64.5, 64, 64]), burn(1, [50, 57, 62.5, 64, 63, 62])];
     after = after.replace(/<\/g><\/g>$/, `${whole.map((d) => inside(d, fill(d, hair) + fill(dark, hairDark))).join('')}</g></g>`);
   }
-  if (act.lids) {
-    const { l, r, arch = 0, shut = false } = act.lids, E = [...after.matchAll(/translate\((-?[\d.]+) -?[\d.]+\) scale\(([\d.]+) 1\) translate\((-?[\d.]+) -?[\d.]+\)"><g class="fg-eyes/g)];
-    const L = ([-1, 1] as const).flatMap((d) => { const e = E.find((q) => Math.sign(+q[3]) === -d); return e ? [lidOf(d, (x) => +e[1] + +e[2] * (x + +e[3]), d < 0 ? l : r, arch, shut && (d < 0 ? l[0] + l[1] : r[0] + r[1]) > 1)] : []; }); // (one eye can be shut, the other look)
-    const art = inside(whole, L.map((q) => patched(q.skin, lit + hood('#8E2C2C')) + fill(q.fold, '#C9684A') + fill(q.edge, LASH)).join('')), n = after.indexOf('data-p="n"'), nose = n < 0 ? after.length - 8 : after.lastIndexOf('<g transform="translate(', n); // (straight from the front it has no nose of its own: over all of it, before its last two ends)
-    after = after.slice(0, nose).replace(/<path d="M-?\d\.\d+,-12\.81[^"]*" fill="#22160F"\/>/g, '') + art + after.slice(nose);
+  if (act.lids || act.low || act.brow) {
+    const { l, r, arch = 0, shut = false } = act.lids ?? { l: [0, 0], r: [0, 0] }, E = [...after.matchAll(/(?:translate\((-?[\d.]+) 0\) scale\(([\d.]+) 1\) translate\(-?[\d.]+ 0\) )?translate\((-?[\d.]+) -?[\d.]+\) scale\(([\d.]+) 1\) translate\((-?[\d.]+) -?[\d.]+\)"><g class="fg-eyes/g)];
+    const mid = [...after.matchAll(/<rect x="(-?[\d.]+)" y="-22" width="30" height="40"/g)].map((q) => +q[1] + 15), eyes = ([-1, 1] as const).flatMap((d) => { const e = E.find((q) => Math.sign(+q[5]) === -d); return e ? [{ d, cx: mid.find((x) => Math.sign(x) === d) ?? d * 19.5, X: (x: number) => { const q = +e[3] + +e[4] * (x + +e[5]); return e[1] ? +e[1] + +e[2] * (q - +e[1]) : q; } }] : []; });
+    const L = act.lids ? eyes.map(({ d, cx, X }) => lidOf(d, cx, X, d < 0 ? l : r, arch, shut && (d < 0 ? l[0] + l[1] : r[0] + r[1]) > 1)) : []; // (one eye can be shut, the other look)
+    // (the lower lid: his cheek comes up over the eye, a crease under it)
+    const up = (act.low ? eyes : []).map(({ d, cx, X }) => { const k = act.low![d < 0 ? 0 : 1], y = 19 - 17 * k, e = [-17, -12, -6, 0, 6, 12, 17].map((x): P2 => [X(cx + x), y + 5.5 * (x / 17) ** 2]); return k > 0.02 ? { skin: poly([...soften(e, 4), [X(cx + 17), 26], [X(cx - 17), 26]]), edge: leaf(soften(e.slice(1, -1).map(([x, y]): P2 => [x, y + 0.6]), 5), 1.8, true), fold: leaf(soften([-9, 0, 9].map((x): P2 => [X(cx + x), y + 8 + 2.5 * k + 3 * (x / 9) ** 2]), 6), 2, true) } : null; }).filter((q) => q !== null);
+    const brows = (act.brow ? eyes : []).map(({ d, cx, X }) => { const [lift, tilt, round] = act.brow![d < 0 ? 0 : 1], P = [-1, -0.45, 0.2, 0.75, 1.12].map((u): P2 => [X(cx + d * u * 14.5), -31 - lift - 5.5 * round * (1 - u * u) + (tilt * 0.5) * u]); const Q = soften(P, 6), m = Q.length - 1; return rope(Q, Q.map((_, i) => { const t = i / m; return Math.max(0.3, (1.5 + 1.6 * Math.sin(Math.min(1, t * 2.4 + 0.25) * Math.PI / 2)) * (1 - t ** 3)); })); });
+    const on = nid(), art = `<clipPath id="${on}"><path d="${whole}"${put ? ` transform="${put}"` : ''}/></clipPath><g clip-path="url(#${on})">` + (up.map((q) => patched(q.skin, laid(lit)) + fill(q.fold, '#D9805F', ' fill-opacity=".8"') + fill(q.edge, '#B5573F')).join('') + L.map((q) => patched(q.skin, laid(lit + hood('#8E2C2C'))) + fill(q.fold, '#C9684A') + fill(q.edge, LASH)).join('') + brows.map((d) => fill(d, '#3A2019')).join('')) + '</g>', n = after.indexOf('data-p="n"'), nose = n < 0 ? after.length - 8 : after.lastIndexOf('<g transform="translate(', n); // (straight from the front it has no nose of its own: over all of it, before its last two ends)
+    after = after.slice(0, nose).replace(act.lids ? /<path d="M-?\d\.\d+,-12\.81[^"]*" fill="#22160F"\/>/g : /(?!)/g, '') + art + after.slice(nose);
   }
   return h.slice(0, a) + cheek + hairs + after;
 }

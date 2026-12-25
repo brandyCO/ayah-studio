@@ -4,6 +4,7 @@
 import { setAnime, setClean, type Fig } from '../src/ui/figure';
 import { costume, filmOf, wear } from '../src/ui/costumes/kit/all';
 import { lay, laid, see, shows, solid } from '../src/ui/rig/mesh';
+import { passes, rgb } from '../src/ui/rig/flat';
 import { Player } from '../src/ui/rig/film';
 import { pack } from '../src/ui/rig/pack';
 import { Painter, texture } from '../src/ui/rig/webgl';
@@ -21,14 +22,24 @@ for (const p of D.parts) for (const c of [p.pic, p.kind === 'strip' ? p.other : 
 const drawMs = performance.now() - t0 - cutMs, at = D.parts.map(laid), view = (M: typeof mover.moved) => see(M, D.rests, 1, 0, seen); let seen: ReturnType<typeof see> | undefined;
 const film = filmOf(suit), player = new Player(film);
 const hide = new Set((q.get('hide') ?? '').split(',')), only = q.get('only')?.split(',');
+const flat = cos.flat?.map(rgb);
 function draw(t: number, k: number, x: number, y: number) {
   const M = q.get('film') ? player.to(t) : (seen = view(mover.to(t)));
   D.parts.forEach((p, i) => {
     if (!shows(p, M.p) || hide.has(p.name) || (only && !only.includes(p.name))) return;
-    lay(p, M, at[i]); brush.begin(k, x, y);
-    brush.part(p, pics.get(p.pic.svg)!, at[i], at[i].a, solid(p, M.p), p.kind === 'strip' ? p.shade?.tint : undefined);
-    if (p.kind === 'strip' && p.other) brush.part(p, pics.get(p.other.svg)!, at[i], at[i].b!, solid(p, M.p));
+    lay(p, M, at[i]);
   });
+  for (const s of passes(M.p, flat)) {
+    brush.begin(k, x + s.dx * k, y); brush.between(k, y, s.from, s.to); let whole = true;
+    D.parts.forEach((p, i) => {
+      if (!shows(p, M.p) || hide.has(p.name) || (only && !only.includes(p.name))) return;
+      const tint = p.plain ? undefined : s.tint;
+      if (s.cut !== undefined && whole !== !!p.plain) { whole = !!p.plain; brush.between(k, y, s.from, whole ? s.to : s.cut); }
+      brush.part(p, pics.get(p.pic.svg)!, at[i], at[i].a, solid(p, M.p), tint ?? (p.kind === 'strip' ? p.shade?.tint : undefined));
+      if (p.kind === 'strip' && p.other) brush.part(p, pics.get(p.other.svg)!, at[i], at[i].b!, solid(p, M.p), tint);
+    });
+  }
+  brush.between(k, y);
 }
 const bg = (q.get('bg') ?? paper).match(/../g)?.map((h) => parseInt(h, 16) / 255) as [number, number, number] | undefined; // (`&bg=`: a colour)
 const size = (w: number, h: number) => { cv.width = w; cv.height = h; };

@@ -9,7 +9,7 @@ export type P3 = [number, number, number];
 const RAD = Math.PI / 180;
 const f1 = (v: number) => String(Math.round(v * 100) / 100);
 let uid = 0;
-const nid = () => `c3${(++uid).toString(36)}`;
+export const nid = () => `c3${(++uid).toString(36)}`;
 
 /** How a body stands: its hips moved to his left (units, the weight on that leg) and its chest over them, the hips' and
  *  the shoulders' own slant (how far each unit to his left goes down). All of it runs out at the soles. */
@@ -294,7 +294,8 @@ export function rope(P: P2[], W: number[], open = false, flat?: number): string 
 export const shift = (d: string | undefined, x: number, y: number) => (d ?? '').replace(/A[\d.]+,[\d.]+ \d+ \d \d |(-?[\d.]+),(-?[\d.]+)/g, (m, a, b) => (a === undefined ? m : `${f1(+a + x)},${f1(+b + y)}`));
 
 // ---------- paint
-export interface Tone { c: string; sh: string; op: number; /** Its lit edge, towards the light. */ hi?: string }
+export interface Tone { c: string; sh: string; op: number; /** Its lit edge, towards the light. */ hi?: string;
+  /** A drawn line round it, and how broad (1.3); the light thrown back on the far border of its shade (kit/stuff.ts). */ ink?: string; inkW?: number; back?: string }
 /** The same drawing in its own darker colours. */
 const dusk = (svg: string, by: P3 = [0.87, 0.73, 0.83]) => svg.replace(/#([0-9A-Fa-f]{6})/g, (_, h) => `#${by.map((k, i) => Math.round(parseInt(h.slice(i * 2, i * 2 + 2), 16) * k).toString(16).padStart(2, '0')).join('')}`);
 /** Several outlines as one: a mask, since Chromium joins the paths of a clip by geometry and now and then loses the part
@@ -306,13 +307,19 @@ const held = (id: string, S: string[]) => `${S.length > 1 ? 'mask' : 'clip-path'
  *  only: what lies over it and darkens it (`cast`) is joined to its own dark side, never laid on it twice; `lit` keeps the
  *  dark side away where the piece runs on into another (a shoulder into its sleeve). `over`: a pattern whose own colours
  *  turn to their own darker ones in the shade, so gold and cream never go grey under it. */
-export function mass(shapes: (string | undefined)[], t: Tone, o: { inner?: string; dx?: number; dy?: number; cut?: string; under?: string; over?: string; cast?: (string | undefined)[]; lit?: (string | undefined)[]; /** How `over`'s colours darken (red, green, blue). */ dusk?: P3; /** How broad its lit edge is (0: none). */ hi?: number } = {}): string {
-  const S = shapes.filter((d): d is string => !!d);
+export function mass(shapes: (string | undefined)[], t: Tone, o: { inner?: string; dx?: number; dy?: number; cut?: string; under?: string; over?: string; cast?: (string | undefined)[]; lit?: (string | undefined)[]; /** How `over`'s colours darken (red, green, blue). */ dusk?: P3; /** How broad its lit edge is (0: none). */ hi?: number;
+  /** Where the light really ends on it, instead of its own outline moved aside: the outlines of all that is in the shade. */ dark?: (string | undefined)[]; /** Darkest of all, where the light never gets (under a chin, between two legs). */ deep?: (string | undefined)[];
+  /** The brightest place: x, y, how far it reaches. */ glow?: [number, number, number]; /** What shines or stands up in the light; drawn over all: folds, hairs, seams. */ shine?: string; marks?: string } = {}): string {
+  const S = shapes.filter((d): d is string => !!d), on = (L?: (string | undefined)[]) => (L ?? []).filter(Boolean) as string[];
   if (!S.length) return '';
-  const a = nid(), b = nid(), P = (x: string) => S.map((d) => `<path d="${d}"${x}/>`).join(''), dx = o.dx ?? -5, dy = o.dy ?? -5;
-  const e = nid(), hw = t.hi ? o.hi ?? 2.6 : 0, edge = hw ? `<mask id="${e}" maskUnits="userSpaceOnUse" x="-260" y="-260" width="520" height="620"><rect x="-260" y="-260" width="520" height="620" fill="#fff"/><g transform="translate(${f1(hw * 0.8)} ${f1(hw)})">${P(' fill="#000"')}</g><rect x="-260" y="-260" width="520" height="620" fill="#000" mask="url(#${b})"/></mask>` : '';
-  let g = `${union(a, S)}${edge}<mask id="${b}" maskUnits="userSpaceOnUse" x="-260" y="-260" width="520" height="620"><rect x="-260" y="-260" width="520" height="620" fill="#fff"/><g transform="translate(${f1(dx)} ${f1(dy)})">${P(' fill="#000"')}</g>${(o.lit ?? []).filter(Boolean).map((d) => `<path d="${d}" fill="#000"/>`).join('')}${(o.cast ?? []).filter(Boolean).map((d) => `<path d="${d}" fill="#fff"/>`).join('')}</mask>`
-    + `<g ${held(a, S)}>${P(` fill="${t.c}"`)}${o.inner ?? ''}${hw ? `<rect x="-260" y="-260" width="520" height="620" fill="${t.hi}" mask="url(#${e})"/>` : ''}${o.under ?? ''}<rect x="-260" y="-260" width="520" height="620" fill="${t.sh}" fill-opacity="${t.op}" mask="url(#${b})"/>${o.over ? `${o.over}<g mask="url(#${b})">${dusk(o.over, o.dusk).replace(/id="(\w+)"/g, 'id="$1d"').replace(/url\(#(\w+)\)/g, 'url(#$1d)')}</g>` : ''}</g>`;
+  const a = nid(), b = nid(), P = (x: string) => S.map((d) => `<path d="${d}"${x}/>`).join(''), dx = o.dx ?? -5, dy = o.dy ?? -5, ALL = '<rect x="-260" y="-260" width="520" height="620"', MASK = 'maskUnits="userSpaceOnUse" x="-260" y="-260" width="520" height="620"', each = (L: string[], c: string) => L.map((d) => `<path d="${d}" fill="${c}"/>`).join('');
+  const e = nid(), hw = t.hi ? o.hi ?? 2.6 : 0, edge = hw ? `<mask id="${e}" ${MASK}>${ALL} fill="#fff"/><g transform="translate(${f1(hw * 0.8)} ${f1(hw)})">${P(' fill="#000"')}</g>${ALL} fill="#000" mask="url(#${b})"/></mask>` : '';
+  const gl = nid(), glow = o.glow && t.hi ? `<radialGradient id="${gl}" gradientUnits="userSpaceOnUse" cx="${f1(o.glow[0])}" cy="${f1(o.glow[1])}" r="${f1(o.glow[2])}"><stop offset="0" stop-color="${t.hi}" stop-opacity=".62"/><stop offset=".5" stop-color="${t.hi}" stop-opacity=".28"/><stop offset="1" stop-color="${t.hi}" stop-opacity="0"/></radialGradient>${ALL} fill="url(#${gl})"/>` : '';
+  const c = nid(), back = t.back ? `<mask id="${c}" ${MASK}>${ALL} fill="#fff" mask="url(#${b})"/><g transform="translate(-3.4 -1.6)">${P(' fill="#000"')}</g></mask>` : '', l = nid(), shine = o.shine ? `<mask id="${l}" ${MASK}>${ALL} fill="#fff"/>${ALL} fill="#000" mask="url(#${b})"/></mask>` : '';
+  let g = `${union(a, S)}${edge}<mask id="${b}" ${MASK}>${o.dark ? each(on(o.dark), '#fff') : `${ALL} fill="#fff"/><g transform="translate(${f1(dx)} ${f1(dy)})">${P(' fill="#000"')}</g>`}${each(on(o.lit), '#000')}${each(on(o.cast), '#fff')}</mask>${back}${shine}`
+    + `<g ${held(a, S)}>${P(` fill="${t.c}"`)}${glow}${o.inner ?? ''}${hw ? `${ALL} fill="${t.hi}" mask="url(#${e})"/>` : ''}${o.shine ? `<g mask="url(#${l})">${o.shine}</g>` : ''}${o.under ?? ''}${ALL} fill="${t.sh}" fill-opacity="${t.op}" mask="url(#${b})"/>${o.over ? `${o.over}<g mask="url(#${b})">${dusk(o.over, o.dusk).replace(/id="(\w+)"/g, 'id="$1d"').replace(/url\(#(\w+)\)/g, 'url(#$1d)')}</g>` : ''}`
+    + `${o.deep ? on(o.deep).map((d) => `<path d="${d}" fill="${t.sh}" fill-opacity="${t.op}"/>`).join('') : ''}${t.back ? `${ALL} fill="${t.back}" mask="url(#${c})"/>` : ''}${o.marks ?? ''}</g>`;
+  if (t.ink) g = P(` fill="${t.ink}" stroke="${t.ink}" stroke-width="${f1((t.inkW ?? 1.3) * 2)}" stroke-linejoin="round"`) + g;
   // `cut`: a hole through it (a hood's opening).
   if (o.cut) { const c = nid(); g = `<clipPath id="${c}"><path clip-rule="evenodd" d="M-260,-260H260V360H-260Z${o.cut}"/></clipPath><g clip-path="url(#${c})">${g}</g>`; }
   return g;
