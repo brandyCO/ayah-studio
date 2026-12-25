@@ -136,6 +136,17 @@ export function sparkPic(id: string, at: [number, number], U: number, night = tr
   return { svg, box: [x - 7 * U, y - 7 * U, 14 * U, 14 * U] };
 }
 
+/** An empty star waiting to be lit (the 7-day promise's path): a gold outline with a faint wash inside, lying on the floor
+ *  (the moment squashes it flat), pale gold at night, deeper gold by day so it reads on a pale screen. */
+export function starOutlinePic(id: string, at: [number, number], U: number, night = true): Pic {
+  const [x, y] = at, line = night ? '#F4CF73' : '#B8860B', wash = night ? '#F4CF73' : '#E8B23A';
+  const star = (r: number, w: number) => `M0 ${-r} C${w} ${-w} ${w} ${-w} ${r} 0 C${w} ${w} ${w} ${w} 0 ${r} C${-w} ${w} ${-w} ${w} ${-r} 0 C${-w} ${-w} ${-w} ${-w} 0 ${-r} Z`;
+  const svg = `<g transform="translate(${x} ${y}) scale(${U})">
+<path d="${star(5.8, 1.35)}" fill="${wash}" fill-opacity="${night ? 0.16 : 0.22}" stroke="${line}" stroke-width="${night ? 1.25 : 1.35}" stroke-linejoin="round" stroke-opacity="${night ? 0.85 : 0.95}"/>
+</g>`; void id;
+  return { svg, box: [x - 7 * U, y - 7 * U, 14 * U, 14 * U] };
+}
+
 export function windPic(id: string, at: [number, number], U: number, curl: boolean, night: boolean): Pic {
   const [x, y] = at, col = night ? '#D7E6F7' : '#55759E', op = night ? 0.72 : 0.95;
   const d = curl ? 'M-38 3 C-22 -1 -6 5 10 1 C20 -1.6 28 -5 28 -11 C28 -16 22 -17 20.5 -13' : 'M-40 1 C-20 -2.4 4 3 34 -0.6';

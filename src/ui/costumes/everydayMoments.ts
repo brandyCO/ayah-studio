@@ -844,60 +844,127 @@ function fire7With(R: DayRig, aim: Aim): Moment {
  *  wave of light runs along them and their eyes follow it to the seventh, which answers a little brighter; they look up at
  *  you, breathe in (the seven swell with the breath) and out with a content smile, eyes softly shut, then open to you; each
  *  their own small sign. No flame; nothing raised, nothing joined: no pose of prayer or of an oath. */
-function promise(R: DayRig): Moment {
-  const S = sides(R), n = S.near, f = S.far, who = R.who, k = R.k, kid = who === 'boy' || who === 'girl';
+/** The 7-day promise, made (about 2.3 s, no flame): a beginning, not a prize. Seven EMPTY stars appear in a path going off
+ *  to one side, day 1 nearest; the eyes run along it to the far end, a small "oh, that's long" (brows up, a swallow); then to
+ *  you, and the decision: a firm small nod and a set smile. ONE real step, with weight, onto the first star: it lights under the
+ *  foot with a bounce, a soft light runs once along the outlines to the seventh, which blinks back. They end standing on day 1,
+ *  turned to the path, looking back at you: "coming?". Each their own: the man pushes up a sleeve, the woman beckons, the boy
+ *  bounces ready to run, the girl settles her glasses and points ahead. Eyes open but for blinks; nothing raised or joined. */
+function promise(R: DayRig): Moment { return aimed(R, (aim) => promiseWith(R, aim)); }
+function promiseWith(R: DayRig, aim: Aim): Moment {
+  const S = sides(R), n = S.near, f = S.far, who = R.who, k = R.k, fc = S.face, kid = who === 'boy' || who === 'girl', D = Math.PI / 180;
   const ss = (u: number) => { const v = Math.min(1, Math.max(0, u)); return v * v * (3 - 2 * v); };
   const bump = (t: number, at: number, w: number) => { const u = (t - at) / w; return u <= -1 || u >= 1 ? 0 : 0.5 + 0.5 * Math.cos(Math.PI * u); };
-  const G = R.rest.ground, cx = R.rest.pelvis[0], sp = (kid ? 29 : 35) * k, len = 2.35;
-  // ---- where the lights are and when: woken 0.06 s apart, the wave 0.08 s apart, the breath in and out
-  const P = (j: number): [number, number] => [cx + (j - 3) * sp, G + 14 * k + 6 * k * (1 - ((j - 3) / 3) ** 2)];
-  const wake = (j: number) => 0.08 + 0.06 * j, wave = (j: number) => 0.52 + 0.075 * j, seventh = wave(6);
-  const breath = (t: number) => ss((t - 1.12) / 0.36) * (1 - ss((t - 1.52) / 0.42));
-  const xOf = (j: number) => P(j)[0] / (3 * sp); // -1 .. 1 across the row
-  const r = R.rest.arms;
+  const sx = (i: 0 | 1) => -S.out[i], pa: 0 | 1 = sx(0) === fc ? 0 : 1; // (the arm on the path's side)
+  const A0 = R.rest.ankle, L: 0 | 1 = A0[0][0] * fc > A0[1][0] * fc ? 0 : 1, T: 0 | 1 = L ? 0 : 1; // (the foot nearer the path leads)
+  const G = R.rest.ground, STEP = (kid ? 25 : 29) * k, len = 2.3;
+  // ---- the path: day 1 where both feet will stand, the rest going off and back (higher, smaller, closer together)
+  const x1 = (A0[0][0] + A0[1][0]) / 2 + STEP * fc, y1 = G + 2 * k;
+  const PX = [0, 36, 67, 93, 115, 133, 147], PY = [0, 5, 11, 18, 26, 34, 42];
+  const P = (j: number): [number, number] => [x1 + fc * k * PX[j], y1 - k * PY[j]];
+  const sz = (j: number) => 1 - 0.07 * j;
+  const appear = (j: number) => 0.05 + 0.05 * j, land = 1.25, run = (j: number) => 1.31 + 0.055 * j, blink = run(6) + 0.08;
+  // ---- the step: lifted, planted with the weight dropping into it, then the other foot brought up beside it
+  const foot = (i: 0 | 1, x: number, up: number, toe: number): Pose => ({ [`x${i}`]: x * fc, [`y${i}`]: -up * k, [`toe${i}`]: toe } as Pose);
   const lo = (i: 0 | 1, da: number, db: number, w = 0): Pose => { const [a, bb] = restArm(R, S, i); return armTo(S, i, a + da, bb + db, { w }); };
-  const look = (j: number, down = 15): Pose => ({ hy: 10 * xOf(j) * S.face, hp: down, hr: -3 * xOf(j) * S.face, px: 3 * xOf(j) * k, bend2: 1.5 * xOf(j) * S.face });
   const beats: Beat<Ch>[] = [
-    // standing easy, eyes down at their feet as the lights wake
-    b(0, 0.3, { ...look(0, 14), py: 1 * k, ...lo(n, 3, 4), ...lo(f, 3, 4) }, 'drift'),
-    // the wave: the eyes (and a little of the head and weight) follow it along the row
-    b(wave(0) - 0.06, 0.2, look(1), 'drift'), b(wave(2), 0.2, look(3.5), 'drift'), b(wave(4), 0.18, look(5.5), 'drift'),
-    // the seventh answers brighter: a small lift of surprise and joy
-    b(seventh - 0.02, 0.12, { ...look(6, 10), py: -2 * k, tall: 1.015, s0: 2, s1: 2 }, 'soft'),
-    // up to you, and the breath in: chest opens, shoulders rise, the hands drift a little out
-    b(1.1, 0.38, { hy: 0, hp: -3, hr: 0, px: 0, bend2: 0, py: -3 * k, tall: 1.04, bend: -3 * S.face, s0: 8, s1: 8, ...lo(n, 14, 18, -8), ...lo(f, 14, 18, -8) }, 'drift'),
-    // and out: a touch lower than before, the head tilting into the smile
-    b(1.52, 0.42, { hp: 3, py: 2 * k, tall: 0.99, bend: 0, s0: -2, s1: -2, hr: 6 * S.out[n], ...lo(n, 2, 3), ...lo(f, 2, 3) }, 'drift'),
+    // the stars come out: eyes down at the first, then along the path
+    b(0, 0.2, { hp: 9, hy: 4, ...lo(n, 2, 3), ...lo(f, 2, 3) }, 'drift'),
+    b(0.16, 0.18, { hp: 4, hy: 9 }, 'drift'),
+    // to the far end: the head up and round to it, a little "oh": shoulders up a hair, taller
+    b(0.32, 0.16, { hp: -4, hy: 14, hr: -2 * S.out[pa], s0: 3, s1: 3, tall: 1.012 }, 'soft'),
+    // the swallow: a small dip of the chin and back
+    b(0.6, 0.06, { hp: 1, py: 1 * k, press: 0.015 }, 'soft'), b(0.66, 0.1, { hp: -5, py: 0, press: 0 }, 'soft'),
+    // to you; the decision: one firm nod
+    b(0.74, 0.16, { hy: 0, hp: 0, hr: 0, s0: 0, s1: 0, tall: 1 }, 'soft'),
+    b(0.9, 0.06, { hp: 10, py: 1 * k }, 'snap'), b(0.96, 0.12, { hp: -1, py: 0 }, 'soft'),
+    // the step: the weight back first, the lead foot lifts and goes, the body after it
+    b(1.03, 0.1, { px: -3 * k * fc, py: 1 * k, bend: -2 * fc, ...foot(T, 0, 0, 0) }, 'soft'),
+    b(1.12, 0.12, { ...foot(L, STEP * 0.5, 11, 26), px: 7 * k * fc, py: -1.5 * k, tall: 1.012, bend: 3 * fc, hp: 6, hy: 5, ...lo(pa, 8, 14), ...lo(pa ? 0 : 1, 10, 16) }, 'soft'),
+    // planted on day 1: the weight drops into it (it lights under the foot), eyes down on it
+    b(land - 0.01, 0.07, { ...foot(L, STEP, 0, 0), px: STEP * 0.66 * fc, py: (who === 'woman' ? 3 : 4.5) * k, press: 0.045, tall: 0.975, bend: 0, hp: 11 }, 'soft'),
+    // up out of it, the other foot brought up beside: standing on day 1
+    b(1.33, 0.12, { py: -0.5 * k, press: 0, tall: 1.005, ...foot(T, STEP * 0.55, 7, 30), px: STEP * 0.88 * fc }, 'soft'),
+    b(1.45, 0.09, { ...foot(T, STEP, 0, 0), px: STEP * fc, py: 1.5 * k, press: 0.015, hp: 2, hy: 12 }, 'soft'),
+    b(1.54, 0.14, { py: 0, press: 0, tall: 1, hp: -2 }, 'soft'),
+    // turned to the path, looking back at you over the shoulder
+    b(1.72, 0.22, { twist: 14 * fc, bend2: 2 * fc, hy: -9, hp: 0, hr: 3 * S.out[pa], ...lo(n, 4, 6), ...lo(f, 4, 6) }, 'soft'),
   ];
-  // ---- the end: each their own small sign, looking at you
-  if (who === 'man') beats.push(b(1.95, 0.12, { hp: 9, hr: 2 * S.out[n], py: 1 * k }, 'soft'), b(2.07, 0.18, { hp: -2, py: 0, ...lo(n, 18, 34, -14) }, 'soft')); // (one sure nod, the near hand opening a little at his side)
-  if (who === 'woman') beats.push(b(1.95, 0.3, { hr: 10 * S.out[n], hp: 1, py: 0, ...lo(n, 16, 28, -12), ...lo(f, 12, 20, -8) }, 'drift')); // (the head tilts further, a hand opens a little at her side)
-  if (who === 'boy') beats.push(b(1.92, 0.12, { py: -3 * k, tall: 1.02, ...feet(R, S, 3, 3, 0, 0, 26, 26) }, 'soft'), b(2.04, 0.14, { py: 0, tall: 1, ...feet(R, S, 0, 0, 0, 0, 0, 0), ...lo(f, 10, 38) }, 'soft')); // (up on his toes and down, a small fist at his side)
-  if (who === 'girl') beats.push(b(1.9, 0.14, { s0: 11, s1: 11, hp: 6, py: 2 * k, tall: 0.98 }, 'soft'), b(2.06, 0.16, { s0: 0, s1: 0, hp: 0, py: -2 * k, ...feet(R, S, 2, 2, 0, 0, 20, 20) }, 'soft'), b(2.2, 0.1, { py: 0, ...feet(R, S, 0, 0, 0, 0, 0, 0) }, 'soft')); // (a little scrunch of happiness, then a tiny bounce)
-  // ---- faces: soft and happy on the lights, a little brighter at the seventh, to you, eyes softly shut on the breath out
-  const gz = (j: number): Partial<DayFace> => ({ gaze: [0.6 * xOf(j), 0.9] });
-  const content: Partial<DayFace> = { smile: true, act: { lids: { l: [1, 1], r: [1, 1], arch: 0.55, shut: true } } };
-  const faces: DayFace[] = [F(0, 'happy', { ...gz(0), smile: true }), F(0, 'happy', { ...gz(2), smile: true }), F(0, 'happy', { ...gz(4), smile: true }), F(0, 'excited', { ...gz(6), smile: true, snap: true }), F(0, 'happy', { gaze: [0, 0], smile: true }), F(0, 'happy', content), F(0, 'happy', { gaze: [0, 0], smile: true })];
-  const shut = who === 'girl' ? 1.86 : 1.58;
-  const mood: [number, number][] = [[0, 0], [wave(1) - 0.04, 1], [wave(3) - 0.04, 2], [seventh - 0.04, 3], [1.08, 4], [shut, 5], [shut + 0.34, 6]];
-  const hands: Moment['hands'] = who === 'boy' ? (f === 0 ? [[[0, 'loose'], [2.06, 'fist']], [[0, 'loose']]] : [[[0, 'loose']], [[0, 'loose'], [2.06, 'fist']]]) : [[[0, 'loose']], [[0, 'loose']]];
-  // ---- the seven lights: wake with a pop, swell as the wave passes, the seventh brightest; they breathe with them, then twinkle
+  const hands: Moment['hands'] = [[[0, 'loose']], [[0, 'loose']]];
+  let top: [number, 0 | 1 | 2 | 3][] = [[0, 0]], farTop: [number, 0 | 1 | 2 | 3][] = [[0, 0]];
+  const setHand = (i: 0 | 1, at: number, h: HandShape) => { hands[i].push([at, h]); };
+  // ---- each their own "coming?"
+  const [Sh, El, Wr] = R.rest.arms[n], l1 = Math.hypot(El[0] - Sh[0], El[1] - Sh[1]), l2 = Math.hypot(Wr[0] - El[0], Wr[1] - El[1]);
+  const dir = (i: 0 | 1, th: number): [number, number] => [-S.out[i] * Math.sin(th * D), Math.cos(th * D)];
+  if (who === 'man') {
+    // "this way": the path-side hand opens out low towards the path, palm up, with a nod of the head along it
+    const other: 0 | 1 = pa ? 0 : 1;
+    beats.push(
+      b(1.8, 0.16, { ...armTo(S, pa, 34, 62, { w: -14 }), ...lo(other, 3, 6), s0: 0, s1: 0 }, 'soft'),
+      b(1.98, 0.08, { hy: 2, hp: 7, hr: -4 * S.out[pa] }, 'soft'), b(2.06, 0.16, { hy: -9, hp: -1, hr: 3 * S.out[pa] }, 'soft'),
+    );
+    setHand(pa, 1.84, 'flat');
+  } else if (who === 'woman') {
+    // a small beckoning wave by her shoulder: the palm toward her, the fingers curling in twice
+    beats.push(
+      b(1.8, 0.16, { ...armTo(S, n, 16, 104, { w: -24 }) }, 'soft'),
+      b(1.98, 0.08, { [`w${n}`]: 14 * S.out[n] } as Pose, 'soft'), b(2.06, 0.08, { [`w${n}`]: -18 * S.out[n] } as Pose, 'soft'),
+      b(2.14, 0.08, { [`w${n}`]: 12 * S.out[n] } as Pose, 'soft'),
+    );
+    setHand(n, 1.84, 'open'); setHand(n, 1.98, 'half'); setHand(n, 2.06, 'open'); setHand(n, 2.14, 'half');
+  } else if (who === 'boy') {
+    // ready to run: fists cocked, leaning to the path, two bounces on the spot
+    beats.push(
+      b(1.78, 0.12, { ...armTo(S, pa, 14, 92, { w: 4 }), ...armTo(S, pa ? 0 : 1, 22, 44, { w: 4 }), bend: 4 * fc, py: 4 * k, press: 0.04, tall: 0.97 }, 'soft'),
+      b(1.9, 0.1, { py: -3 * k, press: -0.01, tall: 1.02, ...foot(L, STEP, 2, 22), ...foot(T, STEP, 2, 22) }, 'soft'),
+      b(2.0, 0.1, { py: 4 * k, press: 0.04, tall: 0.97, ...foot(L, STEP, 0, 0), ...foot(T, STEP, 0, 0) }, 'soft'),
+      b(2.1, 0.1, { py: -2 * k, press: 0, tall: 1.01, ...foot(L, STEP, 1.5, 18), ...foot(T, STEP, 1.5, 18) }, 'soft'),
+      b(2.2, 0.1, { py: 1 * k, tall: 1, ...foot(L, STEP, 0, 0), ...foot(T, STEP, 0, 0) }, 'soft'),
+    );
+    setHand(0, 1.8, 'fist'); setHand(1, 1.8, 'fist');
+  } else {
+    // her glasses settled with the hand away from the path, then the path-side hand points ahead along it
+    const gh: 0 | 1 = pa ? 0 : 1, hd = R.rest.seat, ag = reach(R, S, gh, aim('gl', 1.9, gh, [hd[0] + sx(gh) * 6 * k, hd[1] - 4 * k]), false, true);
+    beats.push(
+      b(1.76, 0.14, { ...armTo(S, gh, ag[0], ag[1], { w: -10 }) }, 'soft'),
+      b(1.92, 0.08, { hp: -2 }, 'soft'),
+      b(2.0, 0.14, { ...lo(gh, 4, 6), ...armTo(S, pa, 74, 84, { w: 0 }) }, 'soft'),
+    );
+    setHand(gh, 1.78, 'pinch'); setHand(gh, 2.0, 'loose'); setHand(pa, 2.02, 'point');
+    if (gh === f) farTop = [[0, 0], [1.76, 3], [2.0, 0]]; else top = [[0, 0], [1.76, 3], [2.0, 0]];
+  }
+  // ---- faces: along the path; brows up at the far end; to you and set; down at the star; along the light; back to you
+  const faces: DayFace[] = [
+    F(0, 'happy', { gaze: [0.35 * fc, 0.8] }), F(0, 'happy', { gaze: [0.6 * fc, 0.5] }),
+    F(0, 'think', { gaze: [0.85 * fc, -0.35], snap: true, act: { mouth: 'part', lids: { l: [0, 0], r: [0, 0], arch: 1 } } }),
+    F(0, 'happy', { gaze: [0, 0], smile: true }), F(0, 'excited', { gaze: [0.3 * fc, 0.85], snap: true }), F(0, 'excited', { gaze: [0.8 * fc, 0.2], snap: true }),
+    F(0, 'happy', { gaze: [-0.3 * fc, 0], smile: true, snap: true }),
+  ];
+  const mood: [number, number][] = [[0, 0], [0.18, 1], [0.38, 2], [0.78, 3], [land, 4], [1.42, 5], [1.84, 6]];
+  // ---- the stars: outlines (0-6) and what lights them (7-13)
   const lamps: NonNullable<Moment['lamps']> = [];
   for (let j = 0; j < 7; j++) {
-    const [x, y] = P(j), last = j === 6, sg = j % 2 ? 1 : -1;
-    lamps.push({
-      kind: 'spark', size: last ? 2.6 : 1.8, front: 1, reach: 0,
-      at: (t) => {
-        const w = t - wake(j);
-        if (w <= 0) return { x, y, turn: 0, grow: 0, glow: 0, flare: 0, fade: 0 };
-        const pop = w < 0.1 ? popIn(w / 0.1) : 1, sq = 0.3 * Math.exp(-w / 0.03), wv = bump(t, wave(j), last ? 0.12 : 0.09);
-        const grow = pop * (1 + (last ? 0.5 : 0.32) * wv + 0.2 * breath(t) + 0.04 * ss((t - 2) / 0.2) * Math.sin(2 * Math.PI * (1.2 * t + j * 0.37)));
-        return { x, y: y - (last ? 6 : 4) * k * wv - 2 * k * breath(t), turn: sg * (12 * (1 - pop) + 8 * wv), grow, sx: 1 + sq, sy: 1 - sq, glow: 0, flare: 0, fade: 1 };
-      },
-    });
+    const [x, y] = P(j), g = sz(j);
+    lamps.push({ kind: 'outline', size: 2.05, front: 0, reach: 0, at: (t) => {
+      const w = t - appear(j); if (w <= 0) return { x, y, turn: 0, grow: 0, glow: 0, flare: 0, fade: 0 };
+      const pop = w < 0.12 ? popIn(w / 0.12) : 1, lit = bump(t, run(j), 0.08) + (j === 6 ? bump(t, blink, 0.07) : 0);
+      return { x, y, turn: 0, grow: g * pop * (1 + 0.14 * lit), sx: 1, sy: 0.7, glow: 0, flare: 0, fade: Math.min(1, w / 0.08) };
+    } });
   }
-  void r;
-  return { len, beats, faces, mood, hands, lamps, ground: [[0, 1]], ticks: [seventh, 1.12], top: [[0, 0]], farTop: [[0, 0]] };
+  for (let j = 0; j < 7; j++) {
+    const [x, y] = P(j), g = sz(j);
+    lamps.push({ kind: 'spark', size: 2.05, front: 0, reach: 0, at: (t) => {
+      if (j === 0) {
+        const w = t - land; if (w <= 0) return { x, y, turn: 0, grow: 0, glow: 0, flare: 0, fade: 0 };
+        const pop = w < 0.14 ? popIn(w / 0.14) : 1, bnc = 0.22 * Math.sin((2 * Math.PI * w) / 0.2) * Math.exp(-w / 0.12);
+        return { x, y, turn: 0, grow: pop * (1 + 0.08 * bump(t, run(0), 0.1)), sx: 1 + bnc, sy: 0.7 * (1 - bnc), glow: 0, flare: 0, fade: Math.min(1, w / 0.04) };
+      }
+      const lit = 0.75 * bump(t, run(j), 0.085) + (j === 6 ? bump(t, blink, 0.07) : 0);
+      return { x, y, turn: 0, grow: g * (0.85 + 0.25 * lit), sx: 1, sy: 0.7, glow: 0, flare: 0, fade: Math.min(1, lit) };
+    } });
+  }
+  void ss; void l2;
+  return { len, beats, faces, mood, hands, lamps, top, farTop, ground: [[0, 1]], ticks: [0.9, land, blink] };
 }
 
 export const MOMENTS: Record<string, (R: DayRig) => Moment> = { rest, five, ten, right, wrong, complete, flawless, kept, fire7, promise };
