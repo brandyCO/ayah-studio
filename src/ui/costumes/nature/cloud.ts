@@ -151,7 +151,7 @@ const UNDER_RAIN: [number, number, number][] = [[-128, 0.9, 1.6], [-98, 1, 1.5],
 const NOSE: P3 = [8, 26, 72];
 
 export const cloud: Costume = {
-  id: 'cloud', who: { body: 2, skin: 4, hair: 2, hairC: 0, head: 0, outfit: 0, hold: 0, beard: 0 }, stance: STANCE, heads: [0, 32], swaps: [15], film: { bg: 'F9DC5C', at: [2, -20], high: 520 },
+  id: 'cloud', who: { body: 2, skin: 4, hair: 2, hairC: 0, head: 0, outfit: 0, hold: 0, beard: 0 }, stance: STANCE, heads: [0, 32], swaps: [15], film: { bg: 'F9DC5C', at: [2, 10], high: 600 },
   own: (F) => ({
     ...Object.fromEntries(FACE_RAIN.map(([x], i) => [`rain${i}`, { on: 'head', at: F.inHead([x, -56, 74])[0] }])),
     ...Object.fromEntries(UNDER_RAIN.map(([x], i) => [`under${i}`, { on: 'waist', at: [x, B + 6, 40] as V3 }])),
@@ -186,7 +186,7 @@ export const cloud: Costume = {
     };
     // (where his fingers press into it in the hug: a soft dent, shaded under the fingertips, lit on its far rim)
     const dent = (i: 0 | 1): Art => { const [x, y] = i ? [114, -24] : [-95, 32];
-      return { name: `dent${i}`, svg: inside(CLOUD_D, fill(poly(oval(x, y, 15, 10, 40)), '#2E3B5C', ' fill-opacity=".3"') + `<path d="M${x - 16},${y + 6}Q${x},${y + 17} ${x + 16},${y + 6}" stroke="#DCE4F1" stroke-width="3" fill="none" stroke-linecap="round" stroke-opacity=".8"/>`), on: 'body', placed: true, cell: 12, morph, box: box(x - 34, y - 26, 68, 56), when: { by: 'wrap', is: 1 } }; };
+      return { name: `dent${i}`, svg: inside(CLOUD_D, fill(poly(oval(x, y, 15, 10, 40)), '#2E3B5C', ' fill-opacity=".3"') + `<path d="M${x - 16},${y + 6}Q${x},${y + 17} ${x + 16},${y + 6}" stroke="#DCE4F1" stroke-width="3" fill="none" stroke-linecap="round" stroke-opacity=".8"/>`), on: 'body', placed: true, cell: 12, morph, box: box(x - 34, y - 26, 68, 56), when: { by: 'press', is: 1 } }; };
     // (in the hug his arms stay behind the cloud and reach round its sides: only his hands come over the edge onto its front)
     const fronts = (i: 0 | 1): Art[] => [
       k.arm(i, [16, 15, 13], SLEEVE, { name: `armF${i}`, from: 0.7, when: { by: 'storm', is: 0, and: { by: 'wrap', is: 1 } } }) as Art,
@@ -251,7 +251,7 @@ export const cloud: Costume = {
       // (its eyes: which drawing, which way they look, its blinks)
       const blink = [OPEN + 0.95, OPEN + T.back + 0.8, 0.5].some((b) => Math.abs(t - b) < 0.07), look = m === 1 ? (o < T.away ? 0 : 2) : m === 0 ? (t < O.land ? 2 : 1) : 1;
       const id = blink && m !== 2 ? 10 : m === 2 ? 9 : m === 3 ? 6 + look : m === 1 ? 3 + look : look;
-      p.ceye = id; p.wrap = o > T.hug + 0.06 && o < T.melt + 0.12 ? 1 : 0;
+      p.ceye = id; p.wrap = o > T.hug + 0.06 && o < T.melt + 0.12 ? 1 : 0; p.press = o > T.hug + 0.32 && o < T.melt - 0.05 ? 1 : 0;
       // (its puffs: they swell when it is happy, sag when gloomy, squash in the hug and in his bounces, and wobble each its own way)
       const swell = -ramp(T.plink - 0.25, T.hug + 0.1, 0.4) + 1.1 * ramp(T.melt, T.back, 0.35), hug = ramp(T.hug, T.melt, 0.25), bob = (C.py ?? 0) * 0.004 - (C.up ?? 0) * 0.002;
       // (the cloud itself stays level: it follows his chest, but only leans a touch with him, never tips)
