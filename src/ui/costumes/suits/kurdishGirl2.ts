@@ -255,7 +255,7 @@ function cloth(q: Now) {
         const q: [number, number, number] = [r * Math.sin(on), r * Math.cos(on), on], [dx, dz] = [q[0] - was[0], q[1] - was[1]], behind = (q[2] + was[2]) / 2 - (way * Math.PI) / 2, off = Math.atan2(dx, dz) - behind, to = mix(a, behind + off - 2 * Math.PI * Math.round(off / (2 * Math.PI)), curl), l = mix(h * 0.66, Math.hypot(dx, dz), curl);
         if (j) { x += l * Math.sin(to); z += l * Math.cos(to); } else { x = q[0]; z = q[1]; } was = q; L.push([cx + x, y + dy, z * deep]);
       }
-      S[i].round(q, L, (j) => mix(0.95, 0.8, v) * mix(0.3, 1, soft(j / 4)), near, wideAt);
+      S[i].round(q, L, (j) => mix(0.95, 0.8, v) * mix(0.3, 1, soft(j / 4)), near, (u) => wideAt(u) * soft((curl - 0.6) / 0.25));
     }
     return;
   }
@@ -266,7 +266,7 @@ function cloth(q: Now) {
     for (const i of [0, 1] as const) { const d = i ? 1 : -1, k = up(i); S[i].step(q, { root: [knot[0] + d * 3, knot[1] - 1, 0], reel: 14 / LINKS, floor: FLOOR, heavy: 1, lies: lying(S[i], [[knot[0], knot[1], 0], [knot[0] + d * 160, knot[1] - 160, 0]]), wind: [d * mix(1700, 3600, k) * mix(1, 0.7, tight) + k * (1 - tight) * look * 3600, mix(-300, -13000, k) * mix(1, 1.5, tight), 0], wide: () => 0.86 }); }
     return;
   }
-  const out = t < T.spin ? soft((t - T.spin + 0.3) / 0.22) : 0, straight = (i: 0 | 1) => { const d = i ? 1 : -1; return lying(S[i], [[d * 74, 60, 0], [d * 100, 44, 0], [d * 134, 70, 0], [d * 168, 42, 0], [d * 202, 66, 0], [d * 226, 52, 0]]); };
+  const out = t < T.spin ? soft((t - T.spin + 0.3) / 0.22) : 0, straight = (i: 0 | 1) => { const d = i ? 1 : -1; return lying(S[i], [[d * 74, 60, 0], [d * 98, 36, 0], [d * 128, 82, 0], [d * 158, 32, 0], [d * 188, 78, 0], [d * 212, 40, 0]]); };
   const calm = Math.max(out * 1.6, soft((t - T.home + 0.1) / 0.6), t < O + 0.4 && t > W.home ? soft((t - W.home) / 0.2) * soft((O + 0.4 - t) / 0.3) : 0), toe = F.toe[1], sole = place(P.foot1, toe, [toe[0], G - 1, 0]), foot: V3 = [sole[0], Math.min(FLOOR, sole[1]), 5], born = t - W.pop, reel = born < 0.16 ? (14 * (1 - born / 0.16)) / LINKS : 0;
   const sh = F.arms[1][0], over = place(P.upper1, sh, [sh[0] - 3, sh[1] - 13, 0]); over[2] = 4;
   for (const i of [0, 1] as const) {
