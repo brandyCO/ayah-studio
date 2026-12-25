@@ -37,7 +37,7 @@ const SR: P3 = [130, 100, 108];
 /** A place on the dome: `u` round its rim (0 at the top, going round to his left), `lat` from the rim (0) to the top of the dome (-1). */
 /** How far its dome is turned towards his left (degrees): seen from in front at three quarters it shows its round back and plates,
  *  not its open side, as a pack sits a little to the side a drawing shows. */
-const SY = 0, SP = -24;
+const SY = 55, SP = -24;
 /** How the shell is turned now (yaw round the up axis, then pitch round the across one) and where its middle is: the worn shell, or the
  *  lid it becomes when it rolls over him. */
 let TR = { cy: Math.cos((SY * Math.PI) / 180), sy: Math.sin((SY * Math.PI) / 180), cp: 1, sp: 0 }, SO: P3 = [2, 44, -30];
@@ -121,7 +121,7 @@ const LOOP = 9;
 /** Standing tall, the shell turns its back plates to us (a wall behind him). */
 const WALLY = SY;
 /** The lid: the shell rolled over him as he folds (yaw, pitch, middle): its plates up, its opening down over his back. */
-const LIDT: [number, number, P3] = [0, -97, [90, 184, -10]];
+const LIDT: [number, number, P3] = [0, -97, [40, 178, -10]];
 const FRAME = new Frame(STANCE, [0], []);
 /** Under the load: the trunk forward, the hips down. */
 const HIKE: Pose = { lid: 0, roll: -22, bend: -8, bend2: -9, px: -8, py: 15, tall: 0.93, press: 0.05, hp: 14, hh: -8 };
@@ -138,17 +138,17 @@ const HEAVE: Pose = reach(FRAME, { lid: 0, wall: 1, roll: 34, bend: 22, bend2: 2
 /** Proud: both feet down, the hip out, chin high, thumbs in the straps. */
 const PROUD: Pose = reach(FRAME, { wall: 1, roll: -16, bend: -8, bend2: -6, px: -16, py: -8, tall: 1.08, hp: -24, x0: -52, x1: 14, hy: -8, pin0: 0, pin1: 0 }, [{ at: [-40, 70], z: 4 }, { at: [42, 68], z: 4 }]);
 /** The glance: head and shoulders turn back to the shell, knees already giving. */
-const GLANCE: Pose = reach(FRAME, { wall: 1, roll: 10, bend: 14, bend2: 18, px: 4, py: 22, tall: 0.9, hp: 4, x0: -24, x1: 18, hy: 46, twist: 30, pin0: 0, pin1: 0 }, [{ at: [-26, 80], z: 18 }, { at: [27, 78], z: 18 }]);
+const GLANCE: Pose = reach(FRAME, { wall: 1, roll: 10, bend: 14, bend2: 18, px: 4, py: 22, tall: 0.9, hp: 4, x0: -24, x1: 18, hy: 75, twist: 40, pin0: 0, pin1: 0 }, [{ at: [-24, 50], z: 14 }, { at: [26, 48], z: 14 }]);
 const T = { tip: 1.2, catch: 2.3, lid: 3.4, heave: 5.0, proud: 6.3, glance: 7.3, home: 8.2 };
 const beats: Move[] = [
-  { at: T.tip, in: 0.3, feel: 'soft', to: TIP },
+  ...step(1, T.tip - 0.04, 14, { in: 0.14, lift: 16, strike: 4 }), { at: T.tip, in: 0.3, feel: 'soft', to: TIP },
   ...step(0, T.catch - 0.06, -56, { in: 0.16, lift: 16, strike: 8 }), { at: T.catch, in: 0.22, feel: 'pop', to: CATCH },
-  { at: T.lid, in: 0.4, feel: 'soft', to: LID },
-  { at: T.heave, in: 0.34, feel: 'pop', to: HEAVE },
-  { at: T.proud, in: 0.3, feel: 'pop', to: PROUD },
-  { at: T.glance, in: 0.16, feel: 'soft', to: GLANCE },
+  ...step(1, T.lid - 0.04, 14, { in: 0.16, lift: 14, strike: 4 }), { at: T.lid, in: 0.4, feel: 'soft', to: LID },
+  ...step(1, T.heave - 0.06, 18, { in: 0.16, lift: 18, strike: 6 }), { at: T.heave, in: 0.34, feel: 'pop', to: HEAVE },
+  ...step(0, T.proud - 0.06, -22, { in: 0.16, lift: 16, strike: 6 }), { at: T.proud, in: 0.3, feel: 'pop', to: PROUD },
+  ...step(1, T.glance - 0.04, 12, { in: 0.14, lift: 12, strike: 4 }), { at: T.glance, in: 0.16, feel: 'soft', to: GLANCE },
   { at: T.glance + 0.5, in: 0.2, feel: 'soft', to: PROUD },
-  { at: T.home, in: 0.5, feel: 'soft', to: 'rest' },
+  ...step(0, T.home - 0.04, 16, { in: 0.18, lift: 14, strike: 4 }), { at: T.home, in: 0.5, feel: 'soft', to: 'rest' },
 ];
 
 export const turtleE: Costume = {
