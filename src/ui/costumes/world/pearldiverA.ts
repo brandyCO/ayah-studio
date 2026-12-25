@@ -205,7 +205,6 @@ export const pearldiverA: Costume = {
     const S = SPOTS(F);
     return [
       ...k.floor({ rx: 70 }),
-      ...k.hand(1, {}), k.arm(1, W, NAVY), cuff(1),
       leg(F.far), k.foot(F.far, foot(F.far)), leg(F.near), k.foot(F.near, foot(F.near)),
       { name: 'neck', svg: fill(new Lathe([[40, 19, 19], [60, 21, 20]]).outline(v), SKIN.c), on: 'neck', cell: 40 },
       { name: 'tunic', svg: tunic, on: F.robe(0.2), deep: deepB, cell: 8, morph: [k.breath(0.03), { by: 'draw', d: (_p, x, y) => { const q = soft((y - 56) / 30) * (1 - soft((y - 112) / 20)); return [(x - 4) * 0.12 * q, -3 * q, 0]; } }] },
@@ -213,10 +212,12 @@ export const pearldiverA: Costume = {
       { name: 'oysterO', svg: oyster([S.palm[0], S.palm[1] - 10], true), on: 'oyB', cell: 40, placed: true, when: { by: 'oyAt', is: 2 } },
       { name: 'glint', svg: glint([S.palm[0] + 1.5, S.palm[1] - 19]), on: 'oyB', cell: 40, placed: true, fade: 'glint' },
       HEAD,
-      { name: 'bigpearl', svg: (() => { const [cx, cy, r] = [56, 106, 70], O = poly(oval(cx, cy, r, r, 64)), blob = (pts: P2[]) => poly(soften(pts.map(([x, y]) => [cx + x * r, cy + y * r] as P2), 8));
-        const pink = blob([[-0.95, 0.1], [-0.7, -0.55], [-0.2, -0.75], [0.1, -0.45], [-0.3, -0.1], [-0.55, 0.35]]), green = blob([[0.95, 0.15], [0.75, 0.6], [0.35, 0.9], [0.2, 0.55], [0.55, 0.25]]), blue = blob([[-0.6, 0.78], [0, 0.98], [0.5, 0.86], [0.1, 0.72], [-0.3, 0.7]]);
-        return fill(O, '#F7F0E2') + inside(O, fill(pink, '#F5D3DC') + fill(green, '#DCEBD9') + fill(blue, '#9FB4D8', ' fill-opacity=".55"') + fill(shift(O, 9, 11), '#E2D4BE', ' fill-opacity=".5"'))
-          + `<ellipse cx="${n(cx - r * 0.38)}" cy="${n(cy - r * 0.46)}" rx="${n(r * 0.2)}" ry="${n(r * 0.11)}" fill="#FFFFFF" transform="rotate(-38 ${n(cx - r * 0.38)} ${n(cy - r * 0.46)})"/><circle cx="${n(cx - r * 0.12)}" cy="${n(cy - r * 0.62)}" r="3.4" fill="#FFFFFF"/>`; })(), on: 'chest', cell: 60, placed: true, deep: () => 400 },
+      { name: 'bigpearl', svg: (() => { const [cx, cy, r] = [18, 124, 74], O = poly(oval(cx, cy, r, r, 64)), blob = (pts: P2[]) => poly(soften(pts.map(([x, y]) => [cx + x * r, cy + y * r] as P2), 8));
+        const pink = blob([[-0.95, 0.1], [-0.7, -0.55], [-0.2, -0.75], [0.1, -0.45], [-0.3, -0.1], [-0.55, 0.35]]), green = blob([[0.95, 0.15], [0.75, 0.6], [0.35, 0.9], [0.2, 0.55], [0.55, 0.25]]), blue = blob([[-0.35, 0.86], [0.05, 0.99], [0.4, 0.9], [0.1, 0.82]]);
+        const ink = `<path d="${O}" fill="none" stroke="#C9AE8A" stroke-width="2"/>`, shade = poly(soften([[cx + r * 0.98, cy - r * 0.2], [cx + r * 0.7, cy + r * 0.72], [cx + r * 0.05, cy + r * 1.02], [cx - r * 0.2, cy + r * 0.86], [cx + r * 0.3, cy + r * 0.62], [cx + r * 0.66, cy + r * 0.12]], 8));
+        return fill(O, '#FBF4E6') + inside(O, fill(pink, '#F6CFDA') + fill(green, '#D3E8D2') + fill(shade, '#DCC6DD') + fill(blue, '#A9B8DE', ' fill-opacity=".8"')) + ink
+          + `<ellipse cx="${n(cx + r * 0.3)}" cy="${n(cy - r * 0.5)}" rx="${n(r * 0.2)}" ry="${n(r * 0.11)}" fill="#FFFFFF" transform="rotate(30 ${n(cx + r * 0.3)} ${n(cy - r * 0.5)})"/><circle cx="${n(cx + r * 0.52)}" cy="${n(cy - r * 0.3)}" r="3.4" fill="#FFFFFF"/>`; })(), on: 'chest', cell: 60, placed: true, deep: () => 400 },
+      ...k.hand(1, {}), k.arm(1, W, NAVY), cuff(1),
       ...k.hand(0, { part: 'back' }),
       { name: 'haul', svg: HAUL(S.fist), on: 'haul', cell: 60, placed: true, box: [S.fist[0] - 12, S.fist[1] - 1310, 24, 1350], when: { by: 'haulOn', is: 1 } },
       ...k.hand(0, { part: 'front' }), k.arm(0, W, NAVY), cuff(0),
@@ -230,11 +231,12 @@ export const pearldiverA: Costume = {
     return [
       { name: 'face', svg: (q) => bareFace(f, v, q, under), deep: bareDeep(v), on: 'head', cell: 9, morph: [...acting(cx), puff] },
       { name: 'red', svg: blush, deep: (x: number, y: number) => bareDeep(v)(x, y) + 1, on: 'head', cell: 9, morph: [puff], fade: 'red' },
+      { name: 'clip', svg: (() => { const [x, y] = v.at([0, 12, 56]), [ex, ey] = v.at([-46, 4, 8]); void ex; void ey; return mass([poly(soften([[x - 9, y - 5], [x + 9, y - 5], [x + 10, y + 1], [x - 10, y + 1]], 3))], { c: '#B98545', sh: '#6B4422', op: 0.5, hi: '#E0B070' }, { dx: -1, dy: -1.5 }); })(), deep: () => v.z([0, 0, 0]) + 30, on: 'head', cell: 30 },
       { name: 'cap', svg: K.svg, deep: () => v.z([0, 0, 0]) + 20, on: 'cap', cell: 40 },
     ];
   },
   play: {
-    open: 0, loop: 2, base: { chin: 0, wide: 0, haul: 0, puff: 0, red: 0, clip: 0, oy: 0, open: 0, glintK: 0, draw: 0, pin0: 0, pin1: 0 }, beats: [{ at: 0, in: 0.001, feel: 'soft', to: { a0: 150, b0: 40, f0: 40, a1: 40, b1: -15, f1: 40, s0: -4, s1: -4, hp: -6, hr: 8, hy: 14, hh: -4, tall: 0.93, py: 9, bend: -10, bend2: -6, heel0: 0, heel1: 26, roll: 9, px: 8 } }, { at: 1.9, in: 0.08, feel: 'soft', to: 'rest' }],
+    open: 0, loop: 2, base: { chin: 0, wide: 0, haul: 0, puff: 0, red: 0, clip: 0, oy: 0, open: 0, glintK: 0, draw: 0, pin0: 0, pin1: 0 }, beats: [{ at: 0, in: 0.001, feel: 'soft', to: { a0: 182, b0: 104, f0: 40, w0: -28, a1: 70, b1: 175, f1: 40, s0: -4, s1: -4, hp: -8, hr: 14, hy: 18, hh: 4, tall: 0.92, py: 10, bend: -14, bend2: -10, heel0: 0, heel1: 0, x0: -26, x1: 6, roll: 28, px: 20 } }, { at: 1.9, in: 0.08, feel: 'soft', to: 'rest' }],
     faces: { f: { xp: 'happy', gaze: [0.6, -0.2], act: { mouth: 'grit', lids: { l: [0.45, 0.3], r: [0.45, 0.3], arch: -0.3 } } } },
     mood: [[0, 'f']],
     hands: [[[0, 'flat']], [[0, 'flat']]],
