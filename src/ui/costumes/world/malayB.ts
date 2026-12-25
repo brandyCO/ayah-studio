@@ -247,15 +247,15 @@ function kiteArt(only?: 'tassels'): string {
 const KLOOP = 8.1, KO = 2.0;
 const HOLD: Pose = { u0: 45, f0: 38, a0: 212, b0: 222, a1: -22, b1: 312, roll: 24, px: 30, py: 0, heel0: 26, heel1: 0, y0: -16, y1: 0, x0: -14, x1: 0, hp: 12, hr: -10, hy: -30, hh: 0, tall: 1, bend: 0, press: 0, flop: -60, fly: 0 };
 /** Lifted off his feet: the arm straight up at the kite, the body hanging under it on a slant, both feet trailing, peak and samping flying. */
-const LIFT: Pose = { a0: 222, b0: 222, u0: 70, f0: 60, a1: -40, b1: 300, roll: -34, px: -40, py: -66, y0: -40, y1: -52, heel0: 44, heel1: 50, x0: 4, x1: 30, hp: 2, hr: 30, hy: -10, hh: -12, tall: 1.03, press: -0.03, bend: -4, flop: -128, fly: 1 };
+const LIFT: Pose = { a0: 232, b0: 232, u0: 70, f0: 60, a1: -40, b1: 300, roll: -34, px: -40, py: -66, y0: -40, y1: -52, heel0: 44, heel1: 50, x0: 4, x1: 30, hp: 2, hr: 30, hy: -10, hh: -12, tall: 1.03, press: -0.03, bend: -4, flop: -128, fly: 1 };
 const DIG: Pose = { u0: 45, f0: 38, a0: 196, b0: 200, a1: 34, b1: 300, roll: 30, px: 36, py: 14, y0: 0, heel0: -14, heel1: 20, x0: -34, x1: 6, hp: 18, hr: -14, hh: 6, tall: 0.94, press: 0.06, bend: 8, flop: -36, fly: 0.3 };
 /** Proud: he turns to us, chin up; the kite rests calm above him. */
-const WIN: Pose = { u0: 45, f0: 38, a0: 176, b0: 252, a1: -22, b1: 312, roll: 6, px: 10, py: -6, heel0: 0, heel1: 10, y0: 0, x0: -16, x1: 4, hp: 14, hr: -4, hy: 16, hh: -10, tall: 1.03, press: -0.02, bend: -4, flop: -48, fly: 0 };
+const WIN: Pose = { u0: 45, f0: 38, a0: 176, b0: 252, a1: 8, b1: 470, roll: 6, px: 10, py: -6, heel0: 0, heel1: 10, y0: 0, x0: -16, x1: 4, hp: 14, hr: -4, hy: 16, hh: -10, tall: 1.03, press: -0.02, bend: -4, flop: -48, fly: 0 };
 const TRICK: Pose = { u0: 45, f0: 38, a0: 196, b0: 150, a1: -60, b1: 340, roll: 36, px: 46, py: 6, y0: -30, heel0: 8, x0: -30, hp: 16, hr: -16, hy: 10, hh: 4, tall: 1.02, press: 0, bend: 2, flop: -8, fly: 0 };
 /** Looking at it, suspicious. */
-const LOOK: Pose = { u0: 45, f0: 38, a0: 200, b0: 176, roll: 14, px: 30, py: 0, y0: 0, heel0: 0, hp: 8, hr: -10, hy: -6, hh: 2, tall: 1, bend: 0, flop: -30 };
+const LOOK: Pose = { u0: 45, f0: 38, a0: 200, b0: 176, a1: 80, b1: 455, roll: 14, px: 30, py: 0, y0: 0, heel0: 0, hp: 8, hr: -10, hy: -6, hh: 2, tall: 1, bend: 0, flop: -30 };
 /** Dragged: the pulling arm straight out in front, leaning after it, the feet scraping behind, heels down. */
-const DRAG: Pose = { a0: 206, b0: 206, u0: 68, f0: 58, a1: -10, b1: 330, roll: -26, px: -10, py: 6, y0: 0, x0: -6, x1: 30, heel0: -18, heel1: -10, hp: 0, hr: 26, hy: -26, hh: -4, tall: 0.98, press: 0.02, bend: 6, flop: -110, fly: 0.8 };
+const DRAG: Pose = { a0: 232, b0: 232, u0: 70, f0: 60, a1: -20, b1: 380, roll: -26, px: -10, py: 6, y0: 0, x0: -6, x1: 30, heel0: -18, heel1: -10, hp: 0, hr: 26, hy: -26, hh: -4, tall: 0.98, press: 0.02, bend: 6, flop: -110, fly: 0.8 };
 const DRAG2: Pose = { roll: -20, px: -30, py: 4, x0: -26, x1: 10, heel0: -14, heel1: -16 };
 const { y0: _y0, ...HOME_P } = HOLD; void _y0;
 const K = { gust: 0.8, land: 1.4, win: 2.25, trick: 3.55, look: 3.95, yank: 5.05, step: 5.4, dig: 5.8, home: 6.6 };
@@ -267,14 +267,15 @@ const kiteBeats: Move[] = [
   // ---- the arrival: only the line first, sweeping down taut out of the top; then the kite sails in with him hanging from it;
   //      he lands, slides on his heels and digs in
   { at: 0, in: 0.001, feel: 'soft', to: { ...LIFT, px: -520, py: -330, x0: -516, x1: -490, y0: -370, y1: -382, a0: 232, b0: 232 } },
-  { at: 0.25, in: 0.8, feel: 'soft', to: { ...LIFT, px: -70, py: -60, x0: -66, x1: -40 } },
+  { at: 0.25, in: 0.8, feel: 'soft', to: { ...LIFT, px: -70, py: -60, x0: -66, x1: -40, a0: 248, b0: 248, a1: -70, b1: 250 } },
   { at: 1.05, in: 0.1, feel: 'snap', to: { ...DIG, px: -40, y1: 0 }, lag: leads(0.03, 0, 0.04) },
   { at: 1.17, in: 0.4, feel: 'soft', to: { px: 34, heel0: -18 } },
   { at: 1.62, in: 0.3, feel: 'soft', to: HOLD, lag: leads(0.04, 0, 0.05) },
   // ---- the loop
   { at: at(K.gust) - 0.16, in: 0.12, feel: 'soft', to: { py: 5, roll: 27, press: 0.03 } },
   { at: at(K.gust), in: 0.2, feel: 'snap', to: LIFT, lag: leads(0, 0.02, 0.05) },
-  { at: at(K.gust) + 0.25, in: 0.3, feel: 'soft', to: { px: -60, py: -74 } },
+  { at: at(K.gust) + 0.25, in: 0.3, feel: 'soft', to: { px: -60, py: -74, a1: -70, b1: 250 } },
+  { at: at(K.gust) + 0.55, in: 0.25, feel: 'soft', to: { a1: -10, b1: 330 } },
   { at: at(K.land), in: 0.14, feel: 'snap', to: { ...DIG, y1: 0 }, lag: leads(0.03, 0, 0.04) },
   { at: at(K.win), in: 0.36, feel: 'pop', to: WIN, lag: leads(0.04, 0, 0.05) }, ...stepOf(1, at(K.win), 0.36, 0, 24),
   { at: at(K.trick), in: 0.2, feel: 'snap', to: TRICK, lag: leads(0, 0.02, 0.05) }, ...stepOf(1, at(K.trick), 0.2, 0, 18),
@@ -289,12 +290,12 @@ const kiteBeats: Move[] = [
  *  his head, hangs still and innocent while he looks at it, then yanks. */
 const KK: [number, number, number, number, number, number, number][] = [
   // t (loop time; negative = the arrival), x, y, tilt, shiver, circle, slack
-  [-KO, -140, -560, -24, 0.7, 0, 0], [-KO + 0.25, -40, -480, -10, 0.7, 0, 0], [-KO + 1.05, -60, -120, -14, 0.3, 0, 0], [-KO + 1.6, 0, 0, 0, 0, 0, 0],
+  [-KO, -140, -560, -24, 0.7, 0, 0], [-KO + 0.25, -40, -480, -10, 0.7, 0, 0], [-KO + 1.05, -230, -120, -18, 0.3, 0, 0], [-KO + 1.6, 0, 0, 0, 0, 0, 0],
   [0, 0, 0, 0, 0, 0, 0], [0.45, 0, 0, 0, 0, 0, 0], [0.78, 4, 4, 4, 1, 0, 0],
-  [1.05, -80, -165, -22, 0.2, 0, 0], [1.35, -80, -165, -22, 0, 1, 0], [1.55, -40, -60, -10, 0, 0, 0],
+  [1.05, -230, -150, -24, 0.2, 0, 0], [1.35, -230, -150, -24, 0, 1, 0], [1.55, -40, -60, -10, 0, 0, 0],
   [2.15, -30, -60, -6, 0.2, 0, 0], [2.5, -60, -80, 2, 0, 0, 0], [3.5, -60, -80, 2, 0, 0, 0],
   [3.67, 70, 50, 30, 0, 0, 1], [3.9, -120, 130, -14, 0, 0, 1], [4.95, -120, 130, -14, 0, 0, 1],
-  [5.15, -105, -100, -18, 0.4, 0, 0], [5.8, -90, -85, -12, 0.3, 0, 0], [6.15, -60, -50, -6, 0.2, 0, 0], [7.0, 0, 0, 0, 0, 0, 0], [KLOOP, 0, 0, 0, 0, 0, 0],
+  [5.15, -260, -110, -18, 0.4, 0, 0], [5.8, -220, -90, -12, 0.3, 0, 0], [6.15, -60, -50, -6, 0.2, 0, 0], [7.0, 0, 0, 0, 0, 0, 0], [KLOOP, 0, 0, 0, 0, 0, 0],
 ];
 function kiteKey(lt: number): number[] {
   let i = 0; while (i < KK.length - 2 && KK[i + 1][0] <= lt) i++;
@@ -320,7 +321,7 @@ const KN = 14;
 const LINE_SVG = `<path d="M0,-1.1L300,-0.8L300,0.8L0,1.1Z" fill="#3A2214"/>`;
 export const malayB: Costume = {
   id: 'malayB', who: { body: 0, skin: SKIN_I, hair: 1, beard: 0 }, stance: STANCE, heads: [0, 30], swaps: [15],
-  film: { bg: 'F4C9F0', at: [-40, -60], high: 800 },
+  film: { bg: 'F4C9F0', at: [-110, -100], high: 960 },
   own(F) { return { cap: { on: 'head', at: F.inHead([0, -40, 0])[0] }, peakB: { on: 'cap', at: F.inHead(HINGE)[0] }, clothB: { on: 'world', at: [CL[0], CL[1], 0] }, kiteB: { on: 'world', at: [-112, -70, 0] } }; },
   body(f, F, k) {
     const v = F.view, H = F.pose, legs = H.legs, shade = headShade(f, v, F.pose, 2, 10), near = F.near, far = F.far;
@@ -399,7 +400,7 @@ export const malayB: Costume = {
       glee: { xp: 'excited', gaze: [0.2, -0.3], act: { mouth: 'cheer', lids: { l: [0.7, 0.7], r: [0.7, 0.7], arch: 1, shut: true } } },
     },
     mood: [[0, 'yank'], [1.03, 'grit'], [1.62, 'joy'], [at(K.gust) - 0.08, 'yank'], [at(K.land) - 0.03, 'grit'], [at(K.win) + 0.04, 'proud'], [at(K.trick) + 0.02, 'oops'], [at(K.look) + 0.05, 'sly'], [at(K.yank) - 0.02, 'yank'], [at(K.dig) - 0.03, 'grit'], [at(K.home) + 0.06, 'joy']],
-    hands: [[[0, 'fist']], [[0, 'open'], [1.03, 'fist'], [1.62, 'open'], [at(K.land) - 0.02, 'fist'], [at(K.win), 'open']]],
+    hands: [[[0, 'fist']], [[0, 'open'], [1.03, 'fist'], [1.62, 'open'], [at(K.land) - 0.02, 'fist'], [at(K.win), 'hip'], [at(K.trick), 'open'], [at(K.look), 'fist'], [at(K.yank), 'open']]],
     own(q: Now) {
       const { t, p, C, P, L } = q; p.hat = 1; p.fold = 9; p.flop = C.flop ?? 0;
       // (the wind: the samping flies while he is lifted, and both it and the tassels follow the kite's pull a beat late)
@@ -409,7 +410,7 @@ export const malayB: Costume = {
       const [kx, ky, kr, slack] = kitePlace(t), KB: V3 = [-112, -70, 0], R = turned(kr), T0: V3 = [KB[0] + kx - 28, KB[1] + ky - 26, 0];
       P.kiteB = mat(R, T0);
       const kn = kpt(22, 140), dx = kn[0] - KB[0], dy = kn[1] - KB[1], knot: V3 = [T0[0] + R[0] * dx + R[1] * dy, T0[1] + R[3] * dx + R[4] * dy, 0];
-      const H = P.hand0, fist: V3 = [H[9] - 6, H[10] - 2, 0], sag = slack * 46 + 2, len = Math.hypot(knot[0] - fist[0], knot[1] - fist[1]) || 1, nx = -(knot[1] - fist[1]) / len, ny = (knot[0] - fist[0]) / len;
+      const H = P.hand0, fb = ((C.b0 ?? 222) * Math.PI) / 180, fist: V3 = [H[9] + Math.cos(fb) * 13, H[10] + Math.sin(fb) * 13, 0], sag = slack * 46 + 2, len = Math.hypot(knot[0] - fist[0], knot[1] - fist[1]) || 1, nx = -(knot[1] - fist[1]) / len, ny = (knot[0] - fist[0]) / len;
       const shake = (1 - slack) * 1.2 * Math.sin(t * 61);
       L.kline = Array.from({ length: KN }, (_, j): V3 => { const u = j / (KN - 1), s4 = Math.sin(Math.PI * u), off = shake * s4 + slack * Math.sin(u * 9 + t * 7) * 4 * s4;
         return [fist[0] + (knot[0] - fist[0]) * u + nx * off, fist[1] + (knot[1] - fist[1]) * u + sag * s4 + ny * off, 0]; });
