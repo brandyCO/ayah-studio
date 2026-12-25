@@ -50,8 +50,9 @@ export interface HandArt { /** What is behind something it holds; what closes ov
 export function handArt(S: Shape, w: P2, wr: number, skin: number | Tone, side: -1 | 1, k = 0.94, press = '#7A2A20'): HandArt {
   const t: Tone = typeof skin === 'number' ? { c: COSTUME_KIT.skin[skin][0], sh: COSTUME_KIT.skin[skin][1], op: 0.85 } : skin, ang = wr - S.tilt * side, at: P2 = [w[0] + Math.cos(wr) * S.out[0] + Math.cos(ang) * S.out[1], w[1] + Math.sin(wr) * S.out[0] + Math.sin(ang) * S.out[1]];
   const c = Math.cos(ang), s = Math.sin(ang), T = (x: number, y: number): P2 => [at[0] + (x * c + y * side * s) * k, at[1] + (x * s - y * side * c) * k];
-  const off = -S.tilt, wx = -13 - 15 * Math.cos(off), wy = -15 * Math.sin(off), nx = -Math.sin(off), ny = Math.cos(off), W = (q: number, u = 1): P2 => T(-13 + (wx + 13) * u + nx * q, wy * u + ny * q), [w0, w1, wu] = S.wrist;
-  const back = curve([W(-w0), W(-w1, wu), ...S.palm.map((p) => T(...p)), W(w1, wu), W(w0)], true);
+  // (its wrist goes 11 further back into the sleeve than is seen of it: bent, or under a cuff cut in points, no gap opens)
+  const off = -S.tilt, wx = -13 - 26 * Math.cos(off), wy = -26 * Math.sin(off), nx = -Math.sin(off), ny = Math.cos(off), W = (q: number, u = 1): P2 => T(-13 + (wx + 13) * u + nx * q, wy * u + ny * q), [w0, w1, wu] = S.wrist;
+  const back = curve([W(-w0), W(-w1, wu * 0.58), ...S.palm.map((p) => T(...p)), W(w1, wu * 0.58), W(w0)], true);
   const on = (i: number, u: number, x = 0): P2 => { const [y, l, a] = S.F[i], b = a - (S.curl + (S.each?.[i] ?? 0)) * Math.max(0, u - S.bend); return T(S.from + l * u * Math.cos(b) + x * Math.sin(b), y + l * u * Math.sin(b) - x * Math.cos(b)); };
   const f = S.F.map((g, i) => rope(Array.from({ length: 13 }, (_, j) => on(i, j / 12)), Array.from({ length: 13 }, (_, j) => (g[3] - S.thin * (j / 12)) * k)));
   const TP = soften(S.thumb.map((p) => T(...p)), 7), m = TP.length - 1, thumb = rope(TP, TP.map((_, i) => lp(S.tw[0], S.tw[1], i / m) * k));

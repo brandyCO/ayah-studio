@@ -86,10 +86,10 @@ const beats: Move[] = [
   { at: W.in2, in: 0.3, feel: 'soft', to: { crown: 3, pull: 0.72, ears: 0.4, brow: 0.4, lid: 0.3, sag: 0, px: -2, py: 11, tall: 0.94, press: 0.02, hh: 8, hp: 4, s0: -7, s1: -7, a0: 168, b0: 246, a1: 8, b1: 312 }, lag: { pull: 0.04 } },
   // ---- the real one
   { at: W.roar, in: 0.09, feel: 'snap', to: { crown: 21, jaw: 1, blast: 1, pull: -0.2, brow: 1, lid: 0.42, ears: -1, px: -9, py: 9, roll: -9, bend: -5, bend2: -2, tall: 0.96, hr: -3, hh: 5, hp: 0, s0: -5, s1: -5, a0: 192, u0: 48, b0: 208, f0: 54, a1: -14, u1: 50, b1: 336, f1: 44, tail: 1.6, heel1: -12 } },
-  { at: W.done, in: 0.3, feel: 'pop', to: { crown: -5, jaw: 0, blast: 0, pull: 0, brow: 0, lid: 0.3, ears: 0, px: 0, py: 1, roll: 0, bend: 1, bend2: 2, tall: 1.02, press: 0, hr: 3, hh: 0, s0: 3, s1: 3, a0: 158, u0: 44, b0: 134, f0: 44, w0: 0, a1: 22, u1: 44, b1: 404, f1: 44, w1: 0, sag: 0.75, tail: 0, heel1: 0 }, lag: { sag: 0.05, b0: 0.08, b1: 0.1 } },
+  { at: W.done, in: 0.3, feel: 'pop', to: { crown: -5, jaw: 0, blast: 0, pull: 0, brow: 0, lid: 0.3, ears: 0, px: 0, py: 1, roll: 0, bend: 1, bend2: 2, tall: 1.02, press: 0, hr: 3, hh: 0, s0: 3, s1: 3, a0: 164, u0: 43, b0: 154, f0: 38, w0: -30, a1: 16, u1: 43, b1: 386, f1: 38, w1: 30, sag: 0.75, tail: 0, heel1: 0 }, lag: { sag: 0.05, b0: 0.08, b1: 0.1 } },
   { at: W.done + 0.45, in: 0.3, feel: 'soft', to: { lid: 0.55, crown: 0 } },
   // ---- did you hear me?
-  { at: W.joy - 0.14, in: 0.14, feel: 'soft', to: { py: 12, tall: 0.93, press: 0.04, hh: 5, bend: 4, bend2: 4, a0: 150, b0: 214, a1: 28, b1: 330, sag: 0.4 } },
+  { at: W.joy - 0.14, in: 0.14, feel: 'soft', to: { py: 12, tall: 0.93, press: 0.04, hh: 5, bend: 4, bend2: 4, a0: 150, b0: 214, w0: 0, a1: 28, b1: 330, w1: 0, sag: 0.4 } },
   { at: W.joy, in: 0.15, feel: 'pop', to: { py: -5, tall: 1.07, press: -0.02, hh: -3, hp: 6, hr: -4, roll: -4, bend: -3, bend2: -4, s0: -9, s1: -9, a0: 206, u0: 46, b0: 244, f0: 48, a1: -26, u1: 46, b1: 297, f1: 48, sag: 0, ears: 0.6, tail: 1 } },
   { at: W.rest, in: 0.3, feel: 'pop', to: 'rest' },
 ];
