@@ -205,7 +205,7 @@ const beats: Move[] = [
   { at: 1.32, in: 0.2, feel: 'soft', to: { ...pose({ px: 12, py: 26, tall: 0.92, roll: 8, bend: 6, bend2: 4, hy: -4, hr: 4, hp: -4 }, [-112, 104, -20], [112, 72]) } },
   { at: 1.48, in: 0.2, feel: 'pop', to: { ...pose({ px: 24, py: -22, tall: 1.16, roll: 5, bend: -6, bend2: -5, hy: 2, hr: -4, hp: 12 }, [-108, 70, -20], [112, -2]), x0: -30, y0: -38, heel0: 44, heel1: 34 } },
   { at: W.land, in: 0.1, feel: 'snap', to: { ...pose({ px: 26, py: 38, tall: 0.83, press: 0.08, roll: 13, bend: 6, bend2: 5, hr: -13, hp: -2, hh: 9 }, [-112, 74, -10], [106, 74]), x0: -26, y0: 0, heel0: 0, x1: 34, heel1: 0, bdr: 12 }, lag: { hr: 0.03, hh: 0.03, a0: 0.03, b0: 0.05 } },
-  { at: W.sway, in: 0.28, feel: 'pop', to: { ...pose({ px: -26, py: -8, tall: 1.07, roll: -18, bend: -8, bend2: -6, hr: 10, hp: 6 }, [-114, 62, -10], [112, 28]), x1: 34, y1: -44, heel1: 26, bdr: -8 } },
+  { at: W.sway, in: 0.28, feel: 'pop', to: { ...pose({ px: -26, py: -8, tall: 1.07, roll: -18, bend: -8, bend2: -6, hr: 0, hp: 6 }, [-114, 62, -10], [142, 34]), x1: 34, y1: -44, heel1: 26, bdr: -8 } },
   ...step(0, W.home + 0.02, 0, { in: 0.22, lift: 14 }), { at: W.home, in: 0.3, feel: 'pop', to: 'rest', lag: { y1: -0.08, heel1: -0.06 } },
   // ---- it folds itself up, shakes, looks away like a judge; he makes himself as fine as that
   { at: W.shut, in: 0.13, feel: 'soft', to: { open: 0, bdy: -3 } }, { at: W.shut + 0.34, in: 0.1, feel: 'pop', to: { bdh: 19, bdt: 0, bdy: -5 } },
