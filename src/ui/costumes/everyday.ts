@@ -5,7 +5,7 @@
 //  - man, boy: the white thobe, its stand collar and buttoned placket, plain cuffs, brown shoes; the kufi is his own.
 //  - woman, girl: a long abaya in her colour, the hijab as a soft hood round the face falling over the shoulders, the
 //    toes of her shoes under the hem.
-import { Egg, Lathe, View, both, curve, fill, inside, line, mass, oval, poly, shift, tube, type P2, type P3, type Tone } from '../costume3d';
+import { Egg, Lathe, View, both, curve, fill, inside, line, mass, oval, poly, shift, tube, type Key, type P2, type P3, type Tone } from '../costume3d';
 import { HEAD_D, behindBody, cuffHand, headAt, headOf, headShade, posed, sleeve, type Fig, type HeadPose, type Limb, type Sleeve, type StandPose, type Xp } from './common';
 import { bareFace, dome } from './kit/parts';
 import { HANDS, handArt, type HandName } from './kit/hand';
@@ -34,8 +34,12 @@ export interface DayPose extends StandPose {
   spread?: number;
   /** The hem blown up by a rush of air from below (0..1): raised, rippling. */
   lift?: number;
+  /** With `whip`: the side the wind throws the hem highest (degrees round him as seen: 0 the side facing us, 90 one side, -90 the other). */
+  whipAt?: number;
   /** The robe whipped up by a wind from below (0 to 1): its skirt flares into a bell, the hem blows up in three points, his trousered shins show under it. */
   whip?: number;
+  /** The abaya and the hijab blown sideways (units at the hem, + her left); with `whip` her scarf's end streams out that way. Her hem stays down at her shoes. */
+  gust?: number;
   /** His cap off his head: lifted (units, up), moved sideways and turned (degrees), in the head's own space. */
   cap?: [up: number, x: number, turn: number];
   /** All of him moved down (sitting on the floor: the floor stays where it was). */ drop?: number;
@@ -153,7 +157,7 @@ function thobe(f: Fig, deg: number, o0: DayPose): string {
     return { z: v.z(g.k), back: v.z(g.k) < v.z(g.h) - 6, svg: shoe + leg };
   }).sort((p, q) => p.z - q.z);
   // ---- the robe: one long cloth from the collar to the ankle, a few long folds where it hangs from the hips
-  const hemY = o.legs ? (o.seat ?? 156) : o.whip ? (th: number) => 203 - o.whip! * (12 + 34 * Math.max(0, Math.cos((2.6 * (th + deg) * Math.PI) / 180 - 0.5)) ** 3) : o.lift ? (th: number) => 203 - o.lift! * 16 + o.lift! * 6 * Math.sin((3 * th * Math.PI) / 180 + 0.8) : o.spread ? (th: number) => bow(203, 2.4)(th) - o.spread! * 34 * Math.cos((th * Math.PI) / 180) ** 2 : bow(203, 2.4), robeD = R.outline(v, 52, hemY), folds: string[] = [];
+  const hemY = o.legs ? (o.seat ?? 156) : o.whip ? (th: number) => 203 - o.whip! * (12 + 34 * Math.max(0, Math.cos((2.6 * (th + deg) * Math.PI) / 180 - 0.5)) ** 3 + (o.whipAt === undefined ? 0 : 34 * Math.max(0, Math.cos(((th + deg - o.whipAt) * Math.PI) / 180)) ** 2)) : o.lift ? (th: number) => 203 - o.lift! * 16 + o.lift! * 6 * Math.sin((3 * th * Math.PI) / 180 + 0.8) : o.spread ? (th: number) => bow(203, 2.4)(th) - o.spread! * 34 * Math.cos((th * Math.PI) / 180) ** 2 : bow(203, 2.4), robeD = R.outline(v, 52, hemY), folds: string[] = [];
   for (const [t, y0, y1, b] of [[-150, 140, 198, 5], [-96, 150, 200, -6], [-30, 156, 201, 4], [40, 146, 200, -5], [104, 152, 199, 6], [160, 142, 198, -5]]) if (!o.legs) folds.push(R.fold([[t, y0], [t + b * 0.5, (y0 + y1) / 2], [t + b, y1]], v, 6));
   // (pulled across the chest by the arm that is raised or crossed: two short folds from the armhole)
   for (const a of A) if (!a.behind && a.top) folds.push(R.fold([[a.z > 0 ? 70 : -70, 92], [a.z > 0 ? 48 : -48, 100], [a.z > 0 ? 30 : -30, 104]], v, 4));
@@ -190,66 +194,98 @@ function thobe(f: Fig, deg: number, o0: DayPose): string {
 }
 
 // ---------- the abaya and the hijab (woman, girl)
-export const ABAYA = new Lathe([[52, 28, 25], [64, 41, 35], [78, 48, 40], [94, 50, 42], [110, 52, 44], [130, 55, 47], [156, 60, 51], [182, 65, 56], [204, 70, 60], [212, 71, 61]]);
+const ABAYA_KEYS: [number, number, number][] = [[52, 28, 25], [64, 41, 35], [78, 48, 40], [94, 50, 42], [110, 52, 44], [130, 55, 47], [156, 60, 51], [182, 65, 56], [204, 70, 60], [212, 71, 61]];
+export const ABAYA = new Lathe(ABAYA_KEYS);
+const smooth = (t: number) => { const u = Math.min(1, Math.max(0, t)); return u * u * (3 - 2 * u); };
+/** The abaya in a wind: its skirt opened into a bell (k) and carried sideways (`gust` units at the hem), still falling to the shoes. */
+function windAbaya(k: number, gust: number): Lathe {
+  return new Lathe(ABAYA_KEYS.map(([y, a, b]) => { const s = smooth((y - 112) / 94); return [y, a * (1 + k * s), b * (1 + k * 0.35 * s), gust * s * s, 0] as Key; }));
+}
 export const ABAYA_ARM: [number, number, number] = [17.5, 16, 15.5];
 export const ABAYA_REST: [Limb, Limb] = [
   { s: [-39, 84, 0], e: [-64, 114, -2], h: [-69, 150, 14] },
   { s: [39, 84, 0], e: [66, 114, -2], h: [71, 150, 12] },
 ];
 /** The hood: round the head, closing under the chin, then falling over the shoulders to the chest like a khimar. */
-export const HOOD = new Lathe([[-72, 0, 0], [-68, 25, 26, 0, -2], [-54, 46, 48, 0, -2], [-30, 57, 57, 0, -2], [0, 58, 56, 0, -2], [26, 56, 52, 0, -1], [44, 49, 45], [58, 52, 45], [74, 59, 49], [90, 62, 51], [110, 63, 52], [130, 64, 53], [146, 64, 53]]);
-function abaya(f: Fig, deg: number, o: DayPose): string {
-  const v = new View(deg, o.post), hv = new View(deg + (o.head?.turn ?? 0)), T = tone(CLOTH[f.outC] ?? CLOTH[8]), girl = f.body === 3;
-  const H = tone(HEADC[f.headC] ?? HEADC[1]), foot = o.feet ?? ([[0, 0, 0], [0, 0, 0]] as [P3, P3]), arms = o.arms ?? ABAYA_REST;
+const HOOD_KEYS: Key[] = [[-72, 0, 0], [-68, 25, 26, 0, -2], [-54, 46, 48, 0, -2], [-30, 57, 57, 0, -2], [0, 58, 56, 0, -2], [26, 56, 52, 0, -1], [44, 49, 45], [58, 52, 45], [74, 59, 49], [90, 62, 51], [110, 63, 52], [130, 64, 53], [146, 64, 53]];
+export const HOOD = new Lathe(HOOD_KEYS);
+function abaya(f: Fig, deg: number, o0: DayPose): string {
+  const wind = o0.whip ?? 0, gust = o0.gust ?? 0, R = wind || gust || o0.spread ? windAbaya((o0.spread ?? 0) + wind * 0.4, gust) : ABAYA;
+  const { v, va, o } = views(deg, o0), hv = new View(deg + (o.head?.turn ?? 0)), T0 = tone(CLOTH[f.outC] ?? CLOTH[8]), T = o.ink ? inked(T0) : T0, girl = f.body === 3;
+  const H0 = tone(HEADC[f.headC] ?? HEADC[1]), H = o.ink ? inked(H0) : H0, foot = o.feet ?? ([[0, 0, 0], [0, 0, 0]] as [P3, P3]), arms = o.arms ?? ABAYA_REST;
   const bow = (y: number, k: number) => (th: number) => y + k * Math.cos(((th + deg) * Math.PI) / 180);
   const band = lighter({ ...T, c: T.sh }, 0.25), trim = lighter(T, 0.45);
   // ---- the arms: wide abaya sleeves, a band at the wrist
   const A = arms.map((l, i) => {
-    const d = i ? 1 : -1, hole = ABAYA.patch(oval(90 * d, 83, 30, 15, 72), v), s0 = v.at(l.s);
-    const s = sleeve(v, d, l, T, { w: ABAYA_ARM, hand: 16, hole, lit: [poly(oval(s0[0], s0[1] + 2, 21, 21, 28)), hole] });
-    const c = cuffHand(v, f, d, l, s, { tone: { ...T, c: band }, w: [15.4, 16.6], long: 7, trim, lining: lighter(T, 0.3) }, ABAYA);
+    const d = i ? 1 : -1, hole = R.patch(oval(90 * d, 83, 30, 15, 72), v), s0 = va.at(l.s);
+    const s = sleeve(va, d, l, T, { w: ABAYA_ARM, hand: 16, hole, lit: [poly(oval(s0[0], s0[1] + 2, 21, 21, 28)), hole] });
+    const cuff = { tone: { ...T, c: band }, w: [15.4, 16.6] as [number, number], long: 7, trim, lining: lighter(T, 0.3) };
+    const c = o.ink ? kitCuff(va, f, d, l, s, cuff, o.grip?.[i] ?? KIT_HAND[l.hand ?? 'rest'] ?? 'loose') : cuffHand(v, f, d, l, s, cuff, R);
     return { ...s, front: [...s.front, ...c.d], shade: s.front, hs: [...c.hand, poly(oval(...s.wrist, 15, 15, 32))], hole, under: c.under, over: c.over, top: !!l.over };
   }).sort((p, q) => p.z - q.z);
   const cast = (x: number, y: number) => A.filter((a) => !a.behind).flatMap((a) => [...a.shade.map((d) => shift(d, x, y)), ...a.hs.map((d) => shift(d, x * 0.5, y * 0.5))]);
   // ---- the toes of her shoes under the hem
-  const shoes = [-1, 1].map((d, i) => { const [X, Y, Z] = foot[i], e = new Egg([d * 26 + X, 210 + Y, 40 + Z], [15, 8.5, 24], -4, d * 6), svg = mass([e.outline(v)], SHOE, { dx: -3, dy: -3.4 }); if (o.rig) o.rig[`shoe${i}`] = svg; return [v.z(e.o), svg] as [number, string]; }).sort((a, b) => a[0] - b[0]).map((q) => q[1]).join('');
+  const shoes = [-1, 1].map((d, i) => { const [X, Y, Z] = foot[i], e = new Egg([d * 26 + X, 210 + Y, 40 + Z], [15, 8.5, 24], -4, d * 6), svg = o.ink ? mass([e.outline(v)], SHOE_INK, { ...lit(round(e, v, 0.36), 'leather', SHOE_INK, { k: 0.7 }) }) : mass([e.outline(v)], SHOE, { dx: -3, dy: -3.4 }); if (o.rig) o.rig[`shoe${i}`] = svg; return [v.z(e.o), svg] as [number, string]; }).sort((a, b) => a[0] - b[0]).map((q) => q[1]).join('');
   // ---- the abaya: long, falling straight from the shoulders, gently wider at the hem; a band down the front
-  const W = 6, wave = (y: number, k = 2.4) => (th: number) => bow(y, 3)(th) + k * Math.cos((th * Math.PI * W) / 180);
-  const robeD = ABAYA.outline(v, 52, wave(206)), folds: string[] = [];
-  for (let i = 0; i < W; i++) { const t = ((i + 0.5) * 360) / W - 180, long = i % 2; folds.push(ABAYA.fold([[t, 207], [t - 1, 186], [t - 3, long ? 140 : 158]], v, 7)); }
-  const front = ABAYA.face(0, 150, v) > 0.05 ? line(ABAYA.line([[-3.5, 100], [-3.5, 150], [-3.5, 205]], v), band, 4.6) + line(ABAYA.line([[3.5, 100], [3.5, 150], [3.5, 205]], v), trim, 1.6) : '';
+  // (in a wind its hem ripples and lifts a little on one side, never above her shoes)
+  const W = 6, rise = (th: number) => (o.whipAt === undefined ? 0 : wind * 9 * Math.max(0, Math.cos(((th + deg - o.whipAt) * Math.PI) / 180)) ** 2);
+  const wave = (y: number, k = 2.4 + wind * 4) => (th: number) => bow(y, 3)(th) + k * Math.cos((th * Math.PI * W) / 180 + wind * 0.8) - rise(th);
+  const robeD = R.outline(v, 52, wave(206)), folds: string[] = [];
+  for (let i = 0; i < W; i++) { const t = ((i + 0.5) * 360) / W - 180, long = i % 2; folds.push(R.fold([[t, 207 - rise(t)], [t - 1 - wind * 6, 186], [t - 3 - wind * 10, long ? 140 : 158]], v, 7)); }
+  const front = R.face(0, 150, v) > 0.05 ? line(R.line([[-3.5, 100], [-3.5, 150], [-3.5, 205]], v), band, 4.6) + line(R.line([[3.5, 100], [3.5, 150], [3.5, 205]], v), trim, 1.6) : '';
   const hd = headAt(f, v, o), hood = hijab(f, hv, H, o, girl ? 124 : 143, o.rig), cape = shift(hood.cape, 1 + hd.x, 5 + hd.y);
-  const robe = mass([robeD], T, { dx: -8, dy: -4, cast: [...folds, cape, ...cast(3, 6)], over: front + line(ABAYA.ring(wave(205.4), v), band, 2.6) });
-  if (o.rig) o.rig.robe = mass([robeD], T, { dx: -8, dy: -4, cast: [...folds, cape], over: front + line(ABAYA.ring(wave(205.4), v), band, 2.6) });
-  // ---- together
-  const far = A.filter((a) => a.far || a.behind).map((a) => a.under + a.svg + a.over).join('');
+  const light = o.ink ? lit(round(R, v, 0.36), 'cloth', T, { k: 0.8 }) : {}, marks = o.ink ? fill(folds.join(''), T.ink!, ' fill-opacity=".28"') : undefined;
+  const robe = mass([robeD], T, { dx: -8, dy: -4, ...light, cast: [...folds, cape, ...cast(3, 6)], over: front + line(R.ring(wave(205.4), v), band, 2.6), marks });
+  if (o.rig) o.rig.robe = mass([robeD], T, { dx: -8, dy: -4, cast: [...folds, cape], over: front + line(R.ring(wave(205.4), v), band, 2.6) });
+  // ---- together (her scarf's end, streaming in the wind, behind everything)
+  const far = (gust && wind ? scarfTail(v, H, Math.sign(gust), wind, girl) : '') + A.filter((a) => a.far || a.behind).map((a) => a.under + a.svg + a.over).join('');
   let s = robe, over = '';
   for (const a of A) if (!a.behind || !a.far) { const q = a.under + behindBody(a, [robeD]) + a.over; if (a.top) over += q; else s += q; }
-    return posed(f, v, o, far, shoes, s, hood.svg, over);
+  return posed(f, v, o, far, shoes, s, hood.svg, over);
+}
+/** The end of her hijab caught by the wind: a soft band from behind her head, widening and rippling up and out to one side (d)
+ *  like a flag, its end a slanted cut with a corner (cloth, never a point or a round tube). */
+function scarfTail(v: View, H: Tone, d: number, k: number, girl: boolean): string {
+  const g = girl ? 0.9 : 1, [rx, ry] = v.at([d * 30, 40, -30]), len = 140 * g * (0.6 + 0.4 * k), N = 30, dx = d * 0.74, dy = -0.67, top: P2[] = [], bot: P2[] = [], mid: [P2[], P2[]] = [[], []];
+  const px = -dy * d, py = dx * d;
+  for (let i = 0; i <= N; i++) {
+    const u = i / N, x = rx + dx * len * u, y = ry + dy * len * u, w = g * (12 + 9 * u), ramp = Math.min(1, u * 1.8);
+    const at = 11 * g * ramp * Math.sin(Math.PI * 2.3 * u + 0.2), ab = 11 * g * ramp * Math.sin(Math.PI * 2.3 * u + 1.2);
+    top.push([x + px * (w + at), y + py * (w + at)]); bot.push([x - px * (w - ab), y - py * (w - ab)]);
+    if (u > 0.14 && u < 0.92) { const am = (at + ab) * 0.5; mid[0].push([x + px * (w * 0.3 + am), y + py * (w * 0.3 + am)]); mid[1].push([x - px * (w * 0.4 - am), y - py * (w * 0.4 - am)]); }
+  }
+  // (the end: cut on a slant, its top corner carried further by the wind)
+  const e = top[N], b = bot[N], corner: P2 = [e[0] + dx * 16 * g, e[1] + dy * 16 * g], back: P2 = [b[0] - dx * 4 * g, b[1] - dy * 4 * g];
+  const P = (p: P2) => `${n(p[0])},${n(p[1])}`;
+  const D = `M${top.map(P).join('L')}Q${P([e[0] + dx * 10 * g, e[1] + dy * 10 * g])} ${P(corner)}Q${P([(corner[0] + back[0]) / 2 - px * 2, (corner[1] + back[1]) / 2 - py * 2])} ${P(back)}L${bot.reverse().map(P).join('L')}Z`;
+  return mass([D], H, { dx: -4, dy: -3, over: mid.map((m) => line(curve(m), H.ink ?? H.sh, 1.5, ' stroke-opacity=".32"')).join('') });
 }
 /** The hijab: a soft hood framing the face, its folds running from the temple under the chin; the face is the figure's
  *  own, bare of its own headwear (its glasses kept). */
 export function hijab(f: Fig, v: View, H: Tone, o: DayPose, low = 143, rig?: Record<string, string>): { svg: string; cape: string } {
-  const bare: Fig = { ...f, head: 0, hair: 0 }, open = oval(0, 5, 41, 43, 80), rim = open.map(([x, y]) => [(Math.asin(Math.max(-1, Math.min(1, x / HOOD.at(y).a))) * 180) / Math.PI, y] as P2);
-  const hole = HOOD.patch(rim, v), loop = rim.map(([t, y]) => { const p = HOOD.pt(t, y); return [v.x(p), y] as P2; }), shows = v.c > -0.3;
-  const hem = (t: number) => low + 3 * Math.cos((t * Math.PI * 3) / 180 + 0.6) + 2.4 * Math.cos(((t + v.deg) * Math.PI) / 180);
-  const cloth = HOOD.outline(v, -72, hem), inner = lighter({ ...H, c: H.sh }, 0.2);
+  // (in a wind the part over her shoulders and chest is carried a little sideways and ripples at its edge; it still covers her chest)
+  const gust = o.gust ?? 0, wind = o.whip ?? 0, HD = gust || wind ? new Lathe(HOOD_KEYS.map(([y, a, b, x = 0, z = 0]) => { const s = smooth((y - 50) / 96); return [y, a * (1 + wind * 0.08 * s), b, x + gust * 0.3 * s, z] as Key; })) : HOOD;
+  const bare: Fig = { ...f, head: 0, hair: 0 }, open = oval(0, 5, 41, 43, 80), rim = open.map(([x, y]) => [(Math.asin(Math.max(-1, Math.min(1, x / HD.at(y).a))) * 180) / Math.PI, y] as P2);
+  const hole = HD.patch(rim, v), loop = rim.map(([t, y]) => { const p = HD.pt(t, y); return [v.x(p), y] as P2; }), shows = v.c > -0.3;
+  const hem = (t: number) => low + 3 * Math.cos((t * Math.PI * 3) / 180 + 0.6) + 2.4 * Math.cos(((t + v.deg) * Math.PI) / 180) + wind * 4 * Math.cos((t * Math.PI * 5) / 180 + 1.3) - wind * 12 * Math.max(0, Math.sign(gust) * Math.sin((t * Math.PI) / 180)) ** 2;
+  const cloth = HD.outline(v, -72, hem), inner = lighter({ ...H, c: H.sh }, 0.2);
+  const faceOf = () => (o.ink ? bareFace(bare, v, { xp: o.xp ?? 'happy', gaze: o.head?.gaze, lid: o.lid, act: o.act }) : headOf(bare, v.deg, o.xp, o.head as HeadPose));
   let s = '';
   if (shows) {
-    const well = fill(curve(loop, true), inner), face = `<g transform="translate(${n(v.s * 5)} 0)">${both([shift(HOOD.outline(v), -v.s * 5, 0)], headOf(bare, v.deg, o.xp, o.head as HeadPose))}</g>`;
+    const well = fill(curve(loop, true), inner), face = `<g transform="translate(${n(v.s * 5)} 0)">${both([shift(HD.outline(v), -v.s * 5, 0)], faceOf())}</g>`;
     const gloom = hole ? inside(hole, inside(shift(HEAD_D, v.s * 5, 0), `<g opacity=".24"><path fill-rule="evenodd" d="M-200,-200H200V200H-200Z${shift(hole, 2, 5)}" fill="${H.sh}"/></g>`)) : '';
     s += well + face + gloom;
     // (for the moving rig the face is cut just round the opening: cut at the hood's outline, its skin reached the very edge
     //  and slid out past the hood's trailing side as the head turned)
     const cx = loop.reduce((a, p) => a + p[0], 0) / loop.length, cy = loop.reduce((a, p) => a + p[1], 0) / loop.length, wide = loop.map(([x, y]) => [cx + (x - cx) * 1.16, cy + (y - cy) * 1.14] as P2);
-    if (rig) Object.assign(rig, { well, face: `<g transform="translate(${n(v.s * 5)} 0)">${both([shift(curve(wide, true), -v.s * 5, 0)], headOf(bare, v.deg, o.xp, o.head as HeadPose))}</g>`, gloom });
+    if (rig) Object.assign(rig, { well, face: `<g transform="translate(${n(v.s * 5)} 0)">${both([shift(curve(wide, true), -v.s * 5, 0)], faceOf())}</g>`, gloom });
   }
-  const folds = [[[-64, -14], [-62, 18], [-46, 42], [-14, 56], [16, 60]], [[66, 27], [49, 43], [28, 51]], [[110, 6], [104, 60], [98, 136]], [[-122, 4], [-118, 60], [-114, 138]], [[150, -14], [158, 50], [152, 134]], [[214, -18], [206, 50], [212, 132]], [[-24, 70], [-30, 100], [-34, 140]], [[30, 66], [36, 100], [38, 138]], [[-70, 92], [-74, 116], [-78, 140]], [[74, 90], [78, 114], [82, 139]]].map((p, i) => HOOD.fold(p as P2[], v, i ? 5 : 5.6, true));
-  const hoodSvg = mass([cloth], H, { dx: -8, dy: -5, cut: shows ? hole : undefined, cast: folds });
+  const folds = [[[-64, -14], [-62, 18], [-46, 42], [-14, 56], [16, 60]], [[66, 27], [49, 43], [28, 51]], [[110, 6], [104, 60], [98, 136]], [[-122, 4], [-118, 60], [-114, 138]], [[150, -14], [158, 50], [152, 134]], [[214, -18], [206, 50], [212, 132]], [[-24, 70], [-30, 100], [-34, 140]], [[30, 66], [36, 100], [38, 138]], [[-70, 92], [-74, 116], [-78, 140]], [[74, 90], [78, 114], [82, 139]]].map((p, i) => HD.fold(p as P2[], v, i ? 5 : 5.6, true));
+  const hoodSvg = mass([cloth], H, { dx: -8, dy: -5, cut: shows ? hole : undefined, cast: folds, ...(o.ink ? lit(round(HD, v, 0.4), 'cloth', H, { k: 0.8 }) : {}) });
   s += hoodSvg;
   // (a gold pin where it closes, as the figure has it, only where it faces us)
   const hidden = o.arms?.some((l) => l.over && Math.hypot(l.h[0] - 34, l.h[1] - 50) < 40);
-  const pin = !hidden && HOOD.face(34, 50, v) > 0.25 ? fill(HOOD.decal(34, 50, oval(0, 0, 4.4, 4.4, 20), v), '#FFC800') + fill(HOOD.decal(32.5, 48.6, oval(0, 0, 1.6, 1.6, 12), v), '#FFF1B0') : '';
+  const pin = !hidden && HD.face(34, 50, v) > 0.25 ? fill(HD.decal(34, 50, oval(0, 0, 4.4, 4.4, 20), v), '#FFC800') + fill(HD.decal(32.5, 48.6, oval(0, 0, 1.6, 1.6, 12), v), '#FFF1B0') : '';
   if (rig) rig.hood = hoodSvg + pin;
   return { svg: s + pin, cape: cloth };
 }
