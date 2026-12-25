@@ -203,7 +203,14 @@ function openDone(): Promise<void> {
   if (opening <= 0 || wait <= 0) return Promise.resolve();
   return new Promise((r) => { openWaiters.push(r); setTimeout(r, wait + 5); });
 }
+let momentSince = 0, momentT = 0;
 function pumpDraws() {
+  // A moment's pictures are being made (native/moment.ts): they go first, for at most 6 s at a time.
+  const mb = (globalThis as { __momentBusy?: () => boolean }).__momentBusy;
+  if (drawQ.length && mb?.()) {
+    momentSince ||= performance.now();
+    if (performance.now() - momentSince < 6000) { clearTimeout(momentT); momentT = window.setTimeout(pumpDraws, 250); return; }
+  } else momentSince = 0;
   if (opening > 0 && drawQ.length) {
     const wait = holdTill - performance.now();
     if (wait > 0) { clearTimeout(holdT); holdT = window.setTimeout(pumpDraws, wait + 5); return; }
