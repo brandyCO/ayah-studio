@@ -51,10 +51,10 @@ export function trousers(k: Kit) {
   return { leg, cuff, near, far: k.F.far };
 }
 /** White knitted shoes, a thick seam down the middle, turned up at the toe. */
-export function shoe(k: Kit, i: 0 | 1): Piece {
+export function shoe(k: Kit, i: 0 | 1, stripe = RED.c): Piece {
   const v = k.F.view, H = k.F.pose, a = H.legs[i][2], yaw = (i ? 1 : -1) * (H.feet?.[i].yaw ?? 10), P = footAt([a[0], a[1], a[2]], yaw, k.F.stance.ball ?? 17), e = new Egg(P(0, 203.6, 10), [21.5, 14, 33], -6, yaw), toe = new Egg(P(0, 199, 42), [12.5, 10.5, 13], -34, yaw), sole = new Egg(P(0, 212.2, 11), [22.6, 5, 35], 0, yaw);
   const knit = [0.8, 0.5, 0.2].map((z) => e.line([0, -0.62, z], [[-15, 5], [-7, 1.4], [0, 0], [7, 1.4], [15, 5]], v)).join('');
-  return k.foot(i, mass([sole.outline(v)], SOLE, { dx: -4, dy: -1 }) + mass([e.outline(v), toe.outline(v)], CREAM, { ...lit(round(e, v, 0.36), 'knit', CREAM), over: line(knit, '#D9C3D8', 2) + fill(e.belt(-0.62, 3.4, v), RED.c) }));
+  return k.foot(i, mass([sole.outline(v)], SOLE, { dx: -4, dy: -1 }) + mass([e.outline(v), toe.outline(v)], CREAM, { ...lit(round(e, v, 0.36), 'knit', CREAM), over: line(knit, '#D9C3D8', 2) + fill(e.belt(-0.62, 3.4, v), stripe) }));
 }
 /** The jacket, open to the sash over a cream shirt, a gold cord along its edge. */
 export function jacket(k: Kit, f: Fig): string {
