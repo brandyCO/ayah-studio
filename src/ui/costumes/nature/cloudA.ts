@@ -25,7 +25,7 @@ const HOOD = new Hood({ shell: SHELL, tone: WHITE, open: [60, 64, 10], rim: [68,
  *  other (never a ring of separate balls, never a fleece of little curls), flat underneath. Made as a smooth union of
  *  shapes: each ray from its middle goes out to where the blended distance is zero. */
 const B = 108, MID: V3 = [0, 10, 0];
-const LOBES: [number, number, number][] = [[30, -100, 66], [-80, -52, 54], [100, -34, 52], [-152, 26, 58], [140, 34, 50], [-30, -64, 46]];
+const LOBES: [number, number, number][] = [[30, -100, 70], [-80, -52, 50], [100, -34, 46], [-152, 26, 58], [140, 34, 44], [-30, -66, 40], [-124, -14, 30], [86, -96, 28], [168, 56, 24]];
 function cloudPts(): P2[] {
   const box = (x: number, y: number) => { const qx = Math.abs(x) - 116, qy = Math.abs(y - 96) - 14; return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - 32; };
   const sd = (x: number, y: number) => { let k = 9, v = Math.exp(-box(x, y) / k); for (const [cx, cy, r] of LOBES) v += Math.exp(-(Math.hypot(x - cx, y - cy) - r) / k); return -k * Math.log(v); };
@@ -45,7 +45,7 @@ const EYES: P2[] = [[-14, -112], [24, -114]];
 const STANCE: Stance<SuitPose> = { deg: -8, kid: true, pose: {
   still: true, xp: 'happy', post: { hip: 4, chest: -2, hips: -0.05, shoulders: 0.06 },
   arms: [{ s: [-206, 30, 0], e: [-230, 70, 10], h: [-206, 126, 30] }, { s: [206, 30, 0], e: [228, 80, 14], h: [240, 92, 52] }],
-  legs: [[[-22, 140, 2], [-26, 170, 8], [-28, 199, 2]], [[22, 140, 0], [34, 160, 16], [40, 184, 8]]], feet: [{ yaw: 14 }, { yaw: 22 }],
+  legs: [[[-22, 140, 2], [-28, 170, 6], [-32, 199, 2]], [[22, 140, 0], [30, 162, 26], [28, 186, 10]]], feet: [{ yaw: 14 }, { yaw: 22 }],
   head: { x: 2, turn: 0, tilt: 3, gaze: [0, -0.2] },
 } };
 
@@ -165,7 +165,9 @@ function lobeArt(i: 0 | 1, storm: boolean, rest = false): string {
   void g; void top; void low; void sh; void hi;
   const T = (dx: number, dy: number) => `<g transform="translate(${px + dx},${py + dy}) rotate(${a})${flip}">`;
   // one solid shadow on the body under the lobe, then the lobe in one flat, lighter colour with a soft top light
-  return (rest ? T(0, 0) + `<ellipse cx="62" cy="-12" rx="78" ry="44" fill="${shade}"/></g>` : T(3, 13) + `<ellipse cx="58" cy="0" rx="80" ry="46" fill="${shade}"/></g>`) +
+  if (rest) { const A = 'M-14,0C-14,-20 40,-40 96,-42C152,-44 152,44 96,42C40,40 -14,20 -14,0Z';
+    return (i ? T(0, 0) + `<path d="${A}" transform="translate(4,-12)" fill="${shade}"/></g>` : '') + T(0, 0) + `<path d="${A}" fill="${fill}"/><ellipse cx="96" cy="${i ? 16 : -16}" rx="40" ry="16" fill="${edge}" fill-opacity=".7"/></g>`; }
+  return T(3, 13) + `<ellipse cx="58" cy="0" rx="80" ry="46" fill="${shade}"/></g>` +
     T(0, 0) + `<ellipse cx="58" cy="0" rx="80" ry="46" fill="${fill}"/>` +
     `<ellipse cx="50" cy="${i ? 18 : -18}" rx="56" ry="18" fill="${edge}" fill-opacity=".7"/></g>`;
 }
@@ -247,7 +249,9 @@ export const cloudA: Costume = {
   },
   head(f, v, k, s) {
     const hb = box(-150, -180, 300, 290), [well, face] = HOOD.pieces(f, v, {}) as [Art, Art, Art], hole = HOOD.hole(v);
-    const rim = (t: Tone): string => `<path d="${HOOD.roll(v)}${hole}" fill-rule="evenodd" fill="${t.c}"/>` + inside(hole, `<path d="M-300,-300H300V300H-300Z${shift(hole, 0, 8)}" fill-rule="evenodd" fill="${t.sh}" fill-opacity=".3"/>`);
+    const ring = [...HOOD.roll(v).matchAll(/(-?[\d.]+)[ ,](-?[\d.]+)/g)].map((m) => [+m[1], +m[2]] as P2), cxr = ring.reduce((a, p) => a + p[0], 0) / ring.length, cyr = ring.reduce((a, p) => a + p[1], 0) / ring.length;
+    const puffs = (t: Tone) => { let o = '', sh = ''; const N = 9; for (let j = 0; j < N; j++) { const p = ring[Math.floor((j / N) * ring.length)], r = 23 + 3 * Math.sin(j * 2.3); const dd = Math.hypot(p[0] - cxr, p[1] - cyr) || 1, q: P2 = [p[0] + ((p[0] - cxr) / dd) * r * 0.62, p[1] + ((p[1] - cyr) / dd) * r * 0.62]; sh += poly(oval(q[0] + 2, q[1] + 4, r, r, 24)); o += poly(oval(q[0], q[1], r, r, 24)); } return fill(sh, t.sh, ' fill-opacity=".06"') + fill(o, t.c) + inside(o, fill(shift(o, -4, -6), t.hi ?? '#FFFFFF', ' fill-opacity=".3"')); };
+    const rim = (t: Tone): string => inside(`M-400,-400H400V400H-400Z${hole}`, `<path d="${HOOD.roll(v)}${hole}" fill-rule="evenodd" fill="${t.c}"/>` + puffs(t)) + inside(hole, `<path d="M-300,-300H300V300H-300Z${shift(hole, 0, 6)}" fill-rule="evenodd" fill="${t.sh}" fill-opacity=".18"/>`);
     void s; void k;
     return [well, face, { name: 'rim', svg: rim(WHITE), on: 'head', deep: HOOD.deep(v), cell: 9, box: hb, when: { by: 'stormhead', is: s * 2 } }, { name: 'rimS', svg: rim(STORM), on: 'head', deep: HOOD.deep(v), cell: 9, box: hb, when: { by: 'stormhead', is: s * 2 + 1 } }];
   },
@@ -292,7 +296,7 @@ export const cloudA: Costume = {
         p.lobe = cl > 0.5 ? 1 : 2; p.tuckside = 0; p.tuck = 1;
         if (p.tuck) { p.hand0 = -1; p.hand1 = -1; }
         ([0, 1] as const).forEach((i) => {
-          const k = Math.max(0, cl), sL = 0.6 + 0.4 * Math.min(1, k), sW = 0.86 + 0.14 * Math.min(1, k), d = (1 - Math.min(1, k)) * (i ? -1 : 1) * 2.25, a = (LOBE_A[i] * Math.PI) / 180;
+          const k = Math.max(0, cl), sL = 0.6 + 0.4 * Math.min(1, k), sW = 0.86 + 0.14 * Math.min(1, k), d = (1 - Math.min(1, k)) * (i ? -1.5 : 4.1), a = (LOBE_A[i] * Math.PI) / 180;
           const ca = Math.cos(a), sa = Math.sin(a), cd = Math.cos(d), sd = Math.sin(d);
           // (in the picture: turn by d, then stretch sL along the lobe and sW across it)
           const S = [ca * ca * sL + sa * sa * sW, ca * sa * (sL - sW), ca * sa * (sL - sW), sa * sa * sL + ca * ca * sW];
