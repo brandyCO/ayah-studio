@@ -114,34 +114,34 @@ function heapArt(): { heap: string; stone: string; grains: string; under: string
 }
 
 // ---------- the scene
-const OPEN = 2.7, LOOP = 10.4;
+const OPEN = 2.9, LOOP = 10.2;
 /** The round, in clear beats (seconds from OPEN): he offers you a date, waits, you don't take it, he looks left and right,
  *  eats it himself, is caught with his cheeks full, gulps, and picks a new one from his bunch for you. */
-const T = { offer: 0.3, wait: 1.3, droop: 2.2, left: 2.9, right: 3.45, eat: 4.05, chew: 4.3, caught: 5.25, gulp: 6.0, pluck: 6.7, offer2: 7.45, back: 8.55 };
+const T = { offer: 0.3, wait: 1.05, droop: 1.85, left: 2.55, right: 3.1, eat: 3.7, chew: 3.95, caught: 4.9, gulp: 5.85, pluck: 6.55, offer2: 7.3, back: 8.45 };
 /** The opening's moments (seconds from the very start): the stone shakes, cracks, a sprout peeks out and looks round,
  *  then he rises out of the sand, stretched, lands and settles. */
-const O = { wiggle: 0.15, crack: 0.5, peek: 0.6, left: 0.95, right: 1.25, burst: 1.55, land: 2.05, open: 2.17 };
+const O = { wiggle: 0.15, crack: 0.5, peek: 0.6, left: 0.95, right: 1.25, burst: 1.55, land: 2.25, open: 2.37 };
 /** Here, for you: a step towards us, leaning in, the date held out on his open palm. */
 const OFFER: Pose = { px: -10, py: 6, roll: -4, bend: 12, bend2: 0, tall: 0.98, hp: -8, hr: -6, hy: 0, s0: 2, a0: 104, b0: 164, w0: -6, droop: 0 };
 /** Waiting: up on his toes, leaning further, his head tipped: go on. */
-const WAIT: Pose = { px: -14, py: -8, roll: -7, bend: 18, bend2: 0, tall: 1.05, hp: -4, hr: -14, hy: 0, s0: -4, s1: -6, a0: 98, b0: 158, w0: -10, droop: -0.15 };
+const WAIT: Pose = { px: -22, py: -10, roll: -9, bend: 24, bend2: 0, tall: 1.06, hp: 2, hr: -16, hy: 0, s0: -8, s1: -6, a0: 92, b0: 150, w0: -14, droop: -0.2, fan: 0.4 };
 /** You did not take it: he sags, the hand sinks back, the crown wilts a little. */
-const DROOP: Pose = { px: 2, py: 14, roll: 4, bend: 20, bend2: 0, tall: 0.94, hp: -16, hr: 4, hy: 0, s0: 9, s1: 9, a0: 128, b0: 190, w0: 4, droop: 0.32 };
+const DROOP: Pose = { pin1: 0, a1: -18, b1: 300, w1: 20, px: 2, py: 14, roll: 4, bend: 20, bend2: 0, tall: 0.94, hp: -16, hr: 4, hy: 0, s0: 9, s1: 9, a0: 128, b0: 190, w0: 4, droop: 0.32 };
 /** Is anyone looking? hunched, the date pulled to his chest, a look over one shoulder, then the other. */
-const LEFT: Pose = { px: -6, py: 11, roll: -6, bend: 22, bend2: 0, tall: 0.93, hp: -6, hr: -4, hy: -26, s0: 4, s1: 0, a0: 152, b0: 232, w0: 0, droop: 0.1 };
-const RIGHT: Pose = { px: 6, py: 11, roll: 5, bend: 22, bend2: 0, tall: 0.93, hp: -6, hr: 6, hy: 24, s0: 4, s1: 0, a0: 150, b0: 230, w0: 0, droop: 0.1 };
+const LEFT: Pose = { pin1: 0, a1: 34, b1: 214, w1: -8, px: -6, py: 11, roll: -6, bend: 22, bend2: 0, tall: 0.93, hp: -6, hr: -4, hy: -26, s0: 4, s1: 0, a0: 152, b0: 232, w0: 0, droop: 0.1 };
+const RIGHT: Pose = { pin1: 0, a1: 34, b1: 214, w1: -8, px: 6, py: 11, roll: 5, bend: 22, bend2: 0, tall: 0.93, hp: -6, hr: 6, hy: 24, s0: 4, s1: 0, a0: 150, b0: 230, w0: 0, droop: 0.1 };
 /** In it goes: head back, hand to his mouth. */
-const EAT: Pose = { px: 2, py: -4, roll: 2, bend: -12, bend2: 0, tall: 1.03, hp: 18, hr: 4, hy: 0, s0: -4, a0: 138, b0: 236, w0: 0, droop: -0.2 };
+const EAT: Pose = { pin1: 0, a1: 36, b1: 214, w1: -8, px: 2, py: -4, roll: 2, bend: -12, bend2: 0, tall: 1.03, hp: 18, hr: 4, hy: 0, s0: -4, a0: 138, b0: 236, w0: 0, droop: -0.2 };
 /** Mmm: eyes shut, swaying, a hand flat on his chest. */
 const CHEW: Pose = { pin1: 0, a1: 34, b1: 214, w1: -8, px: 4, py: 4, roll: 4, bend: 0, bend2: 0, tall: 0.99, hp: 2, hr: 8, hy: 0, s0: 3, s1: 3, a0: 148, b0: 206, droop: 0 };
 /** Caught: frozen stiff and tall, shoulders up, cheeks full, the free arm flung out. */
-const CAUGHT: Pose = { pin1: 0, a1: -24, b1: 314, w1: 10, px: 6, py: -10, roll: 3, bend: -6, bend2: 0, tall: 1.07, hp: 6, hr: 0, hy: 0, s0: -10, s1: -10, a0: 160, b0: 204, w0: 0, droop: -0.4 };
+const CAUGHT: Pose = { pin1: 0, a1: -30, b1: 318, w1: 14, px: 6, py: -14, roll: 2, bend: -8, bend2: 0, tall: 1.1, hp: 8, hr: 0, hy: 0, s0: -14, s1: -14, a0: 168, b0: 208, w0: 0, droop: -0.8, fan: 1.6 };
 /** Gulp, and a sheepish grin, head on one side, the hand back on his hip. */
-const GULP: Pose = { pin1: 1, a1: 17, b1: 150, w1: 0, px: 2, py: 4, roll: 2, bend: 4, bend2: 0, tall: 1, hp: -6, hr: 12, hy: 0, s0: 0, s1: 0, a0: 140, b0: 214, droop: 0 };
+const GULP: Pose = { pin1: 1, a1: 17, b1: 150, w1: 0, px: 2, py: 8, roll: 2, bend: 6, bend2: 0, tall: 0.97, hp: -10, hr: 12, hy: 0, s0: 9, s1: 9, fan: 0, a0: 140, b0: 214, droop: 0 };
 /** He reaches up behind his ear and picks one from the bunch, his head leaning to the tug. */
 const PLUCK: Pose = { px: -2, py: -4, roll: -3, bend: -6, bend2: 0, tall: 1.04, hp: 4, hr: 12, hy: 10, s0: -8, a0: 194, b0: 244, w0: 10, droop: 0 };
 /** Here, a new one: a big step in, the other arm opening wide. */
-const OFFER2: Pose = { px: -14, py: 8, roll: -5, bend: 14, bend2: 0, tall: 0.98, hp: -6, hr: -8, hy: 0, s0: 0, s1: -4, a0: 100, b0: 160, w0: -8, droop: 0 };
+const OFFER2: Pose = { pin1: 0, a1: -24, b1: 300, w1: 10, px: -14, py: 8, roll: -5, bend: 14, bend2: 0, tall: 0.98, hp: -6, hr: -8, hy: 0, s0: 0, s1: -4, a0: 100, b0: 160, w0: -8, droop: 0 };
 
 /** A pose with his weight over one leg (kit/steps.ts weight()), on top of what it already does. */
 const W = (P: Pose, on: 0 | 1, k: number): Pose => { const w = weight(on, k); return { ...P, ...Object.fromEntries(Object.entries(w).map(([key, x]) => [key, (P[key] ?? 0) + x])) }; };
@@ -149,9 +149,9 @@ const beats: Move[] = [
   // (the opening: under the sand; the stone shakes, cracks, a sprout looks round; he rises stretched, lands, the crown settles)
   { at: -0.05, in: 0.02, feel: 'soft', to: { up: -640, press: 0, fan: 0 } },
   { at: O.burst - 0.12, in: 0.12, feel: 'soft', to: { up: -560, tall: 0.92 } },
-  { at: O.burst, in: 0.4, feel: 'soft', to: { up: 0, tall: 1.12, py: -4 } },
+  { at: O.burst, in: 0.62, feel: 'soft', to: { up: 0, tall: 1.12, py: -4, fan: 1.3 } },
   { at: O.land, in: 0.1, feel: 'soft', to: { up: 0, tall: 0.93, press: 0.04, py: 7 } },
-  { at: O.open, in: 0.4, feel: 'pop', to: { tall: 1, press: 0, py: 0 } },
+  { at: O.open, in: 0.4, feel: 'pop', to: { tall: 1, press: 0, py: 0, fan: 0 } },
   // (the round)
   { at: OPEN + T.offer, in: 0.3, feel: 'soft', to: W(OFFER, 0, 1.6) },
   { at: OPEN + T.wait, in: 0.34, feel: 'pop', to: W(WAIT, 0, 2) },
@@ -187,7 +187,7 @@ const TRAY: Shape = { ...HANDS.flat, tilt: -0.25, F: [[4, 21, 0.02, 5.6], [0.5, 
 const ID = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
 export const palm2: Costume = {
-  id: 'palm2', who: { body: 0, skin: 2, hair: 1, beard: 1 }, stance: STANCE, heads: [0, 32], swaps: [15], film: { bg: PAPER.slice(1), at: [6, -30], high: 680 },
+  id: 'palm2', who: { body: 0, skin: 2, hair: 1, beard: 1 }, stance: STANCE, heads: [0, 32], swaps: [15], film: { bg: PAPER.slice(1), at: [6, -40], high: 600 },
   chains(F) {
     const fr = (q: P3[]) => ({ on: 'head', s: { pts: F.inHead(...q), firm: [30, 16] as [number, number], keep: 0.55, most: 0.9 } });
     return { ...Object.fromEntries(FRONDS.map((q, i) => [`frond${i}`, fr(q.pts)])) };
@@ -238,24 +238,25 @@ export const palm2: Costume = {
       // (the opening: squeezed shut down there, then out, wide)
       shut: { xp: 'think', gaze: [0, 0.2], act: { mouth: 'grit', lids: { l: [0.7, 0.8], r: [0.7, 0.8], shut: true } } }, out: { xp: 'excited', gaze: [-0.2, -0.6], act: { mouth: 'cheer' } },
       host: { xp: 'think', gaze: [0.35, 0.1], act: { mouth: 'smile', low: [0.45, 0.45] } },
-      offer: { xp: 'excited', gaze: [0.45, 0.1], act: { mouth: 'smile' } },
-      hope: { xp: 'excited', gaze: [0.5, 0], act: { mouth: 'part' } },
+      offer: { xp: 'think', gaze: [0.45, 0.1], act: { mouth: 'smile', low: [0.35, 0.35] } },
+      hope: { xp: 'think', gaze: [0.5, 0], act: { mouth: 'side', lids: { l: [0, 0], r: [0, 0], arch: 0.4 } } },
       aww: { xp: 'think', gaze: [0.45, 0.25], act: { mouth: 'flat', lids: { l: [0.36, 0.42], r: [0.36, 0.42] } } },
       sneakL: { xp: 'think', gaze: [-0.95, 0.05], act: { mouth: 'side', lids: { l: [0.42, 0.5], r: [0.42, 0.5] } } },
       sneakR: { xp: 'think', gaze: [0.95, 0.05], act: { mouth: 'side', lids: { l: [0.42, 0.5], r: [0.42, 0.5] } } },
       aim: { xp: 'excited', gaze: [-0.3, -0.6], act: { mouth: 'gasp' } },
       chew: { xp: 'happy', gaze: [0, 0], act: { mouth: 'flat', low: [0.6, 0.6], lids: { l: [0.7, 0.8], r: [0.7, 0.8], arch: -0.3, shut: true } } },
-      caught: { xp: 'think', gaze: [0.45, 0.05], act: { mouth: 'flat', low: [0.75, 0.75], lids: { l: [0, 0.02], r: [0, 0.02] } } },
+      caught: { xp: 'think', gaze: [0.5, 0], act: { mouth: 'pout', low: [0.9, 0.9], lids: { l: [0, 0], r: [0, 0], arch: 0.8 } } },
+      gulp: { xp: 'think', gaze: [0.4, 0.3], act: { mouth: 'flat', low: [0.3, 0.3], lids: { l: [0.2, 0.25], r: [0.2, 0.25] } } },
       sheep: { xp: 'think', gaze: [0.35, 0.25], act: { mouth: 'smile', low: [0.5, 0.5], lids: { l: [0.3, 0.36], r: [0.3, 0.36] } } },
       reach: { xp: 'think', gaze: [-0.4, -0.85], act: { mouth: 'side' } },
       grin: { xp: 'happy', gaze: [0.45, 0.05] },
     },
     mood: [[0, 'shut'], [O.burst + 0.05, 'out'], [O.open + 0.3, 'host'],
       [OPEN + T.offer, 'offer'], [OPEN + T.wait, 'hope'], [OPEN + T.droop + 0.1, 'aww'], [OPEN + T.left - 0.04, 'sneakL'], [OPEN + T.right - 0.04, 'sneakR'],
-      [OPEN + T.eat - 0.06, 'aim'], [OPEN + T.chew, 'chew'], [OPEN + T.caught - 0.02, 'caught'], [OPEN + T.gulp + 0.15, 'sheep'], [OPEN + T.pluck, 'reach'],
+      [OPEN + T.eat - 0.06, 'aim'], [OPEN + T.chew, 'chew'], [OPEN + T.caught - 0.02, 'caught'], [OPEN + T.gulp, 'gulp'], [OPEN + T.gulp + 0.4, 'sheep'], [OPEN + T.pluck, 'reach'],
       [OPEN + T.offer2, 'grin'], [OPEN + T.back + 0.12, 'host']],
     hands: [[[0, 'loose'], [O.burst, 'open'], [O.open + 0.1, 'tray'], [OPEN + T.eat - 0.12, 'pinch'], [OPEN + T.chew, 'loose'], [OPEN + T.caught, 'open'], [OPEN + T.pluck, 'pinch'], [OPEN + T.pluck + 0.3, 'tray']],
-      [[0, 'hip'], [OPEN + T.chew, 'flat'], [OPEN + T.caught, 'open'], [OPEN + T.gulp + 0.1, 'hip'], [OPEN + T.back, 'hip']]],
+      [[0, 'hip'], [OPEN + T.droop, 'open'], [OPEN + T.left - 0.1, 'flat'], [OPEN + T.caught, 'open'], [OPEN + T.gulp + 0.1, 'hip'], [OPEN + T.offer2, 'open'], [OPEN + T.back, 'hip']]],
     will({ t, C, K }) {
       // (each frond bends down from its root when it wilts, up when it is fanned; )
       FRONDS.forEach((q, i) => {
@@ -264,7 +265,7 @@ export const palm2: Costume = {
         for (let j = 1; j < 5; j++) c.bend[j] = [(d * (C.droop ?? 0) * share[j] - d * (C.fan ?? 0) * 0.16 * share[j]) + sp * (j === 1 ? -th * 0.9 : -d * 0.42) + 0.04 * Math.sin(((t - OPEN) / LOOP) * 6 * Math.PI + i + j * 0.6), 0];
       });
     },
-    play({ C, beats }) { const ch = beats(OPEN + T.chew + 0.15, 4, 0.22); C.hp += ch * 3; C.hr += ch * 2; },
+    play({ C, beats }) { const ch = beats(OPEN + T.chew + 0.15, 4, 0.22); C.hp += ch * 3; C.hr += ch * 2; C.b1 += ch * 12; C.a1 += ch * 4; },
     own(q: Now) {
       const { t, p, P, C } = q, o = t - OPEN, born = t >= O.land + 0.3 ? 1 : 0;
       p.born = born; p.spray = t < O.burst ? 0 : Math.min(1.4, (t - O.burst) * 3.2);
@@ -280,7 +281,7 @@ export const palm2: Costume = {
       const look = t < O.left ? 0 : t < O.right ? -soft((t - O.left) / 0.16) : t < O.burst - 0.05 ? -1 + 2 * soft((t - O.right) / 0.16) : 1 - soft((t - O.burst + 0.05) / 0.1);
       const sa = look * 0.6 + Math.sin(t * 9) * 0.04 * p.sp, rise = t > O.burst - 0.1 ? soft((t - O.burst + 0.1) / 0.2) * 30 : 0;
       P.sprout = mat([Math.cos(sa), -Math.sin(sa), 0, Math.sin(sa), Math.cos(sa), 0, 0, 0, 1], [SPROUT[0], SPROUT[1] - rise, 0]);
-      p.lockhead = p.head * 2;
+      p.lockhead = p.head * 2; p.puffed = o > T.caught - 0.02 && o < T.gulp + 0.05 ? 1 : 0;
       // (the trunk of his hood bows with each lean)
       p.lean = Math.max(-1, Math.min(1, ((C.bend ?? 0) + (C.roll ?? 0)) / 22));
       // ---- the date: on his palm; to his mouth and gone; a new one from behind the bunch onto his palm again
