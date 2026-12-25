@@ -9,7 +9,7 @@ import type { Fig } from './common';
 
 export interface DayActing {
   /** Wide open for joy, open in alarm, turned down; or on its way to one of these. */
-  mouth?: 'cheer' | 'gasp' | 'part' | 'oh' | 'worry' | 'sob';
+  mouth?: 'cheer' | 'gasp' | 'part' | 'oh' | 'worry' | 'sob' | 'laugh';
   /** How far each upper lid is down, at the nose and at the outer corner (0 open, 1 shut), and how much its line is arched;
    *  `shut`: there it closes. */
   lids?: { l: [number, number]; r: [number, number]; arch?: number; shut?: boolean };
@@ -24,6 +24,19 @@ function mouthed(h: string, m?: DayActing['mouth']): string {
     const s = (+e - +a) / 23.8, r = (v: number) => Math.round(v * 100) / 100;
     return `<path d="M${a},${r(+b + 1.5 * s)} Q${r(+c - 2 * s)},${r(+d - 10 * s)} ${e},${r(+f + 0.5 * s)}" fill="none" stroke="${col}" stroke-width="6"`;
   });
+  // (laugh: any head's grin (figure.ts's one shape: top line falling 2 then 2 more, three curves back to the start; wherever it
+  // sits, whichever side it leans) opened into a full D, the top nearly level, the tongue under the teeth; the eyes stay open,
+  // unlike figure.ts's own laugh. The grin and its clip are drawn apart in the turned head, so each is opened where it is.)
+  if (m === 'laugh') {
+    const n = String.raw`(-?[\d.]+)`, r = (v: number) => Math.round(v * 100) / 100;
+    return h.replace(new RegExp(`M${n},${n} Q${n},${n} ${n},${n} Q${n},${n} ${n},${n} Q${n},${n} ${n},${n} Z`, 'g'), (all, l, y0, mx, y1, rr, y2, ...q) => {
+      const L = +l, y = +y0, X = +mx, R = +rr;
+      if (Math.abs(+y1 - (y - 2)) > 0.01 || Math.abs(+y2 - (y - 4)) > 0.01 || +q[6] !== L || +q[7] !== y) return all;
+      const sd = Math.sign(R - L) || 1, H = 19;
+      return `M${L},${y} Q${X},${r(y - 0.6)} ${R},${r(y - 1.5)} Q${r(R - sd)},${r(y + H)} ${r(X + 2 * sd)},${r(y + H)} Q${r(L + sd)},${r(y + H - 2)} ${L},${y} Z`;
+    }).replace(/(<rect x="(-?[\d.]+)" y="(-?[\d.]+)" width="44" height="[\d.]+" rx="3" fill="#fff"\/>)/g, (_, rect, x, y) =>
+      `${rect}<ellipse cx="${r(+x + 24)}" cy="${r(+y + 31)}" rx="11" ry="7" fill="#F15A5A"/>`);
+  }
   if (m === 'sob') return h.replace(/M-6\.9,[\d.]+ Q5,[\d.]+ 16\.9,[\d.]+/g, 'M-8,45 Q-3,37.5 4,40.5 Q11,43.5 17,42');
   const [d, teeth, tongue] = ({
     cheer: ['M-13,32 Q5,31 26,27 Q27,52 8,53 Q-13,51 -13,32 Z', 11, [8, 53, 12, 7]], gasp: ['M-10,46 Q-12,31 5,29.5 Q24,28 22.5,45 Q20,52 6,52.5 Q-8,52.5 -10,46 Z', 8, [7, 54, 10.5, 6]],

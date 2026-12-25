@@ -987,11 +987,11 @@ function promiseWith(R: DayRig, aim: Aim): Moment {
     // one and glows), then up at you with a grin and a small fist down at his side: it holds
     settle.push(e(2.18), e(2.38));
     beats.push(
-      b(e(1.98), 0.1, { ...lo(pa, 16, 22), ...lo(po, 16, 22), py: 4 * k, press: 0.035, tall: 0.97, hp: 16, hy: -10 * fc }, 'soft'),
-      b(e(2.08), 0.1, { py: -4 * k, press: -0.01, tall: 1.025, ...foot(L, STEP, 3, 24), ...foot(T, STEP, 3, 24), ...lo(pa, 22, 26), ...lo(po, 22, 26) }, 'soft'),
-      b(e(2.18), 0.08, { py: 5 * k, press: 0.045, tall: 0.965, ...foot(L, STEP, 0, 0), ...foot(T, STEP, 0, 0), ...lo(pa, 14, 20), ...lo(po, 14, 20) }, 'soft'),
-      b(e(2.28), 0.09, { py: -3 * k, press: -0.005, tall: 1.015, ...foot(L, STEP, 2, 18), ...foot(T, STEP, 2, 18) }, 'soft'),
-      b(e(2.38), 0.08, { py: 3 * k, press: 0.03, tall: 0.98, ...foot(L, STEP, 0, 0), ...foot(T, STEP, 0, 0) }, 'soft'),
+      b(e(1.98), 0.1, { ...lo(pa, 16, 22), ...lo(po, 16, 22), py: 5.5 * k, press: 0.045, tall: 0.96, hp: 16, hy: -10 * fc }, 'soft'),
+      b(e(2.08), 0.1, { py: -5.5 * k, press: -0.012, tall: 1.03, ...foot(L, STEP, 4, 26), ...foot(T, STEP, 4, 26), ...lo(pa, 22, 26), ...lo(po, 22, 26) }, 'soft'),
+      b(e(2.18), 0.08, { py: 6.7 * k, press: 0.06, tall: 0.955, ...foot(L, STEP, 0, 0), ...foot(T, STEP, 0, 0), ...lo(pa, 14, 20), ...lo(po, 14, 20) }, 'soft'),
+      b(e(2.28), 0.09, { py: -4 * k, press: -0.008, tall: 1.02, ...foot(L, STEP, 3, 20), ...foot(T, STEP, 3, 20) }, 'soft'),
+      b(e(2.38), 0.08, { py: 4 * k, press: 0.04, tall: 0.975, ...foot(L, STEP, 0, 0), ...foot(T, STEP, 0, 0) }, 'soft'),
       b(e(2.46), 0.12, { py: 0, press: 0, tall: 1, hp: -3, hy: -22 * fc, ...lo(pa, 4, 8), ...armTo(S, po, 20, 66, { w: 4 }) }, 'soft'),
     );
     setHand(po, e(2.5), 'fist');
@@ -1000,16 +1000,20 @@ function promiseWith(R: DayRig, aim: Aim): Moment {
     // and set down again, a small smile at it; last, the eyes come up to you, smiling
     const hd = R.rest.seat, at = (dy: number): [number, number] => [hd[0] + STEP * fc + sx(n) * 44 * k, hd[1] - dy * k];
     // (the push is unwrapped to the first reach: the two can come back a turn apart, and the arm would spin between them)
+    const rn = restArm(R, S, n), wrapTo = (v: number, near: number) => v + 360 * Math.round((near - v) / 360);
     const ag = reach(R, S, n, aim('gl', e(2.14), n, at(16)), false, true), ag2 = reach(R, S, n, aim('gl2', e(2.3), n, at(20)), false, true).map((v, j) => v + 360 * Math.round((ag[j] - v) / 360)) as [number, number];
     beats.push(
       b(e(1.98), 0.16, { ...armTo(S, n, ag[0], ag[1], { w: -10 }) }, 'soft'),
       b(e(2.18), 0.1, { ...armTo(S, n, ag2[0], ag2[1], { w: -6 }), hp: -2 }, 'soft'),
-      b(e(2.32), 0.11, { ...lo(n, 3, 8), ...(n === po ? {} : lo(po, 3, 6)) }, 'soft'), b(e(2.36), 0.14, { hp: 11, hy: -12 * fc }, 'soft'),
+      // (the hand leaves the glasses out to her side, past the scarf's edge, before it drops: across the scarf it read as a loose hand)
+      // (both turns taken the same way round as the push: out past 90 degrees, never back across her front)
+      b(e(2.27), 0.08, { ...armTo(S, n, wrapTo(52, ag2[0] - 90), wrapTo(40, ag2[1] - 90), { w: -12 }) }, 'soft'),
+      b(e(2.35), 0.1, { ...armTo(S, n, wrapTo(rn[0] + 3, ag2[0] - 150), wrapTo(rn[1] + 8, ag2[1] - 150)), ...(n === po ? {} : lo(po, 3, 6)) }, 'soft'), b(e(2.36), 0.14, { hp: 11, hy: -12 * fc }, 'soft'),
       b(e(2.46), 0.08, { ...foot(L, STEP, 2.5, -22) }, 'soft'), b(e(2.56), 0.08, { ...foot(L, STEP, 0, 0) }, 'soft'),
       b(e(2.68), 0.12, { hp: 4, hy: -22 * fc }, 'soft'),
     );
-    setHand(n, e(2.04), 'pinch'); setHand(n, e(2.33), 'loose');
-    if (n === f) farTop = [[0, 0], [e(1.98), 3], [e(2.36), 0]]; else top = [[0, 0], [e(1.98), 3], [e(2.36), 0]];
+    setHand(n, e(2.04), 'pinch'); setHand(n, e(2.29), 'loose');
+    if (n === f) farTop = [[0, 0], [e(1.98), 2], [e(2.46), 0]]; else top = [[0, 0], [e(1.98), 2], [e(2.46), 0]];
   }
   // ---- faces: along the path; brows up at the far end; to you, set; down at the star (each their own); up the path with
   // the light; back to you
@@ -1020,9 +1024,10 @@ function promiseWith(R: DayRig, aim: Aim): Moment {
     F(0, kind === 'firm' ? 'set' : 'happy', { gaze: [0, 0], smile: true }), down, F(0, 'excited', { gaze: [0.8 * fc, -0.4], snap: true }),
     F(0, 'happy', { gaze: [-0.3 * fc, 0], smile: true, snap: true }),
     F(0, 'wow', { gaze: [0.45 * fc, 0.9], snap: true }), F(0, 'happy', { gaze: [0.15 * fc, 0.25], snap: true, act: { mouth: 'part' } }), F(0, 'set', { gaze: [0.3 * fc, 0.9], snap: true }),
-    F(0, 'excited', { gaze: [0.15 * fc, 0.95], snap: true }), F(0, 'happy', { gaze: [0.2 * fc, 0.9], smile: true, snap: true }),
+    F(0, 'happy', { gaze: [0.15 * fc, 0.95], smile: true, snap: true }), F(0, 'happy', { gaze: [0.2 * fc, 0.9], smile: true, snap: true }),
+    F(0, 'happy', { gaze: [0.15 * fc, 0.6], snap: true, act: { mouth: 'laugh' } }),
   ];
-  const mood: [number, number][] = kind === 'hop' ? [[0, 0], [0.18, 1], [0.38, 2], [0.78, 3], [1.02, 4], [land + 0.02, 7], [land + 0.2, 8], [land + 0.34, 5], [turn + 0.02, 10], [e(2.47), 6]]
+  const mood: [number, number][] = kind === 'hop' ? [[0, 0], [0.18, 1], [0.38, 2], [0.78, 3], [1.02, 4], [land + 0.02, 7], [land + 0.2, 8], [land + 0.34, 5], [e(1.98), 10], [e(2.1), 12], [e(2.18), 10], [e(2.29), 12], [e(2.38), 10], [e(2.47), 6]]
     : kind === 'careful' ? [[0, 0], [0.18, 1], [0.38, 2], [0.78, 3], [1.02, 4], [land - 0.12, 9], [land + 0.12, 5], [turn + 0.04, 6], [e(2.36), 11], [e(2.7), 6]]
     : [[0, 0], [0.18, 1], [0.38, 2], [0.78, 3], [1.02, 4], [land + 0.12, 5], [turn + 0.04, 6]];
   // ---- the stars: outlines (0-6) and what lights them (7-13)
