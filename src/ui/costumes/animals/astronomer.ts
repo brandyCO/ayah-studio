@@ -150,6 +150,8 @@ const KICKS: [number, number][] = [[T.look + 0.1, 7], [T.back + 0.1, 5], [T.find
 
 /** How big the caught star is in the disc's middle. */
 const HELD = 1.06;
+/** How big the disc is over her face in the opening (of its big drawing). */
+const OPEN_K = 0.88;
 const TRAIL = 6, JUMPS = [T.away + 0.1, T.turn + 0.2, T.bolt];
 /** The star's own little life: it crouches before a hop, lands with a squash and a bounce, and pops in with one. */
 function squash(t: number) {
@@ -263,7 +265,7 @@ export const astronomer: Costume = {
       let rot = mul(mul(Array.from(M).slice(0, 9), turned(C.sway ?? 0)), [1 / BIG, 0, 0, 0, 1 / BIG, 0, 0, 0, 1 / BIG]), pos: V3 = [rc[0] + (mc[0] - rc[0]) * Math.cos(sw) - (mc[1] - rc[1]) * Math.sin(sw), rc[1] + (mc[0] - rc[0]) * Math.sin(sw) + (mc[1] - rc[1]) * Math.cos(sw), mc[2]];
       // (the opening: big over her face, the sight hole on her eye, then it swings down and away to her hand)
       if (C.sh > 0.001) {
-        const eye = place(P.head, F.rests.head, F.inHead([12, -2, 52])[0]), s = (1 + (BIG - 1) * C.sh) / BIG, u = C.sh;
+        const eye = place(P.head, F.rests.head, F.inHead([12, -2, 52])[0]), s = (1 + (BIG * OPEN_K - 1) * C.sh) / BIG, u = C.sh;
         rot = mul(turned(0), [s, 0, 0, 0, s, 0, 0, 0, s]); pos = [pos[0] + (eye[0] - pos[0]) * u, pos[1] + (eye[1] + 34 - pos[1]) * u - 26 * Math.sin(Math.PI * u) * (1 - u), pos[2]];
       }
       P.disc = mat(rot, pos); P.lidU = P.disc; P.lidL = P.disc;
