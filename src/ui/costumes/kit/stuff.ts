@@ -95,6 +95,14 @@ export function strandArt(P: P2[], W: number[], tone: Tone, o: { lines?: number;
 export function inkArm(k: Kit, i: 0 | 1, w: [number, number, number], t: Tone, o: { name?: string; when?: Strip['when']; from?: number } = {}): (Strip | Art)[] {
   if (!t.ink || k.still) return []; const q = t.inkW ?? 1.3; return [k.arm(i, w.map((x) => x + q) as [number, number, number], { c: t.ink, sh: t.ink, op: 1, hi: t.ink }, { ...o, name: o.name ?? `ink${i}` })];
 }
+/** A sleeve that lies over the body it is part of (the near arm, with no waistcoat or strap over its top): it grows out of his shoulder.
+ *  Its line begins only where it leaves the body, its round end is not seen, and a seam goes down to his armpit. `under`: the side
+ *  of the arm his armpit is on (1: below it when it points right, -1 when it points left). */
+export function openArm(k: Kit, i: 0 | 1, w: [number, number, number], t: Tone, under: 1 | -1, o: { band?: [number, number]; seam?: string } = {}): (Strip | Art)[] {
+  const ink = inkArm(k, i, w, t, { from: 0 }), q = (t.inkW ?? 1.3) * k.F.k, a = w[0], m = soften([[7, under * a * 0.98], [-1, under * a * 0.62], [-5, under * a * 0.1], [-3, -under * a * 0.4]] as P2[], 9);
+  for (const s of ink) if ('wide' in s && s.wide) { const [x0, , bw] = s.pic.box, n = s.wide.length - 1; s.wide = s.wide.map((x, j) => x - 2 * q * Math.max(0, 1 - (x0 + (bw * j) / n) / 15)); }
+  return [...ink, k.arm(i, w, t, { band: o.band ?? [2.6, 13], grows: true }), k.onArm(i, fill(leaf(m, 3), o.seam ?? t.ink ?? t.sh, ' fill-opacity=".85"'), [-10, -a - 2, 22, a * 2 + 4], { name: `seam${i}` })];
+}
 /** A sleeve's end as an open edge: a drawn line round it, bowed towards us. `x`: how far along the arm (108: the wrist). */
 export function cuffLine(k: Kit, i: 0 | 1, w: number, t: Tone, o: { name?: string; when?: Strip['when']; x?: number } = {}): (Strip | Art)[] {
   if (!t.ink || k.still) return []; const x = o.x ?? 107.4, L = soften([[x, -w - 0.4], [x + 2.6, 0], [x, w + 0.4]] as P2[], 10);

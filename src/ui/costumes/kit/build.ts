@@ -67,26 +67,36 @@ async function inked(svg: string, over: () => void): Promise<Pic | null> {
   return x1 < 0 ? null : { svg, box: [x0 / S + X0 - PAD, y0 / S + Y0 - PAD, (x1 + 1 - x0) / S + PAD * 2, (y1 + 1 - y0) / S + PAD * 2] };
 }
 
-/** How far towards us a round body is under a place of the picture: an oval of half width `a` and half depth `b`. */
-const front = (v: View, a: number, b: number, x: number) => { const A = a * v.c, B = b * v.s, w = Math.hypot(A, B) || 1, th = Math.asin(Math.max(-1, Math.min(1, x / w))) - Math.atan2(B, A); return v.z([a * Math.sin(th), 0, b * Math.cos(th)]); };
-export const deepLathe = (L: Lathe, v: View, k = 1) => (x: number, y: number) => { const r = L.at(y), o: P3 = [r.x, y, r.z]; return v.z(o) + front(v, r.a, r.b, (x - v.at(o)[0]) * k); };
+/** How far towards us a round body is under a place of the picture: an oval of half width `a` and half depth `b`. Near its edge it
+ *  falls off no steeper than `STEEP`, its ink not at all: turned as far as one drawing goes, the edge stays the outermost and its
+ *  line as wide as drawn (a true ball would carry them round behind itself, and leave a bare, stepped edge). */
+const STEEP = 1.9, INK = 3;
+const front = (v: View, a: number, b: number, x: number) => {
+  const A = a * v.c, B = b * v.s, w = Math.hypot(A, B) || 1, at = (u: number) => { const th = Math.asin(u) - Math.atan2(B, A); return v.z([a * Math.sin(th), 0, b * Math.cos(th)]); }, q = (STEEP * w) / Math.max(1, a, b), most = q / Math.hypot(1, q), u = x / w, far = Math.min(Math.abs(u), Math.max(most, 1 - INK / w));
+  return far <= most ? at(Math.max(-most, Math.min(most, u))) : at(most * Math.sign(u)) - (far - most) * w * STEEP;
+};
+/** (Up and down as well: the mean of three heights, so the round top of a head keeps its line when he nods.) */
+export const deepLathe = (L: Lathe, v: View, k = 1) => (x: number, y: number) => [-7, 0, 7].reduce((sum, d) => { const r = L.at(y + d), o: P3 = [r.x, y, r.z]; return sum + (v.z(o) + front(v, r.a, r.b, (x - v.at(o)[0]) * k)) / 3; }, 0);
 export const deepEgg = (o: P3, r: P3, v: View, least = 0.04) => (x: number, y: number) => { const k = Math.sqrt(Math.max(least, 1 - ((y - o[1]) / r[1]) ** 2)); return v.z(o) + front(v, r[0] * k, r[2] * k, x - v.at(o)[0]); };
 
 /** A sleeve's picture: six even bands, lit along one side (../../rig/mesh lays them as wide as they should be). */
 const U = 60, V = 48;
-function sleeveArt(w: [number, number, number], t: Tone, lit: number, box: Pic['box']): Pic {
+function sleeveArt(w: [number, number, number], t: Tone, lit: number, box: Pic['box'], grows?: boolean): Pic {
   const row = (y: number, h: number, c: string, x = '') => `<rect x="${box[0] - 4}" y="${y}" width="${box[2] + 8}" height="${h}" fill="${c}"${x}/>`;
-  return { svg: row(-16, 32, t.c) + row(lit > 0 ? -16 : 8, 8, t.hi ?? t.c) + row(lit > 0 ? 8 : -16, 8, t.sh, ` fill-opacity="${t.op}"`), box };
+  const art: Pic = { svg: row(-16, 32, t.c) + row(lit > 0 ? -16 : 8, 8, t.hi ?? t.c) + row(lit > 0 ? 8 : -16, 8, t.sh, ` fill-opacity="${t.op}"`), box };
+  // (it grows out of the body: nothing of its round end is seen on it)
+  if (grows) { const id = `gs${Math.round(box[0] * 10 + 5000)}`; art.svg = `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${box[0] * 0.7}" y1="0" x2="${-box[0] * 0.35}" y2="0"><stop stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff"/></linearGradient><mask id="${id}m" maskUnits="userSpaceOnUse" x="-60" y="-60" width="240" height="120"><rect x="-60" y="-60" width="240" height="120" fill="url(#${id})"/></mask></defs><g mask="url(#${id}m)">${art.svg}</g>`; }
+  return art;
 }
 /** What a costume file makes its standard pieces with. */
 export class Kit {
   /** `still`: all of him is drawn as one picture (a turn), so what would hang or stand by the bones has to be drawn as it flies. */
   constructor(public F: Frame, public f: Fig, private mover: Pick<SuitMover, 'hands'>, public still = false) {}
   /** A sleeve from shoulder to wrist, always as wide as it is, lit along its upper side: half its width at the shoulder, the elbow and the wrist; `band`: how wide its light and its shade are; `from`: only from there on (0 the shoulder, 1 the elbow), for a forearm drawn once more over what its shoulder lies under. */
-  arm(i: 0 | 1, w: [number, number, number], t: Tone, o: { band?: [number, number]; name?: string; when?: Strip['when']; round?: number; from?: number } = {}): Strip | Art {
+  arm(i: 0 | 1, w: [number, number, number], t: Tone, o: { band?: [number, number]; name?: string; when?: Strip['when']; round?: number; from?: number; /** It lies over the body and grows out of it at the shoulder: no round end on his chest (see `openArm`, ./stuff). */ grows?: boolean } = {}): Strip | Art {
     if (this.still) { const l = this.F.pose.arms[i]; return { name: o.name ?? `arm${i}`, on: `fore${i}`, svg: mass([tube([l.s, l.e, this.F.wrist(i)], w, this.F.view, 9)], t, { dx: -4, dy: -7 }) }; }
     const g = this.F.k, [a, b, c] = w.map((x) => x * g), x0 = o.from === undefined ? -a : o.from * U, box: Pic['box'] = [x0, -24, U + V + 4 - x0, 48], at = (u: number) => (u < 0 ? a * Math.sqrt(Math.max(0, 1 - (u / a) ** 2)) : u < U ? mix(a, b, u / U) : mix(b, c, (u - U) / V));
-    return { kind: 'strip', name: o.name ?? `arm${i}`, pic: sleeveArt(w, t, 1, box), other: sleeveArt(w, t, -1, box), line: `arm${i}`, at: [0, U, U + V], round: o.round ?? 0.42, cols: 96, rows: 6, wide: Float32Array.from({ length: 97 }, (_, k) => at(box[0] + (box[2] * k) / 96)), band: (o.band ?? [2.1, 7.6]).map((x) => x * g) as [number, number], when: o.when };
+    return { kind: 'strip', name: o.name ?? `arm${i}`, pic: sleeveArt(w, t, 1, box, o.grows), other: sleeveArt(w, t, -1, box, o.grows), line: `arm${i}`, at: [0, U, U + V], round: o.round ?? 0.42, cols: 96, rows: 6, wide: Float32Array.from({ length: 97 }, (_, k) => at(box[0] + (box[2] * k) / 96)), band: (o.band ?? [2.1, 7.6]).map((x) => x * g) as [number, number], when: o.when };
   }
   /** What is drawn on a sleeve (a stripe, a band of flowers): its picture along the arm, x 0 the shoulder, 60 the elbow, 108 the wrist, y across it. */
   onArm(i: 0 | 1, svg: string, box: Pic['box'], o: { name?: string; when?: Strip['when'] } = {}): Strip | Art { if (this.still) return { name: o.name ?? `trim${i}`, on: `fore${i}`, svg: undefined }; return { kind: 'strip', name: o.name ?? `trim${i}`, pic: { svg, box }, line: `arm${i}`, at: [0, U, U + V], round: 0.42, cols: 40, rows: 3, when: o.when }; }
