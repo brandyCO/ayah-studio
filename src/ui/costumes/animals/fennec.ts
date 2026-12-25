@@ -86,7 +86,7 @@ const hole = (F: Frame) => { const a = F.ankle; return [(a[0][0] + a[1][0]) / 2,
 function burrow(F: Frame) {
   const [cx, gy] = hole(F), rx = 80, ry = 16, P = (pts: P2[]) => poly(soften(pts.map(([x, y]): P2 => [cx + x, gy + y]), 8));
   const back = mass([P([[-128, 8], [-104, -12], [-64, -26], [0, -32], [64, -26], [104, -12], [128, 8]])], SAND, { dx: -10, dy: -6 }) + fill(poly(oval(cx, gy - 6, rx, ry, 48)), '#4A2C1A') + fill(poly(oval(cx, gy - 9, rx * 0.86, ry * 0.62, 40)), '#2E190E');
-  const front = mass([P([[-300, 5], [-rx - 24, 5], [-rx, -6], [-40, 4], [0, 9], [40, 4], [rx, -6], [rx + 24, 5], [300, 5], [300, 110], [-300, 110]])], SAND, { dx: -8, dy: -5, cast: [P([[-58, -3], [0, 6], [58, -3], [0, 12]])] });
+  const front = mass([P([[-400, 5], [-300, 5], [-rx - 24, 5], [-rx, -6], [-40, 4], [0, 9], [40, 4], [rx, -6], [rx + 24, 5], [300, 5], [400, 5], [400, 110], [-400, 110]])], SAND, { dx: -8, dy: -5, cast: [P([[-58, -3], [0, 6], [58, -3], [0, 12]])] });
   const grains = [[-30, -20, 4], [-12, -34, 3], [8, -26, 4.5], [24, -38, 3], [40, -18, 3.5], [-44, -36, 2.6], [52, -30, 2.4]].map(([x, y, r]) => fill(poly(oval(cx + x, gy + y, r, r * 0.86, 12)), SAND.c)).join('');
   return { back, front, grains };
 }
@@ -177,7 +177,7 @@ export const fennec: Costume = {
       { name: 'collar', svg: mass([collarD], TEAL, { dx: -99, dy: 0, lit: [shift(COLLAR.outline(v), -22, 6)], cast: [headShade(f, v, F.pose, 4, 13)] }), deep: deepLathe(COLLAR, v), on: 'chest', cell: 10 },
       'head',
       ...k.hand(1), k.arm(1, [15, 12.5, 11], FUR), seat(k, 1, woolCuff(k, 1, CREAM, { c: 15, open: openTo(k, 1) })),
-      { name: 'lip', svg: Bu.front, on: 'mound', placed: true, cell: 40 }, { name: 'grains', svg: Bu.grains, on: 'sand', placed: true, cell: 40 },
+      { name: 'lip', svg: Bu.front, on: 'mound', placed: true, cell: 40, box: [hole(F)[0] - 404, F.ground - 14, 808, 128] }, { name: 'grains', svg: Bu.grains, on: 'sand', placed: true, cell: 40 },
     ];
   },
   head(f, v, k, s) {
@@ -210,9 +210,9 @@ export const fennec: Costume = {
       for (let i = 1; i < 6; i++) K.tail.bend[i] = [C.tail * (0.06 + i * 0.04) + 0.05 * Math.sin(t * 2.4 - i * 0.6) * (0.4 + C.life), 0];
     },
     own(q) {
-      // (the mound flattens into the floor once she is out; the grains fly up and out when she springs, then are gone)
+      // (the mound flattens into the floor once she is out, then is taken away whole: flat it would be a hair's line over her feet; the grains fly up and out when she springs, then are gone)
       const { now, P, F } = q, [cx, gy] = hole(F), flatK = soft((now - 2.0) / 0.32), g = (now - 1.8) / 0.5, gk = g > 0 && g < 1 ? 1 : 0;
-      P.mound = mat(grown(turned(0), 1 + flatK * 0.15, Math.max(0.001, 1 - flatK)), [cx, gy, 0] as V3);
+      P.mound = mat(grown(turned(0), 1 + flatK * 0.15, Math.max(0.001, 1 - flatK)), [cx, flatK < 1 ? gy : gy + 900, 0] as V3);
       P.sand = mat(grown(turned(0), gk ? 0.6 + g * 1.1 : 0.001, gk ? 0.6 + g * 0.7 : 0.001), [cx, gy - 10 - (gk ? 70 * g - 60 * g * g : 0), 0] as V3);
       q.p.flop0 = (q.C.fl0 ?? 0) > 0.5 ? 1 : 0; q.p.flop1 = (q.C.fl1 ?? 0) > 0.5 ? 1 : 0;
       watch(q, [[0, 2], [0.9, 0], [1.3, 3], [1.75, 1], [T.hear, 3], [T.other, 0], [T.tall + 0.05, 2], [T.none + 0.2, 1], [T.droop, 1], [T.tick, 3], [T.home + 0.3, 1]], [0.5, 2.5, T.other + 0.08, T.none + 0.5, T.home + 0.1]);
