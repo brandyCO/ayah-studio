@@ -45,6 +45,9 @@ export interface Moment {
   /** How much the robe below the knees hangs straight down from them instead of turning with the shins (0 turns with them;
    *  a stride under a long robe: the cloth falls over the front knee instead of stretching into a triangle). */
   drape?: number;
+  /** How firmly the hijab's fall keeps its shape on the body (1 as drawn; a slow weight shift with the feet: 2-3, so the cloth goes
+   *  with her as one piece instead of swinging on its links like a pendulum). */
+  firm?: number;
   /** Haptic ticks (seconds). */ ticks?: number[];
   /** Lanterns the moment brings: pieces of the rig on bones of their own, so a phone plays them as it plays the body. */
   lamps?: Lamp[];
@@ -122,7 +125,7 @@ export class DayMover {
     this.base = restPose(R); this.plan = planOf(m);
     const lag: Partial<Record<Ch, number>> = { bend: 0.02, bend2: 0.035, twist: 0.02, s0: 0.03, s1: 0.03, a0: 0.03, a1: 0.03, b0: 0.055, b1: 0.065, f0: 0.04, f1: 0.05, w0: 0.08, w1: 0.1, hr: 0.05, hp: 0.05, hy: 0.04, hx: 0.04, ...m.lag };
     this.scene = { loop: m.len + 4, base: { ...this.base, ...m.start }, beats: m.beats, lag };
-    for (const k in R.chains) this.ch[k] = new Chain(R.chains[k].s, R.rests[R.chains[k].on]);
+    for (const k in R.chains) { const s = R.chains[k].s, fm = m.firm ?? 1; this.ch[k] = new Chain(fm === 1 ? s : { ...s, firm: [s.firm[0] * fm, s.firm[1] * fm], keep: Math.max(s.keep ?? 0.32, 0.7) }, R.rests[R.chains[k].on]); }
     // (the legs are drawn almost straight, where a knee would snap forward as soon as it bends: they are solved with bones a
     //  little longer, so the drawn leg rests at 92 % of its reach, and the knee keeps its drawn place by a fixed correction)
     const side = -(Math.sign(R.view.s) || 1);

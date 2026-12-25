@@ -278,7 +278,84 @@ function right(R: DayRig): Moment {
  *  closed in a warm smile ("it's alright"), then the eyes back on you, smiling. Each their own gesture: the man puts his
  *  hand on his heart, the woman's open hand comes up a little at her side, the boy gives himself a small "next time" fist,
  *  the girl gives a small shrug with a smile (her glasses push stays special to 10 in a row). */
-function wrong(R: DayRig): Moment {
+/** Wrong v3 (0.6 s): "ah, let me look again". A calm half step back, each in their own way: the back foot lifts and is set
+ *  down a little behind, the hips follow it back (about 7 % of their height), the eyes go back to the answer with a small
+ *  "ah", then a kind smile up at you. No slump and no shame; the eyes stay open. The man rocks onto that foot, breathes out
+ *  and takes his beard in his hand to think; the woman's open hand lifts as she steps and settles again with a tilt of the
+ *  head; the boy's shoulders drop and his front toe scuffs the floor before a small "next time" fist; the girl steps back
+ *  and pushes her glasses up to look again (her hand leaving them out past the scarf). */
+function wrong(R: DayRig): Moment { return aimed(R, (aim) => wrongWith(R, aim)); }
+function wrongWith(R: DayRig, aim: Aim): Moment {
+  const S = sides(R), n = S.near, f = S.far, who = R.who, k = R.k, fc = S.face, o = S.out[n], kid = who === 'boy' || who === 'girl';
+  const back = ((R.rest.ankle[0][0] - R.rest.ankle[1][0]) * fc < 0 ? 0 : 1) as 0 | 1, front = (1 - back) as 0 | 1;
+  const sx = (i: 0 | 1) => -S.out[i];
+  const foot = (i: 0 | 1, x: number, up: number, toe: number): Pose => ({ [`x${i}`]: x * fc * k, [`y${i}`]: -up * k, [`toe${i}`]: toe } as Pose);
+  const lo = (i: 0 | 1, da: number, db: number, w = 0): Pose => { const [a, bb] = restArm(R, S, i); return armTo(S, i, a + da, bb + db, { w }); };
+  const rn = restArm(R, S, n), wrapTo = (v: number, near: number) => v + 360 * Math.round((near - v) / 360);
+  // (the hips: still while the foot goes, back once it is down, settling a little forward of that)
+  const fem = who === 'woman' || who === 'girl', HB = (fem ? 14 : kid ? 22 : 20) * k, HS = (kid ? 16 : 14) * k;
+  const beats: Beat<Ch>[] = [
+    b(0, 0.08, { py: -1.5 * k, hp: 3, hy: 4 * fc }, 'soft'),
+    b(0.06, 0.08, { ...foot(back, -6, 8, 18) }, 'soft'),
+    b(0.14, 0.08, { ...foot(back, fem ? -20 : -18, 0, 0) }, 'snap'),
+    ...(fem
+      // (under a hijab the weight goes back in one slow glide: a quick stop flicked the hijab's point out past her)
+      ? [b(0.1, 0.34, { px: -HB * fc, py: 2 * k, press: 0.015 }, 'drift'), b(0.44, 0.16, { py: 1 * k, press: 0 }, 'drift')]
+      : [b(0.16, 0.12, { px: -HB * fc, py: 3 * k, press: 0.02 }, 'soft', { px: 0.02 } as Partial<Record<Ch, number>>), b(0.3, 0.22, { px: -HS * fc, py: 1 * k, press: 0 }, 'soft')]),
+  ];
+  let hands: Moment['hands'] = [[[0, 'loose']], [[0, 'loose']]], top: [number, 0 | 1 | 2][] = [[0, 0]], farTop: [number, 0 | 1 | 2][] | undefined;
+  const both = (near: [number, HandShape][], far: [number, HandShape][]): Moment['hands'] => (n === 0 ? [near, far] : [far, near]);
+  if (who === 'man') {
+    // rocks back onto it with a breath in, then out; his far hand points softly down at the answer as he looks at it again
+    const [fa, fb] = restArm(R, S, f);
+    beats.push(
+      b(0.16, 0.14, { bend: -4 * fc, tall: 1.012, s0: -2, s1: -2 }, 'soft'),
+      b(0.12, 0.18, { ...armTo(S, f, fa + 26, fb + 52, { w: 10 }) }, 'soft', { [`b${f}`]: 0.03 } as Partial<Record<Ch, number>>),
+      b(0.36, 0.2, { bend: -1.5 * fc, tall: 0.998, s0: 2, s1: 2, hp: 6, ...armTo(S, f, fa + 20, fb + 40, { w: 6 }) }, 'soft'),
+      b(0.5, 0.1, { ...armTo(S, f, fa + 8, fb + 14) }, 'soft'),
+    );
+    hands = both([[0, 'loose']], [[0, 'loose'], [0.16, 'point'], [0.52, 'loose']]);
+  } else if (who === 'woman') {
+    // her near hand lifts open as she steps, then settles with a tilt of her head into the smile
+    beats.push(
+      b(0.08, 0.14, { ...armTo(S, n, rn[0] + 16, rn[1] + 44, { w: -30 }) }, 'soft'),
+      b(0.34, 0.24, { ...armTo(S, n, rn[0] + 6, rn[1] + 14, { w: -10 }), hr: 7 * o, hp: 4 }, 'soft'),
+    );
+    hands = both([[0, 'loose'], [0.1, 'open'], [0.44, 'loose']], [[0, 'loose']]);
+  } else if (who === 'boy') {
+    // shoulders drop, eyes down, his front toe scuffs the floor, then chin up with a small fist at his side
+    beats.push(
+      b(0.24, 0.1, { s0: 4, s1: 4, hp: 9, ...lo(n, -2, 2), ...lo(f, -2, 2) }, 'soft'),
+      b(0.3, 0.06, { ...foot(front, 5, 1, -18) }, 'soft'), b(0.37, 0.06, { ...foot(front, 0, 0, 6) }, 'soft'), b(0.44, 0.06, { ...foot(front, 0, 0, 0) }, 'soft'),
+      b(0.42, 0.1, { s0: 0, s1: 0, hp: 1, ...armTo(S, n, 12, 100, { s: 1 }) }, 'pop'),
+    );
+    hands = both([[0, 'loose'], [0.44, 'fist']], [[0, 'loose']]);
+  } else {
+    // steps back and pushes her glasses up to look again; the hand leaves them out past the scarf's edge and drops
+    const hd = R.rest.seat, at = (dy: number, x: number): [number, number] => [hd[0] + x * fc + sx(n) * 44 * k, hd[1] - dy * k];
+    const ag = reach(R, S, n, aim('wg', 0.22, n, at(16, -HB * 0.4)), false, true), ag2 = reach(R, S, n, aim('wg2', 0.3, n, at(20, -HB * 0.65)), false, true).map((v, j) => v + 360 * Math.round((ag[j] - v) / 360)) as [number, number];
+    beats.push(
+      b(0.06, 0.16, { ...armTo(S, n, ag[0], ag[1], { w: -10 }) }, 'soft'),
+      b(0.24, 0.07, { ...armTo(S, n, ag2[0], ag2[1], { w: -6 }), hp: -2 }, 'soft'),
+      b(0.34, 0.07, { ...armTo(S, n, wrapTo(52, ag2[0] - 90), wrapTo(40, ag2[1] - 90), { w: -12 }) }, 'soft'),
+      b(0.41, 0.1, { ...armTo(S, n, wrapTo(rn[0] + 3, ag2[0] - 150), wrapTo(rn[1] + 8, ag2[1] - 150)) }, 'soft'),
+      b(0.36, 0.16, { hp: 5, hr: -4 * o }, 'soft'),
+    );
+    hands = both([[0, 'loose'], [0.14, 'pinch'], [0.36, 'loose']], [[0, 'loose']]);
+    if (n === f) farTop = [[0, 0], [0.06, 2], [0.52, 0]]; else top = [[0, 0], [0.06, 2], [0.52, 0]];
+  }
+  const end = who === 'boy' ? F(0, 'set', { gaze: [0.05 * fc, 0.05], smile: true, snap: true }) : F(0, 'happy', { gaze: [0.05 * fc, 0.1], smile: true, snap: true });
+  const faces: DayFace[] = [
+    F(0, 'happy', { gaze: [0.2 * fc, 0.35] }),
+    F(0, 'think', { gaze: [0.35 * fc, 0.7], snap: true, act: { mouth: 'part' } }),
+    F(0, 'think', { gaze: [0.3 * fc, 0.8], snap: true }),
+    end,
+  ];
+  return { len: 0.6, beats, faces, mood: [[0, 0], [0.08, 1], [0.28, 2], [0.46, 3]], hands, top, farTop, ground: [[0, 1]], ticks: [0.22], firm: fem ? 2.6 : 1 };
+}
+
+/** Wrong v2 (passed 24 Dec, kept beside v3): a tilt and a slow nod in place. */
+function wrongV2(R: DayRig): Moment {
   const S = sides(R), n = S.near, who = R.who, tilt = 6 * S.out[n];
   const beats: Beat<Ch>[] = [
     b(0, 0.16, { hr: tilt, hp: 2 }, 'soft'),
@@ -1062,4 +1139,4 @@ function promiseWith(R: DayRig, aim: Aim): Moment {
   return { len, beats, faces, mood, hands, lamps, top, farTop, ground: [[0, 1]], ticks: kind === 'careful' ? [0.9, tap, land, blink] : [0.9, land, blink], hem: 0.45, drape: 0.85 };
 }
 
-export const MOMENTS: Record<string, (R: DayRig) => Moment> = { rest, five, ten, right, wrong, complete, flawless, kept, fire7, promise };
+export const MOMENTS: Record<string, (R: DayRig) => Moment> = { rest, five, ten, right, wrong, wrong2: wrongV2, complete, flawless, kept, fire7, promise };
