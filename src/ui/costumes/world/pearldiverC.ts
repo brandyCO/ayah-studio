@@ -84,7 +84,7 @@ function trousers(k: Kit) {
 function foot(k: Kit, i: 0 | 1): Piece {
   const v = k.F.view, H = k.F.pose, a = H.legs[i][2], yaw = (i ? 1 : -1) * (H.feet?.[i].yaw ?? 10), P = footAt([a[0], a[1], a[2]], yaw, k.F.stance.ball ?? 17);
   // (one clean outline seen from the side: the ankle going into the top of the foot behind the arch, a round heel, the instep sloping to the toes, a flat sole)
-  const side: [number, number][] = [[-7, 188], [-8.6, 196], [-14, 200.4], [-16.4, 205.4], [-14.4, 210.4], [-6, 211.6], [10, 211.2], [24, 211.2], [33, 211], [38.6, 209], [39.4, 205.6], [37, 203], [30, 202.4], [22, 200.6], [12, 197], [6, 193], [5, 188]];
+  const side: [number, number][] = [[-7, 188], [-8.6, 195.6], [-14.6, 199], [-18.4, 203.6], [-18, 208.2], [-13.4, 211.4], [-6, 211.8], [10, 211.2], [24, 211.2], [33, 211], [38.6, 209], [39.4, 205.6], [37, 203], [30, 202.4], [22, 200.6], [12, 197], [6, 193], [5, 188]];
   const out = poly(soften(side.map(([z, y]) => v.at(P(0, y, z))), 5));
   const toe = (z: number, y0: number) => { const [x0, y1] = v.at(P(0, y0, z)), [x2, y2] = v.at(P(0, y0 + 4.6, z + 0.6)); return `M${n(x0)},${n(y1)}L${n(x2)},${n(y2)}`; };
   const nail = v.at(P(0, 205.4, 36));
@@ -185,9 +185,9 @@ const near = (a: number, ref: number) => a + 360 * Math.round((ref - a) / 360);
 const ARMS = ['a0', 'b0', 'a1', 'b1'] as const;
 function nearArms(to: Pose, from: Pose): Pose { const o = { ...to }; for (const c of ARMS) if (o[c] !== undefined && from[c] !== undefined) o[c] = near(o[c]!, from[c]!); return o; }
 // (shoulder first into the pearl, arms trailing)
-const SLAM: Pose = { a0: 160, b0: 128, f0: 46, w0: 0, a1: 150, b1: 110, w1: 0, s0: 10, s1: 6, hp: 18, hr: -10, hy: -10, hh: 6, tall: 1.0, py: 22, bend: -10, bend2: -12, roll: -42, px: 40, heel0: 0, heel1: 50, x0: 30, x1: 96, y0: 0, y1: -24, twist: 0 };
+const SLAM: Pose = { a0: 192, b0: 216, f0: 46, w0: 0, a1: 150, b1: 110, w1: 0, s0: 10, s1: 6, hp: 18, hr: -10, hy: -10, hh: 6, tall: 1.0, py: 22, bend: -10, bend2: -12, roll: -42, px: 40, heel0: 0, heel1: 50, x0: 30, x1: 96, y0: 0, y1: -24, twist: 0 };
 // (thrown back off it: short legs up in the air)
-const AIR: Pose = { a0: -50, b0: -80, f0: 46, w0: 0, a1: -100, b1: -130, w1: 0, s0: -10, s1: -10, hp: -16, hr: 20, hy: 10, hh: -4, tall: 0.92, py: -24, bend: -14, bend2: -10, roll: 26, px: 104, heel0: 0, heel1: 0, x0: 46, x1: 70, y0: -64, y1: -78, twist: 0 };
+const AIR: Pose = { a0: -50, b0: -80, f0: 46, w0: 0, a1: -100, b1: -130, w1: 0, s0: -10, s1: -10, hp: -16, hr: 20, hy: 10, hh: -4, tall: 0.92, py: -24, bend: -14, bend2: -10, roll: 26, px: 104, heel0: 0, heel1: 0, x0: 4, x1: 30, y0: -96, y1: -112, twist: 0 };
 const SITF: Pose = { ...SIT, a0: 2, b0: 26, a1: -30, b1: 50, py: 16, px: 116, x0: -22, x1: 6, y0: -26, y1: -34, roll: -18 };
 // (on its left side, back flat on the pearl, arms spread on it behind him, feet pushing away)
 const BACKL: Pose = { cheek: 1, brow: 1, a0: 34, b0: 20, f0: 46, w0: 0, a1: -24, b1: -44, w1: 0, s0: -10, s1: -6, hp: -20, hr: 8, hy: 10, hh: -6, tall: 1.02, py: 2, bend: 8, bend2: 6, roll: 18, px: -272, heel0: 40, heel1: 50, x0: -352, x1: -322, y0: 0, y1: 0, twist: 0 };
@@ -206,7 +206,7 @@ function film(): Move[] {
     step(T.proud, WAVE, 0.4),
     // (backs up three steps for a run-up)
     step(T.back, { px: 44, x1: 70, y1: -30, roll: -6, hy: 10 }, 0.16), step(T.back + 0.18, { x1: 74, y1: 0, x0: 44, y0: -26, px: 72 }, 0.16),
-    step(T.back + 0.36, { x0: 82, y0: 0, x1: 108, y1: -24, px: 100 }, 0.16), step(T.back + 0.52, { x1: 124, y1: 0, px: 118, roll: -24, py: 16, tall: 0.96, bend: -8, bend2: -8, hp: 16, a0: 150, b0: 120, a1: 200, b1: 160 }, 0.2, 'soft'),
+    step(T.back + 0.36, { x0: 82, y0: 0, x1: 108, y1: -24, px: 100 }, 0.16), step(T.back + 0.52, { x1: 124, y1: 0, px: 118, roll: -24, py: 16, tall: 0.96, bend: -8, bend2: -8, hp: 16, a0: 196, b0: 236, a1: 200, b1: 160 }, 0.2, 'soft'),
     // (the charge: three fast steps, shoulder first)
     step(T.run, { x0: 80, y0: -34, px: 96, roll: -32 }, 0.1), step(T.run + 0.1, { x0: 50, y0: 0, x1: 110, y1: -30, px: 72 }, 0.1), step(T.run + 0.2, { x1: 90, y1: 0, x0: 30, y0: -20, px: 52 }, 0.1),
     { at: T.slam, in: 0.08, feel: 'snap', to: SLAM, lag: LEAD },
@@ -241,7 +241,7 @@ function film(): Move[] {
   M.push(step(T.ride, last, 0.1, 'pop'));
   for (let k = 1; T.ride + k * 0.1 < T.stop - 0.02; k++) {
     const t = T.ride + k * 0.1, up = k % 2, lean = Math.sin((2 * Math.PI * (t - T.ride)) / 0.8);
-    const to: Pose = { [`y${up}`]: -176, [`y${1 - up}`]: -156, [`x${up}`]: up ? -96 : -140, [`x${1 - up}`]: up ? -136 : -104, roll: -8 - 14 * lean, hp: 6 * lean, py: -136 - 4 * up };
+    const to: Pose = { [`y${up}`]: -200, [`y${1 - up}`]: -152, [`heel${up}`]: 50, [`heel${1 - up}`]: 0, [`x${up}`]: -150, [`x${1 - up}`]: -92, roll: -8 - 14 * lean, hp: 6 * lean, py: -136 - 4 * up };
     M.push(step(t, to, 0.09, 'soft')); last = { ...last, ...to };
   }
   const top = nearArms(TOPS, last), hug = nearArms(HUGTOP, top);
@@ -261,7 +261,7 @@ const beats = ((M: Move[]) => { const was: Record<string, number> = { a0: 178, b
 /** Where the pearl is (pure in time): rolls back and forth, never squashed, slow to start and slow to stop. */
 const QX: [number, number, number, Move['feel']][] = [[T.lean + 0.5, 4, 0.4, 'drift'], [T.give, 40, 0.45, 'drift'], [T.give + 0.32, 560, 1.0, 'soft'], [T.jump, -620, 0.02, 'soft'], [T.comes, -165, 0.5, 'soft'], [T.hop - 0.08, 0, T.stop - T.hop + 0.08, 'soft']];
 /** The camera follows the action on a square frame (the whole scene slides, eased in the quiet moments): the centre it looks at. */
-const CAM: [number, number][] = [[0, -60], [1.35, -60], [1.9, 16], [3.75, 16], [4.65, -196], [6.7, -196], [7.4, -118], [12.2, -118], [12.9, -60]];
+const CAM: [number, number][] = [[0, -60], [1.35, -60], [1.9, 16], [3.75, 16], [4.65, -196], [6.7, -196], [7.4, -236], [8.3, -236], [9.2, -150], [11.6, -150], [12.2, -90], [12.9, -60]];
 function camAt(t: number): number { for (let i = 1; i < CAM.length; i++) if (t < CAM[i][0]) { const [a, x] = CAM[i - 1], [b, y] = CAM[i], u = soft((t - a) / (b - a)); return -(x + (y - x) * u) - 90; } return -CAM[CAM.length - 1][1] - 90; }
 function qxAt(t: number): number { let qx = 0, was = 0; for (const [at, to, inn, feel] of QX) { qx += (to - was) * arrive((t - at) / inn, feel ?? 'soft'); was = to; } return qx; }
 export const pearldiverC: Costume = {
