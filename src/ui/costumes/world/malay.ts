@@ -115,43 +115,56 @@ const T = { fall: 0.6, s1: 0.8, s2: 1.05, s3: 1.3, drop: 1.5, land: 1.6, up: 1.8
 /** Before: chin up, watching the square above him, his right hand raised beside his head to conduct the folds. */
 const WAIT: Pose = { a0: 198, b0: 258, f0: 40, w0: -10, hp: 14, hy: -4, hh: -4, tall: 1.03, py: -3 };
 /** The peak has dropped: everything about him lifts, hands too. */
-const SHOCK: Pose = { hp: 10, hr: -6, hy: -14, hh: -6, tall: 1.07, py: -8, press: -0.03, bend: -5, bend2: -6, a1: -10, b1: 300, f1: 40, s1: -8, roll: -2, heel0: 10, heel1: 10 };
+const SHOCK: Pose = { a0: 196, b0: 214, f0: 44, w0: 10, px: -12, x0: -16, x1: -10, hp: 10, hr: -6, hy: -14, hh: -6, tall: 1.07, py: -8, press: -0.03, bend: -5, bend2: -6, a1: -10, b1: 300, f1: 40, s1: -8, roll: -2, heel0: 10, heel1: 10 };
 /** Reaching up with his left hand to the drooping tip. */
-const PINCH: Pose = { a1: -40, b1: 262, u1: 54, f1: 46, s1: -10, hy: -8, hr: 6, hp: 4, tall: 1.03, py: -3, roll: 2, heel0: 0, heel1: 0 };
-const PUSHED: Pose = { a1: -52, b1: 258, u1: 54, f1: 47, s1: -14, hy: -4, hr: 2, hp: 8, tall: 1.06, py: -6 };
+/** His near arm hangs low, out to the side: clear of the hat and of the lap. */
+const LOW0: Pose = { a0: 163, b0: 43, u0: 56, f0: 31, w0: 0, s0: 2 };
+const PINCH: Pose = { ...LOW0, px: 0, x0: 0, x1: 0, a1: -30, b1: 286, u1: 54, f1: 46, s1: -10, hy: -8, hr: 6, hp: 4, tall: 1.03, py: -3, roll: 2, heel0: 0, heel1: 0 };
+const PUSHED: Pose = { a1: -50, b1: 294, u1: 54, f1: 47, s1: -14, hy: -4, hr: 2, hp: 8, tall: 1.06, py: -6 };
 /** Bigger: it has done it again. */
-const SHOCK2: Pose = { hp: 14, hr: -10, hy: -18, hh: -8, tall: 1.1, py: -12, press: -0.04, bend: -7, bend2: -8, a1: 10, b1: 330, f1: 42, s1: -10, a0: 200, b0: 262, roll: -3, heel0: 16, heel1: 16 };
+const SHOCK2: Pose = { px: -18, x0: -24, x1: -16, hp: 14, hr: -10, hy: -18, hh: -8, tall: 1.1, py: -12, press: -0.04, bend: -7, bend2: -8, a1: 10, b1: 330, f1: 42, s1: -10, a0: 204, b0: 220, f0: 44, roll: -3, heel0: 16, heel1: 16 };
 /** He looks at it sideways, eyes narrow: one exact tap. */
-const EYE: Pose = { hy: -22, hr: 10, hp: 2, hh: 2, tall: 1, py: 0, a1: -24, b1: 266, u1: 54, f1: 46, s1: -6, roll: 3, heel0: 0, heel1: 0, press: 0, bend: 0, bend2: 0 };
+const EYE: Pose = { ...LOW0, px: 0, x0: 0, x1: 0, hy: -22, hr: 10, hp: 2, hh: 2, tall: 1, py: 0, a1: -24, b1: 266, u1: 54, f1: 46, s1: -6, roll: 3, heel0: 0, heel1: 0, press: 0, bend: 0, bend2: 0 };
 const TAP: Pose = { a1: -36, b1: 250, u1: 56, f1: 47 };
+const LAUGH: Pose = { a1: 17, b1: 137, u1: 56, f1: 31, w1: 0, hp: 12, hr: -6, hy: 4, hh: -4, roll: -2, bend: -3, tall: 1.02 };
 const PROUD: Pose = { hp: 10, hr: -4, hy: 8, hh: -4, tall: 1.05, py: -5, bend: -4, bend2: -5, roll: 0 };
 const beats: Move[] = [
   // ---- the opening: bowed, waiting; the songket square comes down and folds itself in three snaps; a tanjak lands on him
   { at: 0, in: 0.001, feel: 'soft', to: WAIT },
-  ...[T.s1, T.s2, T.s3].flatMap((at, i): Move[] => [{ at: at - 0.06, in: 0.06, feel: 'snap', to: { w0: -34, b0: 266, hp: 16 + i * 2 } }, { at: at + 0.02, in: 0.14, feel: 'pop', to: { w0: 6, b0: 256, hp: 13 } }]),
+  // each snap: the hand draws in and closes, rises on the toes; then flicks open as he drops; the cloth answers a moment later
+  ...[T.s1, T.s2, T.s3].flatMap((at, i): Move[] => [
+    { at: at - 0.2, in: 0.12, feel: 'soft', to: { b0: 280, w0: -40, f0: 36, heel0: 12, heel1: 12, py: -7, tall: 1.05, hp: 15 + i * 2 } },
+    { at: at - 0.06, in: 0.06, feel: 'snap', to: { b0: 236, w0: 28, f0: 44, heel0: 0, heel1: 0, py: 2, tall: 1.0, hp: 12 } },
+    { at: at + 0.04, in: 0.12, feel: 'soft', to: { b0: 256, w0: 0, f0: 40, py: -3, tall: 1.03 } }]),
   { at: T.drop - 0.04, in: 0.1, feel: 'soft', to: { hp: 4, a0: 212, b0: 283, f0: 36, w0: 0 } },
-  { at: T.land, in: 0.08, feel: 'snap', to: { press: 0.06, py: 8, tall: 0.95, hp: -8 } },
+  { at: T.land, in: 0.07, feel: 'snap', to: { press: 0.14, py: 16, tall: 0.9, hp: -12, bend: 5 } },
   { at: T.up, in: 0.2, feel: 'pop', to: 'rest', lag: leads(0, 0.02, 0.03) },
-  { at: T.up + 0.01, in: 0.2, feel: 'pop', to: { press: -0.02, py: -6, tall: 1.06, hp: 10, hh: -4, a0: 250, b0: 290, f0: 46 }, lag: leads(0, 0.02, 0.03) },
+  { at: T.up + 0.01, in: 0.2, feel: 'pop', to: { press: -0.03, py: -8, tall: 1.07, hp: 10, hh: -4, heel0: 8, heel1: 8, a0: 250, b0: 290, f0: 46 }, lag: leads(0, 0.02, 0.03) },
   { at: T.home, in: 0.34, feel: 'pop', to: 'rest', lag: leads(0.03, 0, 0.04) },
   // ---- the round: the peak will not stay
   { at: T.admire, in: 0.4, feel: 'soft', to: { hp: 8, hy: 6, tall: 1.03, py: -3 } },
   { at: T.flop + 0.06, in: 0.16, feel: 'snap', to: SHOCK, lag: leads(0, 0.02, 0.04) },
-  { at: T.reach, in: 0.3, feel: 'soft', to: PINCH, lag: leads(0.04, 0, 0) },
-  { at: T.push, in: 0.24, feel: 'pop', to: PUSHED },
+  { at: T.reach - 0.2, in: 0.3, feel: 'soft', to: LOW0 },
+  { at: T.reach, in: 0.34, feel: 'soft', to: PINCH, lag: leads(0.04, 0, 0) },
+  { at: T.push, in: 0.3, feel: 'soft', to: PUSHED },
   { at: T.let, in: 0.3, feel: 'soft', to: { a1: -6, b1: 290, f1: 44, hp: 6, hy: 0, hr: 0, tall: 1.04 } },
   { at: T.flop2 + 0.05, in: 0.14, feel: 'snap', to: SHOCK2, lag: leads(0, 0.02, 0.03) },
   { at: T.eye, in: 0.38, feel: 'soft', to: EYE, lag: leads(0.05, 0, 0.02) },
-  { at: T.tap - 0.12, in: 0.1, feel: 'soft', to: { a1: -20, b1: 268 } },
-  { at: T.tap, in: 0.06, feel: 'snap', to: TAP },
-  { at: T.tap + 0.1, in: 0.12, feel: 'soft', to: { a1: -24, b1: 264 } },
-  { at: T.done, in: 0.36, feel: 'pop', to: 'rest', lag: leads(0.05, 0, 0.06) },
-  { at: T.done + 0.01, in: 0.36, feel: 'pop', to: PROUD, lag: leads(0.05, 0, 0) },
+  { at: T.tap - 0.16, in: 0.12, feel: 'soft', to: { a1: -22, b1: 272, hr: 12 } },
+  { at: T.tap, in: 0.05, feel: 'snap', to: TAP },
+  { at: T.tap + 0.08, in: 0.12, feel: 'soft', to: { a1: -24, b1: 266 } },
+  // the laugh: his arm comes down, he bounces twice
+  { at: T.tap + 0.2, in: 0.2, feel: 'pop', to: { ...LAUGH, py: 6, press: 0.05 } },
+  { at: T.tap + 0.4, in: 0.12, feel: 'pop', to: { py: -6, press: -0.02, heel0: 8, heel1: 8 } },
+  { at: T.tap + 0.54, in: 0.12, feel: 'soft', to: { py: 4, press: 0.04, heel0: 0, heel1: 0 } },
+  { at: T.tap + 0.68, in: 0.12, feel: 'pop', to: { py: -4, press: -0.01, heel0: 6, heel1: 6 } },
+  { at: T.done + 0.1, in: 0.4, feel: 'pop', to: 'rest', lag: leads(0.05, 0, 0.06) },
+  { at: T.done + 0.11, in: 0.4, feel: 'pop', to: PROUD, lag: leads(0.05, 0, 0) },
   { at: T.back, in: 0.5, feel: 'soft', to: 'rest', lag: leads(0.03, 0, 0.04) },
 ];
 /** How far the peak has dropped (degrees), over time: it falls with a bounce; pushed up; falls again; the tap snaps it home. */
 function flopAt(t: number): number {
-  const drop = (t0: number) => { const u = t - t0; if (u <= 0) return 0; return 150 * (1 - Math.exp(-u * 9) * Math.cos(u * 22)); };
+  const drop = (t0: number) => { const u = t - t0; if (u <= 0) return 0; return 118 * (1 - Math.exp(-u * 9) * Math.cos(u * 22)); };
   if (t < T.push) return drop(T.flop);
   if (t < T.push + 0.24) { const u = (t - T.push) / 0.24; return drop(T.flop) * (1 - u * u * (3 - 2 * u)); }
   if (t < T.flop2) return 0;
@@ -161,7 +174,7 @@ function flopAt(t: number): number {
 
 export const malay: Costume = {
   id: 'malay', who: { body: 0, skin: SKIN_I, hair: 1, beard: 0 }, stance: STANCE, heads: [0, 30], swaps: [15],
-  film: { bg: 'F4C9F0', at: [0, 40], high: 520 },
+  film: { bg: 'F4C9F0', at: [0, 12], high: 490 },
   own(F) { return { cap: { on: 'head', at: F.inHead([0, -40, 0])[0] }, peakB: { on: 'cap', at: F.inHead(HINGE)[0] }, clothB: { on: 'world', at: [CL[0], CL[1], 0] } }; },
   body(f, F, k) {
     const v = F.view, H = F.pose, legs = H.legs, shade = headShade(f, v, F.pose, 2, 10), near = F.near, far = F.far;
@@ -221,19 +234,19 @@ export const malay: Costume = {
       sly: { xp: 'aside', gaze: [0.9, -0.6], act: { mouth: 'side', lids: { l: [0.5, 0.35], r: [0.5, 0.35] } } },
       glee: { xp: 'excited', gaze: [0.2, -0.3], act: { mouth: 'cheer', lids: { l: [0.7, 0.7], r: [0.7, 0.7], arch: 1, shut: true } } },
     },
-    mood: [[0, 'up'], [T.land, 'wait'], [T.land + 0.14, 'proud'], [T.admire, 'up'], [T.flop + 0.05, 'shock'], [T.reach, 'fix'], [T.let + 0.1, 'up'], [T.flop2 + 0.05, 'shock2'], [T.eye, 'sly'], [T.tap + 0.12, 'glee'], [T.done + 0.5, 'proud'], [T.back, 'proud']],
-    hands: [[[0, 'open'], [T.s1 - 0.06, 'pinch'], [T.s1 + 0.08, 'open'], [T.s2 - 0.06, 'pinch'], [T.s2 + 0.08, 'open'], [T.s3 - 0.06, 'pinch'], [T.s3 + 0.08, 'open'], [T.drop, 'pinch']], [[0, 'hip'], [T.flop + 0.06, 'open'], [T.reach + 0.1, 'pinch'], [T.let, 'open'], [T.eye, 'pinch'], [T.done + 0.3, 'hip']]],
+    mood: [[0, 'up'], [T.land, 'wait'], [T.land + 0.14, 'proud'], [T.admire, 'up'], [T.flop + 0.05, 'shock'], [T.reach, 'fix'], [T.let + 0.1, 'up'], [T.flop2 + 0.05, 'shock2'], [T.eye, 'sly'], [T.tap + 0.1, 'glee'], [T.done + 0.5, 'proud'], [T.back, 'proud']],
+    hands: [[[0, 'open'], ...[T.s1, T.s2, T.s3].flatMap((at): [number, string][] => [[at - 0.16, 'fist'], [at - 0.05, 'open']]), [T.drop, 'pinch'], [T.flop + 0.06, 'open'], [T.reach - 0.1, 'hip'], [T.done + 0.2, 'pinch']], [[0, 'hip'], [T.flop + 0.06, 'open'], [T.reach + 0.1, 'pinch'], [T.let, 'open'], [T.eye, 'pinch'], [T.tap + 0.24, 'hip']]],
     own(q: Now) {
       const { t, P, p } = q;
       p.hat = t < T.land ? 0 : 1;
       // (the square: down from above, turning; three snaps, each a squash and a flick; then down onto his head)
       const head = P.cap, hx = head[9], hy = head[10] - 34;
       if (t < T.land) {
-        const fall = Math.min(1, t / T.fall), e = 1 - (1 - fall) ** 3, sx = hx, sy = -300 + (hy - 36 - -300) * e;
+        const fall = Math.min(1, t / T.fall), e = 1 - (1 - fall) ** 3, sx = hx, sy = -150 + (hy - 60 - -150) * e;
         const k = t < T.s1 ? 0 : t < T.s2 ? 1 : t < T.s3 ? 2 : 3, at = [0, T.s1, T.s2, T.s3][k], u = t - at, sq = k ? Math.exp(-u * 16) * Math.cos(u * 30) : 0;
         const spin = (1 - e) * 220 + (k ? Math.exp(-u * 14) * Math.sin(u * 30) * 8 : 0), bob = Math.sin(t * 7) * 3 * fall;
-        const d = Math.max(0, (t - T.drop) / (T.land - T.drop)), y = t < T.drop ? sy + bob : hy - 36 + 36 * d * d;
-        p.fold = k; const sz = 1 - 0.18 * d; P.clothB = mat(grown(turned(spin), sz * (1 + 0.28 * sq), sz * (1 - 0.28 * sq)), [sx, y, 0]);
+        const d = Math.max(0, (t - T.drop) / (T.land - T.drop)), y = t < T.drop ? sy + bob : hy - 60 + 60 * d * d;
+        p.fold = k; const pop = Math.min(1, t / 0.22), sz = (0.86 - 0.14 * d) * (pop < 1 ? Math.sin(pop * 2.2) / Math.sin(2.2) : 1); P.clothB = mat(grown(turned(spin), sz * (1 + 0.28 * sq), sz * (1 - 0.28 * sq)), [sx, y, 0]);
       } else p.fold = 9;
       // (the tanjak lands: squashed a moment)
       const lu = t - T.land; if (lu >= 0 && lu < 0.3) { const sq = Math.exp(-lu * 14) * Math.cos(lu * 26) * 0.18, M = P.cap; P.cap = mat(grown(Array.from(M).slice(0, 9), 1 + sq, 1 - sq), [M[9], M[10], M[11]]); }
