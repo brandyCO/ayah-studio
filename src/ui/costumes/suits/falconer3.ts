@@ -10,8 +10,9 @@ import type { Weights } from '../../rig/mesh';
 import { mat, place } from '../../rig/skeleton';
 import { since } from '../../rig/act';
 import { step } from '../kit/steps';
+import { reach } from '../kit/real';
 import { HEAD, deepEgg, deepLathe, type Art, type Costume, type Kit, type Move, type Piece, type Pose } from '../kit/build';
-import { add, flat, grown, mix, mul, soft, turned, type Frame, type Stance, type SuitPose } from '../kit/frame';
+import { add, flat, grown, mix, mul, soft, turned, Frame, type Stance, type SuitPose } from '../kit/frame';
 import { bareDeep, bareFace, dome, footAt, n2 as n, openTo, partly } from '../kit/parts';
 import { cuffLine, elbowFolds, feather, folds, inkArm, lit, stitches, turned as round } from '../kit/stuff';
 
@@ -100,6 +101,8 @@ function gliding(): { body: string; head: string; tail: string } {
   return { tail: T, body: mass([D], SLATE, { dx: -3, dy: -9, over: fill(belly, DOWN.c) + fill(bars, SLATE.c) }), head: g(b.low + bird.skull(v) + b.up + bird.eye(1, 0, v) + bird.eye(-1, 0, v)) };
 }
 
+/** Its back, when it bends over the edge of something to look under it. */
+const BENT = new Egg([0, -40, -4], [31, 36, 28]);
 /** Where it stands on the glove, and what that makes of its own places: `at`, its drawings: `put`, its depths: `deep`. */
 const mulTurn = (R: ReturnType<typeof turned>, deg: number) => mul(R, turned(deg));
 const nest = (F: Frame) => {
@@ -185,48 +188,57 @@ function headcloth(v: View): { end: string; back: string; drape: string; cords: 
 }
 
 // ---------- the scene
-const O = 3.1, LOOP = 10.6, W = { front: 1.1, land: 1.74, sway: 1.94, home: 2.26, show: 2.42, back: 2.86, fold: O + 0.32, two: O + 1.04, sly: O + 2.14, flip: O + 3.04, gasp: O + 3.2, follow: O + 4.36, over: O + 5.46, save: O + 5.8, up: O + 6.08, stern: O + 6.96, laugh: O + 7.5, roar: O + 7.78, raise: O + 9.4 };
+// He wants to be a falcon: he puts his chest out as it does and steps as it does, claws and all, and it looks the other way.
+// So he shows it that he can fly too: up he goes, and down; and it has left the glove. Where is it? Not left, not right: on his
+// head, and it bends over his brow to see what he is looking for.
+const O = 3.1, LOOP = 10.4, W = { front: 1.1, land: 1.74, sway: 1.94, home: 2.28, shut: O + 0.3, copy: O + 0.62, one: O + 1.2, two: O + 1.86, low: O + 2.52, leap: O + 2.78, down: O + 3.22, empty: O + 3.86, left: O + 4.4, right: O + 5.06, hm: O + 5.62, on: O + 6.0, stiff: O + 6.42, peek: O + 6.84, laugh: O + 7.7, offer: O + 8.62, hop: O + 8.94, raise: O + 9.38 };
+const FRAME = new Frame(STANCE, [-30, 0], [-15]), BODY0: Pose = { px: 0, py: 0, up: 0, roll: 0, bend: 0, bend2: 0, tall: 1, press: 0, twist: 0, hr: 0, hy: 0, hp: 0, hx: 0, hh: 0, s0: 0, s1: 0 };
+/** All of him in one pose: the trunk, his bare hand, the glove. */
+const pose = (body: Pose, h0: [number, number, number?], h1: [number, number, number?]): Pose => reach(FRAME, { ...BODY0, ...body } as Record<string, number>, [{ at: [h0[0], h0[1]], z: h0[2] ?? 0 }, { at: [h1[0], h1[1]], z: h1[2] ?? 14 }]);
 const beats: Move[] = [
   // ---- on his toes, the glove held up and far out; it comes from far behind him
-  { at: -1.2, in: 0.01, feel: 'soft', to: { px: 12, py: -6, roll: 8, bend: -4, bend2: -4, tall: 1.06, hr: 1, hp: 9, a1: 12, b1: 334, a0: 172, u0: 52, b0: 156, f0: 44, w0: -10, pin0: 0, heel0: 26, heel1: 12, open: 0.9 } },
-  { at: 0.28, in: 0.34, feel: 'soft', to: { hy: -12, hp: 12, roll: 3, px: 3, hr: -2 } },
-  ...step(0, 0.6, -16, { in: 0.26, lift: 14 }), { at: 0.62, in: 0.3, feel: 'soft', to: { hy: -28, hr: -9, hp: 8, roll: -8, bend: -5, px: -18, py: 2, heel1: 0, a1: 26, b1: 344 } },
+  { at: -1.2, in: 0.01, feel: 'soft', to: { ...pose({ px: 10, py: -24, tall: 1.13, roll: 8, bend: -4, bend2: -4, hr: 2, hp: 12 }, [-112, 96, -20], [118, 22]), x0: 2, y0: 0, heel0: 38, x1: 4, y1: 0, heel1: 34, open: 0.9 } },
+  // ---- over his head and away to the left: he goes with it, a leg out for balance
+  ...step(0, 0.56, -20, { in: 0.26, lift: 16 }), { at: 0.6, in: 0.32, feel: 'soft', to: { ...pose({ px: -30, py: -6, tall: 1.08, roll: -17, bend: -7, bend2: -5, twist: -8, hy: -28, hr: -7, hp: 10 }, [-112, 100, -20], [110, 16]), x1: 34, y1: -34, heel1: 22 } },
   // ---- it dives past behind his head, round in front of his chest, up, and there it is
-  { at: W.front - 0.03, in: 0.13, feel: 'pop', to: { hy: -30, hp: -2, hr: -8, px: -8, py: 27, tall: 0.88, press: 0.05, roll: -2, bend: 9, bend2: 7, s0: -8, s1: -8, a0: 196, u0: 52, b0: 236, f0: 46, w0: -10, a1: 44, b1: 330 } },
-  { at: 1.32, in: 0.2, feel: 'soft', to: { hy: -6, hp: -10, hr: 8, roll: 6, bend: 10, px: 6 } },
-  ...step(1, 1.44, 18, { in: 0.2, lift: 15 }), { at: 1.5, in: 0.17, feel: 'pop', to: { hy: 2, hp: 10, hr: -4, roll: -4, px: 20, py: -5, tall: 1.1, bend: -6, bend2: -5, press: -0.02, s0: 0, s1: -9, a1: -6, b1: 300, heel0: 24 } },
-  { at: W.land, in: 0.1, feel: 'snap', to: { a1: 46, b1: 336, roll: 16, px: 27, py: 24, tall: 0.88, press: 0.07, bend: 9, bend2: 7, hr: -13, hp: -8, hh: 8, s0: -8, s1: 4, a0: 212, b0: 238, f0: 50, heel0: 0, bdr: 12 }, lag: { hr: 0.03, hh: 0.03, a0: 0.03, b0: 0.05 } },
-  { at: W.sway, in: 0.26, feel: 'pop', to: { roll: -15, px: -20, py: 3, bend: -10, bend2: -7, tall: 1.03, press: 0, a1: 6, b1: 302, hr: 11, hp: 2, hh: 0, a0: 178, b0: 206, f0: 48, heel1: 30, y1: -17, x1: 14, bdr: -8 } },
-  { at: W.home, in: 0.26, feel: 'pop', to: 'rest', lag: { y1: -0.08, heel1: -0.06 } },
-  // ---- did you see that?
-  ...step(0, W.show, -12, { in: 0.2, lift: 13 }), { at: W.show, in: 0.2, feel: 'pop', to: { px: -14, hy: -27, hr: 8, hp: 5, py: -3, roll: -3, tall: 1.04, s0: -6, s1: -6, pin0: 0, a0: 172, u0: 52, b0: 196, f0: 44, w0: -20 } },
-  ...step(0, W.back, 0, { in: 0.24, lift: 13 }), { at: W.back, in: 0.26, feel: 'soft', to: 'rest' },
-  // ---- it folds itself up, shakes, stands like a judge
-  { at: W.fold, in: 0.13, feel: 'soft', to: { open: 0, bdy: -3 } }, { at: W.fold + 0.2, in: 0.12, feel: 'pop', to: { bdh: 19, bdt: 0, bdy: -5 } }, { at: W.fold + 0.24, in: 0.26, feel: 'soft', to: { a1: 24, b1: 322, py: 5, bend: 3 } },
-  // ---- he puts his head on one side: so does it. The other side: so does it
-  { at: W.two - 0.12, in: 0.07, feel: 'pop', to: { bdh: -12 } },
-  ...step(0, W.two - 0.03, -16, { in: 0.26, lift: 15 }), { at: W.two, in: 0.26, feel: 'pop', to: { px: -21, py: 9, roll: -10, bend: 5, bend2: 3, hr: -20, hx: -3, s0: -5, s1: 0, a1: 20, b1: 324, heel1: 20 }, lag: { hr: 0.05 } }, { at: W.two + 0.46, in: 0.07, feel: 'snap', to: { bdt: -38, bdx: -5 } },
-  // ---- he has an idea, comes close, says it behind his hand
-  ...step(0, W.sly, 6, { in: 0.3, lift: 14 }), { at: W.sly, in: 0.34, feel: 'soft', to: { px: 19, py: 14, roll: 13, bend: 6, bend2: 5, hr: 3, hy: 6, hx: 6, hp: 0, heel1: 0, tall: 0.96, s0: -4, s1: -4, a1: 18, b1: 322, pin0: 0, a0: 176, u0: 54, b0: 262, f0: 44, w0: 4 } }, { at: W.sly + 0.26, in: 0.07, feel: 'pop', to: { bdt: 0, bdx: 0, bdh: -14, bdy: -4 } },
-  { at: W.sly + 0.56, in: 0.36, feel: 'drift', to: { hr: 9, hy: 2 } },
-  // ---- it is there before him, all the way round
-  { at: W.flip, in: 0.1, feel: 'snap', to: { bdt: 180, bdy: 2, bdh: 0 } },
-  ...step(0, W.gasp, -20, { in: 0.2, lift: 18 }), ...step(1, W.gasp + 0.05, 4, { in: 0.2, lift: 15 }), { at: W.gasp, in: 0.16, feel: 'pop', to: { px: -22, roll: -12, bend: -8, bend2: -6, hr: -4, hy: 2, hx: -6, hh: -6, py: -9, tall: 1.1, s0: -10, s1: -9, a0: 198, u0: 52, b0: 252, f0: 48, w0: -14, a1: 10, b1: 304 } },
-  { at: W.gasp + 0.24, in: 0.2, feel: 'soft', to: { py: 4, tall: 1.0, s0: -5, s1: -4, hh: 0, a0: 190, b0: 238 } },
-  // ---- that he can do too; no, he cannot
-  ...step(0, W.follow - 0.02, 0, { in: 0.28, lift: 14 }), { at: W.follow, in: 0.42, feel: 'soft', to: { hr: -31, roll: -11, bend: -10, bend2: -9, px: -6, hx: -5, hh: 3, py: 6, tall: 1.0, a1: 6, b1: 316, a0: 186, u0: 50, b0: 178, f0: 50, w0: 0, heel1: 30 }, lag: { roll: 0.06, heel1: 0.1 } },
-  { at: W.over, in: 0.18, feel: 'soft', to: { hr: -37, roll: -25, px: -21, py: 5, y1: -32, x1: 22, heel1: -14, a0: 162, b0: 120, a1: -8, b1: 318 } },
-  { at: W.save - 0.03, in: 0.09, feel: 'soft', to: { open: 1 } },
-  { at: W.save + 0.04, in: 0.2, feel: 'pop', to: { hr: 12, roll: 15, px: 22, py: 19, tall: 0.92, press: 0.04, bend: 8, bend2: 6, hx: 0, hh: 4, y1: 0, x1: 22, heel1: 0, heel0: 28, a1: 28, b1: 330, a0: 204, b0: 226, f0: 46, s0: -4, s1: -8 }, lag: { hr: 0.06, y1: -0.05, x1: -0.05, heel1: 0 } },
-  // ---- all the air goes out of him: that was close
-  { at: W.up - 0.02, in: 0.1, feel: 'snap', to: { bdt: 0, bdy: -4 } },
-  ...step(1, W.up, 0, { in: 0.24, lift: 13 }), { at: W.up, in: 0.26, feel: 'soft', to: { hr: 7, hp: -4, roll: 2, px: 4, py: 8, tall: 0.97, press: 0, a1: 20, b1: 322, u1: 44, f1: 46, a0: 152, u0: 60, b0: 124, f0: 48, w0: 10, bend: 5, bend2: 6, hh: 6, s0: 4, s1: 4, heel0: 0 } },
-  { at: W.up + 0.22, in: 0.12, feel: 'soft', to: { open: 0 } }, { at: W.stern - 0.22, in: 0.08, feel: 'pop', to: { bdh: -15, bdt: -5 } }, { at: W.stern - 0.1, in: 0.2, feel: 'pop', to: { hr: -6, hy: -4, hp: 2, hh: -1, roll: -4, px: -5, py: 2, tall: 1.02, bend: -3, bend2: -2, s0: -7, s1: -2, a0: 206, u0: 56, b0: 318, f0: 54 }, lag: { hr: 0.05 } },
-  // ---- he laughs: down with it first, then up and back; his arm shakes, its body with it, its head does not
-  { at: W.laugh, in: 0.22, feel: 'soft', to: { px: 14, py: 18, roll: 11, bend: 12, bend2: 9, tall: 0.92, press: 0.03, hr: 10, hp: -12, hh: 8, hx: 4, s0: 3, s1: 0, a1: 28, b1: 330 } },
-  ...step(0, W.roar - 0.02, -16, { in: 0.24, lift: 15 }), { at: W.roar, in: 0.24, feel: 'pop', to: { px: -20, py: -2, roll: -9, bend: -9, bend2: -7, tall: 1.06, press: 0, hr: -12, hp: 11, hh: -3, hx: -3, s0: -5, s1: -4, a0: 136, u0: 48, b0: 344, f0: 44, a1: 12, b1: 314, heel1: 18 } }, { at: W.roar + 0.5, in: 0.08, feel: 'pop', to: { bdh: 19, bdt: 0 } },
-  { at: W.raise - 0.24, in: 0.2, feel: 'soft', to: { px: -6, py: 14, tall: 0.93, press: 0.04, roll: 4, bend: 6, a1: 42, b1: 332, hr: 3, hp: -4, hh: 3, heel1: 0 } },
-  ...step(0, W.raise - 0.06, 0, { in: 0.24, lift: 14 }), { at: W.raise, in: 0.28, feel: 'pop', to: 'rest', near: true, lag: { open: 0.03, bdh: 0.05, x0: -0.1, y0: -0.1, heel0: -0.1 } },
+  { at: W.front - 0.03, in: 0.13, feel: 'pop', to: { ...pose({ px: -8, py: 38, tall: 0.83, press: 0.06, roll: -4, bend: 5, bend2: 4, hy: -26, hr: -4, hp: 0, hh: 6 }, [-106, 118, -20], [112, 92]), x0: -26, x1: 30, y1: 0, heel1: 0 } },
+  { at: 1.32, in: 0.2, feel: 'soft', to: { ...pose({ px: 12, py: 26, tall: 0.92, roll: 8, bend: 6, bend2: 4, hy: -4, hr: 4, hp: -4 }, [-112, 104, -20], [112, 72]) } },
+  { at: 1.48, in: 0.2, feel: 'pop', to: { ...pose({ px: 24, py: -22, tall: 1.16, roll: 5, bend: -6, bend2: -5, hy: 2, hr: -4, hp: 12 }, [-108, 70, -20], [112, -2]), x0: -30, y0: -38, heel0: 44, heel1: 34 } },
+  { at: W.land, in: 0.1, feel: 'snap', to: { ...pose({ px: 26, py: 38, tall: 0.83, press: 0.08, roll: 13, bend: 6, bend2: 5, hr: -13, hp: -2, hh: 9 }, [-112, 74, -10], [106, 74]), x0: -26, y0: 0, heel0: 0, x1: 34, heel1: 0, bdr: 12 }, lag: { hr: 0.03, hh: 0.03, a0: 0.03, b0: 0.05 } },
+  { at: W.sway, in: 0.28, feel: 'pop', to: { ...pose({ px: -26, py: -8, tall: 1.07, roll: -18, bend: -8, bend2: -6, hr: 10, hp: 6 }, [-114, 62, -10], [112, 28]), x1: 34, y1: -44, heel1: 26, bdr: -8 } },
+  ...step(0, W.home + 0.02, 0, { in: 0.22, lift: 14 }), { at: W.home, in: 0.3, feel: 'pop', to: 'rest', lag: { y1: -0.08, heel1: -0.06 } },
+  // ---- it folds itself up, shakes, looks away like a judge; he makes himself as fine as that
+  { at: W.shut, in: 0.13, feel: 'soft', to: { open: 0, bdy: -3 } }, { at: W.shut + 0.34, in: 0.1, feel: 'pop', to: { bdh: 19, bdt: 0, bdy: -5 } },
+  { at: W.copy, in: 0.3, feel: 'pop', to: { ...pose({ px: -6, py: -22, tall: 1.15, roll: -4, bend: -6, bend2: -6, hr: 5, hx: 7, hp: 9 }, [-92, 108, -36], [128, 26]), x0: 6, heel0: 34, x1: -4, heel1: 34 } },
+  // ---- and he walks as it walks: the leg up high, all its claws out, and down
+  { at: W.one, in: 0.24, feel: 'pop', to: { ...pose({ px: -30, py: -20, tall: 1.13, roll: -14, bend: -8, bend2: -6, hr: 11, hx: 5, hp: 3 }, [-114, 78, -30], [138, 54]), heel0: 20, x1: 58, y1: -84, heel1: -30 } },
+  { at: W.one + 0.38, in: 0.16, feel: 'soft', to: { ...pose({ px: 8, py: 12, tall: 0.96, roll: 4, bend: 0, bend2: 0, hr: -4, hx: -2, hp: 5 }, [-114, 98, -30], [130, 34]), heel0: 34, x1: 34, y1: 0, heel1: 0 } }, { at: W.one + 0.5, in: 0.08, feel: 'snap', to: { bdt: -24, bdx: -3 } },
+  { at: W.two, in: 0.24, feel: 'pop', to: { ...pose({ px: 24, py: -20, tall: 1.12, roll: 9, bend: -4, bend2: -5, hr: -10, hx: -4, hp: 4 }, [-104, 44, -30], [130, 36]), x0: -64, y0: -72, heel0: -24, x1: 34, heel1: 20 } },
+  { at: W.two + 0.36, in: 0.16, feel: 'soft', to: { ...pose({ px: 0, py: 12, tall: 0.96, roll: 0, bend: 0, bend2: 0, hr: 0, hx: 0, hp: 7 }, [-114, 92, -30], [126, 38]), x0: -16, y0: 0, heel0: 0, heel1: 26 } }, { at: W.two + 0.44, in: 0.08, feel: 'pop', to: { bdt: 0, bdx: 0, bdh: 19 } },
+  // ---- watch this
+  { at: W.low, in: 0.17, feel: 'soft', to: { ...pose({ px: 2, py: 36, tall: 0.84, press: 0.05, roll: -2, bend: 3, bend2: 2, hr: -4, hp: 12, hh: 3 }, [-120, 110, -30], [128, 54]), x0: -16, x1: 26, heel1: 0 } }, { at: W.low + 0.1, in: 0.07, feel: 'snap', to: { bdh: -14, bdt: 4, bdy: 3 } },
+  { at: W.leap, in: 0.15, feel: 'pop', to: { ...pose({ px: 8, py: -16, tall: 1.18, roll: 12, bend: -10, bend2: -8, hr: -6, hp: 12 }, [-88, -22, -10], [112, 20, 10]), x0: -34, y0: -46, heel0: 40, x1: 26, y1: -22, heel1: 24 } }, { at: W.leap + 0.02, in: 0.1, feel: 'soft', to: { open: 1, bdt: 0, bdh: 0, bdy: 0 } },
+  { at: W.down, in: 0.1, feel: 'snap', to: { ...pose({ px: 6, py: 40, tall: 0.82, press: 0.08, roll: 3, bend: 4, bend2: 3, hr: -3, hp: 8, hh: 9 }, [-118, 92, -10], [112, 56, 20]), x0: -36, y0: 0, heel0: 0, x1: 38, y1: 0, heel1: 0 }, lag: { hr: 0.03, hh: 0.04, a0: 0.04, b0: 0.07, a1: 0.03, b1: 0.05 } },
+  { at: W.down + 0.18, in: 0.26, feel: 'pop', to: { ...pose({ px: 2, py: 18, tall: 0.96, roll: -3, bend: -4, bend2: -3, hr: 5, hp: 6 }, [-120, 64, -10], [116, 38, 20]) } },
+  // ---- the glove is empty
+  ...step(1, W.empty, 14, { in: 0.2, lift: 16 }), { at: W.empty, in: 0.15, feel: 'pop', to: { ...pose({ px: -30, py: -14, tall: 1.13, roll: -13, bend: -5, bend2: -4, hr: 14, hp: -3, hh: -4 }, [-104, 38, 0], [112, 56, 20]), heel1: 34 } },
+  // ---- not on this side
+  { at: W.left, in: 0.24, feel: 'pop', to: { ...pose({ px: -36, py: -4, tall: 1.05, roll: -24, bend: -10, bend2: -7, twist: -18, hy: -32, hr: -9, hp: 11 }, [-100, 30, 0], [98, 88]), heel0: 20, x1: 48, y1: -46, heel1: 30 } },
+  // ---- not on that one
+  ...step(1, W.right - 0.04, 36, { in: 0.2, lift: 6 }), { at: W.right, in: 0.26, feel: 'pop', to: { ...pose({ px: 30, py: 16, tall: 0.98, roll: 21, bend: 9, bend2: 7, twist: 8, hy: 10, hr: 9, hp: -3, hx: 6 }, [-108, 92, -20], [92, -40, 0]), x0: -52, y0: -40, heel0: 62 } },
+  ...step(1, W.hm + 0.04, 18, { in: 0.18, lift: 10 }), { at: W.hm, in: 0.22, feel: 'soft', to: { ...pose({ px: 0, py: -6, tall: 1.04, roll: 0, bend: -2, bend2: -1, hr: -9, hp: 0, s0: -8, s1: -8 }, [-92, 86, 30], [96, 88, 30]), x0: -14, y0: 0, heel0: 0 } },
+  // ---- there it is
+  { at: W.on, in: 0.08, feel: 'snap', to: { ...pose({ px: 2, py: 40, tall: 0.78, press: 0.1, roll: 0, bend: 3, bend2: 2, hr: 0, hp: -2, hh: 12 }, [-116, 48, 0], [116, 50, 0]), heel0: 26, heel1: 26, bsq: 0.24 }, lag: { a0: 0.03, b0: 0.05, a1: 0.03, b1: 0.05 } }, { at: W.on + 0.09, in: 0.2, feel: 'pop', to: { bsq: 0 } }, { at: W.on + 0.12, in: 0.22, feel: 'pop', to: { py: 26, tall: 0.88, press: 0.04, hh: 4 } },
+  { at: W.stiff - 0.02, in: 0.12, feel: 'soft', to: { open: 0 } }, { at: W.stiff, in: 0.42, feel: 'soft', to: { ...pose({ px: 0, py: -28, tall: 1.18, press: -0.04, roll: -1, bend: -2, bend2: -2, hr: 0, hp: 13, hh: -9 }, [-78, 142, 0], [84, 142, 0]), x0: 4, heel0: 44, x1: 0, heel1: 44 } },
+  // ---- it bends over his brow and looks at him
+  { at: W.peek, in: 0.13, feel: 'pop', to: { bdt: 180, bdx: 13, bdy: 78, bsq: 0.42, open: 0.5 } },
+  // ---- he laughs, all of him, and it has to ride along
+  { at: W.laugh - 0.02, in: 0.12, feel: 'pop', to: { bdt: 0, bdx: 0, bdy: 0, bdh: 19, bsq: 0, open: 1 } }, { at: W.laugh, in: 0.2, feel: 'soft', to: { ...pose({ px: 6, py: 20, tall: 0.9, press: 0.03, roll: 6, bend: 7, bend2: 5, hr: 2, hp: -4, hh: 6 }, [-110, 104, 0], [112, 88, 0]), x0: -12, heel0: 0, x1: 18, heel1: 0 } },
+  { at: W.laugh + 0.22, in: 0.24, feel: 'pop', to: { ...pose({ px: -24, py: -8, tall: 1.08, roll: -13, bend: -9, bend2: -7, hr: -4, hp: 12, hh: -2 }, [-116, 66, 0], [114, 56, 0]), x1: 30, y1: -48, heel1: 8 } }, { at: W.laugh + 0.66, in: 0.12, feel: 'soft', to: { open: 0 } },
+  // ---- will you come down? it steps over, throws its wings open, and it is as it was
+  { at: W.offer, in: 0.3, feel: 'soft', to: { ...pose({ px: -16, py: 4, tall: 1.0, roll: -7, bend: -4, bend2: -3, hr: -10, hp: 4 }, [-112, 108, -10], [106, -20, 20]), x0: -4, x1: 12, y1: 0, heel1: 0 } },
+  { at: W.hop - 0.04, in: 0.1, feel: 'soft', to: { open: 1, bdh: 0 } }, { at: W.hop + 0.3, in: 0.1, feel: 'snap', to: { ...pose({ px: 4, py: 20, tall: 0.92, press: 0.04, roll: 7, bend: 3, bend2: 3, hr: -7, hp: 2, hh: 4 }, [-114, 104, -10], [112, 38, 14]), open: 0.6 } },
+  { at: W.raise, in: 0.3, feel: 'pop', to: 'rest', near: true, lag: { open: 0.03, bdh: 0.05 } },
 ];
 /** The way it comes: [when, where, how big, how it is tipped], behind him and to the left; then in front, to the right. */
 const PATH: number[][][] = [
@@ -242,7 +254,7 @@ function along(K: number[][], t: number): number[] {
 /** Where the falcon's head is staying, for each one playing. */
 const HELD = new WeakMap<object, { at: number; x: number; y: number }>();
 /** Its eyes: 0 awake, 1 half shut, 2 shut, 3 wide; and when it blinks. */
-const EYES: [number, number][] = [[0, 0], [W.land, 3], [W.sway + 0.1, 0], [W.sly + 0.36, 1], [W.flip, 0], [W.save, 3], [W.up + 0.06, 0], [W.stern, 1], [W.laugh + 0.62, 1], [W.raise + 0.02, 0]], BLINK = [O + 0.2, W.fold + 0.7, W.two + 0.8, W.sly + 0.12, W.gasp + 0.62, W.follow + 0.62, W.roar + 0.96, W.raise - 0.3], CLAW = [W.two + 0.62, W.gasp + 0.74, W.follow + 0.66, W.roar + 1.08];
+const EYES: [number, number][] = [[0, 0], [W.land, 3], [W.sway + 0.1, 0], [W.shut + 0.3, 1], [W.one + 0.54, 0], [W.two + 0.46, 1], [W.low + 0.1, 3], [W.on - 0.3, 0], [W.stiff, 1], [W.peek, 3], [W.laugh, 1], [W.hop, 0]], BLINK = [O + 0.14, W.shut + 0.16, W.copy + 0.42, W.two + 0.62, W.stiff + 0.24, W.peek + 0.4, W.laugh + 0.6, W.offer + 0.12], CLAW = [W.copy + 0.24, W.on + 0.5, W.laugh + 0.56];
 export const falconer3: Costume = {
   id: 'falconer3', who: { body: 0, skin: 3, hair: 1, head: 4, headC: 2, beard: 1 }, stance: STANCE, heads: [-30, 0], swaps: [-15],
   chains(F) {
@@ -258,7 +270,7 @@ export const falconer3: Costume = {
   },
   body(f, F, k) {
     const v = F.view, N = nest(F), wide = (i: 0 | 1): [number, number, number] => [21, 18.5, i ? 9 : 16], hang = partly(k, 'hem', F.robe(0.3), 122, 172), R = F.rests, on1 = { by: 'bird', is: 1 }, shut = { ...on1, and: { by: 'spread', is: 0 } }, Q = robes(k, f);
-    const bend = (i: 0 | 1): 1 | -1 => { const [a, e, w] = F.arms[i]; return (e[0] - a[0]) * (w[1] - e[1]) - (e[1] - a[1]) * (w[0] - e[0]) > 0 ? 1 : -1; }, sleeve = (i: 0 | 1): Piece[] => [...inkArm(k, i, wide(i), CLOTH), k.arm(i, wide(i), CLOTH, { band: [2.6, 13] }), elbowFolds(k, i, 18, CLOTH.ink!, bend(i)), k.onArm(i, fill(poly([[98.6, -17.4], [109, -17.4], ...Array.from({ length: 9 }, (_, j): P2 => [107.4 + 2.6 * Math.sin((j / 8) * Math.PI), -16 + j * 4]), [109, 17.4], [98.6, 17.4], ...Array.from({ length: 9 }, (_, j): P2 => [99 + 2.6 * Math.sin((j / 8) * Math.PI), 16 - j * 4])]), TRIM), [94, -16, 18, 32], { name: `cuffband${i}` }), ...cuffLine(k, i, 16, CLOTH)];
+    const bend = (i: 0 | 1): 1 | -1 => { const [a, e, w] = F.arms[i]; return (e[0] - a[0]) * (w[1] - e[1]) - (e[1] - a[1]) * (w[0] - e[0]) > 0 ? 1 : -1; }, sleeve = (i: 0 | 1): Piece[] => [...inkArm(k, i, wide(i), CLOTH), k.arm(i, wide(i), CLOTH, { band: [2.6, 13] }), elbowFolds(k, i, 18, CLOTH.ink!, bend(i)), k.onArm(i, `<path d="${poly([[-4, -24], ...soften([[58, -24], [66, -12], [63, 0], [68, 12], [60, 24]] as P2[], 8), [-4, 24]])}" fill="#141B52" fill-opacity=".5"/>`, [-6, -20, 80, 40], { name: `under${i}` }), k.onArm(i, fill(poly([[98.6, -17.4], [109, -17.4], ...Array.from({ length: 9 }, (_, j): P2 => [107.4 + 2.6 * Math.sin((j / 8) * Math.PI), -16 + j * 4]), [109, 17.4], [98.6, 17.4], ...Array.from({ length: 9 }, (_, j): P2 => [99 + 2.6 * Math.sin((j / 8) * Math.PI), 16 - j * 4])]), TRIM), [94, -16, 18, 32], { name: `cuffband${i}` }), ...cuffLine(k, i, 16, CLOTH)];
     // ---- the falcon standing: its wings thrown open behind it, its own body on two bones so its neck can grow
     const BB = BODY.outline(BV), chest = BODY.patch([...Array.from({ length: 20 }, (_, i): P2 => [-70 + 14 * Math.max(0, Math.cos((i / 19) * Math.PI)) , -86 + i * 4.3]), ...Array.from({ length: 20 }, (_, i): P2 => [70 - 14 * Math.max(0, Math.cos((i / 19) * Math.PI)), -86 + i * 4.3]).reverse()], BV);
     const spots = [[-56, 0], [-42, 1], [-28, 0]].flatMap(([y, odd]) => (odd ? [-62, -21, 21, 62] : [-42, 0, 42]).map((t) => fill(BODY.decal(t, y, drop(4.4, 7), BV), '#6A5590'))).join('');
@@ -286,7 +298,7 @@ export const falconer3: Costume = {
       { name: 'collar', svg: collar(k, f), deep: (x) => 30 * (1 - (x / 95) ** 2), on: 'chest', cell: 14 },
       // (it comes round behind his head and out in front of his chest: never across his face)
       ...fly(2), HEAD,
-      stand({ name: 'fold0', svg: N.put(folded(-1, BV)), on: 'fold0', cell: 10, when: shut }), stand({ name: 'body', svg: N.put(mass([BB], SLATE, { ...lit(round(BODY, BV, 0.34), 'cloth', SLATE), over: fill(chest, DOWN.c) + spots, cast: [shift(SKULL.outline(BV), 3, 9)] })), deep: N.deep(deepLathe(BODY, BV)), on: neck, cell: 6 }), stand({ name: 'fold1', svg: N.put(folded(1, BV)), on: 'fold1', cell: 10, when: shut }),
+      stand({ name: 'fold0', svg: N.put(folded(-1, BV)), on: 'fold0', cell: 10, when: shut }), stand({ name: 'bent', svg: N.put(mass([BENT.outline(BV)], SLATE, { ...lit(round(BENT, BV, 0.34), 'cloth', SLATE), over: [[-16, -52], [0, -48], [16, -52], [-9, -34], [9, -34]].map(([x, y]) => line(poly(soften([[x - 8, y - 3], [x, y + 4], [x + 8, y - 3]], 6), false), DARK, 2)).join('') })), on: 'bird', cell: 9, when: { ...on1, and: { by: 'bowl', is: 1 } } }), stand({ name: 'body', when: { ...on1, and: { by: 'bowl', is: 0 } }, svg: N.put(mass([BB], SLATE, { ...lit(round(BODY, BV, 0.34), 'cloth', SLATE), over: fill(chest, DOWN.c) + spots, cast: [shift(SKULL.outline(BV), 3, 9)] })), deep: N.deep(deepLathe(BODY, BV)), on: neck, cell: 6 }), stand({ name: 'fold1', svg: N.put(folded(1, BV)), on: 'fold1', cell: 10, when: shut }),
       stand({ name: 'claw0', svg: N.put(foot[0]), on: 'bird', cell: 30 }), stand({ name: 'claw1', svg: N.put(foot[1]), on: 'claw', cell: 30 }), stand({ name: 'thighs', svg: N.put(thigh), on: 'bird', cell: 30 }),
       stand({ name: 'jaw', svg: N.put(beak.low), on: 'bjaw', cell: 20, deep: () => 34 }), ...[0, 1].map((m) => stand({ name: `skull${m}`, svg: N.put(bird.skull(BV, m ? [1] : [1, -1])), on: 'bskull', deep: dSkull, cell: 7, when: { ...on1, and: { by: 'baway', is: m } } })), ...eyes(-1), stand({ name: 'beak', svg: N.put(beak.up), on: 'bskull', deep: () => 40, cell: 14 }),
       ...eyes(1),
@@ -300,33 +312,41 @@ export const falconer3: Costume = {
     ];
   },
   play: {
-    open: O, loop: LOOP, base: { px: -9, py: -20, tall: 1.08, roll: 5, bend: -4, bend2: -3, hr: -5, hp: 4, x0: 0, x1: 12, y1: 0, heel1: 12, bdr: 0, bdt: 0, bdh: 0, bdx: 0, bdy: 0, hold: 1, open: 1, fluff: 0 }, beats, lag: { hr: 0.02 }, breaths: 3,
+    open: O, loop: LOOP, base: { px: -9, py: -20, tall: 1.08, roll: 5, bend: -4, bend2: -3, hr: -5, hp: 4, x0: 0, x1: 12, y1: 0, heel1: 12, bdr: 0, bdt: 0, bdh: 0, bdx: 0, bdy: 0, hold: 1, open: 1, fluff: 0, bon: 0, bx: 0, by: 0, bsq: 0 }, beats, lag: { hr: 0.02 }, breaths: 3,
     pins: [undefined, undefined],
     faces: {
       seek: { xp: 'happy', gaze: [0.8, -0.8], act: { mouth: 'part' } }, over: { xp: 'happy', gaze: [0, -0.95], act: { mouth: 'part' } }, left: { xp: 'happy', gaze: [-0.9, -0.4], act: { mouth: 'smile' } }, dive: { xp: 'wow', gaze: [-0.8, 0.4], act: { mouth: 'gasp' } }, low: { xp: 'wow', gaze: [0.2, 0.9], act: { mouth: 'oh' } }, rise: { xp: 'happy', gaze: [0.8, 0.1], act: { mouth: 'part' } },
       brace: { xp: 'happy', gaze: [0, 0], act: { mouth: 'grit', lids: { l: [0.86, 0.86], r: [0.86, 0.86], arch: -0.2, shut: true } } }, adore: { xp: 'happy', gaze: [0.62, -0.45] }, proud: { xp: 'happy', gaze: [0.7, -0.4], act: { mouth: 'cheer' } }, try2: { xp: 'happy', gaze: [0.85, -0.2], act: { mouth: 'part' } }, laugh0: { xp: 'happy', gaze: [0, 0], act: { mouth: 'grin', lids: { l: [0.86, 0.86], r: [0.86, 0.86], arch: 1, shut: true } } }, show: { xp: 'happy', gaze: [0, 0], act: { mouth: 'cheer' } },
-      try: { xp: 'happy', gaze: [0.8, -0.35], act: { mouth: 'smile' } }, sly: { xp: 'happy', gaze: [0.85, -0.3], act: { mouth: 'smile', lids: { l: [0.1, 0.2], r: [0.1, 0.2] } } }, gasp: { xp: 'wow', gaze: [0.8, -0.35], act: { mouth: 'gasp' } }, will: { xp: 'happy', gaze: [0.85, -0.2], act: { mouth: 'grit', lids: { l: [0.3, 0.2], r: [0.3, 0.2] } } }, help: { xp: 'wow', gaze: [0.6, 0.8], act: { mouth: 'worry' } },
-      phew: { xp: 'happy', gaze: [0, 0], act: { mouth: 'blow', lids: { l: [0.8, 0.8], r: [0.8, 0.8], arch: 0.3, shut: true } } }, caught: { xp: 'happy', gaze: [0.85, -0.3], act: { mouth: 'flat' } }, laugh: { xp: 'happy', gaze: [0, 0], act: { mouth: 'cheer', lids: { l: [0.86, 0.86], r: [0.86, 0.86], arch: 1, shut: true } } },
+      try: { xp: 'happy', gaze: [0.8, -0.35], act: { mouth: 'smile' } }, fine: { xp: 'happy', gaze: [0.8, -0.3], act: { mouth: 'flat' } }, watch: { xp: 'happy', gaze: [0.75, -0.5], act: { mouth: 'grin' } }, fly: { xp: 'happy', gaze: [0.2, -0.8], act: { mouth: 'cheer' } }, glove: { xp: 'wow', gaze: [0.95, 0.1], act: { mouth: 'part' } }, gasp: { xp: 'wow', gaze: [0.95, 0.15], act: { mouth: 'gasp' } },
+      where: { xp: 'wow', gaze: [-0.9, -0.55], act: { mouth: 'part' } }, there: { xp: 'happy', gaze: [0.95, 0.5], act: { mouth: 'worry' } }, hm: { xp: 'happy', gaze: [0.1, 0.1], act: { mouth: 'flat' } }, up: { xp: 'wow', gaze: [0, -0.8], act: { mouth: 'oh' } }, up2: { xp: 'happy', gaze: [0, -0.8], act: { mouth: 'flat' } }, eyes: { xp: 'wow', gaze: [0.05, -0.72], act: { mouth: 'worry' } }, ask: { xp: 'happy', gaze: [0.6, -0.8], act: { mouth: 'part' } },
+      laugh: { xp: 'happy', gaze: [0, 0], act: { mouth: 'cheer', lids: { l: [0.86, 0.86], r: [0.86, 0.86], arch: 1, shut: true } } },
     },
-    mood: [[0, 'seek'], [0.4, 'over'], [0.7, 'left'], [W.front, 'dive'], [1.34, 'low'], [1.52, 'rise'], [W.land, 'brace'], [W.home, 'adore'], [W.show + 0.05, 'show'], [W.back + 0.06, 'adore'], [W.fold + 0.4, 'try'], [W.two, 'try2'], [W.two + 0.5, 'proud'], [W.sly + 0.08, 'sly'], [W.gasp - 0.02, 'gasp'], [W.follow, 'will'], [W.over, 'help'], [W.save + 0.06, 'brace'], [W.up + 0.1, 'phew'], [W.stern - 0.1, 'caught'], [W.laugh, 'laugh0'], [W.roar, 'laugh'], [W.raise + 0.02, 'adore']],
-    hands: [[[0, 'open'], [W.home + 0.1, 'half'], [W.show, 'open'], [W.back + 0.12, 'half'], [W.sly + 0.1, 'half'], [W.gasp - 0.04, 'open'], [W.up + 0.06, 'loose'], [W.stern - 0.04, 'half'], [W.roar + 0.06, 'hip'], [W.raise + 0.14, 'fist']], [[0, 'fist']]],
+    mood: [[0, 'seek'], [0.4, 'over'], [0.7, 'left'], [W.front, 'dive'], [1.34, 'low'], [1.52, 'rise'], [W.land, 'brace'], [W.home, 'adore'], [W.shut + 0.2, 'try2'], [W.copy + 0.1, 'fine'], [W.one, 'try'], [W.one + 0.46, 'proud'], [W.two, 'try'], [W.two + 0.42, 'proud'], [W.low, 'watch'], [W.leap, 'fly'], [W.down, 'brace'], [W.down + 0.22, 'show'], [W.empty - 0.12, 'glove'], [W.empty, 'gasp'], [W.left + 0.04, 'where'], [W.right + 0.04, 'there'], [W.hm + 0.06, 'hm'], [W.on, 'brace'], [W.on + 0.2, 'up'], [W.stiff + 0.3, 'up2'], [W.peek + 0.04, 'eyes'], [W.laugh, 'laugh0'], [W.laugh + 0.22, 'laugh'], [W.offer + 0.04, 'ask'], [W.hop + 0.24, 'adore']],
+    hands: [[[0, 'half'], [0.56, 'open'], [W.home + 0.1, 'half'], [W.copy + 0.1, 'flat'], [W.low, 'half'], [W.leap, 'open'], [W.left + 0.1, 'half'], [W.hm + 0.06, 'open'], [W.stiff + 0.1, 'flat'], [W.laugh, 'half'], [W.offer, 'half']], [[0, 'fist'], [W.empty, 'open'], [W.left + 0.06, 'half'], [W.hm + 0.06, 'open'], [W.stiff + 0.1, 'half'], [W.offer, 'fist']]],
     play({ t, C, beats }) {
-      const j = beats(W.roar + 0.2, 5, 0.17); C.hh += j * 2.4; C.s0 += j * 3; C.s1 += j * 2.4; C.a1 += j * 7; C.py += j * 2;
-      const w = beats(W.over + 0.02, 2, 0.13); C.a0 += w * 16; C.roll += w * 3;
+      const j = beats(W.laugh + 0.44, 4, 0.16); C.hh += j * 2.4; C.s0 += j * 3; C.s1 += j * 2.4; C.a0 += j * 5; C.a1 -= j * 4; C.py += j * 2.4;
+      // (up and down again as anything thrown: he never hangs in the air)
+      const u = (t - W.leap - 0.07) / (W.down - W.leap - 0.03); if (u > 0 && u < 1) C.up += 4 * 60 * u * (1 - u);
+      // (on the very tips of his toes, with a bird on his head)
+      const w = soft((t - W.stiff - 0.3) / 0.2) * (1 - soft((t - W.laugh + 0.1) / 0.1)); C.roll += w * 1.6 * Math.sin((t - W.stiff) * 7.4); C.hr -= w * 1.8 * Math.sin((t - W.stiff) * 7.4 - 0.6);
       // (it shakes itself once its wings are shut)
-      const f = (t - W.fold - 0.36) / 0.4; if (f > 0 && f < 1) { C.fluff += Math.sin(f * Math.PI); C.bdr += 5 * Math.sin(f * 6 * Math.PI) * (1 - f); }
+      const f = (t - W.shut - 0.12) / 0.36; if (f > 0 && f < 1) { C.fluff += Math.sin(f * Math.PI); C.bdr += 5 * Math.sin(f * 6 * Math.PI) * (1 - f); }
+      // ---- where it is: on the glove; up out of the picture; down on his head; over to the glove again
+      const go = (t - W.leap + 0.02) / 0.5, fall = (t - W.on + 0.24) / 0.25, hop = (t - W.hop) / 0.3;
+      if (go > 0 && fall < 0) { const g = Math.min(1, go); C.by -= 420 * g ** 1.7; C.bx += 34 * g; }
+      if (fall >= 0 && hop < 1) { C.bon = 1 - soft(hop); C.by -= 380 * (1 - Math.min(1, fall) ** 1.25) + (hop > 0 ? 4 * 46 * hop * (1 - hop) : 0); }
     },
     will(q) {
-      const { P, F, C, K, t, now, beats } = q, R = F.rests, root = place(P.hand1, R.hand1, F.own.bird.at), body = turned(C.bdr), stand = (k: string): V3 => place(P.bird, R.bird, R[k]);
-      P.bird = mat(grown(body, 1 + C.fluff * 0.13, 1 + C.fluff * 0.03), root);
+      const { P, F, C, K, t, now, beats } = q, R = F.rests, glove = place(P.hand1, R.hand1, F.own.bird.at), crown = place(P.head, R.head, F.inHead([4, -81, 6])[0]), root: V3 = [mix(glove[0], crown[0], C.bon) + C.bx, mix(glove[1], crown[1], C.bon) + C.by, 0], body = turned(C.bdr), stand = (k: string): V3 => place(P.bird, R.bird, R[k]);
+      P.bird = mat(grown(body, (1 + C.fluff * 0.13) * (1 + C.bsq * 0.3), (1 + C.fluff * 0.03) * (1 - C.bsq)), root);
       // ---- one foot lets go and takes hold again, twice, while the rest of it keeps still
       const claw = CLAW.reduce((s, c) => s + Math.max(0, Math.sin(Math.min(1, Math.max(0, (t - c) / 0.2)) * Math.PI)) + 0.6 * Math.max(0, Math.sin(Math.min(1, Math.max(0, (t - c - 0.24) / 0.17)) * Math.PI)), 0); P.claw = mat(turned(C.bdr - 13 * claw), add(stand('claw'), [claw * 1.6, claw * -5, 0]));
       // ---- its head keeps its place in the air while the glove goes up and down under it: the neck gives way
-      const a = stand('bneck'), h = HELD.get(K) ?? { at: now, x: a[0], y: a[1] }, g = now < W.land || now < h.at || now - h.at > 0.2 ? 1 : 1 - Math.exp((h.at - now) / 0.34); h.x += (a[0] - h.x) * g; h.y += (a[1] - h.y) * g; h.at = now; HELD.set(K, h);
+      const a = stand('bneck'), h = HELD.get(K) ?? { at: now, x: a[0], y: a[1] }, g = t < W.land || now < h.at || now - h.at > 0.2 || Math.abs(C.by) > 3 ? 1 : 1 - Math.exp((h.at - now) / 0.34); h.x += (a[0] - h.x) * g; h.y += (a[1] - h.y) * g; h.at = now; HELD.set(K, h);
       const keep = (d: number, most = 24) => C.hold * most * Math.tanh(d / most), nk: V3 = [a[0] - keep(a[0] - h.x) + C.bdx, a[1] - keep(a[1] - h.y, a[1] > h.y ? 24 : 5) + C.bdy, 0], small = C.bdt * (Math.abs(C.bdt) > 40 ? 0.04 : 0.2);
       P.bneck = mat(turned(C.bdr * 0.4 + small), nk); const sk = add(nk, [R.bskull[0] - R.bneck[0], R.bskull[1] - R.bneck[1], 0]); P.bskull = mat(turned(C.bdt, C.bdh), sk); P.bjaw = mat(turned(C.bdt, C.bdh), place(P.bskull, R.bskull, R.bjaw));
       // ---- its wings: the arm first, then the hand, the ends of the feathers last
-      const flap = (u: number) => { const T = t - u; let A = 30; for (const [at, n, each, k] of [[W.land + 0.03, 3, 0.2, 86], [W.save + 0.02, 3, 0.18, 92]]) { const x = (T - at) / each; if (x > 0 && x < n) A -= k * Math.sin((x % 1) * Math.PI) ** 1.3 * (1 - 0.22 * Math.floor(x)); } const r = (T - W.raise - 0.05) / 0.5; if (r > 0 && r < 1) A += 16 * Math.sin(r * Math.PI) * (1 - r); return A + 2.5 * Math.sin((T / LOOP) * 2 * Math.PI * 5); };
+      const flap = (u: number) => { const T = t - u; let A = 30; for (const [at, n, each, k] of [[W.land + 0.03, 3, 0.2, 86], [W.leap, 3, 0.17, 96], [W.on - 0.2, 4, 0.13, 84], [W.laugh + 0.02, 4, 0.15, 60], [W.hop - 0.02, 2, 0.16, 80]]) { const x = (T - at) / each; if (x > 0 && x < n) A -= k * Math.sin((x % 1) * Math.PI) ** 1.3 * (1 - 0.22 * Math.floor(x)); } const r = (T - W.raise - 0.05) / 0.5; if (r > 0 && r < 1) A += 16 * Math.sin(r * Math.PI) * (1 - r); return A + 2.5 * Math.sin((T / LOOP) * 2 * Math.PI * 5); };
       const o = Math.min(1.06, Math.max(0, C.open)), A = flap(0), M = flap(0.045), E = flap(0.1), late = (x: number, most: number) => A + most * Math.tanh((x - A) / most), lie = (x: number) => mix(-66, x, o);
       for (const i of [0, 1]) { const d = i ? 1 : -1, w = stand(`wing${i}`), span = mix(0.5, 1, o); P[`fold${i}`] = mat(turned(C.bdr - d * o * 60), stand(`fold${i}`)); P[`wing${i}`] = mat(grown(turned(C.bdr - d * lie(A)), span, 1), w); const wr = place(P[`wing${i}`], R[`wing${i}`], R[`mid${i}`]); P[`mid${i}`] = mat(grown(turned(C.bdr - d * lie(late(M, 26))), span, 1), wr); P[`tip${i}`] = mat(grown(turned(C.bdr - d * lie(late(E + (E - A) * 0.35, 44))), span, 1), wr); }
       // ---- flying past
@@ -336,7 +356,7 @@ export const falconer3: Costume = {
         for (const [k, u] of [['near', 0], ['far', 0.03]] as const) { P[k] = mat(big(beat(u), front ? mix(-26, 16, soft((t - 1.4) / 0.22)) : 0), place(P.air, R.air, R[k])); P[`${k}tip`] = mat(big(beat(u + 0.05), front ? mix(-34, 8, soft((t - 1.44) / 0.22)) : 0), place(P[k], R[k], R[`${k}tip`])); }
       }
       // ---- the wind it makes, and the wind there is
-      const gust = (at: number, n: number, k: number) => { const u = (t - at) / n; return u > 0 && u < 1 ? k * Math.sin(Math.min(1, u * 3.4) * Math.PI / 2) * (1 - u) ** 0.8 : 0; }, w = gust(W.front + 0.18, 0.5, 0.5) + gust(W.land + 0.04, 0.9, 1) + gust(W.save + 0.04, 0.85, 1) + gust(W.raise + 0.08, 0.6, 0.7), n5 = (k: number, i: number) => Math.sin((t / LOOP) * 2 * Math.PI * k - i * 0.75);
+      const gust = (at: number, n: number, k: number) => { const u = (t - at) / n; return u > 0 && u < 1 ? k * Math.sin(Math.min(1, u * 3.4) * Math.PI / 2) * (1 - u) ** 0.8 : 0; }, w = gust(W.front + 0.18, 0.5, 0.5) + gust(W.land + 0.04, 0.9, 1) + gust(W.leap + 0.02, 0.8, 1) + gust(W.on, 0.7, 0.8) + gust(W.raise + 0.08, 0.6, 0.7), n5 = (k: number, i: number) => Math.sin((t / LOOP) * 2 * Math.PI * k - i * 0.75);
       for (let i = 1; i < 6; i++) K.cloth.bend[i] = [w * (0.1 + 0.05 * i) + 0.07 * n5(4, i) + w * 0.14 * Math.sin(t * 30 - i), 0];
       for (let i = 1; i < 3; i++) K.hem.bend[i] = [w * 0.09, 0]; void beats;
     },
@@ -346,7 +366,7 @@ export const falconer3: Costume = {
         const id = i ? 'coat' : 'coat2', links = K[id].m, end = F.body(at[4])[0], low = place(links[3], F.rests[`${id}.3`], [end[0], end[1] + w * 0.7, end[2]])[1] - F.ground + 1;
         if (low > 0) [0.2, 0.5, 0.8, 1].forEach((k, j) => { links[j][10] -= low * k; });
       });
-      const blink = BLINK.some((b) => Math.abs(t - b) < 0.05); p.bird = t < W.front ? 0 : t < W.land ? 2 : 1; p.spread = C.open > 0.32 ? 1 : 0; p.baway = C.bdh < -8 ? 1 : 0; p.beye = blink ? 2 : since(EYES, t);
+      const blink = BLINK.some((b) => Math.abs(t - b) < 0.05); p.bird = t < W.front ? 0 : t < W.land ? 2 : 1; p.spread = C.open > 0.32 ? 1 : 0; p.baway = C.bdh < -8 ? 1 : 0; p.bowl = C.bdt > 100 ? 1 : 0; p.beye = blink ? 2 : since(EYES, t);
     },
   },
   film: { bg: 'FFC9A3', at: [38, 8], high: 572 },
