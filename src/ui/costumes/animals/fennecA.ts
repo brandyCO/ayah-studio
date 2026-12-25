@@ -9,14 +9,15 @@ import { flat, grown, soft, turned, type Frame, type Stance, type SuitPose } fro
 import { mat, type V3 } from '../../rig/skeleton';
 import { Hood, LOOKS, ankleWool, fur, hoodEye, legTube, lock, padFoot, pinch, watch, woolCuff, openTo, type EyeSpec } from '../kit/parts';
 import { tube } from '../../costume3d';
+import { COSTUME_KIT } from '../../figure';
 
-const FUR: Tone = { c: '#F5BD7E', sh: '#B4501E', op: 0.38, hi: '#FFDDAE' }, CREAM: Tone = { c: '#FFF1DC', sh: '#CF8350', op: 0.36, hi: '#FFFFFF' };
-const PINK: Tone = { c: '#F6AE9C', sh: '#B4554C', op: 0.4, hi: '#FFC9B8' }, TEAL: Tone = { c: '#1CA59B', sh: '#0A4A57', op: 0.46, hi: '#5AD6C8' };
+const FUR: Tone = { c: '#F5BD7E', sh: '#B4501E', op: 0.38, hi: '#FFDDAE', ink: '#7A3416', inkW: 1.5 }, CREAM: Tone = { c: '#FFF1DC', sh: '#CF8350', op: 0.36, hi: '#FFFFFF', ink: '#A0623A', inkW: 1.5 };
+const PINK: Tone = { c: '#F6AE9C', sh: '#B4554C', op: 0.4, hi: '#FFC9B8', ink: '#8E3C38', inkW: 1.2 }, TEAL: Tone = { c: '#1CA59B', sh: '#0A4A57', op: 0.46, hi: '#5AD6C8', ink: '#0A3A44', inkW: 1.5 };
 const TIP = '#6B3B27', INK = '#2C1913', WARM: P3 = [0.86, 0.7, 0.62];
 
-const TORSO = new Lathe([[48, 22, 21], [62, 30, 28, 0, 0], [82, 33, 31, 0, 1], [104, 35, 34, 0, 3], [124, 37, 37, 0, 5], [142, 36, 34, 0, 3], [155, 26, 24, 0, 1], [161, 0, 0]]);
+const TORSO = new Lathe([[48, 22, 21], [62, 32, 29, 0, 0], [82, 37, 34, 0, 1], [104, 41, 38, 0, 3], [124, 44, 41, 0, 5], [142, 45, 41, 0, 4], [155, 38, 34, 0, 2], [163, 0, 0]]);
 const SHELL = new Lathe([[-100, 0, 0, 0, -6], [-94, 34, 33, 0, -6], [-78, 57, 56, 0, -5], [-50, 69, 68, 0, -3], [-14, 72, 70, 0, -2], [22, 69, 63, 0, 1], [46, 58, 52, 0, 4], [62, 46, 41, 0, 4], [68, 32, 28, 0, 4]]);
-const COLLAR = new Lathe([[52, 36, 34, 0, 3], [60, 45, 43, 0, 3], [70, 47, 45, 0, 2], [84, 43, 42, 0, 2]]);
+const COLLAR = new Lathe([[50, 38, 36, 0, 3], [58, 50, 48, 0, 3], [70, 53, 51, 0, 2], [82, 48, 47, 0, 2]]);
 const HOOD = new Hood({ shell: SHELL, tone: FUR, open: [54, 51, 6], rim: [63, 60, 4], rimTone: { ...FUR, c: '#FFD8A4', hi: '#FFEED2' }, lining: '#5C281C', well: '#D98F52', dusk: WARM });
 const EYE: EyeSpec = { at: [29, -80, 42], r: 19, dir: [0.3, 0.02, 0.95], w: 15, h: 18, iris: '#4A2A1A', ball: { ...FUR, sh: '#E9A564' }, lid: '#E2A062', lit: '#F5BD7E', ink: INK, slant: 0.8, pupil: [0.3, 0.36] };
 
@@ -35,18 +36,19 @@ function ear(v: View, d: number): string {
 }
 /** An ear given up: a short stand at its root, one soft crease, then all of it hanging down past the hood by her cheek, its
  *  dark tip lowest. Seen from its back (fur), the pink only at the crease. */
-const FLOP = (d: number): P3[] => [[d * 30, -94, -12], [d * 42, -110, -14], [d * 62, -110, -12], [d * 90, -88, -6], [d * 108, -50, 0], [d * 112, -10, 4], [d * 108, 20, 6]];
-const FW = [13, 12, 10.5, 19, 22, 19, 12, 1];
+const FLOP = (d: number): P3[] => [[d * 30, -94, -12], [d * 42, -110, -14], [d * 60, -110, -12], [d * 80, -88, -4], [d * 90, -50, 4], [d * 92, -10, 8], [d * 88, 20, 10]];
+const FW = [12, 11, 10, 13, 14.5, 13, 8, 1];
 function flopArt(v: View, d: number): string {
   const S = soften(FLOP(d).map((p) => v.at(p)), 10), m = S.length - 1, W = S.map((_, i) => { const t = (i / m) * (FW.length - 1), k = Math.floor(t), u = t - k; return FW[k] + (FW[Math.min(FW.length - 1, k + 1)] - FW[k]) * u; }), k = Math.round(m * 0.74);
-  return mass([rope(S, W)], { ...FUR, c: '#ECAA68' }, { dx: -6, dy: -5, inner: fill(rope(S.slice(k), W.slice(k)), TIP) });
+  const j = Math.round(m * 0.3);
+  return mass([rope(S, W)], { ...FUR, c: '#ECAA68' }, { dx: -6, dy: -5, inner: fill(rope(S.slice(j, k), W.slice(j, k).map((w) => w * 0.5)), PINK.c) + fill(rope(S.slice(k), W.slice(k)), TIP) });
 }
 /** The kit's cuff ends short of where the hand comes out: slid down the forearm by `by` so the wrist sits inside it. */
 const seat = (k: Kit, i: 0 | 1, p: Piece, by = SEAT): Piece => { const a = p as Art; const [, e, w] = k.F.arms[i], l = Math.hypot(w[0] - e[0], w[1] - e[1]) || 1, d = by * k.F.k; return { ...a, svg: `<g transform="translate(${(((w[0] - e[0]) / l) * d).toFixed(2)} ${(((w[1] - e[1]) / l) * d).toFixed(2)})">${a.svg}</g>` }; };
 const SEAT = 10;
 /** The muzzle: out of the brow between the eyes, tapering to a black nose; its lower half cream. */
 function muzzle(v: View) {
-  const bridge = new Egg([0, -72, 58], [19, 15, 30], 14), mid = new Egg([0, -66, 88], [13, 11, 25], 10), tip = new Egg([0, -62, 112], [8.6, 8, 16], 8), nose = new Egg([0, -63.5, 127], [7.6, 6.3, 5.5], 6), chin = new Egg([0, -55, 98], [10, 7, 30], 6);
+  const bridge = new Egg([0, -72, 58], [19, 15, 30], 14), mid = new Egg([0, -66, 88], [13, 11, 25], 10), tip = new Egg([0, -62, 112], [8.6, 8, 16], 8), nose = new Egg([0, -63.5, 127], [7.6, 6.3, 5.5], 6), chin = new Egg([0, -60, 98], [9, 5, 30], 6);
   const D = [bridge.outline(v), mid.outline(v), tip.outline(v)], mouth = v.c > -0.2 ? fill(leaf(soften([v.at([-7, -56, 112]), v.at([0, -54.5, 121]), v.at([7, -56, 112])], 7), 2.8, true), INK) : '';
   const svg = mass(D, FUR, { dx: -7, dy: -7, inner: fill(chin.outline(v), CREAM.c) + mouth, dusk: WARM }) + mass([nose.outline(v)], { c: '#2B1B17', sh: '#000000', op: 0.4, hi: '#6E4C42' }, { dx: -3, dy: -3 });
   return { D, svg };
@@ -162,21 +164,22 @@ const base: Costume = {
     };
   },
   body(f, F, k) {
-    const v = F.view, legs = F.pose.legs, L = legTube([21, 20, 16.5, 13.5, 12.5]), D = legs.map((q) => tube(L.pts(q), L.w, v, 9)), torso = TORSO.outline(v), collarD = COLLAR.outline(v, undefined, fur(3, 80, 28, v.deg, 40, 4));
+    const [skinC, skinS] = COSTUME_KIT.skin[f.skin], skin: Tone = { c: skinC, sh: skinS, op: 0.95, ink: '#7E3A2C', inkW: 1.5 };
+    const v = F.view, legs = F.pose.legs, L = legTube([21, 20, 16.5, 13.5, 12.5]), D = legs.map((q) => tube(L.pts(q), L.w, v, 9)), torso = TORSO.outline(v), collarD = COLLAR.outline(v, undefined, fur(5, 82, 30, v.deg, 40, 7));
     const tail = tailArt(TAIL.map((p) => v.at(p))), Bu = burrow(F);
     const bib = mass([TORSO.patch(soften([[-30, 56], [-27, 76], [-38, 96], [-48, 116], [-42, 136], [-20, 150], [0, 153], [20, 150], [42, 136], [48, 116], [38, 96], [27, 76], [30, 56]], 7), v)], CREAM, { dx: -8, dy: -7, hi: 0 });
     const [h, kn, a] = legs[F.near].map((p) => v.at(p)), side = [52, 72, 92, 112, 126].map((y): P2 => [v.x(TORSO.pt(Math.round(-v.deg) + 33 + (y > 100 ? (y - 100) * 0.35 : 0), y)), y]), day = poly([...soften([...side, [h[0] + 11, h[1] + 8], [kn[0] + 8, kn[1] - 2], [(kn[0] + a[0]) / 2 + 6, (kn[1] + a[1]) / 2], [a[0] + 4, a[1] + 8]], 9), [-260, 240], [-260, 40]]);
-    const far = F.far, near = F.near, trunkDeep = deepLathe(TORSO, v), nearLeg = deepEgg([22, 160, 4], [30, 60, 28], v), wraps = [0, 1].map((i) => ankleWool(k, i as 0 | 1, CREAM, { w: 19, points: 7 })), foot = (i: 0 | 1) => k.foot(i, padFoot(k, i, FUR, '#F3C9B0', { long: 0.9, cast: [shift(wraps[i].D, 2, 4)] })), wrap = (i: 0 | 1) => ({ name: `wrap${i}`, svg: wraps[i].svg, on: `cuff${i}`, cell: 40 });
+    const far = F.far, near = F.near, trunkDeep = deepLathe(TORSO, v), nearLeg = deepEgg([22, 160, 4], [30, 60, 28], v), wraps = [0, 1].map((i) => ankleWool(k, i as 0 | 1, CREAM, { w: 25, points: 8 })), foot = (i: 0 | 1) => k.foot(i, padFoot(k, i, FUR, '#F3C9B0', { long: 0.9, cast: [shift(wraps[i].D, 2, 4)] })), wrap = (i: 0 | 1) => ({ name: `wrap${i}`, svg: wraps[i].svg, on: `cuff${i}`, cell: 40 });
     return [
       ...k.floor(),
       { name: 'burrow', svg: Bu.back, on: 'mound', placed: true, cell: 40 },
       { name: 'tail', svg: tail, on: (p) => F.onChain('tail', p), cell: 7 },
-      ...k.hand(0), k.arm(0, [15, 12.5, 11], FUR), seat(k, 0, woolCuff(k, 0, CREAM, { c: 15, open: openTo(k, 0) })),
+      ...k.hand(0, { tone: skin }), k.arm(0, [15, 12.5, 11], FUR), seat(k, 0, woolCuff(k, 0, CREAM, { c: 20, open: openTo(k, 0) })),
       { name: 'legFar', svg: mass([D[far]], FUR, { dx: -10, dy: -6, cast: [shift(torso, 3, 9), pinch(v, legs[far])] }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far), wrap(far),
       { name: 'body', svg: mass([torso, D[near]], FUR, { dx: -99, dy: 0, lit: [day], cast: [shift(collarD, 3, 8), pinch(v, legs[near])], inner: bib, dusk: WARM }), deep: (x, y) => trunkDeep(x, y) * (1 - soft((y - 134) / 26)) + nearLeg(x, y) * soft((y - 134) / 26), on: (p) => (p[1] < 134 ? F.trunk(p[1]) : F.leg(near, p[0], p[1])), morph: [k.breath()], cell: 6.5 }, foot(near), wrap(near),
-      { name: 'collar', svg: mass([collarD], TEAL, { dx: -99, dy: 0, lit: [shift(COLLAR.outline(v), -22, 6)], cast: [headShade(f, v, F.pose, 4, 13)] }), deep: deepLathe(COLLAR, v), on: 'chest', cell: 10 },
+      { name: 'collar', svg: mass([collarD], CREAM, { dx: -99, dy: 0, lit: [shift(COLLAR.outline(v), -22, 6)], cast: [headShade(f, v, F.pose, 4, 13)] }), deep: deepLathe(COLLAR, v), on: 'chest', cell: 10 },
       'head',
-      ...k.hand(1), k.arm(1, [15, 12.5, 11], FUR), seat(k, 1, woolCuff(k, 1, CREAM, { c: 15, open: openTo(k, 1) })),
+      ...k.hand(1, { tone: skin }), k.arm(1, [15, 12.5, 11], FUR), seat(k, 1, woolCuff(k, 1, CREAM, { c: 20, open: openTo(k, 1) })),
       { name: 'lip', svg: Bu.front, on: 'mound', placed: true, cell: 40, box: [hole(F)[0] - 404, F.ground - 14, 808, 128] }, { name: 'grains', svg: Bu.grains, on: 'sand', placed: true, cell: 40 },
     ];
   },
@@ -191,7 +194,7 @@ const base: Costume = {
     return [...behind.flatMap(earP), well, face, { name: 'fringe', svg: fringe, deep: () => z([0, 0, 60]), on: 'head', cell: 12 }, hood, ...[0, 1].filter((i) => !behind.includes(i)).flatMap(earP), ...front.sort((a, b) => a[0] - b[0]).flatMap((q) => q[1])];
   },
   play: {
-    open: OPEN, loop: LOOP, base: { lid: 0 }, beats, lag: { tail: 0.05 },
+    open: OPEN, loop: LOOP, base: { lid: 0, ek0: 0, ek1: 0 }, beats, lag: { tail: 0.05 },
     faces: {
       alert: { xp: 'wow', gaze: [-0.6, -0.4] }, peek: { xp: 'think', gaze: [0.6, -0.8], act: { lids: { l: [0.1, 0.1], r: [0.1, 0.1] } } }, hop: { xp: 'excited', gaze: [-0.2, -0.7], act: { mouth: 'cheer' } },
       right: { xp: 'think', gaze: [1, -0.3], act: { mouth: 'part', lids: { l: [0.04, 0], r: [0.04, 0], arch: 0.12 } } }, left: { xp: 'think', gaze: [-1, -0.25], act: { mouth: 'part', lids: { l: [0.04, 0], r: [0.04, 0], arch: 0.12 } } },
@@ -205,7 +208,7 @@ const base: Costume = {
       [[0, 'open'], [T.lean, 'half'], [T.whip, 'open'], [T.tall, 'half'], [T.droop + 0.1, 'half'], [T.perk + 0.1, 'open']]],
     will({ t, C, K }) {
       const flick = (a: number) => Math.max(0, 1 - Math.abs(t - a) / 0.09) * 0.25;
-      for (let i = 1; i < 4; i++) { const k = i === 1 ? 1 : i === 2 ? 0.16 : 0.06; K.ear0.bend[i] = [(C.e0 - flick(OPEN + 1.6)) * k, 0]; K.ear1.bend[i] = [(C.e1 + flick(OPEN + 3.7)) * k, 0]; }
+      for (let i = 1; i < 4; i++) { const k = i === 1 ? 1 : i === 2 ? 0.16 : 0.06, kb = i === 1 ? 1 : i === 2 ? 0.5 : 0.25; K.ear0.bend[i] = [(C.e0 - flick(OPEN + 1.6)) * k, (C.ek0 ?? 0) * kb]; K.ear1.bend[i] = [(C.e1 + flick(OPEN + 3.7)) * k, (C.ek1 ?? 0) * kb]; }
       for (let i = 1; i < 5; i++) { const k = i === 1 ? 1 : 0.35; K.flop0.bend[i] = [(C.fb0 ?? 0) * k, 0]; K.flop1.bend[i] = [(C.fb1 ?? 0) * k, 0]; }
       for (let i = 1; i < 6; i++) K.tail.bend[i] = [C.tail * (0.06 + i * 0.04) + 0.05 * Math.sin(t * 2.4 - i * 0.6) * (0.4 + C.life), 0];
     },
@@ -221,49 +224,66 @@ const base: Costume = {
 };
 
 
-// ---------- round 2 ideas: a second creature who wants something else
-// A "Caught you": a little beetle wants to sneak its ball of sand past her. Its steps are tiny, but her ears hear every one
-//   and swing round to point straight at it, so it freezes mid-step, one leg in the air.
-// B "Shade": a small lizard on hot sand wants the shade of her ear; each time the ear turns to a sound the shade runs off and
-//   it scurries after. In the end she lowers one ear like a parasol and stays still while it naps.
-const BUG: Tone = { c: '#4E3B78', sh: '#1E1638', op: 0.45, hi: '#8D78C4' }, LIZ: Tone = { c: '#9CB85E', sh: '#4C6A26', op: 0.42, hi: '#D2E79A' };
-const eye = (x: number, y: number, r: number) => fill(poly(oval(x, y, r, r * 1.08, 20)), '#FFFFFF') + fill(poly(oval(x + r * 0.15, y + r * 0.1, r * 0.62, r * 0.7, 20)), '#1B1210') + fill(poly(oval(x - r * 0.12, y - r * 0.25, r * 0.26, r * 0.26, 12)), '#FFFFFF');
-function beetleArt(x: number, y: number, ball: [number, number]): string {
-  const legs = [[-14, 6, -30, -2], [0, 11, -2, 24], [14, 8, 22, 20]].map(([a, b, c, d]) => fill(rope([[x + a, y + b], [x + (a + c) / 2, y + b + 8], [x + c, y + d]], [4, 3.4, 3]), '#2A1E44')).join('');
-  const shell = poly(soften([[x - 22, y + 6], [x - 18, y - 10], [x, y - 16], [x + 18, y - 10], [x + 22, y + 6], [x + 10, y + 12], [x - 10, y + 12]], 6));
-  const head = poly(oval(x + 25, y + 2, 11, 10, 20)), horn = fill(rope([[x + 30, y - 6], [x + 34, y - 16], [x + 30, y - 22]], [4, 3, 1.5]), '#2A1E44');
-  const sball = mass([poly(oval(ball[0], ball[1], 17, 16, 28))], SAND, { dx: -5, dy: -5 }) + [[-6, -4], [5, 3], [2, -8], [-4, 7]].map(([a, b]) => fill(poly(oval(ball[0] + a, ball[1] + b, 2, 1.7, 8)), '#C08850', ' fill-opacity=".7"')).join('');
-  return sball + legs + mass([shell], BUG, { dx: -5, dy: -6, inner: line(`M${x} ${y - 15}L${x} ${y + 11}`, '#1E1638', 2) }) + horn + mass([head], BUG, { dx: -3, dy: -3 }) + eye(x + 27, y, 5.6) + fill(poly(oval(x + 29, y + 7, 2.4, 2.8, 10)), '#1B1210') + mass([poly(soften([[x + 12, y - 30], [x + 16, y - 22], [x + 12, y - 18], [x + 8, y - 22]], 3))], { c: '#BFE6F2', sh: '#5FA3BE', op: 0.4, hi: '#FFFFFF' }, { dx: -2, dy: -2 });
+// ---------- round 2: "Caught you". A jerboa wants to sneak its date past her; her ears hear every tiny step.
+// It tiptoes, the ears snap round, it freezes and plays a stone. It tries again; one ear follows it on its own while she looks
+// away. She understands, grabs both ears and holds them down so it can pass. It sneaks by proudly, sneezes, and both ears shoot
+// up out of her hands; its jump throws the date, she catches it and hands it back.
+const JER: Tone = { c: '#E2CDA6', sh: '#8A6A4C', op: 0.42, hi: '#FFF3DA', ink: '#5A3E2C', inkW: 1.4 }, JBELLY: Tone = { c: '#FFF8EA', sh: '#B89A7A', op: 0.32, hi: '#FFFFFF', ink: '#5A3E2C', inkW: 1.2 };
+const DATE: Tone = { c: '#8A3A1E', sh: '#3A0E08', op: 0.5, hi: '#D8794A', ink: '#2A0A06', inkW: 1.4 };
+const taper = (P: P2[], a: number, b: number) => { const S = soften(P, 10); return rope(S, S.map((_, i) => a + (b - a) * (i / (S.length - 1)))); };
+const ov = (x: number, y: number, rx: number, ry: number, n = 28) => poly(oval(x, y, rx, ry, n));
+/** The jerboa, facing left (s = 1) or right (-1), its feet at (x, y). `stone`: rolled up with its eyes squeezed shut, the tail
+ *  round it, the date hugged under its chin; else up on its huge hind toes, chin high, the date held up in both little hands. */
+function jerboaArt(x: number, y: number, s: 1 | -1, stone: boolean, proud = false): string {
+  const X = (dx: number) => x - s * dx, P = (pts: P2[], k = 6) => poly(soften(pts.map(([a, b]): P2 => [X(a), y + b]), k));
+  const shadow = fill(ov(x, y + 2, 40, 6), '#5E7F78', ' fill-opacity=".28"');
+  if (stone) {
+    const tail = taper([[X(-24), y - 4], [X(-44), y - 2], [X(-58), y - 10], [X(-56), y - 26], [X(-44), y - 30]], 5, 2.6);
+    const tuft = P([[-40, -26], [-50, -36], [-44, -42], [-34, -38], [-36, -30]], 4), tip = P([[-46, -36], [-50, -44], [-42, -44]], 3);
+    const ball = ov(x, y - 24, 30, 25, 36), ear = P([[-2, -44], [-12, -64], [-4, -70], [6, -60], [8, -46]], 6), ear2 = P([[10, -44], [8, -62], [16, -66], [22, -56], [18, -44]], 6);
+    const foot = P([[18, -2], [40, -4], [46, 0], [40, 3], [14, 3]], 4), date = ov(X(22), y - 20, 12, 15, 24);
+    const shut = line(`M${X(14)} ${y - 32}q${-s * 5} 4 ${-s * 10} 0`, '#3A2418', 2.4) + line(`M${X(24)} ${y - 30}l${-s * 4} -3M${X(24)} ${y - 30}l${-s * 4} 3`, '#3A2418', 2);
+    return shadow + mass([tail], JER, { dx: -3, dy: -3 }) + fill(tuft, '#3A2A28') + fill(tip, '#FFFFFF') + mass([ear2], JER, { dx: -3, dy: -3, inner: fill(P([[12, -48], [12, -60], [17, -60], [17, -48]], 3), '#F2A898') })
+      + mass([foot], JER, { dx: -3, dy: -2 }) + mass([ball], JER, { dx: -6, dy: -7, inner: fill(ov(X(6), y - 16, 16, 12), JBELLY.c) }) + mass([date], DATE, { dx: -4, dy: -5 }) + fill(ov(X(19), y - 27, 3, 4.5, 12), '#F7C29A', ' fill-opacity=".8"')
+      + mass([ear], JER, { dx: -3, dy: -3, inner: fill(P([[0, -48], [-6, -62], [0, -64], [4, -50]], 3), '#F2A898') }) + shut + fill(ov(X(32), y - 24, 2.4, 2, 10), '#3A2418');
+  }
+  // (big haunch, a hind foot as long as its body, a short upright body, a big head with tall ears; the date hugged to its chest)
+  const tail = taper([[X(-24), y - 14], [X(-52), y - 10], [X(-72), y - 26], [X(-70), y - 56], [X(-56), y - 80], [X(-50), y - 104]], 5.4, 2.4);
+  const tuft = P([[-54, -98], [-46, -116], [-50, -134], [-60, -122], [-58, -104]], 4), tip = P([[-48, -126], [-50, -136], [-56, -128]], 3);
+  const foot = P([[-24, -10], [-14, -2], [50, -2], [60, 2], [50, 6], [-20, 6], [-28, -2]], 4), foot2 = P([[-10, -7], [44, -4], [52, 0], [44, 2], [-8, 2]], 4);
+  const haunch = ov(X(-8), y - 24, 23, 21, 32), body = P([[-18, -30], [-12, -58], [4, -70], [20, -64], [24, -44], [14, -26], [-6, -18]], 8);
+  const head = P([[-6, -80], [-2, -100], [16, -106], [32, -98], [40, -84], [32, -70], [14, -66], [0, -68]], 10);
+  const ear = P([[4, -96], [-6, -124], [2, -134], [14, -126], [16, -100]], 6), ear2 = P([[16, -98], [22, -124], [32, -128], [36, -114], [28, -96]], 6);
+  const date = P([[10, -36], [8, -56], [18, -70], [32, -66], [36, -48], [28, -32], [18, -28]], 8), paw = (dy: number) => ov(X(30), y + dy, 5, 4, 12);
+  const face = proud ? line(`M${X(19)} ${y - 86}q${-s * 5} -6 ${-s * 11} 0`, '#2A1A12', 2.8) : fill(ov(X(24), y - 86, 7, 8, 16), '#2A1A12') + fill(ov(X(26), y - 89, 2.6, 2.6, 8), '#FFFFFF');
+  return shadow + mass([tail], JER, { dx: -3, dy: -3 }) + fill(tuft, '#3A2A28') + fill(tip, '#FFFFFF') + mass([ear2], JER, { dx: -3, dy: -3, inner: fill(P([[20, -102], [25, -120], [30, -118], [27, -102]], 3), '#F2A898') })
+    + mass([foot2], JER, { dx: -3, dy: -2 }) + mass([body], JER, { dx: -6, dy: -6, inner: fill(P([[6, -30], [16, -40], [18, -56], [8, -60], [0, -44]], 6), JBELLY.c) }) + mass([haunch, foot], JER, { dx: -7, dy: -6 })
+    + mass([date], DATE, { dx: -4, dy: -6 }) + fill(P([[24, -60], [28, -64], [31, -56], [27, -50]], 3), '#F7C29A', ' fill-opacity=".85"') + mass([paw(-52), paw(-40)], JER, { dx: -2, dy: -2 })
+    + mass([head], JER, { dx: -5, dy: -6, inner: fill(P([[22, -76], [34, -80], [38, -76], [30, -70]], 4), JBELLY.c) }) + mass([ear], JER, { dx: -3, dy: -3, inner: fill(P([[5, -100], [0, -122], [6, -126], [11, -104]], 3), '#F2A898') })
+    + face + fill(ov(X(40), y - 82, 2.8, 2.2, 10), '#3A2418') + line(`M${X(33)} ${y - 74}q${-s * 3} 2 ${-s * 6} 0`, '#3A2418', 1.8);
 }
-function lizardArt(x: number, y: number): string {
-  const tail = rope(soften([[x - 30, y + 2], [x - 56, y + 4], [x - 74, y - 6], [x - 72, y - 22], [x - 60, y - 22]], 8), [12, 9, 6, 3.5, 1.5]);
-  const body = poly(soften([[x - 34, y + 4], [x - 24, y - 10], [x + 4, y - 14], [x + 22, y - 10], [x + 30, y + 2], [x + 18, y + 8], [x - 20, y + 9]], 7));
-  const head = poly(soften([[x + 18, y - 4], [x + 24, y - 22], [x + 40, y - 26], [x + 56, y - 18], [x + 58, y - 6], [x + 44, y + 2], [x + 26, y + 4]], 6));
-  const feet = [[-22, 6, -30, 14], [-8, 7, -4, 15], [14, 6, 10, 15], [24, 4, 32, 12]].map(([a, b, c, d]) => fill(rope([[x + a, y + b], [x + c, y + d]], [6, 5]), '#7E9C44')).join('');
-  const spots = [[-14, -6, 3.5], [-2, -9, 3], [10, -8, 3.2], [-26, -2, 2.6]].map(([a, b, r]) => fill(poly(oval(x + a, y + b, r, r * 0.8, 10)), '#6E8B36')).join('');
-  return feet + mass([tail, body], LIZ, { dx: -5, dy: -6, inner: spots }) + mass([head], LIZ, { dx: -4, dy: -5 }) + line(`M${x + 37} ${y - 16}Q${x + 42} ${y - 11} ${x + 47} ${y - 16}`, '#1B1210', 2.4) + fill(leaf([[x + 44, y - 3], [x + 52, y - 4], [x + 57, y - 8]], 1.6, true), '#2E3B16') + line(`M${x + 62} ${y - 40}l8 0l-8 9l8 0M${x + 74} ${y - 56}l6 0l-6 7l6 0`, '#4C6A26', 2.4);
-}
-const shadeArt = (x: number, y: number) => fill(poly(oval(x, y, 92, 15, 36)), '#8C6A3E', ' fill-opacity=".38"');
 const PIC: Record<string, (cx: number, gy: number) => string> = {
-  beetle: (cx, gy) => fill(poly(oval(cx + 150, gy + 4, 46, 7, 24)), '#7A8C86', ' fill-opacity=".3"') + beetleArt(cx + 132, gy - 16, [cx + 182, gy - 14]),
-  lizard: (cx, gy) => shadeArt(cx + 140, gy + 4) + lizardArt(cx + 134, gy - 6),
+  stone: (cx, gy) => jerboaArt(cx + 150, gy, 1, true),
+  pass: (cx, gy) => jerboaArt(cx + 168, gy, 1, false, true),
 };
 const I0 = OPEN + 7.05;
-/** A: crouched low, leaning to the beetle, both ears swung round and pointing down at it, the near hand up: caught you. */
-const SECRET: Move[] = [
-  { at: I0, in: 0.3, feel: 'soft', to: { px: 12, py: 16, roll: 10, bend: 12, bend2: 10, twist: 10, tall: 0.92, press: 0.04, hy: 14, hr: 14, hp: -14, hx: 6, e0: 0.55, e1: 0.9, a0: 168, b0: 214, a1: 40, b1: 300, heel0: 30, heel1: 10, tail: 0.9, lid: 0 } },
+/** The freeze: crouched, leaning to it with her head down and turned to it, both ears swung round with their open side on it. */
+const FREEZE: Move[] = [
+  { at: I0, in: 0.3, feel: 'soft', to: { px: 14, py: 18, roll: 12, bend: 14, bend2: 12, tall: 0.92, press: 0.04, hy: 20, hr: 24, hp: -22, hx: 8, twist: 26, e0: 0.7, e1: 0.82, a0: 168, b0: 214, a1: 40, b1: 300, heel0: 30, heel1: 10, tail: 0.9, lid: 0 } },
 ];
-/** B: the far ear tipped right out over the lizard like a parasol, her weight on the near leg, looking down at it, smiling. */
-const SHADE: Move[] = [
-  { at: I0, in: 0.3, feel: 'soft', to: { px: 6, py: 4, roll: 6, bend: 4, twist: 6, hy: 8, hr: 10, hp: -12, hx: 4, e0: 0.1, e1: 0.9, a0: 158, b0: 238, a1: 70, b1: 380, heel0: 0, heel1: 10, tail: -0.4, lid: 0.2 } },
+/** Holding the ears down: both folded down by her cheeks, a fist round each, chin tucked, eyes down on the jerboa going by. */
+const HOLD: Move[] = [
+  { at: I0, in: 0.3, feel: 'soft', to: { px: 0, py: 6, roll: 0, bend: 4, twist: 8, tall: 0.97, hy: 10, hr: 6, hp: -14, hx: 0, fl0: 1, fl1: 1, fb0: 0, fb1: 0, a0: 192, b0: 244, a1: 10, b1: 282, heel0: 0, heel1: 0, tail: 0.2, lid: 0.1 } },
 ];
-function idea(id: string, pic: string, moves: Move[], face: string): Costume {
+function idea(id: string, pic: string, moves: Move[], face: string, hand: string): Costume {
   return {
     ...base, id,
     own: (F) => { const [cx, gy] = hole(F); return { ...base.own!(F), pal: { on: 'world', at: [cx, gy, 0] } }; },
     body: (f, F, k) => { const [cx, gy] = hole(F); return [...base.body(f, F, k), { name: 'pal', svg: PIC[pic](cx, gy), on: 'pal', placed: true, cell: 40 }]; },
-    play: { ...base.play, loop: LOOP + 1.4, beats: [...beats, ...moves, { at: I0 + 0.9, in: 0.4, feel: 'soft', to: 'rest' }], mood: [...base.play.mood!, [I0 + 0.1, face]], faces: { ...base.play.faces, secret: { xp: 'excited', gaze: [0.9, 0.8], act: { mouth: 'cheer' } }, shade: { xp: 'excited', gaze: [0.8, 0.7], act: { mouth: 'smile' } } } },
+    play: { ...base.play, loop: LOOP + 1.4, beats: [...beats, ...moves, { at: I0 + 0.9, in: 0.4, feel: 'soft', to: 'rest' }], mood: [...base.play.mood!, [I0 + 0.1, face]],
+      hands: [[...base.play.hands![0]!, [I0, hand]], [...base.play.hands![1]!, [I0, hand]]],
+      faces: { ...base.play.faces, freeze: { xp: 'wow', gaze: [0.95, 0.85], act: { mouth: 'oh' } }, hold: { xp: 'wow', gaze: [0.95, 0.75], act: { mouth: 'smile' } } } },
   };
 }
-export const fennecA = idea('fennecA', 'beetle', SECRET, 'secret');
-export const fennecB = idea('fennecA.lizard', 'lizard', SHADE, 'shade');
+export const fennecA = idea('fennecA', 'stone', FREEZE, 'freeze', 'open');
+export const fennecB = idea('fennecA.hold', 'pass', HOLD, 'hold', 'fist');
