@@ -160,8 +160,8 @@ function lobeArt(i: 0 | 1, storm: boolean): string {
   return `<linearGradient id="${g}" x1="0" y1="-46" x2="0" y2="46" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${low}"/></linearGradient>` +
     `<g transform="translate(${px},${py}) rotate(${a})${flip}">` +
     `<ellipse cx="58" cy="0" rx="80" ry="46" fill="url(#${g})"/>` +
-    `<path d="M-22,0A80,46 0 0 0 138,0A80,46 0 0 0 -22,0ZM-28,-6A80,46 0 0 1 132,-6A80,46 0 0 1 -28,-6Z" fill="${sh}" fill-opacity=".14" fill-rule="evenodd"/>` +
-    `<ellipse cx="44" cy="-22" rx="40" ry="11" fill="${hi}" fill-opacity=".45"/></g>`;
+    `<ellipse cx="64" cy="16" rx="64" ry="24" fill="${sh}" fill-opacity=".16"/>` +
+        `<ellipse cx="44" cy="-22" rx="40" ry="11" fill="${hi}" fill-opacity=".45"/></g>`;
 }
 const lobeBox = (i: 0 | 1): [number, number, number, number] => { const [px, py] = LOBE_P[i]; return [px - 200, py - 200, 400, 400]; };
 /** The rings of white that spread out from where the lobes meet when the hug works. */
@@ -282,7 +282,7 @@ export const cloud: Costume = {
       p.sag = Math.max(0, -swell); p.swell = Math.max(0, swell); p.squeeze = hug - (o > T.melt ? 0.75 * Math.exp(-(o - T.melt) / 0.2) * Math.sin(((o - T.melt) / 0.32) * Math.PI) : 0); { const w = ((t - OPEN) / LOOP) * Math.PI * 2 * 2; p.wob0 = Math.cos(w); p.wob1 = Math.sin(w); }
       { // (the lobes: they curl round him through below, close with a little overshoot, rock with him, then spring open)
         const cl = o < T.hug - 0.1 ? 0 : o < T.melt ? spring((o - T.hug + 0.1) / 0.42) : Math.max(0, 1 - soft((o - T.melt) / 0.26)), Rb = P.body;
-        p.lobe = cl > 0.02 ? 1 : 0; p.tuckside = Math.min(1, Math.max(0, cl)); p.tuck = o > T.hug - 0.08 && o < T.melt + 0.14 ? 1 : 0;
+        p.lobe = cl > 0.02 ? 1 : 0; p.tuckside = 0; p.tuck = o > T.hug - 0.08 && o < T.melt + 0.14 ? 1 : 0;
         if (p.tuck) { p.hand0 = -1; p.hand1 = -1; }
         ([0, 1] as const).forEach((i) => {
           const k = Math.max(0, cl), sL = 0.3 + 0.7 * k, sW = 0.75 + 0.25 * Math.min(1, k), d = (1 - Math.min(1, k)) * (i ? 1 : -1) * 0.35, a = (LOBE_A[i] * Math.PI) / 180;
