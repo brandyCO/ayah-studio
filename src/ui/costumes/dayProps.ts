@@ -113,3 +113,102 @@ export function fizzle(x: number, y: number, s: number): string {
   return `<path d="M${f1(x)},${f1(y)}c${f1(-s * 0.5)},${f1(-s * 0.4)} ${f1(s * 0.4)},${f1(-s * 0.9)} ${f1(-s * 0.1)},${f1(-s * 1.4)}c${f1(-s * 0.4)},${f1(-s * 0.5)} ${f1(s * 0.5)},${f1(-s * 0.8)} ${f1(s * 0.1)},${f1(-s * 1.3)}" fill="none" stroke="#B9C0CC" stroke-width="${f1(s * 0.3)}" stroke-linecap="round"/>`
     + `<circle cx="${f1(x - s * 0.05)}" cy="${f1(y - s * 2.9)}" r="${f1(s * 0.32)}" fill="#D6DBE3" stroke="#B9C0CC" stroke-width="${f1(s * 0.08)}"/>`;
 }
+
+/** A sharp sweep of wind and light up from the floor (the burst): a crescent from its foot (x0, y0) to its point (x1, y1), bulging out
+ * to one side (`side` 1 right, -1 left) by `bulge`, `w` wide at the foot. One flat gold shape with a pale core along its inner edge and a
+ * deeper gold along the outer one: no outline, no glow, nothing like a flame (its point is a blade's, it never flickers into tongues). */
+export function swoosh(x0: number, y0: number, x1: number, y1: number, bulge: number, w: number, side: 1 | -1, o: { op?: number; core?: number; curl?: number } = {}): string {
+  // (a splash, not a flame: it leans out and its point curls back in a little, like the crest of a wave of wind)
+  const mx = x0 + (x1 - x0) * 0.42 + side * bulge, my = y0 + (y1 - y0) * 0.55, cu = o.curl ?? 0.12, P = (x: number, y: number) => `${f1(x)},${f1(y)}`;
+  const tx = x1 - side * Math.abs(x1 - x0) * cu, ty = y1 + Math.abs(y1 - y0) * cu * 0.6;
+  const crescent = (a: number, b: number, k: number) => {
+    const fo = x0 + (side * w) / 2 * a, fi = x0 - (side * w) / 2 * b;
+    return `M${P(fo, y0)}C${P(fo + side * w * 0.6 * k, y0 - (y0 - my) * 0.6)} ${P(mx + side * w * 0.7 * k, my)} ${P(x1, y1)}Q${P(tx, ty + w * 0.08)} ${P(tx - side * w * 0.12 * k, ty + w * 0.3 * k)}`
+      + `C${P(mx - side * w * 0.15 * k, my + w * 0.35 * k)} ${P(fi - side * w * 0.1, y0 - (y0 - my) * 0.5)} ${P(fi, y0 - w * 0.05)}Z`;
+  };
+  const op = o.op ?? 1, core = o.core ?? 1;
+  return `<g opacity="${op}"><path d="${crescent(1, 1, 1)}" fill="${G.c}"/><path d="${crescent(1, -0.25, 0.5)}" fill="#F2AE22" fill-opacity=".7"/>`
+    + `<path d="${crescent(-0.3, 0.9, 0.3)}" fill="${G.pale}" fill-opacity="${f1(0.95 * core)}"/></g>`;
+}
+/** Dust thrown flat across the floor by the burst: short sharp wedges out from under him (no ring, nothing round). */
+export function floorBurst(x: number, y: number, rx: number, ry: number, op = 1): string {
+  let d = '';
+  for (let i = 0; i < 9; i++) {
+    const a = Math.PI * (0.06 + (0.88 * i) / 8), c = Math.cos(a), s = Math.sin(a), r0 = 0.45, r1 = i % 2 ? 0.82 : 1, sp = 0.07;
+    const pt = (r: number, da: number) => `${f1(x + Math.cos(a + da) * rx * r)},${f1(y + Math.sin(a + da) * ry * r * (s > 0 ? 0.6 : 1))}`;
+    d += `M${pt(r0, -sp)}L${pt(r1, 0)}L${pt(r0, sp)}Z`; void c;
+  }
+  return `<path d="${d}" fill="#D7DCE4" opacity="${op}"/><ellipse cx="${f1(x)}" cy="${f1(y)}" rx="${f1(rx * 0.5)}" ry="${f1(ry * 0.42)}" fill="#E4E8EE" opacity="${op}"/>`;
+}
+/** One day of the seven: a small rounded tile with its number, grey while it waits, gold once it is lit (`lit` 0 to 1 fades it in). */
+export function dayTile(x: number, y: number, day: number, lit: number, s = 1, rot = 0): string {
+  const w = 26 * s, h = 28 * s, r = 8 * s, L = Math.max(0, Math.min(1, lit)), mixC = (a: string, b: string) => `#${[0, 2, 4].map((i) => Math.round(parseInt(a.slice(1 + i, 3 + i), 16) * (1 - L) + parseInt(b.slice(1 + i, 3 + i), 16) * L).toString(16).padStart(2, '0')).join('')}`;
+  const face = mixC('#D3D9E4', G.c), edge = mixC('#AEB6C4', G.d), num = mixC('#8F97A6', '#FFFFFF');
+  return `<g transform="translate(${f1(x)} ${f1(y)}) rotate(${f1(rot)})"><rect x="${f1(-w / 2)}" y="${f1(-h / 2 + 3 * s)}" width="${f1(w)}" height="${f1(h)}" rx="${f1(r)}" fill="${edge}"/>`
+    + `<rect x="${f1(-w / 2)}" y="${f1(-h / 2)}" width="${f1(w)}" height="${f1(h)}" rx="${f1(r)}" fill="${face}"/>`
+    + (L > 0.5 ? `<rect x="${f1(-w / 2 + 4 * s)}" y="${f1(-h / 2 + 3 * s)}" width="${f1(w * 0.32)}" height="${f1(4 * s)}" rx="${f1(2 * s)}" fill="#FFF6CC" fill-opacity=".9"/>` : '')
+    + `<text x="0" y="${f1(7 * s)}" text-anchor="middle" font-family="Nunito, Arial Rounded MT Bold, sans-serif" font-weight="900" font-size="${f1(19 * s)}" fill="${num}">${day}</text></g>`;
+}
+/** The power going out: a small gold wisp that rises a little and wilts over, ending in a soft grey puff (the "pfft" of the fizzle). */
+export function pfft(x: number, y: number, s: number, side: 1 | -1 = 1): string {
+  const P = (a: number, b: number) => `${f1(x + side * a * s)},${f1(y + b * s)}`;
+  const wisp = `M${P(-0.25, 0)}C${P(-0.35, -1.1)} ${P(0.2, -1.9)} ${P(0.95, -1.75)}C${P(1.35, -1.65)} ${P(1.45, -1.25)} ${P(1.3, -0.95)}C${P(1.1, -1.3)} ${P(0.5, -1.5)} ${P(0.25, -0.95)}C${P(0.12, -0.6)} ${P(0.2, -0.25)} ${P(0.25, 0)}Z`;
+  const puff = [[1.45, -0.7, 0.36], [1.85, -0.95, 0.3], [1.75, -0.42, 0.26], [2.1, -0.6, 0.2]].map(([a, b, r]) => `<circle cx="${f1(x + side * a * s)}" cy="${f1(y + b * s)}" r="${f1(r * s)}" fill="#DADFE7" stroke="#B4BCC8" stroke-width="${f1(s * 0.06)}"/>`).join('');
+  return `<path d="${wisp}" fill="${G.c}"/><path d="${wisp}" fill="${G.pale}" fill-opacity=".6" transform="translate(${f1(-side * s * 0.08)} ${f1(s * 0.06)}) scale(1)"/>${puff}`;
+}
+/** A drop of sweat flying off (his effort, or his worry). */
+export function sweat(x: number, y: number, s: number, rot = 0): string {
+  return `<g transform="translate(${f1(x)} ${f1(y)}) rotate(${f1(rot)}) scale(${f1(s)})"><path d="M0,-9C3,-4 6,0 6,4A6,6 0 0 1 -6,4C-6,0 -3,-4 0,-9Z" fill="#8FD3FF" stroke="#3F8FD6" stroke-width="1.6"/><path d="M-2.4,1.5a2,3 0 0 1 1.6,-3" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round"/></g>`;
+}
+
+/** A broad ribbon of wind turning up round him from the floor (a tight spiral, wider as it rises): `part` 'back' gives the turns
+ *  behind him, 'front' those in front, so he stands inside it. Its place at t (0 floor .. 1 top) is `spiralAt`, for what it sweeps up. */
+export interface Spiral { cx: number; floor: number; top: number; r0: number; r1: number; turns: number; phase: number; w: number; tilt?: number }
+export function spiralAt(s: Spiral, t: number): { x: number; y: number; z: number } {
+  const th = s.phase + Math.PI * 2 * s.turns * t, r = s.r0 + (s.r1 - s.r0) * t ** 0.8, y = s.floor - (s.floor - s.top) * t;
+  return { x: s.cx + r * Math.sin(th), y: y + r * (s.tilt ?? 0.2) * Math.cos(th), z: Math.cos(th) };
+}
+export function spiral(s: Spiral, part: 'back' | 'front', o: { op?: number; from?: number; to?: number } = {}): string {
+  const N = 140, a = o.from ?? 0, b = o.to ?? 1, pts = Array.from({ length: N + 1 }, (_, i) => { const t = a + ((b - a) * i) / N; return { t, ...spiralAt(s, t) }; });
+  const W = (t: number) => s.w * (0.25 + 0.75 * Math.sin(Math.PI * Math.min(1, Math.max(0, (t - a) / (b - a)))) ** 0.55);
+  const runs: (typeof pts)[] = []; let cur: typeof pts = [];
+  pts.forEach((p, i) => { const f = p.z > 0; if (cur.length && (cur[cur.length - 1].z > 0) !== f) { cur.push(p); runs.push(cur); cur = [pts[i - 1]]; } cur.push(p); });
+  if (cur.length > 1) runs.push(cur);
+  const band = (r: typeof pts, k0: number, k1: number) => { const up = r.map((p) => `${f1(p.x)},${f1(p.y - W(p.t) * k0)}`), dn = r.map((p) => `${f1(p.x)},${f1(p.y + W(p.t) * k1)}`).reverse(); return `M${up.join('L')}L${dn.join('L')}Z`; };
+  let svg = '';
+  for (const r of runs) {
+    const front = r[Math.floor(r.length / 2)].z > 0;
+    if ((part === 'front') !== front) continue;
+    svg += front ? `<path d="${band(r, 0.5, 0.5)}" fill="${G.c}"/><path d="${band(r, -0.18, 0.5)}" fill="#F2AE22" fill-opacity=".55"/><path d="${band(r, 0.38, -0.05)}" fill="${G.pale}" fill-opacity=".9"/>`
+      : `<path d="${band(r, 0.5, 0.5)}" fill="#EFA51E"/><path d="${band(r, 0.5, -0.1)}" fill="#F7C43E" fill-opacity=".6"/>`;
+  }
+  return `<g opacity="${o.op ?? 1}">${svg}</g>`;
+}
+/** A flat ring racing out along the floor (the shock of the burst): thick in front, thin and broken behind. */
+export function groundRing(cx: number, y: number, rx: number, ry: number, w: number, op = 1): string {
+  const arc = (a0: number, a1: number, t: number) => {
+    const n = 48, o: string[] = [], i: string[] = [];
+    for (let j = 0; j <= n; j++) { const a = a0 + ((a1 - a0) * j) / n, c = Math.cos(a), s = Math.sin(a), th = t * (0.35 + 0.65 * Math.max(0, s)) * Math.sin(Math.PI * j / n) ** 0.4;
+      o.push(`${f1(cx + c * (rx + th))},${f1(y + s * (ry + th * 0.5))}`); i.push(`${f1(cx + c * (rx - th))},${f1(y + s * (ry - th * 0.5))}`); }
+    return `M${o.join('L')}L${i.reverse().join('L')}Z`;
+  };
+  return `<g opacity="${op}"><path d="${arc(0.02, Math.PI - 0.02, w)}" fill="${G.c}"/><path d="${arc(0.3, Math.PI - 0.3, w * 0.4)}" fill="${G.pale}"/>`
+    + `<path d="${arc(Math.PI + 0.15, Math.PI * 1.42, w * 0.45)}" fill="${G.c}" fill-opacity=".75"/><path d="${arc(Math.PI * 1.58, Math.PI * 2 - 0.15, w * 0.45)}" fill="${G.c}" fill-opacity=".75"/></g>`;
+}
+/** Three short curved streaks behind something flying (dir = the way it came from, radians; bend = how it curves). */
+export function trail(x: number, y: number, dir: number, len: number, bend = 0.5, op = 0.85): string {
+  let s = '';
+  for (const [o, l, w] of [[-9, 1, 3.2], [0, 1.25, 4], [9, 0.85, 3]] as const) {
+    const ox = x + Math.cos(dir + Math.PI / 2) * o, oy = y + Math.sin(dir + Math.PI / 2) * o, L = len * l;
+    const ex = ox + Math.cos(dir) * L, ey = oy + Math.sin(dir) * L, cx = ox + Math.cos(dir + bend) * L * 0.55, cy = oy + Math.sin(dir + bend) * L * 0.55;
+    s += `<path d="M${f1(ox)},${f1(oy)}Q${f1(cx)},${f1(cy)} ${f1(ex)},${f1(ey)}" fill="none" stroke="${G.c}" stroke-width="${f1(w)}" stroke-linecap="round" opacity="${op}"/>`;
+  }
+  return s;
+}
+/** A tiny spark popping off a fingertip: a small burst of four short rays and three crumbs (never a star shape). */
+export function pop(x: number, y: number, s: number): string {
+  let r = `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(s * 0.45)}" fill="${G.pale}" stroke="${G.c}" stroke-width="${f1(s * 0.18)}"/>`;
+  for (const a of [-2.4, -1.5, -0.6, 0.4]) r += `<path d="M${f1(x + Math.cos(a) * s * 0.8)},${f1(y + Math.sin(a) * s * 0.8)}L${f1(x + Math.cos(a) * s * 1.7)},${f1(y + Math.sin(a) * s * 1.7)}" stroke="${G.d}" stroke-width="${f1(s * 0.22)}" stroke-linecap="round"/>`;
+  for (const [a, d, c] of [[-1.9, 2.3, 0.2], [-0.9, 2.1, 0.16], [0.9, 1.6, 0.14]]) r += `<circle cx="${f1(x + Math.cos(a) * s * d)}" cy="${f1(y + Math.sin(a) * s * d)}" r="${f1(s * c)}" fill="${G.c}"/>`;
+  return r;
+}

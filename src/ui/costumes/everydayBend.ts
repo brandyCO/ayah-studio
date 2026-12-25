@@ -19,6 +19,8 @@ export interface Bend {
   /** How much the cloth below the hips hangs back towards upright while leaning sideways (0 none, 1 plumb at the hem). */
   hang?: number;
   /** How thick the lap is against the standing skirt (a sitting man's thighs are thinner than his robe's bell). */ lap?: number;
+  /** His chest and shoulders turned against his hips (degrees, the same way as the view's own turn): the hips stay at the view's angle. */ twist?: number;
+  /** A camera low by the floor, looking up at him: what is near the floor is drawn wider, what is high narrower (0 none, 0.1 to 0.2 a low camera). */ cam?: number;
 }
 const RAD = Math.PI / 180, sm = (t: number) => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); };
 
@@ -43,11 +45,14 @@ export class Bent extends View {
     if (this.b.side) { const al = this.b.side * RAD * (1 - (this.b.hang ?? 0.45) * sm((Y - 130) / 75)) * sm((214 - Y) / 8), px = this.b.px ?? 0, c = Math.cos(al), q = Math.sin(al), dx = X - px, dy = Y - 214; X = px + dx * c + dy * q; Y = 214 - dx * q + dy * c; }
     return [X, Y, z + d * Math.cos(a) + (this.b.fwd ?? 0)];
   }
+  /** How far round the body is turned at a height of the upright body: the hips' own angle below, the chest's above. */
+  twistAt(y: number): number { const t = this.b.twist ?? 0, H = this.b.hip ?? 140; return this.arms ? t : t * sm((H - 8 - y) / 46); }
   at(p: P3): P2 {
-    const q = this.map(p);
-    if (!this.post) return [q[0] * this.c + q[2] * this.s, q[1]];
-    const [m, k] = this.stand(q[1]);
-    return [(q[0] + m) * this.c + q[2] * this.s, q[1] + k * q[0]];
+    const q = this.map(p), t = this.twistAt(p[1]), a = (this.deg + t) * RAD, c = t ? Math.cos(a) : this.c, s = t ? Math.sin(a) : this.s;
+    let X: number, Y: number;
+    if (!this.post) { X = q[0] * c + q[2] * s; Y = q[1]; } else { const [m, k] = this.stand(q[1]); X = (q[0] + m) * c + q[2] * s; Y = q[1] + k * q[0]; }
+    const cam = this.b.cam ?? 0;
+    return cam ? [X * (1 + (cam * (Y - 96)) / 118), Y] : [X, Y];
   }
   /** How the body line turns at a height, as seen (degrees, clockwise): what a flat picture laid on it turns by. */
   turn(y: number): number { const a = this.at([0, y - 4, 0]), b = this.at([0, y + 4, 0]); return Math.atan2(b[0] - a[0], b[1] - a[1]) / -RAD; }

@@ -34,6 +34,10 @@ export interface DayPose extends StandPose {
   spread?: number;
   /** The hem blown up by a rush of air from below (0..1): raised, rippling. */
   lift?: number;
+  /** The robe whipped up by a wind from below (0 to 1): its skirt flares into a bell, the hem blows up in three points, his trousered shins show under it. */
+  whip?: number;
+  /** His cap off his head: lifted (units, up), moved sideways and turned (degrees), in the head's own space. */
+  cap?: [up: number, x: number, turn: number];
   /** All of him moved down (sitting on the floor: the floor stays where it was). */ drop?: number;
 }
 /** A leg in his robe: hip, knee and ankle (standing body space), the shoe's tip raised from flat and turned out (degrees). */
@@ -42,7 +46,7 @@ export interface Leg { h: P3; k: P3; a: P3; toe?: number; yaw?: number }
 function views(deg: number, o: DayPose): { v: View; va: View; o: DayPose } {
   if (!o.bend) { const v = new View(deg, o.post); return { v, va: v, o }; }
   const v = new Bent(deg, o.post, o.bend), va = new Bent(deg, o.post, o.bend, true), up = new View(deg, o.post), [X, Y] = v.at([0, 56, 0]), hd = o.head ?? {};
-  return { v, va, o: { ...o, bow: 0, head: { ...hd, x: (hd.x ?? 0) + X - up.at([0, 56, 0])[0], y: (hd.y ?? 0) + Y - 56, tilt: (hd.tilt ?? 0) + v.turn(60) } } };
+  return { v, va, o: { ...o, bow: 0, head: { ...hd, x: (hd.x ?? 0) + X - up.at([0, 56, 0])[0], y: (hd.y ?? 0) + Y - 56, tilt: (hd.tilt ?? 0) + v.turn(60), turn: (hd.turn ?? 0) + (o.bend.twist ?? 0) } } };
 }
 const n = (x: number) => Math.round(x * 100) / 100;
 /** The figure's own cloth and headwear colours (figure.ts CLOTH, HEADC): the same choices, the costume's way of shading. */
@@ -108,8 +112,10 @@ export const THOBE_REST: [Limb, Limb] = [
   { s: [-42, 85, 0], e: [-68, 116, -2], h: [-73, 152, 14] },
   { s: [42, 85, 0], e: [70, 116, -2], h: [75, 152, 12] },
 ];
+/** The cap moved off the head (a wind lifts it; it lands crooked): about its own middle, over the crown. */
+const capOff = (svg: string, c?: [number, number, number]) => c ? `<g transform="translate(${n(c[1])} ${n(-c[0])}) rotate(${n(c[2])} 0 -78)">${svg}</g>` : svg;
 function thobe(f: Fig, deg: number, o0: DayPose): string {
-  const R = o0.spread ? spreadRobe(o0.spread) : THOBE;
+  const R = o0.spread || o0.whip ? spreadRobe((o0.spread ?? 0) + (o0.whip ?? 0) * 0.42) : THOBE;
   const { v, va, o } = views(deg, o0), hv = new View(deg + (o.head?.turn ?? 0)), T0 = tone(CLOTH[f.outC] ?? CLOTH[0]), T = o.ink ? inked(T0) : T0, front = v.c;
   const foot = o.feet ?? ([[0, 0, 0], [0, 0, 0]] as [P3, P3]), toes = o.toes ?? [8, 8], arms = o.arms ?? THOBE_REST;
   const bow = (y: number, k: number) => (th: number) => y + k * Math.cos(((th + deg) * Math.PI) / 180);
@@ -133,7 +139,9 @@ function thobe(f: Fig, deg: number, o0: DayPose): string {
     return svg;
   }).join('');
   // ---- legs of their own (sitting, running): cloth tubes in his robe, the far one first, each with its hem and shoe
-  const L = (o.legs ?? []).map((g, i) => {
+  // (a robe whipped up shows his trousered shins down to the shoes: legs under the robe, from the feet)
+  const shins: Leg[] | undefined = !o.legs && o.whip ? foot.map(([X, Y, Z], i) => { const d = i ? 1 : -1; return { h: [d * 13 + X * 0.3, 150 + Y * 0.3, Z * 0.3], k: [d * 15 + X * 0.7, 178 + Y * 0.7, 3 + Z * 0.7], a: [d * 27 + X, 202 + Y, 6 + Z], toe: o.tip?.[i] ?? 0, yaw: toes[i] } as Leg; }) : undefined;
+  const L = (o.legs ?? shins ?? []).map((g, i) => {
     const d = i ? 1 : -1, pts = [g.h, g.k, g.a], w = [21, 17.5, 14.5], D = tube(pts, w, v), yaw = d * (g.yaw ?? 8), toe = g.toe ?? 0;
     const c = Math.cos((yaw * Math.PI) / 180), q = Math.sin((yaw * Math.PI) / 180), at = (x: number, y: number, z: number): P3 => [g.a[0] + x * c + z * q, g.a[1] + y, g.a[2] - x * q + z * c];
     const e = new Egg(at(0, 6, 9), [16, 8.5, 24], -4 - toe, yaw), sole = new Egg(at(0, 12, 9), [17, 3.4, 25], -toe, yaw);
@@ -145,7 +153,7 @@ function thobe(f: Fig, deg: number, o0: DayPose): string {
     return { z: v.z(g.k), back: v.z(g.k) < v.z(g.h) - 6, svg: shoe + leg };
   }).sort((p, q) => p.z - q.z);
   // ---- the robe: one long cloth from the collar to the ankle, a few long folds where it hangs from the hips
-  const hemY = o.legs ? (o.seat ?? 156) : o.lift ? (th: number) => 203 - o.lift! * 16 + o.lift! * 6 * Math.sin((3 * th * Math.PI) / 180 + 0.8) : o.spread ? (th: number) => bow(203, 2.4)(th) - o.spread! * 34 * Math.cos((th * Math.PI) / 180) ** 2 : bow(203, 2.4), robeD = R.outline(v, 52, hemY), folds: string[] = [];
+  const hemY = o.legs ? (o.seat ?? 156) : o.whip ? (th: number) => 203 - o.whip! * (12 + 34 * Math.max(0, Math.cos((2.6 * (th + deg) * Math.PI) / 180 - 0.5)) ** 3) : o.lift ? (th: number) => 203 - o.lift! * 16 + o.lift! * 6 * Math.sin((3 * th * Math.PI) / 180 + 0.8) : o.spread ? (th: number) => bow(203, 2.4)(th) - o.spread! * 34 * Math.cos((th * Math.PI) / 180) ** 2 : bow(203, 2.4), robeD = R.outline(v, 52, hemY), folds: string[] = [];
   for (const [t, y0, y1, b] of [[-150, 140, 198, 5], [-96, 150, 200, -6], [-30, 156, 201, 4], [40, 146, 200, -5], [104, 152, 199, 6], [160, 142, 198, -5]]) if (!o.legs) folds.push(R.fold([[t, y0], [t + b * 0.5, (y0 + y1) / 2], [t + b, y1]], v, 6));
   // (pulled across the chest by the arm that is raised or crossed: two short folds from the armhole)
   for (const a of A) if (!a.behind && a.top) folds.push(R.fold([[a.z > 0 ? 70 : -70, 92], [a.z > 0 ? 48 : -48, 100], [a.z > 0 ? 30 : -30, 104]], v, 4));
@@ -173,11 +181,11 @@ function thobe(f: Fig, deg: number, o0: DayPose): string {
   if (o.rig) Object.assign(o.rig, { neck, collar, robe: mass([robeD], T, { dx: -8, dy: -4, cast: [...folds.slice(0, 6), head0], over: placket + hemLine }) });
   // ---- together: an arm that starts behind him comes back over him from the elbow on
   const far = A.filter((a) => a.far || a.behind).map((a) => a.under + a.svg + a.over).join('');
- let s = neck + tentSvg + robe + collar + L.filter((g) => !g.back).map((g) => g.svg).join(''), over = '';
+ let s = neck + tentSvg + robe + collar + (shins ? '' : L.filter((g) => !g.back).map((g) => g.svg).join('')), over = '';
   for (const a of A) if (!a.behind || !a.far) { const q = a.under + behindBody(a, [robeD]) + a.over; if (a.top) over += q; else s += q; }
   void front;
-  const low = o.legs ? L.filter((g) => g.back).map((g) => g.svg).join('') : shoes;
-  const out = posed(f, v, o, far, low, s, o.ink ? bareFace(f.head === 1 ? { ...f, head: 0, hair: 0 } : f, hv, { xp: o.xp ?? 'happy', gaze: o.head?.gaze, lid: o.lid, act: o.act }) + (f.head === 1 ? kufi(hv, HEADC[f.headC] ?? HEADC[0]) : '') : headOf(f, hv.deg, o.xp, o.head), over);
+  const low = shins ? L.map((g) => g.svg).join('') : o.legs ? L.filter((g) => g.back).map((g) => g.svg).join('') : shoes;
+  const out = posed(f, v, o, far, low, s, o.ink ? bareFace(f.head === 1 ? { ...f, head: 0, hair: 0 } : f, hv, { xp: o.xp ?? 'happy', gaze: o.head?.gaze, lid: o.lid, act: o.act }) + (f.head === 1 ? capOff(kufi(hv, HEADC[f.headC] ?? HEADC[0]), o.cap) : '') : headOf(f, hv.deg, o.xp, o.head), over);
   return o.drop ? `<g transform="translate(0 ${n(o.drop)})">${out}</g>` : out;
 }
 
