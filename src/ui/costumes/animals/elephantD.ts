@@ -55,28 +55,42 @@ const beats: Move[] = [
   // (the trunk sniffs its way down to the date, slowly)
   { at: T.sniff, in: 0.85, feel: 'drift', to: { tc: 0.92 } },
   // (his eyes lead, then his head: the trunk snaps up and away, innocent)
-  { at: T.look, in: 0.18, feel: 'snap', to: { hy: 10, hr: 4, px: -6, tc: 0, th: 1 }, lag: { tc: 0.02, th: 0.02, hy: 0.06, hr: 0.08, px: 0.1 } },
+  { at: T.look, in: 0.18, feel: 'snap', to: { hy: 10, hr: 4, px: -28, roll: -5, y0: -26, heel0: 14, tc: 0, th: 1 }, lag: { tc: 0.02, th: 0.02, hy: 0.06, hr: 0.08, px: 0.1 } },
   { at: T.look + 0.1, in: 0.3, feel: 'soft', to: { x0: -10, y0: -10, heel0: 14 } },
-  { at: T.look + 0.38, in: 0.16, feel: 'snap', to: { x0: -10, y0: 0, heel0: 0, press: 0.03 } },
+  { at: T.look + 0.38, in: 0.16, feel: 'snap', to: { x0: -24, y0: 0, heel0: 0, press: 0.06 } },
   { at: T.look + 0.56, in: 0.2, feel: 'soft', to: { press: 0 } },
   // (satisfied, he turns back to us, proud again)
-  { at: T.back, in: 0.3, feel: 'pop', to: { hy: 0, hr: 0, px: 0, x0: 0 } },
+  { at: T.back, in: 0.3, feel: 'pop', to: { hy: 0, hr: 0, px: 14, roll: 3, x0: 0, y0: -20, heel0: 12 } },
+  { at: T.back + 0.24, in: 0.14, feel: 'snap', to: { y0: 0, heel0: 0, px: 4, roll: 0, press: 0.05 } },
   { at: T.back + 0.1, in: 0.36, feel: 'soft', to: { th: 0, tc: 0.3 } },
   // (the snatch: down, grab, up and away with it, all in a breath)
   { at: T.snatch, in: 0.16, feel: 'snap', to: { tc: 1 } },
   { at: T.grab, in: 0.22, feel: 'snap', to: { tc: 0, tg: 1 } },
   { at: T.grab + 0.03, in: 0.16, feel: 'snap', to: { hy: -8, roll: 4, px: -12, s1: -10, a1: 46 }, lag: { hy: 0, s1: 0.02, roll: 0.05, px: 0.07, a1: 0.03 } },
+  // (the snatch yanks him after it: one big stumbling step, the free foot high, the body thrown over it)
+  { at: T.grab + 0.06, in: 0.2, feel: 'snap', to: { px: 40, roll: 8, tall: 1.06, y1: -70, heel1: 20, x1: 40 }, lag: { y1: 0, heel1: 0, x1: 0.03, px: 0.04, roll: 0.06 } },
   // (late, he notices: knees give, a little hop of shock, the ears spread wide)
-  { at: T.caught, in: 0.24, feel: 'pop', to: { ...CAUGHT, y0: -12, y1: -12 }, lag: { esp: 0.04, a0: 0.05, b0: 0.08, py: 0, press: 0 } },
-  { at: T.caught + 0.2, in: 0.14, feel: 'snap', to: { y0: -4, x0: -20, y1: 0, press: 0.08 } },
-  { at: T.caught + 0.4, in: 0.3, feel: 'soft', to: { press: 0.05 } },
+  // (thud: the foot lands far out, he sinks into it, the belly swings on; then the other foot drags in after him)
+  { at: T.caught, in: 0.14, feel: 'snap', to: { ...CAUGHT, px: 56, py: 16, press: 0.14, y1: 0, heel1: 0, x1: 34 }, lag: { esp: 0.06, a0: 0.05, b0: 0.08, py: 0, press: 0, x1: 0, hy: 0.05, hr: 0.07 } },
+  { at: T.caught + 0.22, in: 0.18, feel: 'soft', to: { y0: -24, heel0: 12, x0: 20, py: 6, press: 0.06 } },
+  { at: T.caught + 0.4, in: 0.14, feel: 'snap', to: { y0: 0, heel0: 0, py: 10, press: 0.09 } },
+  { at: T.caught + 0.56, in: 0.3, feel: 'soft', to: { press: 0.05, py: 8 } },
   // (the trunk bows and offers the date to us; he steps back, folds his arms, one brow up)
   { at: T.bow, in: 0.42, feel: 'pop', to: { tg: 0, tb: 1 } },
-  { at: T.bow - 0.3, in: 0.3, feel: 'soft', to: { a0: 176, b0: -60, s0: -4, a1: -10, b1: 162, s1: -4 }, lag: { b0: 0.03, b1: 0.05 } },
-  { at: T.fold, in: 0.36, feel: 'pop', to: { ...BOW, x0: -20, y0: -14, heel0: 12 }, lag: { esp: 0, a0: 0.04, a1: 0.12, b0: 0.08, b1: 0.02 } },
-  { at: T.fold + 0.24, in: 0.14, feel: 'snap', to: { y0: 0, heel0: 0 } },
+  { at: T.bow - 0.3, in: 0.3, feel: 'soft', to: { a0: 176, b0: -60, s0: -4, a1: -10, b1: 162, s1: -4, y0: -40, heel0: 18, x0: 8, px: 50, py: 0, press: 0, tall: 1.04 }, lag: { b0: 0.03, b1: 0.05, y0: 0, px: 0.05 } },
+  // (offended: arms fold, he turns his back half on the trunk and STAMPS, the hips swung over to the other side)
+  { at: T.fold, in: 0.22, feel: 'snap', to: { ...BOW, hy: -16, hp: 4, twist: -18, px: -34, py: 12, press: 0.13, x0: -52, y0: 0, heel0: 0, x1: -12 }, lag: { esp: 0, a0: 0.04, a1: 0.12, b0: 0.08, b1: 0.02, x1: 0.06, hy: 0.06, hr: 0.08 } },
+  { at: T.fold + 0.24, in: 0.24, feel: 'soft', to: { py: -2, press: 0 } },
+  // (the trunk leans round after him; he glances, then turns away again with a second stamp, further)
+  { at: T.fold + 0.62, in: 0.16, feel: 'soft', to: { hy: 12, hr: -4, twist: -4, px: -42, y1: -32, heel1: 16 }, lag: { hy: 0, hr: 0.03, px: 0.06, y1: 0.06 } },
+  { at: T.fold + 0.84, in: 0.18, feel: 'snap', to: { hy: -28, hr: 8, hp: 2, twist: -30, px: -46, roll: 7, py: 12, press: 0.12, y1: 0, heel1: 0, x1: -40 }, lag: { hy: 0.04, hr: 0.06, px: 0, py: 0, press: 0 } },
+  { at: T.fold + 1.06, in: 0.26, feel: 'soft', to: { py: -2, press: 0 } },
   // (he cannot keep it in: he laughs, head back, belly forward)
-  { at: T.laugh, in: 0.2, feel: 'pop', to: { bend: 16, bend2: 16, hp: 18, hy: 10, hr: -4, px: -10 } },
+  { at: T.laugh, in: 0.2, feel: 'pop', to: { bend: 16, bend2: 16, hp: 18, hy: 10, hr: -4, px: -10, roll: 0, twist: 0 } },
+  // (the laugh rocks him from foot to foot, belly first, shoulders after)
+  { at: T.laugh + 0.16, in: 0.16, feel: 'soft', to: { px: 22, roll: -6, y0: -18, heel0: 14, x0: -8 }, lag: { px: 0, roll: 0.05, y0: 0.03 } },
+  { at: T.laugh + 0.32, in: 0.14, feel: 'soft', to: { px: -18, roll: 5, y0: 0, heel0: 0, y1: -14, heel1: 12, x1: 10 }, lag: { px: 0, roll: 0.05, y1: 0.03 } },
+  { at: T.laugh + 0.46, in: 0.14, feel: 'soft', to: { px: 4, roll: 0, y1: 0, heel1: 0 } },
   // (his near fist goes to the ear's edge; he lifts it like a tent flap and opens his other arm: come in)
   { at: T.reach, in: 0.3, feel: 'soft', to: { a1: REST_ARMS.a1 + 8, u1: 49.6, b1: 347.6 + 8, f1: 18.4, tb: 0, tf: 1 }, lag: { a1: 0, b1: 0.03 } },
   { at: T.lift, in: 0.3, feel: 'pop', to: { ...WELCOME, x1: 10, y1: -14, heel1: 10, elg: 1, elf: 1 }, lag: { elg: 0, elf: 0.08, a1: 0, b1: 0.03, a0: 0.06, b0: 0.1 } },
@@ -87,6 +101,8 @@ const beats: Move[] = [
   { at: T.down + 0.02, in: 0.5, feel: 'pop', to: { esw: 0 } },
   { at: T.let, in: 0.3, feel: 'soft', to: { a1: REST_ARMS.a1 + 8, u1: 49.6, b1: 347.6 + 8, f1: 18.4 } },
   { at: T.down, in: 0.36, feel: 'soft', to: { a0: 179.6, u0: 90.5, b0: 53.2, f0: 58.8, elf: 0, hy: 0, hr: 0, hp: 8, bend: 6, bend2: 6, px: 0, py: 0, roll: 0, s1: 0 }, lag: { elf: 0 } },
+  // (holding the new date out: up on one foot, the other leg kicked out behind for balance)
+  { at: T.down + 0.04, in: 0.26, feel: 'pop', to: { px: 20, roll: -7, tall: 1.05, y0: -50, x0: -30, heel0: 34 }, lag: { y0: 0.02, x0: 0.04, px: 0, roll: 0.06 } },
   { at: T.toss - 0.06, in: 0.22, feel: 'snap', to: { tf: 0, tw: 1 } },
   { at: T.home + 0.1, in: 0.5, feel: 'drift', to: { tw: 0 } },
   { at: T.home, in: 0.34, feel: 'pop', to: 'rest', near: true, lag: { a0: 0.02, b0: 0.05, x1: 0.04, x0: 0.04 } },
@@ -171,8 +187,10 @@ export const elephantD: Costume = {
       const shiver = beats(T.caught + 0.3, 7, 0.08), laugh = beats(T.laugh + 0.1, 2, 0.24), u = t % LOOP;
       C.py += shiver * 0.8 + laugh * 14; C.press += laugh * 0.12; C.hp += laugh * 3; C.s0 += shiver + laugh * 7; C.s1 += shiver + laugh * 7; C.esp += Math.max(0, laugh) * 0.4;
       // (follow-through: ears and belly settle over ~0.4 s after each big move)
-      for (const [at, k] of [[T.grab + 0.1, 1], [T.caught + 0.24, 0.8], [T.fold + 0.36, 0.7], [T.lift + 0.3, 0.8], [T.down + 0.05, 0.6], [T.home + 0.34, 0.7]] as [number, number][]) {
-        const e = u - at; if (e > 0 && e < 0.6) { const o = k * Math.sin(e * 2 * Math.PI / 0.22) * Math.exp(-e / 0.14); C.esp += o * 0.14; C.press += o * 0.025; C.bend2 += o * 2; }
+      for (const [at, k] of [[T.grab + 0.26, 1], [T.caught + 0.14, 1.2], [T.caught + 0.54, 0.6], [T.fold + 0.22, 1.1], [T.fold + 1.02, 1], [T.laugh + 0.6, 0.6], [T.lift + 0.3, 0.8], [T.down + 0.3, 0.8], [T.home + 0.34, 0.8]] as [number, number][]) {
+        // (belly and robe first, the ears a beat later and longest: everything at rest only after ~0.45 s)
+        const e = u - at, ee = e - 0.12; if (e > 0 && e < 0.9) { const o = k * Math.sin(e * 2 * Math.PI / 0.3) * Math.exp(-e / 0.2); C.press += o * 0.02; C.bend2 += o * 1.2; }
+        if (ee > 0 && ee < 1.1) { const o = k * Math.sin(ee * 2 * Math.PI / 0.36) * Math.exp(-ee / 0.3); C.esp += o * 0.2; }
       }
       // (weight: slow rock foot to foot while he stands proud, the belly a beat late; less while he acts)
       const g = u < 3.3 ? 1 : u < 3.6 ? 1 - 0.7 * soft((u - 3.3) / 0.3) : u < 8.9 ? 0.3 : 0.3 + 0.7 * soft((u - 8.9) / 0.4), w = (2 * Math.PI) / 2.4;
