@@ -106,3 +106,19 @@ export function elbowFolds(k: Kit, i: 0 | 1, w: number, c: string, side: 1 | -1,
   return k.onArm(i, fill(f(58, 48, 0.9), c) + fill(f(62, 70, 0.3), c), [30, -w * 1.1, 60, w * 2.2], { name: o.name ?? `fold${i}`, when: o.when });
 }
 export { line };
+/** The soft uneven edge of fleece, wool or cloud round a drawn shape (straight pieces only, as `outline`, `patch` and `poly` give them): bumps about
+ *  `size` long that stand `tall` high, no two alike, a crease between one and the next. */
+export function fleece(d: string, size = 13, tall = 3.4, seed = 1): string {
+  return d.split('M').filter(Boolean).map((part) => {
+    const P = part.replace('Z', '').split('L').map((q) => q.split(',').map(Number) as P2), L = [0]; P.push(P[0]);
+    for (let i = 1; i < P.length; i++) L.push(L[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+    const all = L[L.length - 1], area = P.reduce((t, p, i) => (i ? t + P[i - 1][0] * p[1] - p[0] * P[i - 1][1] : 0), 0), out: P2[] = [], m = Math.max(3, Math.round(all / size));
+    const at = (l: number): P2 => { const x = ((l % all) + all) % all; let i = 1; while (i < L.length - 1 && L[i] < x) i++; const u = (x - L[i - 1]) / (L[i] - L[i - 1] || 1); return [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * u, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * u]; };
+    const any = (i: number) => { const x = Math.sin((i + seed) * 127.1) * 43758.5453; return x - Math.floor(x); }, cut = Array.from({ length: m + 1 }, (_, i) => ((i + (i % m ? (any(i) - 0.5) * 0.5 : 0)) / m) * all);
+    for (let i = 0; i < m; i++) for (let j = 0; j < 9; j++) {
+      const u = j / 9, l = cut[i] + (cut[i + 1] - cut[i]) * u, a = at(l - size * 0.6), b = at(l + size * 0.6), k = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, h = tall * (0.75 + 0.5 * any(i + 40)) * Math.sin(u * Math.PI) ** 0.62 * (area > 0 ? 1 : -1), p = at(l);
+      out.push([p[0] + ((b[1] - a[1]) / k) * h, p[1] - ((b[0] - a[0]) / k) * h]);
+    }
+    return poly(out);
+  }).join('');
+}
