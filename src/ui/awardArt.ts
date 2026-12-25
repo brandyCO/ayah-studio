@@ -102,10 +102,6 @@ function flame(x: number, y: number, k: number): string {
   const i = `M0,-12 C8,-2 16,6 14,18 C12,28 4,30 0,30 C-4,30 -12,28 -14,18 C-16,8 -6,2 0,-12Z`;
   return `<g transform="translate(${x} ${y}) scale(${k})"><path d="${o}" fill="${FLAME.b}"/><path d="${o}" fill="${FLAME.sh}" clip-path="url(#lowR)"/><path d="${i}" fill="${FLAME.lt}"/><ellipse cx="0" cy="22" rx="6" ry="7" fill="#fff"/></g>`;
 }
-function wind(x: number, y: number, k: number): string {
-  return `<g transform="translate(${x} ${y}) scale(${k})" fill="none" stroke="${INK}" stroke-linecap="round">
-    <path d="M0,-14 h-34 q-10,0 -10,-8 q0,-7 8,-7" stroke-width="5" opacity=".9"/><path d="M6,0 h-50" stroke-width="5" opacity=".75"/><path d="M0,14 h-30 q-10,0 -10,8 q0,7 8,7" stroke-width="5" opacity=".9"/></g>`;
-}
 function lanternP(x: number, y: number, k: number, lit = true, c = '#E8A21E'): string {
   return `<g transform="translate(${x} ${y}) scale(${k})">
     ${lit ? `<circle cx="0" cy="10" r="30" fill="#FFE9A0" opacity=".35"/>` : ''}
@@ -142,10 +138,6 @@ function headphones(cx: number, cy: number, w: number): string {
   return `<path d="M${cx - w},${cy + 4} C${cx - w},${cy - w * 1.35} ${cx + w},${cy - w * 1.35} ${cx + w},${cy + 4}" stroke="#3A3D4A" stroke-width="7" fill="none" stroke-linecap="round"/>
     <rect x="${cx - w - 9}" y="${cy - 6}" width="15" height="26" rx="7" fill="#FF6B6B"/><rect x="${cx + w - 6}" y="${cy - 6}" width="15" height="26" rx="7" fill="#FF6B6B"/>
     <rect x="${cx - w - 9}" y="${cy + 8}" width="15" height="12" rx="6" fill="#E04848"/><rect x="${cx + w - 6}" y="${cy + 8}" width="15" height="12" rx="6" fill="#E04848"/>`;
-}
-/** Recitation reaching an ear: three arcs widening away from it and a small ayah marker riding them. */
-function soundIn(x: number, y: number, sd: number): string {
-  return [7, 13, 19].map((r, i) => `<path d="M${x + sd * r * 0.5},${y - r} a${r},${r} 0 0 ${sd > 0 ? 1 : 0} 0,${2 * r}" stroke="#fff" stroke-width="4.5" fill="none" stroke-linecap="round" opacity="${0.95 - i * 0.25}"/>`).join('');
 }
 function zs(x: number, y: number): string {
   return [[0, 0, 15], [14, -16, 11], [24, -30, 8]].map(([dx, dy, f]) => `<text x="${x + dx}" y="${y + dy}" font-family="Nunito, sans-serif" font-weight="1000" font-size="${f}" fill="#fff" opacity=".9">z</text>`).join('');
@@ -236,7 +228,8 @@ export type Fam = { id: string; name: string; shape: Shape; c: [string, string, 
 const FAMS: Fam[] = [
   { id: 'streak', name: 'Steady flame', shape: 'drop', c: ['#FF7A3D', '#FFB26B', '#C2410C'], tiers: ['7', '30', '100', '180', '365'], scene: {
     xp: 'happy', lean: 10, arms: [{ x: -50, y: 150, hand: 'cup', elbow: [-100, 166], front: true }, { x: 52, y: 118, hand: 'palm', elbow: [104, 156], front: true }],
-    front: (p) => flame((p.hands[0][0] + p.hands[1][0]) / 2 - 6, p.hands[0][1] - 24, 1.0), over: () => wind(198, 112, 0.95) } },
+    // no wind lines: the drop is narrow at the top, so anywhere they fit they crossed the rim (read as a glitch)
+    front: (p) => flame((p.hands[0][0] + p.hands[1][0]) / 2 - 6, p.hands[0][1] - 24, 1.0) } },
   { id: 'pages', name: 'Pages read', shape: 'tablet', c: ['#1FA58C', '#6FDCC5', '#0E6F5E'], tiers: ['10', '100', '604', '2K', '6K'], scene: {
     hold: 3, xp: 'happy', face: { tilt: 6, gaze: [0, 0.85], look: { lid: 0.16, smile: true } }, y: -14, s: 0.74, back: () => dots([[40, 90], [164, 84], [150, 120]], '#BFF5E8'), over: () => teaGlass(170, 176) } },
   { id: 'surahs', name: 'Surahs finished', shape: 'khatam', c: ['#2E9E5B', '#7BDA9C', '#1B6B3C'], tiers: ['1', '10', '30', '60', '114'], scene: {
@@ -252,9 +245,10 @@ const FAMS: Fam[] = [
     front: (p) => mabkhara(p.hands[1][0], p.hands[1][1] - 6), over: (p) => smoke(p.hands[1][0] + 2, p.hands[1][1] - 20) } },
   { id: 'listen', name: 'Hours of recitation', shape: 'hexagon', c: ['#2F7FD6', '#7DB9F2', '#1C548F'], tiers: ['1', '10', '50', '200', '500'], scene: {
     xp: 'peace', face: { tilt: -9 }, lean: 5, arms: [{ x: -10, y: 112, elbow: [-74, 146], front: true }, null],
-    back: () => [52, 74].map((r, i) => `<path d="M${100 - r},${70} a${r},${r} 0 0 0 0,${70}" stroke="#CDE6FF" stroke-width="4.5" fill="none" opacity="${0.75 - i * 0.3}" stroke-linecap="round"/><path d="M${100 + r},${70} a${r},${r} 0 0 1 0,${70}" stroke="#CDE6FF" stroke-width="4.5" fill="none" opacity="${0.75 - i * 0.3}" stroke-linecap="round"/>`).join(''),
-    front: (p) => { const [hx, hy] = p.at(100, 74); return headphones(hx, hy, 42 * p.s); },
-    over: (p) => { const [hx, hy] = p.at(100, 74), w = 42 * p.s; return soundIn(hx - w - 14, hy + 8, -1) + marker(hx - w - 26, hy - 30, 10, ''); } } },
+    // the recitation as calm rings round her, behind her and inside the face (arcs beside the ear cups crossed the rim
+    // and read as a broken wifi icon)
+    back: (p) => { const [hx, hy] = p.at(100, 80); return [62, 80, 98].map((r, i) => `<circle cx="${hx}" cy="${hy}" r="${r}" fill="none" stroke="#DCEEFF" stroke-width="4" opacity="${0.6 - i * 0.16}"/>`).join(''); },
+    front: (p) => { const [hx, hy] = p.at(100, 74); return headphones(hx, hy, 42 * p.s); } } },
   { id: 'lessons', name: 'Lessons passed', shape: 'diamond', c: ['#E2558A', '#F79BBE', '#A82E5E'], tiers: ['1', '25', '100', '300', '1K'], scene: {
     xp: 'happy', face: { tilt: -6 }, lean: -11, arms: [{ x: -118, y: 70, hand: 'palm', bend: 0.3 }, { x: 118, y: 70, hand: 'palm', bend: 0.3 }], y: 10,
     over: (p) => { const [x, y] = p.at(100, KID ? 66 : 40); return books(x, y); } } },
@@ -302,7 +296,8 @@ const FAMS: Fam[] = [
     back: () => mountains(206, '#7A95E8', '#5A78D6') + flag(40, 116, '#FFC800'),
     front: (p) => `<rect x="${p.hands[1][0] - 3}" y="${p.hands[1][1] - 40}" width="6" height="110" rx="3" fill="#8C5A2E"/>` } },
   { id: 'top3', name: 'Top 3 finishes', shape: 'tallhex', c: ['#E0743A', '#F7AE7E', '#9C4417'], tiers: ['1', '3', '10', '25', '50'], scene: {
-    xp: 'happy', lean: -8, arms: [{ x: -84, y: -54 }, { x: 22, y: 112, hand: 'grip', elbow: [84, 140], front: true }],
+    // the raised hand a real fist (knuckles, thumb over them): a bare circle read as a ball
+    xp: 'happy', lean: -8, arms: [{ x: -84, y: -54, hand: 'grip' }, { x: 22, y: 112, hand: 'grip', elbow: [84, 140], front: true }],
     back: () => `<rect x="20" y="168" width="52" height="60" rx="6" fill="#CBD5E1"/><rect x="128" y="182" width="52" height="50" rx="6" fill="#DC915A"/>` + `<rect x="74" y="150" width="52" height="80" rx="6" fill="#FFC800"/>`,
     front: (p) => { const [nx, ny] = p.at(100, 136); return ribbonV(nx, ny, p.hands[1][0] - 4, p.hands[1][1] - 6) + medal(p.hands[1][0] - 4, p.hands[1][1] + 6, 1.1, '1'); } } },
   { id: 'wins', name: 'Weeks won', shape: 'crown', c: ['#C2386A', '#F27EA6', '#841E44'], tiers: ['1', '2', '5', '10', '25'], scene: {
@@ -323,7 +318,8 @@ const FAMS: Fam[] = [
 const PPL: Record<string, Partial<Fig>> = {
   aisha: { body: 1, head: 4, headC: 5, outfit: 3, outC: 9, skin: 2 },
   maryam: { body: 1, head: 4, headC: 3, outfit: 3, outC: 4, skin: 5 },
-  yusuf: { head: 7, headC: 2, beard: 3, outfit: 1, outC: 4, skin: 6 },
+  // a sand kufi (the navy flat cap read as a police cap; a white one vanished on a white page)
+  yusuf: { head: 1, headC: 7, beard: 3, outfit: 1, outC: 4, skin: 6 },
   omar: { body: 2, hair: 6, hairC: 0, head: 0, outfit: 2, outC: 7, skin: 4 },
   layla: { body: 3, hair: 5, hairC: 1, head: 0, outfit: 3, outC: 8, skin: 1 },
   grandpa: { age: 1, beard: 2, head: 2, headC: 4, outfit: 0, outC: 1, skin: 3, hairC: 5 },
