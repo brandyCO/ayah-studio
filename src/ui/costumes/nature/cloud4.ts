@@ -21,7 +21,7 @@ const SLEEVE: Tone = { ...COAT, c: '#2C5190' };
 const YEL: Tone = { c: '#FFC53D', sh: '#B4501C', op: 0.5, hi: '#FFE68C', ink: '#6A2E0E', inkW: 1.5 };
 const BOOT: Tone = { c: '#E3443B', sh: '#6E0F1E', op: 0.5, hi: '#FF8C7C', ink: '#4A0A14', inkW: 1.8 };
 const DROP: Tone = { c: '#86C8F4', sh: '#2C6FB8', op: 0.5, hi: '#DDF2FF', ink: '#1F4E8A', inkW: 1.4 };
-const PAPER = '#F7E7A6';
+const PAPER = '#CFCBE0';
 /** The cloud in its moods: white, and two shades darker when it sulks. */
 const CW: Tone = { c: '#F7F9FF', sh: '#8E9CC8', op: 0.42, hi: '#FFFFFF', ink: '#2C3766', inkW: 2.2 };
 const CS: Tone = { c: '#A9B6D6', sh: '#4C5B8C', op: 0.46, hi: '#D3DCF0', ink: '#1E2752', inkW: 2.2 };
@@ -78,8 +78,8 @@ function cloudFace(kind: number): string {
     s += fill(poly(oval(0, 10, 3.4, 4.2, 18)), EYE);
   } else if (kind === 3) {
     // (brows made by the shape of the eye: its top cut by a slope down to the middle, never evil; a small pout)
-    for (const [x, y] of E) { const sd = x < 0 ? 1 : -1; s += fill(`M${x - 5},${y - 1 - sd * 2}L${x + 5},${y - 1 + sd * 2}Q${x + 5},${y + 6} ${x},${y + 6.4}Q${x - 5},${y + 6} ${x - 5},${y - 1 - sd * 2}Z`, EYE)
-      + `<path d="M${x - 7},${y - 4 - sd * 3}L${x + 7},${y - 4 + sd * 3}" stroke="${EYE}" stroke-width="2.4" stroke-linecap="round"/>`; }
+    for (const [x, y] of E) { const sd = x < 0 ? 1 : -1; s += fill(`M${x - 5},${y - sd * 0.5}L${x + 5},${y + sd * 0.5}Q${x + 5},${y + 6} ${x},${y + 6.4}Q${x - 5},${y + 6} ${x - 5},${y - sd * 0.5}Z`, EYE)
+; }
     s += `<path d="M-5,11Q0,6.5 5,11" fill="none" stroke="${EYE}" stroke-width="2.4" stroke-linecap="round"/>`;
   } else {
     for (const [x, y] of E) s += `<path d="M${x - 6},${y + 1}Q${x},${y - 6} ${x + 6},${y + 1}" fill="none" stroke="${EYE}" stroke-width="2.8" stroke-linecap="round"/>`;
@@ -92,7 +92,7 @@ function cloudArt(mood: number): string {
   const t = mood === 3 ? CS : CW, ck = mood === 1 ? 1 : mood === 3 ? 2 : 0;
   const bumps = ['M-44,-12Q-36,-22 -24,-22', 'M-10,-44Q2,-50 14,-46'].map((d) => `<path d="${d}" fill="none" stroke="${t.hi}" stroke-width="4" stroke-linecap="round"/>`).join('');
   const belly = `<path d="M-46,18Q0,26 46,18" fill="none" stroke="${t.sh}" stroke-width="3" stroke-linecap="round" stroke-opacity=".55"/>`;
-  return curl(ck, t) + mass([CLOUD_D], t, { dx: -9, dy: -11, hi: 3, glow: [-14, -30, 36], over: bumps + belly }) + `<g transform="translate(0 2) scale(1.35)">${cloudFace(mood)}</g>`;
+  return curl(ck, t) + mass([CLOUD_D], t, { dx: -9, dy: -11, hi: 3, glow: [-14, -30, 36], cast: [poly(oval(-40, 30, 24, 9, 24)), poly(oval(38, 32, 22, 9, 24))], over: bumps + belly }) + `<g transform="translate(0 2) scale(1.35)">${cloudFace(mood)}</g>`;
 }
 /** A big clear raindrop with a highlight. */
 function dropArt(x: number, y: number, k = 1): string {
@@ -101,59 +101,93 @@ function dropArt(x: number, y: number, k = 1): string {
 }
 
 // ---------- the puddle and what it shows
-const GROUND = 199, PX = 30, PY = GROUND + 52, PRX = 134, PRY = 48;
-const WATER = '#BFE4F8', WATER2 = '#E6F6FF', WEDGE = '#5FA4D6';
-/** His reflection, drawn simply, the right way up for the eye: the round blue hood, its yellow rim, his face, eyes, a smile. */
-function boyFace(x: number, y: number, s: number, skin: string, mood: number): string {
-  const g = (inner: string) => `<g transform="translate(${n(x)} ${n(y)}) scale(${s})">${inner}</g>`;
-  let f = fill(poly(oval(0, -2, 30, 31, 40)), COAT.c) + fill(poly(oval(-10, -14, 12, 9, 24)), COAT.hi!, ' fill-opacity=".5"') + `<ellipse cx="0" cy="-2" rx="30" ry="31" fill="none" stroke="${INK}" stroke-width="2"/>`;
-  f += fill(poly(oval(0, 3, 21, 22, 36)), YEL.c) + fill(poly(oval(0, 4, 17, 18, 32)), skin) + `<ellipse cx="0" cy="3" rx="21" ry="22" fill="none" stroke="${YEL.ink}" stroke-width="1.6"/>`;
-  f += fill('M-15,-8Q-4,-14 13,-10Q8,-4 -2,-5Q-10,-4 -15,-8Z', '#3A2418');
-  for (const ex of [-6.5, 6.5]) f += fill(poly(oval(ex, 3, 2.6, 3.6, 14)), EYE) + fill(poly(oval(ex - 0.8, 1.8, 0.9, 1.1, 8)), '#FFFFFF');
-  f += mood ? `<path d="M-6,11Q0,16 6,11" fill="none" stroke="#7E3A2C" stroke-width="2" stroke-linecap="round"/>` : `<path d="M-4,12L4,12" stroke="#7E3A2C" stroke-width="2" stroke-linecap="round"/>`;
-  return g(f);
+const GROUND = 199, AXIS = GROUND - 14, PX = 40, PRX = 160, PRY = 64, PY = AXIS + PRY, SQX = -15, MIRY = 0.7;
+const WATER = '#BCDDF2', WATER2 = '#E8F6FF', WET = '#8F88AC';
+/** Squatting at the puddle's edge (local: x from his middle, y up from the floor, so negative): the two knees up under the
+ *  coat, the boots side by side in front with their toe caps. Drawn once, used for him and (flipped) for his reflection. */
+function lapArt(): string {
+  const bootD = (x: number, y: number, tx: number) => `M${x - 14},${y}Q${x - 15},${y - 4} ${x - 14},${-14}Q${x - 14},${-2} ${x - 4},${-1}L${tx + 10},${-1}Q${tx + 24},${-2} ${tx + 24},${-10}Q${tx + 23},${-20} ${tx + 8},${-22}L${x + 14},${-24}L${x + 14},${y}Z`;
+  const cap = (tx: number) => `M${tx + 4},${-2}Q${tx + 24},${-1} ${tx + 24},${-10}Q${tx + 23},${-19} ${tx + 6},${-21}Q${tx + 10},${-11} ${tx + 4},${-2}Z`;
+  const boots = [[-40, -50, -36], [28, -46, 34]].map(([x, y, tx]) => mass([bootD(x, y, tx)], BOOT, { dx: -5, dy: -3, hi: 2.2, glow: [x - 4, y + 12, 16] }) + fill(cap(tx), '#FF8C7C', ` fill-opacity=".55"`) + `<path d="M${tx + 2},${-1}Q${tx + 8},${-12} ${tx + 6},${-21}" fill="none" stroke="${BOOT.ink}" stroke-width="1.6" stroke-opacity=".7"/>`).join('');
+  const drape = 'M-70,-46Q-66,-74 -42,-76Q-20,-76 -10,-62Q2,-74 26,-72Q52,-70 56,-50Q60,-36 58,-26Q0,-16 -68,-26Q-72,-36 -70,-46Z';
+  const knees = [`M-62,-56Q-50,-70 -32,-68`, `M6,-60Q22,-68 42,-62`].map((d) => `<path d="${d}" fill="none" stroke="${COAT.hi}" stroke-width="3.4" stroke-linecap="round" stroke-opacity=".75"/>`).join('');
+  const fold = `<path d="M-12,-58Q-6,-44 -8,-28" fill="none" stroke="${COAT.sh}" stroke-width="2.4" stroke-linecap="round" stroke-opacity=".6"/>`;
+  const stitch = `<path d="M-64,-31Q0,-21 54,-31" fill="none" stroke="${YEL.c}" stroke-width="1.8" stroke-dasharray="5 4"/>`;
+  return boots + mass([drape], COAT, { dx: -6, dy: -8, hi: 2.6, glow: [-30, -70, 40], cast: ['M-70,-36Q0,-28 60,-36L60,-20L-70,-20Z'], over: knees + fold + stitch });
 }
-/** The puddle: a big light oval lying in front of him, tilted toward us; its inside by `kind`: 0 empty, 1 the cloud alone
- *  (proud), 2 broken into rings, 3 both faces side by side. */
+/** His reflection: the same squatting boy, drawn simply (hood with its yellow rim, his face, brown eyes, hair, smile, the two
+ *  fists under his chin, the knees and boots), then flipped into the water. Local coords as lapArt. */
+function mirrorBoy(skin: string, cloud: number): string {
+  const body = mass(['M-46,-40Q-50,-80 -36,-100Q0,-110 36,-100Q50,-80 48,-40Z'], COAT, { dx: -5, dy: -5 });
+  const arms = [[-40, -96, -28, -80], [36, -96, 8, -80]].map(([x0, y0, x1, y1]) => `<path d="M${x0},${y0}Q${(x0 + x1) / 2 + (x0 < 0 ? -14 : 14)},${y1 + 26} ${x1},${y1}" fill="none" stroke="${INK}" stroke-width="22" stroke-linecap="round"/><path d="M${x0},${y0}Q${(x0 + x1) / 2 + (x0 < 0 ? -14 : 14)},${y1 + 26} ${x1},${y1}" fill="none" stroke="${SLEEVE.c}" stroke-width="18" stroke-linecap="round"/>`).join('');
+  const fists = [-26, 6].map((x) => fill(poly(oval(x, -82, 10, 9, 18)), skin, ` stroke="#7E3A2C" stroke-width="1.6"`)).join('');
+  const hood = fill(poly(oval(-4, -134, 40, 42, 40)), COAT.c, ` stroke="${INK}" stroke-width="2"`) + fill(poly(oval(-16, -152, 14, 10, 24)), COAT.hi!, ' fill-opacity=".45"');
+  const face = fill(poly(oval(0, -128, 29, 30, 40)), YEL.c, ` stroke="${YEL.ink}" stroke-width="1.6"`) + fill(poly(oval(0, -128, 24, 25, 36)), skin)
+    + fill('M-22,-138Q-14,-156 6,-154Q22,-152 24,-136Q14,-146 -2,-144Q-14,-144 -22,-138Z', '#3A2418')
+    + [-9, 9].map((x) => fill(poly(oval(x, -126, 5.2, 6.2, 18)), '#FFFFFF') + fill(poly(oval(x + 0.8, -125.5, 3.8, 4.8, 16)), '#7A4A1C') + fill(poly(oval(x + 1, -125, 2, 2.6, 12)), EYE) + fill(poly(oval(x - 0.6, -127.4, 1.1, 1.3, 8)), '#FFFFFF')).join('')
+    + [-9, 9].map((x) => `<path d="M${x - 5},${-135}Q${x},${-138} ${x + 5},${-135}" fill="none" stroke="#3A2418" stroke-width="2" stroke-linecap="round"/>`).join('')
+    + `<path d="M-6,-114Q1,-109 7,-114" fill="none" stroke="#7E3A2C" stroke-width="2" stroke-linecap="round"/>`;
+  const cl = cloud >= 0 ? `<g transform="translate(110 -128) scale(.87)">${cloudArt(cloud)}</g>` : '';
+  return lapArt() + body + hood + face + arms + fists + cl;
+}
+/** The puddle, lying on the floor right in front of his boots, its back edge on his floor line, a wet dark rim round it;
+ *  inside by `kind`: 0 the cloud alone (proud), 1 broken: rings and pieces, 2 settling rings, 3 him alone, calm, 4 both. */
 function puddleArt(kind: number, skin: string): string {
-  const clip = `<clipPath id="cpPud${kind}"><ellipse cx="${PX}" cy="${PY}" rx="${PRX - 3}" ry="${PRY - 3}"/></clipPath>`;
-  const rim = fill(poly(oval(PX, PY + 2, PRX + 2, PRY + 3, 64)), WEDGE, ' fill-opacity=".55"');
-  const water = fill(poly(oval(PX, PY, PRX, PRY, 64)), WATER) + `<ellipse cx="${PX}" cy="${PY}" rx="${PRX}" ry="${PRY}" fill="none" stroke="${DROP.ink}" stroke-width="1.6" stroke-opacity=".6"/>`;
-  let inside = fill(poly(oval(PX - 26, PY - 12, 46, 7, 32)), WATER2, ' fill-opacity=".85"');
-  if (kind === 1) inside += `<g transform="translate(${PX + 6} ${PY + 2}) scale(.5)">${cloudArt(1)}</g>`;
-  if (kind === 3) inside += boyFace(PX - 44, PY + 2, 1.35, skin, 1) + `<g transform="translate(${PX + 56} ${PY + 4}) scale(.72)">${cloudArt(4)}</g>`;
-  if (kind === 2) inside += [0.35, 0.65, 0.95].map((k) => `<ellipse cx="${PX}" cy="${PY}" rx="${n(PRX * k)}" ry="${n(PRY * k)}" fill="none" stroke="${WATER2}" stroke-width="3"/>`).join('');
-  inside += fill(poly(oval(PX, PY, PRX, PRY, 64)), WATER, ' fill-opacity=".28"');
-  const glint = `<path d="M${PX + 40},${PY - 18}Q${PX + 62},${PY - 14} ${PX + 72},${PY - 6}" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-opacity=".8"/>`;
-  return clip + rim + water + `<g clip-path="url(#cpPud${kind})">${inside}</g>` + glint;
+  const id = `cpPud${kind}`, clip = `<clipPath id="${id}"><ellipse cx="${PX}" cy="${PY}" rx="${PRX - 3}" ry="${PRY - 3}"/></clipPath>`;
+  const wet = fill(poly(oval(PX, PY + 3, PRX + 16, PRY + 10, 72)), WET, ' fill-opacity=".38"') + fill(poly(oval(PX, PY + 2, PRX + 7, PRY + 4, 72)), WET, ' fill-opacity=".45"');
+  const water = fill(poly(oval(PX, PY, PRX, PRY, 72)), WATER) + `<ellipse cx="${PX}" cy="${PY}" rx="${PRX}" ry="${PRY}" fill="none" stroke="${DROP.ink}" stroke-width="1.8" stroke-opacity=".55"/>`;
+  // (the far half of the water mirrors the pale sky, the near half a little deeper)
+  let inside = fill(poly(oval(PX, PY + PRY * 0.55, PRX * 1.05, PRY * 0.6, 48)), '#9CC8E8', ' fill-opacity=".45"');
+  const flip = (x: number, art: string) => `<g transform="translate(${x} ${AXIS}) scale(1 ${-MIRY})">${art}</g>`;
+  if (kind === 0) inside += flip(PX + 10, `<g transform="translate(0 -110) scale(1.0)">${cloudArt(1)}</g>`);
+  if (kind === 3) inside += flip(SQX, mirrorBoy(skin, -1));
+  if (kind === 4) inside += flip(SQX, mirrorBoy(skin, 4));
+  if (kind === 1 || kind === 2) inside += [0.2, 0.42, 0.66, 0.9].map((k, i) => `<ellipse cx="${PX - 10}" cy="${PY - 8}" rx="${n(PRX * k)}" ry="${n(PRY * k)}" fill="none" stroke="${WATER2}" stroke-width="${kind === 1 ? 4 : 2.6}" stroke-opacity="${kind === 1 ? 0.9 : 0.75 - i * 0.12}"/>`).join('');
+  // (paler and bluish: water over what it mirrors; ripples run through it)
+  inside += fill(poly(oval(PX, PY, PRX, PRY, 72)), WATER, ' fill-opacity=".38"');
+  if (kind >= 3 || kind === 0) inside += [-0.42, 0.05, 0.5].map((k, i) => { const y = PY + PRY * k, w = PRX * (0.75 - Math.abs(k) * 0.4); return `<path d="M${n(PX - w)},${n(y)}q${n(w / 4)},-4 ${n(w / 2)},0t${n(w / 2)},0t${n(w / 2)},0t${n(w / 2)},0" fill="none" stroke="#FFFFFF" stroke-width="${2.6 - i * 0.4}" stroke-linecap="round" stroke-opacity=".7"/>`; }).join('');
+  const glint = `<path d="M${PX + 64},${PY - PRY * 0.62}Q${PX + 96},${PY - PRY * 0.52} ${PX + 112},${PY - PRY * 0.36}" fill="none" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round" stroke-opacity=".85"/>`;
+  return clip + wet + water + `<g clip-path="url(#${id})">${inside}</g>` + glint;
 }
-/** The splash when he lands: a crown of water and a few drops flying. */
-function splashArt(): string {
-  const cx = PX, cy = PY - 4; let s = '';
-  for (const [a, l, w] of [[160, 40, 10], [130, 52, 11], [100, 58, 12], [75, 54, 11], [45, 44, 10], [20, 34, 9]]) {
-    const r = (a * Math.PI) / 180, bx = cx + Math.cos(r) * PRX * 0.7, by = cy - Math.sin(r) * 10, tx = bx + Math.cos(r) * l * 0.5, ty = by - Math.sin(r) * l - 10;
-    s += mass([poly(soften([[bx - w / 2, by], [tx - 2, ty + 6], [tx, ty], [tx + 2, ty + 6], [bx + w / 2, by]], 3))], DROP, { dx: -1, dy: -1 });
-  }
-  return s + dropArt(cx - 70, cy - 60, 1.1) + dropArt(cx + 74, cy - 70, 1) + dropArt(cx - 30, cy - 92, 0.9) + dropArt(cx + 30, cy - 98, 0.95);
+/** The splash as his boots land: thick tongues of water with round ends left and right up to his hips, rings round the boots,
+ *  and drops flying, some carrying a piece of the mirrored cloud. Local: x from where he lands. */
+function splashArt(behind: boolean): string {
+  const tongue = (bx: number, ang: number, len: number, w: number) => {
+    // (a curved tongue of water: wide at the root, thinning, then a round drop at its end; bent a little outward)
+    const r = (ang * Math.PI) / 180, ux = Math.cos(r), uy = -Math.sin(r), side = ux >= 0 ? 1 : -1;
+    const C: P2[] = [], W: number[] = [];
+    for (let i = 0; i <= 10; i++) { const u = i / 10, bend = side * 8 * u * u; C.push([bx + ux * len * u + bend, GROUND + uy * len * u + 6 * u * u]); W.push(w * (0.78 + 0.32 * Math.sin(Math.PI * u * 0.8))); }
+    const tip = C[10];
+    return mass([rope(C, W, true)], DROP, { dx: -2, dy: -2, hi: 2.2 }) + fill(poly(oval(tip[0] - ux * w * 0.3 - w * 0.12, tip[1] - uy * w * 0.3 - w * 0.1, w * 0.14, w * 0.22, 10)), '#FFFFFF', ' fill-opacity=".9"');
+  };
+  const back: [number, number, number, number][] = [[-24, 104, 56, 10], [24, 78, 60, 10]];
+  const front: [number, number, number, number][] = [[-56, 140, 60, 11], [-42, 112, 74, 12], [50, 66, 72, 12], [62, 38, 58, 11]];
+  if (behind) return back.map(([x, a, l, w]) => tongue(x, a, l, w)).join('');
+  const rings = [44, 70].map((rx, i) => `<ellipse cx="0" cy="${GROUND + 4}" rx="${rx}" ry="${rx * 0.28}" fill="none" stroke="${WATER2}" stroke-width="${4 - i}" stroke-opacity=".9"/>`).join('');
+  const bit = (x: number, y: number, k: number) => dropArt(x, y, k) + `<g transform="translate(${x} ${y + 3 * k}) scale(${0.075 * k} ${-0.06 * k})">${cloudArt(2)}</g>`;
+  return rings + front.map(([x, a, l, w]) => tongue(x, a, l, w)).join('') + bit(-104, 96, 2.2) + bit(110, 84, 2) + dropArt(-80, 60, 1.3) + dropArt(92, 50, 1.2) + bit(-30, 70, 1.8) + dropArt(30, 58, 1.1);
 }
 
-const OPEN = 0, LOOP = 3;
+const OPEN = 0, LOOP = 5;
 const FRAME = new Frame(STANCE, [0, 32], [15]);
 type Raw = { body: Record<string, number>; hands: [Reach?, Reach?] };
 const RAW: Raw[] = [
-  // 0 stroll: chin up, arms swinging, mid-step on the front heel, the back heel up
-  { body: { px: -40, py: -2, roll: 3, bend: -3, bend2: -2, hr: -8, hy: -6, tall: 1.01, x0: -16, x1: 22, y0: 0, y1: -6, heel0: 34, heel1: -10 }, hands: [{ at: [-110, 108], on: 'world', z: -16 }, { at: [40, 104], on: 'world', z: 30 }] },
-  // 1 stomp: both knees up at the top of the jump, arms flung up, coat flaring
-  { body: { px: 60, py: -48, roll: -2, bend: -4, bend2: -2, hr: -10, hy: -4, tall: 1.02, x0: -14, x1: 14, y0: -46, y1: -52, heel0: 10, heel1: 10 }, hands: [{ at: [-46, -20], on: 'world', z: 6 }, { at: [150, -26], on: 'world', z: -4 }] },
-  // 2 together: squatting low on his heels behind the puddle, back upright, elbows on his knees, chin on both fists
-  { body: { px: -60, py: 34, roll: 0, bend: 4, bend2: 2, hr: 10, hy: 4, tall: 0.96, x0: -36, x1: -52, y0: 0, y1: 0, heel0: 40, heel1: 40 }, hands: [{ at: [-80, 104], on: 'world', z: 44 }, { at: [-36, 104], on: 'world', z: 44 }] },
+  // 0 stroll: chin up, chest out, eyes on the sky; front heel down with the toe up, back foot on its tip; arms swinging
+  //   opposite to the legs, hands loose; one step before the puddle
+  { body: { px: -170, py: -4, roll: 0, bend: -7, bend2: -4, hr: -20, hy: -4, tall: 1.02, x0: -142, x1: -196, y0: 0, y1: -4, heel0: -26, heel1: 40 }, hands: [{ at: [-236, 108], on: 'world', z: -20 }, { at: [-112, 112], on: 'world', z: 28 }] },
+  // 1 stomp, the landing: both boots in the water, knees bent, arms flung up, coat flying up
+  { body: { px: 30, py: 22, roll: -2, bend: 2, bend2: 0, hr: -6, hy: -4, tall: 0.95, x0: 10, x1: 50, y0: 0, y1: 0, heel0: 0, heel1: 0 }, hands: [{ at: [-62, 4], on: 'world', z: 6 }, { at: [136, -4], on: 'world', z: -4 }] },
+  // 2 caught: frozen on one foot in the water, shoulders up, eyes shut, a hand up at the hood, the other out
+  { body: { px: 30, py: -4, roll: 4, bend: 4, bend2: 2, hr: 8, hy: 0, tall: 0.94, x0: 20, x1: 62, y0: 0, y1: -40, heel0: 0, heel1: 20 }, hands: [{ at: [-56, 120], on: 'world', z: -10 }, { at: [84, 26], on: 'world', z: 40 }] },
+  // 3 squat: on his heels at the puddle's edge, back upright, elbows on his knees, chin on both fists below the mouth
+  { body: { px: -20, py: 34, roll: 0, bend: 4, bend2: 2, hr: 10, hy: 4, tall: 0.96, x0: 4, x1: -12, y0: 0, y1: 0, heel0: 40, heel1: 40 }, hands: [{ at: [-39, 122], on: 'world', z: 44 }, { at: [1, 122], on: 'world', z: 44 }] },
 ];
 export const CB_POSES = RAW.map((r) => reach(FRAME, r.body, r.hands));
 const P = CB_POSES, at = (a: number, t: number, to: Move['to'], feel: Move['feel'] = 'soft'): Move => ({ at: a, in: t, feel, to });
-const beats: Move[] = [at(-1, 0.2, P[0]), at(0.8, 0.2, P[1]), at(1.8, 0.2, P[2]), at(2.8, 0.2, P[0])];
+const beats: Move[] = [at(-1, 0.2, P[0]), at(0.8, 0.2, P[1]), at(1.8, 0.2, P[2]), at(2.8, 0.2, P[3]), at(4.8, 0.2, P[0])];
 
 export const cloud4: Costume = {
-  own: () => ({ cl: { on: 'world', at: [0, 0, 0] }, pd: { on: 'world', at: [0, 0, 0] } }),
+  own: () => ({ cl: { on: 'world', at: [0, 0, 0] }, pd: { on: 'world', at: [0, 0, 0] }, spl: { on: 'world', at: [0, 0, 0] } }),
   id: 'cloud4', who: { body: 2, skin: 2, hair: 2, hairC: 0, head: 0, outfit: 0, hold: 0, beard: 0 }, stance: STANCE, heads: [0, 32], swaps: [15], film: { bg: PAPER.slice(1), at: [16, 44], high: 640 },
   body(f, F, k) {
     const v = F.view, B = COATL, legs = F.pose.legs, near = F.near, far = F.far, shade = headShade(f, v, F.pose, 2, 10), bodyD = B.outline(v, 48, HEMY);
@@ -163,10 +197,6 @@ export const cloud4: Costume = {
       const band = `<g transform="translate(${n(top[0])},${n(top[1])}) rotate(${n(ang)})"><path d="M-18.5,-6Q0,-9 18.5,-6L18,6Q0,9.5 -18,6Z" fill="#A8222A" stroke="${BOOT.ink}" stroke-width="2.2" stroke-linejoin="round"/><path d="M${i ? 9 : -14},-8l5,0l0,7l-5,0Z" fill="${YEL.c}" stroke="${YEL.ink}" stroke-width="1.6"/></g>`;
       return { name: `boot${i}`, svg: mass([T], BOOT, { dx: -6, dy: -2, hi: 2.4 }) + band, on: (p: number[]) => F.leg(i, p[0], p[1]), cell: 7, when: { by: 'lg', is: 1 } };
     };
-    // (squatting: the boots stand up out of the coat, knees under his forearms; drawn on their own, the knee a round cap)
-    const shin = (x0: number, y0: number, x1: number, y1: number, i: number) => { const d = `M${x0 - 16},${y0 + 6}Q${x0 - 17},${y0 - 14} ${x0},${y0 - 15}Q${x0 + 17},${y0 - 14} ${x0 + 16},${y0 + 6}L${x1 + 15},${y1}L${x1 - 15},${y1}Z`;
-      const band = `M${x0 - 16.5},${y0 + 4}Q${x0},${y0 + 9} ${x0 + 16.5},${y0 + 4}L${x0 + 16.5},${y0 + 14}Q${x0},${y0 + 19} ${x0 - 16.5},${y0 + 14}Z`;
-      return mass([d], BOOT, { dx: -6, dy: -3, hi: 2.4, glow: [x0 - 5, y0 - 8, 14] }) + fill(band, '#A8222A', ` stroke="${BOOT.ink}" stroke-width="2"`) + fill(`M${x0 + (i ? 6 : -12)},${y0 + 2}l5,0l0,8l-5,0Z`, YEL.c, ` stroke="${YEL.ink}" stroke-width="1.4"`); };
     const foot = (i: 0 | 1) => k.foot(i, padFoot(k, i, BOOT, '#8E1C1A', { toes: [[0, 16]] }));
     const pocket = (s: number) => B.patch(soften([[s * 16, 128], [s * 46, 126], [s * 48, 154], [s * 18, 156]].map(([t, y]) => [t, y] as P2), 4), v);
     const flap = (s: number) => B.patch(soften([[s * 14, 122], [s * 48, 120], [s * 47, 131], [s * 32, 134], [s * 15, 132]].map(([t, y]) => [t, y] as P2), 3), v);
@@ -182,16 +212,17 @@ export const cloud4: Costume = {
     const cbox: [number, number, number, number] = [-90, -90, 180, 150];
     const rainD = [dropArt(-22, 44, 1.1), dropArt(14, 72, 1.15), dropArt(-8, 104, 1.1)].join('');
     return [
-      ...[0, 1, 2, 3].map((kd) => ({ name: `pud${kd}`, svg: puddleArt(kd, skinC), on: 'pd', placed: true, cell: 6, box: [PX - PRX - 10, PY - PRY - 10, 2 * PRX + 20, 2 * PRY + 20] as [number, number, number, number], when: { by: 'pud', is: kd } })),
+      ...[0, 1, 2, 3, 4].map((kd) => ({ name: `pud${kd}`, svg: puddleArt(kd, skinC), on: 'pd', placed: true, cell: 6, box: [PX - PRX - 24, PY - PRY - 16, 2 * PRX + 48, 2 * PRY + 32] as [number, number, number, number], when: { by: 'pud', is: kd } })),
       ...k.floor({ rx: 70 }).slice(0, 1),
-      boot(far), foot(far), boot(near), foot(near),
-      { name: 'shinF', svg: shin(-66, 120, -58, 186, 0), on: 'pd', placed: true, cell: 6, box: [-110, 90, 80, 110] as [number, number, number, number], when: { by: 'sq', is: 1 } },
+      { name: 'splashB', svg: splashArt(true), on: 'spl', placed: true, cell: 6, box: [-120, 80, 240, 140] as [number, number, number, number], when: { by: 'spl', is: 1 } },
+      boot(far), { ...foot(far), when: { by: 'lg', is: 1 } }, boot(near), { ...foot(near), when: { by: 'lg', is: 1 } },
       { name: 'coat', svg: coat, on: F.robe(0.2), deep: k.deep(deepLathe(B, v)), cell: 6, morph: [k.breath(0.03), FLARE] },
-      { name: 'shinN', svg: shin(-30, 124, -22, 188, 1), on: 'pd', placed: true, cell: 6, box: [-66, 90, 80, 110] as [number, number, number, number], when: { by: 'sq', is: 1 } },
+      { name: 'lap', svg: `<g transform="translate(${SQX} ${GROUND})">${lapArt()}</g>`, on: 'pd', placed: true, cell: 6, box: [SQX - 80, GROUND - 90, 160, 100] as [number, number, number, number], when: { by: 'sq', is: 1 } },
+      { name: 'splashF', svg: splashArt(false), on: 'spl', placed: true, cell: 6, box: [-150, 40, 300, 180] as [number, number, number, number], when: { by: 'spl', is: 1 } },
       ...sleeve(far), ...k.hand(far, { k: 1, tone }), cuff(far),
       HEAD,
       ...sleeve(near), ...k.hand(near, { k: 1, tone }), cuff(near),
-      { name: 'splash', svg: splashArt(), on: 'pd', placed: true, cell: 6, box: [PX - 120, PY - 140, 240, 160] as [number, number, number, number], when: { by: 'spl', is: 1 } },
+      { name: 'rainH', svg: [dropArt(-48, 44, 1.2), dropArt(46, 50, 1.25), dropArt(-14, 34, 1.1)].join(''), on: 'cl', placed: true, cell: 6, box: [-60, 20, 120, 60] as [number, number, number, number], when: { by: 'rain', is: 2 } },
       { name: 'rain', svg: rainD, on: 'cl', placed: true, cell: 6, box: [-60, 20, 120, 120] as [number, number, number, number], when: { by: 'rain', is: 1 } },
       ...[0, 1, 2, 3, 4].map((m) => ({ name: `cloud${m}`, svg: cloudArt(m), on: 'cl', placed: true, cell: 5, box: cbox, when: { by: 'cm', is: m } })),
     ] as never;
@@ -202,17 +233,23 @@ export const cloud4: Costume = {
     return [well, face, hood];
   },
   play: { open: OPEN, loop: LOOP, base: {}, beats, lag: {}, own(q) {
-    const t = q.t, H = Array.from(q.P.head), hood: [number, number] = [H[9] + 100, H[10] - 30];
-    // (stills: 0 the cloud ahead and above, drizzling, admiring itself; 1 jerked back; 2 on his hood, white and happy)
-    const s = t < 0.6 ? 0 : t < 1.6 ? 1 : t < 2.6 ? 2 : 0;
-    const pos: [number, number] = s === 0 ? [PX + 16, 30] : s === 1 ? [170, -120] : hood, sc = s === 2 ? 0.62 : 0.8;
-    q.P.pd = mat([1, 0, 0, 0, 1, 0, 0, 0, 1], [0, 0, 0]); q.P.cl = mat([sc, 0, 0, 0, sc, 0, 0, 0, 1], [pos[0], pos[1], 0]);
-    q.p.lg = s === 2 ? 0 : 1; q.p.sq = s === 2 ? 1 : 0; q.p.cm = s === 0 ? 0 : s === 1 ? 2 : 4; q.p.rain = s === 0 ? 1 : 0; q.p.pud = s === 0 ? 1 : s === 1 ? 2 : 3; q.p.spl = s === 1 ? 1 : 0; q.p.flare = s === 1 ? 1 : 0;
+    const t = q.t, H = Array.from(q.P.head);
+    // (stills: 0 stroll, the cloud ahead and higher admiring itself; 1 the landing, the cloud jerked back; 2 the shower, swollen
+    //  and dark over his hood; 3 the settle, sulking half-turned away; 4 together, on his shoulder)
+    const s = Math.max(0, Math.min(4, Math.floor(t)));
+    const I = (k: number, sx = k) => [sx, 0, 0, 0, k, 0, 0, 0, 1];
+    const pos: [number, number] = [[PX + 30, -60], [196, -96], [H[9] + 6, H[10] - 150], [SQX - 150, -20], [H[9] + 118, H[10] - 40]][s] as [number, number];
+    const sc = [1.12, 1.12, 1.45, 1.12, 0.87][s];
+    q.P.pd = mat(I(1), [0, 0, 0]); q.P.spl = mat(I(1), [30, 0, 0]); q.P.cl = mat(I(sc, s === 3 ? -sc : sc), [pos[0], pos[1], 0]);
+    q.p.lg = s >= 3 ? 0 : 1; q.p.sq = s >= 3 ? 1 : 0; q.p.cm = [1, 2, 3, 3, 4][s]; q.p.rain = s === 0 ? 1 : s === 2 ? 2 : 0;
+    q.p.pud = [0, 1, 2, 3, 4][s]; q.p.spl = s === 1 ? 1 : 0; q.p.flare = s === 1 ? 1 : 0;
   }, faces: {
-    joy: { xp: 'happy', gaze: [0.7, 0], act: { mouth: 'smile' } },
-    grin: { xp: 'excited', gaze: [0.3, 0.6], act: { mouth: 'cheer' } },
-    know: { xp: 'happy', gaze: [0.4, 0.5], act: { mouth: 'smile' } },
-  }, mood: [[0, 'joy'], [0.6, 'grin'], [1.6, 'know'], [2.6, 'joy']],
-  hands: [[[0, 'loose'], [0.6, 'open'], [1.6, 'fist'], [2.6, 'loose']], [[0, 'loose'], [0.6, 'open'], [1.6, 'fist'], [2.6, 'loose']]] },
+    sky: { xp: 'happy', gaze: [0.6, 0], act: { mouth: 'smile' } },
+    grin: { xp: 'excited', gaze: [0.2, 0.5], act: { mouth: 'cheer' } },
+    shut: { xp: 'happy', gaze: [0, 0], act: { mouth: 'flat', lids: { l: [0.88, 0.88], r: [0.88, 0.88], arch: 0, shut: true } } },
+    wait: { xp: 'think', gaze: [0.5, 0.6], act: { mouth: 'side' } },
+    know: { xp: 'happy', gaze: [0.5, 0.55], act: { mouth: 'smile' } },
+  }, mood: [[0, 'sky'], [1, 'grin'], [2, 'shut'], [3, 'wait'], [4, 'know']],
+  hands: [[[0, 'loose'], [1, 'open'], [2, 'loose'], [3, 'fist']], [[0, 'loose'], [1, 'open'], [2, 'open'], [3, 'fist']]] },
 };
 void place; void mat;
