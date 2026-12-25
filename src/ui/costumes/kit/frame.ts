@@ -82,9 +82,9 @@ export class Frame {
     const h = this.hip[i], k = this.knee[i], u = this.k, top = h[1] - 6 * u, side = i ? 1 : -1, edge = i === this.near ? soft(((x - h[0]) * side + 34 * u - Math.max(0, top + 18 * u - y) * 1.6) / (22 * u)) : 1, into = soft((y - top) / (26 * u)) * edge, shin = soft((y - k[1] + 11 * u) / (22 * u));
     return [...this.trunk(y).map(([b, w]): [string, number] => [b, w * (1 - into)]), [`hip${i}`, into * (1 - shin)], [`knee${i}`, into * shin]];
   };
-  /** A wide trouser leg, a picture of its own: hung from the hips, gathered at the ankle, only its middle pushed out by the knee, so its cloth stays round however he bends. */
-  bag = (i: number) => (p: V3): Weights => {
-    const top = this.hip[i][1] - 12 * this.k, u = soft((p[1] - top) / (this.ankle[i][1] - top)), m = 0.62 * Math.sin(Math.PI * u);
+  /** A wide trouser leg, a picture of its own: hung from the hips, gathered at the ankle, only its middle pushed out by the knee, so its cloth stays round however he bends. Short fat legs go the same way with little `push` (0.26): no corner shows at the knee or the ankle however low he goes. */
+  bag = (i: number, push = 0.62, over = 12) => (p: V3): Weights => {
+    const top = this.hip[i][1] - over * this.k, u = soft((p[1] - top) / (this.ankle[i][1] - top)), m = push * Math.sin(Math.PI * u);
     return [...this.trunk(p[1]).map(([b, w]): [string, number] => [b, w * (1 - u) * (1 - m)]), [`cuff${i}`, u * (1 - m)], [`hip${i}`, m / 2], [`knee${i}`, m / 2]];
   };
   /** A foot: its heel and its toes, parted at the ball. */
