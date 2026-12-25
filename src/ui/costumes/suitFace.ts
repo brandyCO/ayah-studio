@@ -76,17 +76,19 @@ export function suitFace(h: string, f: Fig, deg: number, gloom: string, act: Act
   const side = curve([[60, -70], [28, -34], [20.5, -14], [21.5, 1], [19, 11], [12, 18], [2, 22], [0, 40], [70, 40]], true), nose = poly(oval(nx, ny + 11, 6.4, 7.6, 40));
   const lit = fill(whole, '#FFC9AC') + fill(shift(whole, 3.4, 2.4), skin) + fill(side, shade), cheek = inside(whole, lit + (beard ? fill(nose, shade) : '') + hood('#8E2C2C'));
   const dark = curve([[70, -90], [30, -72], [38, -40], [38, -14], [27, 6], [22, 22], [13, 35], [1, 43.5], [-14, 47.5], [-34, 50], [0, 80], [70, 60]], true);
-  const hairs = beard ? inside(beard[1], fill(beard[1], '#5C4334') + fill(shift(beard[1], 1.2, 2.2), beard[2]) + fill(dark, '#231510') + hood('#3A0F12')) : '';
+  // (his beard's own colour, lit and in the shade: a white one turns lilac there, never black)
+  const hair = beard?.[2] ?? HAIR, pale = parseInt(hair.slice(3, 5), 16) > 110, [hairLit, hairDark] = hair === HAIR ? ['#5C4334', '#231510'] : [blend(hair, '#FFFFFF', pale ? 0.75 : 0.22), blend(hair, pale ? '#6A5FA8' : '#1A0E1C', pale ? 0.36 : 0.4)];
+  const hairs = beard ? inside(beard[1], fill(beard[1], hairLit) + fill(shift(beard[1], 1.2, 2.2), hair) + fill(dark, hairDark) + hood(pale ? '#5A3F78' : '#3A0F12')) : '';
   // (the hood covers his ears: from the temple to the beard his hair runs down in one line)
   const at = (t: number) => 50 * Math.sin(Math.max(-90, Math.min(90, t + deg)) * D), burn = (s: -1 | 1, a: number[]) => { const e = soften(a.map((t, i): P2 => [at(s * t), -17 + i * 7.5]), 6); return poly([...e, [s * 70, 20.5], [s * 70, -17]]); };
   let after = bare ? h.slice(from) : h.slice(from).replace(/<circle [^>]*r="(12|5\.5)" fill="#\w{6}"\/>/g, (c, r, i: number, all: string) => (all.slice(Math.max(0, i - 160), i).includes('data-p="n"') ? c : c.replace(/fill="[^"]*"/, `fill="${r === '12' ? shade : '#D07A58'}"`))); // (his ears; a round nose keeps its colour)
   if (beard) {
-    const own = [...after.slice(after.lastIndexOf('data-p="m"')).matchAll(/<path d="([^"]+)" fill="#3A2A22"\/>/g)].map((q) => q[1]), whole = bare ? own : [...own, burn(-1, [56, 60, 63, 64.5, 64, 64]), burn(1, [50, 57, 62.5, 64, 63, 62])];
-    after = after.replace(/<\/g><\/g>$/, `${whole.map((d) => inside(d, fill(d, HAIR) + fill(dark, '#231510'))).join('')}</g></g>`);
+    const own = [...after.slice(after.lastIndexOf('data-p="m"')).matchAll(new RegExp(`<path d="([^"]+)" fill="${hair}"/>`, 'g'))].map((q) => q[1]), whole = bare ? own : [...own, burn(-1, [56, 60, 63, 64.5, 64, 64]), burn(1, [50, 57, 62.5, 64, 63, 62])];
+    after = after.replace(/<\/g><\/g>$/, `${whole.map((d) => inside(d, fill(d, hair) + fill(dark, hairDark))).join('')}</g></g>`);
   }
   if (act.lids) {
     const { l, r, arch = 0, shut = false } = act.lids, E = [...after.matchAll(/translate\((-?[\d.]+) -?[\d.]+\) scale\(([\d.]+) 1\) translate\((-?[\d.]+) -?[\d.]+\)"><g class="fg-eyes/g)];
-    const L = ([-1, 1] as const).flatMap((d) => { const e = E.find((q) => Math.sign(+q[3]) === -d); return e ? [lidOf(d, (x) => +e[1] + +e[2] * (x + +e[3]), d < 0 ? l : r, arch, shut)] : []; });
+    const L = ([-1, 1] as const).flatMap((d) => { const e = E.find((q) => Math.sign(+q[3]) === -d); return e ? [lidOf(d, (x) => +e[1] + +e[2] * (x + +e[3]), d < 0 ? l : r, arch, shut && (d < 0 ? l[0] + l[1] : r[0] + r[1]) > 1)] : []; }); // (one eye can be shut, the other look)
     const art = inside(whole, L.map((q) => patched(q.skin, lit + hood('#8E2C2C')) + fill(q.fold, '#C9684A') + fill(q.edge, LASH)).join('')), n = after.indexOf('data-p="n"'), nose = n < 0 ? after.length - 8 : after.lastIndexOf('<g transform="translate(', n); // (straight from the front it has no nose of its own: over all of it, before its last two ends)
     after = after.slice(0, nose).replace(/<path d="M-?\d\.\d+,-12\.81[^"]*" fill="#22160F"\/>/g, '') + art + after.slice(nose);
   }
