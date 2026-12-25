@@ -46,7 +46,7 @@ export interface DayDrawing { rig: DayRig; parts: Part[]; bones: string[]; rests
   /** A moment's lanterns as lights: the bone each hangs on, where its glass is as made, how far its light falls, its param. */
   lights: { bone: string; at: V3; reach: number; glow: string; /** The colour of its light (0..1 each). */ tint: [number, number, number] }[] }
 /** A lantern as drawn: its size (see ./everydayAct `Lamp`), in front of the person or behind, near or far. */
-export interface LampLook { size: number; front: 0 | 1 | 2; far?: boolean; reach: number; /** A lantern (default), the streak flame, or what the wind carries by: a leaf, a line of air, a spark off the flame (no light unless it has a `reach`). */ kind?: 'lantern' | 'flame' | 'leaf' | 'wind' | 'spark' | 'outline'; /** A wind line that curls up at its head. */ curl?: boolean }
+export interface LampLook { size: number; front: 0 | 1 | 2; far?: boolean; reach: number; /** The glow's radius against the default (1). */ glowR?: number; /** A lantern (default), the streak flame, or what the wind carries by: a leaf, a line of air, a spark off the flame (no light unless it has a `reach`). */ kind?: 'lantern' | 'flame' | 'leaf' | 'wind' | 'spark' | 'outline'; /** A wind line that curls up at its head. */ curl?: boolean }
 
 /** A person's skeleton: where everything is in their standing picture. */
 export function dayRig(f: Fig): DayRig {
@@ -179,7 +179,7 @@ export async function dayDrawing(f: Fig, faces: DayFace[], hands: [HandStep[], H
     }
     if (l.kind === 'outline') { lampParts[l.front].push(one(`lamp${i}`, starOutlinePic(`l${i}`, [0, ring[1]], U, true), `lamp${i}`, { by: 'night', is: 1 }), one(`lamp${i}day`, starOutlinePic(`l${i}`, [0, ring[1]], U, false), `lamp${i}`, { by: 'night', is: 0 })); return; }
     if (l.kind === 'wind') { lampParts[l.front].push(one(`lamp${i}`, windPic(`l${i}`, [0, ring[1]], U, !!l.curl, true), `lamp${i}`, { by: 'night', is: 1 }), one(`lamp${i}day`, windPic(`l${i}`, [0, ring[1]], U, !!l.curl, false), `lamp${i}`, { by: 'night', is: 0 })); return; }
-    lampParts[l.front].push(fl ? one(`halo${i}`, flameGlowPic(`l${i}`, [0, glass[1]], 40 * U), `halo${i}`, { by: 'night', is: 1 }) : one(`halo${i}`, glowPic(`l${i}`, [0, glass[1]], 46 * U, l.far), `halo${i}`, { by: 'night', is: 1 }),
+    lampParts[l.front].push(fl ? one(`halo${i}`, flameGlowPic(`l${i}`, [0, glass[1]], 40 * U), `halo${i}`, { by: 'night', is: 1 }) : one(`halo${i}`, glowPic(`l${i}`, [0, glass[1]], 46 * U * (l.glowR ?? 1), l.far), `halo${i}`, { by: 'night', is: 1 }),
       one(`lamp${i}`, fl ? flamePic(`l${i}`, [0, ring[1]], U) : lanternPic(`l${i}`, [0, ring[1]], U, l.far), `lamp${i}`), one(`bloom${i}`, flashPic(`l${i}`, [0, glass[1]], (fl ? 20 : 26) * U), `bloom${i}`));
     lights.push({ bone: `lamp${i}`, at: glass, reach: l.reach * k, glow: `glow${i}`, tint: fl ? FLAME_LIGHT : LIGHT.tint });
   });
