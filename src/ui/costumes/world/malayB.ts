@@ -253,7 +253,7 @@ const DIG: Pose = { u0: 45, f0: 38, a0: 196, b0: 200, a1: 34, b1: 300, roll: 30,
 const WIN: Pose = { u0: 45, f0: 38, a0: 176, b0: 252, a1: 8, b1: 470, roll: 6, px: 10, py: -6, heel0: 0, heel1: 10, y0: 0, x0: -16, x1: 4, hp: 14, hr: -4, hy: 16, hh: -10, tall: 1.03, press: -0.02, bend: -4, flop: -48, fly: 0 };
 const TRICK: Pose = { u0: 45, f0: 38, a0: 196, b0: 150, a1: -60, b1: 340, roll: 36, px: 46, py: 6, y0: -30, heel0: 8, x0: -30, hp: 16, hr: -16, hy: 10, hh: 4, tall: 1.02, press: 0, bend: 2, flop: -8, fly: 0 };
 /** Looking at it, suspicious. */
-const LOOK: Pose = { u0: 45, f0: 38, a0: 200, b0: 176, a1: 80, b1: 455, roll: 14, px: 30, py: 0, y0: 0, heel0: 0, hp: 8, hr: -10, hy: -6, hh: 2, tall: 1, bend: 0, flop: -30 };
+const LOOK: Pose = { u0: 45, f0: 38, a0: 200, b0: 176, a1: 22, b1: 478, roll: 14, px: 30, py: 0, y0: 0, heel0: 0, hp: 8, hr: -10, hy: -6, hh: 2, tall: 1, bend: 0, flop: -30 };
 /** Dragged: the pulling arm straight out in front, leaning after it, the feet scraping behind, heels down. */
 const DRAG: Pose = { a0: 232, b0: 232, u0: 70, f0: 60, a1: -20, b1: 380, roll: -26, px: -10, py: 6, y0: 0, x0: -6, x1: 30, heel0: -18, heel1: -10, hp: 0, hr: 26, hy: -26, hh: -4, tall: 0.98, press: 0.02, bend: 6, flop: -110, fly: 0.8 };
 const DRAG2: Pose = { roll: -20, px: -30, py: 4, x0: -26, x1: 10, heel0: -14, heel1: -16 };
@@ -267,7 +267,7 @@ const kiteBeats: Move[] = [
   // ---- the arrival: only the line first, sweeping down taut out of the top; then the kite sails in with him hanging from it;
   //      he lands, slides on his heels and digs in
   { at: 0, in: 0.001, feel: 'soft', to: { ...LIFT, px: -520, py: -330, x0: -516, x1: -490, y0: -370, y1: -382, a0: 232, b0: 232 } },
-  { at: 0.25, in: 0.8, feel: 'soft', to: { ...LIFT, px: -70, py: -60, x0: -66, x1: -40, a0: 248, b0: 248, a1: -70, b1: 250 } },
+  { at: 0.25, in: 0.8, feel: 'soft', to: { ...LIFT, px: -70, py: -60, x0: -66, x1: -40, a0: 256, b0: 256, a1: -70, b1: 250 } },
   { at: 1.05, in: 0.1, feel: 'snap', to: { ...DIG, px: -40, y1: 0 }, lag: leads(0.03, 0, 0.04) },
   { at: 1.17, in: 0.4, feel: 'soft', to: { px: 34, heel0: -18 } },
   { at: 1.62, in: 0.3, feel: 'soft', to: HOLD, lag: leads(0.04, 0, 0.05) },
@@ -290,9 +290,9 @@ const kiteBeats: Move[] = [
  *  his head, hangs still and innocent while he looks at it, then yanks. */
 const KK: [number, number, number, number, number, number, number][] = [
   // t (loop time; negative = the arrival), x, y, tilt, shiver, circle, slack
-  [-KO, -140, -560, -24, 0.7, 0, 0], [-KO + 0.25, -40, -480, -10, 0.7, 0, 0], [-KO + 1.05, -230, -120, -18, 0.3, 0, 0], [-KO + 1.6, 0, 0, 0, 0, 0, 0],
+  [-KO, -140, -560, -24, 0.7, 0, 0], [-KO + 0.25, -40, -480, -10, 0.7, 0, 0], [-KO + 1.05, -210, -170, -18, 0.3, 0, 0], [-KO + 1.6, 0, 0, 0, 0, 0, 0],
   [0, 0, 0, 0, 0, 0, 0], [0.45, 0, 0, 0, 0, 0, 0], [0.78, 4, 4, 4, 1, 0, 0],
-  [1.05, -230, -150, -24, 0.2, 0, 0], [1.35, -230, -150, -24, 0, 1, 0], [1.55, -40, -60, -10, 0, 0, 0],
+  [1.05, -230, -125, -24, 0.2, 0, 0], [1.35, -230, -125, -24, 0, 1, 0], [1.55, -40, -60, -10, 0, 0, 0],
   [2.15, -30, -60, -6, 0.2, 0, 0], [2.5, -60, -80, 2, 0, 0, 0], [3.5, -60, -80, 2, 0, 0, 0],
   [3.67, 70, 50, 30, 0, 0, 1], [3.9, -120, 130, -14, 0, 0, 1], [4.95, -120, 130, -14, 0, 0, 1],
   [5.15, -260, -110, -18, 0.4, 0, 0], [5.8, -220, -90, -12, 0.3, 0, 0], [6.15, -60, -50, -6, 0.2, 0, 0], [7.0, 0, 0, 0, 0, 0, 0], [KLOOP, 0, 0, 0, 0, 0, 0],
@@ -321,7 +321,7 @@ const KN = 14;
 const LINE_SVG = `<path d="M0,-1.1L300,-0.8L300,0.8L0,1.1Z" fill="#3A2214"/>`;
 export const malayB: Costume = {
   id: 'malayB', who: { body: 0, skin: SKIN_I, hair: 1, beard: 0 }, stance: STANCE, heads: [0, 30], swaps: [15],
-  film: { bg: 'F4C9F0', at: [-110, -100], high: 960 },
+  film: { bg: 'F4C9F0', at: [-180, -100], high: 800 },
   own(F) { return { cap: { on: 'head', at: F.inHead([0, -40, 0])[0] }, peakB: { on: 'cap', at: F.inHead(HINGE)[0] }, clothB: { on: 'world', at: [CL[0], CL[1], 0] }, kiteB: { on: 'world', at: [-112, -70, 0] } }; },
   body(f, F, k) {
     const v = F.view, H = F.pose, legs = H.legs, shade = headShade(f, v, F.pose, 2, 10), near = F.near, far = F.far;
@@ -410,7 +410,7 @@ export const malayB: Costume = {
       const [kx, ky, kr, slack] = kitePlace(t), KB: V3 = [-112, -70, 0], R = turned(kr), T0: V3 = [KB[0] + kx - 28, KB[1] + ky - 26, 0];
       P.kiteB = mat(R, T0);
       const kn = kpt(22, 140), dx = kn[0] - KB[0], dy = kn[1] - KB[1], knot: V3 = [T0[0] + R[0] * dx + R[1] * dy, T0[1] + R[3] * dx + R[4] * dy, 0];
-      const H = P.hand0, fb = ((C.b0 ?? 222) * Math.PI) / 180, fist: V3 = [H[9] + Math.cos(fb) * 13, H[10] + Math.sin(fb) * 13, 0], sag = slack * 46 + 2, len = Math.hypot(knot[0] - fist[0], knot[1] - fist[1]) || 1, nx = -(knot[1] - fist[1]) / len, ny = (knot[0] - fist[0]) / len;
+      const H = P.hand0, fb = ((C.b0 ?? 222) * Math.PI) / 180, fist: V3 = [H[9] + Math.cos(fb) * 17, H[10] + Math.sin(fb) * 17, 0], sag = slack * 46 + 2, len = Math.hypot(knot[0] - fist[0], knot[1] - fist[1]) || 1, nx = -(knot[1] - fist[1]) / len, ny = (knot[0] - fist[0]) / len;
       const shake = (1 - slack) * 1.2 * Math.sin(t * 61);
       L.kline = Array.from({ length: KN }, (_, j): V3 => { const u = j / (KN - 1), s4 = Math.sin(Math.PI * u), off = shake * s4 + slack * Math.sin(u * 9 + t * 7) * 4 * s4;
         return [fist[0] + (knot[0] - fist[0]) * u + nx * off, fist[1] + (knot[1] - fist[1]) * u + sag * s4 + ny * off, 0]; });
