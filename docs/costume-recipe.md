@@ -205,7 +205,7 @@ Two rows that are close are refused: the later one changes. (Changes asked for a
 | 16 | Honeycomb | **boy** | six-sided barrel, dripping rim | gold, amber | greedy | the drip stretches to his mouth, snaps back on his nose | poured from above, sets into shape |
 | 17 | Pomegranate | **woman** | fat red ball with a crown | crimson, seed pink | bursting with joy | holds a laugh in, the fruit cracks | hangs, drops, opens along its seam |
 | 18 | Cactus | man, **moustache or no beard** | upright, two raised arms, a flower on top | **mint green**, pink | wants a hug | hugs himself carefully, the flower opens | pops up in three bumps: body, arm, arm |
-| 19 | Olive tree | old man, white beard | gnarled trunk legs, wide canopy | silver green, olive purple | calm, very old | catches every olive but the last | a twig grows into a tree round him, slowly, then the crown at once |
+| 19 | Olive tree (lead) | old man, white beard | gnarled trunk legs, six flat bunches on boughs, a crooked stick | silver green, olive purple | very old, never in a hurry | the wind takes his whole crown; he sighs, waits with his eyes shut and catches it on his stick | a whirl of leaves blows in, rises off him from the feet up and winds down into his crown |
 | 20 | Uyghur | woman | flared dress over trousers, doppa | magenta, saffron ikat | bright | taps the doppa straight, it hops back | steps through an unrolling bolt of atlas |
 | 21 | Kashmiri | man | long pheran, empty sleeves | charcoal, gold | cosy | a hand comes out of the wrong place with the firepot | snow falls, the pheran drops round him like a tent |
 | 22 | Somali | woman | shawl like a sail | turquoise, orange | light, playful | the incense smoke gets into the shawl and it fills | the shawl floats down first and she is under it |
@@ -262,3 +262,10 @@ tone; pale rose and sand hide hands and are never used). Take yours from here; i
 - What crosses the wearer goes behind the head and in front of the chest, never across the face (put it just before `HEAD`).
 - Hairlines across hair, tails and folds are gone since 25 Dec: `rope()` no longer lays flat pieces over rounds. Take the new
   `costume3d.ts` and film once more if yours shows any.
+- **Something that comes off him** (a crown, a hat, a load): one bone of its own carries it, every part of it hangs from that bone.
+  Bones that chains hang from are set in `play.will`; `play.own` runs after the chains and leaves the hanging bits behind.
+- **Turning a crown of many parts round** (`crownAt` in `suits/olive.ts`): each bunch goes round a ring, drawn twice, dark behind
+  the head and light in front, the front one fading in as it comes round. Real depth from flat pictures.
+- To hide him in an opening, everything needs `when: { by: 'there', is: 1 }`: body, arms AND the pieces from `head()`.
+- What grows by `press` is a scribble on the floor above 0.8: show it only from there on, and never flatten it more than 0.45 as a wind-up.
+- One eye can be shut while the other looks: lids over 1 (nose + outer) count as shut, each eye by itself.
