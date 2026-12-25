@@ -86,14 +86,14 @@ function rootArt(v: View, P: P2[]): string {
 }
 
 /** The shawl the ears become: round his shoulders, falling wide to below his hips. */
-const SHAWL = new Lathe([[-80, 0, 0, 0, -34], [-74, 96, 30, 0, -36], [-50, 152, 56, 0, -40], [-10, 156, 70, 0, -42], [26, 128, 84, 0, -36], [50, 118, 88, 0, -32], [70, 124, 92, 0, -30], [120, 136, 98, 0, -28], [160, 148, 104, 0, -24], [182, 152, 106, 0, -22], [190, 0, 0, 0, -22]]);
+const SHAWL = new Lathe([[10, 0, 0, 0, -34], [24, 60, 40, 0, -36], [42, 100, 70, 0, -34], [70, 124, 92, 0, -30], [120, 136, 98, 0, -28], [160, 148, 104, 0, -24], [182, 152, 106, 0, -22], [190, 0, 0, 0, -22]]);
 // (its far side ends a little higher, so its corner hides behind him instead of poking out by his hand)
 const hem = (th: number) => 180 + 7 * Math.sin(th * 0.07) + 4 * Math.sin(th * 0.19 + 1) - Math.max(0, -th - 40) * 0.5;
 function shawlArt(v: View): string {
-  const out = SHAWL.outline(v, undefined, hem), fold = (th: number) => fill(SHAWL.patch(soften([[th - 3, -40], [th - 6, 0], [th + 2, 80], [th + 7, 172], [th - 1, 176], [th - 5, 82], [th - 12, 0]], 6), v), CAPE.sh, ' fill-opacity=".42"');
+  const out = SHAWL.outline(v, undefined, hem), fold = (th: number) => fill(SHAWL.patch(soften([[th - 3, 80], [th - 6, 96], [th + 2, 130], [th + 7, 172], [th - 1, 176], [th - 5, 132], [th - 12, 96]], 6), v), CAPE.sh, ' fill-opacity=".42"');
   const band = SHAWL.patch(Array.from({ length: 49 }, (_, i): P2 => [-90 + i * 5, hem(-90 + i * 5) - 16]).concat(Array.from({ length: 49 }, (_, i): P2 => [150 - i * 5, hem(150 - i * 5) - 1])), v);
   const zig = SHAWL.patch(Array.from({ length: 73 }, (_, i): P2 => [-180 + i * 5, hem(-180 + i * 5) - (i % 2 ? 9 : 15)]).concat(Array.from({ length: 73 }, (_, i): P2 => [180 - i * 5, hem(180 - i * 5) - 12])), v);
-  return mass([out], CAPE, { ...lit(shadeOf(SHAWL, v, 0.34), 'cloth', CAPE), cast: [130, 160, 200, 230].map(fold), over: fill(band, '#EBD9B4'), dusk: WARM }); void zig;
+  return mass([out], CAPE, { ...lit(shadeOf(SHAWL, v, 0.34), 'cloth', CAPE), over: fill(band, '#EBD9B4'), dusk: WARM }); void zig;
 }
 /** The near side held open: the shawl's edge from his shoulder to his hand and down, showing its saffron lining. */
 const flapArt = (v: View, W: P3) => {
@@ -161,7 +161,7 @@ const beats: Move[] = [
   { at: STEP.b, in: 0.3, feel: 'soft', to: { go: 143, x0: 72, x1: -72, y1: 0, heel1: 0, roll: 4 } },
   { at: STEP.b + 0.3, in: 0.1, feel: 'snap', lag: { press: 0.06, ears: 0.03 }, to: { py: 9, press: 0.1, ears: 0.9, hy: -4 } },
   { at: STEP.c - 0.12, in: 0.12, feel: 'soft', to: { y0: -22, heel0: 18, py: 0, press: -0.03, ears: -0.3 } },
-  { at: STEP.c, in: 0.3, feel: 'soft', to: { go: 0, x1: 34, x0: 0, y0: 0, heel0: 0, roll: -3 } },
+  { at: STEP.c, in: 0.3, feel: 'soft', to: { go: 0, x1: 34, x0: 0, y0: -14, heel0: 26, roll: -3 } },
   { at: STEP.c + 0.3, in: 0.1, feel: 'snap', lag: { press: 0.06, ears: 0.03 }, to: { py: 9, press: 0.11, ears: 1, hy: 0 } },
   { at: STEP.d - 0.1, in: 0.1, feel: 'soft', to: { y1: -10 } },
   { at: STEP.d, in: 0.16, feel: 'soft', to: { x1: 0, y1: 0, roll: 0, py: 0, press: 0, ears: 0, treach: 0, hr: 0, hy: 0, px: 0 } },
@@ -231,9 +231,9 @@ export const elephantA: Costume = {
     return [lobe(-1), well, face, hood, ...front.sort((a, b) => a[0] - b[0]).flatMap((q) => q[1])];
   },
   play: {
-    open: OPEN, loop: LOOP, base: { lid: 0.2 }, beats, lag: { tail: 0.05, ears: 0.04 },
+    open: OPEN, loop: LOOP, base: { lid: 0.2, heel0: 26, y0: -14 }, beats, lag: { tail: 0.05, ears: 0.04 },
     faces: {
-      come: { xp: 'happy', gaze: [0.6, 0.3], act: { mouth: 'smile', brow: [[0, 0, 0.4], [7, -0.15, 0.6]] } },
+      come: { xp: 'think', gaze: [0.75, 0.35], act: { mouth: 'smile', brow: [[0, 0, 0.4], [8, -0.2, 0.6]] } },
       calm: { xp: 'happy', gaze: [-0.5, 0.2] }, curious: { xp: 'think', gaze: [-1, -0.1] }, step: { xp: 'happy', gaze: [-0.6, 0] },
       uh: { xp: 'wow', gaze: [-0.7, 0.6], act: { mouth: 'oh' } },
       hold: { xp: 'happy', gaze: [-0.4, 0.5], act: { mouth: 'flat', lids: { l: [0.66, 0.7], r: [0.66, 0.7], arch: 0.8 } } },
