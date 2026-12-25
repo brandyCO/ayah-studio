@@ -48,6 +48,8 @@ function blaze(onM: (p: P3) => P2): string {
   const tip = onM([0, 0.6, 0.8]);
   return fill(poly(soften([...L, ...R.reverse()], 5)), '#F3DDBA') + fill(poly(soften(oval(tip[0], tip[1], 21, 13, 20), 2)), '#EBC6A6');
 }
+/** Each hiccup flaps the hanging ears up about their roots, a beat late (`ef`). */
+const EAR_FLAP = { by: 'ef', d: (_: V3, x: number, y: number): V3 => { const d = Math.sign(x) || 1, a = 0.75 * Math.max(0, Math.min(1, (Math.abs(x) - 50) / 20)); return [d * (y - 14) * a * 0.6, -d * (x - d * 60) * a, 0]; } };
 const FLEECE = new Egg([0, 98, -6], [80, 50, 62]);
 const TUFT = new Egg([0, -80, 2], [76, 35, 72]);
 /** The fat tail: a broad soft cushion of wool hanging behind the hips, below the fleece. */
@@ -86,6 +88,7 @@ const H1 = 3.0, H2 = 4.1, H3 = 5.2, PFF = 6.75, TINY = 8.2;
 const wob = (at: number, k: number): Move[] => [{ at, in: 0.09, feel: 'snap', to: { tw: k } }, { at: at + 0.11, in: 0.12, feel: 'snap', to: { tw: -0.7 * k } }, { at: at + 0.25, in: 0.14, feel: 'snap', to: { tw: 0.4 * k } }, { at: at + 0.41, in: 0.3, feel: 'pop', to: { tw: 0 } }];
 const hic = (at: number, up: number, fp: number, fpw = 1, hold = 0): Move[] => [
   ...wob(at + 0.16 + hold, 1),
+  { at: at + 0.06, in: 0.12, feel: 'snap', to: { ef: 1 } }, { at: at + 0.22 + hold, in: 0.3, feel: 'pop', to: { ef: -0.18 } }, { at: at + 0.6 + hold, in: 0.35, feel: 'soft', to: { ef: 0 } },
   { at, in: 0.07, feel: 'snap', to: { up, press: -0.1, tall: 1.08, hp: -12, hr: -4, s0: -8, s1: -8, a0: 128, b0: 210, a1: -32, b1: -60, heel0: 22, heel1: 22, fp, fpw } },
   { at: at + 0.1 + hold, in: 0.22, feel: 'soft', to: { up: 0, heel0: 0, heel1: 0 } },
   { at: at + 0.3 + hold, in: 0.08, feel: 'snap', to: { press: 0.07, tall: 0.95, hp: 4, s0: 4, s1: 4 } },
@@ -164,10 +167,10 @@ export const sheep: Costume = {
     const facing = z([0, 0, 100]) - z([0, 0, 0]) > -20;
     const muzzle = { name: 'muzzle', on: 'head', svg: mass([MUZZLE.outline(v, 18)], { c: '#A8653E', sh: '#5A2A12', op: 0.42, hi: '#D69A70' }, { dx: -7, dy: -7 }) + (facing ? blaze(onM) + nostrils + mouth : ''), deep: deepEgg(MUZZLE.o, MUZZLE.r, v), cell: 8 };
     const eyeP = { name: 'sheepEyes', on: 'head', svg: seen.map((e) => sheepEye(v, e)).join(''), cell: 8 };
-    return [{ name: 'earsBack', on: 'head', svg: back, cell: 10, box: [-230, -120, 460, 280] }, well, face, hood, tuft, muzzle, eyeP, { name: 'earsFront', on: 'head', svg: front, cell: 10, box: [-230, -120, 460, 280] }];
+    return [{ name: 'earsBack', on: 'head', svg: back, cell: 10, box: [-230, -160, 460, 320], morph: [EAR_FLAP] }, well, face, hood, tuft, muzzle, eyeP, { name: 'earsFront', on: 'head', svg: front, cell: 10, box: [-230, -160, 460, 320], morph: [EAR_FLAP] }];
   },
   play: {
-    open: OPEN, loop: LOOP, base: { lid: 0.1, tw: 0, wbf: 0, skf: 0, wck: 0, wbx: 0, wby: BR, wbs: 1, wsq: 1, fp: 1, fpw: 1 }, beats,
+    open: OPEN, loop: LOOP, base: { ef: 0, lid: 0.1, tw: 0, wbf: 0, skf: 0, wck: 0, wbx: 0, wby: BR, wbs: 1, wsq: 1, fp: 1, fpw: 1 }, beats,
     faces: {
       shy: { xp: 'happy', gaze: [-0.7, 0.4], act: { mouth: 'smile' } },
       pop: { xp: 'wow', gaze: [0.2, 0.3], act: { mouth: 'oh' } },
@@ -189,7 +192,7 @@ export const sheep: Costume = {
       { const [tx, ty] = F.view.at(FAT_TOP), w = C.tw, fs = C.fp * (1 + (C.fpw - 1) * 0.6); P.ft = mat(grown(turned(w * 7), fs * (1 + 0.07 * w), fs * (1 - 0.09 * w)), carry(P, F, [tx, ty])); }
       P.low = mat(grown(turned(0), 1, 1), [cx, gy, 0] as V3);
       P.pf = mat(grown(turned(0), C.fp * C.fpw, C.fp * (1 - (C.fpw - 1) * 0.3)), carry(P, F, [px, py + 30 * (C.fpw - 1)]));
-      q.p.wbf = C.wbf > 0.5 ? 1 : 0; q.p.flv = q.p.wbf && C.wbs > 0.95 ? 0 : 1; q.p.skf = C.skf > 0.5 ? 1 : 0; q.p.pfv = C.fp > 1.01 ? 1 : 0;
+      q.p.ef = C.ef; q.p.wbf = C.wbf > 0.5 ? 1 : 0; q.p.flv = q.p.wbf && C.wbs > 0.95 ? 0 : 1; q.p.skf = C.skf > 0.5 ? 1 : 0; q.p.pfv = C.fp > 1.01 ? 1 : 0;
       watch(q, [[0, 2], [H1, 1], [H3 + 0.5, 1]], [2.9, 7.6]);
     },
   },
