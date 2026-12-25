@@ -1,11 +1,11 @@
-// ROUGH IDEA B (25 Dec): he holds up a wau bulan, the Malay moon kite, as big as he is: his shape at 48 px.
+// IDEA B, take 2 (25 Dec): a wau bulan as big as he is stands behind his shoulder and pulls him; his shape at 48 px.
 // The Malay baju Melayu (outfit, man). One shape in plain black: a tall slim upright man, a stiff folded tanjak on his head
 // whose peak rises up and back like a fin, a short wrapped samping flaring at his hips over straight trousers, one hand up
 // at the tanjak's peak, the other on his hip. Emerald silk; the samping and the tanjak of one maroon songket woven with gold.
 // He is precise: everything about him is folded just so, heels together, chin up. He is the only clean-shaven man in the set.
 // It arrives the way a tanjak is made: a flat square of songket folds itself in three snaps, and he is under it.
 // Its joke: the last fold of the peak will not stay; he pinches it straight, it springs back; one exact tap, and it stays.
-import { Egg, Lathe, View, fill, leaf, line, mass, oval, poly, shift, soften, type P2, type P3, type Tone } from '../../costume3d';
+import { Egg, Lathe, View, fill, inside, leaf, line, mass, oval, poly, shift, soften, type P2, type P3, type Tone } from '../../costume3d';
 import { headShade } from '../common';
 import { COSTUME_KIT } from '../../figure';
 import { mat, type V3 } from '../../rig/skeleton';
@@ -29,8 +29,8 @@ const DEG = 20;
  *  of the tanjak, pinching it; his left on his hip. */
 const STANCE: Stance<SuitPose> = { deg: DEG, pose: {
   still: true, xp: 'happy', post: { hip: 3, chest: -9, hips: 0, shoulders: 0.04 },
-  arms: [{ s: [-30, 82, 0], e: [-78, 46, 10], h: [-100, -6, 16], ang: 3.0 }, { s: [30, 82, 0], e: [78, 74, 10], h: [96, 40, 30], ang: 3.0 }],
-  legs: [[[-13, 138, 2], [-15, 168, 6], [-15, 199, 8]], [[13, 138, 0], [15, 168, 4], [15, 199, 2]]], feet: [{ yaw: 40 }, { yaw: 18 }],
+  arms: [{ s: [-30, 82, 0], e: [-70, 100, 14], h: [-92, 76, 34], ang: 3.0 }, { s: [30, 82, 0], e: [84, 60, 6], h: [118, 22, 12], ang: 3.0 }],
+  legs: [[[-13, 138, 2], [-22, 166, 10], [-26, 194, 16]], [[13, 138, 0], [20, 168, 4], [26, 199, 2]]], feet: [{ yaw: 40 }, { yaw: 18 }],
   head: { turn: 10, tilt: -5, gaze: [0.3, -0.2] },
 } };
 
@@ -48,10 +48,9 @@ function tanjak(v: View) {
   //  back ones first, each fold's leading edge in gold, the tallest two banded with songket gold)
   const rim = (a: number, y = -60): P3 => { const r = (a * Math.PI) / 180; return [58 * Math.sin(r), y, 64 * Math.cos(r)]; };
   const folds: { a0: number; a1: number; top: P3; tone: Tone; bands: number; belly?: number }[] = [
-    { a0: -25, a1: 95, top: [40, -148, 10], tone: SONGKET, bands: 2, belly: 16 },
-    { a0: -55, a1: 70, top: [16, -112, 30], tone: FOLD, bands: 2 },
-    { a0: -80, a1: 55, top: [-8, -96, 36], tone: SONGKET, bands: 1 },
-    { a0: -120, a1: 15, top: [-32, -84, 32], tone: FOLD, bands: 0 },
+    { a0: -25, a1: 95, top: [34, -112, 14], tone: SONGKET, bands: 1, belly: 10 },
+    { a0: -55, a1: 70, top: [12, -94, 30], tone: FOLD, bands: 0 },
+        { a0: -120, a1: 15, top: [-32, -84, 32], tone: FOLD, bands: 0 },
   ];
   const lerp = (A: P2, B: P2, t: number): P2 => [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t];
   let peak = '', top = '', front = '', box: [number, number, number, number] = [0, 0, 1, 1];
@@ -103,7 +102,7 @@ function browed(art: string): string {
   for (const e of E) {
     const d = -Math.sign(+e[3]) || 1, X = (x: number) => +e[1] + +e[2] * (x + +e[3]), cx = d * 19.5;
     const inn = X(cx - d * 15), out = X(cx + d * 17), mid = X(cx + d * 2);
-    b += `<path d="M${n(inn)},${n(-30.5)}Q${n(mid)},${n(-37)} ${n(out)},${n(-32.5)}L${n(out)},${n(-29.8)}Q${n(mid)},${n(-32.6)} ${n(inn)},${n(-25.8)}Z" fill="#2A1A12"/>`;
+    b += `<path d="M${n(inn)},${n(-37)}Q${n(mid)},${n(-45)} ${n(out)},${n(-39)}L${n(out)},${n(-36.6)}Q${n(mid)},${n(-41.4)} ${n(inn)},${n(-34.4)}Z" fill="#2A1A12"/>`;
   }
   return art + b;
 }
@@ -178,24 +177,28 @@ function flopAt(t: number): number {
 }
 
 
-/** The wau bulan: a Malay moon kite, held up by its spine beside him. Upper wings wide, a round head, the crescent of the
- *  lower wings; deep red with gold and teal, a floral cut-out in the middle, a fringe of tassels along the crescent. */
+/** The wau bulan, as big as he is, standing behind his right shoulder and leaning into the wind: ONE solid outline
+ *  (wide wings, a narrow waist, the crescent below, a round head on top), one spine, a few large shapes of our own floral
+ *  pattern inside, a fringe of tassels under the crescent. Its line runs down to his hand. In the picture's own place. */
 function kiteArt(): string {
-  const X = 0, Y = 0, RED: Tone = { c: '#D23A3A', sh: '#6E1018', op: 0.5, hi: '#FF7A6E' }, TEAL: Tone = { c: '#1E9C8E', sh: '#0A4A44', op: 0.5 };
-  const G = (pts: P2[]) => poly(pts.map(([x, y]) => [X + x, Y + y] as P2));
-  const wings = soften([[0, -40], [72, -64], [116, -40], [84, -18], [26, -6], [0, 8], [-26, -6], [-84, -18], [-116, -40], [-72, -64]], 10);
-  const moon = `M${X - 92},${Y + 42}Q${X},${Y + 170} ${X + 92},${Y + 42}Q${X + 50},${Y + 78} ${X},${Y + 80}Q${X - 50},${Y + 78} ${X - 92},${Y + 42}Z`;
-  const head = poly(oval(X, Y - 74, 18, 16, 32)), waist = G(soften([[0, 0], [22, 30], [0, 60], [-22, 30]], 4));
-  const spine = `<path d="M${X},${Y - 92}L${X},${Y + 100}M${X - 112},${Y - 40}Q${X},${Y - 80} ${X + 112},${Y - 40}" stroke="#7A4A22" stroke-width="3.4" fill="none"/>`;
-  const flower = [0, 60, 120, 180, 240, 300].map((a) => { const r = (a * Math.PI) / 180; return fill(poly(oval(X + Math.cos(r) * 9, Y + 30 + Math.sin(r) * 9, 6, 6, 16)), GOLD); }).join('') + fill(poly(oval(X, Y + 30, 5, 5, 16)), '#FFF0BE');
-  const tassel = Array.from({ length: 9 }, (_, i) => { const t = i / 8, x = X - 88 + 176 * t, y = Y + 46 + 58 * Math.sin(Math.PI * t) + 8; return `<path d="M${x},${y}l${(t - 0.5) * 6},18" stroke="${GOLD}" stroke-width="3" stroke-linecap="round"/>`; }).join('');
-  return `<g transform="translate(-112,-70) scale(.72)">` + tassel + mass([moon], RED, { dx: -4, dy: -4, over: line(`M${X - 76},${Y + 54}Q${X},${Y + 128} ${X + 76},${Y + 54}`, GOLD, 3) })
-    + mass([G(wings)], RED, { dx: -5, dy: -4, over: line(G(soften([[0, -30], [66, -52], [100, -40], [76, -24], [24, -14], [0, -2], [-24, -14], [-76, -24], [-100, -40], [-66, -52]], 8)), GOLD, 3) + fill(G([[0, -36], [40, -46], [20, -22]]), TEAL.c) + fill(G([[0, -36], [-40, -46], [-20, -22]]), TEAL.c) })
-    + mass([waist], TEAL, { dx: -2, dy: -2 }) + flower + mass([head], RED, { dx: -2, dy: -2, over: line(head, GOLD, 2.4) }) + spine + '</g>';
+  const RED = '#D63A3E', RED_SH = '#7A1420', TEAL = '#1C9A8C', CREAM = '#FFF0D2';
+  const D = 'M0,-50Q62,-84 122,-44Q96,-16 36,-8Q18,8 20,28Q22,40 16,44Q62,52 104,16Q90,132 0,134Q-90,132 -104,16Q-62,52 -16,44Q-22,40 -20,28Q-18,8 -36,-8Q-96,-16 -122,-44Q-62,-84 0,-50Z';
+  const head = poly(oval(0, -66, 22, 20, 36));
+  const deco = inside(D, `<path d="${D}" transform="translate(5,7)" fill="${RED_SH}" fill-opacity=".35"/>`
+    + `<path d="M-100,-40Q-60,-64 -10,-40Q-50,-30 -100,-40Z M100,-40Q60,-64 10,-40Q50,-30 100,-40Z" fill="${TEAL}"/>`
+    + `<path d="M-92,30Q0,116 92,30Q80,96 0,106Q-80,96 -92,30Z" fill="${TEAL}"/>`
+    + `<path d="M-70,44Q0,104 70,44" stroke="${GOLD}" stroke-width="5" fill="none"/>`)
+    + line(D, GOLD, 3.2);
+  const petal = (a: number) => { const r = (a * Math.PI) / 180, x = Math.cos(r) * 13, y = 18 + Math.sin(r) * 13; return fill(poly(oval(x, y, 10, 10, 20)), GOLD); };
+  const flower = [0, 72, 144, 216, 288].map((a) => petal(a - 90)).join('') + fill(poly(oval(0, 18, 7, 7, 16)), CREAM);
+  const tassel = Array.from({ length: 11 }, (_, i) => { const t = i / 10, x = -100 + 200 * t, y = 16 + 118 * Math.sin(Math.PI * t) * 0.95 + 4; return `<path d="M${x},${y}l${(t - 0.5) * 8},20" stroke="${GOLD}" stroke-width="3.4" stroke-linecap="round"/>`; }).join('');
+  const spine = `<path d="M0,-88V136" stroke="#6A3A1A" stroke-width="3.6"/>`;
+  return `<g transform="translate(-70,-50) rotate(-8) scale(1.12)">` + tassel + fill(D, RED) + deco + spine + mass([head], { c: RED, sh: RED_SH, op: 0.4 }, { dx: -2, dy: -2, over: line(head, GOLD, 2.6) }) + flower + '</g>'
+    + `<path d="M-62,12Q-80,50 -86,70" stroke="#5A3A22" stroke-width="1.8" fill="none" stroke-opacity=".85"/>`;
 }
 export const malayB: Costume = {
   id: 'malayB', who: { body: 0, skin: SKIN_I, hair: 1, beard: 0 }, stance: STANCE, heads: [0, 30], swaps: [15],
-  film: { bg: 'F4C9F0', at: [-30, 12], high: 520 },
+  film: { bg: 'F4C9F0', at: [-48, 4], high: 540 },
   own(F) { return { cap: { on: 'head', at: F.inHead([0, -40, 0])[0] }, peakB: { on: 'cap', at: F.inHead(HINGE)[0] }, clothB: { on: 'world', at: [CL[0], CL[1], 0] }, kiteB: { on: 'world', at: [-112, -70, 0] } }; },
   body(f, F, k) {
     const v = F.view, H = F.pose, legs = H.legs, shade = headShade(f, v, F.pose, 2, 10), near = F.near, far = F.far;
@@ -229,9 +232,9 @@ export const malayB: Costume = {
       ankle(far), leg(far), shoe(far), ankle(near), leg(near), shoe(near),
       { name: 'neck', svg: fill(new Lathe([[36, 17, 17], [56, 19, 18]]).outline(v), SKIN.c), on: 'neck', cell: 40 },
       { name: 'baju', svg: baju, on: (p: V3) => F.trunk(p[1]), deep: deepLathe(BAJU, v), cell: 8, morph: [k.breath(0.02)] },
-      { name: 'samping', svg: samp, on: F.robe(0.3), deep: deepLathe(SAMPING, v), cell: 8 },
+      { name: 'samping', svg: samp, on: F.robe(0.3), deep: deepLathe(SAMPING, v), cell: 8, morph: [{ by: 'grown', d: (p: V3): V3 => { const w = Math.max(0, p[1] - 116) / 46; return [-w * w * 26 - w * 6, -w * w * 6, 0]; } }] },
       { name: 'collar', svg: coll, on: 'neck', cell: 40 },
-      { name: 'kite', svg: kiteArt(), on: 'kiteB', placed: true, cell: 12, deep: () => -80 },
+      { name: 'kite', svg: kiteArt(), on: 'kiteB', placed: true, cell: 12, deep: () => -120 },
       HEAD,
       ...arm(near),
       ...[0, 1, 2, 3].map((j): Piece => ({ name: `cloth${j}`, svg: clothArt(j), on: 'clothB', cell: 12, placed: true, when: { by: 'fold', is: j } })),
@@ -250,8 +253,9 @@ export const malayB: Costume = {
     ];
   },
   play: {
-    open: 0, loop: 2, base: { grown: 1, hat: 1, fold: 9, flop: 0 }, beats: [{ at: 0, in: 0.001, feel: 'soft', to: 'rest' }],
+    open: 0, loop: 2, base: { grown: 1, hat: 1, fold: 9, flop: 0 }, beats: [{ at: 0, in: 0.001, feel: 'soft', to: { roll: 7, px: 10, heel0: 18, hp: 10, hr: -8, hy: -6 } }, { at: 1.9, in: 0.08, feel: 'soft', to: 'rest' }],
     faces: {
+      joy: { xp: 'excited', gaze: [-0.7, -0.9], act: { mouth: 'cheer', lids: { l: [0, 0], r: [0, 0] } } },
       wait: { xp: 'happy', act: { mouth: 'smile', lids: { l: [0.8, 0.8], r: [0.8, 0.8], arch: 0.6, shut: true } } },
       proud: { xp: 'happy', gaze: [0.3, -0.2], act: { mouth: 'smile', lids: { l: [0.28, 0.2], r: [0.28, 0.2] } } },
       up: { xp: 'happy', gaze: [0.5, -0.9], act: { mouth: 'smile', lids: { l: [0.18, 0.12], r: [0.18, 0.12] } } },
@@ -261,7 +265,7 @@ export const malayB: Costume = {
       sly: { xp: 'aside', gaze: [0.9, -0.6], act: { mouth: 'side', lids: { l: [0.5, 0.35], r: [0.5, 0.35] } } },
       glee: { xp: 'excited', gaze: [0.2, -0.3], act: { mouth: 'cheer', lids: { l: [0.7, 0.7], r: [0.7, 0.7], arch: 1, shut: true } } },
     },
-    mood: [[0, 'up']],
+    mood: [[0, 'joy']],
     hands: [[[0, 'pinch']], [[0, 'open']]],
     own(q: Now) { const { p } = q; p.hat = 1; p.fold = 9; p.flop = 0; },
   },

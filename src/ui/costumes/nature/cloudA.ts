@@ -20,12 +20,12 @@ const DROP: Tone = { c: '#7FC4F5', sh: '#2C6FB8', op: 0.5, hi: '#D8F0FF' }, PAPE
 
 /** Only where his face sits and how the rim's puffs turn with his head: never drawn itself. */
 const SHELL = new Lathe([[-114, 0, 0, 0, -4], [-106, 46, 44, 0, -4], [-86, 76, 72, 0, -3], [-52, 96, 90, 0, -2], [-4, 102, 96, 0, 0], [40, 98, 90, 0, 2], [72, 80, 72, 0, 3], [94, 52, 46, 0, 3], [106, 0, 0, 0, 3]]);
-const HOOD = new Hood({ shell: SHELL, tone: WHITE, open: [50, 53, 10], rim: [56, 59, 9], rimTone: WHITE, lining: '#B4C3DD', well: '#C9D5EA', sh: [-18, -12] });
+const HOOD = new Hood({ shell: SHELL, tone: WHITE, open: [60, 64, 10], rim: [68, 72, 9], rimTone: WHITE, lining: '#DCE4F2', well: '#E6ECF7', sh: [-8, -6] });
 /** The cloud's body in the picture as it stands (a boy's size): ONE smooth outline, a few big soft lobes melted into each
  *  other (never a ring of separate balls, never a fleece of little curls), flat underneath. Made as a smooth union of
  *  shapes: each ray from its middle goes out to where the blended distance is zero. */
-const B = 132, MID: V3 = [0, 10, 0];
-const LOBES: [number, number, number][] = [[0, -82, 64], [-82, -44, 48], [86, -40, 46], [-146, 26, 52], [150, 32, 50]];
+const B = 108, MID: V3 = [0, 10, 0];
+const LOBES: [number, number, number][] = [[30, -100, 66], [-80, -52, 54], [100, -34, 52], [-152, 26, 58], [140, 34, 50], [-30, -64, 46]];
 function cloudPts(): P2[] {
   const box = (x: number, y: number) => { const qx = Math.abs(x) - 116, qy = Math.abs(y - 96) - 14; return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - 32; };
   const sd = (x: number, y: number) => { let k = 9, v = Math.exp(-box(x, y) / k); for (const [cx, cy, r] of LOBES) v += Math.exp(-(Math.hypot(x - cx, y - cy) - r) / k); return -k * Math.log(v); };
@@ -33,19 +33,19 @@ function cloudPts(): P2[] {
   for (let j = 0; j < 160; j++) {
     const a = (j / 160) * Math.PI * 2, dx = Math.cos(a), dy = Math.sin(a); let lo = 0, hi = 320;
     for (let n = 0; n < 30; n++) { const m = (lo + hi) / 2; if (sd(C[0] + dx * m, C[1] + dy * m) < 0) lo = m; else hi = m; }
-    out.push([(C[0] + dx * lo) * 0.94, Math.min(B, 10 + (C[1] + dy * lo - 10) * 0.92)]);
+    out.push([(C[0] + dx * lo) * 0.94, Math.min(B - 0.0006 * ((C[0] + dx * lo) * 0.94) ** 2, 10 + (C[1] + dy * lo - 10) * 0.92)]);
   }
   return out;
 }
 const CLOUD_D = curve(cloudPts(), true);
 /** Its eyes, on its crown above his face (in the picture), a third again bigger than before and round. */
-const EYES: P2[] = [[-23, -90], [23, -90]];
+const EYES: P2[] = [[-14, -112], [24, -114]];
 
 /** How he stands: square on his two short legs, feet apart, arms out a little from the cloud as if about to bounce. */
 const STANCE: Stance<SuitPose> = { deg: -8, kid: true, pose: {
   still: true, xp: 'happy', post: { hip: 4, chest: -2, hips: -0.05, shoulders: 0.06 },
   arms: [{ s: [-206, 30, 0], e: [-230, 70, 10], h: [-206, 126, 30] }, { s: [206, 30, 0], e: [228, 80, 14], h: [240, 92, 52] }],
-  legs: [[[-22, 152, 2], [-26, 176, 8], [-28, 199, 2]], [[22, 152, 0], [28, 176, 10], [32, 199, 6]]], feet: [{ yaw: 14 }, { yaw: 22 }],
+  legs: [[[-22, 140, 2], [-26, 170, 8], [-28, 199, 2]], [[22, 140, 0], [34, 160, 16], [40, 184, 8]]], feet: [{ yaw: 14 }, { yaw: 22 }],
   head: { x: 2, turn: 0, tilt: 3, gaze: [0, -0.2] },
 } };
 
@@ -57,7 +57,7 @@ const lobe = (i: number): [number, number, number] => { const [x, y, r] = LOBES[
  *  (the crown over its shoulders, its two big side puffs in front of the body). No small curls. */
 function cloudArt(storm: boolean): string {
   const D = CLOUD_D, id = `cg${gid++}`, [top, mid, low, sh, hi] = storm ? ['#BCC8DC', '#A3B1C9', '#76869F', '#3B4A6E', '#D3DCEA'] : ['#F7FAFF', '#DFE7F4', '#AEBFDC', '#5F77A8', '#FFFFFF'];
-  const grad = `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="-160" x2="0" y2="${B}"><stop offset="0" stop-color="${top}"/><stop offset=".42" stop-color="${top}"/><stop offset=".72" stop-color="${mid}"/><stop offset="1" stop-color="${low}"/></linearGradient></defs>`;
+  const grad = `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="-160" x2="0" y2="${B}"><stop offset="0" stop-color="${top}"/><stop offset=".4" stop-color="${top}"/><stop offset=".45" stop-color="${mid}"/><stop offset=".74" stop-color="${mid}"/><stop offset=".8" stop-color="${low}"/><stop offset="1" stop-color="${low}"/></linearGradient></defs>`;
   const disc = ([x, y, r]: [number, number, number], dx = 0, dy = 0, k = 1) => poly(oval(x + dx, y + dy, r * k, r * k, 64));
   // (a crease: the lobe's own edge, shaded just outside it on the side it lies over, clipped to a part of the picture)
   const crease = (i: number, dx: number, dy: number, cut: string) => { const L = lobe(i); return inside(cut, `<path d="${disc(L, dx, dy)}${disc(L)}" fill-rule="evenodd" fill="${sh}" fill-opacity=".13"/>`); };
@@ -94,6 +94,7 @@ function eyeArt(kind: number, look: number, lid: string, blush: string): string 
     const cheek = fill(poly(oval(x0 + d * 19, y + 21, 11, 6.5, 30)), blush, ' fill-opacity=".55"');
     if (kind === 3) return cheek + `<path d="M${x - 13},${y + 4}Q${x},${y - 12} ${x + 13},${y + 4}" stroke="${INK}" stroke-width="4.6" fill="none" stroke-linecap="round"/>`;
     if (kind === 4) return cheek + `<path d="M${x - 13},${y + 2}Q${x},${y + 8} ${x + 13},${y + 2}" stroke="${INK}" stroke-width="4.2" fill="none" stroke-linecap="round"/>`;
+    if ((kind as number) !== 1) return cheek + fill(poly(oval(x + look * 2, y, 6.4 * big, 8.4 * big, 30)), INK) + fill(poly(oval(x + look * 2 - 2, y - 3, 2.2, 2.6, 12)), '#FFFFFF');
     const white = poly(oval(x, y, rx, ry, 48)), ix = x + look * 4.2, iy = y + 2.5;
     let inner = fill(poly(oval(ix, iy, 10.4 * big, 12 * big, 40)), '#3E63A8') + fill(poly(oval(ix, iy + 1, 6.2 * big, 7.4 * big, 32)), '#1C2440')
       + fill(poly(oval(ix - 3.8, iy - 4.6, 3.6 * big, 3.9 * big, 20)), '#FFFFFF') + fill(poly(oval(ix + 3.6, iy + 4.2, 1.8 * big, 1.9 * big, 14)), '#FFFFFF');
@@ -157,14 +158,14 @@ const NOSE: P3 = [8, 26, 72];
 const LOBE_P: P2[] = [[-134, 30], [134, 30]], LOBE_A = [20, 160], LOBE_L = 135;
 let lid = 0;
 const spring = (x: number) => (x <= 0 ? 0 : x >= 1.6 ? 1 : 1 - Math.exp(-4 * x) * Math.cos(5 * x));
-function lobeArt(i: 0 | 1, storm: boolean): string {
+function lobeArt(i: 0 | 1, storm: boolean, rest = false): string {
   const [px, py] = LOBE_P[i], a = LOBE_A[i], g = `lg${lid++}`, [top, low, sh, hi] = storm ? ['#C4CFE1', '#8F9FB9', '#55658A', '#DCE4F0'] : ['#FBFDFF', '#C9D5E8', '#7F95BE', '#FFFFFF'];
   const flip = i ? ' scale(1,-1)' : '';
   const fill = storm ? '#D9E1EE' : '#EEF3FA', edge = storm ? '#EEF2F8' : '#FFFFFF', shade = storm ? '#7C8BA8' : '#B7C4DB';
   void g; void top; void low; void sh; void hi;
   const T = (dx: number, dy: number) => `<g transform="translate(${px + dx},${py + dy}) rotate(${a})${flip}">`;
   // one solid shadow on the body under the lobe, then the lobe in one flat, lighter colour with a soft top light
-  return T(3, 13) + `<ellipse cx="58" cy="0" rx="80" ry="46" fill="${shade}"/></g>` +
+  return (rest ? T(0, 0) + `<ellipse cx="62" cy="-12" rx="78" ry="44" fill="${shade}"/></g>` : T(3, 13) + `<ellipse cx="58" cy="0" rx="80" ry="46" fill="${shade}"/></g>`) +
     T(0, 0) + `<ellipse cx="58" cy="0" rx="80" ry="46" fill="${fill}"/>` +
     `<ellipse cx="50" cy="${i ? 18 : -18}" rx="56" ry="18" fill="${edge}" fill-opacity=".7"/></g>`;
 }
@@ -235,6 +236,7 @@ export const cloudA: Costume = {
       ...UNDER_RAIN.map(([, z], i): Art => ({ name: `under${i}`, svg: dropArt(at(`under${i}`)[0], at(`under${i}`)[1], z), on: `under${i}`, cell: 40, placed: true, when: { by: 'rain', is: 1 } })),
       ...UNDER_RAIN.map((_, i): Art => ({ name: `splash${i}`, svg: splashArt(at(`splash${i}`)[0], at(`splash${i}`)[1], 0.9), on: `splash${i}`, cell: 40, placed: true, when: { by: 'rain', is: 1 } })),
       // (the cloud's own arms: its side lobes curl forward round him and close below his face)
+      ...([0, 1] as const).flatMap((i) => [false, true].map((st): Art => ({ name: `lobe${i}${st ? 'S' : ''}R`, svg: lobeArt(i, st, true), on: `lobe${i}`, placed: true, cell: 10, deep: () => 70 + i, box: lobeBox(i), when: { by: 'lobe', is: 2, and: { by: 'storm', is: st ? 1 : 0 } } }))),
       ...([0, 1] as const).flatMap((i) => [false, true].map((st): Art => ({ name: `lobe${i}${st ? 'S' : ''}`, svg: lobeArt(i, st), on: `lobe${i}`, placed: true, cell: 10, deep: () => 70 + i, box: lobeBox(i), when: { by: 'lobe', is: 1, and: { by: 'storm', is: st ? 1 : 0 } } }))),
       ...([0, 1] as const).map((i): Art => ({ name: `lobe${i}W`, svg: lobeArt(i, false), on: `lobe${i}`, placed: true, cell: 10, deep: () => 70.5 + i, box: lobeBox(i), when: { by: 'lobe', is: 1, and: { by: 'storm', is: 1 } }, fade: 'w0' })),
       HEAD,
@@ -287,10 +289,10 @@ export const cloudA: Costume = {
       p.sag = Math.max(0, -swell); p.swell = Math.max(0, swell); p.squeeze = hug - (o > T.melt ? 0.75 * Math.exp(-(o - T.melt) / 0.2) * Math.sin(((o - T.melt) / 0.32) * Math.PI) : 0); { const w = ((t - OPEN) / LOOP) * Math.PI * 2 * 2; p.wob0 = Math.cos(w); p.wob1 = Math.sin(w); }
       { // (the lobes: they curl round him through below, close with a little overshoot, rock with him, then spring open)
         const cl = o < T.hug - 0.1 ? 0 : o < T.melt ? spring((o - T.hug + 0.1) / 0.42) : Math.max(0, 1 - soft((o - T.melt) / 0.26)), Rb = P.body;
-        p.lobe = 1; p.tuckside = 0; p.tuck = 1;
+        p.lobe = cl > 0.5 ? 1 : 2; p.tuckside = 0; p.tuck = 1;
         if (p.tuck) { p.hand0 = -1; p.hand1 = -1; }
         ([0, 1] as const).forEach((i) => {
-          const k = Math.max(0, cl), sL = 0.66 + 0.34 * Math.min(1, k), sW = 0.86 + 0.14 * Math.min(1, k), d = (1 - Math.min(1, k)) * (i ? -1 : 1) * 1.25, a = (LOBE_A[i] * Math.PI) / 180;
+          const k = Math.max(0, cl), sL = 0.6 + 0.4 * Math.min(1, k), sW = 0.86 + 0.14 * Math.min(1, k), d = (1 - Math.min(1, k)) * (i ? -1 : 1) * 2.25, a = (LOBE_A[i] * Math.PI) / 180;
           const ca = Math.cos(a), sa = Math.sin(a), cd = Math.cos(d), sd = Math.sin(d);
           // (in the picture: turn by d, then stretch sL along the lobe and sW across it)
           const S = [ca * ca * sL + sa * sa * sW, ca * sa * (sL - sW), ca * sa * (sL - sW), sa * sa * sL + ca * ca * sW];
