@@ -1,6 +1,6 @@
-// The Sheep (rare), worn by a boy. One clear shape: a lumpy cloud of wool from the neck to the knees, on thin dark legs that
-// knock at the knees; a charcoal face hood with a tuft of wool on top and two long ears out to the sides.
-// Wool white and charcoal, a pink inner ear. Its feeling: embarrassed. Its joke: he gets the hiccups, and each hiccup puffs
+// The Sheep (rare), worn by a boy: an Awassi, the sheep of our own region. One clear shape: a lumpy cloud of cream wool from
+// the neck to the knees, on thin chestnut legs that knock at the knees; a chestnut face hood with a curved nose, a paler
+// muzzle, long soft ears hanging down, a tuft of wool on top, and behind him the broad fat tail that wobbles a beat late. Its feeling: embarrassed. Its joke: he gets the hiccups, and each hiccup puffs
 // his wool bigger until only his eyes show. It arrives: a ball of wool alone; four thin dark legs drop out of it.
 import { Egg, Lathe, View, fill, mass, oval, poly, shift, soften, tube, type P2, type P3, type Tone } from '../../costume3d';
 import { headShade } from '../common';
@@ -9,14 +9,14 @@ import { grown, turned, type Frame, type Stance, type SuitPose } from '../kit/fr
 import { mat, type Mat, type V3 } from '../../rig/skeleton';
 import { Hood, hoodEye, legTube, openTo, padFoot, pinch, watch, woolCuff, type EyeSpec } from '../kit/parts';
 
-const WOOL: Tone = { c: '#FBF7EE', sh: '#8E87A8', op: 0.34, hi: '#FFFFFF' }, COAL: Tone = { c: '#3B3943', sh: '#121117', op: 0.45, hi: '#66636F' };
-const INK = '#16151B', PINK = '#F2A2B0', HOOF = '#1E1D24', WARM: P3 = [0.9, 0.88, 0.94];
+const WOOL: Tone = { c: '#F7EDD6', sh: '#9E8460', op: 0.34, hi: '#FFFAEC' }, COAL: Tone = { c: '#93502C', sh: '#40190A', op: 0.44, hi: '#C27E55' };
+const INK = '#2A140A', PINK = '#C98468', HOOF = '#3A2418', WARM: P3 = [0.96, 0.88, 0.78];
 
 /** Thin under the wool: the cloud is what you see. */
 const TORSO = new Lathe([[50, 22, 21], [64, 30, 28, 0, 0], [86, 34, 32, 0, 2], [108, 36, 35, 0, 3], [128, 36, 35, 0, 3], [146, 33, 31, 0, 2], [158, 24, 22, 0, 1], [164, 0, 0]]);
 const SKULL = new Lathe([[-92, 0, 0, 0, -2], [-86, 40, 40, 0, -2], [-72, 63, 61, 0, -1], [-48, 76, 72, 0, 0], [-14, 78, 74, 0, 2], [18, 73, 68, 0, 3], [42, 62, 56, 0, 4], [58, 49, 43, 0, 4], [66, 34, 29, 0, 3]]);
-const HOOD = new Hood({ shell: SKULL, tone: COAL, open: [50, 49, 9], rim: [59, 58, 4], rimTone: { ...COAL, c: '#4A4853', hi: '#77737F' }, lining: '#0E0D12', well: '#2A2830', dusk: WARM });
-const EYE: EyeSpec = { at: [42, -42, 58], r: 13, dir: [0.62, 0.02, 0.78], w: 10, h: 11, iris: '#2B2238', ball: { ...COAL, sh: '#0E0D12' }, lid: '#4E4B58', lit: '#5C5966', ink: INK, open: { glow: '#5A4E6E', pupil: '#0A090D' }, pupil: [0.36, 0.42] };
+const HOOD = new Hood({ shell: SKULL, tone: COAL, open: [50, 49, 9], rim: [59, 58, 4], rimTone: { ...COAL, c: '#A35E36', hi: '#CC8A60' }, lining: '#2A1206', well: '#5A2C14', dusk: WARM });
+const EYE: EyeSpec = { at: [42, -42, 58], r: 13, dir: [0.62, 0.02, 0.78], w: 10, h: 11, iris: '#2B1A10', ball: { ...COAL, sh: '#2A1206' }, lid: '#A0603A', lit: '#B06C44', ink: INK, open: { glow: '#7A4A2A', pupil: '#0A0604' }, pupil: [0.36, 0.42] };
 
 /** A cloud: round puffs laid over an egg, the ones facing us last; each puff its own small lit face. */
 function cloud(e: Egg, v: View, rows: number, r: number, puff = 1): string {
@@ -27,22 +27,29 @@ function cloud(e: Egg, v: View, rows: number, r: number, puff = 1): string {
       const t = ((j + (i % 2) * 0.5) / m) * Math.PI * 2, d: P3 = [c * Math.sin(t), lat, c * Math.cos(t)], p = e.pt(d, 0.96);
       if (v.z(d) < -0.35) continue;
       const [x, y] = v.at(p), k = r * puff * (0.86 + 0.14 * Math.sin(i * 5.1 + j * 2.3)), o = poly(soften(oval(x, y, k, k * 0.92, 14), 3));
-      const curl = (i * 7 + j * 3) % 5 !== 1 ? '' : `<path d="M${(x - k * 0.35).toFixed(1)},${(y + k * 0.1).toFixed(1)} q${(k * 0.15).toFixed(1)},${(-k * 0.45).toFixed(1)} ${(k * 0.5).toFixed(1)},${(-k * 0.25).toFixed(1)} q${(k * 0.2).toFixed(1)},${(k * 0.2).toFixed(1)} ${(-k * 0.1).toFixed(1)},${(k * 0.32).toFixed(1)}" fill="none" stroke="#D6D0E2" stroke-width="${(k * 0.08).toFixed(1)}" stroke-linecap="round"/>`;
+      const curl = (i * 7 + j * 3) % 5 !== 1 ? '' : `<path d="M${(x - k * 0.35).toFixed(1)},${(y + k * 0.1).toFixed(1)} q${(k * 0.15).toFixed(1)},${(-k * 0.45).toFixed(1)} ${(k * 0.5).toFixed(1)},${(-k * 0.25).toFixed(1)} q${(k * 0.2).toFixed(1)},${(k * 0.2).toFixed(1)} ${(-k * 0.1).toFixed(1)},${(k * 0.32).toFixed(1)}" fill="none" stroke="#D9C59E" stroke-width="${(k * 0.08).toFixed(1)}" stroke-linecap="round"/>`;
       S.push([v.z(p), mass([o], WOOL, { dx: -k * 0.42, dy: -k * 0.42 }) + curl]);
     }
   }
   return S.sort((a, b) => a[0] - b[0]).map((q) => q[1]).join('');
 }
-const MUZZLE = new Egg([0, -62, 78], [19, 31, 22], 22);
+const MUZZLE = new Egg([0, -60, 80], [19, 33, 23], 26);
 /** A sheep's eye seated in the head: dark, round, a heavy sleepy lid over its top half. */
 function sheepEye(v: View, at: P3): string {
   const [x, y] = v.at(at), w = 10, h = 9.5, ball = poly(oval(x, y, w, h, 18)), lidY = y - h * 0.05;
   const lid = `M${(x - w - 1).toFixed(1)},${lidY.toFixed(1)} A${w + 1},${h + 1} 0 0 1 ${(x + w + 1).toFixed(1)},${lidY.toFixed(1)} Z`;
-  return fill(ball, '#1B1A21') + fill(poly(oval(x + 1.5, y + 2, 5, 4.6, 12)), '#4A3F5E') + fill(poly(oval(x - 2.5, y + 1, 2.4, 2, 8)), '#FFFFFF', ' fill-opacity=".85"')
-    + `<path d="${lid}" fill="#55525E"/><path d="M${(x - w - 1.5).toFixed(1)},${lidY.toFixed(1)} Q${x.toFixed(1)},${(lidY + 2.5).toFixed(1)} ${(x + w + 1.5).toFixed(1)},${lidY.toFixed(1)}" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>`;
+  return fill(ball, '#1E120A') + fill(poly(oval(x + 1.5, y + 2, 5, 4.6, 12)), '#6A4428') + fill(poly(oval(x - 2.5, y + 1, 2.4, 2, 8)), '#FFFFFF', ' fill-opacity=".85"')
+    + `<path d="${lid}" fill="#A0603A"/><path d="M${(x - w - 1.5).toFixed(1)},${lidY.toFixed(1)} Q${x.toFixed(1)},${(lidY + 2.5).toFixed(1)} ${(x + w + 1.5).toFixed(1)},${lidY.toFixed(1)}" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>`;
 }
 const FLEECE = new Egg([0, 98, -6], [80, 50, 62]);
 const TUFT = new Egg([0, -80, -10], [70, 30, 66]);
+/** The fat tail: a broad soft cushion of wool hanging behind the hips, below the fleece. */
+const FAT_TOP: P3 = [0, 126, -48], LOBES = [-1, 1].map((d) => new Egg([d * 24, 152, -46], [32, 30, 22]));
+/** Two smooth lobes with a crease between them, a little warmer than the fleece, so it reads as its own shape. */
+function fatTail(v: View): string {
+  const [x0, y0] = v.at([0, 128, -40]), [x1, y1] = v.at([0, 176, -40]);
+  return mass(LOBES.map((e) => e.outline(v, 18)), { c: '#EEDDB6', sh: '#9E7E52', op: 0.36, hi: '#FFF6DE' }, { dx: -8, dy: -8, inner: `<path d="M${x0.toFixed(1)},${y0.toFixed(1)} Q${(x0 + 3).toFixed(1)},${((y0 + y1) / 2).toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)}" fill="none" stroke="#B8955F" stroke-width="3" stroke-linecap="round" stroke-opacity=".7"/>` });
+}
 
 /** Embarrassed: knees knocked in, toes turned in, one hand rubbing the back of his neck, the other tugging at his wool. */
 const STANCE: Stance<SuitPose> = { deg: -22, kid: true, pose: {
@@ -69,7 +76,9 @@ const OPEN = 2.6, LOOP = 9.0;
 /** On four thin legs under the ball: crouched, arms straight down as front legs. */
 const FOUR: Pose = { up: 0, py: 14, press: 0.04, tall: 0.95, hp: -20, a0: 141, b0: 266, a1: 28, b1: 144 };
 const H1 = 3.0, H2 = 4.1, H3 = 5.2, PFF = 6.75, TINY = 8.2;
+const wob = (at: number, k: number): Move[] => [{ at, in: 0.09, feel: 'snap', to: { tw: k } }, { at: at + 0.11, in: 0.12, feel: 'snap', to: { tw: -0.7 * k } }, { at: at + 0.25, in: 0.14, feel: 'snap', to: { tw: 0.4 * k } }, { at: at + 0.41, in: 0.3, feel: 'pop', to: { tw: 0 } }];
 const hic = (at: number, up: number, fp: number, fpw = 1, hold = 0): Move[] => [
+  ...wob(at + 0.16 + hold, 1),
   { at, in: 0.07, feel: 'snap', to: { up, press: -0.1, tall: 1.08, hp: -12, hr: -4, s0: -8, s1: -8, a0: 128, b0: 210, a1: -32, b1: -60, heel0: 22, heel1: 22, fp, fpw } },
   { at: at + 0.1 + hold, in: 0.22, feel: 'soft', to: { up: 0, heel0: 0, heel1: 0 } },
   { at: at + 0.3 + hold, in: 0.08, feel: 'snap', to: { press: 0.07, tall: 0.95, hp: 4, s0: 4, s1: 4 } },
@@ -111,7 +120,7 @@ const beats: Move[] = [
 ];
 
 export const sheep: Costume = {
-  own: (F) => { const [cx, gy] = spot(F), [bx, by] = F.view.at(BALL.o), [px, py] = F.view.at(PUFF_AT); return { wb: { on: 'world', at: [bx, by, 0] }, wsh: { on: 'world', at: [cx, gy, 0] }, low: { on: 'world', at: [cx, gy, 0] }, pf: { on: 'world', at: [px, py, 0] } }; },
+  own: (F) => { const [cx, gy] = spot(F), [bx, by] = F.view.at(BALL.o), [px, py] = F.view.at(PUFF_AT), [tx, ty] = F.view.at(FAT_TOP); return { ft: { on: 'world', at: [tx, ty, 0] }, wb: { on: 'world', at: [bx, by, 0] }, wsh: { on: 'world', at: [cx, gy, 0] }, low: { on: 'world', at: [cx, gy, 0] }, pf: { on: 'world', at: [px, py, 0] } }; },
   id: 'sheep', who: { body: 2, skin: 1, hair: 1, eyes: 2, brows: 0, cheeks: 1 }, stance: STANCE, heads: [0], swaps: [],
   film: { bg: '7DB8E8', at: [0, -10], high: 440 },
   body(f, F, k) {
@@ -123,6 +132,7 @@ export const sheep: Costume = {
     return [
       ...k.floor({ rx: 80 }),
       { name: 'ballShadow', svg: fill(poly(oval(cx, gy + 2, 100, 14, 24)), '#5E8FC0', ' fill-opacity=".55"'), on: 'wsh', placed: true, cell: 20, fade: 'wbf', box: [cx - 110, gy - 16, 220, 34] as [number, number, number, number] },
+      { name: 'fatTail', svg: fatTail(v), on: 'ft', placed: true, cell: 8, fade: 'flv', box: [-180, 90, 360, 130] },
       ...k.hand(1), k.arm(1, [12, 10.5, 9.5], COAL), cuff(1),
       { name: 'legFar', svg: mass([D[far]], COAL, { dx: -6, dy: -4, cast: [pinch(v, legs[far])] }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far),
       { name: 'legNear', svg: mass([D[near]], COAL, { dx: -6, dy: -4, cast: [pinch(v, legs[near])] }), on: (p) => F.leg(near, p[0], p[1]), cell: 7 }, foot(near),
@@ -137,21 +147,21 @@ export const sheep: Costume = {
   },
   head(f, v, k, s) {
     const z = (p: P3) => v.z(p);
-    const ears = [-1, 1].map((d) => { const e = new Egg([d * 108, 0, 6], [46, 15, 9], 0, d * -22, d * 28); return [z(e.o), mass([e.outline(v)], COAL, { dx: -4, dy: -3, inner: fill(new Egg([e.o[0] + d * 2, e.o[1] + 1, e.o[2] + 4], [33, 8, 3], 0, d * -22, d * 28).outline(v), PINK) })] as [number, string]; });
+    const ears = [-1, 1].map((d) => { const e = new Egg([d * 74, 4, 12], [15, 44, 10], 0, 0, d * 14); return [z(e.o), mass([e.outline(v)], COAL, { dx: -4, dy: -3, inner: fill(new Egg([e.o[0] + d * 1, e.o[1] + 2, e.o[2] + 5], [6, 30, 3], 0, 0, d * 14).outline(v), PINK) })] as [number, string]; });
     const [well, face, hood] = HOOD.pieces(f, v, {});
     const tuft = { name: 'tuft', on: 'head', svg: cloud(TUFT, v, 3, 23), deep: deepEgg(TUFT.o, TUFT.r, v), cell: 8, box: [-200, -220, 400, 260] as [number, number, number, number] };
     const back = ears.filter((e) => e[0] < 0).map((e) => e[1]).join(''), front = ears.filter((e) => e[0] >= 0).map((e) => e[1]).join('');
     const EYES: P3[] = [[-40, -64, 62], [40, -64, 62]], seen = EYES.filter((e) => z([e[0] * 1.6, e[1], e[2]]) > z([0, e[1], 0]) - 40);
     const onM = (p: P3) => v.at(MUZZLE.pt(p, 1)), [nx, ny] = onM([0, 0.72, 0.69]);
-    const nostrils = [-1, 1].map((d) => { const [x, y] = onM([d * 0.34, 0.62, 0.7]); return fill(poly(soften(oval(x, y, 3.6, 2.4, 10), 1)), '#121117'); }).join('');
+    const nostrils = [-1, 1].map((d) => { const [x, y] = onM([d * 0.34, 0.62, 0.7]); return fill(poly(soften(oval(x, y, 3.6, 2.4, 10), 1)), '#3A1A0C'); }).join('');
     const mouth = `<path d="M${(nx - 7).toFixed(1)},${(ny + 7).toFixed(1)} Q${nx.toFixed(1)},${(ny + 10).toFixed(1)} ${(nx + 7).toFixed(1)},${(ny + 7).toFixed(1)}" fill="none" stroke="#121117" stroke-width="2.4" stroke-linecap="round"/>`;
     const facing = z([0, 0, 100]) - z([0, 0, 0]) > -20;
-    const muzzle = { name: 'muzzle', on: 'head', svg: mass([MUZZLE.outline(v, 18)], { c: '#77727F', sh: '#3B3943', op: 0.4, hi: '#A39EAB' }, { dx: -7, dy: -7 }) + (facing ? nostrils + mouth : ''), deep: deepEgg(MUZZLE.o, MUZZLE.r, v), cell: 8 };
+    const muzzle = { name: 'muzzle', on: 'head', svg: mass([MUZZLE.outline(v, 18)], { c: '#A8653E', sh: '#5A2A12', op: 0.42, hi: '#D69A70' }, { dx: -7, dy: -7 }) + (facing ? nostrils + mouth : ''), deep: deepEgg(MUZZLE.o, MUZZLE.r, v), cell: 8 };
     const eyeP = { name: 'sheepEyes', on: 'head', svg: seen.map((e) => sheepEye(v, e)).join(''), cell: 8 };
     return [{ name: 'earsBack', on: 'head', svg: back, cell: 10, box: [-200, -120, 400, 160] }, well, face, hood, tuft, muzzle, eyeP, { name: 'earsFront', on: 'head', svg: front, cell: 10, box: [-200, -120, 400, 160] }];
   },
   play: {
-    open: OPEN, loop: LOOP, base: { lid: 0.1, wbf: 0, skf: 0, wck: 0, wbx: 0, wby: BR, wbs: 1, wsq: 1, fp: 1, fpw: 1 }, beats,
+    open: OPEN, loop: LOOP, base: { lid: 0.1, tw: 0, wbf: 0, skf: 0, wck: 0, wbx: 0, wby: BR, wbs: 1, wsq: 1, fp: 1, fpw: 1 }, beats,
     faces: {
       shy: { xp: 'happy', gaze: [-0.7, 0.4], act: { mouth: 'smile' } },
       pop: { xp: 'wow', gaze: [0.2, 0.3], act: { mouth: 'oh' } },
@@ -170,6 +180,7 @@ export const sheep: Costume = {
       const at: V3 = [free[0] + (held[0] - free[0]) * k, free[1] + (held[1] - free[1]) * k, 0], sx = C.wbs * (2 - C.wsq), sy = C.wbs * C.wsq;
       P.wb = mat(grown(turned(0), sx, sy), at);
       P.wsh = mat(grown(turned(0), (1 - k) * Math.max(0.3, 1 - (C.wby - BR) / 500) + k, 1), [at[0], gy, 0] as V3);
+      { const [tx, ty] = F.view.at(FAT_TOP), w = C.tw, fs = C.fp * (1 + (C.fpw - 1) * 0.6); P.ft = mat(grown(turned(w * 7), fs * (1 + 0.07 * w), fs * (1 - 0.09 * w)), carry(P, F, [tx, ty])); }
       P.low = mat(grown(turned(0), 1, 1), [cx, gy, 0] as V3);
       P.pf = mat(grown(turned(0), C.fp * C.fpw, C.fp * (1 - (C.fpw - 1) * 0.3)), carry(P, F, [px, py + 30 * (C.fpw - 1)]));
       q.p.wbf = C.wbf > 0.5 ? 1 : 0; q.p.flv = q.p.wbf && C.wbs > 0.95 ? 0 : 1; q.p.skf = C.skf > 0.5 ? 1 : 0; q.p.pfv = C.fp > 1.01 ? 1 : 0;
