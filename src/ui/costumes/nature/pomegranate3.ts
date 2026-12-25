@@ -48,8 +48,10 @@ const ss = (x: number) => { const u = Math.max(0, Math.min(1, x)); return u * u 
 /** On her toes the dress still falls to her shoes (param `drop`). */
 const DROP = { by: 'drop', d: (p: [number, number, number]): [number, number, number] => [0, 0, 0] };
 /** Pressed down, the bell goes wide and low (param `wide`); pulled up, narrow and long (negative). */
-const WIDE = { by: 'wide', d: (p: [number, number, number]): [number, number, number] => { const k = ss((p[1] - 70) / 110); return [p[0] * 0.34 * k, 0, p[2] * 0.2 * k]; } };
+const WIDE = { by: 'wide', d: (p: [number, number, number]): [number, number, number] => { const k = ss((p[1] - 70) / 110); return [p[0] * (p[0] > 0 ? 0.28 : 0.36) * k, 0, p[2] * 0.32 * k]; } };
 /** The hem in a soft wave, never a lampshade edge. */
+/** The seeds in the pouch jiggle. */
+const JIG = { by: 'jig', d: (p: [number, number, number]): [number, number, number] => [0, -2.6 * Math.sin(p[0] * 0.35 + p[2] * 0.2), 0] };
 const WAVE = { by: 'wave', d: (p: [number, number, number]): [number, number, number] => { const k = ss((p[1] - 176) / 20), th = Math.atan2(p[2], p[0]); return [0, k * 2 * Math.sin(th * 2.6 + 0.4), 0]; } };
 const GROUND = 199;
 
@@ -67,48 +69,81 @@ function crownArt(a: number): string {
   const neck = `M${P(Lf[Lf.length - 1])}` + [...R, ...Lf].map((q) => `L${P(q)}`).join('') + 'Z';
   const ring = `M${f(-19)},${f(4)}C${f(-19)},${f(-4)} ${f(19)},${f(-4)} ${f(19)},${f(4)}C${f(19)},${f(11)} ${f(-19)},${f(11)} ${f(-19)},${f(4)}Z`;
   const E = c[n], dE = r(a), ux = Math.sin(dE), uy = -Math.cos(dE), nx = -uy, ny = ux;
-  const open = Math.abs(a) < 30 ? 1 : Math.abs(a) < 45 ? 0.7 : 0.42;
+  const open = 1, pt = Math.max(0, Math.min(1, (Math.abs(a) - 25) / 35)), sg = a < 0 ? -1 : 1;
   const leaf = (off: number, spread: number, len: number, wd: number, curl: number) => {
     const d = r(a + spread * open), lx = Math.sin(d), ly = -Math.cos(d), mx = -ly, my = lx, x = E[0] + nx * off, y = E[1] + ny * off;
     const cu = curl * open, tx = x + lx * len + mx * cu, ty = y + ly * len + my * cu;
     const q = (X: number, Y: number) => `${f(X)},${f(Y)}`;
-    return `M${q(x + mx * wd, y + my * wd)}C${q(x + lx * len * 0.5 + mx * wd * 1.25, y + ly * len * 0.5 + my * wd * 1.25)} ${q(tx + mx * wd * 0.5 - lx * 5, ty + my * wd * 0.5 - ly * 5)} ${q(tx, ty)}C${q(tx - mx * wd * 0.35 - lx * 8, ty - my * wd * 0.35 - ly * 8)} ${q(x + lx * len * 0.5 - mx * wd * 0.9, y + ly * len * 0.5 - my * wd * 0.9)} ${q(x - mx * wd, y - my * wd)}Z`;
+    return `M${q(x + mx * wd, y + my * wd)}C${q(x + lx * len * 0.5 + mx * wd * 1.2, y + ly * len * 0.5 + my * wd * 1.2)} ${q(tx + mx * wd * 0.75 + lx * 1.5, ty + my * wd * 0.75 + ly * 1.5)} ${q(tx, ty)}C${q(tx - mx * wd * 0.75 + lx * 1.5, ty - my * wd * 0.75 + ly * 1.5)} ${q(x + lx * len * 0.5 - mx * wd * 1.0, y + ly * len * 0.5 - my * wd * 1.0)} ${q(x - mx * wd, y - my * wd)}Z`;
   };
   const MATTE: Tone = { ...CROWN, hi: '#C4304C' };
-  const back = [leaf(0, 0, 25, 7.5, 0)];
-  const front = [leaf(-7, -66, 23, 7.5, -7), leaf(-3.5, -30, 27, 8, -5), leaf(3.5, 30, 27, 8, 5), leaf(7, 66, 23, 7.5, 7)];
+  const mixA = (o: number, fold: number) => o + (fold - o) * pt;
+  /** Pointing: the middle leaf stretches into a finger along the bend; the four others fold back along the neck. */
+  const finger = leaf(0, 0, 25 + 19 * pt, 7.5 - 1.5 * pt, 0);
+  const fold = [[-7, -66, 23, -7, -162], [-3.5, -30, 27, -5, -146], [3.5, 30, 27, 5, 146], [7, 66, 23, 7, 162]] as const;
+  const front = fold.map(([o, sp, ln, cu, fs]) => leaf(o * (1 - 0.4 * pt), mixA(sp, fs), ln - 7 * pt, 7.5 - 0.8 * pt, cu * (1 - pt)));
+  const back = pt > 0.5 ? [] : [finger];
+  const fore = pt > 0.5 ? [finger] : [];
   const hx = E[0] + ux * 1.5, hy = E[1] + uy * 1.5;
   const hollow = `<ellipse cx="${f(hx)}" cy="${f(hy)}" rx="${f(9)}" ry="${f(3.6)}" transform="rotate(${a.toFixed(1)} ${f(hx)} ${f(hy)})" fill="#4A0616"/>`;
-  const tuft = Array.from({ length: 7 }, (_, i) => { const o = -6.3 + i * 2.1, h = 1.6 + (i % 2) * 1.6; return `<circle cx="${f(hx + nx * o + ux * h)}" cy="${f(hy + ny * o + uy * h)}" r="2.6" fill="${i % 2 ? '#FFD36A' : '#F0B03E'}" stroke="#9A5A10" stroke-width=".8"/>`; }).join('');
-  return mass([ring], MATTE, { dx: 2, dy: 3 }) + mass(back, { ...MATTE, c: '#7A0E26' }, { dx: 0, dy: 0 }) + mass([neck], MATTE, { dx: 3, dy: 3 }) + hollow + tuft + mass(front, MATTE, { dx: 3, dy: 3 });
+  const tuft = pt > 0.5 ? '' : Array.from({ length: 7 }, (_, i) => { const o = -6.3 + i * 2.1, h = 1.6 + (i % 2) * 1.6; return `<circle cx="${f(hx + nx * o + ux * h)}" cy="${f(hy + ny * o + uy * h)}" r="2.6" fill="${i % 2 ? '#FFD36A' : '#F0B03E'}" stroke="#9A5A10" stroke-width=".8"/>`; }).join('');
+  return mass([ring], MATTE, { dx: 2, dy: 3 }) + (back.length ? mass(back, { ...MATTE, c: '#7A0E26' }, { dx: 0, dy: 0 }) : '') + (pt > 0.5 ? mass(front, { ...MATTE, c: '#8A1030' }, { dx: 3, dy: 3 }) : '') + mass([neck], MATTE, { dx: 3, dy: 3 }) + hollow + tuft + (pt > 0.5 ? mass(fore, MATTE, { dx: 3, dy: 3 }) : mass(front, MATTE, { dx: 3, dy: 3 }));
 }
 /** The tilts drawn: every 15 degrees from -120 (pointing down at the floor on her left) to +60. */
 const CROWN_STEPS = Array.from({ length: 15 }, (_, i) => -150 + i * 15);
 /** One seed: a ruby drop with a highlight. */
 const seedSvg = (x: number, y: number, r: number, a = 0) => `<g transform="translate(${x},${y}) rotate(${a})"><path d="M0,${-r * 1.25}C${r * 0.9},${-r * 0.6} ${r},${r * 0.5} 0,${r}C${-r},${r * 0.5} ${-r * 0.9},${-r * 0.6} 0,${-r * 1.25}Z" fill="${SEED}" stroke="${INK}" stroke-width="1.4"/><ellipse cx="${-r * 0.3}" cy="${-r * 0.35}" rx="${r * 0.26}" ry="${r * 0.4}" fill="${SEEDHI}"/></g>`;
 /** The lost seed on the floor, shining. */
-const LOST: [number, number] = [-134, GROUND - 8];
-const lostArt = () => `<g><radialGradient id="pgGlow" gradientUnits="userSpaceOnUse" cx="${LOST[0]}" cy="${LOST[1]}" r="15"><stop offset="0" stop-color="#FFF6C8" stop-opacity=".75"/><stop offset=".45" stop-color="#FFF6C8" stop-opacity=".3"/><stop offset="1" stop-color="#FFF6C8" stop-opacity="0"/></radialGradient><circle cx="${LOST[0]}" cy="${LOST[1]}" r="15" fill="url(#pgGlow)"/>${seedSvg(LOST[0], LOST[1], 7, 30)}<path d="M${LOST[0] + 5},${LOST[1] - 13}l1.2,3 3,1.2 -3,1.2 -1.2,3 -1.2,-3 -3,-1.2 3,-1.2z" fill="#FFFFFF"/></g>`;
+const LOST: [number, number] = [-140, GROUND - 12];
+const lostArt = () => `<g><radialGradient id="pgGlow" gradientUnits="userSpaceOnUse" cx="${LOST[0]}" cy="${LOST[1]}" r="24"><stop offset="0" stop-color="#FFF6C8" stop-opacity=".8"/><stop offset=".45" stop-color="#FFF6C8" stop-opacity=".32"/><stop offset="1" stop-color="#FFF6C8" stop-opacity="0"/></radialGradient><circle cx="${LOST[0]}" cy="${LOST[1]}" r="24" fill="url(#pgGlow)"/>${seedSvg(LOST[0], LOST[1], 13, 30)}<path d="M${LOST[0] + 9},${LOST[1] - 24}l2.2,5.6 5.6,2.2 -5.6,2.2 -2.2,5.6 -2.2,-5.6 -5.6,-2.2 5.6,-2.2z" fill="#FFFFFF" stroke="#FFE7A0" stroke-width=".8"/></g>`;
 
-const OPEN = 0, LOOP = 6;
+const OPEN = 0, LOOP = 9;
 const FRAME = new Frame(STANCE, [-30, 0, 30], [-15, 15]);
 type Raw = { body: Record<string, number>; hands: [Reach?, Reach?] };
 /** 1: tilted, leaning away to her left, one hand pressing the crown straight (polite), the other out for balance.
  *  3: stretched, up on her toes, pulled up by the crown that springs up, one hand still holding it, the other trailing low. */
 const RAW: Raw[] = [
-  { body: { px: -10, py: 6, roll: -10, bend: -8, bend2: -4, hr: -6, hy: 4, tall: 0.97, x0: -26, x1: 20, heel1: 30 }, hands: [{ at: [-100, -34], on: 'world', z: 10 }, { at: [120, 96], on: 'world', z: -6 }] },
-  { body: { px: -4, py: 18, roll: 0, bend: 4, bend2: 2, hr: 2, hy: 0, tall: 0.86, x0: -30, x1: 30, heel0: 0, heel1: 0, y0: 0, y1: 0 }, hands: [{ at: [-34, -64], on: 'world', z: 12 }, { at: [26, -64], on: 'world', z: 12 }] },
+  // 0 push: her flat palm on the outside of the crown's bend, elbow bent, leaning into it
+  { body: { px: -10, py: 6, roll: -10, bend: -8, bend2: -4, hr: -8, hy: 4, tall: 0.97, x0: -26, x1: 20, heel1: 30 }, hands: [{ at: [-56, -44], on: 'world', z: 12 }, { at: [120, 96], on: 'world', z: -6 }] },
+  // 1 squash: both hands flat on top of the crown, pressing it down; the fruit goes wide and low
+  { body: { px: 0, py: 18, roll: 0, bend: 4, bend2: 2, hr: 2, hy: 0, tall: 0.86, x0: -30, x1: 30, heel0: 0, heel1: 0, y0: 0, y1: 0 }, hands: [{ at: [-20, -44], on: 'world', z: 16 }, { at: [14, -44], on: 'world', z: 16 }] },
+  // 2 spring: up on her toes, arms flung out
   { body: { px: -6, py: -36, roll: -6, bend: -6, bend2: -4, hr: -16, hy: -4, tall: 1.1, x0: -14, x1: 16, y0: -16, y1: -16, heel0: 60, heel1: 60 }, hands: [{ at: [-156, -36], on: 'world', z: 6 }, { at: [156, -26], on: 'world', z: -8 }] },
-  { body: { px: -30, py: -26, roll: -24, bend: -6, bend2: -4, hr: -10, hy: -4, tall: 0.97, x0: -14, x1: 40, y0: 0, y1: -40, heel0: 20, heel1: 10 }, hands: [{ at: [-132, 84], on: 'world', z: 8 }, { at: [110, -10], on: 'world', z: -6 }] },
+  // 3 reach: a tightrope reach on one leg, head up, the back leg high, the low hand well out in front
+  { body: { px: -30, py: -30, roll: -30, bend: -4, bend2: -2, hr: -22, hy: -6, tall: 0.98, x0: -12, x1: 46, y0: 0, y1: -74, heel0: 24, heel1: 10 }, hands: [{ at: [-150, 136], on: 'world', z: 8 }, { at: [112, -36], on: 'world', z: -6 }] },
+  // 4 pick: the fingertips on the seed
+  { body: { px: -32, py: 12, roll: -30, bend: -6, bend2: -2, hr: -20, hy: -6, tall: 0.95, x0: -12, x1: 46, y0: 0, y1: -60, heel0: 24, heel1: 10 }, hands: [{ at: [-150, 150], on: 'world', z: 8 }, { at: [112, -30], on: 'world', z: -6 }] },
+  // 5 flick: upright, the seed up between finger and thumb at her left shoulder
+  { body: { px: -4, py: 0, roll: -4, bend: -2, bend2: -2, hr: -4, hy: 0, tall: 1, x0: -20, x1: 22, y0: 0, y1: 0, heel0: 0, heel1: 20 }, hands: [{ at: [-116, 18], on: 'world', z: 8 }, { at: [126, 80], on: 'world', z: -6 }] },
+  // 6 pat: the near hand on the pouch, the far hand resting on the fruit's side, eyes closed
+  { body: { px: 2, py: 4, roll: 4, bend: 2, bend2: 0, hr: 4, hy: 2, tall: 0.98, x0: -22, x1: 22, y0: 0, y1: 0, heel0: 0, heel1: 0 }, hands: [{ at: [-110, 136], on: 'world', z: -4 }, { at: [92, 128], on: 'world', z: 12 }] },
+  // 8 calm: hands resting on the fruit's sides (start and end of the loop)
+  { body: { px: 0, py: 2, roll: 0, bend: 0, bend2: 0, hr: 0, hy: 0, tall: 1, x0: -22, x1: 22, y0: 0, y1: 0, heel0: 0, heel1: 0 }, hands: [{ at: [-110, 128], on: 'world', z: -4 }, { at: [100, 120], on: 'world', z: 4 }] },
+  // 7 pat, hand lifted
+  { body: { px: 2, py: 2, roll: 4, bend: 2, bend2: 0, hr: 4, hy: 2, tall: 0.99, x0: -22, x1: 22, y0: 0, y1: 0, heel0: 0, heel1: 0 }, hands: [{ at: [-110, 136], on: 'world', z: -4 }, { at: [94, 112], on: 'world', z: 12 }] },
 ];
 export const PG_POSES = RAW.map((r) => reach(FRAME, r.body, r.hands));
 const P = PG_POSES, at = (a: number, t: number, to: Move['to'], feel: Move['feel'] = 'soft'): Move => ({ at: a, in: t, feel, to });
-const beats: Move[] = [at(0.001, 0.01, 'rest'), at(0.6, 0.5, P[0]), at(2.0, 0.4, P[1]), at(3.0, 0.3, P[2]), at(4.2, 0.5, P[3]), at(5.4, 0.5, 'rest')];
+const beats: Move[] = [at(-1.2, 0.5, P[7]), at(0.85, 0.4, P[0]), at(2.05, 0.32, P[1]), at(3.2, 0.24, P[2]), at(4.4, 0.5, P[3]), at(5.1, 0.28, P[4]),
+  at(5.55, 0.4, P[5]), at(6.55, 0.35, P[6]), at(6.98, 0.12, P[8]), at(7.12, 0.12, P[6]), at(7.28, 0.12, P[8]), at(7.42, 0.14, P[6]), at(8.35, 0.5, P[7])];
 /** Where the crown points, degrees from straight up (positive: to her right, our left): 1 tipped to the seed though she presses; 3 straight up. */
-const TIPS: [number, number][] = [[0, 0], [0.6, 0], [1.1, -150], [1.7, -150], [2.0, 0], [3.8, 0], [4.4, -150], [5.0, -150], [5.5, 0], [5.9, 0]];
-const WIDES: [number, number][] = [[0, 0], [1.8, 0], [2.1, 1], [2.7, 1], [2.9, 0], [5.9, 0]];
+const TIPS: [number, number][] = [[0, -135], [1.02, -135], [1.36, -75], [1.5, -80], [1.62, -72], [1.72, -78], [1.82, -150], [1.94, -128], [2.04, -138], [2.12, -135],
+  [2.34, 0], [3.95, 0], [4.18, -150], [4.32, -128], [4.44, -138], [4.54, -135], [5.55, -135], [5.95, 62], [6.05, 52], [6.12, 60], [6.5, 60], [6.58, -12], [6.66, 12],
+  [6.74, -10], [6.82, 8], [6.9, -5], [6.98, 3], [7.06, 0], [7.4, 0], [8.05, 60], [8.32, 60], [8.78, -140], [8.88, -132], [9, -135]];
+/** squash of the crown: 1 pressed flat, below 0 stretched */
+const SQS: [number, number][] = [[0, 0], [2.32, 0], [2.42, 1], [3.2, 1], [3.3, -0.45], [3.4, 0.2], [3.5, -0.12], [3.6, 0.05], [3.7, 0], [9, 0]];
+const WIDES: [number, number][] = [[0, 0], [2.32, 0], [2.42, 1], [3.18, 1], [3.3, -0.25], [3.42, 0.12], [3.55, -0.05], [3.65, 0], [9, 0]];
+/** after each stop the fruit wobbles */
+const STOPS = [1.3, 4.95, 5.4, 6.0, 6.9, 7.2, 7.5];
+const wob = (t: number) => STOPS.reduce((w, s) => (t > s ? w + 0.07 * Math.exp(-(t - s) / 0.22) * Math.sin((2 * Math.PI * (t - s)) / 0.26) : w), 0);
+const inn = (t: number, a: number, b: number) => (t >= a && t < b ? 1 : 0);
+/** the seed: on the floor; in her hand; flicked into the pouch (click); then it hops out and rolls back to its place */
+const HANDT = 5.4, FLICK = 6.15, CLICK = 6.5, HOP = 8.4, LAND = 8.85;
+const POUCH: [number, number] = [86, 136], FLICKAT: [number, number] = [-86, -10];
+const arc = (a: [number, number], b: [number, number], k: number, h: number): [number, number] => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k - h * 4 * k * (1 - k)];
 const trk = (K: [number, number][], t: number) => { for (let i = 1; i < K.length; i++) if (t < K[i][0]) { const [a, x] = K[i - 1], [b, y] = K[i]; return x + (y - x) * ss((t - a) / (b - a)); } return 0; };
 const tipAt = (t: number) => trk(TIPS, t);
+const lin = (K: [number, number][], t: number) => { for (let i = 1; i < K.length; i++) if (t < K[i][0]) { const [a, x] = K[i - 1], [b, y] = K[i]; return x + (y - x) * ((t - a) / (b - a)); } return 0; };
 const TOP: [number, number, number] = [-6, -62, 0];
 
 export const pomegranate3: Costume = {
@@ -127,14 +162,14 @@ export const pomegranate3: Costume = {
     const freckles = [[-60, 100], [-30, 92], [-50, 140], [-18, 126], [12, 110], [-70, 128], [30, 150], [-36, 160], [52, 120], [6, 170], [-84, 150], [24, 84]].map(([th, y]) => GOWN.decal(th, y, oval(0, 0, 1.8, 1.4, 8), v)).join('');
     const deep2 = [GOWN.decal(30, 186, oval(0, 0, 120, 9, 28), v), GOWN.decal(118, 130, oval(0, 0, 26, 52, 24), v)];
     // (the pouch at her hip: half a pomegranate, open at the top, two rows of big seeds with one dark empty place; a wide cream strap)
-    const PTH = 46, PY = 146, bowl = GOWN.decal(PTH, PY, Array.from({ length: 21 }, (_, i) => { const t = Math.PI * (i / 20); return [-40 * Math.cos(t), 32 * Math.sin(t)] as [number, number]; }), v);
+    const PTH = 66, PY = 146, bowl = GOWN.decal(PTH, PY, Array.from({ length: 21 }, (_, i) => { const t = Math.PI * (i / 20); return [-40 * Math.cos(t), 32 * Math.sin(t)] as [number, number]; }), v);
     const pith = GOWN.decal(PTH, PY - 1, oval(0, 0, 40, 9, 28), v), inside = GOWN.decal(PTH, PY - 1, oval(0, 0, 35, 6.5, 28), v);
     const seedsAt: [number, number, boolean][] = [[-22, -5, true], [-8, -6, true], [6, -6, true], [20, -5, true], [-28, 0, true], [-14, 1, true], [0, 1, false], [14, 1, true], [28, 0, true]];
-    const seeds = seedsAt.map(([x, y, on]) => on ? fill(GOWN.decal(PTH + x * 0.5, PY + y, oval(0, 0, 6, 7.5, 12), v), SEED, ` stroke="${INK}" stroke-width="1.3"`) + fill(GOWN.decal(PTH + x * 0.5 - 1, PY + y - 2.4, oval(0, 0, 2, 2.4, 8), v), SEEDHI) : fill(GOWN.decal(PTH + x * 0.5, PY + y, oval(0, 0, 6, 6, 12), v), '#3A0614')).join('');
+    const seedsOf = (all: boolean) => seedsAt.map(([x, y, on]) => all || on ? fill(GOWN.decal(PTH + x * 0.5, PY + y, oval(0, 0, 6, 7.5, 12), v), SEED, ` stroke="${INK}" stroke-width="1.3"`) + fill(GOWN.decal(PTH + x * 0.5 - 1, PY + y - 2.4, oval(0, 0, 2, 2.4, 8), v), SEEDHI) : fill(GOWN.decal(PTH + x * 0.5, PY + y, oval(0, 0, 6, 6, 12), v), '#3A0614')).join('');
     const strap = GOWN.line([[-62, 60], [-22, 76], [16, 102], [PTH - 10, PY - 8]], v);
     const over = fill(blush, '#F09A5A', ' fill-opacity=".34"') + fill(blush2, '#F6B866', ' fill-opacity=".24"') + fill(lights, '#FF8A9C', ' fill-opacity=".38"') + `<path d="${ribs}" fill="none" stroke="${INK}" stroke-width="2.6" stroke-opacity=".55" stroke-linecap="round"/>` +
       fill(freckles, '#FFE2A0', ' fill-opacity=".75"') +
-      `<path d="${strap}" fill="none" stroke="#6A5A34" stroke-width="11" stroke-linecap="round"/><path d="${strap}" fill="none" stroke="${SCARF.c}" stroke-width="8" stroke-linecap="round"/>` + mass([bowl], { ...RUBY, c: '#C8203E', hi: '#F2B84A' }, { dx: 2, dy: 3 }) + fill(pith, PITH, ` stroke="${INK}" stroke-width="1.4"`) + fill(inside, '#6A0A20') + seeds;
+      `<path d="${strap}" fill="none" stroke="#6A5A34" stroke-width="11" stroke-linecap="round"/><path d="${strap}" fill="none" stroke="${SCARF.c}" stroke-width="8" stroke-linecap="round"/>` + mass([bowl], { ...RUBY, c: '#C8203E', hi: '#F2B84A' }, { dx: 2, dy: 3 }) + fill(pith, PITH, ` stroke="${INK}" stroke-width="1.4"`) + fill(inside, '#6A0A20');
     const gown = mass([GOWN.outline(v)], RUBY, { ...lit(B, 'cloth', RUBY, { k: 1 }), over, cast: [head], deep: deep2 });
     const S = turned(SKIRT, v, 0.36), skirt = mass([SKIRT.outline(v)], UNDER, { ...lit(S, 'cloth', UNDER, { k: 0.8 }) });
     const C = turned(CAPE, v, 0.36), cape = mass([CAPE.outline(v)], SCARF, { ...lit(C, 'cloth', SCARF, { k: 0.7 }), over: `<path d="${CAPE.line(Array.from({ length: 37 }, (_, i) => [-180 + i * 10, 90] as [number, number]), v)}" fill="none" stroke="${MINT.c}" stroke-width="6"/>` });
@@ -143,17 +178,21 @@ export const pomegranate3: Costume = {
     const cuff = (i: 0 | 1) => clothCuff(k, i, { tone: SCARF, trim: MINT.c, w: [16, 18.5], long: 12, back: 9 });
     return [
       ...k.floor({ rx: 84, tint: '#6A1030' }),
-      { name: 'lost', svg: lostArt(), on: 'lost', placed: true, cell: 6, box: [-260, 120, 200, 120] as [number, number, number, number] },
+      { name: 'lost', svg: lostArt(), on: 'lost', placed: true, cell: 6, box: [-260, 120, 200, 120] as [number, number, number, number], when: { by: 'seen', is: 1 } },
       leg(far), foot(far), leg(near), foot(near),
       { name: 'skirt', svg: skirt, on: (p) => F.trunk(p[1]), morph: [SKIRT_DROP], cell: 5 },
       { name: 'gown', svg: gown, deep: k.deep(deepLathe(GOWN, v)), on: (p) => F.trunk(p[1]), morph: [k.breath(), DROP, WIDE, WAVE], cell: 5 },
+      { name: 'pseeds', svg: seedsOf(false), on: (p) => F.trunk(p[1]), morph: [k.breath(), DROP, WIDE, JIG], cell: 4, when: { by: 'full', is: 0 } },
+      { name: 'pseedsF', svg: seedsOf(true), on: (p) => F.trunk(p[1]), morph: [k.breath(), DROP, WIDE, JIG], cell: 4, when: { by: 'full', is: 1 } },
       ...sleeve(far), ...k.hand(far, { k: 1, tone }), cuff(far),
       ...sleeve(near), ...k.hand(near, { k: 1, tone }), cuff(near),
       { name: 'cape', svg: cape, deep: k.deep(deepLathe(CAPE, v)), on: (p) => F.trunk(p[1]), cell: 5 },
       HEAD,
       // (the far hand again over the crown while it pushes the bent crown back: otherwise it is behind her hood)
-      ...k.hand(far, { k: 1, tone }).map((h) => ({ ...h, name: `${h.name}F`, when: { by: 'hf', is: 1, and: h.when } })),
       ...CROWN_STEPS.map((deg, i) => ({ name: `crown${i}`, svg: crownArt(deg), on: 'crownN', placed: true, cell: 5, box: [-110, -110, 220, 150] as [number, number, number, number], when: { by: 'ca', is: i } })),
+      { name: 'lostF', svg: lostArt(), on: 'lost', placed: true, cell: 6, box: [-260, 120, 200, 120] as [number, number, number, number], when: { by: 'fly', is: 1 } },
+      // (hands that press or push the crown are drawn again over it)
+      ...([far, near] as const).flatMap((i) => k.hand(i, { k: 1, tone }).map((h) => ({ ...h, name: `${h.name}O`, when: { by: i === 0 ? 'hov0' : 'hov1', is: 1, and: h.when } }))),
     ];
   },
   head(f, v) {
@@ -164,12 +203,27 @@ export const pomegranate3: Costume = {
   play: { open: OPEN, loop: LOOP, base: {}, beats, lag: {}, own(q) {
     // (the crown sits on the head and turns with it, then by its own tip)
     const H = q.P.head;
-        q.P.crownN = mat(Array.from(H).slice(0, 9), place(H, q.F.rests.head, TOP));
-    q.P.lost = mat([1, 0, 0, 0, 1, 0, 0, 0, 1], [0, 0, 0]);
-    q.p.hf = tipAt(q.t) < -60 ? 1 : 0; q.p.ca = Math.max(0, Math.min(14, Math.round((tipAt(q.t) + 150) / 15))); q.p.wave = 1; q.p.drop = ss(-(q.C.py ?? 0) / 14); q.p.wide = trk(WIDES, q.t);
+    const t = q.t, sq = lin(SQS, t), sx = 1 + 0.32 * sq, sy = 1 - 0.5 * sq, R = Array.from(H).slice(0, 9);
+    q.P.crownN = mat(R.map((v, i) => v * (i % 3 === 0 ? sx : i % 3 === 1 ? sy : 1)), place(H, q.F.rests.head, TOP));
+    const h0 = Array.from(q.P.hand0).slice(9) as number[];
+    const at2: [number, number] = t < HANDT || t >= LAND ? LOST : t < FLICK ? [h0[0] + 4, h0[1] + 4] : t < CLICK ? arc(FLICKAT, POUCH, (t - FLICK) / (CLICK - FLICK), 46) : t < HOP ? POUCH : arc(POUCH, LOST, ss((t - HOP) / (LAND - HOP)) * 0.15 + 0.85 * ((t - HOP) / (LAND - HOP)), 70);
+    q.P.lost = mat([1, 0, 0, 0, 1, 0, 0, 0, 1], [at2[0] - LOST[0], at2[1] - LOST[1], 0]);
+    q.p.seen = t < HANDT || t >= LAND ? 1 : 0; q.p.fly = (t >= HANDT && t < CLICK) || (t >= HOP && t < LAND) ? 1 : 0; q.p.full = t >= CLICK && t < HOP ? 1 : 0;
+    q.p.jig = (t > CLICK ? Math.exp(-(t - CLICK) / 0.3) * Math.sin((t - CLICK) * 40) : 0) + (t > HOP - 0.12 && t < HOP + 0.4 ? Math.exp(-Math.abs(t - HOP) / 0.12) * Math.sin((t - HOP) * 38) : 0) + (t > 6.98 && t < 7.7 ? 0.35 * Math.sin((t - 6.98) * 30) * Math.exp(-(t - 6.98) / 0.25) : 0);
+    q.p.hov0 = inn(t, 0.95, 1.86) || inn(t, 2.1, 3.3); q.p.hov1 = inn(t, 2.1, 3.3);
+    q.p.ca = Math.max(0, Math.min(14, Math.round((tipAt(t) + 150) / 15))); q.p.wave = 1; q.p.drop = ss(-(q.C.py ?? 0) / 14); q.p.wide = trk(WIDES, t) + wob(t);
   }, faces: {
-    kind: { xp: 'happy', act: { mouth: 'smile' } },
-    firm: { xp: 'think', act: { mouth: 'flat' } },
-    wow: { xp: 'wow', act: { mouth: 'oh' } },
-  }, mood: [[0, 'kind'], [1.9, 'firm'], [2.9, 'wow'], [5.6, 'kind']], hands: [[[0, 'flat'], [2.9, 'open']], [[0, 'open'], [1.9, 'flat'], [2.9, 'open']]] },
+    kind: { xp: 'happy', gaze: [0, 0], act: { mouth: 'smile' } },
+    look: { xp: 'think', gaze: [-0.55, -0.85], act: { mouth: 'side' } },
+    push: { xp: 'think', gaze: [-0.6, -0.9], act: { mouth: 'flat' } },
+    press: { xp: 'think', gaze: [0, -0.7], act: { mouth: 'flat', low: [0.6, 0.6] } },
+    wow: { xp: 'wow', gaze: [0, -0.9], act: { mouth: 'oh' } },
+    spot: { xp: 'wow', gaze: [-0.8, 0.5], act: { mouth: 'oh' } },
+    reach: { xp: 'think', gaze: [-0.8, 0.6], act: { mouth: 'side' } },
+    glad: { xp: 'happy', gaze: [-0.6, -0.2], act: { mouth: 'smile' } },
+    rest: { xp: 'peace', gaze: [0, 0], act: { mouth: 'smile', lids: { l: [0.85, 0.85], r: [0.85, 0.85], shut: true } } },
+    peek: { xp: 'happy', gaze: [0.7, -0.7], act: { mouth: 'flat', lids: { l: [0.88, 0.88], r: [0.12, 0.28], shut: true } } },
+    oops: { xp: 'wow', gaze: [-0.7, 0.4], act: { mouth: 'oh' } },
+  }, mood: [[0, 'kind'], [0.45, 'look'], [1.0, 'push'], [2.05, 'press'], [3.2, 'wow'], [4.3, 'spot'], [4.6, 'reach'], [5.42, 'glad'], [6.55, 'rest'], [8.1, 'peek'], [8.42, 'oops'], [8.72, 'kind']],
+  hands: [[[0, 'open'], [0.85, 'flat'], [3.2, 'open'], [5.1, 'pinch'], [6.15, 'open'], [6.6, 'flat'], [8.35, 'open']], [[0, 'open'], [2.0, 'flat'], [3.2, 'open'], [6.5, 'flat'], [8.35, 'open']]] },
 };
