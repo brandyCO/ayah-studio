@@ -40,6 +40,17 @@ const STANCE: Stance<SuitPose> = { deg: DEG, pose: {
   head: { turn: 10, tilt: -4, gaze: [0, 0] },
 } };
 
+/** Beat 1, fanning: weight over her near foot, leaning in to the burner, fanning with an open hand, the other on her hip;
+ *  pleased with herself. The smoke has already turned away behind her head. */
+const FAN: Pose = { w0: 30, w1: -30, s0: 0, s1: 0, a0: 158, b0: 104, u0: 36, f0: 30, a1: 18, b1: -16, u1: 40, f1: 34, roll: 9, bend: 4, bend2: 2, twist: 0, flare: 0, hy: -8, hr: 10, hp: 2,
+  heel0: 34, heel1: 0, x0: -6, x1: 0, y0: 0, y1: 0, px: 14, py: 0, tall: 1 };
+/** Beat 2, the tap: the smoke touches her far shoulder first; she answers late, body still leaning to the burner, head
+ *  whipped round over her shoulder, the hand jumping up open, the far foot off the floor. */
+const SPOT: Pose = { w0: -40, w1: 0, s0: 4, s1: 0, a0: 150, b0: 168, u0: 36, f0: 30, a1: 68, b1: 96, u1: 40, f1: 34, roll: 6, bend: 2, bend2: -2, twist: -6, flare: 0, hy: -40, hr: -12, hp: -4,
+  heel0: 40, heel1: 0, x0: -12, x1: 0, y0: -16, y1: 0, px: 10, py: -2, tall: 1 };
+/** Beat 4, the sigh: it plays ahead of her over the burner; she sags onto her far foot, arms hanging, the near toe resting. */
+const SIGH: Pose = { w0: 10, w1: -10, s0: -3, s1: -3, a0: 100, b0: 106, u0: 31, f0: 25, a1: 82, b1: 76, u1: 31, f1: 25, roll: -8, bend: 14, bend2: 8, twist: 8, flare: 0, hy: -14, hr: 18, hp: 16,
+  heel0: 0, heel1: 44, x0: 0, x1: 12, y0: 0, y1: 0, px: -14, py: 3, tall: 0.98 };
 /** Turning after the smoke: the widest picture. Mid-turn, the dress a bell, one arm up and caught in the shawl, the other
  *  wound across her, a foot off the floor under the hem. */
 const SPIN: Pose = { w0: 0, w1: 0, s0: 0, s1: 0, a0: 146, b0: 152, u0: 40, f0: 34, a1: -8, b1: -22, u1: 40, f1: 34, roll: -8, bend: -6, bend2: -4, twist: 8, flare: 1, hy: -26, hr: -12, hp: 6,
@@ -62,9 +73,12 @@ function bellSleeve(k: { F: Frame }, i: 0 | 1, name: string, when: object): Piec
   return { name, svg, on: `fore${i}`, cell: 40, placed: true, when } as Piece;
 }
 
-const T = { spin: 1.0, card: 3.0, back: 5.0, end: 6.0 };
+const T = { fan: 0.6, spot: 2.0, spin: 3.4, sigh: 5.0, card: 6.6, back: 8.6, end: 9.6 };
 const beats: Move[] = [
+  { at: T.fan, in: 0.4, feel: 'soft', to: FAN },
+  { at: T.spot, in: 0.3, feel: 'soft', to: SPOT },
   { at: T.spin, in: 0.4, feel: 'soft', to: SPIN },
+  { at: T.sigh, in: 0.5, feel: 'soft', to: SIGH },
   { at: T.card, in: 0.4, feel: 'soft', to: CARD },
   { at: T.back, in: 0.5, feel: 'soft', to: 'rest' },
 ];
@@ -147,7 +161,16 @@ function cardSmoke() {
   const TP: P2[] = [[-54, 124], [-44, 116], [-35, 106], [-31, 95], [-36, 87], [-45, 88], [-47, 96], [-42, 100]];
   const tip2 = puffRibbon(TP, (u) => 7.5 - 5 * u ** 0.8, [[0.35, 0.18, 0.25]], [-30, -50, 0.94], 80);
   const tip = `<defs><clipPath id="smkTip"><path d="M-70,88 L4,88 L4,160 L-70,160Z"/></clipPath></defs><g clip-path="url(#smkTip)">${front.replace(/smk150/g, 'smkT')}</g>`;
-  return { front, tip: tip2, ring: puffRibbon(R, rw, rb, [-110, -160, 0.94]) };
+  const F1: P2[] = [[151, 114], [146, 100], [153, 86], [146, 72], [140, 56], [124, 36], [96, 14], [60, -6], [20, -20], [-20, -28], [-60, -26], [-96, -14], [-120, 4], [-128, 24], [-118, 38], [-106, 34], [-108, 26]];
+  const F2: P2[] = [[149, 114], [146, 98], [152, 82], [140, 62], [112, 40], [70, 26], [20, 18], [-30, 22], [-56, 34], [-66, 52], [-63, 68], [-52, 78], [-38, 77], [-33, 68], [-38, 62]];
+  const F2T: P2[] = [[-66, 58], [-62, 70], [-52, 78], [-38, 77], [-33, 68], [-38, 62]];
+  const F4: P2[] = [[153, 114], [146, 98], [155, 82], [168, 68], [188, 62], [204, 50], [200, 34], [186, 32], [182, 44], [194, 52], [212, 44], [224, 26], [222, 8], [210, 2], [204, 10]];
+  const thin = (u: number) => (u < 0.5 ? 2 + 10 * (u / 0.5) ** 0.8 : u < 0.8 ? 12 : 12 - 9 * ((u - 0.8) / 0.2) ** 0.7);
+  const bb: [number, number, number][] = [[0.22, 0.06, 0.5], [0.36, 0.08, 0.6], [0.52, 0.07, 0.5], [0.66, 0.08, 0.6], [0.8, 0.06, 0.45]];
+  const fan = puffRibbon(F1, thin, bb, [-60, -130, 0.92]), spot = puffRibbon(F2, thin, bb, [-40, -110, 0.94]);
+  const spotTip = puffRibbon(F2T, (u) => 10 - 7 * u ** 0.8, [[0.4, 0.2, 0.3]], [-80, -110, 0.94], 60).replace(/smk-66/g, 'smkS');
+  const sigh = puffRibbon(F4, thin, bb, [170, 230, 0.9]);
+  return { fan, spot, spotTip, sigh, front, tip: tip2, ring: puffRibbon(R, rw, rb, [-110, -160, 0.94]) };
 }
 /** The turned face keeps its pupils where the turn puts them (a little up); `gaze` slides them inside their whites: [right, down], -1..1. */
 function glance(svg: string, g?: [number, number]) {
@@ -219,7 +242,7 @@ export const somaliC: Costume = {
     return [
       ...k.floor({ rx: 84 }),
       { name: 'stool', svg: stoolArt(150), on: 'world', cell: 8, placed: true },
-      world('smokeRing', SM.ring, 1),
+      world('smokeRing', SM.ring, 1), world('smokeFan', SM.fan, 3), world('smokeSpot', SM.spot, 4),
       { name: 'hangEnd', svg: hangEnd, on: (p: V3) => F.trunk(p[1]), cell: 8, placed: true },
       ...arm(far, 'b', 0, undefined, 'sleeveK'),
       { name: 'inside', svg: inside, on: F.robe(0.25), cell: 8, placed: true, morph: [flare] },
@@ -233,7 +256,7 @@ export const somaliC: Costume = {
       HEAD,
       ...arm(near, '', 0, undefined, 'sleeveK'), ...ends(near, 'h'), ...ends(far, 'h2'), ...armF(far), ...armF(near),
       world('capeFold', `<path d="M13,78 C15,88 15,96 20,103 C26,111 38,113 44,108 C34,100 28,88 26,76 Z" fill="${SHAWL.c}"/><path d="M13,78 C15,88 15,96 20,103 C26,111 38,113 44,108" fill="none" stroke="${SHAWL.ink}" stroke-width="1.7" stroke-linecap="round"/><path d="M22,84 C23,92 25,98 29,102" fill="none" stroke="${SHAWL.sh}" stroke-opacity="0.45" stroke-width="2.2" stroke-linecap="round"/>`, 2),
-      world('smokeTip', SM.tip, 2),
+      world('smokeTip', SM.tip, 2), world('smokeSpotTip', SM.spotTip, 4), world('smokeSigh', SM.sigh, 5),
     ];
   },
   head(f, v) {
@@ -253,15 +276,19 @@ export const somaliC: Costume = {
     open: 0, loop: T.end, base: { flare: 0 }, beats,
     faces: {
       warm: { xp: 'happy', gaze: [0, 0] },
+      fan: { xp: 'happy', gaze: [0.8, 0.6], act: { mouth: 'smile', low: [0.5, 0.5], lids: { l: [0.35, 0.35], r: [0.35, 0.35], arch: 0.7 }, smooth: true } },
+      spot: { xp: 'happy', gaze: [-1, 0.7], act: { mouth: 'oh', low: [0, 0], smooth: true } },
+      sigh: { xp: 'happy', gaze: [0.9, -0.3], act: { mouth: 'puff', low: [0.2, 0.2], lids: { l: [0.5, 0.5], r: [0.5, 0.5], arch: 0.2 }, smooth: true } },
       spin: { xp: 'happy', gaze: [0.9, 0.2], act: { mouth: 'cheer', low: [0.3, 0.3], smooth: true } },
       card: { xp: 'happy', gaze: [1, 0.5], act: { mouth: 'smile', low: [0.45, 0.45], lids: { l: [0.18, 0.18], r: [0.18, 0.18], arch: 0.6 }, smooth: true } },
     },
-    mood: [[0, 'warm'], [T.spin, 'spin'], [T.card, 'card'], [T.back, 'warm']],
-    hands: [[[0, 'flat'], [T.spin, 'flat'], [T.card, 'fist'], [T.back, 'flat']], [[0, 'flat'], [T.spin, 'flat'], [T.card, 'flat'], [T.back, 'flat']]],
+    mood: [[0, 'warm'], [T.fan, 'fan'], [T.spot, 'spot'], [T.spin, 'spin'], [T.sigh, 'sigh'], [T.card, 'card'], [T.back, 'warm']],
+    hands: [[[0, 'flat'], [T.fan, 'fist'], [T.spot, 'flat'], [T.spin, 'flat'], [T.sigh, 'flat'], [T.card, 'fist'], [T.back, 'flat']], [[0, 'flat'], [T.fan, 'flat'], [T.spot, 'flat'], [T.spin, 'flat'], [T.sigh, 'flat'], [T.card, 'flat'], [T.back, 'flat']]],
     own(q: Now) {
       const { t, C, p } = q; p.flare = C.flare;
-      p.cardK = t > T.card + 0.3 && t < T.back ? 1 : 0; p.spinK = t > T.spin + 0.3 && t < T.card ? 1 : 0; p.sleeveK = p.cardK || p.spinK ? 1 : 0;
-      p.still = t > T.spin + 0.3 && t < T.card ? 1 : t > T.card + 0.3 && t < T.back ? 2 : 0;
+      p.cardK = t > T.card + 0.3 && t < T.back ? 1 : 0; p.spinK = t > T.spin + 0.3 && t < T.sigh ? 1 : 0; p.sleeveK = p.cardK || p.spinK ? 1 : 0;
+      const at = (a: number, b: number) => t > a + 0.25 && t < b;
+      p.still = at(T.fan, T.spot) ? 3 : at(T.spot, T.spin) ? 4 : at(T.spin, T.sigh) ? 1 : at(T.sigh, T.card) ? 5 : at(T.card, T.back) ? 2 : 0;
     },
   },
 };
