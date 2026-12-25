@@ -492,7 +492,9 @@ function complete(R: DayRig): Moment {
     b(0.34, 0.2, { cheek: 0.6, wide: 0.25 }, 'soft'),
   ];
   // ---- the accent, then the breath out (the hip and the curve stay, softer)
-  const out = (a: number, more: Pose = {}): Beat<Ch> => b(0.66, 0.32, plus({ tall: 0.996, press: 0, px: sd * HB * 0.85, ...more }, hip(a)), 'soft');
+  // (the hips stay where the step put them: only the chest and arms breathe out, so nothing drifts once she has landed)
+  const still = who === 'boy' ? sd * HB : sd * HB + 11 * dir * { man: 0.9, woman: 1.1, girl: -0.9 }[who as 'man'] * k;
+  const out = (a: number, more: Pose = {}): Beat<Ch> => b(0.66, 0.32, { ...plus({ tall: 0.996, press: 0, ...more }, hip(a)), px: still }, 'soft');
   // (his fist comes up the outside and stops beside his shoulder: firm, no swing across the chest; the shoulder drops with it)
   if (who === 'man') beats.push(b(0.28, 0.15, { ...armTo(S, n, yes[0], yes[1], { w: 0 }) }, 'soft', { [`a${n}`]: 0, [`b${n}`]: 0.02 } as Partial<Record<Ch, number>>), b(0.44, 0.08, { [`s${n}`]: 2 } as Pose, 'snap'), b(0.5, 0.2, { hp: 9 }, 'soft'), b(0.72, 0.26, { hp: -1 }, 'soft'), out(0.8, { hp: -1 }));
   if (who === 'woman') beats.push(b(0.48, 0.24, { hp: 11, bend2: 4 * fc }, 'soft'), out(1, { hp: 3, bend2: 3.4 * dir, ...armTo(S, f, 18, 44, { w: -20 }) }));
