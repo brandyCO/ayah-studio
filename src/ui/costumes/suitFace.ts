@@ -12,8 +12,8 @@ export interface Acting {
    *  `side`, small and sulky (`pout`), not sure of itself (`wobble`): on top of 'think'. */
   mouth?: 'cheer' | 'gasp' | 'part' | 'oh' | 'blow' | 'puff' | 'grit' | 'grin' | 'worry' | 'sob' | 'smile' | 'flat' | 'side' | 'pout' | 'wobble';
   /** How far each upper lid is down, at the nose and at the outer corner (0 open, 1 shut), and how much its line is arched;
-   *  `shut`: there it closes. */
-  lids?: { l: [number, number]; r: [number, number]; arch?: number; shut?: boolean };
+   *  `shut`: there it closes; `tight`: squeezed shut, an arrow towards the nose (a sneeze, a breath held, a hard push). */
+  lids?: { l: [number, number]; r: [number, number]; arch?: number; shut?: boolean; tight?: boolean };
   /** How far the cheeks push each lower lid up (0..1): a smile that reaches the eyes, or a hard squint. */
   low?: [number, number];
   /** A young face: no crease over a lowered lid, no line under a raised cheek (they make her old). */ smooth?: boolean;
@@ -69,6 +69,12 @@ function lidOf(d: -1 | 1, cx: number, X: (x: number) => number, [inn, out]: [num
   return { skin: poly([...dome, ...edge.slice().reverse()]), fold: !smooth && down > 0.15 && !(shut && arch > 0.5) ? leaf(fold, 2 * down, true) : '', edge: rope(L, [...run.map((r) => r[1]), 0.5]) };
 }
 
+/** An eye squeezed shut: two strokes that meet at the nose's side, thickest there. */
+function squeezed(d: -1 | 1, cx: number, X: (x: number) => number): string {
+  const P: P2[] = [], W: number[] = [], at: P2[] = [[14, -9.5], [2, -4.4], [-9.5, 1.2], [1, 4.8], [12, 7.4]];
+  for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) { const u = i / 6, t = (j + u) / 4; P.push([X(cx + d * (at[j][0] + (at[j + 1][0] - at[j][0]) * u)), at[j][1] + (at[j + 1][1] - at[j][1]) * u]); W.push(0.7 + 2.2 * Math.sin(Math.PI * t) ** 0.8); }
+  return rope([...P, [X(cx + d * 12), 7.4]], [...W, 0.6]);
+}
 /** The head `h` (figure.ts, turned `deg`) under the suit's light: the same skin, beard and nose, each with its lit edge and
  *  its one hard shade, and the hood's shade over the brow (`gloom`; '' for a bare head: his ears and his hair stay). All of that is laid under his eyes: they stay clear. */
 export function suitFace(h: string, f: Fig, deg: number, gloom: string, act: Acting = {}): string {
@@ -99,9 +105,9 @@ export function suitFace(h: string, f: Fig, deg: number, gloom: string, act: Act
     after = after.replace(/<\/g><\/g>$/, `${whole.map((d) => inside(d, fill(d, hair) + fill(dark, hairDark))).join('')}</g></g>`);
   }
   if (act.lids || act.low || act.brow) {
-    const { l, r, arch = 0, shut = false } = act.lids ?? { l: [0, 0], r: [0, 0] }, E = [...after.matchAll(/(?:translate\((-?[\d.]+) 0\) scale\(([\d.]+) 1\) translate\(-?[\d.]+ 0\) )?translate\((-?[\d.]+) -?[\d.]+\) scale\(([\d.]+) 1\) translate\((-?[\d.]+) -?[\d.]+\)"><g class="fg-eyes/g)];
+    const { l, r, arch = 0, shut = false, tight = false } = act.lids ?? { l: [0, 0], r: [0, 0] }, E = [...after.matchAll(/(?:translate\((-?[\d.]+) 0\) scale\(([\d.]+) 1\) translate\(-?[\d.]+ 0\) )?translate\((-?[\d.]+) -?[\d.]+\) scale\(([\d.]+) 1\) translate\((-?[\d.]+) -?[\d.]+\)"><g class="fg-eyes/g)];
     const mid = [...after.matchAll(/<rect x="(-?[\d.]+)" y="-22" width="30" height="40"/g)].map((q) => +q[1] + 15), eyes = ([-1, 1] as const).flatMap((d) => { const e = E.find((q) => Math.sign(+q[5]) === -d); return e ? [{ d, cx: mid.find((x) => Math.sign(x) === d) ?? d * 19.5, X: (x: number) => { const q = +e[3] + +e[4] * (x + +e[5]); return e[1] ? +e[1] + +e[2] * (q - +e[1]) : q; } }] : []; });
-    const L = act.lids ? eyes.map(({ d, cx, X }) => lidOf(d, cx, X, d < 0 ? l : r, arch, shut && (d < 0 ? l[0] + l[1] : r[0] + r[1]) > 1, act.smooth)) : []; // (one eye can be shut, the other look)
+    const L = act.lids ? eyes.map(({ d, cx, X }) => { const off = shut && (d < 0 ? l[0] + l[1] : r[0] + r[1]) > 1, q = lidOf(d, cx, X, d < 0 ? l : r, arch, off, act.smooth); return off && tight ? { ...q, fold: '', edge: squeezed(d, cx, X) } : q; }) : []; // (one eye can be shut, the other look)
     // (the lower lid: his cheek comes up over the eye, no line of its own: two lines under an eye make him old; a hard squint gets one crease)
     const up = (act.low ? eyes : []).map(({ d, cx, X }) => { const k = act.low![d < 0 ? 0 : 1], y = 19 - 17 * k, e = [-17, -12, -6, 0, 6, 12, 17].map((x): P2 => [X(cx + x), y + 5.5 * (x / 17) ** 2]); return k > 0.02 ? { skin: poly([...soften(e, 4), [X(cx + 17), 26], [X(cx - 17), 26]]), edge: act.smooth ? '' : leaf(soften(e.slice(1, -1).map(([x, y]): P2 => [x, y + 0.4]), 5), 1.1, true), fold: k < 0.6 ? '' : leaf(soften([-9, 0, 9].map((x): P2 => [X(cx + x), y + 8 + 2.5 * k + 3 * (x / 9) ** 2]), 6), 2, true) } : null; }).filter((q) => q !== null);
     const brows = (act.brow ? eyes : []).map(({ d, cx, X }) => { const [lift, tilt, round] = act.brow![d < 0 ? 0 : 1], P = [-1, -0.45, 0.2, 0.75, 1.12].map((u): P2 => [X(cx + d * u * 14.5), -31 - lift - 5.5 * round * (1 - u * u) + (tilt * 0.5) * u]); const Q = soften(P, 6), m = Q.length - 1; return rope(Q, Q.map((_, i) => { const t = i / m; return Math.max(0.3, (1.5 + 1.6 * Math.sin(Math.min(1, t * 2.4 + 0.25) * Math.PI / 2)) * (1 - t ** 3)); })); });

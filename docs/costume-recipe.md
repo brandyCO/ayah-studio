@@ -445,3 +445,7 @@ In the costume's file the same pose is `reach(FRAME, body, hands)` (`kit/real.ts
 **A sleeve over the body.** The near arm with nothing over its top (no waistcoat, no strap) used to begin as a closed round capsule on his chest. `openArm(k, i, W, TONE, under)` (`kit/stuff.ts`) in place of `inkArm` + `k.arm`: the garment is drawn out from the side of his neck over the shoulder, wherever that lifts to, and the sleeve is set into it with a seam down to the armpit. Put it after the garment and before the head. Only for the arm that lies in front of the body; the far one, and one whose top a waistcoat covers (the Kurdish man), stay as they were.
 
 **Edges of round things that turn or lean** no longer tear or lose their line: `deepLathe` and `deepEgg` keep the silhouette outermost by themselves. A hood or a shell with its own `deep` has to do the same: no steeper than 1.9 near its edge, flat under the ink.
+
+**Eyes squeezed shut** (a sneeze, a loud noise, something sour): `act.lids` with `tight: true` draws them as > <. Calm shut eyes stay `shut`; happy ones are `shut` with `arch` +1.
+
+**Cloth that reaches the floor.** When he is down, a sleeve or a sash longer than the height left lies on the floor: `onFloor(q, chain, way)` (`kit/steps.ts`), called in `own`, lays it to one side with its length kept. Always the same side, or it flips from one drawing to the next.
