@@ -16,7 +16,7 @@ import { step } from '../kit/steps';
 import { COSTUME_KIT } from '../../figure';
 
 // ---------- colours: a warm sand suit, a cream front, a deep blue shell with a cream rim, brown leather straps
-const SAND: Tone = { c: '#EDC27A', sh: '#A2523A', op: 0.42, hi: '#FFE3AE', back: '#DFA068', ink: '#5A2A22', inkW: 1.5 };
+const SAND: Tone = { c: '#A8C47C', sh: '#3E5A3A', op: 0.42, hi: '#E4F2BC', back: '#8BA866', ink: '#26341E', inkW: 1.5 };
 const CREAM: Tone = { c: '#FBE7C4', sh: '#BA7058', op: 0.36, hi: '#FFF8EA', back: '#EDC29A', ink: '#6A3428', inkW: 1.4 };
 const SHELL: Tone = { c: '#4B70B0', sh: '#1A1F5C', op: 0.5, hi: '#A9CBF6', back: '#3E5E9E', ink: '#141A44', inkW: 2 };
 const RIM: Tone = { c: '#F6E4B8', sh: '#A8745C', op: 0.42, hi: '#FFFAEA', back: '#DDB890', ink: '#4E2E26', inkW: 1.8 };
@@ -24,7 +24,7 @@ const STRAP: Tone = { c: '#8A5236', sh: '#3A1820', op: 0.5, hi: '#C08660', back:
 const BRASS: Tone = { c: '#E8B84A', sh: '#7A4A18', op: 0.5, hi: '#FFEBA0', ink: '#4A2A10', inkW: 1.1 };
 const WARM: P3 = [0.84, 0.66, 0.62], GROOVE = '#1B2A62';
 
-const TORSO = new Lathe([[48, 23, 22], [62, 33, 30, 0, 0], [84, 37, 34, 0, 2], [106, 39, 37, 0, 4], [126, 41, 39, 0, 5], [144, 40, 37, 0, 3], [157, 29, 26, 0, 1], [163, 0, 0]]);
+const TORSO = new Lathe([[48, 23, 22], [62, 33, 30, 0, 0], [82, 36, 33, 0, 2], [100, 37, 35, 0, 4], [116, 38, 36, 0, 4], [130, 36, 33, 0, 3], [141, 24, 22, 0, 1], [146, 0, 0]]);
 /** The hood: a round crown like the camel's, a little smaller. */
 const SKULL = new Lathe([[-100, 0, 0, 0, -8], [-94, 34, 33, 0, -8], [-76, 58, 58, 0, -7], [-47, 70, 71, 0, -5], [-11, 73, 72, 0, -3], [22, 70, 64, 0, 1], [45, 60, 53, 0, 5], [61, 49, 43, 0, 5], [67, 41, 36, 0, 4], [70, 23, 20, 0, 4]]);
 const COLLAR = new Lathe([[50, 38, 36, 0, 3], [60, 47, 45, 0, 3], [72, 49, 47, 0, 2], [86, 45, 43, 0, 2]]);
@@ -32,11 +32,11 @@ const HOOD = new Hood({ shell: SKULL, tone: SAND, open: [53, 50, 6], rim: [61, 5
 
 // ---------- the shell: an egg cut in half at its rim, the rim lying against his back
 /** Its middle (on the rim's plane), how wide, how deep (out behind him), how tall. */
-const SO: P3 = [14, 40, -50], SR: P3 = [118, 66, 172];
+const SO: P3 = [2, 26, -40], SR: P3 = [96, 124, 190];
 /** A place on the dome: `u` round its rim (0 at the top, going round to his left), `lat` from the rim (0) to the top of the dome (-1). */
 /** How far its dome is turned towards his left (degrees): seen from in front at three quarters it shows its round back and plates,
  *  not its open side, as a pack sits a little to the side a drawing shows. */
-const SY = 40, cy = Math.cos((SY * Math.PI) / 180), sy = Math.sin((SY * Math.PI) / 180), yaw = (q: P3): P3 => [q[0] * cy - q[2] * sy, q[1], q[0] * sy + q[2] * cy];
+const SY = 45, cy = Math.cos((SY * Math.PI) / 180), sy = Math.sin((SY * Math.PI) / 180), yaw = (q: P3): P3 => [q[0] * cy - q[2] * sy, q[1], q[0] * sy + q[2] * cy];
 const dome = (u: number, lat: number, out = 1): P3 => { const c = Math.sqrt(Math.max(0, 1 - lat * lat)), q = yaw([Math.sin(u) * c * SR[0] * out, -Math.cos(u) * c * SR[2] * out, lat * SR[1] * out]); return [SO[0] + q[0], SO[1] + q[1], SO[2] + q[2]]; };
 /** The way the dome faces there (for what is seen). */
 const normal = (u: number, lat: number): P3 => { const c = Math.sqrt(Math.max(0, 1 - lat * lat)), n: P3 = [(Math.sin(u) * c) / SR[0], (-Math.cos(u) * c) / SR[2], lat / SR[1]], l = Math.hypot(...n); return yaw(n.map((x) => x / l) as P3); };
@@ -63,13 +63,14 @@ export function shellArt(v: View) {
   const lines = ring(INNER) + ring(EDGE) + us.map((u) => spoke(u, INNER, EDGE)).join('') + us.map((u) => spoke(u + Math.PI / SP, EDGE, -0.02)).join('');
   // (each plate's own light: a soft pale shape on its upper left, only on plates that face us well, so none folds over the edge)
   const plateLight = (u: number, l: number, w: number, h: number) => {
-    const n = normal(u, l), f = v.z(n); if (f < 0.35) return '';
+    const n = normal(u, l), f = v.z(n); if (f < 0.25) return '';
     const P: P2[] = []; for (let i = 0; i < 18; i++) { const a = (i / 18) * 2 * Math.PI; P.push(v.at(dome(u + Math.cos(a) * w, Math.max(-0.99, Math.min(-0.03, l + Math.sin(a) * h)), 1.006))); }
     const lightness = Math.max(0, Math.min(1, 0.5 + 0.6 * (-n[0] * 0.5 - n[1] * 0.6 + n[2] * 0.6)));
-    return fill(poly(soften(P, 3)), '#9FC2F0', ` fill-opacity="${(0.18 + 0.32 * lightness).toFixed(2)}"`);
+    return fill(poly(soften(P, 3)), '#9FC2F0', ` fill-opacity="${(0.3 + 0.45 * lightness).toFixed(2)}"`);
   };
   const lights = plateLight(0, -0.92, 2.2, 0.06) + us.map((u) => plateLight(u + Math.PI / SP, -0.38, 0.32, 0.14)).join('') + us.map((u) => plateLight(u, -0.07, 0.18, 0.035)).join('');
-  return { domeD, rimD, art: (lights ? `<g>${lights}</g>` : '') + line(lines, GROOVE, 4.2) + line(lines, '#7FA4DC', 1.1, ' stroke-opacity=".45" transform="translate(-1.6 -1.4)"') };
+  const ringPts = Array.from({ length: N }, (_, i) => v.at(dome((i / N) * 2 * Math.PI, 0))), innerD = poly(soften(ringPts, 3)), ringD = poly(soften(ringPts, 3), true), open = v.z(yaw([0, 0, 1])) > 0;
+  return { domeD, rimD, innerD, ringD, open, art: (lights ? `<g>${lights}</g>` : '') + line(lines, GROOVE, 4.2) + line(lines, '#7FA4DC', 1.1, ' stroke-opacity=".45" transform="translate(-1.6 -1.4)"') };
 }
 
 /** A strap laid on his body: a band given in (degrees round from his front, height) on the torso. */
@@ -83,11 +84,11 @@ const GRIP: Shape = { ...HANDS.fist, tilt: 0.1, F: [[10.6, 14.5, -0.05, 6.4], [1
 
 /** At rest: the hiker under his load: trunk over the hips, knees bent, the front foot flat, the back one on its toes, both hands on the
  *  straps in front of his chest, his head forward and up. */
-const STANCE: Stance<SuitPose> = { deg: -84, kid: false, pose: {
+const STANCE: Stance<SuitPose> = { deg: -40, kid: false, spine: [128, 110, 90, 62], pose: {
   still: true, xp: 'happy', post: { hip: -4, chest: 6, hips: 0.05, shoulders: -0.03 },
   arms: [{ s: [-30, 78, 0], e: [-36, 114, -14], h: [-20, 100, 26] }, { s: [30, 76, 0], e: [38, 116, -12], h: [24, 102, 32] }],
-  legs: [[[-18, 140, 4], [-21, 168, 24], [-21, 199, 10]], [[19, 140, 0], [24, 170, -6], [26, 199, -26]]], feet: [{ yaw: 6 }, { yaw: 12, heel: 18 }],
-  head: { x: 2, turn: 26, tilt: 0, gaze: [-0.5, -0.35] },
+  legs: [[[-17, 126, 4], [-20, 164, 22], [-21, 199, 8]], [[18, 126, 0], [23, 165, -6], [26, 199, -26]]], feet: [{ yaw: 6 }, { yaw: 12, heel: 18 }],
+  head: { x: 2, turn: 0, tilt: 0, gaze: [-0.5, -0.35] },
 } };
 
 // ---------- the scene (stills first: each key pose held, so it can be looked at)
@@ -118,21 +119,21 @@ export const turtleE: Costume = {
     const trunkDeep = deepLathe(TORSO, v, 0.84), far = F.far, near = F.near;
     // ---- the shell, standing off his back: the rim, then the dome over it
     const S = shellArt(v), BL = lit(shadeOf({ pts: [dome(0, -0.5), dome(Math.PI, -0.5)], w: [SR[0], SR[0]] }, v, 0.3), 'horn', SHELL, { k: 0.7 });
-    const shell = mass([S.rimD], RIM, { dx: -6, dy: -5 }) + mass([S.domeD], SHELL, { dx: -16, dy: -14, glow: BL.glow, shine: BL.shine, over: S.art });
+    const shell = mass([S.domeD], SHELL, { dx: -16, dy: -14, glow: BL.glow, shine: BL.shine, over: S.art }) + (S.open ? fill(S.innerD, '#1E2A55') + fill(S.innerD, '#000', ' fill-opacity=".001"') : '') + line(S.ringD, '#4E2E26', 22) + line(S.ringD, RIM.c, 17) + line(S.ringD, '#FFFAEA', 3, ' stroke-opacity=".7" transform="translate(-1.5 -2)"');
     // ---- his front: the cream plate with two soft seams
     const plate = TORSO.patch(soften([[-30, 64], [-34, 92], [-36, 120], [-31, 142], [-16, 155], [0, 158], [16, 155], [31, 142], [36, 120], [34, 92], [30, 64]], 7), v);
     const seams = [104, 132].map((y) => TORSO.patch([[-34, y - 1.2], [34, y - 1.2], [34, y + 1.2], [-34, y + 1.2]], v)).join('');
     const belly = mass([plate], CREAM, { dx: -8, dy: -7, hi: 0, over: fill(seams, '#D9A878', ' fill-opacity=".7"') });
     // ---- the straps: over each shoulder from the shell's top, down his front to the waist, round under the arm back to the shell; a chest
     // strap across with a buckle. Their shade lies on him.
-    const shoulder = (d: number) => band(v, [[d * 150, 64], [d * 110, 52], [d * 70, 49], [d * 40, 54], [d * 26, 70], [d * 24, 96], [d * 26, 122]], 6);
-    const hip = (d: number) => band(v, [[d * 26, 122], [d * 50, 128], [d * 80, 132], [d * 112, 130]], 5);
+    const shoulder = (d: number) => band(v, [[d * 150, 64], [d * 110, 52], [d * 70, 49], [d * 40, 54], [d * 26, 70], [d * 24, 96], [d * 26, 122]], 9);
+    const hip = (d: number) => band(v, [[d * 26, 122], [d * 50, 128], [d * 80, 132], [d * 112, 130]], 7);
     const chestStrap = band(v, [[-24, 92], [-10, 93], [10, 93], [24, 92]], 2.6);
     const bp = v.at(TORSO.pt(0, 93, 2)), fb = Math.max(0.35, TORSO.face(0, 93, v)), buckle = fb > 0.2 ? mass([poly(oval(bp[0], bp[1], 8 * fb, 6, 28))], BRASS, { dx: -2, dy: -2 }) : '';
-    const straps = [-1, 1].map((d) => mass([shoulder(d), hip(d)], STRAP, { dx: -3, dy: -3 })).join('') + mass([chestStrap], STRAP, { dx: -2, dy: -2 }) + buckle;
+    const straps = [-1, 1].map((d) => mass([hip(d)], STRAP, { dx: -3, dy: -3 })).join('') + mass([chestStrap], STRAP, { dx: -2, dy: -2 }) + buckle;
     const strapShade = [-1, 1].map((d) => shoulder(d)).join('');
     // (the near strap over his shoulder, seen over his sleeve: from the shell's top edge over the shoulder, down his chest into his hand)
-    const over = (d: number): P3[] => [[d * 30, 60, -32], [d * 33, 58, -10], [d * 32, 64, 14], [d * 29, 82, 32], [d * 28, 104, 38], [d * 27, 124, 36]];
+    const over = (d: number): P3[] => [[d * 27, 56, 6], [d * 26, 70, 26], [d * 25, 90, 35], [d * 25, 110, 38], [d * 27, 126, 35]];
     const overStrap = (d: number) => mass([tube(over(d), [7.4, 7.4, 7, 6.6, 6.2, 6], v, 10)], STRAP, { dx: -2.6, dy: -2.6, shine: line(poly([...over(d)].map((p) => v.at(p)).map(([x, y]) => [x - 2, y - 1.5] as P2), false), '#C98E66', 1.6, ' stroke-opacity=".8"') });
     const TL = lit(shadeOf(TORSO, v, 0.34), 'coat', SAND, { k: 0.45 });
     const foot = (i: 0 | 1) => k.foot(i, padFoot(k, i, SAND, '#F6DDB0', { long: 0.95 }));
@@ -143,11 +144,12 @@ export const turtleE: Costume = {
       { name: 'shell', svg: shell, deep: () => -60, on: 'wsh', cell: 8 },
       ...k.hand(far, { k: 0.96, tone, shapes: { hold: GRIP } }), ...sleeve(far), cuff(far),
       { name: 'legFar', svg: mass([D[far]], SAND, { dx: -10, dy: -6, cast: [shift(torso, 3, 9), pinch(v, legs[far])] }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far),
-      { name: 'body', svg: mass([torso, D[near]], SAND, { dx: -99, dy: 0, cast: [pinch(v, legs[near]), shift(strapShade, 2.5, 3.5)], dark: TL.dark, glow: TL.glow, shine: TL.shine, dusk: WARM, inner: belly }), deep: trunkDeep, on: (p) => (p[1] < 134 ? F.trunk(p[1]) : F.leg(near, p[0], p[1])), morph: [k.breath()], cell: 6.5 }, foot(near),
+      { name: 'body', svg: mass([torso, D[near]], SAND, { dx: -99, dy: 0, cast: [pinch(v, legs[near]), shift(strapShade, 2.5, 3.5)], dark: TL.dark, glow: TL.glow, shine: TL.shine, dusk: WARM, inner: belly }), deep: trunkDeep, on: (p) => (p[1] < 122 ? F.trunk(p[1]) : F.leg(near, p[0], p[1])), morph: [k.breath()], cell: 6.5 }, foot(near),
       { name: 'straps', svg: straps, deep: (x, y) => trunkDeep(x, y) + 3, on: (p) => F.trunk(p[1]), cell: 7 },
       { name: 'collar', svg: mass([collarD], CREAM, { dx: -99, dy: 0, lit: [shift(COLLAR.outline(v), -22, 6)], cast: [headShade(f, v, F.pose, 4, 13)] }), deep: deepLathe(COLLAR, v), on: 'chest', cell: 10 },
+      { name: 'strapF', svg: overStrap(-1) + overStrap(1), deep: (x, y) => trunkDeep(x, y) + 6, on: (p) => F.trunk(p[1]), cell: 7 },
       HEAD,
-      ...sleeve(near), { name: 'strapOver', svg: overStrap(near ? 1 : -1), deep: () => 60, on: 'chest', cell: 8 }, ...k.hand(near, { k: 1, tone, shapes: { hold: GRIP } }), cuff(near),
+      ...sleeve(near), ...k.hand(near, { k: 1, tone, shapes: { hold: GRIP } }), cuff(near),
     ];
   },
   head(f, v) {
@@ -188,7 +190,7 @@ export const turtleEx: Costume = {
       ...k.floor(),
       ...k.hand(far, { k: 0.8, tone: BLK, shapes: { hold: GRIP } }), arm(far),
       { name: 'blkLegF', svg: mass([D[far]], BLK, { dx: -99, dy: 0 }) + fill(dots(far), JNT), on: (p) => F.leg(far, p[0], p[1]), cell: 7 },
-      { name: 'blkBody', svg: mass([trunk, D[near]], BLK, { dx: -99, dy: 0 }) + fill(dots(near), JNT), deep: () => 0, on: (p) => (p[1] < 134 ? F.trunk(p[1]) : F.leg(near, p[0], p[1])), cell: 6.5 },
+      { name: 'blkBody', svg: mass([trunk, D[near]], BLK, { dx: -99, dy: 0 }) + fill(dots(near), JNT), deep: () => 0, on: (p) => (p[1] < 122 ? F.trunk(p[1]) : F.leg(near, p[0], p[1])), cell: 6.5 },
       HEAD,
       arm(near), ...k.hand(near, { k: 0.8, tone: BLK, shapes: { hold: GRIP } }),
     ];
