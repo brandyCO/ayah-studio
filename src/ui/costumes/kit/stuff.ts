@@ -1,5 +1,5 @@
 // What a costume is made of. Every material takes the same light (from the top left, in front) but shows it in its own way:
-// a short coat shines in one broad band and its shade ends in hairs, wool swallows the light and ends in curls, leather
+// a short coat shines in one broad band, long fur's shade ends in hairs, wool swallows the light and ends in curls, leather
 // has one hard white streak, metal turns from bright to dark and back. So two cloths of one colour can be told apart.
 //
 //   const t = turned(TORSO, v);                       where the light ends on a round body, where it is brightest
@@ -8,7 +8,7 @@ import { Egg, Lathe, View, fill, leaf, line, mass, poly, rope, soften, type P2, 
 import type { Strip } from '../../rig/mesh';
 import type { Art, Kit } from './build';
 
-export type Stuff = 'coat' | 'wool' | 'knit' | 'cloth' | 'silk' | 'leather' | 'metal' | 'wood' | 'peel' | 'horn';
+export type Stuff = 'coat' | 'fur' | 'wool' | 'knit' | 'cloth' | 'silk' | 'leather' | 'metal' | 'wood' | 'peel' | 'horn';
 /** The light: from the top left, in front of the picture (x right, y down, z towards us). */
 const LIGHT: P3 = [-0.52, -0.55, 0.65];
 /** A round thing under the light. `dark`: all of it that is in the shade; `end`: the line where that begins; `top`: the line where it is brightest. */
@@ -26,12 +26,13 @@ function shaded(n: number, at: (i: number, u: number) => P3, least: number, spil
     let last = -90, best = -2, bu = 0; const L: number[] = []; for (let u = -88; u <= 88; u += 4) { const x = light(i, u); L.push(x); if (x > best) { best = x; bu = u; } }
     // (from the right: the shade is all that hangs together with the far edge)
     for (let j = L.length - 1; j >= 0; j--) if (L[j] >= least) { last = j === L.length - 1 ? 90 : -88 + 4 * j + (4 * (L[j] - least)) / (L[j] - L[j + 1]); break; }
-    const p = at(i, last), e = at(i, 90), t = at(i, bu), w = at(i, -90); end.push(last <= -90 ? [w[0] - 30, w[1]] : last >= 90 ? [e[0] + 8, e[1]] : [p[0], p[1]]); out.push([e[0] + spill, e[1]]); top.push([t[0], t[1]]); all.push([w[0], w[1]], [e[0], e[1]]);
+    const j = (bu + 88) / 4, [a, b, c] = [L[j - 1], L[j], L[j + 1]], more = j > 0 && j < L.length - 1 && a + c < 2 * b ? (2 * (a - c)) / (a - 2 * b + c) : 0; // (between the places looked at)
+    const p = at(i, last), e = at(i, 90), t = at(i, Math.max(-62, Math.min(62, bu + more))), w = at(i, -90); end.push(last <= -90 ? [w[0] - 30, w[1]] : last >= 90 ? [e[0] + 8, e[1]] : [p[0], p[1]]); out.push([e[0] + spill, e[1]]); top.push([t[0], t[1]]); all.push([w[0], w[1]], [e[0], e[1]]);
   }
   const E = soften(end, 3), o0 = out[0], o1 = out[n], xs = all.map((p) => p[0]), ys = all.map((p) => p[1]), wide = Math.max(...xs) - Math.min(...xs);
   // (it runs on past the first and the last row: what is drawn there is cut by the outline)
-  const d = `M${[[E[0][0], E[0][1] - 30], ...E, [E[E.length - 1][0], E[E.length - 1][1] + 40], [o1[0], o1[1] + 40], ...out.slice().reverse(), [o0[0], o0[1] - 30]].map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('L')}Z`, k = Math.round(n * 0.35);
-  return { dark: d, end: E, top: soften(top, 3), mid: top[k], size: Math.max(wide, Math.max(...ys) - Math.min(...ys)) };
+  const d = `M${[[E[0][0], E[0][1] - 30], ...E, [E[E.length - 1][0], E[E.length - 1][1] + 40], [o1[0], o1[1] + 40], ...out.slice().reverse(), [o0[0], o0[1] - 30]].map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('L')}Z`, k = Math.round(n * 0.35), calm = top.map((_, i): P2 => { let x = 0, y = 0, m = 0; for (let j = Math.max(0, i - 3); j <= Math.min(n, i + 3); j++) { x += top[j][0]; y += top[j][1]; m++; } return [x / m, y / m]; });
+  return { dark: d, end: E, top: soften(calm, 3), mid: calm[k], size: Math.max(wide, Math.max(...ys) - Math.min(...ys)) };
 }
 /** Where the light ends on a body, a round thing, a limb. `least`: how much light still counts as lit (higher: more shade); `spill`: how far its shade runs on past its far edge (0 for a part of something larger). */
 export function turned(o: Lathe | Egg | { pts: P3[]; w: number[] }, v: View, least = 0.3, o2: { from?: number; to?: number; spill?: number } = {}): Turned {
@@ -62,8 +63,10 @@ export function lit(t: Turned, kind: Stuff, tone: Tone, o: { k?: number; size?: 
   const { end, top } = t, k = o.k ?? 1, z = o.size ?? 1, S = t.size, hi = tone.hi ?? tone.c, W = '#FFFFFF', glow: Lit['glow'] = [t.mid[0], t.mid[1], S * 0.5], inside = (L: P2[]) => L.filter((p) => p[0] > t.mid[0] - S && p[0] < t.mid[0] + S);
   const band = (a: number, b: number, w: number, c: string, op: number, x = 0, y = 0) => fill(leaf(soften(move(cutOf(top, a, b), x, y), 4), w, true), c, ` fill-opacity="${op}"`), E = inside(cutOf(end, 0.04, 0.96));
   switch (kind) {
-    // one broad silky band, a brighter one in it; the shade ends in short hairs that lie with the coat
-    case 'coat': return { dark: [t.dark, hairs(E, 9 * z, 11 * z, o.lie ?? [-0.55, 0.85], 3.4 * z)], glow, shine: band(0.06, 0.78, S * 0.13, hi, 0.5 * k) + band(0.16, 0.6, S * 0.055, '#FFE3C8', 0.55 * k, -S * 0.012), marks: '' };
+    // one broad silky band, a brighter one in it
+    case 'coat': return { dark: [t.dark], glow, shine: band(0.08, 0.72, S * 0.12, hi, 0.55 * k) + band(0.16, 0.5, S * 0.045, '#FFEBD6', 0.7 * k, -S * 0.012), marks: '' };
+    // the same light on longer hair: its shade ends in tufts that lie with it
+    case 'fur': return { dark: [t.dark, hairs(E, 9 * z, 11 * z, o.lie ?? [-0.55, 0.85], 3.4 * z)], glow, shine: band(0.06, 0.78, S * 0.13, hi, 0.5 * k) + band(0.16, 0.6, S * 0.055, '#FFE3C8', 0.55 * k, -S * 0.012), marks: '' };
     // it swallows the light: no streak, only curls at the end of the shade and a few in the light
     case 'wool': return { dark: [t.dark, curls(E, 8.5 * z, 5.6 * z)], glow, shine: fill(curls(move(cutOf(top, 0.12, 0.8), -S * 0.03, 0), 15 * z, 4.6 * z), hi, ` fill-opacity="${0.75 * k}"`), marks: '' };
     case 'knit': case 'cloth': return { dark: [t.dark], glow: [glow[0], glow[1], S * 0.62], shine: '', marks: '' };
@@ -92,9 +95,14 @@ export function strandArt(P: P2[], W: number[], tone: Tone, o: { lines?: number;
 export function inkArm(k: Kit, i: 0 | 1, w: [number, number, number], t: Tone, o: { name?: string; when?: Strip['when']; from?: number } = {}): (Strip | Art)[] {
   if (!t.ink || k.still) return []; const q = t.inkW ?? 1.3; return [k.arm(i, w.map((x) => x + q) as [number, number, number], { c: t.ink, sh: t.ink, op: 1, hi: t.ink }, { ...o, name: o.name ?? `ink${i}` })];
 }
+/** A sleeve's end as an open edge: a drawn line round it, bowed towards us. `x`: how far along the arm (108: the wrist). */
+export function cuffLine(k: Kit, i: 0 | 1, w: number, t: Tone, o: { name?: string; when?: Strip['when']; x?: number } = {}): (Strip | Art)[] {
+  if (!t.ink || k.still) return []; const x = o.x ?? 107.4, L = soften([[x, -w - 0.4], [x + 2.6, 0], [x, w + 0.4]] as P2[], 10);
+  return [k.onArm(i, fill(rope(L, L.map(() => (t.inkW ?? 1.3) * 0.62)), t.ink), [x - 4, -w - 3, 12, w * 2 + 6], { name: o.name ?? `end${i}`, when: o.when })];
+}
 /** What a bent sleeve does at the elbow: three folds from the inside of the bend, each thick where the cloth is pinched. `w`: half its width there; `side`: which side the inside of the bend is on. */
 export function elbowFolds(k: Kit, i: 0 | 1, w: number, c: string, side: 1 | -1, o: { name?: string; when?: Strip['when'] } = {}): Strip | Art {
   const y = side * w, f = (x0: number, x1: number, d: number) => leaf(soften([[x0, y * 1.02], [(x0 + x1) / 2, y * (0.72 - d * 0.12)], [x1, y * (0.1 - d * 0.2)]], 7), 3.1);
-  return k.onArm(i, fill(f(57, 45, 1), c) + fill(f(60, 60.5, 0), c) + fill(f(63.5, 76, 0.4), c), [30, -w * 1.1, 60, w * 2.2], { name: o.name ?? `fold${i}`, when: o.when });
+  return k.onArm(i, fill(f(58, 48, 0.9), c) + fill(f(62, 70, 0.3), c), [30, -w * 1.1, 60, w * 2.2], { name: o.name ?? `fold${i}`, when: o.when });
 }
 export { line };
