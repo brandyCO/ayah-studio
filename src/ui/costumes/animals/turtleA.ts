@@ -1,9 +1,10 @@
-// DESIGN STUDY A, "the little house" (rough, beside turtle.ts): the shell is a round roof worn high, rising over his head,
-// with a wide eave at the shoulders, so he is a little house walking. Temperament: a sleepy, content homebody.
+// DESIGN STUDY A, "the little house" (still 2, beside turtle.ts): the shell IS the house: one big dome from his shoulders over
+// his head, his face looking out of its front window, a thick soft rim all round at the shoulders. Marigold skin, slate blue
+// shell with ivory rim, peach belly. Temperament: a content homebody.
 // The Turtle (rare), worn by a boy. One clear shape: a big low dome on his back, a round head, short legs bent under him.
 // Sea teal with a terracotta shell, a cream belly plate. Its feeling: shy, then glad. Its joke: when anything comes near he
 // pulls in, and one eye looks out. It arrives: a shell alone; then legs, arms, and last the head.
-import { Lathe, View, fill, inside, mass, oval, poly, shift, soften, type P2, type P3, type Tone } from '../../costume3d';
+import { Egg, Lathe, View, fill, inside, mass, oval, poly, shift, soften, type P2, type P3, type Tone } from '../../costume3d';
 import { headShade } from '../common';
 import { deepEgg, deepLathe, type Costume, type Move, type Pose } from '../kit/build';
 import { grown, soft, turned, type Frame, type Stance, type SuitPose } from '../kit/frame';
@@ -11,18 +12,27 @@ import { mat, type V3 } from '../../rig/skeleton';
 import { Hood, ankleWool, fur, hoodEye, legTube, padFoot, pinch, watch, woolCuff, openTo, type EyeSpec } from '../kit/parts';
 import { tube } from '../../costume3d';
 
-const SEA: Tone = { c: '#35B5A4', sh: '#0C5361', op: 0.42, hi: '#7EE0CF' }, BELLY: Tone = { c: '#FFEFB4', sh: '#D49A45', op: 0.26, hi: '#FFF6D8' };
-const SHELLT: Tone = { c: '#D8714A', sh: '#7E2E1C', op: 0.46, hi: '#F7A479' }, RIM: Tone = { c: '#F2B36A', sh: '#A65A2A', op: 0.4, hi: '#FFE0A8' };
-const SCUTE = '#B5512F', SPOT = '#1F8E86', INK = '#13312F', SEAWARM: P3 = [0.8, 0.86, 0.84];
+const SEA: Tone = { c: '#E9B949', sh: '#8A5A10', op: 0.42, hi: '#FFDD85' }, BELLY: Tone = { c: '#F8C9A0', sh: '#C47A4A', op: 0.3, hi: '#FFE4CC' };
+const SHELLT: Tone = { c: '#4A6FA5', sh: '#1E335C', op: 0.46, hi: '#86A9DA' }, RIM: Tone = { c: '#F4E3B5', sh: '#A88A52', op: 0.4, hi: '#FFF6DC' };
+const SCUTE = '#34548A', SPOT = '#1F8E86', INK = '#13312F', SEAWARM: P3 = [0.8, 0.86, 0.84];
 
 const TORSO = new Lathe([[50, 22, 21], [64, 31, 29, 0, 0], [86, 35, 33, 0, 2], [108, 38, 37, 0, 5], [128, 40, 39, 0, 6], [146, 38, 35, 0, 3], [158, 27, 24, 0, 1], [164, 0, 0]]);
 /** The shell: a low wide dome standing off his back, from the shoulders to below the hips. */
 const DOME = new Lathe([[-214, 0, 0, 0, -30], [-206, 44, 34, 0, -34], [-180, 92, 66, 0, -42], [-140, 124, 84, 0, -48], [-90, 140, 92, 0, -52], [-40, 146, 94, 0, -54], [0, 144, 92, 0, -54], [22, 0, 0, 0, -50]]);
 const LIP = new Lathe([[-8, 0, 0, 0, -44], [-4, 150, 100, 0, -50], [10, 166, 108, 0, -50], [30, 170, 110, 0, -48], [44, 156, 100, 0, -46], [50, 0, 0, 0, -44]]);
 /** The turtle's head: rounder and wider than a hood, a soft brow over the opening. */
-const SKULL = new Lathe([[-92, 0, 0, 0, -4], [-86, 42, 40, 0, -4], [-72, 66, 62, 0, -3], [-48, 79, 73, 0, -1], [-14, 81, 75, 0, 1], [18, 76, 69, 0, 3], [42, 65, 58, 0, 5], [58, 51, 45, 0, 5], [66, 36, 30, 0, 4]]);
+const SKULL = new Lathe([[-132, 0, 0, 0, -20], [-124, 44, 42, 0, -20], [-106, 80, 76, 0, -20], [-78, 100, 94, 0, -20], [-38, 109, 101, 0, -20], [4, 110, 102, 0, -20], [34, 108, 100, 0, -18], [46, 112, 104, 0, -17], [60, 119, 111, 0, -16], [74, 121, 113, 0, -16], [84, 116, 108, 0, -16], [88, 0, 0, 0, -16]]);
+/** The rim of the house: thick and soft all the way round at his shoulders. */
+const EAVE = new Lathe([[56, 0, 0, 0, -16], [58, 92, 86, 0, -16], [64, 108, 100, 0, -16], [74, 115, 107, 0, -16], [84, 111, 103, 0, -16], [90, 99, 91, 0, -16], [92, 0, 0, 0, -16]]);
+/** Its plates: one big one high on the front, three a side going round, small ones down near the rim. */
+function housePlates(v: View): string {
+  const plate = (d: number, y: number, w: number, h: number) => SKULL.patch(soften([[d - w, y], [d - w * 0.6, y - h], [d + w * 0.6, y - h], [d + w, y], [d + w * 0.6, y + h], [d - w * 0.6, y + h]] as P2[], 4), v);
+  const P = [plate(0, -96, 30, 24), plate(-58, -82, 22, 20), plate(58, -82, 22, 20), plate(-110, -66, 18, 18), plate(110, -66, 18, 18), plate(-160, -60, 18, 18), plate(160, -60, 18, 18), plate(-100, 22, 10, 10), plate(100, 22, 10, 10), plate(-136, 18, 11, 11), plate(136, 18, 11, 11), plate(-170, 16, 11, 11)];
+  const band = SKULL.patch([[-180, 44], [180, 44], [180, 88], [-180, 88]] as P2[], v);
+  return fill(band, RIM.c) + fill(SKULL.patch([[-180, 44], [180, 44], [180, 52], [-180, 52]] as P2[], v), RIM.sh, ' fill-opacity=".55"') + fill(SKULL.patch([[-180, 58], [180, 58], [180, 64], [-180, 64]] as P2[], v), RIM.hi as string, ' fill-opacity=".8"') + fill(SKULL.patch([[-180, 80], [180, 80], [180, 88], [-180, 88]] as P2[], v), RIM.sh, ' fill-opacity=".5"') + P.map((q) => fill(q, SCUTE, ' fill-opacity=".85"') + fill(shift(q, -2.5, -3.5), '#5C82BA', ' fill-opacity=".9"')).join('');
+}
 const COLLAR = new Lathe([[50, 36, 34, 0, 3], [58, 45, 43, 0, 3], [68, 48, 46, 0, 2], [82, 44, 43, 0, 2]]);
-const HOOD = new Hood({ shell: SKULL, tone: SEA, open: [52, 50, 8], rim: [61, 59, 4], rimTone: { ...SEA, c: '#5CCAB8', hi: '#A8F0E2' }, lining: '#0F3D3F', well: '#24887E', dusk: SEAWARM });
+const HOOD = new Hood({ shell: SKULL, tone: SHELLT, open: [52, 50, 8], rim: [62, 60, 4], rimTone: RIM, lining: '#16243F', well: '#2C4570', dusk: SEAWARM });
 /** Turtle eyes: high on the head, round, a heavy shy lid. */
 const EYE: EyeSpec = { at: [50, -56, 36], r: 15, dir: [0.7, 0.02, 0.72], w: 11, h: 12, iris: '#1D3B34', ball: { ...SEA, sh: '#1F8E86' }, lid: '#2A9C8F', lit: '#35B5A4', ink: INK, open: { glow: '#4F8F80', pupil: '#0B1514' }, pupil: [0.34, 0.4] };
 
@@ -35,7 +45,7 @@ function scutes(v: View, ys: readonly (readonly [number, number])[] = [[66, 24],
   const plate = (d: number, y: number, w: number, h: number) => DOME.patch(soften([[d - w, y], [d - w * 0.6, y - h], [d + w * 0.6, y - h], [d + w, y], [d + w * 0.6, y + h], [d - w * 0.6, y + h]] as P2[], 3), v);
   const P: string[] = [];
   for (let d = -150; d <= 150; d += 50) ys.forEach(([y, h], i) => P.push(plate(d + (i % 2 ? 25 : 0), y, 19, h)));
-  return P.map((p) => fill(p, SCUTE, ' fill-opacity=".85"') + fill(shift(p, -2.5, -3.5), '#EE8E60', ' fill-opacity=".9"')).join('');
+  return P.map((p) => fill(p, SCUTE, ' fill-opacity=".85"') + fill(shift(p, -2.5, -3.5), '#5C82BA', ' fill-opacity=".9"')).join('');
 }
 
 // ---------- the shell alone: the closed house he arrives in and pulls back into. Drawn round the spot between his feet, on a
@@ -47,7 +57,7 @@ function house(F: Frame) {
   const dome = poly(P([[-R, -20], [-R * 0.97, -76], [-R * 0.84, -132], [-R * 0.56, -176], [-R * 0.1, -H], [R * 0.36, -186], [R * 0.72, -152], [R * 0.93, -98], [R, -22], [R * 0.7, -10], [0, -6], [-R * 0.7, -10]]));
   const rim = poly(P([[-R - 8, -14], [-R * 0.6, -30], [0, -34], [R * 0.6, -30], [R + 8, -16], [R + 4, 2], [R * 0.6, 8], [0, 10], [-R * 0.6, 8], [-R - 4, 2]]));
   const hex = (x: number, y: number, w: number, h: number) => poly(P([[x - w, y], [x - w * 0.55, y - h], [x + w * 0.55, y - h], [x + w, y], [x + w * 0.55, y + h], [x - w * 0.55, y + h]]));
-  const plates = [[-6, -142, 42, 34], [-88, -112, 34, 32], [76, -116, 36, 32], [-118, -60, 22, 26], [-34, -72, 38, 30], [46, -72, 38, 30], [116, -62, 22, 26]].map(([x, y, w, h]) => { const d = hex(x, y, w, h); return fill(d, SCUTE, ' fill-opacity=".85"') + fill(shift(d, -3, -4), '#EE8E60', ' fill-opacity=".9"'); }).join('');
+  const plates = [[-6, -142, 42, 34], [-88, -112, 34, 32], [76, -116, 36, 32], [-118, -60, 22, 26], [-34, -72, 38, 30], [46, -72, 38, 30], [116, -62, 22, 26]].map(([x, y, w, h]) => { const d = hex(x, y, w, h); return fill(d, SCUTE, ' fill-opacity=".85"') + fill(shift(d, -3, -4), '#5C82BA', ' fill-opacity=".9"'); }).join('');
   const shell = mass([dome], SHELLT, { dx: -22, dy: -12, inner: plates }) + mass([rim], RIM, { dx: -6, dy: -6 });
   const cave = fill(dome, '#1E1410') + fill(rim, '#1E1410');
   const skirt = fill(`M${cx - 300},${gy + 1}H${cx + 300}V${gy + 300}H${cx - 300}Z`, BG);
@@ -56,10 +66,10 @@ function house(F: Frame) {
 
 /** Crouched low, knees out, shoulders up; both hands drawn together under his chin: shy. */
 const STANCE: Stance<SuitPose> = { deg: -46, kid: true, pose: {
-  still: true, xp: 'think', post: { hip: 6, chest: -10, hips: 0, shoulders: 0.12 },
-  arms: [{ s: [-30, 80, 0], e: [-42, 116, 26], h: [-6, 76, 50] }, { s: [30, 78, 0], e: [60, 108, 10], h: [50, 66, 26] }],
-  legs: [[[-18, 140, 2], [-40, 164, 34], [-30, 199, 4]], [[20, 140, 0], [44, 162, 32], [36, 199, 0]]], feet: [{ yaw: 18, heel: 0 }, { yaw: 26, heel: 0 }],
-  head: { x: 0, turn: 6, tilt: 8, gaze: [0.4, -0.5] },
+  still: true, xp: 'happy', post: { hip: -10, chest: 6, hips: 0.1, shoulders: -0.06 },
+  arms: [{ s: [-30, 80, 0], e: [-46, 112, 10], h: [-50, 144, 18] }, { s: [30, 78, 0], e: [66, 92, 14], h: [86, 70, 26] }],
+  legs: [[[-16, 140, 2], [-22, 170, 8], [-26, 199, 4]], [[22, 140, 0], [30, 168, 24], [18, 196, 12]]], feet: [{ yaw: 10, heel: 0 }, { yaw: -26, heel: 26 }],
+  head: { x: 0, turn: 6, tilt: -9, gaze: [0.35, 0.2] },
 } };
 
 // ---------- the scene
@@ -68,6 +78,8 @@ const STANCE: Stance<SuitPose> = { deg: -46, kid: true, pose: {
 // Then: shy, hand at his chin. Something startles him: in he goes, the shell round him, trembling. One eye comes up over
 // the edge, looks left, right, at us... he is glad: out he pops, arms up, two quick little hops, shy again but smiling.
 // His rhythm is the elephant's opposite: small and quick, tiny holds, never heavy.
+/** A design still: hold the stance (no scene). */
+const STILL = true;
 const OPEN = 2.95, LOOP = 6.4, T = { look: OPEN + 0.9, boo: OPEN + 1.5, peek: OPEN + 2.5, left: OPEN + 2.95, right: OPEN + 3.3, us: OPEN + 3.65, out: OPEN + 4.05, hop: OPEN + 4.6, home: OPEN + 5.5 };
 /** Pulled in: down into a ball under the house, head down, arms in tight. */
 const IN: Pose = { py: 66, press: 0.06, tall: 0.92, hp: -22, hh: 12, hy: 0, a0: 96, b0: 300, a1: 74, b1: 244, lid: 0.3 };
@@ -118,7 +130,7 @@ export const turtleA: Costume = {
       ...k.floor(),
       { name: 'cave', svg: Hs.cave, on: 'cov', placed: true, cell: 30, fade: 'shf' },
       { name: 'houseBack', svg: Hs.shell, on: 'cov', placed: true, cell: 30, fade: 'hbf' },
-      { name: 'shell', svg: shell, deep: deepLathe(DOME, v), on: 'chest', cell: 8, fade: 'bk' },
+      { name: 'tail', svg: mass([new Egg([4, 156, -46], [15, 13, 24]).outline(v)], SEA, { dx: -3, dy: -3 }), on: (p) => F.trunk(p[1]), cell: 10 },
       ...k.hand(0), k.arm(0, [16, 13.5, 12], SEA), woolCuff(k, 0, BELLY, { c: 16, open: openTo(k, 0), points: 5, down: 10 }),
       { name: 'legFar', svg: mass([D[far]], SEA, { dx: -10, dy: -6, cast: [shift(torso, 3, 9), pinch(v, legs[far])] }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far), wrap(far),
       { name: 'body', svg: mass([torso, D[near]], SEA, { dx: -99, dy: 0, cast: [shift(collarD, 3, 8), pinch(v, legs[near])], dusk: SEAWARM }), deep: (x, y) => trunkDeep(x, y) * (1 - soft((y - 134) / 26)) + nearLeg(x, y) * soft((y - 134) / 26), on: (p) => (p[1] < 134 ? F.trunk(p[1]) : F.leg(near, p[0], p[1])), morph: [k.breath()], cell: 6.5 }, foot(near), wrap(near),
@@ -132,12 +144,14 @@ export const turtleA: Costume = {
   },
   head(f, v, k, s) {
     const z = (p: P3) => v.z(p), nos = v.c > -0.1 ? [-1, 1].map((d) => fill(SKULL.patch(soften(oval(d * 9, -56, 2.6, 1.6, 8), 2), v), INK, ' fill-opacity=".7"')).join('') : '';
-    const [well, face, hood] = HOOD.pieces(f, v, { on: spots(v) + nos });
-    const eyes: [number, ReturnType<typeof hoodEye>][] = [[z([-50, 0, 36]), hoodEye(EYE, 0, v, k, s)], [z([50, 0, 36]), hoodEye(EYE, 1, v, k, s)]];
-    return [well, face, hood, ...eyes.sort((a, b) => a[0] - b[0]).flatMap((q) => q[1])];
+    const [well, face, hood] = HOOD.pieces(f, v, { on: housePlates(v) });
+    const eave = { name: 'eave', svg: mass([EAVE.outline(v)], RIM, { dx: -8, dy: -7 }), deep: deepLathe(EAVE, v), on: 'head' } as never;
+    void z; void nos; void spots; void hoodEye; void EYE; void k; void s;
+    void eave;
+    return [well, face, hood];
   },
   play: {
-    open: OPEN, loop: LOOP, base: { lid: 0.1, hbk: 0, shf: 0, skf: 0, shs: 0.7, shy: 92, shx: 6, shr: 0, shl: 0 }, beats,
+    open: OPEN, loop: LOOP, base: { lid: 0.1, hbk: 0, shf: 0, skf: 0, shs: 0.7, shy: 92, shx: 6, shr: 0, shl: 0 }, beats: STILL ? [] : beats,
     faces: {
       hide: { xp: 'think', gaze: [0.3, 0.6], act: { mouth: 'flat', lids: { l: [0.7, 0.7], r: [0.7, 0.7] } } },
       blink: { xp: 'wow', gaze: [0.2, -0.3], act: { mouth: 'part', lids: { l: [0.1, 0], r: [0.1, 0] } } },
