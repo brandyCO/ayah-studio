@@ -8,9 +8,9 @@
 import { Egg, Lathe, View, fill, inside, leaf, line, mass, oval, poly, rope, shift, soften, type P2, type P3, type Tone } from '../../costume3d';
 import { headShade } from '../common';
 import { COSTUME_KIT } from '../../figure';
-import { mat, type V3 } from '../../rig/skeleton';
+import { mat, place, type V3 } from '../../rig/skeleton';
 import { HEAD, acting, deepEgg, deepLathe, mouthAt, type Costume, type Move, type Now, type Piece, type Pose } from '../kit/build';
-import { grown, mix, soft, turned, type Frame, type Stance, type SuitPose } from '../kit/frame';
+import { bentTo, flat, grown, joint, limb, mix, soft, turned, type Frame, type Stance, type SuitPose } from '../kit/frame';
 import { leads } from '../kit/mover';
 import { bareDeep, bareFace, clothCuff } from '../kit/parts';
 import { lit, turned as shadeOf } from '../kit/stuff';
@@ -107,6 +107,47 @@ function legOutline(v: View, [h, k, a]: P3[], to: number): { cloth: P2[]; shin: 
   return { cloth, shin, roll: E };
 }
 
+/** A whole trouser leg, hip to toes, drawn at the rest pose seen from the side and held by the leg's bones (the foot by its
+ * own two): loose white cotton swelling a little at the knee, two folds above the rolled cuff, the bare calf, and a foot
+ * with a round heel, the ball and the toes on the floor pointing at the pearl (left). */
+function trouserLeg(F: Frame, i: 0 | 1): Piece {
+  const v = F.view, [h, k, a] = F.pose.legs[i], H = v.at(h), K = v.at(k), A = v.at(a), ink = '#3A2418', floor = 213, dir = -1;
+  const at = (p: P2, q: P2, u: number, w: number): P2 => { const dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy) || 1; return [p[0] + dx * u + (dy / l) * w, p[1] + dy * u - (dx / l) * w]; };
+  const E: P2 = [mix(K[0], A[0], 0.55), mix(K[1], A[1], 0.55)];
+  // (the trouser: right side (+w) is the back of the leg; a little fuller at the knee, gathered into the cuff)
+  const cloth = soften([at(H, K, -0.1, 25), at(H, K, 0.5, 25), at(K, E, 0, 26.5), at(K, E, 0.6, 22), at(K, E, 1, 19.5), at(K, E, 1, -19.5), at(K, E, 0.55, -21.5), at(K, E, 0, -24.5), at(H, K, 0.5, -24), at(H, K, -0.1, -24)], 6);
+  const folds = [[0.5, 0.86, -7], [0.62, 0.92, 7]].map(([u0, u1, w]) => leaf(soften([at(K, E, u0, w), at(K, E, (u0 + u1) / 2, w * 0.6 + 2), at(K, E, u1, w * 0.3)], 4), 1.6));
+  const back = soften([at(H, K, 0, 25), at(K, E, 0, 26.5), at(K, E, 1, 19.5), at(K, E, 1, 10), at(K, E, 0.3, 14), at(H, K, 0.4, 14)], 5);
+  // (the calf out of the cuff into the ankle, then the foot: heel behind, ball and toes on the floor)
+  const heel: P2 = [A[0] + 9, floor - 6], ball: P2 = [A[0] + dir * 17, floor - 1], toe: P2 = [A[0] + dir * 27, floor - 2];
+  const leg = soften([at(E, A, 0, 13), at(E, A, 0.55, 12.5), [A[0] + 9, A[1] + 2], heel, [heel[0] - 2, floor - 1], ball, [toe[0], floor - 0.5], [toe[0] + dir * 2, floor - 4], [toe[0] - dir * 1, floor - 8],
+    [ball[0] - dir * 4, floor - 10], [A[0] + dir * 8, A[1] + 3], at(E, A, 0.6, -10), at(E, A, 0, -12)], 5);
+  const toes = [0, 1, 2].map((j) => `<path d="M${n(toe[0] - dir * (2 + j * 4.2))},${n(floor - 1)}q0,-3.4 ${n(-dir * 2.4)},-4" fill="none" stroke="${SKIN.sh}" stroke-opacity=".55" stroke-width="1.2" stroke-linecap="round"/>`).join('');
+  const calfSh = soften([at(E, A, 0, 13), [A[0] + 9, A[1] + 2], heel, [A[0] + 2, A[1] - 2], at(E, A, 0.2, 4)], 4);
+  const roll = poly(soften([at(K, E, 0.94, 21.5), at(K, E, 1.06, 22.5), at(K, E, 1.17, 20.5), at(K, E, 1.17, -20.5), at(K, E, 1.06, -22.5), at(K, E, 0.94, -21.5)], 4));
+  const svg = `<path d="${poly(leg)}" fill="${SKIN.c}"/><path d="${poly(calfSh)}" fill="${SKIN.sh}" fill-opacity=".35"/>${toes}<path d="${poly(leg)}" fill="none" stroke="${ink}" stroke-width="1.5" stroke-linejoin="round"/>`
+    + `<path d="${poly(cloth)}" fill="${WHITE.c}"/><path d="${poly(back)}" fill="${WHITE.sh}" fill-opacity=".3"/>${fill(folds.join(''), WHITE.sh, ' fill-opacity=".75"')}<path d="${poly(cloth)}" fill="none" stroke="${ink}" stroke-width="1.5" stroke-linejoin="round"/>`
+    + `<path d="${roll}" fill="${WHITE.c}" stroke="${ink}" stroke-width="1.5" stroke-linejoin="round"/><path d="${poly(soften([at(K, E, 1.06, -17), at(K, E, 1.08, 0), at(K, E, 1.06, 17)], 3), false)}" fill="none" stroke="${WHITE.sh}" stroke-width="1.4" stroke-linecap="round"/>`;
+  const y0 = A[1] - 8, sm = (x: number) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
+  const on = (p: V3) => { const t = sm((p[1] - y0) / 12), out: [string, number][] = []; for (const [b, w] of F.leg(i, p[0], p[1])) out.push([b, w * (1 - t)]); for (const [b, w] of F.foot(i)(p)) out.push([b, w * t]); return out; };
+  return { name: `tleg${i}`, svg, on, cell: 6, ...(i === 0 ? { when: { by: 'soreK', is: 0 } } : {}) } as Piece;
+}
+
+/** The sore foot, pulled up and held (the ouch hop): from his hip, under the tunic, the trouser runs forward to the knee,
+ * the calf hangs from the cuff and the foot points ahead, its toes flushed. Drawn round the hip (0, 0). */
+const SORE: Piece = (() => {
+  const ink = '#3A2418', P = (d: P2[], c: string, k = 4) => `<path d="${poly(soften(d, k))}" fill="${c}" stroke="${ink}" stroke-width="1.5" stroke-linejoin="round"/>`;
+  const thigh: P2[] = [[-38, -4], [-50, -6], [-58, 2], [-58, 14], [-34, 16], [-30, 6]];
+  const shin: P2[] = [[-52, 8], [-54, 30], [-50, 44], [-42, 48], [-34, 44], [-32, 26], [-36, 12]];
+  const foot: P2[] = [[-50, 40], [-60, 44], [-76, 46], [-82, 50], [-78, 55], [-52, 56], [-36, 54], [-32, 46], [-38, 40]];
+  const roll: P2[] = [[-56, 12], [-34, 12], [-32, 20], [-58, 20]];
+  const toes = [0, 1, 2].map((j) => `<path d="M${n(-78 + j * 4.4)},${n(54.5)}q0,-3.4 1.6,-5" fill="none" stroke="${SKIN.sh}" stroke-opacity=".6" stroke-width="1.2" stroke-linecap="round"/>`).join('');
+  const svg = P(shin, SKIN.c) + P(foot, SKIN.c) + `<path d="${poly(soften([[-80, 47], [-70, 45], [-64, 50], [-70, 55], [-80, 55]], 3))}" fill="#E8736A" fill-opacity=".55"/>` + toes
+    + P(thigh, WHITE.c) + `<path d="${poly(soften([[-32, 12], [-50, 14], [-44, 6]], 3))}" fill="${WHITE.sh}" fill-opacity=".35"/>`
+    + P(roll, WHITE.c, 2) + `<path d="M-52,16 L-36,16" stroke="${WHITE.sh}" stroke-width="1.4"/>`;
+  return { name: 'sore', svg, on: 'soreB', cell: 6, placed: true, box: [-90, -20, 100, 80], when: { by: 'soreK', is: 1 } } as Piece;
+})();
+
 /** The lower legs for the hugging still, drawn where they stand (picture pixels of the 960 still, mapped to units): white
  * trousers rolled under the knee, bare calves; the back foot pushes off (ball and toes flat, heel up), the front one flat. */
 const LOWLEGS = (() => {
@@ -187,6 +228,75 @@ const beats: Move[] = [
   { at: T.back, in: 0.36, feel: 'soft', to: 'rest', lag: leads(0.03, 0, 0.05) },
 ];
 
+// ---------- "can't let go": he shoves the pearl away, it rolls back by itself onto his toes, he grabs it again
+const HO = 1.9, HL = 8.9, at = (u: number) => HO + u;
+/** The hug (the still). Every hug moment returns to exactly this, so the drawn shoulder, folds and fingertips fit. */
+const HUG: Pose = { a0: 172, b0: 140, f0: 40, w0: 10, a1: 214, b1: 176, f1: 40, s0: 4, s1: 6, hp: -6, hr: -14, hy: -26, hh: 10, tall: 0.9, py: 18, bend: -10, bend2: -8, heel0: 0, heel1: 50, y0: 0, y1: 0, x0: 28, x1: 92, roll: 12, px: 20, hug: 1, qx: 0, qy: 0, qa: 0 };
+/** Flying in, stretched out flat: arms first, legs trailing. `dx` how far right of the hug. */
+const LEAP = (dx: number, dy: number): Pose => ({ a0: 186, b0: 192, f0: 46, w0: 0, a1: 196, b1: 200, f1: 46, s0: -8, s1: -8, hp: 8, hr: -4, hy: -20, hh: -4, tall: 1.07, py: 18 + dy, bend: -14, bend2: -10, heel0: 30, heel1: 40, x0: 28 + dx + 24, x1: 92 + dx + 40, y0: dy - 6, y1: dy + 10, roll: 34, px: 20 + dx, hug: 0 });
+/** Ready to spring: sunk low, arms swung back, eyes on the pearl. */
+const CROUCH = (dx: number): Pose => ({ a0: 44, b0: 52, f0: 40, w0: 0, a1: 38, b1: 50, f1: 40, s0: 6, s1: 6, hp: -8, hr: 6, hy: -24, hh: 8, tall: 0.84, py: 30, bend: 8, bend2: 6, heel0: 10, heel1: 30, x0: 28 + dx, x1: 92 + dx, y0: 0, y1: 0, roll: 16, px: 20 + dx, hug: 0, kf: 0, sore: 0 });
+const ANT: Pose = { a0: 150, b0: 205, f0: 30, w0: 0, a1: 196, b1: 222, f1: 30, s0: -4, s1: -4, hp: 4, hr: 4, hy: -20, hh: 0, tall: 0.97, py: 10, bend: 4, bend2: 2, heel0: 0, heel1: 20, x0: 28, x1: 104, roll: 0, px: 34, hug: 0 };
+const PUSH: Pose = { a0: 182, b0: 182, f0: 46, w0: -6, a1: 190, b1: 186, f1: 46, s0: -10, s1: -10, hp: 10, hr: -6, hy: -22, hh: -6, tall: 1.0, py: 14, bend: -12, bend2: -10, heel0: 0, heel1: 64, x0: 12, x1: 104, roll: 22, px: 8 };
+const STAND: Pose = { a0: 163, b0: 43, f0: 40, w0: 0, a1: 52, b1: 40, f1: 40, s0: 0, s1: 0, hp: 6, hr: -8, hy: -28, hh: -4, tall: 1.02, py: 4, bend: -4, bend2: -2, heel0: 0, heel1: 10, x0: 30, x1: 74, roll: 2, px: 24 };
+const REGRET: Pose = { a0: 178, b0: 176, f0: 44, a1: 70, b1: 82, s0: 6, s1: 2, hp: -2, hr: -10, hy: -32, hh: 8, tall: 0.97, py: 8, bend: 2, bend2: 2, heel0: 0, heel1: 30, x0: 8, x1: 76, roll: 10, px: 14 };
+const OPEN_ARMS: Pose = { a0: 196, b0: 236, f0: 40, a1: 214, b1: 252, s0: -8, s1: -8, hp: 8, hr: -2, hy: -26, hh: -6, tall: 1.04, py: 2, bend: -6, bend2: -4, heel1: 30, x0: 26, x1: 88, roll: 4, px: 22 };
+/** Ouch: shot straight up, the crushed foot pulled up high, both hands round it. `dx`, `dy` his place. */
+const OUCH = (dx: number, dy: number): Pose => ({ a0: 112, b0: 134, f0: 46, w0: 10, a1: 126, b1: 118, f1: 46, s0: -6, s1: -6, hp: 12, hr: 12, hy: -10, hh: -8, tall: 1.08, py: 4 + dy, bend: 10, bend2: 2, heel0: 40, heel1: 30, x0: dx - 10, x1: 40 + dx, y0: dy - 70, y1: dy, roll: -8, kf: 0, sore: 1, px: 24 + dx, hug: 0 });
+const LOOKL: Pose = { hy: -44, hr: -18, hp: -8, hh: 14 }, LOOKR: Pose = { hy: 0, hr: -10, hp: -4, hh: 4 };
+const SQUEEZE: Pose = { heel0: 26, heel1: 70, s0: 10, s1: 12, hy: -22, hr: -20, hp: -8, hh: 14, b0: 136, b1: 172 };
+const hugBeats: Move[] = [
+  // ---- the opening: the pearl rolls in from the left and slows to a stop; he flies in from the right and lands on it
+  { at: 0, in: 0.001, feel: 'soft', to: { ...LEAP(300, -90), qx: -200, qy: 0, qa: 0 } },
+  { at: 0.002, in: 1.05, feel: 'soft', to: { qx: 0 } },
+  { at: 0.5, in: 0.28, feel: 'soft', to: LEAP(130, -64) },
+  { at: 0.78, in: 0.27, feel: 'snap', to: LEAP(30, -12) },
+  { at: 1.05, in: 0.1, feel: 'snap', to: { ...HUG, py: 30, tall: 0.84, hh: 16, qx: -7, qa: -3 } },
+  { at: 1.15, in: 0.3, feel: 'pop', to: { ...HUG, qx: 3, qa: 1 }, lag: leads(0.02, 0, 0.05) },
+  { at: 1.45, in: 0.3, feel: 'soft', to: { qx: 0, qa: 0 } },
+  // ---- the hug, then the shove
+  { at: at(0.8), in: 0.25, feel: 'soft', to: ANT, lag: leads(0.03, 0, 0.04) },
+  { at: at(0.84), in: 0.08, feel: 'soft', to: { y1: -12 } }, { at: at(0.93), in: 0.08, feel: 'snap', to: { y1: 0 } },
+  { at: at(1.05), in: 0.16, feel: 'snap', to: PUSH, lag: leads(0, 0.02, 0.04) },
+  { at: at(1.06), in: 0.07, feel: 'soft', to: { y0: -12 } }, { at: at(1.13), in: 0.07, feel: 'snap', to: { y0: 0 } },
+  { at: at(1.08), in: 1.4, feel: 'soft', to: { qx: -128 } },
+  { at: at(1.6), in: 0.45, feel: 'pop', to: STAND, lag: leads(0.04, 0, 0.05) },
+  { at: at(1.66), in: 0.1, feel: 'soft', to: { y1: -14 } }, { at: at(1.78), in: 0.1, feel: 'snap', to: { y1: 0 } },
+  // (it stops far off: he leans after it and already wishes he had not)
+  { at: at(2.5), in: 0.36, feel: 'soft', to: REGRET, lag: leads(0.05, 0, 0.04) },
+  { at: at(2.54), in: 0.1, feel: 'soft', to: { y0: -14 } }, { at: at(2.66), in: 0.12, feel: 'snap', to: { y0: 0 } },
+  // (and by itself, slowly and innocently, it rolls back; he opens his arms for it; it rolls onto his toes)
+  { at: at(3.1), in: 1.05, feel: 'soft', to: { qx: 22 } },
+  { at: at(3.35), in: 0.4, feel: 'pop', to: OPEN_ARMS, lag: leads(0.04, 0, 0.04) },
+  { at: at(3.4), in: 0.1, feel: 'soft', to: { y1: -12 } }, { at: at(3.52), in: 0.1, feel: 'snap', to: { y1: 0 } },
+  { at: at(4.1), in: 0.07, feel: 'snap', to: { qy: -6, tall: 0.95, py: 10, hh: 4 } },
+  { at: at(4.2), in: 0.13, feel: 'snap', to: { ...OUCH(4, -46), sore: 0, a0: 248, b0: 236, a1: 282, b1: 268, y0: -40, x0: -6, tall: 1.14 }, lag: leads(0, 0.02, 0.03) },
+  { at: at(4.22), in: 0.42, feel: 'soft', to: { qx: -104, qy: 0 } },
+  { at: at(4.36), in: 0.18, feel: 'soft', to: OUCH(34, 0) },
+  { at: at(4.56), in: 0.18, feel: 'soft', to: OUCH(52, -30) },
+  { at: at(4.76), in: 0.18, feel: 'soft', to: OUCH(66, 0) },
+  { at: at(4.96), in: 0.26, feel: 'pop', to: { ...CROUCH(66), tall: 0.96, py: 10, bend: 0 } },
+  // (and it rolls back again by itself, slowly, as if nothing happened; he sinks low and waits for it)
+  { at: at(4.9), in: 0.62, feel: 'soft', to: { qx: 0 } },
+  // ---- the lunge: low first, then stretched out flat in the air, onto it; it rocks under him
+  { at: at(5.3), in: 0.24, feel: 'soft', to: CROUCH(66), lag: leads(0.04, 0, 0.03) },
+  { at: at(5.56), in: 0.15, feel: 'snap', to: LEAP(48, -54) },
+  { at: at(5.71), in: 0.13, feel: 'snap', to: { ...HUG, py: 30, tall: 0.84, hh: 16, qx: -9, qa: -4 } },
+  { at: at(5.84), in: 0.3, feel: 'pop', to: { ...HUG, qx: 4, qa: 1.5 }, lag: leads(0.02, 0, 0.05) },
+  { at: at(6.14), in: 0.3, feel: 'soft', to: { qx: 0, qa: 0 } },
+  // ---- anyone? left, then right, with narrowed eyes; then tighter, for a long moment
+  { at: at(6.5), in: 0.18, feel: 'soft', to: LOOKL },
+  { at: at(7.0), in: 0.2, feel: 'soft', to: LOOKR },
+  { at: at(7.55), in: 0.24, feel: 'pop', to: SQUEEZE, lag: leads(0.03, 0, 0.03) },
+  { at: at(8.45), in: 0.4, feel: 'soft', to: HUG },
+];
+const HMOOD: [number, string][] = [[0, 'fly'], [1.05, 'f'], [at(0.8), 'push'], [at(1.75), 'proud'], [at(2.5), 'regret'], [at(3.4), 'glad'], [at(4.1), 'ouch'], [at(4.5), 'sore'], [at(5.2), 'set'],
+  [at(5.71), 'f'], [at(6.5), 'slyL'], [at(7.0), 'slyR'], [at(7.55), 'bliss'], [at(8.45), 'f'], [at(HL), 'f']];
+const HHANDS: [[number, string][], [number, string][]] = [
+  [[0, 'flat'], [1.05, 'cup'], [at(0.8), 'flat'], [at(1.6), 'hip'], [at(2.5), 'open'], [at(4.2), 'open'], [at(4.34), 'cup'], [at(5.0), 'open'], [at(5.56), 'flat'], [at(5.71), 'cup']],
+  [[0, 'flat'], [1.05, 'cup'], [at(0.8), 'flat'], [at(1.6), 'open'], [at(4.2), 'open'], [at(4.34), 'cup'], [at(5.0), 'open'], [at(5.56), 'flat'], [at(5.71), 'cup']],
+];
+
 /** Where his fist holds the rope, the oyster sits, the clip goes, the drips fall from. */
 /** Where his hands go to (set once his frame is known): his nose, a hand's length over each knee. */
 const AT: { nose: V3; knee: V3[]; leg: number[] } = { nose: [0, 0, 0], knee: [[0, 0, 0], [0, 0, 0]], leg: [0, 1] };
@@ -197,14 +307,14 @@ const SPOTS = (F: Frame) => {
 
 export const pearldiverA: Costume = {
   id: 'pearldiverA', who: { body: 0, skin: SKIN_I, hair: 1, beard: 2 }, stance: STANCE, heads: [0, 32], swaps: [15],
-  film: { bg: '86CFC6', at: [-26, 92], high: 320 },
+  film: { bg: '86CFC6', at: [-34, 84], high: 590 },
   chains(F) {
     const [[x, y]] = F.body(TUNIC.pt(58, 126, 12)), pts: V3[] = [0, 0.5, 1].map((t) => [x + 22 * t, y + 84 * t, 0]);
     return { bask: { on: 'waist', s: { pts, firm: [20, 14], keep: 0.5, most: 0.6, weight: 520 } } };
   },
   own(F) {
     const S = SPOTS(F); AT.nose = F.inHead([2, 70, 56])[0]; AT.knee = [0, 1].map((i) => { const h = F.hip[i], k = F.knee[i]; return [mix(h[0], k[0], 0.7), mix(h[1], k[1], 0.7), 0] as V3; }).sort((p, q) => p[0] - q[0]); AT.knee[0][0] -= 44; AT.knee[1][0] += 10; AT.leg = F.knee[0][0] < F.knee[1][0] ? [0, 1] : [1, 0];
-    return { haul: { on: 'hand0', at: S.fist }, oyB: { on: 'hand1', at: S.palm }, cap: { on: 'head', at: S.cap } };
+    return { haul: { on: 'hand0', at: S.fist }, oyB: { on: 'hand1', at: S.palm }, cap: { on: 'head', at: S.cap }, pearlB: { on: 'world', at: [-80, 126, 0] }, markB: { on: 'world', at: [-80, 126, 0] }, soreB: { on: 'world', at: [0, 0, 0] } };
   },
   body(f, F, k) {
     const v = F.view, B = TUNIC, shade = headShade(f, v, F.pose, 2, 10), legs = F.pose.legs, bodyD = B.outline(v, 48, HEMY), deepB = deepLathe(B, v), C = coil(v);
@@ -231,7 +341,7 @@ export const pearldiverA: Costume = {
     void foot;
     return [
       ...k.floor({ rx: 70 }),
-      { name: 'lowlegs', svg: LOWLEGS, on: 'world', placed: true, cell: 20, box: [-32, 150, 145, 70] },
+      trouserLeg(F, 1), trouserLeg(F, 0),
       // (the lower legs drawn whole, hem to toes, following the pose: both feet point at the pearl)
       { name: 'neck', svg: fill(new Lathe([[40, 19, 19], [60, 21, 20]]).outline(v), SKIN.c), on: 'neck', cell: 40 },
       { name: 'tunic', svg: tunic, on: F.robe(0.2), deep: deepB, cell: 8, morph: [k.breath(0.03), { by: 'draw', d: (_p, x, y) => { const q = soft((y - 56) / 30) * (1 - soft((y - 112) / 20)); return [(x - 4) * 0.12 * q, -3 * q, 0]; } }] },
@@ -247,7 +357,11 @@ export const pearldiverA: Costume = {
         return `<defs><radialGradient id="pdPearl" cx="${n(cx - r * 0.35)}" cy="${n(cy - r * 0.4)}" r="${n(r * 1.55)}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFFBF2"/><stop offset=".42" stop-color="#F8EEDF"/><stop offset=".7" stop-color="#E4D3DC"/><stop offset="1" stop-color="#BFA6C0"/></radialGradient>`
           + `<radialGradient id="pdFloor" cx="${n(cx + r * 0.1)}" cy="${n(cy + r * 1.05)}" r="${n(r * 0.75)}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFD9A0" stop-opacity=".55"/><stop offset="1" stop-color="#FFD9A0" stop-opacity="0"/></radialGradient></defs>`
           + `<ellipse cx="${n(cx - 4)}" cy="${n(cy + r + 2)}" rx="${n(r * 0.66)}" ry="9" fill="#1E4A52" fill-opacity=".28"/>` + `<path d="${O}" fill="url(#pdPearl)"/>` + inside(O, `<circle cx="${n(cx)}" cy="${n(cy)}" r="${n(r)}" fill="url(#pdFloor)"/><path d="${arc(0.84, 205, 262)}" fill="none" stroke="#F2C0D0" stroke-opacity=".8" stroke-width="3.5" stroke-linecap="round"/><path d="${arc(0.84, 262, 300)}" fill="none" stroke="#C6E2D2" stroke-opacity=".8" stroke-width="3.5" stroke-linecap="round"/>`)
-          + `<ellipse cx="${n(cx - r * 0.4)}" cy="${n(cy - r * 0.44)}" rx="${n(r * 0.15)}" ry="${n(r * 0.08)}" fill="#FFFFFF" transform="rotate(-38 ${n(cx - r * 0.4)} ${n(cy - r * 0.44)})"/><path d="${O}" fill="none" stroke="#54394A" stroke-width="2.8"/>`; })(), on: 'world', cell: 60, placed: true, deep: () => 400 },
+          + `<ellipse cx="${n(cx - r * 0.4)}" cy="${n(cy - r * 0.44)}" rx="${n(r * 0.15)}" ry="${n(r * 0.08)}" fill="#FFFFFF" transform="rotate(-38 ${n(cx - r * 0.4)} ${n(cy - r * 0.44)})"/><path d="${O}" fill="none" stroke="#54394A" stroke-width="2.8"/>`; })(), on: 'pearlB', cell: 60, placed: true, deep: () => 400 },
+      // (a faint mark on the pearl, the only thing that turns while it rolls: the shine stays where the light is)
+      { name: 'pmark', svg: (() => { const [cx, cy, r] = [-80, 126, 84], at = (a: number, k: number): P2 => [cx + Math.cos((a * Math.PI) / 180) * r * k, cy + Math.sin((a * Math.PI) / 180) * r * k];
+        const [x, y] = at(30, 0.58), [x2, y2] = at(38, 0.66), [x3, y3] = at(24, 0.7);
+        return `<ellipse cx="${n(x)}" cy="${n(y)}" rx="7" ry="4.5" transform="rotate(30 ${n(x)} ${n(y)})" fill="#B49AC4" fill-opacity=".38"/><circle cx="${n(x2)}" cy="${n(y2)}" r="2.6" fill="#B49AC4" fill-opacity=".34"/><circle cx="${n(x3)}" cy="${n(y3)}" r="1.8" fill="#B49AC4" fill-opacity=".3"/>`; })(), on: 'markB', cell: 20, placed: true, deep: () => 400.5, box: [-164, 42, 168, 168] },
       // (his far hand on the far side of the pearl: only four fingertips curl over its top edge, a soft shadow under them)
       { name: 'tips', svg: (() => { const [cx, cy, r] = [-80, 126, 84]; let sh = '', ink = '', fi = '';
         // (each finger comes from behind the rim, arches over it and lies down on the pearl with a round tip: a C over the edge)
@@ -258,13 +372,15 @@ export const pearldiverA: Costume = {
           ink += `<path d="${d}" fill="none" stroke="#5A3326" stroke-width="${n(w * 2 + 2.6)}" stroke-linecap="round"/>`;
           fi += `<path d="${d}" fill="none" stroke="${SKIN.c}" stroke-width="${n(w * 2)}" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${SKIN.sh}" stroke-opacity=".35" stroke-width="${n(w * 0.8)}" stroke-linecap="round" transform="translate(1.6,1.6)"/>`
             + (() => { const q = at(-L + 1.8, -1.5); return `<ellipse cx="${n(q[0])}" cy="${n(q[1])}" rx="${n(w * 0.55)}" ry="${n(w * 0.75)}" transform="rotate(${n((a * 180) / Math.PI + 90)} ${n(q[0])} ${n(q[1])})" fill="#F8D2C0" fill-opacity=".8"/>`; })(); }
-        return sh + ink + fi; })(), on: 'world', placed: true, cell: 20, box: [-110, 25, 80, 45] },
-      { name: 'cheek', svg: (() => { const E: P2[] = [[-54.2, 54.5], [-48.8, 63.2], [-39.4, 70.6], [-32.3, 78.0], [-28.0, 84.7], [-24.6, 92.1]]; return `<path d="${leaf(soften(E.map(([x, y]) => [x - 2.4, y + 1.4] as P2), 5), 3.4, true)}" fill="#9C7FB2" fill-opacity=".45"/><path d="${leaf(soften(E.map(([x, y]) => [x - 0.8, y + 0.5] as P2), 5), 1.7, true)}" fill="#7E5E96" fill-opacity=".55"/>`; })(), on: 'world', placed: true, cell: 20, box: [-56, 60, 26, 50] },
-      { name: 'shoulder', svg: (() => { const B: P2[] = [[-7.9, 95.8], [19.0, 95.8], [32.4, 117.6], [29.1, 136.1], [10.6, 139.4], [2.2, 131.0], [-2.5, 117.6], [-5.2, 110.9]], E: P2[] = [[-5.2, 113.6], [-1.8, 122.6], [3.9, 132.7], [12.3, 138.4]], S: P2[] = [[2.2, 113.6], [6.9, 124.3], [14.3, 133.0]]; return `<defs><linearGradient id="pdSh" x1="20" y1="0" x2="34" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${NAVY.c}"/><stop offset="1" stop-color="${NAVY.c}" stop-opacity="0"/></linearGradient></defs><path d="${poly(soften(B, 6))}" fill="url(#pdSh)"/><path d="${leaf(soften(S, 4), 2.2, true)}" fill="${NAVY.ink}" fill-opacity=".5"/><path d="${leaf(soften(E, 4), 2.6, true)}" fill="${NAVY.ink}"/>`; })(), on: 'world', placed: true, cell: 20, box: [-10, 100, 50, 40] },
-      { name: 'pull', svg: (() => { const F: P2[][] = [[[63.3, 113.6], [45.8, 121.6], [25.7, 128.3], [10.3, 130.4]], [[65.3, 123.7], [49.2, 131.0], [30.7, 135.7], [15.0, 136.4]], [[54.6, 131.7], [40.8, 135.7], [29.1, 138.4], [19.7, 139.1]]]; return F.map((P, i) => `<path d="${leaf(soften(P.map(([x, y]) => [x - 1, y - 2.4] as P2)), [3.6, 3.8, 2.6][i])}" fill="#6E8ED6" fill-opacity=".45"/><path d="${leaf(soften(P), [5.6, 6, 4][i])}" fill="#13204A" fill-opacity=".55"/>`).join(''); })(), on: 'world', placed: true, cell: 20, box: [-2, 104, 72, 40] },
+        return sh + ink + fi; })(), on: 'pearlB', placed: true, cell: 20, box: [-110, 25, 80, 45], when: { by: 'hugK', is: 1 } },
+      { name: 'cheek', svg: (() => { const E: P2[] = [[-54.2, 54.5], [-48.8, 63.2], [-39.4, 70.6], [-32.3, 78.0], [-28.0, 84.7], [-24.6, 92.1]]; return `<path d="${leaf(soften(E.map(([x, y]) => [x - 2.4, y + 1.4] as P2), 5), 3.4, true)}" fill="#9C7FB2" fill-opacity=".45"/><path d="${leaf(soften(E.map(([x, y]) => [x - 0.8, y + 0.5] as P2), 5), 1.7, true)}" fill="#7E5E96" fill-opacity=".55"/>`; })(), on: 'pearlB', placed: true, cell: 20, box: [-56, 60, 26, 50], when: { by: 'hugK', is: 1 } },
+      { name: 'shoulder', svg: (() => { const B: P2[] = [[-7.9, 95.8], [19.0, 95.8], [32.4, 117.6], [29.1, 136.1], [10.6, 139.4], [2.2, 131.0], [-2.5, 117.6], [-5.2, 110.9]], E: P2[] = [[-5.2, 113.6], [-1.8, 122.6], [3.9, 132.7], [12.3, 138.4]], S: P2[] = [[2.2, 113.6], [6.9, 124.3], [14.3, 133.0]]; return `<defs><linearGradient id="pdSh" x1="20" y1="0" x2="34" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${NAVY.c}"/><stop offset="1" stop-color="${NAVY.c}" stop-opacity="0"/></linearGradient></defs><path d="${poly(soften(B, 6))}" fill="url(#pdSh)"/><path d="${leaf(soften(S, 4), 2.2, true)}" fill="${NAVY.ink}" fill-opacity=".5"/><path d="${leaf(soften(E, 4), 2.6, true)}" fill="${NAVY.ink}"/>`; })(), on: 'world', placed: true, cell: 20, box: [-10, 100, 50, 40], when: { by: 'hugK', is: 1 } },
+      { name: 'pull', svg: (() => { const F: P2[][] = [[[63.3, 113.6], [45.8, 121.6], [25.7, 128.3], [10.3, 130.4]], [[65.3, 123.7], [49.2, 131.0], [30.7, 135.7], [15.0, 136.4]], [[54.6, 131.7], [40.8, 135.7], [29.1, 138.4], [19.7, 139.1]]]; return F.map((P, i) => `<path d="${leaf(soften(P.map(([x, y]) => [x - 1, y - 2.4] as P2)), [3.6, 3.8, 2.6][i])}" fill="#6E8ED6" fill-opacity=".45"/><path d="${leaf(soften(P), [5.6, 6, 4][i])}" fill="#13204A" fill-opacity=".55"/>`).join(''); })(), on: 'world', placed: true, cell: 20, box: [-2, 104, 72, 40], when: { by: 'hugK', is: 1 } },
       ...k.hand(0, { part: 'back', press: '#9C7FB2', tone: { ...SKIN, ink: '#5A3326' } as Tone, shapes: { cup: { ...CUP, press: 0.55, thumb: [[-11, 5], [-4, 11], [3, 15.5], [9, 18]] } } }),
       { name: 'haul', svg: HAUL(S.fist), on: 'haul', cell: 60, placed: true, box: [S.fist[0] - 12, S.fist[1] - 1310, 24, 1350], when: { by: 'haulOn', is: 1 } },
       ...k.hand(0, { part: 'front', press: '#9C7FB2', tone: { ...SKIN, ink: '#5A3326' } as Tone, shapes: { cup: { ...CUP, press: 0.55, thumb: [[-11, 5], [-4, 11], [3, 15.5], [9, 18]] } } }), k.arm(0, W, NAVY), cuff(0),
+      // (the sore foot held up in the ouch hop: in front of the arms, the near hand's fingers over it again)
+      SORE, ...k.hand(0, { part: 'front', tone: { ...SKIN, ink: '#5A3326' } as Tone, shapes: { cup: CUP } }).map((q) => ({ ...q, name: `${q.name}S`, when: q.when ? { ...q.when, and: { by: 'soreK', is: 1 } } : { by: 'soreK', is: 1 } })),
       HEAD,
     ];
   },
@@ -281,12 +397,39 @@ export const pearldiverA: Costume = {
     ];
   },
   play: {
-    open: 0, loop: 2, base: { chin: 0, wide: 0, haul: 0, puff: 0, red: 0, clip: 0, oy: 0, open: 0, glintK: 0, draw: 0, pin0: 0, pin1: 0 }, beats: [{ at: 0, in: 0.001, feel: 'soft', to: { a0: 172, b0: 140, f0: 40, w0: 10, a1: 214, b1: 176, f1: 40, s0: 4, s1: 6, hp: -6, hr: -14, hy: -26, hh: 10, tall: 0.9, py: 18, bend: -10, bend2: -8, heel0: 34, heel1: 18, y1: 0, x0: 6, x1: 46, roll: 12, px: 20 } }, { at: 1.9, in: 0.08, feel: 'soft', to: 'rest' }],
-    faces: { f: { xp: 'happy', gaze: [-0.4, -0.3], act: { mouth: 'grit', lids: { l: [0.95, 0.95], r: [0.1, 0.25], arch: 0.8, shut: true } } } },
-    mood: [[0, 'f']],
-    hands: [[[0, 'cup']], [[0, 'cup']]],
+    open: HO, loop: HL, base: { chin: 0, wide: 0, haul: 0, puff: 0, red: 0, clip: 0, oy: 0, open: 0, glintK: 0, draw: 0, pin0: 0, pin1: 0, qx: 0, qy: 0, qa: 0, hug: 1, kf: 0, sore: 0 }, beats: hugBeats,
+    faces: {
+      f: { xp: 'happy', gaze: [-0.4, -0.3], act: { mouth: 'grit', lids: { l: [0.95, 0.95], r: [0.1, 0.25], arch: 0.8, shut: true } } },
+      fly: { xp: 'excited', gaze: [-0.6, 0.2], act: { mouth: 'cheer', lids: { l: [0.1, 0.1], r: [0.1, 0.1], arch: 1 } } },
+      push: { xp: 'happy', gaze: [-0.7, 0.1], act: { mouth: 'grit', lids: { l: [0.45, 0.45], r: [0.45, 0.45], arch: 0.4 } } },
+      proud: { xp: 'happy', gaze: [-0.8, 0], act: { mouth: 'smile', lids: { l: [0.3, 0.3], r: [0.3, 0.3], arch: 0.7 } } },
+      regret: { xp: 'think', gaze: [-0.9, 0.1], act: { mouth: 'worry', lids: { l: [0.2, 0.2], r: [0.2, 0.2], arch: 1 } } },
+      glad: { xp: 'excited', gaze: [-0.8, 0.3], act: { mouth: 'cheer', lids: { l: [0.05, 0.05], r: [0.05, 0.05], arch: 1 } } },
+      ouch: { xp: 'wow', gaze: [0, -0.4], act: { mouth: 'gasp', lids: { l: [1, 1], r: [1, 1], arch: 1, shut: true } } },
+      sore: { xp: 'wow', gaze: [-0.3, 0.4], act: { mouth: 'gasp', lids: { l: [1, 1], r: [1, 1], arch: 1, shut: true } } },
+      set: { xp: 'happy', gaze: [-0.9, 0.1], act: { mouth: 'flat', lids: { l: [0.35, 0.35], r: [0.35, 0.35], arch: 0.2 } } },
+      slyL: { xp: 'aside', gaze: [-1, 0], act: { mouth: 'side', lids: { l: [0.55, 0.55], r: [0.55, 0.55], arch: 0.3 } } },
+      slyR: { xp: 'aside', gaze: [1, 0], act: { mouth: 'side', lids: { l: [0.55, 0.55], r: [0.55, 0.55], arch: 0.3 } } },
+      bliss: { xp: 'happy', gaze: [0, 0], act: { mouth: 'smile', lids: { l: [1, 1], r: [1, 1], arch: 1, shut: true } } },
+    },
+    mood: HMOOD,
+    hands: HHANDS,
     own(q: Now) {
-      const { P, p } = q; void P; p.haulOn = 0; p.clipOn = 0; p.baskBack = 0; p.puff = 0; p.red = 0; p.oyAt = 0; p.glint = 0;
+      const { P, p, C } = q; p.haulOn = 0; p.clipOn = 0; p.baskBack = 0; p.puff = 0; p.red = 0; p.oyAt = 0; p.glint = 0;
+      p.hugK = (C.hug ?? 1) > 0.5 ? 1 : 0;
+      // (the pearl rolls without sliding: its mark turns by how far it went; the shine and the shadow stay with the light)
+      const qx = C.qx ?? 0, qy = C.qy ?? 0, T: V3 = [-80 + qx, 126 + qy, 0];
+      P.pearlB = mat(turned(0), T); P.markB = mat(turned((qx / 84) * (180 / Math.PI) + (C.qa ?? 0)), T);
+      // (the sore foot pulled up: the knee goes forward, the other way from how the legs were drawn)
+      const kf = C.kf ?? 0, F = q.F;
+      p.soreK = (C.sore ?? 0) > 0.5 ? 1 : 0;
+      { const h = flat(place(P.pelvis, F.pelvis, F.hip[0])); P.soreB = mat(grown(turned(-4), 1.25, 1.25), [h[0] + 12, h[1] - 42, 0]); }
+      if (kf > 0.001) {
+        const d = (a: V3, b: V3) => Math.hypot(a[0] - b[0], a[1] - b[1]), l1 = d(F.hip[0], F.knee[0]), l2 = d(F.knee[0], F.ankle[0]), sd = bentTo(F.hip[0], F.knee[0], F.ankle[0]);
+        const hip = flat(place(P.pelvis, F.pelvis, F.hip[0])), an = flat(place(P.foot0, flat(F.toe[0]), F.ankle[0])), k0 = joint(hip, an, l1, l2, sd), k1 = joint(hip, an, l1, l2, -sd);
+        const k: V3 = [mix(k0[0], k1[0], kf), mix(k0[1], k1[1], kf), 0];
+        P.hip0 = limb(F.hip[0], F.knee[0], hip, k); P.knee0 = limb(F.knee[0], F.ankle[0], k, an);
+      }
     },
   },
 };
