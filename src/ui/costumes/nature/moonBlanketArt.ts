@@ -161,7 +161,7 @@ export function sockOut(cream: string, ink: string): string {
 /** A flying length of the blanket along a line of points from her fist: narrow in the fist, wider as it goes, the gold side to
  *  us, the night side rolled along the outer edge (`side` = which side of the line that is), the hem in soft waves, the end in
  *  three rounded waves. The drawings of the sweep before and after its top. */
-function ribbon(Q: P2[], w0: number, w1: number, side = 1, wave = 10): string {
+function ribbon(Q: P2[], w0: number, w1: number, side = 1, wave = 10, flip = false): string {
   const n = 40, at = (t: number): P2 => { const m = (Q.length - 1) * t, j = Math.min(Q.length - 2, Math.floor(m)), u = m - j, a = Q[Math.max(0, j - 1)], b = Q[j], c = Q[j + 1], d = Q[Math.min(Q.length - 1, j + 2)];
     const h = (p: number, q: number, r: number, s2: number) => 0.5 * (2 * q + (r - p) * u + (2 * p - 5 * q + 4 * r - s2) * u * u + (3 * q - p - 3 * r + s2) * u * u * u); return [h(a[0], b[0], c[0], d[0]), h(a[1], b[1], c[1], d[1])]; };
   const C = Array.from({ length: n + 1 }, (_, k) => at(k / n)), N = C.map((p, k) => { const q = C[Math.min(n, k + 1)], o = C[Math.max(0, k - 1)], dx = q[0] - o[0], dy = q[1] - o[1], m = Math.hypot(dx, dy) || 1; return [(-dy / m) * side, (dx / m) * side] as P2; });
@@ -172,24 +172,31 @@ function ribbon(Q: P2[], w0: number, w1: number, side = 1, wave = 10): string {
   const end: P2[] = [0.25, 0.5, 0.75].map((t, j) => [e0[0] + (e1[0] - e0[0]) * t + (dir[0] / dm) * (j % 2 ? 6 : 16), e0[1] + (e1[1] - e0[1]) * t + (dir[1] / dm) * (j % 2 ? 6 : 16)]);
   const ev = (A: P2[]) => A.filter((_, k) => k % 2 === 0), D = smooth([...ev(O), ...end, ...ev(I).reverse()]), rim = smooth([...ev(O), ...ev(R).reverse()]);
   const folds = [0.25, 0.55, 0.85].map((f) => [I[0], ...[10, 20, 30, 40].map((k) => [I[k][0] + (O[k][0] - I[k][0]) * f, I[k][1] + (O[k][1] - I[k][1]) * f] as P2)]);
-  return cloth(D, G, { folds }) + cloth(rim, B, { edge: ev(O).slice(1) });
+  return cloth(D, flip ? B : G, { folds }) + cloth(rim, flip ? G : B, { edge: ev(O).slice(1) });
 }
 /** The sweep in drawings, from her fist (about [-104, -14]): 0 the hem drags along the floor and lifts, 1 it rises behind her,
  *  2 nearly over, 3 the full arch (held), then the canopy falls over her. */
 export function sweep(i: number): string {
   const link = smooth([[-26, 58], [-4, 54], [-30, 26], [-74, 0], [-106, -18], [-100, 0], [-66, 22], [-40, 50]]);
   const lk = cloth(link, B, { edge: [[-106, -18], [-74, 0], [-30, 26], [-4, 54]], folds: [[[-12, 52], [-50, 24], [-96, -4]]] });
-  if (i === 0) return lk + ribbon([[-102, -10], [-96, 60], [-50, 150], [30, 186], [120, 196], [176, 194]], 14, 70, -1, 6);
+  if (i === 0) return lk + ribbon([[-102, -10], [-96, 60], [-50, 150], [30, 186], [104, 196], [150, 190]], 18, 140, -1, 6, true);
   if (i === 1) return lk + ribbon([[-104, -14], [-120, -80], [-70, -150], [10, -150], [86, -96], [130, -10], [150, 80]], 14, 110, -1, 10);
   if (i === 2) return lk + ribbon([[-104, -14], [-128, -96], [-70, -176], [30, -180], [116, -120], [156, -30], [150, 40]], 14, 140, -1, 11);
   return flight();
 }
-/** The blanket falling over her: a soft dome billowing down, the gold lining showing under its hem, the far (right) edge still
- *  higher. Drawn so its top lands on the heap's outline (the `canopy` bone brings it down and flattens it). */
-export function canopy(): string {
-  const top: P2[] = [[-160, 176], [-168, 150], [-150, 120], [-112, 96], [-56, 84], [0, 70], [48, 50], [98, 52], [142, 70], [176, 104], [190, 138]];
-  const hem: P2[] = [[190, 138], [178, 178], [140, 168], [100, 192], [56, 180], [10, 200], [-34, 188], [-80, 202], [-124, 192], [-160, 176]];
-  const D = smooth([...top, ...hem.slice(1, -1)]);
-  const lining = smooth([...hem, [-130, 178], [-84, 186], [-36, 172], [8, 184], [52, 164], [96, 174], [136, 154], [170, 140]]);
-  return cloth(lining, G, {}) + cloth(D, B, { folds: [[[-90, 104], [-100, 150], [-110, 178]], [[30, 76], [40, 120], [36, 160]], [[110, 66], [130, 110], [140, 150]]], stars: [[-20, 120, 15, 10], [-110, 150, 12, -20], [120, 112, 11, 0]], light: [-20, 96, 90, 24] });
+/** The blanket fallen over her from above: it lands on her head first, so it is a rounded bump where her hood is, the sides
+ *  falling lower than the middle, the hem on the floor with a little gold lining showing; only the cap's tail and the crescent
+ *  stick out at the top, fingertips and one slipper under the hem. `bx`, `by` = where the bump (her head) is. */
+export function canopy(bx: number, by: number, cream: string): string {
+  const top: P2[] = [[-156, 204], [-150, 176], [-132, 146], [bx - 70, by + 52], [bx - 42, by + 2], [bx - 8, by - 18], [bx + 30, by - 10], [bx + 52, by + 22], [bx + 76, by + 66], [130, Math.max(by + 86, 140)], [162, 176], [172, 204]];
+  const hem: P2[] = [[172, 204], [130, 198], [90, 206], [46, 199], [0, 207], [-46, 199], [-92, 206], [-130, 199]];
+  const D = smooth([...top, ...hem.slice(1)]);
+  const lining = smooth([[172, 204], [130, 196], [90, 203], [46, 196], [0, 204], [-46, 196], [-92, 203], [-156, 204], [-92, 210], [0, 211], [90, 210]]);
+  const tail = capTip([[bx + 4, by - 10], [bx + 28, by - 40], [bx + 62, by - 52], [bx + 96, by - 40]], 30, 22) + crescent(bx + 104, by - 20, 26, 10);
+  const fingers = [0, 1, 2].map((k) => `<ellipse cx="${-142 + k * 9}" cy="${206}" rx="5" ry="6.5" fill="#F2C4A0" stroke="#7E3A2C" stroke-width="1.5"/>`).join('');
+  void tail;
+  const slip = at(150, 200, `<g transform="rotate(-14) scale(0.8)">${sockOut(cream, B.ink)}</g>`);
+  return fingers + cloth(lining, G, {}) + cloth(D, B, {
+    folds: [[[bx - 30, by + 20], [bx - 70, by + 100], [-110, 196]], [[bx + 20, by + 10], [bx + 30, by + 100], [40, 198]], [[bx + 50, by + 30], [bx + 100, by + 110], [140, 196]]],
+    stars: [[bx - 30, by + 70, 14, 10], [-110, 170, 12, -20], [100, 150, 12, 0], [bx + 20, by + 120, 10, 30]], light: [bx - 20, by + 10, 46, 20] }) + slip;
 }

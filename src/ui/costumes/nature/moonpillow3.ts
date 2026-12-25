@@ -50,7 +50,7 @@ const SWING = { by: 'sw', d: (p: [number, number, number]): [number, number, num
 const WAVE = { by: 'wave', d: (p: [number, number, number]): [number, number, number] => { const k = ss((p[1] - 176) / 20), th = Math.atan2(p[2], p[0]); return [0, k * 6 * Math.sin(th * 2.4 + 0.6), 0]; } };
 /** Which pose the drawings belong to at time t (the poses are held from 1 + i·1.2 s). */
 const OPEN = 0.5, LOOP = 12;
-const poseAt = (L: number) => (L < 3.15 ? 0 : L < 4.6 ? 1 : L < 5.45 ? 2 : L < 6.2 ? 4 : L < 7.44 ? 3 : L < 11.25 ? 5 : 0);
+const poseAt = (L: number) => (L < 3.15 ? 0 : L < 4.6 ? 1 : L < 5.45 ? 2 : L < 6.2 ? 4 : L < 7.78 ? 3 : L < 11.25 ? 5 : 0);
 /** Where her neck is in each pose (the blanket hangs from there). */
 const NECK: [number, number][] = [[18, 70], [43, 47], [3, 57], [-15, 58], [-58, 94], [-11, 105]];
 /** The star in each pose: hiding behind her hem, peeking; laughing beside her yawn; (pulling her cap: drawn with the cap); running from the blanket; rolling with laughter; asleep hugging the crescent. */
@@ -66,18 +66,18 @@ const TIP: Record<number, [number, number, number]> = { 1: [136, -10, 0], 2: [10
 const swing = { x: 0, v: 0, a: 0, w: 0, t: -1 };
 const B0 = RAW[0], B5 = RAW[5];
 /** Half asleep: the first, smaller drop of her head; the jerk awake; buried under the blanket, wriggling. */
-const NOD_A = reach(FRAME, { ...B0.body, hr: -10, bend: 12, bend2: 8, py: 10, tall: 0.95 }, B0.hands), NOD_B = reach(FRAME, { ...B0.body, hr: -30, bend: 22, bend2: 14, py: 20, tall: 0.92 }, B0.hands), JERK = reach(FRAME, { ...B0.body, hr: 14, hy: -8, bend: -2, bend2: 0, py: -14, tall: 1.06, heel0: 40, heel1: 40 }, B0.hands),
-  FALL = reach(FRAME, { px: -16, py: 40, roll: -30, bend: 8, bend2: 6, hr: 12, hy: -4, tall: 0.94, x0: -26, x1: 20 }, [{ at: [-120, 176], on: 'world', z: -8 }, { at: [64, 176], on: 'world', z: 12 }]), DEEP = reach(FRAME, { ...B5.body, py: 46, hr: -52, roll: -34 }, B5.hands);
+const NOD_A = reach(FRAME, { ...B0.body, hr: -10, bend: 12, bend2: 8, py: 10, tall: 0.95 }, B0.hands), NOD_B = reach(FRAME, { ...B0.body, hr: -30, bend: 22, bend2: 14, py: 20, tall: 0.92 }, B0.hands), JERK = reach(FRAME, { ...B0.body, hr: 14, hy: -8, bend: -2, bend2: 0, py: -14, tall: 1.06, heel0: 40, heel1: 40 }, [{ at: [-44, 62], on: 'world', z: 10 }, { at: [40, 58], on: 'world', z: 24 }]),
+  FALL = reach(FRAME, { px: -16, py: 40, roll: -30, bend: 8, bend2: 6, hr: 12, hy: -4, tall: 0.94, x0: -26, x1: 20 }, [{ at: [-120, 176], on: 'world', z: -8 }, { at: [40, 140], on: 'world', z: 12 }]), DEEP = reach(FRAME, { ...B5.body, py: 46, hr: -52, roll: -34 }, B5.hands);
 const P = MP_POSES, at = (a: number, t: number, to: Move['to'], feel: Move['feel'] = 'soft'): Move => ({ at: a, in: t, feel, to });
-const beats: Move[] = [at(0.001, 0.01, 'rest'), at(0.75, 0.55, NOD_A, 'drift'), at(1.45, 0.6, NOD_B, 'drift'), at(2.08, 0.1, JERK, 'snap'), at(2.5, 0.7, P[0], 'drift'), at(3.2, 0.4, P[1]), at(4.65, 0.14, P[2], 'snap'), at(5.5, 0.22, P[4], 'snap'), at(6.25, 0.3, P[3]), at(6.98, 0.24, FALL), at(7.28, 0.2, P[5]), at(7.75, 0.22, DEEP), at(8.48, 0.16, P[5], 'snap'), at(11.0, 0.55, 'rest')];
+const beats: Move[] = [at(0.001, 0.01, 'rest'), at(0.75, 0.55, NOD_A, 'drift'), at(1.45, 0.6, NOD_B, 'drift'), at(2.08, 0.1, JERK, 'snap'), at(2.5, 0.7, P[0], 'drift'), at(3.2, 0.4, P[1]), at(4.65, 0.14, P[2], 'snap'), at(5.5, 0.22, P[4], 'snap'), at(6.25, 0.3, P[3]), at(6.98, 0.24, FALL), at(7.22, 0.3, DEEP), at(7.78, 0.16, P[5], 'snap'), at(11.0, 0.55, 'rest')];
 
 export const moonpillow3: Costume = {
-  own: () => ({ bed: { on: 'world', at: [0, 0, 0] }, heapB: { on: 'world', at: [0, 0, 0] }, canopy: { on: 'world', at: [0, 0, 0] }, moonB: { on: 'world', at: [0, 0, 0] }, lump0: { on: 'world', at: [0, 0, 0] }, lump1: { on: 'world', at: [0, 0, 0] }, sock: { on: 'world', at: [0, 0, 0] } }),
+  own: () => ({ bed: { on: 'world', at: [0, 0, 0] }, heapB: { on: 'world', at: [0, 0, 0] }, canopy: { on: 'world', at: [0, 0, 0] }, starB: { on: 'world', at: [0, 0, 0] }, moonB: { on: 'world', at: [0, 0, 0] }, lump0: { on: 'world', at: [0, 0, 0] }, lump1: { on: 'world', at: [0, 0, 0] }, sock: { on: 'world', at: [0, 0, 0] } }),
   id: 'moonpillow3', who: { body: 3, skin: 1, hair: 4, hairC: 0, head: 0, beard: 0 }, stance: STANCE, heads: [-30, 0, 30], swaps: [-15, 15], film: { bg: PAPER.slice(1), at: [10, -12], high: 540 },
   body(f, F, k) {
     const v = F.view, legs = F.pose.legs, near = F.near, far = F.far, head = headShade(f, v, F.pose, 3, 13);
-    const L = legTube([13, 12, 11, 10, 9.5]), leg = (i: 0 | 1) => ({ name: `leg${i}`, svg: mass([tube(L.pts(legs[i]), L.w, v, 9)], STOCK, { dx: -3, dy: -2 }), on: (p: number[]) => F.leg(i, p[0], p[1]), cell: 5 });
-    const foot = (i: 0 | 1) => k.foot(i, padFoot(k, i, CREAM, '#C8A878', { toes: [[0, 15]] }));
+    const L = legTube([13, 12, 11, 10, 9.5]), leg = (i: 0 | 1) => ({ name: `leg${i}`, svg: mass([tube(L.pts(legs[i]), L.w, v, 9)], STOCK, { dx: -3, dy: -2 }), on: (p: number[]) => F.leg(i, p[0], p[1]), cell: 5, when: { by: 'cv', is: 0 } });
+    const foot = (i: 0 | 1) => ((a) => ({ ...a, when: a.when ? { ...a.when, and: { by: 'cv', is: 0 } } : { by: 'cv', is: 0 } }))(k.foot(i, padFoot(k, i, CREAM, '#C8A878', { toes: [[0, 15]] })));
     const B = turned(GOWN, v, 0.36), stars = [[-30, 112, 7], [24, 140, 9], [-46, 168, 6], [40, 178, 5]].map(([th, y, r]) => GOWN.decal(th, y, star(0, 0, r), v)).join('');
     const hem = GOWN.line(Array.from({ length: 37 }, (_, i) => [-180 + i * 10, 186 + 2 * Math.sin(i * 1.3)] as [number, number]), v);
     const folds = [[-50, 108, -40, 196], [-6, 120, 8, 198], [34, 112, 46, 194]].map(([a, y0, b, y1]) => GOWN.fold([[a, y0], [a + (b - a) * 0.3 - 6, y0 + (y1 - y0) * 0.45], [b, y1]], v, 5)).join('');
@@ -91,12 +91,12 @@ export const moonpillow3: Costume = {
       ...NECK.map(([x, y], i) => (i === 3 || i === 5 ? null : W(`back${i}`, blanketBack(0, x, y), i))).filter((q) => q !== null), ...[0, 1, 2, 3].map((j) => ({ ...W(`sw${j}`, sweep(j), 3), when: { by: 'bs', is: j } })),
       W('star0', STARS[0], 0), W('star1', STARS[1], 1),
       leg(far), foot(far), leg(near), foot(near),
-      { name: 'gown', svg: gown, deep: k.deep(deepLathe(GOWN, v)), on: (p) => F.trunk(p[1]), morph: [k.breath(), POOL, DRAPE, DROP, SWING, WAVE], cell: 5 },
+      { name: 'gown', svg: gown, deep: k.deep(deepLathe(GOWN, v)), on: (p) => F.trunk(p[1]), morph: [k.breath(), POOL, DRAPE, DROP, SWING, WAVE], cell: 5, when: { by: 'cv', is: 0 } },
       ...sleeve(far), ...k.hand(far, { k: 1, tone }), cuff(far),
       ...NECK.map(([x, y], i) => (i === 5 ? null : W(`front${i}`, blanketFront(i === 3 ? 1 : 0, x, y), i))).filter((q) => q !== null),
       HEAD,
       ...sleeve(near), ...k.hand(near, { k: 1, tone }), cuff(near),
-      W('star3', STARS[3], 3), W('star4', STARS[4], 4), { ...W('heap', heap(PAPER), 5), on: 'heapB', box: [-300, -260, 600, 600] as [number, number, number, number] }, { ...W('lump0', lump(30), 1), on: 'lump0', when: { by: 'wr', is: 1 } }, { ...W('lump1', lump(24), 1), on: 'lump1', when: { by: 'wr', is: 1 } }, { ...W('sock', sockOut(CREAM.c, INK), 1), on: 'sock', when: { by: 'sk', is: 1 } }, ...[1, 2, 3].map((j) => ({ ...W(`moon${j}`, MOON[j], 1), on: 'moonB', when: { by: 'capOn', is: j } })), { ...W('canopy', canopy(), 3), on: 'canopy', when: { by: 'cv', is: 1 } },
+      { ...W('star3', STARS[3], 3), on: 'starB' }, W('star4', STARS[4], 4), { ...W('heap', heap(PAPER), 5), on: 'heapB', box: [-300, -260, 600, 600] as [number, number, number, number] }, { ...W('lump0', lump(30), 1), on: 'lump0', when: { by: 'wr', is: 1 } }, { ...W('lump1', lump(24), 1), on: 'lump1', when: { by: 'wr', is: 1 } }, { ...W('sock', sockOut(CREAM.c, INK), 1), on: 'sock', when: { by: 'sk', is: 1 } }, ...[1, 2, 3].map((j) => ({ ...W(`moon${j}`, MOON[j], 1), on: 'moonB', when: { by: 'capOn', is: j } })), { ...W('canopyA', canopy(-44, -36, CREAM.c), 3), on: 'canopy', when: { by: 'cv', is: 1 } }, { ...W('canopyB', canopy(-92, -24, CREAM.c), 3), on: 'canopy', when: { by: 'cv', is: 2 } },
     ];
   },
   head(f, v) {
@@ -112,23 +112,29 @@ export const moonpillow3: Costume = {
     const hs = [[70, -50, 9], [104, -20, 7], [40, -84, 6], [130, 10, 6]].map(([th, y, r]) => SHELL.decal(th, y, star(0, 0, r), v)).join('');
     const hstars = { ...(hood as object), name: 'hstars', svg: fill(hs, '#F4BE58'), deep: (x: number, y: number) => H.deep(x, y) + 1 };
     const cap2 = { ...(hood as object), name: 'cap2', svg: capTip(flop, 58, 26), deep, when: { by: 'capOn', is: 2 } };
-    return [well, cap as typeof hood, cap2 as typeof hood, cap3 as typeof hood, face, hood, hstars as typeof hood];
+    const out = (q: typeof hood) => ({ ...(q as object), when: { by: 'cv', is: 0 } }) as typeof hood; // (under the fallen blanket only the cap's tail shows)
+    return [out(well), cap as typeof hood, cap2 as typeof hood, cap3 as typeof hood, out(face), out(hood), out(hstars as typeof hood)];
   },
   play: { open: OPEN, loop: LOOP, base: {}, beats, lag: {}, own(q) { q.p.lie = ss((Math.abs(q.C.roll ?? 0) - 28) / 40); q.p.pool = ss(((q.C.py ?? 0) - 8) / 30) * (1 - q.p.lie); const Lw = q.t; /* the beats' own clock: the wrapped t */ q.p.pp = poseAt(Lw);
       // the sweep in drawings: drags and lifts, rises, nearly over, the arch held; then it falls over her as a canopy and lands
-      q.p.bs = Lw < 6.2 || Lw > 6.98 ? -1 : Lw < 6.36 ? 0 : Lw < 6.5 ? 1 : Lw < 6.62 ? 2 : 3;
-      const cf = (Lw - 6.98) / 0.46; q.p.cv = cf > 0 && cf < 1 ? 1 : 0;
-      const ce = Math.min(1, Math.max(0, cf)) ** 2, csy = 1.18 - 0.26 * ce;
-      q.P.canopy = mat([1.04 - 0.04 * ce, 0, 0, 0, csy, 0, 0, 0, 1], [-6 * (1 - ce), 206 * (1 - csy) - 80 * (1 - ce), 0]);
+      q.p.bs = Lw < 6.3 || Lw > 6.98 ? -1 : Lw < 6.44 ? 0 : Lw < 6.56 ? 1 : Lw < 6.66 ? 2 : 3;
+      // the drag tugs the star along by the corner under it, then lets go and it rocks back
+      const tg = (Lw - 6.3) / 0.36, tug = tg > 0 && tg < 1 ? Math.sin(Math.PI * Math.min(1, tg * 1.6)) * (tg < 0.62 ? 1 : 0) : 0, rb = tg > 0.62 && tg < 1.6 ? Math.sin((tg - 0.62) * 9) * Math.exp(-(tg - 0.62) * 3) : 0;
+      const sa = (-14 * tug + 10 * rb) * Math.PI / 180; q.P.starB = mat([Math.cos(sa), -Math.sin(sa), 0, Math.sin(sa), Math.cos(sa), 0, 0, 0, 1], [-34 * tug + 150 - 150 * Math.cos(sa) + 166 * Math.sin(sa), -166 * Math.sin(sa) + 166 - 166 * Math.cos(sa) - 6 * tug, 0]);
+      // it falls onto her head (A, coming down from above), then her head sinks and slides as she sits down under it (B); a short wriggle, the hem lifts, and her hood pops out
+      const cf = (Lw - 6.98) / 0.24; q.p.cv = Lw > 6.98 && Lw < 7.78 ? (Lw < 7.2 ? 1 : 2) : 0;
+      const ce = Math.min(1, Math.max(0, cf)) ** 2, wg = (Lw - 7.46) / 0.32, wig2 = wg > 0 && wg < 1 ? Math.sin(wg * Math.PI * 5) * Math.sin(Math.PI * wg) : 0, lift = ss((Lw - 7.66) / 0.12);
+      const csy = (q.p.cv === 1 ? 1.08 - 0.08 * ce : 1) * (1 + wig2 * 0.05 + lift * 0.06), csx = 1 - wig2 * 0.03;
+      q.P.canopy = mat([csx, 0, 0, 0, csy, 0, 0, 0, 1], [wig2 * 4, 206 * (1 - csy) - (q.p.cv === 1 ? 70 * (1 - ce) : 0) - lift * 6, 0]);
       // breathing under the heap, slow; the heap scales from the floor so it never lifts off
       const br = ss((Lw - 8.8) / 0.6) * (1 - ss((Lw - 10.8) / 0.4)), sy = 1 + br * 0.03 * Math.sin(((Lw - 8.8) / 2.1) * 2 * Math.PI);
       // it lands a beat after her, flat, and puffs up; at the end she rises and it slides back up round her shoulders
-      const land = Lw > 7.44 && Lw < 7.9 ? 1 - 0.25 * Math.exp(-(Lw - 7.44) * 9) * Math.cos((Lw - 7.44) * 26) : 1, rise = 1 - 0.65 * ss((Lw - 10.95) / 0.3);
-      const wq = (Lw - 7.7) / 0.85, wig = wq > 0 && wq < 1 ? Math.sin(Math.PI * wq) * Math.sin(wq * Math.PI * 5) : 0, hy = (sy + wig * 0.07) * land * rise, hx = 1 - wig * 0.03;
+      const land = Lw > 7.78 && Lw < 8.3 ? 1 - 0.12 * Math.exp(-(Lw - 7.78) * 9) * Math.cos((Lw - 7.78) * 26) : 1, rise = 1 - 0.65 * ss((Lw - 10.95) / 0.3);
+      const wq = -1, wig = wq > 0 && wq < 1 ? Math.sin(Math.PI * wq) * Math.sin(wq * Math.PI * 5) : 0, hy = (sy + wig * 0.07) * land * rise, hx = 1 - wig * 0.03;
       q.P.heapB = mat([hx, 0, 0, 0, hy, 0, 0, 0, 1], [0, 206 * (1 - hy), 0]);
       // two lumps travel along the heap's top while she wriggles under it
       const top = (x: number) => (x < 0 ? 136 - (x + 86) * -0.02 : x < 70 ? 126 - x * 0.4 : 98 + (x - 70) * 0.3);
-      const w = (Lw - 7.85) / 0.65; q.p.wr = w > 0 && w < 1 ? 1 : 0;
+      const w = -1; q.p.wr = 0;
       const bump = (x0: number, x1: number, ph: number) => { const u = Math.min(1, Math.max(0, w)), x = x0 + (x1 - x0) * u, h = Math.max(0.05, Math.sin(Math.PI * u) * (0.75 + 0.25 * Math.sin(u * 9 + ph))); return mat([0.8 + 0.2 * h, 0, 0, 0, h, 0, 0, 0, 1], [x, top(x) + 12, 0]); };
       q.P.lump0 = bump(-70, 30, 0); q.P.lump1 = bump(40, 118, 2);
       // then her slipper pokes out of the blanket's end and waggles
@@ -140,6 +146,6 @@ export const moonpillow3: Costume = {
       swing.a = ang; swing.t = tt;
       const ra = ang + swing.x, rc = Math.cos(ra), rs = Math.sin(ra);
       q.P.moonB = mat([rc, -rs, 0, rs, rc, 0, 0, 0, 1], place(H, q.F.rests.head, TIP[cap]));
-      q.P.sock = mat([c, -sn, 0, sn, c, 0, 0, 0, 1], [132 + 22 * out, 192, 0]); q.p.capOn = q.p.pp === 5 ? 2 : q.p.pp === 2 ? 3 : 1; q.p.wave = 1; q.p.drop = ss(-(q.C.py ?? 0) / 14) + ss(-(q.C.y1 ?? 0) / 40) * 0.6; q.p.sw = ss(-(q.C.twist ?? 0) / 30); }, faces: { sleepy: { xp: 'sleepy', act: { mouth: 'part', lids: { l: [0.85, 0.85], r: [0.85, 0.85], arch: 0.5, shut: true }, smooth: true } }, nod: { xp: 'sleepy', act: { mouth: 'part', lids: { l: [0.72, 0.72], r: [0.72, 0.72], arch: -0.2 }, smooth: true } }, yank: { xp: 'wow', act: { mouth: 'oh' } }, jerk: { xp: 'wow', act: { mouth: 'part', lids: { l: [0.45, 0.45], r: [0.45, 0.45], arch: -0.1 }, smooth: true } }, pop: { xp: 'sleepy', act: { mouth: 'smile', lids: { l: [0.85, 0.85], r: [0.85, 0.85], arch: 0.5, shut: true }, smooth: true } }, trip: { xp: 'excited', act: { mouth: 'gasp' } }, yawn: { xp: 'wow', act: { mouth: 'gasp', lids: { l: [0.85, 0.85], r: [0.85, 0.85], arch: -0.2, shut: true }, low: [0.85, 0.85], smooth: true } }, sweep: { xp: 'happy', act: { mouth: 'grin', lids: { l: [0, 0], r: [0.85, 0.85], arch: 1, shut: true }, low: [0.25, 0.5], smooth: true } }, sleep: { xp: 'sleepy', act: { mouth: 'smile', lids: { l: [0.85, 0.85], r: [0.85, 0.85], arch: 0.5, shut: true }, smooth: true } } }, mood: [[0, 'sleepy'], [0.8, 'nod'], [2.06, 'jerk'], [2.5, 'nod'], [3.15, 'yawn'], [4.6, 'yank'], [5.45, 'trip'], [6.2, 'sweep'], [6.72, 'trip'], [7.3, 'sleep'], [8.46, 'pop'], [9.3, 'sleep'], [11.15, 'sleepy']], hands: [[[0, 'loose'], [0.8, 'half'], [3.15, 'open'], [4.6, 'open'], [5.45, 'open'], [6.2, 'fist'], [7.3, 'flat'], [11.15, 'loose']], [[0, 'loose'], [0.8, 'half'], [3.15, 'loose'], [4.6, 'fist'], [5.45, 'open'], [6.2, 'loose'], [7.3, 'flat'], [11.15, 'loose']]] },
+      q.P.sock = mat([c, -sn, 0, sn, c, 0, 0, 0, 1], [132 + 22 * out, 192, 0]); q.p.capOn = q.p.pp === 5 ? 2 : q.p.pp === 2 ? 3 : 1; q.p.wave = 1; q.p.drop = ss(-(q.C.py ?? 0) / 14) + ss(-(q.C.y1 ?? 0) / 40) * 0.6; q.p.sw = ss(-(q.C.twist ?? 0) / 30); }, faces: { sleepy: { xp: 'sleepy', act: { mouth: 'part', lids: { l: [0.85, 0.85], r: [0.85, 0.85], arch: 0.5, shut: true }, smooth: true } }, nod: { xp: 'sleepy', act: { mouth: 'part', lids: { l: [0.72, 0.72], r: [0.72, 0.72], arch: -0.2 }, smooth: true } }, yank: { xp: 'wow', act: { mouth: 'oh' } }, jerk: { xp: 'wow', act: { mouth: 'part', lids: { l: [0.45, 0.45], r: [0.45, 0.45], arch: -0.1 }, smooth: true } }, pop: { xp: 'sleepy', act: { mouth: 'smile', lids: { l: [0.85, 0.85], r: [0.85, 0.85], arch: 0.5, shut: true }, smooth: true } }, trip: { xp: 'excited', act: { mouth: 'gasp' } }, yawn: { xp: 'wow', act: { mouth: 'gasp', lids: { l: [0.85, 0.85], r: [0.85, 0.85], arch: -0.2, shut: true }, low: [0.85, 0.85], smooth: true } }, sweep: { xp: 'happy', act: { mouth: 'grin', lids: { l: [0, 0], r: [0.85, 0.85], arch: 1, shut: true }, low: [0.25, 0.5], smooth: true } }, sleep: { xp: 'sleepy', act: { mouth: 'smile', lids: { l: [0.85, 0.85], r: [0.85, 0.85], arch: 0.5, shut: true }, smooth: true } } }, mood: [[0, 'sleepy'], [0.8, 'nod'], [2.06, 'jerk'], [2.5, 'nod'], [3.15, 'yawn'], [4.6, 'yank'], [5.45, 'trip'], [6.2, 'sweep'], [6.72, 'trip'], [7.3, 'sleep'], [7.78, 'pop'], [9.3, 'sleep'], [11.15, 'sleepy']], hands: [[[0, 'loose'], [0.8, 'half'], [3.15, 'open'], [4.6, 'open'], [5.45, 'open'], [6.2, 'fist'], [7.3, 'flat'], [11.15, 'loose']], [[0, 'loose'], [0.8, 'half'], [3.15, 'loose'], [4.6, 'fist'], [5.45, 'open'], [6.2, 'loose'], [7.3, 'flat'], [11.15, 'loose']]] },
 };
 void poly; void oval;
