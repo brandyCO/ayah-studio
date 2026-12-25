@@ -3,11 +3,11 @@
 // blossoms on it over a cream scarf; in her hand a crown imperial, the lily of the Kurdish mountains whose bells hang down.
 // Its shape in plain black: a tall flower with bells on one side, a great wing of skirt on the other.
 // Her feeling: it smells too good to stop. The joke: it makes her sneeze, and the flowers are blown off her dress.
-import { Egg, Lathe, View, curve, fill, inside, leaf, line, mass, oval, poly, shift, soften, type P2, type P3, type Tone } from '../../costume3d';
+import { Egg, Lathe, View, curve, fill, inside, leaf, line, mass, oval, poly, shift, soften, tube, type P2, type P3, type Tone } from '../../costume3d';
 import { HEAD_D, headShade, type Fig } from '../common';
 import { HEAD, deepLathe, type Art, type Costume, type Kit, type Piece, type Pose } from '../kit/build';
 import { D, flat, mix, soft, type Frame, type Stance, type SuitPose } from '../kit/frame';
-import { bareDeep, bareFace, clothCuff, n2 as n } from '../kit/parts';
+import { bareDeep, bareFace, clothCuff, legTube, n2 as n } from '../kit/parts';
 import { cuffLine, elbowFolds, inkArm, lit, turned as round } from '../kit/stuff';
 import { shoe } from './kurdish2';
 import type { V3 } from '../../rig/skeleton';
@@ -23,19 +23,19 @@ const KINDS: { t: Tone; eye: string; ring: string }[] = [
 
 const STANCE: Stance<SuitPose> = { deg: -26, pose: {
   still: true, xp: 'happy', post: { hip: 6, chest: -4, hips: -0.05, shoulders: 0.08 },
-  arms: [{ s: [-39, 84, 0], e: [-84, 118, 24], h: [-112, 74, 40] }, { s: [39, 84, 0], e: [90, 100, -8], h: [138, 92, 4] }],
+  arms: [{ s: [-39, 84, 0], e: [-84, 118, 24], h: [-112, 74, 40] }, { s: [39, 84, 0], e: [90, 82, -12], h: [131, 101, 4] }],
   legs: [[[-17, 138, 0], [-38, 168, 20], [-54, 198, 24]], [[17, 138, 0], [38, 168, -8], [64, 197, -22]]], feet: [{ yaw: 6 }, { yaw: 24 }],
-  head: { turn: -8, tilt: -4, gaze: [-0.4, -0.1] },
+  head: { turn: 3, tilt: -4, gaze: [-0.4, -0.1] },
 } };
 
 // ---------- the skirt: gathered under the waistcoat, its right side held out by her hand; drawn as it hangs
 /** The places where its hem turns under, from her right round to the corner she holds; where the cloth of each comes from. */
-const CUSP: P2[] = [[-90, 190], [-66, 196], [-36, 199], [-2, 198], [32, 192], [66, 181], [98, 163], [129, 138], [156, 104]];
-const FROM: P2[] = [[-46, 112], [-38, 112], [-22, 112], [-4, 112], [14, 112], [36, 112], [70, 114], [108, 110], [146, 98]], CORNER: P2 = [153, 97];
+const CUSP: P2[] = [[-90, 190], [-66, 196], [-36, 199], [-2, 198], [32, 192], [66, 181], [98, 166], [128, 146], [148, 117]];
+const FROM: P2[] = [[-46, 112], [-38, 112], [-22, 112], [-4, 112], [14, 112], [36, 112], [72, 117], [110, 116], [141, 113]], CORNER: P2 = [146, 111];
 const hem = (off = 0): P2[] => { const Q: P2[] = []; for (let i = 0; i < CUSP.length - 1; i++) { const [a, b] = [CUSP[i], CUSP[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l; for (let j = 0; j < 12; j++) { const t = j / 12, w = Math.sin(Math.PI * t) ** 0.8 * l * 0.21, x = a[0] + (b[0] - a[0]) * t + nx * w, y = a[1] + (b[1] - a[1]) * t + ny * w, k = i + t, m = Math.floor(k), f: P2 = [mix(FROM[m][0], FROM[Math.min(8, m + 1)][0], t), mix(FROM[m][1], FROM[Math.min(8, m + 1)][1], t)], d = Math.hypot(f[0] - x, f[1] - y) || 1, o = Math.min(off, d * 0.62); Q.push([x + ((f[0] - x) / d) * o, y + ((f[1] - y) / d) * o]); } } Q.push(off ? [CORNER[0] - 3, CORNER[1] - 1] : CUSP[8]); return Q; };
-const SKIRT = ((): string => poly([...soften([[-44, 100], [-52, 122], [-68, 154], [-90, 190]], 8), ...hem(), ...soften([[156, 104], [157, 96], [150, 93], [120, 107], [84, 113], [58, 109], [44, 98]], 8)]))();
+const SKIRT = ((): string => poly([...soften([[-44, 100], [-52, 122], [-68, 154], [-90, 190]], 8), ...hem(), ...soften([[148, 117], [149, 111], [144, 108], [118, 118], [86, 121], [60, 113], [44, 100]], 8)]))();
 /** Its flowers: where, how big, which kind, how far turned round, how narrow they look where the cloth goes round. */
-const FLOWERS: [x: number, y: number, r: number, kind: number, a: number, w: number][] = [[-60, 164, 14, 1, 0.3, 0.8], [-24, 158, 20, 0, 0, 1], [10, 177, 13, 1, 0.5, 1], [32, 146, 17.5, 0, 0.9, 1], [66, 157, 14, 1, 0.6, 0.96], [97, 133, 15, 0, 0.2, 0.88]];
+const FLOWERS: [x: number, y: number, r: number, kind: number, a: number, w: number][] = [[-60, 164, 14, 1, 0.3, 0.8], [-24, 158, 20, 0, 0, 1], [10, 177, 13, 1, 0.5, 1], [32, 146, 17.5, 0, 0.9, 1], [66, 158, 14, 1, 0.6, 0.96], [97, 141, 14.5, 0, 0.2, 0.88]];
 const petals = (r: number, a: number, k = 1) => [0, 1, 2, 3, 4].map((j) => { const b = a + (j / 5) * 2 * Math.PI, c = Math.cos(b), s = Math.sin(b); return poly(soften([[0.1, 0], [0.42, -0.34], [0.86, -0.42], [1.02, -0.13], [0.95, 0], [1.02, 0.13], [0.86, 0.42], [0.42, 0.34], [0.1, 0]].map(([x, y]): P2 => [(x * c - y * s) * r * k, (x * s + y * c) * r * k]), 4)); });
 /** One of them, round 0,0. */
 export function blossom(r: number, kind: number, a: number, leaves = true): string {
@@ -46,7 +46,7 @@ export function blossom(r: number, kind: number, a: number, leaves = true): stri
 function skirtArt(): string {
   // (the folds: from where the hem turns under up to where the cloth is held, broad below, out to nothing)
   const cr = CUSP.slice(1, 8).map((c, i) => { const f = FROM[i + 1], u = [0.62, 0.74, 0.58, 0.8, 0.66, 0.9, 0.86][i], e: P2 = [mix(c[0], f[0], u), mix(c[1], f[1], u)], m: P2 = [mix(c[0], e[0], 0.5) + (i < 4 ? 2.4 : -1), mix(c[1], e[1], 0.5) + (i < 4 ? 0 : -2.5)]; return leaf(soften([[c[0] - 1, c[1] + 3], m, e], 9), i > 4 ? 6 : 8); });
-  const top = [[-30, -50], [-8, -16], [16, 22], [34, 46]].map(([a, b], i) => leaf(soften([[a, 118], [mix(a, b, 0.4), 134], [b * 1.05, 150 + (i % 2) * 8]], 8), 4.6)), drag = [[[150, 98], [108, 119], [60, 121]], [[151, 101], [122, 130], [92, 148]], [[153, 103], [136, 126], [120, 141]]].map((q) => leaf(soften(q as P2[], 9), 4));
+  const top = [[-30, -50], [-8, -16], [16, 22], [34, 46]].map(([a, b], i) => leaf(soften([[a, 118], [mix(a, b, 0.4), 134], [b * 1.05, 150 + (i % 2) * 8]], 8), 4.6)), drag = [[[143, 111], [112, 125], [66, 126]], [[144, 113], [116, 136], [84, 152]], [[145, 114], [128, 137], [108, 154]], [[146, 115], [138, 130], [129, 141]]].map((q) => leaf(soften(q as P2[], 9), 4));
   // (what is left where a flower was: its place, and the thread that held it)
   const holes = FLOWERS.map(([x, y, r, , a, w]) => { const d = petals(r, a, 0.98).join(''); return `<g transform="translate(${x} ${y}) scale(${w} 1)">${fill(d, '#A81E66')}${line(petals(r, a, 0.8).join(''), '#FFC4D4', 1.3, ' stroke-dasharray="3 2.6"')}</g>`; }).join('');
   const inner = hem(19), low = hem(3.4), band = poly([...hem(-2), ...inner.slice().reverse()]), mid = hem(10.6), dia = mid.filter((_, i) => i % 6 === 3 && i < 88).map(([x, y]) => fill(poly([[x, y - 4], [x + 4, y], [x, y + 4], [x - 4, y]]), '#FFE07A')).join('');
@@ -57,7 +57,7 @@ function skirtArt(): string {
 const PETTI = poly([...soften([[-72, 170], [-78, 198]], 4), ...([[-78, 198], [-54, 203], [-26, 206], [4, 207], [34, 206], [62, 203], [88, 196]] as P2[]).flatMap((a, i, L) => (i === L.length - 1 ? [a] : Array.from({ length: 8 }, (_, j): P2 => { const t = j / 8, b = L[i + 1]; return [mix(a[0], b[0], t), mix(a[1], b[1], t) + Math.sin(Math.PI * t) * 4.2]; }))), [84, 160], [60, 130]]);
 const petti = () => mass([PETTI], CREAM, { dx: -9, dy: -2, cast: [shift(SKIRT, 2, 7), ...[[-40, 170], [6, 180], [48, 160], [70, 150]].map(([x, y], i) => leaf(soften([[x + [-14, -2, 14, 14][i], 206], [x, y]], 6), 6))] });
 /** The far side of the skirt, seen from inside under the hem she lifts. */
-const INSIDE = poly([...soften([[-84, 180], [-86, 192]], 3), ...soften([[-86, 192], [-30, 204], [30, 203], [84, 186], [126, 154], [153, 106]], 10), [100, 116], [20, 130]]);
+const INSIDE = poly([...soften([[-84, 180], [-86, 192]], 3), ...soften([[-86, 192], [-30, 204], [30, 203], [84, 186], [124, 160], [146, 118]], 10), [100, 116], [20, 130]]);
 const within = () => mass([INSIDE], { ...ROSE, c: '#A32268', hi: '#C8457F' }, { dx: -4, dy: 4, hi: 0, cast: [shift(SKIRT, -2, 6)] });
 
 // ---------- above the belt
@@ -77,7 +77,7 @@ function vest(k: Kit, f: Fig): string {
 /** What is seen between its edges: the dress, a string of gold, the clasp of her belt. */
 function front(k: Kit, f: Fig): string {
   const v = k.F.view, head = headShade(f, v, k.F.pose, 3, 13), V = VEST.outline(v, 53, 138), bow = (y: number, q: number) => (th: number) => y + q * Math.cos(((th + v.deg) * Math.PI) / 180);
-  const belt = TOP.outline(v, bow(107, 2), bow(122, 3)), at = v.at(TOP.pt(0, 115, 3)), disc = (r: number, x = 0) => poly(oval(at[0] + x, at[1], r * 0.94, r, 40)), drops = [-20, -10, 0, 10, 20].map((t) => { const [x, y] = v.at(TOP.pt(t, bow(95, 3)(t) - Math.abs(t) * 0.28, 1)); return [x, y] as P2; });
+  const belt = TOP.outline(v, bow(111, 2), bow(126, 3)), at = v.at(TOP.pt(0, 119, 3)), disc = (r: number, x = 0) => poly(oval(at[0] + x, at[1], r * 0.94, r, 40)), drops = [-20, -10, 0, 10, 20].map((t) => { const [x, y] = v.at(TOP.pt(t, bow(95, 3)(t) - Math.abs(t) * 0.28, 1)); return [x, y] as P2; });
   const neck = line(poly([...soften([v.at(TOP.pt(-32, 78)), ...drops, v.at(TOP.pt(32, 78))], 5)], false), GOLD.ink!, 3.4) + line(poly(soften([v.at(TOP.pt(-32, 78)), ...drops, v.at(TOP.pt(32, 78))], 5), false), GOLD.c, 1.8) + drops.map(([x, y], i) => mass([poly(oval(x, y + 3, i === 2 ? 6 : 4.4, i === 2 ? 6.4 : 4.8, 28))], GOLD, { dx: -1.6, dy: -1.6 })).join('');
   return mass([TOP.outline(v, 52, 134)], ROSE, { ...lit(round(TOP, v, 0.36), 'cloth', ROSE), cast: [head, shift(V, 0, -200)] }) + neck + mass([belt], GOLD, { dx: -6, dy: -3 }) + mass([disc(13)], GOLD, { dx: -3.4, dy: -3.4, inner: '' }) + mass([disc(7)], { c: '#E8437F', sh: '#560A55', op: 0.5, hi: '#FFC2D2', ink: GOLD.ink, inkW: 1 }, { dx: -2.4, dy: -2.4 }) + fill(poly(oval(at[0] - 2.4, at[1] - 2.8, 2, 1.5, 14)), '#FFFFFF');
 }
@@ -140,19 +140,19 @@ export const woman2: Costume = {
     veil: { on: 'neck', s: { pts: veilLine(F), firm: [15, 9], keep: 0.4, most: 0.6, weight: 560, hangs: true, turn: 0.6 } }, bell0: bellChain(F, 0), bell1: bellChain(F, 1),
     drops: { on: 'head', swing: 'drops', s: { pts: F.inHead([0, -37, 60], [0, -27, 60], [0, -17, 60]).map(flat), firm: [10, 8], keep: 0.3, most: 0.8, weight: 700 } },
   }),
-  own: (F) => ({ crown: { on: 'head', at: F.inHead([0, -52, 0])[0] }, lily: { on: 'hand0', at: holdAt(F) } }),
+  own: (F) => ({ crown: { on: 'head', at: F.inHead([0, -52, 0])[0] }, lily: { on: 'hand0', at: holdAt(F) }, grab: { on: 'hand1', at: [CORNER[0], CORNER[1], 0] } }),
   body(f, F, k) {
     const v = F.view, W: [number, number, number] = [18, 17, 14], near = F.near, far = F.far, [[, y0], [, y1]] = F.body([0, 106, 0], [0, 140, 0]);
-    const skirtOn = (p: V3): Weights => { const u = soft((p[1] - y0) / (y1 - y0)); return [...F.trunk(p[1]).map(([q, w]): [string, number] => [q, w * (1 - u)]), ...F.onChain('skirt', p).map(([q, w]): [string, number] => [q, w * u])]; };
+    const skirtOn = (p: V3): Weights => { const u = soft((p[1] - y0) / (y1 - y0)), g = 1 - soft((Math.hypot(p[0] - CORNER[0], (p[1] - CORNER[1]) * 0.8) - 5) / 82); return [['grab', g], ...F.trunk(p[1]).map(([q, w]): [string, number] => [q, w * (1 - u) * (1 - g)]), ...F.onChain('skirt', p).map(([q, w]): [string, number] => [q, w * u * (1 - g)])]; };
     const side = (i: 0 | 1): 1 | -1 => { const [a, e, w] = F.arms[i]; return (e[0] - a[0]) * (w[1] - e[1]) - (e[1] - a[1]) * (w[0] - e[0]) > 0 ? 1 : -1; };
     const falls = [fall(k, 0, LONG[0], 8, -14.5), fall(k, 1, LONG[1], -14, 2)], cuff = (i: 0 | 1) => clothCuff(k, i, { tone: CREAM, trim: GOLD.c, w: [11.5, 12.8], long: 13 });
     const sleeve = (i: 0 | 1): Piece[] => [...inkArm(k, i, W, ROSE), k.arm(i, W, ROSE, { band: [2.6, 11] }), elbowFolds(k, i, 17, ROSE.ink!, side(i)), ...cuffLine(k, i, 13, ROSE)];
     // (the waistcoat's armhole over the sleeve's round top)
     const strap = (i: 0 | 1): Piece => { const d = i ? 1 : -1, ho = VESTX.patch(oval(94 * d, 88, 44, 29, 72), v), keep = VESTX.patch([[80 * d, 44], [30 * d, 44], [30 * d, 118], [80 * d, 118]], v), rim = VEST.line([...oval(94 * d, 88, 44, 29, 72), [94 * d + 44, 88]] as P2[], v); return { name: `strap${i}`, svg: keep && ho ? inside(keep, inside(`M-260,-260H260V360H-260Z${ho}`.replace('M-260', 'M-260'), '') + `<g>${vestCut(k, f, ho)}</g>`) + inside(VEST.outline(v, 52, 120), inside(keep, line(rim, INDIGO.ink!, 6.4) + line(rim, GOLD.c, 4))) : undefined, on: (p) => F.trunk(p[1]), deep: deepLathe(TOP, v), cell: 9, morph: [k.breath()] }; };
-    const arm = (i: 0 | 1): Piece[] => [...(i ? [{ name: 'tuft', svg: tuftArt(F), on: 'hand1', cell: 9, placed: true }] : [falls[i][0]]), ...k.hand(i, { k: 1.02, tone: SKIN, part: i ? undefined : 'back' }), ...(i ? [] : lily(F)), ...(i ? [] : k.hand(0, { k: 1.02, tone: SKIN, part: 'front' })), cuff(i), ...sleeve(i), strap(i), ...(i ? [] : [falls[i][1]])];
+    const arm = (i: 0 | 1): Piece[] => [...(i ? [{ name: 'tuft', svg: tuftArt(), on: 'grab', cell: 9, placed: true }] : [falls[i][0]]), ...k.hand(i, { k: 1.02, tone: SKIN, part: i ? undefined : 'back' }), ...(i ? [] : lily(F)), ...(i ? [] : k.hand(0, { k: 1.02, tone: SKIN, part: 'front' })), cuff(i), ...sleeve(i), strap(i), ...(i ? [] : [falls[i][1]])];
     return [
       ...k.floor({ rx: 92 }), k.hang('veil', veil(veilLine(F).map(([x, y]) => [x, y] as P2), [17, 20]), { cell: 9, placed: true }),
-      ...falls[1], shoe(k, far, INDIGO.c), shoe(k, near, INDIGO.c), { name: 'within', svg: within(), on: skirtOn, cell: 9 }, { name: 'petti', svg: petti(), on: skirtOn, cell: 8 }, { name: 'skirt', svg: skirtArt(), on: skirtOn, cell: 7 },
+      ...falls[1], shoe(k, far, INDIGO.c), ...trouser(k, far), shoe(k, near, INDIGO.c), ...trouser(k, near), { name: 'within', svg: within(), on: skirtOn, cell: 9 }, { name: 'petti', svg: petti(), on: skirtOn, cell: 8 }, { name: 'skirt', svg: skirtArt(), on: skirtOn, cell: 7 },
       ...FLOWERS.map(([x, y, r, kind, a, w], i): Art => ({ name: `fl${i}`, svg: `<g transform="translate(${x} ${y}) scale(${w} 1)">${blossom(r, kind, a)}</g>`, on: skirtOn, cell: 9 })),
       { name: 'front', svg: front(k, f), on: (p) => F.trunk(p[1]), deep: deepLathe(TOP, v), cell: 8, morph: [k.breath()] }, { name: 'vest', svg: vest(k, f), on: (p) => F.trunk(p[1]), deep: deepLathe(TOP, v), cell: 8, morph: [k.breath()] },
       ...arm(far), { name: 'cowl', svg: cowl(v, f, k), on: (p) => { const u = soft((p[1] - 50) / 26); return [['neck', 1 - u], ['chest', u]]; }, deep: deepLathe(COWL, v), cell: 8 }, ...arm(near),
@@ -172,14 +172,22 @@ export const woman2: Costume = {
     ];
   },
   play: {
-    open: 1, loop: 4, base: { px: -8, roll: -6, bend: -3, bend2: -3, heel1: 30, heel0: -10 } as Pose, beats: [], breaths: 2,
-    faces: { warm: { xp: 'happy', gaze: [-0.45, -0.08], act: { mouth: 'cheer' } } }, mood: [[0, 'warm']], hands: [[[0, 'fist']], [[0, 'fist']]],
+    open: 1, loop: 4, base: { px: -8, roll: -6, bend: -3, bend2: -3, tall: 1.09, heel1: 30, heel0: -10 } as Pose, beats: [], breaths: 2,
+    faces: { warm: { xp: 'happy', gaze: [-0.62, -0.08], act: { mouth: 'cheer' } } }, mood: [[0, 'warm']], hands: [[[0, 'fist']], [[0, 'pinch']]],
   },
   film: { bg: 'BDE6DC', at: [0, 40], high: 460 },
 };
 const vestCut = (k: Kit, f: Fig, ho: string) => { const s = vest(k, f), a = `vc${Math.round(Math.abs(k.F.view.deg) * 10)}${ho.length}`; return `<clipPath id="${a}"><path clip-rule="evenodd" d="M-260,-260H260V360H-260Z${ho}"/></clipPath><g clip-path="url(#${a})">${s}</g>`; };
-/** The corner of the skirt, out above the fist that holds it. */
-const tuftArt = (F: Frame) => { const w = F.arms[1][2], d = soften([[8, -4], [5, -20], [9, -30], [16, -25], [23, -32], [27, -24], [35, -22], [29, -4]], 6).map(([x, y]): P2 => [w[0] + x, w[1] + y]), e = soften([[5, -20], [9, -30], [16, -25], [23, -32], [27, -24], [35, -22]], 6).map(([x, y]): P2 => [w[0] + x, w[1] + y]); return mass([poly(d)], ROSE, { dx: -4, dy: -2, cast: [leaf([[w[0] + 14, w[1] - 6], [w[0] + 16, w[1] - 23]], 4), leaf([[w[0] + 24, w[1] - 6], [w[0] + 27, w[1] - 22]], 4)] }) + line(poly(e, false), GOLD.ink!, 5) + line(poly(e, false), GOLD.c, 3); };
+/** The corner of the skirt, out between her finger and thumb. */
+const tuftArt = () => { const [x, y] = CORNER, d = soften([[-5, 3], [-1, -5], [2, -13], [9, -9], [15, -11], [16, -3], [21, 2], [12, 5], [3, 8]], 6).map(([a, b]): P2 => [x + a, y + b]), e = d.slice(6, 40); return mass([poly(d)], ROSE, { dx: -3, dy: -2, cast: [leaf([[x + 2, y - 1], [x + 10, y - 6]], 3)] }) + line(poly(e, false), GOLD.ink!, 4.4) + line(poly(e, false), GOLD.c, 2.6); };
+/** Wide white trousers under it all, gathered in a band at the ankle. */
+function trouser(k: Kit, i: 0 | 1): Piece[] {
+  const v = k.F.view, [h, kn, a] = k.F.pose.legs[i], L = legTube([20, 21, 20, 18, 13]), T = { pts: L.pts([[h[0], h[1] + 6, h[2]], kn, a]), w: L.w }, out = tube(T.pts, T.w, v, 9), [ax, ay] = v.at(a), side = i ? 1 : -1;
+  const cr = [[-7, 17, -9], [1, 21, 2], [8, 15, 10]].map(([x, y, b]) => leaf(soften([[ax + x, ay - 3], [ax + (x + b) / 2, ay - y * 0.6], [ax + b, ay - y]], 6), 4));
+  const ring = (y: number, w: number): P2[] => soften([[ax - w, ay + y - 1], [ax, ay + y + 3.4], [ax + w, ay + y - 1]], 6);
+  return [{ name: `leg${i}`, svg: mass([out], CREAM, { ...lit(round(T, v, 0.4), 'cloth', CREAM), cast: [...cr, ...(i === k.F.near ? [] : [poly(oval(ax + side * 10, ay - 30, 16, 34, 30))])], marks: fill(cr.join(''), CREAM.ink!, ' fill-opacity=".35"') }), on: (p) => k.F.leg(i, p[0], p[1]), cell: 7 },
+    { name: `ankle${i}`, svg: mass([poly([...ring(-6, 14.6), ...ring(1.5, 14.6).reverse()])], INDIGO, { dx: -3, dy: -2, over: line(poly(ring(-2.2, 15), false), GOLD.c, 2) }), on: `cuff${i}`, cell: 30 }];
+}
 const holdAt = (F: Frame): V3 => { const [, e, w] = F.arms[0], l = Math.hypot(w[0] - e[0], w[1] - e[1]); return [w[0] + ((w[0] - e[0]) / l) * 27, w[1] + ((w[1] - e[1]) / l) * 27, 0]; };
 const lily = (F: Frame): Piece[] => { const [x, y] = holdAt(F), at = (svg: string) => `<g transform="translate(${n(x)} ${n(y)})">${svg}</g>`; return [{ name: 'lily', svg: at(lilyStem() + HUNG.slice(0, 2).map((h) => bellArt(h, true)).join('') + tuft() + HUNG.slice(2).map((h) => bellArt(h, false)).join('')), on: 'lily', cell: 40, placed: true }]; };
 /** The scarf's long end, out behind her on the wind. */

@@ -7,7 +7,7 @@
 //   go up  all of him, his feet too: along the floor, off it (up: how high)
 //   tall   the trunk longer (over 1) or shorter; press all of him pressed down on his feet (0..), or stretched (below 0)
 //   hr hy hp  the head tilted, turned to the right, its front up; hx hh moved
-//   s0 s1  a shoulder down; a0 u0 the upper arm's angle and length, b0 f0 the forearm's, w0 the hand's own bend; pin0 on its place
+//   s0 s1  a shoulder down; o0 o1 moved sideways (real.ts gives all of an arm's channels from where its hand is); a0 u0 the upper arm's angle and length, b0 f0 the forearm's, w0 the hand's own bend; pin0 on its place
 //   x0 y0 heel0  a foot moved, its heel up (degrees); 0 his right (left on the screen), 1 his left
 //   life   how much of the unrest; faceX faceY wide chin cheek brow  the face between two drawings
 import { acted, since, type Beat, type Scene } from '../../rig/act';
@@ -16,7 +16,7 @@ import { baseOf, expR, logR, mat, mixShot, place, shot, type Base, type Clip, ty
 import type { Moved, Params } from '../../rig/mesh';
 import type { Costume, Play } from './build';
 import type { HandName } from './hand';
-import { BODY, D, Frame, add, ang, at2, bentTo, flat, grown, joint, limb, long, mix, near, soft, turned } from './frame';
+import { BODY, D, Frame, LINKS, add, ang, at2, bentTo, flat, grown, joint, limb, limbAt, long, mix, mul, near, soft, turned } from './frame';
 
 const LAG: Record<string, number> = { bend: 0.02, bend2: 0.035, twist: 0.02, s0: 0.03, s1: 0.03, a0: 0.03, a1: 0.03, b0: 0.055, b1: 0.065, w0: 0.08, w1: 0.1, hr: 0.05, hp: 0.05, hy: 0.04, hx: 0.04, heel0: 0.01, heel1: 0.01 };
 /** Who starts when, for a move the head leads (or trails): its delay, the body's, the arms'. */
@@ -24,7 +24,7 @@ export const leads = (h: number, body: number, arms: number): Record<string, num
 /** The stance itself in channels: where every pose starts from. */
 export function restOf(F: Frame): Record<string, number> {
   const [A, B] = F.arms, hip = (i: 0 | 1) => (F.pose.arms[i].hand === 'hip' ? 1 : 0);
-  return { px: 0, py: 0, go: 0, up: 0, roll: 0, bend: 0, bend2: 0, twist: 0, tall: 1, press: 0, hr: 0, hy: 0, hp: 0, hx: 0, hh: 0, s0: 0, s1: 0,
+  return { px: 0, py: 0, go: 0, up: 0, roll: 0, bend: 0, bend2: 0, twist: 0, tall: 1, press: 0, hr: 0, hy: 0, hp: 0, hx: 0, hh: 0, s0: 0, s1: 0, o0: 0, o1: 0,
     a0: near(ang(A[0], A[1]), 170), u0: long(A[0], A[1]), b0: near(ang(A[1], A[2]), 220), f0: long(A[1], A[2]), w0: 0, pin0: hip(0), a1: near(ang(B[0], B[1]), 20), u1: long(B[0], B[1]), b1: near(ang(B[1], B[2]), 150), f1: long(B[1], B[2]), w1: 0, pin1: hip(1),
     x0: 0, y0: 0, heel0: 0, x1: 0, y1: 0, heel1: 0, life: 1, faceX: 0, faceY: 0, wide: 0, chin: 0, cheek: 0, brow: 0 };
 }
@@ -35,7 +35,7 @@ export class SuitMover {
   /** Every face the scene shows, each in the drawing of the head it is seen in; every shape of each hand: from, to, how far. */
   faces: [string, number][] = []; hands: [HandName, HandName, number][][] = [[], []];
   now = 0; moved!: Moved; rest: Record<string, number>; open: number; loop: number;
-  private scene: Scene<string>; private base: Base; private ch: Record<string, Chain> = {}; private still: { pelvis: number[]; chest: number[]; head: number[]; dx: number }; private was: Record<string, Mat> | null = null; private play: Play; private handAt: [number, number][][] = []; private legs: { l1: number; l2: number; side: number }[];
+  private scene: Scene<string>; private base: Base; private ch: Record<string, Chain> = {}; private still: { pelvis: number[]; chest: number[]; head: number[]; dx: number }; private was: Record<string, Mat> | null = null; private play: Play; private handAt: [number, number][][] = []; private legs: { l1: number; l2: number; side: number; way: number[] }[];
   constructor(c: Costume, public F: Frame, private wait: Clip) {
     const P = (this.play = c.play); this.open = P.open ?? 0; this.loop = P.loop; this.rest = { ...restOf(F), ...(P.base as Record<string, number> | undefined) };
     for (const k in P.base) if (/^[aubf][01]$/.test(k)) throw new Error(`${c.id}: ${k} is the arm's own channel: give yours another name`);
@@ -49,7 +49,7 @@ export class SuitMover {
     this.scene = { loop: P.loop, open: this.open, base: this.rest, beats, lag: { ...LAG, ...P.lag } };
     this.base = baseOf(wait, 28.8, 35.4); const s = this.stands(this.open); this.still = { pelvis: logR(s.R.pelvis), chest: logR(s.R.chest), head: logR(s.R.head), dx: s.dx };
     for (const k in F.chains) this.ch[k] = new Chain(F.chains[k].s, F.homeOf(k));
-    this.legs = [0, 1].map((i) => ({ l1: long(F.hip[i], F.knee[i]), l2: long(F.knee[i], F.ankle[i]), side: bentTo(F.hip[i], F.knee[i], F.ankle[i]) }));
+    this.legs = [0, 1].map((i) => ({ l1: long(F.hip[i], F.knee[i]), l2: long(F.knee[i], F.ankle[i]), side: bentTo(F.hip[i], F.knee[i], F.ankle[i]), way: Array.from({ length: LINKS }, (_, j) => limbAt(F.hip[i], F.knee[i], F.ankle[i], j / (LINKS - 1))[2]) }));
     // ---- the hands: from one shape to the next through the drawings between
     for (const i of [0, 1] as const) {
       const T = P.hands?.[i] ?? [[0, F.pose.arms[i].hand === 'hip' ? 'hip' : 'loose']], each = (P.ease ?? 0.1) / STEPS, L = this.hands[i], id = (a: string, b: string, u: number) => { const [x, y, w] = u > 0.5 ? [b, a, 1 - u] : [a, b, u], j = L.findIndex((q) => q[0] === x && (w ? q[1] === y : !q[2]) && Math.abs(q[2] - w) < 1e-6); return j < 0 ? L.push([x, y, w]) - 1 : j; }, out: [number, number][] = [];
@@ -61,7 +61,8 @@ export class SuitMover {
   }
   /** The scene's own time: past its end it goes round, its opening left out. */
   clock(t: number) { const { open, loop } = this; return t < open ? Math.max(0, t) : open + ((((t - open) % loop) + loop) % loop); }
-  private channels(t: number) { const C = acted(this.scene, t); this.play.play?.({ t: this.clock(t), C, beats: (a, n, e) => beatsOf(this.clock(t), a, n, e), now: t }); return C; }
+  /** A pose looked at by itself, whatever the moment (bench/rig.ts, `__pose`). */ held?: Record<string, number>;
+  private channels(t: number) { if (this.held) return { ...this.rest, ...this.held }; const C = acted(this.scene, t); this.play.play?.({ t: this.clock(t), C, beats: (a, n, e) => beatsOf(this.clock(t), a, n, e), now: t }); return C; }
   /** The head goes no further round than its drawings do. */
   private turn(y: number) { const T = this.F.turns, lo = T[0] - 4, hi = T[T.length - 1] + 14; return y < lo ? lo + 4 * Math.tanh((y - lo) / 4) : y > hi ? hi + 4 * Math.tanh((y - hi) / 4) : y; }
   /** A person who only stands there, at a moment of the scene: his weight, his breath, never quite still. */
@@ -92,18 +93,22 @@ export class SuitMover {
     // ---- the legs: feet where they stand, knees where they were drawn
     const G = F.ground;
     for (const i of [0, 1] as const) {
-      const heel = C[`heel${i}`], w = F.way[i], air = -C[`y${i}`] + C.up, toe = add(F.toe[i], [C[`x${i}`] + C.go, -air, -F.toe[i][2]]), lean = (k: number) => expR([-w[2] * heel * k * D, 0, w[0] * heel * k * D]), L = this.legs[i];
-      P[`foot${i}`] = mat(lean(1), toe); P[`ball${i}`] = mat(lean(heel > 0 ? Math.min(1, Math.max(0, air / 9)) : 1), toe); // (on the floor its toes stay flat, in the air they hang)
-      const an = place(P[`foot${i}`], flat(F.toe[i]), F.ankle[i]), hip = place(P.pelvis, F.pelvis, F.hip[i]), k = joint(hip, an, L.l1, L.l2, L.side);
-      P[`cuff${i}`] = mat(lean(0.5), flat(an)); // (a trim stays round the ankle, half with the foot)
-      P[`hip${i}`] = limb(F.hip[i], F.knee[i], flat(hip), k); P[`knee${i}`] = limb(F.knee[i], F.ankle[i], k, flat(an));
+      const heel = C[`heel${i}`], w = F.way[i], air = -C[`y${i}`] + C.up, toe = add(F.toe[i], [C[`x${i}`] + C.go, -air, -F.toe[i][2]]), up = soft(air / 9), L = this.legs[i], dip = (x: number) => mix(x, 15 * Math.tanh(x / 15), up);
+      // (its heel up; in the air it tips towards us only a little: a picture has no underside to show)
+      const lean = (k: number, more = 0) => mul(turned(more), expR([dip(-w[2] * heel * k) * D, 0, w[0] * heel * k * D])), foot = lean(1), hip = flat(place(P.pelvis, F.pelvis, F.hip[i])), an = flat(place(mat(foot, toe), flat(F.toe[i]), F.ankle[i])), k = joint(hip, an, L.l1, L.l2, L.side), shin = near(ang(k, an) - L.way[LINKS - 1] / D, 0);
+      // (in the air it goes with the shin, round the ankle; on the floor its toes stay flat)
+      const swung = shin * 0.62 * soft((air - 8) / 22), F1 = lean(1, swung), off = place(mat(F1, [0, 0, 0]), flat(F.toe[i]), F.ankle[i]), at: V3 = [an[0] - off[0], an[1] - off[1], toe[2]];
+      P[`foot${i}`] = mat(F1, at); P[`ball${i}`] = mat(lean(heel > 0 ? Math.min(1, Math.max(0, air / 9)) : 1, swung), at);
+      P[`cuff${i}`] = mat(mul(turned(shin * 0.6), lean(0.4)), an); // (a trim stays round the ankle: it goes with the shin)
+      P[`hip${i}`] = limb(F.hip[i], F.knee[i], hip, k); P[`knee${i}`] = limb(F.knee[i], F.ankle[i], k, an);
+      for (let j = 0; j < LINKS; j++) { const [x, y, q] = limbAt(hip, k, an, j / (LINKS - 1)); P[`leg${i}.${j}`] = mat(turned(near((q - L.way[j]) / D, 0)), [x, y, 0]); }
       P[`sole${i}`] = mat(((u) => grown(turned(0), u, Math.min(1, u * 2)))(Math.max(0.001, 1 - 0.022 * Math.max(0, air) - Math.abs(heel) * 0.004)), [F.rests[`sole${i}`][0] + C[`x${i}`] + C.go, G - 1, 0]);
     }
     P.floor = mat(grown(turned(0), Math.max(0.2, 1 + C.py * 0.004 - C.up * 0.0045), 1), [F.rests.floor[0] + C.px * 0.5 + C.go, G, 0]); P.world = mat(turned(0), F.rests.world);
     // ---- the arms, from shoulders that move on the chest: drawn from the shoulder out, each part a little after the one before
     const lines: Record<string, V3[]> = {}, set: Record<string, Mat> = {};
     const arm = (i: 0 | 1) => {
-      const A = F.arms[i], S = add(place(P.chest, F.chest, A[0]), [0, C[`s${i}`] - br * 0.9, 0]), l1 = C[`u${i}`], l2 = C[`f${i}`], pin = Math.min(1, Math.max(0, C[`pin${i}`])); S[2] = 0;
+      const A = F.arms[i], S = add(place(P.chest, F.chest, A[0]), [C[`o${i}`], C[`s${i}`] - br * 0.9, 0]), l1 = C[`u${i}`], l2 = C[`f${i}`], pin = Math.min(1, Math.max(0, C[`pin${i}`])); S[2] = 0;
       let e = at2(S, C[`a${i}`], l1), w = at2(e, C[`b${i}`], l2), hand = C[`b${i}`] + C[`w${i}`] - R[`b${i}`];
       if (pin > 0.001) {
         const q = (typeof play.pins === 'function' ? play.pins(t) : play.pins)?.[i], b = q?.on ?? 'waist', M = P[b] ?? set[b] ?? this.was?.[b] ?? P.waist, on = flat(place(M, F.rests[b], q?.at ?? A[2])), side = bentTo(A[0], A[1], A[2]) * (q?.flip ? -1 : 1), free: V3 = w, to = (o: V3) => { w = [mix(free[0], o[0], pin), mix(free[1], o[1], pin), 0]; e = joint(S, w, l1, l2, side); }; to(on);
