@@ -38,6 +38,8 @@ export interface Moment {
   /** The far arm laid over the head and the hijab (hands at the face or the chin), or only its forearm (2), or only its hand (3). */ farTop?: [number, 0 | 1 | 2 | 3][];
   /** Standing on the floor (its shadow shows). */ ground?: [number, 0 | 1][];
   flight?: (t: number) => Flight;
+  /** The wind on the cloth: how far it pushes the hem and the hijab sideways (picture units at k 1, + = right). */
+  wind?: (t: number) => number;
   /** Haptic ticks (seconds). */ ticks?: number[];
   /** Lanterns the moment brings: pieces of the rig on bones of their own, so a phone plays them as it plays the body. */
   lamps?: Lamp[];
@@ -110,7 +112,7 @@ class Lag { p: V3 = [0, 0, 0]; v: V3 = [0, 0, 0]; on = false; constructor(privat
 export class DayMover {
   private base: Record<Ch, number>; private scene: Scene<Ch>; private ch: Record<string, Chain> = {}; private lags = [new Lag(13, 0.42, 26), new Lag(12, 0.45, 26)];
   private was: Record<string, Mat> | null = null; private leg: { l1: number; l2: number; side: number; fix: V3; th0: number }[]; private out: Mat[] = [];
-  now = 0; moved!: Moved; plan: ReturnType<typeof planOf>; private blow = 0;
+  now = 0; moved!: Moved; plan: ReturnType<typeof planOf>; private blow = 0; private gust = 0;
   constructor(public R: DayRig, public m: Moment) {
     this.base = restPose(R); this.plan = planOf(m);
     const lag: Partial<Record<Ch, number>> = { bend: 0.02, bend2: 0.035, twist: 0.02, s0: 0.03, s1: 0.03, a0: 0.03, a1: 0.03, b0: 0.055, b1: 0.065, f0: 0.04, f1: 0.05, w0: 0.08, w1: 0.1, hr: 0.05, hp: 0.05, hy: 0.04, hx: 0.04, ...m.lag };
@@ -125,7 +127,7 @@ export class DayMover {
     });
   }
   to(t: number) {
-    if (!this.was || t < this.now) { this.was = null; for (const k in this.ch) this.ch[k].reset(); this.lags.forEach((l) => (l.on = false)); this.blow = 0; this.now = Math.min(t, 0) - 1.5; this.step(1 / 60); }
+    if (!this.was || t < this.now) { this.was = null; for (const k in this.ch) this.ch[k].reset(); this.lags.forEach((l) => (l.on = false)); this.blow = 0; this.gust = 0; this.now = Math.min(t, 0) - 1.5; this.step(1 / 60); }
     while (this.now < t - 1e-6) this.step(Math.min(1 / 60, t - this.now));
     return this.moved;
   }
@@ -168,8 +170,10 @@ export class DayMover {
     // (it follows late: the air takes a moment to fill the cloth, and to let it go)
     const target = Math.max(-11, Math.min(11, -vy * 0.01)) * R.k; this.blow += (target - this.blow) * (1 - Math.exp(-h / 0.07)); const blow = this.blow;
     // (the hijab's fall lifts the same way, its lower links most; the beard and the jaw a little)
-    for (const k in this.ch) this.ch[k].bend = this.ch[k].s.pts.map((_, j) => [0, (-blow / (11 * R.k)) * 0.22 * (j / (this.ch[k].s.pts.length - 1))] as [number, number]);
-    for (const i of [0, 1] as const) { const K = P[`knee${i}`], tip: V3 = [K[9], K[10], K[11]], off = this.lags[i].step(tip, h), o = Float64Array.from(P[`skirt${i}`]); o[9] += off[0]; o[10] += off[1] + blow; P[`skirt${i}`] = o; }
+    // (the wind: it takes the cloth a moment to fill and to fall back, and it flutters while it blows)
+    const wx = (this.m.wind?.(t) ?? 0) * R.k; this.gust += (wx - this.gust) * (1 - Math.exp(-h / 0.06)); const gust = this.gust * (1 + 0.18 * Math.sin(2 * Math.PI * 9 * this.now));
+    for (const k in this.ch) this.ch[k].bend = this.ch[k].s.pts.map((_, j) => { const u = j / (this.ch[k].s.pts.length - 1); return [(-gust / (8 * R.k)) * 0.3 * u, (-blow / (11 * R.k)) * 0.22 * u] as [number, number]; });
+    for (const i of [0, 1] as const) { const K = P[`knee${i}`], tip: V3 = [K[9], K[10], K[11]], off = this.lags[i].step(tip, h), o = Float64Array.from(P[`skirt${i}`]); o[9] += off[0] + gust * (i ? 0.85 : 1); o[10] += off[1] + blow; P[`skirt${i}`] = o; }
     const was = this.was ?? P, Kc = this.ch;
     for (const k in Kc) { const on = R.chains[k].on; Kc[k].step(this.now, was[on] ?? P[on], P[on]); Kc[k].m.forEach((q, j) => (P[`${k}.${j}`] = q)); }
     this.was = { ...P };
