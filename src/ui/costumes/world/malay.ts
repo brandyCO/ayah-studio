@@ -28,7 +28,7 @@ const DEG = 20;
  *  of the tanjak, pinching it; his left on his hip. */
 const STANCE: Stance<SuitPose> = { deg: DEG, pose: {
   still: true, xp: 'happy', post: { hip: 3, chest: -9, hips: 0, shoulders: 0.04 },
-  arms: [{ s: [-30, 82, 0], e: [-80, 50, 8], h: [-66, -10, 14] }, { s: [30, 82, 0], e: [84, 98, -8], h: [60, 118, 2], ang: 3.0 }],
+  arms: [{ s: [-30, 82, 0], e: [-80, 50, 8], h: [-66, -10, 14], ang: 3.0 }, { s: [30, 82, 0], e: [84, 98, -8], h: [60, 118, 2], ang: 3.0 }],
   legs: [[[-13, 138, 2], [-15, 168, 6], [-15, 199, 8]], [[13, 138, 0], [15, 168, 4], [15, 199, 2]]], feet: [{ yaw: 40 }, { yaw: 18 }],
   head: { turn: 10, tilt: -5, gaze: [0.3, -0.2] },
 } };
@@ -53,21 +53,21 @@ function tanjak(v: View) {
     { a0: -120, a1: 15, top: [-32, -84, 32], tone: FOLD, bands: 0 },
   ];
   const lerp = (A: P2, B: P2, t: number): P2 => [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t];
-  let peak = '', top = '', front = '';
+  let peak = '', top = '', front = '', box: [number, number, number, number] = [0, 0, 1, 1];
   for (const fo of folds) {
     const A = P(rim(fo.a0)), B = P(rim(fo.a1)), X = P(fo.top), M = P(rim((fo.a0 + fo.a1) / 2, -56));
     // (a stiff fold: straight edges, its foot following the band's curve, the edge in front a touch hollow)
     const hollow = lerp(lerp(A, X, 0.5), M, 0.08), bm = lerp(B, X, 0.5), bl = Math.hypot(X[0] - B[0], X[1] - B[1]) || 1, belly: P2 = [bm[0] + ((X[1] - B[1]) / bl) * -(fo.belly ?? 0), bm[1] + ((B[0] - X[0]) / bl) * -(fo.belly ?? 0)], shape = fo.belly ? `M${n(A[0])},${n(A[1])}L${n(hollow[0])},${n(hollow[1])}L${n(X[0])},${n(X[1])}Q${n(belly[0])},${n(belly[1])} ${n(B[0])},${n(B[1])}L${n(M[0])},${n(M[1])}Z` : poly([A, hollow, X, B, M]);
     let over = line(poly([A, hollow, X], false), GOLD, 3);
     for (let j = 0; j < fo.bands; j++) { const t0 = 0.34 + j * 0.26, t1 = t0 + 0.06; const R = (t: number): P2 => fo.belly ? [(1 - t) ** 2 * B[0] + 2 * t * (1 - t) * belly[0] + t * t * X[0], (1 - t) ** 2 * B[1] + 2 * t * (1 - t) * belly[1] + t * t * X[1]] : lerp(B, X, t); over += fill(poly([lerp(A, X, t0), R(t0), R(t1), lerp(A, X, t1)]), fo.tone === SONGKET ? GOLD : GOLD_SH); }
-    const art = mass([shape], fo.tone, { dx: -3, dy: -2, over }); if (fo === folds[0]) top = art; else peak += art;
+    const art = mass([shape], fo.tone, { dx: -3, dy: -2, over }); if (fo === folds[0]) { top = art; box = [Math.min(A[0], B[0], X[0], belly[0]) - 8, X[1] - 8, Math.max(A[0], B[0], X[0], belly[0]) - Math.min(A[0], B[0], X[0], belly[0]) + 16, Math.max(A[1], B[1], M[1]) - X[1] + 14]; } else peak += art;
     front += shape;
   }
   // (the band: a gold border at its lower edge, a row of small gold diamonds above it)
   const ring = line(C.ring(() => -38, v), GOLD, 3.4), dots = Array.from({ length: 16 }, (_, i) => i * 22.5).filter((t) => C.face(t, -50, v) > 0.25).map((t) => fill(C.decal(t, -50, [[0, -3.6], [3, 0], [0, 3.6], [-3, 0]], v), GOLD)).join('');
   const knot = mass([poly(oval(P([40, -58, -42])[0], P([40, -58, -42])[1], 13, 8, 24, -30))], FOLD, { dx: -2, dy: -2 });
   const svg = knot + mass([out], SONGKET, { dx: -6, dy: -5, over: dots + ring }) + peak;
-  return { svg, top, out: out + front };
+  return { svg, top, box, hinge: P(HINGE), out: out + front };
 }
 /** Where the peak is hinged: the foot of its last fold, towards his left (the head's own place). */
 const HINGE: P3 = [34, -66, 22];
@@ -115,12 +115,12 @@ const T = { fall: 0.6, s1: 0.8, s2: 1.05, s3: 1.3, drop: 1.5, land: 1.6, up: 1.8
 /** Before: chin up, watching the square above him, his right hand raised beside his head to conduct the folds. */
 const WAIT: Pose = { a0: 198, b0: 258, f0: 40, w0: -10, hp: 14, hy: -4, hh: -4, tall: 1.03, py: -3 };
 /** The peak has dropped: everything about him lifts, hands too. */
-const SHOCK: Pose = { a0: 196, b0: 214, f0: 44, w0: 10, px: -12, x0: -16, x1: -10, hp: 10, hr: -6, hy: -14, hh: -6, tall: 1.07, py: -8, press: -0.03, bend: -5, bend2: -6, a1: -10, b1: 300, f1: 40, s1: -8, roll: -2, heel0: 10, heel1: 10 };
+const SHOCK: Pose = { a0: 196, b0: 214, f0: 44, w0: 10, px: -10, x0: -30, x1: -4, hp: 10, hr: -6, hy: -14, hh: -6, tall: 1.07, py: -8, press: -0.03, bend: -5, bend2: -6, a1: -10, b1: 300, f1: 40, s1: -8, roll: -2, heel0: 10, heel1: 10 };
 /** Reaching up with his left hand to the drooping tip. */
 /** His near arm hangs low, out to the side: clear of the hat and of the lap. */
-const LOW0: Pose = { a0: 163, b0: 43, u0: 56, f0: 31, w0: 0, s0: 2 };
+const LOW0: Pose = { a0: 160, b0: 20, u0: 56, f0: 28, w0: 0, s0: 2 };
 const PINCH: Pose = { ...LOW0, px: 0, x0: 0, x1: 0, a1: -30, b1: 286, u1: 54, f1: 46, s1: -10, hy: -8, hr: 6, hp: 4, tall: 1.03, py: -3, roll: 2, heel0: 0, heel1: 0 };
-const PUSHED: Pose = { a1: -50, b1: 294, u1: 54, f1: 47, s1: -14, hy: -4, hr: 2, hp: 8, tall: 1.06, py: -6 };
+const PUSHED: Pose = { a1: -58, b1: 264, u1: 54, f1: 47, s1: -14, hy: -4, hr: 2, hp: 8, tall: 1.06, py: -6 };
 /** Bigger: it has done it again. */
 const SHOCK2: Pose = { px: -18, x0: -24, x1: -16, hp: 14, hr: -10, hy: -18, hh: -8, tall: 1.1, py: -12, press: -0.04, bend: -7, bend2: -8, a1: 10, b1: 330, f1: 42, s1: -10, a0: 204, b0: 220, f0: 44, roll: -3, heel0: 16, heel1: 16 };
 /** He looks at it sideways, eyes narrow: one exact tap. */
@@ -143,10 +143,14 @@ const beats: Move[] = [
   { at: T.home, in: 0.34, feel: 'pop', to: 'rest', lag: leads(0.03, 0, 0.04) },
   // ---- the round: the peak will not stay
   { at: T.admire, in: 0.4, feel: 'soft', to: { hp: 8, hy: 6, tall: 1.03, py: -3 } },
-  { at: T.flop + 0.06, in: 0.16, feel: 'snap', to: SHOCK, lag: leads(0, 0.02, 0.04) },
+  { at: T.flop + 0.06, in: 0.16, feel: 'snap', to: { ...SHOCK, y0: -14 }, lag: leads(0, 0.02, 0.04) },
+  { at: T.flop + 0.2, in: 0.1, feel: 'snap', to: { y0: 0 } },
   { at: T.reach - 0.2, in: 0.3, feel: 'soft', to: LOW0 },
   { at: T.reach, in: 0.34, feel: 'soft', to: PINCH, lag: leads(0.04, 0, 0) },
-  { at: T.push, in: 0.3, feel: 'soft', to: PUSHED },
+  { at: T.push, in: 0.12, feel: 'soft', to: { a1: -40, b1: 276 } },
+  { at: T.push + 0.12, in: 0.14, feel: 'soft', to: PUSHED },
+  { at: T.push + 0.3, in: 0.1, feel: 'snap', to: { w1: 24 } },
+  { at: T.push + 0.4, in: 0.14, feel: 'soft', to: { w1: 0 } },
   { at: T.let, in: 0.3, feel: 'soft', to: { a1: -6, b1: 290, f1: 44, hp: 6, hy: 0, hr: 0, tall: 1.04 } },
   { at: T.flop2 + 0.05, in: 0.14, feel: 'snap', to: SHOCK2, lag: leads(0, 0.02, 0.03) },
   { at: T.eye, in: 0.38, feel: 'soft', to: EYE, lag: leads(0.05, 0, 0.02) },
@@ -218,12 +222,15 @@ export const malay: Costume = {
     return [
       { name: 'face', svg: (q) => browed(bareFace(f, v, q, under)), deep: bareDeep(v), on: 'head', cell: 9, morph: [GROWN], when: { by: 'hat', is: 1 } },
       { name: 'faceB', svg: (q) => browed(bareFace(f, v, q)), deep: bareDeep(v), on: 'head', cell: 9, morph: [GROWN], when: { by: 'hat', is: 0 } },
-      { name: 'peak', svg: T.top, deep: () => v.z([0, 0, 0]) + 19, on: 'peakB', cell: 40, when: { by: 'hat', is: 1 } },
+      // (the peak bends over from the band as one cloth: the root turns little, the rest more and more, then all of it)
+      { name: 'peak', svg: T.top, box: T.box, deep: () => v.z([0, 0, 0]) + 19, on: 'cap', cols: 10, rows: 16, when: { by: 'hat', is: 1 }, keys: { by: 'flop', at: Array.from({ length: 19 }, (_, j) => -20 + j * 10), to: (deg, a, b) => {
+        const [bx, by, bw, bh] = T.box, x = bx + bw * a, y = by + bh * b, [hx, hy] = T.hinge, s = Math.max(0, hy - y), w = soft(Math.min(1, s / 34)), r = (deg * w * Math.PI) / 180, dx = x - hx, dy = y - hy;
+        return [hx + dx * Math.cos(r) - dy * Math.sin(r), hy + dx * Math.sin(r) + dy * Math.cos(r)]; } } },
       { name: 'tanjak', svg: T.svg, deep: () => v.z([0, 0, 0]) + 20, on: 'cap', cell: 40, when: { by: 'hat', is: 1 } },
     ];
   },
   play: {
-    open: O, loop: LOOP, base: { grown: 1, hat: 1, fold: 9 }, beats,
+    open: O, loop: LOOP, base: { grown: 1, hat: 1, fold: 9, flop: 0 }, beats,
     faces: {
       wait: { xp: 'happy', act: { mouth: 'smile', lids: { l: [0.8, 0.8], r: [0.8, 0.8], arch: 0.6, shut: true } } },
       proud: { xp: 'happy', gaze: [0.3, -0.2], act: { mouth: 'smile', lids: { l: [0.28, 0.2], r: [0.28, 0.2] } } },
@@ -235,7 +242,7 @@ export const malay: Costume = {
       glee: { xp: 'excited', gaze: [0.2, -0.3], act: { mouth: 'cheer', lids: { l: [0.7, 0.7], r: [0.7, 0.7], arch: 1, shut: true } } },
     },
     mood: [[0, 'up'], [T.land, 'wait'], [T.land + 0.14, 'proud'], [T.admire, 'up'], [T.flop + 0.05, 'shock'], [T.reach, 'fix'], [T.let + 0.1, 'up'], [T.flop2 + 0.05, 'shock2'], [T.eye, 'sly'], [T.tap + 0.1, 'glee'], [T.done + 0.5, 'proud'], [T.back, 'proud']],
-    hands: [[[0, 'open'], ...[T.s1, T.s2, T.s3].flatMap((at): [number, string][] => [[at - 0.16, 'fist'], [at - 0.05, 'open']]), [T.drop, 'pinch'], [T.flop + 0.06, 'open'], [T.reach - 0.1, 'hip'], [T.done + 0.2, 'pinch']], [[0, 'hip'], [T.flop + 0.06, 'open'], [T.reach + 0.1, 'pinch'], [T.let, 'open'], [T.eye, 'pinch'], [T.tap + 0.24, 'hip']]],
+    hands: [[[0, 'open'], ...[T.s1, T.s2, T.s3].flatMap((at): [number, string][] => [[at - 0.16, 'fist'], [at - 0.05, 'open']]), [T.drop, 'pinch'], [T.flop + 0.06, 'open'], [T.reach - 0.1, 'hip'], [T.done + 0.2, 'pinch']], [[0, 'hip'], [T.flop + 0.06, 'open'], [T.reach + 0.1, 'pinch'], [T.push + 0.3, 'open'], [T.eye, 'pinch'], [T.tap + 0.24, 'hip']]],
     own(q: Now) {
       const { t, P, p } = q;
       p.hat = t < T.land ? 0 : 1;
@@ -251,7 +258,7 @@ export const malay: Costume = {
       // (the tanjak lands: squashed a moment)
       const lu = t - T.land; if (lu >= 0 && lu < 0.3) { const sq = Math.exp(-lu * 14) * Math.cos(lu * 26) * 0.18, M = P.cap; P.cap = mat(grown(Array.from(M).slice(0, 9), 1 + sq, 1 - sq), [M[9], M[10], M[11]]); }
       // (the peak on its hinge)
-      const M = P.peakB, f = flopAt(t); P.peakB = mat(mul(Array.from(M).slice(0, 9), turned(f)), [M[9], M[10], M[11]]);
+      p.flop = flopAt(t);
     },
   },
 };
