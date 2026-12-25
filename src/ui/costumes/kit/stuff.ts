@@ -92,6 +92,13 @@ export function strandArt(P: P2[], W: number[], tone: Tone, o: { lines?: number;
   let marks = ''; for (let j = 0; j < n; j++) { const k = n > 1 ? -0.42 + (0.8 * j) / (n - 1) : 0.05, a = 0.06 + 0.13 * j, b = 0.8 - 0.12 * ((j * 2) % 3); marks += fill(leaf(at(a, b, (t) => k * (1 - 0.5 * t)), 1.9), tone.ink ?? tone.sh, tone.ink ? ' fill-opacity=".8"' : ' fill-opacity=".5"'); }
   return mass([rope(P, W)], tone, { dark: [under], cast: o.cast, shine: fill(leaf(at(g0, g1, () => -0.5), Math.max(...W) * 0.5, true), '#FFFFFF', ' fill-opacity=".8"'), marks, hi: 1.6 });
 }
+/** The loose end of a scarf along `P`, half as wide as `w` at its start and at its end: folds, a stripe between two threads, a fringe. */
+export function scarfEnd(P: P2[], w: [number, number], tone: Tone, stripe: string, thread: Tone): string {
+  const Q = soften(P, 8), N = Q.length - 1, dir = (i: number): P2 => { const a = Q[Math.max(0, i - 2)], b = Q[Math.min(N, i + 2)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; }, at = (i: number, e: number): P2 => { const [ux, uy] = dir(i), k = mix(w[0], w[1], soft((i / N) * 1.2)) ; return [Q[i][0] - uy * k * e, Q[i][1] + ux * k * e]; };
+  const rim = (e: number, a = 0, b = N) => Array.from({ length: b - a + 1 }, (_, j) => at(a + j, e)), over = (i: number) => line(poly([at(i, -1.2), at(i, 0), at(i, 1.2)], false), stripe, 9) + [-6, 6].map((o) => { const [ux, uy] = dir(i), s = [-1.2, 0, 1.2].map((e): P2 => { const q = at(i, e); return [q[0] + ux * o, q[1] + uy * o]; }); return line(poly(s, false), thread.c, 2.6); }).join(''), ends = [-0.86, -0.43, 0, 0.43, 0.86].map((e) => { const q = at(N, e), [ux, uy] = dir(N); return poly([[q[0] - ux * 3, q[1] - uy * 3], [q[0] + ux * 10 - uy * e * 3, q[1] + uy * 10 + ux * e * 3]], false); }).join('');
+  const fold = [-0.5, 0.12, 0.62].map((e, j) => leaf(rim(e, 2 + j * 3, N - 6 + j).filter((_, i) => i % 3 === 0), 5.6));
+  return line(ends, thread.ink!, 6.4) + line(ends, thread.c, 4) + mass([poly([...rim(-1), ...rim(1).reverse()])], tone, { dx: -2, dy: -8, hi: 2, cast: fold, over: over(N - 5) });
+}
 /** The line round a sleeve: the same sleeve a little wider, all in that colour, laid right under it. */
 export function inkArm(k: Kit, i: 0 | 1, w: [number, number, number], t: Tone, o: { name?: string; when?: Strip['when']; from?: number } = {}): (Strip | Art)[] {
   if (!t.ink || k.still) return []; const q = t.inkW ?? 1.3; return [k.arm(i, w.map((x) => x + q) as [number, number, number], { c: t.ink, sh: t.ink, op: 1, hi: t.ink }, { ...o, name: o.name ?? `ink${i}` })];
