@@ -7,6 +7,7 @@ import { colN, row, safe, type N } from '../nativeUi';
 import { nativeSheet } from '../kit';
 import { drawn, img, svgArt, surface, tx, type Taps } from './base';
 import { appleSignInAvailable, googleSignInAvailable, signInAvailable, type SignInWith } from '../../cloud/auth';
+import { TERMS_LIVE } from '../../cloud/config';
 import { fe } from '../../i18n/front';
 import { lang, setLang, t } from '../../i18n';
 import '../../i18n/late'; // the English strings outside the first page
@@ -82,7 +83,7 @@ export function mountFirst(d: HTMLDialogElement, acts: FirstActs): () => void {
       // Privacy · Terms of use, small under Back (store rules: both a tap away where people sign in).
       const legal = (page: 'privacy' | 'terms', k: 'acc.privacy' | 'acc.terms') => colN({ p: [6, 4, 6, 4], fit: true, label: t(k),
         tap: tp.on(() => { haptic(6); void import('../../legal').then((m) => m.openLegal(page)); }) }, tx(t(k), 13, '#d9ffffff', { wt: 700 }));
-      foot.push(row({ self: 'c', fit: true, gap: 22, al: 'c' }, legal('privacy', 'acc.privacy'), legal('terms', 'acc.terms')));
+      foot.push(row({ self: 'c', fit: true, gap: 22, al: 'c' }, legal('privacy', 'acc.privacy'), TERMS_LIVE ? legal('terms', 'acc.terms') : null));
     }
     const dots = [[0.12, 0.14, 5], [0.82, 0.1, 3.5], [0.7, 0.3, 2.5], [0.2, 0.4, 3], [0.9, 0.46, 4]].map(([x, y, r]) =>
       colN({ abs: [y * H, null, null, x * innerWidth], w: r, h: r, r: r / 2, bg: dotC }));

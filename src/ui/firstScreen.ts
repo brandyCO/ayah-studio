@@ -8,6 +8,7 @@
 import { coverWhileOpen } from './coverPage';
 import './firstScreen.css';
 import { account, appleSignInAvailable, googleSignInAvailable, onAccount, signIn, signInAvailable, type SignInWith } from '../cloud/auth';
+import { TERMS_LIVE } from '../cloud/config';
 import { streak } from '../data/journey';
 import { fe } from '../i18n/front';
 import { errMsg, lang, setLang, t } from '../i18n';
@@ -100,7 +101,7 @@ export function openFirstScreen(done: () => void) {
     tag.textContent = fe('fw.signText');
     const legal = (page: 'privacy' | 'terms', k: 'acc.privacy' | 'acc.terms') => h('a', { class: 'fs1-legal', href: `${import.meta.env.BASE_URL}${page}.html`, target: '_blank', rel: 'noopener' }, t(k));
     swap(foot, [appleSignInAvailable() ? btn('apple') : '', googleSignInAvailable() ? btn('google') : '', back,
-      h('p', { class: 'fs1-legals' }, legal('privacy', 'acc.privacy'), legal('terms', 'acc.terms'))]);
+      h('p', { class: 'fs1-legals' }, legal('privacy', 'acc.privacy'), TERMS_LIVE ? legal('terms', 'acc.terms') : null)]);
     who?.wave(1600);
   }
   function swap(box: HTMLElement, kids: (Node | string)[]) {

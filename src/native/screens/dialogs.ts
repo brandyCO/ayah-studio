@@ -13,6 +13,7 @@ import { rt } from '../../i18n/ranks';
 import { haptic, toast } from '../../ui/dom';
 import { THEMES, setTheme, themeId } from '../../ui/theme';
 import { openLegal, type LegalPage } from '../../legal';
+import { TERMS_LIVE } from '../../cloud/config';
 import { appleLogo } from '../../ui/appleLogo';
 
 const A = (c: string) => (c.length === 7 ? `#ff${c.slice(1)}` : c);
@@ -83,7 +84,7 @@ export function openAccountNative() {
       const title = row({ gap: 8 }, tx(t('acc.title'), 20, L.text, { wt: 900, grow: 1 }), x);
       // Privacy · Terms of use, side by side under the buttons (store rules: both a tap away where people sign in).
       const legal = (page: LegalPage, k: Key) => row({ p: [6, 0, 6, 0], tap: tp.on(() => openLegal(page)), label: t(k) }, tx(t(k), 13, L.accent, { wt: 800 }));
-      const link = row({ gap: 22, al: 'c' }, legal('privacy', 'acc.privacy'), legal('terms', 'acc.terms'));
+      const link = row({ gap: 22, al: 'c' }, legal('privacy', 'acc.privacy'), TERMS_LIVE ? legal('terms', 'acc.terms') : null);
       if (!a) {
         const signIn = (how: 'apple' | 'google') => tp.on(async () => {
           if (busy) return;
