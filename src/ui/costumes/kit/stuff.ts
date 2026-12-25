@@ -6,7 +6,8 @@
 //   mass([d], tone, { ...lit(t, 'coat', tone), cast: […], over: … })
 import { Egg, Lathe, View, curve, fill, leaf, line, mass, poly, rope, soften, type P2, type P3, type Tone } from '../../costume3d';
 import type { Strip } from '../../rig/mesh';
-import type { Art, Kit } from './build';
+import { armhole, type Art, type Kit } from './build';
+import { mix, soft } from './frame';
 
 export type Stuff = 'coat' | 'fur' | 'wool' | 'knit' | 'cloth' | 'silk' | 'leather' | 'metal' | 'wood' | 'peel' | 'horn';
 /** The light: from the top left, in front of the picture (x right, y down, z towards us). */
@@ -95,13 +96,14 @@ export function strandArt(P: P2[], W: number[], tone: Tone, o: { lines?: number;
 export function inkArm(k: Kit, i: 0 | 1, w: [number, number, number], t: Tone, o: { name?: string; when?: Strip['when']; from?: number } = {}): (Strip | Art)[] {
   if (!t.ink || k.still) return []; const q = t.inkW ?? 1.3; return [k.arm(i, w.map((x) => x + q) as [number, number, number], { c: t.ink, sh: t.ink, op: 1, hi: t.ink }, { ...o, name: o.name ?? `ink${i}` })];
 }
-/** A sleeve that lies over the body it is part of (the near arm, with no waistcoat or strap over its top): it grows out of his shoulder.
- *  Its line begins only where it leaves the body, its round end is not seen, and a seam goes down to his armpit. `under`: the side
- *  of the arm his armpit is on (1: below it when it points right, -1 when it points left). */
-export function openArm(k: Kit, i: 0 | 1, w: [number, number, number], t: Tone, under: 1 | -1, o: { band?: [number, number]; seam?: string } = {}): (Strip | Art)[] {
-  const ink = inkArm(k, i, w, t, { from: 0 }), q = (t.inkW ?? 1.3) * k.F.k, a = w[0], m = soften([[7, under * a * 0.98], [-1, under * a * 0.62], [-5, under * a * 0.1], [-3, -under * a * 0.4]] as P2[], 9);
-  for (const s of ink) if ('wide' in s && s.wide) { const [x0, , bw] = s.pic.box, n = s.wide.length - 1; s.wide = s.wide.map((x, j) => x - 2 * q * Math.max(0, 1 - (x0 + (bw * j) / n) / 15)); }
-  return [...ink, k.arm(i, w, t, { band: o.band ?? [2.6, 13], grows: true }), k.onArm(i, fill(leaf(m, 3), o.seam ?? t.ink ?? t.sh, ' fill-opacity=".85"'), [-10, -a - 2, 22, a * 2 + 4], { name: `seam${i}` })];
+/** A sleeve that lies over the body it is part of (the near arm, with no waistcoat or strap over its top): the garment is drawn out
+ *  from his neck over the shoulder, wherever that lifts to, and the sleeve is set into it with a seam. `under`: the side of the arm
+ *  his armpit is on (1: below it when it points right, -1 when it points left); `from`: how far his neck is from that shoulder. */
+export function openArm(k: Kit, i: 0 | 1, w: [number, number, number], t: Tone, under: 1 | -1, o: { band?: [number, number]; seam?: string; from?: number } = {}): (Strip | Art)[] {
+  const ink = inkArm(k, i, w, t, { from: 0 }), q = t.inkW ?? 1.3, a = w[0], m = armhole(a, under).slice(0, 18); if (k.still) return [k.arm(i, w, t)];
+  const F = k.F, A = F.arms[i][0], N = [mix(F.neck[0], A[0], 0.2), F.neck[1] + 5 * F.k], D = o.from ?? Math.hypot(A[0] - N[0], A[1] - N[1]) / F.k, up = (x: number) => -under * a * mix(0.42, 1, soft(x / D)), xs = Array.from({ length: 13 }, (_, n) => (n / 12) * (D + 12)), top = xs.map((x): P2 => [x, up(x)]);
+  const yoke = `<path d="${poly([...top, [D + 12, under * a * 0.8], [D, under * a * 0.9], [D * 0.45, under * a * 0.3], [0, 0]])}" fill="${t.c}"/>` + fill(rope(top, top.map((_, n) => q * mix(0.5, 1, n / 12))), t.ink ?? t.sh);
+  return [{ kind: 'strip', name: `yoke${i}`, pic: { svg: yoke, box: [-2, -a - 3, D + 16, a * 2 + 6] }, line: `yoke${i}`, at: [0, D, D + 60], round: 0.5, cols: 24, rows: 3 }, ...ink, k.arm(i, w, t, { band: o.band ?? [2.6, 13], grows: under }), k.onArm(i, fill(leaf(m, 2.6), o.seam ?? t.ink ?? t.sh), [-10, -a - 2, 22, a * 2 + 4], { name: `seam${i}` })];
 }
 /** A sleeve's end as an open edge: a drawn line round it, bowed towards us. `x`: how far along the arm (108: the wrist). */
 export function cuffLine(k: Kit, i: 0 | 1, w: number, t: Tone, o: { name?: string; when?: Strip['when']; x?: number } = {}): (Strip | Art)[] {
