@@ -36,7 +36,7 @@ const SO: P3 = [2, 26, -40], SR: P3 = [96, 124, 190];
 /** A place on the dome: `u` round its rim (0 at the top, going round to his left), `lat` from the rim (0) to the top of the dome (-1). */
 /** How far its dome is turned towards his left (degrees): seen from in front at three quarters it shows its round back and plates,
  *  not its open side, as a pack sits a little to the side a drawing shows. */
-const SY = 45, cy = Math.cos((SY * Math.PI) / 180), sy = Math.sin((SY * Math.PI) / 180), yaw = (q: P3): P3 => [q[0] * cy - q[2] * sy, q[1], q[0] * sy + q[2] * cy];
+const SY = 24, cy = Math.cos((SY * Math.PI) / 180), sy = Math.sin((SY * Math.PI) / 180), yaw = (q: P3): P3 => [q[0] * cy - q[2] * sy, q[1], q[0] * sy + q[2] * cy];
 const dome = (u: number, lat: number, out = 1): P3 => { const c = Math.sqrt(Math.max(0, 1 - lat * lat)), q = yaw([Math.sin(u) * c * SR[0] * out, -Math.cos(u) * c * SR[2] * out, lat * SR[1] * out]); return [SO[0] + q[0], SO[1] + q[1], SO[2] + q[2]]; };
 /** The way the dome faces there (for what is seen). */
 const normal = (u: number, lat: number): P3 => { const c = Math.sqrt(Math.max(0, 1 - lat * lat)), n: P3 = [(Math.sin(u) * c) / SR[0], (-Math.cos(u) * c) / SR[2], lat / SR[1]], l = Math.hypot(...n); return yaw(n.map((x) => x / l) as P3); };
@@ -48,13 +48,13 @@ function hull(pts: P2[]): P2[] {
   return [...lo.slice(0, -1), ...up.slice(0, -1)];
 }
 /** The outline of all those points as one smooth closed curve (rounded corners, never a dent). */
-const outlineOf = (pts: P2[]) => { const H = hull(pts), out: P2[] = []; for (let i = 0; i < H.length; i++) { const a = H[i], b = H[(i + 1) % H.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(l / 4)); for (let j = 0; j < n; j++) out.push([a[0] + ((b[0] - a[0]) * j) / n, a[1] + ((b[1] - a[1]) * j) / n]); } return poly(soften(out, 3)); };
-const N = 72, LATS = [0, -0.2, -0.4, -0.6, -0.75, -0.87, -0.95, -1];
+const outlineOf = (pts: P2[]) => { const H = hull(pts), out: P2[] = []; for (let i = 0; i < H.length; i++) { const a = H[i], b = H[(i + 1) % H.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(l / 4)); for (let j = 0; j < n; j++) out.push([a[0] + ((b[0] - a[0]) * j) / n, a[1] + ((b[1] - a[1]) * j) / n]); } return poly(soften(out, 8)); };
+const N = 160, LATS = [0, -0.1, -0.2, -0.3, -0.4, -0.5, -0.6, -0.7, -0.78, -0.85, -0.91, -0.95, -0.98, -1];
 /** The dome seen: its outline, the rim's (a band a little wider standing out of it), its plates' grooves and their lights. */
 export function shellArt(v: View) {
   const D: P2[] = [], R: P2[] = [];
   for (let i = 0; i < N; i++) { const u = (i / N) * 2 * Math.PI; for (const l of LATS) D.push(v.at(dome(u, l))); for (const z of [-7, 7]) { const p = dome(u, 0, 1.075), w = yaw([0, 0, z]); R.push(v.at([p[0] + w[0], p[1], p[2] + w[2]])); } }
-  const domeD = outlineOf(D), rimD = outlineOf([...R, ...D]), seen = (u: number, l: number) => v.z(normal(u, l)) > 0.02;
+  const domeD = outlineOf(D.concat(R.slice(0, 0))), rimD = outlineOf([...R, ...D]), seen = (u: number, l: number) => v.z(normal(u, l)) > 0.02;
   // (a groove: drawn only where it faces us, broken where it turns away)
   const groove = (P: [number, number][]) => { let d = '', run: P2[] = []; for (const [u, l] of P) { if (seen(u, l)) run.push(v.at(dome(u, l, 1.004))); else { if (run.length > 1) d += poly(soften(run, 2), false); run = []; } } return d + (run.length > 1 ? poly(soften(run, 2), false) : ''); };
   const ring = (l: number) => groove(Array.from({ length: 97 }, (_, i) => [(i / 96) * 2 * Math.PI, l] as [number, number]));
@@ -68,7 +68,15 @@ export function shellArt(v: View) {
     const lightness = Math.max(0, Math.min(1, 0.5 + 0.6 * (-n[0] * 0.5 - n[1] * 0.6 + n[2] * 0.6)));
     return fill(poly(soften(P, 3)), '#9FC2F0', ` fill-opacity="${(0.3 + 0.45 * lightness).toFixed(2)}"`);
   };
-  const lights = plateLight(0, -0.92, 2.2, 0.06) + us.map((u) => plateLight(u + Math.PI / SP, -0.38, 0.32, 0.14)).join('') + us.map((u) => plateLight(u, -0.07, 0.18, 0.035)).join('');
+  // (each plate raised: a light bevel round its edge, its middle the shell's own blue, all lit from the upper left; only plates facing us)
+  const plate = (u0: number, u1: number, l0: number, l1: number) => {
+    const um = (u0 + u1) / 2, lm = (l0 + l1) / 2, n = normal(um, lm), f = v.z(n); if (f < 0.12) return '';
+    const lightness = Math.max(0, Math.min(1, 0.45 + 0.7 * (-n[0] * 0.55 - n[1] * 0.7 + n[2] * 0.4)));
+    const ring = (k: number) => { const P: P2[] = [], a0 = um + (u0 - um) * k, a1 = um + (u1 - um) * k, b0 = lm + (l0 - lm) * k, b1 = lm + (l1 - lm) * k; for (let i = 0; i <= 10; i++) P.push(v.at(dome(a0 + ((a1 - a0) * i) / 10, b0, 1.005))); for (let i = 0; i <= 6; i++) P.push(v.at(dome(a1, b0 + ((b1 - b0) * i) / 6, 1.005))); for (let i = 0; i <= 10; i++) P.push(v.at(dome(a1 + ((a0 - a1) * i) / 10, b1, 1.005))); for (let i = 0; i <= 6; i++) P.push(v.at(dome(a0, b1 + ((b0 - b1) * i) / 6, 1.005))); return poly(soften(P, 2)); };
+    const outer = ring(0.9), inner = ring(0.66);
+    return fill(outer + inner, '#A9CBF6', ` fill-rule="evenodd" fill-opacity="${(0.12 + 0.5 * lightness).toFixed(2)}"`) + fill(inner, '#22337A', ` fill-opacity="${(0.18 * (1 - lightness)).toFixed(2)}"`);
+  };
+  const W = Math.PI / SP, lights = plate(-Math.PI, Math.PI, -1, INNER) + us.map((u) => plate(u, u + 2 * W, INNER, EDGE)).join('') + us.map((u) => plate(u - W, u + W, EDGE, -0.02)).join('');
   const ringPts = Array.from({ length: N }, (_, i) => v.at(dome((i / N) * 2 * Math.PI, 0))), innerD = poly(soften(ringPts, 3)), ringD = poly(soften(ringPts, 3), true), open = v.z(yaw([0, 0, 1])) > 0;
   return { domeD, rimD, innerD, ringD, open, art: (lights ? `<g>${lights}</g>` : '') + line(lines, GROOVE, 4.2) + line(lines, '#7FA4DC', 1.1, ' stroke-opacity=".45" transform="translate(-1.6 -1.4)"') };
 }
@@ -136,7 +144,7 @@ export const turtleE: Costume = {
     const over = (d: number): P3[] => [[d * 27, 56, 6], [d * 26, 70, 26], [d * 25, 90, 35], [d * 25, 110, 38], [d * 27, 126, 35]];
     const overStrap = (d: number) => mass([tube(over(d), [7.4, 7.4, 7, 6.6, 6.2, 6], v, 10)], STRAP, { dx: -2.6, dy: -2.6, shine: line(poly([...over(d)].map((p) => v.at(p)).map(([x, y]) => [x - 2, y - 1.5] as P2), false), '#C98E66', 1.6, ' stroke-opacity=".8"') });
     const TL = lit(shadeOf(TORSO, v, 0.34), 'coat', SAND, { k: 0.45 });
-    const foot = (i: 0 | 1) => k.foot(i, padFoot(k, i, SAND, '#F6DDB0', { long: 0.95 }));
+    const foot = (i: 0 | 1) => k.foot(i, padFoot(k, i, SAND, '#F4E2B4', { long: 1.05, toes: [[-14, 9.6], [0, 10.6], [14, 9.6]] }));
     const W3: [number, number, number] = [16.5, 14, 12], sleeve = (i: 0 | 1) => [...inkArm(k, i, W3, SAND), k.arm(i, W3, SAND, { band: [2.4, 12] })];
     const cuff = (i: 0 | 1) => clothCuff(k, i, { tone: CREAM, trim: '#D9A878', w: [13.6, 16.4], long: 14, back: 11 });
     return [
