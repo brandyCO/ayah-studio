@@ -1,0 +1,123 @@
+// The Cat (rare), worn by a woman. One clear shape: slim and S-curved, hips to one side, shoulders to the other, two upright
+// pointed ears and a long tail that answers the curve with its own S and a curl at the tip. Ginger tabby with cream, dark
+// ginger stripes (the tabby M on the brow), one accent: a plum collar with a small gold bell. Its feeling: sly. Its joke: a
+// great stretch, a wiggle... then she plays it cool. It arrives: falls from above, turns in the air, lands on her feet.
+import { Egg, Lathe, View, fill, inside, leaf, mass, oval, poly, rope, shift, soften, tube, type P2, type P3, type Tone } from '../../costume3d';
+import { headShade } from '../common';
+import { deepEgg, deepLathe, type Costume, type Kit, type Move, type Piece, type Pose } from '../kit/build';
+import { flat, type Stance, type SuitPose } from '../kit/frame';
+import { Hood, LOOKS, ankleWool, hoodEye, legTube, padFoot, pinch, watch, woolCuff, openTo, type EyeSpec } from '../kit/parts';
+
+const FUR: Tone = { c: '#F2A04E', sh: '#A9481B', op: 0.38, hi: '#FFC889' }, CREAM: Tone = { c: '#FFF2DF', sh: '#D38C58', op: 0.34, hi: '#FFFFFF' };
+const PINK: Tone = { c: '#F6A9A0', sh: '#B4554C', op: 0.4, hi: '#FFCDC4' }, PLUM: Tone = { c: '#7E3A78', sh: '#381436', op: 0.46, hi: '#B46AAE' };
+const GOLD: Tone = { c: '#F4C542', sh: '#9A6A12', op: 0.45, hi: '#FFF0A8' };
+const STRIPE = '#B8541F', INK = '#2E1A12', WARM: P3 = [0.9, 0.74, 0.62];
+
+const TORSO = new Lathe([[48, 21, 20], [62, 28, 26, 0, 0], [82, 30, 28, 0, 1], [100, 27, 25, 0, 2], [118, 33, 31, 0, 3], [136, 36, 33, 0, 3], [152, 27, 25, 0, 1], [159, 0, 0]]);
+const SHELL = new Lathe([[-96, 0, 0, 0, -4], [-90, 34, 33, 0, -4], [-74, 56, 55, 0, -3], [-48, 67, 66, 0, -2], [-14, 70, 68, 0, -1], [20, 67, 62, 0, 1], [44, 57, 51, 0, 3], [60, 45, 40, 0, 4], [66, 31, 27, 0, 4]]);
+const COLLAR = new Lathe([[54, 31, 29, 0, 3], [60, 35, 33, 0, 3], [66, 34, 32, 0, 3]]);
+const HOOD = new Hood({ shell: SHELL, tone: FUR, open: [52, 50, 6], rim: [60, 58, 4], rimTone: { ...CREAM, c: '#FFE6C8' }, lining: '#5C281C', well: '#D98F52', dusk: WARM });
+const EYE: EyeSpec = { at: [30, -60, 50], r: 16, dir: [0.34, 0.02, 0.94], w: 14, h: 11, iris: '#2E6B3A', ball: { ...FUR, sh: '#E08F45' }, lid: '#E58F44', lit: '#F2A04E', ink: INK, slant: 1, pupil: [0.3, 0.36] };
+
+// ---------- the ears: upright triangles on planes leaning a little out from the top of the hood
+const onEar = (d: number, u: number, w: number, out = 0): P3 => { const B: P3 = [d * 40, -84, -8], U: P3 = [d * 0.32, -0.95, -0.05], A: P3 = [0.95, d * 0.32, 0]; return [B[0] + A[0] * u + U[0] * w, B[1] + A[1] * u + U[1] * w, B[2] + A[2] * u + U[2] * w + out]; };
+const EDGE: P2[] = [[-30, 0], [-26, 20], [-14, 44], [-3, 58], [2, 60], [10, 46], [22, 22], [28, 0], [0, -8]];
+function ear(v: View, d: number): string {
+  const ring = (k: number, dw: number, out: number) => poly(soften(EDGE.map(([u, w]): P2 => v.at(onEar(d, u * k, w * k + dw, out))), 4));
+  const tuft = fill(leaf(soften([v.at(onEar(d, -4, 8, 4)), v.at(onEar(d, -2, 22, 4)), v.at(onEar(d, 2, 34, 4))], 6), 5, true), CREAM.c);
+  return mass([ring(1, 0, 0)], FUR, { dx: -5, dy: -4, inner: mass([ring(0.62, 8, 2)], PINK, { dx: -3, dy: -3, inner: tuft }) });
+}
+/** The tabby marks on the hood: an M over the brow, two bars at each temple. */
+function marks(v: View): string {
+  const bar = (pts: P2[], w: number) => fill(SHELL.patch(soften(pts, 6), v), STRIPE, ' fill-opacity=".72"').replace('', '');
+  const M: P2[][] = [[[-14, -84], [-10, -70], [-6, -76], [-8, -90]], [[14, -84], [10, -70], [6, -76], [8, -90]], [[-3, -92], [0, -76], [3, -92], [0, -98]]];
+  const side = [-1, 1].flatMap((d) => [[[d * 44, -72], [d * 60, -58], [d * 56, -54], [d * 40, -66]], [[d * 54, -50], [d * 66, -36], [d * 62, -32], [d * 50, -44]]] as P2[][]);
+  return [...M, ...side].map((p) => bar(p, 4)).join('');
+}
+/** Muzzle: two cream whisker pads with dots, a small pink nose above them; out of the brow at the hood's front. */
+function muzzle(v: View) {
+  const pads = [-1, 1].map((d) => new Egg([d * 9, -58, 64], [12, 9, 10])), nose = new Egg([0, -64, 72], [6, 4.4, 4]);
+  const D = pads.map((p) => p.outline(v));
+  const dots = [-1, 1].flatMap((d) => [[-4, -1], [2, -3], [3, 3]].map(([x, y]) => fill(poly(oval(v.x([d * 9 + d * x, 0, 70]), -58 + y, 1.3, 1.3, 8)), STRIPE)));
+  const whisk = v.c > -0.2 ? [-1, 1].flatMap((d) => [-4, 2].map((y) => `<path d="M${v.x([d * 18, 0, 64]).toFixed(1)},${-58 + y} q${(d * 14).toFixed(1)},${-3 + y * 0.6} ${(d * 30).toFixed(1)},${y * 1.4}" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" stroke-opacity=".9"/>`)).join('') : '';
+  const svg = mass(D, CREAM, { dx: -4, dy: -4, inner: dots.join('') }) + mass([nose.outline(v)], PINK, { dx: -2, dy: -2 }) + whisk;
+  return { D, svg };
+}
+/** A cat's eye: almond, green, a tall slit pupil, a dark liner with a flick out. */
+function catEye(i: 0 | 1, v: View, k: Kit, s: number): Piece[] {
+  const d = i ? 1 : -1, e = EYE, o: P3 = [d * Math.abs(e.at[0]), e.at[1], e.at[2]], ball = new Egg(o, [e.r, e.r, e.r]), dir: P3 = [d * e.dir[0], e.dir[1], e.dir[2]], D = ball.outline(v), u = e.r / 23;
+  const fc = ball.face(dir, v), q = Math.max(0, fc), c = ball.pt(dir), x = v.x(c), y = c[1] + u, w = e.w * (0.35 + 0.65 * q), h = e.h, out = Math.sign(v.x([d, 0, 0]) || d);
+  const eyeD = poly(soften([[x - w, y + h * 0.2], [x - w * 0.6, y - h * 0.8], [x + out * w * 0.2, y - h], [x + w, y - h * 0.3], [x + w * 0.6, y + h * 0.7], [x, y + h * 0.9], [x - w * 0.6, y + h * 0.8]].map(([a, b]): P2 => [a, b]), 7));
+  const liner = fill(leaf(soften([[x - out * w, y + h * 0.3], [x - out * w * 0.6, y - h * 0.86], [x + out * w * 0.2, y - h * 1.06], [x + out * w * 0.95, y - h * 0.4], [x + out * w * 1.35, y - h * 0.7]], 10), 4.6 * u * (0.55 + 0.45 * q), true), INK);
+  const seen = (look: number) => {
+    const ix = x + look * 4 * u * q, iy = y + 0.5 * u;
+    return inside(D, fill(eyeD, '#FFFBEF') + inside(eyeD, fill(poly(oval(ix, iy, w * 0.76, h * 0.96, 40)), '#4E9A3E') + fill(poly(oval(ix, iy + h * 0.3, w * 0.6, h * 0.4, 32)), '#9ACB4A')
+      + fill(poly(oval(ix, iy, w * 0.16, h * 0.82, 24)), '#0F0906') + fill(poly(oval(ix - w * 0.3, iy - h * 0.38, 3.6 * u, 3.8 * u, 16)), '#FFFFFF')) + liner);
+  };
+  return hoodEye(e, i, v, k, s).filter((p) => !(typeof p === 'object' && 'name' in p && p.name.startsWith('rim'))).map((p) => {
+    if (typeof p !== 'object' || !('name' in p) || !p.name.startsWith('look')) return p; const j = +p.name.slice(-1); return { ...p, svg: seen(LOOKS[j]) } as Piece;
+  });
+}
+
+// ---------- the tail: out from the back of the hips, down, then up in an S, its tip curling over; ringed in dark ginger
+const TAIL: P3[] = [[0, 142, -26], [6, 170, -54], [10, 168, -92], [6, 130, -116], [0, 86, -118], [-4, 50, -104], [-2, 26, -82], [4, 18, -60]];
+function tailArt(P: P2[]): string {
+  const S = soften(P, 24), m = S.length - 1, W = S.map((_, i) => { const t = i / m; return Math.max(2.5, 13 * (1 - 0.25 * t) * (t > 0.9 ? 1 - (t - 0.9) * 6 : 1)); });
+  const rings = [0.18, 0.32, 0.46, 0.6, 0.74, 0.88].map((t) => { const a = Math.round(t * m), b = Math.min(m, a + Math.max(2, Math.round(m * 0.05))); return fill(rope(S.slice(a, b + 1), W.slice(a, b + 1)), STRIPE, ' fill-opacity=".8"'); }).join('');
+  return mass([rope(S, W)], FUR, { dx: -5, dy: -4, inner: rings });
+}
+
+/** S-curved: hips out to her right, shoulders back the other way, the near hand on her hip, the far one up by her face
+ *  looking over her nails; the near foot crossed in front, up on its toes. */
+const STANCE: Stance<SuitPose> = { deg: -36, pose: {
+  still: true, xp: 'happy', post: { hip: 10, chest: -6, hips: 0.16, shoulders: -0.12 },
+  arms: [{ s: [-30, 76, 0], e: [-64, 104, -2], h: [-40, 128, 8] }, { s: [30, 74, 0], e: [60, 100, 30], h: [40, 40, 60] }],
+  legs: [[[-16, 138, 2], [-4, 168, 10], [12, 199, 6]], [[18, 138, 0], [24, 168, 6], [30, 199, -6]]], feet: [{ yaw: 20, heel: 28 }, { yaw: 12, heel: 8 }],
+  head: { x: 4, turn: -6, tilt: 8, gaze: [-0.8, 0.1] },
+} };
+
+const OPEN = 2.4, LOOP = 7.6;
+const beats: Move[] = [];
+
+export const cat: Costume = {
+  id: 'cat', who: { body: 1, skin: 1, hair: 5, eyes: 2 }, stance: STANCE, heads: [0], swaps: [],
+  film: { bg: 'B0A2E8', at: [0, -20], high: 500 },
+  chains(F) {
+    const B = (...p: P3[]) => F.body(...p);
+    return { tail: { on: 'pelvis', s: { pts: B(...TAIL).map(flat), firm: [22, 13], keep: 0.6, most: 0.32 } } };
+  },
+  body(f, F, k) {
+    const v = F.view, legs = F.pose.legs, L = legTube([18, 17, 13.5, 11, 10]), D = legs.map((q) => tube(L.pts(q), L.w, v, 9)), torso = TORSO.outline(v), collarD = COLLAR.outline(v);
+    const tail = tailArt(TAIL.map((p) => v.at(p)));
+    const bib = mass([TORSO.patch(soften([[-22, 56], [-20, 76], [-24, 98], [-30, 118], [-26, 136], [-12, 148], [0, 150], [12, 148], [26, 136], [30, 118], [24, 98], [20, 76], [22, 56]], 7), v)], CREAM, { dx: -8, dy: -7, hi: 0 });
+    const stripes = [-1, 1].flatMap((d) => [[84, 6], [104, 8], [124, 7]].map(([y, w]) => fill(TORSO.patch(soften([[d * 22, y - 3], [d * 36, y - 6], [d * 36, y - 6 + w], [d * 24, y + 3]], 4), v), STRIPE, ' fill-opacity=".6"'))).join('');
+    const far = F.far, near = F.near, trunkDeep = deepLathe(TORSO, v), nearLeg = deepEgg([18, 160, 4], [26, 60, 24], v), wraps = [0, 1].map((i) => ankleWool(k, i as 0 | 1, CREAM, { w: 15, points: 7 })), foot = (i: 0 | 1) => k.foot(i, padFoot(k, i, FUR, '#F3C9B0', { long: 0.9, cast: [shift(wraps[i].D, 2, 4)] })), wrap = (i: 0 | 1) => ({ name: `wrap${i}`, svg: wraps[i].svg, on: `cuff${i}`, cell: 40 });
+    const bell = new Egg([0, 70, 34], [7, 7, 6]), bellSvg = mass([bell.outline(v)], GOLD, { dx: -2, dy: -2, inner: fill(poly(oval(v.x(bell.o), 72, 3, 1.2, 10)), '#7A5010') });
+    return [
+      ...k.floor({ rx: 70 }),
+      { name: 'tail', svg: tail, on: (p) => F.onChain('tail', p), cell: 7 },
+      ...k.hand(1), k.arm(1, [13, 11, 9.5], FUR), woolCuff(k, 1, CREAM, { c: 13, open: openTo(k, 1), down: 10 }),
+      { name: 'legFar', svg: mass([D[far]], FUR, { dx: -10, dy: -6, cast: [shift(torso, 3, 9), pinch(v, legs[far])] }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far), wrap(far),
+      { name: 'body', svg: mass([torso, D[near]], FUR, { dx: -99, dy: 0, cast: [shift(collarD, 3, 8), pinch(v, legs[near])], inner: bib + stripes, dusk: WARM }), deep: (x, y) => trunkDeep(x, y) * (y < 134 ? 1 : 0) + nearLeg(x, y) * (y < 134 ? 0 : 1), on: (p) => (p[1] < 134 ? F.trunk(p[1]) : F.leg(near, p[0], p[1])), morph: [k.breath()], cell: 6.5 }, foot(near), wrap(near),
+      { name: 'collar', svg: mass([collarD], PLUM, { dx: -99, dy: 0, cast: [headShade(f, v, F.pose, 4, 13)] }) + bellSvg, deep: deepLathe(COLLAR, v), on: 'chest', cell: 10 },
+      'head',
+      ...k.hand(0), k.arm(0, [13, 11, 9.5], FUR), woolCuff(k, 0, CREAM, { c: 13, open: openTo(k, 0), down: 10 }),
+    ];
+  },
+  head(f, v, k, s) {
+    const z = (p: P3) => v.z(p), M = muzzle(v), earZ = (i: number) => z([i ? 44 : -44, 0, -8]);
+    const earP = (i: number) => ({ name: `ear${i}`, on: 'head', svg: ear(v, i ? 1 : -1), cell: 10, box: [-200, -220, 400, 260] as [number, number, number, number] }), behind = [0, 1].filter((i) => earZ(i) < -2);
+    const [well, face, hood] = HOOD.pieces(f, v, { cast: M.D.map((d) => shift(d, 6, 8)), on: marks(v) });
+    const front: [number, Piece[]][] = [[z([-30, 0, 50]), catEye(0, v, k, s)], [z([30, 0, 50]), catEye(1, v, k, s)], [z([0, 0, 70]) + 40, [{ name: 'muzzle', svg: M.svg, deep: deepEgg([0, -60, 66], [22, 12, 14], v), on: 'head', cell: 10 }]]];
+    return [...behind.map(earP), well, face, hood, ...[0, 1].filter((i) => !behind.includes(i)).map(earP), ...front.sort((a, b) => a[0] - b[0]).flatMap((q) => q[1])];
+  },
+  play: {
+    open: OPEN, loop: LOOP, base: { lid: 0 }, beats,
+    faces: { sly: { xp: 'happy', gaze: [-0.8, 0.1], act: { mouth: 'smile', lids: { l: [0.35, 0.35], r: [0.35, 0.35] } } } },
+    mood: [[0, 'sly']],
+    hands: [[[0, 'flat']], [[0, 'open']]],
+    will({ t, K }) { for (let i = 1; i < 7; i++) K.tail.bend[i] = [0.05 * Math.sin(t * 2.2 - i * 0.7), 0]; },
+    own(q) { watch(q, [[0, 2]], [1.4, 4]); },
+  },
+};
+export type { Pose };
