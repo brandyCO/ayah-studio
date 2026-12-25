@@ -306,15 +306,15 @@ function wrongWith(R: DayRig, aim: Aim): Moment {
   let hands: Moment['hands'] = [[[0, 'loose']], [[0, 'loose']]], top: [number, 0 | 1 | 2][] = [[0, 0]], farTop: [number, 0 | 1 | 2][] | undefined;
   const both = (near: [number, HandShape][], far: [number, HandShape][]): Moment['hands'] => (n === 0 ? [near, far] : [far, near]);
   if (who === 'man') {
-    // rocks back onto it with a breath in, then out; his far hand points softly down at the answer as he looks at it again
+    // rocks back onto it with a breath in, then out; his far hand opens, palm up, toward the answer: "let's see"
     const [fa, fb] = restArm(R, S, f);
     beats.push(
       b(0.16, 0.14, { bend: -4 * fc, tall: 1.012, s0: -2, s1: -2 }, 'soft'),
-      b(0.12, 0.18, { ...armTo(S, f, fa + 26, fb + 52, { w: 10 }) }, 'soft', { [`b${f}`]: 0.03 } as Partial<Record<Ch, number>>),
-      b(0.36, 0.2, { bend: -1.5 * fc, tall: 0.998, s0: 2, s1: 2, hp: 6, ...armTo(S, f, fa + 20, fb + 40, { w: 6 }) }, 'soft'),
-      b(0.5, 0.1, { ...armTo(S, f, fa + 8, fb + 14) }, 'soft'),
+      b(0.12, 0.18, { ...armTo(S, f, fa + 22, fb + 78, { w: 12 }) }, 'soft', { [`b${f}`]: 0.03 } as Partial<Record<Ch, number>>),
+      b(0.36, 0.2, { bend: -1.5 * fc, tall: 0.998, s0: 2, s1: 2, hp: 6, ...armTo(S, f, fa + 18, fb + 72, { w: 10 }) }, 'soft'),
+      b(0.5, 0.1, { ...armTo(S, f, fa + 14, fb + 62, { w: 6 }) }, 'soft'),
     );
-    hands = both([[0, 'loose']], [[0, 'loose'], [0.16, 'point'], [0.52, 'loose']]);
+    hands = both([[0, 'loose']], [[0, 'loose'], [0.14, 'half'], [0.24, 'flat']]);
   } else if (who === 'woman') {
     // her near hand lifts open as she steps, then settles with a tilt of her head into the smile
     beats.push(
@@ -323,11 +323,11 @@ function wrongWith(R: DayRig, aim: Aim): Moment {
     );
     hands = both([[0, 'loose'], [0.1, 'open'], [0.44, 'loose']], [[0, 'loose']]);
   } else if (who === 'boy') {
-    // shoulders drop, eyes down, his front toe scuffs the floor, then chin up with a small fist at his side
+    // shoulders drop, eyes down, his front toe scuffs the floor, then chin up, brows up, a small fist down at his side: "again!"
     beats.push(
       b(0.24, 0.1, { s0: 4, s1: 4, hp: 9, ...lo(n, -2, 2), ...lo(f, -2, 2) }, 'soft'),
-      b(0.3, 0.06, { ...foot(front, 5, 1, -18) }, 'soft'), b(0.37, 0.06, { ...foot(front, 0, 0, 6) }, 'soft'), b(0.44, 0.06, { ...foot(front, 0, 0, 0) }, 'soft'),
-      b(0.42, 0.1, { s0: 0, s1: 0, hp: 1, ...armTo(S, n, 12, 100, { s: 1 }) }, 'pop'),
+      b(0.3, 0.06, { ...foot(front, 6, 3, -36) }, 'soft'), b(0.37, 0.06, { ...foot(front, 0, 0, 8) }, 'soft'), b(0.44, 0.06, { ...foot(front, 0, 0, 0) }, 'soft'),
+      b(0.42, 0.1, { s0: 0, s1: 0, hp: 1, ...lo(n, 2, 14, -10) }, 'pop'),
     );
     hands = both([[0, 'loose'], [0.44, 'fist']], [[0, 'loose']]);
   } else {
@@ -344,7 +344,7 @@ function wrongWith(R: DayRig, aim: Aim): Moment {
     hands = both([[0, 'loose'], [0.14, 'pinch'], [0.36, 'loose']], [[0, 'loose']]);
     if (n === f) farTop = [[0, 0], [0.06, 2], [0.52, 0]]; else top = [[0, 0], [0.06, 2], [0.52, 0]];
   }
-  const end = who === 'boy' ? F(0, 'set', { gaze: [0.05 * fc, 0.05], smile: true, snap: true }) : F(0, 'happy', { gaze: [0.05 * fc, 0.1], smile: true, snap: true });
+  const end = F(0, 'happy', { gaze: [0.05 * fc, who === 'boy' ? 0.05 : 0.1], smile: true, snap: true });
   const faces: DayFace[] = [
     F(0, 'happy', { gaze: [0.2 * fc, 0.35] }),
     F(0, 'think', { gaze: [0.35 * fc, 0.7], snap: true, act: { mouth: 'part' } }),
