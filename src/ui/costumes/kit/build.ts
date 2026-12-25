@@ -17,7 +17,7 @@ export interface Face { xp: Xp; gaze?: [number, number]; lid?: number; act?: Act
 export type Pose = Partial<Record<string, number>>;
 export type Track<T> = [number, T][];
 /** A pose arrived at: from when, in how long, how (../../rig/act.ts). `rest`: back to where the scene began. */
-export interface Move extends Omit<Beat<string>, 'to' | 'lag'> { to: Pose | 'rest'; lag?: Pose }
+export interface Move extends Omit<Beat<string>, 'to' | 'lag'> { to: Pose | 'rest'; lag?: Pose; /** On its way home ('rest'): each arm takes the shorter way round, a whole turn on if need be (up on the outside, down on the other). */ near?: boolean }
 /** All that changes while a costume's hooks run: the scene's channels, the bones so far, the params the drawing reads. */
 export interface Pin { on: string; at?: V3; grip?: number; /** Its elbow the other way than in the stance (a hand from his hip up to his hat). */ flip?: boolean }
 export interface Now { t: number; C: Record<string, number>; P: Record<string, Mat>; p: Params; K: Record<string, Chain>; F: Frame; /** The lines its own strips lie on (a ribbon, a rope): `L.sash = [...]`, as many places as `lines` said. */ L: Record<string, V3[]>; /** Up and down like a wave that begins and ends at nothing: `n` times from `at`, each `each` seconds. */ beats: (at: number, n: number, each: number) => number; /** The moment since it all began, never going back. */ now: number; breath: number }
@@ -86,7 +86,7 @@ export class Kit {
   arm(i: 0 | 1, w: [number, number, number], t: Tone, o: { band?: [number, number]; name?: string; when?: Strip['when']; round?: number; from?: number } = {}): Strip | Art {
     if (this.still) { const l = this.F.pose.arms[i]; return { name: o.name ?? `arm${i}`, on: `fore${i}`, svg: mass([tube([l.s, l.e, this.F.wrist(i)], w, this.F.view, 9)], t, { dx: -4, dy: -7 }) }; }
     const g = this.F.k, [a, b, c] = w.map((x) => x * g), x0 = o.from === undefined ? -a : o.from * U, box: Pic['box'] = [x0, -24, U + V + 4 - x0, 48], at = (u: number) => (u < 0 ? a * Math.sqrt(Math.max(0, 1 - (u / a) ** 2)) : u < U ? mix(a, b, u / U) : mix(b, c, (u - U) / V));
-    return { kind: 'strip', name: o.name ?? `arm${i}`, pic: sleeveArt(w, t, 1, box), other: sleeveArt(w, t, -1, box), line: `arm${i}`, at: [0, U, U + V], round: o.round ?? 0.42, cols: 56, rows: 6, wide: Float32Array.from({ length: 57 }, (_, k) => at(box[0] + (box[2] * k) / 56)), band: (o.band ?? [2.1, 7.6]).map((x) => x * g) as [number, number], when: o.when };
+    return { kind: 'strip', name: o.name ?? `arm${i}`, pic: sleeveArt(w, t, 1, box), other: sleeveArt(w, t, -1, box), line: `arm${i}`, at: [0, U, U + V], round: o.round ?? 0.42, cols: 96, rows: 6, wide: Float32Array.from({ length: 97 }, (_, k) => at(box[0] + (box[2] * k) / 96)), band: (o.band ?? [2.1, 7.6]).map((x) => x * g) as [number, number], when: o.when };
   }
   /** What is drawn on a sleeve (a stripe, a band of flowers): its picture along the arm, x 0 the shoulder, 60 the elbow, 108 the wrist, y across it. */
   onArm(i: 0 | 1, svg: string, box: Pic['box'], o: { name?: string; when?: Strip['when'] } = {}): Strip | Art { if (this.still) return { name: o.name ?? `trim${i}`, on: `fore${i}`, svg: undefined }; return { kind: 'strip', name: o.name ?? `trim${i}`, pic: { svg, box }, line: `arm${i}`, at: [0, U, U + V], round: 0.42, cols: 40, rows: 3, when: o.when }; }
