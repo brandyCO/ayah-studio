@@ -471,3 +471,16 @@ What made those two films work, and belongs in every scene where something else 
 **A chain's bends** (`will`): each is counted from how it was drawn, the next link does not inherit it. Add them up along the chain (`along()`).
 
 **The hand must be seen to belong to an arm.** A hand in front of something with its sleeve behind it is a loose hand. Draw the sleeve again in front (`sleeve(far)` with a param).
+
+## 18. Low, stiff and visited (the Kurdish man, girl and boy)
+
+1. **A scene is told by the body before it is drawn.** Three sentences, then five outlines in plain grey. If two of the five could be laid on each other, one of them is not needed. The boy kneels, stands stiff, reaches up, sits: four outlines nobody can mix up, and the goat is on a different part of him in each.
+2. **He holds his breath once.** Cheeks out in the outline, not only a mouth (`puff` with a morph of the head; give `acting()` along with it, a morph of your own replaces it). The tension lasts from the first hop to the bump and is let out in one place only.
+3. **Kneeling and sitting legs are their own drawing**, on one bone of the world (`suits/boyLegs.ts`), changed for the standing ones while he is low. Going up, keep them until his hips are high enough for the standing legs to reach the floor (`legsOf()`); too early, and a trouser leg goes through it.
+4. **Hands on the floor stay on it.** When the body sinks further than the pose says (it is pressed by a landing, it bumps), the hand would go through. Clamp it in `will` and let the elbow give (`handOnFloor()` in `suits/kurdishBoy2.ts`): change `P.hand`, `P.fore`, `P.upper` and `L.arm0` / `L.arm1` together. A hand that holds something low has its own height above the floor. Lift it too far and the elbow folds past what its cloth can do and shows a cut end: look at the elbow after every clamp.
+5. **Stiff arms are held out**, not down: beside wide trousers a hanging arm vanishes and leaves a hand stuck on the hip.
+6. **An arm across the body** is drawn a second time over it, with the armhole's border over its shoulder (`armCap()`), and for as short a time as it can be.
+7. **Blinks of a big eye.** The kit's half and shut lids are straight; on wide eyes that looks cross. A costume may draw its own: `faces['name/half']` and `faces['name/shut']` are taken first. Lids round, lower at the outside, and the eye looks a little down, or only its white is left.
+8. **A small animal on a person** (`suits/goatKid.ts`, `suits/boyGoat.ts`): perches (each hoof on something of his), hops between them, airs in between. Front goes first, hind legs last, pressed together as it lands, ears and tail after it. It looks round as if it were alone, and he moves only his eyes. Whatever leaves the floor has its own shade there, fainter the higher it is (`goatShade`).
+9. **Loose cloth with weight** is `kit/drape.ts`: `Drape` for a sleeve, a train or a scarf's end that lies on the floor and shows its lining, `Fall` for a wide skirt over two legs.
+10. **Look at 60 pictures a second where something changes places**, not only at the poses. Of the last nine faults on the boy, none was in a pose: all were within a tenth of a second of a change.
