@@ -32,29 +32,35 @@ const SHELL = new Lathe([[-104, 0, 0, 0, -6], [-98, 40, 39, 0, -6], [-80, 68, 66
 /** Its ear hanging on his shoulder: from the side of the head, out over the shoulder, a broad round flap with one soft lobe at the
  *  bottom, the lining rolling out only along its front edge. `d` 1 his near side, -1 the far side. */
 const earPts = (d: number): P3[] => [[d * 60, -84, -6], [d * 100, -98, -10], [d * 142, -88, -12], [d * 170, -56, -12], [d * 176, -18, -10], [d * 168, 14, -8], [d * 176, 50, -6], [d * 160, 86, -2], [d * 138, 106, 2], [d * 122, 132, 8], [d * 112, 112, 14], [d * 86, 70, 20], [d * 72, 20, 18], [d * 64, -40, 8]];
-function earArt(v: View, I: Idea, d: number): string {
-  const P = earPts(d).map((p) => v.at(p)), D = poly(soften(P, 12));
-  const edge = soften(([[d * 64, -40, 8], [d * 72, 20, 18], [d * 86, 70, 20], [d * 112, 112, 14], [d * 128, 140, 8]] as P3[]).map((p) => v.at(p)), 10);
-  const roll = poly([...edge, ...edge.map(([x, y], i): P2 => [x + d * (2 + 4 * Math.sin((i / (edge.length - 1)) * Math.PI)), y + 1]).reverse()]);
+function earArt(v: View, I: Idea, d: number, wide = false): string {
+  // (spread in the shock: the fan swings forward and out, its saffron inside towards us, the hide only as a rolled rim)
+  const k = wide ? 1.12 : 1, P = earPts(d).map(([x, y, z]) => v.at([d * 60 + (x - d * 60) * k, -84 + (y + 84) * (wide ? 0.96 : 1) - (wide ? 10 : 0), z + (wide ? 14 : 0)] as P3)), D = poly(soften(P, 12));
   const folds = ([[[d * 110, -70, -2], [d * 140, 0, -2], [d * 150, 80, 2]], [[d * 92, -60, 4], [d * 108, 10, 10], [d * 120, 90, 10]]] as P3[][]).map((F) => leaf(soften(F.map((p) => v.at(p)), 6), 6));
-  return mass([D], I.hide, { dx: -8, dy: -6, cast: folds, over: fill(roll, I.lining.c) + line('M' + edge.map((q) => q.join(',')).join('L'), I.lining.sh as string, 1.6, ' stroke-opacity=".6"') }) + line(D, I.hide.ink!, 2.2);
+  if (wide) {
+    const rim = 'M' + soften(P.slice(0, 10), 12).map((q) => q.join(',')).join('L');
+    return mass([D], I.lining, { dx: -6, dy: -5, cast: folds }) + line(rim, I.hide.ink!, 15) + line(rim, I.hide.c, 12) + line(rim, I.hide.hi!, 3, ' stroke-opacity=".6"') + line(D, I.lining.ink!, 1.6);
+  }
+  // (at rest the front fifth of the ear turns out and shows its saffron inside, wider at the middle)
+  const E = earPts(d).slice(1, 10), edge = soften(E.map((p) => v.at(p)), 10), cx = v.at([d * 96, 10, 10] as P3);
+  const band = poly([...edge, ...edge.map(([x, y], i): P2 => { const t = i / (edge.length - 1), w = 0.12 + 0.16 * Math.sin(t * Math.PI); return [x + (cx[0] - x) * w, y + (cx[1] - y) * w]; }).reverse()]);
+  return mass([D], I.hide, { dx: -8, dy: -6, cast: folds, over: mass([band], I.lining, { dx: -3, dy: -3 }) }) + line(D, I.hide.ink!, 2.2);
 }
-/** The near ear lifted like a tent flap by his fist: narrow at the head, the fist on its front edge, the inside (lining) towards us,
- *  falling wide and round to below his hip; a rolled hide edge along the top. */
+/** The near ear lifted like a tent flap by its own edge in his fist: the ear itself (its wavy rim, its point), turned up and out,
+ *  the saffron inside towards us, folds fanning from the fist; the rolled hide edge along the top. */
 function flapArt(v: View, I: Idea, W: P3): string {
-  const Q: P3[] = [[56, -50, 4], [W[0] - 6, W[1] - 22, W[2]], [W[0] + 40, W[1] - 52, W[2] + 2], [W[0] + 96, W[1] - 46, W[2] + 2], [W[0] + 136, W[1] + 4, W[2]], [W[0] + 146, W[1] + 72, W[2] - 2], [W[0] + 122, W[1] + 132, W[2] - 4], [W[0] + 72, W[1] + 156, W[2] - 4], [W[0] + 30, W[1] + 128, W[2] - 2], [W[0] + 12, W[1] + 66, W[2]], [W[0], W[1] + 16, W[2]], [62, -6, 8]];
+  const Q: P3[] = [[60, -84, -6], [W[0] - 4, W[1] - 16, W[2]], [W[0] + 36, W[1] - 50, W[2] + 2], [W[0] + 90, W[1] - 46, W[2] + 2], [W[0] + 126, W[1] - 6, W[2]], [W[0] + 124, W[1] + 34, W[2] - 2], [W[0] + 138, W[1] + 74, W[2] - 2], [W[0] + 118, W[1] + 116, W[2] - 4], [W[0] + 92, W[1] + 132, W[2] - 4], [W[0] + 70, W[1] + 168, W[2] - 4], [W[0] + 48, W[1] + 130, W[2] - 2], [W[0] + 16, W[1] + 64, W[2]], [W[0] + 2, W[1] + 18, W[2]], [64, -40, 8]];
   const P = Q.map((p) => v.at(p)), D = poly(soften(P, 12)), fist = v.at(W);
-  const fan = (k: number, w: number) => { const t = P[k], m: P2 = [(fist[0] + t[0]) / 2, (fist[1] + t[1]) / 2 + 6]; return leaf(soften([fist, m, t], 6), w); };
-  const top = soften(P.slice(1, 6), 10), rim = 'M' + top.map((q) => q.join(',')).join('L');
-  return mass([D], I.lining, { dx: -6, dy: -4, cast: [fan(6, 9)] }) + line(D, I.lining.ink!, 2)
-    + line(rim, I.hide.ink!, 15) + line(rim, I.hide.c, 12) + line(rim, I.hide.hi!, 3, ' stroke-opacity=".7"');
+  const fan = (k: number, w: number, bend: number) => { const t = P[k], m: P2 = [(fist[0] + t[0]) / 2 + bend, (fist[1] + t[1]) / 2 - bend * 0.3]; return leaf(soften([fist, m, t], 6), w); };
+  const top = soften(P.slice(1, 8), 10), rim = 'M' + top.map((q) => q.join(',')).join('L');
+  return mass([D], I.lining, { dx: -6, dy: -4, cast: [fan(5, 7, -4), fan(7, 9, 0), fan(9, 10, 6), fan(11, 6, 8)] }) + line(D, I.lining.ink!, 1.8)
+    + line(rim, I.hide.ink!, 15) + line(rim, I.hide.c, 12) + line(rim, I.hide.hi!, 3, ' stroke-opacity=".6"');
 }
 
 // ---------- the trunk: drawn as a heading for each link (screen degrees: 0 right, 90 down); thick at the brow, round tip
 const TW = [40, 35, 30, 26, 23, 20.5, 18.5, 17, 15.5, 14.5, 13.5, 13, 12.5];
 const TL = 20, FLIP = 1;
 /** A date: a long glossy brown oval with a soft highlight. */
-const dateArt = (c: P2, ang: number) => { const D = poly(oval(c[0], c[1], 8, 13, 22, ang)); return mass([D], { c: '#7A3A1E', sh: '#2E120A', op: 0.5, hi: '#C27444' }, { dx: -3, dy: -4 }) + line(D, '#2A1008', 1.6) + fill(poly(oval(c[0] - 2.5, c[1] - 4, 2, 4.5, 12, ang)), '#F2C29A', ' fill-opacity=".7"'); };
+const dateArt = (c: P2, ang: number) => { const D = poly(oval(c[0], c[1], 11, 17, 24, ang)); return mass([D], { c: '#7A3A1E', sh: '#2E120A', op: 0.5, hi: '#C27444' }, { dx: -3, dy: -4 }) + line(D, '#2A1008', 1.8) + fill(poly(oval(c[0] - 3.5, c[1] - 5, 2.6, 6.5, 14, ang)), '#FFE0C0', ' fill-opacity=".8"'); };
 function trunkArt(v: View, I: Idea, root: P3, heads: number[], held = false): string {
   const r = v.at(root), P: P2[] = [r];
   for (const h of heads) { const a = (h * Math.PI) / 180, p = P[P.length - 1]; P.push([p[0] + Math.cos(a) * TL, p[1] + Math.sin(a) * TL * FLIP]); }
@@ -75,24 +81,46 @@ function trunkArt(v: View, I: Idea, root: P3, heads: number[], held = false): st
 }
 
 // ---------- the poses
-type Act = 'rest' | 'caught' | 'bow';
-const LEGS: SuitPose['legs'] = [[[-34, 152, 2], [-42, 176, 12], [-48, 199, 4]], [[34, 152, 0], [46, 176, 12], [54, 199, -2]]];
-/** His far hand on his side, the near one held out palm up (with the date at rest; empty once the trunk has it). */
-const ARMS: SuitPose['arms'] = [{ s: [-50, 78, 0], e: [-130, 94, -10], h: [-104, 118, 28] }, { s: [50, 74, 0], e: [96, 112, 30], h: [148, 104, 56] }];
+type Act = 'rest' | 'caught' | 'bow' | 'welcome';
+/** His far hand flat on his side, the elbow out, the thumb behind. */
+const SIDE = { s: [-50, 78, 0] as P3, e: [-170, 86, -24] as P3, h: [-130, 122, -10] as P3 };
 const STANCES: Record<Act, Stance<SuitPose>> = {
-  // (content, all his weight sunk into the hips, smiling at us; the trunk has eyes only for the date)
-  rest: { deg: -30, pose: { still: true, xp: 'happy', post: { hip: 10, chest: -6, hips: -0.1, shoulders: 0.05 }, arms: ARMS, legs: LEGS, feet: [{ yaw: 14 }, { yaw: 24 }], head: { x: 0, turn: 2, tilt: 6, gaze: [0, 0.1] } } },
-  // (caught in the act: the trunk holds the date up high, he stares at his empty palm)
-  caught: { deg: -30, pose: { still: true, xp: 'wow', post: { hip: 4, chest: -2, hips: -0.04, shoulders: 0.1 }, arms: [ARMS[0], { s: [50, 72, 0], e: [96, 110, 32], h: [146, 98, 60] }], legs: LEGS, feet: [{ yaw: 14 }, { yaw: 24 }], head: { x: 0, turn: 18, tilt: 14, gaze: [0.9, 0.7] } } },
-  // (the trunk's bow: only its tip bows to us, offering the date; he stands upright, eyeing it)
-  bow: { deg: -30, pose: { still: true, xp: 'happy', post: { hip: 8, chest: -8, hips: -0.08, shoulders: 0.06 }, arms: [ARMS[0], { s: [50, 74, 0], e: [130, 94, -10], h: [104, 118, 28] }], legs: LEGS, feet: [{ yaw: 14 }, { yaw: 24 }], head: { x: 0, turn: 8, tilt: -4, gaze: [0.9, -0.1] } } },
+  // (proud: all his weight on his near leg, the belly pushed forward, the head up, smiling at us; the trunk has eyes only for the date)
+  rest: { deg: -30, pose: { still: true, xp: 'happy', post: { hip: 16, chest: -10, hips: -0.12, shoulders: 0.08 },
+    arms: [SIDE, { s: [50, 74, 0], e: [96, 112, 30], h: [146, 104, 58] }],
+    legs: [[[-34, 152, 2], [-52, 176, 14], [-66, 199, 6]], [[34, 152, 0], [38, 176, 8], [40, 199, 0]]], feet: [{ yaw: 26, heel: 10 }, { yaw: 14 }],
+    head: { x: 0, turn: 2, tilt: 8, gaze: [0, 0.05] } } },
+  // (caught: the knees give, the shoulders up to his ears, the head dropped and turned to the empty palm, the other hand rising)
+  caught: { deg: -30, pose: { still: true, xp: 'wow', post: { hip: 2, chest: 2, hips: 0, shoulders: 0.02 },
+    arms: [{ s: [-50, 70, 0], e: [-96, 92, 24], h: [-96, 56, 54] }, { s: [50, 66, 0], e: [96, 106, 32], h: [146, 98, 60] }],
+    legs: [[[-34, 152, 2], [-50, 172, 22], [-54, 199, 6]], [[34, 152, 0], [52, 172, 22], [56, 199, -4]]], feet: [{ yaw: 18 }, { yaw: 22 }],
+    head: { x: 2, y: 12, turn: 12, tilt: 12, gaze: [0.9, 0.9] } } },
+  // (the trunk's bow: he leans back, arms folded, one brow up, looking sideways at the trunk that takes his credit)
+  bow: { deg: -30, pose: { still: true, xp: 'happy', post: { hip: -8, chest: 6, hips: 0.06, shoulders: -0.04 },
+    arms: [{ s: [-50, 78, 0], e: [-58, 120, 50], h: [34, 110, 76] }, { s: [50, 74, 0], e: [60, 118, 52], h: [-28, 100, 82] }],
+    legs: [[[-34, 152, 2], [-44, 176, 10], [-50, 199, 4]], [[34, 152, 0], [48, 176, 12], [58, 199, -2]]], feet: [{ yaw: 16 }, { yaw: 28 }],
+    head: { x: -4, turn: 22, tilt: -8, gaze: [1, -0.2] } } },
+  // (the welcome: his fist lifts the near ear by its edge like a tent flap, the other arm opens wide: come in)
+  welcome: { deg: -30, pose: { still: true, xp: 'excited', post: { hip: -6, chest: -14, hips: 0.08, shoulders: -0.1 },
+    arms: [{ s: [-50, 78, 0], e: [-96, 96, 20], h: [-136, 78, 44] }, { s: [50, 72, 0], e: [112, 20, 30], h: [126, -54, 40] }],
+    legs: [[[-34, 152, 2], [-46, 176, 12], [-56, 199, 4]], [[34, 152, 0], [48, 176, 10], [56, 199, -4]]], feet: [{ yaw: 18 }, { yaw: 26 }],
+    head: { x: 0, turn: 8, tilt: 6, gaze: [-0.2, 0.05] } } },
+};
+/** How his body sits in each pose (mover channels on top of the stance). */
+const BODY: Record<Act, Record<string, number>> = {
+  rest: { bend: 6, bend2: 6, hp: 8, tall: 1.02 },
+  caught: { py: 12, press: 0.05, s0: -14, s1: -14, bend: -6, bend2: -8, hp: -10 },
+  bow: { bend: 9, bend2: 10, hp: 10, px: -4 },
+  welcome: { bend: 4, bend2: 6, hp: 4 },
 };
 /** The trunk in each pose, from the brow out: it leaves the outline past his near ear at face height. */
 const TRUNKS: Record<Act, { root: P3; h: number[]; held?: boolean }> = {
   rest: { root: [12, -74, 74], h: [-4, 2, 16, 44, 74, 80, 56, 24, 4, -2, -4, -14, -40, -40, 10, 60] },
   caught: { root: [12, -74, 74], h: [-4, 2, 16, 44, 70, 60, 30, 8, -10, -34, -60, -80, -90, -84, -66], held: true },
   bow: { root: [12, -74, 74], h: [-4, 2, 16, 44, 74, 80, 56, 24, 4, -2, -4, -8, 10, 46, 84, 110], held: true },
+  welcome: { root: [12, -74, 74], h: [-4, 2, 16, 44, 74, 80, 56, 24, 4, -4, -14, -30, -54, -80, -110, -140] },
 };
+const EARS: Record<Act, 'rest' | 'wide' | 'lift'> = { rest: 'rest', caught: 'wide', bow: 'rest', welcome: 'lift' };
 
 function make(id: string, I: Idea, pose: Act, plain = false): Costume {
   const HOOD = new Hood({ shell: SHELL, tone: I.hide, open: [49, 54, 8], rim: [51, 56, 8], rimTone: I.hide, lining: I.well, well: I.well });
@@ -111,9 +139,9 @@ function make(id: string, I: Idea, pose: Act, plain = false): Costume {
       const belly = [[1, 0.1], [0.78, 0.1], [0.56, 0.12]].map(([q, o]) => fill(TORSO.patch(soften([[-46 * q, 120 - 30 * q], [-70 * q, 140], [-60 * q, 166], [0, 178], [60 * q, 166], [70 * q, 140], [46 * q, 120 - 30 * q], [0, 112 - 30 * q]], 8), v), I.hide.hi as string, ` fill-opacity="${o}"`)).join('');
       const crease = [146, 164].map((y) => fill(TORSO.patch(soften([[-30, y], [-8, y + 3], [16, y + 2], [32, y - 1], [14, y + 1], [-8, y + 0.5]], 6), v), I.hide.sh as string, ' fill-opacity=".2"')).join('');
       const foot = (i: 0 | 1) => k.foot(i, padFoot(k, i, I.hide, I.nail.c, { toes: [[-16, 12], [0, 13], [16, 12]], long: 0.8 }));
-      const cuff = (i: 0 | 1) => clothCuff(k, i, { tone: { c: I.accent, sh: '#7A2A1E', op: 0.45, hi: '#FF9A84' }, trim: I.lining.c, w: [17, 20], long: 13, back: 11 });
-      const ear = (d: number, nm: string) => ({ name: nm, svg: earArt(v, I, d), on: 'chest', cell: 8 });
-      const hand = F.wrist(near), dc = v.at([hand[0] + 22, hand[1] - 12, hand[2] + 6] as P3), date = pose === 'rest' ? dateArt(dc, 0.9) : '';
+      const cuff = (i: 0 | 1) => clothCuff(k, i, { tone: { c: I.accent, sh: '#7A2A1E', op: 0.45, hi: '#FF9A84' }, trim: '#B4473A', w: [19, 21], long: 7, back: 2 });
+      const ear = (d: number, nm: string) => ({ name: nm, svg: earArt(v, I, d, EARS[pose] === 'wide'), on: 'chest', cell: 8 });
+      const [, el, hand] = F.arms[near], ln = Math.hypot(hand[0] - el[0], hand[1] - el[1]) || 1, dc = v.at([hand[0] + ((hand[0] - el[0]) / ln) * 20, hand[1] + ((hand[1] - el[1]) / ln) * 20 - 14, hand[2] + 12] as P3), date = pose === 'rest' ? dateArt([dc[0] + 52, dc[1] - 14], 0.9) : '';
       const tr = TRUNKS[pose], trunk = { name: 'trunk', svg: trunkArt(v, I, tr.root, tr.h, tr.held), on: 'head', cell: 6 };
       return [
         ...k.floor({ rx: 120 }),
@@ -123,8 +151,8 @@ function make(id: string, I: Idea, pose: Act, plain = false): Costume {
         k.arm(far, [22, 20, 18], I.hide), cuff(far), ...k.hand(far, { tone }),
         { name: 'shade', svg: headShade(f, v, F.pose, 4, 13), on: 'chest', cell: 10 },
         'head',
-        ear(far ? -1 : 1, 'earNear'),
-        k.arm(near, [22, 20, 18], I.hide), cuff(near), ...k.hand(near, { tone }),
+        ...(EARS[pose] === 'lift' ? [{ name: 'flap', svg: flapArt(v, I, ((w) => [w[0] + 6, w[1] + 4, w[2] - 6] as P3)(F.wrist(near))), on: 'chest', cell: 8 }, k.arm(near, [22, 20, 18], I.hide), cuff(near), ...k.hand(near, { tone })]
+          : [ear(far ? -1 : 1, 'earNear'), k.arm(near, [22, 20, 18], I.hide), cuff(near), ...k.hand(near, { tone })]),
         ...(date ? [{ name: 'date', svg: date, on: 'chest', cell: 20 }] : []),
         trunk,
       ];
@@ -133,17 +161,22 @@ function make(id: string, I: Idea, pose: Act, plain = false): Costume {
       if (plain) return [{ name: 'ph', svg: mass([poly(oval(0, -15, 66, 74, 30))], { c: '#AEB6C0', sh: '#8A939E', op: 1, ink: '#232B36', inkW: 2.2 }, { dx: -99, dy: 0 }), on: 'head', cell: 9 }];
       const [well, face, hood] = HOOD.pieces(f, v);
       // (two short blunt tusks at the lower edge of the opening, framing his beard)
-      const tusk = (d: number) => { const P = ([[d * 20, 54, 72], [d * 34, 64, 76], [d * 36, 80, 76], [d * 30, 86, 78], [d * 22, 84, 78], [d * 16, 68, 78]] as P3[]).map((p) => v.at(p)), T = poly(soften(P, 8)); return mass([T], I.nail, { dx: -3, dy: -3 }) + line(T, '#6A5A48', 1.6); };
+      const tusk = (d: number) => { const P = ([[d * 40, 40, 68], [d * 54, 42, 66], [d * 66, 30, 62], [d * 70, 18, 60], [d * 62, 22, 64], [d * 46, 30, 68]] as P3[]).map((p) => v.at(p)), T = poly(soften(P, 8)); return mass([T], I.nail, { dx: -3, dy: -3 }) + line(T, '#6A5A48', 1.6); };
       return [well, face, hood, { name: 'tusks', svg: tusk(-1) + tusk(1), on: 'head', cell: 9 } as Piece];
     },
     play: {
-      loop: 4, beats: [], base: {},
-      faces: { rest: { xp: 'happy', gaze: [0, 0.1], act: { mouth: 'smile' } }, caught: { xp: 'wow', gaze: [0.9, 0.7], act: { mouth: 'oh' } }, bow: { xp: 'happy', gaze: [0.9, -0.1], act: { mouth: 'flat', lids: { l: [0.5, 0.55], r: [0.5, 0.55], arch: 0.6 } } } },
+      loop: 4, beats: [], base: BODY[pose],
+      faces: { rest: { xp: 'happy', gaze: [0, 0.05], act: { mouth: 'smile' } }, caught: { xp: 'wow', gaze: [0.9, 0.9], act: { mouth: 'oh' } }, bow: { xp: 'happy', gaze: [1, -0.2], act: { mouth: 'flat', lids: { l: [0.5, 0.55], r: [0.15, 0.2], arch: 0.6 }, brow: [[0, 0, 0.2], [8, -0.4, 0.7]] } }, welcome: { xp: 'excited', gaze: [-0.2, 0.05], act: { mouth: 'cheer' } } },
       mood: [[0, pose]],
-      hands: pose === 'bow' ? [[[0, 'fist']], [[0, 'fist']]] : [[[0, 'fist']], [[0, 'flat']]],
+      hands: pose === 'bow' ? [[[0, 'hip']], [[0, 'hip']]] : pose === 'caught' ? [[[0, 'half']], [[0, 'flat']]] : pose === 'welcome' ? [[[0, 'open']], [[0, 'fist']]] : [[[0, 'hip']], [[0, 'flat']]],
     },
   };
 }
 export const elephantCr = make('elephantCr', SLATE, 'rest');
 export const elephantCc = make('elephantCc', SLATE, 'caught');
 export const elephantCb = make('elephantCb', SLATE, 'bow');
+export const elephantCw = make('elephantCw', SLATE, 'welcome');
+export const elephantCpr = make('elephantCpr', SLATE, 'rest', true);
+export const elephantCpc = make('elephantCpc', SLATE, 'caught', true);
+export const elephantCpb = make('elephantCpb', SLATE, 'bow', true);
+export const elephantCpw = make('elephantCpw', SLATE, 'welcome', true);
