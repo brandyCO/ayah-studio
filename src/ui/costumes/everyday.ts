@@ -134,7 +134,10 @@ export function hijab(f: Fig, v: View, H: Tone, o: DayPose, low = 143, rig?: Rec
     const well = fill(curve(loop, true), inner), face = `<g transform="translate(${n(v.s * 5)} 0)">${both([shift(HOOD.outline(v), -v.s * 5, 0)], headOf(bare, v.deg, o.xp, o.head as HeadPose))}</g>`;
     const gloom = hole ? inside(hole, inside(shift(HEAD_D, v.s * 5, 0), `<g opacity=".24"><path fill-rule="evenodd" d="M-200,-200H200V200H-200Z${shift(hole, 2, 5)}" fill="${H.sh}"/></g>`)) : '';
     s += well + face + gloom;
-    if (rig) Object.assign(rig, { well, face, gloom });
+    // (for the moving rig the face is cut just round the opening: cut at the hood's outline, its skin reached the very edge
+    //  and slid out past the hood's trailing side as the head turned)
+    const cx = loop.reduce((a, p) => a + p[0], 0) / loop.length, cy = loop.reduce((a, p) => a + p[1], 0) / loop.length, wide = loop.map(([x, y]) => [cx + (x - cx) * 1.16, cy + (y - cy) * 1.14] as P2);
+    if (rig) Object.assign(rig, { well, face: `<g transform="translate(${n(v.s * 5)} 0)">${both([shift(curve(wide, true), -v.s * 5, 0)], headOf(bare, v.deg, o.xp, o.head as HeadPose))}</g>`, gloom });
   }
   const folds = [[[-64, -14], [-62, 18], [-46, 42], [-14, 56], [16, 60]], [[66, 27], [49, 43], [28, 51]], [[110, 6], [104, 60], [98, 136]], [[-122, 4], [-118, 60], [-114, 138]], [[150, -14], [158, 50], [152, 134]], [[214, -18], [206, 50], [212, 132]], [[-24, 70], [-30, 100], [-34, 140]], [[30, 66], [36, 100], [38, 138]], [[-70, 92], [-74, 116], [-78, 140]], [[74, 90], [78, 114], [82, 139]]].map((p, i) => HOOD.fold(p as P2[], v, i ? 5 : 5.6, true));
   const hoodSvg = mass([cloth], H, { dx: -8, dy: -5, cut: shows ? hole : undefined, cast: folds });

@@ -92,7 +92,8 @@ async function inked(svg: string): Promise<Pic | null> {
 
 /** How far towards us a round body is under a place of the picture: an oval of half width `a` and half depth `b`. */
 const front = (v: View, a: number, b: number, x: number) => { const A = a * v.c, B = b * v.s, w = Math.hypot(A, B) || 1, th = Math.asin(Math.max(-1, Math.min(1, x / w))) - Math.atan2(B, A); return v.z([a * Math.sin(th), 0, b * Math.cos(th)]); };
-const deepLathe = (L: Lathe, v: View, fit: (y: number) => number, kk: number) => (x: number, y: number) => { const yy = fit(y), r = L.at(yy), o: P3 = [r.x, yy, r.z]; return (v.z(o) + front(v, r.a, r.b, x / kk - v.at(o)[0])) * kk; };
+// (`soft` < 1 eases the drop at the outline: a hood whose depth falls off a cliff at its rim folds its edge cells when it turns)
+const deepLathe = (L: Lathe, v: View, fit: (y: number) => number, kk: number, soft = 1) => (x: number, y: number) => { const yy = fit(y), r = L.at(yy), o: P3 = [r.x, yy, r.z]; return (v.z(o) + front(v, r.a, r.b, (x / kk - v.at(o)[0]) * soft)) * kk; };
 const deepEgg = (o: P3, r: P3, v: View) => (x: number, y: number) => { const q = Math.sqrt(Math.max(0.04, 1 - ((y - o[1]) / r[1]) ** 2)); return v.z(o) + front(v, r[0] * q, r[2] * q, x - v.at(o)[0]); };
 
 /** A chain's middle line as a smooth curve, and how far along its links each place on it is. */
@@ -201,15 +202,16 @@ export async function dayDrawing(f: Fig, faces: DayFace[], hands: [HandStep[], H
       const H = tone(HEADC[f.headC] ?? HEADC[1]), low = kid ? 124 : 143, mine: Record<string, string> = {};
       hijab(f, hv, H, { ...st.pose, xp: 'happy' }, low, mine);
       for (const key of ['well', 'gloom', 'hood']) await pic(`${key}@${s}`, mine[key], false);
-      const hoodDeep = deepLathe(HOOD, hv, (y) => y, 1), cape = R.chains.cape.s.pts;
+      // (the face inside turns with the hood's own depth, set back: so it never slides out past the hood's side)
+      const hoodDeep = deepLathe(HOOD, hv, (y) => y, 1, 0.72), inHood = (x: number, y: number) => hoodDeep(x, y) - 14, cape = R.chains.cape.s.pts;
       // (round the face it is the head's; over the shoulders the chest's, swinging on its fall)
       const hoodHold = (p: V3): Weights => { const u = soft((p[1] - 46) / 34); return [['head', 1 - u], ...onChain(cape, 'cape', p).map(([b, w]): [string, number] => [b, w * u])]; };
       parts.push(...make(`well@${s}`, back, { deep: () => 4, hold: head, when, cell: 12 }));
       for (const [j, q] of faces.entries()) if (q.head === s) {
         const one: Record<string, string> = {}; hijab(f, hv, H, { ...st.pose, xp: q.xp, head: { ...st.pose.head, gaze: q.gaze, look: q.lid === undefined && !q.smile ? undefined : { lid: q.lid, smile: q.smile } } }, low, one);
-        await pic(`face${j}`, dayFace(one.face, f, hv.deg, q.act), false); parts.push(...make(`face${j}`, back, { deep: headDeep, hold: head, morph, when: { by: 'mood', is: j }, cell: 10 }));
+        await pic(`face${j}`, dayFace(one.face, f, hv.deg, q.act), false); parts.push(...make(`face${j}`, back, { deep: inHood, hold: head, morph, when: { by: 'mood', is: j }, cell: 10 }));
       }
-      parts.push(...make(`gloom@${s}`, back, { deep: headDeep, hold: head, when, cell: 14 }), ...make(`hood@${s}`, back, { deep: hoodDeep, hold: hoodHold, when, cell: 8 }));
+      parts.push(...make(`gloom@${s}`, back, { deep: inHood, hold: head, when, cell: 14 }), ...make(`hood@${s}`, back, { deep: hoodDeep, hold: hoodHold, when, cell: 6 }));
     } else {
       for (const [j, q] of faces.entries()) if (q.head === s) {
         await pic(`face${j}`, dayFace(headOf(f, hv.deg, q.xp, { gaze: q.gaze, look: q.lid === undefined && !q.smile ? undefined : { lid: q.lid, smile: q.smile } }), f, hv.deg, q.act), false);
