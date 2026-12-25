@@ -23,6 +23,8 @@ const SAND: Tone = { c: '#EBC47E', sh: '#9A5A26', op: 0.4, hi: '#FBE1AA' }, WARM
 const TORSO = new Lathe([[48, 32, 30], [62, 33, 31, 0, 0], [82, 34, 32, 0, 1], [104, 36, 34, 0, 2], [124, 40, 37, 0, 3], [142, 47, 43, 0, 3], [155, 38, 34, 0, 1], [161, 0, 0]]);
 /** The top of the trunk round his face: narrow under the crown, swelling just enough round the face, then running on down into the trunk. */
 const SHELL = new Lathe([[-112, 0, 0, 0, -6], [-110, 34, 32, 0, -6], [-102, 52, 50, 0, -5], [-80, 59, 57, 0, -4], [-30, 62, 60, 0, -2], [20, 63, 59, 0, 1], [48, 60, 55, 0, 4], [66, 52, 47, 0, 4], [78, 42, 38, 0, 4], [84, 30, 27, 0, 4]]);
+/** The tunic's skirt: the bark hangs straight over the seat to mid-thigh, its hem cut in leaf-base points. */
+const TUNIC = new Lathe([[116, 40, 37, 0, 2], [140, 48, 44, 0, 3], [162, 51, 47, 0, 3], [180, 51, 47, 0, 3]]);
 const COLLAR = new Lathe([[50, 36, 34, 0, 3], [60, 40, 38, 0, 3], [74, 38, 36, 0, 2], [88, 34, 32, 0, 2]]);
 const CROWN = new Lathe([[-124, 0, 0, 0, -6], [-120, 14, 13, 0, -6], [-113, 24, 22, 0, -6], [-105, 28, 26, 0, -6], [-98, 28, 26, 0, -6]]);
 const HOOD = new Hood({ shell: SHELL, tone: BARK, open: [54, 54, 6], rim: [61, 61, 4], rimTone: { c: '#9A5A30', sh: '#3A1236', op: 0.45, hi: '#C08050', ink: '#4A2014', inkW: 1.4 }, lining: '#4A2616', well: '#B9773F', dusk: WARM, sh: [-24, -10] });
@@ -30,7 +32,7 @@ const HOOD = new Hood({ shell: SHELL, tone: BARK, open: [54, 54, 6], rim: [61, 6
 /** How he stands: chin up, weight on one leg, a hand on the hip, the other turned up beside his crown: look at it. */
 const STANCE: Stance<SuitPose> = { deg: -54, pose: {
   still: true, xp: 'kind', post: { hip: 8, chest: -26, hips: -0.1, shoulders: 0.16 },
-  arms: [{ s: [-32, 80, 0], e: [-72, 110, 36], h: [-108, 100, 80], hand: 'palm' }, { s: [32, 75, 0], e: [88, 92, -46], h: [62, 100, -30], ang: 3.05, hand: 'hip' }],
+  arms: [{ s: [-32, 80, 0], e: [-72, 110, 36], h: [-108, 100, 80], hand: 'palm' }, { s: [32, 75, 0], e: [80, 96, -40], h: [70, 106, -26], ang: 3.05, hand: 'hip' }],
   legs: [[[-18, 140, 2], [-34, 166, 18], [-44, 199, 8]], [[20, 140, 0], [30, 170, -4], [40, 196, -14]]], feet: [{ yaw: 10 }, { yaw: 30, heel: 0.8 }],
   head: { x: -6, turn: 14, tilt: 8, gaze: [0.35, 0.1] },
 } };
@@ -158,7 +160,7 @@ const beats: Move[] = [
   { at: OPEN + T.droop, in: 0.42, feel: 'soft', to: W(DROOP, 1, 1.4), lag: leads(0.08, 0, 0.06) },
   { at: OPEN + T.left, in: 0.2, feel: 'snap', to: W(LEFT, 1, 1.8), lag: leads(-0.04, 0.04, 0) },
   { at: OPEN + T.right, in: 0.2, feel: 'snap', to: W(RIGHT, 0, 1.8), lag: leads(-0.04, 0.04, 0) },
-  { at: OPEN + T.eat, in: 0.14, feel: 'pop', to: W(EAT, 0, 1) },
+  { at: OPEN + T.eat, in: 0.22, feel: 'soft', to: W(EAT, 0, 1) },
   { at: OPEN + T.chew, in: 0.36, feel: 'soft', to: W(CHEW, 1, 1.2) },
   { at: OPEN + T.caught, in: 0.09, feel: 'snap', to: W(CAUGHT, 0, 1.2), lag: leads(0, 0.03, 0.05) },
   { at: OPEN + T.gulp, in: 0.26, feel: 'soft', to: W(GULP, 1, 1.4) },
@@ -189,7 +191,7 @@ const ID = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 export const palm2: Costume = {
   id: 'palm2', who: { body: 0, skin: 2, hair: 1, beard: 1 }, stance: STANCE, heads: [0, 32], swaps: [15], film: { bg: PAPER.slice(1), at: [6, -40], high: 600 },
   chains(F) {
-    const fr = (q: P3[]) => ({ on: 'head', s: { pts: F.inHead(...q), firm: [22, 12] as [number, number], keep: 0.6, most: 0.9 } });
+    const fr = (q: P3[]) => ({ on: 'head', s: { pts: F.inHead(...q), firm: [20, 8] as [number, number], keep: 0.6, most: 0.22 } });
     return { ...Object.fromEntries(FRONDS.map((q, i) => [`frond${i}`, fr(q.pts)])) };
   },
   own: (F) => ({ date: { on: 'head', at: F.inHead([70 + 4 + BUNCH[6][0] * BK, -84 + BUNCH[6][1] * BK, 12])[0] }, stone: { on: 'world', at: STONE }, sprout: { on: 'world', at: SPROUT }, heap: { on: 'world', at: [HEAP[0], HEAP[1], 0] } }),
@@ -210,6 +212,7 @@ export const palm2: Costume = {
       { name: 'offer', svg: (() => { const q = inPalm(F); return dateArt(q[0] - 2, q[1] + 1, -72, BK * 1.3); })(), on: 'hand0', cell: 40, when: { by: 'drop', is: 0 } },
       { name: 'legFar', svg: mass([D[far]], BARK, { dx: -10, dy: -6, cast: [shift(torso, 3, 9)] }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far), wrap(far),
       { name: 'body', svg: mass([torso, D[near]], BARK, { dx: -99, dy: 0, lit: [day], cast: [shift(collarD, 3, 8), under], over: bark + sash, dusk: WARM }), deep: (x, y) => mix(trunkDeep(x, y), nearLeg(x, y), soft((y - 134) / 26)), on: (p) => (p[1] < 134 ? F.trunk(p[1]) : F.leg(near, p[0], p[1])), morph: [k.breath()], cell: 6.5 }, foot(near), wrap(near),
+      { name: 'tunic', svg: (() => { const o = TUNIC.outline(v, undefined, fur(14, 180, 14, v.deg, 10, 4)); return mass([o], BARK, { dx: -99, dy: 0, lit: [shift(o, -26, 4)], over: diamonds(TUNIC, 140, 176, v, 32) + `<path d="${TORSO.ring(sashY, v)}" stroke="#E9C46A" stroke-width="10" fill="none"/><path d="${TORSO.ring((th) => sashY(th) - 1.5, v)}" stroke="#F7DE93" stroke-width="3" fill="none"/>`, dusk: WARM }); })(), deep: deepLathe(TUNIC, v), on: F.robe(0.5), cell: 8 },
       { name: 'collar', svg: mass([collarD], FIBER, { dx: -99, dy: 0, lit: [shift(COLLAR.outline(v), -24, 6)], cast: [headShade(f, v, F.pose, 4, 13)] }), deep: deepLathe(COLLAR, v), on: 'neck', cell: 10 },
       HEAD,
       ...k.hand(1), k.arm(1, [16, 13, 11.5], BARK), woolCuff(k, 1, FROND, { open: openTo(k, 1), points: 4, tip: 11 }),
