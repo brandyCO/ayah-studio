@@ -621,7 +621,7 @@ function keptWith(R: DayRig, aim: Aim): Moment {
   // ---- the flame: where its base is (picture units, as the rest pose stands) and how big it is, through the moment
   const size = kid ? 1.15 : 1.2, U = 1.43 * size * k, fr = 11 * U;
   // (held on the holding hand's side: the wall hand then comes across to it at a comfortable reach, short arms as they are)
-  const y0 = { man: chest + 5 * k, woman: chest + 13 * k, boy: chest + 9 * k, girl: chest + 2 * k }[who], X0 = mx + (away * 12 + 2 * fc) * k, Y0 = y0;
+  const y0 = { man: chest + 5 * k, woman: chest + 9 * k, boy: chest + 9 * k, girl: chest + 2 * k }[who], X0 = mx + (away * 12 + 2 * fc) * k, Y0 = y0;
   const sh0 = R.rest.arms[hh][0];
   const show = ({
     man: [sh0[0] + away * 19 * k, sh0[1] - 3 * k], // (on his palm at shoulder height, out to his side)
@@ -629,7 +629,12 @@ function keptWith(R: DayRig, aim: Aim): Moment {
     boy: [mx + sx(n) * 64 * k, R.rest.neck[1] + 2 * k], // (up in his near hand, beside his head)
     girl: [sh0[0] + away * 28 * k, sh0[1] - 46 * k], // (held up high on her palm, out beside her head: the arm all the way up)
   } as Record<DayRig['who'], [number, number]>)[who];
-  const path: [number, number, number][] = [[0, X0, Y0 + 3 * k], [0.12, X0 + away * 1 * k, Y0 + 4 * k], [0.26, X0 + away * 5 * k, Y0 + 6 * k], [0.44, X0 + away * 2 * k, Y0 + 2 * k], [0.64, X0, Y0 - 2 * k], [0.95, ...show], [1.5, ...show]];
+  // (it starts lit on the open palm out at the holding side, as in day 7; when the gust comes it is pulled in to the chest)
+  const [A0, E0, W0] = R.rest.arms[hh], AL = Math.hypot(E0[0] - A0[0], E0[1] - A0[1]) + Math.hypot(W0[0] - E0[0], W0[1] - E0[1]);
+  const sideDeg = { man: 58, woman: 54, boy: 60, girl: 56 }[who], SW: [number, number] = [A0[0] + away * Math.sin(sideDeg * Math.PI / 180) * AL * 0.84, A0[1] + Math.cos(sideDeg * Math.PI / 180) * AL * 0.84];
+  const SPHI = 84, sOff: [number, number] = [away * 15 * k * Math.sin(SPHI * Math.PI / 180), -15 * k * Math.cos(SPHI * Math.PI / 180) - 6 * k * Math.sin(SPHI * Math.PI / 180)];
+  const SIDE: [number, number] = [SW[0] + sOff[0], SW[1] + sOff[1]];
+  const path: [number, number, number][] = [[0, SIDE[0], SIDE[1]], [0.11, SIDE[0], SIDE[1] - 1 * k], [0.19, (SIDE[0] + X0) / 2 + away * 3 * k, Math.min(SIDE[1], Y0) - 3 * k], [0.26, X0 + away * 5 * k, Y0 + 2 * k], [0.44, X0 + away * 2 * k, Y0], [0.64, X0, Y0 - 2 * k], [0.95, ...show], [1.5, ...show]];
   const fxT = track(path.map(([t, x]) => [t, x])), fyT = track(path.map(([t, , y]) => [t, y]));
   const HB = { man: 48, woman: 44, boy: 46, girl: 42 }[who] * k, ST = { man: 40, woman: 36, boy: 38, girl: 34 }[who] * k;
   // (the body's brace, as the beats below move the hips: the flame goes with the hands that hold it, so it rides along)
@@ -639,15 +644,15 @@ function keptWith(R: DayRig, aim: Aim): Moment {
   const P = (t: number): [number, number] => [fxT(t) + BX(t), fyT(t)]; // (not down with the hips: held up out of the lap as they sink)
   const steady = (t: number) => ss((t - 0.32) / 0.22);
   const popAt = (t: number) => { const u = (t - 0.54) / 0.18; return u <= 0 ? 0 : u >= 1 ? 1 + 0.06 * Math.exp(-(t - 0.72) / 0.12) * Math.cos(2 * Math.PI * 3 * (t - 0.72)) : popIn(u); };
-  const appear = (t: number) => popIn(Math.min(1, t / 0.16)), blown = (t: number) => gust(t) * (1 - 0.8 * shielded(t));
+  const appear = (t: number) => popIn(Math.min(1, Math.max(0, (t - 0.04) / 0.14))), blown = (t: number) => gust(t) * (1 - 0.8 * shielded(t));
   // (in the gust it nearly goes out: down to a third of itself, guttering, until the wall is up)
-  const grow = (t: number) => { const bl = blown(t); return (0.35 + 0.65 * appear(t)) * (0.78 + 0.04 * steady(t) + 0.26 * popAt(t)) * (1 - 0.56 * bl) * (1 + 0.14 * bl * Math.sin(2 * Math.PI * 17 * t)); };
+  const grow = (t: number) => { const bl = blown(t); return ss((t - 0.03) / 0.04) * (0.35 + 0.65 * appear(t)) * (0.78 + 0.04 * steady(t) + 0.26 * popAt(t)) * (1 - 0.56 * bl) * (1 + 0.14 * bl * Math.sin(2 * Math.PI * 17 * t)); };
   // ---- the hands, put where the flame will be: `armTo`'s angles (180 straight up, more towards the middle); a wrist bends
   //      from its forearm by what it takes for the hand to point `lean` degrees from straight up
   const bendTo = (fa: number, lean: number) => { let w = 180 + lean - fa; while (w > 180) w -= 360; while (w <= -180) w += 360; return w; };
   const PALM: [number, number] = [15 * k, 6 * k]; // (the flame's base from the holding wrist: in the middle of the palm, standing on it)
   const under = (t: number, tm: number): Pose => { const [x, y] = P(t), q = aim(`u${t}`, tm, hh, [x + away * PALM[0], y + PALM[1]]), a = reach(R, S, hh, [q[0] - BX(tm), q[1] - BY(tm)], false, true); return armTo(S, hh, a[0], a[1], { w: bendTo(a[1], 90) }); };
-  const wall = (t: number, tm: number, gap = 0, lean = 20): Pose => { const [x, y] = P(t), r = fr * grow(t), q = aim(`w${t}`, tm, sh, [x + sx(sh) * (r + 8 * k + gap), y - 0.1 * r]), a = reach(R, S, sh, [q[0] - BX(tm), q[1] - BY(tm)], false, true); return armTo(S, sh, a[0], a[1], { w: bendTo(a[1], lean) }); };
+  const wall = (t: number, tm: number, gap = 0, lean = 20, dy = 0): Pose => { const [x, y] = P(t), r = fr * grow(t), q = aim(`w${t}`, tm, sh, [x + sx(sh) * (r + 8 * k + gap), y - 0.1 * r + dy]), a = reach(R, S, sh, [q[0] - BX(tm), q[1] - BY(tm)], false, true); return armTo(S, sh, a[0], a[1], { w: bendTo(a[1], lean) }); };
   const plus = (p: Pose, q: Pose): Pose => { const r: Pose = { ...p }; for (const c in q) r[c as Ch] = (r[c as Ch] ?? 0) + (q[c as Ch] as number); return r; };
   const lag = { [`b${n}`]: 0.03, [`b${f}`]: 0.04, hp: 0.03, bend2: 0.03 } as Partial<Record<Ch, number>>;
   // (a shoulder turned into the wind: the chest turns so the shield's side comes forward, and leans into it a little)
@@ -658,16 +663,17 @@ function keptWith(R: DayRig, aim: Aim): Moment {
   const fts = (x: number, up: number, toe: number): Pose => ({ [`x${dF}`]: x, [`y${dF}`]: -up * k, [`toe${dF}`]: toe } as Pose);
   // ---- the poses
   const look: Pose = { man: { hp: 8 }, woman: { hp: 9, hr: 3 * o }, boy: { hp: 10, bend: 3 * fc }, girl: { hp: 7 } }[who];
-  const palm: Pose = (() => ({ ...under(0.2, 0.2) }))();
+  // (out at the side the hand opens with its fingers out, as in day 7: a small turn from hanging, so it is there as it lights)
+  const palm: Pose = (() => { const q = aim('ps', 0.1, hh, SW), a = reach(R, S, hh, [q[0] - BX(0.1), q[1] - BY(0.1)], false, true); return armTo(S, hh, a[0], a[1], { w: bendTo(a[1], -SPHI) }); })();
   const shield: Pose = ({
-    man: () => ({ ...under(0.3, 0.34), ...wall(0.3, 0.34), twist: 10 * into, roll: 3 * into, bend: 4 * fc, bend2: 2 * fc, s0: -3, s1: -3, hp: 12, hr: 4 * into }),
+    man: () => ({ ...under(0.3, 0.34), twist: 10 * into, roll: 3 * into, bend: 4 * fc, bend2: 2 * fc, s0: -3, s1: -3, hp: 12, hr: 4 * into }),
     woman: () => ({ ...under(0.3, 0.34), ...wall(0.3, 0.34, -1), twist: 14 * into, roll: 4 * into, bend: 8 * fc, bend2: 5 * fc, s0: -5, s1: -5, hp: 14, hr: 6 * into }),
     boy: () => ({ ...under(0.3, 0.34), ...wall(0.3, 0.34, 1), twist: 10 * into, py: 9 * k, press: 0.05, tall: 0.97, bend: 10 * fc, bend2: 5 * fc, s0: -4, s1: -4, hp: 16, hr: 4 * into }),
     girl: () => ({ ...under(0.3, 0.34), ...wall(0.3, 0.34, -1), twist: 10 * into, roll: 3 * into, bend: 3 * fc, s0: -7, s1: -7, hp: 9, hr: 5 * into, ...feet(R, S, 0, 0, -3 * into, 3 * into, 0, 0) }),
   } as Record<DayRig['who'], () => Pose>)[who]();
   const caught: Pose = ({
-    man: () => ({ ...under(0.64, 0.7), ...wall(0.64, 0.7, 4, 8), twist: 3 * into, roll: 0, bend: -2 * fc, bend2: -1 * fc, s0: 0, s1: 0, hp: -2, hr: 0, tall: 1.02 }),
-    woman: () => ({ ...under(0.64, 0.7), ...wall(0.64, 0.7, 4, 10), twist: 5 * into, roll: 1 * into, bend: 1 * fc, bend2: 0, s0: -1, s1: -1, hp: 3, hr: 2 * into }),
+    man: () => ({ ...under(0.64, 0.7), ...wall(0.64, 0.7, 10, -6, 24 * k), twist: 3 * into, roll: 0, bend: -2 * fc, bend2: -1 * fc, s0: 0, s1: 0, hp: -2, hr: 0, tall: 1.02 }),
+    woman: () => ({ ...under(0.64, 0.7), ...wall(0.64, 0.7, 7, 2, 14 * k), twist: 5 * into, roll: 1 * into, bend: 1 * fc, bend2: 0, s0: -1, s1: -1, hp: 3, hr: 2 * into }),
     boy: () => ({ ...under(0.64, 0.7), ...wall(0.64, 0.7, 8, 0), twist: 0, py: -2 * k, press: -0.02, tall: 1.03, bend: -7 * fc, bend2: -4 * fc, s0: 0, s1: 0, hp: -10, hr: 0 }),
     girl: () => ({ ...under(0.64, 0.7), ...wall(0.64, 0.7, 5, 6), twist: 2 * into, roll: 0, bend: -2 * fc, s0: -9, s1: -9, hp: -4, hr: 0, tall: 1.03, ...feet(R, S, 4, 4, 0, 0, 20, 20) }),
   } as Record<DayRig['who'], () => Pose>)[who]();
@@ -685,10 +691,13 @@ function keptWith(R: DayRig, aim: Aim): Moment {
   } as Record<DayRig['who'], () => Pose>)[who]();
   const beats: Beat<Ch>[] = [
     b(0, 0.12, look, 'soft'),
-    b(0.06, 0.14, palm, 'soft', lag),
+    b(0, 0.11, palm, 'soft', lag),
     // shoved: the hips go with the gust and the downwind foot lifts...
     b(0.1, fem ? 0.09 : 0.07, { px: away * HB * 0.45, ...fts(away * ST * 0.4, 8, 18) }, 'soft'),
+    // (the gust: the hand pulls it in close, lifting it a little on the way, before the other hand comes up)
+    b(0.11, 0.09, under(0.19, 0.2), 'soft'),
     b(0.17, 0.14, shield, 'pop', lag),
+    ...(who === 'man' ? [b(0.17, 0.17, wall(0.3, 0.36, 9, -8, 24 * k), 'soft')] : []),
     // ...and lands out wide, taking the weight; then they lean back into the wind over it
     // (women and girls glide onto it, so the hijab and skirt follow the weight instead of swinging)
     b(0.17, fem ? 0.14 : 0.08, { px: away * HB, py: 3 * k, ...fts(away * ST, 0, 0) }, fem ? 'drift' : 'snap'),
@@ -722,20 +731,21 @@ function keptWith(R: DayRig, aim: Aim): Moment {
   const hold2 = (h: [number, HandShape][], s: [number, HandShape][]): Moment['hands'] => (hh === 0 ? [h, s] : [s, h]);
   // (the holding hand rises half curled and opens flat only once it is under the flame: flat on the way up it read as 'stop')
   const hands: Moment['hands'] = {
-    man: hold2([[0, 'loose'], [0.19, 'flat']], [[0, 'loose'], [0.16, 'flat'], [0.84, 'open']]),
-    woman: hold2([[0, 'loose'], [0.19, 'flat']], [[0, 'loose'], [0.16, 'flat']]),
-    boy: hold2([[0, 'loose'], [0.19, 'flat'], [0.56, 'open']], [[0, 'loose'], [0.16, 'flat'], [0.56, 'open'], [0.84, 'fist']]),
-    girl: hold2([[0, 'loose'], [0.19, 'flat']], [[0, 'loose'], [0.16, 'flat'], [0.84, 'open']]),
+    man: hold2([[0, 'loose'], [0.05, 'half'], [0.1, 'flat']], [[0, 'loose'], [0.16, 'flat'], [0.84, 'open']]),
+    woman: hold2([[0, 'loose'], [0.05, 'half'], [0.1, 'flat']], [[0, 'loose'], [0.16, 'flat']]),
+    boy: hold2([[0, 'loose'], [0.05, 'half'], [0.1, 'flat'], [0.56, 'open']], [[0, 'loose'], [0.16, 'flat'], [0.56, 'open'], [0.84, 'fist']]),
+    girl: hold2([[0, 'loose'], [0.05, 'half'], [0.1, 'flat']], [[0, 'loose'], [0.16, 'flat'], [0.84, 'open']]),
   }[who];
   // ---- the flame: carried on the palm once it is under it (the body moves the hand off the places worked out above);
   //      bent away and shrunk by the gust until the wall is up, steadied, caught (one overshoot and a flash), bright
   const handW: [number, number] = hh === 0 ? [1, 0] : [0, 1];
   const held = (t: number) => {
     const own = who === 'boy' ? { dx: 0, dy: -3 * k } : who === 'girl' ? { dx: -away * 6 * k, dy: -9 * k } : { dx: -away * PALM[0], dy: -PALM[1] }, u = kid ? ss((t - 0.8) / 0.2) : 0;
-    return { hands: handW, dx: -away * PALM[0] + (own.dx + away * PALM[0]) * u, dy: -PALM[1] + (own.dy + PALM[1]) * u };
+    const tn = ss((t - 0.11) / 0.12), bx = sOff[0] + (-away * PALM[0] - sOff[0]) * tn, by = sOff[1] + (-PALM[1] - sOff[1]) * tn;
+    return { hands: handW, dx: bx + (own.dx - bx) * u, dy: by + (own.dy - by) * u };
   };
   const lamps: Moment['lamps'] = [{
-    kind: 'flame', size, front: 1, reach: 100, hold: (t) => ({ ...held(t), w: ss((t - 0.1) / 0.14) }),
+    kind: 'flame', size, front: 1, reach: 100, hold: (t) => ({ ...held(t), w: 1 }), // (on the palm from the first frame)
     at: (t) => {
       const [x, y] = P(t), sd = steady(t), wild = 1 - 0.75 * sd, pop = popAt(t), bl = blown(t);
       const flick = Math.sin(2 * Math.PI * 7.3 * t) * 0.6 + Math.sin(2 * Math.PI * 11.1 * t + 1.3) * 0.4, sway = Math.sin(2 * Math.PI * 1.6 * t + 0.4);
