@@ -19,7 +19,7 @@ const MOSS: Tone = { c: '#A9C94B', sh: '#1E5A4A', op: 0.5, hi: '#E6F28C', back: 
 const OLIVE: Tone = { c: '#7B3A9A', sh: '#23093F', op: 0.55, hi: '#C68AE0', back: '#9A4E9C', ink: '#250B3A' }, GREEN: Tone = { c: '#CBD84A', sh: '#4F7A2A', op: 0.5, hi: '#F6FAAE', ink: '#2C4020' }, WHITE: Tone = { c: '#F5F2EC', sh: '#6C63B6', op: 0.4, hi: '#FFFFFF', back: '#D5CDF0', ink: '#3E3568' };
 const SKIN: Tone = { c: '#E9B28A', sh: '#96404E', op: 0.48, hi: '#FFDDB8', back: '#D98873', ink: '#5A2230' }, STICK: Tone = { c: '#C98A48', sh: '#5E2036', op: 0.52, hi: '#FFD08A', ink: '#48182C' };
 
-const TRUNK = new Lathe([[30, 46, 42], [52, 55, 50], [76, 53, 48, 0, 1], [100, 50, 46, 0, 2], [126, 53, 49, 0, 3], [150, 60, 55, 0, 2], [172, 66, 60], [186, 60, 54]]);
+const TRUNK = new Lathe([[30, 46, 42], [52, 55, 50], [76, 53, 48, 0, 1], [100, 50, 46, 0, 2], [126, 53, 49, 0, 3], [150, 59, 54, 0, 2], [172, 62, 57], [186, 58, 52]]);
 const SHELL = new Lathe([[-92, 0, 0], [-91.6, 60, 57], [-84, 62, 59], [-68, 58, 56], [-40, 60, 59], [-10, 66, 63], [20, 68, 63], [46, 62, 56, 0, 3], [66, 53, 47, 0, 4], [74, 28, 24, 0, 4]]);
 const HOOD = new Hood({ shell: SHELL, tone: BARK, open: [53, 56, 6], rim: [61, 64, 6], rimTone: RIM, lining: '#2E1226', well: '#5E3040', sh: [-18, -8], deep: '#4A1238' });
 const SHAWL = new Lathe([[40, 52, 44], [48, 64, 54], [60, 74, 62], [76, 77, 65], [92, 72, 61], [104, 62, 54]]);
@@ -101,17 +101,17 @@ const TWIGS: { id: string; from: P2; pts: P2[]; fruits: [number, number, number,
 const furrow = (L: Lathe, v: View, list: [th: number, y0: number, y1: number, w: number][], twist = 0.5) => list.map(([th, y0, y1, w]) => { const P: P2[] = []; for (let j = 0; j <= 16; j++) { const y = y0 + ((y1 - y0) * j) / 16, a = th + (y - y0) * twist + Math.min(5, (y1 - y0) * 0.055) * Math.sin(j * Math.min(0.9, (y1 - y0) * 0.011) + th); if (L.face(a, y, v) > 0.04) P.push(v.at(L.pt(a, y))); } return P.length > 3 ? fill(leaf(P.map(([x, y]): P2 => [x + w * 0.62, y + 0.6]), w * 0.6, true), '#D09C84') + fill(leaf(P, w, true), GROOVE) : ''; }).join('');
 /** A knot in it: rings round a dark eye. */
 const knot = (L: Lathe, v: View, th: number, y: number, r: number) => { const at = (k: number, dy = 0) => poly(oval(0, 0, r * k, r * 1.3 * k, 40).map(([x, d]) => v.at(L.pt(th + (x / L.at(y + d).a) * 57.3, y + d + dy)))); return fill(at(1.28, 1), GROOVE) + fill(at(1.04), '#B98570') + fill(at(0.72, 0.6), GROOVE) + fill(at(0.42), '#2E1230'); };
-/** A foot of roots: long toes that grip the floor, each its own, one behind. */
+/** A foot of roots: long toes that grip the floor, each its own. */
 function rootFoot(k: Kit, i: 0 | 1, leg: string): string {
   const v = k.F.view, H = k.F.pose, a = H.legs[i][2], q = H.feet![i], P = footAt(a, (i ? 1 : -1) * q.yaw, k.F.stance.ball ?? 17, q.heel);
   const toe = (x: number, z: number, w: number): { pts: P3[]; w: number[] } => ({ pts: [P(x * 0.12, 190, -2), P(x * 0.5, 197, z * 0.42), P(x * 0.86, 206, z * 0.76), P(x * 1.04, 209, z * 0.95), P(x * 1.12, 206, z * 1.08)], w: [17, w * 1.3, w, w * 0.74, w * 0.34] });
-  const all = [toe(-15, -34, 9), toe(-38, 16, 11), toe(36, 24, 11), toe(-14, 48, 11.5), toe(17, 50, 12)].map((t) => ({ t, z: v.z(t.pts[3]) })).sort((x, y) => x.z - y.z).map(({ t }) => ({ d: tube(t.pts, t.w, v, 9), t }));
+  const all = [toe(-38, 16, 11), toe(36, 24, 11), toe(-14, 48, 11.5), toe(17, 50, 12)].map((t) => ({ t, z: v.z(t.pts[3]) })).sort((x, y) => x.z - y.z).map(({ t }) => ({ d: tube(t.pts, t.w, v, 9), t }));
   // (his leg runs out into them: no line between them, only a groove from each gap up into the leg)
   const [ax, ay] = v.at(P(0, 186, 6)), id = nid(), into = `<radialGradient id="${id}"><stop offset=".74" stop-color="${BARK.c}"/><stop offset="1" stop-color="${BARK.c}" stop-opacity="0"/></radialGradient><ellipse cx="${ax}" cy="${ay - 1}" rx="19" ry="22" fill="url(#${id})"/>`, gaps = all.slice(-3).sort((p, q) => v.at(p.t.pts[1])[0] - v.at(q.t.pts[1])[0]), between = gaps.slice(1).map((g, j) => { const p = v.at(gaps[j].t.pts[1]), q = v.at(g.t.pts[1]), x = (p[0] + q[0]) / 2, y = (p[1] + q[1]) / 2; return fill(leaf(soften([[x, y + 7], [mix(x, ax, 0.45), y - 9], [mix(x, ax, 0.6) - 2, y - 24]], 7), 4.6), GROOVE); }).join('');
   return all.map(({ d, t }, j) => mass([d], BARK, { dx: -4, dy: -7, hi: 2.6, cast: all.slice(j + 1).map((o) => shift(o.d, 5, 3)) })).join('') + inside(leg + all.map((q) => q.d).join(''), into) + between;
 }
 /** The stick, from its crook down: in the picture as he holds it. */
-function grip(F: Frame, i: 0 | 1, far = 25): V3 { const [, e, w] = F.arms[i], a = Math.atan2(w[1] - e[1], w[0] - e[0]); return [w[0] + Math.cos(a) * far, w[1] + Math.sin(a) * far, 0]; }
+function grip(F: Frame, i: 0 | 1, far = 25, up = 0): V3 { const [, e, w] = F.arms[i], a = Math.atan2(w[1] - e[1], w[0] - e[0]), c = Math.cos(a), s = Math.sin(a); return [w[0] + c * far + s * up, w[1] + s * far - c * up, 0]; }
 const stickLine = (F: Frame): P2[] => { const [x, y] = grip(F, 0); return [[x + 25, y - 14], [x + 22, y - 31], [x + 6, y - 37], [x - 5, y - 24], [x - 1, y], [x + 3, y + 26], [x - 4, y + 52], [x + 1, F.ground - 2]]; };
 
 // ---------- the scene (seconds)
@@ -122,11 +122,15 @@ const W = {
   // (the round: the wind has his hat, he goes along with it; gone; what is left is one sprout; it comes down on his stick, he keeps it there; up, and on: over his eyes; the crook helps; good day)
   gust: L(0.62), pull: L(1.0), hop: L(1.3), off: L(1.86), look: L(2.12), feel: L(2.74), up: L(3.5), land: L(3.86), left: L(4.24), right: L(4.68), still: L(5.1), dip: L(5.66), toss: L(5.82), plop: L(6.26), hook: L(7.02), eyes: L(7.2), take: L(7.6), tip: L(7.94),
 };
+/** Where the olive comes out of the leaves and how far down it is caught. */
+const FALL = [188, -8, 92];
+/** Where the stick is when his hat comes down on it: it falls to that place, whatever the stick still does. */
+const LANDS: P2 = [-92, -138];
 /** Leaves on their own in the air. */
 const LOOSE = Array.from({ length: 11 }, (_, i) => `l${i}`);
 const beats: Move[] = [
   // ---- a tree: two boughs up into its leaves, his hat over his face
-  { at: -1.2, in: 0.01, feel: 'soft', to: { life: 0.25, lift: 0, low: 1.3, big: 0.16, raise: 1, a0: 212, u0: 56, b0: 292, f0: 52, a1: -30, u1: 58, b1: 252, f1: 52, s0: -4, s1: -4, hr: 11, hh: 6, x0: 20, x1: -10, heel1: -30, tall: 0.98 } },
+  { at: -1.2, in: 0.01, feel: 'soft', to: { life: 0.25, lift: 0, low: 1.3, big: 0.16, raise: 1, a0: 212, u0: 56, b0: 292, f0: 52, a1: -30, u1: 58, b1: 252, f1: 52, s0: -4, s1: -4, hr: 11, hh: 6, x0: 20, x1: -10, heel1: 0, tall: 0.98 } },
   // ---- his hand is there before it is
   { at: W.catch - 0.12, in: 0.08, feel: 'snap', to: { a1: 14, u1: 66, b1: 372, f1: 56, s1: -2 } }, { at: W.catch + 0.05, in: 0.09, feel: 'soft', to: { a1: 18, b1: 378 } }, { at: W.catch + 0.16, in: 0.14, feel: 'soft', to: { a1: 15, b1: 373 } },
   // ---- did they see that? One eye
@@ -135,42 +139,42 @@ const beats: Move[] = [
   // ---- well then
   { at: W.crouch, in: 0.16, feel: 'soft', to: { py: 17, tall: 0.9, press: 0.05, low: 1.1, slip: 0, hr: 4, a1: -2, u1: 74, b1: 296, f1: 66 } },
   { at: W.pop, in: 0.13, feel: 'pop', to: { py: -8, tall: 1.09, press: -0.02, low: 0, big: 0, hh: -4, hp: 6, hr: 2, a1: -34, u1: 76, b1: 268, f1: 70, a0: 176, u0: 58, b0: 200, f0: 34, s0: -6, s1: -8, life: 1 } },
-  ...step(0, W.pop + 0.08, 0, { in: 0.24, lift: 17 }), ...step(1, W.pop + 0.3, 0, { in: 0.24, lift: 17, flat: 0.01 }),
+  ...step(0, W.pop + 0.08, 0, { in: 0.24, lift: 17 }), ...step(1, W.pop + 0.3, 0, { in: 0.24, lift: 17, heel: 6, flat: 0.01 }),
   { at: W.stick + 0.02, in: 0.07, feel: 'snap', to: { py: 6, tall: 0.97, raise: 0, a0: 167, u0: 62, b0: 186, f0: 19, s0: 0 } },
   { at: W.bow - 0.02, in: 0.22, feel: 'pop', to: 'rest', lag: { lift: -0.04 } },
   // ---- the wind: it pulls at his hat, and he goes along with it, he will not let go
-  { at: W.gust, in: 0.34, feel: 'soft', to: { gust: 0.6, tip: 8, hy: 10, hr: 3, a1: -44, b1: 298, roll: 2 } },
-  { at: W.pull, in: 0.16, feel: 'pop', to: { gust: 1.3, tip: 14, px: 6, py: -8, roll: 11, bend: 6, bend2: 5, tall: 1.1, hr: -6, hh: -3, hy: 8, s1: -14, a1: -56, u1: 80, b1: 306, f1: 76, raise: 1, tilt: 14, a0: 172, u0: 62, b0: 152, f0: 44, s0: 4, heel0: 32 } },
-  ...step(0, W.hop, 20, { in: 0.24, lift: 18 }), { at: W.hop, in: 0.2, feel: 'pop', to: { px: 20, py: 7, tall: 0.97, roll: 8, a1: -46, b1: 300, tip: 4, a0: 184, b0: 172, tilt: 6 } },
-  ...step(1, W.hop + 0.26, 22, { in: 0.24, lift: 17, flat: 26 }), { at: W.hop + 0.28, in: 0.2, feel: 'pop', to: { px: 27, py: -10, tall: 1.14, roll: 13, bend: 8, a1: -58, u1: 82, b1: 308, f1: 78, tip: 18, a0: 176, b0: 146, tilt: 18, heel0: 30 } },
+  { at: W.gust, in: 0.3, feel: 'soft', to: { gust: 0.7, tip: 8, px: -16, py: 11, tall: 0.95, roll: -7, bend: -4, hr: 9, hy: 12, hp: 2, a1: -34, u1: 80, b1: 312, f1: 74, a0: 176, b0: 200, tilt: -6, heel1: 8 } },
+  { at: W.pull, in: 0.14, feel: 'pop', to: { gust: 1.4, tip: 14, px: 10, py: -9, roll: 15, bend: 6, bend2: 5, tall: 1.12, hr: -9, hh: -3, hy: 8, s1: -14, a1: -52, u1: 82, b1: 312, f1: 76, raise: 1, tilt: 16, a0: 172, u0: 62, b0: 152, f0: 44, s0: 4, heel0: 34, heel1: 0 } },
+  ...step(0, W.hop, 28, { in: 0.2, lift: 19 }), { at: W.hop, in: 0.18, feel: 'pop', to: { px: 25, py: 8, tall: 0.95, roll: 9, a1: -44, b1: 306, tip: 4, a0: 186, b0: 176, tilt: 4 } },
+  ...step(1, W.hop + 0.24, 46, { in: 0.2, lift: 18, heel: 6, flat: 0.01 }), { at: W.hop + 0.26, in: 0.18, feel: 'pop', to: { px: 42, py: -13, tall: 1.17, roll: 18, bend: 9, hr: -11, a1: -60, u1: 84, b1: 306, f1: 78, tip: 18, a0: 178, b0: 144, tilt: 22, heel0: 34 } },
   // ---- gone: he sits back on his heels
-  { at: W.off, in: 0.09, feel: 'snap', to: { gust: 0.7, px: -4, py: 27, tall: 0.86, press: 0.05, roll: -10, bend: -7, bend2: -5, hr: 8, hh: 6, a1: -10, u1: 62, b1: 330, f1: 50, s1: 2, a0: 196, u0: 58, b0: 204, f0: 46, tilt: -14, heel0: 0, heel1: -30 } },
-  { at: W.look, in: 0.24, feel: 'soft', to: { gust: 0.15, px: 14, py: 2, tall: 1.04, press: 0, roll: -4, bend: -5, bend2: -5, hr: 14, hp: 13, hy: 10, hh: -3, a1: 12, u1: 60, b1: 344, f1: 50, s1: -4, a0: 164, u0: 60, b0: 188, f0: 30, tilt: 0, raise: 0 } },
+  { at: W.off, in: 0.09, feel: 'snap', to: { gust: 0.7, px: 16, py: 29, tall: 0.85, press: 0.05, roll: -11, bend: -7, bend2: -5, hr: 8, hh: 6, a1: -10, u1: 62, b1: 330, f1: 50, s1: 2, a0: 196, u0: 58, b0: 204, f0: 46, tilt: -14, heel0: 0, heel1: 0 } },
+  { at: W.look, in: 0.24, feel: 'soft', to: { gust: 0.15, px: 34, py: 2, tall: 1.04, press: 0, roll: -4, bend: -5, bend2: -5, hr: 14, hp: 13, hy: 10, hh: -3, a1: 12, u1: 60, b1: 344, f1: 50, s1: -4, a0: 164, u0: 60, b0: 188, f0: 30, tilt: 0, raise: 0 } },
   // ---- and on his head? One finger goes to look
-  ...step(0, W.feel - 0.04, 8, { in: 0.28, lift: 13 }), { at: W.feel - 0.12, in: 0.26, feel: 'soft', to: { gust: 0, px: 14, py: 7, roll: 6, bend: 4, bend2: 4, hr: 23, hp: -4, hy: 0, hh: 3, a1: -46, u1: 84, b1: 250, f1: 80, w1: 0, s1: -13, a0: 158, u0: 60, b0: 176, f0: 26, tall: 0.99 } },
-  { at: W.feel + 0.2, in: 0.08, feel: 'snap', to: { b1: 242, hh: 5 } }, { at: W.feel + 0.3, in: 0.12, feel: 'soft', to: { b1: 253, hh: 2 } }, { at: W.feel + 0.44, in: 0.08, feel: 'snap', to: { b1: 242, hh: 5 } }, { at: W.feel + 0.54, in: 0.14, feel: 'soft', to: { b1: 256, hh: 1 } },
+  ...step(0, W.feel - 0.04, 22, { in: 0.28, lift: 14 }), { at: W.feel - 0.12, in: 0.24, feel: 'soft', to: { gust: 0, px: 30, py: 9, roll: 6, bend: 4, bend2: 4, hr: 23, hp: -4, hy: 0, hh: 3, a1: -46, u1: 84, b1: 250, f1: 80, w1: 0, s1: -13, a0: 158, u0: 60, b0: 176, f0: 26, tall: 0.98 } },
+  { at: W.feel + 0.2, in: 0.08, feel: 'snap', to: { b1: 242, hh: 5 } }, { at: W.feel + 0.3, in: 0.12, feel: 'soft', to: { b1: 253, hh: 2 } }, { at: W.feel + 0.44, in: 0.08, feel: 'snap', to: { b1: 242, hh: 5 } }, { at: W.feel + 0.54, in: 0.12, feel: 'soft', to: { b1: 256, hh: 1 } },
   // ---- there it comes: his stick up, under it
-  ...step(0, W.up, 34, { in: 0.24, lift: 16 }), ...step(1, W.up + 0.2, 42, { in: 0.2, lift: 14 }), { at: W.up, in: 0.2, feel: 'pop', to: { px: 46, py: -7, tall: 1.08, roll: 4, bend: -2, bend2: -2, hr: 8, hp: 12, hy: -8, hh: 0, a0: 186, u0: 80, b0: 256, f0: 74, s0: -10, tilt: -6, raise: 1, slide: 80, a1: 14, u1: 62, b1: 372, f1: 50, s1: 0 }, lag: { tilt: -0.04, slide: -0.06 } },
+  ...step(0, W.up, 34, { in: 0.24, lift: 16 }), ...step(1, W.up + 0.2, 42, { in: 0.2, lift: 14, heel: 6, flat: 0.01 }), { at: W.up, in: 0.2, feel: 'pop', to: { px: 46, py: -7, tall: 1.08, roll: 4, bend: -2, bend2: -2, hr: 8, hp: 12, hy: -8, hh: 0, a0: 186, u0: 80, b0: 256, f0: 74, s0: -10, tilt: -6, raise: 1, slide: 80, a1: 14, u1: 62, b1: 372, f1: 50, s1: 0 }, lag: { tilt: -0.04, slide: -0.06 } },
   { at: W.land, in: 0.07, feel: 'snap', to: { py: 29, tall: 0.86, press: 0.06, roll: 5, a0: 172, u0: 80, b0: 242, f0: 58, hh: 6, hp: 6, a1: 26, b1: 384 } },
   // ---- his weight under it: to the left, further, to the right, and there
   ...step(0, W.left - 0.04, -24, { in: 0.24, lift: 18 }), { at: W.left, in: 0.24, feel: 'pop', to: { px: 14, py: 5, tall: 1.02, press: 0, roll: 13, bend: 6, a0: 188, u0: 82, b0: 240, f0: 74, tilt: -13, sway: 14, hr: 12, hp: 10, hh: 0, a1: -14, u1: 70, b1: 330, f1: 58, heel1: 0 } },
-  ...step(0, W.right - 0.02, 66, { in: 0.26, lift: 19 }), { at: W.right, in: 0.24, feel: 'pop', to: { px: 76, py: 17, tall: 0.92, roll: 9, bend: 7, bend2: 5, a0: 186, u0: 82, b0: 274, f0: 74, tilt: 10, sway: -13, hr: 14, hp: 11, a1: 34, u1: 60, b1: 392, f1: 50, heel1: -30 } },
-  ...step(1, W.right + 0.22, 60, { in: 0.2, lift: 15, flat: 0.01 }),
+  ...step(0, W.right - 0.02, 66, { in: 0.26, lift: 19 }), { at: W.right, in: 0.24, feel: 'pop', to: { px: 76, py: 17, tall: 0.92, roll: 9, bend: 7, bend2: 5, a0: 186, u0: 82, b0: 274, f0: 74, tilt: 10, sway: -13, hr: 14, hp: 11, a1: 34, u1: 60, b1: 392, f1: 50, heel1: 0 } },
+  ...step(1, W.right + 0.22, 60, { in: 0.2, lift: 15, heel: 6, flat: 0.01 }),
   { at: W.still, in: 0.18, feel: 'pop', to: { px: 52, py: -7, tall: 1.09, roll: 5, bend: 2, bend2: 0, a0: 184, u0: 82, b0: 252, f0: 76, tilt: -4, sway: 0, hr: 6, hp: 2, hy: 8, a1: 4, u1: 64, b1: 356, f1: 56, s1: -5, heel0: 24, heel1: 8 } },
   // ---- up with it, and two steps to be under it
-  { at: W.dip, in: 0.17, feel: 'soft', to: { py: 27, tall: 0.86, press: 0.05, a0: 164, u0: 72, b0: 238, f0: 54, hp: 8, hy: -4, heel0: 0, heel1: -30, hh: 5, a1: 24, b1: 380 } },
+  { at: W.dip, in: 0.17, feel: 'soft', to: { py: 27, tall: 0.86, press: 0.05, a0: 164, u0: 72, b0: 238, f0: 54, hp: 8, hy: -4, heel0: 0, heel1: 0, hh: 5, a1: 24, b1: 380 } },
   { at: W.toss, in: 0.09, feel: 'snap', to: { py: -14, tall: 1.13, press: -0.03, a0: 198, u0: 82, b0: 264, f0: 76, hh: -4, hp: 14, heel0: 28, heel1: 4 } },
-  ...step(0, W.toss + 0.2, -8, { in: 0.18, lift: 16 }), ...step(1, W.plop - 0.03, 0, { in: 0.18, lift: 15 }), { at: W.toss + 0.12, in: 0.3, feel: 'soft', to: { px: -4, py: 3, tall: 1.02, press: 0, roll: -3, bend: 0, a0: 172, u0: 60, b0: 196, f0: 46, s0: 0, slide: 0, tilt: -10, a1: 6, u1: 62, b1: 350, f1: 50, hp: 13, hr: -2, hy: 0 } },
+  ...step(0, W.toss + 0.2, -8, { in: 0.18, lift: 16 }), ...step(1, W.plop - 0.03, 0, { in: 0.18, lift: 15, heel: 6, flat: 0.01 }), { at: W.toss + 0.12, in: 0.3, feel: 'soft', to: { px: -4, py: 3, tall: 1.02, press: 0, roll: -3, bend: 0, a0: 172, u0: 60, b0: 196, f0: 46, s0: 0, slide: 0, raise: 0, tilt: -10, a1: 6, u1: 62, b1: 350, f1: 50, hp: 13, hr: -2, hy: 0 } },
   { at: W.plop - 0.05, in: 0.01, feel: 'soft', to: { low: 0.94, slip: -13, lift: 0 } },
   // ---- on. Quite far on. He stands there; is somebody there?
-  { at: W.plop, in: 0.07, feel: 'snap', to: { py: 32, tall: 0.84, press: 0.08, roll: 0, hh: 11, hp: -4, hr: 3, a1: 30, b1: 372, a0: 160, b0: 172, tilt: 6, heel1: -30, s0: 5, s1: 5 } },
+  { at: W.plop, in: 0.07, feel: 'snap', to: { py: 32, tall: 0.84, press: 0.08, roll: 0, hh: 11, hp: -4, hr: 3, a1: 30, b1: 372, a0: 160, b0: 172, tilt: 6, heel1: 0, s0: 5, s1: 5 } },
   { at: W.plop + 0.08, in: 0.22, feel: 'pop', to: { py: 2, tall: 1.0, press: 0, hh: 1, hp: 0, hr: 6, a1: 14, u1: 58, b1: 348, f1: 46, a0: 168, u0: 58, b0: 190, f0: 44, tilt: -4, s0: -3, s1: -3 } },
   { at: W.plop + 0.44, in: 0.14, feel: 'soft', to: { px: 8, roll: 4, hr: -6, hy: 6, a1: -8, u1: 72, b1: 352, f1: 64 } }, { at: W.plop + 0.58, in: 0.1, feel: 'soft', to: { b1: 368, a1: -2 } }, { at: W.plop + 0.68, in: 0.1, feel: 'soft', to: { b1: 348, a1: -8 } },
   // ---- the crook knows what to do
   { at: W.hook - 0.12, in: 0.16, feel: 'soft', to: { py: 12, tall: 0.95, px: 2, roll: 0, a0: 152, u0: 62, b0: 200, f0: 46, tilt: 48, slide: 30, raise: 1, hr: 0, a1: 20, b1: 366 } },
   { at: W.eyes, in: 0.1, feel: 'pop', to: { low: 0.1, slip: 13, a0: 180, u0: 68, b0: 240, f0: 62, tilt: 36, slide: 40, py: -6, tall: 1.07, hh: -3, hp: 5, hr: 4, a1: -4, b1: 334 } },
   // ---- he laughs, takes it by the brim, and: good day
-  { at: W.eyes + 0.2, in: 0.16, feel: 'soft', to: { py: 8, tall: 0.96, hp: -2, hr: -4, roll: 3, slide: 0, a0: 176, u0: 60, b0: 190, f0: 40, tilt: -4 } },
+  { at: W.eyes + 0.2, in: 0.16, feel: 'soft', to: { py: 8, tall: 0.96, hp: -2, hr: -4, roll: 3, slide: 0, raise: 0, a0: 176, u0: 60, b0: 190, f0: 40, tilt: -4 } },
   { at: W.take, in: 0.24, feel: 'soft', to: { py: 11, tall: 0.95, roll: -4, px: -10, a1: -42, u1: 80, b1: 276, f1: 74, s1: -8, slip: 4, low: 0, hr: 2, raise: 0 } },
   ...step(0, W.tip - 0.1, 0, { in: 0.24, lift: 15 }), { at: W.tip, in: 0.26, feel: 'pop', to: 'rest', lag: { lift: -0.06, x0: -0.1, y0: -0.1, heel0: -0.1 } },
 ];
@@ -190,9 +194,11 @@ export const olive2: Costume = {
   },
   own(F) { const w = (x = 0, y = 0) => ({ on: 'world', at: [x, y, 0] as V3 }); return { crown: w(), stick: { on: 'hand0', at: grip(F, 0) }, olive: w(), ...Object.fromEntries([...LOBES.map((q, i) => [`b${i}`, w(q.x * 0.7, q.y * 0.7)]), ...LOOSE.map((id) => [id, w()])]) }; },
   body(f, F, k) {
-    const v = F.view, legs = F.pose.legs, W: [number, number, number] = [25, 20, 17.5], L = legTube([33, 30, 24, 20, 20]), shin = legs.map((q): V3[] => [q[0], q[1], [q[2][0], q[2][1] - 9, q[2][2]]]);
+    const v = F.view, legs = F.pose.legs, W: [number, number, number] = [25, 20, 17.5], L = legTube([33, 30, 24, 20, 20]), shin = legs.map((q): V3[] => [q[0], q[1], [q[2][0], q[2][1] - 17, q[2][2]]]);
     // (the trunk parts into his two legs: one picture, one shade; each place goes with the leg on its side)
-    const seen = (is: number) => ({ by: 'under', is }), mid = (F.hip[0][0] + F.hip[1][0]) / 2 + 2, split = (p: V3): Weights => { const u = soft((p[0] - mid) / 16 + 0.5), one = F.leg(0, p[0], p[1]), two = F.leg(1, p[0], p[1]); return [...one.map(([b, w]): [string, number] => [b, w * (1 - u)]), ...two.map(([b, w]): [string, number] => [b, w * u])]; };
+    // (and its lower end goes with his roots, theirs with it: at every place both hold to the same bones, so no line opens where they meet)
+    const into = (i: 0 | 1, p: V3, toes = false): Weights => { const u = soft((p[1] - 174) / 22); return [...F.leg(i, p[0], p[1]).map(([b, w]): [string, number] => [b, w * (1 - u)]), ...(toes ? F.foot(i)(p) : [[`foot${i}`, 1]] as Weights).map(([b, w]): [string, number] => [b, w * u])]; }, root = (i: 0 | 1): Art => ({ ...k.foot(i, rootFoot(k, i, shins[i])), on: (p) => into(i, p, true) });
+    const seen = (is: number) => ({ by: 'under', is }), mid = (F.hip[0][0] + F.hip[1][0]) / 2 + 2, split = (p: V3): Weights => { const u = soft((p[0] - mid) / 16 + 0.5), one = into(0, p), two = into(1, p); return [...one.map(([b, w]): [string, number] => [b, w * (1 - u)]), ...two.map(([b, w]): [string, number] => [b, w * u])]; };
     const bend = (i: 0 | 1): 1 | -1 => { const [a, e, w] = F.arms[i]; return (e[0] - a[0]) * (w[1] - e[1]) - (e[1] - a[1]) * (w[0] - e[0]) > 0 ? 1 : -1; }, sleeve = (i: 0 | 1): Piece[] => [...inkArm(k, i, W, BARK), k.arm(i, W, BARK, { band: [2.6, 12] }), elbowFolds(k, i, 21, GROOVE, bend(i)), ...cuffLine(k, i, 18, BARK)];
     const bumps = [new Egg([-52, 126, 16], [16, 20, 15]), new Egg([54, 156, 10], [18, 20, 15]), new Egg([50, 104, 4], [12, 14, 12])].map((e) => e.outline(v)), T = round(TRUNK, v, 0.34), slit = tube([[2, 176, 52], [3, 190, 48], [2, 206, 40]], [3, 7, 15], v, 8);
     const trunk = mass([TRUNK.outline(v), ...shin.map((q) => tube(L.pts(q), L.w, v, 9)), ...bumps], BARK, { ...lit(T, 'wood', BARK), over: furrow(TRUNK, v, [[-62, 84, 186, 9], [-34, 104, 190, 6], [-10, 96, 148, 7], [14, 112, 172, 6]], 0.42) + knot(TRUNK, v, -26, 142, 9) + fill(slit, GROOVE), cast: [shift(SHAWL.outline(v), 4, 9)] });
@@ -202,13 +208,13 @@ export const olive2: Costume = {
     return [
       ...k.floor({ rx: 96 }),
       ...sleeve(1),
-      { name: 'body', svg: trunk, deep: deepLathe(TRUNK, v), on: split, morph: [k.breath(0.03)], cell: 7 }, k.foot(F.far, rootFoot(k, F.far, shins[F.far])), k.foot(F.near, rootFoot(k, F.near, shins[F.near])),
+      { name: 'body', svg: trunk, deep: deepLathe(TRUNK, v), on: split, morph: [k.breath(0.03)], cell: 7 }, root(F.far), root(F.near),
       ...k.hand(0, { part: 'back', tone: SKIN }), { name: 'stick', svg: mass([stick], STICK, { dx: -2.6, dy: -2 }), on: 'stick', placed: true, cell: 30, when: { by: 'stick', is: 1 } }, ...k.hand(0, { part: 'front', tone: SKIN }), ...sleeve(0), mossCuff(k, 0),
       { name: 'shawl', svg: shawl, deep: (x) => 30 * (1 - (x / 95) ** 2), on: 'chest', cell: 12 },
       crown('crownback', crownBack()),
       HEAD,
       { ...crown('hollow', hollow()), when: seen(1) }, ...k.hand(1, { part: 'back', tone: SKIN, shapes: GRIPS }), ...TWIGS.map((t, i) => k.hang(t.id, twig(F.chains[t.id].s.pts, i * 5 + 1, t.fruits), { placed: true, cell: 10 })), { ...crown('band', band()), when: seen(0) }, ...LOBES.map((q, i) => ({ ...crown(`lobe${i}`, SPRIGS.map((t, j) => (t.lobe === i ? sprig(t, j) : '')).join('') + lobe(q)), on: `b${i}` })), { ...crown('lip', lip()), when: seen(1) }, crown('over', over()), crown('sprigs', SPRIGS.map((t, j) => (t.lobe > 4 ? sprig(t, j) : '')).join('')),
-      { name: 'olive', svg: fruit(0, 0, OLIVE, 1.3, false), on: 'olive', placed: true, cell: 20 }, ...k.hand(1, { part: 'front', tone: SKIN, shapes: GRIPS }), { ...(mossCuff(k, 1) as Art), when: { by: 'cuff', is: 1 } },
+      { name: 'olive', svg: fruit(0, 0, OLIVE, 1.5, false), on: 'olive', placed: true, cell: 20 }, ...k.hand(1, { part: 'front', tone: SKIN, shapes: GRIPS }), { ...(mossCuff(k, 1) as Art), when: { by: 'cuff', is: 1 } },
       ...LOOSE.map((id, i): Piece => ({ name: id, svg: mass([slim(-15, 0, 0, 31, 0.32, i % 2 ? 0.14 : -0.14)], [LEAF, SILVER, DEEP][i % 3], { dx: -2, dy: -3 }), on: id, placed: true, cell: 16 })),
     ];
   },
@@ -241,7 +247,7 @@ export const olive2: Costume = {
     mood: [[0, 'dark'], [W.peek - 0.06, 'peep'], [W.crouch, 'dark'], [W.pop, 'calm'], [W.bow - 0.1, 'bliss'], [W.bow + 0.26, 'calm/half'], [W.bow + 0.32, 'calm'], [L(0.3), 'calm/shut'], [L(0.37), 'calm'], [W.gust + 0.1, 'wind'], [W.pull + 0.02, 'pull'], [W.hop + 0.26, 'whoa'], [W.off + 0.02, 'pull'], [W.off + 0.16, 'gone'], [W.look + 0.36, 'gone/shut'], [W.look + 0.42, 'gone'], [W.feel, 'feel'], [W.feel + 0.62, 'feel/shut'], [W.up - 0.06, 'there'], [W.land, 'pull'], [W.land + 0.16, 'work'], [W.left + 0.1, 'left'], [W.right - 0.06, 'left/shut'], [W.right, 'left'], [W.right + 0.22, 'work'], [W.still, 'proud/shut'], [W.still + 0.06, 'proud'], [W.toss, 'up'], [W.plop, 'dark'], [W.plop + 0.44, 'hm'], [W.eyes - 0.02, 'eyes'], [W.eyes + 0.26, 'bliss'], [W.take + 0.14, 'calm/half'], [W.take + 0.2, 'calm']],
     hands: [
       [[0, 'fist'], [W.plop + 0.04, 'fist']],
-      [[0, 'half'], [W.catch - 0.04, 'open'], [W.catch, 'fist'], [W.flick + 0.08, 'open'], [W.crouch, 'half'], [W.bow - 0.2, 'brim'], [W.off, 'open'], [W.look + 0.1, 'loose'], [W.feel - 0.12, 'point'], [W.up, 'open'], [W.still, 'half'], [W.toss, 'open'], [W.plop + 0.2, 'open'], [W.eyes + 0.2, 'half'], [W.take - 0.04, 'brim']],
+      [[0, 'half'], [W.catch - 0.04, 'flat'], [W.catch + 0.05, 'pinch'], [W.flick + 0.08, 'open'], [W.crouch, 'half'], [W.bow - 0.2, 'brim'], [W.off, 'open'], [W.look + 0.1, 'loose'], [W.feel - 0.12, 'point'], [W.up, 'open'], [W.still, 'half'], [W.toss, 'open'], [W.plop + 0.2, 'open'], [W.eyes + 0.2, 'half'], [W.take - 0.04, 'brim']],
     ],
     play({ t, C }) {
       // ---- the wind shakes him; his arm trembles with the weight on the stick
@@ -255,7 +261,7 @@ export const olive2: Costume = {
       const u = t - W.pop - 0.02; if (u > 0 && u < 0.6) { const k = 1 - Math.exp(-9 * u) * Math.cos(u * 17), y0 = P.head[10] + 8; for (const b in P) if (/^beard/.test(b)) { const M = P[b]; M[3] *= k; M[4] *= k; M[5] *= k; M[10] = y0 + (M[10] - y0) * k; } }
     },
   },
-  film: { bg: 'D9D0FA', at: [26, -46], high: 640 },
+  film: { bg: 'D9D0FA', at: [30, -46], high: 640 },
 };
 /** Where his hat was last, in his hand and on the stick, for each one playing. */
 const LAST = new WeakMap<object, { hand: number[]; stick: number[] }>();
@@ -271,7 +277,7 @@ function crownAndAll(q: Now): void {
   const held = (): number[] => { const h = place(P.hand1, R.hand1, grip(F, 1, REACH)), a = LIFT + C.tip + (Math.atan2(P.hand1[3], P.hand1[0]) / RAD) * 0.5, [x, y] = rot(a, ...HOLD); return [h[0] - x, h[1] - y, a]; };
   const was = LAST.get(K) ?? { hand: held(), stick: [tip[0], tip[1], 0] }, wob = (u: number) => 10 * Math.exp(-2.2 * u) * Math.sin(u * 10), onStick = (): number[] => { const a = C.sway + C.tilt * 0.6 + wob(t - W.land), [x, y] = rot(a, 0, 17); return [tip[0] + x, tip[1] + y, a]; };
   let at: number[], under = 0, wide = 1;
-  if (t >= W.off && t < W.land) { const u = t - W.off, v = W.land - t; if (u < 0.8) { const [x, y, a] = was.hand; at = [x + 70 * (1 - Math.exp(-3 * u)), y - 430 * u - 900 * u * u, a + 150 * u]; under = u < 0.3 ? 1 : 0; } else at = [tip[0] + 44 * Math.sin(v * 6.4), tip[1] + 17 - 980 * v, 15 * Math.sin(v * 6.4 + 0.7)]; }
+  if (t >= W.off && t < W.land) { const u = t - W.off, v = W.land - t; if (u < 0.8) { const [x, y, a] = was.hand; at = [x + 70 * (1 - Math.exp(-3 * u)), y - 430 * u - 900 * u * u, a + 150 * u]; under = u < 0.3 ? 1 : 0; } else { const m = soft((0.07 - v) / 0.07); at = [mix(LANDS[0], tip[0], m) + 44 * Math.sin(v * 6.4), mix(LANDS[1], tip[1] + 17, m) - 860 * v, 15 * Math.sin(v * 6.4 + 0.7)]; } }
   else if (t >= W.land && t < W.toss) { at = onStick(); was.stick = at; wide = 1 + 0.16 * Math.exp(-9 * (t - W.land)) * Math.cos((t - W.land) * 26); }
   else if (t >= W.toss && t < W.plop) { const u = (t - W.toss) / (W.plop - W.toss), a = was.stick, b = worn(); at = [mix(a[0], b[0], soft(u)), mix(a[1], b[1], u) - 460 * u * (1 - u), mix(a[2], b[2], u) + 26 * Math.sin(u * Math.PI)]; }
   else { const k = Math.min(1.2, Math.max(0, C.lift)), a = worn(), b = held(); at = a.map((x, i) => mix(x, b[i], k)); under = k > 0.3 ? 1 : 0; if (k > 0.99) was.hand = b; if (t > W.plop) wide = 1 + 0.2 * Math.exp(-8 * (t - W.plop)) * Math.cos((t - W.plop) * 24); }
@@ -285,8 +291,8 @@ function crownAndAll(q: Now): void {
   for (let i = 1; i < 3; i++) K.sprout.bend[i] = [0.1 * go(5, -i) + wind * (0.34 + 0.14 * go(36, -i)) + 0.7 * tap, 0];
   for (let i = 1; i < 4; i++) K.t1.bend[i] = [-(wind * (0.24 + 0.12 * go(28, -i)) + 0.05 * go(4, -i)), 0];
   // ---- the olive: out of the leaves, into his hand, back up into the leaves
-  const palm = place(P.hand1, R.hand1, grip(F, 1, 31)), put = (id: string, x: number, y: number, d: number, k: number) => { P[id] = mat(grown(turned(d), Math.max(0.001, k), Math.max(0.001, k)), [x, y, 0]); };
-  if (t < W.drop || t > W.flick + 0.44) put('olive', 0, 0, 0, 0); else if (t < W.catch) { const u = (t - W.drop) / (W.catch - W.drop); put('olive', 142, mix(-6, 93, u * u), 40 * u, Math.min(1, u * 8)); } else if (t < W.flick + 0.08) put('olive', palm[0], palm[1], 40, 1); else { const u = (t - W.flick - 0.08) / 0.34; put('olive', mix(palm[0], 70, u), mix(palm[1], -40, u) - 420 * u * (1 - u), 40 + 400 * u, u < 1 ? 1 : 0); }
+  const palm = place(P.hand1, R.hand1, grip(F, 1, 62, 12)), put = (id: string, x: number, y: number, d: number, k: number) => { P[id] = mat(grown(turned(d), Math.max(0.001, k), Math.max(0.001, k)), [x, y, 0]); };
+  if (t < W.drop || t > W.flick + 0.44) put('olive', 0, 0, 0, 0); else if (t < W.catch) { const u = (t - W.drop) / (W.catch - W.drop); put('olive', mix(FALL[0], FALL[0] + 38, u), mix(FALL[1], FALL[2], u * u), 40 * u, Math.min(1, u * 8)); } else if (t < W.flick + 0.08) put('olive', palm[0], palm[1], 40, 1); else { const u = (t - W.flick - 0.08) / 0.34; put('olive', mix(palm[0], 70, u), mix(palm[1], -40, u) - 420 * u * (1 - u), 40 + 400 * u, u < 1 ? 1 : 0); }
   // ---- single leaves: thrown off when it is pulled, when it lands, when it goes on his head
   LOOSE.forEach((id, i) => {
     const e = any(i + 3), f = any(i * 7 + 1), hits: [number, number, number, number, number][] = [[W.catch + 0.1, 40, 0, 20, 3], [W.pop, 0, -110, 0, 9], [W.pull + 0.1 + 0.05 * i, at[0], at[1] - 40, 520, 6], [W.off, was.hand[0], was.hand[1] - 40, 300, 11], [W.land, was.stick[0], was.stick[1] - 40, 0, 8], [W.plop, -20, -70, 0, 11]], hit = hits.filter(([a, , , , n]) => t >= a && t < a + 0.95 && i < n).pop();
