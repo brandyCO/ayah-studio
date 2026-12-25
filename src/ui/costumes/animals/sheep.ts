@@ -43,7 +43,7 @@ function sheepEye(v: View, at: P3): string {
 }
 /** The cream stripe down the long nose and the pale nose tip. */
 function blaze(onM: (p: P3) => P2): string {
-  const C = [-0.86, -0.5, -0.1, 0.3, 0.55].map((y) => [y, Math.sqrt(Math.max(0, 1 - y * y))]);
+  const C = [-0.28, -0.05, 0.18, 0.38, 0.55].map((y) => [y, Math.sqrt(Math.max(0, 1 - y * y))]);
   const L = C.map(([y, z], i): P2 => onM([-0.2 * (0.55 + i * 0.16), y, z])), R = C.map(([y, z], i): P2 => onM([0.2 * (0.55 + i * 0.16), y, z]));
   const tip = onM([0, 0.6, 0.8]);
   return fill(poly(soften([...L, ...R.reverse()], 5)), '#F3DDBA') + fill(poly(soften(oval(tip[0], tip[1], 21, 13, 20), 2)), '#EBC6A6');
