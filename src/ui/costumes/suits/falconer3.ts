@@ -143,7 +143,7 @@ function boot(k: Kit, i: 0 | 1): Piece[] {
 }
 /** The robe with its spotted breast, a thin belt, and over it the long coat, open wider and wider down to its hem so that his legs show; and what is seen of the coat's inside behind them. */
 function robes(k: Kit, f: import('../common').Fig): { robe: string; coat: string; inside: string } {
-  const v = k.F.view, gap = (y: number) => 20 + 7 * soft((y - 50) / 60) + 40 * soft((y - 108) / 66), rows = Array.from({ length: 62 }, (_, i) => 46 + i * 2.4), edge = (d: number, q: (y: number) => number) => rows.map((y): P2 => [d * ((d > 0 ? 0.5 : 0.86) * gap(y) + q(y)), y]), head = headShade(f, v, k.F.pose, 3, 12), at = -v.deg;
+  const v = k.F.view, gap = (y: number) => 20 + 7 * soft((y - 50) / 60) + 40 * soft((y - 108) / 66), rows = Array.from({ length: 62 }, (_, i) => 46 + i * 2.4), edge = (d: number, q: (y: number) => number) => rows.map((y): P2 => [d * ((d > 0 ? 0.36 : 0.86) * gap(y) + q(y)), y]), head = headShade(f, v, k.F.pose, 3, 12), at = -v.deg;
   const open = COAT.patch([...edge(-1, () => 0), ...edge(1, () => 0).reverse()], v);
   const drops = [[70, 1], [84, 0], [98, 1]].flatMap(([y, odd]) => (odd ? [-20, 20] : [0]).map((t) => fill(ROBE.decal(t, y, drop(4.4, 7.2), v), MARK))).join('') + [[131, -14], [131, 16]].map(([y, t]) => fill(ROBE.decal(t, y, drop(4.8, 7.6), v), MARK)).join('');
   const robeFold = [[-16, 150, -6], [14, 152, 4]].map(([t, y, b]) => ROBE.fold([[t, 126], [t + b * 0.5, (126 + y) / 2], [t + b, y]], v, 6)), low = (y: number) => ROBE.ring(() => y, v);
@@ -191,7 +191,7 @@ function headcloth(v: View): { end: string; back: string; drape: string; cords: 
 // He wants to be a falcon: he puts his chest out as it does and steps as it does, claws and all, and it looks the other way.
 // So he shows it that he can fly too: up he goes, and down; and it has left the glove. Where is it? Not left, not right: on his
 // head, and it bends over his brow to see what he is looking for.
-const O = 3.1, LOOP = 10.4, W = { front: 1.1, land: 1.74, sway: 1.94, home: 2.28, shut: O + 0.3, copy: O + 0.62, one: O + 1.2, two: O + 1.86, low: O + 2.52, leap: O + 2.78, down: O + 3.22, empty: O + 3.86, left: O + 4.4, right: O + 5.06, hm: O + 5.62, on: O + 6.0, stiff: O + 6.42, peek: O + 6.84, laugh: O + 7.7, offer: O + 8.62, hop: O + 8.94, raise: O + 9.38 };
+const O = 3.1, LOOP = 11.68, W = { front: 1.1, land: 1.74, sway: 1.94, home: 2.28, shut: O + 0.3, copy: O + 0.62, one: O + 1.28, two: O + 2.0, low: O + 2.78, leap: O + 3.04, down: O + 3.48, empty: O + 4.34, left: O + 4.98, right: O + 5.72, hm: O + 6.38, on: O + 6.76, stiff: O + 7.28, peek: O + 7.72, laugh: O + 9.04, offer: O + 9.98, hop: O + 10.28, raise: O + 10.7 };
 const FRAME = new Frame(STANCE, [-30, 0], [-15]), BODY0: Pose = { px: 0, py: 0, up: 0, roll: 0, bend: 0, bend2: 0, tall: 1, press: 0, twist: 0, hr: 0, hy: 0, hp: 0, hx: 0, hh: 0, s0: 0, s1: 0 };
 /** All of him in one pose: the trunk, his bare hand, the glove. */
 const pose = (body: Pose, h0: [number, number, number?], h1: [number, number, number?]): Pose => reach(FRAME, { ...BODY0, ...body } as Record<string, number>, [{ at: [h0[0], h0[1]], z: h0[2] ?? 0 }, { at: [h1[0], h1[1]], z: h1[2] ?? 14 }]);
@@ -218,7 +218,7 @@ const beats: Move[] = [
   // ---- watch this
   { at: W.low, in: 0.17, feel: 'soft', to: { ...pose({ px: 2, py: 36, tall: 0.84, press: 0.05, roll: -2, bend: 3, bend2: 2, hr: -4, hp: 12, hh: 3 }, [-120, 110, -30], [128, 54]), x0: -16, x1: 26, heel1: 0 } }, { at: W.low + 0.1, in: 0.07, feel: 'snap', to: { bdh: -14, bdt: 4, bdy: 3 } },
   { at: W.leap, in: 0.15, feel: 'pop', to: { ...pose({ px: 8, py: -16, tall: 1.18, roll: 12, bend: -10, bend2: -8, hr: -6, hp: 12 }, [-88, -22, -10], [112, 20, 10]), x0: -34, y0: -46, heel0: 40, x1: 26, y1: -22, heel1: 24 } }, { at: W.leap + 0.02, in: 0.1, feel: 'soft', to: { open: 1, bdt: 0, bdh: 0, bdy: 0 } },
-  { at: W.down, in: 0.1, feel: 'snap', to: { ...pose({ px: 6, py: 40, tall: 0.82, press: 0.08, roll: 3, bend: 4, bend2: 3, hr: -3, hp: 8, hh: 9 }, [-118, 92, -10], [112, 56, 20]), x0: -36, y0: 0, heel0: 0, x1: 38, y1: 0, heel1: 0 }, lag: { hr: 0.03, hh: 0.04, a0: 0.04, b0: 0.07, a1: 0.03, b1: 0.05 } },
+  { at: W.down, in: 0.1, feel: 'snap', to: { ...pose({ px: 6, py: 37, tall: 0.84, press: 0.08, roll: 3, bend: 4, bend2: 3, hr: -3, hp: 8, hh: 9 }, [-118, 92, -10], [112, 56, 20]), x0: -36, y0: 0, heel0: 0, x1: 38, y1: 0, heel1: 0 }, lag: { hr: 0.03, hh: 0.04, a0: 0.04, b0: 0.07, a1: 0.03, b1: 0.05 } },
   { at: W.down + 0.18, in: 0.26, feel: 'pop', to: { ...pose({ px: 2, py: 18, tall: 0.96, roll: -3, bend: -4, bend2: -3, hr: 5, hp: 6 }, [-120, 64, -10], [116, 38, 20]) } },
   // ---- the glove is empty
   ...step(1, W.empty, 14, { in: 0.2, lift: 16 }), { at: W.empty, in: 0.15, feel: 'pop', to: { ...pose({ px: -30, py: -14, tall: 1.13, roll: -13, bend: -5, bend2: -4, hr: 14, hp: -3, hh: -4 }, [-104, 38, 0], [112, 56, 20]), heel1: 34 } },
@@ -227,9 +227,10 @@ const beats: Move[] = [
   // ---- not on that one
   ...step(1, W.right - 0.04, 36, { in: 0.2, lift: 6 }), { at: W.right, in: 0.26, feel: 'pop', to: { ...pose({ px: 30, py: 16, tall: 0.98, roll: 21, bend: 9, bend2: 7, twist: 8, hy: 10, hr: 9, hp: -3, hx: 6 }, [-108, 92, -20], [92, -40, 0]), x0: -52, y0: -40, heel0: 62 } },
   ...step(1, W.hm + 0.04, 18, { in: 0.18, lift: 10 }), { at: W.hm, in: 0.22, feel: 'soft', to: { ...pose({ px: 0, py: -6, tall: 1.04, roll: 0, bend: -2, bend2: -1, hr: -9, hp: 0, s0: -8, s1: -8 }, [-92, 86, 30], [96, 88, 30]), x0: -14, y0: 0, heel0: 0 } },
-  // ---- there it is
-  { at: W.on, in: 0.08, feel: 'snap', to: { ...pose({ px: 2, py: 40, tall: 0.78, press: 0.1, roll: 0, bend: 3, bend2: 2, hr: 0, hp: -2, hh: 12 }, [-116, 48, 0], [116, 50, 0]), heel0: 26, heel1: 26, bsq: 0.24 }, lag: { a0: 0.03, b0: 0.05, a1: 0.03, b1: 0.05 } }, { at: W.on + 0.09, in: 0.2, feel: 'pop', to: { bsq: 0 } }, { at: W.on + 0.12, in: 0.22, feel: 'pop', to: { py: 26, tall: 0.88, press: 0.04, hh: 4 } },
-  { at: W.stiff - 0.02, in: 0.12, feel: 'soft', to: { open: 0 } }, { at: W.stiff, in: 0.42, feel: 'soft', to: { ...pose({ px: 0, py: -28, tall: 1.18, press: -0.04, roll: -1, bend: -2, bend2: -2, hr: 0, hp: 13, hh: -9 }, [-78, 142, 0], [84, 142, 0]), x0: 4, heel0: 44, x1: 0, heel1: 44 } },
+  // ---- there it is: first his head goes down between his shoulders, then his hips and knees give, last his arms and the coat
+  { at: W.on, in: 0.06, feel: 'snap', to: { hh: 17, hp: -5, hr: 0, s0: -13, s1: -13, bsq: 0.24 } },
+  { at: W.on + 0.06, in: 0.1, feel: 'snap', to: { ...pose({ px: 2, py: 37, tall: 0.82, press: 0.1, roll: 0, bend: 3, bend2: 2, hr: 0, hp: -2, hh: 13 }, [-116, 48, 0], [116, 50, 0]), heel0: 26, heel1: 26 }, lag: { a0: 0.05, b0: 0.08, a1: 0.05, b1: 0.08 } }, { at: W.on + 0.1, in: 0.2, feel: 'pop', to: { bsq: 0 } }, { at: W.on + 0.2, in: 0.2, feel: 'pop', to: { py: 25, tall: 0.89, press: 0.04, hh: 4 } },
+  { at: W.stiff - 0.02, in: 0.12, feel: 'soft', to: { open: 0 } }, { at: W.stiff, in: 0.42, feel: 'soft', to: { ...pose({ px: 0, py: -28, tall: 1.18, press: -0.04, roll: -1, bend: -2, bend2: -2, hr: 0, hp: 13, hh: -9 }, [-90, 132, 0], [96, 132, 0]), w0: 26, w1: -26, x0: 4, heel0: 44, x1: 0, heel1: 44 } },
   // ---- it bends over his brow and looks at him
   { at: W.peek, in: 0.13, feel: 'pop', to: { bdt: 180, bdx: 13, bdy: 78, bsq: 0.42, open: 0.5 } },
   // ---- he laughs, all of him, and it has to ride along
@@ -254,7 +255,7 @@ function along(K: number[][], t: number): number[] {
 /** Where the falcon's head is staying, for each one playing. */
 const HELD = new WeakMap<object, { at: number; x: number; y: number }>();
 /** Its eyes: 0 awake, 1 half shut, 2 shut, 3 wide; and when it blinks. */
-const EYES: [number, number][] = [[0, 0], [W.land, 3], [W.sway + 0.1, 0], [W.shut + 0.3, 1], [W.one + 0.54, 0], [W.two + 0.46, 1], [W.low + 0.1, 3], [W.on - 0.3, 0], [W.stiff, 1], [W.peek, 3], [W.laugh, 1], [W.hop, 0]], BLINK = [O + 0.14, W.shut + 0.16, W.copy + 0.42, W.two + 0.62, W.stiff + 0.24, W.peek + 0.4, W.laugh + 0.6, W.offer + 0.12], CLAW = [W.copy + 0.24, W.on + 0.5, W.laugh + 0.56];
+const EYES: [number, number][] = [[0, 0], [W.land, 3], [W.sway + 0.1, 0], [W.shut + 0.3, 1], [W.one + 0.54, 0], [W.two + 0.46, 1], [W.low + 0.1, 3], [W.on - 0.3, 0], [W.stiff, 1], [W.peek, 3], [W.laugh, 1], [W.hop, 0]], BLINK = [O + 0.14, W.shut + 0.16, W.copy + 0.42, W.two + 0.62, W.stiff + 0.24, W.peek + 0.44, W.laugh + 0.6, W.offer + 0.12], CLAW = [W.copy + 0.24, W.on + 0.5, W.laugh + 0.56];
 export const falconer3: Costume = {
   id: 'falconer3', who: { body: 0, skin: 3, hair: 1, head: 4, headC: 2, beard: 1 }, stance: STANCE, heads: [-30, 0], swaps: [-15],
   chains(F) {
@@ -319,16 +320,17 @@ export const falconer3: Costume = {
       brace: { xp: 'happy', gaze: [0, 0], act: { mouth: 'grit', lids: { l: [0.86, 0.86], r: [0.86, 0.86], arch: -0.2, shut: true } } }, adore: { xp: 'happy', gaze: [0.62, -0.45] }, proud: { xp: 'happy', gaze: [0.7, -0.4], act: { mouth: 'cheer' } }, try2: { xp: 'happy', gaze: [0.85, -0.2], act: { mouth: 'part' } }, laugh0: { xp: 'happy', gaze: [0, 0], act: { mouth: 'grin', lids: { l: [0.86, 0.86], r: [0.86, 0.86], arch: 1, shut: true } } }, show: { xp: 'happy', gaze: [0, 0], act: { mouth: 'cheer' } },
       try: { xp: 'happy', gaze: [0.8, -0.35], act: { mouth: 'smile' } }, fine: { xp: 'happy', gaze: [0.8, -0.3], act: { mouth: 'flat' } }, watch: { xp: 'happy', gaze: [0.75, -0.5], act: { mouth: 'grin' } }, fly: { xp: 'happy', gaze: [0.2, -0.8], act: { mouth: 'cheer' } }, glove: { xp: 'wow', gaze: [0.95, 0.1], act: { mouth: 'part' } }, gasp: { xp: 'wow', gaze: [0.95, 0.15], act: { mouth: 'gasp' } },
       where: { xp: 'wow', gaze: [-0.9, -0.55], act: { mouth: 'part' } }, there: { xp: 'happy', gaze: [0.95, 0.5], act: { mouth: 'worry' } }, hm: { xp: 'happy', gaze: [0.1, 0.1], act: { mouth: 'flat' } }, up: { xp: 'wow', gaze: [0, -0.8], act: { mouth: 'oh' } }, up2: { xp: 'happy', gaze: [0, -0.8], act: { mouth: 'flat' } }, eyes: { xp: 'wow', gaze: [0.05, -0.72], act: { mouth: 'worry' } }, ask: { xp: 'happy', gaze: [0.6, -0.8], act: { mouth: 'part' } },
+      blink: { xp: 'wow', gaze: [0.05, -0.72], act: { mouth: 'worry', lids: { l: [0.86, 0.86], r: [0.86, 0.86], arch: -0.2, shut: true } } },
       laugh: { xp: 'happy', gaze: [0, 0], act: { mouth: 'cheer', lids: { l: [0.86, 0.86], r: [0.86, 0.86], arch: 1, shut: true } } },
     },
-    mood: [[0, 'seek'], [0.4, 'over'], [0.7, 'left'], [W.front, 'dive'], [1.34, 'low'], [1.52, 'rise'], [W.land, 'brace'], [W.home, 'adore'], [W.shut + 0.2, 'try2'], [W.copy + 0.1, 'fine'], [W.one, 'try'], [W.one + 0.46, 'proud'], [W.two, 'try'], [W.two + 0.42, 'proud'], [W.low, 'watch'], [W.leap, 'fly'], [W.down, 'brace'], [W.down + 0.22, 'show'], [W.empty - 0.12, 'glove'], [W.empty, 'gasp'], [W.left + 0.04, 'where'], [W.right + 0.04, 'there'], [W.hm + 0.06, 'hm'], [W.on, 'brace'], [W.on + 0.2, 'up'], [W.stiff + 0.3, 'up2'], [W.peek + 0.04, 'eyes'], [W.laugh, 'laugh0'], [W.laugh + 0.22, 'laugh'], [W.offer + 0.04, 'ask'], [W.hop + 0.24, 'adore']],
-    hands: [[[0, 'half'], [0.56, 'open'], [W.home + 0.1, 'half'], [W.copy + 0.1, 'flat'], [W.low, 'half'], [W.leap, 'open'], [W.left + 0.1, 'half'], [W.hm + 0.06, 'open'], [W.stiff + 0.1, 'flat'], [W.laugh, 'half'], [W.offer, 'half']], [[0, 'fist'], [W.empty, 'open'], [W.left + 0.06, 'half'], [W.hm + 0.06, 'open'], [W.stiff + 0.1, 'half'], [W.offer, 'fist']]],
+    mood: [[0, 'seek'], [0.4, 'over'], [0.7, 'left'], [W.front, 'dive'], [1.34, 'low'], [1.52, 'rise'], [W.land, 'brace'], [W.home, 'adore'], [W.shut + 0.2, 'try2'], [W.copy + 0.1, 'fine'], [W.one, 'try'], [W.one + 0.46, 'proud'], [W.two, 'try'], [W.two + 0.42, 'proud'], [W.low, 'watch'], [W.leap, 'fly'], [W.down, 'brace'], [W.down + 0.22, 'show'], [W.empty - 0.12, 'glove'], [W.empty, 'gasp'], [W.left + 0.04, 'where'], [W.right + 0.04, 'there'], [W.hm + 0.06, 'hm'], [W.on, 'brace'], [W.on + 0.2, 'up'], [W.stiff + 0.3, 'up2'], [W.peek + 0.04, 'eyes'], [W.peek + 0.78, 'blink'], [W.peek + 0.88, 'eyes'], [W.laugh, 'laugh0'], [W.laugh + 0.22, 'laugh'], [W.offer + 0.04, 'ask'], [W.hop + 0.24, 'adore']],
+    hands: [[[0, 'half'], [0.56, 'open'], [W.home + 0.1, 'half'], [W.copy + 0.1, 'flat'], [W.low, 'half'], [W.leap, 'open'], [W.left + 0.1, 'half'], [W.hm + 0.06, 'open'], [W.laugh, 'half'], [W.offer, 'half']], [[0, 'fist'], [W.empty, 'open'], [W.left + 0.06, 'half'], [W.hm + 0.06, 'open'], [W.offer, 'fist']]],
     play({ t, C, beats }) {
       const j = beats(W.laugh + 0.44, 4, 0.16); C.hh += j * 2.4; C.s0 += j * 3; C.s1 += j * 2.4; C.a0 += j * 5; C.a1 -= j * 4; C.py += j * 2.4;
       // (up and down again as anything thrown: he never hangs in the air)
       const u = (t - W.leap - 0.07) / (W.down - W.leap - 0.03); if (u > 0 && u < 1) C.up += 4 * 60 * u * (1 - u);
       // (on the very tips of his toes, with a bird on his head)
-      const w = soft((t - W.stiff - 0.3) / 0.2) * (1 - soft((t - W.laugh + 0.1) / 0.1)); C.roll += w * 1.6 * Math.sin((t - W.stiff) * 7.4); C.hr -= w * 1.8 * Math.sin((t - W.stiff) * 7.4 - 0.6);
+      const w = soft((t - W.stiff - 0.3) / 0.2) * (1 - 0.75 * soft((t - W.peek) / 0.15)) * (1 - soft((t - W.laugh + 0.1) / 0.1)); C.roll += w * 1.6 * Math.sin((t - W.stiff) * 7.4); C.hr -= w * 1.8 * Math.sin((t - W.stiff) * 7.4 - 0.6);
       // (it shakes itself once its wings are shut)
       const f = (t - W.shut - 0.12) / 0.36; if (f > 0 && f < 1) { C.fluff += Math.sin(f * Math.PI); C.bdr += 5 * Math.sin(f * 6 * Math.PI) * (1 - f); }
       // ---- where it is: on the glove; up out of the picture; down on his head; over to the glove again
@@ -363,11 +365,15 @@ export const falconer3: Costume = {
     own({ p, C, t, K, F }) {
       // (the points of the coat meet the floor when he is low: they are pushed up along it, never through it)
       TAILS.forEach(({ at, w }, i) => {
-        const id = i ? 'coat' : 'coat2', links = K[id].m, end = F.body(at[4])[0], low = place(links[3], F.rests[`${id}.3`], [end[0], end[1] + w * 0.7, end[2]])[1] - F.ground + 1;
-        if (low > 0) [0.2, 0.5, 0.8, 1].forEach((k, j) => { links[j][10] -= low * k; });
+        const id = i ? 'coat' : 'coat2'; let low = 0;
+        const by = K[id].m.map((m, j) => { const e = F.body(at[j + 1])[0]; return (low = Math.max(low, place(m, F.rests[`${id}.${j}`], [e[0], e[1] + w * 0.8, e[2]])[1] - F.ground + 1)); });
+        K[id].m.forEach((m, j) => { m[10] -= j ? by[j] : by[1] * 0.4; });
       });
+      // (and so does its hem: the cloth gathers above the floor)
+      const hem = K.hem.m, low = place(hem[1], F.rests['hem.1'], F.body([0, END_AT, 0])[0])[1] - F.ground + 9;
+      if (low > 0) { hem[0][10] -= low * 0.4; hem[1][10] -= low; }
       const blink = BLINK.some((b) => Math.abs(t - b) < 0.05); p.bird = t < W.front ? 0 : t < W.land ? 2 : 1; p.spread = C.open > 0.32 ? 1 : 0; p.baway = C.bdh < -8 ? 1 : 0; p.bowl = C.bdt > 100 ? 1 : 0; p.beye = blink ? 2 : since(EYES, t);
     },
   },
-  film: { bg: 'FFC9A3', at: [38, 8], high: 572 },
+  film: { bg: 'FFC9A3', at: [30, 2], high: 610 },
 };
