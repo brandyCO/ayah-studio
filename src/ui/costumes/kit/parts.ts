@@ -42,9 +42,9 @@ export class Hood {
   /** The cloth behind the opening: a turn never looks past it. */
   well(v: View) { const roll = this.roll(v); return fill(roll, this.q.well) + fill(shift(roll, 0, 11), this.q.well); }
   /** The hood itself and its rim. `cast`: what throws its shade on it; `on`: what is painted on it; `outline`: another shape than the shell's. */
-  art(v: View, o: { cast?: (string | undefined)[]; rimCast?: (string | undefined)[]; on?: string; outline?: (string | undefined)[]; lit?: (string | undefined)[] } = {}): string {
+  art(v: View, o: { cast?: (string | undefined)[]; rimCast?: (string | undefined)[]; on?: string; outline?: (string | undefined)[]; lit?: (string | undefined)[]; /** How its material takes the light (stuff.ts `lit`), instead of a shade `sh` broad; the same for its rim. */ paint?: Parameters<typeof mass>[2]; rimPaint?: Parameters<typeof mass>[2] } = {}): string {
     const { q } = this, hole = this.hole(v), [dx, dy] = q.sh ?? [-26, -10];
-    return mass(o.outline ?? [q.shell.outline(v)], q.tone, { dx, dy, cut: hole, cast: o.cast, over: o.on, dusk: q.dusk, lit: o.lit }) + mass([this.roll(v)], q.rimTone, { dx: -5, dy: -5, cut: hole, cast: o.rimCast ?? o.cast });
+    return mass(o.outline ?? [q.shell.outline(v)], q.tone, { dx, dy, cut: hole, cast: o.cast, over: o.on, dusk: q.dusk, lit: o.lit, ...o.paint }) + mass([this.roll(v)], q.rimTone, { dx: -5, dy: -5, cut: hole, cast: o.rimCast ?? o.cast, ...o.rimPaint });
   }
   deep(v: View) { return deepLathe(this.q.shell, v, 0.86); }
   /** What a hood is made of, from behind to in front: the dark behind, his face, the hood. */
@@ -129,11 +129,12 @@ export function padFoot(k: Kit, i: 0 | 1, t: Tone, sole: string, o: { toes?: [nu
 export function hull(P: P2[]): P2[] { const S = [...P].sort((a, b) => a[0] - b[0] || a[1] - b[1]), half = (Q: P2[]) => { const h: P2[] = []; for (const p of Q) { while (h.length > 1 && (h[h.length - 1][0] - h[h.length - 2][0]) * (p[1] - h[h.length - 2][1]) - (h[h.length - 1][1] - h[h.length - 2][1]) * (p[0] - h[h.length - 2][0]) <= 0) h.pop(); h.push(p); } h.pop(); return h; }; return [...half(S), ...half(S.reverse())]; }
 /** A hoof: a little cone, wider where it stands, cut straight, `pale` its lower edge; and the outline of the stocking over it (`sock`).
  *  `long`: how much longer than wide; `split`: the colour of the line between its two toes. */
-export function hoof(k: Kit, i: 0 | 1, t: Tone, pale: string, o: { long?: number; split?: string } = {}): { foot: string; sock: string; D: string; /** A place on the stocking: degrees round (0 in front), height. */ at: (deg: number, y: number) => P2 } {
-  const v = k.F.view, a = k.F.pose.legs[i][2], q = k.F.pose.feet![i], L = o.long ?? 1.12, P = footAt(a, (i ? 1 : -1) * q.yaw, k.F.stance.ball ?? 17, q.heel), ring = (y: number, r: number, z: number, f = L) => Array.from({ length: 40 }, (_, j) => { const u = (j / 40) * 2 * Math.PI; return v.at(P(Math.cos(u) * r, y, z + Math.sin(u) * r * f)); });
+export function hoof(k: Kit, i: 0 | 1, t: Tone, pale: string, o: { long?: number; split?: string; /** How big (1). */ size?: number; /** Polished: a hard light on its front. */ shine?: boolean } = {}): { foot: string; sock: string; D: string; /** A place on the stocking: degrees round (0 in front), height. */ at: (deg: number, y: number) => P2 } {
+  const v = k.F.view, a = k.F.pose.legs[i][2], q = k.F.pose.feet![i], L = o.long ?? 1.12, z0 = o.size ?? 1, P = footAt(a, (i ? 1 : -1) * q.yaw, k.F.stance.ball ?? 17, q.heel), ring = (y: number, r: number, z: number, f = L) => Array.from({ length: 40 }, (_, j) => { const u = (j / 40) * 2 * Math.PI; return v.at(P(Math.cos(u) * r * z0, y, (z + Math.sin(u) * r * f) * z0)); });
   const low = ring(214, 21, 6), up = ring(191, 14.5, 0), D = poly(hull([...low, ...up])), sock = poly(hull([...ring(166, 13.5, -4, 1), ...ring(186, 15, -1), ...ring(194, 19.5, 1, 1.05)])), rim = poly(hull([...low, ...ring(210.5, 20.6, 6)]));
   const cleft = o.split ? fill(leaf(soften([[0, 216, 6 + 21 * L], [0, 206, 5 + 19.4 * L], [0, 194, 1 + 15.5 * L]].map((p) => v.at(P(p[0], p[1], p[2]))), 6), 5), o.split) : '';
-  return { D, foot: mass([D], t, { dx: 7, dy: -4, inner: fill(rim, pale) + cleft, cast: [shift(sock, -2, 4)] }), sock, at: (deg, y) => { const u = (deg * Math.PI) / 180, r = 13.5 + 6 * Math.max(0, (y - 166) / 28) ** 1.6; return v.at(P(Math.sin(u) * r, y, -4 + ((y - 166) / 28) * 5 + Math.cos(u) * r)); } };
+  const s = [low, up].map((R) => R.reduce((a, p) => [a[0] + p[0] / 40, a[1] + p[1] / 40], [0, 0])), wide = (R: P2[]) => Math.max(...R.map((p) => p[0])) - Math.min(...R.map((p) => p[0])), gl = o.shine ? fill(leaf(soften([[s[1][0] - wide(up) * 0.2, s[1][1] + 1], [s[0][0] - wide(low) * 0.24, (s[0][1] + s[1][1]) / 2], [s[0][0] - wide(low) * 0.27, s[0][1] - 5]], 6), 5.4, true), '#fff', ' fill-opacity=".6"') : '';
+  return { D, foot: mass([D], t, { dx: 7, dy: -4, inner: fill(rim, pale) + cleft + gl, cast: [shift(sock, -2, 4)] }), sock, at: (deg, y) => { const u = (deg * Math.PI) / 180, r = (13.5 + 6 * Math.max(0, (y - 166) / 28) ** 1.6) * z0; return v.at(P(Math.sin(u) * r, y, -4 + ((y - 166) / 28) * 5 + Math.cos(u) * r)); } };
 }
 /** A roll of wool or fur over an ankle. */
 export function ankleWool(k: Kit, i: 0 | 1, t: Tone, o: { w?: number; points?: number; len?: number; from?: number } = {}): { D: string; svg: string } {

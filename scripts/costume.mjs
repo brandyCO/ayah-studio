@@ -3,6 +3,7 @@
 //   node scripts/costume.mjs look  ID OUT.jpg [t1,t2,…]   the same moments large, in plain black, and as small as a badge
 //   node scripts/costume.mjs zoom  ID OUT.jpg t x,y[,t x,y…]   9 times larger round places of the picture
 //   node scripts/costume.mjs check ID                     what can be counted: the loop, the arms, the hands, the edges, the cost
+//   node scripts/costume.mjs measure ID [ID…]            how much of him moves, beside what was measured on official clips (docs/costume-recipe.md, 13)
 //   node scripts/costume.mjs film  ID OUT.mp4             1080 x 1080, 60 fps: its opening, then what goes round twice
 // options: --k=2 (pixels a unit), --cols=6, --box=w,h,x,y (units; x,y: where 0,0 lies in it), --q=hide=floor&who=boy, --size=480
 import { createRequire } from 'node:module';
@@ -71,12 +72,32 @@ try {
       if (drawing.cut?.length) say.push(`FAIL cut by the sheet they are measured on, give them a box: ${drawing.cut.join(' ')}`); const c = window.__time(300); say.push(JSON.stringify(c)); if (c.points / 2 > 9000) say.push('LOOK many points: coarser grids where nothing bends'); if (c.megapixels > 9) say.push('LOOK large pictures'); return say;
     });
     console.log(r.join('\n')); if (r.some((l) => l.startsWith('FAIL'))) bad = true;
+  } else if (what === 'measure') {
+    const rows = [], ids = [id, out, ...rest].filter(Boolean);
+    for (const c of ids) {
+      await p.goto(`${host}/bench/rig.html?c=${c}&k=1`); await Promise.race([p.waitForFunction(() => window.__ready, null, { timeout: 120000 }), broken]);
+      rows.push(await p.evaluate(() => {
+        const { mover, frame: F, drawing, c } = window.__suit, B = drawing.bones, { open, loop } = mover, high = F.ground + 52, FPS = 24, P = [], from = open ? 0 : loop, n = Math.round((open + loop) * FPS), tips = B.map((b, i) => [b, i]).filter(([b]) => b.includes('.')).map(([b, i]) => [b.split('.')[0], i]), last = [...new Map(tips).values()];
+        const xy = (M, i) => [M.bones[i][9] / high, M.bones[i][10] / high], far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), mid = (L) => { const q = [...L].sort((a, b) => a - b); return q.length ? q[q.length >> 1] : 0; };
+        for (let i = 0; i <= n; i++) { const M = mover.to(from + i / FPS), a = (k) => xy(M, B.indexOf(k)); P.push({ hip: a('pelvis'), body: ['pelvis', 'chest', 'head', 'hand0', 'hand1', 'foot0', 'foot1'].map(a), feet: [a('foot0'), a('foot1')], tips: last.map((j) => xy(M, j)), face: c.play.mood.reduce((v, [t, m]) => (i / FPS >= t ? m : v), c.play.mood[c.play.mood.length - 1][1]) }); }
+        // (a pose is being changed while any joint goes over 0.8 % of his height in a drawing; two changes with less than 3 drawings between are one)
+        const quick = P.map((q, i) => (i ? Math.max(...q.body.map((b, j) => far(b, P[i - 1].body[j]))) : 0) > 0.008), S = []; quick.forEach((q, i) => { if (!q) return; const l = S[S.length - 1]; if (l && i - l[1] <= 3) l[1] = i; else S.push([i - 1, i]); });
+        const moves = S.filter(([a, b]) => Math.max(...P[b].body.map((q, j) => far(q, P[a].body[j]))) > 0.02 || b - a > 5), gaps = moves.slice(1).map(([a], i) => (a - moves[i][1]) / FPS), size = (t) => (t * 100).toFixed(0), path = (a, b, f) => { let m = 0; for (let i = a; i <= b; i++) m = Math.max(m, far(f(P[i]), f(P[a]))); return m; };
+        const hips = moves.map(([a, b]) => path(a, b, (q) => q.hip)), stepped = moves.filter(([a, b]) => [0, 1].some((f) => far(P[a].feet[f], P[b].feet[f]) > 0.03)).length, lifts = moves.filter(([a, b]) => [0, 1].some((f) => { let up = 0; for (let i = a; i <= b; i++) up = Math.max(up, Math.min(P[a].feet[f][1], P[b].feet[f][1]) - P[i].feet[f][1]); return up > 0.03; })).length;
+        // (his feet to the top of his head, against how he stands; not while he still comes out of something)
+        const tallOf = (q) => (q.feet[0][1] + q.feet[1][1]) / 2 - q.body[2][1] + 0.2, tall = P.slice(Math.round(open * FPS)).map((q) => tallOf(q) / tallOf(P[P.length - 1])), faces = new Set(P.map((q) => q.face)).size, fresh = moves.filter(([a, b]) => P[Math.max(0, a - 4)].face !== P[Math.min(P.length - 1, b + 2)].face).length;
+        const after = moves.map(([, b], k) => { const stop = moves[k + 1]?.[0] ?? P.length - 1; let e = b; for (let i = b + 1; i < stop; i++) if (P[i].tips.some((t, j) => far(t, P[i - 1].tips[j]) > 0.004)) e = i; return (e - b) / FPS; });
+        return { id: c.id, 'pose changes': moves.length, 'every … s': ((open + loop) / moves.length).toFixed(1), 'drawings a change (24 a s)': mid(moves.map(([a, b]) => b - a)), 'held, s': `${mid(gaps).toFixed(1)}, longest ${Math.max(0, ...gaps).toFixed(1)}`, 'hips go, % of his height': `${size(mid(hips))}, most ${size(Math.max(...hips))}`, 'changes with new footing': `${stepped} of ${moves.length}`, 'changes with a foot lifted': `${lifts} of ${moves.length}`, 'how short, how tall': `${Math.min(...tall).toFixed(2)} to ${Math.max(...tall).toFixed(2)}`, 'faces': faces, 'changes with a new face': `${fresh} of ${moves.length}`, 'cloth and hair settle after, s': mid(after).toFixed(2) };
+      }));
+    }
+    const seen = { id: 'OFFICIAL CLIPS', 'pose changes': '', 'every … s': '0.7 to 1.6', 'drawings a change (24 a s)': '6 to 14', 'held, s': '0.5 to 1.8', 'hips go, % of his height': '8 to 30, a jump 40', 'changes with new footing': '2 of 3', 'changes with a foot lifted': '2 of 3', 'how short, how tall': '0.75 to 1.15', 'faces': '4 to 6 in 5 s', 'changes with a new face': 'every one', 'cloth and hair settle after, s': '0.35 to 0.6' };
+    for (const k in seen) console.log([k.padEnd(32), ...[seen, ...rows].map((q) => String(q[k]).padEnd(20))].join(''));
   } else if (what === 'film') {
     const size = +(opt.size ?? 1080), first = await open(1), high = await p.evaluate(() => window.__suit.c.film?.high ?? 480), S = await open(size / (box ? box[0] : high)), dir = mkdtempSync(join(tmpdir(), 'costume-')), n = Math.round((S.open + S.loop * 2) * 60), from = S.open ? 0 : first.loop;
     try {
       for (let i = 0; i < n; i += 30) { const F = await p.evaluate(([i, m, from]) => Array.from({ length: m }, (_, j) => { window.__at(from + (i + j) / 60); return document.getElementById('c').toDataURL('image/jpeg', 0.94); }), [i, Math.min(30, n - i), from]); F.forEach((d, j) => writeFileSync(join(dir, `${String(i + j).padStart(5, '0')}.jpg`), Buffer.from(d.split(',')[1], 'base64'))); }
       execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', '60', '-i', join(dir, '%05d.jpg'), '-vf', 'setsar=1,format=yuv420p', '-c:v', 'libx264', '-preset', 'medium', '-crf', '17', '-movflags', '+faststart', out]); console.log(`${out}: ${(n / 60).toFixed(1)} s`);
     } finally { rmSync(dir, { recursive: true }); }
-  } else throw new Error('sheet, look, zoom, check or film');
+  } else throw new Error('sheet, look, zoom, check, measure or film');
 } finally { await br.close(); }
 process.exit(bad ? 1 : 0);
