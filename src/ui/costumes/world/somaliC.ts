@@ -42,10 +42,25 @@ const STANCE: Stance<SuitPose> = { deg: DEG, pose: {
 
 /** Turning after the smoke: the widest picture. Mid-turn, the dress a bell, one arm up and caught in the shawl, the other
  *  wound across her, a foot off the floor under the hem. */
-const SPIN: Pose = { w0: 0, w1: 0, s0: 0, s1: 0, a0: 146, b0: 152, u0: 40, f0: 34, a1: 30, b1: 22, u1: 40, f1: 34, roll: -8, bend: -6, bend2: -4, twist: 8, flare: 1, hy: -26, hr: -12, hp: 6,
+const SPIN: Pose = { w0: 0, w1: 0, s0: 0, s1: 0, a0: 146, b0: 152, u0: 40, f0: 34, a1: -8, b1: -22, u1: 40, f1: 34, roll: -8, bend: -6, bend2: -4, twist: 8, flare: 1, hy: -26, hr: -12, hp: 6,
   heel0: 18, heel1: 50, x1: 26, y1: -26, x0: -10, px: 4, py: -2 };
 /** The shop card: shoulders up, elbows in, on her toes, eyes sideways on the smoke round her, a held-back smile. */
 const CARD: Pose = { w0: -42, w1: 28, s0: 2, s1: 2, a0: 110, b0: -32, u0: 34, f0: 26, a1: 86, b1: -170, u1: 34, f1: 26, heel0: 22, heel1: 22, py: -4, tall: 1.03, hy: 5, hr: -12, hp: -4, roll: 0, flare: 0, bend: 0, bend2: 0, twist: 0, x0: 0, x1: 0, y0: 0, y1: 0, px: 0 };
+
+/** A bell sleeve's end for the turn: widens toward the wrist, the lower side hangs, two folds, a gold edge. On `fore{i}`. */
+function bellSleeve(k: { F: Frame }, i: 0 | 1, name: string, when: object): Piece {
+  const [, e, W0] = k.F.arms[i], q = k.F.k, a = Math.atan2(W0[1] - e[1], W0[0] - e[0]), ux = Math.cos(a), uy = Math.sin(a);
+  const T = (l: number, w: number): P2 => [W0[0] + (ux * l - uy * w) * q, W0[1] + (uy * l + ux * w) * q];
+  const down = ux >= 0 ? -1 : 1; // the side of the sleeve that hangs (downward in the picture)
+  const N = 14, wAt = (l: number) => 10.5 + 9.5 * ((l + 26) / 30) ** 1.3;
+  const top: P2[] = [], bot: P2[] = [];
+  for (let j = 0; j <= N; j++) { const l = -26 + (30 * j) / N, w = wAt(l), hang = 7 * ((l + 26) / 30) ** 2.2; top.push(T(l, -down * w)); bot.push(T(l, down * (w + hang))); }
+  const endPts: P2[] = Array.from({ length: 9 }, (_, j) => { const u = j / 8, w = -down * wAt(4) + (down * (wAt(4) + 7) + down * wAt(4)) * u; return T(4 + 3.2 * Math.sin(u * Math.PI) * (1 - 0.4 * u), w); });
+  const D = poly([...top, ...endPts.slice(1, -1), ...bot.reverse()]);
+  const f1 = poly([T(-14, down * 2), T(-6, down * 7), T(1, down * 15)], false), f2 = poly([T(-8, -down * 6), T(-1, -down * 2), T(3, down * 4)], false);
+  const svg = mass([D], ROSE, { dx: -3.4, dy: -3.4 }) + line(f1, ROSE.sh, 2.2 * q, ' stroke-opacity=".55"') + line(f2, ROSE.sh, 2 * q, ' stroke-opacity=".45"') + line(poly(endPts, false), GOLD, 3 * q);
+  return { name, svg, on: `fore${i}`, cell: 40, placed: true, when } as Piece;
+}
 
 const T = { spin: 1.0, card: 3.0, back: 5.0, end: 6.0 };
 const beats: Move[] = [
@@ -121,14 +136,18 @@ function puffRibbon(P: P2[], w: (u: number) => number, bumps: [number, number, n
 function cardSmoke() {
   // (one way, never crossing itself: up from the burner thin and wavy, growing, over to her and behind her neck (the hood hides
   //  that part), round her far shoulder and down, the end rolled up in the hollow of her arm like a sleeping cat)
-  const P: P2[] = [[150, 114], [146, 104], [152, 94], [146, 84], [150, 74], [143, 62], [130, 52], [112, 45], [88, 41], [60, 41], [30, 44], [0, 47], [-30, 53], [-52, 63], [-63, 77], [-68, 95], [-66, 114], [-57, 130], [-44, 141], [-28, 140], [-18, 128], [-20, 114], [-32, 108], [-44, 113], [-46, 124], [-38, 129]];
-  const w = (u: number) => (u < 0.55 ? 2 + 10 * (u / 0.55) ** 0.8 : u < 0.76 ? 12 : 12 - 7.5 * ((u - 0.76) / 0.24));
+  const P: P2[] = [[150, 114], [146, 104], [152, 94], [146, 84], [150, 74], [143, 62], [130, 52], [112, 45], [88, 41], [60, 41], [30, 44], [0, 47], [-30, 53], [-52, 63], [-63, 77], [-68, 95], [-66, 114], [-60, 124], [-50, 126]];
+  const w = (u: number) => (u < 0.6 ? 2 + 10 * (u / 0.6) ** 0.8 : u < 0.86 ? 12 : 12 - 4 * ((u - 0.86) / 0.14));
   const bumps: [number, number, number][] = [[0.2, 0.05, 0.5], [0.31, 0.07, 0.7], [0.44, 0.06, 0.5], [0.58, 0.08, 0.65], [0.69, 0.05, 0.42], [0.8, 0.07, 0.55], [0.9, 0.05, 0.35]];
   // (in the turn: one wide ring that follows her round, low and behind her, its end just missing her)
-  const R: P2[] = [[-178, 116], [-172, 96], [-180, 72], [-160, 60], [-112, 82], [-30, 100], [50, 102], [120, 110], [166, 132], [170, 158], [150, 174], [126, 176], [112, 166], [118, 156]];
-  const rw = (u: number) => (u < 0.4 ? 3.5 + 10.5 * (u / 0.4) ** 0.8 : u < 0.8 ? 14 : 14 - 6 * ((u - 0.8) / 0.2));
+  const R: P2[] = ([[152, 112], [148, 96], [156, 80], [148, 66], [118, 76], [30, 100], [-50, 102], [-112, 100], [-148, 92], [-172, 74], [-174, 52], [-160, 40], [-144, 44], [-142, 58]] as P2[]);
+  const rw = (u: number) => (u < 0.4 ? 3.5 + 10.5 * (u / 0.4) ** 0.8 : u < 0.7 ? 14 : 14 - 10.5 * ((u - 0.7) / 0.3) ** 0.8);
   const rb: [number, number, number][] = [[0.22, 0.06, 0.5], [0.36, 0.08, 0.6], [0.52, 0.07, 0.5], [0.66, 0.08, 0.6], [0.8, 0.06, 0.45]];
-  return { front: puffRibbon(P, w, bumps, [-20, -60, 0.94]), ring: puffRibbon(R, rw, rb, [130, 170, 0.94]) };
+  const front = puffRibbon(P, w, bumps, [-20, -60, 0.94]);
+  const TP: P2[] = [[-54, 124], [-44, 116], [-35, 106], [-31, 95], [-36, 87], [-45, 88], [-47, 96], [-42, 100]];
+  const tip2 = puffRibbon(TP, (u) => 7.5 - 5 * u ** 0.8, [[0.35, 0.18, 0.25]], [-30, -50, 0.94], 80);
+  const tip = `<defs><clipPath id="smkTip"><path d="M-70,88 L4,88 L4,160 L-70,160Z"/></clipPath></defs><g clip-path="url(#smkTip)">${front.replace(/smk150/g, 'smkT')}</g>`;
+  return { front, tip: tip2, ring: puffRibbon(R, rw, rb, [-110, -160, 0.94]) };
 }
 /** The turned face keeps its pupils where the turn puts them (a little up); `gaze` slides them inside their whites: [right, down], -1..1. */
 function glance(svg: string, g?: [number, number]) {
@@ -174,35 +193,47 @@ export const somaliC: Costume = {
     const throw1 = C.patch([[-24, 50], [-8, 56], [-30, 86], [-62, 74], [-74, 60]], v);
     const cape = mass([capeD], SHAWL, { dx: -8, dy: -4, cast: cfolds, over: (cedge ? mass([cedge], BORDER, { dx: -1, dy: -1 }) : '') + line(C.ring((th) => capeAt(th) - 9.5, v), GOLD, 2.4) + (throw1 ? mass([throw1], SHAWL_B, { dx: -3, dy: -3 }) : '') });
     // (in the turn the cloth opens into one wide soft disc, lagging a little behind her)
-    const capeFlare = { by: 'flare', d: (_p: V3, x: number, y: number): V3 => { const k = soft((y - 52) / 90); return [x * 0.75 * k + 14 * k, -22 * k * k, 0]; } };
+    const capeFlare = { by: 'flare', d: (_p: V3, x: number, y: number): V3 => { const k = soft((y - 52) / 90); return [x * 0.75 * k + 4 * k, -22 * k * k, 0]; } };
     const hangEnd = shawlBand([[-58, 78], [-66, 104], [-70, 132], [-68, 158]], () => 13, SHAWL_B, true, 30);
     const cuff = (i: 0 | 1) => clothCuff(k, i, { tone: ROSE, trim: GOLD, w: [14, 19], long: 11, back: 3 });
     const W: [number, number, number] = [15, 15, 15.5], far = F.far, near = F.near;
     /** An arm, its line, cuff and hand; `is`: shown only while `cardK` has this value (its hands too). */
     /** In the card her sleeves go under the garbasaar: the whole sleeve before it, the forearm again (from the elbow) after it. */
-    const sleeve = (i: 0 | 1, sfx: string): Piece[] => { const when = { by: 'cardK', is: 1 }; return [...inkArm(k, i, W, ROSE, { name: `ink${i}${sfx}`, when }), k.arm(i, W, ROSE, { name: `arm${i}${sfx}`, when })] as Piece[]; };
+    const sleeve = (i: 0 | 1, sfx: string): Piece[] => { const when = { by: 'sleeveK', is: 1 }; return [...inkArm(k, i, W, ROSE, { name: `ink${i}${sfx}`, when }), k.arm(i, W, ROSE, { name: `arm${i}${sfx}`, when })] as Piece[]; };
+    /** In the turn: only the cuffs and hands after the garbasaar (the sleeves come out from under its edge). */
+    const ends = (i: 0 | 1, sfx: string): Piece[] => { const when = { by: 'spinK', is: 1 };
+      const hs = [...k.hand(i, { part: 'back', tone: HTONE }), ...k.hand(i, { part: 'front', tone: HTONE })].map((h) => ({ ...h, name: h.name + sfx, when: h.when ? { ...h.when, and: when } : when })) as Piece[];
+      return [...hs, bellSleeve(k, i, `cuff${i}${sfx}`, when)]; };
     const arm = (i: 0 | 1, sfx = '', is?: number, from?: number, by = 'cardK'): Piece[] => {
       const when = is === undefined ? undefined : { by, is };
       const hs = [...k.hand(i, { part: 'back', tone: HTONE }), ...k.hand(i, { part: 'front', tone: HTONE })].map((h) => ({ ...h, name: h.name + sfx, when: when ? { ...h.when!, and: when } : h.when }));
       return [...hs, ...inkArm(k, i, W, ROSE, { name: `ink${i}${sfx}`, when, from }), k.arm(i, W, ROSE, { name: `arm${i}${sfx}`, when, from }), Object.assign(cuff(i) as object, { name: `cuff${i}${sfx}` }, when ? { when } : {}) as Piece, ...cuffLine(k, i, 13, ROSE, { name: `end${i}${sfx}`, when })] as Piece[];
     };
+    /** In the card the smoke's tip lies on the picture-left forearm: that forearm goes before the smoke, its cuff and hand after the head. */
+    const armF = (i: 0 | 1): Piece[] => { if (i !== 0) return arm(i, 'f', 1, 1); const when = { by: 'cardK', is: 1 };
+      const hs = [...k.hand(i, { part: 'back', tone: HTONE }), ...k.hand(i, { part: 'front', tone: HTONE })].map((h) => ({ ...h, name: h.name + 'f', when: { ...h.when!, and: when } })) as Piece[];
+      return [...hs, Object.assign(cuff(i) as object, { name: `cuff${i}f`, when }) as Piece, ...cuffLine(k, i, 13, ROSE, { name: `end${i}f`, when })] as Piece[]; };
+    const fore0: Piece[] = [...inkArm(k, 0, W, ROSE, { name: 'ink0p', when: { by: 'cardK', is: 1 }, from: 1 }), k.arm(0, W, ROSE, { name: 'arm0p', when: { by: 'cardK', is: 1 }, from: 1 })] as Piece[];
     const SM = cardSmoke();
     const world = (name: string, svg: string, is: number): Piece => ({ name, svg, on: 'world', cell: 8, placed: true, when: { by: 'still', is } });
     return [
       ...k.floor({ rx: 84 }),
-      world('stool', stoolArt(-150), 0), world('stool2', stoolArt(-178), 1), world('stool3', stoolArt(150), 2),
+      { name: 'stool', svg: stoolArt(150), on: 'world', cell: 8, placed: true },
       world('smokeRing', SM.ring, 1),
       { name: 'hangEnd', svg: hangEnd, on: (p: V3) => F.trunk(p[1]), cell: 8, placed: true },
-      ...arm(far, 'b', 0), ...arm(near, 'nb', 1, undefined, 'nearBack'),
+      ...arm(far, 'b', 0, undefined, 'sleeveK'),
       { name: 'inside', svg: inside, on: F.robe(0.25), cell: 8, placed: true, morph: [flare] },
       k.foot(far, foot(far)), k.foot(near, foot(near)),
       { name: 'neck', svg: fill(new Lathe([[40, 18, 18], [60, 20, 19]]).outline(v), SKIN.c), on: 'neck', cell: 40 },
       { name: 'dress', svg: dress, on: F.robe(0.25), deep: deepLathe(B, v), cell: 8, morph: [k.breath(0.02), flare] },
+      world('capeBack', `<path d="M-74,96 C-96,100 -122,108 -138,124 C-146,138 -140,156 -126,166 C-110,172 -92,170 -78,162 Z" fill="${SHAWL.c}" stroke="${SHAWL.ink}" stroke-width="1.7" stroke-linejoin="round"/><path d="M-139,125 C-146,139 -140,156 -126,165 C-111,171 -93,169 -80,162" fill="none" stroke="${BORDER.c}" stroke-width="4.5" stroke-linecap="round"/><path d="M-142,124 C-150,140 -143,159 -127,169 C-111,175 -92,173 -78,165" fill="none" stroke="${GOLD}" stroke-width="2" stroke-linecap="round"/><path d="M-106,112 C-116,126 -120,140 -118,156" fill="none" stroke="${SHAWL.sh}" stroke-opacity=".45" stroke-width="2.2" stroke-linecap="round"/>`, 1),
       ...sleeve(far, 'c'), ...sleeve(near, 'c'),
       { name: 'cape', svg: cape, on: F.robe(0.25), deep: deepLathe(C, v), cell: 8, morph: [k.breath(0.02), capeFlare] },
-      world('smokeFront', SM.front, 2),
+      ...fore0, world('smokeFront', SM.front, 2),
       HEAD,
-      ...arm(near, '', 0, undefined, 'nearBack'), ...arm(far, 'f', 1, 1), ...arm(near, 'f', 1, 1),
+      ...arm(near, '', 0, undefined, 'sleeveK'), ...ends(near, 'h'), ...ends(far, 'h2'), ...armF(far), ...armF(near),
+      world('capeFold', `<path d="M13,78 C15,88 15,96 20,103 C26,111 38,113 44,108 C34,100 28,88 26,76 Z" fill="${SHAWL.c}"/><path d="M13,78 C15,88 15,96 20,103 C26,111 38,113 44,108" fill="none" stroke="${SHAWL.ink}" stroke-width="1.7" stroke-linecap="round"/><path d="M22,84 C23,92 25,98 29,102" fill="none" stroke="${SHAWL.sh}" stroke-opacity="0.45" stroke-width="2.2" stroke-linecap="round"/>`, 2),
+      world('smokeTip', SM.tip, 2),
     ];
   },
   head(f, v) {
@@ -222,14 +253,14 @@ export const somaliC: Costume = {
     open: 0, loop: T.end, base: { flare: 0 }, beats,
     faces: {
       warm: { xp: 'happy', gaze: [0, 0] },
-      spin: { xp: 'excited', gaze: [0.9, 0.2], act: { mouth: 'cheer', low: [0.3, 0.3], smooth: true } },
+      spin: { xp: 'happy', gaze: [0.9, 0.2], act: { mouth: 'cheer', low: [0.3, 0.3], smooth: true } },
       card: { xp: 'happy', gaze: [1, 0.5], act: { mouth: 'smile', low: [0.45, 0.45], lids: { l: [0.18, 0.18], r: [0.18, 0.18], arch: 0.6 }, smooth: true } },
     },
     mood: [[0, 'warm'], [T.spin, 'spin'], [T.card, 'card'], [T.back, 'warm']],
     hands: [[[0, 'flat'], [T.spin, 'flat'], [T.card, 'fist'], [T.back, 'flat']], [[0, 'flat'], [T.spin, 'flat'], [T.card, 'flat'], [T.back, 'flat']]],
     own(q: Now) {
       const { t, C, p } = q; p.flare = C.flare;
-      p.cardK = t > T.card + 0.3 && t < T.back ? 1 : 0; p.nearBack = 0;
+      p.cardK = t > T.card + 0.3 && t < T.back ? 1 : 0; p.spinK = t > T.spin + 0.3 && t < T.card ? 1 : 0; p.sleeveK = p.cardK || p.spinK ? 1 : 0;
       p.still = t > T.spin + 0.3 && t < T.card ? 1 : t > T.card + 0.3 && t < T.back ? 2 : 0;
     },
   },
