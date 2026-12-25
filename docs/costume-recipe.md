@@ -441,3 +441,7 @@ In the costume's file the same pose is `reach(FRAME, body, hands)` (`kit/real.ts
 **Breath and force** come from the middle: in a sneeze, a laugh, a cough or a call the chest and shoulders lift first, the hold trembles, then the hips fold or drop, the head and the hands arrive after them, cloth last.
 
 `measure` also says how much of the outline two poses share, his hips laid on one another. The approved camel keeps 54 % from one pose to the next; over 65 % he is only waving his arms.
+
+**A sleeve over the body.** The near arm with nothing over its top (no waistcoat, no strap) used to begin as a closed round capsule on his chest. `openArm(k, i, W, TONE, under)` (`kit/stuff.ts`) in place of `inkArm` + `k.arm`: the garment is drawn out from the side of his neck over the shoulder, wherever that lifts to, and the sleeve is set into it with a seam down to the armpit. Put it after the garment and before the head. Only for the arm that lies in front of the body; the far one, and one whose top a waistcoat covers (the Kurdish man), stay as they were.
+
+**Edges of round things that turn or lean** no longer tear or lose their line: `deepLathe` and `deepEgg` keep the silhouette outermost by themselves. A hood or a shell with its own `deep` has to do the same: no steeper than 1.9 near its edge, flat under the ink.

@@ -118,6 +118,8 @@ export class SuitMover {
       }
       const fore = near(ang(e, w), C[`b${i}`]) - R[`b${i}`];
       P[`fore${i}`] = mat(expR([0, 0, fore * D]), w); P[`hand${i}`] = mat(expR([0, 0, hand * D]), w); P[`upper${i}`] = mat(expR([0, 0, (near(ang(S, e), R[`a${i}`]) - R[`a${i}`]) * D]), S); lines[`arm${i}`] = [S, e, w];
+      // (from the side of his neck over that shoulder: what his garment is stretched along when it lifts)
+      const N = place(P.chest, F.chest, [mix(F.neck[0], A[0][0], 0.2), F.neck[1] + 5 * F.k, 0]); N[2] = 0; lines[`yoke${i}`] = [N, S, e];
     };
     arm(0); arm(1);
     // ---- its own bones go with theirs; what hangs follows, with a little will of its own

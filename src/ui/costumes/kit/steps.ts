@@ -24,3 +24,15 @@ export function step(i: 0 | 1, at: number, x: number, o: { in?: number; lift?: n
 export const weight = (on: 0 | 1, k = 1, more: To = {}): To => { const s = on ? 1 : -1; return { px: s * 13 * k, py: 1.5 * k, roll: s * 6 * k, bend: -s * 7 * k, bend2: -s * 4 * k, hr: -s * 3 * k, ...more }; };
 /** The dip before he goes anywhere, against the way he will go (`x`: which way, in units). */
 export const windUp = (at: number, x: number, o: { in?: number; down?: number } = {}): B => ({ at, in: o.in ?? 0.13, feel: 'soft', to: { px: -x * 0.35, py: o.down ?? 12, roll: -Math.sign(x) * 5, tall: 0.95, press: 0.03 } });
+
+/** He comes in on his own feet: `go` where he is now (what the channel `go` gets), and for each foot the places it is put down, one
+ *  after the other: when it leaves the floor, when it is down, where (units from its place in the stance; the first is where it
+ *  stands before). A foot on the floor stays where it is while he goes over it. */
+export function strides(t: number, C: To, go: number, feet: [first: number, ...then: [from: number, to: number, x: number][]][], lift = 20): void {
+  C.go += go;
+  feet.forEach(([first, ...then], i) => {
+    let x = first, y = 0, heel = 0;
+    for (const [a, b, to] of then) { const u = (t - a) / (b - a); if (u <= 0) break; if (u >= 1) { x = to; continue; } const e = u * u * (3 - 2 * u); x += (to - x) * e; y = -lift * Math.sin(Math.PI * u) ** 0.8; heel = 34 * Math.max(0, 1 - u * 1.8) - 18 * Math.max(0, (u - 0.55) / 0.45) * (u < 0.94 ? 1 : (1 - u) / 0.06); }
+    C[`x${i}`] += x - go; C[`y${i}`] += y; C[`heel${i}`] += heel;
+  });
+}
