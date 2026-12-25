@@ -33,7 +33,7 @@ function draw(t: number, k: number, x: number, y: number) {
 const bg = (q.get('bg') ?? paper).match(/../g)?.map((h) => parseInt(h, 16) / 255) as [number, number, number] | undefined; // (`&bg=`: a colour)
 const size = (w: number, h: number) => { cv.width = w; cv.height = h; };
 const w = window as unknown as Record<string, unknown>;
-w.__at = (t: number) => { if (cv.width !== W * KK) size(W * KK, H * KK); brush.begin(KK, 0, 0, bg ?? [1, 1, 1]); draw(t, KK, X0 * KK, Y0 * KK); };
+w.__at = (t: number) => { if (cv.width !== Math.round(W * KK) || cv.height !== Math.round(H * KK)) size(Math.round(W * KK), Math.round(H * KK)); brush.begin(KK, 0, 0, bg ?? [1, 1, 1]); draw(t, KK, X0 * KK, Y0 * KK); };
 w.__sheet = (ts: number[], per: number) => { size(per * W * KK, Math.ceil(ts.length / per) * H * KK); brush.begin(KK, 0, 0, [1, 1, 1]); ts.forEach((t, i) => draw(t, KK, ((i % per) * W + X0) * KK, (Math.floor(i / per) * H + Y0) * KK)); };
 w.__time = (n: number) => { let a = performance.now(); mover.to(0); for (let i = 1; i <= n; i++) mover.to(i / 60); const solveMs = (performance.now() - a) / n; a = performance.now(); for (let i = 0; i < n; i++) { const M = view(mover.moved); D.parts.forEach((p, j) => lay(p, M, at[j])); }; return { solveMs, layMs: (performance.now() - a) / n, parts: D.parts.length, points: at.reduce((s, q) => s + q.a.length, 0), megapixels: +(px / 1e6).toFixed(2), cutMs: Math.round(cutMs), drawMs: Math.round(drawMs) }; };
 w.__film = film;
