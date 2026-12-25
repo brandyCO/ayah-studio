@@ -8,6 +8,7 @@ import { Egg, Lathe, View, curve, fill, leaf, mass, rope, soften, type P2, type 
 import { dayFace, type DayActing } from './everydayFace';
 import { HANDS as KIT_HANDS, between, handArt, type HandName, type Shape } from './kit/hand';
 import { acting, mouthAt } from './kit/build';
+import { GLASS_Y, flashPic, glowPic, lanternPic } from './lanternArt';
 import { COSTUME_KIT } from '../figure';
 import { ABAYA, ABAYA_ARM, CLOTH, DAY_REST, HEADC, HOOD, THOBE, THOBE_ARM, everyday, hijab, lighter, tone, type DayPose } from './everyday';
 import { bodyFit, cuffHand, headAt, headOf, sleeve, type Fig, type Limb, type Xp } from './common';
@@ -41,7 +42,11 @@ export interface DayRig {
   /** Which arm is nearer to us. */
   near: 0 | 1;
 }
-export interface DayDrawing { rig: DayRig; parts: Part[]; bones: string[]; rests: V3[] }
+export interface DayDrawing { rig: DayRig; parts: Part[]; bones: string[]; rests: V3[];
+  /** A moment's lanterns as lights: the bone each hangs on, where its glass is as made, how far its light falls, its param. */
+  lights: { bone: string; at: V3; reach: number; glow: string }[] }
+/** A lantern as drawn: its size (see ./everydayAct `Lamp`), in front of the person or behind, near or far. */
+export interface LampLook { size: number; front: 0 | 1; far?: boolean; reach: number }
 
 /** A person's skeleton: where everything is in their standing picture. */
 export function dayRig(f: Fig): DayRig {
@@ -117,7 +122,7 @@ function foreOnly(p: Pic, U: number, V: number, i: number, lit: number): Pic {
 }
 
 /** This person on bones, drawn once. `faces`: every face the moments use, in the order of the param `mood`. */
-export async function dayDrawing(f: Fig, faces: DayFace[], hands: [HandStep[], HandStep[]] = [[['loose', 'loose', 0]], [['loose', 'loose', 0]]]): Promise<DayDrawing> {
+export async function dayDrawing(f: Fig, faces: DayFace[], hands: [HandStep[], HandStep[]] = [[['loose', 'loose', 0]], [['loose', 'loose', 0]]], lamps: LampLook[] = []): Promise<DayDrawing> {
   const R = dayRig(f), { view: v, rest, k, kid } = R, robed = f.body % 2 === 1, st = DAY_REST[R.who], wrap = bodyFit(f).wrap;
   const pose: DayPose = { ...st.pose, rig: {} }; everyday(f, st.deg, pose); const body = pose.rig!;
   const G = new View(0), made = new Map<string, Pic | null>(), pic = async (key: string, svg: string | undefined, kidFit = true) => made.set(key, await inked(svg ? (kidFit ? wrap(svg) : svg) : ''));
@@ -138,6 +143,16 @@ export async function dayDrawing(f: Fig, faces: DayFace[], hands: [HandStep[], H
   };
   const robeDeep = deepLathe(robed ? ABAYA : THOBE, v, unfit, k);
   const parts: Part[] = [];
+  // ---- a moment's lanterns: each on its own bones (its ring, its glow, its flash), drawn behind the person or in front
+  const lights: DayDrawing['lights'] = [], lampParts: Part[][] = [[], []];
+  lamps.forEach((l, i) => {
+    const U = 1.43 * l.size * k, ring: V3 = [0, -460, 0], glass: V3 = [0, ring[1] + GLASS_Y * U, 0];
+    R.bones.push(`lamp${i}`, `halo${i}`, `bloom${i}`); R.rests[`lamp${i}`] = ring; R.rests[`halo${i}`] = glass; R.rests[`bloom${i}`] = glass;
+    const one = (name: string, pc: Pic, bone: string, when?: { by: string; is: number }) => skin(name, pc, R.bones, G, { cols: 1, rows: 1, deep: none, hold: rigid(bone), when });
+    lampParts[l.front].push(one(`halo${i}`, glowPic(`l${i}`, [0, glass[1]], 46 * U, l.far), `halo${i}`, { by: 'night', is: 1 }), one(`lamp${i}`, lanternPic(`l${i}`, [0, ring[1]], U, l.far), `lamp${i}`), one(`bloom${i}`, flashPic(`l${i}`, [0, glass[1]], 26 * U), `bloom${i}`));
+    lights.push({ bone: `lamp${i}`, at: glass, reach: l.reach * k, glow: `glow${i}` });
+  });
+  parts.push(...lampParts[0]);
   const floor = (name: string, bone: string, [x, y]: V3, rx: number, ry: number, op: number): Skin => skin(name, { svg: `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#16243F" fill-opacity="${op}"/>`, box: [x - rx - 1, y - ry - 1, rx * 2 + 2, ry * 2 + 2] }, R.bones, G, { cols: 1, rows: 1, deep: none, hold: rigid(bone), when: { by: 'ground', is: 1 } });
   parts.push(floor('floor', 'floor', R.rests.floor, 74 * k, 9 * k, 0.12), floor('sole0', 'sole0', R.rests.sole0, 28 * k, 5.5 * k, 0.22), floor('sole1', 'sole1', R.rests.sole1, 28 * k, 5.5 * k, 0.22));
 
@@ -198,7 +213,8 @@ export async function dayDrawing(f: Fig, faces: DayFace[], hands: [HandStep[], H
   // far arm over the head (under the near one), then the near arm raised: over the head
   parts.push(armParts[far].strip(`arm${far}top`, { by: `top${far}`, is: 1 }), armParts[far].strip(`arm${far}out`, { by: `out${far}`, is: 1 }, true), ...handParts(far, true));
   parts.push(armParts[nearI].strip(`arm${nearI}top`, { by: `top${nearI}`, is: 1 }), armParts[nearI].strip(`arm${nearI}out`, { by: `out${nearI}`, is: 1 }, true), ...handParts(nearI, true));
-  return { rig: R, parts, bones: R.bones, rests: R.bones.map((b) => R.rests[b]) };
+  parts.push(...lampParts[1]);
+  return { rig: R, parts, bones: R.bones, rests: R.bones.map((b) => R.rests[b]), lights };
 }
 
 /** The cuff band alone, standing out of the sleeve at the wrist (cuffHand's own shapes, without the hand). */

@@ -4,6 +4,7 @@
 // skirt of the robe and the hijab's fall follow late on their own springs.
 import { SWAP, type DayFace, type DayRig, type HandShape, type HandStep } from './everydayRig';
 import { limb, mul, turned } from './kit/frame';
+import { GLASS_Y } from './lanternArt';
 import { acted, since, type Beat, type Scene } from '../rig/act';
 import { Chain } from '../rig/chain';
 import { expR, mat, place, type Mat, type V3 } from '../rig/skeleton';
@@ -38,7 +39,16 @@ export interface Moment {
   /** Standing on the floor (its shadow shows). */ ground?: [number, 0 | 1][];
   flight?: (t: number) => Flight;
   /** Haptic ticks (seconds). */ ticks?: number[];
+  /** Lanterns the moment brings: pieces of the rig on bones of their own, so a phone plays them as it plays the body. */
+  lamps?: Lamp[];
 }
+/** A lantern of a moment. `size`: 1 is 80 units from ring to finial (times the person's own size); `front` 1: drawn in front of
+ *  the person; `far`: small and behind, paler; `reach`: how far its light falls on the person (units). `at(t)`: where its ring
+ *  is (picture units), its swing (degrees), its size as it comes (0..1), how bright it is (0..~1.6, also its light on the
+ *  person: param `glow{i}`) and the flash of a touch (0..1). */
+export interface Lamp { size: number; front: 0 | 1; far?: boolean; reach: number; at: (t: number) => { x: number; y: number; turn: number; grow: number; glow: number; flare: number } }
+/** Picture units a lantern unit (../lanternArt), before the person's own size (`R.k`). */
+export const lampUnit = (l: Pick<Lamp, 'size'>) => 1.43 * l.size;
 
 /** A person's bind pose as channels. */
 export function restPose(R: DayRig): Record<Ch, number> {
@@ -60,11 +70,13 @@ const STEPS = 3; // (in-between drawings of a hand, as the kit makes them)
 export function planOf(m: Moment): { faces: DayFace[]; mood: [number, number][]; hands: [HandStep[], HandStep[]]; handAt: [number, number][][] } {
   const faces = [...m.faces], mood: [number, number][] = [], key = (q: DayFace) => JSON.stringify(q), find = (q: DayFace) => { const i = faces.findIndex((x) => key(x) === key(q)); return i < 0 ? faces.push(q) - 1 : i; };
   const OPEN = new Set(['happy', 'excited', 'wow', 'proud', 'calm', 'sad', 'think', 'worry', 'surprised']), half = (q: DayFace): DayFace => ({ ...q, act: { ...q.act, lids: { l: [0.72, 0.72], r: [0.72, 0.72], arch: -0.35, shut: true } } });
+  // (only the eyes moving to look somewhere else on the same face is a glance, no blink: the pupils jump, as eyes do)
+  const glance = (a: DayFace, c: DayFace) => a.xp === c.xp && a.head === c.head && a.lid === c.lid && a.smile === c.smile && !a.act && !c.act;
   m.mood.forEach(([t, j], i) => {
-    const was = i ? m.faces[m.mood[i - 1][1]] : undefined, now = m.faces[j];
-    if (was && OPEN.has(was.xp) && was.head === now.head) mood.push([t - 0.05, find(half(was))]);
+    const was = i ? m.faces[m.mood[i - 1][1]] : undefined, now = m.faces[j], blink = !!was && was.head === now.head && !glance(was, now);
+    if (blink && OPEN.has(was!.xp)) mood.push([t - 0.05, find(half(was!))]);
     mood.push([t, j]);
-    if (was && OPEN.has(now.xp) && was.head === now.head) mood.push([t, find(half(now))], [t + 0.04, j]);
+    if (blink && OPEN.has(now.xp)) mood.push([t, find(half(now))], [t + 0.04, j]);
   });
   // a head turned far enough round to show its second drawing needs each face drawn on that head too (the mover swaps to it)
   if (m.beats.some((q) => Math.abs((q.to as Partial<Record<Ch, number>>).hy ?? 0) >= SWAP - 2)) for (const q of m.faces) find({ ...q, head: q.head ? 0 : 1 });
@@ -166,10 +178,18 @@ export class DayMover {
     const ROT = (m: Mat): Mat => { const o = new Float64Array(12), Sm = Array.from(m.subarray(0, 9), (x, j) => x * (j < 3 ? sw : j < 6 ? sq : 1)), Rm = mul(Rz, Sm); for (let j = 0; j < 9; j++) o[j] = Rm[j]; const q = place2([m[9], m[10], m[11]]); o[9] = q[0]; o[10] = q[1]; o[11] = q[2]; return o; };
     for (const key in P) if (key !== 'floor' && !key.startsWith('sole')) P[key] = ROT(P[key]);
     for (const l in lines) lines[l] = lines[l].map(place2);
+    // ---- the lanterns: each on its bone (ring), its glow and its flash on bones at its glass; not carried by the body
+    const lit: Params = {};
+    this.m.lamps?.forEach((q, i) => {
+      const a = q.at(t), Rm = grown(turned(a.turn), a.grow, a.grow), gy = GLASS_Y * lampUnit(q) * R.k, glass: V3 = [a.x + Rm[1] * gy, a.y + Rm[4] * gy, 0];
+      const h = a.grow * (0.82 + 0.3 * Math.min(1.6, a.glow)), fl = Math.max(0.001, a.flare);
+      P[`lamp${i}`] = mat(Rm, [a.x, a.y, 0]); P[`halo${i}`] = mat(grown(turned(0), h, h), glass); P[`bloom${i}`] = mat(grown(turned(0), fl, fl), glass);
+      lit[`glow${i}`] = Math.max(0, a.glow);
+    });
     // ---- the faces and the hands
     const head = hy * sg > SWAP ? 1 : 0, m = this.m;
     const fs = this.plan.faces; let mood = since(this.plan.mood, t); if (fs[mood]?.head !== head) { const alt = fs.findIndex((q, j) => q.head === head && q.xp === fs[mood].xp && j !== mood); mood = alt >= 0 ? alt : fs.findIndex((q) => q.head === head); }
-    const top = m.top ? since(m.top, t) : 0, p: Params = { head, mood, ground: m.ground ? since(m.ground, t) : 1 };
+    const top = m.top ? since(m.top, t) : 0, p: Params = { head, mood, ground: m.ground ? since(m.ground, t) : 1, ...(m.lamps ? { night: 1, ...lit } : {}) };
     for (const i of [0, 1] as const) { const j = since(this.plan.handAt[i], t), on = i === R.near ? top : m.farTop ? since(m.farTop, t) : 0; p[`hand${i}`] = j + (on ? 100 : 0); p[`top${i}`] = on === 1 ? 1 : 0; p[`out${i}`] = on === 2 ? 1 : 0; }
     for (const c of FACE_CH) p[c] = C[c] + (c === 'chin' ? (blow / (11 * R.k)) * 0.25 : 0);
     const bones = R.bones.map((b, i) => { const src = P[b], o = (this.out[i] ??= new Float64Array(12)); if (src) o.set(src); else { o.set([1, 0, 0, 0, 1, 0, 0, 0, 1, ...R.rests[b]]); } return o; });
