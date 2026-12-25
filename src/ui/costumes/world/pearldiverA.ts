@@ -101,7 +101,8 @@ function legOutline(v: View, [h, k, a]: P3[], to: number): { cloth: P2[]; shin: 
   const H = v.at(h), K = v.at(k), A = v.at(a), side = (p: P2, q: P2, w: number, s: number): P2 => { const dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy) || 1; return [p[0] - (dy / l) * w * s, p[1] + (dx / l) * w * s]; };
   const E: P2 = [mix(K[0], A[0], to), mix(K[1], A[1], to)];
   const cloth = soften([side(H, K, 23, 1), side(K, E, 21, 1), side(E, K, -18, -1), side(E, K, 18, -1), side(K, E, -21, -1), side(H, K, -23, 1)], 6);
-  const shin = soften([side(E, A, 16, 1), side(E, A, 16, 0.5), [A[0] + 13, A[1] + 6], [A[0] - 13, A[1] + 6], side(E, A, -16, 0.5), side(E, A, -16, 1)], 4);
+  const l = Math.hypot(A[0] - E[0], A[1] - E[1]) || 1, A2: P2 = [A[0] + ((A[0] - E[0]) / l) * 9, A[1] + ((A[1] - E[1]) / l) * 9];
+  const shin = soften([side(E, A2, 16, 1), side(A2, E, -14, -1), [A2[0] + ((A[0] - E[0]) / l) * 6, A2[1] + ((A[1] - E[1]) / l) * 6], side(A2, E, 14, -1), side(E, A2, -16, 1)], 5);
   return { cloth, shin, roll: E };
 }
 
@@ -242,7 +243,7 @@ export const pearldiverA: Costume = {
     ];
   },
   play: {
-    open: 0, loop: 2, base: { chin: 0, wide: 0, haul: 0, puff: 0, red: 0, clip: 0, oy: 0, open: 0, glintK: 0, draw: 0, pin0: 0, pin1: 0 }, beats: [{ at: 0, in: 0.001, feel: 'soft', to: { a0: 172, b0: 140, f0: 40, w0: 10, a1: 214, b1: 176, f1: 40, s0: 4, s1: 6, hp: -6, hr: -8, hy: -26, hh: 10, tall: 0.9, py: 18, bend: -10, bend2: -8, heel0: 34, heel1: 0, x0: 6, x1: 46, roll: 12, px: 20 } }, { at: 1.9, in: 0.08, feel: 'soft', to: 'rest' }],
+    open: 0, loop: 2, base: { chin: 0, wide: 0, haul: 0, puff: 0, red: 0, clip: 0, oy: 0, open: 0, glintK: 0, draw: 0, pin0: 0, pin1: 0 }, beats: [{ at: 0, in: 0.001, feel: 'soft', to: { a0: 172, b0: 140, f0: 40, w0: 10, a1: 214, b1: 176, f1: 40, s0: 4, s1: 6, hp: -6, hr: -14, hy: -26, hh: 10, tall: 0.9, py: 18, bend: -10, bend2: -8, heel0: 34, heel1: 34, y1: -4, x0: 6, x1: 46, roll: 12, px: 20 } }, { at: 1.9, in: 0.08, feel: 'soft', to: 'rest' }],
     faces: { f: { xp: 'happy', gaze: [-0.4, -0.3], act: { mouth: 'grit', lids: { l: [0.95, 0.95], r: [0.1, 0.25], arch: 0.8, shut: true } } } },
     mood: [[0, 'f']],
     hands: [[[0, 'cup']], [[0, 'cup']]],
