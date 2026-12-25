@@ -123,6 +123,8 @@ const WALLY = SY;
 /** The lid: the shell rolled over him as he folds (yaw, pitch, middle): its plates up, its opening down over his back. */
 const LIDT: [number, number, P3] = [0, -97, [40, 178, -10]];
 const FRAME = new Frame(STANCE, [0], []);
+/** A pad foot seen from behind: the heel and the cream sole under it. */
+const heelArt = (v: View, a: P3) => { const [x, y] = v.at([a[0], 202, a[2]]); return mass([poly(oval(x, y, 18, 13, 24))], SAND, { dx: -3, dy: -4 }) + mass([poly(oval(x, y + 9, 15, 4.5, 20))], CREAM, { dx: 0, dy: -1 }); };
 const spring = (u: number, k = 1) => (u <= 0 ? 0 : Math.exp(-u * 9) * Math.sin(u * 30) * k);
 /** The dust the lid throws out as it lands: soft puffs either side of its rim. */
 const dustArt = (cx: number, gy: number) => [[-150, -8, 16], [-124, -18, 11], [-104, -6, 13], [104, -6, 13], [126, -17, 11], [150, -8, 16]].map(([x, y, r]) => fill(poly(oval(cx + x, gy + y, r, r * 0.7, 16)), '#F4EBD6', ' fill-opacity=".9"')).join('');
@@ -137,11 +139,11 @@ const CATCH: Pose = reach(FRAME, { roll: -26, bend: -14, bend2: -12, px: -44, py
 /** The lid: folded right down, knees bent, the shell over him: only his face, two hands and his feet stick out. */
 const LID: Pose = reach(FRAME, { lid: 1, roll: -52, bend: -24, bend2: -16, px: -4, py: 56, tall: 0.86, x0: -6, x1: 46, pin0: 0, pin1: 0, hp: -16, hh: 10, hx: -10 }, [{ at: [-116, 168], z: 60, on: 'world' }, { at: [-82, 174], z: 70, on: 'world' }]);
 /** The heave: legs straight, up on his toes, back arched, both fists pulling the straps tight. */
-const HEAVE: Pose = reach(FRAME, { lid: 0, wall: 1, roll: 34, bend: 22, bend2: 24, px: 24, py: -40, tall: 1.24, hp: -14, x0: -16, x1: 16, heel0: 44, heel1: 44, press: -0.04, pin0: 1, pin1: 1 }, [{ at: [-8, 90], z: 40, on: 'world' }, { at: [20, 86], z: -6, on: 'world' }]);
+const HEAVE: Pose = reach(FRAME, { lid: 0, wall: 1, roll: 34, bend: 22, bend2: 24, px: 24, py: -40, tall: 1.24, hp: 6, x0: -16, x1: 16, heel0: 44, heel1: 44, press: -0.04, pin0: 0, pin1: 0 }, [{ at: [-14, 128], z: 40, on: 'chest' }, { at: [22, 124], z: 30, on: 'chest' }]);
 /** Proud: both feet down, the hip out, chin high, thumbs in the straps. */
 const PROUD: Pose = reach(FRAME, { wall: 1, roll: -16, bend: -8, bend2: -6, px: -16, py: -8, tall: 1.08, hp: -24, x0: -52, x1: 14, hy: -8, pin0: 1, pin1: 1 }, [{ at: [-36, 92], z: 30, on: 'world' }, { at: [14, 88], z: -6, on: 'world' }]);
 /** The glance: head and shoulders turn back to the shell, knees already giving. */
-const GLANCE: Pose = reach(FRAME, { wall: 1, roll: 10, bend: 14, bend2: 18, px: 4, py: 22, tall: 0.9, hp: 4, x0: -24, x1: 18, hy: -20, twist: -46, pin0: 1, pin1: 1 }, [{ at: [-14, 104], z: 30, on: 'world' }, { at: [16, 100], z: -6, on: 'world' }]);
+const GLANCE: Pose = reach(FRAME, { wall: 1, roll: 10, bend: 14, bend2: 18, px: 4, py: 22, tall: 0.9, hp: 4, x0: -24, x1: 18, hy: -24, hr: -6, twist: -16, pin0: 1, pin1: 1 }, [{ at: [-14, 104], z: 30, on: 'world' }, { at: [16, 100], z: -6, on: 'world' }]);
 const O = OPEN, T = { tip: O + 0.1, catch: O + 1.2, wob: O + 2.15, lean: O + 2.75, flump: O + 3.45, look: O + 4.25, heave: O + 5.1, proud: O + 6.4, glance: O + 7.4, march: O + 8.3, yank: O + 9.75 };
 /** Halfway into the lid: folding forward, the shell tipping over his head. */
 const LEAN: Pose = reach(FRAME, { lid: 0, roll: -44, bend: -20, bend2: -14, px: -20, py: 42, tall: 0.88, x0: -30, x1: 34, pin0: 0, pin1: 0, hp: -4, hh: 6 }, [{ at: [-96, 40], z: 40 }, { at: [74, 26], z: 20 }]);
@@ -162,10 +164,10 @@ const beats: Move[] = [
   { at: T.glance + 0.55, in: 0.3, feel: 'soft', to: PROUD, lag: { hp: 0.07, hy: 0.07, hr: 0.07, hh: 0.07, hx: 0.07 } },
   // ---- he turns to march off: the whole shell and his small feet going away
   { at: T.march - 0.1, in: 0.12, feel: 'soft', to: { py: 8, press: 0.04 } },
-  { at: T.march, in: 0.005, feel: 'snap', to: { spn: 12 } }, { at: T.march, in: 0.3, feel: 'soft', to: { spn: 8.6, py: 0, press: 0 } },
+  { at: T.march, in: 0.005, feel: 'snap', to: { spn: 9.99 } }, { at: T.march, in: 0.3, feel: 'soft', to: { spn: 8.6, py: 0, press: 0 } },
   // ---- the weight pulls him back round and over, into the tip again
-  { at: T.yank, in: 0.26, feel: 'pop', to: { spn: 12.4 } },
-  { at: T.yank + 0.26, in: 0.005, feel: 'snap', to: { spn: -1 } },
+  { at: T.yank, in: 0.2, feel: 'pop', to: { spn: 9.99 } },
+  { at: T.yank + 0.2, in: 0.005, feel: 'snap', to: { spn: -1 } },
   { at: T.yank, in: 0.24, feel: 'soft', to: { ...HIKE, roll: 2, bend: 2, bend2: 2, px: 10, py: 6, wall: 0, x0: 0, x1: 0, y0: 0, y1: 0, heel0: 0, heel1: 0, hy: 0, twist: 0, hr: 0, hx: 0, pin0: 1, pin1: 1 } },
   { at: T.yank + 0.28, in: 0.24, feel: 'soft', to: 'rest' },
 ];
@@ -203,18 +205,22 @@ export const turtleE: Costume = {
     const foot = (i: 0 | 1) => k.foot(i, padFoot(k, i, SAND, '#F4E2B4', { long: 1.05, toes: [[-14, 9.6], [0, 10.6], [14, 9.6]] }));
     const W3: [number, number, number] = [16.5, 14, 12], sleeve = (i: 0 | 1) => [...inkArm(k, i, W3, SAND), k.arm(i, W3, SAND, { band: [2.4, 12] })];
     const cuff = (i: 0 | 1) => clothCuff(k, i, { tone: CREAM, trim: '#D9A878', w: [13.6, 16.4], long: 14, back: 11 });
+    // (turned away: the dome is nearest us, over his back and most of him)
+    const away = v.z([0, 0, 100]) - v.z([0, 0, 0]) < -20, shellPc = { name: 'shell', svg: shell, deep: () => (away ? 90 : -60), on: 'wsh', cell: 8, ...(home ? { fade: 'shn' } : {}) };
     return [
       ...k.floor(),
-      { name: 'shell', svg: shell, deep: () => -60, on: 'wsh', cell: 8, ...(home ? { fade: 'shn' } : {}) },
+      ...(away ? [] : [shellPc]),
       ...(home ? [{ name: 'shellW', svg: wallArt, deep: () => -60, on: 'wsh', cell: 8, fade: 'shw' }] : []),
-      ...k.hand(far, { k: 0.96, tone, shapes: { hold: GRIP } }), ...sleeve(far), cuff(far),
-      { name: 'legFar', svg: mass([D[far]], SAND, { dx: -10, dy: -6, cast: [shift(torso, 3, 9), pinch(v, legs[far])] }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far),
-      { name: 'body', svg: mass([torso, D[near]], SAND, { dx: -99, dy: 0, cast: [pinch(v, legs[near]), shift(strapShade, 2.5, 3.5)], dark: TL.dark, glow: TL.glow, shine: TL.shine, dusk: WARM, inner: belly }), deep: trunkDeep, on: (p) => (p[1] < 122 ? F.trunk(p[1]) : F.leg(near, p[0], p[1])), morph: [k.breath()], cell: 6.5 }, foot(near),
+      ...(away ? [] : [...k.hand(far, { k: 0.96, tone, shapes: { hold: GRIP } }), ...sleeve(far), cuff(far)]),
+      // (walking away: his legs as their own pieces, seen while the turned drawing (which has none) stands over them; heels to us)
+      ...(home ? ([0, 1] as const).map((i) => ({ name: `bkLeg${i}`, svg: mass([D[i]], SAND, { dx: -10, dy: -6 }) + heelArt(v, legs[i][2]), on: (p: number[]) => (p[1] > 196 ? ([[`foot${i}`, 1]] as [string, number][]) : F.leg(i, p[0], p[1])), cell: 7, always: true, fade: 'bk' })) : []),
+      ...(home ? [{ name: 'legFar', svg: mass([D[far]], SAND, { dx: -10, dy: -6, cast: [shift(torso, 3, 9), pinch(v, legs[far])] }), on: (p: number[]) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far)] : []),
+      { name: 'body', svg: mass(home ? [torso, D[near]] : [torso], SAND, { dx: -99, dy: 0, cast: [pinch(v, legs[near]), shift(strapShade, 2.5, 3.5)], dark: TL.dark, glow: TL.glow, shine: TL.shine, dusk: WARM, inner: belly }), deep: trunkDeep, on: (p) => (p[1] < 122 ? F.trunk(p[1]) : F.leg(near, p[0], p[1])), morph: [k.breath()], cell: 6.5 }, ...(home ? [foot(near)] : []),
       { name: 'straps', svg: straps, deep: (x, y) => trunkDeep(x, y) + 3, on: (p) => F.trunk(p[1]), cell: 7 },
       { name: 'collar', svg: mass([collarD], CREAM, { dx: -99, dy: 0, lit: [shift(COLLAR.outline(v), -22, 6)], cast: [headShade(f, v, F.pose, 4, 13)] }), deep: deepLathe(COLLAR, v), on: 'chest', cell: 10 },
       { name: 'strapF', svg: overStrap(-1) + overStrap(1), deep: (x, y) => trunkDeep(x, y) + 6, on: (p) => F.trunk(p[1]), cell: 7 },
       HEAD,
-      ...sleeve(near), ...k.hand(near, { k: 1, tone, shapes: { hold: GRIP } }), cuff(near),
+      ...(away ? [shellPc] : [...sleeve(near), ...k.hand(near, { k: 1, tone, shapes: { hold: GRIP } }), cuff(near)]),
       ...(home ? [{ name: 'lid', svg: lidArt, deep: () => 80, on: 'lidb', cell: 8, fade: 'shl' }, { name: 'dust', svg: dustArt(LIDT[2][0], F.ground), on: 'dust', placed: true, cell: 40, fade: 'dst' }] : []),
     ];
   },
@@ -239,17 +245,18 @@ export const turtleE: Costume = {
     },
     mood: [[0, 'effort'], [T.tip - 0.06, 'shock'], [T.catch - 0.04, 'panic'], [T.wob, 'wobbly'], [T.flump, 'shut'], [T.look, 'fedup'], [T.heave - 0.08, 'teeth'], [T.proud + 0.04, 'beam'], [T.glance - 0.04, 'worry'], [T.glance + 0.55, 'beam'], [T.yank, 'shock'], [T.yank + 0.3, 'effort']],
     hands: [[[0, 'hold'], [T.tip, 'open'], [T.catch + 0.6, 'hold'], [T.lean, 'open'], [T.flump, 'loose'], [T.heave - 0.1, 'hold']], [[0, 'hold'], [T.tip, 'open'], [T.catch - 0.1, 'hold'], [T.lean, 'open'], [T.flump, 'loose'], [T.heave - 0.1, 'hold']]],
-    pins: (t) => (t > T.heave - 0.25 && t < T.march ? (t < T.proud - 0.25 ? [{ on: 'chest', at: [-24, 124, 38] }, { on: 'chest', at: [26, 122, 38] }] : t > T.glance - 0.2 && t < T.glance + 0.6 ? [{ on: 'chest', at: [-24, 110, 38] }, { on: 'chest', at: [26, 108, 38] }] : [{ on: 'chest', at: [-24, 96, 38] }, { on: 'chest', at: [26, 94, 38] }]) : [{ on: 'chest', at: [-20, 98, 24] }, { on: 'chest', at: [24, 100, 30] }]),
+    pins: (t) => (t > T.heave - 0.25 && t < T.march ? (t < T.proud - 0.25 ? [{ on: 'chest', at: [-24, 146, 38] }, { on: 'chest', at: [26, 144, 38] }] : t > T.glance - 0.2 && t < T.glance + 0.6 ? [{ on: 'chest', at: [-24, 120, 38] }, { on: 'chest', at: [26, 118, 38] }] : [{ on: 'chest', at: [-24, 120, 38] }, { on: 'chest', at: [26, 118, 38] }]) : [{ on: 'chest', at: [-20, 98, 24] }, { on: 'chest', at: [24, 100, 30] }]),
     play({ t, C }) {
       // (the walk in: small heavy steps, each one sinking him a little)
       if (t < 2.1) { const u = Math.min(1, t / 2.0); strides(t, C, -320 * (1 - u) ** 1.3, [[-300, [0.05, 0.4, -200], [0.75, 1.1, -96], [1.45, 1.8, 0]], [-250, [0.4, 0.75, -150], [1.1, 1.45, -40], [1.8, 2.05, 0]]], 16); C.py += 9 * Math.abs(Math.sin((t / 0.35) * Math.PI)) * (1 - u * 0.6); }
       // (marching off: going away, bobbing on each small step, rocking side to side)
-      const m = (t - T.march - 0.2) / (T.yank - T.march - 0.2); if (m > 0 && m < 1) { C.go += 90 * m; C.py += 6 * Math.abs(Math.sin(m * 4 * Math.PI)); C.roll += 5 * Math.sin(m * 4 * Math.PI); }
-      const y = (t - T.yank) / 0.4; if (y > 0 && y < 1) C.go += 90 * (1 - y) ** 2;
+      const a = T.march + 0.25, m = t - a;
+      if (m > 0 && t < T.yank) { const go = Math.min(1, m / 1.2) * 80; strides(t, C, go, [[0, [a, a + 0.36, 52], [a + 0.78, a + 1.14, 92]], [0, [a + 0.39, a + 0.75, 52]]], 22); const r = m < 0.38 ? 1 : m < 0.77 ? -1 : 1; C.roll += 6 * r * Math.sin(Math.min(1, ((m % 0.39) / 0.39)) * Math.PI); C.py += 5 * Math.abs(Math.sin((m / 0.39) * Math.PI)); }
+      const y = (t - T.yank) / 0.4; if (y >= 0 && y < 1) { const b = T.yank; strides(t, C, 80 * (1 - y) ** 2, [[92, [b + 0.05, b + 0.32, 0]], [52, [b + 0.1, b + 0.36, 0]]], 14); }
     },
     own(q) {
       const lidOn = (q.C.lid ?? 0) > 0.5, wallOn = !lidOn && (q.C.wall ?? 0) > 0.5; q.p.shl = lidOn ? 1 : 0; q.p.shw = wallOn ? 1 : 0; q.p.shn = lidOn || wallOn ? 0 : 1;
-      q.p.spin = (q.C.spn ?? -1) >= 0 ? Math.floor(q.C.spn) % 12 : -1;
+      q.p.spin = (q.C.spn ?? -1) >= 0 ? Math.floor(q.C.spn) % 12 : -1; q.p.bk = q.p.spin >= 7 && q.p.spin <= 11 ? 1 : 0;
       const { P, t, F } = q;
       // (the lid lands: a small bounce, the dust puffs out under its rim)
       const b = t - T.flump - 0.08; if (lidOn && b > 0) { const L = P.lidb; P.lidb = Float64Array.from(L, (x, i) => (i === 10 ? x - spring(b, 7) : i < 9 && i % 4 === 0 ? x * (1 + spring(b, 0.04)) : x)); }
