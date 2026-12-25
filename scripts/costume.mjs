@@ -5,7 +5,7 @@
 //   node scripts/costume.mjs check ID                     what can be counted: the loop, the arms, the hands, the edges, the cost
 //   node scripts/costume.mjs measure ID [ID…]            how much of him moves, beside what was measured on official clips (docs/costume-recipe.md, 13)
 //   node scripts/costume.mjs film  ID OUT.mp4             1080 x 1080, 60 fps: its opening, then what goes round twice
-// options: --k=2 (pixels a unit), --cols=6, --box=w,h,x,y (units; x,y: where 0,0 lies in it), --q=hide=floor&who=boy, --size=480
+// options: --k=2 (pixels a unit), --cols=6, --box=w,h,x,y (units; x,y: where 0,0 lies in it), --q=hide=floor&who=boy, --size=480, --bare=1 (no times on the pictures)
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -28,17 +28,17 @@ const times = (T, { open, loop }, n = 24) => (T ? T.split(',').map(Number) : Arr
 try {
   if (what === 'sheet' || what === 'look') {
     const k = +(opt.k ?? (what === 'look' ? 1.6 : 1)), S = await open(k), T = times(rest[0], S, what === 'look' ? 6 : 24);
-    save(await p.evaluate(([T, cols, look, add]) => {
+    save(await p.evaluate(([T, cols, look, add, bare]) => {
       const cv = document.getElementById('c'), c = Math.min(cols, T.length), s = document.createElement('canvas'), g = s.getContext('2d'); window.__at(T[0] + add); const w = cv.width, h = cv.height, row = look ? h * 1.62 : h; s.width = w * c; s.height = Math.ceil(T.length / c) * row; g.fillStyle = '#fff'; g.fillRect(0, 0, s.width, s.height);
       T.forEach((t, i) => {
-        window.__at(t + add); const x = (i % c) * w, y = Math.floor(i / c) * row; g.drawImage(cv, x, y); g.fillStyle = '#0008'; g.font = '16px sans-serif'; g.fillText(String(t), x + 6, y + 18); if (!look) return;
+        window.__at(t + add); const x = (i % c) * w, y = Math.floor(i / c) * row; g.drawImage(cv, x, y); g.fillStyle = '#0008'; g.font = '16px sans-serif'; if (!bare) g.fillText(String(t), x + 6, y + 18); if (!look) return;
         // (its outline: all that is not the paper; then both at 48 pixels)
         const b = document.createElement('canvas'); b.width = w; b.height = h; const q = b.getContext('2d'); q.drawImage(cv, 0, 0); const d = q.getImageData(0, 0, w, h), a = d.data, [r0, g0, b0] = [a[0], a[1], a[2]];
         for (let j = 0; j < a.length; j += 4) { const near = Math.abs(a[j] - r0) + Math.abs(a[j + 1] - g0) + Math.abs(a[j + 2] - b0) < 12, floor = j / 4 / w > h * 0.5 && Math.abs(a[j] / r0 - a[j + 1] / g0) < 0.03 && Math.abs(a[j + 2] / b0 - a[j + 1] / g0) < 0.05; a[j] = a[j + 1] = a[j + 2] = near || floor ? 255 : 0; }
         q.putImageData(d, 0, 0); g.imageSmoothingQuality = 'high'; g.drawImage(b, x, y + h, h * 0.6, h * 0.6); g.drawImage(cv, x + w * 0.66, y + h + 10, 48, 48); g.drawImage(b, x + w * 0.66, y + h + 70, 48, 48); g.drawImage(cv, x + w * 0.66, y + h + 130, 96, 96);
       });
       return s.toDataURL('image/jpeg', 0.92);
-    }, [T, +(opt.cols ?? 6), what === 'look', S.open ? 0 : S.loop]));
+    }, [T, +(opt.cols ?? 6), what === 'look', S.open ? 0 : S.loop, !!opt.bare]));
   } else if (what === 'zoom') {
     const S = await open(9), P = rest.join(' ').split(/[ ,]+/).map(Number), L = []; for (let i = 0; i + 2 < P.length; i += 3) L.push(P.slice(i, i + 3));
     save(await p.evaluate(([L, add, cols]) => { const cv = document.getElementById('c'), n = 560, c = Math.min(cols, L.length), s = document.createElement('canvas'), g = s.getContext('2d'); s.width = n * c; s.height = Math.ceil(L.length / c) * n; const at = window.__suit.c.film?.at ?? [16, 27], high = window.__suit.c.film?.high ?? 480; L.forEach(([t, x, y], i) => { window.__at(t + add); g.drawImage(cv, (x - at[0] + high / 2) * 9 - n / 2, (y - at[1] + high / 2) * 9 - n / 2, n, n, (i % c) * n, Math.floor(i / c) * n, n, n); }); return s.toDataURL('image/jpeg', 0.93); }, [L, S.open ? 0 : S.loop, +(opt.cols ?? 4)]));
@@ -87,10 +87,12 @@ try {
         // (his feet to the top of his head, against how he stands; not while he still comes out of something)
         const tallOf = (q) => (q.feet[0][1] + q.feet[1][1]) / 2 - q.body[2][1] + 0.2, tall = P.slice(Math.round(open * FPS)).map((q) => tallOf(q) / tallOf(P[P.length - 1])), faces = new Set(P.map((q) => q.face)).size, fresh = moves.filter(([a, b]) => P[Math.max(0, a - 4)].face !== P[Math.min(P.length - 1, b + 2)].face).length;
         const after = moves.map(([, b], k) => { const stop = moves[k + 1]?.[0] ?? P.length - 1; let e = b; for (let i = b + 1; i < stop; i++) if (P[i].tips.some((t, j) => far(t, P[i - 1].tips[j]) > 0.004)) e = i; return (e - b) / FPS; });
-        return { id: c.id, 'pose changes': moves.length, 'every … s': ((open + loop) / moves.length).toFixed(1), 'drawings a change (24 a s)': mid(moves.map(([a, b]) => b - a)), 'held, s': `${mid(gaps).toFixed(1)}, longest ${Math.max(0, ...gaps).toFixed(1)}`, 'hips go, % of his height': `${size(mid(hips))}, most ${size(Math.max(...hips))}`, 'changes with new footing': `${stepped} of ${moves.length}`, 'changes with a foot lifted': `${lifts} of ${moves.length}`, 'how short, how tall': `${Math.min(...tall).toFixed(2)} to ${Math.max(...tall).toFixed(2)}`, 'faces': faces, 'changes with a new face': `${fresh} of ${moves.length}`, 'cloth and hair settle after, s': mid(after).toFixed(2) };
+        return { id: c.id, list: moves.map(([a, b]) => `${(from + a / FPS).toFixed(2)}-${(from + b / FPS).toFixed(2)}`).join('  '), 'pose changes': moves.length, 'every … s': ((open + loop) / moves.length).toFixed(1), 'drawings a change (24 a s)': mid(moves.map(([a, b]) => b - a)), 'held, s': `${mid(gaps).toFixed(1)}, longest ${Math.max(0, ...gaps).toFixed(1)}`, 'hips go, % of his height': `${size(mid(hips))}, most ${size(Math.max(...hips))}`, 'changes with new footing': `${stepped} of ${moves.length}`, 'changes with a foot lifted': `${lifts} of ${moves.length}`, 'how short, how tall': `${Math.min(...tall).toFixed(2)} to ${Math.max(...tall).toFixed(2)}`, 'faces': faces, 'changes with a new face': `${fresh} of ${moves.length}`, 'cloth and hair settle after, s': mid(after).toFixed(2) };
       }));
     }
     const seen = { id: 'OFFICIAL CLIPS', 'pose changes': '', 'every … s': '0.7 to 1.6', 'drawings a change (24 a s)': '6 to 14', 'held, s': '0.5 to 1.8', 'hips go, % of his height': '8 to 30, a jump 40', 'changes with new footing': '2 of 3', 'changes with a foot lifted': '2 of 3', 'how short, how tall': '0.75 to 1.15', 'faces': '4 to 6 in 5 s', 'changes with a new face': 'every one', 'cloth and hair settle after, s': '0.35 to 0.6' };
+    // (when each change of pose begins and ends: what lies between is held)
+    for (const r of rows) console.log(`${r.id}: ${r.list}`);
     for (const k in seen) console.log([k.padEnd(32), ...[seen, ...rows].map((q) => String(q[k]).padEnd(20))].join(''));
   } else if (what === 'film') {
     const size = +(opt.size ?? 1080), first = await open(1), high = await p.evaluate(() => window.__suit.c.film?.high ?? 480), S = await open(size / (box ? box[0] : high)), dir = mkdtempSync(join(tmpdir(), 'costume-')), n = Math.round((S.open + S.loop * 2) * 60), from = S.open ? 0 : first.loop;
