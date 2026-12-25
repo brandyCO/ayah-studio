@@ -8,7 +8,7 @@ import { Egg, Lathe, View, curve, fill, leaf, mass, rope, soften, type P2, type 
 import { dayFace, type DayActing } from './everydayFace';
 import { HANDS as KIT_HANDS, between, handArt, type HandName, type Shape } from './kit/hand';
 import { acting, mouthAt } from './kit/build';
-import { FLAME, FLAME_LIGHT, GLASS_Y, LIGHT, flameGlowPic, flamePic, flashPic, glowPic, lanternPic } from './lanternArt';
+import { FLAME, FLAME_LIGHT, GLASS_Y, LIGHT, flameGlowPic, flamePic, flashPic, glowPic, lanternPic, leafPic, windPic } from './lanternArt';
 import { COSTUME_KIT } from '../figure';
 import { ABAYA, ABAYA_ARM, CLOTH, DAY_REST, HEADC, HOOD, THOBE, THOBE_ARM, everyday, hijab, lighter, tone, type DayPose } from './everyday';
 import { bodyFit, cuffHand, headAt, headOf, sleeve, type Fig, type Limb, type Xp } from './common';
@@ -22,7 +22,7 @@ const soft = (t: number) => { const u = Math.max(0, Math.min(1, t)); return u * 
 const ln = (a: V3, b: V3) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
 /** One face of theirs: which drawing of the head, the feeling, where the eyes look, the lids. */
-export interface DayFace { head: 0 | 1; xp: Xp; gaze?: [number, number]; lid?: number; smile?: boolean; /** Lids and mouth acted over the drawing (in-betweens). */ act?: DayActing }
+export interface DayFace { head: 0 | 1; xp: Xp; gaze?: [number, number]; lid?: number; smile?: boolean; /** Lids and mouth acted over the drawing (in-betweens). */ act?: DayActing; /** Arrived at without a blink: a startle, the eyes snap open. */ snap?: boolean }
 /** A hand's shape: the kit's (./kit/hand.ts), so it never changes in one drawing. */
 export type HandShape = HandName;
 /** One drawing of a hand: on its way from one shape to another (`u` of the way; 0: the first shape itself). */
@@ -46,7 +46,7 @@ export interface DayDrawing { rig: DayRig; parts: Part[]; bones: string[]; rests
   /** A moment's lanterns as lights: the bone each hangs on, where its glass is as made, how far its light falls, its param. */
   lights: { bone: string; at: V3; reach: number; glow: string; /** The colour of its light (0..1 each). */ tint: [number, number, number] }[] }
 /** A lantern as drawn: its size (see ./everydayAct `Lamp`), in front of the person or behind, near or far. */
-export interface LampLook { size: number; front: 0 | 1 | 2; far?: boolean; reach: number; /** A lantern (default) or the streak flame. */ kind?: 'lantern' | 'flame' }
+export interface LampLook { size: number; front: 0 | 1 | 2; far?: boolean; reach: number; /** A lantern (default), the streak flame, or what the wind carries by: a leaf, a line of air (no light). */ kind?: 'lantern' | 'flame' | 'leaf' | 'wind'; /** A wind line that curls up at its head. */ curl?: boolean }
 
 /** A person's skeleton: where everything is in their standing picture. */
 export function dayRig(f: Fig): DayRig {
@@ -150,6 +150,9 @@ export async function dayDrawing(f: Fig, faces: DayFace[], hands: [HandStep[], H
     const U = 1.43 * l.size * k, ring: V3 = [0, -460, 0], fl = l.kind === 'flame', glass: V3 = [0, ring[1] + (fl ? -FLAME.glass : GLASS_Y) * U, 0];
     R.bones.push(`lamp${i}`, `halo${i}`, `bloom${i}`); R.rests[`lamp${i}`] = ring; R.rests[`halo${i}`] = glass; R.rests[`bloom${i}`] = glass;
     const one = (name: string, pc: Pic, bone: string, when?: { by: string; is: number }) => skin(name, pc, R.bones, G, { cols: 1, rows: 1, deep: none, hold: rigid(bone), when });
+    // (the wind's own: a leaf, a line of air (pale at night, blue-grey by day, `lamp{i}day`), on the ring's bone; no glow, no light)
+    if (l.kind === 'leaf') { lampParts[l.front].push(one(`lamp${i}`, leafPic(`l${i}`, [0, ring[1]], U), `lamp${i}`)); return; }
+    if (l.kind === 'wind') { lampParts[l.front].push(one(`lamp${i}`, windPic(`l${i}`, [0, ring[1]], U, !!l.curl, true), `lamp${i}`, { by: 'night', is: 1 }), one(`lamp${i}day`, windPic(`l${i}`, [0, ring[1]], U, !!l.curl, false), `lamp${i}`, { by: 'night', is: 0 })); return; }
     lampParts[l.front].push(fl ? one(`halo${i}`, flameGlowPic(`l${i}`, [0, glass[1]], 40 * U), `halo${i}`, { by: 'night', is: 1 }) : one(`halo${i}`, glowPic(`l${i}`, [0, glass[1]], 46 * U, l.far), `halo${i}`, { by: 'night', is: 1 }),
       one(`lamp${i}`, fl ? flamePic(`l${i}`, [0, ring[1]], U) : lanternPic(`l${i}`, [0, ring[1]], U, l.far), `lamp${i}`), one(`bloom${i}`, flashPic(`l${i}`, [0, glass[1]], (fl ? 20 : 26) * U), `bloom${i}`));
     lights.push({ bone: `lamp${i}`, at: glass, reach: l.reach * k, glow: `glow${i}`, tint: fl ? FLAME_LIGHT : LIGHT.tint });

@@ -539,16 +539,16 @@ function keptWith(R: DayRig, aim: Aim): Moment {
   const sx = (i: 0 | 1) => -S.out[i], away = sx(hh);
   const ss = (u: number) => { const v = Math.min(1, Math.max(0, u)); return v * v * (3 - 2 * v); };
   // the gust: in fast, held a moment, gone again (0..1)
-  const gust = (t: number) => ss((t - 0.12) / 0.1) * (1 - ss((t - 0.3) / 0.3));
-  const shielded = (t: number) => ss((t - 0.24) / 0.1);
+  const gust = (t: number) => ss((t - 0.1) / 0.08) * (1 - ss((t - 0.32) / 0.3));
+  const shielded = (t: number) => ss((t - 0.25) / 0.11);
   // ---- the flame: where its base is (picture units, as the rest pose stands) and how big it is, through the moment
   const size = kid ? 1.15 : 1.2, U = 1.43 * size * k, fr = 11 * U;
   // (held on the holding hand's side: the wall hand then comes across to it at a comfortable reach, short arms as they are)
-  const y0 = { man: chest + 5 * k, woman: chest + 13 * k, boy: chest + 9 * k, girl: chest + 6 * k }[who], X0 = mx + (away * 12 + 2 * fc) * k, Y0 = y0;
+  const y0 = { man: chest + 5 * k, woman: chest + 13 * k, boy: chest + 9 * k, girl: chest + 2 * k }[who], X0 = mx + (away * 12 + 2 * fc) * k, Y0 = y0;
   const sh0 = R.rest.arms[hh][0];
   const show = ({
     man: [sh0[0] + away * 19 * k, sh0[1] - 3 * k], // (on his palm at shoulder height, out to his side)
-    woman: [mx + away * 42 * k, chest + 16 * k], // (out to her side, clear of her face, still in her shelter)
+    woman: [mx + away * 52 * k, chest + 12 * k], // (well out to her side, clear of her face, still in her shelter)
     boy: [mx + sx(n) * 64 * k, R.rest.neck[1] + 2 * k], // (up in his near hand, beside his head)
     girl: [sh0[0] + away * 28 * k, sh0[1] - 46 * k], // (held up high on her palm, out beside her head: the arm all the way up)
   } as Record<DayRig['who'], [number, number]>)[who];
@@ -558,11 +558,12 @@ function keptWith(R: DayRig, aim: Aim): Moment {
   const steady = (t: number) => ss((t - 0.32) / 0.22);
   const popAt = (t: number) => { const u = (t - 0.54) / 0.18; return u <= 0 ? 0 : u >= 1 ? 1 + 0.06 * Math.exp(-(t - 0.72) / 0.12) * Math.cos(2 * Math.PI * 3 * (t - 0.72)) : popIn(u); };
   const appear = (t: number) => popIn(Math.min(1, t / 0.16)), blown = (t: number) => gust(t) * (1 - 0.8 * shielded(t));
-  const grow = (t: number) => (0.35 + 0.65 * appear(t)) * (0.78 + 0.04 * steady(t) + 0.26 * popAt(t)) * (1 - 0.12 * blown(t));
+  // (in the gust it nearly goes out: down to a third of itself, guttering, until the wall is up)
+  const grow = (t: number) => { const bl = blown(t); return (0.35 + 0.65 * appear(t)) * (0.78 + 0.04 * steady(t) + 0.26 * popAt(t)) * (1 - 0.56 * bl) * (1 + 0.14 * bl * Math.sin(2 * Math.PI * 17 * t)); };
   // ---- the hands, put where the flame will be: `armTo`'s angles (180 straight up, more towards the middle); a wrist bends
   //      from its forearm by what it takes for the hand to point `lean` degrees from straight up
   const bendTo = (fa: number, lean: number) => { let w = 180 + lean - fa; while (w > 180) w -= 360; while (w <= -180) w += 360; return w; };
-  const PALM: [number, number] = [9 * k, 5 * k]; // (the flame's base from the holding wrist: in over the palm, on it)
+  const PALM: [number, number] = [15 * k, 6 * k]; // (the flame's base from the holding wrist: in the middle of the palm, standing on it)
   const under = (t: number, tm: number): Pose => { const [x, y] = P(t), a = reach(R, S, hh, aim(`u${t}`, tm, hh, [x + away * PALM[0], y + PALM[1]]), false, true); return armTo(S, hh, a[0], a[1], { w: bendTo(a[1], 90) }); };
   const wall = (t: number, tm: number, gap = 0, lean = 20): Pose => { const [x, y] = P(t), r = fr * grow(t), a = reach(R, S, sh, aim(`w${t}`, tm, sh, [x + sx(sh) * (r + 8 * k + gap), y - 0.1 * r]), false, true); return armTo(S, sh, a[0], a[1], { w: bendTo(a[1], lean) }); };
   const plus = (p: Pose, q: Pose): Pose => { const r: Pose = { ...p }; for (const c in q) r[c as Ch] = (r[c as Ch] ?? 0) + (q[c as Ch] as number); return r; };
@@ -611,20 +612,25 @@ function keptWith(R: DayRig, aim: Aim): Moment {
   if (who === 'girl') beats.push(b(1.04, 0.12, plus(shown, { py: -2 * k, tall: 0.006, roll: -2 * away * fc }), 'soft'), b(1.18, 0.14, plus(shown, { roll: 1 * away * fc }), 'soft'), b(1.34, 0.16, shown, 'soft'));
   // ---- the faces: eyes down on it (lids lowered: open, the pupils alone move too little), worried in the gust, wide as it
   //      catches, then up to you; mouths never round over the flame (that reads as blowing on it)
-  const worry = (a = 0.36): Partial<DayFace> => ({ gaze: [0.5 * away, 1], act: { mouth: 'worry', lids: { l: [a, a], r: [a, a] } } });
+  // (first the eyes go down to it as it lights; when the gust takes it they open wide, the lids high at the nose and lower at
+  //  the outer corners (worried), the pupils on it, with no blink (a startle); wide as it catches, again with no blink (a blink
+  //  there, with the head still bent over the flame, read as eyes closed to it), then up to you (no blink
+  //  there either while the flame is still under the chin; the next one comes once it is out to the side))
+  const down: Partial<DayFace> = { gaze: [0.4 * away, 0.8] }, worried = (o2 = 0.18): Partial<DayFace> => ({ snap: true, gaze: [0.45 * away, 0.9], act: { mouth: 'worry', lids: { l: [0, o2], r: [0, o2] } } });
   const faces: DayFace[] = {
-    man: [F(0, 'calm'), F(0, 'read'), F(0, 'read', worry()), F(0, 'wow', { gaze: [0, 0.6] }), F(0, 'happy', { smile: true }), F(0, 'happy')],
-    woman: [F(0, 'calm'), F(0, 'read'), F(0, 'read', worry()), F(0, 'excited', { gaze: [0, 0.6] }), F(0, 'laugh'), F(0, 'happy', { smile: true })],
-    boy: [F(0, 'calm'), F(0, 'read'), F(0, 'read', worry(0.3)), F(0, 'excited', { gaze: [0, 0.5] }), F(0, 'laugh'), F(0, 'happy', { smile: true })],
-    girl: [F(0, 'calm'), F(0, 'read'), F(0, 'read', worry(0.32)), F(0, 'excited', { gaze: [0, 0.6] }), F(0, 'proud'), F(0, 'happy', { smile: true })],
+    man: [F(0, 'calm'), F(0, 'calm', down), F(0, 'think', worried()), F(0, 'wow', { gaze: [0, 0.6], snap: true }), F(0, 'happy', { smile: true, snap: true }), F(0, 'happy')],
+    woman: [F(0, 'calm'), F(0, 'calm', down), F(0, 'think', worried()), F(0, 'excited', { gaze: [0, 0.6], snap: true }), F(0, 'laugh'), F(0, 'happy', { smile: true })],
+    boy: [F(0, 'calm'), F(0, 'calm', down), F(0, 'think', worried(0.14)), F(0, 'excited', { gaze: [0, 0.5], snap: true }), F(0, 'laugh'), F(0, 'happy', { smile: true })],
+    girl: [F(0, 'calm'), F(0, 'calm', down), F(0, 'think', worried(0.15)), F(0, 'excited', { gaze: [0, 0.6], snap: true }), F(0, 'proud', { snap: true }), F(0, 'happy', { smile: true })],
   }[who];
-  const mood: [number, number][] = { man: [[0, 0], [0.05, 1], [0.16, 2], [0.58, 3], [0.84, 4], [1.3, 5]], woman: [[0, 0], [0.05, 1], [0.16, 2], [0.58, 3], [0.86, 4], [1.26, 5]], boy: [[0, 0], [0.05, 1], [0.16, 2], [0.57, 3], [0.86, 4], [1.3, 5]], girl: [[0, 0], [0.05, 1], [0.16, 2], [0.58, 3], [0.88, 4], [1.3, 5]] }[who] as [number, number][];
+  const mood: [number, number][] = { man: [[0, 0], [0.03, 1], [0.11, 2], [0.58, 3], [0.84, 4], [1.3, 5]], woman: [[0, 0], [0.03, 1], [0.11, 2], [0.58, 3], [0.86, 4], [1.26, 5]], boy: [[0, 0], [0.03, 1], [0.11, 2], [0.57, 3], [0.86, 4], [1.3, 5]], girl: [[0, 0], [0.03, 1], [0.11, 2], [0.58, 3], [0.88, 4], [1.3, 5]] }[who] as [number, number][];
   const hold2 = (h: [number, HandShape][], s: [number, HandShape][]): Moment['hands'] => (hh === 0 ? [h, s] : [s, h]);
+  // (the holding hand rises half curled and opens flat only once it is under the flame: flat on the way up it read as 'stop')
   const hands: Moment['hands'] = {
-    man: hold2([[0, 'loose'], [0.08, 'flat']], [[0, 'loose'], [0.16, 'flat'], [0.84, 'open']]),
-    woman: hold2([[0, 'loose'], [0.08, 'flat']], [[0, 'loose'], [0.16, 'flat']]),
-    boy: hold2([[0, 'loose'], [0.08, 'flat'], [0.56, 'open']], [[0, 'loose'], [0.16, 'flat'], [0.56, 'open'], [0.84, 'fist']]),
-    girl: hold2([[0, 'loose'], [0.08, 'flat']], [[0, 'loose'], [0.16, 'flat'], [0.84, 'open']]),
+    man: hold2([[0, 'loose'], [0.19, 'flat']], [[0, 'loose'], [0.16, 'flat'], [0.84, 'open']]),
+    woman: hold2([[0, 'loose'], [0.19, 'flat']], [[0, 'loose'], [0.16, 'flat']]),
+    boy: hold2([[0, 'loose'], [0.19, 'flat'], [0.56, 'open']], [[0, 'loose'], [0.16, 'flat'], [0.56, 'open'], [0.84, 'fist']]),
+    girl: hold2([[0, 'loose'], [0.19, 'flat']], [[0, 'loose'], [0.16, 'flat'], [0.84, 'open']]),
   }[who];
   // ---- the flame: carried on the palm once it is under it (the body moves the hand off the places worked out above);
   //      bent away and shrunk by the gust until the wall is up, steadied, caught (one overshoot and a flash), bright
@@ -639,13 +645,31 @@ function keptWith(R: DayRig, aim: Aim): Moment {
       const [x, y] = P(t), sd = steady(t), wild = 1 - 0.75 * sd, pop = popAt(t), bl = blown(t);
       const flick = Math.sin(2 * Math.PI * 7.3 * t) * 0.6 + Math.sin(2 * Math.PI * 11.1 * t + 1.3) * 0.4, sway = Math.sin(2 * Math.PI * 1.6 * t + 0.4);
       const flare = t > 0.54 ? (t < 0.6 ? (t - 0.54) / 0.06 : Math.exp(-(t - 0.6) / 0.16)) * 0.9 : 0;
-      const glow = (0.22 + 0.16 * sd + 0.36 * pop + 0.36 * flare) * appear(t) * (1 - 0.35 * bl);
-      return { x, y, turn: away * 42 * bl + wild * (9 + 8 * bl) * flick + 3 * sway, grow: grow(t), sx: 1 + 0.06 * wild * flick - 0.1 * bl, sy: 1 - 0.08 * wild * flick + 0.05 * Math.sin(2 * Math.PI * 2.3 * t) - 0.12 * bl, glow, flare, fade: (0.78 + 0.22 * Math.min(1, sd + pop)) * Math.min(1, t / 0.06) * (1 - 0.15 * bl) };
+      const glow = (0.22 + 0.16 * sd + 0.36 * pop + 0.36 * flare) * appear(t) * (1 - 0.6 * bl);
+      // (the gust lays it nearly flat, away from the wind; always solid: see-through it was lost on a dark hijab by day)
+      return { x, y, turn: away * 78 * bl + wild * (9 + 6 * bl) * flick + 3 * sway, grow: grow(t), sx: 1 + 0.06 * wild * flick + 0.08 * bl, sy: 1 - 0.08 * wild * flick + 0.05 * Math.sin(2 * Math.PI * 2.3 * t) - 0.24 * bl, glow, flare, fade: 1 };
     },
   }];
+  // ---- the gust made visible: three thin lines of air and a leaf go by behind the person, from the wall's side to the
+  //      holding side, just as it hits the flame (each fades in and out; mirrored by `sx` when the wind goes left)
+  const by = (from: number, len: number, t: number) => Math.min(1, Math.max(0, (t - from) / len));
+  const fadeBy = (u: number) => (u <= 0 || u >= 1 ? 0 : ss(u / 0.16) * (1 - ss((u - 0.7) / 0.3)));
+  const line = (y: number, from: number, len: number, curl: boolean, wave: number): NonNullable<Moment['lamps']>[number] => ({
+    kind: 'wind', curl, size: 0.72, front: 0, reach: 0,
+    at: (t) => { const u = by(from, len, t); return { x: mx + away * (-200 + 400 * u) * k, y: y + wave * Math.sin(Math.PI * 2 * u) * k, turn: 0, grow: 1, sx: away * (1 + 0.25 * Math.sin(Math.PI * u)), sy: 1, glow: 0, flare: 0, fade: fadeBy(u) }; },
+  });
+  const neckY = R.rest.neck[1], hipY = R.rest.pelvis[1];
+  lamps.push(line(neckY - 6 * k, 0.05, 0.28, true, -3), line(chest + 14 * k, 0.08, 0.26, false, 2.5), line(hipY + 16 * k, 0.13, 0.3, true, -2));
+  lamps.push({
+    kind: 'leaf', size: 1.05, front: 0, reach: 0,
+    at: (t) => {
+      const u = by(0.07, 0.46, t), lift = Math.sin(Math.PI * u), spin = 2 * Math.PI * 2.4 * u;
+      return { x: mx + away * (-180 + 370 * u) * k, y: chest - 18 * k + 16 * k * lift - 46 * k * u * u, turn: away * 360 * 2.2 * u, grow: 1, sx: away, sy: 0.3 + 0.7 * Math.abs(Math.cos(spin)), glow: 0, flare: 0, fade: fadeBy(u) };
+    },
+  });
   // (the girl's arm held high comes out from under the hijab whole)
   const up: [number, 0 | 1 | 2 | 3][] = who === 'girl' ? [[0, 0], [0.12, 2], [0.86, 1]] : [[0, 0], [0.12, 2]];
-  return { len: 1.5, beats, faces, mood, hands, top: hh === n ? up : [[0, 0], [0.12, 2]], farTop: hh === f ? up : [[0, 0], [0.12, 2]], ground: [[0, 1]], ticks: [0.18, 0.56], lamps, wind: (t) => away * 7 * gust(t) };
+  return { len: 1.5, beats, faces, mood, hands, top: hh === n ? up : [[0, 0], [0.12, 2]], farTop: hh === f ? up : [[0, 0], [0.12, 2]], ground: [[0, 1]], ticks: [0.18, 0.56], lamps, wind: (t) => away * 10 * gust(t) };
 }
 
 export const MOMENTS: Record<string, (R: DayRig) => Moment> = { rest, five, ten, right, wrong, complete, flawless, kept };

@@ -19,7 +19,12 @@ const HAIR = '#3A2A22', LASH = '#22160F', D = Math.PI / 180;
 /** His mouth of a feeling (figure.ts: `wow` and `excited` for an open one, `think` and `dua` for a line) made another. */
 function mouthed(h: string, m?: DayActing['mouth']): string {
   if (!m) return h;
-  if (m === 'worry' || m === 'sob') return h.replace(/M-6\.9,[\d.]+ Q5,[\d.]+ 16\.9,[\d.]+/g, m === 'worry' ? 'M-7,43.5 Q3,34 17,40.5' : 'M-8,45 Q-3,37.5 4,40.5 Q11,43.5 17,42');
+  // (worry: a line mouth (`think`) bowed up in the middle, on any head's own line wherever and however wide it is drawn)
+  if (m === 'worry') return h.replace(/<path d="M(-?[\d.]+),(-?[\d.]+) Q(-?[\d.]+),(-?[\d.]+) (-?[\d.]+),(-?[\d.]+)" fill="none" stroke="([^"]+)" stroke-width="6"/g, (_, a, b, c, d, e, f, col) => {
+    const s = (+e - +a) / 23.8, r = (v: number) => Math.round(v * 100) / 100;
+    return `<path d="M${a},${r(+b + 1.5 * s)} Q${r(+c - 2 * s)},${r(+d - 10 * s)} ${e},${r(+f + 0.5 * s)}" fill="none" stroke="${col}" stroke-width="6"`;
+  });
+  if (m === 'sob') return h.replace(/M-6\.9,[\d.]+ Q5,[\d.]+ 16\.9,[\d.]+/g, 'M-8,45 Q-3,37.5 4,40.5 Q11,43.5 17,42');
   const [d, teeth, tongue] = ({
     cheer: ['M-13,32 Q5,31 26,27 Q27,52 8,53 Q-13,51 -13,32 Z', 11, [8, 53, 12, 7]], gasp: ['M-10,46 Q-12,31 5,29.5 Q24,28 22.5,45 Q20,52 6,52.5 Q-8,52.5 -10,46 Z', 8, [7, 54, 10.5, 6]],
     part: ['M-9,35 Q6,34 21,31.5 Q22,43 8,44 Q-8,44 -9,35 Z', 9.5, [8, 46, 9, 4]], oh: ['M-3,43 Q-4,35 6,34 Q17,33 16,42 Q14,46 6,46 Q-2,46.5 -3,43 Z', 0, [7, 48, 7, 4]],

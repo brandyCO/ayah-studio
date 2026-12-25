@@ -105,3 +105,26 @@ export function flameGlowPic(id: string, at: [number, number], r: number): Pic {
   const [x, y] = at;
   return { svg: `<defs><radialGradient id="${id}h" cx="${x}" cy="${y}" r="${r}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFD58A" stop-opacity="0.55"/><stop offset="0.3" stop-color="#FFB45C" stop-opacity="0.25"/><stop offset="0.65" stop-color="#FF9A3C" stop-opacity="0.07"/><stop offset="1" stop-color="#FF8A2C" stop-opacity="0"/></radialGradient></defs><circle cx="${x}" cy="${y}" r="${r}" fill="url(#${id}h)"/>`, box: [x - r, y - r, r * 2, r * 2] };
 }
+
+/** A leaf the wind carries past (drawn once; it tumbles on its bone): the two halves either side of its middle vein in two
+ *  greens, light from the upper left, a short stalk. Pointing right, about 18 x 9 lantern units, its middle at `at`. */
+export function leafPic(id: string, at: [number, number], U: number): Pic {
+  const [x, y] = at;
+  const svg = `<g transform="translate(${x} ${y}) scale(${U})">
+<path d="M-9 0.4 L-11.6 1.6" stroke="#4C7F2F" stroke-width="1.1" stroke-linecap="round" fill="none"/>
+<path d="M-9 0.4 C-6 -4.6 3 -5.6 9 -0.2 L9 0 Z" fill="#8FCB57"/>
+<path d="M-9 0.4 C-5 4.6 4 4.4 9 0 L9 -0.2 Z" fill="#5EA43C"/>
+<path d="M-8.4 0.3 C-3 -0.1 3 -0.2 8.4 -0.1" stroke="#4C8A30" stroke-width="0.7" stroke-linecap="round" fill="none"/>
+<path d="M-3.6 0.1 L-1.4 -2.4 M1 0 L3.2 -2.2 M-2.2 0.2 L-0.2 2.3" stroke="#4C8A30" stroke-width="0.5" stroke-linecap="round" fill="none" opacity="0.8"/>
+</g>`; void id;
+  return { svg, box: [x - 13 * U, y - 7 * U, 25 * U, 13 * U] };
+}
+/** A line of wind going by (to the right; mirror it with the bone): thin, drawn in from nothing at its tail to round at its
+ *  head, the first of a gust curling up at its head. Two colours: pale on the night sky, a soft blue-grey by day. */
+export function windPic(id: string, at: [number, number], U: number, curl: boolean, night: boolean): Pic {
+  const [x, y] = at, col = night ? '#D7E6F7' : '#7F9DC4', op = night ? 0.72 : 0.85;
+  const d = curl ? 'M-38 3 C-22 -1 -6 5 10 1 C20 -1.6 28 -5 28 -11 C28 -16 22 -17 20.5 -13' : 'M-40 1 C-20 -2.4 4 3 34 -0.6';
+  const svg = `<defs><linearGradient id="${id}w${night ? 'n' : 'd'}" x1="${-40}" y1="0" x2="${32}" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${col}" stop-opacity="0"/><stop offset="0.55" stop-color="${col}" stop-opacity="${op}"/><stop offset="1" stop-color="${col}" stop-opacity="${op}"/></linearGradient></defs>
+<g transform="translate(${x} ${y}) scale(${U})"><path d="${d}" stroke="url(#${id}w${night ? 'n' : 'd'})" stroke-width="2.8" stroke-linecap="round" fill="none"/></g>`;
+  return { svg, box: [x - 42 * U, y - 20 * U, 80 * U, 26 * U] };
+}

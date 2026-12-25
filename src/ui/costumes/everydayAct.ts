@@ -48,7 +48,7 @@ export interface Moment {
  *  the person; `far`: small and behind, paler; `reach`: how far its light falls on the person (units). `at(t)`: where its ring
  *  is (picture units), its swing (degrees), its size as it comes (0..1), how bright it is (0..~1.6, also its light on the
  *  person: param `glow{i}`) and the flash of a touch (0..1). */
-export interface Lamp { size: number; front: 0 | 1 | 2; far?: boolean; reach: number; /** A lantern (default; `at` places its ring) or the streak flame (`at` places its base). */ kind?: 'lantern' | 'flame'; at: (t: number) => { x: number; y: number; turn: number; grow: number; glow: number; flare: number; /** Squash and stretch on top of `grow` (a flame's flicker). */ sx?: number; sy?: number; /** Opacity of its pieces (param `fade{i}`). */ fade?: number };
+export interface Lamp { size: number; front: 0 | 1 | 2; far?: boolean; reach: number; /** A lantern (default; `at` places its ring), the streak flame (`at` places its base), or what the wind carries by (`at` places its middle; no light): a leaf, a line of air. */ kind?: 'lantern' | 'flame' | 'leaf' | 'wind'; /** A wind line that curls up at its head. */ curl?: boolean; at: (t: number) => { x: number; y: number; turn: number; grow: number; glow: number; flare: number; /** Squash and stretch on top of `grow` (a flame's flicker). */ sx?: number; sy?: number; /** Opacity of its pieces (param `fade{i}`). */ fade?: number };
   /** Carried in the hands: drawn from `at`'s place towards where the hands are (their wrists, weighted by `hands`, moved by
    *  `dx`, `dy` picture units), by `w` (0..1). The hands land where the body takes them, so what they carry goes with them. */
   hold?: (t: number) => { hands: [number, number]; dx: number; dy: number; w: number } }
@@ -78,7 +78,7 @@ export function planOf(m: Moment): { faces: DayFace[]; mood: [number, number][];
   // (only the eyes moving to look somewhere else on the same face is a glance, no blink: the pupils jump, as eyes do)
   const glance = (a: DayFace, c: DayFace) => a.xp === c.xp && a.head === c.head && a.lid === c.lid && a.smile === c.smile && !a.act && !c.act;
   m.mood.forEach(([t, j], i) => {
-    const was = i ? m.faces[m.mood[i - 1][1]] : undefined, now = m.faces[j], blink = !!was && was.head === now.head && !glance(was, now);
+    const was = i ? m.faces[m.mood[i - 1][1]] : undefined, now = m.faces[j], blink = !!was && was.head === now.head && !glance(was, now) && !now.snap;
     if (blink && OPEN.has(was!.xp)) mood.push([t - 0.05, find(half(was!))]);
     mood.push([t, j]);
     if (blink && OPEN.has(now.xp)) mood.push([t, find(half(now))], [t + 0.04, j]);
@@ -174,6 +174,8 @@ export class DayMover {
     const wx = (this.m.wind?.(t) ?? 0) * R.k; this.gust += (wx - this.gust) * (1 - Math.exp(-h / 0.06)); const gust = this.gust * (1 + 0.18 * Math.sin(2 * Math.PI * 9 * this.now));
     for (const k in this.ch) this.ch[k].bend = this.ch[k].s.pts.map((_, j) => { const u = j / (this.ch[k].s.pts.length - 1); return [(-gust / (8 * R.k)) * 0.3 * u, (-blow / (11 * R.k)) * 0.22 * u] as [number, number]; });
     for (const i of [0, 1] as const) { const K = P[`knee${i}`], tip: V3 = [K[9], K[10], K[11]], off = this.lags[i].step(tip, h), o = Float64Array.from(P[`skirt${i}`]); o[9] += off[0] + gust * (i ? 0.85 : 1); o[10] += off[1] + blow; P[`skirt${i}`] = o; }
+    // (the sleeves fill with it too: the middle of each pushed along with it, flapping; their cuffs stay on the wrists)
+    if (this.gust) for (const i of [0, 1] as const) { const L = lines[`arm${i}`], e = L[1], fl = 1 + 0.3 * Math.sin(2 * Math.PI * 13 * this.now + i * 1.7); L[1] = [e[0] + gust * 0.42 * fl, e[1] - Math.abs(gust) * 0.1, e[2]]; }
     const was = this.was ?? P, Kc = this.ch;
     for (const k in Kc) { const on = R.chains[k].on; Kc[k].step(this.now, was[on] ?? P[on], P[on]); Kc[k].m.forEach((q, j) => (P[`${k}.${j}`] = q)); }
     this.was = { ...P };

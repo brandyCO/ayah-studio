@@ -48,7 +48,7 @@ function draw(t: number, k: number, x: number, y: number) {
     if (!shows(p, M.p) || hide.has(p.name) || (only && !only.includes(p.name)) || (pick && !pick(p.name))) return;
     lay(p, M, at[i]); brush.begin(k, x, y);
     // (a lantern's pieces are drawn at its opacity, `fade{i}`, as it goes)
-    const lampN = /^(?:lamp|halo|bloom)(\d+)$/.exec(p.name)?.[1], op = lampN === undefined ? 1 : (M.p[`fade${lampN}`] ?? 1);
+    const lampN = /^(?:lamp|halo|bloom)(\d+)(?:day)?$/.exec(p.name)?.[1], op = lampN === undefined ? 1 : (M.p[`fade${lampN}`] ?? 1);
     if (op <= 0.002) return;
     brush.part(p, pics.get(p.pic.svg)!, at[i], at[i].a, op, p.kind === 'strip' ? p.shade?.tint : undefined);
     if (p.kind === 'strip' && p.other) brush.part(p, pics.get(p.other.svg)!, at[i], at[i].b!, 1);
