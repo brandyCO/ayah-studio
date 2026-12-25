@@ -237,7 +237,7 @@ function pumpDraws() {
     const job = drawQ.splice(at, 1)[0];
     // In a task of its own: a back or a tap already waiting is answered before the next picture starts (run in the last
     // one's tail, one picture followed another and Android's back waited for several: QA 2026-12-25, 12x).
-    window.setTimeout(() => void job().finally(() => { drawing--; pumpDraws(); }), 0);
+    void job().finally(() => { drawing--; pumpDraws(); });
   }
 }
 /** The pictures a screen that just reached the phone is still waiting for go before everything drawn ahead for other
