@@ -10,8 +10,8 @@ import { reach } from '../kit/real';
 import { Hood, ankleWool, fur, hoodEye, legTube, openTo, padFoot, pinch, watch, woolCuff, type EyeSpec } from '../kit/parts';
 
 const FUR: Tone = { c: '#E8C08E', sh: '#8A5228', op: 0.4, hi: '#F8DDB6' }, CREAM: Tone = { c: '#FBEBCC', sh: '#C49260', op: 0.3, hi: '#FFF7E6' };
-const SPINE: Tone = { c: '#7A4428', sh: '#3A1D0E', op: 0.5, hi: '#9A5E38' }, APPLE: Tone = { c: '#E2433A', sh: '#7E1515', op: 0.45, hi: '#FF8C72' };
-const SCARF: Tone = { c: '#4FA24A', sh: '#1F5A26', op: 0.42, hi: '#8BD47A' }, LIMB: Tone = { c: '#A8693F', sh: '#4E2611', op: 0.42, hi: '#CF8F5E' }, LEAFT: Tone = { c: '#63B04A', sh: '#2A5E22', op: 0.4, hi: '#9AD87A' }, INK = '#24130A', TIP = '#F3D9AE', DARKS = '#5E3219', WARM: P3 = [0.86, 0.78, 0.7];
+const SPINE: Tone = { c: '#6E3F74', sh: '#2A1230', op: 0.5, hi: '#9466A0' }, APPLE: Tone = { c: '#E2433A', sh: '#7E1515', op: 0.45, hi: '#FF8C72' };
+const SCARF: Tone = { c: '#4FA24A', sh: '#1F5A26', op: 0.42, hi: '#8BD47A' }, LIMB: Tone = { c: '#C98E58', sh: '#6A3A1A', op: 0.42, hi: '#E6B07A' }, LEAFT: Tone = { c: '#63B04A', sh: '#2A5E22', op: 0.4, hi: '#9AD87A' }, INK = '#24102A', TIP = '#F6E2BC', DARKS = '#3E1F46', BEARD: Tone = { c: '#F7F4EE', sh: '#B4ADB8', op: 0.42, hi: '#FFFFFF' }, WARM: P3 = [0.86, 0.78, 0.7];
 
 /** A pear: narrow at the shoulders, wide and low in the seat. */
 const TORSO = new Lathe([[50, 24, 23], [62, 32, 30, 0, 0], [84, 41, 38, 0, 1], [106, 52, 48, 0, 3], [128, 62, 57, 0, 4], [148, 64, 58, 0, 3], [162, 50, 45, 0, 1], [172, 0, 0]]);
@@ -52,43 +52,84 @@ function coat(e: Egg, v: View, rows: number, lat0: number, lat1: number, len: nu
   }
   return S.sort((a, b) => a[0] - b[0]).map((q) => q[1]).join('');
 }
+/** The cape: nine big soft cones, three rows, big above and smaller below, all swept back and a little up. */
+const CAPE: [number, number, number, number][] = [
+  // [lat (-1 top .. 1 bottom), around (0 straight back, + to his right), length, half width]
+  [-0.62, -0.62, 84, 36], [-0.7, 0, 92, 38], [-0.62, 0.62, 84, 36],
+  [-0.1, -0.78, 72, 32], [0, 0, 78, 34], [-0.1, 0.78, 72, 32],
+  [0.5, -0.6, 58, 27], [0.56, 0, 62, 28], [0.5, 0.6, 58, 27],
+];
 function spinesArt(v: View): string {
-  return mass([BACK.outline(v)], SPINE, { dx: -10, dy: -8 }) + coat(BACK, v, 3, -0.9, 0.45, 52, 28, [0, -0.3, -0.55]);
+  const S = CAPE.map(([lat, t, len, w]) => { const c = Math.sqrt(1 - lat * lat), d: P3 = [c * Math.sin(t), lat, -c * Math.cos(t)]; return spike(BACK, d, len, w, v, [0, -0.55, -0.9]); });
+  return mass([BACK.outline(v)], SPINE, { dx: -10, dy: -8 }) + S.sort((a, b) => a[0] - b[0]).map((q) => q[1]).join('');
 }
 // ---------- the ball he arrives in: the same spines all round a sphere, his tucked face a cream patch with a nose and a
 // shut eye at the front. Drawn round the floor point under him (bone `ball`), turned about its own centre.
 const BALL = new Egg([0, 0, 0], [84, 84, 84]);
 const spot = (F: Frame) => { const a = F.ankle; return [(a[0][0] + a[1][0]) / 2, F.ground] as P2; };
+/** A flat soft cone for the ball: foot at (fx, fy), pointing along angle `a`, the same look as a cape cone. */
+function cone2(fx: number, fy: number, a: number, len: number, w: number): string {
+  const dx = Math.cos(a) * len, dy = Math.sin(a) * len, px = -Math.sin(a) * w, py = Math.cos(a) * w, lit = Math.cos(a) * -0.6 + Math.sin(a) * -0.8 < 0 ? 1 : -1;
+  const P = (u: number, t: number): P2 => [fx + dx * u + px * t, fy + dy * u + py * t];
+  const out = poly(soften([P(-0.05, 1.05), P(0.4, 1.0), P(0.78, 0.58), P(1.04, 0.08), P(1.04, -0.08), P(0.78, -0.58), P(0.4, -1.0), P(-0.05, -1.05)], 5));
+  const body = poly(soften([P(0, 0.9), P(0.4, 0.86), P(0.76, 0.48), P(0.97, 0), P(0.76, -0.48), P(0.4, -0.86), P(0, -0.9)], 4));
+  const half = poly(soften([P(0, lit * 0.86), P(0.4, lit * 0.84), P(0.74, lit * 0.48), P(0.96, 0), P(0.4, 0), P(0, 0)], 4));
+  const tip = poly(soften([P(0.7, 0.4), P(1.0, 0.07), P(1.0, -0.07), P(0.7, -0.4), P(0.64, 0)], 3));
+  return fill(out, INK) + fill(body, SPINE.c) + fill(half, SPINE.hi!) + fill(tip, TIP);
+}
+/** The ball: round, every cone pointing straight out in an even star; the face is a dark gap between two cones with two
+ *  startled eyes in it and the beard hanging out below. */
 function ballArt(F: Frame): string {
-  const v = F.view, [cx, gy] = spot(F), [ox, oy] = v.at(BALL.o), body = mass([BALL.outline(v, 4)], SPINE, { dx: -16, dy: -14 });
-  const tuck = poly(oval(-26, 8, 34, 26, 18, 8)), beard = poly(soften([[-52, 22], [-30, 30], [-6, 24], [-10, 48], [-22, 70], [-30, 58], [-40, 72], [-48, 50]], 6));
-  const eye = (x: number) => fill(poly(oval(x, 0, 9.5, 11, 14)), INK) + fill(poly(oval(x, 0, 7.6, 9.2, 14)), '#FFFFFF') + fill(poly(oval(x + 1, 1.5, 3.4, 3.8, 10)), '#1A0F08') + fill(poly(oval(x - 1.4, -2.4, 1.4, 1.4, 8)), '#FFFFFF');
-  const brow = (x: number, d: number) => `<path d="M${x - 9},${-15 - d} Q${x},${-21} ${x + 9},${-15 + d}" fill="none" stroke="#F4F1EA" stroke-width="4.4" stroke-linecap="round"/>`;
-  const face = mass([tuck], CREAM, { dx: -5, dy: -5 }) + mass([beard], { c: '#F7F4EE', sh: '#B9B2A6', op: 0.4, hi: '#FFFFFF' }, { dx: -4, dy: -4 }) + eye(-40) + eye(-14) + brow(-40, 2) + brow(-14, -2) + fill(poly(oval(-27, 16, 4.5, 3.6, 10)), '#C98A6A');
-  return `<g transform="translate(${(cx - ox).toFixed(1)},${(gy - oy).toFixed(1)})">${body}${coat(BALL, v, 4, -0.85, 0.85, 40, 28, [0, 0, 0], 2)}<g transform="translate(${ox.toFixed(1)},${oy.toFixed(1)})">${face}</g></g>`;
+  const [cx, gy] = spot(F), R0 = 62, N = 14, gapA = 2.25;
+  const core = fill(poly(oval(0, 0, R0 + 6, R0 + 6, 40)), INK) + fill(poly(oval(0, 0, R0 + 2, R0 + 2, 40)), SPINE.sh) + fill(poly(oval(-8, -8, R0 - 10, R0 - 10, 40)), SPINE.c);
+  let back = '', front = '';
+  for (let i = 0; i < N; i++) { const a = (i / N) * Math.PI * 2 + 0.11; back += cone2(Math.cos(a) * (R0 - 14), Math.sin(a) * (R0 - 14), a, 58, 23); }
+  front += `<path d="M${-R0 * 0.62},${-R0 * 0.5} A${R0 * 0.8},${R0 * 0.8} 0 0 1 ${R0 * 0.5},${-R0 * 0.66}" stroke="${SPINE.hi}" stroke-width="9" stroke-linecap="round" fill="none" opacity=".7"/>`;
+  const gx = Math.cos(gapA) * 26, gy2 = Math.sin(gapA) * 18 - 4;
+  const gap = fill(poly(soften([[gx - 36, gy2 - 6], [gx - 18, gy2 - 26], [gx + 18, gy2 - 26], [gx + 36, gy2 - 4], [gx + 26, gy2 + 16], [gx - 26, gy2 + 16]], 10)), '#1B0A20');
+  const eye = (x: number) => fill(poly(oval(x, gy2 - 4, 11, 12.5, 14)), '#FFFFFF') + fill(poly(oval(x + 1.5, gy2 - 3, 3.8, 4.2, 10)), '#1A0F08') + fill(poly(oval(x - 1, gy2 - 6.5, 1.4, 1.4, 8)), '#FFFFFF');
+  const brow = (x: number, d: number) => `<path d="M${x - 9},${gy2 - 18 + d} Q${x},${gy2 - 31} ${x + 9},${gy2 - 18 - d}" fill="none" stroke="#F4F1EA" stroke-width="4.4" stroke-linecap="round"/>`;
+  // the beard bristles out below the gap: startled, the tufts stand apart
+  const bx = gx, by = gy2 + 10, tufts = [[-30, 34, -0.5], [-14, 50, -0.2], [2, 56, 0.05], [18, 46, 0.35], [30, 30, 0.6]];
+  const beard = poly(soften([[bx - 26, by], [bx + 26, by], ...tufts.slice().reverse().flatMap(([x, y], k) => [[bx + x, by + y] as P2, [bx + x - 7, by + y * 0.62 + (k % 2) * 3] as P2])], 4));
+  const face = gap + mass([beard], BEARD, { dx: -4, dy: -4 }) + eye(gx - 14) + eye(gx + 14) + brow(gx - 14, 2) + brow(gx + 14, -2);
+  return `<g transform="translate(${cx.toFixed(1)},${gy.toFixed(1)})">${back}${core}${front}${face}</g>`;
 }
 function crownArt(v: View): string {
-  return mass([CROWN.outline(v, -6)], SPINE, { dx: -8, dy: -6 }) + coat(CROWN, v, 3, -0.55, 0.7, 48, 28, [0, -0.3, -0.6], 0.4);
+  const S = ([[-0.55, -0.7, 64, 30], [-0.75, 0, 72, 32], [-0.55, 0.7, 64, 30]] as const).map(([lat, t, len, w]) => { const c = Math.sqrt(1 - lat * lat), d: P3 = [c * Math.sin(t), lat, -c * Math.cos(t)]; return spike(CROWN, d, len, w, v, [0, 0.1, -1.6]); });
+  return S.sort((a, b) => a[0] - b[0]).map((q) => q[1]).join('');
+}
+
+// ---------- his beard, made big: full and wide down onto his chest, outside the hood (the joke the suit is built round).
+// Head space: the chin near y 46, the face opening ~53 wide; laid on a gently curved sheet in front of the face.
+function beardArt(v: View, s: { up?: number } = {}): string {
+  const curve = (x: number, y: number): P3 => [x, y - 22, 66 - (x * x) / 150 - Math.max(0, y - 60) * 0.2];
+  const outline: P2[] = [[-40, 26], [-54, 44], [-64, 68], [-64, 94], [-54, 116], [-36, 132], [-16, 144], [0, 148], [16, 144], [36, 132], [54, 116], [64, 94], [64, 68], [54, 44], [40, 26], [28, 40], [12, 48], [0, 49], [-12, 48], [-28, 40]];
+  void s;
+  const D = poly(soften(outline.map(([x, y]) => v.at(curve(x, y)) as P2), 14));
+  const strand = (pts: P2[]) => `<path d="M${pts.map((p) => v.at(curve(p[0], p[1])).map((q) => q.toFixed(1)).join(',')).join(' L')}" stroke="#C9C3CC" stroke-width="2.6" stroke-linecap="round" fill="none" opacity=".8"/>`;
+  return mass([D], BEARD, { dx: -6, dy: -7 }) + strand([[-34, 70], [-40, 96], [-36, 112]]) + strand([[-12, 74], [-14, 104], [-10, 124]]) + strand([[14, 74], [16, 104], [12, 124]]) + strand([[36, 70], [42, 96], [38, 112]]);
 }
 
 // ---------- the camera: round-shouldered, old, wooden, on three thin legs; a brass lens. No face: posture only (tilt, lean).
-const CAM_DX = -270, CAM_H = 236;
+const CAM_DX = -255, CAM_H = 206, CS = 0.82;
 const camAt = (F: Frame): V3 => { const [cx, gy] = spot(F); return [cx + CAM_DX, gy - CAM_H, 0]; };
 const WOOD: Tone = { c: '#A9683A', sh: '#5A2C14', op: 0.45, hi: '#D8955E' }, BRASS: Tone = { c: '#D9A441', sh: '#7A5010', op: 0.45, hi: '#FFE08A' };
+const sc = (x: number, y: number, g: string) => `<g transform="translate(${x},${y}) scale(${CS}) translate(${-x},${-y})">${g}</g>`;
 function camArt(F: Frame): string {
   const [x, y] = camAt(F), box = poly(soften([[x - 64, y - 30], [x - 46, y - 54], [x + 40, y - 56], [x + 60, y - 32], [x + 60, y + 36], [x + 42, y + 56], [x - 44, y + 56], [x - 64, y + 34]], 26));
   const bel = poly([[x + 56, y - 34], [x + 84, y - 26], [x + 84, y + 28], [x + 56, y + 36]]), lens = poly(oval(x + 92, y + 1, 16, 28, 20)), glass = poly(oval(x + 96, y + 1, 10, 19, 18));
   const top = poly(soften([[x - 30, y - 50], [x - 22, y - 68], [x + 2, y - 72], [x + 14, y - 50]], 10)), grain = [-30, 2, 30].map((d) => `<path d="M${x - 54},${y + d} Q${x},${y + d - 6} ${x + 52},${y + d + 2}" stroke="#8A5028" stroke-width="2.4" fill="none" opacity=".55"/>`).join('');
   const folds = [0, 1, 2].map((i) => `<path d="M${x + 64 + i * 7},${y - 30 + i * 1.5} V${y + 32 - i * 1.5}" stroke="#2E1A10" stroke-width="2" opacity=".5"/>`).join('');
-  return mass([top], WOOD, { dx: -3, dy: -3 }) + mass([bel], { c: '#3E2A20', sh: '#140A06', op: 0.4, hi: '#6A4A3A' }, { dx: -3, dy: -3 }) + folds + mass([box], WOOD, { dx: -8, dy: -7, inner: grain }) + mass([lens], BRASS, { dx: -4, dy: -4 }) + fill(glass, '#24303A') + fill(poly(oval(x + 93, y - 7, 3.5, 6, 10)), '#FFFFFF', ' fill-opacity=".7"');
+  return sc(x, y, mass([top], WOOD, { dx: -3, dy: -3 }) + mass([bel], { c: '#3E2A20', sh: '#140A06', op: 0.4, hi: '#6A4A3A' }, { dx: -3, dy: -3 }) + folds + mass([box], WOOD, { dx: -8, dy: -7, inner: grain }) + mass([lens], BRASS, { dx: -4, dy: -4 }) + fill(glass, '#24303A') + fill(poly(oval(x + 93, y - 7, 3.5, 6, 10)), '#FFFFFF', ' fill-opacity=".7"'));
 }
 function legsArt(F: Frame): string {
-  const [x, y] = camAt(F), [, gy] = spot(F), top = y + 50;
-  return [[-56, -4], [8, 2], [62, -2]].map(([dx, k]) => `<path d="M${x + k},${top} L${x + dx},${gy}" stroke="#4A2A16" stroke-width="7" stroke-linecap="round"/><path d="M${x + k - 1.5},${top} L${x + dx - 1.5},${gy - 4}" stroke="#A66A3E" stroke-width="2.4" stroke-linecap="round"/>`).join('');
+  const [x, y] = camAt(F), [, gy] = spot(F), top = y + 50 * CS;
+  return [[-50, -4], [8, 2], [54, -2]].map(([dx, k]) => `<path d="M${x + k},${top} L${x + dx},${gy}" stroke="#4A2A16" stroke-width="7" stroke-linecap="round"/><path d="M${x + k - 1.5},${top} L${x + dx - 1.5},${gy - 4}" stroke="#A66A3E" stroke-width="2.4" stroke-linecap="round"/>`).join('');
 }
 function flashArt(F: Frame): string {
   const [x, y] = camAt(F), c = [x + 108, y + 1], rays = Array.from({ length: 8 }, (_, i) => { const a = (i / 8) * Math.PI * 2 + 0.2, L = i % 2 ? 30 : 52; return `<path d="M${(c[0] + Math.cos(a) * 12).toFixed(1)},${(c[1] + Math.sin(a) * 12).toFixed(1)} L${(c[0] + Math.cos(a) * L).toFixed(1)},${(c[1] + Math.sin(a) * L).toFixed(1)}" stroke="#FFF3C4" stroke-width="${i % 2 ? 5 : 7}" stroke-linecap="round" opacity=".9"/>`; }).join('');
-  return fill(poly(oval(c[0], c[1], 26, 26, 20)), '#FFE9A8', ' fill-opacity=".55"') + rays + fill(poly(oval(c[0], c[1], 11, 11, 14)), '#FFFFFF');
+  return sc(x, y, fill(poly(oval(c[0], c[1], 26, 26, 20)), '#FFE9A8', ' fill-opacity=".55"') + rays + fill(poly(oval(c[0], c[1], 11, 11, 14)), '#FFFFFF'));
 }
 // ---------- the print: a white-bordered card; in it a perfect spiky ball with a white beard sticking out
 const PIC: P3 = [0, 0, 0];
@@ -114,9 +155,9 @@ const BR = 112;
 const CURL: Pose = { up: -120, py: 70, press: 0.08, tall: 0.9, hp: -24, hh: 14, a0: 215, b0: 300, a1: -35, b1: 240, lid: 0.9 };
 const Z: Pose = { roll: 0, bend: 0, bend2: 0, twist: 0, px: 0, py: 0, tall: 1, press: 0, hp: 0, hy: 0, hr: 0, x0: 0, y0: 0, x1: 0, y1: 0, heel0: 0, heel1: 0, up: 0, hh: 0, lid: 0 };
 /** 1 Proud: chest forward, chin up, weight on the back leg, front foot turned out; a hand on his beard, the other behind his back. */
-const PROUD: Pose = reach(FRAME, { ...Z, roll: 20, bend: -12, bend2: -14, px: 0, py: -6, tall: 1.06, press: -0.04, hp: 22, hy: -16, x0: -40, x1: 30, heel0: 0 }, [{ at: [-60, 60], z: 40, on: 'world' }, { at: [40, 126], z: -70, on: 'world' }]);
+const PROUD: Pose = reach(FRAME, { ...Z, roll: 20, bend: -12, bend2: -14, px: 0, py: -6, tall: 1.06, press: -0.04, hp: 22, hy: -16, x0: -40, x1: 30, heel0: 0 }, [{ at: [-26, 92], z: 64, on: 'world' }, { at: [40, 126], z: -70, on: 'world' }]);
 /** 5 Looks at the print held at chest height out to the side; head tilted, one brow up. */
-const LOOK: Pose = reach(FRAME, { ...Z, roll: -4, bend: 6, bend2: 4, px: -4, tall: 1.0, hp: 14, hy: -20, hr: 14, x0: -18, x1: 20 }, [{ at: [-92, 96], z: 40, on: 'world' }, { at: [40, 126], z: -70, on: 'world' }]);
+const LOOK: Pose = reach(FRAME, { ...Z, roll: -4, bend: 6, bend2: 4, px: -4, tall: 1.0, hp: 14, hy: -20, hr: 14, x0: -18, x1: 20 }, [{ at: [-74, 84], z: 40, on: 'world' }, { at: [40, 126], z: -70, on: 'world' }]);
 const LOOP = 3;
 const beats: Move[] = [
   { at: 0, in: 0.01, feel: 'snap', to: { ...PROUD, blf: 0, skf: 0, fl: 0, pk: 0, ct: 10 } },
@@ -159,16 +200,19 @@ export const hedgehogR: Costume = {
     ];
   },
   head(f, v, k, s) {
-    const z = (p: P3) => v.z(p), cone: P3[] = [[0, -60, 60], [0, -66, 82], [0, -78, 98], [0, -92, 106]], nose = new Egg([0, -97, 108], [10.5, 9.5, 9]);
+    const z = (p: P3) => v.z(p), cone: P3[] = [[0, -62, 62], [0, -66, 76], [0, -71, 84]], nose = new Egg([0, -60, 76], [8, 7, 6]);
     const ears = [-1, 1].map((d) => { const e = new Egg([d * 54, -84, -6], [11, 11, 6], 0, d * 30); return [z(e.o), mass([e.outline(v)], FUR, { dx: -3, dy: -3, inner: fill(new Egg([e.o[0], e.o[1] + 1, e.o[2] + 3], [6.5, 6.5, 3], 0, d * 30).outline(v), '#E9A98A') })] as [number, string]; });
     const crown = { name: 'crown', on: 'head', svg: crownArt(v), deep: deepEgg(CROWN.o, CROWN.r, v), cell: 8, box: [-240, -260, 480, 300] as [number, number, number, number], fade: 'sp' };
     const [well, face, hood] = HOOD.pieces(f, v, {});
-    const coneD = tube(cone, [26, 21, 15, 10], v, 14), snoutP = { name: 'snout', on: 'head', svg: mass([coneD], { ...CREAM, sh: '#B07A48', op: 0.4 }, { dx: -7, dy: -6 }) + mass([nose.outline(v)], { c: '#2A1810', sh: '#000000', op: 0.4, hi: '#6A4A3A' }, { dx: -2, dy: -2, inner: fill(poly(oval(v.at(nose.o)[0] - 2.5, v.at(nose.o)[1] - 2.5, 2.2, 1.6, 10)), '#FFFFFF', ' fill-opacity=".7"') }), deep: deepEgg([0, -78, 92], [24, 30, 30], v), cell: 8 };
+    void tube; void cone; const snoutP = { name: 'snout', on: 'head', svg: mass([nose.outline(v)], { c: '#2A1810', sh: '#000000', op: 0.4, hi: '#6A4A3A' }, { dx: -2, dy: -2, inner: fill(poly(oval(v.at(nose.o)[0] - 2.5, v.at(nose.o)[1] - 2.5, 2.2, 1.6, 10)), '#FFFFFF', ' fill-opacity=".7"') }), deep: deepEgg([0, -68, 76], [20, 18, 20], v), cell: 8 };
+    const beardP = { name: 'bigBeard', on: 'head', svg: beardArt(v, s), cell: 6, box: [-160, -60, 320, 260] as [number, number, number, number] };
     const earsP = { name: 'ears', on: 'head', svg: ears.sort((a, b) => a[0] - b[0]).map((q) => q[1]).join(''), cell: 10 };
     const eyes: [number, ReturnType<typeof hoodEye>][] = [[z([-40, 0, 58]), hoodEye(EYE, 0, v, k, s)], [z([40, 0, 58]), hoodEye(EYE, 1, v, k, s)]];
     // (turned away, in the tail chase: the back of the hood under its spikes, no face, the snout behind)
     if (z([0, 0, 100]) - z([0, 0, 0]) < -20) return [snoutP, hood, earsP, crown];
-    return [crown, well, face, hood, earsP, ...eyes.sort((a, b) => a[0] - b[0]).flatMap((q) => q[1]), snoutP];
+    void beardP;
+    void eyes; void snoutP;
+    return [crown, well, face, hood, earsP, beardP];
   },
   play: {
     open: 0.01, loop: LOOP, base: { lid: 0, blf: 0, skf: 0, skl: 0, fl: 0, pk: 0, ct: 10, bls: 1, blx: 0, bly: BR, blr: 0 }, beats,
@@ -183,7 +227,7 @@ export const hedgehogR: Costume = {
       P.ball = mat(grown(turned(0), 1, 1), [cx, gy - BR, 0] as V3);
       P.low = mat(grown(turned(0), 1, 1), [cx, gy, 0] as V3);
       P.cam = mat(grown(turned(C.ct / 2), 1, 1), ca);
-      const H = P.hand0; P.pic = mat(grown(turned(0), 1, 1), [H[9] - 22, H[10] - 50, 0] as V3);
+      const H = P.hand0; P.pic = mat(grown(turned(0), 1, 1), [H[9] - 80, H[10] - 74, 0] as V3);
       q.p.blf = C.blf > 0.5 ? 1 : 0; q.p.sp = C.blf > 0.5 ? 0 : 1; q.p.skf = C.skf > 0.5 ? 1 : 0; q.p.skl = 0; q.p.fl = C.fl > 0.5 ? 1 : 0; q.p.pk = C.pk > 0.5 ? 1 : 0; q.p.blb = 0;
     },
   },
