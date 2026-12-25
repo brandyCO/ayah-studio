@@ -112,8 +112,8 @@ const LOOK_C: Pose = { hy: -2, hr: -3, hp: 14, hh: -6, px: 2, roll: -1, twist: -
 const THINK: Pose = { hy: 2, hr: 6, hp: 6, hh: 1, px: -3, roll: -2, twist: -2, bend: 1, bend2: 1, tall: 1, press: 0, x1: 6, heel0: 0, heel1: 0, a0: 2, b0: 284, a1: 10, b1: 330, w1: 0, rsl: -3 };
 const CROUCH: Pose = { hy: 2, hr: 4, hp: 5, hh: 2, px: -6, roll: -3, twist: -4, bend: 7, bend2: 4, tall: 0.94, press: 0.07, x1: 6, heel0: 0, heel1: 0, a0: 140, b0: 120, a1: 16, b1: 336, rsl: -6 };
 const LUNGE: Pose = { hy: 6, hr: 12, hp: 12, hh: -3, px: 24, py: -10, roll: 13, twist: 15, bend: -6, bend2: -6, tall: 1.09, press: -0.04, x1: 28, heel0: 55, y0: -26, x0: -10, heel1: 0, a0: 186, b0: 178, a1: -58, b1: 318, w1: -14, rsl: 24 };
-const LAND: Pose = { hy: 6, hr: 10, hp: 2, hh: 3, px: 7, py: 2, roll: 4, twist: 6, bend: 7, bend2: 4, tall: 0.94, press: 0.08, x1: 18, heel0: 0, y0: 0, x0: -4, a0: 150, b0: 125, a1: -30, b1: 330, w1: 0, rsl: 15 };
-const SHOW: Pose = { hy: 0, hr: 2, hp: 2, hh: 0, px: 0, py: 0, roll: 0, twist: -2, bend: -2, bend2: -3, tall: 1.03, press: -0.01, x1: 6, x0: 0, heel0: 10, heel1: 10, a0: 200, b0: 248, a1: 12, b1: 318, w1: 8, rsl: 6 };
+const LAND: Pose = { hy: 6, hr: 10, hp: 2, hh: 3, px: -4, py: 2, roll: 3, twist: 4, bend: 7, bend2: 4, tall: 0.94, press: 0.08, x1: 8, heel0: 0, y0: 0, x0: -4, a0: 150, b0: 125, a1: -30, b1: 330, w1: 0, rsl: 15 };
+const SHOW: Pose = { hy: 0, hr: 2, hp: 2, hh: 0, px: -11, py: 0, roll: -1, twist: -4, bend: -2, bend2: -3, tall: 1.03, press: -0.01, x1: 0, x0: 0, heel0: 10, heel1: 10, a0: 200, b0: 248, a1: 12, b1: 318, w1: 8, rsl: 6 };
 const BODY_LAGS = leads(0, 0.05, 0.1);
 
 const beats: Move[] = [
@@ -148,6 +148,8 @@ const beats: Move[] = [
 /** The disc swings after the arm and goes past: a kick at each sudden move (degrees), dying away. */
 const KICKS: [number, number][] = [[T.look + 0.1, 7], [T.back + 0.1, 5], [T.find + 0.05, -13], [T.find2 + 0.1, 6], [T.lunge + 0.12, -16], [T.caught + 0.02, 9], [T.land + 0.05, 7], [T.show + 0.1, -6]];
 
+/** How big the caught star is in the disc's middle. */
+const HELD = 1.06;
 const TRAIL = 6, JUMPS = [T.away + 0.1, T.turn + 0.2, T.bolt];
 /** The star's own little life: it crouches before a hop, lands with a squash and a bounce, and pops in with one. */
 function squash(t: number) {
@@ -166,7 +168,7 @@ function squash(t: number) {
 /** Where the star is at time t (picture units) and how bright. */
 function starAt(t: number, disc: P2): { p: P2; k: number } {
   const jump = (a: P2, b: P2, t0: number, d = 0.16, h = 30): P2 => { const u = soft((t - t0) / d); return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - Math.sin(Math.PI * u) * h]; };
-  const on: P2 = [disc[0] + 5, disc[1] - 3];
+  const on: P2 = [disc[0], disc[1]];
   if (t < T.pop) return { p: SA, k: 0 };
   if (t < T.away + 0.1) return { p: SA, k: Math.min(1, (t - T.pop) / 0.2) };
   if (t < T.turn + 0.2) return { p: jump(SA, SB, T.away + 0.1), k: 1 };
@@ -185,7 +187,7 @@ export const astronomer: Costume = {
   film: { bg: 'C9788A', at: [0, 8], high: 470 },
   own(F) {
     const D = discAt(F), c: V3 = [D.c[0], D.c[1], 0];
-    return { disc: { on: 'hand1', at: c }, alid: { on: 'disc', at: c }, lidU: { on: 'disc', at: c }, lidL: { on: 'disc', at: c }, star: { on: 'world', at: STAR0 }, ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`tr${i}`, { on: 'world', at: STAR0 }])) };
+    return { disc: { on: 'hand1', at: c }, alid: { on: 'disc', at: c }, lidU: { on: 'disc', at: c }, lidL: { on: 'disc', at: c }, held: { on: 'disc', at: c }, star: { on: 'world', at: STAR0 }, ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`tr${i}`, { on: 'world', at: STAR0 }])) };
   },
   body(f, F, k) {
     const v = F.view, B = ROBE, bodyD = B.outline(v, 48, HEM), deepB = deepLathe(B, v), shade = headShade(f, v, F.pose, 2, 10), legs = F.pose.legs, D = discAt(F);
@@ -217,8 +219,7 @@ export const astronomer: Costume = {
       HEAD,
       ...(near === 1 ? arm(1) : []), ...(near === 0 ? arm(0) : []),
       ...disc,
-      ...k.hand(1, { part: 'front', tone: RING_HAND }).map((q) => ({ ...q, name: `${q.name}Over`, fade: 'hf' }) as Piece),
-      { name: 'star2', svg: starArt(false), on: 'star', cell: 20, placed: true, fade: 'stf', box: [STAR0[0] - 42, STAR0[1] - 42, 84, 84] },
+      { name: 'star2', svg: big(c, `<g transform="translate(${n(c[0])} ${n(c[1])}) scale(${HELD}) translate(${-STAR0[0]} ${-STAR0[1]})">${starArt(false)}</g>`), on: 'held', cell: 30, placed: true, fade: 'stf', box: bigBox(c, c[0] - 46, c[1] - 46, 92, 92) },
     ];
   },
   head(f, v) {
@@ -270,7 +271,8 @@ export const astronomer: Costume = {
       p.rs = Math.max(-26, Math.min(26, ((C.rsl ?? 0) - (C.px ?? 0)) * 1.5)); p.eo = Math.max(0, Math.min(1, C.eo)); p.lv = C.eo < 0.985 ? 1 : 0;
       const s = starAt(t, [pos[0], pos[1]]), tw = 1.3 + 0.1 * Math.sin(t * 9) * s.k, sq = squash(t), Z = (x: number) => Math.max(0.001, x);
       const held = t >= T.caught && t < T.rest + 0.35, g = 1 - 0.32 * soft(Math.min(1, (t - T.caught) / 0.25)) * (t > T.caught ? 1 - soft(Math.max(0, t - T.rest) / 0.5) : 0);
-      P.star = mat(grown(turned(Math.sin(t * 2) * 8 + sq.spin), Z(tw * g * s.k * sq.x), Z(tw * g * s.k * sq.y)), [s.p[0], s.p[1] - sq.lift, 0]); p.stv = s.k > 0.01 && !held ? 1 : 0; p.stf = held ? 1 : 0; p.hf = C.sh > 0.001 ? 0 : 1; p.hb = (p.rs ?? 0) * 0.5;
+      P.star = mat(grown(turned(Math.sin(t * 2) * 8 + sq.spin), Z(tw * g * s.k * sq.x), Z(tw * g * s.k * sq.y)), [s.p[0], s.p[1] - sq.lift, 0]); p.stv = s.k > 0.01 && !held ? 1 : 0; p.stf = held ? 1 : 0;
+      { const d = t - T.caught, b = d > 0 && d < 0.32 ? 1 + 0.16 * Math.sin((Math.PI * d) / 0.32) : 1; P.held = mat(mul(rot, [b, 0, 0, 0, b, 0, 0, 0, b]), pos); } p.hb = (p.rs ?? 0) * 0.5;
       // (a trail of light behind it while it moves)
       for (let i = 0; i < TRAIL; i++) { const b = starAt(t - 0.035 * (i + 1), [pos[0], pos[1]]), d = Math.hypot(b.p[0] - s.p[0], b.p[1] - s.p[1]), k = Math.min(1, d / 14) * s.k * (1 - i / TRAIL); P[`tr${i}`] = mat(grown(turned(0), Z(k * (1 - i * 0.12)), Z(k * (1 - i * 0.12))), [b.p[0], b.p[1], 0]); }
     },
