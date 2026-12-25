@@ -14,7 +14,7 @@ const SLIPPER: Tone = { c: '#F6C64F', sh: '#A8641A', op: 0.42, hi: '#FFE89A' }, 
 const PAPER = '#D3EEF5', STAR = '#FFE38A', INK = '#2B2153';
 
 /** The gown: a short neck, small shoulders, then one smooth bell of night down to just above her ankles. */
-const GOWN = new Lathe([[62, 22, 20], [72, 32, 29, 0, 0], [86, 38, 34, 0, 1], [104, 46, 41, 0, 2], [126, 56, 50, 0, 3], [146, 70, 62, 0, 3], [162, 86, 76, 0, 3], [170, 94, 82, 0, 2], [175, 0, 0]]);
+const GOWN = new Lathe([[62, 22, 20], [72, 32, 29, 0, 0], [86, 38, 34, 0, 1], [104, 46, 41, 0, 2], [126, 56, 50, 0, 3], [146, 70, 62, 0, 3], [162, 86, 76, 0, 3], [176, 96, 84, 0, 3], [188, 102, 88, 0, 2], [193, 0, 0]]);
 /** The hood: round and snug round her face, so her face is big in it. */
 const SHELL = new Lathe([[-104, 0, 0, 0, -4], [-100, 24, 23, 0, -4], [-86, 44, 42, 0, -3], [-60, 60, 58, 0, -2], [-20, 68, 64, 0, 0], [22, 68, 62, 0, 1], [46, 60, 54, 0, 2], [58, 50, 44, 0, 2], [64, 38, 34, 0, 2], [66, 26, 24, 0, 2]]);
 /** Her collar: a ring of gold petals round the neck, its points falling over the gown. */
@@ -134,11 +134,11 @@ export const crescent2: Costume = {
   id: 'crescent2', who: { body: 3, skin: 1, hair: 4, hairC: 0, head: 0, beard: 0 }, stance: STANCE, heads: [0, 30], swaps: [15], film: { bg: '7A72C8', at: [-40, 0], high: 520 },
   own: (F) => ({ moon: { on: 'head', at: F.inHead(ROOT)[0] }, bed: { on: 'world', at: [0, 0, 0] } }),
   body(f, F, k) {
-    const v = F.view, legs = F.pose.legs, L = legTube([13, 12, 11, 10, 10]), D = legs.map((q) => tube(L.pts(q), L.w, v, 9)), hemAt = (th: number) => 170 - 7 * Math.max(0, Math.cos(((th + v.deg - 50) * Math.PI) / 180)) + 3 * Math.sin((3 * (th + v.deg) * Math.PI) / 180), gown = GOWN.outline(v, undefined, hemAt);
+    const v = F.view, legs = F.pose.legs, L = legTube([13, 12, 11, 10, 10]), D = legs.map((q) => tube(L.pts(q), L.w, v, 9)), hemAt = (th: number) => 188 - 7 * Math.max(0, Math.cos(((th + v.deg - 50) * Math.PI) / 180)) + 3 * Math.sin((3 * (th + v.deg) * Math.PI) / 180), gown = GOWN.outline(v, undefined, hemAt);
     // (stars on the night of her gown, a gold hem)
     const stars = [[-30, 112, 15], [28, 148, 10], [6, 94, 5.5], [-46, 150, 7]].map(([x, y, r]) => fill(star(x, y, r), STAR)).join('');
     const light = fill(poly(oval(40, 96, 22, 40, 30, -16)), '#6E78D8', ' fill-opacity=".8"');
-    const folds = [[-28, 108, -40, 176], [18, 112, 30, 178], [52, 128, 70, 176]].map(([x0, y0, x1, y1]) => `<path d="M${x0},${y0}Q${x0 - 2},${(y0 + y1) / 2} ${x1},${y1}" stroke="${NIGHT.sh}" stroke-opacity=".75" stroke-width="5" fill="none" stroke-linecap="round"/>`).join('');
+    const folds = [[-28, 108, -42, 192], [18, 112, 32, 194], [52, 128, 74, 192]].map(([x0, y0, x1, y1]) => `<path d="M${x0},${y0}Q${x0 - 2},${(y0 + y1) / 2} ${x1},${y1}" stroke="${NIGHT.sh}" stroke-opacity=".75" stroke-width="5" fill="none" stroke-linecap="round"/>`).join('');
     const hem = `<path d="${GOWN.ring((th) => hemAt(th) - 7, v)}" stroke="${GOLD.c}" stroke-width="7" fill="none"/>`;
     const far = F.far, near = F.near, foot = (i: 0 | 1) => k.foot(i, padFoot(k, i, SLIPPER, '#C8841E', { toes: [[0, 15]] }));
     // (the moon: drawn as it stands on her head; it moves on a bone of its own)
@@ -161,7 +161,7 @@ export const crescent2: Costume = {
     const hs = [[-36, -62, 12], [30, -22, 5]].map(([th, y, r]) => { const p = SHELL.pt(th - v.deg, y); return SHELL.face(th - v.deg, y, v) > 0.5 ? fill(star(v.x(p), y, r), STAR) : ''; }).join('');
     // (the moon's light on her hood: one clear pale-blue plane along the side that faces it, following the hood's form)
     const o = SHELL.outline(v), ev = ' fill-rule="evenodd"';
-    const glow = inside(shift(o, -12, 4), fill(o + shift(o, -38, 14), '#93A6F2', ev) + fill(o + shift(o, -20, 8), '#C9D6FF', ev));
+    const glow = inside(shift(o, 12, 4), fill(o + shift(o, 38, 14), '#93A6F2', ev) + fill(o + shift(o, 20, 8), '#C9D6FF', ev));
     const [well, face, hood] = HOOD.pieces(f, v, { on: glow + hs });
     return [well, face, hood];
   },
