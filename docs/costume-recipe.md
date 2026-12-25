@@ -387,3 +387,27 @@ Each action, as they draw it:
 - **Feet and weight:** `kit/steps.ts`. `...step(1, at, 14)` is one real step (heel off, over, down on the heel, flat); `step(1, at, 10, { y: 30 })`
   keeps the foot up in the air; `weight(0)` puts him on one leg, `windUp(at, x)` dips before he goes. A foot held up in the resting pose: `play.base:
   { y1: -24, heel1: 30 }`. The knee bends the way it is drawn in the stance: put it 6 to 10 in front of the line from hip to ankle and it always bends forward.
+
+## 15. Learned on the olive, the lion and the oryx (round 2)
+
+**Story**
+- **Every beat has a cause that can be seen, and a second character that wants something else.** The olive wants a rest, the bird wants the olive; the oryx
+  wants the butterfly, he wants to be looked at. The hood's own eyes, ears and nose carry the second part (`own` bone `crown` on the head, `watch`).
+- **What the costume weighs pulls him.** The horns go first (`lag: PULLED`): then his head, his back, his hips, and only then a foot, which has to catch him.
+  A tilt of the head alone is not weight.
+- A thing that falls or flies aims at a fixed place (the tip of a horn: `place(K.horn1.m[last], …)`), in an arc; it comes in from outside the frame and leaves it.
+
+**Drawing**
+- **Skin has an outline too:** `k.hand(i, { tone: { c, sh, op: 0.95, ink: '#7E3A2C', inkW: 1.5 } })`. Without it a hand on a light cloth is a brown blob at phone size.
+- **A hand that holds a cloth** is a shape of its own (`shapes: { hold: … }`, from `fist`: `over` thumb along the edge, four fingers closed over it) and the cloth's
+  edge runs through it, not past it.
+- **Two whites lie one step apart:** the lower cloth is a tone of its own (`WOOL`), or hood and coat melt at the shoulders.
+- **An edge is one clean line with one shadow under it.** Waves along a hem need the front and the back to be the same function of the picture's x.
+- **What turns together has one depth.** A long nose drawn in two pieces (over and under an eye) gives both the same `deep`, taken along its middle line; two
+  different eggs come apart as soon as it nods.
+- `deepLathe(L, v, 0.84)` for a coat: its edge stays smooth when he twists. Leave out a cloth's far outside if all that is seen of it is a line.
+- `clothCuff(… { long: 16, back: 11 })`: no wrist shows behind the cuff. Sleeves have 96 columns: a sharp elbow stays round.
+- Legs start well inside the body and run thin into the foot; short fat ones hang like stockings (`F.bag(i, 0.26, 6)`). A lifted hoof: `heel` 0 to 15, more
+  and it comes away from the ankle.
+- A lid is lighter than the patch round the eye; `hoodEye` draws the lashes of a shut eye by itself (param `shut0`, `shut1`: `watch` sets them).
+- `pin1: 0` before a hand leaves the place it holds, and back to 1 where it returns.

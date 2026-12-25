@@ -79,7 +79,7 @@ export function hoodEye(e: EyeSpec, i: 0 | 1, v: View, k: Kit, s: number): Piece
   const parts: Piece[] = [{ name: `ball${i}`, svg: mass([D], e.ball, { dx: -8 * u, dy: -7 * u }), deep, on }];
   if (fc <= -0.3) return parts;
   const ly = y, seen = (look: number) => { const ix = x + look * 7 * u * q, iris = poly(oval(ix, y + 3 * u, w * 0.62, h * 0.7, 40)); return inside(D, fill(white, e.white ?? '#FFF8EA') + inside(white, fill(iris, e.iris) + fill(poly(oval(ix, y + 3 * u, w * pw, h * ph, 36)), '#2A1414') + fill(poly(oval(ix - w * 0.26, y + 2.5 * u, 3.4 * u * q, 3.6 * u, 24)), '#fff') + fill(`M${n2(x - 40)},${n2(y - 44)}H${n2(x + 40)}V${n2(ly - 4 + dr * 2)}Q${n2(x)},${n2(ly + 14 * u)} ${n2(x - 40)},${n2(ly - 4 - dr * 2)}Z`, e.ball.sh, ' fill-opacity=".34"'))); };
-  const out = Math.sign(v.x([d, 0, 0]) || d), wq = e.w * (0.35 + 0.65 * q), awake = (look: number) => {
+  const out = Math.sign(v.x([d, 0, 0]) || d), wq = e.w * (0.35 + 0.65 * q), X0 = (k: number) => x + out * k * wq, awake = (look: number) => {
     const X = (k: number) => x + k * wq, ix = x + look * 5 * u * q, iy = y + 0.5 * u, D1 = poly(soften([[X(-1), y + 1], [X(-0.7), y - h * 0.86], [X(out * 0.1), y - h * 1.04], [X(0.74), y - h * 0.8], [X(1), y + 0.5], [X(0.66), y + h * 0.86], [x, y + h], [X(-0.66), y + h * 0.84]], 7));
     const dot = (c: string, a: number, b: number, dx: number, dy: number, o = '') => fill(poly(oval(ix + dx, iy + dy, a, b, 36)), c, o), lash = fill(leaf(soften([[X(-out), y + 2 * u], [X(-out * 0.72), y - h * 0.9], [X(out * 0.15), y - h * 1.06], [X(out * 0.84), y - h * 0.74], [X(out * 1.1), y - h * 0.22]], 10), 5.4 * u * (0.55 + 0.45 * q), true), e.ink);
     return inside(D, fill(D1, e.white ?? '#FFF9EE') + inside(D1, dot(e.iris, wq * 0.78, h * 0.84, 0, 0) + dot(e.open!.glow, wq * 0.6, h * 0.36, 0, h * 0.32) + dot(e.open!.pupil, wq * 0.42, h * 0.5, 0, 0) + dot('#FFFFFF', 4.6 * u * (0.5 + 0.5 * q), 5 * u, -wq * 0.3, -h * 0.34) + dot('#FFFFFF', 2 * u, 2.2 * u, wq * 0.32, h * 0.3, ' fill-opacity=".85"')) + lash);
@@ -88,6 +88,8 @@ export function hoodEye(e: EyeSpec, i: 0 | 1, v: View, k: Kit, s: number): Piece
   // (its lid: a cloth that comes down over the ball, its edge a soft curve)
   const ox = v.x(o), R = e.r + 0.4, edge = (X: number, lid: number) => { const t = (X - x + 44 * u) / (88 * u), a = y - h + 2 * h * lid - 9 * u, m = dr * 2.4; return (1 - t) ** 2 * (a - m) + 2 * t * (1 - t) * (a + 18.5 * u) + t * t * (a + m); };
   parts.push(skin(`lid${i}@${s}`, { svg: `<rect x="-1" y="-1" width="22" height="22" fill="${e.lid}"/><rect x="-1" y="-1" width="9" height="22" fill="${e.lit}"/>`, box: [0, 0, 20, 20] }, k.F.bones, new View(k.F.turns[s]), { cols: 30, rows: 3, deep, hold: () => [[on, 1]], when: k.F.heads.length > 1 ? { by: 'head', is: s } : undefined, keys: { by: 'lid', at: Array.from({ length: 14 }, (_, j) => j / 13), to: (t, a, b) => { const X = ox - R + 2 * R * a, Y = Math.sqrt(Math.max(0, R * R - (X - ox) ** 2)), top = o[1] - Y, low = Math.max(top, Math.min(o[1] + Y, edge(X, t))); return [X, top + (low - top) * b]; } } }));
+  // (shut: the lashes of the closed lid, a curve that hangs)
+  parts.push({ name: `shut${i}`, svg: inside(D, fill(leaf(soften([[X0(-1.06), y + h * 0.16], [X0(-0.5), y + h * 0.62], [X0(0.3), y + h * 0.68], [X0(1.1), y + h * 0.1]], 10), 5 * u * (0.55 + 0.45 * q), true), e.ink)), deep, on, cell: 12, when: { by: `shut${s}`, is: 1 } });
   if (e.open) return parts;
   const rim = fill(leaf(soften([[x - w * 1.12, ly - 4.4 * u - dr], [x, ly + 2.4 * u], [x + w * 1.12, ly - 4.4 * u + dr]], 10), 7.4 * u, true), e.ink);
   parts.push({ name: `rim${i}`, svg: rim, deep, on, morph: [{ by: 'rim', d: () => [0, 2 * h, 0] }], cell: 12 });
@@ -96,7 +98,7 @@ export function hoodEye(e: EyeSpec, i: 0 | 1, v: View, k: Kit, s: number): Piece
 /** Where its eyes look and when they blink (a costume's `own` calls it). */
 export function watch(q: Now, looks: Track<number>, blinks: number[], lid = q.C.lid ?? 0) {
   const { t, p, F } = q, shut = Math.max(0, ...blinks.map((b) => 1 - Math.min(1, Math.abs(t - b) / 0.07))), l = Math.min(1, Math.max(0, mix(lid, 1, shut ** 0.6))), look = since(looks, t);
-  F.heads.forEach((_, s) => { p[`look${s}`] = s === p.head ? look : -1; }); p.lid = l; p.rim = l - 0.5;
+  F.heads.forEach((_, s) => { p[`look${s}`] = s === p.head ? look : -1; p[`shut${s}`] = s === p.head && l > 0.9 ? 1 : 0; }); p.lid = l; p.rim = l - 0.5;
 }
 
 // ---------- cuffs and feet
@@ -108,9 +110,9 @@ export function woolCuff(k: Kit, i: 0 | 1, t: Tone, o: { c?: number; open?: numb
   return { name: `wool${i}`, svg: mass([poly([...top, ...low])], t, { dx: -99, dy: 0, lit: [shift(poly([...top, T(16 * q, c), T(16 * q, -c)]), -10 * q, -5 * q)] }), on: `fore${i}`, cell: 40, placed: true };
 }
 /** A cloth cuff: a band on the sleeve's end, a wider cuff standing out of it with its own trim along the edge, the hand coming out under it. */
-export function clothCuff(k: Kit, i: 0 | 1, o: { tone: Tone; trim: string; w: [number, number]; long: number; band?: { tone: Tone; w: number; long: number }; name?: string }): Piece {
+export function clothCuff(k: Kit, i: 0 | 1, o: { tone: Tone; trim: string; w: [number, number]; long: number; back?: number; band?: { tone: Tone; w: number; long: number }; name?: string }): Piece {
   const [, e, W0] = k.F.arms[i], q = k.F.k, a = Math.atan2(W0[1] - e[1], W0[0] - e[0]), ux = Math.cos(a), uy = Math.sin(a), op = openTo(k, i), T = (l: number, w: number): P2 => [W0[0] + (ux * l - uy * w) * q, W0[1] + (uy * l + ux * w) * q];
-  const ring = (l: number, w: number) => Array.from({ length: 13 }, (_, j): P2 => { const y = -w + (2 * w * j) / 12; return T(l - op * w * 0.62 * (1 - (y / w) ** 2), y); }), tube1 = (l0: number, l1: number, w0: number, w1: number) => poly([...ring(l0, w0), ...ring(l1, w1).reverse()]), b = o.band, from = b ? b.long - 2 : 0, c = tube1(from - 2, from + o.long, o.w[0], o.w[1]), B = b ? tube1(-3, b.long, b.w * 0.97, b.w) : '';
+  const ring = (l: number, w: number) => Array.from({ length: 13 }, (_, j): P2 => { const y = -w + (2 * w * j) / 12; return T(l - op * w * 0.62 * (1 - (y / w) ** 2), y); }), tube1 = (l0: number, l1: number, w0: number, w1: number) => poly([...ring(l0, w0), ...ring(l1, w1).reverse()]), b = o.band, from = b ? b.long - 2 : 0, c = tube1(from - (o.back ?? 2), from + o.long, o.w[0], o.w[1]), B = b ? tube1(-3, b.long, b.w * 0.97, b.w) : '';
   return { name: o.name ?? `cuff${i}`, svg: mass([c], o.tone, { dx: -3.4, dy: -3.4, cast: [shift(B, ux * 3, uy * 3)] }) + line(poly(ring(from + o.long - 1.3, o.w[1] - 0.6), false), o.trim, 3 * q) + (b ? mass([B], b.tone, { dx: -3.4, dy: -3.2 }) : ''), on: `fore${i}`, cell: 40, placed: true };
 }
 /** How open to us a sleeve's end is: whether its hole is seen (above 0) or its hand comes over it. */
