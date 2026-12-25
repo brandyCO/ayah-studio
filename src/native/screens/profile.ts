@@ -1,31 +1,36 @@
-// Profiles built by the phone (docs/native.md): the Me tab (your own profile with your wardrobe, gifts and doors) and
-// any player's page opened over a screen (sid `profile`). From the Ranks data kept on the phone, then the server's
-// answer; Follow, Add friend, Accept, the "what others see" switches call the same functions as the web page.
+// Profiles built by the phone (docs/native.md): the Me tab (your own profile) and any player's page opened over a screen
+// (sid `profile`). From the Ranks data kept on the phone, then the server's answer; Follow, Add friend, Accept, the "what
+// others see" switches call the same functions as the web page.
+//
+// Laid out as Duolingo's profile, measured on Marwan's screenshots at a 390 dp phone (24 Dec, "the way profile screen is"):
+// the name as the title with plain icons, the character large on a pale band of its own colour (~200 dp, the figure ~186 dp
+// tall standing on the band's foot), then white space instead of cards: a caps identity line, three plain counts, one wide
+// chunky button (46 dp, 14 dp corners, 2 dp outline, 4 dp foot) beside a square one, caps section labels (15 dp, heavy,
+// muted) ~28 dp apart over bordered tiles (2 dp, 16 dp corners) and big badges (72 dp). docs/style.md, "Profile".
 import { colN, row, safe, type N } from '../nativeUi';
-import '../../ui/friends.css';
-import { cssBox } from '../tokens';
-import { Taps, alpha, bar, card, drawn, drawnDone, drawnLater, drawnReady, iconArt, imageArt, iconBtn, img, look, mix, surface, svgArt, topBar, tx, ui, signInHero, type Built, type Look } from './base';
-import { SHOW, answerFriend, askFriend, followPlayer, myFlag, myShow, peekProfile, rankProfile, removeFriend, sendProfile, tierOf, unfollowPlayer, type Profile, type Row, type ShowKey } from '../../together/ranks';
+import { nativeSheet } from '../kit';
+import { Taps, alpha, bar, card, drawn, drawnDone, drawnLater, drawnReady, iconArt, imageArt, img, look, mix, surface, svgArt, tx, ui, signInHero, type Built, type Look, SEP } from './base';
+import { SHOW, answerFriend, askFriend, followPlayer, friendInvite, friendInviteLink, myFlag, myShow, peekKept, peekProfile, rankProfile, removeFriend, sendProfile, tierOf, unfollowPlayer, type Friends, type Profile, type Row, type ShowKey } from '../../together/ranks';
 import { account } from '../../cloud/auth';
 import { BADGES, badgeStates } from '../../data/badges';
 import { streak, stats } from '../../data/journey';
-import { levelLabel, levelProgress, myXp } from '../../data/xp';
-import { wallet } from '../../data/garden';
+import { levelProgress, myXp } from '../../data/xp';
 import { ft } from '../../i18n/friends';
 import { rt, type RankKey } from '../../i18n/ranks';
 import { mpt } from '../../i18n/mePages';
-import { nt } from '../../i18n/notifs';
-import { t } from '../../i18n';
+import { dir, locale, t } from '../../i18n';
 import '../../i18n/late'; // the English strings outside the first page
 import { myFigureCode } from '../../ui/actor';
+import type { StageActor } from '../stageActor';
+import { figPic } from './peopleParts';
 import { haptic, toast } from '../../ui/dom';
 
 const TIER_RING = ['#ffc47a4c', '#ffa9b0f2', '#ff5fcfc0', '#ffe891aa', '#fff2c14e'];
-const num = (n: number) => n.toLocaleString();
-const STAR = '<path d="M12 2.5l2.8 6.1 6.7.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.7-.8z" fill="currentColor"/>';
-
-/** The profile's look (friends.css `.fr-dc`): a deep night tinted with the league's colour, glassy cards, white text. */
+const num = (n: number) => n.toLocaleString(locale());
 const tcOf = (tier: number) => TIER_RING[tier] ?? TIER_RING[0];
+// His measurements (dp): side margin, room between sections, the band and the figure on it.
+const SIDE = 16, SEC = 28, BAND = 200, ROOM_H = 260, FIG_W = 156, FIG_H = 194, BIG_W = 196, BIG_H = 244;
+
 const lastPic = new Map<string, string>();
 /** A picture whose key changed (the league's colour came in with the server's answer) keeps showing the one before
  *  until its own is on the phone (QA 12 Dec: the avatar went to an empty disc for seconds on a slow phone). */
@@ -37,200 +42,445 @@ function steady(slot: string, key: string, paint?: () => void): string {
   void drawnDone(key).then((ok) => { if (!ok) return; lastPic.set(slot, key); if (shown !== key) paint?.(); });
   return shown;
 }
-/** The profile's colours. Dark: as `.fr-dc` (deep night tinted with the league, glassy cards, white text). Light (QA run
- *  203: the cards stayed night navy on a light app): a pale sky of the league's colour, white cards, the app's own text. */
-interface Pal { dark: boolean; text: string; muted: string; card: string; cardLine: string; soft: string; h3: string; chip: string; chipEdge: string; chipText: string; pill: string; bg: string; top: string; topBtn: string }
-const DARK: Pal = { dark: true, text: '#ffffffff', muted: '#adffffff', card: '#6b0a0618', cardLine: '#14ffffff', soft: '#12ffffff', h3: '#99ffffff',
-  chip: '#1affffff', chipEdge: '#59000000', chipText: '#ffffffff', pill: '#24ffffff', bg: '#ff0e0a1c', top: '#ff0f0a1f', topBtn: '#59000000' };
-let PP: Pal = DARK;
-const palOf = (L: Look): Pal => (L.dark ? DARK : { dark: false, text: L.text, muted: L.muted, card: '#ffffffff', cardLine: alpha(L.text, 0.09), soft: alpha(L.text, 0.05), h3: L.muted,
-  chip: '#ffffffff', chipEdge: alpha(L.text, 0.16), chipText: L.text, pill: alpha(L.text, 0.07), bg: L.bg, top: L.bg, topBtn: alpha(L.text, 0.07) });
-/** Sets the palette for this paint and gives the look the cards are laid out with. */
-function profLook(L: Look): Look { PP = palOf(L); return { ...L, dark: PP.dark, text: PP.text, muted: PP.muted, card: PP.card, soft: PP.soft, line: PP.cardLine, bg: PP.bg }; }
-/** The page behind the profile (`.fr-dc` background), top → bottom. */
-export const profileSky = (tier: number, L?: Look): [number, string][] => {
-  const P = L ? palOf(L) : PP;
-  return [[0, skyTop(tier, P)], [0.7, P.bg], [1, P.bg]];
-};
-/** The sky's top: also the ring round the avatar, so the disc sits in the page's own colour. */
-const skyTop = (tier: number, P: Pal = PP) => (P.dark ? mix('#ff120b26', tcOf(tier), 0.3) : mix(tcOf(tier), P.bg, 0.16));
-/** `.fr-box`: a glass card with a hairline inside (light: a white card). */
-const box = (o: Partial<N>, ...kids: (N | null | false | undefined)[]) => colN({ r: 18, p: [14, 14, 14, 14], gap: 10, bg: PP.card, bd: [1, PP.cardLine], ...o }, ...kids);
-/** `.fr-box > h3`: a small spaced capital heading. */
-const h3 = (s: string) => tx(s.toUpperCase(), 12, PP.h3, { wt: 900, ls: 1 });
-/** `.fr-dc .chip` (on: the league's colour). */
-// `.fr-dc .chip`: a glassy chip on the dark page (rgba(255,255,255,.1), a dark 3 px edge); `.on` in the league's colour.
-// Laid out as the kit's own chip (a column centring one row), so the label always sits inside its pill.
-const dchip = (label: string, tap: string, on = false, tc = '#ff6c5ce7', pre: N | null = null, o: Partial<N> = {}) =>
-  colN({ p: [8, 14, 8, 14], r: 99, fit: true, al: 'c', jc: 'c', tap, label, bg: on ? tc : PP.chip, edge: [3, on ? mix(tc, '#ff000000', 0.55) : PP.chipEdge], ...(on || PP.dark ? {} : { bd: [1, PP.cardLine] as [number, string] }), ...o },
-    pre ? row({ gap: 6, al: 'c', fit: true }, pre, tx(label, 14, on ? '#ffffffff' : PP.chipText, { wt: 800 })) : tx(label, 14, on ? '#ffffffff' : PP.chipText, { wt: 800 }));
 
-/** The profile's own pieces: [hero, …cards]: banner + avatar, name, counts, level, actions, stats, room, badges, trophies, (yours) what others see. */
-async function profileKids(tp: Taps, L0: Look, p: Profile, o: { mine: boolean; guest?: boolean; change: (next: Profile) => void; refresh: () => void; paint: () => void; buttons?: N | null }): Promise<N[]> {
-  const L = profLook(L0);
+/** The profile's banner, the page's own look kept (coordinator 24 Dec, "use his banner"): the league's colour deepening down
+ *  a 160° slope, a light from the top right and a faint khatam pattern, behind the title and the character. One drawing
+ *  from the screen's top to the band's foot, cut in two pictures: the title bar's slice and the band's (so they meet
+ *  exactly at rest and the title bar keeps its slice while the page scrolls under it). The ink: deep night, which reads
+ *  on every league's colour (≥ 4:1 on the deepest, clay). */
+export const BAN_INK = '#ff1c1433';
+const hex = (c: string) => '#' + c.slice(3);
+const bannerSvg = (tc: string, W: number, H: number) => {
+  const a = hex(mix(tc, '#ff1b1040', 0.85)), b = hex(mix(tc, '#ff120a30', 0.35)), hi = hex(mix(tc, '#ffffffff', 0.75));
+  const an = (160 * Math.PI) / 180, vx = Math.sin(an), vy = -Math.cos(an), half = (Math.abs(W * vx) + Math.abs(H * vy)) / 2;
+  const [x1, y1, x2, y2] = [W / 2 - vx * half, H / 2 - vy * half, W / 2 + vx * half, H / 2 + vy * half].map((v) => v.toFixed(1));
+  // the khatam: two squares, one turned 45°, a 30 px tile, faded out from a point up and to the right
+  const star = 'M9 4h12v12H9zM15 1.5l8.5 8.5-8.5 8.5-8.5-8.5z';
+  return `<defs><linearGradient id="bg" gradientUnits="userSpaceOnUse" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`
+    + `<radialGradient id="hi" cx=".85" cy="0" r=".9" gradientTransform="translate(.85 0) scale(1 1.33) translate(-.85 0)"><stop offset="0" stop-color="${hi}"/><stop offset=".55" stop-color="${hi}" stop-opacity="0"/></radialGradient>`
+    + `<pattern id="kh" width="30" height="30" patternUnits="userSpaceOnUse"><path d="${star}" transform="translate(0 5)" fill="none" stroke="#fff" stroke-width="1.3" stroke-linejoin="round"/></pattern>`
+    + `<radialGradient id="km" cx=".7" cy=".4" r=".75"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><mask id="m"><rect width="${W}" height="${H}" fill="url(#km)"/></mask></defs>`
+    + `<rect width="${W}" height="${H}" fill="url(#bg)"/><rect width="${W}" height="${H}" fill="url(#hi)"/><rect width="${W}" height="${H}" fill="url(#kh)" mask="url(#m)" opacity=".16"/>`;
+};
+/** The banner's two slices for a screen `W` wide whose title bar is `topH` tall: [title bar, band]. */
+export function bannerPics(tier: number, W: number, topH: number): Promise<[string, string]> {
+  const tc = tcOf(tier), H = topH + BAND, inner = bannerSvg(tc, W, H);
+  return Promise.all([svgArt(`pban:t:${tier}:${W}:${topH}`, inner, W, topH, '#ffffffff', `0 0 ${W} ${topH}`),
+    svgArt(`pban:b:${tier}:${W}:${topH}`, inner, W, BAND, '#ffffffff', `0 ${topH} ${W} ${BAND}`)]);
+}
+/** The title bar on the banner: its slice behind, `kids` over it (back, the name, the icons). */
+export async function bannerTop(tier: number, slot: string, paint: () => void, ...kids: (N | null)[]): Promise<{ top: N; heroK: string; W: number }> {
+  const W = Math.round(innerWidth), topH = 56 + safe().t;
+  const [tk, hk] = await bannerPics(tier, W, topH);
+  const topK = steady(`bant:${slot}`, tk, paint), heroK = steady(`banb:${slot}`, hk, paint);
+  const top = row({ h: topH, p: [8 + safe().t, 8, 4, SIDE], gap: 2, al: 'c', bg: mix(tcOf(tier), '#ff1b1040', 0.85), clip: true },
+    topK ? img(topK, W, topH, { abs: [0, null, null, 0] }) : null, ...kids);
+  return { top, heroK, W };
+}
+
+// —— the pieces, in his sizes ——
+/** A caps section label (OVERVIEW, FRIEND STREAKS), with a › to the whole list when there is one. */
+let chevK = '';
+/** The › of a section or a row: the app's chevron, pointing the way the language reads. */
+const chevron = (L: Look) => iconArt(dir() === 'rtl' ? 'left' : 'right', 22, L.muted).then((k) => (chevK = k));
+const label = (L: Look, s: string, more?: string) => row({ gap: 8, al: 'c', minH: 32 },
+  tx(s.toLocaleUpperCase(locale()), 15, L.muted, { wt: 900, ls: 0.8, grow: 1, ln: 1 }),
+  more ? colN({ w: 44, h: 32, al: 'e', jc: 'c', tap: more, label: s }, img(chevK, 22)) : null);
+const section = (k: string, ...kids: (N | null | false | undefined)[]) => colN({ k, gap: 12, p: [SEC, 0, 0, 0] }, ...kids);
+/** A control's outline: light like his (#E5E5E5) but still 3:1 against the page for the foot. */
+const lineOf = (L: Look) => mix(L.outline, L.line, 0.35), footOf = (L: Look) => mix(L.outline, L.line, 0.6);
+/** A bordered tile (his OVERVIEW boxes): an icon, the number big, its name under it. */
+const tile = (L: Look, k: string, ic: N | null, value: string, sub: string, o: Partial<N> & { eye?: string } = {}) => {
+  const { eye, ...n } = o;
+  return row({ k, grow: 1, gap: 10, al: 'c', p: [12, eye ? 30 : 12, 12, 12], r: 16, bg: L.card, bd: [2, L.line], minH: 64, ...n },
+    ic ? colN({ w: 28, h: 28, al: 'c', jc: 'c' }, ic) : null,
+    colN({ grow: 1, gap: 0 }, tx(value, 18, L.text, { wt: 900, ln: 1 }), tx(sub, 13, L.muted, { wt: 700, ln: 2, lh: 16 })),
+    // hidden from others (your own page): a small crossed eye in the corner, the tile itself as bright as the rest
+    eye ? img(eye, 18, 18, { abs: [10, 10, null, null] }) : null);
+};
+/** A crossed eye (24 × 24): a stat others do not see. */
+const EYE_OFF = '<g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 3.5l16.5 17"/></g>';
+/** Two tiles a row, the last one alone keeping its half. */
+const pairs = (rows: N[], k: string): N[] => {
+  const out: N[] = [];
+  for (let i = 0; i < rows.length; i += 2) out.push(row({ k: `${k}${i}`, gap: 12, al: 's' }, rows[i], rows[i + 1] ?? colN({ k: 'sp', grow: 1 })));
+  return out;
+};
+/** His chunky button (ADD FRIENDS, FOLLOW): 46 dp, 14 dp corners, a 2 dp outline and a 4 dp foot; filled for the main act. */
+const wideBtn = (L: Look, k: string, text: string, tap: string, o: { primary?: boolean; icon?: string; c?: string } = {}) => {
+  // text on the theme's accent in its own ink (dark on the bright night accent: white there read at about 2:1)
+  const fill = o.c ?? L.accent, ink = fill === L.accent ? L.ink : '#ffffffff';
+  return row({ k, grow: 1, h: 46, r: 14, gap: 8, al: 'c', jc: 'c', p: [0, 12, 0, 12], tap, label: text,
+    ...(o.primary ? { bg: fill, edge: [4, mix(fill, '#ff000000', 0.7)] as [number, string] } : { bg: L.card, bd: [2, lineOf(L)] as [number, string], edge: [4, footOf(L)] as [number, string] }) },
+    o.icon ? img(o.icon, 20) : null,
+    tx(text.toLocaleUpperCase(locale()), 15, o.primary ? ink : L.text, { wt: 900, ls: 0.8, ln: 1 }));
+};
+/** The square beside it (his QR button): 50 × 46, the same outline and foot. */
+const squareBtn = (L: Look, k: string, icon: string, tap: string, text: string) =>
+  colN({ k, w: 50, h: 46, r: 14, al: 'c', jc: 'c', bg: L.card, bd: [2, lineOf(L)], edge: [4, footOf(L)], tap, label: text }, img(icon, 24));
+/** A small pill in the identity line (Follows you, Friends, the lamp). */
+const pill = (L: Look, s: string, c = L.muted, bg = alpha(L.text, L.dark ? 0.1 : 0.06)) =>
+  row({ p: [3, 10, 3, 10], r: 99, bg, fit: true }, tx(s, 12, c, { wt: 800, ln: 1 }));
+
+/** The profile's pieces: [band with the character, …sections]. */
+async function profileKids(tp: Taps, L: Look, p: Profile, o: { mine: boolean; guest?: boolean; heroK: string; W: number; change: (next: Profile) => void; refresh: () => void; paint: () => void; actor?: (id: string) => StageActor | undefined }): Promise<N[]> {
   const pid = p.pid!;
   const tier = p.tier ?? 0;
-  const tc = tcOf(tier), tcHex = '#' + tc.slice(3);
+  const tc = tcOf(tier);
   const fig = p.private ? null : o.mine ? myFigureCode() : p.figure ?? null;
-  // Your own disc always holds a character: the app's own until you make yours (QA 2026-12-07: an empty teal circle).
-  const discFig = fig ?? (o.mine && !p.private ? await import('../../ui/figure').then((m) => m.encode(m.DEFAULT)) : null);
-  const { avatar } = await import('../../ui/rankAvatars');
-  const W = Math.round(innerWidth);
-  const [avK0, banK0] = await Promise.all([
-    // Drawn in a box with room round it: a laurel or a jewelled frame reaches past the disc (it was cut square, Marwan 2026-12-05).
-    // first in the drawing queue: the screen's own face waited behind the room's and the wardrobe's pictures on a slow phone
-    drawn(`pav3:${p.private ? 'x' : `${p.avatar ?? 0}:${p.frame ?? 0}`}:${tier}:${discFig ?? ''}`, () => avatar(p.private ? null : p.avatar ?? 0, tier, 112, p.frame ?? 0, discFig), 176, 176, true),
-    // The page's own banner (`.fr-banner` with its khatam pattern) as a picture.
-    drawnLater(`fban:${tier}:${W}`, () => {
-      const d = document.createElement('div'); d.className = 'fr-page fr-dc fr-inline'; d.style.cssText = `--tc:${tcHex};width:${W}px;height:150px;margin:0;padding:0;background:none;display:block;border-radius:0`;
-      // Its colours mixed here, not by the stylesheet's color-mix() (which WebView 109, QA's API 33, drops: a bare banner there).
-      const c = (k: string, w: number) => '#' + mix(tc, k, w).slice(3);
-      const b = document.createElement('div'); b.className = 'fr-banner';
-      b.style.cssText = `height:150px;border-radius:0;background:radial-gradient(90% 120% at 85% 0%, ${c('#ffffffff', 0.75)} 0, transparent 55%), linear-gradient(160deg, ${c('#ff1b1040', 0.85)}, ${c('#ff120a30', 0.35)})`;
-      const k = document.createElement('span'); k.className = 'fr-khatam'; b.append(k); d.append(b); return d;
-    }, W, 150, true)]);
+  // Your own band always holds a character: the app's own until you make yours (QA 2026-12-07: an empty teal circle).
+  const code = fig ?? (o.mine && !p.private ? await import('../../ui/figure').then((m) => m.encode(m.DEFAULT)) : null);
   const slot = o.mine ? 'me' : pid;
-  const avK = steady(`av:${slot}`, avK0, o.paint), banK = steady(`ban:${slot}`, banK0, o.paint);
   const name = p.name ?? rt('rk.private');
   const out: N[] = [];
-  // —— the hero: the banner, the avatar overlapping its foot in a ring of the page's colour ——
-  const ringBg = skyTop(tier);
-  out.push(colN({ k: 'hero', id: 'gdMe', h: 150 + 62 + 6 },
-    banK ? { t: 'i', img: banK, abs: [0, 0, null, 0], h: 150 } : colN({ abs: [0, 0, null, 0], h: 150, g: { a: 160, s: [[0, mix(tc, '#ff1b1040', 0.85)], [1, mix(tc, '#ff120a30', 0.35)]] } }),
-    colN({ abs: [150 - 62 - 6, null, null, 22], w: 136, h: 136, r: 68, bg: ringBg }),
-    img(avK, 176, 176, { abs: [150 - 62 - 6 - 20, null, null, 2], anim: 'bob' }),
-    o.buttons ? { ...o.buttons, abs: [10 + safe().t, 12, null, null] } : null));
-  // —— name, flag, league, lamp, counts, level, actions ——
-  const flagK = !p.private && p.flag ? await imageArt(`flags/${p.flag.toLowerCase()}.svg`, 24, 18) : '';
-  const fw = p.follow;
-  const tierText = PP.dark ? mix('#ffffffff', tc, 0.55) : mix(tc, '#ff000000', 0.62);
-  const main: (N | null)[] = [
-    // the flag first and the name taking the rest, so a long name wraps instead of running off the edge
-    row({ gap: 8, al: 'c' }, flagK ? img(flagK, 24, 18) : null, tx(o.guest ? name : o.mine ? `${name} · ${ft('fr.you2')}` : name, 26, L.text, { wt: 900, ln: 2, lh: 30, grow: 1 })),
-    row({ gap: 6, wrap: true },
-      p.tier !== undefined && !o.guest ? row({ p: [3, 10, 3, 10], r: 99, bg: alpha(tc, 0.22), fit: true }, tx(rt(`rk.tier.${tierOf(p.tier)}` as RankKey), 12, tierText, { wt: 900 })) : null,
-      p.lamp && !p.private ? row({ p: [3, 10, 3, 10], r: 99, bg: alpha('#ffffc83d', 0.22), fit: true }, tx(rt(`rk.lamp${p.lamp}` as RankKey), 12, L.text, { wt: 800 })) : null,
-      (p.dv || (o.mine && (await import('../../data/devoted')).isDevoted())) && !p.private ? await import('./devotedTag').then((m) => m.memberBadge(L, false, o.mine ? undefined : p.dvm ?? 0)) : null),
-  ];
-  const count = (k: string, n: number, label: string, tap?: string) => colN({ k, al: 'c', p: [6, 22, 6, 22], r: 14, bg: PP.soft, fit: true, tap },
-    tx(num(n), 18, L.text, { wt: 900 }), tx(label, 12, L.muted, { wt: 600 }));
-  const signIn = () => void import('../../ui/account').then((m) => m.openAccount());
-  if (fw) main.push(row({ gap: 8, wrap: true },
-    count('fol', fw.followers, ft('fr.followers'), tp.on(() => { if (o.guest) signIn(); else void import('../../ui/friends').then((m) => m.openFollowList(pid, 'followers', name, () => {})); })),
-    count('fing', fw.following, ft('fr.followingN'), tp.on(() => { if (o.guest) signIn(); else void import('../../ui/friends').then((m) => m.openFollowList(pid, 'following', name, () => {})); })),
-    !o.mine && fw.back ? row({ p: [3, 10, 3, 10], r: 99, bg: PP.pill, fit: true }, tx(ft('fr.followsYou'), 12, L.muted, { wt: 800 })) : null));
-  if (p.xp != null) {
-    const { level, p: f, need } = levelProgress(p.xp);
-    main.push(row({ gap: 10, al: 'c' }, row({ p: [3, 8, 3, 8], r: 99, bg: level >= 50 ? '#ffd9a520' : '#ff6c5ce7', fit: true }, tx(levelLabel(level), 12, '#ffffffff', { wt: 900 })),
-      colN({ grow: 1 }, bar(L, f, '#ff6c5ce7', 8)), level >= 50 ? null : tx(ft('fr.levelNext', { n: num(need) }), 12, L.muted, { wt: 700 })));
+  await chevron(L);
+
+  // —— the hero: the character standing large in the middle of their own room, cropped round them (Marwan 24 Dec, "the
+  // character in the middle … that place to be the room itself … when it's pressed it opens the whole room"; no profile
+  // picture, as Duolingo's). A tap opens the whole room; yours has Dress up at hand. A player keeping private: the banner
+  // and the plain avatar disc. Earned frames stay where small avatars show (boards, friends, Ranks). ——
+  const band = !p.private && code ? await roomBand(p, o.mine, slot, o.W, o.paint) : null;
+  const room = band?.k ?? '';
+  const openRoom = tp.on(() => {
+    haptic(6);
+    if (o.mine) { location.hash = '#/me/room'; return; }
+    void import('../../ui/room').then((m) => m.openVisit({ name: p.name, figure: p.figure ?? null, room: p.room ?? null, badges: p.badges?.top }));
+  });
+  let heroKids: (N | null)[];
+  if (code && room) {
+    const [doorK, shirtK] = await Promise.all([iconArt(dir() === 'rtl' ? 'left' : 'right', 16, '#ffffffff'), o.mine ? iconArt('shirt', 20, '#ffffffff') : Promise.resolve('')]);
+    const chip = (k: string, text: string, ic: string, tap: string, end: boolean) => row({ k, abs: [12, end ? 12 : null, null, end ? null : 12], h: 32, r: 16,
+      p: [0, end ? 14 : 10, 0, end ? 10 : 14], gap: 6, al: 'c', fit: true, bg: '#73000000', tap, label: text },
+      end ? img(ic, 20) : null, tx(text, 13, '#ffffffff', { wt: 800, ln: 1 }), end ? null : img(ic, 16));
+    const at: [number, null, null, number] = [ROOM_H - BIG_H - 6, null, null, (o.W - BIG_W) / 2];
+    const still = await standStill(`pf-${slot}`, code, o.actor);
+    heroKids = [
+      // the room's own wall and floor until its picture is in, never an empty band (rig 2026-12-25: Me after a cold start)
+      colN({ abs: [0, null, null, 0], w: o.W, h: ROOM_H, bg: band!.wall }),
+      colN({ abs: [band!.floorY, null, null, 0], w: o.W, h: ROOM_H - band!.floorY, bg: band!.floor }),
+      img(room, o.W, ROOM_H, { abs: [0, null, null, 0], rtl: false }),
+      colN({ abs: [ROOM_H - 30, null, null, (o.W - 150) / 2], w: 150, h: 28, r: -1, bg: '#2e000000' }),
+      // The character is the biggest thing here (Marwan 24 Dec: the character in the middle, the costume easy to read).
+      // Their still picture stands in their place until the phone's own character is ready to stand there.
+      still ? img(still, BIG_W, Math.round(BIG_W * 1.31), { k: 'still', abs: at }) : null,
+      { ...tp.actor(`pf-${slot}`, code, BIG_W, BIG_H), abs: at },
+      chip('rmc', o.mine ? mpt('mp.room') : ft('fr.visit'), doorK, openRoom, false),
+      o.mine ? chip('dress', rt('room.edit'), shirtK, tp.on(() => { haptic(8); dressUp(o.paint); }), true) : null,
+    ];
+  } else {
+    const { avatar } = await import('../../ui/rankAvatars');
+    const k0 = await drawn(`pav4:${p.private ? 'x' : `${p.avatar ?? 0}:${p.frame ?? 0}`}:${tier}`, () => avatar(p.private ? null : p.avatar ?? 0, tier, 120, p.frame ?? 0, null), 168, 168, true);
+    heroKids = [img(o.heroK, o.W, BAND, { abs: [0, null, null, 0] }),
+      code ? { ...tp.actor(`pf-${slot}`, code, FIG_W, FIG_H), abs: [BAND - FIG_H - 6, null, null, null] }
+        : img(steady(`av:${slot}`, k0, o.paint), 168, 168, { anim: 'bob', abs: [BAND - 168 - 10, null, null, null] })];
   }
-  if (!o.mine && !o.guest) {
-    const acts: N[] = [];
+  const bandH = code && room ? ROOM_H : BAND;
+
+  // —— identity: flag, league, when they joined; their pills ——
+  const flagK = !p.private && p.flag ? await imageArt(`flags/${p.flag.toLowerCase()}.svg`, 22, 16) : '';
+  const bits: string[] = [];
+  if (p.tier !== undefined && !o.guest) bits.push(rt(`rk.tier.${tierOf(p.tier)}` as RankKey));
+  const made = o.mine ? account()?.created : undefined;
+  if (made) { const d = new Date(made); if (!isNaN(+d)) bits.push(ft('fr.since', { date: d.toLocaleDateString(locale(), { month: 'long', year: 'numeric' }) })); }
+  const fw = p.follow;
+  const pills: (N | null)[] = [
+    p.relation === 'friend' ? pill(L, `✓ ${ft('fr.friends')}`, L.dark ? '#ff7ff0c8' : '#ff0e6b58', L.dark ? '#247ff0c8' : '#1f12806a') : null,
+    !o.mine && fw?.back ? pill(L, ft('fr.followsYou')) : null,
+    p.lamp && !p.private ? pill(L, rt(`rk.lamp${p.lamp}` as RankKey), L.text, alpha('#ffffc83d', 0.22)) : null,
+    (p.dv || (o.mine && (await import('../../data/devoted')).isDevoted())) && !p.private ? await import('./devotedTag').then((m) => m.memberBadge(L, false, o.mine ? undefined : p.dvm ?? 0)) : null,
+  ];
+  const who = flagK || bits.length || pills.some(Boolean) ? row({ k: 'who', gap: 8, al: 'c', wrap: true },
+    flagK ? img(flagK, 22, 16, { r: 3 }) : null,
+    bits.length ? tx(bits.join(SEP()).toLocaleUpperCase(locale()), 13, L.muted, { wt: 800, ls: 0.6, ln: 2 }) : null, ...pills) : null;
+  out.push(colN({ k: 'hero', id: 'gdMe' },
+    colN({ h: bandH, ...(code && room ? { tap: openRoom, label: o.mine ? mpt('mp.room') : ft('fr.visit') } : {}) }, ...heroKids),
+    who ? colN({ k: 'whobox', jc: 'c', p: [20, SIDE, 0, SIDE] }, who) : null));
+
+  const kids: (N | null)[] = [];
+  // —— three plain counts: level, following, followers ——
+  const signIn = () => void import('../../ui/account').then((m) => m.openAccount());
+  const list = (which: 'followers' | 'following') => tp.on(() => { if (o.guest) signIn(); else void import('../../ui/friends').then((m) => m.openFollowList(pid, which, name, () => {})); });
+  const count = (k: string, n: string, sub: string, tap?: string) => colN({ k, grow: 1, gap: 1, tap, label: tap ? `${n} ${sub}` : undefined },
+    tx(n, 17, L.text, { wt: 900, ln: 1 }), tx(sub, 13, L.muted, { wt: 700, ln: 1 }));
+  const lv = p.xp != null ? levelProgress(p.xp).level : null;
+  kids.push(row({ k: 'counts', gap: 8, al: 's', p: [14, 0, 0, 0] },
+    lv != null ? count('lv', num(lv), ft('fr.level')) : null,
+    fw ? count('fing', num(fw.following), ft('fr.followingN'), list('following')) : null,
+    fw ? count('fol', num(fw.followers), ft('fr.followers'), list('followers')) : null));
+  // the way to the next level, small (yours opens the level page)
+  if (p.xp != null && lv != null && lv < 50) {
+    const { p: f, need } = levelProgress(p.xp), left = ft('fr.levelNext', { n: num(need) });
+    kids.push(row({ k: 'lvbar', gap: 10, al: 'c', p: [10, 0, 0, 0], ...(o.mine && !o.guest ? { tap: tp.on(() => { location.hash = '#/me/level'; }), label: left } : {}) },
+      colN({ grow: 1 }, bar(L, f, '#ff6c5ce7', 8)), tx(left, 13, L.muted, { wt: 700, ln: 1 })));
+  }
+
+  // —— the buttons: yours ADD FRIENDS + edit; theirs FOLLOW + the friend act ——
+  const acts: N[] = [];
+  if (o.mine && !o.guest) {
+    const [usK, penK, qrK] = await Promise.all([iconArt('users', 20, L.text), iconArt('pen', 22, L.text), svgArt('qr', QR_ICON, 24, 24, L.text)]);
+    acts.push(wideBtn(L, 'addf', ft('fr.addFriends'), tp.on(() => {
+      haptic(8);
+      void (async () => {
+        try { await shareInvite(pid); }
+        catch (e) { toast((e as Error).message); }
+      })();
+    }), { icon: usK }), squareBtn(L, 'qr', qrK, tp.on(() => { haptic(6); qrSheet(pid, name); }), ft('fr.qr')),
+    squareBtn(L, 'edit', penK, tp.on(() => { haptic(6); editSheet(p, o.change); }), ft('fr.edit')));
+  } else if (!o.mine && !o.guest) {
     const go = (next: Profile, fn: () => Promise<unknown>, done?: (r: unknown) => void) => tp.on(() => {
       haptic(10);
       const was = p;
       o.change(next);
       void fn().then((r) => { done?.(r); o.refresh(); }).catch((e) => { toast((e as Error).message); o.change(was); });
     });
-    if (fw) acts.push(fw.on ? dchip(`✓ ${ft('fr.followingBtn')}`, go({ ...p, follow: { ...fw, on: false, followers: Math.max(0, fw.followers - 1) } }, () => unfollowPlayer(pid)))
-      : dchip(fw.back ? ft('fr.followBack') : `＋ ${ft('fr.follow')}`, go({ ...p, follow: { ...fw, on: true, followers: fw.followers + 1 } }, () => followPlayer(pid)), true, tc));
-    if (p.relation === 'none') acts.push(dchip(ft('fr.add'), go({ ...p, relation: 'sent' }, () => askFriend(pid), (r) => toast(r === 'friend' ? ft('fr.joined') : ft('fr.sent')))));
-    else if (p.relation === 'sent') acts.push(dchip(`${ft('fr.sent')} · ${ft('fr.cancel')}`, go({ ...p, relation: 'none' }, () => removeFriend(pid))));
-    else if (p.relation === 'asked') acts.push(dchip(ft('fr.accept'), go({ ...p, relation: 'friend' }, () => answerFriend(pid, true), () => toast(ft('fr.joined'))), true, tc),
-      dchip(ft('fr.decline'), go({ ...p, relation: 'none' }, () => answerFriend(pid, false))));
-    else if (p.relation === 'friend') acts.push(row({ p: [8, 12, 8, 12], r: 99, bg: PP.dark ? '#247ff0c8' : '#1f12806a', fit: true }, tx(`✓ ${ft('fr.friends')}`, 14, PP.dark ? '#ff7ff0c8' : '#ff0e6b58', { wt: 900 })),
-      dchip(ft('fr.gift'), tp.on(() => void import('../../ui/giftSend').then((m) => m.openGiftSheet(pid, name)))),
-      dchip(`⚔ ${(await import('../../i18n/challenges')).clt('cl.challenge')}`, tp.on(() => void import('./social').then((m) => m.challengePickerNative({ pid, name }, o.refresh)))));
-    if (acts.length) main.push(row({ gap: 8, wrap: true }, ...acts));
+    const accent = mix(tc, '#ff000000', 0.85);
+    if (fw) acts.push(fw.on ? wideBtn(L, 'follow', `✓ ${ft('fr.followingBtn')}`, go({ ...p, follow: { ...fw, on: false, followers: Math.max(0, fw.followers - 1) } }, () => unfollowPlayer(pid)))
+      : wideBtn(L, 'follow', fw.back ? ft('fr.followBack') : `＋ ${ft('fr.follow')}`, go({ ...p, follow: { ...fw, on: true, followers: fw.followers + 1 } }, () => followPlayer(pid)), { primary: true, c: L.accent ?? accent }));
+    if (p.relation === 'none') acts.push(squareBtn(L, 'ask', await iconArt('users', 24, L.text), go({ ...p, relation: 'sent' }, () => askFriend(pid), (r) => toast(r === 'friend' ? ft('fr.joined') : ft('fr.sent'))), ft('fr.add')));
+    else if (p.relation === 'sent') acts.push(squareBtn(L, 'ask', await iconArt('clock', 24, L.muted), go({ ...p, relation: 'none' }, () => removeFriend(pid)), `${ft('fr.sent')}${SEP()}${ft('fr.cancel')}`));
+    else if (p.relation === 'friend') acts.push(
+      squareBtn(L, 'gift', await iconArt('gift', 24, L.text), tp.on(() => void import('../../ui/giftSend').then((m) => m.openGiftSheet(pid, name))), ft('fr.gift')),
+      squareBtn(L, 'duel', await iconArt('swords', 24, L.text), tp.on(() => void import('./social').then((m) => m.challengePickerNative({ pid, name }, o.refresh))), (await import('../../i18n/challenges')).clt('cl.challenge')));
+    if (p.relation === 'asked') kids.push(row({ k: 'asked', gap: 12, p: [16, 0, 0, 0] },
+      wideBtn(L, 'acc', ft('fr.accept'), go({ ...p, relation: 'friend' }, () => answerFriend(pid, true), () => toast(ft('fr.joined'))), { primary: true }),
+      wideBtn(L, 'dec', ft('fr.decline'), go({ ...p, relation: 'none' }, () => answerFriend(pid, false)))));
   }
-  out.push(box({ k: 'main' }, ...main));
-  // —— a guest: what an account adds (`.fr-connect`) ——
+  if (acts.length) kids.push(row({ k: 'acts', gap: 12, p: [16, 0, 0, 0] }, ...acts));
+
+  // —— a guest: what an account adds ——
   if (o.guest && !account()) {
-    out.push(await signInHero(tp, L, { k: 'signin', title: t('me.profTitle'), sub: t('me.profSub'), label: t('acc.signInToSync'), tap: tp.on(signIn), code: myFigureCode() }));
+    kids.push(colN({ k: 'signin-s', p: [SEC, 0, 0, 0] }, await signInHero(tp, L, { k: 'signin', title: t('me.profTitle'), sub: t('me.profSub'), label: t('acc.signInToSync'), tap: tp.on(signIn), code: myFigureCode() })));
   }
-  // —— the friend streak ——
+  // —— yours without a character yet: the way to make one ——
+  if (o.mine && !fig && !p.private) {
+    kids.push(row({ k: 'make', p: [16, 0, 0, 0] }, wideBtn(L, 'mk', mpt('mp.roomMake'), tp.on(() => { haptic(8); void import('../../ui/figureBuilder').then((m) => m.openBuilder({ figure: null, wins: 0 }, () => o.change({ ...p }))); }), { primary: true })));
+  }
+
+  // —— WEARING NOW / IN THEIR ROOM: their look as a shop window (profileLook.ts) ——
+  if (code && fig && !p.private && !o.guest) kids.push(...await import('./profileLook').then((m) => m.lookKids(tp, L, p, code, { mine: o.mine, name, paint: o.paint }, label, section)));
+
+  // —— the friend streak (theirs, when friends) ——
+  const { flame } = await import('../../ui/flame');
   if (p.friend) {
     const f = p.friend, both = f.meToday && f.themToday;
-    const { flame } = await import('../../ui/flame');
-    const fl = await drawn(`fflame:${both ? 2 : f.streak ? 1 : 0}`, () => flame(both ? 2 : f.streak ? 1 : 0, 30, true), 30, 30);
-    out.push(box({ k: 'fstreak' }, row({ gap: 10, al: 'c', p: [8, 10, 8, 10], r: 14, bg: PP.soft }, img(fl, 30),
-      colN({ grow: 1, gap: 2 }, tx(f.streak ? ft('fr.streak', { n: f.streak }) : ft('fr.streak0'), 16, L.text, { wt: 900 }),
-        tx(both ? ft('fr.both') : f.themToday ? ft('fr.you') : f.meToday ? ft('fr.them', { name }) : ft('fr.neither'), 12, L.muted, { wt: 700 })))));
+    const fl = await drawn(`fflame:${both ? 2 : f.streak ? 1 : 0}`, () => flame(both ? 2 : f.streak ? 1 : 0, 28, true), 28, 28);
+    kids.push(section('fstreak', tile(L, 'fs', img(fl, 28), f.streak ? ft('fr.streak', { n: f.streak }) : ft('fr.streak0'),
+      both ? ft('fr.both') : f.themToday ? ft('fr.you') : f.meToday ? ft('fr.them', { name }) : ft('fr.neither'))));
   }
-  // —— stats (`.fr-stat`: the number with its icon, the label under it) ——
-  const bits = o.mine && !o.guest ? myShow() : 63;
+
+  // —— OVERVIEW: bordered tiles two a row ——
+  const shown = o.mine && !o.guest ? myShow() : 63;
   const { ptsIcon } = await import('../../ui/ranks');
-  const [xpK, flK, cupK] = await Promise.all([
-    drawn('ptsIcon:16', () => ptsIcon() as unknown as HTMLElement, 16, 16),
-    import('../../ui/flame').then((m) => drawn('miniflame:16', () => m.flame(1, 16, true), 16, 16)),
-    iconArt('trophy', 16, '#ffffc83d')]);
-  const stat = (k: ShowKey | 'total', label: string, v: number | undefined, ic = ''): N | null => v === undefined ? null
-    : colN({ k, grow: 1, al: 'c', gap: 2, p: [8, 6, 8, 6], r: 14, bg: PP.soft, op: k !== 'total' && !(bits & SHOW[k as ShowKey]) ? 0.4 : 1 },
-      row({ gap: 4, al: 'c', fit: true }, ic ? img(ic, 16, 16) : null, tx(num(v), 17, L.text, { wt: 900 })), tx(label, 12, L.muted, { wt: 600, ta: 'c', ln: 2 }));
-  const st = [stat('total', ft('fr.total'), p.xp ?? undefined, xpK), stat('week', ft('fr.week'), p.week, xpK), stat('streak', ft('fr.flame'), p.streak, flK), stat('trophies', ft('fr.trophies'), p.trophies, cupK),
-    stat('pages', ft('fr.pages'), p.pages), stat('listen', ft('fr.listen'), p.listen)].filter((x): x is N => !!x);
-  if (st.length) {
-    const rows: N[] = [];
-    for (let i = 0; i < st.length; i += 3) rows.push(row({ k: `sr${i}`, gap: 8 }, ...st.slice(i, i + 3), ...Array.from({ length: Math.max(0, 3 - st.slice(i, i + 3).length) }, (_, j) => colN({ k: `sp${j}`, grow: 1 }))));
-    out.push(box({ k: 'stats', gap: 8 }, ...rows));
+  const [xpK, flK, cupK, bookK, earK, emK] = await Promise.all([
+    drawn('ptsIcon:26', () => ptsIcon() as unknown as HTMLElement, 26, 26),
+    drawn('miniflame:26', () => flame(1, 26, true), 26, 26),
+    iconArt('trophy', 26, '#ffffc83d'), iconArt('book', 24, '#ff1cb0f6'), iconArt('listen', 24, '#ffce82ff'),
+    p.tier !== undefined && !o.guest ? import('../../ui/rankMoment').then((m) => drawn(`rk:em:${tier}:28`, () => m.tierEmblem(tier) as unknown as HTMLElement, 28, 28)) : Promise.resolve('')]);
+  // hidden from others (your own page): the crossed eye, tapping it opens what others see
+  const eyeK = o.mine && !o.guest && (shown & 63) !== 63 ? await svgArt('eyeoff', EYE_OFF, 18, 18, L.muted) : '';
+  const dim = (k: ShowKey): Partial<N> & { eye?: string } => (eyeK && !(shown & SHOW[k]) ? { eye: eyeK, tap: tp.on(() => { haptic(6); editSheet(p, o.change); }), label: ft('fr.mine') } : {});
+  const ov: N[] = [];
+  if (p.streak !== undefined) ov.push(tile(L, 'streak', img(flK, 26), num(p.streak), ft('fr.flame'), dim('streak')));
+  if (p.xp != null) ov.push(tile(L, 'total', img(xpK, 26), num(p.xp), ft('fr.total')));
+  if (emK) ov.push(tile(L, 'league', img(emK, 28), rt(`rk.tier.${tierOf(tier)}` as RankKey), rt('rk.tLeague')));
+  if (p.trophies !== undefined) ov.push(tile(L, 'trophies', img(cupK, 26), num(p.trophies), ft('fr.trophies'), dim('trophies')));
+  if (p.week !== undefined) ov.push(tile(L, 'week', img(xpK, 26), num(p.week), ft('fr.week'), dim('week')));
+  if (p.pages !== undefined) ov.push(tile(L, 'pages', img(bookK, 24), num(p.pages), ft('fr.pages'), dim('pages')));
+  if (p.listen !== undefined) ov.push(tile(L, 'listen', img(earK, 24), num(p.listen), ft('fr.listen'), dim('listen')));
+  if (ov.length) kids.push(section('overview', label(L, ft('fr.overview')), ...pairs(ov, 'ov')));
+
+  // —— FRIEND STREAKS (yours): friends as discs with the days you kept together, then a ＋ to invite ——
+  if (o.mine && !o.guest) {
+    const fr = (peekKept<Friends>('friends')?.friends ?? []).slice().sort((a, b) => b.streak - a.streak).slice(0, 4);
+    const { avatar } = await import('../../ui/rankAvatars');
+    const [onK, offK, plusK] = await Promise.all([drawn('fflame:1:14', () => flame(1, 14, true), 14, 14), drawn('fflame:0:14', () => flame(0, 14, true), 14, 14), iconArt('plus', 24, L.muted)]);
+    const disc = async (f: (typeof fr)[number], i: number) => {
+      const k = await drawnLater(`pfr:${f.avatar ?? 0}:${f.tier ?? 0}:${f.figure ?? ''}`, () => avatar(f.avatar ?? 0, f.tier ?? 0, 56, 0, f.figure ?? null), 56, 56, true);
+      return colN({ k: `f${i}`, grow: 1, al: 'c', gap: 4, tap: tp.on(() => void openNativeProfile({ ...f, score: 0, me: false } as Row)), label: f.name ?? '' },
+        img(k, 56, 56) ?? colN({ w: 56, h: 56, r: 28, bg: L.soft }),
+        row({ gap: 3, al: 'c', fit: true }, img(f.streak ? onK : offK, 14), tx(num(f.streak), 13, f.streak ? '#ffff9600' : L.muted, { wt: 900, ln: 1 })));
+    };
+    const discs = await Promise.all(fr.map(disc));
+    const add = colN({ k: 'fadd', grow: 1, al: 'c', gap: 4, tap: tp.on(() => { location.hash = '#/news'; }), label: ft('fr.addFriends') },
+      colN({ w: 56, h: 56, r: 28, bd: [2, lineOf(L)], al: 'c', jc: 'c' }, img(plusK, 24)), tx(' ', 13, L.muted));
+    kids.push(section('frs', label(L, ft('fr.frStreaks'), tp.on(() => { location.hash = '#/news'; })),
+      row({ gap: 4, al: 's' }, ...discs, add, ...Array.from({ length: Math.max(0, 4 - discs.length) }, (_, j) => colN({ k: `fe${j}`, grow: 1 })))));
   }
-  // —— yours without a character yet: the way to make one (its room comes with it) ——
-  if (o.mine && !fig && !p.private) {
-    out.push(box({ k: 'make', p: [14, 14, 14, 14] }, h3(mpt('mp.roomMake')),
-      colN({ ...cssBox('primary brand-btn'), fit: false, minH: 48, p: [12, 16, 12, 16], r: 16, al: 'c', jc: 'c', label: mpt('mp.roomMake'),
-        tap: tp.on(() => { haptic(8); void import('../../ui/figureBuilder').then((m) => m.openBuilder({ figure: null, wins: 0 }, () => o.change({ ...p }))); }) },
-      tx(mpt('mp.roomMake'), 16, '#ffffffff', { wt: 900, ta: 'c' }))));
-  }
-  // —— the room: their room as a picture, their character in front of it ——
-  if (!p.private && fig && !o.guest) {
-    const room = await import('../../ui/room');
-    const visit = o.mine ? undefined : { figure: p.figure ?? null, room: p.room ?? null, badges: p.badges?.top, best: p.streak };
-    const W = Math.round(Math.min(innerWidth, 720) - 32 - 28), H = Math.round(W * 0.625);
-    const rk = await drawnLater(`proom2:${W}:${o.mine ? 'me' : pid}:${JSON.stringify([p.figure, p.room ?? null, p.badges?.top ?? [], new Date().getHours()])}`,
-      () => room.roomPicture(W, visit, true)?.scene ?? document.createElement('div'), W, H);
-    const open = tp.on(() => { if (o.mine) location.hash = '#/me/room'; else room.openVisit({ name: p.name, figure: p.figure ?? null, room: p.room ?? null, badges: p.badges?.top }); });
-    out.push(box({ k: 'room', p: [14, 14, 14, 14] }, h3(ft('fr.visit')),
-      colN({ w: W, h: H, r: 16, clip: true, rtl: false, tap: open, label: ft('fr.visit'), bg: PP.soft }, img(rk, W, H))));
-  }
-  // —— badges and trophies ——
+
+  // —— BADGES: his ACHIEVEMENTS, big, four a row ——
   const defs = (p.badges?.top ?? []).map((id) => BADGES.find((x) => x.id === id)).filter((x): x is NonNullable<typeof x> => !!x);
   if (defs.length) {
-    const { badgeArt } = await import('../../ui/badge');
-    const arts = await Promise.all(defs.slice(0, 8).map((d) => drawnLater(`bd:${d.tier}:${d.icon}:48`, () => badgeArt(d.tier, d.icon, true, 48), 48, 48)));
-    out.push(box({ k: 'badges' }, h3(ft('fr.badges') + (p.badges && p.badges.n > defs.length ? ` · ${ft('fr.badgesN', { n: p.badges.n })}` : '')),
-      row({ gap: 8, wrap: true }, ...arts.map((k, i) => img(k, 48, 48, { k: `b${i}` }) ?? colN({ w: 48, h: 48, k: `b${i}` })))));
+    const { awardImg } = await import('./awardPic');
+    const arts = await Promise.all(defs.slice(0, 8).map((d) => awardImg(d, true, 72, true)));
+    const cells = arts.map((n, i) => colN({ k: `b${i}`, grow: 1, al: 'c' }, n ?? colN({ w: 72, h: 72 })));
+    const rows: N[] = [];
+    for (let i = 0; i < cells.length; i += 4) rows.push(row({ k: `br${i}`, gap: 4 }, ...cells.slice(i, i + 4), ...Array.from({ length: Math.max(0, 4 - cells.slice(i, i + 4).length) }, (_, j) => colN({ k: `be${j}`, grow: 1 }))));
+    kids.push(section('badges', label(L, ft('fr.badges') + (p.badges && p.badges.n > defs.length ? `${SEP()}${ft('fr.badgesN', { n: p.badges.n })}` : ''),
+      o.mine ? tp.on(() => { location.hash = '#/me/badges'; }) : undefined), ...rows));
   }
+  // —— MONTH BADGES (yours): the Hijri months won, this month's on its way ——
+  if (o.mine) {
+    const mb = await import('../../data/monthBadge');
+    const won = mb.monthsWon(), now = mb.monthNow();
+    const shelf = [...(now && !now.won ? [{ m: now, locked: true }] : []), ...won.slice(0, 4).map((m) => ({ m, locked: false }))].slice(0, 4);
+    if (shelf.length) {
+      const { monthBadgeEl } = await import('../../ui/monthBadge');
+      const cells = await Promise.all(shelf.map(async ({ m, locked }, i) => colN({ k: `m${i}`, grow: 1, al: 'c', gap: 4 },
+        img(await drawn(`hm:${m.month}:72:${locked ? 1 : 0}`, () => monthBadgeEl(m.month, 72, locked), 72, 72), 72, 72),
+        tx(mb.monthName(m.year, m.month), 12, L.text, { wt: 800, ln: 1, ta: 'c' }),
+        tx(locked ? `${Math.min(m.done, m.target)} / ${m.target}` : String(m.year), 11, L.muted, { wt: 700, ln: 1, ta: 'c' }))));
+      kids.push(section('months', label(L, t('hm.months'), tp.on(() => { location.hash = '#/me/stats'; })),
+        row({ gap: 4, al: 's' }, ...cells, ...Array.from({ length: Math.max(0, 4 - cells.length) }, (_, j) => colN({ k: `me${j}`, grow: 1 })))));
+    }
+  }
+  // —— TROPHIES ——
   if (p.cups?.length) {
     const { trophy } = await import('../../ui/rankAvatars');
-    const arts = await Promise.all(p.cups.slice(0, 10).map((pl) => drawnLater(`cup:${pl}`, () => trophy(pl, 34) as unknown as HTMLElement, 34, 34)));
-    out.push(box({ k: 'cups' }, h3(ft('fr.trophies')), row({ gap: 8, wrap: true }, ...arts.map((k, i) => img(k, 34, 34, { k: `c${i}` }) ?? colN({ w: 34, h: 34, k: `c${i}` })))));
+    const arts = await Promise.all(p.cups.slice(0, 8).map((pl) => drawnLater(`cup:${pl}:44`, () => trophy(pl, 44) as unknown as HTMLElement, 44, 44)));
+    kids.push(section('cups', label(L, ft('fr.trophies')), row({ gap: 10, wrap: true }, ...arts.map((k, i) => img(k, 44, 44, { k: `c${i}` }) ?? colN({ w: 44, h: 44, k: `c${i}` })))));
   }
   // —— yours: the hadith level (met, understood, by heart, lived of the Forty), once a hadith was met ——
-  if (o.mine) { const lv = await levelRow(tp, o.paint); if (lv) out.push(lv); }
-  // —— yours: what others see ——
-  if (o.mine && !o.guest) {
-    const keys: [ShowKey, string][] = [['week', ft('fr.weekXp')], ['streak', ft('fr.flame')], ['trophies', ft('fr.trophies')], ['pages', ft('fr.pages')], ['listen', ft('fr.listen')], ['badges', ft('fr.badges')]];
-    const code = p.flag ?? myFlag();
-    out.push(box({ k: 'mine' }, h3(ft('fr.edit')),
-      row({ gap: 8 }, dchip(code ? (await import('../../ui/flag')).countryName(code.toUpperCase()) : ft('fr.flagAdd'), tp.on(() => void import('../../ui/flag').then((m) => m.pickFlag(code ?? '', { title: ft('fr.flagPick'), sub: ft('fr.flagSub'), none: ft('fr.flagNone'), search: ft('fr.flagSearch') },
-        async (c) => { const r = await import('../../together/ranks'); await r.setFlag(c); o.change({ ...p, flag: c || null }); }))), false, tc,
-        code ? img(await imageArt(`flags/${code.toLowerCase()}.svg`, 16, 12), 16, 12) : img(await iconArt('flag', 16, PP.chipText), 16))),
-      tx(ft('fr.mineSub'), 13, L.muted, { wt: 600 }),
-      // `.fr-show`: on = filled in the league's colour with a white tick disc; off = an outline, dimmed, struck through.
-      row({ gap: 8, wrap: true }, ...keys.map(([k, label]) => {
-        const on = !!(bits & SHOW[k]);
-        const off = PP.chipText; // the off chip's ink: white on the night, the app's text on light
-        const tick = colN({ w: 16, h: 16, r: 8, al: 'c', jc: 'c', ...(on ? { bg: '#ffffffff' } : { bd: [2, off] as [number, string] }) },
-          on ? tx('✓', 11, tc, { wt: 900 }) : null);
-        const word = on ? tx(label, 14, '#ffffffff', { wt: 800 })
-          : colN({ fit: true }, tx(label, 14, off, { wt: 800 }), colN({ abs: [9, 0, null, 0], h: 1.5, bg: off }));
-        return colN({ k: `sh:${k}`, p: [8, 14, 8, 14], r: 99, fit: true, al: 'c', jc: 'c', label, tap: tp.on(() => { haptic(6); const b = bits ^ SHOW[k]; void sendProfile(b, true); o.change({ ...p }); }),
-          ...(on ? { bg: tc, edge: [3, mix(tc, '#ff000000', 0.55)] as [number, string] } : { op: 0.62, bd: [1.5, PP.dark ? '#59ffffff' : alpha(PP.text, 0.35)] as [number, string] }) },
-        row({ gap: 6, al: 'c', fit: true }, tick, word));
-      }))));
-  }
+  if (o.mine) { const lvRow = await levelRow(tp, L, o.paint); if (lvRow) kids.push(lvRow); }
+  out.push(colN({ k: 'secs', gap: 0, p: [0, SIDE, 0, SIDE] }, ...kids));
   return out;
 }
+
+/** The profile's hero picture: the person's room, wider than the screen and cut round the middle, so the character standing
+ *  in front of it stays the focus (their seat and shelves at the sides, the window above). Without the room's own seated
+ *  character; a room with nothing bought yet still has its wall, floor, window and the starter pieces. */
+async function roomBand(p: Profile, mine: boolean, slot: string, W: number, paint: () => void): Promise<{ k: string; wall: string; floor: string; floorY: number }> {
+  const room = await import('../../ui/room');
+  const visit = mine ? undefined : { figure: p.figure ?? null, room: p.room ?? null, badges: p.badges?.top, best: p.streak };
+  const RW = Math.round(W * 1.5), RH = Math.round(RW * 0.625);
+  // Kept by what it shows of the time (its sky, the season, the day), never the hour: the phone keeps pictures between
+  // starts, so Me opened an hour later shows the room at once. First in the queue: it is the page's biggest picture and
+  // was drawn last, behind everything drawn ahead (rig 2026-12-25: the room stayed empty 30 s after a cold start at 6x).
+  const k = await drawn(`proomh2:${W}:${slot}:${JSON.stringify([mine ? localStorage.getItem('roomLook') : p.room ?? null, p.badges?.top ?? [], p.streak ?? 0, room.roomTime()])}`, () => {
+    const box = document.createElement('div');
+    box.style.cssText = `position:relative;width:${W}px;height:${ROOM_H}px;overflow:hidden`;
+    const pic = room.roomPicture(RW, visit, false);
+    if (pic) {
+      // The empty shelves' hints and the best-streak frame belong to the room itself: here they would sit behind the head.
+      pic.scene.querySelectorAll('.rm-empty, .rm-frame').forEach((e) => e.remove());
+      Object.assign(pic.scene.style, { position: 'absolute', left: `${-(RW - W) / 2}px`, top: `${-(RH - ROOM_H) * 0.55}px`, borderRadius: '0', boxShadow: 'none' });
+      box.append(pic.scene);
+    }
+    return box;
+  }, W, ROOM_H, true);
+  // The scene's floor starts at 146 of its 200 (room.ts backSvg), the scene placed as above.
+  const night = room.roomSky() === 'night';
+  return { k: steady(`room:${slot}`, k, paint), wall: night ? '#ff3b3466' : '#fff3e2c7', floor: night ? '#ff5b4a7a' : '#ffc99a6a',
+    floorY: Math.round(-(RH - ROOM_H) * 0.55 + RH * 0.73) };
+}
+// Characters the phone stood up already (slot + code): no still picture under them again.
+const stood = new Set<string>(), standing = new Set<string>();
+/** A still picture of the character standing in their place, until the phone's own character is ready there: on a slow
+ *  phone its pieces take many seconds after a cold start, and the profile stood empty meanwhile (rig 2026-12-25, 6x: up to
+ *  ~25 s; Family's people do the same, peopleParts.ts living()). '' once it stands. */
+async function standStill(id: string, code: string, actorOf?: (id: string) => StageActor | undefined): Promise<string> {
+  const key = `${id}|${code}`;
+  if (!actorOf || stood.has(key)) return '';
+  const still = await figPic(code, BIG_W, undefined, true);
+  if (still && !standing.has(key)) {
+    standing.add(key);
+    void (async () => {
+      const end = performance.now() + 60_000;
+      let a: StageActor | undefined;
+      while (!(a = actorOf(id)) && performance.now() < end) await new Promise((r) => { setTimeout(r, 150); });
+      await a?.ready;
+      standing.delete(key);
+      if (a) { stood.add(key); dispatchEvent(new Event('kit-art')); }
+    })();
+  }
+  return still;
+}
+function dressUp(paint: () => void) {
+  void import('../../ui/figureBuilder').then((b) => {
+    let code: string | null = null;
+    try { code = localStorage.getItem('rankFigure') || null; } catch { /* ignore */ }
+    b.openBuilder({ figure: code, wins: 0 }, () => paint());
+  });
+}
+
+/** Your own "Edit profile": your flag and what others see (it lived on the page; his profile keeps editing behind a button). */
+/** His QR button's mark: three finder squares and a few modules. */
+const QR_ICON = '<g fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.4"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.4"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.4"/></g><g fill="currentColor"><rect x="5.75" y="5.75" width="2" height="2" rx=".4"/><rect x="16.25" y="5.75" width="2" height="2" rx=".4"/><rect x="5.75" y="16.25" width="2" height="2" rx=".4"/><rect x="13.5" y="13.5" width="3" height="3" rx=".6"/><rect x="17.5" y="17.5" width="3" height="3" rx=".6"/><rect x="18" y="13.5" width="2.5" height="2.5" rx=".6"/><rect x="13.5" y="18" width="2.5" height="2.5" rx=".6"/></g>';
+/** The player's friend invite code (stable on the server), kept on this phone per account so the QR shows at once. */
+const INVITE = 'rankInvite';
+const keptInvite = (pid: string): string | null => { try { const v = JSON.parse(localStorage.getItem(INVITE) ?? 'null') as { p?: string; c?: string } | null; return v && v.p === pid && v.c ? v.c : null; } catch { return null; } };
+async function inviteCode(pid: string): Promise<string> {
+  const k = keptInvite(pid);
+  if (k) return k;
+  const c = await friendInvite();
+  try { localStorage.setItem(INVITE, JSON.stringify({ p: pid, c })); } catch { /* ignore */ }
+  return c;
+}
+async function shareInvite(pid: string) {
+  const c = await inviteCode(pid);
+  const { share } = await import('../../ui/ranks');
+  await share(ft('fr.invite'), ft('fr.inviteText'), friendInviteLink(c));
+}
+/** His QR button (Duolingo's profile, screens upgrade 2026-12-24): your friend link as a QR code a friend scans with the
+ *  phone's own camera; it opens the app (or its store page) on #/rf/{code}, which makes you friends. Dark modules on a white
+ *  card in both themes, so any camera reads it. Shown at once from the code kept on this phone; the first time it asks. */
+function qrSheet(pid: string, name: string) {
+  let code = keptInvite(pid), failed = false;
+  const sh = nativeSheet(async (tp, L, close) => {
+    const { head } = await import('./dialogs');
+    const Z = Math.min(248, innerWidth - 2 * SIDE - 56);
+    let qr: N | null = null;
+    if (code) {
+      const link = friendInviteLink(code), QR = await import('qrcode');
+      const svg = await QR.toString(link, { type: 'svg', errorCorrectionLevel: 'M', margin: 0, color: { dark: '#1b2329', light: '#ffffff' } });
+      const k = await drawn(`qr:${code}:${Z}`, () => {
+        const b = document.createElement('span');
+        b.style.cssText = `display:block;width:${Z}px;height:${Z}px`;
+        b.innerHTML = svg;
+        const e = b.firstElementChild as SVGElement | null;
+        e?.setAttribute('width', String(Z)); e?.setAttribute('height', String(Z)); e?.setAttribute('shape-rendering', 'crispEdges');
+        return b;
+      }, Z, Z, true);
+      qr = img(k, Z);
+    }
+    const qrCard = colN({ k: 'qrc', al: 'c', gap: 14, p: [22, 22, 18, 22], r: 24, bg: '#ffffffff', bd: L.dark ? undefined : [2, L.line], edge: [4, L.dark ? '#ffc9d2d8' : L.line] },
+      qr ?? colN({ w: Z, h: Z, al: 'c', jc: 'c', p: [0, 16, 0, 16] }, tx(ft(failed ? 'fr.qrOffline' : 'fr.qrWait'), 15, '#ff6f7b84', { wt: 700, ta: 'c', lh: 21 })),
+      colN({ al: 'c', gap: 2 }, tx(name, 18, '#ff1b2329', { wt: 900, ta: 'c', ln: 1 }), tx(ft('fr.qrScan'), 13, '#ff6f7b84', { wt: 700, ta: 'c' })));
+    return colN({ gap: 0, p: [0, 0, 24 + safe().b, 0] }, await head(tp, L, ft('fr.qr'), close),
+      colN({ gap: 18, p: [8, SIDE, 0, SIDE], al: 'c' }, qrCard,
+        tx(ft('fr.qrSub'), 15, L.muted, { wt: 600, lh: 21, ta: 'c' }),
+        row({ k: 'qrs', self: 's' }, wideBtn(L, 'share', ft('fr.shareLink'), tp.on(() => { haptic(8); void shareInvite(pid).catch((e) => toast((e as Error).message)); }), { primary: true }))));
+  });
+  if (!code) void inviteCode(pid).then((c) => { code = c; void sh.update(); }).catch(() => { failed = true; void sh.update(); });
+}
+
+function editSheet(p0: Profile, change: (next: Profile) => void) {
+  let p = p0;
+  const sh = nativeSheet(async (tp, L, close) => {
+    const { head } = await import('./dialogs');
+    const bits = myShow();
+    const tc = tcOf(p.tier ?? 0);
+    const keys: [ShowKey, string][] = [['week', ft('fr.weekXp')], ['streak', ft('fr.flame')], ['trophies', ft('fr.trophies')], ['pages', ft('fr.pages')], ['listen', ft('fr.listen')], ['badges', ft('fr.badges')]];
+    const code = p.flag ?? myFlag();
+    const fl = await import('../../ui/flag');
+    const flagPic = code ? img(await imageArt(`flags/${code.toLowerCase()}.svg`, 22, 16), 22, 16, { r: 3 }) : img(await iconArt('flag', 20, L.text), 20);
+    const flagRow = row({ k: 'flag', gap: 12, al: 'c', p: [12, 14, 12, 14], r: 16, bg: L.card, bd: [2, L.line], label: ft('fr.flagPick'),
+      tap: tp.on(() => fl.pickFlag(code ?? '', { title: ft('fr.flagPick'), sub: ft('fr.flagSub'), none: ft('fr.flagNone'), search: ft('fr.flagSearch') },
+        async (c) => { const r = await import('../../together/ranks'); await r.setFlag(c); p = { ...p, flag: c || null }; change(p); void sh.update(); })) },
+      flagPic, tx(code ? fl.countryName(code.toUpperCase()) : ft('fr.flagAdd'), 16, L.text, { wt: 800, grow: 1, ln: 1 }), img(await chevron(L), 22));
+    // on = filled in the league's colour with a white tick disc; off = an outline, dimmed, struck through.
+    const sw = keys.map(([k, text]) => {
+      const on = !!(bits & SHOW[k]);
+      const tick = colN({ w: 16, h: 16, r: 8, al: 'c', jc: 'c', ...(on ? { bg: '#ffffffff' } : { bd: [2, L.text] as [number, string] }) }, on ? tx('✓', 11, tc, { wt: 900 }) : null);
+      const word = on ? tx(text, 14, '#ffffffff', { wt: 800 }) : colN({ fit: true }, tx(text, 14, L.text, { wt: 800 }), colN({ abs: [9, 0, null, 0], h: 1.5, bg: L.text }));
+      return colN({ k: `sh:${k}`, p: [8, 14, 8, 14], r: 99, fit: true, al: 'c', jc: 'c', label: text, tap: tp.on(() => { haptic(6); void sendProfile(bits ^ SHOW[k], true); change({ ...p }); void sh.update(); }),
+        ...(on ? { bg: tc, edge: [3, mix(tc, '#ff000000', 0.55)] as [number, string] } : { op: 0.62, bd: [1.5, alpha(L.text, 0.35)] as [number, string] }) },
+      row({ gap: 6, al: 'c', fit: true }, tick, word));
+    });
+    return colN({ gap: 0, p: [0, 0, 24 + safe().b, 0] }, await head(tp, L, ft('fr.edit'), close),
+      colN({ gap: 14, p: [8, SIDE, 0, SIDE] }, flagRow, label(L, ft('fr.mine')), tx(ft('fr.mineSub'), 14, L.muted, { wt: 600, lh: 20 }), row({ gap: 8, wrap: true }, ...sw)));
+  });
+}
+
 // The hadith level row: the phone's own progress in the Forty (data/hadithLevel.ts), so only your own profile shows it.
 // Its code and the Forty's map load in the background when the Me tab opens; no paint waits for them.
 type LevelMods = [typeof import('../../data/hadithLevel'), import('../../data/courses').Unit[]];
@@ -238,21 +488,24 @@ let levelMods: LevelMods | null = null, levelLoad: Promise<LevelMods> | null = n
 export const warmLevel = () => (levelLoad ??= Promise.all([import('../../data/hadithLevel'),
   import('../../data/courses').then((c) => c.courseMap('arbain')).then((m) => m.levels.flatMap((l) => l.units))])
   .then((m) => (levelMods = m)));
-async function levelRow(tp: Taps, paint: () => void): Promise<N | null> {
+async function levelRow(tp: Taps, L: Look, paint: () => void): Promise<N | null> {
   if (!levelMods) { void warmLevel().then(paint, () => { levelLoad = null; }); return null; }
   const v = levelMods[0].hadithLevel(levelMods[1]);
   if (!v.met) return null;
-  const tile = (k: string, label: string, n: number, c: string) => colN({ k, grow: 1, al: 'c', gap: 2, p: [8, 4, 8, 4], r: 14, bg: PP.soft },
-    tx(num(n), 19, c, { wt: 900 }), tx(label, 12, PP.muted, { wt: 700, ta: 'c', ln: 2 }));
-  return box({ k: 'hlevel', tap: tp.on(() => { haptic(6); location.hash = '#/learn/cards'; }), label: ft('fr.hl.title') },
-    row({ al: 'c', gap: 8 }, colN({ grow: 1 }, h3(ft('fr.hl.title'))), tx(ft('fr.hl.of', { n: v.total }), 12, PP.muted, { wt: 700, ln: 1 })),
-    // two by two, so a long stage name ("Understood", other languages longer) never breaks mid-word (QA run 368)
-    row({ gap: 8 }, tile('m', ft('fr.hl.met'), v.met, PP.text), tile('u', ft('fr.hl.understood'), v.understood, PP.dark ? '#ff1cb0f6' : '#ff1480c0')),
-    row({ gap: 8 }, tile('k', ft('fr.hl.kept'), v.kept, PP.dark ? '#ff58cc02' : '#ff3f8a00'), tile('l', ft('fr.hl.lived'), v.lived, PP.dark ? '#ffffc800' : '#ffb06000')));
+  // the same bordered tiles as OVERVIEW, the number in its stage's colour; two by two, so a long stage name never breaks
+  // mid-word (QA run 368)
+  const t2 = (k: string, text: string, n: number, c: string) => row({ k, grow: 1, p: [12, 12, 12, 12], r: 16, bg: L.card, bd: [2, L.line], minH: 64 },
+    colN({ grow: 1, gap: 0 }, tx(num(n), 18, c, { wt: 900, ln: 1 }), tx(text, 13, L.muted, { wt: 700, ln: 2, lh: 16 })));
+  return section('hlevel', row({ al: 'c', gap: 8, tap: tp.on(() => { haptic(6); location.hash = '#/learn/cards'; }), label: ft('fr.hl.title') },
+    colN({ grow: 1 }, label(L, ft('fr.hl.title'))), tx(ft('fr.hl.of', { n: v.total }), 12, L.muted, { wt: 700, ln: 1 })),
+  row({ gap: 12 }, t2('m', ft('fr.hl.met'), v.met, L.text), t2('u', ft('fr.hl.understood'), v.understood, L.dark ? '#ff1cb0f6' : '#ff1480c0')),
+  row({ gap: 12 }, t2('k', ft('fr.hl.kept'), v.kept, L.dark ? '#ff58cc02' : '#ff3f8a00'), t2('l', ft('fr.hl.lived'), v.lived, L.dark ? '#ffffc800' : '#ffb06000')));
 }
-/** A round dark button on the banner (`.fr-dc .fr-page-top .icon-btn`). */
-const darkBtn = (key: string, tap: string, label: string, n = 0): N => colN({ w: 44, h: 44, r: 22, al: 'c', jc: 'c', bg: PP.topBtn, tap, label },
-  img(key, 22), n ? colN({ abs: [-2, -2, null, null], bg: '#ffe5484d', r: 9, p: [1, 5, 1, 5], fit: true }, tx(n > 9 ? '9+' : String(n), 11, '#ffffffff', { wt: 900 })) : null);
+/** A plain icon button on the band (his hanger and gear: no circle behind). */
+const bandBtn = (key: string, tap: string, text: string): N => colN({ w: 44, h: 44, al: 'c', jc: 'c', tap, label: text }, img(key, 26));
+/** A list row under the profile (Stats & badges, My library): bordered like the tiles, with a ›. */
+const listRow = (L: Look, tp: Taps, k: string, text: string, hash: string) => row({ k, p: [16, 16, 16, 16], r: 16, bg: L.card, bd: [2, L.line], al: 'c', label: text, tap: tp.on(() => { haptic(6); location.hash = hash; }) },
+  tx(text, 16, L.text, { wt: 900, grow: 1 }), img(chevK, 22));
 
 // —— the Me tab ——
 export function mount(root: HTMLElement): () => void {
@@ -271,24 +524,23 @@ export function mount(root: HTMLElement): () => void {
     } else scr.paint();
   };
   const build = async (tp: Taps, L: Look): Promise<Built> => {
-    // Settings as a plain icon on the sky like Duolingo's profile, the same size as the top bar's (no circle behind it).
-    const gearK = await iconArt('gear', 26, '#ffffffff');
-    const buttons = row({ fit: true },
-      colN({ w: 44, h: 44, al: 'c', jc: 'c', tap: tp.on(() => { location.hash = '#/me/settings'; }), label: t('me.settings') }, img(gearK, 26)));
     // Signed in = the full page, even before Ranks knows the player (a new account just synced): the same page as
     // your own profile from Ranks, never the cut-down guest one (Marwan 2026-12-07).
     const guest = !account();
     const p: Profile = !guest && prof ? prof : guestProfile(row0, guest ? null : account()?.name ?? null);
-    // the same main top bar as every other tab: its colour, sizes and spacing (Marwan 2026-12-07: no gold band)
-    const top = await (await import('./mainTop')).mainTopBar(tp, L, [], { devoted: true });
-    const [hero, ...kids] = await profileKids(tp, L, p, { mine: true, guest, buttons, change: (next) => { prof = next; scr.paint(); }, refresh: () => void load(), paint: () => scr.paint() });
+    // His profile's top: the name as the title, the wardrobe (his hanger) and settings as plain icons, on the banner.
+    const ink = BAN_INK;
+    const [shirtK, gearK] = await Promise.all([iconArt('shirt', 26, ink), iconArt('gear', 26, ink)]);
+    const { top, heroK, W } = await bannerTop(p.tier ?? 0, 'me', () => scr.paint(),
+      tx(p.name ?? ft('fr.you2'), 22, ink, { wt: 900, grow: 1, ln: 1 }),
+      guest ? null : bandBtn(shirtK, tp.on(() => { haptic(6); location.hash = '#/me/wardrobe'; }), mpt('mp.wardrobe')),
+      bandBtn(gearK, tp.on(() => { location.hash = '#/me/settings'; }), t('me.settings')));
+    const kids = await profileKids(tp, L, p, { mine: true, guest, heroK, W, change: (next) => { prof = next; scr.paint(); }, refresh: () => void load(), paint: () => scr.paint(), actor: (id) => scr.actor(id) });
     const fam = guest ? null : await (await import('./familyCard')).familyCard(tp, L); // Family (13 and up), behind its switch
-    if (fam) kids.splice(1, 0, fam); // right under your name, before numbers and settings: a cheer waiting is seen without scrolling
-    // Doors: the wardrobe, stats & badges, the library.
-    const door = (k: string, label: string, hash: string) => row({ k, p: [14, 16, 14, 16], r: 18, bg: PP.card, bd: [1, PP.cardLine], al: 'c', tap: tp.on(() => { haptic(6); location.hash = hash; }) },
-      tx(label, 16, PP.text, { wt: 900, grow: 1 }), tx('›', 22, PP.muted, { wt: 900 }));
-    if (!guest) kids.push(door('wd', mpt('mp.wardrobe'), '#/me/wardrobe'), door('stats', mpt('mp.stats'), '#/me/stats'), door('lib', mpt('mp.lib'), '#/me/library'));
-    return { top, bg: PP.bg, sky: profileSky(p.tier ?? 0), body: colN({ gap: 0, p: [0, 0, 140, 0] }, hero, colN({ gap: 10, p: [0, 16, 0, 16] }, ...kids)) };
+    // right under your name, before numbers and settings: a cheer waiting is seen without scrolling
+    if (fam) kids.splice(1, 0, colN({ k: 'famBox', p: [14, SIDE, 0, SIDE] }, fam));
+    if (!guest) kids.push(colN({ k: 'more', gap: 12, p: [SEC, SIDE, 0, SIDE] }, listRow(L, tp, 'stats', mpt('mp.stats'), '#/me/stats'), listRow(L, tp, 'lib', mpt('mp.lib'), '#/me/library')));
+    return { top, bg: L.bg, body: colN({ gap: 0, p: [0, 0, 140, 0] }, ...kids) };
   };
   void warmLevel().catch(() => {});
   const scr = surface('me', root, build, ['journey-changed', 'sync-arrived', 'theme-changed', 'notifs-changed', 'rank-cache', 'my-look', 'room-look', 'garden-changed', 'cards-changed', 'fam-changed']);
@@ -296,7 +548,7 @@ export function mount(root: HTMLElement): () => void {
   // The room and the wardrobe drawn while the phone is idle, so their doors open at once (Marwan 2026-12-07).
   void import('../../quiet').then((q) => q.whenQuiet(() => {
     void import('./room').then((m) => m.warmRoom(look()));
-    void import('./mePages').then((m) => m.warmWardrobe(look()));
+    void import('./mePages').then((m) => { m.warmWardrobe(look()); void m.warmBadges(look()); });
     void import('./notifications').then((m) => m.warmNotifs());
   }, 1500, 8000));
   // Ranks learned who this player is (its league came in): ask again, so the page fills with the real profile.
@@ -331,19 +583,18 @@ export function openNativeProfile(r: Row, onChange: () => void = () => {}) {
   document.body.append(host);
   const close = () => { if (pushed) history.back(); else done(); };
   const build = async (tp: Taps, L: Look): Promise<Built> => {
-    PP = palOf(L);
-    const back = await iconArt('back', 22, PP.text);
-    // `.fr-dc .fr-page-top`: dark round buttons on the page's own night.
-    const top = row({ p: [10 + safe().t, 12, 8, 12], gap: 6, al: 'c', bg: PP.dark ? mix(PP.top, tcOf(p.tier ?? 0), 0.22) : skyTop(p.tier ?? 0) }, darkBtn(back, tp.on(close), t('common.close')),
-      tx(r.me ? ft('fr.mine') : p.name ?? rt('rk.private'), 20, PP.text, { wt: 900, grow: 1, ln: 1 }),
-      r.me ? null : row({ w: 42, h: 42, r: 21, jc: 'c', al: 'c', tap: tp.on(() => void import('./social').then((m) => m.playerMenuNative({
+    const ink = BAN_INK;
+    const back = await iconArt('back', 24, ink);
+    const { top, heroK, W } = await bannerTop(p.tier ?? 0, pid, () => scr.paint(), bandBtn(back, tp.on(close), t('common.close')),
+      tx(p.name ?? rt('rk.private'), 20, ink, { wt: 900, grow: 1, ln: 1 }),
+      colN({ w: 44, h: 44, al: 'c', jc: 'c', tap: tp.on(() => void import('./social').then((m) => m.playerMenuNative({
         pid, name: p.name ?? null, friend: p.relation === 'friend', blocked: !!p.blocked,
         onChange: () => { onChange(); void refresh(); },
         onBlocked: () => { p = { ...p, blocked: true }; scr.paint(); onChange(); },
-      }))), label: ft('fr.more') }, tx('⋯', 22, PP.text, { wt: 900 })));
+      }))), label: ft('fr.more') }, tx('⋯', 24, ink, { wt: 900 })));
     if (p.blocked) return { top, body: colN({ gap: 14, p: [6, 16, 60, 16] }, card(L, { k: 'blocked' }, tx(ft('fr.blocked'), 15, L.muted, { wt: 700 }))) };
-    const [hero, ...kids] = await profileKids(tp, L, p, { mine: !!r.me, change: (n) => { p = n; scr.paint(); }, refresh: () => { onChange(); void refresh(); }, paint: () => scr.paint() });
-    return { top, bg: PP.bg, sky: profileSky(p.tier ?? 0), body: colN({ gap: 0, p: [0, 0, 60, 0] }, hero, colN({ gap: 10, p: [0, 16, 0, 16] }, ...kids)) };
+    const kids = await profileKids(tp, L, p, { mine: false, heroK, W, change: (n) => { p = n; scr.paint(); }, refresh: () => { onChange(); void refresh(); }, paint: () => scr.paint(), actor: (id) => scr.actor(id) });
+    return { top, bg: L.bg, body: colN({ gap: 0, p: [0, 0, 60, 0] }, ...kids) };
   };
   const scr = surface('profile', host, build, ['theme-changed', 'rank-cache', 'my-look']);
   const refresh = async () => { try { const v = await rankProfile(pid, true); if (v) { p = v; scr.paint(); } } catch { /* kept */ } };

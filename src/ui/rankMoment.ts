@@ -169,7 +169,10 @@ function weekMoment(w: NonNullable<RankMoments['week']>, { s }: Ctx): Promise<vo
   const colors = [rgbaOf(c), rgbaOf('#fff7e0'), rgbaOf(TIER_RING[w.tier])];
   if (nativeOk()) return playNative('week', { kind: 'week', dir, tier: w.tier, tierNow: w.tierNow, place: w.place, size: w.size, score: w.score,
     me: { avatar: s.private ? null : s.avatar, figure: s.figure ?? null, name: s.name ?? '' },
-    words: { kick: rt('rk.wkKicker'), of: rt('rk.wkOf', { of: w.size }), pts: rt('rk.wkPts'), title, sub }, ok: rt('rk.continue'), colors });
+    words: { kick: rt('rk.wkKicker'), of: rt('rk.wkOf', { of: w.size }), pts: rt('rk.wkPts'), title, sub, share: rt('room.share') }, ok: rt('rk.continue'), colors,
+    // Moving up or a top 3 place: the week's card to share (Ranks selling design).
+    share: dir === 'up' || w.place <= 3 ? () => void Promise.all([import('./rankRecap'), import('../native')]).then(([m, n]) =>
+      m.shareWeek({ tier: w.tier, tierNow: w.tierNow, place: w.place, size: w.size, score: w.score, weekStart: s.weekStart }, n.shareableLink('#/ranks'))) : undefined });
   const from = tierEmblem(w.tier);
   from.classList.add('from');
   const to = tierEmblem(w.tierNow);

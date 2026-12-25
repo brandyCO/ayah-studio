@@ -21,11 +21,11 @@ import { mpt } from '../../i18n/mePages';
 import { haptic, toast } from '../../ui/dom';
 import { themeId } from '../../ui/theme';
 
-const RAR: Record<string, string> = { common: '#ff8c9bb0', rare: '#ff3d8bfd', epic: '#ff8b5cf6', legendary: '#ffe6a100', prize: '#ffe6a100' };
-const name = (id: string) => rt(`rs.i.${id}` as RankKey);
+export const RAR: Record<string, string> = { common: '#ff8c9bb0', rare: '#ff3d8bfd', epic: '#ff8b5cf6', legendary: '#ffe6a100', prize: '#ffe6a100' };
+export const name = (id: string) => rt(`rs.i.${id}` as RankKey);
 // tileArt lives in roomShop (with the web's sheet): loaded once, then each tile drawn from its markup.
 let tileArt: ((slot: Slot, id: string | null) => string) | null = null;
-const tilePic = async (slot: Slot, id: string | null, s: number) => {
+export const tilePic = async (slot: Slot, id: string | null, s: number) => {
   tileArt ??= (await import('../../ui/roomShop')).tileArt;
   return drawnLater(`rs2:${slot}:${id ?? '-'}:${s}`, () => { const e = document.createElement('span'); e.style.cssText = `display:block;width:${s}px;height:${s}px`; e.innerHTML = tileArt!(slot, id); (e.firstElementChild as HTMLElement | null)?.setAttribute('style', 'width:100%;height:100%'); return e; }, s, s);
 };
@@ -34,6 +34,9 @@ type RoomPic = typeof import('../../ui/room').roomPicture;
 type Probe = NonNullable<ReturnType<RoomPic>>;
 const colours = (night: boolean) => ({ WALL: night ? '#ff3b3466' : '#fff3e2c7', FLOOR: night ? '#ff5b4a7a' : '#ffc99a6a', FLOOR2: night ? '#ff463a62' : '#ffb5875a' });
 let pics: { roomPicture: RoomPic; probe: Probe } | null = null;
+// What of the time the room's picture shows (ui/room.ts roomTime), set once that module is in: never the hour, so the picture
+// the phone kept is shown after a restart until the sky or the day changes (rig 2026-12-25).
+let roomTimeOf = () => String(new Date().getHours());
 // The last picture of each size the phone holds (shown under a new one until it lands), and the last one asked for.
 const ready = new Map<string, string>(), asked = new Map<string, string>();
 // The pictures made while decorating (each piece tried on, and those drawn ahead): let go of when the sheet closes.
@@ -54,8 +57,8 @@ function roomArt(roomPicture: RoomPic, probe: Probe, dec: boolean, first = false
   const shown = roomLookShown();
   const best = Math.max(streak().best, streak().days);
   const { WALL } = colours(probe.night);
-  const sig = JSON.stringify([shown, new Date().getHours(), best, prizeWins().length, badgeStates().filter((b) => b.earned).length, themeId(), probe.sit]);
-  const k0 = `roomfull5:${Hs}:${sceneW}:${sh}:${sig}`;
+  const sig = JSON.stringify([shown, roomTimeOf(), best, prizeWins().length, badgeStates().filter((b) => b.earned).length, themeId(), probe.sit]);
+  const k0 = `roomfull6:${Hs}:${sceneW}:${sh}:${sig}`;
   const k = drawnLater(k0, () => {
     const parts = roomPicture(sceneW, undefined, true);
     if (!parts) return document.createElement('div');
@@ -106,10 +109,18 @@ let sendT = 0;
 const share = () => { clearTimeout(sendT); sendT = window.setTimeout(() => void import('../../together/ranks').then((m) => m.sendRoom()), 3000); };
 
 /** Draws the room's pictures while the phone is idle, so opening the room shows it at once (Marwan 2026-12-07). */
-export function warmRoom(L: Look) { void roomPage(new Taps(), L, () => {}).catch(() => {}); }
+export function warmRoom(L: Look) { void roomPage(new Taps(), L, () => {}, true).catch(() => {}); }
 
-export async function roomPage(tp: Taps, L: Look, repaint: () => void): Promise<Built> {
-  const { roomPicture, shareChar } = await import('../../ui/room');
+// A piece seen in a player's room (their profile, a shop window): your own room opens with it tried on, its place's sheet
+// over it, to get it or put it back.
+let pendingTry: { slot: Slot; id: string } | null = null;
+export function openRoomTrying(slot: Slot, id: string) { pendingTry = { slot, id }; location.hash = '#/me/room'; }
+
+export async function roomPage(tp: Taps, L: Look, repaint: () => void, warm = false): Promise<Built> {
+  const tryNow = !warm ? pendingTry : null;
+  if (tryNow) { pendingTry = null; setRoomTry(tryNow.slot, tryNow.id); }
+  const { roomPicture, shareChar, roomTime } = await import('../../ui/room');
+  roomTimeOf = roomTime;
   const probe = roomPicture(100);
   if (!probe) {
     const backK = await iconArt('back', 24, L.text);
@@ -189,6 +200,8 @@ export async function roomPage(tp: Taps, L: Look, repaint: () => void): Promise<
       cream(rt('room.edit'), tp.on(() => dressUp(repaint))),
       cream(rt('room.share'), tp.on(() => void shareChar(p.code))),
       cream(rt('st.stickers'), tp.on(() => { haptic(6); void import('../../ui/stickers').then((m) => m.openStickers(p.code)); }))));
+  // the place's sheet a moment after the room shows (a piece brought from a player's room, tried on above)
+  if (tryNow) setTimeout(() => openPlace(tryNow.slot, repaint), 350);
   return { top, body: colN({ bg: WALL }, room), dock, bg: WALL };
 }
 
@@ -281,14 +294,14 @@ function openPlace(first: Slot | undefined, repaint: () => void) {
 export function openVisitNative(v: import('../../ui/room').Visit & { name: string | null }) {
   haptic(6);
   void import('./overlay').then(({ overlay }) => overlay('visit', async (tp, L, close) => {
-    const { roomPicture } = await import('../../ui/room');
+    const { roomPicture, roomTime } = await import('../../ui/room');
     const backK = await iconArt('back', 24, L.text);
     const top = row({ p: [10, 12, 8, 12], gap: 6, bg: L.bg },
       iconBtn(backK, tp.on(() => { haptic(6); close(); }), mpt('mp.back')),
       tx(rt('room.visit', { name: v.name ?? '' }), 22, L.text, { wt: 900, grow: 1, ln: 1 }));
     const W = Math.min(innerWidth, 720), H = Math.round(W * 0.625);
     let parts: ReturnType<typeof roomPicture> = null;
-    const k = await drawn(`visit:${W}:${JSON.stringify([v.figure, v.room, v.badges, v.best, new Date().getHours(), themeId()])}`,
+    const k = await drawn(`visit:${W}:${JSON.stringify([v.figure, v.room, v.badges, v.best, roomTime(), themeId()])}`,
       () => { parts = roomPicture(W, v); return parts?.scene ?? document.createElement('div'); }, W, H);
     parts ??= roomPicture(W, v);
     const p = parts as ReturnType<typeof roomPicture>;

@@ -175,7 +175,7 @@ export async function barTrees(t: TopModel, s: SelModel, p: PlayerModel): Promis
 /** `set(m, f)`: `f` is called the moment the bar starts sliding in (at once when it is up already; also when it is put
  *  away instead, or fails). */
 export interface NativeBar<M> { set(m: M | null, f?: () => void): void; warm(m: M): void; laid(): boolean; place(): void; stop(): void }
-interface Spec<M> { sid: string; side: 'top' | 'bottom'; /** edge to edge (the Studio's bars) */ full?: boolean; z?: number; draw(m: M, tap: Tap): Promise<N>; bottom?(): number; up?(): boolean; fail(why: unknown): void }
+interface Spec<M> { sid: string; side: 'top' | 'bottom'; /** edge to edge (the Studio's bars) */ full?: boolean; /** a screen of its own (the Studio): kit pages left open over other screens never hide it */ own?: boolean; z?: number; draw(m: M, tap: Tap): Promise<N>; bottom?(): number; up?(): boolean; fail(why: unknown): void }
 
 const taps = new Map<string, (() => void)[]>();
 let listening: Promise<unknown> | null = null;
@@ -289,7 +289,7 @@ export function nativeBar<M>(o: Spec<M>): NativeBar<M> | null {
     try {
       await step(my, ready);
       // Every reader bar steps aside under a full kit page (the rival page, the shop… opened from Read: QA 8 Dec).
-      const want = model !== null && !document.documentElement.classList.contains('kit-full') && (o.up?.() ?? true);
+      const want = model !== null && (o.own || !document.documentElement.classList.contains('kit-full')) && (o.up?.() ?? true);
       if (want || (!on && primed !== null)) {
         const list: (() => void)[] = [];
         const tree = await step(my, o.draw((want ? model : primed)!, (f) => `nb:${o.sid}:${list.push(f) - 1}`));

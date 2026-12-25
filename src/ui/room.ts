@@ -95,10 +95,10 @@ export function backSvg(sky: Sky, best: number, star: boolean, look: Partial<Rec
     <path d="${glass}" fill="url(#rmsky)"/><g clip-path="url(#rmglass)">${sun}</g>${viewArt(look.view, sky)}${mount}${hd}${sea.window}${sp.window}
     <path d="M64 33V98M33 66H95" stroke="${night ? '#634a8a' : '#c08a52'}" stroke-width="3"/>
     ${shine('M38 92V58Q38 42 52 38', 2, .4)}${look.curtain ? itemArt(look.curtain, 'curtain', night, still) : ''}
-    ${edge(frame, night ? '#1c1838' : '#8f6236', 3)}${two(frame, fm[0], fm[1], -1.5, -1.5)}<rect x="125" y="27" width="34" height="28" fill="#2a2150"/>
+    <g class="rm-frame">${edge(frame, night ? '#1c1838' : '#8f6236', 3)}${two(frame, fm[0], fm[1], -1.5, -1.5)}<rect x="125" y="27" width="34" height="28" fill="#2a2150"/>
     ${best >= 100 ? `${two(circlePath(120, 22, 2.6), '#ff6b7d', '#c32a43', -.6, -.6)}${two(circlePath(164, 22, 2.6), '#6fe0f5', '#1f9cc0', -.6, -.6)}${two(circlePath(120, 60, 2.6), '#6fe0f5', '#1f9cc0', -.6, -.6)}${two(circlePath(164, 60, 2.6), '#ff6b7d', '#c32a43', -.6, -.6)}` : ''}
     ${best >= 365 ? `${edge('M142 9Q133 13 134 20Q137 15 142 15Q147 15 150 20Q151 13 142 9Z', '#a8650e', 1.6)}${two('M142 9Q133 13 134 20Q137 15 142 15Q147 15 150 20Q151 13 142 9Z', '#ffe08a', '#e0a92f', -1, -1)}` : ''}
-    ${two(flame, '#ffb03a', '#ff6a3d', -1, -1)}<text x="155" y="53" text-anchor="middle" font-size="9" font-weight="900" fill="#fff" font-family="Nunito, system-ui, sans-serif">${best}</text>
+    ${two(flame, '#ffb03a', '#ff6a3d', -1, -1)}<text x="155" y="53" text-anchor="middle" font-size="9" font-weight="900" fill="#fff" font-family="Nunito, system-ui, sans-serif">${best}</text></g>
     ${more.years ? yearPlaque(more.years.years, more.years.months, night) : ''}
     ${star ? `${edge(starPath(178, 30, 8, 3.6, 8), '#a8650e', 2)}${two(starPath(178, 30, 8, 3.6, 8), '#ffd25e', '#e09a1f', -1.5, -1.5)}` : ''}
     ${plank(70)}${plank(118)}
@@ -127,6 +127,20 @@ function hijriDay(now = new Date()): 'ashura' | 'white' | null {
 
 /** Today's special touch (round 5): Jumu'ah on Fridays, the odd nights of Ramadan's last ten (an Islamic night begins
  *  at sunset, so the evening before counts), the day of Arafah (9 Dhul Hijjah). */
+/** The sky the room's window shows now (its picture's night look too). */
+export const roomSky = (now = new Date()): Sky => skyOf(now.getHours());
+/** What of the time and the calendar a picture of the room shows (the sky, the season, a special day, Ramadan's iftar hour
+ *  and night): a picture kept under it stays right until one of these changes, so a phone opened an hour later shows the
+ *  picture it kept instead of drawing the room again (rig 2026-12-25: Me's room was keyed by the hour). */
+export function roomTime(now = new Date()): string {
+  const season = seasonNow(now);
+  let ram = '';
+  if (season === 'ramadan') {
+    const mg = maghribOf(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`).getTime();
+    ram = `${now.getTime() >= mg && now.getTime() < mg + 60 * 60e3 ? 'i' : ''}${ramadanNight(now) ?? ''}`;
+  }
+  return [skyOf(now.getHours()), season ?? '', specialNow(now) ?? '', hijriDay(now) ?? '', ram].join(':');
+}
 export function specialNow(now = new Date()): Special | null {
   const hr = now.getHours();
   const hj = hijri(now);

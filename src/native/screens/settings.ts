@@ -37,7 +37,7 @@ import { setUsageOn, usageOn } from '../../usage';
 import { setShakeOn, shakeAvailable, shakeOn } from '../../ui/shakeReport';
 import { account } from '../../cloud/auth';
 import { isNative, hasPlugin } from '../../native';
-import { PUBLIC_URL } from '../../cloud/config';
+import { PUBLIC_URL, TERMS_LIVE } from '../../cloud/config';
 import { favouriteIds } from '../../data/reciterDownload';
 import { reciterById, reciterCredit } from '../../data/reciters';
 import { MUSHAF_MB, allowMushafDownload, mushafProgress } from '../../data/mushafDownload';
@@ -276,6 +276,8 @@ async function build(tp: Taps, L: Look, sub: Page | null, repaint: () => void): 
     acc ? await item('blk', 'lock', fe('fb.blocked'), later(() => import('../../ui/friends').then((m) => m.openBlocked()))) : null,
     await item('help', 'help', fe('fb.help'), later(() => window.open(supportUrl(), '_blank', 'noopener'))),
     await item('rep', 'flag', t('set.report'), later(() => import('../../ui/report').then((m) => m.openReport()))),
+    await item('priv', 'show', t('acc.privacy'), later(() => import('../../legal').then((m) => m.openLegal('privacy')))),
+    TERMS_LIVE ? await item('terms', 'book', t('acc.terms'), later(() => import('../../legal').then((m) => m.openLegal('terms')))) : null,
     shakeAvailable() ? await item('shake', 'flag', fe('fb.shake'), set(() => setShakeOn(!shakeOn())), shakeOn()) : null)) };
 }
 

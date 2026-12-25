@@ -6,14 +6,14 @@ import { colN, row, sendArt, type N } from '../nativeUi';
 import { nativeSheet } from '../kit';
 import { overlay } from './overlay';
 import { alpha, chip, drawn, iconArt, img, mix, tx, type Look, type Taps } from './base';
-import { dir, errMsg, lang, t, tOr } from '../../i18n';
+import { dir, errMsg, lang, t, tOr, type Key } from '../../i18n';
 import '../../i18n/late'; // the English strings outside the first page
 import { fe } from '../../i18n/front';
 import { rt } from '../../i18n/ranks';
 import { haptic, toast } from '../../ui/dom';
 import { THEMES, setTheme, themeId } from '../../ui/theme';
-import { isNative } from '../../native';
-import { PUBLIC_URL } from '../../cloud/config';
+import { openLegal, type LegalPage } from '../../legal';
+import { TERMS_LIVE } from '../../cloud/config';
 import { appleLogo } from '../../ui/appleLogo';
 
 const A = (c: string) => (c.length === 7 ? `#ff${c.slice(1)}` : c);
@@ -77,12 +77,14 @@ export function openAccountNative() {
   haptic(6);
   void Promise.all([import('../../cloud/auth'), import('../../cloud/sync'), import('../../ui/account')]).then(([au, sy, ac]) => {
     let asking = false, busy = false;
-    const privacy = () => window.open(`${isNative() ? PUBLIC_URL : import.meta.env.BASE_URL}privacy.html`, '_blank', 'noopener');
+
     const sh = nativeSheet(async (tp, L, close) => {
       const a = au.account();
       const x = row({ w: 36, h: 36, r: 18, jc: 'c', al: 'c', tap: tp.on(close), label: t('common.close') }, tx('✕', 16, L.muted, { wt: 900 }));
       const title = row({ gap: 8 }, tx(t('acc.title'), 20, L.text, { wt: 900, grow: 1 }), x);
-      const link = row({ p: [6, 0, 6, 0], tap: tp.on(privacy), label: t('acc.privacy') }, tx(t('acc.privacy'), 13, L.accent, { wt: 800 }));
+      // Privacy · Terms of use, side by side under the buttons (store rules: both a tap away where people sign in).
+      const legal = (page: LegalPage, k: Key) => row({ p: [6, 0, 6, 0], tap: tp.on(() => openLegal(page)), label: t(k) }, tx(t(k), 13, L.accent, { wt: 800 }));
+      const link = row({ gap: 22, al: 'c' }, legal('privacy', 'acc.privacy'), TERMS_LIVE ? legal('terms', 'acc.terms') : null);
       if (!a) {
         const signIn = (how: 'apple' | 'google') => tp.on(async () => {
           if (busy) return;

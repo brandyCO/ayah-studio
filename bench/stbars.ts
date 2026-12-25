@@ -4,7 +4,7 @@ import { studioTrees, type Btn } from '../src/native/studio/studioBars';
 import { lay, mockDraw, canvasMeasure } from '../src/native/nativeUi';
 import { icon as svgIcon } from '../src/ui/icons';
 const b = (label: string, icon?: string, text?: string, o: Partial<Btn> = {}): Btn => ({ label, icon, text, on: () => {}, ...o });
-const sub = new URLSearchParams(location.search).has('sub');
+const qs = new URLSearchParams(location.search), sub = qs.has('sub');
 void (async () => {
   await fontsIn();
   mockIcons();
@@ -12,7 +12,7 @@ void (async () => {
   const tools = sub ? { back: b('Text'), key: 't', items: [b('Style', 'text'), b('Effect', 'sparkle', undefined, { sel: true }), b('Size', 'size'), b('Translation', 'globe'), b('Move', 'move', undefined, { off: true })] }
     : { back: null, key: 'tools', items: ['Media:image', 'Text:text', 'Audio:music', 'Effects:sparkle', 'Filters:filter', 'Adjust:adjust', 'Format:layout'].map((x) => b(x.split(':')[0], x.split(':')[1])) };
   const trees = await studioTrees(
-    { close: b('Close', 'close'), ayah: b('Other ayat', undefined, 'Al-Ikhlas 112:1–4'), drafts: b('Drafts', 'film'), quality: b('1080P', undefined, '1080P'), exp: b('Export', undefined, 'Export') },
+    { close: b('Close', 'close'), ayah: b('Other ayat', undefined, qs.get('ayah') ?? 'Al-Ikhlas 112:1–4'), drafts: b('Drafts', 'film'), quality: b('1080P', undefined, '1080P'), exp: b('Export', undefined, qs.get('ex') ?? 'Export') },
     { time: '00:03 / 00:21', restart: b('Restart', 'restart'), play: b('Play', 'play'), undo: b('Undo', 'undo', undefined, { off: true }), redo: b('Redo', 'redo', undefined, { off: true }), full: b('Full', 'full') },
     tools);
   const cx = document.createElement('canvas').getContext('2d')!;

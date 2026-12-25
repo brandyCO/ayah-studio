@@ -118,6 +118,9 @@ const keyOf = new Map<number, string>();
 const inUse = new Map<number, number>();
 const queue: { pri: number; job: () => Promise<void> }[] = [];
 let running = 0;
+// The kit's pictures drawn ahead (screens/base.ts pumpDraws) wait while a moment's own are being made: right after a start
+// a rank reveal showed only its rays for 15 s at 6x behind ~24 s of badges drawn ahead (QA run 473, 2026-12-25).
+(globalThis as { __momentBusy?: () => boolean }).__momentBusy = () => running > 0 || queue.length > 0;
 /** Up to three pictures at once (drawing on the page, encoding in the worker and handing over overlap); the most
  *  needed first (`pri`: what shows the moment a scene starts before what shows after a tap), else in the order asked. */
 function pump() {

@@ -41,6 +41,7 @@ async function main() {
   if (q.get('font')) p.enFont = q.get('font') as Project['enFont'];
   if (q.get('kb')) p.kb = true;
   if (q.get('look')) { p.kb = true; p.cinema = true; p.gap = 'hold'; }
+  if (q.get('motion')) p.motion = JSON.parse(q.get('motion')!) as Project['motion']; // e.g. {"text":{"anim":true,"keys":[{"t":0,"x":0,"y":0,"s":1},{"t":3,"x":0,"y":-300,"s":1.3}]}}
   p.tightStart = false;
   const plan0 = planClipReel(from, durs, { texts: ar, segments: ar.map((_, i) => wj.a[String(from + i)] as unknown[]) });
   const plan = arrangeReel(plan0, pacing(p));

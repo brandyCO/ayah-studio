@@ -20,7 +20,8 @@ export interface NFlare {
  * Lays a flare's layers into `s` (all hidden until `burst`), centred on (x, y) of `parent` (-1: the screen), `S` across,
  * as flare(host, r, { x, y, size: S, hold }) does. Its pictures go into `pics` (for `ready`).
  */
-export function nFlare(s: Scene, pics: number[], r: Rarity, x: number, y: number, S: number, sc: number, hold = 2600, parent = -1): NFlare {
+/** `bloomOnly`: just the soft bloom of light, no ray wheel, star, rings or sparks (an award that carries its own detail). */
+export function nFlare(s: Scene, pics: number[], r: Rarity, x: number, y: number, S: number, sc: number, hold = 2600, parent = -1, bloomOnly = false): NFlare {
   const inner = flareInner(r);
   const slow = momentLight();
   // The soft pieces (rays, sparkles) at one pixel per CSS pixel, at most 640, as the page's flare draws them: at the
@@ -36,7 +37,7 @@ export function nFlare(s: Scene, pics: number[], r: Rarity, x: number, y: number
   // God rays: an outer layer that comes in and fades, a picture inside it that keeps turning (both turn the layer, so
   // they are two layers here; on the page `transform` and `rotate` add up on one element).
   const wheels: { outer: number; inner: number; dir: number }[] = [];
-  if (r >= 1) {
+  if (r >= 1 && !bloomOnly) {
     const list: [Piece, number][] = [['rays', r >= 3 ? 1.5 : 1.25], ...(inner.rays2 ? [['rays2', 1.3] as [Piece, number]] : [])];
     list.forEach(([piece, k], i) => {
       const d = S * k;
@@ -47,9 +48,9 @@ export function nFlare(s: Scene, pics: number[], r: Rarity, x: number, y: number
   }
   const [hi, c] = flareColors(r);
   const bloom = s.layer({ k: 3, st: [[0, argb('#ffffff', 0.95)], [0.25, argb(hi, 0.8)], [0.6, argb(c, 0.3)], [1, argb(c, 0)]], cx: 0.5, cy: 0.5, rx: 0.5, ry: 0.5, ...at(S * 1.1) });
-  const khatam = s.layer({ i: pic('khatam', S * 0.62), ...at(S * 0.62) });
-  const rings = Array.from({ length: r >= 2 ? 2 : 1 }, () => s.layer({ i: pic('ring', S * 0.7), ...at(S * 0.7) }));
-  const n = slow ? Math.ceil(FLARE_SPARKS[r] / 2) : FLARE_SPARKS[r];
+  const khatam = bloomOnly ? -1 : s.layer({ i: pic('khatam', S * 0.62), ...at(S * 0.62) });
+  const rings = bloomOnly ? [] : Array.from({ length: r >= 2 ? 2 : 1 }, () => s.layer({ i: pic('ring', S * 0.7), ...at(S * 0.7) }));
+  const n = bloomOnly ? 0 : slow ? Math.ceil(FLARE_SPARKS[r] / 2) : FLARE_SPARKS[r];
   const sparks = Array.from({ length: n }, (_, i) => {
     const k = 0.07 + ((i * 53) % 7) / 100;
     const d = S * k;
@@ -69,7 +70,7 @@ export function nFlare(s: Scene, pics: number[], r: Rarity, x: number, y: number
         if (hold) s.anim(w.outer, [{ opacity: peak }, { opacity: 0 }], { d: 600, dl: dl + hold, easing: 'ease-in' });
       }
       s.anim(bloom, [{ opacity: 0, transform: 'scale(.2)' }, { opacity: 1, transform: 'scale(.9)', offset: 0.25 }, { opacity: 0, transform: 'scale(1.25)' }], { d: 900 + r * 120, dl, easing: E });
-      s.anim(khatam, [{ opacity: 0, transform: 'scale(.2) rotate(-45deg)' }, { opacity: 1, transform: 'scale(.95) rotate(0deg)', offset: 0.4 }, { opacity: 0, transform: 'scale(1.35) rotate(22deg)' }], { d: 1100, dl, easing: E });
+      if (khatam >= 0) s.anim(khatam, [{ opacity: 0, transform: 'scale(.2) rotate(-45deg)' }, { opacity: 1, transform: 'scale(.95) rotate(0deg)', offset: 0.4 }, { opacity: 0, transform: 'scale(1.35) rotate(22deg)' }], { d: 1100, dl, easing: E });
       rings.forEach((l, i) => s.anim(l, [{ opacity: 0.95, transform: 'scale(.15)' }, { opacity: 0, transform: `scale(${1.5 + i * 0.35})` }], { d: 800 + i * 200, dl: dl + 60 + i * 180, easing: E, fill: 'backwards' }));
       sparks.forEach((l, i) => {
         const ang = (i / n) * Math.PI * 2 + (i % 3) * 0.31, dist = S * (0.32 + ((i * 37) % 10) / 34);

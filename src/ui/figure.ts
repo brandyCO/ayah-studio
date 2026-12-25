@@ -7,6 +7,7 @@
 // when one is set, so a code is 14 digits as before or 22.
 
 import { ANIMALS, ANIMAL_ORDER } from './animals';
+import { gripSpec, handSvg } from './hands';
 import { restFace } from '../data/persona';
 
 export const SLOTS = ['face', 'skin', 'body', 'hair', 'hairC', 'beard', 'head', 'headC', 'outfit', 'outC', 'glasses', 'hold', 'pose', 'bg',
@@ -1596,7 +1597,7 @@ function torsoD(P: Plan, old = false): string {
 const SHOE = '#6B4530';
 
 // ---------- arms and hands (u units)
-type Hand = 'fist' | 'wave' | 'cup' | 'palm' | 'thumb' | 'point' | 'raise';
+type Hand = 'fist' | 'wave' | 'cup' | 'palm' | 'thumb' | 'point' | 'raise' | 'grip';
 type ArmS = { x: number; y: number; hand?: Hand; bend?: number; elbow?: number[]; front?: boolean; elbowIn?: boolean };
 /** A two-piece arm (equal capsules sharing an elbow) from the shoulder S0 to the hand H. */
 function armPts(S0: number[], H: number[], bend: number, sd: number, elbowIn?: boolean, EL?: number[]) {
@@ -1616,6 +1617,11 @@ function hand5(h: number[], ang: number, type: Hand, S: string, sd: number): str
   if (type === 'wave') {
     const base = [x - Math.cos(ang) * 10, y - Math.sin(ang) * 10];
     return [-62, -24, 10, 44].map((a, i) => { const aa = ang + a * Math.PI / 180 * -sd, L = [30, 40, 40, 32][i]; return cap([base, [base[0] + Math.cos(aa) * L, base[1] + Math.sin(aa) * L]], 17.5, S); }).join('');
+  }
+  if (type === 'grip') {
+    // A hand closed round a prop (the award badges' cast holds theirs): four fingers wrapped, the thumb over them.
+    const Sd = SKIN.find(([a]) => a === S)?.[1] ?? shade(S, -.12);
+    return `<g transform="translate(${n2(x)} ${n2(y)})">${handSvg(gripSpec(sd < 0 ? 1 : -1), S, Sd)}</g>`;
   }
   if (type === 'cup') return `<g transform="translate(${n2(x)},${n2(y)}) rotate(${n2(sd * 8)})"><path d="M-23,-9 Q-23,-13 -19,-13 L19,-13 Q23,-13 23,-9 Q23,15 0,15 Q-23,15 -23,-9 Z" fill="${S}"/></g>`;
   if (type === 'raise') {
@@ -1776,10 +1782,12 @@ function holdParts(f: Fig, P: Plan, capeOver: boolean, ride = false): { back: st
     item = `<g class="fg-item" data-o="${H.o[0]} ${H.o[1]}" transform="translate(${n2(mu)} ${n2(mv)}) scale(${s}) translate(${-H.o[0]} ${-H.o[1]})">${item}</g>`;
   }
   const sides: [number, [number, number] | null | undefined, Hand | undefined, [number, number] | undefined, [number, number] | undefined][] = [[-1, H?.l, H?.lh, H?.dl, H?.el], [1, H?.r, H?.rh, H?.dr, H?.er]];
-  let arms = '', foreArms = '', upper = '';
+  let arms = '', foreArms = '', upper = '', rest = '';
   for (const [sd, o, hd, nd, eo] of sides) {
     const watchOn = sd === watchSide;
-    if (!H || !o) { back += arm5(P, k, skin, sd, restArm(P, sd), { watch: watchOn, cuff }); continue; }
+    // A free hand hangs at the side in front of the robe, its sleeve shaded where it lies over it (profile report
+    // 2026-12-24: hung behind the body, the hand poked out past the hem alone, like a tail).
+    if (!H || !o) { rest += arm5(P, k, skin, sd, restArm(P, sd), { watch: watchOn, cuff }); continue; }
     let [x, y] = at(o);
     if (nd) { x += nd[0] * kx; y += nd[1] * ky; }
     const inFront = Math.abs(x) < P.W + 8 || y < P.top + 40;
@@ -1792,12 +1800,18 @@ function holdParts(f: Fig, P: Plan, capeOver: boolean, ride = false): { back: st
   // The hands go over what they hold, except a small thing held up (`top`: a cup, a bottle), which the v5 hands and
   // sleeves would hide: it goes over them, the hand peeking out behind it.
   const over = (a: string, it: string) => (H?.top ? a + it : it + a);
+  // (`fg-ab`: the free arm, which the bendy player takes off when it moves its own.)
+  if (rest) front += `<g class="fg-ab">${rest}</g>`;
   if (capeOver) { front += upper + arms; fore += over(foreArms, item); arms = ''; }
   else front += over(arms, item);
   return { back, front, fore };
 }
 
 // ---------- eyes and mouth (u units, on the head)
+/** A still's own gaze and lids over its feeling's (figureSvg's `gaze` / `look`: the award badges' cast), set only while
+ *  its head is drawn. */
+let LOOK: { lid?: number; smile?: boolean } | null = null;
+let GAZE: [number, number] | null = null;
 type EyeP = { lookX?: number; lookY?: number; pupil?: number; lid?: number; lidTilt?: number; cheek?: number; closed?: 'happy' | 'calm' | 'squeeze'; sparkle?: number; wink?: number; lash?: boolean };
 type MouthP = { shape: 'smile' | 'flat' | 'frown' | 'grin' | 'o' | 'open'; open?: number; side?: number };
 const EYE = '#FFFFFF', PUPIL = '#3C3C3C', MOUTH = '#B03A3A', TONGUE = '#F15A5A';
@@ -1895,6 +1909,8 @@ function look5(f: Fig, xp: Xp | null): { e: EyeP; m: MouthP; nod: number; brow: 
     // Reading (the room): lids lowered, pupils down at the mushaf in the hands, the head bowed a little.
     case 'read': e.lid = .42; e.lookY = 1; e.lookX = 0; e.cheek = .2; m = { shape: 'smile', side: 1 }; nod = .35; break;
   }
+  if (GAZE) { e.lookX = GAZE[0]; e.lookY = GAZE[1]; }
+  if (LOOK) { if (LOOK.lid !== undefined && !e.closed) e.lid = LOOK.lid; if (LOOK.smile) m = { shape: 'smile', side: m.side || 1 }; }
   return { e, m, nod, brow };
 }
 /** Eyes, brows, nose, mouth and cheek marks for one feeling (u units). */
@@ -2177,13 +2193,15 @@ const ONE_RIGHT: Partial<Record<PoseName, 1>> = { think: 1, determined: 1, chin:
 /** The courses' action pictures: a still with its arms placed by hand (`figureArms`). */
 let CUSTOM: [ArmS | null, ArmS | null] | null = null;
 export type { ArmS };
+/** A still's head: tilted about the neck (degrees), its pupils' place (-1..1 each way), its lids and a smile. */
+type Look = { tilt?: number; gaze?: [number, number]; look?: { lid?: number; smile?: boolean } };
 /** A still character whose arms are placed by hand: [screen-left arm = the character's RIGHT arm, screen-right arm =
  *  its left], u units like POSES. Also where each hand lands in the 200 × 262 box, to put what it holds there. */
-export function figureArms(f: Fig, arms: [ArmS | null, ArmS | null], xp?: Xp): { svg: string; hands: ([number, number] | null)[] } {
+export function figureArms(f: Fig, arms: [ArmS | null, ArmS | null], xp?: Xp, o: Look = {}): { svg: string; hands: ([number, number] | null)[] } {
   CUSTOM = arms;
   try {
     const P = plan(f), kx = P.kid ? 62 / 72 : 1, ky = P.kid ? 114 / 146 : 1;
-    const svg = figureSvg(f, { still: true, pose: '__c' as PoseName, xp: xp ?? ('happy' as Xp) });
+    const svg = figureSvg(f, { still: true, pose: '__c' as PoseName, xp: xp ?? ('happy' as Xp), ...o });
     const hands = arms.map((a) => (a ? [n2(100 + a.x * kx * K), n2(P.hy + (P.top + (a.y - 58) * ky) * K)] as [number, number] : null));
     return { svg, hands };
   } finally { CUSTOM = null; }
@@ -2478,7 +2496,7 @@ function rideParts(f: Fig, r: ReturnType<typeof ridePlan>): { back: string; fron
 
 const kid = (f: Fig) => f.body === BOY || f.body === GIRL;
 /** The whole character, standing on the ground. An actor also carries every feeling's face and raised arms. */
-export function figureSvg(f: Fig, o: { label?: string; size?: number; still?: boolean; actor?: boolean; cheer?: boolean; xp?: Xp; pose?: PoseName; ride?: boolean; plain?: boolean } = {}): string {
+export function figureSvg(f: Fig, o: { label?: string; size?: number; still?: boolean; actor?: boolean; cheer?: boolean; xp?: Xp; pose?: PoseName; ride?: boolean; plain?: boolean } & Look = {}): string {
   // The user's own character at rest wears its personality's face (data/persona.ts REST_FACE), seated, holding the
   // day's mushaf or lantern, with a companion or not; `plain` for the builder's tiles, which show the parts themselves.
   if (!o.xp && !o.pose && !o.cheer && !o.actor && !o.plain && isMyFigure(f)) { const rf = restFace(); if (rf) o = { ...o, xp: rf as Xp }; }
@@ -2490,10 +2508,12 @@ export function figureSvg(f: Fig, o: { label?: string; size?: number; still?: bo
   if (o.pose && !o.xp) o = { ...o, xp: POSE_FACE[o.pose] };
   const hp = o.cheer ? { back: '', front: '', fore: '' } : pa ? { back: pa.back, front: pa.under, fore: pa.front } : holdParts(f, P, cape, !!(o.ride && rides(f)));
   const up = o.cheer ? raisedArms(f, P, 'up') : '';
-  const hd = head5(f, o.actor ? { all: true } : { xp: o.xp ?? (o.cheer ? 'happy' : null) });
+  GAZE = o.gaze ?? null; LOOK = o.look ?? null;
+  let hd: string;
+  try { hd = head5(f, o.actor ? { all: true } : { xp: o.xp ?? (o.cheer ? 'happy' : null) }); } finally { GAZE = null; LOOK = null; }
   const nape = capeHead(f) || !hair5(f, 'nape') ? '' : `<g class="fg-nape">${hair5(f, 'nape')}</g>`;
   const body = `<g transform="${T}">${nape}<g class="fg-arms fg-ab">${hp.back}</g>${body5(f, P)}<g class="fg-arms">${hp.front}</g>${o.cheer ? up : ''}</g>`;
-  const head = `<g class="fg-head"><g transform="${T}">${hd}</g></g>`;
+  const head = `<g class="fg-head">${o.tilt ? `<g transform="rotate(${n2(o.tilt)} 100 ${n2(P.hy + 46 * K)})">` : ''}<g transform="${T}">${hd}</g>${o.tilt ? '</g>' : ''}</g>`;
   const fore = hp.fore ? `<g class="fg-arms fg-fore"><g transform="${T}">${hp.fore}</g></g>` : '';
   const act = o.actor ? `<g class="fg-up"><g transform="${T}">${raisedArms(f, P, 'up')}</g></g><g class="fg-wv">${raisedArms(f, P, 'wave')}</g>` : '';
   const size = o.size ? ` width="${o.size}" height="${Math.round(o.size * 1.31)}"` : '';

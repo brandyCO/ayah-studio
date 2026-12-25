@@ -37,16 +37,36 @@ async function toolIcon(b: Btn, c: string): Promise<N> {
   return ic(b.icon ?? 'more', 26, c);
 }
 
+let mcx: CanvasRenderingContext2D | null = null;
+function textW(text: string, font: string): number {
+  mcx ??= document.createElement('canvas').getContext('2d');
+  if (!mcx) return text.length * 9;
+  mcx.font = font;
+  return mcx.measureText(text).width;
+}
+/** The ayah chip gets what the row leaves: at most 46 % of the width (the web's .top-ayat), and never more than the room
+ *  left beside ✕, drafts and the right side (1080P + Export). On a 360 px phone it used to push drafts over "1080P" (run 475). */
+function chipW(text: string, right: number): { fit?: boolean; w?: number; clip?: boolean } {
+  const need = textW(text, '800 13px Nunito') + 20 + 4 + 14;
+  const room = innerWidth - 20 - 8 - right - 40 * 2 - 6 * 2;
+  const max = Math.max(60, Math.floor(Math.min(innerWidth * 0.46, room)));
+  return need > max ? { w: max, clip: true } : { fit: true };
+}
+
 async function topTree(m: TopModel, tap: Tap): Promise<N> {
   const box = cssBox('<header> studio-top', S);
   const chip = cssBox('<button> chip top-ayat', ['studio', 'studio-top']), ct = cssText('<button> chip top-ayat', ['studio', 'studio-top']);
   const q = cssText('<button> quality', ['studio', 'studio-top']);
   const ex = cssBox('<button> primary brand-btn export-open', ['studio', 'studio-top']), et = cssText('<button> primary brand-btn export-open', ['studio', 'studio-top']);
   const p = box.p ?? [8, 10, 8, 10];
+  // Room the right side takes (measured with a margin, as Arabic labels use another face): quality (text + 16 icon +
+  // gap 2 + padding 16), gap 10, Export (text + padding 26).
+  const qz = q.z ?? 15, ez = et.z ?? 13;
+  const right = textW(m.quality.text ?? '', `650 ${qz}px Nunito`) * 1.15 + 34 + 10 + textW(m.exp.text ?? m.exp.label, `700 ${ez}px Nunito`) * 1.15 + 26 + 8;
   return row({ ...box, p: [p[0] + safe().t, p[1], p[2], p[3]], jc: 'b', gap: 8 },
     row({ gap: 6, grow: 1 },
       await ctl(m.close, tap),
-      row({ ...chip, fit: true, tap: tap(m.ayah.on), label: m.ayah.label, h: 32, minH: undefined, gap: 4, jc: 'c' },
+      row({ ...chip, ...chipW(m.ayah.text ?? '', right), tap: tap(m.ayah.on), label: m.ayah.label, h: 32, minH: undefined, gap: 4, jc: 'c' },
         txt(m.ayah.text ?? '', { ...ct, z: 13, wt: 800, f: undefined, ln: 1 }), await ic('down', 14, ct.c ?? '#ff1f2a37')),
       await ctl(m.drafts, tap)),
     row({ gap: 10, fit: true },
@@ -90,9 +110,9 @@ export interface StudioBars { top(m: TopModel): void; transport(m: TransportMode
 export function studioBars(where: (k: 'top' | 'transport' | 'tools') => DOMRect | null, up: (k: 'top' | 'transport' | 'tools') => boolean,
   fail: (why: unknown) => void): StudioBars | null {
   const from = (k: 'transport' | 'tools') => () => { const r = where(k); return r ? Math.max(0, innerHeight - r.bottom) : 0; };
-  const top = nativeBar<TopModel>({ sid: 'st-top', side: 'top', z: 22, draw: topTree, up: () => up('top'), fail });
-  const trn = nativeBar<TransportModel>({ sid: 'st-trn', side: 'bottom', full: true, z: 22, draw: transportTree, bottom: from('transport'), up: () => up('transport'), fail });
-  const tls = nativeBar<ToolModel>({ sid: 'st-tools', side: 'bottom', full: true, z: 22, draw: toolTree, bottom: from('tools'), up: () => up('tools'), fail });
+  const top = nativeBar<TopModel>({ sid: 'st-top', side: 'top', own: true, z: 22, draw: topTree, up: () => up('top'), fail });
+  const trn = nativeBar<TransportModel>({ sid: 'st-trn', side: 'bottom', own: true, full: true, z: 22, draw: transportTree, bottom: from('transport'), up: () => up('transport'), fail });
+  const tls = nativeBar<ToolModel>({ sid: 'st-tools', side: 'bottom', own: true, full: true, z: 22, draw: toolTree, bottom: from('tools'), up: () => up('tools'), fail });
   if (!top || !trn || !tls) { for (const b of [top, trn, tls]) b?.stop(); return null; }
   const all: NativeBar<unknown>[] = [top, trn, tls] as NativeBar<unknown>[];
   return {

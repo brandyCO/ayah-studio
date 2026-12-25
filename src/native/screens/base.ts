@@ -186,14 +186,31 @@ export function forgetDrawn(keys: string[]) {
   dropArt(gone);
 }
 let drawing = 0;
-// A screen on its way to its first show goes first: pictures wait until it reached the phone (at most 1.5 s), so a
-// tab tapped while pictures were being made is not slowed by them (QA 12 Dec: Goals took ~6 s after Read at 6x).
+// A screen on its way to its first show goes first: pictures wait until it reached the phone (at most 4 s), so a
+// tab tapped while pictures were being made is not slowed by them (QA 12 Dec: Goals took ~6 s after Read at 6x). The
+// screens built ahead wait too (`openDone`): at 12x a page tapped while Goals, Ranks and Me were built ahead reached the
+// phone 2.7 s late, and the shop took 7-14 s behind the pictures drawn ahead for the profile (QA 2026-12-25; 1.5 s of
+// holding was shorter than a 12x build).
 let opening = 0, holdTill = 0, holdT = 0;
+const openWaiters: (() => void)[] = [];
 function holdDraws(on: boolean) {
-  if (on) { if (!opening++) holdTill = performance.now() + 1500; return; }
-  if (opening > 0 && !--opening) pumpDraws();
+  if (on) { if (!opening++) holdTill = performance.now() + 4000; return; }
+  if (opening > 0 && !--opening) { pumpDraws(); for (const f of openWaiters.splice(0)) f(); }
 }
+/** Resolves once no screen is on its way to its first show (or its hold ran out). */
+function openDone(): Promise<void> {
+  const wait = holdTill - performance.now();
+  if (opening <= 0 || wait <= 0) return Promise.resolve();
+  return new Promise((r) => { openWaiters.push(r); setTimeout(r, wait + 5); });
+}
+let momentSince = 0, momentT = 0;
 function pumpDraws() {
+  // A moment's pictures are being made (native/moment.ts): they go first, for at most 6 s at a time.
+  const mb = (globalThis as { __momentBusy?: () => boolean }).__momentBusy;
+  if (drawQ.length && mb?.()) {
+    momentSince ||= performance.now();
+    if (performance.now() - momentSince < 6000) { clearTimeout(momentT); momentT = window.setTimeout(pumpDraws, 250); return; }
+  } else momentSince = 0;
   if (opening > 0 && drawQ.length) {
     const wait = holdTill - performance.now();
     if (wait > 0) { clearTimeout(holdT); holdT = window.setTimeout(pumpDraws, wait + 5); return; }
@@ -203,6 +220,17 @@ function pumpDraws() {
     const job = drawQ.shift()!;
     void job().finally(() => { drawing--; pumpDraws(); });
   }
+}
+/** The pictures a screen that just reached the phone is still waiting for go before everything drawn ahead for other
+ *  screens, in the order they were asked for: the badges warmed after Me or Goals are ~24 s of drawing at 6x CPU, and a page
+ *  opened meanwhile (the family's cheers, Me's own room) stood with empty boxes behind them (QA 2026-12-25). */
+function shownFirst(s: Pick<Surface, 'top' | 'body' | 'dock'>) {
+  if (!drawQ.length) return;
+  const keys: string[] = [];
+  for (const n of [s.top, s.body, s.dock]) imgsIn(n, keys);
+  const mine = new Set(keys.map((k) => waiting.get(k)));
+  const now = drawQ.filter((j) => mine.has(j));
+  if (now.length) drawQ.splice(0, drawQ.length, ...now, ...drawQ.filter((j) => !mine.has(j)));
 }
 /** `drawn` (which no longer holds a screen either): kept for the screens that call it by this name. */
 export function drawnLater(key: string, make: () => HTMLElement | SVGElement, w: number, h: number, first = false, lazy = false, svg = false): Promise<string> {
@@ -338,6 +366,8 @@ export interface Screen { paint(): void; gone(): void;
   /** Sends only a new top (built by `make`) while the screen is shown and idle, the body left as the phone has it: a pinned
    *  card changing as the list scrolls (a whole path rebuilt took ~1 s at 6x CPU); otherwise a full paint. */
   paintTop(make: (tp: Taps, L: Look) => Promise<N>): void;
+  /** The same for the dock alone (the path's back-to-my-place arrow coming and going as it scrolls). */
+  paintDock(make: (tp: Taps, L: Look) => Promise<N>): void;
   /** The character in `tp.actor(id)`'s place glides to the box `to` was laid in (`ms`), until the next paint puts it there. */
   moveActor(id: string, to: string, ms: number): boolean; /** where the boxes with an `id` went after each paint (CSS px of the window) */ onLaid(f: (laid: Record<string, [number, number, number, number]>) => void): void; /** the character standing in `tp.actor(id)`'s place (to play its feelings) */ actor(id: string): StageActor | undefined }
 /** A screen of the phone's own that failed or is slow to build goes to the crash reports (once per screen and kind). */
@@ -381,6 +411,18 @@ function barAway() {
  *  repaints until it is uncovered (QA 2026-12-07: Goals kept rebuilding under the duel page right after a start, and the
  *  page took a minute to show). What opens after a page (its own surface, a profile over it) paints as usual. */
 let surfSeq = 0;
+/** Which screen drew each surface id last, and the ids still sliding out before the phone lets go of them. A page opened again
+ *  while it slides away (a teacher's class link tapped on the join page, a page that sends the reader back to the one before)
+ *  uses the same id: the old page's late `gone` took the new page off the phone, which stayed blank ("not shown", Sentry
+ *  AYAH-STUDIO-2E, 24 Dec). */
+const holders = new Map<string, number>(), leavers = new Map<string, number>();
+function holdSid(sid: string, born: number) {
+  holders.set(sid, born);
+  const t = leavers.get(sid);
+  if (t === undefined) return;
+  clearTimeout(t); leavers.delete(sid);
+  void ui().gone({ sid }).catch(() => {}); // the old page goes now, before the new one is sent
+}
 const pagesAt: number[] = [];
 /** A full page over the screens (it keeps its own back button and dock): the tab bar goes until it closes. */
 export function pageOver(): () => void {
@@ -492,12 +534,15 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
         // loaded; nothing reaches the phone until the screen is shown.
         warmed = true;
         if (!MOCK()) await uiFont().catch(() => {});
+        await openDone(); // a screen being opened goes first
+        if (gone || shown || !away()) return void (warmed = false);
         const wt = new Taps(), wl = look();
         const wb = await build(wt, wl).catch(() => null);
         // Kept for its first show (same look): the tap shows it at once; a fresh build follows.
         if (wb) warm = { t: wt, b: wb, at: Date.now(), dark: wl.dark };
         // …and sent to the phone already, unseen and put away at once: the tap only brings it back (`keep`), the way a
         // tab visited before comes back (QA 12 Dec: cold Learn and Me took 250-600 ms to send and lay out at 6x).
+        if (wb && !MOCK()) await openDone();
         if (wb && !MOCK() && !gone && !shown && away() && root.isConnected && !quranText(wb.body) && !quranText(wb.top)) {
           const res = await ui().show({ ...surfaceOf(wb, wl), op: 0, dpr: dpr(), rtl: dir() === 'rtl' }).catch(() => null);
           if (res && !gone && !shown) {
@@ -510,7 +555,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       }
       if (away() && leaving) return; // (QA run 153: a black page between the path and its lesson)
       if (away()) { kitHidden(sid); if (shown) { shown = false; await park(); } if (hadFields) { placeFields(sid, {}, []); hadFields = false; } hideActors(); return; }
-      if (!shown) { holding = true; holdDraws(true); }
+      if (!shown) { holdSid(sid, born); holding = true; holdDraws(true); }
       // A tab screen left earlier: the phone still holds it, so it shows in the first frame (QA 12 Dec: warm Me and Learn
       // read their snapshot and sent the whole tree again on every return). The fresh build below then sends what changed.
       if (!shown && parked && !MOCK()) {
@@ -578,10 +623,11 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
         else if (enter === 'up') { await ui().move({ sid, y: 24, op: 0, ms: 0 }).catch(() => {}); void ui().move({ sid, y: 0, op: 1, ms: 260 }).catch(() => {}); }
       }
       shown = true;
+      if (!covered()) shownFirst(s);
       kitShown(sid, root);
       (globalThis as { __uiAt?: number }).__uiAt = performance.now(); // when a screen last reached the phone (the emulator check)
       if (!w0) saveSnap(sid, L.dark, s);
-      topSeq++; // a top sent by paintTop before this paint is older than this one
+      topSeq++; dockSeq++; // a top or dock sent by paintTop / paintDock before this paint is older than this one
       lastLaid = res?.laid ?? {};
       place(lastLaid, b.glide ?? 0);
       for (const f of laidFns) f(res?.laid ?? {});
@@ -690,24 +736,27 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
   if (onField) void ui().addListener('field', (e) => { if (e.sid === sid) onField(e.fid, e.value, e.submit); })
     .then((h) => { if (gone) h.remove(); else offF = h; }).catch(() => {});
   void paint();
-  let topSeq = 0, topN = 0;
-  async function paintTop(make: (tp: Taps, L: Look) => Promise<N>) {
+  let topSeq = 0, dockSeq = 0, topN = 0;
+  async function paintTop(make: (tp: Taps, L: Look) => Promise<N>, part: 'top' | 'dock' = 'top') {
     if (gone) return;
     if (!shown || building || held || away()) { soon(); return; }
-    const my = ++topSeq, tp = new PartTaps(`pt${++topN}:`), L = look();
+    const seq = () => (part === 'top' ? topSeq : dockSeq);
+    const my = part === 'top' ? ++topSeq : ++dockSeq, tp = new PartTaps(`pt${++topN}:`), L = look();
     try {
-      const top = await make(tp, L);
-      if (gone || my !== topSeq || building || away()) { if (!gone) soon(); return; }
+      const n = await make(tp, L);
+      if (gone || my !== seq() || building || away()) { if (!gone && my === seq()) soon(); return; }
       keepTaps(taps, tp); // its buttons answer like the rest of the screen's
-      const res = await ui().update({ sid, top: { ...top, id: top.id ?? topId } } as Surface);
-      if (gone || my !== topSeq) return;
+      if (part === 'dock') dockIds = idsOf(n, new Set());
+      const res = await ui().update({ sid, [part]: { ...n, id: n.id ?? (part === 'top' ? topId : '__dock') } } as unknown as Surface);
+      if (gone || my !== seq()) return;
       lastLaid = res?.laid ?? lastLaid;
       for (const f of laidFns) f(lastLaid);
-    } catch (e) { console.warn('native screen top', sid, e); soon(); }
+    } catch (e) { console.warn('native screen', part, sid, e); soon(); }
   }
   return {
     paint: soon,
     paintTop: (make) => { void paintTop(make); },
+    paintDock: (make) => { void paintTop(make, 'dock'); },
     moveActor: (id, to, ms) => { const a = actors.get(id), r = lastLaid[to]; if (!a || !r || gone) return false; a.place({ x: r[0], y: r[1], w: r[2], h: r[3] }, ms); return true; },
     onLaid: (f) => { laidFns.push(f); },
     actor: (id) => actors.get(id),
@@ -721,14 +770,16 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       off?.remove();
       offF?.remove();
       offH?.remove();
-      if (hadFields) placeFields(sid, {}, []);
       hideActors();
+      if ((holders.get(sid) ?? born) !== born) return; // a newer page of the same name is on the phone: it stays
+      holders.delete(sid);
+      if (hadFields) placeFields(sid, {}, []);
       kitHidden(sid);
       // Pushed back out the way it came (or sunk away), then gone.
       if (shown && (entered === 'push' || entered === 'up') && !reduce()) {
         const side = dir() === 'rtl' ? -1 : 1;
         void ui().move(entered === 'push' ? { sid, x: side * innerWidth, ms: 240 } : { sid, y: 24, op: 0, ms: 180 }).catch(() => {});
-        setTimeout(() => void ui().gone({ sid }).catch(() => {}), entered === 'push' ? 250 : 190);
+        leavers.set(sid, window.setTimeout(() => { leavers.delete(sid); void ui().gone({ sid }).catch(() => {}); }, entered === 'push' ? 250 : 190));
       } else void ui().gone({ sid }).catch(() => {});
     },
   };

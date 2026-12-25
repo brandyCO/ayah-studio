@@ -7,6 +7,7 @@ import { appleLogo } from './appleLogo';
 import { account, appleSignInAvailable, deleteAccount, googleSignInAvailable, onAccount, signIn, signInAvailable, signOut, type SignInWith } from '../cloud/auth';
 import { onSyncStatus, syncNow, syncStatus, type SyncStatus } from '../cloud/sync';
 import { supabase } from '../cloud/supabase';
+import { TERMS_LIVE } from '../cloud/config';
 import { bookmarkRecords } from '../data/bookmarks';
 import { listDrafts } from '../data/drafts';
 import { loadReflections, reflections } from '../data/reflections';
@@ -73,7 +74,7 @@ export function openAccount() {
             appleSignInAvailable() ? signInButton('apple') : '',
             googleSignInAvailable() ? signInButton('google') : '')
           : h('p', { class: 'muted small' }, t('acc.soon')),
-        h('p', { class: 'muted small' }, h('a', { href: `${import.meta.env.BASE_URL}privacy.html`, target: '_blank', rel: 'noopener' }, t('acc.privacy'))));
+        legalLinks());
       return;
     }
     statusLine = h('p', { class: 'muted small sync-status' });
@@ -87,7 +88,7 @@ export function openAccount() {
         h('button', { class: 'menu-item', onclick: () => void exportData().catch((e) => toast(t('acc.exportFailed', { msg: e instanceof Error ? e.message : String(e) }))) }, icon('download', 18), t('acc.export')),
         h('button', { class: 'menu-item', onclick: () => void signOut().then(() => toast(t('acc.signedOut'))) }, icon('reply', 18), t('acc.signOut')),
         h('button', { class: 'menu-item danger', onclick: () => confirmDelete() }, `✕  ${t('acc.deleteMenu')}`)),
-      h('p', { class: 'muted small' }, h('a', { href: `${import.meta.env.BASE_URL}privacy.html`, target: '_blank', rel: 'noopener' }, t('acc.privacy'))));
+      legalLinks());
     statusLine.textContent = statusText(syncStatus());
   }
 
@@ -168,3 +169,8 @@ export async function exportData() {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
+/** Privacy and Terms of use (no dot between them: in Arabic it reads as a zero), under the sign-in buttons and the account menu. */
+function legalLinks(): HTMLElement {
+  const a = (page: 'privacy' | 'terms', k: 'acc.privacy' | 'acc.terms') => h('a', { href: `${import.meta.env.BASE_URL}${page}.html`, target: '_blank', rel: 'noopener' }, t(k));
+  return h('p', { class: 'muted small', style: 'display:flex;flex-wrap:wrap;gap:6px 20px' }, a('privacy', 'acc.privacy'), TERMS_LIVE ? a('terms', 'acc.terms') : null);
+}

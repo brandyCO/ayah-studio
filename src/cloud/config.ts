@@ -13,3 +13,6 @@ export const GOOGLE_IOS_CLIENT_ID: string = import.meta.env.VITE_GOOGLE_IOS_CLIE
 
 /** The public web app (Cloudflare, worker `ayah-studio`, deployed by pages.yml): links shared from the apps point here. */
 export const PUBLIC_URL = 'https://ayah-studio.brandlift-888.workers.dev/';
+/** The Terms of use page (public/terms.html) is written (branch claude/legal-pages) but not published until the owner
+ *  says go: until then no screen links to it (a link would open a missing page). Flip once terms.html is on the site. */
+export const TERMS_LIVE = false;

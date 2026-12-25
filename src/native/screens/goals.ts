@@ -6,9 +6,9 @@ import { LIGHT_STAR } from '../../ui/lanternArt';
 import { colN, row, type N } from '../nativeUi';
 import '../../ui/me.css';
 import { cssBox, cssText } from '../tokens';
-import { avDrawn, avImg, meCard, PartTaps, keepTaps, Taps, waitingFor, alpha, bar, card, chip, drawn, drawnDone, drawnLater, iconArt, imageArt, img, look, mix, surface, svgArt, topBar, iconBtn, lightChipN, tx, type Built, type Look } from './base';
+import { avDrawn, avImg, meCard, PartTaps, keepTaps, Taps, waitingFor, alpha, bar, card, chip, drawn, drawnDone, drawnLater, iconArt, imageArt, img, look, mix, surface, svgArt, topBar, iconBtn, lightChipN, tx, type Built, type Look, SEP } from './base';
 import { allDays, streak, todayRec, goalClaimed, pageReadSince, lightOn, stats } from '../../data/journey';
-import { LANTERNS, needsPace, todayGoals, weekGoals, weekClaimed, weekAllId, resetsAt, lightFor, choosePace, ALL_LIGHT, WEEK_ALL_LIGHT, PACES, type GoalProgress, type Pace } from '../../data/goals';
+import { LANTERNS, needsPace, todayGoals, weekGoals, weekClaimed, weekAllId, resetsAt, lightFor, choosePace, weekStepsUp, ALL_LIGHT, WEEK_ALL_LIGHT, PACES, type GoalProgress, type Pace, type WeekGoals } from '../../data/goals';
 import { KAHF_LIGHT, KAHF_PAGES, isFriday } from '../../data/friday';
 import { badgeStates, badgeDone } from '../../data/badges';
 import { BADGE_LIGHT } from '../../data/goals';
@@ -229,6 +229,8 @@ async function build(tp: Taps, L: Look): Promise<Built> {
     void import('../../quiet').then((q) => q.whenQuiet(() => {
       if (gen !== warmTabs) return;
       for (const v of ['day', 'week', 'ch'] as const) if (!parts.has(`goals:${v}`)) void part(new Taps(), L, `goals:${v}`, (t) => goalsCard(t, L, v));
+      // Achievements (its door is the claims here and on Me) drawn ahead, so it opens on drawings
+      void import('./mePages').then((m) => m.warmBadges(L));
     }, 300, 2500));
   }
   return { top, body: colN({ gap: 14, p: [6, 16, 140, 16] }, ...kids) };
@@ -331,7 +333,7 @@ async function hifzCard(tp: Taps, L: Look): Promise<N> {
       const chunk = tr?.chunk ?? pathChunk();
       const a = learned + 1, b = typeof chunk === 'number' ? Math.min(m.ayahs, learned + chunk) : 0;
       const ref = b > a ? lt('learn.stepAyat', { a, b }) : b === a ? lt('learn.stepAyah', { a }) : lt('learn.ht.from', { a });
-      rows.push(line(`n${s}`, img(book, 24), lt('learn.ht.new'), `${surahName(m)} · ${ref}`, `#/learn/${s}`, hc, he));
+      rows.push(line(`n${s}`, img(book, 24), lt('learn.ht.new'), `${surahName(m)}${SEP()}${ref}`, `#/learn/${s}`, hc, he));
     }
   }
   const pr = practiceTarget();
@@ -373,15 +375,15 @@ let hifzOpen = false, hifzGen = 0;
 async function waitingBadges(tp: Taps, L: Look): Promise<N[]> {
   const waiting = badgeStates().filter((b) => b.earned && !badgeDone(b.def.id)).sort((a, b) => b.def.step - a.def.step);
   if (!waiting.length) return [];
-  const { badgeArt } = await import('../../ui/badge');
+  const { awardImg } = await import('./awardPic');
   const out: N[] = [];
   for (const b of waiting.slice(0, 3)) {
-    const k = await drawnLater(`bd:${b.def.tier}:${b.def.icon}`, () => badgeArt(b.def.tier, b.def.icon, true, 60), 60, 60);
+    const pic = await awardImg(b.def, true, 60, true);
     out.push(row({ k: `b:${b.def.id}`, gap: 12, p: [12, 14, 12, 14], r: 20, g: { a: 120, s: [[0, mix('#ffffc83d', L.card, 0.25)], [1, L.card]] }, bd: [2, '#ffe9b949'], edge: [4, '#ffd9a520'],
       tap: tp.on(() => { haptic(10); void claimBadgeMoment(b.def); }), label: t('cel.claim') },
-      img(k, 60) ?? colN({ w: 60, h: 60 }),
+      pic ?? colN({ w: 60, h: 60 }),
       colN({ grow: 1, gap: 2 }, tx(t('cel.badge'), 12, L.muted, { wt: 800 }), tx(bt(`f.${b.def.fam}` as BadgeKey), 16, L.text, { wt: 900, ln: 3 }),
-        tx(`${tierName(b.def.step)} · ✦ ${BADGE_LIGHT[b.def.tier]}`, 13, '#ffc08a12', { wt: 800 })),
+        tx(`${tierName(b.def.step)}${SEP()}✦ ${BADGE_LIGHT[b.def.tier]}`, 13, '#ffc08a12', { wt: 800 })),
       row({ p: [8, 14, 8, 14], r: 14, bg: '#ff58cc02', edge: [3, '#ff58a700'], fit: true }, tx(t('cel.claim').toUpperCase(), 14, '#ffffffff', { wt: 900 }))));
   }
   if (waiting.length > 3) out.push(row({ jc: 'c' }, chip(L, `+${waiting.length - 3}`, tp.on(() => { location.hash = '#/me/badges'; }))));
@@ -462,6 +464,16 @@ async function allRow(tp: Taps, L: Look, k: string, label: string, n: number, of
       barEnd(qBar(L, n / of, AMBER, track(L), met && claimed && doneLine ? doneLine : `${n} / ${of}`, `w:${label}`), await chestN(tp, light, claimed ? 'open' : met ? 'ready' : 'locked', claim, 50), 50)));
 }
 /** Three goals at a time (me.ts `goalsList`): chests waiting, then the goals to do (closest first), then the done ones. */
+/** Under the week's goals: the bigger goals picked for next week, or (a goal met and opened, none picked yet) a way back to
+ *  the picker when its sheet was skipped. */
+function weekNextNote(tp: Taps, L: Look, wk: GoalProgress[]): N | null {
+  const nx = goalSettings().next?.weekly ?? {};
+  const picked = (Object.keys(nx) as (keyof WeekGoals)[]).map((k) => goalText(k, nx[k] as number));
+  if (picked.length) return row({ k: 'wknext', p: [4, 6, 0, 6], jc: 'c' }, tx(t('wkp.next', { goal: picked.join(SEP()) }), 13, L.accent, { wt: 800, ta: 'c' }));
+  const g = wk.find((x) => weekClaimed(x.id) && weekStepsUp(x.kind as keyof WeekGoals, x.target).length);
+  if (!g) return null;
+  return row({ k: 'wkpick', jc: 'c', p: [2, 0, 0, 0] }, chip(L, t('wkp.again'), tp.on(() => void import('./weekPick').then((m) => m.openWeekPick(g.kind as keyof WeekGoals, g.target)))));
+}
 async function goalsList(tp: Taps, L: Look, list: GoalProgress[], key: string, week: boolean): Promise<N[]> {
   const SHOWN = 3;
   const sorted = order(list, week);
@@ -469,7 +481,7 @@ async function goalsList(tp: Taps, L: Look, list: GoalProgress[], key: string, w
   const out: N[] = [];
   for (const g of open ? sorted : sorted.slice(0, SHOWN)) {
     if (out.length) out.push(rule(L, `dv:${g.id}`));
-    out.push(await goalRow(tp, L, g, week ? weekClaimed(g.id) : goalClaimed(g.id), () => void claimGoalChest(g)));
+    out.push(await goalRow(tp, L, g, week ? weekClaimed(g.id) : goalClaimed(g.id), () => void claimGoalChest(g).then(() => { if (week) void import('./weekPick').then((m) => m.maybeWeekPick(g)); })));
   }
   // The folded goals' pictures (icons, chests) are drawn ahead while idle, so More goals opens at once (Marwan 2026-12-05:
   // "it takes too long to drop down").
@@ -550,6 +562,8 @@ async function goalsCard(tp: Taps, L: Look, want: GoalTab = goalTab): Promise<N>
   else if (tab === 'week') {
     if (wk.length > 1) kids.push(await allRow(tp, L, 'wall', t('wkg.chest'), wk.filter((g) => g.done >= g.target).length, wk.length, WEEK_ALL_LIGHT, weekClaimed(weekAllId()), () => void claimWeekChest()));
     kids.push(...await goalsList(tp, L, wk, 'week', true));
+    const nextLine = weekNextNote(tp, L, wk);
+    if (nextLine) kids.push(nextLine);
   } else {
     if (isFriday()) kids.push(await kahfBox(tp, L));
     const tip = goalTip();
@@ -615,7 +629,7 @@ function paceCard(tp: Taps, L: Look): N {
   const line = (p: Pace) => {
     const v = PACES[p];
     const dk = Object.values(v.dhikr).reduce((a, b) => a + (b ?? 0), 0);
-    return [goalText('pages', v.pages), v.memorise ? goalText('memorise', v.memorise) : '', t('pace.dhikr', { n: dk }), v.adhkar ? t('goal.eAdhkar') : ''].filter(Boolean).join(' · ');
+    return [goalText('pages', v.pages), v.memorise ? goalText('memorise', v.memorise) : '', t('pace.dhikr', { n: dk }), v.adhkar ? t('goal.eAdhkar') : ''].filter(Boolean).join(SEP());
   };
   const h2 = cssText('h2.me-h'), sm = cssText('span.muted small');
   return meCard(L, { k: 'pace' }, tx(t('pace.title'), h2.z ?? 22, L.text, { wt: h2.wt ?? 900 }), tx(t('pace.sub'), sm.z ?? 13, L.muted, { wt: 500 }),
