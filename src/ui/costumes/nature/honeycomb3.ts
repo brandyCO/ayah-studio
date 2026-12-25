@@ -114,7 +114,7 @@ const SIT: Pose = { px: 10, py: 52, roll: 26, bend: 8, bend2: 6, twist: 4, tall:
 /** A finger to his lips, a quick look at us: the sneak with the free hand up at his mouth. */
 const HUSH: Pose = { ...SNEAK, a1: 168, b1: 246, hy: -2, hp: 6 };
 /** The dip: still crouched, the dipper pushed down into the pot, the free hand on its side. */
-const DUNK: Pose = { ...SNEAK, py: 38, roll: -26, a0: 118, b0: 206, a1: 132, b1: 140, hy: -14, hp: 14 };
+const DUNK: Pose = { ...SNEAK, py: 54, roll: -30, a0: 116, b0: 210, a1: 132, b1: 140, hy: -14, hp: 14 };
 /** One hop on the standing foot while the honey pulls back. */
 const HOP: Pose = { ...STRETCH, py: -30, tall: 1.12, heel0: 20 };
 /** Sitting, licking the honey off his finger. */
@@ -128,11 +128,11 @@ const CHEEKS: Pose = { ...LICK, a0: 112, b0: 252, w0: 0, hr: -8, hp: 4 };
 /** Eyes open: his near hand feels the floor beside him for the dipper. */
 const FEEL: Pose = { ...CHEEKS, a0: 90, b0: 150, a1: 66, b1: 36, w1: -60, hy: 10, hp: 12, hr: 4 };
 /** He looks at the pot. */
-const LOOKPOT: Pose = { ...FEEL, hy: -16, hp: 8, hr: -12 };
+const LOOKPOT: Pose = { ...FEEL, hy: -18, hp: 26, hr: -14 };
 
 /** The story's clock (the wrapped time the beats use). */
 const OPEN = 0.5, LOOP = 10;
-const K = { sneak: 1, hush: 1.66, back: 2.06, bub: 2.18, dip: 2.42, pull: 2.62, hop: 2.98, land: 3.18, snap: 4.02, sit: 5.5, lick: 5.95, lay: 6.5, let: 6.74, cheek: 6.92, rise: 7.15, wrap: 7.8, tip: 8.0, sink: 8.45, gone: 8.95, eyes: 9.0, feel: 9.05, look: 9.35, grab: 9.55, take: 9.85, up: 10.0 };
+const K = { sneak: 1, hush: 1.66, back: 2.06, bub: 2.18, dip: 2.28, pull: 2.62, hop: 2.98, land: 3.18, snap: 4.02, sit: 5.5, lick: 5.95, lay: 6.5, let: 6.74, cheek: 6.92, rise: 7.15, wrap: 7.8, tip: 8.0, sink: 8.45, gone: 8.95, eyes: 9.0, feel: 9.05, look: 9.35, grab: 9.55, take: 9.85, up: 10.0 };
 const beats: Move[] = [
   { at: 0.001, in: 0.01, feel: 'soft', to: 'rest' },
   { at: K.sneak, in: 0.32, feel: 'soft', to: SNEAK }, { at: K.hush, in: 0.14, feel: 'snap', to: HUSH }, { at: K.back, in: 0.16, feel: 'soft', to: SNEAK },
@@ -201,7 +201,7 @@ export const honeycomb3: Costume = {
     // (paper below the floor under the pot, so the dipper sinking into it never shows under its base)
     const under = { name: 'under', svg: `<rect x="${POT[0] - 40}" y="${POT[1] - 14}" width="80" height="140" fill="${PAPER}"/>`, on: 'world', placed: true, cell: 12, box: [POT[0] - 42, POT[1] - 16, 84, 160] as [number, number, number, number], when: { by: 'ld', is: 1 } };
     return [
-      { name: 'laid', svg: dip, on: 'lay', placed: true, cell: 10, when: { by: 'ld', is: 1 } }, wrap, { name: 'col', svg: mass(['M-13,6C-13,-24 -10,-40 -7,-46C-4,-51 4,-51 7,-46C10,-40 13,-24 13,6Z'], HONEY, { dx: 1.5, dy: 2 }) + line('M-6,-4Q-6,-30 -2,-42', SHINE, 2.4), on: 'col', placed: true, cell: 6, box: [-16, -56, 32, 66] as [number, number, number, number], when: { by: 'cl', is: 1 } }, under, ...k.floor({ rx: 70, tint: '#3A2A10' }), { name: 'pot', svg: `<g transform="translate(${POT[0]} ${POT[1]})">${potArt()}</g>`, on: 'pot', placed: true, plain: true, cell: 8, box: [POT[0] - 60, POT[1] - 90, 120, 104] },
+      { name: 'laid', svg: dip, on: 'lay', placed: true, cell: 10, when: { by: 'ld', is: 1 } }, wrap, under, ...k.floor({ rx: 70, tint: '#3A2A10' }), { name: 'pot', svg: `<g transform="translate(${POT[0]} ${POT[1]})">${potArt()}</g>`, on: 'pot', placed: true, plain: true, cell: 8, box: [POT[0] - 60, POT[1] - 90, 120, 104] }, { name: 'col', svg: mass(['M-34,6C-35,-8 -20,-23 0,-24C20,-23 35,-8 34,6C30,12 26,6 21,8C16,11 14,18 10,17C6,16 7,8 0,9C-7,10 -10,14 -15,13C-20,12 -19,7 -25,8C-29,9 -32,10 -34,6Z'], HONEY, { dx: 1.5, dy: 2 }) + line('M-22,-10Q-12,-19 2,-20', SHINE, 2.6), on: 'col', placed: true, cell: 6, box: [-38, -28, 76, 50] as [number, number, number, number], when: { by: 'cl', is: 1 } },
       { name: 'bubble', svg: bubbleArt(), on: 'bub', placed: true, cell: 4, box: [-14, -20, 28, 24], when: { by: 'bb', is: 1 } },
       leg(far), boot(far), leg(near), boot(near),
       { name: 'suit', svg: suit, deep: k.deep(deepLathe(SUIT, v)), on: (p) => F.trunk(p[1]), morph: [k.breath()], cell: 6 },
@@ -240,7 +240,7 @@ export const honeycomb3: Costume = {
       const tip = (pull * 9 + shake * 1.6 - after * 6) * Math.PI / 180, slide = pull * 14 * (t < K.snap ? 1 : 0) + (t >= K.snap ? 14 * Math.max(0, 1 - (t - K.snap) / 0.25) : 0);
       const dp = place(P.hand0, F.rests.hand0, DRIP0);
       // (the dunk: the pot shuffles under the dipper's head, as if the honey reached for it)
-      const wd = t >= K.dip && t < K.pull + 0.4 ? ss((t - K.dip) / 0.12) * (1 - ss((t - K.pull) / 0.4)) : 0, slide2 = wd * Math.max(-24, Math.min(24, (dp[0] - (POT[0] + 6)) / 2));
+      const wd = t >= K.dip && t < K.pull + 0.4 ? ss((t - K.dip) / 0.12) * (1 - ss((t - K.pull) / 0.4)) : 0, slide2 = wd * Math.max(-40, Math.min(40, (dp[0] - (POT[0] + 6)) / 2));
       const pv: P2 = [POT[0] + 38 + slide + slide2, POT[1]], c = Math.cos(tip), sn = Math.sin(tip);
       const potM = (a: P2): P3 => [c * (a[0] - pv[0]) - sn * (a[1] - pv[1]) + pv[0] + slide + slide2, sn * (a[0] - pv[0]) + c * (a[1] - pv[1]) + pv[1], 0];
       const o = potM([0, 0]); P.pot = mat([c, -sn, 0, sn, c, 0, 0, 0, 1], o);
@@ -279,16 +279,25 @@ export const honeycomb3: Costume = {
         P.lay = mat(R2, [goal[0] - head1[0], goal[1] - head1[1], 0]);
         q.p.hd = 0; q.p.ld = t < K.gone ? 1 : 0; q.p.wr = 0;
         const rise = ss((t - K.rise) / (K.wrap - K.rise));
-        if (t >= K.rise && t < K.sink + 0.2) {
+        if (t >= K.rise && t < K.gone) {
           // (a thick column of honey rises out of the pot first, then bends over to the dipper's head)
-          const up = ss(rise / 0.6), over = ss((rise - 0.5) / 0.5), lean = -over * 0.75 * (1 - tip * 0.6);
-          P.col = mat([Math.cos(lean), -Math.sin(lean) * up, 0, Math.sin(lean), Math.cos(lean) * up, 0, 0, 0, 1], [mouth[0] + 4, mouth[1] + 4, 0]); colOn = 1;
+          // (the honey swells low and broad over the whole pot, laps over the dipper's head like a slow wave and sinks back with it)
+          const up = ss(rise) * (1 - sink * 0.85), wave = Math.sin(((t - OPEN) / LOOP) * 2 * Math.PI * 9) * 0.06;
+          P.col = mat([1.25 + wave, 0, 0, 0, Math.max(0.05, up), 0, 0, 0, 1], [mouth[0] + 2, mouth[1] - 2, 0]); colOn = 1;
           // (the column leans over onto the dipper's head: no strand, so nothing reads as fingers)
         }
       } else {
         LAID = null;
         // (the dunk: while the dipper's head is down in the pot it is drawn behind the pot's front rim)
-        if (Math.abs(dp[0] - mouth[0]) < 46 && dp[1] > mouth[1] - 14 && !(t >= K.pull + 0.12 && t < K.sit)) { const R = P.hand0, J = F.rests.hand0; P.lay = mat([R[0], R[1], R[2], R[3], R[4], R[5], R[6], R[7], R[8]], [R[9] - (R[0] * J[0] + R[1] * J[1] + R[2] * J[2]), R[10] - (R[3] * J[0] + R[4] * J[1] + R[5] * J[2]), 0]); q.p.hd = 0; q.p.ld = 1; }
+        if (t >= K.dip + 0.04 && t < K.pull + 0.06) {
+          // (the dipper's head goes right down behind the front rim, turned about the grip so only the handle shows)
+          const R = P.hand0, J = F.rests.hand0, L = [R[0], R[1], R[2], R[3], R[4], R[5], R[6], R[7], R[8], R[9] - (R[0] * J[0] + R[1] * J[1] + R[2] * J[2]), R[10] - (R[3] * J[0] + R[4] * J[1] + R[5] * J[2]), 0];
+          const gx = L[0] * GRIP0[0] + L[1] * GRIP0[1] + L[9], gy = L[3] * GRIP0[0] + L[4] * GRIP0[1] + L[10];
+          const hx0 = L[0] * DRIP0[0] + L[1] * DRIP0[1] + L[9], hy0 = L[3] * DRIP0[0] + L[4] * DRIP0[1] + L[10];
+          // (the head sits deep in the pot; the shaft runs from it up through his fist, so the handle stands out above the rim)
+          const deep: P2 = [mouth[0] + 4, mouth[1] + 30], up0 = Math.atan2(gy - deep[1], gx - deep[0]), upA = -Math.PI / 2 + Math.max(-0.6, Math.min(0.6, up0 + Math.PI / 2)), turn = upA + Math.PI - Math.atan2(hy0 - gy, hx0 - gx), rc = Math.cos(turn), rs = Math.sin(turn);
+          const R2 = [rc * L[0] - rs * L[3], rc * L[1] - rs * L[4], 0, rs * L[0] + rc * L[3], rs * L[1] + rc * L[4], 0, 0, 0, 1];
+          P.lay = mat(R2, [deep[0] - (R2[0] * DRIP0[0] + R2[1] * DRIP0[1]), deep[1] - (R2[3] * DRIP0[0] + R2[4] * DRIP0[1]), 0]); q.p.hd = 0; q.p.ld = 1; }
       }
       if (t >= K.take - 0.02 && t < K.take) q.p.hd = 0;
       q.p.cl = colOn; q.p.st = A ? (whipOn ? 2 : 1) : 0; q.p.dr = !A && q.p.hd ? 1 : 0;
@@ -299,7 +308,7 @@ export const honeycomb3: Costume = {
     },
     faces: {
       look: { xp: 'happy', gaze: [0.6, 0.5], act: { mouth: 'smile' } }, sneak: { xp: 'think', gaze: [0.9, 0.7], act: { mouth: 'side' } }, hush: { xp: 'think', gaze: [0, 0], act: { mouth: 'oh' } }, strain: { xp: 'excited', gaze: [-0.2, -0.7], act: { mouth: 'gasp' } }, lick: { xp: 'happy', gaze: [0, 0], act: { mouth: 'oh', lids: { l: [0.7, 0.7], r: [0.7, 0.7], arch: 0.6, shut: true } } },
-      want: { xp: 'excited', gaze: [-0.3, -0.6], act: { mouth: 'oh' } }, splat: { xp: 'wow', gaze: [0.6, 0.3], act: { mouth: 'gasp' } }, feel: { xp: 'happy', gaze: [0.5, -0.9], act: { mouth: 'side' } }, pot: { xp: 'excited', gaze: [-0.9, -0.8], act: { mouth: 'oh' } }, bliss: { xp: 'happy', gaze: [0, 0], act: { mouth: 'smile', lids: { l: [0.7, 0.7], r: [0.7, 0.7], arch: 0.6, shut: true } } },
+      want: { xp: 'excited', gaze: [-0.3, -0.6], act: { mouth: 'oh' } }, splat: { xp: 'wow', gaze: [0.6, 0.3], act: { mouth: 'gasp' } }, feel: { xp: 'happy', gaze: [0.5, -0.9], act: { mouth: 'side' } }, pot: { xp: 'excited', gaze: [-0.9, 1], lid: 0.22, act: { mouth: 'oh' } }, bliss: { xp: 'happy', gaze: [0, 0], act: { mouth: 'smile', lids: { l: [0.7, 0.7], r: [0.7, 0.7], arch: 0.6, shut: true } } },
     },
     mood: [[0, 'look'], [K.sneak, 'sneak'], [K.hush - 0.05, 'hush'], [K.back - 0.02, 'sneak'], [K.pull, 'want'], [K.land + 0.1, 'strain'], [K.snap + 0.06, 'splat'], [K.sit + 0.3, 'bliss'], [K.lick, 'lick'], [K.lay - 0.1, 'bliss'], [K.eyes, 'feel'], [K.look, 'pot'], [K.grab + 0.1, 'sneak'], [K.up, 'look']],
     hands: [[[0, 'hold'], [K.let + 0.02, 'open'], [K.cheek, 'on'], [K.grab, 'open'], [K.take - 0.06, 'hold']], [[0, 'loose'], [OPEN + 0.08, 'open'], [OPEN + 0.2, 'half'], [OPEN + 0.32, 'open'], [OPEN + 0.44, 'loose'], [K.sneak, 'half'], [K.hush, 'point'], [K.back, 'half'], [K.dip, 'open'], [K.snap, 'open'], [K.sit, 'flat'], [K.lick - 0.1, 'point'], [K.cheek, 'on'], [K.feel, 'flat'], [K.grab, 'open'], [K.up, 'loose']]],
