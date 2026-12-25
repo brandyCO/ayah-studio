@@ -37,12 +37,12 @@ function earArt(v: View, d: number): string {
 }
 // ---------- the trunk: drawn straight (so it bends cleanly every way), its shape always given by the scene: each link is laid at a
 // heading (screen degrees: 0 right, 90 down, 180 left, 270 up) taken from the poses below and mixed between them.
-const ROOT: P3 = [0, -70, 66], TB = 225, TL = 29, TZ = 0;
+const ROOT: P3 = [0, -80, 62], TB = 225, TL = 29, TZ = 0;
 const TRUNK: P3[] = Array.from({ length: 9 }, (_, i): P3 => [ROOT[0] + Math.cos(TB * Math.PI / 180) * TL * i, ROOT[1] + Math.sin(TB * Math.PI / 180) * TL * i, ROOT[2] + TZ * TL * i]);
 /** Its shapes, as the heading of each of its 8 links from the brow out. At rest it is raised, a happy curl up and out to his right,
  *  clear of both eyes and ears; it reaches out level; curls round and down into his beard; rears straight up; trumpets out level. */
 const SHAPE = {
-  rest: [282, 268, 250, 230, 208, 186, 164, 140],
+  rest: [262, 270, 282, 296, 312, 328, 344, 356],
   reach: [205, 196, 189, 184, 181, 181, 184, 192],
   tick: [205, 170, 136, 106, 84, 58, 28, 2],
   rear: [272, 266, 256, 242, 226, 210, 196, 186],
@@ -64,21 +64,41 @@ function trunkArt(P: P2[]): string {
 }
 const tusk = (v: View, d: number) => mass([leaf(soften([v.at([d * 62, 30, 58]), v.at([d * 70, 46, 70]), v.at([d * 62, 60, 80])], 6), 9)], NAIL, { dx: -3, dy: -3 });
 /** The brow: a soft dome of wrinkles above the eyes. */
-const brow = (v: View) => fill(SHELL.patch(soften([[-34, -64], [-16, -74], [0, -76], [16, -74], [34, -64], [16, -68], [0, -70], [-16, -68]], 6), v), DEEP.c, ' fill-opacity=".4"');
+// (the trunk grows out of the brow: the hood swells into its root, and the root's folds run out over the hood to both sides)
+const brow = (v: View) => {
+  const root = SHELL.patch(soften([[-30, -48], [-24, -70], [-14, -90], [0, -96], [14, -90], [24, -70], [30, -48], [14, -54], [0, -56], [-14, -54]] as P2[], 8), v);
+  const fold = (d: number, y: number) => fill(leaf(soften([v.at(SHELL.pt(d * 8, y)), v.at(SHELL.pt(d * 26, y + 4)), v.at(SHELL.pt(d * 44, y + 14))], 6), 5), '#5E4C42', ' fill-opacity=".55"');
+  return fill(shift(root, 3, 5), '#5E4C42', ' fill-opacity=".45"') + fill(root, HIDE.c) + fill(shift(root, -4, -5), HIDE.hi as string, ' fill-opacity=".35"') + fold(-1, -80) + fold(1, -80) + fold(-1, -66) + fold(1, -66);
+};
+
+/** Where the trunk leaves the brow: the hood swells up into it with no seam, two creases running round the swell. */
+/** The convex hull of some points, in order round it. */
+const hull = (pts: P2[]): P2[] => { const c = pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length], [0, 0]); return [...pts].sort((a, b) => Math.atan2(a[1] - c[1], a[0] - c[0]) - Math.atan2(b[1] - c[1], b[0] - c[0])); };
+function rootArt(v: View, P: P2[]): string {
+  const S = soften(P, 10), r = TW[0], S0 = S[0];
+  const edge = (i: number, d: number, w: number): P2 => { const a = S[Math.max(0, i - 1)], b = S[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [S[i][0] - d * (b[1] - a[1]) / l * w, S[i][1] + d * (b[0] - a[0]) / l * w]; };
+  const low = (x: number, y: number): P2 => [S0[0] + r * x, S0[1] + r * y];
+  // (a swell of hide over the trunk's round end, wider than the trunk, melting into the hood: no seam, no cap)
+  const swell = soften(hull([edge(5, 1, r * 0.5), edge(5, -1, r * 0.5), edge(0, -1, r * 1.2), low(0.6, 0.9), low(-0.6, 0.9), edge(0, 1, r * 1.2), low(0, 0.98)]), 10);
+  const under = soften(hull([edge(0, 1, r * 1.1), low(-0.5, 0.86), low(0.5, 0.86), edge(0, -1, r * 1.1), low(0, 0.94)]), 8);
+  const crease = (i: number, w: number) => line(poly(soften([edge(i, 1, w), [S[i][0], S[i][1] + 5] as P2, edge(i, -1, w)], 8), false), '#5E4C42', 3, ' stroke-opacity=".55"');
+  return fill(poly(swell), HIDE.c) + fill(shift(poly(under), 0, 2), '#6E5A60', ' fill-opacity=".3"') + crease(1, r * 0.62) + crease(3, r * 0.54);
+}
 
 /** The shawl the ears become: round his shoulders, falling wide to below his hips. */
 const SHAWL = new Lathe([[-80, 0, 0, 0, -34], [-74, 96, 30, 0, -36], [-50, 152, 56, 0, -40], [-10, 156, 70, 0, -42], [26, 128, 84, 0, -36], [50, 118, 88, 0, -32], [70, 124, 92, 0, -30], [120, 136, 98, 0, -28], [160, 148, 104, 0, -24], [182, 152, 106, 0, -22], [190, 0, 0, 0, -22]]);
-const hem = (th: number) => 180 + 7 * Math.sin(th * 0.07) + 4 * Math.sin(th * 0.19 + 1);
+// (its far side ends a little higher, so its corner hides behind him instead of poking out by his hand)
+const hem = (th: number) => 180 + 7 * Math.sin(th * 0.07) + 4 * Math.sin(th * 0.19 + 1) - Math.max(0, -th - 40) * 0.5;
 function shawlArt(v: View): string {
   const out = SHAWL.outline(v, undefined, hem), fold = (th: number) => fill(SHAWL.patch(soften([[th - 3, -40], [th - 6, 0], [th + 2, 80], [th + 7, 172], [th - 1, 176], [th - 5, 82], [th - 12, 0]], 6), v), CAPE.sh, ' fill-opacity=".42"');
-  const band = SHAWL.patch(Array.from({ length: 61 }, (_, i): P2 => [-150 + i * 5, hem(-150 + i * 5) - 16]).concat(Array.from({ length: 61 }, (_, i): P2 => [150 - i * 5, hem(150 - i * 5) - 1])), v);
+  const band = SHAWL.patch(Array.from({ length: 49 }, (_, i): P2 => [-90 + i * 5, hem(-90 + i * 5) - 16]).concat(Array.from({ length: 49 }, (_, i): P2 => [150 - i * 5, hem(150 - i * 5) - 1])), v);
   const zig = SHAWL.patch(Array.from({ length: 73 }, (_, i): P2 => [-180 + i * 5, hem(-180 + i * 5) - (i % 2 ? 9 : 15)]).concat(Array.from({ length: 73 }, (_, i): P2 => [180 - i * 5, hem(180 - i * 5) - 12])), v);
   return mass([out], CAPE, { ...lit(shadeOf(SHAWL, v, 0.34), 'cloth', CAPE), cast: [130, 160, 200, 230].map(fold), over: fill(band, '#EBD9B4'), dusk: WARM }); void zig;
 }
 /** The near side held open: the shawl's edge from his shoulder to his hand and down, showing its saffron lining. */
 const flapArt = (v: View, W: P3) => {
   // (the cloak's near side lifted like a tent flap: its saffron lining, two folds falling from his hand, the teal edge rolled over its outer side)
-  const P = [[56, 44, 8], [(56 + W[0]) / 2, (44 + W[1]) / 2 - 8, (8 + W[2]) / 2], [W[0], W[1], W[2]], [W[0] + 100, W[1] + 34, W[2] - 2], [262, 124, 36], [272, 196, 28], [190, 204, 16], [118, 194, 6], [72, 180, -4], [58, 110, -4]].map((p) => v.at(p as P3)), d = poly(soften(P, 10));
+  const P = [[50, -18, -4], [(56 + W[0]) / 2 + 4, (20 + W[1]) / 2 - 10, (4 + W[2]) / 2], [W[0], W[1], W[2]], [W[0] + 100, W[1] + 34, W[2] - 2], [262, 124, 36], [272, 196, 28], [190, 204, 16], [118, 194, 6], [72, 180, -4], [58, 110, -4]].map((p) => v.at(p as P3)), d = poly(soften(P, 10));
   const crease = (a: P3, b: P3, c: P3, w: number) => leaf(soften([v.at(a), v.at(b), v.at(c)], 6), w);
   const folds = [crease([W[0] + 6, W[1] + 6, W[2]], [W[0] + 56, 110, 36], [184, 192, 22], 11), crease([W[0] + 2, W[1] + 10, W[2]], [W[0] + 16, 112, 24], [132, 192, 10], 9), crease([W[0] - 2, W[1] + 12, W[2]], [W[0] - 18, 110, 16], [90, 186, 4], 7)];
   const edge = `M${P[2][0]},${P[2][1]}Q${P[3][0]},${P[3][1]} ${P[4][0]},${P[4][1]}T${P[5][0]},${P[5][1]}`;
@@ -106,9 +126,9 @@ const dust = (F: Frame) => { const [cx, gy] = puff(F); return [[-62, -6, 13], [-
 
 /** Content, the belly out, a hand resting on its side; the other hand up by his shoulder, open, half-warding the trunk off. */
 const STANCE: Stance<SuitPose> = { deg: -36, pose: {
-  still: true, xp: 'happy', post: { hip: -8, chest: -12, hips: 0.1, shoulders: -0.05 },
+  still: true, xp: 'happy', post: { hip: -8, chest: -12, hips: -0.12, shoulders: 0.06 },
   arms: [{ s: [-52, 78, 0], e: [-82, 104, 4], h: [-62, 128, 34] }, { s: [52, 74, 0], e: [92, 48, 28], h: [112, 14, 44] }],
-  legs: [[[-26, 152, 2], [-30, 176, 6], [-34, 199, 2]], [[30, 152, 0], [50, 176, 14], [60, 199, 6]]], feet: [{ yaw: 6 }, { yaw: 38 }],
+  legs: [[[-26, 152, 2], [-30, 176, 6], [-34, 199, 2]], [[30, 152, 0], [50, 176, 14], [60, 199, 6]]], feet: [{ yaw: -34, heel: 34 }, { yaw: 30 }],
   head: { x: 0, turn: 22, tilt: 4, gaze: [-0.5, 0.2] },
 } };
 
@@ -190,7 +210,7 @@ export const elephantA: Costume = {
       { name: 'tail', svg: tail, on: (p) => F.onChain('tail', p), cell: 7 },
       ...k.hand(0), k.arm(0, [21, 18.5, 16.5], HIDE), cuff(0),
       { name: 'legFar', svg: mass([D[far]], HIDE, { dx: -10, dy: -6, cast: [shift(torso, 3, 9), pinch(v, legs[far])] }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far), wrap(far),
-      { name: 'body', svg: mass([torso, D[near]], HIDE, { ...lit(shadeOf(TORSO, v, 0.36), 'knit', HIDE), cast: [shift(collarD, 3, 8), pinch(v, legs[near])], inner: bib + folds, dusk: WARM }), deep: (x, y) => trunkDeep(x, y) * (1 - soft((y - 150) / 22)) + nearLeg(x, y) * soft((y - 150) / 22), on: (p) => (p[1] < 150 ? F.trunk(p[1]) : F.leg(near, p[0], p[1])), morph: [k.breath()], cell: 6.5 }, foot(near), wrap(near),
+      { name: 'body', svg: mass([torso, D[near]], HIDE, { ...lit(shadeOf(TORSO, v, 0.36), 'cloth', HIDE), cast: [shift(collarD, 3, 8), pinch(v, legs[near])], inner: bib + folds, dusk: WARM }), deep: (x, y) => trunkDeep(x, y) * (1 - soft((y - 150) / 22)) + nearLeg(x, y) * soft((y - 150) / 22), on: (p) => (p[1] < 150 ? F.trunk(p[1]) : F.leg(near, p[0], p[1])), morph: [k.breath()], cell: 6.5 }, foot(near), wrap(near),
       { name: 'collar', svg: mass([collarD], ROSE, { dx: -99, dy: 0, lit: [shift(COLLAR.outline(v), -24, 6)], cast: [headShade(f, v, F.pose, 4, 13)] }), deep: deepLathe(COLLAR, v), on: 'chest', cell: 10 },
       'head',
       ...PUFFS.map((_, j) => ({ name: `puff${j}`, svg: puffArt(j), on: 'blast', placed: true, cell: 40, fade: `puff${j}` })),
@@ -199,7 +219,7 @@ export const elephantA: Costume = {
     ];
   },
   head(f, v, k, s) {
-    const z = (p: P3) => v.z(p), P = TRUNK.map((p) => v.at(p)), trunk = trunkArt(P), earZ = (i: number) => z(EARC(i ? 1 : -1)), ear = (i: number) => k.hang(`ear${i}`, earArt(v, i ? 1 : -1), { deep: () => earZ(i) }), behind = [0, 1].filter((i) => earZ(i) < 0);
+    const z = (p: P3) => v.z(p), P = TRUNK.map((p) => v.at(p)), trunk = trunkArt(P) + rootArt(v, P), earZ = (i: number) => z(EARC(i ? 1 : -1)), ear = (i: number) => k.hang(`ear${i}`, earArt(v, i ? 1 : -1), { deep: () => earZ(i) }), behind = [0, 1].filter((i) => earZ(i) < 0);
     const [well, face, hood] = HOOD.pieces(f, v, { on: brow(v) });
     const front: [number, ReturnType<typeof hoodEye>][] = [
       [z([-40, 0, 52]), hoodEye(EYE, 0, v, k, s)], [z([40, 0, 52]), hoodEye(EYE, 1, v, k, s)],
@@ -208,11 +228,12 @@ export const elephantA: Costume = {
     void ear; void behind; void tusk;
     // (where the ears leave the head: two teal lobes behind the hood that run on into the cloak)
     const lobe = (d: number) => ({ name: `lobe${d > 0 ? 1 : 0}`, svg: mass([new Egg([d * 66, -36, -16], [34, 58, 10], 4 * d, d * 18, 0).outline(v)], CAPE, { dx: -6, dy: -5, over: line(new Egg([d * 66, -36, -16], [34, 58, 10], 4 * d, d * 18, 0).outline(v), '#EBD9B4', 0) }), deep: () => -60, on: 'head' } as never);
-    return [lobe(-1), lobe(1), well, face, hood, ...front.sort((a, b) => a[0] - b[0]).flatMap((q) => q[1])];
+    return [lobe(-1), well, face, hood, ...front.sort((a, b) => a[0] - b[0]).flatMap((q) => q[1])];
   },
   play: {
     open: OPEN, loop: LOOP, base: { lid: 0.2 }, beats, lag: { tail: 0.05, ears: 0.04 },
     faces: {
+      come: { xp: 'happy', gaze: [0.6, 0.3], act: { mouth: 'smile', brow: [[0, 0, 0.4], [7, -0.15, 0.6]] } },
       calm: { xp: 'happy', gaze: [-0.5, 0.2] }, curious: { xp: 'think', gaze: [-1, -0.1] }, step: { xp: 'happy', gaze: [-0.6, 0] },
       uh: { xp: 'wow', gaze: [-0.7, 0.6], act: { mouth: 'oh' } },
       hold: { xp: 'happy', gaze: [-0.4, 0.5], act: { mouth: 'flat', lids: { l: [0.66, 0.7], r: [0.66, 0.7], arch: 0.8 } } },
@@ -221,8 +242,8 @@ export const elephantA: Costume = {
       blown: { xp: 'wow', gaze: [0, -0.4], act: { mouth: 'gasp' } }, dizzy: { xp: 'wow', gaze: [0.5, -0.5], act: { mouth: 'oh', lids: { l: [0.3, 0.5], r: [0.5, 0.3] } } },
       grin: { xp: 'happy', gaze: [-0.8, -0.1], act: { lids: { l: [0.3, 0.3], r: [0.3, 0.3], arch: 0.6 } } }, part: { xp: 'excited', gaze: [-0.3, -0.2], act: { mouth: 'part' } },
     },
-    mood: [[0, 'calm'], [0.8, 'curious'], [STEP.a, 'step'], [STEP.d + 0.3, 'calm'], [T.creep + 0.1, 'calm/half'], [T.creep + 0.16, 'uh'], [T.touch + 0.06, 'part'], [T.touch + 0.1, 'hold'], [T.burst - 0.04, 'part'], [T.burst + 0.02, 'laugh'],
-      [T.rear + 0.1, 'part'], [T.rear + 0.15, 'uneasy'], [T.blow + 0.02, 'blown'], [T.settle + 0.1, 'dizzy'], [T.pat + 0.15, 'part'], [T.pat + 0.2, 'grin'], [T.home + 0.35, 'calm']],
+    // (the still: "come in": warm, one brow up, eyes to the space under the cloak)
+    mood: [[0, 'come']],
     // (the still: the far hand on his hip, the near one gripping the lifted edge; the film's own hands come back with the film)
     hands: [[[0, 'hip']], [[0, 'fist']]],
     play({ t, C, beats }) {
