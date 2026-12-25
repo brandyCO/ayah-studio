@@ -52,7 +52,7 @@ const OUT_D = pd(HO), IN_D = pd(HI), RIM_D = OUT_D + IN_D;
 const DEPTH: P2 = [24, -8], BACK = (q: P2[], k: number, c: P2): P2[] => q.map(([x, y]) => [c[0] + (x - c[0]) * k + DEPTH[0] * 1.6, c[1] + (y - c[1]) * k + DEPTH[1] * 1.6]);
 const WAXF: Tone = { c: '#FFE7A0', sh: '#D99A34', op: 0.55, hi: '#FFF6D2', ink: '#B8741A', inkW: 1.6 };
 const HONEYI: Tone = { ...HONEY, ink: '#6E2A02', inkW: 1.4 };
-const yOn = (L: P2[], x: number) => { for (let i = 0; i < L.length - 1; i++) { const [a, b] = [L[i], L[i + 1]]; if ((x - a[0]) * (x - b[0]) <= 0) return a[1] + ((b[1] - a[1]) * (x - a[0])) / ((b[0] - a[0]) || 1); } return L[L.length - 1][1]; };
+const yOn = (L: P2[], x: number) => { for (let i = 0; i < L.length - 1; i++) { const [a, b] = [L[i], L[i + 1]]; if ((x - a[0]) * (x - b[0]) <= 0) return a[1] + ((b[1] - a[1]) * (x - a[0])) / ((b[0] - a[0]) || 1); } return Math.abs(x - L[0][0]) < Math.abs(x - L[L.length - 1][0]) ? L[0][1] : L[L.length - 1][1]; };
 /** Honey glazed over the roof of the cell: its top swells a little over the outline, its lower edge follows the roof down
  * and drips [x, length, half width] hang from it, as ONE outline. */
 /** The lower edge of the glaze: thick at the left corner, thin over the top, running down both sides. */
@@ -65,7 +65,8 @@ function roofHoney(drips: [number, number, number][]): string {
   for (const [x, len, w] of ds) {
     for (const p of low) if (p[0] < last && p[0] > x + w + 4) d += `L${p[0]},${p[1]}`;
     const yb = yOn(low, x), y1 = yb + len;
-    d += `L${x + w + 4},${yOn(low, x + w + 4).toFixed(1)}Q${x + w},${yb.toFixed(1)} ${x + w},${(yb + 6).toFixed(1)}C${x + w * 0.9},${(yb + len * 0.55).toFixed(1)} ${x + w * 1.25},${(y1 - w).toFixed(1)} ${x + w * 1.1},${(y1 - w * 0.4).toFixed(1)}A${w * 1.1},${w * 1.1} 0 0 1 ${x - w * 1.1},${(y1 - w * 0.4).toFixed(1)}C${x - w * 1.25},${(y1 - w).toFixed(1)} ${x - w * 0.9},${(yb + len * 0.55).toFixed(1)} ${x - w},${(yb + 6).toFixed(1)}Q${x - w},${yb.toFixed(1)} ${x - w - 4},${yOn(low, x - w - 4).toFixed(1)}`;
+    d += x + w + 4 >= low[0][0] ? `L${x + w},${Math.max(yb + 6, low[0][1]).toFixed(1)}C` : `L${x + w + 4},${yOn(low, x + w + 4).toFixed(1)}Q${x + w},${yb.toFixed(1)} ${x + w},${(yb + 6).toFixed(1)}C`;
+    d += `${x + w * 0.9},${(yb + len * 0.55).toFixed(1)} ${x + w * 1.25},${(y1 - w).toFixed(1)} ${x + w * 1.1},${(y1 - w * 0.4).toFixed(1)}A${w * 1.1},${w * 1.1} 0 0 1 ${x - w * 1.1},${(y1 - w * 0.4).toFixed(1)}C${x - w * 1.25},${(y1 - w).toFixed(1)} ${x - w * 0.9},${(yb + len * 0.55).toFixed(1)} ${x - w},${(yb + 6).toFixed(1)}Q${x - w},${yb.toFixed(1)} ${x - w - 4},${yOn(low, x - w - 4).toFixed(1)}`;
     last = x - w - 4;
   }
   for (const p of low) if (p[0] < last) d += `L${p[0]},${p[1]}`;
@@ -74,7 +75,7 @@ function roofHoney(drips: [number, number, number][]): string {
 /** Where the light passes through honey: the round end of a drip glows gold, a hard white streak on its lit side. */
 const glowDrop = (x: number, y1: number, w: number) => `<ellipse cx="${x + w * 0.1}" cy="${y1 - w * 0.9}" rx="${(w * 0.78).toFixed(1)}" ry="${(w * 0.95).toFixed(1)}" fill="${GLOW}"/><ellipse cx="${x + w * 0.2}" cy="${y1 - w * 0.75}" rx="${(w * 0.4).toFixed(1)}" ry="${(w * 0.5).toFixed(1)}" fill="#FFE07A"/>`
   + `<path d="M${x - w * 0.55},${y1 - w * 1.6}Q${x - w * 0.72},${y1 - w * 1.0} ${x - w * 0.5},${y1 - w * 0.55}" stroke="#FFFFFF" stroke-width="${Math.max(2.4, w * 0.3).toFixed(1)}" stroke-linecap="round" fill="none"/>`;
-const ROOF: [number, number, number][] = [[-146, 58, 11], [-70, 40, 13], [30, 22, 9], [100, 64, 14], [150, 70, 9]];
+const ROOF: [number, number, number][] = [[-135, 58, 11], [-70, 40, 13], [30, 22, 9], [100, 64, 14], [143, 70, 9]];
 /** The long drip at his right edge: honey on a chain, so it lags and swings late after every move. */
 const DRIP: P2[] = [[150, -40], [151, -12], [152, 14], [152, 38]];
 /** Shared wax between the little cell and the comb's wall: the two grew together. */
@@ -95,6 +96,8 @@ function bitten(x: number, y: number): string {
   return `<path d="${cell}" fill="${WAXF.c}" stroke="${WAXF.ink}" stroke-width="2.6" stroke-linejoin="round"/>` + fill(hole, '#6A2C06') + fill(hex(x - 2, y + 6, r - 15), '#9C4A0C')
     + `<path d="M${f([V[5][0] + 4, V[5][1] + 3])}L${f([V[0][0] - 2, V[0][1] + 5])}" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/>`;
 }
+/** The two long side drips run on when the cell stops: points below each drip's root move down, more the further down. */
+const sag = { by: 'sag', d: (p: V3): V3 => { let dy = 0; for (const i of [0, 4]) { const [x, len, w] = ROOF[i], top = yOn(LOW, x), k = Math.max(0, 1 - Math.abs(p[0] - x) / (w * 2.2)), u = Math.max(0, Math.min(len + w, p[1] - top)); dy += 0.13 * u * k * k; } return [0, dy, 0]; } };
 function barrelArt(): string {
   // (the side of the box we see, turned a little: the outline again, moved back, in the wax's own shade)
   const side = pd(HO.map(([x, y]) => [x + DEPTH[0], y + DEPTH[1]] as P2));
@@ -140,7 +143,7 @@ function potArt(): string {
 }
 
 /** The thread of honey, as it hangs at rest: 100 long straight down from the dipper; its bone stretches and turns it. */
-function strandArt(F: { own: Record<string, { at: number[] }> }): string { const [x, y] = F.own.strand.at; return mass([`M${x - 7},${y + 2}C${x - 4.5},${y + 30} ${x - 4},${y + 70} ${x - 5.5},${y + 100}L${x + 5.5},${y + 100}C${x + 4},${y + 70} ${x + 4.5},${y + 30} ${x + 7},${y + 2}Z`], HONEY, { dx: 2, dy: 0 }) + `<path d="M${x - 1.6},${y + 6}L${x - 1.2},${y + 80}" stroke="${SHINE}" stroke-width="1.6" stroke-linecap="round" stroke-opacity=".8"/>`; }
+function strandArt(F: { own: Record<string, { at: number[] }> }): string { const [x, y] = F.own.strand.at; return mass([`M${x + 7},${y + 2}A7,7 0 0 0 ${x - 7},${y + 2}C${x - 4.5},${y + 30} ${x - 4},${y + 70} ${x - 5.5},${y + 100}L${x + 5.5},${y + 100}C${x + 4},${y + 70} ${x + 4.5},${y + 30} ${x + 7},${y + 2}Z`], HONEY, { dx: 2, dy: 0 }) + `<path d="M${x - 1.6},${y + 6}L${x - 1.2},${y + 80}" stroke="${SHINE}" stroke-width="1.6" stroke-linecap="round" stroke-opacity=".8"/>`; }
 /** The drop at its end. */
 function blobArt(F: { own: Record<string, { at: number[] }> }): string { const [x, y] = F.own.blob.at; return mass([`M${x},${y - 16}C${x + 7},${y - 8} ${x + 13},${y - 3} ${x + 13},${y + 5}A13,13 0 0 1 ${x - 13},${y + 5}C${x - 13},${y - 3} ${x - 7},${y - 8} ${x},${y - 16}Z`], HONEY, { dx: 3, dy: 4 }) + `<ellipse cx="${x - 5}" cy="${y + 2}" rx="3.2" ry="4.4" fill="${SHINE}"/>`; }
 
@@ -158,13 +161,13 @@ const NOSE: [number, number, number] = [9, 20, 70], MOUTH: [number, number, numb
 /** The round: he lifts the dipper over his head; a drop forms and stretches, slow and thick, all the way down to his open
  * mouth, and just before it gets there it snaps back and lands on his nose. He flinches, goes cross-eyed at it, shakes:
  * it sticks. Then it slides down, slowly, into his mouth after all. Bliss. */
-const T = { lift: 0.2, form: 0.8, reach: 2.6, snap: 3.0, look: 3.5, shake: 3.9, slide: 5.0, gulp: 5.9, pat: 6.3, back: 7.1 };
+const T = { lift: 0.2, form: 0.8, reach: 2.6, snap: 3.0, look: 3.5, shake: 4.25, shake2: 4.85, slide: 5.4, gulp: 6.05, pat: 6.4, back: 7.2 };
 const LIFT: Pose = { px: -6, roll: -5, bend: -4, hp: 5, hr: -2, heel0: 10, heel1: 10, py: -3, a0: 206, b0: 258, a1: 46, b1: 360, tall: 1.02 };
 const WAIT: Pose = { px: -8, py: -6, roll: -6, bend: -6, hp: 7, hr: -3, heel0: 26, heel1: 26, a0: 208, b0: 260, tall: 1.03, hh: -2 };
 const FLINCH: Pose = { px: 22, py: 4, roll: 10, bend: 8, hp: 2, hr: 3, heel0: 0, heel1: 0, a0: 206, b0: 256, a1: 52, b1: 374, tall: 0.95, s0: -6, s1: -6 };
-const CROSS: Pose = { px: 8, py: 2, roll: 2, bend: 2, hp: -10, hr: 2, a0: 204, b0: 256, a1: 44, b1: 364, tall: 0.98 };
+const CROSS: Pose = { px: 8, py: 2, roll: 2, bend: 2, hp: -10, hr: 2, a0: 204, b0: 256, a1: 4, b1: 252, tall: 0.98 };
 const OPENW: Pose = { px: 0, py: 1, roll: 0, bend: -2, hp: -4, hr: 0, a0: 204, b0: 256, tall: 1 };
-const BLISS: Pose = { px: 0, py: -3, roll: -2, bend: -3, hp: 8, hr: -6, a0: 204, b0: 256, a1: 50, b1: 372, tall: 1.04, s0: -4, s1: -4 };
+const BLISS: Pose = { px: 0, py: -3, roll: -2, bend: -3, hp: 8, hr: -6, a0: 204, b0: 256, a1: 4, b1: 218, tall: 1.04, s0: -4, s1: -4 };
 /** A pose with his weight over one leg, on top of what it already does: the cell is heavy, so the hips carry it. */
 const W = (P: Pose, on: 0 | 1, k: number): Pose => { const w = weight(on, k); return { ...P, ...Object.fromEntries(Object.entries(w).map(([key, x]) => [key, (P[key] ?? 0) + x])) }; };
 const beats: Move[] = [
@@ -186,21 +189,24 @@ const beats: Move[] = [
   { at: OPEN + T.snap + 0.14, in: 0.14, feel: 'soft', to: { py: 6, tall: 0.92 } },
   { at: OPEN + T.snap + 0.3, in: 0.2, feel: 'soft', to: { py: 2, tall: 0.96 } },
   { at: OPEN + T.look, in: 0.3, feel: 'soft', to: W(CROSS, 1, 1.6) },
-  { at: OPEN + T.shake, in: 0.13, feel: 'soft', to: { hr: 14, roll: 9, px: 14, twist: 8 } },
-  { at: OPEN + T.shake + 0.16, in: 0.15, feel: 'soft', to: { hr: -14, roll: -9, px: 0, twist: -8 } },
-  { at: OPEN + T.shake + 0.34, in: 0.15, feel: 'soft', to: { hr: 12, roll: 8, px: 12, twist: 7 } },
-  { at: OPEN + T.shake + 0.52, in: 0.15, feel: 'soft', to: { hr: -8, roll: -6, px: 2, twist: -5 } },
-  { at: OPEN + T.shake + 0.7, in: 0.25, feel: 'soft', to: { hr: 2, roll: 2, px: 8, twist: 0 } },
+  // (his free hand creeps up for the drop on his nose and stops short, twice: he daren't touch it)
+  { at: OPEN + T.look + 0.32, in: 0.16, feel: 'soft', to: { a1: 0, b1: 244 } },
+  { at: OPEN + T.look + 0.5, in: 0.2, feel: 'soft', to: { a1: 6, b1: 254 } },
+  // (two big shakes, each held at its end, his hand gripping the rim)
+  { at: OPEN + T.shake, in: 0.16, feel: 'soft', to: { hr: 15, roll: 10, px: 16, twist: 9, a1: 21.7, b1: 302 } },
+  { at: OPEN + T.shake + 0.18, in: 0.3, feel: 'soft', to: { hr: 12, roll: 8, px: 14, twist: 7 } },
+  { at: OPEN + T.shake2, in: 0.16, feel: 'soft', to: { hr: -15, roll: -10, px: -2, twist: -9 } },
+  { at: OPEN + T.shake2 + 0.18, in: 0.3, feel: 'soft', to: { hr: -11, roll: -7, px: 0, twist: -6 } },
   { at: OPEN + T.slide, in: 0.5, feel: 'soft', to: W(OPENW, 0, 1.5) },
   { at: OPEN + T.gulp, in: 0.14, feel: 'pop', to: W(BLISS, 1, 1.8) },
-  { at: OPEN + T.pat, in: 0.16, feel: 'soft', to: { b1: 390, a1: 56 } },
-  { at: OPEN + T.pat + 0.2, in: 0.18, feel: 'soft', to: { b1: 368, a1: 48 } },
-  { at: OPEN + T.pat + 0.42, in: 0.16, feel: 'soft', to: { b1: 388, a1: 55 } },
-  { at: OPEN + T.pat + 0.62, in: 0.2, feel: 'soft', to: { b1: 372, a1: 50 } },
+  { at: OPEN + T.pat, in: 0.14, feel: 'soft', to: { b1: 230, a1: 8 } },
+  { at: OPEN + T.pat + 0.2, in: 0.16, feel: 'soft', to: { b1: 216, a1: 3 } },
+  { at: OPEN + T.pat + 0.4, in: 0.14, feel: 'soft', to: { b1: 230, a1: 8 } },
+  { at: OPEN + T.pat + 0.6, in: 0.18, feel: 'soft', to: { b1: 218, a1: 4 } },
   { at: OPEN + T.back, in: 0.7, feel: 'soft', to: 'rest' },
   // (his feet carry the heavy cell: a step with most changes, each landing with the weight; back in place at rest, the back foot up again)
   ...step(0, OPEN + T.lift, -14, { in: 0.3 }), ...step(1, OPEN + T.form + 0.2, 10, { in: 0.3 }), ...step(0, OPEN + T.form + 1.2, -8),
-  ...step(1, OPEN + T.snap, 18, { in: 0.12 }), ...step(0, OPEN + T.look, 6), ...step(1, OPEN + T.shake + 0.7, 4),
+  ...step(1, OPEN + T.snap, 18, { in: 0.12 }), ...step(0, OPEN + T.look, 6), ...step(1, OPEN + T.shake, 12, { in: 0.16 }), ...step(0, OPEN + T.shake2, -8, { in: 0.16 }),
   ...step(0, OPEN + T.slide, -10, { in: 0.34 }), ...step(1, OPEN + T.gulp, 12, { in: 0.16 }), ...step(0, OPEN + T.pat, 0),
   ...step(1, OPEN + T.back, 0, { y: 26, flat: 34 }), ...step(0, OPEN + T.back, 0),
 ];
@@ -210,7 +216,7 @@ const creep = (x: number) => { const u = Math.min(1, Math.max(0, x)); return eas
 const lerp = (a: number[], b: number[], u: number) => a.map((v, i) => v + (b[i] - v) * u);
 
 export const honeycomb2: Costume = {
-  id: 'honeycomb2', who: { body: 2, skin: 2, hair: 2, hairC: 0, head: 0, beard: 0 }, stance: STANCE, heads: [0, 30], swaps: [15], film: { bg: PAPER.slice(1), at: [0, -20], high: 560 },
+  id: 'honeycomb2', who: { body: 2, skin: 2, hair: 2, hairC: 0, head: 0, beard: 0 }, stance: STANCE, heads: [-30, 0, 30], swaps: [-15, 15], film: { bg: PAPER.slice(1), at: [0, -16], high: 466 },
   own: (F) => { const tip = held(F), [nose, mouth] = F.inHead(NOSE, MOUTH); const k0 = dipTip(tip.at, DIP); return { barrel: { on: 'chest', at: MIDV }, strand: { on: 'world', at: [k0[0], k0[1], 0] }, blob: { on: 'world', at: [k0[0], k0[1] + 100, 0] }, knob: { on: 'hand0', at: [k0[0], k0[1], 0] }, nose: { on: 'head', at: nose }, mouth: { on: 'head', at: mouth }, stream: { on: 'world', at: [0, -60, 0] }, pool: { on: 'world', at: [0, GROUND, 0] } }; },
   body(f, F, k) {
     const v = F.view, legs = F.pose.legs, L = legTube([18, 17, 16, 15, 15]), D = legs.map((q) => tube(L.pts(q), L.w, v, 9));
@@ -223,11 +229,12 @@ export const honeycomb2: Costume = {
       { name: 'pool', svg: mass([`M-96,${GROUND + 4}Q-92,${GROUND - 14} -40,${GROUND - 18}Q0,${GROUND - 26} 40,${GROUND - 18}Q92,${GROUND - 14} 96,${GROUND + 4}Q0,${GROUND + 16} -96,${GROUND + 4}Z`], HONEY, { dx: 0, dy: -4 }) + `<path d="M-50,${GROUND - 12}Q-20,${GROUND - 20} 14,${GROUND - 17}" stroke="${SHINE}" stroke-width="4" stroke-linecap="round" fill="none"/>`, on: 'pool', placed: true, cell: 20, box: [-120, GROUND - 40, 240, 70], when: { by: 'pool', is: 1 } },
       { name: 'legFar', svg: mass([D[far]], STOCK, { dx: -6, dy: -4 }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far),
       { name: 'legNear', svg: mass([D[near]], STOCK, { dx: -6, dy: -4 }), on: (p) => F.leg(near, p[0], p[1]), cell: 7 }, foot(near),
-      { name: 'barrel', svg: barrelArt(), on: 'barrel', placed: true, cell: 8, box: [-200, -240, 400, 450], morph: [k.breath(0.02)] },
+      { name: 'barrel', svg: barrelArt(), on: 'barrel', placed: true, cell: 8, box: [-200, -240, 400, 450], morph: [k.breath(0.02), sag] },
       HEAD,
       { name: 'palm', svg: grip.back, on: 'hand0', cell: 40, placed: true }, { name: 'dipper', svg: dip, on: 'hand0', cell: 12, placed: true }, { name: 'grip', svg: grip.front, on: 'hand0', cell: 40, placed: true }, k.arm(0, [19, 17, 14], SLEEVE), woolCuff(k, 0, CREAM, { open: openTo(k, 0), points: 6, tip: 5 }),
       ...k.hand(1), k.arm(1, [25, 22, 17], { c: '#8E4A0C', sh: '#8E4A0C', op: 1, hi: '#8E4A0C' }, { name: 'armCast' }), k.arm(1, [19, 17, 14], SLEEVE), elbowFolds(k, 1, 17, SLEEVE.sh, 1), woolCuff(k, 1, CREAM, { open: openTo(k, 1), points: 6, tip: 5 }),
       { name: 'strand', svg: strandArt(F), on: 'strand', placed: true, cell: 6, box: [F.own.strand.at[0] - 20, F.own.strand.at[1] - 10, 40, 120], when: { by: 'strandOn', is: 1 } },
+      { name: 'tongueUp', svg: ((m) => `<path d="M${m[0] - 7},${m[1] + 2}Q${m[0] - 9},${m[1] - 9} ${m[0] - 3},${m[1] - 14}Q${m[0] + 3},${m[1] - 16} ${m[0] + 4},${m[1] - 9}Q${m[0] + 4},${m[1] - 2} ${m[0]},${m[1] + 2}Z" fill="#E0566A" stroke="#9A2A3A" stroke-width="1.6"/><path d="M${m[0] - 2},${m[1] - 3}L${m[0] - 2},${m[1] - 10}" stroke="#9A2A3A" stroke-width="1.2" stroke-linecap="round"/>`)(F.own.mouth.at), on: 'mouth', placed: true, cell: 6, box: [F.own.mouth.at[0] - 14, F.own.mouth.at[1] - 20, 24, 26], when: { by: 'tongue', is: 2 } },
       { name: 'blob', svg: blobArt(F), on: 'blob', placed: true, cell: 6, box: [F.own.blob.at[0] - 20, F.own.blob.at[1] - 20, 40, 40], when: { by: 'blobOn', is: 1 } },
     ];
   },
@@ -241,11 +248,12 @@ export const honeycomb2: Costume = {
     const face = { name: 'face', svg: (q: never) => g(bareFace(f, v, q)), deep: dz, on: 'head', cell: 9, morph: act };
     // (honey poured over his hair: a glossy cap with three fat drips running down, one over his brow)
     const cap = `M-40,-16C-38,-36 -18,-46 4,-46C28,-46 44,-34 46,-14C46,-4 42,4 38,6C36,18 30,24 26,14C24,6 20,0 14,0C10,0 8,6 6,24C5,34 -4,34 -5,24C-6,10 -8,2 -14,2C-20,2 -22,8 -24,14C-26,22 -34,22 -34,12C-34,4 -40,0 -40,-16Z`;
-    const honeyCap = { name: 'capHoney', svg: g(`<g transform="translate(0 -50) scale(1.04 0.82)">` + mass([cap], HONEYI, { dx: 3, dy: 4 }) + `<path d="M-24,-30Q-6,-40 16,-38" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round" fill="none"/>` + glowDrop(0, 30, 5.5) + glowDrop(30, 20, 4.6) + `</g>`), on: 'head', deep: () => 300, cell: 10 };
+    const r0 = (STANCE.deg * Math.PI) / 180, r1 = (v.deg * Math.PI) / 180, capX = -44 * (Math.sin(r1) - Math.sin(r0)), capW = 1.04 * Math.max(0.7, Math.cos(r1) / Math.cos(r0));
+    const honeyCap = { name: 'capHoney', svg: g(`<g transform="translate(${capX.toFixed(1)} -50) scale(${capW.toFixed(3)} 0.82)">` + mass([cap], HONEYI, { dx: 3, dy: 4 }) + `<path d="M-24,-30Q-6,-40 16,-38" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round" fill="none"/>` + glowDrop(0, 30, 5.5) + glowDrop(30, 20, 4.6) + `</g>`), on: 'head', deep: (x: number, y: number) => dz(x, y) + 6, cell: 10 };
     // (his tongue, poked out of the corner of his mouth: he is concentrating on the drop)
     const tg = v.at([19, 37, 66]), tongue = g(`<path d="M${tg[0] - 3},${tg[1] - 2}Q${tg[0] + 6},${tg[1] - 4} ${tg[0] + 8},${tg[1] + 3}Q${tg[0] + 7},${tg[1] + 9} ${tg[0] + 1},${tg[1] + 7}Q${tg[0] - 3},${tg[1] + 4} ${tg[0] - 3},${tg[1] - 2}Z" fill="#E0566A" stroke="#9A2A3A" stroke-width="1.6"/>`);
     void HOOD; void headShade;
-    return [face, honeyCap, { name: 'tongue', svg: tongue, on: 'head', deep: () => 320, cell: 16, when: { by: 'tongue', is: 1 } }] as any;
+        return [face, honeyCap, { name: 'tongue', svg: tongue, on: 'head', deep: () => 320, cell: 16, when: { by: 'tongue', is: 1 } }] as any;
   },
   play: {
     open: OPEN, loop: LOOP, base: { y1: -26, heel1: 34 }, beats, lag: { hp: 0.04, hr: 0.03, b0: 0.04 },
@@ -255,12 +263,12 @@ export const honeycomb2: Costume = {
       oops: { xp: 'wow', gaze: [0, 0], act: { mouth: 'gasp' } }, cross: { xp: 'wow', gaze: [0.05, 0.95], act: { mouth: 'worry' } },
       slide: { xp: 'excited', gaze: [0, 0.5], act: { mouth: 'oh' } }, sly: { xp: 'think', gaze: [-0.75, -0.7], act: { mouth: 'side', low: [0.45, 0.45] } }, bliss: { xp: 'happy', gaze: [0, 0], act: { mouth: 'smile' } },
     },
-    mood: [[0, 'fall'], [0.75, 'set'], [1.9, 'happy'], [2.15, 'sly'], [OPEN + T.lift + 0.1, 'want'], [OPEN + T.form + 1.21, 'wait'], [OPEN + T.snap + 0.04, 'oops'], [OPEN + T.look + 0.01, 'cross'], [OPEN + T.slide + 0.01, 'slide'], [OPEN + T.gulp + 0.04, 'bliss'], [OPEN + T.back + 0.2, 'sly']],
-    hands: [[[0, 'fist']], [[0, 'half'], [OPEN + T.snap, 'open'], [OPEN + T.look, 'half'], [OPEN + T.back, 'flat']]],
+    mood: [[0, 'fall'], [0.75, 'set'], [1.9, 'happy'], [2.15, 'sly'], [OPEN + T.lift + 0.14, 'want'], [OPEN + T.form + 1.21, 'wait'], [OPEN + T.snap + 0.04, 'oops'], [OPEN + T.look + 0.01, 'cross'], [OPEN + T.slide + 0.01, 'slide'], [OPEN + T.gulp + 0.04, 'bliss'], [OPEN + T.back + 0.2, 'sly']],
+    hands: [[[0, 'fist']], [[0, 'half'], [OPEN + T.snap, 'open'], [OPEN + T.look + 0.3, 'half'], [OPEN + T.shake, 'fist'], [OPEN + T.slide, 'half'], [OPEN + T.gulp + 0.2, 'on'], [OPEN + T.back, 'flat']]],
     own(q: Now) {
       const { t, p, P, F } = q, I = [1, 0, 0, 0, 1, 0, 0, 0, 1];
       const Lb = Math.round((((t - OPEN) % LOOP) + LOOP) % LOOP * 1e5) / 1e5, jig = (from: number, k: number) => (t > OPEN && Lb > from && Lb < from + 1.8 ? k * Math.sin((Lb - from) * 21) * Math.exp(-(Lb - from) * 2.6) : 0);
-      const wob = (((q.C.roll ?? 0) * 0.55 + jig(T.snap + 0.1, 5) + jig(T.shake + 0.75, 7)) * Math.PI) / 180, wc = Math.cos(wob), ws = Math.sin(wob);
+      const wob = (((q.C.roll ?? 0) * 0.55 + jig(T.snap + 0.1, 5) + jig(T.shake + 0.16, 5) + jig(T.shake2 + 0.16, 5)) * Math.PI) / 180, wc = Math.cos(wob), ws = Math.sin(wob);
       P.barrel = mat([wc, -ws, 0, ws, wc, 0, 0, 0, 1], place(P.pelvis, F.rests.pelvis, F.own.barrel.at) as V3);
       // (the pour and the pool it lands in)
       p.pour = t < 1.05 ? 1 : 0; p.pool = t > 0.12 && t < 2.3 ? 1 : 0; p.born = t > 0.98 ? 1 : 0;
@@ -270,24 +278,27 @@ export const honeycomb2: Costume = {
       P.pool = mat([ps, 0, 0, 0, Math.max(0.05, ps * (1 + 1.6 * grow * (1 - ease((t - 0.95) / 0.3)))), 0, 0, 0, 1], [0, GROUND, 0] as V3);
       // (the drop: where it is, how long its thread)
       const tip = place(P.hand0, F.rests.hand0, F.own.knob.at), nose = place(P.head, F.rests.head, F.own.nose.at), mouth = place(P.head, F.rests.head, F.own.mouth.at);
-      const L = Math.round((((t - OPEN) % LOOP) + LOOP) % LOOP * 1e5) / 1e5, rest = [tip[0], tip[1] + 24];
+      const L = Math.round((((t - OPEN) % LOOP) + LOOP) % LOOP * 1e5) / 1e5, rest = [tip[0], tip[1] + 15];
       let blob = rest, thread = true, squash = 1;
       if (t < OPEN) blob = rest;
       else if (L < T.form) blob = rest;
       else if (L < T.reach) { const near = lerp(mouth, [mouth[0], mouth[1] - 14], 1); blob = lerp(rest, lerp(near, [near[0] + (tip[0] - near[0]) * 0.0, near[1]], 0), creep((L - T.form) / (T.reach - T.form))); }
       else if (L < T.snap) { const near = [mouth[0], mouth[1] - 14]; blob = lerp(near, [mouth[0], mouth[1] - 8], ease((L - T.reach) / (T.snap - T.reach))); squash = 1 + 0.25 * ease((L - T.reach) / 0.4); }
       else if (L < T.snap + 0.14) { const u = (L - T.snap) / 0.14, a = lerp([mouth[0], mouth[1] - 8], nose, u); blob = [a[0], a[1] - 18 * Math.sin(Math.PI * u)]; thread = false; squash = 1.25 - 0.55 * u; }
-      else if (L < T.slide) { blob = nose; thread = false; squash = 0.7 + 0.15 * ease((L - T.snap - 0.14) / 0.3) + 0.08 * Math.sin((L - T.shake) * 18) * (L > T.shake && L < T.shake + 0.9 ? 1 : 0); }
+      else if (L < T.slide) { blob = nose; thread = false; squash = 0.7 + 0.15 * ease((L - T.snap - 0.14) / 0.3) + 0.08 * Math.sin((L - T.shake) * 18) * (L > T.shake && L < T.shake2 + 0.5 ? 1 : 0); }
       else if (L < T.gulp) { blob = lerp(nose, mouth, creep((L - T.slide) / (T.gulp - T.slide))); thread = false; squash = 0.85 + 0.05 * ease((L - T.slide) / 0.3); }
       else if (L < T.gulp + 0.12) { blob = mouth; thread = false; squash = 0.9 * (1 - (L - T.gulp) / 0.12); }
       else { blob = rest; thread = false; squash = 0; }
       // (after the gulp a new drop forms on the dipper, ready for the next round)
       if (t >= OPEN && L > T.back) { blob = rest; thread = true; squash = ease((L - T.back) / 0.6); }
-      p.blobOn = squash > 0.3 ? 1 : 0; p.tongue = t >= OPEN && L > T.back + 0.2 ? 1 : 0;
+      p.blobOn = squash > 0.3 ? 1 : 0; p.tongue = t >= OPEN && L > T.back + 0.2 ? 1 : t >= OPEN && ((L > T.slide + 0.1 && L < T.slide + 0.26) || (L > T.slide + 0.38 && L < T.slide + 0.56)) ? 2 : 0;
+      // (when the cell stops dead, its two long side drips run on, stretch and spring back)
+      const bounce = (s0: number) => { const u = L - s0; return t < OPEN || u < 0 || u > 0.7 ? 0 : u < 0.12 ? ease(u / 0.12) : Math.exp(-(u - 0.12) * 7) * Math.cos((u - 0.12) * 13); };
+      p.sag = bounce(T.snap + 0.1) + bounce(T.shake + 0.17) + bounce(T.shake2 + 0.17);
       const dx = blob[0] - tip[0], dy = blob[1] - tip[1], d = Math.max(1, Math.hypot(dx, dy)), ux = dx / d, uy = dy / d;
       const sx = Math.min(1, Math.max(0.35, Math.sqrt(28 / d))) * (L > T.reach && L < T.snap ? 1 - 0.45 * ease((L - T.reach) / (T.snap - T.reach)) : 1);
       const sy = Math.max(0.01, d - 6) / 100;
-      p.strandOn = thread && d > 14 && squash > 0.6 ? 1 : 0;
+      p.strandOn = thread && d > 30 && squash > 0.6 ? 1 : 0;
       P.strand = mat([uy * sx, ux * sy, 0, -ux * sx, uy * sy, 0, 0, 0, 1], [tip[0], tip[1], 0] as V3);
       const bs = Math.max(0.05, squash), flat = blob === nose ? 0.75 : 1;
       P.blob = mat([bs / flat, 0, 0, 0, bs * flat, 0, 0, 0, 1], [blob[0], blob[1] - 100 * 0 , 0] as V3);
