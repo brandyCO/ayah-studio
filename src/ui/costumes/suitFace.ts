@@ -58,7 +58,7 @@ function plainMouth(h: string, lip: string, m: Mouth): string {
 type Lid = { skin: string; fold: string; edge: string };
 /** An upper lid over an eye (figure.ts: 30 by 40, round (`cx`, -2): nearer the nose under a scarf; `X`: where the turned head has it): the skin that comes
  *  down, the crease where it folds in, and its lashes along the edge, wherever that is; open, it is the line he always has.
- *  Past `shut` nothing of the eye is left, and in a laugh the cheeks push it up: no crease. */
+ *  Past `shut` nothing of the eye is left, and no crease. */
 function lidOf(d: -1 | 1, cx: number, X: (x: number) => number, [inn, out]: [number, number], arch: number, shut: boolean, smooth = false): Lid {
   const w = shut ? 2 : 0, R = 16.2 + w, top = -23.6 - w, low = 19.4 + w, N = 48, dome: P2[] = [], edge: P2[] = [], run: [P2, number][] = [];
   for (let i = 0; i <= N; i++) {
@@ -67,7 +67,7 @@ function lidOf(d: -1 | 1, cx: number, X: (x: number) => number, [inn, out]: [num
     if (shut ? u > 0.08 && want < y1 + 3 : want < y1 + 0.5) run.push([[x, shut ? want : Math.max(y0, want)], 0.7 + 2.5 * Math.sin(Math.PI * Math.min(1, 0.06 + u * 1.14)) ** 0.7 * (u > 0.8 ? 1 - (u - 0.8) * 2.4 : 1)]);
   }
   const m = run.length - 1, [p, q] = [run[m - 6][0], run[m][0]], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, L: P2[] = [...run.map((r) => r[0]), [q[0] + ((q[0] - p[0]) / l) * 2.4, q[1] + ((q[1] - p[1]) / l) * 2.4]], down = Math.min(1, (inn + out) * 1.4), fold = dome.slice(5, -5).map(([x, y]): P2 => [x, y + 0.8]);
-  return { skin: poly([...dome, ...edge.slice().reverse()]), fold: !smooth && down > 0.15 && !(shut && arch > 0.5) ? leaf(fold, 2 * down, true) : '', edge: rope(L, [...run.map((r) => r[1]), 0.5]) };
+  return { skin: poly([...dome, ...edge.slice().reverse()]), fold: !smooth && down > 0.15 && !shut ? leaf(fold, 2 * down, true) : '', edge: rope(L, [...run.map((r) => r[1]), 0.5]) };
 }
 
 /** An eye squeezed shut: two strokes that meet at the nose's side, thickest there. `hard`: heavier, the upper one with the brow pressed on it. */
