@@ -14,10 +14,11 @@ import { deepEgg, deepLathe, type Art, type Costume, type Kit, type Move, type P
 import { flat, grown, soft, turned, type Frame, type Stance, type SuitPose } from '../kit/frame';
 import { leads } from '../kit/mover';
 import { mat, type V3 } from '../../rig/skeleton';
+import { lit, turned as shadeOf } from '../kit/stuff';
 import { Hood, ankleWool, fur, hoodEye, legTube, lock, openTo, padFoot, pinch, watch, woolCuff, type EyeSpec } from '../kit/parts';
 
-const HIDE: Tone = { c: '#7C6A60', sh: '#33261F', op: 0.44, hi: '#A8948A' }, CAPE: Tone = { c: '#2D6378', sh: '#102C38', op: 0.46, hi: '#4F8EA3' }, PALE: Tone = { c: '#B8A598', sh: '#5E4A3E', op: 0.36, hi: '#D8C8BC' };
-const ROSE: Tone = { c: '#E8A23A', sh: '#93560F', op: 0.4, hi: '#FFCB70' }, DEEP: Tone = { c: '#5C4B42', sh: '#26190F', op: 0.45, hi: '#7E6A5E' };
+const HIDE: Tone = { c: '#9A8A82', sh: '#3E2A3E', op: 0.5, hi: '#C9B9AE', back: '#7E6A74', ink: '#2E1E2A' }, CAPE: Tone = { c: '#2D6378', sh: '#141E4A', op: 0.52, hi: '#5FA0B4', back: '#2E5A86', ink: '#0E1A36' }, PALE: Tone = { c: '#B8A598', sh: '#5E4A3E', op: 0.36, hi: '#D8C8BC' };
+const ROSE: Tone = { c: '#E8A23A', sh: '#8A3A2A', op: 0.48, hi: '#FFD27A', back: '#C9703E', ink: '#5A2412' }, DEEP: Tone = { c: '#5C4B42', sh: '#26190F', op: 0.45, hi: '#7E6A5E' };
 const NAIL: Tone = { c: '#FFF3DE', sh: '#B79A7A', op: 0.4, hi: '#FFFFFF' }, INK = '#2A1E3A', WARM: P3 = [0.82, 0.76, 0.9];
 
 const TORSO = new Lathe([[50, 30, 28], [62, 48, 45, 0, 0], [80, 64, 60, 0, 3], [102, 73, 70, 0, 8], [124, 76, 74, 0, 11], [144, 70, 66, 0, 7], [160, 52, 48, 0, 2], [170, 0, 0]]);
@@ -72,7 +73,7 @@ function shawlArt(v: View): string {
   const out = SHAWL.outline(v, undefined, hem), fold = (th: number) => fill(SHAWL.patch(soften([[th - 3, -40], [th - 6, 0], [th + 2, 80], [th + 7, 172], [th - 1, 176], [th - 5, 82], [th - 12, 0]], 6), v), CAPE.sh, ' fill-opacity=".42"');
   const band = SHAWL.patch(Array.from({ length: 69 }, (_, i): P2 => [-170 + i * 5, hem(-170 + i * 5) - 16]).concat(Array.from({ length: 69 }, (_, i): P2 => [170 - i * 5, hem(170 - i * 5) - 3])), v);
   const zig = SHAWL.patch(Array.from({ length: 73 }, (_, i): P2 => [-180 + i * 5, hem(-180 + i * 5) - (i % 2 ? 9 : 15)]).concat(Array.from({ length: 73 }, (_, i): P2 => [180 - i * 5, hem(180 - i * 5) - 12])), v);
-  return mass([out], CAPE, { dx: -14, dy: -6, cast: [130, 160, 200, 230].map(fold), over: fill(band, '#EBD9B4'), dusk: WARM }); void zig;
+  return mass([out], CAPE, { ...lit(shadeOf(SHAWL, v, 0.34), 'cloth', CAPE), cast: [130, 160, 200, 230].map(fold), over: fill(band, '#EBD9B4'), dusk: WARM }); void zig;
 }
 /** The near side held open: the shawl's edge from his shoulder to his hand and down, showing its saffron lining. */
 const flapArt = (v: View) => {
@@ -189,7 +190,7 @@ export const elephantA: Costume = {
       { name: 'tail', svg: tail, on: (p) => F.onChain('tail', p), cell: 7 },
       ...k.hand(0), k.arm(0, [21, 18.5, 16.5], HIDE), cuff(0),
       { name: 'legFar', svg: mass([D[far]], HIDE, { dx: -10, dy: -6, cast: [shift(torso, 3, 9), pinch(v, legs[far])] }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far), wrap(far),
-      { name: 'body', svg: mass([torso, D[near]], HIDE, { dx: -99, dy: 0, lit: [day], cast: [shift(collarD, 3, 8), pinch(v, legs[near])], inner: bib + folds, dusk: WARM }), deep: (x, y) => trunkDeep(x, y) * (1 - soft((y - 150) / 22)) + nearLeg(x, y) * soft((y - 150) / 22), on: (p) => (p[1] < 150 ? F.trunk(p[1]) : F.leg(near, p[0], p[1])), morph: [k.breath()], cell: 6.5 }, foot(near), wrap(near),
+      { name: 'body', svg: mass([torso, D[near]], HIDE, { ...lit(shadeOf(TORSO, v, 0.36), 'knit', HIDE), cast: [shift(collarD, 3, 8), pinch(v, legs[near])], inner: bib + folds, dusk: WARM }), deep: (x, y) => trunkDeep(x, y) * (1 - soft((y - 150) / 22)) + nearLeg(x, y) * soft((y - 150) / 22), on: (p) => (p[1] < 150 ? F.trunk(p[1]) : F.leg(near, p[0], p[1])), morph: [k.breath()], cell: 6.5 }, foot(near), wrap(near),
       { name: 'collar', svg: mass([collarD], ROSE, { dx: -99, dy: 0, lit: [shift(COLLAR.outline(v), -24, 6)], cast: [headShade(f, v, F.pose, 4, 13)] }), deep: deepLathe(COLLAR, v), on: 'chest', cell: 10 },
       'head',
       ...PUFFS.map((_, j) => ({ name: `puff${j}`, svg: puffArt(j), on: 'blast', placed: true, cell: 40, fade: `puff${j}` })),
