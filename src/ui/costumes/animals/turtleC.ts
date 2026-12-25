@@ -19,11 +19,12 @@ const SCUTE = '#34548A', SPOT = '#1F8E86', INK = '#13312F', SEAWARM: P3 = [0.8, 
 const TORSO = new Lathe([[50, 22, 21], [64, 31, 29, 0, 0], [86, 35, 33, 0, 2], [108, 38, 37, 0, 5], [128, 40, 39, 0, 6], [146, 38, 35, 0, 3], [158, 27, 24, 0, 1], [164, 0, 0]]);
 /** The shell: a low wide dome standing off his back, from the shoulders to below the hips. */
 const DOME = new Lathe([[14, 0, 0, 0, -46], [22, 58, 48, 0, -48], [40, 104, 88, 0, -42], [70, 132, 112, 0, -32], [104, 144, 122, 0, -22], [134, 142, 120, 0, -16], [156, 132, 112, 0, -12], [166, 0, 0, 0, -12]]);
+const ROLL = new Lathe([[120, 150, 128, 0, -14], [140, 158, 134, 0, -13], [156, 160, 136, 0, -12], [170, 150, 128, 0, -12]]);
 /** The rim's line: it rises over the arms and dips at the back. */
 const RIMY = (th: number) => 156 - 12 * Math.cos(((th - 90) * Math.PI) / 90) ** 2 * (Math.abs(Math.abs(th) - 90) < 45 ? 1 : 0) + (Math.abs(th) > 120 ? 6 * soft((Math.abs(th) - 120) / 60) : 0);
 function bodyShell(v: View): string {
-  const out = DOME.outline(v, undefined, RIMY), ring = (a: number, b: number) => DOME.patch(Array.from({ length: 73 }, (_, i): P2 => [-180 + i * 5, RIMY(-180 + i * 5) - a]).concat(Array.from({ length: 73 }, (_, i): P2 => [180 - i * 5, RIMY(180 - i * 5) - b])), v);
-  const plate = (d: number, y: number, w: number, h: number) => DOME.patch(soften([[d - w, y], [d - w * 0.55, y - h], [d + w * 0.55, y - h], [d + w, y], [d + w * 0.55, y + h], [d - w * 0.55, y + h]] as P2[], 5), v);
+  const out = DOME.outline(v, undefined, RIMY), tp = (th: number) => Math.min(1, Math.max(0.12, (150 - Math.abs(th)) / 50)), ring = (a: number, b: number) => DOME.patch(Array.from({ length: 61 }, (_, i): P2 => [-150 + i * 5, RIMY(-150 + i * 5) - a * tp(-150 + i * 5)]).concat(Array.from({ length: 61 }, (_, i): P2 => [150 - i * 5, RIMY(150 - i * 5) - b * tp(150 - i * 5)])), v);
+  const plate = (d: number, y: number, w: number, h: number) => DOME.patch(soften([[d - w, y], [d - w * 0.55, y - h], [d + w * 0.55, y - h], [d + w, y], [d + w * 0.55, y + h], [d - w * 0.55, y + h]] as P2[], 2), v);
   const raised = (d: number, y: number, w: number, h: number) => { const e = plate(d, y, w, h), top = plate(d - 2, y - 2, w * 0.84, h * 0.8); return fill(e, SHELLT.sh, ' fill-opacity=".55"') + fill(top, '#5A80B8') + fill(plate(d - 6, y - 7, w * 0.42, h * 0.3), '#86A9DA', ' fill-opacity=".7"'); };
   const plates = [raised(150, 60, 46, 34), raised(80, 74, 30, 26), raised(220, 74, 30, 26), raised(110, 116, 28, 22), raised(190, 116, 28, 22), raised(30, 104, 26, 24), raised(-30, 104, 26, 24), raised(-100, 90, 28, 24)].join('');
   return mass([out], SHELLT, { dx: -22, dy: -10, inner: plates }) + fill(ring(26, 0), RIM.c) + fill(ring(26, 20), RIM.hi as string, ' fill-opacity=".85"') + fill(ring(7, 0), RIM.sh, ' fill-opacity=".55"');
@@ -75,8 +76,8 @@ function house(F: Frame) {
 
 /** Crouched low, knees out, shoulders up; both hands drawn together under his chin: shy. */
 const STANCE: Stance<SuitPose> = { deg: -46, kid: true, pose: {
-  still: true, xp: 'happy', post: { hip: -6, chest: 18, hips: 0.08, shoulders: -0.04 },
-  arms: [{ s: [-30, 80, 0], e: [-62, 114, 4], h: [-96, 146, -8] }, { s: [30, 78, 0], e: [70, 112, 10], h: [104, 142, -4] }],
+  still: true, xp: 'happy', post: { hip: -6, chest: 28, hips: 0.08, shoulders: -0.04 },
+  arms: [{ s: [-30, 80, 0], e: [-66, 112, 20], h: [-104, 150, 36] }, { s: [30, 78, 0], e: [72, 112, 24], h: [112, 148, 44] }],
   legs: [[[-18, 140, 2], [-24, 170, 14], [-26, 199, 6]], [[22, 140, 0], [34, 168, 26], [26, 197, 14]]], feet: [{ yaw: 12, heel: 0 }, { yaw: -18, heel: 20 }],
   head: { x: 0, turn: 10, tilt: -14, gaze: [0.25, -0.75] },
 } };
@@ -140,14 +141,14 @@ export const turtleC: Costume = {
       { name: 'cave', svg: Hs.cave, on: 'cov', placed: true, cell: 30, fade: 'shf' },
       { name: 'houseBack', svg: Hs.shell, on: 'cov', placed: true, cell: 30, fade: 'hbf' },
       { name: 'tail', svg: mass([leaf(soften([v.at([0, 140, -126]), v.at([0, 150, -152]), v.at([0, 160, -176])], 6), 16)], SEA, { dx: -3, dy: -3 }), on: (p) => F.trunk(p[1]), cell: 10 },
-      ...k.hand(0), k.arm(0, [16, 13.5, 12], SEA), woolCuff(k, 0, BELLY, { c: 16, open: openTo(k, 0), points: 5, down: 10 }),
+      k.arm(0, [16, 13.5, 12], SEA, { name: 'slv0' }), k.arm(1, [16, 13.5, 12], SEA, { name: 'slv1' }),
       { name: 'legFar', svg: mass([D[far]], SEA, { dx: -10, dy: -6, cast: [shift(torso, 3, 9), pinch(v, legs[far])] }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far), wrap(far),
       { name: 'body', svg: mass([torso, D[near]], SEA, { dx: -99, dy: 0, cast: [shift(collarD, 3, 8), pinch(v, legs[near])], dusk: SEAWARM }), deep: (x, y) => trunkDeep(x, y) * (1 - soft((y - 134) / 26)) + nearLeg(x, y) * soft((y - 134) / 26), on: (p) => (p[1] < 134 ? F.trunk(p[1]) : F.leg(near, p[0], p[1])), morph: [k.breath()], cell: 6.5 }, foot(near), wrap(near),
       { name: 'belly', svg: belly, deep: (x, y) => trunkDeep(x, y) + 2, on: (p) => F.trunk(p[1]), cell: 8 },
       { name: 'dome', svg: bodyShell(v), deep: () => 60, on: (p) => F.trunk(p[1]), cell: 8 },
       { name: 'collar', svg: mass([collarD], RIM, { dx: -99, dy: 0, lit: [shift(COLLAR.outline(v), -22, 6)], cast: [headShade(f, v, F.pose, 4, 13)] }), deep: deepLathe(COLLAR, v), on: 'chest', cell: 10 },
       'head',
-      ...k.hand(1), k.arm(1, [16, 13.5, 12], SEA), woolCuff(k, 1, BELLY, { c: 16, open: openTo(k, 1), points: 5, down: 10 }),
+      ...k.hand(0), ...k.hand(1),
       { name: 'skirt', svg: Hs.skirt, on: 'low', placed: true, cell: 60, fade: 'skf', box: Hs.box },
       { name: 'house', svg: Hs.shell, on: 'cov', placed: true, cell: 30, fade: 'shf' },
     ];
