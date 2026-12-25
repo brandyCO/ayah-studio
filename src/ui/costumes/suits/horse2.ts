@@ -57,7 +57,7 @@ const TAILS = (v: View) => { const E = (y: number, z: number): P3 => [0, y, z]; 
 const CREST: P3[][] = [[[0, -163, -24], [0, -182, -57], [0, -172, -96], [0, -141, -120], [0, -106, -120]], [[0, -126, -58], [0, -133, -101], [0, -105, -136], [0, -63, -146], [0, -24, -134]], [[0, -78, -66], [0, -68, -108], [0, -30, -138], [0, 14, -140], [0, 50, -122]]];
 
 // ---------- the scene
-const O = 2.72, LOOP = 9.6, W = { stop: 0.84, coil: 1.4, rear: 1.56, down: 2.14, home: 2.32, step: O + 0.42, stroke: O + 0.98, dip: O + 1.66, toss: O + 1.94, land: O + 2.4, foot: O + 2.46, sag: O + 3.1, in1: O + 3.66, puff1: O + 3.9, in2: O + 4.42, puff2: O + 4.82, hope: O + 5.1, plop: O + 5.46, hand: O + 6.16, part: O + 6.32, flick: O + 7.32, rest: O + 8.72 }, HOP = 0.32;
+const O = 2.72, LOOP = 11.6, W = { stop: 0.84, coil: 1.4, rear: 1.56, down: 2.14, home: 2.32, step: O + 0.62, stroke: O + 1.22, dip: O + 2.1, toss: O + 2.38, land: O + 3.02, foot: O + 3.1, sag: O + 3.92, in1: O + 4.52, puff1: O + 4.78, in2: O + 5.42, puff2: O + 5.86, hope: O + 6.4, plop: O + 7.0, hand: O + 7.82, part: O + 7.96, flick: O + 9.12, rest: O + 10.66 }, HOP = 0.32;
 const REAR: Pose = { px: -22, py: -19, roll: -22, bend: -7, bend2: -6, twist: 0, tall: 1.08, press: -0.02, hr: -4, hp: 9, hh: -3, x1: 46, y1: -56, heel1: 26, x0: 0, heel0: 16, a0: 10, u0: 50, b0: -50, f0: 44, w0: 74, a1: -26, u1: 46, b1: -80, f1: 42, w1: 84, s0: -7, s1: -7, crown: -16, ears: 1, tail: 1 };
 const TOSS: Pose = { px: 27, py: -17, roll: -15, bend: -12, bend2: -10, twist: -4, tall: 1.08, press: -0.02, hr: -17, hy: 6, hp: 12, hx: -4, hh: -5, s0: -8, s1: -7, a0: 166, u0: 54, b0: 214, f0: 48, w0: -16, a1: -18, u1: 50, b1: -46, f1: 48, w1: -22, x1: 24, y1: 0, heel1: 20, x0: -34, y0: -24, heel0: 40, crown: -16, ears: 0.6, tail: 1, lid: 0.9, life: 0.2 };
 const beats: Move[] = [
@@ -93,7 +93,7 @@ const beats: Move[] = [
   { at: W.hand + 0.02, in: 0.2, feel: 'soft', to: { pin0: 1, py: 6, tall: 0.98, hr: 4, hh: 4 } },
   ...step(1, W.part - 0.06, 16, { in: 0.24, lift: 9 }), { at: W.part, in: 0.26, feel: 'soft', to: { px: -13, py: 5, a0: 190, u0: 54, b0: 250, f0: 40, hy: -17, hr: 11, hp: 0, hh: 1, roll: -6, bend: 7, bend2: 5, crown: 6, ears: 0.4, lid: 0, s0: -5, s1: 2, a1: 20, u1: 54, b1: 146, f1: 50, w1: 0, pin1: 1 } },
   // ---- and back over she throws it, with a hop
-  { at: W.flick - 0.15, in: 0.15, feel: 'soft', to: { px: -4, py: 24, hr: 13, roll: 7, bend: 9, tall: 0.93, press: 0.04, pin1: 0, a1: 38, b1: -46 } },
+  { at: W.flick - 0.15, in: 0.15, feel: 'soft', to: { px: -4, py: 24, hr: 13, roll: 7, bend: 9, tall: 0.93, press: 0.04, pin1: 0, a1: 4, u1: 46, b1: 24, f1: 28 } },
   { at: W.flick, in: 0.16, feel: 'pop', to: { px: 0, py: -8, hr: -9, hy: 0, hp: 8, roll: -8, bend: -8, bend2: -6, tall: 1.07, press: -0.02, crown: -12, ears: 0.9, x0: -12, x1: 20, heel0: 24, heel1: 30, a1: -30, u1: 52, b1: -76, f1: 48, w1: -10, tail: 1 } },
   { at: W.flick + 0.03, in: 0.07, feel: 'soft', to: { pin0: 0, a0: 198, b0: 226, w0: -10 } },
   { at: W.flick + HOP, in: 0.08, feel: 'snap', to: { py: 21, roll: 2, bend: 5, tall: 0.94, press: 0.05, heel0: 0, heel1: 0, hh: 6, crown: 10 } },
