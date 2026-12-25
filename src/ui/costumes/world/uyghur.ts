@@ -24,8 +24,8 @@ const SOLE: Tone = { c: '#2A1A14', sh: '#0E0806', op: 0.4 };
 /** The three colourings the silk wakes into, in turn (each clear on the mint wall): magenta, royal blue, emerald. */
 const PALS: { base: Tone; a: string; b: string; c: string }[] = [
   { base: ATLAS, a: SAFFRON, b: WHITE, c: INK },
-  { base: { c: '#2F3DB6', sh: '#121A68', op: 0.46, hi: '#5E6DE6' }, a: '#FFB62E', b: WHITE, c: '#E8336E' },
-  { base: { c: '#0C7A55', sh: '#033D2A', op: 0.46, hi: '#2BAA7C' }, a: '#FFC23A', b: WHITE, c: '#C8173E' },
+  { base: { c: '#1C2A9E', sh: '#0A1254', op: 0.46, hi: '#4B5BE0' }, a: '#FFFFFF', b: '#FFCF3A', c: '#62C6FF' },
+  { base: { c: '#0A7A4E', sh: '#033D27', op: 0.46, hi: '#2BAA7C' }, a: '#FFD43A', b: '#FFFFFF', c: '#D0143C' },
 ];
 /** Where her finger smooths the flame (the picture's units), and how the wave runs out from it. */
 const DISCS = Array.from({ length: 10 }, (_, k) => 22 + k * 20);
@@ -46,7 +46,7 @@ const OPEN = oval(2, 4, 47, 47, 80), RIM = OPEN.map(([x, y]) => [(Math.asin(Math
  *  at its flames, delighted; the far arm easy at her side. */
 const STANCE: Stance<SuitPose> = { deg: DEG, pose: {
   still: true, xp: 'happy', post: { hip: -3, chest: 3, hips: 0, shoulders: -0.03 },
-  arms: [{ s: [-44, 74, 0], e: [-66, 108, 2], h: [-76, 140, 10] }, { s: [44, 74, 0], e: [50, 114, 14], h: [16, 96, 36] }],
+  arms: [{ s: [-44, 74, 0], e: [-70, 104, 4], h: [-94, 116, 12] }, { s: [44, 74, 0], e: [50, 114, 14], h: [16, 96, 36] }],
   legs: [[[-12, 138, 0], [-13, 168, 6], [-14, 199, 8]], [[12, 138, 0], [12, 168, 4], [11, 199, 2]]], feet: [{ yaw: 22 }, { yaw: 10 }],
   head: { turn: -16, tilt: 8, gaze: [-0.5, 0.8] },
 } };
@@ -70,11 +70,11 @@ function doppa(v: View) {
 
 /** The bolt: a length of atlas hanging from a gold rod, its flames running down, unrolled to a roll at its foot. */
 const BAN = { x: 114, top: -150, bot: 228 };
-const zig = (cx: number, w: number, y0: number, y1: number, jag: number): P2[] => { const m = 18, l: P2[] = [], r: P2[] = []; for (let q = 0; q <= m; q++) { const y = y0 + ((y1 - y0) * q) / m, z = (q % 2 ? 1 : -1) * jag, sw = Math.sin((q / m) * Math.PI * 2) * 3; l.push([cx - w / 2 + z + sw, y]); r.push([cx + w / 2 - z + sw, y]); } return [...l, ...r.reverse()]; };
+const zig = (cx: number, w: number, y0: number, y1: number, jag: number, m = 18): P2[] => { const l: P2[] = [], r: P2[] = []; for (let q = 0; q <= m; q++) { const y = y0 + ((y1 - y0) * q) / m, z = (q % 2 ? 1 : -1) * jag, sw = Math.sin((q / m) * Math.PI * 2) * 3; l.push([cx - w / 2 + z + sw, y]); r.push([cx + w / 2 - z + sw, y]); } return [...l, ...r.reverse()]; };
 function boltArt(): string {
   const { x: X, top, bot } = BAN;
   let s = `<rect x="${-X}" y="${top}" width="${2 * X}" height="${bot - top}" fill="${ATLAS.c}"/>`;
-  for (let j = 0; j < 8; j++) { const cx = -X + 22 + j * 26; s += fill(poly(zig(cx, 15, top + 4, bot, 3)), SAFFRON) + fill(poly(zig(cx, 4.5, top + 8, bot, 1.6)), WHITE) + fill(poly(zig(cx + 14.5, 5, top + 10, bot, 1.6)), INK); }
+  for (let j = 0; j < 5; j++) { const cx = -X + 26 + j * 46, m = 10 + (j % 2); s += fill(poly(zig(cx, 30, top - 10, bot + 10, 11, m)), SAFFRON) + fill(poly(zig(cx, 12, top - 6, bot + 6, 5, m)), WHITE) + fill(poly(zig(cx + 23, 9, top - 6, bot + 6, 4, m)), INK); }
   s += `<rect x="${-X}" y="${top}" width="${2 * X}" height="${bot - top}" fill="url(#none)" opacity="0"/>`;
   s += `<rect x="${-X}" y="${top}" width="16" height="${bot - top}" fill="${ATLAS.sh}" opacity=".35"/><rect x="${X - 22}" y="${top}" width="22" height="${bot - top}" fill="${ATLAS.sh}" opacity=".45"/>`;
   s += `<rect x="${-X}" y="${top}" width="7" height="${bot - top}" fill="${GOLD}"/><rect x="${X - 7}" y="${top}" width="7" height="${bot - top}" fill="${GOLD}"/>`;
@@ -86,21 +86,32 @@ function boltArt(): string {
 function rollArt(): string {
   const { x: X, top: y } = BAN, R = 17;
   let s = `<rect x="${-X - 4}" y="${y - R}" width="${2 * X + 8}" height="${2 * R}" rx="5" fill="${ATLAS.c}"/>`;
-  for (let j = 0; j < 8; j++) { const cx = -X + 22 + j * 26; s += `<rect x="${cx - 7}" y="${y - R}" width="14" height="${2 * R}" fill="${SAFFRON}"/><rect x="${cx - 2}" y="${y - R}" width="4" height="${2 * R}" fill="${WHITE}"/>`; }
+  for (let j = 0; j < 5; j++) { const cx = -X + 26 + j * 46; s += `<rect x="${cx - 13}" y="${y - R}" width="26" height="${2 * R}" fill="${SAFFRON}"/><rect x="${cx - 2}" y="${y - R}" width="4" height="${2 * R}" fill="${WHITE}"/>`; }
   s += `<rect x="${-X - 4}" y="${y + 3}" width="${2 * X + 8}" height="${R - 3}" fill="${ATLAS.sh}" opacity=".55"/><rect x="${-X - 4}" y="${y - R + 3}" width="${2 * X + 8}" height="5" fill="#fff" opacity=".35"/>`;
   return s + [-1, 1].map((d) => `<ellipse cx="${d * (X + 4)}" cy="${y}" rx="7" ry="${R + 1}" fill="${GOLD}"/><ellipse cx="${d * (X + 4)}" cy="${y}" rx="3" ry="${R - 7}" fill="#C8901E"/>`).join('');
 }
+/** Something presses the silk from behind: first an open hand, then a round face with a nose; the cloth swells round it. */
+const HP: P2 = [-44, 40], FP: P2 = [14, -34];
+const press = (by: string, [cx, cy]: P2, r: number, k: number) => ({ by, d: (_p: V3, x: number, y: number): V3 => { const g = Math.exp(-((Math.hypot(x - cx, y - cy) / r) ** 2)); return [(x - cx) * k * g, (y - cy) * k * g, 0]; } });
+const glowSh = (d: string) => `<path d="${d}" fill="#3A0620" opacity=".38" transform="translate(4,5)"/><path d="${d}" fill="#FFF4E0" opacity=".46"/>`;
+const big = (c: P2, k: number, svg: string) => `<g transform="translate(${c[0]},${c[1]}) scale(${k}) translate(${-c[0]},${-c[1]})">${svg}</g>`;
+function handPress(): string { return big(HP, 1.55, handPress0()); }
+function facePress(): string { return big(FP, 1.25, facePress0()); }
+function handPress0(): string { const [x, y] = HP; const f = (dx: number, len: number, a: number) => `M${x + dx - 5},${y - 8} q${Math.sin(a) * len * 0.5 - 3},${-len} ${5 + Math.sin(a) * len},${-len - 2} q8,2 6,${len}`; return glowSh(`M${x - 22},${y - 6} q-2,26 20,30 q24,2 26,-22 q2,-14 -6,-16 ${f(0, 0, 0).slice(0, 0)}Z`) + [[-17, 22, -0.3], [-6, 28, -0.1], [5, 27, 0.08], [15, 21, 0.25]].map(([dx, l, a]) => glowSh(`M${x + dx - 5},${y - 4} q${-3 + Math.sin(a) * l},${-l * 0.6} ${Math.sin(a) * l + 1},${-l} q6,-4 10,1 q2,${l * 0.6} -1,${l}Z`)).join('') + glowSh(`M${x + 18},${y + 6} q16,-8 22,-18 q5,4 1,10 q-6,12 -20,16Z`); }
+function facePress0(): string { const [x, y] = FP; return glowSh(`M${x - 34},${y} a34,38 0 1,0 68,0 a34,38 0 1,0 -68,0Z`) + glowSh(`M${x - 6},${y - 4} q6,-4 10,0 q4,10 -3,14 q-6,-2 -7,-14Z`); }
 const boltBox: [number, number, number, number] = [-BAN.x - 26, BAN.top - 210, 2 * BAN.x + 52, BAN.bot - BAN.top + 214];
 const banner = (): Piece[] => [
   { name: 'bolt', svg: boltArt(), on: 'banB', placed: true, box: boltBox, cols: 14, rows: 40, deep: () => 400, when: { by: 'bolt', is: 1 },
     keys: { by: 'ban', at: Array.from({ length: 21 }, (_, j) => j / 20), to: (u: number, a: number, b: number) => { const x = boltBox[0] + boltBox[2] * a, y = boltBox[1] + boltBox[3] * b; return [x, Math.min(y, BAN.top + u * (BAN.bot - BAN.top))]; } },
-    morph: [{ by: 'push', d: (_p: V3, x: number, y: number): V3 => { const g = Math.exp(-((x / 60) ** 2) - ((y - 70) / 85) ** 2); return [x * 0.16 * g, (y - 70) * 0.06 * g, 0]; } }, { by: 'push2', d: (_p: V3, x: number, y: number): V3 => { const g = Math.exp(-(((x + 30) / 50) ** 2) - ((y + 70) / 50) ** 2); return [(x + 30) * 0.18 * g, (y + 70) * 0.1 * g, 0]; } }] },
+    morph: [press('push', HP, 62, 0.42), press('push2', FP, 64, 0.42)] },
+  { name: 'pressHand', svg: handPress(), on: 'banB', placed: true, deep: () => 402, cell: 10, fade: 'push', morph: [press('push', HP, 62, 0.42)] },
+  { name: 'pressFace', svg: facePress(), on: 'banB', placed: true, deep: () => 402, cell: 10, fade: 'push2', morph: [press('push2', FP, 64, 0.42)] },
   { name: 'roll', svg: rollArt(), on: 'rollB', placed: true, deep: () => 401, cell: 20, when: { by: 'bolt', is: 1 } },
 ];
 
 // ---- the film
 const LOOP = 7.2, O = 2.7;
-const T = { unroll: 0.75, push1: 0.98, push2: 1.24, snap: 1.5, land: 1.7, home: 2.15, look: O + 0.35, reach: O + 0.75, tap1: O + 1.2, shock: O + 1.36, grin: O + 2.2, lean: O + 2.55, tap2: O + 2.92, joy: O + 3.06, joy2: O + 3.46, rest: O + 4.15, self: O + 5.0, laugh: O + 5.35, back: O + 6.3 };
+const T = { unroll: 0.55, push1: 0.72, push2: 1.12, snap: 1.55, land: 1.88, home: 2.3, look: O + 0.35, reach: O + 0.75, tap1: O + 1.2, shock: O + 1.36, grin: O + 2.2, lean: O + 2.55, tap2: O + 2.92, joy: O + 3.06, joy2: O + 3.46, rest: O + 4.15, self: O + 5.0, laugh: O + 5.35, back: O + 6.3 };
 const WAVES: [number, number][] = [[T.tap1, 0], [T.tap2, 1], [T.self, 2]];
 const STEP: Pose = { px: 10, x0: 16, x1: -10, heel1: 34, tall: 1.06, py: -12, a1: 28, b1: 330, u1: 40, f1: 22, hp: 6, hy: -6, hr: -4 };
 const LAND: Pose = { press: 0.12, py: 12, tall: 0.92, x0: 8, x1: -6, heel1: 0, px: 4, a1: 60, b1: 300 };
@@ -108,8 +119,8 @@ const LOOK: Pose = { hy: -16, hp: -10, hr: 6, bend: 3 };
 const OUT: Pose = { ...LOOK, a1: 62, u1: 42, b1: 20, f1: 24, w1: 10, bend: 3 };
 const REACH: Pose = { ...LOOK, a1: 82, u1: 43, b1: 88, f1: 27, w1: -8, bend: 3, bend2: 2 };
 const TAP: Pose = { ...REACH, b1: 85, f1: 28, py: 2 };
-const SHOCK: Pose = { a1: 40, u1: 38, b1: 290, f1: 24, w1: 10, px: -10, x0: -22, x1: -8, tall: 1.08, py: -9, press: -0.03, hp: 10, hy: 8, hr: -6, bend: -5, bend2: -6, roll: -3, heel0: 10, heel1: 10 };
-const GRIN: Pose = { px: 0, x0: 0, x1: 0, heel0: 0, heel1: 0, press: 0, hy: -12, hp: -6, hr: 8, tall: 1.02, py: -2, bend: 2, bend2: 0, roll: 1, a1: 70, u1: 40, b1: 230, f1: 22 };
+const SHOCK: Pose = { tug: 0, a0: 112, b0: 125, u0: 41, f0: 19, w0: 0, a1: 40, u1: 38, b1: 290, f1: 24, w1: 10, px: -10, x0: -22, x1: -8, tall: 1.08, py: -9, press: -0.03, hp: 10, hy: 8, hr: -6, bend: -5, bend2: -6, roll: -3, heel0: 10, heel1: 10 };
+const GRIN: Pose = { tug: 1, a0: 127, b0: 112.4, u0: 41.8, f0: 18.8, w0: 0, brow: 0.7, px: 0, x0: 0, x1: 0, heel0: 0, heel1: 0, press: 0, hy: -12, hp: -6, hr: 8, tall: 1.02, py: -2, bend: 2, bend2: 0, roll: 1, a1: 70, u1: 40, b1: 230, f1: 22 };
 const LEAN: Pose = { ...REACH, hr: 11, hp: -8 };
 const JOY: Pose = { a1: 22, u1: 40, b1: 300, f1: 24, w1: 0, tall: 1.07, py: -9, heel0: 16, heel1: 16, hp: 8, hy: 6, hr: -6, bend: -4, bend2: -3, roll: -1 };
 const SELF: Pose = { hy: -18, hp: -12, hr: 4, tall: 1.03, py: -5, s0: -6, s1: -6, heel0: 8, heel1: 8 };
@@ -143,7 +154,7 @@ const beats: Move[] = [
 
 export const uyghur: Costume = {
   id: 'uyghur', who: { body: 1, skin: SKIN_I, hair: 0, beard: 0 }, stance: STANCE, heads: [0, 30], swaps: [15],
-  film: { bg: '8FE3C6', at: [0, 20], high: 500 },
+  film: { bg: '8FE3C6', at: [0, 20], high: 425 },
   own(F) { return { cap: { on: 'head', at: F.inHead([0, -76, 0])[0] }, banB: { on: 'world', at: [0, -150, 0] }, rollB: { on: 'world', at: [0, -150, 0] } }; },
   body(f, F, k) {
     const v = F.view, B = DRESS, legs = F.pose.legs, shade = headShade(f, v, F.pose, 2, 10), near = F.near, far = F.far;
@@ -173,10 +184,10 @@ export const uyghur: Costume = {
       return mass([B.outline(v, 48, HEM)], P.base, { dx: -14, dy: -5, cast: [shade, ...folds, ...gather], over: ikat + line(B.ring(() => HEM - 1, v), GOLD, 3.4) + mass([B.patch([...neck(50), ...neck(55).reverse()], v)], { c: GOLD, sh: '#B07A1A', op: 0.4 }, { dx: -1, dy: -1 }) });
     };
     // (the skirt held out: the cloth near the pinch drawn up to her fingers, a peak, the rest following less and less)
-    const H: P2 = [-92, 124], A0: P2 = [-62, 140];
-    const tug = (_p: V3, x: number, y: number): V3 => { const d = Math.hypot(x - A0[0], (y - A0[1]) * 0.8), w = 0.92 * Math.exp(-((d / 34) ** 2)) * (y > 60 ? 1 : 0); return [(H[0] - A0[0]) * w + (x - A0[0]) * w * 0.15, (H[1] - A0[1]) * w, 0]; };
+    const H: P2 = [-112, 114], A0: P2 = [-64, 140];
+    const tug = (_p: V3, x: number, y: number): V3 => { const d = Math.hypot(x - A0[0], (y - A0[1]) * 0.8), w = 1.0 * Math.exp(-((d / 30) ** 2)) * (y > 60 ? 1 : 0); return [(H[0] - A0[0]) * w + (x - A0[0]) * w * 0.15, (H[1] - A0[1]) * w, 0]; };
     // (the wave: one morph a ring round her finger, pushing out from it and lifting the hem as it passes)
-    const ring = (r0: number) => (_p: V3, x: number, y: number): V3 => { const dx = x - T0[0], dy = y - T0[1], r = Math.hypot(dx, dy) || 1, h = Math.exp(-(((r - r0) / 11) ** 2)) * Math.min(1, r / 20), lift = Math.max(0, Math.min(1, (y - 136) / 54)); return [(dx / r) * 11 * h, ((dy / r) * 4 - 20 * lift) * h, 0]; };
+    const ring = (r0: number) => (_p: V3, x: number, y: number): V3 => { const dx = x - T0[0], dy = y - T0[1], r = Math.hypot(dx, dy) || 1, h = Math.exp(-(((r - r0) / 11) ** 2)) * Math.min(1, r / 20), lift = Math.max(0, Math.min(1, (y - 136) / 54)); const mid = Math.exp(-(((y - 125) / 32) ** 2)); return [(dx / r) * (10 + 14 * mid) * h, ((dy / r) * (4 + 6 * mid) - 9 * lift) * h, 0]; };
     const MORPH = [k.breath(0.02), { by: 'tug', d: tug }, ...BANDS.map((r0, i) => ({ by: `w${i}`, d: ring(r0) }))];
     const BOX: [number, number, number, number] = [-92, 44, 184, 154];
     const dresses: Piece[] = PALS.flatMap((P, i): Piece[] => { const next = dressArt(PALS[(i + 1) % 3]); return [
@@ -192,9 +203,9 @@ export const uyghur: Costume = {
     const edge = (s: 1 | -1) => VEST.line([[s * front, 54], [s * (front + 3), 127]], v);
     const braid = line(edge(1), GOLD, 5) + line(edge(-1), GOLD, 5) + line(VEST.line(Array.from({ length: 30 }, (_, q): P2 => [-170 + q * (340 / 29), 126.5]), v), GOLD, 4.5);
     const vest = mass([panel(1), panel(-1)], VELVET, { dx: -8, dy: -4, cast: [shade] }) + braid;
-    const cuff = (i: 0 | 1) => clothCuff(k, i, { tone: ATLAS, trim: GOLD, w: [10.5, 13], long: 10 });
+    const cuff = (i: 0 | 1, j = 0) => Object.assign(clothCuff(k, i, { tone: PALS[j].base, trim: GOLD, w: [10.5, 13], long: 10, name: `cuff${i}p${j}` }) as object, { fade: `s${j}a${i}` }) as Piece;
     const W: [number, number, number] = [14, 12.5, 11];
-    const arm = (i: 0 | 1): Piece[] => [...k.hand(i, { part: 'back' }), ...k.hand(i, { part: 'front' }), k.arm(i, W, ATLAS), cuff(i)];
+    const arm = (i: 0 | 1): Piece[] => [...k.hand(i, { part: 'back' }), ...k.hand(i, { part: 'front' }), ...[0, 1, 2].flatMap((j): Piece[] => [{ ...k.arm(i, W, PALS[j].base, { name: `arm${i}p${j}` }), fade: `s${j}a${i}` } as Piece, cuff(i, j)])];
     return [
       ...k.floor({ rx: 66 }),
       ankle(far), leg(far), shoe(far), ankle(near), leg(near), shoe(near),
@@ -214,22 +225,23 @@ export const uyghur: Costume = {
     return [
       { name: 'well', svg: fill(curve(RIM.map(([t, y]) => { const p = HOOD.pt(t, y); return [v.x(p), y] as P2; }), true), '#C46A1C'), deep: () => 20, on: 'head' },
       { name: 'face', svg: (q) => `<g transform="translate(${n(v.s * 5)} 0)">${inside(HEAD_D, bareFace(f, v, q, under))}</g>`, deep: bareDeep(v), on: 'head', cell: 9 },
-      { name: 'hood', svg: mass([cloth], SCARF, { dx: -9, dy: -7, cut: shows ? hole : undefined, cast: folds, over: '' }) + (shows ? line(curve(RIM.map(([t, y]) => { const p = HOOD.pt(t, y, 1.5); return [v.x(p), y] as P2; }), true), ATLAS.c, 5.5) : ''), deep: (x: number, y: number) => deepLathe(HOOD, v)(x, Math.max(y, -58)), on: 'head', cell: 9 },
+      { name: 'hood', svg: mass([cloth], SCARF, { dx: -9, dy: -7, cut: shows ? hole : undefined, cast: folds, over: '' }), deep: (x: number, y: number) => deepLathe(HOOD, v)(x, Math.max(y, -58)), on: 'head', cell: 9 },
+      ...(shows ? PALS.map((P, j): Piece => ({ name: `rim${j}`, svg: line(curve(RIM.map(([t, y]) => { const p = HOOD.pt(t, y, 1.5); return [v.x(p), y] as P2; }), true), P.base.c, 5.5), deep: (x: number, y: number) => deepLathe(HOOD, v)(x, Math.max(y, -58)) + 0.3 + j * 0.01, on: 'head', cell: 9, fade: `s${j}r` })) : []),
       { name: 'doppa', svg: D, deep: (x: number, y: number) => deepLathe(DOPPA, v)(x, y) + 1, on: 'cap', cell: 12 },
     ];
   },
   play: {
-    open: O, loop: LOOP, base: { tug: 1, pal: 0, ban: 0, push: 0, push2: 0, bolt: 0 }, beats,
+    open: O, loop: LOOP, base: { tug: 1, pal: 0, s0a0: 1, s0a1: 1, s0r: 1, ban: 0, push: 0, push2: 0, bolt: 0 }, beats,
     faces: {
       up: { xp: 'happy', gaze: [-0.5, 0.8], act: { mouth: 'smile', lids: { l: [0.3, 0.25], r: [0.3, 0.25] } } },
       look: { xp: 'happy', gaze: [-0.8, 0.9], act: { mouth: 'flat', lids: { l: [0.25, 0.2], r: [0.25, 0.2] } } },
       wow: { xp: 'wow', gaze: [-0.6, 0.8], act: { mouth: 'gasp', lids: { l: [0, 0], r: [0, 0] } } },
-      sly: { xp: 'aside', gaze: [-0.8, 0.9], act: { mouth: 'side', lids: { l: [0.45, 0.35], r: [0.45, 0.35] } } },
+      sly: { xp: 'happy', gaze: [-0.8, 0.9], act: { mouth: 'side', lids: { l: [0.4, 0.3], r: [0.4, 0.3] } } },
       glee: { xp: 'excited', gaze: [0.3, 0.4], act: { mouth: 'cheer', lids: { l: [0.7, 0.7], r: [0.7, 0.7], arch: 1, shut: true } } },
       oh: { xp: 'excited', gaze: [-0.6, 0.9], act: { mouth: 'oh', lids: { l: [0, 0], r: [0, 0] } } },
     },
     mood: [[0, 'glee'], [T.home, 'up'], [T.look, 'look'], [T.shock, 'wow'], [T.grin, 'sly'], [T.joy, 'glee'], [T.rest, 'up'], [T.self + 0.08, 'oh'], [T.laugh, 'glee'], [T.back, 'up']],
-    hands: [[[0, 'pinch']], [[0, 'open'], [T.reach, 'pinch'], [T.shock, 'open'], [T.lean, 'pinch'], [T.joy, 'open']]],
+    hands: [[[0, 'fist'], [T.shock, 'open'], [T.grin + 0.1, 'fist']], [[0, 'open'], [T.reach, 'pinch'], [T.shock, 'open'], [T.lean, 'pinch'], [T.joy, 'open']]],
     own(q: Now) {
       const { t, C, P, p, L } = q, put = (k: string, y: number) => { P[k] = mat(grown(turned(0), 1, 1), [0, y, 0]); };
       p.tug = C.tug ?? 1;
@@ -237,7 +249,8 @@ export const uyghur: Costume = {
       const bump = (a: number, d = 0.22) => { const u = (t - a) / d; return u > 0 && u < 1 ? Math.sin(u * Math.PI) : 0; };
       const fall = Math.min(1, t / T.unroll), e = 1 - (1 - fall) ** 3, bob = t > T.unroll ? Math.sin((t - T.unroll) * 18) * Math.exp(-(t - T.unroll) * 6) * 0.03 : 0;
       p.ban = Math.max(0, Math.min(1, t < T.snap ? e + bob : 1 - soft((t - T.snap) / 0.16)));
-      p.push = bump(T.push1) + bump(T.push2) * 1.25; p.push2 = bump(T.push2 + 0.04, 0.2) * 0.8;
+      const hold = (a: number, d: number) => { const u = (t - a) / d; return u <= 0 || u >= 1 ? 0 : Math.min(1, u / 0.25, (1 - u) / 0.25) ** 0.7; };
+      p.push = hold(T.push1, 0.36); p.push2 = hold(T.push2, 0.36);
       const lift = soft((t - T.snap - 0.1) / 0.3) * 420;
       p.bolt = t < T.snap + 0.45 ? 1 : 0;
       put('rollB', BAN.top + p.ban * (BAN.bot - BAN.top) - lift); put('banB', BAN.top - lift);
@@ -249,7 +262,10 @@ export const uyghur: Costume = {
       // (the living silk: a wave out from under her finger; behind it the next colouring)
       let pal = 0, c = -1;
       for (const [at, from] of WAVES) if (t >= at) { const u = (t - at) * SPEED; if (u < FAR + 20) { pal = from; c = u; } else { pal = (from + 1) % 3; c = -1; } }
-      p.pal = pal; DISCS.forEach((R, k) => { p[`r${k}`] = c < 0 ? 0 : Math.max(0, Math.min(1, (c - (R - 22)) / 22)); });
+      p.pal = pal;
+      { const nx = (pal + 1) % 3, far: [string, number][] = [['a1', 40], ['a0', 150], ['r', 150]];
+        for (const [w, D] of far) { const u = c < 0 ? 0 : Math.max(0, Math.min(1, (c - D) / 30)); for (let j = 0; j < 3; j++) p[`s${j}${w}`] = 0; if (nx > pal) { p[`s${pal}${w}`] = 1; p[`s${nx}${w}`] = u; } else { p[`s${nx}${w}`] = 1; p[`s${pal}${w}`] = 1 - u; } } }
+      DISCS.forEach((R, k) => { p[`r${k}`] = c < 0 ? 0 : Math.max(0, Math.min(1, (c - (R - 22)) / 22)); });
       BANDS.forEach((r0, i) => { p[`w${i}`] = c < 0 ? 0 : prof(r0 - c) * (1 - 0.35 * Math.min(1, c / FAR)) * Math.min(1, c / 14); });
     },
   },
