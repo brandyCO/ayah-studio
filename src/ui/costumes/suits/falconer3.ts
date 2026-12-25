@@ -213,7 +213,7 @@ const beats: Move[] = [
   // ---- and he walks as it walks: the leg up high, all its claws out, and down
   { at: W.one, in: 0.24, feel: 'pop', to: { ...pose({ px: -30, py: -20, tall: 1.13, roll: -14, bend: -8, bend2: -6, hr: 11, hx: 5, hp: 3 }, [-114, 78, -30], [138, 54]), heel0: 20, x1: 58, y1: -84, heel1: -30 } },
   { at: W.one + 0.38, in: 0.16, feel: 'soft', to: { ...pose({ px: 8, py: 12, tall: 0.96, roll: 4, bend: 0, bend2: 0, hr: -4, hx: -2, hp: 5 }, [-114, 98, -30], [130, 34]), heel0: 34, x1: 34, y1: 0, heel1: 0 } }, { at: W.one + 0.5, in: 0.08, feel: 'snap', to: { bdt: -24, bdx: -3 } },
-  { at: W.two, in: 0.24, feel: 'pop', to: { ...pose({ px: 24, py: -20, tall: 1.12, roll: 9, bend: -4, bend2: -5, hr: -10, hx: -4, hp: 4 }, [-104, 44, -30], [130, 36]), x0: -64, y0: -72, heel0: -24, x1: 34, heel1: 20 } },
+  { at: W.two, in: 0.24, feel: 'pop', to: { ...pose({ px: 26, py: -18, tall: 1.12, roll: 17, bend: 2, bend2: 0, hr: -15, hx: -5, hp: 4 }, [-108, 60, -30], [134, 44]), x0: -84, y0: -92, heel0: -30, x1: 30, heel1: 18 } },
   { at: W.two + 0.36, in: 0.16, feel: 'soft', to: { ...pose({ px: 0, py: 12, tall: 0.96, roll: 0, bend: 0, bend2: 0, hr: 0, hx: 0, hp: 7 }, [-114, 92, -30], [126, 38]), x0: -16, y0: 0, heel0: 0, heel1: 26 } }, { at: W.two + 0.44, in: 0.08, feel: 'pop', to: { bdt: 0, bdx: 0, bdh: 19 } },
   // ---- watch this
   { at: W.low, in: 0.17, feel: 'soft', to: { ...pose({ px: 2, py: 36, tall: 0.84, press: 0.05, roll: -2, bend: 3, bend2: 2, hr: -4, hp: 12, hh: 3 }, [-120, 110, -30], [128, 54]), x0: -16, x1: 26, heel1: 0 } }, { at: W.low + 0.1, in: 0.07, feel: 'snap', to: { bdh: -14, bdt: 4, bdy: 3 } },
