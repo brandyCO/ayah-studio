@@ -112,7 +112,7 @@ const BOUNCE: Pose = { py: -8, tall: 1.04, press: -0.02, heel0: 18, heel1: 18, h
 /** A drop on the nose: he stops, one hand out palm up, looks up. */
 const PLINK: Pose = { py: 2, tall: 1, press: 0, heel0: 0, heel1: 0, hp: 5, hr: 4, hy: -4, a0: 124, b0: 158, w0: 10, a1: 40, b1: 62 };
 /** The rain pours: shoulders up, head down, arms pulled in, knees together. */
-const HUDDLE: Pose = { px: 2, py: 8, roll: 3, bend: 6, tall: 0.95, press: 0.03, hp: -5, hr: 6, hh: 3, s0: -7, s1: -7, a0: 138, b0: -82, w0: 20, a1: 42, b1: 262, w1: -20, x0: 4, x1: -4 };
+const HUDDLE: Pose = { px: 2, py: 8, roll: 3, bend: 6, tall: 0.95, press: 0.03, hp: -5, hr: 6, hh: 3, s0: -7, s1: -7, a0: 132, b0: 36, w0: 20, a1: 48, b1: 144, w1: -20, x0: 4, x1: -4 };
 /** He looks up at it. */
 const LOOK: Pose = { bend: 0, py: 4, tall: 0.98, press: 0.01, hp: 6, hr: -2, hh: 0, hy: 2, s0: -3, s1: -3 };
 /** Both arms round his cloud, cheek pressed to it, eyes shut. */
@@ -159,10 +159,9 @@ function lobeArt(i: 0 | 1, storm: boolean): string {
   const flip = i ? ' scale(1,-1)' : '';
   return `<linearGradient id="${g}" x1="0" y1="-46" x2="0" y2="46" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${low}"/></linearGradient>` +
     `<g transform="translate(${px},${py}) rotate(${a})${flip}">` +
-    `<ellipse cx="60" cy="7" rx="80" ry="46" fill="${sh}"/>` +
     `<ellipse cx="58" cy="0" rx="80" ry="46" fill="url(#${g})"/>` +
-    `<path d="M10,-30Q60,-52 118,-26" stroke="${hi}" stroke-width="7" fill="none" stroke-linecap="round" stroke-opacity=".8"/>` +
-    `<path d="M2,-34Q-14,0 2,36" stroke="${sh}" stroke-width="4" fill="none" stroke-linecap="round" stroke-opacity=".45"/></g>`;
+    `<path d="M-22,0A80,46 0 0 0 138,0A80,46 0 0 0 -22,0ZM-28,-6A80,46 0 0 1 132,-6A80,46 0 0 1 -28,-6Z" fill="${sh}" fill-opacity=".14" fill-rule="evenodd"/>` +
+    `<ellipse cx="44" cy="-22" rx="40" ry="11" fill="${hi}" fill-opacity=".45"/></g>`;
 }
 const lobeBox = (i: 0 | 1): [number, number, number, number] => { const [px, py] = LOBE_P[i]; return [px - 200, py - 200, 400, 400]; };
 /** The rings of white that spread out from where the lobes meet when the hug works. */
@@ -184,6 +183,7 @@ export const cloud: Costume = {
     const rad = (p: V3) => { const x = p[0] - 0, y = p[1] - 20, r = Math.hypot(x, y) || 1; return { x: x / r, y: y / r, a: Math.atan2(y, x), u: soft((r - 60) / 90) }; };
     const morph = [k.breath(0.03),
       { by: 'sag', d: (p: V3): V3 => [p[0] * 0.06, (B - p[1]) * 0.07 * soft((B - p[1]) / 80), 0] },
+      { by: 'tuckside', d: (p: V3): V3 => { const ax = Math.abs(p[0]), w = Math.max(0, ax - 96) * Math.exp(-(((p[1] - 30) / 46) ** 2)); return [-Math.sign(p[0]) * w * 0.8, 0, 0]; } },
       { by: 'swell', d: (p: V3): V3 => [p[0] * 0.05, -(B - p[1]) * 0.07, 0] },
       // (squeezed in a hug: pulled in round its middle, bulging a little up and down)
       { by: 'squeeze', d: (p: V3): V3 => { const m = Math.exp(-(((p[1] - 10) / 70) ** 2)); return [-p[0] * 0.15 * m, (p[1] - 10) * 0.13 * (1 - m), 0]; } },
@@ -281,12 +281,16 @@ export const cloud: Costume = {
       // (its body: sags grey, swells bright, and its lobes roll round it slowly, three waves a round so it joins)
       p.sag = Math.max(0, -swell); p.swell = Math.max(0, swell); p.squeeze = hug - (o > T.melt ? 0.75 * Math.exp(-(o - T.melt) / 0.2) * Math.sin(((o - T.melt) / 0.32) * Math.PI) : 0); { const w = ((t - OPEN) / LOOP) * Math.PI * 2 * 2; p.wob0 = Math.cos(w); p.wob1 = Math.sin(w); }
       { // (the lobes: they curl round him through below, close with a little overshoot, rock with him, then spring open)
-        const cl = o < T.hug - 0.1 ? 0 : o < T.melt ? spring((o - T.hug + 0.1) / 0.42) : Math.max(0, 1 - soft((o - T.melt) / 0.22)), Rb = P.body;
-        p.lobe = cl > 0.02 ? 1 : 0; p.tuck = o > T.hug - 0.08 && o < T.melt + 0.14 ? 1 : 0;
+        const cl = o < T.hug - 0.1 ? 0 : o < T.melt ? spring((o - T.hug + 0.1) / 0.42) : Math.max(0, 1 - soft((o - T.melt) / 0.26)), Rb = P.body;
+        p.lobe = cl > 0.02 ? 1 : 0; p.tuckside = Math.min(1, Math.max(0, cl)); p.tuck = o > T.hug - 0.08 && o < T.melt + 0.14 ? 1 : 0;
         if (p.tuck) { p.hand0 = -1; p.hand1 = -1; }
         ([0, 1] as const).forEach((i) => {
-          const d = (1 - cl) * (i ? -180 : 180) * Math.PI / 180, s = 0.62 + 0.38 * Math.min(1, cl * 1.15), c = Math.cos(d) * s, sn = Math.sin(d) * s;
-          const R = [Rb[0] * c + Rb[1] * sn, -Rb[0] * sn + Rb[1] * c, Rb[2], Rb[3] * c + Rb[4] * sn, -Rb[3] * sn + Rb[4] * c, Rb[5], Rb[6], Rb[7], Rb[8]];
+          const k = Math.max(0, cl), sL = 0.3 + 0.7 * k, sW = 0.75 + 0.25 * Math.min(1, k), d = (1 - Math.min(1, k)) * (i ? 1 : -1) * 0.35, a = (LOBE_A[i] * Math.PI) / 180;
+          const ca = Math.cos(a), sa = Math.sin(a), cd = Math.cos(d), sd = Math.sin(d);
+          // (in the picture: turn by d, then stretch sL along the lobe and sW across it)
+          const S = [ca * ca * sL + sa * sa * sW, ca * sa * (sL - sW), ca * sa * (sL - sW), sa * sa * sL + ca * ca * sW];
+          const L = [cd * S[0] - sd * S[2], cd * S[1] - sd * S[3], sd * S[0] + cd * S[2], sd * S[1] + cd * S[3]];
+          const R = [Rb[0] * L[0] + Rb[1] * L[2], Rb[0] * L[1] + Rb[1] * L[3], Rb[2], Rb[3] * L[0] + Rb[4] * L[2], Rb[3] * L[1] + Rb[4] * L[3], Rb[5], Rb[6], Rb[7], Rb[8]];
           P[`lobe${i}`] = mat(R, place(Rb, MID, [...LOBE_P[i], 0] as V3));
         });
       }
