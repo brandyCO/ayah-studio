@@ -56,7 +56,7 @@ function draw(t: number, k: number, x: number, y: number) {
     if (!D.lights.length || unlit(p)) return;
     const a = glowA[i], xy = at[i].xy, s2 = (lightness[p.name] ?? 1) * LIGHT.most * (M.p.night === 0 ? LIGHT.day : 1); let most = 0;
     for (let v = 0; v < a.length; v++) { let l = 0; D.lights.forEach((L, j) => { const g = M.p[L.glow] ?? 0; if (g > 0) l += lightAt(Math.hypot(xy[v * 2] - lampAt[j][0], xy[v * 2 + 1] - lampAt[j][1]), L.reach, g); }); a[v] = Math.min(1, l) * s2; if (a[v] > most) most = a[v]; }
-    if (most > 0.004) brush.part(p, pics.get(p.pic.svg)!, at[i], a, 1, LIGHT.tint);
+    if (most > 0.004) brush.part(p, pics.get(p.pic.svg)!, at[i], a, 1, D.lights[0].tint);
   });
 }
 const bg = (q.get('bg')?.match(/../g)?.map((h) => parseInt(h, 16) / 255) ?? [1, 1, 1]) as [number, number, number];
@@ -69,4 +69,7 @@ w.__sheet = (ts: number[], per: number) => { size(per * W * KK, Math.ceil(ts.len
 w.__time = (n: number) => { let a = performance.now(); mover.to(0); for (let i = 1; i <= n; i++) mover.to((i / 60) % m.len); const solveMs = (performance.now() - a) / n; a = performance.now(); for (let i = 0; i < n; i++) { const M = view(mover.moved); D.parts.forEach((p, j) => lay(p, M, at[j])); } return { solveMs, layMs: (performance.now() - a) / n, parts: D.parts.length, points: at.reduce((s, q) => s + q.a.length, 0), megapixels: +(px / 1e6).toFixed(2), cutMs: Math.round(cutMs), drawMs: Math.round(drawMs) }; };
 w.__night = (v?: number) => { night = v; }; w.__light = () => ({ ...LIGHT, lamps: D.lights, parts: lightness }); w.__bg = (r: number, g: number, b2: number) => { bg[0] = r; bg[1] = g; bg[2] = b2; }; w.__only = (pre: string | null) => { pick = pre ? (n: string) => n.startsWith(pre) : undefined; }; w.__m = m; w.__film = film; w.__pack = () => pack(D.parts, film); w.__mover = mover; w.__len = m.len; w.__ticks = m.ticks ?? []; w.__drawing = D;
 if (q.get('live')) { const z = performance.now(), loop = (n: number) => { (w.__at as (t: number) => void)(((n - z) / 1000) % (m.len + 0.6)); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+w.__rest = D.rig.rest;
+// (where bones are at t, picture units: for checking that hands and what they hold keep together)
+w.__bones = (t: number, names: string[]) => { const M = view(mover.to(t)); return names.map((nm) => { const i = D.bones.indexOf(nm), b = i * 8, T = M.T, r = D.rests[i]; return i < 0 ? null : [T[b] * r[0] + T[b + 1] * r[1] + T[b + 2] * r[2] + T[b + 3], T[b + 4] * r[0] + T[b + 5] * r[1] + T[b + 6] * r[2] + T[b + 7]].map((v) => Math.round(v * 10) / 10); }); };
 w.__ready = true;

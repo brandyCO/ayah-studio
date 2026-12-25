@@ -66,3 +66,42 @@ export function flashPic(id: string, at: [number, number], r: number): Pic {
 export const LIGHT = { tint: [1, 0.8, 0.44] as [number, number, number], most: 0.6, day: 0.55 };
 /** How much light a point gets from one lamp: `d` from the glass, `reach` how far it carries, `glow` how bright it is. */
 export const lightAt = (d: number, reach: number, glow: number) => { const x = d / reach; return x >= 1 ? 0 : glow * (1 - x * x) * (1 - x * x); };
+
+// ---- the streak flame, as the person holds it in a moment: the app's own flame (../flatFireCore `drawFire`: one soft
+// teardrop leaning a little right, a deeper inner flame low inside it, a round white drop), in the streak's orange (the
+// native streak screens' FIRE / FIRE2), standing on its base at (0, 0) in flame units, `U` picture units a flame unit.
+
+/** The streak flame's colours: the outer flame, the inner flame, the drop. */
+export const STREAK_FIRE = { top: '#FFB636', bottom: '#FF8A1C', inTop: '#FFE7A0', inBottom: '#FFC74E', core: '#FFFDF5' };
+/** The flame's size in its own units (half its width, its height) and where its light comes from: the middle of its bulb. */
+export const FLAME = { r: 11, h: 30, glass: 11 };
+/** Its light on what it falls on (see LIGHT): a deeper, more orange warmth than a lantern's. */
+export const FLAME_LIGHT: [number, number, number] = [1, 0.7, 0.38];
+
+/** One soft teardrop standing on (x, y): drawFire's own curve (flamePath) written as an SVG path. */
+function tear(x: number, y: number, R: number, H: number, lean = 0): string {
+  const cy = y - R, rise = H - R, Tx = x + R * 0.12 + lean, Ty = y - H, f = (v: number) => v.toFixed(2);
+  return `M${f(x + R)} ${f(cy)} C${f(x + R)} ${f(cy - rise * 0.55)} ${f(Tx + R * 0.32)} ${f(Ty + rise * 0.28)} ${f(Tx)} ${f(Ty)} `
+    + `C${f(Tx - R * 0.42)} ${f(Ty + rise * 0.3)} ${f(x - R)} ${f(cy - rise * 0.42)} ${f(x - R)} ${f(cy)} A${f(R)} ${f(R)} 0 0 0 ${f(x + R)} ${f(cy)} Z`;
+}
+/** The flame, its base at `at` (picture units): outer flame, inner flame, drop, as drawFire lays them (soft rounded edges). */
+export function flamePic(id: string, at: [number, number], U: number, look = STREAK_FIRE): Pic {
+  const [x, y] = at, { r: R, h: H } = FLAME, soft = Math.min(R * 0.22, H * 0.2), base = -soft * 0.5;
+  const iw = R * 0.7, ih = Math.max(R * 0.75, H * 0.68), ib = base - R * 0.08, dr = R * 0.3, dcy = base - R * 0.62;
+  const drop = `M0 ${dcy - dr * 1.75} C${dr * 0.35} ${dcy - dr * 1.25} ${dr} ${dcy - dr * 0.7} ${dr} ${dcy} A${dr} ${dr} 0 0 1 ${-dr} ${dcy} C${-dr} ${dcy - dr * 0.7} ${-dr * 0.35} ${dcy - dr * 1.25} 0 ${dcy - dr * 1.75} Z`;
+  const svg = `<defs>
+<linearGradient id="${id}o" x1="0" y1="${base - H}" x2="0" y2="${base}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${look.top}"/><stop offset="1" stop-color="${look.bottom}"/></linearGradient>
+<linearGradient id="${id}i" x1="0" y1="${ib - ih}" x2="0" y2="${ib}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${look.inTop}"/><stop offset="1" stop-color="${look.inBottom}"/></linearGradient>
+</defs>
+<g transform="translate(${x} ${y}) scale(${U})">
+<path d="${tear(0, base, R, H)}" fill="url(#${id}o)" stroke="url(#${id}o)" stroke-width="${soft}" stroke-linejoin="round"/>
+<path d="${tear(0, ib, iw, ih)}" fill="url(#${id}i)" stroke="url(#${id}i)" stroke-width="${soft * 0.75}" stroke-linejoin="round"/>
+<path d="${drop}" fill="${look.core}"/>
+</g>`;
+  return { svg, box: [x - (R + 2) * U, y - (H + 3) * U, (2 * R + 4) * U, (H + 4) * U] };
+}
+/** The flame's glow round its bulb, night only (see glowPic): `r` picture units. */
+export function flameGlowPic(id: string, at: [number, number], r: number): Pic {
+  const [x, y] = at;
+  return { svg: `<defs><radialGradient id="${id}h" cx="${x}" cy="${y}" r="${r}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFD58A" stop-opacity="0.55"/><stop offset="0.3" stop-color="#FFB45C" stop-opacity="0.25"/><stop offset="0.65" stop-color="#FF9A3C" stop-opacity="0.07"/><stop offset="1" stop-color="#FF8A2C" stop-opacity="0"/></radialGradient></defs><circle cx="${x}" cy="${y}" r="${r}" fill="url(#${id}h)"/>`, box: [x - r, y - r, r * 2, r * 2] };
+}

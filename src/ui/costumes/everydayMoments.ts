@@ -1,7 +1,7 @@
 // Every moment as a small story the person acts, each its own (docs/moments.md). A moment is one move of 0.5 to 1.5 s:
 // strong poses joined by short changes, the face changing with the pose, what hangs following late. Nothing waits on it.
 import type { DayFace, DayRig, HandShape } from './everydayRig';
-import { restPose, type Flight, type Moment, type Pose } from './everydayAct';
+import { DayMover, restPose, type Flight, type Moment, type Pose } from './everydayAct';
 import type { Beat, Feel } from '../rig/act';
 import type { Xp } from './common';
 import type { V3 } from '../rig/skeleton';
@@ -499,4 +499,152 @@ function flawless(R: DayRig): Moment {
   return { len: 1.6, beats, faces, mood, hands, top, farTop, ground: [[0, 1]], ticks: [0.44], lamps, flight };
 }
 
-export const MOMENTS: Record<string, (R: DayRig) => Moment> = { rest, five, ten, right, wrong, complete, flawless };
+/** Where a hand must land (picture units, as the rest pose stands) for a moment that holds something: `key` names it, `t` is
+ *  when to look (once its beat has settled). */
+type Aim = (key: string, t: number, arm: 0 | 1, want: [number, number]) => [number, number];
+/** A moment whose hands must land on places (round something they hold). The targets are worked out from the shoulders as
+ *  they rest, but a lean, a crouch or a turn moves the shoulders: so it is built, played, and built again with each hand's miss
+ *  taken off its target (twice), until the hands land where they were meant to. */
+function aimed(R: DayRig, build: (aim: Aim) => Moment, rounds = 2): Moment {
+  const fix: Record<string, [number, number]> = {}, hand = [R.bones.indexOf('hand0'), R.bones.indexOf('hand1')];
+  for (let r = 0; ; r++) {
+    const aims: { key: string; t: number; arm: 0 | 1; want: [number, number] }[] = [];
+    const m = build((key, t, arm, want) => { aims.push({ key, t, arm, want }); const d = fix[key] ?? [0, 0]; return [want[0] + d[0], want[1] + d[1]]; });
+    if (r === rounds || !aims.length || hand.some((i) => i < 0)) return m;
+    const mv = new DayMover(R, m);
+    for (const a of [...aims].sort((p, q) => p.t - q.t)) {
+      const b = mv.to(a.t).bones[hand[a.arm]], d = fix[a.key] ?? [0, 0];
+      fix[a.key] = [d[0] + a.want[0] - b[9], d[1] + a.want[1] - b[10]];
+    }
+  }
+}
+
+/** Streak kept (1.5 s): the streak flame is low at the end of the day, and they keep it. It sinks weak and flickering in front
+ *  of them; their eyes go down to it, their hands come round it on both sides (never touching it, never blowing on it: they
+ *  shelter it), the body curving over it; between their hands it steadies, then catches and swells up bright, its light on
+ *  their face; they rise with it and look up at you, holding it up a little. Each their own way:
+ *  - the man: square and steady, a small lean over it; it rests on his far palm, his near hand on his heart, a warm smile and
+ *    one slow nod;
+ *  - the woman: turns her shoulder round it and draws it close; offers it to you in both palms, her head tilted, smiling;
+ *  - the boy: hunches right over it, knees bent, worried; it flares and he leans back, holds it up beside his head, laughs,
+ *    a small fist pump and one bounce;
+ *  - the girl: holds it under her chin, eyes shut, hoping; opens them wide as it catches, giggles, a happy look.
+ *  The flame is carried by the hands (`hold`), so it stays between them whatever the body does. */
+function kept(R: DayRig): Moment { return aimed(R, (aim) => keptWith(R, aim)); }
+function keptWith(R: DayRig, aim: Aim): Moment {
+  const S = sides(R), n = S.near, f = S.far, who = R.who, k = R.k, o = S.out[n], fc = S.face, kid = who === 'boy' || who === 'girl';
+  const [mx] = chestMid(R), waist = R.rest.waist[1], chest = R.rest.chest[1];
+  const L = (S.out[0] > 0 ? 0 : 1) as 0 | 1, Rt = (1 - L) as 0 | 1;
+  const W0 = 10; // how far the cupped hands lean back from straight up, in degrees
+  // ---- the flame: where its base is (picture units, as the rest pose stands) and how big it is, through the moment
+  const size = kid ? 1.15 : 1.2, U = 1.43 * size * k, fr = 11 * U;
+  // (low enough that the hands round it stay clear of the shoulders: these arms are short, and a hand cannot come close in)
+  const y0 = { man: waist - 2 * k, woman: waist - 4 * k, boy: waist - 4 * k, girl: chest + 12 * k }[who];
+  // (sx: which way across the picture an arm's own side is)
+  const sx = (i: 0 | 1) => -S.out[i], X0 = mx + 5 * fc * k, Y0 = y0;
+  const show = ({
+    man: [mx + sx(f) * 25 * k, Y0 - 9 * k], // (to his far side: his near hand goes to his heart)
+    woman: [mx + sx(n) * 4 * k, Y0 - 14 * k],
+    boy: [mx + sx(n) * 64 * k, R.rest.neck[1] + 2 * k], // (up in his near hand, beside his head)
+    girl: [mx, Y0 - 6 * k],
+  } as Record<DayRig['who'], [number, number]>)[who];
+  const path: [number, number, number][] = [[0, X0, Y0 + 4 * k], [0.22, X0, Y0 + (who === 'boy' ? 12 : 9) * k], [0.4, X0, Y0 + (who === 'boy' ? 6 : 1) * k], [0.62, X0, Y0 - 3 * k], [0.95, ...show], [1.5, ...show]];
+  const fxT = track(path.map(([t, x]) => [t, x])), fyT = track(path.map(([t, , y]) => [t, y]));
+  const P = (t: number): [number, number] => [fxT(t), fyT(t)];
+  const steady = (t: number) => Math.min(1, Math.max(0, (t - 0.2) / 0.3));
+  const popAt = (t: number) => { const u = (t - 0.54) / 0.18; return u <= 0 ? 0 : u >= 1 ? 1 + 0.06 * Math.exp(-(t - 0.72) / 0.12) * Math.cos(2 * Math.PI * 3 * (t - 0.72)) : popIn(u); };
+  const appear = (t: number) => popIn(Math.min(1, t / 0.16)), grow = (t: number) => (0.35 + 0.65 * appear(t)) * (0.6 + 0.12 * steady(t) + 0.33 * popAt(t));
+  /** Both hands up round the flame as it is at `t`: the wrists either side of it, just over its base, `gap` more apart. */
+  //  The hands stand up beside it, fingers a little in over it (`lean` degrees from straight up): the wrist bends back from
+  //  the forearm by what it takes (`armTo`'s angles: 180 is straight up, more is towards the middle).
+  const bendTo = (fa: number, lean: number) => { let w = 180 + lean - fa; while (w > 180) w -= 360; while (w <= -180) w += 360; return w; };
+  const cup = (t: number, tm: number, gap = 0, lean = W0): Pose => {
+    const [x, y] = P(t), r = fr * grow(t), d = r + 5 * k + gap, wy = y - 0.15 * r;
+    const a0 = reach(R, S, L, aim(`cup${t}:${L}`, tm, L, [x - d, wy]), false, true), a1 = reach(R, S, Rt, aim(`cup${t}:${Rt}`, tm, Rt, [x + d, wy]), false, true);
+    return { ...armTo(S, L, a0[0], a0[1], { w: bendTo(a0[1], lean) }), ...armTo(S, Rt, a1[0], a1[1], { w: bendTo(a1[1], lean) }) };
+  };
+  const lag = { [`b${n}`]: 0.03, [`b${f}`]: 0.04, hp: 0.03, bend2: 0.03 } as Partial<Record<Ch, number>>;
+  // ---- the poses: eyes down to it, the hands come round it, it catches, held up to you
+  const look: Pose = { man: { hp: 8 }, woman: { hp: 9, hr: 3 * o }, boy: { hp: 10, bend: 3 * fc }, girl: { hp: 6 } }[who];
+  const shelter: Pose = ({
+    man: () => ({ ...cup(0.36, 0.42), bend: 2 * fc, bend2: 1 * fc, hp: 12 }),
+    woman: () => ({ ...cup(0.36, 0.42, -2), bend: 9 * fc, bend2: 6 * fc, twist: 12 * fc, hp: 15, hr: 6 * o, s0: -4, s1: -4 }),
+    boy: () => ({ ...cup(0.36, 0.42, 1), py: 9 * k, press: 0.05, tall: 0.97, bend: 10 * fc, bend2: 5 * fc, hp: 16 }),
+    girl: () => ({ ...cup(0.36, 0.42, -2), s0: -8, s1: -8, hp: 7, tall: 1.01, bend: 2 * fc }),
+  } as Record<DayRig['who'], () => Pose>)[who]();
+  const caught: Pose = ({
+    man: () => ({ ...cup(0.64, 0.72, 1), bend: -2 * fc, bend2: -1 * fc, hp: -2, tall: 1.02 }),
+    woman: () => ({ ...cup(0.64, 0.72, 3), bend: 2 * fc, bend2: 1 * fc, twist: 4 * fc, hp: 2, hr: 3 * o, s0: 0, s1: 0 }),
+    boy: () => ({ ...cup(0.64, 0.72, 8), py: -2 * k, press: -0.02, tall: 1.03, bend: -7 * fc, bend2: -4 * fc, hp: -10 }),
+    girl: () => ({ ...cup(0.64, 0.72, 2), s0: -9, s1: -9, hp: -4, tall: 1.03, bend: -2 * fc, ...feet(R, S, 6, 6, 0, 0, 26, 26) }),
+  } as Record<DayRig['who'], () => Pose>)[who]();
+  // the reveal: each their own way of holding it up to you
+  const bowl = (t: number, tm: number): Pose => {
+    const [x, y] = P(t), d = 0.65 * fr * grow(t) + 2 * k, wy = y + 4 * k;
+    const a0 = reach(R, S, L, aim(`bowl${t}:${L}`, tm, L, [x - d, wy]), false, true), a1 = reach(R, S, Rt, aim(`bowl${t}:${Rt}`, tm, Rt, [x + d, wy]), false, true);
+    return { ...armTo(S, L, a0[0], a0[1], { w: bendTo(a0[1], 55) }), ...armTo(S, Rt, a1[0], a1[1], { w: bendTo(a1[1], 55) }) };
+  };
+  const one = (i: 0 | 1, t: number, tm: number, lean: number, dx: number, dy: number, w0?: number): Pose => { const [x, y] = P(t), a = reach(R, S, i, aim(`one${t}:${i}`, tm, i, [x + dx, y + dy]), false, true); return armTo(S, i, a[0], a[1], { w: w0 ?? bendTo(a[1], lean) }); };
+  const shown: Pose = ({
+    // the man: the flame over his far palm (fingers in under it), his near hand to his heart up along his side
+    man: () => ({ ...one(f, 0.95, 1.1, 90, sx(f) * 14 * k, 6 * k), ...armTo(S, n, -8, 228, { w: 6 }), bend: 0, bend2: 0, hp: -4, tall: 1.012 }),
+    // the woman: both palms in under it, lifting it to you like something given
+    woman: () => ({ ...bowl(0.95, 1.1), bend: 0, bend2: 0, twist: 0, hp: -2, hr: 9 * o, s0: 0, s1: 0 }),
+    // the boy: up in his near hand beside his head, his far fist pumped at his side
+    boy: () => ({ ...one(n, 0.95, 1.1, -6, 0, 3 * k), ...armTo(S, f, 14, 150, { w: 0 }), py: 0, press: 0, tall: 1.03, bend: -3 * fc, bend2: -2 * fc, hp: -5, hr: 6 * S.out[f], ...feet(R, S, 0, 0, 0, 0, 0, 0) }),
+    // the girl: hugged close under her chin, shoulders up with joy
+    girl: () => ({ ...cup(0.95, 1.1, 1), s0: -8, s1: -8, hp: 2, tall: 1.01, bend: 0, hr: -8 * o, ...feet(R, S, 0, 0, 0, 0, 0, 0) }),
+  } as Record<DayRig['who'], () => Pose>)[who]();
+  const beats: Beat<Ch>[] = [
+    b(0, 0.14, look, 'soft'),
+    b(0.12, 0.22, shelter, 'soft', lag),
+    b(0.38, 0.14, { tall: (shelter.tall ?? 1) + 0.008 }, 'drift'),
+    b(0.55, 0.12, caught, 'pop', lag),
+    b(0.8, 0.22, shown, 'soft', lag),
+  ];
+  // the settle: each their own
+  if (who === 'man') beats.push(b(1.1, 0.16, { hp: 8 }, 'soft'), b(1.28, 0.22, { hp: -2 }, 'soft'));
+  if (who === 'woman') beats.push(b(1.12, 0.3, { hr: 6 * o, tall: 1.004 }, 'drift'));
+  if (who === 'boy') beats.push(b(1.02, 0.08, { py: 5 * k, press: 0.04 }, 'snap'), b(1.1, 0.12, { py: -6 * k, press: -0.02, ...feet(R, S, 6, 6, 0, 0, 30, 30) }, 'pop'), b(1.24, 0.14, { py: 0, press: 0, ...feet(R, S, 0, 0, 0, 0, 0, 0) }, 'soft'));
+  if (who === 'girl') beats.push(b(1.04, 0.1, { roll: 3, hr: -12 * o }, 'soft'), b(1.16, 0.12, { roll: -2, hr: -5 * o }, 'soft'), b(1.3, 0.18, { roll: 0, hr: -8 * o, s0: -4, s1: -4 }, 'soft'));
+  // ---- the faces: eyes down on the flame (lids lowered: the pupils alone move too little), then up to you; mouths shut over
+  //      the flame (an open round mouth above a flame reads as blowing on it)
+  const down = (a = 0.3): Partial<DayFace> => ({ gaze: [0, 1], act: { lids: { l: [a, a], r: [a, a] } } });
+  const faces: DayFace[] = {
+    man: [F(0, 'calm'), F(0, 'read'), F(0, 'wow', { gaze: [0, 0.6] }), F(0, 'happy', { smile: true }), F(0, 'calm', { smile: true }), F(0, 'happy', { smile: true })],
+    woman: [F(0, 'calm'), F(0, 'read', { act: { mouth: 'worry' } }), F(0, 'excited', { gaze: [0, 0.6] }), F(0, 'happy', { smile: true })],
+    boy: [F(0, 'calm'), F(0, 'think', { ...down(0.3), act: { mouth: 'worry', lids: { l: [0.3, 0.3], r: [0.3, 0.3] } } }), F(0, 'excited', { gaze: [0, 0.5] }), F(0, 'laugh'), F(0, 'happy', { smile: true })],
+    girl: [F(0, 'calm'), F(0, 'peace'), F(0, 'excited', { gaze: [0, 0.6] }), F(0, 'laugh'), F(0, 'happy', { smile: true })],
+  }[who];
+  const mood: [number, number][] = { man: [[0, 0], [0.06, 1], [0.58, 2], [0.86, 3], [1.14, 4], [1.36, 5]], woman: [[0, 0], [0.06, 1], [0.58, 2], [0.86, 3]], boy: [[0, 0], [0.06, 1], [0.57, 2], [0.86, 3], [1.3, 4]], girl: [[0, 0], [0.1, 1], [0.58, 2], [1.04, 3], [1.24, 4]] }[who] as [number, number][];
+  const both = (near: [number, HandShape][], far: [number, HandShape][]): Moment['hands'] => (n === 0 ? [near, far] : [far, near]);
+  const hands: Moment['hands'] = {
+    man: both([[0, 'loose'], [0.14, 'flat']], [[0, 'loose'], [0.14, 'flat']]),
+    woman: both([[0, 'loose'], [0.14, 'flat']], [[0, 'loose'], [0.14, 'flat']]),
+    boy: both([[0, 'loose'], [0.14, 'flat'], [0.56, 'open']], [[0, 'loose'], [0.14, 'flat'], [0.56, 'open'], [0.84, 'fist']]),
+    girl: both([[0, 'loose'], [0.14, 'flat']], [[0, 'loose'], [0.14, 'flat']]),
+  }[who];
+  // ---- the flame itself: weak and flickering as it sinks, steadied between the hands, caught (one overshoot and a flash),
+  //      then bright and steady
+  // carried: once the hands are round it, it goes where they go (the body moves them off the places worked out above)
+  const ss = (u: number) => { const v = Math.min(1, Math.max(0, u)); return v * v * (3 - 2 * v); };
+  const nearW: [number, number] = n === 0 ? [1, 0] : [0, 1], farW: [number, number] = n === 0 ? [0, 1] : [1, 0];
+  const held = (t: number): { hands: [number, number]; dx: number; dy: number } => {
+    const cupped = { hands: [0.5, 0.5] as [number, number], dx: 0, dy: 0.15 * fr * grow(t) };
+    const own = who === 'man' ? { hands: farW, dx: -sx(f) * 14 * k, dy: -6 * k } : who === 'boy' ? { hands: nearW, dx: 0, dy: -3 * k } : who === 'woman' ? { ...cupped, dy: -4 * k } : cupped, u = ss((t - 0.8) / 0.2);
+    return { hands: [cupped.hands[0] + (own.hands[0] - cupped.hands[0]) * u, cupped.hands[1] + (own.hands[1] - cupped.hands[1]) * u], dx: cupped.dx + (own.dx - cupped.dx) * u, dy: cupped.dy + (own.dy - cupped.dy) * u };
+  };
+  const lamps: Moment['lamps'] = [{
+    kind: 'flame', size, front: 1, reach: 100, hold: (t) => ({ ...held(t), w: ss((t - 0.14) / 0.2) }),
+    at: (t) => {
+      const [x, y] = P(t), sd = steady(t), wild = 1 - 0.75 * sd, pop = popAt(t);
+      const flick = Math.sin(2 * Math.PI * 7.3 * t) * 0.6 + Math.sin(2 * Math.PI * 11.1 * t + 1.3) * 0.4, sway = Math.sin(2 * Math.PI * 1.6 * t + 0.4);
+      const flare = t > 0.54 ? (t < 0.6 ? (t - 0.54) / 0.06 : Math.exp(-(t - 0.6) / 0.16)) * 0.9 : 0;
+      const glow = (0.22 + 0.16 * sd + 0.36 * pop + 0.36 * flare) * appear(t);
+      return { x, y, turn: wild * 9 * flick + 3 * sway, grow: grow(t), sx: 1 + 0.06 * wild * flick, sy: 1 - 0.08 * wild * flick + 0.05 * Math.sin(2 * Math.PI * 2.3 * t), glow, flare, fade: (0.78 + 0.22 * Math.min(1, sd + pop)) * Math.min(1, t / 0.06) };
+    },
+  }];
+  return { len: 1.5, beats, faces, mood, hands, top: [[0, 0], [0.12, 2]], farTop: [[0, 0], [0.12, 2]], ground: [[0, 1]], ticks: [0.14, 0.56], lamps };
+}
+
+export const MOMENTS: Record<string, (R: DayRig) => Moment> = { rest, five, ten, right, wrong, complete, flawless, kept };

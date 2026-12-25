@@ -8,7 +8,7 @@ import { Egg, Lathe, View, curve, fill, leaf, mass, rope, soften, type P2, type 
 import { dayFace, type DayActing } from './everydayFace';
 import { HANDS as KIT_HANDS, between, handArt, type HandName, type Shape } from './kit/hand';
 import { acting, mouthAt } from './kit/build';
-import { GLASS_Y, flashPic, glowPic, lanternPic } from './lanternArt';
+import { FLAME, FLAME_LIGHT, GLASS_Y, LIGHT, flameGlowPic, flamePic, flashPic, glowPic, lanternPic } from './lanternArt';
 import { COSTUME_KIT } from '../figure';
 import { ABAYA, ABAYA_ARM, CLOTH, DAY_REST, HEADC, HOOD, THOBE, THOBE_ARM, everyday, hijab, lighter, tone, type DayPose } from './everyday';
 import { bodyFit, cuffHand, headAt, headOf, sleeve, type Fig, type Limb, type Xp } from './common';
@@ -44,9 +44,9 @@ export interface DayRig {
 }
 export interface DayDrawing { rig: DayRig; parts: Part[]; bones: string[]; rests: V3[];
   /** A moment's lanterns as lights: the bone each hangs on, where its glass is as made, how far its light falls, its param. */
-  lights: { bone: string; at: V3; reach: number; glow: string }[] }
+  lights: { bone: string; at: V3; reach: number; glow: string; /** The colour of its light (0..1 each). */ tint: [number, number, number] }[] }
 /** A lantern as drawn: its size (see ./everydayAct `Lamp`), in front of the person or behind, near or far. */
-export interface LampLook { size: number; front: 0 | 1; far?: boolean; reach: number }
+export interface LampLook { size: number; front: 0 | 1 | 2; far?: boolean; reach: number; /** A lantern (default) or the streak flame. */ kind?: 'lantern' | 'flame' }
 
 /** A person's skeleton: where everything is in their standing picture. */
 export function dayRig(f: Fig): DayRig {
@@ -144,13 +144,15 @@ export async function dayDrawing(f: Fig, faces: DayFace[], hands: [HandStep[], H
   const robeDeep = deepLathe(robed ? ABAYA : THOBE, v, unfit, k);
   const parts: Part[] = [];
   // ---- a moment's lanterns: each on its own bones (its ring, its glow, its flash), drawn behind the person or in front
-  const lights: DayDrawing['lights'] = [], lampParts: Part[][] = [[], []];
+  // (front 2: in front of the body and the head but under the forearms raised over them: a flame sheltered in the hands)
+  const lights: DayDrawing['lights'] = [], lampParts: Part[][] = [[], [], []];
   lamps.forEach((l, i) => {
-    const U = 1.43 * l.size * k, ring: V3 = [0, -460, 0], glass: V3 = [0, ring[1] + GLASS_Y * U, 0];
+    const U = 1.43 * l.size * k, ring: V3 = [0, -460, 0], fl = l.kind === 'flame', glass: V3 = [0, ring[1] + (fl ? -FLAME.glass : GLASS_Y) * U, 0];
     R.bones.push(`lamp${i}`, `halo${i}`, `bloom${i}`); R.rests[`lamp${i}`] = ring; R.rests[`halo${i}`] = glass; R.rests[`bloom${i}`] = glass;
     const one = (name: string, pc: Pic, bone: string, when?: { by: string; is: number }) => skin(name, pc, R.bones, G, { cols: 1, rows: 1, deep: none, hold: rigid(bone), when });
-    lampParts[l.front].push(one(`halo${i}`, glowPic(`l${i}`, [0, glass[1]], 46 * U, l.far), `halo${i}`, { by: 'night', is: 1 }), one(`lamp${i}`, lanternPic(`l${i}`, [0, ring[1]], U, l.far), `lamp${i}`), one(`bloom${i}`, flashPic(`l${i}`, [0, glass[1]], 26 * U), `bloom${i}`));
-    lights.push({ bone: `lamp${i}`, at: glass, reach: l.reach * k, glow: `glow${i}` });
+    lampParts[l.front].push(fl ? one(`halo${i}`, flameGlowPic(`l${i}`, [0, glass[1]], 40 * U), `halo${i}`, { by: 'night', is: 1 }) : one(`halo${i}`, glowPic(`l${i}`, [0, glass[1]], 46 * U, l.far), `halo${i}`, { by: 'night', is: 1 }),
+      one(`lamp${i}`, fl ? flamePic(`l${i}`, [0, ring[1]], U) : lanternPic(`l${i}`, [0, ring[1]], U, l.far), `lamp${i}`), one(`bloom${i}`, flashPic(`l${i}`, [0, glass[1]], (fl ? 20 : 26) * U), `bloom${i}`));
+    lights.push({ bone: `lamp${i}`, at: glass, reach: l.reach * k, glow: `glow${i}`, tint: fl ? FLAME_LIGHT : LIGHT.tint });
   });
   parts.push(...lampParts[0]);
   const floor = (name: string, bone: string, [x, y]: V3, rx: number, ry: number, op: number): Skin => skin(name, { svg: `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#16243F" fill-opacity="${op}"/>`, box: [x - rx - 1, y - ry - 1, rx * 2 + 2, ry * 2 + 2] }, R.bones, G, { cols: 1, rows: 1, deep: none, hold: rigid(bone), when: { by: 'ground', is: 1 } });
@@ -210,6 +212,7 @@ export async function dayDrawing(f: Fig, faces: DayFace[], hands: [HandStep[], H
       }
     }
   }
+  parts.push(...lampParts[2]);
   // far arm over the head (under the near one), then the near arm raised: over the head
   parts.push(armParts[far].strip(`arm${far}top`, { by: `top${far}`, is: 1 }), armParts[far].strip(`arm${far}out`, { by: `out${far}`, is: 1 }, true), ...handParts(far, true));
   parts.push(armParts[nearI].strip(`arm${nearI}top`, { by: `top${nearI}`, is: 1 }), armParts[nearI].strip(`arm${nearI}out`, { by: `out${nearI}`, is: 1 }, true), ...handParts(nearI, true));
