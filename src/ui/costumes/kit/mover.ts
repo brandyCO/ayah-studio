@@ -41,9 +41,11 @@ export class SuitMover {
     for (const k in P.base) if (/^[aubf][01]$/.test(k)) throw new Error(`${c.id}: ${k} is the arm's own channel: give yours another name`);
     // (a channel only its beats speak of starts at nothing)
     for (const b of P.beats) if (b.to !== 'rest') for (const k in b.to) this.rest[k] ??= 0;
-    const beats = P.beats.map((b) => ({ ...b, to: b.to === 'rest' ? this.rest : b.to })) as Beat<string>[], end = { ...this.rest }, from = { ...this.rest };
+    const now = { ...this.rest }, home = (near?: boolean) => { const to = { ...this.rest }; if (near) for (const k of ['a0', 'b0', 'a1', 'b1']) to[k] += 360 * Math.round((now[k] - to[k]) / 360); return to; };
+    const beats = P.beats.map((b) => { const to = b.to === 'rest' ? home(b.near) : b.to; Object.assign(now, to); return { ...b, to }; }) as Beat<string>[], end = { ...this.rest }, from = { ...this.rest };
     for (const b of beats) { Object.assign(end, b.to); if (b.at < this.open) Object.assign(from, b.to); }
-    for (const k in end) if (Math.abs(end[k] - from[k]) > 1e-6) throw new Error(`${c.id}: the scene does not come back: ${k} ${from[k]} -> ${end[k]}`);
+    // (an arm may come home a whole turn on: up on one side of him and down on the other)
+    for (const k in end) if (Math.abs(end[k] - from[k]) > 1e-6 && !(/^[ab][01]$/.test(k) && Math.abs(Math.abs(end[k] - from[k]) - 360) < 1e-6)) throw new Error(`${c.id}: the scene does not come back: ${k} ${from[k]} -> ${end[k]}`);
     this.scene = { loop: P.loop, open: this.open, base: this.rest, beats, lag: { ...LAG, ...P.lag } };
     this.base = baseOf(wait, 28.8, 35.4); const s = this.stands(this.open); this.still = { pelvis: logR(s.R.pelvis), chest: logR(s.R.chest), head: logR(s.R.head), dx: s.dx };
     for (const k in F.chains) this.ch[k] = new Chain(F.chains[k].s, F.homeOf(k));
