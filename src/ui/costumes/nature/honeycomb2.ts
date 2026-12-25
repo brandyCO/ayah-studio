@@ -9,7 +9,8 @@ import { mat, place, type V3 } from '../../rig/skeleton';
 import { HEAD, type Costume, type Move, type Now, type Pose } from '../kit/build';
 import { type Frame, type Stance, type SuitPose } from '../kit/frame';
 import { gripHand } from '../hands';
-import { Hood, legTube, padFoot, woolCuff, openTo } from '../kit/parts';
+import { Hood, bareFace, bareDeep, legTube, padFoot, woolCuff, openTo } from '../kit/parts';
+import { acting, mouthAt } from '../kit/build';
 
 const WAX: Tone = { c: '#F8CF5E', sh: '#B8741A', op: 0.42, hi: '#FFEBA8' }, HONEY: Tone = { c: '#EE8A0C', sh: '#8E3A04', op: 0.5, hi: '#FFE7A6' }, GLOW = '#FFC23A', DEEP = '#B45204';
 const SLEEVE: Tone = { c: '#F6C04A', sh: '#A8641A', op: 0.42, hi: '#FFE38A' }, STOCK: Tone = { c: '#7A4318', sh: '#3E1E08', op: 0.5, hi: '#9C5A26' };
@@ -52,11 +53,13 @@ const HONEYI: Tone = { ...HONEY, ink: '#6E2A02', inkW: 1.4 };
 const yOn = (L: P2[], x: number) => { for (let i = 0; i < L.length - 1; i++) { const [a, b] = [L[i], L[i + 1]]; if ((x - a[0]) * (x - b[0]) <= 0) return a[1] + ((b[1] - a[1]) * (x - a[0])) / ((b[0] - a[0]) || 1); } return L[L.length - 1][1]; };
 /** Honey glazed over the roof of the cell: its top swells a little over the outline, its lower edge follows the roof down
  * and drips [x, length, half width] hang from it, as ONE outline. */
+/** The lower edge of the glaze: thick at the left corner, thin over the top, running down both sides. */
+const LOW: P2[] = [[152, -66], [134, -96], [104, -112], [58, -142], [0, -166], [-52, -150], [-104, -108], [-136, -86], [-150, -52]];
 function roofHoney(drips: [number, number, number][]): string {
-  const low: P2[] = [[148, -98], [112, -112], [60, -150], [0, -178], [-60, -150], [-112, -112], [-148, -98]];
-  let d = `M-148,-98L-146,-124Q-142,-130 -136,-130L-6,-208Q0,-212 6,-208L136,-130Q142,-130 146,-124L148,-98`;
+  const low = LOW;
+  let d = `M-150,-52C-158,-96 -156,-126 -140,-136Q-74,-178 -8,-216Q0,-222 8,-216Q76,-180 140,-136C158,-126 160,-96 152,-66`;
   const ds = [...drips].sort((a, b) => b[0] - a[0]);
-  let last = 148;
+  let last = 152;
   for (const [x, len, w] of ds) {
     for (const p of low) if (p[0] < last && p[0] > x + w + 4) d += `L${p[0]},${p[1]}`;
     const yb = yOn(low, x), y1 = yb + len;
@@ -69,7 +72,7 @@ function roofHoney(drips: [number, number, number][]): string {
 /** Where the light passes through honey: the round end of a drip glows gold, a hard white streak on its lit side. */
 const glowDrop = (x: number, y1: number, w: number) => `<ellipse cx="${x + w * 0.1}" cy="${y1 - w * 0.9}" rx="${(w * 0.78).toFixed(1)}" ry="${(w * 0.95).toFixed(1)}" fill="${GLOW}"/><ellipse cx="${x + w * 0.2}" cy="${y1 - w * 0.75}" rx="${(w * 0.4).toFixed(1)}" ry="${(w * 0.5).toFixed(1)}" fill="#FFE07A"/>`
   + `<path d="M${x - w * 0.55},${y1 - w * 1.6}Q${x - w * 0.72},${y1 - w * 1.0} ${x - w * 0.5},${y1 - w * 0.55}" stroke="#FFFFFF" stroke-width="${Math.max(2.4, w * 0.3).toFixed(1)}" stroke-linecap="round" fill="none"/>`;
-const ROOF: [number, number, number][] = [[-118, 168, 10], [-62, 34, 12], [34, 20, 10], [96, 62, 13]];
+const ROOF: [number, number, number][] = [[-146, 120, 11], [-70, 40, 13], [30, 22, 9], [100, 64, 14], [150, 70, 9]];
 /** The little empty cell stuck to his side, with a bite out of it (his). */
 function bitten(x: number, y: number): string {
   const r = 26, at = (k: number, rr: number): P2 => { const a = ((60 * k - 90) * Math.PI) / 180; return [x + Math.cos(a) * rr, y + Math.sin(a) * rr]; };
@@ -94,7 +97,7 @@ function barrelArt(): string {
     // (a warm glow round where he sits, as if lit by the honey)
     + `<ellipse cx="-6" cy="10" rx="96" ry="118" fill="#B45A10" fill-opacity=".35"/>`
     // (his shoulders and chest in the opening, in the sleeves' gold, so his arms grow from him and not from the box)
-    + mass([`M-74,110Q-80,88 -54,74Q-30,64 0,66Q30,64 54,74Q80,88 74,110Z`], SLEEVE, { dx: 10, dy: 8 });
+    + mass([`M-98,128Q-102,92 -66,72Q-34,58 0,60Q34,58 66,72Q102,92 98,128Z`], SLEEVE, { dx: 12, dy: 9 });
   // (the front edge: pale wax, bevelled: the upper edges catch the light, the lower right ones turn into shade)
   const bev = HO.map((p, i) => { const q = HO[(i + 1) % 6], qi = HI[(i + 1) % 6], pi = HI[i]; return [pd([p, q, qi, pi]), i] as [string, number]; });
   const bevC = ['#FFF0BE', '#F2C35A', '#E0A23C', '#F0BE58', '#FFE7A0', '#FFF4CC'];
@@ -103,10 +106,11 @@ function barrelArt(): string {
     + `<path d="M-128,-112L0,-188" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-opacity=".8"/>`
     // (where the facets meet: faint lines, like a pressed wax edge)
     + HO.map((p, i) => `<path d="M${p[0]},${p[1]}L${HI[i][0]},${HI[i][1]}" stroke="${WAXF.sh}" stroke-width="1.6" stroke-opacity=".6"/>`).join('');
+  const glow = ROOF.map(([x, len, w]) => `<ellipse cx="${x}" cy="${(yOn(LOW, x) + len * 0.45).toFixed(1)}" rx="${(w * 2.4).toFixed(1)}" ry="${(len * 0.55 + 10).toFixed(1)}" fill="#FFD24A" fill-opacity=".38"/>`).join('');
   const honey = mass([roofHoney(ROOF)], HONEYI, { dx: 5, dy: 6 })
     + `<path d="M-120,-124L-4,-192" stroke="#FFD85A" stroke-width="9" stroke-linecap="round" stroke-opacity=".7"/><path d="M-96,-132L-30,-172" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round"/>`
-    + ROOF.map(([x, len, w]) => glowDrop(x, yOn([[148, -98], [112, -112], [60, -150], [0, -178], [-60, -150], [-112, -112], [-148, -98]], x) + len, w)).join('');
-  return sideArt + inside(IN_D, inner) + rim + bitten(156, 10) + honey;
+    + ROOF.map(([x, len, w]) => glowDrop(x, yOn(LOW, x) + len, w)).join('');
+  return sideArt + bitten(140, 86) + inside(IN_D, inner) + rim + glow + honey;
 }
 
 /** One six-sided cell, pointy at top and bottom. */
@@ -213,13 +217,18 @@ export const honeycomb2: Costume = {
   head(f, v) {
     // (honey poured over his crown: a glossy cap running down the hood in four fat drips; on top the last of the pour,
     // a curl of honey still standing up)
-    const on = '';
-    const [well, face, hood] = HOOD.pieces(f, v, { on, cast: [headShade(f, v, { still: true, arms: [{}, {}] } as never, 4, 12)] });
+    const ZC: [number, number] = [0, 62], ZK = 1.35, back = (x: number, y: number): [number, number] => [ZC[0] + (x - ZC[0]) / ZK, ZC[1] + (y - ZC[1]) / ZK];
+    const g = (svg: string) => `<g transform="translate(${ZC[0] * (1 - ZK)} ${ZC[1] * (1 - ZK)}) scale(${ZK})">${svg}</g>`, bd = bareDeep(v);
+    const dz = (x: number, y: number) => { const [u, w] = back(x, y); return bd(u, w) * ZK; };
+    const act = acting(mouthAt(v.deg)).map((m) => ({ by: m.by, d: (p: V3, x: number, y: number): V3 => { const [u, w] = back(x, y), q = m.d(p, u, w); return [q[0] * ZK, q[1] * ZK, q[2] * ZK]; } }));
+    const face = { name: 'face', svg: (q: never) => g(bareFace(f, v, q)), deep: dz, on: 'head', cell: 9, morph: act };
+    // (honey poured over his hair: a glossy cap with three fat drips running down, one over his brow)
+    const cap = `M-40,-16C-38,-36 -18,-46 4,-46C28,-46 44,-34 46,-14C46,-4 42,4 38,6C36,18 30,24 26,14C24,6 20,0 14,0C10,0 8,6 6,24C5,34 -4,34 -5,24C-6,10 -8,2 -14,2C-20,2 -22,8 -24,14C-26,22 -34,22 -34,12C-34,4 -40,0 -40,-16Z`;
+    const honeyCap = { name: 'capHoney', svg: g(`<g transform="translate(0 -50) scale(1.04 0.82)">` + mass([cap], HONEYI, { dx: 3, dy: 4 }) + `<path d="M-24,-30Q-6,-40 16,-38" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round" fill="none"/>` + glowDrop(0, 30, 5.5) + glowDrop(30, 20, 4.6) + `</g>`), on: 'head', deep: () => 300, cell: 10 };
     // (his tongue, poked out of the corner of his mouth: he is concentrating on the drop)
-    const tg = v.at([19, 37, 66]), tongue = `<path d="M${tg[0] - 3},${tg[1] - 2}Q${tg[0] + 6},${tg[1] - 4} ${tg[0] + 8},${tg[1] + 3}Q${tg[0] + 7},${tg[1] + 9} ${tg[0] + 1},${tg[1] + 7}Q${tg[0] - 3},${tg[1] + 4} ${tg[0] - 3},${tg[1] - 2}Z" fill="#E0566A" stroke="#9A2A3A" stroke-width="1.6"/><path d="M${tg[0] + 2},${tg[1]}L${tg[0] + 4},${tg[1] + 5}" stroke="#B83448" stroke-width="1.4" stroke-linecap="round"/>`;
-    // (a second, wider lining under the hood's rim: on quick turns the kit's own lining left a hair of sky under the rim)
-    const seal = { name: 'seal', svg: `<path d="${HOOD.roll(v)}" fill="none" stroke="#7A3A08" stroke-width="7" stroke-linejoin="round"/>`, on: 'head', deep: () => 9 };
-    return [seal, well, face, hood, { name: 'tongue', svg: tongue, on: 'head', deep: () => v.z([0, 37, 66]) + 80, cell: 16, when: { by: 'tongue', is: 1 } }];
+    const tg = v.at([19, 37, 66]), tongue = g(`<path d="M${tg[0] - 3},${tg[1] - 2}Q${tg[0] + 6},${tg[1] - 4} ${tg[0] + 8},${tg[1] + 3}Q${tg[0] + 7},${tg[1] + 9} ${tg[0] + 1},${tg[1] + 7}Q${tg[0] - 3},${tg[1] + 4} ${tg[0] - 3},${tg[1] - 2}Z" fill="#E0566A" stroke="#9A2A3A" stroke-width="1.6"/>`);
+    void HOOD; void headShade;
+    return [face, honeyCap, { name: 'tongue', svg: tongue, on: 'head', deep: () => 320, cell: 16, when: { by: 'tongue', is: 1 } }] as any;
   },
   play: {
     open: OPEN, loop: LOOP, base: { y1: -26, heel1: 34 }, beats, lag: { hp: 0.04, hr: 0.03, b0: 0.04 },
