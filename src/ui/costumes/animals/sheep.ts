@@ -15,7 +15,7 @@ const INK = '#2A140A', PINK = '#C98468', HOOF = '#3A2418', WARM: P3 = [0.96, 0.8
 /** Thin under the wool: the cloud is what you see. */
 const TORSO = new Lathe([[50, 22, 21], [64, 30, 28, 0, 0], [86, 34, 32, 0, 2], [108, 36, 35, 0, 3], [128, 36, 35, 0, 3], [146, 33, 31, 0, 2], [158, 24, 22, 0, 1], [164, 0, 0]]);
 const SKULL = new Lathe([[-92, 0, 0, 0, -2], [-86, 40, 40, 0, -2], [-72, 63, 61, 0, -1], [-48, 76, 72, 0, 0], [-14, 78, 74, 0, 2], [18, 73, 68, 0, 3], [42, 62, 56, 0, 4], [58, 49, 43, 0, 4], [66, 34, 29, 0, 3]]);
-const HOOD = new Hood({ shell: SKULL, tone: COAL, open: [50, 49, 9], rim: [59, 58, 4], rimTone: { ...COAL, c: '#A35E36', hi: '#CC8A60' }, lining: '#2A1206', well: '#5A2C14', dusk: WARM });
+const HOOD = new Hood({ shell: SKULL, tone: COAL, open: [50, 49, 9], rim: [62, 61, 7], rimTone: { ...WOOL, hi: '#FFFFFF' }, lining: '#2A1206', well: '#5A2C14', dusk: WARM });
 const EYE: EyeSpec = { at: [42, -42, 58], r: 13, dir: [0.62, 0.02, 0.78], w: 10, h: 11, iris: '#2B1A10', ball: { ...COAL, sh: '#2A1206' }, lid: '#A0603A', lit: '#B06C44', ink: INK, open: { glow: '#7A4A2A', pupil: '#0A0604' }, pupil: [0.36, 0.42] };
 
 /** A cloud: round puffs laid over an egg, the ones facing us last; each puff its own small lit face. */
@@ -33,7 +33,7 @@ function cloud(e: Egg, v: View, rows: number, r: number, puff = 1): string {
   }
   return S.sort((a, b) => a[0] - b[0]).map((q) => q[1]).join('');
 }
-const MUZZLE = new Egg([0, -60, 80], [19, 33, 23], 26);
+const MUZZLE = new Egg([0, -56, 80], [19, 40, 23], 30);
 /** A sheep's eye seated in the head: dark, round, a heavy sleepy lid over its top half. */
 function sheepEye(v: View, at: P3): string {
   const [x, y] = v.at(at), w = 10, h = 9.5, ball = poly(oval(x, y, w, h, 18)), lidY = y - h * 0.05;
@@ -41,8 +41,15 @@ function sheepEye(v: View, at: P3): string {
   return fill(ball, '#1E120A') + fill(poly(oval(x + 1.5, y + 2, 5, 4.6, 12)), '#6A4428') + fill(poly(oval(x - 2.5, y + 1, 2.4, 2, 8)), '#FFFFFF', ' fill-opacity=".85"')
     + `<path d="${lid}" fill="#A0603A"/><path d="M${(x - w - 1.5).toFixed(1)},${lidY.toFixed(1)} Q${x.toFixed(1)},${(lidY + 2.5).toFixed(1)} ${(x + w + 1.5).toFixed(1)},${lidY.toFixed(1)}" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>`;
 }
+/** The cream stripe down the long nose and the pale nose tip. */
+function blaze(onM: (p: P3) => P2): string {
+  const C = [-0.86, -0.5, -0.1, 0.3, 0.55].map((y) => [y, Math.sqrt(Math.max(0, 1 - y * y))]);
+  const L = C.map(([y, z], i): P2 => onM([-0.2 * (0.55 + i * 0.16), y, z])), R = C.map(([y, z], i): P2 => onM([0.2 * (0.55 + i * 0.16), y, z]));
+  const tip = onM([0, 0.6, 0.8]);
+  return fill(poly(soften([...L, ...R.reverse()], 5)), '#F3DDBA') + fill(poly(soften(oval(tip[0], tip[1], 21, 13, 20), 2)), '#EBC6A6');
+}
 const FLEECE = new Egg([0, 98, -6], [80, 50, 62]);
-const TUFT = new Egg([0, -80, -10], [70, 30, 66]);
+const TUFT = new Egg([0, -80, 2], [76, 35, 72]);
 /** The fat tail: a broad soft cushion of wool hanging behind the hips, below the fleece. */
 const FAT_TOP: P3 = [0, 126, -48], LOBES = [-1, 1].map((d) => new Egg([d * 24, 152, -46], [32, 30, 22]));
 /** Two smooth lobes with a crease between them, a little warmer than the fleece, so it reads as its own shape. */
@@ -132,7 +139,6 @@ export const sheep: Costume = {
     return [
       ...k.floor({ rx: 80 }),
       { name: 'ballShadow', svg: fill(poly(oval(cx, gy + 2, 100, 14, 24)), '#5E8FC0', ' fill-opacity=".55"'), on: 'wsh', placed: true, cell: 20, fade: 'wbf', box: [cx - 110, gy - 16, 220, 34] as [number, number, number, number] },
-      { name: 'fatTail', svg: fatTail(v), on: 'ft', placed: true, cell: 8, fade: 'flv', box: [-180, 90, 360, 130] },
       ...k.hand(1), k.arm(1, [12, 10.5, 9.5], COAL), cuff(1),
       { name: 'legFar', svg: mass([D[far]], COAL, { dx: -6, dy: -4, cast: [pinch(v, legs[far])] }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far),
       { name: 'legNear', svg: mass([D[near]], COAL, { dx: -6, dy: -4, cast: [pinch(v, legs[near])] }), on: (p) => F.leg(near, p[0], p[1]), cell: 7 }, foot(near),
@@ -147,18 +153,18 @@ export const sheep: Costume = {
   },
   head(f, v, k, s) {
     const z = (p: P3) => v.z(p);
-    const ears = [-1, 1].map((d) => { const e = new Egg([d * 74, 4, 12], [15, 44, 10], 0, 0, d * 14); return [z(e.o), mass([e.outline(v)], COAL, { dx: -4, dy: -3, inner: fill(new Egg([e.o[0] + d * 1, e.o[1] + 2, e.o[2] + 5], [6, 30, 3], 0, 0, d * 14).outline(v), PINK) })] as [number, string]; });
+    const ears = [-1, 1].map((d) => { const e = new Egg([d * 96, 34, 4], [46, 16, 10], 0, d * -22, d * 38); return [z(e.o), mass([e.outline(v)], COAL, { dx: -4, dy: -3, inner: fill(new Egg([e.o[0] + d * 2, e.o[1] + 1, e.o[2] + 4], [32, 7, 3], 0, d * -22, d * 38).outline(v), PINK) })] as [number, string]; });
     const [well, face, hood] = HOOD.pieces(f, v, {});
-    const tuft = { name: 'tuft', on: 'head', svg: cloud(TUFT, v, 3, 23), deep: deepEgg(TUFT.o, TUFT.r, v), cell: 8, box: [-200, -220, 400, 260] as [number, number, number, number] };
+    const tuft = { name: 'tuft', on: 'head', svg: cloud(TUFT, v, 3, 25), deep: deepEgg(TUFT.o, TUFT.r, v), cell: 8, box: [-200, -220, 400, 260] as [number, number, number, number] };
     const back = ears.filter((e) => e[0] < 0).map((e) => e[1]).join(''), front = ears.filter((e) => e[0] >= 0).map((e) => e[1]).join('');
     const EYES: P3[] = [[-40, -64, 62], [40, -64, 62]], seen = EYES.filter((e) => z([e[0] * 1.6, e[1], e[2]]) > z([0, e[1], 0]) - 40);
     const onM = (p: P3) => v.at(MUZZLE.pt(p, 1)), [nx, ny] = onM([0, 0.72, 0.69]);
     const nostrils = [-1, 1].map((d) => { const [x, y] = onM([d * 0.34, 0.62, 0.7]); return fill(poly(soften(oval(x, y, 3.6, 2.4, 10), 1)), '#3A1A0C'); }).join('');
     const mouth = `<path d="M${(nx - 7).toFixed(1)},${(ny + 7).toFixed(1)} Q${nx.toFixed(1)},${(ny + 10).toFixed(1)} ${(nx + 7).toFixed(1)},${(ny + 7).toFixed(1)}" fill="none" stroke="#121117" stroke-width="2.4" stroke-linecap="round"/>`;
     const facing = z([0, 0, 100]) - z([0, 0, 0]) > -20;
-    const muzzle = { name: 'muzzle', on: 'head', svg: mass([MUZZLE.outline(v, 18)], { c: '#A8653E', sh: '#5A2A12', op: 0.42, hi: '#D69A70' }, { dx: -7, dy: -7 }) + (facing ? nostrils + mouth : ''), deep: deepEgg(MUZZLE.o, MUZZLE.r, v), cell: 8 };
+    const muzzle = { name: 'muzzle', on: 'head', svg: mass([MUZZLE.outline(v, 18)], { c: '#A8653E', sh: '#5A2A12', op: 0.42, hi: '#D69A70' }, { dx: -7, dy: -7 }) + (facing ? blaze(onM) + nostrils + mouth : ''), deep: deepEgg(MUZZLE.o, MUZZLE.r, v), cell: 8 };
     const eyeP = { name: 'sheepEyes', on: 'head', svg: seen.map((e) => sheepEye(v, e)).join(''), cell: 8 };
-    return [{ name: 'earsBack', on: 'head', svg: back, cell: 10, box: [-200, -120, 400, 160] }, well, face, hood, tuft, muzzle, eyeP, { name: 'earsFront', on: 'head', svg: front, cell: 10, box: [-200, -120, 400, 160] }];
+    return [{ name: 'earsBack', on: 'head', svg: back, cell: 10, box: [-230, -120, 460, 280] }, well, face, hood, tuft, muzzle, eyeP, { name: 'earsFront', on: 'head', svg: front, cell: 10, box: [-230, -120, 460, 280] }];
   },
   play: {
     open: OPEN, loop: LOOP, base: { lid: 0.1, tw: 0, wbf: 0, skf: 0, wck: 0, wbx: 0, wby: BR, wbs: 1, wsq: 1, fp: 1, fpw: 1 }, beats,
