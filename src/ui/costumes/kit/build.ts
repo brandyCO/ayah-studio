@@ -17,7 +17,7 @@ export interface Face { xp: Xp; gaze?: [number, number]; lid?: number; act?: Act
 export type Pose = Partial<Record<string, number>>;
 export type Track<T> = [number, T][];
 /** A pose arrived at: from when, in how long, how (../../rig/act.ts). `rest`: back to where the scene began. */
-export interface Move extends Omit<Beat<string>, 'to' | 'lag'> { to: Pose | 'rest'; lag?: Pose }
+export interface Move extends Omit<Beat<string>, 'to' | 'lag'> { to: Pose | 'rest'; lag?: Pose; /** On its way home ('rest'): each arm takes the shorter way round, a whole turn on if need be (up on the outside, down on the other). */ near?: boolean }
 /** All that changes while a costume's hooks run: the scene's channels, the bones so far, the params the drawing reads. */
 export interface Pin { on: string; at?: V3; grip?: number; /** Its elbow the other way than in the stance (a hand from his hip up to his hat). */ flip?: boolean }
 export interface Now { t: number; C: Record<string, number>; P: Record<string, Mat>; p: Params; K: Record<string, Chain>; F: Frame; /** The lines its own strips lie on (a ribbon, a rope): `L.sash = [...]`, as many places as `lines` said. */ L: Record<string, V3[]>; /** Up and down like a wave that begins and ends at nothing: `n` times from `at`, each `each` seconds. */ beats: (at: number, n: number, each: number) => number; /** The moment since it all began, never going back. */ now: number; breath: number }
