@@ -12,7 +12,7 @@ import { grown, soft, turned, type Frame, type Stance, type SuitPose } from '../
 import { leads } from '../kit/mover';
 import { bareDeep, bareFace, clothCuff } from '../kit/parts';
 
-const NIGHT: Tone = { c: '#24306E', sh: '#0C1236', op: 0.5, hi: '#4152A0' }, HOODT: Tone = { c: '#2E3D86', sh: '#10174A', op: 0.5, hi: '#5468BA' };
+const NIGHT: Tone = { c: '#0F5B4C', sh: '#06281F', op: 0.5, hi: '#2E8A74' }, HOODT: Tone = { c: '#14705C', sh: '#0A3A2E', op: 0.5, hi: '#43A088' };
 const BRASS: Tone = { c: '#E0A93C', sh: '#7A4A12', op: 0.5, hi: '#FFD777' }, DEEPB = '#A8701E', GOLD = '#FFD25A', STAR = '#FFE68A';
 const SOLE: Tone = { c: '#5A2E1A', sh: '#2A1208', op: 0.4 }, PLATE: Tone = { c: '#1A2357', sh: '#070B26', op: 0.4 };
 const n = (x: number) => Math.round(x * 100) / 100, SKIN_I = 3, SKIN: Tone = { c: COSTUME_KIT.skin[SKIN_I][0], sh: COSTUME_KIT.skin[SKIN_I][1], op: 0.8 }, RING_HAND: Tone = { c: COSTUME_KIT.skin[SKIN_I][0], sh: '#5E2C12', op: 0.85 };
@@ -230,7 +230,7 @@ export const astronomer: Costume = {
     const band2 = HOOD.patch([...RIM.map(([t, y]) => [t * 1.2, y * 1.13] as P2), ...RIM.map(([t, y]) => [t * 1.26, y * 1.17] as P2).reverse()], v);
     const pin = (() => { const p = HOOD.pt(-58, -8), [x, y] = v.at(p), P: P2[] = []; for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4 - Math.PI / 2, r = i % 2 ? 2.6 : 7; P.push([x + Math.cos(a) * r, y + Math.sin(a) * r]); } return v.z(p) > 0 ? fill(poly(P), GOLD) : ''; })();
     return [
-      { name: 'well', svg: fill(curve(RIM.map(([t, y]) => { const p = HOOD.pt(t, y); return [v.x(p), y] as P2; }), true), '#1E2550'), deep: () => 20, on: 'head' },
+      { name: 'well', svg: fill(curve(RIM.map(([t, y]) => { const p = HOOD.pt(t, y); return [v.x(p), y] as P2; }), true), '#0F4438'), deep: () => 20, on: 'head' },
       { name: 'face', svg: (q) => `<g transform="translate(${n(v.s * 5)} 0)">${inside(HEAD_D, bareFace(f, v, q, under))}</g>`, deep: bareDeep(v), on: 'head', cell: 9 },
       { name: 'hood', svg: mass([cloth], HOODT, { dx: -9, dy: -7, cut: shows ? hole : undefined, cast: folds, over: (shows && edge ? mass([edge], BRASS, { dx: -2, dy: -2 }) : '') + (shows && band2 ? fill(band2, GOLD) : '') + pin }), deep: (x: number, y: number) => deepLathe(HOOD, v)(x, Math.max(y, -58)), on: 'head', cell: 9, morph: [HOOD_TRAIL] },
     ];
@@ -240,8 +240,8 @@ export const astronomer: Costume = {
     faces: {
       calm: { xp: 'happy', gaze: [0.4, -0.5], act: { mouth: 'smile' } }, through: { xp: 'happy', gaze: [0.1, -0.1] }, side: { xp: 'happy', gaze: [-0.8, -0.2] },
       upA: { xp: 'happy', gaze: [-0.7, -0.8], act: { mouth: 'part' } }, down: { xp: 'happy', gaze: [0.3, 0.8] },
-      where: { xp: 'wow', gaze: [-0.8, -0.8], act: { mouth: 'oh' } }, oh: { xp: 'wow', gaze: [0.8, -0.8], act: { mouth: 'oh' } },
-      upB: { xp: 'happy', gaze: [0.8, -0.8], act: { mouth: 'smile' } }, upC: { xp: 'wow', gaze: [0, -1], act: { mouth: 'part' } },
+      where: { xp: 'wow', gaze: [-0.8, -0.65], act: { mouth: 'oh' } }, oh: { xp: 'wow', gaze: [0.8, -0.8], act: { mouth: 'oh' } },
+      upB: { xp: 'happy', gaze: [0.8, -0.8], act: { mouth: 'smile' } }, upC: { xp: 'wow', gaze: [0.15, -0.72], act: { mouth: 'part' } },
       sly: { xp: 'happy', gaze: [-0.1, -0.9], act: { mouth: 'smile', lids: { l: [0, 0.16], r: [0, 0] } } },
       caught: { xp: 'excited', gaze: [-0.1, -0.9], act: { mouth: 'oh', lids: { l: [0, 0], r: [0, 0] } } },
       joy: { xp: 'excited', gaze: [0.1, 0.3], act: { mouth: 'cheer' } },

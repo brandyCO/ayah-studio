@@ -89,7 +89,7 @@ const wob = (at: number, k: number): Move[] => [{ at, in: 0.09, feel: 'snap', to
 const hic = (at: number, up: number, fp: number, fpw = 1, hold = 0): Move[] => [
   ...wob(at + 0.16 + hold, 1),
   { at: at + 0.06, in: 0.12, feel: 'snap', to: { ef: 1 } }, { at: at + 0.22 + hold, in: 0.3, feel: 'pop', to: { ef: -0.18 } }, { at: at + 0.6 + hold, in: 0.35, feel: 'soft', to: { ef: 0 } },
-  { at, in: 0.07, feel: 'snap', to: { up, press: -0.1, tall: 1.08, hp: -12, hr: -4, s0: -8, s1: -8, a0: 128, b0: 210, a1: -32, b1: -60, heel0: 22, heel1: 22, fp, fpw } },
+  { at, in: 0.07, feel: 'snap', to: { up, press: -0.1, tall: 1.08, hp: -12, hr: -4, s0: -8, s1: -8, a0: 128, b0: 210, a1: -32, b1: 300, heel0: 22, heel1: 22, fp, fpw } },
   { at: at + 0.1 + hold, in: 0.22, feel: 'soft', to: { up: 0, heel0: 0, heel1: 0 } },
   { at: at + 0.3 + hold, in: 0.08, feel: 'snap', to: { press: 0.07, tall: 0.95, hp: 4, s0: 4, s1: 4 } },
   { at: at + 0.38 + hold, in: 0.2, feel: 'pop', to: { press: 0, tall: 1, hp: 0, hr: 0, s0: 0, s1: 0 } },
