@@ -60,7 +60,7 @@ const SAT: [P2[], P2[]] = [
 ];
 export function sitLegs(F: Frame, when: Art['when']): Piece[] {
   const ON = 216 - SIT[1] / 0.817, closed = (L: P2[]) => poly(S([...L, L[0]], 8));
-  const O = (i: 0 | 1, name: string, svg: string, held = 0): Art => ({ name: `${name}${i}`, svg, cell: 7, when, on: ([x, y]) => { const w = held ? 1 : Math.min(1 - 0.45 * soft((122 - y) / 34), soft((Math.abs(x) - 4) / 44)); return [['pelvis', 1 - w], [`sit${i}`, w]]; } });
+  const O = (i: 0 | 1, name: string, svg: string, held = 0): Art => ({ name: `${name}${i}`, svg, cell: 7, when, on: ([x, y]) => { const top = soft((146 - y) / 36), w = held ? 1 : 0.6 * top + (1 - top) * soft((Math.abs(x) - 4) / 44); return [['pelvis', 1 - w], [`sit${i}`, w]]; } }); // (the knee goes as one, only the thigh's root stays)
   const leg = (i: 0 | 1): Piece[] => {
     const d = i ? 1 : -1, X = (q: P2[]) => q.map(([x, y]): P2 => [x * d, y + (i ? 1 : 0)]), up = i ? 3 : 0;
     const C = [[[-70, 146], [-65, 134], [-67, 121]], [[-52, 149], [-52, 137], [-47, 126]], [[-39, 146], [-42, 136], [-38, 128]], [[-8, 146], [-17, 134], [-30, 127]], [[-6, 134], [-15, 124], [-25, 119]]].map((q) => X(q as P2[]));
