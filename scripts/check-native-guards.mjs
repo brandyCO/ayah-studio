@@ -26,6 +26,10 @@ for (const f of readdirSync(dir).filter((n) => n.endsWith('.java'))) {
   const sh = readFileSync(join(dir, 'ShellPlugin.java'), 'utf8');
   if (/postOnAnimation\(a::start\)/.test(sh) || !/postOnAnimation\(\(\) -> \{ if \(anim == a\) a\.start\(\); \}\)/.test(sh)) { console.error('ShellPlugin.java: the move must start only if still current (anim == a)'); bad++; }
   if (!/removeAllUpdateListeners\(\)/.test(sh)) { console.error('ShellPlugin.java: end() must remove the update listeners'); bad++; }
+  // A view taken out of the page's parent (a CoordinatorLayout) must keep its params: that parent reads them until its next
+  // measure. The 'up' move shows the picture in a new view inside its band, never the frozen one (ClassCastException, 25 Dec).
+  if (!/ImageView face = new ImageView/.test(sh) || !/pic = face;\s*band = new FrameLayout/.test(sh)) { console.error("ShellPlugin.java: the 'up' band must show the picture in a new view (face), never move the frozen one in"); bad++; }
+  if (!/if \(pic\.getParent\(\) != parent\) \{ end\(\);/.test(sh)) { console.error('ShellPlugin.java: play must give up when the picture is not beside the page'); bad++; }
 }
 if (bad) process.exit(1);
 console.log('native guards ok');

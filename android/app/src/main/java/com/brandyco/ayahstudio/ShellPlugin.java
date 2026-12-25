@@ -150,6 +150,8 @@ public class ShellPlugin extends Plugin {
                 main.removeCallbacks(safety);
                 main.postDelayed(safety, ms + 900L);
                 ViewGroup parent = (ViewGroup) w.getParent();
+                // One move per picture: a second play would find it inside the last one's band and lose that band on the screen.
+                if (pic.getParent() != parent) { end(); call.resolve(); return; }
                 hiddenStage = stageOf(parent);
                 if (hiddenStage != null) hiddenStage.setAlpha(0); // characters come back where the page puts them
                 final float W = w.getWidth(), H = w.getHeight(), dir = rtl ? -1 : 1;
@@ -183,8 +185,18 @@ public class ShellPlugin extends Plugin {
                         final float rise = Math.max(1, H - top);
                         // The picture (and the dim over it) only above the sheet's moving top; the page, with the
                         // sheet open in it, rises from below.
+                        // The band shows the picture in a new view of its own. The page's parent is a CoordinatorLayout, which keeps a
+                        // list of its children until its next measure: the frozen view moved into the band took FrameLayout params,
+                        // and a view removed from that parent before the next frame (thaw, a fast next move) made it read them as its
+                        // own and close the app (ClassCastException, QA gate fast moves 2026-12-25). Left with its own params, the
+                        // removed view is harmless there, as any child the CoordinatorLayout lets go of.
                         int i = parent.indexOfChild(pic);
+                        ImageView face = new ImageView(getContext());
+                        face.setScaleType(ImageView.ScaleType.FIT_XY);
+                        face.setImageBitmap(shot);
+                        face.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
                         parent.removeView(pic);
+                        pic = face;
                         band = new FrameLayout(getContext());
                         band.setClickable(true);
                         band.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
