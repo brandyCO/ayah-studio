@@ -12,7 +12,7 @@ import { reach, type Reach } from '../kit/real';
 import { Hood, clothCuff, legTube, padFoot } from '../kit/parts';
 import { cuffLine, inkArm, lit, turned } from '../kit/stuff';
 import { tube } from '../../costume3d';
-import { pillowShadow, pillowSvg, type PillowShape } from './moonPillowArt';
+import { blanketBack, blanketFront, capTip, crescent, heap, star as starPet } from './moonBlanketArt';
 
 const INK = '#1E1A4A';
 const NIGHT: Tone = { c: '#3B4296', sh: '#161A52', op: 0.46, hi: '#5A64C4', back: '#2A2F78', ink: INK, inkW: 1.6 };
@@ -41,26 +41,13 @@ const POOL = { by: 'pool', d: (p: [number, number, number]): [number, number, nu
 /** Lying, the gown closes round her legs like a sleeping bag instead of standing out as a bell (param `lie`, from how far she leans). */
 const DRAPE = { by: 'lie', d: (p: [number, number, number]): [number, number, number] => { const k = ss((p[1] - 96) / 90); return [(10 - p[0]) * 0.62 * k, -k * 22, 0]; } };
 const GROUND = 199;
-/** The pillow in each of the seven poses: where it is, how it bends, where she presses into it. */
-const PILLOWS: PillowShape[] = [
-  // drag: the tip bunched in both her fists over her shoulder, the rest sagging behind her and lying along the floor
-  { a: [-22, 60], c: [70, 30], b: [150, 186], w: 84, pinch: [0.09, 0.42], lumps: [[0.4, 1, 6], [0.62, -1, 4], [0.8, 1, 5]], dents: [{ t: 0.86, side: -1, d: 6, r: 0.08 }], floor: GROUND },
-  { a: [95, -40], c: [170, 60], b: [110, 186], w: 66, lumps: [[0.3, 1, 5], [0.7, -1, 4]], floor: GROUND },
-  { a: [95, -45], c: [150, 80], b: [75, 186], w: 64, lumps: [[0.35, 1, 5], [0.65, -1, 4]], floor: GROUND },
-  { a: [-30, -45], c: [-140, 40], b: [-110, 186], w: 62, dents: [{ t: 0.33, side: -1, d: 8 }, { t: 0.5, side: -1, d: 8 }], floor: GROUND },
-  { a: [-48, -30], c: [-130, 70], b: [-58, 186], w: 64, dents: [{ t: 0.45, side: -1, d: 14, r: 0.12 }], lumps: [[0.25, -1, 8], [0.68, -1, 8]], floor: GROUND },
-  // flump: on its back like a bowl, squashed flat under her hips, both tips thrown up
-  { a: [-92, 70], c: [52, 270], b: [196, 58], w: 84, dents: [{ t: 0.47, side: -1, d: 20, r: 0.1 }, { t: 0.74, side: -1, d: 9, r: 0.06 }], lumps: [[0.3, -1, 9], [0.6, 1, 6], [0.86, -1, 6]], floor: GROUND },
-  // sink: lying low, closing round her a little like a hand: her weight in the hollow, the high tip under her cheek
-  { a: [-104, 112], c: [40, 250], b: [192, 86], w: 88, dents: [{ t: 0.5, side: -1, d: 16, r: 0.13 }, { t: 0.78, side: -1, d: 9, r: 0.05 }], lumps: [[0.22, -1, 8], [0.36, 1, 5], [0.66, 1, 6]], floor: GROUND },
-];
-/** Which pose the pillow drawing belongs to at time t (the poses are held 1 + i·1.2 s; rest after the last). */
-const poseAt = (t: number) => Math.max(0, Math.min(PILLOWS.length - 1, Math.round((t - 1.2) / 1.2)));
-const BEHIND = [0, 1, 2, 3, 5, 6], OVER: Record<number, [number, number]> = { 6: [0, 0.3] };
+/** Which pose the drawings belong to at time t (the poses are held from 1 + i·1.2 s). */
+const poseAt = (t: number) => Math.max(0, Math.min(2, Math.round((t - 1.2) / 1.2)));
+const STARS: Record<number, string> = { 0: starPet(162, 140, 34, { rot: -14, arm: 10 }), 1: starPet(160, -50, 34, { rot: 34, arm: 18, leg: 12 }) };
 const FRAME = new Frame(STANCE, [-30, 0, 30], [-15, 15]);
 type Raw = { body: Record<string, number>; hands: [Reach?, Reach?] };
 /** The story in seven poses: drag, yawn up tall, look back, catch it low, hug it on one leg, flump back, sink into it. */
-const RAW: Raw[] = [{"body": {"px": -30, "py": 18, "roll": -22, "bend": -12, "bend2": -8, "tall": 0.95, "twist": -10, "hy": -10, "hr": -6, "x0": -38, "x1": 30, "heel1": 40}, "hands": [{"at": [-14, 70], "on": "world", "z": -10}, {"at": [-2, 66], "on": "world", "z": -18}]}, {"body": {"px": 5, "py": -20, "roll": 10, "bend": 4, "twist": 6, "hy": -6, "hr": 8, "tall": 1.06, "x0": -20, "x1": 24}, "hands": [{"at": [15, 27], "on": "world", "z": 30}, {"at": [115, -110], "on": "world", "z": 0}]}, {"body": {"px": 4, "py": 8, "roll": 6, "bend": 8, "bend2": 6, "twist": -8, "hy": -34, "hr": 10, "tall": 0.97, "s0": 6, "s1": 6, "x0": -6, "x1": 18, "heel1": 34}, "hands": [{"at": [-30, 140], "on": "world", "z": 10}, {"at": [30, 145], "on": "world", "z": -6}]}, {"body": {"px": 20, "py": 20, "roll": 14, "bend": 6, "bend2": 4, "tall": 0.97, "hy": -6, "hr": 8, "x0": -50, "x1": 30, "heel0": 20}, "hands": [{"at": [-52, 40], "on": "world", "z": 24}, {"at": [-40, 72], "on": "world", "z": 4}]}, {"body": {"px": -4, "py": -6, "roll": -4, "bend": -8, "tall": 1.0, "hy": -8, "hr": -14, "x0": -14, "x1": 36, "y1": -52, "heel1": 20}, "hands": [{"at": [-62, 70], "on": "world", "z": 30}, {"at": [-56, 104], "on": "world", "z": 36}]}, {"body": {"px": 34, "py": 16, "roll": 66, "bend": 8, "bend2": 6, "tall": 0.95, "hy": -6, "hr": 22, "x0": -60, "y0": -64, "x1": -40, "y1": -112, "heel1": 20, "heel0": 20}, "hands": [{"at": [-30, 40], "on": "world", "z": 10}, {"at": [150, 70], "on": "world", "z": -4}]}, {"body": {"px": 24, "py": 30, "roll": 66, "bend": 18, "bend2": 10, "tall": 0.95, "hr": 18, "hy": -6, "x0": -10, "y0": -40, "x1": 4, "y1": -50}, "hands": [{"at": [112, 168], "on": "world", "z": 26}, {"at": [128, 160], "on": "world", "z": 32}]}];
+const RAW: Raw[] = [{"body": {"px": 4, "py": -14, "roll": 8, "bend": -4, "bend2": -6, "twist": 6, "hy": -6, "hr": 16, "tall": 1.05, "x0": -16, "x1": 20, "heel1": 20}, "hands": [{"at": [-20, 40], "on": "world", "z": 30}, {"at": [4, -118], "on": "world", "z": -6}]}, {"body": {"px": -14, "py": 4, "roll": -12, "bend": -6, "twist": -14, "hy": -14, "hr": -6, "tall": 1.0, "x0": -40, "x1": 36, "heel1": 34}, "hands": [{"at": [-60, 130], "on": "world", "z": 20}, {"at": [120, 20], "on": "world", "z": 0}]}, {"body": {"px": 40, "py": 100, "roll": -6, "bend": -4, "bend2": 0, "tall": 0.9, "hr": -12, "hy": -6, "x0": -30, "x1": -6}, "hands": [{"at": [-40, 150], "on": "world", "z": 30}, {"at": [-20, 160], "on": "world", "z": 30}]}];
 export const MP_POSES = RAW.map((r) => reach(FRAME, r.body, r.hands));
 const beats: Move[] = [{ at: 0.001, in: 0.01, feel: 'soft', to: 'rest' }, ...MP_POSES.map((p, i): Move => ({ at: 1 + i * 1.2, in: 0.3, feel: 'soft', to: p })), { at: 9.4, in: 0.4, feel: 'soft', to: 'rest' }];
 
@@ -77,23 +64,25 @@ export const moonpillow3: Costume = {
     const [skinC, skinS] = COSTUME_KIT.skin[f.skin], tone: Tone = { c: skinC, sh: skinS, op: 0.95, ink: '#7E3A2C', inkW: 1.5 };
     const W3: [number, number, number] = [21, 19, 16], sleeve = (i: 0 | 1) => [...inkArm(k, i, W3, SLEEVE), k.arm(i, W3, SLEEVE, { band: [2.6, 12] }), ...cuffLine(k, i, 10, SLEEVE, { name: `end${i}` })];
     const cuff = (i: 0 | 1) => clothCuff(k, i, { tone: CREAM, trim: '#FFFFFF', w: [16, 18.5], long: 13, back: 9 });
-    const pill = (i: number, part?: [number, number]) => ({ name: `pillow${i}${part ? 'o' : ''}`, svg: (part ? '' : pillowShadow(PILLOWS[i], GROUND)) + pillowSvg(PILLOWS[i], part), on: 'bed', placed: true, cell: 8, box: [-260, -160, 520, 400] as [number, number, number, number], when: { by: 'pp', is: i } });
+    const W = (name: string, svg: string, is: number) => ({ name, svg, on: 'bed', placed: true, cell: 8, box: [-260, -160, 520, 400] as [number, number, number, number], when: { by: 'pp', is } });
     return [
       ...k.floor({ rx: 70, tint: '#2A2060' }),
-      ...BEHIND.map((i) => pill(i)),
+      W('back0', blanketBack(0), 0), W('back1', blanketBack(1), 1), W('star0', STARS[0], 0),
       leg(far), foot(far), leg(near), foot(near),
       { name: 'gown', svg: gown, deep: k.deep(deepLathe(GOWN, v)), on: (p) => F.trunk(p[1]), morph: [k.breath(), POOL, DRAPE], cell: 5 },
       ...sleeve(far), ...k.hand(far, { k: 1, tone }), cuff(far),
-      pill(4),
+      W('front0', blanketFront(0), 0),
       HEAD,
       ...sleeve(near), ...k.hand(near, { k: 1, tone }), cuff(near),
-      ...Object.entries(OVER).map(([i, part]) => pill(+i, part)),
+      W('star1', STARS[1], 1), W('heap', heap([-34, 114, 40, 44]), 2),
     ];
   },
   head(f, v) {
     const T = turned(SHELL, v, 0.36);
-    return HOOD.pieces(f, v, { paint: lit(T, 'cloth', NIGHT, { k: 0.8 }) as never, rimPaint: { dx: -3, dy: -3 } as never });
+    const [well, face, hood] = HOOD.pieces(f, v, { paint: lit(T, 'cloth', NIGHT, { k: 0.8 }) as never, rimPaint: { dx: -3, dy: -3 } as never });
+    const H = hood as unknown as { deep: (x: number, y: number) => number }, cap = { ...(hood as object), name: 'cap', svg: capTip([[-6, -70], [20, -108], [44, -118], [82, -108], [116, -80], [134, -42], [136, -10]], 50) + crescent(138, 18, 28, -60), deep: (x: number, y: number) => H.deep(Math.min(60, Math.max(-60, x)), Math.max(-100, y)) + 10, when: { by: 'capOn', is: 1 } };
+    return [well, cap as typeof hood, face, hood];
   },
-  play: { open: 0.5, loop: 10, base: {}, beats, lag: {}, own(q) { q.p.lie = ss((Math.abs(q.C.roll ?? 0) - 28) / 40); q.p.pool = ss(((q.C.py ?? 0) - 8) / 30) * (1 - q.p.lie); q.p.pp = poseAt(q.t); }, faces: { sleepy: { xp: 'sleepy' }, peace: { xp: 'peace' } }, mood: [[0, 'sleepy'], [8.0, 'peace'], [9.3, 'sleepy']], hands: [[[0, 'loose'], [1.05, 'fist'], [1.9, 'loose'], [7.05, 'open'], [8.0, 'flat']], [[0, 'loose'], [1.05, 'fist'], [1.9, 'loose'], [7.05, 'open'], [8.0, 'flat']]] },
+  play: { open: 0.5, loop: 10, base: {}, beats, lag: {}, own(q) { q.p.lie = ss((Math.abs(q.C.roll ?? 0) - 28) / 40); q.p.pool = ss(((q.C.py ?? 0) - 8) / 30) * (1 - q.p.lie); q.p.pp = poseAt(q.t); q.p.capOn = q.p.pp === 2 ? 0 : 1; }, faces: { sleepy: { xp: 'sleepy' }, peace: { xp: 'peace' } }, mood: [[0, 'sleepy'], [8.0, 'peace'], [9.3, 'sleepy']], hands: [[[0, 'loose'], [1.05, 'fist'], [1.9, 'loose'], [7.05, 'open'], [8.0, 'flat']], [[0, 'loose'], [1.05, 'fist'], [1.9, 'loose'], [7.05, 'open'], [8.0, 'flat']]] },
 };
 void poly; void oval;
