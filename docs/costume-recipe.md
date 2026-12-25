@@ -233,7 +233,7 @@ tone; pale rose and sand hide hands and are never used). Take yours from here; i
 | Horse | DCC6F2 | Date palm | as filmed | Amazigh | 8FC6C9 |
 | Falconer | 8CCDEB | Rain cloud | F9DC5C | Malay | F4C9F0 |
 | Lion | A6DDB0 | Crescent | 8F86D6 | Pearl diver | 86CFC6 |
-| Fennec | A9BFF2 | Honeycomb | 9BE0DA | Astronomer | F6D86B |
+| Fennec | A9BFF2 | Honeycomb | 9BE0DA | Astronomer | C9788A |
 | Elephant | FFE88F | Pomegranate | C4EBC0 |  |  |
 
 ## 12. Learned on the way (the Kurdish four, the horse, the falconer, the lion)

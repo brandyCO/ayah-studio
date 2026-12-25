@@ -122,10 +122,10 @@ const beats: Move[] = [
   { at: 0.001, in: 0.01, feel: 'soft', to: HID },
   { at: T.ears, in: 0.16, feel: 'pop', to: { up: -166, ears: 0.85 } },
   { at: T.eyes, in: 0.2, feel: 'pop', to: { up: -107, lid: 0.42, hr: -2, hp: 3, ears: 0 } },
-  { at: T.twig, in: 0.2, feel: 'pop', to: { a0: 212, u0: 64, b0: 246, f0: 64, w0: -36, px: 11, hx: 2, hr: 2, lid: 0.3 }, lag: { hr: 0.08, lid: 0.14 } },
-  { at: T.away, in: 0.2, feel: 'pop', to: { hy: 33, hp: 8, hr: 9, lid: 0.88, ears: -0.4, pout: 1 } },
+  { at: T.twig, in: 0.2, feel: 'pop', to: { a0: 218, u0: 64, b0: 250, f0: 64, w0: -40, px: 11, hx: 2, hr: 2, lid: 0.3 }, lag: { hr: 0.08, lid: 0.14 } },
+  { at: T.away, in: 0.2, feel: 'pop', to: { hy: 33, hp: 8, hr: 9, lid: 0.88, ears: -0.4, pout: 1, a0: 224, b0: 254 } },
   // (now he comes up himself: why does it not eat?)
-  { at: T.hope, in: 0.2, feel: 'pop', to: { up: -66, hr: 6, a0: 200, b0: 236, u0: 54, f0: 48, w0: -26, px: 9 } },
+  { at: T.hope, in: 0.2, feel: 'pop', to: { up: -66, hr: 6, a0: 212, b0: 246, u0: 54, f0: 48, w0: -36, px: 11 } },
   { at: T.duck, in: 0.14, feel: 'soft', to: { ...HID, hy: 4, hp: -6, pout: 0, a0: 238, b0: 258 } },
   { at: T.go, in: 0.08, feel: 'soft', to: { ...BURST, up: 0 } },
   { at: T.out, in: 0.16, feel: 'pop', to: OPEN },
@@ -241,7 +241,7 @@ export const camel: Costume = {
     hands: [undefined, [[0, 'loose'], [T.go, 'open'], [T.stand + 0.08, 'hip'], [T.coil + 0.03, 'loose'], [T.show + 0.03, 'open'], [T.sink + 0.1, 'loose'], [T.again + 0.13, 'hip']]],
     play({ t, C, beats }) {
       if (t > T.go && t < T.rug) C.up = t < T.top ? mix(38, -262, (1 - (t - T.go) / (T.top - T.go)) ** 2) : 38 * (1 - ((t - T.top) / (T.rug - T.top)) ** 2);
-      const offer = beats(T.twig + 0.12, 2, 0.17) * 13; C.b0 += offer; C.w0 += offer * 0.5;
+      const offer = Math.abs(beats(T.twig + 0.12, 2, 0.17)) * 13; C.b0 += offer; C.w0 += offer * 0.5;
       C.px += beats(T.show + 0.3, 8, 0.125) * 0.5; // (on his toes, held)
       const shake = beats(T.show + 0.27, 3, 0.2) * 9 + beats(T.again + 0.34, 2, 0.22) * 6, wave = beats(T.no + 0.2, 1.5, 0.26) * 24;
       C.a0 += shake * 0.12; C.b0 += shake * 0.4; C.w0 += shake * 0.6; C.a1 += wave * 0.6; C.b1 += wave; C.chin += Math.abs(shake) * 0.05;
