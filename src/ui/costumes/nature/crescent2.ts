@@ -12,13 +12,18 @@ import { type Kit } from '../kit/build';
 
 const NIGHT: Tone = { c: '#3A3F8F', sh: '#15174A', op: 0.5, hi: '#5A64C4' }, GOLD: Tone = { c: '#F6C64F', sh: '#A8641A', op: 0.42, hi: '#FFE89A' }, MOON: Tone = { c: '#FFC93C', sh: '#C46A10', op: 0.38, hi: '#FFF1B8' };
 /** Her slipper: the soft gold foot with a cream pompom on its toe, the same drawing on her foot and on the floor. */
+/** Her foot once the slipper has fallen: a soft cream sock as big as the slipper was, joined straight to her stocking. */
+function sockFoot(k: Kit, i: 0 | 1): string {
+  const v = k.F.view, H = k.F.pose, a = H.legs[i][2], q = H.feet?.[i] ?? { yaw: 10 }, yaw = (i ? 1 : -1) * q.yaw, P = footAt(a, yaw, k.F.stance.ball ?? 17, q.heel), [ox, oy] = v.at(P(0, 213, 2)), Z = 1.3;
+  return `<g transform="translate(${ox.toFixed(1)} ${oy.toFixed(1)}) scale(${Z}) translate(${(-ox).toFixed(1)} ${(-oy).toFixed(1)})">` + padFoot(k, i, SOCK, "#E2CFA4", { toes: [[0, 15]] }) + `</g>`;
+}
 function slipper(k: Kit, i: 0 | 1): string {
   const v = k.F.view, H = k.F.pose, a = H.legs[i][2], q = H.feet?.[i] ?? { yaw: 10 }, yaw = (i ? 1 : -1) * q.yaw, P = footAt(a, yaw, k.F.stance.ball ?? 17, q.heel), [x, y] = v.at(P(0, 196, 30));
   const bump = Array.from({ length: 9 }, (_, j) => { const u = (j / 9) * Math.PI * 2; return `<circle cx="${(x + Math.cos(u) * 7).toFixed(1)}" cy="${(y + Math.sin(u) * 6).toFixed(1)}" r="4.6"/>`; }).join('');
   const [ox, oy] = v.at(P(0, 213, 2)), Z = 1.4;
   return `<g transform="translate(${ox.toFixed(1)} ${oy.toFixed(1)}) scale(${Z}) translate(${(-ox).toFixed(1)} ${(-oy).toFixed(1)})">` + padFoot(k, i, SLIPPER, '#C8841E', { toes: [[0, 15]] }) + `<g fill="#C9A070">${bump.replace(/r="4.6"/g, 'r="5.6"')}</g><g fill="#FFF4DC">${bump}<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7"/></g><circle cx="${(x - 3).toFixed(1)}" cy="${(y - 3).toFixed(1)}" r="2.6" fill="#fff"/></g>`;
 }
-const SLIPPER: Tone = { c: '#F6C64F', sh: '#A8641A', op: 0.42, hi: '#FFE89A' }, STOCK: Tone = { c: '#2A2E70', sh: '#101238', op: 0.5, hi: '#4650A8' };
+const SOCK: Tone = { c: '#FFF3DA', sh: '#C9AE7E', op: 0.45 }, SLIPPER: Tone = { c: '#F6C64F', sh: '#A8641A', op: 0.42, hi: '#FFE89A' }, STOCK: Tone = { c: '#2A2E70', sh: '#101238', op: 0.5 };
 const PAPER = '#D3EEF5', STAR = '#FFE38A', INK = '#2B2153';
 
 /** The gown: a short neck, small shoulders, then one smooth bell of night down to just above her ankles. */
@@ -165,9 +170,10 @@ let REST_FOOT: number[] | null = null;
 const LIE: Pose = { px: -64, py: -6, roll: -34, bend: -16, bend2: -6, up: 54, hr: -10, hp: -6, s0: -4, s1: 6, heel0: 30, heel1: 24, x1: 18, mt: -46 };
 /** Lying down, her gown falls in round her legs instead of standing out like a bell (param `lie`, 0 standing, 1 lying). */
 /** A long step stretches the gown back over her back leg and down below its knee (param `stride`, 0..1). */
-const STRIDE = { by: 'stride', d: (p: P3): P3 => { const k = Math.max(0, Math.min(1, (p[1] - 100) / 92)) ** 1.3, side = Math.max(0.25, Math.min(1, 0.55 - p[0] / 110)); return [-40 * k * side, (66 * side + 2) * k, 0]; } };
-const DRAPE = { by: 'lie', d: (p: P3): P3 => { const k = Math.max(0, Math.min(1, (p[1] - 104) / 84)); return [(12 - p[0]) * 0.72 * k, -k * 18, 0]; } };
-const Z: Pose = { sk: 0, bk: 0, sf: 0, sh: 0, mr: 0, roll: 0, bend: 0, bend2: 0, px: 0, py: 0, mt: 0, mx: 0, mq: 0, hy: 0, hr: 0, hp: 0, x0: 0, y0: 0, x1: 0, y1: 0, heel0: 0, heel1: 0, nh: 0, mg: 0, mn: 0 };
+const ss = (x: number) => { const u = Math.max(0, Math.min(1, x)); return u * u * (3 - 2 * u); };
+const STRIDE = { by: 'stride', d: (p: P3): P3 => { const k = ss((p[1] - 96) / 100) ** 1.2, side = 0.25 + 0.75 * ss((33 - p[0]) / 82); return [-26 * k * side, (34 + 34 * side) * k, 0]; } };
+const DRAPE = { by: 'lie', d: (p: P3): P3 => { const k = ss((p[1] - 98) / 92); return [(12 - p[0]) * 0.72 * k, -k * 18, 0]; } };
+const Z: Pose = { sk: 0, bk: 0, sf: 0, sh: 0, mr: 0, roll: 0, bend: 0, bend2: 0, px: 0, py: 0, mt: 0, mx: 0, mq: 0, hy: 0, hr: 0, hp: 0, x0: 0, y0: 0, x1: 0, y1: 0, heel0: 0, heel1: 0, nh: 0, mg: 0, mn: 0, tk: 0 };
 const DRAG: Pose = { ...Z, sk: 1, roll: 36, bend: 2, bend2: 0, px: 48, py: 2, mt: -117, mx: 74, hy: -30, hr: 6, hp: 10, a0: 212, b0: 232, a1: 200, b1: 236, x0: -46, heel0: 24, x1: 34, nh: 1, mg: 1, mn: 1 };
 const FLUMP: Pose = { ...Z, px: -30, py: 4, roll: -18, bend: 0, tall: 0.97, hr: -10, mq: 0.26, mt: -6 };
 const BOWL: Pose = { ...Z, mr: 1, roll: -102, px: 0, py: -22, mt: -108, mx: 190, x0: 132, y0: -168, x1: 98, y1: -158, a0: -40, b0: -30, a1: 20, b1: 100, hr: 8, nh: 1, mn: 1 };
@@ -196,12 +202,17 @@ const beats0: Move[] = [
   // (the slipper slides down her toe as it rocks, hangs, drops; the bare sock curls up and goes behind the rim)
   { at: OPEN + T.hang, in: 0.45, feel: 'soft', to: { sh: 1 } },
   { at: OPEN + T.drop, in: 0.45, feel: 'soft', to: { sf: 1 } },
-  { at: OPEN + T.curl, in: 0.3, feel: 'soft', to: { x1: 70, y1: -86, heel1: -40 } },
+  { at: OPEN + T.curl, in: 0.25, feel: 'soft', to: { x1: 110, y1: -154, heel1: -30 } },
+  { at: OPEN + T.curl + 0.32, in: 0.3, feel: 'soft', to: { heel1: 0 } },
   // (the moon rocks up and puts her back on her feet, asleep, right into her slipper; she shuffles back to it)
   { at: OPEN + T.up, in: 1.1, feel: 'soft', to: { ...Z, sh: 1, sf: 1, go: SLIP_DX, a0: 100, b0: 96, a1: 80, b1: 210, mn: 1 } },
   { at: OPEN + T.land, in: 0.02, feel: 'soft', to: { sh: 0, sf: 0 } },
   { at: OPEN + T.land + 0.1, in: 0.75, feel: 'soft', to: { go: 0 } },
-  { at: OPEN + T.home, in: 0.4, feel: 'soft', to: 'rest' },
+  { at: OPEN + T.home - 0.45, in: 0.4, feel: 'soft', to: { a1: 52, b1: 72 } },
+  { at: OPEN + T.home - 0.12, in: 0.02, feel: 'soft', to: { tk: 1 } },
+  { at: OPEN + T.home - 0.1, in: 0.16, feel: 'soft', to: { a1: 72, b1: 100 } },
+  { at: OPEN + T.home + 0.06, in: 0.4, feel: 'soft', to: 'rest' },
+  { at: OPEN + T.home + 0.08, in: 0.02, feel: 'soft', to: { tk: 0 } },
 ];
 
 export const crescent2: Costume = {
@@ -214,7 +225,7 @@ export const crescent2: Costume = {
     const light = fill(poly(oval(40, 96, 22, 40, 30, -16)), '#6E78D8', ' fill-opacity=".8"');
     const folds = [[-28, 108, -42, 192], [18, 112, 32, 194], [52, 128, 74, 192]].map(([x0, y0, x1, y1]) => `<path d="M${x0},${y0}Q${x0 - 2},${(y0 + y1) / 2} ${x1},${y1}" stroke="${NIGHT.sh}" stroke-opacity=".75" stroke-width="5" fill="none" stroke-linecap="round"/>`).join('');
     const hem = `<path d="${GOWN.ring((th) => hemAt(th) - 7, v)}" stroke="${GOLD.c}" stroke-width="7" fill="none"/>`;
-    const far = F.far, near = F.near, foot = (i: 0 | 1) => i === near ? [{ ...k.foot(i, slipper(k, i)), when: { by: 'shoe', is: 1 } }, { ...k.foot(i, padFoot(k, i, STOCK, '#101238', { toes: [[0, 15]] })), name: `sock${i}`, when: { by: 'shoe', is: 0 } }] : [k.foot(i, slipper(k, i))];
+    const far = F.far, near = F.near, foot = (i: 0 | 1) => i === near ? [{ ...k.foot(i, slipper(k, i)), when: { by: 'shoe', is: 1 } }, { ...k.foot(i, sockFoot(k, i)), name: `sock${i}`, when: { by: 'shoe', is: 0 } }] : [k.foot(i, slipper(k, i))];
     // (the moon: drawn as it stands on her head; it moves on a bone of its own)
     const home = (p: P2): P2 => { const q = F.inHead([p[0], p[1], -20])[0]; return [q[0], q[1]]; };
     const mb = (() => { const P = [MA, MB, [MFACE[0] - 60, MFACE[1] - 50] as P2, [10, -190] as P2].map(home), xs = P.map((p) => p[0]), ys = P.map((p) => p[1]); return [Math.min(...xs) - 50, Math.min(...ys) - 50, Math.max(...xs) - Math.min(...xs) + 100, Math.max(...ys) - Math.min(...ys) + 100] as [number, number, number, number]; })();
@@ -229,7 +240,9 @@ export const crescent2: Costume = {
       ...k.floor({ rx: 64, tint: '#2B2153' }).map((a) => ({ ...a, when: { by: 'born', is: 1 } })),
       { name: 'legFar', svg: mass([D[far]], STOCK, { dx: -6, dy: -4 }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, ...foot(far),
       { name: 'legNear', svg: mass([D[near]], STOCK, { dx: -6, dy: -4 }), on: (p) => F.leg(near, p[0], p[1]), cell: 7 }, ...foot(near),
-      { name: 'gown', svg: mass([gown], NIGHT, { dx: -16, dy: -6, cast: [headShade(f, v, F.pose, 4, 12)], over: light + folds + stars + hem }), deep: deepLathe(GOWN, v), on: (p) => F.trunk(p[1]), morph: [k.breath(), DRAPE, STRIDE], cell: 7 },
+      // (as she settles her near hand slips down behind her gown before it goes out of sight)
+      ...[...k.hand(1), k.arm(1, [18, 16, 13], NIGHT), woolCuff(k, 1, GOLD, { open: openTo(k, 1), points: 5, tip: 6 })].map((a) => { const w = (a as { when?: { by: string; is: number } }).when; return Object.assign({}, a, { name: `${(a as { name?: string }).name ?? 'arm1'}Tuck`, when: w ? { ...w, and: { by: 'tuck', is: 1 } } : { by: 'tuck', is: 1 } }); }) as ReturnType<typeof k.arm>[],
+      { name: 'gown', svg: mass([gown], NIGHT, { dx: -16, dy: -6, cast: [headShade(f, v, F.pose, 4, 12)], over: light + folds + stars + hem }), on: (p) => F.trunk(p[1]), morph: [k.breath(), DRAPE, STRIDE], cell: 4 },
       { name: 'rim', svg: rimArt(), on: 'bed', placed: true, cell: 8, box: [-320, -340, 520, 600], when: { by: 'rimOn', is: 1 } },
       // (in the cradle her feet rest over the front rim: the rim line runs in front of her ankles, the cloth dented under her soles)
       ...([far, near] as (0 | 1)[]).flatMap((i) => [{ ...k.foot(i, `<ellipse cx="${(F.toe[i][0] - 4).toFixed(1)}" cy="${(F.toe[i][1] + 14).toFixed(1)}" rx="26" ry="9" fill="#9A6A2A" opacity="0.32"/>`), name: `dent${i}`, when: { by: 'rimOn', is: 1 } },
@@ -252,8 +265,9 @@ export const crescent2: Costume = {
   },
   play: {
     open: OPEN, loop: LOOP, base: {}, beats: TEST ?? beats0, lag: { tip: 0.05, roll: 0.03 },
-    faces: { drowsy: { xp: 'peace', gaze: [0, 0], act: { mouth: 'oh' } }, calm: { xp: 'calm', gaze: [0, 0] }, dream: { xp: 'sleepy', gaze: [0, 0], act: { mouth: 'smile' } }, kind: { xp: 'kind', gaze: [0, 0] }, peace: { xp: 'peace', gaze: [0, 0] }, relief: { xp: 'relief', gaze: [0, 0] }, listen: { xp: 'listen', gaze: [0, 0] }, shy: { xp: 'shy', gaze: [0, 0] }, yawn: { xp: 'yawn', gaze: [0, 0] }, happy: { xp: 'happy', gaze: [0, 0] }, wow: { xp: 'wow', gaze: [-0.4, -0.8], act: { mouth: 'oh' } }, oops: { xp: 'wow', gaze: [-0.6, -0.6], act: { mouth: 'gasp' } }, push: { xp: 'set', gaze: [0, -0.9], act: { mouth: 'grit' } }, soft: { xp: 'happy', gaze: [-0.5, -0.9], act: { mouth: 'smile' } } },
-    mood: [[0, 'peace'], [0.6, 'yawn'], [1.9, 'peace'], [2.9, 'dream'], [OPEN + T.peek, 'drowsy'], [OPEN + T.nod + 0.12, 'peace'], [OPEN + T.flump, 'relief'], [OPEN + T.flump + 0.5, 'dream'], [OPEN + T.up + 0.6, 'peace'], [OPEN + T.home, 'dream']],
+    faces: { drowsy: { xp: 'peace', gaze: [0, 0], act: { mouth: 'oh' } },
+      peek: { xp: 'wow', gaze: [0.15, 1], act: { mouth: 'oh', lids: { l: [1, 1], r: [0.28, 0.3], arch: 0.3 }, smooth: true } }, calm: { xp: 'calm', gaze: [0, 0] }, dream: { xp: 'sleepy', gaze: [0, 0], act: { mouth: 'smile' } }, kind: { xp: 'kind', gaze: [0, 0] }, peace: { xp: 'peace', gaze: [0, 0] }, relief: { xp: 'relief', gaze: [0, 0] }, listen: { xp: 'listen', gaze: [0, 0] }, shy: { xp: 'shy', gaze: [0, 0] }, yawn: { xp: 'yawn', gaze: [0, 0] }, happy: { xp: 'happy', gaze: [0, 0] }, wow: { xp: 'wow', gaze: [-0.4, -0.8], act: { mouth: 'oh' } }, oops: { xp: 'wow', gaze: [-0.6, -0.6], act: { mouth: 'gasp' } }, push: { xp: 'set', gaze: [0, -0.9], act: { mouth: 'grit' } }, soft: { xp: 'happy', gaze: [-0.5, -0.9], act: { mouth: 'smile' } } },
+    mood: [[0, 'peace'], [0.6, 'yawn'], [1.9, 'peace'], [2.9, 'dream'], [OPEN + T.peek, 'drowsy'], [OPEN + T.nod + 0.12, 'peace'], [OPEN + T.flump, 'relief'], [OPEN + T.flump + 0.5, 'dream'], [OPEN + T.drop + 0.5, 'peek'], [OPEN + T.drop + 1.05, 'dream'], [OPEN + T.up + 0.6, 'peace'], [OPEN + T.home, 'dream']],
     hands: [[[0, 'fist'], [2.9, 'open']], [[0, 'flat'], [2.3, 'open']]],
     play({ t, C }) {
       // (small steps while she drags it, and again as she shuffles back to it: one foot then the other)
@@ -270,7 +284,7 @@ export const crescent2: Costume = {
     },
     own(q: Now) {
       const { t, p, P, C } = q;
-      p.blanket = Math.max(0, Math.min(1, C.bk ?? 0)); p.stride = Math.max(0, Math.min(1, C.sk ?? 0)); p.rimOn = (C.mr ?? 0) > 0.5 ? 1 : 0; p.born = 1; p.hug = (C.nh ?? 0) < 0.5 ? 1 : 0; p.grab = (C.mg ?? 0) > 0.5 ? 1 : 0; p.near = (C.mn ?? 0) > 0.5 ? 1 : 0; p.lie = Math.max(0, Math.min(1, (-(C.mt ?? 0) - 20) / 70)); p.moonEye = 1; p.moonTip = 0; p.bedFace = FACE;
+      p.blanket = Math.max(0, Math.min(1, C.bk ?? 0)); p.stride = Math.max(0, Math.min(1, C.sk ?? 0)); p.rimOn = (C.mr ?? 0) > 0.5 ? 1 : 0; p.born = 1; p.hug = (C.nh ?? 0) < 0.5 ? 1 : 0; p.grab = (C.mg ?? 0) > 0.5 ? 1 : 0; p.near = (C.mn ?? 0) > 0.5 && (C.tk ?? 0) < 0.5 ? 1 : 0; p.tuck = (C.tk ?? 0) > 0.5 ? 1 : 0; p.lie = Math.max(0, Math.min(1, (-(C.mt ?? 0) - 20) / 70)); p.moonEye = 1; p.moonTip = 0; p.bedFace = FACE;
       // (the moon: squashed down onto the floor by her weight, tipped back on its round side, rolling as it goes)
       const a = ((C.mt ?? 0) * Math.PI) / 180, c = Math.cos(a), sn = Math.sin(a), sq = C.mq ?? 0, sx = 1 + sq * 0.5, sy = 1 - sq;
       const M = [c * sx, -sn * sy, sn * sx, c * sy], [fx, fy] = MOON_FOOT, tx = fx - (M[0] * fx + M[1] * fy), ty = fy - (M[2] * fx + M[3] * fy);
