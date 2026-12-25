@@ -85,7 +85,7 @@ function rootArt(v: View, P: P2[]): string {
   const S = soften(P, 10), wAt = (i: number) => { const f = i / 10, j = Math.min(TW.length - 2, Math.floor(f)); return TW[j] + (TW[j + 1] - TW[j]) * (f - j); };
   const edge = (i: number, d: number, k = 1): P2 => { const a = S[Math.max(0, i - 1)], b = S[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, w = wAt(i) * k; return [S[i][0] - d * (b[1] - a[1]) / l * w, S[i][1] + d * (b[0] - a[0]) / l * w]; };
   const sh = (t: number, y: number) => v.at(SHELL.pt(t, y));
-  const A = [edge(12, 1, 0.62), edge(5, 1, 0.85)], Z = [edge(12, -1, 0.62), edge(5, -1, 0.85)];
+  const A = [edge(12, 1, 0.5), edge(5, 1, 0.85)], Z = [edge(12, -1, 0.5), edge(5, -1, 0.85)];
   const [L, R] = A[1][0] < Z[1][0] ? [A, Z] : [Z, A];
   const roll: P2[] = [sh(-54, -34), sh(-46, -50), sh(-26, -58), sh(0, -62), sh(26, -58), sh(46, -50), sh(54, -34)];
   const low: P2[] = [sh(52, -26), sh(28, -44), sh(0, -50), sh(-28, -44), sh(-52, -26)];
@@ -95,7 +95,7 @@ function rootArt(v: View, P: P2[]): string {
   const wr = (i: number, k: number) => line(poly(soften([edge(i, 1, k), [S[i][0] + 1, S[i][1] + 4] as P2, edge(i, -1, k)], 8), false), '#5E4C42', 3, ' stroke-opacity=".4"');
   const side = (E: P2[], a: P2, b: P2) => line(poly(soften([...E, a, b], 8), false), '#4A3A36', 3.2, ' stroke-opacity=".7"');
   const lit = poly(soften([lowL[4], sh(-40, -54), sh(-14, -60), sh(-20, -54), sh(-44, -44)], 6));
-  return fill(under, '#3E2E2A', ' fill-opacity=".35"') + fill(shape, HIDE.c) + fill(shift(shape, 4, 0), '#5E4C42', ' fill-opacity=".0"') + fill(lit, HIDE.hi as string, ' fill-opacity=".45"') + wr(9, 0.46) + wr(17, 0.44) + side(L, left[1], left[0]) + side(R, left[5], left[6]) + line(poly(soften(lowL, 6), false), '#5E4C42', 3, ' stroke-opacity=".35"');;
+  return fill(under, '#3E2E2A', ' fill-opacity=".35"') + fill(shape, HIDE.c) + fill(shift(shape, 4, 0), '#5E4C42', ' fill-opacity=".0"') + fill(lit, HIDE.hi as string, ' fill-opacity=".45"') + wr(8, 0.4) + side(L, left[1], left[0]) + side(R, left[5], left[6]);;
 }
 
 /** The shawl the ears become: round his shoulders, falling wide to below his hips. */
