@@ -192,7 +192,7 @@ export const cat: Costume = {
       us: { xp: 'happy', gaze: [0.05, 0.05], act: { mouth: 'flat' } },
       tip: { xp: 'wow', gaze: [0.05, 0.05], act: { mouth: 'flat' } },
       away: { xp: 'happy', gaze: [0.9, 0.3], act: { mouth: 'flat' } },
-      lick: { xp: 'happy', gaze: [0.7, -0.8], act: { mouth: 'oh' } },
+      lick: { xp: 'happy', gaze: [0.7, -0.8], act: { mouth: 'smile' } },
     },
     mood: [[0, 'fall'], [0.9, 'sweet'], [1.8, 'cup'], [P1 + 0.3, 'us'], [P2_ - 0.4, 'cup'], [P2_ + 0.3, 'us'], [P3_ - 0.4, 'cup'], [P3_ + 0.3, 'tip'], [FALL + 0.4, 'us'], [AWAY, 'away'], [LICK + 0.4, 'lick'], [BACK - 0.3, 'cup'], [BACK + 1.15, 'sweet']],
     hands: [[[0, 'fist']], [[0, 'fist']]],
