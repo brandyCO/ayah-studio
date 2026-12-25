@@ -193,8 +193,13 @@ public class NativeUiPlugin extends Plugin {
                 final android.widget.ImageView iv = new android.widget.ImageView(getContext());
                 iv.setImageBitmap(fk.snap(r));
                 final float sx = at[0] + r[0] * dpr, sy = at[1] + r[1] * dpr, sw = r[2] * dpr, sh = r[3] * dpr;
-                decor.addView(iv, new FrameLayout.LayoutParams(Math.max(1, Math.round(sw)), Math.max(1, Math.round(sh))));
+                // Pinned to the window's own corner, and put in place again once laid: the window keeps room for the status bar
+                // (its padding), so set only before that the picture waited a status bar too low, seen twice under itself.
+                decor.addView(iv, new FrameLayout.LayoutParams(Math.max(1, Math.round(sw)), Math.max(1, Math.round(sh)), android.view.Gravity.TOP | android.view.Gravity.LEFT));
                 iv.setX(sx); iv.setY(sy); iv.setPivotX(0); iv.setPivotY(0); iv.setZ(1000);
+                iv.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+                    @Override public void onLayoutChange(View v, int l, int tp, int r2, int b, int ol, int ot, int or, int ob) { v.removeOnLayoutChangeListener(this); v.setX(sx); v.setY(sy); }
+                });
                 fly(iv, decor, t.getString("sid"), t.getString("id"), sw, sh, ms, 0);
             } catch (Throwable e) { android.util.Log.w("NativeUi", "hero", e); }
             call.resolve();

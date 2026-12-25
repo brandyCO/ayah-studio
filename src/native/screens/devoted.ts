@@ -29,6 +29,7 @@ import { devotedDiscEl, devotedFig } from '../../ui/devotedLook';
 import { ownsPiece } from '../../data/wardrobe';
 import { rt, type RankKey } from '../../i18n/ranks';
 import { scheduleInexact } from '../../inexactNotes';
+import { VOICE_CHECK } from '../../voiceCheck';
 
 // Devoted's colour role: a deep violet with the Light's gold (flat, a darker edge; no gradient on buttons).
 const VIOLET = '#ff7c4dff', VIOLET_E = '#ff5b34d6', GOLD = '#ffffc83d', WHITE = '#ffffffff';
@@ -69,7 +70,7 @@ async function welcome() {
   if (!m.momentsNative()) { toast(dvt('dv.thanks')); return; }
   const month = hijriDate(new Date())?.month ?? 0;
   const ok = await (await import('../moments/devotedScene')).playDevotedWelcome({ figure: wornCode(month),
-    words: { kicker: dvt('dv.wKick'), title: dvt('dv.wTitle'), line: dvt('dv.wLine', { month: dvt(`dv.month.${month}` as DevotedKey) }), go: dvt('dv.wGo') } });
+    words: { kicker: dvt('dv.wKick'), title: dvt('dv.wTitle'), line: dvt(VOICE_CHECK ? 'dv.wLine' : 'dv.wLineNv', { month: dvt(`dv.month.${month}` as DevotedKey) }), go: dvt('dv.wGo') } });
   if (!ok) toast(dvt('dv.thanks'));
 }
 
@@ -198,7 +199,7 @@ export function mount(root: HTMLElement, at?: string): () => void {
       ...(dv ? { bg: alpha(VIOLET, 0.32), r: last ? 14 : 0 } : {}) },
       v === '✓' ? colN({ w: 24, h: 24, r: 12, al: 'c', jc: 'c', bg: GOLD }, img(checkK, 14, 14)) : tx(v ?? '–', 13, dv ? INK : SOFT, { wt: dv ? 900 : 600, ta: 'c', lh: 17 }));
     const ROWS: [DevotedKey, string, string][] = [
-      ['dv.cVoice', dvt('dv.vDay', { n: FREE_VOICE_CHECKS }), dvt('dv.vAll')], ['dv.cLamps', dvt('dv.vDay', { n: 5 }), dvt('dv.vAll')],
+      ...(VOICE_CHECK ? [['dv.cVoice', dvt('dv.vDay', { n: FREE_VOICE_CHECKS }), dvt('dv.vAll')] as [DevotedKey, string, string]] : []), ['dv.cLamps', dvt('dv.vDay', { n: 5 }), dvt('dv.vAll')],
       ['dv.cFreeze', '1', dvt('dv.vFreeze')], ['dv.cTasbih', dvt('dv.vPreview'), dvt('dv.vFull')],
       ['dv.cLook', '–', '✓'], ['dv.cPersona', '4', '12'], ['dv.cHifz', '–', dvt('dv.soon')], ['dv.cStudio', '–', dvt('dv.soon')]];
     const table = card({ gap: 0 },
@@ -336,7 +337,7 @@ export function offerAfterMoment(why: OfferWhy = 'usual') {
   const n = streak().days;
   const head = k === 'winback' ? dvt('dv.wbHead') : k === 'lamps' ? dvt('dv.oLampsHead') : k === 'streak' ? dvt('dv.oStreakHead', { n }) : dvt('dv.offerHead');
   const sub = k === 'ramadan' ? dvt('dv.offerRamadan') : k === 'winback' ? dvt('dv.wbSub', { price: wb!.price })
-    : k === 'lamps' ? dvt('dv.oLampsSub') : k === 'streak' ? dvt('dv.oStreakSub') : dvt('dv.offerSub', { n: yr?.trialDays || 7 });
+    : k === 'lamps' ? dvt('dv.oLampsSub') : k === 'streak' ? dvt('dv.oStreakSub') : dvt(VOICE_CHECK ? 'dv.offerSub' : 'dv.offerSubNv', { n: yr?.trialDays || 7 });
   const note = wb ? dvt('dv.wbNote', { price: wb.price, full: yr?.price ?? '', store: store() })
     : trial ? dvt('dv.trialNote', { n: trial.trialDays, price: dvt('dv.perYear', { price: trial.price }), store: store() }) : '';
   const go = async (off: Offer) => {

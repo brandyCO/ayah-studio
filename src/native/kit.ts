@@ -45,6 +45,10 @@ export interface Sheet { update(): Promise<void>; close(): void }
 // A sheet closed by a button steps back over its history entry. That back lands a moment later: a sheet opened in the
 // meantime (⋯ → Play a juz) took it for Android's back and closed at once, leaving its dim behind (Marwan 2026-12-04).
 let stepsBack = 0;
+/** A sheet closed by a button whose step back is still to come: a page or sheet opened in that same tick takes its entry over
+ *  (replaceState), or the step back closed the new page the moment it opened. */
+let leaving = 0;
+export const sheetLeaving = () => !!leaving && history.state?.kitSheet === leaving;
 addEventListener('popstate', (e) => { if (stepsBack > 0) { stepsBack--; (e as { kitStep?: boolean }).kitStep = true; } });
 /** `tall`: a long list (every surah): straight into the scrolling panel, laid out once instead of twice. */
 /** `bare`: the content brings its own panel (its colour and corners: the season's teaser), only the safe area added. */
@@ -60,7 +64,7 @@ export function nativeSheet(build: (t: Taps, L: Look, close: () => void) => N | 
   });
   sheetsOpen++;
   window.dispatchEvent(new CustomEvent('kit-sheets', { detail: sheetsOpen }));
-  history.pushState({ ...(history.state ?? {}), kitSheet: n }, '');
+  history[sheetLeaving() ? 'replaceState' : 'pushState']({ ...(history.state ?? {}), kitSheet: n }, '');
   const onPop = (e: Event) => { if (!(e as { kitStep?: boolean }).kitStep) close(true); };
   addEventListener('popstate', onPop);
   addEventListener('hashchange', onPop);
@@ -117,7 +121,8 @@ export function nativeSheet(build: (t: Taps, L: Look, close: () => void) => N | 
     // Marwan 2026-12-05). So the step back waits a tick and is left out when a screen was opened meanwhile.
     if (!fromHistory && history.state?.kitSheet === n) {
       const at = location.hash;
-      window.setTimeout(() => { if (location.hash === at && history.state?.kitSheet === n) { stepsBack++; history.back(); } }, 0);
+      leaving = n;
+      window.setTimeout(() => { if (leaving === n) leaving = 0; if (location.hash === at && history.state?.kitSheet === n) { stepsBack++; history.back(); } }, 0);
     }
     void tapOff.then((h) => h.remove()).catch(() => {});
     void ui().move({ sid: panelId, y: H - ph + 24, op: 0, ms: 160, ease: 'css' }).catch(() => {});

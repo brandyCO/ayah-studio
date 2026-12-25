@@ -12,11 +12,13 @@ import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor
 import { account } from '../cloud/auth';
 import { supabase } from '../cloud/supabase';
 import type { PartResult } from './harakatClips';
+import { VOICE_CHECK } from '../voiceCheck';
 
 interface SpeechNative {
   available(): Promise<{ available: boolean; onDevice: boolean; arabic?: 'yes' | 'no' | 'unknown' }>;
   start(o: { lang: string; hints?: string[]; record?: boolean }): Promise<{ onDevice: boolean; way?: string; recording?: boolean; ms?: number }>;
   mic(): Promise<{ granted: boolean }>;
+  micSettings(): Promise<void>;
   stop(): Promise<void>;
   clip(o: { from: number; to: number; pcm?: boolean }): Promise<{ audio: string; ms: number }>;
   addListener(e: 'partial' | 'result', f: (d: { text: string; ms?: number }) => void): Promise<PluginListenerHandle>;
@@ -54,7 +56,7 @@ async function serverToken(): Promise<string | null> {
  *  stays on the phone; Recite asks the server per ayah, see cloudCheck). localStorage followServer = 1 turns it on. */
 const serverFollow = () => { try { return localStorage.getItem('followServer') === '1'; } catch { return false; } };
 /** Whether the harakat are checked too (server set up and signed in). */
-export async function followChecksHarakat(): Promise<boolean> { return serverFollow() && !!(await serverToken()); }
+export async function followChecksHarakat(): Promise<boolean> { return VOICE_CHECK && serverFollow() && !!(await serverToken()); }
 
 /** The last error the phone's recogniser gave before listening stopped ('failed'), for the message. */
 let lastCode = 0;
@@ -68,6 +70,9 @@ export async function askMic(): Promise<boolean> {
   try { return (await Speech.mic()).granted; } catch { return true; }
 }
 
+/** Opens the app's page in the phone's settings, where a refused microphone is allowed again (null in a browser). */
+export const micSettings = (): (() => void) | null => (native() ? () => void Speech.micSettings().catch(() => {}) : null);
+
 /** A phone whose recogniser failed in Arabic hides the button for 3 days (then tries again: Arabic may have
  * been added since). localStorage `followBroken` = when it failed. */
 const BROKEN_DAYS = 3;
@@ -80,11 +85,13 @@ let avail: Promise<boolean> | null = null;
 export const phoneRecords = () => native() && Capacitor.getPlatform() === 'android';
 /** Whether this phone's recogniser knows Arabic (Recite works without it through the server). */
 export function phoneFollows(): Promise<boolean> {
+  if (!VOICE_CHECK) return Promise.resolve(false);
   avail ??= native() ? Speech.available().then((r) => r.available && r.arabic !== 'no' && !broken()).catch(() => false) : Promise.resolve(!!WebCtor() && !broken());
   return avail;
 }
 /** Whether this device can follow a recitation (in the app: only when its recogniser knows Arabic or might). */
 export function followSupported(): Promise<boolean> {
+  if (!VOICE_CHECK) return Promise.resolve(false); // not in public builds yet (src/voiceCheck.ts)
   avail ??= native() ? Speech.available().then((r) => r.available && r.arabic !== 'no' && !broken()).catch(() => false) : Promise.resolve(!!WebCtor() && !broken());
   return avail.then(async (ok) => ok || (serverFollow() && !!(await serverToken())));
 }
@@ -159,7 +166,7 @@ let cloudState: CloudState = 'ok';
 export const cloudStatus = (): CloudState => cloudState;
 const failed = (status: number): CloudState => (status === 401 || status === 403 ? 'auth' : status === 429 ? 'limit' : !navigator.onLine ? 'offline' : 'error');
 /** Whether Recite can ask the cloud (server set, signed in, the app can record: the phone's microphone or the page's). */
-export async function cloudReady(): Promise<boolean> { return !!HARAKAT && (native() || canRecord()) && !!(await serverToken()); }
+export async function cloudReady(): Promise<boolean> { return VOICE_CHECK && !!HARAKAT && (native() || canRecord()) && !!(await serverToken()); }
 /** Wakes the server (Cloud Run scales to zero) when Recite opens, so the first ayah's check does not wait for it. */
 export function warmCloud() { void cloudHealth(); }
 let healthy: Promise<boolean> | null = null;
@@ -310,6 +317,7 @@ async function recentLevel(ms: number): Promise<number | null> {
  *  Parts wait in order while the server wakes or the network drops and are sent again (1, 2, 4… 8 s apart) until the
  *  recording no longer holds them (2 min); a refusal for the account (401) or today's limit (429) ends it. */
 export async function startCloudFollow(on: FollowHandlers): Promise<Follower | null> {
+  if (!VOICE_CHECK) return null;
   const token = await serverToken();
   if (!token || !HARAKAT) return null;
   let alive = true, lastHeard = Date.now();
@@ -548,6 +556,7 @@ const QUIET_MS = 20_000;
 
 /** Starts listening in Arabic; keeps listening across pauses until stop(). */
 export async function startFollow(on: FollowHandlers): Promise<Follower | null> {
+  if (!VOICE_CHECK) return null;
   let alive = true, fails = 0, lastHeard = Date.now();
   let stopNow = () => {};
   lastCode = 0;

@@ -16,8 +16,13 @@ import { keepDevoted, type Devoted, type Plan } from '../data/devoted';
 export const PLAY = { sub: 'devoted', family: 'devoted_family', trial: 'trial7', ramadan: 'ramadan' } as const;
 export const APPLE: Record<Plan | 'ramadan' | 'winback', string> = { month: 'devoted.month', year: 'devoted.year', family: 'devoted.family.year', ramadan: 'devoted.year.ramadan', winback: 'devoted.year.winback' };
 
+/** Monaya Class (owner 2026-12-24: sold through the stores like everything else). Play: subscription `class`, base plans
+ *  `month` (30 students) and `big` (60); Apple: `class.month`, `class.big.month` (own subscription group). */
+export const CLASS = { play: 'class', apple: ['class.month', 'class.big.month'] } as const;
+export const classSeats = (o: Offer) => (o.basePlan === 'big' || o.product === 'class.big.month' ? 60 : 30);
+
 export interface Offer {
-  plan: Plan;
+  plan: Plan | 'class';
   /** the store's own price text in the user's currency ("$39.99", "LBP 1,790,000"): never made up by us */
   price: string;
   micros: number;
@@ -37,7 +42,8 @@ interface Bought { product: string; token?: string; jws?: string; basePlan?: str
 interface BillingPlugin {
   ready(): Promise<{ ok: boolean; why?: string }>;
   offers(o: { subs: string[]; products: string[] }): Promise<{ items: Offer[] }>;
-  buy(o: { product: string; basePlan: string; token: string; account: string }): Promise<Bought & { cancelled?: boolean; pending?: boolean }>;
+  /** `replace` (Android): the larger base plan of a subscription this account has already, in place of the one it has */
+  buy(o: { product: string; basePlan: string; token: string; account: string; replace?: boolean }): Promise<Bought & { cancelled?: boolean; pending?: boolean }>;
   owned(): Promise<{ items: Bought[] }>;
   finish(o: { token?: string; id?: string }): Promise<void>;
   manage(o: { product: string }): Promise<void>;
@@ -90,6 +96,43 @@ export async function storeOffers(): Promise<Offer[]> {
   return items;
 }
 
+/** The class plans this store sells, with the store's own prices (the teacher's class screen shows them). */
+export async function classOffers(): Promise<Offer[]> {
+  if (!canBuy()) return [];
+  const ok = await Billing.ready().catch(() => ({ ok: false }));
+  if (!ok.ok) return [];
+  const { items } = await Billing.offers(isIOS() ? { subs: [], products: [...CLASS.apple] } : { subs: [CLASS.play], products: [] });
+  return items.filter((o) => o.plan === 'class');
+}
+
+/** Buys a class plan for this teacher; the server (billing op 'class' → class_store_keep) sets the seats and paid_until.
+ *  Returns the class state the server sends back. `replace`: a larger plan in place of the one they pay for now. */
+export async function buyClass(o: Offer, replace = false): Promise<{ result: BuyResult; state?: unknown }> {
+  const a = account();
+  if (!a) return { result: 'signin' };
+  try {
+    const acct = isIOS() ? a.id : [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(a.id)))].map((x) => x.toString(16).padStart(2, '0')).join('');
+    const b = await Billing.buy({ product: o.product, basePlan: o.basePlan, token: o.token, account: acct, replace });
+    if (b.cancelled) return { result: 'cancelled' };
+    if (b.pending) return { result: 'pending' };
+    const state = await classSettle(b);
+    return { result: 'done', state };
+  } catch (e) {
+    return { result: String((e as Error)?.message) === 'signin' ? 'signin' : 'failed' };
+  }
+}
+async function classSettle(b: Bought): Promise<unknown> {
+  const tk = await token();
+  if (!tk) throw new Error('signin');
+  const r = await timedFetch(`${SUPABASE_URL}/functions/v1/billing`, { method: 'POST', headers: { authorization: `Bearer ${tk}`, 'content-type': 'application/json' },
+    body: JSON.stringify(isIOS() ? { op: 'class', jws: b.jws } : { op: 'class', token: b.token }) }, 30000);
+  const j = await r.json().catch(() => ({})) as { class?: unknown; error?: string };
+  if (!r.ok) throw new Error(j.error || `billing ${r.status}`);
+  await Billing.finish(isIOS() ? { id: b.jws } : { token: b.token }).catch(() => { /* acknowledged by the server on Play */ });
+  return j.class;
+}
+const isClassProduct = (p: string) => p === CLASS.play || p.startsWith('class.');
+
 /** Sends one purchase to the server to check and keep; the store is told it is done only after the server has it. */
 async function settle(b: Bought): Promise<Devoted> {
   const d = await call(isIOS() ? { op: 'apple', jws: b.jws, product: b.product } : { op: 'play', token: b.token, product: b.product });
@@ -123,7 +166,7 @@ export async function restore(): Promise<boolean> {
   if (!canBuy() || !account()) return false;
   const { items } = await Billing.owned();
   let any = false;
-  for (const b of items) { try { await settle(b); any = true; } catch { /* another account's purchase: refused */ } }
+  for (const b of items) { try { if (isClassProduct(b.product)) await classSettle(b); else await settle(b); any = true; } catch { /* another account's purchase: refused */ } }
   if (!any) await refreshDevoted().catch(() => { /* offline */ });
   return any;
 }
@@ -137,7 +180,7 @@ let listening = false;
 export function watchPurchases() {
   if (listening) return;
   listening = true;
-  if (canBuy()) void Billing.addListener('bought', (b) => { void settle(b).catch(() => { /* retried on next start */ }); });
+  if (canBuy()) void Billing.addListener('bought', (b) => { void (isClassProduct(b.product) ? classSettle(b) : settle(b)).catch(() => { /* retried on next start */ }); });
   const again = () => { if (!document.hidden && account()) void refreshDevoted().catch(() => { /* offline */ }); };
   document.addEventListener('visibilitychange', again);
   window.addEventListener('sync-arrived', again);

@@ -3,6 +3,8 @@
 // tool's panel slides up in place (the preview never changes size). A tool opens its options, an
 // option opens a panel, and a block selected in the timeline shows its own actions. Every edit is
 // live in the preview, even while playing, and can be undone.
+import { feature, setFeature } from '../features';
+import { hasPlugin } from '../native';
 import { mark } from '../usage';
 import { starButton } from './favStar';
 import { favouritesFirst } from '../data/reciterDownload';
@@ -19,7 +21,7 @@ import { TEXT_EFFECTS } from '../engine/effects';
 import { exportVideo } from '../engine/export';
 import { STATUS_LIMIT, statusParts } from '../engine/status';
 import { FORMATS, H, isFormat, setFrame, W, type Format } from '../engine/layout';
-import { FONT_EN, FONT_EN_ROUND, FONT_EN_SANS, AR_SIZE_MAX, AR_SIZE_MEDIUM, AR_SIZE_MIN, clampArSize, nearestTextSize, type EnFont, type TitlePos, type TitleSize } from '../engine/layout';
+import { FONT_EN, FONT_EN_ELEGANT, FONT_EN_ROUND, FONT_EN_SANS, AR_SIZE_MAX, AR_SIZE_MEDIUM, AR_SIZE_MIN, clampArSize, nearestTextSize, type EnFont, type TitlePos, type TitleSize } from '../engine/layout';
 import { applyMood, COLOURS, currentMood, darkOf, GRADES, GRAIN_DEFAULT, MOODS, SCRIM_STRENGTH, VIGNETTE_DEFAULT } from '../engine/moods';
 import {
   applyLook, cleanDedication, DEDICATION_MAX, giveEnding, OUTRO, TAIL_MAX, type Look, frameStyle, lookOf, MAX_AYAT, newProject, pacing, PAUSES, restoreProject,
@@ -80,6 +82,7 @@ const MODES: { value: TextMode; label: string }[] = [
 
 /** Text effects by kind, for the effect picker. */
 const EFFECT_GROUPS: { label: string; items: TextEffect[] }[] = [
+  { label: ui('ed.fx.recited'), items: ['recite', 'cascade', 'goldline'] }, // word by word, on the reciter's timings
   { label: ui('ed.fx.motion'), items: ['fade', 'rise', 'descend', 'drift', 'still'] },
   { label: ui('ed.fx.focus'), items: ['blur-in', 'focus', 'mist', 'dissolve'] },
   { label: ui('ed.fx.light'), items: ['glow', 'sweep', 'bloom'] },
@@ -88,6 +91,7 @@ const EFFECT_GROUPS: { label: string; items: TextEffect[] }[] = [
 ];
 const TRANSITION_ICONS: Record<Transition, string> = {
   crossfade: '◐', blur: '◍', black: '●', white: '○', zoom: '⊕', leak: '☀', mist: '☁', parallax: '⇅', wipe: '⇠', iris: '◎', lightbloom: '✺', clouddrift: '☁', cut: '│',
+  girih: '✵', lanterns: '❂', ink: '✒', watercolor: '❦', sweep: '⟋', flare: '✧', bloom: '❋', bokeh: '⁘', clouds: '☁', smoke: '≋', ripple: '◉', rain: '⁖', golden: '◒', nightfall: '☾', film: '▤', intolight: '✦',
 };
 
 /** An entry of a bar: opens a panel, flips a setting, or runs an action. */
@@ -114,7 +118,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   const perfEditor = perfStart('Open studio → preview ready');
   // The reel's fonts start downloading now, alongside the text (on a slow connection they used to
   // wait for it: ~90 KB more after the data).
-  void Promise.all([document.fonts.load('80px "UthmanicHafs"'), document.fonts.load('40px Nunito', 'Aa')]).catch(() => {});
+  void Promise.all([document.fonts.load('80px "UthmanicHafs"'), document.fonts.load('40px Nunito', 'Aa'), document.fonts.load('600 40px "Cormorant Garamond"', 'Aa')]).catch(() => {});
   const [s, allAr, allEn, allWbw, wordMap, , draft] = await Promise.all([surahMeta(n), surahText(n), surahTranslation(n, currentTranslation()), surahWordMeanings(n), loadWordMap(), loadLibrary(),
     draftId ? getDraft(draftId).catch(() => undefined) : undefined]);
   from = Math.max(1, Math.min(from || 1, s.ayahs));
@@ -180,6 +184,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   let ac: AudioContext | null = null;
   let src: AudioBufferSourceNode | null = null;
   let playing = false;
+  const nat = { sync: () => {}, bars: () => {} }; // the phone's preview gets each edit, its bars each state (set once they are there)
   let stopAt = 0; // reel time where a short listen (playAround) pauses; 0: play on
   let t = 0;
   let startCtx = 0;
@@ -227,6 +232,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     if (!playing) watch(false);
     playBtn.replaceChildren(icon(playing ? 'pause' : 'play', 26));
     playBtn.setAttribute('aria-label', ui(playing ? 'ed.pause' : 'ed.play'));
+    nat.bars();
   };
   // Watching (the premiere before an export only): the tools fade away and the preview fills the
   // screen; a tap on the preview, Esc or the end of the reel brings them back (and pauses). Play while
@@ -245,6 +251,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   function setFull(on: boolean) {
     studio.classList.toggle('full', on);
     fullBtn.replaceChildren(icon(on ? 'unfull' : 'full'));
+    nat.bars();
   }
 
   // --- undo / redo: snapshots of the project, a change committed once edits pause briefly ---
@@ -254,6 +261,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   const updateUndo = () => {
     undoBtn.disabled = hIndex === 0 && JSON.stringify(project) === history[0];
     redoBtn.disabled = hIndex >= history.length - 1;
+    nat.bars();
   };
   function commit() {
     clearTimeout(commitTimer);
@@ -341,6 +349,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     spine.invalidate();
     scheduleSave();
     dirty = true;
+    nat.sync();
   };
   const chips = <T extends string>(items: { value: T; label: string; style?: string }[], get: () => T | null, set: (v: T) => void, enabled: (v: T) => boolean = () => true) =>
     h('div', { class: 'chips' }, ...items.map((it) =>
@@ -1329,7 +1338,8 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
       row(ui('ed.font'), chips<EnFont>([ // each name drawn in its own font: a live preview
         { value: 'serif', label: ui('ed.serif'), style: `font-family:${FONT_EN}` },
         { value: 'sans', label: ui('ed.sans'), style: `font-family:${FONT_EN_SANS}` },
-        { value: 'round', label: ui('ed.round'), style: `font-family:${FONT_EN_ROUND};font-weight:600` }], () => project.enFont, (v) => { project.enFont = v; rebuild(); })),
+        { value: 'round', label: ui('ed.round'), style: `font-family:${FONT_EN_ROUND};font-weight:600` },
+        { value: 'elegant', label: ui('ed.elegant'), style: `font-family:${FONT_EN_ELEGANT};font-weight:600` }], () => project.enFont, (v) => { project.enFont = v; rebuild(); })),
       section(ui('tr.which')),
       translationList(() => project.translation ?? currentTranslation(), (id) => {
         project.translation = id;
@@ -1941,6 +1951,11 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   const bar = h('nav', { class: 'toolbar', 'aria-label': ui('ed.tools') });
 
   const iconOf = (o: Opt) => (typeof o.icon === 'function' ? o.icon() : icon(o.icon));
+  /** What the tool bar shows now, for the page's bar and the phone's (studioBars.ts). */
+  type BarItem = { label: string; icon?: string; pic?: () => Node; sel?: boolean; off?: boolean; on(): void };
+  let barNow: { back: BarItem | null; items: BarItem[]; key: string } = { back: null, items: [], key: '' };
+  const itemOf = (o: Opt): BarItem => ({ label: o.label, icon: typeof o.icon === 'function' ? undefined : o.icon, pic: typeof o.icon === 'function' ? o.icon : undefined,
+    sel: o.toggle ? o.toggle.get() : option?.id === o.id, off: o.disabled?.() ?? false, on: () => runOption(o) });
   function barButton(o: Opt, onclick: () => void) {
     const on = o.toggle ? o.toggle.get() : option?.id === o.id;
     return h('button', {
@@ -1986,18 +2001,23 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     // Bottom bar: a moved layer's or a selected block's actions, a tool's options, or the tools.
     if (layerSel) {
       shownOnKey = keyIndex(project.motion?.[layerSel], t) >= 0;
-      bar.replaceChildren(back(ui(({ text: 'mv.text', en: 'ed.translation', title: 'ed.surah-name', bg: 'mv.bg' } as const)[layerSel]), () => selectLayer(null)),
-        ...layerOptions(layerSel).map((o) => barButton(o, () => runOption(o))));
+      const label = ui(({ text: 'mv.text', en: 'ed.translation', title: 'ed.surah-name', bg: 'mv.bg' } as const)[layerSel]), opts = layerOptions(layerSel);
+      barNow = { back: { label, on: () => selectLayer(null) }, items: opts.map(itemOf), key: `l:${layerSel}` };
+      bar.replaceChildren(back(label, () => selectLayer(null)), ...opts.map((o) => barButton(o, () => runOption(o))));
     } else if (selection) {
       const ov = selection.kind === 'item' && selection.lane === 'ov' ? overlayById(selection.id) : null;
       if (ov) shownOnKey = keyIndex(ov.track, t) >= 0;
       const label = selection.kind === 'scene' ? ui('ed.scene') : selection.kind === 'audio' ? ui('ed.audio') : ov ? ui(ov.kind === 'text' ? 'ov.text' : 'ov.overlay')
         : selection.kind === 'item' && selection.lane === 'fx' ? ui(`touch.${selection.id}` as 'touch.ripple') : ui('ed.text');
-      bar.replaceChildren(back(label, () => select(null)),
-        ...selectionOptions(selection).map((o) => barButton(o, () => runOption(o))));
+      const opts = selectionOptions(selection);
+      barNow = { back: { label, on: () => select(null) }, items: opts.map(itemOf), key: `s:${selection.kind}` };
+      bar.replaceChildren(back(label, () => select(null)), ...opts.map((o) => barButton(o, () => runOption(o))));
     } else if (tool) {
+      const x = tool;
+      barNow = { back: { label: x.label, on: () => openTool(null) }, items: x.options.map(itemOf), key: `t:${x.id}` };
       bar.replaceChildren(back(tool.label, () => openTool(null)), ...tool.options.map((o) => barButton(o, () => runOption(o))));
     } else {
+      barNow = { back: null, items: TOOLS.map((x) => ({ label: x.label, icon: x.icon, on: () => openTool(x) })), key: 'tools' };
       bar.replaceChildren(...TOOLS.map((x) => h('button', { class: 'tool', onclick: () => openTool(x) },
         h('span', { class: 'tool-icon' }, icon(x.icon)), h('span', {}, x.label))));
     }
@@ -2013,6 +2033,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     if (next.length !== panelBody.childNodes.length || next.some((x, i) => panelBody.childNodes[i] !== x)) panelBody.replaceChildren(...next);
     canvas.classList.toggle('picking', !!picking);
     spine.invalidate();
+    nat.bars();
   }
 
   /** Show an effect: play from the start of the text on screen (or the first). */
@@ -2117,9 +2138,12 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   const qualityMenu = h('div', { class: 'quality-menu', hidden: true });
   const drawQualityMenu = () => qualityMenu.replaceChildren(
     ...([[1920, '1080P', ui('ed.q1080')], [1280, '720P', ui('ed.q720')]] as const).map(([q, l, d]) =>
-      h('button', { class: `menu-item${quality === q ? ' on' : ''}`, onclick: () => { quality = q; setExportQuality(q); qualityLabel.textContent = l; qualityMenu.hidden = true; } },
+      h('button', { class: `menu-item${quality === q ? ' on' : ''}`, onclick: () => { quality = q; setExportQuality(q); qualityLabel.textContent = l; qualityMenu.hidden = true; nat.bars(); } },
         h('b', {}, l), h('span', { class: 'muted small' }, d))),
-    h('button', { class: 'menu-item', onclick: () => { qualityMenu.hidden = true; openDebugPanel(); } }, h('b', {}, ui('list.deviceCheck')), h('span', { class: 'muted small' }, ui('ed.deviceCheckSub'))));
+    h('button', { class: 'menu-item', onclick: () => { qualityMenu.hidden = true; openDebugPanel(); } }, h('b', {}, ui('list.deviceCheck')), h('span', { class: 'muted small' }, ui('ed.deviceCheckSub'))),
+    // The new Studio drawn by the phone, or back to the classic one (test builds: if the native one misbehaves).
+    ...(hasPlugin('Studio') ? [h('button', { class: 'menu-item', onclick: () => { setFeature('nativeStudio', !feature('nativeStudio')); location.reload(); } },
+      h('b', {}, ui(feature('nativeStudio') ? 'ed.useClassic' : 'ed.useNative')), h('span', { class: 'muted small' }, ui('ed.studioSwitchSub')))] : []));
   const qualityBtn = h('button', { class: 'quality', onclick: () => { drawQualityMenu(); qualityMenu.hidden = !qualityMenu.hidden; } }, qualityLabel, icon('down', 16));
   const exportBtn = h('button', { class: 'primary brand-btn export-open', onclick: () => exportTapped() }, ui('ed.export'));
   // Premiere: the first Export of a version plays the whole reel full screen from the start, then
@@ -2159,16 +2183,17 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   const shareExtras = h('div', { class: 'share-extras' }); // trust line + caption, ready while the video is made
   const overlay = h('div', { class: 'export-overlay', hidden: true }, progressRow, result, shareExtras);
 
+  const topAyat = h('button', { class: 'chip top-ayat', 'aria-label': ui('create.pick'), onclick: () => {
+    if (exporting) return;
+    setReelLook(lookOf(project));
+    void import('./ayahPicker').then((m) => m.openAyahPicker(n, true, from, to));
+  } }, uiRef(s, from, to), icon('down', 14));
   const studio = h('div', { class: 'studio' },
     h('header', { class: 'studio-top' },
       h('div', { class: 'top-left' },
         h('a', { class: 'ctl', href: `#/s/${n}/${from}`, 'aria-label': ui('ed.close') }, icon('close')),
         // Other ayat (this look and footage kept) and the drafts: what the Create sheet used to offer.
-        h('button', { class: 'chip top-ayat', 'aria-label': ui('create.pick'), onclick: () => {
-          if (exporting) return;
-          setReelLook(lookOf(project));
-          void import('./ayahPicker').then((m) => m.openAyahPicker(n, true, from, to));
-        } }, uiRef(s, from, to), icon('down', 14)),
+        topAyat,
         h('a', { class: 'ctl', href: '#/drafts', 'aria-label': ui('create.drafts'), title: ui('create.drafts') }, icon('film'))),
       h('div', { class: 'top-right' }, qualityBtn, exportBtn, qualityMenu)),
     h('div', { class: 'studio-stage' }, stage),
@@ -2249,6 +2274,100 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   const ro = new ResizeObserver(resize);
   ro.observe(canvas);
   fitStage();
+
+  // --- the preview drawn by the phone (Android 12+, feature nativeStudio): the native export's own renderer over
+  // the stage, the recitation playing on the phone. The web canvas still draws whenever the phone cannot (a feature
+  // not ported yet: `unsupported`), and while a layer is being moved or a dialog covers the stage.
+  /** A native Studio part that failed (today's Studio takes over): to the crash reports, so the first phone runs show it. */
+  const reportNative = (part: string, why: unknown) => {
+    console.warn(`native studio ${part}`, why);
+    void import('../errors').then((m) => m.sentry()).then((S) => S?.captureMessage(`native studio ${part}: ${String(why)}`, { level: 'warning', tags: { studio: part } })).catch(() => {});
+  };
+  let nprev: import('../native/studio/studioNative').NativePreview | null = null;
+  let ntl: import('../native/studio/studioNative').NativeTimeline | null = null;
+  let nativeOk = false, nativePlaying = false, nAnchorT = 0, nAnchorAt = 0, nSyncTimer = 0, nSeekT = -1, nRect = '';
+  void import('../native/studio/studioNative').then(async ({ NativePreview }) => {
+    if (!(await NativePreview.available()) || !alive) return;
+    nprev = new NativePreview(() => canvas.getBoundingClientRect());
+    nprev.onTime = (x, on) => { if (nativePlaying) { nAnchorT = x; nAnchorAt = performance.now(); if (!on) nativePlaying = false; } };
+    nprev.onEnded = () => { if (nativePlaying) { nAnchorT = tl?.duration ?? nAnchorT; pause(); } };
+    nprev.onFail = (why) => { nativeOk = false; nprev?.show(false); reportNative('preview', why); };
+    nat.sync = syncNative;
+    syncNative();
+    // The timeline too (StudioTimeline.java): drawn by the phone, moving on the preview's clock while it plays.
+    const { NativeTimeline } = await import('../native/studio/studioNative');
+    if (!alive) return;
+    ntl = new NativeTimeline(() => (spine.el.querySelector('canvas') ?? spine.el).getBoundingClientRect(), () => nativePlaying);
+    ntl.onFail = (why) => { reportNative('timeline', why); ntl?.close(); ntl = null; spine.mirrorTo(null); };
+    spine.mirrorTo(ntl.mirror);
+  });
+  function syncNative() {
+    if (!nprev) return;
+    clearTimeout(nSyncTimer);
+    nSyncTimer = window.setTimeout(() => {
+      if (!nprev || !alive || !tl || !mediaReady || !audio || exporting) return;
+      void import('../native/studio/reelSpec').then(({ unsupported }) => {
+        if (!nprev || !tl || !audio) return;
+        if (unsupported(project, tl).length) { nativeOk = false; nprev.show(false); return; }
+        void nprev.update(project, tl, media, audio).then(() => { nativeOk = true; nSeekT = -1; dirty = true; });
+      });
+    }, 120);
+  }
+  /** Whether the phone shows the picture this frame (else the web canvas draws it). */
+  function nativeShows() {
+    return !!nprev && nativeOk && !exporting && !layerSel && !selectedOverlay() && !touch.guides()
+      && !document.querySelector('dialog[open]') && !studio.classList.contains('premiere');
+  }
+  // --- the bars drawn by the phone (same switch as the preview): top bar, transport and tool bar as kit trees from the
+  // editor's state (src/native/studio/studioBars.ts). The page's bars keep their place unseen; panels, the quality
+  // menu and the export page are still the page's, and the phone's tool bar steps aside under them.
+  let nbars: import('../native/studio/studioBars').StudioBars | null = null;
+  let barsWatch: MutationObserver | null = null;
+  if (feature('nativeStudio')) void import('../native/studio/studioBars').then(({ studioBars }) => {
+    if (!alive) return;
+    const box = (k: 'top' | 'transport' | 'tools') => studio.querySelector(k === 'top' ? '.studio-top' : k === 'transport' ? '.transport' : '.toolbar')?.getBoundingClientRect() ?? null;
+    const up = (k: 'top' | 'transport' | 'tools') => {
+      if (!overlay.hidden || !premiereBar.hidden || studio.classList.contains('watching') || document.documentElement.classList.contains('kit-full')) return false;
+      if (k === 'transport') return true;
+      return !studio.classList.contains('full') && (k === 'top' || !studio.classList.contains('panel-open'));
+    };
+    nbars = studioBars(box, up, (why) => {
+      reportNative('bars', why);
+      nbars?.stop(); nbars = null; barsWatch?.disconnect();
+      studio.classList.remove('nbars');
+    });
+    if (!nbars) return;
+    studio.classList.add('nbars');
+    barsWatch = new MutationObserver(() => nbars?.place());
+    barsWatch.observe(studio, { attributes: true, attributeFilter: ['class'] });
+    for (const el of [overlay, premiereBar]) barsWatch.observe(el, { attributes: true, attributeFilter: ['hidden'] });
+    let queued = false;
+    nat.bars = () => {
+      if (queued || !nbars) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        if (!nbars) return;
+        nbars.top({
+          close: { label: ui('ed.close'), icon: 'close', on: () => { location.hash = `#/s/${n}/${from}`; } },
+          ayah: { label: ui('create.pick'), text: uiRef(s, from, to), on: () => topAyat.click() },
+          drafts: { label: ui('create.drafts'), icon: 'film', on: () => { location.hash = '#/drafts'; } },
+          quality: { label: qualityLabel.textContent ?? '', text: qualityLabel.textContent ?? '', on: () => qualityBtn.click() },
+          exp: { label: ui('ed.export'), text: ui('ed.export'), off: exportBtn.disabled, on: () => exportTapped() },
+        });
+        nbars.transport({
+          time: timeLabel.textContent ?? '',
+          restart: { label: ui('ed.restart'), icon: 'restart', on: () => restart() },
+          play: { label: ui(playing ? 'ed.pause' : 'ed.play'), icon: playing ? 'pause' : 'play', on: () => (playing ? pause() : void play()) },
+          undo: { label: ui('ed.undo'), icon: 'undo', off: undoBtn.disabled, on: () => undo() },
+          redo: { label: ui('ed.redo'), icon: 'redo', off: redoBtn.disabled, on: () => redo() },
+          full: { label: ui('ed.fullScreen'), icon: studio.classList.contains('full') ? 'unfull' : 'full', on: () => setFull(!studio.classList.contains('full')) },
+        });
+        nbars.tools(barNow);
+      });
+    };
+    nat.bars();
+  });
   window.visualViewport?.addEventListener('resize', resize);
 
   // --- loading ---
@@ -2286,6 +2405,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   }
   function rebuild() {
     fitStage();
+    nat.sync();
     if (!plan) return;
     const trId = project.translation ?? currentTranslation();
     if (englishBy.has(trId)) english = englishBy.get(trId)!;
@@ -2436,6 +2556,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     mediaReady = true;
     if (tl) setStatus('');
     dirty = true;
+    nat.sync();
   }
 
   // Fonts must be ready before text is measured for layout (never waited on for long: the recitation must not wait).
@@ -2443,6 +2564,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     document.fonts.load('80px "UthmanicHafs"', arabic[0]),
     document.fonts.load('54px "AmiriQuran"', s.ar),
     document.fonts.load('40px Nunito', 'Aa'),
+    document.fonts.load('600 40px "Cormorant Garamond"', 'Aa'),
   ])]).catch(() => {});
   void loadAudio();
   void loadScenes();
@@ -2458,6 +2580,14 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     // Still on the opening frame it was parked on (G3): the first play starts the reel from its beginning.
     if (parkedAt !== null && t === parkedAt) t = 0;
     parkedAt = null;
+    if (nprev && nativeOk) {
+      // The phone plays the recitation and moves the picture; its clock comes back (onTime).
+      nprev.play(t);
+      nativePlaying = true; nAnchorT = t; nAnchorAt = performance.now();
+      playing = true;
+      setPlayIcon();
+      return;
+    }
     src = ac.createBufferSource();
     src.buffer = audio;
     src.connect(ac.destination);
@@ -2489,13 +2619,19 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
 
   function pause() {
     stopAt = 0;
+    if (nativePlaying) {
+      nativePlaying = false;
+      t = Math.min(tl?.duration ?? Infinity, nAnchorT + (performance.now() - nAnchorAt) / 1000);
+      nprev?.pause();
+      nprev?.seek(t);
+    }
     if (src) {
       src.onended = null;
       try { src.stop(); } catch { /* already stopped */ }
       src.disconnect();
       src = null;
     }
-    if (playing && ac) t = startT + ac.currentTime - startCtx;
+    if (playing && ac && src) t = startT + ac.currentTime - startCtx;
     playing = false;
     setPlayIcon();
     dirty = true;
@@ -2566,7 +2702,11 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     if (exporting || !tl || !mediaReady) return;
     pacePlayback(now);
     if (firstReel && audio) { firstReel = false; void startPremiere(ui('ed.first-reel')); }
-    if (playing && ac) {
+    if (playing && nativePlaying) {
+      t = Math.min(tl.duration, nAnchorT + (now - nAnchorAt) / 1000);
+      if (stopAt && t >= stopAt) pause();
+      dirty = true;
+    } else if (playing && ac) {
       t = startT + ac.currentTime - startCtx;
       if (t >= tl.duration) {
         pause();
@@ -2583,13 +2723,20 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
       void prepareOverlays(project.overlays, t, true)?.then((ch) => { if (ch) dirty = true; });
     }
     spine.frame();
+    if (ntl) ntl.place(!studio.classList.contains('panel-open') && !studio.classList.contains('full') && overlay.hidden && premiereBar.hidden && !document.querySelector('dialog[open]'));
     if (!dirty) return;
     // A phone that cannot keep 60 fps even at the smallest preview plays a steady 30 instead of an
     // uneven 35–50 (each frame the same length looks smoother than more frames at uneven times).
     if (playing && cap30 && now - lastDrawAt < 30) return;
     lastDrawAt = now;
     dirty = false;
-    render(pctx, t, project, tl, media, drawn);
+    const onPhone = nativeShows();
+    if (nprev) {
+      const r = canvas.getBoundingClientRect(), key = `${r.left}|${r.top}|${r.width}|${r.height}`;
+      if (key !== nRect) { nRect = key; nprev.place(onPhone); } else nprev.show(onPhone);
+      if (onPhone && !nativePlaying && t !== nSeekT) { nSeekT = t; nprev.seek(t); }
+    }
+    if (!onPhone) render(pctx, t, project, tl, media, drawn);
     firstFrameShown();
     if (mediaReady && audio) perfEditor();
     const guides = touch.guides();
@@ -2605,7 +2752,8 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
       const kb = studio.querySelector<HTMLElement>('.mk-key'), on = markKeyAt(project.mark, t) >= 0;
       if (kb && kb.classList.contains('on') !== on) { kb.classList.toggle('on', on); kb.textContent = ui(on ? 'mv.key-remove' : 'mv.key-add'); }
     }
-    timeLabel.textContent = `${clock(t)} / ${clock(tl.duration)}`;
+    const tt = `${clock(t)} / ${clock(tl.duration)}`;
+    if (timeLabel.textContent !== tt) { timeLabel.textContent = tt; nat.bars(); }
     if (!panel.hidden) {
       panelScrub.max = String(tl.duration);
       if (document.activeElement !== panelScrub) panelScrub.value = String(t);
@@ -2812,17 +2960,28 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     try {
       const signal = exporting.signal;
       let coverJpeg: Blob | null = null;
-      const run = (p: typeof path) => exportVideo({
+      // The phone's own engine when it can make this reel (Android 12+, flag nativeStudio); else the web engine.
+      const { nativeExportFor, exportVideoNative } = await import('../native/studio/studioNative');
+      let native = (await nativeExportFor(project, tl!)).ok;
+      const run = (p: typeof path) => native
+        ? exportVideoNative({ project: structuredClone(project), timeline: tl!, audio: audio!, media: [...media], height: quality, signal, onProgress: setProgress, onCover: (b) => { coverJpeg = b; } })
+          .catch((e) => {
+            if (signal.aborted) throw e;
+            reportNative('export', e);
+            native = false; // (the web engine's container, mp4 or webm)
+            return exportVideo({ project: structuredClone(project), timeline: tl!, audio: audio!, media: [...media], path: p, height: quality, signal, onProgress: setProgress, onCover: (b) => { coverJpeg = b; } });
+          })
+        : exportVideo({
         project: structuredClone(project), timeline: tl!, audio: audio!, media: [...media], path: p, height: quality, signal,
         onProgress: setProgress, onCover: (b) => { coverJpeg = b; },
-      });
+        });
       // Some hardware encoders reject a config they claimed to support: retry once in software.
       const blob = await run(path).catch((e) => {
         if (!path.hardware || signal.aborted) throw e;
         console.warn('Hardware encode failed, retrying in software', e);
         return run({ ...path, hardware: false });
       });
-      const ext = path.container;
+      const ext = native ? 'mp4' : path.container;
       const name = `ayah-studio-${n}-${from}${to > from ? `-${to}` : ''}.${ext}`;
       URL.revokeObjectURL(resultUrl);
       resultUrl = URL.createObjectURL(blob);
@@ -2942,6 +3101,8 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     spine.dispose();
     exporting?.abort();
     pause();
+    clearTimeout(nSyncTimer);
+    nprev?.close(); ntl?.close(); nbars?.stop(); barsWatch?.disconnect();
     void ac?.close();
     for (const m of media) disposeMedia(m);
     URL.revokeObjectURL(resultUrl);

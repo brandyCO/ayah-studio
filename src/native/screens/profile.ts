@@ -498,11 +498,14 @@ export function mount(root: HTMLElement): () => void {
       guest ? null : bandBtn(shirtK, tp.on(() => { haptic(6); location.hash = '#/me/wardrobe'; }), mpt('mp.wardrobe')),
       bandBtn(gearK, tp.on(() => { location.hash = '#/me/settings'; }), t('me.settings')));
     const kids = await profileKids(tp, L, p, { mine: true, guest, heroK, W, change: (next) => { prof = next; scr.paint(); }, refresh: () => void load(), paint: () => scr.paint() });
+    const fam = guest ? null : await (await import('./familyCard')).familyCard(tp, L); // Family (13 and up), behind its switch
+    // right under your name, before numbers and settings: a cheer waiting is seen without scrolling
+    if (fam) kids.splice(1, 0, colN({ k: 'famBox', p: [14, SIDE, 0, SIDE] }, fam));
     if (!guest) kids.push(colN({ k: 'more', gap: 12, p: [SEC, SIDE, 0, SIDE] }, listRow(L, tp, 'stats', mpt('mp.stats'), '#/me/stats'), listRow(L, tp, 'lib', mpt('mp.lib'), '#/me/library')));
     return { top, bg: L.bg, body: colN({ gap: 0, p: [0, 0, 140, 0] }, ...kids) };
   };
   void warmLevel().catch(() => {});
-  const scr = surface('me', root, build, ['journey-changed', 'sync-arrived', 'theme-changed', 'notifs-changed', 'rank-cache', 'my-look', 'room-look', 'garden-changed', 'cards-changed']);
+  const scr = surface('me', root, build, ['journey-changed', 'sync-arrived', 'theme-changed', 'notifs-changed', 'rank-cache', 'my-look', 'room-look', 'garden-changed', 'cards-changed', 'fam-changed']);
   void load();
   // The room and the wardrobe drawn while the phone is idle, so their doors open at once (Marwan 2026-12-07).
   void import('../../quiet').then((q) => q.whenQuiet(() => {

@@ -150,12 +150,14 @@ const OWN = { own: '.fg-actor', quiet: '.fg-actor, .fg-lay, .flame, .chest, .spa
 let nativeOff: (() => void) | null = null;
 // Screens laid out by the phone from the app's own data (docs/native.md): the router builds no web screen for them.
 const KIT = () => hasPlugin('NativeUi') || !!(globalThis as { __nui?: unknown }).__nui;
+const classDoor = () => import('./native/screens/classDoor').then((m) => m.door()); // Monaya Class (docs/class.md)
 const BUILDERS: Record<string, () => Promise<{ mount(root: HTMLElement, at?: string): () => void }>> = {
   goals: () => import('./native/screens/goals'),
   me: () => import('./native/screens/profile'),
   news: () => import('./native/screens/news'),
   notifications: () => import('./native/screens/notifications'),
   ranks: () => import('./native/screens/ranks'),
+  class: classDoor, cj: classDoor,
   drafts: () => import('./native/screens/drafts'),
   hadith: () => import('./native/screens/hadith'),
   season: () => import('./native/screens/season'),
@@ -165,6 +167,7 @@ const BUILDERS: Record<string, () => Promise<{ mount(root: HTMLElement, at?: str
   translation: () => import('./native/screens/translation').then((m) => ({ mount: (r: HTMLElement) => m.mount(r, 1), mountReader: m.mount })),
   'me:widgets': () => import('./native/screens/widgetsPage'),
   'me:devoted': () => import('./native/screens/devoted'),
+  'me:family': () => import('./native/screens/familyEntry').then((m) => m.load()),
   'me:settings': () => import('./native/screens/settings').then((m) => ({ mount: (r: HTMLElement, at?: string) => m.mountSettings(r, at) })),
   ...Object.fromEntries(['streak', 'level', 'stats', 'badges', 'library', 'prayer', 'room', 'wardrobe'].map((k) => [`me:${k}`, () => import('./native/screens/mePages').then((m) => ({ mount: (r: HTMLElement) => m.mountPage(r, k) }))])),
 };
@@ -174,7 +177,7 @@ const FRAME_TAB: Record<string, 'goals' | 'me' | 'ranks'> = { season: 'me', goal
 // Full pages opened over a tab (News, Mail, a hadith and My hadiths, the room, the wardrobe): no tab bar on them, and the
 // player and the reader's bars step aside while they show, as under the rival page and the shop (QA 8 Dec: the bars
 // showed over them with a recitation playing). Back returns to the screen they were opened from (backButton.ts).
-const FULL = new Set(['news', 'notifications', 'hadith', 'me:room', 'me:wardrobe', 'me:devoted']);
+const FULL = new Set(['news', 'notifications', 'hadith', 'class', 'cj', 'me:room', 'me:wardrobe', 'me:devoted', 'me:family']);
 const fullHash = (h: string) => { const [, v, a] = h.split('/'); return FULL.has(v) || (v === 'me' && FULL.has(`me:${a}`)); };
 const frameTab = (k: string) => (FULL.has(k) ? undefined : FRAME_TAB[k] ?? (k.startsWith('me:') ? 'me' : undefined));
 const builder = (k: string) => {
@@ -238,6 +241,12 @@ async function route() {
     history.replaceState(null, '', '#/kids');
     return void route();
   }
+  // A family's invite link (13 and up): the family's own screen, which opens the invite (native/screens/familyNative.ts).
+  if (view === 'fj') {
+    try { sessionStorage.setItem('famOpen', `join:${a ?? ''}`); } catch { /* private window */ }
+    history.replaceState(null, '', '#/me/family');
+    return void route();
+  }
   if (view === 'kids') clearPass();
   markRoute(location.hash); // anonymous screen counts (src/usage.ts)
   // Listening carries on across screens, but not into the studio (its own sound) or the Kids space.
@@ -288,7 +297,7 @@ async function route() {
   // A phone-drawn tab screen has its frame (the bar the phone draws its own from) in the first frame, before its code
   // has loaded: after a restart that took seconds and the phone's bar went away meanwhile (QA 2026-12-07).
   const fk = !KIT() ? '' : view === 'me' && (a === 'goals' || a === 'challenges') ? 'goals' : view === 'me' ? (!a ? 'me' : !b ? `me:${a}` : '')
-    : view === 'ranks' ? (a ? '' : 'ranks') : ['goals', 'news', 'notifications', 'hadith', 'season'].includes(view) ? view : '';
+    : view === 'ranks' ? (a ? '' : 'ranks') : ['goals', 'news', 'notifications', 'hadith', 'season', 'class', 'cj'].includes(view) ? view : '';
   const ft = fk && BUILDERS[fk] ? frameTab(fk) : undefined;
   if (ft && !screen.querySelector(':scope > nav.tabbar')) screen.append(tabBar(ft));
   if (tabKey) shownTab = tabKey;
@@ -402,6 +411,8 @@ async function route() {
     } else if (view === 'hadith') {
       // A prayer notification's hadith (#/hadith/{id}) or My hadiths (#/hadith).
       { const b = builder('hadith'); c = b ? (await b()).mount(screen, String(Number(a) || 0)) : await (await import('./ui/hadith')).showHadith(screen, Number(a) || 0); }
+    } else if (view === 'class' || (view === 'cj' && a)) {
+      c = (await (builder('class') ?? classDoor)()).mount(screen, view === 'cj' ? `t:${a}` : a || '');
     } else if (view === 'notifications') {
       { const b = builder('notifications'); c = b ? (await b()).mount(screen) : await (await import('./ui/notifications')).showNotifications(screen); }
     } else if (view === 'drafts') {
@@ -564,6 +575,8 @@ setTimeout(() => void import('./ui/seasonCard').then((m) => m.initSeason()), 250
 setTimeout(() => void import('./data/devotedBoot').then((m) => m.initDevoted()), 3000);
 // Ranks: the day's checked totals go to the server when they change (signed in with Google only).
 later(() => void import('./together/ranks').then((m) => m.watchRanks()));
+// Monaya Class (together/cls.ts), behind its switch: marks waiting to go out, what a teacher or a student should be told.
+later(() => { if (import.meta.env.VITE_CLASS === '1' || localStorage.getItem('flag:class') === 'on') void import('./native/screens/classDoor').then((m) => m.notes()); });
 // The phone short of memory (Sentry AYAH-STUDIO-P: Android killed the page for memory while it was on screen): the
 // still pictures of tabs left go first, then (critical, or far down the list in the background) the screens kept
 // hidden, which are built again when their tab is tapped. Leaving the app (20) keeps them, so coming back stays instant.

@@ -2853,6 +2853,18 @@ duas/reflections section in Me.
       (`moments/chestScene.ts`: celebrate.css layout as numbers, chest.ts's SVG layers, prizes drawn from their own SVG);
       shared drawing in `moments/draw.ts`. Then the streak (`moments/streakScene.ts`) and the power-up / level up (`moments/powerScene.ts`). Then every other moment: hifz tier-ups, app icons and flames (`moments/badgeScene.ts`), the Monday reveal and overtake (`moments/rankScene.ts`), gift opening (`moments/giftScene.ts`; pieces as data, framed avatars drawn from the frame's pieces, `framedAvatar()`), the unlock moments (`moments/unlockScene.ts`, the piece's drawings as SVG strings from `unlockArt()`) and the league welcome (`moments/welcomeScene.ts`). The converter (`momentCelebrate.ts` and the `moment*.ts` readers) is gone; a moment the phone cannot play shows nothing there. Bench `bench/nwelcome.html`, `bench/nmoment.html?k=shop|room|wardrobe`
 
+- [ ] M37 **Family for 13 and up** (owner 2026-12-24; ships with the public launch, free at first; server + rules:
+      `docs/family-server.md`, migration `20261224100000_family.sql`, live only on his go). Behind a switch: `VITE_FAMILY=1`
+      at build (android.yml input `family`) or localStorage `flag:family` = on. ≤ 6 people, each joins on their own phone by
+      link (`#/fj/{token}`) or 6-digit code; sharing is off until each person turns it on. Screens on the native kit only
+      (`#/me/family`): the family standing together + the week of each (`familyNative.ts`), make / join / invite / settings
+      (`familyFlows.ts`), a cheer or a du'a from fixed lists, acted by both characters (`familyCheer.ts`), recite for your
+      family + the album (`familyRecite.ts`: recorded, listened back, sent; never voice-checked), the Friday report with a
+      gentle quiet week (`familyReport.ts`), a card on Me (`familyCard.ts`). People drawn by `peopleParts.ts` (reusable for the
+      teacher's class). Data `src/together/fam.ts` (kept on the phone, sends wait offline), bell + reminder `famNotes.ts`.
+      Strings `src/i18n/family.ts`, English and Arabic only for now (owner). Checks: `scripts/family-check.mjs OUT [lang=ar]
+      [dark=0] [only=…]` (dev server on 5199, a stand-in server), emulator rig in the Automater repo (`family-qa/`)
+
 ### Phase 9 — Learn: the juz gardens (owner request 2026-11-02)
 Ideas doc: Claude Doc "Kids space: ideas to grow it" (section "Learn tab: the juz gardens").
 - [x] Tab bar **Read · Learn · Create · Me**: Listen left the bar (▶ in the mushaf's top bar `mushaf.listen`, ▶ on a
@@ -3200,6 +3212,12 @@ Ideas doc: Claude Doc "Kids space: ideas to grow it" (section "Learn tab: the ju
       `20261222110000_rank_farm_flags.sql`, pgTAP `rank_farm_flags.test.sql`. **Hadith level** on your own profile (once a
       hadith was met): Met / Understood / By heart / Lived of the Forty (`src/data/hadithLevel.ts`, owned by the courses
       thread; tap → the card album)
+- [ ] **Monaya Class** (owner 2026-12-24; `docs/class.md`): a teacher's Quran class on the phone's kit, offline first. Under-13
+      students are a nickname and marks the teacher keeps (no account); 13+ join with a code, share only if they say so and can
+      send a recording (14 days). Fixed lines only, no ranking, no machine marking. Behind `VITE_CLASS=1` / `flag:class`;
+      selling through the stores behind `class_selling()` (off). English + Arabic for now. Migration
+      `20261224400000_class.sql`, pgTAP `class.test.sql` (135), `scripts/check-class.mjs`. In the next test app
+      (owner 2026-12-25; android.yml input `class`)
 
 ## Repository layout (target)
 

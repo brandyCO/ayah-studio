@@ -71,7 +71,7 @@ export async function scheduleSeasonReminders(): Promise<void> {
 
 // --- the first-day teaser ---
 /** A new user: today is the only day the app was opened (after the account's days were merged in). */
-const busy = () => !!document.querySelector('dialog[open], .rw, .cel, .ul, .gd') || document.body.classList.contains('guiding') || !!localStorage.getItem('obProgress') || /^#\/(reel|kids)/.test(location.hash) || document.hidden;
+const busy = () => !!document.querySelector('dialog[open], .rw, .cel, .ul, .gd') || document.body.classList.contains('guiding') || !!localStorage.getItem('obProgress') || /^#\/(reel|kids|class|cj)/.test(location.hash) || document.hidden;
 
 /** The week's gifts are on screen, or today's calendar is still to pop up (it goes first). */
 const giftsAhead = () => Promise.all([

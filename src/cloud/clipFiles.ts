@@ -31,6 +31,11 @@ export async function removeMyClipFiles(sb: SupabaseClient): Promise<void> {
   }
 }
 
+/** Every file of this account, before the account goes: one kind failing never keeps the other. */
+export async function removeMyFiles(sb: SupabaseClient): Promise<void> {
+  await Promise.all([removeMyClipFiles(sb), import('../together/fam').then((m) => m.removeMyFamilyFiles()), import('../together/clsRec').then((m) => m.removeMyClassFiles())].map((p) => p.catch(() => {})));
+}
+
 /** A clip's sound for a teacher: the file, or (clips shared before files) the base64 kept in the table. */
 export async function clipPcm(sb: SupabaseClient, c: { path?: string | null; audio?: string | null }): Promise<Uint8Array<ArrayBuffer> | null> {
   if (c.path) {

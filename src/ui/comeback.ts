@@ -42,7 +42,7 @@ export async function showComeback() {
   waitingStill = true;
   const still = await whenStill().finally(() => { waitingStill = false; });
   if (!still || !comebackDue(now)) return;
-  if (/^#\/(reel|kids|rc|rb|rf|bp|t)(\/|$)/.test(location.hash) || document.querySelector('dialog[open], .cel')) return;
+  if (/^#\/(reel|kids|class|cj|rc|rb|rf|bp|t)(\/|$)/.test(location.hash) || document.querySelector('dialog[open], .cel')) return;
   set('comebackSeen', dayKey(now));
   const [{ wallet }, { levelOf, myXp }] = await Promise.all([import('../data/garden'), import('../data/xp')]);
   const light = wallet(), badges = Object.keys(earnedBadges()).length, xp = myXp();

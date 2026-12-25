@@ -29,7 +29,11 @@ export async function learnRoute(screen: HTMLElement, a?: string, b?: string, c?
   }
   if (a === 'page') return (await import('./pageMemory')).showPageDrill(screen, b ?? '1');
   if (a === 'cards') return (await import('./hadithAlbum')).showHadithAlbum(screen);
-  if (a === 'review') return (await import('./harakatReview')).showHarakatReview(screen);
+  if (a === 'review') {
+    if ((await import('../voiceCheck')).VOICE_CHECK) return (await import('./harakatReview')).showHarakatReview(screen);
+    location.replace('#/learn'); // the harakat check is not in public builds yet
+    return () => {};
+  }
   if (!a) return pathOf(screen);
   return (await import('./learnPath')).showPath(screen);
 }

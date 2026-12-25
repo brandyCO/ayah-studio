@@ -178,6 +178,35 @@ function highlightAt(a: TimedAyah, ev: TimedEvent, t: number, color: string): Hi
   return null;
 }
 
+/** When each token of the event's lines starts being recited (reading order), for the 'recite'
+ *  effect. Only real word timings (rule 8): without them, null (the words then come in one by one). */
+function wordStarts(a: TimedAyah, ev: TimedEvent): number[] | null {
+  if (!a.seq || !ev.ar.counts) return null;
+  const first = new Map<number, number>();
+  for (const r of a.seq) if (r[1] >= ev.start - 0.05 && !first.has(r[0])) first.set(r[0], r[1]);
+  const out: number[] = [];
+  let idx = ev.first, last = ev.start;
+  ev.ar.lines.forEach((line, li) => {
+    const n = line.split(' ').filter(Boolean).length;
+    for (let k = 0; k < n; k++) {
+      if (k < ev.ar.counts![li]) { last = Math.max(last, first.get(idx) ?? last); idx++; }
+      out.push(last);
+    }
+  });
+  return out;
+}
+
+/** 'recite': the translation is uncovered at the pace of the recitation (its words spread evenly from
+ *  the first recited word to the last), never ahead of the reciter. Pacing only: a translation's words
+ *  do not match the Arabic one to one, so this is never shown as word sync. */
+function enPacing(lines: string[], ar: number[] | null, start: number, end: number): number[] | null {
+  if (!ar || !ar.length) return null;
+  const a = Math.max(start, ar[0]), z = Math.min(end - 0.6, ar[ar.length - 1]);
+  if (z <= a) return null;
+  const n = lines.reduce((s, l) => s + l.split(' ').filter(Boolean).length, 0);
+  return Array.from({ length: n }, (_, i) => a + ((z - a) * i) / Math.max(1, n - 1));
+}
+
 function ayahAt(tl: Timeline, t: number): TimedAyah | null {
   return tl.ayat.find((a) => t >= a.start && t < a.end) ?? null;
 }
@@ -422,6 +451,41 @@ function drawMark(ctx: CanvasRenderingContext2D, m: Mark, box: { y: number; h: n
 }
 
 /** `media[i]` is the decoded background of `project.scenes[i]` (missing while loading: black). */
+/** What text shows at t and where (before any move by the user): the ayah's event, the translation (its
+ *  own or a whole-ayah page) and the top of the Arabic, the translation and the name + reference. Pure;
+ *  shared by render() and the phone's own renderer (src/native/studio/reelSpec.ts), so both place text alike. */
+export function textPlaces(t: number, project: Project, tl: Timeline) {
+  const k = TEXT_POS[project.textPos] ?? 0.5;
+  const lay = tl.layout;
+  const ayah = ayahAt(tl, t);
+  const ev = ayah ? itemAt(ayah.events, t) : null;
+  const page = ayah && !ev?.en ? itemAt(ayah.enPages, t) : null;
+  const en: (Fit & { start: number; end: number }) | null = ev?.en ? { ...ev.en, start: ev.start, end: ev.end } : page;
+  const arH = (x: Fit) => x.lines.length * x.size * AR_LINE;
+  const enH = (x: Fit) => x.lines.length * x.size * EN_LINE;
+  const place = (top: number, bottom: number, h: number) => top + (bottom - top - h) * k;
+
+  // Where the text goes. "Below": Arabic, translation and surah name are one block, the name last;
+  // between ayat it keeps the place of the text last (or next) shown, so it never jumps. Otherwise
+  // text that belongs together (Arabic + its own translation) is placed as one block.
+  let arTop = 0, enTop = 0, titleTop = lay.title;
+  if (project.titlePos === 'below') {
+    const ref = ev ? { ar: ev.ar, en } : nearestText(tl, t);
+    const T = titleBlock(project.titleSize, project.surahName !== false);
+    const hA = arH(ref.ar), hE = ref.en ? enH(ref.en) + 30 : 0;
+    arTop = place(lay.text.top, lay.title + T, hA + hE + 30 + T);
+    enTop = arTop + hA + 30;
+    titleTop = arTop + hA + hE + 30;
+  } else if (ev && ev.en) {
+    arTop = place(lay.ar.top, lay.en.bottom, arH(ev.ar) + 30 + enH(ev.en));
+    enTop = arTop + arH(ev.ar) + 30;
+  } else {
+    if (ev) arTop = place(lay.ar.top, lay.ar.bottom, arH(ev.ar));
+    if (en) enTop = place(lay.en.top, lay.en.bottom, enH(en));
+  }
+  return { ayah, ev, en, page, arTop, enTop, titleTop };
+}
+
 export function render(ctx: CanvasRenderingContext2D, t: number, project: Project, tl: Timeline, media: (BackgroundMedia | undefined)[], info?: RenderInfo) {
   setFrame(project.format);
   ctx.save();
@@ -491,32 +555,9 @@ export function render(ctx: CanvasRenderingContext2D, t: number, project: Projec
   const k = TEXT_POS[project.textPos] ?? 0.5;
 
   const lay = tl.layout;
-  const ayah = ayahAt(tl, t);
-  const ev = ayah ? itemAt(ayah.events, t) : null;
-  const page = ayah && !ev?.en ? itemAt(ayah.enPages, t) : null;
-  const en: (Fit & { start: number; end: number }) | null = ev?.en ? { ...ev.en, start: ev.start, end: ev.end } : page;
+  const { ayah, ev, en, arTop, enTop, titleTop } = textPlaces(t, project, tl);
   const arH = (x: Fit) => x.lines.length * x.size * AR_LINE;
   const enH = (x: Fit) => x.lines.length * x.size * EN_LINE;
-  const place = (top: number, bottom: number, h: number) => top + (bottom - top - h) * k;
-
-  // Where the text goes. "Below": Arabic, translation and surah name are one block, the name last;
-  // between ayat it keeps the place of the text last (or next) shown, so it never jumps. Otherwise
-  // text that belongs together (Arabic + its own translation) is placed as one block.
-  let arTop = 0, enTop = 0, titleTop = lay.title;
-  if (project.titlePos === 'below') {
-    const ref = ev ? { ar: ev.ar, en } : nearestText(tl, t);
-    const T = titleBlock(project.titleSize, project.surahName !== false);
-    const hA = arH(ref.ar), hE = ref.en ? enH(ref.en) + 30 : 0;
-    arTop = place(lay.text.top, lay.title + T, hA + hE + 30 + T);
-    enTop = arTop + hA + 30;
-    titleTop = arTop + hA + hE + 30;
-  } else if (ev && ev.en) {
-    arTop = place(lay.ar.top, lay.en.bottom, arH(ev.ar) + 30 + enH(ev.en));
-    enTop = arTop + arH(ev.ar) + 30;
-  } else {
-    if (ev) arTop = place(lay.ar.top, lay.ar.bottom, arH(ev.ar));
-    if (en) enTop = place(lay.en.top, lay.en.bottom, enH(en));
-  }
 
   // Moved / scaled by the user: the block (Arabic, translation, and the surah name when it sits below)
   // keeps inside the text area and never gets smaller than the legible minimum (rule 6).
@@ -634,13 +675,15 @@ export function render(ctx: CanvasRenderingContext2D, t: number, project: Projec
     drawOverlays(ctx, t, project.overlays, [...tAvoid, tShown], tRegion, info?.overlays);
   }
 
+  let arWords: number[] | null = null;
   posedText(() => {
   // Ayah text: each event shows from its first recited word until the next (word-timed).
   if (ev) {
     setTextShadow(ctx, colors.ar);
     const hl = project.highlight && ayah ? highlightAt(ayah, ev, t, colors.hl ?? '#f2c46b') : null;
     const tajweed = project.tajweed && ayah ? tajweedLines(ayah.words, ev.first, ev.ar.counts, ayah.tajweed) : null;
-    drawText(ctx, fx, ev, t, { lines: ev.ar.lines, size: ev.ar.size, lh: AR_LINE, top: arTop, font: FONT_AR, dir: 'rtl', color: colors.ar, opacity: 1, hl, tajweed, breath: cine ? breathAt(tl.breath, t) : 0 });
+    arWords = fx === 'recite' && ayah ? wordStarts(ayah, ev) : null;
+    drawText(ctx, fx, ev, t, { lines: ev.ar.lines, size: ev.ar.size, lh: AR_LINE, top: arTop, font: FONT_AR, dir: 'rtl', color: colors.ar, opacity: 1, hl, tajweed, words: arWords, breath: cine ? breathAt(tl.breath, t) : 0 });
   }
   });
   if (en) {
@@ -648,7 +691,7 @@ export function render(ctx: CanvasRenderingContext2D, t: number, project: Projec
     setTextShadow(ctx, colors.en);
     // Synced meanings are English; a whole-ayah translation runs in its own direction (e.g. Urdu).
     const dir = project.translationMode === 'words' ? 'ltr' : tl.translation.dir;
-    const drawEn = () => drawText(ctx, fx, en, t, { lines: en.lines, size: en.size, lh: EN_LINE, top: enTop, font: lay.enFont, dir, color: colors.en, opacity: 0.92 });
+    const drawEn = () => drawText(ctx, fx, en, t, { lines: en.lines, size: en.size, lh: EN_LINE, top: enTop, font: lay.enFont, dir, color: colors.en, opacity: 0.92, words: enPacing(en.lines, arWords, en.start, en.end) });
     // Moved on its own: drawn straight onto its own place (the block's move is already in it).
     if (enPose !== IDENTITY && enBox && enShown) mapped(enBox, enShown, drawEn);
     else posedText(drawEn);

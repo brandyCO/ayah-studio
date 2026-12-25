@@ -1,6 +1,7 @@
 // Parent gate (docs/kids.md, open question 1): a sum of two numbers between 11 and 19, typed in.
 // Guards leaving the Kids space, its settings and anything that leads out of it. A wrong answer
 // gives a new sum. Resolves true only for the right answer.
+import './kids.css';
 import { h } from './dom';
 import { t } from '../i18n';
 import '../i18n/late'; // the English strings outside the first page

@@ -3,7 +3,7 @@
 // once per key, and characters stood where the phone put their slots. A builder only writes its tree.
 import { sheetsOpen } from '../kit';
 import '../../ui/me.css';
-import { Ui as NUi, art, artOf, colN, dropArt, hasArt, loadKept, placeFields, row, safe, txt, uiFont, uiFontFor, type FieldSpec, type N, type Surface } from '../nativeUi';
+import { Ui as NUi, art, artOf, canvasMeasure, colN, dropArt, hasArt, lay, loadKept, placeFields, row, safe, txt, uiFont, uiFontFor, type FieldSpec, type N, type Surface } from '../nativeUi';
 const safeTop = () => safe().t;
 import { stageActor, type StageActor } from '../stageActor';
 import { dpr } from '../stage';
@@ -56,10 +56,12 @@ export function look(): Look {
 
 const made = new Map<string, Promise<string>>();
 /** A text field's box is known by its outline alone: it is drawn at least 3:1 against what is round it (WCAG 1.4.11), and a
- *  box drawn without one gets one. A field showing focus in the accent keeps it. */
+ *  box drawn without one gets one. A field showing focus in the accent keeps it; one laid over boxes of its own (a code's
+ *  six) says so with a border of 0. */
 function outlineFields(n: N | undefined, ids: Set<string>, c: string, accent: string) {
   if (!n) return;
-  if (n.id && ids.has(n.id) && n.bd?.[1] !== accent) n.bd = [Math.max(1.5, Number(n.bd?.[0] ?? 0)), c];
+  if (n.id && ids.has(n.id) && n.bd?.[0] === 0) delete n.bd;
+  else if (n.id && ids.has(n.id) && n.bd?.[1] !== accent) n.bd = [Math.max(1.5, Number(n.bd?.[0] ?? 0)), c];
   for (const k of n.kids ?? []) outlineFields(k as N, ids, c, accent);
 }
 /** A line icon of the app (icons.ts) in a colour, sent once. */
@@ -289,6 +291,7 @@ export interface Built {
   /** The body slides in from the end (1) / start (-1) side while the old one leaves (a next step). */ slide?: 1 | -1;
   /** With `slide`: the old body falls back (a third of the way, smaller, fading) under the new one, like a stack of
    *  full-screen steps (Devoted's joining steps). */ depth?: boolean;
+  /** Called right before this drawing goes to the phone (a character steps in front of the picture it leaves out). */ before?: () => void;
   /** A character already standing glides to its new place and size over this many ms (it does not jump). */ glide?: number;
   /** How it comes in on its first show (default by its sid, `ENTER`). */ enter?: Enter }
 type Enter = 'push' | 'up' | 'fade' | 'none';
@@ -454,6 +457,15 @@ function opened(sid: string) {
   navAt = Infinity; // once per change of address
   if (ms > 0) void import('../../speedBudget').then((m) => m.perfBudget('screen', sid, ms)).catch(() => {});
 }
+/** The phones' scroll ends where the body ends, behind the dock: a dock made with this has its page leave room for it, so
+ *  the last thing on the page can always be scrolled clear of the buttons (Family's last choice of age lay behind them). */
+const roomy = new WeakSet<N>();
+export const keepsRoom = (dock: N): N => { roomy.add(dock); return dock; };
+let cx: CanvasRenderingContext2D | null = null;
+function bodyOf(b: Built): N {
+  if (!b.dock || !roomy.has(b.dock) || !(cx ??= document.createElement('canvas').getContext('2d'))) return b.body;
+  return colN({ gap: 0 }, b.body, colN({ k: 'room', h: Math.ceil(lay(b.dock, innerWidth, canvasMeasure(cx), dir() === 'rtl').h) }));
+}
 export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look) => Promise<Built>, events: string[],
   onField?: (fid: string, value: string, submit: boolean) => void): Screen {
   const born = ++surfSeq;
@@ -468,7 +480,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
   // the characters standing in the dock itself (never cut by it)
   let dockIds = new Set<string>();
   const idsOf = (n: N | null | undefined, out: Set<string>) => { if (!n) return out; if (n.id) out.add(n.id); for (const k of n.kids ?? []) idsOf(k, out); return out; };
-  const surfaceOf = (b: Built, L: Look): Surface => (dockIds = idsOf(b.dock, new Set()), { sid, x: 0, y: 0, w: innerWidth, h: 0, scroll: true, bg: b.bg ?? L.bg, top: b.top ? { ...b.top, id: b.top.id ?? '__top' } : undefined, body: b.body, dock: b.dock ? { ...b.dock, id: b.dock.id ?? '__dock' } : undefined, dockB: b.dockB ?? 0, at: b.at,
+  const surfaceOf = (b: Built, L: Look): Surface => (dockIds = idsOf(b.dock, new Set()), { sid, x: 0, y: 0, w: innerWidth, h: 0, scroll: true, bg: b.bg ?? L.bg, top: b.top ? { ...b.top, id: b.top.id ?? '__top' } : undefined, body: bodyOf(b), dock: b.dock ? { ...b.dock, id: b.dock.id ?? '__dock' } : undefined, dockB: b.dockB ?? 0, at: b.at,
     grad: b.sky ? { y0: 0, y1: Math.max(innerHeight, 1200), stops: b.sky } : undefined });
   async function paint() {
     if (gone) return;
@@ -558,6 +570,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       const side = dir() === 'rtl' ? -1 : 1;
       if (!shown && enter === 'push') s.x = side * innerWidth;
       if (!shown && (enter === 'fade' || enter === 'up')) s.op = 0; // never one opaque frame before the move (QA run 153)
+      if (shown) b.before?.();
       const res = shown ? await ui().update(b.slide ? { ...s, slide: b.slide, ...(b.depth ? { depth: true } : {}) } : s) : await ui().show({ ...s, dpr: dpr(), rtl: dir() === 'rtl' });
       if (!shown) opened(sid);
       if (!shown && entered === null) {

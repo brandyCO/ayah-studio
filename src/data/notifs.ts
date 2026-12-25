@@ -22,10 +22,12 @@ import { scheduleInexact } from '../inexactNotes';
 export type NGroup = 'win' | 'friend' | 'league' | 'news';
 export const GROUPS: NGroup[] = ['win', 'friend', 'league', 'news'];
 export type NType =
+  | 'clsHeard' | 'clsCheer' | 'clsPortion' | 'clsReady' | 'clsRec' | 'clsJoin'
   | 'goal' | 'weekGoal' | 'all' | 'weekAll' | 'badge' | 'pieces' | 'level' | 'fire' | 'chestCh' | 'pact' | 'gift'
   | 'follow' | 'ask' | 'challenge' | 'chNoAnswer' | 'gesture' | 'cheer' | 'feat'
   | 'passed' | 'passedBy' | 'lastHours' | 'result' | 'prize'
-  | 'kahf' | 'season';
+  | 'kahf' | 'season'
+  | 'famCheer' | 'famDua' | 'famGoal' | 'famBack' | 'famAmeen' | 'famJoin' | 'famLeft' | 'famRec' | 'famFav' | 'famRep';
 export interface NEntry {
   /** Stable key of the event: the same event is never added twice. */ k: string;
   g: NGroup; ty: NType; at: string;
@@ -120,6 +122,11 @@ const rankKept = (): Record<string, unknown> | null => {
 };
 type Row = { name?: string | null; pid?: string | null; me?: boolean };
 
+/** Adds an entry unless it is there already, or was deleted. */
+export type Put = (e: Omit<NEntry, 'at'> & { at?: string }) => void;
+/** What a feature with its own data adds (Family: src/together/famNotes.ts); it joins once its code is loaded. */
+export const moreNotifs: ((put: Put) => void)[] = [];
+
 let busy = false;
 let lastRun = 0;
 /** Adds what happened since the last look. Cheap: runs at most once a second. */
@@ -134,7 +141,7 @@ export function collectNotifs(force = false): NEntry[] {
     const g = gone();
     const first = !localStorage.getItem(LOG);
     const add: NEntry[] = [];
-    const put = (e: Omit<NEntry, 'at'> & { at?: string }) => {
+    const put: Put = (e) => {
       if (have.has(e.k) || g[e.k]) return;
       have.add(e.k);
       add.push({ ...e, at: e.at && e.at <= iso ? e.at : iso });
@@ -215,6 +222,8 @@ export function collectNotifs(force = false): NEntry[] {
     const days = rm.start ? Math.ceil((rm.start.getTime() - now.getTime()) / 864e5) : 0;
     if (days > 0 && days <= 30) put({ k: `ns:${rm.year}`, g: 'news', ty: 'season', d: { n: days } });
 
+    for (const f of moreNotifs) f(put);
+
     if (!add.length) return [];
     // The very first look: what was already there is not news (kept as read, so the history starts full).
     if (first) for (const e of add) e.r = 1;
@@ -237,8 +246,9 @@ async function phone(add: NEntry[]) {
   const sent = read<{ d: string; n: number }>(SENT, { d: today, n: 0 });
   if (sent.d !== today) { sent.d = today; sent.n = 0; }
   if (sent.n >= 3) return;
-  // Wins that are goal notes already have their own note (ui/nudges.ts).
-  const pick = add.filter((e) => p.phone[e.g] && e.ty !== 'goal' && e.ty !== 'weekGoal' && e.ty !== 'all')
+  // Wins that are goal notes already have their own note (ui/nudges.ts), and so has the family's report (famNotes.ts) and the
+  // class (together/clsCheck.ts).
+  const pick = add.filter((e) => p.phone[e.g] && !e.ty.startsWith('cls') && e.ty !== 'goal' && e.ty !== 'weekGoal' && e.ty !== 'all' && e.ty !== 'famRep')
     .sort((a, b) => ORDER.indexOf(a.g) - ORDER.indexOf(b.g));
   if (!pick.length) return;
   const { notifText } = await import('../ui/notifText');
