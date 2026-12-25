@@ -123,7 +123,7 @@ export class SuitMover {
     };
     arm(0); arm(1);
     // ---- its own bones go with theirs; what hangs follows, with a little will of its own
-    const was = this.was ?? P, K = this.ch, p: Params = {}, own: Record<string, V3[]> = {}, N = { t, C, P, p, K, F, L: own, beats, now, breath: br };
+    const was = this.was ?? P, K = this.ch, p: Params = {}, own: Record<string, V3[]> = { ...lines }, N = { t, C, P, p, K, F, L: own, beats, now, breath: br };
     const goes = (k: string) => { const q = F.own[k], M = P[q.on]; if (M) P[k] = mat(M, place(M, F.rests[q.on], q.at)); };
     for (const k in F.own) goes(k);
     play.will?.(N);
@@ -141,7 +141,8 @@ export class SuitMover {
     // (pressed down over his feet he widens, stretched he narrows)
     const tall = 1 - C.press, w1 = 1 + C.press * 0.7, ox = P.pelvis[9], base = G - C.up, put = (q: ArrayLike<number>): V3 => [ox + (q[0] - ox) * w1, base + (q[1] - base) * tall, q[2]], still = (k: string) => k === 'world' || F.own[k]?.on === 'world';
     const links = Object.keys(F.chains).flatMap((k) => K[k].m), names = [...BODY, ...Object.keys(F.own)], bones = [...names.map((k) => P[k]), ...links].map((m, i) => { const o = (this.out[i] ??= new Float64Array(12)); if (i < names.length && still(names[i])) { o.set(m); return o; } const q = put([m[9], m[10], m[11]]); for (let j = 0; j < 9; j++) o[j] = m[j] * (j < 3 ? w1 : j < 6 ? tall : 1); o[9] = q[0]; o[10] = q[1]; o[11] = q[2]; return o; });
-    for (const l in lines) lines[l] = lines[l].map(put); Object.assign(lines, own);
+    // (its hooks may have moved an arm: that is his, and pressed with him)
+    for (const l in lines) { lines[l] = own[l].map(put); delete own[l]; } Object.assign(lines, own);
     this.moved = { bones, lines, p };
   }
   private out: Mat[] = [];

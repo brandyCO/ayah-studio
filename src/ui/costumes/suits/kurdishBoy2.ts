@@ -5,10 +5,10 @@
 import { inside, line, poly, soften, type P2, type P3 } from '../../costume3d';
 import { HEAD_D } from '../common';
 import { HEAD, acting, deepLathe, mouthAt, type Art, type Costume, type Play, type Move, type Now, type Piece, type Pose } from '../kit/build';
-import { Frame, flat, soft, type Stance, type SuitPose } from '../kit/frame';
+import { Frame, bentTo, flat, joint, mul, soft, type Stance, type SuitPose } from '../kit/frame';
 import { bareDeep, bareFace, clothCuff } from '../kit/parts';
 import { cuffLine, elbowFolds, inkArm } from '../kit/stuff';
-import { mat, place, type Mat, type V3 } from '../../rig/skeleton';
+import { expR, mat, place, type Mat, type V3 } from '../../rig/skeleton';
 import { reach, type Reach } from '../kit/real';
 import { onFloor } from '../kit/steps';
 import { EYELET, KNEE, LACE, LOOP_LONG, laceArt, loopArt, kneelAt, kneelBones, kneelLegs, sitLegs } from './boyLegs';
@@ -108,6 +108,17 @@ function lags(t: number, head: Mat): { y: number; r: number } {
   Object.assign(h, { t, hy: y, hr: r }); const most = (v: number, lo: number, hi: number) => (v > 0 ? hi * Math.tanh(v / hi) : -lo * Math.tanh(-v / lo));
   return { y: most(h.y, 13, 9), r: most(-h.r, 9, 9) };
 }
+/** Which legs he has: 0 those he stands on, 1 on one knee, 2 sitting. Getting up he keeps the others until he is high enough for his own to reach the floor. */
+function legsOf(t: number, C: Now['C']): number {
+  const low = C.py > 17; return C.lg < -0.5 || (low && t > T.back && t < T.back + 0.5) ? 2 : C.lg > 0.5 || (low && t > T.rise && t < T.rise + 0.4) ? 1 : 0;
+}
+/** His hand never goes through the floor when he sinks: it stays on it, and his elbow gives. */
+function handOnFloor({ P, C, F, L }: Now, i: number): void {
+  const [, e0, w0] = F.arms[i], l = Math.hypot(w0[0] - e0[0], w0[1] - e0[1]), tip = place(P[`hand${i}`], F.rests[`hand${i}`], [w0[0] + ((w0[0] - e0[0]) / l) * 24, w0[1] + ((w0[1] - e0[1]) / l) * 24, w0[2]]);
+  const [S, e, w] = L[`arm${i}`], over = Math.max(tip[1] + 3, w[1] + 3) + 6 - (F.ground - C.up); if (over <= 0) return;
+  const W: V3 = [w[0], w[1] - over, 0], far = (a: V3, b: V3) => Math.hypot(b[0] - a[0], b[1] - a[1]), E = joint(S, W, far(S, e), far(e, w), bentTo(S, e, w)), way = (a: V3, b: V3) => Math.atan2(b[1] - a[1], b[0] - a[0]);
+  P[`hand${i}`] = mat(P[`hand${i}`].slice(0, 9), W); P[`fore${i}`] = mat(mul(expR([0, 0, way(E, W) - way(e, w)]), P[`fore${i}`].slice(0, 9)), W); P[`upper${i}`] = mat(mul(expR([0, 0, way(S, E) - way(S, e)]), P[`upper${i}`].slice(0, 9)), S); L[`arm${i}`] = [S, E, W];
+}
 /** The two laces, from his shoe to his fingers. */
 function laces({ P, F, L }: Now): void {
   const HELD = [22, 26];
@@ -131,13 +142,13 @@ const POST: Pose = { ...pose({ py: -4, tall: 1.07, hr: -4, hh: -3, s0: 4, s1: 4,
 /** As high as he goes. */
 const PEAK: Pose = { ...pose({ px: 2, py: -36, tall: 1.19, press: -0.03, roll: 1, bend: -3, bend2: -3, hr: -4, hp: 14, hh: -6, s0: -8, s1: -8, x0: 8, x1: -6 }, { at: [-104, -38], z: 10, on: 'world' }, { at: [100, -34], z: 10, on: 'world' }), heel0: 56, heel1: 56, y0: -15, y1: -15, pin0: 0 };
 /** Sat down, his knees up in front of him, his nose at the goat's. */
-const SAT: Pose = { ...pose({ px: -6, py: 45, roll: 12, bend: 9, bend2: 6, hr: 2, hy: 14, hp: 2, hh: 6 }, { at: [-38, 118], z: 8, on: 'world', turn: -135, elbow: [0, 0.2, 1] }, { at: [78, 146], z: 14, on: 'world', turn: -40, elbow: [0.6, 0.2, 0.4] }), pin0: 0 };
+const SAT: Pose = { ...pose({ px: -6, py: 45, roll: 12, bend: 9, bend2: 6, hr: 2, hy: 14, hp: 2, hh: 6 }, { at: [-38, 118], z: 8, on: 'world', turn: -135, elbow: [0, 0.2, 1] }, { at: [78, 150], z: 14, on: 'world', turn: -66, elbow: [0.6, 0.2, 0.4] }), pin0: 0 };
 /** Sat back a little, before he leans over to it. */
-const BACK: Pose = { ...pose({ px: -12, py: 45, roll: -3, bend: -2, bend2: 2, hr: -5, hy: 4, hp: -2, hh: 5, s0: -6, s1: -6 }, { at: [-52, 124], z: 8, on: 'world', turn: -150, elbow: [0, 0.2, 1] }, { at: [72, 146], z: 14, on: 'world', turn: -40, elbow: [0.6, 0.2, 0.4] }), pin0: 0 };
+const BACK: Pose = { ...pose({ px: -12, py: 45, roll: -3, bend: -2, bend2: 2, hr: -5, hy: 4, hp: -2, hh: 5, s0: -6, s1: -6 }, { at: [-52, 124], z: 8, on: 'world', turn: -150, elbow: [0, 0.2, 1] }, { at: [72, 150], z: 14, on: 'world', turn: -66, elbow: [0.6, 0.2, 0.4] }), pin0: 0 };
 
 const beats: Move[] = [
   // up under it, and it is on his head: both hands to it, pushed home
-  { at: W.up - 0.2, in: 0.05, feel: 'soft', to: { py: 44, tall: 0.88, press: 0.08, hh: 12, a0: 176, b0: 226, a1: 30, b1: -20 } },
+  { at: W.up - 0.2, in: 0.05, feel: 'soft', to: { py: 20, tall: 0.84, press: 0.2, hh: 14, a0: 176, b0: 226, a1: 30, b1: -20 } },
   { at: W.up, in: 0.16, feel: 'pop', to: { py: -5, press: 0, hh: 0, tall: 1.07, a0: 176, b0: 206, a1: 4, b1: -26, heel0: 18, heel1: 18, s0: -4, s1: -4 } },
   { at: W.up + 0.17, in: 0.13, feel: 'soft', to: { py: 5, tall: 0.98, press: 0.03, heel0: 0, heel1: 0, roll: -4, hr: -9, bend: -2, hat: 12, pin0: 1 } },
   { at: W.home - 0.12, in: 0.12, feel: 'pop', to: { hat: -4, hatr: -3, py: -4, press: -0.02, tall: 1.05, bend: -4, bend2: -3, hr: -6, hp: 6, hh: -3, s0: -10, heel0: 10, heel1: 10 } },
@@ -239,7 +250,8 @@ export const kurdishBoy2: Costume = {
       const on = Math.min(1, Math.max(0, (t - T.obey - 0.3) / 0.35), Math.max(0, (T.leap - t) / 0.06)); if (on > 0) { const n = Math.sin((t - T.obey) * 41) * on; C.py += 1.5 * n; C.a0 += 2.4 * n; C.a1 -= 2.4 * n; C.roll += 1.6 * Math.sin((t - T.obey) * 9) * on; }
       C.hatr += beats(W.up + 0.18, 1, 0.3) * 5;
     },
-    will({ t, C, P, F, K }) {
+    will(q) {
+      const { t, C, P, F, K } = q; if (t >= W.up) { handOnFloor(q, 0); handOnFloor(q, 1); }
       const m = P.hat, a = (C.hatr * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), wide = 1 + C.hats * 0.55, high = 1 - C.hats;
       const R = [0, 1, 2].flatMap((i) => [(m[i * 3] * c + m[i * 3 + 1] * s) * wide, (-m[i * 3] * s + m[i * 3 + 1] * c) * high, m[i * 3 + 2]]), late = lags(t, P.head), h = C.hat + 40 * C.hats + late.y, on: V3 = [m[9] + m[1] * h, m[10] + m[4] * h, m[11]];
       // by itself: over its two shoes
@@ -253,7 +265,7 @@ export const kurdishBoy2: Costume = {
       P.hat = mat(R, on); if (t < 0.05) K.end.reset();
     },
     own(q) {
-      const { t, C, P, p } = q, here = t >= W.up; p.full = C.full; p.lg = [2, 0, 1][Math.round(Math.min(1, Math.max(-1, C.lg))) + 1]; p.legs = here && p.lg === 0 ? 1 : 0; p.sat = !here ? -1 : p.lg === 2 ? 1 : 0; p.over = here ? (p.lg === 1 ? 1 : 0) : -1; p.near = p.over === 0 && t > T.rise && t < T.rise + 0.26 ? 1 : p.over; p.seen = here ? 1 : 0;
+      const { t, C, P, p } = q, here = t >= W.up; p.full = C.full; p.lg = legsOf(t, C); p.legs = here && p.lg === 0 ? 1 : 0; p.sat = !here ? -1 : p.lg === 2 ? 1 : 0; p.over = here ? (p.lg === 1 ? 1 : 0) : -1; p.near = p.over === 0 && t > T.rise && t < T.rise + 0.26 ? 1 : p.over; p.seen = here ? 1 : 0;
       if (!here) { p.mood = -1; p.hand0 = -1; p.hand1 = -1; }
       for (const i of [0, 1]) tiptoe(q, i);
       kneelAt(P, p.lg === 2, p.lg === 2 ? Math.max(0, q.F.pelvis[1] + 45 - P.pelvis[10]) : 0); p.dent = p.lg === 1 ? soft((t - T.one - 0.3) / 0.06) * soft((T.three + 0.1 - t) / 0.12) : 0; p.tie = p.lg === 1 && t > T.kneel + 0.27 ? 1 : 0; laces(q); onFloor(q, 'endA', 1, 8); goatPlays(q, GOAT, (o) => spot(q, o));
