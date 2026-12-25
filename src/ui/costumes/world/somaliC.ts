@@ -42,21 +42,21 @@ const STANCE: Stance<SuitPose> = { deg: DEG, pose: {
 
 /** Beat 1, fanning: weight over her near foot, leaning in to the burner, fanning with an open hand, the other on her hip;
  *  pleased with herself. The smoke has already turned away behind her head. */
-const FAN: Pose = { hemL: 0, w0: 30, w1: -30, s0: 0, s1: 0, a0: 158, b0: 104, u0: 36, f0: 30, a1: 18, b1: -16, u1: 40, f1: 34, roll: 9, bend: 4, bend2: 2, twist: 0, flare: 0, hy: -8, hr: 10, hp: 2,
+const FAN: Pose = { hemL: 0, hemR: 1, w0: 30, w1: -30, s0: 0, s1: 0, a0: 158, b0: 104, u0: 36, f0: 30, a1: 18, b1: -16, u1: 40, f1: 34, roll: 9, bend: 4, bend2: 2, twist: 0, flare: 0, hy: -8, hr: 10, hp: 2,
   heel0: 34, heel1: 0, x0: -6, x1: 0, y0: 0, y1: 0, px: 28, py: 4, tall: 1 };
 /** Beat 2, the tap: the smoke touches her far shoulder first; she answers late, body still leaning to the burner, head
  *  whipped round over her shoulder, the hand jumping up open, the far foot off the floor. */
-const SPOT: Pose = { hemL: 0, w0: -40, w1: -30, s0: 7, s1: 7, a0: 205, b0: 215, u0: 36, f0: 30, a1: 14, b1: -36, u1: 36, f1: 30, roll: 6, bend: -2, bend2: -4, twist: -6, flare: 0.35, hy: -40, hr: -12, hp: -6,
+const SPOT: Pose = { hemR: 0, hemL: 0, w0: -40, w1: -30, s0: 7, s1: 7, a0: 205, b0: 215, u0: 36, f0: 30, a1: 14, b1: -36, u1: 36, f1: 30, roll: 6, bend: -2, bend2: -4, twist: -6, flare: 0.35, hy: -40, hr: -12, hp: -6,
   heel0: 44, heel1: 36, x0: -12, x1: 4, y0: -14, y1: 0, px: 14, py: -16, tall: 1.04 };
 /** Beat 4, the sigh: it plays ahead of her over the burner; she sags onto her far foot, arms hanging, the near toe resting. */
-const SIGH: Pose = { w0: 6, w1: -6, s0: -5, s1: -5, a0: 106, b0: 100, u0: 31, f0: 25, a1: 74, b1: 80, u1: 31, f1: 25, roll: -2, bend: 16, bend2: 10, twist: 32, flare: 0, hemL: 1, hy: 40, hr: -16, hp: 22, brow: -1, faceY: 1,
+const SIGH: Pose = { hemR: 0, w0: 6, w1: -6, s0: -5, s1: -5, a0: 106, b0: 100, u0: 31, f0: 25, a1: 36, b1: 62, u1: 31, f1: 25, roll: -2, bend: 16, bend2: 10, twist: 32, flare: 0, hemL: 1, hy: 6, hr: -16, hp: 22, brow: -1, faceY: 1,
   heel0: 0, heel1: 44, x0: 0, x1: 12, y0: 0, y1: 0, px: -26, py: 8, tall: 0.96 };
 /** Turning after the smoke: the widest picture. Mid-turn, the dress a bell, one arm up and caught in the shawl, the other
  *  wound across her, a foot off the floor under the hem. */
-const SPIN: Pose = { w0: 0, w1: 0, s0: 0, s1: 0, a0: 146, b0: 152, u0: 40, f0: 34, a1: -8, b1: -22, u1: 40, f1: 34, roll: -3, bend: -6, bend2: -4, twist: 8, flare: 1, hemL: 1, hy: -26, hr: -12, hp: 6,
+const SPIN: Pose = { hemR: 0, w0: 0, w1: 0, s0: 0, s1: 0, a0: 146, b0: 152, u0: 40, f0: 34, a1: -8, b1: -22, u1: 40, f1: 34, roll: -3, bend: -6, bend2: -4, twist: 8, flare: 1, hemL: 1, hy: -26, hr: -12, hp: 6,
   heel0: 18, heel1: 50, x1: 26, y1: -26, x0: -10, px: 4, py: -2 };
 /** The shop card: shoulders up, elbows in, on her toes, eyes sideways on the smoke round her, a held-back smile. */
-const CARD: Pose = { hemL: 0, w0: -42, w1: 28, s0: 2, s1: 2, a0: 110, b0: 328, u0: 34, f0: 26, a1: 86, b1: -170, u1: 34, f1: 26, heel0: 22, heel1: 22, py: -4, tall: 1.03, hy: 5, hr: -12, hp: -4, roll: 0, flare: 0, bend: 0, bend2: 0, twist: 0, x0: 0, x1: 0, y0: 0, y1: 0, px: 0 };
+const CARD: Pose = { hemR: 0, hemL: 0, w0: -42, w1: 28, s0: 2, s1: 2, a0: 110, b0: 328, u0: 34, f0: 26, a1: 86, b1: -170, u1: 34, f1: 26, heel0: 22, heel1: 22, py: -4, tall: 1.03, hy: 5, hr: -12, hp: -4, roll: 0, flare: 0, bend: 0, bend2: 0, twist: 0, x0: 0, x1: 0, y0: 0, y1: 0, px: 0 };
 
 /** A bell sleeve's end for the turn: widens toward the wrist, the lower side hangs, two folds, a gold edge. On `fore{i}`. */
 function bellSleeve(k: { F: Frame }, i: 0 | 1, name: string, when: object): Piece {
@@ -74,22 +74,23 @@ function bellSleeve(k: { F: Frame }, i: 0 | 1, name: string, when: object): Piec
 }
 
 const T = { fan: 0.5, spot: 2.0, spin: 3.3, sigh: 4.9, card: 6.4, squeeze: 7.3, settle: 7.7, giggle: 8.35, back: 9.05, end: 9.8 };
-/** The smoke moves first: each of its pictures comes in this long before her beat. */
-const LEAD = 0.3, XF = 0.3;
-/** When each smoke picture is seen: [in, out] (crossfades of XF). */
-const SMOKE_AT: Record<string, [number, number][]> = {
-  s0: [[-9, T.fan - LEAD], [T.giggle + 0.55, 99]], s3: [[T.fan - LEAD, T.spot - LEAD]], s4: [[T.spot - LEAD, T.spin - LEAD]],
-  s1: [[T.spin - LEAD, T.sigh - LEAD]], s5: [[T.sigh - LEAD, T.card - LEAD]], s2: [[T.card - LEAD, T.giggle - LEAD]], s6: [[T.giggle - LEAD, T.giggle + 0.55]],
-};
+/** The smoke is one body that never fades: its tip goes first along a path, the rest follows the tip the way a cat's tail
+ *  does, and it slows down before it touches her. Its places, all from the burner's bowl (`route`, below), and when its tip
+ *  gets to each: [shape, start, how long the tip takes, how much later the base arrives]. */
+const SMOKE_KEYS: [string, number, number, number, P2][] = [
+  // (the last value: how far its tip swings out on the way, so it goes round her face instead of through it)
+  ['col', -1, 0.1, 0, [0, 0]], ['fan', 0, 0.42, 0.35, [0, -120]], ['side', 0.95, 0.4, 0.3, [20, -150]], ['spot', 1.32, 0.42, 0.3, [0, 95]],
+  ['ring', 2.5, 0.55, 0.4, [0, 20]], ['sigh', 4.1, 0.55, 0.4, [0, 50]], ['card', 5.6, 0.55, 0.4, [0, 0]],
+  ['side', 7.38, 0.4, 0.3, [0, 34]], ['cheek', 7.78, 0.36, 0.3, [0, 0]], ['hood', 8.36, 0.3, 0.22, [72, -10]], ['col', 9.0, 0.5, 0.25, [0, 0]],
+];
 /** The cloth's own late swing: a damped kick at every change, the way her hips went (settles in about half a second). */
 const KICKS: [number, number][] = [[0.5, 1], [2.0, -0.6], [3.3, 0.8], [4.9, -1], [6.4, 0.8], [7.3, 0.35], [8.35, 0.5], [9.05, -0.6]];
 const lagAt = (t: number) => KICKS.reduce((s, [at, a]) => { const d = t - at - 0.12; return d > 0 && d < 1.2 ? s + a * Math.sin(d * 11) * Math.exp(-d * 6.5) : s; }, 0);
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
-const seen = (t: number, w: [number, number][]) => Math.max(...w.map(([a, b]) => Math.min(clamp01((t - a) / XF + 0.5), clamp01((b - t) / XF + 0.5))));
 /** The squeeze: the card's pose with both shoulders up, pleased. */
 const SQUEEZE: Pose = { ...CARD, s0: -5, s1: -5, tall: 1.05, py: -12, hr: -16, px: -6 };
 /** It tickles her nose: she giggles, head back, shoulders up, on her toes. */
-const GIGGLE: Pose = { ...CARD, s0: -4, s1: -4, hp: -12, hr: 8, hy: -6, py: -8, heel0: 34, heel1: 30, y1: -6, px: 10, py: -14 };
+const GIGGLE: Pose = { ...CARD, s0: -4, s1: -4, hp: -12, hr: 8, hy: -6, heel0: 34, heel1: 30, y1: -6, px: 10, py: -14 };
 const beats: Move[] = [
   { at: T.fan, in: 0.4, feel: 'soft', to: FAN },
   { at: T.spot, in: 0.3, feel: 'soft', to: SPOT },
@@ -162,38 +163,58 @@ function puffRibbon(P: P2[], w: (u: number) => number, bumps: [number, number, n
   const cut = (q: P2[]) => q.slice(Math.round(m * 0.1), Math.round(m * 0.78));
   const sh = curve([...side(0.3, 0), ...side(1, 0.7).reverse()], true, 1 / 5), hi = curve([...cut(side(-0.75, 0)), ...cut(side(-0.4, 0)).reverse()], true);
   const g = `smk${Math.round(P[0][0])}`;
-  return `<defs><linearGradient id="${g}" gradientUnits="userSpaceOnUse" x1="${fade[0]}" y1="0" x2="${fade[1]}" y2="0"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="${fade[2]}"/></linearGradient><mask id="${g}m"><rect x="-300" y="-300" width="600" height="600" fill="url(#${g})"/></mask></defs>`
+  return `<defs><linearGradient id="${g}" gradientUnits="userSpaceOnUse" x1="${fade[0]}" y1="0" x2="${fade[1]}" y2="0"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="${fade[2]}"/></linearGradient><mask id="${g}m"><rect x="-300" y="-300" width="1400" height="600" fill="url(#${g})"/></mask></defs>`
     + `<g mask="url(#${g}m)"><path d="${out}" fill="${SMOKE_INK}" stroke="${SMOKE_INK}" stroke-width="3" stroke-linejoin="round"/><path d="${out}" fill="${SMOKE}"/>`
     + `<path d="${sh}" fill="${SMOKE_SH}" fill-opacity=".5"/><path d="${hi}" fill="${SMOKE_HI}" fill-opacity=".9"/></g>`;
 }
-function cardSmoke() {
-  // (one way, never crossing itself: up from the burner thin and wavy, growing, over to her and behind her neck (the hood hides
-  //  that part), round her far shoulder and down, the end rolled up in the hollow of her arm like a sleeping cat)
-  const P: P2[] = [[150, 114], [146, 104], [152, 94], [146, 84], [150, 74], [143, 62], [130, 52], [112, 45], [88, 41], [60, 41], [30, 44], [0, 47], [-30, 53], [-52, 63], [-63, 77], [-68, 95], [-66, 114], [-60, 124], [-50, 126]];
-  const w = (u: number) => (u < 0.6 ? 2 + 10 * (u / 0.6) ** 0.8 : u < 0.86 ? 12 : 12 - 4 * ((u - 0.86) / 0.14));
-  const bumps: [number, number, number][] = [[0.2, 0.05, 0.5], [0.31, 0.07, 0.7], [0.44, 0.06, 0.5], [0.58, 0.08, 0.65], [0.69, 0.05, 0.42], [0.8, 0.07, 0.55], [0.9, 0.05, 0.35]];
-  // (in the turn: one wide ring that follows her round, low and behind her, its end just missing her)
-  const R: P2[] = ([[152, 112], [148, 96], [156, 80], [148, 66], [118, 76], [30, 100], [-50, 102], [-112, 100], [-148, 92], [-172, 74], [-174, 52], [-160, 40], [-144, 44], [-142, 58]] as P2[]);
-  const rw = (u: number) => (u < 0.4 ? 3.5 + 10.5 * (u / 0.4) ** 0.8 : u < 0.7 ? 14 : 14 - 10.5 * ((u - 0.7) / 0.3) ** 0.8);
-  const rb: [number, number, number][] = [[0.22, 0.06, 0.5], [0.36, 0.08, 0.6], [0.52, 0.07, 0.5], [0.66, 0.08, 0.6], [0.8, 0.06, 0.45]];
-  const front = puffRibbon(P, w, bumps, [-20, -60, 0.94]);
-  const TP: P2[] = [[-54, 124], [-44, 116], [-35, 106], [-31, 95], [-36, 87], [-45, 88], [-47, 96], [-42, 100]];
-  const tip2 = puffRibbon(TP, (u) => 7.5 - 5 * u ** 0.8, [[0.35, 0.18, 0.25]], [-30, -50, 0.94], 80);
-  const tip = `<defs><clipPath id="smkTip"><path d="M-70,88 L4,88 L4,160 L-70,160Z"/></clipPath></defs><g clip-path="url(#smkTip)">${front.replace(/smk150/g, 'smkT')}</g>`;
-  const F1: P2[] = [[151, 114], [146, 100], [153, 86], [146, 72], [140, 56], [124, 36], [96, 14], [60, -6], [20, -20], [-20, -28], [-60, -26], [-96, -14], [-118, 2], [-132, 20], [-128, 42], [-112, 50], [-98, 42], [-98, 30], [-106, 26]];
-  const F2: P2[] = [[149, 114], [146, 98], [152, 82], [140, 62], [112, 40], [70, 26], [20, 18], [-30, 22], [-56, 34], [-66, 52], [-63, 68], [-52, 78], [-38, 77], [-33, 68], [-38, 62]];
-  const F2T: P2[] = [[-66, 58], [-62, 70], [-52, 78], [-38, 77], [-33, 68], [-38, 62]];
-  const F4: P2[] = [[153, 114], [146, 98], [155, 82], [168, 68], [188, 62], [204, 50], [200, 34], [186, 32], [182, 44], [194, 52], [212, 44], [226, 28], [228, 8], [216, -4], [202, 0], [200, 12], [208, 16]];
-  const thin = (u: number) => (u < 0.5 ? 2 + 10 * (u / 0.5) ** 0.8 : u < 0.74 ? 12 : 12 - 5.5 * ((u - 0.74) / 0.26) ** 0.9);
-  const bb: [number, number, number][] = [[0.22, 0.06, 0.5], [0.36, 0.08, 0.6], [0.52, 0.07, 0.5], [0.66, 0.08, 0.5]];
-  const fan = puffRibbon(F1, thin, bb, [-60, -130, 0.92]), spot = puffRibbon(F2, thin, bb, [-40, -110, 0.94]);
-  const spotTip = puffRibbon(F2T, (u) => 10 - 7 * u ** 0.8, [[0.4, 0.2, 0.3]], [-80, -110, 0.94], 60).replace(/smk-66/g, 'smkS');
-  const sigh = puffRibbon(F4, thin, bb, [170, 230, 0.9]);
-  const F0: P2[] = [[150, 114], [146, 100], [153, 86], [147, 72], [154, 58], [149, 44], [156, 32], [152, 22]];
-  const col = puffRibbon(F0, (u) => 2 + 7 * Math.sin(Math.min(1, u * 1.3) * Math.PI / 2) - 2 * Math.max(0, u - 0.8) / 0.2, [[0.4, 0.1, 0.4], [0.7, 0.1, 0.4]], [60, 20, 0.95], 80);
-  const F6: P2[] = [[152, 114], [146, 98], [151, 82], [140, 64], [118, 54], [94, 50], [72, 46], [56, 42], [44, 37], [38, 30], [40, 23]];
-  const nose = puffRibbon(F6, (u) => (u < 0.5 ? 2 + 9 * (u / 0.5) ** 0.8 : u < 0.76 ? 11 : 11 - 5 * ((u - 0.76) / 0.24) ** 0.9), bb, [40, 0, 0.94]).replace(/smk152/g, 'smkN');
-  return { col, nose, fan, spot, spotTip, sigh, front, tip: tip2, ring: puffRibbon(R, rw, rb, [-110, -160, 0.94]) };
+/** Every place the smoke goes, as a line from the bowl to its tip (in the picture). */
+const ROUTES: Record<string, P2[]> = {
+  // (waiting: a lazy column, curling over at the top)
+  col: [[150, 114], [146, 100], [153, 86], [147, 72], [154, 58], [149, 44], [156, 30], [150, 16], [157, 2], [151, -12], [158, -26], [154, -40], [162, -54], [176, -62], [186, -76], [180, -90], [168, -92], [164, -82], [172, -76]],
+  // (the fan: up over her head and down the other side, curled)
+  fan: [[151, 114], [146, 100], [153, 86], [150, 60], [142, 22], [124, -28], [94, -78], [54, -116], [4, -136], [-46, -130], [-92, -106], [-122, -68], [-134, -28], [-128, 8], [-112, 20], [-100, 8], [-104, -4], [-112, 0]],
+  // (the tap: round to her far shoulder, the tip rolled on it)
+  spot: [[149, 114], [146, 98], [150, 84], [136, 72], [110, 68], [70, 72], [30, 76], [-10, 74], [-40, 66], [-60, 54], [-70, 38], [-64, 24], [-52, 20], [-44, 28], [-50, 35]],
+  // (the turn: one wide ring low round her, its end just missing her)
+  ring: [[152, 112], [148, 96], [156, 80], [148, 66], [118, 76], [30, 100], [-50, 102], [-112, 100], [-148, 92], [-172, 74], [-174, 52], [-160, 40], [-144, 44], [-142, 58]],
+  // (the sigh: off to the other side, playing on its own)
+  sigh: [[153, 114], [146, 98], [155, 82], [168, 68], [188, 62], [204, 50], [200, 34], [186, 32], [182, 44], [194, 52], [212, 44], [226, 28], [228, 8], [216, -4], [202, 0], [200, 12], [208, 16]],
+  // (the card: behind her neck, round her far shoulder and down, the end rolled in the hollow of her arm)
+  card: [[150, 114], [146, 104], [152, 94], [146, 84], [140, 74], [120, 70], [90, 72], [60, 76], [30, 80], [0, 80], [-30, 76], [-52, 70], [-63, 77], [-68, 95], [-66, 114], [-60, 124], [-50, 126], [-41, 118], [-34, 107], [-32, 96], [-37, 88], [-45, 89], [-46, 97]],
+  // (the tickle: up beside her face, the tip stroking her cheek from the side)
+  cheek: [[150, 114], [146, 100], [152, 86], [146, 72], [152, 56], [148, 40], [138, 24], [122, 12], [104, 6], [86, 4], [70, 2], [58, 2], [50, 6], [48, 12], [52, 16], [58, 13]],
+  // (pulled back beside her, gathering itself)
+  side: [[150, 114], [148, 100], [158, 88], [170, 78], [184, 66], [196, 52], [210, 40], [226, 34], [242, 40], [246, 56], [236, 66], [224, 60], [226, 50], [234, 48]],
+  // (then a tap on the top of her hood)
+  hood: [[150, 114], [146, 100], [153, 86], [150, 70], [146, 50], [132, 24], [116, -4], [100, -34], [84, -62], [64, -86], [40, -102], [16, -110], [-4, -106], [-12, -96], [-6, -88], [2, -92]],
+};
+const SMOKE_N = 30;
+/** Each route as points by length, `SMOKE_N` of them a fixed distance apart, counted back from the tip; what is left over
+ *  waits in the bowl (so the picture is never stretched or squashed, only more or less of it is out). */
+/** The picture's own length: about the middle of the routes, so it is never squashed or stretched much. */
+const SMOKE_L = 340;
+const BY_LENGTH: Record<string, P2[]> = Object.fromEntries(Object.entries(ROUTES).map(([k, r]) => {
+  const S = curveAt(r, 400), acc = S.map((_, i) => 0); for (let i = 1; i < S.length; i++) acc[i] = acc[i - 1] + Math.hypot(S[i][0] - S[i - 1][0], S[i][1] - S[i - 1][1]);
+  const L = acc[acc.length - 1], at = (d: number): P2 => { if (d <= 0) return S[0]; let j = 1; while (j < acc.length - 1 && acc[j] < d) j++; const f = (d - acc[j - 1]) / (acc[j] - acc[j - 1] || 1); return [S[j - 1][0] + (S[j][0] - S[j - 1][0]) * f, S[j - 1][1] + (S[j][1] - S[j - 1][1]) * f]; };
+  return [k, Array.from({ length: SMOKE_N }, (_, i) => at((L * i) / (SMOKE_N - 1)))];
+}));
+const ease = (x: number) => { const u = Math.max(0, Math.min(1, x)); return u * u * (3 - 2 * u); };
+/** Where the smoke's points are at time t: each point goes from its last place to its next with the tip first, slowing down as it arrives. */
+function smokeAt(t: number): V3[] {
+  let cur = BY_LENGTH.col.map((q) => [...q] as P2);
+  for (const [k, s, d, lag, sw] of SMOKE_KEYS) { if (t <= s) break; const B = BY_LENGTH[k];
+    cur = cur.map((q, i) => { const u = i / (SMOKE_N - 1), f = ease((t - s - (1 - u) * lag) / d), o = Math.sin(Math.PI * f) * u * u;
+      const x = q[0] + (B[i][0] - q[0]) * f, y = q[1] + (B[i][1] - q[1]) * f; return [x + sw[0] * o, y + sw[1] * o] as P2; }); }
+  // (it breathes on its own: a slow wave down its length that fits the loop exactly)
+  const w = (2 * Math.PI * 6) / T.end;
+  return cur.map(([x, y], i) => { const u = i / (SMOKE_N - 1), k = Math.sin(u * Math.PI * 3 - t * w) * 2.6 * Math.sin(Math.PI * u) * (u > 0.05 ? 1 : 0); return [x + k, y + k * 0.5, 0] as V3; });
+}
+/** The smoke's own picture, laid straight along x from the bowl (0) to its tip (`SMOKE_L`): thin at the bowl, widening, round at the tip. */
+function smokeArt() {
+  const L = SMOKE_L, w = (u: number) => (u < 0.55 ? 2 + 10 * (u / 0.55) ** 0.8 : u < 0.93 ? 12 : 12 - 3 * ((u - 0.93) / 0.07));
+  const bumps: [number, number, number][] = Array.from({ length: 9 }, (_, i) => [0.3 + i * 0.075, 0.03 + (i % 3) * 0.008, 0.35 + (i % 2) * 0.25]);
+  const svg = puffRibbon([[0, 0], [L * 0.5, 0], [L, 0]], w, bumps, [L + 40, L + 80, 1]);
+  return { svg, box: [-14, -34, L + 30, 68] as [number, number, number, number] };
 }
 /** The turned face keeps its pupils where the turn puts them (a little up); `gaze` slides them inside their whites: [right, down], -1..1. */
 function glance(svg: string, g?: [number, number]) {
@@ -235,7 +256,8 @@ export const somaliC: Costume = {
     // (the bent or turned hips push one front corner of the hem down: lift it back above the floor, rounded)
     const lag = { by: 'lag', d: (_p: V3, x: number, y: number): V3 => { const k = soft((y - 110) / 90); return [-10 * k * k, 0, 0]; } };
     const capeLag = { by: 'lag', d: (_p: V3, x: number, y: number): V3 => { const k = soft((y - 70) / 70); return [-8 * k * k, -2 * k, 0]; } };
-    const hemL = { by: 'hemL', d: (_p: V3, x: number, y: number): V3 => { const k = soft((y - 160) / 50), s = soft((-x - 10) / 70); return [7 * k * s, -22 * k * s * (0.6 + 0.4 * s), 0]; } };
+    const hemL = { by: 'hemL', d: (_p: V3, x: number, y: number): V3 => { const k = soft((y - 160) / 50), s = soft((-x - 10) / 70); return [7 * k * s, -32 * k * s * (0.6 + 0.4 * s), 0]; } };
+    const hemR = { by: 'hemR', d: (_p: V3, x: number, y: number): V3 => { const k = soft((y - 160) / 50), s = soft((x - 10) / 70); return [-7 * k * s, -30 * k * s * (0.6 + 0.4 * s), 0]; } };
     // ---- the garbasaar over her shoulders: soft folds from under the chin, its border, and one end thrown over her far shoulder
     const C = CAPE, capeD = C.outline(v, 44, capeAt);
     const cfolds = [[-34, -50], [-12, -18], [10, 14], [32, 46]].map(([t0, t1]) => C.fold([[t0 * 0.5, 50], [t0, 72], [t1, capeAt(t1) - 2]], v, 6));
@@ -264,27 +286,25 @@ export const somaliC: Costume = {
       const hs = [...k.hand(i, { part: 'back', tone: HTONE }), ...k.hand(i, { part: 'front', tone: HTONE })].map((h) => ({ ...h, name: h.name + 'f', when: { ...h.when!, and: when } })) as Piece[];
       return [...hs, Object.assign(cuff(i) as object, { name: `cuff${i}f`, when }) as Piece, ...cuffLine(k, i, 13, ROSE, { name: `end${i}f`, when })] as Piece[]; };
     const fore0: Piece[] = [...inkArm(k, 0, W, ROSE, { name: 'ink0p', when: { by: 'cardK', is: 1 }, from: 1 }), k.arm(0, W, ROSE, { name: 'arm0p', when: { by: 'cardK', is: 1 }, from: 1 })] as Piece[];
-    const SM = cardSmoke();
     const world = (name: string, svg: string, is: number): Piece => ({ name, svg, on: 'world', cell: 8, placed: true, when: { by: 'still', is } });
-    const smoke = (name: string, svg: string, f: string): Piece => ({ name, svg, on: 'world', cell: 8, placed: true, fade: f });
+    const SA = smokeArt(), smoke = (name: string): Piece => ({ kind: 'strip', name, pic: SA, line: 'smoke', at: Array.from({ length: SMOKE_N }, (_, i) => (i / (SMOKE_N - 1)) * SMOKE_L), round: 0, cols: 120, rows: 4 } as Piece);
     return [
       ...k.floor({ rx: 84 }),
       { name: 'stool', svg: stoolArt(150), on: 'world', cell: 8, placed: true },
-      smoke('smokeCol', SM.col, 's0'), smoke('smokeRing', SM.ring, 's1'), smoke('smokeFan', SM.fan, 's3'), smoke('smokeSpot', SM.spot, 's4'),
       { name: 'hangEnd', svg: hangEnd, on: (p: V3) => F.trunk(p[1]), cell: 8, placed: true },
       ...arm(far, 'b', 0, undefined, 'sleeveK'),
-      { name: 'inside', svg: inside, on: F.robe(0.25), cell: 8, placed: true, morph: [flare, hemL, lag] },
+      { name: 'inside', svg: inside, on: F.robe(0.25), cell: 8, placed: true, morph: [flare, hemL, hemR, lag] },
       k.foot(far, foot(far)), k.foot(near, foot(near)),
       { name: 'neck', svg: fill(new Lathe([[40, 18, 18], [60, 20, 19]]).outline(v), SKIN.c), on: 'neck', cell: 40 },
-      { name: 'dress', svg: dress, on: F.robe(0.25), deep: deepLathe(B, v), cell: 8, morph: [k.breath(0.02), flare, hemL, lag] },
+      { name: 'dress', svg: dress, on: F.robe(0.25), deep: deepLathe(B, v), cell: 8, morph: [k.breath(0.02), flare, hemL, hemR, lag] },
       world('capeBack', `<path d="M-74,96 C-96,100 -122,108 -138,124 C-146,138 -140,156 -126,166 C-110,172 -92,170 -78,162 Z" fill="${SHAWL.c}" stroke="${SHAWL.ink}" stroke-width="1.7" stroke-linejoin="round"/><path d="M-139,125 C-146,139 -140,156 -126,165 C-111,171 -93,169 -80,162" fill="none" stroke="${BORDER.c}" stroke-width="4.5" stroke-linecap="round"/><path d="M-142,124 C-150,140 -143,159 -127,169 C-111,175 -92,173 -78,165" fill="none" stroke="${GOLD}" stroke-width="2" stroke-linecap="round"/><path d="M-106,112 C-116,126 -120,140 -118,156" fill="none" stroke="${SHAWL.sh}" stroke-opacity=".45" stroke-width="2.2" stroke-linecap="round"/>`, 1),
       ...sleeve(far, 'c'), ...sleeve(near, 'c'),
       { name: 'cape', svg: cape, on: F.robe(0.25), deep: deepLathe(C, v), cell: 8, morph: [k.breath(0.02), capeFlare, capeLag] },
-      ...fore0, smoke('smokeFront', SM.front, 's2'),
+      ...fore0,
       HEAD,
       ...arm(near, '', 0, undefined, 'sleeveK'), ...ends(near, 'h'), ...ends(far, 'h2'), ...armF(far), ...armF(near),
       world('capeFold', `<path d="M13,78 C15,88 15,96 20,103 C26,111 38,113 44,108 C34,100 28,88 26,76 Z" fill="${SHAWL.c}"/><path d="M13,78 C15,88 15,96 20,103 C26,111 38,113 44,108" fill="none" stroke="${SHAWL.ink}" stroke-width="1.7" stroke-linecap="round"/><path d="M22,84 C23,92 25,98 29,102" fill="none" stroke="${SHAWL.sh}" stroke-opacity="0.45" stroke-width="2.2" stroke-linecap="round"/>`, 2),
-      smoke('smokeTip', SM.tip, 's2'), smoke('smokeSpotTip', SM.spotTip, 's4'), smoke('smokeSigh', SM.sigh, 's5'), smoke('smokeNose', SM.nose, 's6'),
+      smoke('smoke'),
     ];
   },
   head(f, v) {
@@ -301,9 +321,9 @@ export const somaliC: Costume = {
     ];
   },
   play: {
-    open: 0, loop: T.end, base: { flare: 0, hemL: 0 }, beats,
+    open: 0, loop: T.end, base: { flare: 0, hemL: 0, hemR: 0 }, beats,
     faces: {
-      warm: { xp: 'happy', gaze: [0, 0] },
+      warm: { xp: 'happy', gaze: [0.9, -0.5], act: { mouth: 'smile', low: [0.4, 0.4], lids: { l: [0.2, 0.2], r: [0.2, 0.2], arch: 0.6 }, smooth: true } },
       fan: { xp: 'happy', gaze: [0.8, 0.6], act: { mouth: 'smile', low: [0.5, 0.5], lids: { l: [0.35, 0.35], r: [0.35, 0.35], arch: 0.7 }, smooth: true } },
       spot: { xp: 'happy', gaze: [-1, 0.7], act: { mouth: 'oh', low: [0, 0], smooth: true } },
       sigh: { xp: 'kind', gaze: [-0.4, 1], act: { mouth: 'puff', low: [0.1, 0.1], lids: { l: [0.05, 0.5], r: [0.05, 0.5], arch: 0.4 }, smooth: true } },
@@ -319,9 +339,9 @@ export const somaliC: Costume = {
       beats.forEach((b, k) => { const u = (t - b.at) / (b.in * 1.1); if (u > 0 && u < 1) { const i = (k % 2) as 0 | 1, l = Math.sin(Math.PI * u); C[`y${i}`] -= l * 12; C[`heel${i}`] += l * 16; } });
     },
     own(q: Now) {
-      const { t, C, p } = q; p.flare = C.flare; p.hemL = C.hemL ?? 0; p.lag = lagAt(t);
+      const { t, C, p } = q; p.flare = C.flare; p.hemL = C.hemL ?? 0; p.hemR = C.hemR ?? 0; p.lag = lagAt(t);
       p.cardK = t > T.card + 0.3 && t < T.back ? 1 : 0; p.sleeveK = 0;
-      for (const k in SMOKE_AT) p[k] = seen(t, SMOKE_AT[k]);
+      q.L.smoke = smokeAt(t);
       const at = (a: number, b: number) => t > a + 0.25 && t < b;
       p.still = at(T.fan, T.spot) ? 3 : at(T.spot, T.spin) ? 4 : at(T.spin, T.sigh) ? 1 : at(T.sigh, T.card) ? 5 : at(T.card, T.back) ? 2 : 0;
       p.spinK = p.still && p.still !== 2 ? 1 : 0; p.sleeveK = p.cardK || p.spinK ? 1 : 0;
