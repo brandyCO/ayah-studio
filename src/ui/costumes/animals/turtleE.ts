@@ -33,14 +33,14 @@ const HOOD = new Hood({ shell: SKULL, tone: SAND, open: [53, 50, 6], rim: [61, 5
 
 // ---------- the shell: an egg cut in half at its rim, the rim lying against his back
 /** Its middle (on the rim's plane), how wide, how deep (out behind him), how tall. */
-const SR: P3 = [158, 164, 104];
+const SR: P3 = [130, 100, 108];
 /** A place on the dome: `u` round its rim (0 at the top, going round to his left), `lat` from the rim (0) to the top of the dome (-1). */
 /** How far its dome is turned towards his left (degrees): seen from in front at three quarters it shows its round back and plates,
  *  not its open side, as a pack sits a little to the side a drawing shows. */
 const SY = 32;
 /** How the shell is turned now (yaw round the up axis, then pitch round the across one) and where its middle is: the worn shell, or the
  *  lid it becomes when it rolls over him. */
-let TR = { cy: Math.cos((SY * Math.PI) / 180), sy: Math.sin((SY * Math.PI) / 180), cp: 1, sp: 0 }, SO: P3 = [2, 28, -34];
+let TR = { cy: Math.cos((SY * Math.PI) / 180), sy: Math.sin((SY * Math.PI) / 180), cp: 1, sp: 0 }, SO: P3 = [2, 44, -30];
 const yaw = (q: P3): P3 => { const a: P3 = [q[0] * TR.cy - q[2] * TR.sy, q[1], q[0] * TR.sy + q[2] * TR.cy]; return [a[0], a[1] * TR.cp - a[2] * TR.sp, a[1] * TR.sp + a[2] * TR.cp]; };
 const turnShell = (yd: number, pd: number, at: P3) => { TR = { cy: Math.cos((yd * Math.PI) / 180), sy: Math.sin((yd * Math.PI) / 180), cp: Math.cos((pd * Math.PI) / 180), sp: Math.sin((pd * Math.PI) / 180) }; SO = at; };
 const dome = (u: number, lat: number, out = 1): P3 => { const c = Math.sqrt(Math.max(0, 1 - lat * lat)), q = yaw([Math.sin(u) * c * SR[0] * out, -Math.cos(u) * c * SR[2] * out, lat * SR[1] * out]); return [SO[0] + q[0], SO[1] + q[1], SO[2] + q[2]]; };
@@ -56,35 +56,46 @@ function hull(pts: P2[]): P2[] {
 /** The outline of all those points as one smooth closed curve (rounded corners, never a dent). */
 const outlineOf = (pts: P2[]) => { const H = hull(pts), out: P2[] = []; for (let i = 0; i < H.length; i++) { const a = H[i], b = H[(i + 1) % H.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(l / 4)); for (let j = 0; j < n; j++) out.push([a[0] + ((b[0] - a[0]) * j) / n, a[1] + ((b[1] - a[1]) * j) / n]); } return poly(soften(out, 8)); };
 const N = 160, LATS = [0, -0.1, -0.2, -0.3, -0.4, -0.5, -0.6, -0.7, -0.78, -0.85, -0.91, -0.95, -0.98, -1];
-/** The dome seen: its outline, the rim's (a band a little wider standing out of it), its plates' grooves and their lights. */
+/** The dome seen. One shell, only ever turned: a wide oval dome, two thirds as deep as it is tall. On it a row of three large six-sided plates
+ *  down the middle, two beside them on each side, and small plates round the edge; a thick rounded cream rim; a cream plate inside toward
+ *  his back. Drawn in the right order for the side we see: rim under the dome when the open side faces away, on top when it faces us. */
 export function shellArt(v: View) {
-  const D: P2[] = [], R: P2[] = [];
-  for (let i = 0; i < N; i++) { const u = (i / N) * 2 * Math.PI; for (const l of LATS) D.push(v.at(dome(u, l))); for (const z of [-7, 7]) { const p = dome(u, 0, 1.075), w = yaw([0, 0, z]); R.push(v.at([p[0] + w[0], p[1], p[2] + w[2]])); } }
-  const domeD = outlineOf(D.concat(R.slice(0, 0))), rimD = outlineOf([...R, ...D]), seen = (u: number, l: number) => v.z(normal(u, l)) > 0.02;
-  // (a groove: drawn only where it faces us, broken where it turns away)
-  const groove = (P: [number, number][]) => { let d = '', run: P2[] = []; for (const [u, l] of P) { if (seen(u, l)) run.push(v.at(dome(u, l, 1.004))); else { if (run.length > 1) d += poly(soften(run, 2), false); run = []; } } return d + (run.length > 1 ? poly(soften(run, 2), false) : ''); };
-  const ring = (l: number) => groove(Array.from({ length: 97 }, (_, i) => [(i / 96) * 2 * Math.PI, l] as [number, number]));
-  const spoke = (u: number, l0: number, l1: number) => groove(Array.from({ length: 13 }, (_, i) => [u, l0 + ((l1 - l0) * i) / 12] as [number, number]));
-  const INNER = -0.62, EDGE = -0.12, SP = 6, us = Array.from({ length: SP }, (_, i) => ((i + 0.5) / SP) * 2 * Math.PI);
-  const lines = ring(INNER) + ring(EDGE) + us.map((u) => spoke(u, INNER, EDGE)).join('') + us.map((u) => spoke(u + Math.PI / SP, EDGE, -0.02)).join('');
-  // (each plate's own light: a soft pale shape on its upper left, only on plates that face us well, so none folds over the edge)
-  const plateLight = (u: number, l: number, w: number, h: number) => {
-    const n = normal(u, l), f = v.z(n); if (f < 0.25) return '';
-    const P: P2[] = []; for (let i = 0; i < 18; i++) { const a = (i / 18) * 2 * Math.PI; P.push(v.at(dome(u + Math.cos(a) * w, Math.max(-0.99, Math.min(-0.03, l + Math.sin(a) * h)), 1.006))); }
-    const lightness = Math.max(0, Math.min(1, 0.5 + 0.6 * (-n[0] * 0.5 - n[1] * 0.6 + n[2] * 0.6)));
-    return fill(poly(soften(P, 3)), '#9FC2F0', ` fill-opacity="${(0.3 + 0.45 * lightness).toFixed(2)}"`);
-  };
-  // (each plate raised: a light bevel round its edge, its middle the shell's own blue, all lit from the upper left; only plates facing us)
-  const plate = (u0: number, u1: number, l0: number, l1: number) => {
-    const um = (u0 + u1) / 2, lm = (l0 + l1) / 2, n = normal(um, lm), f = v.z(n); if (f < 0.12) return '';
-    const lightness = Math.max(0, Math.min(1, 0.45 + 0.7 * (-n[0] * 0.55 - n[1] * 0.7 + n[2] * 0.4)));
-    const ring = (k: number) => { const P: P2[] = [], a0 = um + (u0 - um) * k, a1 = um + (u1 - um) * k, b0 = lm + (l0 - lm) * k, b1 = lm + (l1 - lm) * k; for (let i = 0; i <= 10; i++) P.push(v.at(dome(a0 + ((a1 - a0) * i) / 10, b0, 1.005))); for (let i = 0; i <= 6; i++) P.push(v.at(dome(a1, b0 + ((b1 - b0) * i) / 6, 1.005))); for (let i = 0; i <= 10; i++) P.push(v.at(dome(a1 + ((a0 - a1) * i) / 10, b1, 1.005))); for (let i = 0; i <= 6; i++) P.push(v.at(dome(a0, b1 + ((b0 - b1) * i) / 6, 1.005))); return poly(soften(P, 2)); };
-    const outer = ring(0.9), inner = ring(0.66);
-    return fill(outer + inner, '#A9CBF6', ` fill-rule="evenodd" fill-opacity="${(0.12 + 0.5 * lightness).toFixed(2)}"`) + fill(inner, '#22337A', ` fill-opacity="${(0.18 * (1 - lightness)).toFixed(2)}"`);
-  };
-  const W = Math.PI / SP, lights = plate(-Math.PI, Math.PI, -1, INNER) + us.map((u) => plate(u, u + 2 * W, INNER, EDGE)).join('') + us.map((u) => plate(u - W, u + W, EDGE, -0.02)).join('');
-  const ringPts = Array.from({ length: N }, (_, i) => v.at(dome((i / N) * 2 * Math.PI, 0))), innerD = poly(soften(ringPts, 3)), ringD = poly(soften(ringPts, 3), true), open = v.z(yaw([0, 0, 1])) > 0;
-  return { domeD, rimD, innerD, ringD, open, art: (lights ? `<g>${lights}</g>` : '') + line(lines, GROOVE, 4.2) + line(lines, '#7FA4DC', 1.1, ' stroke-opacity=".45" transform="translate(-1.6 -1.4)"') };
+  const D: P2[] = [];
+  for (let i = 0; i < N; i++) { const u = (i / N) * 2 * Math.PI; for (const l of LATS) D.push(v.at(dome(u, l))); }
+  const domeD = outlineOf(D);
+  // (a point of the dome from where it lies seen from straight above its top: a across, b along, both -1..1)
+  const disc = (a: number, b: number, out = 1.004): P3 => { const r = Math.hypot(a, b), k = r > 0.995 ? 0.995 / r : 1, x = a * k, y = b * k, q = yaw([x * SR[0] * out, y * SR[2] * out, -Math.sqrt(Math.max(0, 1 - x * x - y * y)) * SR[1] * out]); return [SO[0] + q[0], SO[1] + q[1], SO[2] + q[2]]; };
+  const nrm = (a: number, b: number): P3 => { const z = -Math.sqrt(Math.max(0.0004, 1 - a * a - b * b)), n: P3 = [a / SR[0], b / SR[2], z / SR[1]], l = Math.hypot(...n); return yaw(n.map((c) => c / l) as P3); };
+  const faces = (a: number, b: number) => v.z(nrm(a, b));
+  const groove = (P: P2[]) => { let d = '', run: P2[] = []; for (const [a, b] of P) { if (faces(a, b) > 0.03) run.push(v.at(disc(a, b))); else { if (run.length > 1) d += poly(soften(run, 2), false); run = []; } } return d + (run.length > 1 ? poly(soften(run, 2), false) : ''); };
+  const seg = (p: P2, q: P2, n = 10) => Array.from({ length: n + 1 }, (_, i): P2 => [p[0] + ((q[0] - p[0]) * i) / n, p[1] + ((q[1] - p[1]) * i) / n]);
+  // (the plates: flat-topped six-sided ones in a honeycomb: the middle row of three, two beside on each side)
+  const R6 = 0.27, H6 = R6 * Math.sqrt(3), C6: P2[] = [[0, -H6], [0, 0], [0, H6], [-1.5 * R6, -H6 / 2], [-1.5 * R6, H6 / 2], [1.5 * R6, -H6 / 2], [1.5 * R6, H6 / 2]];
+  const hexPts = (c: P2, k: number): P2[] => Array.from({ length: 6 }, (_, i): P2 => [c[0] + Math.cos((i * Math.PI) / 3) * R6 * k, c[1] + Math.sin((i * Math.PI) / 3) * R6 * k]);
+  const edgeLoop = (P: P2[]) => P.flatMap((p, i) => seg(p, P[(i + 1) % P.length], 8));
+  let lines = C6.map((c) => groove(edgeLoop(hexPts(c, 1)))).join('');
+  // (the small plates round the edge: a ring just inside the rim, cut in sixteen, and short spokes from the honeycomb out to it)
+  const RM = 0.8, ringPts = (r: number) => Array.from({ length: 97 }, (_, i): P2 => [Math.sin((i / 96) * 2 * Math.PI) * r, -Math.cos((i / 96) * 2 * Math.PI) * r]);
+  lines += groove(ringPts(RM));
+  for (let i = 0; i < 16; i++) { const t = ((i + 0.5) / 16) * 2 * Math.PI; lines += groove(seg([Math.sin(t) * RM, -Math.cos(t) * RM], [Math.sin(t) * 0.995, -Math.cos(t) * 0.995], 6)); }
+  // (the honeycomb's outer corners joined to the edge ring, so no plate is left open)
+  const corners = C6.flatMap((c) => hexPts(c, 1)).filter((p, i, A) => Math.hypot(...p) > 0.62 && A.findIndex((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.01) === i);
+  for (const p of corners) { const r = Math.hypot(...p); if (r < RM - 0.02) lines += groove(seg(p, [(p[0] / r) * RM, (p[1] / r) * RM], 5)); }
+  // (each plate raised: a light bevel round its edge, lit from the upper left; only plates facing us)
+  const lightOf = (a: number, b: number) => { const n = nrm(a, b); return Math.max(0, Math.min(1, 0.45 + 0.7 * (-n[0] * 0.55 - n[1] * 0.7 + n[2] * 0.4))); };
+  const shape = (P: P2[]) => poly(soften(P.map((p) => v.at(disc(p[0], p[1], 1.006))), 2));
+  let lights = '';
+  for (const c of C6) { if (faces(c[0], c[1]) < 0.15) continue; const L = lightOf(c[0], c[1]), o = shape(edgeLoop(hexPts(c, 0.88))), i = shape(edgeLoop(hexPts(c, 0.62))); lights += fill(o + i, '#A9CBF6', ` fill-rule="evenodd" fill-opacity="${(0.15 + 0.5 * L).toFixed(2)}"`) + fill(i, '#22337A', ` fill-opacity="${(0.16 * (1 - L)).toFixed(2)}"`); }
+  for (let i = 0; i < 16; i++) { const t0 = (i / 16) * 2 * Math.PI + 0.05, t1 = ((i + 1) / 16) * 2 * Math.PI - 0.05, tm = (t0 + t1) / 2, cx = Math.sin(tm) * 0.9, cy = -Math.cos(tm) * 0.9; if (faces(cx, cy) < 0.15) continue; const P: P2[] = []; for (let j = 0; j <= 6; j++) { const t = t0 + ((t1 - t0) * j) / 6; P.push([Math.sin(t) * 0.83, -Math.cos(t) * 0.83]); } for (let j = 6; j >= 0; j--) { const t = t0 + ((t1 - t0) * j) / 6; P.push([Math.sin(t) * 0.96, -Math.cos(t) * 0.96]); } lights += fill(shape(P), '#A9CBF6', ` fill-opacity="${(0.08 + 0.3 * lightOf(cx, cy)).toFixed(2)}"`); }
+  const rimPts = Array.from({ length: N }, (_, i) => v.at(dome((i / N) * 2 * Math.PI, 0, 1.05))), innerD = poly(soften(rimPts, 3)), ringD = poly(soften(rimPts, 3), true), open = v.z(yaw([0, 0, 1])) > 0;
+  const art = (lights ? `<g>${lights}</g>` : '') + line(lines, GROOVE, 4.2) + line(lines, '#7FA4DC', 1.1, ' stroke-opacity=".45" transform="translate(-1.6 -1.4)"');
+  return { domeD, innerD, ringD, open, art };
+}
+/** The whole shell picture at its turn: rim, dome with its plates, and the cream plate inside when its open side faces us. */
+function shellPic(S: ReturnType<typeof shellArt>, extra: Parameters<typeof mass>[2] = {}) {
+  const rim = line(S.ringD, '#4E2E26', 30) + line(S.ringD, RIM.c, 24) + line(S.ringD, '#FFF6DE', 5, ' stroke-opacity=".75" transform="translate(-1.5 -2.5)"') + line(S.ringD, '#C9A672', 4, ' stroke-opacity=".6" transform="translate(1.5 3)"');
+  const dome = mass([S.domeD], SHELL, { dx: -16, dy: -14, ...extra, over: S.art });
+  return S.open ? dome + fill(S.innerD, '#EBCB93') + line(S.innerD, '#C99E62', 9, ' stroke-opacity=".55"') + rim : rim + dome;
 }
 
 /** A strap laid on his body: a band given in (degrees round from his front, height) on the torso. */
@@ -110,7 +121,7 @@ const LOOP = 9;
 /** Standing tall, the shell turns its back plates to us (a wall behind him). */
 const WALLY = 72;
 /** The lid: the shell rolled over him as he folds (yaw, pitch, middle): its plates up, its opening down over his back. */
-const LIDT: [number, number, P3] = [0, -86, [30, 134, -14]];
+const LIDT: [number, number, P3] = [0, -97, [-2, 184, -10]];
 const FRAME = new Frame(STANCE, [0], []);
 /** Under the load: the trunk forward, the hips down. */
 const HIKE: Pose = { lid: 0, roll: -22, bend: -8, bend2: -9, px: -8, py: 15, tall: 0.93, press: 0.05, hp: 14, hh: -8 };
@@ -121,7 +132,7 @@ const TIP: Pose = reach(FRAME, { roll: 20, bend: 10, bend2: 12, px: 26, py: -4, 
 /** The catch: a long lunge forward, the front hand open reaching for anything, the other clinging to its strap. */
 const CATCH: Pose = reach(FRAME, { roll: -26, bend: -14, bend2: -12, px: -44, py: 30, tall: 0.9, x0: -56, x1: 26, pin0: 0, hp: 8 }, [{ at: [-100, 30], z: 36 }]);
 /** The lid: folded right down, knees bent, the shell over him: only his face, two hands and his feet stick out. */
-const LID: Pose = reach(FRAME, { lid: 1, roll: -48, bend: -22, bend2: -14, px: -4, py: 52, tall: 0.88, x0: -22, x1: 22, pin0: 0, pin1: 0, hp: -16, hh: 10, hx: -10 }, [{ at: [-116, 166], z: 60, on: 'world' }, { at: [-80, 172], z: 70, on: 'world' }]);
+const LID: Pose = reach(FRAME, { lid: 1, roll: -52, bend: -24, bend2: -16, px: -4, py: 56, tall: 0.86, x0: -6, x1: 46, pin0: 0, pin1: 0, hp: -16, hh: 10, hx: -10 }, [{ at: [-116, 168], z: 60, on: 'world' }, { at: [-82, 174], z: 70, on: 'world' }]);
 /** The heave: legs straight, up on his toes, back arched, both fists pulling the straps tight. */
 const HEAVE: Pose = reach(FRAME, { lid: 0, wall: 1, roll: 26, bend: 16, bend2: 18, px: 18, py: -34, tall: 1.2, hp: -14, x0: -16, x1: 16, heel0: 44, heel1: 44, press: -0.04 , pin0: 0, pin1: 0 }, [{ at: [-34, 100], z: 40, on: 'world' }, { at: [-6, 96], z: 40, on: 'world' }]);
 /** Proud: both feet down, the hip out, chin high, thumbs in the straps. */
@@ -147,10 +158,10 @@ export const turtleE: Costume = {
     const [skinC, skinS] = COSTUME_KIT.skin[f.skin] as unknown as [string, string], tone: Tone = { c: skinC, sh: skinS, op: 0.95, ink: '#7E3A2C', inkW: 1.5 };
     const trunkDeep = deepLathe(TORSO, v, 0.84), far = F.far, near = F.near;
     // ---- the shell, standing off his back: the rim, then the dome over it
-    turnShell(LIDT[0], LIDT[1], LIDT[2]); const SL = shellArt(v); const lidArt = mass([SL.domeD], SHELL, { dx: -16, dy: -14, over: SL.art }) + line(SL.ringD, '#4E2E26', 22) + line(SL.ringD, RIM.c, 17);
-    turnShell(WALLY, 0, [2, 28, -34]); const SW = shellArt(v); const wallArt = mass([SW.domeD], SHELL, { dx: -16, dy: -14, over: SW.art }) + (SW.open ? fill(SW.innerD, '#1E2A55') : '') + line(SW.ringD, '#4E2E26', 22) + line(SW.ringD, RIM.c, 17);
-    turnShell(SY, 0, [2, 28, -34]); const S = shellArt(v), BL = lit(shadeOf({ pts: [dome(0, -0.5), dome(Math.PI, -0.5)], w: [SR[0], SR[0]] }, v, 0.3), 'horn', SHELL, { k: 0.7 });
-    const shell = mass([S.domeD], SHELL, { dx: -16, dy: -14, glow: BL.glow, shine: BL.shine, over: S.art }) + (S.open ? fill(S.innerD, '#1E2A55') + fill(S.innerD, '#000', ' fill-opacity=".001"') : '') + line(S.ringD, '#4E2E26', 22) + line(S.ringD, RIM.c, 17) + line(S.ringD, '#FFFAEA', 3, ' stroke-opacity=".7" transform="translate(-1.5 -2)"');
+    turnShell(LIDT[0], LIDT[1], LIDT[2]); const SL = shellArt(v); const lidArt = shellPic(SL);
+    turnShell(WALLY, 0, [2, 44, -30]); const SW = shellArt(v); const wallArt = shellPic(SW);
+    turnShell(SY, 0, [2, 44, -30]); const S = shellArt(v), BL = lit(shadeOf({ pts: [dome(0, -0.5), dome(Math.PI, -0.5)], w: [SR[0], SR[0]] }, v, 0.3), 'horn', SHELL, { k: 0.7 });
+    const shell = shellPic(S, { glow: BL.glow, shine: BL.shine });
     // ---- his front: the cream plate with two soft seams
     const plate = TORSO.patch(soften([[-30, 64], [-34, 92], [-36, 120], [-31, 142], [-16, 155], [0, 158], [16, 155], [31, 142], [36, 120], [34, 92], [30, 64]], 7), v);
     const seams = [104, 132].map((y) => TORSO.patch([[-34, y - 1.2], [34, y - 1.2], [34, y + 1.2], [-34, y + 1.2]], v)).join('');
@@ -238,3 +249,10 @@ export const turtleEx: Costume = {
     return [{ name: 'blkHead', svg: mass([poly(oval(c[0], c[1], 62, 70, 30))], BLK, { dx: -99, dy: 0 }) + fill(poly(oval(n[0], n[1], 9, 9, 12)), JNT), deep: () => 0, on: 'head', cell: 9 }];
   },
 };
+/** Test only: the shell alone on the plain figure, standing straight, at five turns. Removed before merging. */
+const shellAt = (deg: number, tag: string): Costume => ({
+  ...turtleEx, id: `turtleE.turtleS${tag}`, stance: { ...STANCE, deg },
+  play: { ...turtleE.play, beats: [], base: { ...turtleE.play.base, roll: 0, bend: 0, bend2: 0, px: 0, py: 0, tall: 1, press: 0, hp: 0, hh: 0, wall: 0, lid: 0 } },
+  body(f, F, k) { const all = turtleEx.body(f, F, k), mine = turtleE.body(f, F, k).filter((q) => (q as { name?: string }).name === 'shell'); return Math.abs(deg) > 100 ? [...all, ...mine] : [...all.slice(0, 1), ...mine, ...all.slice(1)]; },
+});
+export const turtleS1 = shellAt(0, '1'), turtleS2 = shellAt(-40, '2'), turtleS3 = shellAt(-90, '3'), turtleS4 = shellAt(-140, '4'), turtleS5 = shellAt(180, '5');
