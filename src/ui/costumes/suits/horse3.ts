@@ -9,7 +9,7 @@ import { bareDeep, bareFace, clothCuff, n2 as n } from '../kit/parts';
 import { cuffLine, folds, inkArm, lit, openArm, scarfEnd, strandArt, turned } from '../kit/stuff';
 import { reach, type Reach } from '../kit/real';
 import { strides } from '../kit/steps';
-import { LEGS, legArt, legBones, legShades, stand } from './horseLegs';
+import { LEGS, legArt, legBones, legShades, rearArt, stand } from './horseLegs';
 import { mat, place, type Mat, type V3 } from '../../rig/skeleton';
 import type { Beat, Feel } from '../../rig/act';
 import type { Weights } from '../../rig/mesh';
@@ -95,6 +95,8 @@ const DIPB = { by: 'dipb', d: ([x, y]: V3): V3 => [0, -0.42 * Math.max(0, Math.m
 const RIDES = { by: 'rear', d: ([x, y]: V3): V3 => { const back = soft((34 - x) / 96), low = Math.max(0, Math.min(y, 186) - 108); return [-3 * back * soft(low / 60), -0.5 * low * back, 0]; } };
 /** Her coat's skirt does the same behind her: no corner of it hangs down off the saddle. */
 const LIFTS = { by: 'rear', d: ([x, y]: V3): V3 => { const back = soft((26 - x) / 70), low = Math.max(0, y - 98); return [12 * back * soft(low / 30), -0.34 * low * back, 0]; } };
+/** While it is not up on its hind legs. */
+const DOWN: Art['when'] = { by: 'up', is: 0 };
 /** Its rump, behind the blanket; its tail grows from it. */
 const RUMP: Art = { name: 'rump', svg: mass([curve([[-58, 100], [-88, 98], [-110, 110], [-118, 130], [-114, 150], [-98, 160], [-74, 160], [-50, 152], [-40, 126]], true)], COAT, { dx: -6, dy: -7, dusk: WARM }), on: 'barrel', cell: 12, placed: true };
 /** The apple, round 0,0: what it is all about. */
@@ -231,7 +233,7 @@ const PLAY: Costume['play'] = {
     stand(q, P.barrel, { hn: { x: C.go + C.x0, y: C.y0, turn: C.heel0 }, hf: { x: C.go + C.x1, y: C.y1, turn: C.heel1 }, fn: { x: C.go + C.gx0, y: C.gy0, turn: C.gh0, free: C.fr0, up: C.la, fold: C.ka }, ff: { x: C.go + C.gx1, y: C.gy1, turn: C.gh1, free: C.fr1, up: C.lb, fold: C.kb } });
     // (what stands on the floor here are its hooves, not her feet)
     P.foot0 = P.hoof_hn; P.foot1 = P.hoof_hf; P.floor[10] = F.ground - 11;
-    const HANG = K.cloth.m[K.cloth.m.length - 1]; p.hv = C.hv > 0.5 ? 1 : 0; p.he = LOOKS.indexOf(last(EYES, t)); p.ap = last(APPLE, t); p.rr = C.fr0 > 0.3 ? 1 : 0; p.rear = Math.max(0, Math.min(1, -C.br / 44)); p.dip = Math.max(0, Math.min(1.4, (100 * Math.sin(Math.atan2(P.barrel[3], P.barrel[0])) + 45 * Math.sin(Math.atan2(HANG[3], HANG[0]) - Math.atan2(P.barrel[3], P.barrel[0])) + C.py - 6) / 24)); p.dipb = Math.max(0, Math.min(1.4, (-100 * Math.sin(Math.atan2(P.barrel[3], P.barrel[0])) * (1 - p.rear) - 45 * Math.sin(Math.atan2(HANG[3], HANG[0]) - Math.atan2(P.barrel[3], P.barrel[0])) + C.py - 6) / 24)); p.hug = t > HUG[0] && t < HUG[1] ? 1 : 0; p.push = 1 - p.hug;
+    const HANG = K.cloth.m[K.cloth.m.length - 1]; p.hv = C.hv > 0.5 ? 1 : 0; p.he = LOOKS.indexOf(last(EYES, t)); p.ap = last(APPLE, t); p.rr = C.fr0 > 0.3 ? 1 : 0; p.rear = Math.max(0, Math.min(1, -C.br / 44)); p.up = C.br < -20 ? 1 : 0; p.dip = Math.max(0, Math.min(1.4, (100 * Math.sin(Math.atan2(P.barrel[3], P.barrel[0])) + 45 * Math.sin(Math.atan2(HANG[3], HANG[0]) - Math.atan2(P.barrel[3], P.barrel[0])) + C.py - 6) / 24)); p.dipb = Math.max(0, Math.min(1.4, (-100 * Math.sin(Math.atan2(P.barrel[3], P.barrel[0])) * (1 - p.rear) - 45 * Math.sin(Math.atan2(HANG[3], HANG[0]) - Math.atan2(P.barrel[3], P.barrel[0])) + C.py - 6) / 24)); p.hug = t > HUG[0] && t < HUG[1] ? 1 : 0; p.push = 1 - p.hug;
     // (its head goes round: narrow in the middle of the way, dipping a little)
     const v = Math.max(0, Math.min(1, C.hv)), thin = 1 - 0.42 * Math.sin(Math.PI * v), N = K.neck.m[3], R = F.rests, hd: Mat = mat(mul(mul(N, turn(C.ht)), [thin, 0, 0, 0, 1, 0, 0, 0, 1]), place(N, R['neck.3'], F.own.hd.at)), on = (k: string, deg: number) => { P[k] = mat(mul(hd, turn(deg)), place(hd, F.own.hd.at, F.own[k].at)); }, s = p.hv ? -1 : 1, k = p.hv ? 'L' : 'R'; hd[10] += 9 * Math.sin(Math.PI * v);
     const born = Math.min(1, Math.max(0.01, (t - T.show - 0.1) / 0.1)), big = t < T.show + 1 ? born * (1 + spring(t - T.show - 0.2, 0.4)) : 1, whole = (z: number) => [z, 0, 0, 0, z, 0, 0, 0, 1];
@@ -269,10 +271,10 @@ export const horse3: Costume = {
     const hand = (i: 0 | 1) => k.hand(i, { k: 1.04, tone: SKIN }), cuff = (i: 0 | 1) => clothCuff(k, i, { tone: CORAL, trim: GOLD.c, w: [12.5, 14.5], long: 14 });
     const appleAt = (i: 0 | 2, [x, y]: number[]): Art => ({ name: `apple${i}`, svg: `<g transform="translate(${n(x)} ${n(y)})">${apple()}</g>`, on: `apple${i}`, cell: 40, placed: true, when: { by: 'ap', is: i + 1 } });
     const front = `M${CHEST.map(([x, y]) => `${n(x)},${n(y)}`).join('L')}L150,124L150,260L-150,260L-150,60L22,60Z`, sleeve = (i: 0 | 1): Piece[] => [...inkArm(k, i, W3, SAFFRON), k.arm(i, W3, SAFFRON, { band: [2.6, 12] }), ...cuffLine(k, i, W3[2], SAFFRON, { x: 110.5 })];
-    const legOf = (i: number, when?: Art['when'], name?: string) => legArt(k, LEGS[i], { coat: COAT, hair: MANE, hoof: HOOF, warm: WARM }, when, name);
+    const legOf = (i: number, when?: Art['when'], name?: string) => legArt(k, LEGS[i], { coat: COAT, hair: MANE, hoof: HOOF, warm: WARM }, when, name, DOWN);
     return [
       ...k.floor({ rx: 118 }).slice(0, 1), ...legShades(), k.hang('tail', plume([TAIL[0], TAIL[1], [-132, 72], [-164, 84], [-182, 112], [-188, 142]], 13, 1, UPPER) + plume([TAIL[0], TAIL[1], [-126, 92], [-142, 116], [-142, 150], [-130, 176]], 13, 1, UPPER) + plume(TAIL, 21, 3, UPPER), { placed: true }),
-      ...legOf(0), ...legOf(1), RUMP, ...legOf(2), ...legOf(3, { by: 'rr', is: 0 }),
+      ...legOf(0), ...legOf(1), { ...RUMP, when: DOWN }, rearArt(COAT, WARM, { by: 'up', is: 1 }), ...legOf(2), ...legOf(3, { by: 'rr', is: 0 }),
       ...sleeve(far).map((p): Piece => ({ ...(p as Art), when: { by: 'push', is: 0 } })),
       { name: 'coat', svg: mass([coat], SAFFRON, { ...lit(turned(TORSO, v, 0.36), 'cloth', SAFFRON), cast: [shift(collar, 3, 9)], over: line(flap, SAFFRON.ink!, 2.4) }) + knots, on: (p) => F.trunk(p[1]), deep: deepLathe(TORSO, v), morph: [k.breath()], cell: 7 },
       { name: 'neck', svg: mass([neck], COAT, { dx: -13, dy: -5, dusk: WARM, glow: [70, 118, 34], marks: folds([[[86, 108], [102, 98], [114, 82]]], COAT.ink!, 2.4) }), on: (p) => F.onChain('neck', p), cell: 7, placed: true, morph: [DIPS] },
