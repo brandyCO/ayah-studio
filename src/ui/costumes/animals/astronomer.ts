@@ -94,9 +94,9 @@ const LIDS = (c: P2, up: boolean) => ({ by: 'eo', d: (_: V3, _x: number, y: numb
 
 /** The little star: four soft points and a glow. */
 const STAR0: V3 = [0, -230, 0];
-const starArt = () => { const [x, y] = STAR0, P: P2[] = []; for (let i = 0; i < 16; i++) { const a = (i * Math.PI) / 8 - Math.PI / 2, r = i % 4 === 0 ? 31 : i % 2 ? 9.5 : 14; P.push([x + Math.cos(a) * r, y + Math.sin(a) * r]); }
+const starArt = (glow = true) => { const [x, y] = STAR0, P: P2[] = []; for (let i = 0; i < 16; i++) { const a = (i * Math.PI) / 8 - Math.PI / 2, r = i % 4 === 0 ? 31 : i % 2 ? 9.5 : 14; P.push([x + Math.cos(a) * r, y + Math.sin(a) * r]); }
   const grow = (k: number) => P.map(([a, b]) => [x + (a - x) * k, y + (b - y) * k] as P2);
-  return `<circle cx="${x}" cy="${y}" r="34" fill="#FFE27A" fill-opacity=".38"/><circle cx="${x}" cy="${y}" r="20" fill="#FFF1A8" fill-opacity=".5"/>` + fill(poly(soften(grow(1.2), 2)), '#7A3600') + mass([poly(soften(P, 2))], { c: '#FFC22E', sh: '#E07800', op: 0.5, hi: '#FFF2A6' }, { dx: -2, dy: -2 }) + fill(poly(oval(x - 4, y - 5, 4, 3, 12)), '#FFFBE0'); };
+  return (glow ? `<circle cx="${x}" cy="${y}" r="34" fill="#FFE27A" fill-opacity=".38"/><circle cx="${x}" cy="${y}" r="20" fill="#FFF1A8" fill-opacity=".5"/>` : `<path d="${poly(soften(grow(1.42), 2))}" fill="#FFE9A0" fill-opacity=".55"/>`) + fill(poly(soften(grow(1.2), 2)), '#7A3600') + mass([poly(soften(P, 2))], { c: '#FFC22E', sh: '#E07800', op: 0.5, hi: '#FFF2A6' }, { dx: -2, dy: -2 }) + fill(poly(oval(x - 4, y - 5, 4, 3, 12)), '#FFFBE0'); };
 
 // ---------- the scene
 const O = 3.0, LOOP = 9.4;
@@ -105,15 +105,15 @@ const T = { lids: 0.55, blink: 1.45, shrink: 1.85, home: 2.55, pop: O + 0.35, lo
 const SA: P2 = [-130, -124], SB: P2 = [150, -150], SC: P2 = [-10, -172];
 // (her whole body chases it, both arms too: the pen points, taps her chin, flings wide; the disc arm swings out, up, across.
 //  The head turns only a little in the hood.)
-const LOOK_A: Pose = { hy: -12, hr: -8, hp: 10, hh: -4, px: -11, roll: -7, twist: -12, bend: -3, bend2: -3, heel1: 22, x0: -6, a0: 205, b0: 226, a1: -10, b1: -4, w1: 14, rsl: -11 };
-const DOWN: Pose = { hy: 4, hr: 7, hp: -7, hh: 4, px: 3, roll: 2, twist: 2, bend: 4, bend2: 3, heel0: 0, heel1: 0, x0: 0, a0: 123, b0: 344, a1: 22, b1: -62, w1: 0, rsl: 3 };
-const LOOK_B: Pose = { hy: 6, hr: 9, hp: 11, hh: -4, px: 17, roll: 10, twist: 13, bend: -3, bend2: -4, x1: 16, heel0: 32, heel1: 0, x0: 0, tall: 1.03, a0: 158, b0: 172, a1: -46, b1: -34, w1: -8, rsl: 17 };
-const LOOK_C: Pose = { hy: -2, hr: -3, hp: 14, hh: -6, px: 2, roll: -1, twist: -3, bend: -4, bend2: -5, tall: 1.06, press: -0.03, x1: 6, heel0: 32, heel1: 32, a0: 236, b0: 262, a1: 2, b1: 18, w1: 10, rsl: 2 };
-const THINK: Pose = { hy: 2, hr: 6, hp: 6, hh: 1, px: -3, roll: -2, twist: -2, bend: 1, bend2: 1, tall: 1, press: 0, x1: 6, heel0: 0, heel1: 0, a0: 2, b0: 284, a1: 10, b1: -30, w1: 0, rsl: -3 };
-const CROUCH: Pose = { hy: 2, hr: 4, hp: 5, hh: 2, px: -6, roll: -3, twist: -4, bend: 7, bend2: 4, tall: 0.94, press: 0.07, x1: 6, heel0: 0, heel1: 0, a0: 140, b0: 120, a1: 16, b1: -24, rsl: -6 };
-const LUNGE: Pose = { hy: 6, hr: 12, hp: 12, hh: -3, px: 24, py: -10, roll: 13, twist: 15, bend: -6, bend2: -6, tall: 1.09, press: -0.04, x1: 28, heel0: 55, y0: -26, x0: -10, heel1: 0, a0: 186, b0: 178, a1: -58, b1: -42, w1: -14, rsl: 24 };
-const LAND: Pose = { hy: 6, hr: 10, hp: 2, hh: 3, px: 15, py: 2, roll: 6, twist: 8, bend: 7, bend2: 4, tall: 0.94, press: 0.08, x1: 28, heel0: 0, y0: 0, x0: -4, a0: 150, b0: 125, a1: -30, b1: -30, w1: 0, rsl: 15 };
-const SHOW: Pose = { hy: 0, hr: 2, hp: 2, hh: 0, px: 6, py: 0, roll: 1, twist: 0, bend: -2, bend2: -3, tall: 1.03, press: -0.01, x1: 10, x0: 0, heel0: 10, heel1: 10, a0: 200, b0: 248, a1: 12, b1: -42, w1: 8, rsl: 6 };
+const LOOK_A: Pose = { hy: -12, hr: -8, hp: 10, hh: -4, px: -11, roll: -7, twist: -12, bend: -3, bend2: -3, heel1: 22, x0: -6, a0: 205, b0: 226, a1: -10, b1: 356, w1: 14, rsl: -11 };
+const DOWN: Pose = { hy: 4, hr: 7, hp: -7, hh: 4, px: 3, roll: 2, twist: 2, bend: 4, bend2: 3, heel0: 0, heel1: 0, x0: 0, a0: 123, b0: 344, a1: 22, b1: 298, w1: 0, rsl: 3 };
+const LOOK_B: Pose = { hy: 6, hr: 9, hp: 11, hh: -4, px: 17, roll: 10, twist: 13, bend: -3, bend2: -4, x1: 16, heel0: 32, heel1: 0, x0: 0, tall: 1.03, a0: 158, b0: 172, a1: -46, b1: 326, w1: -8, rsl: 17 };
+const LOOK_C: Pose = { hy: -2, hr: -3, hp: 14, hh: -6, px: 2, roll: -1, twist: -3, bend: -4, bend2: -5, tall: 1.06, press: -0.03, x1: 6, heel0: 32, heel1: 32, a0: 236, b0: 262, a1: 2, b1: 378, w1: 10, rsl: 2 };
+const THINK: Pose = { hy: 2, hr: 6, hp: 6, hh: 1, px: -3, roll: -2, twist: -2, bend: 1, bend2: 1, tall: 1, press: 0, x1: 6, heel0: 0, heel1: 0, a0: 2, b0: 284, a1: 10, b1: 330, w1: 0, rsl: -3 };
+const CROUCH: Pose = { hy: 2, hr: 4, hp: 5, hh: 2, px: -6, roll: -3, twist: -4, bend: 7, bend2: 4, tall: 0.94, press: 0.07, x1: 6, heel0: 0, heel1: 0, a0: 140, b0: 120, a1: 16, b1: 336, rsl: -6 };
+const LUNGE: Pose = { hy: 6, hr: 12, hp: 12, hh: -3, px: 24, py: -10, roll: 13, twist: 15, bend: -6, bend2: -6, tall: 1.09, press: -0.04, x1: 28, heel0: 55, y0: -26, x0: -10, heel1: 0, a0: 186, b0: 178, a1: -58, b1: 318, w1: -14, rsl: 24 };
+const LAND: Pose = { hy: 6, hr: 10, hp: 2, hh: 3, px: 7, py: 2, roll: 4, twist: 6, bend: 7, bend2: 4, tall: 0.94, press: 0.08, x1: 18, heel0: 0, y0: 0, x0: -4, a0: 150, b0: 125, a1: -30, b1: 330, w1: 0, rsl: 15 };
+const SHOW: Pose = { hy: 0, hr: 2, hp: 2, hh: 0, px: 0, py: 0, roll: 0, twist: -2, bend: -2, bend2: -3, tall: 1.03, press: -0.01, x1: 6, x0: 0, heel0: 10, heel1: 10, a0: 200, b0: 248, a1: 12, b1: 318, w1: 8, rsl: 6 };
 const BODY_LAGS = leads(0, 0.05, 0.1);
 
 const beats: Move[] = [
@@ -217,7 +217,8 @@ export const astronomer: Costume = {
       HEAD,
       ...(near === 1 ? arm(1) : []), ...(near === 0 ? arm(0) : []),
       ...disc,
-      { name: 'star2', svg: starArt(), on: 'star', cell: 20, placed: true, fade: 'stf', box: [STAR0[0] - 42, STAR0[1] - 42, 84, 84] },
+      ...k.hand(1, { part: 'front', tone: RING_HAND }).map((q) => ({ ...q, name: `${q.name}Over`, fade: 'hf' }) as Piece),
+      { name: 'star2', svg: starArt(false), on: 'star', cell: 20, placed: true, fade: 'stf', box: [STAR0[0] - 42, STAR0[1] - 42, 84, 84] },
     ];
   },
   head(f, v) {
@@ -268,8 +269,8 @@ export const astronomer: Costume = {
       P.alid = mat(mul(rot, turned((C.al ?? 0) * 40)), pos);
       p.rs = Math.max(-26, Math.min(26, ((C.rsl ?? 0) - (C.px ?? 0)) * 1.5)); p.eo = Math.max(0, Math.min(1, C.eo)); p.lv = C.eo < 0.985 ? 1 : 0;
       const s = starAt(t, [pos[0], pos[1]]), tw = 1.3 + 0.1 * Math.sin(t * 9) * s.k, sq = squash(t), Z = (x: number) => Math.max(0.001, x);
-      const held = t >= T.caught && t < T.rest + 0.35, g = 1 + 0.5 * soft(Math.min(1, (t - T.caught) / 0.25)) * (t > T.caught ? 1 - soft(Math.max(0, t - T.rest) / 0.5) : 0);
-      P.star = mat(grown(turned(Math.sin(t * 2) * 8 + sq.spin), Z(tw * g * s.k * sq.x), Z(tw * g * s.k * sq.y)), [s.p[0], s.p[1] - sq.lift, 0]); p.stv = s.k > 0.01 && !held ? 1 : 0; p.stf = held ? 1 : 0; p.hb = (p.rs ?? 0) * 0.5;
+      const held = t >= T.caught && t < T.rest + 0.35, g = 1 - 0.32 * soft(Math.min(1, (t - T.caught) / 0.25)) * (t > T.caught ? 1 - soft(Math.max(0, t - T.rest) / 0.5) : 0);
+      P.star = mat(grown(turned(Math.sin(t * 2) * 8 + sq.spin), Z(tw * g * s.k * sq.x), Z(tw * g * s.k * sq.y)), [s.p[0], s.p[1] - sq.lift, 0]); p.stv = s.k > 0.01 && !held ? 1 : 0; p.stf = held ? 1 : 0; p.hf = C.sh > 0.001 ? 0 : 1; p.hb = (p.rs ?? 0) * 0.5;
       // (a trail of light behind it while it moves)
       for (let i = 0; i < TRAIL; i++) { const b = starAt(t - 0.035 * (i + 1), [pos[0], pos[1]]), d = Math.hypot(b.p[0] - s.p[0], b.p[1] - s.p[1]), k = Math.min(1, d / 14) * s.k * (1 - i / TRAIL); P[`tr${i}`] = mat(grown(turned(0), Z(k * (1 - i * 0.12)), Z(k * (1 - i * 0.12))), [b.p[0], b.p[1], 0]); }
     },
