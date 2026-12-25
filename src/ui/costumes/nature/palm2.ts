@@ -13,8 +13,8 @@ import { mix, soft, type Frame, type Stance, type SuitPose } from '../kit/frame'
 import { leads } from '../kit/mover';
 import { Hood, ankleWool, fur, legTube, padFoot, pinch, woolCuff, openTo } from '../kit/parts';
 
-const BARK: Tone = { c: '#7A4428', sh: '#2E120C', op: 0.42, hi: '#A06A44' }, SCALE = '#B07A4C', FIBER: Tone = { c: '#7E4526', sh: '#2E120C', op: 0.5, hi: '#A8653A' }, ROOT: Tone = { c: '#6A3A22', sh: '#25100B', op: 0.5, hi: '#8C5634' };
-const FROND: Tone = { c: '#56B043', sh: '#0C4A34', op: 0.5, hi: '#B4E36A' }, UNDER: Tone = { c: '#2E8A45', sh: '#08382A', op: 0.45 }, DATE: Tone = { c: '#C2521F', sh: '#5A1410', op: 0.5, hi: '#F08A45' }, RIB = '#C9EE86';
+const BARK: Tone = { c: '#7A4428', sh: '#3A1236', op: 0.5, hi: '#A06A44', ink: '#4A2014', inkW: 1.5, back: '#B07A5A' }, SCALE = '#B07A4C', FIBER: Tone = { c: '#7E4526', sh: '#2E120C', op: 0.5, hi: '#A8653A' }, ROOT: Tone = { c: '#6A3A22', sh: '#25100B', op: 0.5, hi: '#8C5634' };
+const FROND: Tone = { c: '#56B043', sh: '#0B3A48', op: 0.55, hi: '#B4E36A', ink: '#1C6634', inkW: 1.2 }, UNDER: Tone = { c: '#2E8A45', sh: '#082E3A', op: 0.5, ink: '#14502E', inkW: 1.2 }, DATE: Tone = { c: '#C2521F', sh: '#5A1430', op: 0.5, hi: '#F08A45', ink: '#6E1E10', inkW: 1.2 }, RIB = '#C9EE86';
 const SAND: Tone = { c: '#EBC47E', sh: '#9A5A26', op: 0.4, hi: '#FBE1AA' }, WARM: P3 = [0.82, 0.66, 0.6], PAPER = '#E8E2F4';
 
 /** The trunk: one long stiff taper from the hood down to a root that flares over the hips. */
@@ -57,15 +57,15 @@ function frondArt(P0: P2[], w: number, back = false): string {
   /** A point off the rib at t: `out` across, `fw` along, hanging by `sag`. */
   const off = (t: number, sd: number, out: number, fw: number, sag: number): P2 => { const [x, y] = pt(t), [dx, dy] = dir(t); return [x - dy * sd * out + dx * fw, y + dx * sd * out + dy * fw + sag]; };
   const wide = (t: number) => w * (0.5 + 0.6 * Math.sin(Math.PI * Math.min(1, 0.12 + t * 1.1)) ** 0.7);
-  const lobes = 6, end = 0.96, sides: P2[][] = [];
+  const lobes = 7, end = 0.96, sides: P2[][] = [];
   for (const sd of [1, -1]) {
     const E: P2[] = [pt(0.02)];
     for (let k = 0; k < lobes; k++) {
       const a = 0.05 + ((end - 0.05) * k) / lobes, b = 0.05 + ((end - 0.05) * (k + 1)) / lobes, L = wide((a + b) / 2), h = L * 0.34;
-      E.push(off(a, sd, L * 0.22, 0, 0), off(a + (b - a) * 0.35, sd, L * 0.7, 0, h * 0.3), off(b, sd, L * 1.02, L * 0.3, h), off(b, sd, L * 0.86, L * 0.36, h * 1.08), off(b - (b - a) * 0.1, sd, L * 0.24, 0, 0));
+      E.push(off(a, sd, L * 0.07, 0, 0), off(a + (b - a) * 0.45, sd, L * 0.56, L * 0.1, h * 0.3), off(b, sd, L * 1.16, L * 0.7, h * 1.3), off(b - (b - a) * 0.04, sd, L * 0.46, L * 0.18, h * 0.45), off(b - (b - a) * 0.06, sd, L * 0.07, 0, 0));
     }
     E.push(pt(end + 0.02));
-    sides.push(soften(E, 5));
+    sides.push(soften(E, 3));
   }
   const blade = poly([...sides[0], ...sides[1].slice().reverse()]);
   const my = (E: P2[]) => E.reduce((a, p) => a + p[1], 0) / E.length, lowE = my(sides[0]) > my(sides[1]) ? sides[0] : sides[1], low = poly([...P.map((p) => p), ...lowE.slice().reverse()]);
@@ -182,7 +182,7 @@ export const palm2: Costume = {
       ...k.floor({ rx: 70 }),
       ...k.hand(0), k.arm(0, [16, 13, 11.5], BARK), woolCuff(k, 0, FROND, { open: openTo(k, 0), points: 4, tip: 11 }),
       // (the date he offers you, on his open palm)
-      { name: 'offer', svg: (() => { const q = inPalm(F); return dateArt(q[0] - 8, q[1] - 6, -78, BK * 1.9); })(), on: 'hand0', cell: 40, when: { by: 'drop', is: 0 } },
+      { name: 'offer', svg: (() => { const q = inPalm(F); return dateArt(q[0] - 2, q[1] + 1, -72, BK * 1.3); })(), on: 'hand0', cell: 40, when: { by: 'drop', is: 0 } },
       { name: 'legFar', svg: mass([D[far]], BARK, { dx: -10, dy: -6, cast: [shift(torso, 3, 9), pinch(v, legs[far])] }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far), wrap(far),
       { name: 'body', svg: mass([torso, D[near]], BARK, { dx: -99, dy: 0, lit: [day], cast: [shift(collarD, 3, 8), pinch(v, legs[near]), under], over: bark + sash, dusk: WARM }), deep: (x, y) => mix(trunkDeep(x, y), nearLeg(x, y), soft((y - 134) / 26)), on: (p) => (p[1] < 134 ? F.trunk(p[1]) : F.leg(near, p[0], p[1])), morph: [k.breath()], cell: 6.5 }, foot(near), wrap(near),
       { name: 'collar', svg: mass([collarD], FIBER, { dx: -99, dy: 0, lit: [shift(COLLAR.outline(v), -24, 6)], cast: [headShade(f, v, F.pose, 4, 13)] }), deep: deepLathe(COLLAR, v), on: 'neck', cell: 10 },
@@ -206,7 +206,7 @@ export const palm2: Costume = {
     return [...fr.filter((q) => q.z < -10).map((q) => q.art), well, face, hood, { name: 'crown', svg: crown, on: 'head', deep: () => z([0, -100, 0]), cell: 20 }, ...fr.filter((q) => q.z >= -10).sort((a, b) => a.z - b.z).map((q) => q.art), bunch(true), bunch(false), lockd];
   },
   play: {
-    open: OPEN, loop: LOOP, beats, lag: { fan: 0.04, droop: 0.06 }, smear: [{ at: OPEN + T.blast + 0.05, dx: 8, k: 0.14 }],
+    open: OPEN, loop: LOOP, base: { heel1: 44, y1: -24 }, beats, lag: { fan: 0.04, droop: 0.06 }, smear: [{ at: OPEN + T.blast + 0.05, dx: 8, k: 0.14 }],
     faces: {
       // (the opening: squeezed shut down there, then out, wide)
       shut: { xp: 'think', gaze: [0, 0.2], act: { mouth: 'grit', lids: { l: [0.7, 0.8], r: [0.7, 0.8], shut: true } } }, out: { xp: 'excited', gaze: [-0.2, -0.6], act: { mouth: 'cheer' } },
@@ -218,14 +218,14 @@ export const palm2: Costume = {
       ask: { xp: 'think', gaze: [0.2, -1], act: { mouth: 'side', lids: { l: [0.08, 0.44], r: [0.08, 0.44], arch: 0.1 } } }, sure: { xp: 'happy', gaze: [0.2, -1], act: { mouth: 'smile' } },
       aim: { xp: 'excited', gaze: [-0.3, -0.9], act: { mouth: 'gasp' } }, chew: { xp: 'happy', gaze: [0, 0], act: { mouth: 'flat', lids: { l: [0.7, 0.8], r: [0.7, 0.8], arch: -0.3, shut: true } } }, mmm: { xp: 'happy', gaze: [0, 0], act: { mouth: 'smile', lids: { l: [0.7, 0.8], r: [0.7, 0.8], arch: -0.3, shut: true } } },
       part: { xp: 'excited', gaze: [-0.3, -0.4], act: { mouth: 'part' } },
-      host: { xp: 'kind', gaze: [0.35, 0.1] },
+      host: { xp: 'happy', gaze: [0.35, 0.1], act: { mouth: 'smile', low: [0.2, 0.2] } },
     },
     mood: [[0, 'shut'], [O.burst + 0.04, 'part'], [O.burst + 0.08, 'out'], [O.open + 0.5, 'part'], [O.open + 0.56, 'grin'],
       [OPEN + 0.3, 'grin/half'], [OPEN + 0.34, 'grin/shut'], [OPEN + 0.4, 'grin/half'], [OPEN + 0.44, 'grin'], [OPEN + T.show, 'show'], [OPEN + T.flop + 0.06, 'part'], [OPEN + T.flop + 0.12, 'flat'],
       [OPEN + T.blow1, 'puff'], [OPEN + T.fall1 + 0.08, 'fed'], [OPEN + T.inhale, 'fill'], [OPEN + T.blast, 'blast'], [OPEN + T.drop + 0.06, 'oh'], [OPEN + T.drop + 0.2, 'track'], [OPEN + T.catch + 0.1, 'got'],
       [OPEN + T.up - 0.04, 'part'], [OPEN + T.up, 'ask'], [OPEN + T.shake + 0.3, 'sure'], [OPEN + T.toss - 0.1, 'aim'], [OPEN + T.chew, 'chew'], [OPEN + T.chew + 0.5, 'mmm'], [OPEN + T.chew + 0.8, 'chew'], [OPEN + T.chew + 1.0, 'mmm'],
       [OPEN + T.back + 0.05, 'part'], [OPEN + T.back + 0.12, 'host']],
-    hands: [[[0, 'loose'], [O.burst, 'open'], [OPEN + T.show, 'open'], [OPEN + T.flop + 0.05, 'loose'], [OPEN + T.catch - 0.12, 'open'], [OPEN + T.toss + 0.2, 'open'], [OPEN + T.gulp + 0.1, 'loose'], [OPEN + T.back, 'open']], [[0, 'hip'], [OPEN + T.blast - 0.04, 'open'], [OPEN + T.look + 0.1, 'hip'], [OPEN + T.chew, 'flat'], [OPEN + T.back, 'hip']]],
+    hands: [[[0, 'loose'], [O.burst, 'open'], [OPEN + T.show, 'open'], [OPEN + T.flop + 0.05, 'loose'], [OPEN + T.catch - 0.12, 'open'], [OPEN + T.toss + 0.2, 'open'], [OPEN + T.gulp + 0.1, 'loose'], [OPEN + T.back, 'flat']], [[0, 'hip'], [OPEN + T.blast - 0.04, 'open'], [OPEN + T.look + 0.1, 'hip'], [OPEN + T.chew, 'flat'], [OPEN + T.back, 'hip']]],
     will({ t, C, K }) {
       // (each frond bends down from its root when it wilts, up when it is fanned; )
       FRONDS.forEach((q, i) => {
