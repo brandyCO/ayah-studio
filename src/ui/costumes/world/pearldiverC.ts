@@ -47,7 +47,7 @@ function trousers(k: Kit) {
     for (const [t, y1, b] of [[-90, 160, 7], [-40, 150, -8], [10, 166, 7], [60, 152, -7], [110, 162, 6]]) crease.push(l.fold([[t * d, 130], [(t + b * 0.5) * d, (130 + y1) / 2], [(t + b * 2) * d, y1]], v, 4.6));
     return { name: `leg${i}`, svg: mass([l.outline(v)], LINEN, { ...lit(round(l, v, 0.36), 'cloth', LINEN, { k: 0.75 }), cast: [shift(SHIRT.outline(v, 140, 159), 0, 8), ...crease, ...(i === near ? [] : [shift(L[near].outline(v), 6, 4)])], marks: fill(crease.join(''), LINEN.ink!, ' fill-opacity=".4"') }), on: k.F.bag(i, 0.26, 6), deep: deepLathe(l, v), cell: 8 };
   };
-  const cuff = (i: 0 | 1): Piece => { const r = roll[i]; return { name: `roll${i}`, svg: mass([r.outline(v)], LINEN, { ...lit(round(r, v, 0.36), 'cloth', LINEN, { k: 0.6 }), over: line(r.ring(() => 184.6 + off(i)[1] * 0.8, v), LINEN.sh!, 1.6, ' stroke-opacity=".5"') }), on: `cuff${i}`, cell: 40 }; };
+  const cuff = (i: 0 | 1): Piece => { const r = roll[i]; return { name: `roll${i}`, svg: mass([r.outline(v)], LINEN, { ...lit(round(r, v, 0.36), 'cloth', LINEN, { k: 0.3 }), over: line(r.ring(() => 184.6 + off(i)[1] * 0.8, v), LINEN.sh!, 1.6, ' stroke-opacity=".5"') }), on: `cuff${i}`, cell: 40 }; };
   const calf = (i: 0 | 1): Piece => { const s = shin[i]; return { name: `shin${i}`, svg: mass([s.outline(v)], SKIN, { dx: -4, dy: 0, hi: 2 }), on: `cuff${i}`, cell: 40 }; };
   return { leg, cuff, calf, near, far: k.F.far };
 }
@@ -112,10 +112,10 @@ const HTONE: Tone = { c: SKIN.c, sh: SKIN.sh, op: 0.95, ink: SKIN.ink, inkW: 1.5
 
 // ---------- the key poses, held long enough to look at
 const T = { hug: 1.5, shove: 3.0, push: 4.5, end: 6 };
-const WAVE: Pose = { a0: 196, b0: 214, f0: 44, w0: 0, a1: -60, b1: -100, w1: 0, s0: -4, s1: -10, hp: 6, hr: -10, hy: -14, hh: -4, tall: 1.02, py: 4, bend: -4, bend2: -4, roll: -8, px: 14, heel0: 0, heel1: 0, x0: 0, x1: 0, qx: 0, qy: 0 };
-const HUG: Pose = { a0: 148, b0: 206, f0: 44, w0: 16, a1: 210, b1: 186, f1: 50, s0: 4, s1: 6, hp: -4, hr: -24, hy: -20, hh: 8, tall: 0.9, py: 22, bend: 8, bend2: 8, heel0: 0, heel1: 40, x0: 4, x1: 46, roll: -38, px: 26, qx: 0, qy: 0 };
-const SHOVE: Pose = { a0: 192, b0: 188, f0: 52, w0: -14, a1: 198, b1: 192, f1: 52, w1: -14, s0: -6, s1: -8, hp: 24, hr: -14, hy: -36, hh: 4, tall: 0.98, py: 22, bend: 0, bend2: -2, heel0: 0, heel1: 56, x0: 18, x1: 84, roll: -42, px: 64, qx: 0, qy: 0 };
-const PUSH: Pose = { a0: 180, b0: 178, f0: 52, w0: -10, a1: 30, b1: 132, f1: 40, w1: 0, s0: -8, s1: -6, hp: 10, hr: 8, hy: 24, hh: -6, tall: 1.04, py: 2, bend: -6, bend2: -6, heel0: 0, heel1: 0, x0: 18, x1: 62, roll: 8, px: 56, qx: -10, qy: 0 };
+const WAVE: Pose = { a0: 178, b0: 164, f0: 46, w0: 20, a1: -64, b1: -104, w1: 0, s0: -4, s1: -12, hp: 4, hr: -12, hy: -14, hh: -6, tall: 1.09, py: -10, bend: -6, bend2: -6, roll: -14, px: 10, heel0: 30, heel1: 20, x0: 2, x1: 34, y0: 0, y1: -38, twist: 0, qx: 0, qy: 0 };
+const HUG: Pose = { a0: 148, b0: 206, f0: 44, w0: 16, a1: 210, b1: 186, f1: 50, s0: 4, s1: 6, hp: -4, hr: -30, hy: -20, hh: 8, tall: 0.92, py: 18, bend: 8, bend2: 8, heel0: 10, heel1: 30, x0: 0, x1: 44, y0: 0, y1: -46, twist: 0, roll: -40, px: 22, qx: 16, qy: 0 };
+const SHOVE: Pose = { a0: 192, b0: 188, f0: 52, w0: -14, a1: 198, b1: 192, f1: 52, w1: -14, s0: -6, s1: -8, hp: 24, hr: -14, hy: -36, hh: 4, tall: 1.0, py: 18, bend: -4, bend2: -6, heel0: 0, heel1: 56, x0: 26, x1: 84, y0: 0, y1: 0, twist: 0, roll: -36, px: 64, qx: 0, qy: 0 };
+const PUSH: Pose = { a0: 180, b0: 178, f0: 52, w0: -10, a1: 30, b1: 132, f1: 40, w1: 0, s0: -8, s1: -6, hp: 14, hr: 12, hy: 30, hh: -6, tall: 1.06, py: -2, bend: 10, bend2: 8, heel0: 40, heel1: 0, x0: 10, x1: 70, y0: 0, y1: 0, twist: 26, roll: 12, px: 62, qx: -10, qy: 0 };
 const beats: Move[] = [
   { at: 0.05, in: 0.2, feel: 'soft', to: WAVE },
   { at: T.hug, in: 0.3, feel: 'soft', to: HUG },
@@ -140,8 +140,8 @@ export const pearldiverC: Costume = {
       { name: 'pearl', svg: pearlArt(), on: 'pearlB', cell: 60, placed: true },
       foot(k, t.far), t.calf(t.far), t.leg(t.far), t.cuff(t.far), foot(k, t.near), t.calf(t.near), t.leg(t.near), t.cuff(t.near),
       { name: 'shirt', svg: shirt(k, f), on: F.robe(0.25), deep: dS, morph: [k.breath()], cell: 8 },
-      { name: 'belt', svg: belt(k), on: (p) => F.trunk(p[1]), deep: deepLathe(BELT, v), cell: 9 },
-      { name: 'knot', svg: knot(k) || undefined, on: (p) => F.trunk(p[1]), deep: deepLathe(BELT, v), cell: 20 },
+      { name: 'belt', svg: belt(k), on: F.robe(0.25), deep: deepLathe(BELT, v), cell: 9 },
+      { name: 'knot', svg: knot(k) || undefined, on: F.robe(0.25), deep: deepLathe(BELT, v), cell: 20 },
       ...hand(0, -1), ...sleeve(0), ...end(0),
       HEAD,
     ];
