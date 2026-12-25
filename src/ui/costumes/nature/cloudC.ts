@@ -61,8 +61,8 @@ function crescent(cx: number, cy: number, r: number, k = 0.3): string {
   return poly(soften(P, 4));
 }
 /** Its tail: one wisp from its right side, curling up at the end. */
-const TAIL: P2[] = soften([[70, 44], [92, 56], [112, 52], [124, 36], [120, 20], [108, 16], [102, 24]], 8);
-const TAIL_D = rope(TAIL, TAIL.map((_, i) => { const t = i / (TAIL.length - 1); return Math.max(1.4, 9 * (1 - t) ** 1.3 + 2 * Math.sin(t * Math.PI)); }), true);
+const TAIL: P2[] = soften([[44, 22], [62, 40], [86, 54], [110, 52], [124, 36], [120, 20], [108, 16], [102, 24]], 8);
+const TAIL_D = rope(TAIL, TAIL.map((_, i) => { const t = i / (TAIL.length - 1); return Math.max(1.6, 13 * (1 - t) ** 1.2 + 2 * Math.sin(t * Math.PI)); }), true);
 /** Its paws: two stubby ones over the brim of his hood, each with two little toe lines. */
 const PAWS: [number, number][] = [[-30, 52], [30, 54]];
 const pawD = ([x, y]: [number, number]) => { const P: P2[] = [];
@@ -92,10 +92,10 @@ function cloudFace(kind: number, t: Tone): string {
     // (a real sulk: brows pressed down to the middle, eyes away and down, a small mouth pushed out with its corners down, one cheek blown)
     for (const [x, y] of E) { const sd = x < 0 ? 1 : -1; s += fill(poly(oval(x, y, 6, 5.6, 28)), '#FFFFFF') + `<ellipse cx="${n(x)}" cy="${n(y)}" rx="6" ry="5.6" fill="none" stroke="${ink}" stroke-width="1.1" stroke-opacity=".45"/>`
       + fill(poly(oval(x + 3, y + 2.4, 3.1, 3.3, 20)), ink) + fill(poly(oval(x + 2.2, y + 1.4, 0.9, 0.9, 10)), '#FFFFFF') + fill(lid(x, y, y - 0.4), t.c) + `<path d="M${n(x - 6.2)},${n(y - 0.4)}L${n(x + 6.2)},${n(y - 0.4)}" stroke="${ink}" stroke-width="1.8" stroke-linecap="round"/>`
-      + fill(`M${x - 7},${y - 9}L${x + 7},${y - 9}L${x + 7},${y - 9 + (sd > 0 ? 4.5 : 0)}L${x - 7},${y - 9 + (sd > 0 ? 0 : 4.5)}Z`, t.c)
-      + `<path d="M${n(x - 7.5)},${n(y - 8.6 + (sd > 0 ? 0 : 4.4))}L${n(x + 7)},${n(y - 8.6 + (sd > 0 ? 4.4 : 0))}" stroke="${ink}" stroke-width="2.2" stroke-linecap="round"/>`; }
+      + (sd > 0 ? fill(`M${x - 7},${y - 9}L${x + 7},${y - 9}L${x + 7},${y - 4.5}L${x - 7},${y - 9}Z`, t.c) + `<path d="M${n(x - 7.5)},${n(y - 8.6)}L${n(x + 7)},${n(y - 4.2)}" stroke="${ink}" stroke-width="2.4" stroke-linecap="round"/>`
+        : `<path d="M${n(x - 6.5)},${n(y - 13.5)}Q${n(x + 1)},${n(y - 12.5)} ${n(x + 7.5)},${n(y - 8.5)}" fill="none" stroke="${ink}" stroke-width="2.2" stroke-linecap="round"/>`); }
     s += fill(poly(oval(14, 10, 7.4, 6.4, 28)), t.c) + fill(poly(oval(12, 7.4, 2.4, 1.4, 12)), '#FFFFFF', ' fill-opacity=".6"') + blush(15, 10) + blush(-16, 5);
-    s += fill(poly(oval(5.4, 13.2, 3.6, 2.7, 22)), '#6A3A52') + fill(poly(oval(5.4, 12.2, 2.4, 1, 14)), '#9A5C78') + `<ellipse cx="5.4" cy="13.2" rx="3.6" ry="2.7" fill="none" stroke="${ink}" stroke-width="1.5"/><path d="M0.4,12.4Q1.2,11.2 2.2,11.4M10.4,12.4Q9.6,11.2 8.6,11.4" fill="none" stroke="${ink}" stroke-width="1.3" stroke-linecap="round"/>`;
+    s += fill('M-1.4,12.6Q5.4,11.4 12.2,12.6Q11.2,16.4 5.4,16.6Q-0.4,16.4 -1.4,12.6Z', t.sh!, ' fill-opacity=".55"') + fill('M2.4,13.4Q5.4,12.8 8.4,13.4Q7.6,14.6 5.4,14.6Q3.2,14.6 2.4,13.4Z', '#FFFFFF', ' fill-opacity=".45"') + `<path d="M-1.4,12.6Q5.4,11.4 12.2,12.6Q11.2,16.4 5.4,16.6Q-0.4,16.4 -1.4,12.6Z" fill="none" stroke="${ink}" stroke-width="1.6" stroke-linejoin="round"/><path d="M-3,13.6Q-2.4,11.8 -0.6,11.8L11.4,11.8Q13.2,11.8 13.8,13.6" fill="none" stroke="${ink}" stroke-width="1.8" stroke-linecap="round"/>`;
   } else if (kind === 3) {
     for (const [x, y] of E) s += fill(poly(oval(x, y, 6, 4.2, 28)), '#FFFFFF') + fill(poly(oval(x + 3, y + 0.4, 2.8, 3, 20)), ink) + `<path d="M${n(x - 7)},${n(y - 4.4)}L${n(x + 7)},${n(y - 3.6)}" stroke="${ink}" stroke-width="2.4" stroke-linecap="round"/><path d="M${n(x - 6.4)},${n(y + 4)}L${n(x + 6.4)},${n(y + 3.6)}" stroke="${ink}" stroke-width="1.6" stroke-linecap="round"/>`;
     s += `<path d="M2,11L9,10.4" fill="none" stroke="${ink}" stroke-width="2.2" stroke-linecap="round"/>` + blush(-16, 4) + blush(16, 4);
@@ -130,47 +130,82 @@ function umbrella(o: P2, h: number, part: 'shaft' | 'top'): string {
   return part === 'shaft' ? shaft + hook : mass([can], BOOT, { dx: -10, dy: -8, hi: 2.6, glow: [x - 30, top + 6, 40], over: line(ribs, BOOT.sh!, 2.2) }) + tip;
 }
 
+/** The umbrella furled: hook in his fist, a short bare stick, the red canopy wrapped long and narrow round it with a strap
+ *  and a button, the metal tip at the end. Drawn up from the fist (the bone turns it). */
+function furled(o: P2): string {
+  const [x, y] = o, top = y - 92, b0 = y - 22;
+  const body = poly(soften([[x - 2.4, b0], [x - 7, b0 - 10], [x - 9, b0 - 30], [x - 6.5, top + 22], [x - 2, top + 6], [x + 2, top + 6], [x + 6.5, top + 22], [x + 9, b0 - 30], [x + 7, b0 - 10], [x + 2.4, b0]], 3));
+  const folds = line(`M${n(x - 3)},${n(b0 - 6)}Q${n(x - 5)},${n(b0 - 34)} ${n(x - 1)},${n(top + 12)}M${n(x + 4)},${n(b0 - 10)}Q${n(x + 5)},${n(b0 - 40)} ${n(x + 2)},${n(top + 16)}`, BOOT.sh!, 1.6);
+  const strap = mass([poly(soften([[x - 9.6, b0 - 38], [x + 9.6, b0 - 41], [x + 9.4, b0 - 33], [x - 9.4, b0 - 30]], 2))], YEL, { dx: -1, dy: -1 }) + fill(poly(oval(x + 4, b0 - 35.6, 2.4, 2.4, 12)), YEL.ink!);
+  const stick = `<path d="M${n(x)},${n(b0 + 2)}L${n(x)},${n(y + 10)}M${n(x)},${n(top + 8)}L${n(x)},${n(top - 6)}" stroke="#3A2A2A" stroke-width="3.2" stroke-linecap="round"/>`;
+  const hook = `<path d="M${n(x)},${n(y + 8)}Q${n(x)},${n(y + 24)} ${n(x + 11)},${n(y + 22)}Q${n(x + 17)},${n(y + 20)} ${n(x + 15)},${n(y + 13)}" fill="none" stroke="${YEL.ink}" stroke-width="7" stroke-linecap="round"/><path d="M${n(x)},${n(y + 8)}Q${n(x)},${n(y + 24)} ${n(x + 11)},${n(y + 22)}Q${n(x + 17)},${n(y + 20)} ${n(x + 15)},${n(y + 13)}" fill="none" stroke="${YEL.c}" stroke-width="4.4" stroke-linecap="round"/>`;
+  return stick + hook + mass([body], BOOT, { dx: -3, dy: -2, hi: 2, over: folds }) + strap;
+}
+
 // ---------- the scene
 // It sulks and rains on him; he droops, gets an idea, pulls out his umbrella and holds it over IT. It gapes, melts white and
 // hugs his head (the hood squashed down over his eyes); the last drops make a small rainbow; it spots something and sulks again.
-const O = 0.6, LOOP = 9.6;
-const CL0 = { storm: 1, rain: 1, umb: 1, uc: 1, ua: -170, ce: 0, sq: 0, lift: 0, tilt: 0, hd: 0, rb: 0 };
-/** Soaked and sulked on: shoulders up, arms out, palms up to the rain, head a little down, eyes up at it from under the brim. */
+const KO = 3.2, LOOP = 10.4, L = (k: number) => KO + k;
+const O = KO;
+const CL0 = { storm: 1, rain: 1, umb: 1, uc: 1, ua: -140, ce: 0, sq: 0, lift: 0, tilt: 0, hd: 0, rb: 0, rg: 0, fl: 0, hc: 0, cdx: 0, cdy: 0 };
+/** Soaked and sulked on: shoulders up, head a little down, eyes up at it from under the brim; the free hand out, feeling for rain. */
 const SOAK: Pose = { a0: 112, b0: 168, a1: 68, b1: 12, s0: -8, s1: -8, hp: -6, hr: 5, hy: -4, hh: 3, tall: 0.97, py: 8, bend: 4, bend2: 3, roll: 2, heel0: 0, heel1: 0, ...CL0, px: 0, y0: 0, y1: 0, x0: 0, x1: 0 };
-/** It huffs up and pours: he flinches, shoulders up to his ears, one foot up out of the puddle. */
-const HUFF: Pose = { a0: 128, b0: 150, a1: 54, b1: 30, s0: -16, s1: -16, hp: -12, hr: -4, hy: -6, hh: 5, tall: 0.95, py: -14, bend: 6, bend2: 5, roll: -3, heel1: 34, sq: -0.14, lift: -8, tilt: 5, y1: -16, px: -3, x1: 6 };
-/** Drenched: everything sags, knees soft, arms hanging out. */
-const DRIP: Pose = { a0: 104, b0: 132, a1: 76, b1: 48, s0: 2, s1: 2, hp: -10, hr: 8, hy: -2, hh: 6, tall: 0.93, py: 22, bend: 7, bend2: 5, roll: 4, heel1: 0, sq: 0.06, lift: 0, tilt: -3, px: 8, y0: -12, x1: 10 };
-/** An idea: he sinks, the near hand down at his side for the umbrella, head on one side. */
-const IDEA: Pose = { a0: 150, b0: 120, a1: 70, b1: 30, s0: -4, s1: -6, hp: 2, hr: -10, hy: 8, hh: 2, tall: 0.94, py: 32, bend: 8, bend2: 6, roll: -4, heel0: 0, tilt: -8, px: 0, y0: 0, x0: -6, x1: 4 };
-/** The umbrella up over it: the near arm up, up on his toes, a kind smile; the other hand open in the rain. */
-const UMB: Pose = { u0: 44, f0: 42, u1: 40, f1: 38, a0: 214, b0: 246, w0: 0, a1: 40, b1: 12, s0: -4, s1: 2, hp: 8, hr: -4, hy: 6, hh: -3, tall: 1.03, py: -16, bend: -3, bend2: -3, roll: -1, heel0: 26, heel1: 10, umb: 1, uc: 0, ua: 12, tilt: 0, y0: -18, px: -2, x0: -10, x1: 0 };
-/** It gapes: it rises off him a little, stretched tall; he settles. */
-const GAPE: Pose = { ce: 1, sq: -0.16, lift: -12, tilt: 4, heel0: 0, heel1: 0, tall: 1.01, py: 0, y1: -10, px: -8, y0: 0, x1: -6 };
-/** The hug: white, it drops onto him and squeezes, the hood squashed down over his eyes; his knees give, the free arm flails. */
-const HUG: Pose = { storm: 0, rain: 0, ce: 2, sq: 0.26, lift: 0, tilt: 0, hd: 1, a1: -26, b1: -60, f1: 40, s1: -12, hp: -4, hr: 8, hy: 0, hh: 6, tall: 0.92, py: 34, bend: 6, bend2: 6, roll: 5, heel1: 30, y1: -18, px: 4, x0: -8, x1: 10 };
-/** Out from under: the hood pops back, it still holds on; first colours by the umbrella. */
-const PEEK: Pose = { hd: 0, sq: 0.1, lift: 4, rb: 1, a1: 30, b1: 4, f1: 38, s1: -2, hp: 6, hr: -2, hy: 8, hh: -2, tall: 1.01, py: 2, bend: -2, bend2: -2, roll: -1, heel1: 0, px: 8, y1: 0 };
-/** The rainbow: both look at it, the boy leans to it, up on his toes. */
-const BOW: Pose = { rb: 3, sq: 0.04, lift: 0, tilt: 8, hy: 16, hr: -6, hp: 10, heel0: 14, roll: -3, px: 12, py: -10, y0: -12, x0: 6 };
-/** It spots something: it leans out, narrowing its eyes. */
-const SPOT: Pose = { ce: 3, tilt: 14, lift: -6, sq: -0.06, hy: 10, heel0: 0, px: 16, py: 12, x1: 6 };
-/** And sulks again: grey, it puffs up and pours; the umbrella folds; he droops. */
-const RESULK: Pose = { storm: 1, rain: 1, ce: 0, rb: 0, sq: -0.12, lift: -6, tilt: 4, uc: 1, ua: -70, a1: 70, b1: 20, hp: -4, hr: 6, hy: -4, tall: 0.97, py: 16, heel1: 22, px: 2, y1: -14, x0: 0, x1: 0 };
+/** It huffs up and pours: he flinches, shoulders up, one foot up out of the puddle, the free hand up over his eyes. */
+const HUFF: Pose = { a0: 128, b0: 150, a1: -50, b1: -124, s0: -16, s1: -16, hp: -12, hr: -4, hy: -6, hh: 5, tall: 0.95, py: -14, bend: 6, bend2: 5, roll: -3, heel1: 34, sq: -0.14, lift: -8, tilt: 5, y1: -16, px: -3, x1: 6 };
+/** Drenched: everything sags; the free hand wrings out the other sleeve's cuff. It turns its back on him, tail flicking. */
+const DRIP: Pose = { a0: 104, b0: 132, a1: 36, b1: 50, s0: 2, s1: 2, hp: -10, hr: 8, hy: -2, hh: 6, tall: 0.93, py: 22, bend: 7, bend2: 5, roll: 4, heel1: 0, sq: 0.06, lift: 0, tilt: -3, px: 8, y0: -12, x1: 10, fl: 1 };
+/** An idea: he sinks, the near hand down at his side on the umbrella, the free hand's finger up, head on one side. */
+const IDEA: Pose = { a0: 150, b0: 120, a1: 70, b1: -78, s0: -4, s1: -6, hp: 2, hr: -10, hy: 8, hh: 2, tall: 0.94, py: 32, bend: 8, bend2: 6, roll: -4, heel0: 0, tilt: -8, px: 0, y0: 0, x0: -6, x1: 4 };
+/** The umbrella up over it: the near arm up, up on his toes, a kind smile; it turns round to see. */
+const UMB: Pose = { u0: 44, f0: 42, u1: 40, f1: 38, a0: 214, b0: 246, w0: 0, a1: 40, b1: 12, s0: -4, s1: 2, hp: 8, hr: -4, hy: 6, hh: -3, tall: 1.03, py: -16, bend: -3, bend2: -3, roll: -1, heel0: 26, heel1: 10, umb: 1, uc: 0, ua: 12, tilt: 0, y0: -18, px: -2, x0: -10, x1: 0, fl: 0, ce: 1 };
+/** It gapes: it rises off him a little, stretched tall; he settles, the free hand checks: no rain. */
+const GAPE: Pose = { ce: 1, sq: -0.16, lift: -12, tilt: 4, heel0: 0, heel1: 0, tall: 1.01, py: 0, y1: -10, px: -8, y0: 0, x1: -6, a1: 52, b1: -14 };
+/** The hug: white, it drops onto him and squeezes, the hood down over his eyes; his knees give; the free hand pats its paw. */
+const HUG: Pose = { storm: 0, rain: 0, ce: 2, sq: 0.3, lift: 0, tilt: 0, hd: 1, a1: 10, b1: -70, f1: 38, s1: -12, hp: -4, hr: 8, hy: 0, hh: 6, tall: 0.92, py: 34, bend: 6, bend2: 6, roll: 5, heel1: 30, y1: -18, px: 4, x0: -8, x1: 10 };
+/** Rocked in the hug: a step to one side, then the other, the squeeze pulsing. */
+const ROCK1: Pose = { sq: 0.36, tilt: -6, roll: -5, px: -10, py: 28, y0: -14, y1: 0, hr: -6, heel0: 24, heel1: 0 };
+const ROCK2: Pose = { sq: 0.28, tilt: 6, roll: 7, px: 8, py: 30, y0: 0, y1: -14, hr: 8, heel0: 0, heel1: 24 };
+/** Let go: the hood comes up crooked over one eye; it still holds on; colour rises out of the puddle. */
+const PEEK: Pose = { hd: 0, hc: 1, sq: 0.1, lift: 4, rb: 0.4, rg: 0.45, a1: 76, b1: 60, f1: 38, s1: -2, hp: 6, hr: -6, hy: 8, hh: -2, tall: 1.0, py: 6, bend: -2, bend2: -2, roll: 2, heel1: 0, heel0: 0, px: 4, y0: 0, y1: 0, tilt: 0 };
+/** He pushes the hood straight with the free hand. */
+const PUSH: Pose = { hc: 0, a1: -60, b1: -110, hr: 4, hy: 4, py: 0, px: 6, heel1: 14, y1: -10 };
+/** The rainbow: big behind them both; he shades his eyes and leans to look, up on his toes. */
+const BOW: Pose = { rb: 1, rg: 1, sq: 0.04, lift: 0, tilt: 8, a1: -66, b1: -112, hy: 16, hr: -6, hp: 10, heel0: 14, heel1: 0, roll: -3, px: 12, py: -10, y0: -12, y1: 0, x0: 6 };
+/** It spots something: it leans out, narrowing its eyes; the rainbow fades. */
+const SPOT: Pose = { ce: 3, tilt: 14, lift: -6, sq: -0.06, hy: 10, heel0: 0, px: 16, py: 12, x1: 6, a1: 72, b1: 40, rb: 0.4 };
+/** And sulks again: grey, it puffs up and pours; the umbrella folds; he droops, the free hand out to the rain again. */
+const RESULK: Pose = { storm: 1, rain: 1, ce: 0, rb: 0, rg: 0, sq: -0.12, lift: -6, tilt: 4, uc: 1, ua: -60, a1: 70, b1: 20, hp: -4, hr: 6, hy: -4, tall: 0.97, py: 16, heel1: 22, px: 2, y1: -14, x0: 0, x1: 0 };
+// ---- the opening: he walks in dry and cheerful, the furled umbrella swinging; a small cloud drifts in behind him, looks for a
+//      place, lands on his hood with a plop; his knees give and it starts to rain
+const WALK: Pose = { ...SOAK, storm: 0.5, rain: 0, ce: 3, a0: 100, b0: 112, a1: 70, b1: 36, s0: -2, s1: -2, hp: 6, hr: -4, hy: 10, hh: -2, tall: 1.0, py: 0, cdx: 290, cdy: -100, sq: 0, ua: -150 };
+const stepW = (at: number, i: 0 | 1, px: number): Move[] => [
+  { at, in: 0.16, feel: 'soft', to: { [`y${i}`]: -18, [`heel${i}`]: 26, py: -6, px: px - 30, roll: i ? 4 : -4 } },
+  { at: at + 0.16, in: 0.16, feel: 'snap', to: { [`y${i}`]: 0, [`heel${i}`]: 0, py: 4, px } }];
 const beats: Move[] = [
-  { at: 0.0, in: 0.001, feel: 'soft', to: SOAK },
-  { at: 1.01, in: 0.3, feel: 'pop', to: HUFF, lag: leads(0, 0.04, 0.06) }, { at: 1.34, in: 0.16, feel: 'soft', to: { y1: 0 } },
-  { at: 1.9, in: 0.45, feel: 'soft', to: DRIP }, { at: 2.37, in: 0.16, feel: 'soft', to: { y0: 0 } },
-  { at: 2.8, in: 0.35, feel: 'soft', to: IDEA },
-  { at: 3.47, in: 0.28, feel: 'pop', to: UMB, lag: leads(0.03, 0, 0.04) }, { at: 3.79, in: 0.18, feel: 'soft', to: { y0: 0, py: -4 } },
-  { at: 4.2, in: 0.25, feel: 'pop', to: GAPE }, { at: 4.46, in: 0.16, feel: 'soft', to: { y1: 0 } },
-  { at: 5.1, in: 0.22, feel: 'pop', to: HUG, lag: leads(0, 0.03, 0.05) }, { at: 5.35, in: 0.16, feel: 'soft', to: { y1: 0 } },
-  { at: 5.82, in: 0.3, feel: 'pop', to: PEEK },
-  { at: 6.44, in: 0.5, feel: 'soft', to: BOW }, { at: 7.0, in: 0.2, feel: 'soft', to: { y0: 0 } },
-  { at: 7.78, in: 0.3, feel: 'soft', to: SPOT },
-  { at: 8.4, in: 0.28, feel: 'pop', to: RESULK }, { at: 8.71, in: 0.16, feel: 'soft', to: { y1: 0 } },
-  { at: 8.96, in: 0.45, feel: 'soft', to: SOAK },
-  { at: LOOP, in: 0.4, feel: 'soft', to: 'rest' }, { at: LOOP + 0.01, in: 0.4, feel: 'soft', to: SOAK },
+  { at: 0, in: 0.001, feel: 'soft', to: { ...WALK, px: -330, x0: 0, x1: 0 } },
+  ...stepW(0.0, 0, -260), ...stepW(0.34, 1, -190), ...stepW(0.68, 0, -120), ...stepW(1.02, 1, -50), ...stepW(1.36, 0, 0),
+  { at: 0.3, in: 1.3, feel: 'soft', to: { cdx: 140, cdy: -84 } },
+  { at: 1.72, in: 0.3, feel: 'soft', to: { hy: -8, hr: 6, py: 0, a1: 76, b1: 40, heel0: 0, heel1: 0 } },
+  { at: 1.62, in: 0.4, feel: 'soft', to: { cdx: -70, cdy: -66, tilt: -10 } },
+  { at: 2.02, in: 0.26, feel: 'soft', to: { cdx: 0, cdy: -78, tilt: 0, ce: 1 } },
+  { at: 2.34, in: 0.12, feel: 'snap', to: { cdy: 0, sq: 0.36, hd: 0.45, py: 30, tall: 0.92, roll: 4, a0: 126, b0: 150, a1: 54, b1: 30, heel0: 14, heel1: 14 }, lag: leads(0, 0.04, 0.06) },
+  { at: 2.48, in: 0.3, feel: 'pop', to: { sq: -0.08, hd: 0, py: 14, storm: 1, rain: 1, ce: 0, tall: 0.96, heel0: 0, heel1: 0 } },
+  { at: 2.8, in: 0.36, feel: 'soft', to: SOAK },
+  // ---- the loop
+  { at: L(0.41), in: 0.3, feel: 'pop', to: HUFF, lag: leads(0, 0.04, 0.06) }, { at: L(0.74), in: 0.16, feel: 'soft', to: { y1: 0 } },
+  { at: L(1.3), in: 0.45, feel: 'soft', to: DRIP }, { at: L(1.77), in: 0.16, feel: 'soft', to: { y0: 0 } },
+  { at: L(2.2), in: 0.35, feel: 'soft', to: IDEA },
+  { at: L(2.87), in: 0.28, feel: 'pop', to: UMB, lag: leads(0.03, 0, 0.04) }, { at: L(3.19), in: 0.18, feel: 'soft', to: { y0: 0, py: -4 } },
+  { at: L(3.6), in: 0.25, feel: 'pop', to: GAPE }, { at: L(3.86), in: 0.16, feel: 'soft', to: { y1: 0 } },
+  { at: L(4.5), in: 0.2, feel: 'pop', to: HUG, lag: leads(0, 0.03, 0.05) },
+  { at: L(4.9), in: 0.36, feel: 'soft', to: ROCK1 }, { at: L(5.3), in: 0.36, feel: 'soft', to: ROCK2 },
+  { at: L(5.72), in: 0.28, feel: 'pop', to: PEEK },
+  { at: L(6.2), in: 0.3, feel: 'soft', to: PUSH }, { at: L(6.5), in: 0.16, feel: 'soft', to: { y1: 0, heel1: 0 } },
+  { at: L(6.74), in: 0.5, feel: 'soft', to: BOW }, { at: L(7.3), in: 0.2, feel: 'soft', to: { y0: 0 } },
+  { at: L(8.0), in: 0.3, feel: 'soft', to: SPOT },
+  { at: L(8.6), in: 0.28, feel: 'pop', to: RESULK }, { at: L(8.91), in: 0.16, feel: 'soft', to: { y1: 0 } },
+  { at: L(9.16), in: 0.45, feel: 'soft', to: SOAK },
+  { at: L(9.8), in: 0.4, feel: 'soft', to: 'rest' }, { at: L(9.81), in: 0.4, feel: 'soft', to: SOAK },
 ];
 /** Moves a bone in the picture: scaled (sx, sy), turned (deg) about `piv` (where it is now), then shifted. */
 function about(M: ArrayLike<number>, piv: V3, sx: number, sy: number, deg: number, dx = 0, dy = 0): Float64Array {
@@ -184,8 +219,11 @@ const mixHex = (a: string, b: string, t: number) => '#' + [1, 3, 5].map((i) => M
 const cloudTone = (k: number): Tone => { const t = k / 4; return { c: mixHex(CW.c, CG.c, t), sh: mixHex(CW.sh!, CG.sh!, t), op: 0.41, hi: mixHex(CW.hi!, CG.hi!, t), ink: mixHex(CW.ink!, CG.ink!, t) } as Tone; };
 /** A small rainbow, five soft bands. */
 function rainbow(x: number, y: number, r: number): string {
-  return ['#F26B6B', '#F7A94B', '#F6E05C', '#7FD69B', '#7FB2EE'].map((c, i) => { const R = r - i * 5.2; return `<path d="M${n(x - R)},${n(y)}A${n(R)},${n(R)} 0 0 1 ${n(x + R)},${n(y)}" fill="none" stroke="${c}" stroke-width="5.6" stroke-linecap="round"/>`; }).join('');
+  const w = r * 0.07;
+  return ['#F26B6B', '#F7A94B', '#F6E05C', '#7FD69B', '#7FB2EE', '#A98AE6'].map((c, i) => { const R = r - i * w; return `<path d="M${n(x - R)},${n(y)}A${n(R)},${n(R)} 0 0 1 ${n(x + R)},${n(y)}" fill="none" stroke="${c}" stroke-width="${n(w + 0.6)}" stroke-opacity=".88"/>`; }).join('')
+    + `<path d="M${n(x - r - w / 2)},${n(y)}A${n(r + w / 2)},${n(r + w / 2)} 0 0 1 ${n(x + r + w / 2)},${n(y)}" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-opacity=".5"/>`;
 }
+const RB_R = 230;
 
 /** Where things go on him (set once his frame is known). */
 const SPOTS = (F: Frame) => {
@@ -194,10 +232,10 @@ const SPOTS = (F: Frame) => {
 };
 
 export const cloudC: Costume = {
-  id: 'cloudC', who: { body: 2, skin: 2, hair: 2, hairC: 0, head: 0, outfit: 0, hold: 0, beard: 0 }, stance: STANCE, heads: [0, 32], swaps: [15], film: { bg: 'F7E7A6', at: [0, -24], high: 560 },
+  id: 'cloudC', who: { body: 2, skin: 2, hair: 2, hairC: 0, head: 0, outfit: 0, hold: 0, beard: 0 }, stance: STANCE, heads: [0, 32], swaps: [15], film: { bg: 'F7E7A6', at: [0, -40], high: 467 },
   own(F) {
     const S = SPOTS(F);
-    return { cl: { on: 'head', at: S.top }, hoodB: { on: 'head', at: F.inHead([0, 30, 0])[0] }, umbB: { on: 'world', at: S.fist }, canB: { on: 'world', at: [S.fist[0], S.fist[1] - 196, 0] as V3 }, rbB: { on: 'world', at: [S.top[0] + 120, S.top[1] + 10, 0] as V3 }, pud: { on: 'floor', at: [2, F.ground + 3, 0] as V3 } };
+    return { cl: { on: 'head', at: S.top }, hoodB: { on: 'head', at: F.inHead([0, 30, 0])[0] }, umbB: { on: 'world', at: S.fist }, canB: { on: 'world', at: [S.fist[0], S.fist[1] - 196, 0] as V3 }, rbB: { on: 'world', at: [2, F.ground + 2, 0] as V3 }, pud: { on: 'floor', at: [2, F.ground + 3, 0] as V3 } };
   },
   body(f, F, k) {
     const v = F.view, B = COATL, legs = F.pose.legs, shade = headShade(f, v, F.pose, 2, 10), bodyD = B.outline(v, 48, HEMY), deepB = deepLathe(B, v), S = SPOTS(F), at = (q: string) => F.own[q].at;
@@ -236,26 +274,32 @@ export const cloudC: Costume = {
       return s;
     })();
     const pudd = (() => { const [x, y] = at('pud'); return fill(poly(oval(x, y, 92, 11, 60)), '#8FCBF2', ' fill-opacity=".9"') + fill(poly(oval(x - 24, y - 2, 30, 3, 30)), '#DDF2FF', ' fill-opacity=".9"') + `<ellipse cx="${n(x + 46)}" cy="${n(y + 1)}" rx="14" ry="3.4" fill="none" stroke="#DDF2FF" stroke-width="2"/>` + splashArt(x - 60, y - 2, 0.9) + splashArt(x + 64, y - 1, 0.9); })();
+    // (squashed in the hug, the hood creases at both sides)
+    const wrinkles = [-1, 1].map((sd) => { const [a, b, c] = F.inHead([sd * 64, -40, 18], [sd * 70, -18, 14], [sd * 66, 6, 12]).map((q) => [q[0], q[1]]);
+      return `<path d="M${n(a[0])},${n(a[1])}Q${n(b[0] - sd * 10)},${n(b[1] - 6)} ${n(b[0])},${n(b[1])}M${n(b[0] - sd * 4)},${n(b[1] + 6)}Q${n(c[0] - sd * 12)},${n(c[1])} ${n(c[0])},${n(c[1] + 8)}" fill="none" stroke="${COAT.ink}" stroke-width="2.6" stroke-linecap="round"/>`; }).join('');
     const umb = (q: 'shaft' | 'top') => umbrella([S.fist[0], S.fist[1]], 196, q), ub: [number, number, number, number] = [S.fist[0] - 100, S.fist[1] - 215, 200, 250];
     return [
       ...k.floor({ rx: 80 }).slice(0, 1),
       { name: 'puddle', svg: pudd, on: 'pud', placed: true, cell: 20, box: [at('pud')[0] - 110, at('pud')[1] - 30, 220, 44], when: { by: 'rain', is: 1 } },
+      ...[1, 2, 3].map((r) => ({ name: `rb${r}`, svg: `<g opacity="${[0, 0.35, 0.7, 1][r]}">${rainbow(at('rbB')[0], at('rbB')[1], RB_R)}</g>`, on: 'rbB', placed: true, cell: 24, box: [at('rbB')[0] - RB_R - 12, at('rbB')[1] - RB_R - 12, 2 * RB_R + 24, RB_R + 16], when: { by: 'rb', is: r } } as Piece)),
       boot(F.far), foot(F.far), boot(F.near), foot(F.near),
       { name: 'neck', svg: fill(new Lathe([[40, 19, 19], [60, 21, 20]]).outline(v), '#C27A22'), on: 'neck', cell: 40 },
       { name: 'coat', svg: coat, on: F.robe(0.2), deep: deepB, cell: 8, morph: [k.breath(0.03)] },
-      k.arm(1, W, COAT), cuff(1), ...k.hand(1),
+      k.arm(1, W, COAT), cuff(1),
       k.arm(0, W, COAT), cuff(0),
       HEAD,
+      k.arm(1, W, COAT, { name: 'foreUp1', from: 0.55, when: { by: 'up1', is: 1 } }), Object.assign(clothCuff(k, 1, { tone: YEL, trim: COAT.ink!, w: [16, 18.5], long: 10, name: 'cuffUp1' }), { when: { by: 'up1', is: 1 } }) as Piece, ...k.hand(1),
       // (raised, his forearm comes up in front of the hood's edge)
-      ...[1, 2, 3].map((r) => ({ name: `rb${r}`, svg: `<g opacity="${[0, 0.35, 0.7, 1][r]}">${rainbow(at('rbB')[0], at('rbB')[1], 46)}</g>`, on: 'rbB', placed: true, cell: 20, box: [at('rbB')[0] - 56, at('rbB')[1] - 56, 112, 62], when: { by: 'rb', is: r } } as Piece)),
       ...k.hand(0, { part: 'back' }),
-      { name: 'umbS', svg: umb('shaft'), on: 'umbB', placed: true, cell: 20, box: ub, when: { by: 'umbOn', is: 1 } },
+      { name: 'umbS', svg: umb('shaft'), on: 'umbB', placed: true, cell: 20, box: ub, when: { by: 'open', is: 1 } },
+      { name: 'furl', svg: furled([S.fist[0], S.fist[1]]), on: 'umbB', placed: true, cell: 20, box: [S.fist[0] - 30, S.fist[1] - 110, 60, 140], when: { by: 'open', is: 0 } },
       ...k.hand(0, { part: 'front' }),
       k.arm(0, W, COAT, { name: 'foreUp', from: 0.55, when: { by: 'umbOn', is: 1 } }), Object.assign(clothCuff(k, 0, { tone: YEL, trim: COAT.ink!, w: [16, 18.5], long: 10, name: 'cuffUp' }), { when: { by: 'umbOn', is: 1 } }) as Piece,
       ...[0, 1, 2, 3, 4].map((kd) => cpiece(`cloud${kd}`, cloudArt(cloudTone(kd)) + pawArt(cloudTone(kd)), 80, { by: 'sl', is: kd })),
       ...[0, 1, 2, 3].map((kd) => cpiece(`cface${kd}`, cloudFace(kd, CG), 81, { by: 'ce', is: kd })),
       { name: 'rain', svg: rain, on: 'cl', placed: true, cell: 20, deep: () => 82, box: [tp[0] - 160, tp[1] + 60, 320, F.ground - tp[1] - 40], when: { by: 'rain', is: 1 } },
-      { name: 'umb', svg: umb('top'), on: 'canB', placed: true, cell: 20, deep: () => 83, box: ub, when: { by: 'umbOn', is: 1 } },
+      { name: 'umb', svg: umb('top'), on: 'canB', placed: true, cell: 20, deep: () => 83, box: ub, when: { by: 'open', is: 1 } },
+      { name: 'wrinkle', svg: wrinkles, on: 'hoodB', placed: true, cell: 20, deep: () => 79.5, box: [tp[0] - 120, tp[1], 240, 200], when: { by: 'hw', is: 1 } },
     ] as Piece[];
   },
   head(f, v) {
@@ -271,24 +315,41 @@ export const cloudC: Costume = {
       wow: { xp: 'kind', gaze: [0, -0.9], act: { mouth: 'gasp', lids: { l: [1, 1], r: [1, 1], arch: 0 } } },
       joy: { xp: 'happy', gaze: [0.9, -0.5], act: { mouth: 'smile' } },
     },
-    mood: [[0, 'soak'], [1.01, 'flinch'], [1.9, 'soak'], [2.8, 'think'], [3.47, 'kind'], [5.1, 'wow'], [5.82, 'joy'], [8.4, 'soak'], [O + LOOP, 'soak']],
-    hands: [[[0, 'fist']], [[0, 'flat'], [5.1, 'loose'], [5.82, 'flat']]],
+    mood: [[0, 'joy'], [2.34, 'flinch'], [2.8, 'soak'], [L(0.41), 'flinch'], [L(1.3), 'soak'], [L(2.2), 'think'], [L(2.87), 'kind'], [L(4.5), 'wow'], [L(5.72), 'joy'], [L(8.6), 'soak'], [KO + LOOP, 'soak']],
+    hands: [[[0, 'fist']], [[0, 'loose'], [2.34, 'open'], [2.8, 'flat'], [L(1.3), 'open'], [L(2.2), 'point'], [L(2.87), 'flat'], [L(4.5), 'flat'], [L(5.72), 'loose'], [L(6.2), 'on'], [L(6.74), 'flat'], [L(8.0), 'loose'], [L(8.6), 'flat']]],
+    play({ t, C }) {
+      const TAU = Math.PI * 2;
+      // (walking in: the furled umbrella and the free arm swing with his steps)
+      if (t < 1.75) { C.x0 += C.px ?? 0; C.x1 += C.px ?? 0; }
+      if (t < 2.3) C.cdx = (C.cdx ?? 0) - (C.px ?? 0);
+      if (t < 1.7) { const w = Math.sin(t * TAU * 1.47) * Math.min(1, (1.7 - t) / 0.3); C.ua += 14 * w; C.a1 -= 12 * w; C.b1 -= 16 * w; }
+      // (back turned: its tail flicks, it huffs from side to side)
+      if ((C.fl ?? 0) > 0.6) C.tilt += 5 * Math.sin((t - L(1.3)) * TAU * 2.4);
+      // (drenched, he shakes the water off his hand)
+      if (t > L(1.55) && t < L(2.15)) C.b1 += 16 * Math.sin((t - L(1.55)) * TAU * 4) * Math.min(1, (L(2.15) - t) / 0.15);
+      // (in the hug the free hand pats its paw)
+      if (t > L(4.7) && t < L(5.7)) C.b1 += 14 * Math.sin((t - L(4.7)) * TAU * 2.5) * Math.min(1, (L(5.7) - t) / 0.2);
+    },
     own(q: Now) {
       const { P, p, C, F } = q;
       p.umbOn = (C.umb ?? 0) > 0.5 ? 1 : 0; p.ce = Math.round(C.ce ?? 0); p.sl = Math.max(0, Math.min(4, Math.round((C.storm ?? 1) * 4))); p.rain = (C.rain ?? 1) > 0.5 ? 1 : 0;
-      p.rb = Math.max(0, Math.min(3, Math.round((C.rb ?? 0) * 3)));
+      p.rb = Math.max(0, Math.min(3, Math.round((C.rb ?? 0) * 3))); p.open = (C.uc ?? 0) < 0.5 ? 1 : 0; p.hw = (C.hd ?? 0) > 0.4 ? 1 : 0; { const b = (((C.b1 ?? 0) % 360) + 360) % 360; p.up1 = b > 140 && b < 300 && (C.a1 ?? 90) < 40 ? 1 : 0; }
+      if ((C.fl ?? 0) > 0.5) p.ce = -1;
       const sq = C.sq ?? 0, hd = C.hd ?? 0, at = (k: string) => F.own[k].at;
       // (the hug squashes his whole head under it, and his hood slides down over his eyes)
       const neck: V3 = [P.hoodB[9], P.hoodB[10], 0];
       void neck;
-      P.hoodB = about(P.hoodB, [P.hoodB[9], P.hoodB[10], 0], 1 + hd * 0.1, 1 - hd * 0.16, 0);
+      P.hoodB = about(P.hoodB, [P.hoodB[9], P.hoodB[10], 0], 1 + hd * 0.12, 1 - hd * 0.16, (C.hc ?? 0) * 24, (C.hc ?? 0) * 8, (C.hc ?? 0) * 16);
       // (the cloud sits on the hood: squashed wide or stretched tall about its seat, lifted, tilted)
       const seat: V3 = [P.cl[9], P.cl[10] + 30, 0];
-      P.cl = about(P.cl, seat, 1 + sq * 0.7, 1 - sq * 0.8, C.tilt ?? 0, 0, (C.lift ?? 0) + hd * 70);
+      const fl = Math.cos(Math.max(0, Math.min(1, C.fl ?? 0)) * Math.PI);
+      P.cl = about(P.cl, seat, (1 + sq * 0.7) * (Math.abs(fl) < 0.12 ? 0.12 * Math.sign(fl || 1) : fl), 1 - sq * 0.8, C.tilt ?? 0, C.cdx ?? 0, (C.lift ?? 0) + hd * 70 + (C.cdy ?? 0));
+      const rg = Math.max(0.001, Math.min(1, C.rg ?? 0)), rbase: V3 = [at('rbB')[0], at('rbB')[1], 0];
+      P.rbB = about(P.rbB, rbase, 0.55 + rg * 0.45, rg, 0);
       // (the umbrella stands in his fist; it opens and folds about its tip)
-      const S = SPOTS(F), w = flat(place(P.hand0, F.rests.hand0, S.fist)), U = mat(mul(turned(C.ua ?? 12), [1, 0, 0, 0, 1 - 0.58 * Math.max(0, Math.min(1, C.uc ?? 0)), 0, 0, 0, 1]), w);
+      const S = SPOTS(F), w = flat(place(P.hand0, F.rests.hand0, S.fist)), U = mat(turned(C.ua ?? 12), w);
       P.umbB = U; const uc = Math.max(0, Math.min(1, C.uc ?? 0)), tip = place(U, at('umbB'), at('canB'));
-      P.canB = mat(mul(Array.from(U).slice(0, 9), [1 - uc * 0.82, 0, 0, 0, 1 + uc * 0.5, 0, 0, 0, 1]), place(U, at('umbB'), at('canB')));
+      const f2 = Math.min(1, uc * 2); P.canB = mat(mul(Array.from(U).slice(0, 9), [1 - f2 * 0.8, 0, 0, 0, 1 + f2 * 0.4, 0, 0, 0, 1]), tip);
       void soft; void inside; void leaf; void View; void shift;
     },
   },
