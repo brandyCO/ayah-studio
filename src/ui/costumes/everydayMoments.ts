@@ -852,119 +852,130 @@ function fire7With(R: DayRig, aim: Aim): Moment {
  *  bounces ready to run, the girl settles her glasses and points ahead. Eyes open but for blinks; nothing raised or joined. */
 function promise(R: DayRig): Moment { return aimed(R, (aim) => promiseWith(R, aim)); }
 function promiseWith(R: DayRig, aim: Aim): Moment {
-  const S = sides(R), n = S.near, f = S.far, who = R.who, k = R.k, fc = S.face, kid = who === 'boy' || who === 'girl', D = Math.PI / 180;
+  const S = sides(R), n = S.near, f = S.far, who = R.who, k = R.k, fc = S.face;
   const ss = (u: number) => { const v = Math.min(1, Math.max(0, u)); return v * v * (3 - 2 * v); };
   const bump = (t: number, at: number, w: number) => { const u = (t - at) / w; return u <= -1 || u >= 1 ? 0 : 0.5 + 0.5 * Math.cos(Math.PI * u); };
-  const sx = (i: 0 | 1) => -S.out[i], pa: 0 | 1 = sx(0) === fc ? 0 : 1; // (the arm on the path's side)
-  const A0 = R.rest.ankle, L: 0 | 1 = A0[0][0] * fc > A0[1][0] * fc ? 0 : 1, T: 0 | 1 = L ? 0 : 1; // (the foot nearer the path leads)
-  const G = R.rest.ground, STEP = (kid ? 25 : 29) * k, len = 2.3;
-  // ---- the path: day 1 where both feet will stand, the rest going off and back (higher, smaller, closer together)
-  const x1 = (A0[0][0] + A0[1][0]) / 2 + STEP * fc, y1 = G + 2 * k;
-  const PX = [0, 36, 67, 93, 115, 133, 147], PY = [0, 5, 11, 18, 26, 34, 42];
-  const P = (j: number): [number, number] => [x1 + fc * k * PX[j], y1 - k * PY[j]];
-  const sz = (j: number) => 1 - 0.07 * j;
-  const appear = (j: number) => 0.05 + 0.05 * j, land = 1.25, run = (j: number) => 1.31 + 0.055 * j, blink = run(6) + 0.08;
-  // ---- the step: lifted, planted with the weight dropping into it, then the other foot brought up beside it
+  const sx = (i: 0 | 1) => -S.out[i], pa: 0 | 1 = sx(0) === fc ? 0 : 1, po: 0 | 1 = pa ? 0 : 1; // (the arm on the path's side, the other)
+  const A0 = R.rest.ankle, L: 0 | 1 = A0[0][0] * fc > A0[1][0] * fc ? 0 : 1, T: 0 | 1 = L ? 0 : 1; // (the foot nearer the path leads: legs that crossed would fold the robe's mesh over itself)
+  const G = R.rest.ground, STEP = 78 * k, len = who === 'girl' ? 2.82 : 2.66;
+  // ---- the path: day 1 a full stride away on the floor, then off along it and curving up behind into the empty sky, each star
+  // smaller than the one before and a clear gap between every two (spaced along one arc by their sizes)
+  const x1 = (A0[0][0] + A0[1][0]) / 2 + STEP * fc, y1 = G + 2 * k, ARC = 162, ALONG = [0, 80, 150, 212, 267, 316, 360];
+  const P = (j: number): [number, number] => { const ph = ALONG[j] / ARC; return [x1 + fc * k * ARC * Math.sin(ph), y1 - k * ARC * (1 - Math.cos(ph))]; };
+  const sz = (j: number) => [1, 0.88, 0.78, 0.7, 0.63, 0.57, 0.52][j], flat = (j: number) => [0.62, 0.72, 0.84, 0.94, 1, 1, 1][j]; // (day 1 lies on the floor; up the curve they face us)
+  const appear = (j: number) => 0.05 + 0.05 * j, land = 1.4, run = (j: number) => land + 0.1 + 0.055 * j, blink = run(6) + 0.09, turn = 1.96; // (`land`: the heel arrives; a beat starts at its time and arrives `len` later)
+  // ---- one real step: weight back, the knee up, the body carried over the foot onto the star, the back foot brought up
   const foot = (i: 0 | 1, x: number, up: number, toe: number): Pose => ({ [`x${i}`]: x * fc, [`y${i}`]: -up * k, [`toe${i}`]: toe } as Pose);
   const lo = (i: 0 | 1, da: number, db: number, w = 0): Pose => { const [a, bb] = restArm(R, S, i); return armTo(S, i, a + da, bb + db, { w }); };
+  const sink = who === 'woman' ? 2 : 4.5, pr = who === 'woman' ? 0.028 : 0.05;
   const beats: Beat<Ch>[] = [
     // the stars come out: eyes down at the first, then along the path
-    b(0, 0.2, { hp: 9, hy: 4, ...lo(n, 2, 3), ...lo(f, 2, 3) }, 'drift'),
-    b(0.16, 0.18, { hp: 4, hy: 9 }, 'drift'),
-    // to the far end: the head up and round to it, a little "oh": shoulders up a hair, taller
-    b(0.32, 0.16, { hp: -4, hy: 14, hr: -2 * S.out[pa], s0: 3, s1: 3, tall: 1.012 }, 'soft'),
+    b(0, 0.2, { hp: 9, hy: 4 * fc, ...lo(n, 2, 8), ...lo(f, 2, 8) }, 'drift'),
+    b(0.16, 0.18, { hp: 2, hy: 10 * fc }, 'drift'),
+    // to the far end, up the curve: the head up and round to it, a little "oh": shoulders up a hair, taller
+    b(0.32, 0.16, { hp: -9, hy: 15 * fc, hr: -2 * S.out[pa], s0: 3, s1: 3, tall: 1.012 }, 'soft'),
     // the swallow: a small dip of the chin and back
-    b(0.6, 0.06, { hp: 1, py: 1 * k, press: 0.015 }, 'soft'), b(0.66, 0.1, { hp: -5, py: 0, press: 0 }, 'soft'),
+    b(0.6, 0.06, { hp: -4, py: 1 * k, press: 0.015 }, 'soft'), b(0.66, 0.1, { hp: -8, py: 0, press: 0 }, 'soft'),
     // to you; the decision: one firm nod
     b(0.74, 0.16, { hy: 0, hp: 0, hr: 0, s0: 0, s1: 0, tall: 1 }, 'soft'),
-    b(0.9, 0.06, { hp: 10, py: 1 * k }, 'snap'), b(0.96, 0.12, { hp: -1, py: 0 }, 'soft'),
-    // the step: the weight back first, the lead foot lifts and goes, the body after it
-    b(1.03, 0.1, { px: -3 * k * fc, py: 1 * k, bend: -2 * fc, ...foot(T, 0, 0, 0) }, 'soft'),
-    b(1.12, 0.12, { ...foot(L, STEP * 0.5, 11, 26), px: 7 * k * fc, py: -1.5 * k, tall: 1.012, bend: 3 * fc, hp: 6, hy: 5, ...lo(pa, 8, 14), ...lo(pa ? 0 : 1, 10, 16) }, 'soft'),
-    // planted on day 1: the weight drops into it (it lights under the foot), eyes down on it
-    b(land - 0.01, 0.07, { ...foot(L, STEP, 0, 0), px: STEP * 0.66 * fc, py: (who === 'woman' ? 3 : 4.5) * k, press: 0.045, tall: 0.975, bend: 0, hp: 11 }, 'soft'),
-    // up out of it, the other foot brought up beside: standing on day 1
-    b(1.33, 0.12, { py: -0.5 * k, press: 0, tall: 1.005, ...foot(T, STEP * 0.55, 7, 30), px: STEP * 0.88 * fc }, 'soft'),
-    b(1.45, 0.09, { ...foot(T, STEP, 0, 0), px: STEP * fc, py: 1.5 * k, press: 0.015, hp: 2, hy: 12 }, 'soft'),
-    b(1.54, 0.14, { py: 0, press: 0, tall: 1, hp: -2 }, 'soft'),
-    // turned to the path, looking back at you over the shoulder
-    b(1.72, 0.22, { twist: 14 * fc, bend2: 2 * fc, hy: -9, hp: 0, hr: 3 * S.out[pa], ...lo(n, 4, 6), ...lo(f, 4, 6) }, 'soft'),
+    b(0.9, 0.06, { hp: 10, py: 1 * k }, 'snap'), b(0.96, 0.1, { hp: -1, py: 0 }, 'soft'),
+    // wind-up: the weight back onto the back foot, a small dip, turning a little towards the way
+    b(1.04, 0.12, { px: -5 * k * fc, py: 2 * k, press: 0.03, tall: 0.985, bend: -3 * fc, twist: 6 * fc, hp: 4, hy: 6 * fc, ...lo(pa, -3, 4), ...lo(po, 3, 6), ...foot(T, 0, 0, 0) }, 'soft'),
+    // the knee comes up high and the body goes after it; the arms swing against the legs: the near arm forward (the forearm
+    // comes toward us, so it shortens and the hand rises), the far arm back behind the body
+    b(1.16, 0.14, { ...foot(L, STEP * 0.4, 25, 36), ...foot(T, STEP * 0.04, 2, 16), px: STEP * 0.22 * fc, py: -3 * k, press: 0, tall: 1.024, bend: 6 * fc, twist: 12 * fc, hp: 8, hy: 7 * fc,
+      ...armTo(S, po, restArm(R, S, po)[0] - 6, restArm(R, S, po)[1] - 4, { f: 0.78 }), ...armTo(S, pa, restArm(R, S, pa)[0] - 8, restArm(R, S, pa)[1] - 12, { u: 0.93 }) }, 'soft'),
+    // the heel reaches day 1, the body still travelling, the back heel already up and pushing
+    b(land - 0.1, 0.1, { ...foot(L, STEP, 0, 0), px: STEP * 0.62 * fc, py: 1 * k, tall: 1.005, bend: 4 * fc, ...foot(T, STEP * 0.24, 2, 34) }, 'soft'),
+    // the weight lands in it (it lights under the foot), eyes down on it; the back foot already leaving the floor
+    b(land, 0.07, { px: STEP * 0.84 * fc, py: sink * k, press: pr, tall: 1 - pr * 0.55, bend: 1 * fc, hp: 11, ...foot(T, STEP * 0.5, 3, 30),
+      ...armTo(S, po, restArm(R, S, po)[0] - 4, restArm(R, S, po)[1] - 2, { f: 0.84 }), ...armTo(S, pa, restArm(R, S, pa)[0] - 6, restArm(R, S, pa)[1] - 8, { u: 0.95 }) }, 'soft'),
+    // the back foot swings through, the arms passing back the other way: now out past the body on both sides
+    b(land + 0.07, 0.08, { ...foot(T, STEP * 0.84, 4, 20), px: STEP * 0.96 * fc, py: -1.5 * k, press: 0, tall: 1.012, bend: 0, hp: 3, hy: 12 * fc,
+      ...armTo(S, pa, restArm(R, S, pa)[0] + 16, restArm(R, S, pa)[1] + 26, { f: 0.95 }), ...armTo(S, po, restArm(R, S, po)[0] + 13, restArm(R, S, po)[1] + 6, { u: 0.96 }) }, 'soft'),
+    b(land + 0.15, 0.08, { ...foot(T, STEP, 0, 0), px: STEP * fc, py: 2 * k, press: 0.02, tall: 0.99, ...lo(pa, 4, 8), ...lo(po, 3, 4) }, 'soft'),
+    // standing on day 1, following the light up the path to the seventh
+    b(land + 0.23, 0.14, { py: 0, press: 0, tall: 1, hp: -6, hy: 13 * fc, ...lo(n, 2, 6), ...lo(f, 2, 6) }, 'soft'),
+    b(land + 0.38, 0.12, { hp: -12, hy: 14 * fc }, 'soft'), // (under SWAP: the head's first drawing, both eyes whole; the eyes do the rest)
+    // turned to the path, the head back to you over the shoulder
+    b(turn, 0.24, { twist: 30 * fc, bend2: 3 * fc, hy: -24 * fc, hp: 0, hr: 3 * S.out[pa] }, 'soft'),
   ];
   const hands: Moment['hands'] = [[[0, 'loose']], [[0, 'loose']]];
   let top: [number, 0 | 1 | 2 | 3][] = [[0, 0]], farTop: [number, 0 | 1 | 2 | 3][] = [[0, 0]];
   const setHand = (i: 0 | 1, at: number, h: HandShape) => { hands[i].push([at, h]); };
   // ---- each their own "coming?"
-  const [Sh, El, Wr] = R.rest.arms[n], l1 = Math.hypot(El[0] - Sh[0], El[1] - Sh[1]), l2 = Math.hypot(Wr[0] - El[0], Wr[1] - El[1]);
-  const dir = (i: 0 | 1, th: number): [number, number] => [-S.out[i] * Math.sin(th * D), Math.cos(th * D)];
   if (who === 'man') {
-    // "this way": the path-side hand opens out low towards the path, palm up, with a nod of the head along it
-    const other: 0 | 1 = pa ? 0 : 1;
+    // "this way": an open hand out ahead at chest height, along the path, a small nod that way
     beats.push(
-      b(1.8, 0.16, { ...armTo(S, pa, 34, 62, { w: -14 }), ...lo(other, 3, 6), s0: 0, s1: 0 }, 'soft'),
-      b(1.98, 0.08, { hy: 2, hp: 7, hr: -4 * S.out[pa] }, 'soft'), b(2.06, 0.16, { hy: -9, hp: -1, hr: 3 * S.out[pa] }, 'soft'),
+      b(2.02, 0.18, { ...armTo(S, pa, 52, 86, { w: 4, f: 0.94 }), ...lo(po, 3, 8) }, 'soft'),
+      b(2.22, 0.08, { hy: -16 * fc, hp: 6 }, 'soft'), b(2.3, 0.16, { hy: -24 * fc, hp: 0 }, 'soft'),
     );
-    setHand(pa, 1.84, 'flat');
+    setHand(pa, 2.06, 'flat');
   } else if (who === 'woman') {
     // a small beckoning wave by her shoulder: the palm toward her, the fingers curling in twice
     beats.push(
-      b(1.8, 0.16, { ...armTo(S, n, 16, 104, { w: -24 }) }, 'soft'),
-      b(1.98, 0.08, { [`w${n}`]: 14 * S.out[n] } as Pose, 'soft'), b(2.06, 0.08, { [`w${n}`]: -18 * S.out[n] } as Pose, 'soft'),
-      b(2.14, 0.08, { [`w${n}`]: 12 * S.out[n] } as Pose, 'soft'),
+      b(2.0, 0.16, { ...armTo(S, n, 16, 104, { w: -24 }) }, 'soft'),
+      b(2.18, 0.08, { [`w${n}`]: 14 * S.out[n] } as Pose, 'soft'), b(2.26, 0.08, { [`w${n}`]: -18 * S.out[n] } as Pose, 'soft'),
+      b(2.34, 0.08, { [`w${n}`]: 12 * S.out[n] } as Pose, 'soft'),
     );
-    setHand(n, 1.84, 'open'); setHand(n, 1.98, 'half'); setHand(n, 2.06, 'open'); setHand(n, 2.14, 'half');
+    setHand(n, 2.04, 'open'); setHand(n, 2.18, 'half'); setHand(n, 2.26, 'open'); setHand(n, 2.34, 'half');
   } else if (who === 'boy') {
     // ready to run: fists cocked, leaning to the path, two bounces on the spot
     beats.push(
-      b(1.78, 0.12, { ...armTo(S, pa, 14, 92, { w: 4 }), ...armTo(S, pa ? 0 : 1, 22, 44, { w: 4 }), bend: 4 * fc, py: 4 * k, press: 0.04, tall: 0.97 }, 'soft'),
-      b(1.9, 0.1, { py: -3 * k, press: -0.01, tall: 1.02, ...foot(L, STEP, 2, 22), ...foot(T, STEP, 2, 22) }, 'soft'),
-      b(2.0, 0.1, { py: 4 * k, press: 0.04, tall: 0.97, ...foot(L, STEP, 0, 0), ...foot(T, STEP, 0, 0) }, 'soft'),
-      b(2.1, 0.1, { py: -2 * k, press: 0, tall: 1.01, ...foot(L, STEP, 1.5, 18), ...foot(T, STEP, 1.5, 18) }, 'soft'),
-      b(2.2, 0.1, { py: 1 * k, tall: 1, ...foot(L, STEP, 0, 0), ...foot(T, STEP, 0, 0) }, 'soft'),
+      b(1.98, 0.12, { ...armTo(S, pa, 14, 92, { w: 4 }), ...armTo(S, po, 22, 44, { w: 4 }), bend: 4 * fc, py: 4 * k, press: 0.04, tall: 0.97 }, 'soft'),
+      b(2.1, 0.1, { py: -3 * k, press: -0.01, tall: 1.02, ...foot(L, STEP, 2, 22), ...foot(T, STEP, 2, 22) }, 'soft'),
+      b(2.2, 0.1, { py: 4 * k, press: 0.04, tall: 0.97, ...foot(L, STEP, 0, 0), ...foot(T, STEP, 0, 0) }, 'soft'),
+      b(2.3, 0.1, { py: -2 * k, press: 0, tall: 1.01, ...foot(L, STEP, 1.5, 18), ...foot(T, STEP, 1.5, 18) }, 'soft'),
+      b(2.4, 0.1, { py: 1 * k, tall: 1, ...foot(L, STEP, 0, 0), ...foot(T, STEP, 0, 0) }, 'soft'),
     );
-    setHand(0, 1.8, 'fist'); setHand(1, 1.8, 'fist');
+    setHand(0, 2.0, 'fist'); setHand(1, 2.0, 'fist');
   } else {
-    // her glasses settled with the hand away from the path, then the path-side hand points ahead along it
-    const gh: 0 | 1 = pa ? 0 : 1, hd = R.rest.seat, ag = reach(R, S, gh, aim('gl', 1.9, gh, [hd[0] + sx(gh) * 6 * k, hd[1] - 4 * k]), false, true);
+    // her glasses settled at the frame with the near hand: the hand comes up under the near lens (where she stands now), the
+    // fingers on the rim; a small push up, held; then the path-side hand points ahead along it
+    const hd = R.rest.seat, at = (dy: number): [number, number] => [hd[0] + STEP * fc + sx(n) * 44 * k, hd[1] - dy * k];
+    const ag = reach(R, S, n, aim('gl', 2.14, n, at(16)), false, true), ag2 = reach(R, S, n, aim('gl2', 2.3, n, at(20)), false, true);
     beats.push(
-      b(1.76, 0.14, { ...armTo(S, gh, ag[0], ag[1], { w: -10 }) }, 'soft'),
-      b(1.92, 0.08, { hp: -2 }, 'soft'),
-      b(2.0, 0.14, { ...lo(gh, 4, 6), ...armTo(S, pa, 74, 84, { w: 0 }) }, 'soft'),
+      b(1.98, 0.16, { ...armTo(S, n, ag[0], ag[1], { w: -10 }) }, 'soft'),
+      b(2.18, 0.1, { ...armTo(S, n, ag2[0], ag2[1], { w: -6 }), hp: -2 }, 'soft'),
+      b(2.38, 0.16, { ...(n === pa ? {} : lo(n, 4, 8)), ...armTo(S, pa, 76, 70, { w: 0 }), hp: 0 }, 'soft'),
     );
-    setHand(gh, 1.78, 'pinch'); setHand(gh, 2.0, 'loose'); setHand(pa, 2.02, 'point');
-    if (gh === f) farTop = [[0, 0], [1.76, 3], [2.0, 0]]; else top = [[0, 0], [1.76, 3], [2.0, 0]];
+    setHand(n, 2.04, 'pinch'); if (n !== pa) setHand(n, 2.4, 'loose'); setHand(pa, 2.42, 'point');
+    if (n === f) farTop = [[0, 0], [1.98, 3], [2.38, 0]]; else top = [[0, 0], [1.98, 3], [2.38, 0]];
   }
-  // ---- faces: along the path; brows up at the far end; to you and set; down at the star; along the light; back to you
+  // ---- faces: along the path; brows up at the far end; to you, set; down at the star; up the path with the light; back to you
   const faces: DayFace[] = [
-    F(0, 'happy', { gaze: [0.35 * fc, 0.8] }), F(0, 'happy', { gaze: [0.6 * fc, 0.5] }),
-    F(0, 'think', { gaze: [0.85 * fc, -0.35], snap: true, act: { mouth: 'part', lids: { l: [0, 0], r: [0, 0], arch: 1 } } }),
-    F(0, 'happy', { gaze: [0, 0], smile: true }), F(0, 'excited', { gaze: [0.3 * fc, 0.85], snap: true }), F(0, 'excited', { gaze: [0.8 * fc, 0.2], snap: true }),
+    F(0, 'happy', { gaze: [0.35 * fc, 0.8] }), F(0, 'happy', { gaze: [0.6 * fc, 0.4] }),
+    F(0, 'think', { gaze: [0.85 * fc, -0.6], snap: true, act: { mouth: 'part', lids: { l: [0, 0], r: [0, 0], arch: 1 } } }),
+    F(0, 'happy', { gaze: [0, 0], smile: true }), F(0, 'excited', { gaze: [0.3 * fc, 0.85], snap: true }), F(0, 'excited', { gaze: [0.8 * fc, -0.4], snap: true }),
     F(0, 'happy', { gaze: [-0.3 * fc, 0], smile: true, snap: true }),
   ];
-  const mood: [number, number][] = [[0, 0], [0.18, 1], [0.38, 2], [0.78, 3], [land, 4], [1.42, 5], [1.84, 6]];
+  const mood: [number, number][] = [[0, 0], [0.18, 1], [0.38, 2], [0.78, 3], [land - 0.02, 4], [land + 0.12, 5], [turn + 0.04, 6]];
   // ---- the stars: outlines (0-6) and what lights them (7-13)
   const lamps: NonNullable<Moment['lamps']> = [];
+  const SIZE = 4.1;
   for (let j = 0; j < 7; j++) {
     const [x, y] = P(j), g = sz(j);
-    lamps.push({ kind: 'outline', size: 2.05, front: 0, reach: 0, at: (t) => {
+    lamps.push({ kind: 'outline', size: SIZE, front: 0, reach: 0, at: (t) => {
       const w = t - appear(j); if (w <= 0) return { x, y, turn: 0, grow: 0, glow: 0, flare: 0, fade: 0 };
-      const pop = w < 0.12 ? popIn(w / 0.12) : 1, lit = bump(t, run(j), 0.08) + (j === 6 ? bump(t, blink, 0.07) : 0);
-      return { x, y, turn: 0, grow: g * pop * (1 + 0.14 * lit), sx: 1, sy: 0.7, glow: 0, flare: 0, fade: Math.min(1, w / 0.08) };
+      const pop = w < 0.12 ? popIn(w / 0.12) : 1, lit = bump(t, run(j), 0.1) + (j === 6 ? bump(t, blink, 0.08) : 0);
+      return { x, y, turn: 0, grow: g * pop * (1 + 0.16 * lit), sx: 1, sy: flat(j), glow: 0, flare: 0, fade: Math.min(1, w / 0.08) };
     } });
   }
   for (let j = 0; j < 7; j++) {
     const [x, y] = P(j), g = sz(j);
-    lamps.push({ kind: 'spark', size: 2.05, front: 0, reach: 0, at: (t) => {
+    lamps.push({ kind: 'spark', size: SIZE, front: 0, reach: 0, at: (t) => {
       if (j === 0) {
+        // one real pop under the foot: up past its size, a quick squash, settled
         const w = t - land; if (w <= 0) return { x, y, turn: 0, grow: 0, glow: 0, flare: 0, fade: 0 };
-        const pop = w < 0.14 ? popIn(w / 0.14) : 1, bnc = 0.22 * Math.sin((2 * Math.PI * w) / 0.2) * Math.exp(-w / 0.12);
-        return { x, y, turn: 0, grow: pop * (1 + 0.08 * bump(t, run(0), 0.1)), sx: 1 + bnc, sy: 0.7 * (1 - bnc), glow: 0, flare: 0, fade: Math.min(1, w / 0.04) };
+        const pop = w < 0.08 ? 1.5 * ss(w / 0.08) : 1 + 0.5 * Math.exp(-(w - 0.08) / 0.05) * Math.cos((2 * Math.PI * (w - 0.08)) / 0.22);
+        const sq = 0.2 * Math.sin((2 * Math.PI * w) / 0.18) * Math.exp(-w / 0.1);
+        return { x, y, turn: 0, grow: pop * (1 + 0.1 * bump(t, run(0), 0.1)), sx: 1 + sq, sy: flat(0) * (1 - sq), glow: 0, flare: 0, fade: Math.min(1, w / 0.03) };
       }
-      const lit = 0.75 * bump(t, run(j), 0.085) + (j === 6 ? bump(t, blink, 0.07) : 0);
-      return { x, y, turn: 0, grow: g * (0.85 + 0.25 * lit), sx: 1, sy: 0.7, glow: 0, flare: 0, fade: Math.min(1, lit) };
+      const lit = bump(t, run(j), 0.1) + (j === 6 ? bump(t, blink, 0.08) : 0);
+      return { x, y, turn: 0, grow: g * (0.9 + 0.22 * lit), sx: 1, sy: flat(j), glow: 0, flare: 0, fade: Math.min(1, lit) };
     } });
   }
-  void ss; void l2;
-  return { len, beats, faces, mood, hands, lamps, top, farTop, ground: [[0, 1]], ticks: [0.9, land, blink] };
+  return { len, beats, faces, mood, hands, lamps, top, farTop, ground: [[0, 1]], ticks: [0.9, land, blink], hem: 0.45 };
 }
 
 export const MOMENTS: Record<string, (R: DayRig) => Moment> = { rest, five, ten, right, wrong, complete, flawless, kept, fire7, promise };
