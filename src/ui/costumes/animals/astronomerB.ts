@@ -12,7 +12,7 @@ import { grown, soft, turned, type Frame, type Stance, type SuitPose } from '../
 import { leads } from '../kit/mover';
 import { bareDeep, bareFace, clothCuff } from '../kit/parts';
 
-const NIGHT: Tone = { c: '#0F5B4C', sh: '#06281F', op: 0.5, hi: '#2E8A74' }, HOODT: Tone = { c: '#14705C', sh: '#0A3A2E', op: 0.5, hi: '#43A088' };
+const NIGHT: Tone = { c: '#0F5B4C', sh: '#06281F', op: 0.5, hi: '#2E8A74', ink: '#03201A', inkW: 1.5 }, HOODT: Tone = { c: '#14705C', sh: '#0A3A2E', op: 0.5, hi: '#43A088', ink: '#03201A', inkW: 1.5 };
 const BRASS: Tone = { c: '#E0A93C', sh: '#7A4A12', op: 0.5, hi: '#FFD777' }, DEEPB = '#A8701E', GOLD = '#FFD25A', STAR = '#FFE68A';
 const SOLE: Tone = { c: '#5A2E1A', sh: '#2A1208', op: 0.4 }, PLATE: Tone = { c: '#1A2357', sh: '#070B26', op: 0.4 };
 const n = (x: number) => Math.round(x * 100) / 100, SKIN_I = 3, SKIN: Tone = { c: COSTUME_KIT.skin[SKIN_I][0], sh: COSTUME_KIT.skin[SKIN_I][1], op: 0.8 }, RING_HAND: Tone = { c: COSTUME_KIT.skin[SKIN_I][0], sh: '#5E2C12', op: 0.85 };
@@ -20,8 +20,8 @@ const n = (x: number) => Math.round(x * 100) / 100, SKIN_I = 3, SKIN: Tone = { c
 const HOOD_TRAIL = { by: 'hb', d: (_: V3, _x: number, y: number): V3 => [Math.max(0, Math.min(1, (y - 20) / 60)) * -1, 0, 0] };
 
 /** The robe: loose from the shoulders, falling straight and a little wider to a hem on the floor; no waist. */
-const ROBE = new Lathe([[48, 26, 24], [58, 40, 35], [72, 48, 41], [100, 50, 43], [140, 54, 46], [180, 58, 49], [203, 62, 52], [207, 59, 50]]);
-const HEM = 204, DEG = 14;
+const ROBE = new Lathe([[48, 26, 24], [58, 44, 38], [72, 54, 46], [100, 58, 50], [140, 64, 54], [180, 70, 59], [197, 75, 62], [201, 72, 60]]);
+const HEM = 200, DEG = 14;
 /** The hood round her face, under her chin, onto the shoulders. */
 const HOOD = new Lathe([[-81, 0, 0], [-80, 11.2, 11.1, 0, -2], [-78, 19.2, 19.0, 0, -2], [-75, 26.8, 26.6, 0, -2], [-71, 34.1, 33.7, 0, -2], [-66, 40.8, 40.4, 0, -2], [-60, 47.0, 46.5, 0, -2], [-53, 52.4, 51.9, 0, -2], [-45, 56.9, 56.4, 0, -2], [-36, 61, 61, 0, -2], [0, 63, 60, 0, -2], [26, 60, 56, 0, -1], [44, 55, 51], [58, 50, 47], [70, 49, 45], [82, 53, 48]]);
 const OPEN = oval(2, 4, 47, 47, 80), RIM = OPEN.map(([x, y]) => [(Math.asin(Math.max(-1, Math.min(1, x / HOOD.at(y).a))) * 180) / Math.PI, y] as P2);
@@ -132,57 +132,77 @@ function tailArt(P: P2[], w0: number, w1: number, puff = 0): string {
   const tip = poly(soften([...L.slice(-3), [e[0] + (e[0] - tipAt[0]) * 0.25, e[1] + (e[1] - tipAt[1]) * 0.25], ...R2.slice(-3).reverse()], 2));
   return mass([poly(soften([...L, [e[0] + (e[0] - tipAt[0]) * 0.25, e[1] + (e[1] - tipAt[1]) * 0.25], ...R2.reverse()], 2))], SAND, { dx: -1.5, dy: -1.5, over: fill(tip, TIP) });
 }
-/** Pose 1: crouched to pounce, bottom up, front paws flat, head low, ears forward, eyes huge on the spot. */
+/** A leg: a soft tube from a to b ending in a round paw. */
+function leg(a: P2, b: P2, w: number, paw = 1.25): P2[] {
+  const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / d, ny = (b[0] - a[0]) / d, ux = (b[0] - a[0]) / d, uy = (b[1] - a[1]) / d, W = w * paw;
+  return soften([[a[0] + nx * w, a[1] + ny * w], [b[0] + nx * W, b[1] + ny * W], [b[0] + ux * W, b[1] + uy * W], [b[0] - nx * W, b[1] - ny * W], [a[0] - nx * w, a[1] - ny * w]], 3);
+}
+/** A bottle-brush tail: a thick tube along a path with fur spikes all round. */
+function brushTail(P0: P2[], w: number): string {
+  const L: P2[] = [], R2: P2[] = [], P: P2[] = [];
+  for (let i = 0; i < P0.length - 1; i++) for (let j = 0; j < 4; j++) { const a = P0[i], b = P0[i + 1], u = j / 4; P.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]); }
+  P.push(P0[P0.length - 1]);
+  P.forEach((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1, k = i % 2 ? 1.5 : 0.85, ww = w * (0.8 + 0.4 * Math.sin((Math.PI * i) / (P.length - 1))) * k;
+    L.push([p[0] - (dy / d) * ww, p[1] + (dx / d) * ww]); R2.push([p[0] + (dy / d) * ww, p[1] - (dx / d) * ww]); });
+  const e = P[P.length - 1], q = P[P.length - 2], tipE: P2 = [e[0] + (e[0] - q[0]) * 0.6, e[1] + (e[1] - q[1]) * 0.6];
+  const tip = poly([...L.slice(-2), tipE, ...R2.slice(-2).reverse()]);
+  return mass([poly([...L, tipE, ...R2.reverse()])], SAND, { dx: -2, dy: -2, over: fill(tip, TIP) });
+}
+/** The kitten's big round head: cheeks, ears, eyes, muzzle. `turn` 1 = facing right, -1 = left; `look` moves the pupils. */
+function kitHead(hx: number, hy: number, turn: number, look: P2, r = 18, big = 1, earDeg = 0, mouth = ''): string {
+  const head = poly(soften(oval(hx, hy, r, r * 0.88, 28), 3)), cheek = poly(soften([[hx - r * 0.95, hy + r * 0.2], [hx - r * 0.55, hy + r * 0.78], [hx + r * 0.55, hy + r * 0.78], [hx + r * 0.95, hy + r * 0.2]], 4));
+  const ex = hx + turn * r * 0.18, es = r * 0.3;
+  return ear(hx - r * 0.55, hy - r * 0.5, -18 + earDeg, r * 1.45, r * 0.5) + mass([head, cheek], SAND, { dx: -2, dy: -2 }) + ear(hx + r * 0.55, hy - r * 0.55, 16 + earDeg, r * 1.4, r * 0.5)
+    + fill(poly(soften(oval(hx + turn * r * 0.2, hy + r * 0.5, r * 0.42, r * 0.26, 14), 1)), '#F7E1B4')
+    + eyeArt(ex - es * 1.25, hy, r * 0.29, look, big) + eyeArt(ex + es * 1.25, hy - 0.5, r * 0.28, look, big) + muzzle(ex, hy + r * 0.32, r / 18) + mouth;
+}
+/** Pose 1: crouched to pounce, a small round loaf with its bottom up, front paws flat, big head low, eyes on the spot. */
 function kitCrouch(x: number, y: number): string {
-  // (bottom up and back, chest on the floor, the front paws flat and tense)
-  const body = poly(soften([[x - 22, y - 24], [x - 12, y - 30], [x + 2, y - 24], [x + 12, y - 14], [x + 16, y - 6], [x + 8, y - 2], [x - 8, y - 5], [x - 20, y - 10]], 6));
-  const hind = poly(soften([[x - 26, y - 18], [x - 24, y - 6], [x - 20, y], [x - 6, y], [x - 10, y - 7], [x - 12, y - 18]], 4)), paws = poly(soften([[x + 4, y - 7], [x + 30, y - 4], [x + 31, y], [x + 2, y]], 2));
-  const hx = x + 24, hy = y - 16;
-  const head = poly(soften(oval(hx, hy, 16, 14, 26), 3)), cheek = poly(soften([[hx - 10, hy + 6], [hx + 16, hy + 3], [hx + 15, hy + 12], [hx - 5, hy + 14]], 3));
-  return tailArt([[x - 20, y - 22], [x - 32, y - 25], [x - 44, y - 24], [x - 53, y - 28], [x - 56, y - 37]], 3.6, 2.6)
-    + mass([hind, body, paws], SAND, { dx: -3, dy: -3, over: line(`M${x + 21},${y - 1}v-3M${x + 27},${y - 1}v-3`, SAND.ink!, 1) })
-    + ear(hx - 7, hy - 9, 22, 27, 8.5) + mass([head, cheek], SAND, { dx: -2, dy: -2 }) + ear(hx + 7, hy - 10, 34, 26, 8.5)
-    + eyeArt(hx + 1, hy - 1, 5.6, [1, 0.4], 1.15) + eyeArt(hx + 12, hy - 2, 5.1, [1, 0.4], 1.15) + muzzle(hx + 16, hy + 5, 0.85)
-    // (the wiggle: small arcs by its raised bottom)
-    + line(`M${x - 30},${y - 36}q-3,4 0,8M${x - 36},${y - 38}q-4,6 0,12`, '#7A4A2A', 1.6, ' opacity=".7"');
+  const body = poly(soften([[x - 24, y - 14], [x - 18, y - 27], [x - 4, y - 24], [x + 10, y - 15], [x + 12, y - 4], [x - 4, y - 2], [x - 22, y - 4]], 6));
+  const haunch = poly(soften(oval(x - 15, y - 14, 11, 12, 20), 2));
+  const farF = poly(leg([x + 2, y - 7], [x + 22, y - 3], 3.6)), nearF = poly(leg([x + 6, y - 6], [x + 28, y - 3], 3.8)), hindP = poly(soften(oval(x - 10, y - 2.5, 7, 3, 12), 1));
+  return tailArt([[x - 24, y - 20], [x - 33, y - 30], [x - 36, y - 42], [x - 32, y - 50], [x - 26, y - 52]], 3.6, 3)
+    + mass([farF], { ...SAND, c: '#D1A86E' }, { dx: -1, dy: -1 }) + mass([haunch, body, hindP, nearF], SAND, { dx: -3, dy: -3 })
+    + kitHead(x + 22, y - 16, 1, [1, 0.6], 15.5, 1.15, 10)
+    + line(`M${x - 34},${y - 30}q-4,4 0,8M${x - 40},${y - 33}q-5,6 0,13`, '#E8C98E', 1.6, ' opacity=".8"');
 }
-/** Pose 3: bolt upright, chest out, looking away up to the left as if nothing happened; fur still on end; one paw on the spot. */
+/** Pose 3: bolt upright, every hair on end, a bottle-brush tail, looking innocently away, one paw on the spot. */
 function kitSit(x: number, y: number): string {
-  const back: P2[] = [[x - 12, y], [x - 18, y - 12], [x - 19, y - 24], [x - 16, y - 36], [x - 10, y - 46]], spikes: P2[] = [];
-  back.forEach((p, i) => { if (i) { const q = back[i - 1], m: P2 = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; spikes.push([m[0] - 5, m[1] - 1]); } spikes.push(p); });
-  const body = poly([...spikes, [x - 2, y - 50], [x + 8, y - 44], [x + 12, y - 30], [x + 13, y - 14], [x + 10, y]]);
-  const haunch = poly(soften(oval(x - 8, y - 10, 11, 10, 20), 2)), leg = poly(soften([[x + 2, y - 30], [x + 9, y - 30], [x + 9, y], [x + 1, y]], 2));
-  const paw = poly(soften([[x + 9, y - 14], [x + 20, y - 9], [x + 24, y - 4], [x + 20, y - 1], [x + 9, y - 6]], 3));
-  const hx = x + 1, hy = y - 62, head = poly(soften(oval(hx, hy, 17, 15, 26), 3)), cheek = poly(soften([[hx - 15, hy + 3], [hx - 9, hy + 12], [hx + 6, hy + 12], [hx + 10, hy + 6]], 3));
-  const fluff = line(`M${hx - 13},${hy - 4}l-4,-3M${hx + 13},${hy - 4}l4,-3M${hx - 14},${hy + 3}l-4,1M${hx + 14},${hy + 3}l4,1`, SAND.ink!, 1.3);
-  return tailArt([[x - 14, y - 3], [x - 26, y - 6], [x - 34, y - 18], [x - 36, y - 34], [x - 32, y - 48]], 4.2, 3.8, 0.5)
-    + mass([haunch, body, leg, paw], SAND, { dx: -3, dy: -3, over: fill(poly(soften([[x - 4, y - 46], [x + 8, y - 42], [x + 10, y - 26], [x + 2, y - 22], [x - 6, y - 32]], 3)), '#F7E1B4') })
-    + ear(hx - 9, hy - 9, -16, 28, 8.5) + mass([head, cheek], SAND, { dx: -2, dy: -2 }) + ear(hx + 8, hy - 10, 12, 27, 8.5) + fluff
-    + eyeArt(hx - 10, hy - 1, 5.4, [-1, -0.9]) + eyeArt(hx + 2, hy - 2, 5.4, [-1, -0.9]) + muzzle(hx - 10, hy + 6, 0.8);
+  const back: P2[] = [[x - 10, y], [x - 18, y - 10], [x - 20, y - 22], [x - 16, y - 34], [x - 6, y - 42]], spikes: P2[] = [];
+  back.forEach((p, i) => { if (i) { const q = back[i - 1], m: P2 = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; spikes.push([m[0] - 8, m[1] - 2]); } spikes.push(p); });
+  const front: P2[] = [[x + 6, y - 44], [x + 13, y - 30], [x + 14, y - 14], [x + 12, y]], fs: P2[] = [];
+  front.forEach((p, i) => { if (i) { const q = front[i - 1]; fs.push([(p[0] + q[0]) / 2 + 6, (p[1] + q[1]) / 2]); } fs.push(p); });
+  const body = poly([...spikes, ...fs]);
+  const farL = poly(leg([x + 4, y - 26], [x + 6, y - 2], 3.6)), paw = poly(leg([x + 10, y - 22], [x + 24, y - 3], 3.8));
+  return brushTail([[x - 12, y - 4], [x - 26, y - 8], [x - 32, y - 22], [x - 30, y - 40], [x - 24, y - 54]], 8.5)
+    + mass([farL], { ...SAND, c: '#D1A86E' }, { dx: -1, dy: -1 }) + mass([body, paw], SAND, { dx: -3, dy: -3, over: fill(poly(soften([[x - 2, y - 40], [x + 8, y - 38], [x + 10, y - 22], [x + 1, y - 18], [x - 6, y - 28]], 3)), '#F7E1B4') })
+    + kitHead(x + 1, y - 56, -1, [-1.4, -1.2], 18, 1, 0, line(`M${x - 22},${y - 62}l-6,-3M${x + 22},${y - 62}l6,-3M${x - 23},${y - 55}l-6,1M${x + 23},${y - 55}l6,1`, SAND.ink!, 1.3));
 }
-/** Pose 5: in the air, long and stretched, front paws reaching up to her nose, back legs trailing, ears back. */
+/** Pose 5: in the air, short and round, all four paws stretched forward to her nose, tail straight back, eyes huge. */
 function kitLeap(x: number, y: number): string {
-  const B = tilt(soften([[x - 30, y + 2], [x - 18, y - 9], [x + 6, y - 11], [x + 24, y - 6], [x + 28, y + 2], [x + 6, y + 6], [x - 20, y + 9]], 6), x, y, -28);
-  const front = tilt(soften([[x + 18, y - 6], [x + 46, y - 10], [x + 50, y - 6], [x + 46, y - 2], [x + 20, y + 3]], 3), x, y, -28);
-  const hind = tilt(soften([[x - 24, y + 2], [x - 46, y + 10], [x - 52, y + 13], [x - 48, y + 16], [x - 20, y + 10]], 3), x, y, -28);
-  const H = tilt([[x + 30, y - 12]], x, y, -28)[0], hx = H[0], hy = H[1];
-  const head = poly(soften(oval(hx, hy, 16, 14, 24), 3));
-  return tailArt(tilt([[x - 26, y + 4], [x - 42, y], [x - 58, y - 2], [x - 72, y + 2], [x - 80, y + 8]], x, y, -28), 3.4, 2.4)
-    + mass([poly(hind), poly(B), poly(front)], SAND, { dx: -3, dy: -3, over: fill(poly(tilt(soften([[x - 6, y + 5], [x + 18, y + 3], [x + 22, y + 6], [x - 4, y + 8]], 2), x, y, -28)), '#F7E1B4') })
-    + ear(hx - 8, hy - 6, -62, 22, 7) + mass([head], SAND, { dx: -2, dy: -2 }) + ear(hx + 2, hy - 10, -48, 21, 7)
-    + eyeArt(hx + 1, hy - 1, 5.6, [0.8, -0.6], 1.15) + eyeArt(hx + 12, hy - 5, 5, [0.8, -0.6], 1.15) + muzzle(hx + 12, hy + 3, 0.8)
-    + fill(poly(oval(hx + 9, hy + 5, 2.8, 2.4, 10)), '#B4473A');
+  const T = (P: P2[]) => tilt(P, x, y, -18);
+  const body = poly(T(soften([[x - 22, y + 2], [x - 12, y - 11], [x + 8, y - 12], [x + 20, y - 4], [x + 16, y + 8], [x - 6, y + 10], [x - 20, y + 9]], 6)));
+  const f1 = poly(T(leg([x + 10, y - 2], [x + 50, y - 10], 4))), f2 = poly(T(leg([x + 6, y], [x + 46, y - 2], 3.8)));
+  const h1 = poly(T(leg([x - 10, y + 6], [x + 14, y + 26], 4.4))), h2 = poly(T(leg([x - 14, y + 4], [x + 4, y + 28], 4.2)));
+  const H = T([[x + 22, y - 6]])[0];
+  return tailArt(T([[x - 20, y + 2], [x - 34, y + 2], [x - 48, y + 2], [x - 62, y + 2], [x - 72, y + 2]]), 3.6, 2.8)
+    + mass([f2, h2], { ...SAND, c: '#D1A86E' }, { dx: -1, dy: -1 }) + mass([body, h1, f1], SAND, { dx: -3, dy: -3, over: fill(poly(T(soften([[x - 6, y + 7], [x + 12, y + 5], [x + 14, y + 8], [x - 4, y + 10]], 2))), '#F7E1B4') })
+    + kitHead(H[0], H[1], 1, [0.6, -0.2], 16, 1.25, -40, fill(poly(oval(H[0] + 3, H[1] + 9, 2.8, 2.4, 10)), '#B4473A'));
 }
 
+/** The faint ray thrown by the disc: a thin warm wedge from its face to the spot. */
+const ray = (a: P2, b: P2) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / d, ny = (b[0] - a[0]) / d;
+  return `<path d="M${n(a[0] + nx * 10)},${n(a[1] + ny * 10)}L${n(b[0] + nx * 3)},${n(b[1] + ny * 3)}L${n(b[0] - nx * 3)},${n(b[1] - ny * 3)}L${n(a[0] - nx * 10)},${n(a[1] - ny * 10)}Z" fill="#FFE9A0" opacity=".2"/><path d="M${n(a[0])},${n(a[1])}L${n(b[0])},${n(b[1])}" stroke="#FFF1BE" stroke-width="1.6" opacity=".55"/>`; };
+const RAYS: [P2, P2][] = [[[121, 20], [-150, 207]], [[87, 148], [-144, 207]], [[196, 32], [64, 34]]];
 /** The kitten drawn 1.3 times bigger about its own point. */
 const KS = 1.3, big2 = (c: P2, svg: string) => `<g transform="translate(${c[0]} ${c[1]}) scale(${KS}) translate(${-c[0]} ${-c[1]})">${svg}</g>`;
 // ---------- the scene (stills for now: one pose a second)
 const LOOP = 3.6, P1 = 0.6, P3 = 1.8, P5 = 3.0;
-const KIT1: P2 = [-200, 210], KIT3: P2 = [-168, 210], KIT5: P2 = [-66, 70];
-const Z0: Pose = { heel0: 0, heel1: 0, tall: 1, hp: 0, hr: 0, hy: 0, hh: 0, px: 0, py: 0, roll: 0, twist: 0, bend: 0, rsl: 0, x0: 0, x1: 0, a1: -36, b1: 305, w1: 0 };
-const SIGHT: Pose = { ...Z0, heel0: 34, heel1: 34, tall: 1.04, hp: 6, hr: 10, hy: 4, px: 2, roll: 2, twist: 4, a1: -60, b1: 314, w1: 6 };
-const BACK: Pose = { ...Z0, heel0: 0, heel1: 10, tall: 1.0, hp: 2, hr: -8, hy: -50, hh: -2, px: -6, roll: -4, twist: -24, bend: 2, rsl: -10, x0: -8, a1: -40, b1: 305, w1: 10 };
-const NOSE: Pose = { ...Z0, heel0: 10, heel1: 0, tall: 1.02, hp: -8, hr: 2, hy: 2, hh: 4, px: 8, py: 2, roll: 6, twist: 6, bend: -3, rsl: 8, x1: 8, a1: -30, b1: 300, w1: -10 };
+const KIT1: P2 = [-200, 210], KIT3: P2 = [-168, 210], KIT5: P2 = [-80, 76];
+const Z0: Pose = { y0: 0, y1: 0, a0: 123, b0: 344, heel0: 0, heel1: 0, tall: 1, hp: 0, hr: 0, hy: 0, hh: 0, px: 0, py: 0, roll: 0, twist: 0, bend: 0, rsl: 0, x0: 0, x1: 0, a1: -36, b1: 305, w1: 0 };
+const SIGHT: Pose = { ...Z0, a0: 30, b0: 320, py: -8, heel0: 40, heel1: 40, tall: 1.12, hp: 6, hr: 10, hy: 4, px: 2, roll: 2, twist: 4, a1: -60, b1: 314, w1: 6 };
+const BACK: Pose = { ...Z0, a0: 160, b0: 180, heel0: 0, heel1: 10, tall: 1.0, hp: 2, hr: -8, hy: -50, hh: -2, px: -6, roll: -4, twist: -44, bend: 2, rsl: -16, x0: -8, a1: 60, b1: 340, w1: 10 };
+const NOSE: Pose = { ...Z0, a0: 145, b0: 150, y1: -16, x1: 14, heel0: 10, heel1: 0, tall: 1.02, hp: -16, hr: 8, hy: 2, hh: 4, px: 18, py: 2, roll: 22, twist: 6, bend: -18, rsl: 12, a1: -30, b1: 300, w1: -10 };
 const beats: Move[] = [
   { at: 0, in: 0.001, feel: 'soft', to: { ...SIGHT } },
   { at: P1 + 0.4, in: 0.3, feel: 'soft', to: BACK },
@@ -195,7 +215,7 @@ const stage = (t: number) => (t < P1 + 0.55 ? 1 : t < P3 + 0.55 ? 3 : 5);
 
 export const astronomerB: Costume = {
   id: 'astronomerB', who: { body: 1, skin: SKIN_I, hair: 0, beard: 0 }, stance: STANCE, heads: [-40, 0, 30], swaps: [-20, 15],
-  film: { bg: 'C9788A', at: [-40, 8], high: 520 },
+  film: { bg: '2E2D5C', at: [-40, 8], high: 520 },
   own(F) {
     const D = discAt(F), c: V3 = [D.c[0], D.c[1], 0];
     return { disc: { on: 'hand1', at: c }, alid: { on: 'disc', at: c }, kit: { on: 'world', at: [0, 0, 0] }, spot: { on: 'world', at: [0, 0, 0] } };
@@ -207,10 +227,10 @@ export const astronomerB: Costume = {
     // ---- the robe: deep night blue, a scatter of small gold stars, a brass band and a row of stars at the hem
     const star4 = (th: number, y: number, r: number) => { const P: P2[] = []; for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4, rr = i % 2 ? r * 0.38 : r; P.push([Math.cos(a) * rr, Math.sin(a) * rr]); } return fill(B.decal(th, y, P, v), GOLD); };
     const dots = [[-50, 96, 4], [-14, 122, 3.2], [28, 104, 3.6], [58, 132, 3], [-34, 150, 3.4], [12, 160, 4.4], [46, 172, 3], [-62, 168, 3], [-20, 182, 2.8]].map(([t, y, r]) => star4(t, y, r)).join('');
-    const hemRow = Array.from({ length: 18 }, (_, i) => (i * 360) / 18 - 180).map((t) => star4(t, 192, 4.2)).join('');
-    const band = B.patch([...Array.from({ length: 37 }, (_, q): P2 => [-180 + q * 10, 197]), ...Array.from({ length: 37 }, (_, q): P2 => [180 - q * 10, HEM - 0.5])], v);
+    const hemRow = Array.from({ length: 18 }, (_, i) => (i * 360) / 18 - 180).map((t) => star4(t, 188, 4.2)).join('');
+    const band = B.patch([...Array.from({ length: 37 }, (_, q): P2 => [-180 + q * 10, 193]), ...Array.from({ length: 37 }, (_, q): P2 => [180 - q * 10, HEM - 0.5])], v);
     const folds = [[-44, 140, 200, -6], [-10, 146, 202, 3], [24, 142, 200, 5], [58, 138, 198, 8]].map(([t, y0, y1, b]) => B.fold([[t, y0], [t + b * 0.5, (y0 + y1) / 2], [t + b, y1]], v, 5));
-    const robe = mass([bodyD], NIGHT, { dx: -14, dy: -5, cast: [shade, ...folds], over: dots + hemRow + mass([band], BRASS, { dx: -1, dy: -1 }) + line(B.ring(() => 186, v), BRASS.c, 2.4) });
+    const robe = mass([bodyD], NIGHT, { dx: -14, dy: -5, cast: [shade, ...folds], over: dots + hemRow + mass([band], BRASS, { dx: -1, dy: -1 }) + line(B.ring(() => 182, v), BRASS.c, 2.4) });
     const cuff = (i: 0 | 1) => clothCuff(k, i, { tone: NIGHT, trim: BRASS.c, w: [13, 25], long: 24, band: { tone: BRASS, w: 13.5, long: 5 } });
     const W: [number, number, number] = [15, 13.5, 12], far = F.far, near = F.near;
     const c = D.c, disc: Piece[] = [{ name: 'disc', svg: big(c, discArt(c)), on: 'disc', cell: 30, placed: true, box: bigBox(c, c[0] - R - 4, c[1] - R - 30, 2 * R + 8, 2 * R + 34) }, { name: 'alid', svg: big(c, alidade(c)), on: 'alid', cell: 30, placed: true, box: bigBox(c, c[0] - R, c[1] - 8, 2 * R, 16) },
@@ -233,6 +253,7 @@ export const astronomerB: Costume = {
       { name: 'spotNose', svg: spotArt(6, 5), on: 'spot', cell: 6, placed: true, fade: 'spn', box: [-14, -12, 28, 24] },
       ...(near === 1 ? arm(1) : []), ...(near === 0 ? arm(0) : []),
       ...disc.slice(0, 2),
+      ...RAYS.map(([a, b], i): Piece => ({ name: `ray${i}`, svg: ray(a, b), on: 'kit', cell: 10, placed: true, fade: `ry${i}`, box: [Math.min(a[0], b[0]) - 14, Math.min(a[1], b[1]) - 14, Math.abs(a[0] - b[0]) + 28, Math.abs(a[1] - b[1]) + 28] })),
       { name: 'kit5', svg: big2(KIT5, kitLeap(KIT5[0], KIT5[1])), on: 'kit', cell: 5, placed: true, fade: 'k5', box: [KIT5[0] - 120, KIT5[1] - 94, 210, 150] },
     ];
   },
@@ -264,7 +285,7 @@ export const astronomerB: Costume = {
       const rot = mul(mul(Array.from(M).slice(0, 9), turned((sw * 180) / Math.PI)), [1 / BIG, 0, 0, 0, 1 / BIG, 0, 0, 0, 1 / BIG]), pos: V3 = [rc[0] + (mc[0] - rc[0]) * Math.cos(sw) - (mc[1] - rc[1]) * Math.sin(sw), rc[1] + (mc[0] - rc[0]) * Math.sin(sw) + (mc[1] - rc[1]) * Math.cos(sw), mc[2]];
       P.disc = mat(rot, pos); P.alid = mat(mul(rot, turned(30)), pos);
       p.rs = Math.max(-26, Math.min(26, ((C.rsl ?? 0) - (C.px ?? 0)) * 1.5)); p.hb = (p.rs ?? 0) * 0.5;
-      p.k1 = st === 1 ? 1 : 0; p.k3 = st === 3 ? 1 : 0; p.k5 = st === 5 ? 1 : 0; p.spf = st === 5 ? 0 : 1; p.spn = st === 5 ? 1 : 0;
+      p.k1 = st === 1 ? 1 : 0; p.k3 = st === 3 ? 1 : 0; p.k5 = st === 5 ? 1 : 0; p.spf = st === 5 ? 0 : 1; p.spn = st === 5 ? 1 : 0; p.ry0 = st === 1 ? 1 : 0; p.ry1 = st === 3 ? 1 : 0; p.ry2 = st === 5 ? 1 : 0;
       const nose = place(P.head, F.rests.head, F.inHead([6, 10, 60])[0]);
       P.spot = st === 5 ? mat(turned(0), [nose[0], nose[1], 0]) : mat(turned(0), st === 1 ? [-150, 208, 0] : [KIT3[0] + 24, 208, 0]);
     },
