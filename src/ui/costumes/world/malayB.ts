@@ -13,9 +13,10 @@ import { HEAD, deepEgg, deepLathe, type Costume, type Move, type Now, type Piece
 import { footAt, bareDeep, bareFace, clothCuff } from '../kit/parts';
 import { grown, mul, soft, turned, type Stance, type SuitPose } from '../kit/frame';
 import { leads } from '../kit/mover';
+import { lit, turned as shadeOf } from '../kit/stuff';
 
-const SILK: Tone = { c: '#13926B', sh: '#04473A', op: 0.5, hi: '#3FC293' }, TROUSER: Tone = { c: '#0F7A5B', sh: '#033A30', op: 0.5, hi: '#2FA47D' };
-const SONGKET: Tone = { c: '#8E1D3A', sh: '#3E0618', op: 0.52, hi: '#B83656' }, FOLD: Tone = { c: '#6E1430', sh: '#300414', op: 0.5 }, GOLD = '#F4C14C', GOLD_SH = '#A8701C';
+const SILK: Tone = { c: '#13926B', sh: '#04473A', op: 0.5, hi: '#3FC293', ink: '#03362B' } as Tone, TROUSER: Tone = { c: '#0F7A5B', sh: '#033A30', op: 0.5, hi: '#2FA47D' };
+const SONGKET: Tone = { c: '#6A0F2C', sh: '#2A030F', op: 0.52, hi: '#94264A', ink: '#22020C' } as Tone, FOLD: Tone = { c: '#520A22', sh: '#22020C', op: 0.5 }, GOLD = '#F4C14C', GOLD_SH = '#A8701C';
 const LEATHER: Tone = { c: '#5A2E1C', sh: '#24100A', op: 0.45 }, SOLE: Tone = { c: '#2E160C', sh: '#120604', op: 0.4 };
 const n = (x: number) => Math.round(x * 100) / 100, SKIN_I = 3, SKIN: Tone = { c: COSTUME_KIT.skin[SKIN_I][0], sh: COSTUME_KIT.skin[SKIN_I][1], op: 0.8 };
 
@@ -180,11 +181,13 @@ function flopAt(t: number): number {
 /** The wau bulan, as big as he is, standing behind his right shoulder and leaning into the wind: ONE solid outline
  *  (wide wings, a narrow waist, the crescent below, a round head on top), one spine, a few large shapes of our own floral
  *  pattern inside, a fringe of tassels under the crescent. Its line runs down to his hand. In the picture's own place. */
+/** The kite line: from the bridle under the kite's middle to his fist. */
+const STR = [-131, -96, -42, 14];
 function kiteArt(): string {
-  const RED = '#D63A3E', RED_SH = '#7A1420', TEAL = '#1C9A8C', CREAM = '#FFF0D2';
+  const RED = '#EE4A3C', RED_SH = '#8E1A1C', TEAL = '#1C9A8C', CREAM = '#FFF0D2';
   const D = 'M0,-50Q62,-84 122,-44Q96,-16 36,-8Q18,8 20,28Q22,40 16,44Q62,52 104,16Q90,132 0,134Q-90,132 -104,16Q-62,52 -16,44Q-22,40 -20,28Q-18,8 -36,-8Q-96,-16 -122,-44Q-62,-84 0,-50Z';
   const head = poly(oval(0, -66, 22, 20, 36));
-  const deco = inside(D, `<path d="${D}" transform="translate(5,7)" fill="${RED_SH}" fill-opacity=".35"/>`
+  const deco = inside(D, `<path d="${D}" transform="translate(5,7)" fill="${RED_SH}" fill-opacity=".35"/><path d="${D}" transform="translate(-3,6)" fill="none" stroke="#FFE2C8" stroke-opacity=".55" stroke-width="7"/>`
     + `<path d="M-100,-40Q-60,-64 -10,-40Q-50,-30 -100,-40Z M100,-40Q60,-64 10,-40Q50,-30 100,-40Z" fill="${TEAL}"/>`
     + `<path d="M-92,30Q0,116 92,30Q80,96 0,106Q-80,96 -92,30Z" fill="${TEAL}"/>`
     + `<path d="M-70,44Q0,104 70,44" stroke="${GOLD}" stroke-width="5" fill="none"/>`)
@@ -193,12 +196,12 @@ function kiteArt(): string {
   const flower = [0, 72, 144, 216, 288].map((a) => petal(a - 90)).join('') + fill(poly(oval(0, 18, 7, 7, 16)), CREAM);
   const tassel = Array.from({ length: 11 }, (_, i) => { const t = i / 10, x = -100 + 200 * t, y = 16 + 118 * Math.sin(Math.PI * t) * 0.95 + 4; return `<path d="M${x},${y}l${(t - 0.5) * 8},20" stroke="${GOLD}" stroke-width="3.4" stroke-linecap="round"/>`; }).join('');
   const spine = `<path d="M0,-88V136" stroke="#6A3A1A" stroke-width="3.6"/>`;
-  return `<g transform="translate(-70,-50) rotate(-8) scale(1.12)">` + tassel + fill(D, RED) + deco + spine + mass([head], { c: RED, sh: RED_SH, op: 0.4 }, { dx: -2, dy: -2, over: line(head, GOLD, 2.6) }) + flower + '</g>'
-    + `<path d="M-62,12Q-80,50 -86,70" stroke="#5A3A22" stroke-width="1.8" fill="none" stroke-opacity=".85"/>`;
+  return `<g transform="translate(-150,-150) rotate(-16) scale(1.12)">` + tassel + fill(D, RED) + deco + spine + mass([head], { c: RED, sh: RED_SH, op: 0.4 }, { dx: -2, dy: -2, over: line(head, GOLD, 2.6) }) + flower + '</g>'
+    + `<path d="M${STR[0]},${STR[1]}L${STR[2]},${STR[3]}" stroke="#4A2A16" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M${STR[2]},${STR[3]}q-6,18 4,30q8,10 2,22" stroke="#4A2A16" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
 }
 export const malayB: Costume = {
   id: 'malayB', who: { body: 0, skin: SKIN_I, hair: 1, beard: 0 }, stance: STANCE, heads: [0, 30], swaps: [15],
-  film: { bg: 'F4C9F0', at: [-48, 4], high: 540 },
+  film: { bg: 'F4C9F0', at: [-80, -24], high: 640 },
   own(F) { return { cap: { on: 'head', at: F.inHead([0, -40, 0])[0] }, peakB: { on: 'cap', at: F.inHead(HINGE)[0] }, clothB: { on: 'world', at: [CL[0], CL[1], 0] }, kiteB: { on: 'world', at: [-112, -70, 0] } }; },
   body(f, F, k) {
     const v = F.view, H = F.pose, legs = H.legs, shade = headShade(f, v, F.pose, 2, 10), near = F.near, far = F.far;
@@ -215,14 +218,14 @@ export const malayB: Costume = {
     };
     // ---- the baju: emerald, the stand-up collar with a gold edge, five gold buttons down the opening
     const placket: P2[] = [[-2, 54], [-2, 104]], buttons = [60, 70, 80, 90, 100].map((y) => fill(BAJU.decal(-2, y, oval(0, 0, 3.4, 3.4, 16), v), GOLD) + fill(BAJU.decal(-2.8, y - 0.8, oval(0, 0, 1.3, 1.3, 10), v), '#FFF0BE')).join('');
-    const collar = new Lathe([[42, 21, 20], [53, 23, 22]]).outline(v), baju = mass([BAJU.outline(v, 46, 140)], SILK, { dx: -12, dy: -5, cast: [shade, BAJU.fold([[-50, 70], [-56, 90], [-52, 108]], v, 5)], over: line(BAJU.line(placket, v), SILK.sh, 2.4) + buttons });
+    const collar = new Lathe([[42, 21, 20], [53, 23, 22]]).outline(v), baju = mass([BAJU.outline(v, 46, 140)], SILK, { ...lit(shadeOf(BAJU, v), 'silk', SILK), cast: [shade, BAJU.fold([[-50, 70], [-56, 90], [-52, 108]], v, 5)], over: line(BAJU.line(placket, v), SILK.sh, 2.4) + buttons });
     const coll = mass([collar], SILK, { dx: -3, dy: 0, over: line(new Lathe([[42, 21, 20], [53, 23, 22]]).ring(() => 43, v), GOLD, 2.6) });
     // ---- the samping: maroon songket, a wide gold band at its hem, small gold lozenges, the wrap's edge slanting down the front
     const bow = (y: number, q: number) => (th: number) => y + q * Math.cos(((th + v.deg) * Math.PI) / 180);
     let loz = ''; for (const [y, m, o] of [[124, 12, 0], [137, 13, 0.5]] as [number, number, number][]) for (let i = 0; i < m; i++) { const t = (i + o) * (360 / m); if (SAMPING.face(t, y, v) > 0.3) loz += fill(SAMPING.decal(t, y, [[0, -4.4], [3.2, 0], [0, 4.4], [-3.2, 0]], v), GOLD); }
     const hem = SAMPING.patch([...Array.from({ length: 37 }, (_, q): P2 => [-180 + q * 10, 151]), ...Array.from({ length: 37 }, (_, q): P2 => [180 - q * 10, 159.5])], v);
     const wrapEdge = SAMPING.line(soften([[-30, 114], [-26, 130], [-20, 146], [-18, 151]], 6), v);
-    const samp = mass([SAMPING.outline(v, bow(112, 1.5), bow(162, 2))], SONGKET, { dx: -10, dy: -4, cast: [SAMPING.fold([[30, 120], [36, 140], [34, 158]], v, 5), SAMPING.fold([[-66, 122], [-72, 142], [-70, 158]], v, 5)], over: loz + mass([hem], { c: GOLD, sh: GOLD_SH, op: 0.4 }, { dx: -1, dy: -1 }) + line(wrapEdge, GOLD, 3) + line(SAMPING.ring(bow(112.5, 1.5), v), GOLD, 3.2) });
+    const samp = mass([SAMPING.outline(v, bow(112, 1.5), bow(162, 2))], SONGKET, { ...lit(shadeOf(SAMPING, v), 'cloth', SONGKET), cast: [SAMPING.fold([[30, 120], [36, 140], [34, 158]], v, 5), SAMPING.fold([[-66, 122], [-72, 142], [-70, 158]], v, 5)], over: loz + mass([hem], { c: GOLD, sh: GOLD_SH, op: 0.4 }, { dx: -1, dy: -1 }) + line(wrapEdge, GOLD, 3) + line(SAMPING.ring(bow(112.5, 1.5), v), GOLD, 3.2) });
     const cuff = (i: 0 | 1) => clothCuff(k, i, { tone: SILK, trim: GOLD, w: [10, 12.5], long: 9 });
     const W: [number, number, number] = [14, 12.5, 11];
     const arm = (i: 0 | 1): Piece[] => [...k.hand(i, { part: 'back' }), ...k.hand(i, { part: 'front' }), k.arm(i, W, SILK), cuff(i)];
@@ -234,7 +237,7 @@ export const malayB: Costume = {
       { name: 'baju', svg: baju, on: (p: V3) => F.trunk(p[1]), deep: deepLathe(BAJU, v), cell: 8, morph: [k.breath(0.02)] },
       { name: 'samping', svg: samp, on: F.robe(0.3), deep: deepLathe(SAMPING, v), cell: 8, morph: [{ by: 'grown', d: (p: V3): V3 => { const w = Math.max(0, p[1] - 116) / 46; return [-w * w * 26 - w * 6, -w * w * 6, 0]; } }] },
       { name: 'collar', svg: coll, on: 'neck', cell: 40 },
-      { name: 'kite', svg: kiteArt(), on: 'kiteB', placed: true, cell: 12, deep: () => -120 },
+      { name: 'kite', svg: kiteArt(), on: 'kiteB', placed: true, cell: 12, box: [-330, -300, 330, 420], deep: () => -120 },
       HEAD,
       ...arm(near),
       ...[0, 1, 2, 3].map((j): Piece => ({ name: `cloth${j}`, svg: clothArt(j), on: 'clothB', cell: 12, placed: true, when: { by: 'fold', is: j } })),
@@ -253,7 +256,7 @@ export const malayB: Costume = {
     ];
   },
   play: {
-    open: 0, loop: 2, base: { grown: 1, hat: 1, fold: 9, flop: 0 }, beats: [{ at: 0, in: 0.001, feel: 'soft', to: { roll: 7, px: 10, heel0: 18, hp: 10, hr: -8, hy: -6 } }, { at: 1.9, in: 0.08, feel: 'soft', to: 'rest' }],
+    open: 0, loop: 2, base: { grown: 1, hat: 1, fold: 9, flop: 0 }, beats: [{ at: 0, in: 0.001, feel: 'soft', to: { a0: 212, b0: 222, roll: 24, px: 30, heel0: 26, y0: -16, x0: -14, hp: 12, hr: -10, hy: -8, flop: -60 } }, { at: 1.9, in: 0.08, feel: 'soft', to: 'rest' }],
     faces: {
       joy: { xp: 'excited', gaze: [-0.7, -0.9], act: { mouth: 'cheer', lids: { l: [0, 0], r: [0, 0] } } },
       wait: { xp: 'happy', act: { mouth: 'smile', lids: { l: [0.8, 0.8], r: [0.8, 0.8], arch: 0.6, shut: true } } },
@@ -266,8 +269,8 @@ export const malayB: Costume = {
       glee: { xp: 'excited', gaze: [0.2, -0.3], act: { mouth: 'cheer', lids: { l: [0.7, 0.7], r: [0.7, 0.7], arch: 1, shut: true } } },
     },
     mood: [[0, 'joy']],
-    hands: [[[0, 'pinch']], [[0, 'open']]],
-    own(q: Now) { const { p } = q; p.hat = 1; p.fold = 9; p.flop = 0; },
+    hands: [[[0, 'fist']], [[0, 'open']]],
+    own(q: Now) { const { p, C } = q; p.hat = 1; p.fold = 9; p.flop = C.flop ?? 0; },
   },
 };
 void deepEgg; void leaf;
