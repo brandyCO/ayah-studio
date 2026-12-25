@@ -207,18 +207,18 @@ const YANK: Pose = { a0: 236, b0: 230, u0: 66, f0: 56, w0: 0, a1: 172, b1: 238, 
 /** 3 Digs in: hips back and low, leaning away, heels gouging the ground with the toes up, both fists on the taut line. */
 const DIG: Pose = { a0: 196, b0: 186, u0: 60, f0: 52, w0: 0, a1: 198, b1: 196, u1: 62, f1: 56, w1: 0, s0: 4, s1: 4, px: -50, py: 34, roll: 28, bend: 10, bend2: 8, tall: 0.9, hp: 6, hr: 10, hy: -16, hh: 6, x0: -160, x1: -110, y0: 0, y1: 0, heel0: -48, heel1: -40, twist: 0, legK: 0, lt0: 214, ls0: 104, lt1: 234, ls1: 122 };
 /** 4 The kite gives in first: he sits down hard, knees up toward it, feet off the floor, hands propped behind him. */
-const SAT: Pose = { a0: 228, b0: 236, u0: 48, f0: 42, w0: 0, a1: 34, b1: 64, u1: 44, f1: 38, w1: 0, s0: 0, s1: 0, px: -50, py: 48, roll: 14, bend: 8, bend2: 6, tall: 0.92, hp: -10, hr: 8, hy: -6, hh: -4, x0: -90, x1: -70, y0: -24, y1: -36, heel0: 0, heel1: 0, twist: 0, legK: 1, lt0: 206, ls0: 126, lt1: 246, ls1: 112 };
+const SAT: Pose = { a0: 228, b0: 236, u0: 48, f0: 42, w0: 0, a1: 30, b1: 52, u1: 40, f1: 34, w1: 0, s0: 0, s1: 0, px: -50, py: 48, roll: 14, bend: 8, bend2: 6, tall: 0.92, hp: -10, hr: 8, hy: -6, hh: -4, x0: -40, x1: -30, y0: 0, y1: 0, heel0: 0, heel1: 0, twist: 0, legK: 1, lk: 1.3, lt0: 206, ls0: 126, lt1: 246, ls1: 112 };
 /** 5 Carried off: sitting in the bowl of the moon, leaning back, head back laughing, the knees over the rim and the shins
  *  hanging; one hand on the moon's edge, the other arm thrown up over the wing. */
-const RIDE: Pose = { a0: 174, b0: 204, u0: 50, f0: 44, w0: 0, a1: -40, b1: -66, u1: 56, f1: 50, w1: 0, s0: 0, s1: -10, hp: -14, hr: 18, hy: 6, hh: -10, tall: 0.92, py: -150, bend: 10, bend2: 8, roll: 16, px: -150, heel0: 10, heel1: 10, x0: -260, x1: -230, y0: -150, y1: -160, twist: 0, legK: 1, lt0: 172, ls0: 92, lt1: 184, ls1: 102 };
+const RIDE: Pose = { a0: 174, b0: 204, u0: 50, f0: 44, w0: 0, a1: -40, b1: -66, u1: 56, f1: 50, w1: 0, s0: 0, s1: -10, hp: -14, hr: 18, hy: 6, hh: -10, tall: 0.92, py: -150, bend: 10, bend2: 8, roll: 16, px: -150, heel0: 10, heel1: 10, x0: -260, x1: -230, y0: -150, y1: -160, twist: 0, legK: 1, lk: 1, lt0: 172, ls0: 92, lt1: 184, ls1: 102 };
 const TUG: Pose = { ...SHOW, a0: 204, b0: 212, px: -56, roll: 2, hy: 10, x0: -150, y0: -22, py: -14 };
 const CHUCKLE: Pose = { ...SHOW, hp: 18, hr: -16, hy: 16, roll: 12, bend: -12, y1: -14, x1: -60, py: 20 };
 /** Landing: hips and back first, the head still up; then the head follows. */
-const SATB: Pose = { ...SAT, py: 40, lt0: 228, lt1: 250, ls0: 140, ls1: 128, hp: -4, hr: 24, hy: -16, hh: 16 };
+const SATB: Pose = { ...SAT, py: 40, lt0: 228, lt1: 250, ls0: 140, ls1: 128, hp: -4, hr: 24, hy: -16, hh: 16, lk: 1.3, x0: -40, x1: -30, y0: -8, y1: -8, a1: 14, b1: 28, u1: 30, f1: 26, bend: 0, bend2: 0 };
 /** The seat bounce: hips up a little, legs flying higher, the head still behind. */
-const BOUNCE: Pose = { ...SAT, py: 22, roll: 6, lt0: 246, lt1: 262, ls0: 150, ls1: 140, a0: 240, b0: 250, hp: 6, hr: 16, hy: -16, hh: 6 };
+const BOUNCE: Pose = { ...SAT, py: 22, y0: -26, y1: -26, x0: -40, x1: -30, bend: 0, bend2: 0, a1: 10, b1: 20, u1: 26, f1: 22, roll: 6, lt0: 246, lt1: 262, ls0: 150, ls1: 140, a0: 240, b0: 250, hp: 6, hr: 16, hy: -16, hh: 6 };
 /** High in the air: stretched from the fists, legs trailing behind and paddling. */
-const FLY: Pose = { ...YANK, a0: 244, b0: 240, u0: 72, f0: 62, a1: 236, b1: 248, u1: 64, f1: 56, px: -120, py: -250, roll: -42, bend: -10, bend2: -10, tall: 1.12, x0: 60, x1: 110, y0: -240, y1: -200, heel0: 60, heel1: 70, hp: 6, hr: 10 };
+const FLY: Pose = { ...YANK, a0: 226, b0: 228, u0: 56, f0: 48, a1: 230, b1: 228, u1: 76, f1: 66, px: -120, py: -250, roll: -42, bend: -10, bend2: -10, tall: 1.12, x0: 60, x1: 110, y0: -240, y1: -200, heel0: 60, heel1: 70, hp: 6, hr: 10 };
 /** Wins a bit: one foot stamped back, chest up, a grin. */
 const WIN: Pose = { ...DIG, px: -26, py: 26, roll: 22, x0: -150, x1: -30, heel1: -10, hy: -6, hr: 4 };
 /** Heels slip forward again. */
@@ -303,11 +303,11 @@ export const malayC: Costume = {
       ...hand(far, 1), ...sleeve(far), ...end(far),
       ...[trouser(k, far), foot(k, far), trouser(k, near), foot(k, near)].map((q) => ({ ...(q as object), when: { by: 'legK', is: 0 } } as Piece)),
       ...([far, near] as (0 | 1)[]).flatMap((i) => [
-        { name: `lowS${i}`, svg: shinSvg(i === far), on: `shB${i}`, placed: true, cell: 4, box: [-50, -20, 80, 80], when: { by: 'legK', is: 1 } } as Piece,
-        { name: `upT${i}`, svg: thighSvg(i === far), on: `thB${i}`, placed: true, cell: 4, box: [-84, -22, 104, 44], when: { by: 'legK', is: 1 } } as Piece]),
+        { name: `lowS${i}`, svg: shinSvg(i === far), on: `shB${i}`, placed: true, cell: 4, box: [-50, -20, 80, 80], when: { by: 'legK', is: 1 }, deep: () => -600 + i } as Piece,
+        { name: `upT${i}`, svg: thighSvg(i === far), on: `thB${i}`, placed: true, cell: 4, box: [-84, -22, 104, 44], when: { by: 'legK', is: 1 }, deep: () => -590 + i } as Piece]),
       { name: 'neck', svg: fill(new Lathe([[36, 17, 17], [56, 19, 18]]).outline(v), SKIN.c), on: 'neck', cell: 40 },
       { name: 'baju', svg: baju, on: (p: V3) => F.trunk(p[1]), deep: deepLathe(BAJU, v), cell: 8, morph: [k.breath(0.02)] },
-      { name: 'samping', svg: samp, on: F.robe(0.3), deep: deepLathe(SAMPING, v), cell: 6 },
+      { name: 'samping', svg: samp, on: F.robe(0.3), deep: deepLathe(SAMPING, v), cell: 3 },
       { name: 'collar', svg: coll, on: 'neck', cell: 40 },
       HEAD,
       ...hand(near, -1), ...sleeve(near), ...end(near),
@@ -322,19 +322,20 @@ export const malayC: Costume = {
     ];
   },
   play: {
-    open: KO, loop: T.end, base: { bend: 0, tsw: 0, legK: 0, lt0: 214, ls0: 104, lt1: 234, ls1: 122 }, beats,
+    open: KO, loop: T.end, base: { bend: 0, tsw: 0, lk: 1, legK: 0, lt0: 214, ls0: 104, lt1: 234, ls1: 122 }, beats,
     faces: {
       show: { xp: 'happy', gaze: [0, 0], act: { mouth: 'cheer' } },
       oop: { xp: 'wow', gaze: [-1, -0.6], act: { mouth: 'gasp' } },
       chuckle: { xp: 'happy', gaze: [0, 0], act: { mouth: 'cheer', lids: { l: [1, 1], r: [1, 1], arch: 1, shut: true } } },
       yank: { xp: 'wow', gaze: [-1, -0.8], act: { mouth: 'gasp' } },
+      oops: { xp: 'happy', gaze: [1, 0.3], act: { mouth: 'grit', lids: { l: [1, 1], r: [0, 0], arch: 0, shut: true } } },
       grin: { xp: 'happy', gaze: [-1, -0.3], act: { mouth: 'grit' } },
       dig: { xp: 'wow', gaze: [-1, -0.4], act: { mouth: 'grit', lids: { l: [1, 0.6], r: [0.6, 1], arch: 0, shut: true }, low: [0.9, 0.9] } },
       sat: { xp: 'wow', gaze: [-1, -0.3], act: { mouth: 'gasp' } },
       puzzled: { xp: 'wow', gaze: [-1, -0.7] },
       laugh: { xp: 'happy', gaze: [0, -0.3], act: { mouth: 'cheer', lids: { l: [1, 1], r: [1, 1], arch: 1, shut: true } } },
     },
-    mood: ([[0, 'show'], [T.tug - 0.02, 'oop'], [T.chuckle, 'chuckle'], [T.yank - 0.12, 'show'], [T.yank - 0.04, 'yank'], [T.dig - 0.05, 'dig'], [T.win, 'grin'], [T.slip - 0.02, 'yank'], [T.slip + 0.2, 'dig'], [T.slack + 0.06, 'sat'], [5.8, 'puzzled'], [T.scoop - 0.02, 'oop'], [T.laugh, 'laugh'], [T.tip - 0.02, 'oop'], [T.land + 0.05, 'yank'], [T.proud, 'show'], [T.end, 'show']] as [number, string][]).map(([a, f]) => [a + KO, f] as [number, string]),
+    mood: ([[0, 'show'], [T.tug - 0.02, 'oop'], [T.chuckle, 'chuckle'], [T.yank - 0.12, 'show'], [T.yank - 0.04, 'yank'], [T.dig - 0.05, 'dig'], [T.win, 'grin'], [T.slip - 0.02, 'yank'], [T.slip + 0.2, 'dig'], [T.slack + 0.06, 'sat'], [5.8, 'puzzled'], [T.scoop - 0.02, 'oop'], [T.laugh, 'laugh'], [T.tip - 0.02, 'oop'], [T.land + 0.05, 'yank'], [T.proud - 0.3, 'oops'], [T.proud + 0.1, 'show'], [T.end, 'show']] as [number, string][]).map(([a, f]) => [a + KO, f] as [number, string]),
     hands: ([[[0, 'fist'], [T.end, 'fist']], [[0, 'hip'], [T.yank, 'fist'], [T.fall, 'flat'], [T.scoop, 'open'], [T.proud + 0.15, 'hip'], [T.end, 'hip']]] as [number, string][][]).map((h) => h.map(([a, f]) => [a + KO, f] as [number, string])) as never,
     play({ t, C }) {
       const u = Math.max(0, t - KO) % T.end;
@@ -351,13 +352,14 @@ export const malayC: Costume = {
       p.legK = Math.round(C.legK ?? 0);
       for (const i of [0, 1] as const) {
         const h = flat(place(P.pelvis, F.pelvis, F.hip[i])), at = C[`lt${i}`] ?? 214, as = C[`ls${i}`] ?? 104, r = (at * Math.PI) / 180, hx = h[0] + (i ? 6 : -4), hy = h[1] + 8;
-        P[`thB${i}`] = mat(turned(at - 180), [hx, hy, 0]);
-        P[`shB${i}`] = mat(turned(as - 90), [hx + Math.cos(r) * L1, hy + Math.sin(r) * L1, 0]);
+        const lk = C.lk ?? 1;
+        P[`thB${i}`] = mat(mul(turned(at - 180), [lk, 0, 0, 0, 1, 0, 0, 0, 1]), [hx, hy, 0]);
+        P[`shB${i}`] = mat(turned(as - 90), [hx + Math.cos(r) * L1 * lk, hy + Math.sin(r) * L1 * lk, 0]);
       }
       const tie: V3 = [x + (R[0] * TIE[0] + R[1] * TIE[1]) * S, y + (R[3] * TIE[0] + R[4] * TIE[1]) * S, 0];
       const H = P.hand0, fb = ((C.b0 ?? 236) * Math.PI) / 180, fist: V3 = [H[9] + Math.cos(fb) * 17, H[10] + Math.sin(fb) * 17, 0];
       const H1 = P.hand1, gb = ((C.b1 ?? 0) * Math.PI) / 180, fist1: V3 = [H1[9] + Math.cos(gb) * 17, H1[10] + Math.sin(gb) * 17, 0], two = u > T.yank && u < T.slack;
-      L.kline = Array.from({ length: KN }, (_, j): V3 => { if (two && j === 0) return fist1; const v = two ? (j - 1) / (KN - 2) : j / (KN - 1); return [fist[0] + (tie[0] - fist[0]) * v, fist[1] + (tie[1] - fist[1]) * v + Math.sin(Math.PI * v) * sag, 0]; });
+      L.kline = Array.from({ length: KN }, (_, j): V3 => { const up = u > T.fly - 0.1 && u < T.dig - 0.1, lo = up ? fist1 : fist, hi = up ? fist : fist1; if (two && j === 0) return hi; const v = two ? (j - 1) / (KN - 2) : j / (KN - 1); return [lo[0] + (tie[0] - lo[0]) * v, lo[1] + (tie[1] - lo[1]) * v + Math.sin(Math.PI * v) * sag, 0]; });
     },
   },
 };
