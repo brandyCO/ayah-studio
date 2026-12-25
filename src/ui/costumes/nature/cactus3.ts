@@ -172,7 +172,7 @@ const hop = (at: number, h: number, roll: number): Move[] => [
 type Beat = 1 | 2 | 3 | 4 | 5;
 const TEST: Beat | null = ((globalThis as { CAC?: number }).CAC ?? null) as Beat;
 const B2: Pose = { py: 2, tall: 1.02, roll: -6, bend: 10, bend2: 8, px: -8, y1: -26, x1: 16, heel0: 18, hp: -2, hr: 14, a0: 204, b0: 238, a1: -26, b1: 300 };
-const B5: Pose = { py: -30, tall: 1.12, roll: 4, bend: -10, bend2: -8, px: 8, y1: -26, x1: 16, heel1: 18, hp: -4, hr: -26, a0: 196, b0: 6, a1: -2, b1: 168 };
+const B5: Pose = { py: -30, tall: 1.12, roll: 4, bend: -10, bend2: -8, px: 8, y1: -26, x1: 16, heel1: 18, hp: -4, hr: -26, a0: 100, b0: 60, a1: 80, b1: 120 };
 /** 1 = he sees it and opens his arms wide, one foot already stepping to it; 3 = it bobs right before him, he holds his breath
  *  and reaches one careful finger; 4 = he thinks it over, weight on one hip, a finger on his chin, looking at it sideways. */
 const B1: Pose = { py: -4, tall: 1.06, roll: -10, bend: -8, bend2: -6, px: -6, x0: -40, y0: -20, heel0: 30, hp: -8, hr: -12, a0: 212, b0: 214, a1: -24, b1: 340 };
@@ -191,6 +191,9 @@ const SHOTS: Record<Beat, { pose: Pose; ball: 'r' | 'p'; on: 'head' | 'chest'; a
 const F2 = { look: 0.15, reach: 0.55, touch: 1.3, squeak: 1.32, off: 2.5, creep: 3.15, dodge: 4.62, think: 5.0, back: 6.45, hug: 7.0, wig: 8.05, bye: 8.85, home: 9.75 }, LOOP2 = 10.6;
 const MID: Pose = { py: 3, tall: 0.97, roll: -2, bend: 0, bend2: 0, px: 0, x1: 0, y1: 0, heel0: 0, heel1: 0, hp: -6, hr: -16, a0: 186, b0: 250, a1: -16, b1: 290, bow: 0 };
 const SIDES: Pose = { a0: 180, b0: 100, a1: -4, b1: 104 };
+/** Between rounds: weight on one foot, the far arm hanging loose, the near one already waving at the balloon outside the picture. */
+const WAIT: Pose = { up: 0, tall: 1, press: 0, py: 2, roll: -6, bend: -3, bend2: -2, px: -8, x0: 0, y0: 0, x1: 10, y1: -4, heel0: 0, heel1: 16, hp: -8, hr: -12, a0: 214, b0: 216, a1: -4, b1: 104, bow: -4 };
+const waveAt = (at: number): Move[] => [0, 1, 2].map((j) => ({ at: at + j * 0.2, in: 0.2, feel: 'soft' as const, to: { b0: j % 2 ? 216 : 240 } }));
 const LOOP = LOOP2;
 const beatsTest: Move[] = TEST ? [{ at: -0.05, in: 0.02, feel: 'soft', to: SHOTS[TEST].pose }] : [];
 const beatsScene: Move[] = [
@@ -205,18 +208,18 @@ const beatsScene: Move[] = [
   { at: LAND + 0.23, in: 0.2, feel: 'soft', to: { tall: 1, py: 0 } },
   { at: ARM[0], in: 0.16, feel: 'pop', to: { a0: R.a0, b0: R.b0, px: 4, roll: 3 } },
   { at: ARM[1], in: 0.16, feel: 'pop', to: { a1: R.a1, b1: R.b1, px: -3, roll: -3 } },
-  { at: 2.48, in: 0.3, feel: 'soft', to: 'rest' },
+  { at: 2.36, in: 0.38, feel: 'soft', to: WAIT, lag: { a0: 0.04, b0: 0.08 } },
   // (the round, see FILM: the balloon has a will of its own; the bend runs up from the pot, the bow after it)
-  { at: OPEN + F2.look, in: 0.3, feel: 'soft', to: { hp: -10, hr: -12, bow: -4 } },
+  ...waveAt(OPEN - 0.25), { at: OPEN + F2.look, in: 0.3, feel: 'soft', to: { hp: -10, hr: -12, bow: -4 } },
   { at: OPEN + F2.reach, in: 0.36, feel: 'soft', to: { ...B1, bow: -14 }, lag: { a0: 0.03, a1: 0.05, b0: 0.06, b1: 0.08, hp: 0.06 } },
   // (it drifts into him: squeak, he snaps back away from it, then nothing moves but his eyes)
-  { at: OPEN + F2.squeak - 0.02, in: 0.09, feel: 'soft', to: { ...B2, bow: 22 }, lag: { b0: 0.03, b1: 0.03 } },
-  { at: OPEN + F2.squeak + 0.07, in: 0.1, feel: 'soft', to: { tall: 1.04, bow: 25 } },
-  { at: OPEN + F2.squeak + 0.17, in: 0.16, feel: 'soft', to: { tall: 1.02, bow: 22 } },
+  { at: OPEN + F2.squeak - 0.02, in: 0.09, feel: 'soft', to: { ...B2, y1: 0, x1: 0, heel0: 0, heel1: 0, tall: 0.94, py: 16, bow: 22 }, lag: { b0: 0.03, b1: 0.03 } },
+  { at: OPEN + F2.squeak + 0.07, in: 0.12, feel: 'soft', to: { tall: 1.03, py: 12, bow: 25 } },
+  { at: OPEN + F2.squeak + 0.19, in: 0.16, feel: 'soft', to: { tall: 1, py: 14, y1: -26, x1: 16, bow: 22 } },
   // (it bounces off, offended; he lets his breath out and puts his foot down)
   { at: OPEN + F2.off + 0.12, in: 0.4, feel: 'soft', to: MID, lag: { b0: 0.06, b1: 0.08 } },
   // (it bobs in front of him: he creeps up, one foot forward, one careful finger)
-  { at: OPEN + F2.creep, in: 0.62, feel: 'soft', to: { ...B3, b1: 370, bow: -10 }, lag: { a0: 0.08, b0: 0.12, hp: 0.05 } },
+  { at: OPEN + F2.creep, in: 0.62, feel: 'soft', to: { ...B3, b1: 370, bow: -4 }, lag: { a0: 0.08, b0: 0.12, hp: 0.05 } },
   ...[0, 1, 2, 3, 4].map((j): Move => ({ at: OPEN + F2.creep + 0.75 + j * 0.12, in: 0.12, feel: 'soft', to: { px: 12 + (j % 2 ? -1.2 : 1.2) } })),
   // (it slips up and away: he flinches)
   { at: OPEN + F2.dodge, in: 0.07, feel: 'soft', to: { tall: 0.9, py: 12, bow: -4 } },
@@ -226,15 +229,14 @@ const beatsScene: Move[] = [
   { at: OPEN + F2.think + 0.9, in: 0.45, feel: 'soft', to: { hr: 16, roll: 9 } },
   // (it comes back by itself: he lets his arms drop, slips them behind his back and rises to it, cheek first)
   { at: OPEN + F2.back, in: 0.3, feel: 'soft', to: { hp: -10, hr: -6 } },
-  { at: OPEN + F2.hug - 0.16, in: 0.14, feel: 'soft', to: SIDES },
-  { at: OPEN + F2.hug, in: 0.28, feel: 'soft', to: { ...B5, bow: -24 }, lag: { b0: 0.04, b1: 0.04, hr: 0.05 } },
+  { at: OPEN + F2.hug - 0.008, in: 0.006, feel: 'soft', to: { a0: B5.a0, b0: B5.b0, a1: B5.a1, b1: B5.b1 }, lag: { a0: 0, b0: 0, a1: 0, b1: 0 } },
+  { at: OPEN + F2.hug, in: 0.28, feel: 'soft', to: { ...B5, bow: -24 }, lag: { hr: 0.05 } },
   ...[0, 1, 2].map((j): Move => ({ at: OPEN + F2.hug + 0.4 + j * 0.5, in: 0.5, feel: 'soft', to: { roll: j % 2 ? 4 : 1, bow: j % 2 ? -24 : -20, hr: j % 2 ? -26 : -22 } })),
   { at: OPEN + F2.wig, in: 0.12, feel: 'soft', to: { x1: 24, heel1: 28 } }, { at: OPEN + F2.wig + 0.12, in: 0.16, feel: 'soft', to: { x1: 16, heel1: 18 } },
   // (it drifts away again; he stands, arms out from behind, and waves after it)
-  { at: OPEN + F2.bye, in: 0.18, feel: 'soft', to: { ...SIDES, py: 0, tall: 1, roll: 0, bend: 0, bend2: 0, px: 0, y1: 0, x1: 0, heel1: 0, bow: 0 } },
-  { at: OPEN + F2.bye + 0.22, in: 0.24, feel: 'soft', to: { a1: -40, b1: -30, hp: -16, hr: -14 } },
-  { at: OPEN + F2.bye + 0.5, in: 0.2, feel: 'soft', to: { b1: -60 } }, { at: OPEN + F2.bye + 0.7, in: 0.2, feel: 'soft', to: { b1: -25 } },
-  { at: OPEN + F2.home, in: 0.5, feel: 'soft', to: 'rest' },
+  { at: OPEN + F2.bye - 0.03, in: 0.008, feel: 'soft', to: { a0: 214, b0: 216, a1: -4, b1: 104 }, lag: { a0: 0, b0: 0, a1: 0, b1: 0 } },
+  { at: OPEN + F2.bye, in: 0.3, feel: 'soft', to: { ...WAIT, py: -4, tall: 1.04, hp: -16, hr: -16 } },
+  ...waveAt(OPEN + F2.bye + 0.3), { at: OPEN + F2.home, in: 0.6, feel: 'soft', to: WAIT },
 ];
 const beats = TEST ? beatsTest : beatsScene;
 const ease = (x: number) => { const u = Math.min(1, Math.max(0, x)); return u * u * (3 - 2 * u); };
@@ -390,16 +392,16 @@ export const cactus3: Costume = {
       hope2: { xp: 'wow', gaze: [-1.8, -0.6], act: { mouth: 'part' } }, bye2: { xp: 'happy', gaze: [-1.8, -1.8], act: { mouth: 'smile' } }, hug: { xp: 'happy', gaze: [0, 0], act: { mouth: 'grin', lids: { l: [0.85, 0.85], r: [0.85, 0.85], arch: 1, shut: true }, smooth: true } },
     },
     mood: TEST ? [[0, SHOTS[TEST].face]] : [[0, 'pop'], [ARM[1] + 0.02, 'hi'], ...([[F2.look, 'yearn'], [F2.squeak, 'squeak'], [F2.squeak + 0.5, 'eyesR'], [F2.squeak + 0.82, 'eyesD'], [F2.off, 'oops'], [F2.creep, 'hush3'], [F2.dodge, 'up2'], [F2.think, 'ponder'], [F2.think + 0.85, 'ponder2'], [F2.back, 'hope2'], [F2.hug + 0.05, 'hug'], [F2.bye + 0.05, 'bye2'], [F2.home + 0.25, 'hi']] as [number, string][]).map(([at, m]) => [OPEN + at, m])] as never,
-    hands: TEST ? (SHOTS[TEST].hands ?? ['open', 'open']).map((h) => [[0, h]]) as never : [[[0, 'open'], [OPEN + F2.creep, 'point'], [OPEN + F2.think, 'hip'], [OPEN + F2.hug - 0.16, 'loose'], [OPEN + F2.home, 'open']], [[0, 'open'], [OPEN + F2.think, 'point'], [OPEN + F2.hug - 0.16, 'loose'], [OPEN + F2.bye + 0.15, 'open']]] as never,
+    hands: TEST ? (SHOTS[TEST].hands ?? ['open', 'open']).map((h) => [[0, h]]) as never : [[[0, 'open'], [OPEN + F2.creep, 'point'], [OPEN + F2.think, 'hip'], [OPEN + F2.hug - 0.16, 'loose'], [OPEN + F2.bye - 0.02, 'open']], [[0, 'open'], [OPEN - 0.4, 'loose'], [OPEN + F2.creep, 'open'], [OPEN + F2.think, 'point'], [OPEN + F2.hug - 0.16, 'loose']]] as never,
     own(q: Now) {
       const { t, p, P, F, C } = q;
       const L = Math.round((((t - OPEN) % LOOP) + LOOP) % LOOP * 1e5) / 1e5, inLoop = t >= OPEN;
       // (the column and its pot: one stiff piece, only tipping with his hips, squashed and stretched from the floor)
-      const rb = ((C.roll ?? 0) * 0.6 * Math.PI) / 180, tl = C.tall ?? 1, kx = 1 / Math.sqrt(tl), rc = Math.cos(rb), rs = Math.sin(rb);
+      const rb = (((C.roll ?? 0) * 1.0 + Math.max(0, (C.bend ?? 0) + (C.bend2 ?? 0)) * 0.4) * Math.PI) / 180, tl = C.tall ?? 1, kx = 1 / Math.sqrt(tl), rc = Math.cos(rb), rs = Math.sin(rb);
       P.trunk = mat([rc * kx, -rs * tl, 0, rs * kx, rc * tl, 0, 0, 0, 1], place(P.pelvis, F.rests.pelvis, TRUNKV) as V3);
       // (the arms come out of hiding one at a time)
       for (const i of [0, 1]) { p[`out${i}`] = t > ARM[i] + 0.15 ? 1 : 0; p[`bh${i}`] = t > ARM[i] + 0.11 && !p[`out${i}`] ? 1 : 0; const cr = (C[`cr${i}`] ?? 0) > 0.5; p[`bk${i}`] = p[`out${i}`] || p[`bh${i}`] ? 1 : 0; p[`fp${i}`] = p[`out${i}`] && !cr ? 1 : 0; p[`fc${i}`] = p[`out${i}`] && cr ? 1 : 0; }
-      watered(q); p.sockOn = TEST ? 0 : 1;
+      watered(q); p.sockOn = 0;
       // (the flower: pops open at the end of the opening, rides the bowed top, nods after every stop)
       p.bow = C.bow ?? 0; const top = place(P.head, F.rests.head, F.own.flower.at), hx = [P.head[0], P.head[3]];
       const sc = inLoop ? 1 : Math.max(0.04, t < 2.3 ? 0 : boing((t - 2.3) / 0.5)), wob = inLoop ? nod(L) : 0, wc = Math.cos(wob), ws = Math.sin(wob);
@@ -407,7 +409,7 @@ export const cactus3: Costume = {
       P.flower = mat([wc * sc, -ws * sc, 0, ws * sc, wc * sc, 0, 0, 0, 1], [top[0] + hx[0] * p.bow * BOWTOP, top[1] + hx[1] * p.bow * BOWTOP, 0] as V3);
       balloonFilm(q, L, inLoop);
       // (behind his back for the hug)
-      if (inLoop && L > F2.hug - 0.02 && L < F2.bye + 0.17) for (const i of [0, 1]) { p[`out${i}`] = 0; p[`fp${i}`] = 0; p[`fc${i}`] = 0; p[`bk${i}`] = 1; }
+      if (inLoop && L >= F2.hug - 0.008 && L < F2.bye - 0.02) for (const i of [0, 1]) { p[`out${i}`] = 0; p[`fp${i}`] = 0; p[`fc${i}`] = 0; p[`bk${i}`] = 1; p[`hand${i}`] = -1; }
       if (TEST) {
         const sh = SHOTS[TEST], at = sh.on === 'head' ? place(P.head, F.rests.head, [sh.at[0], sh.at[1], 0]) : place(P.chest, F.rests.chest, [sh.at[0], sh.at[1], 0]);
         p.bm = sh.ball === 'r' ? 6 : 5; p.str = TEST === 5 ? 1 : 2; p.bow = sh.bow; P.balloon = mat([BS, 0, 0, 0, BS, 0, 0, 0, 1], at as V3);
