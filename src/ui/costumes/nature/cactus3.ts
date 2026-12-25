@@ -171,8 +171,8 @@ const hop = (at: number, h: number, roll: number): Move[] => [
  *  leg; 5 = up on his toes, hands behind his back, cheek against the balloon. null = the scene. */
 type Beat = 1 | 2 | 3 | 4 | 5;
 const TEST: Beat | null = ((globalThis as { CAC?: number }).CAC ?? null) as Beat;
-const B2: Pose = { py: 2, tall: 1.02, roll: -6, bend: 10, bend2: 8, px: -8, y1: -26, x1: 16, heel0: 18, hp: -2, hr: 14, a0: 204, b0: 238, a1: -26, b1: 300 };
-const B5: Pose = { py: -30, tall: 1.12, roll: 4, bend: -10, bend2: -8, px: 8, y1: -26, x1: 16, heel1: 18, hp: -4, hr: -26, a0: 100, b0: 60, a1: 80, b1: 120 };
+const B2: Pose = { py: 2, tall: 1.02, roll: -6, bend: 10, bend2: 8, px: -8, x0: -6, y0: 0, y1: -24, x1: 34, heel0: 18, hp: -2, hr: 14, a0: 204, b0: 238, a1: -26, b1: 300 };
+const B5: Pose = { py: -30, tall: 1.12, roll: 4, bend: -10, bend2: -8, px: 8, y1: -26, x1: 16, heel1: 18, hp: -4, hr: -26, a0: 100, b0: 360, a1: 80, b1: 180 };
 /** 1 = he sees it and opens his arms wide, one foot already stepping to it; 3 = it bobs right before him, he holds his breath
  *  and reaches one careful finger; 4 = he thinks it over, weight on one hip, a finger on his chin, looking at it sideways. */
 const B1: Pose = { py: -4, tall: 1.06, roll: -10, bend: -8, bend2: -6, px: -6, x0: -40, y0: -20, heel0: 30, hp: -8, hr: -12, a0: 212, b0: 214, a1: -24, b1: 340 };
@@ -213,9 +213,9 @@ const beatsScene: Move[] = [
   ...waveAt(OPEN - 0.25), { at: OPEN + F2.look, in: 0.3, feel: 'soft', to: { hp: -10, hr: -12, bow: -4 } },
   { at: OPEN + F2.reach, in: 0.36, feel: 'soft', to: { ...B1, bow: -14 }, lag: { a0: 0.03, a1: 0.05, b0: 0.06, b1: 0.08, hp: 0.06 } },
   // (it drifts into him: squeak, he snaps back away from it, then nothing moves but his eyes)
-  { at: OPEN + F2.squeak - 0.02, in: 0.09, feel: 'soft', to: { ...B2, y1: 0, x1: 0, heel0: 0, heel1: 0, tall: 0.94, py: 16, bow: 22 }, lag: { b0: 0.03, b1: 0.03 } },
-  { at: OPEN + F2.squeak + 0.07, in: 0.12, feel: 'soft', to: { tall: 1.03, py: 12, bow: 25 } },
-  { at: OPEN + F2.squeak + 0.19, in: 0.16, feel: 'soft', to: { tall: 1, py: 14, y1: -26, x1: 16, bow: 22 } },
+  { at: OPEN + F2.squeak - 0.02, in: 0.09, feel: 'soft', to: { ...B2, x0: -6, y0: 0, y1: 0, x1: 0, heel0: 0, heel1: 0, tall: 0.94, py: 6, bow: 22 }, lag: { b0: 0.03, b1: 0.03 } },
+  { at: OPEN + F2.squeak + 0.07, in: 0.12, feel: 'soft', to: { tall: 1.03, py: 0, bow: 25 } },
+  { at: OPEN + F2.squeak + 0.19, in: 0.16, feel: 'soft', to: { tall: 1, py: -3, y1: -24, x1: 34, bow: 22 } },
   // (it bounces off, offended; he lets his breath out and puts his foot down)
   { at: OPEN + F2.off + 0.12, in: 0.4, feel: 'soft', to: MID, lag: { b0: 0.06, b1: 0.08 } },
   // (it bobs in front of him: he creeps up, one foot forward, one careful finger)
