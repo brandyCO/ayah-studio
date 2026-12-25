@@ -32,7 +32,7 @@ export const SHELL = new Lathe([[-104, 0, 0, 0, -6], [-98, 40, 39, 0, -6], [-80,
 /** Its ear hanging on his shoulder: from the side of the head, out over the shoulder, a broad round flap with one soft lobe at the
  *  bottom, the lining rolling out only along its front edge. `d` 1 his near side, -1 the far side. */
 export const earPts = (d: number): P3[] => [[d * 56, -58, 0], [d * 84, -94, -8], [d * 120, -102, -12], [d * 156, -82, -12], [d * 174, -46, -10], [d * 168, -10, -8], [d * 178, 30, -6], [d * 166, 72, -2], [d * 144, 98, 2], [d * 126, 128, 8], [d * 110, 106, 12], [d * 86, 66, 14], [d * 66, 34, 10], [d * 58, 8, 6], [d * 54, -26, 4]];
-export function earArt(v: View, I: Idea, d: number, wide = false, spread = wide): string {
+export function earArt(v: View, I: Idea, d: number, wide = false, spread = wide, open = 1): string {
   // (spread in the shock: the fan swings forward and out, its saffron inside towards us, the hide only as a rolled rim)
   const k = spread ? 1.12 : 1, P = earPts(d).map(([x, y, z]) => v.at([d * 60 + (x - d * 60) * k, -84 + (y + 84) * (spread ? 0.96 : 1) - (spread ? 10 : 0), z + (spread ? 14 : 0)] as P3)), D = poly(soften(P, 12));
   const folds = ([[[d * 110, -70, -2], [d * 140, 0, -2], [d * 150, 80, 2]], [[d * 92, -60, 4], [d * 108, 10, 10], [d * 120, 90, 10]]] as P3[][]).map((F) => leaf(soften(F.map((p) => v.at(p)), 6), 6));
@@ -42,7 +42,7 @@ export function earArt(v: View, I: Idea, d: number, wide = false, spread = wide)
   }
   // (at rest the front fifth of the ear turns out and shows its saffron inside, wider at the middle)
   const E = earPts(d).slice(1, 10), edge = soften(E.map((p) => v.at(p)), 10), cx = v.at([d * 96, 10, 10] as P3);
-  const band = poly([...edge, ...edge.map(([x, y], i): P2 => { const t = i / (edge.length - 1), w = 0.12 + 0.16 * Math.sin(t * Math.PI); return [x + (cx[0] - x) * w, y + (cx[1] - y) * w]; }).reverse()]);
+  const band = poly([...edge, ...edge.map(([x, y], i): P2 => { const t = i / (edge.length - 1), w = Math.min(0.9, 0.34 * open * Math.sin(t * Math.PI) ** 1.5); return [x + (cx[0] - x) * w, y + (cx[1] - y) * w]; }).reverse()]);
   return mass([D], I.hide, { dx: -8, dy: -6, cast: folds, over: mass([band], I.lining, { dx: -3, dy: -3 }) }) + line(D, I.hide.ink!, 2.2);
 }
 /** The near ear lifted like a tent flap by its own edge in his fist: the ear itself (its wavy rim, its point), turned up and out,
@@ -57,13 +57,13 @@ export function flapArt(v: View, I: Idea, W: P3): string {
 }
 
 // ---------- the trunk: drawn as a heading for each link (screen degrees: 0 right, 90 down); thick at the brow, round tip
-const TW = [40, 35, 30, 26, 23, 20.5, 18.5, 17, 15.5, 14.5, 13.5, 13, 12.5];
+const TW = [36, 33, 30, 26, 23, 20.5, 18.5, 17, 15.5, 14.5, 13.5, 13, 12.5];
 const TL = 20, FLIP = 1;
 /** A date: a long glossy brown oval with a soft highlight. */
 export const dateArt = (c: P2, ang: number) => { const D = poly(oval(c[0], c[1], 11, 17, 24, ang)); return mass([D], { c: '#7A3A1E', sh: '#2E120A', op: 0.5, hi: '#C27444' }, { dx: -3, dy: -4 }) + line(D, '#2A1008', 1.8) + fill(poly(oval(c[0] - 3.5, c[1] - 5, 2.6, 6.5, 14, ang)), '#FFE0C0', ' fill-opacity=".8"'); };
-export function trunkArt(v: View, I: Idea, root: P3, heads: number[], held = false): string {
+export function trunkArt(v: View, I: Idea, root: P3, heads: number[], held = false, tl = TL, melted = false): string {
   const r = v.at(root), P: P2[] = [r];
-  for (const h of heads) { const a = (h * Math.PI) / 180, p = P[P.length - 1]; P.push([p[0] + Math.cos(a) * TL, p[1] + Math.sin(a) * TL * FLIP]); }
+  for (const h of heads) { const a = (h * Math.PI) / 180, p = P[P.length - 1]; P.push([p[0] + Math.cos(a) * tl, p[1] + Math.sin(a) * tl * FLIP]); }
   const S = soften(P, 10), m = S.length - 1, ws = S.map((_, i) => { const t = (i / m) * (TW.length - 1), k = Math.floor(t), u = t - k; return TW[k] + (TW[Math.min(TW.length - 1, k + 1)] - TW[k]) * u; });
   // (rings across it: short strokes on the shade side, closer towards the tip)
   let rings = '';
@@ -76,8 +76,8 @@ export function trunkArt(v: View, I: Idea, root: P3, heads: number[], held = fal
   const finger = poly(soften(fl, 5));
   const tip = fill(end, I.deep) + fill(shift(end, -1, -1), I.hide.c, ' fill-opacity=".35"') + nos;
   const date = held ? dateArt([e[0] + ux * w * 0.9 + nx * w * 0.5, e[1] + uy * w * 0.9 + ny * w * 0.5], ang) : '';
-  const R = rope(S, ws), cap = poly(oval(S[0][0], S[0][1], ws[0] * 0.98, ws[0] * 0.98, 28));
-  return mass([R, finger, cap], I.hide, { dx: -6, dy: -6, cast: [rings], over: tip }) + date;
+  const R = rope(S, ws), u0 = Math.atan2(S[1][1] - S[0][1], S[1][0] - S[0][0]), cx0 = S[0][0] + Math.cos(u0) * ws[0] * 0.15, cy0 = S[0][1] + Math.sin(u0) * ws[0] * 0.15, cap = poly(oval(cx0, cy0, ws[0] * 0.95, ws[0] * 0.95, 32)), melt = fill(poly(oval(cx0, cy0, ws[0] * 1.02, ws[0] * 1.02, 32)), I.hide.c);
+  return mass([R, finger, cap], I.hide, { dx: -6, dy: -6, cast: [rings], over: tip }) + (melted ? melt : '') + date;
 }
 
 // ---------- the poses
