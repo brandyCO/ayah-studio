@@ -66,7 +66,7 @@ function roofHoney(drips: [number, number, number][]): string {
   const fl = (k: number) => { const xs = ds.map(([x, , w]) => [x - w, x + w]); const gapR = k === 0 ? 99 : xs[k - 1][0] - xs[k][1], gapL = k === ds.length - 1 ? 99 : xs[k][0] - xs[k + 1][1]; return [Math.max(4, Math.min(14, gapR / 2 - 1)), Math.max(4, Math.min(14, gapL / 2 - 1))]; };
   let k = -1;
   for (const [x, len, w] of ds) {
-    k++; const [fr, fL] = fl(k);
+    k++; const [fr, fL0] = fl(k), fL = Math.max(1, Math.min(fL0, x - w - low[low.length - 1][0]));
     for (const p of low) if (p[0] < last && p[0] > x + w + fr) d += `L${p[0]},${p[1]}`;
     const yb = yOn(low, x), y1 = yb + len;
     d += x + w + fr >= low[0][0] ? `L${x + w},${Math.max(yb + 6, low[0][1]).toFixed(1)}C` : `L${x + w + fr},${yOn(low, x + w + fr).toFixed(1)}Q${x + w},${yOn(low, x + w).toFixed(1)} ${x + w},${(yOn(low, x + w) + fr).toFixed(1)}C`;
@@ -115,8 +115,7 @@ function barrelArt(): string {
   const inner = fill(IN_D, '#3E1602') + walls.map(([d, i]) => fill(d, wallC[i])).join('') + fill(pd(BK), '#35120A')
     // (a warm glow round where he sits, as if lit by the honey)
     + `<ellipse cx="-6" cy="10" rx="96" ry="118" fill="#B45A10" fill-opacity=".35"/>`
-    // (his shoulders and chest in the opening, in the sleeves' gold, so his arms grow from him and not from the box)
-    + mass([`M-98,128Q-102,92 -66,72Q-34,58 0,60Q34,58 66,72Q102,92 98,128Z`], SLEEVE, { dx: 12, dy: 9 });
+;
   // (the front edge: pale wax, bevelled: the upper edges catch the light, the lower right ones turn into shade)
   const bev = HO.map((p, i) => { const q = HO[(i + 1) % 6], qi = HI[(i + 1) % 6], pi = HI[i]; return [pd([p, q, qi, pi]), i] as [string, number]; });
   const bevC = ['#FFF0BE', '#F2C35A', '#E0A23C', '#F0BE58', '#FFE7A0', '#FFF4CC'];
@@ -222,7 +221,7 @@ const creep = (x: number) => { const u = Math.min(1, Math.max(0, x)); return eas
 const lerp = (a: number[], b: number[], u: number) => a.map((v, i) => v + (b[i] - v) * u);
 
 export const honeycomb2: Costume = {
-  id: 'honeycomb2', who: { body: 2, skin: 2, hair: 2, hairC: 0, head: 0, beard: 0 }, stance: STANCE, heads: [-30, 0, 30], swaps: [-15, 15], film: { bg: PAPER.slice(1), at: [0, -16], high: 466 },
+  id: 'honeycomb2', who: { body: 2, skin: 2, hair: 2, hairC: 0, head: 0, beard: 0 }, stance: STANCE, heads: [-30, 0, 30], swaps: [-15, 15], film: { bg: PAPER.slice(1), at: [0, 4], high: 466 },
   own: (F) => { const tip = held(F), [nose, mouth] = F.inHead(NOSE, MOUTH); const k0 = dipTip(tip.at, DIP); return { barrel: { on: 'chest', at: MIDV }, strand: { on: 'world', at: [k0[0], k0[1], 0] }, blob: { on: 'world', at: [k0[0], k0[1] + 100, 0] }, knob: { on: 'hand0', at: [k0[0], k0[1], 0] }, nose: { on: 'head', at: nose }, mouth: { on: 'head', at: mouth }, stream: { on: 'world', at: [0, -60, 0] }, pool: { on: 'world', at: [0, GROUND, 0] } }; },
   body(f, F, k) {
     const v = F.view, legs = F.pose.legs, L = legTube([18, 17, 16, 15, 15]), D = legs.map((q) => tube(L.pts(q), L.w, v, 9));
@@ -240,7 +239,7 @@ export const honeycomb2: Costume = {
       { name: 'palm', svg: grip.back, on: 'hand0', cell: 40, placed: true }, { name: 'dipper', svg: dip, on: 'hand0', cell: 12, placed: true }, { name: 'grip', svg: grip.front, on: 'hand0', cell: 40, placed: true }, k.arm(0, [22.5, 20.5, 17], { c: '#B06A16', sh: '#B06A16', op: 1, hi: '#B06A16' }, { name: 'armCast0' }), k.arm(0, [19, 17, 14], SLEEVE), woolCuff(k, 0, CUFF, { open: openTo(k, 0), points: 6, tip: 5 }),
       ...k.hand(1), k.arm(1, [22.5, 20.5, 17], { c: '#B06A16', sh: '#B06A16', op: 1, hi: '#B06A16' }, { name: 'armCast' }), k.arm(1, [19, 17, 14], SLEEVE), woolCuff(k, 1, CUFF, { open: openTo(k, 1), points: 6, tip: 5 }),
       // (his shirt across the bottom of the opening: both sleeves grow out of it, no line between)
-      { name: 'shirt', svg: `<g transform="translate(0 ${DROP})"><path d="M-58,62C-66,50 -54,38 -34,38Q-10,46 8,43Q32,40 44,56C48,64 46,70 42,71Q0,92 -58,62Z" fill="#FFF2D8"/><path d="M-44,50Q-22,44 -4,50Q14,47 32,54L34,64Q12,58 -6,60Q-24,55 -46,58Z" fill="#E2B98A" fill-opacity=".6"/><path d="M-26,40Q-8,46 8,43Q30,40 40,52" fill="none" stroke="#9A5410" stroke-width="1.5" stroke-linecap="round"/></g>`, on: 'barrel', placed: true, cell: 8, box: [-200, -240, 400, 480] },
+      { name: 'shirt', svg: `<g transform="translate(0 ${DROP})"><path d="M-58,62C-66,50 -54,38 -34,38Q-10,46 8,43Q32,40 44,56C48,64 46,70 42,71Q0,92 -58,62Z" fill="#FFF2D8"/><path d="M-44,50Q-22,44 -4,50Q14,47 32,54L34,64Q12,58 -6,60Q-24,55 -46,58Z" fill="#E2B98A" fill-opacity=".6"/><ellipse cx="-50" cy="52" rx="13" ry="11" fill="#FFF2D8"/><ellipse cx="36" cy="56" rx="12" ry="10" fill="#FFF2D8"/><path d="M-62,56Q-54,64 -42,61" fill="none" stroke="#C9925A" stroke-width="2" stroke-linecap="round"/><path d="M26,61Q36,67 46,61" fill="none" stroke="#C9925A" stroke-width="2" stroke-linecap="round"/><path d="M-26,40Q-8,46 8,43Q30,40 40,52" fill="none" stroke="#9A5410" stroke-width="1.5" stroke-linecap="round"/></g>`, on: 'barrel', placed: true, cell: 8, box: [-200, -240, 400, 480] },
       // (his free hand and cuff again over the shirt, so a hand that comes down in front of him is never lost behind it)
       ...k.hand(1).map((p: any) => ({ ...p, name: p.name + 'Top' })), ...([woolCuff(k, 1, CUFF, { open: openTo(k, 1), points: 6, tip: 5 })] as any[]).flat().map((p: any) => ({ ...p, name: (p.name ?? 'cuff') + 'Top' })),
       { name: 'poolFront', svg: `<rect x="-260" y="${GROUND + 6}" width="520" height="400" fill="${PAPER}"/>` + mass([`M-150,${GROUND + 8}Q-146,${GROUND - 12} -90,${GROUND - 19}Q0,${GROUND - 28} 90,${GROUND - 19}Q146,${GROUND - 12} 150,${GROUND + 8}Z`], HONEY, { dx: 0, dy: -5 }) + `<path d="M-84,${GROUND - 13}Q-30,${GROUND - 22} 30,${GROUND - 19}" stroke="${SHINE}" stroke-width="5" stroke-linecap="round" fill="none"/>`, on: 'pool', placed: true, cell: 20, box: [-270, GROUND - 50, 540, 460], when: { by: 'pool', is: 1, and: { by: 'born', is: 0 } } },
@@ -266,7 +265,7 @@ export const honeycomb2: Costume = {
     void HOOD; void headShade;
         // (lighter locks in his curls, each view its own, and the hair's edge over the ear closed)
     const lk = (x: number, y: number, r: number, k: number) => `<path d="M${x},${y}q${r * k},${-r * 0.9} ${r * 1.8 * k},${-r * 0.2}q${-r * 0.5 * k},${r * 0.2} ${-r * 0.7 * k},${r * 0.9}" fill="none" stroke="#6A4A38" stroke-width="2.6" stroke-linecap="round"/>`;
-    const sx = capX, locks = { name: 'locks', svg: g(`<g transform="translate(${sx.toFixed(1)} 0)">` + `<path d="M38,-10Q46,-14 54,-8Q50,-2 42,-3Z" fill="#3B2A22"/></g>`), on: 'head', deep: (x: number, y: number) => dz(x, y) + 3, cell: 12 };
+    const sx = capX, locks = { name: 'locks', svg: g(`<g transform="translate(${sx.toFixed(1)} 0)">` + `<path d="M34,-16Q50,-24 62,-10Q60,2 46,0Q36,-2 34,-16Z" fill="#3B2A22"/></g>`), on: 'head', deep: (x: number, y: number) => dz(x, y) + 3, cell: 12 };
     return [face, locks, honeyCap, { name: 'tongue', svg: tongue, on: 'head', deep: () => 320, cell: 16, when: { by: 'tongue', is: 1 } }] as any;
   },
   play: {
