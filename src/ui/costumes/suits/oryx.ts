@@ -75,10 +75,10 @@ const beats: Move[] = [
   { at: T.glance, in: 0.2, feel: 'pop', to: { hy: 11, hr: 4, hp: -3, twist: 4, bend: 3, px: 2 } },
   { at: T.show, in: 0.12, to: { hy: 14, hp: -6, bend: 6, press: 0.04, a1: 36, s1: 4 } }, { at: T.show + 0.14, in: 0.2, feel: 'pop', lag: { b1: 0.04, w1: 0.09 }, to: { hy: 6, hp: 3, hr: -3, bend: -3, press: 0, a1: 8, b1: -34, f1: 40, u1: 50, w1: 14, s1: -3, px: -2, ears: 0.6 } },
   // (the side: chin up, very still; the horns close like a pair of scissors)
-  { at: T.one - 0.1, in: 0.1, to: { hy: 12, bend: 3, hp: -4, twist: 6 } }, { at: T.one, in: 0.17, feel: 'pop', lag: { one: 0.05, b1: 0.06, w1: 0.1 }, to: { ...SIDE, hp: 9, hr: 5, bend: -5, tall: 1.05, a1: -8, b1: -74, f1: 42, w1: 26, px: 1, s1: -7, heel0: 0, ears: 0 } },
+  { at: T.one - 0.1, in: 0.1, to: { hy: 12, bend: 3, hp: -4, twist: 6 } }, { at: T.one, in: 0.17, feel: 'pop', lag: { one: 0.05, b1: 0.06, w1: 0.1 }, to: { ...SIDE, hy: -12, twist: -10, hp: 7, hr: 5, bend: -5, tall: 1.05, a1: -8, b1: -74, f1: 42, w1: 26, px: 1, s1: -7, heel0: 0, ears: 0 } },
   { at: T.wink - 0.3, in: 0.5, feel: 'drift', to: { hp: 6, hr: 3, w1: 12 } },
   // (and back, with a swing; the horns come after him, and they are long)
-  { at: T.back - 0.02, in: 0.14, to: { hy: -46, twist: -20, bend: 2, press: 0.07, hp: 0, a1: 4, b1: -40, tall: 1, s1: 0 } },
+  { at: T.back - 0.02, in: 0.14, to: { hy: -30, twist: -18, bend: 2, press: 0.07, hp: 0, a1: 4, b1: -40, tall: 1, s1: 0 } },
   { at: T.back + 0.12, in: 0.14, feel: 'pop', to: { ...FRONT(), hy: 14, twist: 16, bend: -3, press: -0.03, hr: 6, hp: 4, sway: 1, a1: -14, b1: -30, w1: 0 } },
   { at: T.drag, in: 0.24, feel: 'soft', to: { px: 25, roll: 15, bend: 9, bend2: 5, hr: 15, hy: 10, x0: 2, y0: -36, heel0: 26, a0: 205, u0: 50, b0: 214, f0: 42, w0: -8, a1: 26, b1: 8, f1: 42, w1: 12, sway: 1.5, py: 1, press: 0 } },
   { at: T.over, in: 0.24, feel: 'soft', to: { px: 9, roll: -9, bend: -7, bend2: -6, hr: -14, hy: -4, x0: -16, y0: -34, heel0: 20, a0: 158, b0: 148, a1: -30, b1: -46, sway: -1.4 } },
@@ -160,9 +160,9 @@ export const oryx: Costume = {
     faces: {
       calm: { xp: 'think', gaze: [0.35, -0.25], act: { mouth: 'smile' } }, there: { xp: 'happy', gaze: [0.3, 0] }, hint: { xp: 'happy', gaze: [0.55, 0.1], act: { mouth: 'part' } }, side: { xp: 'think', gaze: [-0.6, -0.2], act: { mouth: 'flat', lids: { l: [0.3, 0.3], r: [0.3, 0.3] } } }, us: { xp: 'happy', gaze: [0.95, 0], act: { mouth: 'part' } },
       wink: { xp: 'happy', gaze: [0.95, 0], act: { mouth: 'cheer', lids: { l: [0, 0], r: [0.72, 0.72], arch: 0.5, shut: true } } }, whoa: { xp: 'wow', gaze: [0.7, -0.7], act: { mouth: 'gasp' } }, help: { xp: 'wow', gaze: [-0.6, 0.5], act: { mouth: 'worry' } }, bite: { xp: 'happy', gaze: [0, 0], act: { mouth: 'grit', lids: { l: [0.86, 0.86], r: [0.86, 0.86], arch: -0.3, shut: true } } },
-      still: { xp: 'wow', gaze: [0.3, 0.1], act: { mouth: 'flat' } }, look: { xp: 'wow', gaze: [0.1, -0.98], act: { mouth: 'oh' } }, caught: { xp: 'think', gaze: [0.95, 0.05], act: { mouth: 'side' } }, ahem: { xp: 'think', gaze: [0, 0], act: { mouth: 'smile', lids: { l: [0.85, 0.85], r: [0.85, 0.85], arch: -0.4, shut: true } } },
+      still: { xp: 'wow', gaze: [0.3, 0.1], act: { mouth: 'flat' } }, look: { xp: 'wow', gaze: [0.1, -0.98], act: { mouth: 'oh' } }, caught: { xp: 'think', gaze: [0.95, 0.05], act: { mouth: 'side' } }, ahem: { xp: 'happy', gaze: [0, 0], act: { mouth: 'smile', lids: { l: [0.62, 0.62], r: [0.62, 0.62], arch: -0.32, shut: true } } },
     },
-    mood: [[0, 'calm'], [T.self + 0.06, 'there'], [O - 0.23, 'there/half'], [O - 0.18, 'calm'], [T.glance + 0.03, 'there'], [T.show + 0.12, 'hint'], [T.one, 'hint/half'], [T.one + 0.09, 'side'], [T.wink - 0.34, 'us'], [T.wink, 'wink'], [T.wink + 0.3, 'us'], [T.back + 0.12, 'there'], [T.drag + 0.04, 'whoa'], [T.over + 0.04, 'help'], [T.again + 0.04, 'whoa'], [T.stamp - 0.03, 'bite'], [T.freeze + 0.08, 'still'], [T.up + 0.03, 'look'], [T.hush - 0.05, 'still'], [T.hush + 0.1, 'caught'], [T.tug - 0.04, 'caught/half'], [T.tug, 'ahem'], [T.tug + 0.74, 'calm/half'], [T.tug + 0.79, 'calm']],
+    mood: [[0, 'calm'], [T.self + 0.06, 'there'], [O - 0.23, 'there/half'], [O - 0.18, 'calm'], [T.glance + 0.03, 'there'], [T.show + 0.12, 'hint'], [T.one, 'hint/half'], [T.one + 0.09, 'side'], [T.wink - 0.34, 'us'], [T.wink, 'wink'], [T.wink + 0.3, 'us'], [T.back - 0.03, 'there/half'], [T.back + 0.05, 'there'], [T.drag + 0.04, 'whoa'], [T.over + 0.04, 'help'], [T.again + 0.04, 'whoa'], [T.stamp - 0.03, 'bite'], [T.freeze + 0.08, 'still'], [T.up + 0.03, 'look'], [T.hush - 0.05, 'still'], [T.hush + 0.1, 'caught'], [T.tug - 0.04, 'caught/half'], [T.tug, 'ahem'], [T.tug + 0.74, 'calm/half'], [T.tug + 0.79, 'calm']],
     hands: [[[0, 'fist'], [T.drag, 'open'], [T.hush + 0.08, 'fist']], [[0, 'fist'], [T.show + 0.1, 'flat'], [T.drag, 'open'], [T.hush + 0.1, 'fist']]],
     play({ t, C }) {
       // ---- they come in step, their feet staying where they are put

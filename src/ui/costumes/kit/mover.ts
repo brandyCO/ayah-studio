@@ -125,7 +125,8 @@ export class SuitMover {
     for (const k in F.own) if (!P[k]) { const [c, i] = F.own[k].on.split('.'); P[F.own[k].on] ??= Float64Array.from(K[c].m[+i]); goes(k); }
     this.was = P;
     // ---- the faces and the hands
-    const head = F.drawing(hy), n = since(play.mood, t); let m = this.faces.findIndex((q) => q[0] === n && q[1] === head); if (m < 0) m = this.faces.findIndex((q) => q[1] === head);
+    // (which drawing of the head: by where he has turned it, not by his small sway, or a face could be asked for that was never drawn)
+    const head = F.drawing(this.turn(C.hy)), n = since(play.mood, t); let m = this.faces.findIndex((q) => q[0] === n && q[1] === head); if (m < 0) m = this.faces.findIndex((q) => q[1] === head);
     Object.assign(p, { head, mood: Math.max(0, m), breath: br, hand0: since(this.handAt[0], t), hand1: since(this.handAt[1], t), faceX: C.faceX, faceY: C.faceY, wide: C.wide, chin: C.chin, cheek: C.cheek, brow: C.brow, spin: -1, low: Math.max(0, P.pelvis[10] - F.pelvis[1]) });
     play.own?.(N);
     // (pressed down over his feet he widens, stretched he narrows)
