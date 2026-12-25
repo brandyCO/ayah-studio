@@ -295,3 +295,6 @@ tone; pale rose and sand hide hands and are never used). Take yours from here; i
   them again at the end. The camel's opening was added without moving anything in his loop.
 - Eyes shut with a bowed head: put the lid line in the middle of the eye (`lids` about 0.6), not at its bottom, or the face is all
   forehead. A side view that lasts longer than half a second shows both eyes: turn the head back until it does.
+- **An arm takes the way its numbers take**, not the short one: from 190 to -170 it goes all the way round, though both are the same
+  place. `check` lists every such move and gives the number for the short way. Leave it only where the long way is meant (up past his
+  head rather than down through the floor), and look at that move frame by frame.

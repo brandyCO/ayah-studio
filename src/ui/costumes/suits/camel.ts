@@ -110,7 +110,7 @@ const SINK: Pose = { px: 10, py: 6, roll: -11, bend: -12, bend2: -14, twist: 0, 
 const PEEK: Pose = { hy: 24, hp: -3, hr: 10, hx: 0, lid: 0.3, ears: 0.26, pout: 0 };
 
 // ---- in the bag, and out of it (`up`: how far he is above the floor)
-const HID: Pose = { up: -262, px: 10, hr: -4, hy: 6, life: 0, lid: 1, ears: 0.3, a0: 190, u0: 50, b0: 232, f0: 40, w0: -10, a1: 60, u1: 46, b1: 240, f1: 38, pin1: 0, tail: 0 };
+const HID: Pose = { up: -262, px: 10, hr: -4, hy: 6, life: 0, lid: 1, ears: 0.3, a0: 190, u0: 50, b0: 232, f0: 40, w0: -10, a1: 60, u1: 46, b1: -120, f1: 38, pin1: 0, tail: 0 };
 /** Thrown up out of it, one long line from his toes to the leaves; then his arms open. */
 const BURST: Pose = { px: -2, roll: -4, bend: -4, bend2: -5, tall: 1.07, press: -0.03, hr: -4, hy: 2, hp: 7, hh: -4, s0: -9, s1: -9, a0: 246, u0: 58, b0: 258, f0: 52, w0: -20, a1: -52, u1: 62, b1: -82, f1: 50, w1: -8, x0: -4, y0: -4, heel0: 34, x1: 0, y1: -14, heel1: 40, ears: -0.5, lid: 0, tail: 2.6, brow: 0.8, cheek: 0.4, wide: 0.3 };
 const OPEN: Pose = { a0: 206, u0: 60, b0: 233, f0: 54, w0: -6, a1: -26, u1: 68, b1: -50, f1: 50, x0: -10, y0: -10, x1: 8, y1: -24 };

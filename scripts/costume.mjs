@@ -50,18 +50,21 @@ try {
       const s = [-3, -2, -1, 0, 1, 2, 3].map((i) => shot(end + loop + i / 60)), steps = s.slice(1).map((q, i) => +diff(q, s[i]).toFixed(2)); say.push(`steps round the loop's end ${steps.join(' ')}`); if (Math.max(steps[2], steps[3]) > 2 * Math.max(0.12, steps[0], steps[1], steps[4], steps[5])) say.push('FAIL the loop jumps');
       const a = [0.05, 0.3, 1].map((q) => shot(open + loop + q)), b = [0.05, 0.3, 1].map((q) => shot(open + loop * 2 + q)), again = Math.max(...a.map((q, i) => diff(q, b[i]))); say.push(`two rounds differ by ${again.toFixed(2)}`); if (again > 0.6) say.push('FAIL a round is not like the next');
       // through the whole scene: how long each arm is, where the hands are, what touches the frame
-      const len = [[], []], lap = [0, 0], groin = [], by = [], cut = [], fast = []; let was; const [r0, g0, b0] = shot(0);
+      const len = [[], []], lap = [0, 0], groin = [], by = [], cut = [], fast = []; let last; const [r0, g0, b0] = shot(0);
       for (let t = 0; t < end; t += 1 / 30) {
         const M = mover.to(t + (open ? 0 : loop)), pel = M.bones[0], L = (n) => M.lines[`arm${n}`]; for (const n of [0, 1]) { const [s, e, w] = L(n), l = Math.hypot(e[0] - s[0], e[1] - s[1]) + Math.hypot(w[0] - e[0], w[1] - e[1]); len[n].push(l / (mover.rest[`u${n}`] + mover.rest[`f${n}`])); 
           // (the middle of the hand and its fingertips, as it is drawn, seen from his own hips: in front of his lap? a hand
           // that only passes there is something to look at, one that stays there is never allowed)
           const [, E, V] = F.arms[n], o = F.pose.arms[n], a = o.hand === 'hip' && o.ang !== undefined ? o.ang : Math.atan2(V[1] - E[1], V[0] - E[0]), H = M.bones[B.indexOf(`hand${n}`)], c = Math.cos(a), s1 = Math.sin(a), k = F.k, seen = (l) => { const x = w[0] + (H[0] * c + H[1] * s1) * l * k - pel[9], y = w[1] + (H[3] * c + H[4] * s1) * l * k - pel[10]; return [(pel[0] * x + pel[3] * y) / k, (pel[1] * x + pel[4] * y) / k]; }, low = ([x, y], wide, from) => Math.abs(x) < wide && y > from && y < 55;
           if (M.p[`hand${n}`] !== -1 && (low(seen(15), 34, -26) || low(seen(28), 34, -14))) { lap[n]++; if (lap[n] === 4) groin.push(`${(t - 0.1).toFixed(2)}`); else if (lap[n] === 1) by.push(t.toFixed(2)); } else lap[n] = 0; }
-        const hd = M.bones[B.indexOf('head')]; if (was && Math.hypot(hd[9] - was[0], hd[10] - was[1]) > 26) fast.push(t.toFixed(2)); was = [hd[9], hd[10]];
+        const hd = M.bones[B.indexOf('head')]; if (last && Math.hypot(hd[9] - last[0], hd[10] - last[1]) > 26) fast.push(t.toFixed(2)); last = [hd[9], hd[10]];
         const d = shot(t + (open ? 0 : loop)), W = cv.width, H = cv.height, off = (x, y) => { const i = (y * W + x) * 4; return Math.abs(d[i] - r0) + Math.abs(d[i + 1] - g0) + Math.abs(d[i + 2] - b0) > 24; };
         let edge = 0; for (let x = 0; x < W; x++) edge += off(x, 0) + off(x, H - 1); for (let y = 0; y < H; y++) edge += off(0, y) + off(W - 1, y); if (edge > 2) cut.push(t.toFixed(2));
       }
       for (const n of [0, 1]) { const lo = Math.min(...len[n]), hi = Math.max(...len[n]); say.push(`arm ${n} from ${lo.toFixed(2)} to ${hi.toFixed(2)} of its length`); if (lo < 0.72 || hi > 1.2) say.push(`LOOK arm ${n}: foreshortened or stretched a lot`); }
+      // (an angle is only a number to a beat: from 190 to -170 the arm goes all the way round, though it is only 0 degrees away)
+      const was = { ...mover.scene.base }, far = []; for (const b of [...mover.scene.beats].sort((x, y) => x.at - y.at)) for (const n of ['a0', 'b0', 'a1', 'b1']) if (n in b.to) { const d = b.to[n] - was[n]; if (Math.abs(d) > 180) far.push(`${n} at ${b.at.toFixed(2)}: ${Math.round(was[n])} to ${Math.round(b.to[n])} (${Math.round(b.to[n] - 360 * Math.round(d / 360))} is the short way)`); was[n] = b.to[n]; }
+      if (far.length) say.push(`LOOK an arm goes the long way round, ${far.slice(0, 8).join('; ')}`);
       if (groin.length) say.push(`FAIL a hand stays in front of the lap from ${groin.slice(0, 12).join(' ')}`); if (by.length > groin.length) say.push(`LOOK a hand passes in front of the lap at ${by.slice(0, 12).join(' ')}`); if (cut.length) say.push(`LOOK it touches the frame at ${cut.slice(0, 12).join(' ')}`); if (fast.length) say.push(`LOOK the head goes over 26 units in a 30th at ${fast.slice(0, 12).join(' ')}`);
       if (drawing.cut?.length) say.push(`FAIL cut by the sheet they are measured on, give them a box: ${drawing.cut.join(' ')}`); const c = window.__time(300); say.push(JSON.stringify(c)); if (c.points / 2 > 9000) say.push('LOOK many points: coarser grids where nothing bends'); if (c.megapixels > 9) say.push('LOOK large pictures'); return say;
     });
