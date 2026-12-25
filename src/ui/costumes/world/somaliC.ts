@@ -49,7 +49,7 @@ const FAN: Pose = { hemL: 0, hemR: 1, w0: 30, w1: -30, s0: 0, s1: 0, a0: 158, b0
 const SPOT: Pose = { hemR: 0, hemL: 0, w0: -40, w1: -30, s0: 7, s1: 7, a0: 205, b0: 215, u0: 36, f0: 30, a1: 14, b1: -36, u1: 36, f1: 30, roll: 6, bend: -2, bend2: -4, twist: -6, flare: 0.35, hy: -40, hr: -12, hp: -6,
   heel0: 44, heel1: 36, x0: -12, x1: 4, y0: -14, y1: 0, px: 14, py: -16, tall: 1.04 };
 /** Beat 4, the sigh: it plays ahead of her over the burner; she sags onto her far foot, arms hanging, the near toe resting. */
-const SIGH: Pose = { hemR: 0, w0: 6, w1: -6, s0: -5, s1: -5, a0: 122, b0: 106, u0: 21, f0: 16, a1: 46, b1: 64, u1: 21, f1: 16, roll: -2, bend: 16, bend2: 10, twist: 32, flare: 0, hemL: 1, hy: 6, hr: -16, hp: 22, brow: -1, faceY: 1,
+const SIGH: Pose = { hemR: 0, w0: 6, w1: -6, s0: -5, s1: -5, a0: 122, b0: 106, u0: 21, f0: 16, a1: 32, b1: 50, u1: 21, f1: 16, roll: -2, bend: 16, bend2: 10, twist: 32, flare: 0, hemL: 1, hy: 6, hr: -16, hp: 22, brow: -1, faceY: 1,
   heel0: 0, heel1: 44, x0: 0, x1: 12, y0: 0, y1: 0, px: -26, py: 8, tall: 0.96 };
 /** Turning after the smoke: the widest picture. Mid-turn, the dress a bell, one arm up and caught in the shawl, the other
  *  wound across her, a foot off the floor under the hem. */
