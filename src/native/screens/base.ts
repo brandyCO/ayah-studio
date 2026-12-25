@@ -204,6 +204,17 @@ function openDone(): Promise<void> {
   return new Promise((r) => { openWaiters.push(r); setTimeout(r, wait + 5); });
 }
 let momentSince = 0, momentT = 0;
+// Right after a tap, a hold or a sheet coming or going, only the shown screen's pictures are made for 1.5 s: at 12x the
+// pictures drawn ahead (badges, room shop) made a teacher's pages 3-4 s slower to react than before (QA 2026-12-25).
+let touchedAt = 0, touchT = 0, touchWatch = false, shownJobs = new Set<(() => Promise<void>) | undefined>();
+const touched = () => { touchedAt = performance.now(); };
+function watchTouches() {
+  if (touchWatch) return;
+  touchWatch = true;
+  void ui().addListener('tap', touched).catch(() => {});
+  void ui().addListener('hold', touched).catch(() => {});
+  window.addEventListener('kit-sheets', touched);
+}
 function pumpDraws() {
   // A moment's pictures are being made (native/moment.ts): they go first, for at most 6 s at a time.
   const mb = (globalThis as { __momentBusy?: () => boolean }).__momentBusy;
@@ -215,9 +226,15 @@ function pumpDraws() {
     const wait = holdTill - performance.now();
     if (wait > 0) { clearTimeout(holdT); holdT = window.setTimeout(pumpDraws, wait + 5); return; }
   }
+  const calm = touchedAt + 1500 - performance.now();
   while (drawing < 2 && drawQ.length) {
+    let at = 0;
+    if (calm > 0) {
+      at = drawQ.findIndex((j) => shownJobs.has(j));
+      if (at < 0) { clearTimeout(touchT); touchT = window.setTimeout(pumpDraws, calm + 5); return; }
+    }
     drawing++;
-    const job = drawQ.shift()!;
+    const job = drawQ.splice(at, 1)[0];
     void job().finally(() => { drawing--; pumpDraws(); });
   }
 }
@@ -229,8 +246,19 @@ function shownFirst(s: Pick<Surface, 'top' | 'body' | 'dock'>) {
   const keys: string[] = [];
   for (const n of [s.top, s.body, s.dock]) imgsIn(n, keys);
   const mine = new Set(keys.map((k) => waiting.get(k)));
+  shownJobs = mine;
   const now = drawQ.filter((j) => mine.has(j));
   if (now.length) drawQ.splice(0, drawQ.length, ...now, ...drawQ.filter((j) => !mine.has(j)));
+}
+/** A kit sheet's pictures (native/kit.ts) count as the shown screen's: made first, and not held after a tap. */
+export function markShown(n: N | undefined) {
+  if (!drawQ.length || !n) return;
+  const keys: string[] = [];
+  imgsIn(n, keys);
+  const mine = new Set(keys.map((k) => waiting.get(k)).filter((j) => j));
+  if (!mine.size) return;
+  for (const j of mine) shownJobs.add(j);
+  drawQ.splice(0, drawQ.length, ...drawQ.filter((j) => mine.has(j)), ...drawQ.filter((j) => !mine.has(j)));
 }
 /** `drawn` (which no longer holds a screen either): kept for the screens that call it by this name. */
 export function drawnLater(key: string, make: () => HTMLElement | SVGElement, w: number, h: number, first = false, lazy = false, svg = false): Promise<string> {
@@ -509,6 +537,7 @@ function bodyOf(b: Built): N {
 export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look) => Promise<Built>, events: string[],
   onField?: (fid: string, value: string, submit: boolean) => void): Screen {
   const born = ++surfSeq;
+  if (!MOCK()) watchTouches();
   let hadFields = false, held = false, warmed = false, warm: { t: Taps; b: Built; at: number; dark: boolean } | null = null;
   const laidFns: ((l: Record<string, [number, number, number, number]>) => void)[] = [];
   let shown = false, building = false, again = false, gone = false, taps = new Taps(), laidSig = '', entered: Enter | null = null;

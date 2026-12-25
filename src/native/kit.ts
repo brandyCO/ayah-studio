@@ -3,7 +3,7 @@
 // that slides down from the top and passes touches through; a sheet is a dimmed backdrop (tap to close) plus a panel
 // sliding up from the bottom, closed by Android's back too.
 import { colN, row, safe, type N, type Surface } from './nativeUi';
-import { ui, look, tx, Taps, type Look } from './screens/base';
+import { ui, look, tx, Taps, markShown, type Look } from './screens/base';
 import { dpr } from './stage';
 import { cssBox } from './tokens';
 import { dir } from '../i18n';
@@ -73,6 +73,7 @@ export function nativeSheet(build: (t: Taps, L: Look, close: () => void) => N | 
     const L = look();
     taps = new Taps();
     const content = await build(taps, L, () => close());
+    markShown(content); // its pictures before those drawn ahead, also right after the tap that opened it
     if (bare) return colN({ bg: content.bg, r: content.r, clip: true, p: [0, 0, safe().b, 0] }, { ...content, r: undefined });
     // As the web's `.sheet.bottom` (styles.css): its corners, 1 px line and padding; no grip, as on the web.
     const b = cssBox('dialog:sheet bottom'), p = b.p ?? [16, 18, 16, 18];
