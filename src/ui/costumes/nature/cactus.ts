@@ -24,6 +24,8 @@ const HOOD = new Hood({ shell: SHELL, tone: MINT, open: [52, 53, 6], rim: [59, 6
 /** The rest of the column, straight down into the pot. */
 const COL = new Lathe([[48, 64, 60], [60, 71, 66], [124, 71, 66], [132, 64, 60]]);
 /** The pot: a thick rim, then sides that narrow to the bottom. */
+/** The pot's rim alone: drawn again over his hood's lower edge, so the hood always tucks into the pot. */
+const RIML = new Lathe([[106, 82, 76], [110, 86, 80], [124, 86, 80], [128, 78, 72]]);
 const POTL = new Lathe([[106, 82, 76], [110, 86, 80], [124, 86, 80], [128, 78, 72], [184, 56, 52], [188, 0, 0]]);
 const TRUNKV: V3 = [0, 176, 0];
 
@@ -158,6 +160,7 @@ export const cactus: Costume = {
       { name: 'col', svg: col + edgeTufts(COL, v, 66, 120), deep: deepLathe(COL, v), on: 'trunk', cell: 8 },
       { name: 'pot', svg: pot, deep: deepLathe(POTL, v), on: 'trunk', cell: 8 },
       HEAD,
+      { name: 'rim', svg: mass([RIML.outline(v)], POT, { dx: -14, dy: -4 }), deep: deepLathe(RIML, v), on: 'trunk', cell: 8 },
       { name: 'sock0', svg: socket(0), on: 'chest', cell: 10, when: { by: 'out0', is: 1 } }, { name: 'sock1', svg: socket(1), on: 'chest', cell: 10, when: { by: 'out1', is: 1 } },
       ...arm(0, 1), ...arm(1, 1),
       { name: 'flower', svg: flowerArt(F.own.flower.at[0], F.own.flower.at[1]), on: 'flower', placed: true, cell: 6, box: [F.own.flower.at[0] - 60, F.own.flower.at[1] - 104, 120, 110], when: { by: 'bloom', is: 1 } },

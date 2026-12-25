@@ -12,13 +12,13 @@ import { type Frame, type Stance, type SuitPose } from '../kit/frame';
 import { Hood, legTube, padFoot, woolCuff, openTo } from '../kit/parts';
 
 const SKIN: Tone = { c: '#D3243F', sh: '#7A0E24', op: 0.48, hi: '#F2606C' }, PINK: Tone = { c: '#FF9DB4', sh: '#C8506E', op: 0.4, hi: '#FFD3DD' };
-const SLEEVE: Tone = { c: '#C21F3A', sh: '#6E0C20', op: 0.48, hi: '#E85566' }, STOCK: Tone = { c: '#5A1230', sh: '#2A0616', op: 0.5, hi: '#7E2448' };
+const SLEEVE: Tone = { c: '#C21F3A', sh: '#6E0C20', op: 0.48 }, STOCK: Tone = { c: '#5A1230', sh: '#2A0616', op: 0.5, hi: '#7E2448' };
 const SHOE: Tone = { c: '#7A1430', sh: '#3A0614', op: 0.5, hi: '#A8304E' }, CALYX: Tone = { c: '#A81C34', sh: '#5A0A1A', op: 0.5, hi: '#D8485A' };
 const LEAF: Tone = { c: '#4E9E3C', sh: '#24561A', op: 0.45, hi: '#8CCB6A' };
 const PAPER = '#C4EBC0', PITH = '#FFF1E2', SEED = '#C9123F', GLASS = '#FFE9F0';
 
 /** The fruit: one round ball rising behind her hood, as wide as it is tall, round to the floor. */
-const BALL = new Lathe(Array.from({ length: 21 }, (_, i): [number, number, number] => { const y = -92 + (276 * i) / 20, u = Math.max(0, 1 - ((y - 46) / 138) ** 2), r = Math.sqrt(u); return [y, 150 * r, 132 * r]; }));
+const BALL = new Lathe(Array.from({ length: 49 }, (_, i): [number, number, number] => { const ph = -Math.PI / 2 + (Math.PI * i) / 48, y = 46 + 138 * Math.sin(ph), r = Math.cos(ph); return [y, 150 * Math.max(0, r), 132 * Math.max(0, r)]; }));
 /** Her hood: the fruit's top, rising out of the ball to the crowned neck. */
 const SHELL = new Lathe(Array.from({ length: 15 }, (_, i): [number, number, number, number, number] => { const y = -64 + (136 * i) / 14, r = Math.sqrt(Math.max(0, 1 - ((y - 4) / 68) ** 2)); return [y, 67 * r, 60 * r, 0, (y - 4) / 30]; }));
 const HOOD = new Hood({ shell: SHELL, tone: SKIN, open: [52, 53, 6], rim: [59, 60, 5], rimTone: PINK, lining: '#5A0A1E', well: '#7A1428', sh: [-5, -2] });
@@ -32,11 +32,11 @@ const STANCE: Stance<SuitPose> = { deg: -16, kid: false, pose: {
 } };
 
 /** One seed: a rounded, faceted kernel of red glass, lit from the upper left, a bright window and a soft glint. */
-function seed(x: number, y: number, r: number, a: number): string {
+function seed(x: number, y: number, r: number, a: number, shine = true): string {
   const body = poly(oval(x, y, r * 0.86, r, 18, a));
   return fill(body, SEED) + fill(poly(oval(x + r * 0.2, y + r * 0.24, r * 0.6, r * 0.66, 14, a)), '#7A0626', ' fill-opacity=".6"')
     + fill(poly(oval(x - r * 0.12, y - r * 0.16, r * 0.46, r * 0.5, 14, a)), '#FF3A66', ' fill-opacity=".55"')
-    + fill(poly(oval(x - r * 0.3, y - r * 0.34, r * 0.15, r * 0.22, 10, a + 30)), GLASS, ' fill-opacity=".85"');
+    + (shine ? fill(poly(oval(x - r * 0.3, y - r * 0.34, r * 0.15, r * 0.22, 10, a + 30)), GLASS, ' fill-opacity=".85"') : '');
 }
 /** The seam it cracks along: a line of longitude on her left side (screen right), from under the crown to near the floor. */
 const TH = 38, CY0 = -76, CY1 = 150, CW = 38;
@@ -55,7 +55,7 @@ function crackArt(v: View): string {
   let seeds = '';
   for (let row = 0; row < 22; row++) for (let col = -4; col <= 4; col++) {
     const y = CY0 + 4 + row * 11, x = cxAt(v, y) + col * 12 + (row % 2) * 6, h = Math.sin(row * 12.9898 + col * 78.233) * 43758.5453, rnd = h - Math.floor(h);
-    seeds += seed(x, y, 7.4 + rnd * 2.4, rnd * 360);
+    seeds += seed(x, y, 7.4 + rnd * 2.4, rnd * 360, rnd > 0.62);
   }
   const deep = `<path d="${lens}" fill="none" stroke="#2A020C" stroke-opacity=".55" stroke-width="16"/><path d="${lens}" fill="none" stroke="#2A020C" stroke-opacity=".4" stroke-width="6"/>`;
   const septa = [-0.45, 0.4].map((k) => `<path d="M${edge(v, 1, 0, 0).map(([x, y]) => `${(cxAt(v, y) + (x - cxAt(v, y)) * k).toFixed(1)},${y.toFixed(1)}`).join('L')}" fill="none" stroke="${PITH}" stroke-opacity=".55" stroke-width="2.2"/>`).join('');
@@ -151,7 +151,7 @@ export const pomegranate: Costume = {
       ...k.floor({ rx: 74, tint: '#2E5A2A' }),
       { name: 'legFar', svg: mass([D[F.far]], STOCK, { dx: -6, dy: -4 }), on: (p) => F.leg(F.far, p[0], p[1]), cell: 7 }, foot(F.far),
       { name: 'legNear', svg: mass([D[F.near]], STOCK, { dx: -6, dy: -4 }), on: (p) => F.leg(F.near, p[0], p[1]), cell: 7 }, foot(F.near),
-      { name: 'ball', svg: mass([ball], SKIN, { dx: -18, dy: -8, cast: [headShade(f, v, F.pose, 4, 12)], over: ribs + seam }), deep: deepLathe(BALL, v), on: 'ball', morph: [k.breath()], cell: 7 },
+      { name: 'ball', svg: mass([ball], SKIN, { dx: -18, dy: -8, cast: [headShade(f, v, F.pose, 4, 12)], over: ribs + seam }), deep: deepLathe(BALL, v), on: 'ball', cell: 7 },
       { name: 'crack', svg: crackArt(v), on: 'ball', cell: 5, morph: shut, box: [Math.min(...xs) - 50, CY0 - 10, Math.max(...xs) - Math.min(...xs) + 100, CY1 - CY0 + 20], when: { by: 'crackOn', is: 1 } },
       ...([0, 1] as const).map((i) => ({ name: `sock${i}`, svg: fill(poly(oval(F.arms[i][0][0] + (i ? -4 : 4), F.arms[i][0][1] + 2, 15, 19, 24)), '#5A0A1E', ' fill-opacity=".55"'), on: 'chest', cell: 10 })),
       HEAD,
@@ -173,7 +173,7 @@ export const pomegranate: Costume = {
     const big = (p: any): any => ({ ...p, svg: typeof p.svg === 'function' ? (q: never) => g(p.svg(q)) : g(p.svg), deep: dz(p.deep), ...(p.name === 'face' ? { morph: act } : {}) });
     // (her cheeks puffed out over her hands while she holds the laugh in)
     const sk = SWATCH.skin[3], puff = (x: number, y: number) => fill(poly(oval(x, y + 2, 13, 10, 20)), sk[1], ' fill-opacity=".55"') + fill(poly(oval(x, y, 13, 10, 20)), sk[0]) + fill(poly(oval(x - 3, y - 3, 5, 3.5, 12)), '#FFFFFF', ' fill-opacity=".35"');
-    const cheeks = { name: 'cheeks', svg: g(puff(-36, 30) + puff(20, 30)), on: 'head', deep: dz(face.deep), cell: 10, when: { by: 'puffed', is: 1 } };
+    const cheeks = { name: 'cheeks', svg: g(puff(-36, 30) + puff(20, 30)), on: 'head', deep: dz((face as any).deep), cell: 10, when: { by: 'puffed', is: 1 } };
     void Z;
     return [big(well), big(face), cheeks, big(hood)];
   },
