@@ -46,7 +46,7 @@ export interface Moment {
  *  the person; `far`: small and behind, paler; `reach`: how far its light falls on the person (units). `at(t)`: where its ring
  *  is (picture units), its swing (degrees), its size as it comes (0..1), how bright it is (0..~1.6, also its light on the
  *  person: param `glow{i}`) and the flash of a touch (0..1). */
-export interface Lamp { size: number; front: 0 | 1; far?: boolean; reach: number; at: (t: number) => { x: number; y: number; turn: number; grow: number; glow: number; flare: number } }
+export interface Lamp { size: number; front: 0 | 1; far?: boolean; reach: number; at: (t: number) => { x: number; y: number; turn: number; grow: number; glow: number; flare: number; /** Opacity of its pieces (param `fade{i}`). */ fade?: number } }
 /** Picture units a lantern unit (../lanternArt), before the person's own size (`R.k`). */
 export const lampUnit = (l: Pick<Lamp, 'size'>) => 1.43 * l.size;
 
@@ -184,7 +184,7 @@ export class DayMover {
       const a = q.at(t), Rm = grown(turned(a.turn), a.grow, a.grow), gy = GLASS_Y * lampUnit(q) * R.k, glass: V3 = [a.x + Rm[1] * gy, a.y + Rm[4] * gy, 0];
       const h = a.grow * (0.82 + 0.3 * Math.min(1.6, a.glow)), fl = Math.max(0.001, a.flare);
       P[`lamp${i}`] = mat(Rm, [a.x, a.y, 0]); P[`halo${i}`] = mat(grown(turned(0), h, h), glass); P[`bloom${i}`] = mat(grown(turned(0), fl, fl), glass);
-      lit[`glow${i}`] = Math.max(0, a.glow);
+      lit[`glow${i}`] = Math.max(0, a.glow); lit[`fade${i}`] = Math.min(1, Math.max(0, a.fade ?? 1));
     });
     // ---- the faces and the hands
     const head = hy * sg > SWAP ? 1 : 0, m = this.m;

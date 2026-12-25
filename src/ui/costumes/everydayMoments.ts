@@ -418,7 +418,7 @@ function flawless(R: DayRig): Moment {
   const sd = -o, lead = [F(0, 'happy'), F(0, 'wow', { gaze: [0.9 * sd, 0.8] }), F(0, 'wow', { gaze: [1 * sd, 0.05] }), F(0, 'wow', { gaze: [0.75 * sd, -0.9] })], leadAt: [number, number][] = [[0, 0], [0.02, 1], [0.24, 2], [0.38, 3]];
   // (the big lantern: its glass's height at each moment, from its seat on the ground past their face; and how far out beside them)
   const G = R.rest.ground, cx = R.rest.pelvis[0], side = -o, U = 1.43 * 1.25 * k, gy = 33 * U, Gs = G - 23 * U, fy = R.rests.head[1] - 60 * k;
-  let starX = 100, starY: [number, number][] = [[0, Gs], [0.15, Gs - 15 * k], [0.32, fy + 70 * k], [0.47, fy], [0.7, fy - 80 * k], [1.0, fy - 150 * k], [1.6, fy - 270 * k]], touch = -1;
+  let starX = 100, starY: [number, number][] = [[0, Gs], [0.15, Gs - 15 * k], [0.32, fy + 70 * k], [0.47, fy], [0.62, fy - 36 * k], [0.8, fy - 58 * k], [1.0, fy - 72 * k], [1.35, fy - 82 * k]], touch = -1, goFrom = 0.7;
   if (who === 'man') {
     beats.push(
       b(0.44, 0.13, { ...arms(150, 166, 146, 162, { s: -8 }), py: -4 * k, press: -0.02, tall: 1.045, hp: -10, ...toes(4) }, 'pop', { [`a${f}`]: 0.03, [`b${f}`]: 0.05 } as Partial<Record<Ch, number>>),
@@ -442,7 +442,7 @@ function flawless(R: DayRig): Moment {
     top = [[0, 0], [0.3, 1], [1.08, 0]]; farTop = [[0, 0], [0.3, 1], [1.08, 0]];
     starX = 122;
   } else if (who === 'boy') {
-    // (he jumps for it: off both feet at 0.44, one hand stretched up, the lantern rising just out of reach; lands, laughs, points)
+    // (he jumps for it: off both feet at 0.44, one hand stretched up, the lantern rising just out of reach; lands and laughs, his open hand still up after it)
     const J = jump(0, 40 * k, 0, 0, 0), T0 = 0.44, still: Flight = { x: 0, y: 0, spin: 0, press: 0 };
     flight = (t) => (t < T0 || t > T0 + J.len ? still : J.flight(t - T0));
     const land = T0 + J.len;
@@ -452,10 +452,10 @@ function flawless(R: DayRig): Moment {
       b(land + 0.1, 0.16, { py: 0, press: 0, tall: 1.01, hp: -12, bend: -3 * fc, ...armTo(S, n, 136, 146, { s: -4 }), ...armTo(S, f, fa + 10, fb + 14) }, 'soft'),
       b(1.12, 0.3, plus({ ...arms(na + 8, nb + 14, fa + 6, fb + 10), hp: -6, bend: 0 }, hip(0.6)), 'soft'),
     );
-    hands = both([[0, 'loose'], [0.16, 'open'], [0.85, 'point'], [1.14, 'loose']], [[0, 'loose'], [0.16, 'open'], [1.14, 'loose']]);
+    hands = both([[0, 'loose'], [0.16, 'open'], [1.14, 'loose']], [[0, 'loose'], [0.16, 'open'], [1.14, 'loose']]);
     faces = [...lead, F(0, 'excited', { gaze: [0.8 * sd, -0.95] }), F(0, 'laugh'), F(0, 'happy', { smile: true })]; mood = [...leadAt, [0.42, 4], [0.82, 5], [1.24, 6]];
     // (its bead just beyond his fingertips at the top of the jump, on the line of his arm, and rising on as he comes down)
-    starX = 96; starY = [[0, Gs], [0.15, Gs - 15 * k], [0.35, 24], [0.5, -38], [0.62, -77], [0.8, -132], [1.1, -205], [1.6, -320]];
+    starX = 96; starY = [[0, Gs], [0.15, Gs - 15 * k], [0.35, 24], [0.5, -38], [0.62, -77], [0.8, -96], [1.0, -106], [1.35, -112]]; goFrom = 0.66;
   } else {
     beats.push(
       b(0.44, 0.15, plus({ ...armTo(S, n, 118, 132, { s: -10, w: -10 }), ...armTo(S, f, fa + 62, fb + 78, { w: -20 }), py: -6 * k, tall: 1.05, hp: -14, ...feet(R, S, 4, 18, 0, -12, 40, 60) }, hip(0.5)), 'pop', { [`a${f}`]: 0.04 } as Partial<Record<Ch, number>>),
@@ -467,31 +467,32 @@ function flawless(R: DayRig): Moment {
     top = [[0, 0], [0.3, 1], [1.08, 0]];
     // (her fingertips meet its finial as they stretch up: it flares, swings away and floats up a little faster)
     touch = 0.6; starX = 91;
-    starY = [[0, Gs], [0.15, Gs - 15 * k], [0.36, 80], [0.6, 18], [0.8, -40], [1.1, -120], [1.6, -250]];
+    starY = [[0, Gs], [0.15, Gs - 15 * k], [0.36, 80], [0.6, 18], [0.8, -22], [1.0, -40], [1.35, -52]];
   }
   // ---- the lanterns: the big one beside them (behind the body, so a hand that reaches it is in front), three small far ones
-  const big = track(starY), wave = (t: number, ph: number) => Math.sin(2 * Math.PI * 0.9 * t + ph);
+  const smooth = (x: number) => { const c = Math.min(1, Math.max(0, x)); return c * c * (3 - 2 * c); }, big = track(starY), wave = (t: number, ph: number) => Math.sin(2 * Math.PI * 0.9 * t + ph);
   const lamps: Moment['lamps'] = [{
     size: 1.25, front: 0, reach: 165,
     at: (t) => {
       const u = touch < 0 ? -1 : t - touch, hit = u > 0 ? Math.exp(-u * 3.2) : 0;
       const turn = 3 * wave(t, 0.6) - (u > 0 ? 22 * side * hit * Math.sin(2 * Math.PI * 1.7 * u) : 0), lift = u > 0 ? -20 * k * (1 - Math.exp(-u / 0.16)) : 0;
       const flare = u > 0 ? (u < 0.06 ? u / 0.06 : Math.exp(-(u - 0.06) / 0.2)) * 1.05 : 0;
-      // (its light swells as it passes their face, then leaves them as it floats away, smaller, into the sky)
-      const away = Math.min(1, Math.max(0, (t - 0.9) / 0.7)), go = away * away * (3 - 2 * away);
-      const glow = (Math.min(1, t / 0.2) * (0.85 + 0.35 * Math.exp(-(((t - 0.62) / 0.2) ** 2))) + (u > 0 ? 0.55 * Math.exp(-u / 0.35) : 0)) * (1 - 0.65 * go);
+      // (its light swells as it passes their face; then it drifts on up and away, getting smaller as it goes into the
+      // distance, and fades out well before the top of the moment's box: nothing of it ever rises a head above the head)
+      const go = smooth((t - goFrom) / (1.3 - goFrom)), fade = 1 - smooth((t - 0.95) / 0.37);
+      const glow = (Math.min(1, t / 0.2) * (0.85 + 0.35 * Math.exp(-(((t - 0.62) / 0.2) ** 2))) + (u > 0 ? 0.55 * Math.exp(-u / 0.35) : 0)) * (1 - 0.5 * go) * fade;
       // (it grows out of its own light, so the ring is placed above the glass by its size as it comes)
-      const grow = popIn(t / 0.2) * (1 - 0.28 * go);
-      return { x: cx + side * starX * (who === 'boy' || who === 'girl' ? 1 : k) + 3 * k * wave(t, 2.1), y: big(t) - gy * grow + lift, turn, grow, glow, flare };
+      const grow = popIn(t / 0.2) * (1 - 0.85 * go);
+      return { x: cx + side * starX * (who === 'boy' || who === 'girl' ? 1 : k) + 3 * k * wave(t, 2.1), y: big(t) - gy * grow + lift, turn, grow, glow, flare, fade };
     },
   }];
   // (far ones: smaller, paler, slower, starting higher up as if further back; well out to the sides, never behind the head)
-  for (const [dx, at0, size, speed] of [[-118, 0.06, 0.62, 150], [160, 0.24, 0.52, 128], [-168, 0.44, 0.46, 110]] as const) {
+  for (const [dx, at0, size, speed] of [[-118, 0.06, 0.62, 150], [142, 0.24, 0.52, 128], [-150, 0.44, 0.46, 110]] as const) {
     const u0 = 1.43 * size * k;
     lamps.push({ size, front: 0, far: true, reach: 60, at: (t) => {
       // (and at the end they go on up into the dark, getting smaller and dimmer, so the moment closes on an empty sky)
       const u = Math.max(0, t - at0), e = Math.min(1, Math.max(0, (t - 1.22) / 0.38)), end = 1 - e * e * (3 - 2 * e), grow = popIn(u / 0.2) * (0.25 + 0.75 * end);
-      return { x: cx + side * dx * k + 2.5 * k * wave(t, dx), y: G - 30 * k - 25 * u0 - 33 * u0 * grow - speed * k * u - 60 * k * e * e, turn: 4 * wave(t * 0.8, dx * 0.1), grow: e >= 1 ? 0.001 : grow, glow: 0.6 * Math.min(1, u / 0.2) * end, flare: 0 };
+      return { x: cx + side * dx * k + 2.5 * k * wave(t, dx), y: G - 30 * k - 25 * u0 - 33 * u0 * grow - speed * k * u - 60 * k * e * e, turn: 4 * wave(t * 0.8, dx * 0.1), grow: e >= 1 ? 0.001 : grow, glow: 0.6 * Math.min(1, u / 0.2) * end, flare: 0, fade: end };
     } });
   }
   return { len: 1.6, beats, faces, mood, hands, top, farTop, ground: [[0, 1]], ticks: [0.44], lamps, flight };
