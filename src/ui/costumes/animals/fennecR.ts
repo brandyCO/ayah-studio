@@ -13,7 +13,7 @@ import { inkArm } from '../kit/stuff';
 import { COSTUME_KIT } from '../../figure';
 import { fennec } from './fennec';
 
-const FUR: Tone = { c: '#F1D6A4', sh: '#A8642E', op: 0.4, hi: '#FFF0D2', back: '#DDB884', ink: '#5E3218', inkW: 1.6 }, CREAM: Tone = { c: '#FFF1DC', sh: '#CF8350', op: 0.36, hi: '#FFFFFF', back: '#F2D9B8', ink: '#6A3A22', inkW: 1.4 };
+const FUR: Tone = { c: '#F4C982', sh: '#9C5450', op: 0.42, hi: '#FFEBC4', back: '#E0AE72', ink: '#5E3218', inkW: 1.6 }, CREAM: Tone = { c: '#FFF8EC', sh: '#C98A78', op: 0.34, hi: '#FFFFFF', back: '#F4E0C6', ink: '#6A3A22', inkW: 1.4 };
 const PINK: Tone = { c: '#F6AE9C', sh: '#B4554C', op: 0.4, hi: '#FFC9B8' }, TEAL: Tone = { c: '#E0533A', sh: '#7C1E14', op: 0.48, hi: '#FF8A66', ink: '#5A140C', inkW: 1.6 };
 const TIP = '#7A4426', INK = '#2C1913', WARM: P3 = [0.86, 0.7, 0.62];
 
@@ -24,18 +24,19 @@ const HOOD = new Hood({ shell: SHELL, tone: FUR, open: [54, 51, 6], rim: [63, 60
 const EYE: EyeSpec = { at: [29, -80, 42], r: 19, dir: [0.3, 0.02, 0.95], w: 15, h: 18, iris: '#4A2A1A', ball: { ...FUR, sh: '#E2AE6C' }, lid: '#DCA66A', lit: '#EBC48C', ink: INK, slant: 0.8, pupil: [0.3, 0.36] };
 
 // ---------- the ears: great pointed leaves on planes leaning out from the top of the hood
-const ES = 0.62, EU = (d: number): P3 => { const l = Math.hypot(ES, 1, 0.12); return [(d * ES) / l, -1 / l, -0.12 / l]; };
+const ES = 0.84, EU = (d: number): P3 => { const l = Math.hypot(ES, 1, 0.12); return [(d * ES) / l, -1 / l, -0.12 / l]; };
 const EA = (d: number): P3 => { const l = Math.hypot(1, ES); return [1 / l, (d * ES) / l, 0]; };
-const EB = (d: number): P3 => [d * 40, -84, -12];
+const EB = (d: number): P3 => [d * 52, -80, -12];
 const onEar = (d: number, u: number, w: number, out = 0): P3 => { const U = EU(d), A = EA(d), B = EB(d), cup = 9 * (1 - Math.min(1, (u / 40) ** 2)) * Math.min(1, w / 40); return [B[0] + A[0] * u + U[0] * w, B[1] + A[1] * u + U[1] * w, B[2] + A[2] * u + U[2] * w - cup + out]; };
-const EK = 1.32, EW = 1.7, EAR = (d: number): P3[] => [0, 46, 92, 148 * EK].map((w) => onEar(d, 0, w));
+const EK = 1.32, EW = 2.05, EAR = (d: number): P3[] => [0, 46, 92, 148 * EK].map((w) => onEar(d, 0, w));
 const EDGE: P2[] = [[-30, -22], [-35, 6], [-34, 34], [-28, 64], [-18, 94], [-8, 116], [-2, 127], [3, 128], [9, 117], [20, 90], [29, 58], [33, 26], [31, -2], [26, -22], [0, -30]].map(([u, w]) => [u * EW, w * EK] as P2);
 function ear(v: View, d: number): string {
   const ring = (k: number, dw: number, out: number) => poly(soften(EDGE.map(([u, w]): P2 => v.at(onEar(d, u * k, w * k + dw, out))), 9));
   const fluff = [0, 1, 2].map((k) => lock(v, [onEar(d, (k - 1) * 20, 4, 7), onEar(d, (k - 1) * 26, 30 + k * 4, 7), onEar(d, (k - 1) * 16, 62 + k * 6, 7)], 15 - k * 1.2)).join('');
   const root = poly(soften([onEar(d, -40, -10, 3), onEar(d, -30, 30, 3), onEar(d, 0, 46, 3), onEar(d, 30, 30, 3), onEar(d, 40, -10, 3)].map((p) => v.at(p)), 8));
   const tip = poly(soften([onEar(d, -50, 100 * EK), onEar(d, 0, 92 * EK, 1), onEar(d, 50, 100 * EK), onEar(d, 0, 170 * EK)].map((p) => v.at(p)), 4));
-  return mass([ring(1, 0, 0)], FUR, { dx: -6, dy: -5, inner: inside(ring(1, 0, 0), fill(tip, TIP)) + mass([ring(0.7, 8, 2)], PINK, { dx: -4, dy: -4, inner: fill(root, '#8E3E34', ' fill-opacity=".55"') + fill(fluff, CREAM.c) }) });
+  const seam = [-34, -18, 0, 18, 34].map((u, j) => lock(v, [onEar(d, u, 8 + (j % 2) * 4, 1), onEar(d, u * 1.08, -6, 1), onEar(d, u * 1.12, -20 - (j % 2) * 6, 1)], 6)).join('');
+  return fill(seam, FUR.c) + mass([ring(1, 0, 0)], FUR, { dx: -6, dy: -5, inner: inside(ring(1, 0, 0), fill(tip, TIP)) + mass([ring(0.7, 8, 2)], PINK, { dx: -4, dy: -4, inner: fill(root, '#8E3E34', ' fill-opacity=".55"') + fill(fluff, CREAM.c) }) });
 }
 /** An ear given up: a short stand at its root, one soft crease, then all of it hanging down past the hood by her cheek, its
  *  dark tip lowest. Seen from its back (fur), the pink only at the crease. */
@@ -77,10 +78,11 @@ function foxEye(i: 0 | 1, v: View, k: Kit, s: number): Piece[] {
 /** The dark streak from each eye's inner corner down beside the muzzle. */
 const streak = (v: View) => [-1, 1].map((d) => fill(SHELL.patch(soften([[d * 18, -70], [d * 16, -60], [d * 12, -50], [d * 15, -56], [d * 22, -66]], 6), v), TIP, ' fill-opacity=".5"')).join('');
 
-const TAIL: P3[] = [[0, 140, -28], [0, 156, -64], [0, 148, -104], [0, 118, -136], [0, 78, -150], [0, 38, -140], [0, 12, -116]];
+const TAIL: P3[] = [[10, 140, -28], [30, 160, -60], [58, 158, -94], [84, 132, -116], [104, 94, -122], [112, 56, -110], [108, 24, -92]];
 function tailArt(P: P2[]): string {
   const S = soften(P, 20), m = S.length - 1, W = S.map((_, i) => { const t = i / m; return Math.max(0.4, 46 * (0.3 + 0.72 * Math.sin(Math.min(1, t * 1.7) * Math.PI / 2)) * (1 - t ** 3.2)); }), k = Math.round(m * 0.72);
-  return mass([rope(S, W)], FUR, { dx: -7, dy: -5, inner: fill(rope(S.slice(k), W.slice(k)), TIP) + fill(leaf(soften(S.slice(3, k - 4).map(([x, y]): P2 => [x + 8, y + 6]), 7), 10), CREAM.c, ' fill-opacity=".9"') });
+  const tufts = [0.36, 0.5, 0.63].map((f, j) => { const i = Math.round(m * f), a = S[Math.max(0, i - 1)], b = S[Math.min(m, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n: P2 = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l], o = W[i] * 0.86, c: P2 = [S[i][0] + n[0] * o, S[i][1] + n[1] * o]; return poly(soften([[c[0] - n[1] * 9, c[1] + n[0] * 9], [c[0] + n[0] * (9 + j * 2), c[1] + n[1] * (9 + j * 2)], [c[0] + n[1] * 9, c[1] - n[0] * 9]], 6)); });
+  return mass([rope(S, W), ...tufts], FUR, { dx: -7, dy: -5, inner: fill(rope(S.slice(k), W.slice(k)), TIP) + fill(leaf(soften(S.slice(3, k - 4).map(([x, y]): P2 => [x + 8, y + 6]), 7), 10), CREAM.c, ' fill-opacity=".9"') });
 }
 
 // ---------- the dune he hides behind: much too small. A soft windward slope up to a crest, a steep slip face in shade, three
@@ -115,8 +117,11 @@ const STANCE: Stance<SuitPose> = { deg: -30, kid: true, pose: {
 
 /** The coral kerchief: a big soft triangle tied under the fur collar, its point on his chest, a knot at the side. */
 function kerchief(v: View) {
-  const D = TORSO.patch(soften([[-74, 66], [-40, 76], [0, 80], [40, 76], [74, 66], [54, 90], [28, 112], [6, 132], [-6, 132], [-28, 112], [-54, 90]], 9), v), knot = TORSO.patch(soften([[60, 64], [76, 68], [80, 82], [66, 88], [56, 78]], 5), v);
-  return mass([D], TEAL, { dx: -5, dy: -5, inner: fill(TORSO.patch(soften([[-10, 86], [0, 124], [10, 86]], 4), v), TEAL.sh, ' fill-opacity=".35"') }) + mass([knot], TEAL, { dx: -3, dy: -3 });
+  const P = (pts: P2[], r = 7) => TORSO.patch(soften(pts, r), v);
+  const D = P([[-84, 62], [-40, 72], [0, 76], [40, 72], [84, 62], [60, 88], [30, 114], [8, 136], [-8, 136], [-30, 114], [-60, 88]]);
+  const knot = P([[-16, 72], [0, 68], [16, 72], [17, 88], [0, 93], [-17, 88]], 5);
+  const endL = P([[-10, 84], [-40, 92], [-70, 104], [-66, 118], [-34, 108], [-6, 94]], 6), endR = P([[10, 84], [40, 94], [66, 112], [74, 98], [42, 86], [12, 80]], 6);
+  return mass([D], TEAL, { dx: -5, dy: -5 }) + mass([endL, endR], TEAL, { dx: -4, dy: -4 }) + mass([knot], { ...TEAL, c: '#EE6A4C' }, { dx: -3, dy: -3 });
 }
 const fennecPlay = fennec.play;
 const base: Costume = {
@@ -167,12 +172,18 @@ const FRAME = new Frame(STANCE, [0], []);
 const ZERO = { e0: 0, e1: 0, fb0: 0, fb1: 0, fl0: 0, fl1: 0, tail: 0.3, life: 0.4, roll: 0, bend: 0, bend2: 0, px: 0, py: 0, tall: 1, press: 0, hp: 0, hy: 0, pin0: 0, pin1: 0 };
 /** Beat 1: hidden behind the dune, all but the eyes; his fingers over its crest, the ears standing far above it. */
 const HIDE: Pose = reach(FRAME, { ...ZERO, roll: 4, bend: 20, bend2: 16, px: -2, py: 48, tall: 0.84, press: 0.1, hp: 4, x0: -22, x1: 22 }, [{ at: [-34, 116], z: 40, on: 'world' }, { at: [62, 112], z: 40, on: 'world' }]);
+/** Beat 2: the ears turn toward a sound, one then the other, and pull his head up out of hiding; he looks up at them, neck long. */
+const HEAR: Pose = reach(FRAME, { ...ZERO, roll: -6, bend: 6, bend2: 2, px: 6, py: 22, tall: 0.96, press: 0.02, hp: -22, hy: 10, x0: -22, x1: 22, heel0: 20, heel1: 20, e0: 0.55, e1: 0.8 }, [{ at: [-34, 116], z: 40, on: 'world' }, { at: [62, 112], z: 40, on: 'world' }]);
+/** Beat 3: up on his toes behind the dune, pushing both ears down with his forearms from above, eyes squeezed shut. */
+const PRESS: Pose = reach(FRAME, { ...ZERO, roll: 2, bend: 10, bend2: 8, px: -2, py: -6, tall: 1.04, press: 0.06, hp: 16, x0: -16, x1: 16, heel0: 56, heel1: 56, e0: -1.4, e1: 1.4 }, [{ at: [-30, -84], z: 16, on: 'head' }, { at: [32, -84], z: 16, on: 'head' }]);
+/** Beat 4: the ears spring up so hard they lift him off his feet, arms flung down and out, mouth open. */
+const LIFT: Pose = reach(FRAME, { ...ZERO, roll: -4, bend: -14, bend2: -16, px: 4, py: -112, tall: 1.12, press: -0.06, hp: -16, x0: -12, y0: -64, x1: 14, y1: -70, heel0: 70, heel1: 70, e0: 0.08, e1: -0.08 }, [{ at: [-104, 40], z: 20, on: 'world' }, { at: [110, 34], z: 20, on: 'world' }]);
 /** Beat 5: landed on top of the dune, one foot on its crest, the other kicked up behind, arms wide, laughing. */
 const HERE: Pose = reach(FRAME, { ...ZERO, roll: -10, bend: -12, bend2: -12, twist: 14, px: 26, py: -112, tall: 1.06, press: 0, hp: -10, x0: -60, y0: -140, x1: 22, y1: -100, heel0: 34, heel1: 0 }, [{ at: [-146, -36], z: 20, on: 'world' }, { at: [150, -54], z: 20, on: 'world' }]);
 
 export const fennecR: Costume = {
   ...base, id: 'fennecR', who: { body: 2, skin: 2, hair: 1, eyes: 2 }, stance: STANCE,
-  film: { bg: 'A9BFF2', at: [0, -110], high: 720 },
+  film: { bg: 'A9BFF2', at: [0, -96], high: 600 },
   own: () => ({ dune: { on: 'world', at: [0, 0, 0] } }),
   body(f, F, k) {
     const all = base.body(f, F, k) as Piece[], name = (p: Piece) => (typeof p === 'object' && 'name' in p ? p.name : String(p));
@@ -181,18 +192,26 @@ export const fennecR: Costume = {
     const [skinC, skinS] = COSTUME_KIT.skin[f.skin] as unknown as [string, string], skin: Tone = { c: skinC, sh: skinS, op: 0.95, ink: '#7E3A2C', inkW: 1.5 };
     const art = duneArt(F), box: [number, number, number, number] = [DX - 704, F.ground - DH - 24, 1408, DH + 250];
     const dune = (n: string): Piece => ({ name: n, svg: art, on: 'dune', placed: true, plain: true, cell: 40, box, fade: n });
-    return [...rest.slice(0, 1), dune('duneB'), ...rest.slice(1), dune('duneF'), { name: 'tips', svg: tipsArt(F, skin), on: 'dune', placed: true, plain: true, cell: 20, fade: 'duneF' }];
+    const [cx, cy] = [DX + 18, F.ground - DH - 2], gy = F.ground;
+    const hollow = fill(poly(oval(cx, cy + 3, 26, 5, 24)), SAND.sh, ' fill-opacity=".45"');
+    const spray = [[-40, -14, 4.4], [-28, -30, 3.4], [-14, -40, 2.6], [36, -18, 4], [48, -34, 3], [58, -44, 2.2], [-50, -4, 3], [62, -6, 3.2]].map(([x, y, r]) => mass([poly(oval(cx + x, cy + y, r, r * 0.86, 12))], SAND, { dx: -1, dy: -1 })).join('');
+    void gy;
+    return [...rest.slice(0, 1), dune('duneB'), { name: 'hollow', svg: hollow, on: 'dune', placed: true, plain: true, cell: 20, fade: 'spray' }, ...rest.slice(1), dune('duneF'), { name: 'tips', svg: tipsArt(F, skin), on: 'dune', placed: true, plain: true, cell: 20, fade: 'tips' }, { name: 'spray', svg: spray, on: 'dune', placed: true, plain: true, cell: 20, fade: 'spray' }];
   },
   play: {
-    ...fennec.play, open: 0, loop: 4, base: { lid: 0, ...ZERO },
+    ...fennec.play, open: 0, loop: 7, base: { lid: 0, ...ZERO },
     beats: [
       { at: 0.1, in: 0.4, feel: 'soft', to: HIDE },
-      { at: 2.0, in: 0.3, feel: 'pop', to: HERE },
-      { at: 3.4, in: 0.5, feel: 'soft', to: 'rest' },
+      { at: 1.2, in: 0.3, feel: 'pop', to: HEAR },
+      { at: 2.4, in: 0.25, feel: 'snap', to: PRESS },
+      { at: 3.6, in: 0.2, feel: 'snap', to: LIFT },
+      { at: 4.8, in: 0.3, feel: 'pop', to: HERE },
+      { at: 6.2, in: 0.5, feel: 'soft', to: 'rest' },
     ],
-    mood: [[0, 'peek'], [1.9, 'here']],
-    faces: { ...fennecPlay.faces, peek: { xp: 'wow', gaze: [0.15, -0.05], act: { mouth: 'flat' } }, here: { xp: 'happy', gaze: [0.05, -0.05], act: { mouth: 'cheer' } } },
-    hands: [[[0, 'half'], [1.9, 'open']], [[0, 'half'], [1.9, 'open']]],
-    own(q) { const u = q.t % 4; q.p.duneF = u < 1.95 ? 1 : 0; q.p.duneB = u < 1.95 ? 0 : 1; q.p.flop0 = 0; q.p.flop1 = 0; q.P.dune = mat(turned(0), [0, 0, 0] as V3); watch(q, [[0, 3], [1.9, 3]], [1.3]); },
+    mood: [[0, 'peek'], [1.15, 'up'], [2.35, 'squeeze'], [3.55, 'shock'], [4.75, 'here']],
+    faces: { ...fennecPlay.faces, peek: { xp: 'wow', gaze: [0.15, -0.05], act: { mouth: 'flat' } }, here: { xp: 'happy', gaze: [0.05, -0.05], act: { mouth: 'cheer' } },
+      up: { xp: 'wow', gaze: [0.2, -0.95], act: { mouth: 'oh' } }, squeeze: { xp: 'think', gaze: [0, 0], act: { mouth: 'flat', lids: { l: [0.95, 0.95], r: [0.95, 0.95] } } }, shock: { xp: 'wow', gaze: [0, -0.4], act: { mouth: 'oh' } } },
+    hands: [[[0, 'half'], [3.5, 'open']], [[0, 'half'], [3.5, 'open']]],
+    own(q) { const u = q.t % 7, top = u >= 4.75 && u < 6.4; q.p.duneF = top ? 0 : 1; q.p.duneB = top ? 1 : 0; q.p.tips = u < 2.3 ? 1 : 0; q.p.spray = u >= 4.9 && u < 6.0 ? 1 : 0; q.p.flop0 = 0; q.p.flop1 = 0; q.P.dune = mat(turned(0), [0, 0, 0] as V3); watch(q, [[0, 3]], [0.8]); },
   },
 };
