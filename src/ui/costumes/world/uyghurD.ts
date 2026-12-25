@@ -29,8 +29,8 @@ const hemAt = (th: number) => HEM + 2.5 * Math.cos((th * Math.PI) / 180) + 3 * M
 /** The short velvet vest, open at the front, ending just under the chest. */
 const VEST = new Lathe([[50, 28, 26], [60, 42, 37], [74, 49, 42], [88, 52.5, 44.5]]);
 /** The white silk scarf falling from the head over her shoulders: shorter than the Somali cape, its hem in soft waves. */
-const CAPE = new Lathe([[44, 30, 28], [56, 47, 42], [68, 58, 49], [80, 63, 52], [92, 65, 54], [104, 66, 55]]);
-const capeAt = (th: number) => 84 + 12 * Math.cos((th * Math.PI) / 180) ** 2 * (Math.cos((th * Math.PI) / 180) > 0 ? 1 : 0.4) + 3 * Math.cos((6 * th * Math.PI) / 180);
+const CAPE = new Lathe([[44, 30, 28], [56, 47, 42], [68, 58, 49], [80, 63, 52], [92, 65, 54], [104, 67, 55.5], [116, 69, 57]]);
+const capeAt = (th: number) => 96 + 12 * Math.cos((th * Math.PI) / 180) ** 2 * (Math.cos((th * Math.PI) / 180) > 0 ? 1 : 0.4) + 3 * Math.cos((6 * th * Math.PI) / 180);
 const HOOD = new Lathe([[-72, 0, 0], [-68, 27, 28, 0, -2], [-55, 49, 51, 0, -2], [-34, 61, 61, 0, -2], [0, 63, 60, 0, -2], [26, 60, 56, 0, -1], [44, 53, 49], [56, 46, 43], [64, 41, 39], [70, 35, 33], [74, 26, 25]]);
 const OPEN = oval(2, 4, 47, 47, 80), RIM = OPEN.map(([x, y]) => [(Math.asin(Math.max(-1, Math.min(1, x / HOOD.at(y).a))) * 180) / Math.PI, y] as P2);
 /** The doppa: four soft sides, tilted well over to one side, white badam (almond) on black, a gold band. */
@@ -58,20 +58,27 @@ const STANCE: Stance<SuitPose> = { deg: DEG, pose: {
 /** 1, proud: the skirt held out wide on both sides, chin up, one foot forward. */
 const PROUD: Pose = { hemL: 1, hemR: 1, w0: 10, w1: -10, s0: 2, s1: 2, a0: 150, b0: 120, u0: 36, f0: 30, a1: 30, b1: 60, u1: 36, f1: 30, roll: 2, bend: -4, bend2: -2, twist: 0, flare: 0.5, hy: -10, hr: 6, hp: 10, heel0: 0, heel1: 22, x0: 0, x1: -10, y0: 0, y1: 0, px: 0, py: -4, tall: 1.03 };
 /** 2, the empty front: two fingers lift the skirt a little at each side, chin on her chest, looking down at it. */
-const LOOK: Pose = { hemL: 0.75, hemR: 0.75, w0: 20, w1: -20, s0: 5, s1: 5, a0: 112, b0: 132, u0: 34, f0: 28, a1: 64, b1: 30, u1: 34, f1: 28, roll: -8, bend: 20, bend2: 14, twist: 8, flare: 0.2, hy: 10, hr: -10, hp: -24, heel0: 16, heel1: 0, x0: -4, x1: 4, y0: 0, y1: 0, px: 0, py: 4, tall: 0.98, brow: -0.8 };
+const LOOK: Pose = { hemL: 0.8, hemR: 0.8, w0: 24, w1: -24, s0: 6, s1: 6, a0: 135, b0: 166, u0: 34, f0: 28, a1: 45, b1: 14, u1: 34, f1: 28, roll: -6, bend: 30, bend2: 22, twist: 6, flare: 0.3, hy: 8, hr: -8, hp: -30, heel0: 16, heel1: 0, x0: -4, x1: 4, y0: 0, y1: 0, px: 0, py: 9, tall: 0.96, brow: -1 };
 /** 3, her back to us (the turned picture), so the mover holds her at rest. */
-const TURN: Pose = { ...PROUD, hp: 0, hy: 0, hr: 0, heel1: 0, x1: 0 };
+const TURN: Pose = { ...PROUD, hemL: 0, hemR: 0, flare: 0, roll: 14, bend: 0, bend2: 0, px: -24, py: 0, hp: 0, hy: 0, hr: 0, heel1: 0, x1: 0 };
 /** 4, the whirl: a wide bell, arms out, up on her toes. */
 const WHIRL: Pose = { hemL: 0, hemR: 0, w0: 0, w1: 0, s0: 0, s1: 0, a0: 178, b0: 190, u0: 38, f0: 32, a1: 2, b1: -10, u1: 38, f1: 32, roll: -6, bend: -6, bend2: -4, twist: 10, flare: 1, hy: 20, hr: -12, hp: 2, heel0: 30, heel1: 40, x0: -4, x1: 16, y0: 0, y1: -18, px: 0, py: -12, tall: 1.06 };
 /** 5, coaxing: a slight crouch, trunk upright, turned to the side, an open palm held out beside the skirt; the other hand behind her. */
-const COAX: Pose = { hemL: 0.45, hemR: 0.2, w0: -12, w1: 0, s0: 0, s1: 0, a0: 172, b0: 176, u0: 38, f0: 32, a1: 70, b1: 168, u1: 30, f1: 24, roll: 0, bend: 0, bend2: 0, twist: -24, flare: 0, hy: -20, hr: 6, hp: 14, heel0: 0, heel1: 30, x0: -14, x1: 10, y0: 0, y1: 0, px: -4, py: 7, tall: 0.95 };
+const COAX: Pose = { hemL: 0.3, hemR: 0.3, w0: -16, w1: 0, s0: 0, s1: 0, a0: 150, b0: 162, u0: 38, f0: 32, a1: 96, b1: 92, u1: 30, f1: 24, roll: 0, bend: 0, bend2: 0, twist: 0, flare: 0.3, hy: -20, hr: 18, hp: 10, heel0: 0, heel1: 0, x0: -20, x1: 20, y0: 0, y1: 0, px: -4, py: 8, tall: 1 };
 const HOLD = [PROUD, LOOK, TURN, WHIRL, COAX];
 const T0 = 0.6, STEP = 1.2, LOOP = T0 + STEP * HOLD.length + 0.8;
 const beats: Move[] = [{ at: 0, in: 0.01, feel: 'snap', to: 'rest' }, ...HOLD.map((to, i): Move => ({ at: T0 + STEP * i, in: 0.3, feel: 'soft', to })), { at: LOOP - 0.6, in: 0.5, to: 'rest' }];
 
 /** The turned (back) picture: the skirt held out wide, one foot crossed in front of the other, looking back over her shoulder. */
-const TURNED = { post: { hip: 12, chest: -10, hips: -0.06, shoulders: 0.1 }, arms: [{ s: [-36, 84, 0], e: [-58, 112, 6], h: [-80, 136, 10] }, { s: [36, 84, 0], e: [58, 112, 6], h: [80, 136, 10] }], legs: [[[-4, 138, 0], [4, 168, 4], [14, 199, 8]], [[18, 138, 0], [12, 168, 0], [-4, 199, -4]]], head: { turn: -128, tilt: -14, gaze: [-0.7, 0.1] } };
+const TURNED = { post: { hip: 12, chest: -10, hips: -0.06, shoulders: 0.1 }, arms: [{ s: [-36, 84, 0], e: [-58, 112, 6], h: [-80, 136, 10] }, { s: [36, 84, 0], e: [58, 112, 6], h: [80, 136, 10] }], legs: [[[-8, 138, 0], [-16, 168, 4], [-30, 199, 8]], [[16, 138, 0], [10, 168, 0], [2, 199, -4]]], head: { turn: -128, tilt: 4, gaze: [-0.7, 0.1] } };
 
+/** The app's brows drawn finer for her: a little shorter and thinner round their own middle (so a gap opens over the nose), in dark brown. */
+function thinBrows(svg: string, tilt = 0): string {
+  // (the skin's own colour drawn round the edge eats a little off every side: finer, and a clear gap over the nose)
+  void tilt;
+  return svg.replace(/<path d="([^"]*)" fill="#22160F"( transform="[^"]*")?\/>/g, (_m, d: string, tr = '') => `<path d="${d}" fill="#5A3826" stroke="${SKIN_FACE}" stroke-width="1.1" stroke-linejoin="round"${tr}/>`);
+}
+const SKIN_FACE = '#F5B092';
 let turnedBack = false;
 export const uyghurD: Costume = {
   id: 'uyghurD', who: { body: 1, skin: SKIN_I, hair: 0, beard: 0 }, stance: STANCE, heads: [0, 30], swaps: [15],
@@ -100,10 +107,11 @@ export const uyghurD: Costume = {
     // (hiding: up to five pressed into the side seams at different heights, half round the fold, like children behind a curtain;
     //  from behind, one peeks in bolder than the rest: the one that comes back first)
     const stack = (side: number, last = 0) => {
-      const P: [number, number, number][] = back ? (side < 0 ? [[118, 124, 0], [104, 170, 1]] : [[110, 112, 0], [122, 156, 0], [106, 190, 0]]) : (side < 0 ? [[62, 120, 0], [72, 168, 0]] : [[66, 108, 0], [60, 152, 0], [74, 186, 0]]);
-      return P.map(([t, y, b], q) => almond(side * t, y, q === P.length - 1 && last ? 58 + last : 58, 36, b ? BOLD : COOL) + dia(side * (t - 18), y - 34)).join('');
+      // (front: two slip round the sides, half seen; behind her back: three crept well onto the cloth, the bold one furthest)
+      const P: [number, number, number][] = back ? (side < 0 ? [[132, 150, 0], [180, 116, 1]] : [[224, 164, 0]]) : (side < 0 ? [[58, 152, 0], [70, 108, 0]] : [[60, 136, 0]]);
+      return P.map(([t, y, b], q) => almond(side * t, y, q === P.length - 1 && last ? 84 + last : 84, 44, b ? BOLD : COOL)).join('');
     };
-    const LAYS = [stack(-1) + stack(1), stack(-1) + stack(1) + almond(-50, 126, 58, 38, BLUSH), stack(1, 40) + stack(-1)];
+    const LAYS = [stack(-1) + stack(1), stack(1) + almond(-40, 140, 84, 46, BOLD), almond(-70, 150, 88, 50, COOL) + almond(-92, 130, 128, 40, COOL) + stack(1)];
     // (a fist that gathers the skirt pulls a fold down from it)
     const gather = [1, -1].map((s) => B.fold([[s * 64, 128], [s * 58, 160], [s * 50, hemAt(s * 50) - 2]], v, 9)).join('');
     const dressArt = (lay: number) => mass([bodyD], ATLAS, { dx: -14, dy: -5, cast: [shade, ...folds, ...folds2], over: LAYS[lay] + fill(folds.join('') + folds2.join(''), ATLAS.sh, ' fill-opacity=".42"') + line(B.ring((th) => hemAt(th) - 4.5, v), GOLD, 3.4) });
@@ -150,11 +158,11 @@ export const uyghurD: Costume = {
     const hole = HOOD.patch(RIM, v), cloth = HOOD.outline(v), shows = v.c > -0.3, D = doppa(v);
     const under = `<g opacity=".24"><path fill-rule="evenodd" d="M-200,-200H200V200H-200Z${shift(hole, 3, 6)}" fill="#6A5A8A"/></g>`;
     const folds = [[[-66, -14], [-64, 18], [-48, 44], [-20, 58]], [[64, 26], [48, 44], [28, 56]], [[150, -14], [156, 20], [150, 54]]].map((q) => HOOD.fold(q as P2[], v, 6));
-    const edge = HOOD.patch([...RIM, ...RIM.map(([t, y]) => [t * 1.1, y * 1.07 + 1] as P2).reverse()], v), inner = HOOD.patch([...RIM.filter(([, y]) => y < 52), ...RIM.filter(([, y]) => y < 52).map(([t, y]) => [t * 0.92, y * 0.95 + 2] as P2).reverse()], v);
+    const edge = HOOD.patch([...RIM, ...RIM.map(([t, y]) => [t * 1.1, y * 1.07 + 1] as P2).reverse()], v), inner = HOOD.patch([...RIM.filter(([, y]) => y < 52), ...RIM.filter(([, y]) => y < 52).map(([t, y]) => [t * 0.96, y * 0.975 + 1] as P2).reverse()], v);
     return [
       { name: 'well', svg: fill(curve(RIM.map(([t, y]) => { const p = HOOD.pt(t, y); return [v.x(p), y] as P2; }), true), '#B6A8C8'), deep: () => 20, on: 'head' },
-      { name: 'face', svg: (q) => `<g transform="translate(${n(v.s * 5)} 0)">${inside(HEAD_D, bareFace(f, v, q, under))}</g>`, deep: bareDeep(v), on: 'head', cell: 9 },
-      { name: 'under', svg: shows && inner ? fill(inner, '#FFFFFF') + `<path d="${curve(RIM.map(([t, y]) => { const p = HOOD.pt(t * 0.92, y * 0.95 + 2); return v.at(p); }), true)}" fill="none" stroke="#C9BEDB" stroke-width="1.4"/>` : '', deep: (x: number, y: number) => deepLathe(HOOD, v)(x, Math.max(y, -58)) - 0.5, on: 'head', cell: 9 },
+      { name: 'face', svg: (q) => `<g transform="translate(${n(v.s * 5)} 0)">${inside(HEAD_D, thinBrows(bareFace(f, v, q, under), q.act?.mouth === 'side' ? 22 : 0))}</g>`, deep: bareDeep(v), on: 'head', cell: 9 },
+      { name: 'under', svg: shows && inner ? fill(inner, '#FFFFFF') + `<path d="${curve(RIM.map(([t, y]) => { const p = HOOD.pt(t * 0.96, y * 0.975 + 1); return v.at(p); }), true)}" fill="none" stroke="#C9BEDB" stroke-width="1.4"/>` : '', deep: (x: number, y: number) => deepLathe(HOOD, v)(x, Math.max(y, -58)) - 0.5, on: 'head', cell: 9 },
       { name: 'hood', svg: mass([cloth], SILK, { dx: -9, dy: -7, cut: shows ? hole : undefined, cast: folds, over: (shows && edge ? mass([edge], GOLDT, { dx: -2, dy: -2 }) : '') + (shows ? `<path d="${curve(RIM.map(([t, y]) => { const p = HOOD.pt(t, y); return v.at(p); }), true)}" fill="none" stroke="${SILK.ink}" stroke-width="2.4"/>` : '') }), deep: (x: number, y: number) => deepLathe(HOOD, v)(x, Math.max(y, -58)), on: 'head', cell: 9 },
       { name: 'doppa', svg: D, deep: (x: number, y: number) => deepLathe(DOPPA, v)(x, y) + 1, on: 'cap', cell: 12 },
     ];
@@ -162,11 +170,11 @@ export const uyghurD: Costume = {
   play: {
     open: 0, loop: LOOP, base: { flare: 0, hemL: 0, hemR: 0, lay: 0, nb: 0, gath: 0 }, beats,
     faces: {
-      proud: { xp: 'happy', gaze: [0.2, -0.3], act: { mouth: 'smile', low: [0.5, 0.5], lids: { l: [0.35, 0.35], r: [0.35, 0.35], arch: 0.7 }, brow: [[2, 0, 0.6], [2, 0, 0.6]], smooth: true } },
-      look: { xp: 'happy', gaze: [-0.25, 1], act: { mouth: 'side', low: [0, 0], brow: [[6, 22, 0.7], [2, 16, 0.5]], lids: { l: [0.2, 0.2], r: [0.2, 0.2], arch: 1 }, smooth: true } },
-      call: { xp: 'happy', gaze: [-0.6, 0.2], act: { mouth: 'grin', low: [0.6, 0.6], brow: [[2, 0, 0.6], [2, 0, 0.6]], smooth: true } },
-      whirl: { xp: 'happy', gaze: [0.9, 0.2], act: { mouth: 'grin', low: [0.5, 0.5], brow: [[2, 0, 0.6], [2, 0, 0.6]], smooth: true } },
-      coax: { xp: 'kind', gaze: [-1, 0.9], act: { mouth: 'smile', low: [0.3, 0.3], lids: { l: [0.3, 0.3], r: [0.3, 0.3], arch: 0.6 }, brow: [[2, 0, 0.6], [2, 0, 0.6]], smooth: true } },
+      proud: { xp: 'happy', gaze: [0.2, -0.3], act: { mouth: 'smile', low: [0.5, 0.5], lids: { l: [0.35, 0.35], r: [0.35, 0.35], arch: 0.7 }, smooth: true } },
+      look: { xp: 'happy', gaze: [-0.25, 1], act: { mouth: 'side', low: [0, 0], smooth: true } },
+      call: { xp: 'happy', gaze: [-0.6, 0.2], act: { mouth: 'grin', low: [0.6, 0.6], smooth: true } },
+      whirl: { xp: 'happy', gaze: [0.9, 0.2], act: { mouth: 'grin', low: [0.5, 0.5], smooth: true } },
+      coax: { xp: 'happy', gaze: [-1, 0.9], act: { mouth: 'smile', low: [0.3, 0.3], lids: { l: [0.3, 0.3], r: [0.3, 0.3], arch: 0.6 }, smooth: true } },
     },
     mood: [[0, 'proud'], [T0 + STEP, 'look'], [T0 + STEP * 2, 'call'], [T0 + STEP * 3, 'whirl'], [T0 + STEP * 4, 'coax'], [LOOP - 0.6, 'proud']],
     hands: [[[0, 'flat'], [T0, 'fist'], [T0 + STEP, 'fist'], [T0 + STEP * 3, 'open'], [T0 + STEP * 4, 'open'], [LOOP - 0.6, 'flat']], [[0, 'flat'], [T0, 'fist'], [T0 + STEP, 'fist'], [T0 + STEP * 3, 'open'], [T0 + STEP * 4, 'loose'], [LOOP - 0.6, 'flat']]],
