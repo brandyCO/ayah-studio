@@ -52,7 +52,7 @@ const SHAPE = {
 const TS = { t: -1, h: [] as number[], v: [] as number[] };
 /** Adjacent links never turn more than this on each other: it is always one round, thick curve. */
 const TURN = 36;
-const TW = [44, 36, 29, 23, 18, 15, 13, 11.5, 10.5];
+const TW = [58, 42, 31, 24, 18.5, 15, 13, 11.5, 10.5];
 function trunkArt(P: P2[]): string {
   const S = soften(P, 10), m = S.length - 1, ws = S.map((_, i) => { const t = (i / m) * (TW.length - 1), k = Math.floor(t), u = t - k; return TW[k] + (TW[Math.min(TW.length - 1, k + 1)] - TW[k]) * u; });
   // (rings across it: short strokes, closer towards the tip)
@@ -122,11 +122,11 @@ const flapArt = (v: View, W: P3) => {
   // (from the side of his head at eye height up over his fist, out and down to below his hip; the fist holds its inner edge)
   // (narrow where it joins the head, wide and round at the top, its outer edge waving once, one soft lobe at the bottom; the
   // fist holds its front edge and the ear gathers into folds that fan out from the fist)
-  const P = ([[40, -44, -4], [W[0] + 6, W[1] - 54, W[2]], [W[0] + 60, W[1] - 112, W[2] + 4], [W[0] + 150, W[1] - 126, W[2] + 6], [W[0] + 214, W[1] - 84, W[2] + 6], [334, 30, 30], [322, 86, 28], [304, 116, 26], [312, 150, 24], [282, 198, 18], [226, 228, 12], [178, 214, 8], [W[0] + 40, W[1] + 70, W[2]], [W[0] + 10, W[1] + 16, W[2]], [52, 4, -4]] as P3[]).map((p) => v.at(p)), d = poly(soften(P, 14));
+  const P = ([[40, -44, -4], [W[0] + 6, W[1] - 54, W[2]], [W[0] + 60, W[1] - 112, W[2] + 4], [W[0] + 150, W[1] - 126, W[2] + 6], [W[0] + 214, W[1] - 84, W[2] + 6], [334, 30, 30], [332, 92, 28], [318, 146, 24], [282, 198, 18], [226, 228, 12], [178, 214, 8], [W[0] + 40, W[1] + 70, W[2]], [W[0] + 10, W[1] + 16, W[2]], [52, 4, -4]] as P3[]).map((p) => v.at(p)), d = poly(soften(P, 14));
   const fist = v.at([W[0] + 8, W[1] + 10, W[2]] as P3), fan = (to: P3, w: number, bend: number) => { const t = v.at(to), m: P2 = [(fist[0] + t[0]) / 2 + bend, (fist[1] + t[1]) / 2 - bend * 0.4]; return leaf(soften([fist, m, t], 6), w); };
-  const folds = [fan([300, 60, 28], 9, -6), fan([300, 150, 24], 11, 0), fan([236, 214, 12], 12, 6), fan([168, 200, 8], 8, 10)];
+  const folds = [fan([300, 60, 28], 9, -6), fan([300, 140, 24], 11, 0), fan([236, 200, 12], 12, 6), fan([168, 200, 8], 8, 10)];
   const S = soften(P.slice(0, 6), 14);
-  const B = soften([P[5], [(P[6][0] + P[7][0] + P[8][0]) / 3 + 4, (P[6][1] + P[7][1] + P[8][1]) / 3] as P2, ...P.slice(9, 12)], 18), border = 'M' + B.map((q) => q.join(',')).join('L');
+  const SP = soften(P, 14), B = soften(SP.slice(Math.round((SP.length * 3.4) / P.length), Math.round((SP.length * 10.6) / P.length)), 6), border = 'M' + B.map((q) => q.join(',')).join('L');
   const outer = fill(poly(bandPts(shiftPts(S, 4, 14), P, 30)), ROSE.sh, ' fill-opacity=".3"') + line(border, '#1E4A5C', 16) + line(border, CAPE.c, 12) + `<path d="${border}" fill="none" stroke="#EBD9B4" stroke-width="4" stroke-dasharray="6 7" stroke-linecap="round"/>` + band(S, P, 38, HIDE.c) + band(S, P, 12, HIDE.hi!);
   const lobe = v.at([270, 190, 16] as P3), top = v.at([W[0] + 130, W[1] - 90, W[2] + 6] as P3), shade = fill(poly(oval(top[0], top[1], 150, 60, 28, 0.15)), '#A8641E', ' fill-opacity=".26"'), glow = [1, 0.8, 0.6, 0.4].map((k) => fill(poly(oval(lobe[0], lobe[1], 110 * k, 72 * k, 24, 0.4)), '#F6C46A', ' fill-opacity=".16"')).join('');
   return mass([d], ROSE, { dx: -6, dy: -4, cast: folds, over: shade + glow }) + outer;
@@ -135,15 +135,16 @@ const flapArt = (v: View, W: P3) => {
  * rolled hide edge along the top rising above his head, the saffron inside, the woven teal border round the outer edge and the
  * soft lobe out to the side. His fist holds the top front corner (SAIL_GRIP). */
 const SAIL_GRIP: P3 = [150, -212, 12];
-const sailArt = (v: View) => { const o = v.at([40, -40, 0]), z = 0.78;
-  return `<g transform="translate(${o[0] * (1 - z) + 0} ${o[1] * (1 - z) + 0}) scale(${z})">` + sailBody(v) + '</g>';
+const sailArt = (v: View, d = 1, z = 0.78) => { const o = v.at([40 * d, -40, 0]);
+  return `<g transform="translate(${o[0] * (1 - z)} ${o[1] * (1 - z)}) scale(${z})">` + sailBody(v, d) + '</g>';
 };
-const sailBody = (v: View) => {
-  const P = ([[40, -40, -4], [60, -120, 4], [100, -186, 10], [SAIL_GRIP[0], SAIL_GRIP[1], 12], [214, -226, 14], [300, -216, 16], [376, -164, 18], [416, -74, 18], [414, 28, 16], [382, 120, 14], [332, 196, 12], [276, 210, 10], [236, 164, 8], [196, 104, 6], [124, 62, 2], [72, 22, 0], [48, -10, -4]] as P3[]).map((q) => v.at(q)), SP = soften(P, 16), d = poly(SP);
-  const S = soften(P.slice(0, 8), 14), B = SP.slice(Math.round((SP.length * 6) / P.length), Math.round((SP.length * 12.4) / P.length)), border = 'M' + B.map((q) => q.join(',')).join('L');
-  const fist = v.at([161, -45, 12] as P3), fan = (to: P3, w: number, bend: number) => { const t = v.at(to), m: P2 = [(fist[0] + t[0]) / 2 + bend, (fist[1] + t[1]) / 2 - bend * 0.4]; return leaf(soften([fist, m, t], 6), w); };
+const sailBody = (v: View, sd = 1) => {
+  const mm = (q: P3): P3 => [q[0] * sd, q[1], q[2]];
+  const P = ([[40, -40, -4], [60, -120, 4], [100, -186, 10], [SAIL_GRIP[0], SAIL_GRIP[1], 12], [214, -226, 14], [300, -216, 16], [376, -164, 18], [416, -74, 18], [414, 28, 16], [404, 112, 14], [360, 188, 12], [276, 210, 10], [236, 164, 8], [196, 104, 6], [124, 62, 2], [72, 22, 0], [48, -10, -4]] as P3[]).map((q) => v.at(mm(q))), SP = soften(P, 22), d = poly(SP);
+  const S = soften(P.slice(0, 8), 14), B = soften(SP.slice(Math.round((SP.length * 4.5) / P.length), Math.round((SP.length * 13) / P.length)), 6), border = 'M' + B.map((q) => q.join(',')).join('L');
+  const fist = v.at(mm(sd > 0 ? [161, -45, 12] : [96, -90, 8])), fan = (to: P3, w: number, bend: number) => { const t = v.at(mm(to)), m: P2 = [(fist[0] + t[0]) / 2 + bend, (fist[1] + t[1]) / 2 - bend * 0.4]; return leaf(soften([fist, m, t], 6), w); };
   const folds = [fan([214, -222, 14], 8, 6), fan([330, -190, 16], 9, -6), fan([410, -40, 18], 10, -8), fan([370, 120, 14], 11, -2), fan([280, 196, 10], 10, 8)];
-  const lobe = v.at([320, 130, 14] as P3), glow = [1, 0.75, 0.5].map((k) => fill(poly(oval(lobe[0], lobe[1], 120 * k, 80 * k, 24, 0.4)), '#F6C46A', ' fill-opacity=".18"')).join('');
+  const lobe = v.at(mm([320, 130, 14])), glow = [1, 0.75, 0.5].map((k) => fill(poly(oval(lobe[0], lobe[1], 120 * k, 80 * k, 24, 0.4)), '#F6C46A', ' fill-opacity=".18"')).join('');
   const outer = line(border, '#1E4A5C', 16) + line(border, CAPE.c, 12) + `<path d="${border}" fill="none" stroke="#EBD9B4" stroke-width="4" stroke-dasharray="6 7" stroke-linecap="round"/>` + band(S, P, 40, HIDE.c) + band(S, P, 12, HIDE.hi!);
   return mass([d], ROSE, { dx: -6, dy: -4, cast: folds, over: glow }) + outer;
 };
@@ -152,7 +153,7 @@ const farEarArt = (v: View) => {
   const P = ([[-40, -46, -30], [-100, -44, -34], [-150, 4, -34], [-170, 74, -32], [-162, 134, -30], [-132, 170, -28], [-84, 166, -26], [-50, 120, -22], [-34, 50, -22]] as P3[]).map((p) => v.at(p)), d = poly(soften(P, 12));
   const T = ([[-40, -46, -28], [-100, -44, -32], [-154, 20, -32], [-144, 50, -30], [-84, 42, -26], [-36, 30, -22]] as P3[]).map((p) => v.at(p)), top = poly(soften(T, 10));
   const B = soften(([[-140, 164, -28], [-84, 166, -26], [-50, 120, -22]] as P3[]).map((p) => v.at(p)), 10), border = 'M' + B.map((q) => q.join(',')).join('L');
-  const over = mass([top], HIDE, { dx: -5, dy: -6, cast: [shift(top, 2, 9)] }) + line(border, '#1E4A5C', 15) + line(border, CAPE.c, 12) + `<path d="${border}" fill="none" stroke="#EBD9B4" stroke-width="4" stroke-dasharray="6 7" stroke-linecap="round"/>`;
+  const over = mass([top], HIDE, { dx: -5, dy: -6, cast: [shift(top, 2, 9)] }); void border;
   return mass([d], HIDE, { ...lit(shadeOf(TORSO, v, 0.4), 'cloth', HIDE), dusk: WARM, over });
 };
 const TAIL: P3[] = [[0, 150, -56], [0, 164, -72], [0, 180, -78], [0, 194, -74]];
@@ -244,7 +245,7 @@ const beats: Move[] = [
   { at: STEP.d, in: 0.16, feel: 'soft', to: { x1: 0, y1: 0, roll: 0, py: 0, press: 0, ears: 0, treach: 0, hr: 0, hy: 0, px: 0 } },
   // (the round: he ducks into the cloak, peeks out, spots someone, throws it open for them, then hugs them in)
   { at: T.hide - 0.12, in: 0.12, feel: 'soft', to: { y1: -20, heel1: 16 } },
-  { at: T.hide, in: 0.34, feel: 'soft', to: { ...HIDE_, y1: 0, heel1: 0, tnt: 1, tcurl: 260, ttip: 120, py: 24, hp: -8 }, lag: leads(0, 0.05, 0.1) },
+  { at: T.hide, in: 0.34, feel: 'soft', to: { ...HIDE_, y1: 0, heel1: 0, tnt: 1, tcurl: 200, ttip: -150, py: 24, hp: -8 }, lag: leads(0, 0.05, 0.1) },
   { at: T.peek, in: 0.3, feel: 'soft', to: { ...PEEK, tnt: 0, tcurl: 0, ttip: 0 }, lag: leads(0, 0.06, 0.1) },
   { at: T.spot - 0.1, in: 0.1, feel: 'snap', to: { py: 22, press: 0.08, tall: 0.94 } },
   { at: T.spot, in: 0.16, feel: 'pop', to: { ...SPOT, y0: 0, y1: 0, heel0: 0, heel1: 0 }, lag: { ears: 0.05 } },
@@ -266,7 +267,7 @@ const beats: Move[] = [
 export const elephantA: Costume = {
   id: 'elephantA', who: { body: 0, skin: 2, hair: 1, beard: 1 }, stance: STANCE, heads: [0], swaps: [],
   film: { bg: 'F4E3BE', at: [0, -10], high: 720 },
-  own: (F) => { const [cx, gy] = puff(F); return { dust: { on: 'world', at: [cx, gy, 0] }, tnt: { on: 'world', at: [cx, gy, 0] }, blast: { on: 'world', at: PQ }, flp: { on: 'head', at: EAR_ROOT }, sail: { on: 'head', at: EAR_ROOT } }; },
+  own: (F) => { const [cx, gy] = puff(F); return { dust: { on: 'world', at: [cx, gy, 0] }, tnt: { on: 'world', at: [cx, gy, 0] }, blast: { on: 'world', at: PQ }, flp: { on: 'head', at: EAR_ROOT }, sail: { on: 'head', at: EAR_ROOT }, sail0: { on: 'head', at: [-EAR_ROOT[0], EAR_ROOT[1], EAR_ROOT[2]] } }; },
   chains(F) {
     const B = (...p: P3[]) => F.body(...p);
     return {
@@ -290,7 +291,8 @@ export const elephantA: Costume = {
       { name: 'dust', svg: dust(F), on: 'dust', placed: true, cell: 40 },
       { name: 'tail', svg: tail, on: (p) => F.onChain('tail', p), cell: 7 },
       // (his far arm stays inside the cloak all the time: only the near hand acts)
-      { name: 'farEar', svg: farEarArt(v), on: 'chest', cell: 8 },
+      { name: 'farEar', svg: farEarArt(v), on: 'chest', cell: 8, fade: 'flf' },
+      { name: 'sail0', svg: sailArt(v, -1, 0.6), on: 'sail0', cell: 8, fade: 'sf' },
       { name: 'legFar', svg: mass([D[far]], HIDE, { dx: -10, dy: -6, cast: [shift(torso, 3, 9), pinch(v, legs[far])] }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far), wrap(far),
       { name: 'body', svg: mass([torso, D[near]], HIDE, { ...lit(shadeOf(TORSO, v, 0.36), 'cloth', HIDE), cast: [shift(collarD, 3, 8), pinch(v, legs[near])], inner: bib + folds, dusk: WARM }), deep: (x, y) => trunkDeep(x, y) * (1 - soft((y - 150) / 22)) + nearLeg(x, y) * soft((y - 150) / 22), on: (p) => (p[1] < 150 ? F.trunk(p[1]) : F.leg(near, p[0], p[1])), morph: [k.breath()], cell: 6.5 }, foot(near), wrap(near),
       { name: 'collar', svg: mass([collarD], ROSE, { dx: -99, dy: 0, lit: [shift(COLLAR.outline(v), -24, 6)], cast: [headShade(f, v, F.pose, 4, 13)] }), deep: deepLathe(COLLAR, v), on: 'chest', cell: 10 },
@@ -310,8 +312,8 @@ export const elephantA: Costume = {
     ];
     void ear; void behind; void tusk;
     // (where the ears leave the head: two teal lobes behind the hood that run on into the cloak)
-    const lobe = (d: number) => ({ name: `lobe${d > 0 ? 1 : 0}`, svg: mass([new Egg([d * 66, -36, -16], [34, 58, 10], 4 * d, d * 18, 0).outline(v)], HIDE, { dx: -6, dy: -5, over: line(new Egg([d * 66, -36, -16], [34, 58, 10], 4 * d, d * 18, 0).outline(v), '#EBD9B4', 0) }), deep: () => -60, on: 'head' } as never);
-    return [lobe(-1), well, face, hood, ...front.sort((a, b) => a[0] - b[0]).flatMap((q) => q[1]), { name: 'folds', svg: rootArt(v, P) + cheek(v), deep: () => z([0, 0, 100]) + 70, on: 'head', cell: 9 } as never];
+    const lobe = (d: number) => ({ name: `lobe${d > 0 ? 1 : 0}`, svg: ((E) => mass([E], HIDE, { dx: -6, dy: -5, inner: fill(new Egg([d * 100, -46, -14], [36, 62, 8], 4 * d, d * 18, 0).outline(v), ROSE.c, ' fill-opacity=".85"') }) + line(E, HIDE.ink!, 2))(new Egg([d * 96, -46, -16], [52, 84, 10], 4 * d, d * 18, 0).outline(v)), deep: () => -60, on: 'head' } as never);
+    return [lobe(-1), well, face, hood, ...front.sort((a, b) => a[0] - b[0]).flatMap((q) => q[1]), { name: 'folds', svg: rootArt(v, P), deep: () => z([0, 0, 100]) + 70, on: 'head', cell: 9 } as never];
   },
   play: {
     open: OPEN, loop: LOOP, base: { lid: 0.2, heel0: 26, y0: -14, heel1: 30, tcurl: 0, sf: 0, tnt: 0, ttip: 0 }, beats, lag: { tail: 0.05, ears: 0.04 },
@@ -343,14 +345,14 @@ export const elephantA: Costume = {
       const by = (P: number[], w: number) => { if (w) for (let i = 0; i < 8; i++) H[i] += (P[i] - H[i]) * w; };
       by(SHAPE.reach, C.treach ?? 0); by(SHAPE.tick, C.tk ?? 0); by(SHAPE.rear, C.trear ?? 0); by(SHAPE.blow, C.tblow ?? 0);
       for (let i = 0; i < 8; i++) H[i] += ((sniff + tickle) * i) / 7 + 3 * Math.sin(t * 1.7 - i * 0.6) * (i / 7) + (C.tcurl ?? 0) * (i / 7) * (i / 7) + (C.ttip ?? 0) * Math.max(0, (i - 4) / 3);
-      for (let i = 1; i < 8; i++) H[i] = H[i - 1] + Math.max(-TURN, Math.min(TURN, H[i] - H[i - 1]));
+      const tipFree = Math.abs(C.ttip ?? 0) / 3; for (let i = 1; i < 8; i++) { const lim = TURN + (i > 4 ? tipFree : 0); H[i] = H[i - 1] + Math.max(-lim, Math.min(lim, H[i] - H[i - 1])); }
       for (let i = 1; i < 9; i++) K.trunk.bend[i] = [((H[i - 1] - (i === 1 ? TB : H[i - 2])) * Math.PI) / 180, 0];
       for (let i = 1; i < 3; i++) { K.ear0.bend[i] = [C.ears * (i === 1 ? 0.5 : 0.25), 0]; K.ear1.bend[i] = [-C.ears * (i === 1 ? 0.5 : 0.25), 0]; }
       // (laid by its own springs, one per link, a little softer towards the tip: it leads with its root and the tip follows through)
       const dt = t - TS.t; TS.t = t;
       if (!(dt > 0 && dt < 0.1)) { TS.h = H.slice(); TS.v = H.map(() => 0); }
       else for (let i = 0; i < 8; i++) { const w = 30 - i * 2.2, n = Math.max(1, Math.ceil(dt / 0.004)), h = dt / n; for (let j = 0; j < n; j++) { TS.v[i] += (w * w * (H[i] - TS.h[i]) - 2 * 0.72 * w * TS.v[i]) * h; TS.h[i] += TS.v[i] * h; } }
-      for (let i = 1; i < 8; i++) TS.h[i] = TS.h[i - 1] + Math.max(-TURN - 4, Math.min(TURN + 4, TS.h[i] - TS.h[i - 1]));
+      for (let i = 1; i < 8; i++) { const lim = TURN + 4 + (i > 4 ? Math.abs(C.ttip ?? 0) / 3 : 0); TS.h[i] = TS.h[i - 1] + Math.max(-lim, Math.min(lim, TS.h[i] - TS.h[i - 1])); }
     },
     own(q) {
       { const C = q.C as Record<string, number>, on = C.sf > 0.5, tn = C.tnt > 0.5; q.p.sf = on ? 1 : 0; q.p.tnt = tn ? 1 : 0; q.p.flf = on || tn ? 0 : 1; }
