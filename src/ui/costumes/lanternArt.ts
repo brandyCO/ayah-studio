@@ -121,6 +121,20 @@ export function leafPic(id: string, at: [number, number], U: number): Pic {
 }
 /** A line of wind going by (to the right; mirror it with the bone): thin, drawn in from nothing at its tail to round at its
  *  head, the first of a gust curling up at its head. Two colours: pale on the night sky, a soft blue-grey by day. */
+/** A spark thrown off the streak flame when it bursts: a soft four-pointed star in the flame's own colours, a warm orange rim so it
+ *  reads on the light background too (its middle at `at`). */
+export function sparkPic(id: string, at: [number, number], U: number): Pic {
+  const [x, y] = at, f = STREAK_FIRE;
+  const star = (r: number, w: number) => `M0 ${-r} C${w} ${-w} ${w} ${-w} ${r} 0 C${w} ${w} ${w} ${w} 0 ${r} C${-w} ${w} ${-w} ${w} ${-r} 0 C${-w} ${-w} ${-w} ${-w} 0 ${-r} Z`;
+  const svg = `<g transform="translate(${x} ${y}) scale(${U})">
+<path d="${star(6.4, 1.5)}" fill="#F07A12"/>
+<path d="${star(5.2, 1.15)}" fill="${f.top}"/>
+<path d="${star(3.3, 0.8)}" fill="${f.inTop}"/>
+<circle r="1.1" fill="${f.core}"/>
+</g>`; void id;
+  return { svg, box: [x - 7 * U, y - 7 * U, 14 * U, 14 * U] };
+}
+
 export function windPic(id: string, at: [number, number], U: number, curl: boolean, night: boolean): Pic {
   const [x, y] = at, col = night ? '#D7E6F7' : '#55759E', op = night ? 0.72 : 0.95;
   const d = curl ? 'M-38 3 C-22 -1 -6 5 10 1 C20 -1.6 28 -5 28 -11 C28 -16 22 -17 20.5 -13' : 'M-40 1 C-20 -2.4 4 3 34 -0.6';

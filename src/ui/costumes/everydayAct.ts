@@ -48,7 +48,7 @@ export interface Moment {
  *  the person; `far`: small and behind, paler; `reach`: how far its light falls on the person (units). `at(t)`: where its ring
  *  is (picture units), its swing (degrees), its size as it comes (0..1), how bright it is (0..~1.6, also its light on the
  *  person: param `glow{i}`) and the flash of a touch (0..1). */
-export interface Lamp { size: number; front: 0 | 1 | 2; far?: boolean; reach: number; /** A lantern (default; `at` places its ring), the streak flame (`at` places its base), or what the wind carries by (`at` places its middle; no light): a leaf, a line of air. */ kind?: 'lantern' | 'flame' | 'leaf' | 'wind'; /** A wind line that curls up at its head. */ curl?: boolean; at: (t: number) => { x: number; y: number; turn: number; grow: number; glow: number; flare: number; /** Squash and stretch on top of `grow` (a flame's flicker). */ sx?: number; sy?: number; /** Opacity of its pieces (param `fade{i}`). */ fade?: number };
+export interface Lamp { size: number; front: 0 | 1 | 2; far?: boolean; reach: number; /** A lantern (default; `at` places its ring), the streak flame (`at` places its base), or what the wind carries by (`at` places its middle; no light): a leaf, a line of air; or a spark thrown off the flame (its middle; no light). */ kind?: 'lantern' | 'flame' | 'leaf' | 'wind' | 'spark'; /** A wind line that curls up at its head. */ curl?: boolean; at: (t: number) => { x: number; y: number; turn: number; grow: number; glow: number; flare: number; /** Squash and stretch on top of `grow` (a flame's flicker). */ sx?: number; sy?: number; /** Opacity of its pieces (param `fade{i}`). */ fade?: number };
   /** Carried in the hands: drawn from `at`'s place towards where the hands are (their wrists, weighted by `hands`, moved by
    *  `dx`, `dy` picture units), by `w` (0..1). The hands land where the body takes them, so what they carry goes with them. */
   hold?: (t: number) => { hands: [number, number]; dx: number; dy: number; w: number } }
@@ -193,7 +193,7 @@ export class DayMover {
       const a = { ...q.at(t) }, hd = q.hold?.(t);
       if (hd && hd.w > 0) { const s2 = hd.hands[0] + hd.hands[1] || 1, hx = (P.hand0[9] * hd.hands[0] + P.hand1[9] * hd.hands[1]) / s2 + hd.dx, hy2 = (P.hand0[10] * hd.hands[0] + P.hand1[10] * hd.hands[1]) / s2 + hd.dy; a.x += (hx - a.x) * hd.w; a.y += (hy2 - a.y) * hd.w; }
       const Rm = grown(turned(a.turn), a.grow * (a.sx ?? 1), a.grow * (a.sy ?? 1)), gy = (q.kind === 'flame' ? -FLAME.glass : GLASS_Y) * lampUnit(q) * R.k, glass: V3 = [a.x + Rm[1] * gy, a.y + Rm[4] * gy, 0];
-      const h = a.grow * (0.82 + 0.3 * Math.min(1.6, a.glow)), fl = Math.max(0.001, a.flare);
+      const h = Math.min(1.3, a.grow * (0.82 + 0.3 * Math.min(1.6, a.glow))), fl = Math.max(0.001, a.flare);
       P[`lamp${i}`] = mat(Rm, [a.x, a.y, 0]); P[`halo${i}`] = mat(grown(turned(0), h, h), glass); P[`bloom${i}`] = mat(grown(turned(0), fl, fl), glass);
       lit[`glow${i}`] = Math.max(0, a.glow); lit[`fade${i}`] = Math.min(1, Math.max(0, a.fade ?? 1));
     });
