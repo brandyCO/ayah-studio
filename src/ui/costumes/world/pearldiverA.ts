@@ -235,12 +235,12 @@ const HUG: Pose = { a0: 172, b0: 140, f0: 40, w0: 10, a1: 214, b1: 176, f1: 40, 
 /** Flying in, stretched out flat: arms first, legs trailing. `dx` how far right of the hug. */
 const LEAP = (dx: number, dy: number): Pose => ({ a0: 186, b0: 192, f0: 46, w0: 0, a1: 196, b1: 200, f1: 46, s0: -8, s1: -8, hp: 8, hr: -4, hy: -20, hh: -4, tall: 1.07, py: 18 + dy, bend: -14, bend2: -10, heel0: 30, heel1: 40, x0: 28 + dx + 24, x1: 92 + dx + 40, y0: dy - 6, y1: dy + 10, roll: 34, px: 20 + dx, hug: 0 });
 /** Ready to spring: sunk low, arms swung back, eyes on the pearl. */
-const CROUCH = (dx: number): Pose => ({ a0: 22, b0: -10, f0: 38, w0: 0, a1: 40, b1: -50, f1: 34, s0: 6, s1: 6, hp: -8, hr: 6, hy: -24, hh: 8, tall: 0.84, py: 30, bend: 8, bend2: 6, heel0: 10, heel1: 30, x0: 28 + dx, x1: 92 + dx, y0: 0, y1: 0, roll: 16, px: 20 + dx, hug: 0, kf: 0, sore: 0, cheek: 0 });
+const CROUCH = (dx: number): Pose => ({ a0: 348, b0: 378, f0: 36, w0: 0, a1: 30, b1: 48, f1: 28, s0: 6, s1: 6, hp: -8, hr: 6, hy: -24, hh: 8, tall: 0.84, py: 30, bend: 8, bend2: 6, heel0: 10, heel1: 30, x0: 28 + dx, x1: 92 + dx, y0: 0, y1: 0, roll: 16, px: 20 + dx, hug: 0, kf: 0, sore: 0, cheek: 0 });
 const ANT: Pose = { a0: 150, b0: 205, f0: 30, w0: 0, a1: 196, b1: 222, f1: 30, s0: -4, s1: -4, hp: 4, hr: 4, hy: -20, hh: 0, tall: 0.97, py: 10, bend: 4, bend2: 2, heel0: 0, heel1: 20, x0: 28, x1: 104, roll: 0, px: 34, hug: 0 };
 const PUSH: Pose = { a0: 182, b0: 182, f0: 46, w0: -6, a1: 190, b1: 186, f1: 46, s0: -10, s1: -10, hp: 10, hr: -6, hy: -22, hh: -6, tall: 1.0, py: 14, bend: -12, bend2: -10, heel0: 0, heel1: 64, x0: 12, x1: 104, roll: 22, px: 8 };
 const STAND: Pose = { a0: 163, b0: 43, f0: 40, w0: 0, a1: 52, b1: 40, f1: 40, s0: 0, s1: 0, hp: 6, hr: -8, hy: -28, hh: -4, tall: 1.02, py: 4, bend: -4, bend2: -2, heel0: 0, heel1: 10, x0: 30, x1: 74, roll: 2, px: 24 };
-const REGRET: Pose = { a0: 178, b0: 176, f0: 44, a1: 40, b1: -10, f1: 38, s0: 6, s1: 2, hp: -2, hr: -10, hy: -32, hh: 8, tall: 0.97, py: 8, bend: 2, bend2: 2, heel0: 0, heel1: 30, x0: 8, x1: 76, roll: 10, px: 14 };
-const OPEN_ARMS: Pose = { a0: 232, b0: 262, f0: 40, a1: -110, b1: -80, s0: -10, s1: -10, hp: 8, hr: -4, hy: -26, hh: -8, tall: 1.0, py: 12, bend: -12, bend2: -8, heel0: 8, heel1: 0, x0: -18, x1: 116, roll: -14, px: 74 };
+const REGRET: Pose = { a0: 162, b0: 196, f0: 40, a1: 40, b1: -10, f1: 38, s0: 6, s1: 2, hp: -2, hr: -10, hy: -32, hh: 8, tall: 0.97, py: 8, bend: 2, bend2: 2, heel0: 0, heel1: 30, x0: 8, x1: 76, roll: 10, px: 14 };
+const OPEN_ARMS: Pose = { a0: 206, b0: 222, f0: 40, a1: -36, b1: -56, s0: -10, s1: -10, hp: 8, hr: -4, hy: -26, hh: -8, tall: 1.0, py: 12, bend: -12, bend2: -8, heel0: 8, heel1: 0, x0: -18, x1: 116, roll: -14, px: 74 };
 /** Ouch: shot straight up, the crushed foot pulled up high, both hands round it. `dx`, `dy` his place. */
 const OUCH = (dx: number, dy: number): Pose => ({ a0: 112, b0: 134, f0: 46, w0: 10, a1: 126, b1: 118, f1: 46, s0: -6, s1: -6, hp: 12, hr: 12, hy: -10, hh: -8, tall: 1.08, py: 4 + dy, bend: 10, bend2: 2, heel0: 40, heel1: 30, x0: dx - 10, x1: 40 + dx, y0: dy - 70, y1: dy, roll: -8, kf: 0, sore: 1, px: 24 + dx, hug: 0 });
 /** The tunic's hem and the rope's end come late: after each big move they swing on for about half a second
@@ -278,6 +278,7 @@ const hugBeats: Move[] = [
   { at: at(1.6), in: 0.45, feel: 'pop', to: STAND, lag: leads(0.04, 0, 0.05) },
   { at: at(1.66), in: 0.1, feel: 'soft', to: { y1: -14 } }, { at: at(1.78), in: 0.1, feel: 'snap', to: { y1: 0 } },
   // (it stops far off: he leans after it and already wishes he had not)
+  { at: at(1.95), in: 0.32, feel: 'soft', to: { a0: 162, b0: 196, f0: 40 } },
   { at: at(2.5), in: 0.36, feel: 'soft', to: REGRET, lag: leads(0.05, 0, 0.04) },
   { at: at(2.54), in: 0.1, feel: 'soft', to: { y0: -14 } }, { at: at(2.66), in: 0.12, feel: 'snap', to: { y0: 0 } },
   // (and by itself, slowly and innocently, it rolls back; he opens his arms for it, his front foot out in its way)
@@ -298,14 +299,14 @@ const hugBeats: Move[] = [
   { at: at(5.04), in: 0.14, feel: 'soft', to: HOP(24, -32, 0) },
   { at: at(5.2), in: 0.1, feel: 'snap', to: { ...HOP(32, 0, 1), tall: 0.94, py: 12 } },
   { at: at(5.32), in: 0.14, feel: 'soft', to: HOP(38, -26, 0) },
-  { at: at(5.48), in: 0.1, feel: 'snap', to: { ...HOP(42, 0, 1), tall: 0.95, py: 10 } },
-  { at: at(5.62), in: 0.3, feel: 'pop', to: { ...CROUCH(92), tall: 0.96, py: 10, bend: 0 } },
+  { at: at(5.48), in: 0.1, feel: 'snap', to: { ...HOP(32, 0, 0), tall: 0.95, py: 10 } },
+  { at: at(5.62), in: 0.3, feel: 'pop', to: { ...CROUCH(40), tall: 0.96, py: 10, bend: 0 } },
   // (and it rolls back again by itself, slowly, as if nothing happened; he sinks low and waits for it)
   { at: at(5.5), in: 0.62, feel: 'soft', to: { qx: 0 } },
   // ---- the lunge: low, then off the floor, then stretched out flat in the air at it, head first; it rocks under him
-  { at: at(5.84), in: 0.24, feel: 'soft', to: CROUCH(92), lag: leads(0.04, 0, 0.03) },
+  { at: at(5.84), in: 0.24, feel: 'soft', to: CROUCH(40), lag: leads(0.04, 0, 0.03) },
   { at: at(6.08), in: 0.08, feel: 'snap', to: { ...LEAP(82, -20), roll: 18, tall: 1.12, y0: 0, y1: -6, x0: 126, x1: 176 } },
-  { at: at(6.16), in: 0.1, feel: 'snap', to: { ...LEAP(56, -60), roll: 66, bend: 30, bend2: 24, hp: 16, hr: -48, x0: 150, x1: 214, y0: -76, y1: -64, heel0: 50, heel1: 60 } },
+  { at: at(6.16), in: 0.1, feel: 'snap', to: { ...LEAP(56, -60), roll: 66, bend: 30, bend2: 24, hp: 26, hh: -34, tall: 1.24, hr: -50, x0: 150, x1: 214, y0: -76, y1: -64, heel0: 50, heel1: 60 } },
   { at: at(6.42), in: 0.12, feel: 'snap', to: { ...HUG, py: 30, tall: 0.84, hh: 16, qx: -9, qa: -4, a0: 196, b0: 168 } },
   { at: at(6.55), in: 0.3, feel: 'pop', to: { ...HUG, qx: 4, qa: 1.5 }, lag: leads(0.02, 0, 0.05) },
   { at: at(6.85), in: 0.3, feel: 'soft', to: { qx: 0, qa: 0 } },
