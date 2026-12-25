@@ -829,8 +829,9 @@ function fire7With(R: DayRig, aim: Aim): Moment {
     beats.push(b(e + 0.12, 0.16, { ...show('t'), ...armTo(S, sh, HIPX, HIPY, { w: HIPW }), ...onHip(R, S, away, 0.55), hr: 5 * away * fc }, 'pop', lag), b(e + 0.32, 0.12, { hp: -6, [`s${sh}`]: 2 } as Pose, 'soft'));
   }
   if (who === 'woman') {
-    const open = armTo(S, sh, 58, 78, { w: -20 }), s0 = show('t');
-    beats.push(b(e + 0.12, 0.16, { ...s0, ...open, hr: 5 * S.out[n] }, 'pop', lag), b(e + 0.3, 0.09, plus(s0, { s0: -4, s1: -4, hp: -2 }), 'soft'), b(e + 0.39, 0.1, s0, 'soft'));
+    // (she brings it in close at her chest, the elbow bent, and shrugs, happy, her head tilted to you: "look what I caught")
+    const open = armTo(S, sh, 52, 74, { w: -20 }), s0 = { ...show('t'), ...arm('tw', e + 0.28, [A[0] + away * 30 * k, A[1] + 24 * k], 88), s0: -2, s1: -2, hr: 7 * S.out[n], hp: -1 };
+    beats.push(b(e + 0.12, 0.16, { ...s0, ...open }, 'pop', lag), b(e + 0.3, 0.1, plus(s0, { s0: -7, s1: -7, hp: -2 }), 'soft'), b(e + 0.4, 0.12, plus(s0, { s0: -1, s1: -1 }), 'soft'));
   }
   if (who === 'boy') {
     // (the weight staggers him most: see the catch; then he rights himself and holds it out)
@@ -846,11 +847,13 @@ function fire7With(R: DayRig, aim: Aim): Moment {
   const on = (y: number): Partial<DayFace> => ({ gaze: [0.5 * away, y] });
   const lead: DayFace[] = [F(0, 'happy'), F(0, 'happy', on(0.6)), F(0, 'happy', { smile: true, gaze: [0, 0], snap: true }), F(0, 'happy', { ...on(0.75), snap: true }), F(0, 'excited', { gaze: [0.6 * away, -0.7], snap: true }), F(0, 'excited', { gaze: [0.7 * away, -0.95], snap: true }), F(0, 'excited', { gaze: [0.6 * away, -0.15], snap: true })];
   lead.push(F(0, 'excited', { gaze: [0.6 * away, 0.55], snap: true }));
+  // (the boy laughs from the burst until his fist goes up)
+  if (who === 'boy') for (const j of [5, 6, 7]) lead[j] = F(0, 'happy', { gaze: lead[j].gaze, snap: true, act: { mouth: 'laugh' } });
   const leadAt: [number, number][] = [[0, 0], [0.06, 1], [0.27, 2], [0.37, 3], [0.5, 4], [tp - 0.03, 5], [tc - 0.16, 6], [tc + 0.01, 7]];
   const ends: Record<DayRig['who'], [DayFace[], number[]]> = {
     man: [[F(0, 'happy', { smile: true, snap: true, gaze: [0, 0] }), F(0, 'happy', { smile: true, snap: true })], [e + 0.14, e + 0.36]],
-    woman: [[F(0, 'excited', { gaze: [0, 0], snap: true }), F(0, 'happy', { smile: true, snap: true }), F(0, 'excited', { gaze: [0, 0], snap: true })], [e + 0.14, e + 0.28, e + 0.42]],
-    boy: [[F(0, 'excited', { gaze: [0.4 * away, 0.2], snap: true }), F(0, 'excited', { gaze: [0, 0], snap: true }), F(0, 'happy', { smile: true, snap: true })], [e + 0.1, e + 0.26, e + 0.42]],
+    woman: [[F(0, 'excited', { gaze: [0, 0], snap: true }), F(0, 'happy', { smile: true, snap: true }), F(0, 'happy', { gaze: [0, 0], snap: true })], [e + 0.14, e + 0.28, e + 0.42]],
+    boy: [[F(0, 'happy', { gaze: [0.4 * away, 0.2], snap: true, act: { mouth: 'laugh' } }), F(0, 'happy', { gaze: [0, 0], snap: true, act: { mouth: 'laugh' } }), F(0, 'happy', { smile: true, snap: true })], [e + 0.1, e + 0.26, e + 0.42]],
     girl: [[F(0, 'excited', { gaze: [0, 0], snap: true }), F(0, 'wink', { snap: true }), F(0, 'happy', { smile: true, snap: true })], [e + 0.14, e + 0.32, e + 0.44]],
   };
   const faces = [...lead, ...ends[who][0]], mood: [number, number][] = [...leadAt, ...ends[who][1].map((t, j): [number, number] => [t, lead.length + j])];
