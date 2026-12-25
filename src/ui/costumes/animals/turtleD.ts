@@ -31,6 +31,19 @@ const spots = (v: View) => {
   const plate = (d: number, y: number, w: number, h: number) => fill(SKULL.patch(soften([[d - w, y], [d - w * 0.55, y - h], [d + w * 0.55, y - h], [d + w, y], [d + w * 0.55, y + h], [d - w * 0.55, y + h]] as P2[], 3), v), SPOT, ' fill-opacity=".5"');
   return [plate(0, -78, 14, 9), plate(-30, -74, 12, 8), plate(30, -74, 12, 8), plate(-58, -66, 10, 8), plate(58, -66, 10, 8), plate(-90, -40, 9, 7), plate(90, -40, 9, 7), plate(-15, -96, 9, 6), plate(15, -96, 9, 6)].join('');
 };
+/** The dome's outline as one smooth egg-shaped curve (rest units, view v): its silhouette by angle from the middle, the radius
+ * smoothed round, never inside the true outline; g grows it outward. */
+function eggOf(v: View, g = 0): P2[] {
+  const pts: P2[] = [];
+  for (let th = 0; th < 360; th += 6) for (let y = -166; y <= 190; y += 6) pts.push(v.at(DOME.pt(th, y, 0)) as P2);
+  const c = pts.reduce((a, q) => [a[0] + q[0] / pts.length, a[1] + q[1] / pts.length], [0, 0]), N = 120, r = new Array(N).fill(0);
+  for (const q of pts) { const a = Math.atan2(q[1] - c[1], q[0] - c[0]), i = ((Math.round((a / (2 * Math.PI)) * N) % N) + N) % N, d = Math.hypot(q[0] - c[0], q[1] - c[1]); if (d > r[i]) r[i] = d; }
+  for (let i = 0; i < N; i++) if (!r[i]) r[i] = Math.max(r[(i + N - 1) % N], r[(i + 1) % N]);
+  let m = r.slice(); for (let k = 0; k < 5; k++) m = m.map((_, i) => { let t = 0; for (let j = -9; j <= 9; j++) t += m[(i + j + N) % N]; return t / 19; });
+  const avg = (x: number[], w: number, n: number) => { let o = x.slice(); for (let q = 0; q < n; q++) o = o.map((_, i) => { let t = 0; for (let j = -w; j <= w; j++) t += o[(i + j + N) % N]; return t / (2 * w + 1); }); return o; };
+  const lo = avg(r, 2, 2), R = avg(m.map((d, i) => Math.max(d, lo[i])), 3, 3);
+  return R.map((d, i) => { const a = (i / N) * 2 * Math.PI, q = d + g; return [c[0] + Math.cos(a) * q, c[1] + Math.sin(a) * q] as P2; });
+}
 function scutes(v: View, mid = false): string {
   const plate = (d: number, y: number, w: number, h: number) => DOME.patch(soften([[d - w, y], [d - w * 0.6, y - h], [d + w * 0.6, y - h], [d + w, y], [d + w * 0.6, y + h], [d - w * 0.6, y + h]] as P2[], 3), v);
   const P: string[] = [];
@@ -41,18 +54,19 @@ function scutes(v: View, mid = false): string {
   void P; void plate; void mid;
   const G = '#22386A', slab = (d: number, y: number, w: number, h: number) => DOME.patch(soften([[d - w, y - h * 0.35], [d - w * 0.88, y - h], [d + w * 0.88, y - h], [d + w, y - h * 0.35], [d + w, y + h * 0.35], [d + w * 0.88, y + h], [d - w * 0.88, y + h], [d - w, y + h * 0.35]] as P2[], 6), v);
   const cols: [number, number, number, number][] = [];
-  for (const d of [0]) cols.push([d, -90, 34, 46], [d, 22, 34, 62], [d, 138, 30, 46]);
-  for (const d of [-68, 68]) cols.push([d, -74, 32, 50], [d, 42, 32, 60], [d, 154, 30, 42]);
-  for (const d of [-134, 134]) cols.push([d, -50, 32, 52], [d, 60, 32, 56], [d, 160, 28, 30]);
+  for (const d of [0]) cols.push([d, -98, 34, 54], [d, 22, 34, 62], [d, 138, 30, 46]);
+  for (const d of [-68, 68]) cols.push([d, -84, 32, 60], [d, 42, 32, 60], [d, 154, 30, 42]);
+  for (const d of [-134, 134]) cols.push([d, -128, 30, 30], [d, -46, 32, 48], [d, 60, 32, 56], [d, 160, 28, 30]);
   cols.push([180, -10, 13, 90], [180, 130, 13, 50]);
   const ramp = ['#446AA6', '#4E76B2', '#5A84C0', '#6690CA', '#729CD4'], his = ['#7498CC', '#7EA2D6', '#94B8E6', '#A4C6F0', '#B0D0F4'];
   const face = (d: number, y: number) => { const a = v.at(DOME.pt(d, y, 0)), b = v.at(DOME.pt(d, y, 20)); return [b[0] - a[0], b[1] - a[1], v.z(DOME.pt(d, y, 20)) - v.z(DOME.pt(d, y, 0))]; };
   const out: string[] = [];
   for (const [d, y, w, h] of cols) {
     const n = face(d, y), l = Math.hypot(n[0], n[1], n[2]) || 1, lit = Math.max(0, Math.min(0.999, 0.5 + 0.5 * ((-n[0] - n[1] * 0.6) / l) * 1.2)), k = Math.floor(lit * 5);
-    const p = slab(d, y, w, h); out.push(fill(p, ramp[k]) + fill(shift(p, -3, -5), his[k], ' fill-opacity=".35"') + fill(p, ramp[k], ' fill-opacity=".55"') + line(p, G, 3));
+    const p = slab(d, y, w, h), top = slab(d + w * 0.05, y + h * 0.06, w * 0.93, h * 0.92), ring = slab(d + w * 0.03, y + h * 0.04, w * 0.62, h * 0.62);
+    out.push(fill(p, his[k]) + fill(top, ramp[k]) + line(ring, G, 2.2, ' stroke-opacity=".4"') + line(p, G, 3));
   }
-  return fill(DOME.outline(v), '#2A447C') + out.join('');
+  return fill(poly(eggOf(v)), '#2A447C') + out.join('');
 }
 
 // ---------- the shell alone: the closed house he arrives in and pulls back into. Drawn round the spot between his feet, on a
@@ -74,7 +88,7 @@ function house(F: Frame, shell: string, v: View) {
   // (the shell alone is one clean ring: the rim's whole outline under it, so no notch shows where the open side turns away)
   const ring: P2[] = [];
   for (let th = 0; th < 360; th += 10) for (let y = -166; y <= 190; y += 6) ring.push(v.at(DOME.pt(th, y, 5)) as P2);
-  const rimD = poly(soften(hullOf(ring), 4)), under = fill(rimD, RIM.c) + fill(rimD, RIM.sh, ' fill-opacity=".18"') + line(rimD, '#5A3C2A', 4);
+  void ring; const rimD = poly(eggOf(v, 13)), under = fill(rimD, RIM.c) + line(rimD, '#6B4A34', 2.5);
   const alone = under + shell;
   // (pulled in: the same plated shell, its open side a dark opening ringed by the warm lining, his own two eyes in it, where his
   // face comes out again)
@@ -203,7 +217,7 @@ export const turtleD: Costume = {
     const plate = TORSO.patch(soften([[-26, 66], [-30, 90], [-34, 116], [-30, 140], [-16, 154], [0, 157], [16, 154], [30, 140], [34, 116], [30, 90], [26, 66]], 7), v);
     const seams = [96, 120, 142].map((y) => fill(TORSO.patch([[-36, y - 1.6], [36, y - 1.6], [36, y + 1.6], [-36, y + 1.6]], v), '#D6A85A', ' fill-opacity=".6"')).join('') + fill(TORSO.patch([[-1.4, 70], [1.4, 70], [1.4, 152], [-1.4, 152]], v), '#D6A85A', ' fill-opacity=".45"');
     const belly = mass([plate], BELLY, { dx: -8, dy: -7, hi: 0, inner: inside(plate, seams) });
-    const lipArt = mass([LIP.outline(v)], RIM, { ...lit(shadeOf(LIP, v, 0.34), 'horn', RIM) }), domeArt = mass([DOME.outline(v)], SHELLT, { shine: fill(poly(oval(v.at([-30, -60, -150])[0], v.at([-30, -60, -150])[1], 34, 52, 24, -0.5)), '#BFD8FF', ' fill-opacity=".35"'), over: scutes(v) }); const shell = lipArt + domeArt;
+    const lipArt = mass([LIP.outline(v)], RIM, { ...lit(shadeOf(LIP, v, 0.34), 'horn', RIM) }), domeArt = mass([poly(eggOf(v))], SHELLT, { shine: fill(poly(oval(v.at([-30, -60, -150])[0], v.at([-30, -60, -150])[1], 34, 52, 24, -0.5)), '#BFD8FF', ' fill-opacity=".35"'), over: scutes(v) }); const shell = lipArt + domeArt;
     const strap = (d: number) => { const over = TORSO.patch(soften([[d * 22, 54], [d * 50, 50], [d * 86, 50], [d * 112, 56], [d * 110, 68], [d * 84, 62], [d * 50, 62], [d * 36, 60]] as P2[], 6), v), band = TORSO.patch(soften([[d * 22, 54], [d * 26, 80], [d * 30, 110], [d * 30, 138], [d * 44, 138], [d * 44, 110], [d * 40, 80], [d * 36, 54]] as P2[], 6), v), buckle = TORSO.patch([[d * 26, 102], [d * 48, 102], [d * 48, 114], [d * 26, 114]] as P2[], v), hole = TORSO.patch([[d * 31, 105], [d * 43, 105], [d * 43, 111], [d * 31, 111]] as P2[], v); return mass([over, band], STRAP, { dx: -4, dy: -3, over: fill(buckle, '#D9A441') + fill(hole, '#5A3A22') + line(buckle, '#6A4316', 2.4) }); };
     const home = F.pose.head?.gaze?.[0] !== 0.99, Hs = house(F, domeArt, v), Bk = backShell(F), far = F.far, near = F.near, trunkDeep = deepLathe(TORSO, v), nearLeg = deepEgg([22, 160, 4], [30, 60, 28], v), wraps = [0, 1].map((i) => ankleWool(k, i as 0 | 1, BELLY, { w: 21, points: 6 })), foot = (i: 0 | 1) => k.foot(i, padFoot(k, i, SEA, '#F3D7A0', { long: 0.95, cast: [shift(wraps[i].D, 2, 4)] })), wrap = (i: 0 | 1) => ({ name: `wrap${i}`, svg: wraps[i].svg, on: `cuff${i}`, cell: 40 });
     return [
