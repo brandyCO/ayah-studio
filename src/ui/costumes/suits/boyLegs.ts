@@ -28,7 +28,7 @@ export const kneelBones: Record<string, { on: string; at: V3 }> = { kneel: { on:
 /** How far his hips are from there when he sits on the floor. */
 export const SIT: P2 = [-6, 45];
 /** The bone that stays on the floor, while he kneels or (`sits`) sits there. */
-export const kneelAt = (P: Record<string, ArrayLike<number>>, sits = false) => { const D = sits ? SIT : KNEEL; P.kneel = mat([1, 0, 0, 0, 1, 0, 0, 0, 1], [D[0], D[1], 0]); };
+export const kneelAt = (P: Record<string, ArrayLike<number>>, sits = false, up = 0) => { const D = sits ? SIT : KNEEL; P.kneel = mat([1, 0, 0, 0, 1, 0, 0, 0, 1], [D[0], D[1] - up, 0]); };
 /** Where the goat's hooves press on his knee, from its top. */
 export const HOOVES = [15, -3];
 /** On one knee: `back` lies behind his sash (the knee on the floor, that foot on its toes behind him), `front` over it (the knee that is up). */
@@ -50,17 +50,17 @@ export function kneelLegs(k: Kit, F: Frame, when: Art['when']): { back: Piece[];
     ],
   };
 }
-/** Sat on the floor: both knees up and together to the side, his toes in the air. The far leg first. */
+/** Sat on the floor: both knees drawn up in front of him, together, his feet flat. The far leg first. */
 export function sitLegs(F: Frame, when: Art['when']): Piece[] {
-  const sash = SASH.outline(F.view), ON = 216 - SIT[1] / 0.817, O = (name: string, svg: string, held = 0): Art => ({ name, svg, cell: 7, when, on: ([x, y]) => { const w = held ? 1 : Math.max(soft((y - 122) / 20), soft((-x - 14) / 30)); return [['pelvis', 1 - w], ['kneel', w]]; } });
-  const near: P2[] = [[30, 134], [10, 126], [-16, 120], [-40, 109], [-57, 104], [-71, 108], [-82, 121], [-92, 136], [-96, 145], [-86, 157], [-77, 157], [-69, 147], [-59, 138], [-50, 141], [-36, 152], [-16, ON], [12, ON + 1], [27, ON - 1], [34, 150]];
-  const far = near.map(([x, y]): P2 => [x + 13, y - (x < -30 ? 13 : 6)]), d = (L: P2[]) => poly(S([...L, L[0]], 9)), egg = new Egg([-40, 130, 0], [52, 34, 30]);
-  const foot = (i: 0 | 1, x: number, y: number, turn: number) => O(`sshoe${i}`, `<g transform="translate(${x} ${y.toFixed(1)}) rotate(${turn}) translate(-7 -214)">${shoeArt(FLAT, [0, 199, 0], -84)}</g>`, 1);
-  const C: P2[][] = [[[-60, 138], [-52, 128], [-38, 122]], [[-50, 142], [-38, 136], [-24, 135]], [[-92, 143], [-82, 134], [-76, 122]], [[-78, 156], [-74, 146], [-66, 138]], [[30, 136], [16, 138], [4, 144]], [[33, 146], [20, 149], [8, 154]]];
-  const weave: P2[][] = [[[24, 142], [-10, 132], [-44, 118], [-64, 114]], [[-66, 114], [-80, 132], [-90, 150]], [[20, 152], [-14, 144], [-46, 128], [-60, 126]], [[-62, 128], [-72, 140], [-82, 154]]];
+  const sash = SASH.outline(F.view), ON = 216 - SIT[1] / 0.817, O = (name: string, svg: string, held = 0): Art => ({ name, svg, cell: 7, when, on: ([x, y]) => { const w = held ? 1 : Math.max(soft((y - 126) / 20), soft((-x - 6) / 30)); return [['pelvis', 1 - w], ['kneel', w]]; } });
+  const near: P2[] = [[30, 134], [8, 124], [-12, 109], [-30, 94], [-46, 85], [-61, 86], [-72, 97], [-78, 114], [-81, 130], [-80, 140], [-50, 141], [-46, 131], [-39, 122], [-28, 129], [-14, 146], [0, ON - 1], [16, ON + 1], [29, ON - 1], [35, 148]];
+  const FAR: P2 = [25, -7], far = near.map(([x, y]): P2 => [x + FAR[0], y + FAR[1]]), d = (L: P2[]) => poly(S([...L, L[0]], 9)), egg = new Egg([-34, 122, 0], [48, 40, 30]);
+  const foot = (i: 0 | 1, x: number, y: number) => O(`sshoe${i}`, `<g transform="translate(${x} ${(y - 216).toFixed(1)})">${shoeArt(FLAT, [0, 199, 0], -72)}</g>`, 1);
+  const C: P2[][] = [[[-40, 124], [-46, 114], [-58, 108]], [[-32, 128], [-38, 117], [-46, 106]], [[-78, 138], [-74, 126], [-76, 114]], [[-54, 140], [-58, 130], [-54, 120]], [[30, 136], [16, 137], [4, 142]], [[33, 146], [20, 149], [8, 154]]];
+  const weave: P2[][] = [[[24, 140], [-4, 124], [-30, 104], [-50, 95]], [[-52, 95], [-66, 112], [-70, 138]], [[18, 150], [-8, 134], [-30, 112], [-44, 106]], [[-46, 106], [-56, 120], [-60, 138]]];
   return [
-    foot(1, -72, ON - 18, 42), O('sband1', band([-74, 132], [-83, 143], 15), 1), O('sleg1', bag(far, new Egg([-27, 118, 0], [52, 34, 30]), C.slice(2, 3).map((c) => c.map(([x, y]): P2 => [x + 13, y - 13])), [shift(d(near), 4, -4), shift(sash, 0, 8)], [])),
-    foot(0, -88, ON - 11, 52), O('sband0', band([-86, 144], [-96, 155], 16), 1), O('sleg0', bag(near, egg, C, [shift(sash, -4, 8), shift(sash, 3, 7)], weave)),
+    foot(1, -66 + FAR[0], ON - 5), O('sband1', band([-65 + FAR[0], 130], [-66 + FAR[0], 142], 17), 1), O('sleg1', bag(far, new Egg([-9, 115, 0], [48, 40, 30]), [], [shift(d(near), 5, -3), shift(sash, 0, 8)], [weave[0].map(([x, y]): P2 => [x + FAR[0], y + FAR[1]])])),
+    foot(0, -66, ON), O('sband0', band([-65, 137], [-66, 149], 17), 1), O('sleg0', bag(near, egg, C, [shift(sash, 4, 7)], weave)),
   ];
 }
 /** Where the laces come out of that shoe, on him as he stands. */

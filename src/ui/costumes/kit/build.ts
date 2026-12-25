@@ -140,9 +140,9 @@ export const acting = (cx: number) => [
 /** Where the mouth is across the picture, his head turned `deg`. */
 export const mouthAt = (deg: number) => -4 + (9 * (deg + 2)) / 32;
 
-/** A face by its name, `name/half` and `name/shut` made from it. */
+/** A face by its name, `name/half` and `name/shut` made from it (unless the costume draws that one itself). */
 export function faceOf(P: Play, name: string): Face {
-  const [n, way] = name.split('/'), q = P.faces[n]; if (!q) throw new Error(`no face ${n}`); if (!way) return q;
+  const own = P.faces[name], [n, way] = name.split('/'), q = P.faces[n]; if (own) return own; if (!q) throw new Error(`no face ${n}`); if (!way) return q;
   const k = way === 'shut' ? 0.72 : 0.42; return { ...q, act: { ...q.act, lids: { l: [k, k], r: [k, k], ...(way === 'shut' ? { arch: -0.35, shut: true } : {}) } } };
 }
 

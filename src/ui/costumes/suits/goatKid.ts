@@ -88,7 +88,7 @@ const BONES: Record<string, V3> = { rump: HIP, chest: WAIST, neck: NECK, head: P
 export const goatBones = (): Record<string, { on: string; at: V3 }> => Object.fromEntries(Object.entries(BONES).map(([k, v]) => [`g_${k}`, { on: 'world', at: v }]));
 
 /** How it holds itself. `at`: the middle of its body in the picture; angles in degrees, a positive one lifts its front (`up`), its neck, its chin. */
-export interface Goat { at: P2; /** 1: it looks to the right. */ way: 1 | -1; up: number; /** Its back: rounded (positive) or hollow. */ arch?: number; neck?: number; head?: number; /** Where each hoof is, in the picture (near front, far front, near hind, far hind). */ hoof: P2[]; /** How each hoof is tipped (its toe down). */ tip?: number[]; /** Its ears: 1 up and forward, 0 out to the sides, -1 hanging, each. */ ears?: [number, number]; tail?: number; eye?: GoatEye; /** Its body pressed together (0.9) or stretched (1.1). */ tall?: number; size?: number }
+export interface Goat { at: P2; /** 1: it looks to the right, -1 to the left; in between it is turning round. */ way: number; up: number; /** Its back: rounded (positive) or hollow. */ arch?: number; neck?: number; head?: number; /** Where each hoof is, in the picture (near front, far front, near hind, far hind). */ hoof: P2[]; /** How each hoof is tipped (its toe down). */ tip?: number[]; /** Its ears: 1 up and forward, 0 out to the sides, -1 hanging, each. */ ears?: [number, number]; tail?: number; eye?: GoatEye; /** Its body pressed together (0.9) or stretched (1.1). */ tall?: number; size?: number }
 export function goatAt(q: Now, g: Goat): void {
   const { P, p } = q, k = g.size ?? 0.66, [X, Y] = g.at, tall = g.tall ?? 1, wide = 1 / Math.sqrt(tall), out = (n: string, M: Mat) => { P[`g_${n}`] = mat(mul([g.way, 0, 0, 0, 1, 0, 0, 0, 1], M), [X + g.way * M[9], Y + M[10], 0]); }, R = (deg: number, a = 1, b = 1) => mul(turn(-deg), [k * a, 0, 0, 0, k * b, 0, 0, 0, 1]);
   p.gs = g.way > 0 ? 1 : 0; p.ge = GOAT_EYES.indexOf(g.eye ?? 'open');
@@ -98,7 +98,7 @@ export function goatAt(q: Now, g: Goat): void {
   // (the near ear is drawn pointing back, the far one forward: up is the other way round for them)
   out('ear0', mat(R(tip - e0 * 48), place(head, POLL, EARS[0]))); out('ear1', mat(R(tip + e1 * 42), place(head, POLL, EARS[1]))); out('tail', mat(R(g.up * 0.6 - (g.tail ?? 0)), place(rump, HIP, DOCK)));
   LEG.forEach((l, i) => {
-    const fore = i < 2, H = place(fore ? chest : rump, fore ? WAIST : HIP, l[0]), foot: V3 = [(g.hoof[i][0] - X) * g.way, g.hoof[i][1] - Y, 0], t = -(g.tip?.[i] ?? 0), F = mat(R(t), add(foot, [Math.sin(t * D) * -HIGH * k, -Math.cos(t * D) * HIGH * k, 0]));
+    const fore = i < 2, H = place(fore ? chest : rump, fore ? WAIST : HIP, l[0]), foot: V3 = [(g.hoof[i][0] - X) / g.way, g.hoof[i][1] - Y, 0], t = -(g.tip?.[i] ?? 0), F = mat(R(t), add(foot, [Math.sin(t * D) * -HIGH * k, -Math.cos(t * D) * HIGH * k, 0]));
     const l1 = Math.hypot(l[1][0] - l[0][0], l[1][1] - l[0][1]) * k, l2 = Math.hypot(l[2][0] - l[1][0], l[2][1] - l[1][1]) * k, J = joint(H, foot, l1 * 1.02, l2 * 1.02, BEND[i]), thick = (B: Mat): Mat => mat(mul(B, [k, 0, 0, 0, 1, 0, 0, 0, 1]), [B[9], B[10], B[11]]);
     out(`up${i}`, thick(limb(l[0], l[1], H, J))); out(`low${i}`, thick(limb(l[1], l[2], J, foot))); out(`hoof${i}`, F);
   });
