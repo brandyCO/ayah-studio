@@ -147,16 +147,46 @@ const HTONE: Tone = { c: SKIN.c, sh: SKIN.sh, op: 0.95, ink: SKIN.ink, inkW: 1.5
 
 // ---------- the key poses, held long enough to look at
 const T = { hug: 1.5, shove: 3.0, push: 4.5, end: 6 };
-const WAVE: Pose = { a0: 178, b0: 164, f0: 46, w0: 20, a1: -64, b1: -104, w1: 0, s0: -4, s1: -12, hp: 4, hr: -12, hy: -14, hh: -6, tall: 1.09, py: -10, bend: -6, bend2: -6, roll: -14, px: 10, heel0: 30, heel1: 20, x0: 2, x1: 34, y0: 0, y1: -38, twist: 0, qx: 0, qy: 0 };
-const HUG: Pose = { a0: 172, b0: 224, f0: 44, w0: 20, a1: 210, b1: 186, f1: 50, s0: 4, s1: 6, hp: -4, hr: -30, hy: -20, hh: 8, tall: 0.92, py: 18, bend: 8, bend2: 8, heel0: 10, heel1: 30, x0: 0, x1: 44, y0: 0, y1: -46, twist: 0, roll: -40, px: 22, qx: 16, qy: 0 };
-const SHOVE: Pose = { a0: 192, b0: 188, f0: 52, w0: -14, a1: 198, b1: 192, f1: 52, w1: -14, s0: -6, s1: -8, hp: 34, hr: -4, hy: -30, hh: 14, tall: 1.0, py: 20, bend: -8, bend2: -8, heel0: 0, heel1: 56, x0: 30, x1: 88, y0: 0, y1: 0, twist: 0, roll: -30, px: 64, qx: 0, qy: 0 };
-const PUSH: Pose = { a0: 180, b0: 178, f0: 52, w0: -10, a1: 30, b1: 132, f1: 40, w1: 0, s0: -8, s1: -6, hp: 14, hr: 12, hy: 30, hh: -6, tall: 1.06, py: -2, bend: 10, bend2: 8, heel0: 40, heel1: 0, x0: 10, x1: 70, y0: 0, y1: 0, twist: 26, roll: 12, px: 62, qx: -10, qy: 0 };
+const WAVE: Pose = { a0: 178, b0: 164, f0: 46, w0: 20, a1: -64, b1: 256, w1: 0, s0: -4, s1: -12, hp: 4, hr: -12, hy: -14, hh: -6, tall: 1.09, py: -10, bend: -6, bend2: -6, roll: -14, px: 10, heel0: 30, heel1: 20, x0: 2, x1: 34, y0: 0, y1: -38, twist: 0, qx: 0, qy: 0 };
+const HUG: Pose = { a0: 172, b0: 224, f0: 44, w0: 20, a1: -150, b1: 186, f1: 50, s0: 4, s1: 6, hp: -4, hr: -30, hy: -20, hh: 8, tall: 0.92, py: 18, bend: 8, bend2: 8, heel0: 10, heel1: 30, x0: 0, x1: 44, y0: 0, y1: -46, twist: 0, roll: -40, px: 22, qx: 16, qy: 0 };
+const SHOVE: Pose = { a0: 192, b0: 188, f0: 52, w0: -14, a1: -162, b1: 192, f1: 52, w1: -14, s0: -6, s1: -8, hp: 34, hr: -4, hy: -30, hh: 14, tall: 1.0, py: 20, bend: -8, bend2: -8, heel0: 0, heel1: 56, x0: 30, x1: 88, y0: 0, y1: 0, twist: 0, roll: -30, px: 64, qx: 0, qy: 0 };
+const PUSH: Pose = { a0: 180, b0: 178, f0: 52, w0: -10, a1: -330, b1: 132, f1: 40, w1: 0, s0: -8, s1: -6, hp: 14, hr: 12, hy: 30, hh: -6, tall: 1.06, py: -2, bend: 10, bend2: 8, heel0: 40, heel1: 0, x0: 10, x1: 70, y0: 0, y1: 0, twist: 26, roll: 12, px: 62, qx: -10, qy: 0 };
+// The film (the stills are its key poses): he is proud of his pearl and cannot leave it alone; the pearl has a will of its own.
+// Hips lead every push (the arms come 0.06 s later); the feet slip and step.
+const F_ = { hug: 1.5, wind: 2.65, shove: 2.95, slip: 3.65, back: 4.2, land: 4.55, dig: 5.2, plant: 5.5, heave: 6.0, step: 6.25, shoo: 6.95, comes: 7.75, hug2: 8.55, wave: 9.75, end: 10.4 };
+/** The hem comes late: after each big move it swings on for about half a second (`hem` > 0 pushes it to his back). Pure in time. */
+const HEM_EVENTS: [number, number][] = [[0.05, -0.5], [F_.hug, -0.8], [F_.shove, -1], [F_.slip, 0.5], [F_.back, 1.2], [F_.dig, -0.9], [F_.heave, -1], [F_.shoo, 0.6], [F_.hug2, -0.8], [F_.wave, 0.5]];
+function hemAt(t: number): number {
+  let r = 0;
+  for (const [te, A] of HEM_EVENTS) for (const d of [t - te, t - te + F_.end]) if (d > 0.12 && d < 1.8) { const e = d - 0.12; r += A * Math.exp(-e / 0.2) * Math.sin((2 * Math.PI * e) / 0.46 + 0.35) / Math.sin(0.95); }
+  return Math.max(-1.4, Math.min(1.4, r));
+}
+const HEM_LAG = { by: 'hem', d: (_p: V3, _x: number, y: number): V3 => { const q = soft((y - 128) / 26); return [7 * q, -1.6 * q * q, 0]; } };
+const LEAD = { a0: 0.06, a1: 0.06, b0: 0.08, b1: 0.08, hy: 0.05, hp: 0.05 };
 const beats: Move[] = [
-  { at: 0.05, in: 0.2, feel: 'soft', to: WAVE },
-  { at: T.hug, in: 0.3, feel: 'soft', to: HUG },
-  { at: T.shove, in: 0.3, feel: 'soft', to: SHOVE },
-  { at: T.push, in: 0.3, feel: 'soft', to: PUSH },
-  { at: T.end, in: 0.4, feel: 'soft', to: 'rest' },
+  { at: 0.05, in: 0.4, feel: 'pop', to: WAVE },
+  { at: F_.hug, in: 0.35, feel: 'soft', to: HUG },
+  // (wind up: sinks into the hips, the pearl not moving yet)
+  { at: F_.wind, in: 0.26, feel: 'soft', to: { ...SHOVE, roll: -20, py: 20, tall: 0.96, px: 72, x0: 44, y0: -16, x1: 84, hp: 20 } },
+  // (the shove: heavier than he thought, it barely gives)
+  { at: F_.shove, in: 0.22, feel: 'pop', to: { ...SHOVE, qx: -6, px: 58, x0: 30, y0: 0 }, lag: LEAD },
+  // (his back foot slips out behind him)
+  { at: F_.slip, in: 0.14, feel: 'snap', to: { x1: 106, py: 28, roll: -36, heel1: 70 } },
+  // (it rolls back at him: pushed up and back, the front foot lifts)
+  { at: F_.back, in: 0.3, feel: 'pop', to: { ...SHOVE, qx: 40, px: 106, roll: -10, bend: -2, bend2: -2, tall: 1.04, py: 8, x0: 70, x1: 120, y0: -30, heel0: 20, heel1: 30, hp: 4, hy: -14 } },
+  { at: F_.land, in: 0.16, feel: 'snap', to: { x0: 80, y0: 0, py: 14, heel0: 0 } },
+  // (digs in again: hips first, low)
+  { at: F_.dig, in: 0.3, feel: 'soft', to: { ...SHOVE, qx: 12, px: 76, roll: -34, bend: -10, bend2: -10, x0: 52, x1: 96, y1: -20, py: 24 }, lag: LEAD },
+  { at: F_.plant, in: 0.14, feel: 'snap', to: { x1: 104, y1: 0, heel1: 60 } },
+  // (the heave: the pearl gives way and rolls off; he steps after it)
+  { at: F_.heave, in: 0.26, feel: 'pop', to: { ...SHOVE, qx: -26, px: 44, roll: -26, x0: 26, y0: -22, x1: 92 }, lag: LEAD },
+  { at: F_.step, in: 0.16, feel: 'snap', to: { x0: 14, y0: 0, x1: 76, heel1: 40 } },
+  // (proud: one hand on it, the other on his hip)
+  { at: F_.shoo, in: 0.36, feel: 'soft', to: { ...PUSH, qx: -30, px: 32, x0: -20, x1: 40, y1: -18 } },
+  // (it rolls slowly back to him by itself, and he cannot help hugging it)
+  { at: F_.comes, in: 0.75, feel: 'drift', to: { ...PUSH, qx: 0, px: 62, roll: 4, hy: 10, hp: 6, y1: 0 } },
+  { at: F_.hug2, in: 0.4, feel: 'pop', to: HUG },
+  { at: F_.wave, in: 0.5, feel: 'soft', to: 'rest', near: true },
 ];
 
 export const pearldiverC: Costume = {
@@ -174,7 +204,7 @@ export const pearldiverC: Costume = {
       ...hand(1, 1), ...sleeve(1), ...end(1),
       { name: 'pearl', svg: pearlArt(), on: 'pearlB', cell: 60, placed: true },
       t.leg(t.far), foot(k, t.far), t.leg(t.near), foot(k, t.near),
-      { name: 'shirt', svg: shirt(k, f), on: (p) => F.trunk(p[1]), deep: dS, morph: [k.breath()], cell: 8 },
+      { name: 'shirt', svg: shirt(k, f), on: (p) => F.trunk(p[1]), deep: dS, morph: [k.breath(), HEM_LAG], cell: 8 },
       { name: 'cord', svg: cord(k), on: (p) => F.trunk(p[1]), deep: dS, cell: 12 },
       { name: 'belt', svg: belt(k), on: (p) => F.trunk(p[1]), deep: deepLathe(BELT, v), cell: 9 },
       { name: 'knot', svg: knot(k) || undefined, on: (p) => F.trunk(p[1]), deep: deepLathe(BELT, v), cell: 20 },
@@ -190,17 +220,19 @@ export const pearldiverC: Costume = {
     ];
   },
   play: {
-    open: 0, loop: T.end + 0.6, base: { qx: 0, qy: 0 }, beats,
+    open: 0, loop: F_.end, base: { ...Object.fromEntries(Object.entries(WAVE).filter(([c]) => !/^[abfwu][01]$/.test(c))), qx: 0, qy: 0 }, beats,
     faces: {
       proud: { xp: 'happy', gaze: [0.3, 0], act: { mouth: 'cheer' } },
       bliss: { xp: 'happy', gaze: [0, 0], act: { mouth: 'smile', lids: { l: [1, 1], r: [1, 1], arch: 1, shut: true } } },
       push: { xp: 'happy', gaze: [-1, 0.7], act: { mouth: 'grit', lids: { l: [1, 1], r: [1, 1], arch: 0, shut: true }, low: [0.7, 0.7] } },
       shoo: { xp: 'happy', gaze: [0.6, 0], act: { mouth: 'part' } },
+      oops: { xp: 'wow', gaze: [0.6, 0.6], act: { mouth: 'gasp' } },
+      wow: { xp: 'wow', gaze: [-0.8, 0.2], act: { mouth: 'gasp' } },
     },
-    mood: [[0, 'proud'], [T.hug - 0.2, 'bliss'], [T.shove - 0.2, 'push'], [T.push - 0.2, 'shoo'], [T.end, 'proud']],
-    hands: [[[0, 'cup'], [T.push - 0.2, 'flat'], [T.push + 0.6, 'cup']], [[0, 'open'], [T.hug - 0.2, 'cup'], [T.push - 0.1, 'fist'], [T.end, 'open']]],
-    own(q: Now) { const { P, C } = q; P.pearlB = mat(turned(0), [PC[0] + (C.qx ?? 0), PC[1] + (C.qy ?? 0), 0]); },
+    mood: [[0, 'proud'], [F_.hug - 0.2, 'bliss'], [F_.wind, 'push'], [F_.slip - 0.04, 'oops'], [F_.back - 0.04, 'wow'], [F_.dig - 0.1, 'push'], [F_.shoo - 0.1, 'shoo'], [F_.comes + 0.1, 'wow'], [F_.hug2 - 0.1, 'bliss'], [F_.wave - 0.1, 'proud'], [F_.end, 'proud']],
+    hands: [[[0, 'cup'], [F_.shoo - 0.1, 'flat'], [F_.hug2 - 0.2, 'cup']], [[0, 'open'], [F_.hug - 0.2, 'cup'], [F_.shoo - 0.1, 'fist'], [F_.hug2 - 0.2, 'cup'], [F_.wave - 0.1, 'open']]],
+    own(q: Now) { const { P, C } = q; q.p.hem = hemAt(q.t % F_.end); P.pearlB = mat(turned(0), [PC[0] + (C.qx ?? 0), PC[1] + (C.qy ?? 0), 0]); },
   },
-  film: { bg: '86CFC6', at: [-40, 70], high: 560 },
+  film: { bg: '86CFC6', at: [-14, 84], high: 480 },
 };
 void soft; void deepEgg;
