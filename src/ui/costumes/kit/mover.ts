@@ -66,6 +66,7 @@ export class SuitMover {
   private stands(t: number): Shot { const { from = 29.62, speed = 0.72 } = this.play.unrest ?? {}, W = (u: number) => shot(this.wait, Math.max(0, u), this.base), T = this.clock(t) - this.open, b = W(from + T * speed); return T > this.loop - 1 ? mixShot(b, W(from + (T - this.loop) * speed), soft(T - this.loop + 1)) : b; }
   private breath(t: number) { const p = ((((t * (this.play.breaths ?? 3)) / this.loop) % 1) + 1) % 1; return p < 0.38 ? soft(p / 0.38) : p < 0.46 ? 1 : p < 0.94 ? 1 - soft((p - 0.46) / 0.48) : 0; }
   to(t: number) {
+    if (this.open) t = Math.max(t, 0.012); // (an opening's own values stand from its first beat on, at 0.001: at 0 he would flash up as he stands)
     if (!this.was || t < this.now) { this.was = null; for (const k in this.ch) this.ch[k].reset(); this.now = this.open ? Math.max(0, t - 3) - 1 / 60 : t - 3; this.step(1 / 60); }
     while (this.now < t - 1e-6) this.step(Math.min(1 / 60, t - this.now));
     return this.moved;
