@@ -229,20 +229,35 @@ const beats: Move[] = [
 ];
 
 // ---------- "can't let go": he shoves the pearl away, it rolls back by itself onto his toes, he grabs it again
-const HO = 1.9, HL = 8.9, at = (u: number) => HO + u;
+const HO = 1.9, HL = 9.7, at = (u: number) => HO + u;
 /** The hug (the still). Every hug moment returns to exactly this, so the drawn shoulder, folds and fingertips fit. */
 const HUG: Pose = { a0: 172, b0: 140, f0: 40, w0: 10, a1: 214, b1: 176, f1: 40, s0: 4, s1: 6, hp: -6, hr: -14, hy: -26, hh: 10, tall: 0.9, py: 18, bend: -10, bend2: -8, heel0: 0, heel1: 50, y0: 0, y1: 0, x0: 28, x1: 92, roll: 12, px: 20, hug: 1, qx: 0, qy: 0, qa: 0 };
 /** Flying in, stretched out flat: arms first, legs trailing. `dx` how far right of the hug. */
 const LEAP = (dx: number, dy: number): Pose => ({ a0: 186, b0: 192, f0: 46, w0: 0, a1: 196, b1: 200, f1: 46, s0: -8, s1: -8, hp: 8, hr: -4, hy: -20, hh: -4, tall: 1.07, py: 18 + dy, bend: -14, bend2: -10, heel0: 30, heel1: 40, x0: 28 + dx + 24, x1: 92 + dx + 40, y0: dy - 6, y1: dy + 10, roll: 34, px: 20 + dx, hug: 0 });
 /** Ready to spring: sunk low, arms swung back, eyes on the pearl. */
-const CROUCH = (dx: number): Pose => ({ a0: 44, b0: 52, f0: 40, w0: 0, a1: 38, b1: 50, f1: 40, s0: 6, s1: 6, hp: -8, hr: 6, hy: -24, hh: 8, tall: 0.84, py: 30, bend: 8, bend2: 6, heel0: 10, heel1: 30, x0: 28 + dx, x1: 92 + dx, y0: 0, y1: 0, roll: 16, px: 20 + dx, hug: 0, kf: 0, sore: 0 });
+const CROUCH = (dx: number): Pose => ({ a0: 22, b0: -10, f0: 38, w0: 0, a1: 14, b1: -20, f1: 38, s0: 6, s1: 6, hp: -8, hr: 6, hy: -24, hh: 8, tall: 0.84, py: 30, bend: 8, bend2: 6, heel0: 10, heel1: 30, x0: 28 + dx, x1: 92 + dx, y0: 0, y1: 0, roll: 16, px: 20 + dx, hug: 0, kf: 0, sore: 0 });
 const ANT: Pose = { a0: 150, b0: 205, f0: 30, w0: 0, a1: 196, b1: 222, f1: 30, s0: -4, s1: -4, hp: 4, hr: 4, hy: -20, hh: 0, tall: 0.97, py: 10, bend: 4, bend2: 2, heel0: 0, heel1: 20, x0: 28, x1: 104, roll: 0, px: 34, hug: 0 };
 const PUSH: Pose = { a0: 182, b0: 182, f0: 46, w0: -6, a1: 190, b1: 186, f1: 46, s0: -10, s1: -10, hp: 10, hr: -6, hy: -22, hh: -6, tall: 1.0, py: 14, bend: -12, bend2: -10, heel0: 0, heel1: 64, x0: 12, x1: 104, roll: 22, px: 8 };
 const STAND: Pose = { a0: 163, b0: 43, f0: 40, w0: 0, a1: 52, b1: 40, f1: 40, s0: 0, s1: 0, hp: 6, hr: -8, hy: -28, hh: -4, tall: 1.02, py: 4, bend: -4, bend2: -2, heel0: 0, heel1: 10, x0: 30, x1: 74, roll: 2, px: 24 };
-const REGRET: Pose = { a0: 178, b0: 176, f0: 44, a1: 70, b1: 82, s0: 6, s1: 2, hp: -2, hr: -10, hy: -32, hh: 8, tall: 0.97, py: 8, bend: 2, bend2: 2, heel0: 0, heel1: 30, x0: 8, x1: 76, roll: 10, px: 14 };
-const OPEN_ARMS: Pose = { a0: 196, b0: 236, f0: 40, a1: 214, b1: 252, s0: -8, s1: -8, hp: 8, hr: -2, hy: -26, hh: -6, tall: 1.04, py: 2, bend: -6, bend2: -4, heel1: 30, x0: 26, x1: 88, roll: 4, px: 22 };
+const REGRET: Pose = { a0: 178, b0: 176, f0: 44, a1: 40, b1: -10, f1: 38, s0: 6, s1: 2, hp: -2, hr: -10, hy: -32, hh: 8, tall: 0.97, py: 8, bend: 2, bend2: 2, heel0: 0, heel1: 30, x0: 8, x1: 76, roll: 10, px: 14 };
+const OPEN_ARMS: Pose = { a0: 232, b0: 262, f0: 40, a1: -110, b1: -80, s0: -10, s1: -10, hp: 8, hr: -4, hy: -26, hh: -8, tall: 1.0, py: 12, bend: -12, bend2: -8, heel0: 8, heel1: 0, x0: -18, x1: 116, roll: -14, px: 74 };
 /** Ouch: shot straight up, the crushed foot pulled up high, both hands round it. `dx`, `dy` his place. */
 const OUCH = (dx: number, dy: number): Pose => ({ a0: 112, b0: 134, f0: 46, w0: 10, a1: 126, b1: 118, f1: 46, s0: -6, s1: -6, hp: 12, hr: 12, hy: -10, hh: -8, tall: 1.08, py: 4 + dy, bend: 10, bend2: 2, heel0: 40, heel1: 30, x0: dx - 10, x1: 40 + dx, y0: dy - 70, y1: dy, roll: -8, kf: 0, sore: 1, px: 24 + dx, hug: 0 });
+/** The tunic's hem and the rope's end come late: after each big move they swing on for about half a second
+ *  (`hem` = how far the hem is pushed to the right, his back; below 0 to the left). Pure in time. */
+const HEM_EVENTS: [number, number][] = [[1.05, -1], [at(1.05), 0.6], [at(4.6), 0.9], [at(4.92), -0.4], [at(5.2), -0.4], [at(5.48), -0.4], [at(5.62), -0.5], [at(6.14), 1], [at(6.42), -1.1], [at(8.3), 0.4]];
+function hemAt(t: number): number {
+  let v = 0;
+  for (const [te, A] of HEM_EVENTS) { const d = t - te; if (d > 0 && d < 1.6) v += A * Math.exp(-d / 0.22) * Math.sin((2 * Math.PI * d) / 0.5 + 0.35) / Math.sin(0.35 + 0.6); }
+  return Math.max(-1.4, Math.min(1.4, v));
+}
+const HEM_LAG = { by: 'hem', d: (_p: V3, _x: number, y: number): V3 => { const q = soft((y - 120) / 40); return [16 * q, -4 * q * q, 0]; } };
+/** Where the pearl stops on his front toes. */
+const QTOE = -34;
+/** One leg, seen from the side: the sore foot pulled up behind him, the near hand round its ankle, the far arm rowing
+ *  (`row` 0 forward and up, 1 back). `dx`, `dy` his place (dy below 0: in the air). */
+const HOP = (dx: number, dy: number, row: 0 | 1): Pose => ({ a1: 18, b1: 4, f1: 44, w1: 0, a0: row ? 110 : 210, b0: row ? 170 : 240, f0: 40, s0: -2, s1: -4, hp: 6, hr: 10, hy: -12, hh: -6, tall: 1.02,
+  py: 6 + dy, bend: 8, bend2: 4, heel0: 20, heel1: 30, x0: 38 + dx, y0: dy, x1: 146 + dx, y1: dy - 58, roll: 14, px: 30 + dx, hug: 0, sore: 0 });
 const LOOKL: Pose = { hy: -44, hr: -18, hp: -8, hh: 14 }, LOOKR: Pose = { hy: 0, hr: -10, hp: -4, hh: 4 };
 const SQUEEZE: Pose = { heel0: 26, heel1: 70, s0: 10, s1: 12, hy: -22, hr: -20, hp: -8, hh: 14, b0: 136, b1: 172 };
 const hugBeats: Move[] = [
@@ -265,36 +280,46 @@ const hugBeats: Move[] = [
   // (it stops far off: he leans after it and already wishes he had not)
   { at: at(2.5), in: 0.36, feel: 'soft', to: REGRET, lag: leads(0.05, 0, 0.04) },
   { at: at(2.54), in: 0.1, feel: 'soft', to: { y0: -14 } }, { at: at(2.66), in: 0.12, feel: 'snap', to: { y0: 0 } },
-  // (and by itself, slowly and innocently, it rolls back; he opens his arms for it; it rolls onto his toes)
-  { at: at(3.1), in: 1.05, feel: 'soft', to: { qx: 22 } },
+  // (and by itself, slowly and innocently, it rolls back; he opens his arms for it, his front foot out in its way)
+  { at: at(3.1), in: 1.0, feel: 'soft', to: { qx: QTOE } },
   { at: at(3.35), in: 0.4, feel: 'pop', to: OPEN_ARMS, lag: leads(0.04, 0, 0.04) },
   { at: at(3.4), in: 0.1, feel: 'soft', to: { y1: -12 } }, { at: at(3.52), in: 0.1, feel: 'snap', to: { y1: 0 } },
-  { at: at(4.1), in: 0.07, feel: 'snap', to: { qy: -6, tall: 0.95, py: 10, hh: 4 } },
-  { at: at(4.2), in: 0.13, feel: 'snap', to: { ...OUCH(4, -46), sore: 0, a0: 248, b0: 236, a1: 282, b1: 268, y0: -40, x0: -6, tall: 1.14 }, lag: leads(0, 0.02, 0.03) },
-  { at: at(4.22), in: 0.42, feel: 'soft', to: { qx: -104, qy: 0 } },
-  { at: at(4.36), in: 0.18, feel: 'soft', to: OUCH(34, 0) },
-  { at: at(4.56), in: 0.18, feel: 'soft', to: OUCH(52, -30) },
-  { at: at(4.76), in: 0.18, feel: 'soft', to: OUCH(66, 0) },
-  { at: at(4.96), in: 0.26, feel: 'pop', to: { ...CROUCH(66), tall: 0.96, py: 10, bend: 0 } },
+  // (it climbs onto his toes and stops there; he has not felt it yet: 0.3 s)
+  { at: at(4.02), in: 0.1, feel: 'snap', to: { qy: -7 } },
+  // (then he feels it: eyes wide, not a sound, a small jolt)
+  { at: at(4.42), in: 0.06, feel: 'snap', to: { tall: 1.01, hh: -4, py: 0, s0: -12, s1: -12 } },
+  // (the yell: shot up, arms flung up, the foot yanked out from under it; it rolls away)
+  { at: at(4.6), in: 0.12, feel: 'snap', to: { ...HOP(44, -48, 1), a0: 250, b0: 240, a1: -70, b1: -84, tall: 1.12 }, lag: leads(0, 0.02, 0.03) },
+  { at: at(4.6), in: 0.06, feel: 'snap', to: { qy: 0 } },
+  { at: at(4.62), in: 0.5, feel: 'soft', to: { qx: QTOE - 120 } },
+  // (one leg, the sore foot held up behind, the other arm rowing; three hops away)
+  { at: at(4.76), in: 0.14, feel: 'soft', to: HOP(56, -30, 0) },
+  { at: at(4.92), in: 0.1, feel: 'snap', to: { ...HOP(64, 0, 1), tall: 0.94, py: 12 } },
+  { at: at(5.04), in: 0.14, feel: 'soft', to: HOP(74, -32, 0) },
+  { at: at(5.2), in: 0.1, feel: 'snap', to: { ...HOP(82, 0, 1), tall: 0.94, py: 12 } },
+  { at: at(5.32), in: 0.14, feel: 'soft', to: HOP(88, -26, 0) },
+  { at: at(5.48), in: 0.1, feel: 'snap', to: { ...HOP(92, 0, 1), tall: 0.95, py: 10 } },
+  { at: at(5.62), in: 0.3, feel: 'pop', to: { ...CROUCH(92), tall: 0.96, py: 10, bend: 0 } },
   // (and it rolls back again by itself, slowly, as if nothing happened; he sinks low and waits for it)
-  { at: at(4.9), in: 0.62, feel: 'soft', to: { qx: 0 } },
-  // ---- the lunge: low first, then stretched out flat in the air, onto it; it rocks under him
-  { at: at(5.3), in: 0.24, feel: 'soft', to: CROUCH(66), lag: leads(0.04, 0, 0.03) },
-  { at: at(5.56), in: 0.15, feel: 'snap', to: LEAP(48, -54) },
-  { at: at(5.71), in: 0.13, feel: 'snap', to: { ...HUG, py: 30, tall: 0.84, hh: 16, qx: -9, qa: -4 } },
-  { at: at(5.84), in: 0.3, feel: 'pop', to: { ...HUG, qx: 4, qa: 1.5 }, lag: leads(0.02, 0, 0.05) },
-  { at: at(6.14), in: 0.3, feel: 'soft', to: { qx: 0, qa: 0 } },
+  { at: at(5.5), in: 0.62, feel: 'soft', to: { qx: 0 } },
+  // ---- the lunge: low, then off the floor, then stretched out flat in the air at it, head first; it rocks under him
+  { at: at(5.84), in: 0.24, feel: 'soft', to: CROUCH(92), lag: leads(0.04, 0, 0.03) },
+  { at: at(6.08), in: 0.08, feel: 'snap', to: { ...LEAP(82, -20), roll: 18, tall: 1.12, y0: 0, y1: -6, x0: 126, x1: 176 } },
+  { at: at(6.16), in: 0.1, feel: 'snap', to: { ...LEAP(56, -60), roll: 46, bend: 8, bend2: 6, hp: 16, hr: -10 } },
+  { at: at(6.42), in: 0.12, feel: 'snap', to: { ...HUG, py: 30, tall: 0.84, hh: 16, qx: -9, qa: -4 } },
+  { at: at(6.55), in: 0.3, feel: 'pop', to: { ...HUG, qx: 4, qa: 1.5 }, lag: leads(0.02, 0, 0.05) },
+  { at: at(6.85), in: 0.3, feel: 'soft', to: { qx: 0, qa: 0 } },
   // ---- anyone? left, then right, with narrowed eyes; then tighter, for a long moment
-  { at: at(6.5), in: 0.18, feel: 'soft', to: LOOKL },
-  { at: at(7.0), in: 0.2, feel: 'soft', to: LOOKR },
-  { at: at(7.55), in: 0.24, feel: 'pop', to: SQUEEZE, lag: leads(0.03, 0, 0.03) },
-  { at: at(8.45), in: 0.4, feel: 'soft', to: HUG },
+  { at: at(7.2), in: 0.18, feel: 'soft', to: LOOKL },
+  { at: at(7.75), in: 0.2, feel: 'soft', to: LOOKR },
+  { at: at(8.3), in: 0.24, feel: 'pop', to: SQUEEZE, lag: leads(0.03, 0, 0.03) },
+  { at: at(9.25), in: 0.4, feel: 'soft', to: HUG },
 ];
-const HMOOD: [number, string][] = [[0, 'fly'], [1.05, 'f'], [at(0.8), 'push'], [at(1.75), 'proud'], [at(2.5), 'regret'], [at(3.4), 'glad'], [at(4.1), 'ouch'], [at(4.5), 'sore'], [at(5.2), 'set'],
-  [at(5.71), 'f'], [at(6.5), 'slyL'], [at(7.0), 'slyR'], [at(7.55), 'bliss'], [at(8.45), 'f'], [at(HL), 'f']];
+const HMOOD: [number, string][] = [[0, 'fly'], [1.05, 'f'], [at(0.8), 'push'], [at(1.75), 'proud'], [at(2.5), 'regret'], [at(3.4), 'glad'], [at(4.42), 'shock'], [at(4.58), 'yell'], [at(4.9), 'sore'], [at(5.8), 'set'],
+  [at(6.42), 'f'], [at(7.2), 'slyL'], [at(7.75), 'slyR'], [at(8.3), 'bliss'], [at(9.25), 'f'], [at(HL), 'f']];
 const HHANDS: [[number, string][], [number, string][]] = [
-  [[0, 'flat'], [1.05, 'cup'], [at(0.8), 'flat'], [at(1.6), 'hip'], [at(2.5), 'open'], [at(4.2), 'open'], [at(4.34), 'cup'], [at(5.0), 'open'], [at(5.56), 'flat'], [at(5.71), 'cup']],
-  [[0, 'flat'], [1.05, 'cup'], [at(0.8), 'flat'], [at(1.6), 'open'], [at(4.2), 'open'], [at(4.34), 'cup'], [at(5.0), 'open'], [at(5.56), 'flat'], [at(5.71), 'cup']],
+  [[0, 'flat'], [1.05, 'cup'], [at(0.8), 'flat'], [at(1.6), 'hip'], [at(2.5), 'open'], [at(4.6), 'open'], [at(4.76), 'cup'], [at(5.6), 'open'], [at(6.14), 'flat'], [at(6.42), 'cup']],
+  [[0, 'flat'], [1.05, 'cup'], [at(0.8), 'flat'], [at(1.6), 'open'], [at(4.6), 'open'], [at(4.76), 'fist'], [at(5.6), 'open'], [at(6.14), 'flat'], [at(6.42), 'cup']],
 ];
 
 /** Where his fist holds the rope, the oyster sits, the clip goes, the drips fall from. */
@@ -344,9 +369,9 @@ export const pearldiverA: Costume = {
       trouserLeg(F, 1), trouserLeg(F, 0),
       // (the lower legs drawn whole, hem to toes, following the pose: both feet point at the pearl)
       { name: 'neck', svg: fill(new Lathe([[40, 19, 19], [60, 21, 20]]).outline(v), SKIN.c), on: 'neck', cell: 40 },
-      { name: 'tunic', svg: tunic, on: F.robe(0.2), deep: deepB, cell: 8, morph: [k.breath(0.03), { by: 'draw', d: (_p, x, y) => { const q = soft((y - 56) / 30) * (1 - soft((y - 112) / 20)); return [(x - 4) * 0.12 * q, -3 * q, 0]; } }] },
+      { name: 'tunic', svg: tunic, on: F.robe(0.2), deep: deepB, cell: 8, morph: [k.breath(0.03), { by: 'draw', d: (_p, x, y) => { const q = soft((y - 56) / 30) * (1 - soft((y - 112) / 20)); return [(x - 4) * 0.12 * q, -3 * q, 0]; } }, HEM_LAG] },
       k.arm(1, W, NAVY), cuff(1),
-      { name: 'ropeEnd', svg: (() => { const [[x0, y0]] = F.body(B.pt(70, 122, 10)), P: P2[] = soften([[x0, y0], [x0 + 12, y0 + 10], [x0 + 24, y0 + 22], [x0 + 30, y0 + 36]], 4); return mass([rope(P, P.map(() => 5), true)], ROPE, { dx: -2, dy: -2, over: line(P.filter((_, i) => i % 2).map(([x, y]) => `M${n(x - 4)},${n(y - 2)}L${n(x + 3)},${n(y + 4)}`).join(''), STRAND, 1.8) }) + mass([poly(oval(x0 + 31, y0 + 39, 6, 7, 16)), poly(oval(x0 - 1, y0 - 1, 9, 7, 18))], { ...ROPE, c: '#B97E3E' }, { dx: -1, dy: -1 }); })(), on: F.robe(0.2), deep: deepB, cell: 10, placed: true },
+      { name: 'ropeEnd', svg: (() => { const [[x0, y0]] = F.body(B.pt(70, 122, 10)), P: P2[] = soften([[x0, y0], [x0 + 12, y0 + 10], [x0 + 24, y0 + 22], [x0 + 30, y0 + 36]], 4); return mass([rope(P, P.map(() => 5), true)], ROPE, { dx: -2, dy: -2, over: line(P.filter((_, i) => i % 2).map(([x, y]) => `M${n(x - 4)},${n(y - 2)}L${n(x + 3)},${n(y + 4)}`).join(''), STRAND, 1.8) }) + mass([poly(oval(x0 + 31, y0 + 39, 6, 7, 16)), poly(oval(x0 - 1, y0 - 1, 9, 7, 18))], { ...ROPE, c: '#B97E3E' }, { dx: -1, dy: -1 }); })(), on: F.robe(0.2), deep: deepB, cell: 10, placed: true, morph: [HEM_LAG] },
       { name: 'oyster', svg: oyster([S.palm[0], S.palm[1] - 10], false), on: 'oyB', cell: 40, placed: true, when: { by: 'oyAt', is: 1 } },
       { name: 'oysterO', svg: oyster([S.palm[0], S.palm[1] - 10], true), on: 'oyB', cell: 40, placed: true, when: { by: 'oyAt', is: 2 } },
       { name: 'glint', svg: glint([S.palm[0] + 1.5, S.palm[1] - 19]), on: 'oyB', cell: 40, placed: true, fade: 'glint' },
@@ -406,7 +431,9 @@ export const pearldiverA: Costume = {
       regret: { xp: 'think', gaze: [-0.9, 0.1], act: { mouth: 'worry', lids: { l: [0.2, 0.2], r: [0.2, 0.2], arch: 1 } } },
       glad: { xp: 'excited', gaze: [-0.8, 0.3], act: { mouth: 'cheer', lids: { l: [0.05, 0.05], r: [0.05, 0.05], arch: 1 } } },
       ouch: { xp: 'wow', gaze: [0, -0.4], act: { mouth: 'gasp', lids: { l: [1, 1], r: [1, 1], arch: 1, shut: true } } },
-      sore: { xp: 'wow', gaze: [-0.3, 0.4], act: { mouth: 'gasp', lids: { l: [1, 1], r: [1, 1], arch: 1, shut: true } } },
+      shock: { xp: 'wow', gaze: [0, 0.6], act: { mouth: 'oh', lids: { l: [0, 0], r: [0, 0], arch: 0 } } },
+      yell: { xp: 'wow', gaze: [0, -0.4], act: { mouth: 'gasp', lids: { l: [1, 0.7], r: [0.7, 1], arch: 0, shut: true }, low: [0.9, 0.9] } },
+      sore: { xp: 'wow', gaze: [0, 0], act: { mouth: 'gasp', lids: { l: [0.95, 0.6], r: [0.6, 0.95], arch: -0.3 }, low: [1, 1] } },
       set: { xp: 'happy', gaze: [-0.9, 0.1], act: { mouth: 'flat', lids: { l: [0.35, 0.35], r: [0.35, 0.35], arch: 0.2 } } },
       slyL: { xp: 'aside', gaze: [-1, 0], act: { mouth: 'side', lids: { l: [0.55, 0.55], r: [0.55, 0.55], arch: 0.3 } } },
       slyR: { xp: 'aside', gaze: [1, 0], act: { mouth: 'side', lids: { l: [0.55, 0.55], r: [0.55, 0.55], arch: 0.3 } } },
@@ -417,6 +444,7 @@ export const pearldiverA: Costume = {
     own(q: Now) {
       const { P, p, C } = q; p.haulOn = 0; p.clipOn = 0; p.baskBack = 0; p.puff = 0; p.red = 0; p.oyAt = 0; p.glint = 0;
       p.hugK = (C.hug ?? 1) > 0.5 ? 1 : 0;
+      { const t = q.t, u = t < HO + HL ? t : HO + ((t - HO) % HL); p.hem = hemAt(u); }
       // (the pearl rolls without sliding: its mark turns by how far it went; the shine and the shadow stay with the light)
       const qx = C.qx ?? 0, qy = C.qy ?? 0, T: V3 = [-80 + qx, 126 + qy, 0];
       P.pearlB = mat(turned(0), T); P.markB = mat(turned((qx / 84) * (180 / Math.PI) + (C.qa ?? 0)), T);
