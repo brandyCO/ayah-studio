@@ -9,7 +9,7 @@ import type { Fig } from './common';
 
 export interface DayActing {
   /** Wide open for joy, open in alarm, turned down; or on its way to one of these. */
-  mouth?: 'cheer' | 'gasp' | 'part' | 'oh' | 'worry' | 'sob' | 'laugh';
+  mouth?: 'cheer' | 'gasp' | 'part' | 'oh' | 'worry' | 'sob' | 'laugh' | 'calm';
   /** How far each upper lid is down, at the nose and at the outer corner (0 open, 1 shut), and how much its line is arched;
    *  `shut`: there it closes. */
   lids?: { l: [number, number]; r: [number, number]; arch?: number; shut?: boolean };
@@ -36,6 +36,20 @@ function mouthed(h: string, m?: DayActing['mouth']): string {
       return `M${L},${y} Q${X},${r(y - 0.6)} ${R},${r(y - 1.5)} Q${r(R - sd)},${r(y + H)} ${r(X + 2 * sd)},${r(y + H)} Q${r(L + sd)},${r(y + H - 2)} ${L},${y} Z`;
     }).replace(/(<rect x="(-?[\d.]+)" y="(-?[\d.]+)" width="44" height="[\d.]+" rx="3" fill="#fff"\/>)/g, (_, rect, x, y) =>
       `${rect}<ellipse cx="${r(+x + 24)}" cy="${r(+y + 31)}" rx="11" ry="7" fill="#F15A5A"/>`);
+  }
+  // (calm: the smile made small and even, both corners at one height: figure.ts's leans to one side, which with the lids down
+  // read smug at phone size. The plain line on any head, and inside a beard the small open smile, wherever it is drawn.)
+  if (m === 'calm') {
+    const n = String.raw`(-?[\d.]+)`, r = (v: number) => Math.round(v * 100) / 100;
+    return h.replace(new RegExp(`(<path d=")M${n},${n} Q${n},${n} ${n},${n}(" fill="none" stroke="[^"]+" stroke-width="6" stroke-linecap="round")`, 'g'), (_, pre, a, b, _c, _d, e, f, post) => {
+      const A = +a, E = +e, s = (E - A) / 34, mx = (A + E) / 2, y = (+b + +f) / 2;
+      return `${pre}M${r(mx - 14 * s)},${r(y)} Q${r(mx)},${r(y + 12 * Math.abs(s))} ${r(mx + 14 * s)},${r(y)}${post}`;
+    }).replace(new RegExp(`M${n},${n} Q${n},${n} ${n},${n} Q${n},${n} ${n},${n} Z`, 'g'), (all, l, y0, _mx, y1, rr, y2, _x3, y3, l2, y4) => {
+      const L = +l, R = +rr;
+      if (+l2 !== L || +y4 !== +y0 || Math.abs(R - L) < 24 || Math.abs(R - L) > 34 || +y2 >= +y0) return all;
+      const y = (+y0 + +y2) / 2, X = (L + R) / 2;
+      return `M${L},${r(y)} Q${r(X)},${r(+y1 + 1)} ${R},${r(y)} Q${r(X)},${r(+y3 - 1)} ${L},${r(y)} Z`;
+    });
   }
   if (m === 'sob') return h.replace(/M-6\.9,[\d.]+ Q5,[\d.]+ 16\.9,[\d.]+/g, 'M-8,45 Q-3,37.5 4,40.5 Q11,43.5 17,42');
   const [d, teeth, tongue] = ({

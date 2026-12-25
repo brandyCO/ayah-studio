@@ -129,6 +129,10 @@ export const HEM_STEP = 8, HEM_AT = Array.from({ length: 19 }, (_, j) => -72 + H
 export const hemTop = (kid: boolean) => (kid ? 70 : 80);
 /** Where the hijab's hem hangs (HOOD's last ring; the hood is the grown-up's size on the girl too, so it is low on her). */
 export const HEM_EDGE = 146;
+/** The face at rest: figure.ts's `calm` lowers the lids a third and smiles to one side, which reads smug at phone size; an
+ *  everyday person at rest has the eyes open at their normal height and a small even smile (so a worry after it is a bigger
+ *  change). Every `calm` face of every moment is drawn so. */
+const settled = (q: DayFace): DayFace => (q.xp === 'calm' ? { ...q, xp: 'happy', lid: q.lid ?? 0, smile: true, act: { ...q.act, mouth: q.act?.mouth ?? 'calm' } } : q);
 function hemBump(j: number, y0: number, low: number) {
   return (p: number[]): [number, number, number] => {
     const dx = (p[0] - HEM_AT[j]) / HEM_STEP, kx = Math.abs(dx) >= 1 ? 0 : Math.cos((Math.PI / 2) * dx) ** 2, wy = Math.min(1, Math.max(0, (p[1] - y0) / (low - y0)));
@@ -229,13 +233,14 @@ export async function dayDrawing(f: Fig, faces: DayFace[], hands: [HandStep[], H
       // (round the face it is the head's; over the shoulders the chest's, swinging on its fall)
       const hoodHold = (p: V3): Weights => { const u = soft((p[1] - 46) / 34); return [['head', 1 - u], ...onChain(cape, 'cape', p).map(([b, w]): [string, number] => [b, w * u])]; };
       parts.push(...make(`well@${s}`, back, { deep: () => 4, hold: head, when, cell: 12 }));
-      for (const [j, q] of faces.entries()) if (q.head === s) {
-        const one: Record<string, string> = {}; hijab(f, hv, H, { ...st.pose, xp: q.xp, head: { ...st.pose.head, gaze: q.gaze, look: q.lid === undefined && !q.smile ? undefined : { lid: q.lid, smile: q.smile } } }, low, one);
+      for (const [j, q0] of faces.entries()) if (q0.head === s) {
+        const q = settled(q0), one: Record<string, string> = {}; hijab(f, hv, H, { ...st.pose, xp: q.xp, head: { ...st.pose.head, gaze: q.gaze, look: q.lid === undefined && !q.smile ? undefined : { lid: q.lid, smile: q.smile } } }, low, one);
         await pic(`face${j}`, dayFace(one.face, f, hv.deg, q.act), false); parts.push(...make(`face${j}`, back, { deep: inHood, hold: head, morph, when: { by: 'mood', is: j }, cell: 10 }));
       }
       parts.push(...make(`gloom@${s}`, back, { deep: inHood, hold: head, when, cell: 14 }), ...make(`hood@${s}`, back, { deep: hoodDeep, hold: hoodHold, when, cell: 6, morph: HEM_AT.map((_, j) => ({ by: `hem${j}`, d: hemBump(j, hemTop(kid), HEM_EDGE) })) }));
     } else {
-      for (const [j, q] of faces.entries()) if (q.head === s) {
+      for (const [j, q0] of faces.entries()) if (q0.head === s) {
+        const q = settled(q0);
         await pic(`face${j}`, dayFace(headOf(f, hv.deg, q.xp, { gaze: q.gaze, look: q.lid === undefined && !q.smile ? undefined : { lid: q.lid, smile: q.smile } }), f, hv.deg, q.act), false);
         parts.push(...make(`face${j}`, back, { deep: headDeep, hold: head, morph, when: { by: 'mood', is: j }, cell: 10 }));
       }
