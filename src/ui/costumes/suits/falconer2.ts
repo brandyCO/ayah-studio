@@ -232,13 +232,13 @@ const beats: Move[] = [
   { at: W.save + 0.04, in: 0.2, feel: 'pop', to: { hr: 12, roll: 15, px: 22, py: 19, tall: 0.92, press: 0.04, bend: 8, bend2: 6, hx: 0, hh: 4, y1: 0, x1: 22, heel1: 0, heel0: 28, a1: 28, b1: 330, a0: 204, b0: 226, f0: 46, s0: -4, s1: -8 }, lag: { hr: 0.06, y1: -0.05, x1: -0.05, heel1: 0 } },
   // ---- all the air goes out of him: that was close
   { at: W.up - 0.02, in: 0.1, feel: 'snap', to: { bdt: 0, bdy: -4 } },
-  ...step(1, W.up, 0, { in: 0.24, lift: 13 }), { at: W.up, in: 0.26, feel: 'soft', to: { hr: 7, hp: -4, roll: 2, px: 4, py: 8, tall: 0.97, press: 0, a1: 20, b1: 322, u1: 44, f1: 46, a0: 160, u0: 42, b0: 98, f0: 28, w0: 0, bend: 5, bend2: 6, hh: 6, s0: 4, s1: 4, heel0: 0 } },
-  { at: W.up + 0.22, in: 0.12, feel: 'soft', to: { open: 0 } }, { at: W.stern - 0.22, in: 0.08, feel: 'pop', to: { bdh: -15, bdt: -5 } }, { at: W.stern - 0.1, in: 0.2, feel: 'pop', to: { hr: -6, hy: -4, hp: 2, hh: -1, roll: -4, px: -5, py: 2, tall: 1.02, bend: -3, bend2: -2, s0: -7, s1: -2, a0: 206, u0: 56, b0: -42, f0: 54 }, lag: { hr: 0.05 } },
+  ...step(1, W.up, 0, { in: 0.24, lift: 13 }), { at: W.up, in: 0.26, feel: 'soft', to: { hr: 7, hp: -4, roll: 2, px: 4, py: 8, tall: 0.97, press: 0, a1: 20, b1: 322, u1: 44, f1: 46, a0: 152, u0: 60, b0: 124, f0: 48, w0: 10, bend: 5, bend2: 6, hh: 6, s0: 4, s1: 4, heel0: 0 } },
+  { at: W.up + 0.22, in: 0.12, feel: 'soft', to: { open: 0 } }, { at: W.stern - 0.22, in: 0.08, feel: 'pop', to: { bdh: -15, bdt: -5 } }, { at: W.stern - 0.1, in: 0.2, feel: 'pop', to: { hr: -6, hy: -4, hp: 2, hh: -1, roll: -4, px: -5, py: 2, tall: 1.02, bend: -3, bend2: -2, s0: -7, s1: -2, a0: 206, u0: 56, b0: 318, f0: 54 }, lag: { hr: 0.05 } },
   // ---- he laughs: down with it first, then up and back; his arm shakes, its body with it, its head does not
   { at: W.laugh, in: 0.22, feel: 'soft', to: { px: 14, py: 18, roll: 11, bend: 12, bend2: 9, tall: 0.92, press: 0.03, hr: 10, hp: -12, hh: 8, hx: 4, s0: 3, s1: 0, a1: 28, b1: 330 } },
-  ...step(0, W.roar - 0.02, -16, { in: 0.24, lift: 15 }), { at: W.roar, in: 0.24, feel: 'pop', to: { px: -20, py: -2, roll: -9, bend: -9, bend2: -7, tall: 1.06, press: 0, hr: -12, hp: 11, hh: -3, hx: -3, s0: -5, s1: -4, a0: 136, u0: 48, b0: -16, f0: 44, a1: 12, b1: 314, heel1: 18 } }, { at: W.roar + 0.5, in: 0.08, feel: 'pop', to: { bdh: 19, bdt: 0 } },
+  ...step(0, W.roar - 0.02, -16, { in: 0.24, lift: 15 }), { at: W.roar, in: 0.24, feel: 'pop', to: { px: -20, py: -2, roll: -9, bend: -9, bend2: -7, tall: 1.06, press: 0, hr: -12, hp: 11, hh: -3, hx: -3, s0: -5, s1: -4, a0: 136, u0: 48, b0: 344, f0: 44, a1: 12, b1: 314, heel1: 18 } }, { at: W.roar + 0.5, in: 0.08, feel: 'pop', to: { bdh: 19, bdt: 0 } },
   { at: W.raise - 0.24, in: 0.2, feel: 'soft', to: { px: -6, py: 14, tall: 0.93, press: 0.04, roll: 4, bend: 6, a1: 42, b1: 332, hr: 3, hp: -4, hh: 3, heel1: 0 } },
-  ...step(0, W.raise - 0.06, 0, { in: 0.24, lift: 14 }), { at: W.raise, in: 0.28, feel: 'pop', to: 'rest', lag: { open: 0.03, bdh: 0.05, x0: -0.1, y0: -0.1, heel0: -0.1 } },
+  ...step(0, W.raise - 0.06, 0, { in: 0.24, lift: 14 }), { at: W.raise, in: 0.28, feel: 'pop', to: 'rest', near: true, lag: { open: 0.03, bdh: 0.05, x0: -0.1, y0: -0.1, heel0: -0.1 } },
 ];
 /** The way it comes: [when, where, how big, how it is tipped], behind him and to the left; then in front, to the right. */
 const PATH: number[][][] = [
@@ -260,7 +260,7 @@ export const falconer2: Costume = {
   chains(F) {
     const B = (...p: P3[]) => F.body(...p).map(flat), N = nest(F), w = F.arms[1][2], j: P2 = [w[0] + 8, w[1] + 14];
     return {
-      cloth: { on: 'head', s: { pts: F.inHead(...END).map(flat), firm: [20, 11], keep: 0.5, most: 0.42, weight: 260, broad: true } }, coat: { on: 'pelvis', s: { pts: B([0, 138, -40], [-22, 162, -51], [-42, 180, -60], [-68, 194, -66], [-94, 198, -72]), firm: [24, 11], keep: 0.5, most: 0.5 } }, hem: { on: 'pelvis', s: { pts: B([0, 126, 0], [0, 154, 0], [0, 186, 0]), firm: [22, 14], keep: 0.4, most: 0.3, turn: 0.3 } },
+      cloth: { on: 'head', s: { pts: F.inHead(...END).map(flat), firm: [20, 11], keep: 0.5, most: 0.36, weight: 260, broad: true } }, coat: { on: 'pelvis', s: { pts: B([0, 138, -40], [-22, 162, -51], [-42, 180, -60], [-68, 194, -66], [-94, 198, -72]), firm: [24, 11], keep: 0.5, most: 0.5 } }, hem: { on: 'pelvis', s: { pts: B([0, 126, 0], [0, 154, 0], [0, 186, 0]), firm: [22, 14], keep: 0.4, most: 0.3, turn: 0.3 } },
       rump: { on: 'bird', s: { pts: [[0, -14, -14], [0, 16, -26], [0, 46, -34]].map((p) => N.at(p as P3)), firm: [30, 18], keep: 0.45, most: 0.4 } }, jess: { on: 'hand1', s: { pts: [0, 12, 24, 36].map((y): V3 => [j[0] + y * 0.12, j[1] + y, 0]), firm: [10, 7], keep: 0.4, most: 0.9, weight: 500 } },
     };
   },
@@ -359,5 +359,5 @@ export const falconer2: Costume = {
       const blink = BLINK.some((b) => Math.abs(t - b) < 0.05); p.bird = t < W.front ? 0 : t < W.land ? 2 : 1; p.spread = C.open > 0.32 ? 1 : 0; p.baway = C.bdh < -8 ? 1 : 0; p.beye = blink ? 2 : since(EYES, t);
     },
   },
-  film: { bg: '8CCDEB', at: [26, 12], high: 616 },
+  film: { bg: '8CCDEB', at: [40, 14], high: 548 },
 };
