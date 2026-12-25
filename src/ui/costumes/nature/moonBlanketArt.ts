@@ -42,15 +42,16 @@ function button(x: number, y: number, r = 10): string {
 const at = (dx: number, dy: number, svg: string) => `<g transform="translate(${dx} ${dy})">${svg}</g>`;
 
 /** The blanket behind her, pose by pose (`dx`, `dy` move it to where her neck is). */
-export function blanketBack(i: number, dx = 0, dy = 0): string {
+export function blanketBack(i: number, nx = 15, ny = 51): string {
   if (i === 0) {
+    const sy = (210 - ny) / 159, dx = nx - 15, dy = ny - 51 * sy, at = (_x: number, _y: number, svg: string) => `<g transform="matrix(1 0 0 ${sy.toFixed(3)} ${dx} ${dy.toFixed(1)})">${svg}</g>`;
     // (yawn: pinned at her neck, lying over her shoulders, sliding off the near one, falling in long folds and pooling behind her)
     const D = smooth([[0, 52], [-28, 78], [-50, 124], [-66, 168], [-86, 200], [-56, 210], [-20, 203], [20, 211], [64, 202], [106, 212], [150, 203], [192, 210], [206, 198], [188, 184], [146, 158], [108, 110], [82, 70], [52, 48], [22, 44]]);
-    const lining = smooth([[0, 52], [-28, 78], [-50, 124], [-66, 168], [-86, 200], [-64, 203], [-46, 164], [-30, 122], [-12, 80]]);
+    const lining = smooth([[0, 52], [-28, 78], [-50, 124], [-66, 168], [-86, 200], [-46, 207], [-34, 166], [-18, 124], [-4, 82]]);
     return at(dx, dy, cloth(D, B, { folds: [[[18, 58], [30, 130], [20, 204]], [[20, 58], [70, 130], [106, 206]], [[22, 56], [110, 120], [188, 196]], [[14, 60], [-20, 130], [-40, 200]]], ties: [[64, 160], [140, 184]], stars: [[96, 130, 15, 8], [168, 192, 11, 20]], light: [40, 70, 70, 50], edge: [[192, 210], [150, 203], [106, 212], [64, 202], [20, 211], [-20, 203], [-56, 210]] })
       + cloth(lining, G, { edge: [[-86, 200], [-66, 168], [-50, 124], [-28, 78]], light: [-50, 110, 20, 60] }));
   }
-  if (i === 1) return at(dx, dy, flight());
+  if (i === 1) return flight();
   return '';
 }
 /** The sweep: she spins on one foot and the blanket flies round her in one great arc from her fist, up over her head and
@@ -70,17 +71,20 @@ function flight(): string {
   const D = smooth([...O.filter((_, k) => k % 2 === 0), ...end, ...I.filter((_, k) => k % 2 === 0).reverse()]);
   const rim = smooth([...O.filter((_, k) => k % 2 === 0), ...R.filter((_, k) => k % 2 === 0).reverse()]);
   const fist = I[0], folds = [0.2, 0.45, 0.7, 0.92].map((f) => [fist, ...[8, 16, 24, 32, 40].map((k) => P(ang(k) + (f - 0.5) * 4, inner(k) + width(k) * f))] as P2[]);
-  return cloth(D, G, { folds, light: [C[0] - 20, C[1] - 150, 110, 40] })
+  // (from the button at her neck it runs over her shoulder to the fist: the same cloak)
+  const link = smooth([[-26, 58], [-4, 54], [-30, 26], [-74, 0], [-106, -18], [-100, 0], [-66, 22], [-40, 50]]);
+  return cloth(link, B, { edge: [[-106, -18], [-74, 0], [-30, 26], [-4, 54]], folds: [[[-12, 52], [-50, 24], [-96, -4]]] }) + cloth(D, G, { folds, light: [C[0] - 20, C[1] - 150, 110, 40] })
     + cloth(rim, B, { stars: [[...P(ang(18), outer(18) - 12), 8, 10] as [number, number, number, number], [...P(ang(30), outer(30) - 14), 8, 30] as [number, number, number, number]], edge: O.filter((_, k) => k % 2 === 0 && k > 1) });
 }
 /** The blanket over her, pose by pose. */
-export function blanketFront(i: number, dx = 0, dy = 0): string {
-  if (i === 0) return at(dx, dy, button(16, 54));
+export function blanketFront(i: number, nx = 15, ny = 51): string {
+  if (i === 0) return button(nx + 1, ny + 3);
+  if (i === 1) return button(nx + 4, ny + 6);
   return '';
 }
 /** The heap: a round mound of blanket on the floor, her sleeping face looking out of it, the cap's tip flopped over, the star hugging its crescent. */
 export function heap(paper: string): string {
-  const D = smooth([[-140, 203], [-150, 168], [-128, 146], [-86, 140], [-40, 146], [0, 128], [36, 100], [70, 98], [96, 116], [126, 112], [152, 140], [160, 176], [150, 203], [0, 208]]);
+  const D = smooth([[-140, 203], [-152, 166], [-128, 140], [-86, 132], [-44, 138], [0, 126], [36, 100], [70, 98], [96, 116], [126, 112], [152, 140], [160, 176], [150, 203], [0, 208]]);
   const body = cloth(D, B, { folds: [[[-86, 116], [-96, 160], [-110, 200]], [[40, 112], [52, 160], [44, 202]], [[100, 124], [124, 160], [126, 200]]], ties: [[-60, 160], [86, 170], [-10, 184]], stars: [[16, 150, 15, 10], [-112, 176, 12, -20], [120, 186, 10, 0]], light: [-40, 128, 80, 22], edge: [[144, 203], [0, 208], [-140, 203]] });
   const lip = cloth(smooth([[-76, 110], [-40, 98], [0, 102], [40, 96], [70, 102], [60, 116], [20, 112], [-20, 120], [-60, 122]]), G, {});
   void lip;
