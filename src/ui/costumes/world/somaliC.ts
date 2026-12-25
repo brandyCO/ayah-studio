@@ -32,10 +32,10 @@ const STANCE: Stance<SuitPose> = { deg: DEG, pose: {
 
 /** Turning after the smoke: the widest picture. Mid-turn, the dress a bell, one arm up and caught in the shawl, the other
  *  wound across her, a foot off the floor under the hem. */
-const SPIN: Pose = { a0: -146, b0: -122, u0: 44, f0: 40, a1: 150, b1: 200, roll: -8, bend: -6, bend2: -4, twist: 18, flare: 1, hy: -26, hr: -12, hp: 6,
+const SPIN: Pose = { a0: -138, b0: -118, u0: 50, f0: 46, a1: 150, b1: 200, roll: -8, bend: -6, bend2: -4, twist: 8, flare: 1, hy: -26, hr: -12, hp: 6,
   heel0: 18, heel1: 50, x1: 26, y1: -26, x0: -10, px: 4, py: -2 };
 /** The shop card: shoulders up, elbows in, on her toes, eyes sideways on the smoke round her, a held-back smile. */
-const CARD: Pose = { s0: -9, s1: -9, a0: 82, b0: -30, u0: 40, f0: 36, a1: 98, b1: -150, u1: 40, f1: 36, heel0: 34, heel1: 30, py: -5, tall: 1.03, hy: 22, hr: 10, hp: -4, roll: 2, flare: 0.25 };
+const CARD: Pose = { s0: -9, s1: -14, a0: 70, b0: -10, u0: 40, f0: 34, a1: 108, b1: -172, u1: 40, f1: 32, heel0: 56, heel1: 52, py: -9, tall: 1.03, hy: 22, hr: 10, hp: -4, roll: 2, flare: 0.25 };
 
 const T = { spin: 1.0, card: 3.0, back: 5.0, end: 6.0 };
 const beats: Move[] = [
@@ -71,8 +71,8 @@ function spinShawl() {
   // (behind: the long end thrown out wide on the turn, a big spiral sweep to her right, curling up)
   const back = shawlBand([[18, 62], [64, 78], [112, 72], [152, 50], [176, 18]], (u) => 20 + 22 * u, SHAWL_B);
   // (in front: wound round her from her raised arm, across her chest, round her hip)
-  const front = shawlBand([[-104, 24], [-70, 50], [-30, 80], [12, 100], [42, 118], [40, 138]], (u) => 15 + 6 * Math.sin(u * Math.PI), SHAWL, false);
-  const wrap = shawlBand([[-124, 0], [-102, 4], [-94, 18], [-112, 30]], () => 11, SHAWL, false, 24);
+  const front = shawlBand([[-80, 30], [-56, 54], [-24, 80], [12, 100], [42, 118], [40, 138]], (u) => 15 + 6 * Math.sin(u * Math.PI), SHAWL, false);
+  const wrap = shawlBand([[-66, 128], [-49, 132], [-32, 128]], () => 7, SHAWL, false, 16) + shawlBand([[-66, 142], [-49, 147], [-32, 143]], () => 7, SHAWL, false, 16);
   return { back, front, wrap };
 }
 function cardSmoke() {
@@ -80,9 +80,9 @@ function cardSmoke() {
   //  half of each behind her, the front half over her, thick and soft, thinning where it turns away; the end over her forearm)
   const ring = (cx: number, cy: number, rx: number, ry: number, tilt: number, a0: number, a1: number): P2[] => Array.from({ length: 13 }, (_, i) => { const a = ((a0 + ((a1 - a0) * i) / 12) * Math.PI) / 180, x = Math.cos(a) * rx, y = Math.sin(a) * ry, r = (tilt * Math.PI) / 180; return [cx + x * Math.cos(r) - y * Math.sin(r), cy + x * Math.sin(r) + y * Math.cos(r)] as P2; });
   const W = (a: number, b: number) => (u: number) => (a + (b - a) * Math.sin(u * Math.PI)) * (1 + 0.1 * Math.sin(u * Math.PI * 5) + 0.04 * Math.sin(u * Math.PI * 11));
-  const back = ribbon(ring(6, 70, 92, 26, -10, 190, 350), W(9, 13), SMOKE_SH, SMOKE_SH, SMOKE) + ribbon(ring(8, 142, 112, 22, 6, 186, 354), W(8, 12), SMOKE_SH, SMOKE_SH, SMOKE);
+  const back = ribbon(ring(6, 70, 92, 26, -10, 176, 364), W(9, 13), SMOKE, SMOKE_SH, SMOKE_HI) + ribbon(ring(8, 142, 112, 22, 6, 176, 364), W(8, 12), SMOKE, SMOKE_SH, SMOKE_HI);
   const front = ribbon(ring(8, 142, 112, 22, 6, -6, 186), W(10, 17), SMOKE, SMOKE_SH, SMOKE_HI) + ribbon(ring(6, 70, 92, 26, -10, -10, 190), W(10, 18), SMOKE, SMOKE_SH, SMOKE_HI);
-  const tail = ribbon([[96, 66], [104, 84], [96, 100], [80, 108], [70, 120]], (u) => 11 * (1 - u) + 3, SMOKE, SMOKE_SH, SMOKE_HI, 30);
+  const tail = ribbon([[92, 78], [70, 88], [48, 94], [34, 104], [30, 118], [34, 128]], (u) => 12 * (1 - u) + 3, SMOKE, SMOKE_SH, SMOKE_HI, 40);
   return { back, front: front + tail };
 }
 /** The stool and the dabqaad on it, beside her. */
@@ -96,7 +96,7 @@ function stoolArt(x: number) {
 
 export const somaliC: Costume = {
   id: 'somaliC', who: { body: 1, skin: SKIN_I, hair: 0, beard: 0 }, stance: STANCE, heads: [0, 30], swaps: [15],
-  film: { bg: 'F5E0D6', at: [10, 40], high: 470 },
+  film: { bg: 'F5E0D6', at: [10, 52], high: 470 },
   body(f, F, k) {
     const v = F.view, B = DIRAC, bodyD = B.outline(v, 48, HEM), shade = headShade(f, v, F.pose, 2, 10), legs = F.pose.legs;
     const foot = (i: 0 | 1) => {
@@ -111,7 +111,7 @@ export const somaliC: Costume = {
     const vine = line(B.line(soften([[-30, 186], [-14, 192], [4, 190], [22, 194], [40, 188]], 4), v), GOLD, 2.6);
     const folds = [[-44, 120, 198, -8], [-14, 126, 200, -3], [30, 122, 198, 6], [58, 120, 196, 9]].map(([t, y0, y1, b]) => B.fold([[t, y0], [t + b * 0.5, (y0 + y1) / 2], [t + b, y1]], v, 6));
     const dress = mass([bodyD], ROSE, { dx: -14, dy: -5, cast: [shade, ...folds], over: bloom + vine + mass([band], { c: GOLD, sh: GOLD_SH, op: 0.4 }, { dx: -1, dy: -1 }) + line(B.ring(() => 199, v), GOLD, 3.4) });
-    const flare = { by: 'flare', d: (_p: V3, x: number, y: number): V3 => { const k = soft((y - 100) / 90); return [x * 0.62 * k, -10 * k * k + (x > 0 ? -0.12 : 0.04) * x * k, 0]; } };
+    const flare = { by: 'flare', d: (_p: V3, x: number, y: number): V3 => { const k = soft((y - 100) / 90); return [x * (x < 0 ? 0.95 : 0.6) * k, -10 * k * k - 0.03 * Math.abs(x) * k, 0]; } };
     const cuff = (i: 0 | 1) => clothCuff(k, i, { tone: ROSE, trim: GOLD, w: [13, 17], long: 12 });
     const W: [number, number, number] = [15, 15, 15.5], far = F.far, near = F.near;
     const arm = (i: 0 | 1): Piece[] => [...k.hand(i, { part: 'back' }), ...k.hand(i, { part: 'front' }), k.arm(i, W, ROSE), cuff(i)];
@@ -129,7 +129,7 @@ export const somaliC: Costume = {
       world('swirlFront', SP.front, 1),
       HEAD,
       ...(near === 1 ? arm(1) : []), ...(near === 0 ? arm(0) : []),
-      world('swirlWrap', SP.wrap, 1), world('smokeFront', SM.front, 2),
+      { name: 'swirlWrap', svg: SP.wrap, on: 'hand0', cell: 8, placed: true, when: { by: 'still', is: 1 } }, world('smokeFront', SM.front, 2),
     ];
   },
   head: somali.head,
