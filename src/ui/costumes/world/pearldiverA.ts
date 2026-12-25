@@ -14,6 +14,9 @@ import { grown, mix, soft, turned, type Frame, type Stance, type SuitPose } from
 import { leads } from '../kit/mover';
 import { bareDeep, bareFace, clothCuff } from '../kit/parts';
 import { lit, turned as shadeOf } from '../kit/stuff';
+import { HANDS, type Shape } from '../kit/hand';
+/** Laid round a big ball, seen from the back: fingers spread a little and bent along its curve, pressing in. */
+const CUP: Shape = { ...HANDS.flat, F: [[9, 21, 0.16, 6], [-0.6, 24, 0.04, 6.2], [-9.6, 22, -0.08, 5.9], [-16.4, 16.5, -0.2, 5.1]], curl: 0.5, bend: 0.32, thin: 0.6, press: 1 };
 
 const NAVY: Tone = { c: '#25447A', sh: '#1A1550', op: 0.55, hi: '#4A70B0', ink: '#13204A', back: '#3B5C9A' } as Tone, ROPE: Tone = { c: '#D29A55', sh: '#7A4A1E', op: 0.45, hi: '#F0C07A' };
 const WHITE: Tone = { c: '#FBF6EC', sh: '#9AA7C4', op: 0.32, hi: '#FFFFFF' }, SHELL: Tone = { c: '#8C8A7E', sh: '#3E3A34', op: 0.45, hi: '#BDB9A8' };
@@ -214,16 +217,16 @@ export const pearldiverA: Costume = {
       { name: 'oyster', svg: oyster([S.palm[0], S.palm[1] - 10], false), on: 'oyB', cell: 40, placed: true, when: { by: 'oyAt', is: 1 } },
       { name: 'oysterO', svg: oyster([S.palm[0], S.palm[1] - 10], true), on: 'oyB', cell: 40, placed: true, when: { by: 'oyAt', is: 2 } },
       { name: 'glint', svg: glint([S.palm[0] + 1.5, S.palm[1] - 19]), on: 'oyB', cell: 40, placed: true, fade: 'glint' },
-      HEAD,
-      { name: 'bigpearl', svg: (() => { const [cx, cy, r] = [-104, 120, 92], O = poly(oval(cx, cy, r, r, 64)), blob = (pts: P2[]) => poly(soften(pts.map(([x, y]) => [cx + x * r, cy + y * r] as P2), 8));
+      { name: 'bigpearl', svg: (() => { const [cx, cy, r] = [-80, 126, 84], O = poly(oval(cx, cy, r, r, 64)), blob = (pts: P2[]) => poly(soften(pts.map(([x, y]) => [cx + x * r, cy + y * r] as P2), 8));
         const dark = poly(soften([[cx + r * 0.2, cy - r * 0.98], [cx + r * 0.85, cy - r * 0.5], [cx + r, cy + r * 0.1], [cx + r * 0.7, cy + r * 0.72], [cx, cy + r], [cx - r * 0.55, cy + r * 0.84], [cx - r * 0.1, cy + r * 0.62], [cx + r * 0.42, cy + r * 0.2], [cx + r * 0.5, cy - r * 0.4]], 10));
         const arc = (k: number, a0: number, a1: number) => { let d = ''; for (let a = a0; a <= a1; a += 4) { const q = (a * Math.PI) / 180; d += `${d ? 'L' : 'M'}${n(cx + Math.cos(q) * r * k)},${n(cy + Math.sin(q) * r * k)}`; } return d; };
         return `<ellipse cx="${n(cx + 6)}" cy="${n(cy + r + 2)}" rx="${n(r * 0.8)}" ry="9" fill="#1E4A52" fill-opacity=".28"/>` + fill(O, '#FBF3E4') + inside(O, fill(dark, '#D9C9D6') + `<path d="${arc(0.86, 200, 300)}" fill="none" stroke="#F2C6D3" stroke-width="5" stroke-linecap="round"/><path d="${arc(0.86, 300, 330)}" fill="none" stroke="#CFE5D6" stroke-width="5" stroke-linecap="round"/><path d="${arc(0.95, 40, 140)}" fill="none" stroke="#F8D9A8" stroke-width="9" stroke-linecap="round"/>`)
           + `<ellipse cx="${n(cx - r * 0.38)}" cy="${n(cy - r * 0.46)}" rx="${n(r * 0.17)}" ry="${n(r * 0.09)}" fill="#FFFFFF" transform="rotate(-38 ${n(cx - r * 0.38)} ${n(cy - r * 0.46)})"/><path d="${O}" fill="none" stroke="#6E4F5E" stroke-width="2.6"/>`; })(), on: 'world', cell: 60, placed: true, deep: () => 400 },
-      ...k.hand(1, {}),
-      ...k.hand(0, { part: 'back' }),
+      HEAD,
+      ...k.hand(1, { shapes: { cup: CUP } }),
+      ...k.hand(0, { part: 'back', shapes: { cup: CUP } }),
       { name: 'haul', svg: HAUL(S.fist), on: 'haul', cell: 60, placed: true, box: [S.fist[0] - 12, S.fist[1] - 1310, 24, 1350], when: { by: 'haulOn', is: 1 } },
-      ...k.hand(0, { part: 'front' }), k.arm(0, W, NAVY), cuff(0),
+      ...k.hand(0, { part: 'front', shapes: { cup: CUP } }), k.arm(0, W, NAVY), cuff(0),
     ];
   },
   head(f, v) {
@@ -239,10 +242,10 @@ export const pearldiverA: Costume = {
     ];
   },
   play: {
-    open: 0, loop: 2, base: { chin: 0, wide: 0, haul: 0, puff: 0, red: 0, clip: 0, oy: 0, open: 0, glintK: 0, draw: 0, pin0: 0, pin1: 0 }, beats: [{ at: 0, in: 0.001, feel: 'soft', to: { a0: 196, b0: 150, f0: 40, w0: 0, a1: 196, b1: 196, f1: 40, s0: 4, s1: 6, hp: -10, hr: 16, hy: -10, hh: 10, tall: 0.9, py: 18, bend: -16, bend2: -12, heel0: 34, heel1: 0, x0: 6, x1: 46, roll: 22, px: 34 } }, { at: 1.9, in: 0.08, feel: 'soft', to: 'rest' }],
+    open: 0, loop: 2, base: { chin: 0, wide: 0, haul: 0, puff: 0, red: 0, clip: 0, oy: 0, open: 0, glintK: 0, draw: 0, pin0: 0, pin1: 0 }, beats: [{ at: 0, in: 0.001, feel: 'soft', to: { a0: 172, b0: 140, f0: 40, w0: 10, a1: 214, b1: 176, f1: 40, s0: 4, s1: 6, hp: -6, hr: -8, hy: -26, hh: 10, tall: 0.9, py: 18, bend: -10, bend2: -8, heel0: 34, heel1: 0, x0: 6, x1: 46, roll: 12, px: 20 } }, { at: 1.9, in: 0.08, feel: 'soft', to: 'rest' }],
     faces: { f: { xp: 'happy', gaze: [-0.4, -0.3], act: { mouth: 'grit', lids: { l: [0.95, 0.95], r: [0.1, 0.25], arch: 0.8, shut: true } } } },
     mood: [[0, 'f']],
-    hands: [[[0, 'half']], [[0, 'half']]],
+    hands: [[[0, 'cup']], [[0, 'cup']]],
     own(q: Now) {
       const { P, p } = q; void P; p.haulOn = 0; p.clipOn = 0; p.baskBack = 0; p.puff = 0; p.red = 0; p.oyAt = 0; p.glint = 0;
     },
