@@ -5,7 +5,7 @@
 // breath he took down there, his nose clipped. He lands, and still holds it; then it all comes out at once.
 // Its joke: he finds the pearl, and to show what kind of diver he is he clips his nose and takes one more breath. He holds
 // it. And holds it. Far too long. Then out it bursts, and he grins it off.
-import { Egg, Lathe, View, fill, inside, line, mass, oval, poly, rope, shift, soften, type P2, type P3, type Tone } from '../../costume3d';
+import { Egg, Lathe, View, fill, inside, leaf, line, mass, oval, poly, rope, shift, soften, type P2, type P3, type Tone } from '../../costume3d';
 import { headShade } from '../common';
 import { COSTUME_KIT } from '../../figure';
 import { mat, type V3 } from '../../rig/skeleton';
@@ -202,9 +202,9 @@ export const pearldiverA: Costume = {
     // ---- the tunic: navy, a rope-tan line round the neck and the hem, a slit at the neck, stitched
     const neck = (y: number): P2[] => Array.from({ length: 37 }, (_, q) => { const t = -180 + q * 10; return [t, y + 3 * Math.cos((t * Math.PI) / 180)]; });
     const slit = B.patch(soften([[-3.5, 54], [-2.8, 72], [0, 80], [2.8, 72], [3.5, 54]], 5), v);
-    const folds = [[-30, 132, 160, -5], [8, 136, 162, 3], [40, 132, 160, 6], [-120, 104, 150, 4]].map(([t, y0, y1, b]) => B.fold([[t, y0], [t + b * 0.5, (y0 + y1) / 2], [t + b, y1]], v, 5));
+    const folds = [[[44, 66], [14, 86], [-22, 104]], [[50, 84], [22, 104], [-14, 122]], [[46, 132], [20, 144], [-10, 150]]].map((P) => B.fold(P as P2[], v, 5));
     const belt = B.outline(v, (t) => 117 + 2 * Math.cos(((t + v.deg) * Math.PI) / 180), (t) => 124 + 2 * Math.cos(((t + v.deg) * Math.PI) / 180));
-    const tunic = mass([bodyD], NAVY, { ...lit(shadeOf(TUNIC, v), 'cloth', NAVY), cast: [shade, ...folds, shift(belt, 0, 6)], over: fill(slit, '#0B1430') + line(B.line(neck(52), v), ROPE.c, 3.4) + line(B.ring(() => 160.5, v), ROPE.c, 3.4) + mass([belt], ROPE, { dx: -2, dy: -2, over: line(B.ring(() => 120.5, v), STRAND, 1.8) }) });
+    const tunic = `<path d="${bodyD}" fill="${NAVY.ink}" transform="translate(2.6,2.4)"/><path d="${bodyD}" fill="none" stroke="${NAVY.ink}" stroke-width="2.2" stroke-linejoin="round"/>` + mass([bodyD], NAVY, { ...lit(shadeOf(TUNIC, v), 'cloth', NAVY), cast: [shade, ...folds, shift(belt, 0, 6)], over: fill(slit, '#0B1430') + line(B.line(neck(52), v), ROPE.c, 3.4) + line(B.ring(() => 160.5, v), ROPE.c, 3.4) + mass([belt], ROPE, { dx: -2, dy: -2, over: line(B.ring(() => 120.5, v), STRAND, 1.8) }) });
     // ---- the basket at his left hip
     const [[ax, ay]] = F.body(B.pt(58, 126, 12)), bask = line(`M${n(ax)},${n(ay)}L${n(ax + 14)},${n(ay + 18)}`, ROPE.c, 6) + basket([ax + 18, ay + 20], [ax + 24, ay + 84]);
     const W: [number, number, number] = [15.5, 13.5, 12], cuff = (i: 0 | 1) => clothCuff(k, i, { tone: NAVY, trim: ROPE.c, w: [12.6, 14.6], long: 9 });
@@ -214,10 +214,11 @@ export const pearldiverA: Costume = {
       ...k.floor({ rx: 70 }),
       leg(F.far), leg(F.near),
       // (the lower legs drawn whole, hem to toes, following the pose: both feet point at the pearl)
-      ...([0, 1] as const).map((i) => legPiece(F, i, { dir: -1, cloth: WHITE, skin: SKIN, ink: '#3A2418' }, (p: V3) => F.leg(i, p[0], p[1]))),
+      ...([0, 1] as const).map((i) => legPiece(F, i, { dir: -1, lift: i ? 12 : 0, cloth: WHITE, skin: SKIN, ink: '#3A2418' }, (p: V3) => F.leg(i, p[0], p[1]))),
       { name: 'neck', svg: fill(new Lathe([[40, 19, 19], [60, 21, 20]]).outline(v), SKIN.c), on: 'neck', cell: 40 },
       { name: 'tunic', svg: tunic, on: F.robe(0.2), deep: deepB, cell: 8, morph: [k.breath(0.03), { by: 'draw', d: (_p, x, y) => { const q = soft((y - 56) / 30) * (1 - soft((y - 112) / 20)); return [(x - 4) * 0.12 * q, -3 * q, 0]; } }] },
       k.arm(1, W, NAVY), cuff(1),
+      { name: 'pull', svg: (() => { const F: P2[][] = [[[63.3, 113.6], [45.8, 121.6], [25.7, 128.3], [10.3, 130.4]], [[65.3, 123.7], [49.2, 131.0], [30.7, 135.7], [15.0, 136.4]], [[54.6, 131.7], [40.8, 135.7], [29.1, 138.4], [19.7, 139.1]]]; return F.map((P, i) => `<path d="${leaf(soften(P.map(([x, y]) => [x - 1, y - 2.4] as P2)), [3.6, 3.8, 2.6][i])}" fill="#6E8ED6" fill-opacity=".45"/><path d="${leaf(soften(P), [5.6, 6, 4][i])}" fill="#13204A" fill-opacity=".55"/>`).join(''); })(), on: 'world', placed: true, cell: 20, box: [-2, 104, 72, 40] },
       { name: 'ropeEnd', svg: (() => { const [[x0, y0]] = F.body(B.pt(70, 122, 10)), P: P2[] = soften([[x0, y0], [x0 + 12, y0 + 10], [x0 + 24, y0 + 22], [x0 + 30, y0 + 36]], 4); return mass([rope(P, P.map(() => 5), true)], ROPE, { dx: -2, dy: -2, over: line(P.filter((_, i) => i % 2).map(([x, y]) => `M${n(x - 4)},${n(y - 2)}L${n(x + 3)},${n(y + 4)}`).join(''), STRAND, 1.8) }) + mass([poly(oval(x0 + 31, y0 + 39, 6, 7, 16)), poly(oval(x0 - 1, y0 - 1, 9, 7, 18))], { ...ROPE, c: '#B97E3E' }, { dx: -1, dy: -1 }); })(), on: F.robe(0.2), deep: deepB, cell: 10, placed: true },
       { name: 'oyster', svg: oyster([S.palm[0], S.palm[1] - 10], false), on: 'oyB', cell: 40, placed: true, when: { by: 'oyAt', is: 1 } },
       { name: 'oysterO', svg: oyster([S.palm[0], S.palm[1] - 10], true), on: 'oyB', cell: 40, placed: true, when: { by: 'oyAt', is: 2 } },
@@ -231,10 +232,17 @@ export const pearldiverA: Costume = {
           + `<ellipse cx="${n(cx + 6)}" cy="${n(cy + r + 2)}" rx="${n(r * 0.8)}" ry="9" fill="#1E4A52" fill-opacity=".28"/>` + `<path d="${O}" fill="url(#pdPearl)"/>` + inside(O, `<circle cx="${n(cx)}" cy="${n(cy)}" r="${n(r)}" fill="url(#pdFloor)"/><path d="${arc(0.84, 205, 262)}" fill="none" stroke="#F2C0D0" stroke-opacity=".8" stroke-width="3.5" stroke-linecap="round"/><path d="${arc(0.84, 262, 300)}" fill="none" stroke="#C6E2D2" stroke-opacity=".8" stroke-width="3.5" stroke-linecap="round"/>`)
           + `<ellipse cx="${n(cx - r * 0.4)}" cy="${n(cy - r * 0.44)}" rx="${n(r * 0.15)}" ry="${n(r * 0.08)}" fill="#FFFFFF" transform="rotate(-38 ${n(cx - r * 0.4)} ${n(cy - r * 0.44)})"/><path d="${O}" fill="none" stroke="#54394A" stroke-width="2.8"/>`; })(), on: 'world', cell: 60, placed: true, deep: () => 400 },
       // (his far hand on the far side of the pearl: only four fingertips curl over its top edge, a soft shadow under them)
-      { name: 'tips', svg: (() => { const [cx, cy, r] = [-80, 126, 84]; let sh = '', fi = ''; for (let j = 0; j < 4; j++) { const a = ((-96 + j * 8.5) * Math.PI) / 180, ex = cx + Math.cos(a) * r, ey = cy + Math.sin(a) * r, ix = -Math.cos(a), iy = -Math.sin(a), L = 15 - Math.abs(j - 1.5) * 1.8, w = 4.2;
-        const P: P2[] = [[ex - ix * 3, ey - iy * 3], [ex + ix * L, ey + iy * L]], d = rope(P, [w, w * 0.92], true); sh += `<path d="${d}" transform="translate(${n(ix * 2.5 + 1)},${n(iy * 2.5 + 1)})" fill="#8A6A7E" fill-opacity=".35"/>`; fi += mass([d], SKIN, { dx: -1, dy: -1, over: line(d, '#5A3326', 1.3) }); }
-        return sh + fi; })(), on: 'world', placed: true, cell: 20, box: [-110, 25, 80, 45] },
-      { name: 'cheek', svg: (() => { const d = poly(oval(-52, 72, 7.5, 9.5, 24)); return mass([d], SKIN, { dx: 1.5, dy: 1.5, over: `<path d="M-55,64Q-61,72 -55,81" fill="none" stroke="#5A3326" stroke-width="1.5" stroke-linecap="round"/>` }); })(), on: 'world', placed: true, cell: 20, box: [-64, 58, 22, 28] },
+      { name: 'tips', svg: (() => { const [cx, cy, r] = [-80, 126, 84]; let sh = '', ink = '', fi = '';
+        // (each finger comes from behind the rim, arches over it and lies down on the pearl with a round tip: a C over the edge)
+        for (let j = 0; j < 4; j++) { const a = ((-97 + j * 8.6) * Math.PI) / 180, ux = Math.cos(a), uy = Math.sin(a), L = 8.5 - Math.abs(j - 1.5) * 1.2, w = 3.7 - Math.abs(j - 1.5) * 0.25;
+          const at = (out: number, along = 0): P2 => [cx + ux * (r + out) - uy * along, cy + uy * (r + out) + ux * along];
+          const p0 = at(1.5, 4.5), c1 = at(8.5, 2.5), c2 = at(5, -1.5), p1 = at(-L, -1.5), d = `M${n(p0[0])},${n(p0[1])}C${n(c1[0])},${n(c1[1])} ${n(c2[0])},${n(c2[1])} ${n(p1[0])},${n(p1[1])}`;
+          sh += `<ellipse cx="${n(p1[0] - ux * 3 + 1.5)}" cy="${n(p1[1] - uy * 3 + 2)}" rx="${n(w * 0.9)}" ry="${n(w * 1.5)}" transform="rotate(${n((a * 180) / Math.PI + 90)} ${n(p1[0] - ux * 3 + 1.5)} ${n(p1[1] - uy * 3 + 2)})" fill="#7A5A70" fill-opacity=".28"/>`;
+          ink += `<path d="${d}" fill="none" stroke="#5A3326" stroke-width="${n(w * 2 + 2.6)}" stroke-linecap="round"/>`;
+          fi += `<path d="${d}" fill="none" stroke="${SKIN.c}" stroke-width="${n(w * 2)}" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${SKIN.sh}" stroke-opacity=".35" stroke-width="${n(w * 0.8)}" stroke-linecap="round" transform="translate(1.6,1.6)"/>`
+            + (() => { const q = at(-L + 1.8, -1.5); return `<ellipse cx="${n(q[0])}" cy="${n(q[1])}" rx="${n(w * 0.55)}" ry="${n(w * 0.75)}" transform="rotate(${n((a * 180) / Math.PI + 90)} ${n(q[0])} ${n(q[1])})" fill="#F8D2C0" fill-opacity=".8"/>`; })(); }
+        return sh + ink + fi; })(), on: 'world', placed: true, cell: 20, box: [-110, 25, 80, 45] },
+      { name: 'cheek', svg: (() => { const d = poly(oval(-43.5, 76, 8, 10, 24)); return `<defs><radialGradient id="pdCk" cx="-46" cy="80" r="16" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7A5A70" stop-opacity=".38"/><stop offset="1" stop-color="#7A5A70" stop-opacity="0"/></radialGradient></defs><ellipse cx="-46" cy="80" rx="7" ry="15" fill="url(#pdCk)"/>`; })(), on: 'world', placed: true, cell: 20, box: [-74, 54, 36, 42] },
       HEAD,
       ...k.hand(0, { part: 'back', shapes: { cup: CUP } }),
       { name: 'haul', svg: HAUL(S.fist), on: 'haul', cell: 60, placed: true, box: [S.fist[0] - 12, S.fist[1] - 1310, 24, 1350], when: { by: 'haulOn', is: 1 } },
@@ -254,7 +262,7 @@ export const pearldiverA: Costume = {
     ];
   },
   play: {
-    open: 0, loop: 2, base: { chin: 0, wide: 0, haul: 0, puff: 0, red: 0, clip: 0, oy: 0, open: 0, glintK: 0, draw: 0, pin0: 0, pin1: 0 }, beats: [{ at: 0, in: 0.001, feel: 'soft', to: { a0: 172, b0: 140, f0: 40, w0: 10, a1: 214, b1: 176, f1: 40, s0: 4, s1: 6, hp: -6, hr: -14, hy: -26, hh: 10, tall: 0.9, py: 18, bend: -10, bend2: -8, heel0: 34, heel1: 24, y1: -6, x0: 6, x1: 46, roll: 12, px: 20 } }, { at: 1.9, in: 0.08, feel: 'soft', to: 'rest' }],
+    open: 0, loop: 2, base: { chin: 0, wide: 0, haul: 0, puff: 0, red: 0, clip: 0, oy: 0, open: 0, glintK: 0, draw: 0, pin0: 0, pin1: 0 }, beats: [{ at: 0, in: 0.001, feel: 'soft', to: { a0: 172, b0: 140, f0: 40, w0: 10, a1: 214, b1: 176, f1: 40, s0: 4, s1: 6, hp: -6, hr: -14, hy: -26, hh: 10, tall: 0.9, py: 18, bend: -10, bend2: -8, heel0: 34, heel1: 18, y1: 0, x0: 6, x1: 46, roll: 12, px: 20 } }, { at: 1.9, in: 0.08, feel: 'soft', to: 'rest' }],
     faces: { f: { xp: 'happy', gaze: [-0.4, -0.3], act: { mouth: 'grit', lids: { l: [0.95, 0.95], r: [0.1, 0.25], arch: 0.8, shut: true } } } },
     mood: [[0, 'f']],
     hands: [[[0, 'cup']], [[0, 'cup']]],
