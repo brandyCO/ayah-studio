@@ -26,7 +26,7 @@ const EYE: EyeSpec = { at: G([19.5, -134, 24]), r: 16, dir: [0.86, 0.03, 0.51], 
 /** How she stands: chest out, one hoof on its tip, one hand like a hoof held up. */
 const STANCE: Stance<SuitPose> = { deg: 46, pose: {
   still: true, xp: 'happy', post: { hip: 13, chest: -8, hips: -0.1, shoulders: 0.08 },
-  arms: [{ s: [-33, 78, 0], e: [-42, 104, 48], h: [-9, 69, 84] }, { s: [33, 77, 2], e: [54, 100, 42], h: [52, 45, 78] }],
+  arms: [{ s: [-33, 78, 0], e: [-46, 98, 46], h: [-13, 50, 78] }, { s: [33, 77, 2], e: [58, 92, 44], h: [60, 32, 70] }],
   legs: [[[-19, 142, 0], [-25, 170, 8], [-26, 199, -8]], [[19, 142, 0], [22, 160, 38], [24, 188, 34]]], feet: [{ yaw: 22 }, { yaw: 6, heel: 38 }],
   head: { x: 1, turn: -12, tilt: -7, gaze: [0.2, -0.2] },
 } };
@@ -74,22 +74,22 @@ const beats: Move[] = [
   { at: 0.001, in: 0.01, feel: 'soft', to: { py: 2, roll: 10, bend: 3, bend2: 2, hr: 2, hp: 5, pin0: 0, a0: 58, u0: 46, b0: 358, f0: 42, w0: 46, a1: 38, u1: 40, b1: 336, f1: 40, w1: 52, life: 0, tail: 1.2, wind: 1, crown: 4, ears: -0.7 } },
   { at: W.stop, in: 0.12, feel: 'pop', to: { py: 17, px: -14, roll: -17, bend: -4, bend2: 2, hr: 10, hp: -5, x1: 30, heel1: -14, x0: 8, tall: 0.96, press: 0.02, a0: 14, b0: 334, w0: 24, a1: 4, b1: 330, w1: 24, crown: -12, wind: 0 }, lag: { crown: 0.05, hr: 0.03 } },
   { at: W.stop + 0.42, in: 0.14, feel: 'pop', to: { px: 5, roll: 9, bend: 5, bend2: 4, hr: 6, crown: 12, x1: 12, heel1: 0, x0: 0, a0: 44, b0: 316, w0: 60, a1: 22, b1: 300, w1: 70, tail: 0.4 } },
-  { at: W.coil, in: 0.15, feel: 'soft', to: { px: -3, py: 21, roll: 3, bend: 7, tall: 0.94, press: 0.05, hh: 5, hp: -8, crown: 10, x1: 0, a0: 122, u0: 48, b0: 334, f0: 42, w0: 84, a1: 58, u1: 50, b1: 316, f1: 36, w1: 84, ears: 0, tail: -0.3 } },
+  { at: W.coil, in: 0.15, feel: 'soft', to: { px: -3, py: 21, roll: 3, bend: 7, tall: 0.94, press: 0.05, hh: 5, hp: -8, crown: 10, x1: 0, a0: 122, u0: 48, b0: 316, f0: 42, w0: 84, a1: 58, u1: 50, b1: 300, f1: 36, w1: 84, ears: 0, tail: -0.3 } },
   { at: W.rear, in: 0.17, feel: 'pop', to: REAR, lag: { crown: 0.04, tail: 0.05 } },
-  { at: W.down, in: 0.12, feel: 'snap', to: { px: 4, py: 13, roll: 6, bend: 4, bend2: 4, tall: 0.95, press: 0.05, hr: 4, hp: -6, hh: 5, x1: -2, y1: 0, heel1: 0, a0: 56, u0: 40, b0: 330, f0: 54, w0: 96, a1: 40, b1: 330, w1: 96, s0: 0, s1: 0, crown: 12, ears: 0, tail: 0 } },
+  { at: W.down, in: 0.12, feel: 'snap', to: { px: 4, py: 13, roll: 6, bend: 4, bend2: 4, tall: 0.95, press: 0.05, hr: 4, hp: -6, hh: 5, x1: -2, y1: 0, heel1: 0, a0: 56, u0: 40, b0: 312, f0: 54, w0: 96, a1: 40, b1: 314, w1: 96, s0: 0, s1: 0, crown: 12, ears: 0, tail: 0 } },
   { at: W.home, in: 0.26, feel: 'pop', to: 'rest', lag: { b0: 0.04, b1: 0.05, w0: 0.08, w1: 0.09, crown: 0.05 } },
   // ---- a scrape of the hoof, a breath, and
   { at: W.paw - 0.12, in: 0.2, feel: 'soft', to: { px: -5, roll: -2, bend: 3, hr: 5, hp: -3, crown: 6, ears: 0.8 } },
-  { at: W.dip, in: 0.26, feel: 'soft', to: { px: 9, py: 13, roll: 9, bend: 10, bend2: 8, tall: 0.95, press: 0.03, hr: 13, hp: -10, hx: 4, hh: 8, crown: 16, a0: 60, u0: 40, b0: 338, f0: 50, w0: 98, a1: 40, b1: 318, w1: 98, lid: 0.5, ears: -0.3, tail: -0.5, heel1: 0 } },
+  { at: W.dip, in: 0.26, feel: 'soft', to: { px: 9, py: 13, roll: 9, bend: 10, bend2: 8, tall: 0.95, press: 0.03, hr: 13, hp: -10, hx: 4, hh: 8, crown: 16, a0: 60, u0: 40, b0: 320, f0: 50, w0: 98, a1: 40, b1: 302, w1: 98, lid: 0.5, ears: -0.3, tail: -0.5, heel1: 0 } },
   { at: W.toss, in: 0.19, feel: 'pop', to: TOSS, lag: { crown: 0.05, a1: 0.05, b1: 0.09 } },
   { at: W.land, in: 0.06, feel: 'snap', to: { hh: 3, py: -4, crown: -4, lid: 0.1, ears: 1 } },
   { at: W.land + 0.09, in: 0.16, feel: 'soft', to: { hh: -1, py: -7, crown: -8 } },
   // ---- oh
-  { at: W.sag, in: 0.34, feel: 'soft', to: { px: 2, py: 7, roll: 4, bend: 4, bend2: 6, tall: 0.96, press: 0.01, hr: 2, hy: 0, hp: -4, hx: 0, hh: 9, s0: 6, s1: 6, a0: 48, u0: 42, b0: 312, f0: 52, w0: 112, a1: 40, u1: 46, b1: 312, f1: 38, w1: 108, crown: 20, ears: -0.8, lid: 0.25, tail: -0.5, life: 0.5 }, lag: { crown: -0.08, a1: 0.08, b1: 0.12, s0: 0.04, s1: 0.04 } },
+  { at: W.sag, in: 0.34, feel: 'soft', to: { px: 2, py: 7, roll: 4, bend: 4, bend2: 6, tall: 0.96, press: 0.01, hr: 2, hy: 0, hp: -4, hx: 0, hh: 9, s0: 6, s1: 6, a0: 48, u0: 42, b0: 294, f0: 52, w0: 112, a1: 40, u1: 46, b1: 296, f1: 38, w1: 108, crown: 20, ears: -0.8, lid: 0.25, tail: -0.5, life: 0.5 }, lag: { crown: -0.08, a1: 0.08, b1: 0.12, s0: 0.04, s1: 0.04 } },
   { at: W.in1, in: 0.22, feel: 'soft', to: { tall: 1.01, hh: 3, hp: 1, s0: 1, s1: 1, py: 3 } },
   { at: W.puff1, in: 0.09, feel: 'pop', to: { hp: 5, hh: 5, hx: 3, tall: 0.97, crown: 14, faceY: -1 } },
-  { at: W.in2, in: 0.3, feel: 'soft', to: { px: -6, roll: -4, bend: -4, bend2: -4, tall: 1.06, hh: -3, hp: 6, hx: -3, s0: -6, s1: -6, py: -4, a0: 58, b0: 296, w0: 96, a1: 44, b1: 318, w1: 92, crown: 8, ears: 0.2, faceY: 0 } },
-  { at: W.puff2, in: 0.11, feel: 'pop', to: { px: 9, roll: 7, bend: 8, bend2: 7, tall: 0.95, hh: 3, hp: 7, hx: 6, s0: 2, s1: 2, py: 8, a0: 46, b0: 316, w0: 84, a1: 34, b1: 320, w1: 84, crown: 2, ears: 1, tail: 0.6 } },
+  { at: W.in2, in: 0.3, feel: 'soft', to: { px: -6, roll: -4, bend: -4, bend2: -4, tall: 1.06, hh: -3, hp: 6, hx: -3, s0: -6, s1: -6, py: -4, a0: 58, b0: 296, w0: 96, a1: 44, b1: 302, w1: 92, crown: 8, ears: 0.2, faceY: 0 } },
+  { at: W.puff2, in: 0.11, feel: 'pop', to: { px: 9, roll: 7, bend: 8, bend2: 7, tall: 0.95, hh: 3, hp: 7, hx: 6, s0: 2, s1: 2, py: 8, a0: 46, b0: 298, w0: 84, a1: 34, b1: 304, w1: 84, crown: 2, ears: 1, tail: 0.6 } },
   { at: W.puff2 + 0.24, in: 0.2, feel: 'soft', to: { px: 3, roll: 1, bend: 1, bend2: 1, tall: 1, hp: 9, hh: 0, hx: 2, py: 2 } },
   { at: W.plop, in: 0.09, feel: 'snap', to: { hh: 7, hp: -4, py: 8, tall: 0.96, crown: 18, ears: -0.9, lid: 0.55, tail: -0.4 } },
   { at: W.plop + 0.1, in: 0.15, feel: 'soft', to: { pin0: 0, a0: 172, u0: 48, b0: 312, f0: 44, w0: 0 } },
@@ -175,7 +175,7 @@ export const horse: Costume = {
       peek: { xp: 'happy', gaze: [-0.35, 0.05], act: { mouth: 'smile' } }, laugh: { xp: 'excited', gaze: [0, 0], act: { mouth: 'cheer', lids: { l: [0.85, 0.85], r: [0.85, 0.85], arch: 1, shut: true } } },
     },
     mood: [[0, 'whoop'], [W.stop + 0.03, 'whoa'], [W.coil + 0.05, 'sly'], [W.rear, 'whoop'], [W.home + 0.06, 'proud'], [W.paw + 0.05, 'sly'], [W.dip + 0.14, 'sly/half'], [W.toss + 0.02, 'bliss'], [W.land + 0.36, 'bliss/half'], [W.land + 0.4, 'flat'], [W.puff1 - 0.03, 'blow'], [W.puff1 + 0.3, 'flat'], [W.puff2 - 0.03, 'blow'], [W.puff2 + 0.22, 'hope'], [W.plop + 0.02, 'flat'], [W.part, 'flat/half'], [W.part + 0.08, 'peek'], [W.flick + 0.02, 'laugh'], [W.rest + 0.2, 'proud/half'], [W.rest + 0.25, 'proud']],
-    hands: [[[0, 'loose'], [W.stop, 'open'], [W.coil, 'loose'], [W.toss + 0.02, 'open'], [W.land + 0.4, 'loose'], [W.hand - 0.02, 'half'], [W.part - 0.04, 'pinch'], [W.flick + 0.12, 'open'], [W.rest + 0.1, 'loose']], [[0, 'loose'], [W.stop, 'open'], [W.coil, 'loose'], [W.toss + 0.02, 'open'], [W.sag + 0.08, 'loose']]],
+    hands: [[[0, 'fist'], [W.stop, 'open'], [W.coil, 'fist'], [W.toss + 0.02, 'open'], [W.land + 0.4, 'fist'], [W.hand - 0.02, 'half'], [W.part - 0.04, 'pinch'], [W.flick + 0.12, 'open'], [W.rest + 0.1, 'fist']], [[0, 'fist'], [W.stop, 'open'], [W.coil, 'fist'], [W.toss + 0.02, 'open'], [W.sag + 0.08, 'fist']]],
     play({ t, C, beats }) {
       // ---- three bounds, one hoof leading, then a slide to a stop
       const each = W.stop / 3, u = t / each, v0 = 430;

@@ -8,7 +8,7 @@ import type { Weights } from '../../rig/mesh';
 import { mat, place } from '../../rig/skeleton';
 import { HANDS, type Shape } from '../kit/hand';
 import { HEAD, deepEgg, deepLathe, type Art, type Costume, type Kit, type Move, type Now, type Piece, type Pose } from '../kit/build';
-import { D as RAD, add, flat, grown, mix, mul, soft, turned, type Frame, type Stance, type SuitPose } from '../kit/frame';
+import { D as RAD, add, flat, folded, grown, mix, mul, soft, trailing, turned, type Frame, type Stance, type SuitPose } from '../kit/frame';
 import { Hood, brush, hoodEye, legTube, lock, openTo, padFoot, partly, pinch, watch, woolCuff, type EyeSpec } from '../kit/parts';
 
 const GOLD: Tone = { c: '#F6B54B', sh: '#A8431C', op: 0.42, hi: '#FFD98A' }, CREAM: Tone = { c: '#FFEBC8', sh: '#C97F55', op: 0.4, hi: '#FFF9EA' }, NOSE: Tone = { c: '#7C2A3A', sh: '#33101F', op: 0.5, hi: '#B0505C' };
@@ -60,8 +60,6 @@ function lockArt(F: Frame, q: Lock, over: boolean): string {
 }
 /** How a place of its picture goes: with its root, or later, with its tip. */
 const alongLock = (F: Frame, q: Lock) => { const o = root(F, q), [c, s] = way(q.deg); return (p: V3): Weights => { const u = soft((((p[0] - o[0]) * c + (p[1] - o[1]) * s) / q.len - 0.12) / 0.62); return [[q.id, 1 - u], [`${q.id}t`, u]]; }; };
-/** A picture drawn out or folded over along one way (`k` 1: as it is, 0: seen from its end, -1: folded over), then turned. */
-const folded = (deg: number, k: number, wide: number, roll: number) => { const [c, s] = way(deg), a = k - 1, b = wide - 1; return mul(turned(roll), [1 + a * c * c + b * s * s, (a - b) * c * s, 0, (a - b) * c * s, 1 + a * s * s + b * c * c, 0, 0, 0, 1]); };
 
 // ---------- the scene
 const CROUCH: Pose = { py: 26, tall: 0.86, press: 0.03, hh: 13, hp: -4, roll: 0, bend: 0 };
@@ -85,7 +83,7 @@ const beats: Move[] = [
   { at: W.ask, in: 0.26, feel: 'soft', to: { px: -3, py: 3, roll: -4, bend: -2, bend2: -2, tall: 1, press: 0, hr: -7, hp: 7, hh: 0, s0: -2, s1: -8, a1: -28, u1: 50, b1: 246, f1: 48, w1: 0, a0: 128, u0: 42, b0: 318, f0: 46, w0: 0, sag: 0.5, ears: -0.2, tail: 0 }, lag: { a1: 0.05, b1: 0.1 } },
   { at: W.wake, in: 0.1, feel: 'snap', to: { crown: 5, lid: 0, ears: 1, brow: -1, sag: 0.1 } },
   { at: W.wake + 0.06, in: 0.18, feel: 'soft', to: { a1: 6, u1: 50, b1: 292, a0: 158, u0: 41, b0: 268, f0: 50, hr: -2, hp: 3, py: 5, hh: 3 } },
-  { at: W.in2, in: 0.3, feel: 'soft', to: { crown: -13, pull: 0.72, ears: 0.4, brow: 0.4, lid: 0.3, sag: 0, px: -2, py: 11, tall: 0.94, press: 0.02, hh: 8, hp: 4, s0: -7, s1: -7, a0: 168, b0: 246, a1: 8, b1: 312 }, lag: { pull: 0.04 } },
+  { at: W.in2, in: 0.3, feel: 'soft', to: { crown: 3, pull: 0.72, ears: 0.4, brow: 0.4, lid: 0.3, sag: 0, px: -2, py: 11, tall: 0.94, press: 0.02, hh: 8, hp: 4, s0: -7, s1: -7, a0: 168, b0: 246, a1: 8, b1: 312 }, lag: { pull: 0.04 } },
   // ---- the real one
   { at: W.roar, in: 0.09, feel: 'snap', to: { crown: 21, jaw: 1, blast: 1, pull: -0.2, brow: 1, lid: 0.42, ears: -1, px: -9, py: 9, roll: -9, bend: -5, bend2: -2, tall: 0.96, hr: -3, hh: 5, hp: 0, s0: -5, s1: -5, a0: 192, u0: 48, b0: 208, f0: 54, a1: -14, u1: 50, b1: 336, f1: 44, tail: 1.6, heel1: -12 } },
   { at: W.done, in: 0.3, feel: 'pop', to: { crown: -5, jaw: 0, blast: 0, pull: 0, brow: 0, lid: 0.3, ears: 0, px: 0, py: 1, roll: 0, bend: 1, bend2: 2, tall: 1.02, press: 0, hr: 3, hh: 0, s0: 3, s1: 3, a0: 158, u0: 44, b0: 134, f0: 44, w0: 0, a1: 22, u1: 44, b1: 404, f1: 44, w1: 0, sag: 0.75, tail: 0, heel1: 0 }, lag: { sag: 0.05, b0: 0.08, b1: 0.1 } },
@@ -96,8 +94,6 @@ const beats: Move[] = [
   { at: W.rest, in: 0.3, feel: 'pop', to: 'rest' },
 ];
 
-/** Where the mane still is while the head has gone on. */
-const LAG = new WeakMap<object, { now: number; r: number[][] }>();
 /** A bone turned in the picture about its own joint. */
 const turn = (q: Now, k: string, on: string, deg: number) => { const H = q.P[on]; q.P[k] = mat(mul(H, turned(deg)), place(H, q.F.rests[on], q.F.own[k].at)); };
 
@@ -178,14 +174,12 @@ export const lion: Costume = {
       ([0, 1] as const).forEach((i) => { const d = i ? 1 : -1; turn(q, `ear${i}`, 'crown', d * (C.ears < 0 ? -C.ears * 34 : -C.ears * 10) + (i ? 0 : -tw * 16)); const b = add(R[`brow${i}`], [0, C.brow * 6, 0]); P[`brow${i}`] = mat(mul(P.crown, turned(-d * C.brow * 13)), place(P.crown, R.crown, b)); });
       for (let i = 1; i < 3; i++) K.fore.bend[i] = [C.blast * 0.2 * go(100, -i), C.blast * 0.25];
       // ---- the mane: each ring hangs on behind the head on a spring of its own, the longest last
-      const at = [H[9], H[10], Math.atan2(H[3], H[0]) / RAD], m = LAG.get(K) ?? { now, r: RINGS.map(() => [...at, 0, 0, 0]) }, dt = now - m.now; if (dt < 0 || dt > 0.2) m.r = RINGS.map(() => [...at, 0, 0, 0]);
-      else for (let n = Math.ceil(dt * 240), h = dt / (n || 1); n > 0; n--) m.r.forEach((r, j) => { const w = 15 + j * 4; for (let k = 0; k < 3; k++) { r[k + 3] += ((at[k] - r[k]) * w * w - r[k + 3] * w * 0.72) * h; r[k] += r[k + 3] * h; } }); m.now = now; LAG.set(K, m);
-      const back = m.r.map((r) => [0, 1, 2].map((k) => { const top = [20, 20, 15][k]; return top * Math.tanh((r[k] - at[k]) / top); }));
+      const back = trailing(K, now, [H[9], H[10], Math.atan2(H[3], H[0]) / RAD], RINGS.map((_, j) => 15 + j * 4)), lean = Math.atan2(H[3], H[0]) / RAD;
       for (const l of LOCKS) {
         const o = R[l.id], j = l.ring, c = way(l.deg)[0], side = Math.tanh(c * 3), from = W.bloom + j * 0.1 + ((((l.deg + 90) % 360) + 360) % 360) / 1800, open = (x: number) => { const u = (t - x) / 0.3; return u <= 0 ? -1 : u < 1 ? Math.cos(Math.PI * (1 - soft(u))) : 1 + 0.22 * Math.exp(-(t - x - 0.3) * 8) * Math.sin((t - x - 0.3) * 19); };
         let a = t < O ? open(from) : 1, b = t < O ? open(from + 0.06) : 1; const pull = Math.cos(C.pull * (1.45 + 0.1 * j)), wave = C.blast * 0.17, snore = 0.022 * go(3, -j * 0.8);
         if (a > 0.9) { a = a * pull + snore + wave * (0.75 + 0.8 * go(56, j * 1.3)) - (C.pull < 0 ? C.pull * 0.8 : 0); b = b * Math.cos(C.pull * (1.6 + 0.1 * j)) + snore * 1.4 + wave * (1 + 1.1 * go(56, j * 1.3 - 1.2)) - (C.pull < 0 ? C.pull : 0); }
-        const [x, y, r] = back[j], sway = 1.3 * go(3, l.deg * 0.02 - j) + C.blast * 4 * go(72, l.deg * 1.7), g = at[2] + C.sag * side * 17 + sway + r * 0.35, h = g + C.sag * side * 21 + sway + r * 0.9, wide = 1 + 0.12 * Math.sqrt(Math.max(0, 1 - Math.min(1, a * a))), T = place(P[l.id] = mat(folded(l.deg, a, wide, g), place(H, R.head, [o[0], o[1], 0])), o, R[`${l.id}t`]);
+        const [x, y, r] = back[j], sway = 1.3 * go(3, l.deg * 0.02 - j) + C.blast * 4 * go(72, l.deg * 1.7), g = lean + C.sag * side * 17 + sway + r * 0.35, h = g + C.sag * side * 21 + sway + r * 0.9, wide = 1 + 0.12 * Math.sqrt(Math.max(0, 1 - Math.min(1, a * a))), T = place(P[l.id] = mat(folded(l.deg, a, wide, g), place(H, R.head, [o[0], o[1], 0])), o, R[`${l.id}t`]);
         P[`${l.id}t`] = mat(folded(l.deg, b, wide, h), add(T, [x * 0.8, y * 0.8, 0])); q.p[`o${l.id}`] = C.hidden > 0.5 ? 2 : a * 0.42 + b * 0.58 < 0 ? 0 : 1;
       }
     },
