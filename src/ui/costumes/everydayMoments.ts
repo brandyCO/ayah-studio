@@ -463,7 +463,8 @@ function flawless(R: DayRig): Moment {
       b(0.98, 0.32, plus({ ...arms(na + 4, nb + 8, fa + 4, fb + 6), py: 0, tall: 1, hp: -4, ...toes(0, 0) }, hip(-0.7)), 'soft'),
     );
     hands = both([[0, 'loose'], [0.16, 'open'], [1.04, 'loose']], [[0, 'loose'], [0.16, 'open'], [1.04, 'loose']]);
-    faces = [...lead, F(0, 'excited', { gaze: [0.95 * sd, -0.45] }), F(0, 'laugh'), F(0, 'wink')]; mood = [...leadAt, [0.46, 4], [0.7, 5], [1.12, 6]];
+    // (a quick wink at you, then both eyes open again: held, it read as stuck)
+    faces = [...lead, F(0, 'excited', { gaze: [0.95 * sd, -0.45] }), F(0, 'laugh'), F(0, 'wink'), F(0, 'happy', { smile: true })]; mood = [...leadAt, [0.46, 4], [0.7, 5], [1.12, 6], [1.34, 7]];
     top = [[0, 0], [0.3, 1], [1.08, 0]];
     // (her fingertips meet its finial as they stretch up: it flares, swings away and floats up a little faster)
     touch = 0.6; starX = 91;
