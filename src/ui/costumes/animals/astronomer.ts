@@ -21,7 +21,7 @@ const n = (x: number) => Math.round(x * 100) / 100, SKIN_I = 3, SKIN: Tone = { c
 const ROBE = new Lathe([[48, 26, 24], [58, 40, 35], [72, 48, 41], [100, 50, 43], [140, 54, 46], [180, 58, 49], [203, 62, 52], [207, 59, 50]]);
 const HEM = 204, DEG = 14;
 /** The hood round her face, under her chin, onto the shoulders. */
-const HOOD = new Lathe([[-80, 0, 0], [-76, 27, 28, 0, -2], [-62, 49, 51, 0, -2], [-36, 61, 61, 0, -2], [0, 63, 60, 0, -2], [26, 60, 56, 0, -1], [44, 55, 51], [58, 50, 47], [70, 49, 45], [82, 53, 48]]);
+const HOOD = new Lathe([[-81, 0, 0], [-80, 11.2, 11.1, 0, -2], [-78, 19.2, 19.0, 0, -2], [-75, 26.8, 26.6, 0, -2], [-71, 34.1, 33.7, 0, -2], [-66, 40.8, 40.4, 0, -2], [-60, 47.0, 46.5, 0, -2], [-53, 52.4, 51.9, 0, -2], [-45, 56.9, 56.4, 0, -2], [-36, 61, 61, 0, -2], [0, 63, 60, 0, -2], [26, 60, 56, 0, -1], [44, 55, 51], [58, 50, 47], [70, 49, 45], [82, 53, 48]]);
 const OPEN = oval(2, 4, 47, 47, 80), RIM = OPEN.map(([x, y]) => [(Math.asin(Math.max(-1, Math.min(1, x / HOOD.at(y).a))) * 180) / Math.PI, y] as P2);
 
 /** Still and tall, the weight back a little; the left hand up beside her head with the disc's ring between finger and thumb,
@@ -33,11 +33,26 @@ const STANCE: Stance<SuitPose> = { deg: DEG, pose: {
   head: { turn: 14, tilt: -6, gaze: [0.4, -0.5] },
 } };
 
+/** The raised arm's sleeve: wide, hanging open from the wrist with its gold lining showing, the cloth falling below the
+ *  forearm. `lining` = the inside seen in the mouth (behind the hand), else the cloth with its brass hem. */
+function sleeveArt(F: Frame, lining: boolean): string {
+  const [, e, w] = F.arms[1], L = Math.hypot(w[0] - e[0], w[1] - e[1]), ux = (w[0] - e[0]) / L, uy = (w[1] - e[1]) / L, nx = uy, ny = -ux;
+  const at = (l: number, q: number): P2 => [e[0] + ux * l + nx * q, e[1] + uy * l + ny * q], m = at(L - 4, 0);
+  // (the mouth: an open oval across the wrist; the lower lip hangs, the cloth drops from it in a soft bag to below the elbow)
+  const lipT = at(L - 2, 15), lipB = at(L - 10, -19), bag: P2 = [e[0] - 4, e[1] + 54], back: P2 = [e[0] - 14, e[1] + 18];
+  if (lining) return mass([poly(soften([lipT, at(L + 2, 4), at(L - 2, -12), lipB, at(L - 14, -8), at(L - 12, 8)], 4))], { c: '#F2C35A', sh: '#B07A1E', op: 0.5 }, { dx: 2, dy: 2 });
+  const cloth = poly(soften([at(-6, 15), at(L * 0.5, 16), lipT, at(L - 5, 4), at(L - 9, -8), lipB, at(L * 0.62, -24), [bag[0] + 12, bag[1] - 6], bag, [bag[0] - 9, bag[1] - 8], back, at(-6, -14)], 7));
+  const hem = `M${n(lipT[0])},${n(lipT[1])}Q${n(at(L - 1, -3)[0])},${n(at(L - 1, -3)[1])} ${n(lipB[0])},${n(lipB[1])}`;
+  const fold = `M${n(at(L * 0.55, -6)[0])},${n(at(L * 0.55, -6)[1])}Q${n(bag[0] + 2)},${n(bag[1] - 14)} ${n(bag[0] - 2)},${n(bag[1] - 2)}`;
+  void m;
+  return mass([cloth], NIGHT, { dx: -6, dy: -5, over: line(fold, NIGHT.sh, 2.2) + `<path d="M${n(at(L * 0.62, -24)[0])},${n(at(L * 0.62, -24)[1])}Q${n(bag[0] + 16)},${n(bag[1] - 4)} ${n(bag[0])},${n(bag[1])}" fill="none" stroke="#F2C35A" stroke-width="4.5" stroke-linecap="round"/>` + `<path d="${hem}" fill="none" stroke="${BRASS.c}" stroke-width="5" stroke-linecap="round"/>` });
+}
+
 /** A reed pen in the hand on her chest, its nib up. */
-function penArt(F: Frame): string {
+function penArt(F: Frame, from = -16): string {
   const [, e, w] = F.arms[0], a = Math.atan2(w[1] - e[1], w[0] - e[0]), c: P2 = [w[0] + Math.cos(a) * 20, w[1] + Math.sin(a) * 20], d = -1.15, ux = Math.cos(d), uy = Math.sin(d), nx = -uy, ny = ux;
   const at = (l: number, q: number): P2 => [c[0] + ux * l + nx * q, c[1] + uy * l + ny * q];
-  return mass([poly([at(-4, -3), at(26, -2.6), at(36, 0), at(26, 2.6), at(-4, 3)])], { c: '#B9783A', sh: '#5A3010', op: 0.45, hi: '#E2A562' }, { dx: -1, dy: -1, over: fill(poly([at(30, -1), at(36, 0), at(30, 1)]), '#2A1408') + line(`M${n(at(6, -2.8)[0])},${n(at(6, -2.8)[1])}L${n(at(6, 2.8)[0])},${n(at(6, 2.8)[1])}`, '#5A3010', 1.4) });
+  return mass([poly([at(from, -3), at(26, -2.6), at(36, 0), at(26, 2.6), at(from, 3)])], { c: '#B9783A', sh: '#5A3010', op: 0.45, hi: '#E2A562' }, { dx: -1, dy: -1, over: fill(poly([at(30, -1), at(36, 0), at(30, 1)]), '#2A1408') + (from < 14 ? line(`M${n(at(17, -2.8)[0])},${n(at(17, -2.8)[1])}L${n(at(17, 2.8)[0])},${n(at(17, 2.8)[1])}`, '#5A3010', 1.4) : '') });
 }
 
 // ---------- the disc
@@ -77,18 +92,24 @@ const LIDS = (c: P2, up: boolean) => ({ by: 'eo', d: (_: V3, _x: number, y: numb
 
 /** The little star: four soft points and a glow. */
 const STAR0: V3 = [0, -230, 0];
-const starArt = () => { const [x, y] = STAR0, P: P2[] = []; for (let i = 0; i < 16; i++) { const a = (i * Math.PI) / 8 - Math.PI / 2, r = i % 4 === 0 ? 21 : i % 2 ? 6.5 : 9.5; P.push([x + Math.cos(a) * r, y + Math.sin(a) * r]); }
-  return `<circle cx="${x}" cy="${y}" r="24" fill="#FFFFFF" fill-opacity=".45"/>` + mass([poly(soften(P.map(([a, b]) => [x + (a - x) * 1.3, y + (b - y) * 1.3] as P2), 2))], { c: '#E8860E', sh: '#9A4A00', op: 0.3 }, { dx: 0, dy: 0 }) + mass([poly(soften(P, 2))], { c: '#FFFBE6', sh: '#F2B23A', op: 0.45, hi: '#FFFFFF' }, { dx: -1.5, dy: -1.5 }); };
+const starArt = () => { const [x, y] = STAR0, P: P2[] = []; for (let i = 0; i < 16; i++) { const a = (i * Math.PI) / 8 - Math.PI / 2, r = i % 4 === 0 ? 31 : i % 2 ? 9.5 : 14; P.push([x + Math.cos(a) * r, y + Math.sin(a) * r]); }
+  const grow = (k: number) => P.map(([a, b]) => [x + (a - x) * k, y + (b - y) * k] as P2);
+  return `<circle cx="${x}" cy="${y}" r="34" fill="#FFE27A" fill-opacity=".38"/><circle cx="${x}" cy="${y}" r="20" fill="#FFF1A8" fill-opacity=".5"/>` + fill(poly(soften(grow(1.2), 2)), '#7A3600') + mass([poly(soften(P, 2))], { c: '#FFC22E', sh: '#E07800', op: 0.5, hi: '#FFF2A6' }, { dx: -2, dy: -2 }) + fill(poly(oval(x - 4, y - 5, 4, 3, 12)), '#FFFBE0'); };
 
 // ---------- the scene
 const O = 3.0, LOOP = 9.4;
-const T = { lids: 0.55, blink: 1.45, shrink: 1.85, home: 2.55, pop: O + 0.35, look: O + 0.7, away: O + 1.55, back: O + 2.15, find: O + 2.75, turn: O + 3.45, away2: O + 3.9, back2: O + 4.5, find2: O + 4.95, peek: O + 5.6, caught: O + 6.05, drift: O + 6.35, sits: O + 7.05, warm: O + 7.3, rest: O + 8.6 };
-/** Where the star is, in picture units: A up left, B up right, C high middle, then onto the disc. */
-const SA: P2 = [-118, -152], SB: P2 = [150, -205], SC: P2 = [-30, -228];
-const LOOK_A: Pose = { hy: -22, hr: -8, hp: 14, hh: -4, bend: -2, bend2: -3, roll: -2, px: -2 };
-const LOOK_B: Pose = { hy: 26, hr: 6, hp: 16, hh: -5, bend: -2, bend2: -3, roll: 2, px: 3 };
-const LOOK_C: Pose = { hy: 0, hr: -2, hp: 20, hh: -6, bend: -3, bend2: -4, roll: 0, px: 0, tall: 1.02 };
-const DOWN: Pose = { hy: 18, hr: 9, hp: -14, hh: 5, bend: 3, bend2: 3, roll: 1, px: 2 };
+const T = { lids: 0.55, blink: 1.45, shrink: 1.85, home: 2.55, pop: O + 0.35, look: O + 0.7, away: O + 1.55, back: O + 2.15, find: O + 2.75, turn: O + 3.45, back2: O + 4.5, find2: O + 4.95, peek: O + 5.45, lunge: O + 5.76, bolt: O + 5.89, caught: O + 6.05, see: O + 6.5, sits: O + 7.05, warm: O + 7.3, rest: O + 8.6 };
+/** Where the star is, in picture units: A up left, B up right, C high middle; then it bolts and the disc scoops it. */
+const SA: P2 = [-130, -124], SB: P2 = [150, -150], SC: P2 = [-10, -172];
+// (her whole body chases it: the head turns only a little in the hood, the hips, the trunk, the feet and the disc arm do the rest)
+const LOOK_A: Pose = { hy: -12, hr: -8, hp: 10, hh: -4, px: -9, roll: -4, twist: -9, bend: -2, bend2: -3, heel1: 16, a1: -42, b1: 300, rsl: -9 };
+const DOWN: Pose = { hy: 4, hr: 7, hp: -7, hh: 4, px: 2, roll: 1, twist: 0, bend: 3, bend2: 3, heel0: 0, heel1: 0, a1: -36, b1: 305, rsl: 2 };
+const LOOK_B: Pose = { hy: 6, hr: 8, hp: 11, hh: -4, px: 13, roll: 6, twist: 10, bend: -2, bend2: -3, x1: 12, heel0: 24, heel1: 0, tall: 1.02, a1: -46, b1: 296, rsl: 13 };
+const LOOK_C: Pose = { hy: -2, hr: -2, hp: 14, hh: -6, px: 3, roll: 0, twist: 2, bend: -3, bend2: -4, tall: 1.05, press: -0.03, x1: 6, heel0: 30, heel1: 30, a1: -52, b1: 292, rsl: 3 };
+const CROUCH: Pose = { hy: 2, hr: 4, hp: 5, hh: 2, px: -5, roll: -2, twist: -3, bend: 5, bend2: 3, tall: 0.96, press: 0.05, x1: 6, heel0: 0, heel1: 0, a1: -28, b1: 312, rsl: -5 };
+const LUNGE: Pose = { hy: 6, hr: 10, hp: 10, hh: -3, px: 19, py: -4, roll: 9, twist: 12, bend: -4, bend2: -5, tall: 1.06, press: -0.03, x1: 22, heel0: 38, heel1: 0, a1: -54, b1: 298, w1: -10, rsl: 19 };
+const SEE: Pose = { hy: 8, hr: 12, hp: -4, hh: 3, px: 11, py: 0, roll: 5, twist: 8, bend: 2, bend2: 1, tall: 1, press: 0.01, x1: 22, heel0: 0, a1: -38, b1: 305, w1: 0, rsl: 11 };
+const BODY_LAGS = leads(0, 0.05, 0.1);
 
 const beats: Move[] = [
   { at: 0, in: 0.001, feel: 'soft', to: { eo: 0, sh: 1, hy: 0, hr: 0, hp: 0 } },
@@ -98,59 +119,62 @@ const beats: Move[] = [
   { at: T.shrink, in: 0.6, feel: 'soft', to: { sh: 0 } },
   { at: T.shrink + 0.32, in: 0.3, feel: 'pop', to: { tall: 1.03, hp: 6, py: -2 } },
   { at: T.home, in: 0.4, feel: 'soft', to: 'rest', lag: leads(0.03, 0, 0.05) },
-  // ---- the round: a star comes out; whenever she looks away it moves
-  { at: T.look, in: 0.35, feel: 'pop', to: LOOK_A, lag: leads(0.05, 0, 0.06) },
-  { at: T.away, in: 0.32, feel: 'soft', to: { ...DOWN, al: 1 }, lag: leads(0.04, 0, 0.05) },
-  { at: T.back, in: 0.3, feel: 'pop', to: LOOK_A, lag: leads(0.05, 0, 0.06) },
-  { at: T.find - 0.05, in: 0.24, feel: 'snap', to: LOOK_B, lag: leads(0.06, 0, 0.04) },
-  { at: T.turn, in: 0.36, feel: 'soft', to: { ...DOWN, al: 2.2, hy: -8, hr: -6 }, lag: leads(0.04, 0, 0.05) },
-  { at: T.back2, in: 0.28, feel: 'pop', to: LOOK_B, lag: leads(0.05, 0, 0.06) },
-  { at: T.find2, in: 0.3, feel: 'snap', to: LOOK_C, lag: leads(0.06, 0, 0.04) },
-  // (she pretends to look down, and peeks: it is caught halfway, and gives in)
-  { at: T.peek, in: 0.34, feel: 'soft', to: { ...DOWN, hy: 6, hr: 4, al: 3 } },
-  { at: T.caught, in: 0.12, feel: 'snap', to: { hp: 4, hr: 2, hy: 4, tall: 1.03 } },
-  { at: T.drift, in: 0.6, feel: 'soft', to: { hy: -4, hr: 8, hp: -2, hh: 2, bend: 1, bend2: 1 } },
+  // ---- the round: a star comes out; whenever she looks away it moves, and she goes after it with all of her
+  { at: T.look, in: 0.34, feel: 'pop', to: LOOK_A, lag: BODY_LAGS },
+  { at: T.away, in: 0.32, feel: 'soft', to: DOWN, lag: leads(0.03, 0.04, 0.07) },
+  { at: T.back, in: 0.3, feel: 'pop', to: LOOK_A, lag: BODY_LAGS },
+  { at: T.find - 0.05, in: 0.3, feel: 'snap', to: LOOK_B, lag: BODY_LAGS },
+  { at: T.turn, in: 0.36, feel: 'soft', to: { ...DOWN, x1: 12, px: 6, rsl: 6 }, lag: leads(0.03, 0.04, 0.07) },
+  { at: T.back2, in: 0.28, feel: 'pop', to: { ...LOOK_B, heel0: 10 }, lag: BODY_LAGS },
+  { at: T.find2, in: 0.3, feel: 'snap', to: LOOK_C, lag: BODY_LAGS },
+  // (she sinks down as if she had given up, with a little smile; it bolts, and she lunges and scoops it with the disc)
+  { at: T.peek, in: 0.3, feel: 'soft', to: CROUCH, lag: leads(0, 0.03, 0.06) },
+  { at: T.lunge, in: 0.22, feel: 'snap', to: LUNGE, lag: leads(0, 0, 0.03) },
+  { at: T.caught, in: 0.1, feel: 'snap', to: { hp: 6, tall: 1.07 } },
+  { at: T.see, in: 0.45, feel: 'soft', to: SEE, lag: leads(0, 0.05, 0.08) },
   { at: T.sits, in: 0.12, feel: 'pop', to: { sw: 1 } }, { at: T.sits + 0.14, in: 0.6, feel: 'soft', to: { sw: 0 } },
-  { at: T.warm, in: 0.5, feel: 'soft', to: { tall: 1.03, hh: 2, hr: 12, s0: -6, s1: -6 } },
+  { at: T.warm, in: 0.5, feel: 'soft', to: { tall: 1.03, hh: 2, hr: 12, s0: -6, s1: -6, x1: 0, px: 4, roll: 2, twist: 3, rsl: 4 }, lag: leads(0, 0.06, 0.08) },
   { at: T.warm + 0.7, in: 0.3, feel: 'soft', to: { hp: -6 } }, { at: T.warm + 1.0, in: 0.3, feel: 'soft', to: { hp: 2 } },
-  { at: T.rest, in: 0.5, feel: 'soft', to: 'rest', lag: leads(0.03, 0, 0.05) },
+  { at: T.rest, in: 0.5, feel: 'soft', to: 'rest', lag: leads(0.03, 0.05, 0.08) },
 ];
+/** The disc swings after the arm and goes past: a kick at each sudden move (degrees), dying away. */
+const KICKS: [number, number][] = [[T.look + 0.1, 7], [T.back + 0.1, 5], [T.find + 0.05, -13], [T.find2 + 0.1, 6], [T.lunge + 0.12, -16], [T.caught + 0.02, 9], [T.see, 5]];
 
-const TRAIL = 6, JUMPS = [T.away + 0.1, T.turn + 0.2];
+const TRAIL = 6, JUMPS = [T.away + 0.1, T.turn + 0.2, T.bolt];
 /** The star's own little life: it crouches before a hop, lands with a squash and a bounce, and pops in with one. */
 function squash(t: number) {
   let x = 1, y = 1, lift = 0, spin = 0;
   const pop = t - T.pop; if (pop > 0 && pop < 0.5) { const e = Math.exp(-pop * 9) * Math.sin(pop * 26); x += 0.25 * e; y -= 0.25 * e; }
   for (const j of JUMPS) {
     const pre = j - t; if (pre > 0 && pre < 0.18) { const u = 1 - pre / 0.18; x += 0.18 * u; y -= 0.22 * u; lift -= 4 * u; }
-    const d = t - (j + 0.16); if (d > 0 && d < 0.7) { const e = Math.exp(-d * 7); x += 0.3 * e * Math.cos(d * 22); y -= 0.3 * e * Math.cos(d * 22); lift += Math.abs(Math.sin(d * 11)) * 12 * e; }
+    const d = t - (j + 0.16); if (d > 0 && d < 0.7) { const e = Math.exp(-d * 7); x += 0.3 * e * Math.cos(d * 22); y -= 0.3 * e * Math.cos(d * 22); lift += Math.abs(Math.sin(d * 11)) * 12 * e * (j === T.bolt ? 0 : 1); }
     if (t > j && t < j + 0.16) spin += 180 * soft((t - j) / 0.16);
   }
   const l = t - T.sits; if (l > 0 && l < 0.7) { const e = Math.exp(-l * 7); x += 0.35 * e * Math.cos(l * 22); y -= 0.35 * e * Math.cos(l * 22); }
-  // (caught halfway: it freezes, then shivers once)
-  const c = t - T.caught; if (c > 0 && c < 0.3) { x += 0.06 * Math.sin(c * 60); }
+  // (caught: it freezes, then shivers once)
+  const c = t - T.caught; if (c > 0.1 && c < 0.4) { x += 0.07 * Math.sin(c * 60); }
   return { x, y, lift, spin };
 }
 /** Where the star is at time t (picture units) and how bright. */
 function starAt(t: number, disc: P2): { p: P2; k: number } {
-  const jump = (a: P2, b: P2, t0: number, d = 0.16): P2 => { const u = soft((t - t0) / d); return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - Math.sin(Math.PI * u) * 30]; };
+  const jump = (a: P2, b: P2, t0: number, d = 0.16, h = 30): P2 => { const u = soft((t - t0) / d); return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - Math.sin(Math.PI * u) * h]; };
+  const on: P2 = [disc[0] + 5, disc[1] - 3];
   if (t < T.pop) return { p: SA, k: 0 };
   if (t < T.away + 0.1) return { p: SA, k: Math.min(1, (t - T.pop) / 0.2) };
   if (t < T.turn + 0.2) return { p: jump(SA, SB, T.away + 0.1), k: 1 };
-  if (t < T.peek + 0.2) return { p: jump(SB, SC, T.turn + 0.2), k: 1 };
-  const mid: P2 = [-4, -196];
-  if (t < T.caught) return { p: jump(SC, mid, T.peek + 0.2, 0.5), k: 1 };
-  const on: P2 = [disc[0] + 6, disc[1] - 4];
-  if (t < T.sits) { const u = soft((t - T.drift) / (T.sits - T.drift)); return { p: [mid[0] + (on[0] - mid[0]) * u + Math.sin(u * Math.PI * 2) * 18 * (1 - u), mid[1] + (on[1] - mid[1]) * u], k: 1 }; }
+  if (t < T.bolt) return { p: jump(SB, SC, T.turn + 0.2), k: 1 };
+  if (t < T.caught) return { p: jump(SC, on, T.bolt, T.caught - T.bolt, -20), k: 1 };
   if (t < T.rest) return { p: on, k: 1 };
   const u = soft((t - T.rest) / 0.7); return { p: [on[0] + (SA[0] - on[0]) * u, on[1] + (SA[1] - on[1]) * u - Math.sin(Math.PI * u) * 40], k: 1 - u };
 }
 
+/** The skirt follows the hips late: its lower half is left behind (units of `rs`). */
+const SKIRT = { by: 'rs', d: (_: V3, _x: number, y: number): V3 => [Math.max(0, Math.min(1, (y - 90) / 116)) ** 1.6, 0, 0] };
 const mul = (a: ArrayLike<number>, b: ArrayLike<number>) => [0, 1, 2].flatMap((r) => [0, 1, 2].map((c) => a[r * 3] * b[c] + a[r * 3 + 1] * b[3 + c] + a[r * 3 + 2] * b[6 + c]));
 
 export const astronomer: Costume = {
   id: 'astronomer', who: { body: 1, skin: SKIN_I, hair: 0, beard: 0 }, stance: STANCE, heads: [0, 30], swaps: [15],
-  film: { bg: 'E2B3AE', at: [0, 20], high: 580 },
+  film: { bg: 'C9788A', at: [0, 8], high: 470 },
   own(F) {
     const D = discAt(F), c: V3 = [D.c[0], D.c[1], 0];
     return { disc: { on: 'hand1', at: c }, alid: { on: 'disc', at: c }, lidU: { on: 'disc', at: c }, lidL: { on: 'disc', at: c }, star: { on: 'world', at: STAR0 }, ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`tr${i}`, { on: 'world', at: STAR0 }])) };
@@ -171,15 +195,17 @@ export const astronomer: Costume = {
     const c = D.c, disc: Piece[] = [{ name: 'disc', svg: big(c, discArt(c)), on: 'disc', cell: 30, placed: true, box: bigBox(c, c[0] - R - 4, c[1] - R - 30, 2 * R + 8, 2 * R + 34) }, { name: 'alid', svg: big(c, alidade(c)), on: 'alid', cell: 30, placed: true, box: bigBox(c, c[0] - R, c[1] - 8, 2 * R, 16) },
       { name: 'lidU', svg: big(c, lidArt(c, true)), on: 'lidU', cell: 12, placed: true, morph: [LIDS(c, true)], fade: 'lv', box: bigBox(c, c[0] - A - 4, c[1] - A - 4, 2 * A + 8, A + 6) },
       { name: 'lidL', svg: big(c, lidArt(c, false)), on: 'lidL', cell: 12, placed: true, morph: [LIDS(c, false)], fade: 'lv', box: bigBox(c, c[0] - A - 4, c[1] - 2, 2 * A + 8, A + 6) }];
-    const arm = (i: 0 | 1): Piece[] => [...k.hand(i, { part: 'back' }), ...k.hand(i, { part: 'front' }), k.arm(i, W, NIGHT), cuff(i), ...(i === 0 ? [{ name: 'pen', svg: penArt(F), on: 'hand0', cell: 30, placed: true } as Piece] : [])];
+    const pen = (from: number, name: string): Piece => ({ name, svg: penArt(F, from), on: 'hand0', cell: 30, placed: true });
+    const arm = (i: 0 | 1): Piece[] => i === 0 ? [...k.hand(0, { part: 'back' }), pen(-16, 'pen'), ...k.hand(0, { part: 'front' }), k.arm(0, W, NIGHT), cuff(0), pen(13, 'nib')]
+      : [{ name: 'lining', svg: sleeveArt(F, true), on: 'fore1', cell: 30, placed: true }, ...k.hand(1, { part: 'back' }), ...k.hand(1, { part: 'front' }), k.arm(1, W, NIGHT), { name: 'sleeve1', svg: sleeveArt(F, false), on: 'fore1', cell: 30, placed: true }];
     return [
       ...Array.from({ length: TRAIL }, (_, i): Piece => ({ name: `tr${i}`, svg: `<circle cx="${STAR0[0]}" cy="${STAR0[1]}" r="9" fill="#FFF4C2" fill-opacity=".55"/><circle cx="${STAR0[0]}" cy="${STAR0[1]}" r="4.5" fill="#FFFFFF" fill-opacity=".8"/>`, on: `tr${i}`, cell: 20, placed: true, box: [STAR0[0] - 12, STAR0[1] - 12, 24, 24] })),
-      { name: 'star', svg: starArt(), on: 'star', cell: 20, placed: true, fade: 'stv', box: [STAR0[0] - 32, STAR0[1] - 32, 64, 64] },
+      { name: 'star', svg: starArt(), on: 'star', cell: 20, placed: true, fade: 'stv', box: [STAR0[0] - 42, STAR0[1] - 42, 84, 84] },
       ...k.floor({ rx: 74 }),
       ...(far === 1 ? arm(1) : []), ...(far === 0 ? arm(0) : []),
       k.foot(far, foot(far)), k.foot(near, foot(near)),
       { name: 'neck', svg: fill(new Lathe([[40, 18, 18], [60, 20, 19]]).outline(v), SKIN.c), on: 'neck', cell: 40 },
-      { name: 'robe', svg: robe, on: F.robe(0.25), deep: deepB, cell: 8, morph: [k.breath(0.02)] },
+      { name: 'robe', svg: robe, on: F.robe(0.25), deep: deepB, cell: 8, morph: [k.breath(0.02), SKIRT] },
       HEAD,
       ...(near === 1 ? arm(1) : []), ...(near === 0 ? arm(0) : []),
       ...disc,
@@ -190,31 +216,33 @@ export const astronomer: Costume = {
     const under = `<g opacity=".28"><path fill-rule="evenodd" d="M-200,-200H200V200H-200Z${shift(hole, 3, 6)}" fill="#1A1440"/></g>`;
     const folds = [[[-66, -14], [-64, 18], [-48, 44], [-16, 58], [14, 62]], [[64, 26], [48, 44], [26, 54]], [[150, -14], [156, 20], [150, 54]]].map((p) => HOOD.fold(p as P2[], v, 6));
     const edge = HOOD.patch([...RIM, ...RIM.map(([t, y]) => [t * 1.1, y * 1.07 + 1] as P2).reverse()], v);
+    const band2 = HOOD.patch([...RIM.map(([t, y]) => [t * 1.2, y * 1.13] as P2), ...RIM.map(([t, y]) => [t * 1.26, y * 1.17] as P2).reverse()], v);
     const pin = (() => { const p = HOOD.pt(-58, -8), [x, y] = v.at(p), P: P2[] = []; for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4 - Math.PI / 2, r = i % 2 ? 2.6 : 7; P.push([x + Math.cos(a) * r, y + Math.sin(a) * r]); } return v.z(p) > 0 ? fill(poly(P), GOLD) : ''; })();
     return [
       { name: 'well', svg: fill(curve(RIM.map(([t, y]) => { const p = HOOD.pt(t, y); return [v.x(p), y] as P2; }), true), '#1E2550'), deep: () => 20, on: 'head' },
       { name: 'face', svg: (q) => `<g transform="translate(${n(v.s * 5)} 0)">${inside(HEAD_D, bareFace(f, v, q, under))}</g>`, deep: bareDeep(v), on: 'head', cell: 9 },
-      { name: 'hood', svg: mass([cloth], HOODT, { dx: -9, dy: -7, cut: shows ? hole : undefined, cast: folds, over: (shows && edge ? mass([edge], BRASS, { dx: -2, dy: -2 }) : '') + pin }), deep: (x: number, y: number) => deepLathe(HOOD, v)(x, Math.max(y, -58)), on: 'head', cell: 9 },
+      { name: 'hood', svg: mass([cloth], HOODT, { dx: -9, dy: -7, cut: shows ? hole : undefined, cast: folds, over: (shows && edge ? mass([edge], BRASS, { dx: -2, dy: -2 }) : '') + (shows && band2 ? fill(band2, GOLD) : '') + pin }), deep: (x: number, y: number) => deepLathe(HOOD, v)(x, Math.max(y, -58)), on: 'head', cell: 9 },
     ];
   },
   play: {
-    open: O, loop: LOOP, base: { eo: 1, sh: 0, al: 0, sw: 0 }, beats, lag: { eo: 0, sh: 0, al: 0.06, sw: 0 },
+    open: O, loop: LOOP, base: { eo: 1, sh: 0, al: 0, sw: 0, rsl: 0 }, beats, lag: { eo: 0, sh: 0, al: 0.06, sw: 0, rsl: 0.2 },
     faces: {
-      calm: { xp: 'happy', gaze: [0.4, -0.5], act: { mouth: 'part' } }, through: { xp: 'happy', gaze: [0.1, -0.1] }, side: { xp: 'happy', gaze: [-0.8, -0.2] },
+      calm: { xp: 'happy', gaze: [0.4, -0.5], act: { mouth: 'smile' } }, through: { xp: 'happy', gaze: [0.1, -0.1] }, side: { xp: 'happy', gaze: [-0.8, -0.2] },
       upA: { xp: 'happy', gaze: [-0.7, -0.8], act: { mouth: 'part' } }, down: { xp: 'happy', gaze: [0.3, 0.8] },
       where: { xp: 'wow', gaze: [-0.8, -0.8], act: { mouth: 'oh' } }, oh: { xp: 'wow', gaze: [0.8, -0.8], act: { mouth: 'oh' } },
       upB: { xp: 'happy', gaze: [0.8, -0.8], act: { mouth: 'smile' } }, upC: { xp: 'wow', gaze: [0, -1], act: { mouth: 'part' } },
-      sly: { xp: 'aside', gaze: [-0.2, -0.9], act: { mouth: 'side', lids: { l: [0.35, 0.15], r: [0.35, 0.15] } } },
+      sly: { xp: 'happy', gaze: [-0.1, -0.9], act: { mouth: 'smile', lids: { l: [0, 0.16], r: [0, 0] } } },
       caught: { xp: 'excited', gaze: [-0.1, -0.9], act: { mouth: 'oh', lids: { l: [0, 0], r: [0, 0] } } },
       wonder: { xp: 'happy', gaze: [0.7, -0.3], act: { mouth: 'smile' } },
     },
     mood: [[0, 'through'], [0.9, 'side'], [1.2, 'through'], [T.shrink + 0.2, 'calm'], [T.shrink + 0.6, 'calm/half'], [T.shrink + 0.65, 'calm'],
       [O, 'calm'], [T.look, 'upA'], [T.away, 'down'], [T.back, 'where'], [T.find, 'oh'], [T.find + 0.4, 'upB'], [T.turn, 'down'], [T.back2, 'where'], [T.find2, 'upC'],
-      [T.find2 + 0.35, 'sly'], [T.peek, 'sly'], [T.caught, 'caught'], [T.drift, 'wonder'], [T.warm + 0.9, 'wonder/half'], [T.warm + 0.95, 'wonder'], [T.rest + 0.3, 'calm']],
+      [T.peek, 'sly'], [T.caught, 'caught'], [T.see + 0.15, 'wonder'], [T.warm + 0.9, 'wonder/half'], [T.warm + 0.95, 'wonder'], [T.rest + 0.3, 'calm']],
     hands: [[[0, 'fist']], [[0, 'fist']]],
     play({ t, C }) {
       // (the disc hangs: it sways a little all the time, and swings when the star lands on it)
-      C.sway = Math.sin(t * ((2 * Math.PI * 6) / LOOP)) * 2.5 + C.sw * 9 * Math.sin((t - T.sits) * 12) * Math.exp(-Math.max(0, t - T.sits) * 2);
+      C.sway = Math.sin(t * ((2 * Math.PI * 6) / LOOP)) * 2.5 + C.sw * 9 * Math.sin((t - T.sits) * 12) * Math.exp(-Math.max(0, t - T.sits) * 2)
+        + KICKS.reduce((a, [k, amp]) => { const d = t - k; return d > 0 ? a + amp * Math.exp(-d * 3.2) * Math.sin(d * 10) : a; }, 0);
     },
     own(q: Now) {
       const { t, C, P, F, p } = q, D = discAt(F), M = P.disc;
@@ -228,7 +256,7 @@ export const astronomer: Costume = {
       }
       P.disc = mat(rot, pos); P.lidU = P.disc; P.lidL = P.disc;
       P.alid = mat(mul(rot, turned((C.al ?? 0) * 40)), pos);
-      p.eo = Math.max(0, Math.min(1, C.eo)); p.lv = C.eo < 0.985 ? 1 : 0;
+      p.rs = Math.max(-26, Math.min(26, ((C.rsl ?? 0) - (C.px ?? 0)) * 1.5)); p.eo = Math.max(0, Math.min(1, C.eo)); p.lv = C.eo < 0.985 ? 1 : 0;
       const s = starAt(t, [pos[0], pos[1]]), tw = 1.3 + 0.1 * Math.sin(t * 9) * s.k, sq = squash(t), Z = (x: number) => Math.max(0.001, x);
       P.star = mat(grown(turned(Math.sin(t * 2) * 8 + sq.spin), Z(tw * s.k * sq.x), Z(tw * s.k * sq.y)), [s.p[0], s.p[1] - sq.lift, 0]); p.stv = s.k > 0.01 ? 1 : 0;
       // (a trail of light behind it while it moves)
