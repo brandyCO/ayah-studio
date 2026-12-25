@@ -300,7 +300,7 @@ function right(R: DayRig): Moment {
       // (the dip: knees give, the stepping foot comes off the floor, the hips already starting over)
       b(0, 0.07, { py: dip, press: 0.03, s0: 2, s1: 2, hp: 5, bend: 2 * fc, px: sd * HB * 0.15, ...ft(sd * ST * 0.3, 6, 16), ...swing(-3, -2) } as Pose, 'soft'),
       // (the pop: up and over onto the foot as it is set down a step out, the shoulders and arms following late)
-      b(0.06, 0.1, { py: -up, press: -0.02, tall: 1.025, s0: -3, s1: -3, hp: -5, bend: -3 * fc, px: sd * HB, ...ft(sd * ST, 0, 0), ...swing(9, 14), ...(who === 'girl' ? { [`toe${1 - sF}`]: 22 } : {}) } as Pose, 'snap', lag),
+      b(0.06, 0.1, { py: -up, press: -0.02, tall: who === 'girl' ? 1.02 : 1.025, s0: -3, s1: -3, hp: -5, bend: -3 * fc, px: sd * HB, ...ft(sd * ST, 0, 0), ...swing(9, 14), ...(who === 'girl' ? { [`toe${1 - sF}`]: 22 } : {}) } as Pose, 'snap', lag),
       b(0.15, 0.07, { hp: nod }, 'snap'),
     );
   }
@@ -314,10 +314,11 @@ function right(R: DayRig): Moment {
     beats.push(b(0.22, 0.24, { py: 1 * k, press: 0, tall: 1, s0: 0, s1: 0, hp: 2, hr: 7 * o, px: sd * HB * 0.8, bend: -3 * fc, ...armTo(S, n, na + 14, nb + 16), ...armTo(S, f, fa + 3, fb + 5) } as Pose, 'soft'));
     hands = both([[0, 'loose'], [0.2, 'half']], [[0, 'loose']]);
   } else if (who === 'boy') {
-    // right off the ground and over, arms out, landing a step across with a squash, laughing
+    // right off the ground and over, arms out, the feet hanging under him in the air (the shoes below the hem), landing a step
+    // across with a squash, laughing
     beats.push(
       b(0, 0.07, { py: 6 * k, press: 0.03, s0: 2, s1: 2, hp: 5, bend: 2 * fc, ...swing(-4, -3) }, 'soft'),
-      b(0.07, 0.08, { py: -14 * k, tall: 1.03, press: -0.02, s0: -3, s1: -3, hp: -5, px: sd * HB * 0.6, ...feet(R, S, 7, 9, 0, 0, 28, 32), ...swing(34, 44) } as Pose, 'pop', lag),
+      b(0.07, 0.08, { py: -14 * k, tall: 1.03, press: -0.02, s0: -3, s1: -3, hp: -5, px: sd * HB * 0.6, ...feet(R, S, 12, 14, 0, 0, 8, 14), ...swing(34, 44) } as Pose, 'pop', lag),
       b(0.24, 0.08, { py: 4 * k, press: 0.03, tall: 1, px: sd * HB, ...feet(R, S, 0, 0, 0, 0, 0, 0), ...ft(sd * ST, 0, 0), hp: 6 } as Pose, 'snap'),
       b(0.33, 0.16, { py: 0, press: 0, s0: 0, s1: 0, hp: 0, bend: -2 * fc, px: sd * HB * 0.85, ...swing(14, 20) }, 'soft'),
     );
@@ -330,7 +331,9 @@ function right(R: DayRig): Moment {
   const faces = who === 'boy'
     ? [F(0, 'happy', { gaze: down }), F(0, 'happy', { snap: true, act: { mouth: 'laugh' } })]
     : [F(0, 'happy', { gaze: down }), F(0, who === 'girl' ? 'laugh' : 'happy', who === 'girl' ? {} : { smile: true })];
-  return { len: 0.5, beats, faces, mood: [[0, 0], [0.06, 1]], hands, top: [[0, 0]], ground: [[0, 1]], ticks: [0.1], firm: who === 'woman' ? 2.2 : who === 'girl' ? 1.8 : 1 };
+  return { len: 0.5, beats, faces, mood: [[0, 0], [0.06, 1]], hands, top: [[0, 0]], ground: [[0, 1]], ticks: [0.1], firm: who === 'woman' ? 2.2 : who === 'girl' ? 1.8 : 1,
+    // (the robe lies on the legs for a quick step: the hem trails less and falls from the knees, so the shoes stay in sight)
+    hem: who === 'boy' ? 0.12 : 0.35, drape: who === 'boy' ? 0.2 : 0.45 };
 }
 
 /** Wrong (0.6 s): kind, never sad or mocking, and over quickly: the head tilts a touch, one slow small nod with the eyes
@@ -1154,6 +1157,8 @@ function fire7With(R: DayRig, aim: Aim): Moment {
   for (const bt of beats) for (const c in bt.to) { const v = bt.to[c as Ch] as number; if (/^[abw][01]$/.test(c) && was[c as Ch] !== undefined) (bt.to as Record<string, number>)[c] = v - 360 * Math.round((v - (was[c as Ch] as number)) / 360); was[c as Ch] = bt.to[c as Ch] as number; }
   return {
     len, beats, faces, mood, hands, lamps, ground: [[0, 1]], ticks: [tr, tc - 0.06, tc], drape: hij ? 0.8 : 0.3, firm: hij ? 1.8 : 1,
+    // (rising out of the crouch the hem trails less, so it never drops over the shoes)
+    hem: 0.4,
     top: hij ? [[0, 0], [0.12, 2], [0.44, 1]] : [[0, 0], [0.12, 2]],
     farTop: [[0, 0], [tp - 0.06, 2]],
   };
