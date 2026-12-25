@@ -204,7 +204,7 @@ Two rows that are close are refused: the later one changes. (Changes asked for a
 | 15 | Crescent night | **girl** | big C over the head | indigo, gold | drowsy | the moon nods off and tips her over | rises like the moon |
 | 16 | Honeycomb | **boy** | six-sided barrel, dripping rim | gold, amber | greedy | the drip stretches to his mouth, snaps back on his nose | poured from above, sets into shape |
 | 17 | Pomegranate | **woman** | fat red ball with a crown | crimson, seed pink | bursting with joy | holds a laugh in, the fruit cracks | hangs, drops, opens along its seam |
-| 18 | Cactus | man, **moustache or no beard** | upright, two raised arms, a flower on top | **mint green**, pink | wants a hug | hugs himself carefully, the flower opens | pops up in three bumps: body, arm, arm |
+| 18 | Cactus | woman | upright, two raised arms, a flower on top | **mint green**, pink | wants a hug | hugs herself carefully, the flower opens | a round baby cactus in a pot drinks three drops, swells, shoots up and hops onto her feet |
 | 19 | Olive tree (lead) | old man, white beard | gnarled trunk legs, six flat bunches on boughs, a crooked stick | silver green, olive purple | very old, never in a hurry | the wind takes his whole crown; he sighs, waits with his eyes shut and catches it on his stick | a whirl of leaves blows in, rises off him from the feet up and winds down into his crown |
 | 20 | Uyghur | woman | flared dress over trousers, doppa | magenta, saffron ikat | bright | taps the doppa straight, it hops back | steps through an unrolling bolt of atlas |
 | 21 | Kashmiri | man | long pheran, empty sleeves | charcoal, gold | cosy | a hand comes out of the wrong place with the firepot | snow falls, the pheran drops round him like a tent |
@@ -212,7 +212,7 @@ Two rows that are close are refused: the later one changes. (Changes asked for a
 | 23 | Amazigh | man | hooded cone, a sharp point | red brown, cream stripes | stands against the wind | a gust turns the hood over his face | walks in against the wind |
 | 24 | Malay | man | slim, short samping, folded tanjak | emerald, maroon gold | precise | the last fold will not stay, one tap, it does | the cloth folds itself in three snaps |
 | 25 | Pearl diver | man | lean, basket, rope and stone | navy, rope tan | suspense | holds his breath far too long | comes up from below on the rope |
-| 26 | Astronomer | woman | long still robe, the great brass disc | midnight blue, brass | quiet wonder | the star moves when she looks away | the disc opens like an eye and she looks through it |
+| 26 | Astronomer | woman | long still robe, the great brass disc | deep emerald, brass (navy only in the disc: the crescent has the navy hood) | quiet wonder | the star moves when she looks away | the disc opens like an eye and she looks through it |
 
 The same feeling twice is fine only if outline, colour, joke and opening all differ. Four greens (8, 13, 18, 19), three dark blues
 (15, 25, 26) and three golds (5, 11, 16) have to be told apart at 48 px side by side; the threads that own them check that.
@@ -298,3 +298,8 @@ tone; pale rose and sand hide hands and are never used). Take yours from here; i
 - **An arm takes the way its numbers take**, not the short one: from 190 to -170 it goes all the way round, though both are the same
   place. `check` lists every such move and gives the number for the short way. Leave it only where the long way is meant (up past his
   head rather than down through the floor), and look at that move frame by frame.
+- **Lay all of them side by side twice**: one still each, and the first three seconds of each in a row of eight pictures. Two that share
+  a colour and a thing (the navy hoods with gold stars) or a first picture (a heap of sand on the floor) are too close, however good
+  each one is alone. Change the newer one: her colour, or how he arrives.
+- Something that grows (the cactus that is watered): show the cause, then the change, three times, quicker each time, the last one too
+  much. Before each growth it is squashed; hand over from the stand-in to him at the moment he leaves the pot, when nothing can be read.

@@ -66,6 +66,8 @@ function lidOf(d: -1 | 1, X: (x: number) => number, [inn, out]: [number, number]
  *  its one hard shade, and the hood's shade over the brow (`gloom`; '' for a bare head: his ears and his hair stay). All of that is laid under his eyes: they stay clear. */
 export function suitFace(h: string, f: Fig, deg: number, gloom: string, act: Acting = {}): string {
   const bare = !gloom;
+  // (the pin of her own scarf stays in the drawer: a suit has its own opening, and the pin looked out at its rim as a yellow dot)
+  h = h.replace(/<circle[^>]*fill="#FFC800"[^>]*\/>/g, '');
   // (a clean-shaven face's nose: its own darker skin, only lifted towards the light it now stands in)
   h = h.replace(/(<rect x="-9" y="[\d.]+" width="18" height="15" rx="7\.5" fill=")(#\w{6})/g, (_, a: string, c: string) => a + blend(c, COSTUME_KIT.skin[f.skin][0], 0.42));
   const [skin, shade] = COSTUME_KIT.skin[f.skin]; h = mouthed(h, shade, act.mouth);
