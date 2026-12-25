@@ -3,12 +3,14 @@
 // glossy honey (slow, sticky, shiny: nobody else in the set has it).
 // He is greedy and the honey has a will of its own: a drip stretches down towards his mouth, and snaps back onto his nose.
 // It arrives the way honey does: poured from above, and it sets into shape.
-import { Lathe, View, fill, inside, mass, oval, poly, tube, type P2, type Tone } from '../../costume3d';
+import { Lathe, View, fill, inside, mass, oval, poly, rope, tube, type P2, type Tone } from '../../costume3d';
 import { headShade } from '../common';
 import { mat, place, type V3 } from '../../rig/skeleton';
 import { HEAD, type Costume, type Move, type Now, type Pose } from '../kit/build';
 import { type Frame, type Stance, type SuitPose } from '../kit/frame';
 import { gripHand } from '../hands';
+import { elbowFolds } from '../kit/stuff';
+import { step, weight } from '../kit/steps';
 import { Hood, bareFace, bareDeep, legTube, padFoot, woolCuff, openTo } from '../kit/parts';
 import { acting, mouthAt } from '../kit/build';
 
@@ -72,7 +74,15 @@ function roofHoney(drips: [number, number, number][]): string {
 /** Where the light passes through honey: the round end of a drip glows gold, a hard white streak on its lit side. */
 const glowDrop = (x: number, y1: number, w: number) => `<ellipse cx="${x + w * 0.1}" cy="${y1 - w * 0.9}" rx="${(w * 0.78).toFixed(1)}" ry="${(w * 0.95).toFixed(1)}" fill="${GLOW}"/><ellipse cx="${x + w * 0.2}" cy="${y1 - w * 0.75}" rx="${(w * 0.4).toFixed(1)}" ry="${(w * 0.5).toFixed(1)}" fill="#FFE07A"/>`
   + `<path d="M${x - w * 0.55},${y1 - w * 1.6}Q${x - w * 0.72},${y1 - w * 1.0} ${x - w * 0.5},${y1 - w * 0.55}" stroke="#FFFFFF" stroke-width="${Math.max(2.4, w * 0.3).toFixed(1)}" stroke-linecap="round" fill="none"/>`;
-const ROOF: [number, number, number][] = [[-146, 120, 11], [-70, 40, 13], [30, 22, 9], [100, 64, 14], [150, 70, 9]];
+const ROOF: [number, number, number][] = [[-146, 58, 11], [-70, 40, 13], [30, 22, 9], [100, 64, 14], [150, 70, 9]];
+/** The long drip at his right edge: honey on a chain, so it lags and swings late after every move. */
+const DRIP: P2[] = [[150, -40], [151, -12], [152, 14], [152, 38]];
+/** Shared wax between the little cell and the comb's wall: the two grew together. */
+function bridge(x: number, y: number): string {
+  const r = 26, at = (k: number, rr: number): P2 => { const a = ((60 * k - 90) * Math.PI) / 180; return [x + Math.cos(a) * rr, y + Math.sin(a) * rr]; }, [a, b, c] = [at(5, r), at(4, r), at(3, r)];
+  const d = `M${a[0] + 4},${a[1] - 6}L${b[0]},${b[1]}L${c[0] + 4},${c[1] + 6}Q${x - 52},${y + 22} ${x - 58},${y + 4}Q${x - 56},${y - 18} ${a[0] + 4},${a[1] - 6}Z`;
+  return `<path d="${d}" fill="${WAXF.c}" stroke="${WAXF.ink}" stroke-width="2.6" stroke-linejoin="round"/><path d="M${b[0] - 6},${b[1] - 10}Q${x - 44},${y - 4} ${x - 46},${y + 10}" stroke="#C98A2A" stroke-width="2.2" stroke-linecap="round" fill="none"/>`;
+}
 /** The little empty cell stuck to his side, with a bite out of it (his). */
 function bitten(x: number, y: number): string {
   const r = 26, at = (k: number, rr: number): P2 => { const a = ((60 * k - 90) * Math.PI) / 180; return [x + Math.cos(a) * rr, y + Math.sin(a) * rr]; };
@@ -110,7 +120,7 @@ function barrelArt(): string {
   const honey = mass([roofHoney(ROOF)], HONEYI, { dx: 5, dy: 6 })
     + `<path d="M-120,-124L-4,-192" stroke="#FFD85A" stroke-width="9" stroke-linecap="round" stroke-opacity=".7"/><path d="M-96,-132L-30,-172" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round"/>`
     + ROOF.map(([x, len, w]) => glowDrop(x, yOn(LOW, x) + len, w)).join('');
-  return sideArt + bitten(140, 86) + inside(IN_D, inner) + rim + glow + honey;
+  return sideArt + inside(IN_D, inner) + rim + inside(OUT_D, glow) + honey;
 }
 
 /** One six-sided cell, pointy at top and bottom. */
@@ -137,7 +147,7 @@ function blobArt(F: { own: Record<string, { at: number[] }> }): string { const [
 /** How he stands: greedy and pleased, one hand patting the comb on his tummy, the other held out for more. */
 const STANCE: Stance<SuitPose> = { deg: -20, kid: true, pose: {
   still: true, xp: 'happy', post: { hip: 12, chest: -10, hips: -0.12, shoulders: 0.14 },
-  arms: [{ s: [-40, 82, 0], e: [-94, 64, 12], h: [-102, 24, 20], hand: 'grip' }, { s: [40, 82, 0], e: [76, 78, 34], h: [110, 92, 46], hand: 'palm' }],
+  arms: [{ s: [-40, 82, 0], e: [-94, 64, 12], h: [-102, 24, 20], hand: 'grip' }, { s: [40, 82, 0], e: [92, 122, 14], h: [138, 66, 30], hand: 'palm' }],
   legs: [[[-18, 156, 2], [-26, 178, 12], [-24, 199, 4]], [[18, 156, 0], [28, 176, 12], [30, 199, 0]]], feet: [{ yaw: -10 }, { yaw: 24 }],
   head: { x: 0, turn: -6, tilt: 16, gaze: [-0.7, -0.75] },
 } };
@@ -149,12 +159,14 @@ const NOSE: [number, number, number] = [9, 20, 70], MOUTH: [number, number, numb
  * mouth, and just before it gets there it snaps back and lands on his nose. He flinches, goes cross-eyed at it, shakes:
  * it sticks. Then it slides down, slowly, into his mouth after all. Bliss. */
 const T = { lift: 0.2, form: 0.8, reach: 2.6, snap: 3.0, look: 3.5, shake: 3.9, slide: 5.0, gulp: 5.9, pat: 6.3, back: 7.1 };
-const LIFT: Pose = { px: -6, roll: -5, bend: -4, hp: 5, hr: -2, heel0: 10, heel1: 10, py: -3, a0: 206, b0: 258, a1: 46, b1: 0, tall: 1.02 };
+const LIFT: Pose = { px: -6, roll: -5, bend: -4, hp: 5, hr: -2, heel0: 10, heel1: 10, py: -3, a0: 206, b0: 258, a1: 46, b1: 360, tall: 1.02 };
 const WAIT: Pose = { px: -8, py: -6, roll: -6, bend: -6, hp: 7, hr: -3, heel0: 26, heel1: 26, a0: 208, b0: 260, tall: 1.03, hh: -2 };
-const FLINCH: Pose = { px: 22, py: 4, roll: 10, bend: 8, hp: 2, hr: 3, heel0: 0, heel1: 0, a0: 206, b0: 256, a1: 52, b1: 14, tall: 0.95, s0: -6, s1: -6 };
-const CROSS: Pose = { px: 8, py: 2, roll: 2, bend: 2, hp: -10, hr: 2, a0: 204, b0: 256, a1: 44, b1: 4, tall: 0.98 };
+const FLINCH: Pose = { px: 22, py: 4, roll: 10, bend: 8, hp: 2, hr: 3, heel0: 0, heel1: 0, a0: 206, b0: 256, a1: 52, b1: 374, tall: 0.95, s0: -6, s1: -6 };
+const CROSS: Pose = { px: 8, py: 2, roll: 2, bend: 2, hp: -10, hr: 2, a0: 204, b0: 256, a1: 44, b1: 364, tall: 0.98 };
 const OPENW: Pose = { px: 0, py: 1, roll: 0, bend: -2, hp: -4, hr: 0, a0: 204, b0: 256, tall: 1 };
-const BLISS: Pose = { px: 0, py: -3, roll: -2, bend: -3, hp: 8, hr: -6, a0: 204, b0: 256, a1: 50, b1: 12, tall: 1.04, s0: -4, s1: -4 };
+const BLISS: Pose = { px: 0, py: -3, roll: -2, bend: -3, hp: 8, hr: -6, a0: 204, b0: 256, a1: 50, b1: 372, tall: 1.04, s0: -4, s1: -4 };
+/** A pose with his weight over one leg, on top of what it already does: the cell is heavy, so the hips carry it. */
+const W = (P: Pose, on: 0 | 1, k: number): Pose => { const w = weight(on, k); return { ...P, ...Object.fromEntries(Object.entries(w).map(([key, x]) => [key, (P[key] ?? 0) + x])) }; };
 const beats: Move[] = [
   // (the opening: a thick stream pours onto the floor and pools; out of the pool he wells up, stretched like honey
   // drawn on a spoon, and sets, slowly, into shape)
@@ -165,27 +177,32 @@ const beats: Move[] = [
   { at: 1.84, in: 0.36, feel: 'soft', to: { tall: 0.97, py: 1 } },
   { at: 2.2, in: 0.18, feel: 'soft', to: { tall: 1, py: 0 } },
   // (the round)
-  { at: OPEN + T.lift, in: 0.45, feel: 'soft', to: LIFT, lag: { b0: 0.06, hp: 0.05 } },
-  { at: OPEN + T.form + 0.2, in: 0.5, feel: 'soft', to: WAIT },
+  { at: OPEN + T.lift, in: 0.45, feel: 'soft', to: W(LIFT, 1, 1.6), lag: { b0: 0.06, hp: 0.05 } },
+  { at: OPEN + T.form + 0.2, in: 0.5, feel: 'soft', to: W(WAIT, 0, 1.4) },
   { at: OPEN + T.form + 0.75, in: 0.45, feel: 'soft', to: { px: -2, roll: -1, hr: 2 } },
   { at: OPEN + T.form + 1.2, in: 0.45, feel: 'soft', to: { px: -10, roll: -8, hr: -4 } },
-  { at: OPEN + T.form + 1.65, in: 0.4, feel: 'soft', to: { px: -5, roll: -4, hr: 0, py: -8, heel0: 30, heel1: 30 } },
-  { at: OPEN + T.snap, in: 0.09, feel: 'snap', to: { ...FLINCH, py: -16 }, lag: { hp: 0.02 } },
+  { at: OPEN + T.form + 1.65, in: 0.4, feel: 'soft', to: { px: -5, roll: -4, hr: 0, py: -2, heel0: 22, heel1: 22 } },
+  { at: OPEN + T.snap, in: 0.09, feel: 'snap', to: { ...W(FLINCH, 0, 1.8), py: -9 }, lag: { hp: 0.02 } },
   { at: OPEN + T.snap + 0.14, in: 0.14, feel: 'soft', to: { py: 6, tall: 0.92 } },
   { at: OPEN + T.snap + 0.3, in: 0.2, feel: 'soft', to: { py: 2, tall: 0.96 } },
-  { at: OPEN + T.look, in: 0.3, feel: 'soft', to: CROSS },
+  { at: OPEN + T.look, in: 0.3, feel: 'soft', to: W(CROSS, 1, 1.6) },
   { at: OPEN + T.shake, in: 0.13, feel: 'soft', to: { hr: 14, roll: 9, px: 14, twist: 8 } },
   { at: OPEN + T.shake + 0.16, in: 0.15, feel: 'soft', to: { hr: -14, roll: -9, px: 0, twist: -8 } },
   { at: OPEN + T.shake + 0.34, in: 0.15, feel: 'soft', to: { hr: 12, roll: 8, px: 12, twist: 7 } },
   { at: OPEN + T.shake + 0.52, in: 0.15, feel: 'soft', to: { hr: -8, roll: -6, px: 2, twist: -5 } },
   { at: OPEN + T.shake + 0.7, in: 0.25, feel: 'soft', to: { hr: 2, roll: 2, px: 8, twist: 0 } },
-  { at: OPEN + T.slide, in: 0.5, feel: 'soft', to: OPENW },
-  { at: OPEN + T.gulp, in: 0.14, feel: 'pop', to: BLISS },
-  { at: OPEN + T.pat, in: 0.16, feel: 'soft', to: { b1: 30, a1: 56 } },
-  { at: OPEN + T.pat + 0.2, in: 0.18, feel: 'soft', to: { b1: 8, a1: 48 } },
-  { at: OPEN + T.pat + 0.42, in: 0.16, feel: 'soft', to: { b1: 28, a1: 55 } },
-  { at: OPEN + T.pat + 0.62, in: 0.2, feel: 'soft', to: { b1: 12, a1: 50 } },
+  { at: OPEN + T.slide, in: 0.5, feel: 'soft', to: W(OPENW, 0, 1.5) },
+  { at: OPEN + T.gulp, in: 0.14, feel: 'pop', to: W(BLISS, 1, 1.8) },
+  { at: OPEN + T.pat, in: 0.16, feel: 'soft', to: { b1: 390, a1: 56 } },
+  { at: OPEN + T.pat + 0.2, in: 0.18, feel: 'soft', to: { b1: 368, a1: 48 } },
+  { at: OPEN + T.pat + 0.42, in: 0.16, feel: 'soft', to: { b1: 388, a1: 55 } },
+  { at: OPEN + T.pat + 0.62, in: 0.2, feel: 'soft', to: { b1: 372, a1: 50 } },
   { at: OPEN + T.back, in: 0.7, feel: 'soft', to: 'rest' },
+  // (his feet carry the heavy cell: a step with most changes, each landing with the weight; back in place at rest, the back foot up again)
+  ...step(0, OPEN + T.lift, -14, { in: 0.3 }), ...step(1, OPEN + T.form + 0.2, 10, { in: 0.3 }), ...step(0, OPEN + T.form + 1.2, -8),
+  ...step(1, OPEN + T.snap, 18, { in: 0.12 }), ...step(0, OPEN + T.look, 6), ...step(1, OPEN + T.shake + 0.7, 4),
+  ...step(0, OPEN + T.slide, -10, { in: 0.34 }), ...step(1, OPEN + T.gulp, 12, { in: 0.16 }), ...step(0, OPEN + T.pat, 0),
+  ...step(1, OPEN + T.back, 0, { y: 26, flat: 34 }), ...step(0, OPEN + T.back, 0),
 ];
 const ease = (x: number) => { const u = Math.min(1, Math.max(0, x)); return u * u * (3 - 2 * u); };
 /** Honey is slow: it creeps, almost stops, then gives a little more. */
@@ -209,7 +226,7 @@ export const honeycomb2: Costume = {
       { name: 'barrel', svg: barrelArt(), on: 'barrel', placed: true, cell: 8, box: [-200, -240, 400, 450], morph: [k.breath(0.02)] },
       HEAD,
       { name: 'palm', svg: grip.back, on: 'hand0', cell: 40, placed: true }, { name: 'dipper', svg: dip, on: 'hand0', cell: 12, placed: true }, { name: 'grip', svg: grip.front, on: 'hand0', cell: 40, placed: true }, k.arm(0, [19, 17, 14], SLEEVE), woolCuff(k, 0, CREAM, { open: openTo(k, 0), points: 6, tip: 5 }),
-      ...k.hand(1), k.arm(1, [19, 17, 14], SLEEVE), woolCuff(k, 1, CREAM, { open: openTo(k, 1), points: 6, tip: 5 }),
+      ...k.hand(1), k.arm(1, [25, 22, 17], { c: '#8E4A0C', sh: '#8E4A0C', op: 1, hi: '#8E4A0C' }, { name: 'armCast' }), k.arm(1, [19, 17, 14], SLEEVE), elbowFolds(k, 1, 17, SLEEVE.sh, 1), woolCuff(k, 1, CREAM, { open: openTo(k, 1), points: 6, tip: 5 }),
       { name: 'strand', svg: strandArt(F), on: 'strand', placed: true, cell: 6, box: [F.own.strand.at[0] - 20, F.own.strand.at[1] - 10, 40, 120], when: { by: 'strandOn', is: 1 } },
       { name: 'blob', svg: blobArt(F), on: 'blob', placed: true, cell: 6, box: [F.own.blob.at[0] - 20, F.own.blob.at[1] - 20, 40, 40], when: { by: 'blobOn', is: 1 } },
     ];
@@ -238,7 +255,7 @@ export const honeycomb2: Costume = {
       oops: { xp: 'wow', gaze: [0, 0], act: { mouth: 'gasp' } }, cross: { xp: 'wow', gaze: [0.05, 0.95], act: { mouth: 'worry' } },
       slide: { xp: 'excited', gaze: [0, 0.5], act: { mouth: 'oh' } }, sly: { xp: 'think', gaze: [-0.75, -0.7], act: { mouth: 'side', low: [0.45, 0.45] } }, bliss: { xp: 'happy', gaze: [0, 0], act: { mouth: 'smile' } },
     },
-    mood: [[0, 'fall'], [0.75, 'set'], [1.9, 'happy'], [OPEN + T.lift + 0.1, 'want'], [OPEN + T.form + 1.21, 'wait'], [OPEN + T.snap + 0.04, 'oops'], [OPEN + T.look + 0.01, 'cross'], [OPEN + T.slide + 0.01, 'slide'], [OPEN + T.gulp + 0.04, 'bliss'], [OPEN + T.back + 0.2, 'sly']],
+    mood: [[0, 'fall'], [0.75, 'set'], [1.9, 'happy'], [2.15, 'sly'], [OPEN + T.lift + 0.1, 'want'], [OPEN + T.form + 1.21, 'wait'], [OPEN + T.snap + 0.04, 'oops'], [OPEN + T.look + 0.01, 'cross'], [OPEN + T.slide + 0.01, 'slide'], [OPEN + T.gulp + 0.04, 'bliss'], [OPEN + T.back + 0.2, 'sly']],
     hands: [[[0, 'fist']], [[0, 'half'], [OPEN + T.snap, 'open'], [OPEN + T.look, 'half'], [OPEN + T.back, 'flat']]],
     own(q: Now) {
       const { t, p, P, F } = q, I = [1, 0, 0, 0, 1, 0, 0, 0, 1];
