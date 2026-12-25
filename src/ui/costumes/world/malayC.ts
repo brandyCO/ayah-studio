@@ -207,16 +207,16 @@ const YANK: Pose = { a0: 236, b0: 230, u0: 66, f0: 56, w0: 0, a1: 172, b1: 238, 
 /** 3 Digs in: hips back and low, leaning away, heels gouging the ground with the toes up, both fists on the taut line. */
 const DIG: Pose = { a0: 196, b0: 186, u0: 60, f0: 52, w0: 0, a1: 198, b1: 196, u1: 62, f1: 56, w1: 0, s0: 4, s1: 4, px: -50, py: 34, roll: 28, bend: 10, bend2: 8, tall: 0.9, hp: 6, hr: 10, hy: -16, hh: 6, x0: -160, x1: -110, y0: 0, y1: 0, heel0: -48, heel1: -40, twist: 0, legK: 0, lt0: 214, ls0: 104, lt1: 234, ls1: 122 };
 /** 4 The kite gives in first: he sits down hard, knees up toward it, feet off the floor, hands propped behind him. */
-const SAT: Pose = { a0: 228, b0: 236, u0: 48, f0: 42, w0: 0, a1: 30, b1: 52, u1: 40, f1: 34, w1: 0, s0: 0, s1: 0, px: -50, py: 48, roll: 14, bend: 8, bend2: 6, tall: 0.92, hp: -10, hr: 8, hy: -6, hh: -4, x0: -40, x1: -30, y0: 0, y1: 0, heel0: 0, heel1: 0, twist: 0, legK: 1, lk: 1.3, lt0: 206, ls0: 126, lt1: 246, ls1: 112 };
+const SAT: Pose = { a0: 228, b0: 236, u0: 48, f0: 42, w0: 0, a1: 30, b1: 52, u1: 40, f1: 34, w1: 0, s0: 0, s1: 0, px: -50, py: 48, roll: 14, bend: 8, bend2: 6, tall: 0.92, hp: -10, hr: 8, hy: -6, hh: -4, x0: -40, x1: -30, y0: 0, y1: 0, heel0: 0, heel1: 0, twist: 0, legK: 1, lk: 1.3, lt0: 206, ls0: 126, lt1: 196, ls1: 92 };
 /** 5 Carried off: sitting in the bowl of the moon, leaning back, head back laughing, the knees over the rim and the shins
  *  hanging; one hand on the moon's edge, the other arm thrown up over the wing. */
 const RIDE: Pose = { a0: 174, b0: 204, u0: 50, f0: 44, w0: 0, a1: -40, b1: -66, u1: 56, f1: 50, w1: 0, s0: 0, s1: -10, hp: -14, hr: 18, hy: 6, hh: -10, tall: 0.92, py: -150, bend: 10, bend2: 8, roll: 16, px: -150, heel0: 10, heel1: 10, x0: -260, x1: -230, y0: -150, y1: -160, twist: 0, legK: 1, lk: 1, lt0: 172, ls0: 92, lt1: 184, ls1: 102 };
 const TUG: Pose = { ...SHOW, a0: 204, b0: 212, px: -56, roll: 2, hy: 10, x0: -150, y0: -22, py: -14 };
 const CHUCKLE: Pose = { ...SHOW, hp: 18, hr: -16, hy: 16, roll: 12, bend: -12, y1: -14, x1: -60, py: 20 };
 /** Landing: hips and back first, the head still up; then the head follows. */
-const SATB: Pose = { ...SAT, py: 40, lt0: 228, lt1: 250, ls0: 140, ls1: 128, hp: -4, hr: 24, hy: -16, hh: 16, lk: 1.3, x0: -40, x1: -30, y0: -8, y1: -8, a1: 14, b1: 28, u1: 30, f1: 26, bend: 0, bend2: 0 };
+const SATB: Pose = { ...SAT, py: 40, lt0: 228, lt1: 200, ls0: 140, ls1: 96, hp: -4, hr: 24, hy: -16, hh: 16, lk: 1.3, x0: -40, x1: -30, y0: -8, y1: -8, a1: 14, b1: 28, u1: 30, f1: 26, bend: 0, bend2: 0 };
 /** The seat bounce: hips up a little, legs flying higher, the head still behind. */
-const BOUNCE: Pose = { ...SAT, py: 22, y0: -26, y1: -26, x0: -40, x1: -30, bend: 0, bend2: 0, a1: 10, b1: 20, u1: 26, f1: 22, roll: 6, lt0: 246, lt1: 262, ls0: 150, ls1: 140, a0: 240, b0: 250, hp: 6, hr: 16, hy: -16, hh: 6 };
+const BOUNCE: Pose = { ...SAT, py: 22, y0: -26, y1: -26, x0: -40, x1: -30, bend: 0, bend2: 0, a1: 10, b1: 20, u1: 26, f1: 22, roll: 6, lt0: 246, lt1: 214, ls0: 150, ls1: 110, a0: 240, b0: 250, hp: 6, hr: 16, hy: -16, hh: 6 };
 /** High in the air: stretched from the fists, legs trailing behind and paddling. */
 const FLY: Pose = { ...YANK, a0: 226, b0: 228, u0: 56, f0: 48, a1: 230, b1: 228, u1: 76, f1: 66, px: -120, py: -250, roll: -42, bend: -10, bend2: -10, tall: 1.12, x0: 60, x1: 110, y0: -240, y1: -200, heel0: 60, heel1: 70, hp: 6, hr: 10 };
 /** Wins a bit: one foot stamped back, chest up, a grin. */
@@ -228,7 +228,7 @@ const POP: Pose = { ...RIDE, a0: 200, b0: 214, a1: -66, b1: -90, py: -96, px: -1
 /** Tipped out: thrown forward, arms out. */
 const TIP: Pose = { ...SHOW, a0: 196, b0: 212, a1: -20, b1: -40, u1: 50, f1: 44, px: -120, py: -110, roll: -26, x0: -170, x1: -110, y0: -110, y1: -70, heel0: 20, heel1: 20, legK: 0, hy: 8, hr: 6 };
 /** Lands on one foot: knees give, the free arm swings out for balance, the other foot still up. */
-const LAND: Pose = { ...SHOW, a0: 186, b0: 206, a1: -10, b1: 10, u1: 52, f1: 46, px: -92, py: 34, roll: -14, tall: 0.92, bend: 8, x0: -112, x1: -40, y0: 0, y1: -40, heel0: 10, heel1: 30, hy: 10, hr: 14, hp: 0, legK: 0 };
+const LAND: Pose = { ...SHOW, a0: 186, b0: 206, a1: -10, b1: 10, u1: 52, f1: 46, px: -92, py: 16, roll: -8, tall: 0.98, bend: 4, x0: -128, x1: 18, y0: 0, y1: -14, heel0: 6, heel1: 40, hy: 10, hr: 14, hp: 0, legK: 0 };
 const T = { tug: 1.42, chuckle: 1.62, yank: 2.5, fly: 2.78, dig: 3.4, win: 3.95, slip: 4.45, slack: 4.95, fall: 5.12, bounce: 5.3, head: 5.48, scoop: 6.78, laugh: 6.98, rideOn: 7.1, rideOff: 8.9, tip: 8.95, land: 9.25, proud: 9.7, end: 10.6 };
 const KO = 0.6;
 const beats: Move[] = ([
@@ -328,7 +328,7 @@ export const malayC: Costume = {
       oop: { xp: 'wow', gaze: [-1, -0.6], act: { mouth: 'gasp' } },
       chuckle: { xp: 'happy', gaze: [0, 0], act: { mouth: 'cheer', lids: { l: [1, 1], r: [1, 1], arch: 1, shut: true } } },
       yank: { xp: 'wow', gaze: [-1, -0.8], act: { mouth: 'gasp' } },
-      oops: { xp: 'happy', gaze: [1, 0.3], act: { mouth: 'grit', lids: { l: [1, 1], r: [0, 0], arch: 0, shut: true } } },
+      oops: { xp: 'happy', gaze: [1, 0.3], act: { mouth: 'grit', lids: { l: [0.86, 0.86], r: [0, 0], arch: -0.2, shut: true } } },
       grin: { xp: 'happy', gaze: [-1, -0.3], act: { mouth: 'grit' } },
       dig: { xp: 'wow', gaze: [-1, -0.4], act: { mouth: 'grit', lids: { l: [1, 0.6], r: [0.6, 1], arch: 0, shut: true }, low: [0.9, 0.9] } },
       sat: { xp: 'wow', gaze: [-1, -0.3], act: { mouth: 'gasp' } },
