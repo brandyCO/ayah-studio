@@ -24,7 +24,7 @@ const HOOD = new Hood({ shell: SHELL, tone: NIGHT, open: [52, 52, 6], rim: [59, 
 /** How she stands: sleepy, her weight on one foot, head tipped, hands loosely together at her side. */
 const STANCE: Stance<SuitPose> = { deg: -18, kid: true, pose: {
   still: true, xp: 'sleepy', post: { hip: 22, chest: 34, hips: 0.2, shoulders: -0.2 },
-  arms: [{ s: [-34, 80, 0], e: [-92, 84, 30], h: [-146, 80, 40], hand: 'palm' }, { s: [34, 80, 0], e: [30, 128, -20], h: [10, 160, -30], hand: 'palm' }],
+  arms: [{ s: [-34, 80, 0], e: [-92, 84, 30], h: [-146, 80, 40], hand: 'palm' }, { s: [34, 80, 0], e: [52, 112, -30], h: [50, 92, -50], hand: 'palm' }],
   legs: [[[-14, 150, 2], [-30, 170, 26], [-38, 198, 20]], [[14, 150, 0], [18, 176, 12], [22, 200, 6]]], feet: [{ yaw: -30, heel: 0.7 }, { yaw: 14, heel: 0.9 }],
   head: { x: -18, turn: 0, tilt: -18, gaze: [0, 0] },
 } };
@@ -86,6 +86,7 @@ const MC: P2 = [40, -20], MRAD = 250, MW = 72, MA0 = -76, MA1 = -224, PX = 82, P
 const SA = 0.79, mp = (s: number, k: number): P2 => { const th = ((MA0 + (MA1 - MA0) * s) * Math.PI) / 180, r = MRAD + k * MW * Math.pow(Math.sin(Math.PI * s), 0.7) * (1 - 0.2 * Math.exp(-(((s - SA) / 0.045) ** 2))); return [MC[0] + r * Math.cos(th), MC[1] + r * Math.sin(th)]; };
 const run = (k: number, a = 0, b = 1, n = 60) => Array.from({ length: n + 1 }, (_, i) => mp(a + ((b - a) * i) / n, k));
 const line = (P: P2[]) => 'M' + P.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('L');
+const PILL_D_PTS = (): P2[] => [...run(1, 0, 1, 40), ...run(-1, 0, 1, 40)];
 const PILL_D = line([...run(1, 0, 1, 90), ...run(-1, 0, 1, 90).reverse()]) + 'Z';
 /** Where on the outer edge her hidden hand comes round (nearest to her arm's height). */
 const reach = (y: number): number => { let best = 0, d = 1e9; for (let i = 20; i <= 100; i++) { const s = i / 100, p = mp(s, 1); if (Math.abs(p[1] - y) < d) { d = Math.abs(p[1] - y); best = s; } } return best; };
@@ -97,6 +98,8 @@ function tipsArt(): string {
     return `<path d="${d}" stroke="${sh}" stroke-width="10" fill="none" stroke-linecap="round" transform="translate(0 1.6)"/><path d="${d}" stroke="${sk}" stroke-width="8.6" fill="none" stroke-linecap="round"/>`;
   }).join('') + '</g>';
 }
+const MOON_PTS: P2[] = PILL_D_PTS().map(([x, y]) => [x + PX, y + PY]);
+const MOON_FOOT: P2 = MOON_PTS.reduce((b, v) => (v[1] > b[1] ? v : b));
 function pillowArt(glow = false): string { return `<g transform="translate(${PX} ${PY})">` + (glow ? `<filter id="moonGlow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="16"/></filter><path d="${PILL_D}" fill="#FFF6D2" stroke="#FFF6D2" stroke-width="30" stroke-linejoin="round" opacity=".5" filter="url(#moonGlow)"/>` : pillowInner(false)) + '</g>'; }
 function pillowInner(glow = true): string {
   const D = PILL_D;
@@ -118,38 +121,33 @@ function pillowInner(glow = true): string {
   return (glow ? halo : '') + mass([D], PILLOW, { dx: -10, dy: -6, over: inside(D, back + hollow + floor + seam + crater(mp(0.28, 0.2), 14) + crater(mp(0.5, 0.25), 22) + crater(mp(0.64, 0.35), 14) + dent) });
 }
 const FACE = Number((globalThis as any).location?.search?.match(/bedface=(\d)/)?.[1] ?? 0);
-const OPEN = 2.2, LOOP = 8, GROUND = 208;
+const OPEN = 3.6, LOOP = 8, GROUND = 208;
 /** The round: the moon gets heavier, nods off and tips her over; she staggers, shoves it up, it wakes with a start; it settles. */
-const T = { droop: 0.9, nod: 1.6, deep: 2.2, shove: 2.95, wake: 3.4, phew: 4.2, look: 4.9, heavy: 6.2, back: 7.0 };
-const NOD: Pose = { px: -8, py: 4, roll: -5, bend: 5, bend2: 0, hr: -8, hp: -2, s1: -4, a0: 168, b0: 160, a1: -24, b1: -60, w1: 0, heel0: 0, heel1: 14, tip: -18, wake: -1 };
-const DEEP: Pose = { px: -34, py: 6, roll: -22, bend: 14, bend2: 0, hr: -18, hp: -4, hh: 3, s0: 6, s1: -8, a0: 196, b0: 186, a1: -52, b1: -104, w1: 0, heel0: 0, x1: 56, y1: -38, heel1: 40, tip: -32, wake: -1 };
-const SHOVE: Pose = { px: -20, py: 10, roll: -8, bend: 8, bend2: 0, tall: 0.96, press: 0.04, hr: -10, hp: -2, hh: 2, s0: -6, s1: 6, a0: 198, b0: 218, w0: 0, a1: -14, b1: 36, w1: 0, x1: 0, y1: 0, heel0: 0, heel1: 18, tip: -22, wake: -1 };
-const SNAP: Pose = { px: -4, py: -4, roll: 4, bend: -4, bend2: 0, tall: 1.04, press: 0, hr: 6, hp: 8, s0: -6, s1: -6, a0: 194, b0: 206, a1: -26, b1: -50, heel1: 0, tip: 5, wake: 1 };
-const PHEW: Pose = { px: 2, py: 5, roll: 2, bend: 6, bend2: 0, tall: 0.98, hr: 4, hp: -4, s0: 2, s1: 2, a0: 154, b0: 140, w0: 0, a1: -8, b1: -24, heel0: 0, heel1: 0, tip: 0, wake: 1 };
-const LOOK: Pose = { px: 4, py: 0, roll: 3, bend: 0, bend2: 0, tall: 1, hr: -6, hp: 8, a1: -2, b1: -30, tip: 4, wake: 1 };
+/** The round, after the opening drag (seconds from OPEN): the flump, the slow tip back, the cradle, the last rock up. */
+const T = { nuzzle: 0.7, crouch: 1.25, flump: 1.45, tip: 2.6, lying: 4.5, rock: 4.7, up: 6.5, home: 7.3 };
+const LIE: Pose = { px: -64, py: -6, roll: -34, bend: -16, bend2: -6, up: 54, hr: -10, hp: -6, s0: -4, s1: 6, heel0: 30, heel1: 24, x1: 18, mt: -46 };
 const beats: Move[] = [
-  // (the opening: she rises in an arc the way the moon does, asleep, and settles)
-  { at: -0.05, in: 0.02, feel: 'soft', to: { up: -640, px: -110, roll: -14, tip: -10, wake: -1 } },
-  { at: 0.15, in: 1.25, feel: 'soft', to: { up: 18, px: -10, roll: 4, tip: 6 } },
-  { at: 1.4, in: 0.3, feel: 'soft', to: { up: 0, px: 0, roll: 0, py: 5, tall: 0.97, tip: -2 } },
-  { at: 1.7, in: 0.4, feel: 'pop', to: { py: 0, tall: 1, tip: 0, wake: 0 } },
-  // (the round)
-  { at: OPEN + T.droop, in: 0.5, feel: 'soft', to: { tip: -6, hr: -4, px: -3 } },
-  { at: OPEN + T.nod, in: 0.36, feel: 'soft', to: NOD, lag: { a1: 0.06, b1: 0.1 } },
-  { at: OPEN + T.deep, in: 0.3, feel: 'soft', to: DEEP, lag: { a1: 0.05, b1: 0.09, a0: 0.04 } },
-  { at: OPEN + T.shove, in: 0.22, feel: 'soft', to: SHOVE },
-  { at: OPEN + T.wake, in: 0.1, feel: 'snap', to: SNAP, lag: { tip: 0.03 } },
-  { at: OPEN + T.wake + 0.16, in: 0.16, feel: 'soft', to: { tip: -5 } },
-  { at: OPEN + T.wake + 0.34, in: 0.18, feel: 'soft', to: { tip: 3 } },
-  { at: OPEN + T.wake + 0.54, in: 0.22, feel: 'soft', to: { tip: 0 } },
-  { at: OPEN + T.phew, in: 0.4, feel: 'soft', to: PHEW },
-  { at: OPEN + T.look, in: 0.5, feel: 'soft', to: LOOK },
-  { at: OPEN + T.heavy, in: 0.6, feel: 'soft', to: { tip: -4, wake: 0, hp: 2, hr: -2 } },
-  { at: OPEN + T.back, in: 0.6, feel: 'soft', to: 'rest' },
+  // (the opening: she drags it in, walking backwards, leaning back with the effort, small steps; a yawn on the way)
+  { at: -0.05, in: 0.02, feel: 'soft', to: { go: -430, mx: -430, roll: 10, bend: 8, hr: 6, mt: 7 } },
+  { at: 0.0, in: 2.8, feel: 'drift', to: { go: 0, mx: 0 } },
+  { at: 1.3, in: 0.5, feel: 'soft', to: { hp: -10, hr: 10, roll: 6 } },
+  { at: 2.05, in: 0.5, feel: 'soft', to: { hp: 0, hr: 4, roll: 10 } },
+  { at: 2.8, in: 0.7, feel: 'soft', to: { roll: 0, bend: 0, hr: 0, mt: 0 } },
+  // (the round: a nuzzle, then she lets all her weight fall into it)
+  { at: OPEN + T.nuzzle, in: 0.4, feel: 'soft', to: { hr: -6, px: -4 } },
+  { at: OPEN + T.crouch, in: 0.2, feel: 'soft', to: { py: -6, tall: 1.03, hr: 2 } },
+  { at: OPEN + T.flump, in: 0.16, feel: 'snap', to: { px: -18, py: 8, roll: -10, bend: -10, tall: 0.95, hr: -10, mq: 0.24, mt: -5 } },
+  { at: OPEN + T.flump + 0.2, in: 0.24, feel: 'soft', to: { mq: -0.08, mt: 2, py: 4, tall: 0.98 } },
+  { at: OPEN + T.flump + 0.46, in: 0.36, feel: 'soft', to: { mq: 0, mt: 0, py: 5, tall: 0.97 } },
+  // (it starts to go, late and slowly, with her holding on all the way; she ends lying on it, still asleep)
+  { at: OPEN + T.tip, in: 1.8, feel: 'soft', to: LIE },
+  // (the last rock of the cradle swings it upright again and puts her back on her feet, asleep)
+  { at: OPEN + T.up, in: 0.7, feel: 'soft', to: { px: -6, py: 4, roll: -4, bend: -4, bend2: 0, up: 0, heel0: 0, heel1: 0, x1: 0, mt: 4, hr: -4, hp: 0, s0: 0, s1: 0 } },
+  { at: OPEN + T.home, in: 0.6, feel: 'soft', to: 'rest' },
 ];
 
 export const crescent2: Costume = {
-  id: 'crescent2', who: { body: 3, skin: 1, hair: 4, hairC: 0, head: 0, beard: 0 }, stance: STANCE, heads: [0, 30], swaps: [15], film: { bg: 'B3AEE6', at: [-40, -40], high: 620 },
+  id: 'crescent2', who: { body: 3, skin: 1, hair: 4, hairC: 0, head: 0, beard: 0 }, stance: STANCE, heads: [0, 30], swaps: [15], film: { bg: 'B3AEE6', at: [-80, -40], high: 640 },
   own: (F) => ({ moon: { on: 'head', at: F.inHead(ROOT)[0] }, bed: { on: 'world', at: [0, 0, 0] } }),
   body(f, F, k) {
     const v = F.view, legs = F.pose.legs, L = legTube([13, 12, 11, 10, 10]), D = legs.map((q) => tube(L.pts(q), L.w, v, 9)), hemAt = (th: number) => 188 - 7 * Math.max(0, Math.cos(((th + v.deg - 50) * Math.PI) / 180)) + 5 * Math.sin((4 * (th + v.deg) * Math.PI) / 180), gown = GOWN.outline(v, undefined, hemAt);
@@ -189,12 +187,24 @@ export const crescent2: Costume = {
   play: {
     open: OPEN, loop: LOOP, base: {}, beats, lag: { tip: 0.05, roll: 0.03 },
     faces: { calm: { xp: 'calm', gaze: [0, 0] }, dream: { xp: 'sleepy', gaze: [0, 0], act: { mouth: 'smile' } }, kind: { xp: 'kind', gaze: [0, 0] }, peace: { xp: 'peace', gaze: [0, 0] }, relief: { xp: 'relief', gaze: [0, 0] }, listen: { xp: 'listen', gaze: [0, 0] }, shy: { xp: 'shy', gaze: [0, 0] }, yawn: { xp: 'yawn', gaze: [0, 0] }, happy: { xp: 'happy', gaze: [0, 0] }, wow: { xp: 'wow', gaze: [-0.4, -0.8], act: { mouth: 'oh' } }, oops: { xp: 'wow', gaze: [-0.6, -0.6], act: { mouth: 'gasp' } }, push: { xp: 'set', gaze: [0, -0.9], act: { mouth: 'grit' } }, soft: { xp: 'happy', gaze: [-0.5, -0.9], act: { mouth: 'smile' } } },
-    mood: [[0, 'peace'], [1.75, 'kind'], [2.0, 'soft'], [OPEN + T.nod + 0.1, 'wow'], [OPEN + T.deep + 0.08, 'oops'], [OPEN + T.shove, 'push'], [OPEN + T.wake + 0.06, 'wow'], [OPEN + T.phew, 'relief'], [OPEN + T.look, 'soft'], [OPEN + T.back + 0.3, 'dream']],
-    hands: [[[0, 'pinch'], [OPEN + T.nod, 'open'], [OPEN + T.shove, 'flat'], [OPEN + T.wake + 0.2, 'open'], [OPEN + T.phew + 0.1, 'pinch'], [OPEN + T.back, 'loose']], [[0, 'open'], [OPEN + T.shove, 'flat'], [OPEN + T.wake + 0.2, 'open'], [OPEN + T.back, 'on']]],
+    mood: [[0, 'peace'], [1.3, 'yawn'], [2.1, 'peace'], [OPEN + T.nuzzle, 'calm'], [OPEN + T.flump, 'relief'], [OPEN + T.flump + 0.6, 'dream'], [OPEN + T.tip + 0.5, 'calm'], [OPEN + T.lying, 'dream'], [OPEN + T.rock + 0.8, 'relief'], [OPEN + T.up + 0.3, 'peace']],
+    hands: [[[0, 'open']]],
+    play({ t, C }) {
+      // (small steps while she drags it: one foot then the other, a tug of the shoulders with each)
+      if (t < 2.8) { const k = Math.min(1, t / 0.3) * Math.min(1, (2.8 - t) / 0.4), w = t * 2 * Math.PI * 1.3; C.heel0 += Math.max(0, Math.sin(w)) * 26 * k; C.heel1 += Math.max(0, -Math.sin(w)) * 26 * k; C.py += Math.abs(Math.sin(w)) * 3 * k; C.mt += Math.sin(w * 2) * 1.5 * k; }
+      // (the cradle: it rocks on its round back and she rocks with it, asleep)
+      const r0 = OPEN + T.rock, r1 = OPEN + T.up + 0.2;
+      if (t > r0 && t < r1) { const u = (t - r0) / (r1 - r0), a = Math.sin(u * Math.PI * 3) * 8 * Math.sin(u * Math.PI); C.mt += a; C.roll += a * 0.9; C.px += a * 1.6; }
+    },
     own(q: Now) {
-      const { t, p, P, F, C } = q;
-      p.born = t >= 1.45 ? 1 : 0; p.moonEye = (C.wake ?? 0) > 0.5 ? 0 : (C.wake ?? 0) < -0.5 ? 2 : 1; p.moonTip = C.tip ?? 0;
-      const at = place(P.head, F.rests.head, F.own.moon.at); const a = (-q.p.moonTip * Math.PI) / 180, c = Math.cos(a), sn = Math.sin(a); P.moon = mat([c, -sn, 0, sn, c, 0, 0, 0, 1], at as V3); P.bed = mat([1, 0, 0, 0, 1, 0, 0, 0, 1], [0, 0, 0]); p.bedFace = FACE;
+      const { t, p, P, C } = q;
+      p.born = 1; p.moonEye = 1; p.moonTip = 0; p.bedFace = FACE;
+      // (the moon: squashed down onto the floor by her weight, tipped back on its round side, rolling as it goes)
+      const a = ((C.mt ?? 0) * Math.PI) / 180, c = Math.cos(a), sn = Math.sin(a), sq = C.mq ?? 0, sx = 1 + sq * 0.5, sy = 1 - sq;
+      const M = [c * sx, -sn * sy, sn * sx, c * sy], [fx, fy] = MOON_FOOT, tx = fx - (M[0] * fx + M[1] * fy), ty = fy - (M[2] * fx + M[3] * fy);
+      const low = Math.max(...MOON_PTS.map(([x, y]) => M[2] * x + M[3] * y + ty));
+      const dx = (C.mx ?? 0) + tx, dy = ty + GROUND - low;
+      P.bed = mat([M[0], M[1], 0, M[2], M[3], 0, 0, 0, 1], [dx, dy, 0]);
     },
   },
 };
