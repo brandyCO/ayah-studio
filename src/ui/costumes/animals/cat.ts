@@ -5,7 +5,8 @@
 import { Egg, Lathe, View, fill, inside, leaf, mass, oval, poly, rope, shift, soften, tube, type P2, type P3, type Tone } from '../../costume3d';
 import { headShade } from '../common';
 import { deepEgg, deepLathe, type Costume, type Kit, type Move, type Piece, type Pose } from '../kit/build';
-import { flat, type Stance, type SuitPose } from '../kit/frame';
+import { flat, grown, turned, type Stance, type SuitPose } from '../kit/frame';
+import { mat, type V3 } from '../../rig/skeleton';
 import { Hood, LOOKS, ankleWool, hoodEye, legTube, padFoot, pinch, watch, woolCuff, openTo, type EyeSpec } from '../kit/parts';
 
 const FUR: Tone = { c: '#F2A04E', sh: '#A9481B', op: 0.38, hi: '#FFC889' }, CREAM: Tone = { c: '#FFF2DF', sh: '#D38C58', op: 0.34, hi: '#FFFFFF' };
@@ -72,12 +73,12 @@ function tailArt(P: P2[], part: 'back' | 'front'): string {
  *  paw rests on the edge of a little table beside her, by a cup; the far one is tucked to her chest; she looks at us. */
 const STANCE: Stance<SuitPose> = { deg: -30, pose: {
   still: true, xp: 'happy', post: { hip: 0, chest: 2 },
-  arms: [{ s: [-30, 76, 0], e: [-82, 108, 10], h: [-118, 122, 20] }, { s: [30, 74, 0], e: [50, 108, 30], h: [26, 96, 58] }],
+  arms: [{ s: [-30, 76, 0], e: [-70, 132, 18], h: [-116, 118, 26] }, { s: [30, 74, 0], e: [50, 108, 30], h: [26, 96, 58] }],
   legs: [[[-18, 138, 6], [-18, 168, 12], [-20, 199, 18]], [[18, 138, 6], [18, 168, 12], [20, 199, 18]]], feet: [{ yaw: 6 }, { yaw: -6 }],
   head: { x: 0, turn: 22, tilt: -6, gaze: [0.1, 0.05] },
 } };
 // The little table beside her and the cup on it (its own bone, so the cup can go over the edge).
-const TABLE: P3 = [-150, 140, 30], CUP: P3 = [-138, 120, 34];
+const TABLE: P3 = [-152, 140, 30], CUP: P3 = [-140, 123, 34];
 /** A paw: a soft round mitten in cream with three toe lines, along the wrist's way. */
 function paw(w: [number, number], wr: number, g: number): { back: string; front: string } {
   const c = Math.cos(wr), s = Math.sin(wr), at = (u: number, v: number): P2 => [w[0] + (c * u - s * v) * g, w[1] + (s * u + c * v) * g];
@@ -86,11 +87,47 @@ function paw(w: [number, number], wr: number, g: number): { back: string; front:
   return { back: '', front: mass([poly(soften(O, 4))], CREAM, { dx: -3, dy: -4, inner: toes }) };
 }
 
-const OPEN = 2.4, LOOP = 7.6;
-const beats: Move[] = [];
+// The opening: she falls from above upside down, turns over in the air and lands sitting. Then the cup: a look at it, a tiny
+// push and a look at us, again, then it tips on the edge and holds... falls. Nothing. She looks away and licks her paw. Her
+// tail whips it back up onto the table.
+const OPEN = 1.35, P1 = 2.3, P2_ = 3.7, P3_ = 5.1, FALL = 6.0, AWAY = 7.0, LICK = 7.5, BACK = 9.2, LOOP = 10.6;
+const nudge = (at: number, cx: number, cr = 0): Move[] => [
+  { at: at - 0.05, in: 0.14, feel: 'soft', to: { a0: 126, b0: 190, hr: -3 } },
+  { at: at + 0.09, in: 0.07, feel: 'snap', to: { cx, cr } },
+  { at: at + 0.16, in: 0.3, feel: 'soft', to: { a0: 129, b0: 198, hr: 0 } },
+];
+const flick = (at: number, k = 1): Move[] => [{ at, in: 0.12, feel: 'snap', to: { tk: k } }, { at: at + 0.14, in: 0.1, feel: 'snap', to: { tk: -0.5 * k } }, { at: at + 0.26, in: 0.3, feel: 'pop', to: { tk: 0 } }];
+const beats: Move[] = [
+  { at: -0.05, in: 0.01, feel: 'snap', to: { up: 720, roll: 175, a0: 200, b0: 230, a1: -20, b1: -40, tall: 1.06, cx: 0, cy: 0, cr: 0, tk: 0, tf: 0 } },
+  { at: 0, in: 0.5, feel: 'soft', to: { up: 30 } },
+  { at: 0.12, in: 0.3, feel: 'pop', to: { roll: -8, a0: 150, b0: 170, a1: 40, b1: 20 } },
+  { at: 0.5, in: 0.07, feel: 'snap', to: { up: 0, roll: 0, press: 0.14, tall: 0.88 } },
+  { at: 0.58, in: 0.22, feel: 'pop', to: { press: -0.02, tall: 1.03 } },
+  { at: 0.86, in: 0.4, feel: 'soft', to: 'rest' },
+  ...flick(1.5),
+  ...nudge(P1, -5),
+  ...flick(3.3, 0.7),
+  ...nudge(P2_, -11),
+  ...flick(4.7),
+  ...nudge(P3_, -17, -5),
+  { at: P3_ + 0.3, in: 0.12, feel: 'snap', to: { cr: -8 } }, { at: P3_ + 0.42, in: 0.16, feel: 'soft', to: { cr: -6 } }, { at: P3_ + 0.6, in: 0.3, feel: 'soft', to: { cr: -7 } },
+  { at: FALL, in: 0.14, feel: 'snap', to: { cx: -30, cy: 20, cr: -28, tf: 1 } },
+  { at: FALL + 0.14, in: 0.14, feel: 'snap', to: { cx: -44, cy: 70, cr: -49 } },
+  { at: FALL + 0.28, in: 0.08, feel: 'snap', to: { cy: 60, cr: -43 } }, { at: FALL + 0.36, in: 0.1, feel: 'snap', to: { cy: 70, cr: -45 } },
+  { at: AWAY, in: 0.7, feel: 'soft', to: { hy: -22, hp: 4, hr: 3 } },
+  { at: LICK, in: 0.45, feel: 'soft', to: { a0: 170, b0: 290, tf: 0 } },
+  ...[8.0, 8.35, 8.7].flatMap((t): Move[] => [{ at: t, in: 0.1, feel: 'snap', to: { hp: -4, b0: 282 } }, { at: t + 0.12, in: 0.18, feel: 'soft', to: { hp: 4, b0: 290 } }]),
+  { at: BACK - 0.1, in: 0.25, feel: 'soft', to: { a0: 129, b0: 198, hy: 0, hp: 0, hr: 0 } },
+  { at: BACK, in: 0.1, feel: 'snap', to: { tk: 2.2 } },
+  { at: BACK + 0.06, in: 0.2, feel: 'soft', to: { cx: -30, cy: -40, cr: -20 } },
+  { at: BACK + 0.26, in: 0.16, feel: 'snap', to: { cx: 0, cy: 0, cr: 0 } },
+  { at: BACK + 0.2, in: 0.35, feel: 'pop', to: { tk: 0 } },
+  { at: BACK + 0.42, in: 0.06, feel: 'snap', to: { cy: 2 } }, { at: BACK + 0.48, in: 0.12, feel: 'pop', to: { cy: 0 } },
+  { at: LOOP - 0.4, in: 0.3, feel: 'soft', to: 'rest' },
+];
 
 export const cat: Costume = {
-  id: 'cat', who: { body: 1, skin: 1, hair: 5, eyes: 2 }, stance: STANCE, heads: [0], swaps: [],
+  id: 'cat', who: { body: 1, skin: 1, hair: 5, eyes: 1 }, stance: STANCE, heads: [0], swaps: [],
   film: { bg: 'B0A2E8', at: [-40, -20], high: 500 },
   own: (F) => { const c = F.view.at(CUP); return { cup: { on: 'world', at: [c[0], c[1], 0] } }; },
   chains(F) {
@@ -100,17 +137,20 @@ export const cat: Costume = {
   body(f, F, k) {
     const v = F.view, legs = F.pose.legs, L = legTube([20, 19, 16, 14, 13]), D = legs.map((q) => tube(L.pts(q), L.w, v, 9)), torso = TORSO.outline(v), collarD = COLLAR.outline(v);
     const TP = TAIL.map((p) => v.at(p));
-    const bib = mass([TORSO.patch(soften([[-20, 60], [-30, 84], [-40, 112], [-44, 142], [-38, 170], [-20, 186], [0, 190], [20, 186], [38, 170], [44, 142], [40, 112], [30, 84], [20, 60]], 9), v)], CREAM, { dx: -8, dy: -7, hi: 0 });
-    const stripes = [-1, 1].flatMap((d) => [[92, 1], [124, 1.15], [158, 1.2]].map(([y, q]) => fill(TORSO.patch(soften([[d * 80, y - 12 * q], [d * 62, y - 9 * q], [d * 50, y - 2 * q], [d * 44, y + 3 * q], [d * 58, y + 2 * q], [d * 80, y + 8 * q]], 5), v), STRIPE, ' fill-opacity=".62"'))).join('');
-    const tx = v.at(TABLE), hw = 34 * Math.abs(v.c) + 14, legT = [-1, 1].flatMap((dx) => [-1, 1].map((dz) => v.at([TABLE[0] + dx * 22, 170, TABLE[2] + dz * 16])));
-    const legsT = legT.map(([x]) => fill(poly([[x - 3, tx[1]], [x + 3, tx[1]], [x + 3, 199], [x - 3, 199]]), '#7A4A2E')).join('');
-    const table = legsT + mass([poly(soften(oval(tx[0], tx[1], hw, 9, 28), 3)), poly([[tx[0] - hw, tx[1]], [tx[0] + hw, tx[1]], [tx[0] + hw, tx[1] + 6], [tx[0] - hw, tx[1] + 6]])], { c: '#A86A3E', sh: '#5C3218', op: 0.4, hi: '#D69A62' }, { dx: -3, dy: -3 });
-    const cp = v.at(CUP), cup = mass([poly(soften([[cp[0] - 9, cp[1] - 11], [cp[0] + 9, cp[1] - 11], [cp[0] + 7, cp[1] + 9], [cp[0] - 7, cp[1] + 9]], 3))], { c: '#5FB3A8', sh: '#2A6A62', op: 0.4, hi: '#A8E2D8' }, { dx: -2, dy: -2, inner: fill(poly(oval(cp[0], cp[1] - 11, 9, 2.6, 16)), '#3E2418') }) + `<path d="M${cp[0] + 8},${cp[1] - 6} q8,1 6,8 q-2,4 -7,3" fill="none" stroke="#2A6A62" stroke-width="2.6"/>`;
-    const far = F.far, near = F.near, trunkDeep = deepLathe(TORSO, v), nearLeg = deepEgg([18, 160, 4], [26, 60, 24], v), wraps = [0, 1].map((i) => ankleWool(k, i as 0 | 1, CREAM, { w: 15, points: 7 })), foot = (i: 0 | 1) => k.foot(i, padFoot(k, i, CREAM, '#F3C9B0', { long: 1.5 })), wrap = (i: 0 | 1) => ({ name: `wrap${i}`, svg: wraps[i].svg, on: `cuff${i}`, cell: 40 });
+    const far = F.far, near = F.near, trunkDeep = deepLathe(TORSO, v), foot = (i: 0 | 1) => k.foot(i, padFoot(k, i, CREAM, '#F3C9B0', { long: 1.5 }));
     const bell = new Egg([0, 70, 34], [7, 7, 6]), bellSvg = mass([bell.outline(v)], GOLD, { dx: -2, dy: -2, inner: fill(poly(oval(v.x(bell.o), 72, 3, 1.2, 10)), '#7A5010') });
+    const bib = mass([TORSO.patch(soften([[-20, 60], [-30, 84], [-40, 112], [-44, 142], [-38, 170], [-20, 186], [0, 190], [20, 186], [38, 170], [44, 142], [40, 112], [30, 84], [20, 60]], 9), v)], { ...CREAM, op: 0.14 }, { dx: -8, dy: -7, hi: 0 });
+    const stripes = [-1, 1].flatMap((d) => [[92, 1], [124, 1.15], [158, 1.2]].map(([y, q]) => fill(TORSO.patch(soften([[d * 80, y - 12 * q], [d * 62, y - 9 * q], [d * 50, y - 2 * q], [d * 44, y + 3 * q], [d * 58, y + 2 * q], [d * 80, y + 8 * q]], 5), v), STRIPE, ' fill-opacity=".62"'))).join('');
+    const tx = v.at(TABLE), hw = 34 * Math.abs(v.c) + 16, FL = 206, wood = { c: '#A86A3E', sh: '#5C3218', op: 0.4, hi: '#D69A62' };
+    const tleg = (x: number) => poly([[x - 4, tx[1] + 4], [x + 4, tx[1] + 4], [x + 3, FL], [x - 3, FL]]);
+    const table = fill(poly(oval(tx[0], FL + 1, hw + 8, 6, 24)), '#7A6CB8', ' fill-opacity=".55"') + mass([tleg(tx[0] - hw + 8), tleg(tx[0] + hw - 8)], wood, { dx: -2, dy: 0 })
+      + mass([poly(soften([[tx[0] - hw, tx[1] - 3], [tx[0] + hw, tx[1] - 3], [tx[0] + hw, tx[1] + 5], [tx[0] - hw, tx[1] + 5]], 3))], wood, { dx: -3, dy: -3 });
+    const cp = v.at(CUP), RED: Tone = { c: '#E8483C', sh: '#8E1E18', op: 0.4, hi: '#FF9A8A' };
+    const cup = mass([poly(soften([[cp[0] - 15, cp[1] - 18], [cp[0] + 15, cp[1] - 18], [cp[0] + 12, cp[1] + 14], [cp[0] - 12, cp[1] + 14]], 4))], RED, { dx: -3, dy: -3, inner: fill(poly(oval(cp[0], cp[1] - 18, 15, 4, 20)), '#5A1410') + fill(poly(oval(cp[0] - 2, cp[1] - 2, 5, 5, 16)), '#FFFFFF', ' fill-opacity=".85"') })
+      + `<path d="M${cp[0] + 13},${cp[1] - 10} q13,1 10,13 q-3,6 -11,5" fill="none" stroke="#8E1E18" stroke-width="4.5" stroke-linecap="round"/>`;
     return [
       ...k.floor({ rx: 70 }),
-      { name: 'table', svg: table, on: 'world', cell: 12 }, { name: 'cup', svg: cup, on: 'cup', placed: true, cell: 16, box: [cp[0] - 30, cp[1] - 30, 60, 60] as [number, number, number, number] },
+      { name: 'table', svg: table, on: 'world', cell: 12 }, { name: 'cup', svg: cup, on: 'cup', placed: true, cell: 16, box: [cp[0] - 44, cp[1] - 44, 88, 88] as [number, number, number, number] },
       { name: 'tailBack', svg: tailArt(TP, 'back'), on: (p) => F.onChain('tail', p), cell: 7 },
       ...k.hand(1, { art: (_s, w, wr) => paw(w, wr, F.k) }), k.arm(1, [16, 14, 12.5], FUR), woolCuff(k, 1, CREAM, { c: 15, open: openTo(k, 1), down: 10 }),
       { name: 'legFar', svg: mass([D[far]], FUR, { dx: -10, dy: -6 }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 },
@@ -131,12 +171,28 @@ export const cat: Costume = {
     return [...behind.map(earP), well, face, hood, ...[0, 1].filter((i) => !behind.includes(i)).map(earP), ...front.sort((a, b) => a[0] - b[0]).flatMap((q) => q[1])];
   },
   play: {
-    open: OPEN, loop: LOOP, base: { lid: 0 }, beats,
-    faces: { sweet: { xp: 'happy', gaze: [0.1, 0.05], act: { mouth: 'smile' } } },
-    mood: [[0, 'sweet']],
+    open: OPEN, loop: LOOP, base: { lid: 0, cx: 0, cy: 0, cr: 0, tk: 0, tf: 0 }, beats,
+    faces: {
+      sweet: { xp: 'happy', gaze: [0.1, 0.05], act: { mouth: 'smile' } },
+      fall: { xp: 'wow', gaze: [0, 0.6], act: { mouth: 'oh' } },
+      cup: { xp: 'happy', gaze: [-0.8, -0.5], act: { mouth: 'smile' } },
+      us: { xp: 'happy', gaze: [0.05, 0.05], act: { mouth: 'flat' } },
+      tip: { xp: 'wow', gaze: [0.05, 0.05], act: { mouth: 'flat' } },
+      away: { xp: 'happy', gaze: [0.9, 0.3], act: { mouth: 'flat' } },
+      lick: { xp: 'happy', gaze: [0.6, -0.4], act: { mouth: 'smile', lids: { l: [0.9, 0.9], r: [0.9, 0.9] } } },
+    },
+    mood: [[0, 'fall'], [0.6, 'sweet'], [1.6, 'cup'], [P1 + 0.25, 'us'], [P2_ - 0.4, 'cup'], [P2_ + 0.25, 'us'], [P3_ - 0.4, 'cup'], [P3_ + 0.25, 'tip'], [FALL + 0.2, 'us'], [AWAY, 'away'], [LICK + 0.4, 'lick'], [BACK - 0.1, 'cup'], [BACK + 0.6, 'sweet']],
     hands: [[[0, 'fist']], [[0, 'fist']]],
-    will({ t, K }) { for (let i = 1; i < 7; i++) K.tail.bend[i] = [0.05 * Math.sin(t * 2.2 - i * 0.7), 0]; },
-    own(q) { watch(q, [[0, 2]], [1.4, 4]); },
+    will({ t, C, K }) {
+      const live = 1 - C.tf;
+      for (let i = 1; i < 8; i++) K.tail.bend[i] = [live * 0.05 * Math.sin(t * 2.2 - i * 0.7) + (i > 4 ? C.tk * 0.35 : 0), 0];
+    },
+    own(q) {
+      const { P, F, C } = q, c = F.view.at(CUP);
+      // (the cup's turn is applied twice down the line, so half of it is asked for)
+      P.cup = mat(grown(turned(C.cr), 1, 1), [c[0] + C.cx, c[1] + C.cy, 0] as V3);
+      watch(q, [[0, 2]], [1.2, 3.0, 4.4, 6.6, 9.8]);
+    },
   },
 };
 export type { Pose };
