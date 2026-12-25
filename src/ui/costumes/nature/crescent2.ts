@@ -24,7 +24,7 @@ const HOOD = new Hood({ shell: SHELL, tone: NIGHT, open: [52, 52, 6], rim: [59, 
 /** How she stands: sleepy, her weight on one foot, head tipped, hands loosely together at her side. */
 const STANCE: Stance<SuitPose> = { deg: -18, kid: true, pose: {
   still: true, xp: 'sleepy', post: { hip: 22, chest: 34, hips: 0.2, shoulders: -0.2 },
-  arms: [{ s: [-34, 80, 0], e: [-82, 64, 30], h: [-136, 30, 40], hand: 'palm' }, { s: [34, 80, 0], e: [-10, 140, 50], h: [-96, 156, 56], hand: 'palm' }],
+  arms: [{ s: [-34, 80, 0], e: [-80, 82, 30], h: [-120, 78, 40], hand: 'palm' }, { s: [34, 80, 0], e: [30, 128, -20], h: [10, 160, -30], hand: 'palm' }],
   legs: [[[-14, 150, 2], [-30, 170, 26], [-38, 198, 20]], [[14, 150, 0], [0, 166, 30], [-10, 186, 34]]], feet: [{ yaw: -30, heel: 0.7 }, { yaw: 14, heel: 0.9 }],
   head: { x: -18, turn: 0, tilt: -18, gaze: [0, 0] },
 } };
@@ -75,29 +75,53 @@ function bedArt(face: number): string {
   return s;
 }
 
-/** The moon pillow: a soft stuffed crescent of gold cloth, taller than she is, standing at her side. She hugs it round its
- *  fat middle (its outline gives way where her arm presses), its lower tip has flopped onto the floor and drags, a stitched
- *  seam runs along its middle and two tucks dimple it. A toy and a bed, never more. */
-const PILLOW: Tone = { c: '#F4C24E', sh: '#C0701C', op: 0.42, hi: '#FFE7A0', ink: '#9A5410', inkW: 2.2 };
-const PILL_D = 'M-36,-104C-12,-100 -14,-78 -34,-70C-78,-52 -104,-6 -110,58C-116,120 -96,160 -58,176C-38,184 -28,196 -40,204'
-  + 'C-56,211 -120,211 -146,197C-178,180 -188,142 -184,114C-180,106 -180,98 -186,90C-198,40 -182,-30 -140,-76C-112,-102 -64,-110 -36,-104Z';
-const PX = 52;
-function pillowArt(): string {
+/** The moon pillow: a soft stuffed crescent of creamy moonlight cloth, one and a half times her height. Its fat belly
+ *  stands on the floor at her side, its two slim tips curl in, the upper one high over her hood. Round crater patches are
+ *  sewn on, a stitched seam runs round the outer edge only. A toy and a bed, never more. */
+const PILLOW: Tone = { c: '#FBE7AE', sh: '#D6A85C', op: 0.42, hi: '#FFF8DC', ink: '#A47A34', inkW: 2.2 };
+/** Its shape, from one curve: a middle line round MC (radius MRAD) from the upper tip, round the left, to the lower tip;
+ *  the cloth is MW thick either side at the belly and thins smoothly to two slim points. In the pillow's own coordinates. */
+const MC: P2 = [40, -20], MRAD = 250, MW = 72, MA0 = -76, MA1 = -224, PX = 73, PY = 46;
+/** A point s (0 upper tip .. 1 lower tip) on the middle line, k = -1 inner edge .. 1 outer edge. */
+const mp = (s: number, k: number): P2 => { const th = ((MA0 + (MA1 - MA0) * s) * Math.PI) / 180, r = MRAD + k * MW * Math.pow(Math.sin(Math.PI * s), 0.7); return [MC[0] + r * Math.cos(th), MC[1] + r * Math.sin(th)]; };
+const run = (k: number, a = 0, b = 1, n = 60) => Array.from({ length: n + 1 }, (_, i) => mp(a + ((b - a) * i) / n, k));
+const line = (P: P2[]) => 'M' + P.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('L');
+const PILL_D = line([...run(1, 0, 1, 90), ...run(-1, 0, 1, 90).reverse()]) + 'Z';
+/** Where on the outer edge her hidden hand comes round (nearest to her arm's height). */
+const reach = (y: number): number => { let best = 0, d = 1e9; for (let i = 20; i <= 100; i++) { const s = i / 100, p = mp(s, 1); if (Math.abs(p[1] - y) < d) { d = Math.abs(p[1] - y); best = s; } } return best; };
+/** Over her arm: the pillow's front closes over the forearm (the cloth puffs above and below it) and only her fingertips
+ *  come round its outer edge. */
+function hugArt(): string {
+  const y0 = 56 - PY, y1 = 122 - PY, s = reach(90 - PY), xin = mp(s, -1)[0] + 4, o = mp(s, 1);
+  const m = (y0 + y1) / 2, top = `M${xin},${y0}Q${xin - 30},${y0 - 10} ${xin - 62},${y0 + 4}`, bot = `M${xin},${y1}Q${xin - 30},${y1 + 10} ${xin - 62},${y1 - 4}`;
+  const band = `M${xin},${y0}Q${xin - 30},${y0 - 10} ${xin - 62},${y0 + 4}Q${xin - 80},${m} ${xin - 62},${y1 - 4}Q${xin - 30},${y1 + 10} ${xin},${y1}Q${xin + 12},${m} ${xin},${y0}Z`;
+  const puff = `<path d="${top}" stroke="#FFF8DC" stroke-width="5" fill="none" stroke-linecap="round"/><path d="${bot}" stroke="#C8924A" stroke-width="5" stroke-opacity=".6" fill="none" stroke-linecap="round"/>`
+    + `<path d="M${xin - 62},${y0 + 4}Q${xin - 80},${m} ${xin - 62},${y1 - 4}" stroke="#D9A85A" stroke-width="5" stroke-opacity=".55" fill="none" stroke-linecap="round"/>`
+    + `<path d="M${xin},${y0 + 2}Q${xin + 10},${m} ${xin},${y1 - 2}" stroke="#C8924A" stroke-width="4" stroke-opacity=".75" fill="none" stroke-linecap="round"/>`;
+  const tips = [[-14, 7], [-2, 7.5], [10, 7], [21, 6]].map(([dy, r]) => `<ellipse cx="${o[0] - 4}" cy="${o[1] + dy}" rx="${r + 2}" ry="${r * 0.78}" fill="#FFCA9F" stroke="#C97D5A" stroke-width="1.6"/>`).join('');
+  // (the cloth puffs out round her wrist where the arm goes in)
+  const lip = `<path d="M${xin - 8},${y0 + 6}Q${xin + 26},${m} ${xin - 8},${y1 - 6}Z" fill="${PILLOW.c}"/><path d="M${xin - 6},${y0 + 7}Q${xin + 24},${m} ${xin - 6},${y1 - 7}" stroke="${PILLOW.ink}" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M${xin + 2},${y0 + 16}Q${xin + 14},${m} ${xin + 2},${y1 - 16}" stroke="#E2B46A" stroke-width="5" stroke-opacity=".6" fill="none" stroke-linecap="round"/>`;
+  return `<g transform="translate(${PX} ${PY})">` + inside(band, pillowInner(false)) + inside(PILL_D, puff) + lip + tips + '</g>';
+}
+function pillowArt(): string { return `<g transform="translate(${PX} ${PY})">` + pillowInner() + '</g>'; }
+function pillowInner(glow = true): string {
   const D = PILL_D;
-  // (soft stuffed light: a pale glow along the upper back, a warm shade in the hollow and under the arm, a deeper one where it sits on the floor)
-  const glow = `<path d="M-150,-60Q-184,10 -176,80" stroke="#FFF1C2" stroke-width="16" stroke-opacity=".75" fill="none" stroke-linecap="round"/>`;
-  const hollow = `<path d="M-40,-82Q-96,-40 -102,60Q-104,130 -60,170" stroke="#D88A26" stroke-width="20" stroke-opacity=".55" fill="none" stroke-linecap="round"/>`;
-  const floor = fill('M-150,196Q-100,186 -44,198L-40,214L-150,214Z', '#B8661A', ' fill-opacity=".5"');
-  // (where her arm presses it in: two soft creases fanning out from the dent)
-  const dent = [[-180, 100, -150, 92], [-180, 104, -152, 118]].map(([a, b, c, d]) => `<path d="M${a},${b}Q${(a + c) / 2},${(b + d) / 2 - 3} ${c},${d}" stroke="#B8661A" stroke-width="3" stroke-opacity=".7" fill="none" stroke-linecap="round"/>`).join('');
-  // (the seam: a stitched line along its middle, with a pale edge beside it so it reads as cloth sewn together)
-  const mid = 'M-40,-88C-92,-74 -140,-20 -148,50C-152,110 -132,160 -92,190';
-  const seam = `<path d="${mid}" stroke="#FFE6A0" stroke-width="4" fill="none" transform="translate(2 2)"/><path d="${mid}" stroke="#A85E12" stroke-width="2.6" stroke-dasharray="7 6" stroke-linecap="round" fill="none"/>`;
-  // (two tucks on the seam, as on a quilted cushion)
-  const tuck = (x: number, y: number) => `<path d="M${x - 7},${y - 3}Q${x},${y + 4} ${x + 7},${y - 3}" stroke="#A85E12" stroke-width="2.6" fill="none" stroke-linecap="round"/>` + fill(poly(oval(x, y + 1, 3, 3, 10)), '#A85E12');
-  // (two little embroidered stars, pale thread)
-  const st = [[-162, 14, 8], [-122, 150, 6]].map(([x, y, r]) => fill(star(x, y, r), '#FFF3C8')).join('');
-  return `<g transform="translate(${PX} 0)">` + mass([D], PILLOW, { dx: -10, dy: -6, over: inside(D, glow + hollow + floor + dent + seam + tuck(-118, -30) + tuck(-144, 92) + st) }) + '</g>';
+  // (its own soft light round it, then the stuffed shading: a pale back along the outer curve, a warm hollow inside)
+  const halo = `<path d="${D}" stroke="#FFF6D2" stroke-width="44" stroke-opacity=".13" fill="none" stroke-linejoin="round"/><path d="${D}" stroke="#FFF6D2" stroke-width="22" stroke-opacity=".2" fill="none" stroke-linejoin="round"/>`;
+  const back = `<path d="${line(run(0.45, 0.14, 0.78, 30))}" stroke="#FFFBEA" stroke-width="22" stroke-opacity=".7" fill="none" stroke-linecap="round"/>`;
+  const hollow = `<path d="${line(run(-0.82, 0.06, 0.94, 40))}" stroke="#D9A85A" stroke-width="26" stroke-opacity=".5" fill="none" stroke-linecap="round"/>`;
+  const lo = mp(0.86, 1), floor = fill(`M${lo[0] - 40},${lo[1] - 40}Q${lo[0]},${lo[1] + 6} ${lo[0] + 80},${lo[1]}L${lo[0] + 80},${lo[1] + 60}L${lo[0] - 60},${lo[1] + 60}Z`, '#C8924A', ' fill-opacity=".4"');
+  // (round crater patches, sewn on: a paler disc, a soft shade on its lower side, running stitches round it)
+  const crater = (q: P2, r: number) => { const [x, y] = q; return fill(poly(oval(x, y, r, r * 0.92, 20)), '#FFF4D2')
+    + `<path d="M${x - r * 0.8},${y + r * 0.35}Q${x},${y + r * 1.05} ${x + r * 0.8},${y + r * 0.35}" stroke="#E2BE7A" stroke-width="${r * 0.28}" fill="none" stroke-linecap="round" stroke-opacity=".8"/>`
+    + `<circle cx="${x}" cy="${y}" r="${r * 1.12}" stroke="#B88C42" stroke-width="2.2" stroke-dasharray="5 4" fill="none"/>`; };
+  // (the seam: stitches round the outer edge only, with a pale edge beside them)
+  const sd = line(run(0.8, 0.07, 0.93, 60));
+  const seam = `<path d="${sd}" stroke="#FFF8DC" stroke-width="4" fill="none" transform="translate(2 2)"/><path d="${sd}" stroke="#B0843C" stroke-width="2.6" stroke-dasharray="8 6" stroke-linecap="round" fill="none"/>`;
+  // (where her cheek and hood press in: a soft shade hugging the hood's curve, the cloth puffed up just outside it)
+  const hc: P2 = [-12 - PX, -3 - PY], arc = (r: number) => { const P = Array.from({ length: 21 }, (_, i) => { const a = ((120 + (110 * i) / 20) * Math.PI) / 180; return [hc[0] + r * Math.cos(a), hc[1] + r * Math.sin(a)] as P2; }); return line(P); };
+  const dent = `<path d="${arc(84)}" stroke="#C8924A" stroke-width="16" stroke-opacity=".5" fill="none" stroke-linecap="round"/><path d="${arc(100)}" stroke="#FFFBEA" stroke-width="8" stroke-opacity=".85" fill="none" stroke-linecap="round"/>`;
+  return (glow ? halo : '') + mass([D], PILLOW, { dx: -10, dy: -6, over: inside(D, back + hollow + floor + seam + crater(mp(0.28, 0.2), 14) + crater(mp(0.5, 0.25), 22) + crater(mp(0.64, 0.35), 14) + dent) });
 }
 const FACE = Number((globalThis as any).location?.search?.match(/bedface=(\d)/)?.[1] ?? 0);
 const OPEN = 2.2, LOOP = 8, GROUND = 208;
@@ -131,10 +155,10 @@ const beats: Move[] = [
 ];
 
 export const crescent2: Costume = {
-  id: 'crescent2', who: { body: 3, skin: 1, hair: 4, hairC: 0, head: 0, beard: 0 }, stance: STANCE, heads: [0, 30], swaps: [15], film: { bg: '7A72C8', at: [-40, 0], high: 520 },
+  id: 'crescent2', who: { body: 3, skin: 1, hair: 4, hairC: 0, head: 0, beard: 0 }, stance: STANCE, heads: [0, 30], swaps: [15], film: { bg: 'B3AEE6', at: [-40, -40], high: 620 },
   own: (F) => ({ moon: { on: 'head', at: F.inHead(ROOT)[0] }, bed: { on: 'world', at: [0, 0, 0] } }),
   body(f, F, k) {
-    const v = F.view, legs = F.pose.legs, L = legTube([13, 12, 11, 10, 10]), D = legs.map((q) => tube(L.pts(q), L.w, v, 9)), hemAt = (th: number) => 188 - 7 * Math.max(0, Math.cos(((th + v.deg - 50) * Math.PI) / 180)) + 3 * Math.sin((3 * (th + v.deg) * Math.PI) / 180), gown = GOWN.outline(v, undefined, hemAt);
+    const v = F.view, legs = F.pose.legs, L = legTube([13, 12, 11, 10, 10]), D = legs.map((q) => tube(L.pts(q), L.w, v, 9)), hemAt = (th: number) => 188 - 7 * Math.max(0, Math.cos(((th + v.deg - 50) * Math.PI) / 180)) + 5 * Math.sin((4 * (th + v.deg) * Math.PI) / 180), gown = GOWN.outline(v, undefined, hemAt);
     // (stars on the night of her gown, a gold hem)
     const stars = [[-30, 112, 15], [28, 148, 10], [6, 94, 5.5], [-46, 150, 7]].map(([x, y, r]) => fill(star(x, y, r), STAR)).join('');
     const light = fill(poly(oval(40, 96, 22, 40, 30, -16)), '#6E78D8', ' fill-opacity=".8"');
@@ -146,15 +170,16 @@ export const crescent2: Costume = {
     const mb = (() => { const P = [MA, MB, [MFACE[0] - 60, MFACE[1] - 50] as P2, [10, -190] as P2].map(home), xs = P.map((p) => p[0]), ys = P.map((p) => p[1]); return [Math.min(...xs) - 50, Math.min(...ys) - 50, Math.max(...xs) - Math.min(...xs) + 100, Math.max(...ys) - Math.min(...ys) + 100] as [number, number, number, number]; })();
     return [
       { name: 'under', svg: `<rect x="-400" y="${GROUND + 3}" width="800" height="700" fill="${PAPER}"/>`, box: [-400, GROUND + 3, 800, 700], on: 'world', cell: 200, placed: true, when: { by: 'born', is: 0 } },
-      { name: 'pillow', svg: pillowArt(), on: 'bed', placed: true, cell: 10, box: [-190, -120, 230, 340] },
+      { name: 'pillow', svg: pillowArt(), on: 'bed', placed: true, cell: 10, box: [-320, -340, 520, 600] },
       ...k.floor({ rx: 64, tint: '#2B2153' }).map((a) => ({ ...a, when: { by: 'born', is: 1 } })),
       { name: 'legFar', svg: mass([D[far]], STOCK, { dx: -6, dy: -4 }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far),
       { name: 'legNear', svg: mass([D[near]], STOCK, { dx: -6, dy: -4 }), on: (p) => F.leg(near, p[0], p[1]), cell: 7 }, foot(near),
       { name: 'gown', svg: mass([gown], NIGHT, { dx: -16, dy: -6, cast: [headShade(f, v, F.pose, 4, 12)], over: light + folds + stars + hem }), deep: deepLathe(GOWN, v), on: (p) => F.trunk(p[1]), morph: [k.breath()], cell: 7 },
       { name: 'collar', svg: mass([COLLAR.outline(v, undefined, fur(9, 84, 10, v.deg, 10))], GOLD, { dx: -8, dy: -5, cast: [headShade(f, v, F.pose, 4, 12)] }) + fill(star(v.x(COLLAR.pt(-v.deg, 70)), 72, 7), '#FFF4C8'), deep: deepLathe(COLLAR, v), on: 'neck', cell: 10 },
       HEAD,
-      ...k.hand(0), k.arm(0, [18, 20, 26], NIGHT), woolCuff(k, 0, GOLD, { open: openTo(k, 0), points: 5, tip: 6 }),
-      ...k.hand(1), k.arm(1, [18, 20, 26], NIGHT), woolCuff(k, 1, GOLD, { open: openTo(k, 1), points: 5, tip: 6 }),
+      k.arm(0, [18, 20, 26], NIGHT), woolCuff(k, 0, GOLD, { open: openTo(k, 0), points: 5, tip: 6 }),
+      // (her other arm is round the far side of the pillow, out of sight; the near one sinks into the cloth)
+      { name: 'hug', svg: hugArt(), on: 'bed', placed: true, cell: 8, box: [-280, 0, 300, 160] },
     ];
   },
   head(f, v) {
