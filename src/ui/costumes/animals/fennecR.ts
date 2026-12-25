@@ -208,8 +208,10 @@ const paddle = (a: number): Pose => reach(FRAME, { ...ZERO, roll: -2 + a, bend: 
 const one = (roll: number, extra = {}): Pose => reach(FRAME, { ...ZERO, roll, bend: -4, bend2: -6, twist: 10, px: 22 + roll * 0.9, py: -112, tall: 1.04, press: 0, hp: -6, x0: -56, y0: -146, x1: 22, y1: -100, heel0: 34, heel1: 0, e0: -roll * 0.02, e1: -roll * 0.02, ...extra }, w([-150, -60 - roll * 3], [156, -70 + roll * 3]));
 const LAND = one(0, { py: -100, tall: 0.97, bend: 8, bend2: 4 }), WOBL = one(-20), WOBR = one(15), STEADY = one(0);
 const laugh = (k: number): Pose => reach(FRAME, { ...ZERO, roll: -10 + 3 * k, bend: -12 + 6 * k, bend2: -12 + 4 * k, twist: 14, px: 26, py: -112 + 10 * k, tall: 1.06 - 0.04 * k, press: 0.03 * k, hp: -10 + 8 * k, x0: -60 + 14 * k, y0: -140 + 10 * k, x1: 22, y1: -100, heel0: 34, heel1: 0 }, w([-146, -36 + 16 * k], [150, -54 + 16 * k]));
-const look = (d: number): Pose => reach(FRAME, { ...ZERO, roll: -4 * d, bend: 6, bend2: 4, twist: 10 * d, px: 20, py: -104, tall: 0.98, hp: 2, hy: 24 * d, x0: -18, y0: -108, x1: 30, y1: -108 }, [{ at: [-20, 120], z: 40, on: 'chest' }, { at: [-6, 60], z: 70, on: 'head' }]);
-const HOP: Pose = reach(FRAME, { ...ZERO, roll: 14, bend: 10, bend2: 8, twist: 28, px: 6, py: -46, tall: 0.96, press: 0, hp: 8, hy: -10, x0: -8, y0: -64, x1: 10, y1: -60, heel0: 50, heel1: 50, e0: -0.3, e1: 0.3 }, [{ at: [-20, 104], z: 40, on: 'chest' }, { at: [26, 100], z: 40, on: 'chest' }]);
+const chestHands: [Reach, Reach] = [{ at: [-16, 98], z: 60, on: 'chest' }, { at: [20, 96], z: 60, on: 'chest' }];
+const look = (d: number): Pose => reach(FRAME, { ...ZERO, roll: -2 * d, bend: -2, bend2: -4, twist: 8 * d, px: 18, py: -116, tall: 1.06, press: -0.05, hp: 0, hy: (d > 0 ? 22 : 34) * d, x0: 8, y0: -110, x1: 26, y1: -110, heel0: 8, heel1: 8, e0: 0.2 * d, e1: 0.2 * d }, chestHands);
+const DIP: Pose = reach(FRAME, { ...ZERO, roll: 6, bend: 12, bend2: 8, twist: 14, px: 14, py: -96, tall: 0.94, press: 0.08, hp: 6, x0: 8, y0: -110, x1: 26, y1: -110, heel0: 20, heel1: 20 }, chestHands);
+const HOP: Pose = reach(FRAME, { ...ZERO, roll: 12, bend: 8, bend2: 6, twist: 24, px: 6, py: -168, tall: 1.04, press: -0.04, hp: 10, x0: 4, y0: -150, x1: 20, y1: -146, heel0: 56, heel1: 56, e0: 0.1, e1: -0.1 }, chestHands);
 const DUCK: Pose = reach(FRAME, { ...ZERO, roll: 6, bend: 24, bend2: 20, px: -4, py: 58, tall: 0.8, press: 0.12, hp: 8, x0: -22, x1: 22, e0: -1.6, e1: 1.6 }, w([-34, 118], [62, 112]));
 
 export const fennecR: Costume = {
@@ -259,16 +261,17 @@ export const fennecR: Costume = {
       { at: 6.52, in: 0.12, feel: 'soft', to: laugh(0) },
       { at: 6.68, in: 0.12, feel: 'soft', to: laugh(1) },
       { at: 6.86, in: 0.14, feel: 'pop', to: laugh(-0.4) },
-      { at: 7.2, in: 0.16, feel: 'snap', to: look(-1) },
-      { at: 7.55, in: 0.16, feel: 'snap', to: look(1) },
-      { at: 7.9, in: 0.14, feel: 'snap', to: HOP },
-      { at: 8.08, in: 0.2, feel: 'snap', to: DUCK },
+      { at: 7.12, in: 0.2, feel: 'snap', to: look(-1) },
+      { at: 7.5, in: 0.18, feel: 'snap', to: look(1) },
+      { at: 7.86, in: 0.1, feel: 'snap', to: DIP },
+      { at: 7.97, in: 0.12, feel: 'snap', to: HOP },
+      { at: 8.12, in: 0.18, feel: 'snap', to: DUCK },
       { at: 8.46, in: 0.16, feel: 'pop', to: HIDE },
     ],
-    mood: [[0, 'peek'], [1.42, 'up'], [2.12, 'squeeze'], [4.36, 'shock'], [5.3, 'land'], [6.0, 'look'], [6.15, 'here'], [7.2, 'sneakL'], [7.55, 'sneakR'], [7.95, 'peek']],
+    mood: [[0, 'peek'], [1.42, 'up'], [2.12, 'squeeze'], [4.36, 'shock'], [5.3, 'land'], [6.0, 'look'], [6.15, 'here'], [7.06, 'sneakL'], [7.44, 'sneakR'], [7.86, 'peek']],
     faces: { ...fennecPlay.faces, peek: { xp: 'wow', gaze: [0.15, -0.05], act: { mouth: 'flat' } }, here: { xp: 'happy', gaze: [0.05, -0.05], act: { mouth: 'cheer' } },
       up: { xp: 'wow', gaze: [0.2, -0.7], act: { mouth: 'oh' } }, squeeze: { xp: 'wow', gaze: [0, 0], act: { mouth: 'flat', lids: { l: [1, 1], r: [1, 1] } } }, shock: { xp: 'wow', gaze: [0, -0.4], act: { mouth: 'gasp' } },
-      land: { xp: 'wow', gaze: [0, 0.2], act: { mouth: 'oh' } }, look: { xp: 'wow', gaze: [0.1, -0.7], act: { mouth: 'part' } }, sneakL: { xp: 'wow', gaze: [-0.9, 0], act: { mouth: 'flat' } }, sneakR: { xp: 'wow', gaze: [0.9, 0], act: { mouth: 'flat' } } },
+      land: { xp: 'wow', gaze: [0, 0.2], act: { mouth: 'oh' } }, look: { xp: 'wow', gaze: [0.1, -0.7], act: { mouth: 'part' } }, sneakL: { xp: 'wow', gaze: [1, 0.35], act: { mouth: 'flat' } }, sneakR: { xp: 'wow', gaze: [-1, 0.35], act: { mouth: 'flat' } } },
     hands: [[[0, 'half'], [4.36, 'open'], [7.2, 'half']], [[0, 'half'], [4.36, 'open'], [7.2, 'half']]],
     will({ t, C, K }) {
       // (each ear bends in one even curve from its root, which stays in the hood; a pressed ear's last links curl its tip back up)
@@ -277,6 +280,6 @@ export const fennecR: Costume = {
       for (let i = 1; i <= n; i++) { const tip = [0, 0, 0, 0.3, 0.65, 1][i]; const f0 = Math.min(1, (Math.abs(C.e0) / 2.4) ** 2), f1 = Math.min(1, (Math.abs(C.e1) / 2.4) ** 2); K.ear0.bend[i] = [C.e0 * i / n + tip * (C.t0 ?? 0) * f0 * 0.5, 0]; K.ear1.bend[i] = [C.e1 * i / n + tip * (C.t1 ?? 0) * f1 * 0.5, 0]; }
       for (let i = 1; i < 6; i++) K.tail.bend[i] = [C.tail * (0.06 + i * 0.04) + 0.05 * Math.sin(t * 2.4 - i * 0.6) * (0.4 + C.life) + (u < 0.6 ? 0.16 * Math.sin(u * 22 - i * 0.7) * (i / 5) : 0), 0];
     },
-    own(q) { const u = q.t % L, top = u >= 5.2 && u < 8.0; q.p.duneF = top ? 0 : 1; q.p.duneB = top ? 1 : 0; q.p.tips = u < 2.05 || u >= 8.2 ? 1 : 0; q.p.armA = u >= 2.15 && u < 4.4 ? 1 : 0; q.p.armB = 1 - q.p.armA; q.p.spray = (u >= 5.3 && u < 6.2) || (u >= 4.5 && u < 5.0) ? 1 : 0; q.p.sq = u >= 2.12 && u < 4.36 ? 1 : 0; q.p.flop0 = 0; q.p.flop1 = 0; q.P.dune = mat(turned(0), [0, 0, 0] as V3); watch(q, [[0, 3]], [0.8]); },
+    own(q) { const u = q.t % L, top = u >= 5.2 && u < 8.13; q.p.duneF = top ? 0 : 1; q.p.duneB = top ? 1 : 0; q.p.tips = u < 2.05 || u >= 8.32 ? 1 : 0; q.p.armA = u >= 2.15 && u < 4.4 ? 1 : 0; q.p.armB = 1 - q.p.armA; q.p.spray = (u >= 5.3 && u < 6.2) || (u >= 4.5 && u < 5.0) ? 1 : 0; q.p.sq = u >= 2.12 && u < 4.36 ? 1 : 0; q.p.flop0 = 0; q.p.flop1 = 0; q.P.dune = mat(turned(0), [0, 0, 0] as V3); watch(q, [[0, 3]], [0.8]); },
   },
 };
