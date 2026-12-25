@@ -129,8 +129,8 @@ function laces({ P, F, L }: Now): void {
 const ARMHOLE = soften([[-17, 62], [-19, 76], [-27, 90], [-43, 101], [-66, 106]], 8);
 const armCap = (vest: string) => inside(poly([...ARMHOLE, [-90, 104], [-90, 40], [-17, 40]]), vest) + line(poly(ARMHOLE, false), BLUE.ink!, 6.6) + line(poly(ARMHOLE, false), RED.c, 4);
 
-/** A blink of his big eyes: his lids round, and lower at the outside. A straight edge across them looks cross. */
-const blinking = (faces: Play['faces']): Play['faces'] => ({ ...faces, ...Object.fromEntries(Object.entries(faces).flatMap(([n, q]) => ([['half', [0.46, 0.7], { arch: 0.45 }], ['shut', [0.74, 0.82], { arch: -0.25, shut: true }]] as const).map(([way, lid, how]) => [`${n}/${way}`, { ...q, act: { ...q.act, lids: { l: [...lid], r: [...lid], ...how } } }]))) as Play['faces'] });
+/** A blink of his big eyes: his lids round, and lower at the outside (a straight edge across them looks cross); what he sees never above them. */
+const blinking = (faces: Play['faces']): Play['faces'] => ({ ...faces, ...Object.fromEntries(Object.entries(faces).flatMap(([n, q]) => ([['half', [0.46, 0.7], { arch: 0.45 }], ['shut', [0.74, 0.82], { arch: -0.25, shut: true }]] as const).map(([way, lid, how]) => [`${n}/${way}`, { ...q, gaze: [q.gaze?.[0] ?? 0, Math.max(0.25, q.gaze?.[1] ?? 0)], act: { ...q.act, lids: { l: [...lid], r: [...lid], ...how } } }]))) as Play['faces'] });
 
 // ---------- his poses
 /** On one knee, his lace in his hands. */
