@@ -14,6 +14,7 @@ import { grown, mix, soft, turned, type Frame, type Stance, type SuitPose } from
 import { leads } from '../kit/mover';
 import { bareDeep, bareFace, clothCuff } from '../kit/parts';
 import { lit, turned as shadeOf } from '../kit/stuff';
+import { sideLeg } from './footSide';
 import { HANDS, type Shape } from '../kit/hand';
 /** Laid round a big ball, seen from the back: fingers spread a little and bent along its curve, pressing in. */
 const CUP: Shape = { ...HANDS.flat, F: [[9, 21, 0.16, 6], [-0.6, 24, 0.04, 6.2], [-9.6, 22, -0.08, 5.9], [-16.4, 16.5, -0.2, 5.1]], curl: 0.5, bend: 0.32, thin: 0.6, press: 1 };
@@ -177,7 +178,7 @@ const SPOTS = (F: Frame) => {
 
 export const pearldiverA: Costume = {
   id: 'pearldiverA', who: { body: 0, skin: SKIN_I, hair: 1, beard: 2 }, stance: STANCE, heads: [0, 32], swaps: [15],
-  film: { bg: '86CFC6', at: [-34, 40], high: 430 },
+  film: { bg: '86CFC6', at: [-26, 92], high: 320 },
   chains(F) {
     const [[x, y]] = F.body(TUNIC.pt(58, 126, 12)), pts: V3[] = [0, 0.5, 1].map((t) => [x + 22 * t, y + 84 * t, 0]);
     return { bask: { on: 'waist', s: { pts, firm: [20, 14], keep: 0.5, most: 0.6, weight: 520 } } };
@@ -191,7 +192,7 @@ export const pearldiverA: Costume = {
     // ---- legs: white cotton to below the knee, rolled; bare shins and feet
     const leg = (i: 0 | 1): Piece => {
       const L = legOutline(v, legs[i], 0.55), roll = poly(oval(L.roll[0], L.roll[1], 21, 8.5, 22, (i ? 1 : -1) * 4));
-      return { name: `leg${i}`, svg: mass([poly(L.shin)], SKIN, { dx: -4, dy: 0 }) + mass([poly(L.cloth)], WHITE, { dx: -7, dy: 0, cast: [shift(bodyD, 0, 7)] }) + mass([roll], WHITE, { dx: -2, dy: -2.4 }), on: (p: V3) => F.leg(i, p[0], p[1]), cell: 8 };
+      return { name: `leg${i}`, svg: (void roll, mass([poly(L.cloth)], WHITE, { dx: -7, dy: 0, cast: [shift(bodyD, 0, 7)] })), on: (p: V3) => F.leg(i, p[0], p[1]), cell: 8 };
     };
     const foot = (i: 0 | 1) => {
       const a = legs[i][2], yaw = ((i ? 1 : -1) * (F.pose.feet?.[i].yaw ?? 8) * Math.PI) / 180, c = Math.cos(yaw), q = Math.sin(yaw), Pp = (x: number, y: number, z: number): P3 => [a[0] + x * c + z * q, y, a[2] + 3 - x * q + z * c], yd = (yaw * 180) / Math.PI;
@@ -208,9 +209,13 @@ export const pearldiverA: Costume = {
     const [[ax, ay]] = F.body(B.pt(58, 126, 12)), bask = line(`M${n(ax)},${n(ay)}L${n(ax + 14)},${n(ay + 18)}`, ROPE.c, 6) + basket([ax + 18, ay + 20], [ax + 24, ay + 84]);
     const W: [number, number, number] = [15.5, 13.5, 12], cuff = (i: 0 | 1) => clothCuff(k, i, { tone: NAVY, trim: ROPE.c, w: [12.6, 14.6], long: 9 });
     const S = SPOTS(F);
+    void foot;
     return [
       ...k.floor({ rx: 70 }),
-      leg(F.far), k.foot(F.far, foot(F.far)), leg(F.near), k.foot(F.near, foot(F.near)),
+      leg(F.far), leg(F.near),
+      // (the lower legs drawn whole, hem to toes, where this pose puts them: the back heel up pushing off, the front foot sliding)
+      { name: 'lowB', svg: sideLeg({ hem: [84, 183], ankle: [79, 199], toe: [106, 213], lift: 10, cloth: WHITE, skin: SKIN, ink: '#3A2418' }), on: 'world', placed: true, cell: 20, box: [50, 160, 70, 60] },
+      { name: 'lowF', svg: sideLeg({ hem: [2, 192], ankle: [-2, 204], toe: [-30, 213], cloth: WHITE, skin: SKIN, ink: '#3A2418' }), on: 'world', placed: true, cell: 20, box: [-50, 170, 75, 50] },
       { name: 'neck', svg: fill(new Lathe([[40, 19, 19], [60, 21, 20]]).outline(v), SKIN.c), on: 'neck', cell: 40 },
       { name: 'tunic', svg: tunic, on: F.robe(0.2), deep: deepB, cell: 8, morph: [k.breath(0.03), { by: 'draw', d: (_p, x, y) => { const q = soft((y - 56) / 30) * (1 - soft((y - 112) / 20)); return [(x - 4) * 0.12 * q, -3 * q, 0]; } }] },
       k.arm(1, W, NAVY), cuff(1),
@@ -218,13 +223,20 @@ export const pearldiverA: Costume = {
       { name: 'oyster', svg: oyster([S.palm[0], S.palm[1] - 10], false), on: 'oyB', cell: 40, placed: true, when: { by: 'oyAt', is: 1 } },
       { name: 'oysterO', svg: oyster([S.palm[0], S.palm[1] - 10], true), on: 'oyB', cell: 40, placed: true, when: { by: 'oyAt', is: 2 } },
       { name: 'glint', svg: glint([S.palm[0] + 1.5, S.palm[1] - 19]), on: 'oyB', cell: 40, placed: true, fade: 'glint' },
-      { name: 'bigpearl', svg: (() => { const [cx, cy, r] = [-80, 126, 84], O = poly(oval(cx, cy, r, r, 64)), blob = (pts: P2[]) => poly(soften(pts.map(([x, y]) => [cx + x * r, cy + y * r] as P2), 8));
-        const dark = poly(soften([[cx + r * 0.2, cy - r * 0.98], [cx + r * 0.85, cy - r * 0.5], [cx + r, cy + r * 0.1], [cx + r * 0.7, cy + r * 0.72], [cx, cy + r], [cx - r * 0.55, cy + r * 0.84], [cx - r * 0.1, cy + r * 0.62], [cx + r * 0.42, cy + r * 0.2], [cx + r * 0.5, cy - r * 0.4]], 10));
-        const arc = (k: number, a0: number, a1: number) => { let d = ''; for (let a = a0; a <= a1; a += 4) { const q = (a * Math.PI) / 180; d += `${d ? 'L' : 'M'}${n(cx + Math.cos(q) * r * k)},${n(cy + Math.sin(q) * r * k)}`; } return d; };
-        return `<ellipse cx="${n(cx + 6)}" cy="${n(cy + r + 2)}" rx="${n(r * 0.8)}" ry="9" fill="#1E4A52" fill-opacity=".28"/>` + fill(O, '#FBF3E4') + inside(O, fill(dark, '#D9C9D6') + `<path d="${arc(0.86, 200, 300)}" fill="none" stroke="#F2C6D3" stroke-width="5" stroke-linecap="round"/><path d="${arc(0.86, 300, 330)}" fill="none" stroke="#CFE5D6" stroke-width="5" stroke-linecap="round"/><path d="${arc(0.95, 40, 140)}" fill="none" stroke="#F8D9A8" stroke-width="9" stroke-linecap="round"/>`)
-          + `<ellipse cx="${n(cx - r * 0.38)}" cy="${n(cy - r * 0.46)}" rx="${n(r * 0.17)}" ry="${n(r * 0.09)}" fill="#FFFFFF" transform="rotate(-38 ${n(cx - r * 0.38)} ${n(cy - r * 0.46)})"/><path d="${O}" fill="none" stroke="#6E4F5E" stroke-width="2.6"/>`; })(), on: 'world', cell: 60, placed: true, deep: () => 400 },
-      HEAD,
       ...k.hand(1, { shapes: { cup: CUP } }),
+      { name: 'bigpearl', svg: (() => { const [cx, cy, r] = [-80, 126, 84], O = poly(oval(cx, cy, r, r, 64)), blob = (pts: P2[]) => poly(soften(pts.map(([x, y]) => [cx + x * r, cy + y * r] as P2), 8));
+        const _dark = poly(soften([[cx + r * 0.2, cy - r * 0.98], [cx + r * 0.85, cy - r * 0.5], [cx + r, cy + r * 0.1], [cx + r * 0.7, cy + r * 0.72], [cx, cy + r], [cx - r * 0.55, cy + r * 0.84], [cx - r * 0.1, cy + r * 0.62], [cx + r * 0.42, cy + r * 0.2], [cx + r * 0.5, cy - r * 0.4]], 10));
+        const arc = (k: number, a0: number, a1: number) => { let d = ''; for (let a = a0; a <= a1; a += 4) { const q = (a * Math.PI) / 180; d += `${d ? 'L' : 'M'}${n(cx + Math.cos(q) * r * k)},${n(cy + Math.sin(q) * r * k)}`; } return d; };
+        return `<defs><radialGradient id="pdPearl" cx="${n(cx - r * 0.35)}" cy="${n(cy - r * 0.4)}" r="${n(r * 1.55)}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFFBF2"/><stop offset=".42" stop-color="#F8EEDF"/><stop offset=".7" stop-color="#E4D3DC"/><stop offset="1" stop-color="#BFA6C0"/></radialGradient>`
+          + `<radialGradient id="pdFloor" cx="${n(cx + r * 0.1)}" cy="${n(cy + r * 1.05)}" r="${n(r * 0.75)}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFD9A0" stop-opacity=".55"/><stop offset="1" stop-color="#FFD9A0" stop-opacity="0"/></radialGradient></defs>`
+          + `<ellipse cx="${n(cx + 6)}" cy="${n(cy + r + 2)}" rx="${n(r * 0.8)}" ry="9" fill="#1E4A52" fill-opacity=".28"/>` + `<path d="${O}" fill="url(#pdPearl)"/>` + inside(O, `<circle cx="${n(cx)}" cy="${n(cy)}" r="${n(r)}" fill="url(#pdFloor)"/><path d="${arc(0.84, 205, 262)}" fill="none" stroke="#F2C0D0" stroke-opacity=".8" stroke-width="3.5" stroke-linecap="round"/><path d="${arc(0.84, 262, 300)}" fill="none" stroke="#C6E2D2" stroke-opacity=".8" stroke-width="3.5" stroke-linecap="round"/>`)
+          + `<ellipse cx="${n(cx - r * 0.4)}" cy="${n(cy - r * 0.44)}" rx="${n(r * 0.15)}" ry="${n(r * 0.08)}" fill="#FFFFFF" transform="rotate(-38 ${n(cx - r * 0.4)} ${n(cy - r * 0.44)})"/><path d="${O}" fill="none" stroke="#54394A" stroke-width="2.8"/>`; })(), on: 'world', cell: 60, placed: true, deep: () => 400 },
+      // (his far hand on the far side of the pearl: only four fingertips curl over its top edge, a soft shadow under them)
+      { name: 'tips', svg: (() => { const [cx, cy, r] = [-80, 126, 84]; let sh = '', fi = ''; for (let j = 0; j < 4; j++) { const a = ((-96 + j * 8.5) * Math.PI) / 180, ex = cx + Math.cos(a) * r, ey = cy + Math.sin(a) * r, ix = -Math.cos(a), iy = -Math.sin(a), L = 15 - Math.abs(j - 1.5) * 1.8, w = 4.2;
+        const P: P2[] = [[ex - ix * 3, ey - iy * 3], [ex + ix * L, ey + iy * L]], d = rope(P, [w, w * 0.92], true); sh += `<path d="${d}" transform="translate(${n(ix * 2.5 + 1)},${n(iy * 2.5 + 1)})" fill="#8A6A7E" fill-opacity=".35"/>`; fi += mass([d], SKIN, { dx: -1, dy: -1, over: line(d, '#5A3326', 1.3) }); }
+        return sh + fi; })(), on: 'world', placed: true, cell: 20, box: [-110, 25, 80, 45] },
+      { name: 'cheek', svg: (() => { const d = poly(oval(-52, 72, 7.5, 9.5, 24)); return mass([d], SKIN, { dx: 1.5, dy: 1.5, over: `<path d="M-55,64Q-61,72 -55,81" fill="none" stroke="#5A3326" stroke-width="1.5" stroke-linecap="round"/>` }); })(), on: 'world', placed: true, cell: 20, box: [-64, 58, 22, 28] },
+      HEAD,
       ...k.hand(0, { part: 'back', shapes: { cup: CUP } }),
       { name: 'haul', svg: HAUL(S.fist), on: 'haul', cell: 60, placed: true, box: [S.fist[0] - 12, S.fist[1] - 1310, 24, 1350], when: { by: 'haulOn', is: 1 } },
       ...k.hand(0, { part: 'front', shapes: { cup: CUP } }), k.arm(0, W, NAVY), cuff(0),
