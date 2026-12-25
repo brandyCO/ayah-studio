@@ -635,7 +635,7 @@ function flawless(R: DayRig): Moment {
   // ---- the step towards the light: the foot on its side comes off the floor in the gather and lands a step out with the cheer,
   // the hips travelling over onto it (a tenth of their height); in the settle the other foot comes in beside it
   const side = -o, sF = ((R.rest.ankle[0][0] - R.rest.ankle[1][0]) * side > 0 ? 0 : 1) as 0 | 1, oF = (1 - sF) as 0 | 1;
-  const HB = { man: 25, woman: 28, boy: 24, girl: 28 }[who] * k, ST = { man: 28, woman: 26, boy: 18, girl: 26 }[who] * k;
+  const HB = { man: 25, woman: 24, boy: 24, girl: 25 }[who] * k, ST = { man: 28, woman: 24, boy: 18, girl: 24 }[who] * k;
   const ft = (i: 0 | 1, x: number, up: number, toe: number): Pose => ({ [`x${i}`]: x, [`y${i}`]: -up * k, [`toe${i}`]: toe } as Pose);
   // (the laugh with the eyes open, and the faces change without a blink while the light is still near: never shut beside it)
   const LAUGH = F(0, 'happy', { snap: true, act: { mouth: 'laugh' } });
@@ -645,7 +645,7 @@ function flawless(R: DayRig): Moment {
     // (following it up: the head rises, the body with it onto the toes, the arms lifting open)
     b(0.13, 0.24, { hp: -12, hr: -3 * o, bend: 0, tall: 1.03, py: -2 * k, ...toes(3), ...arms(na + 26, nb + 40, fa + 22, fb + 34) }, 'soft', { hp: 0.02 }),
     // (the gather: a quick dip, arms drawn in; the boy's is deeper, he is about to jump)
-    b(0.37, 0.07, { py: (who === 'boy' ? 9 : 6) * k, press: who === 'boy' ? 0.04 : 0.03, tall: 1, ...toes(0, 0), ...(who === 'boy' ? {} : { ...ft(sF, side * ST * 0.3, 7, 16), px: side * HB * 0.15 }), hp: -4, ...arms(na + 6, nb + 10, fa + 6, fb + 10) }, 'soft'),
+    b(0.37, 0.07, { py: (who === 'boy' ? 9 : who === 'woman' ? 8 : 6) * k, press: who === 'boy' ? 0.04 : 0.03, tall: 1, ...toes(0, 0), ...(who === 'boy' ? {} : { ...ft(sF, side * ST * 0.3, 7, 16), px: side * HB * 0.15 }), hp: -4, ...arms(na + 6, nb + 10, fa + 6, fb + 10) }, 'soft'),
   ];
   // (in the settle the trailing foot comes in beside the stepping one, a little lift on the way; the hips end between the two)
   const close = (at: number): Beat<Ch>[] => [b(at, 0.1, { ...ft(oF, side * ST * 0.25, 6, 14) }, 'soft'), b(at + 0.1, 0.14, { ...ft(oF, side * ST * 0.55, 0, 0) }, 'soft')];
@@ -673,9 +673,11 @@ function flawless(R: DayRig): Moment {
   } else if (who === 'woman') {
     beats.push(
       // (a "ta-da" to you: both arms open at her shoulders' height, palms out, as she steps over; her eyes on you, not on the light)
-      b(0.44, 0.15, { ...arms(70, 118, 66, 114, { w: -22 }), py: -3 * k, tall: 1.03, hp: -4, roll: -3 * o, bend: -3 * fc, ...toes(3), ...ft(sF, side * ST, 0, 0), px: side * HB }, 'pop', { [`a${f}`]: 0.03, [`b${f}`]: 0.05 } as Partial<Record<Ch, number>>),
-      b(0.66, 0.24, { ...arms(64, 108, 60, 104, { w: -16 }), hp: -5 }, 'soft'),
-      b(0.98, 0.32, { ...plus({ ...arms(na + 4, nb + 8, fa + 4, fb + 6), py: 0, tall: 1, hp: -4, roll: 0, bend: 0, ...toes(0, 0) }, hip(0.8)), ...ft(sF, side * ST, 0, 0), px: still(0.8) }, 'soft'),
+      b(0.44, 0.15, { ...arms(64, 190, 66, 126, { w: -22 }), py: -3 * k, tall: 1.03, hp: -4, roll: -3 * o, bend: -3 * fc, ...toes(3), ...ft(sF, side * ST, 0, 0), px: side * HB }, 'pop', { [`a${f}`]: 0.03, [`b${f}`]: 0.05 } as Partial<Record<Ch, number>>),
+      b(0.66, 0.24, { ...arms(60, 184, 62, 118, { w: -16 }), hp: -5 }, 'soft'),
+      b(0.98, 0.32, { ...plus({ ...armTo(S, f, fa + 4, fb + 6), py: 0, tall: 1, hp: -4, roll: 0, bend: 0, ...toes(0, 0) }, hip(-0.6)), ...ft(sF, side * ST, 0, 0), px: still(-1.2) }, 'soft'),
+      // (the raised hand comes down by her shoulder first, then to her side: swung straight down it would sweep out past the box)
+      b(0.98, 0.18, { ...armTo(S, n, na + 2, 150) }, 'soft'), b(1.14, 0.26, { ...armTo(S, n, na - 2, nb - 10) }, 'soft'),
       ...close(0.92),
       b(1.36, 0.22, { hp: 2, hr: 6 * o }, 'soft'),
     );
@@ -732,7 +734,8 @@ function flawless(R: DayRig): Moment {
       const glow = (Math.min(1, t / 0.2) * (0.85 + 0.35 * Math.exp(-(((t - 0.62) / 0.2) ** 2))) + (u > 0 ? 0.55 * Math.exp(-u / 0.35) : 0)) * (1 - 0.5 * go) * fade;
       // (it grows out of its own light, so the ring is placed above the glass by its size as it comes)
       const grow = popIn(t / 0.2) * (1 - 0.85 * go);
-      return { x: cx + side * starX * (who === 'boy' || who === 'girl' ? 1 : k) + side * HB + 3 * k * wave(t, 2.1), y: big(t) - gy * grow + lift, turn, grow, glow, flare, fade };
+      // (it starts where v3's did and drifts over with their step, so the girl's touch still lands and it never starts cut by the edge)
+      return { x: cx + side * starX * (who === 'boy' || who === 'girl' ? 1 : k) + side * HB * smooth((t - 0.36) / 0.2) + 3 * k * wave(t, 2.1), y: big(t) - gy * grow + lift, turn, grow, glow, flare, fade };
     },
   }];
   // (far ones: smaller, paler, slower, starting higher up as if further back; well out to the sides, never behind the head)
