@@ -21,7 +21,7 @@ export interface Worn { c: Costume; drawing: Drawing; mover: SuitMover; frame: F
 export async function wear(c: Costume, wait: Clip, who: Partial<Fig> = {}): Promise<Worn> {
   const f = normalize({ ...DEFAULT, head: 0, hold: 0, glasses: 0, ...c.who, ...who } as Fig), F = new Frame(c.stance, c.heads, c.swaps, c.reach); F.hang(c.chains?.(F) ?? {}, c.own?.(F) ?? {});
   const mover = new SuitMover(c, F, wait), drawing = await build(c, f, F, mover);
-  return { c, drawing, mover, frame: F, steps: [...new Set(['mood', 'head', ...drawing.parts.flatMap((p: Part) => (p.when ? [p.when.by] : []))])] };
+  return { c, drawing, mover, frame: F, steps: [...new Set(['mood', 'head', 'flat', ...drawing.parts.flatMap((p: Part) => (p.when ? [p.when.by] : []))])] };
 }
 /** Its whole scene as a film: the opening once, then what goes round, from when everything hanging has settled into it. */
 export function filmOf(w: Worn, fps = 30): Film {
