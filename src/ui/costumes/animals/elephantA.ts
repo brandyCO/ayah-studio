@@ -15,17 +15,18 @@ import { flat, grown, mul, soft, turned, type Frame, type Stance, type SuitPose 
 import { leads } from '../kit/mover';
 import { mat, type V3 } from '../../rig/skeleton';
 import { lit, turned as shadeOf } from '../kit/stuff';
-import { Hood, ankleWool, fur, hoodEye, legTube, lock, openTo, padFoot, pinch, watch, woolCuff, type EyeSpec } from '../kit/parts';
+import { Hood, ankleWool, clothCuff, fur, hoodEye, legTube, lock, openTo, padFoot, pinch, watch, woolCuff, type EyeSpec } from '../kit/parts';
+import { COSTUME_KIT } from '../../figure';
 
-const HIDE: Tone = { c: '#9A8A82', sh: '#3E2A3E', op: 0.5, hi: '#C9B9AE', back: '#7E6A74', ink: '#2E1E2A' }, CAPE: Tone = { c: '#2D6378', sh: '#141E4A', op: 0.52, hi: '#5FA0B4', back: '#2E5A86', ink: '#0E1A36' }, PALE: Tone = { c: '#B8A598', sh: '#5E4A3E', op: 0.36, hi: '#D8C8BC' };
-const ROSE: Tone = { c: '#E8A23A', sh: '#8A3A2A', op: 0.48, hi: '#FFD27A', back: '#C9703E', ink: '#5A2412' }, DEEP: Tone = { c: '#5C4B42', sh: '#26190F', op: 0.45, hi: '#7E6A5E' };
+const HIDE: Tone = { c: '#8796A6', sh: '#26304A', op: 0.5, hi: '#C4D0DC', back: '#6A7A8E', ink: '#1C2434' }, CAPE: Tone = { c: '#2D6378', sh: '#141E4A', op: 0.52, hi: '#5FA0B4', back: '#2E5A86', ink: '#0E1A36' }, PALE: Tone = { c: '#B7C3CF', sh: '#4A5870', op: 0.36, hi: '#DCE6EE' };
+const ROSE: Tone = { c: '#E8A23A', sh: '#8A3A2A', op: 0.48, hi: '#FFD27A', back: '#C9703E', ink: '#5A2412' }, DEEP: Tone = { c: '#56647A', sh: '#1E2638', op: 0.45, hi: '#7C8CA2' };
 const NAIL: Tone = { c: '#FFF3DE', sh: '#B79A7A', op: 0.4, hi: '#FFFFFF' }, INK = '#2A1E3A', WARM: P3 = [0.82, 0.76, 0.9];
 
 const TORSO = new Lathe([[50, 30, 28], [62, 48, 45, 0, 0], [80, 64, 60, 0, 3], [102, 73, 70, 0, 8], [124, 76, 74, 0, 11], [144, 70, 66, 0, 7], [160, 52, 48, 0, 2], [170, 0, 0]]);
 const SHELL = new Lathe([[-104, 0, 0, 0, -6], [-98, 40, 39, 0, -6], [-80, 68, 66, 0, -5], [-48, 82, 80, 0, -3], [-10, 85, 82, 0, -1], [24, 80, 74, 0, 2], [48, 68, 60, 0, 5], [64, 54, 47, 0, 5], [72, 38, 32, 0, 4]]);
 const COLLAR = new Lathe([[52, 42, 40, 0, 3], [62, 54, 51, 0, 3], [76, 57, 54, 0, 2], [96, 52, 50, 0, 2]]);
-const HOOD = new Hood({ shell: SHELL, tone: HIDE, open: [55, 51.5, 6], rim: [64, 60, 4], rimTone: { ...HIDE, c: '#8E7B70', hi: '#B5A194' }, lining: '#2A1E18', well: '#6A584E', dusk: WARM });
-const EYE: EyeSpec = { at: [38, -84, 54], r: 11, dir: [0.36, 0.1, 0.93], w: 8, h: 7, iris: '#2A1C14', ball: { ...HIDE, sh: '#5E4C42' }, lid: '#6A584E', lit: '#8E7B70', ink: INK, slant: 2, pupil: [0.36, 0.42], open: { glow: '#7A5E96', pupil: '#160E22' } };
+const HOOD = new Hood({ shell: SHELL, tone: HIDE, open: [55, 51.5, 6], rim: [64, 60, 4], rimTone: { ...HIDE, c: '#7A8A9C', hi: '#AEBCCA' }, lining: '#1E2430', well: '#55627A', dusk: WARM });
+const EYE: EyeSpec = { at: [38, -84, 54], r: 11, dir: [0.36, 0.1, 0.93], w: 8, h: 7, iris: '#2A1C14', ball: { ...HIDE, sh: '#4A5870' }, lid: '#55627A', lit: '#7A8A9C', ink: INK, slant: 2, pupil: [0.36, 0.42], open: { glow: '#7A5E96', pupil: '#160E22' } };
 
 // ---------- the fan ears: a broad flat round on a plane behind the hood, its rose inside, a fold at the front edge
 const EARC = (d: number): P3 => [d * 84, 22, -30];
@@ -307,14 +308,15 @@ export const elephantA: Costume = {
     };
   },
   body(f, F, k) {
-    const v = F.view, legs = F.pose.legs, L = legTube([31, 30.5, 29, 28, 27.5]), D = legs.map((q) => tube(L.pts(q), L.w, v, 9)), torso = TORSO.outline(v), collarD = COLLAR.outline(v, undefined, fur(5, 84, 16, v.deg, 30, 5));
+    const v = F.view, legs = F.pose.legs, L = legTube([31, 30.5, 29, 28, 27.5]), D = legs.map((q) => tube(L.pts(q), L.w, v, 9)), torso = TORSO.outline(v), collarD = COLLAR.outline(v);
     const tail = tailArt(TAIL.map((p) => v.at(p)));
     const bib = mass([TORSO.patch(soften([[-44, 64], [-44, 86], [-58, 106], [-66, 128], [-58, 150], [-30, 163], [0, 167], [30, 163], [58, 150], [66, 128], [58, 106], [44, 86], [44, 64]], 7), v)], PALE, { dx: -8, dy: -7, hi: 0 });
     const folds = [96, 112].map((y) => fill(TORSO.patch(soften([[-34, y], [-10, y + 3], [14, y + 2], [30, y - 1], [12, y + 1], [-10, y + 0.5]], 6), v), PALE.sh, ' fill-opacity=".22"')).join('');
     const [h, kn, a] = legs[F.near].map((p) => v.at(p)), side = [54, 74, 96, 118, 134].map((y): P2 => [v.x(TORSO.pt(Math.round(-v.deg) + 30 + (y > 110 ? (y - 110) * 0.35 : 0), y)), y]), day = poly([...soften([...side, [h[0] + 18, h[1] + 8], [kn[0] + 14, kn[1] - 2], [(kn[0] + a[0]) / 2 + 12, (kn[1] + a[1]) / 2], [a[0] + 10, a[1] + 8]], 9), [-260, 240], [-260, 40]]);
     const far = F.far, near = F.near, trunkDeep = deepLathe(TORSO, v), nearLeg = deepEgg([28, 170, 4], [34, 40, 30], v), wraps = [0, 1].map((i) => ankleWool(k, i as 0 | 1, DEEP, { w: 31, points: 8, len: 1 }));
     const foot = (i: 0 | 1) => k.foot(i, padFoot(k, i, HIDE, '#D9CFEA', { toes: [[-15, 11], [0, 12], [15, 11]], long: 0.8, cast: [shift(wraps[i].D, 2, 4)] })), wrap = (i: 0 | 1) => ({ name: `wrap${i}`, svg: wraps[i].svg, on: `cuff${i}`, cell: 40 });
-    const cuff = (i: 0 | 1) => woolCuff(k, i, PALE, { c: 19, open: openTo(k, i), points: 4, tip: 4, long: 14, down: 10 });
+    const cuff = (i: 0 | 1) => clothCuff(k, i, { tone: ROSE, trim: '#C9703E', w: [16, 19.5], long: 14, back: 11 });
+    const [skinC, skinS] = COSTUME_KIT.skin[f.skin] as unknown as [string, string], tone: Tone = { c: skinC, sh: skinS, op: 0.95, ink: '#6E3424', inkW: 1.6 };
     return [
       ...k.floor({ rx: 100 }),
       { name: 'dust', svg: dust(F), on: 'dust', placed: true, cell: 40 },
@@ -329,7 +331,7 @@ export const elephantA: Costume = {
       'head',
       { name: 'flap', svg: flapArt(v, ((w) => [w[0] - 6, w[1] - 46, w[2]] as P3)(F.wrist(1))), on: 'flp', cell: 8, fade: 'flf' },
       { name: 'sail', svg: sailArt(v), on: 'sail', cell: 8, fade: 'sf' },
-      ...[...k.hand(1), k.arm(1, [21, 18.5, 16.5], HIDE), cuff(1)].map((x) => (typeof x === 'string' ? x : { ...x, fade: 'arf' })),
+      ...[...k.hand(1, { tone }), k.arm(1, [21, 18.5, 16.5], HIDE), cuff(1)].map((x) => (typeof x === 'string' ? x : { ...x, fade: 'arf' })),
       { name: 'blank0', svg: blanketArt(v, -1), on: 'bl0', cell: 8, fade: 'blf' },
       { name: 'blank1', svg: blanketArt(v, 1), on: 'bl1', cell: 8, fade: 'blf' },
       { name: 'tent', svg: tentArt(F), deep: () => 400, on: 'tnt', placed: true, cell: 30, fade: 'tnt' },
