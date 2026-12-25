@@ -6,7 +6,7 @@
 import { Lathe, View, fill, inside, mass, oval, poly, tube, type P2, type Tone } from '../../costume3d';
 import { headShade } from '../common';
 import { mat, place, type V3 } from '../../rig/skeleton';
-import { HEAD, deepLathe, type Costume, type Move, type Now, type Pose } from '../kit/build';
+import { HEAD, acting, mouthAt, deepLathe, type Costume, type Move, type Now, type Pose } from '../kit/build';
 import { type Frame, type Stance, type SuitPose } from '../kit/frame';
 import { Hood, legTube, padFoot, woolCuff, openTo } from '../kit/parts';
 
@@ -17,16 +17,16 @@ const LEAF: Tone = { c: '#4E9E3C', sh: '#24561A', op: 0.45, hi: '#8CCB6A' };
 const PAPER = '#C4EBC0', PITH = '#FFF1E2', SEED = '#E3164A', GLASS = '#FFE9F0';
 
 /** The fruit: one round ball rising behind her hood, as wide as it is tall, round to the floor. */
-const BALL = new Lathe([[-70, 0, 0], [-64, 50, 46], [-40, 90, 82], [-6, 112, 102], [36, 122, 110], [80, 120, 108], [118, 108, 98], [148, 86, 78], [170, 52, 48], [180, 0, 0]]);
+const BALL = new Lathe(Array.from({ length: 21 }, (_, i): [number, number, number] => { const y = -110 + (292 * i) / 20, u = Math.max(0, 1 - ((y - 36) / 146) ** 2), r = Math.sqrt(u); return [y, 128 * r, 118 * r]; }));
 /** Her hood: the fruit's top, rising out of the ball to the crowned neck. */
-const SHELL = new Lathe([[-100, 0, 0, 0, -4], [-97, 30, 28, 0, -4], [-86, 50, 46, 0, -3], [-62, 62, 58, 0, -2], [-24, 68, 64, 0, 0], [20, 70, 64, 0, 1], [46, 64, 58, 0, 2], [60, 56, 50, 0, 2], [66, 46, 42, 0, 2]]);
-const HOOD = new Hood({ shell: SHELL, tone: { ...SKIN, op: 0.22 }, open: [52, 53, 6], rim: [59, 60, 5], rimTone: PINK, lining: '#5A0A1E', well: '#7A1428', sh: [-22, -10] });
+const SHELL = new Lathe([[-68, 0, 0, 0, -3], [-64, 30, 28, 0, -3], [-52, 48, 45, 0, -2], [-32, 58, 54, 0, -1], [0, 64, 60, 0, 0], [30, 64, 60, 0, 1], [50, 60, 56, 0, 2], [62, 52, 48, 0, 2], [70, 40, 36, 0, 2]]);
+const HOOD = new Hood({ shell: SHELL, tone: SKIN, open: [52, 53, 6], rim: [59, 60, 5], rimTone: PINK, lining: '#5A0A1E', well: '#7A1428', sh: [-22, -10] });
 
 /** How she stands: leaning back, her hands pressed to the fruit's sides to hold the laugh in, one foot up. */
 const STANCE: Stance<SuitPose> = { deg: -16, kid: false, pose: {
-  still: true, xp: 'happy', post: { hip: 8, chest: -10, hips: -0.08, shoulders: 0.1 },
-  arms: [{ s: [-40, 82, 0], e: [-100, 64, 10], h: [-134, 14, 16], hand: 'palm' }, { s: [40, 82, 0], e: [100, 68, 10], h: [136, 18, 16], hand: 'palm' }],
-  legs: [[[-18, 150, 2], [-22, 176, 6], [-24, 199, 6]], [[18, 150, 0], [34, 168, 12], [52, 180, 14]]], feet: [{ yaw: -14 }, { yaw: 30, heel: 0.4 }],
+  still: true, xp: 'happy', post: { hip: 2, chest: -3, hips: -0.03, shoulders: 0.03 },
+  arms: [{ s: [-120, 50, 0], e: [-166, 92, 12], h: [-102, 118, 44], hand: 'palm' }, { s: [120, 50, 0], e: [168, 90, -6], h: [194, 140, -4], hand: 'palm' }],
+  legs: [[[-22, 150, 2], [-26, 176, 6], [-28, 199, 4]], [[22, 150, 0], [28, 176, 8], [32, 199, 4]]], feet: [{ yaw: -14 }, { yaw: 22 }],
   head: { x: 0, turn: 10, tilt: 14, gaze: [0, -0.2] },
 } };
 
@@ -64,6 +64,8 @@ function crownArt(x: number, y: number): string {
 }
 
 const BALLV: V3 = [0, 150, 0];
+/** Her face and the fruit's top: drawn ZK times larger about ZC (head picture). */
+const ZC: [number, number] = [0, 60], ZK = 1.3;
 const GROUND = 206, OPEN = 2.4, LOOP = 8, BRANCH = -282, GRAV = 1500;
 /** The crack's slant, and where it sits on the fruit: on her right side, low, clear of her arms. */
 const CR = 22, CK = (F: Frame): P2 => [F.view.x(BALL.pt(-22, 128)), 128];
@@ -79,7 +81,7 @@ function branchArt(): string {
 }
 /** The round: she holds a laugh in, it swells up in her, the fruit cracks, out it comes, seeds fly; she calms; it closes again. */
 const T = { hold: 0.5, shake: 1.3, pop: 3.0, look: 4.6, calm: 5.4, close: 6.1, back: 7.2 };
-const HOLD: Pose = { px: -2, py: 3, roll: -2, bend: 4, tall: 0.97, hp: -6, hr: -4, a0: 186, b0: 262, a1: -6, b1: 278, gap: 0.05 };
+const HOLD: Pose = { px: -2, py: 3, roll: -2, bend: 4, tall: 1.1, hp: -6, hr: -4, a0: 14, u0: 54, b0: -26, f0: 30, a1: 166, u1: 54, b1: 206, f1: 30, gap: 0 };
 const SWELL: Pose = { tall: 0.93, py: 6, press: 0.05, hp: -8, gap: 0.2 };
 const BURST: Pose = { px: 0, py: -12, roll: 2, bend: -6, tall: 1.08, press: 0, hp: 14, hr: 6, a0: 212, b0: 236, a1: -20, b1: 300, gap: 0.95 };
 const LOOK: Pose = { px: -6, py: 2, roll: -6, bend: 8, tall: 1, hp: -10, hr: -10, a0: 186, b0: 220, a1: 6, b1: 290, gap: 0.9 };
@@ -104,7 +106,7 @@ const beats: Move[] = [
   { at: OPEN + T.back, in: 0.6, feel: 'soft', to: 'rest' },
 ];
 export const pomegranate: Costume = {
-  id: 'pomegranate', who: { body: 1, skin: 3, hair: 0, beard: 0 }, stance: STANCE, heads: [0, 30], swaps: [15], film: { bg: PAPER.slice(1), at: [0, -50], high: 540 },
+  id: 'pomegranate', who: { body: 1, skin: 3, hair: 0, beard: 0 }, stance: STANCE, heads: [0, 30], swaps: [15], film: { bg: PAPER.slice(1), at: [0, 30], high: 480 },
   own: (F) => { const [cx, cy] = CK(F); return { ball: { on: 'chest', at: BALLV }, crack: { on: 'ball', at: [cx, cy, 0] }, branch: { on: 'world', at: [0, BRANCH, 0] }, ...Object.fromEntries(SEEDS.map((_, i) => [`sd${i}`, { on: 'world', at: [cx, cy, 0] }])) }; },
   body(f, F, k) {
     const v = F.view, legs = F.pose.legs, L = legTube([14, 13, 12, 11, 11]), D = legs.map((q) => tube(L.pts(q), L.w, v, 9));
@@ -122,7 +124,9 @@ export const pomegranate: Costume = {
       { name: 'legNear', svg: mass([D[F.near]], STOCK, { dx: -6, dy: -4 }), on: (p) => F.leg(F.near, p[0], p[1]), cell: 7 }, foot(F.near),
       { name: 'ball', svg: mass([ball], SKIN, { dx: -18, dy: -8, cast: [headShade(f, v, F.pose, 4, 12)], over: blush + ribs + seam }), deep: deepLathe(BALL, v), on: 'ball', morph: [k.breath()], cell: 7 },
       { name: 'crack', svg: `<g transform="rotate(${CR} ${cx} ${cy})">${crack(cx, cy, 30, 76)}</g>`, on: 'crack', placed: true, cell: 5, box: [cx - 70, cy - 70, 140, 140], when: { by: 'crackOn', is: 1 } },
+      ...([0, 1] as const).map((i) => ({ name: `sock${i}`, svg: fill(poly(oval(F.arms[i][0][0] + (i ? -4 : 4), F.arms[i][0][1] + 2, 15, 19, 24)), '#5A0A1E', ' fill-opacity=".55"'), on: 'chest', cell: 10 })),
       HEAD,
+      { name: 'crown', svg: crownArt(v.x([0, -104, 0]), -104), on: 'ball', cell: 12 },
       ...k.hand(0), k.arm(0, [17, 15, 13], SLEEVE), woolCuff(k, 0, PINK, { open: openTo(k, 0), points: 4, tip: 5 }),
       ...k.hand(1), k.arm(1, [17, 15, 13], SLEEVE), woolCuff(k, 1, PINK, { open: openTo(k, 1), points: 4, tip: 5 }),
       ...SEEDS.map((_, i): any => ({ name: `sd${i}`, svg: seed(cx, cy, 8.5, i * 40), on: `sd${i}`, placed: true, cell: 4, box: [cx - 20, cy - 20, 40, 40], when: { by: `sd${i}On`, is: 1 } })),
@@ -130,10 +134,15 @@ export const pomegranate: Costume = {
     ];
   },
   head(f, v) {
-    const [well, face, hood] = HOOD.pieces(f, v, {});
-    const [x, y] = v.at([0, -96, 0]);
+    // (her face and the fruit's top are drawn 1.3 times larger about the chin, so the face reads from far off)
+    const [well, face, hood] = HOOD.pieces(f, v, {}), Z = (x: number, y: number): [number, number] => [ZC[0] + (x - ZC[0]) * ZK, ZC[1] + (y - ZC[1]) * ZK];
+    const g = (svg: string) => `<g transform="translate(${ZC[0] * (1 - ZK)} ${ZC[1] * (1 - ZK)}) scale(${ZK})">${svg}</g>`, back = (x: number, y: number): [number, number] => [ZC[0] + (x - ZC[0]) / ZK, ZC[1] + (y - ZC[1]) / ZK];
+    const dz = (d: (x: number, y: number) => number) => (x: number, y: number) => { const [u, w] = back(x, y); return d(u, w) * ZK; };
+    const act = acting(mouthAt(v.deg)).map((m) => ({ by: m.by, d: (p: V3, x: number, y: number): V3 => { const [u, w] = back(x, y), q = m.d(p, u, w); return [q[0] * ZK, q[1] * ZK, q[2] * ZK]; } }));
+    const big = (p: any): any => ({ ...p, svg: typeof p.svg === 'function' ? (q: never) => g(p.svg(q)) : g(p.svg), deep: dz(p.deep), ...(p.name === 'face' ? { morph: act } : {}) });
+    const [x, y] = Z(...v.at([0, -96, 0]));
     const stem = mass([`M${x - 5},${y - 16}C${x - 6},${y - 40} ${x + 4},${y - 70} ${x - 2},${y - 104}L${x + 8},${y - 104}C${x + 14},${y - 70} ${x + 5},${y - 40} ${x + 5},${y - 16}Z`], { c: '#7A4A22', sh: '#3E2410', op: 0.5, hi: '#A8703E' }, { dx: 2, dy: 0 });
-    return [{ name: 'stem', svg: stem, on: 'head', deep: () => -999, cell: 16, when: { by: 'hung', is: 1 } }, well, face, hood, { name: 'crown', svg: crownArt(x, y), on: 'head', deep: () => v.z([0, -96, 0]) + 30, cell: 12 }];
+    return [{ name: 'stem', svg: stem, on: 'head', deep: () => -999, cell: 16, when: { by: 'hung', is: 1 } }, big(well), big(face), big(hood)];
   },
   play: {
     open: OPEN, loop: LOOP, beats, lag: { hp: 0.04, hr: 0.03, roll: 0.03 },
@@ -153,7 +162,7 @@ export const pomegranate: Costume = {
       p.hung = t < 0.98 ? 1 : 0;
       P.branch = mat(I, [0, BRANCH - Math.max(0, t - 0.98) * 900, 0] as V3);
       // (the crack: shut while she hangs, it opens when she lands; it creaks while she holds the laugh in and bursts wide)
-      const gap = 1 + (C.gap ?? 0); p.crackOn = gap > 0.06 ? 1 : 0; const g0 = Math.max(0.06, gap);
+      const gap = C.gap ?? 0; p.crackOn = gap > 0.06 ? 1 : 0; const g0 = Math.max(0.06, gap);
       const at = place(P.ball, F.rests.ball, F.own.crack.at), g = g0 < 0.3 ? g0 / 0.3 * 0.3 : g0, sr = (CR * Math.PI) / 180, c = Math.cos(sr), sn = Math.sin(sr);
       // (it opens across its seam: wider, a little longer)
       const wx = 0.55 + 0.45 * g, wy = 0.85 + 0.15 * Math.min(1.4, g);
