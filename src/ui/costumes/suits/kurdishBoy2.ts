@@ -2,7 +2,7 @@
 // Its shape in plain black: a mountain with a boy under it, and on the mountain a goat.
 // His feeling: he has something on his head that somebody else wants to be on top of. The joke: the little mountain goat takes it
 // for a mountain, and he is as good as one: he is climbed, he does not dare to move, he grows; and then he is only a boy again.
-import { inside, line, poly, soften, type P2, type P3 } from '../../costume3d';
+import { inside, line, mass, poly, rope, soften, type P2, type P3 } from '../../costume3d';
 import { HEAD_D } from '../common';
 import { HEAD, acting, deepLathe, mouthAt, type Art, type Costume, type Play, type Move, type Now, type Piece, type Pose } from '../kit/build';
 import { Frame, bentTo, flat, joint, mul, soft, type Stance, type SuitPose } from '../kit/frame';
@@ -10,11 +10,12 @@ import { bareDeep, bareFace, clothCuff } from '../kit/parts';
 import { cuffLine, elbowFolds, inkArm } from '../kit/stuff';
 import { expR, mat, place, type Mat, type V3 } from '../../rig/skeleton';
 import { reach, type Reach } from '../kit/real';
+import { HANDS, type Shape } from '../kit/hand';
 import { onFloor } from '../kit/steps';
-import { EYELET, KNEE, LACE, LOOP_LONG, laceArt, loopArt, kneelAt, kneelBones, kneelLegs, sitLegs } from './boyLegs';
+import { EYELET, KNEE, LACE, LOOP_LONG, laceArt, loopArt, kneelAt, kneelBones, kneelLegs, sitAt, sitLegs } from './boyLegs';
 import { goatPlays, goatShade, goatShadeBone, type GoatPart, type On, type Perch } from './boyGoat';
 import { goatBones, goatPieces } from './goatKid';
-import { BLUE, CHEST, CREAM, FELT, RED, SASH, jacket, looseEnd, sash, sashEnd, shoe, shoeArt, trousers, vest, wound } from './kurdish2';
+import { BLUE, CHEST, CREAM, FELT, RED, SASH, SKIN, jacket, looseEnd, sash, sashEnd, shoe, shoeArt, trousers, vest, wound } from './kurdish2';
 
 const STANCE: Stance<SuitPose> = { deg: 20, kid: true, pose: {
   still: true, xp: 'happy', post: { hip: -7, chest: 5, hips: 0.12, shoulders: -0.12 },
@@ -30,6 +31,10 @@ const WOUND = { crown: [-101, [69, 46, 67], -5, 0], low: [-42, [70, 20, 68], -9,
 const peak = (x: number) => -101 - 46 * Math.sqrt(Math.max(0, 1 - (x / 69) ** 2)) + 1, STANDS = { by: 'lg', is: 0 }, LEGS = { by: 'legs', is: 1 };
 /** His cheeks, full of the breath he holds. */
 const FULL = { by: 'full', d: (_p: V3, x: number, y: number): V3 => { const n = Math.exp(-(((y - 31) / 16) ** 2)); return [Math.sign(x) * 11 * n * soft((Math.abs(x) - 10) / 38), 0, 0]; } };
+/** The line round his head: its own outline, a little larger, laid under it (nothing of his face is touched). */
+const ringed = (face: string, by = 1.5) => `<defs><filter id="kb2ring" x="-20%" y="-20%" width="140%" height="140%"><feMorphology in="SourceAlpha" operator="dilate" radius="${by}"/><feGaussianBlur stdDeviation=".5"/><feComponentTransfer result="a"><feFuncA type="linear" slope="3" intercept="-1"/></feComponentTransfer><feFlood flood-color="${SKIN.ink}"/><feComposite operator="in" in2="a"/></filter></defs><g filter="url(#kb2ring)">${face}</g>`;
+/** At his turban's edge: four fingers over the cloth, side by side, his thumb under it. */
+const BRIM: Shape = { ...HANDS.on, tilt: 0, F: [[8.6, 17, 0.1, 6], [0, 20, 0.03, 6.2], [-8.8, 18.6, -0.05, 6], [-15.8, 13.6, -0.13, 5.2]], curl: 0.3, thumb: [[-11, 4], [-11, 13], [-12, 20], [-12, 27]], tw: [7, 5.6], press: 0.5 };
 /** (all but his shoes come only once he stands up under it) */
 const later = (list: Piece[]): Piece[] => list.map((p) => (p === HEAD || (p as Art).when ? p : { ...(p as Art), when: { by: 'seen', is: 1 } }));
 /** From how far up a heel his foot is drawn standing on its toes. */
@@ -39,12 +44,12 @@ const deepHat = (x: number, y: number) => 70 * (1 - (x / 104) ** 2 - ((y + 76) /
 /** The end that hangs down behind his ear. */
 const END: P3[] = [[-50, -44, -34], [-60, -28, -38], [-64, -10, -39], [-66, 6, -39], [-66, 22, -38]];
 
-const O = 3.2, LOOP = 12.2, G = 183;
+const O = 3.2, LOOP = 12.6, G = 183;
 /** The opening: the mountain trots in on two little shoes with the goat on it, stops; the goat gets off to look at it; he comes up under it. */
 const W = { stop: 1.05, off: 1.42, up: 2.24, home: 2.76 };
 /** The round (seconds): his lace, the goat's three hops with a stop after each, its turn and its stamp, it demands, he obeys, it goes, he sits
  *  down with a bump, they look at each other, and it starts again. */
-const T = { oh: O + 0.5, kneel: O + 0.95, one: O + 1.75, two: O + 3, three: O + 4.25, rise: O + 4.98, stamp: O + 6.36, demand: O + 6.85, obey: O + 7.35, leap: O + 8.25, bump: O + 8.8, lean: O + 9.25, paw: O + 10.55, back: O + 11.15 };
+const T = { oh: O + 0.5, kneel: O + 0.95, one: O + 1.75, two: O + 3, three: O + 4.25, rise: O + 4.98, stamp: O + 6.36, demand: O + 6.85, obey: O + 7.35, leap: O + 8.25, bump: O + 8.8, lean: O + 9.25, pat: O + 9.72, paw: O + 10.95, back: O + 11.55 };
 
 // ---------- the goat
 function spot({ P, F, C }: Now, [on, x, y = 0]: [On, number, number?]): P2 {
@@ -72,7 +77,7 @@ const PERCH: Perch[] = [
   // 6: where it lands, well away from him
   { way: 1, up: 2, neck: 14, head: 6, ears: [0.6, 0.6], tail: 20, eye: 'open', body: [0, -46], hoof: [['floor', 192], ['floor', 184], ['floor', 158], ['floor', 166]] },
   // 7: one hoof on his shoulder: again
-  { way: -1, up: 24, neck: 14, head: 14, ears: [1, 1], tail: 34, eye: 'proud', body: [-20, -54], hind: true, hoof: [['shoulder', 34, -8], ['floor', 114], ['floor', 150], ['floor', 142]] },
+  { way: -1, up: 24, neck: 14, head: 14, ears: [1, 1], tail: 34, eye: 'proud', body: [-20, -54], hind: true, hoof: [['shoulder', 25, -24], ['floor', 114], ['floor', 150], ['floor', 142]] },
 ];
 const GOAT: GoatPart = {
   perch: PERCH, first: 3,
@@ -119,6 +124,11 @@ function handOnFloor({ P, C, F, L }: Now, i: number, above = 0): void {
   const W: V3 = [w[0], w[1] - over, 0], far = (a: V3, b: V3) => Math.hypot(b[0] - a[0], b[1] - a[1]), E = joint(S, W, far(S, e), far(e, w), bentTo(S, e, w)), way = (a: V3, b: V3) => Math.atan2(b[1] - a[1], b[0] - a[0]);
   P[`hand${i}`] = mat(P[`hand${i}`].slice(0, 9), W); P[`fore${i}`] = mat(mul(expR([0, 0, way(E, W) - way(e, w)]), P[`fore${i}`].slice(0, 9)), W); P[`upper${i}`] = mat(mul(expR([0, 0, way(S, E) - way(S, e)]), P[`upper${i}`].slice(0, 9)), S); L[`arm${i}`] = [S, E, W];
 }
+/** His far hand holds the lace: it stays where it is on the shoe, whatever happens to the rest of him (`on`: how much). */
+function keepsLace({ P, F, L }: Now, on: number, [x, y]: P2): void {
+  if (on <= 0) return; const [S, e, w] = L.arm1, W: V3 = [w[0] + (x - w[0]) * on, w[1] + (y - w[1]) * on, 0], far = (a: V3, b: V3) => Math.hypot(b[0] - a[0], b[1] - a[1]), way = (a: V3, b: V3) => Math.atan2(b[1] - a[1], b[0] - a[0]), E = joint(S, W, Math.max(64, far(S, e)), Math.max(28, far(e, w)), bentTo([0, 0, 0], [60, 20, 0], [36, 54, 0])), R = F.arms[1];
+  const to = (a: V3, b: V3, A: V3, B: V3) => expR([0, 0, way(a, b) - way(A, B)]); P.upper1 = mat(to(S, E, R[0], R[1]), S); P.fore1 = mat(to(E, W, R[1], R[2]), W); if (on > 0.5) P.hand1 = mat(expR([0, 0, 2.62 - way(R[1], R[2])]), W); L.arm1 = [S, E, W];
+}
 /** The two laces, from his shoe to his fingers. */
 function laces({ P, F, L }: Now): void {
   const HELD = [22, 26];
@@ -139,12 +149,18 @@ const KNEEL2: Pose = { ...pose({ px: -10, py: 27, roll: 3, bend: 5, bend2: 4, tw
 const BUSY: Pose = { ...KNEEL2, roll: 7, bend: 10, bend2: 7, hr: -2, hy: 8, hp: -9, hx: -2, hh: 5, s1: 0, a1: 13 };
 /** Stiff as a post, his cheeks full. */
 const POST: Pose = { ...pose({ py: -4, tall: 1.07, hr: -4, hh: -3, s0: 4, s1: 4, x0: 7, x1: -8 }, { at: [-86, 108], z: 16, on: 'world', turn: -62, elbow: [0.1, 0.1, 1] }, { at: [84, 106], z: 10, on: 'world', turn: -76, elbow: [0.1, 0.1, 1] }), o1: 0, pin0: 0 };
+/** It turns round up there: he tips over to one side, one foot off the floor, and the other arm goes up for it. */
+const TIPS: Pose = { ...pose({ px: -9, py: -5, tall: 1.07, roll: -9, bend: -2, hr: 9, hh: -3, s0: 2, s1: -6, x0: 7, x1: 2 }, { at: [-84, 136], z: 16, on: 'world', turn: -62, elbow: [0.1, 0.1, 1] }, { at: [96, 62], z: 10, on: 'world', turn: -96, elbow: [0.1, 0.1, 1] }), y1: -19, heel1: 8, pin0: 0 };
 /** As high as he goes. */
-const PEAK: Pose = { ...pose({ px: 2, py: -36, tall: 1.19, press: -0.03, roll: 1, bend: -3, bend2: -3, hr: -4, hp: 14, hh: -6, s0: -8, s1: -8, x0: 8, x1: -6 }, { at: [-104, -38], z: 10, on: 'world' }, { at: [100, -34], z: 10, on: 'world' }), heel0: 56, heel1: 56, y0: -15, y1: -15, pin0: 0 };
+const PEAK: Pose = { ...pose({ px: 2, py: -21, tall: 1.13, press: -0.03, roll: 1, bend: -3, bend2: -3, hr: -4, hp: 14, hh: -6, s0: -8, s1: -8, x0: 8, x1: -6 }, { at: [-104, -38], z: 10, on: 'world' }, { at: [100, -34], z: 10, on: 'world' }), heel0: 56, heel1: 56, y0: -15, y1: -15, pin0: 0 };
 /** Sat down, his knees up in front of him, his nose at the goat's. */
-const SAT: Pose = { ...pose({ px: -6, py: 45, roll: 12, bend: 9, bend2: 6, hr: 2, hy: 14, hp: 2, hh: 6 }, { at: [-38, 118], z: 8, on: 'world', turn: -135, elbow: [0, 0.2, 1] }, { at: [78, 150], z: 14, on: 'world', turn: -66, elbow: [0.6, 0.2, 0.4] }), pin0: 0 };
+const SAT: Pose = { ...pose({ px: -6, py: 45, roll: 12, bend: 9, bend2: 6, hr: 2, hy: 14, hp: 2, hh: 6 }, { at: [-55, 131], z: 26, on: 'world', turn: -174, elbow: [1, -0.2, 0.3], way: [0, -1] }, { at: [78, 150], z: 14, on: 'world', turn: -66, elbow: [0.6, 0.2, 0.4] }), pin0: 0 };
 /** Sat back a little, before he leans over to it. */
-const BACK: Pose = { ...pose({ px: -12, py: 45, roll: -3, bend: -2, bend2: 2, hr: -5, hy: 4, hp: -2, hh: 5, s0: -6, s1: -6 }, { at: [-52, 124], z: 8, on: 'world', turn: -150, elbow: [0, 0.2, 1] }, { at: [72, 150], z: 14, on: 'world', turn: -66, elbow: [0.6, 0.2, 0.4] }), pin0: 0 };
+const BACK: Pose = { ...pose({ px: -12, py: 45, roll: -3, bend: -2, bend2: 2, hr: -5, hy: 4, hp: -2, hh: 5, s0: -6, s1: -6 }, { at: [-62, 142], z: 12, on: 'world', turn: -176, elbow: [1, 0.1, 0], way: [0, -1] }, { at: [72, 150], z: 14, on: 'world', turn: -66, elbow: [0.6, 0.2, 0.4] }), pin0: 0 };
+
+/** Where on its back his hand lies (as the goat is drawn), and his four fingers over it, seen from the front: they come over from behind. */
+const PAT: V3 = [2, -91, 0];
+const FINGERS = (() => { const K = 0.8, f = ([[-13, 0.3, 11], [-4.4, 0.1, 13.5], [4.4, -0.08, 13], [12.4, -0.26, 10.5]] as const).map(([x, a, l]) => rope([0, 0.35, 0.7, 1].map((u): P2 => [(x - Math.sin(a) * l * u) * K, (-5 + (l + 3) * u) * K]), [5.6, 5.5, 5.1, 4.6].map((w) => w * K))); return mass(f, SKIN, { dx: -1, dy: -2.4 }); })();
 
 const beats: Move[] = [
   // up under it, and it is on his head: both hands to it, pushed home
@@ -170,6 +186,10 @@ const beats: Move[] = [
   { at: T.three + 0.51, in: 0.2, feel: 'pop', to: { py: 30, press: 0.02, hh: 5, hp: 2, hats: 0, hat: 8, bend: 5 } },
   // so he gets up under it, very carefully and very straight
   { at: T.rise, in: 0.3, feel: 'pop', to: { ...POST, full: 1, life: 0, hat: 4, hatr: 0 }, lag: { a0: 0, a1: 0, b0: 0.07, b1: 0.05, w0: 0.14, w1: 0.12, x0: 0, x1: 0 } }, { at: T.rise + 0.1, in: 0.02, feel: 'soft', to: { lg: 0 } },
+  // it turns round, and he has to put a foot out
+  { at: T.stamp - 0.78, in: 0.14, feel: 'pop', to: { ...TIPS, hatr: -7 }, lag: { a0: 0, a1: 0, b1: 0.04, y1: 0, x1: 0, hatr: 0.03 } },
+  { at: T.stamp - 0.54, in: 0.09, feel: 'soft', to: { ...POST, px: 3, roll: 5, py: 2, press: 0.03, x1: 9, y1: 0, heel1: 0, hatr: 6, hr: -7 }, lag: { a0: 0.03, a1: 0.03, y1: 0, x1: 0 } },
+  { at: T.stamp - 0.43, in: 0.2, feel: 'pop', to: { ...POST, x1: 9, hatr: 0 } },
   // it makes its bed
   { at: T.stamp, in: 0.06, feel: 'soft', to: { hats: 0.3, hat: 9, hh: 9, py: 6, press: 0.05, hp: -5, s0: -7, s1: -7 } },
   { at: T.stamp + 0.09, in: 0.24, feel: 'pop', to: { hats: 0, hat: 10, hh: 0, py: -3, press: 0, hp: 0, s0: 3, s1: 3 } },
@@ -185,9 +205,11 @@ const beats: Move[] = [
   { at: T.bump + 0.09, in: 0.24, feel: 'pop', to: { ...BACK, hats: 0 } }, { at: T.bump + 0.16, in: 0.12, feel: 'pop', to: { hat: 13, hatr: -33 } },
   // nose to nose, and both keep still
   { at: T.lean, in: 0.34, feel: 'pop', to: { ...SAT }, lag: { hy: 0, hr: 0.05, a0: 0.05, a1: 0.05 } },
+  // and his hand goes round behind it, and lies on its back
+  { at: T.pat, in: 0.3, feel: 'soft', to: { pin1: 1, s1: -3, hr: 5 } },
   // a hoof on his shoulder: again
   { at: T.paw + 0.2, in: 0.14, feel: 'pop', to: { s1: 9, roll: 14, hatr: -22, hat: 9, hr: 6, hp: 5, hh: 3 } },
-  { at: T.back, in: 0.12, feel: 'soft', to: { py: 50, press: 0.03, roll: 4, bend: 11, hat: 6 } }, { at: T.back + 0.22, in: 0.02, feel: 'soft', to: { lg: 0 } },
+  { at: T.back - 0.06, in: 0.1, feel: 'soft', to: { pin1: 0 } }, { at: T.back, in: 0.12, feel: 'soft', to: { py: 50, press: 0.03, roll: 4, bend: 11, hat: 6 } }, { at: T.back + 0.22, in: 0.02, feel: 'soft', to: { lg: 0 } },
   { at: T.back + 0.12, in: 0.34, feel: 'pop', to: 'rest', lag: { hat: 0.06, hatr: 0.06, pin0: 0.08, life: 0 } },
 ];
 
@@ -201,13 +223,17 @@ export const kurdishBoy2: Costume = {
       bags: { on: 'pelvis', swing: 'bags', s: { pts: F.body([0, 132, 30], [0, 172, 30]).map(flat), firm: [16, 16], keep: 0.24, most: 0.5, weight: 200 } },
     };
   },
-  own: (F) => ({ hat: { on: 'head', at: F.inHead([0, -54, 0])[0] }, ...goatBones(), ...goatShadeBone, ...kneelBones }),
+  own: (F) => ({ hat: { on: 'head', at: F.inHead([0, -54, 0])[0] }, ...goatBones(), ...goatShadeBone, ...kneelBones, pat: { on: 'world', at: [0, 0, 0] } }),
   body(f, F, k) {
     const v = F.view, t = trousers(k), [[kx, ky]] = F.body(SASH.pt(50, 124, 3)), dS = deepLathe(SASH, v), W: [number, number, number] = [18.5, 17, 15];
     const bend = (i: 0 | 1): 1 | -1 => { const [a, e, w] = F.arms[i]; return (e[0] - a[0]) * (w[1] - e[1]) - (e[1] - a[1]) * (w[0] - e[0]) > 0 ? 1 : -1; };
     // (an arm lies behind his waistcoat; on one knee it is drawn once more from above the elbow, over the leg it reaches across)
     const over = (is: 0 | 1, i: 0 | 1, L: (Piece | Art)[]): Piece[] => i ? L as Piece[] : L.map((p) => { const a = p as Art, by = { by: 'near', is }; return { ...a, name: is ? `${a.name}up` : a.name, when: a.when ? { ...a.when, and: by } : by } as Piece; });
-    const arm = (i: 0 | 1, is: 0 | 1 = 0): Piece[] => [...(i ? k.hand(1, { side: 1 }).map((a) => ({ ...a, when: { ...a.when!, and: { by: 'over', is: 0 } } })) : over(is, 0, k.hand(0, { side: 1 }))), ...over(is, i, [...inkArm(k, i, W, BLUE)]), k.arm(i, W, BLUE, { band: [2.4, 10], ...(i ? {} : is ? { name: `arm${i}up`, when: { by: 'near', is: 1 } } : { when: { by: 'near', is: 0 } }) }), ...over(is, i, [elbowFolds(k, i, 13, BLUE.ink!, bend(i)) as Art, ...cuffLine(k, i, 13.6, BLUE) as Art[], clothCuff(k, i, { tone: CREAM, trim: RED.c, w: [13.4, 16.6], long: 10, band: { tone: RED, w: 16, long: 6.5 } }) as Art])];
+    // (sitting, all of it is behind the waistcoat, and from the elbow on once more over his knee: a short piece in the light, a shade would begin at its cut)
+    const sleeve = (i: 0 | 1, name = '', when?: Art['when'], from?: number): Piece[] => [...inkArm(k, i, W, BLUE, { name: `ink${i}${name}`, when, from }), k.arm(i, W, from ? { ...BLUE, op: 0 } : BLUE, { name: `arm${i}${name}`, when, from, band: [2.4, 10] })];
+    // (up at his turban his hand and its cuff lie before it)
+    const brim = (L: Art[]): Piece[] => L.map((a) => ({ ...a, name: `${a.name}on`, when: a.when ? { ...a.when, and: { by: 'brim', is: 1 } } : { by: 'brim', is: 1 } }));
+    const arm = (i: 0 | 1, is: 0 | 1 = 0): Piece[] => [...(i ? k.hand(1, { side: 1, tone: SKIN }).map((a) => ({ ...a, when: { ...a.when!, and: { by: 'over', is: 0 } } })) : over(is, 0, k.hand(0, { side: 1, tone: SKIN }))), ...(i ? sleeve(1) : is ? [...sleeve(0, 'up', { by: 'reach', is: 1 }), ...sleeve(0, 'low', { by: 'reach', is: 2 }, 0.9)] : sleeve(0, '', { by: 'slung', is: 0 })), ...over(is, i, [elbowFolds(k, i, 13, BLUE.ink!, bend(i)) as Art, ...cuffLine(k, i, 13.6, BLUE) as Art[], clothCuff(k, i, { tone: CREAM, trim: RED.c, w: [13.4, 16.6], long: 10, band: { tone: RED, w: 16, long: 6.5 } }) as Art])];
     const down = kneelLegs(k, F, { by: 'lg', is: 1 }), up = (...L: Piece[]): Piece[] => L.map((p) => ({ ...(p as Art), when: LEGS }));
     // (his foot: flat, or up on its toes)
     const foot = (i: 0 | 1): Piece[] => { const by = `tip${i}`, H = F.pose; return [{ ...(shoe(k, i) as Art), when: { ...STANDS, and: { by, is: 0 } } }, ...(k.still ? [] : [{ name: by, svg: shoeArt(v, H.legs[i][2], (i ? 1 : -1) * (H.feet?.[i].yaw ?? 10), F.stance.ball ?? 17, RED.c, true), on: `ball${i}`, cell: 9, when: { ...STANDS, and: { by, is: 1 } } } as Art])]; };
@@ -215,20 +241,21 @@ export const kurdishBoy2: Costume = {
       { name: 'jacket', svg: jacket(k, f), on: (p) => F.trunk(p[1]), deep: deepLathe(CHEST, v), morph: [k.breath()], cell: 8 },
       { name: 'vest', svg: vest(k, f), on: (p) => F.trunk(p[1]), deep: deepLathe(FELT, v), morph: [k.breath()], cell: 8 },
       { name: 'sash', svg: sash(k), on: (p) => F.trunk(p[1]), deep: dS, morph: [k.breath(0.02)], cell: 9 },
-      ...(k.still ? [] : [k.hang('endA', sashEnd([[kx + 6, ky + 3], [kx + 15, ky + 33]], [5, 11]), { when: { by: 'sat', is: 0 } }), ...sitLegs(F, { by: 'lg', is: 2 }), ...down.foot, k.ribbon('lace1', laceArt(), { long: LACE, wide: 7, n: 6, cols: 16, when: { by: 'tie', is: 1 }, always: true }), ...k.hand(1, { side: -1, k: 0.8 }).map((a) => ({ ...a, name: `${a.name}up`, when: { ...a.when!, and: { by: 'over', is: 1 } } })), ...down.front, k.ribbon('lace0', loopArt(), { long: LOOP_LONG, wide: 20, n: 6, cols: 16, when: { by: 'tie', is: 1 }, always: true }), ...arm(0, 1), { name: 'cap', svg: armCap(vest(k, f)), on: (p: number[]) => F.trunk(p[1]), deep: deepLathe(FELT, v), morph: [k.breath()], cell: 8, when: { by: 'near', is: 1 } } as Art]),
-      HEAD]), ...(k.still ? [] : goatPieces()),
+      ...(k.still ? [] : [k.hang('endA', sashEnd([[kx + 6, ky + 3], [kx + 15, ky + 33]], [5, 11]), { when: { by: 'sat', is: 0 } }), ...sitLegs(F, { by: 'lg', is: 2 }), ...down.foot, k.ribbon('lace1', laceArt(), { long: LACE, wide: 7, n: 6, cols: 16, when: { by: 'tie', is: 1 }, always: true }), ...k.hand(1, { side: -1, k: 0.86, tone: SKIN }).map((a) => ({ ...a, name: `${a.name}up`, when: { ...a.when!, and: { by: 'over', is: 1 } } })), ...down.front, k.ribbon('lace0', loopArt(), { long: LOOP_LONG, wide: 20, n: 6, cols: 16, when: { by: 'tie', is: 1 }, always: true }), ...arm(0, 1), { name: 'cap', svg: armCap(vest(k, f)), on: (p: number[]) => F.trunk(p[1]), deep: deepLathe(FELT, v), morph: [k.breath()], cell: 8, when: { by: 'reach', is: 1 } } as Art]),
+      HEAD, ...(k.still ? [] : brim([clothCuff(k, 0, { tone: CREAM, trim: RED.c, w: [13.4, 16.6], long: 10, band: { tone: RED, w: 16, long: 6.5 } }) as Art, ...k.hand(0, { side: -1, tone: SKIN, shapes: { on: BRIM } })]))]), ...(k.still ? [] : [...goatPieces(), { name: 'fingers', svg: FINGERS, on: 'pat', cell: 5, placed: true, when: { by: 'pat', is: 1 } } as Art]),
     ];
   },
   head(f, v, k) {
     const q = wound(v, WOUND, 1.3);
     return [
+      { name: 'faceInk', svg: ringed(bareFace(f, v, { xp: 'happy', gaze: [0, 0] })), deep: bareDeep(v), on: 'head', cell: 6, morph: [...acting(mouthAt(v.deg)), FULL], when: { by: 'seen', is: 1 } },
       { name: 'face', svg: (s) => bareFace(f, v, s), deep: bareDeep(v), on: 'head', cell: 6, morph: [...acting(mouthAt(v.deg)), FULL] },
       { name: 'shade', svg: `<g opacity=".3">${inside(HEAD_D, `<g transform="translate(3 9)">${q.edge}</g>`)}</g>`, deep: bareDeep(v), on: 'head', cell: 14, when: { by: 'seen', is: 1 } },
       { name: 'hat', svg: q.back, deep: deepHat, on: 'hat', cell: 14 },
     ] as Art[];
   },
   play: {
-    open: O, loop: LOOP, base: { hat: 0, hatr: 0, hats: 0, lg: 0, full: 0, pin0: 1 }, beats, lag: { hat: 0, hatr: 0.03, hats: 0, lg: 0, full: 0.03 }, breaths: 4, pins: [{ on: 'hat', at: [-67, -4, 0], grip: 17 }, undefined],
+    open: O, loop: LOOP, base: { hat: 0, hatr: 0, hats: 0, lg: 0, full: 0, pin0: 1, pin1: 0 }, beats, lag: { hat: 0, hatr: 0.03, hats: 0, lg: 0, full: 0.03 }, breaths: 4, pins: [{ on: 'hat', at: [-68, -14, 0], grip: 17 }, { on: 'pat', at: [0, 0, 0], grip: 17 }],
     faces: blinking({
       warm: { xp: 'happy', gaze: [0.7, 0.1], act: { mouth: 'smile' } }, mine: { xp: 'happy', gaze: [0, -1], act: { mouth: 'smile' } }, lace: { xp: 'happy', gaze: [0.5, 1], act: { mouth: 'oh' } }, busy: { xp: 'happy', gaze: [0.35, 1], act: { mouth: 'side' } },
       press: { xp: 'happy', gaze: [0, 0], act: { mouth: 'flat', lids: { l: [0.86, 0.86], r: [0.86, 0.86], shut: true, tight: 'hard' } } },
@@ -252,6 +279,7 @@ export const kurdishBoy2: Costume = {
     },
     will(q) {
       const { t, C, P, F, K } = q; if (t >= W.up) { handOnFloor(q, 0); handOnFloor(q, 1, 5.5 * soft((t - T.kneel - 0.1) / 0.3) * soft((T.rise + 0.15 - t) / 0.15)); } // (on one knee: up on his shoe)
+      { const n = Math.sin((t - T.kneel) * 15) * soft((t - T.kneel - 0.4) / 0.1) * soft((T.one + 0.3 - t) / 0.1); keepsLace(q, soft((t - T.kneel - 0.22) / 0.14) * soft((T.rise + 0.06 - t) / 0.1), [85 + 2 * n, 154 - 2.5 * n]); }
       const m = P.hat, a = (C.hatr * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), wide = 1 + C.hats * 0.55, high = 1 - C.hats;
       const R = [0, 1, 2].flatMap((i) => [(m[i * 3] * c + m[i * 3 + 1] * s) * wide, (-m[i * 3] * s + m[i * 3 + 1] * c) * high, m[i * 3 + 2]]), late = lags(t, P.head), h = C.hat + 40 * C.hats + late.y, on: V3 = [m[9] + m[1] * h, m[10] + m[4] * h, m[11]];
       // by itself: over its two shoes
@@ -265,11 +293,14 @@ export const kurdishBoy2: Costume = {
       P.hat = mat(R, on); if (t < 0.05) K.end.reset();
     },
     own(q) {
-      const { t, C, P, p } = q, here = t >= W.up; p.full = C.full; p.lg = legsOf(t, C); p.legs = here && p.lg === 0 ? 1 : 0; p.sat = !here ? -1 : p.lg === 2 ? 1 : 0; p.over = here ? (p.lg === 1 ? 1 : 0) : -1; p.near = p.over === 0 && t > T.rise && t < T.rise + 0.26 ? 1 : p.over; p.seen = here ? 1 : 0;
+      const { t, C, P, p, F } = q, here = t >= W.up; p.full = C.full; p.lg = legsOf(t, C); p.legs = here && p.lg === 0 ? 1 : 0; p.sat = !here ? -1 : p.lg === 2 ? 1 : 0; p.over = here ? (p.lg === 1 ? 1 : 0) : -1; p.near = p.over === 0 && ((t > T.rise && t < T.rise + 0.26) || p.lg === 2) ? 1 : p.over; p.seen = here ? 1 : 0; p.brim = here && C.pin0 > 0.7 ? 1 : 0; if (p.brim) p.near = 2; p.reach = p.near === 1 ? (p.lg === 2 ? 2 : 1) : 0; p.slung = here ? (p.reach === 1 ? 1 : 0) : -1;
       if (!here) { p.mood = -1; p.hand0 = -1; p.hand1 = -1; }
       for (const i of [0, 1]) tiptoe(q, i);
-      kneelAt(P, p.lg === 2, p.lg === 2 ? Math.max(0, q.F.pelvis[1] + 45 - P.pelvis[10]) : 0); p.dent = p.lg === 1 ? soft((t - T.one - 0.3) / 0.06) * soft((T.three + 0.1 - t) / 0.12) : 0; p.tie = p.lg === 1 && t > T.kneel + 0.27 ? 1 : 0; laces(q); onFloor(q, 'endA', 1, 8); goatPlays(q, GOAT, (o) => spot(q, o));
+      kneelAt(P);
+      // (down he goes: his feet fly up, and come down one after the other)
+      { const up = Math.max(0, F.pelvis[1] + 45 - P.pelvis[10]), fly = (land: number) => 30 * (1 - soft((t - T.bump - land) / 0.1)) * soft((t - T.leap) / 0.1) * (t < T.back ? 1 : 0); sitAt(P, up, [fly(0.12), fly(0.24)]); } p.dent = p.lg === 1 ? soft((t - T.one - 0.3) / 0.06) * soft((T.three + 0.1 - t) / 0.12) : 0; p.tie = p.lg === 1 && t > T.kneel + 0.27 ? 1 : 0; laces(q); onFloor(q, 'endA', 1, 8); goatPlays(q, GOAT, (o) => spot(q, o));
+      { const b = place(P.g_chest, F.rests.g_chest, PAT), on = Math.min(1, Math.max(0, (C.pin1 - 0.8) / 0.18)); p.pat = here && on > 0 ? 1 : 0; if (p.pat) p.over = 2; P.pat = mat([1, 0, 0, 0, 0.35 + 0.65 * on, 0, 0, 0, 1], b); }
     },
   },
-  film: { bg: 'CFE59A', at: [30, -80], high: 620 },
+  film: { bg: 'CFE59A', at: [30, -82], high: 578 },
 };

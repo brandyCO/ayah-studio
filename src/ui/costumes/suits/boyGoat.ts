@@ -28,7 +28,7 @@ export function goatPlays(q: Now, part: GoatPart, spot: (on: [On, number, number
   const u = hop ? clamp((t - hop.at) / hop.long) : 1, to = hop?.to ?? from, next = hold === undefined ? part.hops.find((h) => h.at > t) : undefined;
   // (which way it looks: turned over like a leaf, from the last perch's way)
   const done = part.turns.filter((a) => hold === undefined && t >= a), v = done.length ? clamp((t - done[done.length - 1]) / TURN) : 1, side = (n: number) => (n % 2 ? -1 : 1), A = perch[from], B = perch[to];
-  const flipped = mix(side(done.length - 1), side(done.length), v < 1 ? 0.5 - 0.5 * Math.cos(Math.PI * v) : 1), looks = flipped * mix(A.way, B.way, u < 1 ? soft((u - 0.22) / 0.5) : 1), way = Math.sign(looks || 1) * Math.max(0.5, Math.abs(looks));
+  const flipped = mix(side(done.length - 1), side(done.length), v < 1 ? 0.5 - 0.5 * Math.cos(Math.PI * v) : 1), looks = flipped * mix(A.way, B.way, u < 1 ? soft((u - 0.22) / 0.5) : 1), way = Math.sign(looks || 1) * Math.max(0.55, Math.abs(looks) ** 0.42); // (seen from the front only for a drawing or two)
   const stand = (p: Perch) => {
     const H = p.hoof.map(spot), some = p.hind ? H.slice(2) : H, c: P2 = [some.reduce((a, h) => a + h[0], 0) / some.length, some.reduce((a, h) => a + h[1], 0) / some.length];
     // (turned round, everything of it lies on the other side of its middle)

@@ -24,11 +24,13 @@ function bag(out: P2[], egg: Egg, creases: P2[][], cast: string[], weave: P2[][]
   const d = poly(S([...out, out[0]], 9)), c = folds(creases);
   return mass([d], BLUE, { ...lit(turned(egg, FLAT, 0.3), 'cloth', BLUE, { k: 0.8 }), under: weave.map((q) => line(poly(S(q, 6), false), WOVEN, 1.5, ' stroke-opacity=".5"')).join(''), cast: [...cast, ...c], marks: fill(c.join(''), BLUE.ink!, ' fill-opacity=".55"') });
 }
-export const kneelBones: Record<string, { on: string; at: V3 }> = { kneel: { on: 'world', at: [0, 0, 0] } };
+export const kneelBones: Record<string, { on: string; at: V3 }> = { kneel: { on: 'world', at: [0, 0, 0] }, sit0: { on: 'world', at: [0, 0, 0] }, sit1: { on: 'world', at: [0, 0, 0] } };
 /** How far his hips are from there when he sits on the floor. */
 export const SIT: P2 = [-6, 45];
-/** The bone that stays on the floor, while he kneels or (`sits`) sits there. */
-export const kneelAt = (P: Record<string, ArrayLike<number>>, sits = false, up = 0) => { const D = sits ? SIT : KNEEL; P.kneel = mat([1, 0, 0, 0, 1, 0, 0, 0, 1], [D[0], D[1] - up, 0]); };
+/** The bone that stays on the floor while he kneels. */
+export const kneelAt = (P: Record<string, ArrayLike<number>>) => { P.kneel = mat([1, 0, 0, 0, 1, 0, 0, 0, 1], [KNEEL[0], KNEEL[1], 0]); };
+/** Where his legs are when he sits: `up` from the floor (he is not down yet), each foot thrown up and out by its own angle. */
+export const sitAt = (P: Record<string, ArrayLike<number>>, up: number, fly: [number, number]) => { const [x, y] = [0, 132]; for (const i of [0, 1]) { const a = ((i ? -1 : 1) * fly[i] * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a); P[`sit${i}`] = mat([c, -s, 0, s, c, 0, 0, 0, 1], [SIT[0] + x - (x * c - y * s), SIT[1] - up + y - (x * s + y * c), 0]); } };
 /** Where the goat's hooves press on his knee, from its top. */
 export const HOOVES = [15, -3];
 /** On one knee: `back` lies behind his sash (the knee on the floor, that foot on its toes behind him), `front` over it (the knee that is up). */
@@ -50,18 +52,27 @@ export function kneelLegs(k: Kit, F: Frame, when: Art['when']): { back: Piece[];
     ],
   };
 }
-/** Sat on the floor: both knees drawn up in front of him, together, his feet flat. The far leg first. */
+/** Sat on the floor, looking at us: one knee drawn up on each side, a wedge of him to be seen between them, his feet flat and apart. Each leg
+ *  is on a bone of its own (`sit0`, `sit1`), so that a foot can fly up by itself. The far leg first. */
+const SAT: [P2[], P2[]] = [
+  [[-9, 152], [-8, 138], [-13, 118], [-23, 101], [-38, 88], [-54, 83], [-69, 88], [-78, 103], [-81, 120], [-79, 136], [-72, 146], [-54, 149], [-38, 148], [-24, 153]],
+  [[10, 151], [9, 137], [15, 118], [26, 102], [41, 90], [57, 85], [71, 91], [80, 105], [82, 121], [80, 136], [73, 145], [56, 148], [41, 147], [26, 152]],
+];
 export function sitLegs(F: Frame, when: Art['when']): Piece[] {
-  const sash = SASH.outline(F.view), ON = 216 - SIT[1] / 0.817, O = (name: string, svg: string, held = 0): Art => ({ name, svg, cell: 7, when, on: ([x, y]) => { const w = held ? 1 : Math.max(soft((y - 126) / 20), soft((-x - 6) / 30)); return [['pelvis', 1 - w], ['kneel', w]]; } });
-  const near: P2[] = [[30, 134], [8, 124], [-12, 109], [-30, 94], [-46, 85], [-61, 86], [-72, 97], [-78, 114], [-81, 130], [-80, 140], [-50, 141], [-46, 131], [-39, 122], [-28, 129], [-14, 146], [0, ON - 1], [16, ON + 1], [29, ON - 1], [35, 148]];
-  const FAR: P2 = [25, -7], far = near.map(([x, y]): P2 => [x + FAR[0], y + FAR[1]]), d = (L: P2[]) => poly(S([...L, L[0]], 9)), egg = new Egg([-34, 122, 0], [48, 40, 30]);
-  const foot = (i: 0 | 1, x: number, y: number) => O(`sshoe${i}`, `<g transform="translate(${x} ${(y - 216).toFixed(1)})">${shoeArt(FLAT, [0, 199, 0], -72)}</g>`, 1);
-  const C: P2[][] = [[[-40, 124], [-46, 114], [-58, 108]], [[-32, 128], [-38, 117], [-46, 106]], [[-78, 138], [-74, 126], [-76, 114]], [[-54, 140], [-58, 130], [-54, 120]], [[30, 136], [16, 137], [4, 142]], [[33, 146], [20, 149], [8, 154]]];
-  const weave: P2[][] = [[[24, 140], [-4, 124], [-30, 104], [-50, 95]], [[-52, 95], [-66, 112], [-70, 138]], [[18, 150], [-8, 134], [-30, 112], [-44, 106]], [[-46, 106], [-56, 120], [-60, 138]]];
-  return [
-    foot(1, -66 + FAR[0], ON - 5), O('sband1', band([-65 + FAR[0], 130], [-66 + FAR[0], 142], 17), 1), O('sleg1', bag(far, new Egg([-9, 115, 0], [48, 40, 30]), [], [shift(d(near), 5, -3), shift(sash, 0, 8)], [weave[0].map(([x, y]): P2 => [x + FAR[0], y + FAR[1]])])),
-    foot(0, -66, ON), O('sband0', band([-65, 137], [-66, 149], 17), 1), O('sleg0', bag(near, egg, C, [shift(sash, 4, 7)], weave)),
-  ];
+  const ON = 216 - SIT[1] / 0.817, closed = (L: P2[]) => poly(S([...L, L[0]], 8));
+  const O = (i: 0 | 1, name: string, svg: string, held = 0): Art => ({ name: `${name}${i}`, svg, cell: 7, when, on: ([x, y]) => { const w = held ? 1 : Math.min(1 - 0.45 * soft((122 - y) / 34), soft((Math.abs(x) - 4) / 44)); return [['pelvis', 1 - w], [`sit${i}`, w]]; } });
+  const leg = (i: 0 | 1): Piece[] => {
+    const d = i ? 1 : -1, X = (q: P2[]) => q.map(([x, y]): P2 => [x * d, y + (i ? 1 : 0)]), up = i ? 3 : 0;
+    const C = [[[-70, 146], [-65, 134], [-67, 121]], [[-52, 149], [-52, 137], [-47, 126]], [[-39, 146], [-42, 136], [-38, 128]], [[-8, 146], [-17, 134], [-30, 127]], [[-6, 134], [-15, 124], [-25, 119]]].map((q) => X(q as P2[]));
+    const weave = [[[-62, 91], [-69, 112], [-66, 142]], [[-48, 90], [-54, 112], [-55, 144]], [[-34, 97], [-39, 116], [-44, 142]], [[-20, 106], [-24, 122], [-22, 140]]].map((q) => X(q as P2[]));
+    return [
+      O(i, 'sshoe', `<g transform="translate(${58 * d} ${(ON - up - 216).toFixed(1)})">${shoeArt(FLAT, [0, 199, 0], 38 * d)}</g>`, 1), O(i, 'sband', band([56 * d, 140 - up], [57 * d, 152 - up], 18), 1),
+      O(i, 'sleg', bag(SAT[i], new Egg([50 * d, 114, 0], [33, 36, 27]), C, i ? [shift(closed(SAT[0]), 9, 3)] : [], weave)),
+    ];
+  };
+  // (what he sits on, all of it in the shade of his knees)
+  const seat = poly(S([[-36, 122], [36, 122], [40, 138], [26, ON - 9], [0, ON - 6], [-26, ON - 9], [-40, 138], [-36, 122]], 8));
+  return [{ name: 'seat', svg: mass([seat], BLUE, { cast: [seat] }), cell: 14, when, on: 'pelvis' }, ...leg(1), ...leg(0)];
 }
 /** Where the laces come out of that shoe, on him as he stands. */
 export const EYELET: P2 = [64, 147];
