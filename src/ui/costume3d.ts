@@ -272,6 +272,9 @@ export function rope(P: P2[], W: number[], open = false, flat?: number): string 
   const at: number[] = [0];
   for (let i = 1; i < P.length; i++) at.push(at[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
   const free = (i: number) => (!open || at[i] > W[i]) && (flat === undefined || i <= flat || at[P.length - 1] - at[i] > W[i] * 0.98);
+  // (a step between two rounds goes round both of them: drawn as a flat piece laid over two rounds, the flat ends of
+  // pieces that lie nearly level show as hairlines across the rope)
+  const round = (p: P2, w: number, x: number, y: number, to: P2) => { const r = f1(Math.max(0.05, w)); return `A${r},${r} 0 0 0 ${f1(p[0] + w * x)},${f1(p[1] + w * y)}A${r},${r} 0 0 0 ${f1(to[0])},${f1(to[1])}`; };
   let d = open ? '' : disc(P[0], W[0]);
   // (the square end's two sides, each one line: its own short steps would show as teeth)
   const L: P2[] = [], Q: P2[] = [];
@@ -279,6 +282,7 @@ export function rope(P: P2[], W: number[], open = false, flat?: number): string 
     const a = P[i - 1], b = P[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), k = l > 0 ? (W[i - 1] - W[i]) / l : 2;
     if (Math.abs(k) < 1) {
       const t = Math.atan2(b[1] - a[1], b[0] - a[0]), q = Math.acos(k), on = (p: P2, r: number, s: number): P2 => [p[0] + r * Math.cos(t + s * q), p[1] + r * Math.sin(t + s * q)];
+      if (free(i) && free(i - 1)) { const A = on(a, W[i - 1], 1), x = Math.cos(t), y = Math.sin(t); d += `${poly([A, on(b, W[i], 1)], false)}${round(b, W[i], x, y, on(b, W[i], -1))}L${poly([on(a, W[i - 1], -1)], false).slice(1)}${round(a, W[i - 1], -x, -y, A)}Z`; continue; }
       if (free(i) || i < P.length / 2) d += poly([on(a, W[i - 1], -1), on(a, W[i - 1], 1), on(b, W[i], 1), on(b, W[i], -1)]); else { L.push(on(a, W[i - 1], -1), on(b, W[i], -1)); Q.push(on(a, W[i - 1], 1), on(b, W[i], 1)); }
     }
     if (free(i)) d += disc(b, W[i]);

@@ -141,7 +141,7 @@ const beats: Move[] = [
   { at: 0.001, in: 0.01, feel: 'soft', to: { px: -3, py: -5, roll: 4, bend: -3, bend2: -3, tall: 1.04, hr: 3, hp: 8, a1: 22, b1: 334, a0: 168, b0: 160, f0: 34, heel0: 16, heel1: 10, open: 0.9 } },
   { at: 0.3, in: 0.34, feel: 'soft', to: { hy: -12, hp: 11, roll: 0, hr: -2 } },
   { at: 0.66, in: 0.32, feel: 'soft', to: { hy: -28, hr: -9, hp: 8, roll: -6, bend: -5, px: -6, a1: 26, b1: 344 } },
-  // ---- it dives past in front, up, and there it is
+  // ---- it dives past behind his head, round in front of his chest, up, and there it is
   { at: W.front - 0.03, in: 0.13, feel: 'pop', to: { hy: -30, hp: -2, hr: -6, py: 12, tall: 0.93, press: 0.04, roll: -3, bend: 6, bend2: 4, s0: -7, s1: -7, a0: 196, u0: 52, b0: 236, f0: 46, w0: -10, a1: 40, b1: 330, heel0: 0, heel1: 0 } },
   { at: 1.34, in: 0.22, feel: 'soft', to: { hy: -6, hp: -9, hr: 7, roll: 5, bend: 8, px: 2 } },
   { at: 1.52, in: 0.17, feel: 'pop', to: { hy: 2, hp: 9, hr: -4, roll: -5, py: -3, tall: 1.06, bend: -5, bend2: -5, press: -0.02, s0: 0, s1: -8, a1: -4, b1: 302 } },
@@ -230,13 +230,13 @@ export const falconer: Costume = {
       ...boot(k, 1), ...boot(k, 0),
       { name: 'robe', svg: robes(k, f), on: hang, deep: deepLathe(COAT, v), morph: [k.breath()], cell: 8 },
       { name: 'belt', svg: belt(k), on: (p) => F.trunk(p[1]), deep: deepLathe(COAT, v), morph: [k.breath(0.02)], cell: 9 },
-      HEAD,
+      // (it comes round behind his head and out in front of his chest: never across his face)
+      ...fly(2), HEAD,
       stand({ name: 'fold0', svg: N.put(folded(-1, BV)), on: 'fold0', cell: 10, when: shut }), stand({ name: 'body', svg: N.put(mass([BB], SLATE, { dx: -9, dy: -6, over: fill(chest, DOWN.c) + spots, cast: [shift(SKULL.outline(BV), 3, 9)] })), deep: N.deep(deepLathe(BODY, BV)), on: neck, cell: 6 }), stand({ name: 'fold1', svg: N.put(folded(1, BV)), on: 'fold1', cell: 10, when: shut }),
       stand({ name: 'thighs', svg: N.put(foot + thigh), on: 'bird', cell: 30 }),
       stand({ name: 'jaw', svg: N.put(beak.low), on: 'bjaw', cell: 20, deep: () => 34 }), stand({ name: 'skull', svg: N.put(bird.skull(BV)), on: 'bskull', deep: dSkull, cell: 7 }), stand({ name: 'beak', svg: N.put(beak.up), on: 'bskull', deep: () => 40, cell: 14 }),
       ...[0, 1, 2, 3].map((m) => ({ name: `eyes${m}`, svg: N.put(bird.eye(-1, m, BV) + bird.eye(1, m, BV)), on: 'bskull', deep: dSkull, cell: 8, placed: true, when: { ...on1, and: { by: 'beye', is: m } } }) as Art),
       ...k.hand(0, { side: 1 }), k.arm(0, W, CREAM), sleeveTop(0), clothCuff(k, 0, { tone: CREAM, trim: GOLD.c, w: [15, 18.5], long: 9, band: { tone: PLUM, w: 16.6, long: 8 } }),
-      ...fly(2),
     ];
   },
   head(f, v, k) {
@@ -289,5 +289,5 @@ export const falconer: Costume = {
       const blink = BLINK.some((b) => Math.abs(t - b) < 0.05); p.bird = t < W.front ? 0 : t < W.land ? 2 : 1; p.spread = C.open > 0.32 ? 1 : 0; p.beye = blink ? 2 : since(EYES, t);
     },
   },
-  film: { bg: '8CCDEB', at: [47, 34], high: 510 },
+  film: { bg: '8CCDEB', at: [20, 28], high: 526 },
 };
