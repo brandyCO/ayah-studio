@@ -114,38 +114,24 @@ function sleevePic(len: number, c: string, hi: string, sh: string, op: number, l
   return { svg: row(-16, 32, c) + row(lit > 0 ? -16 : 8, 8, hi) + row(lit > 0 ? 8 : -16, 8, sh, ` fill-opacity="${op}"`), box: [-22, -24, len + 34, 48] };
 }
 
-/** The sleeve from a little past the elbow down, for a forearm laid over the hijab: the cape lies over the upper arm and the
- *  bend, the forearm comes out from under it at one clean edge (a soft edge at the bend itself read as a smudge where the
- *  sleeve folds, and a short forearm showed only that). Under a hijab the edge sits nearer the bend: `capeFlap` lays the
- *  cape's own hem over it. */
-function foreOnly(p: Pic, U: number, V: number, i: number, lit: number, caped = false): Pic {
-  const id = `fo${i}${lit > 0 ? 'l' : 'd'}`, [x, y, w, h] = p.box, c = U + V * (caped ? FLAP_AT : 0.3);
+/** The sleeve from a little past the elbow down, for a forearm laid over the head (his hand at his beard or chin): the upper
+ *  arm stays under, the forearm comes over at one clean edge (a soft edge at the bend itself read as a smudge where the
+ *  sleeve folds). Under a hijab there is no cut at all: her hem rides up over the forearm instead (`HEM_AT`). */
+function foreOnly(p: Pic, U: number, V: number, i: number, lit: number): Pic {
+  const id = `fo${i}${lit > 0 ? 'l' : 'd'}`, [x, y, w, h] = p.box, c = U + V * 0.3;
   return { svg: `<defs><linearGradient id="${id}g" gradientUnits="userSpaceOnUse" x1="${c - 0.7}" y1="0" x2="${c}" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff"/></linearGradient><mask id="${id}m" maskUnits="userSpaceOnUse" x="${x}" y="${y}" width="${w}" height="${h}"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#${id}g)"/></mask></defs><g mask="url(#${id}m)">${p.svg}</g>`, box: p.box };
 }
-/** Where along the forearm (from the bend) a forearm raised over the hijab comes out from under it. */
-const FLAP_AT = 0.12;
-/** The hijab's hem lifted over a forearm raised in front of it, drawn as the arm rests (elbow `E`, wrist `W`, the sleeve's half
- *  width `H`) and carried rigidly by the forearm: a lobe of the cape over the bend, its hem across the sleeve and a little past
- *  both its sides, bowed towards the hand, one fold running back to the bend, and its shadow on the sleeve. So the eye follows
- *  hand, cuff, forearm and the cape's edge (a bare cut read as a cuff floating on the cape). */
-function capeFlap(E: P2, W: P2, H: number, cape: Tone, cloth: Tone): string {
-  const L = Math.hypot(W[0] - E[0], W[1] - E[1]), d: P2 = [(W[0] - E[0]) / L, (W[1] - E[1]) / L], nn: P2 = [-d[1], d[0]], c = L * FLAP_AT;
-  const at = (u: number, q: number): string => `${(E[0] + d[0] * u + nn[0] * q).toFixed(2)},${(E[1] + d[1] * u + nn[1] * q).toFixed(2)}`;
-  const R = H + 3.2, bow = 4.6, hem = (q: number) => c + 1.6 + bow * (1 - (q / R) ** 2) + 0.7 * Math.sin(q / 3.6 + 0.7), N = 14, qs = Array.from({ length: N + 1 }, (_, j) => -R + (2 * R * j) / N);
-  const edge = qs.map((q, j) => `${j ? 'L' : 'M'}${at(hem(q), q)}`).join('');
-  // (the lobe: from the hem back over the bend, its sides rounding in, so it reads as cloth lying over the elbow)
-  const back = `L${at(c - 4, R + 0.6)}Q${at(c - 13, R - 1)} ${at(c - 15, 0)}Q${at(c - 13, -R + 1)} ${at(c - 4, -R - 0.6)}Z`;
-  const shade = qs.filter((q) => Math.abs(q) <= H).map((q, j) => `${j ? 'L' : 'M'}${at(hem(q), q)}`).join('') + qs.filter((q) => Math.abs(q) <= H).reverse().map((q) => `L${at(hem(q) + 1 + 3 * (1 - (q / H) ** 2), q)}`).join('') + 'Z';
-  const o = (n: number) => Math.min(1, n).toFixed(2);
-  // (the lobe in the cape's own colour, so it is one cloth with it; only its rolled hem catches the light)
-  const roll = qs.map((q, j) => `${j ? 'L' : 'M'}${at(hem(q) - 1.7, q * 0.97)}`).join('');
-  // (on a dark cape the rolled hem needs more light, or its edge is lost and the hand seems to come out of nothing)
-  const hx = parseInt(cape.c.slice(1, 7), 16), lum = (0.3 * (hx >> 16) + 0.59 * ((hx >> 8) & 255) + 0.11 * (hx & 255)) / 255, lift = 0.16 + 0.26 * Math.max(0, 0.45 - lum) / 0.45;
-  return `<path d="${shade}" fill="${cloth.sh}" fill-opacity="${o(cloth.op * 1.6)}"/>`
-    + `<path d="${edge}${back}" fill="${cape.c}"/>`
-    + `<path d="${roll}" fill="none" stroke="${lighter(cape, lift)}" stroke-opacity=".85" stroke-width="2.2" stroke-linecap="round"/>`
-    + `<path d="M${at(c - 7, -R * 0.2)}Q${at(c - 2.5, -R * 0.4)} ${at(hem(-R * 0.5) - 1, -R * 0.5)}" fill="none" stroke="${cape.sh}" stroke-opacity="${o(cape.op * 0.7)}" stroke-width="1.1" stroke-linecap="round"/>`
-    + `<path d="${edge}" fill="none" stroke="${cape.sh}" stroke-opacity="${o(cape.op * 2)}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`;
+/** Her hem riding up over a forearm raised in front of the hijab, as a real shawl does: the hand comes out from under the hem
+ *  and the cloth rests on the forearm. The hem is lifted by `hem{j}` (units), each a soft bump centred at `HEM_AT[j]` across
+ *  the cape (the bumps add up to one smooth line: cos² of half-width HEM_STEP), the most at the hem and nothing at `y0`, so the
+ *  cloth between gathers up and the hem bends up in an arch over the arm. The arm under it is drawn as it is (no cut). */
+export const HEM_STEP = 8, HEM_AT = Array.from({ length: 19 }, (_, j) => -72 + HEM_STEP * j);
+export const hemTop = (kid: boolean) => (kid ? 70 : 80);
+function hemBump(j: number, y0: number, low: number) {
+  return (p: number[]): [number, number, number] => {
+    const dx = (p[0] - HEM_AT[j]) / HEM_STEP, kx = Math.abs(dx) >= 1 ? 0 : Math.cos((Math.PI / 2) * dx) ** 2, wy = Math.min(1, Math.max(0, (p[1] - y0) / (low - y0)));
+    return [0, -kx * wy, 0];
+  };
 }
 
 /** This person on bones, drawn once. `faces`: every face the moments use, in the order of the param `mood`. */
@@ -198,34 +184,22 @@ export async function dayDrawing(f: Fig, faces: DayFace[], hands: [HandStep[], H
   // ---- arms: the sleeve as a strip on its line of joints, the cuff on the forearm, the hand on its bone in every shape
   const T = tone(CLOTH[f.outC] ?? CLOTH[robed ? 8 : 0]), white = T.c === '#FFFFFF', hi = white ? '#FFFFFF' : lighter(T, 0.32), band = robed ? lighter({ ...T, c: T.sh }, 0.25) : T.c;
   const W3 = (robed ? ABAYA_ARM : THOBE_ARM).map((w) => w * k) as [number, number, number], arms = st.pose.arms!;
-  // (her hijab's cloth: a forearm raised over it comes out from under its hem)
-  const cape = robed ? tone(HEADC[f.headC] ?? HEADC[1]) : undefined;
   const armParts = await Promise.all([0, 1].map(async (i) => {
     const d = i ? 1 : -1, L = arms[i], s = sleeve(v, d, L, T, { w: robed ? ABAYA_ARM : THOBE_ARM, hand: robed ? 16 : 17 }), [S0, E, Wr] = rest.arms[i], U = ln(S0, E), V = ln(E, Wr);
     const wide = (u: number) => (u < 0 ? W3[0] * Math.sqrt(Math.max(0, 1 - (u / W3[0]) ** 2)) : u < U ? mix(W3[0], W3[1], u / U) : mix(W3[1], W3[2], Math.min(1, (u - U) / V)));
     const lit = sleevePic(U + V, T.c, hi, T.sh, T.op, 1), dark = sleevePic(U + V, T.c, hi, T.sh, T.op, -1), cols = Math.round((U + V + 34) / 2.2);
-    const strip = (name: string, when?: Strip['when'], fore = false): Strip => ({ kind: 'strip', name, pic: fore ? foreOnly(lit, U, V, i, 1, !!cape) : lit, line: `arm${i}`, at: [0, U, U + V], round: 0.42, cols, rows: 6, other: fore ? foreOnly(dark, U, V, i, -1, !!cape) : dark, wide: Float32Array.from({ length: cols + 1 }, (_, q) => wide(lit.box[0] + (lit.box[2] * q) / cols)), band: [2.1 * k, 7.6 * k], when });
+    const strip = (name: string, when?: Strip['when'], fore = false): Strip => ({ kind: 'strip', name, pic: fore ? foreOnly(lit, U, V, i, 1) : lit, line: `arm${i}`, at: [0, U, U + V], round: 0.42, cols, rows: 6, other: fore ? foreOnly(dark, U, V, i, -1) : dark, wide: Float32Array.from({ length: cols + 1 }, (_, q) => wide(lit.box[0] + (lit.box[2] * q) / cols)), band: [2.1 * k, 7.6 * k], when });
     // (the cuff and the hand at the wrist, as cuffHand draws them; each hand shape its own picture)
     await pic(`cuff${i}`, cuffOnly(v, s, robed, T, band, white));
-    if (cape) await pic(`flap${i}`, capeFlap([E[0], E[1]], [Wr[0], Wr[1]], wide(U + V * FLAP_AT), cape, T), false);
-    // (how it folds away: flattened along the forearm onto its own hem, so a half-folded flap is a thin lip of cloth
-    //  crossing the arm, as a hem does, and a fully folded one is nothing; pulled to a point it pinched into a dark slit)
-    const ax: P2 = [(Wr[0] - E[0]) / V, (Wr[1] - E[1]) / V], R2 = wide(U + V * FLAP_AT) + 3.2;
-    const fold = (p: number[]): [number, number, number] => {
-      const q = (p[0] - E[0]) * -ax[1] + (p[1] - E[1]) * ax[0], u = (p[0] - E[0]) * ax[0] + (p[1] - E[1]) * ax[1];
-      const h = V * FLAP_AT + 1.6 + 4.6 * (1 - Math.min(1, (q / R2) ** 2));
-      return [ax[0] * (h - u), ax[1] * (h - u), 0];
-    };
     for (const [j, h] of hands[i].entries()) await pic(`hand${i}${j}`, handOnly(f, d, s, h, k));
-    return { strip, i, j: hands[i].length, fold };
+    return { strip, i, j: hands[i].length };
   }));
   const handParts = (i: number, top?: boolean): Part[] => [
     ...hands[i].flatMap((_, j) => make(`hand${i}${j}`, G, { deep: none, hold: rigid(`hand${i}`), cell: 40, when: { by: `hand${i}`, is: j + (top ? 100 : 0) } }, `hand${i}${j}${top ? 'top' : ''}`)),
     ...make(`cuff${i}`, G, { deep: none, hold: rigid(`fore${i}`), cell: 40, when: { by: `top${i}`, is: top ? 1 : 0 } }, `cuff${i}${top ? 'top' : ''}`),
     // (the forearm alone over the hijab, the upper arm staying under it: it comes out from under the cape)
     ...(top ? make(`cuff${i}`, G, { deep: none, hold: rigid(`fore${i}`), cell: 40, when: { by: `out${i}`, is: 1 } }, `cuff${i}out`) : []),
-    // (and the hijab's hem lifted over its root)
-    ...(top ? make(`flap${i}`, G, { deep: none, hold: rigid(`fore${i}`), cell: 40, when: { by: `out${i}`, is: 1 }, morph: [{ by: `flap${i}`, d: (p) => armParts[i].fold(p) }] }, `flap${i}out`) : [])];
+  ];
   const far = R.near ? 0 : 1, nearI = R.near;
   // far arm: behind everything of the body (param `top${far}` 0), or over the head and hijab (1: hands at the face or chin)
   parts.push(armParts[far].strip(`arm${far}`, { by: `top${far}`, is: 0 }), ...handParts(far));
@@ -235,6 +209,8 @@ export async function dayDrawing(f: Fig, faces: DayFace[], hands: [HandStep[], H
   if (!robed) parts.push(...make('neck', G, { deep: robeDeep, hold: (p) => (p[1] < rest.neck[1] ? [['neck', 1]] : [['neck', 0.5], ['chest', 0.5]]), cell: 8 }));
   parts.push(...make('robe', G, { deep: robeDeep, hold: robeHold, cell: 7 }));
   if (!robed) parts.push(...make('collar', G, { deep: robeDeep, hold: (p) => [['neck', 1 - soft((p[1] - 52) / 12)], ['chest', soft((p[1] - 52) / 12)]], cell: 8 }));
+  // (her far arm raised in front of her, under her hijab: over the body and under the hem riding up on it, param `mid${far}`)
+  if (robed) parts.push(armParts[far].strip(`arm${far}mid`, { by: `mid${far}`, is: 1 }), ...make(`cuff${far}`, G, { deep: none, hold: rigid(`fore${far}`), cell: 40, when: { by: `mid${far}`, is: 1 } }, `cuff${far}mid`));
   // near arm: over the body, under the head (param `top${i}` 0), or raised over it (1)
   parts.push(armParts[nearI].strip(`arm${nearI}`, { by: `top${nearI}`, is: 0 }), ...handParts(nearI));
 
@@ -255,7 +231,7 @@ export async function dayDrawing(f: Fig, faces: DayFace[], hands: [HandStep[], H
         const one: Record<string, string> = {}; hijab(f, hv, H, { ...st.pose, xp: q.xp, head: { ...st.pose.head, gaze: q.gaze, look: q.lid === undefined && !q.smile ? undefined : { lid: q.lid, smile: q.smile } } }, low, one);
         await pic(`face${j}`, dayFace(one.face, f, hv.deg, q.act), false); parts.push(...make(`face${j}`, back, { deep: inHood, hold: head, morph, when: { by: 'mood', is: j }, cell: 10 }));
       }
-      parts.push(...make(`gloom@${s}`, back, { deep: inHood, hold: head, when, cell: 14 }), ...make(`hood@${s}`, back, { deep: hoodDeep, hold: hoodHold, when, cell: 6 }));
+      parts.push(...make(`gloom@${s}`, back, { deep: inHood, hold: head, when, cell: 14 }), ...make(`hood@${s}`, back, { deep: hoodDeep, hold: hoodHold, when, cell: 6, morph: HEM_AT.map((_, j) => ({ by: `hem${j}`, d: hemBump(j, hemTop(kid), low) })) }));
     } else {
       for (const [j, q] of faces.entries()) if (q.head === s) {
         await pic(`face${j}`, dayFace(headOf(f, hv.deg, q.xp, { gaze: q.gaze, look: q.lid === undefined && !q.smile ? undefined : { lid: q.lid, smile: q.smile } }), f, hv.deg, q.act), false);

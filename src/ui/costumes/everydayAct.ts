@@ -2,8 +2,7 @@
 // strong poses, short changes, each part starting at its own time) plus what does not ease: a real flight under gravity
 // for a jump, the faces, the hand shapes. The hips carry the back, the back the shoulders, the shoulders the arms; the
 // skirt of the robe and the hijab's fall follow late on their own springs.
-import { HOOD } from './everyday';
-import { SWAP, onChain, type DayFace, type DayRig, type HandShape, type HandStep } from './everydayRig';
+import { SWAP, HEM_AT, hemTop, onChain, type DayFace, type DayRig, type HandShape, type HandStep } from './everydayRig';
 import { limb, mul, turned } from './kit/frame';
 import { FLAME, GLASS_Y } from './lanternArt';
 import { acted, since, type Beat, type Scene } from '../rig/act';
@@ -121,7 +120,7 @@ class Lag { p: V3 = [0, 0, 0]; v: V3 = [0, 0, 0]; on = false; constructor(privat
 export class DayMover {
   private base: Record<Ch, number>; private scene: Scene<Ch>; private ch: Record<string, Chain> = {}; private lags = [new Lag(13, 0.42, 26), new Lag(12, 0.45, 26)];
   private was: Record<string, Mat> | null = null; private leg: { l1: number; l2: number; side: number; fix: V3; th0: number }[]; private out: Mat[] = [];
-  now = 0; moved!: Moved; plan: ReturnType<typeof planOf>; private blow = 0; private gust = 0; private fl = [1, 1];
+  now = 0; moved!: Moved; plan: ReturnType<typeof planOf>; private blow = 0; private gust = 0; private hl = HEM_AT.map(() => 0);
   constructor(public R: DayRig, public m: Moment) {
     this.base = restPose(R); this.plan = planOf(m);
     const lag: Partial<Record<Ch, number>> = { bend: 0.02, bend2: 0.035, twist: 0.02, s0: 0.03, s1: 0.03, a0: 0.03, a1: 0.03, b0: 0.055, b1: 0.065, f0: 0.04, f1: 0.05, w0: 0.08, w1: 0.1, hr: 0.05, hp: 0.05, hy: 0.04, hx: 0.04, ...m.lag };
@@ -136,7 +135,7 @@ export class DayMover {
     });
   }
   to(t: number) {
-    if (!this.was || t < this.now) { this.was = null; for (const k in this.ch) this.ch[k].reset(); this.lags.forEach((l) => (l.on = false)); this.blow = 0; this.gust = 0; this.fl = [1, 1]; this.now = Math.min(t, 0) - 1.5; this.step(1 / 60); }
+    if (!this.was || t < this.now) { this.was = null; for (const k in this.ch) this.ch[k].reset(); this.lags.forEach((l) => (l.on = false)); this.blow = 0; this.gust = 0; this.hl = HEM_AT.map(() => 0); this.now = Math.min(t, 0) - 1.5; this.step(1 / 60); }
     while (this.now < t - 1e-6) this.step(Math.min(1 / 60, t - this.now));
     return this.moved;
   }
@@ -200,15 +199,14 @@ export class DayMover {
     const ROT = (m: Mat): Mat => { const o = new Float64Array(12), Sm = Array.from(m.subarray(0, 9), (x, j) => x * (j < 3 ? sw : j < 6 ? sq : 1)), Rm = mul(Rz, Sm); for (let j = 0; j < 9; j++) o[j] = Rm[j]; const q = place2([m[9], m[10], m[11]]); o[9] = q[0]; o[10] = q[1]; o[11] = q[2]; return o; };
     for (const key in P) if (key !== 'floor' && !key.startsWith('sole')) P[key] = ROT(P[key]);
     for (const l in lines) lines[l] = lines[l].map(place2);
-    // ---- the hijab's hem over a forearm raised in front of it (param `flap{i}`, 1 = folded away): there while the bend is under
-    // the cape (inside its sides, a little past the shoulders, and above its hem), folding away as the elbow goes out past its
-    // side or below it, where the upper arm shows beside the cape and no hem lies over the forearm
-    const fold = [1, 1];
-    if (R.f.body % 2 === 1 && P['cape.2']) {
-      // (tested in the cape's own frame: a point taken back to where it was made through the links it hangs on, as the hood's
-      //  skin holds it, so a cape that swings, tilts or turns with the body is followed; then how far it is inside the cape's
-      //  sides (the hood's own width at that height) and above its hem)
-      const pts = R.chains.cape.s.pts, low = R.kid ? 124 : 143;
+    // ---- her hem riding up over a forearm raised in front of the hijab (layer 2 for her): the hand comes out from under the hem
+    //      and the cloth rests on the forearm, so the sleeve shows whole from the cuff back to the hem, with no cut in the cloth
+    const mo = this.m, ons = ([0, 1] as const).map((i) => (i === R.near ? (mo.top ? since(mo.top, t) : 0) : mo.farTop ? since(mo.farTop, t) : 0));
+    const hemAim = HEM_AT.map(() => 0), robed = R.f.body % 2 === 1 && !!P['cape.2'];
+    if (robed && ons.includes(2)) {
+      // (worked out in the cape's own frame: a point taken back to where it was made through the links it hangs on, as the
+      //  hood's skin holds it, so a cape that swings, tilts or turns with the body is followed)
+      const pts = R.chains.cape.s.pts, low = R.kid ? 124 : 143, y0 = hemTop(R.kid), most = 0.88 * (low - y0);
       const back = (q: V3): V3 => {
         let p: V3 = [0, low, 0];
         for (let it = 0; it < 3; it++) {
@@ -218,20 +216,31 @@ export class DayMover {
         }
         return p;
       };
-      const sides = (p: V3) => { const half = HOOD.at(Math.min(low, Math.max(70, p[1]))).a - 3; return Math.min(p[0] + half, half - p[0]); };
-      const sm = (x: number) => { const c = Math.min(1, Math.max(0, x)); return c * c * (3 - 2 * c); };
-      // (there while the bend is under the cape, below the shoulders where the cape hangs on its links (an elbow raised by the
-      //  head lifts the cloth instead), and the whole flap at the hem's place on the forearm lies inside the cape's
-      //  sides; at its hem the flap may hang a little below it, the hem lifted over the arm. Folding away over the last few
-      //  pixels, so it never sticks out past the cape's side as a loose tab)
-      const K = R.k;
+      // (the hem's line over one arm: just above the wrist (the cuff shows under it), sloping down along the forearm to the bend,
+      //  level for a cuff's width past each end, then down to where it hangs in a soft curve: an arch over the arm)
+      // (only the part of the forearm under the cloth counts: an arm past the side edge comes out from under that edge, and an
+      //  elbow raised above where the hem can reach leaves the cloth hanging over the whole forearm, only the hand showing)
+      const ARCH = 18, LEVEL = 8, OVER = 9, HW = 60;
       for (const i of [0, 1] as const) {
-        const [, e, w] = lines[`arm${i}`], E = back(e), A = back([e[0] + (w[0] - e[0]) * 0.14, e[1] + (w[1] - e[1]) * 0.14, 0]);
-        fold[i] = 1 - sm((E[1] - 78) / 8) * sm((sides(E) - 2 * K) / (4 * K)) * sm((low - E[1] - K) / (4 * K)) * sm((sides(A) - 12 * K) / (4 * K)) * sm((low - A[1] + 2 * K) / (4 * K));
+        if (ons[i] !== 2) continue;
+        const [, e, w] = lines[`arm${i}`], E0 = back(e), W0 = back(w), dx = E0[0] - W0[0];
+        const t0 = Math.abs(dx) < 1e-6 ? (Math.abs(W0[0]) <= HW ? 0 : 1) : Math.max(0, Math.min((HW - W0[0]) / dx, (-HW - W0[0]) / dx));
+        const t1 = Math.abs(dx) < 1e-6 ? (Math.abs(W0[0]) <= HW ? 1 : 0) : Math.min(1, Math.max((HW - W0[0]) / dx, (-HW - W0[0]) / dx));
+        if (t1 - t0 < 0.05) continue;
+        const at3 = (u: number): V3 => [W0[0] + dx * u, W0[1] + (E0[1] - W0[1]) * u, 0], W = at3(t0), E = at3(t1);
+        const yW = W[1] - (t0 === 0 ? OVER : 0), reach = (low - Math.max(E[1], yW) - most - 4) / 12, k = Math.min(1, Math.max(0, 1 - reach));
+        if (k <= 0) continue;
+        const lo = Math.min(W[0], E[0]), hi = Math.max(W[0], E[0]);
+        const line = (x: number) => (hi - lo < 1 ? Math.min(yW, E[1]) : yW + (E[1] - yW) * Math.min(1, Math.max(0, (x - W[0]) / (E[0] - W[0]))));
+        HEM_AT.forEach((x, j) => {
+          const d = x < lo - LEVEL ? lo - LEVEL - x : x > hi + LEVEL ? x - hi - LEVEL : 0, at = line(Math.min(hi, Math.max(lo, x)));
+          const fall = d >= ARCH ? 0 : Math.cos((Math.PI / 2) * (d / ARCH)) ** 2;
+          hemAim[j] = Math.max(hemAim[j], Math.min(most, Math.max(0, low - at)) * fall * k);
+        });
       }
     }
-    // (the cloth takes a moment to drop over the arm or slide off it, so an elbow grazing the edge never flickers it)
-    for (const i of [0, 1] as const) fold[i] = this.fl[i] += (fold[i] - this.fl[i]) * (1 - Math.exp(-h / 0.06));
+    // (cloth rises with the arm at once, so the hand never comes out of it, and settles back down more slowly)
+    HEM_AT.forEach((_, j) => { const up = hemAim[j] > this.hl[j]; this.hl[j] += (hemAim[j] - this.hl[j]) * (1 - Math.exp(-h / (up ? 0.01 : 0.14))); });
     // ---- the lanterns: each on its bone (ring), its glow and its flash on bones at its glass; not carried by the body
     const lit: Params = {};
     this.m.lamps?.forEach((q, i) => {
@@ -246,7 +255,12 @@ export class DayMover {
     const head = hy * sg > SWAP ? 1 : 0, m = this.m;
     const fs = this.plan.faces; let mood = since(this.plan.mood, t); if (fs[mood]?.head !== head) { const alt = fs.findIndex((q, j) => q.head === head && q.xp === fs[mood].xp && j !== mood); mood = alt >= 0 ? alt : fs.findIndex((q) => q.head === head); }
     const top = m.top ? since(m.top, t) : 0, p: Params = { head, mood, ground: m.ground ? since(m.ground, t) : 1, ...(m.lamps ? { night: 1, ...lit } : {}) };
-    for (const i of [0, 1] as const) { const j = since(this.plan.handAt[i], t), on = i === R.near ? top : m.farTop ? since(m.farTop, t) : 0; p[`hand${i}`] = j + (on ? 100 : 0); p[`top${i}`] = on === 1 ? 1 : 0; p[`out${i}`] = on === 2 ? 1 : 0; p[`flap${i}`] = Math.min(1, fold[i] * 1.3); }
+    for (const i of [0, 1] as const) {
+      // (for her a forearm in front of the hijab stays under it, the hem lifted off it: only the hand comes over the cloth)
+      const j = since(this.plan.handAt[i], t), on = i === R.near ? top : m.farTop ? since(m.farTop, t) : 0, hemmed = robed && on === 2;
+      p[`hand${i}`] = j + (on ? 100 : 0); p[`top${i}`] = on === 1 ? 1 : 0; p[`out${i}`] = on === 2 && !hemmed ? 1 : 0; p[`mid${i}`] = hemmed && i !== R.near ? 1 : 0;
+    }
+    HEM_AT.forEach((_, j) => (p[`hem${j}`] = this.hl[j]));
     for (const c of FACE_CH) p[c] = C[c] + (c === 'chin' ? (blow / (11 * R.k)) * 0.25 : 0);
     const bones = R.bones.map((b, i) => { const src = P[b], o = (this.out[i] ??= new Float64Array(12)); if (src) o.set(src); else { o.set([1, 0, 0, 0, 1, 0, 0, 0, 1, ...R.rests[b]]); } return o; });
     this.moved = { bones, lines, p };
