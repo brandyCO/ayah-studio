@@ -374,6 +374,12 @@ Each action, as they draw it:
 - **A young face** (women, girls, boys): `smooth: true` beside `lids`: no crease over a lowered lid and no line under a raised cheek, they make her old.
 - **Hair over a hand, a hand over hair:** draw the lock twice, the second only while she holds it (`when: { by: 'comb', is: 1 }`). An arm that passes
   from under a hood to over it: the piece on top starts outside the hood's edge (`from: 1.08`), or the whole arm lies on top with no `from` at all (a round shoulder), never a cut end.
+- **Fleece:** `fleece(d, size, tall, seed)` turns any outline into thick uneven tufts along its edge (`falconer2.ts`: collar, hem, lapels, cuffs). **A round cap or
+  cloth:** `dome(y, h, rx, rz)` for the top rings of its `Lathe`; four or five rings by hand give a flat top with corners.
+- **The inside of a cloth is a piece of its own** (`LINING`), a little smaller than the outside and drawn first: no sky shows between cloth and cheek.
+- **He dresses like his partner:** one idea holds a costume with two in it together. The falconer has the falcon's spotted breast, yellow clawed feet and banded
+  tail, the falcon has his headcloth. Every detail then says the same thing.
+- **A beak lies over the far eye, under the near one**, and what is painted on the far cheek goes away once the head is turned (`when: { by: 'baway' … }`).
 - **The face is hidden for 0.8 s at the most**, and then one eye comes free first.
 - **The entrance:** something of the thing itself is in the frame on the first drawing (a hoof, a wing tip); the whole of it by 0.3 s.
 - **Traps:** a chain firmer than about 60 shakes; an arm drawn with `hand: 'hip'` keeps `pin1` at 1 until you set it to 0; an angle passes through every

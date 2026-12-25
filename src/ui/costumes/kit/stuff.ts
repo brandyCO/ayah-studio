@@ -4,7 +4,7 @@
 //
 //   const t = turned(TORSO, v);                       where the light ends on a round body, where it is brightest
 //   mass([d], tone, { ...lit(t, 'coat', tone), cast: […], over: … })
-import { Egg, Lathe, View, fill, leaf, line, mass, poly, rope, soften, type P2, type P3, type Tone } from '../../costume3d';
+import { Egg, Lathe, View, curve, fill, leaf, line, mass, poly, rope, soften, type P2, type P3, type Tone } from '../../costume3d';
 import type { Strip } from '../../rig/mesh';
 import type { Art, Kit } from './build';
 
@@ -106,3 +106,26 @@ export function elbowFolds(k: Kit, i: 0 | 1, w: number, c: string, side: 1 | -1,
   return k.onArm(i, fill(f(58, 48, 0.9), c) + fill(f(62, 70, 0.3), c), [30, -w * 1.1, 60, w * 2.2], { name: o.name ?? `fold${i}`, when: o.when });
 }
 export { line };
+/** The soft uneven edge of fleece, wool or cloud round a drawn shape (straight pieces only, as `outline`, `patch` and `poly` give them): bumps about
+ *  `size` long that stand `tall` high, no two alike, a crease between one and the next. */
+export function fleece(d: string, size = 13, tall = 3.4, seed = 1): string {
+  return d.split('M').filter(Boolean).map((part) => {
+    const P = part.replace('Z', '').split('L').map((q) => q.split(',').map(Number) as P2), L = [0]; P.push(P[0]);
+    for (let i = 1; i < P.length; i++) L.push(L[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+    const all = L[L.length - 1], area = P.reduce((t, p, i) => (i ? t + P[i - 1][0] * p[1] - p[0] * P[i - 1][1] : 0), 0), out: P2[] = [], m = Math.max(3, Math.round(all / size));
+    const at = (l: number): P2 => { const x = ((l % all) + all) % all; let i = 1; while (i < L.length - 1 && L[i] < x) i++; const u = (x - L[i - 1]) / (L[i] - L[i - 1] || 1); return [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * u, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * u]; };
+    const any = (i: number) => { const x = Math.sin((i + seed) * 127.1) * 43758.5453; return x - Math.floor(x); }, cut = Array.from({ length: m + 1 }, (_, i) => ((i + (i % m ? (any(i) - 0.5) * 0.5 : 0)) / m) * all);
+    for (let i = 0; i < m; i++) for (let j = 0; j < 9; j++) {
+      const u = j / 9, l = cut[i] + (cut[i + 1] - cut[i]) * u, a = at(l - size * 0.6), b = at(l + size * 0.6), k = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, h = tall * (0.75 + 0.5 * any(i + 40)) * Math.sin(u * Math.PI) ** 0.62 * (area > 0 ? 1 : -1), p = at(l);
+      out.push([p[0] + ((b[1] - a[1]) / k) * h, p[1] - ((b[0] - a[0]) / k) * h]);
+    }
+    return poly(out);
+  }).join('');
+}
+/** One feather along a line from where it grows to its tip: broad and round-ended, its end in another colour, its shaft a fine line. */
+export function feather(at: P2[], w: number, tone: Tone, tip: string, o: { dip?: number; cast?: (string | undefined)[]; dusk?: P3 } = {}): string {
+  const P = soften(at, 12), m = P.length - 1, W = P.map((_, i) => { const t = i / m; return Math.max(0.4, w * (0.62 + 0.38 * Math.sin(Math.min(1, t * 1.7) * Math.PI / 2)) * (t > 0.62 ? (1 - ((t - 0.62) / 0.38) ** 1.9) ** 0.72 : 1)); }), n = Math.round(m * (1 - (o.dip ?? 0.36)));
+  const [a, b] = [P[n - 1], P[n + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, x = (b[0] - a[0]) / l, y = (b[1] - a[1]) / l, q = w * 1.3, end = P[m], far: P2 = [end[0] + x * 6, end[1] + y * 6], c = P[n];
+  const dipped = curve([[c[0] - y * q, c[1] + x * q], [c[0] + x * w * 0.7, c[1] + y * w * 0.7], [c[0] + y * q, c[1] - x * q], [far[0] + y * q, far[1] - x * q], [far[0] - y * q, far[1] + x * q]], true);
+  return mass([rope(P, W)], tone, { dx: -w * 0.34, dy: -w * 0.24, cast: o.cast, dusk: o.dusk, hi: w * 0.16, over: fill(dipped, tip), marks: line(poly(P.slice(Math.round(m * 0.3), Math.round(m * 0.84)), false), tone.ink!, 1.1).replace('<path', '<path opacity=".55"') });
+}

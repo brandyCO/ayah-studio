@@ -7,10 +7,10 @@ import { COSTUME_KIT } from '../figure';
 import type { Fig } from './common';
 
 export interface Acting {
-  /** Wide open for joy (`cheer`), open in alarm (`gasp`), or on its way to one of these (`part`, `oh`), blowing, teeth on
+  /** Wide open for joy (`cheer`), open in alarm (`gasp`), or on its way to one of these (`part`, `oh`), blowing (`puff`: from the corner), teeth on
    *  teeth (`grit`), all teeth in a broad smile (`grin`): on top of `xp` 'excited' or 'wow'. Turned down (`worry`, `sob`), closed: `smile`, `flat`, drawn to one
    *  `side`, small and sulky (`pout`), not sure of itself (`wobble`): on top of 'think'. */
-  mouth?: 'cheer' | 'gasp' | 'part' | 'oh' | 'blow' | 'grit' | 'grin' | 'worry' | 'sob' | 'smile' | 'flat' | 'side' | 'pout' | 'wobble';
+  mouth?: 'cheer' | 'gasp' | 'part' | 'oh' | 'blow' | 'puff' | 'grit' | 'grin' | 'worry' | 'sob' | 'smile' | 'flat' | 'side' | 'pout' | 'wobble';
   /** How far each upper lid is down, at the nose and at the outer corner (0 open, 1 shut), and how much its line is arched;
    *  `shut`: there it closes. */
   lids?: { l: [number, number]; r: [number, number]; arch?: number; shut?: boolean };
@@ -31,7 +31,7 @@ const LINES: Partial<Record<Mouth, string>> = { worry: 'M-7,43.5 Q3,34 17,40.5',
 const OPEN: Partial<Record<Mouth, [string, number, [number, number, number, number]]>> = {
   cheer: ['M-13,32 Q5,31 26,27 Q27,52 8,53 Q-13,51 -13,32 Z', 11, [8, 53, 12, 7]], gasp: ['M-10,46 Q-12,31 5,29.5 Q24,28 22.5,45 Q20,52 6,52.5 Q-8,52.5 -10,46 Z', 8, [7, 54, 10.5, 6]],
   part: ['M-9,35 Q6,34 21,31.5 Q22,43 8,44 Q-8,44 -9,35 Z', 9.5, [8, 46, 9, 4]], oh: ['M-3,43 Q-4,35 6,34 Q17,33 16,42 Q14,46 6,46 Q-2,46.5 -3,43 Z', 0, [7, 48, 7, 4]],
-  blow: ['M1,41 Q1,35 7,35 Q13,35 13,41 Q13,46.5 7,46.5 Q1,46.5 1,41 Z', 0, [7, 52, 1, 1]], grit: ['M-10,36 Q-9,32.5 -4,32.5 Q8,32 19,30 Q24,30 23.5,36 Q23,43.5 18,44.5 Q6,47 -5,46 Q-10,45 -10,36 Z', 24, [7, 60, 1, 1]],
+  blow: ['M1,41 Q1,35 7,35 Q13,35 13,41 Q13,46.5 7,46.5 Q1,46.5 1,41 Z', 0, [7, 52, 1, 1]], puff: ['M9,38 Q9,31 15.5,30.5 Q22,30 22,36.5 Q22,43 15.5,43.5 Q9,44 9,38 Z', 0, [16, 52, 1, 1]], grit: ['M-10,36 Q-9,32.5 -4,32.5 Q8,32 19,30 Q24,30 23.5,36 Q23,43.5 18,44.5 Q6,47 -5,46 Q-10,45 -10,36 Z', 24, [7, 60, 1, 1]],
   grin: ['M-14,32.5 Q6,36.5 27.5,27 Q26,42.5 9,45.5 Q-9,47 -14,32.5 Z', 24, [7, 64, 1, 1]],
 };
 const BITE = '<path d="M-14,39.6 Q6,40 27,36.6" fill="none" stroke="#B9A9A4" stroke-width="2.2"/>', inMouth = (m: Mouth) => { const [, teeth, [x, y, a, b]] = OPEN[m]!; return `<rect x="-17" y="26" width="46" height="${teeth}" rx="3" fill="#fff"/>${m === 'grit' ? BITE : ''}<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="#F15A5A"/>`; };
@@ -44,7 +44,7 @@ function mouthed(h: string, lip: string, m?: Mouth): string {
 }
 /** Without a beard the mouth sits a little higher: whatever is there is taken away, and the same shapes drawn in its place. */
 function plainMouth(h: string, lip: string, m: Mouth): string {
-  const at = /<g transform="(translate\(-?[\d.]+ [\d.]+\) scale\([\d.]+ 1\) translate\(-?[\d.]+ -[\d.]+\))"><g data-p="m">/.exec(h); if (!at) return h;
+  const at = /<g transform="(translate\(-?[\d.]+ [\d.]+\) scale\([\d.]+ 1\) translate\(-?[\d.]+ -[\d.]+\))">(?:<g transform="matrix\([^"]*\)">)?<g data-p="m">/.exec(h); if (!at) return h;
   let i = h.indexOf('<g data-p="m">'), first = true;
   while (i >= 0) {
     let d = 0, j = i; const re = /<g[\s>]|<\/g>/g; re.lastIndex = i; for (let q = re.exec(h); q; q = re.exec(h)) { d += q[0] === '</g>' ? -1 : 1; if (!d) { j = q.index + 4; break; } }
