@@ -4,14 +4,14 @@
 // for a mountain, and he is as good as one: he is climbed, he does not dare to move, he grows; and then he is only a boy again.
 import { fill, inside, leaf, line, poly, soften, type P2, type P3 } from '../../costume3d';
 import { HEAD_D } from '../common';
-import { HEAD, deepLathe, type Art, type Costume, type Move, type Now, type Piece, type Pose } from '../kit/build';
+import { HEAD, acting, deepLathe, mouthAt, type Art, type Costume, type Move, type Now, type Piece, type Pose } from '../kit/build';
 import { Frame, flat, soft, type Stance, type SuitPose } from '../kit/frame';
 import { bareDeep, bareFace, clothCuff } from '../kit/parts';
 import { cuffLine, elbowFolds, inkArm } from '../kit/stuff';
 import { mat, place, type V3 } from '../../rig/skeleton';
 import { reach, type Reach } from '../kit/real';
 import { onFloor } from '../kit/steps';
-import { EYELET, KNEE, KNEEL, LACE, laceArt, kneelAt, kneelBones, kneelLegs } from './boyLegs';
+import { EYELET, KNEE, KNEEL, LACE, LOOP_LONG, laceArt, loopArt, kneelAt, kneelBones, kneelLegs, sitLegs } from './boyLegs';
 import { goatAt, goatBones, goatPieces, type Goat } from './goatKid';
 import { BLUE, CHEST, CREAM, FELT, RED, SASH, jacket, looseEnd, sash, sashEnd, shoe, shoeArt, trousers, vest, wound } from './kurdish2';
 
@@ -27,6 +27,8 @@ const pose = (body: Pose, h0: Reach, h1: Reach): Pose => reach(FRAME, { ...BODY0
 /** His father's turban, on him: how it is wound; its top is where the goat stands. */
 const WOUND = { crown: [-101, [69, 46, 67], -5, 0], low: [-42, [70, 20, 68], -9, 1], one: [-60, [88, 25, 84], -7, 12], two: [-69, [88, 25, 84], -5, -11], top: [-94, [79, 22, 76], -8, 6] } as Parameters<typeof wound>[1];
 const peak = (x: number) => -101 - 46 * Math.sqrt(Math.max(0, 1 - (x / 69) ** 2)) + 1, STANDS = { by: 'lg', is: 0 };
+/** His cheeks, full of the breath he holds. */
+const FULL = { by: 'full', d: (_p: V3, x: number, y: number): V3 => { const n = Math.exp(-(((y - 30) / 17) ** 2)); return [Math.sign(x) * 6.5 * n * soft((Math.abs(x) - 12) / 34), 0, 0]; } };
 /** From how far up a heel his foot is drawn standing on its toes. */
 const TIP = 34;
 /** How deep his turban is at a place of its drawing. */
@@ -50,9 +52,13 @@ const PERCH: Perch[] = [
   // 0: on the floor beside him, looking up at it
   { way: -1, up: 4, neck: 24, head: 22, ears: [0.7, 0.7], tail: 10, eye: 'wide', body: [0, -45], hoof: [['floor', 106], ['floor', 98], ['floor', 134], ['floor', 127]] },
   // 1: up him: its hind legs on his knee, its front ones on his shoulder
-  { way: -1, up: 50, arch: -4, neck: -14, head: -4, ears: [0.9, 0.9], tail: 30, eye: 'proud', body: [28, -27], hoof: [['shoulder', 40, -23], ['shoulder', 31, -25], ['knee', 14, 3], ['knee', 4, 0]] },
+  { way: -1, up: 44, arch: -6, neck: 6, head: -10, ears: [0.9, 0.9], tail: 30, eye: 'proud', body: [34, -34], hoof: [['shoulder', 36, -29], ['shoulder', 27, -30], ['knee', 15, 5], ['knee', -3, 3]] },
   // 2: at the very top, on its hind legs, for the view
   { way: 1, up: 66, arch: 4, neck: -20, head: 22, ears: [1, 1], tail: 30, eye: 'proud', body: [8, -48], hoof: [['top', 56, -56], ['top', 50, -76], ['top', -6], ['top', 6]] },
+  // 3: up there, all four on one spot, as if nobody were under it
+  { way: -1, up: 0, arch: 8, neck: 12, head: 8, ears: [0.4, 0.4], tail: 20, eye: 'proud', body: [0, -47], hoof: [['top', -14], ['top', -21], ['top', 17], ['top', 10]] },
+  // 4: beside him on the floor again, its nose at his
+  { way: -1, up: 20, neck: 22, head: 6, ears: [0.9, 0.9], tail: 26, eye: 'open', body: [0, -56], hoof: [['floor', 112], ['floor', 104], ['floor', 139], ['floor', 131]] },
 ];
 function goat(q: Now, k: number): void { if (k < 0) { q.p.gs = -1; return; } const g = PERCH[k], H = g.hoof.map((h) => spot(q, h)), m: P2 = [(H[2][0] + H[3][0]) / 2, (H[2][1] + H[3][1]) / 2], c: P2 = k === 2 ? m : [H.reduce((a, h) => a + h[0], 0) / 4, H.reduce((a, h) => a + h[1], 0) / 4]; goatAt(q, { size: 0.78, ...g, at: [c[0] + g.body[0], c[1] + g.body[1]], hoof: H }); }
 
@@ -62,7 +68,7 @@ function tiptoe({ C, P, p, F }: Now, i: number): void {
 }
 /** The two laces, from his shoe to his fingers. */
 function laces({ P, F, L }: Now): void {
-  const HELD = [18, 34];
+  const HELD = [22, 26];
   const a = place(P.kneel, [0, 0, 0], [EYELET[0], EYELET[1], 0]);
   ([0, 1] as const).forEach((i) => { const [, e, w] = F.arms[i], l = Math.hypot(w[0] - e[0], w[1] - e[1]), b = place(P[`hand${i}`], F.rests[`hand${i}`], [w[0] + ((w[0] - e[0]) / l) * HELD[i], w[1] + ((w[1] - e[1]) / l) * HELD[i], w[2]]); L[`lace${i}`] = Array.from({ length: 6 }, (_, j): V3 => { const u = j / 5; return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - 9 * Math.sin(Math.PI * u) * (1 - u), 0]; }); });
 }
@@ -97,30 +103,30 @@ export const kurdishBoy2: Costume = {
       { name: 'jacket', svg: jacket(k, f), on: (p) => F.trunk(p[1]), deep: deepLathe(CHEST, v), morph: [k.breath()], cell: 8 },
       { name: 'vest', svg: vest(k, f), on: (p) => F.trunk(p[1]), deep: deepLathe(FELT, v), morph: [k.breath()], cell: 8 },
       { name: 'sash', svg: sash(k), on: (p) => F.trunk(p[1]), deep: dS, morph: [k.breath(0.02)], cell: 9 },
-      ...(k.still ? [] : [k.hang('endA', sashEnd([[kx + 6, ky + 3], [kx + 15, ky + 33]], [5, 11])), ...down.front, ...([0, 1] as const).map((i) => k.ribbon(`lace${i}`, laceArt(), { long: LACE, wide: 7, n: 6, cols: 16, when: { by: 'lg', is: 1 }, always: true })), ...k.hand(1, { side: 1 }).map((a) => ({ ...a, name: `${a.name}up`, when: { ...a.when!, and: { by: 'over', is: 1 } } })), ...arm(0, 1), { name: 'cap', svg: armCap(vest(k, f)), on: (p: number[]) => F.trunk(p[1]), deep: deepLathe(FELT, v), morph: [k.breath()], cell: 8, when: { by: 'over', is: 1 } } as Art]),
+      ...(k.still ? [] : [k.hang('endA', sashEnd([[kx + 6, ky + 3], [kx + 15, ky + 33]], [5, 11])), ...sitLegs(F, { by: 'lg', is: 2 }), ...down.foot, k.ribbon('lace1', laceArt(), { long: LACE, wide: 7, n: 6, cols: 16, when: { by: 'lg', is: 1 }, always: true }), ...k.hand(1, { side: 1 }).map((a) => ({ ...a, name: `${a.name}up`, when: { ...a.when!, and: { by: 'over', is: 1 } } })), ...down.front, k.ribbon('lace0', loopArt(), { long: LOOP_LONG, wide: 20, n: 6, cols: 16, when: { by: 'lg', is: 1 }, always: true }), ...arm(0, 1), { name: 'cap', svg: armCap(vest(k, f)), on: (p: number[]) => F.trunk(p[1]), deep: deepLathe(FELT, v), morph: [k.breath()], cell: 8, when: { by: 'over', is: 1 } } as Art]),
       HEAD, ...(k.still ? [] : goatPieces()),
     ];
   },
   head(f, v, k) {
     const q = wound(v, WOUND, 1.3);
     return [
-      { name: 'face', svg: (s) => bareFace(f, v, s), deep: bareDeep(v), on: 'head', cell: 9 },
+      { name: 'face', svg: (s) => bareFace(f, v, s), deep: bareDeep(v), on: 'head', cell: 6, morph: [...acting(mouthAt(v.deg)), FULL] },
       { name: 'shade', svg: `<g opacity=".3">${inside(HEAD_D, `<g transform="translate(3 9)">${q.edge}</g>`)}</g>`, deep: bareDeep(v), on: 'head', cell: 14 },
       { name: 'hat', svg: q.back, deep: deepHat, on: 'hat', cell: 14 },
     ] as Art[];
   },
   play: {
-    open: O, loop: LOOP, base: { hat: 0, hatr: 0, hats: 0, gk: 0, lg: 0, puff: 0 }, beats, lag: { hat: 0, hatr: 0.03, hats: 0, gk: 0, lg: 0, puff: 0.03 }, breaths: 4,
+    open: O, loop: LOOP, base: { hat: 0, hatr: 0, hats: 0, gk: 0, lg: 0, full: 0 }, beats, lag: { hat: 0, hatr: 0.03, hats: 0, gk: 0, lg: 0, full: 0.03 }, breaths: 4,
     faces: {
-      warm: { xp: 'happy', gaze: [0.05, 0], act: { mouth: 'smile' } }, up: { xp: 'happy', gaze: [0.1, -1], act: { mouth: 'cheer' } }, side: { xp: 'happy', gaze: [0.9, -0.3], act: { mouth: 'part' } },
+      warm: { xp: 'happy', gaze: [0.05, 0], act: { mouth: 'smile' } }, up: { xp: 'happy', gaze: [0.1, -1], act: { mouth: 'cheer' } }, side: { xp: 'happy', gaze: [1, -0.25], act: { mouth: 'flat' } }, rock: { xp: 'happy', gaze: [0, -1], act: { mouth: 'flat' } }, nose: { xp: 'happy', gaze: [0.8, 0.1], act: { mouth: 'smile' } },
     },
-    mood: [[0, 'warm'], [6, 'side'], [9, 'up']],
-    hands: [[[0, 'open'], [6, 'fist'], [9, 'open']], [[0, 'open'], [6, 'fist'], [9, 'open']]],
+    mood: [[0, 'warm'], [6, 'side'], [9, 'up'], [10, 'rock'], [11, 'nose']],
+    hands: [[[0, 'open'], [6, 'fist'], [9, 'open'], [10, 'flat'], [11, 'open']], [[0, 'open'], [6, 'fist'], [9, 'open'], [10, 'flat'], [11, 'open']]],
     will({ C, P }) {
       const m = P.hat, a = (C.hatr * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), wide = 1 + C.hats * 0.55, high = 1 - C.hats, h = C.hat + 40 * C.hats;
       P.hat = mat([0, 1, 2].flatMap((i) => [(m[i * 3] * c + m[i * 3 + 1] * s) * wide, (-m[i * 3] * s + m[i * 3 + 1] * c) * high, m[i * 3 + 2]]), [m[9] + m[1] * h, m[10] + m[4] * h, m[11]]);
     },
-    own(q) { q.p.puff = q.C.puff; q.p.lg = Math.round(q.C.lg); q.p.over = q.p.lg === 1 ? 1 : 0; for (const i of [0, 1]) tiptoe(q, i); kneelAt(q.P); laces(q); onFloor(q, 'endA', 1, 7); goat(q, Math.round(q.C.gk)); },
+    own(q) { q.p.full = q.C.full; q.p.lg = Math.round(q.C.lg); q.p.over = q.p.lg === 1 ? 1 : 0; for (const i of [0, 1]) tiptoe(q, i); kneelAt(q.P, q.p.lg === 2); q.p.dent = Math.round(q.C.gk) === 1 ? 1 : 0; laces(q); onFloor(q, 'endA', 1, 8); goat(q, Math.round(q.C.gk)); },
   },
   film: { bg: 'CFE59A', at: [20, -40], high: 560 },
 };
