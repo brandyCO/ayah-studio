@@ -17,7 +17,7 @@ const ROSE: Tone = { c: '#B8344A', sh: '#5C0F26', op: 0.5, hi: '#D85A68', ink: '
 const SHAWL: Tone = { c: '#F58A2C', sh: '#A8331C', op: 0.46, hi: '#FFB55E', ink: '#5A1608', inkW: 1.7 } as Tone, SHAWL_B: Tone = { c: '#E0701E', sh: '#8E2A14', op: 0.46, ink: '#5A1608', inkW: 1.7 } as Tone;
 const BORDER: Tone = { c: '#9E1E34', sh: '#4E0A1C', op: 0.5, ink: '#3E0818', inkW: 1.2 } as Tone, GOLD = '#FFD25A', GOLD_SH = '#B07A1A';
 const CLAY: Tone = { c: '#C8693E', sh: '#6A2412', op: 0.5 } as Tone, WOOD: Tone = { c: '#8A5A34', sh: '#3E2412', op: 0.5 } as Tone, SOLE: Tone = { c: '#7A3A22', sh: '#3A160A', op: 0.4, ink: '#2A0E04', inkW: 1.5 } as Tone;
-const SMOKE = '#ECE9F2', SMOKE_SH = '#B4ADCB', SMOKE_HI = '#FFFFFF', SMOKE_INK = '#6E6690';
+const SMOKE = '#ECE9F2', SMOKE_SH = '#B4ADCB', SMOKE_HI = '#FFFFFF', SMOKE_INK = '#A39CC2';
 const n = (x: number) => Math.round(x * 100) / 100, SKIN_I = 6, SKIN: Tone = { c: COSTUME_KIT.skin[SKIN_I][0], sh: COSTUME_KIT.skin[SKIN_I][1], op: 0.8 };
 const HTONE: Tone = { c: SKIN.c, sh: SKIN.sh, op: 0.95, ink: '#2E1408', inkW: 1.5 } as Tone, FOOT: Tone = { c: SKIN.c, sh: SKIN.sh, op: 0.5, ink: '#2E1408', inkW: 1.5 } as Tone;
 
@@ -45,7 +45,7 @@ const STANCE: Stance<SuitPose> = { deg: DEG, pose: {
 const SPIN: Pose = { a0: -138, b0: -118, u0: 50, f0: 46, a1: 150, b1: 200, roll: -8, bend: -6, bend2: -4, twist: 8, flare: 1, hy: -26, hr: -12, hp: 6,
   heel0: 18, heel1: 50, x1: 26, y1: -26, x0: -10, px: 4, py: -2 };
 /** The shop card: shoulders up, elbows in, on her toes, eyes sideways on the smoke round her, a held-back smile. */
-const CARD: Pose = { w0: -42, w1: 42, s0: -9, s1: -12, a0: 110, b0: -32, u0: 34, f0: 26, a1: 76, b1: -148, u1: 34, f1: 26, heel0: 22, heel1: 22, py: -4, tall: 1.03, hy: 5, hr: -12, hp: -4, roll: 0, flare: 0, bend: 0, bend2: 0, twist: 0, x0: 0, x1: 0, y0: 0, y1: 0, px: 0 };
+const CARD: Pose = { w0: -42, w1: 42, s0: 2, s1: 2, a0: 110, b0: -32, u0: 34, f0: 26, a1: 76, b1: -148, u1: 34, f1: 26, heel0: 22, heel1: 22, py: -4, tall: 1.03, hy: 5, hr: -12, hp: -4, roll: 0, flare: 0, bend: 0, bend2: 0, twist: 0, x0: 0, x1: 0, y0: 0, y1: 0, px: 0 };
 
 const T = { spin: 1.0, card: 3.0, back: 5.0, end: 6.0 };
 const beats: Move[] = [
@@ -85,23 +85,28 @@ function spinShawl() {
   const wrap = shawlBand([[-66, 128], [-49, 132], [-32, 128]], () => 7, SHAWL, false, 16) + shawlBand([[-66, 142], [-49, 147], [-32, 143]], () => 7, SHAWL, false, 16);
   return { back, front, wrap };
 }
-/** Smoke as one thick soft ribbon: puffy along its edges (bumps that never repeat), a clear drawn line round it, a cool shade
- *  along its under side, a white light strand on top; it starts thin at the burner and ends in a curl. */
-function puffRibbon(P: P2[], w: (u: number) => number, m = 140) {
+/** Smoke as one soft ribbon: a few large soft bumps of different sizes along its edge, a light line round it (lighter than
+ *  hers), a cool shade along its under side, a light strand on top; thin at the burner, wide where it rests, the end curled up.
+ *  It turns see-through a little towards its end (`fade`: from x0 solid to x1 at that opacity). */
+function puffRibbon(P: P2[], w: (u: number) => number, bumps: [number, number, number][], fade: [number, number, number], m = 160) {
   const S = curveAt(P, m), N = S.map((_, i) => { const a = S[Math.max(0, i - 1)], b = S[Math.min(m, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l] as P2; });
-  const puff = (u: number, s: number) => 1 + 0.36 * Math.abs(Math.sin(u * Math.PI * 12 + s)) ** 0.6 + 0.07 * Math.abs(Math.sin(u * Math.PI * 23 + s * 2));
+  const puff = (u: number, k: number) => 1 + bumps.reduce((sum, [at, wide, tall]) => { const d = Math.abs(u - at) / wide; return sum + (d < 1 ? tall * k * Math.sqrt(1 - d * d) : 0); }, 0);
   const side = (k: number, pf: number) => S.map(([x, y], i) => { const u = i / m, d = w(u) * k * (pf ? puff(u, pf) : 1); return [x + N[i][0] * d, y + N[i][1] * d] as P2; });
-  const out = curve([...side(-1, 1.3), ...side(1, 0.4).reverse()], true, 1 / 5);
-  const sh = curve([...side(0.25, 0), ...side(1, 0.4).reverse()], true, 1 / 5), cut = (q: P2[]) => q.slice(Math.round(m * 0.06), Math.round(m * 0.8)), hi = curve([...cut(side(-0.8, 0)), ...cut(side(-0.45, 0)).reverse()], true);
-  return `<path d="${out}" fill="${SMOKE_INK}" stroke="${SMOKE_INK}" stroke-width="3.6" stroke-linejoin="round"/><path d="${out}" fill="${SMOKE}"/>`
-    + `<path d="${sh}" fill="${SMOKE_SH}" fill-opacity=".62"/><path d="${hi}" fill="${SMOKE_HI}"/>`;
+  const out = curve([...side(-1, 1), ...side(1, 0.7).reverse()], true, 1 / 5);
+  const cut = (q: P2[]) => q.slice(Math.round(m * 0.1), Math.round(m * 0.78));
+  const sh = curve([...side(0.3, 0), ...side(1, 0.7).reverse()], true, 1 / 5), hi = curve([...cut(side(-0.75, 0)), ...cut(side(-0.4, 0)).reverse()], true);
+  const g = `smk${Math.round(P[0][0])}`;
+  return `<defs><linearGradient id="${g}" gradientUnits="userSpaceOnUse" x1="${fade[0]}" y1="0" x2="${fade[1]}" y2="0"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="${fade[2]}"/></linearGradient><mask id="${g}m"><rect x="-300" y="-300" width="600" height="600" fill="url(#${g})"/></mask></defs>`
+    + `<g mask="url(#${g}m)"><path d="${out}" fill="${SMOKE_INK}" stroke="${SMOKE_INK}" stroke-width="3" stroke-linejoin="round"/><path d="${out}" fill="${SMOKE}"/>`
+    + `<path d="${sh}" fill="${SMOKE_SH}" fill-opacity=".5"/><path d="${hi}" fill="${SMOKE_HI}" fill-opacity=".9"/></g>`;
 }
 function cardSmoke() {
-  // (from the burner up, over to her and behind her neck (the hood hides that part), round her far shoulder, across her chest
-  //  like a scarf, over her near shoulder and out into a curl: one and a half loops, lying on her)
-  const P: P2[] = [[150, 114], [147, 96], [139, 78], [126, 62], [104, 50], [70, 44], [30, 46], [-8, 50], [-38, 58], [-58, 70], [-58, 84], [-40, 92], [-12, 94], [18, 90], [44, 80], [64, 70], [84, 62], [98, 50], [110, 40], [114, 26], [106, 16], [94, 16], [88, 24], [90, 32], [97, 33]];
-  const w = (u: number) => (u < 0.4 ? 3 + 6 * (u / 0.4) : u < 0.8 ? 9 + 2 * Math.sin(((u - 0.4) / 0.4) * Math.PI) : 9 - 5.8 * ((u - 0.8) / 0.2));
-  return { front: puffRibbon(P, w) };
+  // (one way, never crossing itself: up from the burner thin and wavy, growing, over to her and behind her neck (the hood hides
+  //  that part), round her far shoulder and down, the end rolled up in the hollow of her arm like a sleeping cat)
+  const P: P2[] = [[150, 114], [146, 104], [152, 94], [146, 84], [150, 74], [143, 62], [130, 52], [112, 45], [88, 41], [60, 41], [30, 44], [0, 47], [-30, 53], [-52, 63], [-63, 77], [-68, 95], [-66, 114], [-57, 130], [-44, 139], [-31, 136], [-25, 126], [-30, 117], [-40, 118], [-42, 127], [-35, 130]];
+  const w = (u: number) => (u < 0.55 ? 2 + 10 * (u / 0.55) ** 0.8 : u < 0.78 ? 12 : 12 - 6 * ((u - 0.78) / 0.22));
+  const bumps: [number, number, number][] = [[0.2, 0.05, 0.5], [0.31, 0.07, 0.7], [0.44, 0.06, 0.5], [0.58, 0.08, 0.65], [0.69, 0.05, 0.42], [0.8, 0.07, 0.55], [0.9, 0.05, 0.35]];
+  return { front: puffRibbon(P, w, bumps, [-20, -60, 0.94]) };
 }
 /** The turned face keeps its pupils where the turn puts them (a little up); `gaze` slides them inside their whites: [right, down], -1..1. */
 function glance(svg: string, g?: [number, number]) {
@@ -129,7 +134,7 @@ export const somaliC: Costume = {
     // ---- the dirac as a heavy bell: deep folds from the shoulders to the dips of a soft hem, the inside showing in the dips
     const neck = (y: number): P2[] => Array.from({ length: 37 }, (_, q) => { const t = -180 + q * 10; return [t, y + 3 * Math.cos((t * Math.PI) / 180)]; });
     const band = B.patch([...neck(50), ...neck(56).reverse()], v);
-    const inside = `<ellipse cx="${n(v.x([0, 0, 0]))}" cy="${HEM + 2}" rx="${n(B.at(HEM).a * 0.94)}" ry="7" fill="${ROSE.sh}"/><ellipse cx="${n(v.x([0, 0, 0]))}" cy="${HEM + 3}" rx="${n(B.at(HEM).a * 0.94)}" ry="7" fill="none" stroke="${ROSE.ink}" stroke-width="3"/>`;
+    const inside = `<ellipse cx="${n(v.x([0, 0, 0]))}" cy="${HEM + 2}" rx="${n(B.at(HEM).a * 0.84)}" ry="6" fill="${ROSE.sh}"/><ellipse cx="${n(v.x([0, 0, 0]))}" cy="${HEM + 3}" rx="${n(B.at(HEM).a * 0.84)}" ry="6" fill="none" stroke="${ROSE.ink}" stroke-width="3"/>`;
     const petal = (a: number, r: number) => { const d = (a * Math.PI) / 180; return soften([[0, 0], [Math.cos(d - 0.42) * r * 0.62, Math.sin(d - 0.42) * r * 0.62], [Math.cos(d) * r, Math.sin(d) * r], [Math.cos(d + 0.42) * r * 0.62, Math.sin(d + 0.42) * r * 0.62]], 5); };
     const bloom = [0, 45, 90, 135, 180, 225, 270, 315].map((a) => fill(B.decal(-6, 166, petal(a - 90, 28), v), a % 90 ? '#F2B860' : GOLD)).join('') + fill(B.decal(-6, 166, oval(0, 0, 8.5, 8.5, 16), v), ROSE.c) + fill(B.decal(-6, 166, oval(0, 0, 4.8, 4.8, 12), v), GOLD);
     const vine = line(B.line(soften([[-34, 186], [-16, 193], [2, 190], [22, 195], [42, 189]], 4), v), GOLD, 2.8);
@@ -145,7 +150,7 @@ export const somaliC: Costume = {
     const throw1 = C.patch([[-24, 50], [-8, 56], [-30, 86], [-62, 74], [-74, 60]], v);
     const cape = mass([capeD], SHAWL, { dx: -8, dy: -4, cast: cfolds, over: (cedge ? mass([cedge], BORDER, { dx: -1, dy: -1 }) : '') + line(C.ring((th) => capeAt(th) - 9.5, v), GOLD, 2.4) + (throw1 ? mass([throw1], SHAWL_B, { dx: -3, dy: -3 }) : '') });
     const hangEnd = shawlBand([[-58, 78], [-66, 104], [-70, 132], [-68, 158]], () => 13, SHAWL_B, true, 30);
-    const cuff = (i: 0 | 1) => clothCuff(k, i, { tone: ROSE, trim: GOLD, w: [13, 17], long: 12 });
+    const cuff = (i: 0 | 1) => clothCuff(k, i, { tone: ROSE, trim: GOLD, w: [14, 19], long: 11, back: 3 });
     const W: [number, number, number] = [15, 15, 15.5], far = F.far, near = F.near;
     /** An arm, its line, cuff and hand; `is`: shown only while `cardK` has this value (its hands too). */
     /** In the card her sleeves go under the garbasaar: the whole sleeve before it, the forearm again (from the elbow) after it. */
