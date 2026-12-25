@@ -235,7 +235,7 @@ const HUG: Pose = { a0: 172, b0: 140, f0: 40, w0: 10, a1: 214, b1: 176, f1: 40, 
 /** Flying in, stretched out flat: arms first, legs trailing. `dx` how far right of the hug. */
 const LEAP = (dx: number, dy: number): Pose => ({ a0: 186, b0: 192, f0: 46, w0: 0, a1: 196, b1: 200, f1: 46, s0: -8, s1: -8, hp: 8, hr: -4, hy: -20, hh: -4, tall: 1.07, py: 18 + dy, bend: -14, bend2: -10, heel0: 30, heel1: 40, x0: 28 + dx + 24, x1: 92 + dx + 40, y0: dy - 6, y1: dy + 10, roll: 34, px: 20 + dx, hug: 0 });
 /** Ready to spring: sunk low, arms swung back, eyes on the pearl. */
-const CROUCH = (dx: number): Pose => ({ a0: 22, b0: -10, f0: 38, w0: 0, a1: 14, b1: -20, f1: 38, s0: 6, s1: 6, hp: -8, hr: 6, hy: -24, hh: 8, tall: 0.84, py: 30, bend: 8, bend2: 6, heel0: 10, heel1: 30, x0: 28 + dx, x1: 92 + dx, y0: 0, y1: 0, roll: 16, px: 20 + dx, hug: 0, kf: 0, sore: 0 });
+const CROUCH = (dx: number): Pose => ({ a0: 22, b0: -10, f0: 38, w0: 0, a1: 40, b1: -50, f1: 34, s0: 6, s1: 6, hp: -8, hr: 6, hy: -24, hh: 8, tall: 0.84, py: 30, bend: 8, bend2: 6, heel0: 10, heel1: 30, x0: 28 + dx, x1: 92 + dx, y0: 0, y1: 0, roll: 16, px: 20 + dx, hug: 0, kf: 0, sore: 0, cheek: 0 });
 const ANT: Pose = { a0: 150, b0: 205, f0: 30, w0: 0, a1: 196, b1: 222, f1: 30, s0: -4, s1: -4, hp: 4, hr: 4, hy: -20, hh: 0, tall: 0.97, py: 10, bend: 4, bend2: 2, heel0: 0, heel1: 20, x0: 28, x1: 104, roll: 0, px: 34, hug: 0 };
 const PUSH: Pose = { a0: 182, b0: 182, f0: 46, w0: -6, a1: 190, b1: 186, f1: 46, s0: -10, s1: -10, hp: 10, hr: -6, hy: -22, hh: -6, tall: 1.0, py: 14, bend: -12, bend2: -10, heel0: 0, heel1: 64, x0: 12, x1: 104, roll: 22, px: 8 };
 const STAND: Pose = { a0: 163, b0: 43, f0: 40, w0: 0, a1: 52, b1: 40, f1: 40, s0: 0, s1: 0, hp: 6, hr: -8, hy: -28, hh: -4, tall: 1.02, py: 4, bend: -4, bend2: -2, heel0: 0, heel1: 10, x0: 30, x1: 74, roll: 2, px: 24 };
@@ -256,10 +256,10 @@ const HEM_LAG = { by: 'hem', d: (_p: V3, _x: number, y: number): V3 => { const q
 const QTOE = -34;
 /** One leg, seen from the side: the sore foot pulled up behind him, the near hand round its ankle, the far arm rowing
  *  (`row` 0 forward and up, 1 back). `dx`, `dy` his place (dy below 0: in the air). */
-const HOP = (dx: number, dy: number, row: 0 | 1): Pose => ({ a1: 18, b1: 4, f1: 44, w1: 0, a0: row ? 110 : 210, b0: row ? 170 : 240, f0: 40, s0: -2, s1: -4, hp: 6, hr: 10, hy: -12, hh: -6, tall: 1.02,
-  py: 6 + dy, bend: 8, bend2: 4, heel0: 20, heel1: 30, x0: 38 + dx, y0: dy, x1: 146 + dx, y1: dy - 58, roll: 14, px: 30 + dx, hug: 0, sore: 0 });
-const LOOKL: Pose = { hy: -44, hr: -18, hp: -8, hh: 14 }, LOOKR: Pose = { hy: 0, hr: -10, hp: -4, hh: 4 };
-const SQUEEZE: Pose = { heel0: 26, heel1: 70, s0: 10, s1: 12, hy: -22, hr: -20, hp: -8, hh: 14, b0: 136, b1: 172 };
+const HOP = (dx: number, dy: number, row: 0 | 1): Pose => ({ a1: 30, b1: 10, f1: 38, w1: 0, a0: row ? 110 : 210, b0: row ? 170 : 240, f0: 40, s0: -2, s1: -4, hp: 6, hr: 10, hy: -12, hh: -6, tall: 1.02,
+  py: 6 + dy, bend: 8, bend2: 4, heel0: 20, heel1: 30, x0: 38 + dx, y0: dy, x1: 126 + dx, y1: dy - 50, roll: 14, px: 30 + dx, hug: 0, sore: 0 });
+const LOOKL: Pose = { hy: -44, hr: -18, hp: -8, hh: 14, py: 32, tall: 0.82, roll: 18 }, LOOKR: Pose = { hy: 0, hr: -10, hp: -4, hh: 4, py: 10, tall: 0.95, roll: 6, heel0: 22 };
+const SQUEEZE: Pose = { py: 0, tall: 1.0, roll: 14, heel0: 40, heel1: 70, s0: 10, s1: 12, hy: -22, hr: -20, hp: -8, hh: 14, b0: 136, b1: 172 };
 const hugBeats: Move[] = [
   // ---- the opening: the pearl rolls in from the left and slows to a stop; he flies in from the right and lands on it
   { at: 0, in: 0.001, feel: 'soft', to: { ...LEAP(300, -90), qx: -200, qy: 0, qa: 0 } },
@@ -289,24 +289,24 @@ const hugBeats: Move[] = [
   // (then he feels it: eyes wide, not a sound, a small jolt)
   { at: at(4.42), in: 0.06, feel: 'snap', to: { tall: 1.01, hh: -4, py: 0, s0: -12, s1: -12 } },
   // (the yell: shot up, arms flung up, the foot yanked out from under it; it rolls away)
-  { at: at(4.6), in: 0.12, feel: 'snap', to: { ...HOP(44, -48, 1), a0: 250, b0: 240, a1: -70, b1: -84, tall: 1.12 }, lag: leads(0, 0.02, 0.03) },
+  { at: at(4.6), in: 0.12, feel: 'snap', to: { ...HOP(-6, -48, 1), a0: 198, b0: 210, a1: -14, b1: -26, tall: 1.12, cheek: 1 }, lag: leads(0, 0.02, 0.03) },
   { at: at(4.6), in: 0.06, feel: 'snap', to: { qy: 0 } },
   { at: at(4.62), in: 0.5, feel: 'soft', to: { qx: QTOE - 120 } },
   // (one leg, the sore foot held up behind, the other arm rowing; three hops away)
-  { at: at(4.76), in: 0.14, feel: 'soft', to: HOP(56, -30, 0) },
-  { at: at(4.92), in: 0.1, feel: 'snap', to: { ...HOP(64, 0, 1), tall: 0.94, py: 12 } },
-  { at: at(5.04), in: 0.14, feel: 'soft', to: HOP(74, -32, 0) },
-  { at: at(5.2), in: 0.1, feel: 'snap', to: { ...HOP(82, 0, 1), tall: 0.94, py: 12 } },
-  { at: at(5.32), in: 0.14, feel: 'soft', to: HOP(88, -26, 0) },
-  { at: at(5.48), in: 0.1, feel: 'snap', to: { ...HOP(92, 0, 1), tall: 0.95, py: 10 } },
+  { at: at(4.76), in: 0.14, feel: 'soft', to: HOP(6, -30, 0) },
+  { at: at(4.92), in: 0.1, feel: 'snap', to: { ...HOP(14, 0, 1), tall: 0.94, py: 12 } },
+  { at: at(5.04), in: 0.14, feel: 'soft', to: HOP(24, -32, 0) },
+  { at: at(5.2), in: 0.1, feel: 'snap', to: { ...HOP(32, 0, 1), tall: 0.94, py: 12 } },
+  { at: at(5.32), in: 0.14, feel: 'soft', to: HOP(38, -26, 0) },
+  { at: at(5.48), in: 0.1, feel: 'snap', to: { ...HOP(42, 0, 1), tall: 0.95, py: 10 } },
   { at: at(5.62), in: 0.3, feel: 'pop', to: { ...CROUCH(92), tall: 0.96, py: 10, bend: 0 } },
   // (and it rolls back again by itself, slowly, as if nothing happened; he sinks low and waits for it)
   { at: at(5.5), in: 0.62, feel: 'soft', to: { qx: 0 } },
   // ---- the lunge: low, then off the floor, then stretched out flat in the air at it, head first; it rocks under him
   { at: at(5.84), in: 0.24, feel: 'soft', to: CROUCH(92), lag: leads(0.04, 0, 0.03) },
   { at: at(6.08), in: 0.08, feel: 'snap', to: { ...LEAP(82, -20), roll: 18, tall: 1.12, y0: 0, y1: -6, x0: 126, x1: 176 } },
-  { at: at(6.16), in: 0.1, feel: 'snap', to: { ...LEAP(56, -60), roll: 46, bend: 8, bend2: 6, hp: 16, hr: -10 } },
-  { at: at(6.42), in: 0.12, feel: 'snap', to: { ...HUG, py: 30, tall: 0.84, hh: 16, qx: -9, qa: -4 } },
+  { at: at(6.16), in: 0.1, feel: 'snap', to: { ...LEAP(56, -60), roll: 66, bend: 30, bend2: 24, hp: 16, hr: -48, x0: 150, x1: 214, y0: -76, y1: -64, heel0: 50, heel1: 60 } },
+  { at: at(6.42), in: 0.12, feel: 'snap', to: { ...HUG, py: 30, tall: 0.84, hh: 16, qx: -9, qa: -4, a0: 196, b0: 168 } },
   { at: at(6.55), in: 0.3, feel: 'pop', to: { ...HUG, qx: 4, qa: 1.5 }, lag: leads(0.02, 0, 0.05) },
   { at: at(6.85), in: 0.3, feel: 'soft', to: { qx: 0, qa: 0 } },
   // ---- anyone? left, then right, with narrowed eyes; then tighter, for a long moment
@@ -315,7 +315,7 @@ const hugBeats: Move[] = [
   { at: at(8.3), in: 0.24, feel: 'pop', to: SQUEEZE, lag: leads(0.03, 0, 0.03) },
   { at: at(9.25), in: 0.4, feel: 'soft', to: HUG },
 ];
-const HMOOD: [number, string][] = [[0, 'fly'], [1.05, 'f'], [at(0.8), 'push'], [at(1.75), 'proud'], [at(2.5), 'regret'], [at(3.4), 'glad'], [at(4.42), 'shock'], [at(4.58), 'yell'], [at(4.9), 'sore'], [at(5.8), 'set'],
+const HMOOD: [number, string][] = [[0, 'fly'], [1.05, 'f'], [at(0.8), 'push'], [at(1.75), 'proud'], [at(2.5), 'regret'], [at(3.4), 'glad'], [at(4.42), 'shock'], [at(4.58), 'yell'], [at(4.9), 'sore'], [at(5.8), 'set'], [at(6.06), 'fly'],
   [at(6.42), 'f'], [at(7.2), 'slyL'], [at(7.75), 'slyR'], [at(8.3), 'bliss'], [at(9.25), 'f'], [at(HL), 'f']];
 const HHANDS: [[number, string][], [number, string][]] = [
   [[0, 'flat'], [1.05, 'cup'], [at(0.8), 'flat'], [at(1.6), 'hip'], [at(2.5), 'open'], [at(4.6), 'open'], [at(4.76), 'cup'], [at(5.6), 'open'], [at(6.14), 'flat'], [at(6.42), 'cup']],
