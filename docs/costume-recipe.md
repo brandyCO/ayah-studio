@@ -328,6 +328,8 @@ study only: never in a repository, never in a picture we send. Hold every still 
 8. *Feet.* Large, with a sole, seen from their own side; one of them not flat on the floor.
 9. *Face.* Whole and seen (nothing cuts an eye), a temper of its own that no other costume has.
 10. *One rare idea* a child would draw from memory.
+11. *Whose is it?* Does it remind you of a known logo, film or game character? Then change it (the crescent came too close to a
+    film studio's logo).
 
 **The film** (`node scripts/costume.mjs measure ID` prints these for a costume, beside the official numbers)
 
