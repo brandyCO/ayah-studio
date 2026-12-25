@@ -11,6 +11,7 @@ export interface ChainSpec {
   /** Roughly how far a link may swing from how it lies on the one before (radians): stiff wool never folds. */ most?: number;
   /** Cloth that hangs: it wants to fall as it was made whichever way its bone turns (a wide sleeve from a wrist, a veil). */ hangs?: boolean;
   /** How much its drawing turns with each link (1). A skirt is 0.2: its hem is carried to the side but stays level. */ turn?: number;
+  /** Wide cloth drawn flat: however it swings, it shows its broad side (never edge-on, as a sliver). */ broad?: boolean;
 }
 const D = 1 / 240;
 export class Chain {
@@ -59,6 +60,11 @@ export class Chain {
       const M = this.m[i - 1]; for (let r = 0; r < 9; r++) M[r] = R[r];
       if (w) { const c = Math.cos(w[0]), d = Math.sin(w[0]), e = Math.cos(w[1]), f = Math.sin(w[1]); for (let r = 0; r < 9; r += 3) { const x = R[r], y = R[r + 1] * e + R[r + 2] * f; M[r] = x * c + y * d; M[r + 1] = y * c - x * d; M[r + 2] = R[r + 2] * e - R[r + 1] * f; } } // (the drawing turns with its will)
       if (this.s.turn !== undefined) { const g = Math.atan2(M[3], M[0]) * this.s.turn, c = Math.cos(g), d = Math.sin(g); M.set([c, -d, 0, d, c, 0, 0, 0, 1]); }
+      if (this.s.broad) {
+        // (shorter as it swings away from us, always as wide as it was made)
+        const e = Math.hypot(q[0], q[1]) || 1, ex = q[0] / e, ey = q[1] / e, x = d[0] / l, y = d[1] / l, w2 = Math.hypot(x, y) || 1e-6, k2 = L / e;
+        M.set([x * k2 * ex + (y / w2) * ey, x * k2 * ey - (y / w2) * ex, 0, y * k2 * ex - (x / w2) * ey, y * k2 * ey + (x / w2) * ex, 0, 0, 0, 1]);
+      }
       M[9] = o[0]; M[10] = o[1]; M[11] = o[2];
     }
   }
