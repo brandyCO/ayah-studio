@@ -8,7 +8,8 @@
 import { Egg, Lathe, View, curve, fill, inside, leaf, line, mass, oval, poly, shift, soften, type P2, type P3, type Tone } from '../../costume3d';
 import { HEAD_D, headShade } from '../common';
 import { COSTUME_KIT } from '../../figure';
-import { HEAD, deepLathe, type Costume, type Piece } from '../kit/build';
+import { type V3 } from '../../rig/skeleton';
+import { HEAD, deepLathe, type Costume, type Now, type Piece } from '../kit/build';
 import { type Stance, type SuitPose } from '../kit/frame';
 import { bareDeep, bareFace, clothCuff } from '../kit/parts';
 
@@ -19,63 +20,38 @@ const SOLE: Tone = { c: '#2A1A14', sh: '#0E0806', op: 0.4 };
 const n = (x: number) => Math.round(x * 100) / 100, SKIN_I = 3, SKIN: Tone = { c: COSTUME_KIT.skin[SKIN_I][0], sh: COSTUME_KIT.skin[SKIN_I][1], op: 0.8 };
 
 /** The dress: no waist at all, a trapezoid that widens from the shoulders all the way down to the calf. */
-const DRESS = new Lathe([[48, 26, 24], [58, 39, 34], [74, 45, 39], [96, 50, 43], [120, 57, 48], [146, 66, 55], [172, 76, 61], [186, 79, 62]]);
-const HEM = 184, DEG = 8;
+const DRESS = new Lathe([[48, 26, 24], [58, 39, 34], [74, 45, 39], [96, 50, 43], [120, 57, 48], [146, 66, 55], [172, 74, 60], [190, 78, 62], [194, 78.5, 62]]);
+const HEM = 192, DEG = 8;
 /** The kamzur: a long loose velvet vest, a little wider than the dress, open down the front, to the hip. */
 const VEST = new Lathe([[50, 28, 26], [60, 41, 36], [78, 47.5, 41], [100, 52.5, 45], [122, 59.5, 50], [128, 60.5, 51]]);
 /** The scarf round her face and under her chin, drawn close to the head (the doppa sits on it). */
 const HOOD = new Lathe([[-78, 0, 0], [-74, 27, 28, 0, -2], [-60, 48, 50, 0, -2], [-36, 60, 60, 0, -2], [0, 62, 59, 0, -2], [26, 59, 55, 0, -1], [44, 53, 49], [58, 46, 43], [70, 43, 40], [80, 46, 42]]);
 const OPEN = oval(2, 4, 47, 47, 80), RIM = OPEN.map(([x, y]) => [(Math.asin(Math.max(-1, Math.min(1, x / HOOD.at(y).a))) * 180) / Math.PI, y] as P2);
 
-/** How she stands: square and steady, both elbows out wide, the fingertips of both hands at the doppa's two sides setting it
- *  straight, eyes up at it; feet together, one heel a little turned. */
+/** How she stands: weight on her far foot, the near hand holding the side of her skirt out between two fingers, looking down
+ *  at its flames, delighted; the far arm easy at her side. */
 const STANCE: Stance<SuitPose> = { deg: DEG, pose: {
-  still: true, xp: 'happy', post: { hip: 2, chest: -4, hips: 0, shoulders: 0.03 },
-  arms: [{ s: [-34, 84, 0], e: [-96, 36, -4], h: [-58, -52, 24] }, { s: [34, 84, 0], e: [98, 34, -6], h: [56, -66, 10] }],
-  legs: [[[-12, 138, 0], [-12, 168, 6], [-11, 199, 8]], [[12, 138, 0], [13, 168, 4], [13, 199, 2]]], feet: [{ yaw: 18 }, { yaw: 14 }],
-  head: { turn: 8, tilt: -3, gaze: [0, -0.9] },
+  still: true, xp: 'happy', post: { hip: -3, chest: 3, hips: 0, shoulders: -0.03 },
+  arms: [{ s: [-44, 74, 0], e: [-66, 108, 2], h: [-76, 140, 10] }, { s: [44, 74, 0], e: [50, 114, 14], h: [16, 96, 36] }],
+  legs: [[[-12, 138, 0], [-13, 168, 6], [-14, 199, 8]], [[12, 138, 0], [12, 168, 4], [11, 199, 2]]], feet: [{ yaw: 22 }, { yaw: 10 }],
+  head: { turn: -16, tilt: 8, gaze: [-0.5, 0.8] },
 } };
 
 /** A trouser leg under the dress: straight, to the ankle, `X` its ankle. */
 const legOf = (d: number, [X, , Z]: P3) => new Lathe(([[150, 15, 17], [168, 13.5, 15.5], [186, 12.5, 14.5], [199, 12, 14]] as [number, number, number][])
   .map(([y, a, b]) => { const k = Math.max(0, (y - 150) / 49); return [y, a, b, d * 14 * (1 - k) + (X + d * 2) * k, Z * k] as [number, number, number, number, number]; }));
 
-/** The doppa: a four-sided cap, flat sides narrowing a little to a square crown, its corners softly rounded; each side black
- *  with one big white almond flower (the bodom) and a white edge round its foot. Head-space points; drawn round its middle. */
-function doppa(v: View, tilt = 0) {
-  const R = (p0: P3): P3 => { const yw = (34 * Math.PI) / 180, p: P3 = [p0[0] * Math.cos(yw) + (p0[2] - 3) * Math.sin(yw), p0[1], 3 - p0[0] * Math.sin(yw) + (p0[2] - 3) * Math.cos(yw)]; const pt = (7 * Math.PI) / 180, y0 = p[1] + 84, z0 = p[2] - 3, yy = y0 * Math.cos(pt) + z0 * Math.sin(pt), zz = 3 - y0 * Math.sin(pt) + z0 * Math.cos(pt); const r = (tilt * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r); return [p[0] * c - yy * s, -84 + p[0] * s + yy * c, zz]; };
-  const sq = (w: number, y: number, z0: number): P3[] => [[-w, y, z0 - w], [w, y, z0 - w], [w, y, z0 + w], [-w, y, z0 + w]].map((p) => R(p as P3));
-  const lo = sq(37, -66, 4), hi = sq(32, -118, 2), mid = sq(39, -92, 3), P = (p: P3) => v.at(p);
-  const area = (q: P2[]) => q.reduce((a, p, i) => { const b = q[(i + 1) % q.length]; return a + p[0] * b[1] - b[0] * p[1]; }, 0) / 2;
-  const at = (q: P2[], u: number, w: number): P2 => { const top: P2 = [q[3][0] + (q[2][0] - q[3][0]) * u, q[3][1] + (q[2][1] - q[3][1]) * u], bot: P2 = [q[0][0] + (q[1][0] - q[0][0]) * u, q[0][1] + (q[1][1] - q[0][1]) * u]; return [top[0] + (bot[0] - top[0]) * w, top[1] + (bot[1] - top[1]) * w]; };
-  // (the bodom: a plump almond with its tip curling over, a smaller one inside it, three dots on its back)
-  const bodom = (q: P2[]) => {
-    const T: P2[] = [[0.74, 0.12], [0.66, 0.32], [0.68, 0.52], [0.62, 0.7], [0.47, 0.8], [0.31, 0.74], [0.25, 0.56], [0.31, 0.38], [0.45, 0.28], [0.6, 0.22]];
-    const U = (k: number, cx: number, cy: number) => T.map(([u, w]) => { const uu = cx + (u - cx) * k, ww = cy + (w - cy) * k; return at(q, 0.5 + (uu - 0.5) * 0.62, ww); });
-    const A = U(1, 0.45, 0.58), B = U(0.5, 0.45, 0.6);
-    const dots = [[0.82, 0.42], [0.85, 0.6], [0.78, 0.76]].map(([u, w]) => { const [x, y] = at(q, 0.5 + (u - 0.5) * 0.62, w); return `<circle cx="${n(x)}" cy="${n(y)}" r="1.8" fill="${WHITE}"/>`; }).join('');
-    return fill(poly(soften(A, 3)), WHITE) + fill(poly(soften(B, 2)), CAP.c) + dots;
-  };
-  const top = lo.map(P), crown = hi.map(P);
-  // (the crown: four white almonds meeting at its middle, tips out to its corners, a white edge round it)
-  const cc: P2 = [crown.reduce((a, p) => a + p[0], 0) / 4, crown.reduce((a, p) => a + p[1], 0) / 4];
-  const petal = (p: P2) => { const L = (k: number, s: number): P2 => { const dx = p[0] - cc[0], dy = p[1] - cc[1]; return [cc[0] + dx * k - dy * s, cc[1] + dy * k + dx * s]; }; return fill(curve([cc, L(0.3, 0.2), L(0.62, 0.1), L(0.72, 0), L(0.62, -0.1), L(0.3, -0.2)], true), WHITE); };
-  let svg = mass([curve(crown, true)], { c: '#2E2A3A', sh: CAP.sh, op: 0.4 }, { dx: -2, dy: -2, over: crown.map(petal).join('') + line(curve(crown, true), WHITE, 2) });
-  const sides: { q: P2[]; z: number; i: number; j: number }[] = [];
-  const md = mid.map(P);
-  for (let i = 0; i < 4; i++) {
-    const j = (i + 1) % 4, q = [top[i], top[j], crown[j], crown[i]];
-    if (area(q) > 0) sides.push({ q, z: v.z(lo[i]) + v.z(lo[j]), i, j });
-  }
-  for (const s0 of sides.sort((a, b) => a.z - b.z)) {
-    const s = s0, q = s.q;
-    // (the side bulges a little at its middle, like a cap filled by a head, never a flat box)
-    const shape = curve([q[0], q[1], md[s.j], q[2], q[3], md[s.i]], true);
-    const band = poly([q[0], q[1], at(q, 1, 0.9), at(q, 0, 0.9)]);
-    const ridge = line(curve([q[1], md[s.j], q[2]]), WHITE, 2.2) + line(curve([q[0], md[s.i], q[3]]), WHITE, 2.2);
-    svg += mass([shape], CAP, { dx: -3, dy: -2, over: fill(band, GOLD) + bodom(q) + ridge });
-  }
-  return { svg, out: poly([...top, ...crown]) };
+/** The doppa: a small cap sitting down on the scarf. A round gold band, short sides, then a soft four-cornered crown rising
+ *  to a gentle peak; a white almond curving along each of its four sides, a white seam up each corner to the peak. */
+const DOPPA = new Lathe([[-104, 0.5, 0.5, 0, 1], [-103, 9, 8.5, 0, 1], [-100.5, 21, 20, 0, 1], [-96, 31, 29.5, 0, 1], [-89, 36.5, 34.5, 0, 1], [-78, 38, 36, 0, 1], [-66, 37, 35, 0, 1]]);
+function doppa(v: View) {
+  const D = DOPPA, ALM: P2[] = [[0, 6], [-5, 4.5], [-7, -0.5], [-5, -6], [0, -9.5], [5, -12], [10, -15.5], [8.5, -11], [6.5, -6], [6.5, -0.5], [4, 4.5]], IN = ALM.map(([x, y]): P2 => [x * 0.45 - 0.5, y * 0.45 + 1.5]);
+  const face = (t: number) => D.face(t, -80, v) > 0.15;
+  let over = '';
+  for (const t of [-90, 0, 90, 180]) if (face(t)) over += fill(D.decal(t, -80, ALM.map(([x, y]) => [x * 2, y * 1.05]), v), WHITE) + fill(D.decal(t, -80, IN.map(([x, y]) => [x * 2, y * 1.05]), v), CAP.c) + fill(D.decal(t - 22, -76, [[0, -1.6], [1.6, 0], [0, 1.6], [-1.6, 0]], v), WHITE) + fill(D.decal(t + 22, -78, [[0, -1.6], [1.6, 0], [0, 1.6], [-1.6, 0]], v), WHITE);
+  for (const t of [-45, 45, 135, -135]) over += line(D.line([[t, -72], [t, -89], [t * 0.8, -98], [0, -104]], v), WHITE, 1.8);
+  const band = D.patch([[-180, -66], [180, -66], [180, -73], [-180, -73]], v);
+  return mass([D.outline(v)], CAP, { dx: -4, dy: -3, hi: 0.6, over }) + mass([band], { c: GOLD, sh: '#A8741A', op: 0.45 }, { dx: -2, dy: -2 }) + line(D.ring(() => -69.5, v), '#FFE9A8', 1.2);
 }
 
 export const uyghur: Costume = {
@@ -117,17 +93,17 @@ export const uyghur: Costume = {
     const arm = (i: 0 | 1): Piece[] => [...k.hand(i, { part: 'back' }), ...k.hand(i, { part: 'front' }), k.arm(i, W, ATLAS), cuff(i)];
     return [
       ...k.floor({ rx: 66 }),
-      ...arm(far),
       ankle(far), leg(far), shoe(far), ankle(near), leg(near), shoe(near),
       { name: 'neck', svg: fill(new Lathe([[40, 18, 18], [60, 20, 19]]).outline(v), SKIN.c), on: 'neck', cell: 40 },
-      { name: 'dress', svg: dress, on: F.robe(0.25), deep: deepLathe(B, v), cell: 8, morph: [k.breath(0.02)] },
+      { name: 'dress', svg: dress, on: F.robe(0.25), deep: deepLathe(B, v), cell: 8, morph: [k.breath(0.02), { by: 'tug', d: (_p: V3, x: number, y: number): V3 => { const ky = Math.max(0, Math.min(1, (y - 96) / 56)) * Math.max(0, 1 - Math.max(0, y - 168) / 30), kx = Math.max(0, Math.min(1, (-x - 18) / 50)), w = ky * kx; return [-32 * w * w * (3 - 2 * w), -5 * w, 0]; } }] },
       { name: 'vest', svg: vest, on: (p) => F.trunk(p[1]), deep: (x, y) => deepLathe(VEST, v)(x, y) + 1, cell: 8 },
+      ...arm(far),
       HEAD,
       ...arm(near),
     ];
   },
   head(f, v) {
-    const hole = HOOD.patch(RIM, v), cloth = HOOD.outline(v), shows = v.c > -0.3, D = doppa(v, -5);
+    const hole = HOOD.patch(RIM, v), cloth = HOOD.outline(v), shows = v.c > -0.3, D = doppa(v);
     const under = `<g opacity=".26"><path fill-rule="evenodd" d="M-200,-200H200V200H-200Z${shift(hole, 3, 6)}" fill="#8A3A10"/></g>`;
     const folds = [[[-66, -14], [-64, 18], [-48, 44], [-16, 58], [14, 62]], [[64, 26], [48, 44], [26, 54]], [[150, -14], [156, 20], [150, 54]]].map((p) => HOOD.fold(p as P2[], v, 6));
     const edge = HOOD.patch([...RIM, ...RIM.map(([t, y]) => [t * 1.1, y * 1.07 + 1] as P2).reverse()], v);
@@ -135,9 +111,9 @@ export const uyghur: Costume = {
       { name: 'well', svg: fill(curve(RIM.map(([t, y]) => { const p = HOOD.pt(t, y); return [v.x(p), y] as P2; }), true), '#C46A1C'), deep: () => 20, on: 'head' },
       { name: 'face', svg: (q) => `<g transform="translate(${n(v.s * 5)} 0)">${inside(HEAD_D, bareFace(f, v, q, under))}</g>`, deep: bareDeep(v), on: 'head', cell: 9 },
       { name: 'hood', svg: mass([cloth], SCARF, { dx: -9, dy: -7, cut: shows ? hole : undefined, cast: folds, over: shows && edge ? mass([edge], ATLAS, { dx: -2, dy: -2 }) : '' }), deep: (x: number, y: number) => deepLathe(HOOD, v)(x, Math.max(y, -58)), on: 'head', cell: 9 },
-      { name: 'doppa', svg: D.svg, deep: () => v.z([0, 0, 0]) + 70, on: 'cap', cell: 40 },
+      { name: 'doppa', svg: D, deep: (x: number, y: number) => deepLathe(DOPPA, v)(x, y) + 1, on: 'cap', cell: 12 },
     ];
   },
-  play: { open: 0, loop: 4, base: {}, beats: [], faces: { up: { xp: 'happy', gaze: [0, -0.9], act: { mouth: 'smile' } } }, mood: [[0, 'up']], hands: [[[0, 'pinch']], [[0, 'pinch']]] },
+  play: { open: 0, loop: 4, own(q: Now) { q.p.tug = q.C.tug ?? 1; }, base: { tug: 1 }, beats: [{ at: 0, in: 0.001, feel: 'soft', to: { tug: 1 } }], faces: { up: { xp: 'happy', gaze: [-0.5, 0.8], act: { mouth: 'smile' } } }, mood: [[0, 'up']], hands: [[[0, 'pinch']], [[0, 'open']]] },
 };
 void leaf;
