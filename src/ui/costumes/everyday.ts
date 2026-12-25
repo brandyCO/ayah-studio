@@ -5,15 +5,38 @@
 //  - man, boy: the white thobe, its stand collar and buttoned placket, plain cuffs, brown shoes; the kufi is his own.
 //  - woman, girl: a long abaya in her colour, the hijab as a soft hood round the face falling over the shoulders, the
 //    toes of her shoes under the hem.
-import { Egg, Lathe, View, both, curve, fill, inside, line, mass, oval, poly, shift, type P2, type P3, type Tone } from '../costume3d';
-import { HEAD_D, behindBody, cuffHand, headAt, headOf, headShade, posed, sleeve, type Fig, type HeadPose, type Limb, type StandPose, type Xp } from './common';
+import { Egg, Lathe, View, both, curve, fill, inside, line, mass, oval, poly, shift, tube, type P2, type P3, type Tone } from '../costume3d';
+import { HEAD_D, behindBody, cuffHand, headAt, headOf, headShade, posed, sleeve, type Fig, type HeadPose, type Limb, type Sleeve, type StandPose, type Xp } from './common';
+import { bareFace, dome } from './kit/parts';
+import { HANDS, handArt, type HandName } from './kit/hand';
+import { lit, turned as round } from './kit/stuff';
+import type { Acting } from './suitFace';
+import { COSTUME_KIT } from '../figure';
+import { Bent, type Bend } from './everydayBend';
 
 export interface DayPose extends StandPose {
   xp?: Xp; arms?: [Limb, Limb];
   /** Each foot moved from where it stands, and how far its toes turn out (degrees). */
   feet?: [P3, P3]; toes?: [number, number];
+  /** Each shoe's heel raised (degrees: up on its toe). */ tip?: [number, number];
   /** Taken apart for the skeleton (./everydayRig.ts): what moves by itself, each piece as drawn, without the arms. */
   rig?: Record<string, string>;
+  /** Round two (the costume kit's finish): a drawn line round every part, the light on the cloth, the lit face and the kit's hands. */
+  ink?: boolean; act?: Acting; lid?: number;
+  /** Each hand's shape in the kit (kit/hand.ts HANDS), instead of the one its arm names. */ grip?: [HandName?, HandName?];
+  /** Drawn on the robe, over its cloth and under its shade: (the robe, the view) => svg. */ mark?: (L: Lathe, v: View) => string;
+  /** The body bent (./everydayBend.ts): leaning, sitting, running. */ bend?: Bend;
+  /** Legs of their own (sitting, running): the robe stops at `seat` and each leg is a cloth tube hip, knee, ankle with its shoe. */
+  legs?: [Leg, Leg]; seat?: number;
+  /** All of him moved down (sitting on the floor: the floor stays where it was). */ drop?: number;
+}
+/** A leg in his robe: hip, knee and ankle (standing body space), the shoe's tip raised from flat and turned out (degrees). */
+export interface Leg { h: P3; k: P3; a: P3; toe?: number; yaw?: number }
+/** The views of a pose: the body's, the arms' (carried by the chest when he bends) and the pose with the head moved onto the bent neck. */
+function views(deg: number, o: DayPose): { v: View; va: View; o: DayPose } {
+  if (!o.bend) { const v = new View(deg, o.post); return { v, va: v, o }; }
+  const v = new Bent(deg, o.post, o.bend), va = new Bent(deg, o.post, o.bend, true), up = new View(deg, o.post), [X, Y] = v.at([0, 56, 0]), hd = o.head ?? {};
+  return { v, va, o: { ...o, bow: 0, head: { ...hd, x: (hd.x ?? 0) + X - up.at([0, 56, 0])[0], y: (hd.y ?? 0) + Y - 56, tilt: (hd.tilt ?? 0) + v.turn(60) } } };
 }
 const n = (x: number) => Math.round(x * 100) / 100;
 /** The figure's own cloth and headwear colours (figure.ts CLOTH, HEADC): the same choices, the costume's way of shading. */
@@ -30,6 +53,40 @@ export function tone([c, d]: [string, string]): Tone {
 }
 export const lighter = (t: Tone, k: number): string => `#${[0, 2, 4].map((i) => Math.min(255, Math.round(parseInt(t.c.slice(1 + i, 3 + i), 16) + (255 - parseInt(t.c.slice(1 + i, 3 + i), 16)) * k)).toString(16).padStart(2, '0')).join('')}`;
 export const SHOE: Tone = { c: '#8A5634', sh: '#3B1610', op: 0.42, hi: '#B98058' }, SOLE: Tone = { c: '#5A3320', sh: '#2A0E08', op: 0.4 };
+/** The same cloth with the kit's finish: its lit edge, the light thrown back in its shade, a line round it. */
+export function inked(t: Tone): Tone {
+  if (t.c === '#FFFFFF') return { c: '#FFFDF8', sh: '#5A5FB4', op: 0.36, hi: '#FFFFFF', back: '#CCD0EE', ink: '#2E3166' };
+  const k = (h: string) => [0, 2, 4].map((i) => parseInt(h.slice(1 + i, 3 + i), 16)), hx = (a: number[]) => `#${a.map((x) => Math.max(0, Math.min(255, Math.round(x))).toString(16).padStart(2, '0')).join('')}`;
+  const c = k(t.c), d = k(t.sh);
+  return { ...t, op: Math.max(t.op, 0.45), hi: lighter(t, 0.45), back: hx(c.map((x, i) => x * 0.55 + d[i] * 0.45)), ink: hx(d.map((x) => x * 0.55)) };
+}
+export const SHOE_INK: Tone = { c: '#8A5634', sh: '#36120E', op: 0.48, hi: '#C88C5C', back: '#9C5846', ink: '#2C0E0C' }, SOLE_INK: Tone = { c: '#5A3320', sh: '#2A0E08', op: 0.45, ink: '#22090A' };
+/** Skin with a line round it (the kit's hands): skin 2 is the costume recipe's own. */
+export function skinInk(f: Fig): Tone {
+  if (f.skin === 2) return { c: '#F5B092', sh: '#B4566A', op: 0.55, hi: '#FFD9C2', back: '#EE9C8C', ink: '#6B2A2C' };
+  const [c, sh] = COSTUME_KIT.skin[f.skin]; return inked({ c, sh, op: 0.55 });
+}
+const KIT_HAND: Record<string, HandName> = { fist: 'fist', point: 'point', wave: 'open', palm: 'flat', raise: 'open', cup: 'flat', grip: 'fist', thumb: 'fist', hip: 'hip', heart: 'hip', rest: 'loose', loose: 'loose' };
+/** A cuff and the kit's hand coming out of it (common.ts cuffHand, with ../kit/hand.ts drawing the hand). */
+function kitCuff(v: View, f: Fig, d: number, l: Limb, s: Sleeve, c: { tone: Tone; w: [number, number]; long: number; trim: string; lining: string }, name: HandName): { under: string; over: string; d: string[]; hand: string[] } {
+  const [ux, uy] = s.dir, W = s.wrist, T = (a: number, w: number): P2 => [W[0] + ux * a - uy * w, W[1] + uy * a + ux * w], q = (p: P2) => `${n(p[0])},${n(p[1])}`;
+  const bulge = (w: number) => -2 * s.open * w * 0.8, ring = (a: number, w: number, back = false) => `${back ? '' : `M${q(T(a, -w))}`}Q${q(T(a + bulge(w), 0))} ${q(T(a, back ? -w : w))}`;
+  const band = (a: number, b: number, w0: number, w1: number) => `${ring(a, w0)}L${q(T(b, w1))}${ring(b, w1, true)}Z`;
+  const mouth = (a: number, w: number) => poly(oval(0, 0, Math.abs(s.open) * w * 0.8, w, 40).map(([x, y]) => T(a + x, y)));
+  const way = `M${q(T(0.5, -60))}L${q(T(0.5, -c.w[0]))}${ring(0.5, c.w[0], false).replace(/^M[^Q]*/, '')}L${q(T(0.5, 60))}L${q(T(140, 60))}L${q(T(140, -60))}Z`, faces = s.open > 0.04;
+  const ang = l.ang ?? Math.atan2(uy, ux), side = (d * (v.c < -0.05 ? -1 : 1)) as 1 | -1, h = handArt(HANDS[name as keyof typeof HANDS] ?? HANDS.loose, T(c.long - 8, 0), ang, skinInk(f), side, 0.76);
+  const cuffD = band(-3, c.long, c.w[0], c.w[1]);
+  const inner = (faces ? fill(mouth(c.long, c.w[1]), c.lining) : '') + h.back + h.front + mass([cuffD], c.tone, { dx: -2.6, dy: -2.6 }) + line(ring(c.long - 1.2, c.w[1]), c.trim, 2.8);
+  const D = [cuffD, ...(faces ? [mouth(c.long, c.w[1])] : []), ...h.d];
+  return s.open > -0.1 ? { under: '', over: both([way], inner), d: D, hand: h.d } : { under: both([way], inner), over: '', d: D, hand: h.d };
+}
+/** His kufi in the round: a crocheted dome on a band, a ring of open stitches and five studs, turned with his head (head space). */
+export function kufi(v: View, [c, d]: [string, string]): string {
+  const T = inked(tone([c, d])), D = new Lathe(dome(-81, 43, 56, 53, -2, -2)), B = new Lathe([[-44, 58, 55, 0, -2], [-38.5, 58.8, 55.8, 0, -2], [-33.5, 58.2, 55.2, 0, -2]]);
+  const holes = [[-55, 13, 16]].map(([y, r, m], j) => Array.from({ length: m }, (_, i) => { const t = (i + (j % 2) * 0.5) * (360 / m) - 180; return D.face(t, y, v) < 0.12 ? '' : fill(D.decal(t, y, oval(0, 0, r * 0.22, r * 0.17, 14), v), '#9AA8D2', ' fill-opacity=".4"'); }).join('')).join('');
+  const studs = [-50, -25, 0, 25, 50].map((t) => (D.face(t, -58, v) < 0.15 ? '' : fill(D.decal(t, -58, [[0, -4.2], [4.2, 0], [0, 4.2], [-4.2, 0]], v), T.sh, ' fill-opacity=".7"'))).join('');
+  return mass([D.outline(v)], T, { ...lit(round(D, v, 0.4), 'knit', T), over: holes + studs }) + mass([B.outline(v)], T, { dx: -3, dy: -2.4, over: line(B.ring(() => -38.6, v), T.sh, 1.4, ' stroke-opacity=".5"') });
+}
 export const skinNeck = (f: Fig) => (f.skin > 3 ? '#8E5530' : '#D97F5E');
 
 // ---------- the thobe (man, boy)
@@ -39,16 +96,17 @@ export const THOBE_REST: [Limb, Limb] = [
   { s: [-42, 85, 0], e: [-68, 116, -2], h: [-73, 152, 14] },
   { s: [42, 85, 0], e: [70, 116, -2], h: [75, 152, 12] },
 ];
-function thobe(f: Fig, deg: number, o: DayPose): string {
-  const v = new View(deg, o.post), hv = new View(deg + (o.head?.turn ?? 0)), T = tone(CLOTH[f.outC] ?? CLOTH[0]), front = v.c;
+function thobe(f: Fig, deg: number, o0: DayPose): string {
+  const { v, va, o } = views(deg, o0), hv = new View(deg + (o.head?.turn ?? 0)), T0 = tone(CLOTH[f.outC] ?? CLOTH[0]), T = o.ink ? inked(T0) : T0, front = v.c;
   const foot = o.feet ?? ([[0, 0, 0], [0, 0, 0]] as [P3, P3]), toes = o.toes ?? [8, 8], arms = o.arms ?? THOBE_REST;
   const bow = (y: number, k: number) => (th: number) => y + k * Math.cos(((th + deg) * Math.PI) / 180);
-  const seam = lighter({ ...T, c: T.sh }, 0.35), white = T.c === '#FFFFFF', trim = white ? '#C5D0E6' : seam;
+  const seam = lighter({ ...T, c: T.sh }, 0.35), white = T0.c === '#FFFFFF', trim = white ? '#C5D0E6' : seam;
   // ---- the arms first: they darken what they lie on
   const A = arms.map((l, i) => {
-    const d = i ? 1 : -1, hole = THOBE.patch(oval(90 * d, 81, 27, 14, 72), v), s0 = v.at(l.s);
-    const s = sleeve(v, d, l, T, { w: THOBE_ARM, hand: 17, hole, lit: [poly(oval(s0[0], s0[1] + 2, 23, 23, 28)), hole] });
-    const c = cuffHand(v, f, d, l, s, { tone: T, w: [14.2, 15.4], long: 8, trim, lining: white ? '#E2E8F3' : lighter(T, 0.25) }, THOBE);
+    const d = i ? 1 : -1, hole = THOBE.patch(oval(90 * d, 81, 27, 14, 72), v), s0 = va.at(l.s);
+    const s = sleeve(va, d, l, T, { w: THOBE_ARM, hand: 17, hole, lit: [poly(oval(s0[0], s0[1] + 2, 23, 23, 28)), hole] });
+    const cuff = { tone: T, w: [14.2, 15.4] as [number, number], long: 8, trim, lining: white ? '#E2E8F3' : lighter(T, 0.25) };
+    const c = o.ink ? kitCuff(va, f, d, l, s, cuff, o.grip?.[i] ?? KIT_HAND[l.hand ?? 'rest'] ?? 'loose') : cuffHand(v, f, d, l, s, cuff, THOBE);
     return { ...s, front: [...s.front, ...c.d], shade: s.front, hs: [...c.hand, poly(oval(...s.wrist, 15, 15, 32))], hole, under: c.under, over: c.over, top: !!l.over };
   }).sort((p, q) => p.z - q.z);
   const cast = (x: number, y: number) => A.filter((a) => !a.behind).flatMap((a) => [...a.shade.map((d) => shift(d, x, y)), ...a.hs.map((d) => shift(d, x * 0.5, y * 0.5))]), head0 = headShade(f, v, o, 2, 10);
@@ -56,21 +114,34 @@ function thobe(f: Fig, deg: number, o: DayPose): string {
   const order = [0, 1].sort((a, b) => v.z([a ? 30 : -30, 0, 0]) - v.z([b ? 30 : -30, 0, 0]) || a - b);
   const shoes = order.map((i) => {
     const d = i ? 1 : -1, [X, Y, Z] = foot[i], yaw = d * toes[i], c = Math.cos((yaw * Math.PI) / 180), q = Math.sin((yaw * Math.PI) / 180), P = (x: number, y: number, z: number): P3 => [d * 27 + X + x * c + z * q, y + Y, 6 + Z - x * q + z * c];
-    const e = new Egg(P(0, 207, 12), [17, 9, 26], -4, yaw), sole = new Egg(P(0, 213, 12), [18, 3.6, 27], 0, yaw);
-    const svg = mass([sole.outline(v)], SOLE) + mass([e.outline(v)], SHOE, { dx: -3, dy: -3.4 });
+    const sh = (o.bend?.shin ?? 0) - (o.tip?.[i] ?? 0), e = new Egg(P(0, 207, 12), [17, 9, 26], -4 - sh, yaw), sole = new Egg(P(0, 213, 12), [18, 3.6, 27], -sh, yaw);
+    const svg = o.ink ? mass([sole.outline(v)], SOLE_INK) + mass([e.outline(v)], SHOE_INK, { ...lit(round(e, v, 0.36), 'leather', SHOE_INK, { k: 0.7 }) }) : mass([sole.outline(v)], SOLE) + mass([e.outline(v)], SHOE, { dx: -3, dy: -3.4 });
     if (o.rig) o.rig[`shoe${i}`] = svg;
     return svg;
   }).join('');
+  // ---- legs of their own (sitting, running): cloth tubes in his robe, the far one first, each with its hem and shoe
+  const L = (o.legs ?? []).map((g, i) => {
+    const d = i ? 1 : -1, pts = [g.h, g.k, g.a], w = [21, 17.5, 14.5], D = tube(pts, w, v), yaw = d * (g.yaw ?? 8), toe = g.toe ?? 0;
+    const c = Math.cos((yaw * Math.PI) / 180), q = Math.sin((yaw * Math.PI) / 180), at = (x: number, y: number, z: number): P3 => [g.a[0] + x * c + z * q, g.a[1] + y, g.a[2] - x * q + z * c];
+    const e = new Egg(at(0, 6, 9), [16, 8.5, 24], -4 - toe, yaw), sole = new Egg(at(0, 12, 9), [17, 3.4, 25], -toe, yaw);
+    const shoe = mass([sole.outline(v)], SOLE_INK) + mass([e.outline(v)], SHOE_INK, { ...lit(round(e, v, 0.36), 'leather', SHOE_INK, { k: 0.7 }) });
+    const [ax, ay] = v.at(g.a), [kx, ky] = v.at(g.k), l = Math.hypot(ax - kx, ay - ky) || 1, ux = (ax - kx) / l, uy = (ay - ky) / l;
+    const hem = line(`M${n(ax - uy * 13.5 - ux * 3)},${n(ay + ux * 13.5 - uy * 3)}Q${n(ax + ux * 3)},${n(ay + uy * 3)} ${n(ax + uy * 13.5 - ux * 3)},${n(ay - ux * 13.5 - uy * 3)}`, trim, 2.4);
+    const knee = line(`M${n(kx - uy * 10 + ux * 6)},${n(ky + ux * 10 + uy * 6)}Q${n(kx + ux * 2)},${n(ky + uy * 2)} ${n(kx + uy * 6 + ux * 10)},${n(ky - ux * 6 + uy * 10)}`, T.ink ?? T.sh, 1.6, ' stroke-opacity=".35"');
+    const leg = mass([D], T, { ...lit(round({ pts, w }, v, 0.36), 'cloth', T, { k: 0.8 }), over: knee + hem });
+    return { z: v.z(g.k), back: v.z(g.k) < v.z(g.h) - 6, svg: shoe + leg };
+  }).sort((p, q) => p.z - q.z);
   // ---- the robe: one long cloth from the collar to the ankle, a few long folds where it hangs from the hips
-  const hemY = bow(203, 2.4), robeD = THOBE.outline(v, 52, hemY), folds: string[] = [];
-  for (const [t, y0, y1, b] of [[-150, 140, 198, 5], [-96, 150, 200, -6], [-30, 156, 201, 4], [40, 146, 200, -5], [104, 152, 199, 6], [160, 142, 198, -5]]) folds.push(THOBE.fold([[t, y0], [t + b * 0.5, (y0 + y1) / 2], [t + b, y1]], v, 6));
+  const hemY = o.legs ? (o.seat ?? 156) : bow(203, 2.4), robeD = THOBE.outline(v, 52, hemY), folds: string[] = [];
+  for (const [t, y0, y1, b] of [[-150, 140, 198, 5], [-96, 150, 200, -6], [-30, 156, 201, 4], [40, 146, 200, -5], [104, 152, 199, 6], [160, 142, 198, -5]]) if (!o.legs) folds.push(THOBE.fold([[t, y0], [t + b * 0.5, (y0 + y1) / 2], [t + b, y1]], v, 6));
   // (pulled across the chest by the arm that is raised or crossed: two short folds from the armhole)
   for (const a of A) if (!a.behind && a.top) folds.push(THOBE.fold([[a.z > 0 ? 70 : -70, 92], [a.z > 0 ? 48 : -48, 100], [a.z > 0 ? 30 : -30, 104]], v, 4));
-  const hemLine = line(THOBE.ring(hemY, v), trim, 2.4);
+  const hemLine = o.legs ? '' : line(THOBE.ring(typeof hemY === 'number' ? () => hemY : hemY, v), trim, 2.4);
   // the placket down the front: a seam with three buttons, and the stand collar round the neck
   const placket = THOBE.face(0, 100, v) > 0.05 ? line(THOBE.line([[0, 58], [0, 84], [0, 112], [0, 132]], v), T.c === '#FFFFFF' ? '#B7C4DE' : seam, 2.6)
     + [74, 92, 110].map((y) => fill(THOBE.decal(0, y, oval(0, 0, 2.8, 2.8, 18), v), white ? '#AFBCD8' : seam)).join('') : '';
-  const robe = mass([robeD], T, { dx: -8, dy: -4, cast: [...folds, head0, ...cast(4, 8)], over: placket + hemLine });
+  const light = o.ink ? lit(round(THOBE, v, 0.36), 'cloth', T, { k: 0.8 }) : {};
+  const robe = mass([robeD], T, { dx: -8, dy: -4, ...light, cast: [...folds, head0, ...cast(4, 8)], over: (o.mark?.(THOBE, v) ?? '') + placket + hemLine, marks: o.ink ? fill(folds.join(''), T.ink!, ' fill-opacity=".28"') : undefined });
   const neck = fill(new Lathe([[40, 20, 20], [70, 22, 21]]).outline(v), skinNeck(f));
   const COL = new Lathe([[47, 25.5, 24.5], [58, 29.5, 28], [62, 31.5, 29.5]]), colD = COL.outline(v);
   const collar = mass([colD], T, { dx: -3.5, dy: 0, cast: [head0], over: line(COL.ring(() => 61.2, v), trim, 1.8) });
@@ -78,10 +149,12 @@ function thobe(f: Fig, deg: number, o: DayPose): string {
   if (o.rig) Object.assign(o.rig, { neck, collar, robe: mass([robeD], T, { dx: -8, dy: -4, cast: [...folds.slice(0, 6), head0], over: placket + hemLine }) });
   // ---- together: an arm that starts behind him comes back over him from the elbow on
   const far = A.filter((a) => a.far || a.behind).map((a) => a.under + a.svg + a.over).join('');
-  let s = neck + robe + collar, over = '';
+ let s = neck + robe + collar + L.filter((g) => !g.back).map((g) => g.svg).join(''), over = '';
   for (const a of A) if (!a.behind || !a.far) { const q = a.under + behindBody(a, [robeD]) + a.over; if (a.top) over += q; else s += q; }
   void front;
-  return posed(f, v, o, far, shoes, s, headOf(f, hv.deg, o.xp, o.head), over);
+  const low = o.legs ? L.filter((g) => g.back).map((g) => g.svg).join('') : shoes;
+  const out = posed(f, v, o, far, low, s, o.ink ? bareFace(f.head === 1 ? { ...f, head: 0, hair: 0 } : f, hv, { xp: o.xp ?? 'happy', gaze: o.head?.gaze, lid: o.lid, act: o.act }) + (f.head === 1 ? kufi(hv, HEADC[f.headC] ?? HEADC[0]) : '') : headOf(f, hv.deg, o.xp, o.head), over);
+  return o.drop ? `<g transform="translate(0 ${n(o.drop)})">${out}</g>` : out;
 }
 
 // ---------- the abaya and the hijab (woman, girl)
