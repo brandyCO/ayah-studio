@@ -154,9 +154,9 @@ const beats: Move[] = [
   // (the round: two big heavy steps; on each the hips drop and he holds there low, the shell pressing his head down, then
   // pushes up again; his hands pull on the two straps, one higher than the other, changing at each step)
   { at: T.step, in: 0.2, feel: 'soft', to: { y1: 0, heel1: 0, y0: -30, heel0: 34, roll: 4, py: -8, tall: 1.02, pin0: 1, pin1: 1 } },
-  { at: T.step + 0.22, in: 0.16, feel: 'snap', to: { y0: 0, heel0: 0, x0: -22, roll: -3, py: 20, press: 0.08, tall: 0.93, hh: 16, hp: -18, bend: -6, sbl: 26 } }, ...bob(T.step + 0.28, 1.6),
+  { at: T.step + 0.22, in: 0.16, feel: 'snap', to: { y0: 0, heel0: 0, x0: -8, roll: -3, py: 13, press: 0.08, tall: 0.93, hh: 6, hp: -18, bend: -6, sbl: 26 } }, ...bob(T.step + 0.28, 1.6),
   { at: T.step2, in: 0.22, feel: 'soft', to: { y1: -30, heel1: 34, x1: -8, roll: -4, py: -6, press: 0, tall: 1.02, hh: 2, hp: -4, bend: 0, sbl: 0 } },
-  { at: T.step2 + 0.24, in: 0.16, feel: 'snap', to: { y1: 0, heel1: 0, x1: -24, roll: 3, py: 20, press: 0.08, tall: 0.93, hh: 18, hp: -20, bend: -6, sbl: 26 } }, ...bob(T.step2 + 0.3, 1.8),
+  { at: T.step2 + 0.24, in: 0.16, feel: 'snap', to: { y1: 0, heel1: 0, x1: -6, roll: 3, py: 13, press: 0.08, tall: 0.93, hh: 6, hp: -20, bend: -6, sbl: 26 } }, ...bob(T.step2 + 0.3, 1.8),
   { at: T.step2 + 0.9, in: 0.2, feel: 'soft', to: { py: 6, press: 0.03, tall: 1, hh: 4, hp: -6, bend: 0, roll: 0, x0: -40, pin0: 0, pin1: 0, skf: 0, sbl: 0 } },
   // (he stops; the shell swings on late and pulls him over backwards; he hangs there, arms going round)
   { at: T.swing, in: 0.2, feel: 'soft', to: { px: -6, roll: -4, bend: -4, py: 4, hh: 0, hp: 0, sbr: -6 } },
@@ -232,20 +232,20 @@ export const turtleD: Costume = {
     faces: {
       hide: { xp: 'think', gaze: [0, 0.6], act: { mouth: 'flat' } },
       pop: { xp: 'wow', gaze: [-0.4, -0.3], act: { mouth: 'part' } },
-      haul: { xp: 'think', gaze: [-0.8, -0.05], act: { mouth: 'grit' } },
+      haul: { xp: 'think', gaze: [-0.8, -0.05], act: { mouth: 'flat' } },
       whoa: { xp: 'wow', gaze: [0.2, -0.7], act: { mouth: 'oh' } },
       phew: { xp: 'happy', gaze: [-0.4, 0.2], act: { mouth: 'smile', low: [0.4, 0.4] } },
       peek: { xp: 'wow', gaze: [-0.9, -0.1], act: { mouth: 'flat' } }, peekR: { xp: 'wow', gaze: [0.9, -0.1], act: { mouth: 'flat' } },
       proud: { xp: 'happy', gaze: [-0.5, -0.3], act: { mouth: 'smile' } },
       grinB: { xp: 'happy', gaze: [-0.4, 0], act: { mouth: 'smile' } },
       over: { xp: 'wow', gaze: [-0.35, 0.05], act: { mouth: 'flat', brow: [[0.8, -0.4, 0.7], [0.8, 0.4, 0.7]] } },
-      strain: { xp: 'think', gaze: [-0.5, 0.45], act: { mouth: 'grit', low: [0.3, 0.3] } },
+      strain: { xp: 'think', gaze: [-0.5, 0.45], act: { mouth: 'puff', low: [0.3, 0.3] } },
       slip: { xp: 'wow', gaze: [-0.3, 0.6], act: { mouth: 'part' } },
       grip: { xp: 'think', gaze: [-0.9, 0.1], act: { mouth: 'oh' } },
     },
     mood: [[0, 'hide'], [1.66, 'pop'], [2.1, 'haul'], [T.step + 0.2, 'strain'], [T.step2 - 0.05, 'haul'], [T.step2 + 0.22, 'strain'], [T.step2 + 0.9, 'haul'], [T.back - 0.06, 'whoa'], [T.catch + 0.1, 'grip'], [T.phew + 0.1, 'phew'], [T.hear - 0.04, 'whoa'], [T.rise, 'over'], [T.peek + 0.12, 'peek'], [T.peekR, 'peekR'], [T.grin, 'grinB'], [T.proud, 'proud'], [T.home + 0.1, 'haul']],
     hands: [[[0, 'fist']], [[0, 'fist']]],
-    pins: (t) => { const r = t < OPEN ? 0 : (t - OPEN) % LOOP, k = (u: number) => Math.min(1, Math.max(0, (r - u) / 0.25)), a = k(0.3) - k(1.3), y = (i: number) => 58 + 64 * (i ? 1 - a : a); return [{ on: 'chest', at: [-40, y(0), 26] }, { on: 'chest', at: [44, y(1), 30] }]; },
+    pins: (t) => { const r = t < OPEN ? 0 : (t - OPEN) % LOOP, k = (u: number) => Math.min(1, Math.max(0, (r - u) / 0.25)), a = k(0.3) - k(1.1), y = (i: number) => 74 + 34 * (i ? 1 - a : a); return [{ on: 'chest', at: [-40, y(0), 26] }, { on: 'chest', at: [44, y(1), 30] }]; },
     own(q) {
       const { P, F, C } = q, [cx, gy] = spot(F);
       P.cov = mat(grown(turned(C.shr), C.shs, C.shs), [cx + C.shx, gy - C.shy, 0] as V3);
