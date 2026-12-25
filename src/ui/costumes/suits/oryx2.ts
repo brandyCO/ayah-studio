@@ -10,6 +10,7 @@ import { HANDS, type Shape } from '../kit/hand';
 import { COSTUME_KIT } from '../../figure';
 import { step } from '../kit/steps';
 import { cuffLine, folds, inkArm, lit, stitches, turned } from '../kit/stuff';
+import { HERD, herdAt, herdBones, herdPieces } from './oryxHerd';
 
 const LINE = '#43203A';
 const WHITE: Tone = { c: '#FFF7E9', sh: '#8E6E9E', op: 0.44, hi: '#FFFFFF', back: '#E6CFD8', ink: LINE }, SNOW: Tone = { ...WHITE, c: '#FFFCF4' };
@@ -83,7 +84,7 @@ function coatArt(k: Kit, f: import('../common').Fig) {
   };
 }
 
-/** When things happen. Five flat cut-outs of him march in like a frieze; he stops, the others close up on him, clap, clap; out he comes. Then the show: from the side an oryx has one horn. A butterfly thinks so too and sits down on it. The oryx wants to see it, he wants to be looked at, and the horns are long, and heavy. */
+/** When things happen. Three oryxes cut out of paper go by; the dark one stops, looks at us, rears up, and comes down as him (oryxHerd.ts). Then the show: from the side an oryx has one horn. A butterfly thinks so too and sits down on it. The oryx wants to see it, he wants to be looked at, and the horns are long, and heavy. */
 /** The butterfly, drawn round its own middle: wings of two halves each, on bones of their own, so they can fold. */
 const BLUE: Tone = { c: '#38A6F2', sh: '#173A9C', op: 0.4, hi: '#A9E4FF', ink: '#1C2358', inkW: 1.5 };
 function butterfly(): Piece[] {
@@ -93,8 +94,8 @@ function butterfly(): Piece[] {
   return [{ name: 'wing0', svg: wing(-1), on: 'fly0', cell: 40, placed: true, when }, { name: 'wing1', svg: wing(1), on: 'fly1', cell: 40, placed: true, when }, { name: 'fly', svg: body, on: 'fly', cell: 40, placed: true, when }];
 }
 
-const O = 2.6, LOOP = 8.4, V = 350, STEP = 0.36, ROW = 100;
-const T = { stop: 1.3, fold: [1.5, 1.64], self: 1.68, hint: O + 0.55, one: O + 1.3, sits: O + 1.86, wink: O + 1.94, sees: O + 2.2, back: O + 2.52, drag: O + 2.74, over: O + 3.2, again: O + 3.66, grab: O + 4.14, nose: O + 4.86, look: O + 4.92, let0: O + 5.36, let1: O + 5.82, off: O + 6.4, hush: O + 6.56, sweep: O + 7.2 };
+const O = 2.4, LOOP = 8.4;
+const T = { self: HERD.out, hint: O + 0.55, one: O + 1.3, sits: O + 1.86, wink: O + 1.94, sees: O + 2.2, back: O + 2.52, drag: O + 2.74, over: O + 3.2, again: O + 3.66, grab: O + 4.14, nose: O + 4.86, look: O + 4.92, let0: O + 5.36, let1: O + 5.82, off: O + 6.4, hush: O + 6.56, sweep: O + 7.2 };
 /** Where the butterfly is, from when on, and how long it takes to get there: a place in the picture, the tip of his horns, the oryx's nose. */
 const FLIGHT: [number, P2 | 'horn' | 'nose', number][] = [[0, [420, -330], 0.01], [T.one - 0.36, [140, -296], 0.62], [T.sits - 0.36, 'horn', 0.36], [T.back + 0.02, [150, -236], 0.24], [T.drag + 0.02, [214, -190], 0.3], [T.over - 0.2, [0, -300], 0.2], [T.over, [-212, -196], 0.26], [T.again - 0.22, [-20, -306], 0.22], [T.again, [226, -170], 0.26], [T.grab + 0.1, [150, -230], 0.4], [T.nose - 0.36, 'nose', 0.36], [T.off, [-190, -250], 0.36], [T.off + 0.36, [-440, -350], 0.6]];
 const SITS: [number, number][] = [[T.sits, T.back + 0.02], [T.nose, T.off]];
@@ -105,19 +106,20 @@ const SIDE: Pose = { hy: -40, twist: -15, one: 1, hp: 4, hr: 2, bend: -2 }, FRON
 /** The horns go first, his head after them, his back, his hips: they pull, he follows. */
 const PULLED = { hr: 0.03, bend2: 0.05, bend: 0.07, roll: 0.08, px: 0.1, a0: 0.05, a1: 0.05, b0: 0.1, b1: 0.1 };
 const beats: Move[] = [
-  { at: 0.001, in: 0.001, to: { ...SIDE, tall: 1.03, ears: 0.6 } },
-  // ---- they squeeze him as they arrive, and out he pops
-  { at: T.stop - 0.03, in: 0.12, feel: 'pop', to: { press: 0.05, bend: 2, hp: -2 } }, { at: T.stop + 0.12, in: 0.12, to: { press: 0.02, bend: 0 } },
-  { at: T.self - 0.02, in: 0.08, to: { press: 0.12, hh: 5, s0: 5, s1: 5 } },
-  { at: T.self + 0.06, in: 0.12, feel: 'pop', to: { ...FRONT(), press: -0.07, hh: -6, hp: 11, s0: -5, s1: -4, tall: 1.07, up: 16, ears: 1, bend: -5, a0: 196, u0: 54, b0: 232, f0: 50, a1: -18, u1: 54, b1: -52, f1: 50, heel0: 10, heel1: 6, lid: 0, pin1: 0 } },
-  { at: T.self + 0.3, in: 0.1, feel: 'soft', to: { up: 0, press: 0.09, hh: 3, hp: -3, tall: 0.97, py: 6, heel0: 0, heel1: 0, s0: 2, s1: 2, bend: 3 } }, { at: T.self + 0.46, in: 0.26, feel: 'pop', lag: { b0: 0.06, b1: 0.05 }, to: 'rest' },
+  // ---- (not seen yet: gathered up in the air, as the oryx is that he comes out of)
+  { at: 0.001, in: 0.001, to: { up: 26, px: -4, roll: -4, press: -0.05, tall: 1.05, hp: 10, hr: -5, hh: -4, ears: 1, bend: -5, lid: 0, a0: 196, u0: 48, b0: 108, f0: 40, w0: -20, a1: -14, u1: 48, b1: 74, f1: 40, w1: 20, y0: -16, y1: -8, heel0: 26, heel1: 20, pin1: 0 } },
+  // ---- down he comes, his arms wide; all his weight once, and there he stands and lets himself be looked at
+  { at: T.self + 0.01, in: 0.1, feel: 'soft', lag: { b0: 0.03, b1: 0.03 }, to: { up: 0, a0: 200, u0: 54, b0: 226, f0: 50, w0: 0, a1: -20, u1: 54, b1: -46, f1: 50, w1: 0, y0: 0, y1: 0, heel0: 0, heel1: 0, x0: -8, x1: 8 } },
+  { at: T.self + 0.1, in: 0.07, feel: 'soft', to: { press: 0.13, py: 12, tall: 0.95, hh: 6, hp: -5, s0: 4, s1: 4, bend: 4, roll: 0, px: 0, a0: 190, a1: -10 } },
+  { at: T.self + 0.2, in: 0.18, feel: 'pop', lag: { b0: 0.04, b1: 0.04 }, to: { press: -0.02, py: -2, tall: 1.04, hh: -3, hp: 8, hr: -4, s0: -4, s1: -4, bend: -5, bend2: -3, a0: 200, b0: 232, a1: -20, b1: -54 } },
+  { at: T.self + 0.62, in: 0.26, feel: 'pop', lag: { b0: 0.06, b1: 0.05 }, to: 'rest' },
   // ---- "watch": onto his front foot, close to us, one finger up; the oryx looks down at him
   { at: T.hint - 0.08, in: 0.12, feel: 'soft', to: { press: 0.04, py: 4, hp: -5, bend: 3 } },
   { at: T.hint + 0.08, in: 0.2, feel: 'pop', lag: { b1: 0.05, w1: 0.09, b0: 0.04 }, to: { px: -24, py: 4, roll: -7, bend: 6, bend2: 4, press: 0, hy: 14, hr: -7, hp: -3, twist: 8, x1: 4, y1: -6, heel1: 38, a0: 128, u0: 48, b0: 192, f0: 44, w0: 0, a1: 34, u1: 50, b1: 278, f1: 48, w1: 0, s1: -4, pin1: 0 } },
   { at: T.hint + 0.3, in: 0.2, feel: 'soft', to: { cn: -12, ct: -6, lid: 0.14 } }, { at: T.hint + 0.4, in: 0.1, feel: 'pop', to: { b1: 268, hp: 2 } },
   // ---- from the side: feet together, chin up, very still; the horns close like a pair of scissors, and the oryx knows it
   ...step(1, T.one - 0.06, -14, { in: 0.2, lift: 16 }), ...step(0, T.one + 0.06, 24, { in: 0.2, lift: 18 }), { at: T.one - 0.1, in: 0.1, to: { bend: 8, hp: -8, press: 0.04, cn: 0, ct: 0 } },
-  { at: T.one, in: 0.17, feel: 'pop', lag: { one: 0.05, b1: 0.06, w1: 0.1 }, to: { ...SIDE, px: 4, py: -4, roll: 0, twist: -12, hp: 7, hr: 4, bend: -5, bend2: -3, press: -0.02, tall: 1.09, a0: 158, u0: 52, b0: 206, f0: 48, w0: -14, a1: RESTING.a1, u1: RESTING.u1, b1: RESTING.b1, f1: RESTING.f1, pin1: 1, s0: -3, s1: -5 } },
+  { at: T.one, in: 0.17, feel: 'pop', lag: { one: 0.05, b1: 0.06, w1: 0.1 }, to: { ...SIDE, px: 4, py: -4, roll: 0, twist: -4, hp: 7, hr: 4, bend: -5, bend2: -3, press: -0.02, tall: 1.09, a0: 158, u0: 52, b0: 206, f0: 48, w0: -14, a1: RESTING.a1, u1: RESTING.u1, b1: RESTING.b1, f1: RESTING.f1, pin1: 1, s0: -3, s1: -5 } },
   { at: T.one + 0.16, in: 0.3, feel: 'soft', to: { ct: 10, lid: 1, ears: -0.5 } }, { at: T.wink - 0.1, in: 0.4, feel: 'drift', to: { hp: 9, b0: 211 } },
   // ---- something sat down on them. One eye opens, both ears go up: a butterfly!
   { at: T.sits, in: 0.1, feel: 'soft', to: { sway: -0.5 } }, { at: T.sits + 0.1, in: 0.2, feel: 'soft', to: { sway: 0 } }, { at: T.sees, in: 0.12, feel: 'pop', to: { lid: 0, ears: 1, ct: 17 } },
@@ -166,7 +168,7 @@ function close(q: Now) {
 }
 
 export const oryx2: Costume = {
-  id: 'oryx2', who: { body: 0, skin: 3, hair: 1, head: 0, beard: 1 }, stance: STANCE, heads: [-34, 0], swaps: [-19], flat: ['#43293A', '#E0784A', '#E0784A', '#FFF8EC', '#FFF8EC'],
+  id: 'oryx2', who: { body: 0, skin: 3, hair: 1, head: 0, beard: 1 }, stance: STANCE, heads: [-34, 0], swaps: [-19], flat: ['#43293A'],
   chains(F) {
     const B = (...p: P3[]) => F.body(...p).map(flat), H = (...p: P3[]) => F.inHead(...p).map(flat);
     return {
@@ -176,7 +178,7 @@ export const oryx2: Costume = {
       horn0: { on: 'root0', s: { pts: H(...HORNS[0]), firm: [90, 70], keep: 0.45, most: 0.075 } }, horn1: { on: 'root1', s: { pts: H(...HORNS[1]), firm: [90, 70], keep: 0.45, most: 0.075 } },
     };
   },
-  own: (F) => { const [e0, e1, r0, r1] = F.inHead([-28, -112, -2], [28, -112, -2], HORNS[0][0], HORNS[1][0]).map(flat); return { ...Object.fromEntries(['fly', 'fly0', 'fly1'].map((id) => [id, { on: 'world', at: [0, 0, 0] as V3 }])), crown: { on: 'head', at: flat(F.inHead([0, -98, -4])[0]) as V3 }, root0: { on: 'head', at: r0 as V3 }, root1: { on: 'head', at: r1 as V3 }, ear0: { on: 'head', at: e0 as V3 }, ear1: { on: 'head', at: e1 as V3 } }; },
+  own: (F) => { const [e0, e1, r0, r1] = F.inHead([-28, -112, -2], [28, -112, -2], HORNS[0][0], HORNS[1][0]).map(flat); return { ...herdBones(), ...Object.fromEntries(['fly', 'fly0', 'fly1'].map((id) => [id, { on: 'world', at: [0, 0, 0] as V3 }])), crown: { on: 'head', at: flat(F.inHead([0, -98, -4])[0]) as V3 }, root0: { on: 'head', at: r0 as V3 }, root1: { on: 'head', at: r1 as V3 }, ear0: { on: 'head', at: e0 as V3 }, ear1: { on: 'head', at: e1 as V3 } }; },
   body(f, F, k) {
     const v = F.view, L = legTube([19, 17.6, 14.2, 11.8, 10.8]), legs = F.pose.legs, near = F.near, far = F.far, torso = TORSO.outline(v), C = coatArt(k, f), H = ([0, 1] as const).map((i) => hoof(k, i, HOOF, '#8A6A8C', { long: 1.3, split: '#120818', shine: true, round: true })), trunk = (p: V3) => F.trunk(p[1]), B = turned(TORSO, v, 0.36), head = headShade(f, v, F.pose, 3, 14);
     const leg = (i: 0 | 1): Piece[] => {
@@ -203,10 +205,12 @@ export const oryx2: Costume = {
       { name: 'flap', svg: C.tail, deep: deepLathe(COAT, v, 0.84), on: partly(k, 'flap1', trunk, 118, 168), cell: 7 },
       { name: 'coat', svg: C.body, deep: deepLathe(COAT, v, 0.84), on: trunk, morph: [k.breath()], cell: 7 },
       k.hang('tie', fold2([[5, 87, 50], [12, 98, 53], [15, 108, 51]], 8.4) + fold2([[0, 87, 52], [-3, 101, 56], [-3, 115, 54]], 10), { cell: 8 }), { name: 'knot', svg: mass([knot], CLAY, { dx: -6, dy: -4, cast: [head], marks: folds([[[c0[0] + 15, c0[1] - 6], [c0[0] + 7, c0[1] - 2], [c0[0] + 3, c0[1] + 1]], [[c0[0] - 16, c0[1] - 6], [c0[0] - 9, c0[1] - 3], [c0[0] - 6, c0[1]]]], CLAY.ink!, 2.4) }) + pin, on: trunk, cell: 12 },
-      ...sleeve(far), ...sleeve(near), HEAD, ...k.hand(near, { k: 1, shapes: { hold: HOLD }, tone }), cuff(near), ...k.hand(far, { k: 0.96, tone }), cuff(far), ...butterfly(),
+      ...sleeve(far), ...sleeve(near), HEAD, ...k.hand(near, { k: 1, shapes: { hold: HOLD }, tone }), cuff(near), ...k.hand(far, { k: 0.96, tone }), cuff(far), ...butterfly(), ...herdPieces(),
     ];
   },
   head(f, v, k, s) {
+    // (from the side the oryx is all profile; he himself looks round at us a little under it)
+    const u = s ? v : new View(v.deg + 16);
     const at = v.at.bind(v), z = (p: P3) => v.z(p), skull = [SKULL, CHEEK].map((e) => e.outline(v)), muz = tube(BRIDGE.pts, BRIDGE.w, v, 9), nose = NOSE.outline(v), order = z([-10, 0, 0]) > z([10, 0, 0]) ? [1, 0] as const : [0, 1] as const;
     const horn = (i: 0 | 1): Art => k.hang(`horn${i}`, hornArt(v, HORNS[i]), { cell: 8, box: [-140, -280, 280, 200], deep: (_, y) => { const [a, b] = [z(HORNS[i][0]), z(HORNS[i][5])]; return mix(a, b, Math.min(1, Math.max(0, (HORNS[i][0][1] - y) / 144))); } });
     // (long leaves, held out to the sides, dark at the tip)
@@ -216,13 +220,13 @@ export const oryx2: Costume = {
     const spade = fill(SKULL.decal([0, -0.5, 0.86], soften([[0, 23], [-7, 10], [-15, -6], [-17, -20], [-9, -30], [9, -30], [17, -20], [15, -6], [7, 10], [0, 23]], 7), v), COAL.c), band = [-1, 1].map((d) => fill(CHEEK.decal([d * 0.78, 0.1, 0.62], soften([[-7, -36], [-12, -16], [-11, 4], [-3, 24], [7, 34], [13, 18], [13, -6], [8, -26], [3, -36]].map(([x, y]): P2 => [d * x, y]), 6), v), COAL.c)).join('');
     const nostril = [-1, 1].map((d) => fill(NOSE.decal([d * 0.44, 0.24, 0.86], oval(0, 0, 2.3, 3.3, 24, d * 32), v), INK)).join(''), pad = fill(NOSE.decal([0, 0.3, 0.95], soften([[-12, -5], [-6, -9.5], [6, -9.5], [12, -5], [8, 3], [0, 9], [-8, 3], [-12, -5]], 7), v), COAL.c), lip = line(NOSE.line([0, 0.72, 0.69], soften([[-13, -3], [-7, 1], [0, -1], [7, 1], [13, -3]], 6), v), INK, 2);
     // (the stripe goes on down the hood on both sides of his own face, and ends in a point under his jaw)
-    const about = (y: number, x: number) => (Math.asin(Math.max(-1, Math.min(1, x / SHELL.at(y).a))) * 180) / Math.PI, IN: P2[] = [[-108, 14], [-92, 30], [-72, 42], [-50, 47], [-26, 55.5], [4, 60], [30, 54], [46, 44]], OUT: P2[] = [[60, 30], [46, 50], [26, 63], [0, 66.6], [-26, 65.4], [-52, 60], [-74, 54], [-92, 45], [-108, 27]], cheek = [-1, 1].map((d) => SHELL.patch(soften([...IN, ...OUT, IN[0]].map(([y, x]): P2 => [d * about(y, x), y]), 6), v));
-    const T = turned(SHELL, v, 0.36), M = turned(BRIDGE, v, 0.34), K = turned(CHEEK, v, 0.36), ruff = SHELL.outline(v, undefined, LOCKS), [well, own, hood] = HOOD.pieces(f, v, { outline: [ruff], cast: [shift(muz, 3, 13), shift(nose, 3, 15), shift(skull.join(''), 6, 9)], rimCast: [shift(nose, 3, 15), shift(muz, 3, 12)], paint: lit(T, 'coat', WHITE, { k: 0.6 }) });
+    const about = (y: number, x: number) => (Math.asin(Math.max(-1, Math.min(1, x / SHELL.at(y).a))) * 180) / Math.PI, IN: P2[] = [[-108, 14], [-92, 30], [-72, 42], [-50, 47], [-26, 55.5], [4, 60], [30, 54], [46, 44]], OUT: P2[] = [[60, 30], [46, 50], [26, 63], [0, 66.6], [-26, 65.4], [-52, 60], [-74, 54], [-92, 45], [-108, 27]], cheek = [-1, 1].map((d) => SHELL.patch(soften([...IN, ...OUT, IN[0]].map(([y, x]): P2 => [d * about(y, x), y]), 6), u));
+    const T = turned(SHELL, u, 0.36), M = turned(BRIDGE, v, 0.34), K = turned(CHEEK, v, 0.36), ruff = SHELL.outline(u, undefined, LOCKS), [well, own, hood] = HOOD.pieces(f, u, { outline: [ruff], cast: [shift(muz, 3, 13), shift(nose, 3, 15), shift(skull.join(''), 6, 9)], rimCast: [shift(nose, 3, 15), shift(muz, 3, 12)], paint: lit(T, 'coat', WHITE, { k: 0.6 }) });
     // (how far forward each place of its face is: along the nose as far as the nose is there, so that all of it turns as one)
     const N = Array.from({ length: 25 }, (_, j) => { const p = onNose(j / 24, 0), a = at(onNose(j / 24, 0)), b = at(onNose(j / 24, 180)); return { at: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], z: z(p) }; }), egg = deepEgg([0, -108, 16], [30, 28, 36], v), face = (x: number, y: number) => { const m = N.reduce((q, n, j) => { const d = Math.hypot(x - n.at[0], y - n.at[1]); return d < q.d ? { d, j } : q; }, { d: 1e9, j: 0 }), u = Math.min(1, m.j / 8); return mix(egg(x, y), N[m.j].z, u); };
     const whole = mass([...skull, muz, nose], WHITE, { ...lit(M, 'coat', WHITE, { k: 0.5 }), dark: [M.dark, K.dark], over: band + spade + saddle + pad, dusk: [0.6, 0.55, 0.65] }) + nostril + lip, over = tube(BRIDGE.pts.slice(1).map(([x, y, q]): P3 => [x, y - 6, q]), BRIDGE.w.slice(1).map((w) => w * 0.8), v, 9);
     return [
-      horn(order[0]), horn(order[1]), ear(order[0]), well, own, { ...(hood as Art), cell: 7.5 }, { name: 'cheeks', svg: mass(cheek, { ...COAL, ink: undefined }, { ...lit(T, 'coat', COAL, { k: 0.5 }), cut: HOOD.roll(v) }), deep: HOOD.deep(v), on: 'head', cell: 9 }, ear(order[1]),
+      horn(order[0]), horn(order[1]), ear(order[0]), well, own, { ...(hood as Art), cell: 7.5 }, { name: 'cheeks', svg: mass(cheek, { ...COAL, ink: undefined }, { ...lit(T, 'coat', COAL, { k: 0.5 }), cut: HOOD.roll(u) }), deep: HOOD.deep(u), on: 'head', cell: 9 }, ear(order[1]),
       { name: 'crown', svg: whole, deep: face, on: 'crown', cell: 9 }, ...hoodEye(EYE, order[0], v, k, s),
       // (its nose once more, over the eye on the far side)
       { name: 'muzzle', svg: patched(over, whole), deep: face, on: 'crown', cell: 9 }, ...hoodEye(EYE, order[1], v, k, s),
@@ -231,22 +235,15 @@ export const oryx2: Costume = {
   play: {
     open: O, loop: LOOP, base: { lid: 0.28, py: -6, one: 0, sway: 0, ears: 0, tug: 0, cn: 0, ct: 0 }, beats, lag: { one: 0.02, sway: 0.03, ears: 0.06, tug: 0, cn: 0.03 }, breaths: 3,
     faces: {
-      calm: { xp: 'happy', gaze: [0.45, -0.1], act: { mouth: 'smile' } }, march: { xp: 'think', gaze: [0.35, -0.25], act: { mouth: 'smile' } }, there: { xp: 'excited', gaze: [0.3, 0], act: { mouth: 'cheer' } }, hint: { xp: 'happy', gaze: [0.6, 0.1], act: { mouth: 'part' } },
+      calm: { xp: 'happy', gaze: [0.45, -0.1], act: { mouth: 'smile' } }, there: { xp: 'excited', gaze: [0.3, 0], act: { mouth: 'cheer' } }, hint: { xp: 'happy', gaze: [0.6, 0.1], act: { mouth: 'part' } },
       side: { xp: 'think', gaze: [-0.6, -0.2], act: { mouth: 'flat', lids: { l: [0.3, 0.3], r: [0.3, 0.3] } } }, us: { xp: 'happy', gaze: [0.95, 0], act: { mouth: 'part' } }, wink: { xp: 'happy', gaze: [0.95, 0], act: { mouth: 'cheer', lids: { l: [0, 0], r: [0.72, 0.72], arch: 0.5, shut: true } } },
       whoa: { xp: 'wow', gaze: [0.7, -0.8], act: { mouth: 'gasp' } }, help: { xp: 'wow', gaze: [-0.7, 0.5], act: { mouth: 'worry' } }, no: { xp: 'wow', gaze: [0.8, 0.3], act: { mouth: 'gasp' } }, bite: { xp: 'happy', gaze: [0, 0], act: { mouth: 'grit', lids: { l: [0.86, 0.86], r: [0.86, 0.86], arch: -0.3, shut: true } } },
       still: { xp: 'wow', gaze: [0.4, 0.1], act: { mouth: 'grit' } }, look: { xp: 'wow', gaze: [0.1, -0.98], act: { mouth: 'oh' } }, care: { xp: 'think', gaze: [0, -0.98], act: { mouth: 'pout' } }, caught: { xp: 'wow', gaze: [0.95, 0.05], act: { mouth: 'flat' } }, ahem: { xp: 'happy', gaze: [0, 0], act: { mouth: 'blow', lids: { l: [0.62, 0.62], r: [0.62, 0.62], arch: -0.32, shut: true } } },
       again: { xp: 'happy', gaze: [0.3, -0.98], act: { mouth: 'side' } },
     },
-    mood: [[0, 'march'], [T.self + 0.05, 'there'], [O - 0.36, 'there/shut'], [O - 0.3, 'calm'], [T.hint, 'calm/shut'], [T.hint + 0.06, 'hint'], [T.one, 'hint/half'], [T.one + 0.08, 'side'], [T.wink - 0.22, 'us'], [T.wink, 'wink'], [T.wink + 0.28, 'us'], [T.back + 0.02, 'whoa'], [T.over + 0.05, 'help'], [T.again + 0.05, 'no'], [T.grab - 0.03, 'bite'], [T.grab + 0.54, 'still'], [T.look, 'still/shut'], [T.look + 0.05, 'look'], [T.let0 + 0.06, 'care'], [T.off + 0.02, 'care/shut'], [T.off + 0.08, 'caught'], [T.hush + 0.02, 'caught/half'], [T.hush + 0.07, 'ahem'], [T.sweep, 'ahem/half'], [T.sweep + 0.06, 'calm']],
-    hands: [[[0, 'fist'], [T.self + 0.04, 'open'], [T.self + 0.5, 'flat'], [T.one, 'flat'], [T.back + 0.1, 'open'], [T.grab - 0.05, 'on'], [T.let0 + 0.06, 'open'], [T.hush, 'fist'], [T.sweep + 0.04, 'flat']], [[0, 'fist'], [T.self + 0.04, 'open'], [T.self + 0.48, 'hold'], [T.hint + 0.05, 'point'], [T.one - 0.02, 'hold'], [T.back + 0.08, 'open'], [T.grab - 0.05, 'on'], [T.let1 + 0.06, 'open'], [T.hush + 0.02, 'hold']]],
+    mood: [[0, 'there'], [T.self + 0.58, 'there/shut'], [T.self + 0.64, 'calm'], [T.hint, 'calm/shut'], [T.hint + 0.06, 'hint'], [T.one, 'hint/half'], [T.one + 0.08, 'side'], [T.wink - 0.22, 'us'], [T.wink, 'wink'], [T.wink + 0.28, 'us'], [T.back + 0.02, 'whoa'], [T.over + 0.05, 'help'], [T.again + 0.05, 'no'], [T.grab - 0.03, 'bite'], [T.grab + 0.54, 'still'], [T.look, 'still/shut'], [T.look + 0.05, 'look'], [T.let0 + 0.06, 'care'], [T.off + 0.02, 'care/shut'], [T.off + 0.08, 'caught'], [T.hush + 0.02, 'caught/half'], [T.hush + 0.07, 'ahem'], [T.sweep, 'ahem/half'], [T.sweep + 0.06, 'calm']],
+    hands: [[[0, 'fist'], [T.self + 0.05, 'open'], [T.self + 0.7, 'flat'], [T.one, 'flat'], [T.back + 0.1, 'open'], [T.grab - 0.05, 'on'], [T.let0 + 0.06, 'open'], [T.hush, 'fist'], [T.sweep + 0.04, 'flat']], [[0, 'fist'], [T.self + 0.05, 'open'], [T.self + 0.68, 'hold'], [T.hint + 0.05, 'point'], [T.one - 0.02, 'hold'], [T.back + 0.08, 'open'], [T.grab - 0.05, 'on'], [T.let1 + 0.06, 'open'], [T.hush + 0.02, 'hold']]],
     play({ t, C }) {
-      // ---- they come in step, their feet staying where they are put
-      if (t < T.stop + 0.2) {
-        C.go = V * Math.max(0, T.stop - t); const on = 1 - soft((t - T.stop + 0.06) / 0.2), S = V * STEP * 0.56;
-        for (const i of [0, 1] as const) { const u = (((t - T.stop) / STEP + (i ? 0.62 : 0.12)) % 1 + 1) % 1, w = (u - 0.56) / 0.44, x = u < 0.56 ? S * (u / 0.56 - 0.5) : S * (0.5 - soft(w)), lift = u < 0.56 ? 0 : Math.sin(Math.PI * w); C[`x${i}`] += on * (x + (i ? -20 : 44)); C[`y${i}`] -= on * 30 * lift; C[`heel${i}`] += on * ((i ? 0 : 16) + (u < 0.4 ? 0 : u < 0.56 ? ((u - 0.4) / 0.16) * 24 : 24 * (1 - w) + 10 * lift)); }
-        const a = ((t - T.stop) / STEP) * 4 * Math.PI; C.py += on * 3.4 * Math.cos(a + 0.6); C.hp += on * 3 * Math.sin(a); C.roll += on * 2.4 * Math.cos(a / 2); C.a0 += on * 7 * Math.sin(a / 2); C.s1 += on * 3 * Math.cos(a / 2);
-      }
-      T.fold.forEach((h, i) => { const u = t - h; if (u > 0 && u < 0.4) C.press -= (0.05 + 0.05 * i) * Math.exp(-u * 12) * Math.sin(Math.min(1, u / 0.05) * Math.PI / 2); });
       // ---- he holds on with all he has; then holds his breath
       const go = (n: number, h = 0) => Math.sin(((t * 2 * Math.PI) / LOOP) * n + h), held = soft((t - T.grab) / 0.06) * (1 - soft((t - T.grab - 0.1) / 0.6)); C.px += held * go(170) * 1.6; C.hr += held * go(170, 1) * 1.6; C.s0 += held * go(170, 2) * 1.4; C.s1 += held * go(170, 3) * 1.4;
       const care = soft((t - T.let0 - 0.1) / 0.2) * (1 - soft((t - T.off) / 0.1)); C.b0 += care * go(33) * 2.2; C.b1 += care * go(37, 1) * 2.2 * soft((t - T.let1) / 0.2); C.px += care * go(17) * 1.4;
@@ -264,12 +261,9 @@ export const oryx2: Costume = {
     own(q) {
       close(q);
       const { t, p } = q;
-      // (two before him and two behind: the outer ones into the inner ones, all of them into him)
-      const near = (h: number) => { const u = Math.min(1, Math.max(0, 1 - (h - t) / 0.13)); return u * u; }, left = 2 - near(T.fold[0]) - near(T.fold[1]);
-      for (let i = 0; i < 4; i++) p[`echo${i + 1}`] = t < T.fold[1] ? ((i % 2 ? 1 : -1) * ROW * Math.min(1 + (i >> 1), left)) / 10 : 0;
-      // (their one colour runs off him from the tips of the horns down)
-      const run = (t - T.self - 0.08) / 0.32; p.flat = t < T.self + 0.42 ? 1 : 0; p.dye = run <= 0 ? -99 : mix(-28, 23, run * run * (3 - 2 * run));
-      watch(q, [[0, 1], [T.self + 0.1, 2], [O - 0.2, 1], [T.hint + 0.34, 0], [T.one, 1], [T.sees, 2], [T.drag - 0.1, 3], [T.over - 0.12, 0], [T.again - 0.12, 3], [T.grab + 0.3, 3], [T.nose - 0.2, 0], [T.sweep + 0.3, 1]], [O - 0.24, T.hint + 0.28, T.grab + 0.6, T.sweep + 0.2]);
+      // (the oryx's one colour runs off him from the tips of the horns down, as his feet touch the floor)
+      const run = (t - T.self - 0.08) / 0.22; p.flat = t >= T.self && t < T.self + 0.31 ? 1 : 0; p.dye = run <= 0 ? -99 : mix(-28, 23, run * (2 - run)); herdAt(q);
+      watch(q, [[0, 2], [T.self + 0.7, 1], [T.hint + 0.34, 0], [T.one, 1], [T.sees, 2], [T.drag - 0.1, 3], [T.over - 0.12, 0], [T.again - 0.12, 3], [T.grab + 0.3, 3], [T.nose - 0.2, 0], [T.sweep + 0.3, 1]], [T.self + 0.61, T.hint + 0.28, T.grab + 0.6, T.sweep + 0.2]);
       // ---- the butterfly: from place to place in arcs, down on a thing that moves, its wings beating in the air and slowly opening and closing where it sits
       const { P, K, F } = q, tip = K.horn1.m.length - 1, spots = { horn: place(K.horn1.m[tip] as unknown as Mat, K.horn1.s.pts[tip], K.horn1.s.pts[tip + 1]), nose: place(P.crown, F.rests.crown, F.inHead([0, -91, 113])[0]) }, spot = (w: P2 | 'horn' | 'nose'): V3 => (typeof w === 'string' ? add(spots[w], [0, -9, 0]) : [w[0], w[1], 0]);
       let at = spot(FLIGHT[0][1]), fly = at; for (const [from, to, d] of FLIGHT.slice(1)) { if (t < from) break; const u = soft((t - from) / d), g = spot(to); fly = [0, 1, 2].map((r) => at[r] + (g[r] - at[r]) * u) as V3; fly[1] -= 16 * Math.sin(Math.PI * u) * (typeof to === 'string' ? 1 : 0.4); at = g; if (u < 1) at = fly; }
