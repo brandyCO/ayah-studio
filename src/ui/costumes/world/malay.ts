@@ -118,7 +118,7 @@ const WAIT: Pose = { a0: 198, b0: 258, f0: 40, w0: -10, hp: 14, hy: -4, hh: -4, 
 const SHOCK: Pose = { a0: 196, b0: 214, f0: 44, w0: 10, px: -10, x0: -30, x1: -4, hp: 10, hr: -6, hy: -14, hh: -6, tall: 1.07, py: -8, press: -0.03, bend: -5, bend2: -6, a1: -10, b1: 300, f1: 40, s1: -8, roll: -2, heel0: 10, heel1: 10 };
 /** Reaching up with his left hand to the drooping tip. */
 /** His near arm hangs low, out to the side: clear of the hat and of the lap. */
-const LOW0: Pose = { a0: 160, b0: 20, u0: 56, f0: 28, w0: 0, s0: 2 };
+const LOW0: Pose = { a0: 172, b0: 56, u0: 58, f0: 26, w0: 0, s0: 2 };
 const PINCH: Pose = { ...LOW0, px: 0, x0: 0, x1: 0, a1: -30, b1: 286, u1: 54, f1: 46, s1: -10, hy: -8, hr: 6, hp: 4, tall: 1.03, py: -3, roll: 2, heel0: 0, heel1: 0 };
 const PUSHED: Pose = { a1: -58, b1: 264, u1: 54, f1: 47, s1: -14, hy: -4, hr: 2, hp: 8, tall: 1.06, py: -6 };
 /** Bigger: it has done it again. */
@@ -185,6 +185,8 @@ export const malay: Costume = {
     // ---- trousers: two straight emerald tubes
     const L = [0, 1].map((i) => legOf(i ? 1 : -1, legs[i][2]));
     const leg = (i: 0 | 1): Piece => ({ name: `leg${i}`, svg: mass([L[i].outline(v)], TROUSER, { dx: -8, dy: -4, cast: [L[i].fold([[(i ? 1 : -1) * 20, 172], [(i ? 1 : -1) * 26, 186], [(i ? 1 : -1) * 18, 198]], v, 4)] }), on: F.bag(i), deep: deepLathe(L[i], v), cell: 7 });
+    // ---- the ankle: a short skin column from inside the trouser hem down into the sandal, carried by the foot, so no gap shows
+    const ankle = (i: 0 | 1): Piece => { const d = i ? 1 : -1, a = legs[i][2], cx = a[0] + d * 3; return { ...k.foot(i, fill(new Lathe([[184, 8, 8, cx, a[2]], [207, 8.5, 8.5, cx, a[2]]]).outline(v), SKIN.sh)), name: `ankle${i}` }; };
     // ---- capal: open leather sandals, a strap over the instep
     const shoe = (i: 0 | 1): Piece => {
       const a = legs[i][2], yaw = (i ? 1 : -1) * (H.feet?.[i].yaw ?? 10), Q = footAt([a[0], a[1], a[2]], yaw, F.stance.ball ?? 17);
@@ -207,7 +209,7 @@ export const malay: Costume = {
     return [
       ...k.floor({ rx: 60 }),
       ...arm(far),
-      leg(far), shoe(far), leg(near), shoe(near),
+      ankle(far), leg(far), shoe(far), ankle(near), leg(near), shoe(near),
       { name: 'neck', svg: fill(new Lathe([[36, 17, 17], [56, 19, 18]]).outline(v), SKIN.c), on: 'neck', cell: 40 },
       { name: 'baju', svg: baju, on: (p: V3) => F.trunk(p[1]), deep: deepLathe(BAJU, v), cell: 8, morph: [k.breath(0.02)] },
       { name: 'samping', svg: samp, on: F.robe(0.3), deep: deepLathe(SAMPING, v), cell: 8 },
