@@ -42,7 +42,7 @@ const TRUNK: P3[] = Array.from({ length: 9 }, (_, i): P3 => [ROOT[0] + Math.cos(
 /** Its shapes, as the heading of each of its 8 links from the brow out. At rest it is raised, a happy curl up and out to his right,
  *  clear of both eyes and ears; it reaches out level; curls round and down into his beard; rears straight up; trumpets out level. */
 const SHAPE = {
-  rest: [262, 270, 282, 296, 312, 328, 344, 356],
+  rest: [258, 262, 270, 284, 304, 332, 2, 34],
   reach: [205, 196, 189, 184, 181, 181, 184, 192],
   tick: [205, 170, 136, 106, 84, 58, 28, 2],
   rear: [272, 266, 256, 242, 226, 210, 196, 186],
@@ -52,12 +52,12 @@ const SHAPE = {
 const TS = { t: -1, h: [] as number[], v: [] as number[] };
 /** Adjacent links never turn more than this on each other: it is always one round, thick curve. */
 const TURN = 36;
-const TW = [36, 31, 26, 21, 17, 14, 12, 11, 10.5];
+const TW = [44, 36, 29, 23, 18, 15, 13, 11.5, 10.5];
 function trunkArt(P: P2[]): string {
   const S = soften(P, 10), m = S.length - 1, ws = S.map((_, i) => { const t = (i / m) * (TW.length - 1), k = Math.floor(t), u = t - k; return TW[k] + (TW[Math.min(TW.length - 1, k + 1)] - TW[k]) * u; });
   // (rings across it: short strokes, closer towards the tip)
   let rings = '';
-  for (let i = 14; i < m - 5; i += Math.max(12, Math.round(22 - i / 6))) { const a = S[i - 1], b = S[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l, w = ws[i] * 0.8; rings += leaf([[S[i][0] - nx * w, S[i][1] - ny * w], [S[i][0] + nx * w * 0.1 + 1.2, S[i][1] + ny * w * 0.1 + 1.2], [S[i][0] + nx * w * 0.55, S[i][1] + ny * w * 0.55]], 2.4); }
+  for (let i = 14; i < m - 5; i += Math.max(5, Math.round(26 - i * 0.32))) { const a = S[i - 1], b = S[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l, w = ws[i] * 0.8; rings += leaf([[S[i][0] - nx * w, S[i][1] - ny * w], [S[i][0] + nx * w * 0.1 + 1.2, S[i][1] + ny * w * 0.1 + 1.2], [S[i][0] + nx * w * 0.55, S[i][1] + ny * w * 0.55]], 2.4); }
   const e = S[m], a = S[m - 4], l = Math.hypot(e[0] - a[0], e[1] - a[1]) || 1, ux = (e[0] - a[0]) / l, uy = (e[1] - a[1]) / l, ang = Math.atan2(uy, ux);
   const tip = fill(poly(oval(e[0] - ux * 2.5, e[1] - uy * 2.5, ws[m] * 0.66, ws[m] * 0.42, 24, ang + Math.PI / 2)), '#3E2E26') + fill(poly(oval(e[0] - ux * 2.5, e[1] - uy * 2.5, ws[m] * 0.3, ws[m] * 0.2, 16, ang + Math.PI / 2)), '#1A110C');
   return mass([rope(S, ws)], HIDE, { dx: -6, dy: -6, cast: [rings], over: tip, dusk: WARM });
@@ -66,9 +66,14 @@ const tusk = (v: View, d: number) => mass([leaf(soften([v.at([d * 62, 30, 58]), 
 /** The brow: a soft dome of wrinkles above the eyes. */
 // (the trunk grows out of the brow: the hood swells into its root, and the root's folds run out over the hood to both sides)
 const brow = (v: View) => {
-  const root = SHELL.patch(soften([[-30, -48], [-24, -70], [-14, -90], [0, -96], [14, -90], [24, -70], [30, -48], [14, -54], [0, -56], [-14, -54]] as P2[], 8), v);
+  const root = SHELL.patch(soften([[-44, -44], [-40, -62], [-26, -78], [0, -84], [26, -78], [40, -62], [44, -44], [22, -50], [0, -52], [-22, -50]] as P2[], 10), v);
   const fold = (d: number, y: number) => fill(leaf(soften([v.at(SHELL.pt(d * 8, y)), v.at(SHELL.pt(d * 26, y + 4)), v.at(SHELL.pt(d * 44, y + 14))], 6), 5), '#5E4C42', ' fill-opacity=".55"');
-  return fill(shift(root, 3, 5), '#5E4C42', ' fill-opacity=".45"') + fill(root, HIDE.c) + fill(shift(root, -4, -5), HIDE.hi as string, ' fill-opacity=".35"') + fold(-1, -80) + fold(1, -80) + fold(-1, -66) + fold(1, -66);
+  return fill(shift(root, 3, 5), '#5E4C42', ' fill-opacity=".45"') + fill(root, HIDE.c) + fill(shift(root, -4, -5), HIDE.hi as string, ' fill-opacity=".35"') + fold(-1, -80) + fold(1, -80) + fold(-1, -66) + fold(1, -66) ;
+};
+/** Hide folds round the face: a heavy brow roll over it and a cheek roll that sags lower on his right, so the opening is no porthole. */
+const cheek = (v: View) => {
+  const roll = (pts: [number, number][], w: number) => { const S = soften(pts.map(([t, y]) => v.at(SHELL.pt(t, y))), 8); return fill(shift(leaf(S, w), 2, 4), '#5E4C42', ' fill-opacity=".5"') + fill(leaf(S, w), HIDE.c) + fill(shift(leaf(S, w * 0.45), -2, -2), HIDE.hi as string, ' fill-opacity=".4"'); };
+  return roll([[-48, -20], [-26, -38], [0, -42], [26, -38], [46, -16]], 26) + roll([[-48, 6], [-44, 30], [-28, 48], [-6, 54]], 24) + roll([[46, 4], [42, 22], [30, 38]], 14);
 };
 
 /** Where the trunk leaves the brow: the hood swells up into it with no seam, two creases running round the swell. */
@@ -79,7 +84,7 @@ function rootArt(v: View, P: P2[]): string {
   const edge = (i: number, d: number, w: number): P2 => { const a = S[Math.max(0, i - 1)], b = S[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [S[i][0] - d * (b[1] - a[1]) / l * w, S[i][1] + d * (b[0] - a[0]) / l * w]; };
   const low = (x: number, y: number): P2 => [S0[0] + r * x, S0[1] + r * y];
   // (a swell of hide over the trunk's round end, wider than the trunk, melting into the hood: no seam, no cap)
-  const swell = soften(hull([edge(5, 1, r * 0.5), edge(5, -1, r * 0.5), edge(0, -1, r * 1.2), low(0.6, 0.9), low(-0.6, 0.9), edge(0, 1, r * 1.2), low(0, 0.98)]), 10);
+  const swell = soften(hull([edge(5, 1, r * 0.5), edge(5, -1, r * 0.5), edge(0, -1, r * 0.95), low(0.75, 0.8), low(-0.75, 0.8), edge(0, 1, r * 0.95), low(0, 0.98)]), 10);
   const under = soften(hull([edge(0, 1, r * 1.1), low(-0.5, 0.86), low(0.5, 0.86), edge(0, -1, r * 1.1), low(0, 0.94)]), 8);
   const crease = (i: number, w: number) => line(poly(soften([edge(i, 1, w), [S[i][0], S[i][1] + 5] as P2, edge(i, -1, w)], 8), false), '#5E4C42', 3, ' stroke-opacity=".55"');
   return fill(poly(swell), HIDE.c) + fill(shift(poly(under), 0, 2), '#6E5A60', ' fill-opacity=".3"') + crease(1, r * 0.62) + crease(3, r * 0.54);
@@ -107,10 +112,12 @@ const shiftPts = (S: P2[], x: number, y: number) => S.map((q): P2 => [q[0] + x, 
 const band = (S: P2[], P: P2[], w: number, c: string) => fill(poly(soften(bandPts(S, P, w), 4)), c);
 const flapArt = (v: View, W: P3) => {
   // (from the side of his head at eye height up over his fist, out and down to below his hip; the fist holds its inner edge)
-  const P = ([[44, -30, -4], [W[0] - 12, W[1] - 66, W[2]], [W[0] + 64, W[1] - 100, W[2] + 4], [W[0] + 150, W[1] - 78, W[2] + 6], [304, 40, 30], [306, 118, 26], [284, 166, 20], [244, 178, 16], [210, 196, 12], [164, 230, 8], [118, 212, 4], [72, 184, -4], [58, 110, -4], [50, 20, -4]] as P3[]).map((p) => v.at(p)), d = poly(soften(P, 14));
-  const crease = (a: P3, b: P3, c: P3, w: number) => leaf(soften([v.at(a), v.at(b), v.at(c)], 6), w);
-  const folds = [crease([W[0] + 30, W[1] + 10, W[2]], [W[0] + 80, 110, 30], [214, 194, 14], 12), crease([W[0] + 4, W[1] + 16, W[2]], [W[0] + 6, 120, 20], [150, 212, 6], 9)];
-  const S = soften(P.slice(0, 6), 14), rim = 'M' + S.map((q) => q.join(',')).join('L');
+  // (narrow where it joins the head, wide and round at the top, its outer edge waving once, one soft lobe at the bottom; the
+  // fist holds its front edge and the ear gathers into folds that fan out from the fist)
+  const P = ([[40, -44, -4], [W[0] + 6, W[1] - 54, W[2]], [W[0] + 60, W[1] - 112, W[2] + 4], [W[0] + 150, W[1] - 126, W[2] + 6], [W[0] + 214, W[1] - 84, W[2] + 6], [334, 30, 30], [322, 86, 28], [304, 116, 26], [312, 150, 24], [282, 198, 18], [226, 228, 12], [178, 214, 8], [W[0] + 40, W[1] + 70, W[2]], [W[0] + 10, W[1] + 16, W[2]], [52, 4, -4]] as P3[]).map((p) => v.at(p)), d = poly(soften(P, 14));
+  const fist = v.at([W[0] + 8, W[1] + 10, W[2]] as P3), fan = (to: P3, w: number, bend: number) => { const t = v.at(to), m: P2 = [(fist[0] + t[0]) / 2 + bend, (fist[1] + t[1]) / 2 - bend * 0.4]; return leaf(soften([fist, m, t], 6), w); };
+  const folds = [fan([300, 60, 28], 9, -6), fan([300, 150, 24], 11, 0), fan([236, 214, 12], 12, 6), fan([168, 200, 8], 8, 10)];
+  const S = soften(P.slice(0, 6), 14);
   const B = soften(P.slice(5, 12), 12), border = 'M' + B.map((q) => q.join(',')).join('L');
   const outer = fill(poly(bandPts(shiftPts(S, 4, 14), P, 30)), ROSE.sh, ' fill-opacity=".3"') + line(border, '#1E4A5C', 16) + line(border, CAPE.c, 12) + `<path d="${border}" fill="none" stroke="#EBD9B4" stroke-width="4" stroke-dasharray="6 7" stroke-linecap="round"/>` + band(S, P, 38, HIDE.c) + band(S, P, 12, HIDE.hi!);
   return mass([d], ROSE, { dx: -6, dy: -4, cast: folds }) + outer;
@@ -177,7 +184,7 @@ const beats: Move[] = [
   { at: STEP.a, in: 0.3, feel: 'soft', to: { go: 287, x1: 143, x0: -72, y0: 0, heel0: 0, roll: -4, px: 0 } },
   { at: STEP.a + 0.3, in: 0.1, feel: 'snap', lag: { press: 0.06, ears: 0.03 }, to: { py: 9, press: 0.1, ears: 0.9 } },
   { at: STEP.b - 0.12, in: 0.12, feel: 'soft', to: { y1: -22, heel1: 18, py: 0, press: -0.03, ears: -0.3 } },
-  { at: STEP.b, in: 0.3, feel: 'soft', to: { go: 143, x0: 72, x1: -72, y1: 0, heel1: 0, roll: 4 } },
+  { at: STEP.b, in: 0.3, feel: 'soft', to: { go: 143, x0: 72, x1: -72, y1: 0, heel1: 30, roll: 4 } },
   { at: STEP.b + 0.3, in: 0.1, feel: 'snap', lag: { press: 0.06, ears: 0.03 }, to: { py: 9, press: 0.1, ears: 0.9, hy: -4 } },
   { at: STEP.c - 0.12, in: 0.12, feel: 'soft', to: { y0: -22, heel0: 18, py: 0, press: -0.03, ears: -0.3 } },
   { at: STEP.c, in: 0.3, feel: 'soft', to: { go: 0, x1: 34, x0: 0, y0: -14, heel0: 26, roll: -3 } },
@@ -193,7 +200,7 @@ const beats: Move[] = [
   { at: T.blow, in: 0.16, feel: 'snap', to: BACK, lag: { trear: 0, tblow: 0, ears: 0, px: 0.02, roll: 0.03, a0: 0.06, a1: 0.06, b0: 0.08, b1: 0.08 } },
   { at: T.rock, in: 0.3, feel: 'soft', to: FORE },
   { at: T.rock + 0.32, in: 0.24, feel: 'soft', to: { px: 6, roll: 4, bend: 3, bend2: 3, heel0: -6, heel1: -4, hp: 4, a0: 170, b0: 230, a1: 20, b1: 300 } },
-  { at: T.settle, in: 0.2, feel: 'pop', to: { px: 0, roll: 0, bend: -2, bend2: -2, twist: 0, heel0: 0, heel1: 0, press: 0.06, hy: 0, hr: -4, hp: -2, hh: 2, ears: 0.4, tblow: 0 } },
+  { at: T.settle, in: 0.2, feel: 'pop', to: { px: 0, roll: 0, bend: -2, bend2: -2, twist: 0, heel0: 0, heel1: 30, press: 0.06, hy: 0, hr: -4, hp: -2, hh: 2, ears: 0.4, tblow: 0 } },
   { at: T.settle + 0.22, in: 0.3, feel: 'soft', to: { press: 0, ears: 0 } },
   // (the trunk pats his cheek, sorry; he grins)
   { at: T.pat, in: 0.3, feel: 'soft', to: { tk: 0.85, hr: 6, hy: -3, lid: 0.3, a0: 160, b0: 260 } },
@@ -241,16 +248,15 @@ export const elephantA: Costume = {
     const z = (p: P3) => v.z(p), P = TRUNK.map((p) => v.at(p)), trunk = trunkArt(P) + rootArt(v, P), earZ = (i: number) => z(EARC(i ? 1 : -1)), ear = (i: number) => k.hang(`ear${i}`, earArt(v, i ? 1 : -1), { deep: () => earZ(i) }), behind = [0, 1].filter((i) => earZ(i) < 0);
     const [well, face, hood] = HOOD.pieces(f, v, { on: brow(v) });
     const front: [number, ReturnType<typeof hoodEye>][] = [
-      [z([-40, 0, 52]), hoodEye(EYE, 0, v, k, s)], [z([40, 0, 52]), hoodEye(EYE, 1, v, k, s)],
-      [z([0, 0, 100]) + 60, [k.hang('trunk', trunk, { deep: () => z([0, 0, 100]) + 60, cell: 6, box: [-320, -460, 420, 520] })]],
+            [z([0, 0, 100]) + 60, [k.hang('trunk', trunk, { deep: () => z([0, 0, 100]) + 60, cell: 6, box: [-320, -460, 420, 520] })]],
     ];
     void ear; void behind; void tusk;
     // (where the ears leave the head: two teal lobes behind the hood that run on into the cloak)
     const lobe = (d: number) => ({ name: `lobe${d > 0 ? 1 : 0}`, svg: mass([new Egg([d * 66, -36, -16], [34, 58, 10], 4 * d, d * 18, 0).outline(v)], HIDE, { dx: -6, dy: -5, over: line(new Egg([d * 66, -36, -16], [34, 58, 10], 4 * d, d * 18, 0).outline(v), '#EBD9B4', 0) }), deep: () => -60, on: 'head' } as never);
-    return [lobe(-1), well, face, hood, ...front.sort((a, b) => a[0] - b[0]).flatMap((q) => q[1])];
+    return [lobe(-1), well, face, hood, { name: 'folds', svg: cheek(v), deep: () => z([0, 0, 100]) + 70, on: 'head', cell: 9 } as never, ...front.sort((a, b) => a[0] - b[0]).flatMap((q) => q[1])];
   },
   play: {
-    open: OPEN, loop: LOOP, base: { lid: 0.2, heel0: 26, y0: -14 }, beats, lag: { tail: 0.05, ears: 0.04 },
+    open: OPEN, loop: LOOP, base: { lid: 0.2, heel0: 26, y0: -14, heel1: 30 }, beats, lag: { tail: 0.05, ears: 0.04 },
     faces: {
       come: { xp: 'think', gaze: [0.75, 0.35], act: { mouth: 'smile', brow: [[0, 0, 0.4], [8, -0.2, 0.6]] } },
       calm: { xp: 'happy', gaze: [-0.5, 0.2] }, curious: { xp: 'think', gaze: [-1, -0.1] }, step: { xp: 'happy', gaze: [-0.6, 0] },
