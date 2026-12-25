@@ -318,7 +318,7 @@ const pinArt = (x: number, y: number) => { const P: P2[] = []; for (let i = 0; i
 const LOOP = 11;
 const Z0: Pose = { y0: 0, y1: 0, a0: 123, b0: 344, u0: 0, w0: 0, heel0: 0, heel1: 0, tall: 1, hp: 0, hr: 0, hy: 0, hh: 0, px: 0, py: 0, roll: 0, twist: 0, bend: 0, rsl: 0, x0: 0, x1: 0, a1: -36, b1: 305, w1: 0 };
 /** Sighting on tiptoe, the free hand on her hip like a strict teacher. */
-const SIGHT: Pose = { ...Z0, a0: 102, b0: -276, u0: -62, py: -8, heel0: 40, heel1: 40, tall: 1.12, hp: 2, hr: 10, hy: 4, px: 2, roll: 2, twist: 4, a1: -60, b1: 314, w1: 6 };
+const SIGHT: Pose = { ...Z0, a0: 106, b0: -266, u0: -26, py: -8, heel0: 40, heel1: 40, tall: 1.12, hp: 2, hr: 10, hy: 4, px: 2, roll: 2, twist: 4, a1: -60, b1: 314, w1: 6 };
 const STARTLE: Pose = { ...Z0, a0: 110, b0: -60, heel0: 6, tall: 1.03, hp: -6, hr: 6, hy: -14, hh: 2, px: 4, roll: -4, twist: -6, bend: -4, rsl: -26, a1: -54, b1: 310, w1: 4 };
 const BACK: Pose = { ...Z0, a0: 160, b0: -180, heel0: 0, heel1: 10, tall: 1.0, hp: 2, hr: -8, hy: -50, hh: -2, px: -6, roll: -4, twist: -44, bend: 2, rsl: -16, x0: -8, a1: 60, b1: 340, w1: 10 };
 /** The test: the pen raised beside her face like a teacher's finger, wagging along with the spot. */
@@ -461,7 +461,7 @@ export const astronomerF: Costume = {
       warm: { xp: 'kind', gaze: [0.25, -0.7], mb: [[3, 1.5, 0.7], [3, 1.5, 0.7]], act: { mouth: 'smile' } },
     } as unknown as NonNullable<Costume['play']>['faces'],
     mood: [[0, 'sight'], [1.31, 'startle'], [2.35, 'strict'], [4.1, 'sly'], [5.85, 'nose'], [6.92, 'shut'], [7.08, 'warm'], [7.95, 'sightw']],
-    hands: [[[0, 'hip'], [1.3, 'open'], [1.95, 'fist'], [5.85, 'open'], [7.3, 'hip']], [[0, 'fist']]],
+    hands: [[[0, 'half'], [1.3, 'open'], [1.95, 'fist'], [5.85, 'open'], [7.3, 'loose'], [10.7, 'half']], [[0, 'fist']]],
     own(q: Now) {
       const { t, C, P, F, p } = q, D = discAt(F), M = P.disc;
       const swd = key(t, SWAY) + (t >= 7.6 && t < 10 ? 3.5 * Math.sin((2 * Math.PI * (t - 7.6)) / 2.4) : 0);
@@ -474,7 +474,7 @@ export const astronomerF: Costume = {
       const ub = t - 1.4, blow = ub > 0 && ub < 2 ? -30 * Math.exp(-ub * 3.2) * Math.cos(2 * Math.PI * ub * 1.3) : 0;
       p.rs = Math.max(-30, Math.min(30, ((C.rsl ?? 0) - (C.px ?? 0)) * 1.5 + blow)); p.hb = (p.rs ?? 0) * 0.5;
       const sight = t < 1.37 || t >= 7.5;
-      p.tt = sight ? 1 : 0; p.ft = sight ? 0 : 1; p.hv = t < 1.29 || t >= 7.36 ? 0 : 1;
+      p.tt = sight ? 1 : 0; p.ft = sight ? 0 : 1; p.hv = 1;
       p.pn = win(t, 3.95, 5.85); p.pp = win(t, 2.3, 3.95); p.pf = win(t, 5.85, 6.9);
       // ---- the hood pushed down over her eyes for 4 frames when the kitten lands
       p.hd = t < 6.92 || t >= 7.12 ? 0 : t < 6.95 ? (t - 6.92) / 0.03 : t < 7.05 ? 1 : 1 - (t - 7.05) / 0.07;
