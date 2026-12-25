@@ -235,7 +235,9 @@ function pumpDraws() {
     }
     drawing++;
     const job = drawQ.splice(at, 1)[0];
-    void job().finally(() => { drawing--; pumpDraws(); });
+    // In a task of its own: a back or a tap already waiting is answered before the next picture starts (run in the last
+    // one's tail, one picture followed another and Android's back waited for several: QA 2026-12-25, 12x).
+    window.setTimeout(() => void job().finally(() => { drawing--; pumpDraws(); }), 0);
   }
 }
 /** The pictures a screen that just reached the phone is still waiting for go before everything drawn ahead for other
@@ -250,15 +252,22 @@ function shownFirst(s: Pick<Surface, 'top' | 'body' | 'dock'>) {
   const now = drawQ.filter((j) => mine.has(j));
   if (now.length) drawQ.splice(0, drawQ.length, ...now, ...drawQ.filter((j) => !mine.has(j)));
 }
-/** A kit sheet's pictures (native/kit.ts) count as the shown screen's: made first, and not held after a tap. */
-export function markShown(n: N | undefined) {
-  if (!drawQ.length || !n) return;
+/** A kit sheet's pictures (native/kit.ts) count as the shown screen's: made first, and not held after a tap. Call what it
+ *  gives when the sheet closes: those not made yet then wait behind the page's own. */
+export function markShown(n: N | undefined): () => void {
+  if (!drawQ.length || !n) return () => {};
   const keys: string[] = [];
   imgsIn(n, keys);
   const mine = new Set(keys.map((k) => waiting.get(k)).filter((j) => j));
-  if (!mine.size) return;
-  for (const j of mine) shownJobs.add(j);
+  if (!mine.size) return () => {};
+  const added = [...mine].filter((j) => !shownJobs.has(j));
+  for (const j of added) shownJobs.add(j);
   drawQ.splice(0, drawQ.length, ...drawQ.filter((j) => mine.has(j)), ...drawQ.filter((j) => !mine.has(j)));
+  return () => {
+    for (const j of added) shownJobs.delete(j);
+    const off = drawQ.filter((j) => added.includes(j));
+    if (off.length) drawQ.splice(0, drawQ.length, ...drawQ.filter((j) => !added.includes(j)), ...off);
+  };
 }
 /** `drawn` (which no longer holds a screen either): kept for the screens that call it by this name. */
 export function drawnLater(key: string, make: () => HTMLElement | SVGElement, w: number, h: number, first = false, lazy = false, svg = false): Promise<string> {
