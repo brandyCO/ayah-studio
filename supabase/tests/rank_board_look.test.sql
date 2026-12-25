@@ -1,4 +1,4 @@
--- Board rows as a shop window (supabase/migrations/20261224120000_rank_board_look.sql): the flame streak only when the
+-- Board rows as a shop window (supabase/migrations/20261225090000_rank_board_look.sql): the flame streak only when the
 -- player shows it, and "fresh" for a week after a look changes.
 begin;
 create extension if not exists pgtap with schema extensions;
