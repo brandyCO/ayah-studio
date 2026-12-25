@@ -321,7 +321,7 @@ export const falconer2: Costume = {
       phew: { xp: 'happy', gaze: [0, 0], act: { mouth: 'blow', lids: { l: [0.8, 0.8], r: [0.8, 0.8], arch: 0.3, shut: true } } }, caught: { xp: 'happy', gaze: [0.85, -0.3], act: { mouth: 'flat' } }, laugh: { xp: 'happy', gaze: [0, 0], act: { mouth: 'cheer', lids: { l: [0.86, 0.86], r: [0.86, 0.86], arch: 1, shut: true } } },
     },
     mood: [[0, 'seek'], [0.4, 'over'], [0.7, 'left'], [W.front, 'dive'], [1.34, 'low'], [1.52, 'rise'], [W.land, 'brace'], [W.home, 'adore'], [W.show + 0.05, 'show'], [W.back + 0.06, 'adore'], [W.fold + 0.4, 'try'], [W.two, 'try2'], [W.two + 0.5, 'proud'], [W.sly + 0.08, 'sly'], [W.gasp - 0.02, 'gasp'], [W.follow, 'will'], [W.over, 'help'], [W.save + 0.06, 'brace'], [W.up + 0.1, 'phew'], [W.stern - 0.1, 'caught'], [W.laugh, 'laugh0'], [W.roar, 'laugh'], [W.raise + 0.02, 'adore']],
-    hands: [[[0, 'open'], [W.home + 0.1, 'fist'], [W.show, 'open'], [W.back + 0.12, 'fist'], [W.sly + 0.1, 'half'], [W.gasp - 0.04, 'open'], [W.up + 0.06, 'loose'], [W.stern - 0.04, 'half'], [W.roar + 0.06, 'hip']], [[0, 'fist']]],
+    hands: [[[0, 'open'], [W.home + 0.1, 'fist'], [W.show, 'open'], [W.back + 0.12, 'fist'], [W.sly + 0.1, 'half'], [W.gasp - 0.04, 'open'], [W.up + 0.06, 'loose'], [W.stern - 0.04, 'half'], [W.roar + 0.06, 'hip'], [W.raise + 0.14, 'fist']], [[0, 'fist']]],
     play({ t, C, beats }) {
       const j = beats(W.roar + 0.2, 5, 0.17); C.hh += j * 2.4; C.s0 += j * 3; C.s1 += j * 2.4; C.a1 += j * 7; C.py += j * 2;
       const w = beats(W.over + 0.02, 2, 0.13); C.a0 += w * 16; C.roll += w * 3;
