@@ -19,12 +19,12 @@ const PETAL: Tone = { c: '#FF5C9A', sh: '#A3124E', op: 0.45, hi: '#FFC2DA' }, HE
 const PAPER = '#F2A9CF', SAND: Tone = { c: '#EBC47E', sh: '#9A5A26', op: 0.4, hi: '#FBE1AA' };
 
 /** The top of the column, round his face: a round dome, then straight down. */
-const SHELL = new Lathe([[-114, 0, 0, 0, -4], [-110, 28, 26, 0, -4], [-98, 48, 45, 0, -3], [-78, 62, 58, 0, -2], [-50, 69, 64, 0, -1], [-10, 72, 67, 0, 0], [30, 72, 67, 0, 1], [62, 71, 66, 0, 2], [84, 70, 65, 0, 2]]);
+const SHELL = new Lathe([[-114, 0, 0, 0, -4], [-110, 28, 26, 0, -4], [-98, 48, 45, 0, -3], [-78, 62, 58, 0, -2], [-50, 69, 64, 0, -1], [-10, 72, 67, 0, 0], [30, 72, 67, 0, 1], [62, 71, 66, 0, 2], [84, 71, 66, 0, 2], [104, 70, 65, 0, 2]]);
 const HOOD = new Hood({ shell: SHELL, tone: MINT, open: [52, 53, 6], rim: [59, 60, 5], rimTone: RIM, lining: '#0E4A38', well: '#14604A', sh: [-22, -10] });
 /** The rest of the column, straight down into the pot. */
-const COL = new Lathe([[48, 64, 60], [60, 71, 66], [128, 71, 66], [136, 64, 60]]);
+const COL = new Lathe([[48, 64, 60], [60, 71, 66], [124, 71, 66], [132, 64, 60]]);
 /** The pot: a thick rim, then sides that narrow to the bottom. */
-const POTL = new Lathe([[110, 84, 78], [114, 88, 82], [128, 88, 82], [132, 80, 74], [172, 64, 58], [176, 0, 0]]);
+const POTL = new Lathe([[106, 82, 76], [110, 86, 80], [124, 86, 80], [128, 78, 72], [184, 56, 52], [188, 0, 0]]);
 const TRUNKV: V3 = [0, 176, 0];
 
 /** How he stands: square, stiff, his arms bent up like a saguaro's (one higher), head tipped, smiling at you. */
@@ -53,9 +53,9 @@ function ribbed(L: Lathe, v: View, y0: number, y1: number, ths: number[]): strin
   return `<path d="${lit}" stroke="${MINT.hi}" stroke-width="3" stroke-opacity=".55" fill="none" stroke-linecap="round"/><path d="${groove}" stroke="${RIB}" stroke-width="3.2" fill="none" stroke-linecap="round"/>` + spines(tf);
 }
 /** Tufts poking out past the outline, both sides, so the shape reads as spiny even small. */
-function edgeTufts(L: Lathe, v: View, y0: number, y1: number, step = 22): string {
+function edgeTufts(L: Lathe, v: View, y0: number, y1: number, step = 22, inset = 2): string {
   let d = '';
-  for (let y = y0; y <= y1; y += step) for (const s of [-1, 1]) { let best: P2 | null = null; for (let th = -100; th <= 100; th += 4) { const q = v.at(L.pt(th, y)); if (!best || q[0] * s > best[0] * s) best = q; } if (best) d += tuft(best[0] - s * 2, best[1], s > 0 ? -0.35 : Math.PI + 0.35, 1.05); }
+  for (let y = y0; y <= y1; y += step) for (const s of [-1, 1]) { let best: P2 | null = null; for (let th = -100; th <= 100; th += 4) { const q = v.at(L.pt(th, y)); if (!best || q[0] * s > best[0] * s) best = q; } if (best) d += tuft(best[0] - s * inset, best[1], s > 0 ? -0.35 : Math.PI + 0.35, 1.05); }
   return spines(d, 2.4);
 }
 /** On each arm: three ribs along it and spine tufts on both edges (x 0 the shoulder to 108 the wrist, y across). */
@@ -65,7 +65,7 @@ function armRibs(): string {
   return `<path d="M4,-9L104,-7M4,7L104,6" stroke="${RIB}" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M4,-6L104,-4" stroke="${MINT.hi}" stroke-width="2.4" stroke-opacity=".5" fill="none"/>` + spines(tf);
 }
 /** The flower: a short stem, six round open petals, a yellow heart with dots. Drawn with its base at (0,0), up. */
-function flowerArt(ox: number, oy: number): string { return `<g transform="translate(${ox} ${oy})">${flowerAt()}</g>`; }
+function flowerArt(ox: number, oy: number): string { return `<g transform="translate(${ox} ${oy}) scale(1.5)">${flowerAt()}</g>`; }
 function flowerAt(): string {
   const stem = `M-4,0Q-6,-14 -3,-26L3,-26Q6,-14 4,0Z`, cx = 0, cy = -38;
   const petals = Array.from({ length: 6 }, (_, i) => { const a = (i / 6) * Math.PI * 2 + 0.3, x = cx + Math.cos(a) * 15, y = cy + Math.sin(a) * 13; return poly(oval(x, y, 13, 9, 20, (a * 180) / Math.PI)); });
@@ -132,22 +132,22 @@ const boing = (u: number) => (u <= 0 ? 0 : 1 - Math.exp(-u * 7) * Math.cos(u * 1
 const MOTES: [number, number][] = [[-40, -70], [30, -90], [-12, -110], [46, -60], [-50, -40]];
 
 export const cactus: Costume = {
-  id: 'cactus', who: { body: 1, skin: 4, hair: 0, beard: 0 }, stance: STANCE, heads: [0, 30], swaps: [15], film: { bg: PAPER.slice(1), at: [0, 24], high: 500 },
+  id: 'cactus', who: { body: 1, skin: 4, hair: 0, beard: 0 }, stance: STANCE, heads: [0, 30], swaps: [15], film: { bg: PAPER.slice(1), at: [0, 14], high: 520 },
   own: (F) => { const [[tx, ty]] = F.inHead([0, -112, 0]); return { trunk: { on: 'pelvis', at: TRUNKV }, flower: { on: 'head', at: [tx, ty, 0] }, mound: { on: 'world', at: [0, GROUND, 0] }, ...Object.fromEntries(MOTES.map((_, i) => [`mo${i}`, { on: 'world', at: [0, 0, 0] }])) }; },
   body(f, F, k) {
     const v = F.view, legs = F.pose.legs, L = legTube([15, 14, 13, 12, 12]), D = legs.map((q) => tube(L.pts(q), L.w, v, 9));
     const foot = (i: 0 | 1) => k.foot(i, padFoot(k, i, SHOE, '#E46A96'));
     // (the column: ribbed and spiny; the pot: soil at its top behind the column, a thick rim, a band of shine)
     const col = mass([COL.outline(v)], MINT, { dx: -16, dy: -8, cast: [headShade(f, v, F.pose, 4, 12)], over: ribbed(COL, v, 50, 126, [-60, -30, 0, 30, 60]) });
-    const soil = fill(poly(oval(v.x([0, 112, 0]), 112, 80, 9, 40)), SOIL);
-    const pot = mass([POTL.outline(v)], POT, { dx: -14, dy: -4, over: `<path d="M-70,150Q0,160 70,150" stroke="${POT.hi}" stroke-width="5" stroke-opacity=".5" fill="none" stroke-linecap="round"/>` })
-      + mass([new Lathe([[110, 84, 78], [114, 88, 82], [128, 88, 82], [132, 80, 74]]).outline(v)], RIM, { dx: -8, dy: -4 });
+    const soil = fill(poly(oval(v.x([0, 108, 0]), 108, 78, 9, 40)), SOIL);
+    const pot = mass([POTL.outline(v)], POT, { dx: -14, dy: -4, over: `<path d="M-62,156Q0,166 62,156" stroke="${POT.hi}" stroke-width="5" stroke-opacity=".5" fill="none" stroke-linecap="round"/>` })
+      + mass([new Lathe([[106, 82, 76], [110, 86, 80], [124, 86, 80], [128, 78, 72]]).outline(v)], RIM, { dx: -8, dy: -4 });
     const S = (i: 0 | 1) => F.arms[i][0];
     const socket = (i: 0 | 1) => fill(poly(oval(S(i)[0], S(i)[1], 16, 18, 24)), MINT.sh, ' fill-opacity=".35"');
     // (each arm twice: behind the column, tucked in, until it pops out; then in front)
     const arm = (i: 0 | 1, out: 0 | 1): Art[] => {
-      const w = { by: `out${i}`, is: out }, and = (a: Art): Art => ({ ...a, name: a.name + (out ? '' : 'B'), when: a.when ? { ...a.when, and: w } : w });
-      return [...k.hand(i).map(and), and({ ...(k.arm(i, [24, 22, 20], MINT) as Art) }), and(k.onArm(i, armRibs(), [0, -28, 112, 56]) as Art), and(woolCuff(k, i, MINT, { open: openTo(k, i), c: 21, points: 6, tip: 6 }) as Art)];
+      const w = out ? { by: `out${i}`, is: 1 } : { by: `bh${i}`, is: 1 }, wa = { by: `out${i}`, is: out }, and = (a: Art, ww = w): Art => ({ ...a, name: a.name + (out ? '' : 'B'), when: a.when ? { ...a.when, and: ww } : ww });
+      return [...k.hand(i).map((a) => and(a)), and({ ...(k.arm(i, [24, 22, 20], MINT) as Art) }, wa), and(k.onArm(i, armRibs(), [0, -28, 112, 56]) as Art, wa), and(woolCuff(k, i, MINT, { open: openTo(k, i), c: 21, points: 6, tip: 6 }) as Art)];
     };
     return [
       ...k.floor({ rx: 80, tint: '#7A2A52' }),
@@ -158,9 +158,9 @@ export const cactus: Costume = {
       { name: 'col', svg: col + edgeTufts(COL, v, 66, 120), deep: deepLathe(COL, v), on: 'trunk', cell: 8 },
       { name: 'pot', svg: pot, deep: deepLathe(POTL, v), on: 'trunk', cell: 8 },
       HEAD,
-      { name: 'sock0', svg: socket(0), on: 'chest', cell: 10 }, { name: 'sock1', svg: socket(1), on: 'chest', cell: 10 },
+      { name: 'sock0', svg: socket(0), on: 'chest', cell: 10, when: { by: 'out0', is: 1 } }, { name: 'sock1', svg: socket(1), on: 'chest', cell: 10, when: { by: 'out1', is: 1 } },
       ...arm(0, 1), ...arm(1, 1),
-      { name: 'flower', svg: flowerArt(F.own.flower.at[0], F.own.flower.at[1]), on: 'flower', placed: true, cell: 6, box: [F.own.flower.at[0] - 34, F.own.flower.at[1] - 60, 68, 64], when: { by: 'bloom', is: 1 } },
+      { name: 'flower', svg: flowerArt(F.own.flower.at[0], F.own.flower.at[1]), on: 'flower', placed: true, cell: 6, box: [F.own.flower.at[0] - 60, F.own.flower.at[1] - 104, 120, 110], when: { by: 'bloom', is: 1 } },
       ...MOTES.map((_, i): Art => ({ name: `mo${i}`, svg: fill(poly(oval(0, 0, 3.4, 3.4, 12)), HEART), on: `mo${i}`, placed: true, cell: 4, box: [-6, -6, 12, 12], when: { by: `mo${i}On`, is: 1 } })),
       // (the ground he comes out of: the paper below the floor hides him until he is out; the sand mound flattens after)
       { name: 'under', svg: `<rect x="-400" y="${GROUND + 4}" width="800" height="800" fill="${PAPER}"/>`, box: [-400, GROUND + 4, 800, 800], on: 'world', cell: 200, placed: true, when: { by: 'buried', is: 1 } },
@@ -168,7 +168,7 @@ export const cactus: Costume = {
     ];
   },
   head(f, v) {
-    const on = ribbed(SHELL, v, -96, 80, [-56, -28, 28, 56]) + edgeTufts(SHELL, v, -84, 76, 24);
+    const on = ribbed(SHELL, v, -96, 100, [-56, -28, 28, 56]) + edgeTufts(SHELL, v, -84, 98, 24, 9);
     const [well, face, hood] = HOOD.pieces(f, v, { on, cast: [headShade(f, v, { still: true, arms: [{}, {}] } as never, 4, 12)] });
     // (a tuft of spines on top)
     const [x, y] = v.at([0, -112, 0]);
@@ -192,7 +192,7 @@ export const cactus: Costume = {
       const rb = ((C.roll ?? 0) * 0.6 * Math.PI) / 180, tl = C.tall ?? 1, kx = 1 / Math.sqrt(tl), rc = Math.cos(rb), rs = Math.sin(rb);
       P.trunk = mat([rc * kx, -rs * tl, 0, rs * kx, rc * tl, 0, 0, 0, 1], place(P.pelvis, F.rests.pelvis, TRUNKV) as V3);
       // (the arms come out of hiding one at a time)
-      p.out0 = t > 1.24 ? 1 : 0; p.out1 = t > 1.74 ? 1 : 0;
+      p.out0 = t > 1.25 ? 1 : 0; p.out1 = t > 1.75 ? 1 : 0; p.bh0 = t > 1.21 && !p.out0 ? 1 : 0; p.bh1 = t > 1.71 && !p.out1 ? 1 : 0;
       p.buried = t < 0.66 ? 1 : 0; const fl = ease((t - 0.7) / 0.8); p.sand = fl < 0.98 ? 1 : 0;
       P.mound = mat([1 + 0.2 * fl, 0, 0, 0, Math.max(0.02, 1 - fl), 0, 0, 0, 1], [0, GROUND + 6, 0] as V3);
       // (the flower: springs up out of his top, wobbling, stays while he is delighted, ducks back in)
