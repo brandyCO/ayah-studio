@@ -151,17 +151,19 @@ const FACE_RAIN: [number, number, number][] = [[-44, 0.8, 1.9], [-28, 1.1, 1.6],
 const UNDER_RAIN: [number, number, number][] = [[-128, 0.9, 1.6], [-98, 1, 1.5], [-70, 0.8, 1.85], [-40, 1.1, 1.4], [40, 0.9, 1.7], [70, 1, 1.55], [100, 0.85, 1.9], [130, 1, 1.65]];
 const NOSE: P3 = [8, 26, 72];
 /** The cloud's hugging lobes: where each turns from (in the cloud's own picture), and the angle it lies at when closed round him. */
-const LOBE_P: P2[] = [[-118, 34], [118, 34]], LOBE_A = [20, 160], LOBE_L = 135;
+const LOBE_P: P2[] = [[-134, 30], [134, 30]], LOBE_A = [20, 160], LOBE_L = 135;
 let lid = 0;
 const spring = (x: number) => (x <= 0 ? 0 : x >= 1.6 ? 1 : 1 - Math.exp(-4 * x) * Math.cos(5 * x));
 function lobeArt(i: 0 | 1, storm: boolean): string {
   const [px, py] = LOBE_P[i], a = LOBE_A[i], g = `lg${lid++}`, [top, low, sh, hi] = storm ? ['#C4CFE1', '#8F9FB9', '#55658A', '#DCE4F0'] : ['#FBFDFF', '#C9D5E8', '#7F95BE', '#FFFFFF'];
   const flip = i ? ' scale(1,-1)' : '';
-  return `<linearGradient id="${g}" x1="0" y1="-46" x2="0" y2="46" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${low}"/></linearGradient>` +
-    `<g transform="translate(${px},${py}) rotate(${a})${flip}">` +
-    `<ellipse cx="58" cy="0" rx="80" ry="46" fill="url(#${g})"/>` +
-    `<ellipse cx="64" cy="16" rx="64" ry="24" fill="${sh}" fill-opacity=".16"/>` +
-        `<ellipse cx="44" cy="-22" rx="40" ry="11" fill="${hi}" fill-opacity=".45"/></g>`;
+  const fill = storm ? '#D9E1EE' : '#EEF3FA', edge = storm ? '#EEF2F8' : '#FFFFFF', shade = storm ? '#7C8BA8' : '#B7C4DB';
+  void g; void top; void low; void sh; void hi;
+  const T = (dx: number, dy: number) => `<g transform="translate(${px + dx},${py + dy}) rotate(${a})${flip}">`;
+  // one solid shadow on the body under the lobe, then the lobe in one flat, lighter colour with a soft top light
+  return T(3, 13) + `<ellipse cx="58" cy="0" rx="80" ry="46" fill="${shade}"/></g>` +
+    T(0, 0) + `<ellipse cx="58" cy="0" rx="80" ry="46" fill="${fill}"/>` +
+    `<ellipse cx="50" cy="${i ? 18 : -18}" rx="56" ry="18" fill="${edge}" fill-opacity=".7"/></g>`;
 }
 const lobeBox = (i: 0 | 1): [number, number, number, number] => { const [px, py] = LOBE_P[i]; return [px - 200, py - 200, 400, 400]; };
 /** The rings of white that spread out from where the lobes meet when the hug works. */
