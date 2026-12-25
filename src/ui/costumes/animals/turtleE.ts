@@ -143,7 +143,7 @@ const HEAVE: Pose = reach(FRAME, { lid: 0, wall: 1, roll: 34, bend: 22, bend2: 2
 /** Proud: both feet down, the hip out, chin high, thumbs in the straps. */
 const PROUD: Pose = reach(FRAME, { wall: 1, roll: -16, bend: -8, bend2: -6, px: -16, py: -8, tall: 1.08, hp: -24, x0: -52, x1: 14, hy: -8, pin0: 1, pin1: 1 }, [{ at: [-36, 92], z: 30, on: 'world' }, { at: [14, 88], z: -6, on: 'world' }]);
 /** The glance: head and shoulders turn back to the shell, knees already giving. */
-const GLANCE: Pose = reach(FRAME, { wall: 1, roll: 10, bend: 14, bend2: 18, px: 4, py: 22, tall: 0.9, hp: 4, x0: -24, x1: 18, hy: -24, hr: -6, twist: -16, pin0: 1, pin1: 1 }, [{ at: [-14, 104], z: 30, on: 'world' }, { at: [16, 100], z: -6, on: 'world' }]);
+const GLANCE: Pose = reach(FRAME, { wall: 1, roll: 10, bend: 14, bend2: 18, px: 4, py: 22, tall: 0.9, hp: 4, x0: -24, x1: 18, hy: -24, hr: -6, twist: -16, pin0: 0, pin1: 0 }, [{ at: [-8, 118], z: 34, on: 'chest' }, { at: [28, 112], z: 30, on: 'chest' }]);
 const O = OPEN, T = { tip: O + 0.1, catch: O + 1.2, wob: O + 2.15, lean: O + 2.75, flump: O + 3.45, look: O + 4.25, heave: O + 5.1, proud: O + 6.4, glance: O + 7.4, march: O + 8.3, yank: O + 10.05 };
 /** Halfway into the lid: folding forward, the shell tipping over his head. */
 const LEAN: Pose = reach(FRAME, { lid: 0, roll: -44, bend: -20, bend2: -14, px: -20, py: 42, tall: 0.88, x0: -30, x1: 34, pin0: 0, pin1: 0, hp: -4, hh: 6 }, [{ at: [-96, 40], z: 40 }, { at: [74, 26], z: 20 }]);
@@ -163,7 +163,7 @@ const beats: Move[] = [
   ...step(1, T.glance - 0.04, 12, { in: 0.14, lift: 12, strike: 4 }), { at: T.glance, in: 0.28, feel: 'soft', to: GLANCE, lag: { hp: 0.07, hy: 0.07, hr: 0.07, hh: 0.07, hx: 0.07 } },
   { at: T.glance + 0.55, in: 0.3, feel: 'soft', to: PROUD, lag: { hp: 0.07, hy: 0.07, hr: 0.07, hh: 0.07, hx: 0.07 } },
   // ---- he turns to march off: the whole shell and his small feet going away
-  { at: T.march - 0.1, in: 0.12, feel: 'soft', to: { py: 8, press: 0.04 } },
+  { at: T.march - 0.14, in: 0.14, feel: 'soft', to: { py: 12, press: 0.05 } },
   { at: T.march, in: 0.005, feel: 'snap', to: { spn: 9.99 } }, { at: T.march, in: 0.3, feel: 'soft', to: { spn: 8.6, py: 0, press: 0 } },
   // ---- the weight pulls him back round and over, into the tip again
   { at: T.yank, in: 0.2, feel: 'pop', to: { spn: 9.99 } },
@@ -256,7 +256,7 @@ export const turtleE: Costume = {
     },
     own(q) {
       const lidOn = (q.C.lid ?? 0) > 0.5, wallOn = !lidOn && (q.C.wall ?? 0) > 0.5; q.p.shl = lidOn ? 1 : 0; q.p.shw = wallOn ? 1 : 0; q.p.shn = lidOn || wallOn ? 0 : 1;
-      q.p.spin = (q.C.spn ?? -1) >= 0 ? Math.floor(q.C.spn) % 12 : -1; q.p.bk = q.p.spin >= 7 && q.p.spin <= 11 ? 1 : 0;
+      q.p.spin = (q.C.spn ?? -1) >= 0 ? Math.floor(q.C.spn) % 12 : -1; q.p.bk = (q.p.spin >= 7 && q.p.spin <= 11) ? 1 : 0;
       const { P, t, F } = q;
       // (the lid lands: a small bounce, the dust puffs out under its rim)
       const b = t - T.flump - 0.08; if (lidOn && b > 0) { const L = P.lidb; P.lidb = Float64Array.from(L, (x, i) => (i === 10 ? x - spring(b, 7) : i < 9 && i % 4 === 0 ? x * (1 + spring(b, 0.04)) : x)); }
