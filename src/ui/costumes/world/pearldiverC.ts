@@ -65,13 +65,20 @@ function trousers(k: Kit) {
     const C = cut(cloth.pts, cloth.w, v), R = band(v.at(roll.pts[0]), v.at(roll.pts[2]), roll.w[0], roll.w[2]), under = band(v.at(hemAt(4)), v.at(hemAt(10)), 13, 11), S = tube(calf.pts, calf.w, v, 9);
     const ring = '';
     return {
-      name: `leg${i}`, on: (p) => k.F.leg(i, p[0], p[1]), cell: 5, deep: deepEgg([a[0], 168, 4], [28, 60, 30], v),
+      name: `leg${i}`, on: (p) => k.F.leg(i, p[0], p[1]), cell: 3, deep: deepEgg([a[0], 168, 4], [28, 60, 30], v),
       svg: mass([S], SKIN, { dx: -3, dy: 0, hi: 1.6, over: fill(under, SKIN.sh!, ' fill-opacity=".35"') })
-        + mass([C], LINEN, { ...lit(round(cloth, v, 0.36), 'cloth', LINEN, { k: 0.75 }), cast: [shift(SHIRT.outline(v, 134, 152), 0, 8), shift(R, 0, 5)], marks: crease.map((q) => line(poly(q, false), LINEN.sh!, 2.4, ' stroke-opacity=".32"')).join('') })
-        + mass([R], { ...LINEN, c: '#FFF6E6' }, { ...lit(round(roll, v, 0.36), 'cloth', LINEN, { k: 0.3 }), over: ring }),
+        + mass([C], LINEN, { ...lit(round(cloth, v, 0.36), 'cloth', LINEN, { k: 0.75 }), cast: [shift(SHIRT.outline(v, 134, 152), 0, 8)], marks: crease.map((q) => line(poly(q, false), LINEN.sh!, 2.4, ' stroke-opacity=".32"')).join('') })
+        + '',
     };
   };
-  return { leg, near, far: k.F.far };
+  // (the rolled cuff rides the shin bone whole, so it never folds with the cloth at a bent knee: one clean band)
+  const cuff = (i: 0 | 1): Piece => {
+    const [, knee, a] = H.legs[i], sl = Math.hypot(a[0] - knee[0], a[1] - knee[1], a[2] - knee[2]) || 1, hemAt = (d: number) => to3(knee, a, 0.44 + d / sl);
+    const roll = { pts: [hemAt(-4), hemAt(1), hemAt(6.5)], w: [20.4, 21, 20.2] }, R = band(v.at(roll.pts[0]), v.at(roll.pts[2]), roll.w[0], roll.w[2]);
+    return { name: `cuffL${i}`, on: `knee${i}`, cell: 9, deep: (x: number, y: number) => deepEgg([a[0], 168, 4], [28, 60, 30], v)(x, y) + 3,
+      svg: mass([R], { ...LINEN, c: '#FFF6E6' }, { ...lit(round(roll, v, 0.36), 'cloth', LINEN, { k: 0.3 }) }) };
+  };
+  return { leg, cuff, near, far: k.F.far };
 }
 /** A bare foot, flat on the ground: a long sole, the ankle bone, five toes, the big one apart. */
 function foot(k: Kit, i: 0 | 1): Piece {
@@ -185,7 +192,7 @@ const SITF: Pose = { ...SIT, a0: 2, b0: 26, a1: -30, b1: 50, py: 16, px: 116, x0
 // (on its left side, back flat on the pearl, arms spread on it behind him, feet pushing away)
 const BACKL: Pose = { cheek: 1, brow: 1, a0: 34, b0: 20, f0: 46, w0: 0, a1: -24, b1: -44, w1: 0, s0: -10, s1: -6, hp: -20, hr: 8, hy: 10, hh: -6, tall: 1.02, py: 2, bend: 8, bend2: 6, roll: 18, px: -272, heel0: 40, heel1: 50, x0: -352, x1: -322, y0: 0, y1: 0, twist: 0 };
 // (flat on his back where the pearl was, legs up)
-const FLAT: Pose = { a0: -60, b0: -40, f0: 46, w0: 0, a1: -4, b1: -16, w1: 0, s0: -8, s1: -8, hp: -10, hr: 30, hy: 0, hh: 0, tall: 0.9, py: 8, bend: 2, bend2: 2, roll: 90, px: -200, heel0: 0, heel1: 0, x0: -320, x1: -300, y0: -70, y1: -52, twist: 0 };
+const FLAT: Pose = { a0: -60, b0: -40, f0: 46, w0: 0, a1: -4, b1: -16, w1: 0, s0: -8, s1: -8, hp: -10, hr: 30, hy: 0, hh: 0, tall: 0.9, py: 8, bend: 2, bend2: 2, roll: 90, px: -200, heel0: 0, heel1: 0, x0: -326, x1: -340, y0: -70, y1: -60, twist: 0 };
 const SITL: Pose = { ...SIT, a0: 8, b0: 38, a1: -2, b1: 28, px: -204, x0: -344, x1: -314, py: 24, roll: -16 };
 const RUNT: Pose = { ...RUN, py: -136, x0: -136, x1: -100, y0: -156, y1: -156, roll: -8, bend: -6, bend2: -6, ride: 1 };
 const TOPS: Pose = { ...TOP, py: -92, y0: -88, y1: -84, x0: -172, x1: -148 };
@@ -205,7 +212,7 @@ function film(): Move[] {
     { at: T.slam, in: 0.08, feel: 'snap', to: SLAM, lag: LEAD },
     step(T.bounce, AIR, 0.18, 'pop'), step(T.sit, SITF, 0.12, 'snap'), step(T.sit + 0.16, { y0: 0, y1: 0 }, 0.14, 'pop'),
     // (gets up and walks round to the pearl's other side, past the front of it: four upright steps, rubbing his back)
-    step(T.up, { ...SIT, py: 10, tall: 0.96, px: 110, roll: -10, x0: 40, x1: 70, y0: 0, y1: 0, a0: 168, b0: 104, a1: 60, b1: 30 }, 0.2, 'soft'),
+    step(T.up - 0.24, { a0: -70, b0: -40 }, 0.12, 'soft'), step(T.up - 0.1, { a0: -150, b0: -190 }, 0.1, 'soft'), step(T.up, { ...SIT, py: 10, tall: 0.96, px: 110, roll: -10, x0: 40, x1: 70, y0: 0, y1: 0, a0: 176, b0: 136, a1: 60, b1: 30 }, 0.2, 'soft'),
     step(T.up + 0.14, { py: -28, tall: 1.06, roll: -6, bend: -4, bend2: -4, heel0: 20, heel1: 20, hp: 6, hy: -10, a0: 266, b0: 196, a1: 30, b1: 140 }, 0.14, 'soft'),
     ...[0, 1, 2, 3].flatMap((k) => { const f = k % 2, x = 70 - (k + 1) * 93; return [
       step(T.walk + k * 0.2, { [`y${f}`]: -24, [`x${f}`]: x + 46, [`heel${f}`]: 30, px: 96 - k * 93 - 46, py: -34, roll: -8, a0: f ? 286 : 256, b0: f ? 166 : 138, a1: 30 + (f ? -6 : 6), b1: 140 + (f ? -16 : 16) }, 0.1, 'soft'),
@@ -216,7 +223,7 @@ function film(): Move[] {
     step(T.lean + 0.3, { x0: -368, heel0: 50, py: 6, roll: 22 }, 0.12, 'snap'), step(T.lean + 0.55, { x1: -342, heel1: 60, py: 10, roll: 26 }, 0.12, 'snap'),
     step(T.lean + 0.78, { x0: -382, py: 14, roll: 30 }, 0.12, 'snap'),
     // (it gives: rolls off slowly, then away; he lands flat on his back, the feet bounce up once and drop)
-    step(T.fall, { ...FLAT, cheek: 0, brow: 0 }, 0.26, 'snap'), step(T.fall + 0.3, { y0: -44, y1: -28, py: 4 }, 0.12, 'pop'), step(T.fall + 0.44, { y0: -8, y1: -4, py: 8 }, 0.14, 'snap'),
+    step(T.fall, { ...FLAT, cheek: 0, brow: 0 }, 0.26, 'snap'), step(T.fall + 0.3, { y0: -44, y1: -40, py: 4 }, 0.12, 'pop'), step(T.fall + 0.44, { y0: -8, y1: -6, py: 8 }, 0.14, 'snap'),
     step(T.sitUp, nearArms(SITL, FLAT), 0.3, 'soft'),
     // (gets up and looks off to the right, where it went; it comes back from the left behind him)
     step(T.stand - 0.1, { py: 34, tall: 0.94, roll: -24, px: -198, x0: -236, x1: -200, y0: 0, y1: 0, a0: 70, b0: 40, a1: 80, b1: 50 }, 0.14, 'soft'),
@@ -224,7 +231,7 @@ function film(): Move[] {
     step(T.see, { roll: 6, hy: 30, hp: 6, py: -26, a0: 235, b0: 96, a1: 30, b1: 140 }, 0.2, 'soft'),
     // (it nudges his back, scoops him up its side with the feet kicking, one wobble on top; `ride` carries him with it)
     step(T.hop, { ride: 1, px: -7, x0: -23, x1: 13, y1: -34, roll: -20, py: -30, hy: -10, hp: -8, a0: 230, b0: 260, a1: -30, b1: 0 }, 0.07, 'snap'),
-    step(T.scoop, { px: -44, py: -60, roll: -46, x0: -10, y0: -130, x1: 24, y1: -96, a0: 250, b0: 290, a1: -50, b1: -20, hy: 0 }, 0.1, 'soft'),
+    step(T.scoop, { px: -44, py: -60, roll: -46, x0: 56, y0: -120, x1: 30, y1: -76, a0: 250, b0: 290, a1: -50, b1: -20, hy: 0 }, 0.1, 'soft'),
     step(T.over, { px: -112, py: -124, roll: -6, x0: -140, y0: -156, x1: -96, y1: -180, a0: 200, b0: 190, a1: -20, b1: -10 }, 0.12, 'pop'),
     step(T.over + 0.12, { roll: -24, hp: 10, py: -116, x0: -140, y0: -158, x1: -102, y1: -158, heel0: 20, heel1: 20, a0: 170, a1: 10 }, 0.1, 'soft'),
     step(T.over + 0.22, { roll: 12, hp: -6, py: -124 }, 0.1, 'soft'),
@@ -272,7 +279,7 @@ export const pearldiverC: Costume = {
       ...hand(1, 1), ...sleeve(1), ...end(1),
       { name: 'pearl', svg: pearlArt(), on: 'pearlB', cell: 60, placed: true },
       { name: 'swirl', svg: swirlArt(), on: 'swirlB', cell: 60, placed: true },
-      t.leg(t.far), foot(k, t.far), t.leg(t.near), foot(k, t.near),
+      t.leg(t.far), t.cuff(t.far), foot(k, t.far), t.leg(t.near), t.cuff(t.near), foot(k, t.near),
       { name: 'shirt', svg: shirt(k, f), on: (p) => F.trunk(p[1]), deep: dS, morph: [k.breath(), HEM_LAG], cell: 8 },
       { name: 'cord', svg: cord(k), on: (p) => F.trunk(p[1]), deep: dS, cell: 12 },
       { name: 'belt', svg: belt(k), on: (p) => F.trunk(p[1]), deep: deepLathe(BELT, v), cell: 9 },
