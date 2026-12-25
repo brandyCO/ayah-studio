@@ -615,15 +615,16 @@ function keptWith(R: DayRig, aim: Aim): Moment {
   // (first the eyes go down to it as it lights; when the gust takes it they open wide, the lids high at the nose and lower at
   //  the outer corners (worried), the pupils on it, with no blink (a startle); wide as it catches, again with no blink (a blink
   //  there, with the head still bent over the flame, read as eyes closed to it), then up to you (no blink
-  //  there either while the flame is still under the chin; the next one comes once it is out to the side))
+  //  there either while the flame is still under the chin; the next one comes once it is out to the side). A laugh shuts the
+  //  eyes, so it starts only once the flame is out at the side: on the way out they look up at you, eyes open)
   const down: Partial<DayFace> = { gaze: [0.4 * away, 0.8] }, worried = (o2 = 0.18): Partial<DayFace> => ({ snap: true, gaze: [0.45 * away, 0.9], act: { mouth: 'worry', lids: { l: [0, o2], r: [0, o2] } } });
   const faces: DayFace[] = {
     man: [F(0, 'calm'), F(0, 'calm', down), F(0, 'think', worried()), F(0, 'wow', { gaze: [0, 0.6], snap: true }), F(0, 'happy', { smile: true, snap: true }), F(0, 'happy')],
-    woman: [F(0, 'calm'), F(0, 'calm', down), F(0, 'think', worried()), F(0, 'excited', { gaze: [0, 0.6], snap: true }), F(0, 'laugh'), F(0, 'happy', { smile: true })],
-    boy: [F(0, 'calm'), F(0, 'calm', down), F(0, 'think', worried(0.14)), F(0, 'excited', { gaze: [0, 0.5], snap: true }), F(0, 'laugh'), F(0, 'happy', { smile: true })],
+    woman: [F(0, 'calm'), F(0, 'calm', down), F(0, 'think', worried()), F(0, 'excited', { gaze: [0, 0.6], snap: true }), F(0, 'excited', { gaze: [0, 0] }), F(0, 'laugh'), F(0, 'happy', { smile: true })],
+    boy: [F(0, 'calm'), F(0, 'calm', down), F(0, 'think', worried(0.14)), F(0, 'excited', { gaze: [0, 0.5], snap: true }), F(0, 'excited', { gaze: [0, 0] }), F(0, 'laugh'), F(0, 'happy', { smile: true })],
     girl: [F(0, 'calm'), F(0, 'calm', down), F(0, 'think', worried(0.15)), F(0, 'excited', { gaze: [0, 0.6], snap: true }), F(0, 'proud', { snap: true }), F(0, 'happy', { smile: true })],
   }[who];
-  const mood: [number, number][] = { man: [[0, 0], [0.03, 1], [0.11, 2], [0.58, 3], [0.84, 4], [1.3, 5]], woman: [[0, 0], [0.03, 1], [0.11, 2], [0.58, 3], [0.86, 4], [1.26, 5]], boy: [[0, 0], [0.03, 1], [0.11, 2], [0.57, 3], [0.86, 4], [1.3, 5]], girl: [[0, 0], [0.03, 1], [0.11, 2], [0.58, 3], [0.88, 4], [1.3, 5]] }[who] as [number, number][];
+  const mood: [number, number][] = { man: [[0, 0], [0.03, 1], [0.11, 2], [0.58, 3], [0.84, 4], [1.3, 5]], woman: [[0, 0], [0.03, 1], [0.11, 2], [0.58, 3], [0.84, 4], [1.03, 5], [1.36, 6]], boy: [[0, 0], [0.03, 1], [0.11, 2], [0.57, 3], [0.82, 4], [1.0, 5], [1.36, 6]], girl: [[0, 0], [0.03, 1], [0.11, 2], [0.58, 3], [0.88, 4], [1.3, 5]] }[who] as [number, number][];
   const hold2 = (h: [number, HandShape][], s: [number, HandShape][]): Moment['hands'] => (hh === 0 ? [h, s] : [s, h]);
   // (the holding hand rises half curled and opens flat only once it is under the flame: flat on the way up it read as 'stop')
   const hands: Moment['hands'] = {
@@ -661,7 +662,7 @@ function keptWith(R: DayRig, aim: Aim): Moment {
   const neckY = R.rest.neck[1], hipY = R.rest.pelvis[1];
   lamps.push(line(neckY - 6 * k, 0.05, 0.28, true, -3), line(chest + 14 * k, 0.08, 0.26, false, 2.5), line(hipY + 16 * k, 0.13, 0.3, true, -2));
   lamps.push({
-    kind: 'leaf', size: 1.05, front: 0, reach: 0,
+    kind: 'leaf', size: 2.1, front: 0, reach: 0,
     at: (t) => {
       const u = by(0.07, 0.46, t), lift = Math.sin(Math.PI * u), spin = 2 * Math.PI * 2.4 * u;
       return { x: mx + away * (-180 + 370 * u) * k, y: chest - 18 * k + 16 * k * lift - 46 * k * u * u, turn: away * 360 * 2.2 * u, grow: 1, sx: away, sy: 0.3 + 0.7 * Math.abs(Math.cos(spin)), glow: 0, flare: 0, fade: fadeBy(u) };
@@ -669,6 +670,10 @@ function keptWith(R: DayRig, aim: Aim): Moment {
   });
   // (the girl's arm held high comes out from under the hijab whole)
   const up: [number, 0 | 1 | 2 | 3][] = who === 'girl' ? [[0, 0], [0.12, 2], [0.86, 1]] : [[0, 0], [0.12, 2]];
+  // (every beat's arm angles taken to the turn nearest the one before: the IK can answer 190 for -170, and the arm then went
+  //  the long way round, both hands spinning a whole turn while they carried the flame out)
+  const was: Partial<Record<Ch, number>> = {};
+  for (const bt of beats) for (const c in bt.to) { const v = bt.to[c as Ch] as number; if (/^[abw][01]$/.test(c) && was[c as Ch] !== undefined) (bt.to as Record<string, number>)[c] = v - 360 * Math.round((v - (was[c as Ch] as number)) / 360); was[c as Ch] = bt.to[c as Ch] as number; }
   return { len: 1.5, beats, faces, mood, hands, top: hh === n ? up : [[0, 0], [0.12, 2]], farTop: hh === f ? up : [[0, 0], [0.12, 2]], ground: [[0, 1]], ticks: [0.18, 0.56], lamps, wind: (t) => away * 10 * gust(t) };
 }
 

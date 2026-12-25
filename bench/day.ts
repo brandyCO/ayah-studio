@@ -72,4 +72,5 @@ if (q.get('live')) { const z = performance.now(), loop = (n: number) => { (w.__a
 w.__rest = D.rig.rest;
 // (where bones are at t, picture units: for checking that hands and what they hold keep together)
 w.__bones = (t: number, names: string[]) => { const M = view(mover.to(t)); return names.map((nm) => { const i = D.bones.indexOf(nm), b = i * 8, T = M.T, r = D.rests[i]; return i < 0 ? null : [T[b] * r[0] + T[b + 1] * r[1] + T[b + 2] * r[2] + T[b + 3], T[b + 4] * r[0] + T[b + 5] * r[1] + T[b + 6] * r[2] + T[b + 7]].map((v) => Math.round(v * 10) / 10); }); };
+w.__rot = (t: number, names: string[]) => { const M = view(mover.to(t)); return names.map((nm) => { const i = D.bones.indexOf(nm), b = i * 8, T = M.T; return i < 0 ? null : Math.round(Math.atan2(T[b + 4], T[b]) * 180 / Math.PI); }); };
 w.__ready = true;

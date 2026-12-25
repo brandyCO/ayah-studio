@@ -122,7 +122,7 @@ export function leafPic(id: string, at: [number, number], U: number): Pic {
 /** A line of wind going by (to the right; mirror it with the bone): thin, drawn in from nothing at its tail to round at its
  *  head, the first of a gust curling up at its head. Two colours: pale on the night sky, a soft blue-grey by day. */
 export function windPic(id: string, at: [number, number], U: number, curl: boolean, night: boolean): Pic {
-  const [x, y] = at, col = night ? '#D7E6F7' : '#7F9DC4', op = night ? 0.72 : 0.85;
+  const [x, y] = at, col = night ? '#D7E6F7' : '#55759E', op = night ? 0.72 : 0.95;
   const d = curl ? 'M-38 3 C-22 -1 -6 5 10 1 C20 -1.6 28 -5 28 -11 C28 -16 22 -17 20.5 -13' : 'M-40 1 C-20 -2.4 4 3 34 -0.6';
   const svg = `<defs><linearGradient id="${id}w${night ? 'n' : 'd'}" x1="${-40}" y1="0" x2="${32}" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${col}" stop-opacity="0"/><stop offset="0.55" stop-color="${col}" stop-opacity="${op}"/><stop offset="1" stop-color="${col}" stop-opacity="${op}"/></linearGradient></defs>
 <g transform="translate(${x} ${y}) scale(${U})"><path d="${d}" stroke="url(#${id}w${night ? 'n' : 'd'})" stroke-width="2.8" stroke-linecap="round" fill="none"/></g>`;
