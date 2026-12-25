@@ -162,6 +162,12 @@ function hemAt(t: number): number {
   return Math.max(-1.4, Math.min(1.4, r));
 }
 const HEM_LAG = { by: 'hem', d: (_p: V3, _x: number, y: number): V3 => { const q = soft((y - 128) / 26); return [7 * q, -1.6 * q * q, 0]; } };
+// ---------- round 4 story, rough poses first: proud, shoulder bounce and sit, back push and fall, it chases him (running on top), sitting on top
+const SIT: Pose = { a0: 50, b0: 70, f0: 46, w0: 0, a1: 40, b1: 70, f1: 46, w1: 0, s0: 0, s1: 0, hp: -6, hr: 16, hy: -12, hh: 0, tall: 0.9, py: 54, bend: -10, bend2: -8, roll: -20, px: 70, heel0: -30, heel1: -30, x0: -70, x1: -40, y0: -10, y1: 0, twist: 0, qx: 0, qy: 0 };
+const BACK: Pose = { a0: 168, b0: 146, f0: 46, w0: 0, a1: 176, b1: 150, f1: 46, w1: 0, s0: -6, s1: -6, hp: -10, hr: 14, hy: 34, hh: -4, tall: 1.02, py: 10, bend: -12, bend2: -10, roll: -28, px: 52, heel0: 30, heel1: 40, x0: 84, x1: 130, y0: 0, y1: 0, twist: 0, qx: 0, qy: 0 };
+const RUN: Pose = { a0: 250, b0: 296, f0: 46, w0: 0, a1: -36, b1: 8, f1: 46, w1: 0, s0: 0, s1: 0, hp: -4, hr: 8, hy: 10, hh: -6, tall: 1.04, py: -146, bend: -4, bend2: -4, roll: -6, px: -118, heel0: 20, heel1: 30, x0: -134, x1: -100, y0: -184, y1: -152, twist: 0, qx: 0, qy: 0 };
+const TOP: Pose = { a0: 140, b0: 112, f0: 46, w0: 0, a1: 40, b1: 70, f1: 46, w1: 0, s0: 0, s1: 0, hp: 24, hr: -10, hy: -18, hh: 0, tall: 0.92, py: -86, bend: 10, bend2: 8, roll: -6, px: -110, heel0: 0, heel1: 0, x0: -170, x1: -146, y0: -84, y1: -80, twist: 0, qx: 0, qy: 0 };
+const ROUGH = true;
 const LEAD = { a0: 0.06, a1: 0.06, b0: 0.08, b1: 0.08, hy: 0.05, hp: 0.05 };
 const beats: Move[] = [
   { at: 0.05, in: 0.4, feel: 'pop', to: WAVE },
@@ -189,6 +195,7 @@ const beats: Move[] = [
   { at: F_.wave, in: 0.5, feel: 'soft', to: 'rest', near: true },
 ];
 
+const roughBeats: Move[] = [...[WAVE, SIT, BACK, RUN, TOP].map((to, k): Move => ({ at: 0.05 + k * 1.5, in: 0.3, feel: 'soft', to })), { at: 7.6, in: 0.3, feel: 'soft', to: 'rest', near: true }];
 export const pearldiverC: Costume = {
   id: 'pearldiverC', who: { body: 0, skin: 4, hair: 1, beard: 2 }, stance: STANCE, heads: [0], swaps: [],
   own: () => ({ pearlB: { on: 'world', at: PC } }),
@@ -220,7 +227,7 @@ export const pearldiverC: Costume = {
     ];
   },
   play: {
-    open: 0, loop: F_.end, base: { ...Object.fromEntries(Object.entries(WAVE).filter(([c]) => !/^[abfwu][01]$/.test(c))), qx: 0, qy: 0 }, beats,
+    open: 0, loop: ROUGH ? 8.2 : F_.end, base: { ...Object.fromEntries(Object.entries(WAVE).filter(([c]) => !/^[abfwu][01]$/.test(c))), qx: 0, qy: 0 }, beats: ROUGH ? roughBeats : beats,
     faces: {
       proud: { xp: 'happy', gaze: [0.3, 0], act: { mouth: 'cheer' } },
       bliss: { xp: 'happy', gaze: [0, 0], act: { mouth: 'smile', lids: { l: [1, 1], r: [1, 1], arch: 1, shut: true } } },
@@ -229,7 +236,7 @@ export const pearldiverC: Costume = {
       oops: { xp: 'wow', gaze: [0.6, 0.6], act: { mouth: 'gasp' } },
       wow: { xp: 'wow', gaze: [-0.8, 0.2], act: { mouth: 'gasp' } },
     },
-    mood: [[0, 'proud'], [F_.hug - 0.2, 'bliss'], [F_.wind, 'push'], [F_.slip - 0.04, 'oops'], [F_.back - 0.04, 'wow'], [F_.dig - 0.1, 'push'], [F_.shoo - 0.1, 'shoo'], [F_.comes + 0.1, 'wow'], [F_.hug2 - 0.1, 'bliss'], [F_.wave - 0.1, 'proud'], [F_.end, 'proud']],
+    mood: ROUGH ? [[0, 'proud'], [1.6, 'oops'], [3.1, 'push'], [4.6, 'wow'], [6.1, 'bliss'], [7.6, 'proud']] : [[0, 'proud'], [F_.hug - 0.2, 'bliss'], [F_.wind, 'push'], [F_.slip - 0.04, 'oops'], [F_.back - 0.04, 'wow'], [F_.dig - 0.1, 'push'], [F_.shoo - 0.1, 'shoo'], [F_.comes + 0.1, 'wow'], [F_.hug2 - 0.1, 'bliss'], [F_.wave - 0.1, 'proud'], [F_.end, 'proud']],
     hands: [[[0, 'cup'], [F_.shoo - 0.1, 'flat'], [F_.hug2 - 0.2, 'cup']], [[0, 'open'], [F_.hug - 0.2, 'cup'], [F_.shoo - 0.1, 'fist'], [F_.hug2 - 0.2, 'cup'], [F_.wave - 0.1, 'open']]],
     own(q: Now) { const { P, C } = q; q.p.hem = hemAt(q.t % F_.end); P.pearlB = mat(turned(0), [PC[0] + (C.qx ?? 0), PC[1] + (C.qy ?? 0), 0]); },
   },
