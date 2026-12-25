@@ -2,7 +2,7 @@
 // strong poses, short changes, each part starting at its own time) plus what does not ease: a real flight under gravity
 // for a jump, the faces, the hand shapes. The hips carry the back, the back the shoulders, the shoulders the arms; the
 // skirt of the robe and the hijab's fall follow late on their own springs.
-import { SWAP, HEM_AT, hemTop, onChain, type DayFace, type DayRig, type HandShape, type HandStep } from './everydayRig';
+import { SWAP, HEM_AT, HEM_EDGE, onChain, type DayFace, type DayRig, type HandShape, type HandStep } from './everydayRig';
 import { limb, mul, turned } from './kit/frame';
 import { FLAME, GLASS_Y } from './lanternArt';
 import { acted, since, type Beat, type Scene } from '../rig/act';
@@ -206,7 +206,8 @@ export class DayMover {
     if (robed && ons.includes(2)) {
       // (worked out in the cape's own frame: a point taken back to where it was made through the links it hangs on, as the
       //  hood's skin holds it, so a cape that swings, tilts or turns with the body is followed)
-      const pts = R.chains.cape.s.pts, low = R.kid ? 124 : 143, y0 = hemTop(R.kid), most = 0.88 * (low - y0);
+      // (the hem never rises past her lower ribs: the hijab always covers her chest; `edge` is where it hangs)
+      const pts = R.chains.cape.s.pts, low = R.kid ? 124 : 143, edge = HEM_EDGE, rc = R.rests.chest[1], rib = rc + 0.35 * (R.rests.waist[1] - rc), most = edge - rib;
       const back = (q: V3): V3 => {
         let p: V3 = [0, low, 0];
         for (let it = 0; it < 3; it++) {
@@ -220,7 +221,7 @@ export class DayMover {
       //  level for a cuff's width past each end, then down to where it hangs in a soft curve: an arch over the arm)
       // (only the part of the forearm under the cloth counts: an arm past the side edge comes out from under that edge, and an
       //  elbow raised above where the hem can reach leaves the cloth hanging over the whole forearm, only the hand showing)
-      const ARCH = 18, LEVEL = 8, OVER = 9, HW = 60;
+      const ARCH = 18, LEVEL = 8, OVER = 12, HW = 60;
       for (const i of [0, 1] as const) {
         if (ons[i] !== 2) continue;
         const [, e, w] = lines[`arm${i}`], E0 = back(e), W0 = back(w), dx = E0[0] - W0[0];
@@ -228,14 +229,14 @@ export class DayMover {
         const t1 = Math.abs(dx) < 1e-6 ? (Math.abs(W0[0]) <= HW ? 1 : 0) : Math.min(1, Math.max((HW - W0[0]) / dx, (-HW - W0[0]) / dx));
         if (t1 - t0 < 0.05) continue;
         const at3 = (u: number): V3 => [W0[0] + dx * u, W0[1] + (E0[1] - W0[1]) * u, 0], W = at3(t0), E = at3(t1);
-        const yW = W[1] - (t0 === 0 ? OVER : 0), reach = (low - Math.max(E[1], yW) - most - 4) / 12, k = Math.min(1, Math.max(0, 1 - reach));
+        const yW = W[1] - (t0 === 0 ? OVER : 0), reach = (edge - Math.max(E[1], yW) - most - 4) / 12, k = Math.min(1, Math.max(0, 1 - reach));
         if (k <= 0) continue;
         const lo = Math.min(W[0], E[0]), hi = Math.max(W[0], E[0]);
         const line = (x: number) => (hi - lo < 1 ? Math.min(yW, E[1]) : yW + (E[1] - yW) * Math.min(1, Math.max(0, (x - W[0]) / (E[0] - W[0]))));
         HEM_AT.forEach((x, j) => {
           const d = x < lo - LEVEL ? lo - LEVEL - x : x > hi + LEVEL ? x - hi - LEVEL : 0, at = line(Math.min(hi, Math.max(lo, x)));
           const fall = d >= ARCH ? 0 : Math.cos((Math.PI / 2) * (d / ARCH)) ** 2;
-          hemAim[j] = Math.max(hemAim[j], Math.min(most, Math.max(0, low - at)) * fall * k);
+          hemAim[j] = Math.max(hemAim[j], Math.min(most, Math.max(0, edge - at)) * fall * k);
         });
       }
     }

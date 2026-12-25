@@ -455,8 +455,10 @@ function wrongV2(R: DayRig): Moment {
 function complete(R: DayRig): Moment {
   const S = sides(R), n = S.near, f = S.far, who = R.who, hs = Math.sign(R.dh) || 1, k = R.k, o = S.out[n], fc = S.face;
   const [na, nb] = restArm(R, S, n), [fa, fb] = restArm(R, S, f), [mx, my] = chestMid(R);
-  // (the girl's palms: wrists 12 units apart just under her shoulders, fingers up, so the hands really meet; 24 apart between claps)
-  const clap = (gap: number, up: number, w = 22): Pose => { const L = S.out[0] > 0 ? 0 : 1, Rt = (1 - L) as 0 | 1, a0 = reach(R, S, L, [mx - 3 - gap / 2, my + 7 - up], false, true), a1 = reach(R, S, Rt, [mx - 3 + gap / 2, my + 7 - up], false, true); return { ...armTo(S, L, a0[0], a0[1], { w }), ...armTo(S, Rt, a1[0], a1[1], { w }) }; };
+  // (the girl's palms: wrists 18 units apart at her belly, fingers up, so the hands really meet; 30 apart between claps. Low, under
+  //  her hijab's lifted hem: it keeps covering her chest and her cuffs come out with her hands)
+  const LOW = 18, TURN = -50;
+  const clap = (gap: number, up: number, w = 22 + TURN): Pose => { const L = S.out[0] > 0 ? 0 : 1, Rt = (1 - L) as 0 | 1, a0 = reach(R, S, L, [mx - 3 - gap / 2, my + 7 + LOW - up], false, true), a1 = reach(R, S, Rt, [mx - 3 + gap / 2, my + 7 + LOW - up], false, true); return { ...armTo(S, L, a0[0], a0[1], { w }), ...armTo(S, Rt, a1[0], a1[1], { w }) }; };
   // (the man's quiet "yes": a fist in front of his near shoulder, the forearm upright, the elbow down by his side; a short pull)
   const A = R.rest.arms[n][0], yes = reach(R, S, n, [A[0] - S.out[n] * 3, A[1] + 21], false, true);
   // (the weight goes onto the leg on the near hand's side, so the body curves away from what the near hand does)
@@ -472,14 +474,16 @@ function complete(R: DayRig): Moment {
     man: { ...armTo(S, n, na + 8, nb + 10), ...armTo(S, f, fa + 2, fb + 4) },
     woman: { ...armTo(S, n, na + 6, nb + 22), ...armTo(S, f, fa + 6, fb + 22) },
     boy: { ...armTo(S, n, na - 6, nb - 16), ...armTo(S, f, fa - 6, fb - 16), py: 11 * k, press: 0.035, tall: 0.99, hp: 8, bend: 3 * fc },
-    girl: { ...clap(34, -2, 8), s0: -6, s1: -6 },
+    girl: { ...clap(34, -2, 8 + TURN), s0: -6, s1: -6 },
   }[who];
   // ---- the release: the pose, on one hip
+  // (her hand comes to rest just under her chest, so the hijab's hem, which never rises past her ribs, clears her cuff)
+  const HEART = 240;
   const pose: Pose = {
     man: plus({ ...armTo(S, f, fa + 5, fb + 8), tall: 1.018, hp: -4, px: sd * HB, ...ft(sd * ST, 0, 0) }, hip(0.9)),
     // (her hand to her heart the long way round: the forearm turns out and up along her side and over (228 = -132 + 360),
     // never sweeping low across the front of her skirt)
-    woman: plus({ ...armTo(S, n, -8, 228, { w: 6 }), ...armTo(S, f, 22, 56, { w: -26 }), tall: 1.01, hp: 2, px: sd * HB, ...ft(sd * ST, 0, 0) }, hip(1.1)),
+    woman: plus({ ...armTo(S, n, -8, HEART, { w: 6 }), ...armTo(S, f, 22, 56, { w: -26 }), tall: 1.01, hp: 2, px: sd * HB, ...ft(sd * ST, 0, 0) }, hip(1.1)),
     boy: plus({ ...armTo(S, n, 124, 142, { s: -7 }), ...armTo(S, f, 118, 136, { s: -7 }), py: -13 * k, tall: 1.03, hp: -6, px: sd * HB * 0.6, ...feet(R, S, 11, 12, 0, 0, 8, 14) }, hip(0.7)),
     girl: plus({ ...clap(18, 2), tall: 1.012, hr: 6 * o, hp: 5, px: sd * HB, ...ft(sd * ST, 0, 0) }, hip(-0.9)),
   }[who];
@@ -501,10 +505,12 @@ function complete(R: DayRig): Moment {
   if (who === 'boy') beats.push(b(0.46, 0.1, { py: 4 * k, press: 0.035, tall: 1, px: sd * HB, ...feet(R, S, 0, 0, 0, 0, 0, 0), ...ft(sd * ST, 0, 0), hp: 4 } as Pose, 'snap'), b(0.56, 0.12, { py: -5 * k, press: 0, hp: -2 }, 'pop'), b(0.68, 0.14, { py: 0, hp: 0 }, 'soft'), out(0.6, { ...armTo(S, n, 108, 126, { s: -4 }), ...armTo(S, f, 104, 122, { s: -4 }) }));
   if (who === 'girl') {
     // (two claps up by her cheek: the palms really meet, part a little, meet again)
-    const shut = clap(18, 2), part = clap(30, 1, 10);
+    const shut = clap(18, 2), part = clap(36, 1, 10 + TURN);
     // (both hands on one clock: with the far forearm a beat late the palms passed each other and never met)
     const one = { a0: 0.015, a1: 0.015, b0: 0.02, b1: 0.02, w0: 0.03, w1: 0.03 } as Partial<Record<Ch, number>>;
-    beats.push(b(0.42, 0.06, part, 'soft', one), b(0.48, 0.05, shut, 'pop', one), b(0.56, 0.06, part, 'soft', one), b(0.62, 0.07, shut, 'soft', one), out(-0.8, { hr: 7 * o }));
+    // (then the hands open apart and stay so, fingers up and out: never palms held together, which reads as a prayer)
+    const open = clap(46, 3, 18 + TURN);
+    beats.push(b(0.42, 0.06, part, 'soft', one), b(0.48, 0.05, shut, 'pop', one), b(0.56, 0.06, part, 'soft', one), b(0.62, 0.07, shut, 'soft', one), b(0.72, 0.18, open, 'soft', one), out(-0.8, { hr: 7 * o }));
   }
   const shape: HandShape = { man: 'fist', woman: 'flat', boy: 'open', girl: 'flat' }[who] as HandShape;
   const end = { man: F(0, 'thanks'), woman: F(0, 'thanks'), boy: F(0, 'happy', { snap: true, act: { mouth: 'laugh' } }), girl: F(0, 'wink') }[who];

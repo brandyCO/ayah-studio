@@ -63,7 +63,8 @@ function lidOf(d: -1 | 1, X: (x: number) => number, [inn, out]: [number, number]
 /** The head `h` (figure.ts, turned `deg`) under the costumes' light: the same skin, beard and nose, each with its lit edge
  *  and its one hard shade. All of that is laid under his eyes: they stay clear. */
 export function dayFace(h: string, f: Fig, deg: number, act: DayActing = {}): string {
-  const [skin, shade] = COSTUME_KIT.skin[f.skin]; h = mouthed(h, act.mouth);
+  // (no star in anyone's eyes (excited's sparkle, figure.ts star4): the eye keeps its two round catch lights)
+  const [skin, shade] = COSTUME_KIT.skin[f.skin]; h = mouthed(h, act.mouth).replace(/<path d="M-?[\d.]+ -?[\d.]+(?:L-?[\d.]+ -?[\d.]+){7}Z" fill="#fff"\/>/g, '');
   // (the turned head: its near side, its far side, and the beard over both)
   const all = [...h.slice(0, Math.max(0, h.indexOf('class="fg-eyes'))).matchAll(/<path d="([^"]+)" fill="(#\w{6})"\/>/g)], sides = all.filter((q) => q[2] === skin), face = sides[sides.length - 1], top = all[all.length - 1];
   if (!face) return h;

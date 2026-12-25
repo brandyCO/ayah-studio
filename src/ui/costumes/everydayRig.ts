@@ -127,6 +127,8 @@ function foreOnly(p: Pic, U: number, V: number, i: number, lit: number): Pic {
  *  cloth between gathers up and the hem bends up in an arch over the arm. The arm under it is drawn as it is (no cut). */
 export const HEM_STEP = 8, HEM_AT = Array.from({ length: 19 }, (_, j) => -72 + HEM_STEP * j);
 export const hemTop = (kid: boolean) => (kid ? 70 : 80);
+/** Where the hijab's hem hangs (HOOD's last ring; the hood is the grown-up's size on the girl too, so it is low on her). */
+export const HEM_EDGE = 146;
 function hemBump(j: number, y0: number, low: number) {
   return (p: number[]): [number, number, number] => {
     const dx = (p[0] - HEM_AT[j]) / HEM_STEP, kx = Math.abs(dx) >= 1 ? 0 : Math.cos((Math.PI / 2) * dx) ** 2, wy = Math.min(1, Math.max(0, (p[1] - y0) / (low - y0)));
@@ -231,7 +233,7 @@ export async function dayDrawing(f: Fig, faces: DayFace[], hands: [HandStep[], H
         const one: Record<string, string> = {}; hijab(f, hv, H, { ...st.pose, xp: q.xp, head: { ...st.pose.head, gaze: q.gaze, look: q.lid === undefined && !q.smile ? undefined : { lid: q.lid, smile: q.smile } } }, low, one);
         await pic(`face${j}`, dayFace(one.face, f, hv.deg, q.act), false); parts.push(...make(`face${j}`, back, { deep: inHood, hold: head, morph, when: { by: 'mood', is: j }, cell: 10 }));
       }
-      parts.push(...make(`gloom@${s}`, back, { deep: inHood, hold: head, when, cell: 14 }), ...make(`hood@${s}`, back, { deep: hoodDeep, hold: hoodHold, when, cell: 6, morph: HEM_AT.map((_, j) => ({ by: `hem${j}`, d: hemBump(j, hemTop(kid), low) })) }));
+      parts.push(...make(`gloom@${s}`, back, { deep: inHood, hold: head, when, cell: 14 }), ...make(`hood@${s}`, back, { deep: hoodDeep, hold: hoodHold, when, cell: 6, morph: HEM_AT.map((_, j) => ({ by: `hem${j}`, d: hemBump(j, hemTop(kid), HEM_EDGE) })) }));
     } else {
       for (const [j, q] of faces.entries()) if (q.head === s) {
         await pic(`face${j}`, dayFace(headOf(f, hv.deg, q.xp, { gaze: q.gaze, look: q.lid === undefined && !q.smile ? undefined : { lid: q.lid, smile: q.smile } }), f, hv.deg, q.act), false);
