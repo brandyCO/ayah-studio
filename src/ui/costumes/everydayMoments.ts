@@ -798,22 +798,22 @@ function fire7With(R: DayRig, aim: Aim): Moment {
       // (weighed: squashed as the palm dips, stretched as it rises; in the air it trails its way: squashed going up, long falling)
       const weigh = t > 0.17 && t < 0.4 ? Math.sin(Math.PI * Math.min(1, (t - 0.17) / 0.2)) * (t < 0.27 ? 1 : -0.7) : 0, air = Math.max(-1, Math.min(1, vyy / 700));
       const bs = Math.min(1, burst(t)), sq = 0.16 * weigh - 0.12 * air * (1 - gather(t)) + 0.22 * land(t) + 0.34 * gather(t) - 0.2 * bs, flare = bs + 0.6 * Math.max(0, land(t));
-      return { x, y, turn: (7 + 4 * burst(t)) * flick + 3 * sway - away * 6 * air, grow: (0.3 + 0.7 * appear(t)) * bigger(t), sx: 1 + 0.06 * flick + 0.7 * sq, sy: 1 - 0.07 * flick - sq, glow: (0.3 + 0.45 * ss((t - tp) / 0.14) + 0.7 * Math.min(1, burst(t))) * appear(t), flare, fade: 1 };
+      return { x, y, turn: (7 + 4 * burst(t)) * flick + 3 * sway - away * 6 * air, grow: (0.3 + 0.7 * appear(t)) * bigger(t), sx: 1 + 0.06 * flick + 0.7 * sq, sy: 1 - 0.07 * flick - sq, glow: (0.3 + 0.45 * ss((t - tp) / 0.14) + 0.7 * Math.min(1, burst(t))) * appear(t) * (1 - 0.5 * ss((t - tc + 0.06) / 0.06) * (1 - ss((t - e - 0.22) / 0.12))), flare, fade: 1 };
     },
   }];
   // ---- the seven sparks: out of it at once, wide and even over the free side (up, out, down and out: never over the head or
   //      round it), each its own size; they hang a moment, fall on the outside, come in along the floor and land one after the
   //      other as seven small lights in a gentle curve in front of the feet, the nearest first, the seventh last and bigger
-  const G = R.rest.ground, cx = R.rest.pelvis[0], sp = (kid ? 23 : 27) * k, B = fly(tp), C: [number, number] = [B[0], B[1] - 30 * U * 0.42 * 1.9];
+  const G = R.rest.ground, cx = R.rest.pelvis[0], sp = (kid ? 31 : 37) * k, B = fly(tp), C: [number, number] = [B[0], B[1] - 30 * U * 0.42 * 1.9];
   const SP: [number, number, number, number][] = [[150, 66, 1.3, 0.15], [127, 46, 0.85, 0.11], [104, 70, 1.45, 0.18], [82, 50, 1.0, 0.13], [60, 76, 1.35, 0.19], [38, 50, 0.9, 0.12], [16, 64, 1.15, 0.17]];
   SP.forEach(([deg, dist, fs, fan], j) => {
     const al = deg * D, dir: [number, number] = [away * Math.sin(al), -Math.cos(al)], r0 = (26 + [8, 0, 15, 4, 19, 1, 11][j]) * k, edge = 31 * k, sg = j % 2 ? 1 : -1, last = j === 6;
     const F: [number, number] = [C[0] + dir[0] * (r0 + dist * k), C[1] + dir[1] * (r0 + dist * k)];
-    const P: [number, number] = [cx + away * (3 - j) * sp, G + 12 * k + 5 * k * (1 - ((j - 3) / 3) ** 2)];
-    const B1: [number, number] = [F[0] + away * 6 * k, F[1] + 70 * k], B2: [number, number] = [cx + away * (3 * sp + 30 * k), P[1] - 14 * k];
+    const P: [number, number] = [cx + away * ((3 - j) * sp - (last ? 7 * k : 0)), G + 14 * k + 6 * k * (1 - ((j - 3) / 3) ** 2)];
+    const B1: [number, number] = [F[0] + away * 6 * k, F[1] + 70 * k], B2: [number, number] = [cx + away * (3 * sp + 34 * k), P[1] - 16 * k];
     const t1 = tp + fan, tl = tc + 0.03 + 0.045 * j;
     lamps.push({
-      kind: 'spark', size: last ? 1.75 : 1.25, front: 1, reach: 0,
+      kind: 'spark', size: last ? 2.9 : 1.9, front: 1, reach: 0,
       at: (t) => {
         if (t <= tp) return { x: C[0], y: C[1], turn: 0, grow: 0, glow: 0, flare: 0, fade: 0 };
         if (t < t1) {

@@ -152,7 +152,7 @@ export async function dayDrawing(f: Fig, faces: DayFace[], hands: [HandStep[], H
     const one = (name: string, pc: Pic, bone: string, when?: { by: string; is: number }) => skin(name, pc, R.bones, G, { cols: 1, rows: 1, deep: none, hold: rigid(bone), when });
     // (the wind's own: a leaf, a line of air (pale at night, blue-grey by day, `lamp{i}day`), on the ring's bone; no glow, no light)
     if (l.kind === 'leaf') { lampParts[l.front].push(one(`lamp${i}`, leafPic(`l${i}`, [0, ring[1]], U), `lamp${i}`)); return; }
-    if (l.kind === 'spark') { lampParts[l.front].push(one(`lamp${i}`, sparkPic(`l${i}`, [0, ring[1]], U), `lamp${i}`)); return; }
+    if (l.kind === 'spark') { lampParts[l.front].push(one(`lamp${i}`, sparkPic(`l${i}`, [0, ring[1]], U, true), `lamp${i}`, { by: 'night', is: 1 }), one(`lamp${i}day`, sparkPic(`l${i}`, [0, ring[1]], U, false), `lamp${i}`, { by: 'night', is: 0 })); return; }
     if (l.kind === 'wind') { lampParts[l.front].push(one(`lamp${i}`, windPic(`l${i}`, [0, ring[1]], U, !!l.curl, true), `lamp${i}`, { by: 'night', is: 1 }), one(`lamp${i}day`, windPic(`l${i}`, [0, ring[1]], U, !!l.curl, false), `lamp${i}`, { by: 'night', is: 0 })); return; }
     lampParts[l.front].push(fl ? one(`halo${i}`, flameGlowPic(`l${i}`, [0, glass[1]], 40 * U), `halo${i}`, { by: 'night', is: 1 }) : one(`halo${i}`, glowPic(`l${i}`, [0, glass[1]], 46 * U, l.far), `halo${i}`, { by: 'night', is: 1 }),
       one(`lamp${i}`, fl ? flamePic(`l${i}`, [0, ring[1]], U) : lanternPic(`l${i}`, [0, ring[1]], U, l.far), `lamp${i}`), one(`bloom${i}`, flashPic(`l${i}`, [0, glass[1]], (fl ? 20 : 26) * U), `bloom${i}`));

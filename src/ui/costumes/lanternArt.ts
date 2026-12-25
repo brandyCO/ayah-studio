@@ -123,11 +123,12 @@ export function leafPic(id: string, at: [number, number], U: number): Pic {
  *  head, the first of a gust curling up at its head. Two colours: pale on the night sky, a soft blue-grey by day. */
 /** A spark thrown off the streak flame when it bursts: a soft four-pointed star in the flame's own colours, a warm orange rim so it
  *  reads on the light background too (its middle at `at`). */
-export function sparkPic(id: string, at: [number, number], U: number): Pic {
-  const [x, y] = at, f = STREAK_FIRE;
+export function sparkPic(id: string, at: [number, number], U: number, night = true): Pic {
+  // (by day it is solid gold with a deeper gold rim, so it reads on a pale screen; at night the fire's own colours)
+  const [x, y] = at, f = night ? STREAK_FIRE : { ...STREAK_FIRE, top: '#FFC800', inTop: '#FFE14D', core: '#FFF6C9' }, rim = night ? '#F07A12' : '#B86E00';
   const star = (r: number, w: number) => `M0 ${-r} C${w} ${-w} ${w} ${-w} ${r} 0 C${w} ${w} ${w} ${w} 0 ${r} C${-w} ${w} ${-w} ${w} ${-r} 0 C${-w} ${-w} ${-w} ${-w} 0 ${-r} Z`;
   const svg = `<g transform="translate(${x} ${y}) scale(${U})">
-<path d="${star(6.4, 1.5)}" fill="#F07A12"/>
+<path d="${star(6.4, 1.5)}" fill="${rim}"/>
 <path d="${star(5.2, 1.15)}" fill="${f.top}"/>
 <path d="${star(3.3, 0.8)}" fill="${f.inTop}"/>
 <circle r="1.1" fill="${f.core}"/>
