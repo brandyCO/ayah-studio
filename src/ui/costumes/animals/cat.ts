@@ -96,9 +96,9 @@ const OPEN = 1.7, P1 = 2.5, P2_ = 4.0, P3_ = 5.5, FALL = 6.9, AWAY = 8.0, LICK =
 /** A push: she leans in low over the cup, head down, and slides it a third of the table along (her paw goes with it); then
  *  she snaps upright to look at us. */
 const push = (at: number, n: number): Move[] => [
-  { at: at - 0.35, in: 0.3, feel: 'soft', to: { px: -18 - 10 * n, roll: -24, bend: -14, hp: 22, hy: -12, hr: -8, pin0: 1 } },
+  { at: at - 0.35, in: 0.3, feel: 'soft', to: { px: -18 - 10 * n, roll: -24, bend: -14, hp: 22, hy: -12, hr: -8, pin0: 1, tl: 1 } },
   { at: at, in: 0.22, feel: 'soft', to: { cx: STEP * n, px: -26 - 10 * n, roll: -28 } },
-  { at: at + 0.3, in: 0.12, feel: 'snap', to: { px: -4, roll: 3, bend: 0, hp: -6, hy: 14, hr: 4, tall: 1.04 } },
+  { at: at + 0.3, in: 0.12, feel: 'snap', to: { px: -4, roll: 3, bend: 0, hp: -6, hy: 14, hr: 4, tall: 1.04, tl: 0 } },
   { at: at + 0.42, in: 0.2, feel: 'pop', to: { roll: 0, hp: -3, tall: 1 } },
 ];
 const flick = (at: number, k = 1): Move[] => [{ at, in: 0.12, feel: 'snap', to: { tk: k } }, { at: at + 0.14, in: 0.1, feel: 'snap', to: { tk: -0.5 * k } }, { at: at + 0.26, in: 0.3, feel: 'pop', to: { tk: 0 } }];
@@ -110,11 +110,11 @@ const beats: Move[] = [
   { at: 0.88, in: 0.22, feel: 'pop', to: { press: -0.02, tall: 1.03 } },
   { at: 1.15, in: 0.45, feel: 'soft', to: 'rest' },
   ...flick(1.9),
-  ...push(P1, 1), ...flick(3.6, 0.7), ...push(P2_, 2), ...flick(5.1),
+  ...push(P1, 1), ...flick(3.25, 0.7), ...push(P2_, 2), ...flick(5.1),
   // the third push takes it over the edge: it tips and teeters, she freezes looking at us, eyes huge
-  { at: P3_ - 0.35, in: 0.3, feel: 'soft', to: { px: -48, roll: -24, bend: -14, hp: 22, hy: -12, hr: -8, pin0: 1 } },
+  { at: P3_ - 0.35, in: 0.3, feel: 'soft', to: { px: -48, roll: -24, bend: -14, hp: 22, hy: -12, hr: -8, pin0: 1, tl: 1 } },
   { at: P3_, in: 0.22, feel: 'soft', to: { cx: STEP * 2.75, cr: -6, px: -54, roll: -28 } },
-  { at: P3_ + 0.3, in: 0.12, feel: 'snap', to: { px: -4, roll: 3, bend: 0, hp: -8, hy: 16, hr: 3, tall: 1.06, pin0: 0 } },
+  { at: P3_ + 0.3, in: 0.12, feel: 'snap', to: { px: -4, roll: 3, bend: 0, hp: -8, hy: 16, hr: 3, tall: 1.06, pin0: 0, tl: 0 } },
   { at: P3_ + 0.42, in: 0.2, feel: 'pop', to: { roll: 0, tall: 1.03 } },
   ...[0, 1, 2, 3].map((i): Move => ({ at: P3_ + 0.35 + i * 0.22, in: 0.2, feel: 'soft', to: { cr: i % 2 ? -5 : -13 } })),
   { at: P3_ + 1.25, in: 0.2, feel: 'soft', to: { cr: -9 } },
@@ -122,7 +122,7 @@ const beats: Move[] = [
   { at: FALL, in: 0.12, feel: 'snap', to: { cx: STEP * 2.75 - 14, cy: 18, cr: -26, tf: 1 } },
   { at: FALL + 0.12, in: 0.13, feel: 'snap', to: { cx: STEP * 2.75 - 22, cy: 62, cr: -40 } },
   { at: FALL + 0.25, in: 0.08, feel: 'snap', to: { cy: 54, cr: -34 } }, { at: FALL + 0.33, in: 0.12, feel: 'snap', to: { cy: 66, cr: -38 } },
-  { at: FALL + 0.45, in: 0.8, feel: 'soft', to: { cx: 30, cy: 68, cr: -45 } },
+  { at: FALL + 0.45, in: 1.2, feel: 'soft', to: { cx: 0, cy: 82, cr: -225 } },
   { at: FALL + 0.4, in: 0.3, feel: 'soft', to: { tall: 1, hp: -4 } },
   // nothing... then she slowly looks away and licks her paw
   { at: AWAY, in: 0.7, feel: 'soft', to: { hy: 22, hp: 2, hr: 4 } },
@@ -130,10 +130,10 @@ const beats: Move[] = [
   ...[8.95, 9.3, 9.65].flatMap((t): Move[] => [{ at: t, in: 0.1, feel: 'snap', to: { hp: 9, tng: 1 } }, { at: t + 0.12, in: 0.18, feel: 'soft', to: { hp: 2, tng: 0 } }]),
   // she leans down, scoops the cup up with her paw and sets it back on the table, then sits up sweetly
   { at: BACK - 0.3, in: 0.3, feel: 'soft', to: { pin0: 0, a0: 129, b0: 198, hy: -12, hp: 14, hr: 0 } },
-  { at: BACK, in: 0.4, feel: 'soft', to: { pin0: 1, px: -30, roll: -30, bend: -18, press: 0.06, hp: 24 } },
-  { at: BACK + 0.45, in: 0.5, feel: 'soft', to: { cx: 0, cy: 0, cr: 0, px: -10, roll: -10, bend: -6, press: 0, hp: 8 } },
+  { at: BACK, in: 0.4, feel: 'soft', to: { pin0: 1, px: -30, roll: -30, bend: -18, press: 0.06, hp: 24, tl: 1 } },
+  { at: BACK + 0.45, in: 0.5, feel: 'soft', to: { cx: 0, cy: 0, cr: -180, px: -10, roll: -10, bend: -6, press: 0, hp: 8 } },
   { at: BACK + 0.95, in: 0.1, feel: 'snap', to: { cy: 3 } }, { at: BACK + 1.05, in: 0.12, feel: 'pop', to: { cy: 0 } },
-  { at: BACK + 1.1, in: 0.4, feel: 'soft', to: { pin0: 0, px: 0, roll: 0, bend: 0, hy: 0, hp: 0 } },
+  { at: BACK + 1.0, in: 0.01, feel: 'snap', to: { cr: 0 } }, { at: BACK + 1.1, in: 0.4, feel: 'soft', to: { pin0: 0, px: 0, roll: 0, bend: 0, hy: 0, hp: 0, tl: 0 } },
   ...flick(BACK + 1.3, 0.6),
   { at: LOOP - 0.4, in: 0.3, feel: 'soft', to: 'rest' },
 ];
@@ -141,7 +141,7 @@ const beats: Move[] = [
 export const cat: Costume = {
   id: 'cat', who: { body: 1, skin: 1, hair: 5, eyes: 1 }, stance: STANCE, heads: [0], swaps: [],
   film: { bg: 'B0A2E8', at: [-40, -20], high: 500 },
-  own: (F) => { const c = F.view.at(CUP), h = F.rests.head; LIP = [h[0] - 10, h[1] - 40, 0]; return { cup: { on: 'world', at: [c[0], c[1], 0] } }; },
+  own: (F) => { const c = F.view.at(CUP), h = F.rests.head; LIP = [h[0] - 30, h[1] + 4, 0]; return { cup: { on: 'world', at: [c[0], c[1], 0] } }; },
   chains(F) {
     const B = (...p: P3[]) => F.body(...p);
     return { tail: { on: 'pelvis', s: { pts: B(...TAIL).map(flat), firm: [22, 13], keep: 0.6, most: 0.5 } } };
@@ -184,7 +184,7 @@ export const cat: Costume = {
     return [...behind.map(earP), well, face, hood, ...[0, 1].filter((i) => !behind.includes(i)).map(earP), ...front.sort((a, b) => a[0] - b[0]).flatMap((q) => q[1])];
   },
   play: {
-    open: OPEN, loop: LOOP, base: { lid: 0, cx: 0, cy: 0, cr: 0, tk: 0, tf: 0, tng: 0 }, pins: (t: number) => [t > LICK - 0.2 && t < BACK - 0.1 ? { on: 'head', at: LIP, grip: 20 } : { on: 'cup', grip: 20 }, undefined], beats,
+    open: OPEN, loop: LOOP, base: { lid: 0, cx: 0, cy: 0, cr: 0, tk: 0, tf: 0, tng: 0, tl: 0 }, pins: (t: number) => [t > LICK - 0.2 && t < BACK - 0.1 ? { on: 'head', at: LIP, grip: 20 } : { on: 'cup', grip: 20 }, undefined], beats,
     faces: {
       sweet: { xp: 'happy', gaze: [0.1, 0.05], act: { mouth: 'smile' } },
       fall: { xp: 'wow', gaze: [0, 0.6], act: { mouth: 'oh' } },
@@ -197,8 +197,8 @@ export const cat: Costume = {
     mood: [[0, 'fall'], [0.9, 'sweet'], [1.8, 'cup'], [P1 + 0.3, 'us'], [P2_ - 0.4, 'cup'], [P2_ + 0.3, 'us'], [P3_ - 0.4, 'cup'], [P3_ + 0.3, 'tip'], [FALL + 0.4, 'us'], [AWAY, 'away'], [LICK + 0.4, 'lick'], [BACK - 0.3, 'cup'], [BACK + 1.15, 'sweet']],
     hands: [[[0, 'fist']], [[0, 'fist']]],
     will({ t, C, K }) {
-      const live = 1 - C.tf;
-      for (let i = 1; i < 8; i++) K.tail.bend[i] = [live * 0.05 * Math.sin(t * 2.2 - i * 0.7) + (i > 4 ? C.tk * 0.35 : 0), 0];
+      const live = 1 - C.tf, lean = C.tl * 0.8;
+      for (let i = 1; i < 8; i++) K.tail.bend[i] = [(i > 4 ? lean : 0) + live * 0.05 * Math.sin(t * 2.2 - i * 0.7) + (i > 4 ? C.tk * 0.35 : 0), 0];
     },
     own(q) {
       const { P, F, C } = q, c = F.view.at(CUP);
