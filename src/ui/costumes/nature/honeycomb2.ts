@@ -116,7 +116,7 @@ function barrelArt(): string {
     // (a warm glow round where he sits, as if lit by the honey)
     + `<ellipse cx="-6" cy="10" rx="96" ry="118" fill="#B45A10" fill-opacity=".35"/>`
     // (his chest fills the opening down behind the rim; he sits deeper than the wax, so it darkens towards the rim, most at the bottom corner)
-    + mass([`M-106,132Q-108,70 -72,52Q-40,42 0,47Q40,42 72,52Q108,70 106,132Z`], SLEEVE, { dx: 12, dy: 9, over: inside(`M-106,132Q-108,70 -72,52Q-40,42 0,47Q40,42 72,52Q108,70 106,132Z`, `<path d="M-104,40L0,100L104,40" fill="none" stroke="#B07A46" stroke-width="34" stroke-opacity=".5" stroke-linejoin="round"/><ellipse cx="0" cy="100" rx="44" ry="30" fill="#8A5A2E" fill-opacity=".5"/>`) });
+    + mass([`M-106,132Q-108,70 -72,52Q-40,42 0,47Q40,42 72,52Q108,70 106,132Z`], SLEEVE, { dx: 12, dy: 9, over: inside(`M-106,132Q-108,70 -72,52Q-40,42 0,47Q40,42 72,52Q108,70 106,132Z`, `<path d="M-104,40L0,100L104,40" fill="none" stroke="#EBC890" stroke-width="30" stroke-opacity=".7" stroke-linejoin="round"/><ellipse cx="0" cy="104" rx="30" ry="18" fill="#C98E4C" fill-opacity=".55"/>`) });
   // (the front edge: pale wax, bevelled: the upper edges catch the light, the lower right ones turn into shade)
   const bev = HO.map((p, i) => { const q = HO[(i + 1) % 6], qi = HI[(i + 1) % 6], pi = HI[i]; return [pd([p, q, qi, pi]), i] as [string, number]; });
   const bevC = ['#FFF0BE', '#F2C35A', '#E0A23C', '#F0BE58', '#FFE7A0', '#FFF4CC'];

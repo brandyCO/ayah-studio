@@ -24,7 +24,7 @@ const HOOD = new Hood({ shell: SHELL, tone: NIGHT, open: [52, 52, 6], rim: [59, 
 /** How she stands: sleepy, her weight on one foot, head tipped, hands loosely together at her side. */
 const STANCE: Stance<SuitPose> = { deg: -18, kid: true, pose: {
   still: true, xp: 'sleepy', post: { hip: 22, chest: 34, hips: 0.2, shoulders: -0.2 },
-  arms: [{ s: [-34, 80, 0], e: [-74, 92, 24], h: [-124, 66, 36], hand: 'palm' }, { s: [34, 80, 0], e: [6, 128, 44], h: [-70, 132, 50], hand: 'palm' }],
+  arms: [{ s: [-34, 80, 0], e: [-82, 64, 30], h: [-136, 30, 40], hand: 'palm' }, { s: [34, 80, 0], e: [-10, 140, 50], h: [-96, 156, 56], hand: 'palm' }],
   legs: [[[-14, 150, 2], [-30, 170, 26], [-38, 198, 20]], [[14, 150, 0], [0, 166, 30], [-10, 186, 34]]], feet: [{ yaw: -30, heel: 0.7 }, { yaw: 14, heel: 0.9 }],
   head: { x: -18, turn: 0, tilt: -18, gaze: [0, 0] },
 } };
@@ -81,7 +81,7 @@ function bedArt(face: number): string {
 const PILLOW: Tone = { c: '#F4C24E', sh: '#C0701C', op: 0.42, hi: '#FFE7A0', ink: '#9A5410', inkW: 2.2 };
 const PILL_D = 'M-36,-104C-12,-100 -14,-78 -34,-70C-78,-52 -104,-6 -110,58C-116,120 -96,160 -58,176C-38,184 -28,196 -40,204'
   + 'C-56,211 -120,211 -146,197C-178,180 -188,142 -184,114C-180,106 -180,98 -186,90C-198,40 -182,-30 -140,-76C-112,-102 -64,-110 -36,-104Z';
-const PX = 28;
+const PX = 52;
 function pillowArt(): string {
   const D = PILL_D;
   // (soft stuffed light: a pale glow along the upper back, a warm shade in the hollow and under the arm, a deeper one where it sits on the floor)
@@ -131,7 +131,7 @@ const beats: Move[] = [
 ];
 
 export const crescent2: Costume = {
-  id: 'crescent2', who: { body: 3, skin: 1, hair: 4, hairC: 0, head: 0, beard: 0 }, stance: STANCE, heads: [0, 30], swaps: [15], film: { bg: '7A72C8', at: [40, -10], high: 580 },
+  id: 'crescent2', who: { body: 3, skin: 1, hair: 4, hairC: 0, head: 0, beard: 0 }, stance: STANCE, heads: [0, 30], swaps: [15], film: { bg: '7A72C8', at: [-40, 0], high: 520 },
   own: (F) => ({ moon: { on: 'head', at: F.inHead(ROOT)[0] }, bed: { on: 'world', at: [0, 0, 0] } }),
   body(f, F, k) {
     const v = F.view, legs = F.pose.legs, L = legTube([13, 12, 11, 10, 10]), D = legs.map((q) => tube(L.pts(q), L.w, v, 9)), hemAt = (th: number) => 170 - 7 * Math.max(0, Math.cos(((th + v.deg - 50) * Math.PI) / 180)) + 3 * Math.sin((3 * (th + v.deg) * Math.PI) / 180), gown = GOWN.outline(v, undefined, hemAt);
