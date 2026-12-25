@@ -160,66 +160,99 @@ function kiteSvg(): string {
   const head = `<circle cx="0" cy="-110" r="10" fill="url(#mkP)"/><circle cx="-3" cy="-113" r="3.2" fill="${RED_HI}"/>` + ink(poly(oval(0, -110, 10, 10, 24)));
   const fin = `<path d="${FIN}" fill="url(#mkP)"/>` + inside(FIN, `<path d="M0,118V156" stroke="#FFD2A8" stroke-opacity=".3" stroke-width="${KW(1.4)}"/>`) + ink(FIN);
   const body = PAPER + `<path d="${M}" fill="url(#mkP)"/>` + inside(M, ribs + glow + moonBorder) + ink(M) + fin
-    + `<path d="${W}" fill="url(#mkP)"/>` + inside(W, ribs + flower + wingBorder) + ink(W) + tassel(-1) + tassel(1) + spine + head;
+    + `<path d="${W}" fill="url(#mkP)"/>` + inside(W, ribs + flower + wingBorder) + ink(W) + spine + head;
   return `<g transform="scale(${S})">${body}</g>`;
 }
+const TASSELS = `<g transform="scale(${S})">${tassel(-1)}${tassel(1)}</g>`;
 /** Where the line ties onto the spine (kite units): in the gap between wing and moon. */
 const TIE: P2 = [0, 2];
 const KN = 12, LINE_SVG = `<path d="M0,-1.2L400,-0.9L400,0.9L0,1.2Z" fill="#3A2214"/>`;
 
-// ---------- legs that bend forward (the kit's knee only bends one way): sitting in the moon and sitting on the ground
-/** Drawn round his near hip (0, 0) in his units, toes to the left; the far leg a step behind in the back colour. */
-function legsArt(thigh: P2[], shin: P2[], ft: P2, toeUp: number): string {
-  const ink = TROUSER.ink!, P = (d: P2[], c: string, k = 4) => `<path d="${poly(soften(d, k))}" fill="${c}" stroke="${ink}" stroke-width="1.9" stroke-linejoin="round"/>`;
-  const one = (dx: number, dy: number, back: boolean) => {
-    const m = (q: P2[]): P2[] => q.map(([x, y]) => [x + dx, y + dy]), [fx, fy] = [ft[0] + dx, ft[1] + dy], r = toeUp;
-    const sole: P2[] = [[fx + 9, fy - 3], [fx + 8, fy + 4], [fx - 24, fy + 4 - r], [fx - 27, fy - r], [fx - 22, fy - 3 - r]].map(([x, y]) => [x, y]);
-    const skin: P2[] = [[fx + 7, fy - 10], [fx + 7, fy], [fx - 20, fy - r], [fx - 23, fy - 4 - r], [fx - 16, fy - 8 - r * 0.6], [fx - 4, fy - 12]];
-    const strap: P2[] = [[fx - 2, fy - 11], [fx - 9, fy - 9 - r * 0.4], [fx - 11, fy - 1 - r * 0.5], [fx - 3, fy - 1]];
-    return P(skin, back ? SKIN.sh! : SKIN.c, 3) + P(sole, SOLE.c, 2) + `<path d="${poly(soften(strap, 2))}" fill="${STRAP.c}" stroke="${STRAP.ink}" stroke-width="1.4"/>`
-      + P(m(shin), back ? TROUSER.back! : TROUSER.c) + P(m(thigh), back ? TROUSER.back! : TROUSER.c)
-      + (back ? '' : `<path d="${poly(soften(m(shin).slice(0, 3).map(([x, y]) => [x + 4, y + 2] as P2), 2), false)}" fill="none" stroke="${TROUSER.hi}" stroke-opacity=".55" stroke-width="2.4" stroke-linecap="round"/>`);
-  };
-  return one(16, -7, true) + one(0, 0, false);
+// ---------- legs that bend forward (the kit's knee only bends one way): sitting on the ground and riding in the moon
+/** Thigh and shin as their own pieces, each turned on its own bone by an angle channel (lt0/ls0, lt1/ls1: degrees in the
+ *  picture, 0 right, 90 down, 180 left). Same widths and feet as the standing legs. */
+const L1 = 64, L2 = 42;
+function tube(x0: number, y0: number, x1: number, y1: number, w0: number, w1: number, ends = 7): P2[] {
+  const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy), nx = -dy / L, ny = dx / L, ux = dx / L, uy = dy / L, P: P2[] = [];
+  P.push([x0 + nx * w0 / 2, y0 + ny * w0 / 2], [x1 + nx * w1 / 2, y1 + ny * w1 / 2]);
+  for (let j = 1; j < ends; j++) { const a2 = (Math.PI * j) / ends; P.push([x1 + (nx * Math.cos(a2) + ux * Math.sin(a2)) * w1 / 2, y1 + (ny * Math.cos(a2) + uy * Math.sin(a2)) * w1 / 2]); }
+  P.push([x1 - nx * w1 / 2, y1 - ny * w1 / 2], [x0 - nx * w0 / 2, y0 - ny * w0 / 2]);
+  return P;
 }
-/** In the moon: the thighs straight out over the rim, the shins hanging down from the knees, the toes pointing. */
-const RIDE_LEGS = legsArt([[10, -10], [-70, -14], [-84, -6], [-85, 10], [-76, 18], [10, 20]], [[-86, 2], [-88, 32], [-86, 52], [-68, 52], [-65, 30], [-68, 4]], [-74, 62], -2);
-/** On the ground: knees up toward the kite, the feet lifted off the floor. */
-const SIT_LEGS = legsArt([[12, -12], [-62, -70], [-78, -76], [-90, -64], [-82, -48], [10, 16]], [[-90, -66], [-110, -26], [-112, -10], [-94, -8], [-88, -22], [-74, -56]], [-102, 0], 6);
+const LINK = (d: P2[], c: string, ink: string, w = 1.9, k = 3) => `<path d="${poly(soften(d, k))}" fill="${c}" stroke="${ink}" stroke-width="${w}" stroke-linejoin="round"/>`;
+/** The thigh, drawn pointing left from the hip (0, 0) to the knee (-L1, 0). */
+function thighSvg(back: boolean): string {
+  const c = back ? TROUSER.back! : TROUSER.c, ink = TROUSER.ink!;
+  return LINK(tube(16, 0, -L1, 0, 32, 28), c, ink) + (back ? '' : `<path d="M8,-10Q-18,-12 -${L1 - 4},-9" fill="none" stroke="${TROUSER.hi}" stroke-opacity=".5" stroke-width="3" stroke-linecap="round"/>`)
+    + `<path d="M-${L1 - 8},10Q-${L1 - 2},6 -${L1 + 3},-1" fill="none" stroke="${TROUSER.sh}" stroke-opacity=".35" stroke-width="2" stroke-linecap="round"/>`;
+}
+/** The shin, drawn hanging down from the knee (0, 0) to the ankle (0, L2), the foot pointing left, as large as standing. */
+function shinSvg(back: boolean): string {
+  const ink = TROUSER.ink!, side: [number, number][] = [[-7, 190], [-8.6, 196], [-14.6, 199.4], [-18.4, 203.4], [-18, 207.2], [-13.4, 209.4], [-6, 209.8], [10, 209.4], [24, 209.4], [33, 209.2], [38.6, 207.6], [39.4, 204.6], [37, 202.4], [30, 201.8], [22, 200.2], [12, 197], [6, 193.4], [5, 190]];
+  const at = ([z, y]: [number, number]): P2 => [-z * 0.96, y - 192 + L2 - 2];
+  const footP = soften(side.map(at), 5), sole = soften(([[-19.5, 208], [-14, 213], [10, 213], [36, 212.6], [42.4, 210.2], [40, 207.6], [24, 209.4], [-6, 209.8], [-18.6, 206.4]] as [number, number][]).map(at), 4);
+  const strap = soften(([[8, 196.6], [18, 199.8], [22, 210], [12, 210], [4, 199]] as [number, number][]).map(at), 3);
+  const sk = back ? SKIN.sh! : SKIN.c, cloth = back ? TROUSER.back! : TROUSER.c;
+  return LINK(footP, sk, SKIN.ink!, 1.9, 1) + LINK(sole, SOLE.c, SOLE.ink!, 1.6, 1) + LINK(strap, STRAP.c, STRAP.ink!, 1.4, 1)
+    + LINK(tube(0, -6, 0, L2 - 4, 27, 23), cloth, ink) + `<path d="M-11.5,${L2 - 9}Q0,${L2 - 5} 11.5,${L2 - 9}" fill="none" stroke="${TROUSER.sh}" stroke-opacity=".4" stroke-width="2"/>`
+    + (back ? '' : `<path d="M-8,0V${L2 - 14}" stroke="${TROUSER.hi}" stroke-opacity=".5" stroke-width="3" stroke-linecap="round"/>`);
+}
 
 // ---------- the beats (held still for the stills; the film after they pass)
 /** 1 Showing it off: weight on his back leg, hip pushed out, the front foot forward on its heel (toes up); the line hand up
  *  to the side, the other on his hip; chest up; his head turned to us, not to the kite. */
-const SHOW: Pose = { a0: 214, b0: 236, u0: 52, f0: 46, w0: 0, a1: 17, b1: 137, s0: -6, s1: 0, px: -44, x0: -128, x1: -70, heel0: -62, heel1: 4, y0: -4, y1: 0, roll: 10, hp: 12, hr: -10, hy: 22, hh: -6, tall: 1.05, py: -2, bend: -10, bend2: -8, twist: 8, legK: 0 };
+const SHOW: Pose = { a0: 214, b0: 236, u0: 52, f0: 46, w0: 0, a1: 17, b1: 137, s0: -6, s1: 0, px: -44, x0: -128, x1: -70, heel0: -62, heel1: 4, y0: -4, y1: 0, roll: 10, hp: 12, hr: -10, hy: 22, hh: -6, tall: 1.05, py: -2, bend: -10, bend2: -8, twist: 8, legK: 0, lt0: 214, ls0: 104, lt1: 234, ls1: 122 };
 /** 2 The kite pulls first: yanked off his feet up toward it, both fists on the line, feet kicking out behind. */
-const YANK: Pose = { a0: 222, b0: 214, u0: 66, f0: 56, w0: 0, a1: 156, b1: 176, u1: 56, f1: 48, w1: 0, s0: -8, s1: -8, px: -150, py: -96, roll: -30, bend: -6, bend2: -6, tall: 1.08, hp: -8, hr: -16, hy: -14, hh: 4, x0: -78, x1: -40, y0: -70, y1: -110, heel0: 34, heel1: 46, twist: 0, legK: 0 };
+const YANK: Pose = { a0: 236, b0: 230, u0: 66, f0: 56, w0: 0, a1: 172, b1: 238, u1: 46, f1: 44, w1: 0, s0: -8, s1: -8, px: -110, py: -40, roll: -30, bend: -6, bend2: -6, tall: 1.08, hp: 4, hr: 6, hy: 4, hh: 6, x0: -38, x1: 0, y0: -14, y1: -54, heel0: 34, heel1: 46, twist: 0, legK: 0, lt0: 214, ls0: 104, lt1: 234, ls1: 122 };
 /** 3 Digs in: hips back and low, leaning away, heels gouging the ground with the toes up, both fists on the taut line. */
-const DIG: Pose = { a0: 196, b0: 186, u0: 60, f0: 52, w0: 0, a1: 198, b1: 196, u1: 62, f1: 56, w1: 0, s0: 4, s1: 4, px: -50, py: 34, roll: 28, bend: 10, bend2: 8, tall: 0.9, hp: 6, hr: 10, hy: -16, hh: 6, x0: -160, x1: -110, y0: 0, y1: 0, heel0: -48, heel1: -40, twist: 0, legK: 0 };
+const DIG: Pose = { a0: 196, b0: 186, u0: 60, f0: 52, w0: 0, a1: 198, b1: 196, u1: 62, f1: 56, w1: 0, s0: 4, s1: 4, px: -50, py: 34, roll: 28, bend: 10, bend2: 8, tall: 0.9, hp: 6, hr: 10, hy: -16, hh: 6, x0: -160, x1: -110, y0: 0, y1: 0, heel0: -48, heel1: -40, twist: 0, legK: 0, lt0: 214, ls0: 104, lt1: 234, ls1: 122 };
 /** 4 The kite gives in first: he sits down hard, knees up toward it, feet off the floor, hands propped behind him. */
-const SAT: Pose = { a0: 228, b0: 236, u0: 48, f0: 42, w0: 0, a1: 34, b1: 64, u1: 44, f1: 38, w1: 0, s0: 0, s1: 0, px: -50, py: 48, roll: 14, bend: 8, bend2: 6, tall: 0.92, hp: -10, hr: 8, hy: -6, hh: -4, x0: -90, x1: -70, y0: 0, y1: 0, heel0: 0, heel1: 0, twist: 0, legK: 2 };
+const SAT: Pose = { a0: 228, b0: 236, u0: 48, f0: 42, w0: 0, a1: 34, b1: 64, u1: 44, f1: 38, w1: 0, s0: 0, s1: 0, px: -50, py: 48, roll: 14, bend: 8, bend2: 6, tall: 0.92, hp: -10, hr: 8, hy: -6, hh: -4, x0: -90, x1: -70, y0: -24, y1: -36, heel0: 0, heel1: 0, twist: 0, legK: 1, lt0: 206, ls0: 126, lt1: 246, ls1: 112 };
 /** 5 Carried off: sitting in the bowl of the moon, leaning back, head back laughing, the knees over the rim and the shins
  *  hanging; one hand on the moon's edge, the other arm thrown up over the wing. */
-const RIDE: Pose = { a0: 174, b0: 204, u0: 50, f0: 44, w0: 0, a1: -40, b1: -66, u1: 56, f1: 50, w1: 0, s0: 0, s1: -10, hp: -14, hr: 18, hy: 6, hh: -10, tall: 0.92, py: -150, bend: 10, bend2: 8, roll: 16, px: -150, heel0: 10, heel1: 10, x0: -260, x1: -230, y0: -150, y1: -160, twist: 0, legK: 1 };
-const T = { show: 0.3, yank: 1.8, dig: 2.8, sat: 3.8, ride: 4.9, back: 6.3, end: 6.9 };
+const RIDE: Pose = { a0: 174, b0: 204, u0: 50, f0: 44, w0: 0, a1: -40, b1: -66, u1: 56, f1: 50, w1: 0, s0: 0, s1: -10, hp: -14, hr: 18, hy: 6, hh: -10, tall: 0.92, py: -150, bend: 10, bend2: 8, roll: 16, px: -150, heel0: 10, heel1: 10, x0: -260, x1: -230, y0: -150, y1: -160, twist: 0, legK: 1, lt0: 172, ls0: 92, lt1: 184, ls1: 102 };
+const TUG: Pose = { ...SHOW, a0: 204, b0: 212, px: -56, roll: 2, hy: 10, x0: -150, y0: -22, py: -14 };
+const CHUCKLE: Pose = { ...SHOW, hp: 18, hr: -16, hy: 16, roll: 12, bend: -12, y1: -14, x1: -60, py: 20 };
+/** Landing: hips and back first, the head still up; then the head follows. */
+const SATB: Pose = { ...SAT, hp: DIG.hp, hr: DIG.hr, hy: DIG.hy, hh: DIG.hh };
+const T = { show: 0.3, tug: 1.42, chuckle: 1.62, yank: 2.5, dig: 3.25, slack: 4.55, fall: 4.72, head: 4.86, scoop: 6.1, rideOn: 6.55, rideOff: 8.3, back: 8.4, end: 9.4 };
 const beats: Move[] = [
   { at: T.show, in: 0.4, feel: 'soft', to: SHOW },
-  { at: T.yank, in: 0.25, feel: 'snap', to: YANK },
-  { at: T.dig, in: 0.3, feel: 'soft', to: DIG },
-  { at: T.sat, in: 0.25, feel: 'snap', to: SAT },
-  { at: T.ride, in: 0.4, feel: 'soft', to: RIDE },
+  { at: T.tug, in: 0.12, feel: 'snap', to: TUG },
+  { at: T.chuckle, in: 0.3, feel: 'soft', to: CHUCKLE },
+  { at: T.yank, in: 0.22, feel: 'snap', to: YANK },
+  { at: T.dig, in: 0.3, feel: 'pop', to: DIG },
+  { at: T.fall, in: 0.2, feel: 'snap', to: SATB },
+  { at: T.head, in: 0.24, feel: 'pop', to: SAT },
+  { at: T.scoop, in: 0.45, feel: 'soft', to: RIDE },
   { at: T.back, in: 0.5, feel: 'soft', to: 'rest', near: true },
 ];
-/** The kite by beat: x, y, tilt, wide, high, sag of the line (proud and straight; bowed and jerking; still bowed; tipping its
- *  head, curious, line slack; wide and flat under him). Stepped now, eased in the film. */
-function kiteAt(t: number): [number, number, number, number, number, number] {
-  return t < T.yank - 0.2 ? [-292, -330, -4, 1, 1, 6] : t < T.dig - 0.2 ? [-330, -360, -24, 0.9, 1.08, 0]
-    : t < T.sat - 0.2 ? [-400, -340, -20, 0.9, 1.08, 0] : t < T.ride - 0.2 ? [-250, -230, 26, 1, 1, 60]
-    : t < T.back - 0.2 ? [-156, -138, -6, 1.1, 0.98, 0] : [-292, -330, -4, 1, 1, 6];
+type KK = [number, number, number, number, number, number, number];
+/** The kite's keys (loop seconds): x, y, tilt, wide, high, sag of the line. It acts first every time. */
+const A: KK = [0, -292, -330, -4, 1, 1, 8];
+const KEYS: KK[] = [A, [1.25, -292, -330, -4, 1, 1, 8], [1.33, -312, -354, -14, 0.96, 1.04, 0], [1.62, -296, -336, -6, 1, 1, 4], [2.32, -292, -330, -4, 1, 1, 6],
+  [2.44, -330, -350, -28, 0.9, 1.08, 0], [3.12, -318, -344, -24, 0.9, 1.08, 0], [3.3, -326, -312, -22, 0.9, 1.08, 0], [4.52, -332, -316, -24, 0.9, 1.08, 0],
+  [4.62, -290, -290, 2, 1, 1, 34], [4.92, -250, -230, 26, 1, 1, 62], [5.4, -238, -242, 32, 1, 1, 62], [5.7, -120, -330, 22, 0.98, 1, 40],
+  [5.95, -10, 30, 16, 0.98, 1, 18], [6.16, -36, 76, -6, 1.1, 0.98, 2], [6.55, -156, -138, -6, 1.1, 0.98, 0], [8.3, -156, -138, -6, 1.1, 0.98, 0],
+  [8.55, -200, -270, -4, 1, 1, 4], [9.05, -292, -330, -4, 1, 1, 8], [9.4, -292, -330, -4, 1, 1, 8]];
+const sm = (x: number) => { const c = Math.max(0, Math.min(1, x)); return c * c * (3 - 2 * c); };
+function kiteAt(t: number): number[] {
+  let j = 0; while (j < KEYS.length - 2 && KEYS[j + 1][0] <= t) j++;
+  const a = KEYS[j], b = KEYS[j + 1], u = sm((t - a[0]) / (b[0] - a[0]));
+  return a.slice(1).map((v, i) => v + (b[i + 1] - v) * u);
 }
+/** The ride's rocking: 0 outside, a slow swing inside. */
+const rockAt = (t: number) => (t < T.rideOn - 0.1 || t > T.rideOff + 0.1 ? 0 : sm((t - T.rideOn + 0.1) / 0.3) * sm((T.rideOff + 0.1 - t) / 0.3)) * Math.sin((2 * Math.PI * (t - T.rideOn)) / 1.25);
+/** A jolt: a damped spring kicked at each tug. */
+const kick = (t: number, at: number, k: number) => (t < at ? 0 : k * Math.exp(-(t - at) * 5) * Math.sin((t - at) * 16));
+/** The wing bends in the wind and at every jolt; the tassels follow a little later. */
+const bendAt = (t: number) => 0.35 * Math.sin((2 * Math.PI * t * 6) / T.end) + kick(t, 1.33, 0.7) + kick(t, 2.44, 1.2) + kick(t, 4.6, -0.9) + kick(t, 6.16, 0.8) + 0.4 * rockAt(t);
+const wingBend = { by: 'bend', d: (q: V3): V3 => { const x = q[0] / (126 * S); return [0, -x * x * 22, 0]; } };
+const tasselSwing = { by: 'tsw', d: (q: V3): V3 => { const d = Math.max(0, Math.min(1, (q[1] / S + 64) / 44)); return [d * d * 22 * Math.sign(q[0]), -d * 3, 0]; } };
 export const malayC: Costume = {
   id: 'malayC', who: { body: 0, skin: SKIN_I, hair: 1, beard: 0 }, stance: STANCE, heads: [0, 30], swaps: [15],
-  film: { bg: 'F4C9F0', at: [-200, -150], high: 820 },
-  own(F) { return { cap: { on: 'head', at: F.inHead([0, -40, 0])[0] }, peakB: { on: 'cap', at: F.inHead(HINGE)[0] }, kiteB: { on: 'world', at: [0, 0, 0] }, legsB: { on: 'world', at: [0, 0, 0] } }; },
+  film: { bg: 'F4C9F0', at: [-170, -115], high: 880 },
+  own(F) { return { cap: { on: 'head', at: F.inHead([0, -40, 0])[0] }, peakB: { on: 'cap', at: F.inHead(HINGE)[0] }, kiteB: { on: 'world', at: [0, 0, 0] }, thB0: { on: 'world', at: [0, 0, 0] }, thB1: { on: 'world', at: [0, 0, 0] }, shB0: { on: 'world', at: [0, 0, 0] }, shB1: { on: 'world', at: [0, 0, 0] } }; },
   body(f, F, k) {
     const v = F.view, shade = headShade(f, v, F.pose, 2, 10), near = F.near, far = F.far, W: [number, number, number] = [21, 19, 17.5];
     const bend = (i: 0 | 1): 1 | -1 => { const [a, e, w] = F.arms[i]; return (e[0] - a[0]) * (w[1] - e[1]) - (e[1] - a[1]) * (w[0] - e[0]) > 0 ? 1 : -1; };
@@ -240,12 +273,14 @@ export const malayC: Costume = {
     const samp = mass([SAMPING.outline(v, bow(110, 1.5), bow(161, 2.5))], SONGKET, { ...lit(round(SAMPING, v, 0.4), 'cloth', SONGKET, { k: 0.7 }), cast: sfold, over: loz + fill(band, GOLD, ' fill-opacity=".92"') + line(wrapEdge, GOLD, 2.6) + line(SAMPING.ring(bow(110.5, 1.5), v), GOLD, 2.6) });
     return [
       ...k.floor({ rx: 70 }),
-      { name: 'kite', svg: kiteSvg(), on: 'kiteB', placed: true, cell: 14, box: [-290, -256, 580, 600], deep: () => -2000 },
+      { name: 'kite', svg: kiteSvg(), on: 'kiteB', placed: true, cell: 12, box: [-290, -256, 580, 600], deep: () => -2000, morph: [wingBend] },
+      { name: 'tassels', svg: TASSELS, on: 'kiteB', placed: true, cell: 6, box: [-215, -120, 430, 120], deep: () => -1999, morph: [wingBend, tasselSwing] },
       k.ribbon('kline', LINE_SVG, { long: 400, wide: 4, n: KN, cols: 60, always: true }),
       ...hand(far, 1), ...sleeve(far), ...end(far),
       ...[trouser(k, far), foot(k, far), trouser(k, near), foot(k, near)].map((q) => ({ ...(q as object), when: { by: 'legK', is: 0 } } as Piece)),
-      { name: 'rideLegs', svg: RIDE_LEGS, on: 'legsB', placed: true, cell: 4, box: [-150, -120, 190, 200], when: { by: 'legK', is: 1 } } as Piece,
-      { name: 'sitLegs', svg: SIT_LEGS, on: 'legsB', placed: true, cell: 4, box: [-150, -120, 190, 200], when: { by: 'legK', is: 2 } } as Piece,
+      ...([far, near] as (0 | 1)[]).flatMap((i) => [
+        { name: `lowS${i}`, svg: shinSvg(i === far), on: `shB${i}`, placed: true, cell: 4, box: [-50, -20, 80, 80], when: { by: 'legK', is: 1 } } as Piece,
+        { name: `upT${i}`, svg: thighSvg(i === far), on: `thB${i}`, placed: true, cell: 4, box: [-84, -22, 104, 44], when: { by: 'legK', is: 1 } } as Piece]),
       { name: 'neck', svg: fill(new Lathe([[36, 17, 17], [56, 19, 18]]).outline(v), SKIN.c), on: 'neck', cell: 40 },
       { name: 'baju', svg: baju, on: (p: V3) => F.trunk(p[1]), deep: deepLathe(BAJU, v), cell: 8, morph: [k.breath(0.02)] },
       { name: 'samping', svg: samp, on: F.robe(0.3), deep: deepLathe(SAMPING, v), cell: 6 },
@@ -263,24 +298,41 @@ export const malayC: Costume = {
     ];
   },
   play: {
-    open: 0, loop: T.end, base: { legK: 0 }, beats,
+    open: 0, loop: T.end, base: { bend: 0, tsw: 0, legK: 0, lt0: 214, ls0: 104, lt1: 234, ls1: 122 }, beats,
     faces: {
       show: { xp: 'happy', gaze: [0, 0], act: { mouth: 'cheer' } },
+      oop: { xp: 'wow', gaze: [-1, -0.6], act: { mouth: 'gasp' } },
+      chuckle: { xp: 'happy', gaze: [0, 0], act: { mouth: 'cheer', lids: { l: [1, 1], r: [1, 1], arch: 1, shut: true } } },
       yank: { xp: 'wow', gaze: [-1, -0.8], act: { mouth: 'gasp' } },
       dig: { xp: 'wow', gaze: [-1, -0.4], act: { mouth: 'grit', lids: { l: [1, 0.6], r: [0.6, 1], arch: 0, shut: true }, low: [0.9, 0.9] } },
       sat: { xp: 'wow', gaze: [-1, -0.3], act: { mouth: 'gasp' } },
+      puzzled: { xp: 'wow', gaze: [-1, -0.7] },
       laugh: { xp: 'happy', gaze: [0, -0.3], act: { mouth: 'cheer', lids: { l: [1, 1], r: [1, 1], arch: 1, shut: true } } },
     },
-    mood: [[0, 'show'], [T.yank - 0.1, 'yank'], [T.dig - 0.1, 'dig'], [T.sat - 0.1, 'sat'], [T.ride - 0.2, 'laugh'], [T.back, 'show'], [T.end, 'show']],
-    hands: [[[0, 'fist'], [T.ride - 0.2, 'fist'], [T.back, 'fist']], [[0, 'hip'], [T.yank - 0.1, 'fist'], [T.sat - 0.1, 'flat'], [T.ride - 0.2, 'open'], [T.back, 'hip']]],
+    mood: [[0, 'show'], [T.tug - 0.02, 'oop'], [T.chuckle, 'chuckle'], [T.yank - 0.12, 'show'], [T.yank - 0.04, 'yank'], [T.dig - 0.05, 'dig'], [T.slack + 0.06, 'sat'], [5.2, 'puzzled'], [T.scoop + 0.05, 'laugh'], [T.back + 0.1, 'show'], [T.end, 'show']],
+    hands: [[[0, 'fist'], [T.end, 'fist']], [[0, 'hip'], [T.yank, 'fist'], [T.fall, 'flat'], [T.scoop + 0.1, 'open'], [T.back + 0.2, 'hip'], [T.end, 'hip']]],
+    play({ t, C }) {
+      const u = t % T.end;
+      if (u > T.yank + 0.2 && u < T.dig) { const k = sm((u - T.yank - 0.2) / 0.15); C.y0 += k * 12 * Math.sin(u * 19); C.y1 += k * 12 * Math.sin(u * 19 + 2.2); }
+      if (u > T.dig + 0.3 && u < T.slack) { const d = u - T.dig - 0.3, sh = 2.4 * Math.sin(u * 57) * sm(d / 0.1); C.px += sh - d * 16; C.x0 += -d * 16; C.x1 += -d * 16; C.roll += sh * 0.5; C.hr += sh * 0.6; }
+      const rk = rockAt(u), ph = (2 * Math.PI * (u - T.rideOn)) / 1.25, inR = Math.abs(rk) > 0 || (u > T.rideOn - 0.1 && u < T.rideOff + 0.1) ? 1 : 0;
+      C.px += rk * 7; C.py += -Math.abs(rk) * 2; C.roll += rk * 4;
+      if (inR) { C.ls0 += 14 * Math.sin(ph - 0.6); C.ls1 += 14 * Math.sin(ph - 1.3); }
+    },
     own(q: Now) {
-      const { t, P, L, C, p, F } = q, u = t % T.end, [x, y, r, sx, sy, sag] = kiteAt(u), R = mul(turned(r), [sx, 0, 0, 0, sy, 0, 0, 0, 1]);
+      const { t, P, L, C, p, F } = q, u = t % T.end, rk = rockAt(u), [x0k, y, r0, sx, sy, sag] = kiteAt(u), x = x0k + rk * 7, r = r0 + rk * 6, R = mul(turned(r), [sx, 0, 0, 0, sy, 0, 0, 0, 1]);
+      p.bend = bendAt(u); p.tsw = Math.max(-1.4, Math.min(1.4, -bendAt((u + T.end - 0.2) % T.end) * 0.9 + rk * 0.6));
       P.kiteB = mat(R, [x, y, 0]);
       p.legK = Math.round(C.legK ?? 0);
-      { const h = flat(place(P.pelvis, F.pelvis, F.hip[0])); P.legsB = mat(turned(0), [h[0], h[1], 0]); }
+      for (const i of [0, 1] as const) {
+        const h = flat(place(P.pelvis, F.pelvis, F.hip[i])), at = C[`lt${i}`] ?? 214, as = C[`ls${i}`] ?? 104, r = (at * Math.PI) / 180, hx = h[0] + (i ? 6 : -4), hy = h[1] + 8;
+        P[`thB${i}`] = mat(turned(at - 180), [hx, hy, 0]);
+        P[`shB${i}`] = mat(turned(as - 90), [hx + Math.cos(r) * L1, hy + Math.sin(r) * L1, 0]);
+      }
       const tie: V3 = [x + (R[0] * TIE[0] + R[1] * TIE[1]) * S, y + (R[3] * TIE[0] + R[4] * TIE[1]) * S, 0];
       const H = P.hand0, fb = ((C.b0 ?? 236) * Math.PI) / 180, fist: V3 = [H[9] + Math.cos(fb) * 17, H[10] + Math.sin(fb) * 17, 0];
-      L.kline = Array.from({ length: KN }, (_, j): V3 => { const v = j / (KN - 1); return [fist[0] + (tie[0] - fist[0]) * v, fist[1] + (tie[1] - fist[1]) * v + Math.sin(Math.PI * v) * sag, 0]; });
+      const H1 = P.hand1, gb = ((C.b1 ?? 0) * Math.PI) / 180, fist1: V3 = [H1[9] + Math.cos(gb) * 17, H1[10] + Math.sin(gb) * 17, 0], two = u > T.yank && u < T.slack;
+      L.kline = Array.from({ length: KN }, (_, j): V3 => { if (two && j === 0) return fist1; const v = two ? (j - 1) / (KN - 2) : j / (KN - 1); return [fist[0] + (tie[0] - fist[0]) * v, fist[1] + (tie[1] - fist[1]) * v + Math.sin(Math.PI * v) * sag, 0]; });
     },
   },
 };
