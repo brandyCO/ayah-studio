@@ -182,21 +182,27 @@ export function sweep(i: number): string {
   if (i === 0) return lk + ribbon([[-102, -10], [-96, 60], [-50, 150], [30, 186], [104, 196], [150, 190]], 18, 140, -1, 6, true);
   if (i === 1) return lk + ribbon([[-104, -14], [-120, -80], [-70, -150], [10, -150], [86, -96], [130, -10], [150, 80]], 14, 110, -1, 10);
   if (i === 2) return lk + ribbon([[-104, -14], [-128, -96], [-70, -176], [30, -180], [116, -120], [156, -30], [150, 40]], 14, 140, -1, 11);
+  if (i === 4) {
+    // (halfway down: the arch has collapsed into a wide sagging sheet, its middle already touching the top of her cap, the ends still up)
+    const top: P2[] = [[-176, 30], [-150, -40], [-96, -96], [-36, -132], [20, -128], [80, -104], [140, -70], [190, -20], [214, 50]];
+    const hem: P2[] = [[214, 50], [176, 30], [140, 6], [96, -18], [50, -40], [0, -62], [-50, -40], [-100, -14], [-140, 8]];
+    const D = smooth([...top, ...hem.slice(1)]), lin = smooth([...hem, [-176, 30], [-120, 22], [-60, -24], [0, -46], [60, -26], [120, 14], [190, 40]]);
+    return cloth(lin, G, {}) + cloth(D, B, { folds: [[[-36, -126], [-90, -60], [-130, 0]], [[20, -122], [60, -60], [110, 0]]], stars: [[-60, -70, 13, 10], [100, -60, 12, 0]], light: [-20, -110, 70, 16] });
+  }
   return flight();
 }
 /** The blanket fallen over her from above: it lands on her head first, so it is a rounded bump where her hood is, the sides
  *  falling lower than the middle, the hem on the floor with a little gold lining showing; only the cap's tail and the crescent
  *  stick out at the top, fingertips and one slipper under the hem. `bx`, `by` = where the bump (her head) is. */
-export function canopy(bx: number, by: number, cream: string): string {
+export function canopy(bx: number, by: number, cream: string, ownTail = false): string {
   const top: P2[] = [[-156, 204], [-150, 176], [-132, 146], [bx - 70, by + 52], [bx - 42, by + 2], [bx - 8, by - 18], [bx + 30, by - 10], [bx + 52, by + 22], [bx + 76, by + 66], [130, Math.max(by + 86, 140)], [162, 176], [172, 204]];
   const hem: P2[] = [[172, 204], [130, 198], [90, 206], [46, 199], [0, 207], [-46, 199], [-92, 206], [-130, 199]];
   const D = smooth([...top, ...hem.slice(1)]);
   const lining = smooth([[172, 204], [130, 196], [90, 203], [46, 196], [0, 204], [-46, 196], [-92, 203], [-156, 204], [-92, 210], [0, 211], [90, 210]]);
   const tail = capTip([[bx + 4, by - 10], [bx + 28, by - 40], [bx + 62, by - 52], [bx + 96, by - 40]], 30, 22) + crescent(bx + 104, by - 20, 26, 10);
   const fingers = [0, 1, 2].map((k) => `<ellipse cx="${-142 + k * 9}" cy="${206}" rx="5" ry="6.5" fill="#F2C4A0" stroke="#7E3A2C" stroke-width="1.5"/>`).join('');
-  void tail;
   const slip = at(150, 200, `<g transform="rotate(-14) scale(0.8)">${sockOut(cream, B.ink)}</g>`);
-  return fingers + cloth(lining, G, {}) + cloth(D, B, {
+  return (ownTail ? tail : '') + fingers + cloth(lining, G, {}) + cloth(D, B, {
     folds: [[[bx - 30, by + 20], [bx - 70, by + 100], [-110, 196]], [[bx + 20, by + 10], [bx + 30, by + 100], [40, 198]], [[bx + 50, by + 30], [bx + 100, by + 110], [140, 196]]],
     stars: [[bx - 30, by + 70, 14, 10], [-110, 170, 12, -20], [100, 150, 12, 0], [bx + 20, by + 120, 10, 30]], light: [bx - 20, by + 10, 46, 20] }) + slip;
 }
