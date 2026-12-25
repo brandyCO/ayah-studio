@@ -16,7 +16,7 @@ import { leads } from '../kit/mover';
 import { mat, type V3 } from '../../rig/skeleton';
 import { Hood, ankleWool, fur, hoodEye, legTube, lock, openTo, padFoot, pinch, watch, woolCuff, type EyeSpec } from '../kit/parts';
 
-const HIDE: Tone = { c: '#7C6A60', sh: '#33261F', op: 0.44, hi: '#A8948A' }, PALE: Tone = { c: '#B8A598', sh: '#5E4A3E', op: 0.36, hi: '#D8C8BC' };
+const HIDE: Tone = { c: '#7C6A60', sh: '#33261F', op: 0.44, hi: '#A8948A' }, CAPE: Tone = { c: '#2D6378', sh: '#102C38', op: 0.46, hi: '#4F8EA3' }, PALE: Tone = { c: '#B8A598', sh: '#5E4A3E', op: 0.36, hi: '#D8C8BC' };
 const ROSE: Tone = { c: '#E8A23A', sh: '#93560F', op: 0.4, hi: '#FFCB70' }, DEEP: Tone = { c: '#5C4B42', sh: '#26190F', op: 0.45, hi: '#7E6A5E' };
 const NAIL: Tone = { c: '#FFF3DE', sh: '#B79A7A', op: 0.4, hi: '#FFFFFF' }, INK = '#2A1E3A', WARM: P3 = [0.82, 0.76, 0.9];
 
@@ -66,16 +66,23 @@ const tusk = (v: View, d: number) => mass([leaf(soften([v.at([d * 62, 30, 58]), 
 const brow = (v: View) => fill(SHELL.patch(soften([[-34, -64], [-16, -74], [0, -76], [16, -74], [34, -64], [16, -68], [0, -70], [-16, -68]], 6), v), DEEP.c, ' fill-opacity=".4"');
 
 /** The shawl the ears become: round his shoulders, falling wide to below his hips. */
-const SHAWL = new Lathe([[28, 0, 0, 0, -18], [32, 70, 60, 0, -18], [44, 96, 78, 0, -22], [80, 112, 88, 0, -26], [130, 128, 96, 0, -26], [160, 140, 100, 0, -24], [182, 146, 104, 0, -22], [190, 0, 0, 0, -22]]);
+const SHAWL = new Lathe([[-80, 0, 0, 0, -34], [-74, 96, 30, 0, -36], [-50, 152, 56, 0, -40], [-10, 156, 70, 0, -42], [26, 128, 84, 0, -36], [50, 118, 88, 0, -32], [70, 124, 92, 0, -30], [120, 136, 98, 0, -28], [160, 148, 104, 0, -24], [182, 152, 106, 0, -22], [190, 0, 0, 0, -22]]);
 const hem = (th: number) => 180 + 7 * Math.sin(th * 0.07) + 4 * Math.sin(th * 0.19 + 1);
 function shawlArt(v: View): string {
-  const out = SHAWL.outline(v, undefined, hem), fold = (th: number) => fill(SHAWL.patch(soften([[th - 5, 70], [th + 3, 120], [th + 7, 172], [th - 2, 176], [th - 6, 122]], 6), v), HIDE.sh, ' fill-opacity=".42"');
-  const band = SHAWL.patch(Array.from({ length: 73 }, (_, i): P2 => [-180 + i * 5, hem(-180 + i * 5) - 18]).concat(Array.from({ length: 73 }, (_, i): P2 => [180 - i * 5, hem(180 - i * 5) - 4])), v);
+  const out = SHAWL.outline(v, undefined, hem), fold = (th: number) => fill(SHAWL.patch(soften([[th - 3, -40], [th - 6, 0], [th + 2, 80], [th + 7, 172], [th - 1, 176], [th - 5, 82], [th - 12, 0]], 6), v), CAPE.sh, ' fill-opacity=".42"');
+  const band = SHAWL.patch(Array.from({ length: 69 }, (_, i): P2 => [-170 + i * 5, hem(-170 + i * 5) - 16]).concat(Array.from({ length: 69 }, (_, i): P2 => [170 - i * 5, hem(170 - i * 5) - 3])), v);
   const zig = SHAWL.patch(Array.from({ length: 73 }, (_, i): P2 => [-180 + i * 5, hem(-180 + i * 5) - (i % 2 ? 9 : 15)]).concat(Array.from({ length: 73 }, (_, i): P2 => [180 - i * 5, hem(180 - i * 5) - 12])), v);
-  return mass([out], HIDE, { dx: -14, dy: -6, cast: [130, 160, 200, 230].map(fold), over: fill(band, '#EBD9B4') + fill(zig, '#B5502A', ' fill-opacity=".85"'), dusk: WARM });
+  return mass([out], CAPE, { dx: -14, dy: -6, cast: [130, 160, 200, 230].map(fold), over: fill(band, '#EBD9B4'), dusk: WARM }); void zig;
 }
 /** The near side held open: the shawl's edge from his shoulder to his hand and down, showing its saffron lining. */
-const flapArt = (v: View) => { const P = [[58, 50, 8], [98, 80, 30], [134, 108, 46], [164, 178, 40], [110, 184, 14], [74, 178, -6], [60, 112, -4]].map((p) => v.at(p as P3)); const d = poly(soften(P, 8)); return mass([d], ROSE, { dx: -6, dy: -4, over: line(`M${P[2][0]},${P[2][1]}L${P[3][0]},${P[3][1]}`, '#7C6A60', 12) + line(`M${P[3][0]},${P[3][1]}L${P[4][0]},${P[4][1]}`, '#EBD9B4', 7) }); };
+const flapArt = (v: View) => {
+  // (the cloak's near side lifted like a tent flap: its saffron lining, two folds falling from his hand, the teal edge rolled over its outer side)
+  const P = [[56, 44, 8], [92, 50, 28], [128, 60, 44], [170, 86, 42], [186, 136, 38], [184, 184, 34], [150, 192, 22], [118, 188, 12], [72, 178, -4], [58, 110, -4]].map((p) => v.at(p as P3)), d = poly(soften(P, 10));
+  const crease = (a: P3, b: P3, c: P3, w: number) => leaf(soften([v.at(a), v.at(b), v.at(c)], 6), w);
+  const folds = [crease([126, 66, 44], [142, 130, 36], [146, 186, 22], 9), crease([124, 70, 42], [104, 128, 22], [96, 182, 6], 7)];
+  const edge = `M${P[2][0]},${P[2][1]}Q${P[3][0]},${P[3][1]} ${P[4][0]},${P[4][1]}T${P[5][0]},${P[5][1]}`;
+  return mass([d], ROSE, { dx: -6, dy: -4, cast: folds, over: line(edge, '#2D6378', 15) + line(edge, '#4F8EA3', 4) + line(`M${P[5][0]},${P[5][1]}L${P[6][0]},${P[6][1]}L${P[7][0]},${P[7][1]}`, '#EBD9B4', 9) });
+};
 const TAIL: P3[] = [[0, 150, -56], [0, 164, -72], [0, 180, -78], [0, 194, -74]];
 function tailArt(P: P2[]): string {
   const S = soften(P, 10), m = S.length - 1, e = S[m], tuft = [-1, 0, 1].map((k) => rope(soften([e, [e[0] + k * 4, e[1] + 9], [e[0] + k * 8, e[1] + 18]], 4), [4.5, 4, 3, 1.4])).join('');
@@ -99,7 +106,7 @@ const dust = (F: Frame) => { const [cx, gy] = puff(F); return [[-62, -6, 13], [-
 /** Content, the belly out, a hand resting on its side; the other hand up by his shoulder, open, half-warding the trunk off. */
 const STANCE: Stance<SuitPose> = { deg: -36, pose: {
   still: true, xp: 'happy', post: { hip: -8, chest: -12, hips: 0.1, shoulders: -0.05 },
-  arms: [{ s: [-52, 78, 0], e: [-66, 118, 8], h: [-72, 156, 18] }, { s: [52, 74, 0], e: [100, 92, 22], h: [134, 108, 46] }],
+  arms: [{ s: [-52, 78, 0], e: [-66, 118, 8], h: [-72, 156, 18] }, { s: [52, 74, 0], e: [94, 70, 26], h: [128, 58, 44] }],
   legs: [[[-26, 152, 2], [-30, 176, 6], [-34, 199, 2]], [[30, 152, 0], [50, 176, 14], [60, 199, 6]]], feet: [{ yaw: 6 }, { yaw: 38 }],
   head: { x: 0, turn: 22, tilt: 4, gaze: [-0.5, 0.2] },
 } };
@@ -195,10 +202,9 @@ export const elephantA: Costume = {
     const [well, face, hood] = HOOD.pieces(f, v, { on: brow(v) });
     const front: [number, ReturnType<typeof hoodEye>][] = [
       [z([-40, 0, 52]), hoodEye(EYE, 0, v, k, s)], [z([40, 0, 52]), hoodEye(EYE, 1, v, k, s)],
-      [z([-24, 0, 90]) + 30, [{ name: 'tusk0', svg: tusk(v, -1), deep: () => z([-24, 0, 92]) + 30, on: 'head', cell: 40 }]], [z([24, 0, 90]) + 30, [{ name: 'tusk1', svg: tusk(v, 1), deep: () => z([24, 0, 92]) + 30, on: 'head', cell: 40 }]],
       [z([0, 0, 100]) + 60, [k.hang('trunk', trunk, { deep: () => z([0, 0, 100]) + 60, cell: 6, box: [-320, -460, 420, 520] })]],
     ];
-    return [...behind.map(ear), well, face, hood, ...[0, 1].filter((i) => !behind.includes(i)).map(ear), ...front.sort((a, b) => a[0] - b[0]).flatMap((q) => q[1])];
+    void ear; void behind; void tusk; return [well, face, hood, ...front.sort((a, b) => a[0] - b[0]).flatMap((q) => q[1])];
   },
   play: {
     open: OPEN, loop: LOOP, base: { lid: 0.2 }, beats, lag: { tail: 0.05, ears: 0.04 },
