@@ -304,3 +304,46 @@ const shellAt = (deg: number, tag: string): Costume => ({
   body(f, F, k) { const all = turtleEx.body(f, F, k), mine = turtleE.body(f, F, k).filter((q) => (q as { name?: string }).name === 'shell'); return Math.abs(deg) > 100 ? [...all, ...mine] : [...all.slice(0, 1), ...mine, ...all.slice(1)]; },
 });
 export const turtleS1 = shellAt(0, '1'), turtleS2 = shellAt(-40, '2'), turtleS3 = shellAt(-90, '3'), turtleS4 = shellAt(-140, '4'), turtleS5 = shellAt(180, '5');
+/** Test only (fennec round 2 story beats): the plain figure with block ears that have a will of their own. Removed before merging. */
+const EARS = ['up', 'swivel', 'flat', 'pop'] as const;
+const earBlock = (v: View, side: -1 | 1, bx: number, by: number, deg: number, len: number, wid: number, z = -8): string => {
+  const r = (deg * Math.PI) / 180, ux = Math.sin(r) * side, uy = -Math.cos(r), nx = -uy, ny = ux, pts: P2[] = [];
+  for (let i = 0; i <= 16; i++) { const s = (i / 16) * 0.96, w = wid * Math.sin(Math.PI * Math.min(1, s * 1.15)) ** 0.7 * (1 - 0.55 * s); pts.push(v.at([bx * side + ux * len * s + nx * w, by + uy * len * s + ny * w, z] as P3) as unknown as P2); }
+  for (let i = 16; i >= 0; i--) { const s = (i / 16) * 0.96, w = wid * Math.sin(Math.PI * Math.min(1, s * 1.15)) ** 0.7 * (1 - 0.55 * s); pts.push(v.at([bx * side + ux * len * s - nx * w, by + uy * len * s - ny * w, z] as P3) as unknown as P2); }
+  return poly(pts);
+};
+const EAR_AT: Record<(typeof EARS)[number], [number, number, number, number][]> = {
+  // side -1 then +1: angle out from straight up, length, width (head units)
+  up: [[18, 0, 130, 32], [18, 0, 130, 32]],
+  swivel: [[-6, 0, 130, 40], [40, 0, 124, 30]],
+  flat: [[96, 0, 120, 26], [96, 0, 120, 26]],
+  pop: [[6, 0, 140, 32], [6, 0, 140, 32]],
+};
+const FB: [number, number][] = [[0.6, 0], [2.2, 1], [3.8, 2], [5.4, 3], [7.0, 3]];
+export const fennecSt: Costume = {
+  ...turtleEx, id: 'turtleE.fennecSt', stance: { ...STANCE, deg: -30 },
+  head(f, v) {
+    const base = turtleEx.head(f, v);
+    const ears = EARS.flatMap((e) => ([-1, 1] as const).map((s, i) => { const [deg, , len, wid] = EAR_AT[e][i]; return { name: `ear${e}${i}`, svg: mass([earBlock(v, s, 30, -62, deg, len, wid)], BLK, { dx: -99, dy: 0 }), deep: () => -1, on: 'head', cell: 9, fade: `e${e}` }; }));
+    return [...ears, ...base];
+  },
+  play: {
+    ...turtleE.play, open: 0, loop: 8.6,
+    base: { ...turtleE.play.base, roll: 0, bend: 0, bend2: 0, px: 0, py: 0, tall: 1, press: 0, hp: 0, hh: 0, wall: 0, lid: 0, pin0: 0, pin1: 0 },
+    beats: [
+      // 1 hide: a deep squat, small and round, arms round the knees
+      { at: 0.2, in: 0.4, feel: 'soft', to: reach(FRAME, { roll: 6, bend: 26, bend2: 22, px: -6, py: 62, tall: 0.8, press: 0.12, hp: 14, x0: -18, x1: 18, pin0: 0, pin1: 0 }, [{ at: [-66, 168], z: 40, on: 'world' }, { at: [64, 168], z: 40, on: 'world' }]) },
+      // 2 betrayed: the ears turn to us; he looks up at them, hips slid over, one heel up
+      { at: 1.8, in: 0.3, feel: 'pop', to: reach(FRAME, { roll: -14, bend: 14, bend2: 8, px: 20, py: 52, tall: 0.84, press: 0.08, hp: -24, hy: -10, x0: -26, x1: 22, heel1: 30, pin0: 0, pin1: 0 }, [{ at: [-84, 130], z: 30, on: 'world' }, { at: [66, 166], z: 40, on: 'world' }]) },
+      // 3 press: both hands on top of his head pushing the ears flat, knees wide, one foot shuffled out
+      { at: 3.4, in: 0.3, feel: 'snap', to: reach(FRAME, { roll: 4, bend: 18, bend2: 14, px: -10, py: 58, tall: 0.82, press: 0.14, hp: 18, x0: -46, x1: 34, heel0: 10, pin0: 0, pin1: 0 }, [{ at: [-34, -70], z: 10, on: 'head' }, { at: [34, -70], z: 10, on: 'head' }]) },
+      // 4 sprung: the ears spring up out of his hands and pull him up onto his toes, arms flung out
+      { at: 5.0, in: 0.18, feel: 'snap', to: reach(FRAME, { roll: -6, bend: -12, bend2: -14, px: 6, py: 6, tall: 1.1, press: -0.04, hp: -18, x0: -10, x1: 12, heel0: 50, heel1: 50, pin0: 0, pin1: 0 }, [{ at: [-130, 60], z: 20, on: 'world' }, { at: [124, 50], z: 20, on: 'world' }]) },
+      // 5 found me: a leap, both feet off the ground, arms and ears high
+      { at: 6.6, in: 0.24, feel: 'pop', to: reach(FRAME, { roll: 8, bend: -16, bend2: -18, px: -8, py: -4, tall: 1.04, press: -0.06, hp: -12, x0: -34, y0: -60, x1: 30, y1: -40, heel0: 30, heel1: 30, pin0: 0, pin1: 0 }, [{ at: [-120, -40], z: 20, on: 'world' }, { at: [116, -50], z: 20, on: 'world' }]) },
+      { at: 8.0, in: 0.5, feel: 'soft', to: 'rest' },
+    ],
+    play() {},
+    own(q) { const u = q.t % 8.6; let k = 0; for (const [at, e] of FB) if (u >= at - 0.1) k = e; EARS.forEach((e, i) => { q.p[`e${e}`] = i === k ? 1 : 0; }); },
+  },
+};
