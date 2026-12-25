@@ -12,7 +12,8 @@ import { reach, type Reach } from '../kit/real';
 import { Hood, clothCuff, legTube, padFoot } from '../kit/parts';
 import { cuffLine, inkArm, lit, turned } from '../kit/stuff';
 import { tube } from '../../costume3d';
-import { blanketBack, blanketFront, capTip, crescent, heap, plush } from './moonBlanketArt';
+import { blanketBack, blanketFront, capTip, crescent, heap, lump, plush, sockOut } from './moonBlanketArt';
+import { mat } from '../../rig/skeleton';
 
 const INK = '#1E1A4A';
 const NIGHT: Tone = { c: '#3B4296', sh: '#161A52', op: 0.46, hi: '#5A64C4', back: '#2A2F78', ink: INK, inkW: 1.6 };
@@ -48,21 +49,26 @@ const SWING = { by: 'sw', d: (p: [number, number, number]): [number, number, num
 /** The hem in a soft S, never a straight lampshade edge. */
 const WAVE = { by: 'wave', d: (p: [number, number, number]): [number, number, number] => { const k = ss((p[1] - 176) / 20), th = Math.atan2(p[2], p[0]); return [0, k * 6 * Math.sin(th * 2.4 + 0.6), 0]; } };
 /** Which pose the drawings belong to at time t (the poses are held from 1 + i·1.2 s). */
-const poseAt = (t: number) => Math.max(0, Math.min(5, Math.round((t - 1.2) / 1.2)));
+const OPEN = 0.5, LOOP = 12;
+const poseAt = (L: number) => (L < 3.15 ? 0 : L < 4.6 ? 1 : L < 5.45 ? 2 : L < 6.2 ? 4 : L < 7.44 ? 3 : L < 11.25 ? 5 : 0);
 /** Where her neck is in each pose (the blanket hangs from there). */
 const NECK: [number, number][] = [[18, 70], [43, 47], [3, 57], [-15, 58], [-58, 94], [-11, 105]];
 /** The star in each pose: hiding behind her hem, peeking; laughing beside her yawn; (pulling her cap: drawn with the cap); running from the blanket; rolling with laughter; asleep hugging the crescent. */
-const STARS: Record<number, string> = { 0: plush(66, 176, 30, { rot: -18, arm: 10 }), 1: plush(170, 150, 34, { rot: -14, arm: 10 }), 3: plush(176, 162, 34, { rot: -12, arm: 14, leg: 24 }), 4: plush(-150, 182, 30, { rot: 64, arm: 24, leg: -14 }), 5: plush(118, 84, 24, { rot: -30, mood: 1, arm: -20 }) };
+const STARS: Record<number, string> = { 0: plush(66, 176, 30, { rot: -18, arm: 10, mood: 2 }), 1: plush(150, 150, 34, { rot: -14, arm: 10, mood: 3 }), 3: plush(150, 166, 34, { rot: -12, arm: 14, leg: 24, mood: 5 }), 4: plush(-118, 182, 30, { rot: 64, arm: 24, leg: -14, mood: 3 }), 5: plush(118, 84, 24, { rot: -30, mood: 1, arm: -20 }) };
 const FRAME = new Frame(STANCE, [-30, 0, 30], [-15, 15]);
 type Raw = { body: Record<string, number>; hands: [Reach?, Reach?] };
 /** The story in seven poses: drag, yawn up tall, look back, catch it low, hug it on one leg, flump back, sink into it. */
 const RAW: Raw[] = [{"body": {"px": -4, "py": 4, "roll": -6, "bend": 14, "bend2": 10, "hr": -22, "hy": -4, "tall": 0.98, "x0": -12, "x1": 14}, "hands": [{"at": [-40, 100], "on": "world", "z": 10}, {"at": [34, 98], "on": "world", "z": 24}]}, {"body": {"px": 6, "py": -18, "roll": 10, "bend": 8, "bend2": 8, "hr": 22, "hy": -6, "tall": 1.06, "x0": -14, "x1": 18, "heel0": 46, "heel1": 46}, "hands": [{"at": [-50, -80], "on": "world", "z": -14}, {"at": [92, 96], "on": "world", "z": -4}]}, {"body": {"px": -10, "py": -6, "roll": 16, "bend": -8, "bend2": -6, "hr": 20, "hy": -10, "tall": 1.02, "x0": -30, "x1": 16, "heel0": 30}, "hands": [{"at": [-90, 30], "on": "world", "z": -10}, {"at": [60, -60], "on": "world", "z": 10}]}, {"body": {"px": 0, "py": -8, "roll": -4, "bend": -4, "twist": -34, "hy": -8, "hr": 10, "tall": 1.04, "x0": 4, "x1": 46, "y1": -52, "heel0": 40, "heel1": 30}, "hands": [{"at": [-104, -14], "on": "world", "z": -14}, {"at": [-6, 70], "on": "world", "z": 26}]}, {"body": {"px": -18, "py": 10, "roll": -24, "bend": -10, "hy": -14, "hr": -10, "tall": 1.0, "x0": -34, "x1": 46, "y1": -40, "heel1": 30}, "hands": [{"at": [70, -30], "on": "world", "z": -10}, {"at": [-124, 148], "on": "world", "z": 20}]}, {"body": {"px": 10, "py": 30, "roll": -28, "bend": 10, "tall": 0.92, "hr": -40, "hy": -6, "x0": -30, "x1": -6}, "hands": [{"at": [-100, 144], "on": "world", "z": -6}, {"at": [-90, 146], "on": "world", "z": 8}]}];
 export const MP_POSES = RAW.map((r) => reach(FRAME, r.body, r.hands));
-const beats: Move[] = [{ at: 0.001, in: 0.01, feel: 'soft', to: 'rest' }, ...MP_POSES.map((p, i): Move => ({ at: 1 + i * 1.2, in: 0.3, feel: 'soft', to: p })), { at: 9.4, in: 0.4, feel: 'soft', to: 'rest' }];
+const B0 = RAW[0], B5 = RAW[5];
+/** Half asleep: the first, smaller drop of her head; the jerk awake; buried under the blanket, wriggling. */
+const NOD_A = reach(FRAME, { ...B0.body, hr: -8, bend: 8, bend2: 6, py: 2 }, B0.hands), JERK = reach(FRAME, { ...B0.body, hr: 12, hy: -8, bend: 2, bend2: 2, py: -2, tall: 1.02 }, B0.hands), DEEP = reach(FRAME, { ...B5.body, py: 46, hr: -52, roll: -34 }, B5.hands);
+const P = MP_POSES, at = (a: number, t: number, to: Move['to'], feel: Move['feel'] = 'soft'): Move => ({ at: a, in: t, feel, to });
+const beats: Move[] = [at(0.001, 0.01, 'rest'), at(0.75, 0.55, NOD_A, 'drift'), at(1.45, 0.6, P[0], 'drift'), at(2.08, 0.1, JERK, 'snap'), at(2.5, 0.7, P[0], 'drift'), at(3.2, 0.4, P[1]), at(4.65, 0.14, P[2], 'snap'), at(5.5, 0.22, P[4], 'snap'), at(6.25, 0.3, P[3]), at(7.28, 0.18, P[5], 'snap'), at(7.75, 0.22, DEEP), at(8.48, 0.16, P[5], 'snap'), at(11.0, 0.55, 'rest')];
 
 export const moonpillow3: Costume = {
-  own: () => ({ bed: { on: 'world', at: [0, 0, 0] } }),
-  id: 'moonpillow3', who: { body: 3, skin: 1, hair: 4, hairC: 0, head: 0, beard: 0 }, stance: STANCE, heads: [-30, 0, 30], swaps: [-15, 15], film: { bg: PAPER.slice(1), at: [0, -10], high: 600 },
+  own: () => ({ bed: { on: 'world', at: [0, 0, 0] }, heapB: { on: 'world', at: [0, 0, 0] }, lump0: { on: 'world', at: [0, 0, 0] }, lump1: { on: 'world', at: [0, 0, 0] }, sock: { on: 'world', at: [0, 0, 0] } }),
+  id: 'moonpillow3', who: { body: 3, skin: 1, hair: 4, hairC: 0, head: 0, beard: 0 }, stance: STANCE, heads: [-30, 0, 30], swaps: [-15, 15], film: { bg: PAPER.slice(1), at: [10, -12], high: 540 },
   body(f, F, k) {
     const v = F.view, legs = F.pose.legs, near = F.near, far = F.far, head = headShade(f, v, F.pose, 3, 13);
     const L = legTube([13, 12, 11, 10, 9.5]), leg = (i: 0 | 1) => ({ name: `leg${i}`, svg: mass([tube(L.pts(legs[i]), L.w, v, 9)], STOCK, { dx: -3, dy: -2 }), on: (p: number[]) => F.leg(i, p[0], p[1]), cell: 5 });
@@ -85,8 +91,7 @@ export const moonpillow3: Costume = {
       ...NECK.map(([x, y], i) => (i === 5 ? null : W(`front${i}`, blanketFront(i === 3 ? 1 : 0, x, y), i))).filter((q) => q !== null),
       HEAD,
       ...sleeve(near), ...k.hand(near, { k: 1, tone }), cuff(near),
-      W('star3', STARS[3], 3), W('star4', STARS[4], 4), W('heap', heap(PAPER), 5), W('star5', STARS[5], 5),
-      ...[far, near].flatMap((i) => k.hand(i, { k: 1, tone }).map((a) => ({ ...a, name: `${a.name}u`, when: { ...a.when!, and: { by: 'pp', is: 5 } } }))),
+      W('star3', STARS[3], 3), W('star4', STARS[4], 4), { ...W('heap', heap(PAPER), 5), on: 'heapB' }, { ...W('lump0', lump(30), 1), on: 'lump0', when: { by: 'wr', is: 1 } }, { ...W('lump1', lump(24), 1), on: 'lump1', when: { by: 'wr', is: 1 } }, { ...W('sock', sockOut(CREAM.c, INK), 1), on: 'sock', when: { by: 'sk', is: 1 } }, W('star5', STARS[5], 5),
     ];
   },
   head(f, v) {
@@ -97,13 +102,28 @@ export const moonpillow3: Costume = {
     // (asleep, the tip flops down over her shoulder onto the heap)
     const flop: [number, number][] = [[-6, -70], [30, -102], [78, -104], [118, -76], [138, -26], [142, 40], [130, 110]], fe = flop[6];
     const cap = { ...(hood as object), name: 'cap', svg: capTip(CAP, 58, 26) + crescent(138, 18, 28, -60), deep, when: { by: 'capOn', is: 1 } };
-    const taut: [number, number][] = [[-6, -70], [28, -98], [76, -102], [124, -92], [170, -80]], te = taut[4];
-    const cap3 = { ...(hood as object), name: 'cap3', svg: capTip(taut, 58, 28) + crescent(te[0] + 14, te[1] + 8, 26, 0) + plush(te[0] + 50, te[1] + 22, 30, { rot: 20, arm: -30, leg: 20 }), deep, when: { by: 'capOn', is: 3 } };
+    const taut: [number, number][] = [[-6, -70], [26, -98], [66, -104], [104, -96], [138, -86]], te = taut[4];
+    const cap3 = { ...(hood as object), name: 'cap3', svg: capTip(taut, 58, 28) + crescent(te[0] + 14, te[1] + 8, 26, 0) + plush(te[0] + 34, te[1] + 24, 28, { rot: 20, arm: -30, leg: 20, mood: 4 }), deep, when: { by: 'capOn', is: 3 } };
     const hs = [[70, -50, 9], [104, -20, 7], [40, -84, 6], [130, 10, 6]].map(([th, y, r]) => SHELL.decal(th, y, star(0, 0, r), v)).join('');
     const hstars = { ...(hood as object), name: 'hstars', svg: fill(hs, '#F4BE58'), deep: (x: number, y: number) => H.deep(x, y) + 1 };
     const cap2 = { ...(hood as object), name: 'cap2', svg: capTip(flop, 58, 26) + crescent(fe[0] - 6, fe[1] + 28, 28, 40), deep, when: { by: 'capOn', is: 2 } };
     return [well, cap as typeof hood, cap2 as typeof hood, cap3 as typeof hood, face, hood, hstars as typeof hood];
   },
-  play: { open: 0.5, loop: 10, base: {}, beats, lag: {}, own(q) { q.p.lie = ss((Math.abs(q.C.roll ?? 0) - 28) / 40); q.p.pool = ss(((q.C.py ?? 0) - 8) / 30) * (1 - q.p.lie); q.p.pp = poseAt(q.t); q.p.capOn = q.p.pp === 5 ? 2 : q.p.pp === 2 ? 3 : 1; q.p.wave = 1; q.p.drop = ss(-(q.C.py ?? 0) / 14) + ss(-(q.C.y1 ?? 0) / 40) * 0.6; q.p.sw = ss(-(q.C.twist ?? 0) / 30); }, faces: { sleepy: { xp: 'sleepy' }, nod: { xp: 'sleepy', act: { mouth: 'part', lids: { l: [0.72, 0.72], r: [0.72, 0.72], arch: -0.2 }, smooth: true } }, yank: { xp: 'wow', act: { mouth: 'oh' } }, trip: { xp: 'excited', act: { mouth: 'gasp' } }, yawn: { xp: 'wow', act: { mouth: 'gasp', lids: { l: [0.85, 0.85], r: [0.85, 0.85], arch: -0.2, shut: true }, low: [0.85, 0.85], smooth: true } }, sweep: { xp: 'happy', act: { mouth: 'grin', lids: { l: [0, 0], r: [0.85, 0.85], arch: 1, shut: true }, low: [0.25, 0.5], smooth: true } }, sleep: { xp: 'happy', act: { mouth: 'smile', lids: { l: [0.85, 0.85], r: [0.85, 0.85], arch: 0.6, shut: true }, smooth: true } } }, mood: [[0, 'sleepy'], [0.9, 'nod'], [2.1, 'yawn'], [3.3, 'yank'], [4.5, 'sweep'], [5.7, 'trip'], [6.9, 'sleep'], [9.3, 'sleepy']], hands: [[[0, 'loose'], [0.9, 'half'], [2.1, 'open'], [3.3, 'open'], [4.5, 'fist'], [5.7, 'open'], [6.9, 'flat'], [9.3, 'loose']], [[0, 'loose'], [0.9, 'half'], [2.1, 'loose'], [3.3, 'fist'], [4.5, 'loose'], [5.7, 'open'], [6.9, 'flat'], [9.3, 'loose']]] },
+  play: { open: OPEN, loop: LOOP, base: {}, beats, lag: {}, own(q) { q.p.lie = ss((Math.abs(q.C.roll ?? 0) - 28) / 40); q.p.pool = ss(((q.C.py ?? 0) - 8) / 30) * (1 - q.p.lie); const L = q.t - OPEN, Lw = ((L % LOOP) + LOOP) % LOOP; q.p.pp = poseAt(Lw);
+      // breathing under the heap, slow; the heap scales from the floor so it never lifts off
+      const br = ss((Lw - 8.8) / 0.6) * (1 - ss((Lw - 10.8) / 0.4)), sy = 1 + br * 0.03 * Math.sin(((Lw - 8.8) / 2.1) * 2 * Math.PI);
+      // it lands a beat after her, flat, and puffs up; at the end she rises and it slides back up round her shoulders
+      const land = Lw > 7.44 && Lw < 7.9 ? 1 - 0.4 * Math.exp(-(Lw - 7.44) * 9) * Math.cos((Lw - 7.44) * 26) : 1, rise = 1 - 0.65 * ss((Lw - 10.95) / 0.3);
+      const wq = (Lw - 7.7) / 0.85, wig = wq > 0 && wq < 1 ? Math.sin(Math.PI * wq) * Math.sin(wq * Math.PI * 5) : 0, hy = (sy + wig * 0.07) * land * rise, hx = 1 - wig * 0.03;
+      q.P.heapB = mat([hx, 0, 0, 0, hy, 0, 0, 0, 1], [0, 206 * (1 - hy), 0]);
+      // two lumps travel along the heap's top while she wriggles under it
+      const top = (x: number) => (x < 0 ? 136 - (x + 86) * -0.02 : x < 70 ? 126 - x * 0.4 : 98 + (x - 70) * 0.3);
+      const w = (Lw - 7.85) / 0.65; q.p.wr = w > 0 && w < 1 ? 1 : 0;
+      const bump = (x0: number, x1: number, ph: number) => { const u = Math.min(1, Math.max(0, w)), x = x0 + (x1 - x0) * u, h = Math.max(0.05, Math.sin(Math.PI * u) * (0.75 + 0.25 * Math.sin(u * 9 + ph))); return mat([0.8 + 0.2 * h, 0, 0, 0, h, 0, 0, 0, 1], [x, top(x) + 12, 0]); };
+      q.P.lump0 = bump(-70, 30, 0); q.P.lump1 = bump(40, 118, 2);
+      // then her slipper pokes out of the blanket's end and waggles
+      const s = (Lw - 8.95) / 1.9; q.p.sk = s > 0 && s < 1 ? 1 : 0;
+      const out = ss(s / 0.12) * (1 - ss((s - 0.86) / 0.14)), a = (-18 + 22 * Math.sin(s * 2 * Math.PI * 2)) * out * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a);
+      q.P.sock = mat([c, -sn, 0, sn, c, 0, 0, 0, 1], [132 + 22 * out, 192, 0]); q.p.capOn = q.p.pp === 5 ? 2 : q.p.pp === 2 ? 3 : 1; q.p.wave = 1; q.p.drop = ss(-(q.C.py ?? 0) / 14) + ss(-(q.C.y1 ?? 0) / 40) * 0.6; q.p.sw = ss(-(q.C.twist ?? 0) / 30); }, faces: { sleepy: { xp: 'sleepy' }, nod: { xp: 'sleepy', act: { mouth: 'part', lids: { l: [0.72, 0.72], r: [0.72, 0.72], arch: -0.2 }, smooth: true } }, yank: { xp: 'wow', act: { mouth: 'oh' } }, jerk: { xp: 'wow', act: { mouth: 'part', lids: { l: [0.45, 0.45], r: [0.45, 0.45], arch: -0.1 }, smooth: true } }, pop: { xp: 'sleepy', act: { mouth: 'smile', smooth: true } }, trip: { xp: 'excited', act: { mouth: 'gasp' } }, yawn: { xp: 'wow', act: { mouth: 'gasp', lids: { l: [0.85, 0.85], r: [0.85, 0.85], arch: -0.2, shut: true }, low: [0.85, 0.85], smooth: true } }, sweep: { xp: 'happy', act: { mouth: 'grin', lids: { l: [0, 0], r: [0.85, 0.85], arch: 1, shut: true }, low: [0.25, 0.5], smooth: true } }, sleep: { xp: 'happy', act: { mouth: 'smile', lids: { l: [0.85, 0.85], r: [0.85, 0.85], arch: 0.6, shut: true }, smooth: true } } }, mood: [[0, 'sleepy'], [0.8, 'nod'], [2.06, 'jerk'], [2.5, 'nod'], [3.15, 'yawn'], [4.6, 'yank'], [5.45, 'trip'], [6.2, 'sweep'], [6.72, 'trip'], [7.3, 'sleep'], [8.46, 'pop'], [9.3, 'sleep'], [11.15, 'sleepy']], hands: [[[0, 'loose'], [0.8, 'half'], [3.15, 'open'], [4.6, 'open'], [5.45, 'open'], [6.2, 'fist'], [7.3, 'flat'], [11.15, 'loose']], [[0, 'loose'], [0.8, 'half'], [3.15, 'loose'], [4.6, 'fist'], [5.45, 'open'], [6.2, 'loose'], [7.3, 'flat'], [11.15, 'loose']]] },
 };
 void poly; void oval;

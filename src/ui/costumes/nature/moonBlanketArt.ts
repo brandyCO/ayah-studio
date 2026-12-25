@@ -107,8 +107,8 @@ export function crescent(x: number, y: number, r: number, rot: number): string {
   return fill(D, MOON.c) + inside(D, `<circle cx="${hl[0]}" cy="${hl[1]}" r="${r * 0.42}" fill="${MOON.hi}" opacity=".7"/>` + line(D, MOON.sh, 7, ' stroke-opacity=".4" transform="translate(2 3)"')) + line(D, MOON.ink, 2.4);
 }
 /** The little star: a stitched plush toy, a bit lopsided, one tip patched, two odd socks on its legs, small round eyes set wide, one tooth.
- *  `mood` 0 naughty grin, 1 asleep. */
-export function plush(x: number, y: number, r: number, o: { rot?: number; mood?: 0 | 1; arm?: number; leg?: number } = {}): string {
+ *  `mood` 0 naughty grin, 1 asleep, 2 scheming, 3 laughing, 4 straining, 5 startled. */
+export function plush(x: number, y: number, r: number, o: { rot?: number; mood?: 0 | 1 | 2 | 3 | 4 | 5; arm?: number; leg?: number } = {}): string {
   const rot = o.rot ?? 0, len = [0.94, 1.06, 0.9, 1.0, 0.86], bend = [0, o.arm ?? 0, o.leg ?? 0, -(o.leg ?? 0), -(o.arm ?? 0)], pts: P2[] = [], tips: P2[] = [], dirs: number[] = [];
   const R = (a: number, q: number): P2 => { const t = ((a + rot - 90) * Math.PI) / 180; return [x + Math.cos(t) * q, y + Math.sin(t) * q]; };
   for (let k = 0; k < 5; k++) {
@@ -120,11 +120,34 @@ export function plush(x: number, y: number, r: number, o: { rot?: number; mood?:
   const t1 = tips[1], patch = `<g transform="translate(${t1[0]} ${t1[1]}) rotate(${dirs[1] + 10})"><rect x="${-r * 0.24}" y="${-r * 0.22}" width="${r * 0.48}" height="${r * 0.44}" rx="3" fill="${PL.patch}" stroke="${PL.patchSh}" stroke-width="1.6"/><path d="M${-r * 0.17},${-r * 0.15}h${r * 0.34}v${r * 0.3}h${-r * 0.34}z" fill="none" stroke="${PL.patchSh}" stroke-width="1.2" stroke-dasharray="2 2"/></g>`;
   const sock = (k: number, c: string, stripe: string) => { const p = R(k * 72 + bend[k], r * len[k] * 0.84); return `<g transform="translate(${p[0]} ${p[1]}) rotate(${dirs[k]})"><rect x="${-r * 0.22}" y="${-r * 0.24}" width="${r * 0.44}" height="${r * 0.36}" rx="${r * 0.16}" fill="${c}" stroke="${PL.ink}" stroke-width="1.8"/><path d="M${-r * 0.2},${-r * 0.08}h${r * 0.4}" stroke="${stripe}" stroke-width="${r * 0.08}"/></g>`; };
   const e = r * 0.075, ex = r * 0.3, ey = y - r * 0.02;
-  const face = o.mood === 1
+  const mouth = (d: string, w = 1.4) => `<path d="${d}" fill="#7A2A1C" stroke="${PL.ink}" stroke-width="${w}" stroke-linejoin="round"/>`;
+  const dot = (cx: number, k = 1.3) => `<circle cx="${cx}" cy="${ey}" r="${e * k}" fill="${PL.eye}"/><circle cx="${cx + e * 0.4 * k / 1.3}" cy="${ey - e * 0.5 * k / 1.3}" r="${e * 0.45 * k / 1.3}" fill="#fff"/>`;
+  const extra: Record<number, string> = {
+    // sly: lids drawn flat across the top of each eye, a lopsided smirk to one side
+    2: dot(x - ex) + dot(x + ex) + line(`M${x - ex - e * 1.8},${ey - e * 0.2}h${e * 3.6}M${x + ex - e * 1.8},${ey - e * 0.5}h${e * 3.6}`, PL.c, e * 1.6) + line(`M${x - ex - e * 1.6},${ey - e * 0.2}h${e * 3.2}M${x + ex - e * 1.6},${ey - e * 0.5}h${e * 3.2}`, PL.ink, 1.8) + line(`M${x - r * 0.12},${y + r * 0.2}q${r * 0.2},${r * 0.08} ${r * 0.34},${-r * 0.1}`, PL.ink, 2.2),
+    // laughing: eyes squeezed into arches, mouth wide open with the tooth
+    3: line(`M${x - ex - e * 1.5},${ey + e * 0.6}q${e * 1.5},${-e * 2} ${e * 3},0M${x + ex - e * 1.5},${ey + e * 0.6}q${e * 1.5},${-e * 2} ${e * 3},0`, PL.eye, 2.4) + mouth(`M${x - r * 0.22},${y + r * 0.1}q${r * 0.22},${r * 0.42} ${r * 0.44},0z`) + `<rect x="${x - r * 0.05}" y="${y + r * 0.1}" width="${r * 0.11}" height="${r * 0.09}" rx="1" fill="#fff"/>`,
+    // straining: eyes pinched shut (> <), teeth set in a flat grin
+    4: line(`M${x - ex - e * 1.4},${ey - e}l${e * 2.2},${e}l${-e * 2.2},${e}M${x + ex + e * 1.4},${ey - e}l${-e * 2.2},${e}l${e * 2.2},${e}`, PL.eye, 2.2) + `<rect x="${x - r * 0.2}" y="${y + r * 0.12}" width="${r * 0.4}" height="${r * 0.14}" rx="${r * 0.05}" fill="#fff" stroke="${PL.ink}" stroke-width="1.5"/>` + line(`M${x - r * 0.07},${y + r * 0.12}v${r * 0.14}M${x + r * 0.07},${y + r * 0.12}v${r * 0.14}`, PL.ink, 1.1),
+    // startled: big round eyes, a small round mouth
+    5: dot(x - ex, 1.9) + dot(x + ex, 1.9) + mouth(`M${x},${y + r * 0.13}a${r * 0.08},${r * 0.1} 0 1 0 0.1,0z`),
+  };
+  const face = extra[o.mood ?? 0] ?? (o.mood === 1
     ? line(`M${x - ex - e * 1.4},${ey}q${e * 1.4},${e * 1.3} ${e * 2.8},0M${x + ex - e * 1.4},${ey}q${e * 1.4},${e * 1.3} ${e * 2.8},0`, PL.eye, 2.2) + line(`M${x - e},${y + r * 0.2}q${e},${e * 0.8} ${e * 2},0`, PL.eye, 2)
     : `<circle cx="${x - ex}" cy="${ey}" r="${e * 1.3}" fill="${PL.eye}"/><circle cx="${x + ex}" cy="${ey}" r="${e * 1.3}" fill="${PL.eye}"/><circle cx="${x - ex + e * 0.4}" cy="${ey - e * 0.5}" r="${e * 0.45}" fill="#fff"/><circle cx="${x + ex + e * 0.4}" cy="${ey - e * 0.5}" r="${e * 0.45}" fill="#fff"/>`
-      + `<path d="M${x - r * 0.16},${y + r * 0.14}q${r * 0.18},${r * 0.26} ${r * 0.36},${-r * 0.02}z" fill="#7A2A1C" stroke="${PL.ink}" stroke-width="1.4"/><rect x="${x - r * 0.04}" y="${y + r * 0.13}" width="${r * 0.1}" height="${r * 0.09}" rx="1" fill="#fff"/>`;
+      + `<path d="M${x - r * 0.16},${y + r * 0.14}q${r * 0.18},${r * 0.26} ${r * 0.36},${-r * 0.02}z" fill="#7A2A1C" stroke="${PL.ink}" stroke-width="1.4"/><rect x="${x - r * 0.04}" y="${y + r * 0.13}" width="${r * 0.1}" height="${r * 0.09}" rx="1" fill="#fff"/>`);
   return fill(D, PL.c) + inside(D, `<ellipse cx="${x - r * 0.25}" cy="${y - r * 0.32}" rx="${r * 0.5}" ry="${r * 0.34}" fill="${PL.hi}" opacity=".8"/>` + line(D, PL.sh, r * 0.24, ' stroke-opacity=".45" transform="translate(3 4)"'))
     + line(seam, PL.seam, 1.5, ' stroke-dasharray="3 3"') + line(D, PL.ink, 2.4) + patch + sock(2, '#8FD3C0', '#FFFFFF') + sock(3, '#F59AB8', '#FFE08A') + face
     + `<circle cx="${x - ex - e * 2}" cy="${ey + e * 3}" r="${e * 1.4}" fill="#F27A6A" opacity=".4"/><circle cx="${x + ex + e * 2}" cy="${ey + e * 3}" r="${e * 1.4}" fill="#F27A6A" opacity=".4"/>`;
+}
+/** A lump pushing up under the blanket (a knee or an elbow wriggling), drawn round its base at [0, 0]: placed on a bone that slides along the heap's top. */
+export function lump(r: number): string {
+  const D = smooth([[-r * 1.3, r * 0.5], [-r * 0.9, -r * 0.25], [-r * 0.3, -r * 0.82], [r * 0.3, -r * 0.8], [r * 0.95, -r * 0.2], [r * 1.3, r * 0.5], [0, r * 0.7]]);
+  return cloth(D, B, { folds: [[[-r * 0.7, -r * 0.1], [-r * 0.95, r * 0.4]], [[r * 0.6, -r * 0.2], [r * 0.9, r * 0.4]]], light: [-r * 0.25, -r * 0.5, r * 0.55, r * 0.22] }) + line(smooth([[-r * 1.2, r * 0.45], [0, r * 0.62], [r * 1.2, r * 0.45]], false), B.sh, 4, ' stroke-opacity=".5"');
+}
+/** Her stockinged foot poking out of the blanket's end, toes up, a cream slipper half off: drawn with its heel at [0, 0], pointing right. */
+export function sockOut(stock: string, ink: string): string {
+  return `<path d="M-14,-12C6,-18 26,-20 36,-14C46,-8 46,6 36,10C22,14 4,14 -14,12Z" fill="${stock}" stroke="${ink}" stroke-width="2.4" stroke-linejoin="round"/>`
+    + `<path d="M24,-17C30,-12 30,8 24,12" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-opacity=".7"/>`
+    + `<path d="M-4,4C10,8 30,8 40,2" fill="none" stroke="${ink}" stroke-width="1.4" stroke-opacity=".35"/>`;
 }
