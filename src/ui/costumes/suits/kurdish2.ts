@@ -138,7 +138,7 @@ export function sugarArt(): string {
 }
 
 // ---------- the sparrow who has come for it: 0,0 where its feet stand, looking right
-const BROWN: Tone = { c: '#A9673A', sh: '#4E1E32', op: 0.5, hi: '#E0A56C', back: '#8E4A4E', ink: '#38182A', inkW: 1.1 }, CAP: Tone = { ...BROWN, c: '#7A3B2C' }, BUFF: Tone = { c: '#FFE9C9', sh: '#9A5A6A', op: 0.42, hi: '#FFFFFF', back: '#E9B79A', ink: '#38182A', inkW: 1.1 };
+const BROWN: Tone = { c: '#955330', sh: '#4E1E32', op: 0.5, hi: '#E0A56C', back: '#8E4A4E', ink: '#38182A', inkW: 1.1 }, CAP: Tone = { ...BROWN, c: '#54221F', hi: '#8E4A38' }, BUFF: Tone = { c: '#FFF6E4', sh: '#9A5A6A', op: 0.42, hi: '#FFFFFF', back: '#E9B79A', ink: '#38182A', inkW: 1.1 };
 export const sparrow = {
   body: () => { const D = curve([[-13, -17], [-4, -25], [8, -25], [14.5, -16], [12, -5.4], [2, -0.6], [-8.6, -3.6]], true); return line('M-1,-2v4M5,-2v4', BROWN.ink!, 3.4) + line('M-1,-2v3.6M5,-2v3.6', '#E98A5A', 1.6) + mass([D], BUFF, { dx: -3, dy: -4, over: fill(curve([[-16, -18], [-3, -27], [2, -20], [-2, -10], [-9, -4], [-17, -6]], true), BROWN.c) }); },
   tail: () => mass([poly(soften([[-7, -14], [-20, -20.6], [-32, -23], [-33, -17.4], [-21, -11.6], [-8, -6.6]], 6))], CAP, { dx: -2, dy: -2.6 }),
@@ -167,7 +167,7 @@ const RLONG = 660, RN = 23, RIBBON = ((): string => {
 })();
 
 /** Its moments; the opening's come before `O`. */
-const O = 3.05, LOOP = 10.2, SPIN = 8, T = { in: 0.32, stop: 1.4, hail: 1.76, look: 2.02, drop: 2.34, cup0: 2.47, cup1: 2.58, bird: O + 0.45, land: O + 1.02, see: O + 1.5, left: O + 1.78, hop: O + 1.96, right: O + 2.6, again: O + 3.36, off: O + 3.7, catch: O + 4.34, phew: O + 5.18, peck: O + 5.4, met: O + 5.98, laugh: O + 6.78, go: O + 7.78, toss: O + 8.56, back: O + 9.14, home: O + 9.34 };
+const O = 3.05, LOOP = 10.8, SPIN = 8, T = { in: 0.32, stop: 1.4, hail: 1.76, look: 2.02, drop: 2.34, cup0: 2.47, cup1: 2.58, bird: O + 0.45, land: O + 1.02, see: O + 1.44, left: O + 2.14, hop: O + 2.32, right: O + 2.94, again: O + 3.68, off: O + 4.02, catch: O + 4.66, phew: O + 5.76, peck: O + 5.98, met: O + 6.56, laugh: O + 7.36, go: O + 8.36, toss: O + 9.14, back: O + 9.72, home: O + 9.92 };
 const OPEN: Pose = { px: 2, py: -9, roll: 2, bend: -4, bend2: -4, tall: 1.06, press: -0.02, hr: 4, hp: 6, hh: -4, s0: -8, s1: -8, a0: 203, u0: 56, b0: 238, f0: 60, w0: 14, a1: -21, u1: 56, b1: 304, f1: 60, w1: -14, heel0: 22, heel1: 22, puff: 0.8 };
 const beats: Move[] = [
   // (the opening: he stops in a slide, there he is; and there comes the tray)
@@ -181,7 +181,7 @@ const beats: Move[] = [
   { at: T.land, in: 0.14, feel: 'pop', to: { tt: -11, dip: 4, a0: 158, b0: 240, s0: 3 } }, { at: T.land + 0.12, in: 0.5, feel: 'soft', to: { sl: -13, tt: -15 } },
   { at: T.see, in: 0.18, feel: 'pop', to: { hy: -32, hr: -9, hp: 3, hx: -3, roll: 2, px: 5, bend: -4, bend2: -3, py: -3, tall: 1.04, s0: -6, s1: -8, a1: 26, b1: 304, heel1: 0 } },
   // ---- he runs under it, too far; and back, too far
-  ...step(0, T.left, -50, { in: 0.24, lift: 20 }), { at: T.left, in: 0.24, feel: 'pop', to: { px: -58, py: 1, roll: -15, bend: -3, bend2: 6, tall: 1.03, press: 0.01, hy: -26, hr: 5, hp: 6, a0: 178, u0: 62, b0: 254, f0: 54, s0: -4, a1: 4, b1: 318 } }, { at: T.left + 0.1, in: 0.26, feel: 'pop', to: { x1: 4, y1: -40, heel1: 18 } }, { at: T.left + 0.06, in: 0.2, feel: 'pop', to: { tt: 17, dip: 0 } }, { at: T.left + 0.14, in: 0.34, feel: 'soft', to: { sl: 14 } },
+  ...step(0, T.left, -36, { in: 0.24, lift: 20 }), { at: T.left, in: 0.24, feel: 'pop', to: { px: -42, py: 1, roll: -13, bend: -3, bend2: 6, tall: 1.03, press: 0.01, hy: -26, hr: 5, hp: 6, a0: 178, u0: 62, b0: 254, f0: 54, s0: -4, a1: 4, b1: 318 } }, { at: T.left + 0.1, in: 0.26, feel: 'pop', to: { x1: 4, y1: -40, heel1: 18 } }, { at: T.left + 0.06, in: 0.2, feel: 'pop', to: { tt: 17, dip: 0 } }, { at: T.left + 0.14, in: 0.34, feel: 'soft', to: { sl: 14 } },
   { at: T.right - 0.14, in: 0.16, feel: 'soft', to: { x1: 26, y1: 0, heel1: 0, heel0: 34 } }, { at: T.right, in: 0.32, feel: 'pop', to: { px: 52, py: 0, roll: 15, bend: 3, bend2: -6, tall: 1.03, hy: -30, hr: -5, hp: 12, a0: 204, u0: 62, b0: 268, f0: 56, a1: 38, b1: 300 } }, { at: T.right + 0.08, in: 0.28, feel: 'pop', to: { x0: 4, y0: -38, heel0: 12 } }, { at: T.right + 0.08, in: 0.2, feel: 'pop', to: { tt: -19 } }, { at: T.right + 0.16, in: 0.34, feel: 'soft', to: { sl: -15 } },
   // ---- one last heave: that was one too many
   { at: T.again, in: 0.16, feel: 'soft', to: { px: 14, py: 20, x0: 2, y0: 0, roll: 4, bend: 10, bend2: 8, tall: 0.9, press: 0.05, hp: -4, hh: 6, a0: 160, b0: 246, s0: 4, heel0: 0 } }, { at: T.again + 0.16, in: 0.16, feel: 'pop', to: { px: -8, py: -10, roll: -9, bend: -7, bend2: -6, tall: 1.08, press: -0.02, hp: 14, hh: -4, hr: -6, a0: 190, u0: 66, b0: 258, f0: 58, s0: -9, heel0: 24, tt: 24, sl: 17 } },
@@ -193,7 +193,7 @@ const beats: Move[] = [
   // ---- all the air goes out of him
   ...step(1, T.phew, 8, { in: 0.28, lift: 12 }), ...step(0, T.phew + 0.16, 0, { in: 0.24, lift: 11 }), { at: T.phew, in: 0.34, feel: 'soft', to: { px: 6, py: 8, roll: 3, bend: 5, bend2: 6, tall: 0.97, press: 0, hy: 4, hp: -7, hr: 5, hh: 6, s0: 5, s1: 5, a0: 166, u0: 64, b0: 244, f0: 50, a1: 34, u1: 52, b1: 306, f1: 60, tt: 0, sl: 0, dip: 3 } },
   // ---- and who is that?
-  { at: T.hop, in: 0.26, feel: 'soft', to: { bx: -17 } },
+  { at: T.hop, in: 0.26, feel: 'soft', to: { bx: -30 } },
   { at: T.peck, in: 0.12, feel: 'soft', to: { bhd: 62, bd: 16 } }, { at: T.peck + 0.3, in: 0.12, feel: 'pop', to: { bhd: -6, bd: 0 } },
   { at: T.met - 0.14, in: 0.2, feel: 'pop', to: { hy: -30, hr: -10, hp: -3, hx: -4, hh: 0, px: -5, py: 2, roll: -4, bend: -2, bend2: 0, tall: 1.02, s0: -3, s1: -5, a0: 172, b0: 250, a1: 30, b1: 304 } }, { at: T.met + 0.08, in: 0.1, feel: 'snap', to: { bhd: -20 } },
   { at: T.met + 0.24, in: 0.24, feel: 'drift', to: { hr: -15 } },
@@ -222,6 +222,8 @@ function ribbon(t: number, from: V3): V3[] {
 const tips = (F: Frame, i: 0 | 1): V3 => { const [, e, w] = F.arms[i], a = Math.atan2(w[1] - e[1], w[0] - e[0]); return [w[0] + 60 * Math.cos(a), w[1] + 60 * Math.sin(a), 30]; };
 
 /** The tray on his fingers, what stands on it, what flies off it, and who comes to it. */
+/** How big the sparrow is beside its drawing. */
+const BIG = 1.4;
 function serve({ t, C, p, P, F, beats: go }: Now) {
   const R = F.rests, up01 = (a: number, b: number) => Math.min(1, Math.max(0, (t - a) / (b - a))), T0 = place(P.hand0, R.hand0, tips(F, 0)), fallen = (at: number) => { const d = Math.max(0, at - t); return -1500 * d - 900 * d * d; };
   const pos: V3 = [T0[0], T0[1] + C.dip + fallen(T.drop), 0], M = turned(C.tt), on = (x: number, y: number): V3 => { const a = (C.tt * Math.PI) / 180; return [pos[0] + x * Math.cos(a) - y * Math.sin(a), pos[1] + x * Math.sin(a) + y * Math.cos(a), 0]; };
@@ -238,13 +240,13 @@ function serve({ t, C, p, P, F, beats: go }: Now) {
     P[`steam${i}`] = mat(grown(turned(lean - a * 0.5), 1, 1 + 0.08 * Math.sin(((t - O) / LOOP) * 2 * Math.PI * 7 + i)), [q[0] + 46 * Math.sin(k), q[1] - 46 * Math.cos(k), 0]); p[`steam${i}`] = Math.max(0, Math.min(1, st));
   });
   // ---- the sparrow
-  const come = up01(T.bird, T.land), gone = up01(T.go, T.go + 0.85), hopU = up01(T.hop, T.hop + 0.26), seat = on(C.bx, 1 - 16 * Math.sin(Math.PI * hopU)); let q: V3 = seat, a = C.tt * 0.45 + C.bd, fly = hopU > 0 && hopU < 1 ? 1 : 0;
+  const come = up01(T.bird, T.land), gone = up01(T.go, T.go + 0.85), hopU = up01(T.hop, T.hop + 0.26), seat = on(C.bx, 6 - 16 * Math.sin(Math.PI * hopU)); let q: V3 = seat, a = C.tt * 0.45 + C.bd, fly = hopU > 0 && hopU < 1 ? 1 : 0;
   if (come < 1) { const u = 1 - (1 - come) ** 1.5; q = [mix(-330, seat[0], u), mix(-210, seat[1], u) + 34 * Math.sin(Math.PI * u) * (1 - u) - 14 * Math.sin(Math.PI * u) * u, 0]; a = mix(16, -26, soft((come - 0.5) / 0.4)) * (come < 0.92 ? 1 : (1 - come) / 0.08); fly = 1; }
   if (gone > 0) { q = [seat[0] + 480 * gone ** 1.7, seat[1] - 220 * gone ** 0.72, 0]; a = mix(-30, 4, gone); fly = 1; }
   // (it keeps its seat with its wings whenever the tray goes over)
   if ([T.left + 0.04, T.right + 0.06, T.again + 0.16, T.catch].some((x) => t > x && t < x + 0.3)) fly = 1;
   const seen = come > 0 && gone < 1, flap = Math.sin(t * 2 * Math.PI * 9), nod = (come < 1 || gone > 0 ? 0 : go(T.land + 0.16, 2, 0.17) * 9), sq = go(T.land, 0.5, 0.18) * 0.14;
-  P.bird = mat(grown(turned(a), 1 + Math.max(0, sq), 1 - Math.max(0, sq)), q); const b = (k: string, d: number, sx = 1, sy = 1) => { P[k] = mat(grown(turned(a + d), sx, sy), place(P.bird, R.bird, R[k])); };
+  P.bird = mat(grown(turned(a), BIG * (1 + Math.max(0, sq)), BIG * (1 - Math.max(0, sq))), q); const b = (k: string, d: number, sx = 1, sy = 1) => { P[k] = mat(grown(turned(a + d), sx * BIG, sy * BIG), place(P.bird, R.bird, R[k])); };
   b('bhead', C.bhd + nod); b('btail', -Math.max(0, go(T.land, 2, 0.16)) * 16 + (fly ? 8 : 0) - go(T.met + 0.1, 2, 0.12) * 14); b('bnear', flap * 46 + 6); b('bfar', flap * 40 + 14);
   p.fly = seen ? fly : -1; p.brd = seen ? 1 : 0; p.lump = seen && t > T.peck + 0.14 ? 1 : 0; const wink = [T.land + 0.34, T.peck - 0.2, T.met + 0.3].some((x) => t > x && t < x + 0.08); p.bface = !seen ? -1 : wink || (t > T.laugh + 0.3 && t < T.go - 0.1) ? 1 : t > T.met + 0.06 && t < T.laugh + 0.3 ? 2 : 0;
 }
@@ -294,7 +296,7 @@ export const man2: Costume = {
   },
   spin: { n: SPIN, face: 'joy', hands: ['open', 'open'], pose: { arms: [{ s: [-42, 84, 0], e: [-92, 66, 6], h: [-138, 32, 8] }, { s: [42, 84, 0], e: [92, 66, 6], h: [138, 32, 8] }], legs: [[[-20, 138, 0], [-28, 168, 8], [-30, 199, 8]], [[20, 138, 0], [28, 168, 6], [28, 199, -2]]] } },
   play: {
-    open: O, loop: LOOP, base: { puff: 0, tt: 0, dip: 0, sl: 0, bx: -40, bhd: 0, bd: 0 }, beats, lag: { tt: 0, dip: 0, sl: 0, bx: 0, bhd: 0, bd: 0, puff: 0.03 }, breaths: 4,
+    open: O, loop: LOOP, base: { puff: 0, tt: 0, dip: 0, sl: 0, bx: -45, bhd: 0, bd: 0 }, beats, lag: { tt: 0, dip: 0, sl: 0, bx: 0, bhd: 0, bd: 0, puff: 0.03 }, breaths: 4,
     faces: {
       warm: { xp: 'excited', gaze: [0.3, 0.05], act: { mouth: 'cheer' } }, joy: { xp: 'excited', gaze: [0.05, -0.2], act: { mouth: 'cheer' } }, up: { xp: 'excited', gaze: [-0.5, -0.9], act: { mouth: 'part' } }, laugh: { xp: 'excited', act: { mouth: 'cheer', lids: { l: [0.7, 0.7], r: [0.7, 0.7], arch: -0.35, shut: true } } },
       what: { xp: 'wow', gaze: [-0.8, -0.3], act: { mouth: 'part' } }, oh: { xp: 'wow', gaze: [-0.85, -0.25], act: { mouth: 'oh' } }, grit: { xp: 'wow', gaze: [-0.85, -0.3], act: { mouth: 'grit' } }, fly: { xp: 'wow', gaze: [0.2, -1], act: { mouth: 'oh' } }, got: { xp: 'wow', gaze: [0.8, 0.1], act: { mouth: 'grit' } },
