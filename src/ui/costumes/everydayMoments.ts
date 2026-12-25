@@ -777,6 +777,163 @@ function fire7With(R: DayRig, aim: Aim): Moment {
   const off = (phi: number): [number, number] => [away * 15 * k * Math.sin(phi * D), -15 * k * Math.cos(phi * D) - 6 * k * Math.sin(phi * D)];
   const bendTo = (fa: number, lean: number) => { let w = 180 + lean - fa; while (w > 180) w -= 360; while (w <= -180) w += 360; return w; };
   // the throwing arm with its wrist at `T` (landing there at `tm`), the fingers `phi` out from straight up
+  const arm = (key: string, tm: number, T: [number, number], phi: number, bd: [number, number] = [0, 0]): Pose => { const q = aim(key, tm, hh, T), a = reach(R, S, hh, [q[0] - bd[0], q[1] - bd[1]], false, true); return armTo(S, hh, a[0], a[1], { w: bendTo(a[1], -phi) }); };
+  const plus = (p: Pose, q: Pose): Pose => { const r: Pose = { ...p }; for (const c in q) r[c as Ch] = (r[c as Ch] ?? 0) + (q[c as Ch] as number); return r; };
+  // ---- where the wrist goes
+  const W0 = from(68, 0.86);
+  const WIND = from(28, 0.93), REL = from(who === 'man' ? 100 : 108, who === 'man' ? 0.99 : 0.98), FOLLOW = from(138, 0.93), TRO = from(100, 0.96);
+  // ---- the flight, under real gravity at their size: thrown from the release, up to its top, down to where it is caught
+  const g = 1970 * k, tr = 0.58, P0: [number, number] = [REL[0] + off(55)[0], REL[1] + off(55)[1]];
+  const top = A[1] - (kid ? 106 : who === 'man' ? 114 : 124) * k, yc = A[1] - 8 * k, h0 = P0[1] - top, vy = -Math.sqrt(2 * g * h0), vx = away * { man: 64, woman: 50, boy: 58, girl: 50 }[who] * k;
+  const tup = -vy / g, tp = tr + tup, tc = tp + Math.sqrt((2 * (yc - top)) / g), PC: [number, number] = [P0[0] + vx * (tc - tr), yc];
+  const fly = (t: number): [number, number] => { const s = t - tr; return [P0[0] + vx * s, P0[1] + vy * s + 0.5 * g * s * s]; };
+  const CATCH: [number, number] = [PC[0] - off(82)[0], PC[1] - off(82)[1]], DROP = from(who === 'boy' ? 24 : 30, 0.97);
+  const drop = { man: { py: 8, px: 5, roll: 4 }, woman: { py: 7, px: 4, roll: 3.5 }, boy: { py: 13, px: 9, roll: 6 }, girl: { py: 10, px: 6, roll: 4.5 } }[who];
+  const len = tc + 0.74, e = tc + 0.22;
+  // ---- the step to the catch: the outer foot (on the throwing side) goes out, the hips follow it down into the knee
+  const oF = ((R.rest.ankle[0][0] - R.rest.ankle[1][0]) * away > 0 ? 0 : 1) as 0 | 1;
+  const ft = (x: number, up: number, toe: number): Pose => ({ [`x${oF}`]: x, [`y${oF}`]: -up * k, [`toe${oF}`]: toe } as Pose);
+  const STEP = { man: 58, woman: 34, boy: 52, girl: 40 }[who] * k, LUNGE = { man: 20, woman: 10, boy: 20, girl: 14 }[who] * k, PX = away * STEP * 0.6;
+  // ---- each their own: how deep the crouch, how high the hop
+  const crouch = { man: 6, woman: 5, boy: 10, girl: 8 }[who] * k, hop = { man: 6, woman: 5, boy: 15, girl: 10 }[who];
+  const lag = { [`b${hh}`]: 0.03, [`w${hh}`]: 0.05, [`b${sh}`]: 0.04, hp: 0.03, bend2: 0.03 } as Partial<Record<Ch, number>>;
+  const whip = { [`b${hh}`]: 0.025, [`w${hh}`]: 0.045, hp: 0.04, bend2: 0.03 } as Partial<Record<Ch, number>>;
+  const beats: Beat<Ch>[] = [
+    // the palm comes up under it as it lights; eyes down on it
+    b(0, 0.16, { ...arm('p', 0.18, W0, 88), hp: 6, ...armTo(S, sh, 6, 14) }, 'soft', lag),
+    // held: only the head comes up to you ("watch this")
+    b(0.25, 0.1, { hp: -1, hr: 4 * S.out[n] }, 'soft'),
+    // the wind-up: down into the knees, the hand swings down and back out at the side, the other arm out for balance
+    b(0.36, 0.12, { ...arm('wd', 0.48, WIND, 84), py: crouch, press: 0.05, tall: 0.98, bend: 5 * fc, bend2: 2 * fc, hp: 10, hr: 0, ...armTo(S, sh, 30, 42) }, 'soft', lag),
+    // the toss: up out of the knees onto the toes, the arm sweeping up and out; it leaves the hand at `tr`, moving
+    b(0.46, 0.12, { ...arm('rel', tr, REL, 55), py: -3 * k, press: -0.02, tall: 1.03, bend: -2 * fc, bend2: -1 * fc, hp: -10, ...feet(R, S, 2, 2, 0, 0, 22, 22), ...armTo(S, sh, 52, 70) }, 'pop', whip),
+    // the arm carries on up (follow-through), the head following it up
+    b(tr, 0.14, { ...arm('fo', tr + 0.14, FOLLOW, 30), hp: -14 }, 'soft'),
+    // it bursts: they watch it up there, rising a touch, the other arm easing out (no hop: the step to the catch is the move)
+    b(tp - 0.05, 0.16, { py: -1 * k, press: 0, tall: 1.015, ...feet(R, S, 0, 0, 0, 0, 0, 0), bend: -2 * fc, bend2: -1 * fc, hp: -16, ...armTo(S, sh, 40, 58, { w: 6 }) }, 'soft'),
+    // the weight onto the inner foot and the outer one lifts, the eyes on it as it comes down out at the side
+    b(tc - 0.3, 0.12, { ...ft(away * STEP * 0.3, 9, 20), px: -away * 3 * k, py: -1 * k, tall: 1, bend: 0, bend2: 0, hp: -8, ...armTo(S, sh, 30, 44) }, 'soft', lag),
+    // the step: the foot lands out at the side, the hips go out over it and down into the knee; the palm goes up to meet it
+    b(tc - 0.17, 0.11, { ...ft(away * STEP, 0, 0), px: PX, py: LUNGE * 0.6, press: 0.02, roll: -3 * away, bend2: 3 * away, hp: -4, ...armTo(S, sh, 44, 60) }, 'snap'),
+    b(tc - 0.17, 0.15, { ...arm('c', tc - 0.02, CATCH, 82, [PX, LUNGE * 0.6]) }, 'soft', lag),
+    // caught: heavier than it looked: the hand gives with it and the hips sink a little more into the knee
+    b(tc, 0.1, { ...arm('ab', tc + 0.1, [CATCH[0], CATCH[1] + 18 * k], 86, [PX, LUNGE]), py: LUNGE, press: LUNGE * 0.0014, roll: -drop.roll * away, bend2: drop.roll * away, bend: 1.5 * fc, hp: 3, hr: -3 * away }, 'soft'),
+    // and back: the foot lifts and comes home, the hips up and over it
+    b(tc + 0.15, 0.1, { ...ft(away * STEP * 0.45, 9, 16), px: away * STEP * 0.28, py: -1.5 * k, press: 0, roll: 0, bend2: 0 }, 'soft'),
+  ];
+  // ---- the end: up and out at the shoulder, looking at you; each their own
+  const show = (key: string): Pose => ({ ...arm(key, e + 0.28, TRO, 85), ...ft(0, 0, 0), py: 0, press: 0, tall: 1.02, bend: -1 * fc, bend2: 0, hp: -3, px: 0, roll: 0 });
+  if (who === 'man') {
+    // (sure of it: his other fist goes to his hip, the elbow out, the weight over on one leg, the head tilted; the chin lifts once)
+    const hip = reach(R, S, sh, aim('hip', e + 0.28, sh, [R.rest.pelvis[0] + sx(sh) * HIPX * k, R.rest.pelvis[1] - HIPY * k]), true, true);
+    beats.push(b(e + 0.12, 0.16, { ...show('t'), ...armTo(S, sh, HIPX, HIPY, { w: HIPW }), ...onHip(R, S, away, 0.55), hr: 5 * away * fc }, 'pop', lag), b(e + 0.32, 0.12, { hp: -6, [`s${sh}`]: 2 } as Pose, 'soft'));
+  }
+  if (who === 'woman') {
+    const open = armTo(S, sh, 58, 78, { w: -20 }), s0 = show('t');
+    beats.push(b(e + 0.12, 0.16, { ...s0, ...open, hr: 5 * S.out[n] }, 'pop', lag), b(e + 0.3, 0.09, plus(s0, { s0: -4, s1: -4, hp: -2 }), 'soft'), b(e + 0.39, 0.1, s0, 'soft'));
+  }
+  if (who === 'boy') {
+    // (the weight staggers him most: see the catch; then he rights himself and holds it out)
+    // (his fist goes up in the air on his own side, pumps down with the bounce and back up)
+    beats.push(b(e + 0.13, 0.14, { ...show('t'), ...armTo(S, sh, 118, 150, { w: 0 }), hr: 6 * S.out[f] }, 'pop', lag), b(e + 0.3, 0.07, { py: 4 * k, press: 0.035, ...armTo(S, sh, 100, 132, { w: 0 }) }, 'snap'), b(e + 0.37, 0.1, { py: 0, press: 0, ...armTo(S, sh, 122, 154, { w: 0 }) }, 'pop'));
+  }
+  if (who === 'girl') {
+    const yay = armTo(S, sh, 132, 150, { w: 6 }), s0 = show('t');
+    beats.push(b(e + 0.12, 0.16, { ...s0, ...yay, py: -4 * k, tall: 1.03, ...feet(R, S, 6, 6, 0, 0, 36, 36), hr: -4 * away * fc }, 'pop', lag), b(e + 0.34, 0.1, { py: 0, tall: 1.02, ...feet(R, S, 0, 0, 0, 0, 0, 0) }, 'soft'));
+  }
+  // ---- the faces (eyes open all through: no laugh with shut eyes beside the flame): on it, up at you ("watch this"), on it again; up with it, wide at the burst (never a round mouth near the
+  //      flame: that reads as blowing), on it as it falls, then to you. Changes near the flame come with no blink.
+  const on = (y: number): Partial<DayFace> => ({ gaze: [0.5 * away, y] });
+  const lead: DayFace[] = [F(0, 'happy'), F(0, 'happy', on(0.6)), F(0, 'happy', { smile: true, gaze: [0, 0], snap: true }), F(0, 'happy', { ...on(0.75), snap: true }), F(0, 'excited', { gaze: [0.6 * away, -0.7], snap: true }), F(0, 'excited', { gaze: [0.7 * away, -0.95], snap: true }), F(0, 'excited', { gaze: [0.6 * away, -0.15], snap: true })];
+  lead.push(F(0, 'excited', { gaze: [0.6 * away, 0.55], snap: true }));
+  const leadAt: [number, number][] = [[0, 0], [0.06, 1], [0.27, 2], [0.37, 3], [0.5, 4], [tp - 0.03, 5], [tc - 0.16, 6], [tc + 0.01, 7]];
+  const ends: Record<DayRig['who'], [DayFace[], number[]]> = {
+    man: [[F(0, 'happy', { smile: true, snap: true, gaze: [0, 0] }), F(0, 'happy', { smile: true, snap: true })], [e + 0.14, e + 0.36]],
+    woman: [[F(0, 'excited', { gaze: [0, 0], snap: true }), F(0, 'happy', { smile: true, snap: true }), F(0, 'excited', { gaze: [0, 0], snap: true })], [e + 0.14, e + 0.28, e + 0.42]],
+    boy: [[F(0, 'excited', { gaze: [0.4 * away, 0.2], snap: true }), F(0, 'excited', { gaze: [0, 0], snap: true }), F(0, 'happy', { smile: true, snap: true })], [e + 0.1, e + 0.26, e + 0.42]],
+    girl: [[F(0, 'excited', { gaze: [0, 0], snap: true }), F(0, 'wink', { snap: true }), F(0, 'happy', { smile: true, snap: true })], [e + 0.14, e + 0.32, e + 0.44]],
+  };
+  const faces = [...lead, ...ends[who][0]], mood: [number, number][] = [...leadAt, ...ends[who][1].map((t, j): [number, number] => [t, lead.length + j])];
+  const two = (h: [number, HandShape][], s: [number, HandShape][]): Moment['hands'] => (hh === 0 ? [h, s] : [s, h]);
+  const hold: [number, HandShape][] = [[0, 'loose'], [0.12, 'flat'], [tr - 0.01, 'open'], [tc - 0.12, 'flat']];
+  const hands = two(hold, { man: [[0, 'loose'], [tp - 0.04, 'open'], [e + 0.18, 'fist']], woman: [[0, 'loose'], [tp - 0.04, 'open']], boy: [[0, 'loose'], [tp - 0.04, 'open'], [e + 0.15, 'fist']], girl: [[0, 'loose'], [tp - 0.04, 'open']] }[who] as [number, HandShape][]);
+  // ---- the flame: on the palm, thrown, burst at the top, caught
+  const size = kid ? 1.15 : 1.2, U = 1.43 * size * k;
+  const phiT = track([[0, 88], [0.44, 85], [tr, 55], [tr + 0.2, 70], [tc - 0.05, 82], [tc + 0.08, 88], [e + 0.4, 85]]);
+  const handW: [number, number] = hh === 0 ? [1, 0] : [0, 1];
+  // (the girl's: it bounces once on her palm after the catch)
+  const bounce = (t: number) => { if (who !== 'girl') return 0; const u = (t - e - 0.3) / 0.2; return u <= 0 || u >= 1 ? 0 : -13 * k * 4 * u * (1 - u); };
+  // (on the palm until it leaves it, in the air on its own, on the palm again from the catch)
+  const carried = (t: number) => (t < (tr + tc) / 2 ? 1 - ss((t - tr + 0.025) / 0.04) : ss((t - tc + 0.025) / 0.035));
+  const appear = (t: number) => popIn(Math.min(1, Math.max(0, (t - 0.04) / 0.16)));
+  const burst = (t: number) => { const u = t - tp; return u <= 0 ? 0 : u < 0.03 ? u / 0.03 : u < 0.08 ? 1 : Math.exp(-(u - 0.08) / 0.09); };
+  const gather = (t: number) => { const u = (t - tp + 0.07) / 0.07; return u <= 0 || u >= 1 ? 0 : u * u; };
+  const bigger = (t: number) => 1 + 0.28 * ss((t - tp) / 0.18) + 0.72 * Math.min(1, burst(t)) - 0.1 * gather(t);
+  const land = (t: number) => { const u = t - tc; return u <= 0 ? 0 : Math.exp(-u / 0.07) * Math.cos(2 * Math.PI * 5 * u); };
+  const lamps: NonNullable<Moment['lamps']> = [{
+    kind: 'flame', size, front: 1, reach: 110,
+    hold: (t) => { const [dx, dy] = off(phiT(t)); return { hands: handW, dx, dy: dy + bounce(t), w: carried(t) }; },
+    at: (t) => {
+      const [x, y] = fly(Math.min(Math.max(t, tr - 0.1), tc + 0.1)), s = t - tr, vyy = t > tr && t < tc ? vy + g * s : 0;
+      const flick = Math.sin(2 * Math.PI * 7.3 * t) * 0.6 + Math.sin(2 * Math.PI * 11.1 * t + 1.3) * 0.4, sway = Math.sin(2 * Math.PI * 1.6 * t + 0.4);
+      // (weighed: squashed as the palm dips, stretched as it rises; in the air it trails its way: squashed going up, long falling)
+      const weigh = 0, air = Math.max(-1, Math.min(1, vyy / 700));
+      const bs = Math.min(1, burst(t)), sq = 0.16 * weigh - 0.12 * air * (1 - gather(t)) + 0.22 * land(t) + 0.34 * gather(t) - 0.2 * bs, flare = bs + 0.6 * Math.max(0, land(t));
+      return { x, y, turn: (7 + 4 * burst(t)) * flick + 3 * sway - away * 6 * air, grow: (0.3 + 0.7 * appear(t)) * bigger(t), sx: 1 + 0.06 * flick + 0.7 * sq, sy: 1 - 0.07 * flick - sq, glow: (0.3 + 0.45 * ss((t - tp) / 0.14) + 0.7 * Math.min(1, burst(t))) * appear(t) * (1 - 0.5 * ss((t - tc + 0.06) / 0.06) * (1 - ss((t - e - 0.22) / 0.12))), flare, fade: 1 };
+    },
+  }];
+  // ---- the seven sparks: out of it at once, wide and even over the free side (up, out, down and out: never over the head or
+  //      round it), each its own size; they hang a moment, fall on the outside, come in along the floor and land one after the
+  //      other as seven small lights in a gentle curve in front of the feet, the nearest first, the seventh last and bigger
+  const G = R.rest.ground, cx = R.rest.pelvis[0], sp = (kid ? 31 : 37) * k, B = fly(tp), C: [number, number] = [B[0], B[1] - 30 * U * 0.42 * 1.9];
+  const SP: [number, number, number, number][] = [[150, 66, 1.3, 0.15], [127, 46, 0.85, 0.11], [104, 70, 1.45, 0.18], [82, 50, 1.0, 0.13], [60, 76, 1.35, 0.19], [38, 50, 0.9, 0.12], [16, 64, 1.15, 0.17]];
+  SP.forEach(([deg, dist, fs, fan], j) => {
+    const al = deg * D, dir: [number, number] = [away * Math.sin(al), -Math.cos(al)], r0 = (26 + [8, 0, 15, 4, 19, 1, 11][j]) * k, edge = 31 * k, sg = j % 2 ? 1 : -1, last = j === 6;
+    const F: [number, number] = [C[0] + dir[0] * (r0 + 0.78 * dist * k), C[1] + dir[1] * (r0 + 0.78 * dist * k)];
+    const P: [number, number] = [cx + away * ((3 - j) * sp - (last ? 7 * k : 0)), G + 14 * k + 6 * k * (1 - ((j - 3) / 3) ** 2)];
+    const B1: [number, number] = [F[0] + away * 6 * k, F[1] + 70 * k], B2: [number, number] = [cx + away * (3 * sp + 34 * k), P[1] - 16 * k];
+    const t1 = tp + fan, tl = tc + 0.03 + 0.045 * j;
+    lamps.push({
+      kind: 'spark', size: last ? 2.9 : 1.9, front: 1, reach: 0,
+      at: (t) => {
+        if (t <= tp) return { x: C[0], y: C[1], turn: 0, grow: 0, glow: 0, flare: 0, fade: 0 };
+        if (t < t1) {
+          const u = (t - tp) / fan, ee = 1 - (1 - u) ** (j % 2 ? 2.4 : 3.6), d = r0 + 0.78 * dist * k * ee;
+          return { x: C[0] + dir[0] * d, y: C[1] + dir[1] * d, turn: sg * 120 * ee, grow: fs * ss((d - edge) / (6 * k)), glow: 0, flare: 0, fade: 1 };
+        }
+        if (t < tl) {
+          const v = (t - t1) / (tl - t1), q = ss(v), m = 1 - q, c0 = m * m * m, c1 = 3 * m * m * q, c2 = 3 * m * q * q, c3 = q * q * q;
+          return { x: c0 * F[0] + c1 * B1[0] + c2 * B2[0] + c3 * P[0], y: c0 * F[1] + c1 * B1[1] + c2 * B2[1] + c3 * P[1], turn: sg * (120 + 240 * q), grow: fs + (1 - fs) * ss((v - 0.55) / 0.45), glow: 0, flare: 0, fade: 1 };
+        }
+        // landed: it pops on (squashed as it lands, a touch past its size, settling) and then twinkles softly
+        const w = t - tl, on = ss(w / 0.3), sq = 0.35 * Math.exp(-w / 0.03);
+        return { x: P[0], y: P[1], turn: sg * 360 + 6 * on * Math.sin(2 * Math.PI * (0.7 * t + j / 7)), grow: 1 + (last ? 0.62 : 0.42) * Math.sin((2 * Math.PI * w) / 0.16) * Math.exp(-w / 0.09) + 0.05 * on * Math.sin(2 * Math.PI * (1.3 * t + j * 0.37)), sx: 1 + sq, sy: 1 - sq, glow: 0, flare: 0, fade: 1 };
+      },
+    });
+  });
+  const hij = who === 'woman' || who === 'girl';
+  const was: Partial<Record<Ch, number>> = {};
+  for (const bt of beats) for (const c in bt.to) { const v = bt.to[c as Ch] as number; if (/^[abw][01]$/.test(c) && was[c as Ch] !== undefined) (bt.to as Record<string, number>)[c] = v - 360 * Math.round((v - (was[c as Ch] as number)) / 360); was[c as Ch] = bt.to[c as Ch] as number; }
+  return {
+    len, beats, faces, mood, hands, lamps, ground: [[0, 1]], ticks: [tr, tc - 0.06, tc], drape: hij ? 0.8 : 0.3, firm: hij ? 1.8 : 1,
+    top: hij ? [[0, 0], [0.12, 2], [0.44, 1]] : [[0, 0], [0.12, 2]],
+    farTop: [[0, 0], [tp - 0.06, 2]],
+  };
+}
+
+/** Day 7 v2 (passed 25 Dec, kept beside v3). */
+function fire7V2(R: DayRig): Moment { return aimed(R, (aim) => fire7V2With(R, aim)); }
+function fire7V2With(R: DayRig, aim: Aim): Moment {
+  const S = sides(R), n = S.near, f = S.far, who = R.who, k = R.k, fc = S.face, kid = who === 'boy' || who === 'girl';
+  const hh = n, sh = f, sx = (i: 0 | 1) => -S.out[i], away = sx(hh), HIPX = 78, HIPY = 0, HIPW = -30;
+  const ss = (u: number) => { const v = Math.min(1, Math.max(0, u)); return v * v * (3 - 2 * v); };
+  const [A, E, W] = R.rest.arms[hh], L = Math.hypot(E[0] - A[0], E[1] - A[1]) + Math.hypot(W[0] - E[0], W[1] - E[1]), D = Math.PI / 180;
+  // a wrist place `deg` up from hanging on the throwing arm's own side, at `fr` of the arm's reach (picture units, at rest)
+  const from = (deg: number, fr: number): [number, number] => [A[0] + away * Math.sin(deg * D) * L * fr, A[1] + Math.cos(deg * D) * L * fr];
+  // the flame's base from the wrist, the palm up and the fingers `phi` degrees out from straight up: in the palm, past the wrist
+  const off = (phi: number): [number, number] => [away * 15 * k * Math.sin(phi * D), -15 * k * Math.cos(phi * D) - 6 * k * Math.sin(phi * D)];
+  const bendTo = (fa: number, lean: number) => { let w = 180 + lean - fa; while (w > 180) w -= 360; while (w <= -180) w += 360; return w; };
+  // the throwing arm with its wrist at `T` (landing there at `tm`), the fingers `phi` out from straight up
   const arm = (key: string, tm: number, T: [number, number], phi: number): Pose => { const a = reach(R, S, hh, aim(key, tm, hh, T), false, true); return armTo(S, hh, a[0], a[1], { w: bendTo(a[1], -phi) }); };
   const plus = (p: Pose, q: Pose): Pose => { const r: Pose = { ...p }; for (const c in q) r[c as Ch] = (r[c as Ch] ?? 0) + (q[c as Ch] as number); return r; };
   // ---- where the wrist goes
@@ -1139,4 +1296,4 @@ function promiseWith(R: DayRig, aim: Aim): Moment {
   return { len, beats, faces, mood, hands, lamps, top, farTop, ground: [[0, 1]], ticks: kind === 'careful' ? [0.9, tap, land, blink] : [0.9, land, blink], hem: 0.45, drape: 0.85 };
 }
 
-export const MOMENTS: Record<string, (R: DayRig) => Moment> = { rest, five, ten, right, wrong, wrong2: wrongV2, complete, flawless, kept, fire7, promise };
+export const MOMENTS: Record<string, (R: DayRig) => Moment> = { rest, five, ten, right, wrong, wrong2: wrongV2, complete, flawless, kept, fire7, fire7v2: fire7V2, promise };
