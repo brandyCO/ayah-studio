@@ -42,7 +42,7 @@ const STANCE: Stance<SuitPose> = { deg: DEG, pose: {
 
 /** Turning after the smoke: the widest picture. Mid-turn, the dress a bell, one arm up and caught in the shawl, the other
  *  wound across her, a foot off the floor under the hem. */
-const SPIN: Pose = { a0: -138, b0: -118, u0: 50, f0: 46, a1: 150, b1: 200, roll: -8, bend: -6, bend2: -4, twist: 8, flare: 1, hy: -26, hr: -12, hp: 6,
+const SPIN: Pose = { a0: -138, b0: -118, u0: 50, f0: 46, a1: 100, b1: 165, roll: -8, bend: -6, bend2: -4, twist: 8, flare: 1, hy: -26, hr: -12, hp: 6,
   heel0: 18, heel1: 50, x1: 26, y1: -26, x0: -10, px: 4, py: -2 };
 /** The shop card: shoulders up, elbows in, on her toes, eyes sideways on the smoke round her, a held-back smile. */
 const CARD: Pose = { w0: -42, w1: 42, s0: 2, s1: 2, a0: 110, b0: -32, u0: 34, f0: 26, a1: 76, b1: -148, u1: 34, f1: 26, heel0: 22, heel1: 22, py: -4, tall: 1.03, hy: 5, hr: -12, hp: -4, roll: 0, flare: 0, bend: 0, bend2: 0, twist: 0, x0: 0, x1: 0, y0: 0, y1: 0, px: 0 };
@@ -66,24 +66,41 @@ function curveAt(P: P2[], m: number): P2[] {
     return [0, 1].map((d) => { const [p0, p1, p2, p3] = [q(d as 0 | 1, -1), q(d as 0 | 1, 0), q(d as 0 | 1, 1), q(d as 0 | 1, 2)]; return 0.5 * (2 * p1 + (p2 - p0) * f + (2 * p0 - 5 * p1 + 4 * p2 - p3) * f * f + (3 * p1 - p0 - 3 * p2 + p3) * f * f * f); }) as P2; });
 }
 /** A shawl band along a curve: sunset cloth, its border on one edge with a gold line, gold dots, a fringe at the end. */
-function shawlBand(P: P2[], w: (u: number) => number, tone: Tone, fringe = true, m = 64) {
+function shawlBand(P: P2[], w: (u: number) => number, tone: Tone, fringe = true, m = 64, plain = false) {
   const S = curveAt(P, m), N = S.map((p, i) => { const a = S[Math.max(0, i - 1)], b = S[Math.min(m, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l] as P2; });
   const side = (k: number, d = 0) => S.map(([x, y], i) => [x + N[i][0] * (w(i / m) * k + d), y + N[i][1] * (w(i / m) * k + d)] as P2);
   const edge = side(1), inner = side(1, -11), body = poly([...side(-1), ...edge.reverse()]);
   const border = poly([...side(1), ...side(1, -11).reverse()]), dots = side(1, -5.5).filter((_, i) => i % 4 === 2).map(([x, y]) => `<circle cx="${n(x)}" cy="${n(y)}" r="2.2" fill="${GOLD}"/>`).join('');
   void inner;
   const end = S[m], en = N[m], tip = Array.from({ length: 9 }, (_, j) => { const u = j / 8 * 2 - 1, x = end[0] + en[0] * w(1) * u, y = end[1] + en[1] * w(1) * u, a = Math.atan2(S[m][1] - S[m - 1][1], S[m][0] - S[m - 1][0]); return `M${n(x)},${n(y)}l${n(Math.cos(a) * 9)},${n(Math.sin(a) * 9)}`; }).join('');
+  if (plain) return (fringe ? line(tip, GOLD, 3) : '') + mass([body], tone, { dx: -4, dy: -3, over: line(curve(side(1, -2.2)), GOLD, 2.2) });
   return (fringe ? line(tip, GOLD, 3) : '') + mass([body], tone, { dx: -6, dy: -4, over: mass([border], BORDER, { dx: -2, dy: -1, over: dots }) + line(curve(side(1, 0.5)), GOLD, 2.4) });
 }
 
 // ---------- the two stills' cloth, in the picture's own place (measured on the posed frames; the film will put them on bones)
+/** A stretch [u0, u1] of one long light ribbon (the whole ribbon is sampled once, so every stretch joins its neighbours exactly). */
+function cloth(P: P2[], w: (u: number) => number, tone: Tone, u0: number, u1: number, fringe = false, m = 160, flip = false) {
+  const S = curveAt(P, m), N = S.map((_, i) => { const a = S[Math.max(0, i - 1)], b = S[Math.min(m, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l] as P2; });
+  const i0 = Math.round(u0 * m), i1 = Math.round(u1 * m), ix = Array.from({ length: i1 - i0 + 1 }, (_, j) => i0 + j);
+  const rip = (i: number, k: number) => (k > 0 ? 1.8 * Math.sin((i / m) * 44) : 0);
+  const side = (k: number, d = 0) => ix.map((i) => [S[i][0] + N[i][0] * (w(i / m) * k + d + rip(i, k)), S[i][1] + N[i][1] * (w(i / m) * k + d + rip(i, k))] as P2);
+  const body = poly([...side(-1), ...side(1).reverse()]), fold = ix.filter((i) => Math.sin((i / m) * 44) > 0.55).length ? line(curve(side(-0.25)), tone.sh, 1.6) : '';
+  const e = S[i1], en = N[i1], a = Math.atan2(S[i1][1] - S[i1 - 1][1], S[i1][0] - S[i1 - 1][0]);
+  const tip = Array.from({ length: 9 }, (_, j) => { const u = (j / 8) * 2 - 1, x = e[0] + en[0] * w(u1) * u * 0.85, y = e[1] + en[1] * w(u1) * u * 0.85, l = 10 + 4 * Math.cos(j * 2.3), b = a + u * 0.35 + 0.15 * Math.sin(j * 1.7);
+    return `M${n(x)},${n(y)}q${n(Math.cos(b) * l * 0.5 + en[0] * 2)},${n(Math.sin(b) * l * 0.5 + en[1] * 2)} ${n(Math.cos(b) * l)},${n(Math.sin(b) * l)}`; }).join('');
+  return (fringe ? line(tip, '#E9A23C', 2) : '') + mass([body], tone, { dx: -3, dy: -3, over: `<g opacity=".35">${fold}</g>` + line(curve(side(flip ? -1 : 1, flip ? 2 : -2)), GOLD, 2) });
+}
 function spinShawl() {
-  // (behind: the long end thrown out wide on the turn, a big spiral sweep to her right, curling up)
-  const back = shawlBand([[18, 62], [64, 78], [112, 72], [152, 50], [176, 18]], (u) => 20 + 22 * u, SHAWL_B);
-  // (in front: wound round her from her raised arm, across her chest, round her hip)
-  const front = shawlBand([[-80, 30], [-56, 54], [-24, 80], [12, 100], [42, 118], [40, 138]], (u) => 15 + 6 * Math.sin(u * Math.PI), SHAWL, false);
-  const wrap = shawlBand([[-66, 128], [-49, 132], [-32, 128]], () => 7, SHAWL, false, 16) + shawlBand([[-66, 142], [-49, 147], [-32, 143]], () => 7, SHAWL, false, 16);
-  return { back, front, wrap };
+  // (one long S of light cloth: it slips from her raised fist, runs behind her back, swings out at her near hip, sweeps low
+  //  across the skirt (never at the waist), turns over once so its darker inside shows, and trails off, curling up)
+  const IN: Tone = { ...SHAWL, c: '#C24E1C', sh: '#7E2412', hi: '#E57A2E' } as Tone, RB: Tone = { ...SHAWL, c: '#EC7424', sh: '#A0301A' } as Tone;
+  const P: P2[] = [[-114, -34], [-120, -14], [-108, 10], [-80, 34], [-40, 66], [40, 84], [86, 112], [74, 146], [40, 166], [6, 172], [-26, 170], [-64, 162], [-102, 146], [-128, 122], [-136, 100], [-128, 86]];
+  const U = (k: number) => k / (P.length - 1), TW = U(9.6);
+  const w = (u: number) => { const base = u < 0.1 ? 4 + 4 * (u / 0.1) : u < 0.86 ? 10 + 1.5 * Math.sin(u * 22) : 10 - 3 * ((u - 0.86) / 0.14); const d = Math.abs(u - TW) / 0.035; return d < 1 ? base * (0.12 + 0.88 * d * d) : base; };
+  const back = cloth(P, w, RB, U(3), U(6.6));
+  const front = cloth(P, w, RB, U(6), TW) + cloth(P, w, IN, TW, U(11.3), false, 160, true) + cloth(P, w, RB, U(11.2), 1, true);
+  const fist = cloth(P, w, RB, 0, U(3.6));
+  return { back, front, wrap: fist };
 }
 /** Smoke as one soft ribbon: a few large soft bumps of different sizes along its edge, a light line round it (lighter than
  *  hers), a cool shade along its under side, a light strand on top; thin at the burner, wide where it rests, the end curled up.
@@ -142,7 +159,7 @@ export const somaliC: Costume = {
     const folds = FOLDS.map(([t1, t0]) => B.fold([[t0, 64], [t0 + (t1 - t0) * 0.45, 128], [t1, hemAt(t1) - 1]], v, 9));
     const folds2 = [[-45, 150], [0, 160], [45, 150]].map(([t, y0]) => B.fold([[t, y0], [t, hemAt(t) - 1]], v, 5));
     const dress = mass([bodyD], ROSE, { dx: -14, dy: -5, cast: [shade, ...folds, ...folds2], over: bloom + vine + fill(folds.join('') + folds2.join(''), ROSE.sh, ' fill-opacity=".42"') + mass([band], { c: GOLD, sh: GOLD_SH, op: 0.4 }, { dx: -1, dy: -1 }) + line(B.ring((th) => hemAt(th) - 4.5, v), GOLD, 3.4) });
-    const flare = { by: 'flare', d: (_p: V3, x: number, y: number): V3 => { const k = soft((y - 100) / 90); return [x * (x < 0 ? 0.95 : 0.6) * k, -10 * k * k - 0.03 * Math.abs(x) * k, 0]; } };
+    const flare = { by: 'flare', d: (_p: V3, x: number, y: number): V3 => { const k = soft((y - 100) / 90); return [x * (x < 0 ? 0.34 : 0.22) * k, -7 * k * k, 0]; } };
     // ---- the garbasaar over her shoulders: soft folds from under the chin, its border, and one end thrown over her far shoulder
     const C = CAPE, capeD = C.outline(v, 44, capeAt);
     const cfolds = [[-34, -50], [-12, -18], [10, 14], [32, 46]].map(([t0, t1]) => C.fold([[t0 * 0.5, 50], [t0, 72], [t1, capeAt(t1) - 2]], v, 6));
@@ -155,8 +172,8 @@ export const somaliC: Costume = {
     /** An arm, its line, cuff and hand; `is`: shown only while `cardK` has this value (its hands too). */
     /** In the card her sleeves go under the garbasaar: the whole sleeve before it, the forearm again (from the elbow) after it. */
     const sleeve = (i: 0 | 1, sfx: string): Piece[] => { const when = { by: 'cardK', is: 1 }; return [...inkArm(k, i, W, ROSE, { name: `ink${i}${sfx}`, when }), k.arm(i, W, ROSE, { name: `arm${i}${sfx}`, when })] as Piece[]; };
-    const arm = (i: 0 | 1, sfx = '', is?: number, from?: number): Piece[] => {
-      const when = is === undefined ? undefined : { by: 'cardK', is };
+    const arm = (i: 0 | 1, sfx = '', is?: number, from?: number, by = 'cardK'): Piece[] => {
+      const when = is === undefined ? undefined : { by, is };
       const hs = [...k.hand(i, { part: 'back', tone: HTONE }), ...k.hand(i, { part: 'front', tone: HTONE })].map((h) => ({ ...h, name: h.name + sfx, when: when ? { ...h.when!, and: when } : h.when }));
       return [...hs, ...inkArm(k, i, W, ROSE, { name: `ink${i}${sfx}`, when, from }), k.arm(i, W, ROSE, { name: `arm${i}${sfx}`, when, from }), Object.assign(cuff(i) as object, { name: `cuff${i}${sfx}` }, when ? { when } : {}) as Piece, ...cuffLine(k, i, 13, ROSE, { name: `end${i}${sfx}`, when })] as Piece[];
     };
@@ -167,17 +184,18 @@ export const somaliC: Costume = {
       world('stool', stoolArt(-150), 0), world('stool2', stoolArt(-150), 1), world('stool3', stoolArt(150), 2),
       world('swirlBack', SP.back, 1),
       { name: 'hangEnd', svg: hangEnd, on: (p: V3) => F.trunk(p[1]), cell: 8, placed: true },
-      ...arm(far, 'b', 0),
+      ...arm(far, 'b', 0), ...arm(near, 'nb', 1, undefined, 'nearBack'),
       { name: 'inside', svg: inside, on: F.robe(0.25), cell: 8, placed: true, morph: [flare] },
       k.foot(far, foot(far)), k.foot(near, foot(near)),
       { name: 'neck', svg: fill(new Lathe([[40, 18, 18], [60, 20, 19]]).outline(v), SKIN.c), on: 'neck', cell: 40 },
       { name: 'dress', svg: dress, on: F.robe(0.25), deep: deepLathe(B, v), cell: 8, morph: [k.breath(0.02), flare] },
       ...sleeve(far, 'c'), ...sleeve(near, 'c'),
+      world('swirlFront', SP.front, 1), world('swirlFist', SP.wrap, 1),
+      ...k.hand(near, { part: 'front', tone: HTONE }).map((h) => ({ ...h, name: h.name + 'g', when: h.when ? { ...h.when, and: { by: 'still', is: 1 } } : { by: 'still', is: 1 } })),
       { name: 'cape', svg: cape, on: F.robe(0.25), deep: deepLathe(C, v), cell: 8, morph: [k.breath(0.02)] },
-      world('swirlFront', SP.front, 1), world('smokeFront', SM.front, 2),
+      world('smokeFront', SM.front, 2),
       HEAD,
-      ...arm(near, '', 0), ...arm(far, 'f', 1, 1), ...arm(near, 'f', 1, 1),
-      { name: 'swirlWrap', svg: SP.wrap, on: 'hand0', cell: 8, placed: true, when: { by: 'still', is: 1 } },
+      ...arm(near, '', 0, undefined, 'nearBack'), ...arm(far, 'f', 1, 1), ...arm(near, 'f', 1, 1),
     ];
   },
   head(f, v) {
@@ -204,7 +222,7 @@ export const somaliC: Costume = {
     hands: [[[0, 'flat'], [T.spin, 'fist'], [T.card, 'fist'], [T.back, 'flat']], [[0, 'flat'], [T.spin, 'fist'], [T.card, 'fist'], [T.back, 'flat']]],
     own(q: Now) {
       const { t, C, p } = q; p.flare = C.flare;
-      p.cardK = t > T.card + 0.3 && t < T.back ? 1 : 0;
+      p.cardK = t > T.card + 0.3 && t < T.back ? 1 : 0; p.nearBack = t > T.spin + 0.3 && t < T.card ? 1 : 0;
       p.still = t > T.spin + 0.3 && t < T.card ? 1 : t > T.card + 0.3 && t < T.back ? 2 : 0;
     },
   },
