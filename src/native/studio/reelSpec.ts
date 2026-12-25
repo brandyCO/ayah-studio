@@ -11,9 +11,11 @@
 import { AR_LINE, EN_LINE, FONT_EN_ELEGANT, FONT_EN_ROUND, FONT_EN_SANS, H, SAFE, setFrame, TITLE_SIZES, W, type Fit } from '../../engine/layout';
 import { GRADES, darkK, GRAIN_DEFAULT, SCRIM_STRENGTH, VIGNETTE_DEFAULT } from '../../engine/moods';
 import { markShown } from '../../engine/mark';
-import { textPlaces } from '../../engine/render';
+import { enPacing, textLayout, textPlaces, wordStarts } from '../../engine/render';
+import { fitBgPose, IDENTITY, poseAt, type Rect } from '../../engine/motion';
 import { isGl, sceneSpans } from '../../engine/scenes';
 import { touchLevel } from '../../engine/touches';
+import { tajweedLines, type TajweedWord } from '../../engine/tajweed';
 import { hasAdjust } from '../../engine/adjust';
 import type { Project } from '../../engine/project';
 import type { Timeline, TimedAyah } from '../../engine/timeline';
@@ -35,6 +37,10 @@ export interface SpecText {
   op: number;
   /** Word highlight (Arabic, with word timings): words of the event, words per line, [word, start, end] reel times. */
   hl?: { first: number; counts: number[]; words: string[]; seq: [number, number, number][]; color: string };
+  /** 'recite': reel time each word starts (Arabic: its recitation; translation: paced along it). */
+  words?: number[] | null;
+  /** Tajweed colours (Arabic): per line, each coloured word with the words before it and its [from, to, colour] letter ranges. */
+  tj?: TajweedWord[][] | null;
 }
 
 export interface SpecTitle { t0: number; t1: number; top: number; name: string | null; ref: string }
@@ -68,6 +74,9 @@ export interface ReelSpec {
   titleStyle: { name: number; ref: number; color: string; nameH: number };
   credit: { y: number; text: string } | null;
   wm: { y: number; x: number | null } | null;
+  /** The user's moves (motion tracks), sampled at `fps` from t = 0: per sample [s, tx, ty], the affine map
+   *  p' = s·p + (tx, ty) for the background, the Arabic, the translation and the name + reference. */
+  poses?: { fps: number; bg?: number[]; ar?: number[]; en?: number[]; title?: number[] } | null;
 }
 
 const ADJ = (a: { c?: number; s?: number; w?: number } | null | undefined) =>
@@ -87,13 +96,10 @@ function gradeLayers(g: string | undefined, amount: number): [string, string][] 
 export function unsupported(project: Project, tl: Timeline): string[] {
   const out: string[] = [];
   if (project.cinema) out.push('cinema');
-  if (['recite', 'cascade', 'goldline'].includes(project.textEffect)) out.push('word-motion');
   if (project.touches?.some((x) => [0, tl.duration / 2, tl.duration].some((t) => touchLevel(project.touches, project.touchSpans, x, t) > 0) || project.touchSpans?.[x])) out.push('touches');
-  if (project.motion && (project.motion.text || project.motion.bg || project.motion.en || project.motion.title)) out.push('motion');
   if (project.overlays?.length) out.push('overlays');
   if (markShown(project.mark)) out.push('mark');
   if (tl.outro > 0 || tl.notes.length) out.push('cards');
-  if (project.tajweed) out.push('tajweed');
   if (isGl(project.transition) && tl.scenes.length > 1) out.push('gl-transition'); // AGSL port to come (Android 13+)
   return out;
 }
@@ -124,7 +130,7 @@ export function reelSpec(project: Project, tl: Timeline, media: SpecMedia[], ran
   const cuts = edges(tl);
   const text: SpecText[] = [];
   const titles: SpecTitle[] = [];
-  const same = (a: SpecText, b: SpecText) => a.g0 === b.g0 && a.g1 === b.g1 && a.top === b.top && a.font === b.font && a.lines.join('\n') === b.lines.join('\n');
+  const same = (a: SpecText, b: SpecText) => a.g0 === b.g0 && a.g1 === b.g1 && a.top === b.top && JSON.stringify(a.tj ?? null) === JSON.stringify(b.tj ?? null) && a.font === b.font && a.lines.join('\n') === b.lines.join('\n') && (a.words ?? []).join() === (b.words ?? []).join();
   const push = (x: SpecText) => {
     const last = [...text].reverse().find((y) => y.font === x.font && y.t1 === x.t0);
     if (last && same(last, x)) last.t1 = x.t1; else text.push(x);
@@ -134,8 +140,9 @@ export function reelSpec(project: Project, tl: Timeline, media: SpecMedia[], ran
     if (t1 - t0 < 1e-6) continue;
     const t = (t0 + t1) / 2;
     const { ayah, ev, en, arTop, enTop, titleTop } = textPlaces(t, project, tl);
+    const arWords = project.textEffect === 'recite' && ev && ayah ? wordStarts(ayah, ev) : null;
     if (ev && ayah) {
-      push({
+      push({ words: arWords, tj: project.tajweed ? tajweedLines(ayah.words, ev.first, ev.ar.counts, ayah.tajweed) : null,
         t0, t1, g0: ev.start, g1: ev.end, lines: ev.ar.lines, size: ev.ar.size, lh: AR_LINE, top: arTop, font: 'ar', dir: 'rtl',
         color: project.colors.ar, op: 1,
         hl: project.highlight && ayah.seq && ev.ar.counts
@@ -145,7 +152,7 @@ export function reelSpec(project: Project, tl: Timeline, media: SpecMedia[], ran
     }
     if (en) {
       const dir = project.translationMode === 'words' ? 'ltr' : tl.translation.dir;
-      push({ t0, t1, g0: en.start, g1: en.end, lines: (en as Fit).lines, size: en.size, lh: EN_LINE, top: enTop, font: fontOf(lay.enFont), dir, color: project.colors.en, op: 0.92 });
+      push({ t0, t1, g0: en.start, g1: en.end, lines: (en as Fit).lines, size: en.size, lh: EN_LINE, top: enTop, font: fontOf(lay.enFont), dir, color: project.colors.en, op: 0.92, words: project.textEffect === 'recite' ? enPacing((en as Fit).lines, arWords, en.start, en.end) : null });
     }
     const head = headerAyah(tl, t);
     const name = project.surahName !== false ? head.surah.ar : null;
@@ -180,5 +187,36 @@ export function reelSpec(project: Project, tl: Timeline, media: SpecMedia[], ran
     titleStyle: { name: z.name, ref: z.ref, color: project.colors.title, nameH: project.surahName !== false ? z.name * 1.4 : 0 },
     credit: lay.credit !== null ? { y: lay.credit, text: `Recited by ${reciterCredit(tl.reciter)}` } : null,
     wm: lay.watermark !== null ? { y: lay.watermark, x: project.wmX ?? null } : null,
+    poses: posesOf(project, tl),
   };
+}
+
+const POSE_FPS = 30;
+let measure: CanvasRenderingContext2D | null = null;
+
+/** The user's moves as maps per frame (render()'s own geometry: textLayout() and fitBgPose()). */
+function posesOf(project: Project, tl: Timeline): ReelSpec['poses'] {
+  const m = project.motion;
+  if (!m || !(m.text || m.bg || m.en || m.title)) return null;
+  measure ??= (typeof document !== 'undefined' ? document.createElement('canvas') : new OffscreenCanvas(4, 4)).getContext('2d') as CanvasRenderingContext2D;
+  const n = Math.ceil(tl.duration * POSE_FPS) + 1;
+  const bg: number[] = [], ar: number[] = [], en: number[] = [], title: number[] = [];
+  const r = (x: number) => Math.round(x * 1000) / 1000;
+  const map = (from: Rect, to: Rect) => {
+    const k = (to.x1 - to.x0) / Math.max(1, from.x1 - from.x0);
+    return [k, (to.x0 + to.x1) / 2 - k * (from.x0 + from.x1) / 2, (to.y0 + to.y1) / 2 - k * (from.y0 + from.y1) / 2];
+  };
+  for (let i = 0; i < n; i++) {
+    const t = Math.min(tl.duration, i / POSE_FPS);
+    setFrame(project.format);
+    const b = m.bg ? fitBgPose(poseAt(m.bg, t), W, H) : IDENTITY;
+    bg.push(r(b.s), r(W / 2 + b.x - b.s * W / 2), r(H / 2 + b.y - b.s * H / 2));
+    const g = textLayout(measure, t, project, tl);
+    const p = g.textPose;
+    const text = [p.s, g.tcx + p.x - p.s * g.tcx, g.tcy + p.y - p.s * g.tcy];
+    ar.push(...text.map(r));
+    en.push(...(g.enPose !== IDENTITY && g.enBox && g.enShown ? map(g.enBox, g.enShown) : text).map(r));
+    title.push(...(g.titlePose !== IDENTITY ? map(g.tBase, g.tShown) : g.inBlock ? text : [1, 0, 0]).map(r));
+  }
+  return { fps: POSE_FPS, ...(m.bg ? { bg } : {}), ar, en, title };
 }

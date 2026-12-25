@@ -180,7 +180,7 @@ function highlightAt(a: TimedAyah, ev: TimedEvent, t: number, color: string): Hi
 
 /** When each token of the event's lines starts being recited (reading order), for the 'recite'
  *  effect. Only real word timings (rule 8): without them, null (the words then come in one by one). */
-function wordStarts(a: TimedAyah, ev: TimedEvent): number[] | null {
+export function wordStarts(a: TimedAyah, ev: TimedEvent): number[] | null {
   if (!a.seq || !ev.ar.counts) return null;
   const first = new Map<number, number>();
   for (const r of a.seq) if (r[1] >= ev.start - 0.05 && !first.has(r[0])) first.set(r[0], r[1]);
@@ -199,7 +199,7 @@ function wordStarts(a: TimedAyah, ev: TimedEvent): number[] | null {
 /** 'recite': the translation is uncovered at the pace of the recitation (its words spread evenly from
  *  the first recited word to the last), never ahead of the reciter. Pacing only: a translation's words
  *  do not match the Arabic one to one, so this is never shown as word sync. */
-function enPacing(lines: string[], ar: number[] | null, start: number, end: number): number[] | null {
+export function enPacing(lines: string[], ar: number[] | null, start: number, end: number): number[] | null {
   if (!ar || !ar.length) return null;
   const a = Math.max(start, ar[0]), z = Math.min(end - 0.6, ar[ar.length - 1]);
   if (z <= a) return null;
@@ -486,6 +486,93 @@ export function textPlaces(t: number, project: Project, tl: Timeline) {
   return { ayah, ev, en, page, arTop, enTop, titleTop };
 }
 
+/** Where the text block, the translation and the name + reference are drawn at t, after the user's moves
+ *  (render() and the phone's engine, which takes these poses frame by frame). */
+export function textLayout(ctx: CanvasRenderingContext2D, t: number, project: Project, tl: Timeline) {
+  setFrame(project.format);
+  const lay = tl.layout;
+  const { ayah, ev, en, arTop, enTop, titleTop } = textPlaces(t, project, tl);
+  const arH = (x: Fit) => x.lines.length * x.size * AR_LINE;
+  const enH = (x: Fit) => x.lines.length * x.size * EN_LINE;
+
+  // Moved / scaled by the user: the block (Arabic, translation, and the surah name when it sits below)
+  // keeps inside the text area and never gets smaller than the legible minimum (rule 6).
+  const T0 = titleBlock(project.titleSize, project.surahName !== false);
+  let textPose = IDENTITY;
+  let fitText = (p: Pose) => p, fitEn0 = (p: Pose) => p;
+  let box: Rect | null = null;
+  let arBox: Rect | null = null, enBox: Rect | null = null; // each as laid out, before any move
+  let region: Rect = { x0: SAFE.x0, x1: SAFE.x1, y0: lay.text.top, y1: lay.text.bottom };
+  if (ev || en) {
+    const below = project.titlePos === 'below';
+    let y0 = ev ? arTop : enTop, y1 = en ? enTop + enH(en) : arTop + (ev ? arH(ev.ar) : 0);
+    if (below) y1 = titleTop + T0;
+    let wA = 0, wE = 0;
+    if (ev) {
+      ctx.font = `${ev.ar.size}px ${FONT_AR}`;
+      for (const l of ev.ar.lines) wA = Math.max(wA, ctx.measureText(l).width);
+      arBox = { x0: W / 2 - wA / 2 - 8, x1: W / 2 + wA / 2 + 8, y0: arTop, y1: arTop + arH(ev.ar) };
+    }
+    if (en) {
+      ctx.font = `${en.size}px ${lay.enFont}`;
+      for (const l of en.lines) wE = Math.max(wE, ctx.measureText(l).width);
+      enBox = { x0: W / 2 - wE / 2 - 8, x1: W / 2 + wE / 2 + 8, y0: enTop, y1: enTop + enH(en) };
+    }
+    const w = Math.max(wA, wE);
+    if (!ev) y0 = enTop;
+    box = { x0: W / 2 - w / 2 - 8, x1: W / 2 + w / 2 + 8, y0, y1 };
+    const tr = project.motion?.text;
+    region = { x0: SAFE.x0, x1: SAFE.x1, y0: lay.text.top, y1: below ? lay.title + T0 : lay.text.bottom };
+    const minS = Math.max(ev ? Math.min(1, AR_SIZE_MIN / ev.ar.size) : 0, en ? Math.min(1, EN_MIN / en.size) : 0, 0.01);
+    const b = box, rg = region;
+    if (tr) textPose = fitTextPose(poseAt(tr, t), b, rg, minS);
+    fitText = (p) => fitTextPose(p, b, rg, minS);
+  }
+  const tcx = W / 2, tcy = box ? (box.y0 + box.y1) / 2 : H / 2;
+  // A box after the block's move (about the block's centre).
+  const viaBlock = (r: Rect): Rect => ({
+    x0: tcx + textPose.x + (r.x0 - tcx) * textPose.s, x1: tcx + textPose.x + (r.x1 - tcx) * textPose.s,
+    y0: tcy + textPose.y + (r.y0 - tcy) * textPose.s, y1: tcy + textPose.y + (r.y1 - tcy) * textPose.s,
+  });
+  // The translation moved on its own, on top of the block's move: inside the text area, legible, never
+  // over the Arabic (rule 6).
+  const arShown = arBox && viaBlock(arBox);
+  const enAt = enBox && viaBlock(enBox);
+  let enPose = IDENTITY;
+  let enShown = enAt;
+  if (enAt && en) {
+    const minE = Math.min(1, EN_MIN / Math.max(1, en.size * textPose.s));
+    const avoid = arShown ? [arShown] : [];
+    const rg = region;
+    const fitEn = (p: Pose) => fitFreePose('en', p, enAt, rg, minE, avoid);
+    const tr = project.motion?.en;
+    if (tr) { enPose = fitEn(poseAt(tr, t)); enShown = posedRect(enAt, enPose); }
+    fitEn0 = fitEn;
+  }
+  const head = headerAyah(tl, t);
+  const z = TITLE_SIZES[project.titleSize];
+  const nameH = project.surahName !== false ? z.name * 1.4 : 0;
+  let tW = 0;
+  if (nameH) { ctx.font = `${z.name}px ${FONT_NAME}`; tW = ctx.measureText(head.surah.ar).width; }
+  ctx.font = `500 ${z.ref}px ${FONT_UI}`;
+  tW = Math.max(tW, ctx.measureText(head.ref).width);
+  const tBase: Rect = { x0: W / 2 - tW / 2 - 8, x1: W / 2 + tW / 2 + 8, y0: titleTop, y1: titleTop + nameH + z.ref * 1.4 };
+  const inBlock = project.titlePos === 'below' && !!box;
+  const tAt = inBlock ? viaBlock(tBase) : tBase;
+  const topMark = lay.mark && lay.mark.y <= SAFE.y0 + 1;
+  const foot = Math.min(SAFE.y1, lay.credit !== null ? lay.credit - 26 : Infinity, lay.watermark !== null ? lay.watermark - 22 : Infinity,
+    lay.mark && !topMark ? lay.mark.y - 8 : Infinity);
+  const tRegion: Rect = { x0: SAFE.x0, x1: SAFE.x1, y0: topMark && lay.mark ? lay.mark.y + lay.mark.h + 8 : SAFE.y0, y1: foot };
+  const tAvoid = [arShown, enShown].filter((r): r is Rect => !!r);
+  const minT = Math.min(1, 24 / Math.max(1, z.ref * ((tAt.x1 - tAt.x0) / Math.max(1, tBase.x1 - tBase.x0))));
+  const fitTitle = (p: Pose) => fitFreePose('title', p, tAt, tRegion, minT, tAvoid);
+  const tTrack = project.motion?.title;
+  const titlePose = tTrack ? fitTitle(poseAt(tTrack, t)) : IDENTITY;
+  const tShown = titlePose === IDENTITY ? tAt : posedRect(tAt, titlePose);
+
+  return { lay, ayah, ev, en, arTop, enTop, titleTop, arH, enH, textPose, box, arBox, enBox, tcx, tcy, arShown, enAt, enPose, enShown, head, z, nameH, inBlock, tBase, tShown, titlePose, tRegion, tAvoid, fitText, fitEn: fitEn0, fitTitle, viaBlock };
+}
+
 export function render(ctx: CanvasRenderingContext2D, t: number, project: Project, tl: Timeline, media: (BackgroundMedia | undefined)[], info?: RenderInfo) {
   setFrame(project.format);
   ctx.save();
@@ -554,44 +641,8 @@ export function render(ctx: CanvasRenderingContext2D, t: number, project: Projec
   const fx = project.textEffect;
   const k = TEXT_POS[project.textPos] ?? 0.5;
 
-  const lay = tl.layout;
-  const { ayah, ev, en, arTop, enTop, titleTop } = textPlaces(t, project, tl);
-  const arH = (x: Fit) => x.lines.length * x.size * AR_LINE;
-  const enH = (x: Fit) => x.lines.length * x.size * EN_LINE;
-
-  // Moved / scaled by the user: the block (Arabic, translation, and the surah name when it sits below)
-  // keeps inside the text area and never gets smaller than the legible minimum (rule 6).
-  const T0 = titleBlock(project.titleSize, project.surahName !== false);
-  let textPose = IDENTITY;
-  let box: Rect | null = null;
-  let arBox: Rect | null = null, enBox: Rect | null = null; // each as laid out, before any move
-  let region: Rect = { x0: SAFE.x0, x1: SAFE.x1, y0: lay.text.top, y1: lay.text.bottom };
-  if (ev || en) {
-    const below = project.titlePos === 'below';
-    let y0 = ev ? arTop : enTop, y1 = en ? enTop + enH(en) : arTop + (ev ? arH(ev.ar) : 0);
-    if (below) y1 = titleTop + T0;
-    let wA = 0, wE = 0;
-    if (ev) {
-      ctx.font = `${ev.ar.size}px ${FONT_AR}`;
-      for (const l of ev.ar.lines) wA = Math.max(wA, ctx.measureText(l).width);
-      arBox = { x0: W / 2 - wA / 2 - 8, x1: W / 2 + wA / 2 + 8, y0: arTop, y1: arTop + arH(ev.ar) };
-    }
-    if (en) {
-      ctx.font = `${en.size}px ${lay.enFont}`;
-      for (const l of en.lines) wE = Math.max(wE, ctx.measureText(l).width);
-      enBox = { x0: W / 2 - wE / 2 - 8, x1: W / 2 + wE / 2 + 8, y0: enTop, y1: enTop + enH(en) };
-    }
-    const w = Math.max(wA, wE);
-    if (!ev) y0 = enTop;
-    box = { x0: W / 2 - w / 2 - 8, x1: W / 2 + w / 2 + 8, y0, y1 };
-    const tr = project.motion?.text;
-    region = { x0: SAFE.x0, x1: SAFE.x1, y0: lay.text.top, y1: below ? lay.title + T0 : lay.text.bottom };
-    const minS = Math.max(ev ? Math.min(1, AR_SIZE_MIN / ev.ar.size) : 0, en ? Math.min(1, EN_MIN / en.size) : 0, 0.01);
-    const b = box, rg = region;
-    if (tr) textPose = fitTextPose(poseAt(tr, t), b, rg, minS);
-    if (info) info.fitText = (p) => fitTextPose(p, b, rg, minS);
-  }
-  const tcx = W / 2, tcy = box ? (box.y0 + box.y1) / 2 : H / 2;
+  const { lay, ayah, ev, en, arTop, enTop, titleTop, arH, enH, textPose, box, arBox, enBox, tcx, tcy, arShown, enAt, enPose, enShown, head, z, nameH, inBlock, tBase, tShown, titlePose, tRegion, tAvoid, fitText, fitEn, fitTitle } = textLayout(ctx, t, project, tl);
+  void arBox;
   const posedText = (draw: () => void) => {
     if (textPose === IDENTITY) return draw();
     ctx.save();
@@ -601,11 +652,6 @@ export function render(ctx: CanvasRenderingContext2D, t: number, project: Projec
     draw();
     ctx.restore();
   };
-  // A box after the block's move (about the block's centre).
-  const viaBlock = (r: Rect): Rect => ({
-    x0: tcx + textPose.x + (r.x0 - tcx) * textPose.s, x1: tcx + textPose.x + (r.x1 - tcx) * textPose.s,
-    y0: tcy + textPose.y + (r.y0 - tcy) * textPose.s, y1: tcy + textPose.y + (r.y1 - tcy) * textPose.s,
-  });
   /** Draw what was laid out in `from` so that it lands on `to` (same shape, uniform scale). */
   const mapped = (from: Rect, to: Rect, draw: () => void) => {
     const k = (to.x1 - to.x0) / Math.max(1, from.x1 - from.x0);
@@ -616,59 +662,22 @@ export function render(ctx: CanvasRenderingContext2D, t: number, project: Projec
     draw();
     ctx.restore();
   };
-  // The translation moved on its own, on top of the block's move: inside the text area, legible, never
-  // over the Arabic (rule 6).
-  const arShown = arBox && viaBlock(arBox);
-  const enAt = enBox && viaBlock(enBox);
-  let enPose = IDENTITY;
-  let enShown = enAt;
-  if (enAt && en) {
-    const minE = Math.min(1, EN_MIN / Math.max(1, en.size * textPose.s));
-    const avoid = arShown ? [arShown] : [];
-    const rg = region;
-    const fitEn = (p: Pose) => fitFreePose('en', p, enAt, rg, minE, avoid);
-    const tr = project.motion?.en;
-    if (tr) { enPose = fitEn(poseAt(tr, t)); enShown = posedRect(enAt, enPose); }
-    if (info) info.fitEn = fitEn;
-  }
   if (info) {
+    info.title = tShown; info.titlePose = titlePose; info.fitTitle = fitTitle;
     info.ar = arShown;
     info.en = enShown;
     info.enPose = enPose;
-    if (!enAt) info.fitEn = (p) => p;
+    info.fitEn = fitEn;
     info.textPose = textPose;
     info.bgPose = bgPose;
     const fw = W, fh = H;
     info.fitBg = (p) => fitBgPose(p, fw, fh);
-    if (!box) info.fitText = (p) => p;
+    info.fitText = fitText;
     info.text = box && {
       x0: tcx + textPose.x + (box.x0 - tcx) * textPose.s, x1: tcx + textPose.x + (box.x1 - tcx) * textPose.s,
       y0: tcy + textPose.y + (box.y0 - tcy) * textPose.s, y1: tcy + textPose.y + (box.y1 - tcy) * textPose.s,
     };
   }
-
-  const head = headerAyah(tl, t);
-  const z = TITLE_SIZES[project.titleSize];
-  const nameH = project.surahName !== false ? z.name * 1.4 : 0;
-  let tW = 0;
-  if (nameH) { ctx.font = `${z.name}px ${FONT_NAME}`; tW = ctx.measureText(head.surah.ar).width; }
-  ctx.font = `500 ${z.ref}px ${FONT_UI}`;
-  tW = Math.max(tW, ctx.measureText(head.ref).width);
-  const tBase: Rect = { x0: W / 2 - tW / 2 - 8, x1: W / 2 + tW / 2 + 8, y0: titleTop, y1: titleTop + nameH + z.ref * 1.4 };
-  const inBlock = project.titlePos === 'below' && !!box;
-  const tAt = inBlock ? viaBlock(tBase) : tBase;
-  const topMark = lay.mark && lay.mark.y <= SAFE.y0 + 1;
-  const foot = Math.min(SAFE.y1, lay.credit !== null ? lay.credit - 26 : Infinity, lay.watermark !== null ? lay.watermark - 22 : Infinity,
-    lay.mark && !topMark ? lay.mark.y - 8 : Infinity);
-  const tRegion: Rect = { x0: SAFE.x0, x1: SAFE.x1, y0: topMark && lay.mark ? lay.mark.y + lay.mark.h + 8 : SAFE.y0, y1: foot };
-  const tAvoid = [arShown, enShown].filter((r): r is Rect => !!r);
-  const minT = Math.min(1, 24 / Math.max(1, z.ref * ((tAt.x1 - tAt.x0) / Math.max(1, tBase.x1 - tBase.x0))));
-  const fitTitle = (p: Pose) => fitFreePose('title', p, tAt, tRegion, minT, tAvoid);
-  const tTrack = project.motion?.title;
-  const titlePose = tTrack ? fitTitle(poseAt(tTrack, t)) : IDENTITY;
-  const tShown = titlePose === IDENTITY ? tAt : posedRect(tAt, titlePose);
-  if (info) { info.title = tShown; info.titlePose = titlePose; info.fitTitle = fitTitle; }
-
   // The user's overlays: under every Quran text (rule 6).
   if (info) info.overlays = project.overlays?.length ? new Map() : undefined;
   if (project.overlays?.length) {
