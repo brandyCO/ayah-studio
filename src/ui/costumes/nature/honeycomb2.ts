@@ -15,7 +15,7 @@ import { Hood, bareFace, bareDeep, legTube, padFoot, woolCuff, openTo } from '..
 import { acting, mouthAt } from '../kit/build';
 
 const WAX: Tone = { c: '#F8CF5E', sh: '#B8741A', op: 0.42, hi: '#FFEBA8' }, HONEY: Tone = { c: '#EE8A0C', sh: '#8E3A04', op: 0.5, hi: '#FFE7A6' }, GLOW = '#FFC23A', DEEP = '#B45204';
-const SLEEVE: Tone = { c: '#F6C04A', sh: '#A8641A', op: 0.42, hi: '#FFE38A' }, STOCK: Tone = { c: '#7A4318', sh: '#3E1E08', op: 0.5, hi: '#9C5A26' };
+const SLEEVE: Tone = { c: '#F6C04A', sh: '#A8641A', op: 0.42, hi: '#FFE38A', ink: '#9A5410', inkW: 1.5 }, STOCK: Tone = { c: '#7A4318', sh: '#3E1E08', op: 0.5, hi: '#9C5A26' };
 const BOOT: Tone = { c: '#5C3214', sh: '#2A1406', op: 0.5, hi: '#8A5630' };
 const PAPER = '#9BE0DA', CELL = '#D9952A', SHINE = '#FFF6D8', CREAM: Tone = { c: '#FCE7AE', sh: '#C98A22', op: 0.4, hi: '#FFF6D8' };
 const WOOD: Tone = { c: '#9A5B2A', sh: '#4E2A10', op: 0.55, hi: '#C98A52' }, DIP = -118;
@@ -97,7 +97,9 @@ function bitten(x: number, y: number): string {
     + `<path d="M${f([V[5][0] + 4, V[5][1] + 3])}L${f([V[0][0] - 2, V[0][1] + 5])}" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/>`;
 }
 /** The two long side drips run on when the cell stops: points below each drip's root move down, more the further down. */
-const sag = { by: 'sag', d: (p: V3): V3 => { let dy = 0; for (const i of [0, 4]) { const [x, len, w] = ROOF[i], top = yOn(LOW, x), k = Math.max(0, 1 - Math.abs(p[0] - x) / (w * 2.2)), u = Math.max(0, Math.min(len + w, p[1] - top)); dy += 0.13 * u * k * k; } return [0, dy, 0]; } };
+const sag = { by: 'sag', d: (p: V3): V3 => { let dy = 0; for (const i of [0, 4]) { const [x, len, w] = ROOF[i], top = yOn(LOW, x) + DROP, k = Math.max(0, 1 - Math.abs(p[0] - x) / (w * 2.2)), u = Math.max(0, Math.min(len + w, p[1] - top)); dy += 0.13 * u * k * k; } return [0, dy, 0]; } };
+/** How far the cell sits below his shoulders, so his arms come up out of the opening and over its sill. */
+const DROP = 18;
 function barrelArt(): string {
   // (the side of the box we see, turned a little: the outline again, moved back, in the wax's own shade)
   const side = pd(HO.map(([x, y]) => [x + DEPTH[0], y + DEPTH[1]] as P2));
@@ -123,7 +125,7 @@ function barrelArt(): string {
   const honey = mass([roofHoney(ROOF)], HONEYI, { dx: 5, dy: 6 })
     + `<path d="M-120,-124L-4,-192" stroke="#FFD85A" stroke-width="9" stroke-linecap="round" stroke-opacity=".7"/><path d="M-96,-132L-30,-172" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round"/>`
     + ROOF.map(([x, len, w]) => glowDrop(x, yOn(LOW, x) + len, w)).join('');
-  return sideArt + inside(IN_D, inner) + rim + inside(OUT_D, glow) + honey;
+  return `<g transform="translate(0 ${DROP})">` + sideArt + inside(IN_D, inner) + rim + inside(OUT_D, glow) + honey + '</g>';
 }
 
 /** One six-sided cell, pointy at top and bottom. */
@@ -165,7 +167,7 @@ const T = { lift: 0.2, form: 0.8, reach: 2.6, snap: 3.0, look: 3.5, shake: 4.25,
 const LIFT: Pose = { px: -6, roll: -5, bend: -4, hp: 5, hr: -2, heel0: 10, heel1: 10, py: -3, a0: 206, b0: 258, a1: 46, b1: 360, tall: 1.02 };
 const WAIT: Pose = { px: -8, py: -6, roll: -6, bend: -6, hp: 7, hr: -3, heel0: 26, heel1: 26, a0: 208, b0: 260, tall: 1.03, hh: -2 };
 const FLINCH: Pose = { px: 22, py: 4, roll: 10, bend: 8, hp: 2, hr: 3, heel0: 0, heel1: 0, a0: 206, b0: 256, a1: 52, b1: 374, tall: 0.95, s0: -6, s1: -6 };
-const CROSS: Pose = { px: 8, py: 2, roll: 2, bend: 2, hp: -10, hr: 2, a0: 204, b0: 256, a1: 4, b1: 252, tall: 0.98 };
+const CROSS: Pose = { px: 8, py: 2, roll: 2, bend: 2, hp: -10, hr: 2, a0: 204, b0: 256, a1: -12, b1: 226, tall: 0.98 };
 const OPENW: Pose = { px: 0, py: 1, roll: 0, bend: -2, hp: -4, hr: 0, a0: 204, b0: 256, tall: 1 };
 const BLISS: Pose = { px: 0, py: -3, roll: -2, bend: -3, hp: 8, hr: -6, a0: 204, b0: 256, a1: 4, b1: 218, tall: 1.04, s0: -4, s1: -4 };
 /** A pose with his weight over one leg, on top of what it already does: the cell is heavy, so the hips carry it. */
@@ -190,8 +192,8 @@ const beats: Move[] = [
   { at: OPEN + T.snap + 0.3, in: 0.2, feel: 'soft', to: { py: 2, tall: 0.96 } },
   { at: OPEN + T.look, in: 0.3, feel: 'soft', to: W(CROSS, 1, 1.6) },
   // (his free hand creeps up for the drop on his nose and stops short, twice: he daren't touch it)
-  { at: OPEN + T.look + 0.32, in: 0.16, feel: 'soft', to: { a1: 0, b1: 244 } },
-  { at: OPEN + T.look + 0.5, in: 0.2, feel: 'soft', to: { a1: 6, b1: 254 } },
+  { at: OPEN + T.look + 0.32, in: 0.16, feel: 'soft', to: { a1: -18, b1: 214 } },
+  { at: OPEN + T.look + 0.5, in: 0.2, feel: 'soft', to: { a1: -12, b1: 224 } },
   // (two big shakes, each held at its end, his hand gripping the rim)
   { at: OPEN + T.shake, in: 0.16, feel: 'soft', to: { hr: 15, roll: 10, px: 16, twist: 9, a1: 21.7, b1: 302 } },
   { at: OPEN + T.shake + 0.18, in: 0.3, feel: 'soft', to: { hr: 12, roll: 8, px: 14, twist: 7 } },
@@ -229,10 +231,11 @@ export const honeycomb2: Costume = {
       { name: 'pool', svg: mass([`M-96,${GROUND + 4}Q-92,${GROUND - 14} -40,${GROUND - 18}Q0,${GROUND - 26} 40,${GROUND - 18}Q92,${GROUND - 14} 96,${GROUND + 4}Q0,${GROUND + 16} -96,${GROUND + 4}Z`], HONEY, { dx: 0, dy: -4 }) + `<path d="M-50,${GROUND - 12}Q-20,${GROUND - 20} 14,${GROUND - 17}" stroke="${SHINE}" stroke-width="4" stroke-linecap="round" fill="none"/>`, on: 'pool', placed: true, cell: 20, box: [-120, GROUND - 40, 240, 70], when: { by: 'pool', is: 1 } },
       { name: 'legFar', svg: mass([D[far]], STOCK, { dx: -6, dy: -4 }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far),
       { name: 'legNear', svg: mass([D[near]], STOCK, { dx: -6, dy: -4 }), on: (p) => F.leg(near, p[0], p[1]), cell: 7 }, foot(near),
-      { name: 'barrel', svg: barrelArt(), on: 'barrel', placed: true, cell: 8, box: [-200, -240, 400, 450], morph: [k.breath(0.02), sag] },
+      { name: 'barrel', svg: barrelArt(), on: 'barrel', placed: true, cell: 8, box: [-200, -240, 400, 480], morph: [k.breath(0.02), sag] },
       HEAD,
-      { name: 'palm', svg: grip.back, on: 'hand0', cell: 40, placed: true }, { name: 'dipper', svg: dip, on: 'hand0', cell: 12, placed: true }, { name: 'grip', svg: grip.front, on: 'hand0', cell: 40, placed: true }, k.arm(0, [19, 17, 14], SLEEVE), woolCuff(k, 0, CREAM, { open: openTo(k, 0), points: 6, tip: 5 }),
-      ...k.hand(1), k.arm(1, [25, 22, 17], { c: '#8E4A0C', sh: '#8E4A0C', op: 1, hi: '#8E4A0C' }, { name: 'armCast' }), k.arm(1, [19, 17, 14], SLEEVE), elbowFolds(k, 1, 17, SLEEVE.sh, 1), woolCuff(k, 1, CREAM, { open: openTo(k, 1), points: 6, tip: 5 }),
+      { name: 'palm', svg: grip.back, on: 'hand0', cell: 40, placed: true }, { name: 'dipper', svg: dip, on: 'hand0', cell: 12, placed: true }, { name: 'grip', svg: grip.front, on: 'hand0', cell: 40, placed: true }, k.arm(0, [22.5, 20.5, 17], { c: '#B06A16', sh: '#B06A16', op: 1, hi: '#B06A16' }, { name: 'armCast0' }), k.arm(0, [19, 17, 14], SLEEVE), woolCuff(k, 0, CREAM, { open: openTo(k, 0), points: 6, tip: 5 }),
+      ...k.hand(1), k.arm(1, [22.5, 20.5, 17], { c: '#B06A16', sh: '#B06A16', op: 1, hi: '#B06A16' }, { name: 'armCast' }), k.arm(1, [19, 17, 14], SLEEVE), woolCuff(k, 1, CREAM, { open: openTo(k, 1), points: 6, tip: 5 }),
+      { name: 'poolFront', svg: mass([`M-96,${GROUND + 4}Q-92,${GROUND - 14} -40,${GROUND - 18}Q0,${GROUND - 26} 40,${GROUND - 18}Q92,${GROUND - 14} 96,${GROUND + 4}Q0,${GROUND + 16} -96,${GROUND + 4}Z`], HONEY, { dx: 0, dy: -4 }) + `<path d="M-50,${GROUND - 12}Q-20,${GROUND - 20} 14,${GROUND - 17}" stroke="${SHINE}" stroke-width="4" stroke-linecap="round" fill="none"/>`, on: 'pool', placed: true, cell: 20, box: [-120, GROUND - 40, 240, 70], when: { by: 'pool', is: 1, and: { by: 'born', is: 0 } } },
       { name: 'strand', svg: strandArt(F), on: 'strand', placed: true, cell: 6, box: [F.own.strand.at[0] - 20, F.own.strand.at[1] - 10, 40, 120], when: { by: 'strandOn', is: 1 } },
       { name: 'tongueUp', svg: ((m) => `<path d="M${m[0] - 7},${m[1] + 2}Q${m[0] - 9},${m[1] - 9} ${m[0] - 3},${m[1] - 14}Q${m[0] + 3},${m[1] - 16} ${m[0] + 4},${m[1] - 9}Q${m[0] + 4},${m[1] - 2} ${m[0]},${m[1] + 2}Z" fill="#E0566A" stroke="#9A2A3A" stroke-width="1.6"/><path d="M${m[0] - 2},${m[1] - 3}L${m[0] - 2},${m[1] - 10}" stroke="#9A2A3A" stroke-width="1.2" stroke-linecap="round"/>`)(F.own.mouth.at), on: 'mouth', placed: true, cell: 6, box: [F.own.mouth.at[0] - 14, F.own.mouth.at[1] - 20, 24, 26], when: { by: 'tongue', is: 2 } },
       { name: 'blob', svg: blobArt(F), on: 'blob', placed: true, cell: 6, box: [F.own.blob.at[0] - 20, F.own.blob.at[1] - 20, 40, 40], when: { by: 'blobOn', is: 1 } },
@@ -253,25 +256,28 @@ export const honeycomb2: Costume = {
     // (his tongue, poked out of the corner of his mouth: he is concentrating on the drop)
     const tg = v.at([19, 37, 66]), tongue = g(`<path d="M${tg[0] - 3},${tg[1] - 2}Q${tg[0] + 6},${tg[1] - 4} ${tg[0] + 8},${tg[1] + 3}Q${tg[0] + 7},${tg[1] + 9} ${tg[0] + 1},${tg[1] + 7}Q${tg[0] - 3},${tg[1] + 4} ${tg[0] - 3},${tg[1] - 2}Z" fill="#E0566A" stroke="#9A2A3A" stroke-width="1.6"/>`);
     void HOOD; void headShade;
-        return [face, honeyCap, { name: 'tongue', svg: tongue, on: 'head', deep: () => 320, cell: 16, when: { by: 'tongue', is: 1 } }] as any;
+        // (lighter locks in his curls, each view its own, and the hair's edge over the ear closed)
+    const lk = (x: number, y: number, r: number, k: number) => `<path d="M${x},${y}q${r * k},${-r * 0.9} ${r * 1.8 * k},${-r * 0.2}q${-r * 0.5 * k},${r * 0.2} ${-r * 0.7 * k},${r * 0.9}" fill="none" stroke="#6A4A38" stroke-width="2.6" stroke-linecap="round"/>`;
+    const sx = capX, locks = { name: 'locks', svg: g(`<g transform="translate(${sx.toFixed(1)} 0)">` + lk(-44, -26, 8, 1) + lk(-38, -10, 7, 1) + lk(36, -30, 8, -1) + lk(46, -16, 6, -1) + `<path d="M38,-10Q46,-14 54,-8Q50,-2 42,-3Z" fill="#3B2A22"/></g>`), on: 'head', deep: (x: number, y: number) => dz(x, y) + 3, cell: 12 };
+    return [face, locks, honeyCap, { name: 'tongue', svg: tongue, on: 'head', deep: () => 320, cell: 16, when: { by: 'tongue', is: 1 } }] as any;
   },
   play: {
     open: OPEN, loop: LOOP, base: { y1: -26, heel1: 34 }, beats, lag: { hp: 0.04, hr: 0.03, b0: 0.04 },
     faces: {
       fall: { xp: 'wow', gaze: [0, -0.6], act: { mouth: 'oh' } }, set: { xp: 'happy', gaze: [0.2, -0.3] }, happy: { xp: 'happy', gaze: [-0.5, -0.6] },
       want: { xp: 'excited', gaze: [-0.1, -0.9], act: { mouth: 'oh' } }, wait: { xp: 'excited', gaze: [0, -0.5], act: { mouth: 'cheer' } },
-      oops: { xp: 'wow', gaze: [0, 0], act: { mouth: 'gasp' } }, cross: { xp: 'wow', gaze: [0.05, 0.95], act: { mouth: 'worry' } },
+      oops: { xp: 'wow', gaze: [0, 0], act: { mouth: 'gasp' } }, cross: { xp: 'wow', gaze: [0.05, 0.95], act: { mouth: 'part', brow: [[7, 3, 0.7], [7, 3, 0.7]] } }, shake: { xp: 'wow', gaze: [0.05, 0.95], act: { mouth: 'blow', brow: [[8, 3, 0.8], [8, 3, 0.8]] } },
       slide: { xp: 'excited', gaze: [0, 0.5], act: { mouth: 'oh' } }, sly: { xp: 'think', gaze: [-0.75, -0.7], act: { mouth: 'side', low: [0.45, 0.45] } }, bliss: { xp: 'happy', gaze: [0, 0], act: { mouth: 'smile' } },
     },
-    mood: [[0, 'fall'], [0.75, 'set'], [1.9, 'happy'], [2.15, 'sly'], [OPEN + T.lift + 0.14, 'want'], [OPEN + T.form + 1.21, 'wait'], [OPEN + T.snap + 0.04, 'oops'], [OPEN + T.look + 0.01, 'cross'], [OPEN + T.slide + 0.01, 'slide'], [OPEN + T.gulp + 0.04, 'bliss'], [OPEN + T.back + 0.2, 'sly']],
-    hands: [[[0, 'fist']], [[0, 'half'], [OPEN + T.snap, 'open'], [OPEN + T.look + 0.3, 'half'], [OPEN + T.shake, 'fist'], [OPEN + T.slide, 'half'], [OPEN + T.gulp + 0.2, 'on'], [OPEN + T.back, 'flat']]],
+    mood: [[0, 'fall'], [0.75, 'set'], [1.9, 'happy'], [2.15, 'sly'], [OPEN + T.lift + 0.14, 'want'], [OPEN + T.form + 1.21, 'wait'], [OPEN + T.snap + 0.04, 'oops'], [OPEN + T.look + 0.01, 'cross'], [OPEN + T.shake + 0.01, 'shake'], [OPEN + T.slide + 0.01, 'slide'], [OPEN + T.gulp + 0.04, 'bliss'], [OPEN + T.back + 0.2, 'sly']],
+    hands: [[[0, 'fist']], [[0, 'half'], [OPEN + T.snap, 'open'], [OPEN + T.look + 0.1, 'point'], [OPEN + T.shake, 'fist'], [OPEN + T.slide, 'half'], [OPEN + T.gulp + 0.2, 'on'], [OPEN + T.back, 'flat']]],
     own(q: Now) {
       const { t, p, P, F } = q, I = [1, 0, 0, 0, 1, 0, 0, 0, 1];
       const Lb = Math.round((((t - OPEN) % LOOP) + LOOP) % LOOP * 1e5) / 1e5, jig = (from: number, k: number) => (t > OPEN && Lb > from && Lb < from + 1.8 ? k * Math.sin((Lb - from) * 21) * Math.exp(-(Lb - from) * 2.6) : 0);
       const wob = (((q.C.roll ?? 0) * 0.55 + jig(T.snap + 0.1, 5) + jig(T.shake + 0.16, 5) + jig(T.shake2 + 0.16, 5)) * Math.PI) / 180, wc = Math.cos(wob), ws = Math.sin(wob);
       P.barrel = mat([wc, -ws, 0, ws, wc, 0, 0, 0, 1], place(P.pelvis, F.rests.pelvis, F.own.barrel.at) as V3);
       // (the pour and the pool it lands in)
-      p.pour = t < 1.05 ? 1 : 0; p.pool = t > 0.12 && t < 2.3 ? 1 : 0; p.born = t > 0.98 ? 1 : 0;
+      p.pour = t < 1.05 ? 1 : 0; p.pool = t > 0.12 && t < 2.3 ? 1 : 0; p.born = t > 1.3 ? 1 : 0;
       // (the stream falls from the top to the floor, then its tail lets go and falls after it)
       const fall = Math.max(0, t - 0.85) * 1400; P.stream = mat(I, [0, GROUND + 60 + fall, 0] as V3);
       const grow = ease(t / 0.9), shrink = ease((t - 1.2) / 1.0), ps = Math.max(0.05, 0.2 + 1.2 * grow - 0.5 * shrink - 0.85 * ease((t - 1.9) / 0.4));
