@@ -7,12 +7,13 @@
 import { Lathe, View, fill, line, mass, oval, poly, shift, soften, tube, type P2, type P3, type Tone } from '../../costume3d';
 import { headShade } from '../common';
 import { HEAD, deepLathe, type Costume, type Move, type Pose } from '../kit/build';
-import { grown, mix, mul, soft, turned, type Frame, type Stance, type SuitPose } from '../kit/frame';
+import { Frame, grown, mix, mul, soft, turned, type Stance, type SuitPose } from '../kit/frame';
 import { mat, type V3 } from '../../rig/skeleton';
 import { inkArm, lit, turned as shadeOf } from '../kit/stuff';
 import { HANDS, type Shape } from '../kit/hand';
 import { Hood, clothCuff, legTube, padFoot, pinch, watch } from '../kit/parts';
 import { step } from '../kit/steps';
+import { reach } from '../kit/real';
 import { COSTUME_KIT } from '../../figure';
 
 // ---------- colours: a warm sand suit, a cream front, a deep blue shell with a cream rim, brown leather straps
@@ -32,11 +33,16 @@ const HOOD = new Hood({ shell: SKULL, tone: SAND, open: [53, 50, 6], rim: [61, 5
 
 // ---------- the shell: an egg cut in half at its rim, the rim lying against his back
 /** Its middle (on the rim's plane), how wide, how deep (out behind him), how tall. */
-const SO: P3 = [2, 26, -40], SR: P3 = [96, 124, 190];
+const SR: P3 = [158, 164, 104];
 /** A place on the dome: `u` round its rim (0 at the top, going round to his left), `lat` from the rim (0) to the top of the dome (-1). */
 /** How far its dome is turned towards his left (degrees): seen from in front at three quarters it shows its round back and plates,
  *  not its open side, as a pack sits a little to the side a drawing shows. */
-const SY = 24, cy = Math.cos((SY * Math.PI) / 180), sy = Math.sin((SY * Math.PI) / 180), yaw = (q: P3): P3 => [q[0] * cy - q[2] * sy, q[1], q[0] * sy + q[2] * cy];
+const SY = 32;
+/** How the shell is turned now (yaw round the up axis, then pitch round the across one) and where its middle is: the worn shell, or the
+ *  lid it becomes when it rolls over him. */
+let TR = { cy: Math.cos((SY * Math.PI) / 180), sy: Math.sin((SY * Math.PI) / 180), cp: 1, sp: 0 }, SO: P3 = [2, 28, -34];
+const yaw = (q: P3): P3 => { const a: P3 = [q[0] * TR.cy - q[2] * TR.sy, q[1], q[0] * TR.sy + q[2] * TR.cy]; return [a[0], a[1] * TR.cp - a[2] * TR.sp, a[1] * TR.sp + a[2] * TR.cp]; };
+const turnShell = (yd: number, pd: number, at: P3) => { TR = { cy: Math.cos((yd * Math.PI) / 180), sy: Math.sin((yd * Math.PI) / 180), cp: Math.cos((pd * Math.PI) / 180), sp: Math.sin((pd * Math.PI) / 180) }; SO = at; };
 const dome = (u: number, lat: number, out = 1): P3 => { const c = Math.sqrt(Math.max(0, 1 - lat * lat)), q = yaw([Math.sin(u) * c * SR[0] * out, -Math.cos(u) * c * SR[2] * out, lat * SR[1] * out]); return [SO[0] + q[0], SO[1] + q[1], SO[2] + q[2]]; };
 /** The way the dome faces there (for what is seen). */
 const normal = (u: number, lat: number): P3 => { const c = Math.sqrt(Math.max(0, 1 - lat * lat)), n: P3 = [(Math.sin(u) * c) / SR[0], (-Math.cos(u) * c) / SR[2], lat / SR[1]], l = Math.hypot(...n); return yaw(n.map((x) => x / l) as P3); };
@@ -100,33 +106,50 @@ const STANCE: Stance<SuitPose> = { deg: -40, kid: false, spine: [128, 110, 90, 6
 } };
 
 // ---------- the scene (stills first: each key pose held, so it can be looked at)
-const LOOP = 8;
+const LOOP = 9;
+/** Standing tall, the shell turns its back plates to us (a wall behind him). */
+const WALLY = 72;
+/** The lid: the shell rolled over him as he folds (yaw, pitch, middle): its plates up, its opening down over his back. */
+const LIDT: [number, number, P3] = [0, -86, [30, 134, -14]];
+const FRAME = new Frame(STANCE, [0], []);
 /** Under the load: the trunk forward, the hips down. */
-const HIKE: Pose = { roll: -22, bend: -8, bend2: -9, px: -8, py: 15, tall: 0.93, press: 0.05, hp: 14, hh: -8 };
-/** The shell swings on and pulls him over backwards: hips ahead, toes up, both arms thrown forward, wide eyes. */
-const TIP: Pose = { roll: 14, bend: 8, bend2: 8, px: 20, py: -4, tall: 1.03, press: -0.02, hp: 14, hh: -8, hy: -4, a0: 214, b0: 202, a1: -20, b1: -36, pin0: 0, pin1: 0, heel0: -22, heel1: -10, y0: -10, x0: -24 };
-/** Caught: a stamp forward, all his weight over the front foot, one hand back on its strap, the other still out. */
-const CATCH: Pose = { roll: -20, bend: -9, bend2: -10, px: -24, py: 22, tall: 0.9, press: 0.07, hp: 2, hh: 4, x0: -44, y0: 0, heel0: 0, x1: 12, heel1: 34, pin0: 0, pin1: 1, a0: 196, b0: 176 };
-/** Proud: up straight under it at last, chest out, chin up, thumbs in the straps, the front foot forward. */
-const PROUD: Pose = { roll: -2, bend: 4, bend2: 6, px: 0, py: -4, tall: 1.04, press: -0.03, hp: 16, hh: -8, hy: -10, x0: -14, heel1: 0, pin0: 1, pin1: 1 };
-const T = { tip: 1.6, catch: 3.2, proud: 4.8, home: 6.6 };
+const HIKE: Pose = { lid: 0, roll: -22, bend: -8, bend2: -9, px: -8, py: 15, tall: 0.93, press: 0.05, hp: 14, hh: -8 };
+// The story: he wants to march on like a proud hiker; the shell weighs more than he does and wants to lie down. It tips him back, drags him
+// down as he grabs for balance, sinks over him like a lid; he heaves it up on his toes and stands proud, and it stands behind him like a wall.
+/** Tipped onto his back: hips ahead, a foot kicked up, both hands open in the air. */
+const TIP: Pose = reach(FRAME, { roll: 20, bend: 10, bend2: 12, px: 26, py: -4, tall: 1.04, y0: -46, x0: -34, hp: 18, pin0: 0, pin1: 0 }, [{ at: [-92, 58], z: 40 }, { at: [78, 40], z: 24 }]);
+/** The catch: a long lunge forward, the front hand open reaching for anything, the other clinging to its strap. */
+const CATCH: Pose = reach(FRAME, { roll: -26, bend: -14, bend2: -12, px: -44, py: 30, tall: 0.9, x0: -56, x1: 26, pin0: 0, hp: 8 }, [{ at: [-100, 30], z: 36 }]);
+/** The lid: folded right down, knees bent, the shell over him: only his face, two hands and his feet stick out. */
+const LID: Pose = reach(FRAME, { lid: 1, roll: -48, bend: -22, bend2: -14, px: -4, py: 52, tall: 0.88, x0: -22, x1: 22, pin0: 0, pin1: 0, hp: -16, hh: 10, hx: -10 }, [{ at: [-116, 166], z: 60, on: 'world' }, { at: [-80, 172], z: 70, on: 'world' }]);
+/** The heave: legs straight, up on his toes, back arched, both fists pulling the straps tight. */
+const HEAVE: Pose = reach(FRAME, { lid: 0, wall: 1, roll: 26, bend: 16, bend2: 18, px: 18, py: -34, tall: 1.2, hp: -14, x0: -16, x1: 16, heel0: 44, heel1: 44, press: -0.04 , pin0: 0, pin1: 0 }, [{ at: [-34, 100], z: 40, on: 'world' }, { at: [-6, 96], z: 40, on: 'world' }]);
+/** Proud: both feet down, the hip out, chin high, thumbs in the straps. */
+const PROUD: Pose = reach(FRAME, { wall: 1, roll: -4, bend: 4, bend2: 6, px: -12, py: -6, tall: 1.05, hp: -18, x0: -26, x1: 10, hy: -8 , pin0: 0, pin1: 0 }, [{ at: [-66, 138], z: 10, on: 'world' }, { at: [-4, 108], z: 30, on: 'world' }]);
+const T = { tip: 1.2, catch: 2.3, lid: 3.4, heave: 5.0, proud: 6.3, glance: 7.3, home: 8.2 };
 const beats: Move[] = [
-  { at: T.tip, in: 0.34, feel: 'soft', to: { ...HIKE, ...TIP } },
-  ...step(0, T.catch - 0.1, -32, { in: 0.18, lift: 14, strike: 6 }), { at: T.catch, in: 0.24, feel: 'pop', to: { ...HIKE, ...CATCH } },
+  { at: T.tip, in: 0.3, feel: 'soft', to: TIP },
+  ...step(0, T.catch - 0.06, -56, { in: 0.16, lift: 16, strike: 8 }), { at: T.catch, in: 0.22, feel: 'pop', to: CATCH },
+  { at: T.lid, in: 0.4, feel: 'soft', to: LID },
+  { at: T.heave, in: 0.34, feel: 'pop', to: HEAVE },
   { at: T.proud, in: 0.3, feel: 'pop', to: PROUD },
+  { at: T.glance, in: 0.16, feel: 'soft', to: { ...PROUD, hy: 30, hp: -6 } },
+  { at: T.glance + 0.5, in: 0.2, feel: 'soft', to: PROUD },
   { at: T.home, in: 0.5, feel: 'soft', to: 'rest' },
 ];
 
 export const turtleE: Costume = {
   id: 'turtleE', who: { body: 2, skin: 3, hair: 1, eyes: 2, brows: 3 }, stance: STANCE, heads: [0], swaps: [],
   film: { bg: 'CFEDEA', at: [40, 40], high: 600 },
-  own: (F) => ({ wsh: { on: 'chest', at: F.rests.chest } }),
+  own: (F) => ({ wsh: { on: 'chest', at: F.rests.chest }, lidb: { on: 'world', at: LIDT[2] } }),
   body(f, F, k) {
     const v = F.view, legs = F.pose.legs, L = legTube([24, 23, 19, 16, 15]), D = legs.map((q) => tube(L.pts(q), L.w, v, 9)), torso = TORSO.outline(v), collarD = COLLAR.outline(v);
     const [skinC, skinS] = COSTUME_KIT.skin[f.skin] as unknown as [string, string], tone: Tone = { c: skinC, sh: skinS, op: 0.95, ink: '#7E3A2C', inkW: 1.5 };
     const trunkDeep = deepLathe(TORSO, v, 0.84), far = F.far, near = F.near;
     // ---- the shell, standing off his back: the rim, then the dome over it
-    const S = shellArt(v), BL = lit(shadeOf({ pts: [dome(0, -0.5), dome(Math.PI, -0.5)], w: [SR[0], SR[0]] }, v, 0.3), 'horn', SHELL, { k: 0.7 });
+    turnShell(LIDT[0], LIDT[1], LIDT[2]); const SL = shellArt(v); const lidArt = mass([SL.domeD], SHELL, { dx: -16, dy: -14, over: SL.art }) + line(SL.ringD, '#4E2E26', 22) + line(SL.ringD, RIM.c, 17);
+    turnShell(WALLY, 0, [2, 28, -34]); const SW = shellArt(v); const wallArt = mass([SW.domeD], SHELL, { dx: -16, dy: -14, over: SW.art }) + (SW.open ? fill(SW.innerD, '#1E2A55') : '') + line(SW.ringD, '#4E2E26', 22) + line(SW.ringD, RIM.c, 17);
+    turnShell(SY, 0, [2, 28, -34]); const S = shellArt(v), BL = lit(shadeOf({ pts: [dome(0, -0.5), dome(Math.PI, -0.5)], w: [SR[0], SR[0]] }, v, 0.3), 'horn', SHELL, { k: 0.7 });
     const shell = mass([S.domeD], SHELL, { dx: -16, dy: -14, glow: BL.glow, shine: BL.shine, over: S.art }) + (S.open ? fill(S.innerD, '#1E2A55') + fill(S.innerD, '#000', ' fill-opacity=".001"') : '') + line(S.ringD, '#4E2E26', 22) + line(S.ringD, RIM.c, 17) + line(S.ringD, '#FFFAEA', 3, ' stroke-opacity=".7" transform="translate(-1.5 -2)"');
     // ---- his front: the cream plate with two soft seams
     const plate = TORSO.patch(soften([[-30, 64], [-34, 92], [-36, 120], [-31, 142], [-16, 155], [0, 158], [16, 155], [31, 142], [36, 120], [34, 92], [30, 64]], 7), v);
@@ -149,7 +172,8 @@ export const turtleE: Costume = {
     const cuff = (i: 0 | 1) => clothCuff(k, i, { tone: CREAM, trim: '#D9A878', w: [13.6, 16.4], long: 14, back: 11 });
     return [
       ...k.floor(),
-      { name: 'shell', svg: shell, deep: () => -60, on: 'wsh', cell: 8 },
+      { name: 'shell', svg: shell, deep: () => -60, on: 'wsh', cell: 8, fade: 'shn' },
+      { name: 'shellW', svg: wallArt, deep: () => -60, on: 'wsh', cell: 8, fade: 'shw' },
       ...k.hand(far, { k: 0.96, tone, shapes: { hold: GRIP } }), ...sleeve(far), cuff(far),
       { name: 'legFar', svg: mass([D[far]], SAND, { dx: -10, dy: -6, cast: [shift(torso, 3, 9), pinch(v, legs[far])] }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far),
       { name: 'body', svg: mass([torso, D[near]], SAND, { dx: -99, dy: 0, cast: [pinch(v, legs[near]), shift(strapShade, 2.5, 3.5)], dark: TL.dark, glow: TL.glow, shine: TL.shine, dusk: WARM, inner: belly }), deep: trunkDeep, on: (p) => (p[1] < 122 ? F.trunk(p[1]) : F.leg(near, p[0], p[1])), morph: [k.breath()], cell: 6.5 }, foot(near),
@@ -158,25 +182,30 @@ export const turtleE: Costume = {
       { name: 'strapF', svg: overStrap(-1) + overStrap(1), deep: (x, y) => trunkDeep(x, y) + 6, on: (p) => F.trunk(p[1]), cell: 7 },
       HEAD,
       ...sleeve(near), ...k.hand(near, { k: 1, tone, shapes: { hold: GRIP } }), cuff(near),
+      { name: 'lid', svg: lidArt, deep: () => 80, on: 'lidb', cell: 8, fade: 'shl' },
     ];
   },
   head(f, v) {
     return HOOD.pieces(f, v, { paint: { ...lit(shadeOf(SKULL, v, 0.36), 'coat', SAND, { k: 0.4 }) }, rimPaint: { dx: -5, dy: -6 } });
   },
   play: {
-    open: 0, loop: LOOP, base: { lid: 0.1, pin0: 1, pin1: 1, ...HIKE }, beats,
+    open: 0, loop: LOOP, base: { lid: 0.1, pin0: 1, pin1: 1, ...HIKE, wall: 0 }, beats,
     faces: {
-      hike: { xp: 'happy', gaze: [-0.6, -0.4], act: { mouth: 'smile' } },
-      whoa: { xp: 'wow', gaze: [-0.2, -0.7], act: { mouth: 'oh' } },
-      phew: { xp: 'happy', gaze: [-0.5, 0.2], act: { mouth: 'smile', low: [0.4, 0.4] } },
-      proud: { xp: 'happy', gaze: [-0.4, -0.5], act: { mouth: 'smile' } },
+      effort: { xp: 'wow', gaze: [-0.6, -0.3], act: { mouth: 'grit' } },
+      shock: { xp: 'wow', gaze: [0, -0.7], act: { mouth: 'gasp' } },
+      panic: { xp: 'wow', gaze: [-0.8, 0.2], act: { mouth: 'worry' } },
+      fedup: { xp: 'think', gaze: [0, 0], act: { smooth: true, mouth: 'flat', lids: { l: [0.42, 0.42], r: [0.42, 0.42], arch: 0.05 } } },
+      teeth: { xp: 'excited', gaze: [0, -0.6], act: { mouth: 'grit' } },
+      beam: { xp: 'excited', gaze: [-0.2, -0.4], act: { mouth: 'grin' } },
+      worry: { xp: 'wow', gaze: [0.9, 0], act: { mouth: 'worry' } },
     },
-    mood: [[0, 'hike'], [T.tip - 0.06, 'whoa'], [T.catch + 0.12, 'phew'], [T.proud, 'proud'], [T.home, 'hike']],
-    hands: [[[0, 'hold'], [T.tip, 'open'], [T.catch + 0.2, 'hold']], [[0, 'hold'], [T.tip, 'open'], [T.catch - 0.1, 'hold']]],
+    mood: [[0, 'effort'], [T.tip - 0.06, 'shock'], [T.catch - 0.04, 'panic'], [T.lid + 0.3, 'fedup'], [T.heave - 0.08, 'teeth'], [T.proud + 0.04, 'beam'], [T.glance - 0.04, 'worry'], [T.glance + 0.5, 'beam'], [T.home, 'effort']],
+    hands: [[[0, 'hold'], [T.tip, 'open'], [T.lid, 'loose'], [T.heave - 0.1, 'hold'], [T.proud - 0.1, 'hip']], [[0, 'hold'], [T.tip, 'open'], [T.catch - 0.1, 'hold'], [T.lid, 'loose'], [T.heave - 0.1, 'hold']]],
     pins: [{ on: 'chest', at: [-20, 98, 24] }, { on: 'chest', at: [24, 100, 30] }],
     own(q) {
+      const lidOn = (q.C.lid ?? 0) > 0.5, wallOn = !lidOn && (q.C.wall ?? 0) > 0.5; q.p.shl = lidOn ? 1 : 0; q.p.shw = wallOn ? 1 : 0; q.p.shn = lidOn || wallOn ? 0 : 1;
       const { P } = q; void P; void mat; void grown; void mix; void mul; void soft; void turned;
-      watch(q, [[0, 0]], [1.2, T.catch + 0.8, T.proud + 0.6]);
+      watch(q, [[0, 0]], [0.8, T.lid + 0.9, T.proud + 0.6]);
     },
   },
 };
