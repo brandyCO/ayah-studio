@@ -1,0 +1,26 @@
+// Weight and steps. Measured on official clips (docs/costume-recipe.md, 13): in two of three pose changes a foot is taken off
+// the floor and put down somewhere else, and the hips go 8 to 30 % of his height with it. A pose that only moves the head and
+// the arms over two planted feet is a puppet. These give the beats for the lower half; the pose's own beats go beside them.
+import type { Beat } from '../../rig/act';
+
+type To = Record<string, number>;
+type B = Beat<string>;
+
+/** One step: foot `i` (0 his right, 1 his left) goes to `x` (units from its place in the stance; `y`: how far from the floor it
+ *  stays, for a foot held up), its heel first off the floor, last by the toes, down on the heel, then flat. `lift` how high it passes, `heel` how far
+ *  its heel is up at the start, `strike` how far its toes are up as it lands; `flat` what its heel stays at (above 0: on tiptoe). */
+export function step(i: 0 | 1, at: number, x: number, o: { in?: number; lift?: number; heel?: number; strike?: number; flat?: number; y?: number } = {}): B[] {
+  const d = o.in ?? 0.26, y = o.y ?? 0, end = o.flat ?? 0;
+  if (y) return [{ at, in: d, feel: 'pop', to: { [`x${i}`]: x } }, { at, in: d * 0.8, feel: 'pop', to: { [`y${i}`]: -y, [`heel${i}`]: o.flat ?? 34 } }];
+  return [
+    { at, in: d * 0.92, feel: 'soft', to: { [`x${i}`]: x } },
+    { at, in: d * 0.42, feel: 'soft', to: { [`y${i}`]: -(o.lift ?? 13), [`heel${i}`]: o.heel ?? 26 } },
+    { at: at + d * 0.44, in: d * 0.5, feel: 'drift', to: { [`y${i}`]: 0, [`heel${i}`]: end - (end ? 0 : (o.strike ?? 12)) } },
+    ...(end ? [] : [{ at: at + d * 0.92, in: 0.07, feel: 'soft' as const, to: { [`heel${i}`]: 0 } }]),
+  ];
+}
+/** His weight on one leg: the hips over it and up on that side, the back bent the other way, the shoulders level again, the head
+ *  a little towards the free side. `k` how far (1: at ease; 1.6: a real lean). Spread into a pose. */
+export const weight = (on: 0 | 1, k = 1, more: To = {}): To => { const s = on ? 1 : -1; return { px: s * 13 * k, py: 1.5 * k, roll: s * 6 * k, bend: -s * 7 * k, bend2: -s * 4 * k, hr: -s * 3 * k, ...more }; };
+/** The dip before he goes anywhere, against the way he will go (`x`: which way, in units). */
+export const windUp = (at: number, x: number, o: { in?: number; down?: number } = {}): B => ({ at, in: o.in ?? 0.13, feel: 'soft', to: { px: -x * 0.35, py: o.down ?? 12, roll: -Math.sign(x) * 5, tall: 0.95, press: 0.03 } });

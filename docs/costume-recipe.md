@@ -204,7 +204,7 @@ Two rows that are close are refused: the later one changes. (Changes asked for a
 | 15 | Crescent night | **girl** | big C over the head | indigo, gold | drowsy | the moon nods off and tips her over | rises like the moon |
 | 16 | Honeycomb | **boy** | six-sided barrel, dripping rim | gold, amber | greedy | the drip stretches to his mouth, snaps back on his nose | poured from above, sets into shape |
 | 17 | Pomegranate | **woman** | fat red ball with a crown | crimson, seed pink | bursting with joy | holds a laugh in, the fruit cracks | hangs, drops, opens along its seam |
-| 18 | Cactus | man, **moustache or no beard** | upright, two raised arms, a flower on top | **mint green**, pink | wants a hug | hugs himself carefully, the flower opens | pops up in three bumps: body, arm, arm |
+| 18 | Cactus | woman | upright, two raised arms, a flower on top | **mint green**, pink | wants a hug | hugs herself carefully, the flower opens | a round baby cactus in a pot drinks three drops, swells, shoots up and hops onto her feet |
 | 19 | Olive tree (lead) | old man, white beard | gnarled trunk legs, six flat bunches on boughs, a crooked stick | silver green, olive purple | very old, never in a hurry | the wind takes his whole crown; he sighs, waits with his eyes shut and catches it on his stick | a whirl of leaves blows in, rises off him from the feet up and winds down into his crown |
 | 20 | Uyghur | woman | flared dress over trousers, doppa | magenta, saffron ikat | bright | taps the doppa straight, it hops back | steps through an unrolling bolt of atlas |
 | 21 | Kashmiri | man | long pheran, empty sleeves | charcoal, gold | cosy | a hand comes out of the wrong place with the firepot | snow falls, the pheran drops round him like a tent |
@@ -212,7 +212,7 @@ Two rows that are close are refused: the later one changes. (Changes asked for a
 | 23 | Amazigh | man | hooded cone, a sharp point | red brown, cream stripes | stands against the wind | a gust turns the hood over his face | walks in against the wind |
 | 24 | Malay | man | slim, short samping, folded tanjak | emerald, maroon gold | precise | the last fold will not stay, one tap, it does | the cloth folds itself in three snaps |
 | 25 | Pearl diver | man | lean, basket, rope and stone | navy, rope tan | suspense | holds his breath far too long | comes up from below on the rope |
-| 26 | Astronomer | woman | long still robe, the great brass disc | midnight blue, brass | quiet wonder | the star moves when she looks away | the disc opens like an eye and she looks through it |
+| 26 | Astronomer | woman | long still robe, the great brass disc | deep emerald, brass (navy only in the disc: the crescent has the navy hood) | quiet wonder | the star moves when she looks away | the disc opens like an eye and she looks through it |
 
 The same feeling twice is fine only if outline, colour, joke and opening all differ. Four greens (8, 13, 18, 19), three dark blues
 (15, 25, 26) and three golds (5, 11, 16) have to be told apart at 48 px side by side; the threads that own them check that.
@@ -295,3 +295,73 @@ tone; pale rose and sand hide hands and are never used). Take yours from here; i
   them again at the end. The camel's opening was added without moving anything in his loop.
 - Eyes shut with a bowed head: put the lid line in the middle of the eye (`lids` about 0.6), not at its bottom, or the face is all
   forehead. A side view that lasts longer than half a second shows both eyes: turn the head back until it does.
+- **An arm takes the way its numbers take**, not the short one: from 190 to -170 it goes all the way round, though both are the same
+  place. `check` lists every such move and gives the number for the short way. Leave it only where the long way is meant (up past his
+  head rather than down through the floor), and look at that move frame by frame.
+- **Lay all of them side by side twice**: one still each, and the first three seconds of each in a row of eight pictures. Two that share
+  a colour and a thing (the navy hoods with gold stars) or a first picture (a heap of sand on the floor) are too close, however good
+  each one is alone. Change the newer one: her colour, or how he arrives.
+- Something that grows (the cactus that is watered): show the cause, then the change, three times, quicker each time, the last one too
+  much. Before each growth it is squashed; hand over from the stand-in to him at the moment he leaves the pot, when nothing can be read.
+- A thing of the opening that goes away (the fennec's burrow): do not only flatten it, take it out of the picture when it is flat, or a
+  hair's line of it stays over the feet for good. Sand or ground that meets the frame is drawn 100 units wider than the frame.
+
+## 13. The measuring stick: would an official Pokémon art team accept it?
+Marwan, 25 Dec 2026: "The bar is the exact pokemon quality as if we creating for pokemon." Craft must match; the design is our own.
+Measured on five official trainer pictures (3000 to 5000 px high) and on twelve official clips, frame by frame. The references are for
+study only: never in a repository, never in a picture we send. Hold every still and every film against this list; one "no" and it goes back.
+
+**The still**
+1. *Outline.* In plain black, is it clear at once what it is, where both arms and both legs are? (No sausage from head to hip: air
+   between arm and body, a waist or a hem that ends, legs you can count.)
+2. *Weight.* Does it stand on one leg, the hips over it, the shoulders tilted the other way, the free foot doing something?
+3. *Shade.* Light from the upper left. One large light plane, one large dark one: 30 to 45 % of the figure is in shade, with a hard
+   edge that follows the form; what is on the far side lies in it whole. Not a thin strip along one side.
+4. *What throws a shadow.* Head on chest, arm on body, hem on legs: each a clear dark shape. A thin line of light comes back on the far
+   border of the shade. The shade is cooler (towards violet) and richer, never grey.
+5. *Materials.* Cover the outline: can you still tell wool from leather from silk from horn? Wool: a quiet middle, curls only at the
+   edge. Coat: a soft broad light, short hairs where it turns. Leather and horn: strong contrast, one hard white streak. Silk: long
+   light bands. Cloth: 3 to 5 folds that begin where it is pinched. Metal: a small hard spot. Hair: big locks, each with its own light.
+6. *Line.* A dark line in the part's own colour round every part, about 0.4 % of his height, a little thinner inside; folds
+   start thick and end in nothing. Never plain black.
+7. *Hands.* As high as the face from chin to brow, fingers parted by lines, each hand with something to say.
+8. *Feet.* Large, with a sole, seen from their own side; one of them not flat on the floor.
+9. *Face.* Whole and seen (nothing cuts an eye), a temper of its own that no other costume has.
+10. *One rare idea* a child would draw from memory.
+
+**The film** (`node scripts/costume.mjs measure ID` prints these for a costume, beside the official numbers)
+
+| | Official clips | Ours before round 2 (camel, horse, lion, falconer, olive, oryx) |
+|---|---|---|
+| A new pose | every 0.7 to 1.6 s | 0.8 to 1.7 s |
+| Drawings a change (24 a second) | 6 to 14 | 6 to 21 (horse, olive, oryx far too slow) |
+| Held | 0.5 to 1.8 s, only eyes, mouth, breath, hair | 0.2 to 0.5 s |
+| Hips go, of his height | 8 to 12 % for a turn or a hug, 30 % to catch something, 40 % up for a jump | 3 to 7 % |
+| A foot is lifted and put down elsewhere | in 2 of 3 changes | in 1 of 5 |
+| Shortest and tallest | 0.75 to 1.15 (creatures), 0.95 to 1.05 (people); there within 4 drawings | 0.85 to 1.1 |
+| Faces | a new one with every pose, 4 to 6 in 5 s | about the same |
+| Cloth and hair come to rest | 0.35 to 0.6 s after the body | 0.15 to 0.5 s |
+
+Each action, as they draw it:
+- *Turn:* eyes, 3 drawings later the head, then the hips go 8 % over the other foot, 4 to 5 drawings in all.
+- *Reach, catch:* a small dip back, then 30 % in 9 drawings with a real step; hair and hem stream the other way and settle 9 drawings later.
+- *Jump:* down 10 % (held for 4 drawings), up 40 % in 11 with only 5 different drawings, down again in 5; no hanging at the top.
+- *Fright:* pressed to 0.75 in 4 drawings, eyes shut; stretched to 1.15 in the next 4, eyes and mouth wide open, feet in a new place;
+  held 11 drawings, trembling; then off, the feet placed again for each look round.
+- *Laugh:* the head goes down and to the side by a third of its own height and tilts 30 degrees in 8 drawings, comes up open-mouthed,
+  then 2 to 3 s of small jolts of the shoulders, one in three drawings.
+- *Rest:* on one leg; breath, a blink each 2 to 3 s, hair. Never quite still, never swaying.
+
+## 14. The parts for it (round 2)
+- **Light and materials:** `kit/stuff.ts`. `const T = turned(TORSO, v)` finds which side of a form is in shade; `mass([d], TONE, { ...lit(T,
+  'coat', TONE), cast: [...] })` lights it as that material (`coat wool knit cloth silk leather metal wood peel horn`). A Tone now has `ink` (its
+  line; leave it out and there is none), `back` (the light that comes back on the shade's border), `op` about 0.5 and `hi`. Give the shade
+  a cool, rich colour (a warm brown: `#4B1440`).
+- **Hair, manes, fronds, tails:** `strandArt(P, W, TONE)`, a mass for each lock, never one joined outline.
+- **Sleeves:** `inkArm` under `k.arm(…, { band: [2.6, 13] })`, `elbowFolds` over it. **Hands:** `k.hand(i, { k: 0.98, tone: SKIN })` with an `ink` in the tone.
+- **Folds and seams:** `folds`, `stitches`, `hairs`, `curls`.
+- **Faces:** `act.lids`, new: `act.low` (cheeks push the lower lids up: a smile that reaches the eyes), `act.brow` (brows; all faces of a costume or
+  none), mouths `grin`, `pout`, `wobble`. Lids now lie on the eyes under a headscarf too (they were 2 units off: look at every woman again).
+- **Feet and weight:** `kit/steps.ts`. `...step(1, at, 14)` is one real step (heel off, over, down on the heel, flat); `step(1, at, 10, { y: 30 })`
+  keeps the foot up in the air; `weight(0)` puts him on one leg, `windUp(at, x)` dips before he goes. A foot held up in the resting pose: `play.base:
+  { y1: -24, heel1: 30 }`. The knee bends the way it is drawn in the stance: put it 6 to 10 in front of the line from hip to ankle and it always bends forward.

@@ -60,6 +60,8 @@ export function handArt(S: Shape, w: P2, wr: number, skin: number | Tone, side: 
   const [a, b, c1, d, uw] = S.under, under = S.F.slice(0, 3).map((g, i) => leaf(soften([on(i, a, g[3] * 0.68), on(i, b, g[3] * 0.85), on(i, c1, g[3] * 0.92), on(i, d, g[3] * 0.8)], 8), uw * k));
   const web = S.web > 0.05 ? [leaf(soften([T(14, 17.4), T(6, 15.8), T(0, 12.6), T(-4, 8)], 8), 5.4 * k * S.web)] : [], o = { dx: S.shade[0] * k, dy: S.shade[1] * k };
   const pressed = S.press > 0.03 ? fill(f.map((q) => shiftD(q, -0.4 * k, 3 * k)).join(''), press, ` fill-opacity="${Math.round(S.press * 34) / 100}"`) : '';
-  if (S.over) return { back: mass([back], t, o), front: pressed + mass([back, ...f], t, { ...o, cast: [...under, shiftD(thumb, 1 * k, 2.6 * k)] }) + mass([thumb], t, o), d: [back, ...f, thumb], at };
-  return { back: '', front: pressed + mass([thumb, back, ...f], t, { ...o, cast: [...under, ...web] }), d: [thumb, back, ...f], at };
+  // (drawn with a line round it, its fingers are told apart by lines too: thick between the tips, out to nothing at the knuckles)
+  const marks = t.ink ? fill(S.F.slice(0, 3).map((g, i) => leaf(soften([on(i, 0.97, g[3] * 1.02), on(i, 0.6, g[3] * 1.06), on(i, 0.1, g[3] * 0.96)], 8), 2.1 * k)).join(''), t.ink) : '';
+  if (S.over) return { back: mass([back], t, o), front: pressed + mass([back, ...f], t, { ...o, marks, cast: [...under, shiftD(thumb, 1 * k, 2.6 * k)] }) + mass([thumb], t, o), d: [back, ...f, thumb], at };
+  return { back: '', front: pressed + mass([thumb, back, ...f], t, { ...o, marks, cast: [...under, ...web] }), d: [thumb, back, ...f], at };
 }
