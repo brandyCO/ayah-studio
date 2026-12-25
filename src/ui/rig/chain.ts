@@ -9,11 +9,15 @@ export interface ChainSpec {
    *  link swings on the one before, so a long chain needs 0.55 or more, or its tip goes wild); its weight. */
   firm: [number, number]; keep?: number; weight?: number;
   /** Roughly how far a link may swing from how it lies on the one before (radians): stiff wool never folds. */ most?: number;
+  /** Cloth that hangs: it wants to fall as it was made whichever way its bone turns (a wide sleeve from a wrist, a veil). */ hangs?: boolean;
+  /** How much its drawing turns with each link (1). A skirt is 0.2: its hem is carried to the side but stays level. */ turn?: number;
+  /** Wide cloth drawn flat: it swings across the picture only, so it always shows its broad side (never edge-on, as a sliver),
+   *  and no link turns past `most` from the one before, so its inner edge never runs into itself. */ broad?: boolean;
 }
 const D = 1 / 240;
 export class Chain {
   p: V3[] = []; private v: V3[] = []; private seg: V3[]; private len: number[]; private past = -1;
-  /** His own will: added turns of each link (radians round z then x), a flick of the tail or an ear's twitch. */
+  /** His own will: how far each link is turned from how it was made (radians round z then x; each its own, not added to the one before), a flick of the tail or an ear's twitch, a cloth folded right over. */
   bend: [number, number][] = [];
   /** Each link as a bone (turn, and the joint it starts from), for a drawing bound to it. */
   m: Mat[] = [];
@@ -39,7 +43,8 @@ export class Chain {
     const m = this.frame(a, b, k), n = this.seg.length, keep = this.s.keep ?? 0.32, G = this.s.weight ?? 0, most = this.s.most ?? 1e3;
     this.p[0] = this.root(m);
     // (R: the turn of the link before, from how it was made to how it lies now)
-    let R = [m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8]];
+    let R = this.s.hangs ? [1, 0, 0, 0, 1, 0, 0, 0, 1] : [m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8]];
+    let flat = 0;
     for (let i = 1; i < n; i++) {
       const s = this.seg[i], w = this.bend[i], o = this.p[i - 1], L = this.len[i];
       let q: V3 = [s[0], s[1], s[2]];
@@ -50,11 +55,20 @@ export class Chain {
       const f = (this.s.firm[0] + (this.s.firm[1] - this.s.firm[0]) * u) * Math.min(3, Math.sqrt(1 + 3 * (off / most) ** 2));
       const old = [p[0], p[1], p[2]];
       for (let r = 0; r < 3; r++) { v[r] += (f * f * (want[r] - p[r]) - 2 * keep * f * v[r] + (r === 1 ? G : 0)) * h; p[r] += v[r] * h; }
+      if (this.s.broad) {
+        const by = Math.atan2(s[1], s[0]) + (i === 1 ? Math.atan2(m[3], m[0]) : flat), g = Math.atan2(p[1] - o[1], p[0] - o[0]) - by, turn = Math.max(-most, Math.min(most, g - 2 * Math.PI * Math.round(g / (2 * Math.PI)))), wide = Math.hypot(s[0], s[1]), c = Math.cos(by + turn), d = Math.sin(by + turn);
+        p[0] = o[0] + c * wide; p[1] = o[1] + d * wide; p[2] = o[2] + s[2]; for (let r = 0; r < 3; r++) v[r] = (p[r] - old[r]) / h;
+        flat = by + turn - Math.atan2(s[1], s[0]); const e = Math.cos(flat), f2 = Math.sin(flat); R = [e, -f2, 0, f2, e, 0, 0, 0, 1]; this.m[i - 1].set([...R, o[0], o[1], o[2]]);
+        continue;
+      }
       // its length never changes, and its speed is what it really moved
       const d = [p[0] - o[0], p[1] - o[1], p[2] - o[2]], l = Math.hypot(d[0], d[1], d[2]) || 1;
       for (let r = 0; r < 3; r++) { p[r] = o[r] + (d[r] / l) * L; v[r] = (p[r] - old[r]) / h; }
       R = turnTo(R, q, [d[0] / l, d[1] / l, d[2] / l]);
-      const M = this.m[i - 1]; for (let r = 0; r < 9; r++) M[r] = R[r]; M[9] = o[0]; M[10] = o[1]; M[11] = o[2];
+      const M = this.m[i - 1]; for (let r = 0; r < 9; r++) M[r] = R[r];
+      if (w) { const c = Math.cos(w[0]), d = Math.sin(w[0]), e = Math.cos(w[1]), f = Math.sin(w[1]); for (let r = 0; r < 9; r += 3) { const x = R[r], y = R[r + 1] * e + R[r + 2] * f; M[r] = x * c + y * d; M[r + 1] = y * c - x * d; M[r + 2] = R[r + 2] * e - R[r + 1] * f; } } // (the drawing turns with its will)
+      if (this.s.turn !== undefined) { const g = Math.atan2(M[3], M[0]) * this.s.turn, c = Math.cos(g), d = Math.sin(g); M.set([c, -d, 0, d, c, 0, 0, 0, 1]); }
+      M[9] = o[0]; M[10] = o[1]; M[11] = o[2];
     }
   }
 }

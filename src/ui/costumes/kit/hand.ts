@@ -11,7 +11,7 @@ export interface Shape {
   /** Forefinger to little finger. */ F: [Finger, Finger, Finger, Finger]; /** Where the fingers begin; how far they bend and from where; how much thinner their tips are. */ from: number; curl: number; bend: number; thin: number;
   /** Each finger's own bend on top of that: a pointing hand. */ each?: [number, number, number, number];
   /** The back of the hand between the two sides of the wrist, along the little finger's side and back along the thumb's. */ palm: P2[]; wrist: [number, number, number];
-  thumb: [P2, P2, P2, P2]; tw: [number, number]; /** The thumb lies over the fingers. */ over?: boolean; /** Without a thumb to be seen (behind the hip): 0..1 of it. */ web: number;
+  thumb: [P2, P2, P2, P2]; tw: [number, number]; /** The thumb lies over the fingers. */ over?: boolean; /** The thumb is on the other side of what it holds (a brim, a tray): drawn with what is behind that. */ behind?: boolean; /** Without a thumb to be seen (behind the hip): 0..1 of it. */ web: number;
   /** How strongly it presses on what it lies on: that is darker round the fingers. */ press: number; shade: [number, number]; under: [number, number, number, number, number];
 }
 const PALM: P2[] = [[-6, -12.4], [3, -14.6], [8, -8], [9, 2], [7, 11.4], [-2, 13.4], [-9, 10.6]];
@@ -40,7 +40,7 @@ function deep<T>(a: T, b: T, u: number): T {
 }
 /** The hand on its way from one shape to another. */
 export function between(a: Shape, b: Shape, u: number): Shape {
-  const o = {} as Record<string, unknown>, Z = [0, 0, 0, 0]; for (const k of Object.keys({ ...a, ...b }) as (keyof Shape)[]) o[k] = k === 'over' ? (u < 0.5 ? a.over : b.over) : k === 'each' ? deep(a.each ?? Z, b.each ?? Z, u) : deep(a[k], b[k], u);
+  const o = {} as Record<string, unknown>, Z = [0, 0, 0, 0]; for (const k of Object.keys({ ...a, ...b }) as (keyof Shape)[]) o[k] = k === 'over' || k === 'behind' ? (u < 0.5 ? a[k] : b[k]) : k === 'each' ? deep(a.each ?? Z, b.each ?? Z, u) : deep(a[k], b[k], u);
   return o as unknown as Shape;
 }
 
@@ -50,8 +50,9 @@ export interface HandArt { /** What is behind something it holds; what closes ov
 export function handArt(S: Shape, w: P2, wr: number, skin: number | Tone, side: -1 | 1, k = 0.94, press = '#7A2A20'): HandArt {
   const t: Tone = typeof skin === 'number' ? { c: COSTUME_KIT.skin[skin][0], sh: COSTUME_KIT.skin[skin][1], op: 0.85 } : skin, ang = wr - S.tilt * side, at: P2 = [w[0] + Math.cos(wr) * S.out[0] + Math.cos(ang) * S.out[1], w[1] + Math.sin(wr) * S.out[0] + Math.sin(ang) * S.out[1]];
   const c = Math.cos(ang), s = Math.sin(ang), T = (x: number, y: number): P2 => [at[0] + (x * c + y * side * s) * k, at[1] + (x * s - y * side * c) * k];
-  const off = -S.tilt, wx = -13 - 15 * Math.cos(off), wy = -15 * Math.sin(off), nx = -Math.sin(off), ny = Math.cos(off), W = (q: number, u = 1): P2 => T(-13 + (wx + 13) * u + nx * q, wy * u + ny * q), [w0, w1, wu] = S.wrist;
-  const back = curve([W(-w0), W(-w1, wu), ...S.palm.map((p) => T(...p)), W(w1, wu), W(w0)], true);
+  // (its wrist goes 11 further back into the sleeve than is seen of it: bent, or under a cuff cut in points, no gap opens)
+  const off = -S.tilt, wx = -13 - 26 * Math.cos(off), wy = -26 * Math.sin(off), nx = -Math.sin(off), ny = Math.cos(off), W = (q: number, u = 1): P2 => T(-13 + (wx + 13) * u + nx * q, wy * u + ny * q), [w0, w1, wu] = S.wrist;
+  const back = curve([W(-w0), W(-w1, wu * 0.58), ...S.palm.map((p) => T(...p)), W(w1, wu * 0.58), W(w0)], true);
   const on = (i: number, u: number, x = 0): P2 => { const [y, l, a] = S.F[i], b = a - (S.curl + (S.each?.[i] ?? 0)) * Math.max(0, u - S.bend); return T(S.from + l * u * Math.cos(b) + x * Math.sin(b), y + l * u * Math.sin(b) - x * Math.cos(b)); };
   const f = S.F.map((g, i) => rope(Array.from({ length: 13 }, (_, j) => on(i, j / 12)), Array.from({ length: 13 }, (_, j) => (g[3] - S.thin * (j / 12)) * k)));
   const TP = soften(S.thumb.map((p) => T(...p)), 7), m = TP.length - 1, thumb = rope(TP, TP.map((_, i) => lp(S.tw[0], S.tw[1], i / m) * k));
@@ -59,6 +60,9 @@ export function handArt(S: Shape, w: P2, wr: number, skin: number | Tone, side: 
   const [a, b, c1, d, uw] = S.under, under = S.F.slice(0, 3).map((g, i) => leaf(soften([on(i, a, g[3] * 0.68), on(i, b, g[3] * 0.85), on(i, c1, g[3] * 0.92), on(i, d, g[3] * 0.8)], 8), uw * k));
   const web = S.web > 0.05 ? [leaf(soften([T(14, 17.4), T(6, 15.8), T(0, 12.6), T(-4, 8)], 8), 5.4 * k * S.web)] : [], o = { dx: S.shade[0] * k, dy: S.shade[1] * k };
   const pressed = S.press > 0.03 ? fill(f.map((q) => shiftD(q, -0.4 * k, 3 * k)).join(''), press, ` fill-opacity="${Math.round(S.press * 34) / 100}"`) : '';
-  if (S.over) return { back: mass([back], t, o), front: pressed + mass([back, ...f], t, { ...o, cast: [...under, shiftD(thumb, 1 * k, 2.6 * k)] }) + mass([thumb], t, o), d: [back, ...f, thumb], at };
-  return { back: '', front: pressed + mass([thumb, back, ...f], t, { ...o, cast: [...under, ...web] }), d: [thumb, back, ...f], at };
+  // (drawn with a line round it, its fingers are told apart by lines too: thick between the tips, out to nothing at the knuckles)
+  const marks = t.ink ? fill(S.F.slice(0, 3).map((g, i) => leaf(soften([on(i, 0.97, g[3] * 1.02), on(i, 0.6, g[3] * 1.06), on(i, 0.1, g[3] * 0.96)], 8), 2.1 * k)).join(''), t.ink) : '';
+  if (S.over) return { back: mass([back], t, o), front: pressed + mass([back, ...f], t, { ...o, marks, cast: [...under, shiftD(thumb, 1 * k, 2.6 * k)] }) + mass([thumb], t, o), d: [back, ...f, thumb], at };
+  if (S.behind) return { back: mass([thumb, back], t, o), front: pressed + mass([back, ...f], t, { ...o, marks, cast: under }), d: [thumb, back, ...f], at };
+  return { back: '', front: pressed + mass([thumb, back, ...f], t, { ...o, marks, cast: [...under, ...web] }), d: [thumb, back, ...f], at };
 }

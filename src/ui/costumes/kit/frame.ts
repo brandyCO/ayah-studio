@@ -34,7 +34,7 @@ export const near = (x: number, to: number) => x + 360 * Math.round((to - x) / 3
 export const BODY = ['pelvis', 'waist', 'chest', 'neck', 'head', 'hip0', 'knee0', 'foot0', 'hip1', 'knee1', 'foot1', 'fore0', 'hand0', 'fore1', 'hand1', 'floor', 'sole0', 'sole1', 'ball0', 'ball1', 'cuff0', 'cuff1', 'upper0', 'upper1', 'world'];
 
 export class Frame {
-  view: View; /** The head as drawn, from its first side to its last (each this much further round than the first: `turns`), and the turns at which one gives way to the next. */ heads: View[]; turns: number[]; swaps: number[];
+  view: View; /** The head as it is turned in the stance. */ home: View; /** The head as drawn, from its first side to its last (`turns`: how much further to the right each is than the stance's own; the first may be to the left of it, below 0), and the turns at which one gives way to the next. */ heads: View[]; turns: number[]; swaps: number[];
   k: number; /** The floor. */ ground: number; pose: SuitPose;
   /** Each sleeve: shoulder, elbow, wrist. */ arms: V3[][]; hip: V3[]; knee: V3[]; ankle: V3[]; /** The ball of the foot, and which way it points. */ toe: V3[]; way: V3[];
   pelvis: V3; waist: V3; chest: V3; neck: V3; head: V3 = [0, 56, 0]; /** Where the head sits on the neck. */ seat: V3; tilt: number;
@@ -43,13 +43,13 @@ export class Frame {
   bones: string[] = [...BODY]; rests: Record<string, V3>;
   constructor(public stance: Stance, turns = [0, 32], swaps?: number[], public reach = 15) {
     const H = (this.pose = stance.pose), k = (this.k = stance.kid ? 0.817 : 1), v = (this.view = new View(stance.deg, H.post)); this.ground = stance.kid ? 183 : 216;
-    this.turns = turns; this.heads = turns.map((t) => new View(stance.deg + (H.head?.turn ?? 0) + t)); this.swaps = swaps ?? turns.slice(1).map((t, i) => (t + turns[i]) / 2);
+    this.turns = turns; this.home = new View(stance.deg + (H.head?.turn ?? 0)); this.heads = turns.map((t) => new View(stance.deg + (H.head?.turn ?? 0) + t)); this.swaps = swaps ?? turns.slice(1).map((t, i) => (t + turns[i]) / 2);
     this.near = stance.deg < 0 ? 1 : 0; this.far = this.near ? 0 : 1;
     const s = (y: number) => flat(this.body([0, y, 0])[0]), leg = (i: number, j: number) => flat(this.body(H.legs[i][j])[0]), [p, w, c, n] = stance.spine ?? [146, 126, 100, 66], ball = stance.ball ?? 17, G = 214;
     this.pelvis = s(p); this.waist = s(w); this.chest = s(c); this.neck = s(n);
     this.seat = [(H.head?.x ?? 0) + v.stand(56)[0] * v.c * k, 56 + (H.head?.y ?? 0), 0]; this.tilt = H.head?.tilt ?? 0;
     this.hip = [leg(0, 0), leg(1, 0)]; this.knee = [leg(0, 1), leg(1, 1)]; this.ankle = [leg(0, 2), leg(1, 2)];
-    this.arms = [0, 1].map((i) => { const { s, e, h } = H.arms[i], l = Math.hypot(h[0] - e[0], h[1] - e[1], h[2] - e[2]), q = 1 - reach / l; return this.body(s, e, [0, 1, 2].map((j) => e[j] + (h[j] - e[j]) * q) as P3).map(flat); });
+    this.arms = [0, 1].map((i) => this.body(H.arms[i].s, H.arms[i].e, this.wrist(i as 0 | 1)).map(flat));
     const yaw = [0, 1].map((i) => (i ? 1 : -1) * (H.feet?.[i].yaw ?? 10) * D);
     this.toe = yaw.map((y, i): V3 => { const a = H.legs[i][2]; return this.body([a[0] + Math.sin(y) * ball, G, a[2] + Math.cos(y) * ball])[0]; });
     this.way = yaw.map((y): V3 => { const q: P3 = [Math.sin(y), 0, Math.cos(y)]; return [v.x(q), 0, v.z(q)]; });
@@ -57,10 +57,12 @@ export class Frame {
     this.rests = { pelvis: this.pelvis, waist: this.waist, chest: this.chest, neck: this.neck, head: this.head, hip0: this.hip[0], knee0: this.knee[0], foot0: this.toe[0], hip1: this.hip[1], knee1: this.knee[1], foot1: this.toe[1],
       fore0: A[0][2], hand0: A[0][2], fore1: A[1][2], hand1: A[1][2], floor: [this.pelvis[0], this.ground, 0], sole0: sole(0), sole1: sole(1), ball0: this.toe[0], ball1: this.toe[1], cuff0: this.ankle[0], cuff1: this.ankle[1], upper0: A[0][0], upper1: A[1][0], world: [0, this.ground, 0] };
   }
+  /** Where a sleeve ends. */
+  wrist(i: 0 | 1): P3 { const { e, h } = this.pose.arms[i], q = 1 - this.reach / Math.hypot(h[0] - e[0], h[1] - e[1], h[2] - e[2]); return [0, 1, 2].map((j) => e[j] + (h[j] - e[j]) * q) as P3; }
   /** Places on the body as seen (a child's smaller), with their depth. */
   body(...q: P3[]): V3[] { const k = this.k; return q.map((p) => { const [x, y] = this.view.at(p); return [x * k, 52 + (y - 52) * k, this.view.z(p) * k]; }); }
-  /** Places on the head, in its first drawing. */
-  inHead(...q: P3[]): V3[] { const v = this.heads[0]; return q.map((p) => { const [x, y] = v.at(p); return [x, y, v.z(p)]; }); }
+  /** Places on the head, as it is turned in the stance. */
+  inHead(...q: P3[]): V3[] { const v = this.home; return q.map((p) => { const [x, y] = v.at(p); return [x, y, v.z(p)]; }); }
   /** Which drawing of the head shows at a turn. */
   drawing(hy: number) { let i = 0; while (i < this.swaps.length && hy > this.swaps[i]) i++; return i; }
   hang(chains: Record<string, Hang>, own: Record<string, { on: string; at: V3 }>) {
@@ -79,6 +81,11 @@ export class Frame {
   leg = (i: number, x: number, y: number): Weights => {
     const h = this.hip[i], k = this.knee[i], u = this.k, top = h[1] - 6 * u, side = i ? 1 : -1, edge = i === this.near ? soft(((x - h[0]) * side + 34 * u - Math.max(0, top + 18 * u - y) * 1.6) / (22 * u)) : 1, into = soft((y - top) / (26 * u)) * edge, shin = soft((y - k[1] + 11 * u) / (22 * u));
     return [...this.trunk(y).map(([b, w]): [string, number] => [b, w * (1 - into)]), [`hip${i}`, into * (1 - shin)], [`knee${i}`, into * shin]];
+  };
+  /** A wide trouser leg, a picture of its own: hung from the hips, gathered at the ankle, only its middle pushed out by the knee, so its cloth stays round however he bends. Short fat legs go the same way with little `push` (0.26): no corner shows at the knee or the ankle however low he goes. */
+  bag = (i: number, push = 0.62, over = 12) => (p: V3): Weights => {
+    const top = this.hip[i][1] - over * this.k, u = soft((p[1] - top) / (this.ankle[i][1] - top)), m = push * Math.sin(Math.PI * u);
+    return [...this.trunk(p[1]).map(([b, w]): [string, number] => [b, w * (1 - u) * (1 - m)]), [`cuff${i}`, u * (1 - m)], [`hip${i}`, m / 2], [`knee${i}`, m / 2]];
   };
   /** A foot: its heel and its toes, parted at the ball. */
   foot = (i: number) => (p: V3): Weights => { const w = this.way[i], b = this.toe[i], k = soft(((p[0] - b[0]) * w[0] + (p[2] - b[2]) * w[2] + 7) / 13); return [[`foot${i}`, 1 - k], [`ball${i}`, k]]; };
@@ -117,6 +124,21 @@ export function turned(roll: number, yaw = 0, pitch = 0): number[] {
 }
 /** A turn that also makes its part wider and taller. */
 export const grown = (R: number[], w: number, h: number) => R.map((x, i) => x * (i % 3 === 1 ? h : w));
+/** A petal, a lock of hair, a flap seen as it folds over: drawn out or shut along its own way `deg` (`k` 1: as it is drawn, 0: seen
+ *  from its end, -1: folded right over), a little wider in between (`wide`), then turned by `roll`. Two pictures of it take
+ *  turns where `k` passes 0 and it has no length: one lying behind, one in front (see the lion's mane). */
+export const folded = (deg: number, k: number, wide = 1, roll = 0) => { const c = Math.cos(deg * D), s = Math.sin(deg * D), a = k - 1, b = wide - 1; return mul(turned(roll), [1 + a * c * c + b * s * s, (a - b) * c * s, 0, (a - b) * c * s, 1 + a * s * s + b * c * c, 0, 0, 0, 1]); };
+const RINGS = new WeakMap<object, { now: number; r: number[][] }>();
+/** Rings of hair, petals or leaves that hang on behind what carries them, each on a spring of its own. `on`: where it is now
+ *  (x, y, degrees); `stiff`: one a ring, about 15 (heavy) to 25 (light); `most`: the farthest each of the three may stay
+ *  behind. Gives how far each ring is behind. `key`: an object of this costume's own (its chains). */
+export function trailing(key: object, now: number, on: [number, number, number], stiff: number[], most: [number, number, number] = [20, 20, 15]): number[][] {
+  const start = () => stiff.map(() => [...on, 0, 0, 0]), m = RINGS.get(key) ?? { now, r: start() }, dt = now - m.now;
+  if (dt < 0 || dt > 0.2) m.r = start();
+  else for (let n = Math.ceil(dt * 240), h = dt / (n || 1); n > 0; n--) m.r.forEach((r, j) => { for (let k = 0; k < 3; k++) { r[k + 3] += ((on[k] - r[k]) * stiff[j] ** 2 - r[k + 3] * stiff[j] * 0.72) * h; r[k] += r[k + 3] * h; } });
+  m.now = now; RINGS.set(key, m);
+  return m.r.map((r) => on.map((x, k) => most[k] * Math.tanh((r[k] - x) / most[k])));
+}
 /** A limb's bone: from the way it was drawn (a to b) to where it lies now, longer or shorter with it. */
 export function limb(a: V3, b: V3, A: V3, B: V3): Mat {
   const r = Math.atan2(b[1] - a[1], b[0] - a[0]), q = Math.atan2(B[1] - A[1], B[0] - A[0]), k = Math.hypot(B[0] - A[0], B[1] - A[1]) / (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1), c = Math.cos(r), s = Math.sin(r), e = Math.max(0.5, k) - 1;

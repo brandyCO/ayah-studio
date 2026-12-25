@@ -3,7 +3,8 @@
 // __at(t) one frame, __sheet(times, per), __time(n) the cost of a frame. docs/costume-recipe.md says how it is used.
 import { setAnime, setClean, type Fig } from '../src/ui/figure';
 import { costume, filmOf, wear } from '../src/ui/costumes/kit/all';
-import { lay, laid, see, shows } from '../src/ui/rig/mesh';
+import { lay, laid, see, shows, solid } from '../src/ui/rig/mesh';
+import { passes, rgb } from '../src/ui/rig/flat';
 import { Player } from '../src/ui/rig/film';
 import { pack } from '../src/ui/rig/pack';
 import { Painter, texture } from '../src/ui/rig/webgl';
@@ -21,19 +22,29 @@ for (const p of D.parts) for (const c of [p.pic, p.kind === 'strip' ? p.other : 
 const drawMs = performance.now() - t0 - cutMs, at = D.parts.map(laid), view = (M: typeof mover.moved) => see(M, D.rests, 1, 0, seen); let seen: ReturnType<typeof see> | undefined;
 const film = filmOf(suit), player = new Player(film);
 const hide = new Set((q.get('hide') ?? '').split(',')), only = q.get('only')?.split(',');
+const flat = cos.flat?.map(rgb);
 function draw(t: number, k: number, x: number, y: number) {
   const M = q.get('film') ? player.to(t) : (seen = view(mover.to(t)));
   D.parts.forEach((p, i) => {
     if (!shows(p, M.p) || hide.has(p.name) || (only && !only.includes(p.name))) return;
-    lay(p, M, at[i]); brush.begin(k, x, y);
-    brush.part(p, pics.get(p.pic.svg)!, at[i], at[i].a, 1, p.kind === 'strip' ? p.shade?.tint : undefined);
-    if (p.kind === 'strip' && p.other) brush.part(p, pics.get(p.other.svg)!, at[i], at[i].b!, 1);
+    lay(p, M, at[i]);
   });
+  for (const s of passes(M.p, flat)) {
+    brush.begin(k, x + s.dx * k, y); brush.between(k, y, s.from, s.to); let whole = true;
+    D.parts.forEach((p, i) => {
+      if (!shows(p, M.p) || hide.has(p.name) || (only && !only.includes(p.name))) return;
+      const tint = p.plain ? undefined : s.tint;
+      if (s.cut !== undefined && whole !== !!p.plain) { whole = !!p.plain; brush.between(k, y, s.from, whole ? s.to : s.cut); }
+      brush.part(p, pics.get(p.pic.svg)!, at[i], at[i].a, solid(p, M.p), tint ?? (p.kind === 'strip' ? p.shade?.tint : undefined));
+      if (p.kind === 'strip' && p.other) brush.part(p, pics.get(p.other.svg)!, at[i], at[i].b!, solid(p, M.p), tint);
+    });
+  }
+  brush.between(k, y);
 }
 const bg = (q.get('bg') ?? paper).match(/../g)?.map((h) => parseInt(h, 16) / 255) as [number, number, number] | undefined; // (`&bg=`: a colour)
 const size = (w: number, h: number) => { cv.width = w; cv.height = h; };
 const w = window as unknown as Record<string, unknown>;
-w.__at = (t: number) => { if (cv.width !== W * KK) size(W * KK, H * KK); brush.begin(KK, 0, 0, bg ?? [1, 1, 1]); draw(t, KK, X0 * KK, Y0 * KK); };
+w.__at = (t: number) => { if (cv.width !== Math.round(W * KK) || cv.height !== Math.round(H * KK)) size(Math.round(W * KK), Math.round(H * KK)); brush.begin(KK, 0, 0, bg ?? [1, 1, 1]); draw(t, KK, X0 * KK, Y0 * KK); };
 w.__sheet = (ts: number[], per: number) => { size(per * W * KK, Math.ceil(ts.length / per) * H * KK); brush.begin(KK, 0, 0, [1, 1, 1]); ts.forEach((t, i) => draw(t, KK, ((i % per) * W + X0) * KK, (Math.floor(i / per) * H + Y0) * KK)); };
 w.__time = (n: number) => { let a = performance.now(); mover.to(0); for (let i = 1; i <= n; i++) mover.to(i / 60); const solveMs = (performance.now() - a) / n; a = performance.now(); for (let i = 0; i < n; i++) { const M = view(mover.moved); D.parts.forEach((p, j) => lay(p, M, at[j])); }; return { solveMs, layMs: (performance.now() - a) / n, parts: D.parts.length, points: at.reduce((s, q) => s + q.a.length, 0), megapixels: +(px / 1e6).toFixed(2), cutMs: Math.round(cutMs), drawMs: Math.round(drawMs) }; };
 w.__film = film;

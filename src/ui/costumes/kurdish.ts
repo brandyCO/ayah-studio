@@ -7,11 +7,11 @@ import { CREAM_CLOTH, GOLD, HEAD_D, behindBody, bloom, cuffHand, headOf, headSha
 
 export interface Cloth { /** The jacket, the trousers, the dress; its trims a step deeper; the sleeves a step lighter. */ suit: Tone; suitD: string; sleeve: Tone; sash: Tone; petals: string[]; stitch: string }
 export const KURD: Record<string, Cloth> = {
-  blue: { suit: { c: '#3765AE', sh: '#1D1C66', op: 0.36 }, suitD: '#264A8C', sleeve: { c: '#4A80CC', sh: '#1D1C72', op: 0.34 }, sash: { c: '#C93A4B', sh: '#4E0C3A', op: 0.36 }, petals: ['#FFD166', '#FFF3DC', '#7FC4A5'], stitch: '#F1C65B' },
+  blue: { suit: { c: '#356BC0', sh: '#1B1A66', op: 0.44, hi: '#5F93DE' }, suitD: '#264A8C', sleeve: { c: '#4F8BDB', sh: '#1D1C78', op: 0.42, hi: '#86B8F2' }, sash: { c: '#D83F4E', sh: '#560C3C', op: 0.44, hi: '#F2707A' }, petals: ['#FFD166', '#FFF3DC', '#7FC4A5'], stitch: '#F1C65B' },
   olive: { suit: { c: '#6F8F4A', sh: '#1E3A3A', op: 0.36 }, suitD: '#53703A', sleeve: { c: '#8AAA5C', sh: '#1E3A3A', op: 0.34 }, sash: { c: '#E0892F', sh: '#6B1F1A', op: 0.34 }, petals: ['#FFF3DC', '#8E2F3C', '#FFE08A'], stitch: '#F6D77A' },
   cocoa: { suit: { c: '#A4633F', sh: '#3E0F30', op: 0.34 }, suitD: '#80492F', sleeve: { c: '#BF7B52', sh: '#3E0F30', op: 0.32 }, sash: { c: '#1F8A83', sh: '#0B2A50', op: 0.36 }, petals: ['#FFD166', '#FFF3DC', '#F2796B'], stitch: '#FFD98A' },
 };
-const SHOE: Tone = { c: '#FFFBF2', sh: '#C77F86', op: 0.3 }, SOLE: Tone = { c: '#B9742A', sh: '#5E1F14', op: 0.4 }, CHECK = '#26345F';
+export const SHOE: Tone = { c: '#FFFBF2', sh: '#C77F86', op: 0.3 }; export const SOLE: Tone = { c: '#B9742A', sh: '#5E1F14', op: 0.4 }; export const CHECK = '#26345F';
 
 export interface KurdPose extends StandPose {
   xp?: Xp; arms?: [Limb, Limb]; look?: Cloth;
@@ -22,19 +22,19 @@ export interface KurdPose extends StandPose {
   /** Each foot moved from where it stands (his right, his left), and how far its toes turn out (degrees). */
   feet?: [P3, P3]; toes?: [number, number];
   /** The turban sat askew: moved, turned (degrees), larger. */
-  hat?: { x?: number; y?: number; r?: number; k?: number };
+  hat?: { x?: number; y?: number; r?: number; k?: number; /** Without its hanging end. */ bare?: boolean };
 }
 export const KURD_REST: [Limb, Limb] = [
   { s: [-42, 85, 0], e: [-68, 116, -2], h: [-73, 152, 14] },
   { s: [42, 85, 0], e: [77, 112, -2], h: [47, 124, 43], hand: 'hip' },
 ];
 const n = (x: number) => Math.round(x * 100) / 100;
-const TORSO = new Lathe([[52, 31, 27], [63, 44, 37], [77, 54, 44], [93, 54, 44], [110, 51, 42], [126, 49, 41], [142, 49, 41]]);
-const SASH = new Lathe([[106, 53, 44.5], [113, 56.5, 47.5], [124, 57.5, 48.5], [134, 56, 47.5], [140, 53, 45]]);
+export const TORSO = new Lathe([[52, 31, 27], [63, 44, 37], [77, 54, 44], [93, 54, 44], [110, 51, 42], [126, 49, 41], [142, 49, 41]]);
+export const SASH = new Lathe([[106, 53, 44.5], [113, 56.5, 47.5], [124, 57.5, 48.5], [134, 56, 47.5], [140, 53, 45]]);
 /** The jacket's edge a hair wider: what is cut from it leaves no thread. */
 const SLEEVE: [number, number, number] = [20, 17.5, 15];
 /** A trouser leg: gathered at the waist and the ankle, its bell filling with air (`puff`) and trailing (`sway`). */
-const legOf = (d: number, [X, Y, Z]: P3, puff: number, sway: number) => new Lathe(([[122, 27, 38, d * 28, 0], [140, 36, 44, d * 30, 0], [158, 41, 47, d * 33, 0], [174, 40.5, 44, d * 34.5, 0], [186, 35, 37, d * 35, 1], [194, 26, 28, d * 35, 2], [199, 20, 22, d * 35, 2]] as [number, number, number, number, number][])
+export const legOf = (d: number, [X, Y, Z]: P3, puff: number, sway: number) => new Lathe(([[108, 8, 20, d * 24, 0], [122, 22, 36, d * 27, 0], [140, 36, 44, d * 30, 0], [158, 41, 47, d * 33, 0], [174, 40.5, 44, d * 34.5, 0], [186, 35, 37, d * 35, 1], [194, 26, 28, d * 35, 2], [199, 20, 22, d * 35, 2]] as [number, number, number, number, number][])
   .map(([y, a, b, x, z]) => { const k = Math.min(1, Math.max(0, (y - 126) / 70)), bell = Math.sin(Math.PI * Math.min(1, Math.max(0, (y - 122) / 78))) ** 0.8; return [y + Y * k - puff * 5 * bell * (y > 150 ? 1 : 0), a * (1 + puff * 0.24 * bell), b * (1 + puff * 0.2 * bell), x + X * k + d * puff * 5 * bell + sway * bell, z + Z * k]; }));
 
 export function kurdish(f: Fig, deg: number, o: KurdPose = {}): string {
@@ -111,7 +111,7 @@ export function kurdish(f: Fig, deg: number, o: KurdPose = {}): string {
 
 /** The turban: a long checked cloth wound round the head turn over turn, each turn its own soft roll, the last crossing
  *  over the brow, its fringed end hanging behind one ear. */
-function turban(v: View, swing: number, L: Cloth, hat: KurdPose['hat'] = {}): { back: string; front: string; edge: string } {
+export function turban(v: View, swing: number, L: Cloth, hat: KurdPose['hat'] = {}): { back: string; front: string; edge: string } {
   const E = (y: number, r: P3, pitch: number, rl: number) => new Egg([0, y, -2], r, pitch, 0, rl), CL = CREAM_CLOTH;
   const check = (e: Egg, lats: number[], k: number, m: number) => lats.map((lat, j) => Array.from({ length: m }, (_, i) => {
     const a = ((i + (j % 2) * 0.5) * 2 * Math.PI) / m, c = Math.sqrt(1 - lat * lat), q: P3 = [c * Math.sin(a), -lat, c * Math.cos(a)];
@@ -133,5 +133,5 @@ function turban(v: View, swing: number, L: Cloth, hat: KurdPose['hat'] = {}): { 
   const tail = line([-0.8, -0.27, 0.27, 0.8].map((e) => { const p = Q(1, e); return `M${n(p[0])},${n(p[1])}l${n(swing * 4)},8`; }).join(''), CHECK, 4.2)
     + mass([d], CL, { dx: -3.4, dy: -2, cast: [shift(D(brow), 0, 6)], over: fill([[0.42, -0.45], [0.42, 0.5], [0.56, 0.02], [0.7, -0.45], [0.7, 0.5]].map(([t, e]) => dia(t, e, 4.6)).join(''), CHECK) + line(`M${Q(0.88, -1.2).map(n).join(',')}L${Q(0.88, 1.2).map(n).join(',')}`, L.sash.c, 4.4) });
   const h = hat, tf = h.x || h.y || h.r || h.k ? ` transform="translate(${n(h.x ?? 0)} ${n(h.y ?? 0)}) rotate(${n(h.r ?? 0)} 0 -34) translate(0 -34) scale(${n(h.k ?? 1)}) translate(0 34)"` : '', G = (s: string) => (s && tf ? `<g${tf}>${s}</g>` : s);
-  return { back: z < 0 ? G(tail) : '', front: G((z >= 0 ? tail : '') + front), edge: G([brow, one, two].map((e) => fill(D(e), '#000')).join('')) };
+  const end = hat?.bare ? '' : tail; return { back: z < 0 ? G(end) : '', front: G((z >= 0 ? end : '') + front), edge: G([brow, one, two].map((e) => fill(D(e), '#000')).join('')) };
 }

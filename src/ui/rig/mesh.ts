@@ -8,7 +8,7 @@ import type { Mat, V3 } from './skeleton';
 /** A picture: its drawing and the box it fills, in the figure's units. */
 export interface Pic { svg: string; box: [number, number, number, number] }
 export type Weights = [bone: string, share: number][];
-interface Base { name: string; pic: Pic; cols: number; rows: number; /** Seen only while a param has this value (one face of several). */ when?: { by: string; is: number } }
+interface Base { name: string; pic: Pic; cols: number; rows: number; /** A param that says how solid it is (0 gone .. 1): a glow, smoke, a puff of breath. */ fade?: string; /** Seen only while a param has this value (one face of several). */ when?: { by: string; is: number; and?: { by: string; is: number } }; /** Seen while he spins too (param `spin`: which drawing of all of him turned shows, -1 none). */ always?: boolean; /** Keeps its own colours where he is drawn in one flat colour (flat.ts): his shade on the floor. */ plain?: boolean }
 export interface Skin extends Base {
   kind: 'skin'; rest: Float32Array; bone: Uint8Array; share: Float32Array;
   /** Added to its points, as made, times a param: a chest that fills, an iris that looks aside. */
@@ -49,8 +49,10 @@ export const bends = (p: Pick<Strip, 'cols' | 'rows' | 'pic'>, o: Record<string,
   return { by, d };
 });
 
-/** Is a part seen at this moment? */
-export const shows = (p: Part, q: Params) => !p.when || q[p.when.by] === p.when.is;
+/** Is a part seen at this moment? While he spins, one whole drawing of him turned stands for all his parts. */
+/** How solid a part is. */
+export const solid = (p: Part, q: Params) => (p.fade ? Math.max(0, Math.min(1, q[p.fade] ?? 0)) : 1);
+export const shows = (p: Part, q: Params) => solid(p, q) > 0.004 && (!p.when || (q[p.when.by] === p.when.is && (!p.when.and || q[p.when.and.by] === p.when.and.is))) && (p.always || p.when?.by === 'spin' || !(q.spin >= 0));
 /** The points of a part at this moment on the screen (x, y pairs), and how much of each shows. */
 export interface Laid { xy: Float32Array; a: Float32Array; /** `other`'s share at each point. */ b?: Float32Array }
 export const laid = (p: Part): Laid => { const n = (p.cols + 1) * (p.rows + 1); return { xy: new Float32Array(n * 2), a: new Float32Array(n).fill(1), b: p.kind === 'strip' && p.other ? new Float32Array(n) : undefined }; };
@@ -83,8 +85,8 @@ export function lay(p: Part, M: Seen, out: Laid) {
     const turn = D[a] * D[b + 1] - D[a + 1] * D[b], run = Math.hypot(C[b + 2] - C[a + 2], C[b + 3] - C[a + 3]), far = (1.35 * run) / Math.max(1e-4, Math.abs(turn));
     // (lit from the upper left: which of its sides is away from it)
     const lit = -ty * 0.6 + tx * 0.8, H = p.wide?.[k] ?? 0, dark = soft(0.5 - lit * (H ? 12 : 1.5));
-    if (p.wide) { const a = Math.max(0, k - 7) * 2, b = Math.min(m - 1, k + 7) * 2, fold = D[a] * D[b + 1] - D[a + 1] * D[b], q = soft((Math.abs(lit) - 0.05) / 0.4), s = p.band![1] * q,
-      // (no light down in the fold of an elbow)
+    if (p.wide) { const a = Math.max(0, k - 7) * 2, b = Math.min(m - 1, k + 7) * 2, fold = D[a] * D[b + 1] - D[a + 1] * D[b], q = soft((Math.abs(lit) - 0.05) / 0.4), s = p.band![1] * q * (fold * lit > 0 ? 1 - 0.9 * soft(Math.abs(fold) / 0.9) : 1),
+      // (no light down in the fold of an elbow; the shade runs out into it like a crease)
       l = p.band![0] * q * (fold * lit < 0 ? 1 - soft(Math.abs(fold) / 0.5) : 1), up = lit > 0 ? l : s, low = lit > 0 ? s : l; V[0] = -H - 6; V[1] = -H; V[2] = Math.min(0, up - H); V[3] = 0; V[4] = Math.max(0, H - low); V[5] = H; V[6] = H + 6; }
     // (a sleeve that points at us throws no long shade)
     const flat = p.shade ? p.shade.op * (p.shade.on ? M.p[p.shade.on] ?? 0 : 1) * soft((run / ((du * (b - a)) / 2) - 0.3) / 0.35) : 0;

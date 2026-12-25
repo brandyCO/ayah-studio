@@ -10,8 +10,8 @@ const finger = (pts: P2[], w: [number, number]) => { const P = soften(pts, 7), m
 
 /** A hand closed round something thin at `at`: `ang` the way the forearm comes, `ax` the way the thing runs (its far end).
  *  Four fingers come round it one above the other, the thumb lies along it. */
-export function gripHand(at: P2, ang: number, ax: number, skin: number, k = 1): Hand {
-  const t = skinOf(skin), ux = Math.cos(ax), uy = Math.sin(ax), q = -uy * Math.cos(ang) + ux * Math.sin(ang) < 0 ? -1 : 1, px = -uy * q, py = ux * q;
+export function gripHand(at: P2, ang: number, ax: number, skin: number | Tone, k = 1): Hand {
+  const t = typeof skin === 'number' ? skinOf(skin) : skin, ux = Math.cos(ax), uy = Math.sin(ax), q = -uy * Math.cos(ang) + ux * Math.sin(ang) < 0 ? -1 : 1, px = -uy * q, py = ux * q;
   // (a: along the thing, up; b: across it, from the wrist's side to the finger tips)
   const T = (a: number, b: number): P2 => [at[0] + (ux * a + px * b) * k, at[1] + (uy * a + py * b) * k], R = (w: number) => w * k;
   const palm = curve([T(-17, -8), T(-10, -15.5), T(4, -17), T(16, -14), T(19.5, -5), T(15, 4), T(-12, 5), T(-18, 1)], true);

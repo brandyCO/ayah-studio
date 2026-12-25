@@ -38,11 +38,14 @@ export class SuitMover {
   private scene: Scene<string>; private base: Base; private ch: Record<string, Chain> = {}; private still: { pelvis: number[]; chest: number[]; head: number[]; dx: number }; private was: Record<string, Mat> | null = null; private play: Play; private handAt: [number, number][][] = []; private legs: { l1: number; l2: number; side: number }[];
   constructor(c: Costume, public F: Frame, private wait: Clip) {
     const P = (this.play = c.play); this.open = P.open ?? 0; this.loop = P.loop; this.rest = { ...restOf(F), ...(P.base as Record<string, number> | undefined) };
+    for (const k in P.base) if (/^[aubf][01]$/.test(k)) throw new Error(`${c.id}: ${k} is the arm's own channel: give yours another name`);
     // (a channel only its beats speak of starts at nothing)
     for (const b of P.beats) if (b.to !== 'rest') for (const k in b.to) this.rest[k] ??= 0;
-    const beats = P.beats.map((b) => ({ ...b, to: b.to === 'rest' ? this.rest : b.to })) as Beat<string>[], end = { ...this.rest }, from = { ...this.rest };
+    const now = { ...this.rest }, home = (near?: boolean) => { const to = { ...this.rest }; if (near) for (const k of ['a0', 'b0', 'a1', 'b1']) to[k] += 360 * Math.round((now[k] - to[k]) / 360); return to; };
+    const beats = P.beats.map((b) => { const to = b.to === 'rest' ? home(b.near) : b.to; Object.assign(now, to); return { ...b, to }; }) as Beat<string>[], end = { ...this.rest }, from = { ...this.rest };
     for (const b of beats) { Object.assign(end, b.to); if (b.at < this.open) Object.assign(from, b.to); }
-    for (const k in end) if (Math.abs(end[k] - from[k]) > 1e-6) throw new Error(`${c.id}: the scene does not come back: ${k} ${from[k]} -> ${end[k]}`);
+    // (an arm may come home a whole turn on: up on one side of him and down on the other)
+    for (const k in end) if (Math.abs(end[k] - from[k]) > 1e-6 && !(/^[ab][01]$/.test(k) && Math.abs(Math.abs(end[k] - from[k]) - 360) < 1e-6)) throw new Error(`${c.id}: the scene does not come back: ${k} ${from[k]} -> ${end[k]}`);
     this.scene = { loop: P.loop, open: this.open, base: this.rest, beats, lag: { ...LAG, ...P.lag } };
     this.base = baseOf(wait, 28.8, 35.4); const s = this.stands(this.open); this.still = { pelvis: logR(s.R.pelvis), chest: logR(s.R.chest), head: logR(s.R.head), dx: s.dx };
     for (const k in F.chains) this.ch[k] = new Chain(F.chains[k].s, F.homeOf(k));
@@ -65,6 +68,7 @@ export class SuitMover {
   private stands(t: number): Shot { const { from = 29.62, speed = 0.72 } = this.play.unrest ?? {}, W = (u: number) => shot(this.wait, Math.max(0, u), this.base), T = this.clock(t) - this.open, b = W(from + T * speed); return T > this.loop - 1 ? mixShot(b, W(from + (T - this.loop) * speed), soft(T - this.loop + 1)) : b; }
   private breath(t: number) { const p = ((((t * (this.play.breaths ?? 3)) / this.loop) % 1) + 1) % 1; return p < 0.38 ? soft(p / 0.38) : p < 0.46 ? 1 : p < 0.94 ? 1 - soft((p - 0.46) / 0.48) : 0; }
   to(t: number) {
+    if (this.open) t = Math.max(t, 0.012); // (an opening's own values stand from its first beat on, at 0.001: at 0 he would flash up as he stands)
     if (!this.was || t < this.now) { this.was = null; for (const k in this.ch) this.ch[k].reset(); this.now = this.open ? Math.max(0, t - 3) - 1 / 60 : t - 3; this.step(1 / 60); }
     while (this.now < t - 1e-6) this.step(Math.min(1 / 60, t - this.now));
     return this.moved;
@@ -93,7 +97,7 @@ export class SuitMover {
       const an = place(P[`foot${i}`], flat(F.toe[i]), F.ankle[i]), hip = place(P.pelvis, F.pelvis, F.hip[i]), k = joint(hip, an, L.l1, L.l2, L.side);
       P[`cuff${i}`] = mat(lean(0.5), flat(an)); // (a trim stays round the ankle, half with the foot)
       P[`hip${i}`] = limb(F.hip[i], F.knee[i], flat(hip), k); P[`knee${i}`] = limb(F.knee[i], F.ankle[i], k, flat(an));
-      P[`sole${i}`] = mat(grown(turned(0), Math.max(0.05, 1 - 0.022 * Math.max(0, air) - heel * 0.004), 1), [F.rests[`sole${i}`][0] + C[`x${i}`] + C.go, G - 1, 0]);
+      P[`sole${i}`] = mat(((u) => grown(turned(0), u, Math.min(1, u * 2)))(Math.max(0.001, 1 - 0.022 * Math.max(0, air) - Math.abs(heel) * 0.004)), [F.rests[`sole${i}`][0] + C[`x${i}`] + C.go, G - 1, 0]);
     }
     P.floor = mat(grown(turned(0), Math.max(0.2, 1 + C.py * 0.004 - C.up * 0.0045), 1), [F.rests.floor[0] + C.px * 0.5 + C.go, G, 0]); P.world = mat(turned(0), F.rests.world);
     // ---- the arms, from shoulders that move on the chest: drawn from the shoulder out, each part a little after the one before
@@ -101,13 +105,18 @@ export class SuitMover {
     const arm = (i: 0 | 1) => {
       const A = F.arms[i], S = add(place(P.chest, F.chest, A[0]), [0, C[`s${i}`] - br * 0.9, 0]), l1 = C[`u${i}`], l2 = C[`f${i}`], pin = Math.min(1, Math.max(0, C[`pin${i}`])); S[2] = 0;
       let e = at2(S, C[`a${i}`], l1), w = at2(e, C[`b${i}`], l2), hand = C[`b${i}`] + C[`w${i}`] - R[`b${i}`];
-      if (pin > 0.001) { const q = play.pins?.[i], b = q?.on ?? 'waist', M = P[b] ?? set[b] ?? this.was?.[b] ?? P.waist, on = flat(place(M, F.rests[b], q?.at ?? A[2])); w = [mix(w[0], on[0], pin), mix(w[1], on[1], pin), 0]; e = joint(S, w, l1, l2, bentTo(A[0], A[1], A[2])); hand = mix(hand, b === 'waist' ? C.roll + C.bend : Math.atan2(M[3], M[0]) / D, pin); }
+      if (pin > 0.001) {
+        const q = (typeof play.pins === 'function' ? play.pins(t) : play.pins)?.[i], b = q?.on ?? 'waist', M = P[b] ?? set[b] ?? this.was?.[b] ?? P.waist, on = flat(place(M, F.rests[b], q?.at ?? A[2])), side = bentTo(A[0], A[1], A[2]) * (q?.flip ? -1 : 1), free: V3 = w, to = (o: V3) => { w = [mix(free[0], o[0], pin), mix(free[1], o[1], pin), 0]; e = joint(S, w, l1, l2, side); }; to(on);
+        // (what his fingers hold is that far past his wrist, along his forearm; else the hand turns with what it lies on)
+        if (q?.grip) for (let j = 0; j < 3; j++) { const l = Math.hypot(on[0] - e[0], on[1] - e[1]) || 1; to([on[0] - ((on[0] - e[0]) / l) * q.grip, on[1] - ((on[1] - e[1]) / l) * q.grip, 0]); }
+        hand = mix(hand, q?.grip ? near(ang(e, w), C[`b${i}`]) + C[`w${i}`] - R[`b${i}`] : b === 'waist' ? C.roll + C.bend : Math.atan2(M[3], M[0]) / D, pin);
+      }
       const fore = near(ang(e, w), C[`b${i}`]) - R[`b${i}`];
       P[`fore${i}`] = mat(expR([0, 0, fore * D]), w); P[`hand${i}`] = mat(expR([0, 0, hand * D]), w); P[`upper${i}`] = mat(expR([0, 0, (near(ang(S, e), R[`a${i}`]) - R[`a${i}`]) * D]), S); lines[`arm${i}`] = [S, e, w];
     };
     arm(0); arm(1);
     // ---- its own bones go with theirs; what hangs follows, with a little will of its own
-    const was = this.was ?? P, K = this.ch, p: Params = {}, N = { t, C, P, p, K, F, beats, now, breath: br };
+    const was = this.was ?? P, K = this.ch, p: Params = {}, own: Record<string, V3[]> = {}, N = { t, C, P, p, K, F, L: own, beats, now, breath: br };
     const goes = (k: string) => { const q = F.own[k], M = P[q.on]; if (M) P[k] = mat(M, place(M, F.rests[q.on], q.at)); };
     for (const k in F.own) goes(k);
     play.will?.(N);
@@ -118,13 +127,14 @@ export class SuitMover {
     for (const k in F.own) if (!P[k]) { const [c, i] = F.own[k].on.split('.'); P[F.own[k].on] ??= Float64Array.from(K[c].m[+i]); goes(k); }
     this.was = P;
     // ---- the faces and the hands
-    const head = F.drawing(hy), n = since(play.mood, t); let m = this.faces.findIndex((q) => q[0] === n && q[1] === head); if (m < 0) m = this.faces.findIndex((q) => q[1] === head);
-    Object.assign(p, { head, mood: Math.max(0, m), breath: br, hand0: since(this.handAt[0], t), hand1: since(this.handAt[1], t), faceX: C.faceX, faceY: C.faceY, wide: C.wide, chin: C.chin, cheek: C.cheek, brow: C.brow });
+    // (which drawing of the head: by where he has turned it, not by his small sway, or a face could be asked for that was never drawn)
+    const head = F.drawing(this.turn(C.hy)), n = since(play.mood, t); let m = this.faces.findIndex((q) => q[0] === n && q[1] === head); if (m < 0) m = this.faces.findIndex((q) => q[1] === head);
+    Object.assign(p, { head, mood: Math.max(0, m), breath: br, hand0: since(this.handAt[0], t), hand1: since(this.handAt[1], t), faceX: C.faceX, faceY: C.faceY, wide: C.wide, chin: C.chin, cheek: C.cheek, brow: C.brow, spin: -1, low: Math.max(0, P.pelvis[10] - F.pelvis[1]) });
     play.own?.(N);
     // (pressed down over his feet he widens, stretched he narrows)
     const tall = 1 - C.press, w1 = 1 + C.press * 0.7, ox = P.pelvis[9], base = G - C.up, put = (q: ArrayLike<number>): V3 => [ox + (q[0] - ox) * w1, base + (q[1] - base) * tall, q[2]], still = (k: string) => k === 'world' || F.own[k]?.on === 'world';
     const links = Object.keys(F.chains).flatMap((k) => K[k].m), names = [...BODY, ...Object.keys(F.own)], bones = [...names.map((k) => P[k]), ...links].map((m, i) => { const o = (this.out[i] ??= new Float64Array(12)); if (i < names.length && still(names[i])) { o.set(m); return o; } const q = put([m[9], m[10], m[11]]); for (let j = 0; j < 9; j++) o[j] = m[j] * (j < 3 ? w1 : j < 6 ? tall : 1); o[9] = q[0]; o[10] = q[1]; o[11] = q[2]; return o; });
-    for (const l in lines) lines[l] = lines[l].map(put);
+    for (const l in lines) lines[l] = lines[l].map(put); Object.assign(lines, own);
     this.moved = { bones, lines, p };
   }
   private out: Mat[] = [];
