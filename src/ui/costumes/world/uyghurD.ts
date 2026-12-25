@@ -8,7 +8,7 @@ import { HEAD_D, headShade } from '../common';
 import { bareDeep, bareFace } from '../kit/parts';
 import { cuffLine, inkArm } from '../kit/stuff';
 import { COSTUME_KIT } from '../../figure';
-import { type V3 } from '../../rig/skeleton';
+import { mat, type V3 } from '../../rig/skeleton';
 import { deepLathe, HEAD, type Costume, type Face, type Move, type Now, type Piece, type Pose } from '../kit/build';
 import { soft, type Frame, type Stance, type SuitPose } from '../kit/frame';
 import { clothCuff } from '../kit/parts';
@@ -68,7 +68,7 @@ const TURN: Pose = { ...PROUD, hemL: 0, hemR: 0, flare: 0, roll: 14, bend: 0, be
 /** 4, the whirl: a wide bell, arms out, up on her toes. */
 const WHIRL: Pose = { hemL: 0, hemR: 0, w0: 0, w1: 0, s0: 0, s1: 0, a0: 178, b0: 190, u0: 38, f0: 32, a1: 2, b1: -10, u1: 38, f1: 32, roll: -6, bend: -6, bend2: -4, twist: 10, flare: 1, hy: 20, hr: -12, hp: 2, heel0: 8, heel1: 12, x0: -4, x1: 16, y0: 0, y1: -18, px: 0, py: -12, tall: 1.06 };
 /** 5, coaxing: a slight crouch, trunk upright, turned to the side, an open palm held out beside the skirt; the other hand behind her. */
-const COAX: Pose = { hemL: 0, hemR: 0, w0: -16, w1: 0, s0: 0, s1: 0, a0: 128, b0: 150, u0: 38, f0: 32, a1: 60, b1: 110, u1: 30, f1: 24, roll: 0, bend: 0, bend2: 0, twist: 0, flare: 0, hy: -20, hr: 14, hp: -14, heel0: 0, heel1: 0, x0: -10, x1: 10, y0: 0, y1: 0, px: -4, py: CR, tall: 1 };
+const COAX: Pose = { hemL: 0, hemR: 0, w0: -10, w1: 0, s0: 0, s1: 0, a0: 145, b0: 120, u0: 38, f0: 32, a1: 60, b1: 110, u1: 30, f1: 24, roll: 0, bend: 0, bend2: 0, twist: 0, flare: 0, hy: -20, hr: 14, hp: -14, heel0: 0, heel1: 0, x0: -10, x1: 10, y0: 0, y1: 0, px: -4, py: CR, tall: 1 };
 const HOLD = [PROUD, LOOK, TURN, WHIRL, COAX];
 const T0 = 0.6, STEP = 1.2, LOOP = T0 + STEP * HOLD.length + 0.8;
 const beats: Move[] = [{ at: 0, in: 0.01, feel: 'snap', to: 'rest' }, ...HOLD.map((to, i): Move => ({ at: T0 + STEP * i, in: 0.3, feel: 'soft', to })), { at: LOOP - 0.6, in: 0.5, to: 'rest' }];
@@ -95,16 +95,15 @@ function ownBrows(svg: string, mb: [MB, MB] = [[0, 0, 0.5], [0, 0, 0.5]]): strin
   // (the lashes share the brows' colour: the brow on each side is the highest one there)
   const mid = found.reduce((a, q) => a + q.cx, 0) / found.length;
   const pick = [found.filter((q) => q.cx < mid), found.filter((q) => q.cx >= mid)].map((g) => g.sort((a, b) => a.cy - b.cy)[0]).filter((q) => q && q.w > 6);
-  const gone = new Set(pick.map((q) => q.d));
-  const base = svg.replace(re, (all, d: string) => (gone.has(d) ? '' : all));
-  const art = pick.map((q) => {
+  const art = new Map(pick.map((q) => {
     const left = q.cx < mid, [up, tilt, round] = mb[left ? 0 : 1], s = left ? 1 : -1; // (s: towards the nose)
     const L = q.w * 0.78, xo = q.cx - (s * L) / 2, xi = q.cx + (s * L) / 2, yo = q.cy - up + tilt * 0.35, yi = q.cy - up - tilt * 0.65;
     const top = -(2.2 + round * 3.4), th = 2.5, xm = (xo + xi) / 2, ym = (yo + yi) / 2;
     const d = `M${n(xo)},${n(yo)} Q${n(xm)},${n(ym + top * 2 - th)} ${n(xi)},${n(yi)} Q${n(xm)},${n(ym + top * 2 + th * 0.9)} ${n(xo)},${n(yo)}Z`;
-    return `<g${q.tr}><path d="${d}" fill="#5A3826" stroke="#5A3826" stroke-width="0.8" stroke-linejoin="round"/></g>`;
-  }).join('');
-  return base + art;
+    return [q.d, `<g${q.tr}><path d="${d}" fill="#5A3826" stroke="#5A3826" stroke-width="0.8" stroke-linejoin="round"/></g>`] as const;
+  }));
+  // (in place: each brow stays in its own side's group, under that side's warp)
+  return svg.replace(re, (all, d: string) => art.get(d) ?? all);
 }
 /** Pupils slid inside their whites (the turned head keeps them where its turn puts them): `eye` in the face, units. */
 function lookTo(svg: string, eye?: P2): string {
@@ -142,7 +141,7 @@ export const uyghurD: Costume = {
       //  from behind, one peeks in bolder than the rest: the one that comes back first)
       const stack = (side: number, last = 0) => {
         // (front: two slip round the sides, half seen; behind her back: three crept well onto the cloth, the bold one furthest)
-        const P: [number, number, number][] = back ? (side < 0 ? [[132, 150, 0], [180, 116, 1]] : [[212, 126, 0]]) : (side < 0 ? [[58, 152, 0], [70, 108, 0]] : [[34, 148, 0], [42, 108, 0]]);
+        const P: [number, number, number][] = back ? (side < 0 ? [[160, 166, 0], [200, 104, 1]] : [[236, 150, 0]]) : (side < 0 ? [[58, 152, 0], [70, 108, 0]] : [[34, 148, 0], [42, 108, 0]]);
         return P.map(([t, y, b], q) => almond(side * t, y, q === P.length - 1 && last ? 84 + last : 84, 44, b ? BOLD : COOL)).join('');
       };
       const LAYS = [stack(-1) + stack(1), stack(1) + almond(-30, HEM - 54, 80, 48, BOLD), almond(-70, 150, 88, 50, COOL) + almond(-92, 130, 128, 40, COOL) + stack(1)];
@@ -174,10 +173,11 @@ export const uyghurD: Costume = {
     const bunch = (i: 0 | 1): Piece => {
       const [hx, hy] = (STANCE.pose.arms[i] as { h: number[] }).h, f0 = ((i ? 90 : -58) * Math.PI) / 180, cf = Math.cos(f0), sf = Math.sin(f0), push = i ? 9 : 10; // (hand 1: drawn towards the body, so it hangs once the arm is out)
       const P = (x0: number, y0: number): string => { const x = x0 * 1.5, y = y0 * 1.5, X = x * cf - y * sf, Y = x * sf + y * cf + push; return `${n(hx + X)},${n(hy + Y)}`; };
-      const d = `M${P(-7, -2)} Q${P(-10, 10)} ${P(-13, 22)} L${P(-6, 27)} L${P(1, 24)} L${P(8, 28)} L${P(13, 22)} Q${P(9, 10)} ${P(7, -2)}Z`;
-      const fold = `M${P(-2, 2)} Q${P(-3, 12)} ${P(-4, 23)} M${P(4, 2)} Q${P(5, 13)} ${P(6, 24)}`;
-      const edge = `M${P(-13, 22)} L${P(-6, 27)} L${P(1, 24)} L${P(8, 28)} L${P(13, 22)}`;
-      return { name: `bunch${i}`, svg: `<path d="${d}" fill="${ATLAS.c}" stroke="${ATLAS.ink}" stroke-width="1.7" stroke-linejoin="round"/><path d="${fold}" fill="none" stroke="${ATLAS.sh}" stroke-width="2" stroke-linecap="round" opacity=".6"/><path d="${edge}" fill="none" stroke="${GOLD}" stroke-width="3" stroke-linejoin="round"/>`, on: `hand${i}`, cell: 40, placed: true, fade: 'bun', ...(i === far ? { deep: () => 100 } : {}) } as Piece;
+      // (the skirt's own corner: one line out of the fist, a soft rounded hem with the skirt's smooth gold border, one fold)
+      const d = `M${P(-6, -2)} Q${P(-11, 9)} ${P(-12, 21)} Q${P(-1, 29)} ${P(12, 21)} Q${P(11, 9)} ${P(6, -2)}Z`;
+      const fold = `M${P(1, 2)} Q${P(0, 13)} ${P(2, 24)}`;
+      const edge = `M${P(-12, 21)} Q${P(-1, 29)} ${P(12, 21)}`;
+      return { name: `bunch${i}`, svg: `<path d="${d}" fill="${ATLAS.c}" stroke="${ATLAS.ink}" stroke-width="1.7" stroke-linejoin="round"/><path d="${fold}" fill="none" stroke="${ATLAS.sh}" stroke-width="2.2" stroke-linecap="round" opacity=".45"/><path d="${edge}" fill="none" stroke="${GOLD}" stroke-width="3.4" stroke-linecap="round"/>`, on: `hand${i}`, cell: 40, placed: true, fade: 'bun', ...(i === far ? { deep: () => 100 } : {}) } as Piece;
     };
     const arm = (i: 0 | 1, sfx = '', when?: { by: string; is: number }): Piece[] => {
       const hs = [...k.hand(i, { part: 'back', tone: HTONE }), ...(sfx === 'b' || back ? [] : [bunch(i) as never]), ...k.hand(i, { part: 'front', tone: HTONE })].map((h) => ({ ...h, name: h.name + sfx, when: when ? (h.when ? { ...h.when, and: when } : when) : h.when }));
@@ -208,7 +208,8 @@ export const uyghurD: Costume = {
     const folds = [[[-66, -14], [-64, 18], [-48, 44], [-20, 58]], [[64, 26], [48, 44], [28, 56]], [[150, -14], [156, 20], [150, 54]]].map((q) => HOOD.fold(q as P2[], v, 6));
     const edge = HOOD.patch([...RIM, ...RIM.map(([t, y]) => [t * 1.1, y * 1.07 + 1] as P2).reverse()], v), inner = HOOD.patch([...RIM, ...RIM.map(([t, y]) => [t * 0.93, y * 0.95 + 1.5] as P2).reverse()], v);
     return [
-      { name: 'well', svg: fill(curve(RIM.map(([t, y]) => { const p = HOOD.pt(t, y); return [v.x(p), y] as P2; }), true), '#B6A8C8'), deep: () => 20, on: 'head' },
+      { name: 'bib', svg: !shows ? '' : (() => { const c = v.x(HOOD.pt(0, 46)); return `<ellipse cx="${n(c)}" cy="58" rx="40" ry="26" fill="${SILK.c}" stroke="${SILK.ink}" stroke-width="2"/>`; })(), deep: () => 19, on: 'head' },
+      { name: 'well', svg: fill(curve(RIM.map(([t, y]) => v.at(HOOD.pt(t * 1.03, y * 1.03))), true), '#F1EBF2') + fill(curve(RIM.map(([t, y]) => v.at(HOOD.pt(t * 0.8, y * 0.8 + 4))), true), '#E2D8E6'), deep: () => 20, on: 'head' },
       { name: 'face', svg: (q) => `<g transform="translate(${n(v.s * 5)} 0)">${inside(HEAD_D, lookTo(ownBrows(bareFace(f, v, q, under), (q as { mb?: [MB, MB] }).mb), (q as { eye?: P2 }).eye))}</g>`, deep: bareDeep(v), on: 'head', cell: 9 },
       { name: 'under', svg: shows && inner ? fill(inner, '#FFFFFF') + `<path d="${curve(RIM.map(([t, y]) => { const p = HOOD.pt(t * 0.96, y * 0.975 + 1); return v.at(p); }), true)}" fill="none" stroke="#C9BEDB" stroke-width="1.4"/>` : '', deep: (x: number, y: number) => deepLathe(HOOD, v)(x, Math.max(y, -58)) - 0.5, on: 'head', cell: 9 },
       { name: 'hood', svg: mass([cloth], SILK, { dx: -9, dy: -7, cut: shows ? hole : undefined, cast: folds, over: (shows && edge ? mass([edge], GOLDT, { dx: -2, dy: -2 }) : '') + (shows ? `<path d="${curve(RIM.map(([t, y]) => { const p = HOOD.pt(t, y); return v.at(p); }), true)}" fill="none" stroke="${SILK.ink}" stroke-width="2.4"/>` : '') }), deep: (x: number, y: number) => deepLathe(HOOD, v)(x, Math.max(y, -58)), on: 'head', cell: 9 },
@@ -219,18 +220,21 @@ export const uyghurD: Costume = {
     open: 0, loop: LOOP, base: { flare: 0, hemL: 0, hemR: 0, lay: 0, nb: 0, gath: 0, cr: 0, bun: 0 }, beats,
     faces: {
       proud: { xp: 'happy', gaze: [0.2, -0.3], mb: [[1, 0, 0.6], [1, 0, 0.6]], act: { mouth: 'smile', low: [0.5, 0.5], lids: { l: [0.35, 0.35], r: [0.35, 0.35], arch: 0.7 }, smooth: true } } as Face,
-      look: { xp: 'think', gaze: [-0.4, 1], eye: [-3, 4], mb: [[2, 4, 0.3], [3.5, 4.5, 0.3]], act: { mouth: 'oh', low: [0, 0], smooth: true } } as Face,
+      look: { xp: 'think', gaze: [-0.4, 1], eye: [-3, 8], mb: [[6, 4.5, 0.3], [6, 4.5, 0.3]], act: { mouth: 'oh', low: [0, 0], smooth: true } } as Face,
       call: { xp: 'happy', mb: [[3, 1.5, 0.9], [3, 1.5, 0.9]], gaze: [-0.6, 0.2], act: { mouth: 'grin', low: [0.6, 0.6], smooth: true } } as Face,
       whirl: { xp: 'happy', mb: [[2, 1, 0.7], [2, 1, 0.7]], gaze: [0.9, 0.2], act: { mouth: 'grin', low: [0.5, 0.5], smooth: true } } as Face,
-      coax: { xp: 'happy', gaze: [-1, 1], eye: [7, 4], mb: [[1, 0.5, 0.6], [1, 0.5, 0.6]], act: { mouth: 'smile', low: [0.3, 0.3], smooth: true } } as Face,
+      coax: { xp: 'happy', gaze: [-1, 1], eye: [7, 4], mb: [[5, 0, 1], [5, 0, 1]], act: { mouth: 'smile', low: [0.3, 0.3], smooth: true } } as Face,
     },
     mood: [[0, 'proud'], [T0 + STEP, 'look'], [T0 + STEP * 2, 'call'], [T0 + STEP * 3, 'whirl'], [T0 + STEP * 4, 'coax'], [LOOP - 0.6, 'proud']],
     hands: [[[0, 'flat'], [T0, 'fist'], [T0 + STEP, 'fist'], [T0 + STEP * 3, 'open'], [T0 + STEP * 4, 'flat'], [LOOP - 0.6, 'flat']], [[0, 'flat'], [T0, 'fist'], [T0 + STEP, 'fist'], [T0 + STEP * 3, 'open'], [T0 + STEP * 4, 'loose'], [LOOP - 0.6, 'flat']]],
     own(q: Now) {
       const { t, C, p } = q; p.flare = C.flare ?? 0; p.hemL = C.hemL ?? 0; p.hemR = C.hemR ?? 0; p.lag = 0;
       const i = Math.floor((t - T0 - 0.15) / STEP);
-      p.lay = i === 4 ? 1 : i === 3 ? 2 : 0; p.gath = Math.min(1, Math.max(p.hemL, p.hemR) * 1.3) * (i === 1 || (i === 0 && t > T0 + STEP * 0.5) ? 1 : 0); p.nb = i === 4 ? 1 : 0; p.bun = i === 1 && t > T0 + STEP + 0.2 ? 1 : 0; p.cr = i === 4 && (C.py ?? 0) > CR * 0.5 ? 1 : 0;
+      p.lay = i === 4 ? 1 : i === 3 ? 2 : 0; p.gath = Math.min(1, Math.max(p.hemL, p.hemR) * 1.3) * (i === 1 || (i === 0 && t > T0 + STEP * 0.5) ? 1 : 0); p.nb = i === 4 ? 1 : 0; p.bun = i === 1 && t > T0 + STEP + 0.2 ? 1 : 0; p.cr = i === 4 && (C.py ?? 0) > CR * 0.5 ? 1 : 0; if (p.cr) p.hand1 = -1;
       p.spin = i === 2 ? 4 : -1;
+      // (in the air the shade under her shrinks: she is off the floor)
+      const lift = Math.max(0, -(C.py ?? 0)), sc = 1 - Math.min(0.45, lift * 0.035), Fl = q.P.floor;
+      if (Fl && sc < 1) q.P.floor = mat([Fl[0] * sc, Fl[1] * sc, Fl[2], Fl[3] * sc, Fl[4] * sc, Fl[5], Fl[6], Fl[7], Fl[8]], [Fl[9], Fl[10], Fl[11]]);
     },
   },
 };
