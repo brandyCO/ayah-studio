@@ -6,6 +6,7 @@
 // the sounds, the sparks (Stage) and the characters' feelings.
 import { sfx } from '../../ui/sfx';
 import { holdPage, momentLight } from '../../ui/juice';
+import { holdMoment } from '../../quiet';
 import { rewardPalette, rgba } from '../../ui/theme';
 import { avatarSvg, TIER_RING } from '../../ui/rankAvatars';
 import { tierEmblem } from '../../ui/rankMoment';
@@ -361,17 +362,24 @@ async function run(d: RankData): Promise<boolean> {
     if (e.n === 'ok') { close(); return; }
     if (!closed) evs[e.n]?.();
   };
-  await ready(pics, 2500);
-  try { played = await play(s, on); } catch {
-    if (sid) stage.call('sparksDo', { id: sid, a: 'off', ms: 0 });
-    for (const a of actors) a.hide(0, 0);
-    return false;
-  }
-  // The characters come in beside the emblem / under the ladder (the web's fg-actor-in, .5 s late).
-  for (const a of actors) a.show(0, 500, 400);
-  window.addEventListener('hashchange', close);
-  document.addEventListener('keydown', onKey);
-  holdPage(true);
+  // The wait for the pictures already holds what passes through the native bridge in the background (quiet.ts: the page
+  // fonts, translations, hadith lists), not only the moment once it plays: right after a start they shared it with the
+  // reveal's emblem and text (QA 2026-12-25: only the rays for 15 s at 6x). The page is covered only once the moment
+  // plays (holdPage below), so Ranks' podium never disappears while the pictures are still on their way.
+  holdMoment(true);
+  try {
+    await ready(pics, 2500);
+    try { played = await play(s, on); } catch {
+      if (sid) stage.call('sparksDo', { id: sid, a: 'off', ms: 0 });
+      for (const a of actors) a.hide(0, 0);
+      return false;
+    }
+    // The characters come in beside the emblem / under the ladder (the web's fg-actor-in, .5 s late).
+    for (const a of actors) a.show(0, 500, 400);
+    window.addEventListener('hashchange', close);
+    document.addEventListener('keydown', onKey);
+    holdPage(true);
+  } finally { holdMoment(false); }
   await finished;
   return true;
 }
