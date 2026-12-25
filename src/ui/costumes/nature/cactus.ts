@@ -26,7 +26,7 @@ const PAPER = '#F2A9CF', WATER: Tone = { c: '#7FD4F7', sh: '#2C7FC0', op: 0.45, 
 const SHELL = new Lathe([[-114, 0, 0, 0, -4], [-110, 28, 26, 0, -4], [-98, 48, 45, 0, -3], [-78, 62, 58, 0, -2], [-50, 69, 64, 0, -1], [-10, 72, 67, 0, 0], [30, 72, 67, 0, 1], [62, 71, 66, 0, 2], [84, 71, 66, 0, 2], [104, 70, 65, 0, 2]]);
 const HOOD = new Hood({ shell: SHELL, tone: MINT, open: [52, 53, 6], rim: [59, 60, 5], rimTone: RIM, lining: '#0E4A38', well: '#14604A', sh: [-22, -10] });
 /** The rest of the column, straight down into the pot. */
-const COL = new Lathe([[48, 64, 60], [60, 71, 66], [124, 71, 66], [132, 64, 60]]);
+const COL = new Lathe([[48, 64, 60], [60, 71, 66], [108, 71, 66], [114, 64, 60]]);
 /** The pot: a thick rim, then sides that narrow to the bottom. */
 /** The pot's rim alone: drawn again over his hood's lower edge, so the hood always tucks into the pot. */
 const RIML = new Lathe([[106, 82, 76], [110, 86, 80], [124, 86, 80], [128, 78, 72]]);
@@ -120,7 +120,7 @@ const balloonArt = (string = true, dent = false) => (string ? STRING : '')
   + mass([dent ? 'M0,' + -BR * 1.08 + 'C' + BR * 0.62 + ',' + -BR * 1.08 + ' ' + BR + ',' + -BR * 0.5 + ' ' + BR * 0.98 + ',' + -BR * 0.2 + 'Q' + BR * 0.62 + ',0 ' + BR * 0.98 + ',' + BR * 0.2 + 'C' + BR * 0.95 + ',' + BR * 0.62 + ' ' + BR * 0.5 + ',' + BR * 0.98 + ' 0,' + BR * 0.98 + 'C' + -BR * 0.5 + ',' + BR * 0.98 + ' ' + -BR + ',' + BR * 0.6 + ' ' + -BR + ',0C' + -BR + ',' + -BR * 0.5 + ' ' + -BR * 0.62 + ',' + -BR * 1.08 + ' 0,' + -BR * 1.08 + 'Z' : 'M0,' + -BR * 1.08 + 'C' + BR * 0.62 + ',' + -BR * 1.08 + ' ' + BR + ',' + -BR * 0.5 + ' ' + BR + ',0C' + BR + ',' + BR * 0.6 + ' ' + BR * 0.5 + ',' + BR * 0.98 + ' 0,' + BR * 0.98 + 'C' + -BR * 0.5 + ',' + BR * 0.98 + ' ' + -BR + ',' + BR * 0.6 + ' ' + -BR + ',0C' + -BR + ',' + -BR * 0.5 + ' ' + -BR * 0.62 + ',' + -BR * 1.08 + ' 0,' + -BR * 1.08 + 'Z', `M-7,${BR * 0.96}L7,${BR * 0.96}L4,${BR + 8}L-4,${BR + 8}Z`], BALLOON, { dx: -10, dy: -8 })
   + fill(poly(oval(-BR * 0.42, -BR * 0.5, 9, 14, 16, 30)), '#FFFFFF', ' fill-opacity=".85"') + fill(poly(oval(-BR * 0.12, -BR * 0.86, 3.5, 3.5, 10)), '#FFFFFF', ' fill-opacity=".8"');
 
-const GROUND = 208, OPEN = 2.8, LOOP = 9;
+const GROUND = 208, OPEN = 2.8, LOOP = 9.5;
 /** The watering: when each drop lands, and how big he is after it (the last is one too many). */
 const DROPS: [number, number][] = [[0.42, 0.78], [0.84, 1.06], [1.16, 1.34]], FALL = 0.26, SMALL = 0.52;
 /** He shoots up inside the pot, takes it along onto his feet, lands. SUNK: how far the pot stands lower without his legs. */
@@ -128,14 +128,14 @@ const SHOOT = 1.44, HOP = 1.6, LAND = 1.86, ARM = [1.98, 2.26], SUNK = 18, BEADS
 /** The round (see the top): it peeks in and drifts down; two little hops; he reaches; a hair from a spine, stiff; slowly his
  * palms bring it in front of his chest; held breath; it squeezes out, up, bonk on his head; the flower holds it; hops of joy; its
  * string is caught on a spine, it pulls, hesitates, slips free and floats away; he droops; it peeks in again from above. */
-const T = { spot: 0.1, hop: [0.32, 0.66], reach: 1.0, freeze: 1.58, close: 2.42, caught: 3.12, slip: 4.15, bonk: 4.75, rest: 4.95, joy: [5.3, 5.66], strain: 6.2, doubt: 6.72, away: 6.96, droop: 7.3, back: 7.9, perk: 8.25, gust: 8.62, duck: 8.68 };
+const T = { spot: 0.1, hop: [0.32, 0.66], reach: 1.0, freeze: 1.58, close: 2.42, caught: 3.12, slip: 4.15, bonk: 4.75, rest: 4.95, joy: [5.3, 5.66], strain: 6.2, doubt: 6.72, away: 6.96, droop: 7.2, back: 7.55, nudge: 8.0, perk: 8.45, gust: 9.0, duck: 9.08 };
 const R = { a0: 170.10332344549607, b0: 262.04463815838415, a1: -10.781276131512014, b1: 271.99228668652677 };
 const REACH: Pose = { py: -6, tall: 1.06, roll: 16, bend: 14, bend2: 8, px: 10, y0: -16, heel0: 30, heel1: 0, hp: -12, hr: 10, a0: 206, b0: 252, a1: -26, b1: 290 };
 const FREEZE: Pose = { py: 3, tall: 0.97, y0: 0, bend: 6, bend2: 4, px: 4, hp: -14, hr: 6, roll: -3, heel0: 4, heel1: 4, a0: 194, b0: 238, a1: -14, b1: 302 };
 /** In front of his chest, just under his chin, between his palms, elbows wide. */
-const CATCH: Pose = { py: 8, tall: 0.9, press: 0.04, hp: 4, hr: -8, roll: -4, bend: -4, px: -4, heel0: 0, heel1: 0, a0: 200, b0: 268, a1: 0, b1: 262 };
+const CATCH: Pose = { py: 8, tall: 0.9, press: 0.04, hp: 4, hr: -8, roll: -4, bend: -4, px: -4, heel0: 0, heel1: 0, a0: 160, b0: 312, a1: 0, b1: 262 };
 const APART: Pose = { py: -6, bend: 0, bend2: 0, press: 0, roll: 0, px: 0, hp: -20, hr: 0, heel0: 0, heel1: 0, a0: 214, b0: 262, a1: -34, b1: 278 };
-const DROOP: Pose = { py: 12, tall: 0.86, press: 0.03, bend: 10, bend2: 8, roll: 3, hp: 18, hr: 20, a0: 156, b0: 84, a1: 26, b1: 456 };
+const DROOP: Pose = { py: 10, tall: 0.88, press: 0.03, bend: 1, bend2: 1, roll: 13, hp: 14, hr: 8, a0: 172, b0: 100, a1: -2, b1: 462 };
 /** A little hop: down, up and off the floor (the pot tips), down again, settle. */
 const hop = (at: number, h: number, roll: number): Move[] => [
   { at, in: 0.08, feel: 'soft', to: { tall: 0.93, py: 4 } },
@@ -179,20 +179,21 @@ const beats: Move[] = [
   { at: OPEN + T.rest + 0.1, in: 0.4, feel: 'soft', to: { a0: R.a0, b0: R.b0, a1: R.a1, b1: R.b1, hp: -16, hr: 2 } },
   ...hop(OPEN + T.joy[0], 12, -4), ...hop(OPEN + T.joy[1], 14, 4),
   // (it pulls at its string: he leans after it; it wavers; off it goes, a little wave)
-  { at: OPEN + T.strain, in: 0.3, feel: 'soft', to: { hp: -24, py: -8, tall: 1.14, bend: 12, bend2: 10, roll: 6, heel0: 22, heel1: 22, a1: -30, b1: 300 } },
+  { at: OPEN + T.strain, in: 0.3, feel: 'soft', to: { hp: -24, py: -8, tall: 1.14, bend: 12, bend2: 10, roll: 6, heel0: 22, heel1: 22, a0: 140, b0: 352, a1: 40, b1: 188 } },
   ...[0, 1].map((j): Move => ({ at: OPEN + T.strain + 0.3 + j * 0.1, in: 0.1, feel: 'soft', to: { tall: j ? 1.14 : 1.11, px: j ? 3 : 1 } })),
   // (the string slips off its spine: he snaps back, wobbling)
   { at: OPEN + T.doubt, in: 0.07, feel: 'soft', to: { tall: 0.88, py: 8, bend: -8, bend2: -6, roll: -5, px: -3, hp: -6, heel0: 0, heel1: 0 } },
   { at: OPEN + T.doubt + 0.07, in: 0.12, feel: 'soft', to: { tall: 1.06, py: -3, bend: 4, bend2: 3, roll: 3, px: 1 } },
-  { at: OPEN + T.away, in: 0.18, feel: 'soft', to: { tall: 1, py: 0, bend: 0, bend2: 0, roll: 0, px: 0, hp: -22, hr: 8, a1: -40, b1: 255 } },
-  { at: OPEN + T.away + 0.18, in: 0.13, feel: 'soft', to: { b1: 285 } },
+  { at: OPEN + T.away, in: 0.18, feel: 'soft', to: { tall: 1, py: 0, bend: 0, bend2: 0, roll: 0, px: 0, hp: -22, hr: 8, a0: R.a0, b0: R.b0, a1: -22, b1: 224 } },
   // (gone: he wilts over his pot's rim, his flower with him)
   { at: OPEN + T.droop, in: 0.5, feel: 'soft', to: DROOP, lag: { b0: 0.08, b1: 0.1, hr: 0.08 } },
-  // (it comes back by itself: he looks up, and slowly straightens)
-  { at: OPEN + T.back + 0.12, in: 0.3, feel: 'soft', to: { hr: 6, hp: -18, bend: 12, bend2: 8, py: 9, b1: 370, b0: 170 } },
-  { at: OPEN + T.perk, in: 0.32, feel: 'soft', to: 'rest' },
-  { at: OPEN + T.perk + 0.32, in: 0.12, feel: 'soft', to: { tall: 1.04, py: -2 } },
-  { at: OPEN + T.perk + 0.44, in: 0.16, feel: 'soft', to: { tall: 1, py: 0 } },
+  // (it comes back by itself and nudges him; slowly he looks up; then joy, hands clasped at his cheek)
+  { at: OPEN + T.nudge, in: 0.08, feel: 'soft', to: { py: 13, tall: 0.86 } },
+  { at: OPEN + T.nudge + 0.08, in: 0.12, feel: 'soft', to: { py: 10, tall: 0.88 } },
+  { at: OPEN + T.nudge + 0.12, in: 0.4, feel: 'soft', to: { hr: 4, hp: -20, roll: 4, bend: 2, py: 8, b1: 370, b0: 170 } },
+  { at: OPEN + T.perk, in: 0.26, feel: 'soft', to: { py: -2, tall: 1.06, roll: 0, bend: 0, bend2: 0, press: 0, hp: -8, hr: -6, a0: 158, b0: 338, a1: 44, b1: 214 } },
+  { at: OPEN + T.perk + 0.26, in: 0.14, feel: 'soft', to: { tall: 1.0, py: 0 } },
+  { at: OPEN + T.gust - 0.12, in: 0.36, feel: 'soft', to: 'rest' },
 ];
 const ease = (x: number) => { const u = Math.min(1, Math.max(0, x)); return u * u * (3 - 2 * u); };
 /** A spring from 0 that overshoots and settles at 1. */
@@ -226,7 +227,7 @@ function balloonAt({ t, P, F, p }: Now, L: number, inLoop: boolean, top: V3, up:
   const mix = (a: number, b: number, u: number) => a + (b - a) * u, S = [top[0] + 112, top[1] - 150], H = [h[1][0] + 6, h[1][1] - 78], B = [top[0] + 84, top[1] + 92], seat = top[1] - 10 - BR * 0.98 - 74 * up;
   let x = 0, y = -2000, a = 0, kx = 1, ky = 1, m = 1;
   if (inLoop) {
-    if (L >= T.back) { const Rb = [top[0] + 62 + 4 * Math.sin(L * 5), top[1] - 40 - 52 * up]; if (L < T.gust) { const u = ease((L - T.back) / (T.perk + 0.1 - T.back)), land = L > T.perk + 0.1 ? Math.exp(-(L - T.perk - 0.1) * 8) * Math.cos((L - T.perk - 0.1) * 22) : 0; x = mix(top[0] + 70, Rb[0], u); y = mix(top[1] - 520, Rb[1], u); kx = 1 + 0.1 * land; ky = 1 - 0.1 * land; a = -10 * u + 4 * Math.sin(L * 3); } else { const u = ease((L - T.gust) / (LOOP - T.gust)); x = mix(Rb[0], S[0], u); y = mix(Rb[1], S[1], u) - 30 * Math.sin(u * Math.PI); a = -10 * (1 - u) + 22 * Math.sin(u * Math.PI); } }
+    if (L >= T.back) { const Rb = [top[0] + 62 + 4 * Math.sin(L * 5), top[1] - 40 - 52 * up]; if (L < T.gust) { const u = ease((L - T.back) / (T.nudge - T.back)), nd = L > T.nudge ? Math.sin(Math.min(1, (L - T.nudge) / 0.4) * Math.PI * 2) * (1 - Math.min(1, (L - T.nudge) / 0.4)) : 0; x = mix(top[0] + 70, Rb[0], u) - 22 * Math.max(0, nd); y = mix(top[1] - 520, Rb[1], u) + 10 * Math.max(0, nd); kx = 1 - 0.1 * Math.max(0, nd); ky = 1 + 0.08 * Math.max(0, nd); a = -10 * u + 4 * Math.sin(L * 3) - 10 * Math.max(0, nd); } else { const u = ease((L - T.gust) / (LOOP - T.gust)); x = mix(Rb[0], S[0], u); y = mix(Rb[1], S[1], u) - 30 * Math.sin(u * Math.PI); a = -10 * (1 - u) + 22 * Math.sin(u * Math.PI); } }
     else if (L < T.freeze) { const u = ease(L / T.freeze); x = mix(S[0], H[0], u) + 18 * Math.sin(L * 3.4) * u * (1 - u); y = mix(S[1], H[1], u); a = 9 * Math.sin(L * 3.4) * u * (1 - u); }
     else if (L < T.close) { x = H[0] - 2 * Math.sin((L - T.freeze) * 30) * Math.exp(-(L - T.freeze) * 3); y = H[1] - 4 * Math.sin((L - T.freeze) * 5); a = -4; m = 2; }
     else if (L < T.slip) { const u = ease((L - T.close) / (T.caught - T.close)), sq = L > T.caught ? 0.08 + 0.1 * Math.exp(-(L - T.caught) * 6) * Math.cos((L - T.caught) * 20) : 0; x = mix(H[0], B[0], u) + (L > T.caught ? 1.2 * Math.sin((L - T.caught) * 40) : 0); y = mix(H[1], B[1], u); kx = -(1 - 0.08 * u - sq); ky = 1 + 0.04 * u + sq * 0.8; a = -6 * u; m = 2; }
@@ -251,7 +252,7 @@ export const cactus: Costume = {
     const v = F.view, legs = F.pose.legs, L = legTube([15, 14, 13, 12, 12]), D = legs.map((q) => tube(L.pts(q), L.w, v, 9));
     const foot = (i: 0 | 1) => k.foot(i, padFoot(k, i, SHOE, '#E46A96'));
     // (the column: ribbed and spiny; the pot: soil at its top behind the column, a thick rim, a band of shine)
-    const hs = headShade(f, v, F.pose, 4, 12), col = mass([COL.outline(v)], MINT, { dx: -16, dy: -8, cast: [hs] }) + ribLobes(COL, v, 50, 127, [hs]) + ribbed(COL, v, 50, 126, [-67.5, -22.5, 22.5, 67.5], true);
+    const hs = headShade(f, v, F.pose, 4, 12), col = mass([COL.outline(v)], MINT, { dx: -16, dy: -8, cast: [hs] }) + ribLobes(COL, v, 50, 112, [hs]) + ribbed(COL, v, 50, 110, [-67.5, -22.5, 22.5, 67.5], true);
     const soil = fill(poly(oval(v.x([0, 108, 0]), 108, 78, 9, 40)), SOIL);
     const pot = mass([POTL.outline(v)], POT, { dx: -14, dy: -4, over: `<path d="M-62,156Q0,166 62,156" stroke="${POT.hi}" stroke-width="5" stroke-opacity=".5" fill="none" stroke-linecap="round"/>` })
       + mass([new Lathe([[106, 82, 76], [110, 86, 80], [124, 86, 80], [128, 78, 72]]).outline(v)], RIM, { dx: -8, dy: -4 })
@@ -284,6 +285,7 @@ export const cactus: Costume = {
       { name: 'col', svg: col + edgeTufts(COL, v, 66, 120), deep: deepLathe(COL, v), on: 'trunk', cell: 8 },
       { name: 'pot', svg: pot, deep: deepLathe(POTL, v), on: 'pot', plain: true, cell: 8 },
       HEAD,
+      { name: 'potOver', svg: pot, on: 'pot', plain: true, cell: 8 },
       { name: 'rim', svg: `<path d="M-84,108C-80,96 -64,93 -50,97C-30,92 -14,96 0,94C16,96 32,92 50,97C64,93 80,96 84,108Z" fill="#5A3322" stroke="#2A140C" stroke-width="1.4"/><path d="M-70,100C-52,97 -36,99 -22,97" stroke="#7A4C34" stroke-width="2" fill="none" stroke-linecap="round"/>`
         + [[-62, 100, 3.6], [-40, 99, 2.6], [-8, 98, 3], [26, 99, 2.4], [58, 100, 3.4], [44, 97, 2]].map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="${r * 1.4}" ry="${r}" fill="#9C7C64" stroke="#2A140C" stroke-width="1"/>`).join('')
         + mass([RIML.outline(v)], POT, { dx: -14, dy: -4 })
@@ -291,10 +293,10 @@ export const cactus: Costume = {
       { name: 'sock0', svg: socket(0), on: 'chest', cell: 10, when: { by: 'out0', is: 1 } }, { name: 'sock1', svg: socket(1), on: 'chest', cell: 10, when: { by: 'out1', is: 1 } },
       { name: 'balloon', svg: balloonArt(), on: 'balloon', placed: true, plain: true, cell: 6, box: [-BR - 14, -BR - 14, 2 * BR + 90, 2 * BR + 120], when: { by: 'bm', is: 1 } },
       { name: 'balloonDent', svg: balloonArt(true, true), on: 'balloon', placed: true, plain: true, cell: 6, box: [-BR - 14, -BR - 14, 2 * BR + 90, 2 * BR + 120], when: { by: 'bm', is: 2 } },
-      { name: 'tether', svg: '<path d="M0,0L0,100" stroke="#7A5A3A" stroke-width="2.4" fill="none" stroke-linecap="round"/>', on: 'tether', placed: true, plain: true, cell: 10, box: [-4, -2, 8, 104], when: { by: 'bm', is: 3 } },
       { name: 'balloonTaut', svg: balloonArt(false), on: 'balloon', placed: true, plain: true, cell: 6, box: [-BR - 14, -BR - 14, 2 * BR + 90, 2 * BR + 120], when: { by: 'bm', is: 3 } },
       ...arm(0, 1), ...arm(1, 1),
       { name: 'flower', svg: flowerArt(F.own.flower.at[0], F.own.flower.at[1]), on: 'flower', placed: true, cell: 6, box: [F.own.flower.at[0] - 60, F.own.flower.at[1] - 104, 120, 110], when: { by: 'bloom', is: 1 } },
+      { name: 'tether', svg: '<path d="M0,0L0,100" stroke="#7A5A3A" stroke-width="5" fill="none" stroke-linecap="round"/>', on: 'tether', placed: true, plain: true, cell: 10, box: [-6, -4, 12, 104], when: { by: 'bm', is: 3 } },
       ...MOTES.map((_, i): Art => ({ name: `mo${i}`, svg: fill(poly(oval(0, 0, 3.4, 3.4, 12)), HEART), on: `mo${i}`, placed: true, cell: 4, box: [-6, -6, 12, 12], when: { by: `mo${i}On`, is: 1 } })),
       // (the water: one drop used three times, and what splashes)
       { name: 'drop', svg: dropArt(), on: 'drop', placed: true, plain: true, cell: 8, box: [-26, -68, 52, 92], when: { by: 'dropOn', is: 1 } },
@@ -321,8 +323,8 @@ export const cactus: Costume = {
       bye: { xp: 'happy', gaze: [0.6, -0.9], act: { mouth: 'smile' } }, alone: { xp: 'kind', gaze: [0.5, -0.6], act: { mouth: 'pout' } },
       hope: { xp: 'wow', gaze: [-0.6, -0.8], act: { mouth: 'part' } },
     },
-    mood: [[0, 'pop'], [ARM[1] + 0.02, 'hi'], [OPEN + T.spot + 0.01, 'spot'], [OPEN + T.reach + 0.1, 'want'], [OPEN + T.freeze + 0.01, 'stiff'], [OPEN + T.caught - 0.1, 'hush'], [OPEN + T.slip + 0.01, 'up'], [OPEN + T.bonk + 0.01, 'wince'], [OPEN + T.bonk + 0.4, 'joy'], [OPEN + T.strain + 0.05, 'pull'], [OPEN + T.away + 0.08, 'bye'], [OPEN + T.droop + 0.05, 'alone'], [OPEN + T.back + 0.12, 'hope'], [OPEN + T.perk + 0.05, 'joy'], [OPEN + T.gust + 0.05, 'hi']],
-    hands: [[[0, 'open'], [OPEN + T.close, 'flat'], [OPEN + T.slip, 'open'], [OPEN + T.droop, 'half'], [OPEN + T.perk, 'open']], [[0, 'open'], [OPEN + T.close, 'flat'], [OPEN + T.slip, 'open'], [OPEN + T.droop, 'half'], [OPEN + T.perk, 'open']]],
+    mood: [[0, 'pop'], [ARM[1] + 0.02, 'hi'], [OPEN + T.spot + 0.01, 'spot'], [OPEN + T.reach + 0.1, 'want'], [OPEN + T.freeze + 0.01, 'stiff'], [OPEN + T.caught - 0.1, 'hush'], [OPEN + T.slip + 0.01, 'up'], [OPEN + T.bonk + 0.01, 'wince'], [OPEN + T.bonk + 0.4, 'joy'], [OPEN + T.strain + 0.05, 'pull'], [OPEN + T.away + 0.08, 'bye'], [OPEN + T.droop + 0.05, 'alone'], [OPEN + T.nudge + 0.1, 'hope'], [OPEN + T.perk + 0.05, 'joy'], [OPEN + T.gust + 0.05, 'hi']],
+    hands: [[[0, 'open'], [OPEN + T.close, 'fist'], [OPEN + T.slip, 'open'], [OPEN + T.strain, 'fist'], [OPEN + T.doubt + 0.1, 'open'], [OPEN + T.droop, 'loose'], [OPEN + T.perk, 'flat'], [OPEN + T.gust, 'open']], [[0, 'open'], [OPEN + T.close, 'flat'], [OPEN + T.slip, 'open'], [OPEN + T.strain, 'fist'], [OPEN + T.doubt + 0.1, 'open'], [OPEN + T.away, 'flat'], [OPEN + T.droop, 'loose'], [OPEN + T.perk, 'flat'], [OPEN + T.gust, 'open']]],
     own(q: Now) {
       const { t, p, P, F, C } = q;
       const L = Math.round((((t - OPEN) % LOOP) + LOOP) % LOOP * 1e5) / 1e5, inLoop = t >= OPEN;
@@ -334,9 +336,9 @@ export const cactus: Costume = {
       watered(q);
       // (the flower: springs up out of his top, wobbling, stays while he is delighted, ducks back in)
       const kick = inLoop && L > T.away - 0.12 && L < T.away + 0.3 ? 0.35 * Math.sin(((L - T.away + 0.12) / 0.42) * Math.PI) : 0;
-      const up = kick + (inLoop ? boing((L - T.bonk - 0.04) / 0.9) * (1 - ease((L - T.duck) / 0.18)) : 0), wil = inLoop ? ease((L - T.droop - 0.1) / 0.45) * (1 - ease((L - T.perk) / 0.3)) : 0, wob = (inLoop && L > T.bonk ? Math.sin((L - T.bonk) * 11) * Math.exp(-(L - T.bonk) * 2.2) * 0.35 : 0) + 1.15 * wil + (inLoop && L > T.gust ? 0.25 * Math.sin(((L - T.gust) / (T.duck + 0.2 - T.gust)) * Math.PI) : 0);
+      const up = kick + (inLoop ? boing((L - T.bonk - 0.04) / 0.9) * (1 - ease((L - T.duck) / 0.18)) : 0), wil = inLoop ? ease((L - T.droop - 0.1) / 0.45) * (1 - ease((L - T.perk) / 0.3)) : 0, wob = (inLoop && L > T.bonk ? Math.sin((L - T.bonk) * 11) * Math.exp(-(L - T.bonk) * 2.2) * 0.35 : 0) + 1.5 * wil + (inLoop && L > T.gust ? 0.25 * Math.sin(((L - T.gust) / (T.duck + 0.2 - T.gust)) * Math.PI) : 0);
       p.bloom = up > 0.04 ? 1 : 0; const top = place(P.head, F.rests.head, F.own.flower.at), sc = Math.max(0.04, up), wc = Math.cos(wob), ws = Math.sin(wob);
-      P.flower = mat([wc * (0.7 + 0.3 * sc), -ws * sc, 0, ws * (0.7 + 0.3 * sc), wc * sc, 0, 0, 0, 1], top as V3);
+      const dr = sc * (1 - 0.28 * wil); P.flower = mat([wc * (0.7 + 0.3 * sc), -ws * dr, 0, ws * (0.7 + 0.3 * sc), wc * dr, 0, 0, 0, 1], top as V3);
       balloonAt(q, L, inLoop, top, up);
       // (a puff of pollen as it opens)
       MOTES.forEach(([vx, vy], i) => {
