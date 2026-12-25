@@ -411,6 +411,18 @@ function barAway() {
  *  repaints until it is uncovered (QA 2026-12-07: Goals kept rebuilding under the duel page right after a start, and the
  *  page took a minute to show). What opens after a page (its own surface, a profile over it) paints as usual. */
 let surfSeq = 0;
+/** Which screen drew each surface id last, and the ids still sliding out before the phone lets go of them. A page opened again
+ *  while it slides away (a teacher's class link tapped on the join page, a page that sends the reader back to the one before)
+ *  uses the same id: the old page's late `gone` took the new page off the phone, which stayed blank ("not shown", Sentry
+ *  AYAH-STUDIO-2E, 24 Dec). */
+const holders = new Map<string, number>(), leavers = new Map<string, number>();
+function holdSid(sid: string, born: number) {
+  holders.set(sid, born);
+  const t = leavers.get(sid);
+  if (t === undefined) return;
+  clearTimeout(t); leavers.delete(sid);
+  void ui().gone({ sid }).catch(() => {}); // the old page goes now, before the new one is sent
+}
 const pagesAt: number[] = [];
 /** A full page over the screens (it keeps its own back button and dock): the tab bar goes until it closes. */
 export function pageOver(): () => void {
@@ -543,7 +555,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       }
       if (away() && leaving) return; // (QA run 153: a black page between the path and its lesson)
       if (away()) { kitHidden(sid); if (shown) { shown = false; await park(); } if (hadFields) { placeFields(sid, {}, []); hadFields = false; } hideActors(); return; }
-      if (!shown) { holding = true; holdDraws(true); }
+      if (!shown) { holdSid(sid, born); holding = true; holdDraws(true); }
       // A tab screen left earlier: the phone still holds it, so it shows in the first frame (QA 12 Dec: warm Me and Learn
       // read their snapshot and sent the whole tree again on every return). The fresh build below then sends what changed.
       if (!shown && parked && !MOCK()) {
@@ -758,14 +770,16 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       off?.remove();
       offF?.remove();
       offH?.remove();
-      if (hadFields) placeFields(sid, {}, []);
       hideActors();
+      if ((holders.get(sid) ?? born) !== born) return; // a newer page of the same name is on the phone: it stays
+      holders.delete(sid);
+      if (hadFields) placeFields(sid, {}, []);
       kitHidden(sid);
       // Pushed back out the way it came (or sunk away), then gone.
       if (shown && (entered === 'push' || entered === 'up') && !reduce()) {
         const side = dir() === 'rtl' ? -1 : 1;
         void ui().move(entered === 'push' ? { sid, x: side * innerWidth, ms: 240 } : { sid, y: 24, op: 0, ms: 180 }).catch(() => {});
-        setTimeout(() => void ui().gone({ sid }).catch(() => {}), entered === 'push' ? 250 : 190);
+        leavers.set(sid, window.setTimeout(() => { leavers.delete(sid); void ui().gone({ sid }).catch(() => {}); }, entered === 'push' ? 250 : 190));
       } else void ui().gone({ sid }).catch(() => {});
     },
   };
