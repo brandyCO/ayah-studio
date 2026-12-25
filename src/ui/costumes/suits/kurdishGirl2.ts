@@ -160,8 +160,8 @@ const beats: Beat<string>[] = [
   pose(T.jerk, 0.12, 'snap', { px: -4, py: 2, tall: 1.04, roll: 12, bend: 6, bend2: 6, hr: 12, hy: 6, hp: 8, ...FEET, x0: -20, y0: -20, heel0: 10 }, { at: [-104, 20] }, { at: [98, 18] }),
   pose(T.look, 0.26, 'pop', { px: 4, py: 2, roll: 3, bend: 2, bend2: 3, twist: 10, hr: 6, hy: 18, hp: -4, ...FEET, x0: -8 }, { at: [-84, 96], z: 10 }, { at: [92, 40] }),
   // (one)
-  pose(T.crouch, 0.2, 'soft', { px: 10, py: 20, tall: 0.92, roll: 6, bend: 8, bend2: 6, twist: 12, hr: 8, hy: 16, hp: -8, hh: 4, ...FEET, x0: -8, x1: 14 }, { at: [62, 112], z: 34 }, { at: [70, 92], z: 24 }),
-  pose(T.up, 0.16, 'snap', PULL1, { at: [51, 80], z: 34 }, { at: [52, 59], z: 24 }),
+  pose(T.crouch, 0.2, 'soft', { px: 10, py: 20, tall: 0.92, roll: 6, bend: 8, bend2: 6, twist: 12, hr: 8, hy: 16, hp: -8, hh: 4, ...FEET, x0: -8, x1: 14 }, { at: [66, 124], z: 34 }, { at: [80, 106], z: 24 }),
+  pose(T.up, 0.16, 'snap', PULL1, { at: [66, 100], z: 34 }, { at: [80, 84], z: 24 }),
   // (two)
   pose(T.haul, 0.24, 'pop', PULL2, { at: [-74, 106], z: 34 }, { at: [-56, 96], z: 30 }),
   // (why? she asks us; never down there)
@@ -189,11 +189,11 @@ const round3 = (t: number) => (t >= T.spin && t < T.parcel ? 1080 * (1 - (1 - (t
 const PLAY: Play = {
   open: O, loop: LOOP, beats: beats as unknown as Play['beats'], breaths: 3,
   faces: {
-    warm: { xp: 'happy', gaze: [0.1, 0], act: { mouth: 'grin' } }, joy: { xp: 'excited', gaze: [0, -0.1], act: { mouth: 'cheer' } }, oh: { xp: 'wow', gaze: [0.7, 0.3], act: { mouth: 'oh' } }, look: { xp: 'happy', gaze: [0.9, 0.3], act: { mouth: 'part' } },
+    warm: { xp: 'happy', gaze: [0.1, 0], act: { mouth: 'grin' } }, joy: { xp: 'happy', gaze: [0, -0.1], act: { mouth: 'cheer' } }, oh: { xp: 'wow', gaze: [0.7, 0.3], act: { mouth: 'oh' } }, look: { xp: 'happy', gaze: [0.9, 0.3], act: { mouth: 'part' } },
     grit: { xp: 'think', gaze: [0.6, 0.3], act: { mouth: 'grit' } }, blow: { xp: 'happy', gaze: [0, 0], act: { mouth: 'puff', lids: HARD } }, hard: { xp: 'happy', gaze: [0, 0], act: { mouth: 'grit', lids: HARD } }, why: { xp: 'think', gaze: [0, 0], act: { mouth: 'part' } },
     puff: { xp: 'happy', gaze: [0.2, 0.2], act: { mouth: 'blow' } }, sole: { xp: 'wow', gaze: [0.6, 0.9], act: { mouth: 'gasp' } }, fly: { xp: 'wow', gaze: [0.1, -0.5], act: { mouth: 'gasp' } }, laugh: { xp: 'excited', act: { mouth: 'cheer', lids: { l: [0.84, 0.84], r: [0.84, 0.84], arch: 1.1, shut: true } } },
   },
-  mood: [[0, 'joy'], [W.home + 0.06, 'warm/half'], [W.home + 0.1, 'warm'], [O, 'warm'], [T.skip, 'joy'], [T.jerk, 'oh'], [T.look + 0.1, 'look'], [T.up, 'grit'], [T.haul - 0.06, 'blow'], [T.us + 0.04, 'why'], [T.lean, 'hard'], [T.give, 'puff'], [T.lift - 0.16, 'look'], [T.lift, 'sole'], [T.off, 'fly'], [T.parcel - 0.04, 'laugh'], [T.out, 'joy'], [T.home + 0.2, 'warm/half'], [T.home + 0.24, 'warm']],
+  mood: [[0, 'joy'], [W.home + 0.1, 'joy'], [O - 0.1, 'warm'], [O, 'warm'], [T.skip, 'joy'], [T.jerk, 'oh'], [T.look + 0.1, 'look'], [T.up, 'grit'], [T.haul - 0.06, 'blow'], [T.us + 0.04, 'why'], [T.lean, 'hard'], [T.give, 'puff'], [T.lift - 0.16, 'look'], [T.lift, 'sole'], [T.off, 'fly'], [T.parcel - 0.04, 'laugh'], [T.out, 'joy'], [T.home + 0.24, 'warm']],
   hands: [[[0, 'open'], [W.home + 0.1, 'open'], [O, 'open'], [T.crouch, 'fist'], [T.us, 'open'], [T.lean, 'fist'], [T.give + 0.24, 'open']], [[0, 'open'], [W.home, 'half'], [O, 'half'], [T.crouch, 'fist'], [T.us, 'open'], [T.lean, 'fist'], [T.off, 'open'], [T.home, 'half']]] as Play['hands'],
   play({ t, C }) {
     if (t < W.pop) C.go = -900;
@@ -277,10 +277,10 @@ function cloth(q: Now) {
       // (its last end is still up there, tucked in; then it slides down)
       const k = clamp((t - T.slide) / 0.34) ** 1.6, at = place(P.pelvis, F.pelvis, [F.pelvis[0] + mix(40, 32, k), F.pelvis[1] - mix(44, 6, k), 0]); S[1].step(q, { root: at, reel: mix(20.4, 15, k) / LINKS, floor: FLOOR, way: 1, wide: () => 0.9 }); continue;
     }
-    if (born >= 0 && born < 0.02) S[i].throw([i ? 250 : -250, -2600, 0]);
+    if (born >= 0 && born < 0.02) S[i].throw([i ? 60 : -60, -1500, 0]);
     if (t >= T.off && t < T.off + 0.03) S[i].throw(i ? [-300, -1500, 0] : [-300, -900, 0]);
-    if (t >= T.open && t < T.open + 0.02) S[i].throw([i ? 250 : -250, -500, 0]);
-    const gust = (d: 1 | -1): V3 | undefined => (born < 0.34 && born >= 0 ? [d * 500, -12000 * (1 - born / 0.34), 0] : t > T.open && t < T.open + 0.3 ? [d * 700, 0, 0] : undefined), held = pull3 ? 6 : pull2 ? 1 : 5;
+    if (t >= T.open && t < T.open + 0.02) S[i].throw([i ? 90 : -90, -760, 0]);
+    const gust = (d: 1 | -1): V3 | undefined => (born < 0.34 && born >= 0 ? [i ? -1500 : 4500, -7600 * (1 - born / 0.34), 0] : t > T.open && t < T.open + 0.3 ? [d * 60, -500, 0] : undefined), held = pull3 ? 6 : pull2 ? 1 : 5;
     S[i].step(q, i ? { root, reel, holds: [...(grip ? [{ u: held / LINKS, to: palm(1) }] : []), ...(pull1 ? [{ u: 7 / LINKS, to: palm(0) }] : []), ...(pull2 ? [{ u: 5 / LINKS, to: over }] : []), ...(on ? [{ u: HELD / LINKS, to: foot }] : [])], floor: FLOOR, lies: out ? straight(1) : lying(S[1], LIE1), calm, way: 1, wide, wind: gust(1) }
       : { root, reel, floor: FLOOR, edge: -190, lies: out ? straight(0) : lying(S[0], LIE0), calm, way: -1, wide, wind: both ? [-900, 0, 0] : gust(-1) });
   }
@@ -301,7 +301,7 @@ export const girl2: Costume = {
     const turns = TURNS.map((q, j): Art[] => [{ name: `turn${j}`, svg: turnArt(q, j), on: wraps(F), cell: 9, when: { by: `r${j}`, is: 1 }, always: true, morph: [{ by: `u${j}`, d: (p: V3): V3 => [(-60 - p[0]) * 0.97, 0, 0] }, { by: `o${j}`, d: (p: V3): V3 => [(60 - p[0]) * 0.97, 0, 0] }] },
       ...BLOOMS.flatMap(([at, , kind, a], m): Art[] => (at === j ? [{ name: `bl${m}`, svg: `<g transform="translate(${PIN[0]} ${PIN[1]}) scale(${F.k})">${blossom(bloomR(j), kind, a, LEAF)}</g>`, on: `bl${m}`, cell: 30, placed: true, always: true, when: { by: `bl${m}`, is: 1 } }] : []))]);
     const tied = { by: 'tied', is: 1 }, B: P2 = [F.pelvis[0], F.ground - 1 - BUN * 0.97], spot = ([x, y]: P2 | V3, svg: string) => `<g transform="translate(${n(x)} ${n(y)})">${svg}</g>`;
-    const whirl = (i: 0 | 1, far: boolean): Art => ({ name: `wh${far ? 'b' : 'f'}${i}`, svg: far ? liningArt(0, 1) : sleeveArt(0, 1), on: S[i].on(far), cell: 5, placed: true, always: true, when: { by: 'whirl', is: 1 } }), sides = (i: 0 | 1): Art[] => [0, 1, 2, 3].map((m) => ({ name: `rim${i}.${m}`, svg: '<path d="M-1,-.88L.9,-.88L.9,.88L-1,.88Z" fill="' + DRESS.ink + '"/>', on: `slv${i}rim.${m}`, cell: 30, placed: true, always: true, when: { by: 'whirl', is: 1 } }));
+    const whirl = (i: 0 | 1, far: boolean): Art => ({ name: `wh${far ? 'b' : 'f'}${i}`, svg: far ? liningArt(0, 1) : sleeveArt(0, 1), on: S[i].on(far), cell: 5, placed: true, always: true, when: { by: 'whirl', is: 1 } }), sides = (i: 0 | 1): Art[] => [0, 1, 2, 3].map((m) => ({ name: `rim${i}.${m}`, svg: '<path d="M-1,-.8L.9,-.8L.9,.8L-1,.8Z" fill="' + DRESS.ink + '"/>', on: `slv${i}rim.${m}`, cell: 30, placed: true, always: true, when: { by: 'whirl', is: 1 } }));
     const slim = (d: string) => (drawnIn(F) ? `<g transform="scale(.7 1)">${d}</g>` : d);
     if (k.still) return [shoe(k, F.far, CORAL.c), ...trouser(k, F.far), shoe(k, F.near, CORAL.c), ...trouser(k, F.near), { name: 'within', svg: slim(within()), on: FALL.on }, { name: 'skirt', svg: slim(skirtArt(v)), on: FALL.on }, { name: 'front', svg: front(k, f), on: onTrunk }, { name: 'vest', svg: vest(k, f), on: onTrunk }, { name: 'belt', svg: belt(v), on: onTrunk }, ...arm(1, []), ...arm(0, []), HEAD];
     return [
@@ -328,7 +328,7 @@ export const girl2: Costume = {
     ];
   },
   play: PLAY,
-  film: { bg: 'E9D8F6', at: [-6, 52], high: 486 },
+  film: { bg: 'E9D8F6', at: [-6, 27], high: 508 },
 };
 /** The second set of her turns: her hands before her, her skirt wound round her legs. */
 const drawnIn = (F: Frame) => F.pose.arms[0].h[2] > 20;
