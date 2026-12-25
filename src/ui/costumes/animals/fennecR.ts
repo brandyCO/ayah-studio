@@ -209,8 +209,8 @@ const one = (roll: number, extra = {}): Pose => reach(FRAME, { ...ZERO, roll, be
 const LAND = one(0, { py: -100, tall: 0.97, bend: 8, bend2: 4 }), WOBL = one(-20), WOBR = one(15), STEADY = one(0);
 const laugh = (k: number): Pose => reach(FRAME, { ...ZERO, roll: -10 + 3 * k, bend: -12 + 6 * k, bend2: -12 + 4 * k, twist: 14, px: 26, py: -112 + 10 * k, tall: 1.06 - 0.04 * k, press: 0.03 * k, hp: -10 + 8 * k, x0: -60 + 14 * k, y0: -140 + 10 * k, x1: 22, y1: -100, heel0: 34, heel1: 0 }, w([-146, -36 + 16 * k], [150, -54 + 16 * k]));
 const chestHands: [Reach, Reach] = [{ at: [-18, 90], z: 70, on: 'chest' }, { at: [22, 88], z: 60, on: 'chest' }];
-const look = (d: number): Pose => reach(FRAME, { ...ZERO, roll: -2 * d, bend: -2, bend2: -4, twist: 8 * d, px: 18, py: -116, tall: 1.06, press: -0.05, hp: 0, hy: (d > 0 ? 22 : 34) * d, x0: 8, y0: -110, x1: 26, y1: -110, heel0: 8, heel1: 8, e0: 0.2 * d, e1: 0.2 * d }, chestHands);
-const DIP: Pose = reach(FRAME, { ...ZERO, roll: 6, bend: 12, bend2: 8, twist: 14, px: 14, py: -96, tall: 0.94, press: 0.08, hp: 6, x0: 8, y0: -110, x1: 26, y1: -110, heel0: 20, heel1: 20 }, chestHands);
+const look = (d: number): Pose => reach(FRAME, { ...ZERO, roll: -2 * d, bend: -2, bend2: -4, twist: 8 * d, px: 18, py: -116, tall: 1.06, press: -0.05, hp: 0, hy: (d > 0 ? 22 : 34) * d, x0: 8, y0: -103, x1: 26, y1: -103, heel0: 8, heel1: 8, e0: 0.2 * d, e1: 0.2 * d }, chestHands);
+const DIP: Pose = reach(FRAME, { ...ZERO, roll: 6, bend: 12, bend2: 8, twist: 14, px: 14, py: -96, tall: 0.94, press: 0.08, hp: 6, x0: 8, y0: -103, x1: 26, y1: -103, heel0: 20, heel1: 20 }, chestHands);
 const HOP: Pose = reach(FRAME, { ...ZERO, roll: 12, bend: 8, bend2: 6, twist: 24, px: 6, py: -168, tall: 1.04, press: -0.04, hp: 10, x0: 4, y0: -150, x1: 20, y1: -146, heel0: 56, heel1: 56, e0: 0.1, e1: -0.1 }, chestHands);
 const DUCK: Pose = reach(FRAME, { ...ZERO, roll: 6, bend: 24, bend2: 20, px: -4, py: 58, tall: 0.8, press: 0.12, hp: 8, x0: -22, x1: 22, e0: -1.6, e1: 1.6 }, w([-34, 118], [62, 112]));
 
