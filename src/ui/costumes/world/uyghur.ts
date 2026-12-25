@@ -74,7 +74,9 @@ const zig = (cx: number, w: number, y0: number, y1: number, jag: number, m = 18)
 function boltArt(): string {
   const { x: X, top, bot } = BAN;
   let s = `<rect x="${-X}" y="${top}" width="${2 * X}" height="${bot - top}" fill="${ATLAS.c}"/>`;
+  s += `<clipPath id="ubolt"><rect x="${-X}" y="${top}" width="${2 * X}" height="${bot - top}"/></clipPath><g clip-path="url(#ubolt)">`;
   for (let j = 0; j < 5; j++) { const cx = -X + 26 + j * 46, m = 10 + (j % 2); s += fill(poly(zig(cx, 30, top - 10, bot + 10, 11, m)), SAFFRON) + fill(poly(zig(cx, 12, top - 6, bot + 6, 5, m)), WHITE) + fill(poly(zig(cx + 23, 9, top - 6, bot + 6, 4, m)), INK); }
+  s += '</g>';
   s += `<rect x="${-X}" y="${top}" width="${2 * X}" height="${bot - top}" fill="url(#none)" opacity="0"/>`;
   s += `<rect x="${-X}" y="${top}" width="16" height="${bot - top}" fill="${ATLAS.sh}" opacity=".35"/><rect x="${X - 22}" y="${top}" width="22" height="${bot - top}" fill="${ATLAS.sh}" opacity=".45"/>`;
   s += `<rect x="${-X}" y="${top}" width="7" height="${bot - top}" fill="${GOLD}"/><rect x="${X - 7}" y="${top}" width="7" height="${bot - top}" fill="${GOLD}"/>`;
@@ -93,25 +95,28 @@ function rollArt(): string {
 /** Something presses the silk from behind: first an open hand, then a round face with a nose; the cloth swells round it. */
 const HP: P2 = [-44, 40], FP: P2 = [14, -34];
 const press = (by: string, [cx, cy]: P2, r: number, k: number) => ({ by, d: (_p: V3, x: number, y: number): V3 => { const g = Math.exp(-((Math.hypot(x - cx, y - cy) / r) ** 2)); return [(x - cx) * k * g, (y - cy) * k * g, 0]; } });
-const glowSh = (d: string) => `<path d="${d}" fill="#3A0620" opacity=".38" transform="translate(4,5)"/><path d="${d}" fill="#FFF4E0" opacity=".46"/>`;
-const big = (c: P2, k: number, svg: string) => `<g transform="translate(${c[0]},${c[1]}) scale(${k}) translate(${-c[0]},${-c[1]})">${svg}</g>`;
-function handPress(): string { return big(HP, 1.55, handPress0()); }
-function facePress(): string { return big(FP, 1.25, facePress0()); }
-function handPress0(): string { const [x, y] = HP; const f = (dx: number, len: number, a: number) => `M${x + dx - 5},${y - 8} q${Math.sin(a) * len * 0.5 - 3},${-len} ${5 + Math.sin(a) * len},${-len - 2} q8,2 6,${len}`; return glowSh(`M${x - 22},${y - 6} q-2,26 20,30 q24,2 26,-22 q2,-14 -6,-16 ${f(0, 0, 0).slice(0, 0)}Z`) + [[-17, 22, -0.3], [-6, 28, -0.1], [5, 27, 0.08], [15, 21, 0.25]].map(([dx, l, a]) => glowSh(`M${x + dx - 5},${y - 4} q${-3 + Math.sin(a) * l},${-l * 0.6} ${Math.sin(a) * l + 1},${-l} q6,-4 10,1 q2,${l * 0.6} -1,${l}Z`)).join('') + glowSh(`M${x + 18},${y + 6} q16,-8 22,-18 q5,4 1,10 q-6,12 -20,16Z`); }
-function facePress0(): string { const [x, y] = FP; return glowSh(`M${x - 34},${y} a34,38 0 1,0 68,0 a34,38 0 1,0 -68,0Z`) + glowSh(`M${x - 6},${y - 4} q6,-4 10,0 q4,10 -3,14 q-6,-2 -7,-14Z`); }
+/** Her fingers curled round both edges of the bolt from behind, four a side, just before it goes up. */
+function fingers(): string {
+  const X = BAN.x, sk = COSTUME_KIT.skin[SKIN_I];
+  let s = '';
+  for (const d of [-1, 1]) for (let j = 0; j < 4; j++) {
+    const y = -6 + j * 17 + (j === 3 ? 3 : 0), L = j === 3 ? 19 : 27 - Math.abs(j - 1.2) * 3, x0 = d * (X + 4), x1 = d * (X + 4 - L), x = Math.min(x0, x1);
+    s += `<rect x="${x}" y="${y - 7}" width="${L}" height="14.5" rx="7.2" fill="${sk[1]}" transform="translate(2 2.5)" opacity=".55"/><rect x="${x}" y="${y - 7}" width="${L}" height="14" rx="7" fill="${sk[0]}"/><path d="M${x1 + d * 4},${y - 3.6}q${-d * 3.4},3.6 0,7.2" fill="none" stroke="${sk[1]}" stroke-width="2" stroke-linecap="round"/>`;
+  }
+  return s;
+}
 const boltBox: [number, number, number, number] = [-BAN.x - 26, BAN.top - 210, 2 * BAN.x + 52, BAN.bot - BAN.top + 214];
 const banner = (): Piece[] => [
   { name: 'bolt', svg: boltArt(), on: 'banB', placed: true, box: boltBox, cols: 14, rows: 40, deep: () => 400, when: { by: 'bolt', is: 1 },
     keys: { by: 'ban', at: Array.from({ length: 21 }, (_, j) => j / 20), to: (u: number, a: number, b: number) => { const x = boltBox[0] + boltBox[2] * a, y = boltBox[1] + boltBox[3] * b; return [x, Math.min(y, BAN.top + u * (BAN.bot - BAN.top))]; } },
-    morph: [press('push', HP, 62, 0.42), press('push2', FP, 64, 0.42)] },
-  { name: 'pressHand', svg: handPress(), on: 'banB', placed: true, deep: () => 402, cell: 10, fade: 'push', morph: [press('push', HP, 62, 0.42)] },
-  { name: 'pressFace', svg: facePress(), on: 'banB', placed: true, deep: () => 402, cell: 10, fade: 'push2', morph: [press('push2', FP, 64, 0.42)] },
+    morph: [press('push', HP, 60, 0.5), press('push2', FP, 72, 0.5)] },
+  { name: 'grip', svg: fingers(), on: 'banB', placed: true, deep: () => 403, cell: 10, fade: 'grip' },
   { name: 'roll', svg: rollArt(), on: 'rollB', placed: true, deep: () => 401, cell: 20, when: { by: 'bolt', is: 1 } },
 ];
 
 // ---- the film
 const LOOP = 7.2, O = 2.7;
-const T = { unroll: 0.55, push1: 0.72, push2: 1.12, snap: 1.55, land: 1.88, home: 2.3, look: O + 0.35, reach: O + 0.75, tap1: O + 1.2, shock: O + 1.36, grin: O + 2.2, lean: O + 2.55, tap2: O + 2.92, joy: O + 3.06, joy2: O + 3.46, rest: O + 4.15, self: O + 5.0, laugh: O + 5.35, back: O + 6.3 };
+const T = { unroll: 0.55, push1: 0.66, push2: 0.96, grip: 1.24, snap: 1.55, land: 1.88, home: 2.3, look: O + 0.35, reach: O + 0.75, tap1: O + 1.2, shock: O + 1.36, grin: O + 2.2, lean: O + 2.55, tap2: O + 2.92, joy: O + 3.06, joy2: O + 3.46, rest: O + 4.15, self: O + 5.0, laugh: O + 5.35, back: O + 6.3 };
 const WAVES: [number, number][] = [[T.tap1, 0], [T.tap2, 1], [T.self, 2]];
 const STEP: Pose = { px: 10, x0: 16, x1: -10, heel1: 34, tall: 1.06, py: -12, a1: 28, b1: 330, u1: 40, f1: 22, hp: 6, hy: -6, hr: -4 };
 const LAND: Pose = { press: 0.12, py: 12, tall: 0.92, x0: 8, x1: -6, heel1: 0, px: 4, a1: 60, b1: 300 };
@@ -231,12 +236,12 @@ export const uyghur: Costume = {
     ];
   },
   play: {
-    open: O, loop: LOOP, base: { tug: 1, pal: 0, s0a0: 1, s0a1: 1, s0r: 1, ban: 0, push: 0, push2: 0, bolt: 0 }, beats,
+    open: O, loop: LOOP, base: { tug: 1, pal: 0, s0a0: 1, s0a1: 1, s0r: 1, ban: 0, push: 0, push2: 0, grip: 0, bolt: 0 }, beats,
     faces: {
       up: { xp: 'happy', gaze: [-0.5, 0.8], act: { mouth: 'smile', lids: { l: [0.3, 0.25], r: [0.3, 0.25] } } },
       look: { xp: 'happy', gaze: [-0.8, 0.9], act: { mouth: 'flat', lids: { l: [0.25, 0.2], r: [0.25, 0.2] } } },
       wow: { xp: 'wow', gaze: [-0.6, 0.8], act: { mouth: 'gasp', lids: { l: [0, 0], r: [0, 0] } } },
-      sly: { xp: 'happy', gaze: [-0.8, 0.9], act: { mouth: 'side', lids: { l: [0.4, 0.3], r: [0.4, 0.3] } } },
+      sly: { xp: 'happy', gaze: [-0.8, 0.9], act: { mouth: 'side', lids: { l: [0.18, 0.12], r: [0.18, 0.12] } } },
       glee: { xp: 'excited', gaze: [0.3, 0.4], act: { mouth: 'cheer', lids: { l: [0.7, 0.7], r: [0.7, 0.7], arch: 1, shut: true } } },
       oh: { xp: 'excited', gaze: [-0.6, 0.9], act: { mouth: 'oh', lids: { l: [0, 0], r: [0, 0] } } },
     },
@@ -250,7 +255,7 @@ export const uyghur: Costume = {
       const fall = Math.min(1, t / T.unroll), e = 1 - (1 - fall) ** 3, bob = t > T.unroll ? Math.sin((t - T.unroll) * 18) * Math.exp(-(t - T.unroll) * 6) * 0.03 : 0;
       p.ban = Math.max(0, Math.min(1, t < T.snap ? e + bob : 1 - soft((t - T.snap) / 0.16)));
       const hold = (a: number, d: number) => { const u = (t - a) / d; return u <= 0 || u >= 1 ? 0 : Math.min(1, u / 0.25, (1 - u) / 0.25) ** 0.7; };
-      p.push = hold(T.push1, 0.36); p.push2 = hold(T.push2, 0.36);
+      p.push = hold(T.push1, 0.3); p.push2 = hold(T.push2, 0.32); p.grip = t > T.grip && t < T.snap + 0.06 ? Math.min(1, (t - T.grip) / 0.06) : 0;
       const lift = soft((t - T.snap - 0.1) / 0.3) * 420;
       p.bolt = t < T.snap + 0.45 ? 1 : 0;
       put('rollB', BAN.top + p.ban * (BAN.bot - BAN.top) - lift); put('banB', BAN.top - lift);
