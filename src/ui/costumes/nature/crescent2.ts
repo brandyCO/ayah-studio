@@ -156,7 +156,11 @@ const FACE = Number((globalThis as any).location?.search?.match(/bedface=(\d)/)?
 const OPEN = 3.6, LOOP = 8, GROUND = 208;
 /** The round: the moon gets heavier, nods off and tips her over; she staggers, shoves it up, it wakes with a start; it settles. */
 /** The round, after the opening drag (seconds from OPEN): the flump, the slow tip back, the cradle, the last rock up. */
-const T = { nuzzle: 0.7, crouch: 1.25, flump: 1.45, tip: 2.6, lying: 4.5, rock: 4.7, up: 6.5, home: 7.3 };
+const T = { peek: 0.55, crouch: 1.25, flump: 1.45, tip: 2.2, rock: 3.8, hang: 3.95, drop: 4.6, curl: 5.05, up: 6.0, land: 6.7, home: 7.55 };
+/** How far to the right of where she stands the slipper lands: the moon puts her down right on it. */
+const SLIP_DX = 62;
+/** Her near foot's place while she stands at rest, kept as she passes through it, so the slipper lands exactly where that foot comes down. */
+let REST_FOOT: number[] | null = null;
 const LIE: Pose = { px: -64, py: -6, roll: -34, bend: -16, bend2: -6, up: 54, hr: -10, hp: -6, s0: -4, s1: 6, heel0: 30, heel1: 24, x1: 18, mt: -46 };
 /** Lying down, her gown falls in round her legs instead of standing out like a bell (param `lie`, 0 standing, 1 lying). */
 const DRAPE = { by: 'lie', d: (p: P3): P3 => { const k = Math.max(0, Math.min(1, (p[1] - 104) / 84)); return [(12 - p[0]) * 0.72 * k, -k * 18, 0]; } };
@@ -166,25 +170,31 @@ const FLUMP: Pose = { ...Z, px: -30, py: 4, roll: -18, bend: 0, tall: 0.97, hr: 
 const BOWL: Pose = { ...Z, mr: 1, roll: -102, px: 0, py: -22, mt: -108, mx: 190, x0: 128, y0: -112, x1: 92, y1: -104, a0: -40, b0: -30, a1: 20, b1: 100, hr: 8, nh: 1, mn: 1 };
 const HANG: Pose = { ...BOWL, mt: -100, roll: -94, sh: 1 };
 const GONE: Pose = { ...BOWL, mt: -100, roll: -94, sh: 1, sf: 1, x1: 70, y1: -86, heel1: -40 };
-const TEST: Move[] | null = [DRAG, FLUMP, BOWL, HANG, GONE, HANG].map((to, i) => ({ at: i - 0.05, in: 0.02, feel: 'soft', to }));
+const TEST: Move[] | null = null;
 const beats0: Move[] = [
-  // (the opening: she drags it in, walking backwards, leaning back with the effort, small steps; a yawn on the way)
-  { at: -0.05, in: 0.02, feel: 'soft', to: { go: -430, mx: -430, roll: 10, bend: 8, hr: 6, mt: 7 } },
-  { at: 0.0, in: 2.8, feel: 'drift', to: { go: 0, mx: 0 } },
-  { at: 1.3, in: 0.5, feel: 'soft', to: { hp: -10, hr: 10, roll: 6 } },
-  { at: 2.05, in: 0.5, feel: 'soft', to: { hp: 0, hr: 4, roll: 10 } },
-  { at: 2.8, in: 0.7, feel: 'soft', to: { roll: 0, bend: 0, hr: 0, mt: 0 } },
-  // (the round: a nuzzle, then she lets all her weight fall into it)
-  { at: OPEN + T.nuzzle, in: 0.4, feel: 'soft', to: { hr: -6, px: -4 } },
-  { at: OPEN + T.crouch, in: 0.2, feel: 'soft', to: { py: -6, tall: 1.03, hr: 2 } },
-  { at: OPEN + T.flump, in: 0.16, feel: 'snap', to: { px: -18, py: 8, roll: -10, bend: -10, tall: 0.95, hr: -10, mq: 0.24, mt: -5 } },
+  // (the opening: she drags it in by one tip, leaning right away from it in one line, back leg stretched, small steps; yawning)
+  { at: -0.05, in: 0.02, feel: 'soft', to: { ...DRAG, go: -430, mx: DRAG.mx! - 430 } },
+  { at: 0.0, in: 2.8, feel: 'drift', to: { go: 0, mx: DRAG.mx } },
+  // (there: she lets go and stands it up beside her, then leans her cheek on it)
+  { at: 2.8, in: 0.75, feel: 'soft', to: 'rest' },
+  // (the round: asleep on her feet, one sleepy look, she sees the moon, and lets all her weight fall into it)
+  { at: OPEN + T.peek, in: 0.25, feel: 'soft', to: { hr: 6, hp: 4 } },
+  { at: OPEN + T.crouch, in: 0.2, feel: 'soft', to: { py: -6, tall: 1.03, hr: 2, hp: 0 } },
+  { at: OPEN + T.flump, in: 0.16, feel: 'snap', to: { px: -30, py: 8, roll: -18, tall: 0.95, hr: -10, mq: 0.26, mt: -6 } },
   { at: OPEN + T.flump + 0.2, in: 0.24, feel: 'soft', to: { mq: -0.08, mt: 2, py: 4, tall: 0.98 } },
-  { at: OPEN + T.flump + 0.46, in: 0.36, feel: 'soft', to: { mq: 0, mt: 0, py: 5, tall: 0.97 } },
-  // (it starts to go, late and slowly, with her holding on all the way; she ends lying on it, still asleep)
-  { at: OPEN + T.tip, in: 1.8, feel: 'soft', to: LIE },
-  // (the last rock of the cradle swings it upright again and puts her back on her feet, asleep)
-  { at: OPEN + T.up, in: 0.7, feel: 'soft', to: { px: -6, py: 4, roll: -4, bend: -4, bend2: 0, up: 0, heel0: 0, heel1: 0, x1: 0, mt: 4, hr: -4, hp: 0, s0: 0, s1: 0 } },
-  { at: OPEN + T.home, in: 0.6, feel: 'soft', to: 'rest' },
+  { at: OPEN + T.flump + 0.46, in: 0.36, feel: 'soft', to: { mq: 0, mt: -4, py: 4, tall: 0.97 } },
+  // (it tips back, slowly, and takes her with it: she ends lying in its hollow, the front rim over her like a cradle's edge)
+  { at: OPEN + T.tip, in: 1.5, feel: 'soft', to: { ...BOWL, mr: 0, tall: 1 } },
+  { at: OPEN + T.tip + 0.95, in: 0.02, feel: 'soft', to: { mr: 1 } },
+  // (the slipper slides down her toe as it rocks, hangs, drops; the bare sock curls up and goes behind the rim)
+  { at: OPEN + T.hang, in: 0.45, feel: 'soft', to: { sh: 1 } },
+  { at: OPEN + T.drop, in: 0.45, feel: 'soft', to: { sf: 1 } },
+  { at: OPEN + T.curl, in: 0.3, feel: 'soft', to: { x1: 70, y1: -86, heel1: -40 } },
+  // (the moon rocks up and puts her back on her feet, asleep, right into her slipper; she shuffles back to it)
+  { at: OPEN + T.up, in: 0.7, feel: 'soft', to: { ...Z, sh: 1, sf: 1, go: SLIP_DX } },
+  { at: OPEN + T.land, in: 0.02, feel: 'soft', to: { sh: 0, sf: 0 } },
+  { at: OPEN + T.land + 0.1, in: 0.75, feel: 'soft', to: { go: 0 } },
+  { at: OPEN + T.home, in: 0.4, feel: 'soft', to: 'rest' },
 ];
 
 export const crescent2: Costume = {
@@ -233,14 +243,16 @@ export const crescent2: Costume = {
   play: {
     open: OPEN, loop: LOOP, base: {}, beats: TEST ?? beats0, lag: { tip: 0.05, roll: 0.03 },
     faces: { calm: { xp: 'calm', gaze: [0, 0] }, dream: { xp: 'sleepy', gaze: [0, 0], act: { mouth: 'smile' } }, kind: { xp: 'kind', gaze: [0, 0] }, peace: { xp: 'peace', gaze: [0, 0] }, relief: { xp: 'relief', gaze: [0, 0] }, listen: { xp: 'listen', gaze: [0, 0] }, shy: { xp: 'shy', gaze: [0, 0] }, yawn: { xp: 'yawn', gaze: [0, 0] }, happy: { xp: 'happy', gaze: [0, 0] }, wow: { xp: 'wow', gaze: [-0.4, -0.8], act: { mouth: 'oh' } }, oops: { xp: 'wow', gaze: [-0.6, -0.6], act: { mouth: 'gasp' } }, push: { xp: 'set', gaze: [0, -0.9], act: { mouth: 'grit' } }, soft: { xp: 'happy', gaze: [-0.5, -0.9], act: { mouth: 'smile' } } },
-    mood: TEST ? [[0, 'yawn'], [1, 'peace'], [2, 'dream'], [3, 'dream'], [4, 'dream']] : [[0, 'peace'], [1.3, 'yawn'], [2.1, 'peace'], [OPEN + T.nuzzle, 'calm'], [OPEN + T.flump, 'relief'], [OPEN + T.flump + 0.6, 'dream'], [OPEN + T.tip + 0.5, 'calm'], [OPEN + T.lying, 'dream'], [OPEN + T.rock + 0.8, 'relief'], [OPEN + T.up + 0.3, 'peace']],
-    hands: TEST ? [[[0, 'fist'], [0.9, 'fist'], [0.95, 'open']], [[0, 'flat'], [1.95, 'open']]] : [[[0, 'open']]],
+    mood: [[0, 'peace'], [0.9, 'yawn'], [2.3, 'peace'], [3.1, 'dream'], [OPEN + T.peek, 'kind'], [OPEN + T.flump, 'relief'], [OPEN + T.flump + 0.5, 'dream'], [OPEN + T.up + 0.6, 'peace'], [OPEN + T.home, 'dream']],
+    hands: [[[0, 'fist'], [2.9, 'open']], [[0, 'flat'], [2.6, 'open']]],
     play({ t, C }) {
-      // (small steps while she drags it: one foot then the other, a tug of the shoulders with each)
-      if (t < 2.8) { const k = Math.min(1, t / 0.3) * Math.min(1, (2.8 - t) / 0.4), w = t * 2 * Math.PI * 1.3; C.heel0 += Math.max(0, Math.sin(w)) * 26 * k; C.heel1 += Math.max(0, -Math.sin(w)) * 26 * k; C.py += Math.abs(Math.sin(w)) * 3 * k; C.mt += Math.sin(w * 2) * 1.5 * k; }
-      // (the cradle: it rocks on its round back and she rocks with it, asleep)
-      const r0 = OPEN + T.rock, r1 = OPEN + T.up + 0.2;
-      if (t > r0 && t < r1) { const u = (t - r0) / (r1 - r0), a = Math.sin(u * Math.PI * 3) * 8 * Math.sin(u * Math.PI); C.mt += a; C.roll += a * 0.9; C.px += a * 1.6; }
+      // (small steps while she drags it, and again as she shuffles back to it: one foot then the other)
+      const step = (t0: number, t1: number, hz: number, h: number) => { if (t <= t0 || t >= t1) return; const k = Math.min(1, (t - t0) / 0.25) * Math.min(1, (t1 - t) / 0.3), w = (t - t0) * 2 * Math.PI * hz; C.heel0 += Math.max(0, Math.sin(w)) * h * k; C.heel1 += Math.max(0, -Math.sin(w)) * h * k; C.py += Math.abs(Math.sin(w)) * 3 * k; };
+      step(0, 2.8, 1.3, 26); step(OPEN + T.land + 0.1, OPEN + T.land + 0.85, 1.4, 22);
+      if (t < 2.8) { const k = Math.min(1, t / 0.3) * Math.min(1, (2.8 - t) / 0.4); C.mt += Math.sin(t * 2 * Math.PI * 2.6) * 1.5 * k; }
+      // (the cradle: it rocks on its round back, smaller each swing, and she rocks with it, asleep)
+      const r0 = OPEN + T.rock, r1 = OPEN + T.up;
+      if (t > r0 && t < r1) { const u = (t - r0) / (r1 - r0), a = Math.sin(u * Math.PI * 3) * 6 * Math.min(1, u * 4) * (1 - u); C.mt += a; C.roll += a * 0.9; C.px += a * 1.4; }
     },
     own(q: Now) {
       const { t, p, P, C } = q;
@@ -255,11 +267,15 @@ export const crescent2: Costume = {
       const sh = Math.max(0, Math.min(1, C.sh ?? 0)), sf = Math.max(0, Math.min(1, C.sf ?? 0)), n = q.F.near, ft = P[`foot${n}`], tc = q.F.toe[n];
       p.shoe = sh > 0.02 || sf > 0.02 ? 0 : 1;
       const rot = (g: number): number[] => [Math.cos(g), -Math.sin(g), Math.sin(g), Math.cos(g)], mul = (X: number[], Y: number[]) => [X[0] * Y[0] + X[1] * Y[2], X[0] * Y[1] + X[1] * Y[3], X[2] * Y[0] + X[3] * Y[2], X[2] * Y[1] + X[3] * Y[3]], ap = (X: number[], v: P2): P2 => [X[0] * v[0] + X[1] * v[1], X[2] * v[0] + X[3] * v[1]];
+      if (ft && t > OPEN + 0.1 && t < OPEN + 0.4) REST_FOOT = [...ft];
       if (ft) {
         const Rf = [ft[0], ft[1], ft[3], ft[4]], tw: P2 = [ft[9], ft[10]], A0 = mul(Rf, rot((SLIP_HANG * Math.PI / 180) * sh)), c0 = ap(A0, [tc[0], tc[1]]), t0: P2 = [tw[0] - c0[0], tw[1] - c0[1]];
         const m = ap(A0, [tc[0] - 14, tc[1] + 2]), w0: P2 = [m[0] + t0[0], m[1] + t0[1]], Rr = rot((SLIP_TURN * Math.PI / 180) * sf), A = mul(Rr, A0), r = ap(Rr, [t0[0] - w0[0], t0[1] - w0[1]]);
-        const d: P2 = [34 * sf, (GROUND - 9 - w0[1]) * sf * sf - 26 * Math.sin(Math.PI * Math.min(1, sf * 1.2))];
-        P.slip = mat([A[0], A[1], 0, A[2], A[3], 0, 0, 0, 1], [r[0] + w0[0] + d[0], r[1] + w0[1] + d[1], 0]);
+        // (falls in an arc, a whole turn over, and lands the right way up just where her foot will come down)
+        const e = sf * sf * (3 - 2 * sf), g0 = Math.atan2(A0[2], A0[0]), g1 = 2 * Math.PI * Math.ceil((g0 + Math.PI) / (2 * Math.PI)), g = g0 + (g1 - g0) * e, R = rot(g);
+        const wc: [number, number] = [tw[0] + (tc[0] + SLIP_DX - tw[0]) * sf, tw[1] + (tc[1] - tw[1]) * sf * sf - 34 * Math.sin(Math.PI * sf)], o = ap(R, [tc[0], tc[1]]);
+        if (REST_FOOT) { const F = REST_FOOT, B = ap([F[0], F[1], F[3], F[4]], [tc[0], tc[1]]); wc[0] += (F[9] - B[0]) * e; wc[1] += (F[10] - B[1] - 27) * e; }
+        P.slip = sf > 0.001 ? mat([R[0], R[1], 0, R[2], R[3], 0, 0, 0, 1], [wc[0] - o[0], wc[1] - o[1], 0]) : mat([A0[0], A0[1], 0, A0[2], A0[3], 0, 0, 0, 1], [t0[0], t0[1], 0]);
       }
     },
   },
