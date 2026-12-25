@@ -20,5 +20,12 @@ for (const f of readdirSync(dir).filter((n) => n.endsWith('.java'))) {
     at = src.indexOf('.checkRecognitionSupport(', at + 1);
   }
 }
+// AYAH-STUDIO-18 (25 Dec): ShellPlugin's move started on the next frame even after end() had dropped its views; the
+// posted start must check the animation is still the current one, and end() must drop the update listeners too.
+{
+  const sh = readFileSync(join(dir, 'ShellPlugin.java'), 'utf8');
+  if (/postOnAnimation\(a::start\)/.test(sh) || !/postOnAnimation\(\(\) -> \{ if \(anim == a\) a\.start\(\); \}\)/.test(sh)) { console.error('ShellPlugin.java: the move must start only if still current (anim == a)'); bad++; }
+  if (!/removeAllUpdateListeners\(\)/.test(sh)) { console.error('ShellPlugin.java: end() must remove the update listeners'); bad++; }
+}
 if (bad) process.exit(1);
 console.log('native guards ok');
