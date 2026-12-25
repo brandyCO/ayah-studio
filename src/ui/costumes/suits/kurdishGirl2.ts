@@ -75,7 +75,7 @@ function sleeveArt(from: number, to: number): string {
   const art = mass([all], { ...DRESS, ink: undefined }, { dx: 0, dy: -5, over, cast: cr, marks: fill(cr.join(''), DRESS.ink!, ' fill-opacity=".34"') }) + rim(all, DRESS.ink!);
   return cutTo(art, from, to);
 }
-const cutTo = (art: string, from: number, to: number) => (from <= 0 && to >= 1 ? art : inside(`M${SPOT[0] + from * LONG - (from <= 0 ? 9 : 0)},${SPOT[1] - 50}H${SPOT[0] + to * LONG + (to >= 1 ? 9 : 0)}V${SPOT[1] + 50}H${SPOT[0] + from * LONG - (from <= 0 ? 9 : 0)}Z`, art));
+const cutTo = (art: string, from: number, to: number) => inside(`M${SPOT[0] + from * LONG + (from <= 0 ? 5 : 0)},${SPOT[1] - 50}H${SPOT[0] + to * LONG + (to >= 1 ? 9 : 0)}V${SPOT[1] + 50}H${SPOT[0] + from * LONG + (from <= 0 ? 5 : 0)}Z`, art);
 /** Its edge: from where it leaves the sleeve (before that it is one with it) all round its end: a cord of gold, a drawn line. */
 const rim = (all: string, ink: string) => { const E = (off: number) => { const e = edges(off), m = e.length / 2, a = Math.round(0.03 * 120); return poly([...e.slice(a, m), ...e.slice(m, 2 * m - a)], false); }; return inside(all, line(E(2.6), GOLD.ink!, 4.6) + line(E(2.4), GOLD.c, 3.2)) + line(E(0), ink, 1.4); };
 /** Its lining. */
@@ -173,7 +173,7 @@ const beats: Beat<string>[] = [
   pose(T.lift, 0.24, 'pop', { px: -10, py: -5, tall: 1.08, roll: -4, bend: 2, bend2: 3, twist: 8, hr: 11, hy: 20, hp: -10, ...FEET, x0: 4, x1: 34, y1: -52, heel1: -34 }, { at: [-104, 58] }, { at: [86, 18] }),
   // (off it goes, and she with it)
   pose(T.off, 0.14, 'snap', { px: -4, py: -4, tall: 1.13, roll: -9, bend: -5, bend2: -4, hr: -8, hy: 8, hp: 10, s0: -7, s1: -7, ...FEET, x0: -8, x1: 22, y1: -14, heel1: 30, heel0: 30 }, { at: [-128, 20] }, { at: [84, -48] }),
-  pose(T.spin - 0.06, 0.1, 'soft', { px: 2, py: 8, tall: 1, roll: 0, ...FEET, x0: 8, heel0: 20, x1: -8, heel1: 20, hp: 4 }, { at: [-104, 50] }, { at: [104, 50] }),
+  pose(T.spin - 0.16, 0.18, 'soft', { px: 2, py: 8, tall: 1, roll: 0, ...FEET, x0: 8, heel0: 20, x1: -8, heel1: 20, hp: 4 }, { at: [-104, 50] }, { at: [104, 50] }),
   pose(T.spin + 0.06, 0.1, 'soft', { px: 4, py: -8, tall: 1.06, ...FEET, x0: 12, heel0: 40, x1: -12, heel1: 40, hp: 4 }, { at: [-60, 90], z: 20 }, { at: [60, 90], z: 20 }),
   pose(T.close, 0.3, 'soft', { px: 6, py: -8, tall: 1.05, hp: 4, hh: 0, ...FEET, x0: 16, heel0: 34, x1: -8, heel1: 30 }, { at: [-10, 84], z: 20 }, { at: [62, 74], z: 30, elbow: [-0.7, 1, 0.1] }),
   pose(T.parcel, 0.16, 'pop', { px: 8, py: -9, tall: 1.05, roll: 7, bend: 3, bend2: 2, hr: -15, hy: -4, hp: 5, hh: 0, ...FEET, x0: 18, heel0: 34, x1: -8, heel1: 30 }, { at: [-10, 84], z: 20 }, { at: [68, 63], z: 30, elbow: [-0.7, 1, 0.1] }),
@@ -235,7 +235,7 @@ function cloth(q: Now) {
   p.wound = wound ? 1 : 0; p.free = wound || tied ? 0 : 1; p.wave = wound && t > T.parcel + 0.07 ? 1 : 0; p.collar = wound || inside2 ? 1 : 0; p.slv = wound || wind ? 0 : 1; p.whirl = wind ? 1 : 0;
   p.tail0 = wound || wind ? 0 : both ? 2 : 1; p.tip1 = wind ? 0 : tied || (t > T.lift + 0.06 && t < T.home) ? 2 : 1; p.steps = (t > T.up && t < T.off) ? 1 : 0;
   // ---- how much of the parcel is done: from below, a turn at a time; and undone, from the top
-  TURNS.forEach((_, j) => { const g = back ? 1 - clamp((t - T.out - (TURNS.length - 1 - j) * 0.03) / 0.07) : clamp((t - T.close - 0.05 - j * 0.085) / 0.13) * (t < T.open ? 1 : 0); p[`r${j}`] = g > 0 ? 1 : 0; p[`u${j}`] = back ? 0 : 1 - g; p[`o${j}`] = back ? 1 - g : 0; });
+  TURNS.forEach((_, j) => { const g = back ? 1 - clamp((t - T.out - (TURNS.length - 1 - j) * 0.03) / 0.07) : clamp((t - T.close - 0.05 - j * 0.085) / 0.13) * (t < T.open ? 1 : 0); p[`r${j}`] = g > 0.22 ? 1 : 0; p[`u${j}`] = back ? 0 : 1 - g; p[`o${j}`] = back ? 1 - g : 0; });
   if (t < W.pop + 0.02) FALL.anew(); FALL.step(q, { wound: w, air: 0.55 * bump((t - W.pop) / 0.5) + 0.35 * bump((t - T.off) / 0.5) });
   p.spin = !wind ? -1 : inside2 ? N1 + (Math.round((deg! / 360) * N2) % N2) : Math.round((deg! / 360) * N1) % N1;
   const lean = Math.atan2(P.waist[3], P.waist[0]) / D;
@@ -244,12 +244,18 @@ function cloth(q: Now) {
     const [x, y] = onTurn(TURNS[j], a), q: V3 = [x * F.k, 52 + (y - 52) * F.k, 0], to: V3 = [0, 0, 0]; for (const [b, k] of wraps(F)(q)) { const o = place(P[b], F.rests[b], q); to[0] += o[0] * k; to[1] += o[1] * k; }
     P[`bl${m}`] = mat(grown(turned(lean), Math.max(0.3, c ** 0.6), 1), to);
   });
-  // ---- round her: out from her hands and behind them, then closer and closer
+  // ---- round her: flung straight out from her hands, then trailing further and further behind them, then closer and closer
   if (wind) {
-    const v = back ? 1 - soft((t - T.out - 0.04) / 0.26) : soft((t - T.close + 0.12) / 0.5), cx = P.pelvis[9], dy = P.pelvis[10] - F.pelvis[1], way = back ? -1 : 1, free = back ? soft((t - T.open + 0.13) / 0.13) : 0;
+    const v = back ? 1 - soft((t - T.out - 0.04) / 0.26) : soft((t - T.close + 0.12) / 0.5), curl = back ? 1 - soft((t - T.open + 0.2) / 0.2) : soft((t - T.spin) / 0.3), deep = back ? soft((T.open - t) / 0.06) : soft((t - T.spin) / 0.06);
+    const cx = P.pelvis[9], dy = P.pelvis[10] - F.pelvis[1], way = back ? -1 : 1, h = LONG / LINKS, near = back ? 1 : Math.min(1, 0.25 + (t - T.spin) / 0.09);
     for (const i of [0, 1] as const) {
-      let a = ((i ? 90 : -90) + STANCE.deg + deg!) * D; const h = LONG / LINKS;
-      S[i].round(q, Array.from({ length: LINKS + 1 }, (_, j): V3 => { const u = j / LINKS, fly = mix(74, 112, soft(u * 3)), y = mix(62 + 5 * Math.sin(j * 0.5 - now * 19 + i * 2) + u * (i ? 12 : -4), mix(74, 142, (u + i) / 2), v), r = mix(fly, ROLL.at(y).a * F.k * 1.03, v); if (j) a -= (way * h * 1.32) / r; const d = i ? 1 : -1; return [mix(cx + r * Math.sin(a), cx + d * (66 + j * h * 0.72), free), mix(y, 62 - 13 * Math.sin(j * 0.8), free) + dy, mix(r * Math.cos(a), 0, free)]; }), (j) => mix(0.95, 0.8, v) * mix(0.3, 1, soft(j / 4)), Math.min(1, (t - (back ? T.out : T.spin)) / 0.14));
+      const a = ((i ? 90 : -90) + STANCE.deg + (deg ?? 0)) * D, L: V3[] = []; let on = a, x = 0, z = 0, was: [number, number, number] = [0, 0, 0];
+      for (let j = 0; j <= LINKS; j++) {
+        const u = j / LINKS, y = mix(62 + 5 * Math.sin(j * 0.5 - now * 19 + i * 2) + u * (i ? 12 : -4), mix(74, 142, (u + i) / 2), v), r = mix(mix(74, 112, soft(u * 3)), ROLL.at(y).a * F.k * 1.03, v); if (j) on -= (way * h * 1.32) / r;
+        const q: [number, number, number] = [r * Math.sin(on), r * Math.cos(on), on], [dx, dz] = [q[0] - was[0], q[1] - was[1]], behind = (q[2] + was[2]) / 2 - (way * Math.PI) / 2, off = Math.atan2(dx, dz) - behind, to = mix(a, behind + off - 2 * Math.PI * Math.round(off / (2 * Math.PI)), curl), l = mix(h * 0.66, Math.hypot(dx, dz), curl);
+        if (j) { x += l * Math.sin(to); z += l * Math.cos(to); } else { x = q[0]; z = q[1]; } was = q; L.push([cx + x, y + dy, z * deep]);
+      }
+      S[i].round(q, L, (j) => mix(0.95, 0.8, v) * mix(0.3, 1, soft(j / 4)), near, wideAt);
     }
     return;
   }
@@ -260,7 +266,8 @@ function cloth(q: Now) {
     for (const i of [0, 1] as const) { const d = i ? 1 : -1, k = up(i); S[i].step(q, { root: [knot[0] + d * 3, knot[1] - 1, 0], reel: 14 / LINKS, floor: FLOOR, heavy: 1, lies: lying(S[i], [[knot[0], knot[1], 0], [knot[0] + d * 160, knot[1] - 160, 0]]), wind: [d * mix(1700, 3600, k) * mix(1, 0.7, tight) + k * (1 - tight) * look * 3600, mix(-300, -13000, k) * mix(1, 1.5, tight), 0], wide: () => 0.86 }); }
     return;
   }
-  const calm = Math.max(soft((t - T.home + 0.1) / 0.6), t < O + 0.4 && t > W.home ? soft((t - W.home) / 0.2) * soft((O + 0.4 - t) / 0.3) : 0), toe = F.toe[1], sole = place(P.foot1, toe, [toe[0], G - 1, 0]), foot: V3 = [sole[0], Math.min(FLOOR, sole[1]), 5], born = t - W.pop, reel = born < 0.16 ? (14 * (1 - born / 0.16)) / LINKS : 0;
+  const out = t < T.spin ? soft((t - T.spin + 0.3) / 0.22) : 0, straight = (i: 0 | 1) => { const d = i ? 1 : -1; return lying(S[i], [[d * 74, 60, 0], [d * 100, 44, 0], [d * 134, 70, 0], [d * 168, 42, 0], [d * 202, 66, 0], [d * 226, 52, 0]]); };
+  const calm = Math.max(out * 1.6, soft((t - T.home + 0.1) / 0.6), t < O + 0.4 && t > W.home ? soft((t - W.home) / 0.2) * soft((O + 0.4 - t) / 0.3) : 0), toe = F.toe[1], sole = place(P.foot1, toe, [toe[0], G - 1, 0]), foot: V3 = [sole[0], Math.min(FLOOR, sole[1]), 5], born = t - W.pop, reel = born < 0.16 ? (14 * (1 - born / 0.16)) / LINKS : 0;
   const sh = F.arms[1][0], over = place(P.upper1, sh, [sh[0] - 3, sh[1] - 13, 0]); over[2] = 4;
   for (const i of [0, 1] as const) {
     const root = along(i, 0.52), e = along(i, 0), h = along(i, 1), a = S[i].seen(0), b = S[i].seen(0.1), l = Math.hypot(b[0] - a[0], b[1] - a[1]) * Math.hypot(h[0] - e[0], h[1] - e[1]) || 1, side = Math.abs((b[0] - a[0]) * (h[1] - e[1]) - (b[1] - a[1]) * (h[0] - e[0])) / l;
@@ -274,8 +281,8 @@ function cloth(q: Now) {
     if (t >= T.off && t < T.off + 0.03) S[i].throw(i ? [-300, -1500, 0] : [-300, -900, 0]);
     if (t >= T.open && t < T.open + 0.02) S[i].throw([i ? 250 : -250, -500, 0]);
     const gust = (d: 1 | -1): V3 | undefined => (born < 0.34 && born >= 0 ? [d * 500, -12000 * (1 - born / 0.34), 0] : t > T.open && t < T.open + 0.3 ? [d * 700, 0, 0] : undefined), held = pull3 ? 6 : pull2 ? 1 : 5;
-    S[i].step(q, i ? { root, reel, holds: [...(grip ? [{ u: held / LINKS, to: palm(1) }] : []), ...(pull1 ? [{ u: 7 / LINKS, to: palm(0) }] : []), ...(pull2 ? [{ u: 5 / LINKS, to: over }] : []), ...(on ? [{ u: HELD / LINKS, to: foot }] : [])], floor: FLOOR, lies: lying(S[1], LIE1), calm, way: 1, wide, wind: gust(1) }
-      : { root, reel, floor: FLOOR, edge: -190, lies: lying(S[0], LIE0), calm, way: -1, wide, wind: both ? [-900, 0, 0] : gust(-1) });
+    S[i].step(q, i ? { root, reel, holds: [...(grip ? [{ u: held / LINKS, to: palm(1) }] : []), ...(pull1 ? [{ u: 7 / LINKS, to: palm(0) }] : []), ...(pull2 ? [{ u: 5 / LINKS, to: over }] : []), ...(on ? [{ u: HELD / LINKS, to: foot }] : [])], floor: FLOOR, lies: out ? straight(1) : lying(S[1], LIE1), calm, way: 1, wide, wind: gust(1) }
+      : { root, reel, floor: FLOOR, edge: -190, lies: out ? straight(0) : lying(S[0], LIE0), calm, way: -1, wide, wind: both ? [-900, 0, 0] : gust(-1) });
   }
 }
 
@@ -294,7 +301,7 @@ export const girl2: Costume = {
     const turns = TURNS.map((q, j): Art[] => [{ name: `turn${j}`, svg: turnArt(q, j), on: wraps(F), cell: 9, when: { by: `r${j}`, is: 1 }, always: true, morph: [{ by: `u${j}`, d: (p: V3): V3 => [(-60 - p[0]) * 0.97, 0, 0] }, { by: `o${j}`, d: (p: V3): V3 => [(60 - p[0]) * 0.97, 0, 0] }] },
       ...BLOOMS.flatMap(([at, , kind, a], m): Art[] => (at === j ? [{ name: `bl${m}`, svg: `<g transform="translate(${PIN[0]} ${PIN[1]}) scale(${F.k})">${blossom(bloomR(j), kind, a, LEAF)}</g>`, on: `bl${m}`, cell: 30, placed: true, always: true, when: { by: `bl${m}`, is: 1 } }] : []))]);
     const tied = { by: 'tied', is: 1 }, B: P2 = [F.pelvis[0], F.ground - 1 - BUN * 0.97], spot = ([x, y]: P2 | V3, svg: string) => `<g transform="translate(${n(x)} ${n(y)})">${svg}</g>`;
-    const whirl = (i: 0 | 1, far: boolean): Art => ({ name: `wh${far ? 'b' : 'f'}${i}`, svg: far ? liningArt(0, 1) : sleeveArt(0, 1), on: S[i].on(far), cell: 5, placed: true, always: true, when: { by: 'whirl', is: 1 } });
+    const whirl = (i: 0 | 1, far: boolean): Art => ({ name: `wh${far ? 'b' : 'f'}${i}`, svg: far ? liningArt(0, 1) : sleeveArt(0, 1), on: S[i].on(far), cell: 5, placed: true, always: true, when: { by: 'whirl', is: 1 } }), sides = (i: 0 | 1): Art[] => [0, 1, 2, 3].map((m) => ({ name: `rim${i}.${m}`, svg: '<path d="M-1,-.88L.9,-.88L.9,.88L-1,.88Z" fill="' + DRESS.ink + '"/>', on: `slv${i}rim.${m}`, cell: 30, placed: true, always: true, when: { by: 'whirl', is: 1 } }));
     const slim = (d: string) => (drawnIn(F) ? `<g transform="scale(.7 1)">${d}</g>` : d);
     if (k.still) return [shoe(k, F.far, CORAL.c), ...trouser(k, F.far), shoe(k, F.near, CORAL.c), ...trouser(k, F.near), { name: 'within', svg: slim(within()), on: FALL.on }, { name: 'skirt', svg: slim(skirtArt(v)), on: FALL.on }, { name: 'front', svg: front(k, f), on: onTrunk }, { name: 'vest', svg: vest(k, f), on: onTrunk }, { name: 'belt', svg: belt(v), on: onTrunk }, ...arm(1, []), ...arm(0, []), HEAD];
     return [
@@ -305,7 +312,7 @@ export const girl2: Costume = {
       { name: 'ball', svg: spot(B, BALL), on: 'ball', cell: 14, when: tied, placed: true },
       ...cloth(1, 'tip1', 0.66, 1, 'tip1', 2), ...arm(1, cloth(1, 'slv1', 0, 0.71, 'slv', 1)), ...arm(0, cloth(0, 'slv0', 0, 1, 'tail0', 1)),
       { name: 'knot', svg: spot(PIN, KNOT), on: 'knot', cell: 30, when: tied, placed: true },
-      SPIN, ...turns.slice(0, 5).flat(), ...k.hand(1, { k: 1.02, tone: SKIN }).map((p) => ({ ...p, name: `w${p.name}`, when: { ...p.when!, and: { by: 'wave', is: 1 } } })), ...turns[5], whirl(0, false), whirl(1, false),
+      SPIN, ...turns.slice(0, 5).flat(), ...k.hand(1, { k: 1.02, tone: SKIN }).map((p) => ({ ...p, name: `w${p.name}`, when: { ...p.when!, and: { by: 'wave', is: 1 } } })), ...turns[5], whirl(0, false), whirl(1, false), ...sides(0), ...sides(1),
       { ...shoe(k, 1, CORAL.c) as Art, name: 'step1', when: { by: 'steps', is: 1 } },
       ...Array.from({ length: BITS }, (_, j): Art => ({ name: `bit${j}`, svg: spot(PIN, blossom(8, j % 2, j, false)), on: `bit${j}`, cell: 30, when: { by: 'bits', is: 1 }, placed: true })),
       HEAD,

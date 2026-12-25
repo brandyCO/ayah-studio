@@ -34,7 +34,7 @@ export class Drape {
   /** `n` links, `long` in all. Its picture lies straight along x from `at`; its lining's as well. */
   constructor(readonly name: string, readonly n: number, readonly long: number, readonly at: P2) { this.p = Array.from({ length: n + 1 }, (_, i) => [0, i * (long / n), 0]); this.q = this.p.map((a) => [...a]); this.quick = this.p.map(() => 0); }
   /** Its bones, for a costume's `own`: those of its right side, those of its lining. */
-  bones(): Record<string, { on: string; at: V3 }> { return Object.fromEntries(['', 'back'].flatMap((s) => this.p.map((_, i) => [`${this.name}${s}.${i}`, { on: 'world', at: [this.at[0] + (i * this.long) / this.n, this.at[1], 0] as V3 }]))); }
+  bones(): Record<string, { on: string; at: V3 }> { return { ...Object.fromEntries(['', 'back'].flatMap((s) => this.p.map((_, i) => [`${this.name}${s}.${i}`, { on: 'world', at: [this.at[0] + (i * this.long) / this.n, this.at[1], 0] as V3 }]))), ...Object.fromEntries([0, 1, 2, 3].map((m) => [`${this.name}rim.${m}`, { on: 'world', at: [0, 0, 0] as V3 }])) }; }
   /** What a place of its picture holds to (`back`: of its lining's). */
   on = (back = false) => (p: V3): Weights => three(`${this.name}${back ? 'back' : ''}.`, Math.max(0, Math.min(this.n, ((p[0] - this.at[0]) / this.long) * this.n)), this.n);
   /** Where it is now (as seen), `u` along it. */
@@ -44,15 +44,22 @@ export class Drape {
   /** Thrown: every part of it gets this speed (units a second), its end the most. */
   throw(v: V3) { this.q = this.p.map((a, i) => a.map((x, m) => x - (v[m] * STEP * i) / this.n) as V3); }
   /** Laid along a way round somebody (z towards us, looked at from a little above): its right side where that is before them, its lining
-   *  where it is behind them. `near`: how much nearer to it than a frame ago (1: it is there). Let go of, it flies on from there. */
-  round({ P, now }: Pick<Now, 'P' | 'now'>, way: V3[], wide: (i: number) => number = () => 1, near = 1) {
+   *  where it is behind them. `near`: how much nearer to it than a frame ago (1: it is there). `half`: half its width (0..1 along
+   *  it), for the drawn line where it turns from one side to the other (`turns`). Let go of, it flies on from there. */
+  round({ P, now }: Pick<Now, 'P' | 'now'>, way: V3[], wide: (i: number) => number = () => 1, near = 1, half?: (u: number) => number) {
     if (near < 1) { const from = this.laid ?? this.p.map((a): V3 => [a[0], a[1] + a[2] * (FLOOR - 0.2), a[2]]); way = way.map((q, i) => q.map((x, m) => mix(from[i][m], x, near)) as V3); } this.laid = way;
-    const N = this.n, h = this.long / N, y = (q: V3) => q[1] + q[2] * 0.2, most = Math.max(1, ...way.map((q) => Math.abs(q[2])));
+    const N = this.n, h = this.long / N, y = (q: V3) => q[1] + q[2] * 0.2, most = Math.max(60, ...way.map((q) => Math.abs(q[2])));
     const was = this.p; this.p = way.map((q) => [q[0], y(q), 0]); this.q = this.p.map((a, i) => a.map((x, m) => (x + was[i][m]) / 2) as V3); this.last = now; this.quick.fill(0);
     for (let i = 0; i <= N; i++) {
       const lo = Math.max(0, i - 1), hi = Math.min(N, i + 1), a = way[lo], b = way[hi], l = h * (hi - lo), z = way[i][2] / most;
       for (const [s, k] of [['', soft((z + 0.26) / 0.14)], ['back', soft((0.26 - z) / 0.14)]] as const) P[`${this.name}${s}.${i}`] = mat([(b[0] - a[0]) / l, 0, 0, (y(b) - y(a)) / l, wide(i) * k, 0, 0, 0, 1], [way[i][0], y(way[i]), 0]);
     }
+    // ---- where it goes out of sight round its side: a line, as high as it is there
+    let m = 0; for (let i = 1; half && i < N && m < 4; i++) {
+      const [a, b, c] = [way[i - 1], way[i], way[i + 1]], d = b[0] - a[0], e = c[0] - b[0]; if (d * e >= 0) continue;
+      const f = Math.max(-0.5, Math.min(0.5, (d + e) / (2 * (d - e)))), o = f < 0 ? a : c, at = b.map((x, q) => mix(x, o[q], Math.abs(f))) as V3; P[`${this.name}rim.${m++}`] = mat([1, 0, 0, 0, half((i + f) / N) * mix(wide(i), wide(i + Math.sign(f)), Math.abs(f)), 0, 0, 0, 1], [b[0] + (d * f) / 2, y(at), 0]);
+    }
+    for (; m < 4; m++) P[`${this.name}rim.${m}`] = mat([0, 0, 0, 0, 0, 0, 0, 0, 1], [0, 0, 0]);
   }
   /** Its share of a frame (1/60 s), then its bones in `P`. */
   step({ P, now }: Pick<Now, 'P' | 'now'>, c: Cloth) {
