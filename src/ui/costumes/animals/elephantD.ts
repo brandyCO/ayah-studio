@@ -45,9 +45,9 @@ const REST_ARMS = { a0: 179.6, b0: 53.2, a1: 34, b1: -12.4 };
 /** Caught: knees give, shoulders up to his ears, head dropped to the empty palm, the far hand rising. */
 const CAUGHT: Pose = { px: 16, py: 8, roll: -3, bend: -6, bend2: -8, tall: 0.98, press: 0.05, hy: 10, hr: 6, hp: -4, s0: -14, s1: -14, a0: 157.5, u0: 56.1, b0: -112.3, f0: 26.8, a1: 66, u1: 46.4, b1: -4, f1: 22.3, esp: 1, tc: 0, tg: 1 };
 /** The trunk's bow: he leans back, arms folded, one brow up, eyes on the trunk. */
-const BOW: Pose = { px: -18, py: -2, roll: 4, bend: 12, bend2: 12, tall: 1.02, press: 0, hy: 18, hr: -14, hp: 10, s0: -4, s1: -4, a0: 139.1, u0: 56.7, b0: -8, f0: 114, a1: 119.7, u1: 56.2, b1: 194.1, f1: 74.2, esp: 0 };
+const BOW: Pose = { px: -18, py: -2, roll: 4, bend: 12, bend2: 12, tall: 1.02, press: 0, hy: 18, hr: -14, hp: 10, s0: -4, s1: -4, a0: 139.1, u0: 56.7, b0: -8, f0: 114, a1: 119.7, u1: 56.2, b1: 194.1 - 360, f1: 74.2, esp: 0 };
 /** The welcome: his fist lifts the ear by its edge, the other arm opens wide. */
-const WELCOME: Pose = { px: 10, py: -4, roll: -2, bend: 4, bend2: 8, tall: 1.02, hy: 6, hr: -2, hp: 6, s0: 0, s1: -4, a0: 189.4 + 360 - 360, u0: 51.1, b0: 189.4 - 360, f0: 34.8, a1: -56.4, u1: 69.9, b1: 275.4, f1: 60.8 };
+const WELCOME: Pose = { px: 10, py: -4, roll: -2, bend: 4, bend2: 8, tall: 1.02, hy: 6, hr: -2, hp: 6, s0: 0, s1: -4, a0: 189.4 + 360 - 360, u0: 51.1, b0: 189.4 - 360, f0: 34.8, a1: -56.4, u1: 69.9, b1: 275.4 - 360, f1: 60.8 };
 
 const LOOP = 9.6;
 const T = { sniff: 0.9, look: 1.75, back: 2.9, snatch: 3.42, grab: 3.6, caught: 3.88, bow: 5.0, fold: 5.15, laugh: 6.55, reach: 6.95, lift: 7.3, toss: 8.45, down: 8.6, let: 8.84, home: 9.05 };
@@ -68,22 +68,22 @@ const beats: Move[] = [
   { at: T.grab, in: 0.22, feel: 'snap', to: { tc: 0, tg: 1 } },
   { at: T.grab + 0.03, in: 0.16, feel: 'snap', to: { hy: -8, roll: 4, px: -12, s1: -10, a1: 46 }, lag: { hy: 0, s1: 0.02, roll: 0.05, px: 0.07, a1: 0.03 } },
   // (the snatch yanks him after it: one big stumbling step, the free foot high, the body thrown over it)
-  { at: T.grab + 0.06, in: 0.2, feel: 'snap', to: { px: 40, roll: 8, tall: 1.06, y1: -70, heel1: 20, x1: 40 }, lag: { y1: 0, heel1: 0, x1: 0.03, px: 0.04, roll: 0.06 } },
+  { at: T.grab + 0.06, in: 0.2, feel: 'snap', to: { px: 40, roll: 8, tall: 1.04, y1: -20, heel1: 24, x1: 84, x0: 22 }, lag: { y1: 0, heel1: 0, x1: 0.03, px: 0.04, roll: 0.06 } },
   // (late, he notices: knees give, a little hop of shock, the ears spread wide)
   // (thud: the foot lands far out, he sinks into it, the belly swings on; then the other foot drags in after him)
-  { at: T.caught, in: 0.14, feel: 'snap', to: { ...CAUGHT, px: 56, py: 16, press: 0.14, y1: 0, heel1: 0, x1: 34 }, lag: { esp: 0.06, a0: 0.05, b0: 0.08, py: 0, press: 0, x1: 0, hy: 0.05, hr: 0.07 } },
-  { at: T.caught + 0.22, in: 0.18, feel: 'soft', to: { y0: -24, heel0: 12, x0: 20, py: 6, press: 0.06 } },
+  { at: T.caught, in: 0.14, feel: 'snap', to: { ...CAUGHT, px: 70, py: 16, press: 0.14, y1: 0, heel1: 0, x1: 70, x0: 34 }, lag: { esp: 0.06, a0: 0.05, b0: 0.08, py: 0, press: 0, x1: 0, hy: 0.05, hr: 0.07 } },
+  { at: T.caught + 0.22, in: 0.18, feel: 'soft', to: { y0: -24, heel0: 12, x0: 50, py: 6, press: 0.06 } },
   { at: T.caught + 0.4, in: 0.14, feel: 'snap', to: { y0: 0, heel0: 0, py: 10, press: 0.09 } },
   { at: T.caught + 0.56, in: 0.3, feel: 'soft', to: { press: 0.05, py: 8 } },
   // (the trunk bows and offers the date to us; he steps back, folds his arms, one brow up)
   { at: T.bow, in: 0.42, feel: 'pop', to: { tg: 0, tb: 1 } },
-  { at: T.bow - 0.3, in: 0.3, feel: 'soft', to: { a0: 176, b0: -60, s0: -4, a1: -10, b1: 162, s1: -4, y0: -40, heel0: 18, x0: 8, px: 50, py: 0, press: 0, tall: 1.04 }, lag: { b0: 0.03, b1: 0.05, y0: 0, px: 0.05 } },
+  { at: T.bow - 0.3, in: 0.3, feel: 'soft', to: { a0: 176, b0: -60, s0: -4, a1: 60, b1: -172, s1: -4, y0: -40, heel0: 18, x0: 30, px: 80, py: 0, press: 0, tall: 1.04 }, lag: { b0: 0.03, b1: 0.05, y0: 0, px: 0.05 } },
   // (offended: arms fold, he turns his back half on the trunk and STAMPS, the hips swung over to the other side)
-  { at: T.fold, in: 0.22, feel: 'snap', to: { ...BOW, hy: -16, hp: 4, twist: -18, px: -34, py: 12, press: 0.13, x0: -52, y0: 0, heel0: 0, x1: -12 }, lag: { esp: 0, a0: 0.04, a1: 0.12, b0: 0.08, b1: 0.02, x1: 0.06, hy: 0.06, hr: 0.08 } },
+  { at: T.fold, in: 0.22, feel: 'snap', to: { ...BOW, hy: -16, hp: 4, twist: -18, px: -34, py: 5, press: 0.13, x0: -64, y0: 0, heel0: 0, x1: -22 }, lag: { esp: 0, a0: 0.04, a1: 0.12, b0: 0.08, b1: 0.02, x1: 0.06, hy: 0.06, hr: 0.08 } },
   { at: T.fold + 0.24, in: 0.24, feel: 'soft', to: { py: -2, press: 0 } },
   // (the trunk leans round after him; he glances, then turns away again with a second stamp, further)
   { at: T.fold + 0.62, in: 0.16, feel: 'soft', to: { hy: 12, hr: -4, twist: -4, px: -42, y1: -32, heel1: 16 }, lag: { hy: 0, hr: 0.03, px: 0.06, y1: 0.06 } },
-  { at: T.fold + 0.84, in: 0.18, feel: 'snap', to: { hy: -28, hr: 8, hp: 2, twist: -30, px: -46, roll: 7, py: 12, press: 0.12, y1: 0, heel1: 0, x1: -40 }, lag: { hy: 0.04, hr: 0.06, px: 0, py: 0, press: 0 } },
+  { at: T.fold + 0.84, in: 0.18, feel: 'snap', to: { hy: -28, hr: 8, hp: 2, twist: -30, px: -46, roll: 7, py: 5, press: 0.12, y1: 0, heel1: 0, x1: -36 }, lag: { hy: 0.04, hr: 0.06, px: 0, py: 0, press: 0 } },
   { at: T.fold + 1.06, in: 0.26, feel: 'soft', to: { py: -2, press: 0 } },
   // (he cannot keep it in: he laughs, head back, belly forward)
   { at: T.laugh, in: 0.2, feel: 'pop', to: { bend: 16, bend2: 16, hp: 18, hy: 10, hr: -4, px: -10, roll: 0, twist: 0 } },
@@ -92,14 +92,14 @@ const beats: Move[] = [
   { at: T.laugh + 0.32, in: 0.14, feel: 'soft', to: { px: -18, roll: 5, y0: 0, heel0: 0, y1: -14, heel1: 12, x1: 10 }, lag: { px: 0, roll: 0.05, y1: 0.03 } },
   { at: T.laugh + 0.46, in: 0.14, feel: 'soft', to: { px: 4, roll: 0, y1: 0, heel1: 0 } },
   // (his near fist goes to the ear's edge; he lifts it like a tent flap and opens his other arm: come in)
-  { at: T.reach, in: 0.3, feel: 'soft', to: { a1: REST_ARMS.a1 + 8, u1: 49.6, b1: 347.6 + 8, f1: 18.4, tb: 0, tf: 1 }, lag: { a1: 0, b1: 0.03 } },
+  { at: T.reach, in: 0.3, feel: 'soft', to: { a1: REST_ARMS.a1 + 8, u1: 49.6, b1: 347.6 + 8 - 360, f1: 18.4, tb: 0, tf: 1 }, lag: { a1: 0, b1: 0.03 } },
   { at: T.lift, in: 0.3, feel: 'pop', to: { ...WELCOME, x1: 10, y1: -14, heel1: 10, elg: 1, elf: 1 }, lag: { elg: 0, elf: 0.08, a1: 0, b1: 0.03, a0: 0.06, b0: 0.1 } },
   { at: T.lift + 0.22, in: 0.14, feel: 'snap', to: { y1: 0, heel1: 0 } },
   // (the trunk tosses its date to us; he lowers the ear and finds a new date behind it)
   // (he lets the ear go: it drops and swings on its root; his hand stays behind it and comes out with a new date)
   { at: T.down, in: 0.01, feel: 'soft', to: { elg: 0, esw: 1 } },
   { at: T.down + 0.02, in: 0.5, feel: 'pop', to: { esw: 0 } },
-  { at: T.let, in: 0.3, feel: 'soft', to: { a1: REST_ARMS.a1 + 8, u1: 49.6, b1: 347.6 + 8, f1: 18.4 } },
+  { at: T.let, in: 0.3, feel: 'soft', to: { a1: REST_ARMS.a1 + 8, u1: 49.6, b1: 347.6 + 8 - 360, f1: 18.4 } },
   { at: T.down, in: 0.36, feel: 'soft', to: { a0: 179.6, u0: 90.5, b0: 53.2, f0: 58.8, elf: 0, hy: 0, hr: 0, hp: 8, bend: 6, bend2: 6, px: 0, py: 0, roll: 0, s1: 0 }, lag: { elf: 0 } },
   // (holding the new date out: up on one foot, the other leg kicked out behind for balance)
   { at: T.down + 0.04, in: 0.26, feel: 'pop', to: { px: 20, roll: -7, tall: 1.05, y0: -50, x0: -30, heel0: 34 }, lag: { y0: 0.02, x0: 0.04, px: 0, roll: 0.06 } },
@@ -148,7 +148,7 @@ export const elephantD: Costume = {
       ...k.floor({ rx: 130 }),
       ...ears(far ? 1 : -1, 'earF'),
       { name: 'legFar', svg: mass([D[far]], I.hide, { dx: -10, dy: -6, cast: [shift(torso, 3, 9), pinch(v, L[far])] }) + line(D[far], I.hide.ink!, 2), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far),
-      { name: 'body', svg: mass([torso, D[near]], I.hide, { ...lit(shadeOf(TORSO, v, 0.36), 'cloth', I.hide), cast: [pinch(v, L[near])], inner: belly + crease }) + line(torso, I.hide.ink!, 2.2), deep: (x, y) => tdeep(x, y) * (1 - soft((y - 168) / 20)) + nearLeg(x, y) * soft((y - 168) / 20), on: (p) => { if (p[1] < 140) return F.trunk(p[1]); const u = Math.min(1, (p[1] - 140) / 64), wy = u * u * (3 - 2 * u); const Q = L[near], dl = (i: number) => { const [a, b] = [Q[i], Q[i + 1]], ux = b[0] - a[0], uy = b[1] - a[1], q = Math.max(0, Math.min(1, ((p[0] - a[0]) * ux + (p[1] - a[1]) * uy) / (ux * ux + uy * uy))); return Math.hypot(p[0] - a[0] - ux * q, p[1] - a[1] - uy * q); }, o = 1 - (1 - soft((Math.min(dl(0), dl(1)) - 26) / 64)) * wy;     return [...F.leg(near, p[0], p[1]).map(([b, w]): [string, number] => [b, w * (1 - o)]), ...F.trunk(p[1]).map(([b, w]): [string, number] => [b, w * o])]; }, cell: 6.5 }, foot(near),
+      { name: 'body', svg: mass([torso, D[near], poly(oval(L[near][1][0], L[near][1][1], 21, 21, 28))], I.hide, { ...lit(shadeOf(TORSO, v, 0.36), 'cloth', I.hide), cast: [pinch(v, L[near])], inner: belly + crease }) + line(torso, I.hide.ink!, 2.2), deep: (x, y) => tdeep(x, y) * (1 - soft((y - 168) / 20)) + nearLeg(x, y) * soft((y - 168) / 20), on: (p) => { if (p[1] < 140) return F.trunk(p[1]); const u = Math.min(1, (p[1] - 140) / 64), wy = u * u * (3 - 2 * u); const Q = L[near], dl = (i: number) => { const [a, b] = [Q[i], Q[i + 1]], ux = b[0] - a[0], uy = b[1] - a[1], q = Math.max(0, Math.min(1, ((p[0] - a[0]) * ux + (p[1] - a[1]) * uy) / (ux * ux + uy * uy))); return Math.hypot(p[0] - a[0] - ux * q, p[1] - a[1] - uy * q); }, o = 1 - (1 - soft((Math.min(dl(0), dl(1)) - 12) / 40)) * wy;     return [...F.leg(near, p[0], p[1]).map(([b, w]): [string, number] => [b, w * (1 - o)]), ...F.trunk(p[1]).map(([b, w]): [string, number] => [b, w * o])]; }, cell: 6.5 }, foot(near),
       k.arm(far, [22, 20, 18], I.hide), cuff(far), ...k.hand(far, { tone }),
       { name: 'shade', svg: headShade(f, v, F.pose, 4, 13), on: 'chest', cell: 10 },
       'head',
