@@ -1,5 +1,5 @@
 // The falconer: he dresses like his bird. Its spotted breast is his robe, its yellow feet are his boots, its ruff is the thick
-// fleece of his winter coat, its banded tail the two long points his coat ends in; and it wears the same white cloth and dark cord.
+// feathers round his shoulders, wrists and hem, its banded tail the two long points his coat ends in; and it wears the same white cloth and dark cord.
 // Its shape in plain black: a big soft coat with one arm out, and a bird on it, its wings thrown open.
 // His feeling: patience; he and his bird have all day. The joke: whatever he does with his head the falcon does too, until it
 // does it first, and better than he ever could.
@@ -13,7 +13,7 @@ import { step } from '../kit/steps';
 import { HEAD, deepEgg, deepLathe, type Art, type Costume, type Kit, type Move, type Piece, type Pose } from '../kit/build';
 import { add, flat, grown, mix, mul, soft, turned, type Frame, type Stance, type SuitPose } from '../kit/frame';
 import { bareDeep, bareFace, dome, footAt, n2 as n, openTo, partly } from '../kit/parts';
-import { cuffLine, elbowFolds, fleece, folds, inkArm, lit, stitches, turned as round } from '../kit/stuff';
+import { cuffLine, elbowFolds, feather, folds, inkArm, lit, stitches, turned as round } from '../kit/stuff';
 
 const GOLD: Tone = { ...OLD_GOLD, hi: '#FFE27A', sh: '#8A3A1E', op: 0.6, ink: '#5A2412', inkW: 1.1 }, TROUSER: Tone = { c: '#5E2A78', sh: '#170833', op: 0.52, hi: '#9A5AAE', back: '#6A4A96', ink: '#220A33' }, CREAM: Tone = { c: '#FFF0D2', sh: '#B4577C', op: 0.4, hi: '#FFFFFF', back: '#F6C9A8', ink: '#6A2F3E' }, PLUM: Tone = { c: '#8A2C6E', sh: '#1E0A3C', op: 0.52, hi: '#D05C9E', back: '#8C4A96', ink: '#2C0B33' };
 const WHITE: Tone = { c: '#FFFBF2', sh: '#6B63B8', op: 0.38, hi: '#FFFFFF', back: '#CFC4EE', ink: '#3D3266' }, INKY: Tone = { c: '#43204F', sh: '#14071F', op: 0.55, hi: '#8A5698', back: '#5E3C78', ink: '#1A0A24' };
@@ -23,7 +23,16 @@ const BOOT: Tone = { c: '#FFB722', sh: '#A8331E', op: 0.52, hi: '#FFEC9C', back:
 // (the falcon: slate, cream, and yellow where it is bare)
 const SLATE: Tone = { c: '#4C659C', sh: '#141850', op: 0.52, hi: '#8FB0E6', back: '#6470C0', ink: '#141a42', inkW: 1.1 }, DOWN: Tone = { c: '#FFF3DA', sh: '#A85F86', op: 0.42, hi: '#FFFFFF', back: '#F2C6B0', ink: '#4A3560', inkW: 1.1 }, FEATHER: Tone = { c: '#F7E4C6', sh: '#80588A', op: 0.5, ink: '#3E3364', inkW: 1 }, YELLOW: Tone = { c: '#FFC22E', sh: '#C0501A', op: 0.6, hi: '#FFEFA0', ink: '#6A2A12', inkW: 1 }, HORN: Tone = { c: '#3D4666', sh: '#141833', op: 0.55, hi: '#A3B2DA', ink: '#141833', inkW: 1 }, DARK = '#28305A', INK = '#1C1430';
 
-const DIM: P3 = [0.72, 0.66, 0.86], FLEECE: Tone = { c: '#F3AE55', sh: '#8E2F3C', op: 0.5, hi: '#FFE0A2', back: '#DB7E50', ink: '#5E1E1E' }, WARM: P3 = [0.74, 0.5, 0.6];
+const DIM: P3 = [0.72, 0.66, 0.86], TAWNY: Tone = { c: '#F0B263', sh: '#8E2F3C', op: 0.5, hi: '#FFE3AC', back: '#DB7E50', ink: '#4E1A28', inkW: 1.1 }, TIP = '#5A2350', WARM: P3 = [0.74, 0.5, 0.6];
+/** Feathers in a ring round something, `m` to a turn: each lies on it at `y` and lifts off by `lift` at its tip, `len` lower down. Those at the sides are drawn first. `keep`: which of them there are. */
+function ring(L: Lathe, v: View, o: { y: number; len: number; m: number; w: number; lift: number; from?: number; cast?: (string | undefined)[]; keep?: (t: number) => boolean }): string {
+  const all = Array.from({ length: o.m }, (_, i) => { const t = ((((i + (o.from ?? 0)) * 360) / o.m + 180) % 360) - 180; return { t, f: L.face(t, o.y + o.len * 0.4, v) }; });
+  return all.filter(({ t, f }) => f > -0.12 && (o.keep?.(t) ?? true)).sort((a, b) => a.f - b.f).map(({ t, f }) => feather([v.at(L.pt(t, o.y, 0.5)), v.at(L.pt(t, o.y + o.len * 0.5, 1.4 + o.lift * 0.35)), v.at(add3(L.pt(t, o.y + o.len, 1), L.pt(t, o.y + o.len * 0.5, 1), o.lift))], o.w * (0.62 + 0.38 * Math.max(0, f)), TAWNY, TIP, { cast: o.cast, dusk: WARM })).join('');
+}
+/** A place moved outward from the middle by `d`, as far down as it is. */
+const add3 = ([x, y, z]: P3, [a, , c]: P3, d: number): P3 => { const l = Math.hypot(a, c) || 1; return [a + (a / l) * d + (x - a) * 0.5, y, c + (c / l) * d + (z - c) * 0.5]; };
+/** A falcon's breast mark: round above, a point below. */
+const drop = (w: number, h: number): P2[] => Array.from({ length: 18 }, (_, i) => { const a = (i / 18) * 2 * Math.PI, y = -Math.cos(a); return [Math.sin(a) * w * (y > 0 ? 1 - 0.55 * y : 1), y > 0 ? y * h : y * h * 0.72]; });
 /** A soft uneven edge round something, `m` tufts to a turn. */
 const tufts = (y: number, h: number, m: number, from = 0) => Object.assign((th: number) => y + h * Math.abs(Math.sin(((th + from) * m * Math.PI) / 360)) ** 0.7, { fine: 240 });
 const ROBE = new Lathe([[46, 27, 25], [56, 36, 32], [70, 43, 37], [92, 43, 38], [120, 42, 38], [146, 49, 44], [170, 57, 51], [182, 61, 55]]);
@@ -32,7 +41,7 @@ const COLLAR = new Lathe([[38, 60, 52], [43, 70, 60], [52, 77, 66], [63, 78, 67]
 
 const STANCE: Stance<SuitPose> = { deg: 24, pose: {
   still: true, xp: 'happy', post: { hip: -13, chest: 7, hips: 0.13, shoulders: -0.14 },
-  arms: [{ s: [-42, 82, 0], e: [-118, 86, -30], h: [-70, 132, -10], hand: 'hip' }, { s: [42, 80, 0], e: [88, 92, 8], h: [118, 54, 36] }],
+  arms: [{ s: [-42, 82, 0], e: [-116, 94, -32], h: [-85, 140, -20], hand: 'hip' }, { s: [42, 80, 0], e: [88, 92, 8], h: [118, 54, 36] }],
   legs: [[[-22, 142, 0], [-27, 170, 6], [-29, 199, 2]], [[22, 142, 0], [34, 168, 10], [41, 199, 10]]], feet: [{ yaw: 22 }, { yaw: 14 }],
   head: { turn: 4, tilt: -5, gaze: [0.62, -0.45] },
 } };
@@ -113,10 +122,16 @@ function gauntlet(k: Kit): Piece[] {
   const dark = poly([...side(1, 0.42), ...side(1, 1.4).reverse()]), rim = mass([poly([...ring(-26, 25.4, -6.4), ...ring(-34, 30, -7.4).reverse()])], BROWN, { dark: [dark], marks: stitches(poly(ring(-30, 26, -7), false), GOLD.c, 1.9) });
   return [{ name: 'gauntlet', svg: mass([D], TAN, { dark: [dark], shine: fill(leaf(side(-1, 0.62).slice(3, -4), 4.6, true), '#FFF1D8', ' fill-opacity=".8"'), marks: folds([[T(6, 13), T(2, 8), T(0, 2)], [T(-1, 15), T(-4, 11), T(-5, 6)]], TAN.ink!, 2.6), over: fill(poly(star), GOLD.c) }) + rim, on: 'fore1', cell: 14, placed: true }];
 }
-/** The end of his sleeve: one thick roll of fleece. */
+/** The end of his sleeve: three broad feathers standing out from his wrist, back along his arm like a small wing. */
 function ruff(k: Kit, i: 0 | 1): Piece {
-  const [, e, w] = k.F.arms[i], a = Math.atan2(w[1] - e[1], w[0] - e[0]), c = Math.cos(a), s = Math.sin(a), up = Math.max(0.2, Math.abs(openTo(k, i))), T = (l: number, x: number): P2 => [w[0] + c * l - s * x, w[1] + s * l + c * x], P = Array.from({ length: 40 }, (_, j): P2 => { const q = (j / 40) * 2 * Math.PI, X = Math.cos(q), Y = Math.sin(q); return T(-6 + Math.sign(X) * Math.abs(X) ** 0.8 * (8.5 + up * 3), Math.sign(Y) * Math.abs(Y) ** 0.8 * 19.5); });
-  return { name: `ruff${i}`, svg: mass([fleece(poly(P), 13, 3.6, 4)], FLEECE, lit(round({ pts: [[...T(-6, -23), 0] as P3, [...T(-6, 23), 0] as P3], w: [13, 13] }, k.F.view, 0.4), 'wool', FLEECE, { size: 0.9 })), on: `fore${i}`, cell: 30, placed: true };
+  const [, e, w] = k.F.arms[i], a = Math.atan2(w[1] - e[1], w[0] - e[0]), c = Math.cos(a), s = Math.sin(a), T = (l: number, x: number): P2 => [w[0] + c * l - s * x, w[1] + s * l + c * x];
+  const row = (from: number, len: number, X: number[], width: number) => X.map((x) => feather([T(from, x * 0.86), T(from + len * 0.5, x * 1.04), T(from + len, x * 1.2)], width, TAWNY, TIP, { dusk: WARM })).join('');
+  return { name: `ruff${i}`, svg: row(4, -27, [-13, 13, 0], 10), on: `fore${i}`, cell: 30, placed: true };
+}
+/** Round his shoulders: two rows of a falcon's own feathers, few and large, the longest lowest. */
+function collar(k: Kit, f: import('../common').Fig): string {
+  const v = k.F.view, cast = [headShade(f, v, k.F.pose, 2, 10), round(COLLAR, v, 0.36).dark];
+  return mass([COLLAR.outline(v)], TAWNY, { cast, dusk: WARM }) + ring(COLLAR, v, { y: 52, len: 40, m: 13, w: 17.5, lift: 9, cast }) + ring(COLLAR, v, { y: 36, len: 35, m: 13, from: 0.5, w: 16.5, lift: 10, cast });
 }
 /** A boot as yellow as a falcon's foot: three fat toes, each with its dark claw, a soft shaft, and round the ankle the strap a falcon wears. */
 function boot(k: Kit, i: 0 | 1): Piece[] {
@@ -130,21 +145,25 @@ function boot(k: Kit, i: 0 | 1): Piece[] {
     { name: `strap${i}`, svg: mass([strap.outline(v, low(185, 3), low(194.5, 3.6))], BROWN, { dx: -3, dy: -1.6 }) + mass([poly(oval(ring[0], ring[1] - 1, 4.8, 5, 24))], GOLD, { dx: -1.6, dy: -1.8 }), on: `cuff${i}`, cell: 24 },
   ];
 }
-/** The robe with its spotted breast, a broad girdle, and over it the open coat: thick fleece along its edges and its hem. */
-function robes(k: Kit, f: import('../common').Fig): { robe: string; coat: string; wool: string } {
+/** The robe with its spotted breast, a broad girdle, and over it the open coat, a row of long feathers coming out from under its hem. */
+function robes(k: Kit, f: import('../common').Fig): { robe: string; hem: string; coat: string } {
   const v = k.F.view, gap = (y: number) => 23 + 9 * soft((y - 50) / 60) + 14 * soft((y - 116) / 66), rows = Array.from({ length: 48 }, (_, i) => 46 + i * 3.1), edge = (d: number, q: (y: number) => number) => rows.map((y): P2 => [d * (gap(y) + q(y) * (y > 178 ? Math.sqrt(Math.max(0, 1 - ((y - 178) / 14) ** 2)) : 1)), y]), head = headShade(f, v, k.F.pose, 3, 12), at = -v.deg;
   const open = COAT.patch([...edge(-1, () => 0), ...edge(1, () => 0).reverse()], v), openLow = HEMWOOL.patch([...edge(-1, () => 1).filter((q) => q[1] > 150), [-45, 196], [45, 196], ...edge(1, () => 1).filter((q) => q[1] > 150).reverse()], v);
-  const drops = [[60, 0], [72, 1], [84, 0], [96, 1]].flatMap(([y, odd]) => (odd ? [-21, 0, 21] : [-10.5, 10.5]).map((t) => fill(ROBE.decal(t, y, [[-3.5, -3.4], [0, -5], [3.5, -3.4], [2.5, 1.8], [0, 6.2], [-2.5, 1.8]], v), '#8A4E7E'))).join('');
-  const skirt = [[139, -17], [139, 17], [150, 0], [161, -21], [161, 21]].map(([y, t]) => fill(ROBE.decal(t, y, [[-3.8, -3.6], [0, -5.4], [3.8, -3.6], [2.7, 2], [0, 6.6], [-2.7, 2]], v), '#8A4E7E')).join('');
+  const drops = [[60, 0], [72, 1], [84, 0], [96, 1]].flatMap(([y, odd]) => (odd ? [-21, 0, 21] : [-10.5, 10.5]).map((t) => fill(ROBE.decal(t, y, drop(3.9, 6.6), v), '#8A4E7E'))).join('');
+  const skirt = [[139, -17], [139, 17], [150, 0], [161, -21], [161, 21]].map(([y, t]) => fill(ROBE.decal(t, y, drop(4.2, 7.2), v), '#8A4E7E')).join('');
   const robeFold = [[-16, 172, -8], [10, 176, 4], [26, 170, 6]].map(([t, y, b]) => ROBE.fold([[t, 134], [t + b * 0.5, (134 + y) / 2], [t + b, y]], v, 7)), low = (y: number) => ROBE.ring(() => y, v);
   const m = v.at(GIRDLE.pt(0, 119, 1.02)), q = Math.max(0.6, GIRDLE.face(0, 119, v)), buckle = mass([poly(oval(m[0], m[1], 13 * q, 13, 40))], GOLD, { ...lit(round({ pts: [[0, 108, 40], [0, 132, 40]], w: [12, 12] }, v, 0.5), 'metal', GOLD, { k: 0.5 }), }) + mass([poly(oval(m[0], m[1], 7.6 * q, 8, 30))], { c: '#19A79E', sh: '#0B2E5E', op: 0.55, ink: '#5A2412' }, { dx: -2, dy: -2.4, over: fill(poly(oval(m[0] - 2.2 * q, m[1] - 2.8, 2.6 * q, 2, 16)), '#E4FFF8') });
   const girdle = mass([GIRDLE.outline(v, 109, 129)], BROWN, { ...lit(round(GIRDLE, v, 0.34), 'leather', BROWN, { k: 0.6 }), marks: stitches(GIRDLE.ring(() => 112.6, v), GOLD.c, 1.9) + stitches(GIRDLE.ring(() => 125.4, v), GOLD.c, 1.9) }) + buckle;
   const pleat = [[-96, 146, 178], [-70, 132, 176], [-50, 150, 178], [64, 136, 176], [92, 148, 178]].map(([t, y, z]) => COAT.fold([[at + t + 24, z], [at + t + 24, (z + y) / 2], [at + (t + 24) * 0.98, y]], v, 9));
-  const lapel = [1, -1].map((d, i) => fleece(COAT.patch([...edge(d, () => -5.4), ...edge(d, () => 5.4).reverse()], v), 12, 3, 3 + i * 5)), hem = fleece(HEMWOOL.outline(v), 15, 3.6, 7);
+  const shade = [head, round(HEMWOOL, v, 0.4).dark], out = (t: number) => { const u = ((t + 540) % 360) - 180; return Math.abs(u) > gap(182) - 2; };
+  const hem = ring(HEMWOOL, v, { y: 150, len: 42, m: 15, w: 17, lift: 5, cast: shade, keep: out });
+  // (down both edges of the opening, the lowest first, each pointing down and away from it)
+  // (the two edges of the opening: a plain honey band with a dark line, so the feathers stay few)
+  const strip = (d: number, a: number, b: number) => COAT.patch([...edge(d, () => a), ...edge(d, () => b).reverse()].filter((q) => q[1] < 172), v), lapel = [-1, 1].map((d) => mass([strip(d, -1.5, 9)], TAWNY, { cast: [head, round(COAT, v, 0.36).dark], dusk: WARM, over: fill(strip(d, 5.6, 9), TIP) })).join('');
   return {
     robe: mass([ROBE.outline(v)], CREAM, { ...lit(round(ROBE, v, 0.34), 'cloth', CREAM), cast: [head, ...robeFold], dusk: WARM, over: drops + skirt + line(low(175.4), PLUM.c, 5.4) }) + girdle,
-    coat: mass([COAT.outline(v)], PLUM, { ...lit(round(COAT, v, 0.36), 'cloth', PLUM), cut: open, cast: [head, ...pleat] }),
-    wool: mass([hem], FLEECE, { ...lit(round(HEMWOOL, v, 0.4), 'wool', FLEECE, { size: 1.05 }), cut: openLow }) + mass(lapel, FLEECE, { ...lit(round(COAT, v, 0.5), 'cloth', FLEECE), dx: -5, dy: -3 }),
+    coat: mass([COAT.outline(v, undefined, 169)], PLUM, { ...lit(round(COAT, v, 0.36), 'cloth', PLUM), cut: open, cast: [head, ...pleat], over: line(COAT.ring(() => 163.4, v), TAWNY.c, 3.4) }) + lapel,
+    hem,
   };
 }
 /** The two long points his coat ends in behind him, banded like its tail feathers. */
@@ -154,7 +173,7 @@ const TAILS: { at: P3[]; w: number }[] = [
 ];
 function tail(v: View, { at, w }: (typeof TAILS)[number]): string {
   const P = soften(at.map((p) => v.at(p)), 12), m = P.length - 1, W = P.map((_, i) => { const t = i / m; return Math.max(0.4, w * (0.7 + 0.3 * Math.min(1, t * 2)) * (1 - Math.max(0, (t - 0.55) / 0.45) ** 1.8)); }), D = rope(P, W), part = (a: number, b: number) => { const L = P.slice(Math.round(a * m), Math.round(b * m) + 1), N = L.map((p, i): P2 => { const o = L[Math.max(0, i - 1)], q = L[Math.min(L.length - 1, i + 1)], l = Math.hypot(q[0] - o[0], q[1] - o[1]) || 1; return [(-(q[1] - o[1]) / l) * w * 1.3, ((q[0] - o[0]) / l) * w * 1.3]; }); return poly([...L.map((p, i): P2 => [p[0] + N[i][0], p[1] + N[i][1]]), ...L.map((p, i): P2 => [p[0] - N[i][0], p[1] - N[i][1]]).reverse()]); };
-  return mass([D], { ...PLUM, c: '#7A2566' }, { dark: [rope(P.map(([x, y]): P2 => [x + 1, y + w * 0.62]), W.map((x) => x * 0.9))], over: fill(part(0.56, 0.66), FLEECE.c) + fill(part(0.76, 1), INKY.c) });
+  return mass([D], { ...PLUM, c: '#7A2566' }, { dark: [rope(P.map(([x, y]): P2 => [x + 1, y + w * 0.62]), W.map((x) => x * 0.9))], over: fill(part(0.56, 0.66), TAWNY.c) + fill(part(0.76, 1), INKY.c) });
 }
 /** The cloth over his head, held by two dark cords: a dome, falling open on both sides of his face; its long end flies behind him. */
 const DRAPE = new Lathe([...dome(-79, 46, 58, 57, -6, -3), [-20, 62, 60, 0, -3], [6, 66, 61, 0, -5], [28, 66, 58, 0, -8], [42, 63, 54, 0, -10], [52, 57, 48, 0, -12]]), LINING = new Lathe([[-44, 52, 50, 0, -4], [-20, 60.4, 56, 0, -4], [6, 64.6, 58, 0, -5], [28, 64.8, 56, 0, -8], [44, 61.4, 52, 0, -10], [54, 56, 47, 0, -12]]), CORDS = [-49, -39.5];
@@ -178,7 +197,7 @@ function headcloth(v: View): { end: string; back: string; drape: string; cords: 
 }
 
 // ---------- the scene
-const O = 3.1, LOOP = 10.6, W = { front: 1.1, land: 1.74, sway: 1.94, home: 2.26, show: 2.42, back: 2.86, fold: O + 0.36, one: O + 1.06, two: O + 2.06, sly: O + 3.06, flip: O + 4.02, gasp: O + 4.22, follow: O + 5.1, over: O + 5.72, save: O + 6.06, up: O + 6.34, stern: O + 7.2, laugh: O + 7.76, roar: O + 8.04, raise: O + 9.36 };
+const O = 3.1, LOOP = 10.6, W = { front: 1.1, land: 1.74, sway: 1.94, home: 2.26, show: 2.42, back: 2.86, fold: O + 0.32, two: O + 1.04, sly: O + 2.14, flip: O + 3.04, gasp: O + 3.2, follow: O + 4.36, over: O + 5.46, save: O + 5.8, up: O + 6.08, stern: O + 6.96, laugh: O + 7.5, roar: O + 7.78, raise: O + 9.4 };
 const beats: Move[] = [
   // ---- on his toes, the glove held up and far out; it comes from far behind him
   { at: -1.2, in: 0.01, feel: 'soft', to: { px: 12, py: -6, roll: 8, bend: -4, bend2: -4, tall: 1.06, hr: 1, hp: 9, a1: 12, b1: 334, a0: 172, u0: 52, b0: 156, f0: 44, w0: -10, pin0: 0, heel0: 26, heel1: 12, open: 0.9 } },
@@ -197,8 +216,7 @@ const beats: Move[] = [
   // ---- it folds itself up, shakes, stands like a judge
   { at: W.fold, in: 0.13, feel: 'soft', to: { open: 0, bdy: -3 } }, { at: W.fold + 0.2, in: 0.12, feel: 'pop', to: { bdh: 19, bdt: 0, bdy: -5 } }, { at: W.fold + 0.24, in: 0.26, feel: 'soft', to: { a1: 24, b1: 322, py: 5, bend: 3 } },
   // ---- he puts his head on one side: so does it. The other side: so does it
-  { at: W.one - 0.12, in: 0.07, feel: 'pop', to: { bdh: -12 } },
-  ...step(1, W.one - 0.03, 18, { in: 0.24, lift: 15 }), { at: W.one, in: 0.24, feel: 'pop', to: { px: 18, py: 8, roll: 9, bend: -4, bend2: -3, hr: 17, hx: 3, s1: -5, a1: 14, b1: 318, u1: 50, f1: 50 }, lag: { hr: 0.05 } }, { at: W.one + 0.46, in: 0.07, feel: 'snap', to: { bdt: 38, bdx: 5 } },
+  { at: W.two - 0.12, in: 0.07, feel: 'pop', to: { bdh: -12 } },
   ...step(0, W.two - 0.03, -16, { in: 0.26, lift: 15 }), { at: W.two, in: 0.26, feel: 'pop', to: { px: -21, py: 9, roll: -10, bend: 5, bend2: 3, hr: -20, hx: -3, s0: -5, s1: 0, a1: 20, b1: 324, heel1: 20 }, lag: { hr: 0.05 } }, { at: W.two + 0.46, in: 0.07, feel: 'snap', to: { bdt: -38, bdx: -5 } },
   // ---- he has an idea, comes close, says it behind his hand
   ...step(0, W.sly, 6, { in: 0.3, lift: 14 }), { at: W.sly, in: 0.34, feel: 'soft', to: { px: 19, py: 14, roll: 13, bend: 6, bend2: 5, hr: 3, hy: 6, hx: 6, hp: 0, heel1: 0, tall: 0.96, s0: -4, s1: -4, a1: 18, b1: 322, pin0: 0, a0: 176, u0: 54, b0: 262, f0: 44, w0: 4 } }, { at: W.sly + 0.26, in: 0.07, feel: 'pop', to: { bdt: 0, bdx: 0, bdh: -14, bdy: -4 } },
@@ -215,10 +233,10 @@ const beats: Move[] = [
   // ---- all the air goes out of him: that was close
   { at: W.up - 0.02, in: 0.1, feel: 'snap', to: { bdt: 0, bdy: -4 } },
   ...step(1, W.up, 0, { in: 0.24, lift: 13 }), { at: W.up, in: 0.26, feel: 'soft', to: { hr: 7, hp: -4, roll: 2, px: 4, py: 8, tall: 0.97, press: 0, a1: 20, b1: 322, u1: 44, f1: 46, a0: 160, u0: 42, b0: 98, f0: 28, w0: 0, bend: 5, bend2: 6, hh: 6, s0: 4, s1: 4, heel0: 0 } },
-  { at: W.up + 0.22, in: 0.12, feel: 'soft', to: { open: 0 } }, { at: W.stern - 0.22, in: 0.08, feel: 'pop', to: { bdh: -15, bdt: -5 } }, { at: W.stern - 0.1, in: 0.2, feel: 'pop', to: { hr: -6, hy: -4, hp: 2, hh: -1, roll: -4, px: -5, py: 2, tall: 1.02, bend: -3, bend2: -2, s0: -7, s1: -2, a0: 206, u0: 56, b0: 318, f0: 54 }, lag: { hr: 0.05 } },
+  { at: W.up + 0.22, in: 0.12, feel: 'soft', to: { open: 0 } }, { at: W.stern - 0.22, in: 0.08, feel: 'pop', to: { bdh: -15, bdt: -5 } }, { at: W.stern - 0.1, in: 0.2, feel: 'pop', to: { hr: -6, hy: -4, hp: 2, hh: -1, roll: -4, px: -5, py: 2, tall: 1.02, bend: -3, bend2: -2, s0: -7, s1: -2, a0: 206, u0: 56, b0: -42, f0: 54 }, lag: { hr: 0.05 } },
   // ---- he laughs: down with it first, then up and back; his arm shakes, its body with it, its head does not
   { at: W.laugh, in: 0.22, feel: 'soft', to: { px: 14, py: 18, roll: 11, bend: 12, bend2: 9, tall: 0.92, press: 0.03, hr: 10, hp: -12, hh: 8, hx: 4, s0: 3, s1: 0, a1: 28, b1: 330 } },
-  ...step(0, W.roar - 0.02, -16, { in: 0.24, lift: 15 }), { at: W.roar, in: 0.24, feel: 'pop', to: { px: -20, py: -2, roll: -9, bend: -9, bend2: -7, tall: 1.06, press: 0, hr: -12, hp: 11, hh: -3, hx: -3, s0: -5, s1: -4, a0: 136, u0: 48, b0: 344, f0: 44, a1: 12, b1: 314, heel1: 18 } }, { at: W.roar + 0.5, in: 0.08, feel: 'pop', to: { bdh: 19, bdt: 0 } },
+  ...step(0, W.roar - 0.02, -16, { in: 0.24, lift: 15 }), { at: W.roar, in: 0.24, feel: 'pop', to: { px: -20, py: -2, roll: -9, bend: -9, bend2: -7, tall: 1.06, press: 0, hr: -12, hp: 11, hh: -3, hx: -3, s0: -5, s1: -4, a0: 136, u0: 48, b0: -16, f0: 44, a1: 12, b1: 314, heel1: 18 } }, { at: W.roar + 0.5, in: 0.08, feel: 'pop', to: { bdh: 19, bdt: 0 } },
   { at: W.raise - 0.24, in: 0.2, feel: 'soft', to: { px: -6, py: 14, tall: 0.93, press: 0.04, roll: 4, bend: 6, a1: 42, b1: 332, hr: 3, hp: -4, hh: 3, heel1: 0 } },
   ...step(0, W.raise - 0.06, 0, { in: 0.24, lift: 14 }), { at: W.raise, in: 0.28, feel: 'pop', to: 'rest', lag: { open: 0.03, bdh: 0.05, x0: -0.1, y0: -0.1, heel0: -0.1 } },
 ];
@@ -236,7 +254,7 @@ function along(K: number[][], t: number): number[] {
 /** Where the falcon's head is staying, for each one playing. */
 const HELD = new WeakMap<object, { at: number; x: number; y: number }>();
 /** Its eyes: 0 awake, 1 half shut, 2 shut, 3 wide; and when it blinks. */
-const EYES: [number, number][] = [[0, 0], [W.land, 3], [W.sway + 0.1, 0], [W.one + 0.42, 0], [W.sly + 0.36, 1], [W.flip, 0], [W.save, 3], [W.up + 0.06, 0], [W.stern, 1], [W.laugh + 0.62, 1], [W.raise + 0.02, 0]], BLINK = [O + 0.2, W.fold + 0.7, W.two - 0.1, W.sly + 0.12, W.gasp + 0.3, W.laugh + 0.4, W.raise - 0.3];
+const EYES: [number, number][] = [[0, 0], [W.land, 3], [W.sway + 0.1, 0], [W.sly + 0.36, 1], [W.flip, 0], [W.save, 3], [W.up + 0.06, 0], [W.stern, 1], [W.laugh + 0.62, 1], [W.raise + 0.02, 0]], BLINK = [O + 0.2, W.fold + 0.7, W.two + 0.8, W.sly + 0.12, W.gasp + 0.62, W.follow + 0.62, W.roar + 0.96, W.raise - 0.3], CLAW = [W.two + 0.62, W.gasp + 0.74, W.follow + 0.66, W.roar + 1.08];
 export const falconer2: Costume = {
   id: 'falconer2', who: { body: 0, skin: 3, hair: 1, head: 4, headC: 2, beard: 1 }, stance: STANCE, heads: [-30, 0], swaps: [-15],
   chains(F) {
@@ -248,19 +266,20 @@ export const falconer2: Costume = {
   },
   own(F) {
     const N = nest(F), on = 'hand1', a = (p: V3) => ({ on, at: p }), W = (d: number) => N.at([d * 19, -72, 0]), out = (d: number, x: number, y: number): V3 => { const r = W(d); return [r[0] + d * x * WING, r[1] + y * WING, 0]; }, air = (x: number, y: number): V3 => [AIR[0] + x, AIR[1] + y, 0];
-    return { bird: a(N.at([0, 0, 0])), bneck: a(N.at([0, -80, 4])), bskull: a(N.at([0, -98, 7])), bjaw: a(N.at([0, -92, 30])), fold0: a(N.at([-22, -74, 6])), fold1: a(N.at([22, -74, 6])), wing0: a(W(-1)), mid0: a(out(-1, 50, -30)), tip0: a(out(-1, 50, -30)), wing1: a(W(1)), mid1: a(out(1, 50, -30)), tip1: a(out(1, 50, -30)), air: a(air(0, 0)), airtail: a(air(-36, 5)), near: a(air(...ROOT[0])), neartip: a(air(ROOT[0][0] - 14, ROOT[0][1] - 50)), far: a(air(...ROOT[1])), fartip: a(air(ROOT[1][0] - 14, ROOT[1][1] - 50)) };
+    return { bird: a(N.at([0, 0, 0])), claw: a(N.at([11, -6, 4])), bneck: a(N.at([0, -80, 4])), bskull: a(N.at([0, -98, 7])), bjaw: a(N.at([0, -92, 30])), fold0: a(N.at([-22, -74, 6])), fold1: a(N.at([22, -74, 6])), wing0: a(W(-1)), mid0: a(out(-1, 50, -30)), tip0: a(out(-1, 50, -30)), wing1: a(W(1)), mid1: a(out(1, 50, -30)), tip1: a(out(1, 50, -30)), air: a(air(0, 0)), airtail: a(air(-36, 5)), near: a(air(...ROOT[0])), neartip: a(air(ROOT[0][0] - 14, ROOT[0][1] - 50)), far: a(air(...ROOT[1])), fartip: a(air(ROOT[1][0] - 14, ROOT[1][1] - 50)) };
   },
   body(f, F, k) {
     const v = F.view, N = nest(F), W: [number, number, number] = [24, 21.5, 19], hang = partly(k, 'hem', F.robe(0.45), 134, 190), R = F.rests, on1 = { by: 'bird', is: 1 }, shut = { ...on1, and: { by: 'spread', is: 0 } }, Q = robes(k, f);
     const bend = (i: 0 | 1): 1 | -1 => { const [a, e, w] = F.arms[i]; return (e[0] - a[0]) * (w[1] - e[1]) - (e[1] - a[1]) * (w[0] - e[0]) > 0 ? 1 : -1; }, sleeve = (i: 0 | 1): Piece[] => [...inkArm(k, i, W, PLUM), k.arm(i, W, PLUM, { band: [2.6, 13] }), elbowFolds(k, i, 21, PLUM.ink!, bend(i)), ...cuffLine(k, i, 19, PLUM)];
     // ---- the falcon standing: its wings thrown open behind it, its own body on two bones so its neck can grow
     const BB = BODY.outline(BV), chest = BODY.patch([...Array.from({ length: 20 }, (_, i): P2 => [-70 + 14 * Math.max(0, Math.cos((i / 19) * Math.PI)) , -86 + i * 4.3]), ...Array.from({ length: 20 }, (_, i): P2 => [70 - 14 * Math.max(0, Math.cos((i / 19) * Math.PI)), -86 + i * 4.3]).reverse()], BV);
-    const spots = [[-56, 0], [-42, 1], [-28, 0]].flatMap(([y, odd]) => (odd ? [-62, -21, 21, 62] : [-42, 0, 42]).map((t) => fill(BODY.decal(t, y, [[-4.2, -3.8], [0, -5.6], [4.2, -3.8], [2.8, 2], [0, 6.4], [-2.8, 2]], BV), '#6A5590'))).join('');
+    const spots = [[-56, 0], [-42, 1], [-28, 0]].flatMap(([y, odd]) => (odd ? [-62, -21, 21, 62] : [-42, 0, 42]).map((t) => fill(BODY.decal(t, y, drop(4.4, 7), BV), '#6A5590'))).join('');
     const neck = (p: V3): Weights => { const s = soft((-54 - (p[1] - N.o[1])) / 24); return [['bird', 1 - s], ['bneck', s]]; }, dSkull = N.deep(deepEgg(SKULL.o, SKULL.r, BV)), beak = bird.beak(BV);
     // (the eye on the far side goes round behind the beak)
     const eyes = (d: 1 | -1) => [0, 1, 2, 3].map((m): Art => ({ name: `eye${d}${m}`, svg: N.put(bird.eye(d, m, BV)), on: 'bskull', deep: dSkull, cell: 8, placed: true, when: { ...on1, and: { by: 'beye', is: m } } }));
-    const thigh = [-1, 1].map((d) => mass([new Egg([d * 11, -14, 4], [11.5, 14.5, 11]).outline(BV)], DOWN, { dx: -4, dy: -4, over: [[-3, -4], [3, 2], [-2, 7]].map(([x, y]) => fill(new Egg([d * 11, -14, 4], [11.5, 14.5, 11]).decal([0.1 * x, 0.1 * y, 1], oval(0, 0, 2.6, 1.5, 14), BV), '#6B5B80')).join('') })).join('');
-    const foot = [-1, 1].map((d) => [-8, 0, 8].map((x) => { const P: P3[] = [[d * 11, -5, 4], [d * 11 + x * 0.6, -4, 13], [d * 11 + x, 5, 17]]; return mass([tube(P, [4, 4.1, 3.4], BV)], YELLOW, { dx: -1.6, dy: -1.8 }) + fill(tube([[d * 11 + x, 5, 17], [d * 11 + x * 1.1, 11, 16.4]], [2.6, 0.5], BV), INK); }).join('')).join('');
+    // (feathered legs, narrow and ragged at the claws; no line at the top, where they grow out of its belly)
+    const thigh = [-1, 1].map((d) => { const L = (pts: P2[]) => pts.map(([x, y]): P2 => BV.at([d * (12 + x), y, 5])), D = poly([...soften(L([[-4, -41], [-10.5, -33], [-10.6, -22], [-7.5, -11]]), 6), ...L([[-8.4, -2.5], [-4.6, -7.5], [-2.8, 0.6], [0.4, -6.6], [3.4, 0.2], [5, -7], [8.2, -3]]), ...soften(L([[7.5, -11], [9.8, -22], [9.4, -33], [3.4, -41]]), 6)]); return mass([D], DOWN, { dx: -3.4, dy: -3, over: ([[-4, -30], [4, -27], [-1, -19], [-5, -11.5], [4, -13]] as P2[]).map(([x, y]) => { const [a, b] = BV.at([d * (12 + x), y, 5]); return fill(leaf([[a, b - 4], [a + 0.4, b], [a, b + 4]], 1.9), '#6B5B80'); }).join('') }) + fill(poly(oval(...BV.at([d * 11.4, -40, 5]), 6.4, 5, 24)), DOWN.c); }).join('');
+    const foot = [-1, 1].map((d) => [-8, 0, 8].map((x) => { const P: P3[] = [[d * 11, -5, 4], [d * 11 + x * 0.6, -4, 13], [d * 11 + x, 5, 17]]; return mass([tube(P, [4, 4.1, 3.4], BV)], YELLOW, { dx: -1.6, dy: -1.8 }) + fill(tube([[d * 11 + x, 5, 17], [d * 11 + x * 1.1, 11, 16.4]], [2.6, 0.5], BV), INK); }).join(''));
     const feather = (x: number, l: number) => { const P = soften([[x * 0.4, -14, -14], [x * 0.8, 16, -26], [x, l, -34]].map((p) => BV.at(p as P3)), 9), D = rope(P, P.map((_, i) => mix(5, 8, Math.min(1, i / 9)))), [ex, ey] = P[P.length - 1]; return mass([D], SLATE, { dx: -2.4, dy: -2, over: fill(`M${n(ex - 14)},${n(ey - 1)}h28v14h-28z`, DOWN.c) + fill(`M${n(ex - 14)},${n(ey - 9)}h28v5h-28z`, DARK) + fill(`M${n(ex - 14)},${n(ey - 24)}h28v5h-28z`, DARK) }); };
     // (its arm moves the wing; the farther a feather's place is from the arm, the more it belongs to what comes after)
     const fromArm = (x: number, y: number) => Math.min(...([[0, 0, 50, -30], [50, -30, 78, -34]] as const).map(([a, b, c, d]) => { const t = Math.max(0, Math.min(1, ((x - a) * (c - a) + (y - b) * (d - b)) / ((c - a) ** 2 + (d - b) ** 2))); return Math.hypot(x - a - (c - a) * t, y - b - (d - b) * t); }));
@@ -274,13 +293,13 @@ export const falconer2: Costume = {
       stand(k.hang('rump', N.put(feather(-9, 40) + feather(9, 40) + feather(0, 46)), { cell: 9 })),
       k.hang('jess', strap, { placed: true }), ...k.hand(1, { k: 1.24, side: 1, tone: TAN }), ...sleeve(1), ...gauntlet(k),
       ...boot(k, 1), ...boot(k, 0),
-      ...([['robe', Q.robe], ['coat', Q.coat], ['wool', Q.wool]] as const).map(([name, svg]): Art => ({ name, svg, on: hang, deep: deepLathe(COAT, v), morph: [k.breath()], cell: 8 })),
+      ...([['robe', Q.robe], ['hem', Q.hem], ['coat', Q.coat]] as const).map(([name, svg]): Art => ({ name, svg, on: hang, deep: deepLathe(COAT, v), morph: [k.breath()], cell: 8 })),
       ...k.hand(0, { side: 1, k: 1.06, tone: SKIN }), ...sleeve(0), ruff(k, 0),
-      { name: 'collar', svg: mass([fleece(COLLAR.outline(v), 17, 4.4, 2)], FLEECE, { ...lit(round(COLLAR, v, 0.36), 'wool', FLEECE, { size: 1.15 }), cast: [headShade(f, v, F.pose, 2, 10)], dusk: WARM }), deep: deepLathe(COLLAR, v), on: (p) => { const u = soft((p[1] - 44) / 34); return [['neck', 0.6 * (1 - u)], ['chest', 1 - 0.6 * (1 - u)]]; }, morph: [k.breath()], cell: 9 },
+      { name: 'collar', svg: collar(k, f), deep: (x) => 30 * (1 - (x / 95) ** 2), on: 'chest', cell: 14 },
       // (it comes round behind his head and out in front of his chest: never across his face)
       ...fly(2), HEAD,
       stand({ name: 'fold0', svg: N.put(folded(-1, BV)), on: 'fold0', cell: 10, when: shut }), stand({ name: 'body', svg: N.put(mass([BB], SLATE, { ...lit(round(BODY, BV, 0.34), 'cloth', SLATE), over: fill(chest, DOWN.c) + spots, cast: [shift(SKULL.outline(BV), 3, 9)] })), deep: N.deep(deepLathe(BODY, BV)), on: neck, cell: 6 }), stand({ name: 'fold1', svg: N.put(folded(1, BV)), on: 'fold1', cell: 10, when: shut }),
-      stand({ name: 'thighs', svg: N.put(foot + thigh), on: 'bird', cell: 30 }),
+      stand({ name: 'claw0', svg: N.put(foot[0]), on: 'bird', cell: 30 }), stand({ name: 'claw1', svg: N.put(foot[1]), on: 'claw', cell: 30 }), stand({ name: 'thighs', svg: N.put(thigh), on: 'bird', cell: 30 }),
       stand({ name: 'jaw', svg: N.put(beak.low), on: 'bjaw', cell: 20, deep: () => 34 }), ...[0, 1].map((m) => stand({ name: `skull${m}`, svg: N.put(bird.skull(BV, m ? [1] : [1, -1])), on: 'bskull', deep: dSkull, cell: 7, when: { ...on1, and: { by: 'baway', is: m } } })), ...eyes(-1), stand({ name: 'beak', svg: N.put(beak.up), on: 'bskull', deep: () => 40, cell: 14 }),
       ...eyes(1),
     ];
@@ -288,7 +307,7 @@ export const falconer2: Costume = {
   head(f, v, k) {
     const q = headcloth(v), shade = `<g opacity=".3" transform="translate(1 8)">${line(poly(cord(CORDS[1] + 10, v), false), '#4A1626', 12)}</g>`, sway = (p: V3): Weights => { const l = soft((p[1] - 26) / 56); return [['head', 1 - l * 0.62], ['chest', l * 0.62]]; };
     return [
-      { name: 'lining', svg: q.back, deep: (x, y) => -deepLathe(LINING, v)(x, y), on: 'head', cell: 10 },
+      { name: 'lining', svg: q.back, deep: (x, y) => 2 * v.z([LINING.at(y).x, y, LINING.at(y).z]) - deepLathe(LINING, v)(x, y), on: 'head', cell: 10 },
       { name: 'face', svg: (s) => bareFace(f, v, s, shade), deep: bareDeep(v), on: 'head', cell: 9 }, { name: 'drape', svg: q.drape, deep: deepLathe(DRAPE, v), on: sway, cell: 9 }, { name: 'cords', svg: q.cords, deep: deepLathe(DRAPE, v), on: 'head', cell: 12 },
     ];
   },
@@ -301,8 +320,8 @@ export const falconer2: Costume = {
       try: { xp: 'happy', gaze: [0.8, -0.35], act: { mouth: 'smile' } }, sly: { xp: 'happy', gaze: [0.85, -0.3], act: { mouth: 'smile', lids: { l: [0.1, 0.2], r: [0.1, 0.2] } } }, gasp: { xp: 'wow', gaze: [0.8, -0.35], act: { mouth: 'gasp' } }, will: { xp: 'happy', gaze: [0.85, -0.2], act: { mouth: 'grit', lids: { l: [0.3, 0.2], r: [0.3, 0.2] } } }, help: { xp: 'wow', gaze: [0.6, 0.8], act: { mouth: 'worry' } },
       phew: { xp: 'happy', gaze: [0, 0], act: { mouth: 'blow', lids: { l: [0.8, 0.8], r: [0.8, 0.8], arch: 0.3, shut: true } } }, caught: { xp: 'happy', gaze: [0.85, -0.3], act: { mouth: 'flat' } }, laugh: { xp: 'happy', gaze: [0, 0], act: { mouth: 'cheer', lids: { l: [0.86, 0.86], r: [0.86, 0.86], arch: 1, shut: true } } },
     },
-    mood: [[0, 'seek'], [0.4, 'over'], [0.7, 'left'], [W.front, 'dive'], [1.34, 'low'], [1.52, 'rise'], [W.land, 'brace'], [W.home, 'adore'], [W.show + 0.05, 'show'], [W.back + 0.06, 'adore'], [W.fold + 0.4, 'try'], [W.one, 'try'], [W.one + 0.5, 'proud'], [W.two, 'try2'], [W.two + 0.5, 'proud'], [W.sly + 0.08, 'sly'], [W.gasp - 0.02, 'gasp'], [W.follow, 'will'], [W.over, 'help'], [W.save + 0.06, 'brace'], [W.up + 0.1, 'phew'], [W.stern - 0.1, 'caught'], [W.laugh, 'laugh0'], [W.roar, 'laugh'], [W.raise + 0.02, 'adore']],
-    hands: [[[0, 'open'], [W.home + 0.1, 'hip'], [W.show, 'open'], [W.back + 0.12, 'hip'], [W.sly + 0.1, 'half'], [W.gasp - 0.04, 'open'], [W.up + 0.06, 'loose'], [W.stern - 0.04, 'half'], [W.roar + 0.06, 'hip']], [[0, 'fist']]],
+    mood: [[0, 'seek'], [0.4, 'over'], [0.7, 'left'], [W.front, 'dive'], [1.34, 'low'], [1.52, 'rise'], [W.land, 'brace'], [W.home, 'adore'], [W.show + 0.05, 'show'], [W.back + 0.06, 'adore'], [W.fold + 0.4, 'try'], [W.two, 'try2'], [W.two + 0.5, 'proud'], [W.sly + 0.08, 'sly'], [W.gasp - 0.02, 'gasp'], [W.follow, 'will'], [W.over, 'help'], [W.save + 0.06, 'brace'], [W.up + 0.1, 'phew'], [W.stern - 0.1, 'caught'], [W.laugh, 'laugh0'], [W.roar, 'laugh'], [W.raise + 0.02, 'adore']],
+    hands: [[[0, 'open'], [W.home + 0.1, 'fist'], [W.show, 'open'], [W.back + 0.12, 'fist'], [W.sly + 0.1, 'half'], [W.gasp - 0.04, 'open'], [W.up + 0.06, 'loose'], [W.stern - 0.04, 'half'], [W.roar + 0.06, 'hip']], [[0, 'fist']]],
     play({ t, C, beats }) {
       const j = beats(W.roar + 0.2, 5, 0.17); C.hh += j * 2.4; C.s0 += j * 3; C.s1 += j * 2.4; C.a1 += j * 7; C.py += j * 2;
       const w = beats(W.over + 0.02, 2, 0.13); C.a0 += w * 16; C.roll += w * 3;
@@ -312,6 +331,8 @@ export const falconer2: Costume = {
     will(q) {
       const { P, F, C, K, t, now, beats } = q, R = F.rests, root = place(P.hand1, R.hand1, F.own.bird.at), body = turned(C.bdr), stand = (k: string): V3 => place(P.bird, R.bird, R[k]);
       P.bird = mat(grown(body, 1 + C.fluff * 0.13, 1 + C.fluff * 0.03), root);
+      // ---- one foot lets go and takes hold again, twice, while the rest of it keeps still
+      const claw = CLAW.reduce((s, c) => s + Math.max(0, Math.sin(Math.min(1, Math.max(0, (t - c) / 0.2)) * Math.PI)) + 0.6 * Math.max(0, Math.sin(Math.min(1, Math.max(0, (t - c - 0.24) / 0.17)) * Math.PI)), 0); P.claw = mat(turned(C.bdr - 13 * claw), add(stand('claw'), [claw * 1.6, claw * -5, 0]));
       // ---- its head keeps its place in the air while the glove goes up and down under it: the neck gives way
       const a = stand('bneck'), h = HELD.get(K) ?? { at: now, x: a[0], y: a[1] }, g = now < W.land || now < h.at || now - h.at > 0.2 ? 1 : 1 - Math.exp((h.at - now) / 0.34); h.x += (a[0] - h.x) * g; h.y += (a[1] - h.y) * g; h.at = now; HELD.set(K, h);
       const keep = (d: number, most = 24) => C.hold * most * Math.tanh(d / most), nk: V3 = [a[0] - keep(a[0] - h.x) + C.bdx, a[1] - keep(a[1] - h.y, a[1] > h.y ? 24 : 5) + C.bdy, 0], small = C.bdt * (Math.abs(C.bdt) > 40 ? 0.04 : 0.2);
@@ -338,5 +359,5 @@ export const falconer2: Costume = {
       const blink = BLINK.some((b) => Math.abs(t - b) < 0.05); p.bird = t < W.front ? 0 : t < W.land ? 2 : 1; p.spread = C.open > 0.32 ? 1 : 0; p.baway = C.bdh < -8 ? 1 : 0; p.beye = blink ? 2 : since(EYES, t);
     },
   },
-  film: { bg: '8CCDEB', at: [40, 14], high: 604 },
+  film: { bg: '8CCDEB', at: [26, 12], high: 616 },
 };
