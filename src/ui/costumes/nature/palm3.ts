@@ -154,9 +154,9 @@ const W = (P: Pose, on: 0 | 1, k: number): Pose => { const w = weight(on, k); re
 /** The sapling story's held stills (beats 4 and 5), switched by globalThis.PAL; null = the film. */
 const PAL = ((globalThis as { PAL?: number }).PAL ?? null) as 4 | 5 | null;
 /** 4: a long lunge, the falling pot caught low in both hands just before the floor. */
-const LUNGE: Pose = { px: -26, py: 14, roll: -20, bend: 28, bend2: 0, tall: 0.96, hp: 14, hr: -8, hy: 0, s0: 4, s1: 4, x0: -62, y0: 0, heel0: 0, x1: 54, y1: 0, heel1: 36, a0: 146, b0: 166, w0: -10, pin1: 0, a1: 134, b1: 160, w1: -6, droop: -0.3, fan: 0.8 };
+const LUNGE: Pose = { px: -12, py: 14, roll: -20, bend: 28, bend2: 0, tall: 0.96, hp: 14, hr: -8, hy: 0, s0: 4, s1: 4, x0: -62, y0: 0, heel0: 0, x1: 54, y1: 0, heel1: 36, a0: 140, b0: 150, w0: -10, pin1: 0, a1: 150, b1: 196, w1: -6, droop: -0.3, fan: 0.8 };
 /** 5: the pot on his crown, the near hand on his hip, the far hand up steadying the pot, one knee loose, hip out. */
-const CROWNED: Pose = { px: -24, py: 0, roll: 10, bend: 14, bend2: 10, tall: 1.06, hp: 22, hr: 6, hy: 0, s0: -12, s1: 2, x0: 16, y0: 0, heel0: 40, x1: -8, y1: 0, heel1: 0, a0: 196, b0: 76, w0: 0, pin1: 0, a1: -40, b1: -84, w1: 0, droop: 0.1, fan: 0 };
+const CROWNED: Pose = { px: -24, py: 0, roll: 22, bend: 14, bend2: 12, tall: 1.06, hp: 22, hr: -30, hy: 0, s0: -12, s1: 2, x0: -42, y0: 0, heel0: -54, x1: 4, y1: 0, heel1: 0, a0: 226, b0: 104, w0: 0, pin1: 0, a1: -22, b1: -94, w1: 0, droop: 0.1, fan: 0 };
 const beatsTest: Move[] = PAL ? [{ at: -0.05, in: 0.02, feel: 'soft', to: { up: 0, press: 0, ...(PAL === 4 ? LUNGE : CROWNED) } }] : [];
 const beatsFilm: Move[] = [
   // (the opening: under the sand; the stone shakes, cracks, a sprout looks round; he rises stretched, lands, the crown settles)
@@ -201,20 +201,26 @@ const BABY: Tone = { c: '#B4EC6A', sh: '#2E7A2A', op: 0.45, hi: '#EEFFC0', ink: 
 function saplingArt(mode: 'startled' | 'proud', nest = false): string {
   const pot = poly([[-24, -8], [24, -8], [18, 22], [-18, 22]]), rim = poly([[-28, -15], [28, -15], [27, -5], [-27, -5]]);
   const soil = poly(oval(0, -15, 25, 3.6, 30));
-  const P = mode === 'proud' ? { stem: [[0, -12], [4, -26], [10, -38], [8, -50]] as P2[], top: [8, -52] as P2, fr: [[-168, 50], [-132, 46], [-92, 40], [-48, 46], [-12, 50]] as [number, number][] }
-    : { stem: [[0, -12], [-3, -26], [-7, -40], [-5, -52]] as P2[], top: [-5, -54] as P2, fr: [[-150, 34], [-122, 38], [-92, 40], [-62, 38], [-32, 34]] as [number, number][] };
-  const fronds = P.fr.map(([deg, l], n) => { const a = (deg * Math.PI) / 180, dx = Math.cos(a), dy = Math.sin(a), side = Math.abs(dx), droop = mode === 'proud' ? 1 : 0.35;
-    const mid: P2 = [P.top[0] + dx * l * 0.55, P.top[1] + dy * l * 0.55 - 16 * side], tip: P2 = [P.top[0] + dx * l, P.top[1] + dy * l + (26 * side - 2) * droop];
-    const path = soften([P.top, mid, tip], 10), w = 13.5 - Math.abs(n - 2) * 0.8;
-    return { body: rope(path, path.map((_, q) => { const u = q / (path.length - 1); return w * 0.72 * (0.35 + 0.75 * Math.sin(Math.PI * Math.min(1, u * 0.8 + 0.18))); })), rib: `<path d="M${P.top[0]} ${P.top[1]} Q${mid[0]} ${mid[1]} ${tip[0] * 0.8 + mid[0] * 0.2} ${tip[1] * 0.8 + mid[1] * 0.2}" stroke="${BABY.hi}" stroke-width="2" fill="none" stroke-linecap="round" stroke-opacity=".85"/>` }; });
-  const stem = rope(soften(P.stem, 8), [9, 8, 7, 6.5]);
+  const P = mode === 'proud' ? { stem: [[0, -12], [2, -24], [5, -36], [4, -46]] as P2[], top: [4, -47] as P2, fr: [[-168, 50], [-130, 48], [-92, 42], [-52, 48], [-12, 50]] as [number, number][] }
+    : { stem: [[0, -12], [-2, -22], [-4, -30], [-3, -36]] as P2[], top: [-3, -37] as P2, fr: [[-158, 42], [-126, 46], [-92, 48], [-58, 46], [-26, 42]] as [number, number][] };
+  const stem = rope(P.stem, [2.6, 2.3, 2.1, 2]);
+  // (each frond: a curved midrib, 4-5 plump round leaflets on each side, like his own, only small and light)
+  const fronds = P.fr.map(([deg, l]) => { const a = (deg * Math.PI) / 180, dx = Math.cos(a), dy = Math.sin(a), side = Math.abs(dx), droop = mode === 'proud' ? 1 : 0.2;
+    const mid: P2 = [P.top[0] + dx * l * 0.5, P.top[1] + dy * l * 0.5 - 10 * side], tip: P2 = [P.top[0] + dx * l, P.top[1] + dy * l + (16 * side - 2) * droop];
+    const Q = (u: number): P2 => { const v = 1 - u; return [v * v * P.top[0] + 2 * v * u * mid[0] + u * u * tip[0], v * v * P.top[1] + 2 * v * u * mid[1] + u * u * tip[1]]; };
+    const D = (u: number): P2 => { const p0 = Q(Math.max(0, u - 0.02)), p1 = Q(Math.min(1, u + 0.02)), L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1; return [(p1[0] - p0[0]) / L, (p1[1] - p0[1]) / L]; };
+    const lets: string[] = [];
+    [0.32, 0.48, 0.63, 0.77, 0.9].forEach((u, n) => { const [px, py] = Q(u), [tx, ty] = D(u), r = 8.2 - n * 0.8, deg2 = (Math.atan2(ty, tx) * 180) / Math.PI;
+      for (const sd of [-1, 1]) { const ang = deg2 + sd * 58 + (sd > 0 ? 18 : 0) * droop; const ar = (ang * Math.PI) / 180; lets.push(poly(oval(px + Math.cos(ar) * r * 0.9, py + Math.sin(ar) * r * 0.9, r, r * 0.46, 18, ang))); } });
+    lets.push(poly(oval(tip[0] + D(1)[0] * 4, tip[1] + D(1)[1] * 4, 6, 3.8, 18, (Math.atan2(D(1)[1], D(1)[0]) * 180) / Math.PI)));
+    return { body: lets, rib: `<path d="M${P.top[0]} ${P.top[1]} Q${mid[0]} ${mid[1]} ${tip[0]} ${tip[1]}" stroke="${BABY.ink}" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M${P.top[0]} ${P.top[1]} Q${mid[0]} ${mid[1]} ${tip[0]} ${tip[1]}" stroke="#D7F28A" stroke-width="1.3" fill="none" stroke-linecap="round"/>` }; });
   const nestArt = nest ? mass([[-20, 20, -140], [2, 23, -95], [22, 20, -40]].map(([x, y, d]) => poly(oval(x, y - 4, 11, 5.5, 24, d))), FROND, { dx: -3, dy: -3 }) : '';
-  return mass([stem], { ...BABY, c: '#5FAE45' }, { dx: -2, dy: 0 }) + [fronds[0], fronds[4], fronds[1], fronds[3], fronds[2]].map((f) => mass([f.body], BABY, { dx: -3, dy: -4 }) + f.rib).join('')
-    + mass([pot], CLAY, { dx: -5, dy: 0, lit: [poly([[-24, -8], [-8, -8], [-7, 22], [-18, 22]])] }) + mass([rim], CLAY, { dx: -3, dy: -2 }) + fill(soil, '#4A2A1A') + nestArt;
+  return mass([pot], CLAY, { dx: -5, dy: 0, lit: [poly([[-24, -8], [-8, -8], [-7, 22], [-18, 22]])] }) + mass([rim], CLAY, { dx: -3, dy: -2 }) + fill(soil, '#4A2A1A')
+    + mass([stem], { ...BABY, c: '#5FAE45' }, { dx: -2, dy: 0 }) + [fronds[0], fronds[4], fronds[1], fronds[3], fronds[2]].map((f) => mass(f.body, BABY, { dx: -3, dy: -4 }) + f.rib).join('') + nestArt;
 }
 
 /** Where the date lies in his open hand, and where his mouth is, both as drawn. */
-const inPalm = (F: Frame): V3 => { const [, e, w] = F.arms[0], a = Math.atan2(w[1] - e[1], w[0] - e[0]); return [w[0] + Math.cos(a) * 30 + Math.sin(a) * 6, w[1] + Math.sin(a) * 30 - Math.cos(a) * 6 - 10, 0]; };
+const inPalm = (F: Frame, i = 0): V3 => { const [, e, w] = F.arms[i], a = Math.atan2(w[1] - e[1], w[0] - e[0]); return [w[0] + Math.cos(a) * 30 + Math.sin(a) * 6, w[1] + Math.sin(a) * 30 - Math.cos(a) * 6 - 10, 0]; };
 const MOUTH: V3 = [-14, 44, 0];
 /** Palm up, seen from its side, to offer: the four fingers together underneath, a little cupped, the thumb lying in front. */
 const TRAY: Shape = { ...HANDS.flat, tilt: -0.25, F: [[4, 21, 0.02, 5.6], [0.5, 22.5, 0, 5.8], [-3, 21, -0.02, 5.6], [-6.5, 17, -0.04, 5]], curl: -0.12, bend: 0.3,
@@ -251,9 +257,9 @@ export const palm3: Costume = {
       { name: 'tunic', svg: (() => { const o = TUNIC.outline(v, undefined, scales(7, 180, 12, 10)); return mass([o], BARK, { dx: -99, dy: 0, lit: [shift(o, -26, 4)], over: diamonds(TUNIC, 140, 176, v, 32) + `<path d="${TORSO.ring(sashY, v)}" stroke="#E9C46A" stroke-width="10" fill="none"/><path d="${TORSO.ring((th) => sashY(th) - 1.5, v)}" stroke="#F7DE93" stroke-width="3" fill="none"/>`, dusk: WARM }); })(), deep: deepLathe(TUNIC, v), on: F.robe(0.5), cell: 8 },
       { name: 'collar', svg: mass([collarD], FIBER, { dx: -99, dy: 0, lit: [shift(COLLAR.outline(v), -24, 6)], cast: [headShade(f, v, F.pose, 4, 13)] }), deep: deepLathe(COLLAR, v), on: 'neck', cell: 10 },
       HEAD,
-      ...k.hand(1, { shapes: { hold: HOLD }, tone, part: 'back' }), ...k.hand(0, { shapes: { hold: HOLD, tray: TRAY }, tone, part: 'front' }),
+      ...k.hand(1, { shapes: { hold: HOLD, tray: TRAY }, tone, part: 'back' }), ...k.hand(0, { shapes: { hold: HOLD, tray: TRAY }, tone, part: 'front' }),
       { name: 'sapling', svg: saplingArt(PAL === 5 ? 'proud' : 'startled', false), on: 'sap', cell: 20, placed: true, when: { by: 'sapOn', is: 1 } },
-      ...k.hand(1, { shapes: { hold: HOLD }, tone, part: 'front' }), ...inkArm(k, 1, [20, 17, 14.5], BARK), k.arm(1, [20, 17, 14.5], BARK), woolCuff(k, 1, FROND, { open: openTo(k, 1), points: 4, tip: 11 }),
+      ...k.hand(1, { shapes: { hold: HOLD, tray: TRAY }, tone, part: 'front' }), ...inkArm(k, 1, [20, 17, 14.5], BARK), k.arm(1, [20, 17, 14.5], BARK), woolCuff(k, 1, FROND, { open: openTo(k, 1), points: 4, tip: 11 }),
       // (the date that falls: it goes where the scene puts it)
       { name: 'date', svg: dateArt(F.own.date.at[0], F.own.date.at[1], 0, BK), on: 'date', cell: 40, placed: true, when: { by: 'drop', is: 1 } },
       // (the opening's sand: the paper under the floor, the grains, the heap, the stone)
@@ -298,7 +304,7 @@ export const palm3: Costume = {
       [OPEN + T.offer, 'offer'], [OPEN + T.wait, 'hope'], [OPEN + T.droop + 0.1, 'aww'], [OPEN + T.left - 0.04, 'sneakL'], [OPEN + T.right - 0.04, 'sneakR'],
       [OPEN + T.eat - 0.06, 'aim'], [OPEN + T.chew, 'chew'], [OPEN + T.caught - 0.02, 'caught'], [OPEN + T.gulp, 'gulp'], [OPEN + T.gulp + 0.4, 'sheep'], [OPEN + T.pluck, 'reach'],
       [OPEN + T.offer2, 'grin'], [OPEN + T.back + 0.12, 'host']],
-    hands: PAL ? (PAL === 4 ? [[[0, 'hold']], [[0, 'hold']]] : [[[0, 'hip']], [[0, 'hold']]]) as never : [[[0, 'loose'], [O.burst, 'open'], [O.open + 0.1, 'tray'], [OPEN + T.eat - 0.12, 'pinch'], [OPEN + T.chew, 'loose'], [OPEN + T.caught, 'open'], [OPEN + T.pluck, 'pinch'], [OPEN + T.pluck + 0.3, 'tray']],
+    hands: PAL ? (PAL === 4 ? [[[0, 'hold']], [[0, 'hold']]] : [[[0, 'hip']], [[0, 'tray']]]) as never : [[[0, 'loose'], [O.burst, 'open'], [O.open + 0.1, 'tray'], [OPEN + T.eat - 0.12, 'pinch'], [OPEN + T.chew, 'loose'], [OPEN + T.caught, 'open'], [OPEN + T.pluck, 'pinch'], [OPEN + T.pluck + 0.3, 'tray']],
       [[0, 'hip'], [OPEN + T.droop, 'open'], [OPEN + T.left - 0.1, 'flat'], [OPEN + T.caught, 'open'], [OPEN + T.gulp + 0.1, 'hip'], [OPEN + T.offer2, 'open'], [OPEN + T.back, 'hip']]],
     will({ t, C, K }) {
       // (each frond bends down from its root when it wilts, up when it is fanned; )
@@ -313,8 +319,12 @@ export const palm3: Costume = {
       const { t, p, P, C } = q, o = t - OPEN, born = t >= O.land + 0.3 ? 1 : 0;
       p.sapOn = 0;
       if (PAL) {
-        const F = q.F, at = PAL === 4 ? (() => { const a = P.hand0, b = P.hand1; return [(a[9] + b[9]) / 2 - 38, (a[10] + b[10]) / 2 + 2, 0]; })() : place(P.head, F.rests.head, [F.inHead([0, -126, 0])[0][0] + 30, F.inHead([0, -126, 0])[0][1] + 26, 0]);
-        const tilt = PAL === 4 ? -0.72 : 0.16, sc = PAL === 4 ? 1.6 : 2;
+        const F = q.F, sc = PAL === 4 ? 1.6 : 2;
+        let at: number[], tilt: number;
+        if (PAL === 4) {
+          // (the far hand under its bottom, the near hand at its rim)
+          tilt = -0.42; const b = [P.hand0[9], P.hand0[10]]; at = [b[0] + 8, b[1] - 22 * sc + 14, 0];
+        } else { tilt = 0.04; at = place(P.hand1, F.rests.hand1, inPalm(F, 1)); at = [at[0] - 4, at[1] - 22 * sc - 24, 0]; }
         P.sap = mat([Math.cos(tilt) * sc, -Math.sin(tilt) * sc, 0, Math.sin(tilt) * sc, Math.cos(tilt) * sc, 0, 0, 0, 1], at as V3); p.sapOn = 1;
       }
       p.born = PAL ? 1 : born; p.spray = t < O.burst ? 0 : Math.min(1.4, (t - O.burst) * 3.2);
