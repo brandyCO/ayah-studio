@@ -15,7 +15,9 @@ import { bareDeep, bareFace, clothCuff } from '../kit/parts';
 const NIGHT: Tone = { c: '#24306E', sh: '#0C1236', op: 0.5, hi: '#4152A0' }, HOODT: Tone = { c: '#2E3D86', sh: '#10174A', op: 0.5, hi: '#5468BA' };
 const BRASS: Tone = { c: '#E0A93C', sh: '#7A4A12', op: 0.5, hi: '#FFD777' }, DEEPB = '#A8701E', GOLD = '#FFD25A', STAR = '#FFE68A';
 const SOLE: Tone = { c: '#5A2E1A', sh: '#2A1208', op: 0.4 }, PLATE: Tone = { c: '#1A2357', sh: '#070B26', op: 0.4 };
-const n = (x: number) => Math.round(x * 100) / 100, SKIN_I = 3, SKIN: Tone = { c: COSTUME_KIT.skin[SKIN_I][0], sh: COSTUME_KIT.skin[SKIN_I][1], op: 0.8 };
+const n = (x: number) => Math.round(x * 100) / 100, SKIN_I = 3, SKIN: Tone = { c: COSTUME_KIT.skin[SKIN_I][0], sh: COSTUME_KIT.skin[SKIN_I][1], op: 0.8 }, RING_HAND: Tone = { c: COSTUME_KIT.skin[SKIN_I][0], sh: '#5E2C12', op: 0.85 };
+/** The back of the hood follows the body late (units of `hb`). */
+const HOOD_TRAIL = { by: 'hb', d: (_: V3, _x: number, y: number): V3 => [Math.max(0, Math.min(1, (y - 20) / 60)) * -1, 0, 0] };
 
 /** The robe: loose from the shoulders, falling straight and a little wider to a hem on the floor; no waist. */
 const ROBE = new Lathe([[48, 26, 24], [58, 40, 35], [72, 48, 41], [100, 50, 43], [140, 54, 46], [180, 58, 49], [203, 62, 52], [207, 59, 50]]);
@@ -98,17 +100,20 @@ const starArt = () => { const [x, y] = STAR0, P: P2[] = []; for (let i = 0; i < 
 
 // ---------- the scene
 const O = 3.0, LOOP = 9.4;
-const T = { lids: 0.55, blink: 1.45, shrink: 1.85, home: 2.55, pop: O + 0.35, look: O + 0.7, away: O + 1.55, back: O + 2.15, find: O + 2.75, turn: O + 3.45, back2: O + 4.5, find2: O + 4.95, peek: O + 5.45, lunge: O + 5.76, bolt: O + 5.89, caught: O + 6.05, see: O + 6.5, sits: O + 7.05, warm: O + 7.3, rest: O + 8.6 };
+const T = { lids: 0.55, blink: 1.45, shrink: 1.85, home: 2.55, pop: O + 0.35, look: O + 0.7, away: O + 1.55, back: O + 2.15, find: O + 2.75, turn: O + 3.45, back2: O + 4.5, find2: O + 4.95, think: O + 5.25, peek: O + 5.7, lunge: O + 6.0, bolt: O + 6.13, caught: O + 6.29, land: O + 6.55, show: O + 6.9, sits: O + 7.25, warm: O + 7.6, rest: O + 8.7 };
 /** Where the star is, in picture units: A up left, B up right, C high middle; then it bolts and the disc scoops it. */
 const SA: P2 = [-130, -124], SB: P2 = [150, -150], SC: P2 = [-10, -172];
-// (her whole body chases it: the head turns only a little in the hood, the hips, the trunk, the feet and the disc arm do the rest)
-const LOOK_A: Pose = { hy: -12, hr: -8, hp: 10, hh: -4, px: -9, roll: -4, twist: -9, bend: -2, bend2: -3, heel1: 16, a1: -42, b1: 300, rsl: -9 };
-const DOWN: Pose = { hy: 4, hr: 7, hp: -7, hh: 4, px: 2, roll: 1, twist: 0, bend: 3, bend2: 3, heel0: 0, heel1: 0, a1: -36, b1: 305, rsl: 2 };
-const LOOK_B: Pose = { hy: 6, hr: 8, hp: 11, hh: -4, px: 13, roll: 6, twist: 10, bend: -2, bend2: -3, x1: 12, heel0: 24, heel1: 0, tall: 1.02, a1: -46, b1: 296, rsl: 13 };
-const LOOK_C: Pose = { hy: -2, hr: -2, hp: 14, hh: -6, px: 3, roll: 0, twist: 2, bend: -3, bend2: -4, tall: 1.05, press: -0.03, x1: 6, heel0: 30, heel1: 30, a1: -52, b1: 292, rsl: 3 };
-const CROUCH: Pose = { hy: 2, hr: 4, hp: 5, hh: 2, px: -5, roll: -2, twist: -3, bend: 5, bend2: 3, tall: 0.96, press: 0.05, x1: 6, heel0: 0, heel1: 0, a1: -28, b1: 312, rsl: -5 };
-const LUNGE: Pose = { hy: 6, hr: 10, hp: 10, hh: -3, px: 19, py: -4, roll: 9, twist: 12, bend: -4, bend2: -5, tall: 1.06, press: -0.03, x1: 22, heel0: 38, heel1: 0, a1: -54, b1: 298, w1: -10, rsl: 19 };
-const SEE: Pose = { hy: 8, hr: 12, hp: -4, hh: 3, px: 11, py: 0, roll: 5, twist: 8, bend: 2, bend2: 1, tall: 1, press: 0.01, x1: 22, heel0: 0, a1: -38, b1: 305, w1: 0, rsl: 11 };
+// (her whole body chases it, both arms too: the pen points, taps her chin, flings wide; the disc arm swings out, up, across.
+//  The head turns only a little in the hood.)
+const LOOK_A: Pose = { hy: -12, hr: -8, hp: 10, hh: -4, px: -11, roll: -7, twist: -12, bend: -3, bend2: -3, heel1: 22, x0: -6, a0: 205, b0: 226, a1: -10, b1: -4, w1: 14, rsl: -11 };
+const DOWN: Pose = { hy: 4, hr: 7, hp: -7, hh: 4, px: 3, roll: 2, twist: 2, bend: 4, bend2: 3, heel0: 0, heel1: 0, x0: 0, a0: 123, b0: 344, a1: 22, b1: -62, w1: 0, rsl: 3 };
+const LOOK_B: Pose = { hy: 6, hr: 9, hp: 11, hh: -4, px: 17, roll: 10, twist: 13, bend: -3, bend2: -4, x1: 16, heel0: 32, heel1: 0, x0: 0, tall: 1.03, a0: 158, b0: 172, a1: -46, b1: -34, w1: -8, rsl: 17 };
+const LOOK_C: Pose = { hy: -2, hr: -3, hp: 14, hh: -6, px: 2, roll: -1, twist: -3, bend: -4, bend2: -5, tall: 1.06, press: -0.03, x1: 6, heel0: 32, heel1: 32, a0: 236, b0: 262, a1: 2, b1: 18, w1: 10, rsl: 2 };
+const THINK: Pose = { hy: 2, hr: 6, hp: 6, hh: 1, px: -3, roll: -2, twist: -2, bend: 1, bend2: 1, tall: 1, press: 0, x1: 6, heel0: 0, heel1: 0, a0: 2, b0: 284, a1: 10, b1: -30, w1: 0, rsl: -3 };
+const CROUCH: Pose = { hy: 2, hr: 4, hp: 5, hh: 2, px: -6, roll: -3, twist: -4, bend: 7, bend2: 4, tall: 0.94, press: 0.07, x1: 6, heel0: 0, heel1: 0, a0: 140, b0: 120, a1: 16, b1: -24, rsl: -6 };
+const LUNGE: Pose = { hy: 6, hr: 12, hp: 12, hh: -3, px: 24, py: -10, roll: 13, twist: 15, bend: -6, bend2: -6, tall: 1.09, press: -0.04, x1: 28, heel0: 55, y0: -26, x0: -10, heel1: 0, a0: 186, b0: 178, a1: -52, b1: -40, w1: -12, rsl: 24 };
+const LAND: Pose = { hy: 6, hr: 10, hp: 2, hh: 3, px: 15, py: 2, roll: 6, twist: 8, bend: 7, bend2: 4, tall: 0.94, press: 0.08, x1: 28, heel0: 0, y0: 0, x0: -4, a0: 150, b0: 125, a1: -30, b1: -30, w1: 0, rsl: 15 };
+const SHOW: Pose = { hy: 0, hr: 2, hp: 2, hh: 0, px: 6, py: 0, roll: 1, twist: 0, bend: -2, bend2: -3, tall: 1.03, press: -0.01, x1: 10, x0: 0, heel0: 10, heel1: 10, a0: 200, b0: 248, a1: 68, b1: 250, w1: 0, rsl: 6 };
 const BODY_LAGS = leads(0, 0.05, 0.1);
 
 const beats: Move[] = [
@@ -127,18 +132,21 @@ const beats: Move[] = [
   { at: T.turn, in: 0.36, feel: 'soft', to: { ...DOWN, x1: 12, px: 6, rsl: 6 }, lag: leads(0.03, 0.04, 0.07) },
   { at: T.back2, in: 0.28, feel: 'pop', to: { ...LOOK_B, heel0: 10 }, lag: BODY_LAGS },
   { at: T.find2, in: 0.3, feel: 'snap', to: LOOK_C, lag: BODY_LAGS },
-  // (she sinks down as if she had given up, with a little smile; it bolts, and she lunges and scoops it with the disc)
-  { at: T.peek, in: 0.3, feel: 'soft', to: CROUCH, lag: leads(0, 0.03, 0.06) },
-  { at: T.lunge, in: 0.22, feel: 'snap', to: LUNGE, lag: leads(0, 0, 0.03) },
-  { at: T.caught, in: 0.1, feel: 'snap', to: { hp: 6, tall: 1.07 } },
-  { at: T.see, in: 0.45, feel: 'soft', to: SEE, lag: leads(0, 0.05, 0.08) },
+  // (she thinks, tapping her chin with the pen; sinks down as if she had given up; it bolts, she lunges and scoops it)
+  { at: T.think, in: 0.3, feel: 'soft', to: THINK, lag: leads(0, 0.04, 0.02) },
+  { at: T.think + 0.2, in: 0.1, feel: 'snap', to: { b0: 296 } }, { at: T.think + 0.3, in: 0.1, feel: 'snap', to: { b0: 282 } }, { at: T.think + 0.4, in: 0.1, feel: 'snap', to: { b0: 296 } },
+  { at: T.peek, in: 0.26, feel: 'soft', to: CROUCH, lag: leads(0, 0.02, 0.04) },
+  { at: T.lunge, in: 0.2, feel: 'snap', to: LUNGE, lag: leads(0, 0, 0.02) },
+  { at: T.caught, in: 0.1, feel: 'snap', to: { hp: 8, tall: 1.1 } },
+  { at: T.land, in: 0.2, feel: 'pop', to: LAND, lag: leads(0.03, 0, 0.05) },
+  { at: T.show, in: 0.4, feel: 'pop', to: SHOW, lag: leads(0, 0.04, 0.08) },
   { at: T.sits, in: 0.12, feel: 'pop', to: { sw: 1 } }, { at: T.sits + 0.14, in: 0.6, feel: 'soft', to: { sw: 0 } },
   { at: T.warm, in: 0.5, feel: 'soft', to: { tall: 1.03, hh: 2, hr: 12, s0: -6, s1: -6, x1: 0, px: 4, roll: 2, twist: 3, rsl: 4 }, lag: leads(0, 0.06, 0.08) },
   { at: T.warm + 0.7, in: 0.3, feel: 'soft', to: { hp: -6 } }, { at: T.warm + 1.0, in: 0.3, feel: 'soft', to: { hp: 2 } },
   { at: T.rest, in: 0.5, feel: 'soft', to: 'rest', lag: leads(0.03, 0.05, 0.08) },
 ];
 /** The disc swings after the arm and goes past: a kick at each sudden move (degrees), dying away. */
-const KICKS: [number, number][] = [[T.look + 0.1, 7], [T.back + 0.1, 5], [T.find + 0.05, -13], [T.find2 + 0.1, 6], [T.lunge + 0.12, -16], [T.caught + 0.02, 9], [T.see, 5]];
+const KICKS: [number, number][] = [[T.look + 0.1, 7], [T.back + 0.1, 5], [T.find + 0.05, -13], [T.find2 + 0.1, 6], [T.lunge + 0.12, -16], [T.caught + 0.02, 9], [T.land + 0.05, 7], [T.show + 0.1, -6]];
 
 const TRAIL = 6, JUMPS = [T.away + 0.1, T.turn + 0.2, T.bolt];
 /** The star's own little life: it crouches before a hop, lands with a squash and a bounce, and pops in with one. */
@@ -197,7 +205,7 @@ export const astronomer: Costume = {
       { name: 'lidL', svg: big(c, lidArt(c, false)), on: 'lidL', cell: 12, placed: true, morph: [LIDS(c, false)], fade: 'lv', box: bigBox(c, c[0] - A - 4, c[1] - 2, 2 * A + 8, A + 6) }];
     const pen = (from: number, name: string): Piece => ({ name, svg: penArt(F, from), on: 'hand0', cell: 30, placed: true });
     const arm = (i: 0 | 1): Piece[] => i === 0 ? [...k.hand(0, { part: 'back' }), pen(-16, 'pen'), ...k.hand(0, { part: 'front' }), k.arm(0, W, NIGHT), cuff(0), pen(13, 'nib')]
-      : [{ name: 'lining', svg: sleeveArt(F, true), on: 'fore1', cell: 30, placed: true }, ...k.hand(1, { part: 'back' }), ...k.hand(1, { part: 'front' }), k.arm(1, W, NIGHT), { name: 'sleeve1', svg: sleeveArt(F, false), on: 'fore1', cell: 30, placed: true }];
+      : [{ name: 'lining', svg: sleeveArt(F, true), on: 'fore1', cell: 30, placed: true }, ...k.hand(1, { part: 'back', tone: RING_HAND }), ...k.hand(1, { part: 'front', tone: RING_HAND }), k.arm(1, W, NIGHT), { name: 'sleeve1', svg: sleeveArt(F, false), on: 'fore1', cell: 30, placed: true }];
     return [
       ...Array.from({ length: TRAIL }, (_, i): Piece => ({ name: `tr${i}`, svg: `<circle cx="${STAR0[0]}" cy="${STAR0[1]}" r="9" fill="#FFF4C2" fill-opacity=".55"/><circle cx="${STAR0[0]}" cy="${STAR0[1]}" r="4.5" fill="#FFFFFF" fill-opacity=".8"/>`, on: `tr${i}`, cell: 20, placed: true, box: [STAR0[0] - 12, STAR0[1] - 12, 24, 24] })),
       { name: 'star', svg: starArt(), on: 'star', cell: 20, placed: true, fade: 'stv', box: [STAR0[0] - 42, STAR0[1] - 42, 84, 84] },
@@ -209,6 +217,7 @@ export const astronomer: Costume = {
       HEAD,
       ...(near === 1 ? arm(1) : []), ...(near === 0 ? arm(0) : []),
       ...disc,
+      { name: 'star2', svg: starArt(), on: 'star', cell: 20, placed: true, fade: 'stf', box: [STAR0[0] - 42, STAR0[1] - 42, 84, 84] },
     ];
   },
   head(f, v) {
@@ -221,7 +230,7 @@ export const astronomer: Costume = {
     return [
       { name: 'well', svg: fill(curve(RIM.map(([t, y]) => { const p = HOOD.pt(t, y); return [v.x(p), y] as P2; }), true), '#1E2550'), deep: () => 20, on: 'head' },
       { name: 'face', svg: (q) => `<g transform="translate(${n(v.s * 5)} 0)">${inside(HEAD_D, bareFace(f, v, q, under))}</g>`, deep: bareDeep(v), on: 'head', cell: 9 },
-      { name: 'hood', svg: mass([cloth], HOODT, { dx: -9, dy: -7, cut: shows ? hole : undefined, cast: folds, over: (shows && edge ? mass([edge], BRASS, { dx: -2, dy: -2 }) : '') + (shows && band2 ? fill(band2, GOLD) : '') + pin }), deep: (x: number, y: number) => deepLathe(HOOD, v)(x, Math.max(y, -58)), on: 'head', cell: 9 },
+      { name: 'hood', svg: mass([cloth], HOODT, { dx: -9, dy: -7, cut: shows ? hole : undefined, cast: folds, over: (shows && edge ? mass([edge], BRASS, { dx: -2, dy: -2 }) : '') + (shows && band2 ? fill(band2, GOLD) : '') + pin }), deep: (x: number, y: number) => deepLathe(HOOD, v)(x, Math.max(y, -58)), on: 'head', cell: 9, morph: [HOOD_TRAIL] },
     ];
   },
   play: {
@@ -233,11 +242,12 @@ export const astronomer: Costume = {
       upB: { xp: 'happy', gaze: [0.8, -0.8], act: { mouth: 'smile' } }, upC: { xp: 'wow', gaze: [0, -1], act: { mouth: 'part' } },
       sly: { xp: 'happy', gaze: [-0.1, -0.9], act: { mouth: 'smile', lids: { l: [0, 0.16], r: [0, 0] } } },
       caught: { xp: 'excited', gaze: [-0.1, -0.9], act: { mouth: 'oh', lids: { l: [0, 0], r: [0, 0] } } },
+      joy: { xp: 'excited', gaze: [0.1, 0.3], act: { mouth: 'cheer' } },
       wonder: { xp: 'happy', gaze: [0.7, -0.3], act: { mouth: 'smile' } },
     },
     mood: [[0, 'through'], [0.9, 'side'], [1.2, 'through'], [T.shrink + 0.2, 'calm'], [T.shrink + 0.6, 'calm/half'], [T.shrink + 0.65, 'calm'],
       [O, 'calm'], [T.look, 'upA'], [T.away, 'down'], [T.back, 'where'], [T.find, 'oh'], [T.find + 0.4, 'upB'], [T.turn, 'down'], [T.back2, 'where'], [T.find2, 'upC'],
-      [T.peek, 'sly'], [T.caught, 'caught'], [T.see + 0.15, 'wonder'], [T.warm + 0.9, 'wonder/half'], [T.warm + 0.95, 'wonder'], [T.rest + 0.3, 'calm']],
+      [T.think, 'sly'], [T.caught, 'caught'], [T.show, 'joy'], [T.sits + 0.5, 'wonder'], [T.warm + 0.9, 'wonder/half'], [T.warm + 0.95, 'wonder'], [T.rest + 0.3, 'calm']],
     hands: [[[0, 'fist']], [[0, 'fist']]],
     play({ t, C }) {
       // (the disc hangs: it sways a little all the time, and swings when the star lands on it)
@@ -258,7 +268,8 @@ export const astronomer: Costume = {
       P.alid = mat(mul(rot, turned((C.al ?? 0) * 40)), pos);
       p.rs = Math.max(-26, Math.min(26, ((C.rsl ?? 0) - (C.px ?? 0)) * 1.5)); p.eo = Math.max(0, Math.min(1, C.eo)); p.lv = C.eo < 0.985 ? 1 : 0;
       const s = starAt(t, [pos[0], pos[1]]), tw = 1.3 + 0.1 * Math.sin(t * 9) * s.k, sq = squash(t), Z = (x: number) => Math.max(0.001, x);
-      P.star = mat(grown(turned(Math.sin(t * 2) * 8 + sq.spin), Z(tw * s.k * sq.x), Z(tw * s.k * sq.y)), [s.p[0], s.p[1] - sq.lift, 0]); p.stv = s.k > 0.01 ? 1 : 0;
+      const held = t >= T.caught && t < T.rest + 0.35, g = 1 + 0.5 * soft(Math.min(1, (t - T.caught) / 0.25)) * (t > T.caught ? 1 - soft(Math.max(0, t - T.rest) / 0.5) : 0);
+      P.star = mat(grown(turned(Math.sin(t * 2) * 8 + sq.spin), Z(tw * g * s.k * sq.x), Z(tw * g * s.k * sq.y)), [s.p[0], s.p[1] - sq.lift, 0]); p.stv = s.k > 0.01 && !held ? 1 : 0; p.stf = held ? 1 : 0; p.hb = (p.rs ?? 0) * 0.5;
       // (a trail of light behind it while it moves)
       for (let i = 0; i < TRAIL; i++) { const b = starAt(t - 0.035 * (i + 1), [pos[0], pos[1]]), d = Math.hypot(b.p[0] - s.p[0], b.p[1] - s.p[1]), k = Math.min(1, d / 14) * s.k * (1 - i / TRAIL); P[`tr${i}`] = mat(grown(turned(0), Z(k * (1 - i * 0.12)), Z(k * (1 - i * 0.12))), [b.p[0], b.p[1], 0]); }
     },
