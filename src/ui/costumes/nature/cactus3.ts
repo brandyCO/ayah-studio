@@ -127,20 +127,24 @@ const balloonArt = (string = true, dent = false) => (string ? STRING : '')
 /** Pressed against something on its right side: that side flat with a smooth hollow, the top and bottom bulging round it,
  *  the whole a little wider and shorter; its string from the knot in one curve to (sx, sy). */
 const mixC = (a: string, b: string, u: number) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - u) + parseInt(b.slice(i, i + 2), 16) * u).toString(16).padStart(2, '0')).join('');
+/** The knot under the balloon: a pinched neck and a little rolled lip; the string starts at its bottom (y = BR + KN). */
+const KN = 11;
+const knotArt = () => `<path d="M-6,${BR - 2}C-3,${BR + 2} -2.5,${BR + 4} -2.5,${BR + 6}L2.5,${BR + 6}C2.5,${BR + 4} 3,${BR + 2} 6,${BR - 2}Z" fill="${BALLOON.sh}" stroke="${BALLOON.ink}" stroke-width="1.4" stroke-linejoin="round"/>`
+  + `<ellipse cx="0" cy="${BR + 8}" rx="5.5" ry="3" fill="${BALLOON.c}" stroke="${BALLOON.ink}" stroke-width="1.4"/>`;
 const pressedArt = (sx: number, sy: number, round = false) => {
   const r = BR, f = (n: number) => (n * r).toFixed(1);
   const d = round ? `M0,${f(-1)}A${f(1)},${f(1)} 0 1 0 0.01,${f(-1)}Z`
-    : `M${f(0.66)},${f(-0.75)}A${f(1)},${f(1)} 0 1 0 ${f(0.66)},${f(0.75)}C${f(0.72)},${f(0.7)} ${f(0.76)},${f(0.62)} ${f(0.74)},${f(0.5)}C${f(0.66)},${f(0.2)} ${f(0.66)},${f(-0.2)} ${f(0.74)},${f(-0.5)}C${f(0.76)},${f(-0.62)} ${f(0.72)},${f(-0.7)} ${f(0.66)},${f(-0.75)}Z`;
-  const str = `<path d="M0,${f(1) + 7}C${f(0.2)},${f(1) + 36} ${(sx * 0.4).toFixed(1)},${(sy - 10).toFixed(1)} ${sx},${sy}" stroke="#7A5A3A" stroke-width="2" fill="none" stroke-linecap="round"/>`;
-  return (sx ? str : '') + mass([d, `M0,${f(0.97)}L7,${f(1) + 7}Q0,${f(1) + 4} -7,${f(1) + 7}Z`], BALLOON, { dx: -9, dy: -7, hi: 3 })
-    + (round ? '' : `<path d="M${f(0.6)},${f(-0.42)}C${f(0.54)},${f(-0.14)} ${f(0.54)},${f(0.14)} ${f(0.6)},${f(0.42)}" stroke="${BALLOON.sh}" stroke-width="3" stroke-opacity=".3" fill="none" stroke-linecap="round"/>`)
+    : `M${f(0.8)},${f(-0.6)}A${f(1)},${f(1)} 0 1 0 ${f(0.8)},${f(0.6)}C${f(0.82)},${f(0.5)} ${f(0.8)},${f(0.38)} ${f(0.78)},${f(0.28)}C${f(0.75)},${f(0.1)} ${f(0.75)},${f(-0.1)} ${f(0.78)},${f(-0.28)}C${f(0.8)},${f(-0.38)} ${f(0.82)},${f(-0.5)} ${f(0.8)},${f(-0.6)}Z`;
+  const str = `<path d="M0,${f(1) + KN}C${f(0.2)},${f(1) + 36} ${(sx * 0.4).toFixed(1)},${(sy - 10).toFixed(1)} ${sx},${sy}" stroke="#7A5A3A" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+  return (sx ? str : '') + mass([d], BALLOON, { dx: -9, dy: -7, hi: 3 }) + knotArt()
+    + (round ? '' : `<path d="M${f(0.68)},${f(-0.3)}C${f(0.63)},${f(-0.1)} ${f(0.63)},${f(0.1)} ${f(0.68)},${f(0.3)}" stroke="${BALLOON.sh}" stroke-width="3" stroke-opacity=".3" fill="none" stroke-linecap="round"/>`)
     + fill(poly(oval(-r * 0.46, -r * 0.46, 8, 13, 16, 30)), '#FFFFFF', ' fill-opacity=".85"') + fill(poly(oval(-r * 0.2, -r * 0.82, 3, 3, 10)), '#FFFFFF', ' fill-opacity=".8"');
 };
 const SX = 0, SY = 0;
 /** The string alone, behind him: from the knot to his hands behind his back. */
-const leashArt = (sx: number, sy: number) => `<path d="M0,${(BR + 7).toFixed(1)}C${(sx * 0.25).toFixed(1)},${(BR + 37).toFixed(1)} ${(sx * 0.7).toFixed(1)},${(sy + 18).toFixed(1)} ${sx},${sy}" stroke="#7A5A3A" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+const leashArt = (sx: number, sy: number) => `<path d="M0,${(BR + KN).toFixed(1)}C${(sx * 0.25).toFixed(1)},${(BR + 37).toFixed(1)} ${(sx * 0.7).toFixed(1)},${(sy + 18).toFixed(1)} ${sx},${sy}" stroke="#7A5A3A" stroke-width="2" fill="none" stroke-linecap="round"/>`;
 
-const GROUND = 208, OPEN = 2.8, LOOP = 9.5;
+const GROUND = 208, OPEN = 2.8;
 /** The watering: when each drop lands, and how big he is after it (the last is one too many). */
 const DROPS: [number, number][] = [[0.42, 0.78], [0.84, 1.06], [1.16, 1.34]], FALL = 0.26, SMALL = 0.52;
 /** He shoots up inside the pot, takes it along onto his feet, lands. SUNK: how far the pot stands lower without his legs. */
@@ -166,22 +170,28 @@ const hop = (at: number, h: number, roll: number): Move[] => [
 /** Stills for the story (cactus3 is the redesign): 2 = the balloon drifts into him and dents, he freezes leaning in on one
  *  leg; 5 = up on his toes, hands behind his back, cheek against the balloon. null = the scene. */
 type Beat = 1 | 2 | 3 | 4 | 5;
-const TEST: Beat | null = ((globalThis as { CAC?: number }).CAC ?? 5) as Beat;
+const TEST: Beat | null = ((globalThis as { CAC?: number }).CAC ?? null) as Beat;
 const B2: Pose = { py: 2, tall: 1.02, roll: -6, bend: 10, bend2: 8, px: -8, y1: -26, x1: 16, heel0: 18, hp: -2, hr: 14, a0: 204, b0: 238, a1: -26, b1: 300 };
 const B5: Pose = { py: -30, tall: 1.12, roll: 4, bend: -10, bend2: -8, px: 8, y1: -26, x1: 16, heel1: 18, hp: -4, hr: -26, a0: 196, b0: 6, a1: -2, b1: 168 };
 /** 1 = he sees it and opens his arms wide, one foot already stepping to it; 3 = it bobs right before him, he holds his breath
  *  and reaches one careful finger; 4 = he thinks it over, weight on one hip, a finger on his chin, looking at it sideways. */
 const B1: Pose = { py: -4, tall: 1.06, roll: -10, bend: -8, bend2: -6, px: -6, x0: -40, y0: -20, heel0: 30, hp: -8, hr: -12, a0: 212, b0: 214, a1: -24, b1: 340 };
-const B3: Pose = { py: 8, tall: 0.94, roll: -6, bend: -8, bend2: -6, px: 4, heel0: 0, heel1: 0, hp: 6, hr: -10, a0: 196, b0: 236, a1: -24, b1: 10 };
-const B4: Pose = { py: 2, tall: 1, roll: 8, bend: 4, bend2: 3, px: 10, x1: 10, y1: -6, heel1: 12, hp: -4, hr: 10, a0: 206, b0: 76, a1: -2, b1: 250 };
+const B3: Pose = { py: 8, tall: 0.94, roll: -10, bend: -10, bend2: -8, px: 12, x0: -34, y0: 14, heel0: 0, x1: 12, y1: -14, heel1: 18, hp: 6, hr: -10, a0: 196, b0: 236, a1: -24, b1: 10 };
+const B4: Pose = { py: 2, tall: 1, roll: 8, bend: 4, bend2: 3, px: 10, x1: 10, y1: -6, heel1: 12, hp: -4, hr: 10, a0: 232, b0: 70, a1: -2, b1: 250 };
 /** For each still: its pose, the balloon (r round, p pressed on its right side), where it is (bone, x, y), the column's bow. */
-const SHOTS: Record<Beat, { pose: Pose; ball: 'r' | 'p'; on: 'head' | 'chest'; at: [number, number]; bow: number; face: string; hands?: [string, string] }> = {
+const SHOTS: Record<Beat, { pose: Pose; ball: 'r' | 'p'; on: 'head' | 'chest'; at: [number, number]; bow: number; face: string; hands?: [string, string]; back?: (0 | 1)[] }> = {
   1: { pose: B1, ball: 'r', on: 'head', at: [-128, -60], bow: -14, face: 'yearn' },
   2: { pose: B2, ball: 'p', on: 'chest', at: [-60 - BR * 1.5 * 0.9, -4], bow: 22, face: 'squeak' },
   3: { pose: B3, ball: 'r', on: 'head', at: [-124, -4], bow: -10, face: 'hush3', hands: ['point', 'loose'] },
-  4: { pose: B4, ball: 'r', on: 'head', at: [-150, -60], bow: 12, face: 'ponder', hands: ['loose', 'point'] },
-  5: { pose: B5, ball: 'p', on: 'head', at: [-66 - BR * 1.5 * 0.86, 14], bow: -24, face: 'hug' },
+  4: { pose: B4, ball: 'r', on: 'head', at: [-150, -60], bow: 12, face: 'ponder', hands: ['hip', 'point'] },
+  5: { pose: B5, ball: 'p', on: 'head', at: [-72 - BR * 1.5 * 0.78, 14], bow: -24, face: 'hug', back: [0, 1] },
 };
+/** The film (cactus3): the balloon comes to him by itself, presses into him (squeak) and bounces off offended; he creeps up,
+ *  it slips away; he thinks it over; it comes back and he hugs it with his cheek; it drifts off and he waves. */
+const F2 = { look: 0.15, reach: 0.55, touch: 1.3, squeak: 1.32, off: 2.5, creep: 3.15, dodge: 4.62, think: 5.0, back: 6.45, hug: 7.0, wig: 8.05, bye: 8.85, home: 9.75 }, LOOP2 = 10.6;
+const MID: Pose = { py: 3, tall: 0.97, roll: -2, bend: 0, bend2: 0, px: 0, x1: 0, y1: 0, heel0: 0, heel1: 0, hp: -6, hr: -16, a0: 186, b0: 250, a1: -16, b1: 290, bow: 0 };
+const SIDES: Pose = { a0: 180, b0: 100, a1: -4, b1: 104 };
+const LOOP = LOOP2;
 const beatsTest: Move[] = TEST ? [{ at: -0.05, in: 0.02, feel: 'soft', to: SHOTS[TEST].pose }] : [];
 const beatsScene: Move[] = [
   // (the opening: out of sight in the pot; up he shoots, long and thin; the pot comes along and he lands on his feet; out
@@ -195,45 +205,36 @@ const beatsScene: Move[] = [
   { at: LAND + 0.23, in: 0.2, feel: 'soft', to: { tall: 1, py: 0 } },
   { at: ARM[0], in: 0.16, feel: 'pop', to: { a0: R.a0, b0: R.b0, px: 4, roll: 3 } },
   { at: ARM[1], in: 0.16, feel: 'pop', to: { a1: R.a1, b1: R.b1, px: -3, roll: -3 } },
-  { at: 2.48, in: 0.3, feel: 'soft', to: { px: 0, roll: 0, hr: 0 } },
-  // (the round)
-  { at: OPEN + T.spot, in: 0.25, feel: 'soft', to: { hr: -8, hp: -10 } },
-  ...hop(OPEN + T.hop[0], 14, -3), ...hop(OPEN + T.hop[1], 16, 3),
-  { at: OPEN + T.reach, in: 0.34, feel: 'soft', to: REACH, lag: { a0: 0.03, a1: 0.05, b0: 0.06, b1: 0.08 } },
-  // (a hair from a spine: stiff, a tremble)
-  { at: OPEN + T.freeze, in: 0.07, feel: 'soft', to: FREEZE },
-  { at: OPEN + T.freeze + 0.3, in: 0.12, feel: 'soft', to: { px: 1.5 } }, { at: OPEN + T.freeze + 0.42, in: 0.12, feel: 'soft', to: { px: -1.5 } },
-  { at: OPEN + T.freeze + 0.54, in: 0.12, feel: 'soft', to: { px: 1.5 } }, { at: OPEN + T.freeze + 0.66, in: 0.14, feel: 'soft', to: { px: 0 } },
-  // (very slowly the palms bring it in front of him)
-  { at: OPEN + T.close, in: 0.7, feel: 'soft', to: CATCH, lag: { b0: 0.06, b1: 0.06 } },
-  // (held breath: on his toes, trembling)
-  { at: OPEN + T.caught, in: 0.1, feel: 'soft', to: { tall: 0.86, py: 11, heel0: 8, heel1: 8 } },
-  ...[0, 1, 2, 3, 4, 5].map((j): Move => ({ at: OPEN + T.caught + 0.12 + j * 0.13, in: 0.12, feel: 'soft', to: { px: j % 2 ? -1.2 : 1.2, roll: j % 2 ? -0.8 : 0.8 } })),
-  { at: OPEN + T.caught + 0.9, in: 0.12, feel: 'soft', to: { px: 0, roll: 0 } },
-  // (it squeezes out upwards: his hands spring apart)
-  { at: OPEN + T.slip, in: 0.08, feel: 'soft', to: APART },
-  // (bonk: squashed from the top, then up)
-  { at: OPEN + T.bonk, in: 0.06, feel: 'soft', to: { tall: 0.88, py: 9, hp: -6 } },
-  { at: OPEN + T.bonk + 0.06, in: 0.2, feel: 'soft', to: { tall: 1.04, py: -3, hp: -14 } },
-  { at: OPEN + T.bonk + 0.26, in: 0.2, feel: 'soft', to: { tall: 1, py: 0 } },
-  { at: OPEN + T.rest + 0.1, in: 0.4, feel: 'soft', to: { a0: R.a0, b0: R.b0, a1: R.a1, b1: R.b1, hp: -16, hr: 2 } },
-  ...hop(OPEN + T.joy[0], 12, -4), ...hop(OPEN + T.joy[1], 14, 4),
-  // (it pulls at its string: he leans after it; it wavers; off it goes, a little wave)
-  { at: OPEN + T.strain, in: 0.3, feel: 'soft', to: { hp: -24, py: -8, tall: 1.14, bend: 12, bend2: 10, roll: 6, heel0: 22, heel1: 22, a0: 140, b0: 352, a1: 40, b1: 188 } },
-  ...[0, 1].map((j): Move => ({ at: OPEN + T.strain + 0.3 + j * 0.1, in: 0.1, feel: 'soft', to: { tall: j ? 1.14 : 1.11, px: j ? 3 : 1 } })),
-  // (the string slips off its spine: he snaps back, wobbling)
-  { at: OPEN + T.doubt, in: 0.07, feel: 'soft', to: { tall: 0.88, py: 8, bend: -8, bend2: -6, roll: -5, px: -3, hp: -6, heel0: 0, heel1: 0 } },
-  { at: OPEN + T.doubt + 0.07, in: 0.12, feel: 'soft', to: { tall: 1.06, py: -3, bend: 4, bend2: 3, roll: 3, px: 1 } },
-  { at: OPEN + T.away, in: 0.18, feel: 'soft', to: { tall: 1, py: 0, bend: 0, bend2: 0, roll: 0, px: 0, hp: -22, hr: 8, a0: R.a0, b0: R.b0, a1: -22, b1: 224 } },
-  // (gone: he wilts over his pot's rim, his flower with him)
-  { at: OPEN + T.droop, in: 0.5, feel: 'soft', to: DROOP, lag: { b0: 0.08, b1: 0.1, hr: 0.08 } },
-  // (it comes back by itself and nudges him; slowly he looks up; then joy, hands clasped at his cheek)
-  { at: OPEN + T.nudge, in: 0.08, feel: 'soft', to: { py: 13, tall: 0.86 } },
-  { at: OPEN + T.nudge + 0.08, in: 0.12, feel: 'soft', to: { py: 10, tall: 0.88 } },
-  { at: OPEN + T.nudge + 0.12, in: 0.4, feel: 'soft', to: { hr: 4, hp: -20, roll: 4, bend: 2, py: 8, b1: 370, b0: 170 } },
-  { at: OPEN + T.perk, in: 0.26, feel: 'soft', to: { py: -2, tall: 1.06, roll: 0, bend: 0, bend2: 0, press: 0, hp: -8, hr: -6, a0: 158, b0: 338, a1: 44, b1: 214 } },
-  { at: OPEN + T.perk + 0.26, in: 0.14, feel: 'soft', to: { tall: 1.0, py: 0 } },
-  { at: OPEN + T.gust - 0.12, in: 0.36, feel: 'soft', to: 'rest' },
+  { at: 2.48, in: 0.3, feel: 'soft', to: 'rest' },
+  // (the round, see FILM: the balloon has a will of its own; the bend runs up from the pot, the bow after it)
+  { at: OPEN + F2.look, in: 0.3, feel: 'soft', to: { hp: -10, hr: -12, bow: -4 } },
+  { at: OPEN + F2.reach, in: 0.36, feel: 'soft', to: { ...B1, bow: -14 }, lag: { a0: 0.03, a1: 0.05, b0: 0.06, b1: 0.08, hp: 0.06 } },
+  // (it drifts into him: squeak, he snaps back away from it, then nothing moves but his eyes)
+  { at: OPEN + F2.squeak - 0.02, in: 0.09, feel: 'soft', to: { ...B2, bow: 22 }, lag: { b0: 0.03, b1: 0.03 } },
+  { at: OPEN + F2.squeak + 0.07, in: 0.1, feel: 'soft', to: { tall: 1.04, bow: 25 } },
+  { at: OPEN + F2.squeak + 0.17, in: 0.16, feel: 'soft', to: { tall: 1.02, bow: 22 } },
+  // (it bounces off, offended; he lets his breath out and puts his foot down)
+  { at: OPEN + F2.off + 0.12, in: 0.4, feel: 'soft', to: MID, lag: { b0: 0.06, b1: 0.08 } },
+  // (it bobs in front of him: he creeps up, one foot forward, one careful finger)
+  { at: OPEN + F2.creep, in: 0.62, feel: 'soft', to: { ...B3, b1: 370, bow: -10 }, lag: { a0: 0.08, b0: 0.12, hp: 0.05 } },
+  ...[0, 1, 2, 3, 4].map((j): Move => ({ at: OPEN + F2.creep + 0.75 + j * 0.12, in: 0.12, feel: 'soft', to: { px: 12 + (j % 2 ? -1.2 : 1.2) } })),
+  // (it slips up and away: he flinches)
+  { at: OPEN + F2.dodge, in: 0.07, feel: 'soft', to: { tall: 0.9, py: 12, bow: -4 } },
+  { at: OPEN + F2.dodge + 0.07, in: 0.16, feel: 'soft', to: { tall: 0.98, py: 6 } },
+  // (he thinks it over: hand on his hip at the rim, a finger at his temple, eyes on it)
+  { at: OPEN + F2.think, in: 0.46, feel: 'soft', to: { ...B4, bow: 12 }, lag: { b0: 0.05, b1: 0.08 } },
+  { at: OPEN + F2.think + 0.9, in: 0.45, feel: 'soft', to: { hr: 16, roll: 9 } },
+  // (it comes back by itself: he lets his arms drop, slips them behind his back and rises to it, cheek first)
+  { at: OPEN + F2.back, in: 0.3, feel: 'soft', to: { hp: -10, hr: -6 } },
+  { at: OPEN + F2.hug - 0.16, in: 0.14, feel: 'soft', to: SIDES },
+  { at: OPEN + F2.hug, in: 0.28, feel: 'soft', to: { ...B5, bow: -24 }, lag: { b0: 0.04, b1: 0.04, hr: 0.05 } },
+  ...[0, 1, 2].map((j): Move => ({ at: OPEN + F2.hug + 0.4 + j * 0.5, in: 0.5, feel: 'soft', to: { roll: j % 2 ? 4 : 1, bow: j % 2 ? -24 : -20, hr: j % 2 ? -26 : -22 } })),
+  { at: OPEN + F2.wig, in: 0.12, feel: 'soft', to: { x1: 24, heel1: 28 } }, { at: OPEN + F2.wig + 0.12, in: 0.16, feel: 'soft', to: { x1: 16, heel1: 18 } },
+  // (it drifts away again; he stands, arms out from behind, and waves after it)
+  { at: OPEN + F2.bye, in: 0.18, feel: 'soft', to: { ...SIDES, py: 0, tall: 1, roll: 0, bend: 0, bend2: 0, px: 0, y1: 0, x1: 0, heel1: 0, bow: 0 } },
+  { at: OPEN + F2.bye + 0.22, in: 0.24, feel: 'soft', to: { a1: -40, b1: -30, hp: -16, hr: -14 } },
+  { at: OPEN + F2.bye + 0.5, in: 0.2, feel: 'soft', to: { b1: -60 } }, { at: OPEN + F2.bye + 0.7, in: 0.2, feel: 'soft', to: { b1: -25 } },
+  { at: OPEN + F2.home, in: 0.5, feel: 'soft', to: 'rest' },
 ];
 const beats = TEST ? beatsTest : beatsScene;
 const ease = (x: number) => { const u = Math.min(1, Math.max(0, x)); return u * u * (3 - 2 * u); };
@@ -261,30 +262,39 @@ function watered({ t, p, P, F }: Now): void {
 /** The motes the flower puffs out: sideways, up. */
 const MOTES: [number, number][] = [[-40, -70], [30, -90], [-12, -110], [46, -60], [-50, -40]];
 
-/** The balloon's way (see the round): which drawing (`bm` 1 loose string, 2 dented, 3 string pulled tight to a spine on his
- * head, drawn on its own: `tether`), where, how turned and squashed. */
-function balloonAt({ t, P, F, p }: Now, L: number, inLoop: boolean, top: V3, up: number): void {
-  const h = [0, 1].map((i) => place(P[`hand${i}`], F.rests[`hand${i}`], F.rests[`hand${i}`])), mid = [(h[0][0] + h[1][0]) / 2, (h[0][1] + h[1][1]) / 2 - 10];
-  const mix = (a: number, b: number, u: number) => a + (b - a) * u, S = [top[0] + 112, top[1] - 150], H = [h[1][0] + 6, h[1][1] - 78], B = [top[0] + 84, top[1] + 92], seat = top[1] - 10 - BR * 0.98 - 74 * up;
-  let x = 0, y = -2000, a = 0, kx = 1, ky = 1, m = 1;
+/** The balloon's way in the film (see F2): its own will. Free, it bobs; pressed against him it rides his chest (the squeak)
+ *  or his head (the cheek hug), flat on the side that touches. Positions in body coordinates; BS its size. */
+const BS = 1.5, AT2 = [-60 - BR * BS * 0.9, -4] as const, AT3 = [-124, -4] as const, AT4 = [-150, -60] as const, AT5 = [-72 - BR * BS * 0.78, 14] as const;
+function balloonFilm({ P, F, p }: Now, L: number, inLoop: boolean): void {
+  const onH = (a: readonly [number, number]) => place(P.head, F.rests.head, [a[0], a[1], 0]), onC = (a: readonly [number, number]) => place(P.chest, F.rests.chest, [a[0], a[1], 0]);
+  const mixP = (A: number[], B: number[], u: number) => [A[0] + (B[0] - A[0]) * u, A[1] + (B[1] - A[1]) * u];
+  const seg = (a: number, b: number) => ease((L - a) / (b - a)), OFF = [-330, -360], NEAR = [-190, -120], AWAY = [-200, -50];
+  const bob = [3 * Math.sin(L * 2.3), 5 * Math.sin(L * 2.7)], tilt = 4 * Math.sin(L * 1.9);
+  let x = 0, y = -3000, a = 0, kx = 1, ky = 1, m = 6, touch = 0;
   if (inLoop) {
-    if (L >= T.back) { const Rb = [top[0] + 62 + 4 * Math.sin(L * 5), top[1] - 40 - 52 * up]; if (L < T.gust) { const u = ease((L - T.back) / (T.nudge - T.back)), nd = L > T.nudge ? Math.sin(Math.min(1, (L - T.nudge) / 0.4) * Math.PI * 2) * (1 - Math.min(1, (L - T.nudge) / 0.4)) : 0; x = mix(top[0] + 70, Rb[0], u) - 22 * Math.max(0, nd); y = mix(top[1] - 520, Rb[1], u) + 10 * Math.max(0, nd); kx = 1 - 0.1 * Math.max(0, nd); ky = 1 + 0.08 * Math.max(0, nd); a = -10 * u + 4 * Math.sin(L * 3) - 10 * Math.max(0, nd); } else { const u = ease((L - T.gust) / (LOOP - T.gust)); x = mix(Rb[0], S[0], u); y = mix(Rb[1], S[1], u) - 30 * Math.sin(u * Math.PI); a = -10 * (1 - u) + 22 * Math.sin(u * Math.PI); } }
-    else if (L < T.freeze) { const u = ease(L / T.freeze); x = mix(S[0], H[0], u) + 18 * Math.sin(L * 3.4) * u * (1 - u); y = mix(S[1], H[1], u); a = 9 * Math.sin(L * 3.4) * u * (1 - u); }
-    else if (L < T.close) { x = H[0] - 2 * Math.sin((L - T.freeze) * 30) * Math.exp(-(L - T.freeze) * 3); y = H[1] - 4 * Math.sin((L - T.freeze) * 5); a = -4; m = 2; }
-    else if (L < T.slip) { const u = ease((L - T.close) / (T.caught - T.close)), sq = L > T.caught ? 0.08 + 0.1 * Math.exp(-(L - T.caught) * 6) * Math.cos((L - T.caught) * 20) : 0; x = mix(H[0], B[0], u) + (L > T.caught ? 1.2 * Math.sin((L - T.caught) * 40) : 0); y = mix(H[1], B[1], u); kx = -(1 - 0.08 * u - sq); ky = 1 + 0.04 * u + sq * 0.8; a = -6 * u; m = 2; }
-    else if (L < T.bonk) { const u = (L - T.slip) / (T.bonk - T.slip), sq = 0.16 * Math.exp(-u * 6); x = mix(B[0], top[0], u) + 30 * Math.sin(u * Math.PI); y = mix(B[1], top[1] - 6 - BR * 0.98, u) - 150 * Math.sin(u * Math.PI); kx = 1 - sq; ky = 1 + sq; a = 12 * Math.sin(u * 6); }
-    else if (L < T.strain) { const u = L - T.bonk, sq = Math.exp(-u * 7) * Math.cos(u * 22); x = top[0]; y = seat - 4 * Math.sin(u * 3); kx = 1 + 0.18 * sq; ky = 1 - 0.2 * sq; a = 3 * Math.sin(u * 2.6); }
-    else if (L < T.doubt) { const u = L - T.strain, pull = ease(u / 0.25); x = top[0] + 30 * pull; y = seat - 34 * pull - 6 * Math.abs(Math.sin(u * 16)) * pull; kx = 1 - 0.07 * pull; ky = 1 + 0.08 * pull; a = 14 * pull; m = 3; }
-    else if (L < T.away) { const u = (L - T.doubt) / (T.away - T.doubt), sq = 0.14 * Math.exp(-u * 4); x = top[0] + 30 + 24 * u; y = seat - 34 - 50 * ease(u); kx = 1 + sq; ky = 1 - sq; a = 14 + 4 * u; }
-    else { const u = L - T.away, sq = 0.12 * Math.exp(-u * 6); x = top[0] + 54 + 140 * u; y = seat - 84 - 560 * u + 120 * u * u; kx = 1 - sq; ky = 1 + sq; a = 6 + 12 * u; }
+    let q: number[];
+    if (L < F2.reach + 0.35) { q = mixP(OFF, NEAR, seg(0, F2.reach + 0.35)); q = [q[0] + bob[0], q[1] + bob[1]]; a = tilt + 10 * (1 - seg(0, 0.9)); }
+    else if (L < F2.touch) { const u = seg(F2.reach + 0.35, F2.touch); q = mixP([NEAR[0] + bob[0], NEAR[1] + bob[1]], onC(AT2), u * u); a = tilt * (1 - u); }
+    else if (L < F2.off) { q = onC(AT2); m = 5; touch = 1; const u = L - F2.touch, sq = Math.exp(-u * 9) * Math.cos(u * 26); kx = 1 - 0.14 * sq; ky = 1 + 0.12 * sq; }
+    else if (L < F2.creep + 0.6) {
+      // (offended: it springs off him, turns its back a little, two small hops in the air, then hangs there sulking)
+      const u = (L - F2.off) / (F2.creep + 0.6 - F2.off), e = 1 - (1 - Math.min(1, u * 1.6)) ** 3, hop = Math.abs(Math.sin(Math.min(1, u * 1.6) * Math.PI * 2)) * (1 - Math.min(1, u * 1.6)) * 26;
+      q = mixP(onC(AT2), AWAY, e); q = [q[0] + bob[0] * u, q[1] - hop + bob[1] * u]; const sq = Math.exp(-(L - F2.off) * 7) * Math.cos((L - F2.off) * 22); kx = 1 + 0.16 * sq; ky = 1 - 0.14 * sq; a = -14 * Math.sin(Math.min(1, u * 1.4) * Math.PI * 0.5) + tilt * u;
+    } else if (L < F2.dodge) { const u = seg(F2.creep + 0.6, F2.creep + 1.2); q = mixP([AWAY[0] + bob[0], AWAY[1] + bob[1]], onH(AT3), u); q = [q[0] + bob[0] * (1 - u) * 0.5, q[1] + bob[1] * 0.4]; a = -14 * (1 - u) + tilt * 0.5; }
+    else if (L < F2.back) { const u = seg(F2.dodge, F2.dodge + 0.32), sq = L < F2.dodge + 0.4 ? Math.exp(-(L - F2.dodge) * 8) * Math.sin((L - F2.dodge) * 24) : 0; q = mixP(onH(AT3), onH(AT4), u); q = [q[0] + bob[0] * u, q[1] + bob[1] * u - 18 * Math.sin(u * Math.PI)]; kx = 1 - 0.12 * sq; ky = 1 + 0.12 * sq; a = 10 * Math.sin(u * Math.PI) + tilt * u; }
+    else if (L < F2.hug + 0.06) { const u = seg(F2.back, F2.hug + 0.06); q = mixP([onH(AT4)[0] + bob[0], onH(AT4)[1] + bob[1]], onH(AT5), u); a = tilt * (1 - u); }
+    else if (L < F2.bye) { q = onH(AT5); m = 5; touch = 1; const u = L - F2.hug - 0.06, sq = Math.exp(-u * 8) * Math.cos(u * 24); kx = 1 - 0.1 * sq; ky = 1 + 0.1 * sq; }
+    else { const u = seg(F2.bye, LOOP - 0.25); q = mixP(onH(AT5), OFF, u * u); q = [q[0] + bob[0] * u, q[1] + bob[1] * u - 20 * Math.sin(u * Math.PI)]; a = 12 * Math.sin(u * Math.PI) + tilt * u; }
+    if (L < LOOP - 0.25) { x = q[0]; y = q[1]; }
   }
-  if (!inLoop && t > OPEN - 0.7) { const u = ease((t - OPEN + 0.7) / 0.7); x = S[0]; y = mix(top[1] - 520, S[1], u); a = 10 * (1 - u); }
-  p.bm = y > -1500 ? m : 0; const c = Math.cos((a * Math.PI) / 180), s = Math.sin((a * Math.PI) / 180);
-  P.balloon = mat([c * kx, -s * ky, 0, s * kx, c * ky, 0, 0, 0, 1], [x, y, 0] as V3);
-  // (the string pulled tight, from its knot to the spine it is caught on)
-  const kn = [x - s * (BR + 8) * ky, y + c * (BR + 8) * ky], A = [top[0] + 22, top[1] + 14], dx = A[0] - kn[0], dy = A[1] - kn[1], len = Math.max(1, Math.hypot(dx, dy)), tc = dy / len, ts = -dx / len;
-  P.tether = mat([tc, -ts * (len / 100), 0, ts, tc * (len / 100), 0, 0, 0, 1], [kn[0], kn[1], 0] as V3);
+  // (pressed: the head turns it with him; free, only its own tilt)
+  p.bm = y > -1500 ? m : 0; p.str = 2; p.cheek = touch && L > F2.hug ? 1 : 0;
+  const c = Math.cos((a * Math.PI) / 180), s = Math.sin((a * Math.PI) / 180);
+  P.balloon = mat([c * kx * BS, -s * ky * BS, 0, s * kx * BS, c * ky * BS, 0, 0, 0, 1], [x, y, 0] as V3);
 }
+/** The flower nods after every stop: a small damped swing from each, periodic in the loop. */
+const STOPS = [F2.reach + 0.36, F2.squeak + 0.1, F2.off + 0.52, F2.creep + 0.62, F2.dodge + 0.1, F2.think + 0.46, F2.hug + 0.28, F2.bye + 0.2, F2.home + 0.5];
+const nod = (L: number) => STOPS.reduce((sum, at, i) => { const dt = (L - at + LOOP) % LOOP; return sum + (i % 2 ? -1 : 1) * 0.2 * Math.sin(dt * 13) * Math.exp(-dt * 4.2); }, 0);
 
 export const cactus3: Costume = {
   id: 'cactus3', who: { body: 1, skin: 4, hair: 0, beard: 0 }, stance: STANCE, heads: [0, 30], swaps: [15], film: { bg: PAPER.slice(1), at: [0, -8], high: 556 },
@@ -322,7 +332,7 @@ export const cactus3: Costume = {
       { name: 'legNear', svg: mass([D[F.near]], STOCK, { dx: -6, dy: -4 }), on: (p) => F.leg(F.near, p[0], p[1]), cell: 7 }, foot(F.near),
       ...arm(0, 0), ...arm(1, 0),
       { name: 'leash', svg: leashArt(92, -22), on: 'balloon', placed: true, plain: true, cell: 6, box: [-10, -30, 120, 120], when: { by: 'str', is: 1 } },
-      { name: 'hang', svg: `<path d="M0,${BR + 7}C6,${BR + 40} -14,${BR + 70} -6,${BR + 104}" stroke="#7A5A3A" stroke-width="2" fill="none" stroke-linecap="round"/>`, on: 'balloon', placed: true, plain: true, cell: 6, box: [-30, 0, 60, 2 * BR + 120], when: { by: 'str', is: 2 } },
+      { name: 'hang', svg: `<path d="M0,${BR + KN}C6,${BR + 40} -14,${BR + 70} -6,${BR + 104}" stroke="#7A5A3A" stroke-width="2" fill="none" stroke-linecap="round"/>`, on: 'balloon', placed: true, plain: true, cell: 6, box: [-30, 0, 60, 2 * BR + 120], when: { by: 'str', is: 2 } },
       { name: 'soil', svg: soil, on: 'pot', plain: true, cell: 12 },
       { name: 'bud', svg: budArt(), on: 'bud', placed: true, plain: true, cell: 9, box: [-68, -104, 136, 116], when: { by: 'potted', is: 1 } },
       { name: 'col', svg: col + edgeTufts(COL, v, 70, 120, 44), deep: deepLathe(COL, v), on: 'trunk', cell: 8, morph: [BOW] },
@@ -358,12 +368,14 @@ export const cactus3: Costume = {
     const top = { name: 'topTuft', svg: spines(tuft(x - 6, y + 2, -Math.PI / 2 - 0.4, 1.3) + tuft(x + 8, y + 3, -Math.PI / 2 + 0.4, 1.3), 2.6), on: 'head', deep: () => v.z([0, -112, 0]) + 20, cell: 12 };
     // (his cheek pressed by the balloon: it pushes out past the rim, a round bump, a little fold under the eye)
     const [sc, ss] = COSTUME_KIT.skin[f.skin], [cx, cy] = v.at([-50, 16, 40]);
-    const cheek = { name: 'cheek', svg: mass([poly(oval(cx + 1, cy, 11, 15, 30, -10))], { c: mixC(sc, '#FFE6D0', 0.18), sh: ss, op: 0.3, ink: '#7E3A2C', inkW: 1.5 }, { dx: 5, dy: -4 })
-      + `<path d="M${cx + 2},${cy - 20}q6,-3 11,1" stroke="#7E3A2C" stroke-width="2" fill="none" stroke-linecap="round"/>`, on: 'head', deep: () => 200, cell: 9, when: { by: 'cheek', is: 1 } };
+    // (no outline of its own: skin of the face, only its outer curve inked and one small fold under the eye)
+    const cheek = { name: 'cheek', svg: fill(poly(oval(cx - 4, cy, 16, 17, 30, -10)), sc) + fill(poly(oval(cx + 1, cy + 6, 9, 10, 20, -10)), ss, ' fill-opacity=".22"')
+      + `<path d="M${cx + 2},${cy - 17}C${cx - 22},${cy - 13} ${cx - 22},${cy + 13} ${cx + 2},${cy + 17}" stroke="#7E3A2C" stroke-width="1.6" fill="none" stroke-linecap="round"/>`
+      + `<path d="M${cx + 1},${cy - 18}q6,-3 10,1" stroke="#7E3A2C" stroke-width="1.6" fill="none" stroke-linecap="round"/>`, on: 'head', deep: () => 200, cell: 9, when: { by: 'cheek', is: 1 } };
     return [{ ...(well as Art), morph: [BOW] }, face, { ...(hood as Art), morph: [BOW], cell: 6 }, { ...fshade, morph: [BOW] }, { ...top, morph: [BOW] }, cheek];
   },
   play: {
-    open: OPEN, loop: LOOP, beats, lag: { hp: 0.04, hr: 0.03, roll: 0.03 },
+    open: OPEN, loop: LOOP, beats, lag: { hp: 0.04, hr: 0.03, roll: 0.03, bow: 0.07 },
     faces: {
       pop: { xp: 'wow', gaze: [0, -0.3], act: { mouth: 'oh' } }, hi: { xp: 'happy', gaze: [0.2, -0.2] },
       spot: { xp: 'excited', gaze: [-0.7, -0.8], act: { mouth: 'cheer' } }, want: { xp: 'happy', gaze: [0.4, -0.7], act: { mouth: 'smile' } },
@@ -372,11 +384,13 @@ export const cactus3: Costume = {
       joy: { xp: 'happy', gaze: [0, -0.95], act: { mouth: 'cheer' } }, pull: { xp: 'wow', gaze: [0.2, -0.95], act: { mouth: 'worry' } },
       bye: { xp: 'happy', gaze: [0.6, -0.9], act: { mouth: 'smile' } }, alone: { xp: 'kind', gaze: [0.5, -0.6], act: { mouth: 'pout' } },
       hope: { xp: 'wow', gaze: [-0.6, -0.8], act: { mouth: 'part' } },
-      yearn: { xp: 'happy', gaze: [-1.8, -0.5], act: { mouth: 'smile' } }, hush3: { xp: 'excited', gaze: [-2, 1.1], act: { mouth: 'blow', low: [0.4, 0.4] } }, ponder: { xp: 'think', gaze: [-2, -0.9], act: { mouth: 'side' } },
-      squeak: { xp: 'wow', gaze: [-2, 0.4], act: { mouth: 'grit' } }, hug: { xp: 'happy', gaze: [0, 0], act: { mouth: 'grin', lids: { l: [0.85, 0.85], r: [0.85, 0.85], arch: 1, shut: true }, smooth: true } },
+      yearn: { xp: 'happy', gaze: [-1.8, -0.5], act: { mouth: 'smile' } }, hush3: { xp: 'kind', gaze: [-2, 1.1], act: { mouth: 'blow', low: [0.4, 0.4] } }, ponder: { xp: 'think', gaze: [-2, -0.9], act: { mouth: 'side' } },
+      squeak: { xp: 'wow', gaze: [-2, 0.4], act: { mouth: 'grit' } }, eyesR: { xp: 'wow', gaze: [1.8, 0.2], act: { mouth: 'grit' } }, eyesD: { xp: 'wow', gaze: [-1.6, 1.4], act: { mouth: 'grit' } },
+      oops: { xp: 'wow', gaze: [-2, -0.3], act: { mouth: 'oh' } }, up2: { xp: 'wow', gaze: [-1.6, -1.8], act: { mouth: 'gasp' } }, ponder2: { xp: 'think', gaze: [-1.8, -1.6], act: { mouth: 'side' } },
+      hope2: { xp: 'wow', gaze: [-1.8, -0.6], act: { mouth: 'part' } }, bye2: { xp: 'happy', gaze: [-1.8, -1.8], act: { mouth: 'smile' } }, hug: { xp: 'happy', gaze: [0, 0], act: { mouth: 'grin', lids: { l: [0.85, 0.85], r: [0.85, 0.85], arch: 1, shut: true }, smooth: true } },
     },
-    mood: TEST ? [[0, SHOTS[TEST].face]] : [[0, 'pop'], [ARM[1] + 0.02, 'hi'], [OPEN + T.spot + 0.01, 'spot'], [OPEN + T.reach + 0.1, 'want'], [OPEN + T.freeze + 0.01, 'stiff'], [OPEN + T.caught - 0.1, 'hush'], [OPEN + T.slip + 0.01, 'up'], [OPEN + T.bonk + 0.01, 'wince'], [OPEN + T.bonk + 0.4, 'joy'], [OPEN + T.strain + 0.05, 'pull'], [OPEN + T.away + 0.08, 'bye'], [OPEN + T.droop + 0.05, 'alone'], [OPEN + T.nudge + 0.1, 'hope'], [OPEN + T.perk + 0.05, 'joy'], [OPEN + T.gust + 0.05, 'hi']],
-    hands: TEST ? (SHOTS[TEST].hands ?? ['open', 'open']).map((h) => [[0, h]]) as never : [[[0, 'open'], [OPEN + T.close, 'fist'], [OPEN + T.slip, 'open'], [OPEN + T.strain, 'fist'], [OPEN + T.doubt + 0.1, 'open'], [OPEN + T.droop, 'loose'], [OPEN + T.perk, 'flat'], [OPEN + T.gust, 'open']], [[0, 'open'], [OPEN + T.close, 'flat'], [OPEN + T.slip, 'open'], [OPEN + T.strain, 'fist'], [OPEN + T.doubt + 0.1, 'open'], [OPEN + T.away, 'flat'], [OPEN + T.droop, 'loose'], [OPEN + T.perk, 'flat'], [OPEN + T.gust, 'open']]],
+    mood: TEST ? [[0, SHOTS[TEST].face]] : [[0, 'pop'], [ARM[1] + 0.02, 'hi'], ...([[F2.look, 'yearn'], [F2.squeak, 'squeak'], [F2.squeak + 0.5, 'eyesR'], [F2.squeak + 0.82, 'eyesD'], [F2.off, 'oops'], [F2.creep, 'hush3'], [F2.dodge, 'up2'], [F2.think, 'ponder'], [F2.think + 0.85, 'ponder2'], [F2.back, 'hope2'], [F2.hug + 0.05, 'hug'], [F2.bye + 0.05, 'bye2'], [F2.home + 0.25, 'hi']] as [number, string][]).map(([at, m]) => [OPEN + at, m])] as never,
+    hands: TEST ? (SHOTS[TEST].hands ?? ['open', 'open']).map((h) => [[0, h]]) as never : [[[0, 'open'], [OPEN + F2.creep, 'point'], [OPEN + F2.think, 'hip'], [OPEN + F2.hug - 0.16, 'loose'], [OPEN + F2.home, 'open']], [[0, 'open'], [OPEN + F2.think, 'point'], [OPEN + F2.hug - 0.16, 'loose'], [OPEN + F2.bye + 0.15, 'open']]] as never,
     own(q: Now) {
       const { t, p, P, F, C } = q;
       const L = Math.round((((t - OPEN) % LOOP) + LOOP) % LOOP * 1e5) / 1e5, inLoop = t >= OPEN;
@@ -386,28 +400,26 @@ export const cactus3: Costume = {
       // (the arms come out of hiding one at a time)
       for (const i of [0, 1]) { p[`out${i}`] = t > ARM[i] + 0.15 ? 1 : 0; p[`bh${i}`] = t > ARM[i] + 0.11 && !p[`out${i}`] ? 1 : 0; const cr = (C[`cr${i}`] ?? 0) > 0.5; p[`bk${i}`] = p[`out${i}`] || p[`bh${i}`] ? 1 : 0; p[`fp${i}`] = p[`out${i}`] && !cr ? 1 : 0; p[`fc${i}`] = p[`out${i}`] && cr ? 1 : 0; }
       watered(q); p.sockOn = TEST ? 0 : 1;
-      // (the flower: springs up out of his top, wobbling, stays while he is delighted, ducks back in)
-      const kick = inLoop && L > T.away - 0.12 && L < T.away + 0.3 ? 0.35 * Math.sin(((L - T.away + 0.12) / 0.42) * Math.PI) : 0;
-      const up = kick + (inLoop ? boing((L - T.bonk - 0.04) / 0.9) * (1 - ease((L - T.duck) / 0.18)) : 0), wil = inLoop ? ease((L - T.droop - 0.1) / 0.45) * (1 - ease((L - T.perk) / 0.3)) : 0, wob = (inLoop && L > T.bonk ? Math.sin((L - T.bonk) * 11) * Math.exp(-(L - T.bonk) * 2.2) * 0.35 : 0) + 1.5 * wil + (inLoop && L > T.gust ? 0.25 * Math.sin(((L - T.gust) / (T.duck + 0.2 - T.gust)) * Math.PI) : 0);
-      p.bloom = up > 0.04 ? 1 : 0; const top = place(P.head, F.rests.head, F.own.flower.at), sc = Math.max(0.04, up), wc = Math.cos(wob), ws = Math.sin(wob);
-      const dr = sc * (1 - 0.28 * wil); P.flower = mat([wc * (0.7 + 0.3 * sc), -ws * dr, 0, ws * (0.7 + 0.3 * sc), wc * dr, 0, 0, 0, 1], top as V3);
-      balloonAt(q, L, inLoop, top, up);
+      // (the flower: pops open at the end of the opening, rides the bowed top, nods after every stop)
+      p.bow = C.bow ?? 0; const top = place(P.head, F.rests.head, F.own.flower.at), hx = [P.head[0], P.head[3]];
+      const sc = inLoop ? 1 : Math.max(0.04, t < 2.3 ? 0 : boing((t - 2.3) / 0.5)), wob = inLoop ? nod(L) : 0, wc = Math.cos(wob), ws = Math.sin(wob);
+      p.bloom = sc > 0.05 ? 1 : 0;
+      P.flower = mat([wc * sc, -ws * sc, 0, ws * sc, wc * sc, 0, 0, 0, 1], [top[0] + hx[0] * p.bow * BOWTOP, top[1] + hx[1] * p.bow * BOWTOP, 0] as V3);
+      balloonFilm(q, L, inLoop);
+      // (behind his back for the hug)
+      if (inLoop && L > F2.hug - 0.02 && L < F2.bye + 0.17) for (const i of [0, 1]) { p[`out${i}`] = 0; p[`fp${i}`] = 0; p[`fc${i}`] = 0; p[`bk${i}`] = 1; }
       if (TEST) {
-        p.bloom = 0; MOTES.forEach((_, i) => { p[`mo${i}On`] = 0; });
-        const sh = SHOTS[TEST], BS = 1.5, at = sh.on === 'head' ? place(P.head, F.rests.head, [sh.at[0], sh.at[1], 0]) : place(P.chest, F.rests.chest, [sh.at[0], sh.at[1], 0]);
+        const sh = SHOTS[TEST], at = sh.on === 'head' ? place(P.head, F.rests.head, [sh.at[0], sh.at[1], 0]) : place(P.chest, F.rests.chest, [sh.at[0], sh.at[1], 0]);
         p.bm = sh.ball === 'r' ? 6 : 5; p.str = TEST === 5 ? 1 : 2; p.bow = sh.bow; P.balloon = mat([BS, 0, 0, 0, BS, 0, 0, 0, 1], at as V3);
         // (his flower open on top, so his outline is unmistakable)
         // (the flower rides the bowed top: shifted along the head's own x by the bow at the top)
-        const hx = [P.head[0], P.head[3]]; p.bloom = 1; P.flower = mat([1, 0, 0, 0, 1, 0, 0, 0, 1], [top[0] + hx[0] * sh.bow * BOWTOP, top[1] + hx[1] * sh.bow * BOWTOP, 0] as V3);
+        p.bloom = 1; P.flower = mat([1, 0, 0, 0, 1, 0, 0, 0, 1], [top[0] + hx[0] * sh.bow * BOWTOP, top[1] + hx[1] * sh.bow * BOWTOP, 0] as V3);
         // (the pot rides a little higher, so both feet show)
         P.trunk[10] -= 14; P.pot = P.trunk;
-        if (TEST === 5) { p.cheek = 1; for (const i of [0, 1]) { p[`out${i}`] = 0; p[`fp${i}`] = 0; p[`fc${i}`] = 0; p[`bk${i}`] = 1; } }
+        if (TEST === 5) p.cheek = 1;
+        for (const i of sh.back ?? []) { p[`out${i}`] = 0; p[`fp${i}`] = 0; p[`fc${i}`] = 0; p[`bk${i}`] = 1; }
       }
-      // (a puff of pollen as it opens)
-      MOTES.forEach(([vx, vy], i) => {
-        const u = L - T.bonk - 0.1 - i * 0.03, on = inLoop && u > 0 && u < 0.9; p[`mo${i}On`] = on ? 1 : 0;
-        const s = on ? 1 - u / 0.9 : 0.05; P[`mo${i}`] = mat([s, 0, 0, 0, s, 0, 0, 0, 1], [top[0] + vx * Math.max(0, u), top[1] - 30 + vy * Math.max(0, u) + 60 * Math.max(0, u) ** 2, 0] as V3);
-      });
+      MOTES.forEach((_, i) => { p[`mo${i}On`] = 0; });
     },
   },
 };
