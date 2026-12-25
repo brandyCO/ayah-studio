@@ -201,7 +201,7 @@ export const honeycomb3: Costume = {
     // (paper below the floor under the pot, so the dipper sinking into it never shows under its base)
     const under = { name: 'under', svg: `<rect x="${POT[0] - 40}" y="${POT[1] - 14}" width="80" height="140" fill="${PAPER}"/>`, on: 'world', placed: true, cell: 12, box: [POT[0] - 42, POT[1] - 16, 84, 160] as [number, number, number, number], when: { by: 'ld', is: 1 } };
     return [
-      { name: 'laid', svg: dip, on: 'lay', placed: true, cell: 10, when: { by: 'ld', is: 1 } }, wrap, under, ...k.floor({ rx: 70, tint: '#3A2A10' }), { name: 'pot', svg: `<g transform="translate(${POT[0]} ${POT[1]})">${potArt()}</g>`, on: 'pot', placed: true, plain: true, cell: 8, box: [POT[0] - 60, POT[1] - 90, 120, 104] }, { name: 'col', svg: mass(['M-34,6C-35,-8 -20,-23 0,-24C20,-23 35,-8 34,6C30,12 26,6 21,8C16,11 14,18 10,17C6,16 7,8 0,9C-7,10 -10,14 -15,13C-20,12 -19,7 -25,8C-29,9 -32,10 -34,6Z'], HONEY, { dx: 1.5, dy: 2 }) + line('M-22,-10Q-12,-19 2,-20', SHINE, 2.6), on: 'col', placed: true, cell: 6, box: [-38, -28, 76, 50] as [number, number, number, number], when: { by: 'cl', is: 1 } },
+      { name: 'laid', svg: dip, on: 'lay', placed: true, cell: 10, when: { by: 'ld', is: 1 } }, wrap, under, ...k.floor({ rx: 70, tint: '#3A2A10' }), { name: 'pot', svg: `<g transform="translate(${POT[0]} ${POT[1]})">${potArt()}</g>`, on: 'pot', placed: true, plain: true, cell: 8, box: [POT[0] - 60, POT[1] - 90, 120, 104] }, { name: 'col', svg: mass(['M-33,2C-33,-12 -18,-24 0,-24C18,-24 33,-12 33,2C33,8 29,10 25,8C20,7 16,10 14,15C12,19 8,19 7,14C6,10 3,9 0,9C-6,9 -9,13 -13,13C-17,13 -18,8 -23,8C-29,9 -33,8 -33,2Z'], HONEY, { dx: 1.5, dy: 2 }) + line('M-22,-10Q-12,-19 2,-20', SHINE, 2.6), on: 'col', placed: true, cell: 6, box: [-38, -28, 76, 50] as [number, number, number, number], when: { by: 'cl', is: 1 } },
       { name: 'bubble', svg: bubbleArt(), on: 'bub', placed: true, cell: 4, box: [-14, -20, 28, 24], when: { by: 'bb', is: 1 } },
       leg(far), boot(far), leg(near), boot(near),
       { name: 'suit', svg: suit, deep: k.deep(deepLathe(SUIT, v)), on: (p) => F.trunk(p[1]), morph: [k.breath()], cell: 6 },
@@ -283,7 +283,8 @@ export const honeycomb3: Costume = {
           // (a thick column of honey rises out of the pot first, then bends over to the dipper's head)
           // (the honey swells low and broad over the whole pot, laps over the dipper's head like a slow wave and sinks back with it)
           const up = ss(rise) * (1 - sink * 0.85), wave = Math.sin(((t - OPEN) / LOOP) * 2 * Math.PI * 9) * 0.06;
-          P.col = mat([1.25 + wave, 0, 0, 0, Math.max(0.05, up), 0, 0, 0, 1], [mouth[0] + 2, mouth[1] - 2, 0]); colOn = 1;
+          // (thin, it stays a small round bump inside the mouth; only once thick does it reach over the rim)
+          P.col = mat([0.35 + 0.9 * Math.min(1, up / 0.6) + wave * up, 0, 0, 0, Math.max(0.22, up), 0, 0, 0, 1], [mouth[0] - 3, mouth[1] - 2, 0]); colOn = up > 0.08 ? 1 : 0;
           // (the column leans over onto the dipper's head: no strand, so nothing reads as fingers)
         }
       } else {
