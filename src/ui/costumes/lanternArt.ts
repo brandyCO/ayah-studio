@@ -136,13 +136,15 @@ export function sparkPic(id: string, at: [number, number], U: number, night = tr
   return { svg, box: [x - 7 * U, y - 7 * U, 14 * U, 14 * U] };
 }
 
-/** An empty star waiting to be lit (the 7-day promise's path): a gold outline with a faint wash inside, lying on the floor
- *  (the moment squashes it flat), pale gold at night, deeper gold by day so it reads on a pale screen. */
+/** An empty star waiting to be lit (the 7-day promise's path): a dark filled face with only its edge lit in gold, so the lit
+ *  star (`sparkPic`, drawn over it) really pops; a little raised middle in a lighter tone. Lying on the floor the moment
+ *  squashes it flat. At night a deep indigo face, by day a slate one (both well clear of the screen behind). */
 export function starOutlinePic(id: string, at: [number, number], U: number, night = true): Pic {
-  const [x, y] = at, line = night ? '#F4CF73' : '#B8860B', wash = night ? '#F4CF73' : '#E8B23A';
+  const [x, y] = at, line = night ? '#F4CF73' : '#C08A12', face = night ? '#262F57' : '#3E4A68', mid = night ? '#313C6B' : '#4B5879';
   const star = (r: number, w: number) => `M0 ${-r} C${w} ${-w} ${w} ${-w} ${r} 0 C${w} ${w} ${w} ${w} 0 ${r} C${-w} ${w} ${-w} ${w} ${-r} 0 C${-w} ${-w} ${-w} ${-w} 0 ${-r} Z`;
   const svg = `<g transform="translate(${x} ${y}) scale(${U})">
-<path d="${star(5.8, 1.35)}" fill="${wash}" fill-opacity="${night ? 0.16 : 0.22}" stroke="${line}" stroke-width="${night ? 1.25 : 1.35}" stroke-linejoin="round" stroke-opacity="${night ? 0.85 : 0.95}"/>
+<path d="${star(5.8, 1.35)}" fill="${face}" stroke="${line}" stroke-width="${night ? 1.05 : 1.15}" stroke-linejoin="round" stroke-opacity="${night ? 0.9 : 1}"/>
+<path d="${star(3.2, 0.8)}" fill="${mid}" transform="translate(-0.3 -0.4)"/>
 </g>`; void id;
   return { svg, box: [x - 7 * U, y - 7 * U, 14 * U, 14 * U] };
 }

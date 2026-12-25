@@ -42,6 +42,9 @@ export interface Moment {
   wind?: (t: number) => number;
   /** How far the hem trails a quick move (1 as it swings for a jump; a step under a long robe less: the cloth lies on the legs). */
   hem?: number;
+  /** How much the robe below the knees hangs straight down from them instead of turning with the shins (0 turns with them;
+   *  a stride under a long robe: the cloth falls over the front knee instead of stretching into a triangle). */
+  drape?: number;
   /** Haptic ticks (seconds). */ ticks?: number[];
   /** Lanterns the moment brings: pieces of the rig on bones of their own, so a phone plays them as it plays the body. */
   lamps?: Lamp[];
@@ -175,7 +178,11 @@ export class DayMover {
     // (the wind: it takes the cloth a moment to fill and to fall back, and it flutters while it blows)
     const wx = (this.m.wind?.(t) ?? 0) * R.k; this.gust += (wx - this.gust) * (1 - Math.exp(-h / 0.06)); const gust = this.gust * (1 + 0.18 * Math.sin(2 * Math.PI * 9 * this.now));
     for (const k in this.ch) this.ch[k].bend = this.ch[k].s.pts.map((_, j) => { const u = j / (this.ch[k].s.pts.length - 1); return [(-gust / (8 * R.k)) * 0.3 * u, (-blow / (11 * R.k)) * 0.22 * u] as [number, number]; });
-    for (const i of [0, 1] as const) { const K = P[`knee${i}`], tip: V3 = [K[9], K[10], K[11]], off = this.lags[i].step(tip, h), hm = this.m.hem ?? 1, o = Float64Array.from(P[`skirt${i}`]); o[9] += off[0] * hm + gust * (i ? 0.85 : 1); o[10] += off[1] * hm + blow; P[`skirt${i}`] = o; }
+    for (const i of [0, 1] as const) { const K = P[`knee${i}`], tip: V3 = [K[9], K[10], K[11]], off = this.lags[i].step(tip, h), hm = this.m.hem ?? 1, o = Float64Array.from(P[`skirt${i}`]), dr = this.m.drape ?? 0;
+      // (draped: hanging straight from the knee, and moved more by where both knees went than by its own, so the hem goes with
+      // the body as one bell and the feet step out from under it)
+      if (dr) { for (let j = 0; j < 9; j++) o[j] += ((j % 4 === 0 ? 1 : 0) - o[j]) * dr; const Q = P[`knee${1 - i}`], rk = R.rest.knee; o[9] += ((Q[9] - rk[1 - i][0]) - (K[9] - rk[i][0])) * 0.5 * 0.6 * dr; o[10] += ((Q[10] - rk[1 - i][1]) - (K[10] - rk[i][1])) * 0.5 * 0.6 * dr; }
+      o[9] += off[0] * hm + gust * (i ? 0.85 : 1); o[10] += off[1] * hm + blow; P[`skirt${i}`] = o; }
     // (the sleeves fill with it too: the middle of each pushed along with it, flapping; their cuffs stay on the wrists)
     if (this.gust) for (const i of [0, 1] as const) { const L = lines[`arm${i}`], e = L[1], fl = 1 + 0.3 * Math.sin(2 * Math.PI * 13 * this.now + i * 1.7); L[1] = [e[0] + gust * 0.42 * fl, e[1] - Math.abs(gust) * 0.1, e[2]]; }
     const was = this.was ?? P, Kc = this.ch;
