@@ -320,6 +320,8 @@ export function mass(shapes: (string | undefined)[], t: Tone, o: { inner?: strin
 export const fill = (d: string | undefined, c: string, x = '') => (d ? `<path d="${d}" fill="${c}"${x}/>` : '');
 export const line = (d: string | undefined, c: string, w: number, x = '') => (d ? `<path d="${d}" fill="none" stroke="${c}" stroke-width="${f1(w)}" stroke-linecap="round" stroke-linejoin="round"${x}/>` : '');
 export const inside = (d: string, svg: string) => { const a = nid(); return `<clipPath id="${a}"><path d="${d}"/></clipPath><g clip-path="url(#${a})">${svg}</g>`; };
+/** The same with one soft edge round all of it together: what lies in it may be the same colours as what is under it, and no line shows. */
+export const patched = (d: string, svg: string) => { const a = nid(); return `<mask id="${a}" maskUnits="userSpaceOnUse" x="-400" y="-400" width="800" height="800"><path d="${d}" fill="#fff"/></mask><g mask="url(#${a})">${svg}</g>`; };
 /** `svg` held inside several outlines taken together. */
 export const both = (ds: (string | undefined)[], svg: string) => { const a = nid(), S = ds.filter((d): d is string => !!d); return `${union(a, S)}<g ${held(a, S)}>${svg}</g>`; };
 /** `svg` where the outline `d` does not cover it: it lies behind that. */
