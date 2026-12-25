@@ -15,7 +15,7 @@ import { Hood, bareFace, bareDeep, legTube, padFoot, woolCuff, openTo } from '..
 import { acting, mouthAt } from '../kit/build';
 
 const WAX: Tone = { c: '#F8CF5E', sh: '#B8741A', op: 0.42, hi: '#FFEBA8' }, HONEY: Tone = { c: '#EE8A0C', sh: '#8E3A04', op: 0.5, hi: '#FFE7A6' }, GLOW = '#FFC23A', DEEP = '#B45204';
-const SLEEVE: Tone = { c: '#F6C04A', sh: '#A8641A', op: 0.42, hi: '#FFE38A', ink: '#9A5410', inkW: 1.5 }, STOCK: Tone = { c: '#7A4318', sh: '#3E1E08', op: 0.5, hi: '#9C5A26' };
+const SLEEVE: Tone = { c: '#FFF2D8', sh: '#C9925A', op: 0.4, ink: '#9A5410', inkW: 1.5 }, CUFF: Tone = { c: '#F2B23C', sh: '#A8641A', op: 0.4, hi: '#FFD98A' }, STOCK: Tone = { c: '#7A4318', sh: '#3E1E08', op: 0.5, hi: '#9C5A26' };
 const BOOT: Tone = { c: '#5C3214', sh: '#2A1406', op: 0.5, hi: '#8A5630' };
 const PAPER = '#9BE0DA', CELL = '#D9952A', SHINE = '#FFF6D8', CREAM: Tone = { c: '#FCE7AE', sh: '#C98A22', op: 0.4, hi: '#FFF6D8' };
 const WOOD: Tone = { c: '#9A5B2A', sh: '#4E2A10', op: 0.55, hi: '#C98A52' }, DIP = -118;
@@ -62,12 +62,16 @@ function roofHoney(drips: [number, number, number][]): string {
   let d = `M-150,-52C-158,-96 -156,-126 -140,-136Q-74,-178 -8,-216Q0,-222 8,-216Q76,-180 140,-136C158,-126 160,-96 152,-66`;
   const ds = [...drips].sort((a, b) => b[0] - a[0]);
   let last = 152;
+  // (the honey meets the wax between two drips in a round U, never a sharp pale spike)
+  const fl = (k: number) => { const xs = ds.map(([x, , w]) => [x - w, x + w]); const gapR = k === 0 ? 99 : xs[k - 1][0] - xs[k][1], gapL = k === ds.length - 1 ? 99 : xs[k][0] - xs[k + 1][1]; return [Math.max(4, Math.min(14, gapR / 2 - 1)), Math.max(4, Math.min(14, gapL / 2 - 1))]; };
+  let k = -1;
   for (const [x, len, w] of ds) {
-    for (const p of low) if (p[0] < last && p[0] > x + w + 4) d += `L${p[0]},${p[1]}`;
+    k++; const [fr, fL] = fl(k);
+    for (const p of low) if (p[0] < last && p[0] > x + w + fr) d += `L${p[0]},${p[1]}`;
     const yb = yOn(low, x), y1 = yb + len;
-    d += x + w + 4 >= low[0][0] ? `L${x + w},${Math.max(yb + 6, low[0][1]).toFixed(1)}C` : `L${x + w + 4},${yOn(low, x + w + 4).toFixed(1)}Q${x + w},${yb.toFixed(1)} ${x + w},${(yb + 6).toFixed(1)}C`;
-    d += `${x + w * 0.9},${(yb + len * 0.55).toFixed(1)} ${x + w * 1.25},${(y1 - w).toFixed(1)} ${x + w * 1.1},${(y1 - w * 0.4).toFixed(1)}A${w * 1.1},${w * 1.1} 0 0 1 ${x - w * 1.1},${(y1 - w * 0.4).toFixed(1)}C${x - w * 1.25},${(y1 - w).toFixed(1)} ${x - w * 0.9},${(yb + len * 0.55).toFixed(1)} ${x - w},${(yb + 6).toFixed(1)}Q${x - w},${yb.toFixed(1)} ${x - w - 4},${yOn(low, x - w - 4).toFixed(1)}`;
-    last = x - w - 4;
+    d += x + w + fr >= low[0][0] ? `L${x + w},${Math.max(yb + 6, low[0][1]).toFixed(1)}C` : `L${x + w + fr},${yOn(low, x + w + fr).toFixed(1)}Q${x + w},${yOn(low, x + w).toFixed(1)} ${x + w},${(yOn(low, x + w) + fr).toFixed(1)}C`;
+    d += `${x + w * 0.9},${(yb + len * 0.55).toFixed(1)} ${x + w * 1.25},${(y1 - w).toFixed(1)} ${x + w * 1.1},${(y1 - w * 0.4).toFixed(1)}A${w * 1.1},${w * 1.1} 0 0 1 ${x - w * 1.1},${(y1 - w * 0.4).toFixed(1)}C${x - w * 1.25},${(y1 - w).toFixed(1)} ${x - w * 0.9},${(yb + len * 0.55).toFixed(1)} ${x - w},${(yOn(low, x - w) + fL).toFixed(1)}Q${x - w},${yOn(low, x - w).toFixed(1)} ${x - w - fL},${yOn(low, x - w - fL).toFixed(1)}`;
+    last = x - w - fL;
   }
   for (const p of low) if (p[0] < last) d += `L${p[0]},${p[1]}`;
   return d + 'Z';
@@ -167,7 +171,7 @@ const T = { lift: 0.2, form: 0.8, reach: 2.6, snap: 3.0, look: 3.5, shake: 4.25,
 const LIFT: Pose = { px: -6, roll: -5, bend: -4, hp: 5, hr: -2, heel0: 10, heel1: 10, py: -3, a0: 206, b0: 258, a1: 46, b1: 360, tall: 1.02 };
 const WAIT: Pose = { px: -8, py: -6, roll: -6, bend: -6, hp: 7, hr: -3, heel0: 26, heel1: 26, a0: 208, b0: 260, tall: 1.03, hh: -2 };
 const FLINCH: Pose = { px: 22, py: 4, roll: 10, bend: 8, hp: 2, hr: 3, heel0: 0, heel1: 0, a0: 206, b0: 256, a1: 52, b1: 374, tall: 0.95, s0: -6, s1: -6 };
-const CROSS: Pose = { px: 8, py: 2, roll: 2, bend: 2, hp: -10, hr: 2, a0: 204, b0: 256, a1: -22, b1: 204, tall: 0.98 };
+const CROSS: Pose = { px: 8, py: 2, roll: 2, bend: 2, hp: -10, hr: 2, a0: 204, b0: 256, a1: 20, b1: 198, tall: 0.98 };
 const OPENW: Pose = { px: 0, py: 1, roll: 0, bend: -2, hp: -4, hr: 0, a0: 204, b0: 256, tall: 1 };
 const BLISS: Pose = { px: 0, py: -3, roll: -2, bend: -3, hp: 8, hr: -6, a0: 204, b0: 256, a1: 4, b1: 218, tall: 1.04, s0: -4, s1: -4 };
 /** A pose with his weight over one leg, on top of what it already does: the cell is heavy, so the hips carry it. */
@@ -192,8 +196,8 @@ const beats: Move[] = [
   { at: OPEN + T.snap + 0.3, in: 0.2, feel: 'soft', to: { py: 2, tall: 0.96 } },
   { at: OPEN + T.look, in: 0.3, feel: 'soft', to: W(CROSS, 1, 1.6) },
   // (his free hand creeps up for the drop on his nose and stops short, twice: he daren't touch it)
-  { at: OPEN + T.look + 0.32, in: 0.16, feel: 'soft', to: { a1: -26, b1: 198 } },
-  { at: OPEN + T.look + 0.5, in: 0.2, feel: 'soft', to: { a1: -21, b1: 206 } },
+  { at: OPEN + T.look + 0.32, in: 0.16, feel: 'soft', to: { a1: 16, b1: 204 } },
+  { at: OPEN + T.look + 0.5, in: 0.2, feel: 'soft', to: { a1: 21, b1: 196 } },
   // (two big shakes, each held at its end, his hand gripping the rim)
   { at: OPEN + T.shake, in: 0.16, feel: 'soft', to: { hr: 15, roll: 10, px: 16, twist: 9, a1: 21.7, b1: 302 } },
   { at: OPEN + T.shake + 0.18, in: 0.3, feel: 'soft', to: { hr: 12, roll: 8, px: 14, twist: 7 } },
@@ -233,11 +237,13 @@ export const honeycomb2: Costume = {
       { name: 'legNear', svg: mass([D[near]], STOCK, { dx: -6, dy: -4 }), on: (p) => F.leg(near, p[0], p[1]), cell: 7 }, foot(near),
       { name: 'barrel', svg: barrelArt(), on: 'barrel', placed: true, cell: 8, box: [-200, -240, 400, 480], morph: [k.breath(0.02), sag] },
       HEAD,
-      { name: 'palm', svg: grip.back, on: 'hand0', cell: 40, placed: true }, { name: 'dipper', svg: dip, on: 'hand0', cell: 12, placed: true }, { name: 'grip', svg: grip.front, on: 'hand0', cell: 40, placed: true }, k.arm(0, [22.5, 20.5, 17], { c: '#B06A16', sh: '#B06A16', op: 1, hi: '#B06A16' }, { name: 'armCast0' }), k.arm(0, [19, 17, 14], SLEEVE), woolCuff(k, 0, CREAM, { open: openTo(k, 0), points: 6, tip: 5 }),
-      ...k.hand(1), k.arm(1, [22.5, 20.5, 17], { c: '#B06A16', sh: '#B06A16', op: 1, hi: '#B06A16' }, { name: 'armCast' }), k.arm(1, [19, 17, 14], SLEEVE), woolCuff(k, 1, CREAM, { open: openTo(k, 1), points: 6, tip: 5 }),
+      { name: 'palm', svg: grip.back, on: 'hand0', cell: 40, placed: true }, { name: 'dipper', svg: dip, on: 'hand0', cell: 12, placed: true }, { name: 'grip', svg: grip.front, on: 'hand0', cell: 40, placed: true }, k.arm(0, [22.5, 20.5, 17], { c: '#B06A16', sh: '#B06A16', op: 1, hi: '#B06A16' }, { name: 'armCast0' }), k.arm(0, [19, 17, 14], SLEEVE), woolCuff(k, 0, CUFF, { open: openTo(k, 0), points: 6, tip: 5 }),
+      ...k.hand(1), k.arm(1, [22.5, 20.5, 17], { c: '#B06A16', sh: '#B06A16', op: 1, hi: '#B06A16' }, { name: 'armCast' }), k.arm(1, [19, 17, 14], SLEEVE), woolCuff(k, 1, CUFF, { open: openTo(k, 1), points: 6, tip: 5 }),
       // (his shirt across the bottom of the opening: both sleeves grow out of it, no line between)
-      { name: 'shirt', svg: `<g transform="translate(0 ${DROP})"><path d="M-52,50Q-40,38 -22,38Q-4,44 12,42Q30,42 38,54L42,78L0,102L-56,70Z" fill="#F6C04A"/><path d="M-40,47Q-22,42 -4,49Q14,46 30,52L33,62Q12,56 -6,58Q-24,53 -42,56Z" fill="#D99A32" fill-opacity=".55"/><path d="M-52,50Q-40,38 -22,38Q-4,44 12,42Q30,42 38,54" fill="none" stroke="#9A5410" stroke-width="1.5" stroke-linecap="round"/></g>`, on: 'barrel', placed: true, cell: 8, box: [-200, -240, 400, 480] },
-      { name: 'poolFront', svg: mass([`M-96,${GROUND + 4}Q-92,${GROUND - 14} -40,${GROUND - 18}Q0,${GROUND - 26} 40,${GROUND - 18}Q92,${GROUND - 14} 96,${GROUND + 4}Q0,${GROUND + 16} -96,${GROUND + 4}Z`], HONEY, { dx: 0, dy: -4 }) + `<path d="M-50,${GROUND - 12}Q-20,${GROUND - 20} 14,${GROUND - 17}" stroke="${SHINE}" stroke-width="4" stroke-linecap="round" fill="none"/>`, on: 'pool', placed: true, cell: 20, box: [-120, GROUND - 40, 240, 70], when: { by: 'pool', is: 1, and: { by: 'born', is: 0 } } },
+      { name: 'shirt', svg: `<g transform="translate(0 ${DROP})"><path d="M-58,62C-66,50 -54,38 -34,38Q-10,46 8,43Q32,40 44,56C48,64 46,70 42,71Q0,92 -58,62Z" fill="#FFF2D8"/><path d="M-44,50Q-22,44 -4,50Q14,47 32,54L34,64Q12,58 -6,60Q-24,55 -46,58Z" fill="#E2B98A" fill-opacity=".6"/><path d="M-26,40Q-8,46 8,43Q30,40 40,52" fill="none" stroke="#9A5410" stroke-width="1.5" stroke-linecap="round"/></g>`, on: 'barrel', placed: true, cell: 8, box: [-200, -240, 400, 480] },
+      // (his free hand and cuff again over the shirt, so a hand that comes down in front of him is never lost behind it)
+      ...k.hand(1).map((p: any) => ({ ...p, name: p.name + 'Top' })), ...([woolCuff(k, 1, CUFF, { open: openTo(k, 1), points: 6, tip: 5 })] as any[]).flat().map((p: any) => ({ ...p, name: (p.name ?? 'cuff') + 'Top' })),
+      { name: 'poolFront', svg: `<rect x="-260" y="${GROUND + 6}" width="520" height="400" fill="${PAPER}"/>` + mass([`M-150,${GROUND + 8}Q-146,${GROUND - 12} -90,${GROUND - 19}Q0,${GROUND - 28} 90,${GROUND - 19}Q146,${GROUND - 12} 150,${GROUND + 8}Z`], HONEY, { dx: 0, dy: -5 }) + `<path d="M-84,${GROUND - 13}Q-30,${GROUND - 22} 30,${GROUND - 19}" stroke="${SHINE}" stroke-width="5" stroke-linecap="round" fill="none"/>`, on: 'pool', placed: true, cell: 20, box: [-270, GROUND - 50, 540, 460], when: { by: 'pool', is: 1, and: { by: 'born', is: 0 } } },
       { name: 'strand', svg: strandArt(F), on: 'strand', placed: true, cell: 6, box: [F.own.strand.at[0] - 20, F.own.strand.at[1] - 10, 40, 120], when: { by: 'strandOn', is: 1 } },
       { name: 'tongueUp', svg: ((m) => `<path d="M${m[0] - 7},${m[1] + 2}Q${m[0] - 9},${m[1] - 9} ${m[0] - 3},${m[1] - 14}Q${m[0] + 3},${m[1] - 16} ${m[0] + 4},${m[1] - 9}Q${m[0] + 4},${m[1] - 2} ${m[0]},${m[1] + 2}Z" fill="#E0566A" stroke="#9A2A3A" stroke-width="1.6"/><path d="M${m[0] - 2},${m[1] - 3}L${m[0] - 2},${m[1] - 10}" stroke="#9A2A3A" stroke-width="1.2" stroke-linecap="round"/>`)(F.own.mouth.at), on: 'mouth', placed: true, cell: 6, box: [F.own.mouth.at[0] - 14, F.own.mouth.at[1] - 20, 24, 26], when: { by: 'tongue', is: 2 } },
       { name: 'blob', svg: blobArt(F), on: 'blob', placed: true, cell: 6, box: [F.own.blob.at[0] - 20, F.own.blob.at[1] - 20, 40, 40], when: { by: 'blobOn', is: 1 } },
@@ -260,7 +266,7 @@ export const honeycomb2: Costume = {
     void HOOD; void headShade;
         // (lighter locks in his curls, each view its own, and the hair's edge over the ear closed)
     const lk = (x: number, y: number, r: number, k: number) => `<path d="M${x},${y}q${r * k},${-r * 0.9} ${r * 1.8 * k},${-r * 0.2}q${-r * 0.5 * k},${r * 0.2} ${-r * 0.7 * k},${r * 0.9}" fill="none" stroke="#6A4A38" stroke-width="2.6" stroke-linecap="round"/>`;
-    const sx = capX, locks = { name: 'locks', svg: g(`<g transform="translate(${sx.toFixed(1)} 0)">` + lk(36, -30, 8, -1) + lk(46, -16, 6, -1) + `<path d="M38,-10Q46,-14 54,-8Q50,-2 42,-3Z" fill="#3B2A22"/></g>`), on: 'head', deep: (x: number, y: number) => dz(x, y) + 3, cell: 12 };
+    const sx = capX, locks = { name: 'locks', svg: g(`<g transform="translate(${sx.toFixed(1)} 0)">` + `<path d="M38,-10Q46,-14 54,-8Q50,-2 42,-3Z" fill="#3B2A22"/></g>`), on: 'head', deep: (x: number, y: number) => dz(x, y) + 3, cell: 12 };
     return [face, locks, honeyCap, { name: 'tongue', svg: tongue, on: 'head', deep: () => 320, cell: 16, when: { by: 'tongue', is: 1 } }] as any;
   },
   play: {
@@ -268,7 +274,7 @@ export const honeycomb2: Costume = {
     faces: {
       fall: { xp: 'wow', gaze: [0, -0.6], act: { mouth: 'oh' } }, set: { xp: 'happy', gaze: [0.2, -0.3] }, happy: { xp: 'happy', gaze: [-0.5, -0.6] },
       want: { xp: 'excited', gaze: [-0.1, -0.9], act: { mouth: 'oh' } }, wait: { xp: 'excited', gaze: [0, -0.5], act: { mouth: 'cheer' } },
-      oops: { xp: 'wow', gaze: [0, 0], act: { mouth: 'gasp' } }, cross: { xp: 'wow', gaze: [0.05, 0.95], act: { mouth: 'part', brow: [[11, -3, 0.9], [11, -3, 0.9]] } }, shake: { xp: 'wow', gaze: [0.05, 0.95], act: { mouth: 'puff', brow: [[12, -4, 0.9], [12, -4, 0.9]] } },
+      oops: { xp: 'wow', gaze: [0, 0], act: { mouth: 'gasp' } }, cross: { xp: 'happy', gaze: [0.05, 0.95], act: { mouth: 'part', brow: [[12, 8, 0.9], [12, 8, 0.9]] } }, shake: { xp: 'happy', gaze: [0.05, 0.95], act: { mouth: 'puff', brow: [[10, 10, 0.9], [10, 10, 0.9]] } },
       slide: { xp: 'excited', gaze: [0, 0.5], act: { mouth: 'oh' } }, sly: { xp: 'think', gaze: [-0.75, -0.7], act: { mouth: 'side', low: [0.45, 0.45] } }, bliss: { xp: 'happy', gaze: [0, 0], act: { mouth: 'smile' } },
     },
     mood: [[0, 'fall'], [0.75, 'set'], [1.9, 'happy'], [2.15, 'sly'], [OPEN + T.lift + 0.14, 'want'], [OPEN + T.form + 1.21, 'wait'], [OPEN + T.snap + 0.04, 'oops'], [OPEN + T.look + 0.01, 'cross'], [OPEN + T.shake + 0.01, 'shake'], [OPEN + T.slide + 0.01, 'slide'], [OPEN + T.gulp + 0.04, 'bliss'], [OPEN + T.back + 0.2, 'sly']],

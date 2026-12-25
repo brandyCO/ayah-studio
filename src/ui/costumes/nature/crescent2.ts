@@ -24,9 +24,9 @@ const HOOD = new Hood({ shell: SHELL, tone: NIGHT, open: [52, 52, 6], rim: [59, 
 /** How she stands: sleepy, her weight on one foot, head tipped, hands loosely together at her side. */
 const STANCE: Stance<SuitPose> = { deg: -18, kid: true, pose: {
   still: true, xp: 'sleepy', post: { hip: 22, chest: 34, hips: 0.2, shoulders: -0.2 },
-  arms: [{ s: [-34, 80, 0], e: [-48, 118, 8], h: [-56, 154, 16], hand: 'palm' }, { s: [34, 80, 0], e: [70, 112, 22], h: [54, 80, 40], hand: 'cup' }],
+  arms: [{ s: [-34, 80, 0], e: [-70, 108, 22], h: [-112, 100, 36], hand: 'palm' }, { s: [34, 80, 0], e: [6, 114, 42], h: [-58, 98, 46], hand: 'palm' }],
   legs: [[[-14, 150, 2], [-30, 170, 26], [-38, 198, 20]], [[14, 150, 0], [0, 166, 30], [-10, 186, 34]]], feet: [{ yaw: -30, heel: 0.7 }, { yaw: 14, heel: 0.9 }],
-  head: { x: 10, turn: 0, tilt: 16, gaze: [0, 0] },
+  head: { x: -10, turn: 0, tilt: -14, gaze: [0, 0] },
 } };
 
 /** The crescent in her head's picture: its back rises behind her hood on the left, it curves over the top, its upper tip
@@ -75,6 +75,29 @@ function bedArt(face: number): string {
   return s;
 }
 
+/** The moon pillow: a soft stuffed crescent of gold cloth, taller than she is, standing at her side. She hugs it round its
+ *  fat middle (its outline gives way where her arm presses), its lower tip has flopped onto the floor and drags, a stitched
+ *  seam runs along its middle and two tucks dimple it. A toy and a bed, never more. */
+const PILLOW: Tone = { c: '#F4C24E', sh: '#C0701C', op: 0.42, hi: '#FFE7A0', ink: '#9A5410', inkW: 2.2 };
+const PILL_D = 'M-36,-104C-12,-100 -14,-78 -34,-70C-78,-52 -104,-6 -110,58C-116,120 -96,160 -58,176C-38,184 -28,196 -40,204'
+  + 'C-56,211 -120,211 -146,197C-178,180 -188,142 -184,114C-180,106 -180,98 -186,90C-198,40 -182,-30 -140,-76C-112,-102 -64,-110 -36,-104Z';
+function pillowArt(): string {
+  const D = PILL_D;
+  // (soft stuffed light: a pale glow along the upper back, a warm shade in the hollow and under the arm, a deeper one where it sits on the floor)
+  const glow = `<path d="M-150,-60Q-184,10 -176,80" stroke="#FFF1C2" stroke-width="16" stroke-opacity=".75" fill="none" stroke-linecap="round"/>`;
+  const hollow = `<path d="M-40,-82Q-96,-40 -102,60Q-104,130 -60,170" stroke="#D88A26" stroke-width="20" stroke-opacity=".55" fill="none" stroke-linecap="round"/>`;
+  const floor = fill('M-150,196Q-100,186 -44,198L-40,214L-150,214Z', '#B8661A', ' fill-opacity=".5"');
+  // (where her arm presses it in: two soft creases fanning out from the dent)
+  const dent = [[-180, 100, -150, 92], [-180, 104, -152, 118]].map(([a, b, c, d]) => `<path d="M${a},${b}Q${(a + c) / 2},${(b + d) / 2 - 3} ${c},${d}" stroke="#B8661A" stroke-width="3" stroke-opacity=".7" fill="none" stroke-linecap="round"/>`).join('');
+  // (the seam: a stitched line along its middle, with a pale edge beside it so it reads as cloth sewn together)
+  const mid = 'M-40,-88C-92,-74 -140,-20 -148,50C-152,110 -132,160 -92,190';
+  const seam = `<path d="${mid}" stroke="#FFE6A0" stroke-width="4" fill="none" transform="translate(2 2)"/><path d="${mid}" stroke="#A85E12" stroke-width="2.6" stroke-dasharray="7 6" stroke-linecap="round" fill="none"/>`;
+  // (two tucks on the seam, as on a quilted cushion)
+  const tuck = (x: number, y: number) => `<path d="M${x - 7},${y - 3}Q${x},${y + 4} ${x + 7},${y - 3}" stroke="#A85E12" stroke-width="2.6" fill="none" stroke-linecap="round"/>` + fill(poly(oval(x, y + 1, 3, 3, 10)), '#A85E12');
+  // (two little embroidered stars, pale thread)
+  const st = [[-162, 14, 8], [-122, 150, 6]].map(([x, y, r]) => fill(star(x, y, r), '#FFF3C8')).join('');
+  return mass([D], PILLOW, { dx: -10, dy: -6, over: inside(D, glow + hollow + floor + dent + seam + tuck(-118, -30) + tuck(-144, 92) + st) });
+}
 const FACE = Number((globalThis as any).location?.search?.match(/bedface=(\d)/)?.[1] ?? 0);
 const OPEN = 2.2, LOOP = 8, GROUND = 208;
 /** The round: the moon gets heavier, nods off and tips her over; she staggers, shoves it up, it wakes with a start; it settles. */
@@ -122,7 +145,7 @@ export const crescent2: Costume = {
     const mb = (() => { const P = [MA, MB, [MFACE[0] - 60, MFACE[1] - 50] as P2, [10, -190] as P2].map(home), xs = P.map((p) => p[0]), ys = P.map((p) => p[1]); return [Math.min(...xs) - 50, Math.min(...ys) - 50, Math.max(...xs) - Math.min(...xs) + 100, Math.max(...ys) - Math.min(...ys) + 100] as [number, number, number, number]; })();
     return [
       { name: 'under', svg: `<rect x="-400" y="${GROUND + 3}" width="800" height="700" fill="${PAPER}"/>`, box: [-400, GROUND + 3, 800, 700], on: 'world', cell: 200, placed: true, when: { by: 'born', is: 0 } },
-      ...[0, 1].map((e): any => ({ name: `bed${e}`, svg: bedArt(e), on: 'bed', placed: true, cell: 12, box: [-130, -220, 420, 460], when: { by: 'bedFace', is: e } })),
+      { name: 'pillow', svg: pillowArt(), on: 'bed', placed: true, cell: 10, box: [-210, -120, 210, 340] },
       ...k.floor({ rx: 64, tint: '#2B2153' }).map((a) => ({ ...a, when: { by: 'born', is: 1 } })),
       { name: 'legFar', svg: mass([D[far]], STOCK, { dx: -6, dy: -4 }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far),
       { name: 'legNear', svg: mass([D[near]], STOCK, { dx: -6, dy: -4 }), on: (p) => F.leg(near, p[0], p[1]), cell: 7 }, foot(near),
