@@ -52,22 +52,26 @@ function hullOf(pts: P2[]): P2[] {
   return [...lo.slice(0, -1), ...up.slice(0, -1)];
 }
 /** Where the hideout's opening is, from the head at rest (rest units; tuned so his face comes out of it). */
-export const HOLE = { x: 4, y: -20, rx: 50, ry: 44 };
+export const HOLE = { x: 22, y: 26, rx: 38, ry: 30 };
 function house(F: Frame, shell: string, v: View) {
   const [cx, gy] = spot(F);
   // (the shell alone is one clean ring: the rim's whole outline under it, so no notch shows where the open side turns away)
   const ring: P2[] = [];
-  for (let th = 0; th < 360; th += 10) for (let y = -166; y <= 190; y += 6) ring.push(v.at(DOME.pt(th, y, 9)) as P2);
+  for (let th = 0; th < 360; th += 10) for (let y = -166; y <= 190; y += 6) ring.push(v.at(DOME.pt(th, y, 5)) as P2);
   const under = fill(poly(soften(hullOf(ring), 4)), RIM.c) + fill(poly(soften(hullOf(ring), 4)), RIM.sh, ' fill-opacity=".18"');
   const alone = under + shell;
   // (pulled in: the same plated shell, its open side a dark opening ringed by the warm lining, his own two eyes in it, where his
   // face comes out again)
-  const h = F.rests.head, hx = h[0] + HOLE.x, hy = h[1] + HOLE.y, ov = (x: number, y: number, a: number, b: number, c: string, o = '') => fill(poly(oval(x, y, a, b, 28, 0)), c, o);
-  const eye = (x: number, y: number) => ov(x, y, 12, 15, '#FFFFFF') + ov(x - 2, y + 2, 8, 10, '#5A3418') + ov(x - 2, y + 3, 4.6, 6, '#160E0A') + ov(x - 5, y - 3, 3, 3, '#FFFFFF');
-  const hole = ov(hx + 4, hy + 6, HOLE.rx + 4, HOLE.ry + 4, '#1E2E5E', ' fill-opacity=".5"') + ov(hx, hy, HOLE.rx, HOLE.ry, RIM.c) + ov(hx + 1, hy + 2, HOLE.rx - 7, HOLE.ry - 7, '#D99A58') + ov(hx + 3, hy + 6, HOLE.rx - 12, HOLE.ry - 14, '#9A5A34') + ov(hx + 4, hy + 8, HOLE.rx - 16, HOLE.ry - 18, '#1A1216') + eye(hx - 10, hy + 6) + eye(hx + 16, hy + 6);
+  // (pulled in: the same shell, tipped a little forward; in the shadow under its front edge his eyes and four fingertips)
+  const H = hullOf(ring), lo = H.reduce((m, q) => (0.25 * q[1] - q[0] > 0.25 * m[1] - m[0] ? q : m), H[0]), ov = (x: number, y: number, a: number, b: number, c: string, o = '') => fill(poly(oval(x, y, a, b, 28, 0)), c, o);
+  const gx = lo[0] + HOLE.x, gyy = lo[1] + HOLE.y, eye = (x: number, y: number) => ov(x, y, 9, 11, '#FFFFFF') + ov(x - 1.5, y + 1.5, 6, 7.5, '#5A3418') + ov(x - 1.5, y + 2.5, 3.4, 4.4, '#160E0A') + ov(x - 4, y - 2.5, 2.2, 2.2, '#FFFFFF');
+  const tips = [0, 1, 2, 3].map((i) => ov(gx - 6 + i * 13 + (i > 1 ? 10 : 0), gyy + 22 - Math.abs(i - 1.5) * 1.5, 6, 5, '#C98A5E') + ov(gx - 7 + i * 13 + (i > 1 ? 10 : 0), gyy + 20.5 - Math.abs(i - 1.5) * 1.5, 3, 2, '#E8B48A')).join('');
+  const arc = `M${gx - HOLE.rx + 2},${gyy + 4}Q${gx + 8},${gyy - HOLE.ry - 14} ${gx + HOLE.rx + 14},${gyy + 2}`;
+  const hole = ov(gx + 8, gyy + 10, HOLE.rx, HOLE.ry, '#1A1420') + ov(gx + 10, gyy + 18, HOLE.rx - 10, HOLE.ry - 14, '#2A2030') + eye(gx - 2, gyy + 8) + eye(gx + 20, gyy + 8) + tips + line(arc, RIM.sh, 15) + line(arc, RIM.c, 11) + line(arc, RIM.hi!, 3);
   const dark = alone + hole;
   const skirt = fill(`M${cx - 300},${gy + 1}H${cx + 300}V${gy + 300}H${cx - 300}Z`, BG);
-  return { shell: alone, dark, skirt, box: [cx - 302, gy - 2, 604, 304] as [number, number, number, number] };
+  const shadow = fill(poly(oval(cx, gy + 2, 150, 15, 32, 0)), '#3A5A58', ' fill-opacity=".32"');
+  return { shell: alone, dark, skirt, shadow, box: [cx - 302, gy - 2, 604, 304] as [number, number, number, number] };
 }
 
 /** Crouched low, knees out, shoulders up; both hands drawn together under his chin: shy. */
@@ -83,7 +87,7 @@ const STANCE: Stance<SuitPose> = { deg: -56, kid: false, pose: {
 // under it and his head pops out at the front. His story is effort: he trudges three heavy steps; the shell swings on late
 // and nearly pulls him over backwards (toes up, arms windmilling); he catches himself with a stamp, phew; he plops down,
 // and he is gone inside: only two eyes in the dark; then he peeks out and stands, proud, ready to go on.
-const OPEN = 2.4, LOOP = 7.8, T = { step: OPEN + 0.35, step2: OPEN + 1.0, step3: OPEN + 1.7, swing: OPEN + 2.4, back: OPEN + 2.7, catch: OPEN + 3.45, phew: OPEN + 3.75, sit: OPEN + 4.45, plop: OPEN + 4.65, eyes: OPEN + 4.95, rise: OPEN + 5.95, peek: OPEN + 6.1, proud: OPEN + 6.6, home: OPEN + 7.35 };
+const OPEN = 2.4, LOOP = 7.8, T = { step: OPEN + 0.3, step2: OPEN + 1.3, swing: OPEN + 2.4, back: OPEN + 2.7, catch: OPEN + 3.45, phew: OPEN + 3.75, sit: OPEN + 4.45, plop: OPEN + 4.65, eyes: OPEN + 4.95, rise: OPEN + 5.95, peek: OPEN + 6.1, proud: OPEN + 6.6, home: OPEN + 7.35 };
 /** Pulled in, crouched low under the shell, head down (the opening). */
 const IN: Pose = { py: 70, press: 0.06, tall: 0.9, hp: -20, hh: 10, a0: 96, b0: 300, a1: 74, b1: 244 };
 /** Squatting to sit in it: the moment before he pulls in (and the moment he is back out). */
@@ -108,23 +112,22 @@ const beats: Move[] = [
   { at: 0.0, in: 0.6, feel: 'soft', to: { shx: -34, shr: -3 } },
   { at: 0.65, in: 0.1, feel: 'snap', to: { shr: 6 } }, { at: 0.75, in: 0.14, feel: 'pop', to: { shr: -2 } }, { at: 0.89, in: 0.16, feel: 'soft', to: { shr: 0 } },
   // (feet come out under it and it rises on them)
-  { at: 1.05, in: 0.2, feel: 'pop', to: { up: 0, shy: 12 } },
+  { at: 0.95, in: 0.005, feel: 'snap', to: { up: 0, skf: 1 } }, { at: 1.05, in: 0.2, feel: 'pop', to: { shy: 14 } },
   { at: 1.3, in: 0.08, feel: 'snap', to: { y0: -12 } }, { at: 1.38, in: 0.08, feel: 'snap', to: { y0: 0, y1: -12 } }, { at: 1.46, in: 0.08, feel: 'snap', to: { y1: 0 } },
   // (he stands up under it, the shell settles on his back and his head pops out)
   { at: 1.62, in: 0.16, feel: 'pop', to: { py: -10, tall: 1.04, hp: 10, hh: -4, press: -0.03, shy: 0, shx: 0, a0: 160, b0: 240, a1: 20, b1: 300 } },
   { at: 1.78, in: 0.005, feel: 'snap', to: { shf: 0, bk: 1, skf: 0 } },
   { at: 1.86, in: 0.14, feel: 'snap', to: { py: 6, press: 0.07, tall: 0.98 } },
   { at: 2.0, in: 0.36, feel: 'soft', to: 'rest', lag: { a0: 0.05, a1: 0.08, hp: 0.06 } },
-  // (the round: three steps, each different: heavy, heavier, and one that slips; his head sinks lower with each one, the
-  // shell bobbing after him)
-  { at: T.step, in: 0.2, feel: 'soft', to: { y1: 0, heel1: 0, y0: -26, heel0: 30, roll: 4, py: -4, hh: 2 } },
-  { at: T.step + 0.22, in: 0.16, feel: 'snap', to: { y0: 0, heel0: 0, x0: -16, roll: -2, py: 10, press: 0.06, hh: 4, hp: -6 } }, ...bob(T.step + 0.3, 1),
-  { at: T.step2, in: 0.24, feel: 'soft', to: { y1: -22, heel1: 26, roll: -3, py: -2, press: 0, x1: -6 } },
-  { at: T.step2 + 0.26, in: 0.16, feel: 'snap', to: { y1: 0, heel1: 0, x1: -20, roll: 3, py: 18, press: 0.1, tall: 0.95, hh: 9, hp: -12, bend: -4 } }, ...bob(T.step2 + 0.34, 1.5),
-  { at: T.step3, in: 0.2, feel: 'soft', to: { y0: -24, heel0: 28, x0: -24, roll: 4, py: 4, press: 0.02, tall: 0.97 } },
-  { at: T.step3 + 0.2, in: 0.12, feel: 'snap', to: { y0: 0, heel0: -10, x0: -30, roll: -2, py: 12, press: 0.06, hh: 12, hp: -16 } },
-  { at: T.step3 + 0.32, in: 0.14, feel: 'snap', to: { x0: -52, heel0: -22, roll: 8, px: 8, py: 6, hh: 4, hp: 2 } }, ...bob(T.step3 + 0.36, 1.2),
-  { at: T.step3 + 0.5, in: 0.22, feel: 'soft', to: { x0: -40, heel0: 0, roll: 0, px: 0, py: 8, tall: 1, press: 0.04, hh: 6, hp: -8 } },
+  // (the round: two big heavy steps; on each the hips drop and he holds there low, the shell pressing his head down, then
+  // pushes up again; his hands pull on the two straps, one higher than the other, changing at each step)
+  { at: T.step, in: 0.2, feel: 'soft', to: { y1: 0, heel1: 0, y0: -30, heel0: 34, roll: 4, py: -8, tall: 1.02, pin0: 1, pin1: 1, skf: 1 } },
+  { at: T.step + 0.22, in: 0.16, feel: 'snap', to: { y0: 0, heel0: 0, x0: -22, roll: -3, py: 30, press: 0.12, tall: 0.93, hh: 14, hp: -18, bend: -6 } }, ...bob(T.step + 0.28, 1.6),
+  { at: T.step + 0.45, in: 0.4, feel: 'soft', to: { py: 33, hh: 16 } },
+  { at: T.step2, in: 0.22, feel: 'soft', to: { y1: -30, heel1: 34, x1: -8, roll: -4, py: -6, press: 0, tall: 1.02, hh: 2, hp: -4, bend: 0 } },
+  { at: T.step2 + 0.24, in: 0.16, feel: 'snap', to: { y1: 0, heel1: 0, x1: -24, roll: 3, py: 32, press: 0.12, tall: 0.93, hh: 16, hp: -20, bend: -6 } }, ...bob(T.step2 + 0.3, 1.8),
+  { at: T.step2 + 0.47, in: 0.4, feel: 'soft', to: { py: 35, hh: 18 } },
+  { at: T.step2 + 0.9, in: 0.2, feel: 'soft', to: { py: 6, press: 0.03, tall: 1, hh: 4, hp: -6, bend: 0, roll: 0, x0: -40, pin0: 0, pin1: 0, skf: 0 } },
   // (he stops; the shell swings on late and pulls him over backwards; he hangs there, arms going round)
   { at: T.swing, in: 0.2, feel: 'soft', to: { px: -6, roll: -4, bend: -4, py: 4, hh: 0, hp: 0, sbr: -6 } },
   { at: T.back, in: 0.34, feel: 'soft', to: { ...BACK, x0: -40, x1: -16, sbr: 3 }, lag: { a0: 0.06, a1: 0.1, hp: 0.06 } },
@@ -135,25 +138,25 @@ const beats: Move[] = [
   { at: T.catch, in: 0.2, feel: 'soft', to: { ...FORE, heel0: 0, heel1: 0, y0: 0, x0: -46, x1: -10, a0: 120, b0: 260, a1: 60, b1: 300, sbr: 0 } }, ...bob(T.catch + 0.12, 1.4),
   { at: T.phew, in: 0.4, feel: 'soft', to: { px: 0, roll: 0, bend: 0, bend2: 0, py: 4, tall: 1, hp: 4, hh: 0, press: 0.02, x0: -20, x1: 0, sbr: 0 } },
   // (sits, and pulls in: he is gone into the shell, which drops onto the floor; only his eyes in its dark opening)
-  { at: T.sit, in: 0.2, feel: 'soft', to: { ...SIT, x0: 0, x1: 0 } },
+  { at: T.sit, in: 0.2, feel: 'soft', to: { ...SIT, x0: 0, x1: 0, skf: 1 } },
   { at: T.plop, in: 0.005, feel: 'snap', to: { ...IN, dk: 1, skf: 1, up: -230, shy: SHY, shx: SHX, sby: 0, sbr: 0 } },
-  { at: T.plop + 0.01, in: 0.14, feel: 'snap', to: { shy: SHY - GAP, shs: 1 } },
+  { at: T.plop + 0.01, in: 0.14, feel: 'snap', to: { shy: SHY - GAP + 10, shr: -9, shs: 1 } },
   { at: T.plop + 0.15, in: 0.08, feel: 'snap', to: { shs: 0.95 } }, { at: T.plop + 0.23, in: 0.2, feel: 'pop', to: { shs: 1 } },
   { at: T.eyes + 0.45, in: 0.12, feel: 'snap', to: { shx: SHX - 3 } }, { at: T.eyes + 0.65, in: 0.12, feel: 'snap', to: { shx: SHX + 3 } }, { at: T.eyes + 0.8, in: 0.12, feel: 'soft', to: { shx: SHX } },
   // (it hops up, he peeks out of the very same opening, then stands up proud, ready to go on)
-  { at: T.rise, in: 0.12, feel: 'snap', to: { shs: 0.96 } }, { at: T.rise + 0.06, in: 0.09, feel: 'pop', to: { shy: SHY, shs: 1 } },
-  { at: T.peek, in: 0.005, feel: 'snap', to: { ...SIT, hx: 16, dk: 0, skf: 0, shy: 0, shx: 0, up: 0 } },
+  { at: T.rise, in: 0.12, feel: 'snap', to: { shs: 0.96 } }, { at: T.rise + 0.06, in: 0.09, feel: 'pop', to: { shy: SHY, shr: 0, shs: 1 } },
+  { at: T.peek, in: 0.005, feel: 'snap', to: { ...SIT, hx: 16, dk: 0, skf: 1, shy: 0, shx: 0, up: 0 } },
   { at: T.peek + 0.02, in: 0.22, feel: 'pop', to: { hp: 4, hh: -2, hy: -10, hx: 0 } },
   { at: T.peek + 0.3, in: 0.12, feel: 'snap', to: { hy: 8 } },
   { at: T.proud - 0.1, in: 0.12, feel: 'snap', to: { y1: -16, heel1: 22 } },
-  { at: T.proud, in: 0.3, feel: 'pop', to: { ...PROUD, hy: 0, y1: 0, heel1: 0, x1: -12 } }, ...bob(T.proud + 0.15, 1),
+  { at: T.proud, in: 0.3, feel: 'pop', to: { ...PROUD, skf: 0, hy: 0, y1: 0, heel1: 0, x1: -12 } }, ...bob(T.proud + 0.15, 1),
   { at: T.home, in: 0.4, feel: 'soft', to: 'rest', lag: { a0: 0.05, a1: 0.08, hp: 0.06 } },
 ];
 
 export const turtleD: Costume = {
   id: 'turtleD', who: { body: 2, skin: 3, hair: 1, eyes: 2, brows: 3 }, stance: STANCE, heads: [0], swaps: [],
   film: { bg: 'CFEDEA', at: [70, 50], high: 560 },
-  own: (F) => { const [cx, gy] = spot(F); return { wsh: { on: 'chest', at: F.rests.chest }, cov: { on: 'world', at: [cx, gy, 0] }, low: { on: 'world', at: [cx, gy, 0] } }; },
+  own: (F) => { const [cx, gy] = spot(F); return { wsh: { on: 'chest', at: F.rests.chest }, cov: { on: 'world', at: [cx, gy, 0] }, low: { on: 'world', at: [cx, gy, 0] }, csh: { on: 'world', at: [cx, gy, 0] } }; },
   body(f, F, k) {
     const v = F.view, legs = F.pose.legs, L = legTube([24, 23, 19, 16, 15]), D = legs.map((q) => tube(L.pts(q), L.w, v, 9)), torso = TORSO.outline(v), collarD = COLLAR.outline(v, undefined, fur(3, 80, 24, v.deg, 40, 3));
     const plate = TORSO.patch(soften([[-26, 66], [-30, 90], [-34, 116], [-30, 140], [-16, 154], [0, 157], [16, 154], [30, 140], [34, 116], [30, 90], [26, 66]], 7), v);
@@ -174,6 +177,7 @@ export const turtleD: Costume = {
       'head',
       ...k.hand(1), k.arm(1, [16, 13.5, 12], SEA), woolCuff(k, 1, BELLY, { c: 16, open: openTo(k, 1), points: 5, down: 10 }),
       { name: 'skirt', svg: Hs.skirt, on: 'low', placed: true, cell: 60, fade: 'skf', box: Hs.box },
+      { name: 'cshadow', svg: Hs.shadow, on: 'csh', placed: true, cell: 40, fade: 'csf' },
       { name: 'house', svg: Hs.shell, on: 'cov', placed: true, cell: 30, fade: 'shf' },
       { name: 'hideout', svg: Hs.dark, on: 'cov', placed: true, cell: 30, fade: 'dk' },
     ];
@@ -184,7 +188,7 @@ export const turtleD: Costume = {
     return HOOD.pieces(f, v, {});
   },
   play: {
-    open: OPEN, loop: LOOP, base: { lid: 0.1, y1: -14, heel1: 24, sby: 0, sbr: 0, shf: 0, skf: 0, dk: 0, shs: 1, shy: 0, shx: 0, shr: 0 }, beats,
+    open: OPEN, loop: LOOP, base: { lid: 0.1, y1: -14, heel1: 24, pin0: 0, pin1: 0, sby: 0, sbr: 0, shf: 0, skf: 0, dk: 0, shs: 1, shy: 0, shx: 0, shr: 0 }, beats,
     faces: {
       hide: { xp: 'think', gaze: [0, 0.6], act: { mouth: 'flat' } },
       pop: { xp: 'wow', gaze: [-0.4, -0.3], act: { mouth: 'part' } },
@@ -197,8 +201,9 @@ export const turtleD: Costume = {
       slip: { xp: 'wow', gaze: [-0.3, 0.6], act: { mouth: 'part' } },
       grip: { xp: 'think', gaze: [-0.9, 0.1], act: { mouth: 'oh' } },
     },
-    mood: [[0, 'hide'], [1.66, 'pop'], [2.1, 'haul'], [T.step2 + 0.2, 'strain'], [T.step3 + 0.3, 'slip'], [T.step3 + 0.6, 'haul'], [T.back - 0.06, 'whoa'], [T.catch + 0.1, 'grip'], [T.phew + 0.1, 'phew'], [T.sit, 'hide'], [T.peek, 'peek'], [T.peek + 0.3, 'peekR'], [T.proud, 'proud'], [T.home + 0.1, 'haul']],
+    mood: [[0, 'hide'], [1.66, 'pop'], [2.1, 'haul'], [T.step + 0.2, 'strain'], [T.step2 - 0.05, 'haul'], [T.step2 + 0.22, 'strain'], [T.step2 + 0.9, 'haul'], [T.back - 0.06, 'whoa'], [T.catch + 0.1, 'grip'], [T.phew + 0.1, 'phew'], [T.sit, 'hide'], [T.peek, 'peek'], [T.peek + 0.3, 'peekR'], [T.proud, 'proud'], [T.home + 0.1, 'haul']],
     hands: [[[0, 'fist']], [[0, 'fist']]],
+    pins: (t) => { const r = t < OPEN ? 0 : (t - OPEN) % LOOP, k = (u: number) => Math.min(1, Math.max(0, (r - u) / 0.25)), a = k(0.3) - k(1.3), y = (i: number) => 58 + 64 * (i ? 1 - a : a); return [{ on: 'chest', at: [-40, y(0), 26] }, { on: 'chest', at: [44, y(1), 30] }]; },
     own(q) {
       const { P, F, C } = q, [cx, gy] = spot(F);
       P.cov = mat(grown(turned(C.shr), C.shs, C.shs), [cx + C.shx, gy - C.shy, 0] as V3);
@@ -206,6 +211,7 @@ export const turtleD: Costume = {
       { const W = P.wsh; P.wsh = mat(mul(W, turned(C.sbr)), [W[9], W[10] - C.sby, W[11]] as V3); }
       // (binary swaps: the copy on the floor, the hideout, or the shell he wears; never two at once)
       const on = C.shf > 0.5, dk = C.dk > 0.5; q.p.shf = on ? 1 : 0; q.p.dk = dk && !on ? 1 : 0; q.p.bk = on || dk ? 0 : 1; q.p.skf = Math.max(0, Math.min(1, C.skf));
+      { const lift = Math.max(0, C.shy - (SHY - GAP)), k = Math.max(0.45, 1 - lift / 90); P.csh = mat(grown(turned(0), k, k), [cx + C.shx, gy, 0] as V3); q.p.csf = on || dk ? Math.max(0.25, k) : 0; }
       watch(q, [[0, 1], [1.7, 0], [T.back, 3], [T.catch, 0], [T.peek, 2], [T.proud, 0]], [2.2, T.step + 2.2, T.phew + 0.3, T.proud + 0.5]);
     },
   },
