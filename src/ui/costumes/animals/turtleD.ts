@@ -36,18 +36,23 @@ function scutes(v: View, mid = false): string {
   const P: string[] = [];
   // (one big plate in the middle of his back and a ring of six round it, each raised: a dark edge, its face, a light on its upper left)
   for (const [d, y, w, h] of [[56, 40, 30, 56], [44, -64, 26, 40], [52, 140, 26, 38], [10, -112, 34, 22], [-56, 40, 30, 56], [-44, -64, 26, 40], [-52, 140, 26, 38], ...(mid ? [[0, 40, 26, 60], [0, 150, 22, 30]] as const : [])] as const) P.push(plate(d, y, w, h));
-  if (mid) {
-    // (seen from behind, front on: big plates close together, one even dark groove between them; the plates on his left catch
-    // the light, those on his right sit in the shade; no shadow patches)
-    const G = '#22386A', F2: [number, number, number, number, string, string][] = [
-      [0, -90, 34, 46, '#6690CA', '#A4C6F0'], [0, 22, 34, 62, '#5E88C4', '#9CC0EE'], [0, 138, 30, 46, '#5A84C0', '#94B8E6'],
-      [-66, -74, 32, 50, '#729CD4', '#B0D0F4'], [-68, 42, 32, 60, '#6A94CE', '#A8CAF2'], [-62, 154, 30, 42, '#6690CA', '#A0C2EC'],
-      [66, -74, 32, 50, '#4E76B2', '#7EA2D6'], [68, 42, 32, 60, '#4870AC', '#7A9ED2'], [62, 154, 30, 42, '#446AA6', '#7498CC'],
-    ];
-    const slab = (d: number, y: number, w: number, h: number) => DOME.patch(soften([[d - w, y - h * 0.35], [d - w * 0.88, y - h], [d + w * 0.88, y - h], [d + w, y - h * 0.35], [d + w, y + h * 0.35], [d + w * 0.88, y + h], [d - w * 0.88, y + h], [d - w, y + h * 0.35]] as P2[], 6), v);
-    return F2.map(([d, y, w, h, c, hi]) => { const p = slab(d, y, w, h); return fill(p, c) + fill(shift(p, -3, -5), hi, ' fill-opacity=".35"') + fill(p, c, ' fill-opacity=".55"') + line(p, G, 3); }).join('');
+  // (one shell from every side: big plates close together in rows, one even dark groove between them; a plate's colour goes by
+  // where it faces, light toward his upper left, shade away from it; on the far side they narrow away with the dome)
+  void P; void plate; void mid;
+  const G = '#22386A', slab = (d: number, y: number, w: number, h: number) => DOME.patch(soften([[d - w, y - h * 0.35], [d - w * 0.88, y - h], [d + w * 0.88, y - h], [d + w, y - h * 0.35], [d + w, y + h * 0.35], [d + w * 0.88, y + h], [d - w * 0.88, y + h], [d - w, y + h * 0.35]] as P2[], 6), v);
+  const cols: [number, number, number, number][] = [];
+  for (const d of [0]) cols.push([d, -90, 34, 46], [d, 22, 34, 62], [d, 138, 30, 46]);
+  for (const d of [-68, 68]) cols.push([d, -74, 32, 50], [d, 42, 32, 60], [d, 154, 30, 42]);
+  for (const d of [-134, 134]) cols.push([d, -50, 32, 52], [d, 60, 32, 56], [d, 160, 28, 30]);
+  cols.push([180, -10, 13, 90], [180, 130, 13, 50]);
+  const ramp = ['#446AA6', '#4E76B2', '#5A84C0', '#6690CA', '#729CD4'], his = ['#7498CC', '#7EA2D6', '#94B8E6', '#A4C6F0', '#B0D0F4'];
+  const face = (d: number, y: number) => { const a = v.at(DOME.pt(d, y, 0)), b = v.at(DOME.pt(d, y, 20)); return [b[0] - a[0], b[1] - a[1], v.z(DOME.pt(d, y, 20)) - v.z(DOME.pt(d, y, 0))]; };
+  const out: string[] = [];
+  for (const [d, y, w, h] of cols) {
+    const n = face(d, y), l = Math.hypot(n[0], n[1], n[2]) || 1, lit = Math.max(0, Math.min(0.999, 0.5 + 0.5 * ((-n[0] - n[1] * 0.6) / l) * 1.2)), k = Math.floor(lit * 5);
+    const p = slab(d, y, w, h); out.push(fill(p, ramp[k]) + fill(shift(p, -3, -5), his[k], ' fill-opacity=".35"') + fill(p, ramp[k], ' fill-opacity=".55"') + line(p, G, 3));
   }
-  return P.map((p) => fill(shift(p, 3, 4), '#1E2E5E', ' fill-opacity=".55"') + fill(p, '#5A84C0') + fill(shift(p, -4, -6), '#9CC0EE', ' fill-opacity=".45"') + line(p, '#22386A', 4)).join('');
+  return fill(DOME.outline(v), '#2A447C') + out.join('');
 }
 
 // ---------- the shell alone: the closed house he arrives in and pulls back into. Drawn round the spot between his feet, on a
@@ -69,7 +74,7 @@ function house(F: Frame, shell: string, v: View) {
   // (the shell alone is one clean ring: the rim's whole outline under it, so no notch shows where the open side turns away)
   const ring: P2[] = [];
   for (let th = 0; th < 360; th += 10) for (let y = -166; y <= 190; y += 6) ring.push(v.at(DOME.pt(th, y, 5)) as P2);
-  const under = fill(poly(soften(hullOf(ring), 4)), RIM.c) + fill(poly(soften(hullOf(ring), 4)), RIM.sh, ' fill-opacity=".18"');
+  const rimD = poly(soften(hullOf(ring), 4)), under = fill(rimD, RIM.c) + fill(rimD, RIM.sh, ' fill-opacity=".18"') + line(rimD, '#5A3C2A', 4);
   const alone = under + shell;
   // (pulled in: the same plated shell, its open side a dark opening ringed by the warm lining, his own two eyes in it, where his
   // face comes out again)
@@ -96,7 +101,7 @@ function backShell(F: Frame) {
   const dx = cx - mx, dy = gy - 6 - bot, ov = (x: number, y: number, a: number, b: number, c: string, o = '') => fill(poly(oval(x, y, a, b, 28, 0)), c, o);
   const lip = mass([LIP.outline(bv)], RIM, { ...lit(shadeOf(LIP, bv, 0.34), 'horn', RIM) });
   // (front on: the shell's face is the dark groove colour, so between the plates there is one even dark line; its edge in ink)
-  const face = DOME.outline(bv), dome = fill(face, '#2A447C') + scutes(bv, true) + line(face, '#16264E', 5);
+  const face = DOME.outline(bv), dome = scutes(bv, true) + line(face, '#16264E', 5);
   const toes = [-1, 1].map((d) => ov(mx + d * 46, bot + 5, 26, 12, SEA.sh as string) + ov(mx + d * 46, bot + 3, 24, 10, SEA.c) + ov(mx + d * 46 - 6, bot, 9, 4, '#F3D7A0', ' fill-opacity=".8"')).join('');
   const BS = 0.8, sc = `translate(${dx.toFixed(1)},${dy.toFixed(1)}) translate(${mx.toFixed(1)},${bot.toFixed(1)}) scale(${BS}) translate(${(-mx).toFixed(1)},${(-bot).toFixed(1)})`;
   const shade = fill(poly(oval(cx, gy + 3, (Math.max(...xs) - Math.min(...xs)) * BS * 0.5, 13, 28, 0)), '#7FA9A4', ' fill-opacity=".38"');
@@ -144,7 +149,7 @@ const beats: Move[] = [
   { at: 0.0, in: 0.6, feel: 'soft', to: { shx: -34, shr: -3 } },
   { at: 0.65, in: 0.1, feel: 'snap', to: { shr: 6 } }, { at: 0.75, in: 0.14, feel: 'pop', to: { shr: -2 } }, { at: 0.89, in: 0.16, feel: 'soft', to: { shr: 0 } },
   // (feet come out under it and it rises on them)
-  { at: 0.95, in: 0.005, feel: 'snap', to: { up: 0, skf: 1 } }, { at: 1.05, in: 0.2, feel: 'pop', to: { shy: 14 } },
+  { at: 0.95, in: 0.005, feel: 'snap', to: { up: 0, skf: 0, py: 10, tall: 0.97, hh: 4 } }, { at: 1.05, in: 0.2, feel: 'pop', to: { shy: 14 } },
   { at: 1.3, in: 0.08, feel: 'snap', to: { y0: -12 } }, { at: 1.38, in: 0.08, feel: 'snap', to: { y0: 0, y1: -12 } }, { at: 1.46, in: 0.08, feel: 'snap', to: { y1: 0 } },
   // (he stands up under it, the shell settles on his back and his head pops out)
   { at: 1.62, in: 0.16, feel: 'pop', to: { py: -10, tall: 1.04, hp: 10, hh: -4, press: -0.03, shy: 0, shx: 0, a0: 160, b0: 240, a1: 20, b1: 300 } },
@@ -198,7 +203,7 @@ export const turtleD: Costume = {
     const plate = TORSO.patch(soften([[-26, 66], [-30, 90], [-34, 116], [-30, 140], [-16, 154], [0, 157], [16, 154], [30, 140], [34, 116], [30, 90], [26, 66]], 7), v);
     const seams = [96, 120, 142].map((y) => fill(TORSO.patch([[-36, y - 1.6], [36, y - 1.6], [36, y + 1.6], [-36, y + 1.6]], v), '#D6A85A', ' fill-opacity=".6"')).join('') + fill(TORSO.patch([[-1.4, 70], [1.4, 70], [1.4, 152], [-1.4, 152]], v), '#D6A85A', ' fill-opacity=".45"');
     const belly = mass([plate], BELLY, { dx: -8, dy: -7, hi: 0, inner: inside(plate, seams) });
-    const lipArt = mass([LIP.outline(v)], RIM, { ...lit(shadeOf(LIP, v, 0.34), 'horn', RIM) }), domeArt = mass([DOME.outline(v)], SHELLT, { ...lit(shadeOf(DOME, v, 0.36), 'horn', SHELLT), shine: fill(poly(oval(v.at([-30, -60, -150])[0], v.at([-30, -60, -150])[1], 34, 52, 24, -0.5)), '#BFD8FF', ' fill-opacity=".35"'), over: scutes(v) }); const shell = lipArt + domeArt;
+    const lipArt = mass([LIP.outline(v)], RIM, { ...lit(shadeOf(LIP, v, 0.34), 'horn', RIM) }), domeArt = mass([DOME.outline(v)], SHELLT, { shine: fill(poly(oval(v.at([-30, -60, -150])[0], v.at([-30, -60, -150])[1], 34, 52, 24, -0.5)), '#BFD8FF', ' fill-opacity=".35"'), over: scutes(v) }); const shell = lipArt + domeArt;
     const strap = (d: number) => { const over = TORSO.patch(soften([[d * 22, 54], [d * 50, 50], [d * 86, 50], [d * 112, 56], [d * 110, 68], [d * 84, 62], [d * 50, 62], [d * 36, 60]] as P2[], 6), v), band = TORSO.patch(soften([[d * 22, 54], [d * 26, 80], [d * 30, 110], [d * 30, 138], [d * 44, 138], [d * 44, 110], [d * 40, 80], [d * 36, 54]] as P2[], 6), v), buckle = TORSO.patch([[d * 26, 102], [d * 48, 102], [d * 48, 114], [d * 26, 114]] as P2[], v), hole = TORSO.patch([[d * 31, 105], [d * 43, 105], [d * 43, 111], [d * 31, 111]] as P2[], v); return mass([over, band], STRAP, { dx: -4, dy: -3, over: fill(buckle, '#D9A441') + fill(hole, '#5A3A22') + line(buckle, '#6A4316', 2.4) }); };
     const home = F.pose.head?.gaze?.[0] !== 0.99, Hs = house(F, domeArt, v), Bk = backShell(F), far = F.far, near = F.near, trunkDeep = deepLathe(TORSO, v), nearLeg = deepEgg([22, 160, 4], [30, 60, 28], v), wraps = [0, 1].map((i) => ankleWool(k, i as 0 | 1, BELLY, { w: 21, points: 6 })), foot = (i: 0 | 1) => k.foot(i, padFoot(k, i, SEA, '#F3D7A0', { long: 0.95, cast: [shift(wraps[i].D, 2, 4)] })), wrap = (i: 0 | 1) => ({ name: `wrap${i}`, svg: wraps[i].svg, on: `cuff${i}`, cell: 40 });
     return [
