@@ -117,7 +117,7 @@ export const lion: Costume = {
     const mane = (ring: number, front: boolean): Art[] => LOCKS.filter((q) => q.ring === ring).map((q) => ({ name: `${q.id}${front ? 'f' : ''}`, svg: lockArt(F, q, front), on: alongLock(F, q), cell: 19, placed: true, when: { by: `o${q.id}`, is: front ? 0 : 1 } })), on = (q: Piece[]): Piece[] => q.map((x) => (typeof x === 'string' || x.when ? x : { ...x, when: { by: 'there', is: 1 } } as Piece));
     const T = TAIL, tip: P3[] = [[T[5][0] - 4, T[5][1] + 12, T[5][2]], [T[5][0] + 2, T[5][1] - 4, T[5][2]], [T[6][0] - 4, T[6][1], T[6][2]], [T[6][0] + 16, T[6][1] - 24, T[6][2]]];
     return [
-      ...k.floor({ rx: 92 }), k.hang('tail', mass([tube(TAIL, [8, 7.6, 7.2, 7, 6.6, 6.2, 5.6], v, 10)], GOLD, { dx: -3, dy: -3 }) + mass([brush(v, tip, 21)], DARK, { dx: -5, dy: -4 }), { cell: 6 }),
+      ...k.floor({ rx: 92 }), k.hang('tail', mass([tube(TAIL, [8, 7.6, 7.2, 7, 6.6, 6.2, 5.6], v, 10)], GOLD, { dx: -3, dy: -3 }) + mass([brush(v, tip, 21)], DARK, { dx: -5, dy: -4 }), { cell: 6, when: { by: 'stem', is: 1 } }),
       ...on([...leg(far), ...leg(near)]),
       ...on([{ name: 'body', svg: mass([TORSO.outline(v)], GOLD, { dx: -11, dy: -6, over: fill(belly, CREAM.c), cast: [headShade(f, v, F.pose, 3, 16)], dusk: WARM }), deep: deepLathe(TORSO, v), on: (p) => F.trunk(p[1]), morph: [k.breath(0.04)], cell: 7 }]),
       ...mane(0, false), ...mane(1, false), ...([0, 1] as const).map((i) => k.arm(i, W3, GOLD, { when: { by: 'arms', is: 1 } })), ...mane(2, false), HEAD, ...mane(2, true), ...mane(1, true), ...mane(0, true),
@@ -156,7 +156,7 @@ export const lion: Costume = {
     play({ t, C, beats }) {
       // ---- the stem grows out of the floor, the bud springs out of it
       const jump = (at: number, k: number, d: number, f: number) => (t < at ? 0 : k * Math.exp(-d * (t - at)) * Math.cos(f * (t - at)));
-      if (t < W.up) C.press = Math.min(0.985, 1 - soft(t / 0.2) + jump(0.2, -0.2, 9, 20) + 0.8 * soft((t - W.up + 0.07) / 0.07)); else if (t < W.bloom) C.press += jump(W.up, 0.7, 13, 21);
+      if (t < W.up) C.press = Math.min(0.985, 1 - soft((t + 0.02) / 0.2) + jump(0.2, -0.2, 9, 20) + 0.42 * soft((t - W.up + 0.09) / 0.09)); else if (t < W.bloom) C.press += t < W.up + 0.02 ? 0.42 : jump(W.up + 0.02, 0.7, 13, 21);
       // ---- full to the brim; a shiver after the peep; two knocks; his own head shaken by the roar; two hops
       const full = soft((t - W.in1 - 0.3) / 0.1) * (t < W.peep ? 1 : 0), thr = Math.sin(((t * 2 * Math.PI) / LOOP) * 128); C.px += full * thr * 0.8; C.hr += full * thr * 0.7; C.s0 += full * thr; C.s1 -= full * thr;
       const q = beats(W.peep + 0.1, 3, 0.11); C.hh += q * 1.5; C.b0 += q * 7; C.b1 -= q * 7;
@@ -176,14 +176,14 @@ export const lion: Costume = {
       // ---- the mane: each ring hangs on behind the head on a spring of its own, the longest last
       const back = trailing(K, now, [H[9], H[10], Math.atan2(H[3], H[0]) / RAD], RINGS.map((_, j) => 15 + j * 4)), lean = Math.atan2(H[3], H[0]) / RAD;
       for (const l of LOCKS) {
-        const o = R[l.id], j = l.ring, c = way(l.deg)[0], side = Math.tanh(c * 3), from = W.bloom + j * 0.1 + ((((l.deg + 90) % 360) + 360) % 360) / 1800, open = (x: number) => { const u = (t - x) / 0.3; return u <= 0 ? -1 : u < 1 ? Math.cos(Math.PI * (1 - soft(u))) : 1 + 0.22 * Math.exp(-(t - x - 0.3) * 8) * Math.sin((t - x - 0.3) * 19); };
+        const o = R[l.id], j = l.ring, c = way(l.deg)[0], side = Math.tanh(c * 3), from = W.bloom + j * 0.085 + ((((l.deg + 90) % 360) + 360) % 360) / 4500, open = (x: number) => { const u = (t - x) / 0.3; return u <= 0 ? -1 : u < 1 ? Math.cos(Math.PI * (1 - soft(u))) : 1 + 0.22 * Math.exp(-(t - x - 0.3) * 8) * Math.sin((t - x - 0.3) * 19); };
         let a = t < O ? open(from) : 1, b = t < O ? open(from + 0.06) : 1; const pull = Math.cos(C.pull * (1.45 + 0.1 * j)), wave = C.blast * 0.17, snore = 0.022 * go(3, -j * 0.8);
         if (a > 0.9) { a = a * pull + snore + wave * (0.75 + 0.8 * go(56, j * 1.3)) - (C.pull < 0 ? C.pull * 0.8 : 0); b = b * Math.cos(C.pull * (1.6 + 0.1 * j)) + snore * 1.4 + wave * (1 + 1.1 * go(56, j * 1.3 - 1.2)) - (C.pull < 0 ? C.pull : 0); }
         const [x, y, r] = back[j], sway = 1.3 * go(3, l.deg * 0.02 - j) + C.blast * 4 * go(72, l.deg * 1.7), g = lean + C.sag * side * 17 + sway + r * 0.35, h = g + C.sag * side * 21 + sway + r * 0.9, wide = 1 + 0.12 * Math.sqrt(Math.max(0, 1 - Math.min(1, a * a))), T = place(P[l.id] = mat(folded(l.deg, a, wide, g), place(H, R.head, [o[0], o[1], 0])), o, R[`${l.id}t`]);
-        P[`${l.id}t`] = mat(folded(l.deg, b, wide, h), add(T, [x * 0.8, y * 0.8, 0])); q.p[`o${l.id}`] = C.hidden > 0.5 ? 2 : a * 0.42 + b * 0.58 < 0 ? 0 : 1;
+        P[`${l.id}t`] = mat(folded(l.deg, b, wide, h), add(T, [x * 0.8, y * 0.8, 0])); q.p[`o${l.id}`] = C.hidden > 0.5 || t < 0.1 ? 2 : a * 0.42 + b * 0.58 < 0 ? 0 : 1;
       }
     },
-    own(q) { const { p, t, C } = q; p.there = C.hidden > 0.5 ? 0 : 1; p.arms = t > W.raa ? 1 : 0; if (!p.arms) p.hand0 = p.hand1 = -1; if (!p.there) p.head = p.mood = -1; watch(q, [[0, 1], [W.wake, 2], [W.done, 1]], [W.wake + 0.16, W.done + 0.25], C.lid); },
+    own(q) { const { p, t, C } = q; p.there = C.hidden > 0.5 || t < 0.1 ? 0 : 1; p.stem = C.press < 0.8 ? 1 : -1; p.arms = t > W.raa ? 1 : 0; if (!p.arms) p.hand0 = p.hand1 = -1; if (!p.there) p.head = p.mood = -1; watch(q, [[0, 1], [W.wake, 2], [W.done, 1]], [W.wake + 0.16, W.done + 0.25], C.lid); },
   },
   film: { bg: 'A6DDB0', at: [-12, -4], high: 556 },
 };
