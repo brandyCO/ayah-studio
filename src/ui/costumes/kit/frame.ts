@@ -31,7 +31,9 @@ export const ang = (a: V3, b: V3) => Math.atan2(b[1] - a[1], b[0] - a[0]) / D, l
 export const near = (x: number, to: number) => x + 360 * Math.round((to - x) / 360);
 
 /** The bones every costume has. Its own and its hanging parts' links come after them. */
-export const BODY = ['pelvis', 'waist', 'chest', 'neck', 'head', 'hip0', 'knee0', 'foot0', 'hip1', 'knee1', 'foot1', 'fore0', 'hand0', 'fore1', 'hand1', 'floor', 'sole0', 'sole1', 'ball0', 'ball1', 'cuff0', 'cuff1', 'upper0', 'upper1', 'world'];
+/** How many links a leg has from hip to ankle: enough that its knee is a round bend and not a fold. */
+export const LINKS = 7;
+export const BODY = ['pelvis', 'waist', 'chest', 'neck', 'head', 'hip0', 'knee0', 'foot0', 'hip1', 'knee1', 'foot1', 'fore0', 'hand0', 'fore1', 'hand1', 'floor', 'sole0', 'sole1', 'ball0', 'ball1', 'cuff0', 'cuff1', 'upper0', 'upper1', 'world', ...[0, 1].flatMap((i) => Array.from({ length: LINKS }, (_, j) => `leg${i}.${j}`))];
 
 export class Frame {
   view: View; /** The head as it is turned in the stance. */ home: View; /** The head as drawn, from its first side to its last (`turns`: how much further to the right each is than the stance's own; the first may be to the left of it, below 0), and the turns at which one gives way to the next. */ heads: View[]; turns: number[]; swaps: number[];
@@ -55,7 +57,7 @@ export class Frame {
     this.way = yaw.map((y): V3 => { const q: P3 = [Math.sin(y), 0, Math.cos(y)]; return [v.x(q), 0, v.z(q)]; });
     const sole = (i: number): V3 => [this.ankle[i][0] + 2, this.ground - 1, 0], A = this.arms;
     this.rests = { pelvis: this.pelvis, waist: this.waist, chest: this.chest, neck: this.neck, head: this.head, hip0: this.hip[0], knee0: this.knee[0], foot0: this.toe[0], hip1: this.hip[1], knee1: this.knee[1], foot1: this.toe[1],
-      fore0: A[0][2], hand0: A[0][2], fore1: A[1][2], hand1: A[1][2], floor: [this.pelvis[0], this.ground, 0], sole0: sole(0), sole1: sole(1), ball0: this.toe[0], ball1: this.toe[1], cuff0: this.ankle[0], cuff1: this.ankle[1], upper0: A[0][0], upper1: A[1][0], world: [0, this.ground, 0] };
+      fore0: A[0][2], hand0: A[0][2], fore1: A[1][2], hand1: A[1][2], floor: [this.pelvis[0], this.ground, 0], sole0: sole(0), sole1: sole(1), ball0: this.toe[0], ball1: this.toe[1], ...Object.fromEntries([0, 1].flatMap((i) => Array.from({ length: LINKS }, (_, j) => { const [x, y] = limbAt(this.hip[i], this.knee[i], this.ankle[i], j / (LINKS - 1)); return [`leg${i}.${j}`, [x, y, 0] as V3]; }))), cuff0: this.ankle[0], cuff1: this.ankle[1], upper0: A[0][0], upper1: A[1][0], world: [0, this.ground, 0] };
   }
   /** Where a sleeve ends. */
   wrist(i: 0 | 1): P3 { const { e, h } = this.pose.arms[i], q = 1 - this.reach / Math.hypot(h[0] - e[0], h[1] - e[1], h[2] - e[2]); return [0, 1, 2].map((j) => e[j] + (h[j] - e[j]) * q) as P3; }
@@ -79,13 +81,22 @@ export class Frame {
   trunk = (y0: number): Weights => { const y = this.k === 1 ? y0 : 52 + (y0 - 52) / this.k, dy = this.stance.spine ? (this.pelvis[1] - 146) : 0, c = 1 - soft((y - dy - 78) / 46), h = soft((y - dy - 112) / 38); return [['chest', c * (1 - h)], ['waist', (1 - c) * (1 - h)], ['pelvis', h]]; };
   /** A leg: out of the hips into the thigh, the shin. The near one shares the body's picture, so it is parted from it on its inner side. */
   leg = (i: number, x: number, y: number): Weights => {
-    const h = this.hip[i], k = this.knee[i], u = this.k, top = h[1] - 6 * u, side = i ? 1 : -1, edge = i === this.near ? soft(((x - h[0]) * side + 34 * u - Math.max(0, top + 18 * u - y) * 1.6) / (22 * u)) : 1, into = soft((y - top) / (26 * u)) * edge, shin = soft((y - k[1] + 11 * u) / (22 * u));
-    return [...this.trunk(y).map(([b, w]): [string, number] => [b, w * (1 - into)]), [`hip${i}`, into * (1 - shin)], [`knee${i}`, into * shin]];
+    const h = this.hip[i], u = this.k, top = h[1] - 6 * u, side = i ? 1 : -1, edge = i === this.near ? soft(((x - h[0]) * side + 34 * u - Math.max(0, top + 18 * u - y) * 1.6) / (22 * u)) : 1, into = soft((y - top) / (26 * u)) * edge;
+    return [...this.trunk(y).map(([b, w]): [string, number] => [b, w * (1 - into)]), ...this.onLeg(i, x, y).map(([b, w]): [string, number] => [b, w * into])];
   };
-  /** A wide trouser leg, a picture of its own: hung from the hips, gathered at the ankle, only its middle pushed out by the knee, so its cloth stays round however he bends. Short fat legs go the same way with little `push` (0.26): no corner shows at the knee or the ankle however low he goes. */
+  /** A place on a leg, held by the links nearest to it: as thick as it was drawn however he bends, steps, kicks or leaps. */
+  onLeg = (i: number, x: number, y: number): Weights => {
+    const C = this.legs[i] ??= Array.from({ length: 49 }, (_, m) => limbAt(this.hip[i], this.knee[i], this.ankle[i], m / 48)); let m = 0, far = Infinity;
+    C.forEach(([a, b], j) => { const q = Math.hypot(a - x, b - y); if (q < far) { far = q; m = j; } });
+    const n = LINKS - 1, b = (m / 48) * n, j = Math.max(0, Math.min(n, Math.round(b))), d = b - j, W: Record<number, number> = {};
+    for (const [q, w] of [[j - 1, (0.5 - d) ** 2 / 2], [j, 0.75 - d * d], [j + 1, (0.5 + d) ** 2 / 2]]) { const o = Math.max(0, Math.min(n, q)); W[o] = (W[o] ?? 0) + w; }
+    return Object.entries(W).map(([q, w]) => [`leg${i}.${q}`, w]);
+  };
+  private legs: [number, number, number][][] = [];
+  /** A wide trouser leg, a picture of its own: hung from the hips, gathered at the ankle, its middle going with the leg, the wider `push` (0..1) the more, so its cloth stays full however he bends. Short fat legs go the same way with little `push` (0.26). */
   bag = (i: number, push = 0.62, over = 12) => (p: V3): Weights => {
-    const top = this.hip[i][1] - over * this.k, u = soft((p[1] - top) / (this.ankle[i][1] - top)), m = push * Math.sin(Math.PI * u);
-    return [...this.trunk(p[1]).map(([b, w]): [string, number] => [b, w * (1 - u) * (1 - m)]), [`cuff${i}`, u * (1 - m)], [`hip${i}`, m / 2], [`knee${i}`, m / 2]];
+    const top = this.hip[i][1] - over * this.k, u = soft((p[1] - top) / (this.ankle[i][1] - top)), m = push * Math.sin(Math.PI * u), on = 1 - (1 - u) * (1 - m);
+    return [...this.trunk(p[1]).map(([b, w]): [string, number] => [b, w * (1 - on)]), ...this.onLeg(i, p[0], p[1]).map(([b, w]): [string, number] => [b, w * on])];
   };
   /** A foot: its heel and its toes, parted at the ball. */
   foot = (i: number) => (p: V3): Weights => { const w = this.way[i], b = this.toe[i], k = soft(((p[0] - b[0]) * w[0] + (p[2] - b[2]) * w[2] + 7) / 13); return [[`foot${i}`, 1 - k], [`ball${i}`, k]]; };
@@ -143,6 +154,13 @@ export function trailing(key: object, now: number, on: [number, number, number],
 export function limb(a: V3, b: V3, A: V3, B: V3): Mat {
   const r = Math.atan2(b[1] - a[1], b[0] - a[0]), q = Math.atan2(B[1] - A[1], B[0] - A[0]), k = Math.hypot(B[0] - A[0], B[1] - A[1]) / (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1), c = Math.cos(r), s = Math.sin(r), e = Math.max(0.5, k) - 1;
   return mat(mul(expR([0, 0, q - r]), [1 + e * c * c, e * c * s, 0, e * c * s, 1 + e * s * s, 0, 0, 0, 1]), A);
+}
+/** A place on a leg, 0 the hip, 0.5 the knee, 1 the ankle, its knee rounded, and which way the leg runs there (radians). */
+export function limbAt(h: V3, k: V3, a: V3, u: number, round = 0.62): [number, number, number] {
+  const q = u * 2, p = (A: V3, B: V3, t: number): [number, number] => [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t], c = q < 1 - round ? -1 : q > 1 + round ? 1 : 0, way = (A: [number, number] | V3, B: [number, number] | V3) => Math.atan2(B[1] - A[1], B[0] - A[0]);
+  if (c) { const [x, y] = c < 0 ? p(h, k, q) : p(k, a, q - 1); return [x, y, c < 0 ? way(h, k) : way(k, a)]; }
+  const t = (q - 1 + round) / round / 2, A = p(k, h, round), B = p(k, a, round), m = (i: 0 | 1) => (1 - t) ** 2 * A[i] + 2 * t * (1 - t) * k[i] + t * t * B[i], g = (i: 0 | 1) => (1 - t) * (k[i] - A[i]) + t * (B[i] - k[i]);
+  return [m(0), m(1), Math.atan2(g(1), g(0))];
 }
 /** The middle joint of a limb in the picture, on the side it was drawn bent to (`side`: 1 or -1); past its length it stretches. */
 export function joint(a: V3, b: V3, l1: number, l2: number, side: number): V3 {

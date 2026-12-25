@@ -411,3 +411,33 @@ Each action, as they draw it:
   and it comes away from the ankle.
 - A lid is lighter than the patch round the eye; `hoodEye` draws the lashes of a shut eye by itself (param `shut0`, `shut1`: `watch` sets them).
 - `pin1: 0` before a hand leaves the place it holds, and back to 1 where it returns.
+
+## 16. The body first
+
+What made our people stiff was three things in the kit, all mended: a lifted leg thinned to a thread (so every pose kept both feet down), a hand could be put where no arm of his reaches (so arms vanished or stuck out straight), and there was no way to look at a pose before its scene was written (so all of a scene grew out of one stance).
+
+**The order now.** Before any beat, any cloth or any face: 6 to 8 poses of the whole scene, by themselves, in one picture. Only when they read as a story in plain black does the scene get written.
+
+```
+node scripts/costume.mjs pose ID OUT.jpg POSES.json --cols=4 --box=440,400,220,170
+[{ "body": { "px": -44, "py": 26, "tall": 0.92, "roll": -22, "bend": -17, "bend2": -13, "x0": -34, "y1": -52, "x1": 22 },
+   "hands": [{ "at": [-112, 112], "z": 10, "turn": -70 }, { "at": [104, 40], "z": -30 }], "t": 3 }, …]
+```
+
+In the costume's file the same pose is `reach(FRAME, body, hands)` (`kit/real.ts`), with `const FRAME = new Frame(STANCE, …)`: it gives all of an arm's channels. `at` is the middle of the palm, as he stands in the picture; it goes along with his chest when he bends. `z`: nearer to us than his shoulder. `turn`: how far the hand, and what it holds, is turned from the way it was drawn. The elbow hangs, the shoulder rises and reaches by itself; `elbow` where it should not. No more `a`, `u`, `b`, `f` by hand.
+
+**What a body does** (all six are in every official scene; a scene without one of them is not finished):
+1. **Tall**: both heels up, `tall` 1.12 to 1.17, `py` -14 to -30, shoulders up. Before anything big, on a breath in, when delighted.
+2. **Low**: `py` 26 to 44, `tall` 0.9, feet apart 25 or more. Landing, hiding, looking under something, gathering strength.
+3. **Folded or thrown back from the hips**: `roll`, `bend` and `bend2` together, 30 to 50 degrees in all, the head last and further.
+4. **On one leg**: the other `y` -40 to -55. A leg can go anywhere now: back in a sneeze, up in front for a big step, both off the floor (`up` 40 to 70, both `y` -14 to -50). Its foot goes with the shin by itself; `heel` only adds to it.
+5. **Turned**: `twist` 20 to 40 with `hy` the same way first; then a step.
+6. **Somewhere else**: the hips travel at least 15 % of his height (40 units) between two of any three poses.
+
+**Weight.** His head and chest are most of it: held poses have them over a foot that stands. To lean out, a leg goes out on the other side. To lift a foot, first the hips go over the other one (`weight`). `check` lists every held pose where he would fall over.
+
+**Arms.** In a held pose either the elbow is seen or the hand lies on something. No straight arm with a star of fingers: a straight arm only for a push, a throw or a reach, and then the shoulder and the hips go with it. The two arms never do the same thing at the same height.
+
+**Breath and force** come from the middle: in a sneeze, a laugh, a cough or a call the chest and shoulders lift first, the hold trembles, then the hips fold or drop, the head and the hands arrive after them, cloth last.
+
+`measure` also says how much of the outline two poses share, his hips laid on one another. The approved camel keeps 54 % from one pose to the next; over 65 % he is only waving his arms.

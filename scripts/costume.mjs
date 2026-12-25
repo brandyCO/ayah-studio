@@ -1,6 +1,7 @@
 // Looks at a costume (docs/costume-recipe.md). The dev server runs: npx vite --port 5199
 //   node scripts/costume.mjs sheet ID OUT.jpg [t1,t2,…]   frames side by side (without times: 24 through its scene)
 //   node scripts/costume.mjs look  ID OUT.jpg [t1,t2,…]   the same moments large, in plain black, and as small as a badge
+//   node scripts/costume.mjs pose  ID OUT.jpg POSES.json   poses by themselves, before there is a scene: [{ "body": {"px": -20}, "hands": [{"at": [-90, 40]}], "t": 3 }, …] (kit/real.ts)
 //   node scripts/costume.mjs zoom  ID OUT.jpg t x,y[,t x,y…]   9 times larger round places of the picture
 //   node scripts/costume.mjs check ID                     what can be counted: the loop, the arms, the hands, the edges, the cost
 //   node scripts/costume.mjs measure ID [ID…]            how much of him moves, beside what was measured on official clips (docs/costume-recipe.md, 13)
@@ -8,7 +9,7 @@
 // options: --k=2 (pixels a unit), --cols=6, --box=w,h,x,y (units; x,y: where 0,0 lies in it), --q=hide=floor&who=boy, --size=480, --bare=1 (no times on the pictures)
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -39,6 +40,9 @@ try {
       });
       return s.toDataURL('image/jpeg', 0.92);
     }, [T, +(opt.cols ?? 6), what === 'look', S.open ? 0 : S.loop, !!opt.bare]));
+  } else if (what === 'pose') {
+    await open(+(opt.k ?? 1)); const L = JSON.parse(readFileSync(rest[0], 'utf8'));
+    save(await p.evaluate(([L, cols]) => { window.__poses(L, Math.min(cols, L.length)); return document.getElementById('c').toDataURL('image/jpeg', 0.92); }, [L, +(opt.cols ?? 6)]));
   } else if (what === 'zoom') {
     const S = await open(9), P = rest.join(' ').split(/[ ,]+/).map(Number), L = []; for (let i = 0; i + 2 < P.length; i += 3) L.push(P.slice(i, i + 3));
     save(await p.evaluate(([L, add, cols]) => { const cv = document.getElementById('c'), n = 560, c = Math.min(cols, L.length), s = document.createElement('canvas'), g = s.getContext('2d'); s.width = n * c; s.height = Math.ceil(L.length / c) * n; const at = window.__suit.c.film?.at ?? [16, 27], high = window.__suit.c.film?.high ?? 480; L.forEach(([t, x, y], i) => { window.__at(t + add); g.drawImage(cv, (x - at[0] + high / 2) * 9 - n / 2, (y - at[1] + high / 2) * 9 - n / 2, n, n, (i % c) * n, Math.floor(i / c) * n, n, n); }); return s.toDataURL('image/jpeg', 0.93); }, [L, S.open ? 0 : S.loop, +(opt.cols ?? 4)]));
@@ -51,7 +55,7 @@ try {
       const s = [-3, -2, -1, 0, 1, 2, 3].map((i) => shot(end + loop + i / 60)), steps = s.slice(1).map((q, i) => +diff(q, s[i]).toFixed(2)); say.push(`steps round the loop's end ${steps.join(' ')}`); if (Math.max(steps[2], steps[3]) > 2 * Math.max(0.12, steps[0], steps[1], steps[4], steps[5])) say.push('FAIL the loop jumps');
       const a = [0.05, 0.3, 1].map((q) => shot(open + loop + q)), b = [0.05, 0.3, 1].map((q) => shot(open + loop * 2 + q)), again = Math.max(...a.map((q, i) => diff(q, b[i]))); say.push(`two rounds differ by ${again.toFixed(2)}`); if (again > 0.6) say.push('FAIL a round is not like the next');
       // through the whole scene: how long each arm is, where the hands are, what touches the frame
-      const len = [[], []], lap = [0, 0], groin = [], by = [], cut = [], fast = []; let last; const [r0, g0, b0] = shot(0);
+      const len = [[], []], lap = [0, 0], groin = [], by = [], cut = [], fast = [], tips = []; let last, still = 0, was0; const [r0, g0, b0] = shot(0);
       for (let t = 0; t < end; t += 1 / 30) {
         const M = mover.to(t + (open ? 0 : loop)), pel = M.bones[0], L = (n) => M.lines[`arm${n}`]; for (const n of [0, 1]) { const [s, e, w] = L(n), l = Math.hypot(e[0] - s[0], e[1] - s[1]) + Math.hypot(w[0] - e[0], w[1] - e[1]); len[n].push(l / (mover.rest[`u${n}`] + mover.rest[`f${n}`])); 
           // (the middle of the hand and its fingertips, as it is drawn, seen from his own hips: in front of his lap? a hand
@@ -61,12 +65,15 @@ try {
           const back = o.h[2] < -40 && Math.hypot(w[0] - pel[9] - V[0] + F.pelvis[0], w[1] - pel[10] - V[1] + F.pelvis[1]) < 14 * k;
           if (!back && M.p[`hand${n}`] !== -1 && (low(seen(15), 34, -26) || low(seen(28), 34, -14))) { lap[n]++; if (lap[n] === 4) groin.push(`${(t - 0.1).toFixed(2)}`); else if (lap[n] === 1) by.push(t.toFixed(2)); } else lap[n] = 0; }
         const hd = M.bones[B.indexOf('head')]; if (last && Math.hypot(hd[9] - last[0], hd[10] - last[1]) > 26) fast.push(t.toFixed(2)); last = [hd[9], hd[10]];
+        // (his weight, most of it in that great head and his chest, over a foot that stands: held away from both of them he would fall)
+        { const at = (b) => { const m = M.bones[B.indexOf(b)]; return [m[9], m[10]]; }, x = at('head')[0] * 0.34 + at('chest')[0] * 0.38 + at('pelvis')[0] * 0.28, stands = [0, 1].filter((i) => at(`foot${i}`)[1] > F.toe[i][1] - 5).flatMap((i) => [at(`foot${i}`)[0], M.bones[B.indexOf(`cuff${i}`)][9]]), out = stands.length ? Math.max(Math.min(...stands) - 13 - x, x - Math.max(...stands) - 13) : 0; still = was0 && Math.abs(x - was0[0]) < 1.2 && out > 5 * F.k ? still + 1 : 0; was0 = [x]; if (still === 7) tips.push(`${(t - 0.2).toFixed(2)} by ${Math.round(out)}`); }
         const d = shot(t + (open ? 0 : loop)), W = cv.width, H = cv.height, off = (x, y) => { const i = (y * W + x) * 4; return Math.abs(d[i] - r0) + Math.abs(d[i + 1] - g0) + Math.abs(d[i + 2] - b0) > 24; };
         let edge = 0; for (let x = 0; x < W; x++) edge += off(x, 0) + off(x, H - 1); for (let y = 0; y < H; y++) edge += off(0, y) + off(W - 1, y); if (edge > 2) cut.push(t.toFixed(2));
       }
       for (const n of [0, 1]) { const lo = Math.min(...len[n]), hi = Math.max(...len[n]); say.push(`arm ${n} from ${lo.toFixed(2)} to ${hi.toFixed(2)} of its length`); if (lo < 0.72 || hi > 1.2) say.push(`LOOK arm ${n}: foreshortened or stretched a lot`); }
       // (an angle is only a number to a beat: from 190 to -170 the arm goes all the way round, though it is only 0 degrees away)
       const was = { ...mover.scene.base }, far = []; for (const b of [...mover.scene.beats].sort((x, y) => x.at - y.at)) for (const n of ['a0', 'b0', 'a1', 'b1']) if (n in b.to) { const d = b.to[n] - was[n]; if (Math.abs(d) > 180) far.push(`${n} at ${b.at.toFixed(2)}: ${Math.round(was[n])} to ${Math.round(b.to[n])} (${Math.round(b.to[n] - 360 * Math.round(d / 360))} is the short way)`); was[n] = b.to[n]; }
+      if (tips.length) say.push(`LOOK his weight is held beside his feet at ${tips.slice(0, 10).join(', ')}`);
       if (far.length) say.push(`LOOK an arm goes the long way round, ${far.slice(0, 8).join('; ')}`);
       if (groin.length) say.push(`FAIL a hand stays in front of the lap from ${groin.slice(0, 12).join(' ')}`); if (by.length > groin.length) say.push(`LOOK a hand passes in front of the lap at ${by.slice(0, 12).join(' ')}`); if (cut.length) say.push(`LOOK it touches the frame at ${cut.slice(0, 12).join(' ')}`); if (fast.length) say.push(`LOOK the head goes over 26 units in a 30th at ${fast.slice(0, 12).join(' ')}`);
       if (drawing.cut?.length) say.push(`FAIL cut by the sheet they are measured on, give them a box: ${drawing.cut.join(' ')}`); const c = window.__time(300); say.push(JSON.stringify(c)); if (c.points / 2 > 9000) say.push('LOOK many points: coarser grids where nothing bends'); if (c.megapixels > 9) say.push('LOOK large pictures'); return say;
@@ -77,7 +84,7 @@ try {
     for (const c of ids) {
       await p.goto(`${host}/bench/rig.html?c=${c}&k=1`); await Promise.race([p.waitForFunction(() => window.__ready, null, { timeout: 120000 }), broken]);
       rows.push(await p.evaluate(() => {
-        const { mover, frame: F, drawing, c } = window.__suit, B = drawing.bones, { open, loop } = mover, high = F.ground + 52, FPS = 24, P = [], from = open ? 0 : loop, n = Math.round((open + loop) * FPS), tips = B.map((b, i) => [b, i]).filter(([b]) => b.includes('.')).map(([b, i]) => [b.split('.')[0], i]), last = [...new Map(tips).values()];
+        const { mover, frame: F, drawing, c } = window.__suit, B = drawing.bones, { open, loop } = mover, high = F.ground + 52, FPS = 24, P = [], from = open ? 0 : loop, n = Math.round((open + loop) * FPS), tips = B.map((b, i) => [b, i]).filter(([b]) => b.includes('.') && !/^leg[01]\./.test(b)).map(([b, i]) => [b.split('.')[0], i]), last = [...new Map(tips).values()];
         const xy = (M, i) => [M.bones[i][9] / high, M.bones[i][10] / high], far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), mid = (L) => { const q = [...L].sort((a, b) => a - b); return q.length ? q[q.length >> 1] : 0; };
         for (let i = 0; i <= n; i++) { const M = mover.to(from + i / FPS), a = (k) => xy(M, B.indexOf(k)); P.push({ hip: a('pelvis'), body: ['pelvis', 'chest', 'head', 'hand0', 'hand1', 'foot0', 'foot1'].map(a), feet: [a('foot0'), a('foot1')], tips: last.map((j) => xy(M, j)), face: c.play.mood.reduce((v, [t, m]) => (i / FPS >= t ? m : v), c.play.mood[c.play.mood.length - 1][1]) }); }
         // (a pose is being changed while any joint goes over 0.8 % of his height in a drawing; two changes with less than 3 drawings between are one)
@@ -87,13 +94,17 @@ try {
         // (his feet to the top of his head, against how he stands; not while he still comes out of something)
         const tallOf = (q) => (q.feet[0][1] + q.feet[1][1]) / 2 - q.body[2][1] + 0.2, tall = P.slice(Math.round(open * FPS)).map((q) => tallOf(q) / tallOf(P[P.length - 1])), faces = new Set(P.map((q) => q.face)).size, fresh = moves.filter(([a, b]) => P[Math.max(0, a - 4)].face !== P[Math.min(P.length - 1, b + 2)].face).length;
         const after = moves.map(([, b], k) => { const stop = moves[k + 1]?.[0] ?? P.length - 1; let e = b; for (let i = b + 1; i < stop; i++) if (P[i].tips.some((t, j) => far(t, P[i - 1].tips[j]) > 0.004)) e = i; return (e - b) / FPS; });
-        return { id: c.id, list: moves.map(([a, b]) => `${(from + a / FPS).toFixed(2)}-${(from + b / FPS).toFixed(2)}`).join('  '), 'pose changes': moves.length, 'every … s': ((open + loop) / moves.length).toFixed(1), 'drawings a change (24 a s)': mid(moves.map(([a, b]) => b - a)), 'held, s': `${mid(gaps).toFixed(1)}, longest ${Math.max(0, ...gaps).toFixed(1)}`, 'hips go, % of his height': `${size(mid(hips))}, most ${size(Math.max(...hips))}`, 'changes with new footing': `${stepped} of ${moves.length}`, 'changes with a foot lifted': `${lifts} of ${moves.length}`, 'how short, how tall': `${Math.min(...tall).toFixed(2)} to ${Math.max(...tall).toFixed(2)}`, 'faces': faces, 'changes with a new face': `${fresh} of ${moves.length}`, 'cloth and hair settle after, s': mid(after).toFixed(2) };
+        // (the outlines of the poses he holds, his hips laid on one another: how much of two of them is the same)
+        const cv = document.getElementById('c'), g = document.createElement('canvas').getContext('2d', { willReadFrequently: true }), W = (g.canvas.width = cv.width >> 1), H = (g.canvas.height = cv.height >> 1);
+        const mask = (i) => { window.__at(from + i / FPS); g.drawImage(cv, 0, 0, W, H); const d = g.getImageData(0, 0, W, H).data, m = new Uint8Array(W * H), dx = Math.round((P[i].hip[0] * high - F.pelvis[0]) * 0.5); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const j = (y * W + x) * 4, q = x - dx; if (q >= 0 && q < W && Math.abs(d[j] - d[0]) + Math.abs(d[j + 1] - d[1]) + Math.abs(d[j + 2] - d[2]) > 70) m[y * W + q] = 1; } return m; };
+        const held = moves.slice(0, -1).map(([, b], i) => [b, moves[i + 1][0]]).filter(([a, b]) => b - a >= 5).map(([a, b]) => mask(Math.round((a + b) / 2))), same = (a, b) => { let n = 0, u = 0; for (let i = 0; i < a.length; i++) { n += a[i] & b[i]; u += a[i] | b[i]; } return n / (u || 1); }, next = held.slice(1).map((m, i) => same(m, held[i])), pairs = held.flatMap((m, i) => held.slice(i + 1).map((q) => same(m, q)));
+        return { id: c.id, 'outline kept from one pose to the next, %': `${size(mid(next))}, most ${size(Math.max(0, ...next))}`, 'outlines of all his poses alike, %': size(mid(pairs)), list: moves.map(([a, b]) => `${(from + a / FPS).toFixed(2)}-${(from + b / FPS).toFixed(2)}`).join('  '), 'pose changes': moves.length, 'every … s': ((open + loop) / moves.length).toFixed(1), 'drawings a change (24 a s)': mid(moves.map(([a, b]) => b - a)), 'held, s': `${mid(gaps).toFixed(1)}, longest ${Math.max(0, ...gaps).toFixed(1)}`, 'hips go, % of his height': `${size(mid(hips))}, most ${size(Math.max(...hips))}`, 'changes with new footing': `${stepped} of ${moves.length}`, 'changes with a foot lifted': `${lifts} of ${moves.length}`, 'how short, how tall': `${Math.min(...tall).toFixed(2)} to ${Math.max(...tall).toFixed(2)}`, 'faces': faces, 'changes with a new face': `${fresh} of ${moves.length}`, 'cloth and hair settle after, s': mid(after).toFixed(2) };
       }));
     }
-    const seen = { id: 'OFFICIAL CLIPS', 'pose changes': '', 'every … s': '0.7 to 1.6', 'drawings a change (24 a s)': '6 to 14', 'held, s': '0.5 to 1.8', 'hips go, % of his height': '8 to 30, a jump 40', 'changes with new footing': '2 of 3', 'changes with a foot lifted': '2 of 3', 'how short, how tall': '0.75 to 1.15', 'faces': '4 to 6 in 5 s', 'changes with a new face': 'every one', 'cloth and hair settle after, s': '0.35 to 0.6' };
+    const seen = { id: 'OFFICIAL CLIPS', 'pose changes': '', 'every … s': '0.7 to 1.6', 'drawings a change (24 a s)': '6 to 14', 'held, s': '0.5 to 1.8', 'hips go, % of his height': '8 to 30, a jump 40', 'changes with new footing': '2 of 3', 'changes with a foot lifted': '2 of 3', 'how short, how tall': '0.75 to 1.15', 'outline kept from one pose to the next, %': '(camel: 54)', 'outlines of all his poses alike, %': '(camel: 54)', 'faces': '4 to 6 in 5 s', 'changes with a new face': 'every one', 'cloth and hair settle after, s': '0.35 to 0.6' };
     // (when each change of pose begins and ends: what lies between is held)
     for (const r of rows) console.log(`${r.id}: ${r.list}`);
-    for (const k in seen) console.log([k.padEnd(32), ...[seen, ...rows].map((q) => String(q[k]).padEnd(20))].join(''));
+    for (const k in seen) console.log([k.padEnd(44), ...[seen, ...rows].map((q) => String(q[k]).padEnd(20))].join(''));
   } else if (what === 'film') {
     const size = +(opt.size ?? 1080), first = await open(1), high = await p.evaluate(() => window.__suit.c.film?.high ?? 480), S = await open(size / (box ? box[0] : high)), dir = mkdtempSync(join(tmpdir(), 'costume-')), n = Math.round((S.open + S.loop * 2) * 60), from = S.open ? 0 : first.loop;
     try {

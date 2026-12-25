@@ -8,6 +8,7 @@ import { passes, rgb } from '../src/ui/rig/flat';
 import { Player } from '../src/ui/rig/film';
 import { pack } from '../src/ui/rig/pack';
 import { Painter, texture } from '../src/ui/rig/webgl';
+import { reach, type Reach } from '../src/ui/costumes/kit/real';
 import type { Clip } from '../src/ui/rig/skeleton';
 setAnime(true); setClean(false);
 const q = new URLSearchParams(location.search), N = (k: string, d: number) => +(q.get(k) ?? d), KK = N('k', 2), cos = await costume(q.get('c') ?? 'camel'), { at: [cx, cy] = [16, 27], high = 480, bg: paper = 'BFE3F2' } = cos.film ?? {};
@@ -45,6 +46,8 @@ const bg = (q.get('bg') ?? paper).match(/../g)?.map((h) => parseInt(h, 16) / 255
 const size = (w: number, h: number) => { cv.width = w; cv.height = h; };
 const w = window as unknown as Record<string, unknown>;
 w.__at = (t: number) => { if (cv.width !== Math.round(W * KK) || cv.height !== Math.round(H * KK)) size(Math.round(W * KK), Math.round(H * KK)); brush.begin(KK, 0, 0, bg ?? [1, 1, 1]); draw(t, KK, X0 * KK, Y0 * KK); };
+// (poses by themselves, before there is a scene: each `{ body, hands, t, feet }`, kit/real.ts; `t` whose face and hand shapes; his cloth has a whole round to come to rest)
+w.__poses = (L: { body?: Record<string, number>; hands?: [Reach?, Reach?]; t?: number }[], per: number) => { size(per * W * KK, Math.ceil(L.length / per) * H * KK); brush.begin(KK, 0, 0, bg ?? [1, 1, 1]); L.forEach((o, i) => { mover.held = reach(suit.frame, { ...mover.rest, ...o.body }, o.hands ?? []); draw((o.t ?? mover.open) + (i + 1) * mover.loop, KK, ((i % per) * W + X0) * KK, (Math.floor(i / per) * H + Y0) * KK); }); mover.held = undefined; };
 w.__sheet = (ts: number[], per: number) => { size(per * W * KK, Math.ceil(ts.length / per) * H * KK); brush.begin(KK, 0, 0, [1, 1, 1]); ts.forEach((t, i) => draw(t, KK, ((i % per) * W + X0) * KK, (Math.floor(i / per) * H + Y0) * KK)); };
 w.__time = (n: number) => { let a = performance.now(); mover.to(0); for (let i = 1; i <= n; i++) mover.to(i / 60); const solveMs = (performance.now() - a) / n; a = performance.now(); for (let i = 0; i < n; i++) { const M = view(mover.moved); D.parts.forEach((p, j) => lay(p, M, at[j])); }; return { solveMs, layMs: (performance.now() - a) / n, parts: D.parts.length, points: at.reduce((s, q) => s + q.a.length, 0), megapixels: +(px / 1e6).toFixed(2), cutMs: Math.round(cutMs), drawMs: Math.round(drawMs) }; };
 w.__film = film;
