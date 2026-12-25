@@ -57,7 +57,7 @@ const TAILS = (v: View) => { const E = (y: number, z: number): P3 => [0, y, z]; 
 const CREST: P3[][] = [[[0, -163, -24], [0, -182, -57], [0, -172, -96], [0, -141, -120], [0, -106, -120]], [[0, -126, -58], [0, -133, -101], [0, -105, -136], [0, -63, -146], [0, -24, -134]], [[0, -78, -66], [0, -68, -108], [0, -30, -138], [0, 14, -140], [0, 50, -122]]];
 
 // ---------- the scene
-const O = 2.62, LOOP = 8.8, W = { stop: 0.84, coil: 1.4, rear: 1.56, down: 2.04, home: 2.2, step: O + 0.42, stroke: O + 0.98, dip: O + 1.66, toss: O + 1.94, land: O + 2.4, foot: O + 2.46, sag: O + 3.1, in1: O + 3.66, puff1: O + 3.9, in2: O + 4.42, puff2: O + 4.82, hope: O + 5.1, plop: O + 5.46, hand: O + 5.92, part: O + 6.1, flick: O + 6.84, rest: O + 7.96 }, HOP = 0.32;
+const O = 2.72, LOOP = 8.95, W = { stop: 0.84, coil: 1.4, rear: 1.56, down: 2.14, home: 2.32, step: O + 0.42, stroke: O + 0.98, dip: O + 1.66, toss: O + 1.94, land: O + 2.4, foot: O + 2.46, sag: O + 3.1, in1: O + 3.66, puff1: O + 3.9, in2: O + 4.42, puff2: O + 4.82, hope: O + 5.1, plop: O + 5.46, hand: O + 6.16, part: O + 6.32, flick: O + 7.02, rest: O + 8.12 }, HOP = 0.32;
 const REAR: Pose = { px: -22, py: -19, roll: -22, bend: -7, bend2: -6, twist: 0, tall: 1.08, press: -0.02, hr: -4, hp: 9, hh: -3, x1: 46, y1: -56, heel1: 26, x0: 0, heel0: 16, a0: 10, u0: 50, b0: -50, f0: 44, w0: 74, a1: -26, u1: 46, b1: -80, f1: 42, w1: 84, s0: -7, s1: -7, crown: -16, ears: 1, tail: 1 };
 const TOSS: Pose = { px: 27, py: -17, roll: -15, bend: -12, bend2: -10, twist: -4, tall: 1.08, press: -0.02, hr: -17, hy: 6, hp: 12, hx: -4, hh: -5, s0: -8, s1: -7, a0: 166, u0: 54, b0: 214, f0: 48, w0: -16, a1: -18, u1: 50, b1: -46, f1: 48, w1: -22, x1: 24, y1: 0, heel1: 20, x0: -34, y0: -24, heel0: 40, crown: -16, ears: 0.6, tail: 1, lid: 0.9, life: 0.2 };
 const beats: Move[] = [
@@ -89,8 +89,8 @@ const beats: Move[] = [
   { at: W.hope, in: 0.24, feel: 'soft', to: { px: 14, py: 3, roll: 0, bend: 0, bend2: -2, tall: 1.03, hp: 13, hh: -3, hx: 2, heel0: 0, a0: 138, u0: 46, b0: 206, f0: 44, w0: 20, a1: 36, u1: 48, b1: -18, f1: 44, w1: -20 } },
   { at: W.plop, in: 0.09, feel: 'snap', to: { hh: 9, hp: -5, py: 15, tall: 0.94, a0: 138, u0: 42, b0: 124, f0: 36, w0: -10, a1: 30, u1: 38, b1: 56, f1: 34, w1: 10, crown: 20, ears: -0.9, lid: 0.55, tail: -0.4 } },
   // ---- one hand up, the hair drawn aside like a curtain, her weight over on the other hoof
-  { at: W.plop + 0.12, in: 0.17, feel: 'soft', to: { pin0: 0, a0: 172, u0: 48, b0: 312, f0: 44, w0: 0 } },
-  { at: W.hand, in: 0.22, feel: 'soft', to: { pin0: 1, py: 6, tall: 0.98, hr: 4, hh: 4 } },
+  { at: W.hand - 0.14, in: 0.17, feel: 'soft', to: { pin0: 0, a0: 172, u0: 48, b0: 312, f0: 44, w0: 0 } },
+  { at: W.hand + 0.02, in: 0.2, feel: 'soft', to: { pin0: 1, py: 6, tall: 0.98, hr: 4, hh: 4 } },
   ...step(1, W.part - 0.06, 16, { in: 0.24, lift: 9 }), { at: W.part, in: 0.26, feel: 'soft', to: { px: -13, py: 5, a0: 190, u0: 54, b0: 250, f0: 40, hy: -17, hr: 11, hp: 0, hh: 1, roll: -6, bend: 7, bend2: 5, crown: 6, ears: 0.4, lid: 0, s0: -5, s1: 2, a1: 20, u1: 54, b1: 146, f1: 50, w1: 0, pin1: 1 } },
   // ---- and back over she throws it, with a hop
   { at: W.flick - 0.15, in: 0.15, feel: 'soft', to: { px: -4, py: 24, hr: 13, roll: 7, bend: 9, tall: 0.93, press: 0.04, pin1: 0, a1: 38, b1: -46 } },
@@ -122,9 +122,9 @@ export const horse2: Costume = {
   chains(F) {
     const B = (...p: P3[]) => F.body(...p).map(flat), H = (...p: P3[]) => F.inHead(...p).map(flat);
     return {
-      tail: { on: 'pelvis', s: { pts: B(...TAIL), firm: [24, 13], keep: 0.55, most: 0.5 } },
+      tail: { on: 'pelvis', s: { pts: B(...TAIL), firm: [22, 12], keep: 0.5, most: 0.5 } },
       crest0: { on: 'crown', s: { pts: H(...CREST[0]), firm: [40, 26], keep: 0.72, most: 0.15 } }, crest1: { on: 'nape', s: { pts: H(...CREST[1]), firm: [30, 18], keep: 0.62, most: 0.26 } }, crest2: { on: 'head', s: { pts: H(...CREST[2]), firm: [30, 18], keep: 0.62, most: 0.26 } },
-      ...Object.fromEntries(LOCKS.map(({ at }, i) => [`lock${i}`, { on: 'head', s: { pts: H(...at), firm: [60, 40], keep: 0.72, most: 0.42, hangs: true } }])),
+      ...Object.fromEntries(LOCKS.map(({ at }, i) => [`lock${i}`, { on: 'head', s: { pts: H(...at), firm: [52, 30], keep: 0.62, most: 0.42, hangs: true } }])),
     };
   },
   own: (F) => { const [nape, crown, fore, e0, e1, grab] = F.inHead([0, -82, -38], [0, -134, -30], G([-3, -163, -2]), G([-12, -150, 0]), G([12, -150, 0]), LOCK[4]).map(flat); return { nape: { on: 'head', at: nape }, crown: { on: 'nape', at: crown }, fore: { on: 'crown', at: fore }, ear0: { on: 'crown', at: e0 }, ear1: { on: 'crown', at: e1 }, grab: { on: 'lock2.3', at: grab }, dust0: { on: 'world', at: [F.ankle[1][0] - 6, F.ground - 4, 0] }, dust1: { on: 'world', at: [F.ankle[0][0] - 6, F.ground - 4, 0] } }; },
@@ -200,7 +200,7 @@ export const horse2: Costume = {
         C.a1 += 16 * Math.cos(a - 0.4); C.b1 += 26 * Math.cos(a - 1.1); C.a0 += 16 * Math.cos(a - 1.4); C.b0 += 26 * Math.cos(a - 2.1);
       } else if (t < W.stop + 0.456) C.go = -98 * (1 - (t - W.stop) / 0.456) ** 2;
       // ---- up on one leg, the other three hooves in the air
-      const p = beats(W.rear + 0.14, 2, 0.17); C.b1 += p * 20; C.a1 += p * 8; C.y1 += p * 7; const p1 = beats(W.rear + 0.2, 2, 0.17); C.b0 += p1 * 20; C.a0 += p1 * 8;
+      const p = beats(W.rear + 0.1, 1, 0.2); C.b1 += p * 20; C.a1 += p * 8; C.y1 += p * 7; const p1 = beats(W.rear + 0.15, 1, 0.2); C.b0 += p1 * 20; C.a0 += p1 * 8;
       // ---- the hop, and laughing after it
       const h = (t - W.flick - 0.02) / (HOP - 0.02); if (h > 0 && h < 1) C.up += 26 * 4 * h * (1 - h);
       const j = beats(W.flick + HOP + 0.2, 3, 0.17); C.hh += j * 2; C.s0 += j * 2; C.s1 += j * 2; C.py += j * 2;
