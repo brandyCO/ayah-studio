@@ -8,7 +8,7 @@ import { holdPage } from '../../ui/juice';
 import { rewardPalette } from '../../ui/theme';
 import { MOMENT_VIEW, readyMoment } from '../momentFiles';
 import { Scene, argb, drawCanvas, play, ready, want, type MomentEvent, type Played } from '../moment';
-import { cText, celOk, cssText, mixHex, round, tFont, text } from './draw';
+import { celOk, cssText, round, tEm, tFont, text } from './draw';
 
 export interface Day7 {
   words: { count: string; sub: string; ok: string; share?: string };
@@ -29,14 +29,16 @@ async function run(c: Day7): Promise<boolean> {
   const W = innerWidth, H = innerHeight, rtl = dir() === 'rtl', SC = Math.min(3, window.devicePixelRatio || 1);
   const P = rewardPalette();
   const IN = ['cel go sx'];
-  const ink = mixHex(P.n1, P.deep2, 0.45);
+  // the film's paper is light in both themes: its words keep dark inks of their own (the CSS colours are a dark theme's)
+  const ink = P.deep, subInk = '#3d5c52';
   // ---- layout, from the bottom: Continue, Share above it, the line, the count; the film fills what is left above
   const BW = Math.min(W - 32, 420);
   const ok = celOk(c.words.ok.toUpperCase(), IN, BW, rtl, BW, 'cel-ok sx-ok');
   const okR = { x: (W - ok.w) / 2, y: H - 24 - 8 - ok.h, w: ok.w, h: ok.h };
   const shR = c.words.share ? { x: okR.x, y: okR.y - 12 - ok.h, w: ok.w, h: ok.h } : null;
-  const sub = cText(c.words.sub, cssText('sx-sub', IN), '#3d5c52', Math.min(320, W - 32), rtl);
-  const label = cText(c.words.count, cssText('sx-label', IN), ink, W - 32, rtl);
+  const tSub = cssText('sx-sub', IN), tLab = cssText('sx-label', IN);
+  const sub = text(c.words.sub, tFont(tSub), subInk, Math.min(320, W - 32), tEm(tSub), rtl);
+  const label = text(c.words.count, tFont(tLab), ink, W - 32, tEm(tLab), rtl);
   const subY = (shR ?? okR).y - 22 - sub.h, labelY = subY - 8 - label.h;
   const top = Math.max(H * 0.04, 16);
   const filmH = Math.max(160, Math.min(Math.round(W * MOMENT_VIEW.day7orig[1] / MOMENT_VIEW.day7orig[0]) + 40, labelY - 8 - top));
