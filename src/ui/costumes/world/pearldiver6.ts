@@ -6,7 +6,7 @@
 import { Egg, Lathe, View, fill, inside, leaf, line, mass, oval, poly, rope, shift, soften, tube, type P2, type P3, type Tone } from '../../costume3d';
 import { headShade, type Fig } from '../common';
 import { HEAD, deepEgg, deepLathe, type Art, type Costume, type Kit, type Move, type Now, type Piece, type Pose } from '../kit/build';
-import { soft, turned, type Stance, type SuitPose } from '../kit/frame';
+import { soft, turned, type Frame, type Stance, type SuitPose } from '../kit/frame';
 import { HANDS, type Shape } from '../kit/hand';
 import { bareDeep, bareFace, clothCuff, footAt, n2 as n } from '../kit/parts';
 import { cuffLine, elbowFolds, inkArm, lit, openArm, turned as round } from '../kit/stuff';
@@ -154,6 +154,16 @@ function swirlArt(): string {
 }
 const pearlShadow = () => `<ellipse cx="${n(PC[0] + 6)}" cy="${n(PC[1] + R + 2)}" rx="${n(R * 0.7)}" ry="9" fill="#2A3A5A" fill-opacity=".24"/>`;
 
+/** The end of his sash, bunched up in his hand as a polishing cloth (drawn where the hand is at rest). */
+const inHand = (F: Frame): V3 => { const [, e, w] = F.arms[0], a = Math.atan2(w[1] - e[1], w[0] - e[0]); return [w[0] + Math.cos(a) * 22, w[1] + Math.sin(a) * 22, 0]; };
+function ragArt(F: Frame): string {
+  const [x0, y0] = inHand(F), x = 0, y = 0, C = '#EAD9B6', D = '#C9AE82', K = '#6E5132';
+  return `<g transform="translate(${n(x0)} ${n(y0)}) scale(1.5)"><path d="M${n(x - 15)},${n(y - 6)} C${n(x - 18)},${n(y - 18)} ${n(x - 2)},${n(y - 22)} ${n(x + 6)},${n(y - 14)} C${n(x + 18)},${n(y - 16)} ${n(x + 20)},${n(y - 2)} ${n(x + 12)},${n(y + 4)} C${n(x + 14)},${n(y + 16)} ${n(x - 2)},${n(y + 18)} ${n(x - 8)},${n(y + 9)} C${n(x - 20)},${n(y + 10)} ${n(x - 22)},${n(y - 2)} ${n(x - 15)},${n(y - 6)}Z" fill="${C}" stroke="${K}" stroke-width="2.2" stroke-linejoin="round"/>`
+    + `<path d="M${n(x - 7)},${n(y - 10)} C${n(x)},${n(y - 6)} ${n(x + 4)},${n(y)} ${n(x + 3)},${n(y + 7)} M${n(x + 9)},${n(y - 9)} C${n(x + 12)},${n(y - 4)} ${n(x + 12)},${n(y)} ${n(x + 9)},${n(y + 3)}" fill="none" stroke="${D}" stroke-width="2.2" stroke-linecap="round"/>`
+    + `<path d="M${n(x + 8)},${n(y + 10)} C${n(x + 12)},${n(y + 22)} ${n(x + 6)},${n(y + 32)} ${n(x + 12)},${n(y + 40)} L${n(x + 3)},${n(y + 41)} C${n(x - 2)},${n(y + 31)} ${n(x + 2)},${n(y + 22)} ${n(x - 3)},${n(y + 12)}Z" fill="${C}" stroke="${K}" stroke-width="2" stroke-linejoin="round"/></g>`;
+}
+/** A shine where he rubbed: a four-pointed glint on the pearl's front, small then big. */
+const glintArt = (k: number) => { const x = PC[0] - 34, y = PC[1] + 26, r = 12 + 14 * k, w = 2.2 + k; return `<path d="M${n(x)},${n(y - r)} Q${n(x + w)},${n(y - w)} ${n(x + r)},${n(y)} Q${n(x + w)},${n(y + w)} ${n(x)},${n(y + r)} Q${n(x - w)},${n(y + w)} ${n(x - r)},${n(y)} Q${n(x - w)},${n(y - w)} ${n(x)},${n(y - r)}Z" fill="#FFFFFF"/><circle cx="${n(x)}" cy="${n(y)}" r="${n(r * 0.75)}" fill="#FFFFFF" fill-opacity=".28"/>`; };
 /** Laid round a big ball: fingers spread a little and bent along its curve. */
 const CUP: Shape = { ...HANDS.flat, F: [[9, 21, 0.16, 6], [-0.6, 24, 0.04, 6.2], [-9.6, 22, -0.08, 5.9], [-16.4, 16.5, -0.2, 5.1]], curl: 0.5, bend: 0.32, thin: 0.6, press: 0.55, thumb: [[-11, 5], [-4, 11], [3, 15.5], [9, 18]] };
 const HTONE: Tone = { c: SKIN.c, sh: SKIN.sh, op: 0.95, ink: SKIN.ink, inkW: 1.5 } as Tone;
@@ -201,12 +211,14 @@ const HUGTOP: Pose = { a0: 150, b0: 118, f0: 50, w0: 10, a1: 30, b1: 80, f1: 50,
 const HOPD: Pose = { ...WAVE, a1: -96, b1: -110, py: -40, px: 24, x0: 4, x1: 34, y0: -50, y1: -60, roll: 10, ride: 0 };
 const LEAD = { a0: 0.06, a1: 0.06, b0: 0.08, b1: 0.08, hy: 0.05, hp: 0.05 };
 const step = (at: number, to: Pose, inn = 0.14, feel: Move['feel'] = 'pop'): Move => ({ at, in: inn, feel, to });
+/** The wobble on top of the pearl sits in the middle of the run, where the wheeling arms have made two whole turns, so they stop there and take the pose. */
+const WOB = (T.stop - T.ride - 0.85) / 2;
 function film(): Move[] {
   const M: Move[] = [
     // (first he polishes it: down over it, his hand going round on it, his weight from foot to foot; then up, to show it off)
-    step(T.proud, { ...WAVE, a1: 30, b1: 70, hy: -44, hp: -20, hr: -18, roll: -26, px: 18, py: 8, tall: 0.95, bend: 6, bend2: 6, x1: 30, y1: 0, heel1: 30, heel0: 0 }, 0.24, 'soft'),
-    step(T.proud + 0.24, { b0: 186, f0: 40, px: 22, roll: -30, heel0: 26, heel1: 0 }, 0.14, 'soft'), step(T.proud + 0.4, { b0: 150, f0: 50, px: 14, roll: -22, heel0: 0, heel1: 30 }, 0.14, 'soft'),
-    step(T.proud + 0.56, { b0: 190, f0: 40, px: 22, roll: -30, heel0: 26, heel1: 0 }, 0.14, 'soft'), step(T.proud + 0.72, { b0: 160, f0: 48, hy: -10, hp: 6, lid: 0.2 }, 0.12, 'soft'),
+    step(T.proud, WAVE, 0.01), step(T.proud + 0.06, { ...WAVE, a0: 214, b0: 200, f0: 52, u0: 56, a1: 30, b1: 70, hy: -44, hp: -24, hr: -18, roll: -30, px: 46, py: 12, tall: 0.93, bend: 10, bend2: 8, x1: 30, y1: 0, heel1: 30, heel0: 0 }, 0.2, 'soft'),
+    step(T.proud + 0.22, { b0: 216, a0: 220, px: 52, roll: -34, heel0: 26, heel1: 0 }, 0.12, 'soft'), step(T.proud + 0.36, { b0: 186, a0: 208, px: 42, roll: -27, heel0: 0, heel1: 30 }, 0.12, 'soft'),
+    step(T.proud + 0.5, { b0: 216, a0: 220, px: 52, roll: -34, heel0: 26, heel1: 0 }, 0.12, 'soft'), step(T.proud + 0.62, { b0: 200, a0: 214, px: 46, roll: -30, heel0: 0, heel1: 20 }, 0.1, 'soft'),
     step(T.proud + 0.9, WAVE, 0.2, 'pop'),
     // (backs up three steps for a run-up)
     step(T.back, { px: 44, x1: 70, y1: -30, roll: -6, hy: 10 }, 0.16), step(T.back + 0.18, { x1: 74, y1: 0, x0: 44, y0: -26, px: 72 }, 0.16),
@@ -247,9 +259,9 @@ function film(): Move[] {
     const t = T.ride + k * 0.1, up = k % 2, lean = Math.sin((2 * Math.PI * (t - T.ride)) / 0.8);
     const to: Pose = { [`y${up}`]: -200, [`y${1 - up}`]: -152, [`heel${up}`]: 50, [`heel${1 - up}`]: 0, [`x${up}`]: -150, [`x${1 - up}`]: -92, roll: -8 - 14 * lean, hp: 6 * lean, py: -136 - 4 * up };
     // (in the middle he nearly goes off the back: thrown back, a knee up, both arms wheeling; then he finds it and stands tall, arms out)
-    const w = t - (T.ride + 0.6);
-    if (w >= 0 && w < 0.5) Object.assign(to, { roll: 22, hp: -14, hy: 10, py: -140, a0: 250 + 300 * (w / 0.5), b0: 296 + 300 * (w / 0.5), a1: -36 - 300 * (w / 0.5), b1: 8 - 300 * (w / 0.5), y0: -230, heel0: 40, wide: 1 });
-    else if (w >= 0.5 && w < 0.85) Object.assign(to, { roll: -4, hp: 10, hy: 0, py: -146, tall: 1.08, a0: 250, b0: 296, a1: -36, b1: 8, y0: -152, y1: -152, heel0: 10, heel1: 10, wide: 0 });
+    const w = t - (T.ride + WOB);
+    if (w >= 0 && w < 0.5) Object.assign(to, { roll: 24, bend: -12, bend2: -12, hp: -20, hy: 10, py: -136, a0: 205 + 14 * Math.sin(w * 30), b0: 215 + 20 * Math.sin(w * 30), a1: -52 - 14 * Math.sin(w * 30), b1: -72 - 20 * Math.sin(w * 30), y0: -236, x0: -132, heel0: 40, y1: -152, heel1: 0 });
+    else if (w >= 0.5 && w < 0.85) Object.assign(to, { roll: -4, hp: 10, hy: 0, py: -146, tall: 1.08, a0: 176, b0: 180, a1: -34, b1: -28, y0: -152, y1: -152, heel0: 10, heel1: 10, wide: 0 });
     M.push(step(t, to, 0.09, 'soft')); last = { ...last, ...to };
   }
   const top = nearArms(TOPS, last), hug = nearArms(HUGTOP, top);
@@ -289,12 +301,13 @@ export const pearldiverC: Costume = {
       ...hand(1, 1), ...sleeve(1), ...end(1),
       { name: 'pearl', svg: pearlArt(), on: 'pearlB', cell: 60, placed: true },
       { name: 'swirl', svg: swirlArt(), on: 'swirlB', cell: 60, placed: true },
+      ...[1, 2].map((g) => ({ name: `glint${g}`, svg: glintArt(g - 1), on: 'pearlB', cell: 40, placed: true, when: { by: 'shine', is: g } })),
       t.leg(t.far), t.cuff(t.far), foot(k, t.far), t.leg(t.near), t.cuff(t.near), foot(k, t.near),
       { name: 'shirt', svg: shirt(k, f), on: (p) => F.trunk(p[1]), deep: dS, morph: [k.breath(), HEM_LAG], cell: 8 },
       { name: 'cord', svg: cord(k), on: (p) => F.trunk(p[1]), deep: dS, cell: 12 },
       { name: 'belt', svg: belt(k), on: (p) => F.trunk(p[1]), deep: deepLathe(BELT, v), cell: 9 },
       { name: 'knot', svg: knot(k) || undefined, on: (p) => F.trunk(p[1]), deep: deepLathe(BELT, v), cell: 20 },
-      ...hand(0, -1), ...sleeve(0), ...end(0),
+      ...hand(0, -1), { name: 'rag', svg: ragArt(F), on: 'hand0', cell: 30, when: { by: 'rag', is: 1 } }, ...sleeve(0), ...end(0),
       HEAD,
     ];
   },
@@ -315,18 +328,19 @@ export const pearldiverC: Costume = {
       oops: { xp: 'wow', gaze: [0.6, 0.6], act: { mouth: 'gasp' } },
       wow: { xp: 'wow', gaze: [-0.8, 0.2], act: { mouth: 'gasp' } },
       peer: { xp: 'happy', gaze: [1, -0.1], act: { mouth: 'part' } },
+      rub: { xp: 'happy', gaze: [-1, 0.9], act: { mouth: 'smile' } },
       ...Object.fromEntries([0, 1, 2, 3].map((k) => [`dz${k}`, { xp: 'wow', gaze: [Math.cos(k * 1.57) * 0.8, Math.sin(k * 1.57) * 0.6], act: { mouth: 'part', lids: { l: [0.45, 0.45], r: [0.45, 0.45], arch: 0.6 } } }])),
     },
-    mood: [[0, 'proud'], [T.back + 0.5, 'game'], [T.slam - 0.02, 'push'], [T.bounce, 'oops'], [T.up - 0.1, 'game'], [T.lean + 0.2, 'push'], [T.fall - 0.02, 'oops'], [T.see - 0.04, 'peer'], [T.hop - 0.02, 'oops'], [T.over + 0.1, 'wow'], [T.ride + 0.3, 'oops'], ...Array.from({ length: 9 }, (_, k): [number, string] => [T.dizzy - 0.1 + k * 0.12, `dz${k % 4}`]), [T.hug - 0.1, 'bliss'], [T.land, 'proud'], [T.end, 'proud']],
-    hands: [[[0, 'cup'], [T.back, 'open'], [T.slam - 0.1, 'fist'], [T.bounce, 'flat'], [T.up + 0.1, 'open'], [T.lean, 'flat'], [T.fall, 'open'], [T.hug - 0.1, 'cup'], [T.land, 'cup']], [[0, 'open'], [T.slam - 0.1, 'fist'], [T.bounce, 'flat'], [T.up + 0.1, 'open'], [T.lean, 'flat'], [T.fall, 'open'], [T.hug - 0.1, 'cup'], [T.land, 'open']]],
+    mood: [[0, 'proud'], [T.proud + 0.06, 'rub'], [T.proud + 0.86, 'proud'], [T.back + 0.5, 'game'], [T.slam - 0.02, 'push'], [T.bounce, 'oops'], [T.up - 0.1, 'game'], [T.lean + 0.2, 'push'], [T.fall - 0.02, 'oops'], [T.see - 0.04, 'peer'], [T.hop - 0.02, 'oops'], [T.over + 0.1, 'wow'], [T.ride + 0.3, 'oops'], [T.ride + WOB + 0.5, 'proud'], [T.ride + WOB + 0.86, 'oops'], ...Array.from({ length: 9 }, (_, k): [number, string] => [T.dizzy - 0.1 + k * 0.12, `dz${k % 4}`]), [T.hug - 0.1, 'bliss'], [T.land, 'proud'], [T.end, 'proud']],
+    hands: [[[0, 'cup'], [T.proud + 0.06, 'fist'], [T.proud + 0.86, 'cup'], [T.back, 'open'], [T.slam - 0.1, 'fist'], [T.bounce, 'flat'], [T.up + 0.1, 'open'], [T.lean, 'flat'], [T.fall, 'open'], [T.hug - 0.1, 'cup'], [T.land, 'cup']], [[0, 'open'], [T.slam - 0.1, 'fist'], [T.bounce, 'flat'], [T.up + 0.1, 'open'], [T.lean, 'flat'], [T.fall, 'open'], [T.hug - 0.1, 'cup'], [T.land, 'open']]],
     play({ t, C }) {
       t %= T.end; C.go += (C.ride ?? 0) * qxAt(t) + camAt(t);
       // (arms wheeling opposite ways on top: four whole turns, easing in and out, so they end where they began)
-      const u = Math.min(1, Math.max(0, (t - T.ride) / (T.stop - T.ride))), w = 1440 * (u - Math.sin(2 * Math.PI * u) / (2 * Math.PI));
+      const W0 = T.ride + WOB, W1 = T.stop - WOB, e = Math.max(0, Math.min(t, W0) - T.ride) + Math.max(0, Math.min(t, T.stop) - W1), u = Math.min(1, e / (T.stop - T.ride - (W1 - W0))), w = 1440 * (u - Math.sin(2 * Math.PI * u) / (2 * Math.PI));
       C.a0 += w; C.b0 += w; C.a1 -= w; C.b1 -= w;
     },
     own(q: Now) {
-      const { P, C } = q, t = q.t % T.end; q.p.hem = hemAt(t);
+      const { P, C } = q, t = q.t % T.end; q.p.hem = hemAt(t); q.p.rag = t > T.proud + 0.1 && t < T.proud + 0.84 ? 1 : 0; q.p.shine = t > T.proud + 0.6 && t < T.proud + 0.68 ? 1 : t >= T.proud + 0.68 && t < T.proud + 0.86 ? 2 : 0;
       const qx = qxAt(t);
       C.qx = qx; const cx = PC[0] + qx + camAt(t); P.pearlB = mat(turned(0), [cx, PC[1], 0]); P.swirlB = mat(turned((-qx / R) * (180 / Math.PI)), [cx, PC[1], 0]);
     },
