@@ -564,7 +564,9 @@ async function wardrobePage(tp: Taps, L: Look): Promise<Built> {
     tx(mpt('mp.wardrobeText'), 15, L.muted, { lh: 22, ta: 'c' }),
     colN({ ...bb, minH: 50, p: [13, 18, 13, 18], r: bb.r ?? 16, al: 'c', jc: 'c', tap: dress, label: mpt('mp.wardrobeGo') },
       row({ gap: 8, fit: true }, img(shirtK, 20), tx(mpt('mp.wardrobeGo'), 17, '#ffffffff', { wt: 900 }))));
-  return { top, body: colN({ gap: 14, p: [6, 16, 120, 16] }, waiting, hero, ...(warm ? [] : await collection(tp, L, ids, openChest))) };
+  // The living costumes have their own collection: its door sits right under the wardrobe (owner 2026-12-26).
+  const csDoor = warm ? null : await import('./costumes').then((m) => m.costumeDoor(tp, L));
+  return { top, body: colN({ gap: 14, p: [6, 16, 120, 16] }, waiting, hero, csDoor, ...(warm ? [] : await collection(tp, L, ids, openChest))) };
 }
 
 /** The wardrobe as a collection (owner 2026-12-24, "screens that show off and sell looks"; costume rulebook: a collection

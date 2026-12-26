@@ -347,6 +347,8 @@ export function openShopNative(c: ShopCtx) {
       colN({ grow: 1, gap: 4 }, row({ gap: 8, al: 'c' }, devotedTag(dvA), isDevoted() ? tx('✓', 14, DV_GOLD, { wt: 900 }) : null),
         tx(dvt('dv.pLook'), 15, '#ffffffff', { wt: 900, lh: 20 })),
       tx('›', 26, '#ccffffff', { wt: 900 }));
+    // The living costumes (owner 2026-12-26: shown where people look for things to get, not only in the wardrobe).
+    const csRow = tab === 'featured' ? await import('./costumes').then((m) => m.costumeDoor(tp, L)) : null;
     const lines = [
       lamp ? tx(`${rt(`rk.lamp${lamp}` as RankKey)} · ${nextLamp === null ? sht('sh.lampTop') : sht('sh.lampNext', { n: num(nextLamp) })}`, 13, L.muted, { ta: 'c', wt: 800 }) : null,
       o.giftTo ? row({ gap: 6, p: [6, 10, 6, 10], r: 12, bg: L.card, bd: [1.5, L.line] }, img(giftK, 18), tx(sht('sh.giftMode', { name: o.giftTo.name }), 13, L.text, { wt: 900 })) : null,
@@ -361,7 +363,7 @@ export function openShopNative(c: ShopCtx) {
     more = false;
     est = 248 + 62 + (tab === 'featured' ? 1100 : 0);
     const kids: N[] = [
-      ...(tab === 'featured' ? [dvRow, colN({ gap: 12 }, ...featured(tp, starK, { trophy: trophyK, lamp: lampS, lamp30, moon: moonK }))] : []),
+      ...(tab === 'featured' ? [...(csRow ? [csRow] : []), dvRow, colN({ gap: 12 }, ...featured(tp, starK, { trophy: trophyK, lamp: lampS, lamp30, moon: moonK }))] : []),
       ...secs.slice(from).flatMap((sec) => {
         const l = by(sec), cols = sec === 'power' ? 1 : 3;
         if (!l.length) return [];
