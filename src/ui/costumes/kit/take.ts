@@ -28,7 +28,27 @@ export function filmOf(w: Worn): Film {
   const jump: number[] = [], flat = rows[0].length - R.params.length + R.params.indexOf('flat'); if (R.params.includes('flat')) rows.forEach((r, i) => { const v = Math.round(r[flat]); if (jump[jump.length - 1] !== v) jump.push(i, v); });
   const rides = (f: (p: Part) => boolean) => parts.flatMap((p, i) => (p.kind === 'form' || f(p) ? [i] : [])), middles = about(parts, R.bones); let o = R.bones * 8;
   const things: Thing[] = [...Array.from({ length: R.bones }, (_, k) => ({ o: k * 8, n: 8, mine: rides((p) => p.kind === 'skin' && p.bone.some((q, j) => q === k && p.share[j] > 0)) })), ...R.lines.map(([k, m]) => { o += m * 2; return { o: o - m * 2, n: m * 2, mine: rides((p) => p.kind === 'strip' && p.line === k) }; })];
-  still(rows, things, shown); return keep({ ...R, rows }, moments(rows, back, things, middles, shown), { fps, back, jumps: jump.length ? { flat: jump } : {}, about: middles }, spans);
+  still(rows, things, shown); const at = moments(rows, back, things, middles, shown);
+  return keep({ ...R, rows }, at, { fps, back, jumps: { ...(jump.length ? { flat: jump } : {}), ...leaps({ ...R, rows }, parts, at, back, shown) }, about: middles }, spans);
+}
+/** The params that leap somewhere (a drawing gone at once and another there, a shape changed on a blink) where the way between two moments
+ *  would show it half gone for a picture or two: they are kept tick by tick. */
+function leaps({ params, rows }: Rows, parts: Part[], at: number[], back: number, on: (part: number, i: number) => boolean) {
+  const first = rows[0].length - params.length, end = rows.length, m = at.length, r = at.indexOf(back), w = [0, 0, 0, 0], o: Record<string, number[]> = {};
+  // (how far a whole step of it carries a point, in units; how solid a part is counts 20, so it is never 15 hundredths off)
+  const far = new Map<string, [number, number][]>(), ask = (k: string, i: number, u: number) => far.set(k, [...(far.get(k) ?? []), [i, u]]), most = (a: ArrayLike<number>, b?: ArrayLike<number>) => { let v = 0; for (let j = 0; j < a.length; j++) v = Math.max(v, Math.abs(a[j] - (b ? b[j] : 0))); return v; };
+  parts.forEach((p, i) => {
+    if (p.fade) ask(p.fade, i, 20); if (p.kind === 'form') return; for (const q of p.morph ?? []) ask(q.by, i, most(q.d));
+    if (p.kind === 'skin' && p.keys) { const { by, at: t, rest } = p.keys; ask(by, i, Math.max(...rest.map((q, k) => (k ? most(q, rest[k - 1]) / Math.abs(t[k] - t[k - 1]) : 0)))); }
+  });
+  const of = (k: number) => (k < 0 ? (r ? 0 : m - 1) : k < m ? k : k - m + r), gap = (k: number) => (at[k + 1] ?? end) - at[k];
+  for (const [name, asked] of far) {
+    const c = first + params.indexOf(name); if (c < first || name === 'flat') continue; const off = new Float32Array(end);
+    for (let i = 0; i < m; i++) { const z = of(i - 1), y = of(i + 1), e = of(i + 2); for (let t = 1; t < gap(i); t++) { weigh(t, gap(i), i || !r ? gap(z) : 0, gap(y), w); off[at[i] + t] = Math.abs(rows[at[z]][c] * w[0] + rows[at[i]][c] * w[1] + rows[at[y]][c] * w[2] + rows[at[e]][c] * w[3] - rows[at[i] + t][c]); } }
+    if (!asked.some(([i, u]) => off.some((v, t) => v * u > FAR && on(i, t)))) continue;
+    const L: number[] = []; for (let t = 0; t < end; t++) { const v = Math.round(rows[t][c] * 128) / 128; if (L[L.length - 1] !== v) L.push(t, v); } o[name] = L;
+  }
+  return o;
 }
 /** What nobody sees waits where it was last seen, or where it is seen next: out of sight it may be a thousand away, and the way between
  *  two moments would carry it across the picture. `on`: whether a part shows at a tick. */

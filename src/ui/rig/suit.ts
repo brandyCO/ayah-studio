@@ -29,7 +29,7 @@ function trim(parts: Part[], film: Film) {
   let o = h.bones * 8; const L: FilmHead['lines'] = []; for (const [k, n] of h.lines) { if (lines.has(k)) { L.push([k, n]); for (let j = 0; j < n * 2; j++) keep.push(o + j); } o += n * 2; }
   const P: string[] = [], fine: number[] = []; h.params.forEach((k, j) => { if (params.has(k)) { P.push(k); fine.push(h.fine[j]); keep.push(o + j); } });
   const n = h.gaps.length, d = new Int16Array(keep.length * n); keep.forEach((c, i) => d.set(film.d.subarray(c * n, (c + 1) * n), i * n));
-  return { bone: new Map(B.map((b, i) => [b, i])), film: { head: { ...h, bones: B.length, about: B.map((b) => h.about[b]), lines: L, params: P, fine }, d, on: film.on } as Film };
+  return { bone: new Map(B.map((b, i) => [b, i])), film: { head: { ...h, jumps: Object.fromEntries(Object.entries(h.jumps).filter(([k]) => params.has(k))), bones: B.length, about: B.map((b) => h.about[b]), lines: L, params: P, fine }, d, on: film.on } as Film };
 }
 
 /** Every drawing of a costume once, in the order a file keeps them, with the part it is first seen on. */
@@ -41,7 +41,7 @@ export async function write(head: SuitHead, all: Part[], whole: Film, art: Uint8
   const { bone, film } = trim(all, whole), pics = pictures(all), shorts: number[] = [], bytes: number[] = [], pic = (p: Pic) => pics.findIndex((q) => q.pic.svg === p.svg);
   const run = (a: ArrayLike<number>, step: number): Run => { let most = 1e-6; for (let i = 0; i < a.length; i++) most = Math.max(most, Math.abs(a[i])); const q = most / 16000, at = shorts.length, v = Array.from(a, (x) => Math.round(x / q)); v.forEach((x, i) => shorts.push(x - (i < step ? 0 : v[i - step]))); return { at, n: v.length, q, step }; };
   // (what nobody ever sets moves nothing: such a shape stays out; anything else that asks for it is a mistake in the costume)
-  const known = new Set(film.head.params), ask = (part: string, by?: string) => { if (by && !known.has(by)) throw new Error(`${part}: nobody sets ${by}`); };
+  const known = new Set([...film.head.params, ...Object.keys(film.head.jumps)]), ask = (part: string, by?: string) => { if (by && !known.has(by)) throw new Error(`${part}: nobody sets ${by}`); };
   const parts = all.map((p, i): Said => {
     if (p.kind === 'form') throw new Error(p.name);
     ask(p.name, p.fade); if (p.kind === 'skin') ask(p.name, p.keys?.by); else ask(p.name, p.shade?.on);
