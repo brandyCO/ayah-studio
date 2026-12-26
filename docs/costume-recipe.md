@@ -1,7 +1,18 @@
 # Costume recipe
 
+> **Start with [costume-body.md](costume-body.md).** From 26 Dec 2026 a costume stands on one body with real joints: that page has the
+> order of work, the joints, the parts, the check and the scores, and its example to copy is `suits/plain.ts`, not the camel.
+>
+> **Still right here, read it:** 1 what sells it · 2 look before you draw · 6 acting · 8 mistakes · 10 the table and the stories already
+> told · 11 backgrounds · 13 the measuring stick · 17 two who play · 18.1, 18.2, 18.7 to 18.10 low and visited. Also `Hood`, `bareFace`, faces, chains and `stuff.ts`
+> (hair, fleece, metal, wood) in 4, 5 and 14.
+>
+> **Only for the finished costumes on the old body** (camel, the Kurdish four, horse, falconer, oryx and the others; nobody moves them over without the owner's
+> word): arms, hands, legs, stances and poses in 3, 4, 5, 14 and 16 (`k.arm`, `k.hand`, `legTube`, `reach`, `weight`, `step`, `costume.mjs pose` and `measure`), 12, 15, 18.3 to 18.6 and 18.11 to 18.14.
+
 How a costume is made, from the idea to the finished video, at the level of the approved camel (owner, 24 Dec 2026: "He is
-alive... Lock the standard up, Pokemon and not below"). The camel is the example to copy: `src/ui/costumes/suits/camel.ts`.
+alive... Lock the standard up, Pokemon and not below"). The camel's film stays the bar for charm and timing
+(`suits/camel.ts`); the example to copy is now `suits/plain.ts`.
 
 **Who changes what.** Everything under `src/ui/rig/`, `src/ui/costumes/kit/`, `costume3d.ts`, `common.ts`, `suitFace.ts`,
 `bench/rig.ts` and `scripts/costume.mjs` belongs to the thread "Make the first sellable costumes". Need something there, or
@@ -134,6 +145,8 @@ node scripts/costume.mjs sheet horse out.jpg 1.2,1.3,1.4 --k=4 --cols=3
 node scripts/costume.mjs look  horse out.jpg 0,1.5,3,4.2            # large, plain black, and 48 px
 node scripts/costume.mjs zoom  horse out.jpg 0 -40,90 0 30,110      # 9 times larger: time, then x,y of the picture
 node scripts/costume.mjs check horse                                # the loop, arm length, hands, edges, cost
+node scripts/costume.mjs joints plain                               # a body with real joints: what fails first (costume-body.md, 6)
+node scripts/costume.mjs frames out.jpg a.mp4 1,2 b.mp4 0.5,1       # moments out of films, one row a film
 node scripts/costume.mjs film  horse horse.mp4                      # 1080 x 1080, 60 fps
 ```
 On the page: `bench/rig.html?c=horse&live=1`. `&only=hood,face` or `&hide=floor` to find which piece is wrong.
@@ -175,7 +188,8 @@ Look at it next to the camel's film and your references, same size, and answer h
 - [ ] Every pose has its own line of action, its own face, and a hold; the hips carry the weight.
 - [ ] Eyes, then head, then body; ears, tail, tassels and hems all come after and settle.
 - [ ] The opening is one idea, clear without sound, and nobody else's.
-- [ ] `check` has no FAIL, and I looked at each LOOK line. Points under 11,000.
+- [ ] `check` has no FAIL, and I looked at each LOOK line. On the new body `joints` says "nothing fails" (its points are the lead's to thin; the old
+      bodies: under 11,000).
 - [ ] Twelve frames of mine beside twelve of the camel's: mine is not the weaker one. If it is, I know the weakest thing: fixed.
 
 Then: film it, put the MP4 in Automater `char-moments/sellable/`, say in your thread what it is in one line and what is
@@ -213,6 +227,12 @@ Two rows that are close are refused: the later one changes. (Changes asked for a
 | 24 | Malay | man | slim, short samping, folded tanjak | emerald, maroon gold | precise | the last fold will not stay, one tap, it does | the cloth folds itself in three snaps |
 | 25 | Pearl diver | man | lean, basket, rope and stone | navy, rope tan | suspense | holds his breath far too long | comes up from below on the rope |
 | 26 | Astronomer | woman | long still robe, the great brass disc | deep emerald, brass (navy only in the disc: the crescent has the navy hood) | quiet wonder | the star moves when she looks away | the disc opens like an eye and she looks through it |
+
+**Stories already told in the third round** (the column above is older; do not use one again, nor one close to it): the horse steals her apple; a butterfly lifts the
+oryx by its horns; the falcon leaves the glove and lands on his head; a sparrow on the tea tray; a sneeze blows the flowers off her scarf; she stands on her own long
+sleeve; a goat kid climbs the huge turban; the trunk steals the date he offers; the fennec hides, its ears give it away; a self-willed camera shows the hedgehog as a ball; the cactus
+hugs his balloon; a tiny palm copies him and outgrows him; her crown points at a lost seed; the pot steals the dipper back; a huge night blanket and a naughty plush star; the pearl rolls back at him; a
+kite; incense smoke plays like a cat; the shy pattern of her dress; a kitten hunts the light her disc throws; a heap of snow that is a lamb. Kept for the lion: his own tail.
 
 The same feeling twice is fine only if outline, colour, joke and opening all differ. Four greens (8, 13, 18, 19), three dark blues
 (15, 25, 26) and three golds (5, 11, 16) have to be told apart at 48 px side by side; the threads that own them check that.
@@ -489,119 +509,6 @@ What made those two films work, and belongs in every scene where something else 
 13. **When a foot flies up**, the knee turns as one and only the thigh's root stays; blending across the leg's width tears its edge.
 14. **A seat is two different legs**, never a matching pair of knees: one knee up with its shoe flat in front, the other leg stretched to the side with its sole to us (`sitLegs`, `sitAt`). Test it as a black shape and at phone size: count two legs and two shoes.
 
-## 19. The body under every costume: real joints, and the check that fails a broken one
+## 19. The body under every costume
 
-Owner, 25 Dec: "Bones wrists and knees and foot human mechanics… Did you study how each bone in a human body works and used that
-in design accordingly?" Before this section the answer was no: arms and legs were bent like hoses and nothing failed them.
-
-**What each joint does** (degrees; `LIMIT` in `kit/body3.ts` holds the numbers, a little inside the real ones):
-
-| Joint | Bends | What it does as he moves |
-|---|---|---|
-| Shoulder | up 180, back 50 | the blade comes along after the first 30°, about 1 part for 2 of the arm; walking it swings about 20 forwards, 25 back |
-| Elbow | 0–145, one way only | never quite straight at rest; bends more as the arm comes forwards; its point stands out behind |
-| Forearm | turns about 80 each way | the palm turns from here, never from the elbow |
-| Wrist | 70 in, 70 back; 20 to the thumb, 30 to the little finger | everyday work stays within 40; a fast forearm leaves the hand behind by up to 80 |
-| Fingers | 0–90 at each knuckle | hanging, each is bent a little more than the one before; the wrist bent back closes them, bent in opens them |
-| Hip | up 110, back 28 | its side sinks when that leg leaves the floor; turns with the leg that goes forwards, the chest the other way |
-| Knee | 0–148, one way only | gives as the foot takes the load (15–20), folds to 60 as the leg swings; springing up it straightens after the hip |
-| Ankle | up 20, down 45 | toes up before the heel lands, 20 down as he pushes off; the last to straighten in a jump |
-| Toes | up 60 | bend back while the heel lifts: 40 walking, 58 on tiptoe |
-
-**Order.** Going out, a movement runs from the hips to the chest, the shoulder, the elbow, the wrist, the fingers. Measured on official
-Brawl Stars clips (30 pictures a second, for study only): one to two pictures (33–66 ms) from each joint to the next, the hand
-70–80° behind the forearm in a fast arm, the fingers open last. Eyes and head go before all of it. In `Play.lag`: chest 0.02–0.03,
-shoulder 0.04, elbow 0.075, forearm 0.1, wrist 0.11, fingers 0.13–0.16; the wrist's and fingers' own springs add the rest.
-
-**Feet.** Walking: heel, sole, ball, toes; the other heel lands before these toes leave. From a jump: ball, then heel, one foot
-two pictures before the other. A foot on the floor never slides. Turned to us, the sole shows only while the toes are up.
-
-**Drawing** (their hands and small parts, measured the same way): a narrow upper arm, a forearm and hand that are large; a corner at
-the elbow; the hand nearly always 20–45° off the forearm's line; fingers in groups, the forefinger apart; one line round the whole
-hand, only shade between the fingers; one leg straight and one bent; shoes turned out two different ways; hips tilted against the
-shoulders. Our own designs, never theirs.
-
-**Standing and changing pose** (what made the first plain man look like a doll):
-- One leg carries him. Its hip goes UP and out, the other side of the hips drops, the shoulders lean back over the standing leg, the
-  free leg rests with its foot turned out. Mind the sign: `list` above 0 lowers the RIGHT side of the picture. So on the screen-left leg:
-  `px` below 0, `list` above 0, `side` below 0; on the screen-right leg the other way round.
-- The weight goes over first, only then does the free foot leave the floor; nothing starts with a hand.
-- A crouch is hips back and low, chest folded over the knees, both arms far behind, seen three-quarter; from the front it is only a tilt.
-- In the air the arms and legs are never the same on both sides: one arm high, one low, one knee drawn up and turned out.
-- A nod starts at the chest; the whole head comes down and the chin meets the chest. Turned to the side, the neck is under the ear.
-- A hold keeps moving: the body answers every wave of the hand, the head tilts with it, he blinks as he changes pose.
-
-**Hidden jerks** (no still shows them, the eye feels them): `joints` measures for every place how much its speeding up changes from one
-sixtieth to the next. What made them: hips asked higher than the legs reach (the top of a push-off is where the legs are long, `TOP`), a
-foot that belongs to the floor in one picture and to the leg in the next, a knee that locks straight and snaps loose, a heel that rises past
-the point where rising still helps. Arms that throw him up start while he is still going down and are high as his toes leave.
-
-**A walk's arms hang.** They swing from the shoulder, about 20 degrees forward and 30 back, elbow a little more bent in front, the hand
-loose; the pose he ends in comes in only as he stops. **A nod** comes from the chest and the neck: `hp` up to 27 on today's head brings the
-chin to the chest without touching the face. No half or shut lids on the man (they read as annoyed): eyes open, or smiling shut.
-
-**Drawing the arm and the hand:** the upper arm grows out of the sleeve's opening (a flat disc that fills it, dark inside, a thin cuff), never
-a ball in a tube. A forearm that points at us is a stub: turn the arm until its length shows. Between fingers a thin, lighter line (`fine`),
-round the hand the full one. A hanging hand has its fingers half curled and its thumb apart. A fist on the hip presses on the cloth.
-
-**How to use it** (`suits/plain.ts` is the plain man and the example):
-- `Body3(plan, holds?, swing?)` = the bones. `plan` = where the feet stand, `steps`, `hops`; `stroll({ at, each, stride, way, steps, end })`
-  writes a walk that ends on the feet you give. The hips go no higher than the legs let them; heels lift by themselves.
-- `put(C, hand, { at, on, elbow, palm, fingers, grip })` = the arm for a hand at a place: say where the elbow points, where the palm looks
-  and where the fingers go. `GRIPS`: ease, open, soft, fist, thumb, point, hip, half, shut. A costume sets `solid`, `real`, `own: Body3.own`.
-- `Clay`, `arm`, `leg`, `hand` in `kit/bodyArt.ts` = the solids (eggs on bones under one skin) that draw it from any side.
-- A foot that only helps him balance has its heel up with `tips`; a step from a hop's `off` to its `on` moves a foot in the air. A lump with
-  `wall: true` (the shirt) keeps the line of a knee that comes up in front of it closed there, and only there.
-- Cloth answers the body: `shirtFolds()` (bodyArt.ts) puts two short folds on the side he bends to and one under a lifted arm. A fold starts in
-  the outline or at the hand that pins the cloth, bends once and runs out thin (a stroke that floats on the cloth reads as a scratch); it
-  comes by growing thicker (`mark.grows`), and is only there while his front looks at us.
-- The feet's shades never lie on each other (a dark spot between his feet) and are gone when he is in the air: only the wide one stays.
-- `node scripts/costume.mjs joints ID` fails: an angle past its limit, a bone that changes length, a knee to the back, a sliding foot, a
-  landing on the wrong part of the foot, a hand that moves together with its arm, his weight beside his feet, hanging in the air.
-
-**Off his feet, on a thing that moves** (`world/pearldiver4.ts` is the example: heaves, falls, lies, gets up, jumps on a rolling pearl):
-- *Getting up from his back*: legs up first (the wind-up), then the chin, then the back; the legs come down as the back comes up, and both arms
-  are thrown forward: only they and the head bring his weight over his feet. A trunk that rises with the head still hanging back falls over.
-- *A push*: gather, push, sag, gather deeper, push. The heavy thing starts late, stops late, and he gives way before it does. Heels in front, back
-  slanting, one hand on it, the other pressing on his own knee.
-- *Going down onto a round thing*: hands first, then the feet slip out behind him, then the belly. If he drops with his feet planted the knees fold
-  past what a knee can.
-- *Landing on something that moves*: one foot first, under his hips, the other already on its way. Two feet at once tear. Each foot travels in the
-  air to the spot it will have on the thing; it is lifted at the thing's own speed and comes down already drawing back.
-- *A free foot* (`ok`, `ox oy oz`, `oa ob oc`, from `kick(C, i, {at, toes, sole})`): give its place while the floor still has it, then go over (`freed()`).
-- *After an effort he is out of breath*: `C.pant` heaves chest and belly on top of `breaths`. A man on his back with shut eyes and a shut mouth looks
-  lifeless.
-- *Arms in the air* are never level beside both ears (that is the start of a prayer): one high, one low, and wide.
-- Parts: `Step.slide` (slips on purpose), `Step.keep` (stands on the heel), `Hop.rise` (lands higher), `Hop.toes`, `Plan.over` with `Foot.up`, `pitch` and
-  `mark` (which spot of the moving thing it stands on, so the check can see it slide), `holds` with a moving place, `film.cam` (the camera
-  steps back), `Dangle` (rope ends, laces: they hang by weight and lie on what is under them), `Dust` (flat sand clouds; no fading, they are eaten away).
-- Drawing: `bridge: 'always'` = no line between two parts, `behind` / `against.from` = who lies on whom, a hull's `side`, `from`, `tell` = a detail that
-  only shows from its own side. A form holds at most 65,535 points.
-- The limits for a hidden jerk hold for a jump and a run too: when film 1 went over them (hips 6 of 4, knees 20 of 14) the cause was a run of nine
-  steps a second and a push too short, not the limits. Slow the thing down or spread the effort; never raise a limit.
-- **Two efforts, not one long one.** First a small push that expects it to work, a stop and a puzzled look; then a new, wider base and
-  everything he has: the lean gets deeper all the way, the thighs tremble (a few degrees, fast, `strain`), the thing gives late and little.
-- **As a support gives**, the feet slide on forwards (not in under him) and the hips drop in a beat of their own (`without(pose, 'py')`),
-  or the front foot pulls them down in one step.
-- **What rolls away comes back** and knocks at him: that is why he has to jump. Whatever he jumps on must be moving, for a reason we saw.
-- **A run on a ball** is five or six steps a second, stride about a third of the ball's width, hips behind the feet, chest over them; every
-  lean another size (40, 31, 44, 27), the far arm working in front, the near one behind his back (in front it covers his face). Then
-  one second in which he believes he has it, and only then the teeter.
-- **`Hop.spring`** (1.3; 2 = an even push) takes the jerk out of a high jump: the push lasts as long as his legs are bending open, his toes
-  roll up faster and faster, and the landing rolls down in 0.12 s.
-- **A palm on a round thing** lies on its top edge, fingers along the curve, a small dark contact shade under it. On its side it hovers.
-- **The hand that flies up** opens 0.2 s before it goes: a fist on its way shows a thumbs up for two frames, and a still will catch it.
-- **Everything stays in the picture**, also what rolls away: `check` says at which moments something touches the frame.
-
-**Cloth, few and large** (`pearldiver4.ts`): a fold = a broad wedge in the cloth's shade with one thin dark edge, thickest where the cloth is
-held, running out to nothing. Gathers stand on the rope, uneven in height and slant, and go on under it; an arm lifted past 56 degrees draws one
-long fold from under it across the chest (`tug0`, `tug1`). The shade side is a third of him, not a thin band (`a: 0.27`). Wet = the same cloth
-darker up to a slanting edge (`rolledLeg({ wet })`), weave = pairs of short threads in four places (`weave`), nowhere else.
-
-**Points.** `form()` gives each skin only as many as its size asks for (`SLIP`, an eighth of a pixel at 1080), less inside the outline: ask for
-`n` freely, it is only a ceiling. The diver went from 99,149 to 80,309 with the same picture. A costume in the app is laid from its pack.
-
-Sources: normal ranges, PMC9218764 table T1; Physio-pedia "Range of Motion Normative Values"; CDC study of 674 people
-(stacks.cdc.gov/view/cdc/153156); wrist in everyday tasks, Ryu 1991; blade and arm, PMC3377910; wrist and fingers,
-en.wikipedia.org/wiki/Tenodesis_grasp; walking, PMC1947956 and PMC555760; toes, link.springer.com 1757-1146-6-24; jumping, PMC6694595;
-arm swing and reaching, Lacquaniti and Soechting 1982; "successive breaking of joints", Art Babbitt in Richard Williams, The Animator's Survival Kit.
+Moved to a page of its own: **[costume-body.md](costume-body.md)** (the joints with their sources, the parts, the check, the scores).

@@ -12,7 +12,7 @@
 //   ax0 ay0 az0  the upper arm; el0 the elbow; fr0 the forearm rolled (palm forward above 0); wf0 wd0 the wrist bent to the palm, to the thumb; sg0 the shoulder pulled up
 //   k01 k02 k03 k04  each finger closed (0..1, the forefinger first); sp0 apart; to0 tp0 tk0 the thumb out, across the palm, bent; hold0 the hand on its place (`Hold`)
 //   kn0  the knee out; ok0 the foot is his own to place (`kick`), ox0 oy0 oz0 its ankle from the hip, oa0 ob0 oc0 how it is turned; and 1 for his left
-import type { Now, Pose } from './build';
+import type { Now, Play, Pose } from './build';
 import { mat, type Mat, type V3, expR, logR } from '../../rig/skeleton';
 import { D, mix, mul, soft, turned } from './frame';
 
@@ -79,12 +79,17 @@ export function put(C: Record<string, number>, i: 0 | 1, q: Put): Pose {
 const ofArm = (k: string) => /^((ax|ay|az|el|fr|wf|wd|sg|hold|sp|to|tp|tk)[01]|k[01][1-4])$/.test(k);
 export const armsOf = (o: Pose, i?: 0 | 1): Pose => Object.fromEntries(Object.entries(o).filter(([k]) => ofArm(k) && (i === undefined || k.replace(/^k(\d)\d$/, 'k$1').endsWith(`${i}`))));
 export const trunkOf = (o: Pose): Pose => Object.fromEntries(Object.entries(o).filter(([k]) => !ofArm(k)));
+export const legsOf = (o: Pose): Pose => Object.fromEntries(Object.entries(o).filter(([k]) => /^o[kxyzabc][01]$/.test(k)));
+/** The pose without one of its channels: a move of the hips that must not touch `py` while a hop has it. */
+export function without(o: Pose, k: string): Pose { const q = { ...o }; delete q[k]; return q; }
 
 /** A foot put somewhere of its own (in the air, on his other leg): its ankle in the picture's space, where its toes point, what its sole looks at. `free` 0 gives it back to the plan. */
 export function kick(C: Record<string, number>, i: 0 | 1, q: { at: V3; toes: V3; sole: V3; free?: number }): Pose {
   const H = spot(trunk(C).hips, [SIDE[i] * SIZE.hip, 2, 0]), d = less(q.at, H), y = unit(plus(q.sole, unit(q.toes), -dot(q.sole, unit(q.toes)))), z = unit(q.toes), x = cross(y, z), r = logR(mat([x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]], [0, 0, 0]));
   return { [`ok${i}`]: q.free ?? 1, [`ox${i}`]: d[0], [`oy${i}`]: d[1], [`oz${i}`]: d[2], [`oa${i}`]: r[0] / D, [`ob${i}`]: r[1] / D, [`oc${i}`]: r[2] / D };
 }
+/** The beats that take his feet from the floor to where `to` has them (made with `kick`), from `t` on for `dt` seconds: their place is set while the floor still holds them, then they go over. */
+export function freed(t: number, dt: number, to: Pose): Play['beats'] { const { ok0, ok1, ...place } = legsOf(to); return [{ at: t - 0.03, in: 0.01, feel: 'soft', to: place }, { at: t, in: dt, feel: 'soft', to: { ok0, ok1 } }]; }
 
 // ---------- the feet: a plan of steps, so a foot that stands never slides
 /** Foot `i` leaves the floor at `up` and is down again at `down`: at (x, z), its toes turned `yaw` (as the picture sees it, 0 at us). */

@@ -3,7 +3,7 @@
 // It is his. It is too big for anyone, and it is his.
 import { Lathe, View, fill, inside, line, mass, oval, poly, shift, type Tone } from '../../costume3d';
 import { HEAD, acting, mouthAt, type Costume, type Play, type Pose } from '../kit/build';
-import { Body3, LAG, GROUND, armsOf, grip, hopTimes, kick, put, trunkOf, type Foot, type Hold, type Hop, type Plan, type Put } from '../kit/body3';
+import { Body3, LAG, GROUND, armsOf, freed, grip, hopTimes, kick, put, trunkOf, without, type Foot, type Hold, type Hop, type Plan, type Put } from '../kit/body3';
 import { arrive } from '../../rig/act';
 import { Dust } from '../kit/dust';
 import { Dangle } from '../kit/dangle';
@@ -58,7 +58,6 @@ const pearlShadow = () => `<ellipse cx="${n(PC[0] + 6)}" cy="${n(PC[1] + R + 2)}
 // ---------- his poses
 /** The loop, and its moments: the pearl gives, it is back and knocks at his head, he crouches for the jump. */
 const LOOP = 11.4, GIVE = 3.62, KNOCK = 5.06, CROUCH = 5.85;
-const legsOf = (o: Pose): Pose => Object.fromEntries(Object.entries(o).filter(([k]) => /^o[kxyzabc][01]$/.test(k)));
 const base = Body3.base({ face: -14 }), at = (o: Pose, ...h: [Put?, Put?]): Pose => { const C = { px: 0, py: 0, ...base, ...o } as Record<string, number>; return { ...o, ...(h[0] ? put(C, 0, h[0]) : {}), ...(h[1] ? put(C, 1, h[1]) : {}) }; };
 /** ... and with feet of their own to place. */
 const legs = (o: Pose, ...f: [Parameters<typeof kick>[2]?, Parameters<typeof kick>[2]?]): Pose => { const C = { px: 0, py: 0, ...base, ...o } as Record<string, number>; return { ...o, ...(f[0] ? kick(C, 0, f[0]) : { ok0: 0 }), ...(f[1] ? kick(C, 1, f[1]) : { ok1: 0 }) }; };
@@ -176,10 +175,6 @@ const BEATS: Play['beats'] = [
   // (down its side, toes first, and he stands there as if nothing had been)
   all(DOWN - 0.12, 0.2, { cheek: 0, hr: -40, hy: -16, hh: 0, hx: 6 }), all(DOWN, DOWNIN, { ...trunkOf(M.slid), hr: -6, hy: -8, hx: 0 }), all(DOWN, 0.4, armsOf(M.slid)), all(DOWN + 0.26, 0.2, { ok0: 0 }), all(DOWN + 0.36, 0.2, { ok1: 0 }),
   all(DOWN + 0.62, 0.36, trunkOf(HOME)), all(DOWN + 0.68, 0.34, armsOf(HOME), P)];
-/** A pose without one of its channels (that one has a beat of its own). */
-function without(o: Pose, k: string): Pose { const q = { ...o }; delete q[k]; return q; }
-/** A foot let go of the floor: its place in the air is set while the floor still has it, then he goes from the one to the other. */
-function freed(t: number, dt: number, to: Pose): Play['beats'] { const { ok0, ok1, ...place } = legsOf(to); return [all(t - 0.03, 0.01, place), all(t, dt, { ok0, ok1 })]; }
 /** The poses between the great ones. */
 function moves() {
   const N = (n: V3, X = -118): Put => ({ on: 'world', at: onPearl(X, ...n, 5), elbow: [-0.5, -0.8, 0.9], palm: [-n[0], -n[1], -n[2]], fingers: [-0.35, 0.95, 0.2], grip: [0.02, 0, 0.02, 0.06, 1.5, 62, 4, 2] }), push = N(n3(0)), low = N(n3(1));
