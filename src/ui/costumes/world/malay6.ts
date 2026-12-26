@@ -229,27 +229,34 @@ const FLY: Pose = { ...YANK, a0: 226, b0: 228, u0: 56, f0: 48, a1: 230, b1: 228,
 /** Wins a bit: one foot stamped back, chest up, a grin. */
 const WIN: Pose = { ...DIG, px: -26, py: 26, roll: 22, x0: -150, x1: -30, heel1: -10, hy: -6, hr: 4 };
 /** Heels slip forward again. */
+/** He climbs the line hand over hand: near hand reaching far out, far fist pulled in to the chest, body hauled up. */
+const CLIMB_A: Pose = { ...DIG, a0: 214, b0: 222, u0: 66, f0: 58, a1: 176, b1: 206, u1: 48, f1: 28, px: -40, py: 14, roll: 18, bend: 6, tall: 0.97, x0: -150, x1: -98, heel0: -40, heel1: -20, hy: -10, hr: 2 };
+/** ...then the other way round: the far hand reaches past, the near fist comes in, he rises higher. */
+const CLIMB_B: Pose = { ...DIG, a0: 168, b0: 210, u0: 46, f0: 28, a1: 210, b1: 220, u1: 66, f1: 60, px: -30, py: 0, roll: 10, bend: 2, tall: 1.02, x0: -138, x1: -80, heel0: -20, heel1: 10, y1: -10, hy: -4, hr: -6 };
 const SLIP: Pose = { ...DIG, px: -74, py: 42, roll: 34, x0: -196, x1: -150, heel0: -60, heel1: -54 };
 /** Up in a jolt: the rim hits his seat, legs and arms fly up. */
 const POP: Pose = { ...RIDE, a0: 200, b0: 214, a1: -66, b1: -90, py: -96, px: -110, x0: -220, x1: -190, y0: -96, y1: -106, roll: 4, lt0: 196, lt1: 214, ls0: 122, ls1: 136, hp: -4, hr: 6 };
 /** Tipped out: thrown forward, arms out. */
 const TIP: Pose = { ...SHOW, a0: 196, b0: 212, a1: -20, b1: -40, u1: 50, f1: 44, px: -120, py: -110, roll: -26, x0: -170, x1: -110, y0: -110, y1: -70, heel0: 20, heel1: 20, legK: 0, hy: 8, hr: 6 };
 /** Lands on one foot: knees give, the free arm swings out for balance, the other foot still up. */
+/** A rival's bow to the kite: free arm swept back, head and chest dipped towards it, a cheeky grin. */
+const WIPE: Pose = { ...SHOW, a0: 204, b0: 214, a1: -30, b1: -50, u1: 52, f1: 46, w1: 0, px: -70, py: 12, roll: -16, bend: -6, bend2: -10, tall: 0.95, x0: -150, x1: -30, y0: 0, y1: 0, heel0: -10, heel1: 30, hy: 18, hr: -22, hp: 16 };
 const LAND: Pose = { ...SHOW, a0: 186, b0: 206, a1: -10, b1: 10, u1: 52, f1: 46, px: -92, py: 16, roll: -8, tall: 0.98, bend: 4, x0: -128, x1: 18, y0: 0, y1: -14, heel0: 6, heel1: 40, hy: 10, hr: 14, hp: 0, legK: 0 };
 const T = { tug: 1.42, chuckle: 1.84, yank: 2.5, fly: 2.78, dig: 3.4, win: 3.95, slip: 4.45, slack: 4.95, fall: 5.12, bounce: 5.3, head: 5.48, scoop: 6.78, laugh: 6.98, rideOn: 7.1, rideOff: 8.9, tip: 8.95, land: 9.25, proud: 9.7, end: 10.6 };
 const KO = 0.6;
 const beats: Move[] = ([
   { at: -0.55, in: 0.25, feel: 'soft', to: { ...SHOW, b1: 210 } },
   { at: -0.3, in: 0.25, feel: 'soft', to: SHOW },
-  { at: 0.45, in: 0.2, feel: 'snap', to: DRAG },
+  { at: 0.15, in: 0.22, feel: 'snap', to: DRAG },
   { at: 0.95, in: 0.18, feel: 'snap', to: STEP },
   { at: T.tug, in: 0.16, feel: 'snap', to: TUG },
   { at: T.chuckle, in: 0.3, feel: 'soft', to: CHUCKLE },
   { at: T.yank, in: 0.22, feel: 'snap', to: YANK },
   { at: T.fly, in: 0.3, feel: 'soft', to: FLY },
   { at: T.dig, in: 0.22, feel: 'pop', to: DIG },
-  { at: T.win, in: 0.18, feel: 'pop', to: WIN },
-  { at: T.slip, in: 0.16, feel: 'snap', to: SLIP },
+  { at: T.win, in: 0.18, feel: 'pop', to: CLIMB_A },
+  { at: T.win + 0.34, in: 0.18, feel: 'pop', to: CLIMB_B },
+  { at: T.win + 0.68, in: 0.18, feel: 'pop', to: { ...CLIMB_A, py: -6, tall: 1.02, roll: 14 } },
   { at: T.fall, in: 0.18, feel: 'snap', to: SATB },
   { at: T.bounce, in: 0.12, feel: 'soft', to: BOUNCE },
   { at: T.bounce + 0.12, in: 0.14, feel: 'snap', to: SAT },
@@ -258,7 +265,9 @@ const beats: Move[] = ([
   { at: T.laugh, in: 0.3, feel: 'pop', to: RIDE },
   { at: T.tip, in: 0.22, feel: 'snap', to: TIP },
   { at: T.land, in: 0.14, feel: 'snap', to: LAND },
-  { at: T.proud, in: 0.4, feel: 'pop', to: SHOW },
+  { at: T.proud - 0.08, in: 0.2, feel: 'soft', to: WIPE },
+  { at: T.proud + 0.22, in: 0.24, feel: 'soft', to: { ...WIPE, a1: -16, b1: -30, hr: -30, py: 16, bend2: -14 } },
+  { at: T.proud + 0.5, in: 0.22, feel: 'pop', to: SHOW },
 ] as Move[]).map((m) => ({ ...m, at: m.at + KO }));
 type KK = [number, number, number, number, number, number, number];
 /** The kite's keys (loop seconds): x, y, tilt, wide, high, sag of the line. It acts first every time. */
@@ -267,7 +276,7 @@ const KEYS: KK[] = [A, [1.25, -292, -284, -4, 1, 1, 8], [1.33, -312, -308, -14, 
   [2.44, -330, -314, -28, 0.9, 1.08, 0], [2.8, -320, -520, -34, 0.9, 1.08, 0], [3.1, -330, -540, -30, 0.9, 1.08, 0], [3.42, -326, -274, -22, 0.9, 1.08, 0],
   [3.95, -310, -274, -18, 0.92, 1.06, 0], [4.45, -340, -264, -26, 0.9, 1.08, 0], [4.92, -336, -270, -24, 0.9, 1.08, 0],
   [5.02, -290, -244, 2, 1, 1, 34], [5.36, -250, -230, 26, 1, 1, 62], [5.9, -238, -242, 32, 1, 1, 62], [6.2, -150, -130, 60, 0.96, 1, 50],
-  [6.45, 40, 420, 20, 1, 1, 30], [6.62, -20, 300, 4, 1.1, 0.98, 10], [6.8, -60, -50, -8, 1.1, 0.98, 0], [7.1, -156, -138, -6, 1.1, 0.98, 0], [8.9, -156, -138, -6, 1.1, 0.98, 0],
+  [6.45, 40, 170, 20, 1, 1, 30], [6.62, -20, 120, 4, 1.1, 0.98, 10], [6.8, -60, -50, -8, 1.1, 0.98, 0], [7.1, -156, -138, -6, 1.1, 0.98, 0], [8.9, -156, -138, -6, 1.1, 0.98, 0],
   [9.1, -180, -200, 34, 1.05, 1, 4], [9.6, -260, -254, 4, 1, 1, 8], [10.0, -292, -284, -4, 1, 1, 8], [10.6, -292, -284, -4, 1, 1, 8]];
 const sm = (x: number) => { const c = Math.max(0, Math.min(1, x)); return c * c * (3 - 2 * c); };
 function kiteAt(t: number): number[] {
@@ -285,7 +294,7 @@ const wingBend = { by: 'bend', d: (q: V3): V3 => { const x = q[0] / (126 * S); r
 const tasselSwing = { by: 'tsw', d: (q: V3): V3 => { const d = Math.max(0, Math.min(1, (q[1] / S + 64) / 44)); return [d * d * 22 * Math.sign(q[0]), -d * 3, 0]; } };
 export const malay6: Costume = {
   id: 'malay6', who: { body: 0, skin: SKIN_I, hair: 1, beard: 0 }, stance: STANCE, heads: [0, 30], swaps: [15],
-  film: { bg: 'F4C9F0', at: [-140, -92], high: 700 },
+  film: { bg: 'F4C9F0', at: [-140, -78], high: 720 },
   own(F) { return { cap: { on: 'head', at: F.inHead([0, -40, 0])[0] }, peakB: { on: 'cap', at: F.inHead(HINGE)[0] }, kiteB: { on: 'world', at: [0, 0, 0] }, thB0: { on: 'world', at: [0, 0, 0] }, thB1: { on: 'world', at: [0, 0, 0] }, shB0: { on: 'world', at: [0, 0, 0] }, shB1: { on: 'world', at: [0, 0, 0] } }; },
   body(f, F, k) {
     const v = F.view, shade = headShade(f, v, F.pose, 2, 10), near = F.near, far = F.far, W: [number, number, number] = [21, 19, 17.5];
@@ -348,12 +357,12 @@ export const malay6: Costume = {
       puzzled: { xp: 'wow', gaze: [-1, -0.7] },
       laugh: { xp: 'happy', gaze: [0, -0.3], act: { mouth: 'cheer', lids: { l: [1, 1], r: [1, 1], arch: 1, shut: true } } },
     },
-    mood: ([[0, 'show'], [T.tug - 0.02, 'oop'], [T.chuckle, 'chuckle'], [T.yank - 0.12, 'show'], [T.yank - 0.04, 'yank'], [T.dig - 0.05, 'dig'], [T.win, 'grin'], [T.slip - 0.02, 'yank'], [T.slip + 0.2, 'dig'], [T.slack + 0.06, 'sat'], [5.8, 'puzzled'], [T.scoop - 0.02, 'oop'], [T.laugh, 'laugh'], [T.tip - 0.02, 'oop'], [T.land + 0.05, 'yank'], [T.proud - 0.3, 'oops'], [T.proud + 0.1, 'show'], [T.end, 'show']] as [number, string][]).map(([a, f]) => [a + KO, f] as [number, string]),
-    hands: ([[[0, 'fist'], [T.end, 'fist']], [[0, 'hip'], [0.42, 'fist'], [T.chuckle + 0.1, 'hip'], [T.yank, 'fist'], [T.fall, 'flat'], [T.scoop, 'open'], [T.proud + 0.15, 'hip'], [T.end, 'hip']]] as [number, string][][]).map((h) => h.map(([a, f]) => [a + KO, f] as [number, string])) as never,
+    mood: ([[0, 'show'], [T.tug - 0.02, 'oop'], [T.chuckle, 'chuckle'], [T.yank - 0.12, 'show'], [T.yank - 0.04, 'yank'], [T.dig - 0.05, 'dig'], [T.win, 'grin'], [T.win + 0.34, 'dig'], [T.win + 0.68, 'grin'], [T.slack + 0.06, 'sat'], [5.8, 'puzzled'], [T.scoop - 0.02, 'oop'], [T.laugh, 'laugh'], [T.tip - 0.02, 'oop'], [T.land + 0.05, 'yank'], [T.proud - 0.3, 'oops'], [T.proud + 0.1, 'chuckle'], [T.proud + 0.45, 'show'], [T.end, 'show']] as [number, string][]).map(([a, f]) => [a + KO, f] as [number, string]),
+    hands: ([[[0, 'fist'], [T.end, 'fist']], [[0, 'hip'], [0.12, 'fist'], [T.chuckle + 0.1, 'hip'], [T.yank, 'fist'], [T.fall, 'flat'], [T.scoop, 'open'], [T.proud - 0.1, 'open'], [T.proud + 0.6, 'hip'], [T.end, 'hip']]] as [number, string][][]).map((h) => h.map(([a, f]) => [a + KO, f] as [number, string])) as never,
     play({ t, C }) {
       const u = Math.max(0, t - KO) % T.end;
       if (u > T.yank + 0.15 && u < T.dig + 0.05) { const k = sm((u - T.yank - 0.15) / 0.15) * sm((T.dig + 0.05 - u) / 0.15); C.y0 += k * 26 * Math.sin(u * 17); C.y1 += k * 26 * Math.sin(u * 17 + 2.2); C.x0 += k * 18 * Math.cos(u * 17); C.x1 += k * 18 * Math.cos(u * 17 + 2.2); const sw = k * 40 * Math.sin((2 * Math.PI * (u - T.fly)) / 0.9); C.px += sw; C.x0 += sw; C.x1 += sw; C.roll += sw * 0.25; }
-      if (u > T.dig + 0.2 && u < T.slack && (u < T.win || u > T.slip)) { const d = u - (u > T.slip ? T.slip : T.dig + 0.2), sh = 2.4 * Math.sin(u * 57) * sm(d / 0.1); C.px += sh - d * 16; C.x0 += -d * 16; C.x1 += -d * 16; C.roll += sh * 0.5; C.hr += sh * 0.6; }
+      if (u > T.dig + 0.2 && u < T.slack && u < T.win) { const d = u - (T.dig + 0.2), sh = 2.4 * Math.sin(u * 57) * sm(d / 0.1); C.px += sh - d * 16; C.x0 += -d * 16; C.x1 += -d * 16; C.roll += sh * 0.5; C.hr += sh * 0.6; }
       const rk = rockAt(u), ph = (2 * Math.PI * (u - T.rideOn)) / 1.2, inR = Math.abs(rk) > 0 || (u > T.rideOn - 0.1 && u < T.rideOff + 0.1) ? 1 : 0;
       const lag = rockAt(u - 0.18); C.px += lag * 16; C.py += -Math.abs(lag) * 5; C.roll += lag * 12; C.hr += -rockAt(u - 0.3) * 8; C.a1 += lag * 22; C.b1 += rockAt(u - 0.3) * 30;
       if (inR) { C.ls0 += 18 * Math.sin(ph - 0.6); C.ls1 += 18 * Math.sin(ph - 1.3); }
@@ -371,9 +380,9 @@ export const malay6: Costume = {
       }
       const tie: V3 = [x + (R[0] * TIE[0] + R[1] * TIE[1]) * S, y + (R[3] * TIE[0] + R[4] * TIE[1]) * S, 0];
       const H = P.hand0, fb = ((C.b0 ?? 236) * Math.PI) / 180, fist: V3 = [H[9] + Math.cos(fb) * 17, H[10] + Math.sin(fb) * 17, 0];
-      const H1 = P.hand1, gb = ((C.b1 ?? 0) * Math.PI) / 180, fist1: V3 = [H1[9] + Math.cos(gb) * 17, H1[10] + Math.sin(gb) * 17, 0], two = (u > T.yank && u < T.slack) || (u > 0.6 && u < 0.98) || (u > T.tug + 0.12 && u < T.chuckle);
-      L.kline = Array.from({ length: KN }, (_, j): V3 => { const up = u > T.fly - 0.1 && u < T.dig - 0.1, lo = up ? fist1 : fist, hi = up ? fist : fist1; if (two && j === 0) return hi; const v = two ? (j - 1) / (KN - 2) : j / (KN - 1); return [lo[0] + (tie[0] - lo[0]) * v, lo[1] + (tie[1] - lo[1]) * v + Math.sin(Math.PI * v) * sag, 0]; });
+      const H1 = P.hand1, gb = ((C.b1 ?? 0) * Math.PI) / 180, fist1: V3 = [H1[9] + Math.cos(gb) * 17, H1[10] + Math.sin(gb) * 17, 0], two = (u > T.yank && u < T.slack) || (u > 0.3 && u < 0.98) || (u > T.tug + 0.12 && u < T.chuckle);
+      L.kline = Array.from({ length: KN }, (_, j): V3 => { const up = (u > T.fly - 0.1 && u < T.dig - 0.1) || (u > T.win && u < T.slack && fist1[1] < fist[1]), lo = up ? fist1 : fist, hi = up ? fist : fist1; if (two && j === 0) return hi; const v = two ? (j - 1) / (KN - 2) : j / (KN - 1); return [lo[0] + (tie[0] - lo[0]) * v, lo[1] + (tie[1] - lo[1]) * v + Math.sin(Math.PI * v) * sag, 0]; });
     },
   },
 };
-void soft; void rope; void GOLD_SH; void FOLD; void SONGKET;
+void soft; void rope; void WIN; void SLIP; void GOLD_SH; void FOLD; void SONGKET;
