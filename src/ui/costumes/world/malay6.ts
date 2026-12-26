@@ -203,7 +203,7 @@ function shinSvg(back: boolean): string {
  *  to the side, the other on his hip; chest up; his head turned to us, not to the kite. */
 const SHOW: Pose = { a0: 214, b0: 236, u0: 52, f0: 46, w0: 0, a1: -8, b1: 104, u1: 52, f1: 46, s0: -6, s1: 0, px: -44, x0: -128, x1: -70, heel0: -62, heel1: 4, y0: -4, y1: 0, roll: 10, hp: 12, hr: -10, hy: 22, hh: -6, tall: 1.05, py: -2, bend: -10, bend2: -8, twist: 8, legK: 0, lt0: 214, ls0: 104, lt1: 234, ls1: 122 };
 /** 2 The kite pulls first: yanked off his feet up toward it, both fists on the line, feet kicking out behind. */
-const YANK: Pose = { a0: 236, b0: 230, u0: 66, f0: 56, w0: 0, a1: 172, b1: 238, u1: 46, f1: 44, w1: 0, s0: -8, s1: -8, px: -110, py: -40, roll: -30, bend: -6, bend2: -6, tall: 1.08, hp: 4, hr: 6, hy: 4, hh: 6, x0: -38, x1: 0, y0: -14, y1: -54, heel0: 34, heel1: 46, twist: 0, legK: 0, lt0: 214, ls0: 104, lt1: 234, ls1: 122 };
+const YANK: Pose = { a0: 236, b0: 230, u0: 66, f0: 56, w0: 0, a1: 172, b1: 238, u1: 46, f1: 44, w1: 0, s0: -8, s1: -8, px: -110, py: -40, roll: -30, bend: -6, bend2: -6, tall: 1.08, hp: 4, hr: 26, hy: -12, hh: 6, x0: -38, x1: 0, y0: -14, y1: -54, heel0: 34, heel1: 46, twist: 0, legK: 0, lt0: 214, ls0: 104, lt1: 234, ls1: 122 };
 /** 3 Digs in: hips back and low, leaning away, heels gouging the ground with the toes up, both fists on the taut line. */
 const DIG: Pose = { a0: 196, b0: 186, u0: 60, f0: 52, w0: 0, a1: 198, b1: 196, u1: 62, f1: 56, w1: 0, s0: 4, s1: 4, px: -50, py: 34, roll: 28, bend: 10, bend2: 8, tall: 0.9, hp: 6, hr: 10, hy: -16, hh: 6, x0: -160, x1: -110, y0: 0, y1: 0, heel0: -48, heel1: -40, twist: 0, legK: 0, lt0: 214, ls0: 104, lt1: 234, ls1: 122 };
 /** 4 The kite gives in first: he sits down hard, knees up toward it, feet off the floor, hands propped behind him. */
@@ -212,16 +212,16 @@ const SAT: Pose = { a0: 228, b0: 236, u0: 48, f0: 42, w0: 0, a1: 30, b1: 52, u1:
  *  hanging; one hand on the moon's edge, the other arm thrown up over the wing. */
 const RIDE: Pose = { a0: 174, b0: 204, u0: 50, f0: 44, w0: 0, a1: -40, b1: -66, u1: 56, f1: 50, w1: 0, s0: 0, s1: -10, hp: -14, hr: 18, hy: 6, hh: -10, tall: 0.92, py: -150, bend: 10, bend2: 8, roll: 16, px: -150, heel0: 10, heel1: 10, x0: -260, x1: -230, y0: -150, y1: -160, twist: 0, legK: 1, lk: 1, lt0: 172, ls0: 92, lt1: 184, ls1: 102 };
 /** He plants again and hauls: twisted, low, on the balls of his feet, hands one above the other on the line. */
-const TUG: Pose = { ...SHOW, a0: 222, b0: 248, a1: -164, b1: 202, u1: 60, f1: 52, w1: 0, px: -48, py: 12, roll: 14, bend: 6, bend2: 4, tall: 0.96, twist: 20, x0: -132, x1: -36, y0: 0, y1: 0, heel0: -40, heel1: 30, hp: 10, hr: 8, hy: -14 };
+const TUG: Pose = { ...SHOW, a0: 222, b0: 248, a1: -136, b1: 240, u1: 64, f1: 58, w1: 0, px: -48, py: 12, roll: 14, bend: 6, bend2: 4, tall: 0.96, twist: 20, x0: -132, x1: -36, y0: 0, y1: 0, heel0: -40, heel1: 30, hp: 10, hr: 8, hy: -14 };
 /** The kite drags him: heels dug in, both feet sliding towards it, leaning back hard. */
 /** The kite drags him: both hands on the line, sat back low, front heel dug in, back foot braced. */
-const DRAG: Pose = { ...SHOW, a1: -170, b1: 250, u1: 62, f1: 56, w1: 0, px: -60, py: 26, roll: 22, bend: 8, bend2: 6, tall: 0.92, x0: -186, x1: -58, heel0: -60, heel1: -30, y0: 0, y1: 0, hp: 6, hr: 12, hy: -10, twist: 0, lt0: 200, ls0: 150, lt1: 250, ls1: 100 };
+const DRAG: Pose = { ...SHOW, a1: -132, b1: 238, u1: 64, f1: 58, w1: 0, px: -60, py: 26, roll: 22, bend: 8, bend2: 6, tall: 0.92, x0: -186, x1: -58, heel0: -60, heel1: -30, y0: 0, y1: 0, hp: 6, hr: 12, hy: -10, twist: 0, lt0: 200, ls0: 150, lt1: 250, ls1: 100 };
 /** It wins a step: he stumbles towards it, the back foot off the floor, arms out straight. */
 /** It wins a step: he pitches towards it, back foot kicked up, free arm flung back for balance. */
 const STEP: Pose = { ...SHOW, a0: 206, b0: 208, a1: -24, b1: 320, u1: 52, f1: 46, px: -104, py: -10, roll: -26, bend: -4, bend2: -6, tall: 1.06, x0: -150, x1: -96, y0: 0, y1: -44, heel0: 10, heel1: 40, hp: -4, hr: -8, hy: 10, twist: -10 };
 const CHUCKLE: Pose = { ...SHOW, hp: 18, hr: -16, hy: 16, roll: 12, bend: -12, y1: -14, x1: -60, py: 20 };
 /** Landing: hips and back first, the head still up; then the head follows. */
-const SATB: Pose = { ...SAT, py: 40, lt0: 228, lt1: 200, ls0: 140, ls1: 96, hp: -4, hr: 24, hy: -16, hh: 16, lk: 1.3, x0: -40, x1: -30, y0: -8, y1: -8, a1: 14, b1: 28, u1: 30, f1: 26, bend: 0, bend2: 0 };
+const SATB: Pose = { ...SAT, py: 40, lt0: 228, lt1: 200, ls0: 140, ls1: 96, hp: -4, hr: 24, hy: -16, hh: 16, lk: 1.3, x0: -40, x1: -30, y0: -8, y1: -8, a1: 34, b1: 28, u1: 30, f1: 26, bend: 0, bend2: 0 };
 /** The seat bounce: hips up a little, legs flying higher, the head still behind. */
 const BOUNCE: Pose = { ...SAT, py: 22, y0: -26, y1: -26, x0: -40, x1: -30, bend: 0, bend2: 0, a1: 10, b1: 20, u1: 26, f1: 22, roll: 6, lt0: 246, lt1: 214, ls0: 150, ls1: 110, a0: 240, b0: 250, hp: 6, hr: 16, hy: -16, hh: 6 };
 /** High in the air: stretched from the fists, legs trailing behind and paddling. */
@@ -236,10 +236,11 @@ const POP: Pose = { ...RIDE, a0: 200, b0: 214, a1: -66, b1: -90, py: -96, px: -1
 const TIP: Pose = { ...SHOW, a0: 196, b0: 212, a1: -20, b1: -40, u1: 50, f1: 44, px: -120, py: -110, roll: -26, x0: -170, x1: -110, y0: -110, y1: -70, heel0: 20, heel1: 20, legK: 0, hy: 8, hr: 6 };
 /** Lands on one foot: knees give, the free arm swings out for balance, the other foot still up. */
 const LAND: Pose = { ...SHOW, a0: 186, b0: 206, a1: -10, b1: 10, u1: 52, f1: 46, px: -92, py: 16, roll: -8, tall: 0.98, bend: 4, x0: -128, x1: 18, y0: 0, y1: -14, heel0: 6, heel1: 40, hy: 10, hr: 14, hp: 0, legK: 0 };
-const T = { tug: 1.42, chuckle: 1.62, yank: 2.5, fly: 2.78, dig: 3.4, win: 3.95, slip: 4.45, slack: 4.95, fall: 5.12, bounce: 5.3, head: 5.48, scoop: 6.78, laugh: 6.98, rideOn: 7.1, rideOff: 8.9, tip: 8.95, land: 9.25, proud: 9.7, end: 10.6 };
+const T = { tug: 1.42, chuckle: 1.84, yank: 2.5, fly: 2.78, dig: 3.4, win: 3.95, slip: 4.45, slack: 4.95, fall: 5.12, bounce: 5.3, head: 5.48, scoop: 6.78, laugh: 6.98, rideOn: 7.1, rideOff: 8.9, tip: 8.95, land: 9.25, proud: 9.7, end: 10.6 };
 const KO = 0.6;
 const beats: Move[] = ([
-  { at: -0.55, in: 0.45, feel: 'soft', to: SHOW },
+  { at: -0.55, in: 0.25, feel: 'soft', to: { ...SHOW, b1: 210 } },
+  { at: -0.3, in: 0.25, feel: 'soft', to: SHOW },
   { at: 0.45, in: 0.2, feel: 'snap', to: DRAG },
   { at: 0.95, in: 0.18, feel: 'snap', to: STEP },
   { at: T.tug, in: 0.16, feel: 'snap', to: TUG },
@@ -261,13 +262,13 @@ const beats: Move[] = ([
 ] as Move[]).map((m) => ({ ...m, at: m.at + KO }));
 type KK = [number, number, number, number, number, number, number];
 /** The kite's keys (loop seconds): x, y, tilt, wide, high, sag of the line. It acts first every time. */
-const A: KK = [0, -292, -330, -4, 1, 1, 8];
-const KEYS: KK[] = [A, [1.25, -292, -330, -4, 1, 1, 8], [1.33, -312, -354, -14, 0.96, 1.04, 0], [1.62, -296, -336, -6, 1, 1, 4], [2.32, -292, -330, -4, 1, 1, 6],
-  [2.44, -330, -360, -28, 0.9, 1.08, 0], [2.8, -320, -520, -34, 0.9, 1.08, 0], [3.1, -330, -540, -30, 0.9, 1.08, 0], [3.42, -326, -320, -22, 0.9, 1.08, 0],
-  [3.95, -310, -320, -18, 0.92, 1.06, 0], [4.45, -340, -310, -26, 0.9, 1.08, 0], [4.92, -336, -316, -24, 0.9, 1.08, 0],
-  [5.02, -290, -290, 2, 1, 1, 34], [5.36, -250, -230, 26, 1, 1, 62], [5.9, -238, -242, 32, 1, 1, 62], [6.2, -150, -130, 60, 0.96, 1, 50],
+const A: KK = [0, -292, -284, -4, 1, 1, 8];
+const KEYS: KK[] = [A, [1.25, -292, -284, -4, 1, 1, 8], [1.33, -312, -308, -14, 0.96, 1.04, 0], [1.84, -296, -290, -6, 1, 1, 4], [2.32, -292, -284, -4, 1, 1, 6],
+  [2.44, -330, -314, -28, 0.9, 1.08, 0], [2.8, -320, -520, -34, 0.9, 1.08, 0], [3.1, -330, -540, -30, 0.9, 1.08, 0], [3.42, -326, -274, -22, 0.9, 1.08, 0],
+  [3.95, -310, -274, -18, 0.92, 1.06, 0], [4.45, -340, -264, -26, 0.9, 1.08, 0], [4.92, -336, -270, -24, 0.9, 1.08, 0],
+  [5.02, -290, -244, 2, 1, 1, 34], [5.36, -250, -230, 26, 1, 1, 62], [5.9, -238, -242, 32, 1, 1, 62], [6.2, -150, -130, 60, 0.96, 1, 50],
   [6.45, 40, 420, 20, 1, 1, 30], [6.62, -20, 300, 4, 1.1, 0.98, 10], [6.8, -60, -50, -8, 1.1, 0.98, 0], [7.1, -156, -138, -6, 1.1, 0.98, 0], [8.9, -156, -138, -6, 1.1, 0.98, 0],
-  [9.1, -180, -200, 34, 1.05, 1, 4], [9.6, -260, -300, 4, 1, 1, 8], [10.0, -292, -330, -4, 1, 1, 8], [10.6, -292, -330, -4, 1, 1, 8]];
+  [9.1, -180, -200, 34, 1.05, 1, 4], [9.6, -260, -254, 4, 1, 1, 8], [10.0, -292, -284, -4, 1, 1, 8], [10.6, -292, -284, -4, 1, 1, 8]];
 const sm = (x: number) => { const c = Math.max(0, Math.min(1, x)); return c * c * (3 - 2 * c); };
 function kiteAt(t: number): number[] {
   let j = 0; while (j < KEYS.length - 2 && KEYS[j + 1][0] <= t) j++;
@@ -290,16 +291,19 @@ export const malay6: Costume = {
     const v = F.view, shade = headShade(f, v, F.pose, 2, 10), near = F.near, far = F.far, W: [number, number, number] = [21, 19, 17.5];
     const bend = (i: 0 | 1): 1 | -1 => { const [a, e, w] = F.arms[i]; return (e[0] - a[0]) * (w[1] - e[1]) - (e[1] - a[1]) * (w[0] - e[0]) > 0 ? 1 : -1; };
     const sleeve = (i: 0 | 1): Piece[] => !i ? openArm(k, i, W, SILK, -1) as Piece[] : [...inkArm(k, i, W, SILK, { name: `ink${i}` }), k.arm(i, W, SILK, { band: [2.6, 13], name: `arm${i}` })];
-    const end = (i: 0 | 1): Piece[] => [elbowFolds(k, i, 18, SILK.ink!, bend(i)), ...cuffLine(k, i, 16.5, SILK), ...(i === near ? [clothCuff(k, i, { tone: SILK2, trim: GOLD, w: [14, 17.5], long: 14, back: 10 })] : [])];
+    const end = (i: 0 | 1): Piece[] => [elbowFolds(k, i, 18, SILK.ink!, bend(i)), ...cuffLine(k, i, 16.5, SILK), clothCuff(k, i, { tone: SILK2, trim: GOLD, w: [14, 17.5], long: 14, back: 10 })];
     const hand = (i: 0 | 1, side: 1 | -1) => k.hand(i, { side, tone: HTONE, shapes: { hip: HANDS.hip } });
     // ---- the baju: a stand-up collar with a gold edge, three gold buttons, two soft folds where the sleeve pulls
     const placket: P2[] = [[-2, 54], [-2, 100]], buttons = [62, 76, 90].map((y) => fill(BAJU.decal(-2, y, oval(0, 0, 3.2, 3.2, 16), v), GOLD)).join('');
     const folds = [[[-56, 74], [-60, 90], [-56, 104]], [[50, 76], [56, 92], [52, 104]]].map((q) => BAJU.fold(q as P2[], v, 4));
-    const baju = mass([BAJU.outline(v, 46, 140)], SILK, { ...lit(round(BAJU, v, 0.36), 'cloth', SILK, { k: 0.8 }), cast: [shade, ...folds], marks: fill(folds.join(''), SILK.ink!, ' fill-opacity=".35"'), over: line(BAJU.line(placket, v), SILK.sh!, 2.2) + buttons });
-    const COL = new Lathe([[42, 23, 21], [53, 25, 23]]), coll = mass([COL.outline(v)], SILK, { dx: -3, dy: 0, over: line(COL.ring(() => 43, v), GOLD, 2.4) });
+    const baju = mass([BAJU.outline(v, 46, 140)], SILK, { ...lit(round(BAJU, v, 0.36), 'cloth', SILK, { k: 0.8 }), cast: [shade, ...folds], marks: fill(folds.join(''), SILK.ink!, ' fill-opacity=".35"'), over: line(BAJU.line(placket, v), GOLD, 1.6) + buttons });
+    const COL = new Lathe([[42, 23, 21], [53, 25, 23]]), coll = mass([COL.outline(v)], SILK, { dx: -3, dy: 0, over: line(COL.ring(() => 43, v), GOLD, 3.2) + line(COL.ring(() => 50, v), GOLD, 1.4) });
     // ---- the samping: plum songket, a broad gold band near its hem, the wrap's edge down the front, a few big gold lozenges
     const bow = (y: number, q: number) => (th: number) => y + q * Math.cos(((th + v.deg) * Math.PI) / 180);
-    let loz = ''; for (let i = 0; i < 8; i++) { const t = i * 45 + 10; if (SAMPING.face(t, 132, v) > 0.35) loz += fill(SAMPING.decal(t, 132, [[0, -6], [4.4, 0], [0, 6], [-4.4, 0]], v), GOLD); }
+    const dia = (r: number, q: number): P2[] => [[0, -r], [q, 0], [0, r], [-q, 0]];
+    let loz = '';
+    for (const [y, off] of [[120, 0], [133, 15]] as [number, number][]) for (let i = 0; i < 12; i++) { const t = i * 30 + off + 10; if (SAMPING.face(t, y, v) > 0.3) loz += fill(SAMPING.decal(t, y, dia(4.6, 3.4), v), GOLD) + fill(SAMPING.decal(t, y, dia(1.6, 1.2), v), SONGKET.c); }
+    for (let i = 0; i < 24; i++) { const t = i * 15 + 4; if (SAMPING.face(t, 143, v) > 0.3) loz += fill(SAMPING.decal(t, 143, [[0, -4.2], [3, 1.6], [-3, 1.6]], v), GOLD); }
     const band = SAMPING.patch([...Array.from({ length: 37 }, (_, q): P2 => [-180 + q * 10, 147]), ...Array.from({ length: 37 }, (_, q): P2 => [180 - q * 10, 154])], v);
     const wrapEdge = SAMPING.line(soften([[-26, 112], [-22, 130], [-18, 146], [-16, 159]], 6), v);
     const sfold = [SAMPING.fold([[30, 122], [34, 140], [32, 158]], v, 4.4), SAMPING.fold([[-60, 124], [-64, 142], [-62, 158]], v, 4.4)];
