@@ -10,6 +10,7 @@ const me = self as unknown as { onmessage: ((e: MessageEvent<Ask>) => void) | nu
 me.onmessage = async (e) => {
   const a = e.data;
   if ('hold' in a) { hold(a.hold); return; }
+  hold(false); // a new moment starts going (a "wait" that came as the last one ended was meant for that one)
   me.postMessage({ done: 0 });
   try {
     const bytes = await momentSuit(a.key, a.fig, { ...a.o, progress: (done) => me.postMessage({ done }) });
