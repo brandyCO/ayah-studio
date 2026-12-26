@@ -3,7 +3,7 @@
 // Its joke: hide-and-seek, but the ears give him away. He hides behind a dune much too small for them.
 import { Egg, Lathe, View, curve, fill, inside, leaf, line, mass, oval, poly, rope, shift, soften, type P2, type P3, type Tone } from '../../costume3d';
 import { headShade } from '../common';
-import { deepEgg, deepLathe, type Costume, type Art, type Kit, type Move, type Piece, type Pose } from '../kit/build';
+import { deepEgg, deepLathe, type Costume, type Face, type Art, type Kit, type Move, type Piece, type Pose } from '../kit/build';
 import { Frame, flat, grown, soft, turned, type Stance, type SuitPose } from '../kit/frame';
 import { mat, type V3 } from '../../rig/skeleton';
 import { Hood, LOOKS, ankleWool, clothCuff, fur, hoodEye, legTube, lock, padFoot, pinch, watch, woolCuff, openTo, type EyeSpec } from '../kit/parts';
@@ -19,9 +19,11 @@ const BOOT: Tone = { c: '#8A4E2C', sh: '#3E1A0C', op: 0.46, hi: '#C0825A', ink: 
 const TIP = '#7A4426', INK = '#2C1913', WARM: P3 = [0.86, 0.7, 0.62];
 
 const TORSO = new Lathe([[48, 22, 21], [62, 30, 28, 0, 0], [82, 33, 31, 0, 1], [104, 35, 34, 0, 3], [124, 37, 37, 0, 5], [142, 36, 34, 0, 3], [155, 26, 24, 0, 1], [161, 0, 0]]);
-const SHELL = new Lathe([[-100, 0, 0, 0, -6], [-94, 34, 33, 0, -6], [-78, 57, 56, 0, -5], [-50, 69, 68, 0, -3], [-14, 72, 70, 0, -2], [22, 69, 63, 0, 1], [46, 58, 52, 0, 4], [62, 46, 41, 0, 4], [68, 32, 28, 0, 4]]);
+const SHELL = new Lathe([[-100, 0, 0, 0, -6], [-94, 35, 34, 0, -6], [-78, 59, 58, 0, -5], [-50, 73, 72, 0, -3], [-14, 77, 75, 0, -2], [22, 75, 69, 0, 1], [46, 64, 57, 0, 4], [62, 51, 45, 0, 4], [70, 35, 31, 0, 4]]);
 const COLLAR = new Lathe([[52, 36, 34, 0, 3], [60, 45, 43, 0, 3], [70, 47, 45, 0, 2], [84, 43, 42, 0, 2]]);
-const HOOD = new Hood({ shell: SHELL, tone: FUR, open: [54, 51, 6], rim: [63, 60, 4], rimTone: { ...FUR, c: '#FFE2B6', hi: '#FFF3DE' }, lining: '#5C2E1C', well: '#D49A5C', dusk: WARM });
+// (the face is drawn 16 % larger than the kit's, in an opening grown with it, so his faces read at phone size)
+const FK = 1.16, FY = 6, HOODF = new Hood({ shell: SHELL, tone: FUR, open: [54, 51, 6], rim: [63, 60, 4], rimTone: FUR, lining: '#5C2E1C', well: '#D49A5C' });
+const HOOD = new Hood({ shell: SHELL, tone: FUR, open: [62.6, 59.2, 6], rim: [71, 68, 4], rimTone: { ...FUR, c: '#FFE2B6', hi: '#FFF3DE' }, lining: '#5C2E1C', well: '#D49A5C', dusk: WARM });
 const EYE: EyeSpec = { at: [29, -80, 42], r: 19, dir: [0.3, 0.02, 0.95], w: 15, h: 18, iris: '#4A2A1A', ball: { ...FUR, sh: '#E2AE6C' }, lid: '#DCA66A', lit: '#EBC48C', ink: INK, slant: 0.8, pupil: [0.3, 0.36] };
 
 // ---------- the ears: great pointed leaves on planes leaning out from the top of the hood
@@ -163,7 +165,8 @@ const base: Costume = {
     const z = (p: P3) => v.z(p), M = muzzle(v), earZ = (i: number) => z([i ? 50 : -50, 0, -14]), earP = (i: number) => [k.hang(`ear${i}`, ear(v, i ? 1 : -1), { deep: () => earZ(i), when: { by: `flop${i}`, is: 0 }, box: [-330, -360, 660, 440] }), k.hang(`flop${i}`, flopArt(v, i ? 1 : -1), { deep: () => earZ(i) + 30, when: { by: `flop${i}`, is: 1 } })], behind = [0, 1].filter((i) => earZ(i) < -2);
     const fringe = mass([lock(v, [[-2, -46, 52], [-16, -38, 56], [-30, -24, 54], [-38, -8, 48]], 12), lock(v, [[10, -46, 52], [2, -36, 57], [-4, -26, 57]], 8)], { c: '#4A2A1C', sh: '#1E0E08', op: 0.5, hi: '#7A4A32' }, { dx: -3, dy: -3 });
     void M; const mark = fill(SHELL.patch(soften([[-26, -92], [-14, -99], [0, -101], [14, -99], [26, -92], [18, -78], [8, -72], [0, -70], [-8, -72], [-18, -78]], 8), v), CREAM.c, ' fill-opacity=".92"');
-    const [well, face, hood] = HOOD.pieces(f, v, { cast: [], rimCast: [], on: mark });
+    const [well, , hood] = HOOD.pieces(f, v, { cast: [], rimCast: [], on: mark }), face0 = HOODF.pieces(f, v)[1], art0 = face0.svg as (q: Face) => string;
+    const face = { ...face0, svg: (q: Face) => `<g transform="translate(0 ${FY}) scale(${FK}) translate(0 ${-FY})">${art0(q)}</g>` };
     const front: [number, ReturnType<typeof hoodEye>][] = [
     ];
     // (beat 3's own squeezed face, over his eyes and mouth: eyes squeezed shut toward the nose, brows pushed down, puffed cheeks, a tiny wavy mouth)
@@ -184,7 +187,7 @@ const base: Costume = {
 const FRAME = new Frame(STANCE, [0], []);
 const ZERO = { twist: 0, x0: 0, y0: 0, x1: 0, y1: 0, heel0: 0, heel1: 0, e0: 0, e1: 0, t0: 0, t1: 0, fb0: 0, fb1: 0, fl0: 0, fl1: 0, tail: 0.3, life: 0.4, roll: 0, bend: 0, bend2: 0, px: 0, py: 0, tall: 1, press: 0, hp: 0, hy: 0, pin0: 0, pin1: 0 };
 /** Beat 1: hidden behind the dune, all but the eyes; his fingers over its crest, the ears standing far above it. */
-const HIDE: Pose = reach(FRAME, { ...ZERO, roll: 4, bend: 20, bend2: 16, px: -2, py: 48, tall: 0.84, press: 0.1, hp: 4, x0: -22, x1: 22 }, [{ at: [-34, 116], z: 40, on: 'world' }, { at: [62, 112], z: 40, on: 'world' }]);
+const HIDE: Pose = reach(FRAME, { ...ZERO, roll: 4, bend: 20, bend2: 16, px: -2, py: 48, tall: 0.84, press: 0.1, hp: 4, x0: -22, x1: 22 }, [{ at: [-34, 116], z: 40, on: 'world' }, { at: [40, 132], z: 40, on: 'world' }]);
 /** Beat 2: the ears turn toward a sound, one then the other, and pull his head up out of hiding; he looks up at them, neck long. */
 const HEAR: Pose = reach(FRAME, { ...ZERO, roll: -6, bend: 6, bend2: 2, px: 6, py: 22, tall: 0.96, press: 0.02, hp: -22, hy: 10, x0: -22, x1: 22, heel0: 20, heel1: 20, e0: 0.7, e1: 0.7 }, [{ at: [-34, 118], z: 40, on: 'world' }, { at: [48, 126], z: 40, on: 'world' }]);
 /** Beat 3: up on his toes behind the dune, pushing both ears down with his forearms from above, eyes squeezed shut. */
@@ -197,23 +200,25 @@ const HERE: Pose = reach(FRAME, { ...ZERO, roll: -10, bend: -12, bend2: -12, twi
 const L = 9.1;
 const w = (a: [number, number], b: [number, number]) => [{ at: a, z: 40, on: 'world' }, { at: b, z: 40, on: 'world' }] as [Reach, Reach];
 /** Film poses: the tail tucked away; one ear, then the other, turning to the sound; three pushes back against his hands; the snap of the ears; the paddle in the air; the landing with the ears flopped over his eyes. */
-const TUCK: Pose = reach(FRAME, { ...ZERO, roll: 6, bend: 22, bend2: 18, px: -4, py: 50, tall: 0.83, press: 0.1, hp: 6, x0: -22, x1: 22, tail: -0.5 }, w([-34, 118], [56, 126]));
-const EAR1: Pose = reach(FRAME, { ...ZERO, roll: 4, bend: 20, bend2: 16, px: -2, py: 48, tall: 0.84, press: 0.1, hp: 4, x0: -22, x1: 22, e1: 0.75 }, w([-34, 116], [62, 112]));
-const EAR2: Pose = reach(FRAME, { ...ZERO, roll: 3, bend: 18, bend2: 14, px: -1, py: 46, tall: 0.85, press: 0.1, hp: 2, x0: -22, x1: 22, e0: 0.75, e1: 0.8 }, w([-34, 116], [62, 112]));
+const TUCK: Pose = reach(FRAME, { ...ZERO, roll: 6, bend: 22, bend2: 18, px: -4, py: 50, tall: 0.83, press: 0.1, hp: 6, x0: -22, x1: 22, tail: -0.5 }, w([-34, 118], [40, 132]));
+const EAR1: Pose = reach(FRAME, { ...ZERO, roll: 4, bend: 20, bend2: 16, px: -2, py: 48, tall: 0.84, press: 0.1, hp: 4, x0: -22, x1: 22, e1: 0.75 }, w([-34, 116], [40, 132]));
+const EAR2: Pose = reach(FRAME, { ...ZERO, roll: 3, bend: 18, bend2: 14, px: -1, py: 46, tall: 0.85, press: 0.1, hp: 2, x0: -22, x1: 22, e0: 0.75, e1: 0.8 }, w([-34, 116], [40, 132]));
 const hold = (y: number): [Reach, Reach] => [{ at: [-110, y], z: 70, on: 'head' }, { at: [114, y - 2], z: 70, on: 'head' }];
 const PUSH1: Pose = reach(FRAME, { ...ZERO, roll: 2, bend: 10, bend2: 8, px: -2, py: -8, tall: 1.04, press: 0.06, hp: 10, x0: -16, x1: 16, heel0: 56, heel1: 56, e0: -3.1, e1: 3.1, t0: 3.2, t1: -3.2 }, hold(-20));
 const PUSH2: Pose = reach(FRAME, { ...ZERO, roll: 10, bend: 8, bend2: 6, px: 8, py: -14, tall: 1.05, press: 0.06, hp: 6, hy: 8, x0: -10, x1: 22, heel0: 60, heel1: 40, e0: -3.0, e1: 1.1, t0: 3.2, t1: 0 }, hold(-26));
 const PUSH3: Pose = reach(FRAME, { ...ZERO, roll: -2, bend: -6, bend2: -8, px: -2, py: -52, tall: 1.14, press: -0.04, hp: -4, x0: -12, y0: -6, x1: 12, y1: -6, heel0: 88, heel1: 88, e0: -2.9, e1: 2.2, t0: 2.2, t1: -2.6 }, [{ at: [-158, -14], z: 70, on: 'head' }, { at: [150, -34], z: 70, on: 'head' }]);
 const SNAP: Pose = reach(FRAME, { ...ZERO, roll: 0, bend: 2, bend2: 0, px: -2, py: -30, tall: 1.12, press: 0, hp: -6, x0: -16, x1: 16, heel0: 72, heel1: 72, e0: 0, e1: 0 }, w([-130, -40], [134, -46]));
 const paddle = (a: number): Pose => reach(FRAME, { ...ZERO, roll: -2 + a, bend: -14, bend2: -16, px: 4, py: -136, tall: 1.12, press: -0.06, hp: -12, x0: -34 - 6 * a, y0: -128 + 14 * a, x1: 34 - 6 * a, y1: -128 - 14 * a, heel0: 60, heel1: 60, e0: 0.04 * a, e1: -0.04 * a }, w([-150, -126], [90, -182]));
-const one = (roll: number, extra = {}): Pose => reach(FRAME, { ...ZERO, roll, bend: -4, bend2: -6, twist: 10, px: 22 + roll * 0.9, py: -112, tall: 1.04, press: 0, hp: -6, x0: -56, y0: -146, x1: 22, y1: -100, heel0: 34, heel1: 0, e0: -roll * 0.02, e1: -roll * 0.02, ...extra }, w([-150, -60 - roll * 3], [156, -70 + roll * 3]));
-const LAND = one(0, { py: -100, tall: 0.97, bend: 8, bend2: 4 }), WOBL = one(-20), WOBR = one(15), STEADY = one(0);
-const laugh = (k: number): Pose => reach(FRAME, { ...ZERO, roll: -10 + 3 * k, bend: -12 + 6 * k, bend2: -12 + 4 * k, twist: 14, px: 26, py: -112 + 10 * k, tall: 1.06 - 0.04 * k, press: 0.03 * k, hp: -10 + 8 * k, x0: -60 + 14 * k, y0: -140 + 10 * k, x1: 22, y1: -100, heel0: 34, heel1: 0 }, w([-146, -36 + 16 * k], [150, -54 + 16 * k]));
+const one = (roll: number, extra = {}): Pose => reach(FRAME, { ...ZERO, roll, bend: -4, bend2: -6, twist: 10, px: 22 + roll * 0.9, py: -112, tall: 1.04, press: 0, hp: -6, x0: -56, y0: -146, x1: 22, y1: -100, heel0: 34, heel1: 0, e0: -roll * 0.02, e1: -roll * 0.02, ...extra }, w([-112 + roll * 1.2, -86 - roll * 3.4], [116 + roll * 1.2, -96 + roll * 3.4]));
+const LAND = one(0, { py: -100, tall: 0.97, bend: 8, bend2: 4 }), WOBL = one(-34, { px: -12, hy: -10 }), WOBR = one(24, { px: 46, hy: 10 }), WOBL2 = one(-12), STEADY = one(0);
+/** Proud on the crest: weight on the near leg, the other out on its heel, chest out, one hand on the kerchief, the other thrown out open. */
+const PROUD: Pose = reach(FRAME, { ...ZERO, roll: -8, bend: -14, bend2: -12, twist: -10, px: 24, py: -112, tall: 1.07, press: -0.05, hp: -8, hy: 10, x0: -46, y0: -112, x1: 22, y1: -100, heel0: -10, heel1: 0, e0: 0.25, e1: 0.25 }, [{ at: [-128, -96], z: 40, on: 'world' }, { at: [-20, 82], z: 80, on: 'chest' }]);
+const laugh = (k: number): Pose => reach(FRAME, { ...ZERO, roll: -10 + 3 * k, bend: -12 + 6 * k, bend2: -12 + 4 * k, twist: 14, px: 26, py: -112 + 10 * k, tall: 1.06 - 0.04 * k, press: 0.03 * k, hp: -10 + 8 * k, x0: -60 + 14 * k, y0: -140 + 10 * k, x1: 22, y1: -100, heel0: 34, heel1: 0 }, w([-114, -64 + 16 * k], [118, -80 + 16 * k]));
 const chestHands: [Reach, Reach] = [{ at: [-18, 90], z: 70, on: 'chest' }, { at: [22, 88], z: 60, on: 'chest' }];
 const look = (d: number): Pose => reach(FRAME, { ...ZERO, roll: -2 * d, bend: -2, bend2: -4, twist: 8 * d, px: 18, py: -116, tall: 1.06, press: -0.05, hp: 0, hy: (d > 0 ? 22 : 34) * d, x0: 8, y0: -103, x1: 26, y1: -103, heel0: 8, heel1: 8, e0: 0.2 * d, e1: 0.2 * d }, chestHands);
 const DIP: Pose = reach(FRAME, { ...ZERO, roll: 6, bend: 12, bend2: 8, twist: 14, px: 14, py: -96, tall: 0.94, press: 0.08, hp: 6, x0: 8, y0: -103, x1: 26, y1: -103, heel0: 20, heel1: 20 }, chestHands);
 const HOP: Pose = reach(FRAME, { ...ZERO, roll: 12, bend: 8, bend2: 6, twist: 24, px: 6, py: -168, tall: 1.04, press: -0.04, hp: 10, x0: 4, y0: -150, x1: 20, y1: -146, heel0: 56, heel1: 56, e0: 0.1, e1: -0.1 }, chestHands);
-const DUCK: Pose = reach(FRAME, { ...ZERO, roll: 6, bend: 24, bend2: 20, px: -4, py: 58, tall: 0.8, press: 0.12, hp: 8, x0: -22, x1: 22, e0: -1.6, e1: 1.6 }, w([-34, 118], [62, 112]));
+const DUCK: Pose = reach(FRAME, { ...ZERO, roll: 6, bend: 24, bend2: 20, px: -4, py: 58, tall: 0.8, press: 0.12, hp: 8, x0: -22, x1: 22, e0: -1.6, e1: 1.6 }, w([-34, 118], [40, 132]));
 
 export const fennecR: Costume = {
   ...base, id: 'fennecR', who: { body: 2, skin: 2, hair: 1, eyes: 2 }, stance: STANCE,
@@ -254,25 +259,26 @@ export const fennecR: Costume = {
       { at: 4.88, in: 0.16, feel: 'soft', to: paddle(-1) },
       { at: 5.06, in: 0.16, feel: 'soft', to: paddle(0.6) },
       { at: 5.26, in: 0.14, feel: 'snap', to: LAND },
-      { at: 5.48, in: 0.16, feel: 'soft', to: WOBL },
-      { at: 5.68, in: 0.16, feel: 'soft', to: WOBR },
-      { at: 5.88, in: 0.18, feel: 'soft', to: STEADY },
+      { at: 5.44, in: 0.2, feel: 'soft', to: WOBL },
+      { at: 5.66, in: 0.16, feel: 'snap', to: WOBR },
+      { at: 5.84, in: 0.14, feel: 'soft', to: WOBL2 },
+      { at: 5.98, in: 0.12, feel: 'soft', to: STEADY },
       { at: 6.12, in: 0.2, feel: 'pop', to: laugh(0) },
       { at: 6.36, in: 0.12, feel: 'soft', to: laugh(1) },
       { at: 6.52, in: 0.12, feel: 'soft', to: laugh(0) },
       { at: 6.68, in: 0.12, feel: 'soft', to: laugh(1) },
       { at: 6.86, in: 0.14, feel: 'pop', to: laugh(-0.4) },
       { at: 7.12, in: 0.2, feel: 'snap', to: look(-1) },
-      { at: 7.5, in: 0.18, feel: 'snap', to: look(1) },
+      { at: 7.46, in: 0.22, feel: 'pop', to: PROUD },
       { at: 7.86, in: 0.1, feel: 'snap', to: DIP },
       { at: 7.97, in: 0.12, feel: 'snap', to: HOP },
       { at: 8.12, in: 0.18, feel: 'snap', to: DUCK },
       { at: 8.46, in: 0.16, feel: 'pop', to: HIDE },
     ],
-    mood: [[0, 'peek'], [1.37, 'peek/half'], [1.42, 'up'], [2.07, 'up/half'], [2.12, 'squeeze'], [4.31, 'squeeze/half'], [4.36, 'shock'], [5.25, 'shock/half'], [5.3, 'land'], [5.95, 'land/half'], [6.0, 'look'], [6.15, 'here'], [7.01, 'here/half'], [7.06, 'sneakL'], [7.44, 'sneakR'], [7.81, 'sneakR/half'], [7.86, 'peek']],
+    mood: [[0, 'peek'], [1.37, 'peek/half'], [1.42, 'up'], [2.07, 'up/half'], [2.12, 'squeeze'], [4.31, 'squeeze/half'], [4.36, 'shock'], [5.25, 'shock/half'], [5.3, 'land'], [5.95, 'land/half'], [6.0, 'look'], [6.15, 'here'], [7.01, 'here/half'], [7.06, 'sneakL'], [7.4, 'sneakR/half'], [7.44, 'proud'], [7.81, 'proud/half'], [7.86, 'peek']],
     faces: { ...fennecPlay.faces, peek: { xp: 'excited', gaze: [0.15, -0.05], act: { mouth: 'part' } }, here: { xp: 'excited', act: { mouth: 'cheer', lids: { l: [0.7, 0.7], r: [0.7, 0.7], arch: -0.35, shut: true } } },
       up: { xp: 'wow', gaze: [0.2, -0.7], act: { mouth: 'oh' } }, squeeze: { xp: 'wow', gaze: [0, 0], act: { mouth: 'grit', lids: { l: [1, 1], r: [1, 1] } } }, shock: { xp: 'wow', gaze: [0, -0.4], act: { mouth: 'gasp' } },
-      land: { xp: 'happy', gaze: [0, 0.4], act: { mouth: 'blow', lids: { l: [0.7, 0.7], r: [0.7, 0.7], arch: 0.2, shut: true } } }, look: { xp: 'excited', gaze: [0.1, -0.7], act: { mouth: 'part' } }, sneakL: { xp: 'happy', gaze: [1, 0.35], act: { mouth: 'flat' } }, sneakR: { xp: 'excited', gaze: [-1, 0.35], act: { mouth: 'part' } } },
+      land: { xp: 'happy', gaze: [0, 0.4], act: { mouth: 'blow', lids: { l: [0.7, 0.7], r: [0.7, 0.7], arch: 0.2, shut: true } } }, look: { xp: 'excited', gaze: [0.1, -0.7], act: { mouth: 'part' } }, sneakL: { xp: 'happy', gaze: [1, 0.35], act: { mouth: 'flat' } }, sneakR: { xp: 'excited', gaze: [-1, 0.35], act: { mouth: 'part' } }, proud: { xp: 'happy', gaze: [0.5, -0.1], act: { mouth: 'cheer' } } },
     hands: [[[0, 'half'], [4.36, 'open'], [7.2, 'half']], [[0, 'half'], [4.36, 'open'], [7.2, 'half']]],
     will({ t, C, K }) {
       // (each ear bends in one even curve from its root, which stays in the hood; a pressed ear's last links curl its tip back up)
