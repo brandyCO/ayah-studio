@@ -136,7 +136,7 @@ export class Body3 {
     // (springing up, his ankles straighten last: the heels leave the floor while the knees still push; he comes down on the balls of his feet)
     if (hop && !hop.air) { const r = hop.u === -1 ? soft((t - hop.off + 0.1) / 0.11) : 1 - soft((t - hop.off - hop.h.air) / 0.09); for (const i of [0, 1] as const) { const late = i !== (hop.h.first ?? 1), f = F[i], on = t - hop.off - hop.h.air; f.roll = Math.max(f.roll, 40 * (hop.u !== -1 && late ? 1 - soft((on - 0.035) / 0.09) : r)); if (late && hop.u === 2 && on < 0.035) { f.air = 6 * (1 - on / 0.035); f.on = 0.02; } if (!late && hop.u === -1 && t > hop.off - 0.03) { f.air = 4 * (1 - (hop.off - t) / 0.03); f.on = 0.02; } } }
     const load = F[0].on / (F[0].on + F[1].on + 1e-6); C.py += hop?.py ?? 0;
-    C.face -= st * 9 * go; C.turn += st * 17 * go; C.list += (load - 0.5) * 9 * go; C.side += (0.5 - load) * 3 * go;
+    C.face -= st * 12 * go; C.turn += st * 23 * go; C.list += (load - 0.5) * 12 * go; C.side += (0.5 - load) * 6 * go;
     { const y = C.face * D, k = (0.5 - load) * 9 * go; C.px += Math.cos(y) * k; C.pz -= Math.sin(y) * k; }
     // ---- his hips no higher than his legs let them, whatever stands
     const sway = P.pelvis[9] - n.F.pelvis[0] - C0.px - C0.go, reachOf = (T: Trunk, i: 0 | 1, roll: number) => { const f = this.foot(F[i], roll); return { H: spot(T.hips, [SIDE[i] * SIZE.hip, 2, 0]), ...f }; }, most = (SIZE.thigh + SIZE.shin) * 0.9985;
@@ -158,14 +158,14 @@ export class Body3 {
     // ---- the hem of what he wears hangs from his waist: it stays behind when he goes, swings past when he stops, and flies up as he falls
     { const a = run(this.hem[0], ahead * 1.5, 15, 0.34), b = run(this.hem[1], aside * 1.5, 15, 0.34), up = Math.max(-1.5, Math.min(5, run(this.hem[2], Math.max(0, v[1] - 60) * 0.9, 19, 0.5))), cap = (x: number) => 13 * Math.tanh(x / 13), M = mul(RY(C.face + C.turn * 0.2), mul(RX(-mix(C.tip, C.lean, 0.25) + cap(a)), RZ(mix(C.list, C.side, 0.2) - cap(b)))); set('hem', M, plus(plus(w0(T), of(M, [0, SIZE.waist, 0])), [0, -up, 0])); }
     // ---- the head on its neck
-    const nk = spot(T.ribs, [0, -SIZE.neck - br * 0.8, 1]), top = show(RX(0), nk), Fr = n.F, tilt = Fr.tilt + C.hr + C.side * 0.3; P.head = mat(turned(tilt, C.hy, C.hp - nod), [top[9] + C.hx + Math.sin(tilt * D) * 9, top[10] - 11 + C.hh, 0]);
+    const nk = spot(T.ribs, [0, -SIZE.neck - br * 0.8, 1]), top = show(RX(0), nk), Fr = n.F, tilt = Fr.tilt + C.hr + C.side * 0.3, dip = C.hp - nod; P.head = mat(turned(tilt, C.hy, dip), [top[9] + C.hx + Math.sin(tilt * D) * 9, top[10] - 11 + C.hh + dip * (dip > 0 ? 0.42 : 0.3), 0]); // (it turns on the neck under it, not round its own middle: a nod brings the whole head down and the chin onto the chest)
     places.pelvis = hp; places.chest = [T.ribs[9], T.ribs[10], T.ribs[11]]; places.head = [P.head[9], P.head[10], 0];
     const side: Joints['side'] = [];
     for (const i of [0, 1] as const) {
       const s = SIDE[i], e = (k: string) => C[`${k}${i}`], Rr = Array.from(T.ribs).slice(0, 9);
       // ---- the arm, from the chest out
       let r: V3 = [e('ax') * D, e('ay') * D, e('az') * D], U = mul(expR(r), HOME[i]), el = e('el'), fr = e('fr'), wf = e('wf'), wd = e('wd');
-      if (go) { const w = this.stride(t - 0.05) * (i ? -1 : 1), w2 = this.stride(t - 0.1) * (i ? -1 : 1); U = mul(RX((w * (w > 0 ? 30 : 23) - 3) * go), mul(RZ(-s * (5 * go + 40 * go * (1 - go))), U)); el = mix(el, 28 + 24 * Math.max(-0.75, w2), go); } // (turning to us, both arms are carried outwards)
+      if (go) { const w = this.stride(t - 0.05) * (i ? -1 : 1), w2 = this.stride(t - 0.1) * (i ? -1 : 1); U = mul(RX((w * (w > 0 ? 34 : 30) - 3) * go), mul(RZ(-s * (11 * go + 22 * go * (1 - go))), U)); el = mix(el, 36 + 30 * Math.max(-0.7, w2), go); } // (turning to us, both arms are carried outwards)
       const hold = this.holds?.(t)[i], on = Math.max(0, Math.min(1, e('hold')));
       if (hold && on > 0.001) {
         const B = hold.on === 'world' ? null : hold.on === 'ribs' ? T.ribs : T.hips, RB = back(Rr), way = (q: V3): V3 => of(RB, B ? of(B, q) : q), a = solve(i, of(RB, less(B ? spot(B, hold.at) : hold.at, places.chest)), way(hold.elbow), way(hold.palm), way(hold.fingers), e('sg'));

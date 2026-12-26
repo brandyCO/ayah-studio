@@ -59,8 +59,8 @@ try {
       const len = [[], []], lap = [0, 0], groin = [], by = [], cut = [], fast = [], tips = []; let last, still = 0, was0; const [r0, g0, b0] = shot(0);
       for (let t = 0; t < end; t += 1 / 30) {
         const M = mover.to(t + (open ? 0 : loop)), pel = M.bones[0], L = (n) => M.lines[`arm${n}`]; if (window.__suit.c.real) for (const n of [0, 1]) {
-          // (a body on real bones says itself where its hands are: before his hips, not beside them as he goes by)
-          const q = window.__suit.c.real.joints.places, d = (v) => v.map((x, i) => x - q.pelvis[i]), ax = q.hip1.map((x, i) => x - q.hip0[i]), al = Math.hypot(ax[0], ax[2]), into = ([x, y, z]) => Math.abs((x * ax[0] + z * ax[2]) / al) < 25 && (z * ax[0] - x * ax[2]) / al > 4 && y > -22 && y < 50;
+          // (a body on real bones says itself where its hands are: before his hips in the picture too, not swung out ahead of him as he goes by)
+          const q = window.__suit.c.real.joints.places, d = (v) => v.map((x, i) => x - q.pelvis[i]), ax = q.hip1.map((x, i) => x - q.hip0[i]), al = Math.hypot(ax[0], ax[2]), into = ([x, y, z]) => Math.abs(x) < 34 && Math.abs((x * ax[0] + z * ax[2]) / al) < 25 && (z * ax[0] - x * ax[2]) / al > 4 && y > -22 && y < 50;
           if (into(d(q[`palm${n}`])) || into(d(q[`tip${n}`]))) { lap[n]++; if (lap[n] === 4) groin.push(`${(t - 0.1).toFixed(2)}`); else if (lap[n] === 1) by.push(t.toFixed(2)); } else lap[n] = 0;
         } else for (const n of [0, 1]) { const [s, e, w] = L(n), l = Math.hypot(e[0] - s[0], e[1] - s[1]) + Math.hypot(w[0] - e[0], w[1] - e[1]); len[n].push(l / (mover.rest[`u${n}`] + mover.rest[`f${n}`])); 
           // (the middle of the hand and its fingertips, as it is drawn, seen from his own hips: in front of his lap? a hand
