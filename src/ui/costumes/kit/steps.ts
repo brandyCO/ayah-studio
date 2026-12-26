@@ -2,6 +2,9 @@
 // the floor and put down somewhere else, and the hips go 8 to 30 % of his height with it. A pose that only moves the head and
 // the arms over two planted feet is a puppet. These give the beats for the lower half; the pose's own beats go beside them.
 import type { Beat } from '../../rig/act';
+import { at, expR, mat, place, type V3 } from '../../rig/skeleton';
+import type { Now } from './build';
+import { mul, soft } from './frame';
 
 type To = Record<string, number>;
 type B = Beat<string>;
@@ -34,5 +37,19 @@ export function strides(t: number, C: To, go: number, feet: [first: number, ...t
     let x = first, y = 0, heel = 0;
     for (const [a, b, to] of then) { const u = (t - a) / (b - a); if (u <= 0) break; if (u >= 1) { x = to; continue; } const e = u * u * (3 - 2 * u); x += (to - x) * e; y = -lift * Math.sin(Math.PI * u) ** 0.8; heel = 34 * Math.max(0, 1 - u * 1.8) - 18 * Math.max(0, (u - 0.55) / 0.45) * (u < 0.94 ? 1 : (1 - u) / 0.06); }
     C[`x${i}`] += x - go; C[`y${i}`] += y; C[`heel${i}`] += heel;
+  });
+}
+
+/** What hangs lower than the floor lies down on it, all to one side (`way`: 1 to the right), its length kept. The nearer a link of the
+ *  chain `k` comes to the floor, the less it can swing the other way, so it never flips over. `room`: how far its cloth reaches past
+ *  the chain. From a costume's `own`. */
+export function onFloor({ K, F }: Now, k: string, way: 1 | -1, room = 10): void {
+  const m = K[k].m, pts = F.chains[k].s.pts, floor = F.ground - room;
+  let from: V3 = at(m[0]);
+  m.forEach((M, i) => {
+    const a = at(M), b = place(M, F.rests[`${k}.${i}`], pts[i + 1]), dx = (b[0] - a[0]) * way, dy = b[1] - a[1], L = Math.hypot(dx, dy), high = Math.max(-L, floor - from[1]);
+    const least = high < L ? Math.sqrt(L * L - high * high) : -L * soft((high - L) / L), out = Math.max(dx, least), down = Math.min(high, Math.sign(dy || 1) * Math.sqrt(Math.max(0, L * L - out * out)));
+    M.set(mat(mul(expR([0, 0, Math.atan2(down, out * way) - Math.atan2(dy, dx * way)]), M), from));
+    from = [from[0] + out * way, from[1] + down, from[2]];
   });
 }

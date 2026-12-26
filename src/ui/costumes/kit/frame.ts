@@ -18,7 +18,7 @@ export interface Stance<P extends SuitPose = SuitPose> {
   deg: number; pose: P;
   /** The heights of the pelvis, the waist, the chest and the neck: a long body or a short one. */ spine?: [number, number, number, number];
   /** How far in front of the ankle a foot turns on its ball. */ ball?: number;
-  /** A child: all below the neck this much smaller (common.ts, `bodyFit`). */ kid?: boolean;
+  /** A child: all below the neck this much smaller (common.ts, `bodyFit`); a number: this much of a grown one's size (0.9 a tall child, longer legs and arms to act with). */ kid?: boolean | number;
 }
 /** Something that hangs: the bone it hangs from, its joints as drawn (rig/chain.ts). `swing`: a param that is told how far its first link swings. */
 export interface Hang { on: string; s: ChainSpec; swing?: string }
@@ -44,7 +44,7 @@ export class Frame {
   chains: Record<string, Hang> = {}; /** Bones of its own: what each goes with. */ own: Record<string, { on: string; at: V3 }> = {};
   bones: string[] = [...BODY]; rests: Record<string, V3>;
   constructor(public stance: Stance, turns = [0, 32], swaps?: number[], public reach = 15) {
-    const H = (this.pose = stance.pose), k = (this.k = stance.kid ? 0.817 : 1), v = (this.view = new View(stance.deg, H.post)); this.ground = stance.kid ? 183 : 216;
+    const H = (this.pose = stance.pose), k = (this.k = typeof stance.kid === 'number' ? stance.kid : stance.kid ? 0.817 : 1), v = (this.view = new View(stance.deg, H.post)); this.ground = stance.kid === true ? 183 : k === 1 ? 216 : 49 + 164 * k;
     this.turns = turns; this.home = new View(stance.deg + (H.head?.turn ?? 0)); this.heads = turns.map((t) => new View(stance.deg + (H.head?.turn ?? 0) + t)); this.swaps = swaps ?? turns.slice(1).map((t, i) => (t + turns[i]) / 2);
     this.near = stance.deg < 0 ? 1 : 0; this.far = this.near ? 0 : 1;
     const s = (y: number) => flat(this.body([0, y, 0])[0]), leg = (i: number, j: number) => flat(this.body(H.legs[i][j])[0]), [p, w, c, n] = stance.spine ?? [146, 126, 100, 66], ball = stance.ball ?? 17, G = 214;
