@@ -1969,7 +1969,10 @@ function day7Film(R: DayRig): Moment {
   const to = (i: 0 | 1, x: number, y: number, outside = true): Pose => { const q = reach(R, S, i, [pel[0] + x, pel[1] + y], outside); return armTo(S, i, q[0], q[1]); };
   const L0 = S.out[0] > 0 ? 0 : 1, R0 = (1 - L0) as 0 | 1; // (the arm on the picture's left, and on its right)
   // ---- the clock (seconds)
-  const LIT = [0.12, 0.27, 0.42, 0.57, 0.72, 0.87], TRY = 0.98, GIVE = 1.06, PLANT = 1.7, SINK = 1.82, UP = 2.22, PEAK = 2.52, DOWN = 2.84, SLAM = 3.06, HOP = 0.34, END = 3.48, LEN = 4.7;
+  const LEANR = -20, GRABT = 0, GRABA = -70, GRABB = -88;
+  const LIT = [0.12, 0.27, 0.42, 0.57, 0.72, 0.87], TRY = 0.98, GIVE = 1.06, PLANT = 1.7, SINK = 1.82, UP = 2.22, PEAK = 2.52, DOWN = 2.84, SLAM = 3.06, HOP = 0.34, END = 4.66, LEN = 5.2;
+  // (the joke after the slam: he walks over, leans on his 7, it tips, he catches it and stands it up again)
+  const WALK = 3.5, STEP = 0.17, STRIDE = 36 * k, LEAN = WALK + 2 * STEP + 0.02, TIP = LEAN + 0.24, GRAB = TIP + 0.14, BACK = GRAB + 0.07, LET = BACK + 0.2;
   // ---- his poses
   const wide = (g: number, x0 = -16, x1 = 18) => feet(R, S, 0, 0, x0 * g, x1 * g, 0, 0);
   // (the first picture already pushes: low and wide, both fists up beside his head, elbows out: he pulls the power in; then he
@@ -2006,14 +2009,32 @@ function day7Film(R: DayRig): Moment {
   const bounce: Pose = { py: -3 * k, tall: 1.04, roll: -4 * fc, bend: -6 * fc, bend2: -5 * fc, hp: -8, hr: 12 * fc, ...both(134, 126, { s: -7 }), ...armTo(S, fc > 0 ? 1 : 0, 140, 128, { s: -7 }), ...feet(R, S, 18, 18, -18, 20, 34, 34) };
   const touch: Pose = { py: 13 * k, tall: 0.98, roll: 0, bend: 3 * fc, bend2: 1 * fc, hp: 4, hr: 3 * fc, ...both(84, 70, { s: -3, w: 40 }), ...wide(0.85) };
   // (the weight onto the hip on the picture's right, that hand on it, the near hand's thumb up at you)
-  const thumbUp: Pose = { py: 0, tall: 1.01, ...onHip(R, S, S.out[R0] < 0 ? 1 : -1, 0.85), hp: -2, ...to(R0, 56, -30), [`w${R0}`]: 0, ...armTo(S, L0, 60, 170), [`w${L0}`]: 80, ...wide(0.7, -12, 12) };
-  const tremble: Beat<Ch>[] = Array.from({ length: 9 }, (_, i) => b(0.47 + i * 0.05, 0.05, { px: (i % 2 ? -1.3 : 1.3) * k, hr: i % 2 ? -0.8 : 0.8 }, 'soft'));
+  const thumbUp: Pose = { py: 0, tall: 1.01, ...onHip(R, S, S.out[R0] < 0 ? 1 : -1, 0.85), hp: -2, ...to(R0, 56, -30), [`w${R0}`]: 0, ...armTo(S, L0, 72, 152), [`w${L0}`]: 80, ...wide(0.7, -12, 12) };
+  // (each tile that lights lands on him: he sinks a little lower, the head further down between the shoulders, and shakes
+  // harder from then on, so the failure is earned)
+  const hits: Beat<Ch>[] = [1, 2, 3, 4, 5].flatMap((n) => {
+    const T = LIT[n] + 0.03, lv = { py: (24 + 1.2 * n) * k, tall: 0.88 - 0.008 * n, hh: (10 + 1.4 * n) * k, s0: -12 - 1.6 * n, s1: -12 - 1.6 * n };
+    return [b(T, 0.05, { ...lv, py: lv.py + (3 + 0.5 * n) * k, hh: lv.hh + 2.5 * k }, 'snap'), b(T + 0.06, 0.1, lv, 'soft')];
+  });
+  const tremble: Beat<Ch>[] = [];
+  for (let t = 0.32, i = 0; t < TRY - 0.08; t += 0.05, i++) { const n = LIT.filter((l, j) => j >= 1 && l + 0.03 <= t).length, a = 0.35 + 0.5 * n; tremble.push(b(t, 0.05, { px: (i % 2 ? -a : a) * k, hr: (i % 2 ? -1 : 1) * (0.25 + 0.3 * n) }, 'soft')); }
+  // (the joke: two side steps over to the 7, a cool lean on it with one elbow, the other hand on his hip)
+  const walkArms: Pose = { py: 4 * k, tall: 1, roll: 0, bend: 1 * fc, bend2: 0, hp: -2, hr: 2 * fc, ...both(24, 14, { s: 0, w: 0 }) };
+  const lean: Pose = { py: 3 * k, px: 9 * fc * k, roll: LEANR, bend: 5 * fc, bend2: 3 * fc, hp: -3, hr: 7 * fc, ...armTo(S, R0, 84, 160, { s: -6 }), ...to(L0, -56, -30), [`w${L0}`]: 0, ...feet(R, S, 3, 0, -2, 16, 44, 0) };
+  // (it tips away: his elbow goes with it, he falls in after it)
+  const tipping: Pose = { px: 22 * fc * k, roll: LEANR * 1.8, bend: 9 * fc, bend2: 6 * fc, hr: 12 * fc, ...armTo(S, R0, 104, 150, { s: -9 }), ...armTo(S, L0, 40, 60), ...feet(R, S, 6, 0, 4, 18, 30, 0) };
+  // (both hands on it, a foot in, then leaning back to push it upright)
+  const grab: Pose = { py: 8 * k, px: 26 * fc * k, roll: LEANR, twist: GRABT, bend: 7 * fc, bend2: 4 * fc, hp: -4, hr: 6 * fc, ...armTo(S, R0, 98, 104, { s: -6 }), ...armTo(S, L0, GRABA, GRABB, { s: -4 }), ...feet(R, S, 0, 0, -6, 30, 0, 0) };
+  const push: Pose = { py: 14 * k, px: 10 * fc * k, roll: -LEANR * 0.6, twist: GRABT, bend: -4 * fc, bend2: -3 * fc, hp: 2, hr: -2 * fc, ...armTo(S, R0, 94, 96, { s: -4 }), ...armTo(S, L0, GRABA - 6, GRABB - 6, { s: -3 }), ...feet(R, S, 0, 0, -18, 26, 0, 0) };
+  // (he lets go and holds his hands just off it: will it stay?)
+  const hover: Pose = { py: 6 * k, px: 6 * fc * k, roll: 0, twist: 0, bend: -2 * fc, bend2: -1 * fc, hp: -2, hr: 3 * fc, ...armTo(S, R0, 80, 92, { s: -3 }), ...armTo(S, L0, -50, -78, { s: -2 }), ...wide(0.8) };
   const beats: Beat<Ch>[] = [
     b(0, 0.2, { ...gather, py: 19 * k }, 'soft'),
     b(0.2, 0.26, strain, 'soft'),
+    ...hits,
     ...tremble,
     // (it tries for the seventh: he pushes once more, up on the effort)
-    b(TRY - 0.06, 0.06, { py: 21 * k, px: 0, hr: 0, s0: -7, s1: -7 }, 'soft'),
+    b(TRY - 0.06, 0.06, { py: 21 * k, px: 0, hr: 0, s0: -7, s1: -7, hh: 10 * k, tall: 0.88 }, 'soft'),
     // (it gives: the push goes out of him and he pops up off balance)
     b(GIVE, 0.09, give, 'snap'),
     b(GIVE + 0.1, 0.12, teeter[0], 'soft'), b(GIVE + 0.24, 0.16, teeter[1], 'soft'), b(GIVE + 0.42, 0.13, teeter[2], 'soft'), b(GIVE + 0.56, 0.1, teeter[3], 'soft'),
@@ -2028,13 +2049,24 @@ function day7Film(R: DayRig): Moment {
     b(SLAM, 0.03, { py: 9 * k }, 'snap'), b(SLAM + 0.03, 0.07, bounce, 'snap', { b0: 0.02, b1: 0.03 }),
     b(SLAM + HOP - 0.14, 0.13, { ...feet(R, S, 6, 6, -14, 16, 18, 18), ...both(120, 136, { s: -4 }), ...armTo(S, fc > 0 ? 1 : 0, 70, 52, { s: -2 }) }, 'soft'),
     b(SLAM + HOP, 0.05, touch, 'snap', { b0: 0.02, b1: 0.03, hp: 0.02 }),
+    // (the walk: side step, close, side step, close; a little dip as each foot lands)
+    b(WALK, 0.12, walkArms, 'soft'),
+    ...[0, 1].flatMap((i) => { const s0 = WALK + i * STEP; return [
+      b(s0, 0.07, { x1: 46 * fc * k, y1: -9 * k, x0: -42 * fc * k, toe1: 24 }, 'soft'), b(s0 + 0.06, 0.04, { y1: 0, toe1: 0 }, 'soft'), b(s0 + 0.07, 0.05, { py: 7 * k }, 'soft'),
+      b(s0 + 0.085, 0.07, { x0: -14 * fc * k, y0: -9 * k, x1: 16 * fc * k, toe0: 24 }, 'soft'), b(s0 + 0.14, 0.035, { y0: 0, toe0: 0 }, 'soft'), b(s0 + 0.15, 0.05, { py: 4 * k }, 'soft'),
+    ]; }),
+    b(LEAN, 0.12, lean, 'pop'),
+    b(TIP, 0.16, tipping, 'drift'),
+    b(GRAB, 0.06, grab, 'snap', { b0: 0.02, b1: 0.02 }),
+    b(BACK, 0.2, push, 'soft'),
+    b(LET, 0.08, hover, 'pop'),
+    b(LET + 0.1, 0.08, { py: 10 * k, s0: 4, s1: 4 }, 'soft'), // (and breathes out)
     b(END, 0.24, thumbUp, 'pop', { [`b${L0}`]: 0.04, [`w${L0}`]: 0.06 } as Partial<Record<Ch, number>>),
-    // (and he stays alive: one more little push of the thumb, a glance up at the 7, back to you)
-    b(END + 0.4, 0.1, { ...armTo(S, L0, 54, 164), py: 2 * k }, 'soft'), b(END + 0.5, 0.16, { ...armTo(S, L0, 60, 170), py: 0 }, 'pop'),
-    b(END + 0.74, 0.26, { hp: -5, hr: 7 * fc }, 'soft'), b(END + 1.02, 0.28, { hp: -2, hr: 3 * fc }, 'soft'),
     // (his kufi: popped up by the burst, turning; it lands crooked and stays so, giving a little wobble when the 7 lands)
     b(UP + 0.02, 0.12, { capY: 20 * k, cap: -18 }, 'pop'), b(PEAK, 0.18, { capY: 12 * k, cap: 22 }, 'soft'), b(DOWN, 0.07, { capY: 0, cap: 16, capX: 4 * k }, 'snap'),
     b(SLAM + 0.04, 0.08, { cap: 24, capY: 9 * k }, 'pop'), b(SLAM + HOP, 0.06, { cap: 18, capY: 0, capX: 5 * k }, 'snap'),
+    // (the catch knocks it further askew, and so it stays)
+    b(GRAB, 0.07, { cap: 36, capX: 9 * k, capY: 6 * k }, 'pop'), b(GRAB + 0.09, 0.1, { capY: 3 * k }, 'snap'),
     // (the face: the jaw and cheeks with each push, opening wide in the burst)
     b(UP - 0.02, 0.08, { wide: 0.4, chin: 0.35, cheek: 0.35 }, 'pop'), b(PEAK + 0.1, 0.2, { wide: 0.15, chin: 0.1 }, 'soft'), b(END, 0.2, { cheek: 0.45, wide: 0.2, chin: 0 }, 'soft'),
   ];
@@ -2053,18 +2085,25 @@ function day7Film(R: DayRig): Moment {
     F(0, 'happy', { gaze: [0.7, -0.8], act: { mouth: 'grin', low: [0.3, 0.3] } }),
     F(0, 'happy', { gaze: [0, 0.3], act: { mouth: 'grin', low: [0.4, 0.4] } }),
     F(0, 'wow', { snap: true, gaze: [0.85, -0.45], act: { mouth: 'cheer' } }),
+    // (13-17: the eyes pop open at each tile as it lights, up round him)
+    ...[202, 236, 270, 304, 338].map((a) => F(0, 'excited', { snap: true, gaze: [0.8 * Math.cos((a * Math.PI) / 180) * fc, 0.8 * Math.sin((a * Math.PI) / 180)] as [number, number], act: { mouth: 'grit', low: [0.5, 0.5] } })),
+    // (18 the cool lean, 19 it tips, 20 the push, 21 phew)
+    F(0, 'happy', { gaze: [0, 0.3], act: { mouth: 'grin', lids: { l: [0.42, 0.5], r: [0.42, 0.5], arch: 0.1 }, low: [0.35, 0.35] } }),
+    F(0, 'wow', { snap: true, gaze: [0.85 * fc, -0.25], act: { mouth: 'gasp' } }),
+    F(0, 'excited', { snap: true, gaze: [0.8 * fc, -0.4], act: { mouth: 'grit', low: [0.6, 0.6] } }),
+    F(0, 'happy', { act: { mouth: 'grin', lids: squeeze, low: [0.4, 0.4] } }),
   ];
-  const mood: [number, number][] = [[0, 0], [0.22, 1], [TRY - 0.04, 2], [GIVE, 3], [GIVE + 0.3, 4], [PLANT + 0.06, 5], [SINK + 0.18, 6], [UP, 7], [DOWN + 0.1, 8], [SLAM + 0.02, 12], [END + 0.02, 9], [END + 0.76, 10], [END + 1.04, 11]];
-  const hands: Moment['hands'] = [
-    [[0, 'fist'], [GIVE, 'open'], [PLANT + 0.1, 'fist'], [UP, 'open'], [DOWN + 0.04, 'half'], [SLAM + 0.02, 'open'], [END + 0.04, 'thumb']],
-    [[0, 'fist'], [GIVE, 'open'], [PLANT + 0.1, 'fist'], [UP, 'open'], [DOWN + 0.04, 'half'], [SLAM + 0.02, 'open'], [END + 0.06, 'hip']],
-  ].map((h, i) => (i === L0 ? h : h.map(([t, s]) => [t, s === 'thumb' ? 'hip' : s === 'hip' ? 'thumb' : s]))) as Moment['hands'];
+  const mood: [number, number][] = [[0, 0], [0.22, 1], ...[1, 2, 3, 4, 5].flatMap((n): [number, number][] => [[LIT[n], 12 + n], [LIT[n] + 0.09, n < 4 ? 1 : 6]]), [TRY - 0.04, 2], [GIVE, 3], [GIVE + 0.3, 4], [PLANT + 0.06, 5], [SINK + 0.18, 6], [UP, 7], [DOWN + 0.1, 8], [SLAM + 0.02, 12], [SLAM + HOP + 0.04, 9], [LEAN + 0.04, 18], [TIP + 0.04, 19], [GRAB + 0.02, 20], [LET + 0.02, 21], [END + 0.02, 9], [END + 0.22, 11]];
+  const handL: [number, HandShape][] = [[0, 'fist'], [GIVE, 'open'], [PLANT + 0.1, 'fist'], [UP, 'open'], [DOWN + 0.04, 'half'], [SLAM + 0.02, 'open'], [WALK + 0.04, 'half'], [LEAN + 0.03, 'hip'], [TIP + 0.04, 'open'], [END + 0.02, 'fist'], [END + 0.15, 'thumb']];
+  const handR: [number, HandShape][] = [[0, 'fist'], [GIVE, 'open'], [PLANT + 0.1, 'fist'], [UP, 'open'], [DOWN + 0.04, 'half'], [SLAM + 0.02, 'open'], [WALK + 0.04, 'half'], [LEAN + 0.03, 'fist'], [TIP + 0.04, 'open'], [END + 0.06, 'hip']];
+  const hands = (L0 === 0 ? [handL, handR] : [handR, handL]) as Moment['hands'];
   // ---- the flight: the burst throws him straight up (real gravity), he comes down where he stood
   const hop = arc(0, 0, 0, 0, DOWN - UP, 2400), hop2 = arc(0, 0, 0, 0, HOP - 0.03, 2600);
   const AWAY = 34 * k;
   const flight = (t: number): Flight => {
     // (the slam's hop carries him a step away from the 7, and he stays there: his open hands land clear of it)
-    const away = (t: number) => { const v = Math.min(1, Math.max(0, (t - SLAM - 0.03) / (HOP - 0.03))); return -AWAY * fc * v * v * (3 - 2 * v); };
+    const sm = (v: number) => { v = Math.min(1, Math.max(0, v)); return v * v * (3 - 2 * v); };
+    const away = (t: number) => -AWAY * fc * sm((t - SLAM - 0.03) / (HOP - 0.03)) + STRIDE * fc * (sm((t - WALK) / STEP) + sm((t - WALK - STEP) / STEP));
     if (t >= SLAM + 0.03 && t < SLAM + HOP) { const p = hop2(t - SLAM - 0.03); return { x: away(t), y: p.y, spin: 0, press: -Math.min(0.03, (Math.abs(p.vy) / 900) * 0.03) }; }
     if (t < UP || t >= DOWN) return { x: away(t), y: 0, spin: 0, press: 0 };
     const p = hop(t - UP); return { x: 0, y: p.y, spin: 0, press: -Math.min(0.05, (Math.abs(p.vy) / 900) * 0.05) };
@@ -2073,6 +2112,13 @@ function day7Film(R: DayRig): Moment {
   const still = { turn: 0, grow: 1, glow: 0, flare: 0 }, CX = cx + 4 * fc, CY = 42, RX = 158 * k, RY = 160 * k, TS = 1.4 * k;
   const home = (j: number): [number, number] => { const a = ((168 + j * 34) * Math.PI) / 180; return [CX + Math.cos(a) * RX, CY + Math.sin(a) * RY]; };
   const S7 = 250 * k, X7 = cx + 206 * fc, top7 = G - 1.07 * S7; // (the big 7: where it stands, how tall)
+  // (how far the 7 leans away under his elbow (degrees): slowly, then faster; held as he grabs it; pushed back up, rocking once)
+  const tilt7 = (t: number) => {
+    if (t < TIP) return 0; if (t < GRAB + 0.03) { const u = (t - TIP) / (GRAB + 0.03 - TIP); return 15 * fc * u * u; }
+    if (t < BACK) return 15 * fc + 1.5 * fc * ease((t - GRAB - 0.03) / (BACK - GRAB - 0.03));
+    if (t < LET) return 16.5 * fc * (1 - ease((t - BACK) / (LET - BACK)));
+    const w = t - LET; return -3.2 * fc * Math.exp(-w / 0.09) * Math.sin((2 * Math.PI * w) / 0.22);
+  };
   const fall7 = (t: number) => { const u = (t - (SLAM - 0.16)) / 0.16; return u <= 0 ? G - 520 * k : u < 1 ? G - 520 * k * (1 - u * u) : G; }; // (its foot as it falls)
   const bump = (t: number, at: number, w: number) => { const u = (t - at) / w; return u <= -1 || u >= 1 ? 0 : 0.5 + 0.5 * Math.cos(Math.PI * u); };
   // how lit each tile is: one by one, the seventh flickers and fails, they go grey from the top down (1 and 2 hold), back on
@@ -2094,7 +2140,7 @@ function day7Film(R: DayRig): Moment {
     return { x, y, grow: grow * (1 + pop + 0.3 * bump(t, UP + 0.04, 0.08)), turn: (j - 3) * 4 + (sag ? (j % 2 ? 6 : -6) * (sag / (10 * k)) : 0), fade: go >= 1 ? 0 : 1 };
   };
   const tileLamps = (lit: boolean): Lamp[] => Array.from({ length: 7 }, (_, j): Lamp => ({ size: 1, front: 0, reach: 0, kind: 'pic', art: () => dayTileArt(j + 1, lit, TS),
-    at: (t) => { const p = tileAt(j, t), w = (t - 0.02 * j) / 0.08; return { ...still, x: p.x, y: p.y, turn: p.turn, grow: p.grow * (w <= 0 ? 0.001 : Math.min(1, popIn(Math.min(1, w)))), fade: p.fade * (lit ? Math.min(1, litOf(j, t)) : 1) }; } }));
+    at: (t) => { const p = tileAt(j, t), w = (t - 0.02 * j) / 0.08; return { ...still, x: p.x, y: p.y, turn: p.turn, grow: p.grow * (w <= 0 ? 0.001 : Math.min(1, popIn(Math.min(1, w)))), fade: p.fade * (lit ? Math.min(1, litOf(j, t)) : litOf(j, t) >= 0.999 ? 0 : 1) }; } }));
   const power = (t: number) => t < GIVE ? Math.min(1, ease(t / 0.9)) * 0.75 + 0.25 * bump(t, TRY + 0.02, 0.07) - ease((t - GIVE + 0.03) / 0.06) : t < SINK ? 0 : Math.min(1, ease((t - SINK) / (UP - SINK)));
   const air = (t: number) => (t < GIVE ? ease(t / 0.15) : t < SINK ? 1 - ease((t - GIVE) / 0.12) : t < UP ? ease((t - SINK) / 0.15) : 1 - ease((t - UP) / 0.1));
   const lamps: Lamp[] = [
@@ -2107,7 +2153,8 @@ function day7Film(R: DayRig): Moment {
     { size: 1, front: 0, reach: 0, kind: 'pic', art: () => sevenArt(S7), at: (t) => {
       const u = (t - (SLAM - 0.16)) / 0.16; if (u <= 0) return { ...still, x: X7, y: G - 600, fade: 0 };
       const y = fall7(t), w = t - SLAM, sq = w > 0 ? 0.26 * Math.exp(-w / 0.07) * Math.cos((2 * Math.PI * w) / 0.24) : -0.12;
-      return { ...still, x: X7, y, sx: 1 + sq * 0.6, sy: 1 - sq, fade: 1 };
+      const a = tilt7(t), r = (a * Math.PI) / 180, d = 0.085 * S7 * fc; // (about the far corner of its foot)
+      return { ...still, x: X7 + d - d * Math.cos(r), y: y - d * Math.sin(r), turn: a, sx: 1 + sq * 0.6, sy: 1 - sq, fade: 1 };
     } },
     ...tileLamps(false), ...tileLamps(true),
     // the air his effort lifts: a flat ring at his feet and lines of rising air, both going out with the power and back
@@ -2123,7 +2170,7 @@ function day7Film(R: DayRig): Moment {
     { size: 1, front: 0, reach: 0, kind: 'pic', art: () => shockArt(80 * k, 16 * k, 10 * k), at: (t) => { const u = (t - UP) / 0.5; return { ...still, x: cx, y: G - 2, grow: u <= 0 ? 0.001 : 0.6 + 2.2 * ease(u), fade: u <= 0 || u >= 1 ? 0 : 1 - ease((u - 0.4) / 0.6) }; } },
     { size: 1, front: 1, reach: 0, kind: 'pic', art: () => burstDustArt(120 * k, 24 * k), at: (t) => { const u = (t - UP) / 0.4; return { ...still, x: cx, y: G, grow: u <= 0 ? 0.001 : 0.5 + 0.7 * ease(u), fade: u <= 0 || u >= 1 ? 0 : 1 - ease((u - 0.3) / 0.7) }; } },
     // sparkles: round him in the burst, then on the 7 as it lands
-    ...([[UP + 0.06, -118, -40, 10], [UP + 0.1, 126, -10, 9], [UP + 0.16, -82, 120, 8], [UP + 0.2, 100, 140, 8], [UP + 0.26, 150, -120, 9], [SLAM + 0.04, 0, 0, 12], [SLAM + 0.2, 0, 0, 9], [END + 0.6, 0, 0, 10]] as number[][]).map(([t0, dx, dy, s], j): Lamp => ({ size: 1, front: 1, reach: 0, kind: 'pic', art: () => glintArt(s * k), at: (t) => {
+    ...([[UP + 0.06, -118, -40, 10], [UP + 0.1, 126, -10, 9], [UP + 0.16, -82, 120, 8], [UP + 0.2, 100, 140, 8], [UP + 0.26, 150, -120, 9], [SLAM + 0.04, 0, 0, 12], [SLAM + 0.2, 0, 0, 9], [LET + 0.12, 0, 0, 10]] as number[][]).map(([t0, dx, dy, s], j): Lamp => ({ size: 1, front: 1, reach: 0, kind: 'pic', art: () => glintArt(s * k), at: (t) => {
       const u = (t - t0) / 0.42, on7 = j >= 5, x = on7 ? X7 + [0.28, -0.2, 0.22][j - 5] * S7 : cx + dx * k, y = on7 ? top7 + [0.05, 0.45, 0.12][j - 5] * S7 : 96 + dy * k + flight(t0).y;
       return { ...still, x, y, turn: 50 * u, grow: u <= 0 || u >= 1 ? 0.001 : popIn(Math.min(1, u * 3)) * (1 - ease((u - 0.6) / 0.4)), fade: u <= 0 || u >= 1 ? 0 : 1 };
     } })),
@@ -2139,7 +2186,7 @@ function day7Film(R: DayRig): Moment {
   // rims him in gold, then goes, so he lands in his own colours)
   const rim = (t: number) => (t < UP ? 0 : Math.min(1, (t - UP) / 0.05) * (1 - ease((t - PEAK - 0.06) / 0.3)));
   const wind = (t: number) => (t < GIVE ? 3 * air(t) * Math.sin(2 * Math.PI * 6 * t) : t < UP ? 2 * air(t) * Math.sin(2 * Math.PI * 6 * t) : 0);
-  return { len: LEN, beats, flight, faces, mood, hands, lamps, wind, top: [[0, 0], [GIVE, 1], [PLANT, 0], [UP, 1], [DOWN - 0.1, 0]], farTop: [[0, 0], [GIVE, 1], [PLANT, 0], [UP, 1], [DOWN - 0.1, 0]], ground: [[0, 0]], ticks: [LIT[5], GIVE, UP, DOWN, SLAM, SLAM + HOP], hem: 0.7, drape, rim, start: gather };
+  return { len: LEN, beats, flight, faces, mood, hands, lamps, wind, top: [[0, 0], [GIVE, 1], [PLANT, 0], [UP, 1], [DOWN - 0.1, 0]], farTop: [[0, 0], [GIVE, 1], [PLANT, 0], [UP, 1], [DOWN - 0.1, 0]], ground: [[0, 0]], ticks: [LIT[1], LIT[3], LIT[5], GIVE, UP, DOWN, SLAM, SLAM + HOP, GRAB, LET], hem: 0.7, drape, rim, start: gather };
 }
 
 export const MOMENTS: Record<string, (R: DayRig) => Moment> = { rest, complete4: completeFilm, day7orig: day7Film, five, ten, right, right2: rightV2, wrong, wrong2: wrongV2, complete, complete3: completeV3, flawless, flawless3: flawlessV3, kept, kept5: keptV5b, kept4: keptV4, fire7, fire7v2: fire7V2, promise };

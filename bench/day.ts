@@ -44,7 +44,7 @@ function draw(t: number, k: number, x: number, y: number) {
   if (night !== undefined && M.p.night !== undefined) M.p.night = night;
   // (where each lantern's glass is now: its bone's turn and place applied to where it was made)
   D.lights.forEach((L, j) => { const b = D.bones.indexOf(L.bone) * 8, T = M.T; lampAt[j][0] = T[b] * L.at[0] + T[b + 1] * L.at[1] + T[b + 2] * L.at[2] + T[b + 3]; lampAt[j][1] = T[b + 4] * L.at[0] + T[b + 5] * L.at[1] + T[b + 6] * L.at[2] + T[b + 7]; });
-  const r = m.rim?.(t) ?? 0; let rimmed = r <= 0.003;
+  const r = q.get('rim') === '0' ? 0 : (m.rim?.(t) ?? 0); let rimmed = r <= 0.003;
   D.parts.forEach((p, i) => {
     if (!shows(p, M.p) || hide.has(p.name) || (only && !only.includes(p.name)) || (pick && !pick(p.name))) return;
     lay(p, M, at[i]); brush.begin(k, x, y);
@@ -89,4 +89,12 @@ w.__rest = D.rig.rest;
 // (where bones are at t, picture units: for checking that hands and what they hold keep together)
 w.__bones = (t: number, names: string[]) => { const M = view(mover.to(t)); return names.map((nm) => { const i = D.bones.indexOf(nm), b = i * 8, T = M.T, r = D.rests[i]; return i < 0 ? null : [T[b] * r[0] + T[b + 1] * r[1] + T[b + 2] * r[2] + T[b + 3], T[b + 4] * r[0] + T[b + 5] * r[1] + T[b + 6] * r[2] + T[b + 7]].map((v) => Math.round(v * 10) / 10); }); };
 w.__rot = (t: number, names: string[]) => { const M = view(mover.to(t)); return names.map((nm) => { const i = D.bones.indexOf(nm), b = i * 8, T = M.T; return i < 0 ? null : Math.round(Math.atan2(T[b + 4], T[b]) * 180 / Math.PI); }); };
+// (what the phone does each frame: read the recorded film at t, lay the pieces that show; plus how many pieces it draws,
+// the rim's extra copies counted; average and worst over the whole moment at 60 fps)
+w.__play = () => { const n = Math.round(m.len * 60), ms: number[] = []; let drawn = 0, most = 0; player.to(0);
+  for (let i = 0; i <= n; i++) { const t = i / 60, a = performance.now(), M = player.to(t); let c = 0, mine = 0;
+    D.parts.forEach((p, j) => { if (!shows(p, M.p)) return; const lampN = /^(?:lamp|halo|bloom)(\d+)(?:day)?$/.exec(p.name)?.[1]; if (lampN !== undefined && (M.p[`fade${lampN}`] ?? 1) <= 0.002) return; lay(p, M, at[j]); c++; if (person(p)) mine++; });
+    ms.push(performance.now() - a); const r = m.rim?.(t) ?? 0; if (r > 0.003) c += 4 * mine; drawn += c; most = Math.max(most, c); }
+  ms.sort((x, y) => x - y); return { avgMs: +(ms.reduce((s2, v) => s2 + v, 0) / ms.length).toFixed(3), p95Ms: +ms[Math.floor(ms.length * 0.95)].toFixed(3), worstMs: +ms[ms.length - 1].toFixed(3), drawsAvg: Math.round(drawn / (n + 1)), drawsMost: most }; };
+w.__drawMs = (t: number, reps: number) => { const a = performance.now(); for (let i = 0; i < reps; i++) (w.__at as (t: number) => void)(t); gl.finish(); return (performance.now() - a) / reps; };
 w.__ready = true;
