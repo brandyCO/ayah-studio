@@ -14,6 +14,9 @@ a scene (17), low and visited (18). Where the two differ, this page is right.
 | `suits/plainWoman.ts` | the same scene on a woman: smaller body, long sleeves, a dress, a scarf |
 | `world/pearldiver4.ts` | a whole costume film: pushes, falls, lies, gets up, runs on a ball; bare feet, rolled trousers, a rope belt, dust, a camera |
 
+Another branch gets all of it with `git fetch origin claude/project-thread-u2dha8 && git merge --no-edit FETCH_HEAD`. A merge that asks about a shared file: take
+this branch's side.
+
 Shared files (`rig/`, `costumes/kit/`, `scripts/costume.mjs`, `bench/rig.ts`) belong to the thread "Make the first sellable costumes". Need
 something there? Send it that thread; a costume changes only its own file.
 
