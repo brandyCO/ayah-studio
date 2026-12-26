@@ -235,6 +235,8 @@ public class StagePlugin extends Plugin {
                     long now = AnimationUtils.currentAnimationTimeMillis();
                     StageSuit old = s.suits.remove(id); if (old != null) old.recycle();
                     StageSuit f = new StageSuit(paint, paper, t0, now); f.doc = doc; f.held = held;
+                    // (made ready unseen: nothing drawn or counted until `suitMove` turns it on, at the moment its page is laid)
+                    f.on = !Boolean.FALSE.equals(call.getBoolean("on", true));
                     float[] p = doc ? inPage(r, dpr) : place(s, r, dpr); f.x = p[0]; f.y = p[1]; f.w = p[2]; f.h = p[3];
                     f.clip = clipOf(s, call.getObject("clip"), dpr);
                     s.suits.put(id, f); s.kick();
@@ -252,6 +254,7 @@ public class StagePlugin extends Plugin {
         JSObject r = call.getObject("rect");
         float dpr = call.getFloat("dpr", 1f);
         Boolean on = call.getBoolean("on"), still = call.getBoolean("still");
+        Double t0 = call.getDouble("t0");
         ui(call, (s, now) -> {
             StageSuit f = s.suits.get(id);
             if (f == null) return;
@@ -259,6 +262,8 @@ public class StagePlugin extends Plugin {
             if (on != null) f.on = on;
             // (let go of its still, it plays on from that moment)
             if (still != null && still != f.held) { f.held = still; if (!still) { f.t0 = f.suit.still; f.start = now; } }
+            // (started again from a moment of its own, e.g. its beginning once a hidden one is shown)
+            if (t0 != null) { f.held = false; f.t0 = t0; f.start = now; }
         });
     }
 

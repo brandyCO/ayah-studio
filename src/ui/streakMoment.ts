@@ -104,7 +104,19 @@ function showStreak(days: number, week: WeekDay[], today: string, face = false):
   // On the phone the moment is its own scene built from these numbers (native/moments/streakScene.ts); no web moment.
   // Milestone days (7, 30, 100, 365) can be shared as a card (item 35, owner 2026-12-22).
   const share = isMilestone(days);
-  if (!still && momentsNative() && stageOn()) {
+  // Day 7: the user's own character's film (native/moments/day7Scene.ts), when its file for this look is on the phone
+  if (!still && days === 7 && momentsNative() && stageOn()) {
+    const words = { count: t('me.days', { n: days }), sub: mt('sm.m7' as MomentKey), ok: t('sm.continue'), share: dyt('dy.share') };
+    return import('../native/moments/day7Scene').then(({ playDay7 }) => playDay7({ words, onShare: () => { void import('./streakShare').then((m) => m.shareStreak(days)); } }))
+      .catch(() => false).then((ok) => (ok ? undefined : sceneStreak(days, week, today, face, share)));
+  }
+  if (!still && momentsNative() && stageOn()) return sceneStreak(days, week, today, face, share);
+  return webStreak(days, week, today, face, still);
+}
+
+/** Today's streak scene on the phone (native/moments/streakScene.ts). */
+function sceneStreak(days: number, week: WeekDay[], today: string, face: boolean, share: boolean): Promise<void> {
+  {
     const frames = fpsStart('Streak');
     return import('../native/moments/streakScene').then(({ playStreakMoment }) => playStreakMoment({
       days, milestone: isMilestone(days), face,
@@ -116,6 +128,11 @@ function showStreak(days: number, week: WeekDay[], today: string, face = false):
       B,
     })).catch(() => false).then(() => { frames?.(); });
   }
+}
+
+/** The page's own moment (the web build; reduced motion on the phone too). */
+function webStreak(days: number, week: WeekDay[], today: string, face: boolean, still: boolean): Promise<void> {
+  const share = isMilestone(days);
   const from = Math.max(0, days - 1);
   const oldNum = h('b', { class: 'sx-n old' }, String(from));
   const newNum = h('b', { class: 'sx-n new' }, String(days));

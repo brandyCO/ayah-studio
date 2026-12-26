@@ -29,6 +29,8 @@ import { sfx } from '../../ui/sfx';
 import { drawn, img, svgArt, ui } from './base';
 import { newPad, onTrace, traceGuide, tracePad, traceScore, type TraceGuide } from '../lessonParts';
 import { DEFAULT, encode, figureArms, figureSvg, parse } from '../../ui/figure';
+import { MOMENT_VIEW, momentWidth, readyMoment, warmDay7, warmMoment } from '../momentFiles';
+import type { SuitShown } from '../suit';
 import { sceneStill } from '../../ui/courseScenes';
 import { livingMake, livingNow } from '../livingKit';
 import { lessonStyles, openPageView, pageViewAvailable, type PageView } from '../mushafPageView';
@@ -58,6 +60,7 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
     if (!told) { told = true; dispatchEvent(new Event('kit-lesson-up')); }
   };
   let run: LessonRun | null = null, stopped = false, empty = false, timer = 0, meta: Awaited<ReturnType<typeof loadMeta>> | null = null;
+  endPrep = null; endSuit = null; endUse = undefined; endStarted = false;
   // Lesson done: the end screen stays until the reward moment is on the phone, then goes under it (QA run 154: it went
   // at once and left ~2 s of an empty dark screen at 6x while the moment's pictures were drawn). At most 3 s.
   let waiting = false;
@@ -76,6 +79,14 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
     if (quiet && !run && !empty) return;
     const taps = new Taps();
     const t = th();
+    // Lesson complete's own film (../momentFiles): made ready unseen near the lesson's end, so the end page never waits for
+    // it; decided once as the end page first shows (a film that came late stays away), gone with that page
+    if (run && !run.end && !run.done && !endPrep && run.progress >= 0.6) {
+      const w = momentWidth('complete4'), prep = endPrep = readyMoment('complete4', w, Math.round(w * MOMENT_VIEW.complete4[1] / MOMENT_VIEW.complete4[0]));
+      void prep.then((f) => { if (endPrep === prep && endUse === undefined && !stopped) endSuit = f; else f?.hide(); });
+    }
+    if (run?.end && endUse === undefined) { endUse = run.end.pass && run.endPage === 0 ? endSuit : null; if (!endUse) endSuit?.hide(); endSuit = null; }
+    if (endUse && (!run?.end || run.done || run.endPage !== 0)) { endUse.hide(); endUse = null; }
     const tree = empty ? emptyTree(taps, t, back) : !run ? loadingTree(t, taps, back) : run.done ? null : run.end ? await endTree(run, taps, t) : await lessonTree(run, taps, t, hadith, meta);
     if (stopped) return;
     if (!tree) { spotClose(); if (run?.done) leaveForMoment(); else goneTree(me); return; }
@@ -83,6 +94,12 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
     if (run?.end && run.endPage !== 1 && !heroDone) { heroDone = true; void ui().hero?.({ from: { sid: SID, id: 'lhead' }, to: { sid: SID, id: 'lreward' } }).catch(() => {}); }
     const laid = await showTree(tree, taps, { slide, by: me });
     noteLamps(laid);
+    // the film where its box was laid, from its beginning once the page has risen
+    const box = laid?.lsuit;
+    if (endUse && box) {
+      const r = { x: box[0], y: box[1], w: box[2], h: box[3] }, u = endUse;
+      if (!endStarted) { endStarted = true; setTimeout(() => { if (endUse === u && !stopped) u.start(0, r); }, 280); } else u.move(r);
+    }
     // the characters act the answer (Marwan 22 Dec: alive, like Duolingo's): a bounce for a right one, a calm open hand
     // for a miss (never sad); the friend in a scenario answers too; a new card: the friend nods as it speaks
     if (laid && run && !run.end) {
@@ -160,6 +177,7 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
     stopBlow();
     stopLessonAudio();
     spotClose();
+    endUse?.hide(); endSuit?.hide(); endUse = endSuit = null; endPrep = null;
     goneTree(me);
   };
 }
@@ -170,7 +188,7 @@ export function warmLesson(c: Kind, u: Unit) {
   void followSupported().catch(() => {});
   void uiFont().catch(() => {});
   void courseMap(c).then((map) => itemsOf(c, map, u)).catch(() => {});
-  void lampPics(); setTimeout(() => { { const w = innerHeight >= 760 ? 230 : 170; void endFig(true, undefined, w, Math.round(w * 190 / 170)).catch(() => {}); } void import('./rivalParts').then((m) => m.ptsK()).catch(() => {}); }, 1500); void coachArt(false);
+  void lampPics(); setTimeout(() => { void warmMoment('complete4'); warmDay7(); }, 2500); setTimeout(() => { { const w = innerHeight >= 760 ? 230 : 170; void endFig(true, undefined, w, Math.round(w * 190 / 170)).catch(() => {}); } void import('./rivalParts').then((m) => m.ptsK()).catch(() => {}); }, 1500); void coachArt(false);
 }
 
 // ---------- Lesson complete (Duolingo's end screen, the web's .cl-end) ----------
@@ -186,6 +204,9 @@ const CAST_MOVE: Record<string, [Gesture, Gesture]> = {
   yusuf: ['pump', 'determined'], karim: ['thumb', 'chin'], layla: ['heart', 'think'],
 };
 let endAt = 0;
+/** Lesson complete's film: its player made ready (`endPrep`, then `endSuit`), the one this end page plays (`endUse`: undefined
+ *  until the end page decides, null for none) and whether it was started. One lesson screen at a time. */
+let endPrep: Promise<SuitShown | null> | null = null, endSuit: SuitShown | null = null, endUse: SuitShown | null | undefined, endStarted = false;
 /** how far today's goal bars have filled (0 … 1) */
 let goalF = 1;
 /** After the streak: today's goals fill from where they stood; a goal this lesson met offers its chest, or Later (Goals keeps it). */
@@ -264,9 +285,13 @@ async function endTree(r: LessonRun, taps: Taps, th: Look): Promise<Tree> {
   // "Up next" earns the space the empty half used to be (the coordinator 24 Dec): the lesson the path opens next
   const upNext = e.pass && e.next && !e.review?.length ? e.next : '';
   const extra = (upNext ? 96 : 0) + (e.boost ? 40 : 0) + (e.light ? 34 : 0) + (e.bonus ? 50 : 0) + (e.combo ? 50 : 0) + (e.best?.length ?? 0) * 40 + (e.review?.length ? 60 + e.review.length * 70 : 0);
-  const lead = Math.max(sf.t + 60, Math.round((innerHeight - 160 - sf.b - (me ? H : 0) - 230 - extra) / 2));
+  // Lesson complete's own film in place of the still character (paint() starts it in this box): as wide as the page, as
+  // tall as its frame allows without pushing the tiles under Continue, never shorter than the character it replaces
+  const BW = momentWidth('complete4');
+  const boxH = endUse ? Math.max(H, Math.min(Math.round(BW * MOMENT_VIEW.complete4[1] / MOMENT_VIEW.complete4[0]), innerHeight - (160 + sf.b) - (sf.t + 60) - 230 - extra - 18)) : 0;
+  const lead = Math.max(sf.t + 60, Math.round((innerHeight - 160 - sf.b - (endUse ? boxH : me ? H : 0) - 230 - extra) / 2));
   const body = colN({ p: [lead, 20, 160 + sf.b, 20], gap: 18, al: 'c' },
-    me ? artN(me, W, H, { anim: 'drop', k: 'meIn' }) : null,
+    endUse ? colN({ w: BW, h: boxH, id: 'lsuit', k: 'lsuit' }) : me ? artN(me, W, H, { anim: 'drop', k: 'meIn' }) : null,
     tx(e.title, 30, !e.pass ? RED_E : e.legend ? VIOLET_E : GOLD_E, { wt: 900, ta: 'c' }),
     tx(e.sub, 16, th.muted, { ta: 'c', wt: 700 }),
     row({ gap: 10, pw: 1, al: 's', p: [8, 0, 0, 0] },
