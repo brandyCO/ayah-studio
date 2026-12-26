@@ -24,7 +24,7 @@ const TURQ = '#2EC4C2', DEEP = '#1B2A78', SUN = '#FFD43F', WHITE = '#FFF6E8';
 
 /** The atlas: easy at the shoulders, a wide bell from just under the chest to the shoes; no waist anywhere. */
 /** (round 4: the atlas ends just below the knee; heights are written as on the long dress and drawn shorter by `YM`) */
-const KS = 0.8, YM = (y: number) => (y <= 100 ? y : 100 + (y - 100) * KS);
+const KS = 0.72, YM = (y: number) => (y <= 100 ? y : 100 + (y - 100) * KS);
 type Key5 = [number, number, number, number?, number?];
 class Short extends Lathe {
   plain: Lathe;
@@ -73,17 +73,21 @@ const STANCE: Stance<SuitPose> = { deg: DEG, pose: {
 } };
 
 /** 1, proud: the skirt held out wide on both sides, chin up, one foot forward. */
-const PROUD: Pose = { hemL: 1, hemR: 0.7, w0: 10, w1: -10, s0: 2, s1: 2, a0: 150, b0: 120, u0: 36, f0: 30, a1: 30, b1: 60, u1: 36, f1: 30, roll: -22, bend: -8, bend2: -8, twist: -8, flare: 0.7, hy: -14, hr: 6, hp: 14, heel0: 0, heel1: 40, x0: -26, x1: 30, y0: 0, y1: -10, px: -6, py: -10, tall: 1.07};
+const PROUD: Pose = { hemL: 0, hemR: 0, w0: 10, w1: -10, s0: 2, s1: 2, a0: 150, b0: 120, u0: 36, f0: 30, a1: 30, b1: 60, u1: 36, f1: 30, roll: -22, bend: -8, bend2: -8, twist: -8, flare: 0.1, hy: -14, hr: 6, hp: 14, heel0: 0, heel1: 40, x0: -20, x1: 14, y0: 0, y1: -10, px: -6, py: -10, tall: 1.07};
 /** 2, the empty front: two fingers lift the skirt a little at each side, chin on her chest, looking down at it. */
-const LOOK: Pose = { hemL: 1, hemR: 0, w0: 24, w1: 30, s0: 6, s1: 6, a0: 140, b0: 110, u0: 34, f0: 28, a1: 18, b1: 78, u1: 34, f1: 26, roll: -10, bend: 24, bend2: 16, twist: 6, flare: 0.3, hy: 8, hr: -8, hp: -16, heel0: 34, heel1: 0, x0: -20, x1: 12, y0: 0, y1: 0, px: 6, py: 14, tall: 0.96, brow: -1 };
+const LOOK: Pose = { hemL: 1, hemR: 0, w0: 24, w1: 30, s0: 6, s1: 6, a0: 140, b0: 110, u0: 34, f0: 28, a1: 18, b1: 78, u1: 34, f1: 26, roll: -10, bend: 24, bend2: 16, twist: 6, flare: 0.1, hy: 8, hr: -8, hp: -16, heel0: 34, heel1: 0, x0: -20, x1: 12, y0: 0, y1: 0, px: 6, py: 14, tall: 0.96, brow: -1 };
 /** 4, the whirl: a wide bell, arms out, up on her toes; the head turned back towards us so the scarf never cuts the far eye. */
 const WHIRL: Pose = { hemL: 0, hemR: 0, w0: 0, w1: 0, s0: 0, s1: 0, a0: 178, b0: 190, u0: 38, f0: 32, a1: 2, b1: -10, u1: 38, f1: 32, roll: -22, bend: -8, bend2: -6, twist: 14, flare: 0.85, hy: 11, hr: -10, hp: 2, heel0: 44, heel1: 46, x0: -18, x1: 26, y0: 0, y1: -34, px: 0, py: -24, tall: 1.1};
 /** 5, coaxing: a slight crouch, trunk upright, turned to the side, an open palm held out beside the skirt; the other hand behind her. */
-const COAX: Pose = { hemL: 0, hemR: 0, w0: -10, w1: 0, s0: 0, s1: 0, a0: 145, b0: 120, u0: 38, f0: 32, a1: 60, b1: 110, u1: 30, f1: 24, roll: -18, bend: 12, bend2: 8, twist: 0, flare: 0.2, hy: -20, hr: 14, hp: -14, heel0: 0, heel1: 36, x0: -36, x1: 24, y0: 0, y1: 0, px: -12, py: CR, tall: 1 };
+const COAX: Pose = { hemL: 0, hemR: 0, w0: -10, w1: 0, s0: 0, s1: 0, a0: 150, b0: 165, u0: 40, f0: 34, a1: 18, b1: 55, u1: 30, f1: 24, roll: -18, bend: 26, bend2: 14, twist: 0, flare: 0.15, hy: -16, hr: 14, hp: -18, heel0: 0, heel1: 20, x0: -22, x1: 12, y0: 0, y1: 0, px: -12, py: 18, tall: 1 };
 /** Holding her breath: the same, the palm a touch higher and closer, chin a little up. */
+const TURN: Pose = { ...PROUD, twist: 34, hy: 20, roll: -8, flare: 0.9, a0: 160, b0: 150, a1: 20, b1: 40, heel0: 30, heel1: 0, y1: 0, x0: -16, x1: 18, py: -4 };
+const SHOCK: Pose = { ...PROUD, flare: 0, a0: 160, b0: 232, a1: 8, b1: -75, w0: 0, w1: 0, u0: 38, f0: 32, u1: 38, f1: 32, py: -22, y0: -18, y1: -18, heel0: 30, heel1: 30, roll: 0, bend: -10, bend2: -6, twist: 0, hy: 0, hp: -6, hr: 0, x0: -18, x1: 18, tall: 1.08 };
+const TOES: Pose = { ...COAX, py: -4, heel0: 48, heel1: 48, tall: 1.04, bend: 10, bend2: 6, a0: 158, b0: 172, hp: -14 };
+const LIFT: Pose = { ...COAX, py: -10, a0: 235, b0: 262, w0: -30, u0: 40, f0: 34, bend: -14, bend2: -12, roll: -6, hp: -22, hy: -10, x0: -22, x1: 20, y1: -26, heel0: 36, heel1: 40, tall: 1.08, flare: 0.15};
 const HUSH: Pose = { ...COAX, a0: 178, b0: 250, w0: -40, hp: 8, hy: -30, py: CR - 1, u0: 34, f0: 30, roll: -16, heel0: 40, heel1: 40};
 /** Admiring: the skirt held out lightly in loose fingers, chin down, smiling at her almonds; and the same swayed to the other side. */
-const ADMIRE: Pose = { ...PROUD, hemL: 0.75, hemR: 0.75, flare: 0.4, a0: 146, b0: 112, a1: 34, b1: 68, w0: 16, w1: -16, hp: -18, hy: -8, hr: 4, py: -2, heel1: 14, x1: -6, brow: 0 };
+const ADMIRE: Pose = { ...PROUD, hemL: 0, hemR: 0, flare: 0.2, a0: 146, b0: 112, a1: 34, b1: 68, w0: 16, w1: -16, hp: -18, hy: -8, hr: 4, py: -2, heel1: 14, x1: -6, brow: 0 };
 const SWAY: Pose = { ...ADMIRE, roll: 5, twist: -5, hr: 0, hy: -2, a0: 150, b0: 116, a1: 30, b1: 64, heel1: 6, heel0: 8 };
 /** She looks left, then right, the cloth still lifted. */
 const LOOKL: Pose = { ...LOOK, hy: -14, hr: -4, hp: -20, twist: -4 }, LOOKR: Pose = { ...LOOK, hy: 26, hr: -10, hp: -20, twist: 12 };
@@ -94,17 +98,17 @@ const PEEK: Pose = { ...AWAY, hy: 2, hr: 6, hp: 6, a0: 105, b0: 280, w0: 0, u0: 
 
 const ANTIC: Pose = { ...WHIRL, a0: 140, b0: 132, a1: 40, b1: 48, flare: 0.3, py: 12, y1: 0, heel0: 0, heel1: 0, tall: 0.95, hy: 0, hp: -6 };
 /** Down again after the jump, arms still out, the bell settling. */
-const LAND: Pose = { ...WHIRL, a0: 168, b0: 176, a1: 12, b1: 4, py: 4, y1: 0, heel0: 0, heel1: 0, flare: 0.7, tall: 0.99 };
+const LAND: Pose = { ...WHIRL, a0: 168, b0: 176, a1: 12, b1: 4, py: 4, y1: 0, heel0: 0, heel1: 0, flare: 0.35, tall: 0.99 };
 const LOOP = 10.8;
 /** The yellow one's visit (seconds): off the skirt onto her cuff, to her palm, the sniff, up the sleeve, down, back onto the skirt. */
 const Y = { jump: 7.5, cuff: 7.76, palm: 7.98, up: 8.78, elbow: 9.0, down: 9.2, off: 9.44 };
 const STAND_UP = 9.46;
 /** Her opening is one frame: she is admiring the pattern from the first frame on, and the loop comes back to it. */
 const KO = 0.02;
-const beats: Move[] = [{ at: -KO, in: 0.01, feel: 'snap', to: ADMIRE }, { at: 0, in: 0.3, feel: 'soft', to: ADMIRE }, { at: 0.42, in: 0.5, feel: 'soft', to: SWAY }, { at: 0.98, in: 0.28, feel: 'soft', to: PROUD },
-  { at: 2.4, in: 0.18, feel: 'snap', to: LOOK }, { at: 2.95, in: 0.2, feel: 'soft', to: LOOKL }, { at: 3.28, in: 0.22, feel: 'soft', to: LOOKR },
+const beats: Move[] = [{ at: -KO, in: 0.01, feel: 'snap', to: ADMIRE }, { at: 0, in: 0.3, feel: 'soft', to: ADMIRE }, { at: 0.42, in: 0.5, feel: 'soft', to: SWAY }, { at: 0.9, in: 0.3, feel: 'soft', to: TURN }, { at: 1.45, in: 0.26, feel: 'snap', to: PROUD },
+  { at: 2.4, in: 0.12, feel: 'snap', to: SHOCK }, { at: 2.78, in: 0.2, feel: 'soft', to: LOOK }, { at: 3.05, in: 0.18, feel: 'soft', to: LOOKL }, { at: 3.32, in: 0.2, feel: 'soft', to: LOOKR },
   { at: 3.55, in: 0.32, feel: 'soft', to: AWAY }, { at: 4.0, in: 0.26, feel: 'soft', to: PEEK }, { at: 4.98, in: 0.18, feel: 'soft', to: ANTIC }, { at: 5.16, in: 0.16, feel: 'snap', to: WHIRL },
-  { at: 5.62, in: 0.22, feel: 'soft', to: LAND }, { at: 5.98, in: 0.4, feel: 'soft', to: COAX }, { at: Y.jump + 0.04, in: 0.36, feel: 'soft', to: HUSH }, { at: Y.down, in: 0.22, feel: 'soft', to: COAX },
+  { at: 5.62, in: 0.22, feel: 'soft', to: LAND }, { at: 5.98, in: 0.4, feel: 'soft', to: COAX }, { at: Y.jump + 0.04, in: 0.2, feel: 'snap', to: TOES }, { at: Y.palm + 0.3, in: 0.4, feel: 'soft', to: LIFT }, { at: Y.down, in: 0.22, feel: 'soft', to: COAX },
   { at: STAND_UP, in: 0.5, feel: 'soft', to: SWAY }, { at: 10.1, in: 0.5, feel: 'soft', to: ADMIRE }].map((m) => ({ ...m, at: m.at + KO }) as Move);
 /** The five almonds: their place on the front of the bell (round from the front, height), length, width, bold. The bell faces
  *  us at about round -15; it is seen from about -105 to +75. */
@@ -333,13 +337,13 @@ export const uyghur6: Costume = {
       trust: { xp: 'happy', gaze: [-1, 0.2], eye: [8, 3], mb: [[4, 0, 0.9], [4, 0, 0.9]], act: { mouth: 'smile', low: [0.6, 0.6], lids: { l: [0.3, 0.3], r: [0.3, 0.3], arch: 0.8 }, smooth: true } } as Face,
       delight: { xp: 'happy', gaze: [-1, 0], eye: [9, 5], mb: [[5, 1, 0.9], [5, 1, 0.9]], act: { mouth: 'grin', low: [0.6, 0.6], smooth: true } } as Face,
     },
-    mood: [[0, 'admire'], [0.98, 'proud'], [2.42, 'look'], [3.0, 'lookL'], [3.32, 'lookR'], [3.62, 'pretend'], [4.05, 'crack'], [5.14, 'whirl'], [6.02, 'wait'], [7.2, 'coax'], [Y.jump + 0.1, 'wow'], [Y.palm, 'breath'], [Y.palm + 0.3, 'trust'], [Y.up, 'delight'], [STAND_UP + 0.3, 'admire'], [LOOP, 'admire']].map(([a, f]) => [(a as number) + KO, f]) as never,
-    hands: [[[0, 'loose'], [2.4, 'fist'], [3.55, 'loose'], [4.98, 'open'], [6.0, 'flat'], [STAND_UP, 'loose'], [LOOP, 'loose']], [[0, 'loose'], [2.4, 'fist'], [3.55, 'loose'], [4.98, 'open'], [6.0, 'loose'], [STAND_UP, 'loose'], [LOOP, 'loose']]].map((h) => h.map(([a, f]) => [(a as number) + KO, f])) as never,
+    mood: [[0, 'admire'], [0.98, 'proud'], [2.42, 'wow'], [2.8, 'look'], [3.05, 'lookL'], [3.32, 'lookR'], [3.62, 'pretend'], [4.05, 'crack'], [5.14, 'whirl'], [6.02, 'wait'], [7.2, 'coax'], [Y.jump + 0.1, 'wow'], [Y.palm, 'breath'], [Y.palm + 0.3, 'trust'], [Y.up, 'delight'], [STAND_UP + 0.3, 'admire'], [LOOP, 'admire']].map(([a, f]) => [(a as number) + KO, f]) as never,
+    hands: [[[0, 'loose'], [2.4, 'open'], [2.75, 'fist'], [3.55, 'loose'], [4.98, 'open'], [6.0, 'flat'], [STAND_UP, 'loose'], [LOOP, 'loose']], [[0, 'loose'], [2.4, 'open'], [2.75, 'fist'], [3.55, 'loose'], [4.98, 'open'], [6.0, 'loose'], [STAND_UP, 'loose'], [LOOP, 'loose']]].map((h) => h.map(([a, f]) => [(a as number) + KO, f])) as never,
     own(q: Now) {
       const { C, p } = q, t = Math.max(0, q.t - KO) % LOOP; p.flare = C.flare ?? 0; p.hemL = C.hemL ?? 0; p.hemR = C.hemR ?? 0; p.lag = 0; p.lay = 0; p.spin = -1;
-      const py = C.py ?? 0, look = t > 2.0 && t < 3.55;
-      p.gath = Math.min(1, Math.max(p.hemL, p.hemR) * 1.3) * (t < 3.6 || t > 9.9 ? 1 : 0); p.bun = look && t > 2.6 ? 1 : 0; p.hg = t > 2.5 && t < 3.62 ? 1 : 0; p.hf = t > 4.08 && t < 4.95 ? 1 : 0; p.nb = t > 5.98 && t < Y.jump - 0.2 ? 1 : 0;
-      p.cr = t > 5.9 && py > CR * 0.5 ? 1 : 0; if (p.cr) p.hand1 = -1;
+      const py = C.py ?? 0, look = t > 2.75 && t < 3.55;
+      p.gath = Math.min(1, Math.max(p.hemL, p.hemR) * 1.3) * (t < 3.6 || t > 9.9 ? 1 : 0); p.bun = look && t > 2.6 ? 1 : 0; p.hg = t > 2.45 && t < 3.62 ? 1 : 0; p.hf = (t > 4.08 && t < 4.95) || (t > 2.45 && t < 2.8) ? 1 : 0; p.nb = t > 5.98 && t < Y.jump - 0.2 ? 1 : 0;
+      p.cr = 0; if (p.cr) p.hand1 = -1;
       // (the hem stays on the floor: lifted as far as she sinks, and on the side she leans to)
       p.sink = p.cr ? 0 : Math.max(0, py); p.sinkL = p.cr ? 0 : Math.min(16, Math.max(0, -(C.roll ?? 0)) * 1.4) + (C.flare ?? 0) * 26 * Math.max(0, 1 - (C.hemL ?? 0)) * Math.min(1, Math.max(0, py / 4)); p.sinkR = p.cr ? 0 : Math.max(0, C.roll ?? 0) * 1.4; p.cdrop = p.cr ? Math.max(0, CR - py) : 0;
       p.yA = t >= Y.jump && t < Y.off ? 1 : 0;
