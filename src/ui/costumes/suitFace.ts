@@ -12,8 +12,9 @@ export interface Acting {
    *  `side`, small and sulky (`pout`), not sure of itself (`wobble`): on top of 'think'. */
   mouth?: 'cheer' | 'gasp' | 'part' | 'oh' | 'blow' | 'puff' | 'grit' | 'grin' | 'worry' | 'sob' | 'smile' | 'flat' | 'side' | 'pout' | 'wobble';
   /** How far each upper lid is down, at the nose and at the outer corner (0 open, 1 shut), and how much its line is arched;
-   *  `shut`: there it closes. */
-  lids?: { l: [number, number]; r: [number, number]; arch?: number; shut?: boolean };
+   *  `shut`: there it closes; `tight`: squeezed shut, an arrow towards the nose (a sneeze, a breath held, a hard push);
+   *  `hard`: with all his might, before a blow: the brow comes down on it, and it creases at the outer corner. */
+  lids?: { l: [number, number]; r: [number, number]; arch?: number; shut?: boolean; tight?: boolean | 'hard' };
   /** How far the cheeks push each lower lid up (0..1): a smile that reaches the eyes, or a hard squint. */
   low?: [number, number];
   /** A young face: no crease over a lowered lid, no line under a raised cheek (they make her old). */ smooth?: boolean;
@@ -57,7 +58,7 @@ function plainMouth(h: string, lip: string, m: Mouth): string {
 type Lid = { skin: string; fold: string; edge: string };
 /** An upper lid over an eye (figure.ts: 30 by 40, round (`cx`, -2): nearer the nose under a scarf; `X`: where the turned head has it): the skin that comes
  *  down, the crease where it folds in, and its lashes along the edge, wherever that is; open, it is the line he always has.
- *  Past `shut` nothing of the eye is left, and in a laugh the cheeks push it up: no crease. */
+ *  Past `shut` nothing of the eye is left, and no crease. */
 function lidOf(d: -1 | 1, cx: number, X: (x: number) => number, [inn, out]: [number, number], arch: number, shut: boolean, smooth = false): Lid {
   const w = shut ? 2 : 0, R = 16.2 + w, top = -23.6 - w, low = 19.4 + w, N = 48, dome: P2[] = [], edge: P2[] = [], run: [P2, number][] = [];
   for (let i = 0; i <= N; i++) {
@@ -66,9 +67,17 @@ function lidOf(d: -1 | 1, cx: number, X: (x: number) => number, [inn, out]: [num
     if (shut ? u > 0.08 && want < y1 + 3 : want < y1 + 0.5) run.push([[x, shut ? want : Math.max(y0, want)], 0.7 + 2.5 * Math.sin(Math.PI * Math.min(1, 0.06 + u * 1.14)) ** 0.7 * (u > 0.8 ? 1 - (u - 0.8) * 2.4 : 1)]);
   }
   const m = run.length - 1, [p, q] = [run[m - 6][0], run[m][0]], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, L: P2[] = [...run.map((r) => r[0]), [q[0] + ((q[0] - p[0]) / l) * 2.4, q[1] + ((q[1] - p[1]) / l) * 2.4]], down = Math.min(1, (inn + out) * 1.4), fold = dome.slice(5, -5).map(([x, y]): P2 => [x, y + 0.8]);
-  return { skin: poly([...dome, ...edge.slice().reverse()]), fold: !smooth && down > 0.15 && !(shut && arch > 0.5) ? leaf(fold, 2 * down, true) : '', edge: rope(L, [...run.map((r) => r[1]), 0.5]) };
+  return { skin: poly([...dome, ...edge.slice().reverse()]), fold: !smooth && down > 0.15 && !shut ? leaf(fold, 2 * down, true) : '', edge: rope(L, [...run.map((r) => r[1]), 0.5]) };
 }
 
+/** An eye squeezed shut: two strokes that meet at the nose's side, thickest there. `hard`: heavier, the upper one with the brow pressed on it. */
+function squeezed(d: -1 | 1, cx: number, X: (x: number) => number, hard = false): string {
+  const at: P2[] = hard ? [[17, -12], [3, -6.4], [-10.5, 2.2], [1, 6.2], [12, 9.4]] : [[14, -9.5], [2, -4.4], [-9.5, 1.2], [1, 4.8], [12, 7.4]], P: P2[] = [], W: number[] = [], on = (x: number, y: number): P2 => [X(cx + d * x), y];
+  for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) { const u = i / 6, t = (j + u) / 4; P.push(on(at[j][0] + (at[j + 1][0] - at[j][0]) * u, at[j][1] + (at[j + 1][1] - at[j][1]) * u)); W.push(hard ? (t < 0.5 ? 1 + 3.3 * Math.sin(Math.PI * Math.min(0.5, t * 1.1 + 0.05)) : 3.7 - 5.6 * (t - 0.5)) : 0.7 + 2.2 * Math.sin(Math.PI * t) ** 0.8); }
+  return rope([...P, on(...at[4])], [...W, 0.6]);
+}
+/** The skin the brow pushes together over an eye squeezed hard: one shade along the upper stroke, deepest at the nose; and two creases outside. */
+const pressed = (d: -1 | 1, cx: number, X: (x: number) => number): string => { const on = ([x, y]: P2): P2 => [X(cx + d * x), y]; return poly(soften(([[17, -14.5], [4, -12.5], [-9, -7.5], [-14, -1], [-13, 3], [-9, 0], [3, -6], [16, -11]] as P2[]).map(on), 4)) + ([[[17, 0], [21, -2.6], [26, -3.6]], [[15.5, 5.6], [20, 7.2], [25, 6.8]]] as P2[][]).map((c) => rope(soften(c.map(on), 4), soften(c, 4).map((_, i, all) => 0.4 + 1.3 * Math.sin((Math.PI * i) / (all.length - 1))))).join(''); };
 /** The head `h` (figure.ts, turned `deg`) under the suit's light: the same skin, beard and nose, each with its lit edge and
  *  its one hard shade, and the hood's shade over the brow (`gloom`; '' for a bare head: his ears and his hair stay). All of that is laid under his eyes: they stay clear. */
 export function suitFace(h: string, f: Fig, deg: number, gloom: string, act: Acting = {}): string {
@@ -99,13 +108,14 @@ export function suitFace(h: string, f: Fig, deg: number, gloom: string, act: Act
     after = after.replace(/<\/g><\/g>$/, `${whole.map((d) => inside(d, fill(d, hair) + fill(dark, hairDark))).join('')}</g></g>`);
   }
   if (act.lids || act.low || act.brow) {
-    const { l, r, arch = 0, shut = false } = act.lids ?? { l: [0, 0], r: [0, 0] }, E = [...after.matchAll(/(?:translate\((-?[\d.]+) 0\) scale\(([\d.]+) 1\) translate\(-?[\d.]+ 0\) )?translate\((-?[\d.]+) -?[\d.]+\) scale\(([\d.]+) 1\) translate\((-?[\d.]+) -?[\d.]+\)"><g class="fg-eyes/g)];
+    const { l, r, arch = 0, shut = false, tight = false } = act.lids ?? { l: [0, 0], r: [0, 0] }, E = [...after.matchAll(/(?:translate\((-?[\d.]+) 0\) scale\(([\d.]+) 1\) translate\(-?[\d.]+ 0\) )?translate\((-?[\d.]+) -?[\d.]+\) scale\(([\d.]+) 1\) translate\((-?[\d.]+) -?[\d.]+\)"><g class="fg-eyes/g)];
     const mid = [...after.matchAll(/<rect x="(-?[\d.]+)" y="-22" width="30" height="40"/g)].map((q) => +q[1] + 15), eyes = ([-1, 1] as const).flatMap((d) => { const e = E.find((q) => Math.sign(+q[5]) === -d); return e ? [{ d, cx: mid.find((x) => Math.sign(x) === d) ?? d * 19.5, X: (x: number) => { const q = +e[3] + +e[4] * (x + +e[5]); return e[1] ? +e[1] + +e[2] * (q - +e[1]) : q; } }] : []; });
-    const L = act.lids ? eyes.map(({ d, cx, X }) => lidOf(d, cx, X, d < 0 ? l : r, arch, shut && (d < 0 ? l[0] + l[1] : r[0] + r[1]) > 1, act.smooth)) : []; // (one eye can be shut, the other look)
+    const L = act.lids ? eyes.map(({ d, cx, X }) => { const off = shut && (d < 0 ? l[0] + l[1] : r[0] + r[1]) > 1, q = lidOf(d, cx, X, d < 0 ? l : r, arch, off, act.smooth); return off && tight ? { ...q, fold: tight === 'hard' ? pressed(d, cx, X) : '', edge: squeezed(d, cx, X, tight === 'hard') } : q; }) : []; // (one eye can be shut, the other look)
     // (the lower lid: his cheek comes up over the eye, no line of its own: two lines under an eye make him old; a hard squint gets one crease)
     const up = (act.low ? eyes : []).map(({ d, cx, X }) => { const k = act.low![d < 0 ? 0 : 1], y = 19 - 17 * k, e = [-17, -12, -6, 0, 6, 12, 17].map((x): P2 => [X(cx + x), y + 5.5 * (x / 17) ** 2]); return k > 0.02 ? { skin: poly([...soften(e, 4), [X(cx + 17), 26], [X(cx - 17), 26]]), edge: act.smooth ? '' : leaf(soften(e.slice(1, -1).map(([x, y]): P2 => [x, y + 0.4]), 5), 1.1, true), fold: k < 0.6 ? '' : leaf(soften([-9, 0, 9].map((x): P2 => [X(cx + x), y + 8 + 2.5 * k + 3 * (x / 9) ** 2]), 6), 2, true) } : null; }).filter((q) => q !== null);
     const brows = (act.brow ? eyes : []).map(({ d, cx, X }) => { const [lift, tilt, round] = act.brow![d < 0 ? 0 : 1], P = [-1, -0.45, 0.2, 0.75, 1.12].map((u): P2 => [X(cx + d * u * 14.5), -31 - lift - 5.5 * round * (1 - u * u) + (tilt * 0.5) * u]); const Q = soften(P, 6), m = Q.length - 1; return rope(Q, Q.map((_, i) => { const t = i / m; return Math.max(0.3, (1.5 + 1.6 * Math.sin(Math.min(1, t * 2.4 + 0.25) * Math.PI / 2)) * (1 - t ** 3)); })); });
-    const on = nid(), art = `<clipPath id="${on}"><path d="${whole}"${put ? ` transform="${put}"` : ''}/></clipPath><g clip-path="url(#${on})">` + (up.map((q) => patched(q.skin, laid(lit)) + fill(q.fold, '#D9805F', ' fill-opacity=".8"') + fill(q.edge, '#B5573F', ' fill-opacity=".5"')).join('') + L.map((q) => patched(q.skin, laid(lit + hood('#8E2C2C'))) + fill(q.fold, '#C9684A', ' fill-opacity=".75"') + fill(q.edge, LASH)).join('') + brows.map((d) => fill(d, '#3A2019')).join('')) + '</g>', n = after.indexOf('data-p="n"'), nose = n < 0 ? after.length - 8 : after.lastIndexOf('<g transform="translate(', n); // (straight from the front it has no nose of its own: over all of it, before its last two ends)
+    const deep = f.skin > 2 ? blend(shade, '#4A1E12', 0.35) : ''; // (a crease in dark skin is the skin itself, deeper: the red of a fair one looked sore on it)
+    const on = nid(), art = `<clipPath id="${on}"><path d="${whole}"${put ? ` transform="${put}"` : ''}/></clipPath><g clip-path="url(#${on})">` + (up.map((q) => patched(q.skin, laid(lit)) + fill(q.fold, deep || '#D9805F', ' fill-opacity=".8"') + fill(q.edge, deep || '#B5573F', ' fill-opacity=".5"')).join('') + L.map((q) => patched(q.skin, laid(lit + hood('#8E2C2C'))) + fill(q.fold, deep || '#C9684A', ' fill-opacity=".75"') + fill(q.edge, LASH)).join('') + brows.map((d) => fill(d, '#3A2019')).join('')) + '</g>', n = after.indexOf('data-p="n"'), nose = n < 0 ? after.length - 8 : after.lastIndexOf('<g transform="translate(', n); // (straight from the front it has no nose of its own: over all of it, before its last two ends)
     after = after.slice(0, nose).replace(act.lids ? /<path d="M-?\d\.\d+,-12\.81[^"]*" fill="#22160F"\/>/g : /(?!)/g, '') + art + after.slice(nose);
   }
   return h.slice(0, a) + cheek + hairs + after;

@@ -3,6 +3,7 @@
 import { Egg, Lathe, View, curve, fill, inside, leaf, line, mass, oval, poly, rope, shift, soften, type Edge, type P2, type P3, type Tone } from '../../costume3d';
 import { HEAD_D, headOf, type Fig } from '../common';
 import { suitFace } from '../suitFace';
+import { SWATCH } from '../../figure';
 import { skin, type Weights } from '../../rig/mesh';
 import type { V3 } from '../../rig/skeleton';
 import { since } from '../../rig/act';
@@ -61,10 +62,14 @@ export class Hood {
 /** The wearer's own head without a hood, acted (a scarf or a hat is drawn after it): `{ name: 'face', svg: (q) => bareFace(f, v, q), deep: bareDeep(v), on: 'head', cell: 9 }`.
  *  `under`: what a hat or a scarf lays on it, its shade. */
 export function bareFace(f: Fig, v: View, q: Face, under = ''): string {
-  const deg = Math.abs(v.deg) < 0.6 ? 0.6 : v.deg, art = suitFace(headOf(f, deg, q.xp, { gaze: q.gaze, look: q.lid === undefined ? undefined : { lid: q.lid } }), f, deg, '', q.act);
+  // (turned a good part of the way, his far temple shows under his hair: the figure's own drawing leaves that open)
+  const far = f.head === 0 && Math.abs(v.deg) > 24 && Math.abs(v.deg) < 64 ? `<path d="M-44,-44L-53,-38C-55,-31 -55.4,-24 -54.6,-19C-53.4,-13 -50,-8 -45,-4Z" fill="${SWATCH.skin[f.skin][0]}"${v.deg > 0 ? ' transform="scale(-1 1)"' : ''}/>` : '';
+  const deg = Math.abs(v.deg) < 0.6 ? 0.6 : v.deg, art = far + suitFace(headOf(f, deg, q.xp, { gaze: q.gaze, look: q.lid === undefined ? undefined : { lid: q.lid } }), f, deg, '', q.act);
   return under ? art + inside(HEAD_D, under) : art;
 }
 export const bareDeep = (v: View) => deepEgg([0, -4, 0], [51, 70, 48], v, 1e-4);
+/** The same for a head that nods deep: it rounds off gently to its rim, so the line of his hair stays smooth however far he bends it. */
+export const nodDeep = (v: View) => { const at = v.at([0, -4, 0])[0], z = v.z([0, -4, 0]); return (x: number, y: number) => z + 46 * Math.max(0, 1 - ((x - at) / 54) ** 2 - ((y + 4) / 73) ** 2) ** 1.25; };
 
 // ---------- a creature's eyes on a hood
 export interface EyeSpec {

@@ -25,6 +25,8 @@ export class Painter {
     const gl = this.gl, { cols: c, rows: r } = p, uv = new Float32Array((c + 1) * (r + 1) * 2), ix = new Uint16Array(c * r * 6), buf = () => gl.createBuffer()!;
     for (let j = 0, i = 0; j <= r; j++) for (let k = 0; k <= c; k++) { uv[i++] = k / c; uv[i++] = j / r; }
     for (let j = 0, i = 0; j < r; j++) for (let k = 0; k < c; k++) { const q = j * (c + 1) + k; ix.set([q, q + 1, q + c + 1, q + 1, q + c + 2, q + c + 1], i); i += 6; }
+    // (a form is painted along its columns: one coat after the other)
+    if (p.kind === 'form') for (let k = 0, i = 0; k < c; k++) for (let j = 0; j < r; j++) { const q = j * (c + 1) + k; ix.set([q, q + 1, q + c + 1, q + 1, q + c + 2, q + c + 1], i); i += 6; }
     m = { uv: buf(), ix: buf(), xy: buf(), a: buf(), n: ix.length, one: new Float32Array((c + 1) * (r + 1)) };
     gl.bindBuffer(gl.ARRAY_BUFFER, m.uv); gl.bufferData(gl.ARRAY_BUFFER, uv, gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ix); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW);
     this.made.set(p, m); return m;
@@ -44,7 +46,7 @@ export class Painter {
   part(p: Part, tex: WebGLTexture, at: Laid, a: Float32Array, op = 1, tint?: [number, number, number]) {
     const gl = this.gl, m = this.mesh(p), put = (b: WebGLBuffer, d: Float32Array | null, k: string, n: number) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); if (d) gl.bufferData(gl.ARRAY_BUFFER, d, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(this.at[k]); gl.vertexAttribPointer(this.at[k], n, gl.FLOAT, false, 0, 0); };
     for (let i = 0; i < a.length; i++) m.one[i] = a[i] * op;
-    put(m.xy, at.xy, 'p', 2); put(m.uv, null, 'u', 2); put(m.a, m.one, 'a', 1); gl.uniform4f(this.un.k, tint?.[0] ?? 0, tint?.[1] ?? 0, tint?.[2] ?? 0, tint ? 1 : 0);
+    put(m.xy, at.xy, 'p', 2); put(m.uv, at.uv ?? null, 'u', 2); put(m.a, m.one, 'a', 1); gl.uniform4f(this.un.k, tint?.[0] ?? 0, tint?.[1] ?? 0, tint?.[2] ?? 0, tint ? 1 : 0);
     gl.bindTexture(gl.TEXTURE_2D, tex); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ix); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0);
   }
 }
