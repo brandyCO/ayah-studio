@@ -36,6 +36,7 @@ W.__film = async (T: number[], near: (number | string)[], k: number, cols: numbe
 };
 /** Pictures `from`, `from` + 1, … of the film (sixtieths of a second), each as a phone draws it, `high` units in a square of `size` pixels round `mid`. */
 let reel: { figure: ReturnType<typeof diverFilm>; lay: Layout; paint: CelPainter; canvas: HTMLCanvasElement; pic: CanvasRenderingContext2D } | undefined;
+W.__long = async () => (film ??= new Track(await fetch('../src/ui/costumes/world/pearldiver5.track').then((r) => r.arrayBuffer()))).long;
 W.__reel = async (from: number, n: number, size: number, high: number, mid: [number, number], bg = '#86CFC6') => {
   const k = size / high; if (!reel) { const figure = diverFilm(await fetch('../src/ui/costumes/world/pearldiver5.track').then((r) => r.arrayBuffer())), lay = new Layout([figure.at(0)], 0.5 / k), canvas = document.createElement('canvas'), flat = document.createElement('canvas'); canvas.width = canvas.height = flat.width = flat.height = size; reel = { figure, lay, canvas, pic: flat.getContext('2d', { alpha: false })!, paint: new CelPainter(canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true })!, lay.size) }; for (let i = from - 30; i < from; i++) lay.set(figure.at(((i / 60) + figure.long) % figure.long)); }
   const { figure, lay, paint, canvas, pic } = reel, [ax, ay] = figure.about!, out: string[] = [];
