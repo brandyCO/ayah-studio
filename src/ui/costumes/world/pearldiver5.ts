@@ -48,11 +48,13 @@ const JUMP: Hop = { at: CROUCH, down: 0.36, deep: 40, toes: 42, air: 0.58, high:
 export { OFF, ON };
 export const STOP = ON + 1.66, FREE = STOP + 0.76, DOWN = FREE + 0.74, DOWNIN = 0.5;
 /** [when, how far along the floor, how fast]: between two of them a smooth way that has both ends' speed. The first try does nothing; the second gives late; then it comes back by itself, faster and faster. */
-const FAR = 2 * Math.PI * R - 118, WAY: V3[] = [[0, -118, 0], [1.62, -118, 0], [1.84, -119.4, 0], [2.06, -117.6, 0], [2.24, -118, 0], [2.86, -118, 0], [3.14, -120.5, 0], [3.3, -119.6, 0], [GIVE, -128, 90], [GIVE + 0.18, -156, 260], [GIVE + 0.84, -286, 0], [GIVE + 0.9, -286, 0], [KNOCK, -232, 165], [KNOCK + 0.1, -226, -60], [KNOCK + 0.62, -300, 0], [OFF, -96, 262], [ON, 64, 288], [ON + 0.85, FAR - 110, 262], [STOP, FAR + 3, 0], [STOP + 0.25, FAR - 5, 0], [STOP + 0.51, FAR - 1, 0], [FREE, FAR + 3, 0], [FREE + 0.3, FAR - 3, 0], [FREE + 0.58, FAR - 1, 0], [FREE + 0.88, FAR - 5, 0], [FREE + 1.18, FAR, 0], [LOOP, FAR, 0]];
+const LAND = 4, FAR = 2 * Math.PI * R - 118, WAY: V3[] = [[0, -118, 0], [1.62, -118, 0], [1.84, -119.4, 0], [2.06, -117.6, 0], [2.24, -118, 0], [2.86, -118, 0], [3.14, -120.5, 0], [3.3, -119.6, 0], [GIVE, -128, 90], [GIVE + 0.18, -156, 260], [GIVE + 0.84, -286, 0], [GIVE + 0.9, -286, 0], [KNOCK, -232, 165], [KNOCK + 0.1, -226, -60], [KNOCK + 0.62, -300, 0], [OFF, -156, 262], [ON, LAND, 288], [ON + 0.85, FAR - 170, 272], [STOP, FAR + 3, 0], [STOP + 0.25, FAR - 5, 0], [STOP + 0.51, FAR - 1, 0], [FREE, FAR + 3, 0], [FREE + 0.3, FAR - 3, 0], [FREE + 0.58, FAR - 1, 0], [FREE + 0.88, FAR - 5, 0], [FREE + 1.18, FAR, 0], [LOOP, FAR, 0]];
 const along = (W: V3[], t: number): number => { let k = 0; while (k < W.length - 2 && t > W[k + 1][0]) k++; const [a, x, v] = W[k], [b, y, w] = W[k + 1], h = b - a, u = Math.max(0, Math.min(1, (t - a) / h)), q = u * u * (3 - 2 * u); return x + (y - x) * q + h * v * u * (1 - u) ** 2 - h * w * u * u * (1 - u); };
+/** His hips from the crouch to the pearl: low over the foot he jumps from, past it, then over in one even flight. */
+const DRIVE = 0.36, LEAVES = 90, LANDS = LAND - 4, FLIES = (LANDS - LEAVES) / JUMP.air, over = (t: number) => (t < OFF ? LEAVES - (FLIES * DRIVE) / 2 + (FLIES / 2 / DRIVE) * Math.max(0, t - OFF + DRIVE) ** 2 : LEAVES + FLIES * (t - OFF));
 export const rolled = (t: number): number => along(WAY, t);
 /** We go along with him while he runs, so it ends where it began: where the pearl is in the picture. */
-const SEEN: V3[] = [[ON, 64, 288], [ON + 0.26, 98, 0], [STOP, 20, -110], [DOWN - 0.1, -118, 0], [LOOP, -118, 0]], XS = (t: number) => (t < ON ? rolled(t) : along(SEEN, t));
+const SEEN: V3[] = [[ON, LAND, 288], [ON + 0.28, LAND + 36, 0], [STOP, 20, -110], [DOWN - 0.1, -118, 0], [LOOP, -118, 0]], XS = (t: number) => (t < ON ? rolled(t) : along(SEEN, t));
 /** The camera steps back as he falls, so all of him lying down is in the picture, and comes near again at the end. */
 export const cam = (t: number) => ({ zoom: 1 - 0.23 * soft((t - GIVE - 0.06) / 0.74) * (1 - soft((t - DOWN + 0.31) / 0.9)), about: [-60, 240] as [number, number] });
 /** How much of him it carries (0 on the floor, 1 on top); he slides down again. */
@@ -68,7 +70,7 @@ const PLAN: Plan = { feet: [[-19, 6, -34], [38, 4, 48]], keep: [0, -26], open: 0
   // (while he lies his legs are his own to place; these are where they come down again)
   { i: 0, up: GIVE + 0.36, down: GIVE + 0.46, x: 106, z: 24, yaw: 78 }, { i: 1, up: GIVE + 0.36, down: GIVE + 0.46, x: 156, z: -16, yaw: 74, keep: -62 }, { i: 0, up: KNOCK + 0.24, down: KNOCK + 0.34, x: 90, z: 22, yaw: 70 }, { i: 1, up: KNOCK + 0.24, down: KNOCK + 0.34, x: 106, z: -20, yaw: 76 },
   // (up, round to it as it comes, and one foot set far back to jump from)
-  { i: 0, up: KNOCK + 0.72, down: KNOCK + 0.86, x: 84, z: 4, yaw: -10, push: 0.08, roll: 24 }, { i: 1, up: KNOCK + 0.88, down: KNOCK + 1.07, x: 160, z: 14, yaw: -46, push: 0.1, roll: 30 }, { i: 0, up: KNOCK + 0.94, down: KNOCK + 1.2, x: 88, z: -14, yaw: -64, slide: true },
+  { i: 0, up: KNOCK + 0.72, down: KNOCK + 0.86, x: 104, z: 4, yaw: -10, push: 0.08, roll: 24 }, { i: 1, up: KNOCK + 0.88, down: KNOCK + 1.07, x: 156, z: 14, yaw: -46, push: 0.1, roll: 30 }, { i: 0, up: KNOCK + 0.94, down: KNOCK + 1.2, x: 108, z: -14, yaw: -64, slide: true },
   { i: 0, up: OFF + 0.01, down: ON - 0.02, x: 90, z: 22, yaw: -78, push: 0.01 }, { i: 1, up: OFF + 0.01, down: ON - 0.02, x: 106, z: -20, yaw: -80, push: 0.01 }, { i: 0, up: FREE + 0.28, down: FREE + 0.38, x: -19, z: 6, yaw: -34 }, { i: 1, up: FREE + 0.28, down: FREE + 0.38, x: 21, z: -6, yaw: 22 }, { i: 1, up: DOWN + 0.66, down: DOWN + 0.88, x: 38, z: 4, yaw: 48, keep: -26 }],
   // (in the air each foot turns from the floor it left to the place on the pearl it is going to)
   over: (t, i, f) => { if (t < OFF + 0.15 || t > FREE + 0.3) return f; const q = upon(t, i), k = soft((t - OFF - 0.15) / 0.24); return k >= 1 ? q : { ...q, x: mix(f.x, q.x, k), z: mix(f.z, q.z, k), yaw: mix(f.yaw, q.yaw, k), up: mix(f.up ?? 0, q.up ?? 0, k), pitch: mix(f.pitch ?? 0, q.pitch ?? 0, k) }; } };
@@ -144,7 +146,7 @@ const BEATS: Play['beats'] = [
   all(KNOCK + 0.74, 0.2, { hy: -34, hr: -4, hp: 0 }), all(KNOCK + 0.8, 0.3, trunkOf(M.see)),
   // (down over his back leg, wound up; then all of it goes off, one leg flung ahead, the other left behind)
   all(CROUCH - 0.08, 0.36, { ...trunkOf(M.wind), hy: -20, hr: 6, hp: 14 }), ...thrown(CROUCH - 0.1, 0.36, armsOf(M.wind)),
-  ...thrown(OFF - 0.13, 0.24, armsOf(M.split)), all(OFF - 0.12, 0.22, { ...trunkOf(M.split), hp: -4, hr: -8, hy: -24 }), all(CROUCH, 0.01, { ...legsOf(M.pass), ok0: 0, ok1: 0 }), all(OFF - 0.18, 0.2, { ok1: 1 }), all(OFF - 0.07, 0.18, without(without(legsOf(M.through), 'ok0'), 'ok1')), all(OFF + 0.02, 0.26, without(without(legsOf(M.split), 'ok0'), 'ok1')), all(OFF - 0.12, 0.24, { ok0: 1 }),
+  ...thrown(OFF - 0.13, 0.24, armsOf(M.split)), all(OFF - 0.12, 0.22, { ...trunkOf(M.split), hp: -4, hr: -8, hy: -24 }), all(CROUCH, 0.01, { ...legsOf(M.pass), ok0: 0, ok1: 0 }), all(OFF - 0.22, 0.18, { ok1: 1 }), all(OFF - 0.1, 0.17, without(without(legsOf(M.through), 'ok0'), 'ok1')), all(OFF + 0.02, 0.26, without(without(legsOf(M.split), 'ok0'), 'ok1')), all(OFF - 0.12, 0.24, { ok0: 1 }),
   // (over the top his legs change: the first reaches for it, his arms go up)
   all(OFF + 0.26, 0.3, trunkOf(M.reach)), ...thrown(OFF + 0.27, 0.26, armsOf(M.reach)), all(OFF + 0.24, 0.22, { hy: -26, hp: 16, hr: 4 }), all(OFF + 0.27, 0.25, without(without(legsOf(M.down), 'ok0'), 'ok1')), all(OFF + 0.3, 0.22, { ok1: 0 }), all(OFF + 0.4, 0.2, { ok0: 0 }),
   ...thrown(ON - 0.03, 0.2, { ...M.land, hp: 16, hr: 4 }),
@@ -189,10 +191,10 @@ function moves() {
     rise: at({ px: 92, py: 17, pz: 0, face: 62, tip: 16, lean: 40, turn: 0, list: 0, side: 0, kn0: 4, kn1: 4 }, { at: [-74, 20, 4], elbow: [-0.5, 0.2, -1], palm: [0.2, 1, 0.3], fingers: [-1, 0.4, 0.3], grip: 'open' }, { at: [74, 6, 4], elbow: [0.5, 0.2, -1], palm: [-0.2, 1, 0.3], fingers: [1, 0.2, 0.3], grip: 'open' }),
     see: at({ px: 120, py: 7, pz: 0, face: -44, tip: -10, lean: -22, turn: 0, list: 0, side: -4, kn0: 0, kn1: 0 }, { at: [-48, 4, 54], elbow: [-0.8, 0.9, 0.1], palm: [0.2, 0.2, 1], fingers: [-0.2, -1, 0.5], grip: 'open' }, { at: [66, 14, -34], elbow: [0.6, -0.3, -1], palm: [-0.5, 0.4, 0.6], fingers: [0.2, 0.1, -1], grip: 'open' }),
     // (low over his back leg, folded, the near arm far behind him, the far fist before his chest)
-    wind: at({ px: 136, py: 4, pz: -2, face: -62, tip: 11, lean: 58, turn: 12, list: 0, side: 0, kn0: 4, kn1: 4 }, { at: [-46, -18, 46], elbow: [-0.7, 1, -0.2], palm: [0.9, 0.1, -0.2], fingers: [-0.1, -0.9, 0.5], grip: 'fist' }, { at: [60, 4, -54], elbow: [0.5, -0.4, -1], palm: [-0.6, 0.3, 0.6], fingers: [0.1, 0.8, -0.8], grip: 'open' }),
+    wind: at({ px: 126, py: 4, pz: -2, face: -62, tip: 11, lean: 58, turn: 12, list: 0, side: 0, kn0: 4, kn1: 4 }, { at: [-46, -18, 46], elbow: [-0.7, 1, -0.2], palm: [0.9, 0.1, -0.2], fingers: [-0.1, -0.9, 0.5], grip: 'fist' }, { at: [60, 4, -54], elbow: [0.5, -0.4, -1], palm: [-0.6, 0.3, 0.6], fingers: [0.1, 0.8, -0.8], grip: 'open' }),
     split: strides(at({ px: 40, py: 4, pz: -14, face: -62, tip: 18, lean: 8, turn: 16, list: 0, side: 0, kn0: 0, kn1: 0 }, { at: [-46, -32, 56], elbow: [-0.8, 0.9, 0.1], palm: [0.5, 0.5, 0.5], fingers: [-0.2, -0.4, 1], grip: 'open' }, { at: [56, -2, -58], elbow: [0.6, -0.3, -1], palm: [-0.5, 0.4, 0.6], fingers: [0.2, 0.1, -1], grip: 'open' }), [-57, 34, -92], [63, 25, 0]),
-    pass: strides({ px: 90, py: 0, pz: -8, face: -62, tip: 20, lean: 20 }, [-26, 58, -82], [-26, 24, -62]),
-    through: strides({ px: 66, py: 0, pz: -10, face: -62, tip: 20, lean: 14 }, [-44, 46, -88], [22, 48, -30]),
+    pass: strides({ px: 90, py: 0, pz: -8, face: -62, tip: 20, lean: 20 }, [-26, 58, -82], [-16, 32, -66]),
+    through: strides({ px: 66, py: 0, pz: -10, face: -62, tip: 20, lean: 14 }, [-46, 46, -90], [34, 38, -24]),
     fling: strides({ px: X - 10, py: -2 * R + 9, pz: DEEP, face: -60, lean: -26, tip: -14 }, [52, 22, 34], [0, 60, 0]),
     down: strides({ px: 0, py: 0, pz: DEEP, face: -60, tip: 8, lean: 14 }, [-42, 42, -76], [12, 62, -26]),
     reach: top(at({ px: -4, py: -2 * R + 8, pz: DEEP, face: -58, tip: 4, lean: 10, turn: 0, list: 0, side: 0 }, { at: [-58, -34, 42], elbow: [-0.8, 0.9, 0.1], palm: [0.5, 0.5, 0.5], fingers: [-0.2, -0.4, 1], grip: 'open' }, { at: [62, -30, -44], elbow: [0.6, -0.3, -1], palm: [-0.5, 0.4, 0.6], fingers: [0.2, 0.1, -1], grip: 'open' })),
@@ -232,7 +234,7 @@ export const pearldiver5: Costume = {
     mood: [[0, 'proud'], [0.12, 'look'], [0.5, 'proud'], [0.66, 'plan'], [1.62, 'try'], [1.98, 'huh'], [2.5, 'set'], [2.9, 'push'], [GIVE + 0.06, 'whoa'], [GIVE + 0.4, 'oof'], [GIVE + 0.76, 'pant'], [GIVE + 1.1, 'rest'], [KNOCK + 0.06, 'hear'], [KNOCK + 0.18, 'sees'], [KNOCK + 0.4, 'go'], [OFF + 0.22, 'down'], [ON + 0.1, 'run'], [ON + 1.02, 'can'], [STOP - 0.07, 'sway'], [STOP + 0.57, 'push'], [FREE + 0.24, 'bliss'], [DOWN - 0.06, 'plan'], [DOWN + 0.2, 'proud']],
     play({ t, C }) {
       // (he goes with it: first pushed back and forth against it, later on top of it)
-      const k = aboard(t); C.px += (t < ON ? soft(k) : k) * under(t) + (rolled(t) + 118) * soft((t - 1.6) / 0.1) * (1 - soft((t - GIVE + 0.02) / 0.12)); if (t >= ON) C.py -= 2 * R * k;
+      const k = aboard(t); C.px += k * under(t) + (rolled(t) + 118) * soft((t - 1.6) / 0.1) * (1 - soft((t - GIVE + 0.02) / 0.12)); if (t >= ON) { C.py -= 2 * R * k; C.px += FLIES * (t - ON) * Math.exp((ON - t) / 0.06); } else if (t > OFF - DRIVE - 0.2) C.px = mix(C.px, over(t), soft((t - OFF + DRIVE + 0.2) / 0.2));
       // (out of breath: three quick ones that heave his whole chest)
       C.pant = 5 * soft((t - GIVE - 0.56) / 0.2) * (1 - soft((t - KNOCK + 0.1) / 0.2)) * (0.5 - 0.5 * Math.cos(((t - GIVE - 0.56) / 0.3) * 2 * Math.PI)) + 3.4 * soft((t - 2.5) / 0.3) * (1 - soft((t - 2.84) / 0.2));
       // (all he has: it builds up slowly, his thighs shake with it, then his back and his head)

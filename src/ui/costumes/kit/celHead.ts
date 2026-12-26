@@ -33,9 +33,9 @@ const even = (p: P2[], n: number): P2[] => { const l = [0]; for (let i = 1; i < 
 const span = (n: number, f: (u: number) => P2): P2[] => Array.from({ length: n }, (_, i) => f(-1 + (2 * i) / (n - 1)));
 const mirror = (p: P2[]): P2[] => p.map(([x, y]) => [-x, y]);
 // (his left half, the other is its mirror picture)
-const FACE = even(points('M-38 -42 C-38 -42 -51 -34 -56 -18 C-59 -2 -53 18 -38 24 C-24 28 -12 22 0 22', 14), 34);
+const FACE = even(points('M-46 -42 C-50 -40 -62 -34 -65 -20 C-66 -11 -65 -4 -61 2 C-58 13 -52 23 -39 26 C-25 29 -12 22 0 22', 14), 34);
 /** His skull with the short hair on it; his beard: round the jaw, and the end of it before his chin (that one gives a little). */
-const SKULL: Lump[] = [{ at: [0, -12, -5], r: [50, 50, 50] }, { at: [0, 6, -4], r: [50.5, 38, 46] }], BEARD: Lump[] = [{ at: [0, 24, 9], r: [53.5, 32, 41] }, { at: [0, 43, 18], r: [39, 31, 33] }, { at: [0, 35, 14], r: [49, 33, 37] }];
+const SKULL: Lump[] = [{ at: [0, -12, -5], r: [50, 50, 50] }, { at: [0, 3, -5], r: [50.5, 35, 45] }], BEARD: Lump[] = [{ at: [0, 23, 13], r: [53, 31, 35] }, { at: [0, 42, 20], r: [40, 30, 31] }, { at: [0, 34, 17], r: [49, 32, 34] }];
 /** Where he turns and nods about: the axis through his neck, the top of it. */
 const NECK: V3 = [0, 18, -8], SIZE = 0.88;
 /** How far before that axis his face is, from his brow down to the end of his beard. */
@@ -95,7 +95,7 @@ export class CelHead {
   }
   /** What is bare of his face, from under the cap to where the beard begins; the shade the cap throws on it. */
   private skin() {
-    const { c, p, f } = this, q = [...FACE, ...mirror(FACE).reverse().slice(1)].map(([x, y]): P2 => [x, y - f.low * 3 * Math.exp(-(((Math.abs(x) - 38) / 16) ** 2))]), top = span(q.length, (u) => [u * 38, -44]);
+    const { c, p, f } = this, q = [...FACE, ...mirror(FACE).reverse().slice(1)].map(([x, y]): P2 => [x, y - f.low * 3 * Math.exp(-(((Math.abs(x) - 38) / 16) ** 2))]), top = span(q.length, (u) => [u * 46, -44]);
     c.add('face', between(top.map((a) => this.inside(a, 0, 0.3)), q.map((a) => this.inside(a, 0, 0.3)), [top.map((a) => 1 - this.gone(a, 0, 0.3)), q.map((a) => 1 - this.gone(a, 0, 0.3))]), { tone: p.skin, inner: true, line: 1.5, shade: [9, 5], rim: 1.6, lit: 'head' });
     const under = (l: number, d: number): P2 => this.inside([l * 76, CAP.y - CAP.up * Math.cos((l * 76) / R) + d], 0, 0.4); c.add('brow', between(span(13, (u) => under(u, 0)), span(13, (u) => under(u, CAP.half + 4.5 + 3 * (1 - u * u)))), flat(p.skin.edge, 0.4));
   }
