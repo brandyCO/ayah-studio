@@ -83,8 +83,10 @@ const COAX: Pose = { hemL: 0, hemR: 0, w0: -10, w1: 0, s0: 0, s1: 0, a0: 150, b0
 /** Holding her breath: the same, the palm a touch higher and closer, chin a little up. */
 const TURN: Pose = { ...PROUD, twist: 34, hy: 20, roll: -8, flare: 0.9, a0: 160, b0: 150, a1: 20, b1: 40, heel0: 30, heel1: 0, y1: 0, x0: -16, x1: 18, py: -4 };
 const SHOCK: Pose = { ...PROUD, flare: 0, a0: 160, b0: 232, a1: 8, b1: -75, w0: 0, w1: 0, u0: 38, f0: 32, u1: 38, f1: 32, py: -22, y0: -18, y1: -18, heel0: 30, heel1: 30, roll: 0, bend: -10, bend2: -6, twist: 0, hy: 0, hp: -6, hr: 0, x0: -18, x1: 18, tall: 1.08 };
+const COAX2: Pose = { ...COAX, py: 23, bend: 30, w0: 4, hp: -22, x0: -26, x1: 14 };
+const COAX3: Pose = { ...COAX, py: 28, bend: 34, bend2: 18, w0: -16, hp: -24, a0: 152, b0: 170, x0: -28, x1: 16 };
 const TOES: Pose = { ...COAX, py: -4, heel0: 48, heel1: 48, tall: 1.04, bend: 10, bend2: 6, a0: 158, b0: 172, hp: -14 };
-const LIFT: Pose = { ...COAX, py: -10, a0: 235, b0: 262, w0: -30, u0: 40, f0: 34, bend: -14, bend2: -12, roll: -6, hp: -22, hy: -10, x0: -22, x1: 20, y1: -26, heel0: 36, heel1: 40, tall: 1.08, flare: 0.15};
+const LIFT: Pose = { ...COAX, py: -10, a0: 222, b0: 262, w0: -30, u0: 40, f0: 34, bend: -14, bend2: -12, roll: -6, hp: -22, hy: -10, x0: -22, x1: 20, y1: -26, heel0: 36, heel1: 40, tall: 1.08, flare: 0.15};
 const HUSH: Pose = { ...COAX, a0: 178, b0: 250, w0: -40, hp: 8, hy: -30, py: CR - 1, u0: 34, f0: 30, roll: -16, heel0: 40, heel1: 40};
 /** Admiring: the skirt held out lightly in loose fingers, chin down, smiling at her almonds; and the same swayed to the other side. */
 const ADMIRE: Pose = { ...PROUD, hemL: 0, hemR: 0, flare: 0.2, a0: 146, b0: 112, a1: 34, b1: 68, w0: 16, w1: -16, hp: -18, hy: -8, hr: 4, py: -2, heel1: 14, x1: -6, brow: 0 };
@@ -109,7 +111,7 @@ const KO = 0.02;
 const beats: Move[] = [{ at: -KO, in: 0.01, feel: 'snap', to: ADMIRE }, { at: 0, in: 0.3, feel: 'soft', to: ADMIRE }, { at: 0.42, in: 0.5, feel: 'soft', to: SWAY }, { at: 0.9, in: 0.3, feel: 'soft', to: TURN }, { at: 1.45, in: 0.26, feel: 'snap', to: PROUD },
   { at: 2.4, in: 0.12, feel: 'snap', to: SHOCK }, { at: 2.78, in: 0.2, feel: 'soft', to: LOOK }, { at: 3.05, in: 0.18, feel: 'soft', to: LOOKL }, { at: 3.32, in: 0.2, feel: 'soft', to: LOOKR },
   { at: 3.55, in: 0.32, feel: 'soft', to: AWAY }, { at: 4.0, in: 0.26, feel: 'soft', to: PEEK }, { at: 4.98, in: 0.18, feel: 'soft', to: ANTIC }, { at: 5.16, in: 0.16, feel: 'snap', to: WHIRL },
-  { at: 5.62, in: 0.22, feel: 'soft', to: LAND }, { at: 5.98, in: 0.4, feel: 'soft', to: COAX }, { at: Y.jump + 0.04, in: 0.2, feel: 'snap', to: TOES }, { at: Y.palm + 0.3, in: 0.4, feel: 'soft', to: LIFT }, { at: Y.down, in: 0.22, feel: 'soft', to: COAX },
+  { at: 5.62, in: 0.22, feel: 'soft', to: LAND }, { at: 5.98, in: 0.4, feel: 'soft', to: COAX }, { at: 6.62, in: 0.24, feel: 'soft', to: COAX2 }, { at: 7.05, in: 0.24, feel: 'soft', to: COAX3 }, { at: Y.jump + 0.04, in: 0.2, feel: 'snap', to: TOES }, { at: Y.palm + 0.3, in: 0.4, feel: 'soft', to: LIFT }, { at: Y.down, in: 0.22, feel: 'soft', to: COAX },
   { at: STAND_UP, in: 0.5, feel: 'soft', to: SWAY }, { at: 10.1, in: 0.5, feel: 'soft', to: ADMIRE }].map((m) => ({ ...m, at: m.at + KO }) as Move);
 /** The five almonds: their place on the front of the bell (round from the front, height), length, width, bold. The bell faces
  *  us at about round -15; it is seen from about -105 to +75. */
@@ -270,9 +272,9 @@ export const uyghur6: Costume = {
       const edge = `M${P(-12, 21)} Q${P(-1, 29)} ${P(12, 21)}`;
       return { name: `bunch${i}`, svg: `<path d="${d}" fill="${ATLAS.c}" stroke="${ATLAS.ink}" stroke-width="1.7" stroke-linejoin="round"/><path d="${fold}" fill="none" stroke="${ATLAS.sh}" stroke-width="2.2" stroke-linecap="round" opacity=".45"/><path d="${edge}" fill="none" stroke="${GOLD}" stroke-width="3.4" stroke-linecap="round"/>`, on: `hand${i}`, cell: 40, placed: true, fade: 'bun', ...(i === far ? { deep: () => 100 } : {}) } as Piece;
     };
-    const arm = (i: 0 | 1, sfx = '', when?: { by: string; is: number }): Piece[] => {
+    const arm = (i: 0 | 1, sfx = '', when?: { by: string; is: number }, from?: number): Piece[] => {
       const hs = [...k.hand(i, { part: 'back', tone: HTONE }), ...(sfx === 'b' || back || i === 1 ? [] : [bunch(i) as never]), ...k.hand(i, { part: 'front', tone: HTONE })].map((h) => ({ ...h, name: h.name + sfx, when: when ? (h.when ? { ...h.when, and: when } : when) : h.when }));
-      return [...hs, ...inkArm(k, i, W, ATLAS, { name: `ink${i}${sfx}`, when }), k.arm(i, W, ATLAS, { name: `${back && i === near ? 'sleeve' : 'arm'}${i}${sfx}`, when }), Object.assign(cuff(i) as object, { name: `cuff${i}${sfx}` }, when ? { when } : {}) as Piece, ...cuffLine(k, i, 12, ATLAS, { name: `end${i}${sfx}`, when })] as Piece[];
+      return [...hs, ...inkArm(k, i, W, ATLAS, { name: `ink${i}${sfx}`, when, from }), k.arm(i, W, ATLAS, { name: `${back && i === near ? 'sleeve' : 'arm'}${i}${sfx}`, when, from }), Object.assign(cuff(i) as object, { name: `cuff${i}${sfx}` }, when ? { when } : {}) as Piece, ...cuffLine(k, i, 12, ATLAS, { name: `end${i}${sfx}`, when })] as Piece[];
     };
     const dresses: Piece[] = (back ? [0] : [0, 1, 2]).map((l): Piece => ({ name: `dress${l}`, svg: STAND.dressArt(l), on: F.robe(0.25), deep: deepLathe(B.plain, v), cell: 8, morph: MORPH, when: back ? { by: 'cr', is: 0 } : { by: 'lay', is: l, and: { by: 'cr', is: 0 } } }));
     if (!back) dresses.push({ name: 'dressC', svg: LOW.dressArt(1), on: F.robe(1), deep: deepLathe(CROUCH.plain, v), cell: 8, morph: MORPHC, when: { by: 'cr', is: 1 } });
@@ -293,11 +295,11 @@ export const uyghur6: Costume = {
       { name: 'vest', svg: vest, on: (p: V3) => F.trunk(p[1]), deep: (x: number, y: number) => deepLathe(VEST, v)(x, y) + 1, cell: 8 },
       ...(back ? arm(near) : arm(near, '', { by: 'nb', is: 0, and: { by: near ? 'hg' : 'hf', is: 0 } } as never)),
       // (the bold one off the cloth, on her cuff and sleeve: the same woven almond, flat, listed after her arm so it is in front)
-      { name: 'almA', svg: flatAlmond(), on: 'almA', placed: true, cell: 6, deep: () => 0, when: { by: 'yA', is: 1 } },
       { name: 'cape', svg: cape, on: F.robe(0.25), deep: back ? (x: number, y: number) => deepLathe(C, v)(x, y) + 6 : deepLathe(C, v), cell: 8, morph: [k.breath(0.02), capeFlare, capeLag] },
       HEAD,
+      { name: 'almA', svg: flatAlmond(), on: 'almA', placed: true, cell: 6, deep: () => 0, when: { by: 'yA', is: 1 } },
       // (a hand up at her face, over the hood: the brow shade while she looks, a finger on her cheek as she peeks)
-      ...(back ? [] : [...arm(0, 'h', { by: 'hf', is: 1 }), ...arm(1, 'g', { by: 'hg', is: 1 })]),
+      ...(back ? [] : [...arm(0, 'h', { by: 'hf', is: 1 }, 0.55), ...arm(1, 'g', { by: 'hg', is: 1 }, 0.55)]),
     ];
   },
   own(F) { return { cap: { on: 'head', at: F.inHead([0, -70, 0])[0] }, almA: { on: 'pelvis', at: [0, 0, 0] as V3 }, ...Object.fromEntries(ALM.map(([t0, y0], k) => [`alm${k}`, { on: 'pelvis', at: [...F.view.at(DRESS.pt(t0, y0)), 0] as V3 }])) }; },
@@ -338,11 +340,11 @@ export const uyghur6: Costume = {
       shock: { xp: 'wow', gaze: [0, 0], mb: [[11, 3, 1], [11, 3, 1]], act: { mouth: 'gasp', low: [0, 0], smooth: true } } as Face,
       wow: { xp: 'wow', gaze: [-1, 1], eye: [9, 6], mb: [[8, 1, 1], [8, 1, 1]], act: { mouth: 'oh', low: [0, 0], smooth: true } } as Face,
       breath: { xp: 'wow', gaze: [-1, 1], eye: [10, 7], mb: [[8, 2, 1], [8, 2, 1]], act: { mouth: 'puff', low: [0, 0], smooth: true } } as Face,
-      trust: { xp: 'happy', gaze: [-1, 0.2], eye: [8, 3], mb: [[4, 0, 0.9], [4, 0, 0.9]], act: { mouth: 'smile', low: [0.6, 0.6], lids: { l: [0.3, 0.3], r: [0.3, 0.3], arch: 0.8 }, smooth: true } } as Face,
-      delight: { xp: 'happy', gaze: [-1, 0], eye: [9, 5], mb: [[5, 1, 0.9], [5, 1, 0.9]], act: { mouth: 'grin', low: [0.6, 0.6], smooth: true } } as Face,
+      trust: { xp: 'happy', gaze: [-1, -0.7], eye: [8, -2], mb: [[4, 0, 0.9], [4, 0, 0.9]], act: { mouth: 'smile', low: [0.6, 0.6], lids: { l: [0.3, 0.3], r: [0.3, 0.3], arch: 0.8 }, smooth: true } } as Face,
+      delight: { xp: 'happy', gaze: [-1, -0.6], eye: [9, -1], mb: [[5, 1, 0.9], [5, 1, 0.9]], act: { mouth: 'grin', low: [0.6, 0.6], smooth: true } } as Face,
     },
     mood: [[0, 'admire'], [0.98, 'proud'], [2.42, 'shock'], [2.8, 'look'], [3.05, 'lookL'], [3.32, 'lookR'], [3.62, 'pretend'], [4.05, 'crack'], [5.14, 'whirl'], [6.02, 'wait'], [7.2, 'coax'], [Y.jump + 0.1, 'wow'], [Y.palm, 'breath'], [Y.palm + 0.3, 'trust'], [Y.up, 'delight'], [STAND_UP + 0.3, 'admire'], [LOOP, 'admire']].map(([a, f]) => [(a as number) + KO, f]) as never,
-    hands: [[[0, 'loose'], [2.4, 'open'], [2.75, 'fist'], [3.55, 'loose'], [4.98, 'open'], [6.0, 'flat'], [STAND_UP, 'loose'], [LOOP, 'loose']], [[0, 'loose'], [2.4, 'open'], [2.75, 'fist'], [3.55, 'loose'], [4.98, 'open'], [6.0, 'loose'], [STAND_UP, 'loose'], [LOOP, 'loose']]].map((h) => h.map(([a, f]) => [(a as number) + KO, f])) as never,
+    hands: [[[0, 'loose'], [2.4, 'open'], [2.75, 'fist'], [3.55, 'loose'], [4.98, 'open'], [6.0, 'flat'], [6.42, 'open'], [6.56, 'flat'], [6.86, 'open'], [7.0, 'flat'], [7.28, 'open'], [7.42, 'flat'], [STAND_UP, 'loose'], [LOOP, 'loose']], [[0, 'loose'], [2.4, 'open'], [2.75, 'fist'], [3.55, 'loose'], [4.98, 'open'], [6.0, 'loose'], [STAND_UP, 'loose'], [LOOP, 'loose']]].map((h) => h.map(([a, f]) => [(a as number) + KO, f])) as never,
     own(q: Now) {
       const { C, p } = q, t = Math.max(0, q.t - KO) % LOOP; p.flare = C.flare ?? 0; p.hemL = C.hemL ?? 0; p.hemR = C.hemR ?? 0; p.lag = 0; p.lay = 0; p.spin = -1;
       const py = C.py ?? 0, look = t > 2.75 && t < 3.55;
@@ -394,9 +396,8 @@ export const uyghur6: Costume = {
         let P: P2 = C1, rot = arm, sx = 1, sy = 1;
         if (t < Y.cuff) { const u = (t - Y.jump) / (Y.cuff - Y.jump), e = ease(u), s = Math.sin(u * Math.PI); P = lerp(D0, C1, e); P = [P[0], P[1] - 26 * s]; rot = arm * e; sx = u < 0.12 ? 1.2 : 1 - 0.16 * s; sy = u < 0.12 ? 0.8 : 1 + 0.26 * s; }
         else if (t < Y.palm) { ({ P, sx, sy } = hops(C1, C2, (t - Y.cuff) / (Y.palm - Y.cuff), 2, 6)); rot = lean * 0.2; }
-        else if (t < Y.up) { const u = (t - Y.palm) / (Y.up - Y.palm), poke = Math.max(0, Math.sin(u * Math.PI * 6)) * (u < 0.85 ? 1 : 0); P = pt(C2, 4 * poke, -2 * poke); rot = lean * (0.3 + 0.12 * poke); sx = 1 + 0.08 * poke; sy = 1 - 0.1 * poke; }
-        else if (t < Y.elbow) { ({ P, sx, sy } = hops(C2, E1, (t - Y.up) / (Y.elbow - Y.up), 4, 5)); rot = -lean * 0.25; }
-        else if (t < Y.down) { ({ P, sx, sy } = hops(E1, C1, (t - Y.elbow) / (Y.down - Y.elbow), 3, 5)); rot = lean * 0.25; }
+        else if (t < Y.elbow) { const u = (t - Y.palm) / (Y.elbow - Y.palm), poke = Math.max(0, Math.sin(u * Math.PI * 6)) * (u < 0.85 ? 1 : 0); P = pt(C2, 4 * poke, -2 * poke); rot = lean * (0.3 + 0.12 * poke); sx = 1 + 0.08 * poke; sy = 1 - 0.1 * poke; }
+                else if (t < Y.down) { ({ P, sx, sy } = hops(C2, C1, (t - Y.elbow) / (Y.down - Y.elbow), 2, 5)); rot = lean * 0.25; }
         else { const u = (t - Y.down) / (Y.off - Y.down), e = ease(u), s = Math.sin(u * Math.PI); P = lerp(C1, D1, e); P = [P[0], P[1] - 22 * s]; rot = arm * (1 - e); sx = u < 0.12 ? 1.2 : u > 0.88 ? 1.18 : 1 - 0.16 * s; sy = u < 0.12 ? 0.8 : u > 0.88 ? 0.82 : 1 + 0.26 * s; }
         const k0 = t < Y.cuff ? 0.86 + 0.28 * ease((t - Y.jump) / (Y.cuff - Y.jump)) : t > Y.down ? 1.14 - 0.28 * ease((t - Y.down) / (Y.off - Y.down)) : 1.14, cs = Math.cos(rot), sn = Math.sin(rot);
         q.P.almA = mat([cs * sx * k0, -sn * sy * k0, 0, sn * sx * k0, cs * sy * k0, 0, 0, 0, 1], [(P[0] - A[11] * v.s) / v.c, P[1], A[11]]);
