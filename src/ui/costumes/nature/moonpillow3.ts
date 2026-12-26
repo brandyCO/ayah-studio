@@ -88,7 +88,7 @@ export const moonpillow3: Costume = {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const hid = (A: any[]): any[] => A.map((a) => ({ ...a, when: a.when ? { ...a.when, and: { by: 'cv', is: 0 } } : { by: 'cv', is: 0 } }));
     const cuff = (i: 0 | 1) => clothCuff(k, i, { tone: CREAM, trim: '#FFFFFF', w: [16, 18.5], long: 13, back: 9 });
-    const W = (name: string, svg: string, is: number) => ({ name, svg, on: 'bed', placed: true, cell: 8, box: [-300, -260, 600, 500] as [number, number, number, number], when: { by: 'pp', is } });
+    const W = (name: string, svg: string, is: number) => ({ name, svg, on: 'bed', placed: true, cols: 2, rows: 2, when: { by: 'pp', is } });
     return [
       ...k.floor({ rx: 70, tint: '#2A2060' }),
       ...NECK.map(([x, y], i) => (i === 3 || i === 5 ? null : W(`back${i}`, blanketBack(0, x, y), i))).filter((q) => q !== null), ...[0, 1, 2, 3].map((j) => ({ ...W(`sw${j}`, sweep(j), 3), when: { by: 'bs', is: j } })),

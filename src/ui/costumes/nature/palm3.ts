@@ -331,7 +331,7 @@ export const palm3: Costume = {
       // (the date that falls: it goes where the scene puts it)
       { name: 'date', svg: dateArt(F.own.date.at[0], F.own.date.at[1], 0, BK), on: 'date', cell: 40, placed: true, when: { by: 'drop', is: 1 } },
       // (the opening's sand: the paper under the floor, the grains, the heap, the stone)
-      { name: 'under', svg: H.under, box: [-400, GROUND + 3, 800, 700], on: 'world', cell: 200, placed: true, when: { by: 'born', is: 0 } },
+      { name: 'under', svg: H.under, box: [-400, GROUND + 3, 720, 90], on: 'world', cols: 2, rows: 2, placed: true, when: { by: 'born', is: 0 } },
       { name: 'grains', svg: H.grains, on: 'world', cell: 30, placed: true, when: { by: 'born', is: 0 }, morph: [{ by: 'spray', d: (p) => [(p[0] - HEAP[0]) * 1.8, -60 - Math.abs(p[0] - HEAP[0]) * 0.4, 0] }] },
       { name: 'heap', svg: H.heap, on: 'heap', cell: 20, placed: true, when: { by: 'born', is: 0 } },
       { name: 'stone', svg: H.stone, on: 'stone', cell: 40, placed: true, when: { by: 'stn', is: 1 } },
