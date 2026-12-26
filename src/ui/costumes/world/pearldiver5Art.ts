@@ -27,7 +27,7 @@ export function drawDiver(c: Cel, o: Him, last: Record<string, string[]> = {}) {
       { name: th, z: b.z(th, [0, 16, 0]), style: S, ring: hull(24, [E(th, [x * 1, -1, 0], [17, 14, 18], 0), E(th, [0, 14, 0], [18.8, 15, 18.8]), E(sn, [0, 0, 0.6], 17, 1, b.way(th, [0, 1, 0]))]) },
       { name: `cl${i}`, z: b.z(sn, [0, 7, 0]), style: { ...S, cast: [1, 4], dark: 0.24 }, ring: hull(24, [E(sn, [0, 0, 0.6], 17, 1, b.way(sn, [0, -1, 0])), E(sn, [0, 7, 0], [16.6, 10, 16.6]), E(sn, [0, 14.6, 0], [13.6, 1, 13.6], 0)]) },
       // (the fold behind and under a bent knee)
-      { name: `crease${i}`, z: b.z(sn, [0, 7, 0]) + 0.1, style: only(LINEN.sh, 0.8), ring: ribbon(through([[...b.at(sn, [x * -9, 2, 12]), 0.2], [...b.at(sn, [x * -1, 5.5, 16]), 1.9 * fold], [...b.at(sn, [x * 8, 3, 13]), 0.2]], 3)) },
+      { name: `crease${i}`, z: b.z(sn, [0, 7, 0]) + 0.1, style: only(LINEN.sh, 0.8), ring: ribbon(through([[...b.at(sn, [x * -9, 2, 12]), 0.2 * fold], [...b.at(sn, [x * -1, 5.5, 16]), 1.9 * fold], [...b.at(sn, [x * 8, 3, 13]), 0.2 * fold]], 3)) },
       { name: `roll${i}`, z: b.z(sn, [0, 15.6, 0]), style: { tone: ROLL, line: 1, shade: [5, 3.4], rim: 1.8, cast: [1, 4], dark: 0.3, lit: 'linen' }, ring: hull(28, [E(sn, [0, 15.4, 0], [14.6, 3, 14.6]), E(sn, [0, 18.4, 0], [14.4, 3, 14.4])]) },
       { name: `in${i}`, z: b.z(sn, [0, 15.6, 0]) + 0.05, style: only(LINEN.edge), ring: hull(14, [E(sn, [0, 20.4, 0], down > 0 ? [12.4, 0.5, 12.4] : 0)]) },
       ...b.leg(i, 16),
@@ -46,14 +46,15 @@ export function drawDiver(c: Cel, o: Him, last: Record<string, string[]> = {}) {
   for (const i of [0, 1] as const) if (!o.front[i]) arm(i);
   trunk(c, b, o);
   for (const i of [0, 1] as const) if (o.front[i]) arm(i);
-  new CelHead(c, PAINT).draw(o.head, o.face);
+  drawHead(c, o.head, o.face);
   for (const i of [0, 1] as const) if (o.over[i]) { if (o.over[i] > 1) b.lay(c, `arm${i}`, b.arm(i, 18)); hand(i); }
 }
 
+export function drawHead(c: Cel, at: HeadAt, f: Face) { new CelHead(c, PAINT).draw(at, f); }
 function trunk(c: Cel, b: CelBody, o: Him) {
   const E = b.egg.bind(b), round = (bone: string, q: number, y: number, r: P2): P3 => { void bone; return [Math.sin(q * D) * r[0], y, Math.cos(q * D) * r[1]]; }, seen = (bone: string, q: number, r: P2) => Math.max(0, b.near(bone, [Math.sin(q * D) * (r[1] / r[0]), 0, Math.cos(q * D)]));
   // (a fold: a sliver of shade that runs round him with the cloth and goes out where he turns away)
-  const fold = (name: string, a: [string, P3], m: [string, P3], z: [string, P3], w: number) => c.add(name, ribbon(through([[...b.at(...a), 0.2], [...b.at(...m), w], [...b.at(...z), 0.2]], 3)), only(NAVY.sh, 0.85));
+  const fold = (name: string, a: [string, P3], m: [string, P3], z: [string, P3], w: number) => c.add(name, ribbon(through([[...b.at(...a), Math.min(0.2, w)], [...b.at(...m), w], [...b.at(...z), Math.min(0.2, w)]], 3)), only(NAVY.sh, 0.85));
   c.add('neck', hull(16, [E('ribs', [0, -20, 1], [15, 5, 13], 0), E('ribs', [0, -34, 1], 13)]), { tone: SKIN, line: 0, shade: [5, 5], lit: 'neck' });
   const S: Style = { tone: NAVY, line: 1, lit: 'shirt' };
   c.add('skirt', hull(28, [E('belly', [0, 9, 0], [29.5, 4, 24], 0), E('hem', [0, 2, 0], [35, 7, 27]), E('hips', [0, 5, 0], [36.5, 5, 28])]), { ...S, shade: [9, 5], rim: 2, cast: [1, 5] });
@@ -61,8 +62,8 @@ function trunk(c: Cel, b: CelBody, o: Him) {
   c.add('chest', hull(36, [E('ribs', [0, -2, 0], [40, 23, 28]), E('ribs', [0, 8, 0], [38, 16, 27]), E('belly', [0, 4, 0], [30, 9, 24], 0), E('sh0', [2, 2, 0], 14), E('sh1', [-2, 2, 0], 14)]), { ...S, line: 0.6, shade: [12, 7], rim: 2.4 });
   // (it is pulled in by the rope and up by the arms)
   ([[-36, -44, 2.6], [-15, -17, 1.8], [24, 29, 2], [47, 57, 2.8]] as const).forEach(([q, r, w], k) => fold(`tuck${k}`, ['belly', round('belly', q, 5, [30, 24])], ['belly', round('belly', (q + r) / 2, -5, [32, 25])], ['ribs', round('ribs', r, 11, [37.5, 26.5])], w * seen('belly', q, [30, 24]) ** 0.5));
-  c.add('slit', ribbon([[...b.at('ribs', [0, -14, 28]), 1.1], [...b.at('ribs', [0, 4, 28]), 1.2], [...b.at('ribs', [0, 14, 27]), 0.4]]), only(NAVY.edge));
-  for (const k of [0, 1]) { const [x, y] = b.at('ribs', [4.4, -4 + k * 11, 28]), r = 2.7 * Math.min(1, 3 * Math.max(0, b.near('ribs', [0, 0, 1]))); c.add(`button${k}`, hull(12, [ball(x, y, r)]), only('#FFF4DE')); }
+  const face = Math.max(0, Math.min(1, 3 * b.near('ribs', [0, 0, 1]) - 0.6)); c.add('slit', ribbon([[...b.at('ribs', [0, -14, 28]), 1.1 * face], [...b.at('ribs', [0, 4, 28]), 1.2 * face], [...b.at('ribs', [0, 14, 27]), 0.4 * face]]), only(NAVY.edge));
+  for (const k of [0, 1]) c.add(`button${k}`, hull(12, [E('ribs', [4.4, -4 + k * 11, 28], [2.7 * face, 2.7 * face, 0.5 * face])]), only('#FFF4DE'));
   // ---- the rope: one fat twist of it, as far as he is seen, its two ends free
   const M = o.P.belly, mid = Math.atan2(M[6] * 29, M[8] * 23.4) / D, at = (q: number, y: number): P2 => b.at('belly', round('belly', q, y, [29, 23.4]));
   c.add('rope', ribbon(Array.from({ length: 15 }, (_, j) => [...at(mid - 90 + (180 * j) / 14, 9), 5.8]), 3), { tone: ROPE, line: 1, shade: [3, 3.2], rim: 1.7, cast: [1, 4.5] });

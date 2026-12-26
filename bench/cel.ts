@@ -16,10 +16,21 @@ import { posed, type Moment } from '../src/ui/costumes/kit/pearldiverBold';
 W.__posed = posed as (f: Record<Moment, Bones>, w: Moment) => Bones;
 import { drawDiver, drawPearl } from '../src/ui/costumes/world/pearldiver5Art';
 import { REST, type Face } from '../src/ui/costumes/kit/celHead';
-const FACES: Record<Moment, Partial<Face>> = {
-  proud: { in0: 2, mid0: 6, out0: 3, in1: 4, mid1: 9, out1: 5, gx: -0.08, gy: 0.05, low: 0.5, eye0: 1.04, eye1: 1.04, mw: 27, mc: 2.5, mu: 3.5, ml: 23, mk: 3, mx: 2, tongue: 0.85, jaw: 5, sy: 1.02 },
-  strain: { in0: -9, mid0: -2, out0: 5, in1: -9, mid1: -2, out1: 5, knit: 5, eye0: 0, eye1: 0, tight: 1, low: 1, mw: 27, mc: 0, mu: -11, ml: 13, ms: 1, lo: 1, gaps: 1, sx: 1.07, sy: 0.93 },
-  joy: { in0: 8, mid0: 13, out0: 7, in1: 8, mid1: 13, out1: 7, knit: -1, eye0: 0, eye1: 0, laugh: 1, low: 0.9, mw: 27, mc: 3.4, mu: 1.7, ml: 32, tongue: 0.75, jaw: 13, sx: 0.98, sy: 1.04 },
-};
+const FACES: Record<Moment, Partial<Face>> = { proud: MOODS.proud, strain: MOODS.push, joy: MOODS.joy };
 const AT = { proud: [-12, -8, -3, -118, 126, 0, 1, 1, 0], strain: [26, 9, 5, -130.8, 126, 1, 0, 1, 0], joy: [-24, 5, -5, 46.7, 126, 0, 1, 0, 1] };
 W.__him = ([film, w]: [Record<Moment, Bones>, Moment], box: number[], k: number, bg = '#86CFC6') => { const P = posed(film, w), [yaw, roll, nod, px, py, f0, f1, o0, o1] = AT[w], m = new Cel(); drawPearl(m, px, py, 0); drawDiver(m, { P, head: { x: P.head[9], y: P.head[10], yaw, roll, nod }, face: { ...REST, ...FACES[w] }, front: [!!f0, !!f1], over: [o0, o1] }); return still(m, box, k, bg); };
+
+import { MOODS } from '../src/ui/costumes/world/pearldiver5Face';
+import { drawHead } from '../src/ui/costumes/world/pearldiver5Art';
+import { Diver } from '../src/ui/costumes/world/pearldiver5Film';
+let diver: Diver | undefined;
+/** The film itself at some moments (seconds), side by side: `near` a box, or a bone and how much round it. */
+W.__film = async (T: number[], near: (number | string)[], k: number, cols: number, bg = '#86CFC6') => {
+  diver ??= new Diver(await fetch('./mocap/wait.json').then((r) => r.json())); const on = typeof near[0] === 'string' ? near[0] : '', B = near.map(Number), w = B[on ? 1 : 2] * k, h = B[on ? 2 : 3] * k, s = document.createElement('canvas'), g = s.getContext('2d')!; s.width = w * cols; s.height = h * Math.ceil(T.length / cols); g.fillStyle = bg; g.fillRect(0, 0, s.width, s.height); const out: string[] = [];
+  T.forEach((t, i) => { const m = diver!.draw(t + 11.4), P = on ? diver!.at(t + 11.4).P[on] : [], r = still(m, on ? [P[9] - B[1] / 2, P[10] - B[2] / 2, B[1], B[2]] : B, k, bg), x = (i % cols) * w, y = Math.floor(i / cols) * h; g.drawImage(document.querySelector('canvas')!, x, y); g.fillStyle = '#0008'; g.font = '15px sans-serif'; g.fillText(String(t), x + 5, y + 16); if (r.out.length) out.push(`${t}: ${r.out.join(', ')}`); }); return [out, s.toDataURL('image/jpeg', 0.92)];
+};
+/** His feelings side by side: `yaw` turned so far. */
+W.__faces = (names: string[], yaw: number, k: number, cols: number, bg = '#86CFC6') => {
+  names = names.length ? names : Object.keys(MOODS); const w = 150 * k, h = 176 * k, s = document.createElement('canvas'), g = s.getContext('2d')!; s.width = w * cols; s.height = h * Math.ceil(names.length / cols); g.fillStyle = bg; g.fillRect(0, 0, s.width, s.height); const out: string[] = [];
+  names.forEach((n, i) => { const m = new Cel().group('body', ['#2B1230', 3]); drawHead(m, { x: 0, y: 0, yaw, roll: 0, nod: 0 }, { ...REST, ...MOODS[n] }); const r = still(m, [-75, -146, 150, 176], k, bg), x = (i % cols) * w, y = Math.floor(i / cols) * h; g.drawImage(document.querySelector('canvas')!, x, y); g.fillStyle = '#0008'; g.font = '17px sans-serif'; g.fillText(n, x + 6, y + 20); if (r.out.length) out.push(`${n}: ${r.out.join(', ')}`); }); return [out, s.toDataURL('image/jpeg', 0.92)];
+};
