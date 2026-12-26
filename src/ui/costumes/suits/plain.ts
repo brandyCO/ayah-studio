@@ -15,7 +15,7 @@ const STANCE: Stance<SuitPose> = { deg: -14, pose: { still: true, xp: 'happy', a
 const OPEN = 2.85, LOOP = 6.7, HI = OPEN + 0.35, GO = OPEN + 2.62, UP = OPEN + 5.3;
 /** He stands on his right leg, the other one only rests: in front of it, turned out, its knee loose. */
 const FEET: Plan['feet'] = [[-14, -4, -22], [28, 8, 34]], WALK = stroll({ at: 0.05, each: 0.42, stride: 58, way: -80, steps: 6, end: FEET, face: -60 });
-const HOP: Hop = { at: GO, down: 0.34, deep: 39, air: 0.35, high: 33, tuck: 0.8, land: 27, first: 0 };
+const HOP: Hop = { at: GO, down: 0.34, deep: 39, air: 0.38, high: 39, tuck: 0.8, land: 27, first: 0 };
 const { off: OFF, on: LAND } = hopTimes(HOP);
 /** What his feet do with each change: his weight goes over to the other leg and the free one steps out as his arm goes up; he draws
  * both feet under him before he goes down; he comes down with one foot before the other, that one's heel up; it goes home last. */
