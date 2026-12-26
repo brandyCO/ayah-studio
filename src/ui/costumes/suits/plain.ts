@@ -3,7 +3,7 @@
 // springs up with a thumb for you and settles again.
 import type { Costume, Play, Pose } from '../kit/build';
 import { HEAD } from '../kit/build';
-import { Body3, hopTimes, put, stroll, type Hop, type Plan, type Put } from '../kit/body3';
+import { Body3, LAG, hopTimes, put, stroll, type Hop, type Plan, type Put } from '../kit/body3';
 import { Clay, SKINS, arm, fine, leg, type Paint, shirtFolds } from '../kit/bodyArt';
 import { nodDeep, bareFace } from '../kit/parts';
 import { mix, soft, type SuitPose, type Stance } from '../kit/frame';
@@ -85,7 +85,7 @@ export const plain: Costume = {
   play: {
     open: OPEN, loop: LOOP, base: { ...base, ...REST }, beats: BEATS, breaths: 3,
     // (each joint a little after the one above it: 1 to 2 drawings, as measured on the official clips)
-    lag: { px: 0, py: 0, list: 0, tip: 0, lean: 0.02, side: 0.03, turn: 0.03, ...Object.fromEntries([0, 1].flatMap((i) => [['sg', 0.03], ['ax', 0.04], ['ay', 0.04], ['az', 0.04], ['el', 0.075], ['fr', 0.1], ['wf', 0.11], ['wd', 0.11], ['k#1', 0.13], ['k#2', 0.14], ['k#3', 0.15], ['k#4', 0.16], ['sp', 0.14], ['to', 0.14], ['tp', 0.14], ['tk', 0.15]].map(([k, v]) => [(k as string).includes('#') ? (k as string).replace('#', `${i}`) : `${k}${i}`, v as number]))) },
+    lag: LAG,
     faces: { warm: { xp: 'happy', gaze: [0.1, 0] }, off: { xp: 'happy', gaze: [-0.5, 0] }, side: { xp: 'happy', gaze: [-0.45, 0.05] }, glad: { xp: 'laugh', gaze: [0, 0] }, set: { xp: 'happy', gaze: [0, -0.25] } }, mood: [[0, 'off'], [WALK.done - 0.8, 'warm'], [HI + 0.1, 'glad'], [HI + 0.92, 'warm'], [GO, 'set'], [LAND - 0.24, 'glad'], [NOD - 0.1, 'warm'], [NOD + 0.02, 'glad'], [NOD + 0.6, 'warm'], [UP + 0.4, 'side'], [UP + 0.86, 'warm']],
     play({ t, C }) { if (t < OPEN) { const h = WALK.hips(t), k = soft((t - WALK.done) / 0.4); C.px = mix(h.x, C.px, k); C.pz = mix(h.z, C.pz, k); C.py += h.py; C.face += h.face; C.lean += 9 * h.go; C.tip += 5 * h.go; } },
     own: (n) => body.step(n),

@@ -256,6 +256,16 @@ export class Body3 {
   }
 }
 
+/** Each joint a little after the one above it, 1 to 2 drawings, as measured on official clips (`Play.lag`): the hips first, the fingers last. */
+export const LAG: Record<string, number> = { px: 0, py: 0, list: 0, tip: 0, lean: 0.02, side: 0.03, turn: 0.03, ...Object.fromEntries([0, 1].flatMap((i) => ([['sg', 0.03], ['ax', 0.04], ['ay', 0.04], ['az', 0.04], ['el', 0.075], ['fr', 0.1], ['wf', 0.11], ['wd', 0.11], ['k#1', 0.13], ['k#2', 0.14], ['k#3', 0.15], ['k#4', 0.16], ['sp', 0.14], ['to', 0.14], ['tp', 0.14], ['tk', 0.15]] as [string, number][]).map(([k, v]) => [k.includes('#') ? k.replace('#', `${i}`) : `${k}${i}`, v]))) };
+
+/** His positions one by one, before there is a scene: position n is there at n + 0.8 seconds. `feet`: where he stands in it. Give the plan to
+ *  the body and the rest to `play`; look at them with `costume.mjs look ID OUT 0.8,1.8,2.8`. */
+export function stills(L: { to: Pose; feet: Plan['feet'] }[]): { plan: Plan; open: number; loop: number; beats: { at: number; in: number; to: Pose }[] } {
+  const steps = L.flatMap(({ feet }, n) => (n ? ([0, 1] as const).map((i): Step => ({ i, up: n + i * 0.12, down: n + 0.12 + i * 0.12, x: feet[i][0], z: feet[i][1], yaw: feet[i][2], high: 2, push: 0 })) : []));
+  return { plan: { feet: L[0].feet, steps, open: L.length, loop: 2 }, open: L.length, loop: 2, beats: L.map(({ to }, n) => ({ at: n ? n : -2, in: 0.4, to })) };
+}
+
 // ---------- a walk from one place to another
 export interface Stroll { /** The first step comes down at `at`, one every `each` seconds. */ at: number; each: number; /** From one foot to the other. */ stride: number; /** Which way he goes (-90 to the left of the picture). */ way: number; steps: number; /** Where his feet end: his right, his left (x, z, yaw); the last step only brings its foot beside the other. */ end: Plan['feet']; /** Which foot steps last. */ last?: 0 | 1; /** Which way his body looks as he goes (0 at us); how far his feet are apart. */ face: number; wide?: number; high?: number }
 /** The steps of a walk (heel first, over the ball, off the toes: six tenths of the time on the floor, four in the air) and, for its moment, what the hips do: they go on evenly over the feet, sink into each foot that lands and rise over it. */

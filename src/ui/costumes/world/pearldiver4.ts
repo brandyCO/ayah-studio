@@ -3,7 +3,7 @@
 // It is his. It is too big for anyone, and it is his.
 import { Lathe, View, fill, inside, line, mass, oval, poly, shift, type Tone } from '../../costume3d';
 import { HEAD, acting, mouthAt, type Costume, type Play, type Pose } from '../kit/build';
-import { Body3, GROUND, armsOf, grip, hopTimes, kick, put, trunkOf, type Foot, type Hold, type Hop, type Plan, type Put } from '../kit/body3';
+import { Body3, LAG, GROUND, armsOf, grip, hopTimes, kick, put, trunkOf, type Foot, type Hold, type Hop, type Plan, type Put } from '../kit/body3';
 import { arrive } from '../../rig/act';
 import { Dust } from '../kit/dust';
 import { Dangle } from '../kit/dangle';
@@ -254,7 +254,7 @@ export const pearldiver4: Costume = {
   },
   play: {
     open: 0, loop: LOOP, base: HOME, beats: BEATS, breaths: 3,
-    lag: { px: 0, py: 0, list: 0, tip: 0, lean: 0.02, side: 0.03, turn: 0.03, ...Object.fromEntries([0, 1].flatMap((i) => ([['sg', 0.03], ['ax', 0.04], ['ay', 0.04], ['az', 0.04], ['el', 0.075], ['fr', 0.1], ['wf', 0.11], ['wd', 0.11], ['k#1', 0.13], ['k#2', 0.14], ['k#3', 0.15], ['k#4', 0.16], ['sp', 0.14], ['to', 0.14], ['tp', 0.14], ['tk', 0.15]] as [string, number][]).map(([k, v]) => [k.includes('#') ? k.replace('#', `${i}`) : `${k}${i}`, v]))) },
+    lag: LAG,
     faces: {
       proud: { xp: 'happy', gaze: [0.1, 0] }, look: { xp: 'happy', gaze: [-0.9, 0.2] }, plan: { xp: 'happy', gaze: [0.9, 0] }, try: { xp: 'happy', gaze: [0.6, 0.1] }, huh: { xp: 'think', gaze: [-0.9, 0.35], act: { mouth: 'side' } }, can: { xp: 'happy', gaze: [-0.5, 0.2] }, set: { xp: 'think', gaze: [0.5, 0.3], act: { mouth: 'flat' } }, push: { xp: 'wow', gaze: [0, 0], act: { mouth: 'grit', lids: { l: [1, 1], r: [1, 1], arch: 0, shut: true, tight: 'hard' } } }, blow: { xp: 'wow', gaze: [0.3, 0.5], act: { mouth: 'blow' } },
       whoa: { xp: 'wow', gaze: [0.8, -0.3], act: { mouth: 'gasp' } }, oof: { xp: 'wow', gaze: [0, 0], act: { mouth: 'part', lids: { l: [1, 1], r: [1, 1], arch: 0, shut: true, tight: 'hard' } } }, rest: { xp: 'think', gaze: [0, 0], act: { mouth: 'smile', lids: { l: [1, 1], r: [1, 1], arch: 1, shut: true } } }, pant: { xp: 'wow', gaze: [0, 0], act: { mouth: 'part', lids: { l: [1, 1], r: [1, 1], arch: 1, shut: true } } }, hear: { xp: 'think', gaze: [0, -1], act: { mouth: 'side' } }, sees: { xp: 'wow', gaze: [0, -1], act: { mouth: 'gasp' } },
