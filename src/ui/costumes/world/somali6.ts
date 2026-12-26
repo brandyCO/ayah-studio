@@ -112,7 +112,7 @@ const TWIST: Pose = { ...SIGH, a0: 124, b0: 174, u0: 36, f0: 30, w0: 0, a1: -316
 /** It is on her shoulder after all: up on her toes, both hands open at her shoulders, delighted. */
 const WOW: Pose = { ...SIGH, a0: 200, b0: 250, u0: 34, f0: 28, w0: -10, a1: -382, b1: -72, u1: 34, f1: 28, w1: 10, s0: -6, s1: -6, roll: 14, bend: -8, bend2: -6, twist: -6, hy: -20, hr: 8, hp: -8, py: -18, tall: 1.07, x0: -4, x1: 6, y0: -8, y1: 0, heel0: 34, heel1: 30, px: 8 };
 /** The bowl has stopped smoking: she bends right over it and stares, hands up, puzzled. */
-const STARE: Pose = { ...FAN, a0: 150, b0: 210, w0: 0, a1: 14, b1: 34, w1: 0, roll: 18, bend: 10, bend2: 6, hy: -16, hr: 18, hp: 14, px: 38, py: 8, tall: 0.97 };
+const STARE: Pose = { ...FAN, hemR: 0.6, a0: 150, b0: 210, w0: 0, a1: 14, b1: 34, w1: 0, roll: 6, bend: 6, bend2: 6, hy: -16, hr: 18, hp: 14, px: 38, py: 8, tall: 0.97 };
 /** The squeeze: the card's pose with both shoulders up, pleased. */
 const SQUEEZE: Pose = { ...CARD, s0: -5, s1: -5, tall: 1.05, py: -12, hr: -16, px: -6 };
 /** It tickles her nose: she giggles, head back, shoulders up, on her toes. */
@@ -130,7 +130,7 @@ const beats: Move[] = [
   { at: T.peek, in: 0.4, feel: 'soft', to: PEEK },
   { at: T.twist, in: 0.4, feel: 'soft', to: TWIST },
   { at: T.wow, in: 0.22, feel: 'soft', to: WOW },
-  { at: T.giggle, in: 0.16, feel: 'soft', to: { ...WOW, a0: 150, b0: 230, a1: -330, b1: -40, py: -8, tall: 1.03 } },
+  { at: T.giggle, in: 0.16, feel: 'soft', to: { ...WOW, a0: 130, b0: 180, a1: -310, b1: 0, py: -8, tall: 1.03 } },
   { at: T.giggle + 0.16, in: 0.22, feel: 'soft', to: GIGGLE },
   { at: 8.1, in: 0.25, feel: 'soft', to: { ...GIGGLE, hr: -14, hp: 4, roll: 16, px: -8, py: -2, heel0: 0, heel1: 24, y1: 0, s0: -8, s1: -2 } },
   { at: T.back, in: 0.45, feel: 'soft', to: { ...FAN2, a1: -330, b0: 436 } },
