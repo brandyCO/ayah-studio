@@ -31,8 +31,8 @@ export interface Cloth {
 }
 export class Drape {
   private p: V3[]; private q: V3[]; private last: number | null = null; private quick: number[]; private laid: V3[] | null = null;
-  /** `n` links, `long` in all. Its picture lies straight along x from `at`; its lining's as well. */
-  constructor(readonly name: string, readonly n: number, readonly long: number, readonly at: P2) { this.p = Array.from({ length: n + 1 }, (_, i) => [0, i * (long / n), 0]); this.q = this.p.map((a) => [...a]); this.quick = this.p.map(() => 0); }
+  /** `n` links, `long` in all. Its picture lies straight along x from `at`; its lining's as well. `beat`: how fast it rolls over in the air (radians a second; whole turns in a round, or no two rounds are alike). */
+  constructor(readonly name: string, readonly n: number, readonly long: number, readonly at: P2, private readonly beat = 7) { this.p = Array.from({ length: n + 1 }, (_, i) => [0, i * (long / n), 0]); this.q = this.p.map((a) => [...a]); this.quick = this.p.map(() => 0); }
   /** Its bones, for a costume's `own`: those of its right side, those of its lining. */
   bones(): Record<string, { on: string; at: V3 }> { return { ...Object.fromEntries(['', 'back'].flatMap((s) => this.p.map((_, i) => [`${this.name}${s}.${i}`, { on: 'world', at: [this.at[0] + (i * this.long) / this.n, this.at[1], 0] as V3 }]))), ...Object.fromEntries([0, 1, 2, 3].map((m) => [`${this.name}rim.${m}`, { on: 'world', at: [0, 0, 0] as V3 }])) }; }
   /** What a place of its picture holds to (`back`: of its lining's). */
@@ -106,7 +106,7 @@ export class Drape {
       if (i < from) { for (const s of ['', 'back']) P[`${this.name}${s}.${i}`] = mat([0, 0, 0, 0, 0, 0, 0, 0, 1], to); continue; }
       const [T, B] = A[i - from], v = Math.hypot(at[0] - this.q[i][0], at[1] - this.q[i][1]) / STEP; this.quick[i] = mix(this.quick[i], Math.min(1, v / 620), 0.2);
       // (it turns as it flies; what is pulled does not)
-      const w = Math.cos(((c.over?.(i) ?? 0) + 66 * this.quick[i] ** 1.5 * Math.sin(i * 0.4 - now * 7)) * (1 - taut[i]) * D);
+      const w = Math.cos(((c.over?.(i) ?? 0) + 66 * this.quick[i] ** 1.5 * Math.sin(i * 0.4 - now * this.beat)) * (1 - taut[i]) * D);
       for (const [s, k] of [['', Math.max(0, w)], ['back', Math.max(0, -w)]] as const) P[`${this.name}${s}.${i}`] = mat([T[0], B[0] * k, 0, T[1], B[1] * k, 0, 0, 0, 1], to);
     }
   }
