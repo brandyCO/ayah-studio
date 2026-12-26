@@ -166,6 +166,8 @@ const BUILDERS: Record<string, () => Promise<{ mount(root: HTMLElement, at?: str
   surahs: () => import('./native/screens/surahList'),
   translation: () => import('./native/screens/translation').then((m) => ({ mount: (r: HTMLElement) => m.mount(r, 1), mountReader: m.mount })),
   'me:widgets': () => import('./native/screens/widgetsPage'),
+  'me:costumes': () => import('./native/screens/costumes').then((m) => ({ mount: (r: HTMLElement) => m.mount(r, 'costumes') })),
+  'me:costume': () => import('./native/screens/costumes').then((m) => ({ mount: (r: HTMLElement) => m.mount(r, 'costume') })),
   'me:devoted': () => import('./native/screens/devoted'),
   'me:family': () => import('./native/screens/familyEntry').then((m) => m.load()),
   'me:settings': () => import('./native/screens/settings').then((m) => ({ mount: (r: HTMLElement, at?: string) => m.mountSettings(r, at) })),
@@ -177,7 +179,7 @@ const FRAME_TAB: Record<string, 'goals' | 'me' | 'ranks'> = { season: 'me', goal
 // Full pages opened over a tab (News, Mail, a hadith and My hadiths, the room, the wardrobe): no tab bar on them, and the
 // player and the reader's bars step aside while they show, as under the rival page and the shop (QA 8 Dec: the bars
 // showed over them with a recitation playing). Back returns to the screen they were opened from (backButton.ts).
-const FULL = new Set(['news', 'notifications', 'hadith', 'class', 'cj', 'me:room', 'me:wardrobe', 'me:devoted', 'me:family']);
+const FULL = new Set(['news', 'notifications', 'hadith', 'class', 'cj', 'me:room', 'me:wardrobe', 'me:devoted', 'me:family', 'me:costumes', 'me:costume']);
 const fullHash = (h: string) => { const [, v, a] = h.split('/'); return FULL.has(v) || (v === 'me' && FULL.has(`me:${a}`)); };
 const frameTab = (k: string) => (FULL.has(k) ? undefined : FRAME_TAB[k] ?? (k.startsWith('me:') ? 'me' : undefined));
 const builder = (k: string) => {

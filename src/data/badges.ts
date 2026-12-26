@@ -81,6 +81,9 @@ const FAMILIES: [string, BadgeIcon, BadgeGroup, () => number, number[]][] = [
 export const BADGES: BadgeDef[] = FAMILIES.flatMap(([fam, icon, group, have, needs]) =>
   needs.map((need, step) => ({ id: `${fam}-${step}`, fam, tier: TIERS[step], step, icon, group, need, have })));
 
+/** A badge family's count now (e.g. 'streak' = best streak), as its badges read it. */
+export const familyHave = (fam: string) => BADGES.find((b) => b.fam === fam)?.have() ?? 0;
+
 export interface BadgeState { def: BadgeDef; have: number; earned?: string }
 
 /** The badge's reward was claimed. */
