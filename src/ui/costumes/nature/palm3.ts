@@ -20,6 +20,8 @@ import { Hood, ankleWool, fur, legTube, padFoot, pinch, woolCuff, openTo } from 
 
 /** Loose date-gold trousers under the bark coat, so his legs read apart from the trunk. */
 const SIRWAL: Tone = { c: '#E2C48C', sh: '#7A4A28', op: 0.45, ink: '#6A3E1E', inkW: 1.4 };
+/** The short sleeveless coat: the bark a step lighter than the hood. */
+const COAT: Tone = { c: '#A66A3E', sh: '#4A1C30', op: 0.45, hi: '#C8935F', ink: '#5A2C16', inkW: 1.4, back: '#C08A62' };
 const BARK: Tone = { c: '#7A4428', sh: '#3A1236', op: 0.5, hi: '#A06A44', ink: '#4A2014', inkW: 1.5, back: '#B07A5A' }, SCALE = '#B07A4C', FIBER: Tone = { c: '#7E4526', sh: '#2E120C', op: 0.5, hi: '#A8653A' }, ROOT: Tone = { c: '#6A3A22', sh: '#25100B', op: 0.5, hi: '#8C5634' };
 const FROND: Tone = { c: '#56B043', sh: '#0B3A48', op: 0.55, hi: '#B4E36A', ink: '#1C6634', inkW: 1.2 }, UNDER: Tone = { c: '#2E8A45', sh: '#082E3A', op: 0.5, ink: '#14502E', inkW: 1.2 }, DATE: Tone = { c: '#C2521F', sh: '#5A1430', op: 0.5, hi: '#F08A45', ink: '#6E1E10', inkW: 1.2 }, RIB = '#C9EE86';
 const SAND: Tone = { c: '#EBC47E', sh: '#9A5A26', op: 0.4, hi: '#FBE1AA' }, WARM: P3 = [0.82, 0.66, 0.6], PAPER = '#E8E2F4';
@@ -27,14 +29,14 @@ const SAND: Tone = { c: '#EBC47E', sh: '#9A5A26', op: 0.4, hi: '#FBE1AA' }, WARM
 /** The trunk: one long stiff taper from the hood down to a root that flares over the hips. */
 const TORSO = new Lathe([[48, 32, 30], [62, 33, 31, 0, 0], [82, 34, 32, 0, 1], [104, 36, 34, 0, 2], [124, 40, 37, 0, 3], [142, 47, 43, 0, 3], [155, 38, 34, 0, 1], [161, 0, 0]]);
 /** The top of the trunk round his face: narrow under the crown, swelling just enough round the face, then running on down into the trunk. */
-const SHELL = new Lathe([[-112, 0, 0, 0, -6], [-110, 34, 32, 0, -6], [-102, 52, 50, 0, -5], [-80, 64, 62, 0, -4], [-30, 72, 70, 0, -2], [20, 73, 69, 0, 1], [48, 66, 61, 0, 4], [66, 52, 47, 0, 4], [78, 42, 38, 0, 4], [84, 30, 27, 0, 4]]);
+const SHELL = new Lathe([[-112, 0, 0, 0, -6], [-110, 34, 32, 0, -6], [-102, 52, 50, 0, -5], [-80, 68, 66, 0, -4], [-30, 78, 76, 0, -2], [20, 79, 75, 0, 1], [48, 70, 65, 0, 4], [66, 52, 47, 0, 4], [78, 42, 38, 0, 4], [84, 30, 27, 0, 4]]);
 /** A calm hem of a few big round scales. */
 const scales = (m: number, y: number, len: number, from = 0) => Object.assign((th: number) => { const q = ((((th + from) % 360) + 360) % 360) / 360 * m, t = q - Math.floor(q); return y + len * Math.sin(Math.PI * t) ** 0.5; }, { fine: 260 });
 /** The tunic's skirt: the bark hangs straight over the seat to mid-thigh, its hem cut in leaf-base points. */
-const TUNIC = new Lathe([[116, 40, 37, 0, 2], [136, 48, 44, 0, 3], [152, 51, 47, 0, 3], [162, 52, 48, 0, 3]]);
+const TUNIC = new Lathe([[116, 40, 37, 0, 2], [128, 46, 42, 0, 3], [138, 49, 45, 0, 3], [146, 50, 46, 0, 3]]);
 const COLLAR = new Lathe([[50, 36, 34, 0, 3], [60, 40, 38, 0, 3], [74, 38, 36, 0, 2], [88, 34, 32, 0, 2]]);
 const CROWN = new Lathe([[-124, 0, 0, 0, -6], [-120, 14, 13, 0, -6], [-113, 24, 22, 0, -6], [-105, 28, 26, 0, -6], [-98, 28, 26, 0, -6]]);
-const HOOD = new Hood({ shell: SHELL, tone: BARK, open: [64, 62, 6], rim: [71, 69, 4], rimTone: { c: '#9A5A30', sh: '#3A1236', op: 0.45, hi: '#C08050', ink: '#4A2014', inkW: 1.4 }, lining: '#A0643A', well: '#D9A066', dusk: WARM, sh: [-24, -10] });
+const HOOD = new Hood({ shell: SHELL, tone: BARK, open: [70, 68, 6], rim: [77, 75, 4], rimTone: { c: '#9A5A30', sh: '#3A1236', op: 0.45, hi: '#C08050', ink: '#4A2014', inkW: 1.4 }, lining: '#A0643A', well: '#D9A066', dusk: WARM, sh: [-24, -10] });
 
 /** How he stands: chin up, weight on one leg, a hand on the hip, the other turned up beside his crown: look at it. */
 const STANCE: Stance<SuitPose> = { deg: -54, pose: {
@@ -175,8 +177,8 @@ const RF = new Frame(STANCE, [-30, 0, 30], [-15, 15]), hw = (x: number, y: numbe
 /** (only the arm angles: reach()'s own arm lengths and shoulder shifts would stay on in the later poses, which don't set them) */
 const angles = (P: Pose): Pose => Object.fromEntries(Object.entries(P).filter(([k]) => !/^[ouf][01]$/.test(k))) as Pose;
 const HANG = reach(RF, {}, [hw(-40, 150), hw(46, 150, 24)]), lens = { o0: 0, o1: 0, u0: HANG.u0, f0: HANG.f0, u1: HANG.u1, f1: HANG.f1 } as Pose;
-const STRETCH_B = reach(RF, { px: 6, py: -20, roll: 14, bend: -8, bend2: -4, tall: 1.16, hp: 16, hr: 12, hy: 0, s0: -10, s1: 6 }, [hw(-84, 30), hw(64, -184, 24)]);
-const NOTICE_B = reach(RF, { px: 10, py: 12, roll: -16, bend: 20, bend2: 8, tall: 0.97, hp: -4, hr: -14, hy: 0, s0: 4, s1: -6 }, [hw(74, 84), hw(-92, 136, 24)]);
+const STRETCH_B = reach(RF, { px: 6, py: -20, roll: 14, bend: -8, bend2: -4, tall: 1.16, hp: 16, hr: 12, hy: 0, s0: -10, s1: 6 }, [hw(-132, 26), hw(64, -184, 24)]);
+const NOTICE_B = reach(RF, { px: 84, py: 12, roll: -16, bend: 20, bend2: 8, tall: 0.97, hp: -4, hr: -14, hy: 0, s0: 4, s1: -6 }, [hw(-24, 170), hw(170, 120, 24)]);
 const GALE_B = reach(RF, { px: 10, py: -6, roll: 16, bend: 40, bend2: 30, tall: 1.06, hp: 14, hr: -28, hy: 0, s0: -12, s1: -10 }, [hw(104, -170), hw(184, -70, 24)]);
 const beatsTest: Move[] = PAL ? [{ at: -0.05, in: 0.02, feel: 'soft', to: { up: 0, press: 0, ...[STRETCH, NOTICE, GALE, LUNGE, CROWNED][PAL - 1] } }] : [];
 const beatsFilm: Move[] = [
@@ -189,9 +191,9 @@ const beatsFilm: Move[] = [
   // (the sapling round: he stretches, it copies a beat late; he notices; one prouder pose, it copies onto the edge of its pot,
   //  sways twice and falls; he freezes, leaps and catches it; both breathe out; he lifts it level with his crown, it looks across,
   //  then cranes its neck up past him, trembling; he laughs; it hops back down to the floor)
-  { at: OPEN + S.stretch, in: 0.36, feel: 'soft', to: { ...feetless(STRETCH), ...feetless(STRETCH_B) }, lag: leads(0.06, 0, 0.05) },
+  { at: OPEN + S.stretch, in: 0.36, feel: 'soft', to: { ...feetless(STRETCH), ...feetless(STRETCH_B), fan: 1.3, droop: -0.7 }, lag: leads(0.06, 0, 0.05) },
   { at: OPEN + S.notice, in: 0.24, feel: 'snap', to: { ...feetless(NOTICE), ...feetless(NOTICE_B) }, lag: leads(-0.05, 0.03, 0) },
-  { at: OPEN + S.gale, in: 0.32, feel: 'pop', to: { ...feetless(GALE), ...feetless(GALE_B) }, lag: leads(0.05, 0, 0.06) },
+  { at: OPEN + S.gale, in: 0.32, feel: 'pop', to: { ...feetless(GALE), ...feetless(GALE_B), droop: 1.7, fan: -0.4 }, lag: leads(0.05, 0, 0.06) },
   { at: OPEN + S.dip, in: 0.14, feel: 'soft', to: { ...lens, px: 14, py: 18, roll: 14, bend: 12, bend2: 4, tall: 0.92, hp: -8, hr: 6, a0: 104, b0: 424, a1: -60, b1: 320, droop: 0.3, fan: 0.4 } },
   { at: OPEN + S.leap, in: 0.13, feel: 'snap', to: { px: -30, py: -14, roll: -68, bend: 30, bend2: 14, tall: 1.1, hp: 12, hr: -10, a0: 150, b0: 518, a1: -230, b1: 120, droop: 0.15, fan: 0.35 } },
   { at: OPEN + S.catch - 0.06, in: 0.08, feel: 'snap', to: { ...feetless(LUNGE), a0: 122, b0: 492, a1: -232, b1: 172 }, lag: leads(-0.03, 0.03, 0) },
@@ -298,12 +300,12 @@ export const palm3: Costume = {
     const H = heapArt();
     return [
       ...k.floor({ rx: 70 }),
-      ...k.hand(0, { shapes: { tray: TRAY, hold: HOLD }, tone, part: 'back' }), ...inkArm(k, 0, [20, 17, 14.5], BARK), k.arm(0, [20, 17, 14.5], BARK), ({ ...(woolCuff(k, 0, FROND, { open: openTo(k, 0), points: 4, tip: 11 }) as object), when: { by: 'cuff0', is: 1 } }) as never,
+      ...k.hand(0, { shapes: { tray: TRAY, hold: HOLD }, tone, part: 'back' }), ...inkArm(k, 0, [20, 17, 14.5], SIRWAL), k.arm(0, [20, 17, 14.5], SIRWAL), ({ ...(woolCuff(k, 0, FROND, { open: openTo(k, 0), points: 4, tip: 11 }) as object), when: { by: 'cuff0', is: 1 } }) as never,
       // (the date he offers you, on his open palm)
       { name: 'offer', svg: (() => { const q = inPalm(F); return dateArt(q[0] - 2, q[1] + 1, -72, BK * 1.3); })(), on: 'hand0', cell: 40, when: { by: 'drop', is: 0 } },
       { name: 'legFar', svg: mass([D[far]], SIRWAL, { dx: -10, dy: -6, cast: [shift(torso, 3, 9)] }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far), wrap(far),
-      { name: 'body', svg: mass([torso, D[near]], BARK, { dx: -99, dy: 0, lit: [day], cast: [shift(collarD, 3, 8), under], over: bark + sash, dusk: WARM }), deep: (x, y) => mix(trunkDeep(x, y), nearLeg(x, y), soft((y - 134) / 26)), on: (p) => (p[1] < 134 ? F.trunk(p[1]) : F.leg(near, p[0], p[1])), morph: [k.breath()], cell: 6.5 }, { name: 'legNear', svg: mass([D[near]], SIRWAL, { dx: -12, dy: -6, cast: [shift(torso, 3, 10)] }), deep: (x, y) => nearLeg(x, y) + 1, on: (p) => F.leg(near, p[0], p[1]), cell: 7 }, foot(near), wrap(near),
-      { name: 'tunic', svg: (() => { const o = TUNIC.outline(v, undefined, scales(7, 162, 11, 10)); return mass([o], BARK, { dx: -99, dy: 0, lit: [shift(o, -26, 4)], over: diamonds(TUNIC, 138, 158, v, 32) + `<path d="${TORSO.ring(sashY, v)}" stroke="#E9C46A" stroke-width="10" fill="none"/><path d="${TORSO.ring((th) => sashY(th) - 1.5, v)}" stroke="#F7DE93" stroke-width="3" fill="none"/>`, dusk: WARM }); })(), deep: deepLathe(TUNIC, v), on: F.robe(0.5), cell: 8 },
+      { name: 'body', svg: mass([torso, D[near]], COAT, { dx: -99, dy: 0, lit: [day], cast: [shift(collarD, 3, 8), under], over: bark + sash, dusk: WARM }), deep: (x, y) => mix(trunkDeep(x, y), nearLeg(x, y), soft((y - 134) / 26)), on: (p) => (p[1] < 134 ? F.trunk(p[1]) : F.leg(near, p[0], p[1])), morph: [k.breath()], cell: 6.5 }, { name: 'legNear', svg: mass([D[near]], SIRWAL, { dx: -12, dy: -6, cast: [shift(torso, 3, 10)] }), deep: (x, y) => nearLeg(x, y) + 1, on: (p) => F.leg(near, p[0], p[1]), cell: 7 }, foot(near), wrap(near),
+      { name: 'tunic', svg: (() => { const o = TUNIC.outline(v, undefined, scales(7, 146, 10, 10)); return mass([o], COAT, { dx: -99, dy: 0, lit: [shift(o, -26, 4)], over: diamonds(TUNIC, 126, 142, v, 32) + `<path d="${TORSO.ring(sashY, v)}" stroke="#E9C46A" stroke-width="10" fill="none"/><path d="${TORSO.ring((th) => sashY(th) - 1.5, v)}" stroke="#F7DE93" stroke-width="3" fill="none"/>`, dusk: WARM }); })(), deep: deepLathe(TUNIC, v), on: F.robe(0.5), cell: 8 },
       { name: 'collar', svg: mass([collarD], FIBER, { dx: -99, dy: 0, lit: [shift(COLLAR.outline(v), -24, 6)], cast: [headShade(f, v, F.pose, 4, 13)] }), deep: deepLathe(COLLAR, v), on: 'neck', cell: 10 },
       HEAD,
       ...k.hand(1, { shapes: { hold: HOLD, tray: TRAY }, tone, part: 'back' }), ...k.hand(0, { shapes: { hold: HOLD, tray: TRAY }, tone, part: 'front' }),
@@ -312,7 +314,7 @@ export const palm3: Costume = {
         { name: 'sapStem', svg: saplingArt('calm', false, 'stem'), on: 'sapS', cell: 12, placed: true },
         ...SAP_MODES.map((m, n) => ({ name: `sapFr-${m}`, svg: saplingArt(m, false, 'fronds'), on: 'sapF', cell: 20, placed: true, when: { by: 'sfm', is: n } })),
       ]),
-      ...k.hand(1, { shapes: { hold: HOLD, tray: TRAY }, tone, part: 'front' }), ...inkArm(k, 1, [20, 17, 14.5], BARK), k.arm(1, [20, 17, 14.5], BARK), woolCuff(k, 1, FROND, { open: openTo(k, 1), points: 4, tip: 11 }),
+      ...k.hand(1, { shapes: { hold: HOLD, tray: TRAY }, tone, part: 'front' }), ...inkArm(k, 1, [20, 17, 14.5], SIRWAL), k.arm(1, [20, 17, 14.5], SIRWAL), woolCuff(k, 1, FROND, { open: openTo(k, 1), points: 4, tip: 11 }),
       // (the date that falls: it goes where the scene puts it)
       { name: 'date', svg: dateArt(F.own.date.at[0], F.own.date.at[1], 0, BK), on: 'date', cell: 40, placed: true, when: { by: 'drop', is: 1 } },
       // (the opening's sand: the paper under the floor, the grains, the heap, the stone)
@@ -326,7 +328,7 @@ export const palm3: Costume = {
     ];
   },
   head(f, v, k, s) {
-    const ZC: [number, number] = [0, 70], ZK = 1.1, gz = (svg: string) => `<g transform="translate(${ZC[0] * (1 - ZK)} ${ZC[1] * (1 - ZK)}) scale(${ZK})">${svg}</g>`, back = (x: number, y: number): [number, number] => [ZC[0] + (x - ZC[0]) / ZK, ZC[1] + (y - ZC[1]) / ZK];
+    const ZC: [number, number] = [0, 70], ZK = 1.26, gz = (svg: string) => `<g transform="translate(${ZC[0] * (1 - ZK)} ${ZC[1] * (1 - ZK)}) scale(${ZK})">${svg}</g>`, back = (x: number, y: number): [number, number] => [ZC[0] + (x - ZC[0]) / ZK, ZC[1] + (y - ZC[1]) / ZK];
     const dz = (d: (x: number, y: number) => number) => (x: number, y: number) => { const [u, w] = back(x, y); return d(u, w) * ZK; };
     const act = acting(mouthAt(v.deg)).map((m) => ({ by: m.by, d: (p: V3, x: number, y: number): V3 => { const [u, w] = back(x, y), q = m.d(p, u, w); return [q[0] * ZK, q[1] * ZK, q[2] * ZK]; } }));
     // (his face drawn 1.16 times larger about the chin, so it reads at phone size)
@@ -432,7 +434,7 @@ export const palm3: Costume = {
         P.sapF = mat([Rm[0] * cf + Rm[1] * sf, -Rm[0] * sf + Rm[1] * cf, 0, Rm[2] * cf + Rm[3] * sf, -Rm[2] * sf + Rm[3] * cf, 0, 0, 0, 1], ap(-41 * shx, -12 - 41 * ky));
         p.sfm = O2 < S.copy + 0.12 || O2 > S.hop + 0.25 ? 0 : O2 < S.catch ? 1 : O2 < S.out + 0.25 ? 2 : O2 < S.neck + 0.1 ? 0 : 3;
         // (his far arm behind his back while the near one carries: hand and cuff hidden)
-        if (!(O2 > S.leap + 0.12 && O2 < S.catch - 0.02)) { p.hand0 = -1; p.cuff0 = 0; }
+        if (!(O2 > S.stretch - 0.06 && O2 < S.dip + 0.06) && !(O2 > S.leap + 0.12 && O2 < S.catch - 0.02)) { p.hand0 = -1; p.cuff0 = 0; }
       }
       p.born = PAL ? 1 : born; p.spray = t < O.burst ? 0 : Math.min(1.4, (t - O.burst) * 3.2);
       // (the heap shivers more and more until he comes out, then sinks away; the stone rocks, cracks, a sprout grows from it
