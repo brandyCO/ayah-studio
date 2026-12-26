@@ -6,6 +6,7 @@ import { Lathe, View, fill, line, mass, oval, poly, shift, soften, tube, type P2
 import { headShade } from '../common';
 import { deepEgg, deepLathe, type Costume, type Move, type Piece, type Pose } from '../kit/build';
 import { Frame, soft, turned, grown, type Stance, type SuitPose } from '../kit/frame';
+import { reach } from '../kit/real';
 import { mat, type V3 } from '../../rig/skeleton';
 import { lit, turned as shadeOf } from '../kit/stuff';
 import { Hood, clothCuff, legTube, padFoot, pinch } from '../kit/parts';
@@ -52,7 +53,7 @@ const DREST = (v: View): [number, number] => { const hd = Math.atan2(SB, CB * v.
 const SHAPE = {
   rest: [-4, 2, 16, 44, 74, 80, 56, 24, 4, -2, -4, -14, -40, -40, 10, 60],
   creep: [-4, 2, 16, 44, 74, 80, 56, 24, 4, -2, 12, 42, 76, 106, 128, 146],
-  hide: [-4, -14, -34, -58, -78, -90, -96, -100, -106, -114, -122, -130, -136, -140, -142, -142],
+  hide: [-4, 4, 14, 28, 44, 56, 60, 54, 40, 22, 4, -14, -32, -48, -60, -66],
   // (26 Dec: held high and out to the side, clear of his chest)
   held: [-4, -24, -48, -66, -74, -72, -62, -48, -34, -24, -20, -24, -36, -56, -80, -96],
   bow: [-4, 2, 16, 34, 40, 30, 16, 6, 0, -4, -6, -16, -44, -80, -110, -130],
@@ -78,24 +79,42 @@ const BOW: Pose = { px: -18, py: -2, roll: 4, bend: 12, bend2: 12, tall: 1.02, p
 /** The welcome: his fist lifts the ear by its edge, the other arm opens wide. */
 const WELCOME: Pose = { px: 10, py: -4, roll: -2, bend: 4, bend2: 8, tall: 1.02, hy: 6, hr: -2, hp: 6, s0: 0, s1: -4, a0: 189.4 + 360 - 360, u0: 51.1, b0: 189.4 - 360, f0: 34.8, a1: -56.4, u1: 69.9, b1: 275.4 - 360, f1: 60.8 };
 
-const LOOP = 9.6;
-const T = { sniff: 0.9, look: 1.75, back: 2.9, snatch: 3.42, grab: 3.6, caught: 3.88, bow: 5.0, fold: 5.15, laugh: 6.55, reach: 6.95, lift: 7.3, toss: 8.45, down: 8.6, let: 8.84, home: 9.05 };
+const LOOP = 9.0;
+// (26 Dec, take 2: the opening in 2.1 s with three bodies, the laugh 0.85 s with the arms thrown wide, the offer on one foot)
+const T = { sniff: 0.3, look: 0.72, hide: 1.3, back: 1.86, snatch: 2.12, grab: 2.3, caught: 2.58, bow: 3.7, fold: 3.85, laugh: 5.25, reach: 6.1, lift: 6.45, toss: 7.6, down: 7.75, let: 7.99, home: 8.2 };
+const FRAME = new Frame(STANCE, [0], []);
+const Z: Pose = { roll: 0, bend: 6, bend2: 6, twist: 0, px: 0, py: 0, tall: 1.02, press: 0, hp: 8, hy: 0, hr: 0, x0: 0, y0: 0, x1: 0, y1: 0, heel0: 0, heel1: 0 };
+const fix = (P: Pose, b0?: number, b1?: number): Pose => ({ ...P, ...(b0 !== undefined ? { b0: (P.b0 as number) + b0 } : {}), ...(b1 !== undefined ? { b1: (P.b1 as number) + b1 } : {}) });
+/** Tall and proud, the date held up high, admiring it. */
+const ADMIRE: Pose = reach(FRAME, { ...Z, roll: -14, px: -18, tall: 1.2, py: -14, hy: -10, hr: 18, x0: -34, x1: 26, heel1: 12 }, [{ at: [-104, 20], z: 30, on: 'world' }, { at: [150, -40], z: 60, on: 'world' }]) as Pose;
+/** Twisted round to look the wrong way, the date at his side. */
+const WRONG: Pose = reach(FRAME, { ...Z, roll: 18, px: 26, twist: 40, tall: 1.12, py: -8, hy: -60, hr: 8, x0: -14, y0: -26, heel0: 16, x1: 44 }, [{ at: [-150, -30], z: 40, on: 'world' }, { at: [100, 74], z: 30, on: 'world' }]) as Pose;
+WRONG.b0 = (WRONG.b0 as number) - 360;
+/** The date hidden behind his back, leaning right over to see where the trunk went. */
+const PEEK: Pose = reach(FRAME, { ...Z, roll: -24, bend: 14, px: -36, tall: 1.08, py: 0, hy: 22, hr: -8, x0: -54, x1: 26, y1: -30, heel1: 16 }, [{ at: [-136, 10], z: 30, on: 'world' }, { at: [56, 112], z: -70, on: 'world' }]) as Pose;
+/** Relieved, the date out front again: the trunk's moment. */
+const RELIEF: Pose = reach(FRAME, { ...Z, roll: 4, px: 6, tall: 1.04, hy: 0, hr: 2, x0: -16, x1: 22 }, [{ at: [-96, 60], z: 40, on: 'world' }, { at: [112, 44], z: 40, on: 'world' }]) as Pose;
+/** The laugh: rocked back on one heel, both arms thrown wide (the still), and the rock the other way. */
+const LAUGH1: Pose = reach(FRAME, { ...Z, roll: 22, px: 14, tall: 1.14, py: -8, hy: -30, hr: 24, x0: -56, x1: 24, heel0: 14 }, [{ at: [-138, -6], z: 30, on: 'world' }, { at: [178, 10], z: 20, on: 'world' }]) as Pose;
+if ((LAUGH1.b0 as number) > 180) LAUGH1.b0 = (LAUGH1.b0 as number) - 360;
+Object.assign(LAUGH1, { a1: 26, u1: 64, b1: 0, f1: 64 });
+const LAUGH2: Pose = reach(FRAME, { ...Z, roll: 12, px: 2, tall: 1.08, py: 0, hy: -24, hr: 18, x0: -56, x1: 24, y1: -18, heel1: 12 }, [{ at: [-130, 8], z: 30, on: 'world' }, { at: [170, 36], z: 20, on: 'world' }]) as Pose;
+if ((LAUGH2.b0 as number) > 180) LAUGH2.b0 = (LAUGH2.b0 as number) - 360;
+Object.assign(LAUGH2, { a1: 36, u1: 64, b1: 12, f1: 64 });
+/** The offer's body: leaning forward on one foot, the back foot up. */
+const OFFER = { roll: -20, px: -34, tall: 1.14, py: -12, hy: 4, hr: -10, x0: -30, x1: 40, y1: -36, heel1: 20 };
 const beats: Move[] = [
-  // (26 Dec: no hold over a second: while the trunk creeps he shows the date off, a proud weight shift with a heel up, then leans to look at it)
-  { at: 0.28, in: 0.2, feel: 'snap', to: { px: -16, roll: -6, hy: -8, hr: 6, y1: -16, heel1: 12 }, lag: { hy: 0, hr: 0.03, px: 0.05, y1: 0.04 } },
-  { at: 0.72, in: 0.18, feel: 'snap', to: { y1: 0, heel1: 0, px: -8, roll: -2 }, lag: { px: 0.03 } },
-  { at: 1.2, in: 0.22, feel: 'soft', to: { px: 6, roll: 3, hy: 6, hr: -4 }, lag: { hy: 0, hr: 0.04, px: 0.06 } },
-  // (the trunk sniffs its way down to the date, slowly)
-  { at: T.sniff, in: 0.85, feel: 'drift', to: { tc: 0.92 } },
-  // (his eyes lead, then his head: the trunk snaps up and away, innocent)
-  { at: T.look, in: 0.18, feel: 'snap', to: { hy: 10, hr: 4, px: -28, roll: -5, y0: -26, heel0: 14, tc: 0, th: 1 }, lag: { tc: 0.02, th: 0.02, hy: 0.06, hr: 0.08, px: 0.1 } },
-  { at: T.look + 0.1, in: 0.3, feel: 'soft', to: { x0: -10, y0: -10, heel0: 14 } },
-  { at: T.look + 0.38, in: 0.16, feel: 'snap', to: { x0: -24, y0: 0, heel0: 0, press: 0.06 } },
-  { at: T.look + 0.56, in: 0.2, feel: 'soft', to: { press: 0 } },
-  // (satisfied, he turns back to us, proud again)
-  { at: T.back, in: 0.3, feel: 'pop', to: { hy: 0, hr: 0, px: 14, roll: 3, x0: 0, y0: -20, heel0: 12 } },
-  { at: T.back + 0.24, in: 0.14, feel: 'snap', to: { y0: 0, heel0: 0, px: 4, roll: 0, press: 0.05 } },
-  { at: T.back + 0.1, in: 0.36, feel: 'soft', to: { th: 0, tc: 0.3 } },
+  // (1: tall and proud, the date held high; the trunk starts to creep)
+  { at: 0.0, in: 0.28, feel: 'soft', to: { ...ADMIRE }, lag: { a1: 0.02, b1: 0.05, hy: 0.04, hr: 0.06, px: 0.05 } },
+  { at: T.sniff, in: 0.4, feel: 'drift', to: { tc: 0.7 } },
+  // (2: he twists round to look the wrong way; the trunk sneaks in behind him)
+  { at: T.look, in: 0.2, feel: 'snap', to: { ...WRONG, tc: 0.95 }, lag: { hy: 0, hr: 0.03, twist: 0.04, px: 0.06, a1: 0.05, b1: 0.08, tc: 0.1 } },
+  // (3: something felt: the date goes behind his back and he leans over to look; the trunk is up and innocent)
+  { at: T.hide, in: 0.24, feel: 'snap', to: { ...PEEK, tc: 0, th: 1 }, lag: { hy: 0, hr: 0.04, px: 0.05, b1: 0.03, tc: 0.02, th: 0.02 } },
+  { at: T.hide + 0.3, in: 0.16, feel: 'soft', to: { hy: 30, hr: -4, px: -42 } },
+  // (4: nothing there: relieved, the date out front again; the trunk drifts down behind him)
+  { at: T.back, in: 0.16, feel: 'pop', to: { ...RELIEF }, lag: { px: 0.04, b1: 0.03 } },
+  { at: T.back - 0.1, in: 0.3, feel: 'soft', to: { th: 0, tc: 0.3 } },
   // (the snatch: down, grab, up and away with it, all in a breath)
   { at: T.snatch, in: 0.16, feel: 'snap', to: { tc: 1 } },
   { at: T.grab, in: 0.22, feel: 'snap', to: { tc: 0, tg: 1 } },
@@ -118,31 +137,32 @@ const beats: Move[] = [
   { at: T.fold + 0.62, in: 0.16, feel: 'soft', to: { hy: 12, hr: -4, twist: -4, px: -42, y1: -32, heel1: 16 }, lag: { hy: 0, hr: 0.03, px: 0.06, y1: 0.06 } },
   { at: T.fold + 0.84, in: 0.18, feel: 'snap', to: { hy: -28, hr: 8, hp: 2, twist: -30, px: -46, roll: 7, py: 5, press: 0.12, y1: 0, heel1: 0, x1: -36 }, lag: { hy: 0.04, hr: 0.06, px: 0, py: 0, press: 0 } },
   { at: T.fold + 1.06, in: 0.26, feel: 'soft', to: { py: -2, press: 0 } },
-  // (he cannot keep it in: he laughs, head back, belly forward)
-  { at: T.laugh, in: 0.2, feel: 'pop', to: { bend: 16, bend2: 16, hp: 18, hy: 10, hr: -4, px: -10, roll: 0, twist: 0 } },
-  // (the laugh rocks him from foot to foot, belly first, shoulders after)
-  { at: T.laugh + 0.16, in: 0.16, feel: 'soft', to: { px: 22, roll: -6, y0: -18, heel0: 14, x0: -8 }, lag: { px: 0, roll: 0.05, y0: 0.03 } },
-  { at: T.laugh + 0.32, in: 0.14, feel: 'soft', to: { px: -18, roll: 5, y0: 0, heel0: 0, y1: -14, heel1: 12, x1: 10 }, lag: { px: 0, roll: 0.05, y1: 0.03 } },
-  { at: T.laugh + 0.46, in: 0.14, feel: 'soft', to: { px: 4, roll: 0, y1: 0, heel1: 0 } },
+  // (he cannot keep it in: rocked back on one heel, both arms thrown wide, then rocking from foot to foot)
+  { at: T.laugh, in: 0.18, feel: 'pop', to: { ...LAUGH1, twist: 0, hp: 14 }, lag: { a0: 0.03, b0: 0.05, a1: 0.03, b1: 0.05, hy: 0.04, hr: 0.06 } },
+  { at: T.laugh + 0.3, in: 0.18, feel: 'soft', to: { ...LAUGH2 }, lag: { px: 0, roll: 0.04 } },
+  { at: T.laugh + 0.5, in: 0.18, feel: 'soft', to: { ...LAUGH1 }, lag: { px: 0, roll: 0.04 } },
+  { at: T.laugh + 0.7, in: 0.12, feel: 'soft', to: { ...LAUGH2, heel0: 0, y0: 0 } },
   // (his near fist goes to the ear's edge; he lifts it like a tent flap and opens his other arm: come in)
   // (26 Dec: on the laugh the trunk swings up and over, clear of his chest)
   { at: T.laugh - 0.05, in: 0.3, feel: 'soft', to: { tb: 0, tw: 1 } },
   { at: T.reach, in: 0.3, feel: 'soft', to: { a1: REST_ARMS.a1 + 8, u1: 49.6, b1: 347.6 + 8 - 360, f1: 18.4, tb: 0, tw: 0, tf: 1 }, lag: { a1: 0, b1: 0.03 } },
-  { at: T.lift, in: 0.3, feel: 'pop', to: { ...WELCOME, x1: 10, y1: -14, heel1: 10, elg: 1, elf: 1 }, lag: { elg: 0, elf: 0.08, a1: 0, b1: 0.03, a0: 0.06, b0: 0.1 } },
-  { at: T.lift + 0.22, in: 0.14, feel: 'snap', to: { y1: 0, heel1: 0 } },
+  { at: T.lift, in: 0.3, feel: 'pop', to: { ...WELCOME, ...OFFER, elg: 1, elf: 1 }, lag: { elg: 0, elf: 0.08, a1: 0, b1: 0.03, a0: 0.06, b0: 0.1 } },
+  { at: T.lift + 0.62, in: 0.2, feel: 'soft', to: { y1: -24, heel1: 14, px: -26, roll: -14 } },
   // (the trunk tosses its date to us; he lowers the ear and finds a new date behind it)
   // (he lets the ear go: it drops and swings on its root; his hand stays behind it and comes out with a new date)
   { at: T.down, in: 0.01, feel: 'soft', to: { elg: 0, esw: 1 } },
   { at: T.down + 0.02, in: 0.5, feel: 'pop', to: { esw: 0 } },
   { at: T.let, in: 0.3, feel: 'soft', to: { a1: REST_ARMS.a1 + 8, u1: 49.6, b1: 347.6 + 8 - 360, f1: 18.4 } },
-  { at: T.down, in: 0.36, feel: 'soft', to: { a0: 179.6, u0: 90.5, b0: 53.2, f0: 58.8, elf: 0, hy: 0, hr: 0, hp: 8, bend: 6, bend2: 6, px: 0, py: 0, roll: 0, s1: 0 }, lag: { elf: 0 } },
+  { at: T.down, in: 0.36, feel: 'soft', to: { a0: 179.6, u0: 90.5, b0: 53.2, f0: 58.8, elf: 0, hp: 8, bend: 6, bend2: 6, px: 0, py: 0, roll: 0, s1: 0 }, lag: { elf: 0 } },
   // (holding the new date out: up on one foot, the other leg kicked out behind for balance)
   { at: T.down + 0.04, in: 0.26, feel: 'pop', to: { px: 20, roll: -7, tall: 1.05, y0: -50, x0: -30, heel0: 34 }, lag: { y0: 0.02, x0: 0.04, px: 0, roll: 0.06 } },
   { at: T.toss - 0.06, in: 0.22, feel: 'snap', to: { tf: 0, tw: 1 } },
-  { at: T.home + 0.1, in: 0.5, feel: 'drift', to: { tw: 0 } },
-  { at: T.home, in: 0.34, feel: 'pop', to: 'rest', near: true, lag: { a0: 0.02, b0: 0.05, x1: 0.04, x0: 0.04 } },
+  // (the date flies up out of the picture: he looks up after it)
+  { at: T.toss + 0.06, in: 0.16, feel: 'snap', to: { hr: 26, hy: -6 }, lag: { hr: 0.02 } },
+  { at: T.home + 0.02, in: 0.4, feel: 'drift', to: { tw: 0 } },
+  { at: T.home, in: 0.34, feel: 'soft', to: 'rest', near: true, lag: { a0: 0.02, b0: 0.05, x1: 0.04, x0: 0.04 } },
   { at: T.home + 0.06, in: 0.18, feel: 'soft', to: { y1: -10, heel1: 8 } },
-  { at: T.home + 0.24, in: 0.12, feel: 'snap', to: { y1: 0, heel1: 0 } },
+  { at: T.home + 0.24, in: 0.16, feel: 'soft', to: { y1: 0, heel1: 0 } },
 ];
 
 const ear = (d: number, wide: boolean, open = 1) => (v: View) => earArt(v, I, d, wide, false, open);
@@ -154,7 +174,7 @@ const swing = (d: number) => (_p: V3, x: number, y: number): V3 => { const rx = 
 
 export const elephantD: Costume = {
   id: 'elephantD.elephantD', who: { body: 0, skin: 2, hair: 1, beard: 1 }, stance: STANCE, heads: [0], swaps: [],
-  film: { bg: 'FFE88F', at: [40, -56], high: 640 },
+  film: { bg: 'FFE88F', at: [46, -60], high: 690 },
   own: (F) => ({ grip2: { on: 'world', at: [0, 0, 0] }, grip: { on: 'world', at: [0, 0, 0] }, tipd: { on: 'world', at: [DREST(F.view)[0] * F.view.c, DREST(F.view)[1], DREST(F.view)[0] * F.view.s] } }),
   chains(F) { return { trunk: { on: 'head', s: { pts: F.inHead(...TRUNK), firm: [60, 40], keep: 1 } } }; },
   body(f, F, k) {
@@ -223,13 +243,14 @@ export const elephantD: Costume = {
     loop: LOOP, base: { bend: 6, bend2: 6, hp: 8, tall: 1.02, esp: 0, tc: 0, th: 0, tg: 0, tb: 0, tf: 0, tw: 0, elg: 0, elf: 0, esw: 0 }, beats, lag: { esp: 0.03 },
     faces: {
       proud: { xp: 'happy', gaze: [0, 0.05], act: { mouth: 'smile' } },
+      away: { xp: 'happy', gaze: [-1, -0.3], act: { mouth: 'smile' } },
       side: { xp: 'happy', gaze: [0.9, -0.5], act: { mouth: 'flat', lids: { l: [0.45, 0.5], r: [0.45, 0.5], arch: 0.5 } } },
       caught: { xp: 'wow', gaze: [0.9, 0.9], act: { mouth: 'oh' } },
       brow: { xp: 'happy', gaze: [1, -0.3], act: { mouth: 'flat', lids: { l: [0.5, 0.55], r: [0.15, 0.2], arch: 0.6 } } },
       laugh: { xp: 'excited', gaze: [0, -0.4], act: { mouth: 'cheer', lids: { l: [1, 1], r: [1, 1], arch: 1, shut: true } } },
       welcome: { xp: 'excited', gaze: [-0.1, 0.05], act: { mouth: 'cheer' } },
     },
-    mood: [[0, 'proud'], [T.look - 0.04, 'side'], [T.back + 0.05, 'proud'], [T.caught - 0.04, 'caught'], [T.fold + 0.12, 'brow'], [T.laugh, 'laugh'], [T.lift + 0.1, 'welcome'], [T.home + 0.2, 'proud']],
+    mood: [[0, 'proud'], [T.look - 0.04, 'away'], [T.hide - 0.04, 'side'], [T.back + 0.05, 'proud'], [T.caught - 0.04, 'caught'], [T.fold + 0.12, 'brow'], [T.laugh, 'laugh'], [T.lift + 0.1, 'welcome'], [T.home + 0.2, 'proud']],
     hands: [[[0, 'fist'], [T.caught, 'half'], [T.fold, 'half'], [T.lift, 'open'], [T.down + 0.22, 'fist']], [[0, 'flat'], [T.fold, 'hip'], [T.reach + 0.1, 'fist'], [T.let + 0.04, 'flat']]],
     play({ t, C, beats }) {
       // (a shiver of shock while caught; the belly shakes with the laugh)
@@ -242,7 +263,7 @@ export const elephantD: Costume = {
         if (ee > 0 && ee < 1.1) { const o = k * Math.sin(ee * 2 * Math.PI / 0.36) * Math.exp(-ee / 0.3); C.esp += o * 0.2; }
       }
       // (weight: slow rock foot to foot while he stands proud, the belly a beat late; less while he acts)
-      const g = u < 3.3 ? 1 : u < 3.6 ? 1 - 0.7 * soft((u - 3.3) / 0.3) : u < 8.9 ? 0.3 : 0.3 + 0.7 * soft((u - 8.9) / 0.4), w = (2 * Math.PI) / 2.4;
+      const g = u < T.snatch - 0.12 ? 0.4 : u < T.snatch + 0.18 ? 0.4 - 0.1 * soft((u - T.snatch + 0.12) / 0.3) : u < T.home - 0.15 ? 0.3 : 0.3 + 0.1 * soft((u - T.home + 0.15) / 0.4), w = (2 * Math.PI) / (LOOP / 4);
       const r = Math.sin(w * t) * g, rl = Math.sin(w * t - 0.9) * g;
       C.px += r * 9; C.roll += r * 2.2; C.hy += r * 2; C.press += Math.max(0, rl) * 0.03; C.bend2 += rl * 2.5; C.py += Math.abs(r) * -2;
       const gh = Math.max(0, (g - 0.3) / 0.7); C.heel0 = (C.heel0 ?? 0) + Math.max(0, r) * 12 * gh; C.y0 = (C.y0 ?? 0) - Math.max(0, r - 0.6) * 14 * gh; C.heel1 = (C.heel1 ?? 0) + Math.max(0, -r) * 12 * gh; C.y1 = (C.y1 ?? 0) - Math.max(0, -r - 0.6) * 14 * gh;
@@ -252,8 +273,8 @@ export const elephantD: Costume = {
       by(SHAPE.creep, C.tc ?? 0); by(SHAPE.hide, C.th ?? 0); by(SHAPE.held, C.tg ?? 0); by(SHAPE.bow, C.tb ?? 0); by(SHAPE.offer, C.tf ?? 0); by(SHAPE.watch, C.tw ?? 0);
       { const x = (C.px ?? 0) * 0.6 + (C.roll ?? 0) * 3, dt = t - TSW.t; TSW.t = t; if (!(dt > 0 && dt < 0.1)) { TSW.y = x; TSW.v = 0; } else { const n = Math.ceil(dt / 0.004), h = dt / n; for (let j = 0; j < n; j++) { TSW.v += (90 * (x - TSW.y) - 9 * TSW.v) * h; TSW.y += TSW.v * h; } } TSW.s = Math.max(-1, Math.min(1, (TSW.y - x) / 14)); }
       // (the laugh: the trunk's soft wave bounces with it, about three times a second)
-      { const lt = (t % LOOP) - 6.78, lw = Math.exp(-(lt * lt) / 0.09) * (C.tw ?? 0); if (lw > 0.01) for (let i = 2; i < N; i++) H[i] += lw * 9 * Math.sin(t * ((2 * Math.PI * 29) / LOOP) - i * 0.45) * (i / N); }
-      const sniff = Math.sin(t * 20) * 4 * Math.max(0, (C.tc ?? 0) - 0.4), nd = (t % LOOP) - 5.55, nod = 16 * Math.exp(-nd * nd / 0.02) * (C.tb ?? 0);
+      { const lt = (t % LOOP) - (T.laugh + 0.42), lw = Math.exp(-(lt * lt) / 0.16) * (C.tw ?? 0); if (lw > 0.01) for (let i = 2; i < N; i++) H[i] += lw * 9 * Math.sin(t * ((2 * Math.PI * 29) / LOOP) - i * 0.45) * (i / N); }
+      const sniff = Math.sin(t * 20) * 4 * Math.max(0, (C.tc ?? 0) - 0.4), nd = (t % LOOP) - (T.bow + 0.55), nod = 16 * Math.exp(-nd * nd / 0.02) * (C.tb ?? 0);
       for (let i = N - 4; i < N; i++) H[i] += nod * (i - N + 5) / 4;
       const tf = C.tf ?? 0, mid = 4 * tf * (1 - tf);
       for (let i = 5; i < N; i++) H[i] += 80 * mid * Math.min(1, (i - 4) / 6);
@@ -278,10 +299,10 @@ export const elephantD: Costume = {
         }
       }
       // (the date in the trunk's finger; tossed to us it grows and flies out towards the camera)
-      const Kp = q.K.trunk.p, a = Kp[N - 1], b = Kp[N], vw = q.F.view, sx = vw.x(b) - vw.x(a), ls = Math.hypot(sx, b[1] - a[1]) || 1, ang = Math.atan2(b[1] - a[1], sx), fly = Math.max(0, Math.min(1, (q.t % LOOP - T.toss) / 0.55));
-      const s = (1 + fly * 0.6) * (1 + 0.4 * Math.max(0, Math.min(1, C.tb ?? 0))), tq = 11 - 10 * Math.max(0, -Math.sin(ang)) + 3 * Math.max(0, Math.min(1, C.tb ?? 0)), at: V3 = [b[0] + ((b[0] - a[0]) / ls) * tq + (22 * Math.max(0, -(b[1] - a[1]) / ls) ** 2) / vw.c + fly * 70, b[1] + ((b[1] - a[1]) / ls) * tq - 50 * Math.sin(Math.PI * fly) + 620 * fly * fly, b[2] + ((b[2] - a[2]) / ls) * tq];
+      const Kp = q.K.trunk.p, a = Kp[N - 1], b = Kp[N], vw = q.F.view, sx = vw.x(b) - vw.x(a), ls = Math.hypot(sx, b[1] - a[1]) || 1, ang = Math.atan2(b[1] - a[1], sx), fly = Math.max(0, Math.min(1, (q.t % LOOP - T.toss) / 0.5));
+      const s = (1 + fly * 0.6) * (1 + 0.4 * Math.max(0, Math.min(1, C.tb ?? 0))), tq = 11 - 10 * Math.max(0, -Math.sin(ang)) + 3 * Math.max(0, Math.min(1, C.tb ?? 0)), at: V3 = [b[0] + ((b[0] - a[0]) / ls) * tq + (22 * Math.max(0, -(b[1] - a[1]) / ls) ** 2) / vw.c + fly * 150, b[1] + ((b[1] - a[1]) / ls) * tq - 760 * fly + 120 * fly * fly, b[2] + ((b[2] - a[2]) / ls) * tq];
       P.tipd = mat(grown(turned((ang * 90) / Math.PI), s, s), at);
-      const tt = q.t % LOOP; q.p.dh = tt < T.grab || tt >= T.toss + 0.1 ? 1 : 0; const dt = tt >= T.grab && tt < T.toss + 0.1 ? 1 : 0, fr = (C.tf ?? 0) + (C.tw ?? 0) > 0.5 ? 1 : 0; q.p.dt = 0; q.p.df = 0; q.p.dcb = dt * (1 - fr); q.p.dcf = dt * fr;
+      const tt = q.t % LOOP; q.p.dh = tt < T.grab || tt >= T.toss + 0.1 ? 1 : 0; const dt = tt >= T.grab && tt < T.toss + 0.04 ? 1 : 0, fr = (C.tf ?? 0) + (C.tw ?? 0) > 0.5 ? 1 : 0; q.p.dt = 0; q.p.df = tt >= T.toss + 0.04 && tt < T.toss + 0.55 ? 1 : 0; q.p.dcb = dt * (1 - fr); q.p.dcf = dt * fr;
       // (the ears: rest or saffron face by how far spread; the near one swapped for the lifted one while he holds it)
       q.p.esp = C.esp; q.p.esw = C.esw; q.p.tswL = Math.max(0, -TSW.s); q.p.tswR = Math.max(0, TSW.s); const wide = C.esp > 0.62 ? 1 : 0, mid = !wide && C.esp > 0.3 ? 1 : 0, lift = C.elg > 0.5 ? 1 : 0;
       q.p.earFR = 1 - wide - mid; q.p.earFM = mid; q.p.earFW = wide; q.p.earNR = lift ? 0 : 1 - wide - mid; q.p.earNM = lift ? 0 : mid; q.p.earNW = lift ? 0 : wide; const fl = lift && (C.elf > 0.55 || q.t % LOOP > T.lift + 0.3) ? 1 : 0; q.p.earL = lift * (1 - fl); q.p.flap = fl;
