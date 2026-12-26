@@ -40,6 +40,12 @@ the points at rest, times the param.
 - `strip`: laid along the line `line`; `at` = how far along each joint is, `round` = how round it goes past a joint, `other` = the
   picture of its other side, `wide`, `band`, `shade` for sleeves and shadows. The sums are in `mesh.ts` (`strip`), the same in `Suit.java`.
 
+**A light from behind** (optional, used by the everyday moments; no costume has it). Head `rim` = `{colour, by, steps}`: the colour without
+`#`, the param that says how far it is up (0 to 1), steps `[dx, dy, op]`. Just before the first shown part with the flag `rim`, all shown parts
+with it are drawn once a step in that colour, moved by (dx, dy), at op × the param × the part's `fade`. `Suit.java` reads it; the app's painter draws it.
+
+**A part half gone** (`fade`): put it in the points' colours. Android 10 and later leave a paint's alpha out of `drawBitmapMesh`.
+
 **Light grids.** `make` cuts every `skin` grid down to what is drawn on it and leaves out every line its bending does not need (`kit/snug.ts`:
 nothing seen moves by more than 0.2 units), so a costume may draw in a box that is too large. The film is taken before that.
 
