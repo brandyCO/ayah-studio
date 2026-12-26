@@ -71,13 +71,13 @@ const PERCH: Perch[] = [
   // 3: up there, all four on one spot, as if nobody were under it
   { way: -1, up: 0, arch: 8, neck: 12, head: 8, ears: [0.4, 0.4], tail: 20, eye: 'proud', body: [0, -47], hoof: [['top', -14], ['top', -21], ['top', 17], ['top', 10]] },
   // 4: beside him on the floor again, its nose at his
-  { way: -1, up: 20, neck: 22, head: 6, ears: [0.9, 0.9], tail: 26, eye: 'open', body: [2, -53], hoof: [['floor', 122], ['floor', 114], ['floor', 150], ['floor', 142]] },
+  { way: -1, up: 14, neck: 24, head: 12, ears: [0.9, 0.9], tail: 26, eye: 'open', body: [2, -48], hoof: [['floor', 132], ['floor', 124], ['floor', 160], ['floor', 152]] },
   // 5: on his knee, all four hooves on one round place, as they do on a rock; its back to him
   { way: 1, up: 3, arch: 8, neck: 16, head: 4, ears: [0.5, 0.5], tail: 20, eye: 'proud', body: [2, -46], hoof: [['knee', 17, 6], ['knee', 11, 3], ['knee', -10, 3], ['knee', -4, 1]] },
   // 6: where it lands, well away from him
   { way: 1, up: 2, neck: 14, head: 6, ears: [0.6, 0.6], tail: 20, eye: 'open', body: [0, -46], hoof: [['floor', 192], ['floor', 184], ['floor', 158], ['floor', 166]] },
   // 7: one hoof on his shoulder: again
-  { way: -1, up: 24, neck: 14, head: 14, ears: [1, 1], tail: 34, eye: 'proud', body: [-20, -54], hind: true, hoof: [['shoulder', 47, -8], ['floor', 114], ['floor', 150], ['floor', 142]] },
+  { way: -1, up: 20, neck: 18, head: 16, ears: [1, 1], tail: 34, eye: 'proud', body: [-14, -50], hind: true, hoof: [['shoulder', 52, -4], ['floor', 124], ['floor', 160], ['floor', 152]] },
 ];
 const GOAT: GoatPart = {
   perch: PERCH, first: 3,
