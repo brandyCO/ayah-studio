@@ -40,10 +40,10 @@ const HEM = 204, DEG = 10;
 /** The hem: a soft wave, eight swells round, a little lower at the front; the dips are where the deep folds end. */
 const hemAt = (th: number) => HEM + 2.5 * Math.cos((th * Math.PI) / 180) + 3.4 * Math.cos((8 * th * Math.PI) / 180);
 /** The garbasaar falling from the head over her shoulders and chest: a soft cape, longest in front, its edge in easy waves. */
-const CAPE = new Lathe([[44, 30, 28], [56, 44, 40], [68, 54, 46], [80, 60, 50], [94, 62, 52], [112, 63, 54], [128, 65, 57], [146, 67, 58]]);
+const CAPE = new Lathe([[44, 27.6, 25.8], [56, 40.5, 36.8], [68, 49.7, 42.3], [80, 55.2, 46.0], [94, 57.0, 47.8], [112, 58.0, 49.7], [128, 59.8, 52.4], [146, 61.6, 53.4]]);
 const capeAt = (th: number) => 110 + 30 * Math.cos((th * Math.PI) / 180) ** 2 * (Math.cos((th * Math.PI) / 180) > 0 ? 1 : 0.3) + 2.6 * Math.cos((6 * th * Math.PI) / 180);
 /** The shawl over her head, round her face, under her chin (her own hood, with a drawn line round it). */
-const HOOD = new Lathe([[-80, 0, 0], [-76, 27, 28, 0, -2], [-62, 49, 51, 0, -2], [-36, 61, 61, 0, -2], [0, 63, 60, 0, -2], [26, 60, 56, 0, -1], [44, 53, 49], [56, 46, 43], [64, 41, 39], [70, 35, 33], [74, 26, 25]]);
+const HOOD = new Lathe([[-70.4, 0.0, 0.0], [-66.9, 23.8, 24.6, 0, -2], [-54.6, 43.1, 44.9, 0, -2], [-31.7, 53.7, 53.7, 0, -2], [0.0, 55.4, 52.8, 0, -2], [22.9, 52.8, 49.3, 0, -1], [38.7, 46.6, 43.1], [49.3, 40.5, 37.8], [56.3, 36.1, 34.3], [61.6, 30.8, 29.0], [65.1, 22.9, 22.0]]);
 const OPEN = oval(2, 4, 47, 47, 80), RIM = OPEN.map(([x, y]) => [(Math.asin(Math.max(-1, Math.min(1, x / HOOD.at(y).a))) * 180) / Math.PI, y] as P2);
 
 const STANCE: Stance<SuitPose> = { deg: DEG, pose: {
@@ -55,21 +55,21 @@ const STANCE: Stance<SuitPose> = { deg: DEG, pose: {
 
 /** Beat 1, fanning: weight over her near foot, leaning in to the burner, fanning with an open hand, the other on her hip;
  *  pleased with herself. The smoke has already turned away behind her head. */
-const FAN: Pose = { hemL: 0, hemR: 0, w0: 0, w1: -30, s0: 0, s1: 0, a0: 176, b0: 64, u0: 40, f0: 32, a1: 18, b1: -16, u1: 40, f1: 34, roll: 9, bend: 4, bend2: 2, twist: 0, flare: 0, hy: -8, hr: 10, hp: 2,
+const FAN: Pose = { hemL: 0, hemR: 0, w0: 0, w1: -30, s0: 0, s1: 0, a0: 188, b0: 76, u0: 40, f0: 32, a1: 18, b1: -16, u1: 40, f1: 34, roll: 18, bend: 4, bend2: 2, twist: 0, flare: 0, hy: -8, hr: 10, hp: 2,
   heel0: 34, heel1: 0, x0: -6, x1: 0, y0: 0, y1: 0, px: 28, py: 4, tall: 1 };
 /** Beat 2, the tap: the smoke touches her far shoulder first; she answers late, body still leaning to the burner, head
  *  whipped round over her shoulder, the hand jumping up open, the far foot off the floor. */
-const SPOT: Pose = { hemR: 0, hemL: 0, w0: 20, w1: 0, s0: 7, s1: 7, a0: 232, b0: -78, u0: 36, f0: 30, a1: 6, b1: 44, u1: 30, f1: 26, roll: -14, bend: 16, bend2: 10, twist: -6, flare: 0.15, hy: -40, hr: -12, hp: -6,
-  heel0: 0, heel1: 30, x0: -34, x1: 22, y0: 0, y1: 0, px: -8, py: 26, tall: 0.9};
+const SPOT: Pose = { hemR: 0, hemL: 0, w0: 20, w1: 0, s0: 7, s1: 7, a0: 212, b0: -96, u0: 36, f0: 30, a1: 6, b1: 44, u1: 30, f1: 26, roll: -20, bend: 16, bend2: 10, twist: -6, flare: 0.15, hy: -40, hr: -12, hp: -6,
+  heel0: 0, heel1: 30, x0: -44, x1: 30, y0: 0, y1: 0, px: -8, py: 8, tall: 0.9};
 /** Beat 4, the sigh: it plays ahead of her over the burner; she sags onto her far foot, arms hanging, the near toe resting. */
-const SIGH: Pose = { hemR: 0, w0: 0, w1: 0, s0: 8, s1: 8, a0: 118, b0: -248, u0: 30, f0: 26, a1: 48, b1: 36, u1: 30, f1: 26, roll: 10, bend: 18, bend2: 10, twist: 10, flare: 0, hemL: 0, hy: 8, hr: 10, hp: 30, brow: -1, faceY: 1,
-  heel0: 0, heel1: 0, x0: -4, x1: 6, y0: 0, y1: 0, px: 18, py: 14, tall: 0.92};
+const SIGH: Pose = { hemR: 0, w0: 0, w1: 0, s0: 8, s1: 8, a0: 126, b0: -240, u0: 30, f0: 26, a1: 36, b1: 26, u1: 30, f1: 26, roll: -12, bend: 18, bend2: 10, twist: 10, flare: 0, hemL: 0, hy: 8, hr: 10, hp: 30, brow: -1, faceY: 1,
+  heel0: 0, heel1: 0, x0: -14, x1: 14, y0: 0, y1: 0, px: 18, py: 4, tall: 0.92};
 /** Turning after the smoke: the widest picture. Mid-turn, the dress a bell, one arm up and caught in the shawl, the other
  *  wound across her, a foot off the floor under the hem. */
-const SPIN: Pose = { hemR: 0, w0: 0, w1: 0, s0: 0, s1: 0, a0: 176, b0: -176, u0: 40, f0: 34, a1: 160, b1: 176, u1: 36, f1: 30, roll: -16, bend: -6, bend2: -4, twist: 8, flare: 0.8, hemL: 0, hy: -26, hr: -12, hp: 6,
+const SPIN: Pose = { hemR: 0, w0: 0, w1: 0, s0: 0, s1: 0, a0: 176, b0: -176, u0: 40, f0: 34, a1: -164, b1: 206, u1: 36, f1: 30, roll: 14, bend: -6, bend2: -4, twist: 8, flare: 0.8, hemL: 0, hy: -26, hr: -12, hp: 6,
   heel0: 18, heel1: 50, x1: 26, y1: -26, x0: -10, px: 4, py: -2 };
 /** The shop card: shoulders up, elbows in, on her toes, eyes sideways on the smoke round her, a held-back smile. */
-const CARD: Pose = { hemR: 0, hemL: 0, w0: -42, w1: 28, s0: 2, s1: 2, a0: 110, b0: 328, u0: 34, f0: 26, a1: 86, b1: -170, u1: 34, f1: 26, heel0: 22, heel1: 22, py: -4, tall: 1.03, hy: 5, hr: -12, hp: -4, roll: 0, flare: 0, bend: 0, bend2: 0, twist: 0, x0: 0, x1: 0, y0: 0, y1: 0, px: 0 };
+const CARD: Pose = { hemR: 0, hemL: 0, w0: -42, w1: 28, s0: 2, s1: 2, a0: 110, b0: 328, u0: 34, f0: 26, a1: 86, b1: -170, u1: 34, f1: 26, heel0: 22, heel1: 22, py: -4, tall: 1.03, hy: 5, hr: -12, hp: -4, roll: 12, flare: 0, bend: 0, bend2: 0, twist: 0, x0: 0, x1: 0, y0: 0, y1: 0, px: 0 };
 
 /** A bell sleeve's end for the turn: widens toward the wrist, the lower side hangs, two folds, a gold edge. On `fore{i}`. */
 function bellSleeve(k: { F: Frame }, i: 0 | 1, name: string, when: object): Piece {
@@ -108,7 +108,7 @@ const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 /** The squeeze: the card's pose with both shoulders up, pleased. */
 const SQUEEZE: Pose = { ...CARD, s0: -5, s1: -5, tall: 1.05, py: -12, hr: -16, px: -6 };
 /** It tickles her nose: she giggles, head back, shoulders up, on her toes. */
-const GIGGLE: Pose = { ...CARD, s0: -4, s1: -4, hp: -12, hr: 8, hy: -6, heel0: 34, heel1: 30, y1: -6, px: 10, py: -14 };
+const GIGGLE: Pose = { ...CARD, roll: -10, s0: -4, s1: -4, hp: -12, hr: 8, hy: -6, heel0: 34, heel1: 30, y1: -6, px: 10, py: -14 };
 const beats: Move[] = [
   { at: T.fan, in: 0.4, feel: 'soft', to: FAN },
   { at: T.spot, in: 0.3, feel: 'soft', to: SPOT },
@@ -236,8 +236,11 @@ function smokeAt(t: number): V3[] {
 /** The smoke's own picture, laid straight along x from the bowl (0) to its tip (`SMOKE_L`): thin at the bowl, widening, round at the tip. */
 function smokeArt(k = 1) {
   // (three or four big soft waves, no small ones; thickest in the middle, slim towards the round tip)
-  const L = SMOKE_L, w = (u: number) => k * (2 + 11.5 * Math.sin(Math.PI * Math.min(1, u / 0.62) / 2) ** 1.2 - 6 * Math.max(0, (u - 0.62) / 0.38) ** 1.4) + (1 - k) * 0.6;
-  const bumps: [number, number, number][] = [[0.3, 0.1, 0.55], [0.5, 0.11, 0.7], [0.69, 0.1, 0.6], [0.86, 0.08, 0.45]];
+  // (a playful animal without a face: a thin tail at the bowl, a body, a narrow neck, then a round head with two soft ear tufts)
+  const body = (u: number) => 2 + 11 * Math.sin(Math.PI * Math.min(1, u / 0.55) / 2) ** 1.3 - 6.5 * soft((u - 0.6) / 0.1);
+  const head = (u: number) => 13.5 * Math.sqrt(Math.max(0, 1 - ((u - 0.93) / 0.1) ** 2));
+  const L = SMOKE_L, w = (u: number) => k * Math.max(body(u), u > 0.8 ? head(u) : 0, u > 0.95 ? 11 : 0) + (1 - k) * 0.6;
+  const bumps: [number, number, number][] = [[0.28, 0.1, 0.5], [0.46, 0.1, 0.6], [0.9, 0.025, 0.55], [0.965, 0.025, 0.55]];
   const svg = puffRibbon([[0, 0], [L * 0.5, 0], [L, 0]], w, bumps, [L + 40, L + 80, 1]);
   return { svg, box: [-14, -34, L + 30, 68] as [number, number, number, number] };
 }
@@ -259,7 +262,7 @@ function stoolArt(x: number) {
 
 export const somali6: Costume = {
   id: 'somali6', who: { body: 1, skin: SKIN_I, hair: 0, beard: 0 }, stance: STANCE, heads: [0, 30], swaps: [15],
-  film: { bg: 'F5E0D6', at: [10, 52], high: 470 },
+  film: { bg: 'EFCDBB', at: [10, 52], high: 470 },
   body(f, F, k) {
     const v = F.view, B = DIRAC, bodyD = B.outline(v, 48, hemAt), shade = headShade(f, v, F.pose, 2, 10), legs = F.pose.legs;
     const foot = (i: 0 | 1) => {
@@ -327,7 +330,7 @@ export const somali6: Costume = {
       leg(far), k.foot(far, foot(far)), leg(near), k.foot(near, foot(near)),
       { name: 'neck', svg: fill(new Lathe([[40, 18, 18], [60, 20, 19]]).outline(v), SKIN.c), on: 'neck', cell: 40 },
       { name: 'dress', svg: dress, on: F.robe(0.25), deep: deepLathe(B.plain, v), cell: 8, morph: [k.breath(0.02), flare, hemL, hemR, lag, level] },
-      world('capeBack', `<path d="M-74,96 C-96,100 -122,108 -138,124 C-146,138 -140,156 -126,166 C-110,172 -92,170 -78,162 Z" fill="${SHAWL.c}" stroke="${SHAWL.ink}" stroke-width="1.7" stroke-linejoin="round"/><path d="M-139,125 C-146,139 -140,156 -126,165 C-111,171 -93,169 -80,162" fill="none" stroke="${BORDER.c}" stroke-width="4.5" stroke-linecap="round"/><path d="M-142,124 C-150,140 -143,159 -127,169 C-111,175 -92,173 -78,165" fill="none" stroke="${GOLD}" stroke-width="2" stroke-linecap="round"/><path d="M-106,112 C-116,126 -120,140 -118,156" fill="none" stroke="${SHAWL.sh}" stroke-opacity=".45" stroke-width="2.2" stroke-linecap="round"/>`, 1),
+      world('capeBack', `<path d="M-74,96 C-96,100 -122,108 -138,124 C-146,138 -140,156 -126,166 C-110,172 -92,170 -78,162 Z" fill="${SHAWL.c}" stroke="${SHAWL.ink}" stroke-width="1.7" stroke-linejoin="round"/><path d="M-139,125 C-146,139 -140,156 -126,165 C-111,171 -93,169 -80,162" fill="none" stroke="${BORDER.c}" stroke-width="4.5" stroke-linecap="round"/><path d="M-142,124 C-150,140 -143,159 -127,169 C-111,175 -92,173 -78,165" fill="none" stroke="${GOLD}" stroke-width="2" stroke-linecap="round"/><path d="M-106,112 C-116,126 -120,140 -118,156" fill="none" stroke="${SHAWL.sh}" stroke-opacity=".45" stroke-width="2.2" stroke-linecap="round"/>`, 9),
       ...sleeve(far, 'c'), ...sleeve(near, 'c'),
       { name: 'cape', svg: cape, on: F.robe(0.25), deep: deepLathe(C, v), cell: 8, morph: [k.breath(0.02), capeFlare, capeLag] },
       ...fore0, smoke('smoke1'), smoke('slim1', SS),
