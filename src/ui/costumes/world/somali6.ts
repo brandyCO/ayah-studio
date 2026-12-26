@@ -62,14 +62,14 @@ const FAN: Pose = { hemL: 0, hemR: 0, w0: 0, w1: -30, s0: 0, s1: 0, a0: 176, b0:
 const SPOT: Pose = { hemR: 0, hemL: 0, w0: 20, w1: 0, s0: 7, s1: 7, a0: 232, b0: -78, u0: 36, f0: 30, a1: 6, b1: 44, u1: 30, f1: 26, roll: -14, bend: 16, bend2: 10, twist: -6, flare: 0.15, hy: -40, hr: -12, hp: -6,
   heel0: 0, heel1: 30, x0: -34, x1: 22, y0: 0, y1: 0, px: -8, py: 26, tall: 0.9};
 /** Beat 4, the sigh: it plays ahead of her over the burner; she sags onto her far foot, arms hanging, the near toe resting. */
-const SIGH: Pose = { hemR: 0, w0: 0, w1: 0, s0: 8, s1: 8, a0: 118, b0: 112, u0: 30, f0: 26, a1: 48, b1: 36, u1: 30, f1: 26, roll: 10, bend: 18, bend2: 10, twist: 10, flare: 0, hemL: 0, hy: 8, hr: 10, hp: 30, brow: -1, faceY: 1,
+const SIGH: Pose = { hemR: 0, w0: 0, w1: 0, s0: 8, s1: 8, a0: 118, b0: -248, u0: 30, f0: 26, a1: 48, b1: 36, u1: 30, f1: 26, roll: 10, bend: 18, bend2: 10, twist: 10, flare: 0, hemL: 0, hy: 8, hr: 10, hp: 30, brow: -1, faceY: 1,
   heel0: 0, heel1: 0, x0: -4, x1: 6, y0: 0, y1: 0, px: 18, py: 14, tall: 0.92};
 /** Turning after the smoke: the widest picture. Mid-turn, the dress a bell, one arm up and caught in the shawl, the other
  *  wound across her, a foot off the floor under the hem. */
 const SPIN: Pose = { hemR: 0, w0: 0, w1: 0, s0: 0, s1: 0, a0: 176, b0: -176, u0: 40, f0: 34, a1: 160, b1: 176, u1: 36, f1: 30, roll: -16, bend: -6, bend2: -4, twist: 8, flare: 0.8, hemL: 0, hy: -26, hr: -12, hp: 6,
   heel0: 18, heel1: 50, x1: 26, y1: -26, x0: -10, px: 4, py: -2 };
 /** The shop card: shoulders up, elbows in, on her toes, eyes sideways on the smoke round her, a held-back smile. */
-const CARD: Pose = { hemR: 0, hemL: 0, w0: -42, w1: 28, s0: 2, s1: 2, a0: 110, b0: -32, u0: 34, f0: 26, a1: 86, b1: -170, u1: 34, f1: 26, heel0: 22, heel1: 22, py: -4, tall: 1.03, hy: 5, hr: -12, hp: -4, roll: 0, flare: 0, bend: 0, bend2: 0, twist: 0, x0: 0, x1: 0, y0: 0, y1: 0, px: 0 };
+const CARD: Pose = { hemR: 0, hemL: 0, w0: -42, w1: 28, s0: 2, s1: 2, a0: 110, b0: 328, u0: 34, f0: 26, a1: 86, b1: -170, u1: 34, f1: 26, heel0: 22, heel1: 22, py: -4, tall: 1.03, hy: 5, hr: -12, hp: -4, roll: 0, flare: 0, bend: 0, bend2: 0, twist: 0, x0: 0, x1: 0, y0: 0, y1: 0, px: 0 };
 
 /** A bell sleeve's end for the turn: widens toward the wrist, the lower side hangs, two folds, a gold edge. On `fore{i}`. */
 function bellSleeve(k: { F: Frame }, i: 0 | 1, name: string, when: object): Piece {
