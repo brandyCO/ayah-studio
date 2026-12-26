@@ -57,9 +57,9 @@ const under = (t: number) => (t < ON ? XS(ON) : XS(t) - 288 * (t - ON) * Math.ex
 
 // ---------- his feet: on the floor by a plan; on the pearl each one is carried back by it and steps forward again
 const PLAN: Plan = { feet: [[-19, 6, -34], [38, 4, 48]], keep: [0, -26], open: 0, loop: LOOP, hops: [JUMP], steps: [
-  { i: 0, up: 0.8, down: 1, x: 36, z: 14, yaw: 46 }, { i: 1, up: 1.02, down: 1.18, x: 14, z: -34, yaw: 74, roll: 12 }, { i: 0, up: 1.24, down: 1.44, x: 72, z: 22, yaw: 68, keep: -24 },
-  // (now in earnest: one foot far out before him on its heel, the other well back under him)
-  { i: 1, up: 2.5, down: 2.66, x: -8, z: -36, yaw: 72, push: 0.06, roll: 12 }, { i: 0, up: 2.64, down: 2.84, x: 82, z: 26, yaw: 68, keep: -30, push: 0.02 }, { i: 0, up: GIVE - 0.01, down: GIVE + 0.18, x: 95, z: 26, yaw: 68, slide: true }, { i: 1, up: GIVE - 0.04, down: GIVE + 0.17, x: 70, z: -30, yaw: 74, slide: true },
+  { i: 0, up: 0.8, down: 1, x: 36, z: 14, yaw: 46 }, { i: 1, up: 1.02, down: 1.23, x: 76, z: -34, yaw: 72, keep: -24 }, { i: 0, up: 1.27, down: 1.45, x: 42, z: 24, yaw: 60 },
+  // (now in earnest: one foot far out before him on its heel, the other flat under his knee)
+  { i: 1, up: 2.5, down: 2.66, x: 88, z: -36, yaw: 74, keep: -30, push: 0.04 }, { i: 0, up: 2.68, down: 2.88, x: 38, z: 26, yaw: 62 }, { i: 0, up: GIVE - 0.01, down: GIVE + 0.18, x: 78, z: 26, yaw: 66, slide: true }, { i: 1, up: GIVE - 0.04, down: GIVE + 0.17, x: 100, z: -30, yaw: 74, slide: true },
   // (while he lies his legs are his own to place; these are where they come down again)
   { i: 0, up: GIVE + 0.36, down: GIVE + 0.46, x: 106, z: 24, yaw: 78 }, { i: 1, up: GIVE + 0.36, down: GIVE + 0.46, x: 156, z: -16, yaw: 74, keep: -62 }, { i: 0, up: KNOCK + 0.24, down: KNOCK + 0.34, x: 90, z: 22, yaw: 70 }, { i: 1, up: KNOCK + 0.24, down: KNOCK + 0.34, x: 106, z: -20, yaw: 76 },
   { i: 0, up: OFF + 0.01, down: ON - 0.02, x: 90, z: 22, yaw: -78, push: 0.01 }, { i: 1, up: OFF + 0.01, down: ON - 0.02, x: 106, z: -20, yaw: -80, push: 0.01 }, { i: 0, up: FREE + 0.28, down: FREE + 0.38, x: -19, z: 6, yaw: -34 }, { i: 1, up: FREE + 0.28, down: FREE + 0.38, x: 21, z: -6, yaw: 22 }, { i: 1, up: DOWN + 0.66, down: DOWN + 0.88, x: 38, z: 4, yaw: 48, keep: -26 }],
@@ -111,6 +111,8 @@ const dust = new Dust('dust', [{ at: GIVE - 0.02, x: 104, y: 212, wide: 34, high
 const top = (o: Pose): Pose => ({ ...o, py: (o.py as number) + 2 * R });
 const HOME = { ...base, cheek: 0, ...POSES.proud, ok0: 0, ok1: 0, hy: 0, hr: 0, hh: 0, hp: 0, hx: 0 }, HEAVE = { hy: 46, hr: -4, hp: 12, hx: 2, hh: -8 };
 const M = moves(), S = 'soft' as const, P = 'pop' as const, all = (at: number, dt: number, to: Pose, feel: 'soft' | 'pop' | 'snap' | 'drift' = S) => ({ at, in: dt, feel, to });
+/** His arms thrown somewhere, each hand a moment behind its forearm: it hangs back while the arm starts and goes on when the arm has stopped. */
+const thrown = (at: number, dt: number, to: Pose) => { const wrist = (k: string) => /^w[fd]/.test(k), part = (f: (k: string) => boolean): Pose => Object.fromEntries(Object.entries(to).filter(([k]) => f(k))); return [all(at, dt, part((k) => !wrist(k))), all(at + 0.05, dt, part(wrist))]; };
 const BEATS: Play['beats'] = [
   // (he pats it: his)
   all(0.1, 0.16, { ...armsOf(M.pat, 0), hr: -4, hy: -14, hp: 4 }), all(0.27, 0.13, { ...armsOf(POSES.proud, 0), hp: 8 }, P), all(0.5, 0.2, { hy: 0, hr: 0, hp: 0 }),
@@ -124,17 +126,17 @@ const BEATS: Play['beats'] = [
   // (seat, back, head; his legs go on up and drop, one after the other)
   all(GIVE + 0.28, 0.2, { ...trunkOf(POSES.lie), px: 62, hx: -4 }), all(GIVE + 0.32, 0.2, { hy: 50, hr: -90, hh: -13, hp: 0 }), ...freed(GIVE + 0.14, 0.3, M.legsup), all(GIVE + 0.34, 0.18, armsOf(POSES.lie, 1), P), all(GIVE + 0.56, 0.12, { hh: -18 }), all(GIVE + 0.68, 0.12, { hh: -12.5 }), all(GIVE + 0.62, 0.22, { ok0: 0 }), all(GIVE + 0.7, 0.24, { ok1: 0 }),
   // (it is back and knocks at his cap: his head is pushed onto his chest, he looks up past his own brow, and is on his feet)
-  all(KNOCK - 0.01, 0.09, { hr: -78, hh: -17, hx: 6, px: 66 }), all(KNOCK + 0.09, 0.12, { hr: -88, hh: -15, hx: 2 }), all(KNOCK + 0.17, 0.14, { hr: -96, hh: -17, hp: -6 }), ...freed(KNOCK + 0.16, 0.24, M.tuck), all(KNOCK + 0.19, 0.2, { ...trunkOf(M.tuck), hh: -18 }), all(KNOCK + 0.16, 0.24, armsOf(M.tuck)),
+  all(KNOCK - 0.01, 0.09, { hr: -78, hh: -17, hx: 6, px: 66 }), all(KNOCK + 0.09, 0.12, { hr: -88, hh: -15, hx: 2 }), all(KNOCK + 0.17, 0.14, { hr: -96, hh: -17, hp: -6 }), ...freed(KNOCK + 0.16, 0.24, M.tuck), all(KNOCK + 0.19, 0.2, { ...trunkOf(M.tuck), hh: -18 }), all(KNOCK, 0.17, armsOf(M.startled)), all(KNOCK + 0.17, 0.23, armsOf(M.tuck)),
   // (chin first; his legs come down as his back comes up, and his arms thrown forward carry his weight over his feet)
-  all(KNOCK + 0.34, 0.24, { hr: -30, hh: -12, hp: 10, hy: 46 }), all(KNOCK + 0.36, 0.24, trunkOf(M.sit)), all(KNOCK + 0.34, 0.22, armsOf(M.sit)), all(KNOCK + 0.36, 0.2, { ok0: 0, ok1: 0 }), all(KNOCK + 0.56, 0.26, trunkOf(M.squat)), all(KNOCK + 0.58, 0.26, { hr: 10, hy: 40, hx: 0, hp: 14, hh: 0 }), all(KNOCK + 0.54, 0.16, armsOf(M.swing)), all(KNOCK + 0.68, 0.2, armsOf(M.squat)),
-  all(OFF - 0.16, 0.3, armsOf(M.fly)), all(OFF - 0.1, 0.27, { ...trunkOf(M.fly), hp: -8, hr: -4 }), all(OFF + 0.08, 0.26, { hy: -12 }), all(OFF + 0.18, 0.24, M.over), all(ON - 0.3, 0.3, trunkOf(M.reach)), all(ON - 0.3, 0.28, armsOf(M.reach)), all(ON - 0.16, 0.18, { hy: -30, hp: 8, hr: 0 }), all(ON - 0.02, 0.22, { ...M.land, hp: 20, hr: 2 }),
+  all(KNOCK + 0.34, 0.24, { hr: -30, hh: -12, hp: 10, hy: 46 }), all(KNOCK + 0.36, 0.24, trunkOf(M.sit)), ...thrown(KNOCK + 0.34, 0.22, armsOf(M.sit)), all(KNOCK + 0.36, 0.2, { ok0: 0, ok1: 0 }), all(KNOCK + 0.56, 0.26, trunkOf(M.squat)), all(KNOCK + 0.58, 0.26, { hr: 10, hy: 40, hx: 0, hp: 14, hh: 0 }), ...thrown(KNOCK + 0.54, 0.16, armsOf(M.swing)), ...thrown(KNOCK + 0.68, 0.2, armsOf(M.squat)),
+  ...thrown(OFF - 0.16, 0.3, armsOf(M.fly)), all(OFF - 0.1, 0.27, { ...trunkOf(M.fly), hp: -8, hr: -4 }), all(OFF + 0.08, 0.26, { hy: -12 }), ...thrown(OFF + 0.18, 0.24, M.over), all(ON - 0.3, 0.3, trunkOf(M.reach)), ...thrown(ON - 0.3, 0.28, armsOf(M.reach)), all(ON - 0.16, 0.18, { hy: -30, hp: 8, hr: 0 }), all(ON - 0.02, 0.22, { ...M.land, hp: 20, hr: 2 }),
   // (his legs run by themselves; above them he fights for his balance)
-  ...STEPS.slice(1, -1).flatMap((t, n) => { const k = n + 1, dt = Math.min(0.3, (STEPS[k + 1] - t) * 1.15), late = t > ON + 0.95; return late ? [] : [all(t + 0.01, dt, { ...M.runs[n % 4], hy: -30, hr: [-9, 6, -11, 8][n % 4], hp: 9 })]; }), all(ON + 1, 0.32, { ...M.got, hy: -14, hr: -7, hp: -6 }), all(ON + 1.32, 0.26, { ...M.got2, hy: -16, hr: 6, hp: -6 }),
-  all(STOP - 0.07, 0.26, { ...M.back, hy: -20, hr: 10, hp: -6 }), all(STOP + 0.19, 0.22, { ...M.forth, hy: -30, hr: -12, hp: 10 }), all(STOP + 0.31, 0.3, { ...armsOf(M.reachdown) }), all(STOP + 0.49, 0.24, { ...trunkOf(M.reachdown), hr: -26, hy: -26, hp: 10, hh: 2 }),
+  ...STEPS.slice(1, -1).flatMap((t, n) => { const k = n + 1, dt = Math.min(0.3, (STEPS[k + 1] - t) * 1.15), late = t > ON + 0.95; return late ? [] : [all(t + 0.01, dt, { ...M.runs[n % 4], hy: -30, hr: [-9, 6, -11, 8][n % 4], hp: 9 })]; }), ...thrown(ON + 1, 0.32, { ...M.got, hy: -14, hr: -7, hp: -6 }), ...thrown(ON + 1.32, 0.26, { ...M.got2, hy: -16, hr: 6, hp: -6 }),
+  ...thrown(STOP - 0.07, 0.26, { ...M.back, hy: -20, hr: 10, hp: -6 }), ...thrown(STOP + 0.19, 0.22, { ...M.forth, hy: -30, hr: -12, hp: 10 }), all(STOP + 0.31, 0.3, { ...armsOf(M.reachdown) }), all(STOP + 0.49, 0.24, { ...trunkOf(M.reachdown), hr: -26, hy: -26, hp: 10, hh: 2 }),
   // (his feet slip out behind him first, then he drops)
   ...freed(FREE - 0.06, 0.17, M.kicked), all(FREE + 0.03, 0.25, { ...trunkOf(M.hug), ...armsOf(M.hug) }, P), all(FREE + 0.06, 0.26, { hy: -20, hr: -78, hh: 11, hx: 20, hp: 0 }), all(FREE + 0.2, 0.12, { cheek: 1 }), all(FREE + 0.42, 0.2, { hr: -72 }), all(FREE + 0.6, 0.18, { hr: -78 }),
   // (down its side, toes first, and he stands there as if nothing had been)
-  all(DOWN - 0.12, 0.2, { cheek: 0, hr: -40, hy: -16, hh: 0, hx: 6 }), all(DOWN, DOWNIN, { ...trunkOf(M.slid), hr: -6, hy: -8, hx: 0 }), all(DOWN, 0.4, armsOf(M.slid)), all(DOWN + 0.26, 0.2, { ok0: 0 }), all(DOWN + 0.36, 0.2, { ok1: 0 }),
+  all(DOWN - 0.12, 0.2, { cheek: 0, hr: -40, hy: -16, hh: 0, hx: 6 }), all(DOWN, DOWNIN, { ...trunkOf(M.slid), hr: -6, hy: -8, hx: 0 }), all(DOWN, 0.4, armsOf(M.slid, 0)), ...thrown(DOWN - 0.04, 0.24, armsOf(M.glide, 1)), ...thrown(DOWN + 0.24, 0.3, armsOf(M.slid, 1)), all(DOWN + 0.26, 0.2, { ok0: 0 }), all(DOWN + 0.36, 0.2, { ok1: 0 }),
   all(DOWN + 0.62, 0.36, trunkOf(HOME)), all(DOWN + 0.68, 0.34, armsOf(HOME), P)];
 /** The poses between the great ones. */
 function moves() {
@@ -148,11 +150,11 @@ function moves() {
   const fold: Put = { at: [30, 34, 34], elbow: [0.6, 1, 0], palm: [-1, 0.2, 0.2], fingers: [0.2, -0.2, 1], grip: 'half' };
   return {
     pat: at(POSES.proud, { on: 'world', at: onPearl(-118, 0.3, -0.9, 0.36, 24), elbow: [-0.4, 1, 0.3], palm: [-0.1, 0.95, -0.2], fingers: [-0.9, -0.5, 0], grip: 'open' }),
-    turn: at({ px: 10, py: 5, pz: 0, face: 34, tip: 4, lean: 2, turn: 14, list: -4, side: 2, kn0: 0, kn1: 0 }, { at: [-56, 26, -16], elbow: [-0.8, 0.4, -0.8], palm: [0.6, 0.2, -1], fingers: [-0.4, 1, -0.2], grip: 'ease' }, { at: [50, 28, 12], elbow: [0.8, 0.5, -0.6], palm: [-1, 0.1, -0.1], fingers: [0.1, 1, 0.4], grip: 'ease' }),
-    dip: at({ px: 24, py: 24, pz: 0, face: 62, tip: -16, lean: -28, turn: -4, list: 0, side: 0, kn0: 2, kn1: 6 }, push, knee(56, 144)),
-    nudge: at({ px: 20, py: 19, pz: 0, face: 62, tip: -22, lean: -38, turn: -8, list: 0, side: 0, kn0: 2, kn1: 6 }, push, knee(54, 144)),
+    turn: at({ px: 10, py: 5, pz: 0, face: 34, tip: 4, lean: 2, turn: 14, list: -4, side: 2, kn0: 0, kn1: 0 }, { at: [-56, 26, -16], elbow: [-0.8, 0.4, -0.8], palm: [0.6, 0.2, -1], fingers: [-0.4, 1, -0.2], grip: 'ease' }, { at: [64, 8, 22], elbow: [0.9, 0.7, -0.6], palm: [-0.8, 0.5, 0.2], fingers: [0.5, 0.5, 0.7], grip: 'ease' }),
+    dip: at({ px: 24, py: 24, pz: 0, face: 62, tip: -16, lean: -28, turn: -4, list: 0, side: 0, kn0: 2, kn1: 6 }, push, knee(64, 147)),
+    nudge: at({ px: 20, py: 19, pz: 0, face: 62, tip: -22, lean: -38, turn: -8, list: 0, side: 0, kn0: 2, kn1: 6 }, push, knee(62, 146)),
     puzzled: at({ px: 21, py: 18, pz: 0, face: 52, tip: -14, lean: -26, turn: -10, list: 0, side: 0, kn0: 2, kn1: 6 }, push, { at: [58, 34, 34], elbow: [0.9, 0.5, -0.5], palm: [0, -1, 0.5], fingers: [0.9, 0, 0.6], grip: 'open' }),
-    lean: at({ px: 24, py: 18, pz: 0, face: 62, tip: -16, lean: -30, turn: -4, list: 0, side: 0, kn0: 2, kn1: 6 }, push, knee(58, 142)),
+    lean: at({ px: 24, py: 18, pz: 0, face: 62, tip: -16, lean: -30, turn: -4, list: 0, side: 0, kn0: 2, kn1: 6 }, push, knee(66, 145)),
     deep: at({ px: 24, py: 28, pz: 0, face: 62, tip: -16, lean: -24, turn: -4, list: 0, side: 0, kn0: 2, kn1: 6 }, low, fist(84, 146)),
     heave: at({ px: 26, py: 23, pz: 0, face: 62, tip: -28, lean: -42, turn: -6, list: 0, side: 0, kn0: 2, kn1: 6 }, low, fist(82, 116)),
     most: at({ px: 31, py: 25, pz: 0, face: 62, tip: -40, lean: -58, turn: -8, list: 0, side: 0, kn0: 2, kn1: 6 }, low, fist(86, 112)),
@@ -164,19 +166,23 @@ function moves() {
     // (one arm swings back past his side, well out from him; the other fist stays up before his chest, wound up)
     swing: at(squat, { at: [-84, -14, 14], elbow: [-0.8, 0.9, -0.5], palm: [0.5, 0.9, 0], fingers: [-0.5, 0.5, 0.7], grip: 'half' }, { at: [58, -28, 46], elbow: [0.8, 0.9, -0.3], palm: [-0.7, 0.5, 0], fingers: [0.2, -0.4, 0.8], grip: 'half' }),
     squat: at(squat, { at: [-60, 16, -38], elbow: [-0.6, -0.2, -1], palm: [0.6, 0.3, 0.6], fingers: [-0.1, 1, -0.6], grip: 'half' }, { at: [48, -22, 40], elbow: [0.7, 1, -0.2], palm: [-0.9, 0.1, -0.2], fingers: [-0.1, -0.9, 0.5], grip: 'fist' }),
-    fly: wide({ px: 84, py: 8, pz: -8, face: 40, tip: 2, lean: -8, turn: -8, list: 0, side: 0, kn0: 0, kn1: 0 }, [-84, -4, -24], [80, -58, 4]),
-    over: top({ ...wide({ px: 4, py: -2 * R + 9, pz: DEEP * 0.7, face: -8, tip: 10, lean: 12, turn: -14, list: 6, side: 8 }, [-86, -30, 12], [88, -16, -14]) }),
+    fly: wide({ px: 84, py: 8, pz: -8, face: 40, tip: 2, lean: -8, turn: -8, list: 0, side: 0, kn0: 0, kn1: 0 }, [-88, 14, -22], [82, -60, 4]),
+    over: top({ ...wide({ px: 4, py: -2 * R + 9, pz: DEEP * 0.7, face: -8, tip: 10, lean: 12, turn: -14, list: 6, side: 8 }, [-94, 10, 4], [82, -66, 2]) }),
     reach: top(wide({ px: 4, py: -2 * R + 12, pz: DEEP, face: -58, tip: 4, lean: 6, turn: 0, list: 0, side: 0 }, [-84, -16, 16], [72, -14, -42])),
     land: run({ py: -2 * R + 12, lean: 26, tip: 18 }, [-58, 6, 30], [66, -4, 0]),
     // (it carries him away from where he looks, so he lies against it; each step throws him another way, and his arms the other)
     // (his far arm works before him, the near one behind his back, never two alike)
-    runs: [run({ py: -2 * R + 12, px: X - 8, lean: 40, tip: 8, list: -6, side: 8, turn: 14 }, [-34, -52, 58], [62, 34, -50]), run({ py: -2 * R + 7, px: X - 6, lean: 31, tip: 6, list: 6, side: -9, turn: -8 }, [-56, 22, 46], [60, -30, -64]),
-      run({ py: -2 * R + 13, px: X - 9, lean: 44, tip: 10, list: -6, side: 5, turn: 10 }, [-60, -66, 14], [68, 4, -56]), run({ py: -2 * R + 7, px: X - 5, lean: 27, tip: 5, list: 7, side: -11, turn: -8 }, [-44, 44, 48], [62, -48, -60])],
+    runs: [run({ py: -2 * R + 12, px: X - 8, lean: 40, tip: 8, list: -6, side: 8, turn: 14 }, [-34, -52, 58], [62, 34, -50]), run({ py: -2 * R + 7, px: X - 6, lean: 31, tip: 6, list: 6, side: -9, turn: -8 }, [-68, 4, 42], [60, -30, -64]),
+      run({ py: -2 * R + 13, px: X - 9, lean: 44, tip: 10, list: -6, side: 5, turn: 10 }, [-60, -66, 14], [68, 4, -56]), run({ py: -2 * R + 7, px: X - 5, lean: 27, tip: 5, list: 7, side: -11, turn: -8 }, [-64, 14, 46], [62, -48, -60])],
     // (and now he believes he has it)
     got: run({ py: -2 * R + 6, px: X, lean: -6, tip: -4, list: 4, side: -4, turn: 4, face: -44 }, [-90, -8, 20], [80, -64, -4]), got2: run({ py: -2 * R + 7, px: X, lean: -8, tip: -4, list: -5, side: 5, turn: -4, face: -44 }, [-78, -64, 16], [88, -6, -6]),
-    back: run({ px: 7, py: -2 * R + 6, lean: -16, tip: -8, turn: 8, face: -58 }, [-56, -56, 34], [74, -44, -30]), forth: run({ px: -1, py: -2 * R + 10, lean: 30, tip: 14, turn: -8, face: -58 }, [-62, 8, 26], [66, -6, -34]),
+    back: run({ px: 7, py: -2 * R + 6, lean: -16, tip: -8, turn: 8, face: -58 }, [-60, -62, 30], [88, -4, -22]), forth: run({ px: -1, py: -2 * R + 10, lean: 30, tip: 14, turn: -8, face: -58 }, [-62, 8, 26], [66, -6, -34]),
     reachdown: top(at({ px: 8, py: -2 * R + 31, pz: DEEP - 8, face: -46, tip: 39, lean: 66, turn: 0, list: 2, side: 0 }, { on: 'world', at: onPearl(X, -0.72, -0.66, 0.2, 6), elbow: [-0.8, -0.4, 0.5], palm: [0.7, 0.66, -0.2], fingers: [-0.6, 0.8, 0.3], grip: 'open' }, { on: 'world', at: onPearl(X, 0.3, -0.7, 0.6, 6), elbow: [1, -0.3, 0.3], palm: [-0.3, 0.7, -0.6], fingers: [-0.3, 0.8, 0.6], grip: 'open' })),
     hug: top(POSES.hug), kicked: legs({ px: X + 8, py: -2 * R + 32, pz: DEEP - 8, face: -46, tip: 44, lean: 66 }, { at: [X + 34, 36, DEEP - 26], toes: [0.7, 0.7, -0.5], sole: [0.5, -0.8, -0.2] }, { at: [X + 50, 42, DEEP - 4], toes: [0.8, 0.6, -0.3], sole: [0.6, -0.8, 0] }),
+    // (his free arm goes up and out for his balance while he slides)
+    glide: at(slid, OWN, { at: [80, -36, 8], elbow: [0.7, 1, -0.3], palm: [-0.5, 0.4, 0.7], fingers: [0.6, -0.8, 0.2], grip: 'open' }),
+    // (his arms fly up when it knocks at his cap)
+    startled: at({ px: 62, py: 66, pz: 6, face: 66, tip: -84, lean: -82, turn: -4, list: 0, side: 0 }, { at: [-62, -14, 58], elbow: [-0.8, 1, -0.2], palm: [0.4, 0.3, 0.8], fingers: [-0.4, -0.7, 0.8], grip: 'open' }, { at: [66, -10, 54], elbow: [0.8, 1, -0.2], palm: [-0.4, 0.3, 0.8], fingers: [0.4, -0.7, 0.8], grip: 'open' }),
     slid: at(slid, OWN, { at: [68, 14, 4], elbow: [0.8, 0.6, -0.8], palm: [-0.3, 0.9, 0.2], fingers: [0.9, 0.3, 0.3], grip: 'open' }),
   };
 }

@@ -16,7 +16,7 @@ export interface Style {
   /** Its own line on what is under it (0: none). */ line?: number;
   /** How far its shade reaches in, seen from the right and below; its lit edge on the other side. */ shade?: [number, number]; rim?: number; /** One colour, no shade. */ flat?: boolean;
   /** The shade it throws on what is under it: how far aside and below, how dark. */ cast?: [number, number]; dark?: number;
-  /** No part of the figure's outline. */ inner?: boolean;
+  /** No part of the figure's outline. */ inner?: boolean; /** It comes and goes, now here, now there (dust, a drop): never drawn on its way from the one place to the other. */ brief?: boolean;
   /** Light above, dark below, softly (0..1); the parts it shares that light with (an arm, its hand and its fingers are lit as one). */ soft?: number; lit?: string; /** How much of it covers (0..1). */ op?: number;
 }
 /** A closed line: its points `x, y, x, y ...`, down one side and back up the other (point i lies across from the i-th from the end).
@@ -74,7 +74,7 @@ export class Layout {
     const now = this.now; let c = 0, same = true; now.length = 0;
     for (const q of this.kept) { q.box[0] = q.box[1] = Infinity; q.box[2] = q.box[3] = -Infinity; }
     for (const g of m.groups) for (const s of g.shapes) { const k = this.by.get(s.name)!; now.push(k); if (this.was[c++] !== k) same = false; if (!k.style.flat) this.reach(k.box, s.ring.p); }
-    c = 0; for (const g of m.groups) for (const s of g.shapes) { const k = now[c++], was = k.gone, p = s.ring.p, seen = k.seen && (g.kind === 'body' || Math.abs(p[0] - k.x) + Math.abs(p[1] - k.y) < 40); k.x = p[0]; k.y = p[1]; this.lay(k, s.ring.p, s.ring.w, g.ink ? g.ink[1] : 0); k.seen = !k.gone; k.gone ||= !seen; if (k.gone !== was) same = false; }
+    c = 0; for (const g of m.groups) for (const s of g.shapes) { const k = now[c++], was = k.gone, p = s.ring.p, seen = k.seen && (!k.style.brief || Math.abs(p[0] - k.x) + Math.abs(p[1] - k.y) < 40); k.x = p[0]; k.y = p[1]; this.lay(k, s.ring.p, s.ring.w, g.ink ? g.ink[1] : 0); k.seen = !k.gone; k.gone ||= !seen; if (k.gone !== was) same = false; }
     if (!same || c !== this.was.length) { this.sort(m); this.now = this.was; this.was = now; } return this.order;
   }
   private reach(b: Float64Array, p: Float64Array) { let [x0, y0, x1, y1] = b; for (let i = 0; i < p.length; i += 2) { const x = p[i], y = p[i + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } b[0] = x0; b[1] = y0; b[2] = x1; b[3] = y1; }

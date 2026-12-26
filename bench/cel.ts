@@ -22,7 +22,7 @@ W.__him = ([film, w]: [Record<Moment, Bones>, Moment], box: number[], k: number,
 
 import { MOODS } from '../src/ui/costumes/world/pearldiver5Face';
 import { drawHead } from '../src/ui/costumes/world/pearldiver5Art';
-import { Diver } from '../src/ui/costumes/world/pearldiver5Film';
+import { Diver, diverFilm } from '../src/ui/costumes/world/pearldiver5Film';
 import { DiverMaker } from '../src/ui/costumes/world/pearldiver5Make';
 import { Track } from '../src/ui/rig/track';
 import { packTrack, type Row } from '../src/ui/rig/trackpack';
@@ -33,6 +33,14 @@ const made = async () => (maker ??= new DiverMaker(await fetch('./mocap/wait.jso
 W.__film = async (T: number[], near: (number | string)[], k: number, cols: number, bg = '#86CFC6', kept = true) => {
   diver ??= new Diver(); if (kept) film ??= new Track(await fetch('../src/ui/costumes/world/pearldiver5.track').then((r) => r.arrayBuffer())); else await made(); const see = (t: number) => (kept ? film! : maker!).at(t + 11.4), on = typeof near[0] === 'string' ? near[0] : '', B = near.map(Number), w = B[on ? 1 : 2] * k, h = B[on ? 2 : 3] * k, s = document.createElement('canvas'), g = s.getContext('2d')!; s.width = w * cols; s.height = h * Math.ceil(T.length / cols); g.fillStyle = bg; g.fillRect(0, 0, s.width, s.height); const out: string[] = [];
   T.forEach((t, i) => { const now = see(t), m = diver!.draw(now), P = on ? now.P[on] : [], r = still(m, on ? [P[9] - B[1] / 2, P[10] - B[2] / 2, B[1], B[2]] : B, k, bg), x = (i % cols) * w, y = Math.floor(i / cols) * h; g.drawImage(document.querySelector('canvas')!, x, y); g.fillStyle = '#0008'; g.font = '15px sans-serif'; g.fillText(String(t), x + 5, y + 16); if (r.out.length) out.push(`${t}: ${r.out.join(', ')}`); }); return [out, s.toDataURL('image/jpeg', 0.92)];
+};
+/** Pictures `from`, `from` + 1, … of the film (sixtieths of a second), each as a phone draws it, `high` units in a square of `size` pixels round `mid`. */
+let reel: { figure: ReturnType<typeof diverFilm>; lay: Layout; paint: CelPainter; canvas: HTMLCanvasElement; pic: CanvasRenderingContext2D } | undefined;
+W.__reel = async (from: number, n: number, size: number, high: number, mid: [number, number], bg = '#86CFC6') => {
+  const k = size / high; if (!reel) { const figure = diverFilm(await fetch('../src/ui/costumes/world/pearldiver5.track').then((r) => r.arrayBuffer())), lay = new Layout([figure.at(0)], 0.5 / k), canvas = document.createElement('canvas'), flat = document.createElement('canvas'); canvas.width = canvas.height = flat.width = flat.height = size; reel = { figure, lay, canvas, pic: flat.getContext('2d', { alpha: false })!, paint: new CelPainter(canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true })!, lay.size) }; for (let i = from - 30; i < from; i++) lay.set(figure.at(((i / 60) + figure.long) % figure.long)); }
+  const { figure, lay, paint, canvas, pic } = reel, [ax, ay] = figure.about!, out: string[] = [];
+  for (let i = from; i < from + n; i++) { const o = lay.set(figure.at(i / 60)), z = figure.zoom!(i / 60), xy = fine(lay.xy); paint.take(xy, lay.col, o); paint.take(xy, lay.col, o); paint.draw(k * z, (ax * (1 - z) - mid[0] + high / 2) * k, (ay * (1 - z) - mid[1] + high / 2) * k); pic.fillStyle = bg; pic.fillRect(0, 0, size, size); pic.drawImage(canvas, 0, 0); out.push(pic.canvas.toDataURL('image/jpeg', 0.96).slice(23)); }
+  return out;
 };
 /** His feelings side by side: `yaw` turned so far. */
 W.__faces = (names: string[], yaw: number, k: number, cols: number, bg = '#86CFC6') => {

@@ -13,7 +13,7 @@ const OVER: [string, number, number][] = [['hips', 0, 30], ['ribs', 0, 34], ['he
 export function floorShade(c: Cel, name: string, P: Bones, more: Egg[] = []) {
   const at = OVER.map(([b, y, r]) => { const M = P[b], X = M[9] + M[1] * y, Y = M[10] + M[4] * y, Z = M[11] + M[7] * y; return { x: X, z: Z, r, on: clamp((190 - (FLOOR - Y)) / 150) }; }), all = at.reduce((s, q) => s + q.on, 0) || 1, mx = at.reduce((s, q) => s + q.x * q.on, 0) / all;
   const eggs = at.map(({ x, z, r, on }): Egg => { const k = on ** 0.7 * clamp((all - 0.12) / 1.5), q = r * k; return { x: mx + (x - mx) * k + 5, y: FLOOR + 3 + z * 0.1 * k, a: [q, 0, 0, 0, q * 0.26, 0] }; });
-  c.add(name, all < 0.2 && !more.length ? none(2 * Math.round(28 * 0.75)) : hull(28, [...eggs, ...more]), shade('#1C2B4A', 0.26));
+  c.add(name, !more.length && Math.max(...eggs.map((e) => e.a[0])) < 7 ? none(2 * Math.round(28 * 0.75)) : hull(28, [...eggs, ...more]), shade('#1C2B4A', 0.26));
 }
 export const flatOn = (x: number, r: number): Egg => ({ x: x + 5, y: FLOOR + 3, a: [r, 0, 0, 0, r * 0.13, 0] });
 
@@ -35,7 +35,7 @@ function cloud(k: number, x: number, y: number, s: number): Ring {
 }
 /** The clouds a Dust (dust.ts) has worked out, the ones from `from` to `to`. */
 export function clouds(c: Cel, id: string, P: Bones, from: number, to: number) {
-  const S: Style = { tone: { c: '#FBEFD6', sh: '#E3CBA0', hi: '#FFFFFF', edge: '#B08B5C' }, shade: [3, 4], rim: 1.2, soft: 0.2 };
+  const S: Style = { tone: { c: '#FBEFD6', sh: '#E3CBA0', hi: '#FFFFFF', edge: '#B08B5C' }, shade: [3, 4], rim: 1.2, soft: 0.2, brief: true };
   for (let j = from; j < to; j++) { const M = P[`${id}${j}`]; c.add(`${id}${j}`, M[0] < 0.02 ? none(32) : cloud(j, M[9], M[10], M[0]), S); }
 }
 
@@ -59,7 +59,7 @@ export function sweatAt(P: Bones, t: number, sweat: Sweat[], at: { x: number; y:
   }
 }
 export function drops(c: Cel, P: Bones) {
-  const S: Style = { tone: { c: '#A9E2FB', sh: '#56A9E0', hi: '#FFFFFF', edge: '#2B1230' }, shade: [2.4, 2.4], rim: 1.3, soft: 0.2 };
+  const S: Style = { tone: { c: '#A9E2FB', sh: '#56A9E0', hi: '#FFFFFF', edge: '#2B1230' }, shade: [2.4, 2.4], rim: 1.3, soft: 0.2, brief: true };
   for (let i = 0; i < SLOTS; i++) { const M = P[`drop${i}`], s = Math.hypot(M[0], M[3]); if (s < 0.02) { c.add(`drop${i}`, none(26), S); continue; } const put = (l: number, r: number): number[] => [M[9] + M[1] * l, M[10] + M[4] * l, r * s]; c.add(`drop${i}`, ribbon([put(9, 0.5), put(5.5, 1.9), put(1.5, 4), put(-2.5, 5.2), put(-5, 5)], 4), S); }
 }
 /** The ends of something a Dangle (dangle.ts) has worked out, as places along each: its bones and how long each is. */
