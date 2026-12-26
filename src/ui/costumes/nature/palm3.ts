@@ -129,7 +129,7 @@ const OPEN = 2.9, LOOP = 12.0;
 /** The round, in clear beats (seconds from OPEN): he offers you a date, waits, you don't take it, he looks left and right,
  *  eats it himself, is caught with his cheeks full, gulps, and picks a new one from his bunch for you. */
 const S = { stretch: 0.3, copy: 1.0, notice: 1.55, gale: 2.35, edge: 2.95, sway: 3.35, dip: 3.98, leap: 4.14, catch: 4.44, out: 5.15, lift: 6.2, duck: 6.8, push: 7.0, level: 7.55, neck: 7.95, necked: 9.05, laugh: 9.1, down: 10.9, hop: 10.6, land: 11.12, rest: 11.4 };
-const CARRY = ((globalThis as { CAR?: number[] }).CAR ?? [110, 200, -34, 24]);
+const CARRY = ((globalThis as { CAR?: number[] }).CAR ?? [100, 200, 10, 30]);
 const feetless = (P: Pose): Pose => { const { x0, y0, heel0, x1, y1, heel1, ...q } = P; void x0; void y0; void heel0; void x1; void y1; void heel1; if (q.b0 === 64) q.b0 = 424; return q as Pose; };
 const T = { offer: 0.3, wait: 1.05, droop: 1.85, left: 2.55, right: 3.3, eat: 4.05, chew: 4.3, caught: 5.15, gulp: 6.05, pluck: 6.7, offer2: 7.4, back: 8.5 };
 /** The opening's moments (seconds from the very start): the stone shakes, cracks, a sprout peeks out and looks round,
@@ -177,7 +177,11 @@ const RF = new Frame(STANCE, [-30, 0, 30], [-15, 15]), hw = (x: number, y: numbe
 /** (only the arm angles: reach()'s own arm lengths and shoulder shifts would stay on in the later poses, which don't set them) */
 const angles = (P: Pose): Pose => Object.fromEntries(Object.entries(P).filter(([k]) => !/^[ouf][01]$/.test(k))) as Pose;
 const CROWN_B = (({ a0, b0, s0, o0, u0, f0, w0 }) => ({ a0, b0, s0, o0, u0, f0, w0 }))(reach(RF, { px: -24, py: 0, roll: 22, bend: 14, bend2: 12, tall: 1.06, hp: 22, hr: -30, hy: 0, s0: -8, s1: 2 }, [hw(-150, 96), hw(70, -140, 24)])) as Pose;
-const SWAY_B = reach(RF, { px: 16, py: 8, roll: -18, bend: 18, bend2: 6, tall: 0.98, hp: -4, hr: -18, hy: 0, s0: 2, s1: -4 }, [hw(-96, 110), hw(60, 150, 24)]);
+const SWAY_B = reach(RF, { px: 62, py: 8, roll: -18, bend: 18, bend2: 6, tall: 0.98, hp: -4, hr: -18, hy: 0, s0: 2, s1: -4 }, [hw(-60, 130), hw(116, 150, 24)]);
+const KNEEL_B = reach(RF, { px: 18, py: 56, roll: -6, bend: 22, bend2: 8, tall: 0.9, hp: -10, hr: 10, hy: 0, s0: 2, s1: 2 }, [hw(-80, 104), hw(-56, 126, 24)]);
+const PUSH_B = (({ a1, b1, s1, o1, u1, f1, w1 }) => ({ a1, b1, s1, o1, u1, f1, w1 }))(reach(RF, { px: 0, py: 6, roll: 0, bend: 4, bend2: 0, tall: 1.02, hp: 8, hr: -2, hy: 0, s0: 0, s1: -6 }, [hw(-60, 120), hw(96, -40, 24)])) as Pose;
+const PUSH_LOW = (({ a1, b1, s1, o1, u1, f1, w1 }) => ({ a1, b1, s1, o1, u1, f1, w1 }))(reach(RF, { px: 0, py: 6, roll: 0, bend: 4, bend2: 0, tall: 1.02, hp: 8, hr: -2, hy: 0, s0: 0, s1: -6 }, [hw(-60, 120), hw(92, 70, 24)])) as Pose;
+const CARRY_B = (({ a1, b1, s1, o1, u1, f1, w1 }) => ({ a1, b1, s1, o1, u1, f1, w1 }))(reach(RF, { px: 0, py: 0, roll: 0, bend: 4, bend2: 0, tall: 1.02, hp: -6, hr: -4, hy: 0, s0: 0, s1: 0 }, [hw(-60, 120), hw(70, 96, 24)])) as Pose;
 const HANG = reach(RF, {}, [hw(-40, 150), hw(46, 150, 24)]), lens = { o0: 0, o1: 0, u0: HANG.u0, f0: HANG.f0, u1: HANG.u1, f1: HANG.f1 } as Pose;
 const STRETCH_B = reach(RF, { px: 6, py: -20, roll: 14, bend: -8, bend2: -4, tall: 1.16, hp: 16, hr: 12, hy: 0, s0: -10, s1: 6 }, [hw(-132, 26), hw(50, -150, 24)]);
 const NOTICE_B = reach(RF, { px: 84, py: 12, roll: -16, bend: 20, bend2: 8, tall: 0.97, hp: -4, hr: -14, hy: 0, s0: 4, s1: -6 }, [hw(-24, 170), hw(170, 120, 24)]);
@@ -187,9 +191,9 @@ const beatsFilm: Move[] = [
   // (the opening: under the sand; the stone shakes, cracks, a sprout looks round; he rises stretched, lands, the crown settles)
   { at: -0.05, in: 0.02, feel: 'soft', to: { up: -640, press: 0, fan: 0 } },
   { at: O.burst - 0.12, in: 0.12, feel: 'soft', to: { up: -560, tall: 0.92 } },
-  { at: O.burst, in: 0.62, feel: 'soft', to: { up: 0, tall: 1.12, py: -4, fan: 1.3 } },
+  { at: O.burst, in: 0.62, feel: 'soft', to: { up: 0, tall: 1.12, py: -4, fan: 1.3, droop: -0.7 } },
   { at: O.land, in: 0.1, feel: 'soft', to: { up: 0, tall: 0.93, press: 0.04, py: 7 } },
-  { at: O.open, in: 0.4, feel: 'pop', to: { tall: 1, press: 0, py: 0, fan: 0 } },
+  { at: O.open, in: 0.4, feel: 'pop', to: { tall: 1, press: 0, py: 0, fan: 0, droop: 0 } },
   // (the sapling round: he stretches, it copies a beat late; he notices; one prouder pose, it copies onto the edge of its pot,
   //  sways twice and falls; he freezes, leaps and catches it; both breathe out; he lifts it level with his crown, it looks across,
   //  then cranes its neck up past him, trembling; he laughs; it hops back down to the floor)
@@ -203,10 +207,12 @@ const beatsFilm: Move[] = [
   { at: OPEN + S.catch - 0.06, in: 0.08, feel: 'snap', to: { ...feetless(LUNGE), a0: 122, b0: 492, a1: -232, b1: 172 }, lag: leads(-0.03, 0.03, 0) },
   { at: OPEN + S.catch + 0.02, in: 0.1, feel: 'soft', to: { droop: 0.4, fan: 0.45 } },
   { at: OPEN + S.catch + 0.13, in: 0.6, feel: 'soft', to: { droop: -0.1, fan: 0.6 } },
-  { at: OPEN + S.out, in: 0.6, feel: 'soft', to: { ...feetless(LUNGE), a0: 122, b0: 492, a1: -232, b1: 172, py: 22, tall: 0.92, hp: 2, roll: -16, droop: 0.55, fan: 0.2 } },
-  { at: OPEN + S.lift, in: 0.5, feel: 'soft', to: { px: 0, py: 0, roll: 0, bend: 4, bend2: 0, tall: 1.02, hp: -6, hr: -4, hy: 0, a0: 104, b0: 424, a1: CARRY[0] - 360, b1: CARRY[1], w1: 0 } },
+  // (the fright over, he pulls the little palm in and sinks onto one knee to hug it; it shivers the fright off against him)
+  { at: OPEN + S.out, in: 0.45, feel: 'soft', to: { ...feetless(KNEEL_B), x0: -46, y0: 0, heel0: 0, x1: 16, y1: 0, heel1: 64, droop: 0.2, fan: 0.4 }, lag: leads(-0.06, 0, 0.06) },
+  { at: OPEN + S.lift, in: 0.5, feel: 'soft', to: { px: 0, py: 0, roll: 0, bend: 4, bend2: 0, tall: 1.02, hp: -6, hr: -4, hy: 0, a0: 104, b0: 424, ...CARRY_B } },
   { at: OPEN + S.duck, in: 0.2, feel: 'soft', to: { py: 6, hp: 8, hr: -2 } },
-  { at: OPEN + S.push + 0.1, in: 0.16, feel: 'soft', to: { a1: -200, b1: 160 }, lag: leads(-0.06, 0, 0) },
+  { at: OPEN + S.push - 0.02, in: 0.1, feel: 'soft', to: { ...PUSH_LOW } },
+  { at: OPEN + S.push + 0.1, in: 0.16, feel: 'soft', to: { ...PUSH_B }, lag: leads(-0.06, 0, 0) },
   { at: OPEN + S.push + 0.28, in: 0.16, feel: 'snap', to: { ...feetless(CROWNED), a1: -60, b1: 340, hp: 4, ...CROWN_B } },
   { at: OPEN + S.level, in: 0.07, feel: 'soft', to: { py: 12, tall: 1.02 } },
   { at: OPEN + S.level + 0.08, in: 0.3, feel: 'soft', to: { py: 0, tall: 1.06 } },
@@ -425,13 +431,13 @@ export const palm3: Costume = {
         if (O2 < S.catch - 0.07 || O2 > S.land + 1) M = floor(tilt);
         else if (O2 < S.catch) M = blend(floor(tilt), hands(), ss(S.catch - 0.07, S.catch));
         else if (O2 < S.lift) M = hands();
-        else if (O2 < S.push) M = blend(hands(), chest(), ss(S.lift, S.lift + 0.5));
-        else if (O2 < S.level) { const A = chest(), B = tray(), u = (O2 - S.push) / (S.level - S.push), e = u * u * (3 - 2 * u); const ex = ss(S.push + 0.12, S.level - 0.05); M = [rot(mix(-0.5, 0.04, e)), [mix(A[1][0], B[1][0], ex) - 70 * Math.sin(Math.PI * Math.min(1, u * 1.4)), mix(A[1][1], B[1][1], u) - 4 * 205 * u * (1 - u)]]; }
+        else if (O2 < S.push) { const u = ss(S.lift, S.lift + 0.5), B = blend(hands(), chest(), u); M = [B[0], [B[1][0], B[1][1] + 46 * Math.sin(Math.PI * u)]]; }
+        else if (O2 < S.level) { const A = chest(), B = tray(), u = (O2 - S.push) / (S.level - S.push), e = u * u * (3 - 2 * u); const ex = ss(S.push, S.push + 0.3); M = [rot(mix(-0.5, 0.04, e)), [mix(A[1][0], B[1][0], ex) + 40 * Math.sin(Math.PI * Math.min(1, u * 1.4)), mix(A[1][1], B[1][1], ss(S.push + 0.12, S.level)) - 4 * 150 * ss(S.push + 0.12, S.level) * (1 - ss(S.push + 0.12, S.level))]]; }
         else if (O2 < S.hop) { const B = tray(), d = O2 - S.level; M = [B[0], [B[1][0], B[1][1] + 9 * Math.exp(-d * 7) * Math.cos(d * 14)]]; }
         else if (O2 < S.land) { const u = (O2 - S.hop) / (S.land - S.hop), A = tray(), B = floor(0); const ux = 1 - (1 - Math.min(1, u * 1.5)) ** 2; M = [A[0].map((x, n) => mix(x, B[0][n], u)), [mix(A[1][0], B[1][0], ux), mix(A[1][1], B[1][1], u * u) - Math.sin(Math.PI * Math.min(1, u * 1.2)) * 60]]; }
         else { const d = O2 - S.land; M = floor(0, 1 + 0.16 * Math.exp(-d * 9) * Math.cos(d * 22) * (d < 0.6 ? 1 : 0)); }
         const L = key([[S.copy, 24], [S.copy + 0.3, 42], [S.edge, 42], [S.edge + 0.25, 46], [S.catch, 46], [S.catch + 0.06, 30], [S.out, 30], [S.out + 0.6, 22], [S.duck, 22], [S.duck + 0.14, 13], [S.push, 13], [S.push + 0.1, 28], [S.level - 0.05, 24], [S.level + 0.06, 15], [S.level + 0.32, 22], [S.neck, 22], [S.necked, 94], [S.hop, 94], [S.hop + 0.3, 24]]);
-        const shake = (O2 > S.edge && O2 < S.catch ? 0.05 : 0) + (O2 > S.neck && O2 < S.necked + 0.5 ? 0.035 : 0);
+        const shake = (O2 > S.edge && O2 < S.catch ? 0.05 : 0) + (O2 > S.out + 0.35 && O2 < S.out + 0.95 ? 0.07 * Math.sin(Math.PI * (O2 - S.out - 0.35) / 0.6) : 0) + (O2 > S.neck && O2 < S.necked + 0.5 ? 0.035 : 0);
         const shx = Math.sin(O2 * 38) * shake * 0.4 + (O2 > S.catch ? 0.45 * Math.exp(-(O2 - S.catch) * 6) * Math.sin((O2 - S.catch) * 18) : 0) + (O2 > S.level + 0.3 && O2 < S.neck + 0.3 ? 0.14 * ss(S.level + 0.3, S.level + 0.5) * (1 - ss(S.neck, S.neck + 0.3)) : 0);
         const fa = Math.sin(O2 * 38 + 1) * shake;
         const [Rm, at] = M, ap = (x: number, y: number): V3 => [Rm[0] * x + Rm[1] * y + at[0], Rm[2] * x + Rm[3] * y + at[1], 0], ky = L / 41;
@@ -441,7 +447,7 @@ export const palm3: Costume = {
         P.sapF = mat([Rm[0] * cf + Rm[1] * sf, -Rm[0] * sf + Rm[1] * cf, 0, Rm[2] * cf + Rm[3] * sf, -Rm[2] * sf + Rm[3] * cf, 0, 0, 0, 1], ap(-41 * shx, -12 - 41 * ky));
         p.sfm = O2 < S.copy + 0.12 || O2 > S.hop + 0.25 ? 0 : O2 < S.catch ? 1 : O2 < S.out + 0.25 ? 2 : O2 < S.neck + 0.1 ? 0 : 3;
         // (his far arm behind his back while the near one carries: hand and cuff hidden)
-        if (!(O2 > S.stretch - 0.06 && O2 < S.dip + 0.06) && !(O2 > S.push + 0.3 && O2 < S.down + 0.25) && !(O2 > S.leap + 0.12 && O2 < S.catch - 0.02)) { p.hand0 = -1; p.cuff0 = 0; }
+        if (!(O2 > S.stretch - 0.06 && O2 < S.dip + 0.06) && !(O2 > S.push + 0.45 && O2 < S.down + 0.25) && !(O2 > S.leap + 0.12 && O2 < S.catch - 0.02)) { p.hand0 = -1; p.cuff0 = 0; }
       }
       p.born = PAL ? 1 : born; p.spray = t < O.burst ? 0 : Math.min(1.4, (t - O.burst) * 3.2);
       // (the heap shivers more and more until he comes out, then sinks away; the stone rocks, cracks, a sprout grows from it
