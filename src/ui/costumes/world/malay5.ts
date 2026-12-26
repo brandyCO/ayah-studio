@@ -10,7 +10,7 @@ import { posing } from '../kit/pose3';
 import { FOOT, HAND, INK, PAINT } from './pearldiver5Art';
 
 const SKIN: Tone = { c: '#CF8F5C', sh: '#A05A38', hi: '#EDB884', edge: '#7A3A22', back: '#BC7448' };
-const GREEN = tone('#17A06A', '#0B6650', '#66DDA0', '#0A4A40', '#168A66'), MAROON = tone('#A3214A', '#6A1240', '#DE5C7E', '#480E30', '#8C2350'), GOLD = tone('#FFC23C', '#D07F1E', '#FFEDA6', '#8A4A1E', '#EBA83A'), LEATHER = tone('#6E3A2A', '#44202A', '#A8684A', '#2E1420');
+const GREEN = tone('#17A06A', '#0B6650', '#66DDA0', '#0A4A40', '#168A66'), MAROON = tone('#A3214A', '#6A1240', '#DE5C7E', '#480E30', '#8C2350'), GOLD = tone('#FFC23C', '#D07F1E', '#FFEDA6', '#8A4A1E', '#EBA83A'), LEATHER = tone('#9A5330', '#5E2A28', '#DB9560', '#3A161C', '#7E4029');
 const BAND: Coil = { w: 52, d: 50.5, y: -42, up: 11, half: 11.5, slant: -3 };
 const PIVOT = -40, TILT = -4;
 
@@ -19,7 +19,7 @@ function headcloth(h: CelHead, c: Cel) {
   const W = new Wound(c, h, PIVOT, TILT), at = (u: number, dy: number): P2 => W.at(BAND, u, dy / BAND.half), S: Style = { tone: MAROON, line: 1.1, shade: [7, 5], rim: 2.2, lit: 'cloth', cast: [1, 3], dark: 0.26 };
   const peak = (n: string, a: P2, b: P2, top: P2, r: number) => c.add(n, hull(26, [ball(...a, r), ball(...b, r), ball(...top, 1.6)]), S);
   peak('peak1', at(-0.3, -4), at(0.9, -2), at(0.74, -29), 9); peak('peak0', at(-0.92, -2), at(0.5, -2), at(-0.46, -44), 10);
-  c.add('peakg', ribbon(through([[...at(0.5, -9), 1.6], [...at(0.04, -25), 1.7], [...at(-0.42, -41), 0.9]], 4), 1), only(GOLD.c));
+  c.add('peakg', ribbon(through([[...at(0.3, -9), 1.5], [...at(-0.05, -22), 1.6], [...at(-0.4, -36), 0.9]], 4), 1), only(GOLD.c));
   W.roll('band', BAND, { tone: MAROON, shade: [5, 5], lit: 'cloth' }); for (const [k, v] of [-0.56, 0.56].entries()) W.stripe(`bandg${k}`, BAND, [-0.86, v], [0.9, v], 1.5, only(GOLD.c), 1);
   for (let k = 0; k < 8; k++) W.gem(`bandd${k}`, BAND, -0.72 + k * 0.22, 0, 4.6, GOLD.c);
 }
@@ -44,7 +44,7 @@ export function drawMalay(c: Cel, P: Bones, head: HeadAt, face: Partial<Face>, k
   // ---- trousers, shoes, the cloth over them
   c.add('seat', hull(22, [E('hips', [0, 4, 0], [31, 12, 23]), E('hips', [0, -5, 0], [31, 8, 23])]), { tone: GREEN, line: 1, shade: [6, 6], lit: 'coat' });
   const order = b.z('sn0', [0, 10, 0]) > b.z('sn1', [0, 10, 0]) ? ([1, 0] as const) : ([0, 1] as const);
-  for (const i of order) { b.lay(c, `leg${i}`, [...shoe(b, i, { tone: LEATHER, sole: GOLD }), ...trouser(b, i, { tone: GREEN, lit: 'coat', thigh: 17.5, knee: 15.6, calf: 14.6, end: 13.4 })], b.behind('leg', i)); hoop(c, `hemg${i}`, new Round(b, `sn${i}`, [13.7, 13.7]), 22, 1.5, GOLD.c); }
+  for (const i of order) { b.lay(c, `leg${i}`, [...shoe(b, i, { tone: LEATHER, sole: GOLD, trim: GOLD.c, strap: MAROON }), ...trouser(b, i, { tone: GREEN, lit: 'coat', thigh: 17.5, knee: 15.6, calf: 14.6, end: 13.4 })], b.behind('leg', i)); hoop(c, `hemg${i}`, new Round(b, `sn${i}`, [13.7, 13.7]), 22, 1.5, GOLD.c); }
   arm(0);
   const h = b.at('hips', [0, 4, 0]), g = gown(c, b, 'wrap', belly, { tone: MAROON, lit: 'wrap', from: 3, hips: 35, hem: { x: h[0] - 6, y: h[1] + 28, half: 45, round: 8, waves: 0.8 } });
   g.fold('wrapf0', -0.5, 3.4); g.fold('wrapf1', 0.46, 4.4, 0.9); g.strip('wraph', 0, 7, { tone: GOLD, line: 0.8, shade: [2, 1.6], rim: 1 }); g.strip('wrapl', 10, 11.8, only(GOLD.c));

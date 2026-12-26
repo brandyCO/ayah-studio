@@ -442,7 +442,7 @@ A still first: one pose, the whole costume, beside the others. Only when it stan
 | Kind | For | Of its own |
 |---|---|---|
 | `BEARDED` | men | the beard and the hair are one shape; its tip alone swings after him |
-| `SHAVEN` | men without a beard | a longer chin, cheekbone and jaw in the turned face |
+| `SHAVEN` | men without a beard | a short round jaw and cheek in the turned face, sideburns before the ears (`side`), a small shade under the lip |
 | `CHILD` | boys and girls | rounder, a short chin, lower and larger eyes |
 | `SCARFED` | women, and every hood of an animal | cloth all round with an opening (`hole`), no ears and no hair |
 
@@ -453,11 +453,12 @@ What he wears on his head goes in three hooks: `behind` (mane, ends of a cloth),
 | Part | What it is |
 |---|---|
 | `sleeve`, `trouser` | cloth round a limb with its cuff; the widths say whether it is tight or wide |
-| `shoe`, `paw`, bare feet (`CelBody`) | a foot in leather, a paw with three toes, his own |
+| `shoe`, `paw`, bare feet (`CelBody`) | a foot in leather (`trim`: a seam over the toes, `strap`: a band over the instep), a paw with three toes, his own |
 | `torso`, `neck`, `Round` | the trunk; `Round.at(degrees, height)` is a place on it that goes round with him: buttons, pockets, a sash's flowers |
 | `girdle`, `hoop`, `panel`, `fold` | a belt, a thin edge, a piece of cloth on the trunk (a vest), one fold |
 | `gown` | long cloth from the waist: `hem` with its middle, width and wind; `strip` a band along it, `fold`, `at` a place for a pattern |
-| `Wound` | what is wound round a head: `roll`, `stripe`, `gem` |
+| `Wound` | a single roll round a head (a headband, a rolled scarf): `roll`, `stripe`, `gem` |
+| `Winding` (`Turban`) | a turban: ONE shape, its folds are seams that run into each other on it: `draw`, `folds`, `stripe`, `gem`, `at` (where a loose end hangs) |
 | `flower`, `lock` | a flower; a lock of a mane, the end of a cloth, a leaf, a spine |
 
 **Rules**
@@ -471,6 +472,9 @@ What he wears on his head goes in three hooks: `behind` (mane, ends of a cloth),
 
 **Lessons of the first four**
 - A ribbon whose middle line has places close together in a tight bend tears its shade: `Wound.roll` and `through` lay them in even steps. Never write a round thing as many short pieces by hand.
+- Rolls laid on each other read as sausages: a turban of more than one turn is a `Winding`, one outline with seams that meet, never several `Wound`.
+- A head set straight on the shirt looks stuck on: lift it along the ribs until a hand's breadth of neck shows.
+- A band over a foot starts at its upper outline and ends at the sole; stopped short of either it reads as a patch.
 - A band across a head with cut ends has hard corners. Cloth that goes round ends round (`ribbon(…, 6)`).
 - Thin cuffs as hulls become discs: `hoop`.
 - A tail's tuft of many locks read as a tulip: one drop with two folds in it.

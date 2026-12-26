@@ -27,7 +27,7 @@ export interface HeadMake {
   /** What is before the back of his head: his beard, his own cheeks and jaw, or cloth that goes all round and leaves his face free. */ is: 'beard' | 'bare' | 'cloth';
   /** The back of it (short hair, or the cloth) and that front, as round lumps; how far before its axis his face is from brow to chin (`[y, z]`). */ back: Lump[]; front: Lump[]; deep: number[][];
   /** The opening in the cloth: its middle, half its width and height, half the thickness of its edge. */ hole?: { y: number; w: number; h: number; edge: number };
-  /** His eyes larger by so much, and lower; the thickness of his brows; the size of his nose, of his mouth; the flick of her lashes; no ears to be seen. */ eye?: number; eyeY?: number; brow?: number; nose?: number; mouth?: number; lash?: number; noEars?: boolean;
+  /** His eyes larger by so much, and lower; the thickness of his brows; the size of his nose, of his mouth; the flick of her lashes; no ears to be seen. */ eye?: number; eyeY?: number; brow?: number; nose?: number; mouth?: number; lash?: number; noEars?: boolean; /** His hair comes down before his ears. */ side?: boolean;
   /** Where what he wears throws its shade on his brow: its edge, how much higher that is in front, half its thickness (null: none). */ edge?: { y: number; up: number; half: number } | null;
   /** What he wears on his head, drawn over his eyes and under his brows, and what of it lies behind his head. */ wear?(h: CelHead, c: Cel): void; behind?(h: CelHead, c: Cel): void; over?(h: CelHead, c: Cel): void;
 }
@@ -57,7 +57,7 @@ const CAP = { w: 56, d: 54.5, y: -35, up: 13, half: 6.2, top: 37 };
 /** A man with a full beard; one without; a child, whose face is rounder, its eyes larger and lower; a head in a scarf; one in the hood of a suit. */
 export const BEARDED: HeadMake = { is: 'beard', back: SKULL, front: BEARD, deep: DEEP, edge: CAP };
 const BARE = [[-60, 38], [-30, 45], [0, 46], [20, 46], [38, 44], [54, 36], [66, 20]];
-export const SHAVEN: HeadMake = { is: 'bare', back: SKULL, front: [{ at: [0, -4, 6], r: [47.5, 46, 40] }, { at: [0, 20, 9], r: [46, 31, 35] }, { at: [0, 44, 13], r: [34, 23, 27] }], deep: BARE, edge: CAP };
+export const SHAVEN: HeadMake = { is: 'bare', back: SKULL, front: [{ at: [0, -4, 6], r: [48, 46, 40] }, { at: [0, 13, 8], r: [48.5, 31, 38] }, { at: [0, 28, 7], r: [46, 28, 37] }, { at: [0, 40, 12], r: [36, 21, 29] }], deep: BARE, side: true, edge: CAP };
 export const CHILD: HeadMake = { is: 'bare', back: SKULL, front: [{ at: [0, -4, 6], r: [48.5, 46, 40] }, { at: [0, 21, 9], r: [49, 29, 36] }, { at: [0, 36, 13], r: [36, 22, 27] }], deep: BARE, eye: 1.13, eyeY: 2.5, brow: 0.78, nose: 0.76, mouth: 0.84, edge: CAP };
 export const SCARFED: HeadMake = { is: 'cloth', back: [{ at: [0, -12, -7], r: [57, 57, 55] }, { at: [0, 12, -7], r: [56, 42, 49] }], front: [{ at: [0, 22, 4], r: [55, 38, 47] }, { at: [0, 41, 8], r: [42, 28, 38] }], deep: BARE, hole: { y: 5, w: 47, h: 51, edge: 4.6 }, mouth: 0.84, eye: 1.05, brow: 0.74, nose: 0.8, lash: 1, noEars: true, edge: null };
 /** So many ways round, to find what is outside of a round thing. */
@@ -118,10 +118,18 @@ export class CelHead {
   }
   /** What is bare of his face, from under the cap to where the beard begins; the shade the cap throws on it. */
   private skin() {
-    if (this.m.is === 'bare') { this.c.add('face', hull(44, this.beardE), { tone: this.p.skin, line: 1.5, shade: [9, 7], rim: 2.2, lit: 'head' }); this.under(); return; }
+    if (this.m.is === 'bare') { this.c.add('face', hull(44, this.beardE), { tone: this.p.skin, line: 1.5, shade: [9, 7], rim: 2.2, lit: 'head' }); if (this.m.side) this.sides(); this.under(); return; }
     const { c, p, f } = this, q = [...FACE, ...mirror(FACE).reverse().slice(1)].map(([x, y]): P2 => [x, y - f.low * 3 * Math.exp(-(((Math.abs(x) - 38) / 16) ** 2))]), top = span(q.length, (u) => [u * 46, -44]);
     c.add('face', between(top.map((a) => this.inside(a, 0, 0.3)), q.map((a) => this.inside(a, 0, 0.3)), [top.map((a) => 1 - this.gone(a, 0, 0.3)), q.map((a) => 1 - this.gone(a, 0, 0.3))]), { tone: p.skin, inner: true, line: 1.5, shade: [9, 5], rim: 1.6, lit: 'head' });
     this.under();
+  }
+  /** Short hair before his ears, and the little shade under his lip: without them a bare cheek is one empty plane. */
+  private sides() {
+    const { c, p } = this; for (const s of [-1, 1] as const) {
+      const line = (out: number) => through([[64 + 9 * out, -34], [63 + 8 * out, -18], [62.5 + 6 * out, -4], [63 + 2 * out, 9]].map(([x, y]) => [...this.inside([s * x, y], 0, 0.6)]), 4) as P2[], far = line(1.4), near = line(-1);
+      c.add(`side${s < 0 ? 0 : 1}`, s < 0 ? between(far, near) : between(near, far), { tone: p.hair, inner: true, line: 0, shade: [3, 3], rim: 0, lit: 'hair' });
+    }
+    const y = 50 + this.f.jaw * 0.9 + Math.max(0, this.f.ml - 12) * 0.5; c.add('chin', this.line([[-9, y - 1.4, 0.3], [0, y + 1, 2.2], [9, y - 1.4, 0.3]], 1), flat(p.skin.sh, 0.75));
   }
   /** The shade of what he wears on his brow. */
   private under() {

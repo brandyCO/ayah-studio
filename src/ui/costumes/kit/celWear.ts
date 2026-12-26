@@ -34,11 +34,18 @@ export function trouser(b: CelBody, i: 0 | 1, o: Cloth & { thigh: number; knee: 
   return out;
 }
 
-/** A shoe: round toe, a sole all along under it. */
-export function shoe(b: CelBody, i: 0 | 1, o: { tone: Tone; sole: Tone }): Piece[] {
+/** Over a foot from sole to sole, as far as it is seen: across bone `q` at `z`, round over a middle at `y`, `r` wide and high, straight down its sides to `low`. */
+function across(b: CelBody, q: string, z: number, y: number, r: P2, low: number, n: number): P2[] {
+  const see = Math.atan2(b.near(q, [1, 0, 0]), -b.near(q, [0, 1, 0])) / D, from = see < 2 ? -125 : see - 88, to = see > -2 ? 125 : see + 88;
+  return Array.from({ length: n }, (_, j) => { const a = from + ((to - from) * j) / (n - 1), t = Math.max(-90, Math.min(90, a)) * D; return b.at(q, [r[0] * Math.sin(t), y - r[1] * Math.cos(t) + ((low - y) * Math.max(0, Math.abs(a) - 90)) / 35, z]); });
+}
+/** A shoe: round toe, a sole all along under it. `trim`: a seam over the toes; `strap`: a band over the instep with a knob. */
+export function shoe(b: CelBody, i: 0 | 1, o: { tone: Tone; sole: Tone; trim?: string; strap?: Tone }): Piece[] {
   const E = b.egg.bind(b), x = i ? -1 : 1, ft = `ft${i}`, tt = `tt${i}`, S: Style = { tone: o.tone, line: 1, shade: [4, 3.8], rim: 2, lit: `shoe${i}` }, up = b.way(`sn${i}`, [0, -1, 0]); return [
     { name: `sole${i}`, z: b.z(ft, [0, 12, 4]) - 0.3, style: { tone: o.sole, line: 0, shade: [2, 1.4], rim: 0 }, ring: hull(26, [E(ft, [0, 14.6, -9], [8.4, 2.8, 7.8]), E(ft, [x * 0.6, 14.4, 11], [9.9, 2.8, 6]), E(tt, [x * 0.4, -2.3, 7.5], [9.4, 2.7, 8])]) },
     { name: `ft${i}`, z: b.z(ft, [0, 10, 4]), style: { ...S, cast: [0, 1.4], dark: 0.3 }, ring: hull(28, [E(ft, [0, 0, -1.4], [7.4, 6, 7.8], 1, up), E(ft, [0, 8.2, -8], [7.8, 7.4, 7.6]), E(ft, [x * 0.6, 8, 9], [9.2, 6.6, 7]), E(tt, [x * 0.4, -6.8, 7], [8.8, 5.6, 7.6])]) },
+    ...(o.trim ? [{ name: `seam${i}`, z: b.z(ft, [0, 10, 4]) + 0.2, style: only(o.trim), ring: ribbon(across(b, tt, 4.2, -5.6, [9.2, 7.6], -0.6, 17).map((p) => [...p, 0.95])) }] : []),
+    ...(o.strap ? [{ name: `strap${i}`, z: b.z(ft, [0, 10, 4]) + 0.3, style: { tone: o.strap, line: 0.9, shade: [1.6, 1.4], rim: 1.2, cast: [0.8, 1.6], dark: 0.3, inner: true } as Style, ring: between(across(b, ft, 1.6, 7, [8.9, 11.4], 14.4, 15), across(b, ft, 8.6, 7.6, [9.6, 8.8], 14.4, 15)) }] : []),
   ];
 }
 
@@ -108,6 +115,43 @@ export class Wound {
   stripe(name: string, E: Coil, from: P2, to: P2, wide: number, s: Style, ends = 0.4) { this.c.add(name, ribbon(Array.from({ length: 13 }, (_, i) => { const k = i / 12, v = from[1] + (to[1] - from[1]) * k; return [...this.at(E, from[0] + (to[0] - from[0]) * k, v), wide * (1 - (1 - ends) * Math.abs(v) ** 3) * (from[1] === to[1] ? 1 - Math.abs(2 * k - 1) ** 4 : 1)]; }), 1), s); }
   /** A diamond on it. */
   gem(name: string, E: Coil, u: number, v: number, r: number, col: string) { const k = Math.cos((u * Math.PI) / 2) ** 0.8, t = r / E.w; this.c.add(name, { p: Float64Array.from([this.at(E, u, v - r / E.half), this.at(E, u + 0.4 * t, v), this.at(E, u, v + r / E.half), this.at(E, u - 0.4 * t, v)].flatMap((q, i, L) => [...q, (q[0] + L[(i + 1) % 4][0]) / 2, (q[1] + L[(i + 1) % 4][1]) / 2])) }, only(col, k < 0.12 ? 0 : 1)); }
+}
+
+/** One cloth wound into a turban: half as wide and as deep as `w` and `d` at its fullest, its lower edge at `y` and `up` higher in front, `high` from there to its top. `seams`: where one turn runs under
+ *  the next, from how high on its left edge to how high on its right one (0 below .. 1 the top); two that come together at one side make a turn that narrows and is gone there. */
+export interface Turban { w: number; d: number; y: number; up: number; high: number; seams: P2[] }
+export class Winding {
+  private L: P2[];
+  constructor(private c: Cel, private h: CelHead, private E: Turban, private pivot: number, private tilt: number) { this.L = [[0, 0], ...E.seams, [1, 1]]; }
+  /** How high seam `i` is there (`u` -1 at his edge on the left .. 1 on the right); 0 is the lower edge of it all. */
+  seam(i: number, u: number) { const [a, b] = this.L[Math.max(0, Math.min(this.L.length - 1, i))], k = (u + 1) / 2; return a + (b - a) * (0.35 * k + 0.65 * k * k * (3 - 2 * k)); }
+  /** A place on it: it swells over its lower edge, closes round at its top, and every turn stands out a little. */
+  at(u: number, v: number): P2 {
+    const E = this.E, l = this.h.brim(E.w, E.d) - Math.PI / 2 + (Math.PI / 2) * u, a = (-38 + 128 * v) * D, r = Math.max(0, Math.cos(a)) ** 0.72; let i = 0; while (i < this.L.length - 2 && this.seam(i + 1, u) < v) i++;
+    const lo = this.seam(i, u), hi = this.seam(i + 1, u), t = hi > lo ? (v - lo) / (hi - lo) : 0, out = 1 + 0.27 * (hi - lo) * Math.sqrt(Math.max(0, 4 * t * (1 - t))) * Math.min(1, (1 - v) * 4);
+    return this.h.worn([E.w * r * out * Math.sin(l), E.y - (E.high * (Math.sin(a) + 0.616)) / 1.616 - E.up * Math.cos(l) ** 2 * (1 + 0.5 * v) * Math.min(1, (1 - v) * 3), E.d * r * out * Math.cos(l) - 2], this.pivot, this.tilt);
+  }
+  /** In turn `i`: `t` from the seam under it (0) to the one over it (1). */
+  on(i: number, u: number, t: number): P2 { const a = this.seam(i, u); return this.at(u, a + (this.seam(i + 1, u) - a) * t); }
+  /** How high turn `i` is there, on the picture. */
+  tall(i: number, u: number) { const a = this.on(i, u, 0), b = this.on(i, u, 1); return Math.hypot(a[0] - b[0], a[1] - b[1]); }
+  /** The whole of it as one shape. */
+  draw(name: string, s: Style) {
+    // (from its lower edge up to its outline: that edge is an arch, and what lies under it stays free)
+    const n = 61, low = Array.from({ length: n }, (_, i) => this.at(-1 + (2 * i) / (n - 1), 0)), out = Array.from({ length: n }, (_, i) => { const q = (2 * i) / (n - 1) - 1; return this.at(q < 0 ? -1 : 1, 0.012 + 0.98 * (1 - Math.abs(q))); });
+    this.c.add(name, between(out, low), { line: 1.1, shade: [13, 7], rim: 2.4, cast: [0, 4], dark: 0.3, ...s });
+  }
+  /** The seams: a line that thins out where two turns become one, the shade of the upper turn on the lower one. */
+  folds(name: string, col: string, shade: string) {
+    const U = Array.from({ length: 25 }, (_, i) => -1 + i / 12); for (let i = 1; i < this.L.length - 1; i++) {
+      this.c.add(`${name}s${i}`, between(U.map((u) => this.on(i - 1, u, 1)), U.map((u) => this.on(i - 1, u, 1 - 0.27 * (1 - 0.6 * u * u)))), only(shade, 0.72));
+      this.c.add(`${name}l${i}`, ribbon(U.map((u) => { const near = Math.min(this.tall(i - 1, u), this.tall(i, u)); return [...this.on(i - 1, u, 1), 1.1 * Math.min(1, 0.15 + near / 12)]; }), 1), only(col));
+    }
+  }
+  /** A stripe along turn `i`, thinner where the turn narrows. */
+  stripe(name: string, i: number, t: number, half: number, s: Style, from = -1, to = 1) { this.c.add(name, ribbon(Array.from({ length: 21 }, (_, k) => { const u = from + ((to - from) * k) / 20; return [...this.on(i, u, t), half * Math.min(46, this.tall(i, u))]; }), 1), s); }
+  /** A diamond in the middle of turn `i`, as large as there is room for. */
+  gem(name: string, i: number, u: number, t: number, r: number, col: string) { const h = this.tall(i, u), k = Math.cos((u * Math.PI) / 2), q = (r * h * 0.62) / this.E.w, v = r, P = [this.on(i, u, t + v), this.on(i, u + q, t), this.on(i, u, t - v), this.on(i, u - q, t)]; this.c.add(name, { p: Float64Array.from(P.flatMap((p, j) => [...p, (p[0] + P[(j + 1) % 4][0]) / 2, (p[1] + P[(j + 1) % 4][1]) / 2])) }, only(col, k < 0.12 || h < 6 ? 0 : 1)); }
 }
 
 /** A flower: five round petals and its heart; seen from the side when `flat` is below 1. */

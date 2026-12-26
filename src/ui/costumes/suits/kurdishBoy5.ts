@@ -4,33 +4,30 @@ import type { Cel, P2, Style, Tone } from '../../rig/cel';
 import { Body3 } from '../kit/body3';
 import { CelBody, type Bones } from '../kit/celBody';
 import { CelHead, CHILD, REST, type Face, type HeadAt, type HeadPaint } from '../kit/celHead';
-import { between, flower, fold, girdle, hoop, hull, neck, only, panel, ribbon, Round, shoe, sleeve, through, tone, torso, trouser, Wound, type Coil } from '../kit/celWear';
+import { between, flower, fold, girdle, hoop, hull, neck, only, panel, ribbon, Round, shoe, sleeve, through, tone, torso, trouser, Winding, type Turban } from '../kit/celWear';
 import type { Still } from '../kit/celStill';
 import { posing } from '../kit/pose3';
 import { FOOT, HAND, INK, PAINT } from '../world/pearldiver5Art';
 
 const SKIN: Tone = { c: '#E3A46E', sh: '#BE744A', hi: '#FBCB9A', edge: '#8A4425', back: '#D48A5A' };
 const BLUE = tone('#2F6FE0', '#2143A6', '#7DB1FF', '#1B3590', '#3E5FD0'), RED = tone('#E23A32', '#A31C34', '#FF8A74', '#74122C', '#C8323C'), CREAM = tone('#FBE6BE', '#DDB07C', '#FFF8E4', '#9A6540', '#EBCB9C'), WHITE = tone('#FFFFFF', '#CFC8EC', '#FFFFFF', '#6B5FA0', '#E9E2F6'), LINEN = tone('#FFFDF6', '#C6BCE8', '#FFFFFF', '#5B4C8F', '#E2DAF6'), GOLD = tone('#FFC23C', '#D07F1E', '#FFEDA6', '#8A4A1E'), SUN = tone('#FFCB45', '#E08E22', '#FFEEAE', '#9A5418'), NAVY = '#22337E';
-/** The turban from below: three fat turns of cloth that cross each other, and the end of it on top. */
-const ROLLS: Coil[] = [{ w: 53, d: 51, y: -45, up: 10, half: 16.5, slant: 5 }, { w: 58, d: 56, y: -68, up: 8, half: 18, slant: -9 }, { w: 49, d: 48, y: -93, up: 7, half: 17, slant: 8 }, { w: 24, d: 24, y: -114, up: 3, half: 11, slant: -5 }];
+/** The turban: one long cloth, its turns narrow on one side and wide on the other, each running under the next. */
+const CLOTH: Turban = { w: 71, d: 68, y: -30, up: 14, high: 98, seams: [[0.37, 0.1], [0.42, 0.52], [0.77, 0.57], [0.82, 0.9]] };
 /** How far it has slid: tilted about his brow. */
 export const SLID = -15;
 function turban(h: CelHead, c: Cel) {
-  const W = new Wound(c, h, -30, SLID), S: Style = { tone: LINEN, lit: 'turban', shade: [3, 8], rim: 2.6 };
-  ROLLS.forEach((E, i) => {
-    W.roll(`wound${i}`, E, S); const line = (n: string, v: number, r: number) => W.stripe(n, E, [-0.8, v], [0.8, v], r, only(NAVY), 1);
-    // (the one above covers its upper part)
-    if (i % 2) { if (i < 3) line(`lineA${i}`, 0.22, 1.3); line(`lineB${i}`, 0.5, 2.8); } else for (let k = 0; k < 7; k++) W.gem(`gem${i}${k}`, E, -0.78 + k * 0.26, i ? 0.2 : 0.26, 7.4, NAVY);
-  });
+  const W = new Winding(c, h, CLOTH, -30, SLID); W.draw('turban', { tone: LINEN, cast: [1, 7] }); W.folds('fold', LINEN.edge, LINEN.sh);
+  for (const [k, t] of [0.24, 0.72].entries()) { W.stripe(`stripeA${k}`, 1, t, 0.045, only(NAVY)); }
+  for (let k = 0; k < 7; k++) { W.gem(`gemA${k}`, 0, -0.8 + k * 0.23, 0.44, 0.22, NAVY); W.gem(`gemB${k}`, 2, -0.8 + k * 0.23, 0.44, 0.22, NAVY); }
 }
 /** Its loose end behind him, with a fringe. */
 function loose(h: CelHead, c: Cel) {
-  const [x, y] = new Wound(c, h, -30, SLID).at(ROLLS[0], 0.92), L = through([[-6, -4, 9], [14, 10, 11], [27, 34, 12], [40, 58, 13]].map(([p, q, r]) => [x + p, y + q, r]), 5), side = (k: number) => L.map((p, i): P2 => { const a = L[Math.max(0, i - 1)], b = L[Math.min(L.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [p[0] - ((b[1] - a[1]) / l) * p[2] * k, p[1] + ((b[0] - a[0]) / l) * p[2] * k]; }), n = L.length - 1, A = side(-1), B = side(1);
+  const [x, y] = new Winding(c, h, CLOTH, -30, SLID).at(0.97, 0.2), L = through([[-6, -4, 9], [14, 10, 11], [27, 34, 12], [40, 58, 13]].map(([p, q, r]) => [x + p, y + q, r]), 5), side = (k: number) => L.map((p, i): P2 => { const a = L[Math.max(0, i - 1)], b = L[Math.min(L.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [p[0] - ((b[1] - a[1]) / l) * p[2] * k, p[1] + ((b[0] - a[0]) / l) * p[2] * k]; }), n = L.length - 1, A = side(-1), B = side(1);
   for (let i = 0; i < 6; i++) { const u = (i + 0.5) / 6, p: P2 = [A[n][0] + (B[n][0] - A[n][0]) * u, A[n][1] + (B[n][1] - A[n][1]) * u]; c.add(`fringe${i}`, ribbon([[p[0] - 1, p[1] - 3, 2], [p[0] + 1.6, p[1] + 5, 2.2], [p[0] + 3.4, p[1] + 10, 1.5]], 2), { tone: tone(NAVY, '#141E52', '#4A60B8', '#0E1540'), line: 0.6, shade: [0.8, 0.8], rim: 0.5 }); }
   c.add('loose', between(B, A), { tone: LINEN, line: 1.1, shade: [5, 5], rim: 1.8 }); for (const [k, v, r] of [[0, -0.66, 1.1], [1, 0.66, 1.1]] as const) c.add(`loosel${k}`, ribbon(side(v).map(([p, q]) => [p, q, r])), only(NAVY));
   for (let i = 0; i < 4; i++) { const p = L[2 + i * 4]; c.add(`looseg${i}`, { p: Float64Array.from([p[0], p[1] - 5, p[0] + 2, p[1] - 2.5, p[0] + 4, p[1], p[0] + 2, p[1] + 2.5, p[0], p[1] + 5, p[0] - 2, p[1] + 2.5, p[0] - 4, p[1], p[0] - 2, p[1] - 2.5]) }, only(NAVY)); }
 }
-const MAKE = { ...CHILD, wear: turban, behind: loose, edge: { y: -44, up: 9, half: 14 } }, HEAD: HeadPaint = { ...PAINT, skin: { ...SKIN, edge: '#7E3A24' }, hair: tone('#4A2E28', '#251518', '#7E5746', '#1E1014'), lip: '#B85046', mouth: '#5A1026' };
+const MAKE = { ...CHILD, wear: turban, behind: loose, edge: null }, HEAD: HeadPaint = { ...PAINT, skin: { ...SKIN, edge: '#7E3A24' }, hair: tone('#4A2E28', '#251518', '#7E5746', '#1E1014'), lip: '#B85046', mouth: '#5A1026' };
 
 const base = Body3.base({ face: 12 }), { at, legs } = posing(base);
 /** On one leg, all of him bent away from where it goes; his arms far out like on a rope. */
@@ -45,7 +42,7 @@ export function drawKurdishBoy(c: Cel, P: Bones, head: HeadAt, face: Partial<Fac
   // ---- wide trousers that hang full over striped ends, white shoes
   c.add('seat', hull(22, [E('hips', [0, 4, 0], [32, 13, 24]), E('hips', [0, -5, 0], [31, 8, 24])]), { tone: BLUE, line: 1, shade: [6, 6], lit: 'coat' });
   const order = b.z('sn0', [0, 10, 0]) > b.z('sn1', [0, 10, 0]) ? ([1, 0] as const) : ([0, 1] as const);
-  for (const i of order) { b.lay(c, `leg${i}`, [...shoe(b, i, { tone: WHITE, sole: RED }), ...trouser(b, i, { tone: BLUE, lit: 'coat', thigh: 18.5, knee: 18, calf: 17.5, end: 11.5, cuff: WHITE, at: 22.5 })], b.behind('leg', i)); hoop(c, `rollr${i}`, new Round(b, `sn${i}`, [12.3, 12.3]), 23.6, 1.7, RED.c); }
+  for (const i of order) { b.lay(c, `leg${i}`, [...shoe(b, i, { tone: WHITE, sole: RED, trim: RED.c }), ...trouser(b, i, { tone: BLUE, lit: 'coat', thigh: 18.5, knee: 18, calf: 17.5, end: 11.5, cuff: WHITE, at: 22.5 })], b.behind('leg', i)); hoop(c, `rollr${i}`, new Round(b, `sn${i}`, [12.3, 12.3]), 23.6, 1.7, RED.c); }
   arm(0); neck(c, b, SKIN); torso(c, b, { tone: BLUE, lit: 'coat', wide: 0.97 });
   // ---- his shirt with its collar, the vest over it, the sash round him
   panel(c, 'shirt', [[ribs, -19, -20, 20], [ribs, -4, -25, 25], [ribs, 10, -27, 27], [belly, 4, -33, 33]], { tone: WHITE, shade: [5, 4], rim: 1, line: 0.8 });
@@ -57,7 +54,8 @@ export function drawKurdishBoy(c: Cel, P: Bones, head: HeadAt, face: Partial<Fac
   }
   girdle(c, 'sash', belly, 6, 9.5, { tone: RED, shade: [6, 5] }); for (const [k, v] of [-0.34, 0.3].entries()) fold(c, `sashf${k}`, [-70, -20, 30, 70].map((q, j) => [...belly.at(belly.mid + q, 6 + v * 11 + (j % 2 ? 1.6 : -1.2), 1), j % 3 ? 1.1 : 0.2] as [number, number, number]), RED.sh);
   flower(c, 'sash0', belly.at(-26, 6, 2), 7.6, { petal: SUN, heart: '#C4401E', turn: 0.3, flat: 0.86 }); flower(c, 'sash1', belly.at(14, 6.5, 2), 8.2, { petal: WHITE, heart: GOLD.c, turn: 0.8 }); flower(c, 'sash2', belly.at(54, 6, 2), 7, { petal: SUN, heart: '#C4401E', turn: 1.4, flat: 0.6 });
-  arm(1); new CelHead(c, HEAD, MAKE).draw(head, { ...REST, ...face });
+  // (his head a little up on his neck, or it would sit on his shirt)
+  const [ux, uy] = b.way('ribs', [0, -8, 0]); arm(1); new CelHead(c, HEAD, MAKE).draw({ ...head, x: head.x + ux, y: head.y + uy }, { ...REST, ...face });
 }
 
 export const still: Still = { bg: '#FFD884', base, small: 0.82, pose: WOBBLE, head: { yaw: 10, roll: -9, nod: 0 }, face: YIKES, draw: drawKurdishBoy };
