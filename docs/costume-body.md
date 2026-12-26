@@ -345,6 +345,36 @@ Under 8: fix it, or name why this body cannot do it yet. Then the thread's lead 
 - The tail, the ears, the hood, the dress, the scarf, long sleeves and the smaller bodies were looked at in stills of a test figure (walk, wave, crouch, jump; the dress and the woman's
   size also passed `joints`). No finished film has them. The first one to use one looks at it at 5 times in every pose.
 - Kneeling, sitting on a seat, two people touching, an animal's own legs: not built on this body. Say so before the story needs it; the older costumes did them the old way (recipe 17 and 18).
-- The face has no dark line round it, the body has one. That is the owner's to decide; do not add it.
+- The face has no dark line round it, the body has one. The owner said yes to a line (26 Dec); how the whole drawing changes with it is section 9, still his to choose.
 - Running is the weakest movement: short legs. Keep runs under two seconds or give them a reason (a ball, a slope).
 - Too heavy for a phone: 38,000 points for the plain man, 80,000 for the diver. Do not thin by hand; the lead does it for all at once.
+
+---
+
+## 9. The bold look
+
+26 Dec, the owner on the pearl diver's film: the movement is alive, the drawing is not yet; mix Duolingo's style with Brawl Stars'. Stills only so far, two versions to choose from.
+Nothing here is in the app and no costume changes before he has picked one. Our own design: what follows is how each of them works, never a pose or a shape to copy.
+
+| | Duolingo's people | Brawl Stars' people | Ours |
+|---|---|---|---|
+| Outline | none | one thick dark line round the whole figure, heavier below, none inside | the same: 3.2 units, INK `#2B1230` |
+| Inside | flat blocks that touch | parts told apart by light | a darker edge of the part's own colour, and the shade it throws on what lies under it |
+| Shade | one darker flat shape | light to a rich shade, a bright edge above | one clean shade to the right and below, a light along the upper edge, a little depth |
+| Proportions | big head and trunk, tiny legs | head almost half of him, limbs thin at the root and wide at the end | his own bones; hands 1.34 and feet 1.22 times as large (B: 1.5 and 1.34) |
+| Eyes | white ovals, a dark pupil, one light; the lid gives the attitude | the same, larger, a thick upper lid, brows like blocks pressing on them | A: his own eyes with one strong upper lid; B: ovals and a plain pupil |
+| Mouth | small, or one large shape | takes the whole face | wide open or teeth on teeth; the beard goes down with the jaw |
+| Cloth | flat, one belt or zip | two or three large folds, thick hems | thick rolled hems, one fat rope, pleats only at the rope |
+
+What made today's drawing feel dead: head and body in two styles; a black beard with a small mouth on it that did not answer it; the face kept its shape whatever he felt; hands and
+feet too small for what they do; many thin lines that say nothing at the size of a phone.
+
+- **Tools**: `kit/bold.ts` (parts as hulls of eggs and round limbs, the same things as `rig/form.ts`; their edge, shade, thrown shade; one outline round all), `kit/boldHead.ts` (a bearded
+  man's head: a `Mood` moves brows, lids, cheeks, mouth, jaw and squashes the whole head; `plain` is version B), `kit/boldPose.ts` (`armTo`, `legTo`: a hand or foot put in its place with
+  the bones as long as they are), `kit/pearldiverBold.ts` (the diver in three moments), `bench/bold.html` to look at one.
+- **A still needs a clearer pose than a frame of a film.** Two of the three film moments were unreadable as stills (a hand behind a thigh, a foot seen from the front). Every hand and foot is
+  seen by itself against the ground; a foot from the side or on its heel, never as a stump; a fist from the front with its fingers.
+- **Hair and beard are one shape** from the cap to the chin. Two pieces leave slivers at the ear when the head turns.
+- **A rope or belt is a round limb along the part of the waist that is seen**, not a hull of two rings (that becomes a disc when he leans).
+- **Look at 1000 px, at 130 px and at 55 px.** At 55 px only the teeth, the brows, the eyes and the hands are left: they have to tell it alone.
+- **Not solved**: this is drawn anew for every still. As a costume that moves it needs the head's parts on bones, the jaw, brows and lids as channels, and a check of its weight.
