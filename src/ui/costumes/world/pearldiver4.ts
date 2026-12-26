@@ -3,7 +3,7 @@
 // It is his. It is too big for anyone, and it is his.
 import { Lathe, View, fill, inside, line, mass, oval, poly, shift, type Tone } from '../../costume3d';
 import { HEAD, acting, mouthAt, type Costume, type Play, type Pose } from '../kit/build';
-import { Body3, GROUND, armsOf, hopTimes, kick, put, trunkOf, type Foot, type Hold, type Hop, type Plan, type Put } from '../kit/body3';
+import { Body3, GROUND, armsOf, grip, hopTimes, kick, put, trunkOf, type Foot, type Hold, type Hop, type Plan, type Put } from '../kit/body3';
 import { arrive } from '../../rig/act';
 import { Dust } from '../kit/dust';
 import { Dangle } from '../kit/dangle';
@@ -84,8 +84,8 @@ const along = (W: V3[], t: number): number => { let k = 0; while (k < W.length -
 const rolled = (t: number): number => along(WAY, t);
 /** We go along with him while he runs, so it ends where it began: where the pearl is in the picture. */
 const SEEN: V3[] = [[6.37, 17, 382], [6.52, 56, 170], [6.9, 78, 0], [7.8, 14, -120], [9.1, -118, 0], [LOOP, -118, 0]], XS = (t: number) => (t < 6.37 ? rolled(t) : along(SEEN, t));
-/** The camera steps back as he goes up, and comes near again when he is down. */
-const cam = (t: number) => ({ zoom: 1 - 0.17 * soft((t - 5.45) / 0.75) * (1 - soft((t - 8.9) / 0.9)), about: [-75, 240] as [number, number] });
+/** The camera steps back as he falls, so all of him lying down is in the picture, and comes near again at the end. */
+const cam = (t: number) => ({ zoom: 1 - 0.17 * soft((t - 3.62) / 0.95) * (1 - soft((t - 8.9) / 0.9)), about: [-75, 240] as [number, number] });
 /** He jumps as it comes and lands on it; how much of it he is carried by (0 on the floor, 1 on top); he slides down again. */
 const JUMP: Hop = { at: 5.61, down: 0.15, deep: 28, toes: 58, air: 0.52, high: 192, rise: 2 * R, tuck: 0.9, land: 15, first: 0 }, { off: OFF, on: ON } = hopTimes(JUMP), DOWN = 9.21, DOWNIN = 0.5;
 const aboard = (t: number) => (t < OFF ? 0 : t < ON ? (t - OFF) / JUMP.air : 1 - arrive((t - DOWN) / DOWNIN, 'soft'));
@@ -150,7 +150,7 @@ const BEATS: Play['beats'] = [
   // (down first, then with both legs; it only creaks, and he sags)
   all(1.5, 0.28, { ...M.load, hp: 22, hr: 6, hh: 0 }), all(1.84, 0.26, { ...M.heave, ...HEAVE }), all(2.36, 0.3, { ...M.sag, hp: 22, hr: 9, hh: 2 }),
   // (deeper, and again, until it gives and there is nothing behind him any more)
-  all(2.72, 0.32, { ...M.deep, hp: 26, hr: 4, hh: 2 }), all(3.1, 0.3, { ...M.heave, ...HEAVE }), all(4.02, 0.12, { hold0: 0 }), all(3.46, 0.36, trunkOf(M.fall)), all(3.45, 0.2, armsOf(M.flail, 1)), all(3.62, 0.16, armsOf(POSES.lie, 0)), all(3.5, 0.24, { hy: 48, hr: -34, hp: -8 }),
+  all(2.72, 0.32, { ...M.deep, hp: 26, hr: 4, hh: 2 }), all(3.1, 0.3, { ...M.heave, ...HEAVE }), all(4.02, 0.12, { hold0: 0 }), all(3.46, 0.36, trunkOf(M.fall)), all(3.42, 0.08, grip(1, 'open')), all(3.45, 0.2, armsOf(M.flail, 1)), all(3.62, 0.16, armsOf(POSES.lie, 0)), all(3.5, 0.24, { hy: 48, hr: -34, hp: -8 }),
   // (seat, back, head; his legs go on up and drop, one after the other)
   all(3.72, 0.2, { ...trunkOf(POSES.lie), px: 44, hx: -4 }), all(3.76, 0.2, { hy: 50, hr: -90, hh: -13, hp: 0 }), ...freed(3.58, 0.3, M.legsup), all(3.78, 0.18, armsOf(POSES.lie, 1), P), all(4.0, 0.12, { hh: -18 }), all(4.12, 0.12, { hh: -12.5 }), all(4.06, 0.22, { ok0: 0 }), all(4.14, 0.24, { ok1: 0 }),
   // (he hears it come, looks up past his own brow, and is on his feet)
