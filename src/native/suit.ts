@@ -8,21 +8,24 @@ export interface SuitShown {
   move(rect: Rect): void;
   /** Drawn or not (under a sheet, off screen), kept either way. */
   see(on: boolean): void;
+  /** Plays (from the moment shown) or holds its best still moment: on a page of cards only the one in view plays. */
+  play(on: boolean): void;
   /** Its own work per frame since the last ask (ms). */
   stat(): Promise<{ frames?: number; avg?: number; worst?: number }>;
   hide(): void;
 }
 
 /** Plays the costume file `src` (a .suit under the app's files) in `rect`; null where the phone cannot. */
-export async function showSuit(src: string, rect: Rect, o: { paper?: boolean; t0?: number } = {}): Promise<(SuitShown & { info: { ms: number; parts: number; points: number; seconds: number; opening: number; kb: number; mb: number } }) | null> {
+export async function showSuit(src: string, rect: Rect, o: { paper?: boolean; t0?: number; still?: boolean } = {}): Promise<(SuitShown & { info: { ms: number; parts: number; points: number; seconds: number; opening: number; kb: number; mb: number } }) | null> {
   if (!stageOn()) return null;
   const id = stageId(), dpr = devicePixelRatio || 1;
   try {
-    const info = await Stage.suit({ id, src, rect, dpr, paper: !!o.paper, t0: o.t0 ?? 0 });
+    const info = await Stage.suit({ id, src, rect, dpr, paper: !!o.paper, t0: o.t0 ?? 0, still: !!o.still });
     return {
       info,
       move: (r) => void Stage.suitMove({ id, rect: r, dpr }).catch(() => {}),
       see: (on) => void Stage.suitMove({ id, dpr, on }).catch(() => {}),
+      play: (on) => void Stage.suitMove({ id, dpr, still: !on }).catch(() => {}),
       stat: () => Stage.suitStat({ id }).catch(() => ({})),
       hide: () => void Stage.suitHide({ id }).catch(() => {}),
     };
