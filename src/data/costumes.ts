@@ -23,13 +23,40 @@ export interface Costume {
   kind: CostumeKind; group: CostumeGroup; rarity: CostumeRarity;
   /** seconds: its opening (played once), its round (repeated), its best still (inside the round) */
   open: number; loop: number; still: number;
+  /** the part of its film's view it is shown by, as shares of the view [x, y, w, h]: everything it draws across its whole
+   *  film (things flying in from off stage left out), centred, a little room round it; its still picture is exactly this */
+  frame: [number, number, number, number];
   light: number | null;
   earn: { fam: EarnFam; n: number } | null;
 }
 
+// Measured on every frame of each film (all 20, 15 a second): see `frame` above.
+const FRAME: Record<string, Costume['frame']> = {
+  kurdish3: [-0.02, 0.061, 1.003, 0.802],
+  kurdishDress3: [0.024, 0.049, 0.996, 0.927],
+  kurdishGirl3: [0.08, 0.18, 0.884, 0.734],
+  kurdishBoy3: [0.029, 0.011, 0.95, 0.997],
+  falconer3: [0.005, -0.014, 0.953, 0.909],
+  horse4: [-0.02, 0.081, 1.009, 0.807],
+  camel3: [0.049, 0.067, 0.921, 0.878],
+  oryx3: [-0.02, -0.014, 1.034, 0.984],
+  pearldiver6: [0.005, 0.055, 0.946, 0.946],
+  honeycomb3: [0.024, 0.124, 0.971, 0.896],
+  moonpillow3: [0.105, 0.149, 0.89, 0.815],
+  palm3: [0.042, 0.024, 0.941, 0.921],
+  uyghur6: [0.042, 0.143, 0.778, 0.777],
+  somali6: [0.093, 0.143, 0.877, 0.752],
+  malay6: [0.0, -0.02, 0.955, 1.003],
+  fennecR: [-0.02, 0.024, 1.04, 0.996],
+  turtleE: [-0.02, 0.086, 0.952, 0.865],
+  astronomerF: [-0.001, 0.063, 1.021, 0.817],
+  elephantD: [0.049, 0.196, 0.94, 0.752],
+  hedgehogR: [0.042, 0.118, 0.941, 0.753],
+};
+
 const c = (id: string, file: string | null, paper: string, kind: CostumeKind, group: CostumeGroup, rarity: CostumeRarity,
   [open, loop, still]: [number, number, number], light: number | null, earn: Costume['earn'] = null): Costume =>
-  ({ id, file, paper, kind, group, rarity, open, loop, still, light, earn });
+  ({ id, file, paper, kind, group, rarity, open, loop, still, frame: (file && FRAME[file]) || [0, 0, 1, 1], light, earn });
 
 // Suggested prices: rare 1,200 · epic 2,000 · legendary 3,500 Light (a limited shop piece is 1,000–2,500).
 export const COSTUMES: Costume[] = [
