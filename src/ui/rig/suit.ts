@@ -10,7 +10,7 @@ const MAGIC = 0x54495553, VERSION = 2;
  *  number `step` places before (the same coordinate of the point before). */
 export interface Run { at: number; n: number; q: number; step: number }
 export interface SuitHead {
-  id: string; /** The colour behind it, and its frame: left, top, width, height in the figure's units. */ paper: string; view: [number, number, number, number];
+  id: string; /** The colour behind it (six hex digits, no #), and its frame: left, top, width, height in the figure's units. */ paper: string; view: [number, number, number, number];
   /** Seconds: how long its opening is, how long it goes round after that, and its best moment for a still picture. */ open: number; loop: number; still: number;
   /** Colours of a figure in one flat colour (./flat). */ flat?: string[];
 }

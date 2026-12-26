@@ -26,7 +26,7 @@ the packed block (zlib)  = u32 length of the head | the head, JSON | the shorts:
 the pictures, WebP one after another
 ```
 
-**Head.** `id`; `paper` (the colour behind it); `view` = left, top, width, height of its frame in the figure's units (the origin is the
+**Head.** `id`; `paper` (the colour behind it, six hex digits without the #); `view` = left, top, width, height of its frame in the figure's units (the origin is the
 figure's own); `open` and `loop` in seconds; `still` = the best moment for a picture; `flat` = colours for the moments
 he stands in one flat colour (falls out when a costume has none); `film`; `parts`, back to front; `shorts`, `bytes` = how many.
 

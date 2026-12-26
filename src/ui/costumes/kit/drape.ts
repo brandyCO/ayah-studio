@@ -14,11 +14,11 @@ import { D, mix, soft, turned, type Frame } from './frame';
 
 /** How much of the depth of the floor is seen: it is looked at from a little above. */
 const FLOOR = 0.36, STEP = 1 / 120;
-/** Three bones round a place, running over into each other like a spline: `b` counted along them (0..n). */
-const three = (name: string, b: number, n: number): Weights => {
+/** Three bones round a place, running over into each other like a spline: `b` counted along them (0..n), each `every` links on. */
+const three = (name: string, b: number, n: number, every = 1): Weights => {
   const j = Math.round(b), d = b - j, W: Record<number, number> = {};
   for (const [i, w] of [[j - 1, (0.5 - d) ** 2 / 2], [j, 0.75 - d * d], [j + 1, (0.5 + d) ** 2 / 2]]) { const k = Math.max(0, Math.min(n, i)); W[k] = (W[k] ?? 0) + w; }
-  return Object.entries(W).map(([i, w]) => [`${name}${i}`, w]);
+  return Object.entries(W).map(([i, w]) => [`${name}${+i * every}`, w]);
 };
 /** How far along the cloth (0 its root, 1 its end), and where that is held. */
 export interface Hold { u: number; to: V3 }
@@ -31,12 +31,12 @@ export interface Cloth {
 }
 export class Drape {
   private p: V3[]; private q: V3[]; private last: number | null = null; private quick: number[]; private laid: V3[] | null = null;
-  /** `n` links, `long` in all. Its picture lies straight along x from `at`; its lining's as well. `beat`: how fast it rolls over in the air (radians a second; whole turns in a round, or no two rounds are alike). */
-  constructor(readonly name: string, readonly n: number, readonly long: number, readonly at: P2, private readonly beat = 7) { this.p = Array.from({ length: n + 1 }, (_, i) => [0, i * (long / n), 0]); this.q = this.p.map((a) => [...a]); this.quick = this.p.map(() => 0); }
+  /** `n` links, `long` in all. Its picture lies straight along x from `at`; its lining's as well. `beat`: how fast it rolls over in the air (radians a second; whole turns in a round, or no two rounds are alike). `every`: only each so many of its links carries the picture (they divide `n`): half the numbers in its file. */
+  constructor(readonly name: string, readonly n: number, readonly long: number, readonly at: P2, private readonly beat = 7, private readonly every = 1) { this.p = Array.from({ length: n + 1 }, (_, i) => [0, i * (long / n), 0]); this.q = this.p.map((a) => [...a]); this.quick = this.p.map(() => 0); }
   /** Its bones, for a costume's `own`: those of its right side, those of its lining. */
-  bones(): Record<string, { on: string; at: V3 }> { return { ...Object.fromEntries(['', 'back'].flatMap((s) => this.p.map((_, i) => [`${this.name}${s}.${i}`, { on: 'world', at: [this.at[0] + (i * this.long) / this.n, this.at[1], 0] as V3 }]))), ...Object.fromEntries([0, 1, 2, 3].map((m) => [`${this.name}rim.${m}`, { on: 'world', at: [0, 0, 0] as V3 }])) }; }
+  bones(): Record<string, { on: string; at: V3 }> { return { ...Object.fromEntries(['', 'back'].flatMap((s) => this.p.flatMap((_, i) => (i % this.every ? [] : [[`${this.name}${s}.${i}`, { on: 'world', at: [this.at[0] + (i * this.long) / this.n, this.at[1], 0] as V3 }]])))), ...Object.fromEntries([0, 1, 2, 3].map((m) => [`${this.name}rim.${m}`, { on: 'world', at: [0, 0, 0] as V3 }])) }; }
   /** What a place of its picture holds to (`back`: of its lining's). */
-  on = (back = false) => (p: V3): Weights => three(`${this.name}${back ? 'back' : ''}.`, Math.max(0, Math.min(this.n, ((p[0] - this.at[0]) / this.long) * this.n)), this.n);
+  on = (back = false) => (p: V3): Weights => { const n = this.n / this.every; return three(`${this.name}${back ? 'back' : ''}.`, Math.max(0, Math.min(n, ((p[0] - this.at[0]) / this.long) * n)), n, this.every); };
   /** Where it is now (as seen), `u` along it. */
   seen(u: number): P2 { const b = Math.max(0, Math.min(this.n, u * this.n)), i = Math.min(this.n - 1, Math.floor(b)), t = b - i, [a, c] = [this.p[i], this.p[i + 1]]; return [mix(a[0], c[0], t), mix(a[1], c[1], t) + mix(a[2], c[2], t) * FLOOR]; }
   /** All of it put somewhere at once. */
@@ -55,9 +55,10 @@ export class Drape {
       for (const [s, k] of [['', soft((z + 0.26) / 0.14)], ['back', soft((0.26 - z) / 0.14)]] as const) P[`${this.name}${s}.${i}`] = mat([(b[0] - a[0]) / l, 0, 0, (y(b) - y(a)) / l, wide(i) * k, 0, 0, 0, 1], [way[i][0], y(way[i]), 0]);
     }
     // ---- where it goes out of sight round its side: a line, as high as it is there
-    let m = 0; for (let i = 1; half && i < N && m < 4; i++) {
+    let m = 0; const rim = (i: number, f: number, to: V3, x: number) => { P[`${this.name}rim.${m++}`] = mat([1, 0, 0, 0, half!(Math.min(0.94, (i + f) / N)) * mix(wide(i), wide(i + Math.sign(f)), Math.abs(f)), 0, 0, 0, 1], [x, y(way[i].map((v, q) => mix(v, to[q], Math.abs(f))) as V3), 0]); };
+    for (let i = 1; half && i < N && m < 4; i++) {
       const [a, b, c] = [way[i - 1], way[i], way[i + 1]], d = b[0] - a[0], e = c[0] - b[0]; if (d * e >= 0) continue;
-      const f = Math.max(-0.5, Math.min(0.5, (d + e) / (2 * (d - e)))), o = f < 0 ? a : c, at = b.map((x, q) => mix(x, o[q], Math.abs(f))) as V3; P[`${this.name}rim.${m++}`] = mat([1, 0, 0, 0, half((i + f) / N) * mix(wide(i), wide(i + Math.sign(f)), Math.abs(f)), 0, 0, 0, 1], [b[0] + (d * f) / 2, y(at), 0]);
+      const f = Math.max(-0.5, Math.min(0.5, (d + e) / (2 * (d - e)))); rim(i, f, f < 0 ? a : c, b[0] + (d * f) / 2);
     }
     for (; m < 4; m++) P[`${this.name}rim.${m}`] = mat([0, 0, 0, 0, 0, 0, 0, 0, 1], [0, 0, 0]);
   }

@@ -64,12 +64,12 @@ function moments(rows: Rows['rows'], back: number, things: Thing[], middles: num
   }
   return at;
 }
-/** The middle of what each bone carries, and how fine its turn is kept: a thirty-second of a unit at its furthest point. */
+/** The middle of what each bone carries, and how fine its turn is kept: a sixteenth of a unit at its furthest point (an eighth of a pixel on a phone). */
 function about(parts: Part[], bones: number) {
   const at: number[][][] = Array.from({ length: bones }, () => []);
   for (const p of parts) if (p.kind === 'skin') p.bone.forEach((b, j) => { if (p.share[j] > 0.02) { const i = Math.floor(j / 3) * 3; for (const r of [p.rest, ...(p.keys?.rest ?? [])]) at[b].push([r[i], r[i + 1], r[i + 2]]); } });
   return at.map((L) => {
     if (!L.length) return [0, 0, 0, 1 / 4096]; const c = [0, 1, 2].map((k) => { const v = L.map((q) => q[k]); return Math.round((Math.min(...v) + Math.max(...v)) / 2); });
-    return [...c, 1 / Math.ceil(Math.max(1, ...L.map((q) => Math.hypot(q[0] - c[0], q[1] - c[1], q[2] - c[2]))) * 32)];
+    return [...c, 1 / Math.ceil(Math.max(1, ...L.map((q) => Math.hypot(q[0] - c[0], q[1] - c[1], q[2] - c[2]))) * 16)];
   });
 }
