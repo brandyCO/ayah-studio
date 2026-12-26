@@ -91,7 +91,7 @@ export class Layout {
     const at = k.body.at, less = (c: number) => (thin >= 1 ? c : [24, 16, 8, 0].reduce((o, b) => (o | (Math.round(((c >>> b) & 255) * thin) << b)) >>> 0, 0)), set = (v: number, x: number, y: number, c: number) => { xy[v * 2] = x; xy[v * 2 + 1] = y; col[v] = c; };
     if (S.flat) { const c = less(C.c), h = Math.min(H, thick * 0.8); for (let i = 0; i < n; i++) { const x = p[o + i * 2], y = p[o + i * 2 + 1], a = N[i * 2], b = N[i * 2 + 1]; set(at + i, x + a * H, y + b * H, 0); set(at + n + i, x - a * h, y - b * h, c); } }
     else {
-      const sx = S.shade?.[0] ?? 4, sy = S.shade?.[1] ?? 5, sl = Math.sqrt(sx * sx + sy * sy) || 1, ux = sx / sl, uy = sy / sl, deep = sl, rim = Math.min(S.rim ?? 1.8, thick * 0.6), soft = S.soft ?? 0.5, op = S.op ?? 1, across = 0.35 * (x1 - x0) + 0.65 * (y1 - y0) || 1, [r, g, b] = k.c, [R, G, B] = k.sh;
+      const sx = S.shade?.[0] ?? 4, sy = S.shade?.[1] ?? 5, sl = Math.sqrt(sx * sx + sy * sy) || 1, ux = sx / sl, uy = sy / sl, deep = sl, rim = Math.min(S.rim ?? 1.8, thick * 0.6), soft = S.soft ?? 0.5, op = (S.op ?? 1) * thin, across = 0.35 * (x1 - x0) + 0.65 * (y1 - y0) || 1, [r, g, b] = k.c, [R, G, B] = k.sh;
       const hi = this.hi, back = this.back; for (let j = 0; j < 3; j++) { hi[j] = (C.hiC >>> (8 * j)) & 255; back[j] = (C.backC >>> (8 * j)) & 255; }
       // (its shade reaches no farther than two thirds across it: from each point to where the light comes in on the other side)
       const across1 = (x: number, y: number) => { let far = deep / 0.66; for (let i = 0, j = n - 1; i < n; j = i++) { const ax = p[o + j * 2] - x, ay = p[o + j * 2 + 1] - y, bx = p[o + i * 2] - x, by = p[o + i * 2 + 1] - y, a = ax * uy - ay * ux, e = bx * uy - by * ux; if ((a > 0) === (e > 0)) continue; const u = a / (a - e), t = -((ax + (bx - ax) * u) * ux + (ay + (by - ay) * u) * uy); if (t > 1e-4 && t < far) far = t; } return far * 0.66; };
@@ -105,8 +105,8 @@ export class Layout {
       }
     }
     if (k.edge) { const v = k.edge.at, line = S.line!; for (let i = 0; i < n; i++) { const x = p[o + i * 2], y = p[o + i * 2 + 1], nx = N[i * 2], ny = N[i * 2 + 1], e = line * (w ? w[wo + i] : 1), c = e > 0.04 ? C.edge : 0; set(v + i, x + nx * (e + H), y + ny * (e + H), 0); set(v + n + i, x + nx * Math.max(-H, e - H), y + ny * Math.max(-H, e - H), c); set(v + 2 * n + i, x - nx * H * 2, y - ny * H * 2, c); } }
-    // (the line round him is a little heavier below)
-    if (k.ink) { const v = k.ink.at; for (let i = 0; i < n; i++) { const x = p[o + i * 2], y = p[o + i * 2 + 1], nx = N[i * 2], ny = N[i * 2 + 1], e = inkW * (1 + 0.3 * Math.max(-0.4, ny)); set(v + i, x + nx * (e + H), y + ny * (e + H), 0); set(v + n + i, x + nx * (e - H), y + ny * (e - H), C.ink); } }
+    // (the line round him is a little heavier below; round something tiny it is thinner, round nothing there is none)
+    if (k.ink) { const v = k.ink.at, small = Math.min(1, thick / 2.5), W = inkW * small, ink = small < 0.05 ? 0 : C.ink; for (let i = 0; i < n; i++) { const x = p[o + i * 2], y = p[o + i * 2 + 1], nx = N[i * 2], ny = N[i * 2 + 1], e = W * (1 + 0.3 * Math.max(-0.4, ny)); set(v + i, x + nx * (e + H), y + ny * (e + H), 0); set(v + n + i, x + nx * (e - H), y + ny * (e - H), ink); } }
     if (k.cast) { const v = k.cast.at, [cx, cy] = S.cast!; for (let i = 0; i < n; i++) { const q = w ? w[wo + i] : 1, x = p[o + i * 2] + cx * q, y = p[o + i * 2 + 1] + cy * q, nx = N[i * 2] * H * 2, ny = N[i * 2 + 1] * H * 2; set(v + i, x + nx, y + ny, 0); set(v + n + i, x - nx, y - ny, C.cast); } }
   }
 }

@@ -1,21 +1,24 @@
 // The pearl diver's film in the bold look (docs/costume-body.md, "The bold look"): pearldiver5.ts gives his story and how his bones
 // move, pearldiver5Face.ts what he feels; here is what is seen of it at every moment, drawn by pearldiver5Art.ts.
-import { Cel } from '../../rig/cel';
+import { Cel, hull } from '../../rig/cel';
 import type { Clip } from '../../rig/skeleton';
 import type { Costume } from '../kit/build';
 import type { Bones } from '../kit/celBody';
 import { FaceTrack } from '../kit/celFace';
 import type { Face } from '../kit/celHead';
+import { ballShade, clouds, drops, flatOn, floorShade, hung, type Sweat } from '../kit/celScene';
 import { Frame } from '../kit/frame';
 import { SuitMover } from '../kit/mover';
-import { drawDiver, drawPearl } from './pearldiver5Art';
+import { drawDiver, drawPearl, INK } from './pearldiver5Art';
 import { BLINKS, MOOD, MOODS } from './pearldiver5Face';
-import { LOOP, pearldiver5 } from './pearldiver5';
+import { ENDS, GIVE, LOOP, ON, pearldiver5, R, STOP } from './pearldiver5';
 
 /** His bones at a moment, and the channels his head goes by. */
 export interface Seen { t: number; P: Bones; C: Record<string, number> }
 /** Something on a spring that stays behind and swings through: where it is, how fast it goes. */
 class Loose { x = 0; v = 0; constructor(private w: number, private z: number, private most: number) {} step(push: number, dt: number) { this.v += (push - this.w * this.w * this.x - 2 * this.z * this.w * this.v) * dt; this.x += this.v * dt; if (Math.abs(this.x) > this.most) { this.x = Math.sign(this.x) * this.most; this.v *= 0.5; } return this.x; } }
+/** Where it makes him sweat: the great push, and the run on top of it. */
+const SWEAT: Sweat[] = [{ from: 2.98, to: GIVE - 0.12, each: 0.17 }, { from: ON + 0.2, to: ON + 0.8, each: 0.17 }, { from: STOP + 0.05, to: STOP + 0.5, each: 0.17 }];
 const STEP = 1 / 60, D = Math.PI / 180;
 
 /** Works him out, moment after moment. */
@@ -49,7 +52,15 @@ export class Diver {
   face(): Face { const f = this.track.at(this.seen.t), q = this.sq.x; return { ...f, bx: f.bx + this.bx.x, by: f.by + this.by.x, cu: f.cu + Math.max(-1, this.cu.x), ct: f.ct + this.ct.x, sx: f.sx * (1 - q * 0.7), sy: f.sy * (1 + q) }; }
   draw(t: number): Cel {
     const { P, C } = this.at(t), H = P.head, m = new Cel(), roll = Math.atan2(H[3], H[0]) / D;
-    drawPearl(m, P.pearlB[9], P.pearlB[10], Math.atan2(P.swirlB[3], P.swirlB[0]) / D);
-    drawDiver(m, { P, head: { x: H[9], y: H[10], yaw: C.hy - 14, roll, nod: C.hp }, face: this.face(), ...this.depth(P) }, this.order); return m;
+    const B = P.pearlB, on = (b: string, y = 0, z = 0): [number, number, number] => [0, 1, 2].map((k) => P[b][9 + k] + P[b][k * 3 + 1] * y + P[b][k * 3 + 2] * z) as [number, number, number], mid: [number, number, number] = [B[9], B[10], 0];
+    m.group('behind'); floorShade(m, 'under', P); m.add('underPearl', hull(28, [flatOn(B[9], R * 0.78)]), m.groups[0].shapes[0].style);
+    drawPearl(m, B[9], B[10], Math.atan2(P.swirlB[3], P.swirlB[0]) / D);
+    for (const i of [0, 1] as const) ballShade(m, `touch${i}`, mid, R, [{ p: on(`pa${i}`, 9), off: 6, size: 17 }]);
+    ballShade(m, 'step', mid, R, [0, 1].map((i) => ({ p: on(`ft${i}`, 8, 6), off: 2, size: 20 })));
+    ballShade(m, 'lies', mid, R, [{ p: on('ribs'), off: 25, size: 40 }, { p: on('hips'), off: 22, size: 34 }, { p: on('head', -30), off: 38, size: 36 }]);
+    m.group('behind', ['#A9824F', 2]); clouds(m, 'dust', P, 0, 5);
+    drawDiver(m, { P, head: { x: H[9], y: H[10], yaw: C.hy - 14, roll, nod: C.hp }, face: this.face(), ...this.depth(P), ends: ENDS.map((e) => hung(P, e.h.bones, e.h.long)) }, this.order);
+    m.group('front', ['#A9824F', 2]); clouds(m, 'dust', P, 5, 7);
+    m.group('front', [INK, 2.2]); drops(m, ((this.seen.t % LOOP) + LOOP) % LOOP, SWEAT, { x: H[9], y: H[10], roll }); return m;
   }
 }
