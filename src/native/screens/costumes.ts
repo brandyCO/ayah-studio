@@ -6,7 +6,7 @@
 // Getting one plays its moment on the same page: its wall fills the screen and the costume plays its opening.
 // Only ONE costume ever plays at a time (slow phones; the player's test): everything else is its still picture.
 // Wearing, trying on and what others see wait for the owner's answer on whose character wears it.
-import { colN, row, type N } from '../nativeUi';
+import { colN, row, safe, type N } from '../nativeUi';
 import { Taps, alpha, bar, iconArt, iconBtn, imageArt, img, lightStarK, mix, surface, svgArt, tx, type Built, type Look, type Screen } from './base';
 import { showSuit, type SuitShown } from '../suit';
 import { stageOn } from '../stage';
@@ -30,9 +30,24 @@ const aspect = (x: Costume) => x.frame[3] / x.frame[2];
 /** Its frame laid in a box `bw` × `bh`: the frame's size there (px), where it sits, and px a unit of its film's view. */
 const fit = (x: Costume, bw: number, bh: number) => { const [, , fw, fh] = x.frame, K = Math.min(bw / fw, bh / fh); return { K, w: fw * K, h: fh * K, l: (bw - fw * K) / 2, t: (bh - fh * K) / 2 }; };
 /** Its still (a clear picture of exactly its frame) fitted in a box on its own wall. */
-const stillIn = (x: Costume, k: string, bw: number, bh: number, o: Partial<N> = {}) => {
+const stillIn = (x: Costume, k: string | null, bw: number, bh: number, o: Partial<N> = {}) => {
   const f = fit(x, bw, bh);
-  return colN({ w: bw, h: bh, bg: argb(x.paper), ...o }, colN({ abs: [f.t, null, null, f.l], w: f.w, h: f.h }, img(k, f.w, f.h)));
+  return colN({ w: bw, h: bh, bg: argb(x.paper), ...o }, colN({ abs: [f.t, null, null, f.l], w: f.w, h: f.h }, ...(k ? [img(k, f.w, f.h)] : [])));
+};
+/** The get-it moment's drawing area (the screen above its name): the character as large as where its film is busy allows
+ *  across the screen (what it draws for less than a tenth of the film may pass the screen's side, at most 6 % each side)
+ *  and its whole film allows in height, its busy part centred, the room left over mostly above it (it stands near its name).
+ *  Its view's top left (`x`, `y`) and size (`K`) inside the area, and where its frame (its still) lands. */
+const momentFit = (x: Costume, aw: number, ah: number) => {
+  const [fx, fy, fw, fh] = x.frame, [bx, bw, ww] = x.busy;
+  const K = Math.min(aw / bw, (aw * 1.12) / ww, (ah - 16) / fh), X = aw / 2 - (bx + bw / 2) * K, Y = 8 + (ah - 16 - fh * K) * 0.8 - fy * K;
+  return { K, x: X, y: Y, fl: X + fx * K, ft: Y + fy * K, fw: fw * K, fh: fh * K };
+};
+/** The moment's area height: the screen less its rarity, name, words and button below it (lines guessed from their length,
+ *  so the button never leaves the screen and nothing is left empty at its foot). */
+const momentH = (title: string, sub: string) => {
+  const lines = (t: string, px: number) => Math.max(1, Math.ceil((t.length * px) / (innerWidth - 34)));
+  return Math.max(260, innerHeight - safe().t - safe().b - (168 + lines(title, 14.6) * 36 + lines(sub, 7.2) * 21));
 };
 /** The Light star on a small dark coin, for a gold face (gold on gold vanished; an edge alone read as an empty outline). */
 const lightStarEdge = (size: number) => import('../../ui/lanternArt').then((m) =>
@@ -126,7 +141,7 @@ async function stage(tp: Taps, L: Look): Promise<Built> {
     row({ h: 40, p: [10, 12, 0, 12], gap: 8 }, rarPill(x), colN({ grow: 1 }),
       own ? pill(`✓ ${cst('cs.yours')}`, GREEN, '#ffffffff', { edge: [3, GREEN_EDGE] }) : null,
       colN({ w: 26, h: 26, r: 13, al: 'c', jc: 'c', bg: alpha(ink, 0.14) }, tx('▶', 11, ink, { wt: 900 }))),
-    stillIn(x, stillK, W, SH, { id: 'cs-stage' }));
+    stillIn(x, filmOn === x.id ? null : stillK, W, SH, { id: 'cs-stage' }));
   const info = colN({ gap: 3, p: [0, 4, 0, 4] },
     tx(name(x), 25, L.text, { wt: 900 }),
     tx(story(x), 15, L.muted, { wt: 700, lh: 20 }));
@@ -177,30 +192,34 @@ const raysArt = (z: number) => {
 
 /** It is yours, in beats: its wall fills the screen, the rays come up, the costume jumps in, its name, then the button. */
 async function momentView(tp: Taps, L: Look, x: Costume, W: number): Promise<Built> {
-  // As large as the phone allows, framed like its stage (its whole film fits): the film takes over from its still.
-  const a = aspect(x), M = Math.round(Math.min(innerWidth - 8, (innerHeight - 320) / a)), H = Math.round(M * a), f = fit(x, M, H), R = Math.round(Math.max(M, H) * 1.3);
-  const [stillK, raysK] = await Promise.all([imageArt(stillUrl(x), Math.round(f.w), Math.round(f.h)), raysArt(R)]);
+  // No card round it here: the drawing has the whole screen above its name (the area), the character as large as its film
+  // allows, and the phone's film (clear ground) takes over from the still that jumps in.
+  const title = cst('cs.isYours', { name: name(x) }), sub = cst('cs.isYoursSub');
+  const AW = innerWidth, AH = momentH(title, sub), m = momentFit(x, AW, AH), cy = m.ft + m.fh / 2, R = Math.round(Math.max(AW, m.fh) * 1.15);
+  const [stillK, raysK] = await Promise.all([imageArt(stillUrl(x), Math.round(m.fw), Math.round(m.fh)), raysArt(R)]);
   const wall = argb(x.paper), ink = darkWall(x.paper) ? '#ffffffff' : '#ff3b2600', soft = darkWall(x.paper) ? '#ddffffff' : '#cc3b2600';
-  const sparkle = (t: number, l: number, z: number, ad: number) => tx('✦', z, '#ddffffff', { abs: [t, null, null, l], anim: 'in', ad, k: `sp${x.id}${Math.round(t)}-${Math.round(l)}` });
-  // All of it in the pinned top, like the stage, painted with its wall to the screen's foot: on a repaint of the same
-  // screen the phone keeps a top left out and the page's own colour (the stage page showed above a dark moment on
-  // Android), and the film's box is laid in the screen's own coordinates there.
+  const sparkle = (fx: number, fy: number, z: number, ad: number) => {
+    const l = Math.max(6, Math.min(AW - z - 6, m.fl + m.fw * fx)), t = Math.max(6, Math.min(AH - z - 6, m.ft + m.fh * fy));
+    return tx('✦', z, '#ddffffff', { abs: [t, null, null, l], anim: 'in', ad, k: `sp${x.id}${Math.round(t)}-${Math.round(l)}` });
+  };
+  // All of it in the pinned top, painted with its wall to the screen's foot: on a repaint of the same screen the phone
+  // keeps a top left out and the page's own colour (the stage page showed above a dark moment on Android), and the film's
+  // box is laid in the screen's own coordinates there.
   return {
     bg: wall, enter: 'fade', body: colN({ h: 1, bg: wall }),
-    top: colN({ bg: wall, al: 'c', jc: 'c', gap: 12, p: [24, 16, 28, 16], minH: innerHeight },
-      rarPill(x, { anim: 'drop', k: `mr-${x.id}` }),
-      colN({ w: M, h: H },
-        colN({ abs: [(H - R) / 2, null, null, (M - R) / 2], w: R, h: R, anim: 'fade', ad: 0.1, k: `ry-${x.id}` }, img(raysK, R, R)),
-        // The costume jumps up from its floor; the phone's film (clear ground) takes over from this still.
-        colN({ id: 'cs-stage', abs: [0, null, null, 0], w: M, h: H },
-          // Gone once the film plays over it (the film has no paper here, so the still would show through as it moves).
-          colN({ abs: [f.t, null, null, f.l], w: f.w, h: f.h, anim: 'tipu', ad: 0.3, k: `mj-${x.id}` }, ...(filmOn === x.id ? [] : [img(stillK, f.w, f.h)]))),
-        sparkle(H * 0.04, M * 0.08, 24, 0.75), sparkle(H * 0.1, M * 0.86, 18, 0.9), sparkle(H * 0.8, M * 0.04, 16, 1.05), sparkle(H * 0.84, M * 0.9, 22, 0.85)),
-      tx(cst('cs.isYours', { name: name(x) }), 28, ink, { wt: 900, ta: 'c', anim: 'in', ad: 0.85, k: `mt-${x.id}` }),
-      tx(cst('cs.isYoursSub'), 15.5, soft, { wt: 700, ta: 'c', lh: 21, anim: 'in', ad: 1.0, k: `ms-${x.id}` }),
-      colN({ h: 4 }),
-      colN({ w: W, anim: 'up_in', ad: 1.3, k: `mc-${x.id}` },
-        btn(tx(cst('cs.continue'), 17, '#ffffffff', { wt: 900 }), tp.on(() => { haptic(6); moment = false; restart = false; scr?.paint(); }), '#ff3b2600', '#ff1f1400', { w: W, label: cst('cs.continue') }))),
+    top: colN({ bg: wall, minH: innerHeight, p: [safe().t, 0, 0, 0] },
+      colN({ id: 'cs-stage', w: AW, h: AH, clip: true },
+        colN({ abs: [cy - R / 2, null, null, AW / 2 - R / 2], w: R, h: R, anim: 'fade', ad: 0.1, k: `ry-${x.id}` }, img(raysK, R, R)),
+        // Gone once the film plays over it (the film has no paper, so the still would show through as it moves).
+        colN({ abs: [m.ft, null, null, m.fl], w: m.fw, h: m.fh, anim: 'tipu', ad: 0.3, k: `mj-${x.id}` }, ...(filmOn === x.id ? [] : [img(stillK, m.fw, m.fh)])),
+        sparkle(0.02, 0.1, 24, 0.75), sparkle(0.9, 0.16, 18, 0.9), sparkle(-0.02, 0.78, 16, 1.05), sparkle(0.94, 0.82, 22, 0.85)),
+      colN({ al: 'c', gap: 12, p: [2, 16, 28 + safe().b, 16] },
+        rarPill(x, { anim: 'drop', ad: 0.6, k: `mr-${x.id}` }),
+        tx(title, 28, ink, { wt: 900, ta: 'c', anim: 'in', ad: 0.85, k: `mt-${x.id}` }),
+        tx(sub, 15.5, soft, { wt: 700, ta: 'c', lh: 21, anim: 'in', ad: 1.0, k: `ms-${x.id}` }),
+        colN({ h: 4 }),
+        colN({ w: W, anim: 'up_in', ad: 1.3, k: `mc-${x.id}` },
+          btn(tx(cst('cs.continue'), 17, '#ffffffff', { wt: 900 }), tp.on(() => { haptic(6); moment = false; restart = false; drop(); scr?.paint(); }), '#ff3b2600', '#ff1f1400', { w: W, label: cst('cs.continue') })))),
   };
 }
 
@@ -208,7 +227,7 @@ async function momentView(tp: Taps, L: Look, x: Costume, W: number): Promise<Bui
 function take(x: Costume) {
   if (!getCostume(x)) return;
   haptic(18);
-  confirm = false; moment = true; restart = false; momentAt = Date.now();
+  confirm = false; moment = true; restart = false; momentAt = Date.now(); drop();
   window.dispatchEvent(new Event('light-changed'));
   scr?.paint();
 }
@@ -222,17 +241,20 @@ let suit: SuitShown | null = null, suitFor = '', gen = 0, restart = false, lastL
 /** The costume whose film plays in the moment (its still under it is left out). */
 let filmOn = '';
 const drop = () => { gen++; suit?.hide(); suit = null; suitFor = ''; filmOn = ''; };
-function replay() { restart = true; drop(); place(lastLaid); }
+function replay() { restart = true; drop(); scr?.paint(); place(lastLaid); }
+/** Where its view goes for a laid box: on the stage its frame fills the box (as its still does); in the moment the area's fit. */
+function rectFor(x: Costume, r: [number, number, number, number]) {
+  if (moment) { const m = momentFit(x, r[2], r[3]); return { x: r[0] + m.x, y: r[1] + m.y, w: m.K, h: m.K }; }
+  const f = fit(x, r[2], r[3]); return { x: r[0] + f.l - x.frame[0] * f.K, y: r[1] + f.t - x.frame[1] * f.K, w: f.K, h: f.K };
+}
 function place(laid: Record<string, [number, number, number, number]>) {
   lastLaid = laid;
   const r = page === 'costume' ? laid['cs-stage'] : undefined;
   const x = current();
   if (!r || r[2] <= 0 || stillOn(x)) { drop(); return; }
-  // Its view laid so that its frame fills the box exactly (as its still does), drawn only inside the box: on the stage
-  // the box sits in the pinned top, so it never scrolls; in the moment the band across the screen (things that fly in
-  // come from the screen's edge).
-  const f = fit(x, r[2], r[3]), rect = { x: r[0] + f.l - x.frame[0] * f.K, y: r[1] + f.t - x.frame[1] * f.K, w: f.K, h: f.K };
-  const clip = moment ? { x: 0, y: r[1], w: innerWidth, h: r[3] } : { x: r[0], y: r[1], w: r[2], h: r[3] };
+  // Drawn only inside its box: on the stage the box sits in the pinned top, so it never scrolls, and the film has no paper,
+  // so the card's own rounded wall shows round it; in the moment the box is the whole screen above the name.
+  const rect = rectFor(x, r), clip = { x: r[0], y: r[1], w: r[2], h: r[3] };
   const want = `${x.id}:${moment ? 'm' : 's'}:${restart ? 'r' : ''}`;
   if (suit && suitFor === want) { suit.move(rect); return; }
   if (suitFor === want) return; // starting
@@ -244,22 +266,22 @@ function place(laid: Record<string, [number, number, number, number]>) {
     if (my !== gen) return;
     // From its still (the film takes over without a jump), or from the start when asked again.
     const t0 = restart && !moment ? 0 : x.still;
-    void showSuit(suitUrl(x), rect, { paper: !moment, t0, clip }).then((s) => {
+    void showSuit(suitUrl(x), rect, { paper: false, t0, clip }).then((s) => {
       if (my !== gen) { s?.hide(); return; }
       if (!s) { failed = x.id; suitFor = ''; scr?.paint(); return; }
       suit = s;
-      if (moment) setTimeout(() => { if (my === gen && moment) { filmOn = x.id; scr?.paint(); } }, 200);
+      setTimeout(() => { if (my === gen) { filmOn = x.id; scr?.paint(); } }, 150);
       // For the emulator check: what the playing costume costs (its own work per frame, its memory).
       (globalThis as Record<string, unknown>).__costume = { id: x.id, info: s.info, stat: () => s.stat() };
       const now = lastLaid['cs-stage'];
-      if (now && (now[0] !== r[0] || now[1] !== r[1])) { const g = fit(x, now[2], now[3]); s.move({ x: now[0] + g.l - x.frame[0] * g.K, y: now[1] + g.t - x.frame[1] * g.K, w: g.K, h: g.K }); }
+      if (now && (now[0] !== r[0] || now[1] !== r[1])) s.move(rectFor(x, now));
     });
   }, wait);
 }
 
 export function mount(root: HTMLElement, at?: string): () => void {
   page = at ?? 'costumes';
-  moment = false; confirm = false; restart = false; failed = ''; born = Date.now();
+  moment = false; confirm = false; restart = false; failed = ''; filmOn = ''; born = Date.now();
   const s = surface(page === 'costume' ? 'costume' : 'costumes', root, page === 'costume' ? stage : collection, ['light-changed', 'theme-changed', 'journey-changed']);
   scr = s;
   s.onLaid(place);

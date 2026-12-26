@@ -26,11 +26,22 @@ export interface Costume {
   /** the part of its film's view it is shown by, as shares of the view [x, y, w, h]: everything it draws across its whole
    *  film (things flying in from off stage left out), centred, a little room round it; its still picture is exactly this */
   frame: [number, number, number, number];
+  /** Across the view, where its film is busy: [left, width] of what is drawn in at least 10 % of its pictures, then the width
+   *  drawn in at least 3 %. In the get-it moment, with no card round it, the character is as large as these allow; what flies
+   *  wider for a moment meets the screen's own edge. */
+  busy: [number, number, number];
   light: number | null;
   earn: { fam: EarnFam; n: number } | null;
 }
 
 // Measured on every frame of each film (all 20, 15 a second): see `frame` above.
+const BUSY: Record<string, Costume['busy']> = {
+  kurdish3: [0.084, 0.87, 0.97], kurdishDress3: [0.034, 0.889, 0.976], kurdishGirl3: [0.109, 0.714, 0.857], kurdishBoy3: [0.202, 0.564, 0.726],
+  falconer3: [0.096, 0.701, 0.839], horse4: [0.065, 0.895, 0.989], camel3: [0.078, 0.826, 0.851], oryx3: [0.178, 0.645, 0.914],
+  pearldiver6: [0.071, 0.814, 0.92], honeycomb3: [0.109, 0.839, 0.914], moonpillow3: [0.165, 0.764, 0.832], palm3: [0.14, 0.82, 0.839],
+  uyghur6: [0.084, 0.682, 0.726], somali6: [0.109, 0.808, 0.851], malay6: [0.04, 0.795, 0.851], fennecR: [-0.01, 1.02, 1.02],
+  turtleE: [0.003, 0.876, 0.932], astronomerF: [0.021, 0.989, 0.989], elephantD: [0.084, 0.764, 0.857], hedgehogR: [0.052, 0.851, 0.889],
+};
 const FRAME: Record<string, Costume['frame']> = {
   kurdish3: [-0.02, 0.061, 1.003, 0.802],
   kurdishDress3: [0.024, 0.049, 0.996, 0.927],
@@ -56,7 +67,7 @@ const FRAME: Record<string, Costume['frame']> = {
 
 const c = (id: string, file: string | null, paper: string, kind: CostumeKind, group: CostumeGroup, rarity: CostumeRarity,
   [open, loop, still]: [number, number, number], light: number | null, earn: Costume['earn'] = null): Costume =>
-  ({ id, file, paper, kind, group, rarity, open, loop, still, frame: (file && FRAME[file]) || [0, 0, 1, 1], light, earn });
+  ({ id, file, paper, kind, group, rarity, open, loop, still, frame: (file && FRAME[file]) || [0, 0, 1, 1], busy: (file && BUSY[file]) || [0, 1, 1], light, earn });
 
 // Suggested prices: rare 1,200 · epic 2,000 · legendary 3,500 Light (a limited shop piece is 1,000–2,500).
 export const COSTUMES: Costume[] = [
