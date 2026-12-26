@@ -556,3 +556,10 @@ dialog.hc-open::backdrop { background: rgba(10,8,30,.78); }
 @media (prefers-reduced-motion: reduce) { .cc-flow.map .cc-flow-i, .cc-flow.map .cc-flow-a { animation: cc-fade .3s both; animation-delay: 0s !important; } }
 @keyframes cc-fade { from { opacity: 0; } }
 .cc-flow-a { justify-self: center; font-style: normal; font-weight: 900; color: #ffc800; font-size: 20px; line-height: 1; }
+/* "You're acing this!" (jump-ahead offer after a strong run) */
+.cl-jump { padding-top: 12vh; }
+.cl-jump-t { margin: 0; font: 900 20px var(--ui-round); text-align: center; }
+.cl-btn.cl-btn-alt { background: var(--card); color: var(--text); box-shadow: 0 4px 0 var(--line); border: 2px solid var(--line); margin-top: 10px; }
+.cl-next { display: flex; flex-direction: column; gap: 4px; width: 100%; max-width: 420px; padding: 12px 16px; border: 2px solid var(--line, #e5e5e5); border-radius: 16px; background: var(--card, #fff); }
+.cl-next b { color: #1899d6; font-size: 13px; font-weight: 900; letter-spacing: .6px; text-transform: uppercase; }
+.cl-next span { font-size: 16px; font-weight: 800; }

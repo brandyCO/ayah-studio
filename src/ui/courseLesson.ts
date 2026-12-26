@@ -118,12 +118,14 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
     const tile = (cls: string, head: string, v: string) => h('div', { class: `cl-tile ${cls}` }, h('b', {}, head), h('span', {}, v));
     stage.replaceChildren(h('section', { class: `cl-end${e.pass ? '' : ' fail'}` }, me,
       h('h2', { class: 'cl-end-t' }, e.title), h('p', { class: 'cl-end-s' }, e.sub),
-      h('div', { class: 'cl-tiles' }, tile('xp', ct('c.xp'), `+${e.xp}`), tile('time', t('morning.time'), e.time),
-        tile(e.flawless ? 'xp' : 'acc', ct('c.accuracy'), e.flawless ? ct('c.perfect') : `${e.acc}%`)),
+      h('div', { class: 'cl-tiles' }, tile('xp', ct('c.tTotal'), `+${e.xp}`),
+        tile(e.flawless ? 'xp' : 'acc', e.flawless ? ct('c.perfect').replace(/[!！]$/, '') : e.acc >= 90 ? ct('c.tAmazing') : e.acc >= 75 ? ct('c.tGreat') : e.acc >= 60 ? ct('c.tGood') : ct('c.accuracy'), `${e.flawless ? 100 : e.acc}%`),
+        tile('time', ct('c.tTime'), e.time)),
       e.boost ? h('p', { class: 'cl-light' }, `2× ${e.boost}`) : '',
       e.light ? h('p', { class: 'cl-light' }, ct('c.lightWon', { n: e.light })) : '',
       e.bonus ? h('p', { class: 'cl-bonus' }, ct('c.perfectBonus', { n: e.bonus })) : '',
       ...(e.best ?? []).map((b) => h('p', { class: 'cl-best' }, '★ ', b)),
+      e.pass && e.next && !e.review?.length ? h('div', { class: 'cl-next' }, h('b', {}, ct('c.upNext')), h('span', {}, e.next)) : '',
       e.review?.length ? h('div', { class: 'cl-review' }, h('b', { class: 'cc-kicker' }, ct('c.toReview')), ...e.review.map((l) => h('div', { class: 'cc-echo' },
         h('span', { class: 'cc-ar cc-ar-mid', lang: 'ar', dir: 'rtl' }, l.s),
         l.play ? h('button', { class: 'cc-play', type: 'button', 'aria-label': ct('c.play'), onclick: l.play }, h('span', { 'aria-hidden': 'true' }, '▶')) : ''))) : ''));
@@ -137,6 +139,16 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
     stage.querySelectorAll<HTMLElement>('.cl-tile span').forEach((el, k) => countUp(el, 300 + k * 120));
     foot.replaceChildren(h('button', { class: 'cl-btn', type: 'button', onclick: () => { run.endGo(); if (run.endPage === 1 && page2) { page2(); page2 = null; } } }, ct('c.continue')));
     void import('./actor').then(({ actor }) => { const a = actor('cl-end-a'); if (a) { me.append(a.el); if (e.pass) setTimeout(() => void import('./charStates').then(({ charState }) => charState(a, 'big', { ms: 2400 })), 250); } });
+  }
+
+  // "You're acing this!" after a strong run: Take the test / Not right now (the test decides, nothing opens without it)
+  let jumpShown = false;
+  function showJump() {
+    jumpShown = true;
+    stage.replaceChildren(h('section', { class: 'cl-end cl-jump' }, h('h2', { class: 'cl-end-t' }, ct('c.acing')),
+      h('p', { class: 'cl-jump-t' }, run.end?.jump ?? ''), h('p', { class: 'cl-end-s' }, ct('c.acingSub'))));
+    foot.replaceChildren(h('button', { class: 'cl-btn', type: 'button', onclick: () => run.endGo(true) }, ct('c.jumpGo')),
+      h('button', { class: 'cl-btn cl-btn-alt', type: 'button', onclick: () => run.endGo(false) }, ct('c.notRightNow')));
   }
 
   const optBtn = (o: Opt, cls: string, onclick?: () => void) => h('button', {
@@ -172,7 +184,7 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
     if (run.sheet?.ok && run.cheer && run.cheers !== cheersSeen) { barEl.classList.remove('boom'); void barEl.offsetWidth; barEl.classList.add('boom'); }
     showWait(); showOpts();
     if (run.done) { stage.replaceChildren(); foot.replaceChildren(); return; }
-    if (run.end) { if (!endShown) showEnd(); else if (run.endPage === 2 && !goalsShown) showGoals(); return; }
+    if (run.end) { if (!endShown) showEnd(); else if (run.endPage === 2 && !goalsShown) showGoals(); else if (run.endPage === 3 && !jumpShown) showJump(); return; }
     if (run.out) {
       if (!outShown) { stage.replaceChildren(lampsOut({ resume: () => run.resume(), back: true })); foot.replaceChildren(); outShown = true; }
       return;

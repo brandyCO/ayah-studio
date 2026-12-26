@@ -38,7 +38,7 @@ import { sfx, warmSounds } from './sfx';
 import { mark } from '../usage';
 import { sayLines, sayText, voicedOf, stopVoice, voiceOf } from '../data/courseVoice';
 import { sheetFor } from '../data/quranSheets';
-import { BAND_MAX, bandOf, hasMethod, knownByHeart, loadMethodL10n, methodOf, METHOD_NOS, METHOD_PLAN, planAt, planNext, planOf, rememberPlanLen, setKnownByHeart, type PlanLesson } from '../data/hadithMethod';
+import { BAND_MAX, bandOf, hasMethod, knownByHeart, methodCoins, loadMethodL10n, methodOf, METHOD_NOS, METHOD_PLAN, planAt, planNext, planOf, rememberPlanLen, setKnownByHeart, type PlanLesson } from '../data/hadithMethod';
 import { fmtN, isExercise, MAX_EX, memoLines, methodBossLesson, methodLesson, methodUse, noteMethodUse, openOther, placeIn, type MethodCtx } from './methodCards';
 import { keepTry, sheetCards, sheetHadiths, sheetRanges, tryAsked, type SheetCtx } from './quranSheet';
 import { hadithDetail, hadithLang } from '../data/hadith';
@@ -931,7 +931,7 @@ export class LessonRun {
   /** the cast member keeping the learner company this lesson */
   cast: CastId = 'huda';
   private endDone: (() => void) | null = null;
-  /** 0: the stats; 1: what goes with it (Try it today, the league), on a screen of its own so neither scrolls */
+  /** 0: the stats; 1: what goes with it (Try it today, the league), on a screen of its own so neither scrolls; 2: today's goals; 3: the jump-ahead offer */
   endPage = 0;
   /** the goal bars' choice: open the goal chest now (else it waits on Goals) */
   chestGo = false;
@@ -1554,7 +1554,8 @@ export class LessonRun {
     const [rm] = pickMessages('n', [Date.now() + 864e5]);
     void remindUsual(ct(rm.t as never), ct(rm.b as never), `#/learn/c/${c}`, rm.id);
     claimGoal(`co:${c}:${unitId}:${step}`, light);
-    const shown = this.showEnd({ title: step >= UNIT_ROUNDS ? ct('c.unitDone') : ends?.title ?? ct('c.done'), sub: ends?.sub ?? unitTitle(u, units.indexOf(u)), xp, boost, acc, time: clock(ms), flawless, pass: true, bonus: (flawless ? PERFECT_LIGHT : 0) + this.hardRight * HARD_LIGHT, light, quest: questToday()?.text, review: this.reviewLines(), best: personalBest(c, ms, this.topCombo, this.asked), ...(combo ? { combo: { n: this.topCombo, xp: combo } } : {}) });
+    const next = nextUp(c, unitId, units);
+    const shown = this.showEnd({ next, title: step >= UNIT_ROUNDS ? ct('c.unitDone') : ends?.title ?? ct('c.done'), sub: ends?.sub ?? unitTitle(u, units.indexOf(u)), xp, boost, acc, time: clock(ms), flawless, pass: true, bonus: (flawless ? PERFECT_LIGHT : 0) + this.hardRight * HARD_LIGHT, light, quest: questToday()?.text, review: this.reviewLines(), best: personalBest(c, ms, this.topCombo, this.asked), ...(combo ? { combo: { n: this.topCombo, xp: combo } } : {}) });
     void rkP.then((rk) => {
       const league = !rk.l ? undefined : rk.l.to < rk.l.from ? ct('c.leagueUp', { n: rk.l.to }) : rk.l.next && rk.l.next.n <= 60 ? ct('c.leagueNext', { n: rk.l.next.n, name: rk.l.next.name }) : undefined;
       if (!this.end || (!league && !rk.q)) return;
@@ -1581,6 +1582,9 @@ export class LessonRun {
     }
     if (!big) await streakAfter();
     await this.afterGoals();
+    // "You're acing this!" (Duolingo's jump offer, Marwan 24 Dec): after a strong run, one calm page offers the test that
+    // skips ahead. It never opens a unit by itself (units unlock early only by passing that test, Marwan 2 Dec).
+    if (await this.jumpOffer(acc)) return;
     // the path chest this lesson made ready opens on the path itself, after its live moment (path-upgrade, courseModel.ts)
     if (step < 4 * ROUNDS && roundsDone(c, unitId) >= 4 * ROUNDS && roundsDone(c, `ch-${unitId}`) === 0)
       dispatchEvent(new CustomEvent('course-path-return', { detail: { c, chests: [`ch-${unitId}`] } }));
@@ -1590,6 +1594,21 @@ export class LessonRun {
     // a lesson with no mistake, and never in the same moment as the reminders ask
     void import('./nudges').then((m) => m.afterGoodMoment());
     if (flawless || step >= UNIT_ROUNDS) void import('./review').then((m) => m.afterGreatMoment());
+  }
+  /** The jump-ahead offer after a strong run (3 lessons in a row at 90 % or more in this course): the next level's first
+   *  unit, else the unit two ahead in this level, when it is still locked; once per target. True when the learner took it. */
+  private async jumpOffer(acc: number): Promise<boolean> {
+    const { c, unitId } = this.p;
+    const target = await jumpTarget(c, unitId, acc);
+    if (!target || !this.end) return false;
+    this.end = { ...this.end, jump: target.label };
+    this.endPage = 3; this.chestGo = false; this.emit();
+    await new Promise<void>((r) => { this.endDone = r; });
+    if (!this.chestGo) return false;
+    mark('ev:jump-offer-go');
+    this.done = true; this.emit();
+    location.hash = `#/learn/c/${c}/${target.u}/here`;
+    return true;
   }
   /** What this lesson asked, kept so the next lessons ask something else (rule 7). */
   private noteSeen() {
@@ -1710,9 +1729,42 @@ function speakText(it: Items, i: number, turn = 0, last?: string): { s: string; 
 }
 const SPEAK_OFF = 'courseNoSpeak';
 const speakOff = () => { try { return Number(localStorage.getItem(SPEAK_OFF) || 0) > Date.now(); } catch { return false; } };
+/** A strong run in a row per course (lessons at 90 % or more); 3 earns the jump-ahead offer. */
+const STRONG_KEY = 'courseStrong', OFFERED_KEY = 'courseJumpOffered', STRONG_RUN = 3;
+const readJson = (k: string): Record<string, number> => { try { return JSON.parse(localStorage.getItem(k) || '{}') as Record<string, number>; } catch { return {}; } };
+export async function jumpTarget(c: CourseId, unitId: string, acc: number): Promise<{ u: string; label: string } | null> {
+  const st = readJson(STRONG_KEY), n = acc >= 90 ? (st[c] ?? 0) + 1 : 0;
+  st[c] = n; try { localStorage.setItem(STRONG_KEY, JSON.stringify(st)); } catch { /* private */ }
+  if (n < STRONG_RUN) return null;
+  const map = await courseMap(c).catch(() => null);
+  if (!map) return null;
+  const lv = map.levels.findIndex((l) => l.units.some((x) => x.id === unitId));
+  if (lv < 0) return null;
+  const inLv = map.levels[lv].units, at = inLv.findIndex((x) => x.id === unitId);
+  const next = map.levels[lv + 1]?.units[0];
+  const pick = next ? { u: next, label: ct('c.jumpLevel', { n: lv + 2 }) } : inLv[at + 2] ? { u: inLv[at + 2], label: ct('c.jumpUnit', { t: unitTitle(inLv[at + 2], map.levels.flatMap((l) => l.units).indexOf(inLv[at + 2])) }) } : null;
+  const off = readJson(OFFERED_KEY);
+  if (!pick || roundsDone(c, pick.u.id) > 0 || off[`${c}:${pick.u.id}`]) return null;
+  off[`${c}:${pick.u.id}`] = Date.now(); st[c] = 0;
+  try { localStorage.setItem(OFFERED_KEY, JSON.stringify(off)); localStorage.setItem(STRONG_KEY, JSON.stringify(st)); } catch { /* private */ }
+  return { u: pick.u.id, label: pick.label };
+}
 const levelName = (lv: number) => `${ct('c.level', { n: lv + 1 })} · ${ct((['c.lv1', 'c.lv2', 'c.lv3', 'c.lv4', 'c.lv5'] as CourseKey[])[lv] ?? 'c.lv5')}`;
 export interface GoalBar { id: string; label: string; from: number; done: number; target: number; moved: boolean; met: boolean; light: number }
-export interface LessonEnd { /** today's goals after the lesson (page 2) and the chest of one it met */ goals?: GoalBar[]; chest?: GoalBar; /** the Light this lesson gave */ light?: number; title: string; sub: string; xp: number; /** the boost hour this lesson's XP was doubled in ("Maghrib boost") */ boost?: string; acc: number; time: string; flawless: boolean; pass: boolean; /** a perfect lesson's extra Light */ bonus?: number; legend?: boolean; /** today's "Try it today" */ quest?: string; /** where the XP leaves you in the league, and the week's lessons quest */ league?: string; /** the league rows around me after this lesson */ near?: { n: number; name: string; score: number; me: boolean }[]; wquest?: { done: number; target: number }; /** personal bests, only when true ("Your fastest lesson") */ best?: string[]; /** the combo bonus: the best run in a row and its XP */ combo?: { n: number; xp: number }; /** the lines missed in this lesson, to look at once more (≤ 2) */ review?: { s: string; play?: () => void }[] }
+export interface LessonEnd { /** today's goals after the lesson (page 2) and the chest of one it met */ goals?: GoalBar[]; chest?: GoalBar; /** the Light this lesson gave */ light?: number; title: string; sub: string; xp: number; /** the boost hour this lesson's XP was doubled in ("Maghrib boost") */ boost?: string; acc: number; time: string; flawless: boolean; pass: boolean; /** a perfect lesson's extra Light */ bonus?: number; legend?: boolean; /** today's "Try it today" */ quest?: string; /** where the XP leaves you in the league, and the week's lessons quest */ league?: string; /** the league rows around me after this lesson */ near?: { n: number; name: string; score: number; me: boolean }[]; wquest?: { done: number; target: number }; /** personal bests, only when true ("Your fastest lesson") */ best?: string[]; /** the combo bonus: the best run in a row and its XP */ combo?: { n: number; xp: number }; /** the lines missed in this lesson, to look at once more (≤ 2) */ review?: { s: string; play?: () => void }[]; /** after a strong run: what the test would skip to (page 3, "You're acing this!") */ jump?: string; /** the lesson the path opens next ("Up next") */ next?: string }
+/** The lesson the path opens next, for the end screen's "Up next": the next lesson of this unit, else the next unit. */
+function nextUp(c: CourseId, unitId: string, units: Unit[]): string | undefined {
+  const i = units.findIndex((x) => x.id === unitId), u = units[i];
+  if (!u) return undefined;
+  const done = roundsDone(c, unitId);
+  if (done <= UNIT_ROUNDS) {
+    const mc = methodCoins(c, unitId, lang() === 'ar');
+    const [a, b] = mc ? [Math.min(mc.filter((x) => x <= done).length, mc.length) + (done >= UNIT_ROUNDS ? 1 : 0), mc.length + 1] : [Math.min(done + 1, UNIT_ROUNDS), UNIT_ROUNDS];
+    return `${unitTitle(u, i)} · ${ct('c.lesson', { a, b })}`;
+  }
+  const n = units[i + 1];
+  return n ? unitTitle(n, i + 1) : undefined;
+}
 export const stopLessonAudio = () => audioEl?.pause();
 
 export function unitTitle(u: Unit, k: number): string {

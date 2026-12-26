@@ -1555,7 +1555,7 @@ function bgHQ(bg: number, x: number, y: number, r: number): string {
 export const XPS = ['happy', 'wow', 'sleepy', 'calm', 'proud', 'star', 'think', 'laugh', 'kind', 'dua', 'peace', 'wink', 'aside'] as const;
 /** The faces of phase 2's feelings (owner go 2026-12-01): an actor does not carry them; each is drawn into the head the
  *  first time its feeling plays (`faceGroup()`), so a character that never feels them costs nothing more. */
-export const XPS2 = ['thanks', 'shy', 'set', 'excited', 'relief', 'listen', 'yawn', 'read'] as const;
+export const XPS2 = ['thanks', 'shy', 'set', 'excited', 'relief', 'listen', 'yawn', 'read', 'asideL'] as const;
 export type Xp = (typeof XPS)[number] | (typeof XPS2)[number];
 
 /** Two colours mixed (t = 0 → a, 1 → b). */
@@ -1897,6 +1897,8 @@ function look5(f: Fig, xp: Xp | null): { e: EyeP; m: MouthP; nod: number; brow: 
     case 'peace': e.closed = 'calm'; m = { shape: 'smile', side: 1 }; nod = .7; break;
     case 'wink': e.wink = 1; e.cheek = .4; m = { shape: 'smile', side: -1 }; break;
     case 'aside': e.lookX = 1; e.lookY = .3; e.cheek = .25; m = { shape: 'smile', side: 1 }; break;
+    // the same look towards a hand pointing to the screen's left ("ahead" in a right-to-left language): drawn, never flipped
+    case 'asideL': e.lookX = -1; e.lookY = .3; e.cheek = .25; m = { shape: 'smile', side: -1 }; break;
     // Phase 2 (the v5 feelings sheet): grateful, shy, determined, excited, relief, listening, a yawn.
     case 'thanks': e.closed = 'happy'; m = { shape: 'smile', side: 1 }; nod = -.3; break;
     case 'shy': e.lookX = 1; e.lid = .18; e.cheek = .4; m = { shape: 'smile', side: 1 }; break;

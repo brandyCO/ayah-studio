@@ -11,7 +11,7 @@ import { LAMPS, REFILL_PRICE, lamps, refillLamps } from '../../data/learnLamps';
 import { devotedArt, devotedPerkRow, type DevotedArt } from './devotedTag';
 import { dvt } from '../../i18n/devoted';
 import { loadMeta } from '../../data/quran';
-import { lang, surahName, t as tc } from '../../i18n';
+import { dir, lang, surahName, t as tc } from '../../i18n';
 import '../../i18n/late'; // the English strings outside the first page
 import { ct } from '../../i18n/course';
 import { lt } from '../../i18n/learn';
@@ -28,7 +28,7 @@ import { earnTarget, untilNext } from '../../ui/learnLamps';
 import { sfx } from '../../ui/sfx';
 import { drawn, img, svgArt, ui } from './base';
 import { newPad, onTrace, traceGuide, tracePad, traceScore, type TraceGuide } from '../lessonParts';
-import { DEFAULT, encode, figureSvg, parse } from '../../ui/figure';
+import { DEFAULT, encode, figureArms, figureSvg, parse } from '../../ui/figure';
 import { sceneStill } from '../../ui/courseScenes';
 import { livingMake, livingNow } from '../livingKit';
 import { lessonStyles, openPageView, pageViewAvailable, type PageView } from '../mushafPageView';
@@ -170,7 +170,7 @@ export function warmLesson(c: Kind, u: Unit) {
   void followSupported().catch(() => {});
   void uiFont().catch(() => {});
   void courseMap(c).then((map) => itemsOf(c, map, u)).catch(() => {});
-  void lampPics(); setTimeout(() => { void endFig(true).catch(() => {}); void import('./rivalParts').then((m) => m.ptsK()).catch(() => {}); }, 1500); void coachArt(false);
+  void lampPics(); setTimeout(() => { { const w = innerHeight >= 760 ? 230 : 170; void endFig(true, undefined, w, Math.round(w * 190 / 170)).catch(() => {}); } void import('./rivalParts').then((m) => m.ptsK()).catch(() => {}); }, 1500); void coachArt(false);
 }
 
 // ---------- Lesson complete (Duolingo's end screen, the web's .cl-end) ----------
@@ -208,21 +208,42 @@ const counted = (v: string) => { const m = /^(\D*)(\d+)(.*)$/.exec(v); return m 
 /** The user's own character cheering, the title, then three tiles: XP (gold), time (blue), accuracy (green, gold when
  *  perfect), and a big Continue. The reward moment (Light) plays after it. */
 /** The user's own character on Lesson complete, drawn while the lesson runs so the screen shows on the last tap. */
-function endFig(pass: boolean): Promise<string> {
+function endFig(pass: boolean, pose?: 'point', W = 170, H = 190): Promise<string> {
   const code = (() => { try { return localStorage.getItem('rankFigure'); } catch { return null; } })();
-  const fig = parse(code), W = 170, H = 190;
-  return fig ? drawn(`cl-end:${pass ? 1 : 0}:${code}`, () => {
+  const fig = parse(code);
+  return fig ? drawn(`cl-end:${pass ? 1 : 0}:${pose ?? ''}${pose && dir() === 'rtl' ? 'L' : ''}:${W}:${code}`, () => {
     const d = document.createElement('div'); d.style.cssText = `width:${W}px;height:${H}px`;
-    d.innerHTML = figureSvg(fig, { still: true, cheer: pass });
+    // "ahead" follows the reading direction: in a right-to-left language the character's right arm points left
+    // (its own drawn arm and a face looking that way, not a mirrored picture, so a side detail stays on its side)
+    d.innerHTML = pose && dir() === 'rtl' ? figureArms(fig, [{ x: -100, y: 70, hand: 'point' }, null], 'asideL').svg
+      : figureSvg(fig, pose ? { still: true, pose } : { still: true, cheer: pass });
     const g = d.firstElementChild as SVGElement | null; g?.setAttribute('width', String(W)); g?.setAttribute('height', String(H));
     return d;
   }, W, H) : Promise.resolve('');
 }
+/** "You're acing this!" after a strong run (Duolingo's jump offer): the user's character, the offer, Take the test /
+ *  Not right now. The test decides; nothing opens without it. */
+async function jumpTree(r: LessonRun, taps: Taps, th: Look): Promise<Tree> {
+  // its own pose (the coordinator 24 Dec): pointing ahead at the next level, not the end screen's arms up
+  const e = r.end!, sf = safe(), JW = 220, JH = 246, me = await endFig(true, 'point', JW, JH);
+  const lead = Math.max(sf.t + 60, Math.round((innerHeight - 200 - sf.b - (me ? JH : 0) - 190) / 2));
+  const body = colN({ p: [lead, 24, 200 + sf.b, 24], gap: 16, al: 'c' },
+    me ? artN(me, JW, JH, { anim: 'drop', k: 'jmMe' }) : null,
+    tx(ct('c.acing'), 30, GOLD_E, { wt: 900, ta: 'c', anim: 'pop', k: 'jmT' }),
+    tx(e.jump ?? '', 20, th.text, { wt: 900, ta: 'c' }),
+    tx(ct('c.acingSub'), 16, th.muted, { wt: 700, ta: 'c', lh: 23 }));
+  const dock = colN({ p: [14, 16, 14 + sf.b, 16], gap: 10, bg: th.bg, k: 'end' },
+    btn(ct('c.jumpGo'), taps.on(() => r.endGo(true)), GREEN, GREEN_E),
+    btn(ct('c.notRightNow'), taps.on(() => r.endGo(false)), th.card, th.line, th.text, { bd: [2, th.line] }));
+  return { top: row({ h: 1 }), body, dock, bg: th.bg };
+}
 async function endTree(r: LessonRun, taps: Taps, th: Look): Promise<Tree> {
   if (r.endPage === 2) return goalsTree(r, taps, th);
+  if (r.endPage === 3) return jumpTree(r, taps, th);
   const e = r.end!, sf = safe();
-  const W = 170, H = 190;
-  const me = await endFig(e.pass);
+  // the character fills the screen's middle the way Duolingo's does (frame 6), smaller on short phones
+  const W = innerHeight >= 760 ? 230 : 170, H = Math.round(W * 190 / 170);
+  const me = await endFig(e.pass, undefined, W, H);
   const TW = Math.floor((Math.min(innerWidth, 640) - 40 - 20) / 3);
   // XP's own mark beside the number (Marwan 2026-12-07: no bare "+15").
   const xpK = await import('./rivalParts').then((m) => m.ptsK()).catch(() => '');
@@ -232,17 +253,31 @@ async function endTree(r: LessonRun, taps: Taps, th: Look): Promise<Tree> {
     colN({ bg: th.card, r: 14, minH: 56, jc: 'c', al: 'c', p: [10, 4, 10, 4] },
       row({ gap: 4, al: 'c', fit: true }, ic ? img(ic, 20, 20) : null, tx(counted(value), 20, c === GOLD ? GOLD_E : c, { wt: 900, ta: 'c' }))));
   const acc = e.flawless ? ct('c.perfect') : `${e.acc}%`;
-  const body = colN({ p: [sf.t + 60, 20, 160 + sf.b, 20], gap: 18, al: 'c' },
+  // Duolingo's three tiles (Marwan 24 Dec, frame 6): Total XP gold, accuracy green with its praise word as the head, time
+  // blue; each with its mark beside the number. The time is never praised for speed (nothing timed on sacred text).
+  const accHead = e.flawless ? ct('c.perfect').replace(/[!！]$/, '') : e.acc >= 90 ? ct('c.tAmazing') : e.acc >= 75 ? ct('c.tGreat') : e.acc >= 60 ? ct('c.tGood') : ct('c.accuracy');
+  const [accK, timeK] = await Promise.all([
+    svgArt('end-target', '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.6"/><circle cx="12" cy="12" r="4.6" fill="none" stroke="currentColor" stroke-width="2.6"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/>', 20, 20, e.flawless ? GOLD_E : GREEN_E),
+    svgArt('end-clock', '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M12 7v5.4l3.4 2" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>', 20, 20, BLUE)]);
+  // Duolingo's balance (frame 6): the block sits in the middle of the screen, the tiles low and near Continue, not
+  // crowded at the top over an empty half (the extras below add their own height, so it moves up for them)
+  // "Up next" earns the space the empty half used to be (the coordinator 24 Dec): the lesson the path opens next
+  const upNext = e.pass && e.next && !e.review?.length ? e.next : '';
+  const extra = (upNext ? 96 : 0) + (e.boost ? 40 : 0) + (e.light ? 34 : 0) + (e.bonus ? 50 : 0) + (e.combo ? 50 : 0) + (e.best?.length ?? 0) * 40 + (e.review?.length ? 60 + e.review.length * 70 : 0);
+  const lead = Math.max(sf.t + 60, Math.round((innerHeight - 160 - sf.b - (me ? H : 0) - 230 - extra) / 2));
+  const body = colN({ p: [lead, 20, 160 + sf.b, 20], gap: 18, al: 'c' },
     me ? artN(me, W, H, { anim: 'drop', k: 'meIn' }) : null,
     tx(e.title, 30, !e.pass ? RED_E : e.legend ? VIOLET_E : GOLD_E, { wt: 900, ta: 'c' }),
     tx(e.sub, 16, th.muted, { ta: 'c', wt: 700 }),
     row({ gap: 10, pw: 1, al: 's', p: [8, 0, 0, 0] },
-      { ...tile(ct('c.xp'), String(e.xp), GOLD, GOLD_E, 'xp', xpK), id: 'lreward' }, tile(tc('morning.time'), e.time, BLUE, BLUE_E, 'tm', '', 1), tile(ct('c.accuracy'), acc, e.flawless ? GOLD : GREEN, e.flawless ? GOLD_E : GREEN_E, 'ac', '', 2)),
+      { ...tile(ct('c.tTotal'), String(e.xp), GOLD, GOLD_E, 'xp', xpK), id: 'lreward' }, tile(accHead, e.flawless ? '100%' : acc, e.flawless ? GOLD : GREEN, e.flawless ? GOLD_E : GREEN_E, 'ac', accK, 1), tile(ct('c.tTime'), e.time, BLUE, BLUE_E, 'tm', timeK, 2)),
     e.boost ? row({ self: 'c', r: 12, bg: alpha(GOLD_E, 0.16), p: [6, 14, 6, 14], anim: 'pop', fit: true, k: 'boost' }, tx(`2× ${e.boost}`, 14, GOLD_E, { wt: 900, ta: 'c' })) : null,
     e.light ? tx(ct('c.lightWon', { n: e.light }), 17, GOLD_E, { wt: 900, ta: 'c', anim: 'pop', k: 'light' }) : null,
     e.bonus ? row({ self: 'c', r: 14, bg: GOLD, edge: [4, GOLD_E], p: [8, 16, 8, 16], anim: 'pop', fit: true, k: 'bonus' }, tx(ct('c.perfectBonus', { n: e.bonus }), 15, '#ff6b4300', { wt: 900, ta: 'c' })) : null,
     e.combo ? row({ self: 'c', r: 14, bg: alpha(AMBER, 0.18), p: [8, 16, 8, 16], anim: 'pop', fit: true, k: 'combo' }, tx(ct('c.comboBonus', { n: e.combo.n, x: e.combo.xp }), 15, AMBER_E, { wt: 900, ta: 'c' })) : null,
     ...(e.best ?? []).map((b, k) => row({ self: 'c', r: 12, bg: alpha(VIOLET_E, 0.14), p: [6, 14, 6, 14], anim: 'pop', fit: true, k: `best${k}` }, tx(`★ ${b}`, 14, VIOLET_E, { wt: 900, ta: 'c' }))),
+    upNext ? colN({ w: Math.min(innerWidth, 640) - 40, gap: 4, r: 16, bd: [2, th.line], bg: th.card, p: [12, 16, 12, 16], anim: 'pop', k: 'upnext' },
+      tx(ct('c.upNext').toUpperCase(), 13, BLUE_E, { wt: 900, ls: 0.6 }), tx(upNext, 16, th.text, { wt: 800 })) : null,
     // the lines missed in this lesson, once more (each with its voice where it has one)
     e.review?.length ? colN({ pw: 1, gap: 8, k: 'review' }, ...viewNodes([{ t: 'kicker', s: ct('c.toReview') }, ...e.review.map((l) => ({ t: 'box' as const, cls: 'cc-echo', kids: [{ t: 'ar' as const, s: l.s, size: 'mid' as const }, ...(l.play ? [{ t: 'play' as const, play: l.play }] : [])] }))], taps, th, true, { at: 'rv' })) : null);
   // what goes with it (Try it today, the league) on a screen of its own: an end screen never scrolls
