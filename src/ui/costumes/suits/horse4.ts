@@ -302,5 +302,5 @@ export const horse3: Costume = {
     ];
   },
   play: PLAY,
-  film: { bg: 'C9C3F5', at: [0, 40], high: 512 },
+  film: { bg: 'C9C3F5', at: [-22, 40], high: 548 },
 };
