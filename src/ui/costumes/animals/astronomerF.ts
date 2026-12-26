@@ -344,12 +344,11 @@ const beats: Move[] = [
   { at: 0.55, in: 0.25, feel: 'pop', to: SIGHT },
   { at: 1.27, in: 0.16, feel: 'snap', to: STARTLE },
   { at: 1.9, in: 0.6, feel: 'soft', to: BACK },
-  { at: 2.95, in: 0.3, feel: 'soft', to: BACK2 },
-  { at: 3.28, in: 0.1, feel: 'snap', to: { w0: 22, roll: -24, px: -22 } },
-  { at: 3.42, in: 0.1, feel: 'snap', to: { w0: -18 } },
-  { at: 3.56, in: 0.1, feel: 'snap', to: { w0: 20 } },
-  { at: 3.7, in: 0.14, feel: 'soft', to: { w0: 0 } },
-  { at: 3.95, in: 0.35, feel: 'soft', to: SLY },
+  { at: 2.5, in: 0.25, feel: 'soft', to: BACK2 },
+  { at: 2.78, in: 0.2, feel: 'snap', to: { w0: 24, roll: -24, px: -22 } },
+  { at: 2.98, in: 0.2, feel: 'snap', to: { w0: -20 } },
+  { at: 3.18, in: 0.2, feel: 'snap', to: { w0: 0 } },
+  { at: 3.4, in: 0.35, feel: 'soft', to: SLY },
   { at: 4.42, in: 0.3, feel: 'soft', to: SLYL },
   { at: 4.75, in: 0.3, feel: 'soft', to: SLYR },
   { at: 5.1, in: 0.3, feel: 'soft', to: SLYL },
@@ -382,7 +381,7 @@ const ease = (u: number) => u * u * (3 - 2 * u);
 /** A value through keys [t, v], eased between them. */
 const key = (t: number, K: number[][]) => { if (t <= K[0][0]) return K[0][1]; for (let i = 1; i < K.length; i++) if (t < K[i][0]) { const [t0, v0] = K[i - 1], [t1, v1] = K[i]; return v0 + (v1 - v0) * ease((t - t0) / (t1 - t0)); } return K[K.length - 1][1]; };
 /** After each move the hem swings on: [time the move lands, how far]. */
-const HEMK = [[0.8, 10], [1.43, 16], [2.5, -12], [3.35, -8], [4.3, 10], [4.72, -6], [5.05, 6], [5.4, -6], [5.92, 12], [6.7, 8], [7.02, -14], [7.5, 8], [7.87, -10], [8.5, -16], [9.05, 18], [9.6, -16], [10.6, 8]];
+const HEMK = [[0.8, 10], [1.43, 16], [2.45, -12], [3.0, -8], [3.75, 10], [4.72, -6], [5.05, 6], [5.4, -6], [5.92, 12], [6.7, 8], [7.02, -14], [7.5, 8], [7.87, -10], [8.5, -16], [9.05, 18], [9.6, -16], [10.6, 8]];
 const SWAY = [[0, 6], [1.22, 6], [1.3, -8], [1.7, -4], [2.4, 4], [4.3, 4], [4.6, 9], [4.95, 0], [5.3, 9], [5.6, 2], [5.75, -14], [7.2, -14], [7.5, 6], [11, 6]];
 const SPOTX = [[0, 150], [1.26, 150], [1.28, -186], [2.3, -186], [2.45, -165], [4.4, -165], [4.7, -188], [5.05, -128], [5.4, -188], [5.6, -170]];
 const HOME: P2 = [104, 210], CORNER: P2 = [-132, 210], SEAT: P2 = [-196, 210];
@@ -489,7 +488,7 @@ export const astronomerF: Costume = {
       freeze: { xp: 'wow', gaze: [0, -0.7], mb: [[7, 1, 0.9], [7, 1, 0.9]], act: { mouth: 'grit', lids: { l: [0, 0], r: [0, 0] } } },
       wobble: { xp: 'wow', gaze: [-0.4, -0.65], mb: [[5, 2, 0.8], [5, 2, 0.8]], act: { mouth: 'wobble' } },
     } as unknown as NonNullable<Costume['play']>['faces'],
-    mood: [[0, 'warm'], [0.5, 'warm/half'], [0.55, 'sight'], [1.31, 'startle'], [2.35, 'strict'], [4.1, 'sly'], [5.85, 'nose'], [6.92, 'shut'], [7.08, 'sightw'], [7.7, 'sightw/half'], [7.75, 'freeze'], [8.2, 'wobble'], [9.95, 'wobble/half'], [10.0, 'warm']],
+    mood: [[0, 'warm'], [0.5, 'warm/half'], [0.55, 'sight'], [1.31, 'startle'], [2.35, 'strict'], [3.5, 'strict/half'], [3.55, 'sly'], [5.85, 'nose'], [6.92, 'shut'], [7.08, 'sightw'], [7.7, 'sightw/half'], [7.75, 'freeze'], [8.2, 'wobble'], [9.95, 'wobble/half'], [10.0, 'warm']],
     hands: [[[0, 'half'], [1.3, 'open'], [1.95, 'fist'], [5.85, 'open'], [7.3, 'loose'], [8.1, 'open'], [10.3, 'half']], [[0, 'fist']]],
     own(q: Now) {
       const { t, C, P, F, p } = q, D = discAt(F), M = P.disc;
@@ -498,14 +497,14 @@ export const astronomerF: Costume = {
       const rot = mul(mul(Array.from(M).slice(0, 9), turned((sw * 180) / Math.PI)), [1 / BIG, 0, 0, 0, 1 / BIG, 0, 0, 0, 1 / BIG]), pos: V3 = [rc[0] + (mc[0] - rc[0]) * Math.cos(sw) - (mc[1] - rc[1]) * Math.sin(sw), rc[1] + (mc[0] - rc[0]) * Math.sin(sw) + (mc[1] - rc[1]) * Math.cos(sw), mc[2]];
       P.disc = mat(rot, pos); P.alid = mat(mul(rot, turned(30)), pos);
       // ---- the robe: one cloth that changes shape over 6 frames, the hem 3 frames behind the shoulders; it blows after the kitten
-      const TALL = [[0, 0], [0.5, 0], [0.75, 1], [1.28, 1], [1.48, 0], [7.1, 0], [7.3, 1], [7.7, 1], [7.9, 0], [11, 0]], TW = [[0, 0], [2.2, 0], [2.4, 1], [3.92, 1], [4.12, 0], [11, 0]];
+      const TALL = [[0, 0], [0.5, 0], [0.75, 1], [1.28, 1], [1.48, 0], [7.1, 0], [7.3, 1], [7.7, 1], [7.9, 0], [11, 0]], TW = [[0, 0], [2.2, 0], [2.4, 1], [3.37, 1], [3.57, 0], [11, 0]];
       p.rtu = key(t, TALL); p.rth = key(t - 0.1, TALL); p.rwu = key(t, TW); p.rwh = key(t - 0.1, TW);
       const ub = t - 1.4, blow = ub > 0 && ub < 2 ? -30 * Math.exp(-ub * 3.2) * Math.cos(2 * Math.PI * ub * 1.3) : 0;
       let hs = 0; for (const [ts, A] of HEMK) { const u = t - ts; if (u > 0 && u < 2.5) hs += A * Math.exp(-u * 2.6) * Math.sin(2 * Math.PI * 1.4 * u); }
       p.rs = Math.max(-30, Math.min(30, ((C.rsl ?? 0) - (C.px ?? 0)) * 1.5 + blow + hs)); p.hb = (p.rs ?? 0) * 0.5;
       const sight = (t >= 0.62 && t < 1.37) || (t >= 7.2 && t < 7.8);
       void sight; p.tt = 0; p.ft = 1; p.hv = 1;
-      p.pn = win(t, 3.95, 5.85); p.pp = win(t, 2.3, 3.95); p.pf = win(t, 5.85, 6.9);
+      p.pn = win(t, 3.4, 5.85); p.pp = win(t, 2.3, 3.4); p.pf = win(t, 5.85, 6.9);
       // ---- the hood pushed down over her eyes for 4 frames when the kitten lands
       p.hd = t < 6.92 || t >= 7.12 ? 0 : t < 6.95 ? (t - 6.92) / 0.03 : t < 7.05 ? 1 : 1 - (t - 7.05) / 0.07;
       // ---- the hood pin swings a few times after each stop
