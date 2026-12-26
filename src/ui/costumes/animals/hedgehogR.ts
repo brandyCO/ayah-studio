@@ -226,7 +226,7 @@ const Z: Pose = { roll: 0, bend: 0, bend2: 0, twist: 0, px: 0, py: 0, tall: 1, p
 /** 1 Proud: chest forward, chin up, weight on the back leg, front foot turned out; a hand on his beard, the other behind his back. */
 const PROUD: Pose = reach(FRAME, { ...Z, roll: 24, px: -10, bend: 0.2, tall: 1.22, py: -18, hp: 8, hy: -12, x0: -34, x1: 20, heel0: 1, heel1: 1 }, [{ at: [-34, 58], z: 104, on: 'world' }, { at: [96, 112], z: 10, on: 'world' }]);
 /** 5 Looks at the print held at chest height out to the side; head tilted, one brow up. */
-const LOOK: Pose = reach(FRAME, { ...Z, roll: -4, bend: 6, bend2: 4, px: -4, tall: 1.0, hp: 14, hy: -20, hr: -6, x0: -18, x1: 20 }, [{ at: [-62, 64], z: 70, on: 'world' }, { at: [40, 126], z: -70, on: 'world' }]);
+const LOOK: Pose = reach(FRAME, { ...Z, roll: -4, bend: 6, bend2: 4, px: -4, tall: 1.0, hp: 14, hy: -20, hr: -6, x0: -18, x1: 20 }, [{ at: [-108, 100], z: 70, on: 'world' }, { at: [40, 126], z: -70, on: 'world' }]);
 /** Chin raised even higher for the portrait (the camera tilts its head, he answers). */
 const CHIN: Pose = { ...PROUD, hy: (PROUD.hy ?? 0) - 9, roll: (PROUD.roll ?? 0) + 3 };
 /** Offended, upright, both hands behind his back: he shakes his head slowly so the cones lie down. */
@@ -245,6 +245,7 @@ const STOW: Pose = reach(FRAME, { ...Z, roll: 12, px: -6, tall: 1.06, hp: 6, hy:
 /** The punchline: he falls back laughing, the print held out at arm's length; then doubles over. */
 const LAUGH1: Pose = reach(FRAME, { ...Z, roll: -16, bend: -0.12, px: -14, py: 2, tall: 1.08, hp: 4, hy: -40, hr: -6, x0: -58, x1: 18, heel1: 1 }, [{ at: [-112, 196], z: 70, on: 'world' }, { at: [74, 118], z: 20, on: 'world' }]);
 const LAUGH2: Pose = reach(FRAME, { ...Z, roll: -26, bend: -0.2, px: -22, py: 6, tall: 1.04, hp: 6, hy: -46, hr: -8, x0: -60, x1: 16, heel1: 1 }, [{ at: [-116, 204], z: 70, on: 'world' }, { at: [60, 124], z: 30, on: 'world' }]);
+for (const L of [LAUGH1, LAUGH2]) if ((L.b0 ?? 0) > 300) L.b0 = (L.b0 ?? 0) - 360;
 const LEAN: Pose = reach(FRAME, { ...Z, roll: -44, bend: -0.2, px: -62, py: 10, tall: 1.0, hp: 20, hy: -36, hr: 4, x0: -60, x1: 44, y1: -10, heel1: 1, a0: 55, b0: 330, u0: 52, f0: 5, w0: 0 }, [undefined, { at: [-30, 66], z: -100, on: 'world' }]);
 // the film (14.4 s): out of the ball (shoes first, he rises, face last), proud; the camera tilts its head, he lifts his chin;
 // FLASH, a ball, it falls, bounces twice, wobbles, sits; its round eyes look right, left, at the camera; he unrolls slowly,
@@ -335,7 +336,7 @@ function ballAt(t: number): BallNow {
 
 export const hedgehogR: Costume = {
   id: 'hedgehogR', who: { body: 0, skin: 2, hair: 1, hairC: 6, beard: 1, age: 1, brows: 2 }, stance: STANCE, heads: [0], swaps: [],
-  film: { bg: 'B5DDD0', at: [-90, 30], high: 560 },
+  film: { bg: 'B5DDD0', at: [-68, 30], high: 590 },
   own: (F) => { const [cx, gy] = spot(F); return { ball: { on: 'world', at: [cx, gy, 0] }, low: { on: 'world', at: [cx, gy, 0] }, cam: { on: 'world', at: camAt(F) }, pic: { on: 'world', at: picAt(F) } }; },
   body(f, F, k) {
     const v = F.view, legs = F.pose.legs, L = legTube([25, 24.5, 22, 20, 19]), D = legs.map((q) => tube(L.pts(q), L.w, v, 9)), torso = TORSO.outline(v), collarD = COLLAR.outline(v, undefined, fur(10, 86, 7, v.deg, 10, 2));
@@ -382,14 +383,14 @@ export const hedgehogR: Costume = {
   head(f, v, k, s) {
     const z = (p: P3) => v.z(p), cone: P3[] = [[0, -62, 62], [0, -66, 76], [0, -71, 84]], nose = new Egg([0, -60, 76], [8, 7, 6]);
     const ears = [-1, 1].map((d) => { const e = new Egg([d * 70, -60, -14], [13, 13, 9], 0, d * 30); return [z(e.o), mass([e.outline(v)], FUR, { dx: -4, dy: -4, inner: fill(new Egg([e.o[0], e.o[1] + 1, e.o[2] + 3], [7.5, 7.5, 3], 0, d * 30).outline(v), '#B8744A') })] as [number, string]; });
-    const crownStage = (m: number, fade: string) => ({ name: `crown${m}`, on: 'head', svg: crownArt(v, m), deep: deepEgg(CROWN.o, CROWN.r, v), cell: 8, box: [-160, -230, 320, 230] as [number, number, number, number], fade });
-    const crownLie = { name: 'crownLie', on: 'head', svg: crownArt(v, 2), deep: deepEgg(CROWN.o, CROWN.r, v), cell: 8, box: [-160, -230, 320, 230] as [number, number, number, number], fade: 'cl' };
-    const crown = { name: 'crown', on: 'head', svg: crownArt(v), deep: deepEgg(CROWN.o, CROWN.r, v), cell: 8, box: [-160, -230, 320, 230] as [number, number, number, number], fade: 'sp' };
+    const crownStage = (m: number, fade: string) => ({ name: `crown${m}`, on: 'head', svg: crownArt(v, m), deep: deepEgg(CROWN.o, CROWN.r, v), cell: 8, fade });
+    const crownLie = { name: 'crownLie', on: 'head', svg: crownArt(v, 2), deep: deepEgg(CROWN.o, CROWN.r, v), cell: 8, fade: 'cl' };
+    const crown = { name: 'crown', on: 'head', svg: crownArt(v), deep: deepEgg(CROWN.o, CROWN.r, v), cell: 8, fade: 'sp' };
     const [well, face, hood] = HOOD.pieces(f, v, {});
     void tube; void cone; const snoutP = { name: 'snout', on: 'head', svg: mass([nose.outline(v)], { c: '#2A1810', sh: '#000000', op: 0.4, hi: '#6A4A3A' }, { dx: -2, dy: -2, inner: fill(poly(oval(v.at(nose.o)[0] - 2.5, v.at(nose.o)[1] - 2.5, 2.2, 1.6, 10)), '#FFFFFF', ' fill-opacity=".7"') }), deep: deepEgg([0, -68, 76], [20, 18, 20], v), cell: 8 };
     // (on end after the second flash: every hair stands straight out from the chin, the beard fans wide, then sinks slowly)
     const beardP = { name: 'bigBeard', on: 'head', svg: beardArt(v, s), cell: 6, box: [-160, -60, 320, 260] as [number, number, number, number], fade: 'bdn', morph: [{ by: 'bup', d: (_p: V3, x: number, y: number): V3 => [x * 0.16, -Math.max(0, y - 30) * 0.2, 0] }, { by: 'bdr', d: (_p: V3, x: number, y: number): V3 => [-x * 0.14, Math.max(0, y - 30) * 0.16, 0] }] };
-    const locks = LOCKS.map((_, i) => ({ name: `lock${i}`, on: 'head', svg: lockArt(v, i), cell: 5, box: [-200, -120, 400, 320] as [number, number, number, number], fade: 'blk', morph: [{ by: `lf${i}`, d: lockFall(v, i) }] }));
+    const locks = LOCKS.map((_, i) => ({ name: `lock${i}`, on: 'head', svg: lockArt(v, i), cell: 5, fade: 'blk', morph: [{ by: `lf${i}`, d: lockFall(v, i) }] }));
     const earsP = { name: 'ears', on: 'head', svg: ears.sort((a, b) => a[0] - b[0]).map((q) => q[1]).join(''), cell: 10 };
     const eyes: [number, ReturnType<typeof hoodEye>][] = [[z([-40, 0, 58]), hoodEye(EYE, 0, v, k, s)], [z([40, 0, 58]), hoodEye(EYE, 1, v, k, s)]];
     // (turned away, in the tail chase: the back of the hood under its spikes, no face, the snout behind)
