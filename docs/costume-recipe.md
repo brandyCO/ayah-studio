@@ -196,6 +196,9 @@ Look at it next to the camel's film and your references, same size, and answer h
 Then: film it, put the MP4 in Automater `char-moments/sellable/`, say in your thread what it is in one line and what is
 still weakest. Never merged, built or put in the shop without the owner's word.
 
+When the film is passed, make the file the phone plays: `node scripts/suit.mjs make ID --out=DIR`, then `same ID`. What it is and what it
+must weigh: `docs/costume-file.md`.
+
 ## 10. The twenty-six
 
 Two rows that are close are refused: the later one changes. (Changes asked for are in **bold**.)

@@ -11,10 +11,10 @@ Put your film beside his, **frames in a row, not single stills**, and go down th
 
 ## 1. The face acts
 
-- **The face says it first, the body second.** His lids drop half for 0.05 s, the new face is there, the pose follows 0.05 to 0.15 s later. No pose changes under an unchanged face (9 of his 11
+- **The face says it first, the body second.** His lids drop half for 0.05 s, the new face is there, the pose follows 0.05 to 0.15 s later. No pose changes under an unchanged face (10 of his 12
   changes have a new one).
 - **A feeling has one face, and the next one is its opposite.** Warm open laugh → wide eyes and a round mouth → teeth on teeth → a round "oh" looking up → lips blown out, eyes shut → soft, looking
-  sideways → laughing with eyes shut. 14 faces in 12 seconds, none of them "neutral".
+  sideways → laughing with eyes shut. 23 faces in the 15 seconds of his opening and his round, none of them "neutral".
 - **The eyes always look at something in the picture**: the bird, the glass in the air, the other glass, the bird again, you. They get there before the head does.
 - **Wide eyes are the picture.** Large whites with a brown iris and one light; in fear the iris goes small and to the edge. Only the lids, the brows, the mouth and the gaze move. Never the skull.
 - **The mouth is seen at phone size**: white teeth or a red mouth on the dark beard, never a thin line.
@@ -22,19 +22,21 @@ Put your film beside his, **frames in a row, not single stills**, and go down th
 
 ## 2. The poses are big and few
 
-- **Eleven poses, eleven outlines.** Laid on each other, one pose keeps about 60 % of the last. Tall on his toes (1.11 of his height), then down to 0.86 of it with one leg stretched out.
+- **Twelve poses, twelve outlines.** Laid on each other, one pose keeps about 43 % of the last (never more than 63 %), and any two of them share 44 %. Tall on his toes (1.24 of his height), then down to
+  0.55 of it with one leg stretched out.
 - **The whole trunk leans**, 14° to 24° to a side, and the head leans against it or further with it. Nothing important happens with the trunk upright.
 - **One arm tells the story, the other balances**: the tray high, the other hand thrown out open. Hands are clear of the body, every finger seen.
-- **The weight is over one foot.** The other is out on its heel, on its toes or in the air. A big move takes a step.
+- **The weight is over one foot.** The other is out on its heel, on its toes or in the air. A big move takes a step: 11 of the 12 changes put a foot somewhere else, and the hips travel about a quarter of his height each time.
 - **It reads as a black shape** at the size of a thumb.
 
 ## 3. The timing
 
 - **Down before up, back before forth**: 0.15 to 0.2 s the wrong way before each big move.
 - **A change takes 0.25 to 0.35 s and goes a little too far**, then settles; arms arrive 0.05 to 0.1 s after the trunk, the scarf's end and the sash after them.
-- **Then hold it 0.3 to 0.7 s**: a new idea about every second. While he holds, the eyes, the steam and the cloth go on. He never stands frozen, and he never floats.
+- **Then hold it 0.3 s in the rush and over a second at the joke**: a new idea every 1.3 seconds. While he holds, the eyes, the steam and the cloth go on. He never stands frozen, and he never floats.
 - **One long quiet moment**: nose to beak, over a second, almost nothing moves. The loud parts are funny because of it.
 - 12.4 s, one story that comes back to where it began.
+- `node scripts/costume.mjs measure kurdish3` prints these numbers; print yours beside them (`measure` takes any costume's id).
 
 ## 4. The drawing
 
