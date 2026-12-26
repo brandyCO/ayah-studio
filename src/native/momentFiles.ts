@@ -86,8 +86,12 @@ export async function readyMoment(key: MomentKey, w: number, h: number): Promise
   if (!path) return null;
   const s = await showSuit(path, { x: 0, y: 0, w, h }, { on: false });
   if (!s) known.delete(key);
+  last = s;
   return s;
 }
+let last: SuitShown | null = null;
+/** The last moment's own work per frame since the last ask (the app check reads it). */
+export const momentStat = () => last?.stat() ?? Promise.resolve({});
 
 /** The files of `key` for looks no longer worn go (one kept per moment). */
 async function tidy(key: MomentKey, keep: string) {

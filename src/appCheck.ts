@@ -31,6 +31,10 @@ export const CHECKS: Record<string, Run> = {
   'moment:hifz': () => cel({ kind: 'hifz', s: 112, step: 2, from: 1, title: 'Al-Ikhlas', sub: 'Gold' }),
   'moment:streak': () => import('./ui/streakMoment').then((m) => void m.streakMoment(8, week() as any, todayOf(week()))),
   'moment:streak7': () => import('./ui/streakMoment').then((m) => void m.streakMoment(7, week() as any, todayOf(week()))),
+  // the everyday moments' files for this look (native/momentFiles.ts): made now, their path (or 'none') left for the check
+  'make:day7': () => import('./native/momentFiles').then((m) => m.warmMoment('day7orig')).then((p) => { (globalThis as any).__mf7 = p ?? 'none'; }),
+  'make:complete': () => import('./native/momentFiles').then((m) => m.warmMoment('complete4')).then((p) => { (globalThis as any).__mfc = p ?? 'none'; }),
+  'suit:stat': () => import('./native/momentFiles').then((m) => m.momentStat()).then((s) => { (globalThis as any).__mfs = JSON.stringify(s); }),
   'moment:powerup': () => import('./ui/powerUp').then((m) => void m.powerUp(30)),
   'moment:unlock-shop': () => import('./ui/unlock').then((m) => m.playUnlock('shop' as any, () => {}, () => {})),
   'moment:unlock-room': () => import('./ui/unlock').then((m) => m.playUnlock('room' as any, () => {}, () => {})),
