@@ -96,8 +96,22 @@ async function sha256Hex(text: string) {
 }
 
 let lastWith: SignInWith = 'google';
+let signing = 0, signedAt = -Infinity;
+/** A sign-in is on its way (the account picker, the token, Supabase): heavy background work waits until it is over
+ *  (../native/momentSuit), told by the window event `signing-in` (detail: true / false). */
+export const signingIn = () => signing > 0;
+/** When the last sign-in ended (performance.now(); -Infinity: none since the app opened). */
+export const lastSignIn = () => signedAt;
+const busy = (d: number) => {
+  signing += d; if (d < 0) signedAt = performance.now();
+  dispatchEvent(new CustomEvent('signing-in', { detail: signing > 0 }));
+};
 /** Google (or, in the iPhone app, Apple) sign-in. On the web the page leaves for Google and comes back signed in. */
 export async function signIn(how: SignInWith = 'google'): Promise<void> {
+  busy(1);
+  try { await signInWith(how); } finally { busy(-1); }
+}
+async function signInWith(how: SignInWith): Promise<void> {
   if (how === 'apple' ? !appleSignInAvailable() : !googleSignInAvailable()) throw new Error('Sign-in is not set up yet');
   const sb = await supabase();
   await attach();
