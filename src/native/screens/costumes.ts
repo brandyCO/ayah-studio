@@ -182,15 +182,19 @@ async function momentView(tp: Taps, L: Look, x: Costume, W: number): Promise<Bui
   const [stillK, raysK] = await Promise.all([imageArt(stillUrl(x), Math.round(f.w), Math.round(f.h)), raysArt(R)]);
   const wall = argb(x.paper), ink = darkWall(x.paper) ? '#ffffffff' : '#ff3b2600', soft = darkWall(x.paper) ? '#ddffffff' : '#cc3b2600';
   const sparkle = (t: number, l: number, z: number, ad: number) => tx('✦', z, '#ddffffff', { abs: [t, null, null, l], anim: 'in', ad, k: `sp${x.id}${Math.round(t)}-${Math.round(l)}` });
+  // All of it in the pinned top, like the stage, painted with its wall to the screen's foot: on a repaint of the same
+  // screen the phone keeps a top left out and the page's own colour (the stage page showed above a dark moment on
+  // Android), and the film's box is laid in the screen's own coordinates there.
   return {
-    bg: wall, enter: 'fade',
-    body: colN({ al: 'c', jc: 'c', gap: 12, p: [24, 16, 28, 16], minH: innerHeight - 24 },
+    bg: wall, enter: 'fade', body: colN({ h: 1, bg: wall }),
+    top: colN({ bg: wall, al: 'c', jc: 'c', gap: 12, p: [24, 16, 28, 16], minH: innerHeight },
       rarPill(x, { anim: 'drop', k: `mr-${x.id}` }),
       colN({ w: M, h: H },
         colN({ abs: [(H - R) / 2, null, null, (M - R) / 2], w: R, h: R, anim: 'fade', ad: 0.1, k: `ry-${x.id}` }, img(raysK, R, R)),
         // The costume jumps up from its floor; the phone's film (clear ground) takes over from this still.
         colN({ id: 'cs-stage', abs: [0, null, null, 0], w: M, h: H },
-          colN({ abs: [f.t, null, null, f.l], w: f.w, h: f.h, anim: 'tipu', ad: 0.3, k: `mj-${x.id}` }, img(stillK, f.w, f.h))),
+          // Gone once the film plays over it (the film has no paper here, so the still would show through as it moves).
+          colN({ abs: [f.t, null, null, f.l], w: f.w, h: f.h, anim: 'tipu', ad: 0.3, k: `mj-${x.id}` }, ...(filmOn === x.id ? [] : [img(stillK, f.w, f.h)]))),
         sparkle(H * 0.04, M * 0.08, 24, 0.75), sparkle(H * 0.1, M * 0.86, 18, 0.9), sparkle(H * 0.8, M * 0.04, 16, 1.05), sparkle(H * 0.84, M * 0.9, 22, 0.85)),
       tx(cst('cs.isYours', { name: name(x) }), 28, ink, { wt: 900, ta: 'c', anim: 'in', ad: 0.85, k: `mt-${x.id}` }),
       tx(cst('cs.isYoursSub'), 15.5, soft, { wt: 700, ta: 'c', lh: 21, anim: 'in', ad: 1.0, k: `ms-${x.id}` }),
@@ -215,7 +219,9 @@ let scr: Screen | null = null, page = '';
 let failed = '';
 const stillOn = (x: Costume) => !stageOn() || failed === x.id;
 let suit: SuitShown | null = null, suitFor = '', gen = 0, restart = false, lastLaid: Record<string, [number, number, number, number]> = {}, born = 0;
-const drop = () => { gen++; suit?.hide(); suit = null; suitFor = ''; };
+/** The costume whose film plays in the moment (its still under it is left out). */
+let filmOn = '';
+const drop = () => { gen++; suit?.hide(); suit = null; suitFor = ''; filmOn = ''; };
 function replay() { restart = true; drop(); place(lastLaid); }
 function place(laid: Record<string, [number, number, number, number]>) {
   lastLaid = laid;
@@ -242,6 +248,7 @@ function place(laid: Record<string, [number, number, number, number]>) {
       if (my !== gen) { s?.hide(); return; }
       if (!s) { failed = x.id; suitFor = ''; scr?.paint(); return; }
       suit = s;
+      if (moment) setTimeout(() => { if (my === gen && moment) { filmOn = x.id; scr?.paint(); } }, 200);
       // For the emulator check: what the playing costume costs (its own work per frame, its memory).
       (globalThis as Record<string, unknown>).__costume = { id: x.id, info: s.info, stat: () => s.stat() };
       const now = lastLaid['cs-stage'];
