@@ -318,12 +318,12 @@ const pinArt = (x: number, y: number) => { const P: P2[] = []; for (let i = 0; i
 const LOOP = 11;
 const Z0: Pose = { y0: 0, y1: 0, a0: 123, b0: 344, u0: 0, w0: 0, heel0: 0, heel1: 0, tall: 1, hp: 0, hr: 0, hy: 0, hh: 0, px: 0, py: 0, roll: 0, twist: 0, bend: 0, rsl: 0, x0: 0, x1: 0, a1: -36, b1: 305, w1: 0 };
 /** Sighting on tiptoe, the free hand on her hip like a strict teacher. */
-const SIGHT: Pose = { ...Z0, a0: 106, b0: -266, u0: -26, py: -8, heel0: 40, heel1: 40, tall: 1.12, hp: 2, hr: 10, hy: 4, px: 2, roll: 2, twist: 4, a1: -60, b1: 314, w1: 6 };
-const STARTLE: Pose = { ...Z0, a0: 110, b0: -60, heel0: 6, tall: 1.03, hp: -6, hr: 6, hy: -14, hh: 2, px: 4, roll: -4, twist: -6, bend: -4, rsl: -26, a1: -54, b1: 310, w1: 4 };
-const BACK: Pose = { ...Z0, a0: 160, b0: -180, heel0: 0, heel1: 10, tall: 1.0, hp: 2, hr: -8, hy: -50, hh: -2, px: -6, roll: -4, twist: -44, bend: 2, rsl: -16, x0: -8, a1: 60, b1: 340, w1: 10 };
+const SIGHT: Pose = { ...Z0, a0: 106, b0: -266, u0: -26, py: -8, heel0: 40, heel1: 4, tall: 1.12, hp: 2, hr: 10, hy: 4, px: 6, roll: 9, twist: 4, x1: 12, a1: -60, b1: 314, w1: 6 };
+const STARTLE: Pose = { ...Z0, a0: 110, b0: -60, heel0: 30, x0: -14, tall: 1.03, hp: -6, hr: 10, hy: -14, hh: 2, px: -6, roll: -14, twist: -6, bend: -10, rsl: -26, a1: -54, b1: 310, w1: 4 };
+const BACK: Pose = { ...Z0, a0: 160, b0: -180, heel0: 0, heel1: 34, x1: 16, tall: 1.0, hp: 2, hr: -8, hy: -50, hh: -2, px: -10, roll: -12, twist: -44, bend: 2, rsl: -16, x0: -8, a1: 60, b1: 340, w1: 10 };
 /** The test: the pen raised beside her face like a teacher's finger, wagging along with the spot. */
-const SLY: Pose = { ...Z0, a0: 138, b0: -148, heel0: 10, heel1: 10, tall: 1.03, hp: 8, hr: -8, hy: -12, px: -2, roll: -3, twist: -6, rsl: -4, a1: -54, b1: 312, w1: 8 };
-const SLYL: Pose = { ...SLY, w0: -24, roll: -5 }, SLYR: Pose = { ...SLY, w0: 22, roll: -1 };
+const SLY: Pose = { ...Z0, a0: 138, b0: -148, heel0: 28, heel1: 0, x0: -12, tall: 1.03, hp: 8, hr: -10, hy: -12, px: 4, roll: 10, twist: -6, rsl: -4, a1: -54, b1: 312, w1: 8 };
+const SLYL: Pose = { ...SLY, w0: -24, roll: 4 }, SLYR: Pose = { ...SLY, w0: 22, roll: 14 };
 const NOSE: Pose = { ...Z0, a0: 145, b0: -210, y1: -16, x1: 14, heel0: 10, heel1: 0, tall: 1.02, hp: -16, hr: 8, hy: 2, hh: 4, px: 18, py: 2, roll: 22, twist: 6, bend: -18, rsl: 12, a1: -30, b1: 300, w1: -10 };
 const SQUASH: Pose = { ...SIGHT, a0: 145, b0: -210, u0: 0, heel0: 0, heel1: 0, tall: 0.94, hp: 14, py: 8, hh: -6 };
 /** Straightening the hood's rim with her free hand, the disc still up. */
