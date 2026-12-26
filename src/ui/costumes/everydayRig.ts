@@ -9,8 +9,8 @@ import { dayFace, type DayActing } from './everydayFace';
 import { HANDS as KIT_HANDS, between, handArt, type HandName, type Shape } from './kit/hand';
 import { acting, mouthAt } from './kit/build';
 import { FLAME, FLAME_LIGHT, GLASS_Y, LIGHT, flameGlowPic, flamePic, flashPic, glowPic, lanternPic, leafPic, sparkPic, starOutlinePic, windPic } from './lanternArt';
-import { COSTUME_KIT } from '../figure';
-import { ABAYA, ABAYA_ARM, CLOTH, DAY_REST, HEADC, HOOD, THOBE, THOBE_ARM, THOBE_ACCENT, everyday, hijab, inked as inkTone, kufi, lighter, skinInk, tone, type DayPose } from './everyday';
+import { COSTUME_KIT, SWATCH } from '../figure';
+import { ABAYA, ABAYA_ARM, CLOTH, DAY_REST, HEADC, HOOD, THOBE, hooded, THOBE_ARM, THOBE_ACCENT, everyday, hijab, inked as inkTone, kufi, tuftArt, tuftRoot, lighter, skinInk, tone, type DayPose, type TuftKind } from './everyday';
 import { bareFace } from './kit/parts';
 import type { Acting } from './suitFace';
 import { bodyFit, cuffHand, headAt, headOf, sleeve, type Fig, type Limb, type Xp } from './common';
@@ -20,6 +20,10 @@ import type { V3 } from '../rig/skeleton';
 
 export type Who = 'man' | 'woman' | 'boy' | 'girl';
 export const whoOf = (f: Fig): Who => (['man', 'woman', 'boy', 'girl'] as const)[f.body] ?? 'man';
+/** What a moment knocks loose on a head with no kufi: the scarf's corner (hijab, niqab, shemagh, turban, knit cap), a tuft of hair,
+ *  or one stray hair on a bare head; undefined for the kufi (it is knocked crooked itself). */
+export const tuftOf = (f: Fig): TuftKind | undefined => (f.head === 1 && f.body % 2 === 0 ? undefined : hooded(f) || [2, 3, 8, 9].includes(f.head) ? 'cloth' : f.head === 6 || f.head === 7 ? (f.hair > 0 ? 'cap' : undefined) : f.hair > 0 ? 'hair' : 'one');
+const tuftPair = (f: Fig): [string, string] => (tuftOf(f) === 'cloth' ? (HEADC[f.headC] ?? HEADC[1]) : (SWATCH.hairC[f.hairC] as [string, string]) ?? ['#3A2A22', '#2A1D17']);
 const soft = (t: number) => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); }, mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const ln = (a: V3, b: V3) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
@@ -70,14 +74,15 @@ export function dayRig(f: Fig): DayRig {
   // (the robe's lower half: each side hangs from a skirt bone that follows its shin a little late)
   const links = Object.keys(chains).flatMap((c) => chains[c].s.pts.slice(1).map((_, i) => `${c}.${i}`));
   // (his kufi on a bone of its own, so a moment can knock it crooked or pop it up: about its rim's middle, in the head's space)
+  // (without one, the same bone holds what a moment knocks loose instead: a corner of the scarf, a tuft of hair: `tuftOf`)
   const capped = !robed && f.head === 1;
-  const bones = [...(capped ? ['cap'] : []), 'pelvis', 'waist', 'chest', 'neck', 'head', 'hip0', 'knee0', 'foot0', 'hip1', 'knee1', 'foot1', 'skirt0', 'skirt1', 'fore0', 'hand0', 'fore1', 'hand1', 'floor', 'sole0', 'sole1', 'hoodC', ...links];
+  const bones = ['cap', 'pelvis', 'waist', 'chest', 'neck', 'head', 'hip0', 'knee0', 'foot0', 'hip1', 'knee1', 'foot1', 'skirt0', 'skirt1', 'fore0', 'hand0', 'fore1', 'hand1', 'floor', 'sole0', 'sole1', 'hoodC', ...links];
   const rests: Record<string, V3> = {
     pelvis: rest.pelvis, waist: rest.waist, chest: rest.chest, neck: rest.neck, head: rest.head, hoodC: rest.head,
     hip0: hip[0], knee0: knee[0], foot0: ankle[0], hip1: hip[1], knee1: knee[1], foot1: ankle[1], skirt0: knee[0], skirt1: knee[1],
     fore0: arm[0][2], hand0: arm[0][2], fore1: arm[1][2], hand1: arm[1][2], floor: [rest.pelvis[0], rest.ground, 0], sole0: [ankle[0][0], rest.ground - 1, 0], sole1: [ankle[1][0], rest.ground - 1, 0],
     ...Object.fromEntries(Object.keys(chains).flatMap((c) => chains[c].s.pts.slice(0, -1).map((p, i) => [`${c}.${i}`, p]))),
-    ...(capped ? { cap: [0, -40, 0] as V3 } : {}),
+    cap: capped ? ([0, -40, 0] as V3) : ([...tuftRoot(heads[0], tuftOf(f) ?? 'one'), 0] as V3),
   };
   const near = (view.z(arms[0].s) > view.z(arms[1].s) ? 0 : 1) as 0 | 1;
   return { who, f, view, heads, dh, kid, k, rest, chains, bones, rests, near };
@@ -155,7 +160,7 @@ function hemBump(j: number, y0: number, low: number) {
 /** The kit's ink finish on every part (outline, lit cloth, the kit's face and hands). */
 export let INK = false; export const setInk = (on: boolean) => { INK = on; };
 export async function dayDrawing(f: Fig, faces: DayFace[], hands: [HandStep[], HandStep[]] = [[['loose', 'loose', 0]], [['loose', 'loose', 0]]], lamps: LampLook[] = []): Promise<DayDrawing> {
-  const R = dayRig(f), { view: v, rest, k, kid } = R, robed = f.body % 2 === 1, st = DAY_REST[R.who], wrap = bodyFit(f).wrap;
+  const R = dayRig(f), { view: v, rest, k, kid } = R, robed = f.body % 2 === 1, hood = hooded(f), st = DAY_REST[R.who], wrap = bodyFit(f).wrap;
   const pose: DayPose = { ...st.pose, rig: {}, ink: INK }; everyday(f, st.deg, pose); const body = pose.rig!;
   const G = new View(0), made = new Map<string, Pic | null>(), pic = async (key: string, svg: string | undefined, kidFit = true) => made.set(key, await inked(svg ? (kidFit ? wrap(svg) : svg) : ''));
   for (const key in body) if (!['well', 'face', 'gloom', 'hood'].includes(key)) await pic(key, body[key]);
@@ -233,19 +238,28 @@ export async function dayDrawing(f: Fig, faces: DayFace[], hands: [HandStep[], H
   // ---- the shoes under the hem: the far one, then the near one
   const shoeHold = (i: number) => rigid(`foot${i}`), shoeOrder = [far, nearI];
   for (const i of shoeOrder) parts.push(...make(`shoe${i}`, G, { deep: none, hold: shoeHold(i), cell: 12 }));
-  if (!robed) parts.push(...make('neck', G, { deep: robeDeep, hold: (p) => (p[1] < rest.neck[1] ? [['neck', 1]] : [['neck', 0.5], ['chest', 0.5]]), cell: 8 }));
+  if (!hood) parts.push(...make('neck', G, { deep: robeDeep, hold: (p) => (p[1] < rest.neck[1] ? [['neck', 1]] : [['neck', 0.5], ['chest', 0.5]]), cell: 8 }));
   parts.push(...make('robe', G, { deep: robeDeep, hold: robeHold, cell: 7 }));
-  if (!robed) parts.push(...make('collar', G, { deep: robeDeep, hold: (p) => [['neck', 1 - soft((p[1] - 52) / 12)], ['chest', soft((p[1] - 52) / 12)]], cell: 8 }));
+  if (!hood) parts.push(...make('collar', G, { deep: robeDeep, hold: (p) => [['neck', 1 - soft((p[1] - 52) / 12)], ['chest', soft((p[1] - 52) / 12)]], cell: 8 }));
   // (her far arm raised in front of her, under her hijab: over the body and under the hem riding up on it, param `mid${far}`)
   if (robed) parts.push(armParts[far].strip(`arm${far}mid`, { by: `mid${far}`, is: 1 }), ...make(`cuff${far}`, G, { deep: none, hold: rigid(`fore${far}`), cell: 40, when: { by: `mid${far}`, is: 1 } }, `cuff${far}mid`));
   // near arm: over the body, under the head (param `top${i}` 0), or raised over it (1)
   parts.push(armParts[nearI].strip(`arm${nearI}`, { by: `top${nearI}`, is: 0 }), ...handParts(nearI));
 
+  // (the loose bit a moment knocks out where there is no kufi: on the kufi's bone, seen only while it is knocked (param `tuft`),
+  // drawn behind the head so its root stays hidden)
+  const loose = async (s: 0 | 1, hv: View, back: View, when: { by: string; is: number }) => {
+    const kind = tuftOf(f); if (!kind) return;
+    await pic(`tuft@${s}`, tuftArt(hv, kind, tuftPair(f)), false);
+    for (const p of make(`tuft@${s}`, back, { deep: none, hold: rigid('cap'), when, cell: 10 })) { p.fade = 'tuft'; parts.push(p); }
+  };
   // ---- the head, twice; every face a picture of the whole head (inside the hood for her)
   for (const s of [0, 1] as const) {
     const hv = R.heads[s], back = new View(s ? R.dh : 0), when = { by: 'head', is: s }, head = rigid('head');
     const headDeep = deepEgg([0, -6, 0], [50, 58, 46], hv), morph = acting(mouthAt(hv.deg));
-    if (robed) {
+    // (behind the head: only what sticks out past it shows, its outline running into the head's or the scarf's)
+    await loose(s, hv, back, when);
+    if (hood) {
       const H = tone(HEADC[f.headC] ?? HEADC[1]), low = kid ? 124 : 143, mine: Record<string, string> = {};
       hijab(f, hv, H, { ...st.pose, xp: 'happy' }, low, mine);
       for (const key of ['well', 'gloom', 'hood']) await pic(`${key}@${s}`, mine[key], false);
@@ -268,7 +282,7 @@ export async function dayDrawing(f: Fig, faces: DayFace[], hands: [HandStep[], H
         parts.push(...make(`face${j}`, back, { deep: headDeep, hold: head, morph, when: { by: 'mood', is: j }, cell: 10 }));
       }
       // (inked, his kufi is its own piece on its own bone, over the face: drawn once per head drawing)
-      if (INK && R.rests.cap) { await pic(`cap@${s}`, kufi(hv, HEADC[f.headC] ?? HEADC[0]), false); parts.push(...make(`cap@${s}`, back, { deep: none, hold: rigid('cap'), when, cell: 10 })); }
+      if (INK && f.head === 1) { await pic(`cap@${s}`, kufi(hv, HEADC[f.headC] ?? HEADC[0]), false); parts.push(...make(`cap@${s}`, back, { deep: none, hold: rigid('cap'), when, cell: 10 })); }
     }
   }
   parts.push(...lampParts[2]);

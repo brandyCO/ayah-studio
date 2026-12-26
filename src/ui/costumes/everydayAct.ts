@@ -2,7 +2,7 @@
 // strong poses, short changes, each part starting at its own time) plus what does not ease: a real flight under gravity
 // for a jump, the faces, the hand shapes. The hips carry the back, the back the shoulders, the shoulders the arms; the
 // skirt of the robe and the hijab's fall follow late on their own springs.
-import { SWAP, HEM_AT, HEM_EDGE, onChain, type DayFace, type DayRig, type HandShape, type HandStep } from './everydayRig';
+import { SWAP, HEM_AT, HEM_EDGE, onChain, tuftOf, type DayFace, type DayRig, type HandShape, type HandStep } from './everydayRig';
 import { limb, mul, turned } from './kit/frame';
 import { FLAME, GLASS_Y } from './lanternArt';
 import { acted, since, type Beat, type Scene } from '../rig/act';
@@ -160,7 +160,10 @@ export class DayMover {
     P.head = mat(turned(rest.tilt + C.hr + rollC * 0.25, hy, C.hp), add(seatAt, [C.hx, C.hh - br * 0.5, 0]));
     // (his kufi rides the head; tipped about its rim's middle and lifted along the head: knocked crooked, popped up)
     // (it keeps its one drawn shape: only the head's tilt in the picture, never its nod or turn in depth, which bent the rim and dome)
-    const cp = R.rests.cap; if (cp) P.cap = mat(turned(rest.tilt + C.hr + rollC * 0.25 + C.cap), place(P.head, rest.head, [cp[0] + C.capX, cp[1] - C.capY, 0]));
+    // (a kufi is knocked off its seat and crooked; without one, the loose bit only turns about its root: it never leaves the head)
+    // (its turn and sideways push are given for a figure facing right: mirrored for one facing left)
+    const cp = R.rests.cap, kufi = R.f.head === 1 && R.f.body % 2 === 0, off = kufi ? 1 : 0, cf = (Math.sign(R.view.s) || 1) * (tuftOf(R.f) === 'cloth' ? 0.5 : 1);
+    if (cp) P.cap = mat(turned(rest.tilt + C.hr + rollC * 0.25 + C.cap * cf), place(P.head, rest.head, [cp[0] + C.capX * off * cf, cp[1] - C.capY * off, 0]));
     // (the hijab's fall rides the chest: the head's drawing space, placed as it rests)
     P.hoodC = mat(mul(P.chest.subarray(0, 9), turned(rest.tilt)), seatAt);
     // ---- the legs: feet where they are put, knees by the leg's length
@@ -271,6 +274,7 @@ export class DayMover {
       p[`hand${i}`] = j + (on ? 100 : 0); p[`top${i}`] = on === 1 ? 1 : 0; p[`out${i}`] = on === 2 && !hemmed ? 1 : 0; p[`mid${i}`] = hemmed && i !== R.near ? 1 : 0;
     }
     HEM_AT.forEach((_, j) => (p[`hem${j}`] = this.hl[j]));
+    p.tuft = Math.abs(C.cap) > 6 ? 1 : 0; // (the loose bit shows once a moment has knocked it out)
     for (const c of FACE_CH) p[c] = C[c] + (c === 'chin' ? (blow / (11 * R.k)) * 0.25 : 0);
     const bones = R.bones.map((b, i) => { const src = P[b], o = (this.out[i] ??= new Float64Array(12)); if (src) o.set(src); else { o.set([1, 0, 0, 0, 1, 0, 0, 0, 1, ...R.rests[b]]); } return o; });
     this.moved = { bones, lines, p };

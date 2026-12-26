@@ -21,7 +21,7 @@ const WHO: Record<string, Partial<Fig>> = {
 };
 const q = new URLSearchParams(location.search), N = (k: string, d: number) => +(q.get(k) ?? d), KK = N('k', 2), W = N('w', 330), H = N('h', 440), X0 = N('x', 165), Y0 = N('y', 190);
 const cv = document.getElementById('c') as HTMLCanvasElement, gl = cv.getContext('webgl', { premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: true })!, brush = new Painter(gl);
-const f = normalize({ ...DEFAULT, hold: 0, ...WHO[q.get('who') ?? 'man'] } as Fig), m = MOMENTS[q.get('m') ?? 'rest'](dayRig(f));
+const f = normalize({ ...DEFAULT, hold: 0, ...WHO[q.get('who') ?? 'man'], ...(q.get('fig') ? JSON.parse(q.get('fig')!) : {}) } as Fig), m = MOMENTS[q.get('m') ?? 'rest'](dayRig(f));
 const plan = planOf(m), t0 = performance.now(), D = await dayDrawing(f, plan.faces, plan.hands, m.lamps ?? []), cutMs = performance.now() - t0;
 const pics = new Map<string, WebGLTexture>(); let px = 0;
 for (const p of D.parts) for (const c of [p.pic, p.kind === 'strip' ? p.other : undefined]) if (c && !pics.has(c.svg)) { const t = await texture(gl, c, KK * 1.15); pics.set(c.svg, t.t); px += t.w * t.h; }
@@ -36,7 +36,7 @@ const glowA = D.parts.map((p) => new Float32Array((p.cols + 1) * (p.rows + 1))),
 let night: number | undefined = q.get('night') ? N('night', 1) : undefined;
 const drawMs = performance.now() - t0 - cutMs, mover = new DayMover(D.rig, m), at = D.parts.map(laid);
 let seen: ReturnType<typeof see> | undefined; const view = (M: typeof mover.moved) => (seen = see(M, D.rests, 1, 0, seen));
-const film = record((t) => view(mover.to(t)), { from: 0, n: Math.round(m.len * 30) + 1, fps: 30, loop: false, steps: ['mood', 'head', 'hand0', 'hand1', 'top0', 'top1', 'out0', 'out1', 'ground'] }), player = new Player(film);
+const film = record((t) => view(mover.to(t)), { from: 0, n: Math.round(m.len * 30) + 1, fps: 30, loop: false, steps: ['mood', 'head', 'hand0', 'hand1', 'top0', 'top1', 'out0', 'out1', 'ground', 'tuft'] }), player = new Player(film);
 const hide = new Set((q.get('hide') ?? '').split(',')), only = q.get('only')?.split(','), edge = q.get('edge') ? N('edge', 0) : undefined;
 let pick: ((name: string) => boolean) | undefined; // (only some parts, for a still with something between them)
 function draw(t: number, k: number, x: number, y: number) {

@@ -103,6 +103,41 @@ export function kufi(v: View, [c, d]: [string, string]): string {
   const studs = [-50, -25, 0, 25, 50].map((t) => (D.face(t, -58, v) < 0.15 ? '' : fill(D.decal(t, -58, [[0, -4.2], [4.2, 0], [0, 4.2], [-4.2, 0]], v), T.sh, ' fill-opacity=".7"'))).join('');
   return mass([D.outline(v)], T, { ...lit(round(D, v, 0.4), 'knit', T), over: holes + studs }) + mass([B.outline(v)], T, { dx: -3, dy: -2.4, over: line(B.ring(() => -38.6, v), T.sh, 1.4, ' stroke-opacity=".5"') });
 }
+/** Where a loose bit springs from when there is no kufi to knock crooked: the crown, a little towards the back of the head (head
+ *  space, as seen in `v`), higher over a hood's cloth. */
+/** Whether she wears a hijab or a niqab (4, 5 and the earned hijabs 10, 11): a girl may go without, or in a knit cap. */
+export const hooded = (f: Fig) => f.body % 2 === 1 && (f.head === 4 || f.head === 5 || f.head === 10 || f.head === 11);
+/** What a moment knocks loose where there is no kufi: the scarf's end (`cloth`: hijab, niqab, shemagh, turbans), hair poking out
+ *  from under a cap (`cap`: knit cap, peci), a tuft of hair (`hair`) or one stray hair on a bare head (`one`). */
+export type TuftKind = 'cloth' | 'cap' | 'hair' | 'one';
+export const tuftRoot = (v: View, kind: TuftKind): P2 => {
+  if (kind === 'hair' || kind === 'one') return v.at([0, -58, -20]);
+  // (on the back edge of the head as seen, tucked inside it: the scarf's end behind the jaw, the hair under a cap at the temple)
+  const y = kind === 'cloth' ? -6 : -34, bx = -Math.sign(v.s) || 1; let best: P2 = v.at(HOOD.pt(180, y));
+  for (let t = 0; t < 360; t += 3) { const q = v.at(HOOD.pt(t, y)); if (bx * q[0] > bx * best[0]) best = q; }
+  return [best[0] - bx * (kind === 'cloth' ? 14 : 12), best[1]];
+};
+/** The moment's loose bit for a head with no kufi (a moment knocks it out as it would knock a kufi crooked): the scarf's end flicked
+ *  out from behind the head, a soft band widening to a slanted cut, its end turned over so the paler underside shows (`cloth`, in
+ *  the headwear's colour; never a point, never an ear), a lock of hair (`cap`, `hair`) or one stray hair (`one`). Drawn from
+ *  `tuftRoot`, behind the head; its bone turns it about that root. */
+export function tuftArt(v: View, kind: TuftKind, pair: [string, string]): string {
+  const [rx, ry] = tuftRoot(v, kind), bx = -Math.sign(v.s) || 1, sc = kind === 'cloth' ? 0.95 : 1.6, P = (x: number, y: number) => `${(rx + bx * x * sc).toFixed(2)},${(ry + y * sc).toFixed(2)}`;
+  const T = inked(tone(pair));
+  if (kind === 'cloth') {
+    const d = `M${P(-6, -12)}C${P(12, -13)} ${P(26, -6)} ${P(38, 0)}C${P(46, 4)} ${P(54, 4)} ${P(62, 0)}L${P(58, 22)}C${P(50, 24)} ${P(44, 26)} ${P(36, 22)}C${P(26, 16)} ${P(14, 12)} ${P(4, 12)}C${P(0, 12)} ${P(-4, 12)} ${P(-6, 12)}Z`;
+    const under = `M${P(52, 23.5)}C${P(55, 17)} ${P(58, 9)} ${P(60.5, 1.5)}L${P(62, 0)}L${P(58, 22)}Z`;
+    const fold = `M${P(4, -2)}C${P(16, -1)} ${P(26, 4)} ${P(36, 9)}C${P(42, 12)} ${P(48, 12)} ${P(52, 11)}M${P(12, 6)}C${P(22, 8)} ${P(30, 14)} ${P(40, 17)}`;
+    return mass([d], T, { dx: -1.4, dy: -1.6, over: `<path d="${under}" fill="${lighter(T, 0.3)}" stroke="${T.sh}" stroke-width="1.2" stroke-opacity=".8"/><path d="${fold}" fill="none" stroke="${T.sh}" stroke-width="1.8" stroke-linecap="round" stroke-opacity=".7"/>` });
+  }
+  if (kind === 'hair' || kind === 'cap') {
+    // (a cowlick: one lock sweeping up and curling back, a small one beside it, the hair's own sheen along the big one)
+    const big = `M${P(-5, 3)}C${P(-8, -9)} ${P(0, -21)} ${P(12, -21)}C${P(18, -21)} ${P(19, -14)} ${P(14, -13)}C${P(9, -12)} ${P(5, -8)} ${P(4, 3)}Z`;
+    const small = `M${P(-1, 3)}C${P(-8, -3)} ${P(-11, -10)} ${P(-8, -15)}C${P(-6, -10)} ${P(-2, -5)} ${P(4, -1)}Z`;
+    return mass([small, big], T, { dx: -1, dy: -1.2, over: `<path d="M${P(0, -8)}C${P(2, -14)} ${P(7, -18)} ${P(12, -18)}" fill="none" stroke="${lighter(T, 0.35)}" stroke-width="1.8" stroke-linecap="round" stroke-opacity=".8"/>` });
+  }
+  return `<path d="M${P(0, 2)}Q${P(-3, -10)} ${P(4, -16)}Q${P(10, -20)} ${P(9, -13)}" fill="none" stroke="${T.ink}" stroke-width="2.4" stroke-linecap="round"/>`;
+}
 export const skinNeck = (f: Fig) => (f.skin > 3 ? '#8E5530' : '#D97F5E');
 
 // ---------- the thobe (man, boy)
@@ -236,15 +271,22 @@ function abaya(f: Fig, deg: number, o0: DayPose): string {
   const robeD = R.outline(v, 52, wave(206)), folds: string[] = [];
   for (let i = 0; i < W; i++) { const t = ((i + 0.5) * 360) / W - 180, long = i % 2; folds.push(R.fold([[t, 207 - rise(t)], [t - 1 - wind * 6, 186], [t - 3 - wind * 10, long ? 140 : 158]], v, 7)); }
   const front = R.face(0, 150, v) > 0.05 ? line(R.line([[-3.5, 100], [-3.5, 150], [-3.5, 205]], v), band, 4.6) + line(R.line([[3.5, 100], [3.5, 150], [3.5, 205]], v), trim, 1.6) : '';
-  const hd = headAt(f, v, o), hood = hijab(f, hv, H, o, girl ? 124 : 143, o.rig), cape = shift(hood.cape, 1 + hd.x, 5 + hd.y);
+  // (a girl without a hijab: her own hair or cap over a neck and a round collar, the abaya's band colour, as the thobe's)
+  const hd = headAt(f, v, o), covered = hooded(f), hood = covered ? hijab(f, hv, H, o, girl ? 124 : 143, o.rig) : undefined;
+  const cape = hood ? shift(hood.cape, 1 + hd.x, 5 + hd.y) : headShade(f, v, o, 2, 10);
+  const neck = covered ? '' : fill(new Lathe([[40, 19, 19], [70, 21, 20]]).outline(v), skinNeck(f));
+  const COL = new Lathe([[47, 24, 23], [58, 27.5, 26], [62, 29.5, 27.5]]);
+  const collar = covered ? '' : mass([COL.outline(v)], { ...T, c: band }, { dx: -3.5, dy: 0, cast: [cape], over: line(COL.ring(() => 61.2, v), trim, 1.8) });
+  if (o.rig && !covered) Object.assign(o.rig, { neck, collar });
+  const headArt = hood ? hood.svg : o.ink ? bareFace(f, hv, { xp: o.xp ?? 'happy', gaze: o.head?.gaze, lid: o.lid, act: o.act }) : headOf(f, hv.deg, o.xp, o.head);
   const light = o.ink ? lit(round(R, v, 0.36), 'cloth', T, { k: 0.8 }) : {}, marks = o.ink ? fill(folds.join(''), T.ink!, ' fill-opacity=".28"') : undefined;
   const robe = mass([robeD], T, { dx: -8, dy: -4, ...light, cast: [...folds, cape, ...cast(3, 6)], over: front + line(R.ring(wave(205.4), v), band, 2.6), marks });
   if (o.rig) o.rig.robe = mass([robeD], T, { dx: -8, dy: -4, cast: [...folds, cape], over: front + line(R.ring(wave(205.4), v), band, 2.6) });
   // ---- together (her scarf's end, streaming in the wind, behind everything)
   const far = (gust && wind ? scarfTail(v, H, Math.sign(gust), wind, girl) : '') + A.filter((a) => a.far || a.behind).map((a) => a.under + a.svg + a.over).join('');
-  let s = robe, over = '';
+  let s = neck + robe + collar, over = '';
   for (const a of A) if (!a.behind || !a.far) { const q = a.under + behindBody(a, [robeD]) + a.over; if (a.top) over += q; else s += q; }
-  return posed(f, v, o, far, shoes, s, hood.svg, over);
+  return posed(f, v, o, far, shoes, s, headArt, over);
 }
 /** The end of her hijab caught by the wind: a soft band from behind her head, widening and rippling up and out to one side (d)
  *  like a flag, its end a slanted cut with a corner (cloth, never a point or a round tube). */
@@ -272,7 +314,9 @@ export function hijab(f: Fig, v: View, H: Tone, o: DayPose, low = 143, rig?: Rec
   const hole = HD.patch(rim, v), loop = rim.map(([t, y]) => { const p = HD.pt(t, y); return [v.x(p), y] as P2; }), shows = v.c > -0.3;
   const hem = (t: number) => low + 3 * Math.cos((t * Math.PI * 3) / 180 + 0.6) + 2.4 * Math.cos(((t + v.deg) * Math.PI) / 180) + wind * 4 * Math.cos((t * Math.PI * 5) / 180 + 1.3) - wind * 12 * Math.max(0, Math.sign(gust) * Math.sin((t * Math.PI) / 180)) ** 2;
   const cloth = HD.outline(v, -72, hem), inner = lighter({ ...H, c: H.sh }, 0.2);
-  const faceOf = () => (o.ink ? bareFace(bare, v, { xp: o.xp ?? 'happy', gaze: o.head?.gaze, lid: o.lid, act: o.act }) : headOf(bare, v.deg, o.xp, o.head as HeadPose));
+  // (under a niqab the face has no nose, as the figure draws it: the veil lies where it was)
+  const noNose = (svg: string) => (f.head === 5 ? svg.replace(/(<g data-p="n">(?:<g transform="[^"]*">)?)(?:(?!<g[ >]|<\/g>)[\s\S])*/g, '$1') : svg);
+  const faceOf = () => noNose(o.ink ? bareFace(bare, v, { xp: o.xp ?? 'happy', gaze: o.head?.gaze, lid: o.lid, act: o.act }) : headOf(bare, v.deg, o.xp, o.head as HeadPose));
   let s = '';
   if (shows) {
     const well = fill(curve(loop, true), inner), face = `<g transform="translate(${n(v.s * 5)} 0)">${both([shift(HD.outline(v), -v.s * 5, 0)], faceOf())}</g>`;
@@ -285,11 +329,27 @@ export function hijab(f: Fig, v: View, H: Tone, o: DayPose, low = 143, rig?: Rec
   }
   const folds = [[[-64, -14], [-62, 18], [-46, 42], [-14, 56], [16, 60]], [[66, 27], [49, 43], [28, 51]], [[110, 6], [104, 60], [98, 136]], [[-122, 4], [-118, 60], [-114, 138]], [[150, -14], [158, 50], [152, 134]], [[214, -18], [206, 50], [212, 132]], [[-24, 70], [-30, 100], [-34, 140]], [[30, 66], [36, 100], [38, 138]], [[-70, 92], [-74, 116], [-78, 140]], [[74, 90], [78, 114], [82, 139]]].map((p, i) => HD.fold(p as P2[], v, i ? 5 : 5.6, true));
   const hoodSvg = mass([cloth], H, { dx: -8, dy: -5, cut: shows ? hole : undefined, cast: folds, ...(o.ink ? lit(round(HD, v, 0.4), 'cloth', H, { k: 0.8 }) : {}) });
-  s += hoodSvg;
+  // (the niqab: a veil of the same cloth across the opening from just under the eyes, its own rounded lower edge lying over the
+  //  hood, a band along its top; the eyes alone show, the mouth acts unseen under it)
+  let veil = '';
+  if (f.head === 5 && shows) {
+    const half = 46, top = 21, low = 62, r = 12, th = (y: number, x: number) => (Math.asin(Math.max(-1, Math.min(1, x / HD.at(y).a))) * 180) / Math.PI;
+    const edge: P2[] = [], P = (x: number, y: number) => edge.push([th(y, x), y]);
+    const across = (i: number, N: number) => -half + (2 * half * i) / N;
+    for (let i = 0; i <= 16; i++) P(across(i, 16), top);
+    for (let y = top + 4; y < low - r; y += 4) P(half, y);
+    for (let i = 0; i <= 6; i++) { const a = (Math.PI / 2) * (i / 6); P(half - r + r * Math.cos(a), low - r + r * Math.sin(a)); }
+    for (let i = 1; i < 12; i++) P(half - r - ((2 * half - 2 * r) * i) / 12, low);
+    for (let i = 0; i <= 6; i++) { const a = Math.PI / 2 + (Math.PI / 2) * (i / 6); P(-half + r + r * Math.cos(a), low - r + r * Math.sin(a)); }
+    for (let y = low - r - 4; y > top; y -= 4) P(-half, y);
+    const d = HD.patch(edge, v), band = HD.line(Array.from({ length: 17 }, (_, i) => [th(top + 1.6, across(i, 16)), top + 1.6] as P2), v);
+    if (d) veil = mass([d], H, { dx: -2, dy: -3, over: band ? line(band, H.sh, 3) : '' });
+  }
+  s += hoodSvg + veil;
   // (a gold pin where it closes, as the figure has it, only where it faces us)
   const hidden = o.arms?.some((l) => l.over && Math.hypot(l.h[0] - 34, l.h[1] - 50) < 40);
   const pin = !hidden && HD.face(34, 50, v) > 0.25 ? fill(HD.decal(34, 50, oval(0, 0, 4.4, 4.4, 20), v), '#FFC800') + fill(HD.decal(32.5, 48.6, oval(0, 0, 1.6, 1.6, 12), v), '#FFF1B0') : '';
-  if (rig) rig.hood = hoodSvg + pin;
+  if (rig) rig.hood = hoodSvg + veil + pin;
   return { svg: s + pin, cape: cloth };
 }
 
