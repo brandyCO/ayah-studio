@@ -15,8 +15,9 @@ const LIGHT: P3 = [-0.52, -0.55, 0.65];
 /** A round thing under the light. `dark`: all of it that is in the shade; `end`: the line where that begins; `top`: the line where it is brightest. */
 export interface Turned { dark: string; end: P2[]; top: P2[]; mid: P2; size: number }
 
-/** Any surface seen from in front: row `i` of `n`, `u` degrees across it (-90 its left edge, 90 its right one). */
-function shaded(n: number, at: (i: number, u: number) => P3, least: number, spill: number): Turned {
+/** Any surface seen from in front: row `i` of `n`, `u` degrees across it (-90 its left edge, 90 its right one). `egg`: the middle of a closed one: its last rows lie
+ *  inside its outline when it is tipped, so what is all in the shade there runs on outwards. */
+function shaded(n: number, at: (i: number, u: number) => P3, least: number, spill: number, egg?: P2): Turned {
   const end: P2[] = [], top: P2[] = [], out: P2[] = [], all: P2[] = [];
   const light = (i: number, u: number) => {
     const h = 0.25, p = at(Math.max(0, i - h), u), q = at(Math.min(n, i + h), u), r = at(i, u - 1), s = at(i, u + 1), a = [s[0] - r[0], s[1] - r[1], s[2] - r[2]], b = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
@@ -28,7 +29,7 @@ function shaded(n: number, at: (i: number, u: number) => P3, least: number, spil
     // (from the right: the shade is all that hangs together with the far edge)
     for (let j = L.length - 1; j >= 0; j--) if (L[j] >= least) { last = j === L.length - 1 ? 90 : -88 + 4 * j + (4 * (L[j] - least)) / (L[j] - L[j + 1]); break; }
     const j = (bu + 88) / 4, [a, b, c] = [L[j - 1], L[j], L[j + 1]], more = j > 0 && j < L.length - 1 && a + c < 2 * b ? (2 * (a - c)) / (a - 2 * b + c) : 0; // (between the places looked at)
-    const p = at(i, last), e = at(i, 90), t = at(i, Math.max(-62, Math.min(62, bu + more))), w = at(i, -90); end.push(last <= -90 ? [w[0] - 30, w[1]] : last >= 90 ? [e[0] + 8, e[1]] : [p[0], p[1]]); out.push([e[0] + spill, e[1]]); top.push([t[0], t[1]]); all.push([w[0], w[1]], [e[0], e[1]]);
+    const p = at(i, last), e = at(i, 90), t = at(i, Math.max(-62, Math.min(62, bu + more))), w = at(i, -90); const off = (q: P3, by: number): P2 => { const x = q[0] - egg![0], y = q[1] - egg![1], l = Math.hypot(x, y) || 1; return [q[0] + (by * x) / l, q[1] + (by * y) / l]; }; end.push(last <= -90 ? egg ? off(w, 34) : [w[0] - 30, w[1]] : last >= 90 ? [e[0] + 8, e[1]] : [p[0], p[1]]); out.push(egg && last < 90 ? off(e, spill) : [e[0] + spill, e[1]]); top.push([t[0], t[1]]); all.push([w[0], w[1]], [e[0], e[1]]);
   }
   const E = soften(end, 3), o0 = out[0], o1 = out[n], xs = all.map((p) => p[0]), ys = all.map((p) => p[1]), wide = Math.max(...xs) - Math.min(...xs);
   // (it runs on past the first and the last row: what is drawn there is cut by the outline)
@@ -39,7 +40,7 @@ function shaded(n: number, at: (i: number, u: number) => P3, least: number, spil
 export function turned(o: Lathe | Egg | { pts: P3[]; w: number[] }, v: View, least = 0.3, o2: { from?: number; to?: number; spill?: number } = {}): Turned {
   const { from, to, spill = 60 } = o2;
   if (o instanceof Lathe) { const y0 = from ?? o.rows[0].y, y1 = to ?? o.rows[o.rows.length - 1].y, n = 22; return shaded(n, (i, u) => { const y = y0 + ((y1 - y0) * i) / n, r = o.at(y), e = Math.atan2(r.a * v.c, r.b * v.s) * 180 / Math.PI - 90, p = o.pt(e + u, y), q = v.at(p); return [q[0], q[1], v.z(p)]; }, least, spill); }
-  if (o instanceof Egg) { const n = 20; return shaded(n, (i, u) => { const a = ((i / n) * 172 - 86) * Math.PI / 180, b = u * Math.PI / 180, x = Math.cos(a) * Math.sin(b), z = Math.cos(a) * Math.cos(b), p = o.pt([x * v.c - z * v.s, Math.sin(a), x * v.s + z * v.c]), q = v.at(p); return [q[0], q[1], v.z(p)]; }, least, spill); }
+  if (o instanceof Egg) { const n = 20; return shaded(n, (i, u) => { const a = ((i / n) * 172 - 86) * Math.PI / 180, b = u * Math.PI / 180, x = Math.cos(a) * Math.sin(b), z = Math.cos(a) * Math.cos(b), p = o.pt([x * v.c - z * v.s, Math.sin(a), x * v.s + z * v.c]), q = v.at(p); return [q[0], q[1], v.z(p)]; }, least, spill, v.at(o.o)); }
   const P = o.pts.map((p): P3 => [...v.at(p), v.z(p)] as P3), m = P.length - 1, n = 22, at = (t: number): [P3, number] => { const x = Math.max(0, Math.min(m - 1e-6, t * m)), j = Math.floor(x), f = x - j, cr = (g: (q: number) => number) => { const [p, q, r, s] = [j - 1, j, j + 1, j + 2].map((k) => g(Math.max(0, Math.min(m, k)))); return 0.5 * (2 * q + (r - p) * f + (2 * p - 5 * q + 4 * r - s) * f * f + (3 * q - p - 3 * r + s) * f * f * f); }; return [[0, 1, 2].map((a) => cr((k) => P[k][a])) as P3, cr((k) => o.w[k])]; };
   return shaded(n, (i, u) => { const t = i / n, [c, w] = at(t), [a] = at(Math.max(0, t - 0.02)), [b] = at(Math.min(1, t + 0.02)), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, x = -(b[1] - a[1]) / l, y = (b[0] - a[0]) / l, side = x > 0 ? 1 : -1, r = u * Math.PI / 180; return [c[0] + side * x * w * Math.sin(r), c[1] + side * y * w * Math.sin(r), c[2] + w * Math.cos(r)]; }, least, spill);
 }
@@ -83,14 +84,21 @@ export function lit(t: Turned, kind: Stuff, tone: Tone, o: { k?: number; size?: 
 }
 /** A lock of hair as one ribbon: it lies along `P`, `W` its half width at each place; its lower side in the shade, a pale band on the upper one, a few drawn lines
  *  that run with it. */
-export function strandArt(P: P2[], W: number[], tone: Tone, o: { lines?: number; cast?: (string | undefined)[]; gloss?: [number, number] } = {}): string {
-  const m = P.length - 1, N = P.map((_, i): P2 => { const a = P[Math.max(0, i - 1)], b = P[Math.min(m, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, x = -(b[1] - a[1]) / l, y = (b[0] - a[0]) / l, away = x * LIGHT[0] + y * LIGHT[1] < 0 ? 1 : -1; return [x * away, y * away]; });
+export function strandArt(P: P2[], W: number[], tone: Tone, o: { lines?: number; cast?: (string | undefined)[]; gloss?: [number, number]; side?: 1 | -1 } = {}): string {
+  const m = P.length - 1, N = P.map((_, i): P2 => { const a = P[Math.max(0, i - 1)], b = P[Math.min(m, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, x = -(b[1] - a[1]) / l, y = (b[0] - a[0]) / l, away = x * LIGHT[0] + y * LIGHT[1] < 0 ? 1 : -1; return [x * (o.side ?? away), y * (o.side ?? away)]; });
   // (where the lock turns over, its shade changes sides softly, not in one step)
   const S = N.map((n, i) => { let x = 0, y = 0; for (let j = Math.max(0, i - 4); j <= Math.min(m, i + 4); j++) { const f = N[j][0] * n[0] + N[j][1] * n[1] < 0 ? -1 : 1; x += N[j][0] * (f < 0 ? 0.4 : 1); y += N[j][1] * (f < 0 ? 0.4 : 1); } const l = Math.hypot(x, y) || 1; return [x / l, y / l] as P2; });
   const on = (i: number, k: number, e = 0): P2 => [P[i][0] + S[i][0] * (W[i] * k + e), P[i][1] + S[i][1] * (W[i] * k + e)], at = (a: number, b: number, k: (t: number) => number) => { const L: P2[] = []; for (let i = Math.round(m * a); i <= Math.round(m * b); i++) L.push(on(i, k((i / m - a) / (b - a)))); return L; };
   const under = poly([...P.map((_, i) => on(i, 0.62 - 0.46 * Math.sin(Math.PI * Math.min(1, (i / m) * 1.15)))), ...P.map((_, i) => on(i, 1, 6)).reverse()]), n = o.lines ?? 2, [g0, g1] = o.gloss ?? [0.22, 0.6];
   let marks = ''; for (let j = 0; j < n; j++) { const k = n > 1 ? -0.42 + (0.8 * j) / (n - 1) : 0.05, a = 0.06 + 0.13 * j, b = 0.8 - 0.12 * ((j * 2) % 3); marks += fill(leaf(at(a, b, (t) => k * (1 - 0.5 * t)), 1.9), tone.ink ?? tone.sh, tone.ink ? ' fill-opacity=".8"' : ' fill-opacity=".5"'); }
   return mass([rope(P, W)], tone, { dark: [under], cast: o.cast, shine: fill(leaf(at(g0, g1, () => -0.5), Math.max(...W) * 0.5, true), '#FFFFFF', ' fill-opacity=".8"'), marks, hi: 1.6 });
+}
+/** The loose end of a scarf along `P`, half as wide as `w` at its start and at its end: folds, a stripe between two threads, a fringe. */
+export function scarfEnd(P: P2[], w: [number, number], tone: Tone, stripe: string, thread: Tone): string {
+  const Q = soften(P, 8), N = Q.length - 1, dir = (i: number): P2 => { const a = Q[Math.max(0, i - 2)], b = Q[Math.min(N, i + 2)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; }, at = (i: number, e: number): P2 => { const [ux, uy] = dir(i), k = mix(w[0], w[1], soft((i / N) * 1.2)) ; return [Q[i][0] - uy * k * e, Q[i][1] + ux * k * e]; };
+  const rim = (e: number, a = 0, b = N) => Array.from({ length: b - a + 1 }, (_, j) => at(a + j, e)), over = (i: number) => line(poly([at(i, -1.2), at(i, 0), at(i, 1.2)], false), stripe, 9) + [-6, 6].map((o) => { const [ux, uy] = dir(i), s = [-1.2, 0, 1.2].map((e): P2 => { const q = at(i, e); return [q[0] + ux * o, q[1] + uy * o]; }); return line(poly(s, false), thread.c, 2.6); }).join(''), ends = [-0.86, -0.43, 0, 0.43, 0.86].map((e) => { const q = at(N, e), [ux, uy] = dir(N); return poly([[q[0] - ux * 3, q[1] - uy * 3], [q[0] + ux * 10 - uy * e * 3, q[1] + uy * 10 + ux * e * 3]], false); }).join('');
+  const fold = [-0.5, 0.12, 0.62].map((e, j) => leaf(rim(e, 2 + j * 3, N - 6 + j).filter((_, i) => i % 3 === 0), 5.6));
+  return line(ends, thread.ink!, 6.4) + line(ends, thread.c, 4) + mass([poly([...rim(-1), ...rim(1).reverse()])], tone, { dx: -2, dy: -8, hi: 2, cast: fold, over: over(N - 5) });
 }
 /** The line round a sleeve: the same sleeve a little wider, all in that colour, laid right under it. */
 export function inkArm(k: Kit, i: 0 | 1, w: [number, number, number], t: Tone, o: { name?: string; when?: Strip['when']; from?: number } = {}): (Strip | Art)[] {
