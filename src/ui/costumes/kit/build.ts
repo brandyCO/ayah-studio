@@ -38,7 +38,7 @@ export interface Costume {
   /** Its pieces from behind to in front; what `head` gives lies where `HEAD` stands in it. */
   body(f: Fig, F: Frame, k: Kit): Piece[]; head(f: Fig, v: View, k: Kit, s: number): Piece[];
   play: Play;
-  /** His body is on real bones in space (body3.ts): its solids need every bone's depth. */ solid?: boolean; /** Its poses by their names, to look at one by one (costume.mjs pose). */ poses?: Record<string, Pose>;
+  /** His body is on real bones in space (body3.ts): its solids need every bone's depth. */ solid?: boolean; /** That body itself: what its joints do is checked by it (costume.mjs joints). */ real?: import('./body3').Body3; /** Its poses by their names, to look at one by one (costume.mjs pose). */ poses?: Record<string, Pose>;
   /** His colour as a cut-out, then those of the ones that follow him: ../../rig/flat.ts draws them when its scene asks for it. */ flat?: string[];
   /** He turns round quickly: all of him drawn at `n` turns from the same pieces, one for each value of the param `spin` (0: as he stands, each next one further to the right; -1 none). `pose`: how he holds himself meanwhile. */ spin?: Turned & { /** Further sets of drawings, holding himself otherwise: their numbers go on from the first set's. */ then?: Turned[]; on?: string };
   /** The film's paper and its frame: the place of the picture in the middle, how high the frame is. */ film?: { bg?: string; at?: [number, number]; high?: number };

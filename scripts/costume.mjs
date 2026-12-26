@@ -4,6 +4,7 @@
 //   node scripts/costume.mjs pose  ID OUT.jpg POSES.json   poses by themselves, before there is a scene: [{ "body": {"px": -20}, "hands": [{"at": [-90, 40]}], "t": 3 }, …] (kit/real.ts)
 //   node scripts/costume.mjs zoom  ID OUT.jpg t x,y[,t x,y…]   9 times larger round places of the picture
 //   node scripts/costume.mjs check ID                     what can be counted: the loop, the arms, the hands, the edges, the cost
+//   node scripts/costume.mjs joints ID                    a body on real bones (kit/body3.ts): fails a joint that goes where none goes, a foot that slides or lands wrong, a hand without its delay
 //   node scripts/costume.mjs measure ID [ID…]            how much of him moves, beside what was measured on official clips (docs/costume-recipe.md, 13)
 //   node scripts/costume.mjs film  ID OUT.mp4             1080 x 1080, 60 fps: its opening, then what goes round twice
 // options: --k=2 (pixels a unit), --cols=6, --box=w,h,x,y (units; x,y: where 0,0 lies in it), --q=hide=floor&who=boy, --size=480, --bare=1 (no times on the pictures)
@@ -78,6 +79,42 @@ try {
       if (groin.length) say.push(`FAIL a hand stays in front of the lap from ${groin.slice(0, 12).join(' ')}`); if (by.length > groin.length) say.push(`LOOK a hand passes in front of the lap at ${by.slice(0, 12).join(' ')}`); if (cut.length) say.push(`LOOK it touches the frame at ${cut.slice(0, 12).join(' ')}`); if (fast.length) say.push(`LOOK the head goes over 26 units in a 30th at ${fast.slice(0, 12).join(' ')}`);
       if (drawing.cut?.length) say.push(`FAIL cut by the sheet they are measured on, give them a box: ${drawing.cut.join(' ')}`); const c = window.__time(300); say.push(JSON.stringify(c)); if (c.points / 2 > 9000) say.push('LOOK many points: coarser grids where nothing bends'); if (c.megapixels > 9) say.push('LOOK large pictures'); return say;
     });
+    console.log(r.join('\n')); if (r.some((l) => l.startsWith('FAIL'))) bad = true;
+  } else if (what === 'joints') {
+    await open(1);
+    const r = await p.evaluate((all) => {
+      const { mover, c } = window.__suit, { open, loop } = mover, B = c.real, L = window.__limits, FPS = 60, n = Math.round((open + loop) * FPS), J = [], say = [], fail = (s) => say.push(`FAIL ${s}`), at = (i) => (i / FPS).toFixed(2), sub = (a, b) => a.map((q, k) => q - b[k]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], size = (a) => Math.hypot(...a);
+      if (!B) return ['FAIL it has no body on real bones (Costume.real)'];
+      for (let i = 0; i <= n; i++) { mover.to(i / FPS + (open ? 0 : loop)); J.push(B.joints); }
+      const over = (name, get, [lo, hi], slack = 1.5) => { const q = J.map((j) => get(j)), bad = q.findIndex((x) => !(x > lo - slack && x < hi + slack)); say.push(`${name} ${Math.min(...q).toFixed(0)} to ${Math.max(...q).toFixed(0)} (may ${lo} to ${hi})`); if (bad >= 0) fail(`${name} is at ${q[bad].toFixed(0)} at ${at(bad)}`); };
+      for (const s of [0, 1]) {
+        const of = (k) => (j) => j.side[s][k], P = (k) => J.map((j) => j.places[`${k}${s}`]);
+        for (const [k, lim] of [['raise', L.raise], ['elbow', L.elbow], ['roll', L.roll], ['wrist', L.wrist], ['tilt', L.side], ['hip', L.hip], ['knee', L.knee], ['ankle', L.ankle], ['toes', L.toes]]) over(`${k}${s}`, of(k), lim);
+        // the bones keep their length; the knee is before the line from hip to ankle, the elbow never bends the other way
+        for (const [a, b] of [['shoulder', 'elbow'], ['elbow', 'wrist'], ['hip', 'knee'], ['knee', 'ankle']]) { const l = P(a).map((q, i) => size(sub(q, P(b)[i]))), d = Math.max(...l) - Math.min(...l); if (d > 0.4) fail(`from ${a}${s} to ${b}${s} its length changes by ${d.toFixed(1)}`); }
+        { const H = P('hip'), K = P('knee'), A = P('ankle'), bad = J.findIndex((j, i) => { const f = (j.yaw[s] * Math.PI) / 180, m = sub(K[i], H[i].map((q, k) => (q + A[i][k]) / 2)); return dot(m, [Math.sin(f), 0, Math.cos(f)]) < -1.5; }); if (bad >= 0) fail(`knee${s} bends backwards at ${at(bad)}`); }
+        // a foot on the floor stays where it is; it comes down heel first when he walks, on its ball from a jump, and leaves from its toes
+        let slide = 0, slid = 0, seq = [], runs = [];
+        for (let i = 0; i <= n; i++) {
+          const f = J[i].side[s], w = i && J[i - 1].side[s]; if (!seq.length || seq[seq.length - 1][0] !== f.foot) seq.push([f.foot, i]);
+          if (w && f.foot !== 'air' && w.foot !== 'air') { const k = f.foot === 'heel' || w.foot === 'heel' ? 'heel' : 'sole', d = size(sub(f[k], w[k])); if (d > slide) { slide = d; slid = i; } }
+        }
+        say.push(`foot${s} slides at most ${slide.toFixed(2)} a drawing; ${seq.map(([k, i]) => `${k} ${at(i)}`).join(', ')}`); if (slide > 0.6) fail(`foot${s} slides ${slide.toFixed(2)} at ${at(slid)}`);
+        seq.forEach(([k, i], q) => { if (k !== 'air' || !q || q === seq.length - 1) return; const before = seq[q - 1][0], next = seq[q + 1][0], jump = J[Math.min(n, i + 2)].side[1 - s].foot === 'air' && J[Math.min(n, i + 6)].side[1 - s].foot === 'air'; runs.push(jump); if (before !== 'ball') fail(`foot${s} leaves the floor at ${at(i)} from its ${before}, not its toes`); if (jump ? next !== 'ball' : next === 'ball') fail(`foot${s} comes down at ${at(seq[q + 1][1])} on its ${next}`); });
+        if (Math.max(...J.map(of('stretch'))) > 1.003) fail(`leg${s} is stretched ${Math.max(...J.map(of('stretch'))).toFixed(3)} at ${at(J.findIndex((j) => j.side[s].stretch > 1.003))}`);
+        // the order: when each joint of the arm moves, the next one starts after it (its half-way moment), and the hand goes on a little when the arm has stopped
+        const speed = (g) => J.map((j, i) => (i ? Math.abs(g(j) - g(J[i - 1])) * FPS : 0)), wide = (q, i) => (q[i - 1] ?? 0) + q[i] * 2 + (q[i + 1] ?? 0), up = J.map((j, i) => { const d = (q) => { const v = sub(q.places[`elbow${s}`], q.places[`shoulder${s}`]), l = size(v); return v.map((x) => x / l); }; return i ? (Math.acos(Math.min(1, dot(d(j), d(J[i - 1])))) * 180) / Math.PI * FPS : 0; }), V = { shoulder: up, elbow: speed(of('elbow')), wrist: speed(of('wrist')), fingers: speed((j) => (j.side[s].fingers[1] + j.side[s].fingers[3]) * 45) };
+        const moves = []; for (let i = 2; i < n - 20; i++) if (up[i] > 140 && up[i - 1] <= 140 && !(moves.length && i - moves[moves.length - 1] < 14)) moves.push(i);
+        const peak = (q, a, b) => { let m = a; for (let i = a; i < b; i++) if (wide(q, i) > wide(q, m)) m = i; return q[m] > 60 ? m : null; }, late = moves.map((i) => { const a = peak(up, i, i + 14); return ['elbow', 'wrist', 'fingers'].map((k) => { const b = peak(V[k], i, i + 26); return b === null || a === null ? null : ((b - a) * 1000) / FPS; }); }), mid = (k) => { const q = late.map((l) => l[k]).filter((x) => x !== null).sort((a, b) => a - b); return q.length ? q[q.length >> 1] : null; };
+        say.push(`arm${s}: ${moves.length} moves; after the shoulder the elbow ${mid(0)?.toFixed(0)} ms, the wrist ${mid(1)?.toFixed(0)} ms, the fingers ${mid(2)?.toFixed(0)} ms`); if (all) say.push(moves.map((i, k) => `${at(i)}: ${late[k].map((x) => x?.toFixed(0) ?? '-').join('/')}`).join('  '));
+        if (moves.length > 2 && (mid(1) ?? 99) < 16) fail(`hand${s} moves together with its arm: no delay at the wrist`);
+        const fast = ['elbow', 'wrist'].map((k) => [k, Math.max(...V[k])]); say.push(`fastest ${fast.map(([k, v]) => `${k}${s} ${v.toFixed(0)}`).join(', ')} degrees a second`); for (const [k, v] of fast) if (v > 2600) fail(`${k}${s} jumps (${v.toFixed(0)} degrees a second at ${at(V[k].indexOf(v))})`);
+      }
+      // his weight: over what he stands on when he stands still; in the air it falls as things fall
+      { const off = []; for (let i = 6; i <= n; i++) { const j = J[i], w = J[i - 6], x = j.places.head[0] * 0.3 + j.places.chest[0] * 0.38 + j.places.pelvis[0] * 0.32, x0 = w.places.pelvis[0], F = [0, 1].flatMap((s) => (j.side[s].foot === 'air' ? [] : [j.side[s].sole[0], j.side[s].heel[0]])); if (Math.abs(j.places.pelvis[0] - x0) < 1.2 && F.length && (x < Math.min(...F) - 7 || x > Math.max(...F) + 7)) off.push(i); } if (off.length > 6) fail(`his weight is beside his feet at ${at(off[0])} (${off.length} drawings)`); }
+      { const air = J.map((j) => j.side.every((q) => q.foot === 'air')); let a = -1; for (let i = 1; i <= n; i++) { if (air[i] && !air[i - 1]) a = i; if (!air[i] && air[i - 1] && a > 0 && i - a > 6) { const y = J.slice(a + 1, i - 1).map((j) => j.places.pelvis[1]), g = y.slice(2).map((q, k) => q - 2 * y[k + 1] + y[k]), lo = Math.min(...g), hi = Math.max(...g); say.push(`in the air ${((i - a) / FPS).toFixed(2)} s, ${(Math.max(...y) - Math.min(...y)).toFixed(0)} high; pulled down evenly ${lo.toFixed(2)} to ${hi.toFixed(2)}`); if (lo < 0.2 || hi > 2.2 * Math.max(0.2, lo)) fail(`he hangs in the air at ${at(a)}`); } } }
+      return say;
+    }, !!opt.all);
     console.log(r.join('\n')); if (r.some((l) => l.startsWith('FAIL'))) bad = true;
   } else if (what === 'measure') {
     const rows = [], ids = [id, out, ...rest].filter(Boolean);

@@ -1,6 +1,7 @@
 // A costume on its bones, drawn as a phone draws it: textures once, then only the points move. ?c= which one (camel, horse,
 // kurdish.girl), ?live=1 its own clock, ?film=1 played from its recording, ?k= pixels a unit.
 // __at(t) one frame, __sheet(times, per), __time(n) the cost of a frame. docs/costume-recipe.md says how it is used.
+import { LIMIT } from '../src/ui/costumes/kit/body3';
 import { setAnime, setClean, type Fig } from '../src/ui/figure';
 import { costume, filmOf, wear } from '../src/ui/costumes/kit/all';
 import { lay, laid, see, shows, solid } from '../src/ui/rig/mesh';
@@ -47,7 +48,7 @@ const size = (w: number, h: number) => { cv.width = w; cv.height = h; };
 const w = window as unknown as Record<string, unknown>;
 w.__at = (t: number) => { if (cv.width !== Math.round(W * KK) || cv.height !== Math.round(H * KK)) size(Math.round(W * KK), Math.round(H * KK)); brush.begin(KK, 0, 0, bg ?? [1, 1, 1]); draw(t, KK, X0 * KK, Y0 * KK); };
 // (poses by themselves, before there is a scene: each `{ body, hands, t, feet }`, kit/real.ts; `t` whose face and hand shapes; his cloth has a whole round to come to rest)
-w.__poses = (L: { pose?: string; body?: Record<string, number>; hands?: [Reach?, Reach?]; t?: number }[], per: number) => { size(per * W * KK, Math.ceil(L.length / per) * H * KK); brush.begin(KK, 0, 0, bg ?? [1, 1, 1]); L.forEach((o, i) => { mover.held = reach(suit.frame, { ...mover.rest, ...cos.poses?.[o.pose ?? ''] as Record<string, number>, ...o.body }, o.hands ?? []); draw((o.t ?? mover.open) + (i + 1) * mover.loop, KK, ((i % per) * W + X0) * KK, (Math.floor(i / per) * H + Y0) * KK); }); mover.held = undefined; };
+w.__limits = LIMIT; w.__poses = (L: { pose?: string; body?: Record<string, number>; hands?: [Reach?, Reach?]; t?: number }[], per: number) => { size(per * W * KK, Math.ceil(L.length / per) * H * KK); brush.begin(KK, 0, 0, bg ?? [1, 1, 1]); L.forEach((o, i) => { mover.held = reach(suit.frame, { ...mover.rest, ...cos.poses?.[o.pose ?? ''] as Record<string, number>, ...o.body }, o.hands ?? []); draw((o.t ?? mover.open) + (i + 1) * mover.loop, KK, ((i % per) * W + X0) * KK, (Math.floor(i / per) * H + Y0) * KK); }); mover.held = undefined; };
 w.__sheet = (ts: number[], per: number) => { size(per * W * KK, Math.ceil(ts.length / per) * H * KK); brush.begin(KK, 0, 0, [1, 1, 1]); ts.forEach((t, i) => draw(t, KK, ((i % per) * W + X0) * KK, (Math.floor(i / per) * H + Y0) * KK)); };
 w.__time = (n: number) => { let a = performance.now(); mover.to(0); for (let i = 1; i <= n; i++) mover.to(i / 60); const solveMs = (performance.now() - a) / n; a = performance.now(); for (let i = 0; i < n; i++) { const M = view(mover.moved); D.parts.forEach((p, j) => lay(p, M, at[j])); }; return { solveMs, layMs: (performance.now() - a) / n, parts: D.parts.length, points: at.reduce((s, q) => s + q.a.length, 0), megapixels: +(px / 1e6).toFixed(2), cutMs: Math.round(cutMs), drawMs: Math.round(drawMs) }; };
 w.__film = film;

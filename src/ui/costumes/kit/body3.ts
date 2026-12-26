@@ -84,21 +84,21 @@ interface Foot { x: number; z: number; yaw: number; roll: number; air: number; /
 export function footAt(P: Plan, i: 0 | 1, t: number): Foot {
   let [x, z, yaw] = P.feet[i], roll = 0, air = 0, on = 1;
   for (const s of P.steps ?? []) {
-    if (s.i !== i) continue; const push = s.push ?? 0.16, off = 46, end = s.roll ?? -20; if (t < s.up - push) break;
-    if (t < s.up) { const u = (t - s.up + push) / push; roll = off * u * u * (1.6 - 0.6 * u); on = 1 - u * 0.75; break; }
+    if (s.i !== i) continue; const push = s.push ?? 0.16, off = 38, end = s.roll ?? -17; if (t < s.up - push) break;
+    if (t < s.up) { const u = (t - s.up + push) / push; roll = off * u * u * (1.6 - 0.6 * u); on = 1 - 0.98 * soft((t - s.up + 0.1) / 0.1); break; }
     if (t < s.down) {
-      const u = (t - s.up) / (s.down - s.up), go = soft(u * 0.92 + 0.04), e = (go - soft(0.04)) / (soft(0.96) - soft(0.04)); x = mix(x, s.x, e); z = mix(z, s.z, e); yaw = mix(yaw, s.yaw, soft(u)); on = 0;
+      const u = (t - s.up) / (s.down - s.up), go = soft(u * 0.92 + 0.04), e = (go - soft(0.04)) / (soft(0.96) - soft(0.04)); x = mix(x, s.x, e); z = mix(z, s.z, e); yaw = mix(yaw, s.yaw, soft(u)); on = 0.02;
       // (its toes hang a moment longer, then come up before the heel meets the floor)
       roll = u < 0.3 ? mix(off, off * 0.86, u / 0.3) : mix(off * 0.86, end, soft((u - 0.3) / 0.62)); air = (s.high ?? 7) * Math.sin(Math.PI * u) * (1.25 - 0.5 * u); break;
     }
-    x = s.x; z = s.z; yaw = s.yaw; const u = (t - s.down) / 0.075; roll = u < 1 ? end * (1 - soft(u)) : 0; on = Math.min(1, 0.3 + u);
+    x = s.x; z = s.z; yaw = s.yaw; const u = (t - s.down) / 0.075; roll = u < 1 ? end * (1 - soft(u)) : 0; on = 0.02 + 0.98 * soft((t - s.down) / 0.1);
   }
   return { x, z, yaw, roll, air, on };
 }
 /** How far down his hips are in a hop (below 0 up), and how far his feet are off the floor's hold (0: they stand). */
 function hopAt(P: Plan, t: number) {
   for (const h of P.hops ?? []) {
-    const v = (4 * h.high) / h.air, top = 11, push = (2 * (h.deep + top)) / v, off = h.at + h.down + push, on = off + h.air, land = h.land ?? h.deep * 0.8, soak = (2 * (land + top)) / v; if (t < h.at || t > on + soak + 0.9) continue;
+    const v = (4 * h.high) / h.air, top = 17, push = (2 * (h.deep + top)) / v, off = h.at + h.down + push, on = off + h.air, land = h.land ?? h.deep * 0.8, soak = (2 * (land + top)) / v; if (t < h.at || t > on + soak + 0.9) continue;
     if (t < h.at + h.down) return { py: h.deep * soft((t - h.at) / (h.down * 0.86)), air: 0, u: -1, h, off };
     if (t < off) { const u = (t - h.at - h.down) / push; return { py: h.deep - (h.deep + top) * u * u, air: 0, u: -1, h, off }; }
     if (t < on) { const q = t - off; return { py: -top - v * q + ((2 * v) / h.air / 2) * q * q, air: 1, u: q / h.air, h, off }; }
@@ -112,7 +112,7 @@ function hopAt(P: Plan, t: number) {
 const DIGITS = [0, 1, 2, 3];
 export const BONES3 = ['hips', 'belly', 'ribs', ...[0, 1].flatMap((i) => [`sh${i}`, `ua${i}`, `fa${i}`, `wr${i}`, `pa${i}`, ...DIGITS.flatMap((n) => [`fi${i}${n}`, `fj${i}${n}`]), `ta${i}`, `tb${i}`, `th${i}`, `sn${i}`, `ft${i}`, `tt${i}`])];
 /** What its check reads (scripts/costume.mjs joints): every joint's angle at this moment. */
-export interface Joints { t: number; side: { raise: number; elbow: number; roll: number; wrist: number; tilt: number; fingers: number[]; hip: number; knee: number; ankle: number; toes: number; /** Which part of the foot is on the floor. */ foot: 'heel' | 'flat' | 'ball' | 'air'; sole: V3; heel: V3; stretch: number }[]; places: Record<string, V3> }
+export interface Joints { t: number; /** Which way each foot looks (0 at us). */ yaw: [number, number]; side: { raise: number; elbow: number; roll: number; wrist: number; tilt: number; fingers: number[]; hip: number; knee: number; ankle: number; toes: number; /** Which part of the foot is on the floor. */ foot: 'heel' | 'flat' | 'ball' | 'air'; sole: V3; heel: V3; stretch: number }[]; places: Record<string, V3> }
 interface Spring { x: number; v: number }
 export class Body3 {
   joints!: Joints; private last = -1; private fore: (number[] | null)[] = [null, null]; private palm: (number[] | null)[] = [null, null]; private wrist: Spring[][] = []; private digits: Spring[][] = []; private nod: Spring = { x: 0, v: 0 }; private chest: Spring[] = []; private was: V3[] = [];
@@ -126,7 +126,10 @@ export class Body3 {
   step(n: Now) {
     const { t, C: C0, P, p, now } = n, C = { ...C0 }, plan = this.plan, dt = this.last < 0 ? 0 : now - this.last; if (dt < 0 || dt > 0.2) this.still(); this.last = now; const h = Math.max(0, Math.min(0.05, dt)), run = (s: Spring, push: number, w: number, z: number) => { for (let k = 0; k < 4; k++) { const q = h / 4; s.v += (-w * w * s.x - 2 * z * w * s.v) * q + push / 4; s.x += s.v * q; } return s.x; };
     // ---- walking: the hips turn with the leg that goes forward, sink to the side that swings, ride over the foot that stands; the chest turns the other way
-    const go = this.swing(t), st = go ? this.stride(t - 0.02) : 0, F = [footAt(plan, 0, t), footAt(plan, 1, t)], hop = hopAt(plan, t), load = F[0].on / (F[0].on + F[1].on + 1e-6); C.py += hop?.py ?? 0;
+    const go = this.swing(t), st = go ? this.stride(t - 0.02) : 0, F = [footAt(plan, 0, t), footAt(plan, 1, t)], hop = hopAt(plan, t);
+    // (springing up, his ankles straighten last: the heels leave the floor while the knees still push; he comes down on the balls of his feet)
+    if (hop && !hop.air) { const r = hop.u === -1 ? soft((t - hop.off + 0.1) / 0.11) : 1 - soft((t - hop.off - hop.h.air) / 0.09); for (const f of F) f.roll = Math.max(f.roll, 40 * r); }
+    const load = F[0].on / (F[0].on + F[1].on + 1e-6); C.py += hop?.py ?? 0;
     C.face -= st * 9 * go; C.turn += st * 17 * go; C.list += (load - 0.5) * 9 * go; C.side += (0.5 - load) * 3 * go;
     { const y = C.face * D, k = (0.5 - load) * 9 * go; C.px += Math.cos(y) * k; C.pz -= Math.sin(y) * k; }
     // ---- his hips no higher than his legs let them, whatever stands
@@ -134,14 +137,14 @@ export class Body3 {
     let T = trunk(C, sway); const lift: [number, number] = [0, 0];
     if (!hop?.air) for (let k = 0; k < 4; k++) {
       let low = 0;
-      for (const i of [0, 1] as const) { if (F[i].air > 0.01) continue; const reach = (r: number) => { const q = reachOf(T, i, F[i].roll + r); return size(less(q.A, q.H)); };
-        // (too far for a flat foot: its heel comes up, and he goes down no more than is left)
-        let a = 0, b = F[i].roll < 0 ? 0 : Math.max(0, 58 - F[i].roll); if (reach(0) > most) { for (let m = 0; m < 14; m++) { const c = (a + b) / 2; if (reach(c) > most) a = c; else b = c; } lift[i] = b; const over = reach(b) - most; if (over > 0.05) low = Math.max(low, over * 1.25); } else lift[i] = 0; }
+      for (const i of [0, 1] as const) { const reach = (r: number) => { const q = reachOf(T, i, F[i].roll + r); return size(less(q.A, q.H)); }, q0 = reachOf(T, i, F[i].roll), yw = F[i].yaw * D, trail = (q0.H[0] - q0.A[0]) * Math.sin(yw) + (q0.H[2] - q0.A[2]) * Math.cos(yw);
+        // (too far for a flat foot: the heel of the one behind him comes up; before him it stays, and he goes down)
+        let a = 0, b = F[i].roll < 0 || F[i].air > 0.01 ? 0 : Math.max(0, 58 - F[i].roll) * (hop ? 1 : soft((trail + 4) / 12)); if (reach(0) > most) { for (let m = 0; m < 14; m++) { const c = (a + b) / 2; if (reach(c) > most) a = c; else b = c; } lift[i] = b; const over = reach(b) - most; if (over > 0.05) low = Math.max(low, over * 1.25); } else lift[i] = 0; }
       if (!low) break; C.py += low; T = trunk(C, sway);
     }
     // ---- what is above goes on when the hips stop (and stays when they start)
     const hp: V3 = [T.hips[9], T.hips[10], T.hips[11]], v: V3 = this.was[0] && h ? [(hp[0] - this.was[0][0]) / h, (hp[1] - this.was[0][1]) / h, (hp[2] - this.was[0][2]) / h] : [0, 0, 0], acc: V3 = this.was[1] && h ? less(v, this.was[1]) : [0, 0, 0]; this.was = [hp, v];
-    const y = C.face * D, ahead = acc[0] * Math.sin(y) + acc[2] * Math.cos(y), aside = acc[0] * Math.cos(y) - acc[2] * Math.sin(y); C.lean += run(this.chest[0], -ahead * 1.3 + acc[1] * -0.5, 17, 0.5) + C0.lean * 0; C.side += run(this.chest[1], -aside * 0.9, 17, 0.5); const nod = run(this.nod, -acc[1] * 0.9 - ahead * 0.8, 21, 0.45);
+    const y = C.face * D, ahead = acc[0] * Math.sin(y) + acc[2] * Math.cos(y), aside = acc[0] * Math.cos(y) - acc[2] * Math.sin(y); C.lean += run(this.chest[0], -ahead * 1.3 + acc[1] * -0.5, 17, 0.5); C.side += run(this.chest[1], -aside * 0.9, 17, 0.5); const nod = run(this.nod, -acc[1] * 0.9 - ahead * 0.8, 21, 0.45);
     T = trunk(C, sway);
     // ---- everything seen from a little above
     const cam = RX(TILT), O: V3 = [0, GROUND, 0], show = (R: ArrayLike<number>, at: V3): Mat => mat(mul(cam, R as number[]), plus(O, of(cam, less(at, O)))), set = (k: string, R: ArrayLike<number>, at: V3) => { P[k] = show(R, at); }, put3 = (M: Mat): [number[], V3] => [Array.from(M).slice(0, 9), [M[9], M[10], M[11]]], places: Record<string, V3> = {};
@@ -180,7 +183,7 @@ export class Body3 {
       const Hj = spot(T.hips, [s * SIZE.hip, 2, 0]); let q = this.foot(F[i], F[i].roll + lift[i]), bend = 0;
       if (hop?.air) {
         // (off the floor they hang from the hips: long and pointed as he leaves it, drawn up in the middle, reaching down again)
-        const u = hop.u, tuck = hop.h.tuck ?? 0.5, len = 1 - (0.12 + 0.3 * tuck * (i ? 1 : 0.7)) * Math.sin(Math.PI * Math.min(1, u * 1.08)) ** 1.2, stand = this.foot(F[i], 50), base: V3 = [SIDE[i] * SIZE.hip * Math.cos(C.face * D), 0, -SIDE[i] * SIZE.hip * Math.sin(C.face * D)], v = plus([(F[i].x - C.px - base[0]) * 0.9, 0, (F[i].z - C.pz - base[2]) * 0.9], [0, 1, 0], 60), way = mul(RY(F[i].yaw), RX(-(50 - 24 * Math.sin(Math.PI * u)))), A = plus(Hj, unit(v), Math.min(most, size(v)) * len), toeUp = 16 * Math.sin(Math.PI * u) * tuck * (i ? 1 : 0.4); void stand;
+        const u = hop.u, tuck = hop.h.tuck ?? 0.5, len = 1 - (0.12 + 0.3 * tuck * (i ? 1 : 0.7)) * Math.sin(Math.PI * Math.min(1, u * 1.08)) ** 1.2, base: V3 = [SIDE[i] * SIZE.hip * Math.cos(C.face * D), 0, -SIDE[i] * SIZE.hip * Math.sin(C.face * D)], v = plus([(F[i].x - C.px - base[0]) * 0.9, 0, (F[i].z - C.pz - base[2]) * 0.9], [0, 1, 0], 60), way = mul(RY(F[i].yaw), RX(-(50 - 24 * Math.sin(Math.PI * u)))), A = plus(Hj, unit(v), Math.min(most, size(v)) * len), toeUp = 16 * Math.sin(Math.PI * u) * tuck * (i ? 1 : 0.4);
         A[0] -= Math.sin(F[i].yaw * D) * toeUp; A[2] -= Math.cos(F[i].yaw * D) * toeUp; q = { A, R: way, toe: mul(way, RX(10)), bend: -10 };
       }
       const leg = () => {
@@ -189,19 +192,39 @@ export class Body3 {
       };
       let L = leg(); const front = (R: number[]): V3 => [R[2], R[5], R[8]], up = () => 90 - Math.acos(Math.max(-1, Math.min(1, dot([-L.y2[0], -L.y2[1], -L.y2[2]], front(q.R))))) / D;
       // (his shin leans over his foot only so far: then the heel leaves the floor)
-      if (!hop?.air && F[i].air < 0.01) for (let k = 0; k < 5; k++) { const x = up() - LIMIT.ankle[1]; if (x < 0.5) break; bend += x * 0.8; q = this.foot(F[i], Math.max(0, F[i].roll) + lift[i] + bend); L = leg(); }
+      if (!hop?.air && F[i].air > 0.01) for (let k = 0; k < 5; k++) { const x = Math.max(0, up() - LIMIT.ankle[1] + 4) + Math.min(0, up() - LIMIT.ankle[0] - 4); if (Math.abs(x) < 0.5) break; bend += x * 0.8; q = this.foot(F[i], F[i].roll + bend); L = leg(); }
+      if (!hop?.air && F[i].air < 0.01 && F[i].roll >= 0) for (let k = 0; k < 7; k++) { const x = up() - LIMIT.ankle[1]; if (x < 0.5) break; bend += x * 0.8; q = this.foot(F[i], Math.max(0, F[i].roll) + lift[i] + bend); L = leg(); }
       set(`th${i}`, L.R1, Hj); set(`sn${i}`, L.R2, L.K); set(`ft${i}`, q.R, q.A); const ball = plus(q.A, of(q.R, [0, SIZE.ankle, SIZE.ball])), heel = plus(q.A, of(q.R, [0, SIZE.ankle, SIZE.heel])); set(`tt${i}`, q.toe, ball);
       places[`hip${i}`] = Hj; places[`knee${i}`] = L.K; places[`ankle${i}`] = q.A; const y1 = [L.R1[1], L.R1[4], L.R1[7]] as V3, Hf = of(back(T.hips), y1), high = GROUND - Math.max(ball[1], heel[1]);
-      side.push({ raise: Math.acos(Math.max(-1, Math.min(1, u[1]))) / D, elbow: el, roll: fr, wrist: wf, tilt: wd, fingers: curls, hip: Math.atan2(Hf[2], Hf[1]) / D, knee: L.knee, ankle: up(), toes: q.bend, foot: high > 0.8 ? 'air' : heel[1] > GROUND - 0.8 ? (ball[1] > GROUND - 0.8 ? 'flat' : 'heel') : 'ball', sole: ball, heel, stretch: L.over });
+      side.push({ raise: Math.acos(Math.max(-1, Math.min(1, u[1]))) / D, elbow: el, roll: fr, wrist: wf, tilt: wd, fingers: curls, hip: Math.atan2(Hf[2], Hf[1]) / D, knee: L.knee, ankle: up(), toes: q.bend, foot: hop?.air || F[i].air > 0 || high > 0.8 ? 'air' : heel[1] > GROUND - 0.8 ? (ball[1] > GROUND - 0.8 ? 'flat' : 'heel') : 'ball', sole: ball, heel, stretch: L.over });
       // ---- the shade under it
       const ground = show(RX(0), [mix(ball[0], heel[0], 0.4), GROUND, mix(ball[2], heel[2], 0.4)]), k = Math.max(0.001, 1 - Math.max(0, high) * 0.016); P[`sole${i}`] = mat([k, 0, 0, 0, k, 0, 0, 0, 1], [ground[9], ground[10] - 1, 0]);
     }
     const high = Math.max(0, Math.min(...side.map((q) => GROUND - Math.max(q.sole[1], q.heel[1])))), k = Math.max(0.35, 1 - high * 0.009), mid = show(RX(0), [(F[0].x + F[1].x) / 2, GROUND, (F[0].z + F[1].z) / 2]); P.floor = mat([k, 0, 0, 0, k, 0, 0, 0, 1], [mix(mid[9], hp[0], 0.4), mid[10], 0]);
-    p.spin = -1; this.joints = { t: now, side, places };
+    p.spin = -1; this.joints = { t: now, yaw: [F[0].yaw, F[1].yaw], side, places };
   }
   /** A foot standing at its place, its heel up by `roll` over its ball (below 0: its toes up over its heel): the ankle, its turn, its toes'. */
   private foot(f: Foot, roll: number): { A: V3; R: number[]; toe: number[]; bend: number } {
     const Y = RY(f.yaw), piv: V3 = [0, SIZE.ankle, roll > 0 ? SIZE.ball : SIZE.heel], at = plus([f.x, GROUND - SIZE.ankle - f.air, f.z], of(Y, piv)), R = mul(Y, RX(-roll)), bend = roll > 0 ? Math.min(LIMIT.toes[1], roll) * (1 - 0.8 * soft(f.air / 6)) : 0;
     return { A: less(at, of(R, piv)), R, toe: mul(R, RX(bend)), bend };
   }
+}
+
+// ---------- a walk from one place to another
+export interface Stroll { /** The first step comes down at `at`, one every `each` seconds. */ at: number; each: number; /** From one foot to the other. */ stride: number; /** Which way he goes (-90 to the left of the picture). */ way: number; steps: number; /** Where his feet end: his right, his left (x, z, yaw); the last step only brings its foot beside the other. */ end: Plan['feet']; /** Which foot steps last. */ last?: 0 | 1; /** Which way his body looks as he goes (0 at us); how far his feet are apart. */ face: number; wide?: number; high?: number }
+/** The steps of a walk (heel first, over the ball, off the toes: six tenths of the time on the floor, four in the air) and, for its moment, what the hips do: they go on evenly over the feet, sink into each foot that lands and rise over it. */
+export function stroll(w: Stroll): { feet: Plan['feet']; steps: Step[]; done: number; hips(t: number): { x: number; z: number; py: number; face: number; go: number } } {
+  const yaw = w.way, d = [Math.sin(yaw * D), Math.cos(yaw * D)], left = [d[1], -d[0]], half = (w.wide ?? 14) / 2, swing = w.each * 0.8, n = w.steps, last = w.last ?? 1, stop = w.end[1 - last], mid = [stop[0] + left[0] * (last ? half : -half), stop[1] + left[1] * (last ? half : -half)];
+  // (his right is to the left of the picture when he looks at us)
+  const spotOf = (k: number, i: 0 | 1): [number, number, number] => { const l = (n - 2 - k) * w.stride, s = i ? half : -half; return [mid[0] - d[0] * l + left[0] * s, mid[1] - d[1] * l + left[1] * s, yaw + (i ? 7 : -7)]; }, whose = (k: number) => (((n - 1 - k) % 2 === 0 ? last : 1 - last) as 0 | 1);
+  const feet = [0, 1].map((i) => { const k = whose(-1) === i ? -1 : -2; return spotOf(k, i as 0 | 1); }) as Plan['feet'], steps: Step[] = [], land: { t: number; p: [number, number, number] }[] = [];
+  for (let k = 0; k < n; k++) { const i = whose(k), p = k >= n - 2 ? w.end[i] : spotOf(k, i), down = w.at + k * w.each; steps.push({ i, up: down - swing, down, x: p[0], z: p[1], yaw: p[2], high: w.high ?? 7, roll: k === n - 1 ? -6 : -17 }); land.push({ t: down, p }); }
+  // (at each landing the hips are half way between the two feet)
+  const before = [feet[whose(-2)], feet[whose(-1)]], all = [...before, ...land.map((q) => q.p)], keys = all.slice(1).map((p, k) => ({ t: w.at + (k - 1) * w.each, x: (p[0] + all[k][0]) / 2, z: (p[1] + all[k][1]) / 2 })), done = w.at + (n - 1) * w.each; keys[keys.length - 1].t += w.each * 0.3;
+  const at = (t: number, c: 'x' | 'z') => {
+    const m = keys.length; if (t <= keys[0].t) return keys[0][c] - ((keys[1][c] - keys[0][c]) * (keys[0].t - t)) / w.each; if (t >= keys[m - 1].t) return keys[m - 1][c];
+    let k = 0; while (t > keys[k + 1].t) k++; const a = keys[k], b = keys[k + 1], h = b.t - a.t, u = (t - a.t) / h, slope = (j: number) => (j <= 0 ? (keys[1][c] - keys[0][c]) / w.each : j >= m - 1 ? 0 : (keys[j + 1][c] - keys[j - 1][c]) / (keys[j + 1].t - keys[j - 1].t)), u2 = u * u, u3 = u2 * u;
+    return (2 * u3 - 3 * u2 + 1) * a[c] + (u3 - 2 * u2 + u) * h * slope(k) + (3 * u2 - 2 * u3) * b[c] + (u3 - u2) * h * slope(k + 1);
+  };
+  return { feet, steps, done, hips(t) { const go = 1 - soft((t - done + w.each * 0.9) / (w.each * 1.1)); let py = 0; for (const q of land) { const u = (t - q.t) / w.each; if (u > -0.05 && u < 1.6) py += (q.t === done ? 8 : 4.5) * (u < 0 ? 0 : (u / 0.3) ** 1.5 * Math.exp(1.5 - (1.5 * u) / 0.3)); } return { x: at(t, 'x'), z: at(t, 'z'), py, face: w.face * go, go }; } };
 }
