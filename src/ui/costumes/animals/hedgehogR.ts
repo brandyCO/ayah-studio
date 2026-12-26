@@ -230,7 +230,7 @@ const LOOK: Pose = reach(FRAME, { ...Z, roll: -4, bend: 6, bend2: 4, px: -4, tal
 /** Chin raised even higher for the portrait (the camera tilts its head, he answers). */
 const CHIN: Pose = { ...PROUD, hy: (PROUD.hy ?? 0) - 9, roll: (PROUD.roll ?? 0) + 3 };
 /** Offended, upright, both hands behind his back: he shakes his head slowly so the cones lie down. */
-const OFF: Pose = reach(FRAME, { ...Z, roll: 20, px: 4, twist: 30, tall: 1.14, hp: 4, hy: -30, hr: 30, x0: -8, x1: 40, heel0: 1 }, [{ at: [26, 88], z: 74, on: 'world' }, { at: [-28, 92], z: 80, on: 'world' }]);
+const OFF: Pose = reach(FRAME, { ...Z, roll: 22, px: 12, py: -6, twist: 40, tall: 1.2, hp: 4, hy: -46, hr: 40, x0: -40, y0: -30, x1: 26, heel1: 1 }, [{ at: [10, 66], z: 96, on: 'world' }, { at: [-22, 70], z: 100, on: 'world' }]);
 /** A step to the camera and the near hand takes the print hanging out of its slot. */
 const TAKE0: Pose = reach(FRAME, { ...Z, roll: -22, bend: -0.1, px: -96, py: 6, tall: 1.0, hp: 10, hy: -12, x0: -84, x1: 26, heel1: 1 }, [{ at: [-226, 73], z: 60, on: 'world' }, { at: [-64, 66], z: -100, on: 'world' }]);
 const TAKE: Pose = TAKE0;
@@ -243,8 +243,8 @@ const MID: Pose = reach(FRAME, { ...Z, roll: -10, bend: 2, px: -40, tall: 1.0, h
 const STOW: Pose = reach(FRAME, { ...Z, roll: 12, px: -6, tall: 1.06, hp: 6, hy: -6, x0: -34, x1: 22, a0: 55, b0: 330, u0: 52, f0: 5, w0: 0 }, [undefined, { at: [34, 120], z: -96, on: 'world' }]);
 /** 4 Leans to the lens: trunk bent far forward but above horizontal, one leg out behind, head lifted so the eye meets the glass, the beard hanging. */
 /** The punchline: he falls back laughing, the print held out at arm's length; then doubles over. */
-const LAUGH1: Pose = reach(FRAME, { ...Z, roll: 34, bend: 0.25, px: 8, tall: 1.06, hp: 6, hy: -36, hr: -6, x0: -50, x1: 24, heel1: 1 }, [{ at: [-146, 52], z: 70, on: 'world' }, { at: [70, 116], z: 20, on: 'world' }]);
-const LAUGH2: Pose = reach(FRAME, { ...Z, roll: -46, bend: -0.2, px: -50, py: 12, tall: 0.94, press: 0.06, hp: 20, hy: 26, x0: -54, x1: 40, heel1: 1 }, [{ at: [-150, 100], z: 70, on: 'world' }, { at: [44, 126], z: 40, on: 'world' }]);
+const LAUGH1: Pose = reach(FRAME, { ...Z, roll: -16, bend: -0.12, px: -14, py: 2, tall: 1.08, hp: 4, hy: -40, hr: -6, x0: -58, x1: 18, heel1: 1 }, [{ at: [-112, 196], z: 70, on: 'world' }, { at: [74, 118], z: 20, on: 'world' }]);
+const LAUGH2: Pose = reach(FRAME, { ...Z, roll: -26, bend: -0.2, px: -22, py: 6, tall: 1.04, hp: 6, hy: -46, hr: -8, x0: -60, x1: 16, heel1: 1 }, [{ at: [-116, 204], z: 70, on: 'world' }, { at: [60, 124], z: 30, on: 'world' }]);
 const LEAN: Pose = reach(FRAME, { ...Z, roll: -44, bend: -0.2, px: -62, py: 10, tall: 1.0, hp: 20, hy: -36, hr: 4, x0: -60, x1: 44, y1: -10, heel1: 1, a0: 55, b0: 330, u0: 52, f0: 5, w0: 0 }, [undefined, { at: [-30, 66], z: -100, on: 'world' }]);
 // the film (14.4 s): out of the ball (shoes first, he rises, face last), proud; the camera tilts its head, he lifts his chin;
 // FLASH, a ball, it falls, bounces twice, wobbles, sits; its round eyes look right, left, at the camera; he unrolls slowly,
@@ -382,9 +382,9 @@ export const hedgehogR: Costume = {
   head(f, v, k, s) {
     const z = (p: P3) => v.z(p), cone: P3[] = [[0, -62, 62], [0, -66, 76], [0, -71, 84]], nose = new Egg([0, -60, 76], [8, 7, 6]);
     const ears = [-1, 1].map((d) => { const e = new Egg([d * 70, -60, -14], [13, 13, 9], 0, d * 30); return [z(e.o), mass([e.outline(v)], FUR, { dx: -4, dy: -4, inner: fill(new Egg([e.o[0], e.o[1] + 1, e.o[2] + 3], [7.5, 7.5, 3], 0, d * 30).outline(v), '#B8744A') })] as [number, string]; });
-    const crownStage = (m: number, fade: string) => ({ name: `crown${m}`, on: 'head', svg: crownArt(v, m), deep: deepEgg(CROWN.o, CROWN.r, v), cell: 8, box: [-240, -260, 480, 300] as [number, number, number, number], fade });
-    const crownLie = { name: 'crownLie', on: 'head', svg: crownArt(v, 2), deep: deepEgg(CROWN.o, CROWN.r, v), cell: 8, box: [-240, -260, 480, 300] as [number, number, number, number], fade: 'cl' };
-    const crown = { name: 'crown', on: 'head', svg: crownArt(v), deep: deepEgg(CROWN.o, CROWN.r, v), cell: 8, box: [-240, -260, 480, 300] as [number, number, number, number], fade: 'sp' };
+    const crownStage = (m: number, fade: string) => ({ name: `crown${m}`, on: 'head', svg: crownArt(v, m), deep: deepEgg(CROWN.o, CROWN.r, v), cell: 8, box: [-160, -230, 320, 230] as [number, number, number, number], fade });
+    const crownLie = { name: 'crownLie', on: 'head', svg: crownArt(v, 2), deep: deepEgg(CROWN.o, CROWN.r, v), cell: 8, box: [-160, -230, 320, 230] as [number, number, number, number], fade: 'cl' };
+    const crown = { name: 'crown', on: 'head', svg: crownArt(v), deep: deepEgg(CROWN.o, CROWN.r, v), cell: 8, box: [-160, -230, 320, 230] as [number, number, number, number], fade: 'sp' };
     const [well, face, hood] = HOOD.pieces(f, v, {});
     void tube; void cone; const snoutP = { name: 'snout', on: 'head', svg: mass([nose.outline(v)], { c: '#2A1810', sh: '#000000', op: 0.4, hi: '#6A4A3A' }, { dx: -2, dy: -2, inner: fill(poly(oval(v.at(nose.o)[0] - 2.5, v.at(nose.o)[1] - 2.5, 2.2, 1.6, 10)), '#FFFFFF', ' fill-opacity=".7"') }), deep: deepEgg([0, -68, 76], [20, 18, 20], v), cell: 8 };
     // (on end after the second flash: every hair stands straight out from the chin, the beard fans wide, then sinks slowly)
@@ -403,13 +403,13 @@ export const hedgehogR: Costume = {
     const brow2 = { name: 'wbrow2', svg: fill(poly(oval(-12, -1, 11, 4.4, 20)), skc) + `<path d="M-23,-6 Q-13,-14 -2,-9" fill="none" stroke="${INK}" stroke-width="7.6" stroke-linecap="round"/><path d="M-23,-6 Q-13,-14 -2,-9" fill="none" stroke="#FBF8F2" stroke-width="5" stroke-linecap="round"/>`, deep: () => z([0, 0, 120]), on: 'head', cell: 5, fade: 'wb2' };
     const FB = { cell: 12, box: [-120, -190, 240, 140] as [number, number, number, number] }, crownF = { ...crown, ...FB, name: 'crownF', svg: coat(CROWN, v, 4, -0.97, -0.35, 26, 10, [0, -1.3, -0.9], 0.75) };
     const lieF = coat(CROWN, v, 4, -0.97, -0.35, 24, 10, [0, 0.3, -1.8], 0.75), crownLF = { ...crownLie, ...FB, name: 'crownLF', svg: lieF }, crownSF = { ...crownLie, ...FB, name: 'crownSF', svg: lieF, fade: 'cs' };
-    return [crown, crownStage(1, 'cf'), crownLie, crownStage(3, 'cs'), well, face, browsP, brow2, hood, crownF, crownLF, crownSF, earsP, beardP, ...locks];
+    return [crown, crownStage(1, 'cf'), crownLie, crownStage(3, 'cs'), well, face, browsP, brow2, hood, crownF, earsP, beardP, ...locks];
   },
   play: {
     open: 0.01, loop: LOOP, base: { bh: 0, wbv: 0, lid: 0, ct: 0 }, beats,
     faces: {
       proud: { xp: 'happy', gaze: [-0.8, -0.1], act: { mouth: 'cheer' } },
-      off: { xp: 'set', act: { mouth: 'grit', lids: { l: [0.7, 0.7], r: [0.7, 0.7], arch: 0.3, shut: true } } },
+      off: { xp: 'set', gaze: [-1, -0.2], act: { mouth: 'grit', lids: { l: [0.7, 0.7], r: [0.7, 0.7], arch: 0.3, shut: true } } },
       side: { xp: 'wow', gaze: [0.9, -0.45], act: { mouth: 'oh' } },
       peer: { xp: 'excited', gaze: [-1, -0.1], act: { mouth: 'part' } },
       shock: { xp: 'wow', gaze: [-0.2, -0.3], act: { mouth: 'gasp' } },
@@ -417,7 +417,7 @@ export const hedgehogR: Costume = {
       laugh: { xp: 'excited', act: { mouth: 'cheer', lids: { l: [0.7, 0.7], r: [0.7, 0.7], arch: -0.35, shut: true } } },
     },
     mood: [[0, 'proud'], [T.unroll, 'off'], [T.spring + 0.06, 'side'], [T.back, 'proud'], [T.lean, 'peer'], [T.f2 - 0.05, 'peer/half'], [T.f2, 'shock'], [T.slide - 0.05, 'shock/half'], [T.slide, 'peer'], [T.take, 'study'], [T.look + 0.9, 'study/half'], [T.look + 0.95, 'laugh'], [T.nod + 0.3, 'study'], [T.side, 'proud']],
-    hands: [[[0, 'half'], [T.take, 'flat'], [T.grab, 'half'], [T.side, 'half']], [[0, 'flat'], [T.look, 'half'], [T.side, 'flat']]],
+    hands: [[[0, 'half'], [T.unroll + 0.3, 'fist'], [T.back, 'half'], [T.take, 'flat'], [T.grab, 'half'], [T.side, 'half']], [[0, 'flat'], [T.unroll + 0.3, 'fist'], [T.back, 'flat'], [T.look, 'half'], [T.side, 'flat']]],
     own(q) {
       const { P, F, C } = q, [cx, gy] = spot(F), ca = camAt(F), t = ((q.t % LOOP) + LOOP) % LOOP, B = ballAt(t);
       P.ball = mat(grown(turned(B.r / 2), B.k / Math.sqrt(B.sy), B.k * B.sy), [cx + B.dx, gy - BR * B.sy - B.h + B.dy, 0] as V3);
