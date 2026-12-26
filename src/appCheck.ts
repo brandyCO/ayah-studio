@@ -34,6 +34,7 @@ export const CHECKS: Record<string, Run> = {
   // the everyday moments' files for this look (native/momentFiles.ts): made now, their path (or 'none') left for the check
   'make:day7': () => import('./native/momentFiles').then((m) => m.warmMoment('day7orig')).then((p) => { (globalThis as any).__mf7 = p ?? 'none'; }),
   'make:complete': () => import('./native/momentFiles').then((m) => m.warmMoment('complete4')).then((p) => { (globalThis as any).__mfc = p ?? 'none'; }),
+  'ahead:day7': () => import('./native/momentFiles').then((m) => m.day7Ahead()),
   'suit:stat': () => import('./native/momentFiles').then((m) => m.momentStat()).then((s) => { (globalThis as any).__mfs = JSON.stringify(s); }),
   'suit:known': () => import('./native/momentFiles').then((m) => { (globalThis as any).__mfk = JSON.stringify({ complete: m.momentFile('complete4'), day7: m.momentFile('day7orig'), loads: m.loads }); }),
   'moment:powerup': () => import('./ui/powerUp').then((m) => void m.powerUp(30)),

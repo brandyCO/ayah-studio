@@ -30,7 +30,7 @@ import { sfx } from '../../ui/sfx';
 import { drawn, img, svgArt, ui } from './base';
 import { newPad, onTrace, traceGuide, tracePad, traceScore, type TraceGuide } from '../lessonParts';
 import { DEFAULT, encode, figureArms, figureSvg, parse } from '../../ui/figure';
-import { MOMENT_OPEN, MOMENT_VIEW, momentWidth, readyMoment, warmDay7, warmMoment } from '../momentFiles';
+import { MOMENT_OPEN, MOMENT_VIEW, day7Ahead, momentWidth, readyMoment, warmDay7, warmMoment } from '../momentFiles';
 import type { SuitShown } from '../suit';
 import { sceneStill } from '../../ui/courseScenes';
 import { livingMake, livingNow } from '../livingKit';
@@ -85,6 +85,8 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
     if (run && !run.end && !run.done && !endPrep && run.progress >= 0.35) {
       const w = momentWidth('complete4'), prep = endPrep = readyMoment('complete4', w, Math.round(w * MOMENT_VIEW.complete4[1] / MOMENT_VIEW.complete4[0]));
       void prep.then((f) => { if (endPrep === prep && endUse === undefined && !stopped) endSuit = f; else f?.hide(); });
+      // the lesson that would light the 7th flame: Day 7's film made ready too, so it plays the moment the streak comes
+      void import('../../data/journey').then(({ streak }) => { const s = streak(); if (!s.litToday && s.days === 6) day7Ahead(); }).catch(() => {});
     }
     if (run?.end && endUse === undefined) { endUse = run.end.pass && run.endPage === 0 ? endSuit : null; if (!endUse) endSuit?.hide(); else holdFilm(true); endSuit = null; }
     if (endUse && (!run?.end || run.done || run.endPage !== 0)) { endUse.hide(); endUse = null; clearInterval(endWatch); holdFilm(false); }

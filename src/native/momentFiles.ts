@@ -90,7 +90,11 @@ export async function readyMoment(key: MomentKey, w: number, h: number, ms = 0):
   const path = momentFile(key);
   if (!path) return null;
   const t0 = performance.now();
-  const load = showSuit(path, { x: 0, y: 0, w, h }, { on: false }).then((s) => {
+  // one made ready ahead for this width is taken (its pictures are sized by the width: the films are wider than tall);
+  // one made for another width is put away
+  const k = kept.get(key);
+  if (k) { kept.delete(key); clearTimeout(k.t); if (Math.abs(k.w - w) >= 2) void k.p.then((x) => x?.hide()); }
+  const load = k && Math.abs(k.w - w) < 2 ? k.p : showSuit(path, { x: 0, y: 0, w, h }, { on: false }).then((s) => {
     const wall = Math.round(performance.now() - t0);
     loads.push({ key, wall, phone: s?.info.ms ?? -1, steps: s?.info.steps ?? '', pics: s?.info.pics ?? 0 }); if (loads.length > 6) loads.shift();
     console.info(`[suit] ${key} ready in ${wall} ms (phone ${s?.info.ms ?? '-'} ms: read/head/trial/pictures ${s?.info.steps ?? '-'}, ${s?.info.pics ?? '-'} pictures)`);
@@ -102,6 +106,23 @@ export async function readyMoment(key: MomentKey, w: number, h: number, ms = 0):
   if (late) { void load.then((x) => x?.hide()); return null; }
   last = s;
   return s;
+}
+/** Players made ready ahead of their moment (`readyAhead`), each for the width it was made for. */
+const kept = new Map<MomentKey, { w: number; p: Promise<SuitShown | null>; t: number }>();
+/** `key`'s player made ready now for a moment that is likely soon (Day 7 while the lesson that would light the 7th flame
+ *  runs, or while today's streak moment waits for a still screen): the next `readyMoment` of the same width takes it and
+ *  plays at once. Put away unused after 3 minutes. Loading a film's pictures took 10 s on the test emulator's busy
+ *  screens (QA run 505), too long to load as the moment comes. */
+export function readyAhead(key: MomentKey, w: number, h: number) {
+  if (kept.has(key) || !momentFile(key)) return;
+  const p = readyMoment(key, w, h);
+  const t = window.setTimeout(() => { if (kept.get(key)?.p === p) { kept.delete(key); void p.then((s) => s?.hide()); } }, 180_000);
+  kept.set(key, { w, p, t });
+}
+/** Day 7's player made ready ahead, at the width its scene gives it (day7Scene.ts: the screen's width). */
+export function day7Ahead() {
+  const w = innerWidth;
+  readyAhead('day7orig', w, Math.round(w * MOMENT_VIEW.day7orig[1] / MOMENT_VIEW.day7orig[0]) + 40);
 }
 let last: SuitShown | null = null;
 /** The last few players made ready: how long each took, all told and on the phone's own thread (the app check reads it). */

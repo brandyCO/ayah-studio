@@ -67,7 +67,10 @@ export async function streakIfDue(): Promise<void> {
   try {
     const [{ streak }, { dayKey }, { whenStill }] = await Promise.all([import('../data/journey'), import('../data/readLog'), import('../quiet')]);
     const due = () => { const s = streak(); return s.litToday && s.days >= 1 && localStorage.getItem('flameSeen') !== dayKey() ? s : null; };
-    if (!due() || !(await whenStill(1200, 30_000))) return;
+    const d = due();
+    // Day 7's film made ready while the screen settles
+    if (d?.days === 7 && momentsNative() && stageOn()) void import('../native/momentFiles').then((m) => m.day7Ahead()).catch(() => {});
+    if (!d || !(await whenStill(1200, 30_000))) return;
     const s = due();
     if (!s) return;
     localStorage.setItem('flameSeen', dayKey());
