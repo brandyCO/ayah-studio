@@ -63,7 +63,7 @@ const CAPE: [number, number, number, number][] = [
 ];
 function spinesArt(v: View): string {
   const S = CAPE.map(([lat, t, len, w]) => { const c = Math.sqrt(1 - lat * lat), d: P3 = [c * Math.sin(t), lat, -c * Math.cos(t)]; return spike(BACK, d, len, w, v, [0, -0.55, -0.9]); });
-  return mass([BACK.outline(v)], SPINE, { dx: -10, dy: -8 }) + S.sort((a, b) => a[0] - b[0]).map((q) => q[1]).join('');
+  void S; return mass([BACK.outline(v)], SPINE, { dx: -10, dy: -8 }) + coat(BACK, v, 6, -0.85, 0.75, 46, 15, [0, -0.55, -0.9], 0.15);
 }
 // ---------- the ball he arrives in: the same spines all round a sphere, his tucked face a cream patch with a nose and a
 // shut eye at the front. Drawn round the floor point under him (bone `ball`), turned about its own centre.
@@ -126,20 +126,20 @@ function crownArt(v: View, mode = 0): string {
   const lie = mode === 1 ? 1 : 0;
   if (mode >= 2) {
     // smoothed down: every cone lies flat along the hood, pointing back; only the last one, low at the back, has sprung up again
-    const [hx, hy] = v.at(CROWN.o), list = ([[-0.2, -0.2, 46, 24], [-0.55, -0.1, 52, 26], [-0.85, 0, 56, 28], [-1, 0, 58, 28], [-0.85, 2.6, 52, 26]] as const).map(([lat, t, len, w]) => {
+    const [hx, hy] = v.at(CROWN.o), list = ([[-0.1, -0.3, 30, 13], [-0.25, 0.25, 32, 13], [-0.4, -0.2, 34, 14], [-0.55, 0.2, 36, 14], [-0.7, -0.15, 38, 15], [-0.85, 0.12, 40, 15], [-0.97, 0, 40, 15], [-0.85, 2.6, 40, 16]] as const).map(([lat, t, len, w]) => {
       const c = Math.sqrt(1 - lat * lat), d: P3 = [c * Math.sin(t), lat, c * Math.cos(t)], [rx, ry] = v.at([CROWN.o[0] + CROWN.r[0] * d[0] * 0.92, CROWN.o[1] + CROWN.r[1] * d[1] * 0.92, CROWN.o[2] + CROWN.r[2] * d[2] * 0.92]);
       const r = Math.atan2(ry - hy, rx - hx), a = r + Math.PI / 2 - 0.25;
       // (the last one, low at the back, springs up again: it stands straight out from the hood, a little long)
-      if (mode === 3 && t > 2) return [rx, cone2(rx - Math.cos(r) * 6, ry - Math.sin(r) * 6, r - 0.15, 70, 30)] as [number, string];
+      if (mode === 3 && t > 2) return [rx, cone2(rx - Math.cos(r) * 6, ry - Math.sin(r) * 6, r - 0.15, 52, 20)] as [number, string];
       return [rx, cone2(rx, ry, a, len, w)] as [number, string]; });
-    return list.sort((p, q) => q[0] - p[0]).map((q) => q[1]).join('');
+    return coat(CROWN, v, 6, -0.9, 0.4, 34, 12, [0, 0.5, -1.7], -0.3) + (mode === 3 ? list[list.length - 1][1] : '');
   }
   const S = ([[0.15, -1.45, 50, 24], [0.15, 1.45, 50, 24], [-0.3, -1.3, 60, 28], [-0.3, 1.3, 60, 28], [-0.9, 2.6, 46, 22], [-0.97, 0, 58, 27], [-0.82, -0.5, 66, 30], [-0.82, 0.5, 66, 30], [-0.5, -0.4, 74, 32], [-0.5, 0.4, 74, 32], [-0.15, 0, 78, 34]] as const).map(([lat, t, len, w]) => { const c = Math.sqrt(1 - lat * lat), d0: P3 = [c * Math.sin(t), lat, -c * Math.cos(t)], m = 0, dd: P3 = [d0[0] * (1 - m), d0[1] * (1 - m) - 0.35 * m, d0[2] * (1 - m) + m], n = Math.hypot(...dd), d: P3 = [dd[0] / n, dd[1] / n, dd[2] / n]; return spike(CROWN, d, len, w, v, [0, -0.2, -1.5]); });
   // three short thick cones over the forehead, set apart, tips forward and up (their cream shows): flat cones on projected roots
   const FO: P3 = [0, -50, 10], FR: P3 = [56, 52, 56];
   const [mx, my] = v.at([FO[0], FO[1] - FR[1] * 0.9, FO[2] + 12]); void FR;
-  const Fr = ([[-52, 24, 30, 21, -2.2], [-21, 7, 33, 22, -1.88], [10, 1, 35, 23, -1.56]] as const).map(([dx, dy, len, w, ang]) => [dy, cone2(mx + dx + lie * 6, my + dy + lie * 4, ang + lie * 1.05, len * (1 - lie * 0.08), w * (1 + lie * 0.15))] as [number, string]);
-  return [...S.sort((a, b) => a[0] - b[0]).map((q) => q[1]), ...Fr.sort((a, b) => a[0] - b[0]).map((q) => q[1])].join('');
+  const Fr = ([[-52, 24, 22, 14, -2.2], [-30, 10, 24, 15, -1.98], [-8, 3, 25, 15, -1.76], [14, 1, 24, 15, -1.56]] as const).map(([dx, dy, len, w, ang]) => [dy, cone2(mx + dx + lie * 6, my + dy + lie * 4, ang + lie * 1.05, len * (1 - lie * 0.08), w * (1 + lie * 0.15))] as [number, string]);
+  void S; return coat(CROWN, v, 6, -0.9, 0.4, 40, 13, [0, -0.25, -1.1], -0.3) + Fr.sort((a, b) => a[0] - b[0]).map((q) => q[1]).join('');
 }
 
 // ---------- his beard, made big: full and wide down onto his chest, outside the hood (the joke the suit is built round).
@@ -162,7 +162,7 @@ const lockFall = (v: View, i: number) => { const { Rs, Ts, Rh, Th } = lockGeo(v,
   return (_p: V3, x: number, y: number): V3 => { const px = x - Rs[0], py = y - Rs[1], al = (px * su[0] + py * su[1]) / (sl * sl), ac = (px * -su[1] + py * su[0]) / sl, X = Rh[0] + hu[0] * al + (-hu[1] / hl) * ac, Y = Rh[1] + hu[1] * al + (hu[0] / hl) * ac; return [X - x, Y - y, 0]; }; };
 function beardArt(v: View, s: { up?: number } = {}): string {
   const curve = (x: number, y: number): P3 => [x, y - 22, 66 - (x * x) / 150 - Math.max(0, y - 60) * 0.2];
-  const outline: P2[] = [[-40, 26], [-54, 44], [-64, 68], [-64, 94], [-54, 116], [-36, 132], [-16, 144], [0, 148], [16, 144], [36, 132], [54, 116], [64, 94], [64, 68], [54, 44], [40, 26], [30, 46], [14, 56], [0, 58], [-14, 56], [-30, 46]];
+  const outline: P2[] = [[-40, 26], [-54, 44], [-64, 68], [-64, 94], [-54, 116], [-36, 132], [-16, 144], [0, 148], [16, 144], [36, 132], [54, 116], [64, 94], [64, 68], [54, 44], [40, 30], [32, 58], [18, 70], [0, 74], [-18, 70], [-32, 58]];
   void s;
   const D = poly(soften(outline.map(([x, y]) => v.at(curve(x, y)) as P2), 14));
   const strand = (pts: P2[]) => `<path d="M${pts.map((p) => v.at(curve(p[0], p[1])).map((q) => q.toFixed(1)).join(',')).join(' L')}" stroke="#C9C3CC" stroke-width="2.6" stroke-linecap="round" fill="none" opacity=".8"/>`;
@@ -224,13 +224,13 @@ const BR = 98;
 const CURL: Pose = { up: -120, py: 70, press: 0.08, tall: 0.9, hp: -24, hh: 14, a0: 215, b0: 300, a1: -35, b1: 240, lid: 0.9 };
 const Z: Pose = { roll: 0, bend: 0, bend2: 0, twist: 0, px: 0, py: 0, tall: 1, press: 0, hp: 0, hy: 0, hr: 0, x0: 0, y0: 0, x1: 0, y1: 0, heel0: 0, heel1: 0, up: 0, hh: 0, lid: 0 };
 /** 1 Proud: chest forward, chin up, weight on the back leg, front foot turned out; a hand on his beard, the other behind his back. */
-const PROUD: Pose = reach(FRAME, { ...Z, roll: 24, px: -10, bend: 0.2, tall: 1.22, py: -14, hp: 8, hy: -12, x0: -34, x1: 20, a0: 55, b0: 330, u0: 52, f0: 5, w0: 0 }, [undefined, { at: [96, 112], z: 10, on: 'world' }]);
+const PROUD: Pose = reach(FRAME, { ...Z, roll: 24, px: -10, bend: 0.2, tall: 1.22, py: -18, hp: 8, hy: -12, x0: -34, x1: 20, heel0: 1, heel1: 1 }, [{ at: [-34, 58], z: 104, on: 'world' }, { at: [96, 112], z: 10, on: 'world' }]);
 /** 5 Looks at the print held at chest height out to the side; head tilted, one brow up. */
 const LOOK: Pose = reach(FRAME, { ...Z, roll: -4, bend: 6, bend2: 4, px: -4, tall: 1.0, hp: 14, hy: -20, hr: -6, x0: -18, x1: 20 }, [{ at: [-62, 64], z: 70, on: 'world' }, { at: [40, 126], z: -70, on: 'world' }]);
 /** Chin raised even higher for the portrait (the camera tilts its head, he answers). */
 const CHIN: Pose = { ...PROUD, hy: (PROUD.hy ?? 0) - 9, roll: (PROUD.roll ?? 0) + 3 };
 /** Offended, upright, both hands behind his back: he shakes his head slowly so the cones lie down. */
-const OFF: Pose = reach(FRAME, { ...Z, roll: 32, px: 22, tall: 1.14, hp: 4, hy: -30, hr: 14, x0: -8, x1: 48, heel0: 1, a0: 55, b0: 330, u0: 52, f0: 5, w0: 0 }, [undefined, { at: [34, 120], z: -96, on: 'world' }]);
+const OFF: Pose = reach(FRAME, { ...Z, roll: 20, px: 4, twist: 30, tall: 1.14, hp: 4, hy: -30, hr: 30, x0: -8, x1: 40, heel0: 1 }, [{ at: [26, 88], z: 74, on: 'world' }, { at: [-28, 92], z: 80, on: 'world' }]);
 /** A step to the camera and the near hand takes the print hanging out of its slot. */
 const TAKE0: Pose = reach(FRAME, { ...Z, roll: -22, bend: -0.1, px: -96, py: 6, tall: 1.0, hp: 10, hy: -12, x0: -84, x1: 26, heel1: 1 }, [{ at: [-226, 73], z: 60, on: 'world' }, { at: [-64, 66], z: -100, on: 'world' }]);
 const TAKE: Pose = TAKE0;
@@ -242,6 +242,9 @@ const MID: Pose = reach(FRAME, { ...Z, roll: -10, bend: 2, px: -40, tall: 1.0, h
 /** Tucks the print away under his cape: the near hand goes behind his back. */
 const STOW: Pose = reach(FRAME, { ...Z, roll: 12, px: -6, tall: 1.06, hp: 6, hy: -6, x0: -34, x1: 22, a0: 55, b0: 330, u0: 52, f0: 5, w0: 0 }, [undefined, { at: [34, 120], z: -96, on: 'world' }]);
 /** 4 Leans to the lens: trunk bent far forward but above horizontal, one leg out behind, head lifted so the eye meets the glass, the beard hanging. */
+/** The punchline: he falls back laughing, the print held out at arm's length; then doubles over. */
+const LAUGH1: Pose = reach(FRAME, { ...Z, roll: 34, bend: 0.25, px: 8, tall: 1.06, hp: 6, hy: -36, hr: -6, x0: -50, x1: 24, heel1: 1 }, [{ at: [-146, 52], z: 70, on: 'world' }, { at: [70, 116], z: 20, on: 'world' }]);
+const LAUGH2: Pose = reach(FRAME, { ...Z, roll: -46, bend: -0.2, px: -50, py: 12, tall: 0.94, press: 0.06, hp: 20, hy: 26, x0: -54, x1: 40, heel1: 1 }, [{ at: [-150, 100], z: 70, on: 'world' }, { at: [44, 126], z: 40, on: 'world' }]);
 const LEAN: Pose = reach(FRAME, { ...Z, roll: -44, bend: -0.2, px: -62, py: 10, tall: 1.0, hp: 20, hy: -36, hr: 4, x0: -60, x1: 44, y1: -10, heel1: 1, a0: 55, b0: 330, u0: 52, f0: 5, w0: 0 }, [undefined, { at: [-30, 66], z: -100, on: 'world' }]);
 // the film (14.4 s): out of the ball (shoes first, he rises, face last), proud; the camera tilts its head, he lifts his chin;
 // FLASH, a ball, it falls, bounces twice, wobbles, sits; its round eyes look right, left, at the camera; he unrolls slowly,
@@ -270,7 +273,10 @@ const beats: Move[] = [
   { at: T.off + 0.36, in: 0.16, feel: 'soft', to: { hr: 11 } },
   { at: T.off + 0.54, in: 0.16, feel: 'soft', to: { hr: -9 } },
   { at: T.off + 0.72, in: 0.14, feel: 'soft', to: { hr: 0 } },
+  { at: T.off + 0.9, in: 0.2, feel: 'pop', to: { py: -10, tall: 1.2, roll: 28, hy: -36 } },
+  { at: T.off + 1.25, in: 0.25, feel: 'soft', to: { py: 0, tall: 1.14, roll: 20, hy: -30 } },
   { at: T.back, in: 0.35, feel: 'soft', to: { ...PROUD, bh: 1, wbv: 1 } },
+  { at: T.back + 0.7, in: 0.3, feel: 'soft', to: { ...CHIN, bh: 1, wbv: 1 } },
   { at: T.lean, in: 0.5, feel: 'soft', to: { ...LEAN, bh: 1, wbv: 0 } },
   { at: T.inspect, in: 0.3, feel: 'soft', to: { hy: (LEAN.hy ?? 0) + 6, hr: (LEAN.hr ?? 0) - 5 } },
   // the step: the back foot lifts, comes in, the weight goes over
@@ -278,6 +284,10 @@ const beats: Move[] = [
   { at: T.take, in: 0.18, feel: 'soft', to: { ...TAKE, bh: 0 } },
   { at: T.mid, in: 0.24, feel: 'soft', to: { ...MID, bh: 0 } },
   { at: T.look - 0.08, in: 0.32, feel: 'soft', to: { ...LOOK, bh: 0 } },
+  { at: T.look + 0.88, in: 0.26, feel: 'pop', to: { ...LAUGH1, bh: 0 } },
+  { at: T.look + 1.18, in: 0.3, feel: 'soft', to: { ...LAUGH2, bh: 0 } },
+  { at: T.look + 1.5, in: 0.22, feel: 'soft', to: { ...LAUGH1, bh: 0 } },
+  { at: T.nod - 0.2, in: 0.2, feel: 'soft', to: { ...LOOK, bh: 0 } },
   { at: T.nod, in: 0.14, feel: 'soft', to: { hy: (LOOK.hy ?? 0) + 11 } },
   { at: T.nod + 0.24, in: 0.18, feel: 'soft', to: { hy: LOOK.hy ?? 0 } },
   { at: T.side, in: 0.01, feel: 'snap', to: { bh: 1 } },
@@ -324,7 +334,7 @@ function ballAt(t: number): BallNow {
 }
 
 export const hedgehogR: Costume = {
-  id: 'hedgehogR', who: { body: 0, skin: 2, hair: 1, hairC: 6, beard: 3, age: 1, brows: 2 }, stance: STANCE, heads: [0], swaps: [],
+  id: 'hedgehogR', who: { body: 0, skin: 2, hair: 1, hairC: 6, beard: 1, age: 1, brows: 2 }, stance: STANCE, heads: [0], swaps: [],
   film: { bg: 'B5DDD0', at: [-90, 30], high: 560 },
   own: (F) => { const [cx, gy] = spot(F); return { ball: { on: 'world', at: [cx, gy, 0] }, low: { on: 'world', at: [cx, gy, 0] }, cam: { on: 'world', at: camAt(F) }, pic: { on: 'world', at: picAt(F) } }; },
   body(f, F, k) {
@@ -378,7 +388,7 @@ export const hedgehogR: Costume = {
     const [well, face, hood] = HOOD.pieces(f, v, {});
     void tube; void cone; const snoutP = { name: 'snout', on: 'head', svg: mass([nose.outline(v)], { c: '#2A1810', sh: '#000000', op: 0.4, hi: '#6A4A3A' }, { dx: -2, dy: -2, inner: fill(poly(oval(v.at(nose.o)[0] - 2.5, v.at(nose.o)[1] - 2.5, 2.2, 1.6, 10)), '#FFFFFF', ' fill-opacity=".7"') }), deep: deepEgg([0, -68, 76], [20, 18, 20], v), cell: 8 };
     // (on end after the second flash: every hair stands straight out from the chin, the beard fans wide, then sinks slowly)
-    const beardP = { name: 'bigBeard', on: 'head', svg: beardArt(v, s), cell: 6, box: [-160, -60, 320, 260] as [number, number, number, number], fade: 'bdn' };
+    const beardP = { name: 'bigBeard', on: 'head', svg: beardArt(v, s), cell: 6, box: [-160, -60, 320, 260] as [number, number, number, number], fade: 'bdn', morph: [{ by: 'bup', d: (_p: V3, x: number, y: number): V3 => [x * 0.16, -Math.max(0, y - 30) * 0.2, 0] }, { by: 'bdr', d: (_p: V3, x: number, y: number): V3 => [-x * 0.14, Math.max(0, y - 30) * 0.16, 0] }] };
     const locks = LOCKS.map((_, i) => ({ name: `lock${i}`, on: 'head', svg: lockArt(v, i), cell: 5, box: [-200, -120, 400, 320] as [number, number, number, number], fade: 'blk', morph: [{ by: `lf${i}`, d: lockFall(v, i) }] }));
     const earsP = { name: 'ears', on: 'head', svg: ears.sort((a, b) => a[0] - b[0]).map((q) => q[1]).join(''), cell: 10 };
     const eyes: [number, ReturnType<typeof hoodEye>][] = [[z([-40, 0, 58]), hoodEye(EYE, 0, v, k, s)], [z([40, 0, 58]), hoodEye(EYE, 1, v, k, s)]];
@@ -391,7 +401,9 @@ export const hedgehogR: Costume = {
     const lidl = (x0: number, x1: number, y: number) => `<path d="M${x0},${y} Q${(x0 + x1) / 2},${y + 2.2} ${x1},${y}" fill="none" stroke="#5A2E1C" stroke-width="2" stroke-linecap="round"/>`;
     const browsP = { name: 'wbrows', svg: fill(poly(oval(-46.5, 1.5, 13, 4.6, 20)), skc) + fill(poly(oval(-18.5, 0.5, 11.5, 4.6, 20)), skc) + lidl(-59, -35, 5.6) + lidl(-30, -8, 4.6) + wb(-57, -39, -6) + wb(-27, -11, -7.5), deep: () => z([0, 0, 120]), on: 'head', cell: 5, fade: 'wb' };
     const brow2 = { name: 'wbrow2', svg: fill(poly(oval(-12, -1, 11, 4.4, 20)), skc) + `<path d="M-23,-6 Q-13,-14 -2,-9" fill="none" stroke="${INK}" stroke-width="7.6" stroke-linecap="round"/><path d="M-23,-6 Q-13,-14 -2,-9" fill="none" stroke="#FBF8F2" stroke-width="5" stroke-linecap="round"/>`, deep: () => z([0, 0, 120]), on: 'head', cell: 5, fade: 'wb2' };
-    return [well, face, browsP, brow2, hood, crown, crownStage(1, 'cf'), crownLie, crownStage(3, 'cs'), earsP, beardP, ...locks];
+    const FB = { cell: 12, box: [-120, -190, 240, 140] as [number, number, number, number] }, crownF = { ...crown, ...FB, name: 'crownF', svg: coat(CROWN, v, 4, -0.97, -0.35, 26, 10, [0, -1.3, -0.9], 0.75) };
+    const lieF = coat(CROWN, v, 4, -0.97, -0.35, 24, 10, [0, 0.3, -1.8], 0.75), crownLF = { ...crownLie, ...FB, name: 'crownLF', svg: lieF }, crownSF = { ...crownLie, ...FB, name: 'crownSF', svg: lieF, fade: 'cs' };
+    return [crown, crownStage(1, 'cf'), crownLie, crownStage(3, 'cs'), well, face, browsP, brow2, hood, crownF, crownLF, crownSF, earsP, beardP, ...locks];
   },
   play: {
     open: 0.01, loop: LOOP, base: { bh: 0, wbv: 0, lid: 0, ct: 0 }, beats,
@@ -401,7 +413,7 @@ export const hedgehogR: Costume = {
       side: { xp: 'wow', gaze: [0.9, -0.45], act: { mouth: 'oh' } },
       peer: { xp: 'excited', gaze: [-1, -0.1], act: { mouth: 'part' } },
       shock: { xp: 'wow', gaze: [-0.2, -0.3], act: { mouth: 'gasp' } },
-      study: { xp: 'excited', gaze: [-1, 0.1], act: { mouth: 'oh' } },
+      study: { xp: 'happy', gaze: [-1, 0.1], act: { mouth: 'part' } },
       laugh: { xp: 'excited', act: { mouth: 'cheer', lids: { l: [0.7, 0.7], r: [0.7, 0.7], arch: -0.35, shut: true } } },
     },
     mood: [[0, 'proud'], [T.unroll, 'off'], [T.spring + 0.06, 'side'], [T.back, 'proud'], [T.lean, 'peer'], [T.f2 - 0.05, 'peer/half'], [T.f2, 'shock'], [T.slide - 0.05, 'shock/half'], [T.slide, 'peer'], [T.take, 'study'], [T.look + 0.9, 'study/half'], [T.look + 0.95, 'laugh'], [T.nod + 0.3, 'study'], [T.side, 'proud']],
@@ -420,7 +432,7 @@ export const hedgehogR: Costume = {
       const lb = t - T.f2 - 0.03, lk = lb >= 0 && lb < 1.25, fall = (i: number) => ease((lb - 0.4 - i * 0.09) / 0.28);
       Object.assign(q.p, {
         blf: B.on && B.veil ? 1 : 0, bbk: B.on && !B.veil ? 1 : 0, skf: B.veil ? 1 : 0, skl: 0, be: B.be, beo: B.on && B.veil && !B.shut ? 1 : 0, bes: B.on && B.veil && B.shut ? 1 : 0, bsf: B.veil && B.shoes > 0.01 ? 1 : 0, bsi: 1 - B.shoes,
-        fl: flash ? 1 : 0, bh: C.bh > 0.5 ? 1 : 0, blk: lk ? 1 : 0, bdn: lk ? 0 : 1, ...Object.fromEntries(LOCKS.map((_, i) => [`lf${i}`, fall(i)])),
+        fl: flash ? 1 : 0, bh: C.bh > 0.5 ? 1 : 0, blk: lk ? 1 : 0, bdn: lk ? 0 : 1, bup: Math.max(0, Math.min(1, (t - T.look - 0.95) / 0.15)) * Math.max(0, Math.min(1, (T.nod + 0.3 - t) / 0.2)), bdr: Math.max(0, Math.min(1, (t - T.unroll - 0.3) / 0.25)) * Math.max(0, Math.min(1, (T.spring - t) / 0.2)), ...Object.fromEntries(LOCKS.map((_, i) => [`lf${i}`, fall(i)])),
         spb: B.on && B.veil ? 0 : 1, sp: !hid && cr === 0 ? 1 : 0, cf: !hid && cr === 1 ? 1 : 0, cl: !hid && cr === 2 ? 1 : 0, cs: !hid && cr === 3 ? 1 : 0,
         pka: t >= T.slide && t < T.grab ? 1 : 0, pk: t >= T.grab && t < T.side + 0.12 ? 1 : 0,
         wb: 0, wb2: 0,
