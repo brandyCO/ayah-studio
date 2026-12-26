@@ -51,10 +51,10 @@ const BEATS: Play['beats'] = [
   { at: -2, in: 0.1, feel: 'soft', to: { hy: -30 } }, { at: WALK.done - 0.75, in: 0.36, feel: 'soft', to: { hy: 0 } },
   // (first his weight goes over the foot that stays, then the other one is free to step out)
   { at: HI - 0.2, in: 0.26, feel: 'soft', to: { px: 20, py: 5, list: -3, side: -3, hr: 3 } },
-  { at: HI, in: 0.34, feel: 'soft', to: { ...POSES.wave, hr: -7, hy: 4 } },
-  { at: HI + 0.4, in: 0.2, feel: 'soft', to: { ...POSES.in, hr: 1, hy: 1 } }, { at: HI + 0.61, in: 0.2, feel: 'soft', to: { ...R(HI_AT, wave(-93, -30, -0.55)), hr: -9, hy: 5 } },
-  { at: HI + 0.84, in: 0.3, feel: 'soft', to: { ...POSES.near, hr: 8, hy: -5, hp: 5 } }, { at: HI + 1.12, in: 0.2, feel: 'soft', to: { ...POSES.out, hr: 11, hy: -7, hp: 3 } }, // (he pushes himself back over the other foot, so the one he leaned on can come in)
-  { at: HI + 1.32, in: 0.26, feel: 'soft', to: { ...POSES.back, hr: 4, hy: -3, hp: 6 } },
+  { at: HI, in: 0.34, feel: 'soft', to: { ...POSES.wave, hr: -13, hy: 4 } },
+  { at: HI + 0.4, in: 0.2, feel: 'soft', to: { ...POSES.in, hr: -5, hy: 2 } }, { at: HI + 0.61, in: 0.2, feel: 'soft', to: { ...R(HI_AT, wave(-93, -30, -0.55)), hr: -14, hy: 6 } },
+  { at: HI + 0.84, in: 0.3, feel: 'soft', to: { ...POSES.near, hr: 13, hy: -6, hp: 6 } }, { at: HI + 1.12, in: 0.2, feel: 'soft', to: { ...POSES.out, hr: 16, hy: -8, hp: 4 } }, // (he pushes himself back over the other foot, so the one he leaned on can come in)
+  { at: HI + 1.32, in: 0.26, feel: 'soft', to: { ...POSES.back, hr: 7, hy: -4, hp: 6 } },
   { at: GO - 0.2, in: 0.44, feel: 'soft', to: { ...POSES.crouch, hr: 3, hy: -8, hp: 20 } }, { at: GO + 0.2, in: 0.16, feel: 'soft', to: { hp: 27, hr: 5, lean: 53 } }, { at: GO + 0.05, in: 0.17, feel: 'soft', to: { az0: C0.az0 - 9, az1: C0.az1 + 9 } },
   // (his arms start up while he is still going down: they pull him off the floor)
   { at: HOP.at + HOP.down - 0.13, in: 0.3, feel: 'soft', to: arms(POSES.fly) }, { at: HOP.at + HOP.down - 0.03, in: 0.17, feel: 'soft', to: { ...rest(POSES.fly), hp: 8, hr: 6, hy: 0 } },
