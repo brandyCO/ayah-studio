@@ -354,8 +354,9 @@ Under 8: fix it, or name why this body cannot do it yet. Then the thread's lead 
 ## 9. The bold look
 
 26 Dec, the owner on the pearl diver's film: the movement is alive, the drawing is not yet; mix Duolingo's style with Brawl Stars'. He picked **A** (the man's own face, stronger), and asked for
-it to be as light as Duolingo and to look like one body, "not a bunch of shapes on top of each other". The pearl diver is done in it (`world/pearldiver5*`); no other costume changes before he
-has seen him move. Nothing here is in the app. Our own design: what follows is how each of them works, never a pose or a shape to copy.
+it to be as light as Duolingo and to look like one body, "not a bunch of shapes on top of each other". The pearl diver is done in it (`world/pearldiver5*`). On his film: "His head
+squashes like it's rubber man"; so no head is squashed or stretched any more. Then: "update the drawing engine and see if you can upgrade the rest of the customs drawings homogeneously". Four others are drawn in it as stills
+(`suits/kurdishWoman5`, `suits/kurdishBoy5`, `suits/lion5`, `world/malay5`); films of them wait for his word. Nothing here is in the app. Our own design: what follows is how each of them works, never a pose or a shape to copy.
 
 | | Duolingo's people | Brawl Stars' people | Ours |
 |---|---|---|---|
@@ -371,7 +372,7 @@ What made today's drawing feel dead: head and body in two styles; a black beard 
 feet too small for what they do; many thin lines that say nothing at the size of a phone.
 
 - **Tools**: `kit/bold.ts` (parts as hulls of eggs and round limbs, the same things as `rig/form.ts`; their edge, shade, thrown shade; one outline round all), `kit/boldHead.ts` (a bearded
-  man's head: a `Mood` moves brows, lids, cheeks, mouth, jaw and squashes the whole head; `plain` is version B), `kit/boldPose.ts` (`armTo`, `legTo`: a hand or foot put in its place with
+  man's head: a `Mood` moves brows, lids, cheeks, mouth and jaw; `plain` is version B), `kit/boldPose.ts` (`armTo`, `legTo`: a hand or foot put in its place with
   the bones as long as they are), `kit/pearldiverBold.ts` (the diver in three moments), `bench/bold.html` to look at one.
 - **A still needs a clearer pose than a frame of a film.** Two of the three film moments were unreadable as stills (a hand behind a thigh, a foot seen from the front). Every hand and foot is
   seen by itself against the ground; a foot from the side or on its heel, never as a stump; a fist from the front with its fingers.
@@ -422,4 +423,67 @@ moment however many shapes there are.
 
 At 12 times and a small figure 4 of 297 are late, so the late ones most likely come from this machine painting without a graphics chip. That has to be seen on a phone.
 
-**Not there yet**: players for Android and the iPhone, a real phone, a woman's head, a face without a beard, long clothes, tails and ears in this drawing.
+**Not there yet**: players for Android and the iPhone, a real phone, films of anyone but the pearl diver.
+
+### The next costume in it
+
+A still first: one pose, the whole costume, beside the others. Only when it stands on the sheet as one of the family does it get a film (sections 1 to 6, then "How it moves").
+
+1. **Copy the nearest file**: a woman in long clothes `suits/kurdishWoman5.ts`, a child `suits/kurdishBoy5.ts`, a man without a beard `world/malay5.ts`, an animal suit `suits/lion5.ts`, a
+   man with a beard `world/pearldiver5Art.ts`. The new file is `{suits,animals,nature,world}/{id}5.ts` next to the old one, which stays. It exports `still`; nothing shared has to be touched.
+2. **The pose** by places (`kit/pose3.ts`): `at(pose, right hand, left hand)`, `legs` for a foot with a place of its own, `strides` for legs in the air. The body and its limits
+   (`kit/body3.ts`) do the rest; `small` 0.94 for a woman, 0.82 for a child.
+3. **The clothes** (`kit/celWear.ts`), from behind to in front: tail or scarf, seat, the far arm, legs and shoes, gown, neck and trunk, belt, collar and buttons, the near arm, the head. An arm that
+   lies before the head is drawn after it.
+4. **Look**: `node scripts/cel-sheet.mjs OUT.jpg lion` large, then `lion,malay,...` with all of the family. At 1000 px, at 130 px, and as a black shape.
+
+**The heads** (`HeadMake` in `kit/celHead.ts`). Eyes, brows, nose and mouth stand in the same places for all of them, at the same size: that makes them one family.
+
+| Kind | For | Of its own |
+|---|---|---|
+| `BEARDED` | men | the beard and the hair are one shape; its tip alone swings after him |
+| `SHAVEN` | men without a beard | a longer chin, cheekbone and jaw in the turned face |
+| `CHILD` | boys and girls | rounder, a short chin, lower and larger eyes |
+| `SCARFED` | women, and every hood of an animal | cloth all round with an opening (`hole`), no ears and no hair |
+
+What he wears on his head goes in three hooks: `behind` (mane, ends of a cloth), `wear` (over his eyes, under his brows), `over`. `edge` is where it throws its shade on his brow.
+
+**The clothes**
+
+| Part | What it is |
+|---|---|
+| `sleeve`, `trouser` | cloth round a limb with its cuff; the widths say whether it is tight or wide |
+| `shoe`, `paw`, bare feet (`CelBody`) | a foot in leather, a paw with three toes, his own |
+| `torso`, `neck`, `Round` | the trunk; `Round.at(degrees, height)` is a place on it that goes round with him: buttons, pockets, a sash's flowers |
+| `girdle`, `hoop`, `panel`, `fold` | a belt, a thin edge, a piece of cloth on the trunk (a vest), one fold |
+| `gown` | long cloth from the waist: `hem` with its middle, width and wind; `strip` a band along it, `fold`, `at` a place for a pattern |
+| `Wound` | what is wound round a head: `roll`, `stripe`, `gem` |
+| `flower`, `lock` | a flower; a lock of a mane, the end of a cloth, a leaf, a spine |
+
+**Rules**
+- **A head is a solid thing.** It turns, nods and rolls. Brows, lids, cheeks, jaw and lips tell what he feels; the tip of the beard and a cap follow a little late. Weight comes from ankles,
+  knees, hips and spine.
+- **The numbers of the family**: line 3, INK `#2B1230`, hands 1.34, feet 1.22, the head the same size for all, light from above and to the left. None of them is changed for one costume.
+- **Two legs that can be told apart**: background between them, or one far enough behind to lie in shade (`behind('leg', i)`).
+- **Three large shapes a costume**, one of them its own: the lion's mane, the boy's turban, the girl's flowers. Small pattern only on hems and belts.
+- **A thing on his head follows the head**, so it is made of places on it (`h.worn`, `h.lump`), never of places in the picture.
+- **Every part has a name of its own**, or two of them share their points and `Layout` throws.
+
+**Lessons of the first four**
+- A ribbon whose middle line has places close together in a tight bend tears its shade: `Wound.roll` and `through` lay them in even steps. Never write a round thing as many short pieces by hand.
+- A band across a head with cut ends has hard corners. Cloth that goes round ends round (`ribbon(…, 6)`).
+- Thin cuffs as hulls become discs: `hoop`.
+- A tail's tuft of many locks read as a tulip: one drop with two folds in it.
+- A paw or a hand that is lifted before a mane is nearer to us than the head, and drawn after it.
+- A thumb that points straight at us is a ball on his wrist. The hand lays it along itself then; still, turn the wrist so it shows.
+- A child's arm does not reach over his head. Let him hold his balance, not his hat.
+- Two stripes on a short roll grow together at its ends: one.
+
+**What the others need** (26 Dec, by eye from their old drawings; the stories stay as they are)
+
+| | Costumes | What is missing |
+|---|---|---|
+| Can start | Kurdish man, Kurdish girl, Uyghur woman, Somali woman, astronomer, camel, cat, fennec, elephant, oryx | nothing shared: trunk, horns, big ears and a hump are eggs and ribbons in their own file |
+| One new part each | falconer (the falcon), Amazigh man (a cape), Kashmiri man (a robe with sleeves as wide as a bag), horse (a mane that falls, a horse's head over his), sheep (wool), hedgehog (rows of spines), turtle (a shell), night blanket (one huge cloth over her), date palm (fronds) | that part, made once in its own file |
+| Another design first | honeycomb, olive tree, rain cloud | the suit is a box, a stump, a ball: no hips, no knees, so the body cannot act. The idea belongs on the hood and in the hands, over a suit with arms and legs |
+| Better dropped | pomegranate, cactus | the same, and nothing is left of the idea once it becomes a suit with legs |

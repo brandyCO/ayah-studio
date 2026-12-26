@@ -56,3 +56,33 @@ W.__pack = async () => {
   const { file, sizes } = packTrack(rows, 60, { on: HANGS, fine: (b) => (/^(fj|tb|tt)/.test(b) ? [16, 160, 64] : /^(fi|ta)/.test(b) ? [16, 300, 64] : /^(end|drop)/.test(b) ? [12, 64, 64] : /^dust/.test(b) ? [8, 16, 64] : [16, 1024, 256]), more: (k) => (/^(eye|ms|mr|up|lo|tongue|gaps|laugh|tight|gx|gy|ir|low|slant)/.test(k) ? 100 : /^s[xy]/.test(k) ? 400 : k === 'zoom' ? 1000 : /yaw|nod/.test(k) ? 16 : 10) });
   const u = new Uint8Array(file); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return { sizes: sizes.slice(0, 30), data: btoa(s) };
 };
+import { CelHead, CHILD, SCARFED, SHAVEN, type HeadMake } from '../src/ui/costumes/kit/celHead';
+import { PAINT as DIVER } from '../src/ui/costumes/world/pearldiver5Art';
+/** The kinds of heads from some sides, with a feeling. */
+W.__kinds = (yaws: number[], moods: string[], k: number, bg = '#86CFC6') => {
+  const L: [HeadMake, object][] = [[SHAVEN, {}], [CHILD, { skin: { c: '#E3A46E', sh: '#BE744A', hi: '#FBCB9A', edge: '#8A4425', back: '#D48A5A' } }], [SCARFED, { cloth: { c: '#FBF3EE', sh: '#C9B6D6', hi: '#FFFFFF', edge: '#6B4A7E', back: '#E9D6E2' } }]];
+  const w = 160 * k, h = 176 * k, s = document.createElement('canvas'), g = s.getContext('2d')!; s.width = w * yaws.length; s.height = h * L.length; g.fillStyle = bg; g.fillRect(0, 0, s.width, s.height); const out: string[] = [];
+  L.forEach(([make, more], j) => yaws.forEach((yaw, i) => { const m = new Cel().group('body', ['#2B1230', 3]); new CelHead(m, { ...DIVER, ...more }, make).draw({ x: 0, y: 0, yaw, roll: 0, nod: 0 }, { ...REST, ...MOODS[moods[i % moods.length]] }); const r = still(m, [-80, -136, 160, 176], k, bg); g.drawImage(document.querySelector('canvas')!, i * w, j * h); if (r.out.length) out.push(`${j} ${yaw}: ${r.out.join(', ')}`); }));
+  return [out, s.toDataURL('image/jpeg', 0.92)];
+};
+// ---------- the other costumes beside him, as stills
+import { stands } from '../src/ui/costumes/kit/celStill';
+import { drawStill, type Still } from '../src/ui/costumes/kit/celStill';
+const wait = () => fetch('./mocap/wait.json').then((r) => r.json());
+/** Every costume in the bold look by its file's name without the 5 (`lion5.ts`: lion), and the pearl diver at two moments of his film. */
+const FILES = Object.fromEntries(Object.entries(import.meta.glob<{ still?: Still }>('../src/ui/costumes/{suits,animals,nature,world}/*5.ts')).map(([f, get]) => [f.replace(/.*\/|5\.ts$/g, ''), get]));
+const FAMILY: Record<string, () => Promise<{ draw(m: Cel): void; bg: string }>> = {
+...Object.fromEntries([['diver', 0.3], ['balance', 7.6]].map(([n, t]) => [n, async () => { film ??= new Track(await fetch('../src/ui/costumes/world/pearldiver5.track').then((r) => r.arrayBuffer())); const m = (diver ??= new Diver()).draw(film.at((t as number) + film.long)); return { bg: '#86CFC6', draw: (o: Cel) => { o.groups.push(...m.groups); } }; }])),
+};
+const family = async (n: string) => { if (FAMILY[n]) return FAMILY[n](); const { still: s } = await FILES[n](), w = await wait(); return { bg: s!.bg, draw: (m: Cel) => drawStill(s!, m, w) }; };
+W.__family = async (names: string[], box: number[], k: number, cols: number) => {
+  const w = box[2] * k, h = box[3] * k, s = document.createElement('canvas'), g = s.getContext('2d')!, out: string[] = []; s.width = w * cols; s.height = h * Math.ceil(names.length / cols);
+  for (const [i, n] of names.entries()) { const f = await family(n), m = new Cel(); f.draw(m); const r = still(m, box, k, f.bg), x = (i % cols) * w, y = Math.floor(i / cols) * h; g.fillStyle = f.bg; g.fillRect(x, y, w, h); g.drawImage(document.querySelector('canvas')!, x, y); if (r.out.length) out.push(`${n}: ${r.out.join(', ')}`); } return [out, s.toDataURL('image/jpeg', 0.93)];
+};
+
+/** All of them on one sheet at the same size: the pearl diver twice, the others under him. */
+W.__sheet = async (names: string[], k: number) => {
+  const w = 380 * k, h = 390 * k, top = 462 * k, s = document.createElement('canvas'), g = s.getContext('2d')!, out: string[] = []; s.width = 2 * w; s.height = top + h * Math.ceil(names.length / 2);
+  const put = async (n: string, box: number[], x: number, y: number) => { const f = await family(n), m = new Cel(); f.draw(m); const r = still(m, box, k, f.bg); g.fillStyle = f.bg; g.fillRect(x, y, box[2] * k, box[3] * k); g.drawImage(document.querySelector('canvas')!, x, y); if (r.out.length) out.push(`${n}: ${r.out.join(', ')}`); };
+  await put('diver', [-210, -225, 380, 462], 0, 0); await put('balance', [-160, -225, 380, 462], w, 0); for (const [i, n] of names.entries()) await put(n, [-190, -150, 380, 390], (i % 2) * w, top + Math.floor(i / 2) * h); return [out, s.toDataURL('image/jpeg', 0.94)];
+};

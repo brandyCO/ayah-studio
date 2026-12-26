@@ -15,10 +15,22 @@ export interface Face {
   /** What swings after him: the end of the beard aside and up, the cap up and tilted. */ bx: number; by: number; cu: number; ct: number;
 }
 export const REST: Face = { in0: 0, mid0: 0, out0: 0, in1: 0, mid1: 0, out1: 0, knit: 0, eye0: 1, eye1: 1, tight: 0, laugh: 0, gx: 0, gy: 0, slant: 0, ir: 1, low: 0, mw: 17, mc: 2, mu: 1, ml: 5, mr: 0, ms: 0, mx: 0, my: 0, mk: 0, up: 1, lo: 0, tongue: 0, gaps: 0, jaw: 0, bx: 0, by: 0, cu: 0, ct: 0 };
-export interface HeadPaint { skin: Tone; hair: Tone; cap: Tone; band: Tone; dots: string; lash: string; iris: [string, string]; pupil: string; mouth: string; tooth: [string, string]; tongue: string; lip: string }
+export interface HeadPaint { skin: Tone; hair: Tone; cap: Tone; band: Tone; dots: string; lash: string; iris: [string, string]; pupil: string; mouth: string; tooth: [string, string]; tongue: string; lip: string;
+  /** What goes all round a head in a scarf or a hood; its edge round the face; how deep it is dark in there. */ cloth?: Tone; rim?: Tone }
+/** A ring round the head: half its width, half its depth, where it is, how much higher in front, half its thickness, how far askew (degrees). */
+export interface Band { w: number; d: number; y: number; up: number; half: number; tilt?: number }
 /** A round part of the head: its middle and how far it goes to each side, down and to the front. */
 export interface Lump { at: V3; r: V3 }
 type V3 = [number, number, number];
+/** What kind of head it is. Everything of the face stays where it is for all of them, so they are one family. */
+export interface HeadMake {
+  /** What is before the back of his head: his beard, his own cheeks and jaw, or cloth that goes all round and leaves his face free. */ is: 'beard' | 'bare' | 'cloth';
+  /** The back of it (short hair, or the cloth) and that front, as round lumps; how far before its axis his face is from brow to chin (`[y, z]`). */ back: Lump[]; front: Lump[]; deep: number[][];
+  /** The opening in the cloth: its middle, half its width and height, half the thickness of its edge. */ hole?: { y: number; w: number; h: number; edge: number };
+  /** His eyes larger by so much, and lower; the thickness of his brows; the size of his nose, of his mouth; the flick of her lashes; no ears to be seen. */ eye?: number; eyeY?: number; brow?: number; nose?: number; mouth?: number; lash?: number; noEars?: boolean;
+  /** Where what he wears throws its shade on his brow: its edge, how much higher that is in front, half its thickness (null: none). */ edge?: { y: number; up: number; half: number } | null;
+  /** What he wears on his head, drawn over his eyes and under his brows, and what of it lies behind his head. */ wear?(h: CelHead, c: Cel): void; behind?(h: CelHead, c: Cel): void; over?(h: CelHead, c: Cel): void;
+}
 export interface HeadAt { /** Where its bone is, how far it is turned (degrees, to the right of the picture), rolled and nodded. */ x: number; y: number; yaw: number; roll: number; nod: number }
 
 const D = Math.PI / 180, soft = (u: number) => { const x = Math.max(0, Math.min(1, u)); return x * x * (3 - 2 * x); }, R = 50, flat = (c: string, op = 1): Style => ({ tone: { c, sh: c, hi: c, edge: c }, flat: true, inner: true, op });
@@ -39,9 +51,15 @@ const SKULL: Lump[] = [{ at: [0, -12, -5], r: [50, 50, 50] }, { at: [0, 3, -5], 
 /** Where he turns and nods about: the axis through his neck, the top of it. */
 const NECK: V3 = [0, 18, -8], SIZE = 0.88;
 /** How far before that axis his face is, from his brow down to the end of his beard. */
-const DEEP = [[-60, 40], [-30, 45], [-8, 45], [10, 47], [30, 49], [52, 50], [66, 43], [78, 24]], deep = (y: number) => { let i = 1; while (i < DEEP.length - 1 && DEEP[i][0] < y) i++; const u = Math.max(0, Math.min(1, (y - DEEP[i - 1][0]) / (DEEP[i][0] - DEEP[i - 1][0]))); return DEEP[i - 1][1] + (DEEP[i][1] - DEEP[i - 1][1]) * u; };
+const DEEP = [[-60, 40], [-30, 45], [-8, 45], [10, 47], [30, 49], [52, 50], [66, 43], [78, 24]], along2 = (L: number[][], y: number) => { let i = 1; while (i < L.length - 1 && L[i][0] < y) i++; const u = Math.max(0, Math.min(1, (y - L[i - 1][0]) / (L[i][0] - L[i - 1][0]))); return L[i - 1][1] + (L[i][1] - L[i - 1][1]) * u; };
 /** The cap: a ring round his head, higher in front than behind, and a dome on it. */
 const CAP = { w: 56, d: 54.5, y: -35, up: 13, half: 6.2, top: 37 };
+/** A man with a full beard; one without; a child, whose face is rounder, its eyes larger and lower; a head in a scarf; one in the hood of a suit. */
+export const BEARDED: HeadMake = { is: 'beard', back: SKULL, front: BEARD, deep: DEEP, edge: CAP };
+const BARE = [[-60, 38], [-30, 45], [0, 46], [20, 46], [38, 44], [54, 36], [66, 20]];
+export const SHAVEN: HeadMake = { is: 'bare', back: SKULL, front: [{ at: [0, -4, 6], r: [47.5, 46, 40] }, { at: [0, 20, 9], r: [46, 31, 35] }, { at: [0, 44, 13], r: [34, 23, 27] }], deep: BARE, edge: CAP };
+export const CHILD: HeadMake = { is: 'bare', back: SKULL, front: [{ at: [0, -4, 6], r: [48.5, 46, 40] }, { at: [0, 21, 9], r: [49, 29, 36] }, { at: [0, 36, 13], r: [36, 22, 27] }], deep: BARE, eye: 1.13, eyeY: 2.5, brow: 0.78, nose: 0.76, mouth: 0.84, edge: CAP };
+export const SCARFED: HeadMake = { is: 'cloth', back: [{ at: [0, -12, -7], r: [57, 57, 55] }, { at: [0, 12, -7], r: [56, 42, 49] }], front: [{ at: [0, 22, 4], r: [55, 38, 47] }, { at: [0, 41, 8], r: [42, 28, 38] }], deep: BARE, hole: { y: 5, w: 47, h: 51, edge: 4.6 }, mouth: 0.84, eye: 1.05, brow: 0.74, nose: 0.8, lash: 1, noEars: true, edge: null };
 /** So many ways round, to find what is outside of a round thing. */
 const WAYS = Array.from({ length: 36 }, (_, i): P2 => [Math.sin((i * Math.PI) / 18), -Math.cos((i * Math.PI) / 18)]);
 
@@ -49,37 +67,41 @@ const WAYS = Array.from({ length: 36 }, (_, i): P2 => [Math.sin((i * Math.PI) / 
 const along = (f: (v: number) => number) => { const N = 28, T = Float64Array.from({ length: N + 2 }, (_, i) => f(Math.sin((Math.min(1, (2 * i) / N - 1) * Math.PI) / 2))); return (v: number) => { const x = v <= -1 ? 0 : v >= 1 ? N : (Math.asin(v) / Math.PI + 0.5) * N, i = x | 0; return T[i] + (T[i + 1] - T[i]) * (x - i); }; };
 
 export class CelHead {
-  constructor(private c: Cel, private p: HeadPaint) {}
-  private o!: HeadAt; private f!: Face; private ca = 1; private sa = 0; private cy = 1; private sy = 0; private cn = 1; private sn = 0; private k = SIZE; private skullE: Egg[] = []; private beardE: Egg[] = []; private far = [new Float64Array(36), new Float64Array(36)];
+  constructor(private c: Cel, private p: HeadPaint, private m: HeadMake = BEARDED) {}
+  o!: HeadAt; f!: Face; private deep = (y: number) => along2(this.m.deep, y); private ca = 1; private sa = 0; private cy = 1; private sy = 0; private cn = 1; private sn = 0; private k = SIZE; private skullE: Egg[] = []; private beardE: Egg[] = []; private far = [new Float64Array(36), new Float64Array(36)];
   /** A place in the head's own space, seen: nodded and turned about his neck, rolled, in its place. The third number: how near it is. */
-  private seen([x, y, z]: V3): V3 { const [, ny, nz] = NECK, Y = y - ny, Z = z - nz, v = ny + Y * this.cn + Z * this.sn - 56, w = nz + Z * this.cn - Y * this.sn, h = x * this.cy + w * this.sy; return [this.o.x + (h * this.ca - v * this.sa) * this.k, this.o.y + (h * this.sa + v * this.ca) * this.k, (w * this.cy - x * this.sy) * this.k]; }
+  seen([x, y, z]: V3): V3 { const [, ny, nz] = NECK, Y = y - ny, Z = z - nz, v = ny + Y * this.cn + Z * this.sn - 56, w = nz + Z * this.cn - Y * this.sn, h = x * this.cy + w * this.sy; return [this.o.x + (h * this.ca - v * this.sa) * this.k, this.o.y + (h * this.sa + v * this.ca) * this.k, (w * this.cy - x * this.sy) * this.k]; }
   /** A round part of him, seen. */
-  private lump({ at, r }: Lump): Egg { const [x, y] = this.seen(at), { ca, sa, cy, sy, cn, sn, k } = this, col = (h: number, v: number, q: number): P2 => [(h * ca - v * sa) * q * k, (h * sa + v * ca) * q * k], [a, d] = col(cy, 0, r[0]), [b, e] = col(-sn * sy, cn, r[1]), [c, f] = col(cn * sy, sn, r[2]); return { x, y, a: [a, b, c, d, e, f] }; }
+  lump({ at, r }: Lump): Egg { const [x, y] = this.seen(at), { ca, sa, cy, sy, cn, sn, k } = this, col = (h: number, v: number, q: number): P2 => [(h * ca - v * sa) * q * k, (h * sa + v * ca) * q * k], [a, d] = col(cy, 0, r[0]), [b, e] = col(-sn * sy, cn, r[1]), [c, f] = col(cn * sy, sn, r[2]); return { x, y, a: [a, b, c, d, e, f] }; }
   /** What is farthest to the right of a ring of these half widths (across, to the front) that lies round him: seen from there on it is behind. */
-  private brim(w: number, d: number) { return Math.atan2(w * this.cy, d * this.sy); }
+  brim(w: number, d: number) { return Math.atan2(w * this.cy, d * this.sy); }
   /** How far round the head a place of his face is; `side`: no farther than its edge. */
   private angle = (x: number, d: number) => { const l = x / R, b = this.brim(R, d); return Math.max(b - Math.PI, Math.min(b, l)); };
   /** What the jaw takes along. */
   private low = (y: number) => y + this.f.jaw * soft((y - 30) / 34);
   /** On his face: `out` how far it stands out from it. */
-  private on = ([x, y]: P2, out = 0): P2 => { const d = deep(y), l = this.angle(x, d), q = this.seen([(R + out) * Math.sin(l), y, (d + out) * Math.cos(l)]); return [q[0], q[1]]; };
+  on = ([x, y]: P2, out = 0): P2 => { const d = this.deep(y), l = this.angle(x, d), q = this.seen([(R + out) * Math.sin(l), y, (d + out) * Math.cos(l)]); return [q[0], q[1]]; };
   /** How far a place is outside of his skull and his beard, whichever is nearer (below 0: within), and which way out that is. */
   private out(p: P2): [number, number] { let best = Infinity, way = 0; for (const F of this.far) { let e = -Infinity, w = 0; for (let i = 0; i < 36; i++) { const q = p[0] * WAYS[i][0] + p[1] * WAYS[i][1] - F[i]; if (q > e) { e = q; w = i; } } if (e < best) { best = e; way = w; } } return [best, way]; }
   /** On his face, but no farther out than the outline of the head, less `by`: where he turns away there is no face behind it. */
-  private inside = (q: P2, out: number, by: number): P2 => { let p = this.on(q, out); for (let n = 0; n < 3; n++) { const [e, w] = this.out(p); if (e <= -by) break; p = [p[0] - WAYS[w][0] * (e + by), p[1] - WAYS[w][1] * (e + by)]; } return p; };
+  private inside = (q: P2, out: number, by0: number): P2 => { let p = this.on(q, out); const by = by0 + (this.m.is === 'cloth' ? 1.6 * this.m.hole!.edge * this.k : 0); for (let n = 0; n < 3; n++) { const [e, w] = this.out(p); if (e <= -by) break; p = [p[0] - WAYS[w][0] * (e + by), p[1] - WAYS[w][1] * (e + by)]; } return p; };
   /** How far a place is over the edge of what is seen of him (0..1): there his hair and his face end together, with nothing of their own. */
   private gone = (q: P2, out: number, by: number) => soft((this.out(this.on(q, out))[0] + by + 3) / 3);
   /** A line drawn on it: `[x, y, half its width]`. */
-  private line = (p: number[][], out: number, each = 3, ends = 2): Ring => ribbon(through(p, each).map(([x, y, r]) => [...this.on([x, y], out), Math.max(0, r) * this.k]), ends);
-  private round = (x: number, y: number, rx: number, ry: number, n: number, tilt = 0): Ring => { const a = this.o.roll * D + tilt, c = Math.cos(a) * this.k, s = Math.sin(a) * this.k; return hull(n, [{ x, y, a: [rx * c, -ry * s, 0, rx * s, ry * c, 0] }]); };
+  line = (p: number[][], out: number, each = 3, ends = 2): Ring => ribbon(through(p, each).map(([x, y, r]) => [...this.on([x, y], out), Math.max(0, r) * this.k]), ends);
+  round = (x: number, y: number, rx: number, ry: number, n: number, tilt = 0): Ring => { const a = this.o.roll * D + tilt, c = Math.cos(a) * this.k, s = Math.sin(a) * this.k; return hull(n, [{ x, y, a: [rx * c, -ry * s, 0, rx * s, ry * c, 0] }]); };
 
   draw(o: HeadAt, f: Face) {
     this.o = o; this.f = f; this.ca = Math.cos(o.roll * D); this.sa = Math.sin(o.roll * D); this.cy = Math.cos(o.yaw * D); this.sy = Math.sin(o.yaw * D); this.cn = Math.cos(o.nod * D); this.sn = Math.sin(o.nod * D); const front = (s: 1 | -1) => Math.cos((s * 84 + o.yaw) * D) > 0.1;
-    const [jaw, chin, mid] = BEARD; this.skullE = SKULL.map((l) => this.lump(l)); this.beardE = [this.lump({ at: [0, jaw.at[1] + f.jaw * 0.3, jaw.at[2]], r: jaw.r }), this.lump({ at: [f.bx * 0.7, chin.at[1] + f.jaw - f.by * 0.7, chin.at[2]], r: chin.r }), this.lump({ at: [f.bx * 0.3, mid.at[1] + f.jaw * 0.65 - f.by * 0.3, mid.at[2]], r: mid.r })];
+    const m = this.m, [jaw, chin, mid] = m.front; this.skullE = m.back.map((l) => this.lump(l));
+    this.beardE = m.is === 'beard' ? [this.lump({ at: [0, jaw.at[1] + f.jaw * 0.3, jaw.at[2]], r: jaw.r }), this.lump({ at: [f.bx * 0.7, chin.at[1] + f.jaw - f.by * 0.7, chin.at[2]], r: chin.r }), this.lump({ at: [f.bx * 0.3, mid.at[1] + f.jaw * 0.65 - f.by * 0.3, mid.at[2]], r: mid.r })]
+      // (a bare jaw swings on its hinge as well: the lower a lump, the farther)
+      : m.front.map(({ at, r }) => this.lump({ at: [at[0], at[1] + f.jaw * soft((at[1] - 12) / 24) * 0.8, at[2]], r }));
     [this.skullE, this.beardE].forEach((E, n) => WAYS.forEach(([x, y], i) => { this.far[n][i] = Math.max(...E.map((e) => e.x * x + e.y * y + Math.hypot(e.a[0] * x + e.a[3] * y, e.a[1] * x + e.a[4] * y, e.a[2] * x + e.a[5] * y))); }));
-    for (const s of [-1, 1] as const) if (!front(s)) this.ear(s);
-    this.hair(); this.skin(); this.mouth(); this.nose(); for (const s of [-1, 1] as const) this.eye(s); this.cap(); for (const s of [-1, 1] as const) this.brow(s);
-    for (const s of [-1, 1] as const) if (front(s)) this.ear(s);
+    m.behind?.(this, this.c); if (!m.noEars) for (const s of [-1, 1] as const) if (!front(s)) this.ear(s);
+    if (m.is === 'cloth') this.wrap(); else { this.hair(); this.skin(); }
+    this.mouth(); this.nose(); for (const s of [-1, 1] as const) this.eye(s); if (m.is === 'cloth') { for (const s of [-1, 1] as const) this.brow(s); this.rim(); } if (m.wear) m.wear(this, this.c); else if (m.edge) this.cap(); if (m.is !== 'cloth') for (const s of [-1, 1] as const) this.brow(s);
+    if (!m.noEars) for (const s of [-1, 1] as const) if (front(s)) this.ear(s); m.over?.(this, this.c);
   }
   private ear(s: 1 | -1) {
     const l = (s * 84 + this.o.yaw) * D, k = Math.abs(Math.sin(l)), [x, y] = this.seen([s * 52.5, 2, -6]), go = soft((Math.cos(l) + 0.42) / 0.3), w = 11 * (0.55 + 0.45 * k) * go, n = s < 0 ? 0 : 1;
@@ -88,19 +110,37 @@ export class CelHead {
   /** Skull and beard: one head of hair. Where the one lies in the other it has no edge. */
   private hair() {
     const { c, p } = this, one = (E: Egg[], n: number) => { const r = hull(40, E), w = r.w!, F = this.far[1 - n]; for (let i = 0; i < w.length; i++) { let e = -Infinity; for (let j = 0; j < 36; j++) e = Math.max(e, r.p[i * 2] * WAYS[j][0] + r.p[i * 2 + 1] * WAYS[j][1] - F[j]); w[i] *= soft((e + 1) / 5); } return r; }, S: Style = { tone: p.hair, line: 0, shade: [10, 11], rim: 2.4, lit: 'hair' };
+    if (this.m.is === 'bare') { c.add('skull', hull(40, this.skullE), { ...S, line: 0.6 }); return; }
     c.add('skull', one(this.skullE, 0), S).add('beard', one(this.beardE, 1), S);
     // (big locks of it, lit from above: they run down and out from the corners of his mouth, and give with its end)
-    const lock = (n: number, q: P2[], r: number) => c.add(`lock${n}`, ribbon(through([[...q[0], 0.2], [...q[1], r], [...q[2], 0.1]], 3).map(([x, y, w]) => { const k = soft((y - 40) / 40), P = this.seen([x + this.f.bx * k, this.low(y) - this.f.by * k, deep(y) * Math.sqrt(Math.max(0, 1 - (x / 56) ** 2))]); return [P[0], P[1], w * this.k * soft((-2 - this.out([P[0], P[1]])[0]) / 4)]; })), flat(p.hair.hi, 0.7));
+    const lock = (n: number, q: P2[], r: number) => c.add(`lock${n}`, ribbon(through([[...q[0], 0.2], [...q[1], r], [...q[2], 0.1]], 3).map(([x, y, w]) => { const k = soft((y - 40) / 40), P = this.seen([x + this.f.bx * k, this.low(y) - this.f.by * k, this.deep(y) * Math.sqrt(Math.max(0, 1 - (x / 56) ** 2))]); return [P[0], P[1], w * this.k * soft((-2 - this.out([P[0], P[1]])[0]) / 4)]; })), flat(p.hair.hi, 0.7));
     lock(0, [[-45, 20], [-42, 36], [-31, 52]], 2.4); lock(1, [[-28, 46], [-21, 60], [-9, 71]], 2.8); lock(2, [[41, 24], [38, 38], [29, 52]], 2);
   }
   /** What is bare of his face, from under the cap to where the beard begins; the shade the cap throws on it. */
   private skin() {
+    if (this.m.is === 'bare') { this.c.add('face', hull(44, this.beardE), { tone: this.p.skin, line: 1.5, shade: [9, 7], rim: 2.2, lit: 'head' }); this.under(); return; }
     const { c, p, f } = this, q = [...FACE, ...mirror(FACE).reverse().slice(1)].map(([x, y]): P2 => [x, y - f.low * 3 * Math.exp(-(((Math.abs(x) - 38) / 16) ** 2))]), top = span(q.length, (u) => [u * 46, -44]);
     c.add('face', between(top.map((a) => this.inside(a, 0, 0.3)), q.map((a) => this.inside(a, 0, 0.3)), [top.map((a) => 1 - this.gone(a, 0, 0.3)), q.map((a) => 1 - this.gone(a, 0, 0.3))]), { tone: p.skin, inner: true, line: 1.5, shade: [9, 5], rim: 1.6, lit: 'head' });
-    const under = (l: number, d: number): P2 => this.inside([l * 76, CAP.y - CAP.up * Math.cos((l * 76) / R) + d], 0, 0.4); c.add('brow', between(span(13, (u) => under(u, 0)), span(13, (u) => under(u, CAP.half + 4.5 + 3 * (1 - u * u)))), flat(p.skin.edge, 0.4));
+    this.under();
   }
+  /** The shade of what he wears on his brow. */
+  private under() {
+    const E = this.m.edge, { c, p } = this; if (!E) return;
+    const under = (l: number, d: number): P2 => this.inside([l * 76, E.y - E.up * Math.cos((l * 76) / R) + d], 0, 0.4);
+    c.add('brow', between(span(13, (u) => under(u, 0)), span(13, (u) => under(u, E.half + 4.5 + 3 * (1 - u * u)))), flat(p.skin.edge, 0.4));
+  }
+  /** A round opening in the cloth, seen: `u` 0..1 round it, `by` wider. */
+  /** (nearly flat, a little before the face: it hides his far cheek as he turns) */
+  private open(u: number, by: number): P2 { const H = this.m.hole!, a = u * 2 * Math.PI, y = -Math.cos(a), x = Math.sin(a) * (H.w + by) * (1 - 0.16 * Math.max(0, y) * Math.abs(Math.sin(a))), v = (H.h + by) * y, q = this.seen([x, H.y + v + (y > 0 ? this.f.jaw * 0.5 * y : 0), 46 - 15 * (x / 50) ** 2 - 7 * (v / 50) ** 2]); return [q[0], q[1]]; }
+  /** Cloth all round, and in its opening the face: darkest under its edge. */
+  private wrap() {
+    const { c, p } = this, S: Style = { tone: p.cloth!, line: 0, shade: [13, 12], rim: 2.6, lit: 'cloth' }, half = (s: 1 | -1, by: number) => span(25, (u) => { const t = (u + 1) / 4; return this.open(s < 0 ? 1 - t : t, by); });
+    c.add('wrap', hull(44, [...this.skullE, ...this.beardE]), S);
+    c.add('face', between(half(-1, 0), half(1, 0)), { tone: p.skin, inner: true, line: 0, shade: [9, 7], rim: 0, lit: 'head' });
+  }
+  private rim() { const { c, p, m } = this, e = m.hole!.edge; c.add('rim', ribbon(Array.from({ length: 49 }, (_, i) => [...this.open(i / 48, e * 0.75), e * this.k])), { tone: p.rim ?? p.cloth!, inner: true, line: 1.1, shade: [2.4, 2.4], rim: 1.6, cast: [2.2, 4.6], dark: 0.3 }); }
   private mouth() {
-    const { c, p, f } = this, y0 = 34 + f.my, w = Math.max(2, f.mw), e = (a: number) => a + (0.2 - a) * f.ms, N = 19, yc = -f.mc, X = (u: number) => w * Math.sin((u * Math.PI) / 2), k = (x: number) => (-f.mk * x) / w;
+    const { c, p } = this, q0 = this.m.mouth ?? 1, f = q0 === 1 ? this.f : { ...this.f, mw: this.f.mw * q0, mc: this.f.mc * q0, mu: this.f.mu * q0, ml: this.f.ml * q0, mx: this.f.mx * q0 }, y0 = 34 + f.my, w = Math.max(2, f.mw), e = (a: number) => a + (0.2 - a) * f.ms, N = 19, yc = -f.mc, X = (u: number) => w * Math.sin((u * Math.PI) / 2), k = (x: number) => (-f.mk * x) / w;
     const U = (x: number) => yc + (f.mu - yc) * Math.max(0, 1 - (x / w) ** 2) ** e(1 - 0.5 * f.mr), L = (x: number) => Math.max(U(x), yc + (f.ml - yc) * Math.max(0, 1 - (x / w) ** 2) ** e(0.55)), at = (x: number, y: number): P2 => this.on([x + f.mx, y0 + y + k(x)], 5);
     const row = (g: (x: number) => number, r = 1) => span(N, (u) => { const x = X(u) * r; return at(x, g(x)); }), high = f.ml - f.mu, tooth = Math.min(high * (0.5 + 0.02 * f.ms), 9 + 2 * f.ms), T = (x: number) => Math.min(L(x), U(x) + f.up * tooth * Math.max(0, 1 - (x / w) ** 2) ** 0.18), B = (x: number) => Math.max(T(x), L(x) - f.lo * tooth * Math.max(0, 1 - (x / w) ** 2) ** 0.18);
     // (his lower lip, a warm edge that shows he has one under all that beard)
@@ -111,50 +151,59 @@ export class CelHead {
     [-0.62, -0.3, 0, 0.3, 0.62].forEach((u, i) => { const x = u * w, r = 0.95 * f.gaps; c.add(`gap${i}`, ribbon([0, 0.5, 1].map((v) => [...at(x * (1 + 0.02 * v), U(x) + (L(x) - U(x)) * v), r])), flat(p.mouth)); });
     c.add('bite', ribbon(row((x) => (T(x) + B(x)) / 2).filter((_, i) => i % 2 === 0).map(([x, y]) => [x, y, 1.05 * f.gaps])), flat(p.mouth));
     // (the moustache lies on the upper lip and goes where it goes)
-    for (const s of this.o.yaw > 0 ? [1, -1] : [-1, 1]) {
+    if (this.m.is === 'beard') for (const s of this.o.yaw > 0 ? [1, -1] : [-1, 1]) {
       const q = (u: number, dy: number, r: number) => { const x = s * w * u; return [x + f.mx, y0 + U(Math.max(-w, Math.min(w, x))) + k(x) + dy, r]; }, rise = 0.3 * f.mc, m = Math.min(1.12, 0.78 + w / 80);
       c.add(`mous${s < 0 ? 0 : 1}`, this.line([[s * 1.2 + f.mx * 0.4, y0 + f.mu - 6, 4.4 * m], q(0.45, -3.6, 5.5 * m), q(0.9, -2.6 - rise * 0.3, 3.9 * m), q(1.12 + 4 / w, -1 - rise, 0.6)], 7, 4), { tone: p.hair, inner: true, line: 0.9, cast: [0.5, 3], dark: 0.42, rim: 2, shade: [2, 3.2], soft: 0.2 });
     }
   }
   private nose() {
-    const { c, p, f } = this, y = 15 - f.low * 1.5, a: P2[] = points(`M0 ${y - 12} C-5 ${y - 12} -8 ${y - 5} -11 ${y - 1} C-15 ${y + 3} -13 ${y + 10} -6 ${y + 9} C-3 ${y + 11} -1 ${y + 11} 0 ${y + 11}`, 5);
-    c.add('nose', between(a.map((q) => this.on(q, 12)), mirror(a).map((q) => this.on(q, 12))), { tone: p.skin, inner: true, cast: [2, 5], dark: 0.22, line: 0.9, shade: [4, 4], rim: 1.8, lit: 'head' }); const [x, z] = this.on([-3, y - 3], 12); c.add('shine', this.round(x, z, 3, 2, 10, -0.5), flat('#FFF2DA', 0.75));
+    const { c, p, f } = this, q = this.m.nose ?? 1, y = 15 - f.low * 1.5, a: P2[] = points(`M0 ${y - 12} C-5 ${y - 12} -8 ${y - 5} -11 ${y - 1} C-15 ${y + 3} -13 ${y + 10} -6 ${y + 9} C-3 ${y + 11} -1 ${y + 11} 0 ${y + 11}`, 5).map(([a, b]) => [a * q, y + 4 + (b - y - 4) * q]);
+    c.add('nose', between(a.map((e) => this.on(e, 12)), mirror(a).map((e) => this.on(e, 12))), { tone: p.skin, inner: true, cast: [2, 5], dark: 0.22, line: 0.9, shade: [4, 4], rim: 1.8, lit: 'head' }); const [x, z] = this.on([-3, y - 3], 12); c.add('shine', this.round(x, z, 3 * q, 2 * q, 10, -0.5), flat('#FFF2DA', 0.75));
   }
   private eye(s: 1 | -1) {
     const { c, p, f } = this, n = s < 0 ? 0 : 1, open = Math.max(0, n ? f.eye1 : f.eye0), o = Math.min(1, open), far = Math.max(0, s * Math.sin(this.o.yaw * D)), X = s * (20 - 6 * far), cy = -5, hw = 14 * (1 - 0.16 * far), out = 3, calm = 1 - Math.min(1, f.tight + f.laugh), lid = (v: number) => Math.max(0, 1 - Math.abs(v) ** 2.8) ** 0.5, bow = (v: number) => Math.max(0, 1 - v * v);
     // (where the lids meet when they are shut: a calm line, an arch when he laughs, a crease from the nose outwards when he squeezes them)
-    const shut = (v: number, lower: boolean) => cy + calm * (6 + 3 * bow(v)) + f.laugh * (9.5 - 14 * bow(v) ** 0.8) + f.tight * (7 + (lower ? 4 : -6) * (v + 1)), wide = 1 + 0.12 * Math.max(f.laugh, f.tight) * (1 - o);
-    const cut = (v: number) => (f.slant > 0 ? f.slant * (1 - v) : -f.slant * (1 + v)) * 5.5, high = (v: number) => o * (cy + 2 - (16.5 * open + 2) * lid(v) + cut(v) * lid(v)) + (1 - o) * shut(v, false), low = (v: number) => o * (cy + 2 + (16.5 * open * (1 - 0.55 * f.low) - 2) * lid(v) ** 0.7 - 6 * f.low * bow(v)) + (1 - o) * shut(v, o < 0.5), up = along(high), lo = along(low), at = (v: number, y: number) => this.inside([X + s * v * hw * wide, y], out, 1.6);
+    const shut = (v: number, lower: boolean) => cy + calm * (6 + 3 * bow(v)) + f.laugh * (9.5 - 14 * bow(v) ** 0.8) + f.tight * (7 + (lower ? 4 : -6) * (v + 1)), wide = 1 + 0.12 * Math.max(f.laugh, f.tight) * (1 - o), big = this.m.eye ?? 1, low0 = this.m.eyeY ?? 0, put = ([x, y]: P2): P2 => [X + (x - X) * big, cy + (y - cy) * big + low0];
+    const cut = (v: number) => (f.slant > 0 ? f.slant * (1 - v) : -f.slant * (1 + v)) * 5.5, high = (v: number) => o * (cy + 2 - (16.5 * open + 2) * lid(v) + cut(v) * lid(v)) + (1 - o) * shut(v, false), low = (v: number) => o * (cy + 2 + (16.5 * open * (1 - 0.55 * f.low) - 2) * lid(v) ** 0.7 - 6 * f.low * bow(v)) + (1 - o) * shut(v, o < 0.5), up = along(high), lo = along(low), at = (v: number, y: number) => this.inside(put([X + s * v * hw * wide, y]), out, 1.6);
     const V = span(13, (u) => [Math.sin((u * Math.PI) / 2), 0]).map(([v]) => (s < 0 ? -v : v)), row = (g: (v: number) => number) => V.map((v) => at(v, g(v)));
     c.add(`white${n}`, between(row(up), row((v) => o * lo(v) + (1 - o) * up(v))), { tone: { c: '#FFFFFF', sh: '#D9D3EC', hi: '#FFFFFF', edge: p.skin.edge }, inner: true, line: 1.1 * o, shade: [2.2, 0], rim: 0, soft: 0 });
     c.add(`dim${n}`, between(row(up), row((v) => Math.min(lo(v), up(v) + 6.4 * open * o))), flat('#8B7FB8', 0.4));
     // (the ball looks out between the lids: they cut it, nothing else does)
-    const ex = X + f.gx * 5, ey = cy + f.gy * 5 + 0.5, disc = (name: string, dy: number, rx: number, ry: number, col: string) => { const g = (u: number, k: number): P2 => { const x = ex + rx * Math.sin((u * Math.PI) / 2), v = Math.max(-1, Math.min(1, ((x - X) * s) / hw)), a = up(v), b = Math.max(a, o * lo(v) + (1 - o) * a), y = ey + dy + k * ry * Math.cos((u * Math.PI) / 2); return this.inside([x, Math.max(a, Math.min(b, y))], out, 2.2); }; c.add(`${name}${n}`, between(span(9, (u) => g(u, -1)), span(9, (u) => g(u, 1))), flat(col)); };
+    const ex = X + f.gx * 5, ey = cy + f.gy * 5 + 0.5, disc = (name: string, dy: number, rx: number, ry: number, col: string) => { const g = (u: number, k: number): P2 => { const x = ex + rx * Math.sin((u * Math.PI) / 2), v = Math.max(-1, Math.min(1, ((x - X) * s) / hw)), a = up(v), b = Math.max(a, o * lo(v) + (1 - o) * a), y = ey + dy + k * ry * Math.cos((u * Math.PI) / 2); return this.inside(put([x, Math.max(a, Math.min(b, y))]), out, 2.2); }; c.add(`${name}${n}`, between(span(9, (u) => g(u, -1)), span(9, (u) => g(u, 1))), flat(col)); };
     const I = f.ir; disc('iris', 0, 9.6 * I, 11.3 * I, p.iris[1]); disc('glow', 3 * I, 7.7 * I, 7.7 * I, p.iris[0]); disc('pupil', 0, 5.3 * I, 6.7 * I, p.pupil);
-    const seen = soft(o * 2 - 0.5), spark = (name: string, dx: number, dy: number, r: number) => { const g = (u: number, k: number): P2 => { const x = ex + dx + r * seen * Math.sin((u * Math.PI) / 2), v = Math.max(-1, Math.min(1, ((x - X) * s) / hw)), a = up(v) + 1.2, y = ey + dy + k * 1.12 * r * seen * Math.cos((u * Math.PI) / 2); return this.inside([x, Math.max(a, y)], out, 2.4); }; c.add(`${name}${n}`, between(span(7, (u) => g(u, -1)), span(7, (u) => g(u, 1))), flat('#FFFFFF')); }; spark('sparkA', -3.2 * I, -4.2 * o * I, 3.4 * I); spark('sparkB', 3 * I, 4.6 * o * I, 1.7 * I);
+    const seen = soft(o * 2 - 0.5), spark = (name: string, dx: number, dy: number, r: number) => { const g = (u: number, k: number): P2 => { const x = ex + dx + r * seen * Math.sin((u * Math.PI) / 2), v = Math.max(-1, Math.min(1, ((x - X) * s) / hw)), a = up(v) + 1.2, y = ey + dy + k * 1.12 * r * seen * Math.cos((u * Math.PI) / 2); return this.inside(put([x, Math.max(a, y)]), out, 2.4); }; c.add(`${name}${n}`, between(span(7, (u) => g(u, -1)), span(7, (u) => g(u, 1))), flat('#FFFFFF')); }; spark('sparkA', -3.2 * I, -4.2 * o * I, 3.4 * I); spark('sparkB', 3 * I, 4.6 * o * I, 1.7 * I);
     // (his upper lid: the one strong line of the eye, thickest outside; squeezed, a second one meets it at the nose)
     const T = [-1.02, -0.56, 0, 0.62, 1.1], H0 = [0.16, 0.84, 1.02, 0.86, 0.12], W = [0.9, 1.9, 2.6, 3, 1.5], H1 = [-1, -0.55, 0, 0.6, 1.1], order = s < 0 ? [4, 3, 2, 1, 0] : [0, 1, 2, 3, 4], more = (1 - o) * (f.laugh * 0.5 + f.tight * 0.4);
     c.add(`lash${n}`, ribbon(through(order.map((i) => { const y1 = shut(Math.max(-1, Math.min(1, H1[i])), false) + (i === 4 ? f.laugh * 2 - f.tight * 1.4 : 0); return [T[i] * o + H1[i] * (1 - o), o * (cy - 16.5 * open * H0[i] + cut(Math.max(-1, Math.min(1, T[i]))) * Math.min(1, H0[i] * 1.1)) + (1 - o) * y1, W[i] + more * (i > 0 && i < 4 ? 1.6 : 0.3)]; }), 3).map(([v, y, r]) => [...at(v, y), r]), 2), flat(p.lash));
+    if (this.m.lash) [0, 1].forEach((j) => { const v = 0.98 - j * 0.26, y = o * up(0.94 - j * 0.3) + (1 - o) * shut(v, false), l = this.m.lash! * (1 - 0.25 * j); c.add(`flick${n}${j}`, ribbon(through([[v, y + 1, 1.9], [v + 0.2 * l, y - 2.4 * l + (1 - o) * 3 * calm, 1.3], [v + 0.36 * l, y - 6.5 * l + (1 - o) * 7 * calm, 0.2]], 3).map(([a, b, r]) => [...at(a, b), r]), 2), flat(p.lash)); });
     const t = f.tight * (1 - o); c.add(`lash2${n}`, ribbon(through([-1, -0.5, 0, 0.5, 1.1].map((v, i) => [...at(v, shut(v, true)), [1.5, 2.7, 2.7, 2, 0.4][i] * t]), 2)), flat(p.lash));
     const folds = Math.max(0, f.low - 0.15) * (1 - o); c.add(`fold${n}`, ribbon(through([-0.7, 0, 0.7].map((v, i) => [...at(v, Math.max(lo(0) + 6 * f.low * o, shut(0, true)) + (i === 1 ? 2 : 4) + (1 - o) * 4 + 1), [0.1, 1.2, 0.1][i] * folds]), 4)), flat(p.skin.edge, 0.55));
     c.add(`crow${n}`, ribbon([[1.02, 5.5], [1.24, 5.5], [1.5, 5.2]].map(([v, y], i) => [...at(v, cy + y), [0.9, 0.8, 0.2][i] * t])), flat(p.skin.edge, 0.8));
   }
   private brow(s: 1 | -1) {
-    const { c, p, f } = this, y = -28, W = 15.5, X = 20, [a, q, e] = s < 0 ? [f.in0, f.mid0, f.out0] : [f.in1, f.mid1, f.out1];
-    c.add(`brow${s < 0 ? 0 : 1}`, this.line([[s * (X - W - f.knit), y - a + 1, 2.4], [s * (X - W * 0.4), y - q * 0.8 - a * 0.2, 4], [s * (X + W * 0.45), y - q * 0.7 - e * 0.3 - 1, 3.6], [s * (X + W + 2.5), y - e + 4, 0.8]], 5, 4), { tone: p.hair, inner: true, cast: [1, 3], dark: 0.24, line: 0.9, rim: 1.6, shade: [1.4, 1.6], soft: 0.1 });
+    const { c, p, f, m } = this, b = m.brow ?? 1, big = m.eye ?? 1, y = -28 * big + (m.eyeY ?? 0) + (big - 1) * 14, W = 15.5, X = 20, [a, q, e] = s < 0 ? [f.in0, f.mid0, f.out0] : [f.in1, f.mid1, f.out1];
+    c.add(`brow${s < 0 ? 0 : 1}`, this.line([[s * (X - W - f.knit), y - a + 1, 2.4 * b], [s * (X - W * 0.4), y - q * 0.8 - a * 0.2, 4 * b], [s * (X + W * 0.45), y - q * 0.7 - e * 0.3 - 1, 3.6 * b], [s * (X + W + 2.5), y - e + 4, 0.8 * b]], 5, 4), { tone: p.hair, inner: true, cast: [1, 3], dark: 0.24, line: 0.9, rim: 1.6, shade: [1.4, 1.6], soft: 0.1 });
   }
-  /** The cap sits on him like a thing of its own: `cu`, `ct` lift and tilt it by a little. */
+  /** A place on something he wears about its middle at `y`: it is a thing of its own, lifted (`cu`) and tilted (`ct`) by a little, lying `tilt` askew. */
+  worn([x, y, z]: V3, y0: number, tilt = 0): P2 { const t = (this.f.ct + tilt) * D, ct = Math.cos(t), st = Math.sin(t), Y = y - y0, q = this.seen([x * ct - Y * st, y0 + x * st + Y * ct - this.f.cu, z]); return [q[0], q[1]]; }
+  /** Along a band round his head at `dy` below its middle, as far as it is seen: `u` from its left end (-1) to its right one. */
+  ringAt(E: Band, u: number, dy = 0, more = 0): P2 { const l = this.brim(E.w, E.d) - Math.PI / 2 + (Math.PI / 2) * u; return this.worn([(E.w + more) * Math.sin(l), E.y - E.up * Math.cos(l) + dy, (E.d + more) * Math.cos(l) - 2], E.y, E.tilt); }
+  /** A thick band that stands up all round: as high at its ends as before him, its corners round (from so far in). */
+  band(name: string, E: Band, s: Style, n = 21, round = 9) {
+    const h = E.half * 0.94, wide = Math.hypot(E.w * this.cy, E.d * this.sy), side = (d: 1 | -1) => span(n, (u) => { const k = 1 - Math.min(1, (wide * (1 - Math.abs(Math.sin((u * Math.PI) / 2)))) / round); return this.ringAt(E, u, d * h * Math.max(0.12, Math.sqrt(1 - k * k))); });
+    this.c.add(name, between(side(-1), side(1)), s);
+  }
+  /** The dome over a band: all of an egg above it, `high` over it, from where the band goes behind him on one side to where it does on the other. */
+  dome(name: string, E: Band, high: number, s: Style, less = 2.5) {
+    const b = this.brim(E.w, E.d), tilt = this.f.ct + (E.tilt ?? 0), ends = [b - Math.PI, b].map((l) => Math.acos(((E.up * Math.cos(l) + 1) * E.w) / high ** 2)), [x, y] = this.worn([0, E.y, -2], E.y, E.tilt), e = this.lump({ at: [0, E.y, -2], r: [E.w - less, high, E.d - less] });
+    const over = (u: number): P2 => { const a = (u < 0 ? u * ends[0] : u * ends[1]) + (this.o.roll + tilt) * D, dx = Math.sin(a), dy = -Math.cos(a), A = e.a, q = [A[0] * dx + A[3] * dy, A[1] * dx + A[4] * dy, A[2] * dx + A[5] * dy], l = Math.hypot(...q) || 1; return [x + (A[0] * q[0] + A[1] * q[1] + A[2] * q[2]) / l, y + (A[3] * q[0] + A[4] * q[1] + A[5] * q[2]) / l]; };
+    this.c.add(name, between(span(31, over), span(31, (u) => this.ringAt({ ...E, w: E.w - less, d: E.d - less }, u, -1))), s);
+  }
+  /** The pearl diver's knitted cap. */
   private cap() {
-    const { c, p, f } = this, E = CAP, t = f.ct * D, ct = Math.cos(t), st = Math.sin(t), put = ([x, y, z]: V3): P2 => { const Y = y - E.y, q = this.seen([x * ct - Y * st, E.y + x * st + Y * ct - f.cu, z]); return [q[0], q[1]]; };
-    /** Round him at a height above its edge, as far as it is seen: `u` from its left end to its right one. */
-    const ring = (w: number, d: number, y: number, up: number, n: number) => { const r = this.brim(w, d); return span(n, (u) => { const l = r - Math.PI / 2 + (Math.PI / 2) * u; return put([w * Math.sin(l), y - up * Math.cos(l), d * Math.cos(l) - 2]); }); };
-    // (the dome: all of an egg above its edge, from where that goes behind him on one side to where it does on the other)
-    const high = E.top + E.up * 0.6, b = this.brim(E.w, E.d), ends = [b - Math.PI, b].map((l) => Math.acos(((E.up * Math.cos(l) + 1) * E.w) / high ** 2)), [x, y] = put([0, E.y, -2]), e = this.lump({ at: [0, E.y, -2], r: [E.w - 2.5, high, E.d - 2.5] }), over = (u: number): P2 => { const a = (u < 0 ? u * ends[0] : u * ends[1]) + (this.o.roll + f.ct) * D, dx = Math.sin(a), dy = -Math.cos(a), A = e.a, q = [A[0] * dx + A[3] * dy, A[1] * dx + A[4] * dy, A[2] * dx + A[5] * dy], l = Math.hypot(...q) || 1; return [x + (A[0] * q[0] + A[1] * q[1] + A[2] * q[2]) / l, y + (A[3] * q[0] + A[4] * q[1] + A[5] * q[2]) / l]; };
-    c.add('dome', between(span(31, over), ring(E.w - 2.5, E.d - 2.5, E.y - 1, E.up, 31)), { tone: p.cap, line: 1.1, shade: [15, 8], rim: 2.4 });
-    [0.42, 0.74].forEach((h, i) => { const w = Math.sqrt(1 - h * h) * 0.985; c.add(`seam${i}`, ribbon(ring((E.w - 2.5) * w, (E.d - 2.5) * w, E.y - high * h, E.up * (1 - h), 11).map((q, j) => [...q, j && j < 10 ? 1 : 0.4])), flat(p.dots, 0.5)); });
-    // (a thick edge that stands up all round: as high at its ends as before him, its corners round)
-    const side = (d: 1 | -1) => { const h = E.half * 0.94, r = this.brim(E.w, E.d), wide = Math.hypot(E.w * this.cy, E.d * this.sy); return span(21, (u) => { const l = r - Math.PI / 2 + (Math.PI / 2) * u, k = 1 - Math.min(1, (wide * (1 - Math.abs(Math.sin((u * Math.PI) / 2)))) / 9); return put([E.w * Math.sin(l), E.y - E.up * Math.cos(l) + d * h * Math.max(0.12, Math.sqrt(1 - k * k)), E.d * Math.cos(l) - 2]); }); };
-    c.add('band', between(side(-1), side(1)), { tone: p.band, line: 1.1, shade: [6, 4], rim: 2, cast: [0, 5], dark: 0.34 });
-    for (let i = 0; i < 28; i++) { const l = (i * 2 * Math.PI) / 28, w = E.w + 1, d = E.d + 1, k = Math.max(0, Math.cos(l) * this.cy - Math.sin(l) * this.sy), [X, Y] = put([w * Math.sin(l), E.y - E.up * Math.cos(l), d * Math.cos(l) - 2]); c.add(`dot${i}`, k < 0.12 ? none(8) : this.round(X, Y, 2.3 * k ** 0.7, 2.3, 8), flat(p.dots)); }
+    const { c, p } = this, E = CAP, high = E.top + E.up * 0.6; this.dome('dome', E, high, { tone: p.cap, line: 1.1, shade: [15, 8], rim: 2.4 });
+    [0.42, 0.74].forEach((h, i) => { const w = Math.sqrt(1 - h * h) * 0.985, R = { ...E, w: (E.w - 2.5) * w, d: (E.d - 2.5) * w, up: E.up * (1 - h) }; c.add(`seam${i}`, ribbon(span(11, (u) => this.ringAt(R, u, -high * h)).map((q, j) => [...q, j && j < 10 ? 1 : 0.4])), flat(p.dots, 0.5)); });
+    this.band('band', E, { tone: p.band, line: 1.1, shade: [6, 4], rim: 2, cast: [0, 5], dark: 0.34 });
+    for (let i = 0; i < 28; i++) { const l = (i * 2 * Math.PI) / 28, k = Math.max(0, Math.cos(l) * this.cy - Math.sin(l) * this.sy), [X, Y] = this.worn([(E.w + 1) * Math.sin(l), E.y - E.up * Math.cos(l), (E.d + 1) * Math.cos(l) - 2], E.y); c.add(`dot${i}`, k < 0.12 ? none(8) : this.round(X, Y, 2.3 * k ** 0.7, 2.3, 8), flat(p.dots)); }
   }
 }

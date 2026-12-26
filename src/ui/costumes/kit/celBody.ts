@@ -53,7 +53,7 @@ export class CelBody {
   }
   /** His hand: the back of it a wedge that opens to the knuckles, fingers that taper and part only where they leave it, a thumb on its own root. */
   hand(i: 0 | 1): Piece[] {
-    const p = `pa${i}`, s = i ? -1 : 1, lit = `skin-a${i}`, S: Style = { tone: this.skin, line: 0.8, shade: [2.6, 2.8], rim: 1.5, lit }, out: Piece[] = [], bones = [0, 1, 2, 3], on = this.way(p, [0, 1, 0]);
+    const p = `pa${i}`, lit = `skin-a${i}`, S: Style = { tone: this.skin, line: 0.8, shade: [2.6, 2.8], rim: 1.5, lit }, out: Piece[] = [], bones = [0, 1, 2, 3], on = this.way(p, [0, 1, 0]);
     // (how far the fingers are folded away behind it: then the row of knuckles is an edge)
     const away = bones.reduce((m, k) => m + Math.max(0, Math.min(1, (this.z(p, [0, 14, 0]) - this.z(`fj${i}${k}`) - 1) / 5)), 0) / 4;
     out.push({ name: `pa${i}`, z: this.z(p, [0, 10, 0]), style: { ...S, shade: [3.6, 3.6] }, ring: hull(24, [this.egg(p, [0, -1, 0.2], [5.6, 4.4, 6.5], 1, this.way(p, [0, -1, 0])), this.egg(p, [0, 6, 0.6], [6.2, 6, 7.6]), this.egg(p, [0, 14.6, 6.6], [5, 4.6, 5.2], 1, [on[0] * (1 - away), on[1] * (1 - away)]), this.egg(p, [0, 12.8, -6.2], [4.6, 4.4, 4.8], 1, [on[0] * (1 - away), on[1] * (1 - away)])]) });
@@ -64,9 +64,11 @@ export class CelBody {
       out.push({ name: `fj${i}${k}`, z: z + (this.z(b, [0, L[k], 0]) - z) * 0.6, style: S, ring: hull(16, [this.egg(b, [0, 0, 0], r1, 1, bent < 0.98 ? this.way(b, [0, -1 + bent, 0]) : undefined), this.egg(b, [0, L[k] * 0.55, 0], [r1 * 0.94, r1 * 0.9, r1 * 0.96]), this.egg(b, [0, L[k] + 1, 0], r2)]) });
     }
     const a = `ta${i}`, b = `tb${i}`, root = this.toward([a, [0, 0, 0]], [p, [0, 8, 0]], 1.15);
-    out.push({ name: `ta${i}`, z: this.z(a, [0, 5, 0]) + 0.6, style: S, ring: hull(16, [this.egg(p, [0, 3, 2.5], [5.2, 4.8, 5.4], 0), this.egg(a, [0, 1, -0.6], [5.6, 5, 5.8], 0.7, root), this.egg(b, [0, 0, 0], 4.9, 1, this.way(a, [0, 1, 0]))]) });
-    out.push({ name: `tb${i}`, z: this.z(b, [0, 5, 0]) + 1, style: S, ring: hull(16, [this.egg(b, [0, 0, 0], 4.9, 1, this.way(b, [0, -1, 0])), this.egg(b, [0, 5, 0], [4.7, 4.6, 5.1]), this.egg(b, [0, 8.6, 0], [3.6, 3.6, 3.9])]) });
-    void s; return out;
+    // (a thumb that points straight at us would be a ball on his wrist: then it lies along the hand, the more the less is seen of it)
+    const g = this.grown[a].k, [x0, y0] = this.at(a), [x1, y1] = this.at(b, [0, 8.6, 0]), seen = Math.hypot(x1 - x0, y1 - y0), whole = Math.hypot(seen, (this.z(b, [0, 8.6, 0]) - this.z(a)) * g) || 1, u = Math.max(0, Math.min(1, (0.68 - seen / whole) / 0.5)), far = 0.62 * whole * u * u * (3 - 2 * u), lies = (e: Egg, k: number): Egg => ({ ...e, x: e.x + on[0] * far * k, y: e.y + on[1] * far * k });
+    out.push({ name: `ta${i}`, z: this.z(a, [0, 5, 0]) + 0.6, style: S, ring: hull(16, [this.egg(p, [0, 3, 2.5], [5.2, 4.8, 5.4], 0), this.egg(a, [0, 1, -0.6], [5.6, 5, 5.8], 0.7, root), lies(this.egg(b, [0, 0, 0], 4.9, 1, this.way(a, [0, 1, 0])), 0.45)]) });
+    out.push({ name: `tb${i}`, z: this.z(b, [0, 5, 0]) + 1, style: S, ring: hull(16, [lies(this.egg(b, [0, 0, 0], 4.9, 1, this.way(b, [0, -1, 0])), 0.45), lies(this.egg(b, [0, 5, 0], [4.7, 4.6, 5.1]), 0.78), lies(this.egg(b, [0, 8.6, 0], [3.6, 3.6, 3.9]), 1)]) });
+    return out;
   }
   /** How far a bone goes the way of the one before it. */
   private dot(a: string, b: string) { const A = this.P[a], B = this.P[b]; return A[1] * B[1] + A[4] * B[4] + A[7] * B[7]; }

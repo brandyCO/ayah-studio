@@ -7,7 +7,7 @@ import { CelHead, type Face, type HeadAt, type HeadPaint } from '../kit/celHead'
 export const INK = '#2B1230';
 const SKIN: Tone = { c: '#D08A52', sh: '#A4552F', hi: '#F2B981', edge: '#8A4425', back: '#C2703F' }, NAVY: Tone = { c: '#2F6FE0', sh: '#2143A6', hi: '#7DB1FF', edge: '#1B3590', back: '#3E5FD0' }, CUFF: Tone = { c: '#3F7EEC', sh: '#264DB4', hi: '#93BEFF', edge: '#1B3590', back: '#446BD8' };
 const LINEN: Tone = { c: '#F6E3C4', sh: '#D3AD8C', hi: '#FFF9EC', edge: '#A9775A', back: '#E8C8A8' }, ROLL: Tone = { c: '#FBECD2', sh: '#D9B798', hi: '#FFFBF0', edge: '#A9775A', back: '#EBD0B4' }, ROPE: Tone = { c: '#F7B84E', sh: '#C8742A', hi: '#FFE39A', edge: '#8A4A1E', back: '#E39A3C' }, HAIR: Tone = { c: '#3C2824', sh: '#1E1216', hi: '#75503F', edge: '#170C12', back: '#4B3340' };
-const PAINT: HeadPaint = {
+export const PAINT: HeadPaint = {
   skin: { ...SKIN, edge: '#74311F' }, hair: HAIR, cap: { c: '#FFFDF6', sh: '#BDB2E4', hi: '#FFFFFF', edge: '#5B4C8F', back: '#DCD4F4' }, band: { c: '#FFFDF6', sh: '#B4A7E0', hi: '#FFFFFF', edge: '#5B4C8F', back: '#DCD4F4' }, dots: '#7F6CC9', lash: '#1E1216',
   iris: ['#B8713A', '#6E3B1E'], pupil: '#1A0E14', mouth: '#4A1022', tooth: ['#FFFFFF', '#D8D6EE'], tongue: '#F0696B', lip: '#A9502F',
 };

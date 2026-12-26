@@ -1,10 +1,11 @@
 // How the pearl diver moves in his film in the bold look (pearldiver5.ts draws it): the story of pearldiver4.ts, his poses pushed
 // clearer: he leans on his pearl with one leg out, strains with his far fist clenched, runs with his knees up.
 import type { Costume, Play, Pose } from '../kit/build';
-import { Body3, LAG, GROUND, armsOf, freed, legsOf, grip, hopTimes, kick, put, trunkOf, without, type Foot, type Hold, type Hop, type Plan, type Put } from '../kit/body3';
+import { Body3, LAG, GROUND, armsOf, freed, legsOf, grip, hopTimes, put, trunkOf, without, type Foot, type Hold, type Hop, type Plan, type Put } from '../kit/body3';
 import { arrive } from '../../rig/act';
 import { Waves } from '../kit/dust';
 import { Dangle } from '../kit/dangle';
+import { posing } from '../kit/pose3';
 import { mix, soft, turned } from '../kit/frame';
 import { mat, type V3 } from '../../rig/skeleton';
 import { pearldiver4 } from './pearldiver4';
@@ -15,14 +16,7 @@ export const PC: V3 = [-118, 126, 0], R = 84;
 // ---------- his poses
 /** The loop, and its moments: the pearl gives, it is back and knocks at his head, he crouches for the jump. */
 export const LOOP = 11.95, GIVE = 3.62, KNOCK = 5.06, CROUCH = 6.22;
-const base = Body3.base({ face: -14 }), at = (o: Pose, ...h: [Put?, Put?]): Pose => { const C = { px: 0, py: 0, ...base, ...o } as Record<string, number>; return { ...o, ...(h[0] ? put(C, 0, h[0]) : {}), ...(h[1] ? put(C, 1, h[1]) : {}) }; };
-/** ... and with feet of their own to place. */
-const legs = (o: Pose, ...f: [Parameters<typeof kick>[2]?, Parameters<typeof kick>[2]?]): Pose => { const C = { px: 0, py: 0, ...base, ...o } as Record<string, number>; return { ...o, ...(f[0] ? kick(C, 0, f[0]) : { ok0: 0 }), ...(f[1] ? kick(C, 1, f[1]) : { ok1: 0 }) }; };
-/** Legs in the air, each ankle told from the middle of his hips: how far ahead of him, how far down; `toes`: how far they point up (0 ahead, -90 at the floor). */
-const strides = (o: Pose, ...f: [ahead: number, down: number, toes: number, apart?: number][]): Pose => {
-  const C = { px: 0, py: 0, ...base, ...o } as Record<string, number>, y = (C.face * Math.PI) / 180, fw = [Math.sin(y), Math.cos(y)], out = [Math.cos(y), -Math.sin(y)], hip = 130 + C.py;
-  return legs(o, ...(f.map(([a, d, toes, apart = 15], i) => { const q = (toes * Math.PI) / 180, w = (i ? 1 : -1) * apart, at: V3 = [C.px + fw[0] * a + out[0] * w, hip + d, C.pz + fw[1] * a + out[1] * w]; return { at, toes: [fw[0] * Math.cos(q), -Math.sin(q), fw[1] * Math.cos(q)] as V3, sole: [fw[0] * Math.sin(q), Math.cos(q), fw[1] * Math.sin(q)] as V3 }; }) as [Parameters<typeof kick>[2], Parameters<typeof kick>[2]]));
-};
+const base = Body3.base({ face: -14 }), { at, legs, strides } = posing(base);
 /** The pearl's middle in his space (behind him, so it stands a little higher in the picture); a place on it, seen from there. */
 const DEEP = -54, MID = GROUND - R, onPearl = (X: number, x: number, y: number, z: number, over = 0): V3 => { const l = Math.hypot(x, y, z); return [X + (x / l) * (R + over), MID + (y / l) * (R + over), DEEP + (z / l) * (R + over)]; };
 /** How high its top is under a foot at (x, z), and how it slopes down along that foot. */
