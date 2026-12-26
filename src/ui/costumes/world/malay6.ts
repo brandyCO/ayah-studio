@@ -380,7 +380,7 @@ export const malay6: Costume = {
       }
       const tie: V3 = [x + (R[0] * TIE[0] + R[1] * TIE[1]) * S, y + (R[3] * TIE[0] + R[4] * TIE[1]) * S, 0];
       const H = P.hand0, fb = ((C.b0 ?? 236) * Math.PI) / 180, fist: V3 = [H[9] + Math.cos(fb) * 17, H[10] + Math.sin(fb) * 17, 0];
-      const H1 = P.hand1, gb = ((C.b1 ?? 0) * Math.PI) / 180, fist1: V3 = [H1[9] + Math.cos(gb) * 17, H1[10] + Math.sin(gb) * 17, 0], two = (u > T.yank && u < T.slack) || (u > 0.3 && u < 0.98) || (u > T.tug + 0.12 && u < T.chuckle);
+      const H1 = P.hand1, gb = ((C.b1 ?? 0) * Math.PI) / 180, fist1: V3 = [H1[9] + Math.cos(gb) * 17, H1[10] + Math.sin(gb) * 17, 0], two = (u > T.yank && u < T.slack) || (u > 0.36 && u < 0.96) || (u > T.tug + 0.2 && u < T.chuckle - 0.04);
       L.kline = Array.from({ length: KN }, (_, j): V3 => { const up = (u > T.fly - 0.1 && u < T.dig - 0.1) || (u > T.win && u < T.slack && fist1[1] < fist[1]), lo = up ? fist1 : fist, hi = up ? fist : fist1; if (two && j === 0) return hi; const v = two ? (j - 1) / (KN - 2) : j / (KN - 1); return [lo[0] + (tie[0] - lo[0]) * v, lo[1] + (tie[1] - lo[1]) * v + Math.sin(Math.PI * v) * sag, 0]; });
     },
   },
