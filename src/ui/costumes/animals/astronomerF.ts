@@ -323,7 +323,7 @@ const STARTLE: Pose = { ...Z0, a0: 168, b0: -132, heel0: 20, y0: -40, x0: -30, x
 const BACK: Pose = { ...Z0, a0: 160, b0: -180, heel0: 0, heel1: 34, x1: 16, tall: 1.0, hp: 2, hr: -8, hy: -50, hh: -2, px: -10, roll: -12, twist: -44, bend: 2, rsl: -16, x0: -8, a1: 60, b1: 340, w1: 10 };
 /** The test: the pen raised beside her face like a teacher's finger, wagging along with the spot. */
 const SLY: Pose = { ...Z0, a0: 138, b0: -148, heel0: 0, heel1: 30, x0: -40, x1: 22, tall: 1.03, hp: 8, hr: -10, hy: -12, px: 4, roll: 10, twist: -6, rsl: -4, a1: -54, b1: 312, w1: 8 };
-const SLYL: Pose = { ...SLY, w0: -24, roll: 4 }, SLYR: Pose = { ...SLY, w0: 22, roll: 14 };
+const SLYL: Pose = { ...SLY, w0: -24, roll: 2, hr: -22, hy: -4, px: -2 }, SLYR: Pose = { ...SLY, w0: 22, roll: 18, hr: 6, hy: -22, px: 10 };
 const NOSE: Pose = { ...Z0, a0: 145, b0: -210, y1: -16, x1: 14, heel0: 10, heel1: 0, tall: 1.02, hp: -16, hr: 8, hy: 2, hh: 4, px: 18, py: 2, roll: 22, twist: 6, bend: -18, rsl: 12, a1: -30, b1: 300, w1: -10 };
 const SQUASH: Pose = { ...SIGHT, a0: 145, b0: -210, u0: 0, heel0: 0, heel1: 0, tall: 0.94, hp: 14, py: 8, hh: -6 };
 /** Straightening the hood's rim with her free hand, the disc still up. */
@@ -344,7 +344,11 @@ const beats: Move[] = [
   { at: 0.55, in: 0.25, feel: 'pop', to: SIGHT },
   { at: 1.27, in: 0.16, feel: 'snap', to: STARTLE },
   { at: 1.9, in: 0.6, feel: 'soft', to: BACK },
-  { at: 2.95, in: 0.4, feel: 'soft', to: BACK2 },
+  { at: 2.95, in: 0.3, feel: 'soft', to: BACK2 },
+  { at: 3.28, in: 0.1, feel: 'snap', to: { w0: 22, roll: -24, px: -22 } },
+  { at: 3.42, in: 0.1, feel: 'snap', to: { w0: -18 } },
+  { at: 3.56, in: 0.1, feel: 'snap', to: { w0: 20 } },
+  { at: 3.7, in: 0.14, feel: 'soft', to: { w0: 0 } },
   { at: 3.95, in: 0.35, feel: 'soft', to: SLY },
   { at: 4.42, in: 0.3, feel: 'soft', to: SLYL },
   { at: 4.75, in: 0.3, feel: 'soft', to: SLYR },
@@ -381,13 +385,13 @@ const key = (t: number, K: number[][]) => { if (t <= K[0][0]) return K[0][1]; fo
 const HEMK = [[0.8, 10], [1.43, 16], [2.5, -12], [3.35, -8], [4.3, 10], [4.72, -6], [5.05, 6], [5.4, -6], [5.92, 12], [6.7, 8], [7.02, -14], [7.5, 8], [7.87, -10], [8.5, -16], [9.05, 18], [9.6, -16], [10.6, 8]];
 const SWAY = [[0, 6], [1.22, 6], [1.3, -8], [1.7, -4], [2.4, 4], [4.3, 4], [4.6, 9], [4.95, 0], [5.3, 9], [5.6, 2], [5.75, -14], [7.2, -14], [7.5, 6], [11, 6]];
 const SPOTX = [[0, 150], [1.26, 150], [1.28, -186], [2.3, -186], [2.45, -165], [4.4, -165], [4.7, -188], [5.05, -128], [5.4, -188], [5.6, -170]];
-const HOME: P2 = [104, 210], CORNER: P2 = [-150, 210], SEAT: P2 = [-196, 210];
+const HOME: P2 = [104, 210], CORNER: P2 = [-132, 210], SEAT: P2 = [-196, 210];
 let PIN: P2 = [0, 0];
 const win = (t: number, a: number, b: number) => (t >= a && t < b ? 1 : 0);
 
 export const astronomerF: Costume = {
   id: 'astronomerF', who: { body: 1, skin: SKIN_I, hair: 0, beard: 0 }, stance: STANCE, heads: [-40, 0, 30], swaps: [-20, 15],
-  film: { bg: '5B5496', at: [-10, 52], high: 470 },
+  film: { bg: '5B5496', at: [-14, 52], high: 530 },
   own(F) {
     const D = discAt(F), c: V3 = [D.c[0], D.c[1], 0];
     const w = { on: 'world', at: [0, 0, 0] as V3 };
@@ -396,8 +400,8 @@ export const astronomerF: Costume = {
   },
   body(f, F, k) {
     const v = F.view, B = ROBE, deepB = deepLathe(B, v), shade = headShade(f, v, F.pose, 2, 10), legs = F.pose.legs, D = discAt(F);
-    const foot = (i: 0 | 1) => { const a = legs[i][2], yaw = ((i ? 1 : -1) * (F.pose.feet?.[i].yaw ?? 8) * Math.PI) / 180, c = Math.cos(yaw), q = Math.sin(yaw), Pp = (x: number, y: number, z: number): P3 => [a[0] + x * c + z * q, y, a[2] + 3 - x * q + z * c], yd = (yaw * 180) / Math.PI;
-      return mass([new Egg(Pp(0, 210, 14), [11.7, 5.9, 19.8], -4, yd).outline(v)], SOLE, { dx: -2, dy: -2 }); };
+    const foot = (i: 0 | 1) => { const a = legs[i][2], yaw = ((i ? 1 : -1) * ((F.pose.feet?.[i].yaw ?? 8) + 26) * Math.PI) / 180, c = Math.cos(yaw), q = Math.sin(yaw), Pp = (x: number, y: number, z: number): P3 => [a[0] + x * c + z * q, y, a[2] + 3 - x * q + z * c], yd = (yaw * 180) / Math.PI;
+      return mass([new Egg(Pp(0, 211, 4), [10, 6.5, 8], -4, yd).outline(v)], SOLE, { dx: -2, dy: -2 }) + mass([new Egg(Pp(0, 207, 14), [11.2, 6.5, 17], -4, yd).outline(v)], BOOT, { dx: -2, dy: -2 }) + mass([new Egg(Pp(0, 207, 28), [9.4, 5.2, 10], -4, yd).outline(v)], BOOT, { dx: -1.5, dy: -2 }); };
     // ---- the robe: deep night blue, a scatter of small gold stars, a brass band and a row of stars at the hem
     const star4 = (th: number, y: number, r: number) => { const P: P2[] = []; for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4, rr = i % 2 ? r * 0.38 : r; P.push([Math.cos(a) * rr, Math.sin(a) * rr]); } return fill(B.decal(th, y, P, v), GOLD); };
     const dots = [[-50, 92, 4], [-14, 112, 3.2], [28, 98, 3.6], [58, 120, 3], [-34, 134, 3.4], [12, 142, 4.4]];
@@ -500,7 +504,7 @@ export const astronomerF: Costume = {
       let hs = 0; for (const [ts, A] of HEMK) { const u = t - ts; if (u > 0 && u < 2.5) hs += A * Math.exp(-u * 2.6) * Math.sin(2 * Math.PI * 1.4 * u); }
       p.rs = Math.max(-30, Math.min(30, ((C.rsl ?? 0) - (C.px ?? 0)) * 1.5 + blow + hs)); p.hb = (p.rs ?? 0) * 0.5;
       const sight = (t >= 0.62 && t < 1.37) || (t >= 7.2 && t < 7.8);
-      p.tt = sight ? 1 : 0; p.ft = sight ? 0 : 1; p.hv = 1;
+      void sight; p.tt = 0; p.ft = 1; p.hv = 1;
       p.pn = win(t, 3.95, 5.85); p.pp = win(t, 2.3, 3.95); p.pf = win(t, 5.85, 6.9);
       // ---- the hood pushed down over her eyes for 4 frames when the kitten lands
       p.hd = t < 6.92 || t >= 7.12 ? 0 : t < 6.95 ? (t - 6.92) / 0.03 : t < 7.05 ? 1 : 1 - (t - 7.05) / 0.07;
