@@ -134,7 +134,7 @@ function crownArt(v: View, mode = 0): string {
       return [rx, cone2(rx, ry, a, len, w)] as [number, string]; });
     return list.sort((p, q) => q[0] - p[0]).map((q) => q[1]).join('');
   }
-  const S = ([[-0.9, 2.6, 46, 22], [-0.97, 0, 58, 27], [-0.82, -0.5, 66, 30], [-0.82, 0.5, 66, 30], [-0.5, -0.4, 74, 32], [-0.5, 0.4, 74, 32], [-0.15, 0, 78, 34]] as const).map(([lat, t, len, w]) => { const c = Math.sqrt(1 - lat * lat), d0: P3 = [c * Math.sin(t), lat, -c * Math.cos(t)], m = 0, dd: P3 = [d0[0] * (1 - m), d0[1] * (1 - m) - 0.35 * m, d0[2] * (1 - m) + m], n = Math.hypot(...dd), d: P3 = [dd[0] / n, dd[1] / n, dd[2] / n]; return spike(CROWN, d, len, w, v, [0, -0.2, -1.5]); });
+  const S = ([[0.15, -1.45, 50, 24], [0.15, 1.45, 50, 24], [-0.3, -1.3, 60, 28], [-0.3, 1.3, 60, 28], [-0.9, 2.6, 46, 22], [-0.97, 0, 58, 27], [-0.82, -0.5, 66, 30], [-0.82, 0.5, 66, 30], [-0.5, -0.4, 74, 32], [-0.5, 0.4, 74, 32], [-0.15, 0, 78, 34]] as const).map(([lat, t, len, w]) => { const c = Math.sqrt(1 - lat * lat), d0: P3 = [c * Math.sin(t), lat, -c * Math.cos(t)], m = 0, dd: P3 = [d0[0] * (1 - m), d0[1] * (1 - m) - 0.35 * m, d0[2] * (1 - m) + m], n = Math.hypot(...dd), d: P3 = [dd[0] / n, dd[1] / n, dd[2] / n]; return spike(CROWN, d, len, w, v, [0, -0.2, -1.5]); });
   // three short thick cones over the forehead, set apart, tips forward and up (their cream shows): flat cones on projected roots
   const FO: P3 = [0, -50, 10], FR: P3 = [56, 52, 56];
   const [mx, my] = v.at([FO[0], FO[1] - FR[1] * 0.9, FO[2] + 12]); void FR;
@@ -224,13 +224,13 @@ const BR = 98;
 const CURL: Pose = { up: -120, py: 70, press: 0.08, tall: 0.9, hp: -24, hh: 14, a0: 215, b0: 300, a1: -35, b1: 240, lid: 0.9 };
 const Z: Pose = { roll: 0, bend: 0, bend2: 0, twist: 0, px: 0, py: 0, tall: 1, press: 0, hp: 0, hy: 0, hr: 0, x0: 0, y0: 0, x1: 0, y1: 0, heel0: 0, heel1: 0, up: 0, hh: 0, lid: 0 };
 /** 1 Proud: chest forward, chin up, weight on the back leg, front foot turned out; a hand on his beard, the other behind his back. */
-const PROUD: Pose = reach(FRAME, { ...Z, roll: 18, px: -6, bend: 0.2, tall: 1.08, hp: 8, x0: -46, x1: 24, a0: 55, b0: 330, u0: 52, f0: 5, w0: 0 }, [undefined, { at: [34, 120], z: -96, on: 'world' }]);
+const PROUD: Pose = reach(FRAME, { ...Z, roll: 24, px: -10, bend: 0.2, tall: 1.22, py: -14, hp: 8, hy: -12, x0: -34, x1: 20, a0: 55, b0: 330, u0: 52, f0: 5, w0: 0 }, [undefined, { at: [96, 112], z: 10, on: 'world' }]);
 /** 5 Looks at the print held at chest height out to the side; head tilted, one brow up. */
 const LOOK: Pose = reach(FRAME, { ...Z, roll: -4, bend: 6, bend2: 4, px: -4, tall: 1.0, hp: 14, hy: -20, hr: -6, x0: -18, x1: 20 }, [{ at: [-62, 64], z: 70, on: 'world' }, { at: [40, 126], z: -70, on: 'world' }]);
 /** Chin raised even higher for the portrait (the camera tilts its head, he answers). */
 const CHIN: Pose = { ...PROUD, hy: (PROUD.hy ?? 0) - 9, roll: (PROUD.roll ?? 0) + 3 };
 /** Offended, upright, both hands behind his back: he shakes his head slowly so the cones lie down. */
-const OFF: Pose = reach(FRAME, { ...Z, roll: 8, px: -6, tall: 1.06, hp: 4, hy: -4, x0: -38, x1: 24, a0: 55, b0: 330, u0: 52, f0: 5, w0: 0 }, [undefined, { at: [34, 120], z: -96, on: 'world' }]);
+const OFF: Pose = reach(FRAME, { ...Z, roll: 32, px: 22, tall: 1.14, hp: 4, hy: -30, hr: 14, x0: -8, x1: 48, heel0: 1, a0: 55, b0: 330, u0: 52, f0: 5, w0: 0 }, [undefined, { at: [34, 120], z: -96, on: 'world' }]);
 /** A step to the camera and the near hand takes the print hanging out of its slot. */
 const TAKE0: Pose = reach(FRAME, { ...Z, roll: -22, bend: -0.1, px: -96, py: 6, tall: 1.0, hp: 10, hy: -12, x0: -84, x1: 26, heel1: 1 }, [{ at: [-226, 73], z: 60, on: 'world' }, { at: [-64, 66], z: -100, on: 'world' }]);
 const TAKE: Pose = TAKE0;
@@ -371,7 +371,7 @@ export const hedgehogR: Costume = {
   },
   head(f, v, k, s) {
     const z = (p: P3) => v.z(p), cone: P3[] = [[0, -62, 62], [0, -66, 76], [0, -71, 84]], nose = new Egg([0, -60, 76], [8, 7, 6]);
-    const ears = [-1, 1].map((d) => { const e = new Egg([d * 68, -76, -8], [22, 22, 15], 0, d * 30); return [z(e.o), mass([e.outline(v)], FUR, { dx: -4, dy: -4, inner: fill(new Egg([e.o[0], e.o[1] + 2, e.o[2] + 5], [13, 13, 4], 0, d * 30).outline(v), '#B8744A') })] as [number, string]; });
+    const ears = [-1, 1].map((d) => { const e = new Egg([d * 70, -60, -14], [13, 13, 9], 0, d * 30); return [z(e.o), mass([e.outline(v)], FUR, { dx: -4, dy: -4, inner: fill(new Egg([e.o[0], e.o[1] + 1, e.o[2] + 3], [7.5, 7.5, 3], 0, d * 30).outline(v), '#B8744A') })] as [number, string]; });
     const crownStage = (m: number, fade: string) => ({ name: `crown${m}`, on: 'head', svg: crownArt(v, m), deep: deepEgg(CROWN.o, CROWN.r, v), cell: 8, box: [-240, -260, 480, 300] as [number, number, number, number], fade });
     const crownLie = { name: 'crownLie', on: 'head', svg: crownArt(v, 2), deep: deepEgg(CROWN.o, CROWN.r, v), cell: 8, box: [-240, -260, 480, 300] as [number, number, number, number], fade: 'cl' };
     const crown = { name: 'crown', on: 'head', svg: crownArt(v), deep: deepEgg(CROWN.o, CROWN.r, v), cell: 8, box: [-240, -260, 480, 300] as [number, number, number, number], fade: 'sp' };
@@ -396,13 +396,15 @@ export const hedgehogR: Costume = {
   play: {
     open: 0.01, loop: LOOP, base: { bh: 0, wbv: 0, lid: 0, ct: 0 }, beats,
     faces: {
-      proud: { xp: 'happy', gaze: [-0.7, 0.2], act: { mouth: 'flat' } },
-      off: { xp: 'set', gaze: [0.15, 0.05], act: { mouth: 'flat' } },
-      side: { xp: 'set', gaze: [0.9, -0.45], act: { mouth: 'flat' } },
-      peer: { xp: 'calm', gaze: [-1, -0.1], act: { mouth: 'flat' } },
-      study: { xp: 'calm', gaze: [-1, 0.1], act: { mouth: 'flat' } },
+      proud: { xp: 'happy', gaze: [-0.8, -0.1], act: { mouth: 'cheer' } },
+      off: { xp: 'set', act: { mouth: 'grit', lids: { l: [0.7, 0.7], r: [0.7, 0.7], arch: 0.3, shut: true } } },
+      side: { xp: 'wow', gaze: [0.9, -0.45], act: { mouth: 'oh' } },
+      peer: { xp: 'excited', gaze: [-1, -0.1], act: { mouth: 'part' } },
+      shock: { xp: 'wow', gaze: [-0.2, -0.3], act: { mouth: 'gasp' } },
+      study: { xp: 'excited', gaze: [-1, 0.1], act: { mouth: 'oh' } },
+      laugh: { xp: 'excited', act: { mouth: 'cheer', lids: { l: [0.7, 0.7], r: [0.7, 0.7], arch: -0.35, shut: true } } },
     },
-    mood: [[0, 'proud'], [T.unroll, 'off'], [T.spring + 0.06, 'side'], [T.back, 'proud'], [T.lean, 'peer'], [T.take, 'study'], [T.nod + 0.04, 'study/half'], [T.nod + 0.1, 'study/shut'], [T.nod + 0.3, 'study'], [T.side, 'proud']],
+    mood: [[0, 'proud'], [T.unroll, 'off'], [T.spring + 0.06, 'side'], [T.back, 'proud'], [T.lean, 'peer'], [T.f2 - 0.05, 'peer/half'], [T.f2, 'shock'], [T.slide - 0.05, 'shock/half'], [T.slide, 'peer'], [T.take, 'study'], [T.look + 0.9, 'study/half'], [T.look + 0.95, 'laugh'], [T.nod + 0.3, 'study'], [T.side, 'proud']],
     hands: [[[0, 'half'], [T.take, 'flat'], [T.grab, 'half'], [T.side, 'half']], [[0, 'flat'], [T.look, 'half'], [T.side, 'flat']]],
     own(q) {
       const { P, F, C } = q, [cx, gy] = spot(F), ca = camAt(F), t = ((q.t % LOOP) + LOOP) % LOOP, B = ballAt(t);
@@ -421,7 +423,7 @@ export const hedgehogR: Costume = {
         fl: flash ? 1 : 0, bh: C.bh > 0.5 ? 1 : 0, blk: lk ? 1 : 0, bdn: lk ? 0 : 1, ...Object.fromEntries(LOCKS.map((_, i) => [`lf${i}`, fall(i)])),
         spb: B.on && B.veil ? 0 : 1, sp: !hid && cr === 0 ? 1 : 0, cf: !hid && cr === 1 ? 1 : 0, cl: !hid && cr === 2 ? 1 : 0, cs: !hid && cr === 3 ? 1 : 0,
         pka: t >= T.slide && t < T.grab ? 1 : 0, pk: t >= T.grab && t < T.side + 0.12 ? 1 : 0,
-        wb: C.wbv > 0.5 && C.bh > 0.5 ? 1 : 0, wb2: t >= T.look && t < T.side ? 1 : 0,
+        wb: 0, wb2: 0,
       });
     },
   },
