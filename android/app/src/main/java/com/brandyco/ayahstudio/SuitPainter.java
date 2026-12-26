@@ -28,7 +28,9 @@ final class SuitPainter {
         for (int i = 0; i < tints.length; i++) { tints[i] = new Paint(plain); tints[i].setColorFilter(new PorterDuffColorFilter(s.flat[i], PorterDuff.Mode.SRC_IN)); }
         for (int i = 0; i < s.parts.length; i++) { Suit.Part p = s.parts[i]; if (p.shade != null) shades[i] = tinted(p); else pic(p.pic); if (p.other >= 0) pic(p.other); }
     }
-    /** What is seen in the opening only (him turning: a third of a costume's memory) is given back once that is over, read again if it plays again. */
+    /** What is seen in the opening only (him turning: a third of a costume's memory) is given back once that is over. Read again
+     *  (in draw, one by one) only if the opening plays again: StageSuit never goes back to it (a held still is after the opening
+     *  and plays on from there); a new showing of the costume is a new painter. */
     void opened(boolean over) {
         if (over == opened) return; opened = over; if (!over) return;
         boolean[] still = new boolean[pics.length]; for (Suit.Part p : suit.parts) if (!p.once) { still[p.pic] = true; if (p.other >= 0) still[p.other] = true; }
@@ -36,6 +38,12 @@ final class SuitPainter {
     }
     long memory() { long n = 0; for (Bitmap[] L : new Bitmap[][] { pics, shades }) for (Bitmap b : L) if (b != null) n += (long) b.getWidth() * b.getHeight() * 4; return n; }
     long pixels() { return memory() / 4; }
+    /** What memory() comes to once the opening is over, without giving anything back (a check). */
+    long memoryAfterOpening() {
+        boolean[] keep = new boolean[pics.length]; for (Suit.Part p : suit.parts) if (!p.once) { keep[p.pic] = true; if (p.other >= 0) keep[p.other] = true; }
+        long n = 0; for (int i = 0; i < pics.length; i++) if (keep[i] && pics[i] != null) n += (long) pics[i].getWidth() * pics[i].getHeight() * 4;
+        for (Bitmap b : shades) if (b != null) n += (long) b.getWidth() * b.getHeight() * 4; return n;
+    }
     void recycle() { for (Bitmap[] L : new Bitmap[][] { pics, shades }) for (int i = 0; i < L.length; i++) if (L[i] != null) { L[i].recycle(); L[i] = null; } }
 
     /** The canvas's origin is the figure's, one unit of it one of the canvas's. After `suit.to(t)`. */
