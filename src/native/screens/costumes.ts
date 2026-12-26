@@ -149,20 +149,22 @@ async function stage(tp: Taps, L: Look): Promise<Built> {
 
 /** It is yours: its wall fills the screen and it plays its opening, its name springs in under it. */
 async function momentView(tp: Taps, L: Look, x: Costume, W: number): Promise<Built> {
-  const S = Math.round(W * 0.84), S0 = (W - S) / 2;
-  const stillK = stillOn(x) ? await imageArt(stillUrl(x), S, S) : '';
+  // As large as the phone allows: the film plays on a clear ground over the light; where no film plays its still sits
+  // a little smaller on its own rounded card.
+  const M = Math.round(Math.min(innerWidth - 8, innerHeight * 0.5)), still = stillOn(x), S = still ? Math.round(M * 0.86) : M, S0 = (M - S) / 2;
+  const stillK = still ? await imageArt(stillUrl(x), S, S) : '';
   const wall = argb(x.paper), ink = darkWall(x.paper) ? '#ffffffff' : '#ff3b2600', soft = darkWall(x.paper) ? '#ddffffff' : '#cc3b2600';
   const sparkle = (t: number, l: number, z: number, ad: number) => tx('✦', z, '#ddffffff', { abs: [t, null, null, l], anim: 'in', ad, k: `sp${x.id}${Math.round(t)}-${Math.round(l)}` });
   return {
     bg: wall, enter: 'fade',
-    body: colN({ al: 'c', jc: 'c', gap: 14, p: [40, 16, 40, 16], minH: innerHeight - 24 },
+    body: colN({ al: 'c', jc: 'c', gap: 12, p: [32, 16, 32, 16], minH: innerHeight - 24 },
       rarPill(x, { anim: 'drop', k: `mr-${x.id}` }),
       // A soft light behind it (the phone plays its film on a clear ground over it), sparkles over it.
-      colN({ w: W, h: W },
-        colN({ abs: [0, null, null, 0], w: W, h: W, r: W / 2, bg: '#33ffffff', anim: 'pulse', k: 'glow' }),
-        colN({ abs: [W * 0.12, null, null, W * 0.12], w: W * 0.76, h: W * 0.76, r: W * 0.38, bg: '#38ffffff', k: 'glow2' }),
-        colN({ id: 'cs-stage', abs: [S0, null, null, S0], w: S, h: S, ...(stillOn(x) ? { r: S / 2, clip: true } : {}) }, stillOn(x) ? img(stillK, S, S) : null),
-        sparkle(W * 0.04, W * 0.1, 26, 0.3), sparkle(W * 0.1, W * 0.84, 20, 0.5), sparkle(W * 0.8, W * 0.04, 18, 0.7), sparkle(W * 0.84, W * 0.88, 24, 0.4)),
+      colN({ w: M, h: M },
+        colN({ abs: [M * 0.04, null, null, M * 0.04], w: M * 0.92, h: M * 0.92, r: M * 0.46, bg: '#33ffffff', anim: 'pulse', k: 'glow' }),
+        colN({ abs: [M * 0.16, null, null, M * 0.16], w: M * 0.68, h: M * 0.68, r: M * 0.34, bg: '#38ffffff', k: 'glow2' }),
+        colN({ id: 'cs-stage', abs: [S0, null, null, S0], w: S, h: S, ...(still ? { r: S * 0.2, clip: true } : {}) }, still ? img(stillK, S, S) : null),
+        sparkle(M * 0.06, M * 0.1, 26, 0.3), sparkle(M * 0.12, M * 0.84, 20, 0.5), sparkle(M * 0.78, M * 0.05, 18, 0.7), sparkle(M * 0.82, M * 0.88, 24, 0.4)),
       tx(cst('cs.isYours', { name: name(x) }), 28, ink, { wt: 900, ta: 'c', anim: 'in', ad: 0.5, k: `mt-${x.id}` }),
       tx(cst('cs.isYoursSub'), 15.5, soft, { wt: 700, ta: 'c', lh: 21, anim: 'in', ad: 0.7, k: `ms-${x.id}` }),
       colN({ h: 6 }),
