@@ -46,8 +46,9 @@ export interface Moment {
   /** How much the robe below the knees hangs straight down from them instead of turning with the shins (0 turns with them;
    *  a stride under a long robe: the cloth falls over the front knee instead of stretching into a triangle). */
   drape?: number | ((t: number) => number);
-  /** A warm light from behind at a time (0..1): a rim along his outline on the sides facing it, his own colours lifted a little,
-   *  never a colour laid over him (a gold wash makes the face, beard and robe muddy). Drawn over the whole silhouette at once. */
+  /** A warm light from behind at a time (0..1): his outline drawn again in gold just behind him, nudged towards each light, so a
+   *  warm edge shows on the sides facing it; never a colour laid over him (a gold wash makes the face, beard and robe muddy).
+   *  No extra buffer or blur: only his pieces drawn again, and only while it is above 0 (the few frames of a burst). */
   rim?: (t: number) => number;
   /** How firmly the hijab's fall keeps its shape on the body (1 as drawn; a slow weight shift with the feet: 2-3, so the cloth goes
    *  with her as one piece instead of swinging on its links like a pendulum). */
@@ -158,7 +159,8 @@ export class DayMover {
     const seatAt = place(P.neck, rest.neck, rest.seat);
     P.head = mat(turned(rest.tilt + C.hr + rollC * 0.25, hy, C.hp), add(seatAt, [C.hx, C.hh - br * 0.5, 0]));
     // (his kufi rides the head; tipped about its rim's middle and lifted along the head: knocked crooked, popped up)
-    const cp = R.rests.cap; if (cp) P.cap = mat(mul(Array.from(P.head.subarray(0, 9)), turned(C.cap)), place(P.head, rest.head, [cp[0] + C.capX, cp[1] - C.capY, 0]));
+    // (it keeps its one drawn shape: only the head's tilt in the picture, never its nod or turn in depth, which bent the rim and dome)
+    const cp = R.rests.cap; if (cp) P.cap = mat(turned(rest.tilt + C.hr + rollC * 0.25 + C.cap), place(P.head, rest.head, [cp[0] + C.capX, cp[1] - C.capY, 0]));
     // (the hijab's fall rides the chest: the head's drawing space, placed as it rests)
     P.hoodC = mat(mul(P.chest.subarray(0, 9), turned(rest.tilt)), seatAt);
     // ---- the legs: feet where they are put, knees by the leg's length

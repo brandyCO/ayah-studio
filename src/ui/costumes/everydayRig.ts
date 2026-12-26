@@ -268,7 +268,7 @@ export async function dayDrawing(f: Fig, faces: DayFace[], hands: [HandStep[], H
         parts.push(...make(`face${j}`, back, { deep: headDeep, hold: head, morph, when: { by: 'mood', is: j }, cell: 10 }));
       }
       // (inked, his kufi is its own piece on its own bone, over the face: drawn once per head drawing)
-      if (INK && R.rests.cap) { await pic(`cap@${s}`, kufi(hv, HEADC[f.headC] ?? HEADC[0]), false); parts.push(...make(`cap@${s}`, back, { deep: (x, y) => headDeep(x, y) + 3, hold: rigid('cap'), when, cell: 10 })); }
+      if (INK && R.rests.cap) { await pic(`cap@${s}`, kufi(hv, HEADC[f.headC] ?? HEADC[0]), false); parts.push(...make(`cap@${s}`, back, { deep: none, hold: rigid('cap'), when, cell: 10 })); }
     }
   }
   parts.push(...lampParts[2]);

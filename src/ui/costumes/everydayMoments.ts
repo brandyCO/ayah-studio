@@ -1969,7 +1969,7 @@ function day7Film(R: DayRig): Moment {
   const to = (i: 0 | 1, x: number, y: number, outside = true): Pose => { const q = reach(R, S, i, [pel[0] + x, pel[1] + y], outside); return armTo(S, i, q[0], q[1]); };
   const L0 = S.out[0] > 0 ? 0 : 1, R0 = (1 - L0) as 0 | 1; // (the arm on the picture's left, and on its right)
   // ---- the clock (seconds)
-  const LIT = [0.12, 0.27, 0.42, 0.57, 0.72, 0.87], TRY = 0.98, GIVE = 1.06, PLANT = 1.7, SINK = 1.82, UP = 2.22, PEAK = 2.52, DOWN = 2.84, SLAM = 3.06, HOP = 0.34, END = 3.48, LEN = 4.9;
+  const LIT = [0.12, 0.27, 0.42, 0.57, 0.72, 0.87], TRY = 0.98, GIVE = 1.06, PLANT = 1.7, SINK = 1.82, UP = 2.22, PEAK = 2.52, DOWN = 2.84, SLAM = 3.06, HOP = 0.34, END = 3.48, LEN = 4.7;
   // ---- his poses
   const wide = (g: number, x0 = -16, x1 = 18) => feet(R, S, 0, 0, x0 * g, x1 * g, 0, 0);
   // (the first picture already pushes: low and wide, both fists up beside his head, elbows out: he pulls the power in; then he
@@ -2061,15 +2061,18 @@ function day7Film(R: DayRig): Moment {
   ].map((h, i) => (i === L0 ? h : h.map(([t, s]) => [t, s === 'thumb' ? 'hip' : s === 'hip' ? 'thumb' : s]))) as Moment['hands'];
   // ---- the flight: the burst throws him straight up (real gravity), he comes down where he stood
   const hop = arc(0, 0, 0, 0, DOWN - UP, 2400), hop2 = arc(0, 0, 0, 0, HOP - 0.03, 2600);
+  const AWAY = 34 * k;
   const flight = (t: number): Flight => {
-    if (t >= SLAM + 0.03 && t < SLAM + HOP) { const p = hop2(t - SLAM - 0.03); return { x: -44 * k * fc * Math.sin((Math.PI * (t - SLAM - 0.03)) / (HOP - 0.03)), y: p.y, spin: 0, press: -Math.min(0.03, (Math.abs(p.vy) / 900) * 0.03) }; }
-    if (t < UP || t >= DOWN) return { x: 0, y: 0, spin: 0, press: 0 };
+    // (the slam's hop carries him a step away from the 7, and he stays there: his open hands land clear of it)
+    const away = (t: number) => { const v = Math.min(1, Math.max(0, (t - SLAM - 0.03) / (HOP - 0.03))); return -AWAY * fc * v * v * (3 - 2 * v); };
+    if (t >= SLAM + 0.03 && t < SLAM + HOP) { const p = hop2(t - SLAM - 0.03); return { x: away(t), y: p.y, spin: 0, press: -Math.min(0.03, (Math.abs(p.vy) / 900) * 0.03) }; }
+    if (t < UP || t >= DOWN) return { x: away(t), y: 0, spin: 0, press: 0 };
     const p = hop(t - UP); return { x: 0, y: p.y, spin: 0, press: -Math.min(0.05, (Math.abs(p.vy) / 900) * 0.05) };
   };
   // ---- the props
   const still = { turn: 0, grow: 1, glow: 0, flare: 0 }, CX = cx + 4 * fc, CY = 42, RX = 158 * k, RY = 160 * k, TS = 1.4 * k;
   const home = (j: number): [number, number] => { const a = ((168 + j * 34) * Math.PI) / 180; return [CX + Math.cos(a) * RX, CY + Math.sin(a) * RY]; };
-  const S7 = 250 * k, X7 = cx + 208 * fc, top7 = G - 1.07 * S7; // (the big 7: where it stands, how tall)
+  const S7 = 250 * k, X7 = cx + 206 * fc, top7 = G - 1.07 * S7; // (the big 7: where it stands, how tall)
   const fall7 = (t: number) => { const u = (t - (SLAM - 0.16)) / 0.16; return u <= 0 ? G - 520 * k : u < 1 ? G - 520 * k * (1 - u * u) : G; }; // (its foot as it falls)
   const bump = (t: number, at: number, w: number) => { const u = (t - at) / w; return u <= -1 || u >= 1 ? 0 : 0.5 + 0.5 * Math.cos(Math.PI * u); };
   // how lit each tile is: one by one, the seventh flickers and fails, they go grey from the top down (1 and 2 hold), back on
@@ -2130,11 +2133,11 @@ function day7Film(R: DayRig): Moment {
   ];
   // (the robe: one bell all through, flaring with the legs only in the air, back to a bell before he lands)
   // (open over the knees as he strains, a bell as he teeters and winds up, wide open in the star, back to a bell as he lands)
-  const DR: [number, number][] = [[0, 0.6], [0.2, 0.6], [0.4, 0.2], [GIVE, 0.2], [GIVE + 0.08, 0.5], [GIVE + 0.16, 0.35], [PLANT - 0.04, 0.35], [PLANT + 0.06, 0.5], [SINK + 0.16, 0.45], [UP - 0.04, 0.45], [UP + 0.06, 0.05], [DOWN - 0.16, 0.05], [DOWN - 0.04, 0.75], [SLAM + 0.06, 0.75], [SLAM + 0.1, 0.55], [SLAM + HOP - 0.06, 0.55], [SLAM + HOP + 0.02, 0.75]];
+  const DR: [number, number][] = [[0, 0.6], [0.2, 0.6], [0.4, 0.55], [GIVE, 0.55], [GIVE + 0.08, 0.5], [GIVE + 0.16, 0.35], [PLANT - 0.04, 0.35], [PLANT + 0.06, 0.5], [SINK + 0.16, 0.45], [UP - 0.04, 0.45], [UP + 0.06, 0.05], [DOWN - 0.16, 0.05], [DOWN - 0.04, 0.75], [SLAM + 0.06, 0.75], [SLAM + 0.1, 0.55], [SLAM + HOP - 0.06, 0.55], [SLAM + HOP + 0.02, 0.75]];
   const drape = (t: number) => { let i = 0; while (i < DR.length - 1 && DR[i + 1][0] <= t) i++; if (i >= DR.length - 1) return DR[i][1]; const [a, va] = DR[i], [b2, vb] = DR[i + 1]; return va + (vb - va) * ease((t - a) / (b2 - a)); };
   // (the warm light from behind: it grows on his outline with the charge, dies when it gives, comes back, and at the burst it
   // rims him in gold, then goes, so he lands in his own colours)
-  const rim = (t: number) => t < UP ? 0.4 * power(t) : 1 - ease((t - PEAK - 0.06) / 0.3);
+  const rim = (t: number) => (t < UP ? 0 : Math.min(1, (t - UP) / 0.05) * (1 - ease((t - PEAK - 0.06) / 0.3)));
   const wind = (t: number) => (t < GIVE ? 3 * air(t) * Math.sin(2 * Math.PI * 6 * t) : t < UP ? 2 * air(t) * Math.sin(2 * Math.PI * 6 * t) : 0);
   return { len: LEN, beats, flight, faces, mood, hands, lamps, wind, top: [[0, 0], [GIVE, 1], [PLANT, 0], [UP, 1], [DOWN - 0.1, 0]], farTop: [[0, 0], [GIVE, 1], [PLANT, 0], [UP, 1], [DOWN - 0.1, 0]], ground: [[0, 0]], ticks: [LIT[5], GIVE, UP, DOWN, SLAM, SLAM + HOP], hem: 0.7, drape, rim, start: gather };
 }
