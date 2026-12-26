@@ -78,8 +78,10 @@ export function put(C: Record<string, number>, i: 0 | 1, q: Put): Pose {
 /** A pose's arms, and all but its arms: the ones start before the others. */
 const ofArm = (k: string) => /^((ax|ay|az|el|fr|wf|wd|sg|hold|sp|to|tp|tk)[01]|k[01][1-4])$/.test(k);
 export const armsOf = (o: Pose, i?: 0 | 1): Pose => Object.fromEntries(Object.entries(o).filter(([k]) => ofArm(k) && (i === undefined || k.replace(/^k(\d)\d$/, 'k$1').endsWith(`${i}`))));
-export const trunkOf = (o: Pose): Pose => Object.fromEntries(Object.entries(o).filter(([k]) => !ofArm(k)));
-export const legsOf = (o: Pose): Pose => Object.fromEntries(Object.entries(o).filter(([k]) => /^o[kxyzabc][01]$/.test(k)));
+const ofLeg = (k: string) => /^o[kxyzabc][01]$/.test(k);
+/** (without his free feet: those go by `legsOf` or `freed`, at a time of their own) */
+export const trunkOf = (o: Pose): Pose => Object.fromEntries(Object.entries(o).filter(([k]) => !ofArm(k) && !ofLeg(k)));
+export const legsOf = (o: Pose): Pose => Object.fromEntries(Object.entries(o).filter(([k]) => ofLeg(k)));
 /** The pose without one of its channels: a move of the hips that must not touch `py` while a hop has it. */
 export function without(o: Pose, k: string): Pose { const q = { ...o }; delete q[k]; return q; }
 
@@ -153,7 +155,7 @@ export class Body3 {
     // ---- walking: the hips turn with the leg that goes forward, sink to the side that swings, ride over the foot that stands; the chest turns the other way
     const go = this.swing(t), st = go ? this.stride(t - 0.02) : 0, F = [footAt(plan, 0, t), footAt(plan, 1, t)], hop = hopAt(plan, t);
     // (springing up, his ankles straighten last: the heels leave the floor while the knees still push; he comes down on the balls of his feet)
-    if (hop && !hop.air) { const r = hop.u === -1 ? (hop.h.spring ? Math.max(0, Math.min(1, (t - hop.off + 0.1) / 0.1)) ** 1.8 : soft((t - hop.off + 0.1) / 0.11)) : 1 - soft((t - hop.off - hop.h.air) / (hop.h.spring ? 0.12 : 0.09)); for (const i of [0, 1] as const) { const late = i !== (hop.h.first ?? 0), f = F[i], on = t - hop.off - hop.h.air; f.roll = Math.max(f.roll, (hop.u === -1 ? hop.h.toes ?? 40 : 40) * (hop.u !== -1 && late ? 1 - soft((on - 0.035) / 0.09) : r)); if (late && hop.u === 2 && on < 0.035) { f.air = Math.max(f.air, 6 * (1 - on / 0.035)); f.on = 0.02; } if (!late && hop.u === -1 && t > hop.off - 0.03) { f.air = 4 * (1 - (hop.off - t) / 0.03); f.on = 0.02; } } }
+    if (hop && !hop.air) { const r = hop.u === -1 ? (hop.h.spring ? Math.max(0, Math.min(1, (t - hop.off) / Math.max(0.1, hop.h.spring * 0.05) + 1)) ** 1.8 : soft((t - hop.off + 0.1) / 0.11)) : 1 - soft((t - hop.off - hop.h.air) / (hop.h.spring ? 0.12 : 0.09)); for (const i of [0, 1] as const) { const late = i !== (hop.h.first ?? 0), f = F[i], on = t - hop.off - hop.h.air; f.roll = Math.max(f.roll, (hop.u === -1 ? hop.h.toes ?? 40 : 40) * (hop.u !== -1 && late ? 1 - soft((on - 0.035) / 0.09) : r)); if (late && hop.u === 2 && on < 0.035) { f.air = Math.max(f.air, 6 * (1 - on / 0.035)); f.on = 0.02; } if (!late && hop.u === -1 && t > hop.off - 0.03) { f.air = 4 * (1 - (hop.off - t) / 0.03); f.on = 0.02; } } }
     const load = F[0].on / (F[0].on + F[1].on + 1e-6); C.py += hop?.py ?? 0;
     C.face -= st * 12 * go; C.turn += st * 23 * go; C.list += (load - 0.5) * 12 * go; C.side += (0.5 - load) * 6 * go;
     { const y = C.face * D, k = (0.5 - load) * 9 * go; C.px += Math.cos(y) * k; C.pz -= Math.sin(y) * k; }
@@ -223,7 +225,7 @@ export class Body3 {
         q = own(i, { A: [mix(A[0], GA[0], w), mix(A[1], GA[1], w), mix(A[2], GA[2], w)], R, toe: mul(R, RX(bent)), bend: bent }, Hj); // (or where he wants them himself: a leap with one leg flung ahead)
       }
       const leg = () => {
-        const d0 = less(q.A, Hj), d = Math.min(most, size(d0)), w = unit(d0), yw = (F[i].yaw * 0.62 + C.face * 0.38 + s * e('kn')) * D, fr3 = of(T.hips, [Math.sin(s * e('kn') * D), 0, Math.cos(e('kn') * D)]), lie = Math.max(Math.min(1, C[`ok${i}`]), soft((-C.tip - 30) / 30)), ahead3: V3 = [mix(Math.sin(yw), fr3[0], lie), mix(-0.25, fr3[1], lie), mix(Math.cos(yw), fr3[2], lie)], pole = unit(plus(ahead3, w, -dot(ahead3, w))), /* (a knee never locks: the last bit of a long leg is shared out over its bones, a fiftieth at most, else it snaps as it lets go) */ from = most * 0.95, soft1 = d > from ? from + (most - from) * (1 - Math.exp((from - d) / (most - from))) : d, a = (SIZE.thigh * d) / soft1, b = (SIZE.shin * d) / soft1, c = Math.min(1, (a * a + d * d - b * b) / (2 * a * d)), K = plus(plus(Hj, w, a * c), pole, a * Math.sqrt(Math.max(0, 1 - c * c)));
+        const d0 = less(q.A, Hj), d = Math.min(most, size(d0)), w = unit(d0), yw = (F[i].yaw * 0.62 + C.face * 0.38 + s * e('kn')) * D, /* (a leg of his own to place bends about the hips' own axle: hanging its knee looks ahead, flung ahead it looks up, left behind it looks down) */ fr3 = unit(cross(of(T.hips, [Math.cos(e('kn') * D), 0, -Math.sin(s * e('kn') * D)]), w)), lie = Math.max(Math.min(1, C[`ok${i}`]), soft((-C.tip - 30) / 30)), ahead3: V3 = [mix(Math.sin(yw), fr3[0], lie), mix(-0.25, fr3[1], lie), mix(Math.cos(yw), fr3[2], lie)], pole = unit(plus(ahead3, w, -dot(ahead3, w))), /* (a knee never locks: the last bit of a long leg is shared out over its bones, a fiftieth at most, else it snaps as it lets go) */ from = most * 0.95, soft1 = d > from ? from + (most - from) * (1 - Math.exp((from - d) / (most - from))) : d, a = (SIZE.thigh * d) / soft1, b = (SIZE.shin * d) / soft1, c = Math.min(1, (a * a + d * d - b * b) / (2 * a * d)), K = plus(plus(Hj, w, a * c), pole, a * Math.sqrt(Math.max(0, 1 - c * c)));
         const y1 = unit(less(K, Hj)), y2 = unit(less(q.A, K)), R1 = along(y1, pole), x: V3 = [R1[0], R1[3], R1[6]], z2 = cross(x, y2); return { K, R1, R2: [x[0], y2[0], z2[0], x[1], y2[1], z2[1], x[2], y2[2], z2[2]], knee: Math.acos(Math.max(-1, Math.min(1, dot(y1, y2)))) / D, y2, over: size(d0) / most };
       };
       let L = leg(); const front = (R: number[]): V3 => [R[2], R[5], R[8]], up = () => 90 - Math.acos(Math.max(-1, Math.min(1, dot([-L.y2[0], -L.y2[1], -L.y2[2]], front(q.R))))) / D;
