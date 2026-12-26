@@ -18,8 +18,13 @@ export interface DayActing {
 }
 const HAIR = '#3A2A22', LASH = '#22160F', D = Math.PI / 180;
 
+/** No star in anyone's eyes (excited's sparkle: figure.ts's star4, drawn with lines or with curves): the eye keeps its two round
+ *  catch lights. */
+export const noStars = (h: string): string => h.replace(/<path d="M-?[\d.]+ -?[\d.]+(?:L-?[\d.]+ -?[\d.]+){7}Z" fill="#fff"\/>/g, '')
+  .replace(/<path d="M-?[\d.]+,-?[\d.]+(?:C-?[\d.]+,-?[\d.]+ -?[\d.]+,-?[\d.]+ -?[\d.]+,-?[\d.]+){8}Z" fill="#fff"\/>/g, '');
+
 /** His mouth of a feeling (figure.ts: `wow` and `excited` for an open one, `think` and `dua` for a line) made another. */
-function mouthed(h: string, m?: DayActing['mouth']): string {
+function mouthed(h: string, m?: DayActing['mouth'], hood = false): string {
   if (!m) return h;
   // (worry: a line mouth (`think`) bowed up in the middle, on any head's own line wherever and however wide it is drawn)
   if (m === 'worry') return h.replace(/<path d="M(-?[\d.]+),(-?[\d.]+) Q(-?[\d.]+),(-?[\d.]+) (-?[\d.]+),(-?[\d.]+)" fill="none" stroke="([^"]+)" stroke-width="6"/g, (_, a, b, c, d, e, f, col) => {
@@ -29,15 +34,17 @@ function mouthed(h: string, m?: DayActing['mouth']): string {
   // (laugh: any head's grin (figure.ts's one shape: top line falling 2 then 2 more, three curves back to the start; wherever it
   // sits, whichever side it leans) opened into a full D, the top nearly level, the tongue under the teeth; the eyes stay open,
   // unlike figure.ts's own laugh. The grin and its clip are drawn apart in the turned head, so each is opened where it is.)
-  if (m === 'laugh') {
-    const n = String.raw`(-?[\d.]+)`, r = (v: number) => Math.round(v * 100) / 100;
+  // (under a hood the face opening ends above the chin: the open laugh (`cheer`) is this D a little less deep, with a shorter
+  // row of teeth, so the cloth never cuts it to a clenched row of teeth; the same dark of the mouth and tongue as his)
+  if (m === 'laugh' || (hood && m === 'cheer')) {
+    const n = String.raw`(-?[\d.]+)`, r = (v: number) => Math.round(v * 100) / 100, H = hood ? 16.5 : 19;
     return h.replace(new RegExp(`M${n},${n} Q${n},${n} ${n},${n} Q${n},${n} ${n},${n} Q${n},${n} ${n},${n} Z`, 'g'), (all, l, y0, mx, y1, rr, y2, ...q) => {
       const L = +l, y = +y0, X = +mx, R = +rr;
       if (Math.abs(+y1 - (y - 2)) > 0.01 || Math.abs(+y2 - (y - 4)) > 0.01 || +q[6] !== L || +q[7] !== y) return all;
-      const sd = Math.sign(R - L) || 1, H = 19;
+      const sd = Math.sign(R - L) || 1;
       return `M${L},${y} Q${X},${r(y - 0.6)} ${R},${r(y - 1.5)} Q${r(R - sd)},${r(y + H)} ${r(X + 2 * sd)},${r(y + H)} Q${r(L + sd)},${r(y + H - 2)} ${L},${y} Z`;
-    }).replace(/(<rect x="(-?[\d.]+)" y="(-?[\d.]+)" width="44" height="[\d.]+" rx="3" fill="#fff"\/>)/g, (_, rect, x, y) =>
-      `${rect}<ellipse cx="${r(+x + 24)}" cy="${r(+y + 31)}" rx="11" ry="7" fill="#F15A5A"/>`);
+    }).replace(/(<rect x="(-?[\d.]+)" y="(-?[\d.]+)" width="44" height=")([\d.]+)(" rx="3" fill="#fff"\/>)/g, (_, a, x, y, tall, b) =>
+      `${a}${hood ? 10 : tall}${b}<ellipse cx="${r(+x + 24)}" cy="${r(+y + 12 + H)}" rx="${hood ? 11.5 : 11}" ry="${hood ? 6 : 7}" fill="#F15A5A"/>`);
   }
   // (calm: the smile made small and even, both corners at one height: figure.ts's leans to one side, which with the lids down
   // read smug at phone size. The plain line on any head, and inside a beard the small open smile, wherever it is drawn.)
@@ -53,7 +60,11 @@ function mouthed(h: string, m?: DayActing['mouth']): string {
       return `M${L},${r(y)} Q${r(X)},${r(+y1 + 1)} ${R},${r(y)} Q${r(X)},${r(+y3 - 1)} ${L},${r(y)} Z`;
     });
   }
-  if (m === 'grit' || m === 'grin') return h; // (the kit's finish draws these: suitFace)
+  // (the kit's finish draws these (suitFace). Seen through a hood the head is figure.ts's own, whose grin shows a row of teeth over
+  // the dark of the mouth, which read as clenched: there they are drawn as his, all teeth (`grin`), or all teeth with the line
+  // between the rows (`grit`).)
+  if (m === 'grit' || m === 'grin') return !hood ? h : h.replace(/(<rect x="(-?[\d.]+)" y="(-?[\d.]+)" width="44" height=")[\d.]+(" rx="3" fill="#fff"\/>)/g, (_, a, x, y, b) =>
+    `${a}30${b}` + (m === 'grit' ? `<path d="M${+x - 14},${+y + 12} L${+x + 58},${+y + 11}" fill="none" stroke="#B9BCC8" stroke-width="2.4"/>` : ''));
   if (m === 'sob') return h.replace(/M-6\.9,[\d.]+ Q5,[\d.]+ 16\.9,[\d.]+/g, 'M-8,45 Q-3,37.5 4,40.5 Q11,43.5 17,42');
   const [d, teeth, tongue] = ({
     cheer: ['M-13,32 Q5,31 26,27 Q27,52 8,53 Q-13,51 -13,32 Z', 11, [8, 53, 12, 7]], gasp: ['M-10,46 Q-12,31 5,29.5 Q24,28 22.5,45 Q20,52 6,52.5 Q-8,52.5 -10,46 Z', 8, [7, 54, 10.5, 6]],
@@ -78,10 +89,10 @@ function lidOf(d: -1 | 1, X: (x: number) => number, [inn, out]: [number, number]
 }
 
 /** The head `h` (figure.ts, turned `deg`) under the costumes' light: the same skin, beard and nose, each with its lit edge
- *  and its one hard shade. All of that is laid under his eyes: they stay clear. */
-export function dayFace(h: string, f: Fig, deg: number, act: DayActing = {}): string {
+ *  and its one hard shade. All of that is laid under his eyes: they stay clear. `hood`: seen through a hood's opening. */
+export function dayFace(h: string, f: Fig, deg: number, act: DayActing = {}, hood = false): string {
   // (no star in anyone's eyes (excited's sparkle, figure.ts star4): the eye keeps its two round catch lights)
-  const [skin, shade] = COSTUME_KIT.skin[f.skin]; h = mouthed(h, act.mouth).replace(/<path d="M-?[\d.]+ -?[\d.]+(?:L-?[\d.]+ -?[\d.]+){7}Z" fill="#fff"\/>/g, '');
+  const [skin, shade] = COSTUME_KIT.skin[f.skin]; h = noStars(mouthed(h, act.mouth, hood));
   // (the turned head: its near side, its far side, and the beard over both)
   const all = [...h.slice(0, Math.max(0, h.indexOf('class="fg-eyes'))).matchAll(/<path d="([^"]+)" fill="(#\w{6})"\/>/g)], sides = all.filter((q) => q[2] === skin), face = sides[sides.length - 1], top = all[all.length - 1];
   if (!face) return h;

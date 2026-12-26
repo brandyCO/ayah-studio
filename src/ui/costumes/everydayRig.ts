@@ -5,7 +5,7 @@
 // The head is drawn twice (as he stands, and turned 32 degrees towards the front) and swaps while it turns fastest; every
 // face is its own picture of the whole head, his own as figure.ts draws it.
 import { Egg, Lathe, View, curve, fill, leaf, mass, rope, soften, type P2, type P3, type Tone } from '../costume3d';
-import { dayFace, type DayActing } from './everydayFace';
+import { dayFace, noStars, type DayActing } from './everydayFace';
 import { HANDS as KIT_HANDS, between, handArt, type HandName, type Shape } from './kit/hand';
 import { acting, mouthAt } from './kit/build';
 import { FLAME, FLAME_LIGHT, GLASS_Y, LIGHT, flameGlowPic, flamePic, flashPic, glowPic, lanternPic, leafPic, sparkPic, starOutlinePic, windPic } from './lanternArt';
@@ -20,9 +20,11 @@ import type { V3 } from '../rig/skeleton';
 
 export type Who = 'man' | 'woman' | 'boy' | 'girl';
 export const whoOf = (f: Fig): Who => (['man', 'woman', 'boy', 'girl'] as const)[f.body] ?? 'man';
-/** What a moment knocks loose on a head with no kufi: the scarf's corner (hijab, niqab, shemagh, turban, knit cap), a tuft of hair,
- *  or one stray hair on a bare head; undefined for the kufi (it is knocked crooked itself). */
-export const tuftOf = (f: Fig): TuftKind | undefined => (f.head === 1 && f.body % 2 === 0 ? undefined : hooded(f) || [2, 3, 8, 9].includes(f.head) ? 'cloth' : f.head === 6 || f.head === 7 ? (f.hair > 0 ? 'cap' : undefined) : f.hair > 0 ? 'hair' : 'one');
+/** What a moment knocks loose on a head with no kufi: a tuft of hair (under a cap too), or one stray hair on a bare head; undefined
+ *  for the kufi (it is knocked crooked itself) and for cloth, the hijab, turban and shemagh (they stay as they are: a loose end drawn
+ *  as one stiff piece read as a strap, a horn or an ear, never as cloth; `tuftArt`'s 'cloth' is kept for a bendable one later), and
+ *  for a girl's or woman's own hair (out of her rounded hair the tuft stood up like a stalk). */
+export const tuftOf = (f: Fig): TuftKind | undefined => ((f.head === 1 && f.body % 2 === 0) || hooded(f) || [2, 3, 8, 9].includes(f.head) || (f.body % 2 === 1 && f.hair > 0) ? undefined : f.head === 6 || f.head === 7 ? (f.hair > 0 ? 'cap' : undefined) : f.hair > 0 ? 'hair' : 'one');
 const tuftPair = (f: Fig): [string, string] => (tuftOf(f) === 'cloth' ? (HEADC[f.headC] ?? HEADC[1]) : (SWATCH.hairC[f.hairC] as [string, string]) ?? ['#3A2A22', '#2A1D17']);
 const soft = (t: number) => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); }, mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const ln = (a: V3, b: V3) => Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -49,6 +51,8 @@ export interface DayRig {
   bones: string[]; rests: Record<string, V3>;
   /** Which arm is nearer to us. */
   near: 0 | 1;
+  /** The app reads right to left (Arabic): a moment's counts run that way (day 7's tiles), whichever way the figure faces. */
+  rtl?: boolean;
 }
 export interface DayDrawing { rig: DayRig; parts: Part[]; bones: string[]; rests: V3[];
   /** A moment's lanterns as lights: the bone each hangs on, where its glass is as made, how far its light falls, its param. */
@@ -270,7 +274,7 @@ export async function dayDrawing(f: Fig, faces: DayFace[], hands: [HandStep[], H
       parts.push(...make(`well@${s}`, back, { deep: () => 4, hold: head, when, cell: 12 }));
       for (const [j, q0] of faces.entries()) if (q0.head === s) {
         const q = settled(q0), one: Record<string, string> = {}; hijab(f, hv, H, { ...st.pose, xp: q.xp, head: { ...st.pose.head, gaze: q.gaze, look: q.lid === undefined && !q.smile ? undefined : { lid: q.lid, smile: q.smile } } }, low, one);
-        await pic(`face${j}`, dayFace(one.face, f, hv.deg, q.act), false); parts.push(...make(`face${j}`, back, { deep: inHood, hold: head, morph, when: { by: 'mood', is: j }, cell: 10 }));
+        await pic(`face${j}`, dayFace(one.face, f, hv.deg, q.act, true), false); parts.push(...make(`face${j}`, back, { deep: inHood, hold: head, morph, when: { by: 'mood', is: j }, cell: 10 }));
       }
       parts.push(...make(`gloom@${s}`, back, { deep: inHood, hold: head, when, cell: 14 }), ...make(`hood@${s}`, back, { deep: hoodDeep, hold: hoodHold, when, cell: 6, morph: HEM_AT.map((_, j) => ({ by: `hem${j}`, d: hemBump(j, hemTop(kid), HEM_EDGE) })) }));
     } else {
@@ -278,7 +282,7 @@ export async function dayDrawing(f: Fig, faces: DayFace[], hands: [HandStep[], H
         const q = settled(q0);
         // (the kit's finish: the face lit and inked as the suits' (suitFace), his kufi on it in the round)
         const inkFace = () => bareFace(f.head === 1 ? { ...f, head: 0, hair: 0 } : f, hv, { xp: q.xp, gaze: q.gaze, lid: q.lid, act: (q.act ? { ...q.act, mouth: q.act.mouth === 'laugh' ? 'cheer' : q.act.mouth === 'calm' ? 'smile' : q.act.mouth } : undefined) as Acting | undefined });
-        await pic(`face${j}`, INK ? inkFace() : dayFace(headOf(f, hv.deg, q.xp, { gaze: q.gaze, look: q.lid === undefined && !q.smile ? undefined : { lid: q.lid, smile: q.smile } }), f, hv.deg, q.act), false);
+        await pic(`face${j}`, INK ? noStars(inkFace()) : dayFace(headOf(f, hv.deg, q.xp, { gaze: q.gaze, look: q.lid === undefined && !q.smile ? undefined : { lid: q.lid, smile: q.smile } }), f, hv.deg, q.act), false);
         parts.push(...make(`face${j}`, back, { deep: headDeep, hold: head, morph, when: { by: 'mood', is: j }, cell: 10 }));
       }
       // (inked, his kufi is its own piece on its own bone, over the face: drawn once per head drawing)

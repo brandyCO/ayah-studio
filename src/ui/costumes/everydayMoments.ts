@@ -1886,14 +1886,14 @@ function completeFilm(R: DayRig): Moment {
     b(T3 - 0.04, 0.08, { wide: 0.4, chin: 0.3, cheek: 0.35 }, 'pop'), b(T3 + 0.1, 0.2, { wide: 0, chin: 0, cheek: 0 }, 'soft'),
     b(T4 + 0.3, 0.2, { cheek: 0.45, wide: 0.2 }, 'soft'), b(T4 + 0.74, 0.12, { cheek: 0.6 }, 'pop'), b(T4 + 0.9, 0.2, { cheek: 0.45 }, 'soft'),
   ];
-  const squeeze = { l: [1, 1] as [number, number], r: [1, 1] as [number, number], arch: 0.5, shut: true };
+  const squeeze = shutEyes(R.f);
   const faces: DayFace[] = [
-    F(0, 'excited', { gaze: [0.85, 0.8], act: { mouth: 'grin' } }),
-    F(0, 'excited', { snap: true, gaze: [0.5, 0.95], act: { mouth: 'grin' } }),
+    F(0, 'excited', { gaze: [0.85 * fc, 0.8], act: { mouth: 'grin' } }),
+    F(0, 'excited', { snap: true, gaze: [0.5 * fc, 0.95], act: { mouth: 'grin' } }),
     F(0, 'excited', { snap: true, act: { mouth: 'grit', lids: squeeze, low: [0.7, 0.7] } }),
-    F(0, 'excited', { snap: true, gaze: [0.1, -0.6], act: { mouth: 'cheer', low: [0.35, 0.35] } }),
+    F(0, 'excited', { snap: true, gaze: [0.1 * fc, -0.6], act: { mouth: 'cheer', low: [0.35, 0.35] } }),
     F(0, 'happy', { gaze: [0, 0.05], act: { mouth: 'grin', low: [0.3, 0.3] } }),
-    F(0, 'happy', { gaze: [0.75, 0.75], act: { mouth: 'grin', low: [0.3, 0.3] } }),
+    F(0, 'happy', { gaze: [0.75 * fc, 0.75], act: { mouth: 'grin', low: [0.3, 0.3] } }),
     F(0, 'happy', { gaze: [0, 0], act: { mouth: 'grin', low: [0.4, 0.4] } }),
   ];
   const mood: [number, number][] = [[0, 0], [T1 + 0.06, 1], [T2, 2], [T3 + 0.01, 3], [T4 + 0.22, 4], [T4 + 0.96, 5], [T4 + 1.32, 6]];
@@ -1938,6 +1938,9 @@ function completeFilm(R: DayRig): Moment {
 // from himself, the tiles flashing gold, his kufi popping up; the tiles fly together into the big 7, which slams down beside
 // him, and he gives you a thumbs up, his other hand on his hip, his kufi landed crooked. Energy and wind from him: no flame
 // on him, no halo, his eyes on you (never raised to a light). Every prop is on a bone of its own (`pic`).
+/** Eyes squeezed shut for joy: the man's lid line low over the eye, pushed up by the cheeks (his beard below it); on the others and
+ *  behind glasses it closes in the middle of the eye (low, beside the nose, it read as a moustache). */
+const shutEyes = (f: DayRig['f']) => (f.glasses || f.body !== 0 ? { l: [0.56, 0.56] as [number, number], r: [0.56, 0.56] as [number, number], arch: 0.25, shut: true } : { l: [1, 1] as [number, number], r: [1, 1] as [number, number], arch: 0.5, shut: true });
 const T7 = { c: '#FFC83D', d: '#E29A30', ink: '#6A3410', hi: '#FFF1A8' }, T7G = { c: '#D7DDE7', d: '#AEB6C4', ink: '#5D6676', hi: '#EEF1F6' };
 /** The strokes of a chunky digit in a 10 × 14 box (round caps), so it never needs a font. */
 const DIGIT: Record<number, string> = {
@@ -1976,6 +1979,7 @@ function day7Film(R: DayRig): Moment {
   const robed = R.f.body % 2 === 1, lg = (v: number, r: number) => (robed ? v * r : v);
   // (the arm and the leg on the 7's side, and the other ones: the 7 stands on the side the figure faces)
   const T7 = (fc > 0 ? R0 : L0) as 0 | 1, A7 = (1 - T7) as 0 | 1;
+  const LR = R.rtl ? -1 : 1; // (the tiles count left to right, or right to left in Arabic: the body is mirrored, never the count)
   const ft = (yA: number, yT: number, xA: number, xT: number, toeA: number, toeT: number): Pose => feet(R, S, yA, yT, xA, xT, toeA, toeT); // (feet() mirrors them)
   // ---- the clock (seconds)
   const LEANR = -20, GRABT = 0, GRABA = -70, GRABB = -88;
@@ -2079,7 +2083,7 @@ function day7Film(R: DayRig): Moment {
     // (the face: the jaw and cheeks with each push, opening wide in the burst)
     b(UP - 0.02, 0.08, { wide: 0.4, chin: 0.35, cheek: 0.35 }, 'pop'), b(PEAK + 0.1, 0.2, { wide: 0.15, chin: 0.1 }, 'soft'), b(END, 0.2, { cheek: 0.45, wide: 0.2, chin: 0 }, 'soft'),
   ];
-  const squeeze = { l: [1, 1] as [number, number], r: [1, 1] as [number, number], arch: 0.5, shut: true };
+  const squeeze = shutEyes(R.f);
   const faces: DayFace[] = [
     F(0, 'excited', { gaze: [-0.3 * fc, -0.55], act: { mouth: 'grit', low: [0.45, 0.45] } }),
     F(0, 'excited', { snap: true, act: { mouth: 'grit', lids: squeeze, low: [0.7, 0.7] } }),
@@ -2095,7 +2099,7 @@ function day7Film(R: DayRig): Moment {
     F(0, 'happy', { gaze: [0, 0.3], act: { mouth: 'grin', low: [0.4, 0.4] } }),
     F(0, 'wow', { snap: true, gaze: [0.85 * fc, -0.45], act: { mouth: 'cheer' } }),
     // (13-17: the eyes pop open at each tile as it lights, up round him)
-    ...[202, 236, 270, 304, 338].map((a) => F(0, 'excited', { snap: true, gaze: [0.8 * Math.cos((a * Math.PI) / 180) * fc, 0.8 * Math.sin((a * Math.PI) / 180)] as [number, number], act: { mouth: 'grit', low: [0.5, 0.5] } })),
+    ...[202, 236, 270, 304, 338].map((a) => F(0, 'excited', { snap: true, gaze: [0.8 * Math.cos((a * Math.PI) / 180) * LR, 0.8 * Math.sin((a * Math.PI) / 180)] as [number, number], act: { mouth: 'grit', low: [0.5, 0.5] } })),
     // (18 the cool lean, 19 it tips, 20 the push, 21 phew)
     F(0, 'happy', { gaze: [0, 0.3], act: { mouth: 'grin', lids: { l: [0.42, 0.5], r: [0.42, 0.5], arch: 0.1 }, low: [0.35, 0.35] } }),
     F(0, 'wow', { snap: true, gaze: [0.85 * fc, -0.25], act: { mouth: 'gasp' } }),
@@ -2118,8 +2122,10 @@ function day7Film(R: DayRig): Moment {
     const p = hop(t - UP); return { x: 0, y: p.y, spin: 0, press: -Math.min(0.05, (Math.abs(p.vy) / 900) * 0.05) };
   };
   // ---- the props
-  const still = { turn: 0, grow: 1, glow: 0, flare: 0 }, CX = cx + 4 * fc, CY = 42, RX = 158 * k, RY = 160 * k, TS = 1.4 * k;
-  const home = (j: number): [number, number] => { const a = ((fc > 0 ? 168 + j * 34 : 12 - j * 34) * Math.PI) / 180; // (1 to 7 towards the side the figure faces, where the 7 lands)
+  // (a child's head is big for its body: its arc stands higher, so the top tile clears the head at the top of the jump; a long
+  // sleeve's hand reaches further out at the top of the jump: the arc is wider round her)
+  const still = { turn: 0, grow: 1, glow: 0, flare: 0 }, CX = cx + 4 * fc, CY = 42 - (R.kid ? 26 * k : 0), RX = (robed ? 176 : 158) * k, RY = (R.kid ? 186 : 160) * k, TS = 1.4 * k;
+  const home = (j: number): [number, number] => { const a = ((LR > 0 ? 168 + j * 34 : 12 - j * 34) * Math.PI) / 180; // (1 to 7 the way the user reads, whichever way the figure faces)
     return [CX + Math.cos(a) * RX, CY + Math.sin(a) * RY]; };
   const S7 = 250 * k, X7 = cx + 206 * k * fc, top7 = G - 1.07 * S7; // (the big 7: where it stands, how tall)
   // (how far the 7 leans away under his elbow (degrees): slowly, then faster; held as he grabs it; pushed back up, rocking once)
@@ -2147,7 +2153,7 @@ function day7Film(R: DayRig): Moment {
     const g0 = DOWN + 0.04 + j * 0.008, g1 = SLAM - 0.05 + j * (0.05 / 6), go = (t - g0) / (g1 - g0);
     if (go > 0) { const q = Math.min(1, go) ** 2.2, tc = Math.min(t, g1), tx = X7 + (j - 3) * 0.04 * S7, ty = fall7(tc) - (0.3 + 0.05 * j) * S7; x += (tx - x) * q; y += (ty - y) * q; grow = 1 - 0.55 * q; }
     const pop = j === 6 ? 0.25 * bump(t, TRY + 0.02, 0.07) : LIT[j] !== undefined ? 0.22 * bump(t, LIT[j] + 0.04, 0.06) + (j >= 2 ? 0.18 * bump(t, SINK + 0.16 + (j - 2) * 0.06, 0.06) : 0) : 0;
-    return { x, y, grow: grow * (1 + pop + 0.3 * bump(t, UP + 0.04, 0.08)), turn: (j - 3) * 4 + (sag ? (j % 2 ? 6 : -6) * (sag / (10 * k)) : 0), fade: go >= 1 ? 0 : 1 };
+    return { x, y, grow: grow * (1 + pop + 0.3 * bump(t, UP + 0.04, 0.08)), turn: (j - 3) * 4 * LR + (sag ? (j % 2 ? 6 : -6) * (sag / (10 * k)) : 0), fade: go >= 1 ? 0 : 1 };
   };
   const tileLamps = (lit: boolean): Lamp[] => Array.from({ length: 7 }, (_, j): Lamp => ({ size: 1, front: 0, reach: 0, kind: 'pic', art: () => dayTileArt(j + 1, lit, TS),
     at: (t) => { const p = tileAt(j, t), w = (t - 0.02 * j) / 0.08; return { ...still, x: p.x, y: p.y, turn: p.turn, grow: p.grow * (w <= 0 ? 0.001 : Math.min(1, popIn(Math.min(1, w)))), fade: p.fade * (lit ? Math.min(1, litOf(j, t)) : litOf(j, t) >= 0.999 ? 0 : 1) }; } }));

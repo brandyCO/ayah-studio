@@ -21,7 +21,7 @@ const WHO: Record<string, Partial<Fig>> = {
 };
 const q = new URLSearchParams(location.search), N = (k: string, d: number) => +(q.get(k) ?? d), KK = N('k', 2), W = N('w', 330), H = N('h', 440), X0 = N('x', 165), Y0 = N('y', 190);
 const cv = document.getElementById('c') as HTMLCanvasElement, gl = cv.getContext('webgl', { premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: true })!, brush = new Painter(gl);
-const f = normalize({ ...DEFAULT, hold: 0, ...WHO[q.get('who') ?? 'man'], ...(q.get('fig') ? JSON.parse(q.get('fig')!) : {}) } as Fig), m = MOMENTS[q.get('m') ?? 'rest'](dayRig(f));
+const f = normalize({ ...DEFAULT, hold: 0, ...WHO[q.get('who') ?? 'man'], ...(q.get('fig') ? JSON.parse(q.get('fig')!) : {}) } as Fig), m = MOMENTS[q.get('m') ?? 'rest']({ ...dayRig(f), rtl: q.get('dir') === 'rtl' });
 const plan = planOf(m), t0 = performance.now(), D = await dayDrawing(f, plan.faces, plan.hands, m.lamps ?? []), cutMs = performance.now() - t0;
 const pics = new Map<string, WebGLTexture>(); let px = 0;
 for (const p of D.parts) for (const c of [p.pic, p.kind === 'strip' ? p.other : undefined]) if (c && !pics.has(c.svg)) { const t = await texture(gl, c, KK * 1.15); pics.set(c.svg, t.t); px += t.w * t.h; }
