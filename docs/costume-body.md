@@ -12,7 +12,7 @@ a scene (17), low and visited (18). Where the two differ, this page is right.
 |---|---|
 | `suits/plain.ts` | the plain man: walks in, waves, jumps, gives a thumb. **Copy this file.** |
 | `suits/plainWoman.ts` | the same scene on a woman: smaller body, long sleeves, a dress, a scarf |
-| `world/pearldiver4.ts` | a whole costume film: pushes, falls, lies, gets up, runs on a ball; bare feet, rolled trousers, a rope belt, dust, a camera |
+| `world/pearldiver5.ts` | **a whole costume film in the drawing the owner picked** (section 9): pushes, falls, lies, leaps, runs on a ball; bare feet, a rope belt, dust, a camera. `pearldiver4.ts` is the same story in the old drawing |
 
 Another branch gets all of it with `git fetch origin claude/project-thread-u2dha8 && git merge --no-edit FETCH_HEAD`. A merge that asks about a shared file: take
 this branch's side.
@@ -22,7 +22,7 @@ something there? Send it that thread; a costume changes only its own file.
 
 1. [The order](#1-the-order) · 2. [The joints](#2-the-joints-and-what-they-do) · 3. [His body in numbers](#3-his-body-in-numbers) ·
 4. [The parts](#4-the-parts) · 5. [The scene](#5-the-scene) · 6. [The check](#6-the-check) · 7. [The scores](#7-the-scores) ·
-8. [Not proven yet](#8-not-proven-yet)
+8. [Not proven yet](#8-not-proven-yet) · 9. [The bold look](#9-the-bold-look)
 
 ---
 
@@ -345,16 +345,17 @@ Under 8: fix it, or name why this body cannot do it yet. Then the thread's lead 
 - The tail, the ears, the hood, the dress, the scarf, long sleeves and the smaller bodies were looked at in stills of a test figure (walk, wave, crouch, jump; the dress and the woman's
   size also passed `joints`). No finished film has them. The first one to use one looks at it at 5 times in every pose.
 - Kneeling, sitting on a seat, two people touching, an animal's own legs: not built on this body. Say so before the story needs it; the older costumes did them the old way (recipe 17 and 18).
-- The face has no dark line round it, the body has one. The owner said yes to a line (26 Dec); how the whole drawing changes with it is section 9, still his to choose.
+- The face has no dark line round it, the body has one. The owner said yes to a line (26 Dec); in the drawing he picked (section 9) one line goes round all of him.
 - Running is the weakest movement: short legs. Keep runs under two seconds or give them a reason (a ball, a slope).
-- Too heavy for a phone: 38,000 points for the plain man, 80,000 for the diver. Do not thin by hand; the lead does it for all at once.
+- The old drawing is too heavy for a phone (38,000 points for the plain man, 80,000 for the diver). The one in section 9 is light; nothing new is made in the old one.
 
 ---
 
 ## 9. The bold look
 
-26 Dec, the owner on the pearl diver's film: the movement is alive, the drawing is not yet; mix Duolingo's style with Brawl Stars'. Stills only so far, two versions to choose from.
-Nothing here is in the app and no costume changes before he has picked one. Our own design: what follows is how each of them works, never a pose or a shape to copy.
+26 Dec, the owner on the pearl diver's film: the movement is alive, the drawing is not yet; mix Duolingo's style with Brawl Stars'. He picked **A** (the man's own face, stronger), and asked for
+it to be as light as Duolingo and to look like one body, "not a bunch of shapes on top of each other". The pearl diver is done in it (`world/pearldiver5*`); no other costume changes before he
+has seen him move. Nothing here is in the app. Our own design: what follows is how each of them works, never a pose or a shape to copy.
 
 | | Duolingo's people | Brawl Stars' people | Ours |
 |---|---|---|---|
@@ -377,4 +378,48 @@ feet too small for what they do; many thin lines that say nothing at the size of
 - **Hair and beard are one shape** from the cap to the chin. Two pieces leave slivers at the ear when the head turns.
 - **A rope or belt is a round limb along the part of the waist that is seen**, not a hull of two rings (that becomes a disc when he leans).
 - **Look at 1000 px, at 130 px and at 55 px.** At 55 px only the teeth, the brows, the eyes and the hands are left: they have to tell it alone.
-- **Not solved**: this is drawn anew for every still. As a costume that moves it needs the head's parts on bones, the jaw, brows and lids as channels, and a check of its weight.
+
+### How it moves (`rig/cel.ts`)
+
+A shape is one closed line of points. From that line alone come its colour, its shade, its light, its line and the shade it throws. No pictures, nothing cut out, four strokes of the brush a
+moment however many shapes there are.
+
+1. **The scene** (`world/pearldiver5.ts`): moves and foot plan as in sections 1 to 6, checked with `joints` and `check`.
+2. **The face** (`pearldiver5Face.ts` on `kit/celFace.ts`): a feeling is a set of numbers (brows, lids, eyes, cheeks, jaw, lips). The eyes go first, brows and lids a drawing later, mouth
+   and jaw last, each a little too far and back.
+3. **The drawing** (`pearldiver5Art.ts` on `kit/celBody.ts`, `celHead.ts`, `celScene.ts`): body, head, clothes, pearl, shades, dust, drops.
+4. **The small file**: `node scripts/cel-track.mjs pearldiver5` writes `pearldiver5.track` (bones and face, sixty a second). **Again after every change of moves or face**, or the film shows
+   the old ones.
+5. **The film**: `node scripts/cel-film.mjs OUT.mp4 2`, or `OUT.jpg 1.65,3.3` for moments side by side. Every picture is the one the player draws from the small file.
+6. **The player** (`rig/celplay.ts`): he is worked out on a thread of his own, moments ahead; the page only hands over what was laid and the graphics chip puts every corner between two moments.
+
+**One body**
+- One line round all of him. A shape's own line shows only where it lies on another part of him.
+- Where a part grows out of another its edge fades to nothing (`Ring.w` 0): no line, shade or light at a shoulder, an elbow, a wrist or an ankle. The joint is a crease, not a cut.
+- An arm, its hand and its fingers are lit as one (`Style.lit`), so the light runs over the joints.
+- Cloth goes round the limb: a sleeve and a trouser leg are hulls on the limb's bones with a thick hem, and they throw a shade on the skin under them.
+- Joins open in the bent, stretched and lying poses. Look there first, at 1080 px, before anything is called done.
+
+**Lessons**
+- Every shape keeps its number of points; what is not there now is `none(n)` with the same number, or `Layout` throws.
+- `brief: true` only for dust and drops: they are hidden while they jump from one place to the next. Without that rule the pearl itself vanished for a moment when it moved fast.
+- A wrist comes 0.05 s after its arm (`thrown` in `pearldiver5.ts`), or `joints` says the hand moves together with its arm.
+- Pushing with the back, both feet stand in front of him. With one tucked under him its heel read as a bare knee and a stump.
+- No two hands beside the head and no two arms up alike: one high, one low.
+
+**Weight** (26 Dec, a phone's size in Chromium, the page slowed down; no graphics chip in this machine). One moment takes 1.2 to 1.4 ms on one core, on the thread of its own.
+
+| | Old way | Now |
+|---|---|---|
+| Download with the player | 1.3 MB | about 66 KB (film 48, his drawing and the player 18) |
+| Memory in use | 16 MB of pictures | about 5 MB, no pictures |
+
+| Slowed down | The page's work a picture (median / 95 % under / most) | Pictures late | Moments worked out a second |
+|---|---|---|---|
+| no | 0.3 / 0.4 / 1.5 ms | 0 of 301 | 60 |
+| 6 times | 0.6 to 0.8 / 2.4 / 6.7 ms | 0 to 6 of 300 | 30 |
+| 12 times | 0.2 / 5.4 / 9.9 ms | **57 to 91 of 270** | 20 |
+
+At 12 times and a small figure 4 of 297 are late, so the late ones most likely come from this machine painting without a graphics chip. That has to be seen on a phone.
+
+**Not there yet**: players for Android and the iPhone, a real phone, a woman's head, a face without a beard, long clothes, tails and ears in this drawing.
