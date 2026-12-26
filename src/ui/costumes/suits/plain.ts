@@ -5,7 +5,7 @@ import type { Costume, Play, Pose } from '../kit/build';
 import { HEAD } from '../kit/build';
 import { Body3, hopTimes, put, stroll, type Hop, type Plan, type Put } from '../kit/body3';
 import { Clay, SKINS, arm, fine, leg, type Paint } from '../kit/bodyArt';
-import { bareDeep, bareFace } from '../kit/parts';
+import { nodDeep, bareFace } from '../kit/parts';
 import { mix, soft, type SuitPose, type Stance } from '../kit/frame';
 
 const PAINT: Paint = { skin: SKINS[2], fine: fine(SKINS[2], '#B9604F'), inside: { c: '#0E4A50', shade: '#0E4A50', hi: '#0E4A50', ink: '#0E4A50' }, shirt: { c: '#2FA594', shade: '#1D7F7C', hi: '#5CC7B0', ink: '#0E4A50' }, cloth: { c: '#46598C', shade: '#33416F', hi: '#6579AE', ink: '#1C2447' }, shoe: { c: '#FFF7EA', shade: '#E3CDB8', hi: '#FFFFFF', ink: '#6A4A3C' }, sole: { c: '#E8874A', shade: '#C4633A', hi: '#F7A66C', ink: '#6A2F1F' }, trim: { c: '#FFF0CF', shade: '#E8C99B', hi: '#FFFBEF', ink: '#7A4A33' }, crease: { c: '#26315A', shade: '#26315A', hi: '#26315A', ink: '#26315A' }, under: { c: '#C4633A', shade: '#C4633A', hi: '#C4633A', ink: '#6A2F1F' } };
@@ -71,10 +71,11 @@ export const plain: Costume = {
     c.lump('neck', [c.hull('skin', c.egg('ribs', [0, -20, 1], [13, 5, 12]), c.ball('ribs', [0, -32, 1], 12))], { z: 4 });
     c.lumps[hips].z = -40; const a0 = arm(c, 0, { skin: 'skin', fine: 'fine', sleeve: 'shirt', inside: 'inside', cuff: 'trim', body: shirt, at: s0 }), a1 = arm(c, 1, { skin: 'skin', fine: 'fine', sleeve: 'shirt', inside: 'inside', cuff: 'trim', body: shirt, at: s1 });
     const ofArm = new Set(c.names.flatMap((n, i) => (/^(fore|palm|finger|thumb|handline)/.test(n) ? [i] : []))), low = new Set(c.names.flatMap((n, i) => (/^(thigh|shin|ankle|foot|sole)/.test(n) ? [i] : []))); for (const i of low) c.lumps[i].z = (c.lumps[i].z ?? 0) - (/^thigh/.test(c.names[i]) ? 24 : 12); void a0; void a1;
-    const ribsAt = F.bones.indexOf('ribs'), NEAR = 21;
-    return [...k.floor({ rx: 62, op: 0.1 }), c.form('body', { bone: ribsAt, to: NEAR, only: (l) => ofArm.has(l) }), HEAD, c.form('near', { bone: ribsAt, from: NEAR, only: (l) => ofArm.has(l) })];
+    // (an arm is before his face or behind it: asked at the top of his neck, which goes forward with him when he bends)
+    const neck = { bone: F.bones.indexOf('ribs'), at: [0, -32, 0] as [number, number, number] }, NEAR = 18;
+    return [...k.floor({ rx: 62, op: 0.1 }), c.form('body', { ...neck, to: NEAR, only: (l) => ofArm.has(l) }), HEAD, c.form('near', { ...neck, from: NEAR, only: (l) => ofArm.has(l) })];
   },
-  head: (f, v) => [{ name: 'face', svg: (q) => bareFace(f, v, q), deep: bareDeep(v), on: 'head', cell: 9 }],
+  head: (f, v) => [{ name: 'face', svg: (q) => bareFace(f, v, q), deep: nodDeep(v), on: 'head', cell: 6 }],
   play: {
     open: OPEN, loop: LOOP, base: { ...base, ...REST }, beats: BEATS, breaths: 3,
     // (each joint a little after the one above it: 1 to 2 drawings, as measured on the official clips)

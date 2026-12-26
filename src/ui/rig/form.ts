@@ -15,7 +15,7 @@ export interface Lump { hulls: Hull[]; z?: number; a?: number; n?: number; ink?:
 export interface Coat { c: string; shade: string; hi: string; ink: string }
 export interface Form extends Base {
   kind: 'form'; solids: Solid[]; lumps: Lump[]; /** Which two lumps meet in each joint. */ joints: [number, number][]; tones: number;
-  /** Only what is nearer to us than this bone by `from`, and by less than `to`; `only`: which lumps this is asked of (the others are drawn where there is a `to`). */ part?: { bone: number; from?: number; to?: number; only?: (lump: number) => boolean };
+  /** Only what is nearer to us than this bone by `from`, and by less than `to`; `only`: which lumps this is asked of (the others are drawn where there is a `to`). */ part?: { bone: number; /** Counted from this place on that bone (else from where it starts). */ at?: V3; from?: number; to?: number; only?: (lump: number) => boolean };
 }
 const COATS = 4, LIGHT = [-0.53, -0.85], INK = 1.5, FEATHER = 0.42;
 const hullCols = (l: Lump, h: Hull) => (h.mark || l.line ? 1 : COATS) * ((l.n ?? 30) + 5);
@@ -42,7 +42,7 @@ const flatOf = (f: Form, M: Seen) => {
 const over = (f: Form, w: number, s: number) => { const x = S[s * 6], y = S[s * 6 + 1], D = ways(16); let most = 0; for (const h of f.lumps[w].hulls) if (!h.mark) { let q = Infinity; for (let i = 0; i < 16; i++) { const ux = D[i * 2], uy = D[i * 2 + 1]; let far = -Infinity; for (const k of h.of) { const o = k * 6; far = Math.max(far, (S[o] - x) * ux + (S[o + 1] - y) * uy + Math.sqrt(S[o + 3] * ux * ux + 2 * S[o + 4] * ux * uy + S[o + 5] * uy * uy)); } q = Math.min(q, far); } most = Math.max(most, (q + 9) / 10); } return Math.min(1, most); };
 export function layForm(f: Form, M: Seen, out: Laid) {
   flatOf(f, M); const W = f.cols + 1, xy = out.xy, A = out.a, uv = out.uv!; let col = 0;
-  const q = f.part, near = q ? M.lines.z[q.bone * 4 + 3] : 0;
+  const q = f.part, Zb = M.lines.z, near = q ? Zb[q.bone * 4 + 3] + (q.at ? Zb[q.bone * 4] * q.at[0] + Zb[q.bone * 4 + 1] * q.at[1] + Zb[q.bone * 4 + 2] * q.at[2] : 0) : 0;
   order.length = 0; f.lumps.forEach((l, i) => { let z = 0, n = 0; for (const h of l.hulls) if (!h.mark) for (const s of h.of) { z += S[s * 6 + 2]; n++; } order.push({ l: i, z: z / (n || 1) + (l.z ?? 0) }); });
   for (const q of order) { const l = f.lumps[q.l], g = l.against, Z = M.lines.z!; if (g) { const b = f.solids[l.hulls[0].of[0]].on[0][0] * 4; q.z = order.find((x) => x.l === g.of)!.z + ((Z[b] * g.out[0] + Z[b + 1] * g.out[1] + Z[b + 2] * g.out[2]) / 64 > 0.12 ? 1 : -1) * (g.by ?? 0.01); } }
   order.sort((a, b) => a.z - b.z);

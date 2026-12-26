@@ -531,6 +531,15 @@ shoulders. Our own designs, never theirs.
 - A nod starts at the chest; the whole head comes down and the chin meets the chest. Turned to the side, the neck is under the ear.
 - A hold keeps moving: the body answers every wave of the hand, the head tilts with it, he blinks as he changes pose.
 
+**Hidden jerks** (no still shows them, the eye feels them): `joints` measures for every place how much its speeding up changes from one
+sixtieth to the next. What made them: hips asked higher than the legs reach (the top of a push-off is where the legs are long, `TOP`), a
+foot that belongs to the floor in one picture and to the leg in the next, a knee that locks straight and snaps loose, a heel that rises past
+the point where rising still helps. Arms that throw him up start while he is still going down and are high as his toes leave.
+
+**A walk's arms hang.** They swing from the shoulder, about 20 degrees forward and 30 back, elbow a little more bent in front, the hand
+loose; the pose he ends in comes in only as he stops. **A nod** comes from the chest and the neck: `hp` up to 27 on today's head brings the
+chin to the chest without touching the face. No half or shut lids on the man (they read as annoyed): eyes open, or smiling shut.
+
 **Drawing the arm and the hand:** the upper arm grows out of the sleeve's opening (a flat disc that fills it, dark inside, a thin cuff), never
 a ball in a tube. A forearm that points at us is a stub: turn the arm until its length shows. Between fingers a thin, lighter line (`fine`),
 round the hand the full one. A hanging hand has its fingers half curled and its thumb apart. A fist on the hip presses on the cloth.

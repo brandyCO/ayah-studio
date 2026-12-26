@@ -68,6 +68,8 @@ export function bareFace(f: Fig, v: View, q: Face, under = ''): string {
   return under ? art + inside(HEAD_D, under) : art;
 }
 export const bareDeep = (v: View) => deepEgg([0, -4, 0], [51, 70, 48], v, 1e-4);
+/** The same for a head that nods deep: it rounds off gently to its rim, so the line of his hair stays smooth however far he bends it. */
+export const nodDeep = (v: View) => { const at = v.at([0, -4, 0])[0], z = v.z([0, -4, 0]); return (x: number, y: number) => z + 46 * Math.max(0, 1 - ((x - at) / 54) ** 2 - ((y + 4) / 73) ** 2) ** 1.25; };
 
 // ---------- a creature's eyes on a hood
 export interface EyeSpec {
