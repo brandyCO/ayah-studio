@@ -58,6 +58,40 @@ function draw(t: number, k: number, x: number, y: number) {
     for (let v = 0; v < a.length; v++) { let l = 0; D.lights.forEach((L, j) => { const g = M.p[L.glow] ?? 0; if (g > 0) l += lightAt(Math.hypot(xy[v * 2] - lampAt[j][0], xy[v * 2 + 1] - lampAt[j][1]), L.reach, g); }); a[v] = Math.min(1, l) * s2; if (a[v] > most) most = a[v]; }
     if (most > 0.004) brush.part(p, pics.get(p.pic.svg)!, at[i], a, 1, D.lights[0].tint);
   });
+  rimPass(t, k, x, y, M);
+}
+// ---- a warm light from behind (`Moment.rim`): the whole silhouette drawn flat into a buffer, the same silhouette moved away from
+// the light taken out of it, so only a band along the outline facing the light is left; laid over him softened. His own colours
+// lifted a little the same way (one flat silhouette added), so overlaps never brighten twice and nothing is washed over him.
+const RIM: [number, number, number] = [1, 0.86, 0.5], LIFT: [number, number, number] = [0.1, 0.075, 0.03], RIM_DIRS = [[-0.75, -0.66], [0.8, -0.6]];
+const person = (p: (typeof D.parts)[number]) => !/^(lamp|halo|bloom|floor|sole|gloom)/.test(p.name);
+const fb = gl.createFramebuffer()!, fbTex = gl.createTexture()!; let fbW = 0, fbH = 0;
+const cProg = (() => { const sh = (t: number, src: string) => { const o = gl.createShader(t)!; gl.shaderSource(o, src); gl.compileShader(o); return o; }, pr = gl.createProgram()!;
+  gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 p;varying vec2 U;void main(){U=p*.5+.5;gl_Position=vec4(p,0,1);}'));
+  gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, 'precision mediump float;varying vec2 U;uniform sampler2D t;uniform vec2 d;uniform float a;void main(){vec4 c=vec4(0.);for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++)c+=texture2D(t,U+vec2(float(i),float(j))*d);gl_FragColor=c*(a/25.);}'));
+  gl.linkProgram(pr); return pr; })(), quad = gl.createBuffer()!;
+gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+function silhouette(M: ReturnType<typeof view>, k: number, x: number, y: number, c: [number, number, number], erase = false) {
+  brush.begin(k, x, y); if (erase) gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA);
+  D.parts.forEach((p, i) => { if (!person(p) || !shows(p, M.p) || hide.has(p.name)) return; brush.part(p, pics.get(p.pic.svg)!, at[i], at[i].a, 1, c); if (p.kind === 'strip' && p.other) brush.part(p, pics.get(p.other.svg)!, at[i], at[i].b!, 1, c); });
+}
+function lay2(amount: number, blur: number, add: boolean) {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); const sc = gl.isEnabled(gl.SCISSOR_TEST); gl.useProgram(cProg); gl.blendFunc(gl.ONE, add ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fbTex); gl.uniform1i(gl.getUniformLocation(cProg, 't'), 0); gl.uniform2f(gl.getUniformLocation(cProg, 'd'), blur / fbW, blur / fbH); gl.uniform1f(gl.getUniformLocation(cProg, 'a'), amount);
+  const pl = gl.getAttribLocation(cProg, 'p'); for (let i = 0; i < 4; i++) gl.disableVertexAttribArray(i); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(pl); gl.vertexAttribPointer(pl, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.disableVertexAttribArray(pl);
+  if (sc) gl.enable(gl.SCISSOR_TEST);
+}
+function rimPass(t: number, k: number, x: number, y: number, M: ReturnType<typeof view>) {
+  const r = m.rim?.(t) ?? 0; if (r <= 0.003) return;
+  if (fbW !== cv.width || fbH !== cv.height) { fbW = cv.width; fbH = cv.height; gl.bindTexture(gl.TEXTURE_2D, fbTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, fbW, fbH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    for (const [a, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, v);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, fbTex, 0); }
+  const fresh = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, fb); const sc = gl.isEnabled(gl.SCISSOR_TEST); gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); if (sc) gl.enable(gl.SCISSOR_TEST); };
+  // (his colours lifted: warm, a little)
+  fresh(); silhouette(M, k, x, y, LIFT); lay2(r, 0.5, true);
+  // (the rims: a band 4.5 units deep along the edges facing each light, softened by about a unit)
+  for (const [lx, ly] of RIM_DIRS) { const d = 4.5 * k; fresh(); silhouette(M, k, x, y, RIM); silhouette(M, k, x - lx * d, y - ly * d, RIM, true); lay2(0.9 * r, 0.45 * k, false); }
+  brush.begin(k, x, y);
 }
 const bg = (q.get('bg')?.match(/../g)?.map((h) => parseInt(h, 16) / 255) ?? [1, 1, 1]) as [number, number, number];
 const size = (w: number, h: number) => { cv.width = w; cv.height = h; };

@@ -46,6 +46,9 @@ export interface Moment {
   /** How much the robe below the knees hangs straight down from them instead of turning with the shins (0 turns with them;
    *  a stride under a long robe: the cloth falls over the front knee instead of stretching into a triangle). */
   drape?: number | ((t: number) => number);
+  /** A warm light from behind at a time (0..1): a rim along his outline on the sides facing it, his own colours lifted a little,
+   *  never a colour laid over him (a gold wash makes the face, beard and robe muddy). Drawn over the whole silhouette at once. */
+  rim?: (t: number) => number;
   /** How firmly the hijab's fall keeps its shape on the body (1 as drawn; a slow weight shift with the feet: 2-3, so the cloth goes
    *  with her as one piece instead of swinging on its links like a pendulum). */
   firm?: number;
