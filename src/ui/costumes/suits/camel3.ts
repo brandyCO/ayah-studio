@@ -149,10 +149,10 @@ const beats: Move[] = [
   // (he goes to it: a step, and all his weight over that foot)
   ...step(0, T.show - 0.05, -20, { in: 0.24, lift: 15, flat: 26 }), { at: T.show, in: 0.25, feel: 'pop', to: SHOW },
   // (its head goes round, away from the leaves; he follows it round with them, his chest turned after it)
-  ...step(1, O + 2.08, -4, { in: 0.22, lift: 12, strike: 5 }), { at: O + 2.06, in: 0.26, feel: 'pop', lag: { hy: -0.06, hr: -0.05 }, to: { hy: 26, hp: 6, hr: 12, hx: 6, lid: 0.7, ears: -0.3, pout: 0.6, px: -8, py: -8, roll: 6, bend: 5, bend2: 6, twist: 16, tall: 1.07, a0: 176, u0: 60, b0: 196, f0: 54, w0: 10, a1: 40, b1: 70, w1: -20, heel0: 30, heel1: 0, brow: 0.9, wide: 0.1, cheek: 0.2 } },
+  ...step(1, O + 2.08, -4, { in: 0.22, lift: 12, strike: 5 }), { at: O + 2.06, in: 0.26, feel: 'pop', lag: { hy: -0.06, hr: -0.05 }, to: { hy: 26, hp: 6, hr: 12, hx: 6, lid: 0.7, ears: -0.3, pout: 0.6, px: -8, py: -8, roll: 6, bend: 5, bend2: 6, twist: 16, tall: 1.07, a0: 176, u0: 60, b0: 196, f0: 54, w0: 10, a1: 40, b1: 70, w1: -20, heel0: 30, heel1: 0, brow: 0.9, wide: 0.1, cheek: 0.2, tail: 1.4 } },
   // (he wiggles them, and leans back to see if it works; it looks, after all)
   { at: T.sniff - 0.08, in: 0.12, feel: 'soft', to: { w0: 34, hy: 10, lid: 0.4, ears: 0.3, pout: 0 } }, { at: T.sniff + 0.06, in: 0.1, feel: 'soft', to: { w0: -18 } },
-  { at: T.sniff + 0.18, in: 0.3, feel: 'soft', to: { ...SNIFF, px: 12, py: 6, roll: 10, bend: 8, bend2: 6, twist: -4, tall: 0.97, a0: 200, b0: 214, w0: 26, a1: 10, b1: 6, heel0: 0, brow: 0.6, cheek: 0.5 } }, { at: T.sniff + 0.42, in: 0.1, feel: 'soft', to: { w0: -6 } },
+  { at: T.sniff + 0.18, in: 0.3, feel: 'soft', to: { ...SNIFF, px: 12, py: 6, roll: 10, bend: 8, bend2: 6, twist: -4, tall: 0.97, a0: 200, b0: 214, w0: 26, a1: 10, b1: 6, heel0: 0, brow: 0.6, cheek: 0.5, tail: -1.2 } }, { at: T.sniff + 0.42, in: 0.1, feel: 'soft', to: { w0: -6 } },
   { at: T.dip, in: 0.14, feel: 'soft', to: { hy: -8, hp: -14, hr: -16, hh: 6, lid: 0.55 } },
   { at: T.no, in: 0.2, feel: 'pop', to: SNUB, lag: leads(0, 0.06, 0.1) },
   { at: T.catch, in: 0.24, feel: 'pop', to: CATCH },
@@ -188,7 +188,7 @@ const nudge = (q: Now, k: string, o: V3, r: number) => { const H = q.P.head; q.P
 
 export const camel2: Costume = {
   id: 'camel3', who: { body: 0, skin: 2, hair: 1, beard: 1 }, stance: STANCE, heads: [0, 32], swaps: [15],
-  film: { bg: 'BFE3F2', at: [12, 22], high: 502 },
+  film: { bg: 'BFE3F2', at: [12, 30], high: 518 },
   chains(F) {
     const B = (...p: P3[]) => F.body(...p), across = (q: V3[]) => q.map(flat), { at: g } = held(F), r = (BRANCH * Math.PI) / 180, stem = (u: number): V3 => { const w = -0.0028 * u * u; return [g[0] + u * Math.cos(r) - w * Math.sin(r), g[1] + u * Math.sin(r) + w * Math.cos(r), 0]; };
     const ear = (d: number) => F.inHead([d * 46, -81, -24], [d * 58, -87, -25], [d * 74, -94, -26], [d * 94, -103, -28]), hung = (th: number) => F.inHead(...[8, 19, 31, 45].map((y) => { const p = SHELL.pt(th, 8, 3); return [p[0], y, p[2]] as P3; }));

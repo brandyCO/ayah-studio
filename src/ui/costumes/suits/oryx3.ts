@@ -136,12 +136,12 @@ const beats: Move[] = [
   { at: T.self + 0.56, in: 0.28, feel: 'pop', lag: { b0: 0.06, b1: 0.05 }, to: 'rest' },
   // ---- "watch": all the way over to us on his front foot, the other one up behind him, a finger up; the oryx looks down at him
   { at: T.hint - 0.1, in: 0.14, feel: 'soft', to: { px: 8, press: 0.04, py: 8, hp: -5, bend: 3, heel0: 0 } }, ...step(0, T.hint, -34, { in: 0.22, lift: 14 }),
-  { at: T.hint + 0.08, in: 0.22, feel: 'pop', lag: { b1: 0.05, w1: 0.09, b0: 0.04, y1: 0.03 }, to: { px: -38, py: 7, roll: -15, bend: 2, bend2: 3, press: 0, tall: 1.02, hy: 4, hr: -5, hp: -3, twist: 8, x1: 8, y1: -36, heel1: 66, a0: 128, u0: 48, b0: 192, f0: 44, w0: 0, a1: 30, u1: 50, b1: 278, f1: 48, w1: 0, s1: -4, pin1: 0 } },
+  { at: T.hint + 0.08, in: 0.22, feel: 'pop', lag: { b1: 0.05, w1: 0.09, b0: 0.04, y1: 0.03 }, to: { px: -38, py: 7, roll: -15, bend: 2, bend2: 3, press: 0, tall: 1.02, hy: 4, hr: -5, hp: -3, twist: 8, x1: 8, y1: -36, heel1: 66, a0: 112, u0: 48, b0: 148, f0: 44, w0: 0, a1: 30, u1: 50, b1: 278, f1: 48, w1: 0, s1: -4, pin1: 0 } },
   { at: T.hint + 0.3, in: 0.2, feel: 'soft', to: { cn: -12, ct: -6, lid: 0.14 } }, { at: T.hint + 0.4, in: 0.1, feel: 'pop', to: { b1: 268, hp: 2 } },
   // ---- from the side: his heels together, chin up, as straight as a candle; the horns close like a pair of scissors, and the oryx knows it
   ...step(1, T.one - 0.08, -4, { in: 0.2, lift: 10 }), ...step(0, T.one + 0.04, 12, { in: 0.2, lift: 16 }), { at: T.one - 0.1, in: 0.12, feel: 'soft', to: { px: -10, py: 8, roll: -4, bend: 6, hp: -8, press: 0.04, cn: 0, ct: 0 } },
-  { at: T.one + 0.02, in: 0.19, feel: 'pop', lag: { one: 0.05, b1: 0.06, w1: 0.1 }, to: { ...SIDE, ...HIP, px: 4, py: -11, roll: 0, twist: -4, hp: 7, hr: 4, bend: -5, bend2: -3, press: -0.02, tall: 1.12, a0: 158, u0: 52, b0: 206, f0: 48, w0: -14, s0: -3, s1: -5 } },
-  { at: T.one + 0.16, in: 0.3, feel: 'soft', to: { ct: 10, lid: 1, ears: -0.5 } }, { at: T.wink - 0.1, in: 0.26, feel: 'drift', to: { hp: 9, b0: 211 } },
+  { at: T.one + 0.02, in: 0.19, feel: 'pop', lag: { one: 0.05, b1: 0.06, w1: 0.1 }, to: { ...SIDE, ...HIP, px: 4, py: -11, roll: 0, twist: -4, hp: 7, hr: 4, bend: -5, bend2: -3, press: -0.02, tall: 1.12, a0: 102, u0: 52, b0: 118, f0: 48, w0: -14, s0: -3, s1: -5 } },
+  { at: T.one + 0.16, in: 0.3, feel: 'soft', to: { ct: 10, lid: 1, ears: -0.5 } }, { at: T.wink - 0.1, in: 0.26, feel: 'drift', to: { hp: 9, b0: 124 } },
   // ---- something sat down on them. The oryx knows it first: an ear goes round, the other one; then its eye; then its head. He is still busy with us
   { at: T.sits, in: 0.1, feel: 'soft', to: { sway: -0.5 } }, { at: T.sits + 0.1, in: 0.2, feel: 'soft', to: { sway: 0 } }, { at: T.sits + 0.16, in: 0.09, feel: 'pop', to: { ears: 1, prick: 14 } }, { at: T.sits + 0.32, in: 0.08, feel: 'pop', to: { lid: 0 } }, { at: T.sits + 0.44, in: 0.16, feel: 'soft', to: { ct: 17, cn: 4 } },
   // ---- the oryx turns round to it and takes him along, onto one toe; it flies up, the horns come after
