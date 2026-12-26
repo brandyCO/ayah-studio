@@ -163,7 +163,7 @@ function ragArt(F: Frame): string {
     + `<path d="M${n(x + 8)},${n(y + 10)} C${n(x + 12)},${n(y + 22)} ${n(x + 6)},${n(y + 32)} ${n(x + 12)},${n(y + 40)} L${n(x + 3)},${n(y + 41)} C${n(x - 2)},${n(y + 31)} ${n(x + 2)},${n(y + 22)} ${n(x - 3)},${n(y + 12)}Z" fill="${C}" stroke="${K}" stroke-width="2" stroke-linejoin="round"/></g>`;
 }
 /** A shine where he rubbed: a four-pointed glint on the pearl's front, small then big. */
-const glintArt = (k: number) => { const x = PC[0] - 34, y = PC[1] + 26, r = 12 + 14 * k, w = 2.2 + k; return `<path d="M${n(x)},${n(y - r)} Q${n(x + w)},${n(y - w)} ${n(x + r)},${n(y)} Q${n(x + w)},${n(y + w)} ${n(x)},${n(y + r)} Q${n(x - w)},${n(y + w)} ${n(x - r)},${n(y)} Q${n(x - w)},${n(y - w)} ${n(x)},${n(y - r)}Z" fill="#FFFFFF"/><circle cx="${n(x)}" cy="${n(y)}" r="${n(r * 0.75)}" fill="#FFFFFF" fill-opacity=".28"/>`; };
+const glintArt = (k: number) => { const x = PC[0] - 14, y = PC[1] - 30, r = 16 + 20 * k, w = 2.6 + 1.4 * k; return `<path d="M${n(x)},${n(y - r)} Q${n(x + w)},${n(y - w)} ${n(x + r)},${n(y)} Q${n(x + w)},${n(y + w)} ${n(x)},${n(y + r)} Q${n(x - w)},${n(y + w)} ${n(x - r)},${n(y)} Q${n(x - w)},${n(y - w)} ${n(x)},${n(y - r)}Z" fill="#FFFFFF"/><circle cx="${n(x)}" cy="${n(y)}" r="${n(r * 0.75)}" fill="#FFFFFF" fill-opacity=".28"/>`; };
 /** Laid round a big ball: fingers spread a little and bent along its curve. */
 const CUP: Shape = { ...HANDS.flat, F: [[9, 21, 0.16, 6], [-0.6, 24, 0.04, 6.2], [-9.6, 22, -0.08, 5.9], [-16.4, 16.5, -0.2, 5.1]], curl: 0.5, bend: 0.32, thin: 0.6, press: 0.55, thumb: [[-11, 5], [-4, 11], [3, 15.5], [9, 18]] };
 const HTONE: Tone = { c: SKIN.c, sh: SKIN.sh, op: 0.95, ink: SKIN.ink, inkW: 1.5 } as Tone;
@@ -212,13 +212,15 @@ const HOPD: Pose = { ...WAVE, a1: -96, b1: -110, py: -40, px: 24, x0: 4, x1: 34,
 const LEAD = { a0: 0.06, a1: 0.06, b0: 0.08, b1: 0.08, hy: 0.05, hp: 0.05 };
 const step = (at: number, to: Pose, inn = 0.14, feel: Move['feel'] = 'pop'): Move => ({ at, in: inn, feel, to });
 /** The wobble on top of the pearl sits in the middle of the run, where the wheeling arms have made two whole turns, so they stop there and take the pose. */
+/** The laughing hug: the pearl rocks under him (it rolls a little each way), he leans against it and his legs paddle for balance. */
+const rockAt = (t: number) => { const a = T.hug + 0.3, b = T.down - 0.06; if (t <= a || t >= b) return 0; const u = (t - a) / (b - a); return 22 * Math.sin(Math.PI * u) * Math.sin(2 * Math.PI * 2.5 * u); };
 const WOB = (T.stop - T.ride - 0.85) / 2;
 function film(): Move[] {
   const M: Move[] = [
     // (first he polishes it: down over it, his hand going round on it, his weight from foot to foot; then up, to show it off)
-    step(T.proud, WAVE, 0.01), step(T.proud + 0.06, { ...WAVE, a0: 214, b0: 200, f0: 52, u0: 56, a1: 30, b1: 70, hy: -44, hp: -24, hr: -18, roll: -30, px: 46, py: 12, tall: 0.93, bend: 10, bend2: 8, x1: 30, y1: 0, heel1: 30, heel0: 0 }, 0.2, 'soft'),
-    step(T.proud + 0.22, { b0: 216, a0: 220, px: 52, roll: -34, heel0: 26, heel1: 0 }, 0.12, 'soft'), step(T.proud + 0.36, { b0: 186, a0: 208, px: 42, roll: -27, heel0: 0, heel1: 30 }, 0.12, 'soft'),
-    step(T.proud + 0.5, { b0: 216, a0: 220, px: 52, roll: -34, heel0: 26, heel1: 0 }, 0.12, 'soft'), step(T.proud + 0.62, { b0: 200, a0: 214, px: 46, roll: -30, heel0: 0, heel1: 20 }, 0.1, 'soft'),
+    step(T.proud, WAVE, 0.01), step(T.proud + 0.06, { ...WAVE, a0: 196, b0: 150, f0: 52, u0: 56, a1: 30, b1: 70, hy: -44, hp: -24, hr: -18, roll: -30, px: 16, py: 12, tall: 0.93, bend: 10, bend2: 8, x1: 30, y1: 0, heel1: 30, heel0: 0 }, 0.2, 'soft'),
+    step(T.proud + 0.22, { b0: 166, a0: 202, px: 22, roll: -34, heel0: 26, heel1: 0 }, 0.12, 'soft'), step(T.proud + 0.36, { b0: 134, a0: 190, px: 12, roll: -27, heel0: 0, heel1: 30 }, 0.12, 'soft'),
+    step(T.proud + 0.5, { b0: 166, a0: 202, px: 22, roll: -34, heel0: 26, heel1: 0 }, 0.12, 'soft'), step(T.proud + 0.62, { b0: 150, a0: 196, px: 16, roll: -30, heel0: 0, heel1: 20 }, 0.1, 'soft'),
     step(T.proud + 0.9, WAVE, 0.2, 'pop'),
     // (backs up three steps for a run-up)
     step(T.back, { px: 44, x1: 70, y1: -30, roll: -6, hy: 10 }, 0.16), step(T.back + 0.18, { x1: 74, y1: 0, x0: 44, y0: -26, px: 72 }, 0.16),
@@ -301,13 +303,13 @@ export const pearldiverC: Costume = {
       ...hand(1, 1), ...sleeve(1), ...end(1),
       { name: 'pearl', svg: pearlArt(), on: 'pearlB', cell: 60, placed: true },
       { name: 'swirl', svg: swirlArt(), on: 'swirlB', cell: 60, placed: true },
-      ...[1, 2].map((g) => ({ name: `glint${g}`, svg: glintArt(g - 1), on: 'pearlB', cell: 40, placed: true, when: { by: 'shine', is: g } })),
       t.leg(t.far), t.cuff(t.far), foot(k, t.far), t.leg(t.near), t.cuff(t.near), foot(k, t.near),
       { name: 'shirt', svg: shirt(k, f), on: (p) => F.trunk(p[1]), deep: dS, morph: [k.breath(), HEM_LAG], cell: 8 },
       { name: 'cord', svg: cord(k), on: (p) => F.trunk(p[1]), deep: dS, cell: 12 },
       { name: 'belt', svg: belt(k), on: (p) => F.trunk(p[1]), deep: deepLathe(BELT, v), cell: 9 },
       { name: 'knot', svg: knot(k) || undefined, on: (p) => F.trunk(p[1]), deep: deepLathe(BELT, v), cell: 20 },
       ...hand(0, -1), { name: 'rag', svg: ragArt(F), on: 'hand0', cell: 30, when: { by: 'rag', is: 1 } }, ...sleeve(0), ...end(0),
+      ...[1, 2].map((g) => ({ name: `glint${g}`, svg: glintArt(g - 1), on: 'pearlB', cell: 40, placed: true, when: { by: 'shine', is: g } })),
       HEAD,
     ];
   },
@@ -328,20 +330,21 @@ export const pearldiverC: Costume = {
       oops: { xp: 'wow', gaze: [0.6, 0.6], act: { mouth: 'gasp' } },
       wow: { xp: 'wow', gaze: [-0.8, 0.2], act: { mouth: 'gasp' } },
       peer: { xp: 'happy', gaze: [1, -0.1], act: { mouth: 'part' } },
-      rub: { xp: 'happy', gaze: [-1, 0.9], act: { mouth: 'smile' } },
+      rub: { xp: 'happy', gaze: [-1, 1], act: { mouth: 'smile' } },
       ...Object.fromEntries([0, 1, 2, 3].map((k) => [`dz${k}`, { xp: 'wow', gaze: [Math.cos(k * 1.57) * 0.8, Math.sin(k * 1.57) * 0.6], act: { mouth: 'part', lids: { l: [0.45, 0.45], r: [0.45, 0.45], arch: 0.6 } } }])),
     },
     mood: [[0, 'proud'], [T.proud + 0.06, 'rub'], [T.proud + 0.86, 'proud'], [T.back + 0.5, 'game'], [T.slam - 0.02, 'push'], [T.bounce, 'oops'], [T.up - 0.1, 'game'], [T.lean + 0.2, 'push'], [T.fall - 0.02, 'oops'], [T.see - 0.04, 'peer'], [T.hop - 0.02, 'oops'], [T.over + 0.1, 'wow'], [T.ride + 0.3, 'oops'], [T.ride + WOB + 0.5, 'proud'], [T.ride + WOB + 0.86, 'oops'], ...Array.from({ length: 9 }, (_, k): [number, string] => [T.dizzy - 0.1 + k * 0.12, `dz${k % 4}`]), [T.hug - 0.1, 'bliss'], [T.land, 'proud'], [T.end, 'proud']],
     hands: [[[0, 'cup'], [T.proud + 0.06, 'fist'], [T.proud + 0.86, 'cup'], [T.back, 'open'], [T.slam - 0.1, 'fist'], [T.bounce, 'flat'], [T.up + 0.1, 'open'], [T.lean, 'flat'], [T.fall, 'open'], [T.hug - 0.1, 'cup'], [T.land, 'cup']], [[0, 'open'], [T.slam - 0.1, 'fist'], [T.bounce, 'flat'], [T.up + 0.1, 'open'], [T.lean, 'flat'], [T.fall, 'open'], [T.hug - 0.1, 'cup'], [T.land, 'open']]],
     play({ t, C }) {
-      t %= T.end; C.go += (C.ride ?? 0) * qxAt(t) + camAt(t);
+      t %= T.end; const rk = rockAt(t); C.go += (C.ride ?? 0) * (qxAt(t) + rk) + camAt(t);
+      if (rk) { const a = T.hug + 0.3, k = Math.sin(2 * Math.PI * 4 * (t - a)) * Math.min(1, (t - a) / 0.15, (T.down - 0.06 - t) / 0.15); C.roll += -rk * 0.6; C.y0 += 34 * k; C.y1 -= 34 * k; C.heel0 = (C.heel0 ?? 0) + 18 * Math.max(0, k); C.heel1 = (C.heel1 ?? 0) + 18 * Math.max(0, -k); }
       // (arms wheeling opposite ways on top: four whole turns, easing in and out, so they end where they began)
       const W0 = T.ride + WOB, W1 = T.stop - WOB, e = Math.max(0, Math.min(t, W0) - T.ride) + Math.max(0, Math.min(t, T.stop) - W1), u = Math.min(1, e / (T.stop - T.ride - (W1 - W0))), w = 1440 * (u - Math.sin(2 * Math.PI * u) / (2 * Math.PI));
       C.a0 += w; C.b0 += w; C.a1 -= w; C.b1 -= w;
     },
     own(q: Now) {
       const { P, C } = q, t = q.t % T.end; q.p.hem = hemAt(t); q.p.rag = t > T.proud + 0.1 && t < T.proud + 0.84 ? 1 : 0; q.p.shine = t > T.proud + 0.6 && t < T.proud + 0.68 ? 1 : t >= T.proud + 0.68 && t < T.proud + 0.86 ? 2 : 0;
-      const qx = qxAt(t);
+      const qx = qxAt(t) + rockAt(t);
       C.qx = qx; const cx = PC[0] + qx + camAt(t); P.pearlB = mat(turned(0), [cx, PC[1], 0]); P.swirlB = mat(turned((-qx / R) * (180 / Math.PI)), [cx, PC[1], 0]);
     },
   },
