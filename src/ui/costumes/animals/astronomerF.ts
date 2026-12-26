@@ -3,33 +3,33 @@
 // She hears something and turns: the kitten sits like a statue. The kitten always acts first.
 // Stills first (poses 1, 3, 5): 1 sighting on tiptoe, one eye shut, kitten crouched before the spot; 3 she looks back, strict,
 // the kitten bolt upright, fur on end, one paw on the spot; 5 the spot on her own nose, she goes cross-eyed, kitten in the air.
-import { Egg, Lathe, curve, fill, inside, leaf, line, mass, oval, poly, shift, soften, type P2, type P3, type Tone } from '../../costume3d';
+import { Egg, Lathe, curve, fill, inside, leaf, line, mass, oval, poly, shift, soften, tube, type P2, type P3, type Tone } from '../../costume3d';
 import { HEAD_D, headShade } from '../common';
 import { COSTUME_KIT } from '../../figure';
 import { mat, place, type V3 } from '../../rig/skeleton';
 import { HEAD, deepLathe, type Costume, type Move, type Now, type Piece, type Pose } from '../kit/build';
 import { grown, soft, turned, type Frame, type Stance, type SuitPose } from '../kit/frame';
 import { leads } from '../kit/mover';
-import { bareDeep, bareFace, clothCuff } from '../kit/parts';
+import { bareDeep, bareFace, clothCuff, legTube } from '../kit/parts';
 
 const NIGHT: Tone = { c: '#0F5B4C', sh: '#06281F', op: 0.5, hi: '#3A8E92', ink: '#03201A', inkW: 1.5 }, HOODT: Tone = { c: '#14705C', sh: '#0A3A2E', op: 0.5, hi: '#4FA6A6', ink: '#03201A', inkW: 1.5 };
 const BRASS: Tone = { c: '#E0A93C', sh: '#7A4A12', op: 0.5, hi: '#FFD777' }, DEEPB = '#A8701E', GOLD = '#FFD25A', STAR = '#FFE68A';
-const SOLE: Tone = { c: '#5A2E1A', sh: '#2A1208', op: 0.4 }, PLATE: Tone = { c: '#1A2357', sh: '#070B26', op: 0.4 };
+const SOLE: Tone = { c: '#5A2E1A', sh: '#2A1208', op: 0.4 }, TROU: Tone = { c: '#E9D9B8', sh: '#8E6E4E', op: 0.42, hi: '#FFF4DC', ink: '#5E4128', inkW: 1.3 }, BOOT: Tone = { c: '#7A3E22', sh: '#341608', op: 0.45, hi: '#B0704A', ink: '#2A1006', inkW: 1.4 }, PLATE: Tone = { c: '#1A2357', sh: '#070B26', op: 0.4 };
 const n = (x: number) => Math.round(x * 100) / 100, SKIN_I = 3, SKIN: Tone = { c: COSTUME_KIT.skin[SKIN_I][0], sh: COSTUME_KIT.skin[SKIN_I][1], op: 0.8 }, RING_HAND: Tone = { c: COSTUME_KIT.skin[SKIN_I][0], sh: '#5E2C12', op: 0.85 };
 /** The back of the hood follows the body late (units of `hb`). */
 const HOOD_TRAIL = { by: 'hb', d: (_: V3, _x: number, y: number): V3 => [Math.max(0, Math.min(1, (y - 20) / 60)) * -1, 0, 0] };
 
 /** The robe: loose from the shoulders, falling straight and a little wider to a hem on the floor; no waist. */
 /** The tall robe for sighting (up on her toes): narrower and longer-looking, the hem lifted a hand's width. */
-const ROBE_T = new Lathe([[48, 26, 24], [58, 41, 36], [72, 49, 42], [100, 52, 45], [140, 56, 48], [180, 59, 50], [184, 60, 51], [188, 57, 49]]);
+const ROBE_T = new Lathe([[48.0, 26, 24], [55.7, 41, 36], [66.5, 49, 42], [88.1, 52, 45], [119.0, 56, 48], [149.8, 59, 50], [152.9, 60, 51], [156.0, 57, 49]]);
 /** The twisted robe for the look back: feet to the right, shoulders to the left. */
-const ROBE_W = new Lathe([[48, 26, 24, -6], [58, 44, 38, -6], [72, 54, 46, -4], [100, 58, 50, 1], [140, 64, 54, 7], [180, 70, 59, 12], [197, 75, 62, 14], [201, 72, 60, 14]]);
+const ROBE_W = new Lathe([[48.0, 26, 24, -6], [55.7, 44, 38, -6], [66.5, 54, 46, -4], [88.1, 58, 50, 1], [119.0, 64, 54, 7], [149.8, 70, 59, 12], [162.9, 75, 62, 14], [166.0, 72, 60, 14]]);
 let RIMN = 0;
 /** The lantern's warm edge light: an orange stroke inside an outline, strongest at its lower right. */
 const warm = (d: string, w = 9, o = 0.95) => { const id = `wr${RIMN++}`;
   return `<defs><clipPath id="c${id}"><path d="${d}"/></clipPath><linearGradient id="g${id}" x1="0" y1="0" x2="1" y2="1"><stop offset=".5" stop-color="#FF9A3C" stop-opacity="0"/><stop offset="1" stop-color="#FFAA50" stop-opacity="${o}"/></linearGradient></defs><path d="${d}" clip-path="url(#c${id})" fill="none" stroke="url(#g${id})" stroke-width="${w}"/>`; };
-const ROBE = new Lathe([[48, 26, 24], [58, 44, 38], [72, 54, 46], [100, 58, 50], [140, 64, 54], [180, 70, 59], [197, 75, 62], [201, 72, 60]]);
-const HEM = 200, DEG = 14;
+const ROBE = new Lathe([[48.0, 26, 24], [55.7, 44, 38], [66.5, 54, 46], [88.1, 58, 50], [119.0, 64, 54], [149.8, 70, 59], [162.9, 75, 62], [166.0, 72, 60]]);
+const HEM = 166, DEG = 14;
 /** The hood round her face, under her chin, onto the shoulders. */
 const HOOD = new Lathe([[-81, 0, 0], [-80, 11.2, 11.1, 0, -2], [-78, 19.2, 19.0, 0, -2], [-75, 26.8, 26.6, 0, -2], [-71, 34.1, 33.7, 0, -2], [-66, 40.8, 40.4, 0, -2], [-60, 47.0, 46.5, 0, -2], [-53, 52.4, 51.9, 0, -2], [-45, 56.9, 56.4, 0, -2], [-36, 61, 61, 0, -2], [0, 63, 60, 0, -2], [26, 60, 56, 0, -1], [44, 55, 51], [58, 50, 47], [70, 49, 45], [82, 53, 48]]);
 const OPEN = oval(2, 4, 47, 47, 80), RIM = OPEN.map(([x, y]) => [(Math.asin(Math.max(-1, Math.min(1, x / HOOD.at(y).a))) * 180) / Math.PI, y] as P2);
@@ -329,34 +329,50 @@ const SQUASH: Pose = { ...SIGHT, a0: 145, b0: -210, u0: 0, heel0: 0, heel1: 0, t
 /** Straightening the hood's rim with her free hand, the disc still up. */
 const FIX: Pose = { ...SIGHT, a0: 262, b0: -86, u0: 0, heel0: 0, heel1: 0, tall: 1.02, py: 0, hp: 4, hh: -2, roll: -3 };
 const BREATH: Pose = { ...SIGHT, tall: 1.135, py: -10, hp: 4 };
+/** At rest: the disc held out at shoulder height, clear of her face; flat on her feet, leaning toward it. */
+const REST: Pose = { ...SIGHT, a1: -14, b1: 334, w1: 4, heel0: 0, heel1: 0, tall: 1.03, py: 0, hr: 4, hy: 10, roll: 6, px: 4 };
+/** The look back, a beat later: she leans further away, the other foot taking her weight. */
+const BACK2: Pose = { ...BACK, roll: -18, px: -16, heel1: 10, heel0: 30, x0: -16, hh: -4 };
+const NOSE2: Pose = { ...NOSE, roll: 26, bend: -22, px: 22, hh: 6 };
+/** The weight on her head: she freezes, stiff, the disc sinking. */
+const FREEZE: Pose = { ...REST, a1: 8, b1: 352, a0: 118, b0: -260, tall: 1.0, roll: 0, px: 0, hy: 0, hh: -6, hp: -4, heel0: 0, heel1: 0 };
+/** Balancing it: both arms thrown out, one foot up, the trunk tipping one way, then the other. */
+const BAL_L: Pose = { ...FREEZE, a0: 172, b0: -178, a1: -34, b1: 346, roll: -16, px: -14, hy: -6, heel1: 40, x1: 26, y1: -44, heel0: 0 };
+const BAL_R: Pose = { ...FREEZE, a0: 160, b0: -196, a1: -44, b1: 336, roll: 14, px: 12, hy: 8, heel0: 40, x0: -24, y0: -44, heel1: 0 };
 const beats: Move[] = [
-  { at: 0, in: 0.001, feel: 'soft', to: { ...SIGHT } },
+  { at: 0, in: 0.001, feel: 'soft', to: { ...REST } },
+  { at: 0.55, in: 0.25, feel: 'pop', to: SIGHT },
   { at: 1.27, in: 0.16, feel: 'snap', to: STARTLE },
-  { at: 1.9, in: 0.7, feel: 'soft', to: BACK },
+  { at: 1.9, in: 0.6, feel: 'soft', to: BACK },
+  { at: 2.95, in: 0.4, feel: 'soft', to: BACK2 },
   { at: 3.95, in: 0.35, feel: 'soft', to: SLY },
   { at: 4.42, in: 0.3, feel: 'soft', to: SLYL },
   { at: 4.75, in: 0.3, feel: 'soft', to: SLYR },
   { at: 5.1, in: 0.3, feel: 'soft', to: SLYL },
   { at: 5.42, in: 0.2, feel: 'soft', to: SLY },
   { at: 5.7, in: 0.22, feel: 'snap', to: NOSE },
+  { at: 6.3, in: 0.4, feel: 'soft', to: NOSE2 },
   { at: 6.92, in: 0.1, feel: 'snap', to: SQUASH },
-  { at: 7.1, in: 0.5, feel: 'soft', to: SIGHT },
-  { at: 8.3, in: 1.0, feel: 'soft', to: BREATH },
-  { at: 9.4, in: 1.0, feel: 'soft', to: SIGHT },
+  { at: 7.1, in: 0.4, feel: 'soft', to: SIGHT },
+  { at: 7.75, in: 0.12, feel: 'snap', to: FREEZE },
+  { at: 8.2, in: 0.3, feel: 'pop', to: BAL_L },
+  { at: 8.75, in: 0.3, feel: 'pop', to: BAL_R },
+  { at: 9.3, in: 0.3, feel: 'soft', to: BAL_L },
+  { at: 10.0, in: 0.6, feel: 'soft', to: REST },
 ];
-const RB = [[48, 26], [58, 44], [72, 54], [100, 58], [140, 64], [180, 70], [197, 75], [201, 72]], RT = [[48, 26], [58, 43], [72, 51], [100, 55], [140, 60], [180, 65], [184, 66], [188, 63]];
-const RW = [[48, -6], [58, -6], [72, -4], [100, 1], [140, 7], [180, 12], [197, 14], [201, 14]];
+const RB = [[48.0, 26], [55.7, 44], [66.5, 54], [88.1, 58], [119.0, 64], [149.8, 70], [162.9, 75], [166.0, 72]], RT = [[48.0, 26], [55.7, 43], [66.5, 51], [88.1, 55], [119.0, 60], [149.8, 65], [152.9, 66], [156.0, 63]];
+const RW = [[48.0, -6], [55.7, -6], [66.5, -4], [88.1, 1], [119.0, 7], [149.8, 12], [162.9, 14], [166.0, 14]];
 const lerpT = (T: number[][], y: number) => { if (y <= T[0][0]) return T[0][1]; for (let i = 1; i < T.length; i++) if (y <= T[i][0]) { const [y0, v0] = T[i - 1], [y1, v1] = T[i]; return v0 + ((v1 - v0) * (y - y0)) / (y1 - y0); } return T[T.length - 1][1]; };
-const hemW = (y: number) => Math.max(0, Math.min(1, (y - 118) / 64));
+const hemW = (y: number) => Math.max(0, Math.min(1, (y - 102) / 49));
 /** Towards the tall robe (sighting on tiptoe): narrower, the hem lifted. */
-const tallD = (p: V3): V3 => { const y = Math.min(p[1], 201), y2 = 48 + ((y - 48) * 140) / 152; return [p[0] * (lerpT(RT, y2) / lerpT(RB, y) - 1), y2 - y, 0]; };
+const tallD = (p: V3): V3 => { const y = Math.min(p[1], 166), y2 = 48 + ((y - 48) * 108) / 118; return [p[0] * (lerpT(RT, y2) / lerpT(RB, y) - 1), y2 - y, 0]; };
 /** Towards the twisted robe (looking back): feet to the right, shoulders left. */
-const twistD = (p: V3): V3 => [lerpT(RW, Math.min(p[1], 201)), 0, 0];
+const twistD = (p: V3): V3 => [lerpT(RW, Math.min(p[1], 166)), 0, 0];
 const ROBE_MORPH = [
   { by: 'rtu', d: (p: V3): V3 => tallD(p).map((q) => q * (1 - hemW(p[1]))) as V3 }, { by: 'rth', d: (p: V3): V3 => tallD(p).map((q) => q * hemW(p[1])) as V3 },
   { by: 'rwu', d: (p: V3): V3 => twistD(p).map((q) => q * (1 - hemW(p[1]))) as V3 }, { by: 'rwh', d: (p: V3): V3 => twistD(p).map((q) => q * hemW(p[1])) as V3 },
 ];
-const SKIRT = { by: 'rs', d: (_: V3, _x: number, y: number): V3 => [Math.max(0, Math.min(1, (y - 90) / 116)) ** 1.6, 0, 0] };
+const SKIRT = { by: 'rs', d: (_: V3, _x: number, y: number): V3 => [Math.max(0, Math.min(1, (y - 80) / 90)) ** 1.6, 0, 0] };
 const mul = (a: ArrayLike<number>, b: ArrayLike<number>) => [0, 1, 2].flatMap((r) => [0, 1, 2].map((c) => a[r * 3] * b[c] + a[r * 3 + 1] * b[3 + c] + a[r * 3 + 2] * b[6 + c]));
 const ease = (u: number) => u * u * (3 - 2 * u);
 /** A value through keys [t, v], eased between them. */
@@ -369,7 +385,7 @@ const win = (t: number, a: number, b: number) => (t >= a && t < b ? 1 : 0);
 
 export const astronomerF: Costume = {
   id: 'astronomerF', who: { body: 1, skin: SKIN_I, hair: 0, beard: 0 }, stance: STANCE, heads: [-40, 0, 30], swaps: [-20, 15],
-  film: { bg: '2E2D5C', at: [-10, 46], high: 532 },
+  film: { bg: '5B5496', at: [-10, 52], high: 470 },
   own(F) {
     const D = discAt(F), c: V3 = [D.c[0], D.c[1], 0];
     const w = { on: 'world', at: [0, 0, 0] as V3 };
@@ -382,15 +398,15 @@ export const astronomerF: Costume = {
       return mass([new Egg(Pp(0, 210, 14), [13, 6.5, 22], -4, yd).outline(v)], SOLE, { dx: -2, dy: -2 }); };
     // ---- the robe: deep night blue, a scatter of small gold stars, a brass band and a row of stars at the hem
     const star4 = (th: number, y: number, r: number) => { const P: P2[] = []; for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4, rr = i % 2 ? r * 0.38 : r; P.push([Math.cos(a) * rr, Math.sin(a) * rr]); } return fill(B.decal(th, y, P, v), GOLD); };
-    const dots = [[-50, 96, 4], [-14, 122, 3.2], [28, 104, 3.6], [58, 132, 3], [-34, 150, 3.4], [12, 160, 4.4], [46, 172, 3], [-62, 168, 3], [-20, 182, 2.8]];
+    const dots = [[-50, 92, 4], [-14, 112, 3.2], [28, 98, 3.6], [58, 120, 3], [-34, 134, 3.4], [12, 142, 4.4]];
     const robeOf = (B: Lathe, hem: number, fl: P2[][]) => {
       const d = B.outline(v, 48, hem), st = (th: number, y: number, r: number) => { const P: P2[] = []; for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4, rr = i % 2 ? r * 0.38 : r; P.push([Math.cos(a) * rr, Math.sin(a) * rr]); } return fill(B.decal(th, y, P, v), GOLD); };
       const row = Array.from({ length: 18 }, (_, i) => (i * 360) / 18 - 180).map((t) => st(t, hem - 12, 4.2)).join('');
       const band = B.patch([...Array.from({ length: 37 }, (_, q): P2 => [-180 + q * 10, hem - 7]), ...Array.from({ length: 37 }, (_, q): P2 => [180 - q * 10, hem - 0.5])], v);
       return mass([d], NIGHT, { dx: -14, dy: -5, cast: [shade, ...fl.map((p) => B.fold(p, v, B === ROBE_W ? 9 : 5))], over: dots.filter(([, y]) => y < hem - 18).map(([t, y, r]) => st(t, y, r)).join('') + row + mass([band], BRASS, { dx: -1, dy: -1 }) + line(B.ring(() => hem - 18, v), BRASS.c, 2.4) + warm(d, 10) });
     };
-    const fold4 = (y1: number) => [[-44, 140, -6], [-10, 146, 3], [24, 142, 5], [58, 138, 8]].map(([t, y0, b]): P2[] => [[t, y0], [t + b * 0.5, (y0 + y1) / 2], [t + b, y1]]);
-    const robe = robeOf(B, HEM, [...fold4(HEM), [[-60, 198], [-24, 152], [10, 100]], [[14, 199], [44, 158], [64, 120]]]);
+    const fold4 = (y1: number) => [[-44, 116, -6], [-10, 120, 3], [24, 118, 5], [58, 114, 8]].map(([t, y0, b]): P2[] => [[t, y0], [t + b * 0.5, (y0 + y1) / 2], [t + b, y1]]);
+    const robe = robeOf(B, HEM, [...fold4(HEM), [[-60, 165], [-24, 130], [10, 90]], [[14, 165], [44, 135], [64, 104]]]);
     const cuff = (i: 0 | 1) => clothCuff(k, i, { tone: NIGHT, trim: BRASS.c, w: [13, 25], long: 24, band: { tone: BRASS, w: 13.5, long: 5 } });
     const W: [number, number, number] = [15, 13.5, 12], far = F.far, near = F.near;
     const c = D.c, disc: Piece[] = [{ name: 'disc', svg: big(c, discArt(c) + warm(poly(oval(c[0], c[1], R + 1, R + 1, 60)), 9)), on: 'disc', cell: 30, placed: true, box: bigBox(c, c[0] - R - 4, c[1] - R - 30, 2 * R + 8, 2 * R + 34) }, { name: 'alid', svg: big(c, alidade(c)), on: 'alid', cell: 30, placed: true, box: bigBox(c, c[0] - R, c[1] - 8, 2 * R, 16) },
@@ -401,12 +417,17 @@ export const astronomerF: Costume = {
       : [{ name: 'lining', svg: sleeveArt(F, true), on: 'fore1', cell: 30, placed: true }, ...k.hand(1, { part: 'back', tone: RING_HAND }), ...k.hand(1, { part: 'front', tone: RING_HAND }), k.arm(1, W, NIGHT), { name: 'sleeve1', svg: sleeveArt(F, false), on: 'fore1', cell: 30, placed: true }];
     const kp = (name: string, svg: string, fade: string, bx: number[], on = 'kit'): Piece => ({ name, svg: big2([0, 0], svg), on, cell: 5, placed: true, fade, box: bx.map((q) => q * KS) as [number, number, number, number] });
     const feet = [far, near].map((i) => ({ ...k.foot(i, foot(i)), fade: 'ft' }));
+    // ---- loose cream trousers to the ankle, tucked into short brown boots (the robe ends at the lower shin)
+    const LT = legTube([24, 23, 21, 20, 21]), TD = legs.map((q) => tube(LT.pts(q), LT.w, v, 9));
+    const shaft = legs.map(([, kn, an]) => tube([[an[0] + (kn[0] - an[0]) * 0.36, an[1] + (kn[1] - an[1]) * 0.36, an[2] + (kn[2] - an[2]) * 0.36], [an[0], an[1] + 4, an[2]]], [13, 14], v, 6));
+    const trou = (i: 0 | 1): Piece[] => [{ name: `trou${i}`, svg: mass([TD[i]], TROU, { dx: -6, dy: -4 }) + mass([shaft[i]], BOOT, { dx: -3, dy: -3 }), on: (p) => F.leg(i, p[0], p[1]), cell: 7 }];
     return [
-      { name: 'ground', svg: `<defs><radialGradient id="grG"><stop offset="0" stop-color="#4A4884" stop-opacity=".9"/><stop offset="1" stop-color="#4A4884" stop-opacity="0"/></radialGradient></defs><ellipse cx="-10" cy="214" rx="320" ry="30" fill="url(#grG)"/>`, on: 'set', cell: 10, placed: true, box: [-340, 180, 660, 66] },
+      { name: 'ground', svg: `<defs><radialGradient id="grG"><stop offset="0" stop-color="#6E66AA" stop-opacity=".9"/><stop offset="1" stop-color="#6E66AA" stop-opacity="0"/></radialGradient></defs><ellipse cx="-10" cy="214" rx="320" ry="30" fill="url(#grG)"/>`, on: 'set', cell: 10, placed: true, box: [-340, 180, 660, 66] },
       ...k.floor({ rx: 74 }),
       { name: 'lamp', svg: lampArt(), on: 'set', cell: 10, placed: true, box: [LAMP[0] - 140, LAMP[1] - 100, 280, 122] },
       { name: 'spotFloor', svg: spotArt(22, 6), on: 'spot', cell: 10, placed: true, fade: 'spf', box: [-40, -14, 80, 28] },
       ...(far === 1 ? arm(1) : []), ...(far === 0 ? arm(0) : []),
+      ...trou(far), ...trou(near),
       ...feet,
       { name: 'tip0', svg: tipShoe(-14), on: 'set', cell: 10, placed: true, fade: 'tt', box: [-34, 190, 44, 24] }, { name: 'tip1', svg: tipShoe(22), on: 'set', cell: 10, placed: true, fade: 'tt', box: [2, 190, 44, 24] },
       { name: 'neck', svg: fill(new Lathe([[40, 18, 18], [60, 20, 19]]).outline(v), SKIN.c), on: 'neck', cell: 40 },
@@ -458,10 +479,12 @@ export const astronomerF: Costume = {
       sly: { xp: 'proud', gaze: [-0.85, 0.45], mb: [[-2, -3, 0.2], [6, 0, 0.9]], act: { mouth: 'smile', lids: { l: [0, 0], r: [0, 0] } } },
       nose: { xp: 'wow', gaze: [-0.15, 0.85], mb: [[5, 2, 0.8], [5, 2, 0.8]], act: { mouth: 'oh' } },
       shut: { xp: 'wow', gaze: [0, 0], act: { mouth: 'oh', lids: { l: [1, 1], r: [1, 1], shut: true } } },
-      warm: { xp: 'kind', gaze: [0.25, -0.7], mb: [[3, 1.5, 0.7], [3, 1.5, 0.7]], act: { mouth: 'smile' } },
+      warm: { xp: 'kind', gaze: [0.25, -0.2], mb: [[3, 1.5, 0.7], [3, 1.5, 0.7]], act: { mouth: 'smile' } },
+      freeze: { xp: 'wow', gaze: [0, -0.7], mb: [[7, 1, 0.9], [7, 1, 0.9]], act: { mouth: 'grit', lids: { l: [0, 0], r: [0, 0] } } },
+      wobble: { xp: 'wow', gaze: [-0.4, -0.65], mb: [[5, 2, 0.8], [5, 2, 0.8]], act: { mouth: 'wobble' } },
     } as unknown as NonNullable<Costume['play']>['faces'],
-    mood: [[0, 'sight'], [1.31, 'startle'], [2.35, 'strict'], [4.1, 'sly'], [5.85, 'nose'], [6.92, 'shut'], [7.08, 'warm'], [7.95, 'sightw']],
-    hands: [[[0, 'half'], [1.3, 'open'], [1.95, 'fist'], [5.85, 'open'], [7.3, 'loose'], [10.7, 'half']], [[0, 'fist']]],
+    mood: [[0, 'warm'], [0.5, 'warm/half'], [0.55, 'sight'], [1.31, 'startle'], [2.35, 'strict'], [4.1, 'sly'], [5.85, 'nose'], [6.92, 'shut'], [7.08, 'sightw'], [7.7, 'sightw/half'], [7.75, 'freeze'], [8.2, 'wobble'], [9.95, 'wobble/half'], [10.0, 'warm']],
+    hands: [[[0, 'half'], [1.3, 'open'], [1.95, 'fist'], [5.85, 'open'], [7.3, 'loose'], [8.1, 'open'], [10.3, 'half']], [[0, 'fist']]],
     own(q: Now) {
       const { t, C, P, F, p } = q, D = discAt(F), M = P.disc;
       const swd = key(t, SWAY) + (t >= 7.6 && t < 10 ? 3.5 * Math.sin((2 * Math.PI * (t - 7.6)) / 2.4) : 0);
@@ -469,11 +492,11 @@ export const astronomerF: Costume = {
       const rot = mul(mul(Array.from(M).slice(0, 9), turned((sw * 180) / Math.PI)), [1 / BIG, 0, 0, 0, 1 / BIG, 0, 0, 0, 1 / BIG]), pos: V3 = [rc[0] + (mc[0] - rc[0]) * Math.cos(sw) - (mc[1] - rc[1]) * Math.sin(sw), rc[1] + (mc[0] - rc[0]) * Math.sin(sw) + (mc[1] - rc[1]) * Math.cos(sw), mc[2]];
       P.disc = mat(rot, pos); P.alid = mat(mul(rot, turned(30)), pos);
       // ---- the robe: one cloth that changes shape over 6 frames, the hem 3 frames behind the shoulders; it blows after the kitten
-      const TALL = [[0, 1], [1.28, 1], [1.48, 0], [7.42, 0], [7.64, 1], [11, 1]], TW = [[0, 0], [2.2, 0], [2.4, 1], [3.92, 1], [4.12, 0], [11, 0]];
+      const TALL = [[0, 0], [0.5, 0], [0.75, 1], [1.28, 1], [1.48, 0], [7.1, 0], [7.3, 1], [7.7, 1], [7.9, 0], [11, 0]], TW = [[0, 0], [2.2, 0], [2.4, 1], [3.92, 1], [4.12, 0], [11, 0]];
       p.rtu = key(t, TALL); p.rth = key(t - 0.1, TALL); p.rwu = key(t, TW); p.rwh = key(t - 0.1, TW);
       const ub = t - 1.4, blow = ub > 0 && ub < 2 ? -30 * Math.exp(-ub * 3.2) * Math.cos(2 * Math.PI * ub * 1.3) : 0;
       p.rs = Math.max(-30, Math.min(30, ((C.rsl ?? 0) - (C.px ?? 0)) * 1.5 + blow)); p.hb = (p.rs ?? 0) * 0.5;
-      const sight = t < 1.37 || t >= 7.5;
+      const sight = (t >= 0.62 && t < 1.37) || (t >= 7.2 && t < 7.8);
       p.tt = sight ? 1 : 0; p.ft = sight ? 0 : 1; p.hv = 1;
       p.pn = win(t, 3.95, 5.85); p.pp = win(t, 2.3, 3.95); p.pf = win(t, 5.85, 6.9);
       // ---- the hood pushed down over her eyes for 4 frames when the kitten lands
