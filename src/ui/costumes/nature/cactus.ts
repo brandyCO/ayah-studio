@@ -2,28 +2,31 @@
 // up at the elbow like a desert saguaro, and the whole of it planted in a pink flowerpot, his short legs out underneath.
 // Two colours: mint green, ribbed and spiny, and pink (the pot, the rim round his face, the flower). Nobody else in the set
 // is stiff: his body never bends, all of him acts with his arms and his face.
-// He wants a hug and the spines have a will of their own: he opens his arms to someone, nobody comes; he looks at his
-// spines, and very carefully hugs himself, and a flower pops up on his head.
+// A yellow balloon drifts down and he wants it, but he is all spines and it only wants to go up. He reaches, freezes a hair
+// from a spine, and with held breath takes it between his bare palms; it squeezes out, bonks the spines on his head and
+// does not burst: a flower pops open under it and holds it up, until it floats away and he waves it goodbye.
 // It arrives by being watered: a flowerpot with a little round cactus in it; a drop falls, it gulps and swells; another,
 // bigger; one too many, it trembles, and he shoots up out of the pot, hops onto his feet, and out pop his arms, one, two.
-import { Lathe, View, fill, mass, oval, poly, tube, type P2, type Tone } from '../../costume3d';
+import { Lathe, View, fill, leaf, mass, oval, poly, soften, tube, type P2, type Tone } from '../../costume3d';
 import { headShade } from '../common';
 import { mat, place, type V3 } from '../../rig/skeleton';
 import { HEAD, deepLathe, type Art, type Costume, type Move, type Now, type Pose } from '../kit/build';
 import { type Frame, type Stance, type SuitPose } from '../kit/frame';
 import { Hood, legTube, padFoot, woolCuff, openTo } from '../kit/parts';
+import { inkArm } from '../kit/stuff';
+import { COSTUME_KIT } from '../../figure';
 
-const MINT: Tone = { c: '#5FD3A2', sh: '#16735A', op: 0.46, hi: '#B4F4D6' }, RIB = '#2E9A78', SPINE = '#FFF8E8';
-const POT: Tone = { c: '#C8215E', sh: '#6A0A2E', op: 0.5, hi: '#F0608E' }, RIM: Tone = { c: '#E64C84', sh: '#8A1240', op: 0.45, hi: '#FF96BC' };
-const STOCK: Tone = { c: '#1E5A48', sh: '#0A2A20', op: 0.5, hi: '#2E7A62' }, SHOE: Tone = { c: '#8E1446', sh: '#40061E', op: 0.5, hi: '#C23A6E' };
-const PETAL: Tone = { c: '#FF5C9A', sh: '#A3124E', op: 0.45, hi: '#FFC2DA' }, HEART = '#FFD23F', SOIL = '#4A2A1A';
-const PAPER = '#F2A9CF', WATER: Tone = { c: '#7FD4F7', sh: '#2C7FC0', op: 0.45, hi: '#E9FBFF' };
+const LINE = '#0B3B2E', MINT: Tone = { c: '#5FD3A2', sh: '#16735A', op: 0.46, hi: '#B4F4D6', ink: LINE, inkW: 1.4 }, RIB = '#2E9A78', SPINE = '#FFF8E8';
+const POT: Tone = { c: '#C8215E', sh: '#6A0A2E', op: 0.5, hi: '#F0608E', ink: '#43061F', inkW: 1.5 }, RIM: Tone = { c: '#E64C84', sh: '#8A1240', op: 0.45, hi: '#FF96BC', ink: '#43061F', inkW: 1.5 };
+const STOCK: Tone = { c: '#1E5A48', sh: '#0A2A20', op: 0.5, hi: '#2E7A62', ink: '#06201A' }, SHOE: Tone = { c: '#8E1446', sh: '#40061E', op: 0.5, hi: '#C23A6E', ink: '#30041A', inkW: 1.5 };
+const PETAL: Tone = { c: '#FF5C9A', sh: '#A3124E', op: 0.45, hi: '#FFC2DA', ink: '#6A0A30', inkW: 1.2 }, HEART = '#FFD23F', SOIL = '#4A2A1A';
+const PAPER = '#F2A9CF', WATER: Tone = { c: '#7FD4F7', sh: '#2C7FC0', op: 0.45, hi: '#E9FBFF', ink: '#1A4E80', inkW: 1.3 };
 
 /** The top of the column, round his face: a round dome, then straight down. */
 const SHELL = new Lathe([[-114, 0, 0, 0, -4], [-110, 28, 26, 0, -4], [-98, 48, 45, 0, -3], [-78, 62, 58, 0, -2], [-50, 69, 64, 0, -1], [-10, 72, 67, 0, 0], [30, 72, 67, 0, 1], [62, 71, 66, 0, 2], [84, 71, 66, 0, 2], [104, 70, 65, 0, 2]]);
 const HOOD = new Hood({ shell: SHELL, tone: MINT, open: [52, 53, 6], rim: [59, 60, 5], rimTone: RIM, lining: '#0E4A38', well: '#14604A', sh: [-22, -10] });
 /** The rest of the column, straight down into the pot. */
-const COL = new Lathe([[48, 64, 60], [60, 71, 66], [124, 71, 66], [132, 64, 60]]);
+const COL = new Lathe([[48, 64, 60], [60, 71, 66], [108, 71, 66], [114, 64, 60]]);
 /** The pot: a thick rim, then sides that narrow to the bottom. */
 /** The pot's rim alone: drawn again over his hood's lower edge, so the hood always tucks into the pot. */
 const RIML = new Lathe([[106, 82, 76], [110, 86, 80], [124, 86, 80], [128, 78, 72]]);
@@ -33,7 +36,7 @@ const TRUNKV: V3 = [0, 176, 0];
 /** How he stands: square, stiff, his arms bent up like a saguaro's (one higher), head tipped, smiling at you. */
 const STANCE: Stance<SuitPose> = { deg: -20, kid: false, pose: {
   still: true, xp: 'happy', post: { hip: 2, chest: -2, hips: -0.03, shoulders: 0.04 },
-  arms: [{ s: [-64, 72, 0], e: [-124, 88, 8], h: [-130, 26, 16], hand: 'palm' }, { s: [64, 70, 0], e: [122, 62, -6], h: [128, -2, 4], hand: 'palm' }],
+  arms: [{ s: [-66, 76, -10], e: [-124, 88, 8], h: [-130, 26, 16], hand: 'palm' }, { s: [66, 74, -10], e: [122, 62, -6], h: [128, -2, 4], hand: 'palm' }],
   legs: [[[-20, 150, 2], [-24, 176, 6], [-26, 199, 4]], [[20, 150, 0], [26, 176, 8], [30, 199, 4]]], feet: [{ yaw: -12 }, { yaw: 22 }],
   head: { x: 0, turn: -8, tilt: 8, gaze: [0, -0.2] },
 } };
@@ -44,28 +47,47 @@ function tuft(x: number, y: number, a: number, s = 1): string {
 }
 const spines = (d: string, w = 2.2) => `<path d="${d}" stroke="${SPINE}" stroke-width="${w}" stroke-linecap="round" fill="none"/>`;
 /** Ribs on a lathe as seen: grooves running down it, with spine tufts along them; and tufts poking out of its edges. */
-function ribbed(L: Lathe, v: View, y0: number, y1: number, ths: number[]): string {
+function ribbed(L: Lathe, v: View, y0: number, y1: number, ths: number[], tuftsOnly = false): string {
   let groove = '', lit = '', tf = '';
   for (const th of ths) {
     const pts: P2[] = []; for (let y = y0; y <= y1; y += 6) { const p = L.pt(th, y); if (v.z(p) > 4) pts.push(v.at(p)); }
     if (pts.length < 2) continue;
     groove += `M${pts.map((p) => p.map((n) => n.toFixed(1)).join(',')).join('L')}`;
     lit += `M${pts.map((p) => `${(p[0] + 3.5).toFixed(1)},${p[1].toFixed(1)}`).join('L')}`;
-    for (let y = y0 + 10, j = 0; y < y1 - 4; y += 22, j++) { const p = L.pt(th, y + (Math.round(th) % 2 ? 11 : 0)); if (v.z(p) > 10) { const [x, yy] = v.at(p); tf += tuft(x, yy, -Math.PI / 2 + (th / 90) * 1.2, 0.9); } }
+    for (let y = y0 + 12, j = 0; y < y1 - 4; y += 32, j++) { const p = L.pt(th, y + (Math.round(th) % 2 ? 11 : 0)); if (v.z(p) > 10) { const [x, yy] = v.at(p); tf += tuft(x, yy, -Math.PI / 2 + (th / 90) * 1.2, 1.25); } }
   }
-  return `<path d="${lit}" stroke="${MINT.hi}" stroke-width="3" stroke-opacity=".55" fill="none" stroke-linecap="round"/><path d="${groove}" stroke="${RIB}" stroke-width="3.2" fill="none" stroke-linecap="round"/>` + spines(tf);
+  if (tuftsOnly) return spines(tf, 2.8);
+  return `<path d="${groove}" stroke="${MINT.sh}" stroke-width="11" stroke-opacity=".16" fill="none" stroke-linecap="round"/><path d="${lit}" stroke="${MINT.hi}" stroke-width="4" stroke-opacity=".6" fill="none" stroke-linecap="round"/><path d="${groove}" stroke="${RIB}" stroke-width="3" fill="none" stroke-linecap="round"/>` + spines(tf, 2.8);
+}
+/** The ribs as lobes of their own, each bulging out of the column (so the outline shows them), inked, back to front. */
+function ribLobes(L: Lathe, v: View, y0: number, y1: number, cast: (string | undefined)[] = [], n = 8, bulge = 5): string {
+  const ribs: [number, string][] = [];
+  for (let r = 0; r < n; r++) {
+    const thc = -180 + (r + 0.5) * (360 / n), hw = 180 / n, zc = v.z(L.pt(thc, (y0 + y1) / 2));
+    if (zc < -20) continue;
+    const left: P2[] = [], right: P2[] = [];
+    for (let y = y0; y <= y1 + 0.01; y += 4) {
+      const e = Math.min(1, (y - y0) / 14, (y1 - y) / 10), tp = 0.55 + 0.45 * Math.sqrt(Math.max(0, e));
+      let lo: P2 | null = null, hi: P2 | null = null;
+      for (let j = 0; j <= 8; j++) { const u = j / 8, th = thc + (u - 0.5) * 2 * hw * tp, q = v.at(L.pt(th, y, bulge * Math.sin(Math.PI * u) * tp)); if (v.z(L.pt(th, y)) < -2) continue; if (!lo || q[0] < lo[0]) lo = q; if (!hi || q[0] > hi[0]) hi = q; }
+      if (lo && hi) { left.push(lo); right.push(hi); }
+    }
+    if (left.length < 3) continue;
+    ribs.push([zc, mass([poly([...left, ...right.reverse()])], MINT, { dx: -5, dy: -2, cast })]);
+  }
+  return ribs.sort((a, b) => a[0] - b[0]).map((r) => r[1]).join('');
 }
 /** Tufts poking out past the outline, both sides, so the shape reads as spiny even small. */
-function edgeTufts(L: Lathe, v: View, y0: number, y1: number, step = 22, inset = 2): string {
+function edgeTufts(L: Lathe, v: View, y0: number, y1: number, step = 30, inset = 2): string {
   let d = '';
   for (let y = y0; y <= y1; y += step) for (const s of [-1, 1]) { let best: P2 | null = null; for (let th = -100; th <= 100; th += 4) { const q = v.at(L.pt(th, y)); if (!best || q[0] * s > best[0] * s) best = q; } if (best) d += tuft(best[0] - s * inset, best[1], s > 0 ? -0.35 : Math.PI + 0.35, 1.05); }
   return spines(d, 2.4);
 }
 /** On each arm: three ribs along it and spine tufts on both edges (x 0 the shoulder to 108 the wrist, y across). */
-function armRibs(): string {
+function armRibs(x0 = 4): string {
   let tf = '';
-  for (let x = 12; x < 100; x += 18) { tf += tuft(x, -19, -Math.PI / 2 - 0.3, 1) + tuft(x + 9, 19, Math.PI / 2 + 0.3, 1) + tuft(x + 4, -2, -Math.PI / 2, 0.7); }
-  return `<path d="M4,-9L104,-7M4,7L104,6" stroke="${RIB}" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M4,-6L104,-4" stroke="${MINT.hi}" stroke-width="2.4" stroke-opacity=".5" fill="none"/>` + spines(tf);
+  for (let x = Math.max(16, x0 + 8); x < 100; x += 27) { tf += tuft(x, -19, -Math.PI / 2 - 0.3, 1.3) + tuft(x + 13, 19, Math.PI / 2 + 0.3, 1.3); }
+  return `<path d="M${x0},-9L104,-7M${x0},7L104,6" stroke="${RIB}" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M${x0},-6L104,-4" stroke="${MINT.hi}" stroke-width="2.4" stroke-opacity=".5" fill="none"/>` + spines(tf, 2.8);
 }
 /** The flower: a short stem, six round open petals, a yellow heart with dots. Drawn with its base at (0,0), up. */
 function flowerArt(ox: number, oy: number): string { return `<g transform="translate(${ox} ${oy}) scale(1.5)">${flowerAt()}</g>`; }
@@ -90,21 +112,37 @@ function budArt(): string {
 /** A drop of water, its round end at (0,0). */
 const dropArt = () => mass(['M0,-62C8,-38 21,-24 21,-3A21,21 0 0 1 -21,-3C-21,-24 -8,-38 0,-62Z'], WATER, { dx: -6, dy: -4 }) + fill(poly(oval(-8, -5, 4.5, 8, 14, 20)), '#FFFFFF', ' fill-opacity=".9"');
 
-const GROUND = 208, OPEN = 2.8, LOOP = 8;
+/** The balloon: round, a little egg, a knot, its string hanging down; its middle at (0,0). */
+const BR = 39, BALLOON: Tone = { c: '#FFD23F', sh: '#D98A0A', op: 0.5, hi: '#FFF3B8', ink: '#7A4806', inkW: 1.5 };
+const STRING = `<path d="M0,${BR + 8}C10,${BR + 34} 46,${BR + 46} 62,${BR + 84}" stroke="#7A5A3A" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
+/** With a dent on its right side (`dent`), where a spine almost touches it. */
+const balloonArt = (string = true, dent = false) => (string ? STRING : '')
+  + mass([dent ? 'M0,' + -BR * 1.08 + 'C' + BR * 0.62 + ',' + -BR * 1.08 + ' ' + BR + ',' + -BR * 0.5 + ' ' + BR * 0.98 + ',' + -BR * 0.2 + 'Q' + BR * 0.62 + ',0 ' + BR * 0.98 + ',' + BR * 0.2 + 'C' + BR * 0.95 + ',' + BR * 0.62 + ' ' + BR * 0.5 + ',' + BR * 0.98 + ' 0,' + BR * 0.98 + 'C' + -BR * 0.5 + ',' + BR * 0.98 + ' ' + -BR + ',' + BR * 0.6 + ' ' + -BR + ',0C' + -BR + ',' + -BR * 0.5 + ' ' + -BR * 0.62 + ',' + -BR * 1.08 + ' 0,' + -BR * 1.08 + 'Z' : 'M0,' + -BR * 1.08 + 'C' + BR * 0.62 + ',' + -BR * 1.08 + ' ' + BR + ',' + -BR * 0.5 + ' ' + BR + ',0C' + BR + ',' + BR * 0.6 + ' ' + BR * 0.5 + ',' + BR * 0.98 + ' 0,' + BR * 0.98 + 'C' + -BR * 0.5 + ',' + BR * 0.98 + ' ' + -BR + ',' + BR * 0.6 + ' ' + -BR + ',0C' + -BR + ',' + -BR * 0.5 + ' ' + -BR * 0.62 + ',' + -BR * 1.08 + ' 0,' + -BR * 1.08 + 'Z', `M-7,${BR * 0.96}L7,${BR * 0.96}L4,${BR + 8}L-4,${BR + 8}Z`], BALLOON, { dx: -10, dy: -8 })
+  + fill(poly(oval(-BR * 0.42, -BR * 0.5, 9, 14, 16, 30)), '#FFFFFF', ' fill-opacity=".85"') + fill(poly(oval(-BR * 0.12, -BR * 0.86, 3.5, 3.5, 10)), '#FFFFFF', ' fill-opacity=".8"');
+
+const GROUND = 208, OPEN = 2.8, LOOP = 9.5;
 /** The watering: when each drop lands, and how big he is after it (the last is one too many). */
 const DROPS: [number, number][] = [[0.42, 0.78], [0.84, 1.06], [1.16, 1.34]], FALL = 0.26, SMALL = 0.52;
 /** He shoots up inside the pot, takes it along onto his feet, lands. SUNK: how far the pot stands lower without his legs. */
 const SHOOT = 1.44, HOP = 1.6, LAND = 1.86, ARM = [1.98, 2.26], SUNK = 18, BEADS: [number, number][] = [[-190, -190], [-80, -300], [88, -280], [200, -170]];
-/** The round: he sees someone and opens his arms wide (come here!), waits, pumps them; nobody comes. His arms sink; he looks
- * at his spines: oh. Then, very carefully, he hugs himself (two little ouches on the way), squeezes, rocks, and a flower
- * pops up on his head. He looks up at it, delighted; lets go; it ducks back in. */
-const T = { spot: 0.3, offer: 0.6, pump: 1.35, droop: 2.3, look: 2.8, reach: 3.4, ouch1: 3.82, ouch2: 4.3, hold: 4.62, pop: 5.3, joy: 5.6, free: 6.5, duck: 7.25, back: 7.3 };
-/** His arms at rest (the stance's angles). */
-const R = { a0: 166.19250641437773, b0: 262.04463815838415, a1: -5.735238473368593, b1: 271.99228668652677 };
-const OFFER: Pose = { px: 6, py: -4, roll: 2, bend: 3, hp: -4, hr: 4, heel0: 14, heel1: 14, a0: 198, b0: 212, a1: -18, b1: -32 };
-const DROOP: Pose = { px: 0, py: 2, roll: -1, bend: 1, hp: 12, hr: -6, heel0: 0, heel1: 0, a0: 116, b0: 146, a1: 64, b1: 34, tall: 0.98 };
-const LOOK: Pose = { hp: 14, hr: -12, a0: 166, b0: 178, a1: 62, b1: 36 };
-const HUG: Pose = { px: 0, py: 0, roll: 0, bend: -1, hp: 4, hr: 6, a0: 28, b0: -14, a1: 152, b1: -166, tall: 1 };
+/** The round (see the top): it peeks in and drifts down; two little hops; he reaches; a hair from a spine, stiff; slowly his
+ * palms bring it in front of his chest; held breath; it squeezes out, up, bonk on his head; the flower holds it; hops of joy; its
+ * string is caught on a spine, it pulls, hesitates, slips free and floats away; he droops; it peeks in again from above. */
+const T = { spot: 0.1, hop: [0.32, 0.66], reach: 1.0, freeze: 1.58, close: 2.42, caught: 3.12, slip: 4.15, bonk: 4.75, rest: 4.95, joy: [5.3, 5.66], strain: 6.2, doubt: 6.72, away: 6.96, droop: 7.2, back: 7.55, nudge: 8.0, perk: 8.45, gust: 9.0, duck: 9.08 };
+const R = { a0: 170.10332344549607, b0: 262.04463815838415, a1: -10.781276131512014, b1: 271.99228668652677 };
+const REACH: Pose = { py: -6, tall: 1.06, roll: 16, bend: 14, bend2: 8, px: 10, y0: -16, heel0: 30, heel1: 0, hp: -12, hr: 10, a0: 206, b0: 252, a1: -26, b1: 290 };
+const FREEZE: Pose = { py: 3, tall: 0.97, y0: 0, bend: 6, bend2: 4, px: 4, hp: -14, hr: 6, roll: -3, heel0: 4, heel1: 4, a0: 194, b0: 238, a1: -14, b1: 302 };
+/** In front of his chest, just under his chin, between his palms, elbows wide. */
+const CATCH: Pose = { py: 8, tall: 0.9, press: 0.04, hp: 4, hr: -8, roll: -4, bend: -4, px: -4, heel0: 0, heel1: 0, a0: 160, b0: 312, a1: 0, b1: 262 };
+const APART: Pose = { py: -6, bend: 0, bend2: 0, press: 0, roll: 0, px: 0, hp: -20, hr: 0, heel0: 0, heel1: 0, a0: 214, b0: 262, a1: -34, b1: 278 };
+const DROOP: Pose = { py: 10, tall: 0.88, press: 0.03, bend: 1, bend2: 1, roll: 13, hp: 14, hr: 8, a0: 172, b0: 100, a1: -2, b1: 462 };
+/** A little hop: down, up and off the floor (the pot tips), down again, settle. */
+const hop = (at: number, h: number, roll: number): Move[] => [
+  { at, in: 0.08, feel: 'soft', to: { tall: 0.93, py: 4 } },
+  { at: at + 0.08, in: 0.13, feel: 'soft', to: { up: h, tall: 1.06, py: -2, roll } },
+  { at: at + 0.21, in: 0.12, feel: 'soft', to: { up: 0, tall: 0.92, py: 5, roll: -roll * 0.4 } },
+  { at: at + 0.33, in: 0.18, feel: 'soft', to: { tall: 1, py: 0, roll: 0 } },
+];
 const beats: Move[] = [
   // (the opening: out of sight in the pot; up he shoots, long and thin; the pot comes along and he lands on his feet; out
   // pops one arm, then the other)
@@ -119,32 +157,43 @@ const beats: Move[] = [
   { at: ARM[1], in: 0.16, feel: 'pop', to: { a1: R.a1, b1: R.b1, px: -3, roll: -3 } },
   { at: 2.48, in: 0.3, feel: 'soft', to: { px: 0, roll: 0, hr: 0 } },
   // (the round)
-  { at: OPEN + T.spot, in: 0.2, feel: 'soft', to: { hr: -4, hp: -2 } },
-  { at: OPEN + T.offer, in: 0.32, feel: 'soft', to: OFFER, lag: { a0: 0.03, a1: 0.05, b0: 0.06, b1: 0.08 } },
-  { at: OPEN + T.pump, in: 0.14, feel: 'soft', to: { b0: 224, b1: -44, py: -6 } },
-  { at: OPEN + T.pump + 0.16, in: 0.16, feel: 'soft', to: { b0: 212, b1: -32, py: -3 } },
-  { at: OPEN + T.pump + 0.34, in: 0.14, feel: 'soft', to: { b0: 226, b1: -46, py: -6 } },
-  { at: OPEN + T.pump + 0.5, in: 0.2, feel: 'soft', to: { b0: 214, b1: -34, py: -4 } },
-  { at: OPEN + T.droop, in: 0.6, feel: 'soft', to: DROOP, lag: { b0: 0.08, b1: 0.1 } },
-  { at: OPEN + T.look, in: 0.35, feel: 'soft', to: LOOK },
-  // (very carefully: halfway, a spine pricks, a little pull back, then on; again)
-  { at: OPEN + T.reach, in: 0.42, feel: 'soft', to: { a0: 28, b0: -14, hp: 4, hr: 2, bend: -1 } },
-  { at: OPEN + T.ouch1, in: 0.07, feel: 'soft', to: { a0: 40, b0: -2, py: -3, hr: -5 } },
-  { at: OPEN + T.ouch1 + 0.16, in: 0.24, feel: 'soft', to: { a0: 28, b0: -14, py: 0, hr: 2 } },
-  { at: OPEN + T.ouch1 + 0.2, in: 0.34, feel: 'soft', to: { a1: 146, b1: -170 } },
-  { at: OPEN + T.ouch2 + 0.08, in: 0.07, feel: 'soft', to: { a1: 132, b1: -178, py: -3, hr: 6 } },
-  { at: OPEN + T.ouch2 + 0.22, in: 0.26, feel: 'soft', to: HUG },
-  // (he squeezes and rocks)
-  { at: OPEN + T.hold, in: 0.25, feel: 'soft', to: { tall: 0.97, py: 2, hr: 10, roll: 2, px: 3 } },
-  { at: OPEN + T.hold + 0.3, in: 0.3, feel: 'soft', to: { tall: 0.97, hr: -8, roll: -2, px: -3 } },
-  { at: OPEN + T.pop, in: 0.08, feel: 'soft', to: { tall: 1.04, py: -8, hr: 0, roll: 0, px: 0, hp: -8 } },
-  { at: OPEN + T.pop + 0.12, in: 0.18, feel: 'soft', to: { tall: 0.98, py: 2 } },
-  { at: OPEN + T.joy, in: 0.16, feel: 'soft', to: { py: -6, hr: 6 } },
-  { at: OPEN + T.joy + 0.2, in: 0.16, feel: 'soft', to: { py: 1, hr: -4 } },
-  { at: OPEN + T.joy + 0.4, in: 0.16, feel: 'soft', to: { py: -5, hr: 5 } },
-  { at: OPEN + T.joy + 0.6, in: 0.2, feel: 'soft', to: { py: 0, hr: 0 } },
-  { at: OPEN + T.free, in: 0.55, feel: 'soft', to: { a0: R.a0, b0: R.b0, a1: R.a1, b1: R.b1, hp: -8, hr: 4 }, lag: { a1: 0.06 } },
-  { at: OPEN + T.back, in: 0.5, feel: 'soft', to: 'rest' },
+  { at: OPEN + T.spot, in: 0.25, feel: 'soft', to: { hr: -8, hp: -10 } },
+  ...hop(OPEN + T.hop[0], 14, -3), ...hop(OPEN + T.hop[1], 16, 3),
+  { at: OPEN + T.reach, in: 0.34, feel: 'soft', to: REACH, lag: { a0: 0.03, a1: 0.05, b0: 0.06, b1: 0.08 } },
+  // (a hair from a spine: stiff, a tremble)
+  { at: OPEN + T.freeze, in: 0.07, feel: 'soft', to: FREEZE },
+  { at: OPEN + T.freeze + 0.3, in: 0.12, feel: 'soft', to: { px: 1.5 } }, { at: OPEN + T.freeze + 0.42, in: 0.12, feel: 'soft', to: { px: -1.5 } },
+  { at: OPEN + T.freeze + 0.54, in: 0.12, feel: 'soft', to: { px: 1.5 } }, { at: OPEN + T.freeze + 0.66, in: 0.14, feel: 'soft', to: { px: 0 } },
+  // (very slowly the palms bring it in front of him)
+  { at: OPEN + T.close, in: 0.7, feel: 'soft', to: CATCH, lag: { b0: 0.06, b1: 0.06 } },
+  // (held breath: on his toes, trembling)
+  { at: OPEN + T.caught, in: 0.1, feel: 'soft', to: { tall: 0.86, py: 11, heel0: 8, heel1: 8 } },
+  ...[0, 1, 2, 3, 4, 5].map((j): Move => ({ at: OPEN + T.caught + 0.12 + j * 0.13, in: 0.12, feel: 'soft', to: { px: j % 2 ? -1.2 : 1.2, roll: j % 2 ? -0.8 : 0.8 } })),
+  { at: OPEN + T.caught + 0.9, in: 0.12, feel: 'soft', to: { px: 0, roll: 0 } },
+  // (it squeezes out upwards: his hands spring apart)
+  { at: OPEN + T.slip, in: 0.08, feel: 'soft', to: APART },
+  // (bonk: squashed from the top, then up)
+  { at: OPEN + T.bonk, in: 0.06, feel: 'soft', to: { tall: 0.88, py: 9, hp: -6 } },
+  { at: OPEN + T.bonk + 0.06, in: 0.2, feel: 'soft', to: { tall: 1.04, py: -3, hp: -14 } },
+  { at: OPEN + T.bonk + 0.26, in: 0.2, feel: 'soft', to: { tall: 1, py: 0 } },
+  { at: OPEN + T.rest + 0.1, in: 0.4, feel: 'soft', to: { a0: R.a0, b0: R.b0, a1: R.a1, b1: R.b1, hp: -16, hr: 2 } },
+  ...hop(OPEN + T.joy[0], 12, -4), ...hop(OPEN + T.joy[1], 14, 4),
+  // (it pulls at its string: he leans after it; it wavers; off it goes, a little wave)
+  { at: OPEN + T.strain, in: 0.3, feel: 'soft', to: { hp: -24, py: -8, tall: 1.14, bend: 12, bend2: 10, roll: 6, heel0: 22, heel1: 22, a0: 140, b0: 352, a1: 40, b1: 188 } },
+  ...[0, 1].map((j): Move => ({ at: OPEN + T.strain + 0.3 + j * 0.1, in: 0.1, feel: 'soft', to: { tall: j ? 1.14 : 1.11, px: j ? 3 : 1 } })),
+  // (the string slips off its spine: he snaps back, wobbling)
+  { at: OPEN + T.doubt, in: 0.07, feel: 'soft', to: { tall: 0.88, py: 8, bend: -8, bend2: -6, roll: -5, px: -3, hp: -6, heel0: 0, heel1: 0 } },
+  { at: OPEN + T.doubt + 0.07, in: 0.12, feel: 'soft', to: { tall: 1.06, py: -3, bend: 4, bend2: 3, roll: 3, px: 1 } },
+  { at: OPEN + T.away, in: 0.18, feel: 'soft', to: { tall: 1, py: 0, bend: 0, bend2: 0, roll: 0, px: 0, hp: -22, hr: 8, a0: R.a0, b0: R.b0, a1: -22, b1: 224 } },
+  // (gone: he wilts over his pot's rim, his flower with him)
+  { at: OPEN + T.droop, in: 0.5, feel: 'soft', to: DROOP, lag: { b0: 0.08, b1: 0.1, hr: 0.08 } },
+  // (it comes back by itself and nudges him; slowly he looks up; then joy, hands clasped at his cheek)
+  { at: OPEN + T.nudge, in: 0.08, feel: 'soft', to: { py: 13, tall: 0.86 } },
+  { at: OPEN + T.nudge + 0.08, in: 0.12, feel: 'soft', to: { py: 10, tall: 0.88 } },
+  { at: OPEN + T.nudge + 0.12, in: 0.4, feel: 'soft', to: { hr: 4, hp: -20, roll: 4, bend: 2, py: 8, b1: 370, b0: 170 } },
+  { at: OPEN + T.perk, in: 0.26, feel: 'soft', to: { py: -2, tall: 1.06, roll: 0, bend: 0, bend2: 0, press: 0, hp: -8, hr: -6, a0: 158, b0: 338, a1: 44, b1: 214 } },
+  { at: OPEN + T.perk + 0.26, in: 0.14, feel: 'soft', to: { tall: 1.0, py: 0 } },
+  { at: OPEN + T.gust - 0.12, in: 0.36, feel: 'soft', to: 'rest' },
 ];
 const ease = (x: number) => { const u = Math.min(1, Math.max(0, x)); return u * u * (3 - 2 * u); };
 /** A spring from 0 that overshoots and settles at 1. */
@@ -171,23 +220,60 @@ function watered({ t, p, P, F }: Now): void {
 /** The motes the flower puffs out: sideways, up. */
 const MOTES: [number, number][] = [[-40, -70], [30, -90], [-12, -110], [46, -60], [-50, -40]];
 
+/** The balloon's way (see the round): which drawing (`bm` 1 loose string, 2 dented, 3 string pulled tight to a spine on his
+ * head, drawn on its own: `tether`), where, how turned and squashed. */
+function balloonAt({ t, P, F, p }: Now, L: number, inLoop: boolean, top: V3, up: number): void {
+  const h = [0, 1].map((i) => place(P[`hand${i}`], F.rests[`hand${i}`], F.rests[`hand${i}`])), mid = [(h[0][0] + h[1][0]) / 2, (h[0][1] + h[1][1]) / 2 - 10];
+  const mix = (a: number, b: number, u: number) => a + (b - a) * u, S = [top[0] + 112, top[1] - 150], H = [h[1][0] + 6, h[1][1] - 78], B = [top[0] + 84, top[1] + 92], seat = top[1] - 10 - BR * 0.98 - 74 * up;
+  let x = 0, y = -2000, a = 0, kx = 1, ky = 1, m = 1;
+  if (inLoop) {
+    if (L >= T.back) { const Rb = [top[0] + 62 + 4 * Math.sin(L * 5), top[1] - 40 - 52 * up]; if (L < T.gust) { const u = ease((L - T.back) / (T.nudge - T.back)), nd = L > T.nudge ? Math.sin(Math.min(1, (L - T.nudge) / 0.4) * Math.PI * 2) * (1 - Math.min(1, (L - T.nudge) / 0.4)) : 0; x = mix(top[0] + 70, Rb[0], u) - 22 * Math.max(0, nd); y = mix(top[1] - 520, Rb[1], u) + 10 * Math.max(0, nd); kx = 1 - 0.1 * Math.max(0, nd); ky = 1 + 0.08 * Math.max(0, nd); a = -10 * u + 4 * Math.sin(L * 3) - 10 * Math.max(0, nd); } else { const u = ease((L - T.gust) / (LOOP - T.gust)); x = mix(Rb[0], S[0], u); y = mix(Rb[1], S[1], u) - 30 * Math.sin(u * Math.PI); a = -10 * (1 - u) + 22 * Math.sin(u * Math.PI); } }
+    else if (L < T.freeze) { const u = ease(L / T.freeze); x = mix(S[0], H[0], u) + 18 * Math.sin(L * 3.4) * u * (1 - u); y = mix(S[1], H[1], u); a = 9 * Math.sin(L * 3.4) * u * (1 - u); }
+    else if (L < T.close) { x = H[0] - 2 * Math.sin((L - T.freeze) * 30) * Math.exp(-(L - T.freeze) * 3); y = H[1] - 4 * Math.sin((L - T.freeze) * 5); a = -4; m = 2; }
+    else if (L < T.slip) { const u = ease((L - T.close) / (T.caught - T.close)), sq = L > T.caught ? 0.08 + 0.1 * Math.exp(-(L - T.caught) * 6) * Math.cos((L - T.caught) * 20) : 0; x = mix(H[0], B[0], u) + (L > T.caught ? 1.2 * Math.sin((L - T.caught) * 40) : 0); y = mix(H[1], B[1], u); kx = -(1 - 0.08 * u - sq); ky = 1 + 0.04 * u + sq * 0.8; a = -6 * u; m = 2; }
+    else if (L < T.bonk) { const u = (L - T.slip) / (T.bonk - T.slip), sq = 0.16 * Math.exp(-u * 6); x = mix(B[0], top[0], u) + 30 * Math.sin(u * Math.PI); y = mix(B[1], top[1] - 6 - BR * 0.98, u) - 150 * Math.sin(u * Math.PI); kx = 1 - sq; ky = 1 + sq; a = 12 * Math.sin(u * 6); }
+    else if (L < T.strain) { const u = L - T.bonk, sq = Math.exp(-u * 7) * Math.cos(u * 22); x = top[0]; y = seat - 4 * Math.sin(u * 3); kx = 1 + 0.18 * sq; ky = 1 - 0.2 * sq; a = 3 * Math.sin(u * 2.6); }
+    else if (L < T.doubt) { const u = L - T.strain, pull = ease(u / 0.25); x = top[0] + 30 * pull; y = seat - 34 * pull - 6 * Math.abs(Math.sin(u * 16)) * pull; kx = 1 - 0.07 * pull; ky = 1 + 0.08 * pull; a = 14 * pull; m = 3; }
+    else if (L < T.away) { const u = (L - T.doubt) / (T.away - T.doubt), sq = 0.14 * Math.exp(-u * 4); x = top[0] + 30 + 24 * u; y = seat - 34 - 50 * ease(u); kx = 1 + sq; ky = 1 - sq; a = 14 + 4 * u; }
+    else { const u = L - T.away, sq = 0.12 * Math.exp(-u * 6); x = top[0] + 54 + 140 * u; y = seat - 84 - 560 * u + 120 * u * u; kx = 1 - sq; ky = 1 + sq; a = 6 + 12 * u; }
+  }
+  if (!inLoop && t > OPEN - 0.7) { const u = ease((t - OPEN + 0.7) / 0.7); x = S[0]; y = mix(top[1] - 520, S[1], u); a = 10 * (1 - u); }
+  p.bm = y > -1500 ? m : 0; const c = Math.cos((a * Math.PI) / 180), s = Math.sin((a * Math.PI) / 180);
+  P.balloon = mat([c * kx, -s * ky, 0, s * kx, c * ky, 0, 0, 0, 1], [x, y, 0] as V3);
+  // (the string pulled tight, from its knot to the spine it is caught on)
+  const kn = [x - s * (BR + 8) * ky, y + c * (BR + 8) * ky], A = [top[0] + 22, top[1] + 14], dx = A[0] - kn[0], dy = A[1] - kn[1], len = Math.max(1, Math.hypot(dx, dy)), tc = dy / len, ts = -dx / len;
+  P.tether = mat([tc, -ts * (len / 100), 0, ts, tc * (len / 100), 0, 0, 0, 1], [kn[0], kn[1], 0] as V3);
+}
+
 export const cactus: Costume = {
-  id: 'cactus', who: { body: 1, skin: 4, hair: 0, beard: 0 }, stance: STANCE, heads: [0, 30], swaps: [15], film: { bg: PAPER.slice(1), at: [0, 14], high: 520 },
-  own: (F) => { const [[tx, ty]] = F.inHead([0, -112, 0]); return { trunk: { on: 'pelvis', at: TRUNKV }, flower: { on: 'head', at: [tx, ty, 0] }, pot: { on: 'pelvis', at: TRUNKV }, bud: { on: 'world', at: [0, 0, 0] }, drop: { on: 'world', at: [0, 0, 0] }, ...Object.fromEntries(BEADS.map((_, i) => [`bd${i}`, { on: 'world', at: [0, 0, 0] }])), ...Object.fromEntries(MOTES.map((_, i) => [`mo${i}`, { on: 'world', at: [0, 0, 0] }])) }; },
+  id: 'cactus', who: { body: 1, skin: 4, hair: 0, beard: 0 }, stance: STANCE, heads: [0, 30], swaps: [15], film: { bg: PAPER.slice(1), at: [0, -8], high: 556 },
+  own: (F) => { const [[tx, ty]] = F.inHead([0, -112, 0]); return { trunk: { on: 'pelvis', at: TRUNKV }, flower: { on: 'head', at: [tx, ty, 0] }, pot: { on: 'pelvis', at: TRUNKV }, bud: { on: 'world', at: [0, 0, 0] }, drop: { on: 'world', at: [0, 0, 0] }, balloon: { on: 'world', at: [0, 0, 0] }, tether: { on: 'world', at: [0, 0, 0] }, ...Object.fromEntries(BEADS.map((_, i) => [`bd${i}`, { on: 'world', at: [0, 0, 0] }])), ...Object.fromEntries(MOTES.map((_, i) => [`mo${i}`, { on: 'world', at: [0, 0, 0] }])) }; },
   body(f, F, k) {
     const v = F.view, legs = F.pose.legs, L = legTube([15, 14, 13, 12, 12]), D = legs.map((q) => tube(L.pts(q), L.w, v, 9));
     const foot = (i: 0 | 1) => k.foot(i, padFoot(k, i, SHOE, '#E46A96'));
     // (the column: ribbed and spiny; the pot: soil at its top behind the column, a thick rim, a band of shine)
-    const col = mass([COL.outline(v)], MINT, { dx: -16, dy: -8, cast: [headShade(f, v, F.pose, 4, 12)], over: ribbed(COL, v, 50, 126, [-60, -30, 0, 30, 60]) });
+    const hs = headShade(f, v, F.pose, 4, 12), col = mass([COL.outline(v)], MINT, { dx: -16, dy: -8, cast: [hs] }) + ribLobes(COL, v, 50, 112, [hs]) + ribbed(COL, v, 50, 110, [-67.5, -22.5, 22.5, 67.5], true);
     const soil = fill(poly(oval(v.x([0, 108, 0]), 108, 78, 9, 40)), SOIL);
     const pot = mass([POTL.outline(v)], POT, { dx: -14, dy: -4, over: `<path d="M-62,156Q0,166 62,156" stroke="${POT.hi}" stroke-width="5" stroke-opacity=".5" fill="none" stroke-linecap="round"/>` })
-      + mass([new Lathe([[106, 82, 76], [110, 86, 80], [124, 86, 80], [128, 78, 72]]).outline(v)], RIM, { dx: -8, dy: -4 });
+      + mass([new Lathe([[106, 82, 76], [110, 86, 80], [124, 86, 80], [128, 78, 72]]).outline(v)], RIM, { dx: -8, dy: -4 })
+
+      + [[-40, 140], [-12, 168], [30, 150], [48, 182], [-48, 190], [10, 200], [-24, 222], [40, 214]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.6" fill="#7A0F38" opacity=".45"/>`).join('');
+    const [skinC, skinS] = COSTUME_KIT.skin[f.skin], skin: Tone = { c: skinC, sh: skinS, op: 0.95, ink: '#7E3A2C', inkW: 1.5 };
     const S = (i: 0 | 1) => F.arms[i][0];
-    const socket = (i: 0 | 1) => fill(poly(oval(S(i)[0], S(i)[1], 16, 18, 24)), MINT.sh, ' fill-opacity=".35"');
-    // (each arm twice: behind the column, tucked in, until it pops out; then in front)
-    const arm = (i: 0 | 1, out: 0 | 1): Art[] => {
-      const w = out ? { by: `out${i}`, is: 1 } : { by: `bh${i}`, is: 1 }, wa = { by: `out${i}`, is: out }, and = (a: Art, ww = w): Art => ({ ...a, name: a.name + (out ? '' : 'B'), when: a.when ? { ...a.when, and: ww } : ww });
-      return [...k.hand(i).map((a) => and(a)), and({ ...(k.arm(i, [24, 22, 20], MINT) as Art) }, wa), and(k.onArm(i, armRibs(), [0, -28, 112, 56]) as Art, wa), and(woolCuff(k, i, MINT, { open: openTo(k, i), c: 21, points: 6, tip: 6 }) as Art)];
+    // (where an arm grows out of the column's side: a small crease)
+    const socket = (i: 0 | 1) => { const [x, y] = S(i), q = i ? -1 : 1; return fill(leaf(soften([[x + q * 2, y - 18], [x + q * 9, y - 4], [x + q * 4, y + 12]], 8), 2.6), LINE, ' fill-opacity=".7"') + fill(poly(oval(x + q * 6, y, 9, 16, 20)), MINT.sh, ' fill-opacity=".22"'); };
+    // (each arm: whole, behind the column (it grows out of the side); over the column only from a third of the way out,
+    // or whole when it crosses the body; the hand and the cuff always in front)
+    const W: [number, number, number] = [24, 22, 20], box: [number, number, number, number] = [0, -28, 112, 56];
+    const sleeve = (i: 0 | 1, tag: string, by: string, from?: number): Art[] => [
+      ...inkArm(k, i, W, MINT, { name: `${tag}ink${i}`, when: { by, is: 1 }, from }) as Art[],
+      k.arm(i, W, MINT, { name: `${tag}arm${i}`, when: { by, is: 1 }, from }) as Art,
+      k.onArm(i, armRibs(from ? 36 : 4), box, { name: `${tag}rib${i}`, when: { by, is: 1 } }) as Art,
+    ];
+    const arm = (i: 0 | 1, front: 0 | 1): Art[] => {
+      if (!front) return sleeve(i, 'b', `bk${i}`);
+      const w = { by: `out${i}`, is: 1 }, and = (a: Art): Art => ({ ...a, when: a.when ? { ...a.when, and: w } : w });
+      return [...sleeve(i, 'p', `fp${i}`, 0.34), ...sleeve(i, 'c', `fc${i}`), ...k.hand(i, { tone: skin }).map(and), and(woolCuff(k, i, MINT, { open: openTo(k, i), c: 21, points: 6, tip: 6 }) as Art)];
     };
     return [
       ...k.floor({ rx: 80, tint: '#7A2A52' }),
@@ -199,10 +285,18 @@ export const cactus: Costume = {
       { name: 'col', svg: col + edgeTufts(COL, v, 66, 120), deep: deepLathe(COL, v), on: 'trunk', cell: 8 },
       { name: 'pot', svg: pot, deep: deepLathe(POTL, v), on: 'pot', plain: true, cell: 8 },
       HEAD,
-      { name: 'rim', svg: mass([RIML.outline(v)], POT, { dx: -14, dy: -4 }), deep: deepLathe(RIML, v), on: 'pot', plain: true, cell: 8 },
+      { name: 'potOver', svg: pot, on: 'pot', plain: true, cell: 8 },
+      { name: 'rim', svg: `<path d="M-84,108C-80,96 -64,93 -50,97C-30,92 -14,96 0,94C16,96 32,92 50,97C64,93 80,96 84,108Z" fill="#5A3322" stroke="#2A140C" stroke-width="1.4"/><path d="M-70,100C-52,97 -36,99 -22,97" stroke="#7A4C34" stroke-width="2" fill="none" stroke-linecap="round"/>`
+        + [[-62, 100, 3.6], [-40, 99, 2.6], [-8, 98, 3], [26, 99, 2.4], [58, 100, 3.4], [44, 97, 2]].map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="${r * 1.4}" ry="${r}" fill="#9C7C64" stroke="#2A140C" stroke-width="1"/>`).join('')
+        + mass([RIML.outline(v)], POT, { dx: -14, dy: -4 })
+        + [[-50, 140], [-14, 152], [32, 138], [46, 160], [-40, 162], [10, 166], [-24, 132], [0, 144], [56, 146]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.8" fill="#6E0B32" opacity=".5"/>`).join(''), deep: deepLathe(RIML, v), on: 'pot', plain: true, cell: 8 },
       { name: 'sock0', svg: socket(0), on: 'chest', cell: 10, when: { by: 'out0', is: 1 } }, { name: 'sock1', svg: socket(1), on: 'chest', cell: 10, when: { by: 'out1', is: 1 } },
+      { name: 'balloon', svg: balloonArt(), on: 'balloon', placed: true, plain: true, cell: 6, box: [-BR - 14, -BR - 14, 2 * BR + 90, 2 * BR + 120], when: { by: 'bm', is: 1 } },
+      { name: 'balloonDent', svg: balloonArt(true, true), on: 'balloon', placed: true, plain: true, cell: 6, box: [-BR - 14, -BR - 14, 2 * BR + 90, 2 * BR + 120], when: { by: 'bm', is: 2 } },
+      { name: 'balloonTaut', svg: balloonArt(false), on: 'balloon', placed: true, plain: true, cell: 6, box: [-BR - 14, -BR - 14, 2 * BR + 90, 2 * BR + 120], when: { by: 'bm', is: 3 } },
       ...arm(0, 1), ...arm(1, 1),
       { name: 'flower', svg: flowerArt(F.own.flower.at[0], F.own.flower.at[1]), on: 'flower', placed: true, cell: 6, box: [F.own.flower.at[0] - 60, F.own.flower.at[1] - 104, 120, 110], when: { by: 'bloom', is: 1 } },
+      { name: 'tether', svg: '<path d="M0,0L0,100" stroke="#7A5A3A" stroke-width="5" fill="none" stroke-linecap="round"/>', on: 'tether', placed: true, plain: true, cell: 10, box: [-6, -4, 12, 104], when: { by: 'bm', is: 3 } },
       ...MOTES.map((_, i): Art => ({ name: `mo${i}`, svg: fill(poly(oval(0, 0, 3.4, 3.4, 12)), HEART), on: `mo${i}`, placed: true, cell: 4, box: [-6, -6, 12, 12], when: { by: `mo${i}On`, is: 1 } })),
       // (the water: one drop used three times, and what splashes)
       { name: 'drop', svg: dropArt(), on: 'drop', placed: true, plain: true, cell: 8, box: [-26, -68, 52, 92], when: { by: 'dropOn', is: 1 } },
@@ -210,23 +304,27 @@ export const cactus: Costume = {
     ];
   },
   head(f, v) {
-    const on = ribbed(SHELL, v, -96, 100, [-56, -28, 28, 56]) + edgeTufts(SHELL, v, -84, 98, 24, 9);
+    const on = ribLobes(SHELL, v, -104, 104) + ribbed(SHELL, v, -96, 100, [-67.5, -22.5, 22.5, 67.5], true) + edgeTufts(SHELL, v, -84, 98, 32, 9);
     const [well, face, hood] = HOOD.pieces(f, v, { on, cast: [headShade(f, v, { still: true, arms: [{}, {}] } as never, 4, 12)] });
     // (a tuft of spines on top)
     const [x, y] = v.at([0, -112, 0]);
+    const fshade = { name: 'flowerShade', svg: `<ellipse cx="${x + 8}" cy="${y + 9}" rx="22" ry="8" fill="#0B3B2E" opacity=".22"/>`, on: 'head', deep: () => v.z([0, -112, 0]) + 18, cell: 12, when: { by: 'bloom', is: 1 } };
     const top = { name: 'topTuft', svg: spines(tuft(x - 6, y + 2, -Math.PI / 2 - 0.4, 1.3) + tuft(x + 8, y + 3, -Math.PI / 2 + 0.4, 1.3), 2.6), on: 'head', deep: () => v.z([0, -112, 0]) + 20, cell: 12 };
-    return [well, face, hood, top];
+    return [well, face, hood, fshade, top];
   },
   play: {
     open: OPEN, loop: LOOP, beats, lag: { hp: 0.04, hr: 0.03, roll: 0.03 },
     faces: {
-      pop: { xp: 'wow', gaze: [0, -0.3], act: { mouth: 'oh' } }, hi: { xp: 'happy', gaze: [0.2, -0.2] }, spot: { xp: 'excited', gaze: [0.7, -0.1], act: { mouth: 'cheer' } },
-      wait: { xp: 'happy', gaze: [0.6, 0], act: { mouth: 'smile' } }, alone: { xp: 'wow', gaze: [0.5, 0.3], act: { mouth: 'worry' } }, oh: { xp: 'wow', gaze: [-0.8, 0.6], act: { mouth: 'oh' } },
-      care: { xp: 'happy', gaze: [0, 0.7], act: { mouth: 'grit' } }, snug: { xp: 'peace', gaze: [0, 0], act: { mouth: 'smile' } }, up: { xp: 'wow', gaze: [0, -0.95], act: { mouth: 'gasp' } },
-      joy: { xp: 'happy', gaze: [0, -0.8], act: { mouth: 'cheer' } },
+      pop: { xp: 'wow', gaze: [0, -0.3], act: { mouth: 'oh' } }, hi: { xp: 'happy', gaze: [0.2, -0.2] },
+      spot: { xp: 'excited', gaze: [-0.7, -0.8], act: { mouth: 'cheer' } }, want: { xp: 'happy', gaze: [0.4, -0.7], act: { mouth: 'smile' } },
+      stiff: { xp: 'wow', gaze: [0.7, -0.5], act: { mouth: 'oh' } }, hush: { xp: 'wow', gaze: [0.95, -0.1], act: { mouth: 'blow', low: [0.45, 0.45] } },
+      up: { xp: 'wow', gaze: [0, -0.95], act: { mouth: 'gasp' } }, wince: { xp: 'peace', gaze: [0, 0], act: { mouth: 'grit' } },
+      joy: { xp: 'happy', gaze: [0, -0.95], act: { mouth: 'cheer' } }, pull: { xp: 'wow', gaze: [0.2, -0.95], act: { mouth: 'worry' } },
+      bye: { xp: 'happy', gaze: [0.6, -0.9], act: { mouth: 'smile' } }, alone: { xp: 'kind', gaze: [0.5, -0.6], act: { mouth: 'pout' } },
+      hope: { xp: 'wow', gaze: [-0.6, -0.8], act: { mouth: 'part' } },
     },
-    mood: [[0, 'pop'], [ARM[1] + 0.02, 'hi'], [OPEN + T.spot + 0.01, 'spot'], [OPEN + T.pump + 0.6, 'wait'], [OPEN + T.droop + 0.01, 'alone'], [OPEN + T.look + 0.01, 'oh'], [OPEN + T.reach + 0.01, 'care'], [OPEN + T.hold + 0.01, 'snug'], [OPEN + T.pop + 0.01, 'up'], [OPEN + T.joy + 0.01, 'joy'], [OPEN + T.back + 0.21, 'hi']],
-    hands: [[[0, 'open'], [OPEN + T.droop, 'half'], [OPEN + T.reach + 0.3, 'flat'], [OPEN + T.free, 'open']], [[0, 'open'], [OPEN + T.droop, 'half'], [OPEN + T.reach + 0.3, 'flat'], [OPEN + T.free, 'open']]],
+    mood: [[0, 'pop'], [ARM[1] + 0.02, 'hi'], [OPEN + T.spot + 0.01, 'spot'], [OPEN + T.reach + 0.1, 'want'], [OPEN + T.freeze + 0.01, 'stiff'], [OPEN + T.caught - 0.1, 'hush'], [OPEN + T.slip + 0.01, 'up'], [OPEN + T.bonk + 0.01, 'wince'], [OPEN + T.bonk + 0.4, 'joy'], [OPEN + T.strain + 0.05, 'pull'], [OPEN + T.away + 0.08, 'bye'], [OPEN + T.droop + 0.05, 'alone'], [OPEN + T.nudge + 0.1, 'hope'], [OPEN + T.perk + 0.05, 'joy'], [OPEN + T.gust + 0.05, 'hi']],
+    hands: [[[0, 'open'], [OPEN + T.close, 'fist'], [OPEN + T.slip, 'open'], [OPEN + T.strain, 'fist'], [OPEN + T.doubt + 0.1, 'open'], [OPEN + T.droop, 'loose'], [OPEN + T.perk, 'flat'], [OPEN + T.gust, 'open']], [[0, 'open'], [OPEN + T.close, 'flat'], [OPEN + T.slip, 'open'], [OPEN + T.strain, 'fist'], [OPEN + T.doubt + 0.1, 'open'], [OPEN + T.away, 'flat'], [OPEN + T.droop, 'loose'], [OPEN + T.perk, 'flat'], [OPEN + T.gust, 'open']]],
     own(q: Now) {
       const { t, p, P, F, C } = q;
       const L = Math.round((((t - OPEN) % LOOP) + LOOP) % LOOP * 1e5) / 1e5, inLoop = t >= OPEN;
@@ -234,15 +332,17 @@ export const cactus: Costume = {
       const rb = ((C.roll ?? 0) * 0.6 * Math.PI) / 180, tl = C.tall ?? 1, kx = 1 / Math.sqrt(tl), rc = Math.cos(rb), rs = Math.sin(rb);
       P.trunk = mat([rc * kx, -rs * tl, 0, rs * kx, rc * tl, 0, 0, 0, 1], place(P.pelvis, F.rests.pelvis, TRUNKV) as V3);
       // (the arms come out of hiding one at a time)
-      for (const i of [0, 1]) { p[`out${i}`] = t > ARM[i] + 0.15 ? 1 : 0; p[`bh${i}`] = t > ARM[i] + 0.11 && !p[`out${i}`] ? 1 : 0; }
+      for (const i of [0, 1]) { p[`out${i}`] = t > ARM[i] + 0.15 ? 1 : 0; p[`bh${i}`] = t > ARM[i] + 0.11 && !p[`out${i}`] ? 1 : 0; const cr = (C[`cr${i}`] ?? 0) > 0.5; p[`bk${i}`] = p[`out${i}`] || p[`bh${i}`] ? 1 : 0; p[`fp${i}`] = p[`out${i}`] && !cr ? 1 : 0; p[`fc${i}`] = p[`out${i}`] && cr ? 1 : 0; }
       watered(q);
       // (the flower: springs up out of his top, wobbling, stays while he is delighted, ducks back in)
-      const up = inLoop ? boing((L - T.pop) / 0.9) * (1 - ease((L - T.duck) / 0.18)) : 0, wob = inLoop && L > T.pop ? Math.sin((L - T.pop) * 11) * Math.exp(-(L - T.pop) * 2.2) * 0.35 : 0;
+      const kick = inLoop && L > T.away - 0.12 && L < T.away + 0.3 ? 0.35 * Math.sin(((L - T.away + 0.12) / 0.42) * Math.PI) : 0;
+      const up = kick + (inLoop ? boing((L - T.bonk - 0.04) / 0.9) * (1 - ease((L - T.duck) / 0.18)) : 0), wil = inLoop ? ease((L - T.droop - 0.1) / 0.45) * (1 - ease((L - T.perk) / 0.3)) : 0, wob = (inLoop && L > T.bonk ? Math.sin((L - T.bonk) * 11) * Math.exp(-(L - T.bonk) * 2.2) * 0.35 : 0) + 1.5 * wil + (inLoop && L > T.gust ? 0.25 * Math.sin(((L - T.gust) / (T.duck + 0.2 - T.gust)) * Math.PI) : 0);
       p.bloom = up > 0.04 ? 1 : 0; const top = place(P.head, F.rests.head, F.own.flower.at), sc = Math.max(0.04, up), wc = Math.cos(wob), ws = Math.sin(wob);
-      P.flower = mat([wc * (0.7 + 0.3 * sc), -ws * sc, 0, ws * (0.7 + 0.3 * sc), wc * sc, 0, 0, 0, 1], top as V3);
+      const dr = sc * (1 - 0.28 * wil); P.flower = mat([wc * (0.7 + 0.3 * sc), -ws * dr, 0, ws * (0.7 + 0.3 * sc), wc * dr, 0, 0, 0, 1], top as V3);
+      balloonAt(q, L, inLoop, top, up);
       // (a puff of pollen as it opens)
       MOTES.forEach(([vx, vy], i) => {
-        const u = L - T.pop - 0.08 - i * 0.03, on = inLoop && u > 0 && u < 0.9; p[`mo${i}On`] = on ? 1 : 0;
+        const u = L - T.bonk - 0.1 - i * 0.03, on = inLoop && u > 0 && u < 0.9; p[`mo${i}On`] = on ? 1 : 0;
         const s = on ? 1 - u / 0.9 : 0.05; P[`mo${i}`] = mat([s, 0, 0, 0, s, 0, 0, 0, 1], [top[0] + vx * Math.max(0, u), top[1] - 30 + vy * Math.max(0, u) + 60 * Math.max(0, u) ** 2, 0] as V3);
       });
     },
