@@ -1,5 +1,7 @@
 # The body under every costume
 
+> **The look and the acting are settled: [costume-bar.md](costume-bar.md), the Kurdish man's film, with the original face.** This page is about joints, and sections 1 to 8 stay true. Section 9 (the bold look) is retired.
+
 How a costume is made from 26 Dec 2026 on. Owner, 25 Dec: "human physics and motion, bones wrists and knees and foot human mechanics, how
 close is it to brawstars characters? Did you study how each bone I'm human body works and used that in design accordingly?" Until then the
 answer was no. Now a costume stands on one body with real joints, and a check fails a broken one.
@@ -12,7 +14,7 @@ a scene (17), low and visited (18). Where the two differ, this page is right.
 |---|---|
 | `suits/plain.ts` | the plain man: walks in, waves, jumps, gives a thumb. **Copy this file.** |
 | `suits/plainWoman.ts` | the same scene on a woman: smaller body, long sleeves, a dress, a scarf |
-| `world/pearldiver5.ts` | **a whole costume film in the drawing the owner picked** (section 9): pushes, falls, lies, leaps, runs on a ball; bare feet, a rope belt, dust, a camera. `pearldiver4.ts` is the same story in the old drawing |
+| `world/pearldiver5.ts` | a whole costume film on this body, **in the retired drawing** (section 9), so only for its moves: pushes, falls, lies, leaps, runs on a ball; bare feet, a rope belt, dust, a camera. `pearldiver4.ts` is the same story in the old drawing |
 
 Another branch gets all of it with `git fetch origin claude/project-thread-u2dha8 && git merge --no-edit FETCH_HEAD`. A merge that asks about a shared file: take
 this branch's side.
@@ -22,7 +24,7 @@ something there? Send it that thread; a costume changes only its own file.
 
 1. [The order](#1-the-order) · 2. [The joints](#2-the-joints-and-what-they-do) · 3. [His body in numbers](#3-his-body-in-numbers) ·
 4. [The parts](#4-the-parts) · 5. [The scene](#5-the-scene) · 6. [The check](#6-the-check) · 7. [The scores](#7-the-scores) ·
-8. [Not proven yet](#8-not-proven-yet) · 9. [The bold look](#9-the-bold-look)
+8. [Not proven yet](#8-not-proven-yet) · 9. [The bold look, retired](#9-the-bold-look-retired)
 
 ---
 
@@ -351,7 +353,10 @@ Under 8: fix it, or name why this body cannot do it yet. Then the thread's lead 
 
 ---
 
-## 9. The bold look
+## 9. The bold look, retired
+
+> **Retired on 26 Dec 2026.** Owner: "the new one is like too much detail... it's not the way that I want it". Make nothing new with it; the bar is [costume-bar.md](costume-bar.md). The code stays.
+> Still right in it: no head is squashed or stretched, and what it says about weight on a phone.
 
 26 Dec, the owner on the pearl diver's film: the movement is alive, the drawing is not yet; mix Duolingo's style with Brawl Stars'. He picked **A** (the man's own face, stronger), and asked for
 it to be as light as Duolingo and to look like one body, "not a bunch of shapes on top of each other". The pearl diver is done in it (`world/pearldiver5*`). On his film: "His head
