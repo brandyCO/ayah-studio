@@ -129,6 +129,14 @@ const CHEEKS: Pose = { ...LICK, a0: 112, b0: 252, w0: 0, hr: -8, hp: 4 };
 const FEEL: Pose = { ...CHEEKS, a0: 90, b0: 150, a1: 66, b1: 36, w1: -60, hy: 10, hp: 12, hr: 4 };
 /** He looks at the pot. */
 const LOOKPOT: Pose = { ...FEEL, hy: -18, hp: 26, hr: -14 };
+/** Up on his feet again, still savouring it: weight on the back leg, the hip out, the front heel up, both hands at his cheeks. */
+const STANDC: Pose = { ...CHEEKS, px: -14, py: -4, roll: -16, bend: -4, bend2: -5, twist: 2, tall: 1.06, press: 0, hr: -14, hy: -6, hp: 0, hh: 0, s0: -6, s1: 6, x0: -22, y0: 0, heel0: 0, x1: 20, y1: 0, heel1: 44 };
+/** The sway of it: the weight rocks over to the front foot, the back heel lifts, the head tilts the other way. */
+const ROCK: Pose = { ...STANDC, px: 12, roll: 17, bend: 3, hr: 16, hy: 6, heel0: 44, heel1: 0, s0: 6, s1: -6 };
+/** Standing, he pats his side for the dipper and looks away from the pot, the weight back on one leg. */
+const PAT: Pose = { ...STANDC, a0: 96, b0: 160, w0: 0, a1: 40, b1: 20, w1: -40, px: -6, roll: 14, hr: 12, hy: 20, hp: -4, heel0: 40, heel1: 0 };
+/** Then a snap of the head to the pot. */
+const SPOT: Pose = { ...PAT, a1: 30, b1: 4, hy: -20, hp: 20, hr: -14, px: -18, roll: -18, heel0: 0, heel1: 44 };
 
 /** The story's clock (the wrapped time the beats use). */
 const OPEN = 0.5, LOOP = 10;
@@ -139,7 +147,8 @@ const beats: Move[] = [
   { at: K.dip, in: 0.14, feel: 'snap', to: DUNK }, { at: K.pull, in: 0.3, feel: 'soft', to: STRETCH }, { at: K.hop, in: 0.12, feel: 'soft', to: HOP }, { at: K.land, in: 0.14, feel: 'soft', to: STRETCH },
   { at: K.snap, in: 0.12, feel: 'snap', to: SPLAT }, { at: K.sit, in: 0.42, feel: 'soft', to: SIT }, { at: K.lick, in: 0.22, feel: 'soft', to: LICK },
   { at: K.lay, in: 0.24, feel: 'soft', to: LAY }, { at: K.cheek, in: 0.26, feel: 'soft', to: CHEEKS },
-  { at: K.feel, in: 0.24, feel: 'soft', to: FEEL }, { at: K.look, in: 0.12, feel: 'snap', to: LOOKPOT },
+  { at: K.rise, in: 0.4, feel: 'soft', to: STANDC }, { at: K.wrap, in: 0.34, feel: 'soft', to: ROCK }, { at: K.sink, in: 0.34, feel: 'soft', to: STANDC },
+  { at: K.feel, in: 0.24, feel: 'soft', to: PAT }, { at: K.look, in: 0.12, feel: 'snap', to: SPOT },
   { at: K.grab, in: 0.26, feel: 'soft', to: GRAB }, { at: K.up, in: 0.4, feel: 'soft', to: 'rest' },
 ];
 const ss = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
@@ -309,9 +318,10 @@ export const honeycomb3: Costume = {
     },
     faces: {
       look: { xp: 'happy', gaze: [0.6, 0.5], act: { mouth: 'smile' } }, sneak: { xp: 'think', gaze: [0.9, 0.7], act: { mouth: 'side' } }, hush: { xp: 'think', gaze: [0, 0], act: { mouth: 'oh' } }, strain: { xp: 'excited', gaze: [-0.2, -0.7], act: { mouth: 'gasp' } }, lick: { xp: 'happy', gaze: [0, 0], act: { mouth: 'oh', lids: { l: [0.7, 0.7], r: [0.7, 0.7], arch: 0.6, shut: true } } },
-      want: { xp: 'excited', gaze: [-0.3, -0.6], act: { mouth: 'oh' } }, splat: { xp: 'wow', gaze: [0.6, 0.3], act: { mouth: 'gasp' } }, feel: { xp: 'happy', gaze: [0.5, -0.9], act: { mouth: 'side' } }, pot: { xp: 'excited', gaze: [-0.9, 1], lid: 0.22, act: { mouth: 'oh' } }, bliss: { xp: 'happy', gaze: [0, 0], act: { mouth: 'smile', lids: { l: [0.7, 0.7], r: [0.7, 0.7], arch: 0.6, shut: true } } },
+      want: { xp: 'excited', gaze: [-0.3, -0.6], act: { mouth: 'oh' } }, splat: { xp: 'wow', gaze: [0.6, 0.3], act: { mouth: 'gasp' } }, feel: { xp: 'happy', gaze: [0.5, -0.9], act: { mouth: 'side' } }, pot: { xp: 'excited', gaze: [-0.9, 1], lid: 0.22, act: { mouth: 'oh' } }, glow: { xp: 'excited', gaze: [0.3, -0.8], act: { mouth: 'cheer' } }, swoon: { xp: 'happy', gaze: [0, 0], act: { mouth: 'cheer', lids: { l: [0.75, 0.75], r: [0.75, 0.75], arch: 1, shut: true } } },
+      bliss: { xp: 'happy', gaze: [0, 0], act: { mouth: 'smile', lids: { l: [0.7, 0.7], r: [0.7, 0.7], arch: 0.6, shut: true } } },
     },
-    mood: [[0, 'look'], [K.sneak, 'sneak'], [K.hush - 0.05, 'hush'], [K.back - 0.02, 'sneak'], [K.pull, 'want'], [K.land + 0.1, 'strain'], [K.snap + 0.06, 'splat'], [K.sit + 0.3, 'bliss'], [K.lick, 'lick'], [K.lay - 0.1, 'bliss'], [K.eyes, 'feel'], [K.look, 'pot'], [K.grab + 0.1, 'sneak'], [K.up, 'look']],
+    mood: [[0, 'look'], [K.sneak, 'sneak'], [K.hush - 0.05, 'hush'], [K.back - 0.02, 'sneak'], [K.pull, 'want'], [K.land + 0.1, 'strain'], [K.snap + 0.06, 'splat'], [K.sit + 0.3, 'bliss'], [K.lick, 'lick'], [K.lay - 0.1, 'bliss'], [K.rise - 0.05, 'glow'], [K.wrap - 0.05, 'swoon'], [K.sink - 0.05, 'bliss'], [K.eyes, 'feel'], [K.look, 'pot'], [K.grab + 0.1, 'sneak'], [K.up, 'look']],
     hands: [[[0, 'hold'], [K.let + 0.02, 'open'], [K.cheek, 'on'], [K.grab, 'open'], [K.take - 0.06, 'hold']], [[0, 'loose'], [OPEN + 0.08, 'open'], [OPEN + 0.2, 'half'], [OPEN + 0.32, 'open'], [OPEN + 0.44, 'loose'], [K.sneak, 'half'], [K.hush, 'point'], [K.back, 'half'], [K.dip, 'open'], [K.snap, 'open'], [K.sit, 'flat'], [K.lick - 0.1, 'point'], [K.cheek, 'on'], [K.feel, 'flat'], [K.grab, 'open'], [K.up, 'loose']]],
   },
 };
