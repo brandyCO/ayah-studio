@@ -3,18 +3,20 @@
 // film. The phone (Suit.java) then only reads the film and lays the points; it never acts the moment itself.
 // The film is the moment once (its opening, `open`), then its last pose held (`loop`: two moments alike, so going round shows the
 // same pose); `still` is that last pose.
-// Not in the file: the gold rim round him at Day 7's burst (bench/day.ts `rimBehind`, ~0.6 s), which the bench draws as extra
-// passes of his pieces; the burst's own glow and sparks are in it.
+// Day 7's gold rim is in it as `rim` (head + the pieces it falls on): a lighter form of the bench's `rimBehind`, two passes instead
+// of four, which old players leave out.
 // What it runs on is kept apart for these moments: ../dayRig, ./dayKit, ./dayCommon, ./daySuitFace, ../dayCostume3d, ../dayFigure,
 // ../dayTurnWarp are the character thread's copies (older than the costume branch's src/ui/rig and costumes/kit, and the app's own
 // figure.ts is not touched), so the costumes and these moments never change each other.
 import { DEFAULT, normalize, parse, setAnime, setClean, type Fig } from '../dayFigure';
-import { dayDrawing, dayRig, setInk } from './everydayRig';
+import { dayDrawing, dayRig, keepPictures, setInk, webp } from './everydayRig';
 import { DayMover, planOf } from './everydayAct';
 import { completeFilm, day7Film } from './everydayMoments';
 import { see, shows, type Part, type Seen } from '../dayRig/mesh';
 import { keep, weigh, type Rows } from '../dayRig/film';
-import { pictures, write } from '../dayRig/suit';
+import { pictures, write, type SuitHead } from '../dayRig/suit';
+import { drawOn, drawing } from './dayDraw';
+import { rest, stopWith } from './dayRest';
 
 export type MomentKey = 'day7orig' | 'complete4';
 export interface MomentSuitOptions {
@@ -24,6 +26,7 @@ export interface MomentSuitOptions {
   /** The colour behind it, six hex digits. */ paper?: string;
   /** Where it is seen, figure units [left, top, width, height] (default: the moment's own frame, `VIEW`). */ view?: [number, number, number, number];
   /** Called with how far it is (0..1), between the steps. */ progress?: (done: number) => void;
+  /** Stops it (at its next rest, with this signal's reason). */ signal?: AbortSignal;
 }
 
 /** Ticks a second; the longest from one kept moment to the next; how far a point may be from its place before one more moment is
@@ -37,30 +40,45 @@ const MADE = { day7orig: day7Film, complete4: completeFilm };
  *  shows smaller than a grown-up, as in the app. Day 7: the passed film's frame (its 7 drops in from above it, the ring under him runs
  *  a little past its foot); Lesson complete: what any of the four looks reaches, + 8. The woman and the girl face left: the same frame
  *  mirrored (they are drawn mirrored about x = 0), so the box on the phone is never mirrored. */
+/** Day 7's gold rim (Moment.rim: the burst, ~0.6 s): his own pieces drawn again in gold just behind him, nudged up towards the two
+ *  lights, so a warm edge shows on his top and sides. The bench (`rimBehind`) draws four passes, a soft wide one and a bright narrow
+ *  one towards each light; here one pass a light, between the two in width and strength, which reads the same at the peak (mean
+ *  difference to the film 3.9 against 3.5 with four passes and 5.4 without a rim) for half the extra drawing. What is not him
+ *  (lanterns, glows, the floor, his soles on it) never takes it, nor the neck and collar, which the face and robe cover. */
+const NOT_HIM = /^(?:lamp|halo|bloom|floor|sole|gloom|neck|collar)/;
+const RIM: NonNullable<SuitHead['rim']> = { colour: 'FFD66B', by: 'rim', steps: [[-3.4, -3, 0.8], [3.6, -2.7, 0.8]] };
 const VIEW: Record<MomentKey, [number, number, number, number]> = { day7orig: [-255, -300, 670, 560], complete4: [-150, -219, 475, 464] };
 
 /** The moment `key` acted by the person `fig` (a figure code, or its slots), as the bytes of a `.suit` v2 file. */
 export async function momentSuit(key: MomentKey, fig: string | Partial<Fig>, o: MomentSuitOptions = {}): Promise<Uint8Array> {
   const px = o.px ?? 2, tell = o.progress ?? (() => {});
+  stopWith(o.signal); o.signal?.throwIfAborted();
   const look = typeof fig === 'string' ? parse(fig) ?? {} : fig;
   setAnime(true); setClean(false); setInk(true);
   const f = normalize({ ...DEFAULT, hold: 0, ...look } as Fig), make = MADE[key];
   if (!make) throw new Error(`no moment ${key}`);
-  const m = make({ ...dayRig(f), rtl: !!o.rtl }), plan = planOf(m); await rest();
-  const D = await dayDrawing(f, plan.faces, plan.hands, m.lamps ?? []);
-  const parts: Part[] = D.parts.map((p) => { const n = LAMP.exec(p.name)?.[1]; return n === undefined || p.fade ? p : { ...p, fade: `fade${n}` }; });
+  const rig = dayRig(f); await rest(true);
+  const m = make({ ...rig, rtl: !!o.rtl }); await rest(true);
+  const plan = planOf(m); await rest(true);
+  // (each drawing's picture is cut from the sheet its box is found on, and made while the next is drawn)
+  const shots = keepPictures(px); let D: Awaited<ReturnType<typeof dayDrawing>>;
+  try { D = await dayDrawing(f, plan.faces, plan.hands, m.lamps ?? []); } finally { shots.stop(); }
+  const lit = !!m.rim, parts: Part[] = D.parts.map((p) => { const n = LAMP.exec(p.name)?.[1], q = n === undefined || p.fade ? p : { ...p, fade: `fade${n}` }; return lit && !NOT_HIM.test(p.name) ? { ...q, rim: true } : q; });
   tell(0.15);
 
   // ---- the moment acted once, tick by tick (the mover is a simulation: one way, from the start), and what shows at each tick
   const N = Math.round(m.len * FPS), mover = new DayMover(D.rig, m);
   const ticks: { T: Float32Array; lines: Record<string, Float32Array>; p: Record<string, number> }[] = [], on: boolean[][] = [];
-  let seen: Seen | undefined, lap = performance.now();
+  let seen: Seen | undefined;
+  // (it settles for 1.5 s before the start: a little at a time)
+  for (let w = -1.5; w < 0; w += 0.25) { mover.to(w, 0); await rest(); }
   for (let i = 0; i <= N; i++) {
     const S = (seen = see(mover.to(i / FPS), D.rests, 1, 0, seen)), lines: Record<string, Float32Array> = {};
     for (const k in S.lines) lines[k] = S.lines[k].slice();
-    ticks.push({ T: S.T.slice(), lines, p: { ...S.p } });
+    ticks.push({ T: S.T.slice(), lines, p: lit ? { ...S.p, rim: Math.max(0, Math.min(1, m.rim!(i / FPS))) } : { ...S.p } });
     on.push(parts.map((p) => shows(p, S.p)));
-    if (performance.now() - lap > 8) { tell(0.15 + (0.45 * i) / N); await rest(); lap = performance.now(); }
+    if (!(i % 30)) tell(0.15 + (0.45 * i) / N);
+    await rest();
   }
   // (every line and param any tick has, in one order; a param a tick lacks is 0 there)
   const lineN = new Map<string, number>(), names = new Set<string>();
@@ -70,35 +88,34 @@ export async function momentSuit(key: MomentKey, fig: string | Partial<Fig>, o: 
   // (then its last pose held: two moments alike, `back` on the first, so going round never moves)
   const rows = ticks.map(row), end = N + 2 * LONG; while (rows.length < end) { rows.push(rows[N].slice()); on.push(on[N]); }
   const R: Rows = { bones, lines: L, params: P, rows }, shown = (part: number, i: number) => on[i][part];
-  tell(0.65); await rest();
+  tell(0.65); await rest(true);
 
   const spans = parts.map((_, j) => { const s: number[] = []; for (let i = 0, was = false; i <= end; i++) { const is = i < end && shown(j, i); if (is !== was) s.push(i); was = is; } return s; });
-  const rides = (k: (p: Part) => boolean) => parts.flatMap((p, i) => (k(p) ? [i] : [])), middles = about(parts, bones); let lo = bones * 8;
+  await rest(true); const middles = about(parts, bones); await rest(true);
+  const rides = (k: (p: Part) => boolean) => parts.flatMap((p, i) => (k(p) ? [i] : [])); let lo = bones * 8;
   const things: Thing[] = [...Array.from({ length: bones }, (_, k) => ({ o: k * 8, n: 8, mine: rides((p) => p.kind === 'skin' && p.bone.some((b, j) => b === k && p.share[j] > 0)) })), ...L.map(([k, n]) => { lo += n * 2; return { o: lo - n * 2, n: n * 2, mine: rides((p) => p.kind === 'strip' && p.line === k) }; })];
-  still(rows, things, shown); await rest(); const at = moments(rows, N, things, middles, shown); await rest();
+  still(rows, things, shown); await rest(true); const at = moments(rows, N, things, middles, shown); await rest(true);
   const film = keep(R, at, { fps: FPS, back: N, jumps: leaps(R, parts, at, N, shown), about: middles }, spans);
-  tell(0.75); await rest();
+  tell(0.75); await rest(true);
 
-  // ---- the pictures, each once, as WebP (where the browser can make it; else PNG, which the phone reads too)
-  const all = pictures(parts), art: Uint8Array[] = [];
-  for (let i = 0; i < all.length; i++) { art.push(await picture(all[i].pic.svg, all[i].pic.box, px)); tell(0.75 + (0.23 * (i + 1)) / all.length); }
+  // ---- the pictures, each once, as WebP (where the browser can make it; else PNG, which the phone reads too): most were made with
+  //      their boxes; the rest (pieces whose box is set by hand) are drawn here, a few at a time
+  const all = pictures(parts), art: Uint8Array[] = new Array(all.length); let next = 0, done = 0;
+  const one = async () => { while (next < all.length) { const i = next++, q = all[i].pic; const made = shots.pictures.get(q.svg); art[i] = await (made && made.box.every((v, j) => v === q.box[j]) ? made.art : picture(q.svg, q.box, px)); tell(0.75 + (0.23 * ++done) / all.length); } };
+  await Promise.all([one(), one(), one(), one()]);
 
   const [l, t, w, h] = o.view ?? VIEW[key], view: [number, number, number, number] = f.body % 2 ? [-(l + w), t, w, h] : [l, t, w, h];
-  const bytes = await write({ id: `${key}-${f.body}`, paper: o.paper ?? 'd3efe6', view, open: N / FPS, loop: (end - N) / FPS, still: N / FPS }, parts, film, art);
+  const bytes = await write({ id: `${key}-${f.body}`, paper: o.paper ?? 'd3efe6', view, open: N / FPS, loop: (end - N) / FPS, still: N / FPS, ...(lit ? { rim: RIM } : {}) }, parts, film, art);
   tell(1);
   return bytes;
 }
 
-const rest = () => new Promise<void>((r) => setTimeout(r, 0));
 /** A picture of `svg` filling `box` (figure units) at `px` pixels a unit. */
 async function picture(svg: string, [x, y, a, b]: [number, number, number, number], px: number): Promise<Uint8Array> {
-  const w = Math.max(1, Math.ceil(a * px)), h = Math.max(1, Math.ceil(b * px)), im = new Image();
-  im.src = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${x} ${y} ${a} ${b}" preserveAspectRatio="none">${svg}</svg>`)}`;
-  await im.decode();
-  let blob: Blob;
-  if (typeof OffscreenCanvas !== 'undefined') { const c = new OffscreenCanvas(w, h); c.getContext('2d')!.drawImage(im, 0, 0); blob = await c.convertToBlob({ type: 'image/webp', quality: 0.86 }); }
-  else { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d')!.drawImage(im, 0, 0); blob = await new Promise<Blob>((ok, no) => c.toBlob((q) => (q ? ok(q) : no(new Error('no picture'))), 'image/webp', 0.86)); }
-  return new Uint8Array(await blob.arrayBuffer());
+  const w = Math.max(1, Math.ceil(a * px)), h = Math.max(1, Math.ceil(b * px)), sx = w / a, sy = h / b;
+  const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h });
+  drawOn(c.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D, drawing(svg), [sx, 0, 0, sy, -x * sx, -y * sy], w, h);
+  return webp(c);
 }
 
 // ---- taking the film down: the costume branch's kit/take.ts (07b43976f), for a moment played once and then held

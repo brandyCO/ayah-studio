@@ -139,8 +139,10 @@ export class DayMover {
       return { l1, l2, side, fix: [K[0] - k0[0], K[1] - k0[1], 0] as V3, th0: ang(H, k0) };
     });
   }
-  to(t: number) {
-    if (!this.was || t < this.now) { this.was = null; for (const k in this.ch) this.ch[k].reset(); this.lags.forEach((l) => (l.on = false)); this.blow = 0; this.gust = 0; this.hl = HEM_AT.map(() => 0); this.now = Math.min(t, 0) - 1.5; this.step(1 / 60); }
+  /** The pose at `t`. `from`: where it starts acting when it starts again (it settles for 1.5 s before that), so the settling
+   *  before the start can be done a little at a time: to(-1.5, 0), to(-1.25, 0)… then to(0) as one to(0) would. */
+  to(t: number, from = t) {
+    if (!this.was || t < this.now) { this.was = null; for (const k in this.ch) this.ch[k].reset(); this.lags.forEach((l) => (l.on = false)); this.blow = 0; this.gust = 0; this.hl = HEM_AT.map(() => 0); this.now = Math.min(from, 0) - 1.5; this.step(1 / 60); }
     while (this.now < t - 1e-6) this.step(Math.min(1 / 60, t - this.now));
     return this.moved;
   }

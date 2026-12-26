@@ -32,13 +32,16 @@ export interface HeadPose { x?: number; y?: number; tilt?: number; /** Degrees i
 /** The wearer's bare head at an angle, u units. */
 export function headOf(f: Fig, deg: number, xp?: Xp, hd: HeadPose = {}): string {
   const front = Math.abs(((deg % 360) + 540) % 360 - 180) < 0.5;
-  const s = figureSvg(f, { still: true, plain: true, xp, gaze: hd.gaze, look: hd.look, ...(front ? {} : { turn: deg }) });
+  const s = figureSvg(f, { still: true, plain: true, head: true, xp, gaze: hd.gaze, look: hd.look, ...(front ? {} : { turn: deg }) });
   const a = s.indexOf('<g class="fg-head">'), b = groupEnd(s, a);
   // (the turned head's own soft side shade is left out: a costume lays its one hard step over the head, headShade)
   const h = s.slice(a, b).replace(/^<g class="fg-head"><g transform="[^"]*">/, '<g><g>').replace(/<path [^>]*fill="#2A1650"[^>]*\/>/g, '');
   const r = rounded(h);
   return front || Math.cos((deg * Math.PI) / 180) < 0.3 ? r : noseLine(r, f.skin);
 }
+/** How far (units) the curve laid through fewer of an outline's points may stray from all of them (0: through every point). */
+let THIN = 0.03;
+export function setThin(v: number) { const o = THIN; THIN = v; return o; }
 /** Outlines that come as many short straight steps (a turned head, the line of his lids), drawn through the same points as
  *  curves, so that no steps are seen on it large; where it really has a corner (over 40 degrees) the corner stays. */
 const rounded = (svg: string) => svg.replace(/ d="(M[^A-KN-Y"]+)"/gi, (all, d: string) => {
@@ -50,8 +53,19 @@ const rounded = (svg: string) => svg.replace(/ d="(M[^A-KN-Y"]+)"/gi, (all, d: s
     const m = P.length, at = (i: number) => P[(i + m) % m], r = (v: number) => Math.round(v * 100) / 100;
     // (how the line runs through each point: along its two neighbours; nothing at a corner or at an open end)
     const way = P.map((q, i): P2 | null => { if (!shut && (!i || i === m - 1)) return null; const a = at(i - 1), b = at(i + 1), u = [q[0] - a[0], q[1] - a[1]], v = [b[0] - q[0], b[1] - q[1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return u[0] * v[0] + u[1] * v[1] < 0.766 * Math.hypot(u[0], u[1]) * Math.hypot(v[0], v[1]) ? null : [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; });
+    // (one curve from point i to point j, as it would be drawn: along each end's way, a third of the way between them long)
+    const arc = (i: number, j: number) => { const a = P[i], b = at(j), l = Math.hypot(b[0] - a[0], b[1] - a[1]) / 3, t = way[i] ?? [(b[0] - a[0]) / (3 * l || 1), (b[1] - a[1]) / (3 * l || 1)], e = way[j % m] ?? [(b[0] - a[0]) / (3 * l || 1), (b[1] - a[1]) / (3 * l || 1)]; return [a, [a[0] + t[0] * l, a[1] + t[1] * l], [b[0] - e[0] * l, b[1] - e[1] * l], b] as P2[]; };
+    // (with THIN: each curve runs on past as many points as it can while it stays within THIN of every one of them, never past a
+    //  corner; measured where along it each point would lie by the length of the steps, which is never nearer than the truth)
+    const fits = (i: number, j: number) => {
+      const [a, c1, c2, b] = arc(i, j); let L = 0; for (let k = i; k < j; k++) L += Math.hypot(at(k + 1)[0] - at(k)[0], at(k + 1)[1] - at(k)[1]); let s0 = 0;
+      for (let k = i + 1; k < j; k++) { s0 += Math.hypot(at(k)[0] - at(k - 1)[0], at(k)[1] - at(k - 1)[1]); const u = s0 / L, v = 1 - u, x = v * v * v * a[0] + 3 * v * v * u * c1[0] + 3 * v * u * u * c2[0] + u * u * u * b[0], y = v * v * v * a[1] + 3 * v * v * u * c1[1] + 3 * v * u * u * c2[1] + u * u * u * b[1]; if (Math.hypot(x - at(k)[0], y - at(k)[1]) > THIN) return false; }
+      return true;
+    };
+    const last = shut ? m : m - 1, stops: number[] = [0];
+    for (let i = 0; i < last;) { let j = i + 1; if (THIN) while (j < last && way[j % m] && fits(i, j + 1)) j++; stops.push(j); i = j; }
     let s = `M${P[0][0]},${P[0][1]}`;
-    for (let i = 0; i < (shut ? m : m - 1); i++) { const a = P[i], b = at(i + 1), l = Math.hypot(b[0] - a[0], b[1] - a[1]) / 3, t = way[i] ?? [(b[0] - a[0]) / (3 * l), (b[1] - a[1]) / (3 * l)], e = way[(i + 1) % m] ?? [(b[0] - a[0]) / (3 * l), (b[1] - a[1]) / (3 * l)]; s += `C${r(a[0] + t[0] * l)},${r(a[1] + t[1] * l)} ${r(b[0] - e[0] * l)},${r(b[1] - e[1] * l)} ${b[0]},${b[1]}`; }
+    for (let k = 1; k < stops.length; k++) { const [, c1, c2, b] = arc(stops[k - 1], stops[k]); s += `C${r(c1[0])},${r(c1[1])} ${r(c2[0])},${r(c2[1])} ${b[0]},${b[1]}`; }
     return s + (shut ? 'Z' : '');
   }).join('');
   return ` d="${out}"`;

@@ -8,7 +8,7 @@ import type { Mat, V3 } from './skeleton';
 /** A picture: its drawing and the box it fills, in the figure's units. */
 export interface Pic { svg: string; box: [number, number, number, number] }
 export type Weights = [bone: string, share: number][];
-interface Base { name: string; pic: Pic; cols: number; rows: number; /** A param that says how solid it is (0 gone .. 1): a glow, smoke, a puff of breath. */ fade?: string; /** Seen only while a param has this value (one face of several). */ when?: { by: string; is: number; and?: { by: string; is: number } }; /** Seen while he spins too (param `spin`: which drawing of all of him turned shows, -1 none). */ always?: boolean; /** Keeps its own colours where he is drawn in one flat colour (flat.ts): his shade on the floor. */ plain?: boolean }
+interface Base { name: string; pic: Pic; cols: number; rows: number; /** A param that says how solid it is (0 gone .. 1): a glow, smoke, a puff of breath. */ fade?: string; /** Seen only while a param has this value (one face of several). */ when?: { by: string; is: number; and?: { by: string; is: number } }; /** Seen while he spins too (param `spin`: which drawing of all of him turned shows, -1 none). */ always?: boolean; /** Keeps its own colours where he is drawn in one flat colour (flat.ts): his shade on the floor. */ plain?: boolean; /** Drawn again in the rim's colour behind him while a rim light is up (SuitHead.rim). */ rim?: boolean }
 export interface Skin extends Base {
   kind: 'skin'; rest: Float32Array; bone: Uint8Array; share: Float32Array;
   /** Added to its points, as made, times a param: a chest that fills, an iris that looks aside. */

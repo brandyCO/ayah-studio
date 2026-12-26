@@ -3620,7 +3620,9 @@ function rideParts(f: Fig, r: ReturnType<typeof ridePlan>): { back: string; fron
 const kid = (f: Fig) => f.body === BOY || f.body === GIRL;
 /** The whole character, standing on the ground. An actor also carries every feeling's face and raised arms. */
 export function figureSvg(f: Fig, o: { label?: string; size?: number; still?: boolean; actor?: boolean; cheer?: boolean; xp?: Xp; pose?: PoseName; ride?: boolean; plain?: boolean; turn?: number;
-  arms?: [ArmS | null, ArmS | null]; gaze?: [number, number]; look?: { lid?: number; smile?: boolean }; tilt?: number; lean?: number; inner?: boolean } = {}): string {
+  arms?: [ArmS | null, ArmS | null]; gaze?: [number, number]; look?: { lid?: number; smile?: boolean }; tilt?: number; lean?: number; inner?: boolean;
+  /** Only its head (`<g class="fg-head">…</g>`): the everyday moments' faces (costumes/dayCommon headOf), which never need the body
+   *  that a turned figure would otherwise turn too. */ head?: boolean } = {}): string {
   // The user's own character at rest wears its personality's face (data/persona.ts REST_FACE), seated, holding the
   // day's mushaf or lantern, with a companion or not; `plain` for the builder's tiles, which show the parts themselves.
   if (!o.xp && !o.pose && !o.cheer && !o.actor && !o.plain && isMyFigure(f)) { const rf = restFace(); if (rf) o = { ...o, xp: rf as Xp }; }
@@ -3643,6 +3645,7 @@ export function figureSvg(f: Fig, o: { label?: string; size?: number; still?: bo
   STILL_TURN = !!(o.still && turned);
   let hd: string;
   try { hd = turned ? noCel(() => headTurn(f, o.xp ?? null, turn)) : head5(f, o.actor ? { all: true } : { xp: o.xp ?? (o.cheer ? 'happy' : null) }); } finally { GAZE = null; LOOK = null; }
+  if (o.head) { STILL_TURN = false; if (step0 > 0) warpStep(step0); return `<g class="fg-head">${o.tilt ? `<g transform="rotate(${n2(o.tilt)} 100 ${n2(P.hy + 46 * K)})">` : ''}<g transform="${T}">${hd}</g>${o.tilt ? '</g>' : ''}</g>`; }
   const nape = capeHead(f) || !hair5(f, 'nape') ? '' : `<g class="fg-nape">${hair5(f, 'nape')}</g>`;
   ATT_ARMS = turned ? o.arms ?? null : null; TURN_FORE = '';
   let tb = '', tf = '';

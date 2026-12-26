@@ -14,13 +14,17 @@ export interface SuitHead {
   id: string; /** The colour behind it (six hex digits, no #), and its frame: left, top, width, height in the figure's units. */ paper: string; view: [number, number, number, number];
   /** Seconds: how long its opening is, how long it goes round after that, and its best moment for a still picture. */ open: number; loop: number; still: number;
   /** Colours of a figure in one flat colour (./flat). */ flat?: string[];
+  /** A light from behind him: the parts marked `rim` drawn again in `colour` (six hex digits) just before the first of them, each
+   *  `step` moved [dx, dy] units at an opacity of op × the param `by` (0..1; none while it is 0), so only a warm edge shows round him
+   *  on the sides it comes from. */ rim?: { colour: string; by: string; steps: [number, number, number][] };
 }
 type Said = Record<string, unknown> & { name: string; kind: 'skin' | 'strip'; pic: number; cols: number; rows: number };
 export interface SuitFile { head: SuitHead; parts: Part[]; film: Film; /** The pictures, in the order the parts name them: `pic.svg` is `#` and its number. */ pics: Uint8Array[] }
 
 /** Only the bones, lines and params that something in the drawing asks for. */
-function trim(parts: Part[], film: Film) {
+function trim(parts: Part[], film: Film, rimBy?: string) {
   const h = film.head, bones = new Set<number>(), lines = new Set<string>(), params = new Set<string>(['spin', 'cut', 'flat', 'dye', ...[...h.params, ...Object.keys(h.jumps ?? {})].filter((k) => /^echo\d$/.test(k))]);
+  if (rimBy) params.add(rimBy);
   for (const p of parts) {
     for (const m of p.morph ?? []) params.add(m.by); if (p.fade) params.add(p.fade);
     if (p.kind === 'skin') { if (p.keys) params.add(p.keys.by); p.bone.forEach((b, i) => { if (p.share[i]) bones.add(b); }); } else { lines.add(p.line); if (p.shade?.on) params.add(p.shade.on); }
@@ -38,13 +42,13 @@ export function pictures(parts: Part[]): { pic: Pic; of: Part }[] {
 }
 /** `art`: the pictures, as WebP, in the order of `pictures`. */
 export async function write(head: SuitHead, all: Part[], whole: Film, art: Uint8Array[]): Promise<Uint8Array> {
-  const { bone, film } = trim(all, whole), pics = pictures(all), shorts: number[] = [], bytes: number[] = [], pic = (p: Pic) => pics.findIndex((q) => q.pic.svg === p.svg);
+  const { bone, film } = trim(all, whole, head.rim?.by), pics = pictures(all), shorts: number[] = [], bytes: number[] = [], pic = (p: Pic) => pics.findIndex((q) => q.pic.svg === p.svg);
   const run = (a: ArrayLike<number>, step: number): Run => { let most = 1e-6; for (let i = 0; i < a.length; i++) most = Math.max(most, Math.abs(a[i])); const q = most / 16000, at = shorts.length, v = Array.from(a, (x) => Math.round(x / q)); v.forEach((x, i) => shorts.push(x - (i < step ? 0 : v[i - step]))); return { at, n: v.length, q, step }; };
   // (what nobody ever sets moves nothing: such a shape stays out; anything else that asks for it is a mistake in the costume)
   const known = new Set([...film.head.params, ...Object.keys(film.head.jumps)]), ask = (part: string, by?: string) => { if (by && !known.has(by)) throw new Error(`${part}: nobody sets ${by}`); };
   const parts = all.map((p, i): Said => {
     ask(p.name, p.fade); if (p.kind === 'skin') ask(p.name, p.keys?.by); else ask(p.name, p.shade?.on);
-    const said = { name: p.name, kind: p.kind, pic: pic(p.pic), box: p.pic.box, cols: p.cols, rows: p.rows, on: film.on[i], plain: p.plain || undefined, fade: p.fade, morph: p.morph?.filter((m) => known.has(m.by)).map((m) => ({ by: m.by, d: run(m.d, p.kind === 'skin' ? 3 : 2) })) };
+    const said = { name: p.name, kind: p.kind, pic: pic(p.pic), box: p.pic.box, cols: p.cols, rows: p.rows, on: film.on[i], plain: p.plain || undefined, rim: p.rim || undefined, fade: p.fade, morph: p.morph?.filter((m) => known.has(m.by)).map((m) => ({ by: m.by, d: run(m.d, p.kind === 'skin' ? 3 : 2) })) };
     if (p.kind === 'strip') return { ...said, line: p.line, at: p.at, round: p.round, other: p.other && pic(p.other), wide: p.wide && run(p.wide, 1), band: p.band, shade: p.shade };
     // (three bones a point and how much of each, in 255ths: they add up to a whole)
     const at = bytes.length, n = p.bone.length; for (let i = 0; i < n; i++) bytes.push(p.share[i] ? bone.get(p.bone[i])! : 0);
@@ -69,7 +73,7 @@ export async function read(file: ArrayBuffer): Promise<SuitFile> {
   const run = (r: Run) => { const a = new Float32Array(r.n), k = new Int32Array(r.n); for (let i = 0; i < r.n; i++) { k[i] = S[r.at + i] + (i < r.step ? 0 : k[i - r.step]); a[i] = k[i] * r.q; } return a; };
   const morph = (m?: { by: string; d: Run }[]) => m?.map((q) => ({ by: q.by, d: run(q.d) }));
   const parts = (said as (Said & Record<string, never>)[]).map((p): Part => {
-    const base = { name: p.name, pic: { svg: `#${p.pic}`, box: p.box as Pic['box'] }, cols: p.cols, rows: p.rows, plain: p.plain, fade: p.fade, morph: morph(p.morph) };
+    const base = { name: p.name, pic: { svg: `#${p.pic}`, box: p.box as Pic['box'] }, cols: p.cols, rows: p.rows, plain: p.plain, rim: p.rim, fade: p.fade, morph: morph(p.morph) };
     if (p.kind === 'strip') return { ...base, kind: 'strip', line: p.line, at: p.at, round: p.round, other: p.other === undefined ? undefined : { svg: `#${p.other}`, box: p.box }, wide: p.wide && run(p.wide), band: p.band, shade: p.shade } as Strip;
     const m = (p.cols + 1) * (p.rows + 1) * 3, at = p.hold as number, keys = p.keys as { by: string; at: number[]; rest: Run[] } | undefined;
     return { ...base, kind: 'skin', rest: run(p.rest), bone: B.slice(at, at + m), share: Float32Array.from(B.subarray(at + m, at + m * 2), (s) => s / 255), keys: keys && { by: keys.by, at: keys.at, rest: keys.rest.map(run) } };

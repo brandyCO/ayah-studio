@@ -17,6 +17,8 @@ import { bodyFit, cuffHand, headAt, headOf, sleeve, type Fig, type Limb, type Xp
 import type { ChainSpec } from '../dayRig/chain';
 import { skin, type Part, type Pic, type Skin, type Strip, type Weights } from '../dayRig/mesh';
 import type { V3 } from '../dayRig/skeleton';
+import { drawOn, drawing, extent } from './dayDraw';
+import { rest } from './dayRest';
 
 export type Who = 'man' | 'woman' | 'boy' | 'girl';
 export const whoOf = (f: Fig): Who => (['man', 'woman', 'boy', 'girl'] as const)[f.body] ?? 'man';
@@ -93,29 +95,65 @@ export function dayRig(f: Fig): DayRig {
 }
 
 // ---------- the pictures
-const X0 = -230, Y0 = -200, BW = 460, BH = 450, S = 1.2, PAD = 2;
-let sheet: CanvasRenderingContext2D | undefined;
-/** A drawing with the box it really fills. */
+const X0 = -230, Y0 = -200, BW = 460, BH = 450, PAD = 2;
+/** Pixels a unit each drawing is laid at to find the box it really fills (the same grid as the phone file's pictures, so a picture is
+ *  cut from that same drawing: `keepPictures`). */
+let PX = 2;
+/** While a phone file is made: every drawing's picture (WebP), by its drawing, cut from the sheet `inked` drew it on, and how many are
+ *  being made at once (the encoder runs beside the page; a few at a time keep the phone's cores busy without holding many sheets). */
+let kept: Map<string, { box: Pic['box']; art: Promise<Uint8Array> }> | undefined, making: Promise<unknown>[] = [];
+const AT_ONCE = 4;
+/** From now on each drawing's picture is made as its box is found, `px` pixels a unit (WebP; PNG where the browser cannot make it):
+ *  the pictures by their drawing. `stop` ends it. */
+export function keepPictures(px: number): { pictures: Map<string, { box: Pic['box']; art: Promise<Uint8Array> }>; stop: () => void } {
+  const o = PX; PX = px; kept = new Map(); making = []; const pictures = kept;
+  return { pictures, stop: () => { if (kept === pictures) { kept = undefined; PX = o; } } };
+}
+/** A canvas `w` by `h` that is read back often. */
+const sheetOf = (w: number, h: number) => { if (typeof OffscreenCanvas !== 'undefined') { const c = new OffscreenCanvas(w, h); return { c, g: c.getContext('2d', { willReadFrequently: true })! as unknown as CanvasRenderingContext2D }; } const c = document.createElement('canvas'); c.width = w; c.height = h; return { c, g: c.getContext('2d', { willReadFrequently: true })! }; };
+export async function webp(c: OffscreenCanvas | HTMLCanvasElement): Promise<Uint8Array> {
+  const b = 'convertToBlob' in c ? await c.convertToBlob({ type: 'image/webp', quality: 0.86 }) : await new Promise<Blob>((ok, no) => c.toBlob((q) => (q ? ok(q) : no(new Error('no picture'))), 'image/webp', 0.86));
+  return new Uint8Array(await b.arrayBuffer());
+}
+/** A drawing with the box it really fills, on a grid of PX pixels a unit (+ PAD clear round it). It is read once and drawn by our own
+ *  drawing (dayDraw.ts: no browser SVG renderer, so this runs in a worker), sharp over only where its numbers say it can put ink, where
+ *  its exact edges are found; that sharp sheet, cut to the box, is its picture while a phone file is made. */
 async function inked(svg: string): Promise<Pic | null> {
   if (!svg) return null;
-  const W = BW * S, H = BH * S, im = new Image(); im.src = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${X0} ${Y0} ${BW} ${BH}" width="${W}" height="${H}">${svg}</svg>`)}`; await im.decode();
-  if (!sheet) { const cv = document.createElement('canvas'); cv.width = W; cv.height = H; sheet = cv.getContext('2d', { willReadFrequently: true })!; }
-  sheet.clearRect(0, 0, W, H); sheet.drawImage(im, 0, 0);
-  // (where anything is drawn: the first and last rows with ink, then in those rows only each row's ends, so a small piece is not
-  //  looked at pixel by pixel over the whole sheet)
-  const a = new Uint32Array(sheet.getImageData(0, 0, W, H).data.buffer), inRow = (y: number) => { for (let i = y * W, e = i + W; i < e; i++) if (a[i] >>> 26) return true; return false; };
-  let y0 = 0, y1 = H - 1, x0 = W, x1 = -1;
-  while (y0 < H && !inRow(y0)) y0++;
-  if (y0 < H) {
-    while (!inRow(y1)) y1--;
-    for (let y = y0; y <= y1; y++) { const o = y * W; for (let x = 0; x < x0; x++) if (a[o + x] >>> 26) { x0 = x; break; } for (let x = W - 1; x > x1; x--) if (a[o + x] >>> 26) { x1 = x; break; } }
+  const W = Math.round(BW * PX), H = Math.round(BH * PX), d = drawing(svg);
+  // (roughly, from its numbers: where its shapes, strokes, clips and masks can put ink, and a pixel round that)
+  const r = extent(d, [PX, 0, 0, PX, -X0 * PX, -Y0 * PX]);
+  if (!r) return breathe(null);
+  const gx = Math.max(0, Math.floor(r[0]) - 1), gy = Math.max(0, Math.floor(r[1]) - 1), gw = Math.min(W, Math.ceil(r[2]) + 1) - gx, gh = Math.min(H, Math.ceil(r[3]) + 1) - gy;
+  if (gw <= 0 || gh <= 0) return breathe(null);
+  const P = Math.round(PAD * PX), sw = gw + 2 * P, sh = gh + 2 * P, S = sheetOf(sw, sh);
+  drawOn(S.g, d, [PX, 0, 0, PX, -X0 * PX - gx + P, -Y0 * PX - gy + P], sw, sh);
+  // (exactly: the first and last rows with ink, then in those rows only each row's ends)
+  const e = edges(new Uint32Array(S.g.getImageData(0, 0, sw, sh).data.buffer), sw, sh, 26);
+  if (!e) return breathe(null);
+  const [x0, y0, x1, y1] = e, bw = x1 + 1 - x0 + 2 * P, bh = y1 + 1 - y0 + 2 * P, ox = gx - P + x0 - P, oy = gy - P + y0 - P;
+  const pic: Pic = { svg, box: [X0 + ox / PX, Y0 + oy / PX, bw / PX, bh / PX] };
+  if (kept && !kept.has(svg)) {
+    // (cut to the box: what lies round it is clear, so a box past the sheet's edge only adds clear pixels)
+    const C = sheetOf(bw, bh); C.g.drawImage(S.c as CanvasImageSource, x0 - P, y0 - P, bw, bh, 0, 0, bw, bh);
+    const job = webp(C.c); kept.set(svg, { box: pic.box, art: job }); making.push(job);
+    if (making.length >= AT_ONCE) await making.shift();
   }
-  const pic: Pic | null = x1 < 0 ? null : { svg, box: [x0 / S + X0 - PAD, y0 / S + Y0 - PAD, (x1 + 1 - x0) / S + PAD * 2, (y1 + 1 - y0) / S + PAD * 2] };
-  // (a breath for the page now and then: a cached picture decodes at once, so a whole drawing would otherwise be one long task)
-  if (performance.now() - lap > 8) { await new Promise<void>((r) => setTimeout(r, 0)); lap = performance.now(); }
-  return pic;
+  return breathe(pic);
 }
-let lap = 0;
+/** Where anything is drawn in `a` (`w` wide): [first column, first row, last column, last row], or null; `cut` how many bits of a pixel
+ *  are dropped before what is left counts as ink (26: an alpha of 4 or more; 0: any). */
+function edges(a: Uint32Array, w: number, h: number, cut: number): [number, number, number, number] | null {
+  const ink = cut ? (v: number) => v >>> cut !== 0 : (v: number) => v >>> 24 !== 0, inRow = (y: number) => { for (let i = y * w, e = i + w; i < e; i++) if (ink(a[i])) return true; return false; };
+  let y0 = 0, y1 = h - 1, x0 = w, x1 = -1;
+  while (y0 < h && !inRow(y0)) y0++;
+  if (y0 >= h) return null;
+  while (!inRow(y1)) y1--;
+  for (let y = y0; y <= y1; y++) { const o = y * w; for (let x = 0; x < x0; x++) if (ink(a[o + x])) { x0 = x; break; } for (let x = w - 1; x > x1; x--) if (ink(a[o + x])) { x1 = x; break; } }
+  return [x0, y0, x1, y1];
+}
+/** A breath for the page now and then (a cached picture decodes at once, so a whole drawing would otherwise be one long task). */
+async function breathe<T>(v: T): Promise<T> { await rest(); return v; }
 
 /** How far towards us a round body is under a place of the picture: an oval of half width `a` and half depth `b`. */
 const front = (v: View, a: number, b: number, x: number) => { const A = a * v.c, B = b * v.s, w = Math.hypot(A, B) || 1, th = Math.asin(Math.max(-1, Math.min(1, x / w))) - Math.atan2(B, A); return v.z([a * Math.sin(th), 0, b * Math.cos(th)]); };
