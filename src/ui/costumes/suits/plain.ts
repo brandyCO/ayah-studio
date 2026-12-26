@@ -41,7 +41,7 @@ export const POSES: Record<string, Pose> = {
 };
 const body = new Body3(PLAN, undefined, (t) => (t < OPEN ? WALK.hips(t).go : 0));
 const NOD = LAND + 0.62;
-const C0 = POSES.crouch as Record<string, number>;
+const C0 = POSES.crouch as Record<string, number>, isArm = (k: string) => /^((ax|ay|az|el|fr|wf|wd|sg|hold|sp|to|tp|tk)[01]|k[01][1-4])/.test(k), arms = (o: object) => Object.fromEntries(Object.entries(o).filter(([k]) => isArm(k))), rest = (o: object) => Object.fromEntries(Object.entries(o).filter(([k]) => !isArm(k)));
 const BEATS: Play['beats'] = [
   // (he sees us before he has stopped: his head comes round first)
   { at: -2, in: 0.1, feel: 'soft', to: { hy: -30 } }, { at: WALK.done - 0.75, in: 0.36, feel: 'soft', to: { hy: 0 } },
@@ -49,8 +49,9 @@ const BEATS: Play['beats'] = [
   { at: HI - 0.2, in: 0.26, feel: 'soft', to: { px: 20, py: 5, list: -3, side: -3, hr: 3 } },
   { at: HI, in: 0.34, feel: 'soft', to: { ...POSES.wave, hr: -7, hy: 4 } },
   ...[0, 1, 2].flatMap((k) => [{ at: HI + 0.42 + k * 0.42, in: 0.2, feel: 'soft' as const, to: { ...POSES.in, hr: 1, hy: 1 } }, { at: HI + 0.63 + k * 0.42, in: 0.2, feel: 'soft' as const, to: { ...R(HI_AT, wave(-104, -54, -0.6)), hr: -10, hy: 6 } }]),
-  { at: GO - 0.2, in: 0.44, feel: 'soft', to: { ...POSES.crouch, hr: 3, hy: -8, hp: 20 } }, { at: GO + 0.2, in: 0.16, feel: 'soft', to: { hp: 27, hr: 5, lean: 53, az0: C0.az0 - 9, az1: C0.az1 + 9 } },
-  { at: HOP.at + HOP.down - 0.03, in: 0.17, feel: 'soft', to: { ...POSES.fly, hp: 8, hr: 6, hy: 0 } },
+  { at: GO - 0.2, in: 0.44, feel: 'soft', to: { ...POSES.crouch, hr: 3, hy: -8, hp: 20 } }, { at: GO + 0.2, in: 0.16, feel: 'soft', to: { hp: 27, hr: 5, lean: 53 } }, { at: GO + 0.05, in: 0.17, feel: 'soft', to: { az0: C0.az0 - 9, az1: C0.az1 + 9 } },
+  // (his arms start up while he is still going down: they pull him off the floor)
+  { at: HOP.at + HOP.down - 0.13, in: 0.3, feel: 'soft', to: arms(POSES.fly) }, { at: HOP.at + HOP.down - 0.03, in: 0.17, feel: 'soft', to: { ...rest(POSES.fly), hp: 8, hr: 6, hy: 0 } },
   { at: OFF - 0.03, in: 0.16, feel: 'soft', to: { ...POSES.top, hp: -9, hr: -6 } },
   { at: LAND - 0.17, in: 0.14, feel: 'soft', to: { ...POSES.fall, hp: -6, hr: 0 } },
   { at: LAND - 0.02, in: 0.26, feel: 'pop', to: { ...POSES.thumb, hr: 8, hp: 4, hy: 5 } },
@@ -79,7 +80,7 @@ export const plain: Costume = {
     // (each joint a little after the one above it: 1 to 2 drawings, as measured on the official clips)
     lag: { px: 0, py: 0, list: 0, tip: 0, lean: 0.02, side: 0.03, turn: 0.03, ...Object.fromEntries([0, 1].flatMap((i) => [['sg', 0.03], ['ax', 0.04], ['ay', 0.04], ['az', 0.04], ['el', 0.075], ['fr', 0.1], ['wf', 0.11], ['wd', 0.11], ['k#1', 0.13], ['k#2', 0.14], ['k#3', 0.15], ['k#4', 0.16], ['sp', 0.14], ['to', 0.14], ['tp', 0.14], ['tk', 0.15]].map(([k, v]) => [(k as string).includes('#') ? (k as string).replace('#', `${i}`) : `${k}${i}`, v as number]))) },
     faces: { warm: { xp: 'happy', gaze: [0.1, 0] }, off: { xp: 'happy', gaze: [-0.5, 0] }, side: { xp: 'happy', gaze: [-0.45, 0.05] }, glad: { xp: 'laugh', gaze: [0, 0] }, set: { xp: 'happy', gaze: [0, -0.25] } }, mood: [[0, 'off'], [WALK.done - 0.8, 'warm'], [HI + 0.1, 'glad'], [GO, 'set'], [LAND - 0.24, 'glad'], [NOD - 0.1, 'warm'], [NOD + 0.02, 'glad'], [NOD + 0.6, 'warm'], [UP + 0.4, 'side'], [UP + 0.86, 'warm']],
-    play({ t, C }) { if (t < OPEN) { const h = WALK.hips(t), k = soft((t - WALK.done) / 0.4); C.px = mix(h.x, C.px, k); C.pz = h.z; C.py += h.py; C.face += h.face; C.lean += 9 * h.go; C.tip += 5 * h.go; } },
+    play({ t, C }) { if (t < OPEN) { const h = WALK.hips(t), k = soft((t - WALK.done) / 0.4); C.px = mix(h.x, C.px, k); C.pz = mix(h.z, C.pz, k); C.py += h.py; C.face += h.face; C.lean += 9 * h.go; C.tip += 5 * h.go; } },
     own: (n) => body.step(n),
   },
   poses: POSES, film: { bg: 'FBE3A6', at: [0, 66], high: 380 },

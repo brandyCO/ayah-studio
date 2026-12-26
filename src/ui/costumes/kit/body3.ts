@@ -114,6 +114,9 @@ function hopAt(P: Plan, t: number) {
   return null;
 }
 
+/** Part of the way from one direction to another. */
+const between = (A: number[], B: number[], k: number) => { if (k <= 0) return A; if (k >= 1) return B; const q = logR(mat(mul(B, back(A)), [0, 0, 0])); return mul(expR([q[0] * k, q[1] * k, q[2] * k]), A); };
+
 // ---------- the bones a costume gives him, and their moment
 const DIGITS = [0, 1, 2, 3];
 export const BONES3 = ['hips', 'hem', 'belly', 'ribs', ...[0, 1].flatMap((i) => [`sh${i}`, `ua${i}`, `fa${i}`, `wr${i}`, `pa${i}`, ...DIGITS.flatMap((n) => [`fi${i}${n}`, `fj${i}${n}`]), `ta${i}`, `tb${i}`, `th${i}`, `sn${i}`, `ft${i}`, `tt${i}`])];
@@ -121,9 +124,9 @@ export const BONES3 = ['hips', 'hem', 'belly', 'ribs', ...[0, 1].flatMap((i) => 
 export interface Joints { t: number; /** Which way each foot looks (0 at us). */ yaw: [number, number]; side: { raise: number; elbow: number; roll: number; wrist: number; tilt: number; fingers: number[]; hip: number; knee: number; ankle: number; toes: number; /** Which part of the foot is on the floor. */ foot: 'heel' | 'flat' | 'ball' | 'air'; sole: V3; heel: V3; stretch: number }[]; places: Record<string, V3> }
 interface Spring { x: number; v: number }
 export class Body3 {
-  joints!: Joints; private last = -1; private fore: (number[] | null)[] = [null, null]; private palm: (number[] | null)[] = [null, null]; private wrist: Spring[][] = []; private digits: Spring[][] = []; private nod: Spring = { x: 0, v: 0 }; private chest: Spring[] = []; private hem: Spring[] = []; private was: V3[] = [];
+  joints!: Joints; private last = -1; private fore: (number[] | null)[] = [null, null]; private palm: (number[] | null)[] = [null, null]; private wrist: Spring[][] = []; private digits: Spring[][] = []; private nod: Spring = { x: 0, v: 0 }; /** How far each foot was rolled up when it was last on the floor; how far his legs held his hips down. */ private rolled = [0, 0]; private held = 0; private chest: Spring[] = []; private hem: Spring[] = []; private was: V3[] = [];
   constructor(public plan: Plan, public holds?: (t: number) => [Hold?, Hold?], /** He walks: how far his arms swing (0..1) at a moment. */ public swing: (t: number) => number = () => 0) { this.still(); }
-  private still() { const s = (): Spring => ({ x: 0, v: 0 }); this.fore = [null, null]; this.palm = [null, null]; this.wrist = [0, 1].map(() => [s(), s()]); this.digits = [0, 1].map(() => [0, 1, 2, 3, 4].map(s)); this.nod = s(); this.chest = [s(), s()]; this.hem = [s(), s(), s()]; this.was = []; }
+  private still() { const s = (): Spring => ({ x: 0, v: 0 }); this.rolled = [40, 40]; this.held = 0; this.fore = [null, null]; this.palm = [null, null]; this.wrist = [0, 1].map(() => [s(), s()]); this.digits = [0, 1].map(() => [0, 1, 2, 3, 4].map(s)); this.nod = s(); this.chest = [s(), s()]; this.hem = [s(), s(), s()]; this.was = []; }
   static own = () => Object.fromEntries(BONES3.map((k) => [k, { on: 'world', at: [0, 0, 0] as V3 }]));
   static base = (o: Pose = {}): Pose => ({ pz: 0, face: 0, list: 0, tip: 0, lean: 0, side: 0, turn: 0, ...Object.fromEntries([0, 1].flatMap((i) => ['ax', 'ay', 'az', 'el', 'fr', 'wf', 'wd', 'sg', 'hold', 'kn'].map((k) => [`${k}${i}`, 0]))), ...grip(0, 'ease'), ...grip(1, 'ease'), ...o });
   /** Which leg is forward as he goes (-1 his right .. 1 his left), a little ago. */
@@ -134,20 +137,22 @@ export class Body3 {
     // ---- walking: the hips turn with the leg that goes forward, sink to the side that swings, ride over the foot that stands; the chest turns the other way
     const go = this.swing(t), st = go ? this.stride(t - 0.02) : 0, F = [footAt(plan, 0, t), footAt(plan, 1, t)], hop = hopAt(plan, t);
     // (springing up, his ankles straighten last: the heels leave the floor while the knees still push; he comes down on the balls of his feet)
-    if (hop && !hop.air) { const r = hop.u === -1 ? soft((t - hop.off + 0.1) / 0.11) : 1 - soft((t - hop.off - hop.h.air) / 0.09); for (const i of [0, 1] as const) { const late = i !== (hop.h.first ?? 1), f = F[i], on = t - hop.off - hop.h.air; f.roll = Math.max(f.roll, 40 * (hop.u !== -1 && late ? 1 - soft((on - 0.035) / 0.09) : r)); if (late && hop.u === 2 && on < 0.035) { f.air = 6 * (1 - on / 0.035); f.on = 0.02; } if (!late && hop.u === -1 && t > hop.off - 0.03) { f.air = 4 * (1 - (hop.off - t) / 0.03); f.on = 0.02; } } }
+    if (hop && !hop.air) { const r = hop.u === -1 ? soft((t - hop.off + 0.1) / 0.11) : 1 - soft((t - hop.off - hop.h.air) / 0.09); for (const i of [0, 1] as const) { const late = i !== (hop.h.first ?? 0), f = F[i], on = t - hop.off - hop.h.air; f.roll = Math.max(f.roll, 40 * (hop.u !== -1 && late ? 1 - soft((on - 0.035) / 0.09) : r)); if (late && hop.u === 2 && on < 0.035) { f.air = 6 * (1 - on / 0.035); f.on = 0.02; } if (!late && hop.u === -1 && t > hop.off - 0.03) { f.air = 4 * (1 - (hop.off - t) / 0.03); f.on = 0.02; } } }
     const load = F[0].on / (F[0].on + F[1].on + 1e-6); C.py += hop?.py ?? 0;
     C.face -= st * 12 * go; C.turn += st * 23 * go; C.list += (load - 0.5) * 12 * go; C.side += (0.5 - load) * 6 * go;
     { const y = C.face * D, k = (0.5 - load) * 9 * go; C.px += Math.cos(y) * k; C.pz -= Math.sin(y) * k; }
     // ---- his hips no higher than his legs let them, whatever stands
     const sway = P.pelvis[9] - n.F.pelvis[0] - C0.px - C0.go, reachOf = (T: Trunk, i: 0 | 1, roll: number) => { const f = this.foot(F[i], roll); return { H: spot(T.hips, [SIDE[i] * SIZE.hip, 2, 0]), ...f }; }, most = (SIZE.thigh + SIZE.shin) * 0.9985;
-    let T = trunk(C, sway); const lift: [number, number] = [0, 0];
+    const free = C.py; let T = trunk(C, sway); const lift: [number, number] = [0, 0];
     if (!hop?.air) for (let k = 0; k < 5; k++) {
       let low = 0;
       for (const i of [0, 1] as const) { const reach = (r: number) => { const q = reachOf(T, i, F[i].roll + r); return size(less(q.A, q.H)); }, q0 = reachOf(T, i, F[i].roll), yw = F[i].yaw * D, trail = (q0.H[0] - q0.A[0]) * Math.sin(yw) + (q0.H[2] - q0.A[2]) * Math.cos(yw);
         // (too far for a flat foot: the heel of the one behind him comes up; before him it stays, and he goes down)
-        let a = 0, b = F[i].roll < 0 || (!hop && F[i].air > 0.01) ? 0 : Math.max(0, 58 - F[i].roll) * (hop ? 1 : soft((trail + 4) / 12)); if (reach(0) > most) { let best = 0; for (let m = 1; m <= 8; m++) if (reach((b * m) / 8) < reach(best)) best = (b * m) / 8; b = best; /* (past some angle a heel that rises carries the ankle away again) */ for (let m = 0; m < 14; m++) { const c = (a + b) / 2; if (reach(c) > most) a = c; else b = c; } lift[i] = b; const q = reachOf(T, i, F[i].roll + b), over = reach(b) - most; if (over > 0.05) low = Math.max(low, (over * size(less(q.A, q.H))) / Math.max(20, q.A[1] - q.H[1])); } else lift[i] = 0; }
+        let a = 0, b = F[i].roll < 0 ? 0 : Math.max(0, 58 - F[i].roll) * (hop ? 1 : (1 - soft(F[i].air / 5)) * soft((trail + 4) / 12)); if (reach(0) > most) { let best = 0; for (let m = 1; m <= 8; m++) if (reach((b * m) / 8) < reach(best)) best = (b * m) / 8; b = best; /* (past some angle a heel that rises carries the ankle away again) */ for (let m = 0; m < 14; m++) { const c = (a + b) / 2; if (reach(c) > most) a = c; else b = c; } lift[i] = b; const q = reachOf(T, i, F[i].roll + b), over = reach(b) - most; if (over > 0.05) low = Math.max(low, (over * size(less(q.A, q.H))) / Math.max(20, q.A[1] - q.H[1])); } else lift[i] = 0; }
       if (!low) break; C.py += low; T = trunk(C, sway);
     }
+    // (a leg that gives him back his height does not let go of him at once)
+    { const need = C.py - free; this.held = need > this.held ? need : need + (this.held - need) * Math.exp(-h * 14); C.py = free + this.held; T = trunk(C, sway); }
     // ---- what is above goes on when the hips stop (and stays when they start)
     const hp: V3 = [T.hips[9], T.hips[10], T.hips[11]], v: V3 = this.was[0] && h ? [(hp[0] - this.was[0][0]) / h, (hp[1] - this.was[0][1]) / h, (hp[2] - this.was[0][2]) / h] : [0, 0, 0], acc: V3 = this.was[1] && h ? less(v, this.was[1]) : [0, 0, 0]; this.was = [hp, v];
     const y = C.face * D, ahead = acc[0] * Math.sin(y) + acc[2] * Math.cos(y), aside = acc[0] * Math.cos(y) - acc[2] * Math.sin(y); C.lean += run(this.chest[0], -ahead * 1.3 + acc[1] * -0.5, 17, 0.5); C.side += run(this.chest[1], -aside * 0.9, 17, 0.5); const nod = run(this.nod, -acc[1] * 0.9 - ahead * 0.8, 21, 0.45);
@@ -194,19 +199,22 @@ export class Body3 {
       if (hop?.air) {
         // (off the floor they hang from the hips: long and pointed as he leaves it, drawn up in the middle, reaching down again)
         const u = hop.u, tuck = hop.h.tuck ?? 0.5, far = i === (hop.h.first ?? 0), out = far ? 5 : 20, len = 1 - (far ? 0.07 : 0.12 + 0.42 * tuck) * Math.sin(Math.PI * Math.min(1, u * 1.08)) ** 1.2, base: V3 = [SIDE[i] * SIZE.hip * Math.cos(C.face * D), 0, -SIDE[i] * SIZE.hip * Math.sin(C.face * D)], v = plus(plus([(F[i].x - C.px - base[0]) * 0.9, 0, (F[i].z - C.pz - base[2]) * 0.9], [Math.cos(C.face * D), 0, -Math.sin(C.face * D)], SIDE[i] * out * tuck * Math.sin(Math.PI * u)), [0, 1, 0], 60), way = mul(RY(F[i].yaw), RX(-(50 - 24 * Math.sin(Math.PI * u)))), A = plus(Hj, unit(v), Math.min(most, size(v)) * len), toeUp = 16 * Math.sin(Math.PI * u) * tuck * (far ? 0.4 : 1);
-        A[0] -= Math.sin(F[i].yaw * D) * toeUp; A[2] -= Math.cos(F[i].yaw * D) * toeUp; q = { A, R: way, toe: mul(way, RX(10)), bend: -10 };
+        A[0] -= Math.sin(F[i].yaw * D) * toeUp; A[2] -= Math.cos(F[i].yaw * D) * toeUp;
+        // (leaving, a foot still trails where the floor had it; coming down it already reaches for where it will stand)
+        const off = u < 0.5, w = off ? 1 - soft(u / 0.3) : soft((u - 0.72) / 0.28), g = this.foot({ ...F[i], air: off ? (far ? 4 : 0) : far ? 0 : 6 }, off ? this.rolled[i] : 40), to = less(g.A, Hj), GA = plus(Hj, unit(to), Math.min(most * 0.995, size(to))), R = between(way, g.R, w), bent = mix(-10, g.bend, w);
+        q = { A: [mix(A[0], GA[0], w), mix(A[1], GA[1], w), mix(A[2], GA[2], w)], R, toe: mul(R, RX(bent)), bend: bent };
       }
       const leg = () => {
-        const d0 = less(q.A, Hj), d = Math.min(most, size(d0)), w = unit(d0), yw = (F[i].yaw * 0.62 + C.face * 0.38 + s * e('kn')) * D, pole = unit(plus([Math.sin(yw), -0.25, Math.cos(yw)], w, -dot([Math.sin(yw), -0.25, Math.cos(yw)], w))), a = SIZE.thigh, b = SIZE.shin, c = Math.min(1, (a * a + d * d - b * b) / (2 * a * d)), K = plus(plus(Hj, w, a * c), pole, a * Math.sqrt(Math.max(0, 1 - c * c)));
+        const d0 = less(q.A, Hj), d = Math.min(most, size(d0)), w = unit(d0), yw = (F[i].yaw * 0.62 + C.face * 0.38 + s * e('kn')) * D, pole = unit(plus([Math.sin(yw), -0.25, Math.cos(yw)], w, -dot([Math.sin(yw), -0.25, Math.cos(yw)], w))), /* (a knee never locks: the last bit of a long leg is shared out over its bones, a fiftieth at most, else it snaps as it lets go) */ from = most * 0.95, soft1 = d > from ? from + (most - from) * (1 - Math.exp((from - d) / (most - from))) : d, a = (SIZE.thigh * d) / soft1, b = (SIZE.shin * d) / soft1, c = Math.min(1, (a * a + d * d - b * b) / (2 * a * d)), K = plus(plus(Hj, w, a * c), pole, a * Math.sqrt(Math.max(0, 1 - c * c)));
         const y1 = unit(less(K, Hj)), y2 = unit(less(q.A, K)), R1 = along(y1, pole), x: V3 = [R1[0], R1[3], R1[6]], z2 = cross(x, y2); return { K, R1, R2: [x[0], y2[0], z2[0], x[1], y2[1], z2[1], x[2], y2[2], z2[2]], knee: Math.acos(Math.max(-1, Math.min(1, dot(y1, y2)))) / D, y2, over: size(d0) / most };
       };
       let L = leg(); const front = (R: number[]): V3 => [R[2], R[5], R[8]], up = () => 90 - Math.acos(Math.max(-1, Math.min(1, dot([-L.y2[0], -L.y2[1], -L.y2[2]], front(q.R))))) / D;
       // (in the air the toes hang down as far as the ankle asks)
       if (hop?.air) { const x = up() - LIMIT.ankle[1] + 6; if (x > 0) { const R = mul(q.R, RX(-x)); q = { ...q, R, toe: mul(R, RX(10)) }; } }
       // (his shin leans over his foot only so far: then the heel leaves the floor)
-      if (!hop?.air && F[i].air > 0.01) for (let k = 0; k < 5; k++) { const x = Math.max(0, up() - LIMIT.ankle[1] + 4) + Math.min(0, up() - LIMIT.ankle[0] - 4); if (Math.abs(x) < 0.5) break; bend += x * 0.8; q = this.foot(F[i], F[i].roll + lift[i] + bend); L = leg(); }
-      if (!hop?.air && F[i].air < 0.01) for (let k = 0; k < 7; k++) { const low = Math.min(0, up() - LIMIT.ankle[0] - 3), x = Math.max(0, up() - LIMIT.ankle[1]) + (F[i].roll + lift[i] + bend > 0 ? Math.max(low, -(F[i].roll + lift[i] + bend)) : 0); if (Math.abs(x) < 0.5) break; bend += x * 0.8; q = this.foot(F[i], F[i].roll + lift[i] + bend); L = leg(); }
-      set(`th${i}`, L.R1, Hj); set(`sn${i}`, L.R2, L.K); set(`ft${i}`, q.R, q.A); const ball = plus(q.A, of(q.R, [0, SIZE.ankle, SIZE.ball])), heel = plus(q.A, of(q.R, [0, SIZE.ankle, SIZE.heel])); set(`tt${i}`, q.toe, ball);
+      if (!hop?.air && F[i].air > 0.01) for (let k = 0; k < 5; k++) { const x = Math.max(0, up() - LIMIT.ankle[1] + 4) + Math.min(0, up() - LIMIT.ankle[0] - 4); if (!x) break; bend += x * 0.8; q = this.foot(F[i], F[i].roll + lift[i] + bend); L = leg(); }
+      if (!hop?.air && F[i].air < 0.01) for (let k = 0; k < 7; k++) { const low = Math.min(0, up() - LIMIT.ankle[0] - 3), x = 1.5 * Math.log(1 + Math.exp((up() - LIMIT.ankle[1] + 0.5) / 1.5)) + (F[i].roll + lift[i] + bend > 0 ? Math.max(low, -(F[i].roll + lift[i] + bend)) : 0); if (!x) break; bend += x * 0.8; q = this.foot(F[i], F[i].roll + lift[i] + bend); L = leg(); }
+      if (!hop?.air) this.rolled[i] = F[i].roll + lift[i] + bend; set(`th${i}`, L.R1, Hj); set(`sn${i}`, L.R2, L.K); set(`ft${i}`, q.R, q.A); const ball = plus(q.A, of(q.R, [0, SIZE.ankle, SIZE.ball])), heel = plus(q.A, of(q.R, [0, SIZE.ankle, SIZE.heel])); set(`tt${i}`, q.toe, ball);
       places[`hip${i}`] = Hj; places[`knee${i}`] = L.K; places[`ankle${i}`] = q.A; const y1 = [L.R1[1], L.R1[4], L.R1[7]] as V3, Hf = of(back(T.hips), y1), high = GROUND - Math.max(ball[1], heel[1]);
       side.push({ raise: Math.acos(Math.max(-1, Math.min(1, u[1]))) / D, elbow: el, roll: fr, wrist: wf, tilt: wd, fingers: curls, hip: Math.atan2(Hf[2], Hf[1]) / D, knee: L.knee, ankle: up(), toes: q.bend, foot: hop?.air || F[i].air > 0 || high > 0.8 ? 'air' : heel[1] > GROUND - 0.8 ? (ball[1] > GROUND - 0.8 ? 'flat' : 'heel') : 'ball', sole: ball, heel, stretch: L.over });
       p[`kneebend${i}`] = soft((L.knee - 28) / 30); p[`hipbend${i}`] = soft((side[i].hip - 32) / 30); p[`elbowbend${i}`] = soft((el - 50) / 40);
