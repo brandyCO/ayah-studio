@@ -12,20 +12,20 @@ const PAINT: Paint = { skin: SKINS[2], shirt: { c: '#2FA594', shade: '#1D7F7C', 
 const STANCE: Stance<SuitPose> = { deg: -14, pose: { still: true, xp: 'happy', arms: [{ s: [-35, 84, 0], e: [-46, 124, 0], h: [-48, 162, 8] }, { s: [35, 84, 0], e: [46, 124, 0], h: [48, 162, 8] }], legs: [[[-18, 138, 0], [-19, 168, 4], [-20, 199, 0]], [[18, 138, 0], [19, 168, 4], [20, 199, 0]]], head: { turn: 0, tilt: 0, y: 0, gaze: [0.2, 0] } } };
 
 /** His walk in, then what goes round: he waves, springs up, gives a thumb, settles. */
-const OPEN = 3.1, LOOP = 7.4, HI = OPEN + 0.35, GO = OPEN + 2.75, UP = OPEN + 6.1;
-const FEET: Plan['feet'] = [[-22, 0, -34], [24, 4, 14]], WALK = stroll({ at: 0.3, each: 0.42, stride: 52, way: -80, steps: 6, end: FEET, face: -60 });
+const OPEN = 2.85, LOOP = 7.4, HI = OPEN + 0.35, GO = OPEN + 2.75, UP = OPEN + 6.1;
+const FEET: Plan['feet'] = [[-22, 0, -34], [24, 4, 14]], WALK = stroll({ at: 0.05, each: 0.42, stride: 52, way: -80, steps: 6, end: FEET, face: -60 });
 const HOP: Hop = { at: GO, down: 0.3, deep: 27, air: 0.42, high: 40, tuck: 0.6, land: 17 };
 const PLAN: Plan = { feet: WALK.feet, steps: WALK.steps, hops: [HOP], open: OPEN, loop: LOOP };
 const base = Body3.base({ face: -14 }), R = (o: Pose, ...h: [Put?, Put?]): Pose => { const C = { px: 0, py: 0, ...base, ...o } as Record<string, number>; return { ...o, ...(h[0] ? put(C, 0, h[0]) : {}), ...(h[1] ? put(C, 1, h[1]) : {}) }; };
 const HIP: Put = { at: [43, -10, 10], on: 'hips', elbow: [1, 0, -0.5], palm: [0.1, 0.5, -1], fingers: [-0.9, 0.35, 0.15], grip: 'fist' }, HI_AT = { px: 13, py: 1, list: 11, side: -11, turn: -8, tip: 3, lean: -4, kn0: -10 };
 const wave = (x: number, y: number, tilt: number): Put => ({ at: [x, y, 16], elbow: [-0.5, 1, 0], palm: [0.1, 0, 1], fingers: [tilt, -1, 0.1], grip: 'open' });
-const REST = R({ px: 4, list: 4, side: -3, turn: 4 }, { at: [-46, 50, 10], elbow: [-0.6, 0, -1], palm: [0.9, 0, -0.4], fingers: [0.12, 1, 0.25], grip: 'ease' }, { at: [47, 50, 8], elbow: [0.6, 0, -1], palm: [-0.9, 0, -0.4], fingers: [-0.12, 1, 0.25], grip: 'ease' });
+const REST = R({ px: 7, list: 7, side: -7, turn: -5, tip: 2, lean: -3 }, { at: [-55, 38, 10], elbow: [-0.7, 0, -1], palm: [0.8, 0, -0.6], fingers: [-0.1, 1, 0.3], grip: 'ease' }, { at: [53, 42, 0], elbow: [0.7, 0, -1], palm: [-0.8, 0, -0.6], fingers: [0.1, 1, 0.2], grip: 'half' });
 export const POSES: Record<string, Pose> = {
   rest: REST,
   wave: R(HI_AT, wave(-84, -44, -0.5), HIP), in: R(HI_AT, wave(-65, -56, 0.05)),
   crouch: R({ px: 2, face: -26, list: 0, side: 0, lean: 30, tip: 24, turn: -4 }, { at: [-46, 28, -28], elbow: [-0.6, 0, -1], palm: [0.9, 0, 0], fingers: [0, 1, -0.4], grip: 'half' }, { at: [46, 28, -28], elbow: [0.6, 0, -1], palm: [-0.9, 0, 0], fingers: [0, 1, -0.4], grip: 'half' }),
   fly: R({ px: 0, list: 0, side: -4, lean: -8, tip: -3, turn: 6 }, { at: [-74, -40, 18], elbow: [-0.6, 1, -0.3], palm: [0.7, 0.2, 0.6], fingers: [-0.5, -0.9, 0.2], grip: 'half' }, { at: [74, -14, 8], elbow: [0.7, 1, -0.5], palm: [-0.4, 0.8, 0.3], fingers: [0.8, -0.3, 0.4], grip: 'half' }),
-  thumb: R({ px: -10, py: 1, list: -10, side: 9, lean: 5, turn: 14, kn1: 8 }, { at: [-60, 4, 40], elbow: [-0.9, 0.8, -0.3], palm: [0.9, 0.1, 0.1], fingers: [0.5, -0.1, 0.9], grip: 'thumb' }, { at: [49, 40, -8], elbow: [0.8, 0, -1], palm: [-0.9, 0, -0.4], fingers: [0, 1, 0.1], grip: 'fist' }),
+  thumb: R({ px: -10, py: 1, list: -10, side: 9, lean: 5, turn: 14, kn1: 8 }, { at: [-76, 8, 34], elbow: [-0.6, 1, -0.4], palm: [0.9, 0.1, 0.1], fingers: [0.35, -0.2, 0.9], grip: 'thumb' }, { at: [66, 32, -16], elbow: [0.7, 0.2, -1], palm: [-0.8, 0.2, -0.5], fingers: [0.45, 1, -0.15], grip: 'fist' }),
 };
 const body = new Body3(PLAN, undefined, (t) => (t < OPEN ? WALK.hips(t).go : 0)), LAND = HOP.at + HOP.down + 0.12 + HOP.air;
 const BEATS: Play['beats'] = [
@@ -48,7 +48,7 @@ export const plain: Costume = {
     leg(c, 0, { cloth: 'cloth', skin: 'skin', shoe: 'shoe', sole: 'sole', under: 'under', fold: 'crease', tab: 'sole', hips, at: h0 }); leg(c, 1, { cloth: 'cloth', skin: 'skin', shoe: 'shoe', sole: 'sole', under: 'under', fold: 'crease', tab: 'sole', hips, at: h1 });
     c.lump('neck', [c.hull('skin', c.egg('ribs', [0, -20, 1], [13, 5, 12]), c.ball('ribs', [0, -32, 1], 12))], { z: 4 });
     c.lumps[hips].z = -40; const a0 = arm(c, 0, { skin: 'skin', sleeve: 'shirt', cuff: 'trim', body: shirt, at: s0 }), a1 = arm(c, 1, { skin: 'skin', sleeve: 'shirt', cuff: 'trim', body: shirt, at: s1 });
-    const ofArm = new Set(c.names.flatMap((n, i) => (/^(sleeve|upper|fore|palm|finger|thumb|handline)/.test(n) ? [i] : []))), low = new Set(c.names.flatMap((n, i) => (/^(thigh|shin|ankle|foot|sole)/.test(n) ? [i] : []))); for (const i of low) c.lumps[i].z = (c.lumps[i].z ?? 0) - 40; void a0; void a1;
+    const ofArm = new Set(c.names.flatMap((n, i) => (/^(sleeve|cuff|upper|fore|palm|finger|thumb|handline)/.test(n) ? [i] : []))), low = new Set(c.names.flatMap((n, i) => (/^(thigh|shin|ankle|foot|sole)/.test(n) ? [i] : []))); for (const i of low) c.lumps[i].z = (c.lumps[i].z ?? 0) - 40; void a0; void a1;
     const ribsAt = F.bones.indexOf('ribs'), NEAR = 21;
     return [...k.floor({ rx: 62, op: 0.1 }), c.form('body', { bone: ribsAt, to: NEAR, only: (l) => ofArm.has(l) }), HEAD, c.form('near', { bone: ribsAt, from: NEAR, only: (l) => ofArm.has(l) })];
   },

@@ -11,7 +11,7 @@ export interface Solid { on: [bone: number, share: number][]; at: V3; L: number[
  *  (`out`: which way that looks, on the first solid's bone), as strong as its param says. */
 export interface Hull { of: number[]; tone: number; mark?: { out: V3; by?: string } }
 /** What is painted together, as one piece: `z` how much nearer it counts than it is; `a` how broad its shade is (0..1 of its size), `n` how many points round it. */
-export interface Lump { hulls: Hull[]; z?: number; a?: number; n?: number; ink?: number; /** Its line only parts it from its neighbours: in its shade's colour. */ soft?: boolean; /** Only its line is drawn: what goes round several lumps as one, behind them. */ line?: boolean; /** The lump that says whether it is before or behind a bone (`Form.part`), so that a hand stays together. */ like?: number }
+export interface Lump { hulls: Hull[]; z?: number; a?: number; n?: number; ink?: number; /** Its line only parts it from its neighbours: in its shade's colour. */ soft?: boolean; /** Only its line is drawn: what goes round several lumps as one, behind them. */ line?: boolean; /** The lump that says whether it is before or behind a bone (`Form.part`), so that a hand stays together. */ like?: number; /** It lies against lump `of` (a sole under its shoe): before it while its side `out` looks at us, else behind it. */ against?: { of: number; out: V3; by?: number } }
 export interface Coat { c: string; shade: string; hi: string; ink: string }
 export interface Form extends Base {
   kind: 'form'; solids: Solid[]; lumps: Lump[]; /** Which two lumps meet in each joint. */ joints: [number, number][]; tones: number;
@@ -41,7 +41,9 @@ const flatOf = (f: Form, M: Seen) => {
 export function layForm(f: Form, M: Seen, out: Laid) {
   flatOf(f, M); const W = f.cols + 1, xy = out.xy, A = out.a, uv = out.uv!; let col = 0;
   const q = f.part, near = q ? M.lines.z[q.bone * 4 + 3] : 0;
-  order.length = 0; f.lumps.forEach((l, i) => { let z = 0, n = 0; for (const h of l.hulls) if (!h.mark) for (const s of h.of) { z += S[s * 6 + 2]; n++; } order.push({ l: i, z: z / (n || 1) + (l.z ?? 0) }); }); order.sort((a, b) => a.z - b.z);
+  order.length = 0; f.lumps.forEach((l, i) => { let z = 0, n = 0; for (const h of l.hulls) if (!h.mark) for (const s of h.of) { z += S[s * 6 + 2]; n++; } order.push({ l: i, z: z / (n || 1) + (l.z ?? 0) }); });
+  for (const q of order) { const l = f.lumps[q.l], g = l.against, Z = M.lines.z!; if (g) { const b = f.solids[l.hulls[0].of[0]].on[0][0] * 4; q.z = order.find((x) => x.l === g.of)!.z + ((Z[b] * g.out[0] + Z[b + 1] * g.out[1] + Z[b + 2] * g.out[2]) / 64 > 0.12 ? 1 : -1) * (g.by ?? 0.01); } }
+  order.sort((a, b) => a.z - b.z);
   const deep = (l: number) => order.find((q) => q.l === l)!.z, rank: Record<number, number> = {}; order.forEach((q, i) => { rank[q.l] = i; });
   const put = (x0: number, y0: number, a0: number, x1: number, y1: number, x2: number, y2: number, u: number, v: number, a: number) => { for (let r = 0; r < 3; r++) { const i = r * W + col; xy[i * 2] = r ? (r > 1 ? x2 : x1) : x0; xy[i * 2 + 1] = r ? (r > 1 ? y2 : y1) : y0; A[i] = r ? a : a0; uv[i * 2] = u; uv[i * 2 + 1] = v; } col++; };
   let lx = 0, ly = 0;
@@ -50,13 +52,13 @@ export function layForm(f: Form, M: Seen, out: Laid) {
     if (q && (q.only && !q.only(l) ? q.to === undefined : z - near < (q.from ?? -Infinity) || z - near >= (q.to ?? Infinity))) continue;
     const L = f.lumps[l], n = L.n ?? 30, D = ways(n), a = L.a ?? 0.17, b = 0.055, ink = L.ink ?? INK, body = L.hulls.filter((h) => !h.mark);
     // (at a joint the part in front leaves its ink open, so the two run into one another; where they overlap its line shows)
-    const open = f.joints.flatMap(([p, q], j) => ((p === l && rank[q] < rank[p]) || (q === l && rank[p] < rank[q]) ? [j] : none));
+    const me = L.line && L.like !== undefined ? L.like : l, open = f.joints.flatMap(([p, q], j) => { const o = p === me ? q : q === me ? p : -1; return o >= 0 && rank[o] < rank[me] && !(L.line && f.lumps[o].like === me) ? [j] : none; }); // (a line round several lumps opens only where they meet another)
     const paint = (h: Hull, coat: number, op = 1) => {
       const k = coat === 2 ? 1 - a : coat === 3 ? (1 - a) * (1 - b) : 1, move = coat === 2 ? a : coat === 3 ? a - b * (1 - a) : 0, u = ((coat || !L.soft ? coat : 1) + 0.5) / COATS, v = (h.tone + 0.5) / f.tones, m = h.of.length, C: number[] = [];
       let mx = 0, my = 0; for (const s of h.of) { mx += S[s * 6] / m; my += S[s * 6 + 1] / m; }
       for (const s of h.of) {
         const o = s * 6, xx = S[o + 3], xz = S[o + 4], yy = S[o + 5], q = Math.sqrt(LIGHT[0] * LIGHT[0] * xx + 2 * LIGHT[0] * LIGHT[1] * xz + LIGHT[1] * LIGHT[1] * yy); let x = S[o] + (move * (xx * LIGHT[0] + xz * LIGHT[1])) / q, y = S[o + 1] + (move * (xz * LIGHT[0] + yy * LIGHT[1])) / q;
-        const j = f.solids[s].joint; if (coat < 3 && j !== undefined && open.includes(j)) { const gx = mx - S[o], gy = my - S[o + 1], g = Math.hypot(gx, gy) || 1, e = Math.min(g, 0.3 * Math.sqrt((xx + yy) / 2) + (coat ? 0 : ink + 0.8)); x += (gx / g) * e; y += (gy / g) * e; }
+        const j = f.solids[s].joint; if (coat < 3 && j !== undefined && open.includes(j)) { const gx = mx - S[o], gy = my - S[o + 1], g = Math.hypot(gx, gy) || 1, e = Math.min(g, 0.5 * Math.sqrt((xx + yy) / 2) + (coat ? 0 : ink + 0.8)); x += (gx / g) * e; y += (gy / g) * e; }
         C.push(x, y, xx * k * k, xz * k * k, yy * k * k);
       }
       let cx = 0, cy = 0; for (let i = 0; i < m; i++) { cx += C[i * 5] / m; cy += C[i * 5 + 1] / m; }

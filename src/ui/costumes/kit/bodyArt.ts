@@ -29,21 +29,22 @@ export function hand(c: Clay, i: 0 | 1, skin: string, wrist: number, k = 1) {
   const root = HAND.root, [[ty, tz], [t1, t2]] = HAND.thumb, base = c.ball(b, [0, 1.5, 0.4], 6.3 * k, wrist), J = root.map(() => c.joint()), T = c.joint();
   const kn = root.map(([y, z], n) => c.egg(b, [-x * 0.6, y - 1.6, z], [4.3 * k, 4.3 * k, [3.9, 4, 3.8, 3.6][n] * k], J[n])), heel = c.ball(b, [x * 1.4, 4.5, -4.6], 5 * k), ball = c.egg(b, [x * 2, ty + 1.6, tz - 1.8], [4.9 * k, 6 * k, 4.6 * k], T);
   // (one line round the whole hand, behind it; between the fingers only their shade)
-  const all: Hull[] = [c.hull(skin, base, kn[0], kn[1], ball), c.hull(skin, base, kn[1], kn[2], heel), c.hull(skin, base, kn[2], kn[3], heel)], palm = c.lump(`palm${i}`, [...all], { n: 22, a: 0.16, soft: true, ink: 0.9 }), part = { n: 16, a: 0.16, soft: true, ink: 1.15, like: palm };
+  const all: Hull[] = [c.hull(skin, base, kn[0], kn[1], ball), c.hull(skin, base, kn[1], kn[2], heel), c.hull(skin, base, kn[2], kn[3], heel)], palm = c.lump(`palm${i}`, [...all], { n: 34, a: 0.16, soft: true, ink: 0.9 }), part = { n: 24, a: 0.16, soft: true, ink: 1.15, like: palm };
   root.forEach((_, n) => { const l2 = HAND.long[n][1], r = [3.9, 4, 3.8, 3.4][n] * k, a = c.ball(`fi${i}${n}`, [0, 0, 0], r, J[n]), m = c.ball(`fj${i}${n}`, [0, 0, 0], r * 0.98), e = c.ball(`fj${i}${n}`, [0, l2, 0], r * 0.86), H = [c.hull(skin, a, m), c.hull(skin, m, e)]; all.push(...H); c.join(J[n], c.lump(`finger${i}${n}`, H, { ...part, z: 0.6 }), palm); });
   { const a = c.ball(`ta${i}`, [0, 0.5, 0], 5 * k, T), m = c.ball(`tb${i}`, [0, 0, 0], 4.4 * k), e = c.egg(`tb${i}`, [0, t2, 0], [3.7 * k, 4.1 * k, 4 * k]), H = [c.hull(skin, a, m), c.hull(skin, m, e)]; void t1; all.push(...H); c.join(T, c.lump(`thumb${i}`, H, { ...part, z: 0.8 }), palm); }
-  c.lump(`handline${i}`, all, { n: 22, line: true, ink: 2.2, like: palm, z: -17 });
+  c.lump(`handline${i}`, all, { n: 36, line: true, ink: 2.2, like: palm, z: -17 });
   return palm;
 }
 /** A bare arm out of a short sleeve. `body`: the lump its sleeve is sewn to, at the joint `at` made for it. */
 export function arm(c: Clay, i: 0 | 1, o: { skin: string; sleeve: string; /** Its hem in another colour. */ cuff?: string; body: number; at: number; long?: number }) {
   const elbow = c.joint(), wrist = c.joint(), in_ = c.joint(), long = o.long ?? 20, U = SIZE.upper, L = SIZE.fore;
   // (the sleeve over its hem, a little shorter: what is left of the hem goes round the arm)
-  const top0 = c.ball(`ua${i}`, [0, 0.5, 0], 14.6, o.at), sleeve = c.lump(`sleeve${i}`, [...(o.cuff ? [c.hull(o.cuff, c.egg(`ua${i}`, [0, long - 5, 0.4], [13.6, 4, 13.6]), c.egg(`ua${i}`, [0, long, 0.4], [14.2, 4.4, 14.2], in_))] : []), c.hull(o.sleeve, top0, c.egg(`ua${i}`, [0, long - (o.cuff ? 5 : 0), 0.4], [14, 4.4, 14], o.cuff ? undefined : in_))], { a: 0.2, z: 1.5, n: 36 });
-  const upper = c.lump(`upper${i}`, [c.hull(o.skin, c.ball(`ua${i}`, [0, long - 4, 0.6], 10, in_), c.ball(`ua${i}`, [0, U, 0], 8.9, elbow))], { n: 26, a: 0.2 });
+  const top0 = c.ball(`ua${i}`, [0, 0.5, 0], 14.6, o.at), sleeve = c.lump(`sleeve${i}`, [c.hull(o.sleeve, top0, c.egg(`ua${i}`, [0, long - (o.cuff ? 5 : 0), 0.4], [14, 4.4, 14], o.cuff ? undefined : in_))], { a: 0.2, z: 1.5, n: 36 });
+  if (o.cuff) c.lump(`cuff${i}`, [c.hull(o.cuff, c.egg(`ua${i}`, [0, long - 4, 0.4], [14, 4, 14]), c.egg(`ua${i}`, [0, long, 0.4], [14.4, 4.4, 14.4], in_))], { a: 0.2, n: 36, against: { of: sleeve, out: [0, 1, 0] } });
+  const upper = c.lump(`upper${i}`, [c.hull(o.skin, c.ball(`ua${i}`, [0, long - 4, 0.6], 10, in_), c.ball(`ua${i}`, [0, U, 0], 8.9, elbow))], { n: 32, a: 0.2, against: { of: sleeve, out: [0, 1, 0], by: 0.02 } });
   // (the point of the elbow belongs to the forearm: bent, it stands out behind)
   const top = c.ball(`fa${i}`, [0, 0, 0], 8.9, elbow), point = c.ball(`fa${i}`, [0, -2.2, -4.6], 5.4), swell = c.egg(`fa${i}`, [0, 10, 0.6], [10, 10, 10.2]), end = c.egg(`wr${i}`, [0, -1.5, 0], [5.6, 6, 7], wrist);
-  const fore = c.lump(`fore${i}`, [c.hull(o.skin, top, point, swell), c.hull(o.skin, swell, end)], { n: 26, a: 0.2, z: 0.4 }); void L;
+  const fore = c.lump(`fore${i}`, [c.hull(o.skin, top, point, swell), c.hull(o.skin, swell, end)], { n: 32, a: 0.2, z: 0.4 }); void L;
   const palm = hand(c, i, o.skin, wrist, 1.02);
   c.join(o.at, sleeve, o.body); c.join(in_, -1, -1); c.join(elbow, fore, upper); c.join(wrist, palm, fore); return { sleeve, upper, fore, palm };
 }
@@ -56,7 +57,8 @@ export function leg(c: Clay, i: 0 | 1, o: { cloth: string; skin: string; shoe: s
   const heel = c.egg(`ft${i}`, [0, h - 11.4, -5.4], [10.4, 9.4, 9.8]), instep = c.egg(`ft${i}`, [0, h - 11.6, 5], [10, 9, 10]), ball = c.egg(`ft${i}`, [0, h - 8, 14.5], [11.6, 6.8, 9.4]), toe = c.egg(`tt${i}`, [0, -7.4, 7.6], [11.2, 6.2, 9.6]);
   const s0 = c.egg(`ft${i}`, [0, h - 2.2, -5.6], [10.6, 2.2, 10.2]), s1 = c.egg(`ft${i}`, [0, h - 2.2, SIZE.ball - 1.5], [11.8, 2.2, 9.4]), s2 = c.egg(`tt${i}`, [0, -2.2, 7.4], [11.4, 2.2, 10.4]), under = (...of: number[]): Hull => ({ ...c.hull(o.under, ...of), mark: { out: [0, 1, 0] } });
   const u0 = c.egg(`ft${i}`, [0, h - 0.2, -6], [9, 0.5, 8.8]), u1 = c.egg(`ft${i}`, [0, h - 0.2, SIZE.ball - 1.5], [10.2, 0.5, 8]), u2 = c.egg(`tt${i}`, [0, -0.2, 7], [9.8, 0.5, 9]);
-  // (the sole lies under the shoe, or before it where it is turned to us: its own depth says so)
-  c.lump(`sole${i}`, [c.hull(o.sole, s0, s1), c.hull(o.sole, s1, s2), under(u0, u1), under(u1, u2)], { a: 0.1, z: -3 }); c.lump(`foot${i}`, [...(o.tab ? [c.hull(o.tab, heel, instep)] : []), c.hull(o.shoe, o.tab ? c.egg(`ft${i}`, [0, h - 11.4, 0.5], [10.6, 9.4, 9]) : heel, instep), c.hull(o.shoe, instep, ball), c.hull(o.shoe, ball, toe), ...[0, 1, 2].map((n) => ({ ...c.hull(o.fold, c.egg(`ft${i}`, [-3.6, h - 20.6 + n * 2.1, 5.6 + n * 3.6], [0.9, 0.9, 0.9]), c.egg(`ft${i}`, [3.6, h - 20.6 + n * 2.1, 5.6 + n * 3.6], [0.9, 0.9, 0.9])), mark: { out: [0, -0.8, 0.6] as V3 } }))], { a: 0.16, z: -3 });
+  // (the sole lies under the shoe, and before it only while it is turned to us)
+  const foot = c.lump(`foot${i}`, [...(o.tab ? [c.hull(o.tab, heel, instep)] : []), c.hull(o.shoe, o.tab ? c.egg(`ft${i}`, [0, h - 11.4, 0.5], [10.6, 9.4, 9]) : heel, instep), c.hull(o.shoe, instep, ball), c.hull(o.shoe, ball, toe), ...[0, 1, 2].map((n) => ({ ...c.hull(o.fold, c.egg(`ft${i}`, [-3.6, h - 20.6 + n * 2.1, 5.6 + n * 3.6], [0.9, 0.9, 0.9]), c.egg(`ft${i}`, [3.6, h - 20.6 + n * 2.1, 5.6 + n * 3.6], [0.9, 0.9, 0.9])), mark: { out: [0, -0.8, 0.6] as V3 } }))], { a: 0.16, z: -3 });
+  c.lump(`sole${i}`, [c.hull(o.sole, s0, s1), c.hull(o.sole, s1, s2), under(u0, u1), under(u1, u2)], { a: 0.1, against: { of: foot, out: [0, 1, 0] } });
   c.join(o.at, thigh, o.hips); c.join(knee, shin, thigh); void ankle;
 }

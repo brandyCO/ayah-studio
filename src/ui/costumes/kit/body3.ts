@@ -79,7 +79,7 @@ export function put(C: Record<string, number>, i: 0 | 1, q: Put): Pose {
 /** Foot `i` leaves the floor at `up` and is down again at `down`: at (x, z), its toes turned `yaw` (as the picture sees it, 0 at us). */
 export interface Step { i: 0 | 1; up: number; down: number; x: number; z: number; yaw: number; /** How high it is carried; how it comes down (below 0 on its heel, by so many degrees). */ high?: number; roll?: number; /** How long before `up` its heel lifts. */ push?: number }
 /** Off the floor with both feet: he goes down from `at` for `down` seconds, is in the air for `air`, `high` over where he stands. */
-export interface Hop { at: number; down: number; deep: number; air: number; high: number; /** How far his legs come up under him (0..1), how deep he lands. */ tuck?: number; land?: number }
+export interface Hop { at: number; down: number; deep: number; air: number; high: number; /** How far his legs come up under him (0..1), how deep he lands; the foot that meets the floor first (the other one two drawings later). */ tuck?: number; land?: number; first?: 0 | 1 }
 export interface Plan { /** Where his feet are at the start (his right, his left): x, z, yaw. */ feet: [[number, number, number], [number, number, number]]; steps?: Step[]; hops?: Hop[]; /** The loop's first moment: from then on, steps before it are over. */ open: number; loop: number }
 interface Foot { x: number; z: number; yaw: number; roll: number; air: number; /** Its share of his weight. */ on: number }
 export function footAt(P: Plan, i: 0 | 1, t: number): Foot {
@@ -129,7 +129,7 @@ export class Body3 {
     // ---- walking: the hips turn with the leg that goes forward, sink to the side that swings, ride over the foot that stands; the chest turns the other way
     const go = this.swing(t), st = go ? this.stride(t - 0.02) : 0, F = [footAt(plan, 0, t), footAt(plan, 1, t)], hop = hopAt(plan, t);
     // (springing up, his ankles straighten last: the heels leave the floor while the knees still push; he comes down on the balls of his feet)
-    if (hop && !hop.air) { const r = hop.u === -1 ? soft((t - hop.off + 0.1) / 0.11) : 1 - soft((t - hop.off - hop.h.air) / 0.09); for (const f of F) f.roll = Math.max(f.roll, 40 * r); }
+    if (hop && !hop.air) { const r = hop.u === -1 ? soft((t - hop.off + 0.1) / 0.11) : 1 - soft((t - hop.off - hop.h.air) / 0.09); for (const i of [0, 1] as const) { const late = i !== (hop.h.first ?? 1), f = F[i], on = t - hop.off - hop.h.air; f.roll = Math.max(f.roll, 40 * (hop.u !== -1 && late ? 1 - soft((on - 0.035) / 0.09) : r)); if (late && hop.u === 2 && on < 0.035) { f.air = 6 * (1 - on / 0.035); f.on = 0.02; } if (!late && hop.u === -1 && t > hop.off - 0.03) { f.air = 4 * (1 - (hop.off - t) / 0.03); f.on = 0.02; } } }
     const load = F[0].on / (F[0].on + F[1].on + 1e-6); C.py += hop?.py ?? 0;
     C.face -= st * 9 * go; C.turn += st * 17 * go; C.list += (load - 0.5) * 9 * go; C.side += (0.5 - load) * 3 * go;
     { const y = C.face * D, k = (0.5 - load) * 9 * go; C.px += Math.cos(y) * k; C.pz -= Math.sin(y) * k; }
@@ -160,7 +160,7 @@ export class Body3 {
       const s = SIDE[i], e = (k: string) => C[`${k}${i}`], Rr = Array.from(T.ribs).slice(0, 9);
       // ---- the arm, from the chest out
       let r: V3 = [e('ax') * D, e('ay') * D, e('az') * D], U = mul(expR(r), HOME[i]), el = e('el'), fr = e('fr'), wf = e('wf'), wd = e('wd');
-      if (go) { const w = this.stride(t - 0.05) * (i ? -1 : 1), w2 = this.stride(t - 0.1) * (i ? -1 : 1); U = mul(RX((w * (w > 0 ? 24 : 32) - 10) * go), U); el = mix(el, 26 + 26 * Math.max(-0.7, w2), go); }
+      if (go) { const w = this.stride(t - 0.05) * (i ? -1 : 1), w2 = this.stride(t - 0.1) * (i ? -1 : 1); U = mul(RX((w * (w > 0 ? 30 : 23) - 3) * go), mul(RZ(-s * (5 * go + 40 * go * (1 - go))), U)); el = mix(el, 28 + 24 * Math.max(-0.75, w2), go); } // (turning to us, both arms are carried outwards)
       const hold = this.holds?.(t)[i], on = Math.max(0, Math.min(1, e('hold')));
       if (hold && on > 0.001) {
         const B = hold.on === 'world' ? null : hold.on === 'ribs' ? T.ribs : T.hips, RB = back(Rr), way = (q: V3): V3 => of(RB, B ? of(B, q) : q), a = solve(i, of(RB, less(B ? spot(B, hold.at) : hold.at, places.chest)), way(hold.elbow), way(hold.palm), way(hold.fingers), e('sg'));
@@ -169,19 +169,19 @@ export class Body3 {
       el = Math.max(LIMIT.elbow[0] + 3, within(el, LIMIT.elbow, 3)); const u: V3 = [U[1], U[4], U[7]], S = spot(T.ribs, shoulder(i, u, e('sg') + br * 0.9)), UW = mul(Rr, U), E = plus(S, of(UW, [0, SIZE.upper, 0])), A = mul(UW, RX(el)), W = plus(E, of(A, [0, SIZE.fore, 0])), AR = mul(A, RY(s * fr));
       // ---- the wrist: the hand has a weight, it stays where it was while the forearm goes, then comes after it and a little past
       const f0 = this.fore[i]; this.fore[i] = AR; const w: V3 = f0 && h ? logR(mat(mul(back(f0), AR), [0, 0, 0])) : [0, 0, 0], [a, b] = this.wrist[i]; const free = 1 - on * 0.92;
-      run(a, (-w[2] / D) * s * 0.62 * free * 26, 26, 0.52); run(b, (-w[0] / D) * 0.42 * free * 26, 27, 0.55);
+      run(a, (-w[2] / D) * s * 0.95 * free * 26, 24, 0.5); run(b, (-w[0] / D) * 0.6 * free * 26, 26, 0.55);
       wf = within(wf + Math.max(-75, Math.min(75, a.x)), LIMIT.wrist, 14); wd = within(wd + Math.max(-28, Math.min(28, b.x)), LIMIT.side, 5);
       const H = mul(AR, mul(RZ(s * wf), RX(wd)));
       set(`sh${i}`, Rr, S); set(`ua${i}`, UW, S); set(`fa${i}`, A, E); set(`wr${i}`, mul(A, RY(s * fr * 0.85)), W); set(`pa${i}`, H, W);
       // ---- the fingers: later still, the little one last; the wrist bent back closes them, bent in opens them
       const h0 = this.palm[i]; this.palm[i] = H; const g: V3 = h0 && h ? logR(mat(mul(back(h0), H), [0, 0, 0])) : [0, 0, 0], curls: number[] = [], ten = (-wf / 60) * 0.2;
       for (const n of DIGITS) {
-        const q = run(this.digits[i][n], (-g[2] / D) * s * 0.0052 * free * (22 - n * 1.6), 23 - n * 1.7, 0.5), k0 = C[`k${i}${n + 1}`], k = Math.max(LIMIT.finger[0], Math.min(LIMIT.finger[1], k0 + (1 - Math.abs(k0 * 2 - 1) * 0.5) * (ten * (1 - k0) + Math.max(-0.45, Math.min(0.45, q))))); curls.push(k);
+        const q = run(this.digits[i][n], (-g[2] / D) * s * 0.0052 * free * (22 - n * 1.6), 23 - n * 1.7, 0.5), k0 = C[`k${i}${n + 1}`] + 0.16 * go, k = Math.max(LIMIT.finger[0], Math.min(LIMIT.finger[1], k0 + (1 - Math.abs(k0 * 2 - 1) * 0.5) * (ten * (1 - k0) + Math.max(-0.45, Math.min(0.45, q))))); curls.push(k);
         const [ry, rz] = HAND.root[n], K = mul(H, mul(RX((1.35 - n) * 9 * e('sp') * (1 - Math.max(0, k)) + (n - 1.35) * 2.2 * Math.max(0, k)), RZ(s * 84 * k))), at = plus(W, of(H, [0, ry, rz])), J = mul(K, RZ(s * (k > 0 ? 96 * k ** 0.85 : 20 * k)));
         set(`fi${i}${n}`, K, at); set(`fj${i}${n}`, J, plus(at, of(K, [0, HAND.long[n][0], 0])));
       }
       { const q = run(this.digits[i][4], (-g[2] / D) * s * 0.35 * free, 24, 0.55), [[ty, tz], [l]] = HAND.thumb, K = mul(H, mul(RY(-s * (e('tp') + Math.max(-20, Math.min(20, q)))), RX(e('to')))), at = plus(W, of(H, [-s * 1.5, ty, tz])); set(`ta${i}`, K, at); set(`tb${i}`, mul(K, mul(RX(-e('tk') * 0.75), RZ(s * e('tk') * 0.5))), plus(at, of(K, [0, l, 0]))); }
-      places[`shoulder${i}`] = S; places[`elbow${i}`] = E; places[`wrist${i}`] = W; places[`tip${i}`] = [P[`fj${i}1`][9], P[`fj${i}1`][10], P[`fj${i}1`][11]];
+      places[`palm${i}`] = plus(W, of(H, [0, 16, 0])); places[`shoulder${i}`] = S; places[`elbow${i}`] = E; places[`wrist${i}`] = W; places[`tip${i}`] = [P[`fj${i}1`][9], P[`fj${i}1`][10], P[`fj${i}1`][11]];
       // ---- the leg: its foot first, then the knee between, always to the front
       const Hj = spot(T.hips, [s * SIZE.hip, 2, 0]); let q = this.foot(F[i], F[i].roll + lift[i]), bend = 0;
       if (hop?.air) {
@@ -194,9 +194,11 @@ export class Body3 {
         const y1 = unit(less(K, Hj)), y2 = unit(less(q.A, K)), R1 = along(y1, pole), x: V3 = [R1[0], R1[3], R1[6]], z2 = cross(x, y2); return { K, R1, R2: [x[0], y2[0], z2[0], x[1], y2[1], z2[1], x[2], y2[2], z2[2]], knee: Math.acos(Math.max(-1, Math.min(1, dot(y1, y2)))) / D, y2, over: size(d0) / most };
       };
       let L = leg(); const front = (R: number[]): V3 => [R[2], R[5], R[8]], up = () => 90 - Math.acos(Math.max(-1, Math.min(1, dot([-L.y2[0], -L.y2[1], -L.y2[2]], front(q.R))))) / D;
+      // (in the air the toes hang down as far as the ankle asks)
+      if (hop?.air) { const x = up() - LIMIT.ankle[1] + 6; if (x > 0) { const R = mul(q.R, RX(-x)); q = { ...q, R, toe: mul(R, RX(10)) }; } }
       // (his shin leans over his foot only so far: then the heel leaves the floor)
       if (!hop?.air && F[i].air > 0.01) for (let k = 0; k < 5; k++) { const x = Math.max(0, up() - LIMIT.ankle[1] + 4) + Math.min(0, up() - LIMIT.ankle[0] - 4); if (Math.abs(x) < 0.5) break; bend += x * 0.8; q = this.foot(F[i], F[i].roll + bend); L = leg(); }
-      if (!hop?.air && F[i].air < 0.01 && F[i].roll >= 0) for (let k = 0; k < 7; k++) { const x = up() - LIMIT.ankle[1]; if (x < 0.5) break; bend += x * 0.8; q = this.foot(F[i], Math.max(0, F[i].roll) + lift[i] + bend); L = leg(); }
+      if (!hop?.air && F[i].air < 0.01) for (let k = 0; k < 7; k++) { const x = up() - LIMIT.ankle[1]; if (x < 0.5) break; bend += x * 0.8; q = this.foot(F[i], F[i].roll + lift[i] + bend); L = leg(); }
       set(`th${i}`, L.R1, Hj); set(`sn${i}`, L.R2, L.K); set(`ft${i}`, q.R, q.A); const ball = plus(q.A, of(q.R, [0, SIZE.ankle, SIZE.ball])), heel = plus(q.A, of(q.R, [0, SIZE.ankle, SIZE.heel])); set(`tt${i}`, q.toe, ball);
       places[`hip${i}`] = Hj; places[`knee${i}`] = L.K; places[`ankle${i}`] = q.A; const y1 = [L.R1[1], L.R1[4], L.R1[7]] as V3, Hf = of(back(T.hips), y1), high = GROUND - Math.max(ball[1], heel[1]);
       side.push({ raise: Math.acos(Math.max(-1, Math.min(1, u[1]))) / D, elbow: el, roll: fr, wrist: wf, tilt: wd, fingers: curls, hip: Math.atan2(Hf[2], Hf[1]) / D, knee: L.knee, ankle: up(), toes: q.bend, foot: hop?.air || F[i].air > 0 || high > 0.8 ? 'air' : heel[1] > GROUND - 0.8 ? (ball[1] > GROUND - 0.8 ? 'flat' : 'heel') : 'ball', sole: ball, heel, stretch: L.over });
@@ -224,10 +226,10 @@ export function stroll(w: Stroll): { feet: Plan['feet']; steps: Step[]; done: nu
   const feet = [0, 1].map((i) => { const k = whose(-1) === i ? -1 : -2; return spotOf(k, i as 0 | 1); }) as Plan['feet'], steps: Step[] = [], land: { t: number; p: [number, number, number] }[] = [];
   for (let k = 0; k < n; k++) { const i = whose(k), p = k >= n - 2 ? w.end[i] : spotOf(k, i), down = w.at + k * w.each; steps.push({ i, up: down - swing, down, x: p[0], z: p[1], yaw: p[2], high: w.high ?? 7, roll: k === n - 1 ? -6 : -17 }); land.push({ t: down, p }); }
   // (at each landing the hips are half way between the two feet)
-  const before = [feet[whose(-2)], feet[whose(-1)]], all = [...before, ...land.map((q) => q.p)], keys = all.slice(1).map((p, k) => ({ t: w.at + (k - 1) * w.each, x: (p[0] + all[k][0]) / 2, z: (p[1] + all[k][1]) / 2 })), done = w.at + (n - 1) * w.each; keys[keys.length - 1].t += w.each * 0.3;
+  const before = [feet[whose(-2)], feet[whose(-1)]], all = [...before, ...land.map((q) => q.p)], keys = all.slice(1).map((p, k) => ({ t: w.at + (k - 1) * w.each, x: (p[0] + all[k][0]) / 2, z: (p[1] + all[k][1]) / 2 })), done = w.at + (n - 1) * w.each; { const a = keys[keys.length - 2], b = keys[keys.length - 1]; b.t += w.each * 0.4; keys.splice(-1, 0, { t: a.t + w.each * 0.55, x: mix((a.x + b.x) / 2, stop[0], 0.55), z: mix((a.z + b.z) / 2, stop[1], 0.55) }); } // (he stops over the foot that holds him, then comes back between the two)
   const at = (t: number, c: 'x' | 'z') => {
     const m = keys.length; if (t <= keys[0].t) return keys[0][c] - ((keys[1][c] - keys[0][c]) * (keys[0].t - t)) / w.each; if (t >= keys[m - 1].t) return keys[m - 1][c];
-    let k = 0; while (t > keys[k + 1].t) k++; const a = keys[k], b = keys[k + 1], h = b.t - a.t, u = (t - a.t) / h, slope = (j: number) => (j <= 0 ? (keys[1][c] - keys[0][c]) / w.each : j >= m - 1 ? 0 : (keys[j + 1][c] - keys[j - 1][c]) / (keys[j + 1].t - keys[j - 1].t)), u2 = u * u, u3 = u2 * u;
+    let k = 0; while (t > keys[k + 1].t) k++; const a = keys[k], b = keys[k + 1], h = b.t - a.t, u = (t - a.t) / h, slope = (j: number) => (j <= 0 ? (keys[1][c] - keys[0][c]) / (keys[1].t - keys[0].t) : j >= m - 1 ? 0 : (keys[j + 1][c] - keys[j - 1][c]) / (keys[j + 1].t - keys[j - 1].t)), u2 = u * u, u3 = u2 * u;
     return (2 * u3 - 3 * u2 + 1) * a[c] + (u3 - 2 * u2 + u) * h * slope(k) + (3 * u2 - 2 * u3) * b[c] + (u3 - u2) * h * slope(k + 1);
   };
   return { feet, steps, done, hips(t) { const go = 1 - soft((t - done + w.each * 0.9) / (w.each * 1.1)); let py = 0; for (const q of land) { const u = (t - q.t) / w.each; if (u > -0.05 && u < 1.6) py += (q.t === done ? 8 : 4.5) * (u < 0 ? 0 : (u / 0.3) ** 1.5 * Math.exp(1.5 - (1.5 * u) / 0.3)); } return { x: at(t, 'x'), z: at(t, 'z'), py, face: w.face * go, go }; } };

@@ -488,3 +488,49 @@ What made those two films work, and belongs in every scene where something else 
 12. **A forearm that would cross the lap** on its way takes the outside way: `way: [0, -1]` on the pose it goes to.
 13. **When a foot flies up**, the knee turns as one and only the thigh's root stays; blending across the leg's width tears its edge.
 14. **A seat is two different legs**, never a matching pair of knees: one knee up with its shoe flat in front, the other leg stretched to the side with its sole to us (`sitLegs`, `sitAt`). Test it as a black shape and at phone size: count two legs and two shoes.
+
+## 19. The body under every costume: real joints, and the check that fails a broken one
+
+Owner, 25 Dec: "Bones wrists and knees and foot human mechanics… Did you study how each bone in a human body works and used that
+in design accordingly?" Before this section the answer was no: arms and legs were bent like hoses and nothing failed them.
+
+**What each joint does** (degrees; `LIMIT` in `kit/body3.ts` holds the numbers, a little inside the real ones):
+
+| Joint | Bends | What it does as he moves |
+|---|---|---|
+| Shoulder | up 180, back 50 | the blade comes along after the first 30°, about 1 part for 2 of the arm; walking it swings about 20 forwards, 25 back |
+| Elbow | 0–145, one way only | never quite straight at rest; bends more as the arm comes forwards; its point stands out behind |
+| Forearm | turns about 80 each way | the palm turns from here, never from the elbow |
+| Wrist | 70 in, 70 back; 20 to the thumb, 30 to the little finger | everyday work stays within 40; a fast forearm leaves the hand behind by up to 80 |
+| Fingers | 0–90 at each knuckle | hanging, each is bent a little more than the one before; the wrist bent back closes them, bent in opens them |
+| Hip | up 110, back 28 | its side sinks when that leg leaves the floor; turns with the leg that goes forwards, the chest the other way |
+| Knee | 0–148, one way only | gives as the foot takes the load (15–20), folds to 60 as the leg swings; springing up it straightens after the hip |
+| Ankle | up 20, down 45 | toes up before the heel lands, 20 down as he pushes off; the last to straighten in a jump |
+| Toes | up 60 | bend back while the heel lifts: 40 walking, 58 on tiptoe |
+
+**Order.** Going out, a movement runs from the hips to the chest, the shoulder, the elbow, the wrist, the fingers. Measured on official
+Brawl Stars clips (30 pictures a second, for study only): one to two pictures (33–66 ms) from each joint to the next, the hand
+70–80° behind the forearm in a fast arm, the fingers open last. Eyes and head go before all of it. In `Play.lag`: chest 0.02–0.03,
+shoulder 0.04, elbow 0.075, forearm 0.1, wrist 0.11, fingers 0.13–0.16; the wrist's and fingers' own springs add the rest.
+
+**Feet.** Walking: heel, sole, ball, toes; the other heel lands before these toes leave. From a jump: ball, then heel, one foot
+two pictures before the other. A foot on the floor never slides. Turned to us, the sole shows only while the toes are up.
+
+**Drawing** (their hands and small parts, measured the same way): a narrow upper arm, a forearm and hand that are large; a corner at
+the elbow; the hand nearly always 20–45° off the forearm's line; fingers in groups, the forefinger apart; one line round the whole
+hand, only shade between the fingers; one leg straight and one bent; shoes turned out two different ways; hips tilted against the
+shoulders. Our own designs, never theirs.
+
+**How to use it** (`suits/plain.ts` is the plain man and the example):
+- `Body3(plan, holds?, swing?)` = the bones. `plan` = where the feet stand, `steps`, `hops`; `stroll({ at, each, stride, way, steps, end })`
+  writes a walk that ends on the feet you give. The hips go no higher than the legs let them; heels lift by themselves.
+- `put(C, hand, { at, on, elbow, palm, fingers, grip })` = the arm for a hand at a place: say where the elbow points, where the palm looks
+  and where the fingers go. `GRIPS`: ease, open, soft, fist, thumb, point, hip, half, shut. A costume sets `solid`, `real`, `own: Body3.own`.
+- `Clay`, `arm`, `leg`, `hand` in `kit/bodyArt.ts` = the solids (eggs on bones under one skin) that draw it from any side.
+- `node scripts/costume.mjs joints ID` fails: an angle past its limit, a bone that changes length, a knee to the back, a sliding foot, a
+  landing on the wrong part of the foot, a hand that moves together with its arm, his weight beside his feet, hanging in the air.
+
+Sources: normal ranges, PMC9218764 table T1; Physio-pedia "Range of Motion Normative Values"; CDC study of 674 people
+(stacks.cdc.gov/view/cdc/153156); wrist in everyday tasks, Ryu 1991; blade and arm, PMC3377910; wrist and fingers,
+en.wikipedia.org/wiki/Tenodesis_grasp; walking, PMC1947956 and PMC555760; toes, link.springer.com 1757-1146-6-24; jumping, PMC6694595;
+arm swing and reaching, Lacquaniti and Soechting 1982; "successive breaking of joints", Art Babbitt in Richard Williams, The Animator's Survival Kit.
