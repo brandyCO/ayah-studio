@@ -16,11 +16,11 @@ export interface SuitShown {
 }
 
 /** Plays the costume file `src` (a .suit under the app's files) in `rect`; null where the phone cannot. */
-export async function showSuit(src: string, rect: Rect, o: { paper?: boolean; t0?: number; still?: boolean } = {}): Promise<(SuitShown & { info: { ms: number; parts: number; points: number; seconds: number; opening: number; kb: number; mb: number } }) | null> {
+export async function showSuit(src: string, rect: Rect, o: { paper?: boolean; t0?: number; still?: boolean; clip?: Rect } = {}): Promise<(SuitShown & { info: { ms: number; parts: number; points: number; seconds: number; opening: number; kb: number; mb: number } }) | null> {
   if (!stageOn()) return null;
   const id = stageId(), dpr = devicePixelRatio || 1;
   try {
-    const info = await Stage.suit({ id, src, rect, dpr, paper: !!o.paper, t0: o.t0 ?? 0, still: !!o.still });
+    const info = await Stage.suit({ id, src, rect, dpr, paper: !!o.paper, t0: o.t0 ?? 0, still: !!o.still, ...(o.clip ? { clip: o.clip } : {}) });
     return {
       info,
       move: (r) => void Stage.suitMove({ id, rect: r, dpr }).catch(() => {}),
