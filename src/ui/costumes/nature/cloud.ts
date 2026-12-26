@@ -112,7 +112,7 @@ const BOUNCE: Pose = { py: -8, tall: 1.04, press: -0.02, heel0: 18, heel1: 18, h
 /** A drop on the nose: he stops, one hand out palm up, looks up. */
 const PLINK: Pose = { py: 2, tall: 1, press: 0, heel0: 0, heel1: 0, hp: 5, hr: 4, hy: -4, a0: 124, b0: 158, w0: 10, a1: 40, b1: 62 };
 /** The rain pours: shoulders up, head down, arms pulled in, knees together. */
-const HUDDLE: Pose = { px: 2, py: 8, roll: 3, bend: 6, tall: 0.95, press: 0.03, hp: -5, hr: 6, hh: 3, s0: -7, s1: -7, a0: 138, b0: 278, w0: 20, a1: 42, b1: 262, w1: -20, x0: 4, x1: -4 };
+const HUDDLE: Pose = { px: 2, py: 8, roll: 3, bend: 6, tall: 0.95, press: 0.03, hp: -5, hr: 6, hh: 3, s0: -7, s1: -7, a0: 132, b0: 36, w0: 20, a1: 48, b1: 144, w1: -20, x0: 4, x1: -4 };
 /** He looks up at it. */
 const LOOK: Pose = { bend: 0, py: 4, tall: 0.98, press: 0.01, hp: 6, hr: -2, hh: 0, hy: 2, s0: -3, s1: -3 };
 /** Both arms round his cloud, cheek pressed to it, eyes shut. */
@@ -120,7 +120,7 @@ const HUG: Pose = { px: 0, py: 3, roll: 0, bend: 0, tall: 1.0, press: 0.01, hp: 
 /** It melts: the squeeze lets go, he looks up. */
 const MELT: Pose = { px: 0, py: 2, roll: 0, tall: 1.0, press: 0, hp: 6, hr: 2, hx: 0, hy: 0, a0: 200, b0: 232, w0: 0, a1: -20, b1: -52, w1: 0 };
 /** Up off the floor, both arms up. */
-const CHEER: Pose = { py: -6, up: 14, tall: 1.05, press: -0.02, hp: 4, hr: -4, a0: 236, b0: 252, a1: -56, b1: -72, heel0: 10, heel1: 10 };
+const CHEER: Pose = { py: -6, up: 14, tall: 1.05, press: -0.02, hp: 4, hr: -4, a0: 246, b0: 264, a1: -66, b1: -84, heel0: 10, heel1: 10 };
 
 const beats: Move[] = [
   // (the opening: drifting in from the left, low, the legs tucked up into it; down come the legs, and it lands)
@@ -142,23 +142,40 @@ const beats: Move[] = [
   { at: OPEN + T.cheer - 0.14, in: 0.14, feel: 'soft', to: { py: 8, press: 0.04, tall: 0.95 } },
   { at: OPEN + T.cheer, in: 0.2, feel: 'pop', to: CHEER },
   { at: OPEN + T.cheer + 0.42, in: 0.18, feel: 'soft', to: { up: 0, py: 4, press: 0.02, tall: 0.98, heel0: 0, heel1: 0 } },
-  { at: OPEN + T.back, in: 0.4, feel: 'soft', to: 'rest' },
+  { at: OPEN + T.back - 0.1, in: 0.22, feel: 'soft', to: { a0: 150, b0: 96, a1: 30, b1: 84 } },
+  { at: OPEN + T.back + 0.12, in: 0.34, feel: 'soft', to: 'rest' },
 ];
 /** Rain from the fringe over his forehead (x in his head's picture, size, speed), from the cloud's underside (x in the picture),
  *  and where it splashes on the floor. */
 const FACE_RAIN: [number, number, number][] = [[-44, 0.8, 1.9], [-28, 1.1, 1.6], [-12, 0.9, 2.2], [6, 1.2, 1.7], [20, 0.7, 2.4], [34, 1, 1.8], [48, 0.85, 2.1]];
 const UNDER_RAIN: [number, number, number][] = [[-128, 0.9, 1.6], [-98, 1, 1.5], [-70, 0.8, 1.85], [-40, 1.1, 1.4], [40, 0.9, 1.7], [70, 1, 1.55], [100, 0.85, 1.9], [130, 1, 1.65]];
 const NOSE: P3 = [8, 26, 72];
-/** The rings of white that spread out from his hands when the hug works. */
+/** The cloud's hugging lobes: where each turns from (in the cloud's own picture), and the angle it lies at when closed round him. */
+const LOBE_P: P2[] = [[-134, 30], [134, 30]], LOBE_A = [20, 160], LOBE_L = 135;
+let lid = 0;
+const spring = (x: number) => (x <= 0 ? 0 : x >= 1.6 ? 1 : 1 - Math.exp(-4 * x) * Math.cos(5 * x));
+function lobeArt(i: 0 | 1, storm: boolean): string {
+  const [px, py] = LOBE_P[i], a = LOBE_A[i], g = `lg${lid++}`, [top, low, sh, hi] = storm ? ['#C4CFE1', '#8F9FB9', '#55658A', '#DCE4F0'] : ['#FBFDFF', '#C9D5E8', '#7F95BE', '#FFFFFF'];
+  const flip = i ? ' scale(1,-1)' : '';
+  const fill = storm ? '#D9E1EE' : '#EEF3FA', edge = storm ? '#EEF2F8' : '#FFFFFF', shade = storm ? '#7C8BA8' : '#B7C4DB';
+  void g; void top; void low; void sh; void hi;
+  const T = (dx: number, dy: number) => `<g transform="translate(${px + dx},${py + dy}) rotate(${a})${flip}">`;
+  // one solid shadow on the body under the lobe, then the lobe in one flat, lighter colour with a soft top light
+  return T(3, 13) + `<ellipse cx="58" cy="0" rx="80" ry="46" fill="${shade}"/></g>` +
+    T(0, 0) + `<ellipse cx="58" cy="0" rx="80" ry="46" fill="${fill}"/>` +
+    `<ellipse cx="50" cy="${i ? 18 : -18}" rx="56" ry="18" fill="${edge}" fill-opacity=".7"/></g>`;
+}
+const lobeBox = (i: 0 | 1): [number, number, number, number] => { const [px, py] = LOBE_P[i]; return [px - 200, py - 200, 400, 400]; };
+/** The rings of white that spread out from where the lobes meet when the hug works. */
 const WHITE_R = [50, 95, 150, 215, 300];
 
 export const cloud: Costume = {
-  id: 'cloud', who: { body: 2, skin: 4, hair: 2, hairC: 0, head: 0, outfit: 0, hold: 0, beard: 0 }, stance: STANCE, heads: [0, 32], swaps: [15], film: { bg: 'F9DC5C', at: [2, 0], high: 600 },
+  id: 'cloud', who: { body: 2, skin: 4, hair: 2, hairC: 0, head: 0, outfit: 0, hold: 0, beard: 0 }, stance: STANCE, heads: [0, 32], swaps: [15], film: { bg: 'F9DC5C', at: [-7, 0], high: 640 },
   own: (F) => ({
     ...Object.fromEntries(FACE_RAIN.map(([x], i) => [`rain${i}`, { on: 'head', at: F.inHead([x, -56, 74])[0] }])),
     ...Object.fromEntries(UNDER_RAIN.map(([x], i) => [`under${i}`, { on: 'waist', at: [x, B + 6, 40] as V3 }])),
     ...Object.fromEntries(UNDER_RAIN.map(([x], i) => [`splash${i}`, { on: 'floor', at: [x, F.ground + 2, 40] as V3 }])),
-    nose: { on: 'head', at: F.inHead(NOSE)[0] }, body: { on: 'chest', at: MID }, puddle: { on: 'floor', at: [2, F.ground + 3, 0] as V3 }, bow: { on: 'chest', at: MID },
+    nose: { on: 'head', at: F.inHead(NOSE)[0] }, body: { on: 'chest', at: MID }, puddle: { on: 'floor', at: [2, F.ground + 3, 0] as V3 }, bow: { on: 'chest', at: MID }, lobe0: { on: 'chest', at: [...LOBE_P[0], 0] as V3 }, lobe1: { on: 'chest', at: [...LOBE_P[1], 0] as V3 },
   }),
   body(f, F, k) {
     const v = F.view, legs = F.pose.legs, L = legTube([18, 17, 15.5, 14, 14]), D = legs.map((q) => tube(L.pts(q), L.w, v, 9));
@@ -168,6 +185,7 @@ export const cloud: Costume = {
     const rad = (p: V3) => { const x = p[0] - 0, y = p[1] - 20, r = Math.hypot(x, y) || 1; return { x: x / r, y: y / r, a: Math.atan2(y, x), u: soft((r - 60) / 90) }; };
     const morph = [k.breath(0.03),
       { by: 'sag', d: (p: V3): V3 => [p[0] * 0.06, (B - p[1]) * 0.07 * soft((B - p[1]) / 80), 0] },
+      { by: 'tuckside', d: (p: V3): V3 => { const ax = Math.abs(p[0]), w = Math.max(0, ax - 96) * Math.exp(-(((p[1] - 30) / 46) ** 2)); return [-Math.sign(p[0]) * w * 0.8, 0, 0]; } },
       { by: 'swell', d: (p: V3): V3 => [p[0] * 0.05, -(B - p[1]) * 0.07, 0] },
       // (squeezed in a hug: pulled in round its middle, bulging a little up and down)
       { by: 'squeeze', d: (p: V3): V3 => { const m = Math.exp(-(((p[1] - 10) / 70) ** 2)); return [-p[0] * 0.15 * m, (p[1] - 10) * 0.13 * (1 - m), 0]; } },
@@ -181,10 +199,10 @@ export const cloud: Costume = {
     // (his arms come out of the cloud's sides: behind it as he stands, so only what is past its edge shows; round its front in a hug)
     const and = (w: Art['when'], by: string, is: number): Art['when'] => (w ? { ...w, and: { by, is } } : { by, is });
     const arm = (i: 0 | 1, wrap: 0 | 1): Art[] => {
-      const x = wrap ? 'F' : '', a = k.arm(i, [16, 15, 13], SLEEVE, { name: `arm${i}${x}`, when: { by: 'storm', is: 0 } }) as Art;
-      const b = k.arm(i, [16, 15, 13], SLEEVE_S, { name: `armS${i}${x}`, when: { by: 'storm', is: 1 } }) as Art;
-      const cuff = (t: Tone, st: number, n: string) => { const c = woolCuff(k, i, t, { open: openTo(k, i), c: 14, points: 4, tip: 7 }) as Art; return { ...c, name: `${c.name}${n}${x}`, when: { by: 'storm', is: st } }; };
-      return [a, b, cuff(SLEEVE, 0, ''), cuff(SLEEVE_S, 1, 'S'), ...k.hand(i).map((h) => ({ ...h, name: `${h.name}${x}`, when: and(h.when, 'wrap', wrap) }))];
+      const x = wrap ? 'F' : '', a = k.arm(i, [16, 15, 13], SLEEVE, { name: `arm${i}${x}`, when: { by: 'storm', is: 0, and: { by: 'tuck', is: 0 } } }) as Art;
+      const b = k.arm(i, [16, 15, 13], SLEEVE_S, { name: `armS${i}${x}`, when: { by: 'storm', is: 1, and: { by: 'tuck', is: 0 } } }) as Art;
+      const cuff = (t: Tone, st: number, n: string) => { const c = woolCuff(k, i, t, { open: openTo(k, i), c: 14, points: 4, tip: 7 }) as Art; return { ...c, name: `${c.name}${n}${x}`, when: { by: 'storm', is: st, and: { by: 'tuck', is: 0 } } }; };
+      return [a, b, cuff(SLEEVE, 0, ''), cuff(SLEEVE_S, 1, 'S'), ...k.hand(i).map((h) => ({ ...h, name: `${h.name}${x}`, when: and(h.when, 'tuck', 0) }))];
     };
     // (where his fingers press into it in the hug: a soft dent, shaded under the fingertips, lit on its far rim)
     const dent = (i: 0 | 1): Art => { const [x, y] = i ? [114, -24] : [-95, 32];
@@ -208,12 +226,14 @@ export const cloud: Costume = {
       { name: 'cloud', svg: cloudArt(false), box: cb, deep: cdeep, on: 'body', morph, cell: 10, placed: true, when: { by: 'storm', is: 0 } },
       { name: 'cloudStorm', svg: cloudArt(true), box: cb, deep: cdeep, on: 'body', morph, cell: 10, placed: true, when: { by: 'storm', is: 1 } },
       // (white again, from where his hands are: rings of the bright cloud spreading out over the grey one)
-      ...WHITE_R.map((R, k): Art => ({ name: `white${k}`, svg: `${[-1, 1].map((d) => `<radialGradient id="cwg${k}${d}" cx="${d * 118}" cy="22" r="${R}" gradientUnits="userSpaceOnUse"><stop offset=".6" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>`).join('')}<mask id="cw${k}"><rect x="-300" y="-300" width="600" height="600" fill="url(#cwg${k}-1)"/><rect x="-300" y="-300" width="600" height="600" fill="url(#cwg${k}1)"/></mask><g mask="url(#cw${k})">${cloudArt(false)}</g>`, box: cb, deep: (x: number) => cdeep(x) + 0.002 + k * 0.001, on: 'body', morph, cell: 10, placed: true, when: { by: 'storm', is: 1 }, fade: `w${k}` })),
+      ...WHITE_R.map((R, k): Art => ({ name: `white${k}`, svg: `${[-1, 1].map((d) => `<radialGradient id="cwg${k}${d}" cx="${d * 6}" cy="78" r="${R}" gradientUnits="userSpaceOnUse"><stop offset=".6" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>`).join('')}<mask id="cw${k}"><rect x="-300" y="-300" width="600" height="600" fill="url(#cwg${k}-1)"/><rect x="-300" y="-300" width="600" height="600" fill="url(#cwg${k}1)"/></mask><g mask="url(#cw${k})">${cloudArt(false)}</g>`, box: cb, deep: (x: number) => cdeep(x) + 0.002 + k * 0.001, on: 'body', morph, cell: 10, placed: true, when: { by: 'storm', is: 1 }, fade: `w${k}` })),
       ...eyes,
       // (the rain from its underside, falling straight down onto his boots, and where it splashes)
       ...UNDER_RAIN.map(([, z], i): Art => ({ name: `under${i}`, svg: dropArt(at(`under${i}`)[0], at(`under${i}`)[1], z), on: `under${i}`, cell: 40, placed: true, when: { by: 'rain', is: 1 } })),
       ...UNDER_RAIN.map((_, i): Art => ({ name: `splash${i}`, svg: splashArt(at(`splash${i}`)[0], at(`splash${i}`)[1], 0.9), on: `splash${i}`, cell: 40, placed: true, when: { by: 'rain', is: 1 } })),
-      ...fronts(0), ...fronts(1),
+      // (the cloud's own arms: its side lobes curl forward round him and close below his face)
+      ...([0, 1] as const).flatMap((i) => [false, true].map((st): Art => ({ name: `lobe${i}${st ? 'S' : ''}`, svg: lobeArt(i, st), on: `lobe${i}`, placed: true, cell: 10, deep: () => 70 + i, box: lobeBox(i), when: { by: 'lobe', is: 1, and: { by: 'storm', is: st ? 1 : 0 } } }))),
+      ...([0, 1] as const).map((i): Art => ({ name: `lobe${i}W`, svg: lobeArt(i, false), on: `lobe${i}`, placed: true, cell: 10, deep: () => 70.5 + i, box: lobeBox(i), when: { by: 'lobe', is: 1, and: { by: 'storm', is: 1 } }, fade: 'w0' })),
       HEAD,
       // (the rain from the fringe over his forehead: straight down over his face; a splash on his nose)
       ...FACE_RAIN.map(([, z], i): Art => ({ name: `rain${i}`, svg: dropArt(at(`rain${i}`)[0], at(`rain${i}`)[1], z), on: `rain${i}`, cell: 40, placed: true, when: { by: 'rain', is: 1 } })),
@@ -262,11 +282,25 @@ export const cloud: Costume = {
       { const a = place(P.pelvis, F.rests.pelvis, MID), lean = 0, sq = 1 - 0.04 * hug + bob * 0.5; P.body = mat([Math.cos(lean) * (2 - sq), -Math.sin(lean) * sq, 0, Math.sin(lean) * (2 - sq), Math.cos(lean) * sq, 0, 0, 0, 1], [a[0], a[1] + 4 * hug, 0]); }
       // (its body: sags grey, swells bright, and its lobes roll round it slowly, three waves a round so it joins)
       p.sag = Math.max(0, -swell); p.swell = Math.max(0, swell); p.squeeze = hug - (o > T.melt ? 0.75 * Math.exp(-(o - T.melt) / 0.2) * Math.sin(((o - T.melt) / 0.32) * Math.PI) : 0); { const w = ((t - OPEN) / LOOP) * Math.PI * 2 * 2; p.wob0 = Math.cos(w); p.wob1 = Math.sin(w); }
+      { // (the lobes: they curl round him through below, close with a little overshoot, rock with him, then spring open)
+        const cl = o < T.hug - 0.1 ? 0 : o < T.melt ? spring((o - T.hug + 0.1) / 0.42) : Math.max(0, 1 - soft((o - T.melt) / 0.26)), Rb = P.body;
+        p.lobe = cl > 0.02 ? 1 : 0; p.tuckside = 0; p.tuck = o > T.hug - 0.08 && o < T.melt + 0.14 ? 1 : 0;
+        if (p.tuck) { p.hand0 = -1; p.hand1 = -1; }
+        ([0, 1] as const).forEach((i) => {
+          const k = Math.max(0, cl), sL = 0.3 + 0.7 * k, sW = 0.75 + 0.25 * Math.min(1, k), d = (1 - Math.min(1, k)) * (i ? 1 : -1) * 0.35, a = (LOBE_A[i] * Math.PI) / 180;
+          const ca = Math.cos(a), sa = Math.sin(a), cd = Math.cos(d), sd = Math.sin(d);
+          // (in the picture: turn by d, then stretch sL along the lobe and sW across it)
+          const S = [ca * ca * sL + sa * sa * sW, ca * sa * (sL - sW), ca * sa * (sL - sW), sa * sa * sL + ca * ca * sW];
+          const L = [cd * S[0] - sd * S[2], cd * S[1] - sd * S[3], sd * S[0] + cd * S[2], sd * S[1] + cd * S[3]];
+          const R = [Rb[0] * L[0] + Rb[1] * L[2], Rb[0] * L[1] + Rb[1] * L[3], Rb[2], Rb[3] * L[0] + Rb[4] * L[2], Rb[3] * L[1] + Rb[4] * L[3], Rb[5], Rb[6], Rb[7], Rb[8]];
+          P[`lobe${i}`] = mat(R, place(Rb, MID, [...LOBE_P[i], 0] as V3));
+        });
+      }
       // (the rain: a first drop onto his nose, then it pours; straight down, as rain falls)
       const away = (n: string) => mat([1, 0, 0, 0, 1, 0, 0, 0, 1], [F.own[n].at[0], 900, 0]), first = o < T.pour;
       let nose = 0;
       FACE_RAIN.forEach(([x, z, sp], i) => {
-        const n = `rain${i}`; if (!p.rain || i !== 3) { P[n] = away(n); return; }
+        const n = `rain${i}`; if (!p.rain || i !== 3 || o > T.hug - 0.15) { P[n] = away(n); return; }
         const ph = first ? Math.min(1, Math.max(0, (o - (T.plink - 0.3)) / 0.3)) : ((o - T.pour) * sp + i * 0.37) % 1, toNose = i === 3 || i === 2, fall = toNose ? NOSE[1] + 56 : 128;
         const top = place(P.head, F.rests.head, F.own[n].at), g = Math.min(1, ph / 0.12) * (toNose && ph > 0.97 ? 0 : 1);
         P[n] = mat([g, 0, 0, 0, g, 0, 0, 0, 1], [top[0], top[1] + ph * fall, 0]);
