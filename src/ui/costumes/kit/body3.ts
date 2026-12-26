@@ -62,7 +62,7 @@ function solve(i: 0 | 1, at: V3, elbow: V3, palm: V3, fingers: V3, up = 0) {
 // ---------- what a hand does with its fingers
 export type Grip = [number, number, number, number, /** apart, the thumb out, across, bent */ number, number, number, number];
 export const GRIPS = {
-  /** Hanging: each finger a little more bent than the one before. */ ease: [0.2, 0.3, 0.38, 0.46, 0.2, 34, 22, 18], open: [0.03, 0.02, 0.04, 0.08, 0.9, 58, 6, 4], soft: [0.08, 0.13, 0.19, 0.27, 0.5, 48, 14, 12], fist: [0.98, 1, 1, 0.98, 0, 26, 66, 46],
+  /** Hanging: each finger a little more bent than the one before. */ ease: [0.2, 0.3, 0.38, 0.46, 0.2, 34, 22, 18], open: [0.05, 0, 0.05, 0.15, 1.3, 62, 4, 2], soft: [0.08, 0.13, 0.19, 0.27, 0.5, 48, 14, 12], fist: [0.98, 1, 1, 0.98, 0, 26, 66, 46],
   thumb: [1, 1, 1, 0.98, 0, 84, 4, -8], point: [0.03, 0.86, 0.94, 0.96, 0, 30, 58, 40], hip: [0.1, 0.12, 0.16, 0.2, 0.25, 62, 10, 6], half: [0.42, 0.5, 0.56, 0.6, 0.15, 38, 30, 26], shut: [0.06, 0.05, 0.07, 0.1, 0, 24, 14, 12],
 } satisfies Record<string, Grip>;
 const KEYS = ['k#1', 'k#2', 'k#3', 'k#4', 'sp#', 'to#', 'tp#', 'tk#'];
@@ -80,7 +80,7 @@ export function put(C: Record<string, number>, i: 0 | 1, q: Put): Pose {
 export interface Step { i: 0 | 1; up: number; down: number; x: number; z: number; yaw: number; /** How high it is carried; how it comes down (below 0 on its heel, by so many degrees). */ high?: number; roll?: number; /** How long before `up` its heel lifts. */ push?: number }
 /** Off the floor with both feet: he goes down from `at` for `down` seconds, is in the air for `air`, `high` over where he stands. */
 export interface Hop { at: number; down: number; deep: number; air: number; high: number; /** How far his legs come up under him (0..1), how deep he lands; the foot that meets the floor first (the other one two drawings later). */ tuck?: number; land?: number; first?: 0 | 1 }
-export interface Plan { /** Where his feet are at the start (his right, his left): x, z, yaw. */ feet: [[number, number, number], [number, number, number]]; steps?: Step[]; hops?: Hop[]; /** The loop's first moment: from then on, steps before it are over. */ open: number; loop: number }
+export interface Plan { /** Where his feet are at the start (his right, his left): x, z, yaw. */ feet: [[number, number, number], [number, number, number]]; steps?: Step[]; hops?: Hop[]; /** A foot that only helps him keep his balance: its heel is up by so many degrees from one moment to another. */ tips?: { i: 0 | 1; from: number; to: number; by: number }[]; /** The loop's first moment: from then on, steps before it are over. */ open: number; loop: number }
 interface Foot { x: number; z: number; yaw: number; roll: number; air: number; /** Its share of his weight. */ on: number }
 export function footAt(P: Plan, i: 0 | 1, t: number): Foot {
   let [x, z, yaw] = P.feet[i], roll = 0, air = 0, on = 1;
@@ -94,6 +94,7 @@ export function footAt(P: Plan, i: 0 | 1, t: number): Foot {
     }
     x = s.x; z = s.z; yaw = s.yaw; const u = (t - s.down) / 0.075; roll = u < 1 ? end * (1 - soft(u)) : 0; on = 0.02 + 0.98 * soft((t - s.down) / 0.1);
   }
+  for (const h of P.tips ?? []) if (h.i === i) { const k = soft((t - h.from) / 0.2) * (1 - soft((t - h.to) / 0.2)); if (k > 0 && air === 0) { roll = Math.max(roll, h.by * k); on *= 1 - 0.8 * k; } }
   return { x, z, yaw, roll, air, on };
 }
 /** How far down his hips are in a hop (below 0 up), and how far his feet are off the floor's hold (0: they stand). */
@@ -202,7 +203,7 @@ export class Body3 {
       if (hop?.air) { const x = up() - LIMIT.ankle[1] + 6; if (x > 0) { const R = mul(q.R, RX(-x)); q = { ...q, R, toe: mul(R, RX(10)) }; } }
       // (his shin leans over his foot only so far: then the heel leaves the floor)
       if (!hop?.air && F[i].air > 0.01) for (let k = 0; k < 5; k++) { const x = Math.max(0, up() - LIMIT.ankle[1] + 4) + Math.min(0, up() - LIMIT.ankle[0] - 4); if (Math.abs(x) < 0.5) break; bend += x * 0.8; q = this.foot(F[i], F[i].roll + bend); L = leg(); }
-      if (!hop?.air && F[i].air < 0.01) for (let k = 0; k < 7; k++) { const x = up() - LIMIT.ankle[1]; if (x < 0.5) break; bend += x * 0.8; q = this.foot(F[i], F[i].roll + lift[i] + bend); L = leg(); }
+      if (!hop?.air && F[i].air < 0.01) for (let k = 0; k < 7; k++) { const low = Math.min(0, up() - LIMIT.ankle[0] - 3), x = Math.max(0, up() - LIMIT.ankle[1]) + (F[i].roll + lift[i] + bend > 0 ? Math.max(low, -(F[i].roll + lift[i] + bend)) : 0); if (Math.abs(x) < 0.5) break; bend += x * 0.8; q = this.foot(F[i], F[i].roll + lift[i] + bend); L = leg(); }
       set(`th${i}`, L.R1, Hj); set(`sn${i}`, L.R2, L.K); set(`ft${i}`, q.R, q.A); const ball = plus(q.A, of(q.R, [0, SIZE.ankle, SIZE.ball])), heel = plus(q.A, of(q.R, [0, SIZE.ankle, SIZE.heel])); set(`tt${i}`, q.toe, ball);
       places[`hip${i}`] = Hj; places[`knee${i}`] = L.K; places[`ankle${i}`] = q.A; const y1 = [L.R1[1], L.R1[4], L.R1[7]] as V3, Hf = of(back(T.hips), y1), high = GROUND - Math.max(ball[1], heel[1]);
       side.push({ raise: Math.acos(Math.max(-1, Math.min(1, u[1]))) / D, elbow: el, roll: fr, wrist: wf, tilt: wd, fingers: curls, hip: Math.atan2(Hf[2], Hf[1]) / D, knee: L.knee, ankle: up(), toes: q.bend, foot: hop?.air || F[i].air > 0 || high > 0.8 ? 'air' : heel[1] > GROUND - 0.8 ? (ball[1] > GROUND - 0.8 ? 'flat' : 'heel') : 'ball', sole: ball, heel, stretch: L.over });
