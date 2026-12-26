@@ -1,5 +1,7 @@
 # Costume recipe
 
+> **First read [costume-bar.md](costume-bar.md)** (two minutes): the Kurdish man's film is the bar for face, acting, poses, line and detail, with the original face.
+
 > **Start with [costume-body.md](costume-body.md).** From 26 Dec 2026 a costume stands on one body with real joints: that page has the
 > order of work, the joints, the parts, the check and the scores, and its example to copy is `suits/plain.ts`, not the camel.
 >
@@ -11,8 +13,7 @@
 > word): arms, hands, legs, stances and poses in 3, 4, 5, 14 and 16 (`k.arm`, `k.hand`, `legTube`, `reach`, `weight`, `step`, `costume.mjs pose` and `measure`), 12, 15, 18.3 to 18.6 and 18.11 to 18.14.
 
 How a costume is made, from the idea to the finished video, at the level of the approved camel (owner, 24 Dec 2026: "He is
-alive... Lock the standard up, Pokemon and not below"). The camel's film stays the bar for charm and timing
-(`suits/camel.ts`); the example to copy is now `suits/plain.ts`.
+alive... Lock the standard up, Pokemon and not below"). Since 26 Dec the bar is the Kurdish man's film (`suits/kurdish3.ts`); the example to copy is now `suits/plain.ts`.
 
 **Who changes what.** Everything under `src/ui/rig/`, `src/ui/costumes/kit/`, `costume3d.ts`, `common.ts`, `suitFace.ts`,
 `bench/rig.ts` and `scripts/costume.mjs` belongs to the thread "Make the first sellable costumes". Need something there, or
@@ -194,6 +195,9 @@ Look at it next to the camel's film and your references, same size, and answer h
 
 Then: film it, put the MP4 in Automater `char-moments/sellable/`, say in your thread what it is in one line and what is
 still weakest. Never merged, built or put in the shop without the owner's word.
+
+When the film is passed, make the file the phone plays: `node scripts/suit.mjs make ID --out=DIR`, then `same ID`. What it is and what it
+must weigh: `docs/costume-file.md`.
 
 ## 10. The twenty-six
 
