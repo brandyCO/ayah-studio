@@ -94,7 +94,10 @@ export async function readyMoment(key: MomentKey, w: number, h: number, ms = 0):
   // one made for another width is put away
   const k = kept.get(key);
   if (k) { kept.delete(key); clearTimeout(k.t); if (Math.abs(k.w - w) >= 2) void k.p.then((x) => x?.hide()); }
-  const load = k && Math.abs(k.w - w) < 2 ? k.p : showSuit(path, { x: 0, y: 0, w, h }, { on: false }).then((s) => {
+  const load = k && Math.abs(k.w - w) < 2 ? k.p.then((s) => {
+    loads.push({ key, wall: Math.round(performance.now() - t0), phone: 0, steps: 'kept', pics: s ? 1 : 0 }); if (loads.length > 6) loads.shift();
+    return s;
+  }) : showSuit(path, { x: 0, y: 0, w, h }, { on: false }).then((s) => {
     const wall = Math.round(performance.now() - t0);
     loads.push({ key, wall, phone: s?.info.ms ?? -1, steps: s?.info.steps ?? '', pics: s?.info.pics ?? 0 }); if (loads.length > 6) loads.shift();
     console.info(`[suit] ${key} ready in ${wall} ms (phone ${s?.info.ms ?? '-'} ms: read/head/trial/pictures ${s?.info.steps ?? '-'}, ${s?.info.pics ?? '-'} pictures)`);
