@@ -177,6 +177,10 @@ const beats: Move[] = [
   // ---- and with a sweep of his arm he is where he began
   { at: T.sweep - 0.12, in: 0.14, feel: 'soft', to: { b0: 318, f0: 26, press: 0.04, py: 11, px: 8, roll: 0, tall: 0.97, bend: 4, hy: 2 } },
   { at: T.sweep + 0.04, in: 0.26, feel: 'pop', lag: { b0: 0.05, w0: 0.1, f0: 0.03, cn: 0.2, ct: 0.2, lid: 0.3, ears: 0.3 }, to: 'rest' },
+  // (and a look back over his shoulder, his weight on the other foot: is it still about? The oryx looks with him)
+  { at: O + 8.2, in: 0.2, feel: 'soft', lag: { hy: -0.06, ct: -0.08 }, to: { px: 14, py: 6, roll: 9, bend: 3, twist: -14, hy: -38, hp: 6, hr: 6, heel0: 34, x0: -6, a0: 104, u0: 52, b0: 120, f0: 48, w0: -10, ct: 12, cn: 6, ears: 1, prick: 10, lid: 0.15 } },
+  { at: O + 8.5, in: 0.12, feel: 'soft', to: { hy: -24, hp: -2, lid: 0.5, prick: 0, ears: 0.2 } },
+  { at: O + 8.64, in: 0.24, feel: 'pop', to: 'rest' },
 ];
 /** The horns' own bones: on the oryx's head as they stand, and `one` before the other (seen from where the head is turned to, and how far it nods). */
 function horns(q: Now) {
