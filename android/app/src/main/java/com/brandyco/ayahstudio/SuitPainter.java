@@ -1,0 +1,88 @@
+package com.brandyco.ayahstudio;
+
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.ImageDecoder;
+import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
+import android.os.Build;
+import java.nio.ByteBuffer;
+
+/**
+ * Draws a costume (Suit) on a canvas: the costume thread's painter (Automater rigtest SuitPainter.java), with each picture
+ * decoded at the size it is shown at (`px` pixels a unit of the figure), never larger than it was made: a costume shown
+ * small takes a fraction of the memory, and a picture drawn near its own size looks smoother than a big one squeezed by the
+ * graphics chip. Where a mesh's points go does not depend on its picture's size. Make it off the main thread.
+ */
+final class SuitPainter {
+    final Suit suit; private final Bitmap[] pics; private final Bitmap[] shades; private final float[] want; private final boolean chip; private boolean opened;
+    private final Paint plain = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG), faint = new Paint(plain); private final Paint[] tints;
+
+    /** `chip`: pictures kept by the graphics chip (drawn on the screen); without it plain ones (drawn into a picture file). */
+    SuitPainter(Suit s, float px, boolean chip) {
+        suit = s; this.chip = chip; pics = new Bitmap[s.picAt.length]; shades = new Bitmap[s.parts.length]; want = new float[pics.length]; tints = new Paint[s.flat == null ? 0 : s.flat.length];
+        // (each picture as wide as the widest part showing it is seen, a little more for the stretch of a moving sleeve)
+        for (Suit.Part p : s.parts) { float w = p.bw * px * 1.15f; want[p.pic] = Math.max(want[p.pic], w); if (p.other >= 0) want[p.other] = Math.max(want[p.other], w); }
+        for (int i = 0; i < tints.length; i++) { tints[i] = new Paint(plain); tints[i].setColorFilter(new PorterDuffColorFilter(s.flat[i], PorterDuff.Mode.SRC_IN)); }
+        for (int i = 0; i < s.parts.length; i++) { Suit.Part p = s.parts[i]; if (p.shade != null) shades[i] = tinted(p); else pic(p.pic); if (p.other >= 0) pic(p.other); }
+    }
+    /** What is seen in the opening only (him turning: a third of a costume's memory) is given back once that is over, read again if it plays again. */
+    void opened(boolean over) {
+        if (over == opened) return; opened = over; if (!over) return;
+        boolean[] still = new boolean[pics.length]; for (Suit.Part p : suit.parts) if (!p.once) { still[p.pic] = true; if (p.other >= 0) still[p.other] = true; }
+        for (int i = 0; i < pics.length; i++) if (!still[i] && pics[i] != null) { pics[i].recycle(); pics[i] = null; }
+    }
+    long memory() { long n = 0; for (Bitmap[] L : new Bitmap[][] { pics, shades }) for (Bitmap b : L) if (b != null) n += (long) b.getWidth() * b.getHeight() * 4; return n; }
+    long pixels() { return memory() / 4; }
+    void recycle() { for (Bitmap[] L : new Bitmap[][] { pics, shades }) for (int i = 0; i < L.length; i++) if (L[i] != null) { L[i].recycle(); L[i] = null; } }
+
+    /** The canvas's origin is the figure's, one unit of it one of the canvas's. After `suit.to(t)`. */
+    void draw(Canvas g) {
+        Suit s = suit;
+        if (s.flat == null) { float y = s.cut(); all(g, null, y); return; }
+        for (int i = tints.length - 1; i > 0; i--) { float dx = s.echo(i); if (dx != 0) { g.save(); g.translate(dx, 0); all(g, tints[i], Float.NaN); g.restore(); } }
+        if (!s.isFlat()) { all(g, null, Float.NaN); return; }
+        float y = s.dye(); if (Float.isNaN(y)) { all(g, tints[0], Float.NaN); return; }
+        g.save(); g.clipRect(-9999, -9999, 9999, y); all(g, null, Float.NaN); g.restore(); g.save(); g.clipRect(-9999, y, 9999, 9999); all(g, tints[0], Float.NaN); g.restore();
+    }
+    private void all(Canvas g, Paint tint, float cut) {
+        Suit s = suit; boolean clipped = false;
+        for (int i = 0; i < s.parts.length; i++) {
+            Suit.Part p = s.parts[i]; if (!s.shows(p)) continue; boolean clip = !p.plain && !Float.isNaN(cut);
+            if (clip != clipped) { if (clip) { g.save(); g.clipRect(-9999, -9999, 9999, cut); } else g.restore(); clipped = clip; }
+            Paint q = p.plain || tint == null ? plain : tint; float a = s.solid(p); if (a < 1) { faint.setAlpha((int) (a * 255 + 0.5f)); faint.setColorFilter(q.getColorFilter()); q = faint; }
+            g.drawBitmapMesh(p.shade != null ? shades[i] : pic(p.pic), p.cols, p.rows, p.xy, 0, p.tone, 0, q); if (p.other >= 0 && p.both) g.drawBitmapMesh(pic(p.other), p.cols, p.rows, p.xy, 0, p.tone2, 0, q);
+        }
+        if (clipped) g.restore();
+    }
+    private Bitmap pic(int i) { Bitmap b = pics[i]; if (b == null) b = pics[i] = read(i, chip); return b; }
+
+    /** Picture `i` at the size it is seen at (`want[i]` pixels wide), never larger than it was made. */
+    private Bitmap read(int i, boolean onChip) {
+        Suit s = suit; int at = s.picAt[i], len = s.picLong[i]; float w = Math.max(8, want[i]);
+        if (Build.VERSION.SDK_INT >= 28) {
+            try {
+                Bitmap b = ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(s.file, at, len).slice()), (d, info, src) -> {
+                    int W = info.getSize().getWidth(), H = info.getSize().getHeight(); float k = Math.min(1, w / W);
+                    if (k < 1) d.setTargetSize(Math.max(1, Math.round(W * k)), Math.max(1, Math.round(H * k)));
+                    d.setAllocator(onChip ? ImageDecoder.ALLOCATOR_HARDWARE : ImageDecoder.ALLOCATOR_SOFTWARE);
+                });
+                b.prepareToDraw(); return b;
+            } catch (java.io.IOException e) { /* below, the older way */ }
+        }
+        BitmapFactory.Options o = new BitmapFactory.Options(); o.inScaled = false; o.inJustDecodeBounds = true; BitmapFactory.decodeByteArray(s.file, at, len, o);
+        int W = o.outWidth, H = o.outHeight, n = 1; while (W / (n * 2) >= w) n *= 2;
+        o.inJustDecodeBounds = false; o.inSampleSize = n; Bitmap b = BitmapFactory.decodeByteArray(s.file, at, len, o);
+        if (b.getWidth() > w * 1.05f) { Bitmap c = Bitmap.createScaledBitmap(b, Math.round(w), Math.max(1, Math.round(b.getHeight() * w / b.getWidth())), true); if (c != b) b.recycle(); b = c; }
+        if (onChip && Build.VERSION.SDK_INT >= 26) { Bitmap c = b.copy(Bitmap.Config.HARDWARE, false); if (c != null) { b.recycle(); b = c; } }
+        b.prepareToDraw(); return b;
+    }
+    /** A shadow a sleeve throws: its picture in the shade's colour. */
+    private Bitmap tinted(Suit.Part p) {
+        Bitmap b = read(p.pic, false), o = Bitmap.createBitmap(b.getWidth(), b.getHeight(), Bitmap.Config.ARGB_8888); Paint q = new Paint(); q.setColorFilter(new PorterDuffColorFilter(p.tint, PorterDuff.Mode.SRC_IN)); new Canvas(o).drawBitmap(b, 0, 0, q); b.recycle();
+        if (chip && Build.VERSION.SDK_INT >= 26) { Bitmap c = o.copy(Bitmap.Config.HARDWARE, false); if (c != null) { o.recycle(); o = c; } }
+        o.prepareToDraw(); return o;
+    }
+}

@@ -69,6 +69,13 @@ export interface StagePlugin {
   remotePlace(o: { id: number; on: boolean; x?: number; y?: number; w?: number; h?: number }): Promise<void>;
   /** A living picture (livingNative.ts, StageLiving): its parts as JSON (`{parts: [{i, b, o, op, p, rd, a}]}`). */
   remoteLiving(o: { id: number; data: string }): Promise<void>;
+  /** A costume played from its film (StageSuit.java, src/native/suit.ts): `src` its folder under the app's own files or a
+   *  full path on the phone, `paper` its colour behind it, `t0` where in its film it starts. */
+  suit(o: { id: number; src: string; rect: Rect; dpr: number; paper?: boolean; t0?: number; doc?: boolean; clip?: Rect }): Promise<{ ms: number; parts: number; points: number; seconds: number; opening: number; kb: number; mb: number }>;
+  suitMove(o: { id: number; rect?: Rect; dpr: number; on?: boolean }): Promise<void>;
+  suitHide(o: { id: number }): Promise<void>;
+  /** Its own work per frame since the last ask: frames drawn, average and slowest ms. */
+  suitStat(o: { id: number }): Promise<{ frames?: number; avg?: number; worst?: number }>;
   /** The native frames since the last call (the smoothness meter). */
   stat(): Promise<{ frames: number; slow: number; worst: number; ms: number }>;
 }

@@ -50,7 +50,8 @@ public class StagePlugin extends Plugin {
                     android.util.Log.w("NativeUiCheck", "stage page start: stage=" + (s != null) + " figures=" + (s == null ? 0 : s.figures.size()));
                     if (s == null) return;
                     for (StageBendy f : s.figures.values()) f.recycle();
-                    s.figures.clear(); s.flames.clear(); s.sparks.clear(); s.flies.clear();
+                    for (StageSuit f : s.suits.values()) f.recycle();
+                    s.figures.clear(); s.flames.clear(); s.sparks.clear(); s.flies.clear(); s.suits.clear();
                     s.remotes.clear(); s.remoteImgs.clear(); s.lib.clear();
                     s.invalidate();
                 });
@@ -196,6 +197,79 @@ public class StagePlugin extends Plugin {
             StageBendy f = s.figures.get(id);
             if (f == null) return;
             if (ms <= 0) s.figures.remove(id); else f.hide(dx * dpr, ms, now);
+        });
+    }
+
+    // ---- Costumes (src/native/suit.ts): read off the main thread, then played on the stage from their film.
+    private final java.util.concurrent.ExecutorService suitIo = java.util.concurrent.Executors.newSingleThreadExecutor();
+
+    /** `src`: a costume's file (.suit, docs/costume-file.md) under the app's web files (public/…) or a full path on the phone; `rect` where (CSS px),
+     *  `paper` its own colour behind it, `t0` where in its film it starts. Answers its size and how long it took. */
+    @PluginMethod
+    public void suit(PluginCall call) {
+        int id = call.getInt("id", 0);
+        String src = call.getString("src", "");
+        JSObject r = call.getObject("rect");
+        float dpr = call.getFloat("dpr", 1f);
+        boolean paper = Boolean.TRUE.equals(call.getBoolean("paper", false)), doc = Boolean.TRUE.equals(call.getBoolean("doc", false));
+        double t0 = call.getDouble("t0") == null ? 0 : call.getDouble("t0");
+        if (r == null || src.isEmpty()) { call.reject("rect and src"); return; }
+        android.content.res.AssetManager assets = getContext().getAssets();
+        suitIo.execute(() -> {
+            try {
+                long a = System.nanoTime();
+                byte[] file;
+                try (java.io.InputStream in = src.startsWith("/") ? new java.io.FileInputStream(src) : assets.open("public/" + src)) {
+                    java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); byte[] buf = new byte[65536]; for (int n; (n = in.read(buf)) > 0; ) o.write(buf, 0, n); file = o.toByteArray();
+                }
+                Suit suit = new Suit(file);
+                SuitPainter paint = new SuitPainter(suit, StageSuit.px(suit.view, (float) r.optDouble("w") * dpr, (float) r.optDouble("h") * dpr), true);
+                double ms = (System.nanoTime() - a) / 1e6;
+                getActivity().runOnUiThread(() -> {
+                    StageView s = view();
+                    if (s == null) { paint.recycle(); call.reject("no stage"); return; }
+                    long now = AnimationUtils.currentAnimationTimeMillis();
+                    StageSuit old = s.suits.remove(id); if (old != null) old.recycle();
+                    StageSuit f = new StageSuit(paint, paper, t0, now); f.doc = doc;
+                    float[] p = doc ? inPage(r, dpr) : place(s, r, dpr); f.x = p[0]; f.y = p[1]; f.w = p[2]; f.h = p[3];
+                    f.clip = clipOf(s, call.getObject("clip"), dpr);
+                    s.suits.put(id, f); s.kick();
+                    JSObject o = new JSObject(); o.put("ms", Math.round(ms)); int pts = 0; for (Suit.Part q : suit.parts) pts += q.points;
+                    o.put("parts", suit.parts.length); o.put("points", pts); o.put("seconds", suit.open + suit.loop); o.put("opening", suit.open); o.put("kb", file.length / 1024); o.put("mb", paint.memory() / 1048576.0);
+                    call.resolve(o);
+                });
+            } catch (Exception e) { call.reject(String.valueOf(e)); }
+        });
+    }
+
+    @PluginMethod
+    public void suitMove(PluginCall call) {
+        int id = call.getInt("id", 0);
+        JSObject r = call.getObject("rect");
+        float dpr = call.getFloat("dpr", 1f);
+        Boolean on = call.getBoolean("on");
+        ui(call, (s, now) -> {
+            StageSuit f = s.suits.get(id);
+            if (f == null) return;
+            if (r != null) { float[] p = f.doc ? inPage(r, dpr) : place(s, r, dpr); f.x = p[0]; f.y = p[1]; f.w = p[2]; f.h = p[3]; }
+            if (on != null) f.on = on;
+        });
+    }
+
+    @PluginMethod
+    public void suitHide(PluginCall call) {
+        int id = call.getInt("id", 0);
+        ui(call, (s, now) -> { StageSuit f = s.suits.remove(id); if (f != null) f.recycle(); });
+    }
+
+    /** Its own work per frame since the last ask (ms): frames, average, slowest; then counted again. */
+    @PluginMethod
+    public void suitStat(PluginCall call) {
+        int id = call.getInt("id", 0);
+        getActivity().runOnUiThread(() -> {
+            JSObject o = new JSObject(); StageView s = stage; StageSuit f = s == null ? null : s.suits.get(id);
+            if (f != null) { o.put("frames", f.frames); o.put("avg", f.frames == 0 ? 0 : f.ownMs / f.frames); o.put("worst", f.ownWorst); f.frames = 0; f.ownMs = 0; f.ownWorst = 0; }
+            call.resolve(o);
         });
     }
 
