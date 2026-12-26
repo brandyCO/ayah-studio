@@ -117,7 +117,7 @@ const STANCE: Stance<SuitPose> = { deg: -40, kid: false, spine: [128, 110, 90, 6
 } };
 
 // ---------- the scene (stills first: each key pose held, so it can be looked at)
-const OPEN = 2.4, LOOP = 10.6;
+const OPEN = 2.4, LOOP = 9.4;
 /** Standing tall, the shell turns its back plates to us (a wall behind him). */
 const WALLY = SY;
 /** The lid: the shell rolled over him as he folds (yaw, pitch, middle): its plates up, its opening down over his back. */
@@ -144,7 +144,7 @@ const HEAVE: Pose = reach(FRAME, { lid: 0, wall: 1, roll: 34, bend: 22, bend2: 2
 const PROUD: Pose = reach(FRAME, { wall: 1, roll: -16, bend: -8, bend2: -6, px: -16, py: -8, tall: 1.08, hp: -24, x0: -52, x1: 14, hy: -8, pin0: 1, pin1: 1 }, [{ at: [-36, 92], z: 30, on: 'world' }, { at: [14, 88], z: -6, on: 'world' }]);
 /** The glance: head and shoulders turn back to the shell, knees already giving. */
 const GLANCE: Pose = reach(FRAME, { wall: 1, roll: 10, bend: 14, bend2: 18, px: 4, py: 22, tall: 0.9, hp: 4, x0: -24, x1: 18, hy: -24, hr: -6, twist: -16, pin0: 0, pin1: 0 }, [{ at: [-8, 118], z: 34, on: 'chest' }, { at: [28, 112], z: 30, on: 'chest' }]);
-const O = OPEN, T = { tip: O + 0.1, catch: O + 1.2, wob: O + 2.15, lean: O + 2.75, flump: O + 3.45, look: O + 4.25, heave: O + 5.1, proud: O + 6.4, glance: O + 7.4, march: O + 8.3, yank: O + 10.05 };
+const O = OPEN, T = { tip: O + 0.1, catch: O + 1.2, wob: O + 2.15, lean: O + 2.75, flump: O + 3.45, look: O + 3.65, heave: O + 4.5, proud: O + 5.8, glance: O + 6.8, march: O + 7.7, yank: O + 8.85 };
 /** Halfway into the lid: folding forward, the shell tipping over his head. */
 const LEAN: Pose = reach(FRAME, { lid: 0, roll: -44, bend: -20, bend2: -14, px: -20, py: 42, tall: 0.88, x0: -30, x1: 34, pin0: 0, pin1: 0, hp: -4, hh: 6 }, [{ at: [-96, 40], z: 40 }, { at: [74, 26], z: 20 }]);
 const beats: Move[] = [
@@ -157,7 +157,7 @@ const beats: Move[] = [
   { at: T.wob + 0.42, in: 0.18, feel: 'soft', to: { roll: -18, bend: -8, px: -28 } },
   { at: T.lean, in: 0.62, feel: 'soft', to: LEAN },
   ...step(1, T.flump - 0.1, 46, { in: 0.14, lift: 10, strike: 4 }), { at: T.flump, in: 0.1, feel: 'snap', to: LID },
-  { at: T.look + 0.5, in: 0.3, feel: 'soft', to: { hy: 10 } },
+  { at: T.look + 0.3, in: 0.25, feel: 'soft', to: { hy: 10 } },
   ...step(1, T.heave - 0.06, 18, { in: 0.16, lift: 18, strike: 6 }), { at: T.heave, in: 0.52, feel: 'soft', to: HEAVE, lag: { hp: 0.07, hy: 0.07, hr: 0.07, hh: 0.07, hx: 0.07 } },
   ...step(0, T.proud - 0.06, -22, { in: 0.16, lift: 16, strike: 6 }), { at: T.proud, in: 0.36, feel: 'pop', to: PROUD, lag: { hp: 0.07, hy: 0.07, hr: 0.07, hh: 0.07, hx: 0.07 } },
   ...step(1, T.glance - 0.04, 12, { in: 0.14, lift: 12, strike: 4 }), { at: T.glance, in: 0.28, feel: 'soft', to: GLANCE, lag: { hp: 0.07, hy: 0.07, hr: 0.07, hh: 0.07, hx: 0.07 } },
@@ -165,6 +165,8 @@ const beats: Move[] = [
   // ---- he turns to march off: the whole shell and his small feet going away
   { at: T.march - 0.14, in: 0.14, feel: 'soft', to: { py: 12, press: 0.05 } },
   { at: T.march, in: 0.005, feel: 'snap', to: { spn: 9.99 } }, { at: T.march, in: 0.3, feel: 'soft', to: { spn: 8.6, py: 0, press: 0 } },
+  // (the shell bumps him: one hop forward, a stumble, and he marches on)
+  { at: T.march + 0.5, in: 0.08, feel: 'snap', to: { py: 10, press: 0.06 } }, { at: T.march + 0.58, in: 0.12, feel: 'pop', to: { py: -22, press: -0.05 } }, { at: T.march + 0.72, in: 0.14, feel: 'soft', to: { py: 4, press: 0.04 } }, { at: T.march + 0.88, in: 0.14, feel: 'soft', to: { py: 0, press: 0 } },
   // ---- the weight pulls him back round and over, into the tip again
   { at: T.yank, in: 0.2, feel: 'pop', to: { spn: 9.99 } },
   { at: T.yank + 0.2, in: 0.005, feel: 'snap', to: { spn: -1 } },
