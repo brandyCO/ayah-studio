@@ -79,7 +79,7 @@ export function put(C: Record<string, number>, i: 0 | 1, q: Put): Pose {
 /** Foot `i` leaves the floor at `up` and is down again at `down`: at (x, z), its toes turned `yaw` (as the picture sees it, 0 at us). */
 export interface Step { i: 0 | 1; up: number; down: number; x: number; z: number; yaw: number; /** How high it is carried; how it comes down (below 0 on its heel, by so many degrees). */ high?: number; roll?: number; /** How long before `up` its heel lifts. */ push?: number }
 /** Off the floor with both feet: he goes down from `at` for `down` seconds, is in the air for `air`, `high` over where he stands. */
-export interface Hop { at: number; down: number; deep: number; air: number; high: number; /** How far his legs come up under him (0..1), how deep he lands; the foot that meets the floor first (the other one two drawings later). */ tuck?: number; land?: number; first?: 0 | 1 }
+export interface Hop { at: number; down: number; deep: number; air: number; high: number; /** How far his legs come up under him (0..1; the one that lands first less than the other), how deep he lands; the foot that meets the floor first (the other one two drawings later). */ tuck?: number; land?: number; first?: 0 | 1 }
 export interface Plan { /** Where his feet are at the start (his right, his left): x, z, yaw. */ feet: [[number, number, number], [number, number, number]]; steps?: Step[]; hops?: Hop[]; /** A foot that only helps him keep his balance: its heel is up by so many degrees from one moment to another. */ tips?: { i: 0 | 1; from: number; to: number; by: number }[]; /** The loop's first moment: from then on, steps before it are over. */ open: number; loop: number }
 interface Foot { x: number; z: number; yaw: number; roll: number; air: number; /** Its share of his weight. */ on: number }
 export function footAt(P: Plan, i: 0 | 1, t: number): Foot {
@@ -158,14 +158,14 @@ export class Body3 {
     // ---- the hem of what he wears hangs from his waist: it stays behind when he goes, swings past when he stops, and flies up as he falls
     { const a = run(this.hem[0], ahead * 1.5, 15, 0.34), b = run(this.hem[1], aside * 1.5, 15, 0.34), up = Math.max(-1.5, Math.min(5, run(this.hem[2], Math.max(0, v[1] - 60) * 0.9, 19, 0.5))), cap = (x: number) => 13 * Math.tanh(x / 13), M = mul(RY(C.face + C.turn * 0.2), mul(RX(-mix(C.tip, C.lean, 0.25) + cap(a)), RZ(mix(C.list, C.side, 0.2) - cap(b)))); set('hem', M, plus(plus(w0(T), of(M, [0, SIZE.waist, 0])), [0, -up, 0])); }
     // ---- the head on its neck
-    const nk = spot(T.ribs, [0, -SIZE.neck - br * 0.8, 1]), top = show(RX(0), nk), Fr = n.F, tilt = Fr.tilt + C.hr + C.side * 0.3, dip = C.hp - nod; P.head = mat(turned(tilt, C.hy, dip), [top[9] + C.hx + Math.sin(tilt * D) * 9, top[10] - 11 + C.hh + dip * (dip > 0 ? 0.42 : 0.3), 0]); // (it turns on the neck under it, not round its own middle: a nod brings the whole head down and the chin onto the chest)
+    const nk = spot(T.ribs, [0, -SIZE.neck - br * 0.8, 1]), top = show(RX(0), nk), Fr = n.F, tilt = Fr.tilt + C.hr + C.side * 0.3, dip = C.hp - nod; P.head = mat(turned(tilt, C.hy, dip), [top[9] + C.hx + Math.sin(tilt * D) * 9 - Math.sin(C.face * D) * 10, top[10] - 11 + 3 * Math.abs(Math.sin(C.face * D)) + C.hh + dip * (dip > 0 ? 0.42 : 0.3), 0]); // (it turns on the neck under it, not round its own middle: a nod brings the whole head down and the chin onto the chest; seen from the side the neck is under the ear, not under the face)
     places.pelvis = hp; places.chest = [T.ribs[9], T.ribs[10], T.ribs[11]]; places.head = [P.head[9], P.head[10], 0];
     const side: Joints['side'] = [];
     for (const i of [0, 1] as const) {
       const s = SIDE[i], e = (k: string) => C[`${k}${i}`], Rr = Array.from(T.ribs).slice(0, 9);
       // ---- the arm, from the chest out
       let r: V3 = [e('ax') * D, e('ay') * D, e('az') * D], U = mul(expR(r), HOME[i]), el = e('el'), fr = e('fr'), wf = e('wf'), wd = e('wd');
-      if (go) { const w = this.stride(t - 0.05) * (i ? -1 : 1), w2 = this.stride(t - 0.1) * (i ? -1 : 1); U = mul(RX((w * (w > 0 ? 34 : 30) - 3) * go), mul(RZ(-s * (11 * go + 22 * go * (1 - go))), U)); el = mix(el, 36 + 30 * Math.max(-0.7, w2), go); } // (turning to us, both arms are carried outwards)
+      if (go) { const w = this.stride(t - 0.05) * (i ? -1 : 1), w2 = this.stride(t - 0.1) * (i ? -1 : 1); U = mul(RX((w * (w > 0 ? 34 : 30) - 3) * go), mul(RZ(-s * (11 * go + 22 * go * (1 - go))), U)); el = mix(el, 36 + 30 * Math.max(-0.7, w2), go); fr = mix(fr, 6, go * 0.85); wf = mix(wf, 2, go * 0.85); wd = mix(wd, 0, go * 0.85); } // (turning to us, both arms are carried outwards; walking, the palms look at his sides and the wrists are loose, whatever the pose at the end asks)
       const hold = this.holds?.(t)[i], on = Math.max(0, Math.min(1, e('hold')));
       if (hold && on > 0.001) {
         const B = hold.on === 'world' ? null : hold.on === 'ribs' ? T.ribs : T.hips, RB = back(Rr), way = (q: V3): V3 => of(RB, B ? of(B, q) : q), a = solve(i, of(RB, less(B ? spot(B, hold.at) : hold.at, places.chest)), way(hold.elbow), way(hold.palm), way(hold.fingers), e('sg'));
@@ -174,14 +174,14 @@ export class Body3 {
       el = Math.max(LIMIT.elbow[0] + 3, within(el, LIMIT.elbow, 3)); const u: V3 = [U[1], U[4], U[7]], S = spot(T.ribs, shoulder(i, u, e('sg') + br * 0.9)), UW = mul(Rr, U), E = plus(S, of(UW, [0, SIZE.upper, 0])), A = mul(UW, RX(el)), W = plus(E, of(A, [0, SIZE.fore, 0])), AR = mul(A, RY(s * fr));
       // ---- the wrist: the hand has a weight, it stays where it was while the forearm goes, then comes after it and a little past
       const f0 = this.fore[i]; this.fore[i] = AR; const w: V3 = f0 && h ? logR(mat(mul(back(f0), AR), [0, 0, 0])) : [0, 0, 0], [a, b] = this.wrist[i]; const free = 1 - on * 0.92;
-      run(a, (-w[2] / D) * s * 0.95 * free * 26, 24, 0.5); run(b, (-w[0] / D) * 0.6 * free * 26, 26, 0.55);
+      run(a, (-w[2] / D) * s * (0.95 - 0.4 * go) * free * 26, 24, 0.5); run(b, (-w[0] / D) * (0.6 - 0.45 * go) * free * 26, 26, 0.55);
       wf = within(wf + Math.max(-75, Math.min(75, a.x)), LIMIT.wrist, 14); wd = within(wd + Math.max(-28, Math.min(28, b.x)), LIMIT.side, 5);
       const H = mul(AR, mul(RZ(s * wf), RX(wd)));
       set(`sh${i}`, Rr, S); set(`ua${i}`, UW, S); set(`fa${i}`, A, E); set(`wr${i}`, mul(A, RY(s * fr * 0.85)), W); set(`pa${i}`, H, W);
       // ---- the fingers: later still, the little one last; the wrist bent back closes them, bent in opens them
       const h0 = this.palm[i]; this.palm[i] = H; const g: V3 = h0 && h ? logR(mat(mul(back(h0), H), [0, 0, 0])) : [0, 0, 0], curls: number[] = [], ten = (-wf / 60) * 0.2;
       for (const n of DIGITS) {
-        const q = run(this.digits[i][n], (-g[2] / D) * s * 0.0085 * free * (22 - n * 1.6), 23 - n * 1.7, 0.45), k0 = C[`k${i}${n + 1}`] + 0.16 * go, k = Math.max(LIMIT.finger[0], Math.min(LIMIT.finger[1], k0 + (1 - Math.abs(k0 * 2 - 1) * 0.5) * (ten * (1 - k0) + Math.max(-0.45, Math.min(0.45, q))))); curls.push(k);
+        const q = run(this.digits[i][n], (-g[2] / D) * s * 0.0085 * free * (22 - n * 1.6), 23 - n * 1.7, 0.45), k0 = mix(C[`k${i}${n + 1}`], 0.13 + 0.05 * n, go * 0.9), k = Math.max(LIMIT.finger[0], Math.min(LIMIT.finger[1], k0 + (1 - Math.abs(k0 * 2 - 1) * 0.5) * (ten * (1 - k0) + Math.max(-0.45, Math.min(0.45, q))))); curls.push(k);
         const [ry, rz] = HAND.root[n], K = mul(H, mul(RX((1.35 - n) * 9 * e('sp') * (1 - Math.max(0, k)) + (n - 1.35) * 2.2 * Math.max(0, k)), RZ(s * 84 * k))), at = plus(W, of(H, [0, ry, rz])), J = mul(K, RZ(s * (k > 0 ? 96 * k ** 0.85 : 20 * k)));
         set(`fi${i}${n}`, K, at); set(`fj${i}${n}`, J, plus(at, of(K, [0, HAND.long[n][0], 0])));
       }
@@ -189,9 +189,11 @@ export class Body3 {
       places[`palm${i}`] = plus(W, of(H, [0, 16, 0])); places[`shoulder${i}`] = S; places[`elbow${i}`] = E; places[`wrist${i}`] = W; places[`tip${i}`] = [P[`fj${i}1`][9], P[`fj${i}1`][10], P[`fj${i}1`][11]];
       // ---- the leg: its foot first, then the knee between, always to the front
       const Hj = spot(T.hips, [s * SIZE.hip, 2, 0]); let q = this.foot(F[i], F[i].roll + lift[i]), bend = 0;
+      // (the leg drawn up turns out as it comes, so its knee shows from the front)
+      if (hop?.air && i !== (hop.h.first ?? 0)) F[i] = { ...F[i], yaw: F[i].yaw + s * 34 * (hop.h.tuck ?? 0.5) * Math.sin(Math.PI * hop.u) };
       if (hop?.air) {
         // (off the floor they hang from the hips: long and pointed as he leaves it, drawn up in the middle, reaching down again)
-        const u = hop.u, tuck = hop.h.tuck ?? 0.5, len = 1 - (0.12 + 0.3 * tuck * (i ? 1 : 0.7)) * Math.sin(Math.PI * Math.min(1, u * 1.08)) ** 1.2, base: V3 = [SIDE[i] * SIZE.hip * Math.cos(C.face * D), 0, -SIDE[i] * SIZE.hip * Math.sin(C.face * D)], v = plus([(F[i].x - C.px - base[0]) * 0.9, 0, (F[i].z - C.pz - base[2]) * 0.9], [0, 1, 0], 60), way = mul(RY(F[i].yaw), RX(-(50 - 24 * Math.sin(Math.PI * u)))), A = plus(Hj, unit(v), Math.min(most, size(v)) * len), toeUp = 16 * Math.sin(Math.PI * u) * tuck * (i ? 1 : 0.4);
+        const u = hop.u, tuck = hop.h.tuck ?? 0.5, len = 1 - (0.12 + 0.3 * tuck * (i === (hop.h.first ?? 0) ? 0.2 : 1.4)) * Math.sin(Math.PI * Math.min(1, u * 1.08)) ** 1.2, base: V3 = [SIDE[i] * SIZE.hip * Math.cos(C.face * D), 0, -SIDE[i] * SIZE.hip * Math.sin(C.face * D)], v = plus([(F[i].x - C.px - base[0]) * 0.9, 0, (F[i].z - C.pz - base[2]) * 0.9], [0, 1, 0], 60), way = mul(RY(F[i].yaw), RX(-(50 - 24 * Math.sin(Math.PI * u)))), A = plus(Hj, unit(v), Math.min(most, size(v)) * len), toeUp = 16 * Math.sin(Math.PI * u) * tuck * (i === (hop.h.first ?? 0) ? 0.4 : 1);
         A[0] -= Math.sin(F[i].yaw * D) * toeUp; A[2] -= Math.cos(F[i].yaw * D) * toeUp; q = { A, R: way, toe: mul(way, RX(10)), bend: -10 };
       }
       const leg = () => {

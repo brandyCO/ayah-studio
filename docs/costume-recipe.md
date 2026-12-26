@@ -521,12 +521,28 @@ the elbow; the hand nearly always 20–45° off the forearm's line; fingers in g
 hand, only shade between the fingers; one leg straight and one bent; shoes turned out two different ways; hips tilted against the
 shoulders. Our own designs, never theirs.
 
+**Standing and changing pose** (what made the first plain man look like a doll):
+- One leg carries him. Its hip goes UP and out, the other side of the hips drops, the shoulders lean back over the standing leg, the
+  free leg rests with its foot turned out. Mind the sign: `list` above 0 lowers the RIGHT side of the picture. So on the screen-left leg:
+  `px` below 0, `list` above 0, `side` below 0; on the screen-right leg the other way round.
+- The weight goes over first, only then does the free foot leave the floor; nothing starts with a hand.
+- A crouch is hips back and low, chest folded over the knees, both arms far behind, seen three-quarter; from the front it is only a tilt.
+- In the air the arms and legs are never the same on both sides: one arm high, one low, one knee drawn up and turned out.
+- A nod starts at the chest; the whole head comes down and the chin meets the chest. Turned to the side, the neck is under the ear.
+- A hold keeps moving: the body answers every wave of the hand, the head tilts with it, he blinks as he changes pose.
+
+**Drawing the arm and the hand:** the upper arm grows out of the sleeve's opening (a flat disc that fills it, dark inside, a thin cuff), never
+a ball in a tube. A forearm that points at us is a stub: turn the arm until its length shows. Between fingers a thin, lighter line (`fine`),
+round the hand the full one. A hanging hand has its fingers half curled and its thumb apart. A fist on the hip presses on the cloth.
+
 **How to use it** (`suits/plain.ts` is the plain man and the example):
 - `Body3(plan, holds?, swing?)` = the bones. `plan` = where the feet stand, `steps`, `hops`; `stroll({ at, each, stride, way, steps, end })`
   writes a walk that ends on the feet you give. The hips go no higher than the legs let them; heels lift by themselves.
 - `put(C, hand, { at, on, elbow, palm, fingers, grip })` = the arm for a hand at a place: say where the elbow points, where the palm looks
   and where the fingers go. `GRIPS`: ease, open, soft, fist, thumb, point, hip, half, shut. A costume sets `solid`, `real`, `own: Body3.own`.
 - `Clay`, `arm`, `leg`, `hand` in `kit/bodyArt.ts` = the solids (eggs on bones under one skin) that draw it from any side.
+- A foot that only helps him balance has its heel up with `tips`; a step from a hop's `off` to its `on` moves a foot in the air. A lump with
+  `wall: true` (the shirt) keeps the line of a knee that comes up in front of it closed there, and only there.
 - `node scripts/costume.mjs joints ID` fails: an angle past its limit, a bone that changes length, a knee to the back, a sliding foot, a
   landing on the wrong part of the foot, a hand that moves together with its arm, his weight beside his feet, hanging in the air.
 
