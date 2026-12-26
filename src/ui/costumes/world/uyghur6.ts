@@ -103,6 +103,7 @@ const LOOP = 10.8;
 /** The yellow one's visit (seconds): off the skirt onto her cuff, to her palm, the sniff, up the sleeve, down, back onto the skirt. */
 const Y = { jump: 7.5, cuff: 7.76, palm: 7.98, up: 8.78, elbow: 9.0, down: 9.2, off: 9.44 };
 const STAND_UP = 9.46;
+const LVL = -0.8;
 /** Her opening is one frame: she is admiring the pattern from the first frame on, and the loop comes back to it. */
 const KO = 0.02;
 const beats: Move[] = [{ at: -KO, in: 0.01, feel: 'snap', to: ADMIRE }, { at: 0, in: 0.3, feel: 'soft', to: ADMIRE }, { at: 0.42, in: 0.5, feel: 'soft', to: SWAY }, { at: 0.9, in: 0.3, feel: 'soft', to: TURN }, { at: 1.45, in: 0.26, feel: 'snap', to: PROUD },
@@ -243,7 +244,9 @@ export const uyghur6: Costume = {
     const sinkL = { by: 'sinkL', d: (_p: V3, x: number, y: number): V3 => [0, -soft((y - YM(150)) / (55 * KS)) * soft((-x - 10) / 70), 0] };
     const sinkR = { by: 'sinkR', d: (_p: V3, x: number, y: number): V3 => [0, -soft((y - YM(150)) / (55 * KS)) * soft((x - 10) / 70), 0] };
     const cdrop = { by: 'cdrop', d: (_p: V3, _x: number, y: number): V3 => [0, soft((y - 100) / 74), 0] };
-    const MORPH = [k.breath(0.02), flare, round, hemL, hemR, lag, sink, sinkL, sinkR], MORPHC = [...MORPH, cdrop];
+    // (the bell turned back against her lean: most at the hem, nothing at the top, so the hem stays level while she leans)
+    const level = { by: 'lvl', d: (_p: V3, x: number, y: number): V3 => { const w = 0.78 * soft((y - 60) / 120); return [-(y - 60) * w, x * w, 0]; } };
+    const MORPH = [k.breath(0.02), flare, round, hemL, hemR, lag, sink, sinkL, sinkR, level], MORPHC = [...MORPH, cdrop];
     // ---- the short velvet vest, open at the front, a gold braid on its edges
     const front = 24, panel = (s: 1 | -1) => VEST.patch([[s * front, 54], [s * (front + 2), 87], [s * 181, 87], [s * 181, 54]], v);
     const braid = [1, -1].map((s) => line(VEST.line([[s * front, 56], [s * (front + 2), 87]], v), GOLD, 4.5)).join('') + line(VEST.line(Array.from({ length: 30 }, (_, q): P2 => [-178 + q * (356 / 29), 86.5]), v), GOLD, 4);
@@ -277,7 +280,7 @@ export const uyghur6: Costume = {
       ...k.floor({ rx: 92 }),
       ...(back ? [] : arm(near, 'b', { by: 'nb', is: 1 })),
       ...arm(far, 'f', { by: far ? 'hg' : 'hf', is: 0 }),
-      { name: 'inside', svg: STAND.inside, on: F.robe(0.25), cell: 8, placed: true, morph: [flare, round, hemL, hemR, lag, sink, sinkL, sinkR], when: { by: 'cr', is: 0 } },
+      { name: 'inside', svg: STAND.inside, on: F.robe(0.25), cell: 8, placed: true, morph: [flare, round, hemL, hemR, lag, sink, sinkL, sinkR, level], when: { by: 'cr', is: 0 } },
       { name: 'insideC', svg: LOW.inside, on: F.robe(1), cell: 8, placed: true, morph: [flare, round, hemL, hemR, lag, sink, sinkL, sinkR, cdrop], when: { by: 'cr', is: 1 } },
       leg(far), k.foot(far, boot(far) + foot(far)), leg(near), k.foot(near, boot(near) + foot(near)),
       { name: 'neck', svg: fill(new Lathe([[40, 18, 18], [60, 20, 19]]).outline(v), SKIN.c), on: 'neck', cell: 40 },
@@ -317,7 +320,7 @@ export const uyghur6: Costume = {
     ];
   },
   play: {
-    open: KO, loop: LOOP, base: { flare: 0, hemL: 0, hemR: 0, lay: 0, nb: 0, gath: 0, cr: 0, bun: 0, hf: 0, hg: 0, sink: 0, sinkL: 0, sinkR: 0, cdrop: 0, yA: 0 }, beats,
+    open: KO, loop: LOOP, base: { flare: 0, hemL: 0, hemR: 0, lay: 0, nb: 0, gath: 0, cr: 0, bun: 0, lvl: 0, hf: 0, hg: 0, sink: 0, sinkL: 0, sinkR: 0, cdrop: 0, yA: 0 }, beats,
     faces: {
       admire: { xp: 'happy', gaze: [0, 1], eye: [0, 7], mb: [[3, 0, 0.8], [3, 0, 0.8]], act: { mouth: 'smile', low: [0.5, 0.5], smooth: true } } as Face,
       proud: { xp: 'happy', gaze: [0.2, -0.3], mb: [[1, 0, 0.6], [1, 0, 0.6]], act: { mouth: 'smile', low: [0.5, 0.5], lids: { l: [0.35, 0.35], r: [0.35, 0.35], arch: 0.7 }, smooth: true } } as Face,
@@ -332,17 +335,19 @@ export const uyghur6: Costume = {
       wait: { xp: 'happy', gaze: [-1, 1], eye: [9, 6], mb: [[3, 0, 0.9], [3, 0, 0.9]], act: { mouth: 'smile', low: [0.2, 0.2], smooth: true } } as Face,
       coax: { xp: 'happy', gaze: [-1, 1], eye: [9, 7], mb: [[2, 0, 0.8], [2, 0, 0.8]], act: { mouth: 'smile', low: [0.3, 0.3], smooth: true } } as Face,
       // (it is on her hand: eyes big, she holds her breath; it runs up her sleeve: she bursts into a laugh)
+      shock: { xp: 'wow', gaze: [0, 0], mb: [[11, 3, 1], [11, 3, 1]], act: { mouth: 'gasp', low: [0, 0], smooth: true } } as Face,
       wow: { xp: 'wow', gaze: [-1, 1], eye: [9, 6], mb: [[8, 1, 1], [8, 1, 1]], act: { mouth: 'oh', low: [0, 0], smooth: true } } as Face,
       breath: { xp: 'wow', gaze: [-1, 1], eye: [10, 7], mb: [[8, 2, 1], [8, 2, 1]], act: { mouth: 'puff', low: [0, 0], smooth: true } } as Face,
       trust: { xp: 'happy', gaze: [-1, 0.2], eye: [8, 3], mb: [[4, 0, 0.9], [4, 0, 0.9]], act: { mouth: 'smile', low: [0.6, 0.6], lids: { l: [0.3, 0.3], r: [0.3, 0.3], arch: 0.8 }, smooth: true } } as Face,
       delight: { xp: 'happy', gaze: [-1, 0], eye: [9, 5], mb: [[5, 1, 0.9], [5, 1, 0.9]], act: { mouth: 'grin', low: [0.6, 0.6], smooth: true } } as Face,
     },
-    mood: [[0, 'admire'], [0.98, 'proud'], [2.42, 'wow'], [2.8, 'look'], [3.05, 'lookL'], [3.32, 'lookR'], [3.62, 'pretend'], [4.05, 'crack'], [5.14, 'whirl'], [6.02, 'wait'], [7.2, 'coax'], [Y.jump + 0.1, 'wow'], [Y.palm, 'breath'], [Y.palm + 0.3, 'trust'], [Y.up, 'delight'], [STAND_UP + 0.3, 'admire'], [LOOP, 'admire']].map(([a, f]) => [(a as number) + KO, f]) as never,
+    mood: [[0, 'admire'], [0.98, 'proud'], [2.42, 'shock'], [2.8, 'look'], [3.05, 'lookL'], [3.32, 'lookR'], [3.62, 'pretend'], [4.05, 'crack'], [5.14, 'whirl'], [6.02, 'wait'], [7.2, 'coax'], [Y.jump + 0.1, 'wow'], [Y.palm, 'breath'], [Y.palm + 0.3, 'trust'], [Y.up, 'delight'], [STAND_UP + 0.3, 'admire'], [LOOP, 'admire']].map(([a, f]) => [(a as number) + KO, f]) as never,
     hands: [[[0, 'loose'], [2.4, 'open'], [2.75, 'fist'], [3.55, 'loose'], [4.98, 'open'], [6.0, 'flat'], [STAND_UP, 'loose'], [LOOP, 'loose']], [[0, 'loose'], [2.4, 'open'], [2.75, 'fist'], [3.55, 'loose'], [4.98, 'open'], [6.0, 'loose'], [STAND_UP, 'loose'], [LOOP, 'loose']]].map((h) => h.map(([a, f]) => [(a as number) + KO, f])) as never,
     own(q: Now) {
       const { C, p } = q, t = Math.max(0, q.t - KO) % LOOP; p.flare = C.flare ?? 0; p.hemL = C.hemL ?? 0; p.hemR = C.hemR ?? 0; p.lag = 0; p.lay = 0; p.spin = -1;
       const py = C.py ?? 0, look = t > 2.75 && t < 3.55;
       p.gath = Math.min(1, Math.max(p.hemL, p.hemR) * 1.3) * (t < 3.6 || t > 9.9 ? 1 : 0); p.bun = look && t > 2.6 ? 1 : 0; p.hg = t > 2.45 && t < 3.62 ? 1 : 0; p.hf = (t > 4.08 && t < 4.95) || (t > 2.45 && t < 2.8) ? 1 : 0; p.nb = t > 5.98 && t < Y.jump - 0.2 ? 1 : 0;
+      p.lvl = ((C.roll ?? 0) * Math.PI) / 180 * LVL;
       p.cr = 0; if (p.cr) p.hand1 = -1;
       // (the hem stays on the floor: lifted as far as she sinks, and on the side she leans to)
       p.sink = p.cr ? 0 : Math.max(0, py); p.sinkL = p.cr ? 0 : Math.min(16, Math.max(0, -(C.roll ?? 0)) * 1.4) + (C.flare ?? 0) * 26 * Math.max(0, 1 - (C.hemL ?? 0)) * Math.min(1, Math.max(0, py / 4)); p.sinkR = p.cr ? 0 : Math.max(0, C.roll ?? 0) * 1.4; p.cdrop = p.cr ? Math.max(0, CR - py) : 0;
