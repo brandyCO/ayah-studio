@@ -35,7 +35,7 @@ function pearl([x, y]: P2, id: string): string {
 }
 
 /** The moment of the film pushed to a clearer outline: hands and feet that are seen, every limb by itself. The joints stay his. */
-function posed(film: Record<Moment, Bones>, when: Moment): Bones {
+export function posed(film: Record<Moment, Bones>, when: Moment): Bones {
   const P: Bones = { ...film[when] }, open = film.joy, fist = film.proud;
   if (when === 'proud') {
     turned(P, TRUNK, [4, 180], -5);
