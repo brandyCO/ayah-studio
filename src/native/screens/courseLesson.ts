@@ -24,6 +24,7 @@ import { CAST_FIG, castFor, type CastId } from '../../ui/courseCast';
 import { WHY } from '../../ui/courseReport';
 import { coachN, dk, lampInner, noteLamps, viewNodes, watchBlowOut } from './courseViews';
 import { toast } from '../../ui/dom';
+import { afterMoment, momentNow } from '../../quiet';
 import { earnTarget, untilNext } from '../../ui/learnLamps';
 import { sfx } from '../../ui/sfx';
 import { drawn, img, svgArt, ui } from './base';
@@ -60,7 +61,7 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
     if (!told) { told = true; dispatchEvent(new Event('kit-lesson-up')); }
   };
   let run: LessonRun | null = null, stopped = false, empty = false, timer = 0, meta: Awaited<ReturnType<typeof loadMeta>> | null = null;
-  endPrep = null; endSuit = null; endUse = undefined; endStarted = false;
+  endPrep = null; endSuit = null; endUse = undefined; endStarted = false; filmAt = null; clearInterval(endWatch);
   // Lesson done: the end screen stays until the reward moment is on the phone, then goes under it (QA run 154: it went
   // at once and left ~2 s of an empty dark screen at 6x while the moment's pictures were drawn). At most 3 s.
   let waiting = false;
@@ -86,7 +87,7 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
       void prep.then((f) => { if (endPrep === prep && endUse === undefined && !stopped) endSuit = f; else f?.hide(); });
     }
     if (run?.end && endUse === undefined) { endUse = run.end.pass && run.endPage === 0 ? endSuit : null; if (!endUse) endSuit?.hide(); endSuit = null; }
-    if (endUse && (!run?.end || run.done || run.endPage !== 0)) { endUse.hide(); endUse = null; }
+    if (endUse && (!run?.end || run.done || run.endPage !== 0)) { endUse.hide(); endUse = null; clearInterval(endWatch); }
     const tree = empty ? emptyTree(taps, t, back) : !run ? loadingTree(t, taps, back) : run.done ? null : run.end ? await endTree(run, taps, t) : await lessonTree(run, taps, t, hadith, meta);
     if (stopped) return;
     if (!tree) { spotClose(); if (run?.done) leaveForMoment(); else goneTree(me); return; }
@@ -98,7 +99,14 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
     const box = laid?.lsuit;
     if (endUse && box) {
       const r = { x: box[0], y: box[1], w: box[2], h: box[3] }, u = endUse;
-      if (!endStarted) { endStarted = true; setTimeout(() => { if (endUse === u && !stopped) u.start(0, r); }, 280); } else u.move(r);
+      filmAt = r;
+      if (!endStarted) {
+        endStarted = true;
+        // a reward moment (a friend's streak, paid by this lesson's XP) can come up over the end page: the stage sits above
+        // moments, so the film waits for it to end and steps away while one covers the page
+        const go = () => { if (endUse !== u || stopped) return; if (covered()) { void afterMoment(30000).then(() => setTimeout(go, 300)); return; } u.start(0, filmAt ?? r); watch(u); };
+        setTimeout(go, 280);
+      } else u.move(r);
     }
     // the characters act the answer (Marwan 22 Dec: alive, like Duolingo's): a bounce for a right one, a calm open hand
     // for a miss (never sad); the friend in a scenario answers too; a new card: the friend nods as it speaks
@@ -177,7 +185,7 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
     stopBlow();
     stopLessonAudio();
     spotClose();
-    endUse?.hide(); endSuit?.hide(); endUse = endSuit = null; endPrep = null;
+    endUse?.hide(); endSuit?.hide(); endUse = endSuit = null; endPrep = null; clearInterval(endWatch);
     goneTree(me);
   };
 }
@@ -207,6 +215,18 @@ let endAt = 0;
 /** Lesson complete's film: its player made ready (`endPrep`, then `endSuit`), the one this end page plays (`endUse`: undefined
  *  until the end page decides, null for none) and whether it was started. One lesson screen at a time. */
 let endPrep: Promise<SuitShown | null> | null = null, endSuit: SuitShown | null = null, endUse: SuitShown | null | undefined, endStarted = false;
+let filmAt: { x: number; y: number; w: number; h: number } | null = null, endWatch = 0;
+const covered = () => momentNow() || !!(globalThis as { __momentBusy?: () => boolean }).__momentBusy?.();
+/** The playing film is drawn only while no moment covers the page (checked 4 times a second while its page lasts). */
+function watch(u: SuitShown) {
+  clearInterval(endWatch);
+  let hid = false;
+  endWatch = window.setInterval(() => {
+    if (endUse !== u) { clearInterval(endWatch); return; }
+    const c = covered();
+    if (c !== hid) { hid = c; u.see(!c); }
+  }, 250);
+}
 /** how far today's goal bars have filled (0 … 1) */
 let goalF = 1;
 /** After the streak: today's goals fill from where they stood; a goal this lesson met offers its chest, or Later (Goals keeps it). */
