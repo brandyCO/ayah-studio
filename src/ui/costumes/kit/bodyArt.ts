@@ -19,6 +19,8 @@ export class Clay {
   ball(bone: string, at: V3, r: number, joint?: number) { return this.egg(bone, at, [r, r, r], joint); }
   hull(tone: string, ...of: number[]): Hull { const t = this.tones.indexOf(tone); if (t < 0) throw new Error(`no paint ${tone}`); return { of, tone: t }; }
   lump(name: string, hulls: Hull[], o: Omit<Lump, 'hulls'> = {}) { this.names.push(name); return this.lumps.push({ hulls, ...o }) - 1; }
+  /** Where a chain's link starts as it was made: what is drawn on it is counted from there. */
+  home(link: string): V3 { return this.F.rests[link]; }
   /** Two lumps that run into one another there: the solids of that joint are made with its number. */
   joint() { return this.joints.push([-1, -1]) - 1; }
   join(j: number, a: number, b: number) { this.joints[j] = [a, b]; }
@@ -124,4 +126,22 @@ export function rope3(c: Clay, o: { rope: string; strand: string; bone: string; 
   o.ends.forEach((B, n) => { const last = B.length - 1; c.lump(`tail${n}`, [...B.map((b, i) => ({ ...(i < last ? c.hull(o.rope, c.ball(b, [0, 0, 0], 2.6), c.ball(B[i + 1], [0, 0, 0], 2.6)) : c.hull(o.rope, c.ball(b, [0, 0, 0], 2.6), c.ball(b, [0, L - 3, 0], 2.5), c.egg(b, [0, L, 0], [3.5, 1.8, 3]))), ...seen })), ...[-3.6, -5.6].map((y) => ({ ...c.hull(o.strand, c.egg(B[last], [-3, L + y, 0], [0.8, 0.8, 2.8]), c.egg(B[last], [3, L + y, 0], [0.8, 0.8, 2.8])), ...seen, mark: { out: [0, 0, 1] as V3 } }))], { a: 0.16, n: 18, ink: 1.2, z: 0.04, round: [ring, ...o.over] }); });
   c.lump('knot', [{ ...c.hull(o.rope, on(o.knot - 7, -1.6, 4, 1.5), on(o.knot + 7, 1.6, 4, 1.5)), ...seen }, { ...c.hull(o.rope, on(o.knot - 6, 2, 3.4, 2.4), on(o.knot + 6, -2, 3.4, 2.4)), ...seen }, { ...c.hull(o.strand, on(o.knot - 5, -2.2, 0.8, 5), on(o.knot + 5, 2.2, 0.8, 5)), mark: { out: [Math.sin(a), 0, Math.cos(a)] as V3 } }], { a: 0.2, n: 20, ink: 1.3, z: 0.05, round: [ring] });
   return ring;
+}
+
+/** A long loose garment from the belt down (a gown, a wrap, a long coat's skirt): one cloth round both legs, which push it out from
+ *  inside as they step, crouch or jump; its edge follows late with the bone `hem`. Call it after both `leg`s. `long`: from his hips to its
+ *  edge (68 is his ankles), `wide` and `deep`: half of it down there. Its top goes under what he wears above. `fold`: a few long folds. */
+export function robe(c: Clay, o: { cloth: string; edge: string; fold?: string; long: number; wide: number; deep: number; a?: number }) {
+  const legs = c.names.flatMap((n, i) => (/^(thigh|shin|ankle|foot|sole|toe|hips)/.test(n) ? [i] : [])), hip = c.egg('hips', [0, 2, 0], [36, 14, 25]), knees = [0, 1].map((i) => c.ball(`sn${i}`, [0, 0, 1], 14.5));
+  const ring = (y: number, w: number) => [c.egg('hem', [0, y, 0], [o.wide + w, 3, o.deep + w]), ...[0, 1].map((i) => c.egg(`sn${i}`, [0, Math.max(4, y - SIZE.thigh), 0], [14 + w, 3, 15 + w]))], a = o.a ?? 0.24;
+  const folds = o.fold ? [-58, -20, 26, 66, 128, -128, 180].map((deg, i): Hull => { const q = (deg * Math.PI) / 180, on = (y: number, k: number, r: number) => c.egg('hem', [Math.sin(q) * o.wide * k, y, Math.cos(q) * o.deep * k], [r, r, r]); return { ...c.hull(o.fold!, on(o.long - 8, 0.9, 3.4 + (i % 3)), on(o.long * (0.16 + 0.12 * (i % 3)), 0.74, 0.4)), n: 12, mark: { out: [Math.sin(q), 0, Math.cos(q)] } }; }) : [];
+  const edge = c.lump('edge', [c.hull(o.edge, hip, ...knees, ...ring(o.long, 0.8))], { a, n: 44, round: legs });
+  return { edge, cloth: c.lump('robe', [c.hull(o.cloth, c.egg('belly', [0, 7, 0], [31, 4, 24]), hip, ...knees, ...ring(o.long - 6, 0)), ...folds], { a, n: 44, round: [...legs, edge], ink: 0.9 }) };
+}
+
+/** A tail, a plait, an arm of an octopus: round from every side, along a chain of the costume (`chains(F)`: `{ on: 'hips', s: { pts, … } }`, its
+ *  places counted from that bone's joint: x to his left, y down, z before him). `r`: how thick it is at each link; `at`: a joint made for what it grows from. */
+export function tail3(c: Clay, chain: string, tone: string | ((link: number) => string), r: number[], o: Omit<Lump, 'hulls'> & { at?: number } = {}) {
+  const { at, ...more } = o, B = r.map((q, i) => c.ball(`${chain}.${i}`, c.home(`${chain}.${i}`), q, i ? undefined : at));
+  return c.lump(chain, B.slice(1).map((b, i) => c.hull(typeof tone === 'string' ? tone : tone(i), B[i], b)), { a: 0.22, n: 26, ...more });
 }

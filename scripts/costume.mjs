@@ -4,9 +4,11 @@
 //   node scripts/costume.mjs pose  ID OUT.jpg POSES.json   poses by themselves, before there is a scene: [{ "body": {"px": -20}, "hands": [{"at": [-90, 40]}], "t": 3 }, …] (kit/real.ts)
 //   node scripts/costume.mjs zoom  ID OUT.jpg t x,y[,t x,y…]   9 times larger round places of the picture
 //   node scripts/costume.mjs check ID                     what can be counted: the loop, the arms, the hands, the edges, the cost
-//   node scripts/costume.mjs joints ID                    a body on real bones (kit/body3.ts): fails a joint that goes where none goes, a foot that slides or lands wrong, a hand without its delay
+//   node scripts/costume.mjs joints ID [from-to]          a body on real bones (kit/body3.ts): what fails first, then what was counted; with a span of seconds: where his joints are in each drawing of it
+//   node scripts/costume.mjs points ID                    what a body on real bones is heaviest in (the four numbers: which lump, how many solids' hulls, points round each, points in all)
 //   node scripts/costume.mjs measure ID [ID…]            how much of him moves, beside what was measured on official clips (docs/costume-recipe.md, 13)
-//   node scripts/costume.mjs film  ID OUT.mp4             1080 x 1080, 60 fps: its opening, then what goes round twice
+//   node scripts/costume.mjs film  ID OUT.mp4             1080 x 1080, 60 fps: its opening, then what goes round twice (files may be changed while it runs)
+//   node scripts/costume.mjs frames OUT.jpg A.mp4 t1,t2,… [B.mp4 t1,t2,…]   moments out of finished films, one under the other: ours over an official clip's
 // options: --k=2 (pixels a unit), --cols=6, --box=w,h,x,y (units; x,y: where 0,0 lies in it), --q=hide=floor&who=boy, --size=480, --bare=1 (no times on the pictures)
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
@@ -16,9 +18,13 @@ import { join } from 'node:path';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const words = process.argv.slice(2), opt = Object.fromEntries(words.filter((w) => w.startsWith('--')).map((w) => { const [k, ...v] = w.slice(2).split('='); return [k, v.join('=')]; })), [what, id, out, ...rest] = words.filter((w) => !w.startsWith('--'));
+// (a film's moments need no costume)
+if (what === 'frames') { frames(id, [out, ...rest]); process.exit(0); }
 const host = process.env.BENCH ?? 'http://127.0.0.1:5199', box = opt.box?.split(',').map(Number);
 const br = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] }), p = await br.newPage(); let bad = false, stop; const broken = new Promise((_, no) => { stop = no; }); broken.catch(() => {});
 p.on('pageerror', (e) => { bad = true; console.log('ERROR', e.message, (e.stack ?? '').split('\n').slice(1, 4).join(' | ')); stop(new Error('stopped')); });
+// (the dev server cannot reload the page in the middle of a film because a file was saved)
+await p.routeWebSocket(/./, () => {});
 async function open(k, extra = '') {
   await p.goto(`${host}/bench/rig.html?c=${id}&k=${k}${box ? `&w=${box[0]}&h=${box[1]}&x=${box[2]}&y=${box[3]}` : ''}${opt.q ? `&${opt.q}` : ''}${extra}`);
   await Promise.race([p.waitForFunction(() => window.__ready, null, { timeout: 120000 }).catch(() => { throw new Error('the page did not get ready'); }), broken]);
@@ -86,17 +92,20 @@ try {
     console.log(r.join('\n')); if (r.some((l) => l.startsWith('FAIL'))) bad = true;
   } else if (what === 'joints') {
     await open(1);
-    const r = await p.evaluate((all) => {
-      const { mover, c } = window.__suit, { open, loop } = mover, B = c.real, L = window.__limits, FPS = 60, n = Math.round((open + loop) * FPS), J = [], say = [], fail = (s) => say.push(`FAIL ${s}`), steps = B.plan.steps, slips = (s, i) => steps.some((q) => q.i === s && q.slide && i / FPS > q.up - 0.03 && i / FPS < q.down + 0.03), onHeel = (s, i) => (steps.filter((q) => q.i === s && q.down <= i / FPS + 0.02).pop()?.keep ?? 0) < 0, at = (i) => (i / FPS).toFixed(2), sub = (a, b) => a.map((q, k) => q - b[k]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], size = (a) => Math.hypot(...a);
+    const span = out && /^[\d.]+-[\d.]+$/.test(out) ? out.split('-').map(Number) : null, r = await p.evaluate(([all, span]) => {
+      const xyz = (q) => q.map((x) => Math.round(x)).join(','), { mover, c } = window.__suit, { open, loop } = mover, B = c.real, L = window.__limits, FPS = 60, n = Math.round((open + loop) * FPS), J = [], say = [], fail = (s) => say.push(`FAIL ${s}`), steps = B.plan.steps, slips = (s, i) => steps.some((q) => q.i === s && q.slide && i / FPS > q.up - 0.03 && i / FPS < q.down + 0.03), onHeel = (s, i) => (steps.filter((q) => q.i === s && q.down <= i / FPS + 0.02).pop()?.keep ?? 0) < 0, at = (i) => (i / FPS).toFixed(2), sub = (a, b) => a.map((q, k) => q - b[k]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], size = (a) => Math.hypot(...a);
       if (!B) return ['FAIL it has no body on real bones (Costume.real)'];
       for (let i = 0; i <= n; i++) { mover.to(i / FPS + (open ? 0 : loop)); J.push(B.joints); }
-      const over = (name, get, [lo, hi], slack = 1.5) => { const q = J.map((j) => get(j)), bad = q.findIndex((x) => !(x > lo - slack && x < hi + slack)); say.push(`${name} ${Math.min(...q).toFixed(0)} to ${Math.max(...q).toFixed(0)} (may ${lo} to ${hi})`); if (bad >= 0) fail(`${name} is at ${q[bad].toFixed(0)} at ${at(bad)}`); };
+      if (span) return J.flatMap((j, i) => (i < span[0] * FPS - 0.01 || i > span[1] * FPS + 0.01 ? [] : [`${(i / FPS).toFixed(3)} hips ${xyz(j.places.pelvis)}${[0, 1].map((s) => ` | ${s ? 'left' : 'right'}: shoulder ${xyz(j.places[`shoulder${s}`])} elbow ${xyz(j.places[`elbow${s}`])} palm ${xyz(j.places[`palm${s}`])} knee ${xyz(j.places[`knee${s}`])} ankle ${xyz(j.places[`ankle${s}`])} hip/knee/ankle bent ${xyz([j.side[s].hip, j.side[s].knee, j.side[s].ankle])} on its ${j.side[s].foot}`).join('')}`]));
+      // (every moment something is too much: drawings less than six apart are one of them, told by its worst)
+      const spells = (bad) => { const S = []; bad.forEach(([i, v]) => { const l = S[S.length - 1]; if (l && i - l.end < 6) { l.end = i; if (v > l.v) Object.assign(l, { i, v }); } else S.push({ i, v, end: i }); }); return S; };
+      const over = (name, get, [lo, hi], slack = 1.5) => { const q = J.map((j) => get(j)), bad = spells(q.flatMap((x, i) => (x > lo - slack && x < hi + slack ? [] : [[i, Math.max(lo - x, x - hi)]]))); say.push(`${name} ${Math.min(...q).toFixed(0)} to ${Math.max(...q).toFixed(0)} (may ${lo} to ${hi})`); if (bad.length) fail(`${name} goes past ${lo} to ${hi}: ${bad.map((l) => `${q[l.i].toFixed(0)} at ${at(l.i)}`).join(', ')}`); };
       for (const s of [0, 1]) {
         const of = (k) => (j) => j.side[s][k], P = (k) => J.map((j) => j.places[`${k}${s}`]);
         for (const [k, lim] of [['raise', L.raise], ['elbow', L.elbow], ['roll', L.roll], ['wrist', L.wrist], ['tilt', L.side], ['hip', L.hip], ['knee', L.knee], ['ankle', L.ankle], ['toes', L.toes]]) over(`${k}${s}`, of(k), lim);
         // the bones keep their length; the knee is before the line from hip to ankle, the elbow never bends the other way
         // (a hitch: a jump in how fast a place speeds up, from one sixtieth to the next; the eye sees it as a jerk though no still shows it)
-        for (const [k, most] of [['hip', 4], ['shoulder', 5], ['elbow', 9], ['palm', 16], ['knee', 14], ['ankle', 9]]) { const q = P(k); let worst = 0, when = 0; for (let i = 3; i < q.length; i++) { const j = size([0, 1, 2].map((c) => q[i][c] - 3 * q[i - 1][c] + 3 * q[i - 2][c] - q[i - 3][c])); if (j > worst) { worst = j; when = i - 1; } } say.push(`${k}${s} worst jerk ${worst.toFixed(1)} at ${at(when)} (may ${most})`); if (worst > most) fail(`${k}${s} jerks by ${worst.toFixed(1)} at ${at(when)}`); }
+        for (const [k, most] of [['hip', 4], ['shoulder', 5], ['elbow', 9], ['palm', 16], ['knee', 14], ['ankle', 9]]) { const q = P(k), jerk = q.map((x, i) => (i < 3 ? 0 : size([0, 1, 2].map((c) => x[c] - 3 * q[i - 1][c] + 3 * q[i - 2][c] - q[i - 3][c])))), worst = Math.max(...jerk), bad = spells(jerk.flatMap((v, i) => (v > most ? [[i - 1, v]] : []))); say.push(`${k}${s} worst jerk ${worst.toFixed(1)} at ${at(jerk.indexOf(worst) - 1)} (may ${most})`); if (bad.length) fail(`${k}${s} jerks (may ${most}): ${bad.map((l) => `${l.v.toFixed(1)} at ${at(l.i)}`).join(', ')}`); }
         for (const [a, b] of [['shoulder', 'elbow'], ['elbow', 'wrist'], ['hip', 'knee'], ['knee', 'ankle']]) { const l = P(a).map((q, i) => size(sub(q, P(b)[i]))), d = Math.max(...l) - Math.min(...l); if (d > (a === 'hip' || a === 'knee' ? 1.2 : 0.4)) fail(`from ${a}${s} to ${b}${s} its length changes by ${d.toFixed(1)}`); }
         { const H = P('hip'), K = P('knee'), A = P('ankle'), bad = J.findIndex((j, i) => { if (j.side[s].free) return false; const f = (j.yaw[s] * Math.PI) / 180, m = sub(K[i], H[i].map((q, k) => (q + A[i][k]) / 2)); return dot(m, [Math.sin(f), 0, Math.cos(f)]) < -1.5; }); if (bad >= 0) fail(`knee${s} bends backwards at ${at(bad)}`); }
         // a foot on the floor stays where it is; it comes down heel first when he walks, on its ball from a jump, and leaves from its toes
@@ -123,8 +132,11 @@ try {
       { const off = []; for (let i = 6; i <= n; i++) { const j = J[i], w = J[i - 6], x = j.places.head[0] * 0.3 + j.places.chest[0] * 0.38 + j.places.pelvis[0] * 0.32, x0 = w.places.pelvis[0], F = [0, 1].flatMap((s) => [...(j.side[s].foot === 'air' ? [] : [j.side[s].sole[0], j.side[s].heel[0]]), ...(j.side[s].held ? [j.places[`palm${s}`][0]] : [])]), lies = Math.abs(j.places.chest[1] - j.places.pelvis[1]) < Math.abs(j.places.chest[0] - j.places.pelvis[0]); if (!J.slice(Math.max(0, i - 4), i + 5).some((q) => q.side.every((z) => z.foot === 'air')) && Math.abs(j.places.pelvis[0] - x0) < 1.2 && F.length && !lies && (x < Math.min(...F) - 7 || x > Math.max(...F) + 7)) off.push(i); } if (off.length > 6) fail(`his weight is beside his feet at ${at(off[0])} (${off.length} drawings)`); }
       { const air = J.map((j) => j.side.every((q) => q.foot === 'air' && !q.free)); let a = -1; for (let i = 1; i <= n; i++) { if (air[i] && !air[i - 1]) a = i; if (!air[i] && air[i - 1] && a > 0 && i - a > 6) { const y = J.slice(a + 1, i - 1).map((j) => j.places.pelvis[1]), g = y.slice(2).map((q, k) => q - 2 * y[k + 1] + y[k]), lo = Math.min(...g), hi = Math.max(...g); say.push(`in the air ${((i - a) / FPS).toFixed(2)} s, ${(Math.max(...y) - Math.min(...y)).toFixed(0)} high; pulled down evenly ${lo.toFixed(2)} to ${hi.toFixed(2)}`); if (lo < 0.2 || hi > 2.2 * Math.max(0.2, lo)) fail(`he hangs in the air at ${at(a)}`); } } }
       return say;
-    }, !!opt.all);
-    console.log(r.join('\n')); if (r.some((l) => l.startsWith('FAIL'))) bad = true;
+    }, [!!opt.all, span]);
+    const failed = r.filter((l) => l.startsWith('FAIL')); if (!span) console.log(failed.length ? `${failed.length} FAIL` : 'nothing fails'); console.log([...failed, ...r.filter((l) => !l.startsWith('FAIL'))].join('\n')); if (failed.length) bad = true;
+  } else if (what === 'points') {
+    await open(1);
+    console.log((await p.evaluate(() => { const { drawing } = window.__suit, names = drawing.bones; return drawing.parts.flatMap((f) => { if (f.kind !== 'form') return []; const L = f.lumps.map((l, i) => ({ i, bone: names[f.solids[l.hulls[0].of[0]].on[0][0]], hulls: l.hulls.length, n: Math.max(...l.hulls.map((h) => h.n ?? l.n ?? 30)), all: 3 * l.hulls.reduce((s, h) => s + (h.mark || l.line ? 1 : 4) * ((h.n ?? l.n ?? 30) + 5), 0) })); return [`${f.name}: ${L.reduce((s, l) => s + l.all, 0)}`, ...L.sort((a, b) => b.all - a.all).slice(0, 14).map((l) => `  lump ${l.i} on ${l.bone}: ${l.hulls} hulls, ${l.n} round, ${l.all}`)]; }); })).join('\n'));
   } else if (what === 'measure') {
     const rows = [], ids = [id, out, ...rest].filter(Boolean);
     for (const c of ids) {
@@ -157,6 +169,20 @@ try {
       for (let i = 0; i < n; i += 30) { const F = await p.evaluate(([i, m, from]) => Array.from({ length: m }, (_, j) => { window.__at(from + (i + j) / 60); return document.getElementById('c').toDataURL('image/jpeg', 0.94); }), [i, Math.min(30, n - i), from]); F.forEach((d, j) => writeFileSync(join(dir, `${String(i + j).padStart(5, '0')}.jpg`), Buffer.from(d.split(',')[1], 'base64'))); }
       execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', '60', '-i', join(dir, '%05d.jpg'), '-vf', 'setsar=1,format=yuv420p', '-c:v', 'libx264', '-preset', 'medium', '-crf', '17', '-movflags', '+faststart', out]); console.log(`${out}: ${(n / 60).toFixed(1)} s`);
     } finally { rmSync(dir, { recursive: true }); }
-  } else throw new Error('sheet, look, zoom, check, measure or film');
+  } else throw new Error('sheet, look, pose, zoom, check, joints, points, measure, film or frames');
 } finally { await br.close(); }
 process.exit(bad ? 1 : 0);
+
+/** Moments out of finished films, a row (or more) for each film, their times on them. */
+function frames(to, L) {
+  const size = +(opt.size ?? 360), cols = Math.min(+(opt.cols ?? 8), Math.max(...L.filter((_, i) => i % 2).map((t) => t.split(',').length))), dir = mkdtempSync(join(tmpdir(), 'costume-'));
+  try {
+    let n = 0; const rows = [];
+    for (let i = 0; i + 1 < L.length; i += 2) {
+      const T = L[i + 1].split(',').map(Number);
+      T.forEach((t, k) => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', String(t), '-i', L[i], '-frames:v', '1', '-vf', `scale=${size}:${size}:force_original_aspect_ratio=decrease,pad=${size}:${size}:(ow-iw)/2:(oh-ih)/2,drawtext=text='${t}':x=6:y=5:fontsize=16:fontcolor=black@0.6`, '-q:v', '2', join(dir, `${i}-${String(k).padStart(3, '0')}.jpg`)]));
+      const row = join(dir, `row${n++}.jpg`), high = Math.ceil(T.length / cols); execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-start_number', '0', '-i', join(dir, `${i}-%03d.jpg`), '-frames:v', '1', '-vf', `tile=${cols}x${high}`, '-q:v', '2', row]); rows.push(row);
+    }
+    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...rows.flatMap((r) => ['-i', r]), ...(rows.length > 1 ? ['-filter_complex', `vstack=inputs=${rows.length}`] : []), '-frames:v', '1', '-q:v', '2', to]);
+  } finally { rmSync(dir, { recursive: true }); }
+}
