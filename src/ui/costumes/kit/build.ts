@@ -116,9 +116,9 @@ export class Kit {
     });
   }
   /** The shade under all of him, and one under each foot. */
-  floor(o: { rx?: number; op?: number; tint?: string } = {}): Skin[] {
+  floor(o: { rx?: number; op?: number; tint?: string; /** Half as wide as a foot's own shade. */ foot?: number } = {}): Skin[] {
     const F = this.F, el = (name: string, [cx, cy]: V3, rx: number, ry: number, op: number): Skin => skin(name, { svg: `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${o.tint ?? '#16243F'}" fill-opacity="${op}"/>`, box: [cx - rx - 1, cy - ry - 1, rx * 2 + 2, ry * 2 + 2] }, F.bones, new View(0), { cols: 1, rows: 1, deep: () => 0, hold: () => [[name, 1]] }), k = F.k, on = (p: Skin): Skin => ({ ...p, always: true, plain: true });
-    return [on(el('floor', [(F.ankle[0][0] + F.ankle[1][0]) / 2, F.ground + 1, 0], (o.rx ?? 84) * k, 10 * k, o.op ?? 0.13)), el('sole0', F.rests.sole0, 32 * k, 6 * k, 0.25), el('sole1', F.rests.sole1, 32 * k, 6 * k, 0.25)];
+    return [on(el('floor', [(F.ankle[0][0] + F.ankle[1][0]) / 2, F.ground + 1, 0], (o.rx ?? 84) * k, 10 * k, o.op ?? 0.13)), el('sole0', F.rests.sole0, (o.foot ?? 32) * k, 6 * k, 0.25), el('sole1', F.rests.sole1, (o.foot ?? 32) * k, 6 * k, 0.25)];
   }
   /** A foot that bends at its ball. */
   foot(i: 0 | 1, svg: string): Art { const a = this.F.pose.legs[i][2]; return { name: `foot${i}`, svg, on: this.F.foot(i), deep: deepEgg([a[0], 200, a[2] + 10], [30, 30, 34], this.F.view), cell: 5 }; }

@@ -73,7 +73,7 @@ export const plain: Costume = {
     const ofArm = new Set(c.names.flatMap((n, i) => (/^(fore|palm|finger|thumb|handline)/.test(n) ? [i] : []))), low = new Set(c.names.flatMap((n, i) => (/^(thigh|shin|ankle|foot|sole)/.test(n) ? [i] : []))); for (const i of low) c.lumps[i].z = (c.lumps[i].z ?? 0) - (/^thigh/.test(c.names[i]) ? 24 : 12); void a0; void a1;
     // (an arm is before his face or behind it: asked at the top of his neck, which goes forward with him when he bends)
     const neck = { bone: F.bones.indexOf('ribs'), at: [0, -32, 0] as [number, number, number] }, NEAR = 18;
-    return [...k.floor({ rx: 62, op: 0.1 }), c.form('body', { ...neck, to: NEAR, only: (l) => ofArm.has(l) }), HEAD, c.form('near', { ...neck, from: NEAR, only: (l) => ofArm.has(l) })];
+    return [...k.floor({ rx: 62, op: 0.1, foot: 28 }), c.form('body', { ...neck, to: NEAR, only: (l) => ofArm.has(l) }), HEAD, c.form('near', { ...neck, from: NEAR, only: (l) => ofArm.has(l) })];
   },
   head: (f, v) => [{ name: 'face', svg: (q) => bareFace(f, v, q), deep: nodDeep(v), on: 'head', cell: 6 }],
   play: {
