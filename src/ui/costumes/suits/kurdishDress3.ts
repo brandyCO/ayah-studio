@@ -82,7 +82,7 @@ function poolArt(): string {
   const cr = POOLHEM.slice(1, 8).map((c, i) => leaf(soften([[c[0], c[1] + 2], [mix(c[0], from[i][0], 0.42), mix(c[1], from[i][1], 0.5)], [mix(c[0], from[i][0], 0.72), mix(c[1], from[i][1], 0.8)]], 8), 8));
   const gone: [number, number, number, number, number, number][] = [[-104, -30, 13, 0.3, 0.8, 1], [-64, -34, 18, 0, 1, 0.86], [-20, -18, 13, 0.5, 1, 0.8], [22, -34, 16, 0.9, 1, 0.8], [62, -22, 13, 0.6, 1, 0.8], [98, -28, 12, 0.2, 0.8, 0.9]], holes = gone.map(([x, y, r, a, w, h]) => `<g transform="translate(${x} ${y}) scale(${w} ${h})">${fill(petals(r, a, 0.98).join(''), '#A81E66')}${line(petals(r, a, 0.8).join(''), '#FFC4D4', 1.3, ' stroke-dasharray="3 2.6"')}</g>`).join('');
   const inner = poolHem(17), band = poly([...poolHem(-2), ...inner.slice().reverse()]);
-  return mass([all], ROSE, { dx: -9, dy: -7, over: holes + fill(band, INDIGO.c) + line(poly(inner, false), ROSE.ink!, 5) + line(poly(inner, false), GOLD.c, 3.2) + line(poly(poolHem(3), false), GOLD.c, 3), cast: [...cr, poly([[-52, -90], [66, -90], [60, -44], [30, -34], [-40, -36]])], glow: [-70, -52, 30], marks: fill(cr.join(''), ROSE.ink!, ' fill-opacity=".3"') });
+  return mass([all], ROSE, { dx: -9, dy: -7, over: holes + fill(band, INDIGO.c) + line(poly(inner, false), ROSE.ink!, 5) + line(poly(inner, false), GOLD.c, 3.2) + line(poly(poolHem(3), false), GOLD.c, 3), cast: [...cr, poly(soften([[-62, -90], [-58, -60], [-34, -44], [2, -38], [40, -42], [66, -58], [74, -90]], 8))], glow: [-70, -52, 30], marks: fill(cr.join(''), ROSE.ink!, ' fill-opacity=".3"') });
 }
 /** On her feet, the corner of her skirt in her hand (`skirt`: 0; let go: 1; she sits: 2). */
 const wide = { by: 'skirt', is: 0 };
@@ -180,7 +180,7 @@ const gust = () => ([[[0, -10], [-34, -24], [-78, -30], [-104, -18]], [[-4, 2], 
 const O = 2.15, LOOP = 13.3;
 const T = { stop: 1.05, pop: 0.92, grow: 1.42, smell: O + 0.26, tickle: O + 1.2, in1: O + 1.74, in2: O + 2.08, sneeze: O + 3.1, off: O + 3.26, sit: O + 3.52, daze: O + 4.1, look: O + 4.72, gasp: O + 5.62, call: O + 6.12, rise: O + 6.82, shake: O + 7.02, up: O + 8.34, count: O + 9.36, sky: O + 9.74, nose: O + 10.12, hold: O + 10.44, hop: O + 11.46, laugh: O + 12.1, back: O + 12.86 };
 /** From when to when she sits on the floor, her skirt spread round her. */
-const SITS = [T.sit - 0.05, T.rise + 0.1];
+const SITS = [T.sit + 0.05, T.rise + 0.1];
 const FRAME = new Frame(STANCE, [0, 32], [16]);
 type Q = Record<string, number>;
 const TRUNK: Q = { px: 0, py: 0, up: 0, roll: 0, bend: 0, bend2: 0, twist: 0, tall: 1.06, dr: 0, press: 0, hr: 0, hy: 0, hp: 0, hx: 0, hh: 0, s0: 0, s1: 0 };
@@ -307,7 +307,7 @@ const PLAY: Costume['play'] = {
     for (let i = 0; i < 6; i++) { const q = spring(t - arrives(i), i === 1 ? 13 : 5); C.py += q; C.px += q * 0.3; }
   },
   own(q) {
-    const { t, P, p, F, C } = q; p.sit = t > SITS[0] && t < SITS[1] ? 1 : 0; { const u = t - T.sit, s = u > 0 ? Math.exp(-u * 11) * Math.cos(u * 26) * 0.24 : -0.2 * (T.sit - t) / 0.05; const top = place(P.pelvis, F.pelvis, [F.pelvis[0], F.pelvis[1] - 18, 0])[1], y = F.ground - 4, high = Math.max(1 - s * 1.3, (y - top) / 70); P.pool = mat(grown(turned(0), 1 + s - Math.max(0, high - 1) * 0.3, high), [P.pelvis[9], y, 0]); }
+    const { t, P, p, F, C } = q; p.sit = t > SITS[0] && t < SITS[1] ? 1 : 0; { const u = t - SITS[0], s = u > 0 ? Math.exp(-u * 11) * Math.sin(u * 26 - 0.9) * 0.24 : 0; const top = place(P.pelvis, F.pelvis, [F.pelvis[0], F.pelvis[1] - 18, 0])[1], y = F.ground - 4, high = Math.max(1 - s * 1.3, (y - top) / 70); P.pool = mat(grown(turned(0), 1 + s - Math.max(0, high - 1) * 0.3, high), [P.pelvis[9], y, 0]); }
     letGo(q); p.skirt = p.sit ? 2 : (C.dr ?? 0) > 0.5 ? 1 : 0; p.corner = p.skirt === 0 ? 1 : 0;
     const held = (x: number, most: number) => x / (1 + Math.abs(x) / most); flowers(q);
     // (however fast she goes, what hangs swings like weights on threads: never over its own top)
@@ -374,7 +374,7 @@ export const woman3: Costume = {
     ];
   },
   play: PLAY,
-  film: { bg: 'BDE6DC', at: [-10, 4], high: 520 },
+  film: { bg: 'BDE6DC', at: [4, -10], high: 586 },
 };
 const vestCut = (k: Kit, f: Fig, ho: string) => { const s = vest(k, f), a = `vc${Math.round(Math.abs(k.F.view.deg) * 10)}${ho.length}`; return `<clipPath id="${a}"><path clip-rule="evenodd" d="M-260,-260H260V360H-260Z${ho}"/></clipPath><g clip-path="url(#${a})">${s}</g>`; };
 /** The corner of the skirt, out between her finger and thumb. */
