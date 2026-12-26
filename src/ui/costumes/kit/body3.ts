@@ -217,7 +217,7 @@ export class Body3 {
       if (!hop?.air) this.rolled[i] = F[i].roll + lift[i] + bend; set(`th${i}`, L.R1, Hj); set(`sn${i}`, L.R2, L.K); set(`ft${i}`, q.R, q.A); const ball = plus(q.A, of(q.R, [0, SIZE.ankle, SIZE.ball])), heel = plus(q.A, of(q.R, [0, SIZE.ankle, SIZE.heel])); set(`tt${i}`, q.toe, ball);
       places[`hip${i}`] = Hj; places[`knee${i}`] = L.K; places[`ankle${i}`] = q.A; const y1 = [L.R1[1], L.R1[4], L.R1[7]] as V3, Hf = of(back(T.hips), y1), high = GROUND - Math.max(ball[1], heel[1]);
       side.push({ raise: Math.acos(Math.max(-1, Math.min(1, u[1]))) / D, elbow: el, roll: fr, wrist: wf, tilt: wd, fingers: curls, hip: Math.atan2(Hf[2], Hf[1]) / D, knee: L.knee, ankle: up(), toes: q.bend, foot: hop?.air || F[i].air > 0 || high > 0.8 ? 'air' : heel[1] > GROUND - 0.8 ? (ball[1] > GROUND - 0.8 ? 'flat' : 'heel') : 'ball', sole: ball, heel, stretch: L.over });
-      p[`kneebend${i}`] = soft((L.knee - 28) / 30); p[`hipbend${i}`] = soft((side[i].hip - 32) / 30); p[`elbowbend${i}`] = soft((el - 50) / 40);
+      p[`kneebend${i}`] = soft((L.knee - 28) / 30); p[`kneeball${i}`] = soft((Math.abs(L.R2[7]) - 0.62) / 0.12); p[`hipbend${i}`] = soft((side[i].hip - 32) / 30); p[`elbowbend${i}`] = soft((el - 50) / 40);
       // ---- the shade under it
       const ground = show(RX(0), [mix(ball[0], heel[0], 0.4), GROUND, mix(ball[2], heel[2], 0.4)]), k = Math.max(0.001, 1 - Math.max(0, high) * 0.034); P[`sole${i}`] = mat([k, 0, 0, 0, k, 0, 0, 0, 1], [ground[9], ground[10] - 1, 0]);
     }
