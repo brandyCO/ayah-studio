@@ -13,8 +13,9 @@ import { inkArm } from '../kit/stuff';
 import { COSTUME_KIT } from '../../figure';
 import { fennec } from './fennec';
 
-const FUR: Tone = { c: '#F4C982', sh: '#9C5450', op: 0.42, hi: '#FFEBC4', back: '#E0AE72', ink: '#5E3218', inkW: 1.6 }, CREAM: Tone = { c: '#FFF8EC', sh: '#C98A78', op: 0.34, hi: '#FFFFFF', back: '#F4E0C6', ink: '#6A3A22', inkW: 1.4 };
-const PINK: Tone = { c: '#F6AE9C', sh: '#B4554C', op: 0.4, hi: '#FFC9B8' }, TEAL: Tone = { c: '#E0533A', sh: '#7C1E14', op: 0.48, hi: '#FF8A66', ink: '#5A140C', inkW: 1.6 };
+const FUR: Tone = { c: '#F4C982', sh: '#9C5450', op: 0.42, hi: '#FFEBC4', back: '#E0AE72', ink: '#45200F', inkW: 2 }, CREAM: Tone = { c: '#FFF8EC', sh: '#C98A78', op: 0.34, hi: '#FFFFFF', back: '#F4E0C6', ink: '#4E2614', inkW: 1.8 };
+const PINK: Tone = { c: '#F6AE9C', sh: '#B4554C', op: 0.4, hi: '#FFC9B8' }, TEAL: Tone = { c: '#E23A2E', sh: '#7C1410', op: 0.48, hi: '#FF7A5E', ink: '#4A0C08', inkW: 2 };
+const BOOT: Tone = { c: '#8A4E2C', sh: '#3E1A0C', op: 0.46, hi: '#C0825A', ink: '#2A1008', inkW: 2 };
 const TIP = '#7A4426', INK = '#2C1913', WARM: P3 = [0.86, 0.7, 0.62];
 
 const TORSO = new Lathe([[48, 22, 21], [62, 30, 28, 0, 0], [82, 33, 31, 0, 1], [104, 35, 34, 0, 3], [124, 37, 37, 0, 5], [142, 36, 34, 0, 3], [155, 26, 24, 0, 1], [161, 0, 0]]);
@@ -120,7 +121,7 @@ const STANCE: Stance<SuitPose> = { deg: -30, kid: true, pose: {
 /** The coral kerchief: a big soft triangle tied under the fur collar, its point on his chest, a knot at the side. */
 function kerchief(v: View) {
   const P = (pts: P2[], r = 7) => TORSO.patch(soften(pts, r), v);
-  const D = P([[-84, 62], [-40, 72], [0, 76], [40, 72], [84, 62], [60, 88], [30, 114], [8, 136], [-8, 136], [-30, 114], [-60, 88]]);
+  const D = P([[-92, 60], [-44, 72], [0, 76], [44, 72], [92, 60], [68, 92], [36, 124], [9, 150], [-9, 150], [-36, 124], [-68, 92]]);
   const knot = P([[-16, 72], [0, 68], [16, 72], [17, 88], [0, 93], [-17, 88]], 5);
   const endL = P([[-10, 84], [-40, 92], [-70, 104], [-66, 118], [-34, 108], [-6, 94]], 6), endR = P([[10, 84], [40, 94], [66, 112], [74, 98], [42, 86], [12, 80]], 6);
   return mass([D], TEAL, { dx: -5, dy: -5 }) + mass([endL, endR], TEAL, { dx: -4, dy: -4 }) + mass([knot], { ...TEAL, c: '#EE6A4C' }, { dx: -3, dy: -3 });
@@ -139,13 +140,13 @@ const base: Costume = {
     };
   },
   body(f, F, k) {
-    const v = F.view, legs = F.pose.legs, L = legTube([27, 26, 22, 18, 16.5]), D = legs.map((q) => tube(L.pts(q), L.w, v, 9)), torso = TORSO.outline(v), collarD = COLLAR.outline(v, undefined, fur(3, 80, 28, v.deg, 40, 4));
+    const v = F.view, legs = F.pose.legs, L = legTube([30, 29, 25, 21, 19]), D = legs.map((q) => tube(L.pts(q), L.w, v, 9)), torso = TORSO.outline(v), collarD = COLLAR.outline(v, undefined, fur(3, 80, 28, v.deg, 40, 4));
     const [skinC, skinS] = COSTUME_KIT.skin[f.skin] as unknown as [string, string], skin: Tone = { c: skinC, sh: skinS, op: 0.95, ink: '#7E3A2C', inkW: 1.5 };
-    const W3: [number, number, number] = [17.5, 15, 13], sleeve = (i: 0 | 1) => [...inkArm(k, i, W3, FUR), k.arm(i, W3, FUR, { band: [2.4, 12] })], cuff = (i: 0 | 1) => clothCuff(k, i, { tone: CREAM, trim: '#D9A878', w: [13, 15.6], long: 12, back: 10 });
+    const W3: [number, number, number] = [20, 17.5, 15], sleeve = (i: 0 | 1) => [...inkArm(k, i, W3, FUR), k.arm(i, W3, FUR, { band: [2.4, 12] })], cuff = (i: 0 | 1) => clothCuff(k, i, { tone: CREAM, trim: '#D9A878', w: [15, 17.6], long: 12, back: 10 });
     const tail = tailArt(TAIL.map((p) => v.at(p)));
     const bib = mass([TORSO.patch(soften([[-30, 56], [-27, 76], [-38, 96], [-48, 116], [-42, 136], [-20, 150], [0, 153], [20, 150], [42, 136], [48, 116], [38, 96], [27, 76], [30, 56]], 7), v)], CREAM, { dx: -8, dy: -7, hi: 0 });
     const [h, kn, a] = legs[F.near].map((p) => v.at(p)), side = [52, 72, 92, 112, 126].map((y): P2 => [v.x(TORSO.pt(Math.round(-v.deg) + 33 + (y > 100 ? (y - 100) * 0.35 : 0), y)), y]), day = poly([...soften([...side, [h[0] + 11, h[1] + 8], [kn[0] + 8, kn[1] - 2], [(kn[0] + a[0]) / 2 + 6, (kn[1] + a[1]) / 2], [a[0] + 4, a[1] + 8]], 9), [-260, 240], [-260, 40]]);
-    const far = F.far, near = F.near, trunkDeep = deepLathe(TORSO, v), nearLeg = deepEgg([22, 160, 4], [30, 60, 28], v), wraps = [0, 1].map((i) => ankleWool(k, i as 0 | 1, CREAM, { w: 19, points: 7 })), foot = (i: 0 | 1) => k.foot(i, padFoot(k, i, FUR, '#F3C9B0', { long: 0.9, cast: [shift(wraps[i].D, 2, 4)] })), wrap = (i: 0 | 1) => ({ name: `wrap${i}`, svg: wraps[i].svg, on: `cuff${i}`, cell: 40 });
+    const far = F.far, near = F.near, trunkDeep = deepLathe(TORSO, v), nearLeg = deepEgg([22, 160, 4], [30, 60, 28], v), wraps = [0, 1].map((i) => ankleWool(k, i as 0 | 1, CREAM, { w: 19, points: 7 })), foot = (i: 0 | 1) => k.foot(i, padFoot(k, i, BOOT, '#F3C9B0', { long: 0.9, cast: [shift(wraps[i].D, 2, 4)] })), wrap = (i: 0 | 1) => ({ name: `wrap${i}`, svg: wraps[i].svg, on: `cuff${i}`, cell: 40 });
     return [
       ...k.floor(),
       { name: 'tail', svg: tail, on: (p) => F.onChain('tail', p), cell: 7 },
@@ -268,10 +269,10 @@ export const fennecR: Costume = {
       { at: 8.12, in: 0.18, feel: 'snap', to: DUCK },
       { at: 8.46, in: 0.16, feel: 'pop', to: HIDE },
     ],
-    mood: [[0, 'peek'], [1.42, 'up'], [2.12, 'squeeze'], [4.36, 'shock'], [5.3, 'land'], [6.0, 'look'], [6.15, 'here'], [7.06, 'sneakL'], [7.44, 'sneakR'], [7.86, 'peek']],
-    faces: { ...fennecPlay.faces, peek: { xp: 'wow', gaze: [0.15, -0.05], act: { mouth: 'flat' } }, here: { xp: 'happy', gaze: [0.05, -0.05], act: { mouth: 'cheer' } },
-      up: { xp: 'wow', gaze: [0.2, -0.7], act: { mouth: 'oh' } }, squeeze: { xp: 'wow', gaze: [0, 0], act: { mouth: 'flat', lids: { l: [1, 1], r: [1, 1] } } }, shock: { xp: 'wow', gaze: [0, -0.4], act: { mouth: 'gasp' } },
-      land: { xp: 'wow', gaze: [0, 0.2], act: { mouth: 'oh' } }, look: { xp: 'wow', gaze: [0.1, -0.7], act: { mouth: 'part' } }, sneakL: { xp: 'wow', gaze: [1, 0.35], act: { mouth: 'flat' } }, sneakR: { xp: 'wow', gaze: [-1, 0.35], act: { mouth: 'flat' } } },
+    mood: [[0, 'peek'], [1.37, 'peek/half'], [1.42, 'up'], [2.07, 'up/half'], [2.12, 'squeeze'], [4.31, 'squeeze/half'], [4.36, 'shock'], [5.25, 'shock/half'], [5.3, 'land'], [5.95, 'land/half'], [6.0, 'look'], [6.15, 'here'], [7.01, 'here/half'], [7.06, 'sneakL'], [7.44, 'sneakR'], [7.81, 'sneakR/half'], [7.86, 'peek']],
+    faces: { ...fennecPlay.faces, peek: { xp: 'excited', gaze: [0.15, -0.05], act: { mouth: 'part' } }, here: { xp: 'excited', act: { mouth: 'cheer', lids: { l: [0.7, 0.7], r: [0.7, 0.7], arch: -0.35, shut: true } } },
+      up: { xp: 'wow', gaze: [0.2, -0.7], act: { mouth: 'oh' } }, squeeze: { xp: 'wow', gaze: [0, 0], act: { mouth: 'grit', lids: { l: [1, 1], r: [1, 1] } } }, shock: { xp: 'wow', gaze: [0, -0.4], act: { mouth: 'gasp' } },
+      land: { xp: 'happy', gaze: [0, 0.4], act: { mouth: 'blow', lids: { l: [0.7, 0.7], r: [0.7, 0.7], arch: 0.2, shut: true } } }, look: { xp: 'excited', gaze: [0.1, -0.7], act: { mouth: 'part' } }, sneakL: { xp: 'happy', gaze: [1, 0.35], act: { mouth: 'flat' } }, sneakR: { xp: 'excited', gaze: [-1, 0.35], act: { mouth: 'part' } } },
     hands: [[[0, 'half'], [4.36, 'open'], [7.2, 'half']], [[0, 'half'], [4.36, 'open'], [7.2, 'half']]],
     will({ t, C, K }) {
       // (each ear bends in one even curve from its root, which stays in the hood; a pressed ear's last links curl its tip back up)
