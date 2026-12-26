@@ -34,8 +34,13 @@ final class SuitPainter {
     void opened(boolean over) {
         if (over == opened) return; opened = over; if (!over) return;
         boolean[] still = new boolean[pics.length]; for (Suit.Part p : suit.parts) if (!p.once) { still[p.pic] = true; if (p.other >= 0) still[p.other] = true; }
-        for (int i = 0; i < pics.length; i++) if (!still[i] && pics[i] != null) { pics[i].recycle(); pics[i] = null; }
+        java.util.ArrayList<Bitmap> gone = new java.util.ArrayList<>();
+        for (int i = 0; i < pics.length; i++) if (!still[i] && pics[i] != null) { gone.add(pics[i]); pics[i] = null; }
+        // Given back on another thread a moment later: recycling a dozen pictures held by the graphics chip on the drawing
+        // thread cost one frame 25-60 ms on Android 13 (emulator), and the frame being drawn may still hold them.
+        if (!gone.isEmpty()) FREE.execute(() -> { try { Thread.sleep(400); } catch (InterruptedException e) { /* give back now */ } for (Bitmap b : gone) b.recycle(); });
     }
+    private static final java.util.concurrent.ExecutorService FREE = java.util.concurrent.Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "suit-free"); t.setDaemon(true); t.setPriority(Thread.MIN_PRIORITY); return t; });
     long memory() { long n = 0; for (Bitmap[] L : new Bitmap[][] { pics, shades }) for (Bitmap b : L) if (b != null) n += (long) b.getWidth() * b.getHeight() * 4; return n; }
     long pixels() { return memory() / 4; }
     /** What memory() comes to once the opening is over, without giving anything back (a check). */
