@@ -1,6 +1,6 @@
 // What is round a figure drawn as flat shapes: his shade on the floor and on a round thing he touches, the dust he throws up, the
 // drops that fly off him. Each keeps its number of points, and goes to nothing by getting small, never by fading.
-import { hull, ribbon, type Cel, type Egg, type P2, type Ring, type Style } from '../../rig/cel';
+import { hull, none, ribbon, type Cel, type Egg, type P2, type Ring, type Style } from '../../rig/cel';
 import type { Bones, P3 } from './celBody';
 
 const D = Math.PI / 180, clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x));
@@ -12,8 +12,8 @@ const OVER: [string, number, number][] = [['hips', 0, 30], ['ribs', 0, 34], ['he
 /** His shade on the floor: under all of him that is near it, gone when he is high up. */
 export function floorShade(c: Cel, name: string, P: Bones, more: Egg[] = []) {
   const at = OVER.map(([b, y, r]) => { const M = P[b], X = M[9] + M[1] * y, Y = M[10] + M[4] * y, Z = M[11] + M[7] * y; return { x: X, z: Z, r, on: clamp((190 - (FLOOR - Y)) / 150) }; }), all = at.reduce((s, q) => s + q.on, 0) || 1, mx = at.reduce((s, q) => s + q.x * q.on, 0) / all;
-  const eggs = at.map(({ x, z, r, on }): Egg => { const k = on ** 0.7 * clamp(all / 1.6), q = r * k; return { x: mx + (x - mx) * k + 5, y: FLOOR + 3 + z * 0.1 * k, a: [q, 0, 0, 0, q * 0.26, 0] }; });
-  c.add(name, hull(28, [...eggs, ...more]), shade('#1C2B4A', 0.26));
+  const eggs = at.map(({ x, z, r, on }): Egg => { const k = on ** 0.7 * clamp((all - 0.12) / 1.5), q = r * k; return { x: mx + (x - mx) * k + 5, y: FLOOR + 3 + z * 0.1 * k, a: [q, 0, 0, 0, q * 0.26, 0] }; });
+  c.add(name, all < 0.2 && !more.length ? none(2 * Math.round(28 * 0.75)) : hull(28, [...eggs, ...more]), shade('#1C2B4A', 0.26));
 }
 export const flatOn = (x: number, r: number): Egg => ({ x: x + 5, y: FLOOR + 3, a: [r, 0, 0, 0, r * 0.13, 0] });
 
@@ -36,14 +36,15 @@ function cloud(k: number, x: number, y: number, s: number): Ring {
 /** The clouds a Dust (dust.ts) has worked out, the ones from `from` to `to`. */
 export function clouds(c: Cel, id: string, P: Bones, from: number, to: number) {
   const S: Style = { tone: { c: '#FBEFD6', sh: '#E3CBA0', hi: '#FFFFFF', edge: '#B08B5C' }, shade: [3, 4], rim: 1.2, soft: 0.2 };
-  for (let j = from; j < to; j++) { const M = P[`${id}${j}`]; c.add(`${id}${j}`, cloud(j, M[9], M[10], M[0]), S); }
+  for (let j = from; j < to; j++) { const M = P[`${id}${j}`]; c.add(`${id}${j}`, M[0] < 0.02 ? none(32) : cloud(j, M[9], M[10], M[0]), S); }
 }
 
 /** Drops that fly off his head while he strains: from one moment to another, one every `each` seconds, to both sides in turn. */
 export interface Sweat { from: number; to: number; each: number }
 const SLOTS = 3;
-export function drops(c: Cel, t: number, sweat: Sweat[], at: { x: number; y: number; roll: number }) {
-  const S: Style = { tone: { c: '#A9E2FB', sh: '#56A9E0', hi: '#FFFFFF', edge: '#2B1230' }, shade: [2.4, 2.4], rim: 1.3, soft: 0.2 }, C = Math.cos(at.roll * D), N = Math.sin(at.roll * D);
+/** Where they are at a moment, as bones (`drop0` ...): how big, which way, where. */
+export function sweatAt(P: Bones, t: number, sweat: Sweat[], at: { x: number; y: number; roll: number }) {
+  const C = Math.cos(at.roll * D), N = Math.sin(at.roll * D);
   for (let i = 0; i < SLOTS; i++) {
     let x = 0, y = -60, s = 0, a = 0;
     for (const q of sweat) {
@@ -54,9 +55,12 @@ export function drops(c: Cel, t: number, sweat: Sweat[], at: { x: number; y: num
         const fx = 26 + 16 * own(1), fy = 34 + 20 * own(2), v = [side * fx * 1.6 * (1 - u) ** 0.6, -fy * 1.7 + 2 * 62 * u]; x = side * (50 + fx * (1 - (1 - u) ** 1.6)); y = -72 - 12 * own(3) - fy * 1.7 * u + 62 * u * u; s = (0.8 + 0.4 * own(4)) * Math.min(1, u / 0.14) * (1 - clamp((u - 0.72) / 0.28) ** 2); a = Math.atan2(v[0], -v[1]);
       }
     }
-    const c1 = Math.cos(a), s1 = Math.sin(a), X = at.x + x * C - y * N, Y = at.y + x * N + y * C, put = (l: number, r: number): number[] => { const w = l * s, dx = -s1 * w, dy = c1 * w; return [X + dx * C - dy * N, Y + dx * N + dy * C, r * s]; };
-    c.add(`drop${i}`, ribbon([put(9, 0.5), put(5.5, 1.9), put(1.5, 4), put(-2.5, 5.2), put(-5, 5)], 4), S);
+    const e = a + at.roll * D, c = Math.cos(e) * s, n = Math.sin(e) * s; P[`drop${i}`] = [c, -n, 0, n, c, 0, 0, 0, 1, at.x + x * C - y * N, at.y + x * N + y * C, 0];
   }
+}
+export function drops(c: Cel, P: Bones) {
+  const S: Style = { tone: { c: '#A9E2FB', sh: '#56A9E0', hi: '#FFFFFF', edge: '#2B1230' }, shade: [2.4, 2.4], rim: 1.3, soft: 0.2 };
+  for (let i = 0; i < SLOTS; i++) { const M = P[`drop${i}`], s = Math.hypot(M[0], M[3]); if (s < 0.02) { c.add(`drop${i}`, none(26), S); continue; } const put = (l: number, r: number): number[] => [M[9] + M[1] * l, M[10] + M[4] * l, r * s]; c.add(`drop${i}`, ribbon([put(9, 0.5), put(5.5, 1.9), put(1.5, 4), put(-2.5, 5.2), put(-5, 5)], 4), S); }
 }
 /** The ends of something a Dangle (dangle.ts) has worked out, as places along each: its bones and how long each is. */
 export const hung = (P: Bones, bones: string[], long: number): P2[] => { const M = P[bones[bones.length - 1]]; return [...bones.map((b): P2 => [P[b][9], P[b][10]]), [M[9] + M[1] * long, M[10] + M[4] * long]]; };

@@ -1,6 +1,6 @@
 // The pearl diver as flat shapes on the bones (docs/costume-body.md, "The bold look"): his clothes, his pearl, all of him in his
 // order. The body is ../kit/celBody.ts, the head ../kit/celHead.ts; the film is pearldiver5.ts.
-import { ball, hull, ribbon, through, type Cel, type P2, type Style, type Tone } from '../../rig/cel';
+import { ball, hull, none, ribbon, through, type Cel, type P2, type Style, type Tone } from '../../rig/cel';
 import { CelBody, type Bones, type P3, type Piece } from '../kit/celBody';
 import { CelHead, type Face, type HeadAt, type HeadPaint } from '../kit/celHead';
 
@@ -29,7 +29,7 @@ export function drawDiver(c: Cel, o: Him, last: Record<string, string[]> = {}) {
       // (the fold behind and under a bent knee)
       { name: `crease${i}`, z: b.z(sn, [0, 7, 0]) + 0.1, style: only(LINEN.sh, 0.8), ring: ribbon(through([[...b.at(sn, [x * -9, 2, 12]), 0.2 * fold], [...b.at(sn, [x * -1, 5.5, 16]), 1.9 * fold], [...b.at(sn, [x * 8, 3, 13]), 0.2 * fold]], 3)) },
       { name: `roll${i}`, z: b.z(sn, [0, 15.6, 0]), style: { tone: ROLL, line: 1, shade: [5, 3.4], rim: 1.8, cast: [1, 4], dark: 0.3, lit: 'linen' }, ring: hull(28, [E(sn, [0, 15.4, 0], [14.6, 3, 14.6]), E(sn, [0, 18.4, 0], [14.4, 3, 14.4])]) },
-      { name: `in${i}`, z: b.z(sn, [0, 15.6, 0]) + 0.05, style: only(LINEN.edge), ring: hull(14, [E(sn, [0, 20.4, 0], down > 0 ? [12.4, 0.5, 12.4] : 0)]) },
+      { name: `in${i}`, z: b.z(sn, [0, 15.6, 0]) + 0.05, style: only(LINEN.edge), ring: down > 0 ? hull(14, [E(sn, [0, 20.4, 0], [12.4, 0.5, 12.4])]) : none(14) },
       ...b.leg(i, 16),
     ];
   };
@@ -40,7 +40,7 @@ export function drawDiver(c: Cel, o: Him, last: Record<string, string[]> = {}) {
   const sleeve = (i: 0 | 1): Piece[] => { const ua = `ua${i}`, S: Style = { tone: NAVY, line: 1, shade: [6, 5], rim: 2.2, lit: 'shirt' }, home = b.toward([ua, [0, 0, 0]], ['ribs', [0, 2, 0]], 1.3), open = b.near(ua, [0, 1, 0]); return [
     { name: ua + 's', z: b.z(ua, [0, 8, 0]), style: S, ring: hull(24, [E(`sh${i}`, [i ? -3 : 3, 2, 0], 13, 0), E(ua, [0, -1, 0], 15, 1, home), E(ua, [0, 8, 0], [15.6, 12, 15.6], 1), E(ua, [0, 15.4, 0], [14.4, 1, 14.4], 0)]) },
     { name: `cuff${i}`, z: b.z(ua, [0, 17, 0]), style: { tone: CUFF, line: 0.9, shade: [4.6, 3], rim: 1.7, cast: [1.5, 4], dark: 0.3, lit: 'shirt' }, ring: hull(28, [E(ua, [0, 15.6, 0], [14.8, 2.4, 14.8]), E(ua, [0, 18.6, 0], [15, 2.4, 15])]) },
-    { name: `inarm${i}`, z: b.z(ua, [0, 17, 0]) + 0.05, style: only('#16286B'), ring: hull(14, [E(ua, [0, 20.4, 0], open > 0 ? [13, 0.5, 13] : 0)]) },
+    { name: `inarm${i}`, z: b.z(ua, [0, 17, 0]) + 0.05, style: only('#16286B'), ring: open > 0 ? hull(14, [E(ua, [0, 20.4, 0], [13, 0.5, 13])]) : none(14) },
   ]; };
   const hand = (i: 0 | 1) => b.lay(c, `hand${i}`, b.hand(i)), arm = (i: 0 | 1) => { b.lay(c, `arm${i}`, o.over[i] > 1 ? sleeve(i) : [...sleeve(i), ...b.arm(i, 18)]); if (!o.over[i]) hand(i); };
   for (const i of [0, 1] as const) if (!o.front[i]) arm(i);
@@ -67,7 +67,7 @@ function trunk(c: Cel, b: CelBody, o: Him) {
   // ---- the rope: one fat twist of it, as far as he is seen, its two ends free
   const M = o.P.belly, mid = Math.atan2(M[6] * 29, M[8] * 23.4) / D, at = (q: number, y: number): P2 => b.at('belly', round('belly', q, y, [29, 23.4]));
   c.add('rope', ribbon(Array.from({ length: 15 }, (_, j) => [...at(mid - 90 + (180 * j) / 14, 9), 5.8]), 3), { tone: ROPE, line: 1, shade: [3, 3.2], rim: 1.7, cast: [1, 4.5] });
-  for (let j = 0; j < 24; j++) { const q = j * 15, k = Math.max(0, Math.cos((q - mid) * D)), w = k < 0.1 ? 0 : k ** 0.6; c.add(`twist${j}`, ribbon([[...at(q, 14.4), 0.7 * w], [...at(q + 5, 9), 1.4 * w], [...at(q + 11, 3.6), 0.7 * w]]), only(ROPE.edge, 0.75)); }
+  for (let j = 0; j < 24; j++) { const q = j * 15, k = Math.max(0, Math.cos((q - mid) * D)), w = k ** 0.6; c.add(`twist${j}`, k < 0.1 ? none(10) : ribbon([[...at(q, 14.4), 0.7 * w], [...at(q + 5, 9), 1.4 * w], [...at(q + 11, 3.6), 0.7 * w]]), only(ROPE.edge, 0.75)); }
   const K = at(38, 9), ends = o.ends ?? [[4.5, 19], [-3, 15]].map(([x, l]) => [K, [K[0] + x * 0.7, K[1] + l * 0.55], [K[0] + x, K[1] + l]] as P2[]), S2: Style = { tone: ROPE, line: 1, shade: [2.2, 2.2], rim: 1.2, cast: [1, 2.4] };
   ends.forEach((e, k) => c.add(`end${k}`, ribbon(through(e.map(([x, y], i) => [x, y, i === e.length - 1 ? 4.3 : 3.2]), 2), 2), S2)); c.add('knot', hull(16, [ball(K[0], K[1], 7.2)]), { ...S2, cast: [1, 3] });
 }

@@ -1,7 +1,7 @@
 // A bearded man's head in the bold look (boldHead.ts, his own features) as shapes that move: every shape is given in units along its
 // curve (x) and up and down (y), the bone at [0, 56], and laid round a head that turns. His face is a set of numbers (`Face`) that
 // can be blended from one feeling to the next: brows, lids, eyes, cheeks, jaw, lips, teeth, tongue, and what swings after him.
-import { between, hull, ribbon, through, type Cel, type P2, type Ring, type Style, type Tone } from '../../rig/cel';
+import { between, hull, none, ribbon, through, type Cel, type P2, type Ring, type Style, type Tone } from '../../rig/cel';
 
 /** Everything a face can do. Heights are up, in units; `0` and `1` in a name: his right and his left (the first on the screen). */
 export interface Face {
@@ -30,29 +30,36 @@ const mirror = (p: P2[]): P2[] => p.map(([x, y]) => [-x, y]);
 // (his left half, the other is its mirror picture)
 const SKULL = even(points('M-1 -62 L-36 -60 C-48 -46 -51 0 -50 26 C-46 58 -22 70 -1 70', 14), 30);
 const LOW = even(points('M-48 -42 C-51 -24 -53 0 -54 14 C-55 26 -55 36 -53 44 C-51 58 -42 68 -34 71 C-31 72.5 -28 71.5 -26 70 C-20 78 -10 81.5 0 81.5', 14), 34), FACE = even(points('M-38 -42 C-38 -42 -50 -34 -54 -18 C-57 -2 -52 18 -38 24 C-24 28 -12 22 0 22', 14), 34);
+/** Half as wide as the outline is at each height (every half unit from -42 down), and what is left of his turn there. */
+const TOP = -42, WIDE = Float64Array.from({ length: 250 }, (_, k) => { const Y = TOP + k / 2; let i = 1; while (i < LOW.length - 1 && LOW[i][1] < Y) i++; const u = Math.max(0, Math.min(1, (Y - LOW[i - 1][1]) / (LOW[i][1] - LOW[i - 1][1] || 1))); return -(LOW[i - 1][0] + (LOW[i][0] - LOW[i - 1][0]) * u); }), wide = (Y: number) => { const x = Math.max(0, Math.min(248.9, (Y - TOP) * 2)), i = x | 0; return WIDE[i] + (WIDE[i + 1] - WIDE[i]) * (x - i); };
 const DOME = even(points('M-55 -38 C-58 -64 -35 -84 -1 -84', 20), 30), CAP = { w: 57, y: -30, h: 12, arch: 8 };
+
+/** A line over -1..1 worked out once and read from then on, closest together at its ends, where a lid is steepest. */
+const along = (f: (v: number) => number) => { const N = 28, T = Float64Array.from({ length: N + 2 }, (_, i) => f(Math.sin((Math.min(1, (2 * i) / N - 1) * Math.PI) / 2))); return (v: number) => { const x = v <= -1 ? 0 : v >= 1 ? N : (Math.asin(v) / Math.PI + 0.5) * N, i = x | 0; return T[i] + (T[i + 1] - T[i]) * (x - i); }; };
 
 export class CelHead {
   constructor(private c: Cel, private p: HeadPaint) {}
-  private o!: HeadAt; private f!: Face; private ca = 1; private sa = 0;
+  private o!: HeadAt; private f!: Face; private ca = 1; private sa = 0; private st = 0;
   /** From the head's own frame into the picture: the squash, the roll, the place. */
   private put = ([x, y]: P2): P2 => { const X = x * this.f.sx, Y = (y - 56) * this.f.sy; return [this.o.x + X * this.ca - Y * this.sa, this.o.y + X * this.sa + Y * this.ca]; };
   /** What the jaw takes along. */
   private jaw = ([x, y]: P2): P2 => { const j = this.f.jaw, k = soft((y - 30) / 34); return [x * (1 + 0.0022 * j * k), y + j * k]; };
+  /** How far round the head a place is. */
+  private angle = (x: number) => { const l = x / R + this.o.yaw * D; return l < -Math.PI / 2 ? -Math.PI / 2 : l > Math.PI / 2 ? Math.PI / 2 : l; };
   /** Round the head: `out` how far it stands out from it. */
-  private on = ([x, y]: P2, out = 0): P2 => { const l = Math.max(-90, Math.min(90, x / R / D + this.o.yaw)) * D; return this.put([(R + out) * Math.sin(l), y + this.o.nod * Math.cos(l)]); };
+  private on = ([x, y]: P2, out = 0): P2 => { const l = this.angle(x); return this.put([(R + out) * Math.sin(l), y + this.o.nod * Math.cos(l)]); };
   /** The same, but no farther out than the outline of hair and beard, less `by`: where he turns away there is no face behind it. */
-  private inside = ([x, y]: P2, out: number, by: number, down = 0): P2 => { const l = Math.max(-90, Math.min(90, x / R / D + this.o.yaw)) * D, Y = y + this.o.nod * Math.cos(l), side = Math.sin(this.o.yaw * D) * 9 * soft((Y + 10) / 70); let i = 1; while (i < LOW.length - 1 && LOW[i][1] < Y) i++; const u = Math.max(0, Math.min(1, (Y - LOW[i - 1][1]) / (LOW[i][1] - LOW[i - 1][1] || 1))), w = -(LOW[i - 1][0] + (LOW[i][0] - LOW[i - 1][0]) * u) - by; return this.put([Math.max(side - w, Math.min(side + w, (R + out) * Math.sin(l))), Y + down]); };
+  private inside = ([x, y]: P2, out: number, by: number, down = 0): P2 => { const l = this.angle(x), Y = y + this.o.nod * Math.cos(l), side = this.st * 9 * soft((Y + 10) / 70), w = wide(Y) - by; return this.put([Math.max(side - w, Math.min(side + w, (R + out) * Math.sin(l))), Y + down]); };
   /** How far a place is over the edge of what is seen of him (0..1): there his hair and his face end together, with nothing of their own. */
-  private gone = ([x, y]: P2, out: number, by: number) => { const l = Math.max(-90, Math.min(90, x / R / D + this.o.yaw)) * D, Y = y + this.o.nod * Math.cos(l), side = Math.sin(this.o.yaw * D) * 9 * soft((Y + 10) / 70); let i = 1; while (i < LOW.length - 1 && LOW[i][1] < Y) i++; const u = Math.max(0, Math.min(1, (Y - LOW[i - 1][1]) / (LOW[i][1] - LOW[i - 1][1] || 1))), w = -(LOW[i - 1][0] + (LOW[i][0] - LOW[i - 1][0]) * u) - by; return soft((Math.abs((R + out) * Math.sin(l) - side) - w + 3) / 3); };
+  private gone = ([x, y]: P2, out: number, by: number) => { const l = this.angle(x), Y = y + this.o.nod * Math.cos(l); return soft((Math.abs((R + out) * Math.sin(l) - this.st * 9 * soft((Y + 10) / 70)) - wide(Y) + by + 3) / 3); };
   /** On its outline: only his chin goes with his look, and the end of the beard swings. */
-  private edge = ([x, y]: P2): P2 => { const k = soft((y - 14) / 66); return this.put([x + Math.sin(this.o.yaw * D) * 9 * soft((y + 10) / 70) + this.f.bx * k * k, y - this.f.by * k * k]); };
+  private edge = ([x, y]: P2): P2 => { const k = soft((y - 14) / 66); return this.put([x + this.st * 9 * soft((y + 10) / 70) + this.f.bx * k * k, y - this.f.by * k * k]); };
   /** A line drawn on it: `[x, y, half its width]`. */
   private line = (p: number[][], out: number, each = 3, ends = 2): Ring => ribbon(through(p, each).map(([x, y, r]) => [...this.on([x, y], out), Math.max(0, r)]), ends);
   private round = (x: number, y: number, rx: number, ry: number, n: number, tilt = 0): Ring => { const a = this.o.roll * D + tilt, c = Math.cos(a), s = Math.sin(a); return hull(n, [{ x, y, a: [rx * c, -ry * s, 0, rx * s, ry * c, 0] }]); };
 
   draw(o: HeadAt, f: Face) {
-    this.o = o; this.f = f; this.ca = Math.cos(o.roll * D); this.sa = Math.sin(o.roll * D); const front = (s: 1 | -1) => Math.cos((s * 84 + o.yaw) * D) > 0.1;
+    this.o = o; this.f = f; this.ca = Math.cos(o.roll * D); this.sa = Math.sin(o.roll * D); this.st = Math.sin(o.yaw * D); const front = (s: 1 | -1) => Math.cos((s * 84 + o.yaw) * D) > 0.1;
     for (const s of [-1, 1] as const) if (!front(s)) this.ear(s);
     this.skull(); this.beard(); this.mouth(); this.nose(); for (const s of [-1, 1] as const) this.eye(s); this.cap(); for (const s of [-1, 1] as const) this.brow(s);
     for (const s of [-1, 1] as const) if (front(s)) this.ear(s);
@@ -75,14 +82,14 @@ export class CelHead {
     lock(0, [[-47, 22], [-45, 38], [-37, 55]], 2.1); lock(1, [[-33, 44], [-26, 58], [-15, 67]], 2.4); lock(2, [[47, 24], [45, 38], [38, 54]], 1.8);
   }
   private mouth() {
-    const { c, p, f } = this, y0 = 34 + f.my, w = Math.max(2, f.mw), e = (a: number) => a + (0.2 - a) * f.ms, N = 15, yc = -f.mc, X = (u: number) => w * Math.sin((u * Math.PI) / 2), k = (x: number) => (-f.mk * x) / w;
+    const { c, p, f } = this, y0 = 34 + f.my, w = Math.max(2, f.mw), e = (a: number) => a + (0.2 - a) * f.ms, N = 19, yc = -f.mc, X = (u: number) => w * Math.sin((u * Math.PI) / 2), k = (x: number) => (-f.mk * x) / w;
     const U = (x: number) => yc + (f.mu - yc) * Math.max(0, 1 - (x / w) ** 2) ** e(1 - 0.5 * f.mr), L = (x: number) => Math.max(U(x), yc + (f.ml - yc) * Math.max(0, 1 - (x / w) ** 2) ** e(0.55)), at = (x: number, y: number): P2 => this.on([x + f.mx, y0 + y + k(x)], 5);
-    const row = (g: (x: number) => number) => span(N, (u) => { const x = X(u); return at(x, g(x)); }), high = f.ml - f.mu, tooth = Math.min(high * (0.5 + 0.02 * f.ms), 9 + 2 * f.ms), T = (x: number) => Math.min(L(x), U(x) + f.up * tooth * Math.max(0, 1 - (x / w) ** 2) ** 0.18), B = (x: number) => Math.max(T(x), L(x) - f.lo * tooth * Math.max(0, 1 - (x / w) ** 2) ** 0.18);
+    const row = (g: (x: number) => number, r = 1) => span(N, (u) => { const x = X(u) * r; return at(x, g(x)); }), high = f.ml - f.mu, tooth = Math.min(high * (0.5 + 0.02 * f.ms), 9 + 2 * f.ms), T = (x: number) => Math.min(L(x), U(x) + f.up * tooth * Math.max(0, 1 - (x / w) ** 2) ** 0.18), B = (x: number) => Math.max(T(x), L(x) - f.lo * tooth * Math.max(0, 1 - (x / w) ** 2) ** 0.18);
     // (his lower lip, a warm edge that shows he has one under all that beard)
     c.add('lip', ribbon(span(7, (u) => [u * w * 0.55, 0]).map(([x], i) => [...at(x, L(x) + 3), [0.5, 1.8, 2.7, 3, 2.7, 1.8, 0.5][i] * Math.min(1, 0.35 + high / 14)])), flat(p.lip));
     c.add('mouth', between(row(U), row(L)), { ...flat(p.mouth), tone: { c: p.mouth, sh: p.mouth, hi: p.mouth, edge: p.hair.sh }, line: 1.8 });
     const tw = w * 0.72, tip = f.ml - f.tongue * high * 0.5, G = (x: number) => { const v = Math.min(1, Math.abs(x) / tw); return Math.min(L(x), Math.max(T(x), f.ml + (tip - f.ml) * Math.sqrt(1 - v * v) + (f.tongue > 0.05 ? 1.6 * Math.exp(-((x / (w * 0.12)) ** 2)) : 0) + (v >= 1 ? 99 : 0))); };
-    c.add('tongue', between(row(G), row(L)), flat(p.tongue)).add('teeth', between(row(U), row(T)), flat(p.tooth[0])).add('teethlow', between(row(B), row(L)), flat(p.tooth[1]));
+    const in0 = 0.72 + 0.28 * Math.min(1, f.gaps); c.add('tongue', between(row(G, 0.72), row(L, 0.72)), flat(p.tongue)).add('teeth', between(row(U), row(T)), flat(p.tooth[0])).add('teethlow', between(row(B, in0), row(L, in0)), flat(p.tooth[1]));
     [-0.62, -0.3, 0, 0.3, 0.62].forEach((u, i) => { const x = u * w, r = 0.95 * f.gaps; c.add(`gap${i}`, ribbon([0, 0.5, 1].map((v) => [...at(x * (1 + 0.02 * v), U(x) + (L(x) - U(x)) * v), r])), flat(p.mouth)); });
     c.add('bite', ribbon(row((x) => (T(x) + B(x)) / 2).filter((_, i) => i % 2 === 0).map(([x, y]) => [x, y, 1.05 * f.gaps])), flat(p.mouth));
     // (the moustache lies on the upper lip and goes where it goes)
@@ -99,7 +106,7 @@ export class CelHead {
     const { c, p, f } = this, n = s < 0 ? 0 : 1, open = Math.max(0, n ? f.eye1 : f.eye0), o = Math.min(1, open), far = Math.max(0, s * Math.sin(this.o.yaw * D)), X = s * (20 - 6 * far), cy = -5, hw = 14 * (1 - 0.16 * far), out = 3, calm = 1 - Math.min(1, f.tight + f.laugh), lid = (v: number) => Math.max(0, 1 - Math.abs(v) ** 2.8) ** 0.5, bow = (v: number) => Math.max(0, 1 - v * v);
     // (where the lids meet when they are shut: a calm line, an arch when he laughs, a crease from the nose outwards when he squeezes them)
     const shut = (v: number, lower: boolean) => cy + calm * (6 + 3 * bow(v)) + f.laugh * (9.5 - 14 * bow(v) ** 0.8) + f.tight * (7 + (lower ? 4 : -6) * (v + 1)), wide = 1 + 0.12 * Math.max(f.laugh, f.tight) * (1 - o);
-    const cut = (v: number) => (f.slant > 0 ? f.slant * (1 - v) : -f.slant * (1 + v)) * 5.5, up = (v: number) => o * (cy + 2 - (16.5 * open + 2) * lid(v) + cut(v) * lid(v)) + (1 - o) * shut(v, false), lo = (v: number) => o * (cy + 2 + (16.5 * open * (1 - 0.55 * f.low) - 2) * lid(v) ** 0.7 - 6 * f.low * bow(v)) + (1 - o) * shut(v, o < 0.5), at = (v: number, y: number) => this.inside([X + s * v * hw * wide, y], out, 1.6);
+    const cut = (v: number) => (f.slant > 0 ? f.slant * (1 - v) : -f.slant * (1 + v)) * 5.5, high = (v: number) => o * (cy + 2 - (16.5 * open + 2) * lid(v) + cut(v) * lid(v)) + (1 - o) * shut(v, false), low = (v: number) => o * (cy + 2 + (16.5 * open * (1 - 0.55 * f.low) - 2) * lid(v) ** 0.7 - 6 * f.low * bow(v)) + (1 - o) * shut(v, o < 0.5), up = along(high), lo = along(low), at = (v: number, y: number) => this.inside([X + s * v * hw * wide, y], out, 1.6);
     const V = span(13, (u) => [Math.sin((u * Math.PI) / 2), 0]).map(([v]) => (s < 0 ? -v : v)), row = (g: (v: number) => number) => V.map((v) => at(v, g(v)));
     c.add(`white${n}`, between(row(up), row((v) => o * lo(v) + (1 - o) * up(v))), { tone: { c: '#FFFFFF', sh: '#D9D3EC', hi: '#FFFFFF', edge: p.skin.edge }, inner: true, line: 1.1 * o, shade: [2.2, 0], rim: 0, soft: 0 });
     c.add(`dim${n}`, between(row(up), row((v) => Math.min(lo(v), up(v) + 6.4 * open * o))), flat('#8B7FB8', 0.4));
@@ -125,6 +132,6 @@ export class CelHead {
     // (a rolled edge: as thick at its ends as in the middle, its ends round)
     const r = E.h / 2;
     c.add('band', ribbon(span(17, (u) => [(E.w - r * 0.55) * Math.sin((u * Math.PI) / 2), 0]).map(([x]) => [...lift([x, E.y - r - bow(x)]), r]), 5), { tone: p.band, line: 1.1, shade: [9, 4.5], rim: 2, cast: [0, 5], dark: 0.34 });
-    for (let i = -8; i <= 8; i++) { const l = (i * 11.5) / R + this.o.yaw * D, k = Math.max(0, Math.cos(l)), x = (E.w + 1) * Math.sin(l), [X, Y] = lift([x, E.y - r - bow(x)]); c.add(`dot${i + 8}`, this.round(X, Y, k < 0.12 ? 0 : 2.3 * k ** 0.7, k < 0.12 ? 0 : 2.3, 8), flat(p.dots)); }
+    for (let i = -8; i <= 8; i++) { const l = (i * 11.5) / R + this.o.yaw * D, k = Math.max(0, Math.cos(l)), x = (E.w + 1) * Math.sin(l), [X, Y] = lift([x, E.y - r - bow(x)]); c.add(`dot${i + 8}`, k < 0.12 ? none(8) : this.round(X, Y, 2.3 * k ** 0.7, 2.3, 8), flat(p.dots)); }
   }
 }

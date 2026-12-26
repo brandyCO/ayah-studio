@@ -8,6 +8,13 @@ export type Bones = Record<string, ArrayLike<number>>;
 /** A shape and how near to us it is: the parts of a limb lie in that order. */
 export interface Piece { name: string; ring: Ring; style: Style; z: number }
 
+/** What each of a body's bones hangs from (Body3 makes them; rig/trackpack.ts keeps them so). */
+export const HANGS: Record<string, string> = { ribs: 'hips', belly: 'hips', hem: 'hips', head: 'ribs' };
+for (const i of [0, 1]) {
+  const row = (...b: string[]) => b.forEach((q, k) => { if (k) HANGS[q] = b[k - 1]; }); row('hips', `th${i}`, `sn${i}`, `ft${i}`, `tt${i}`); row('ribs', `sh${i}`, `ua${i}`, `fa${i}`, `wr${i}`, `pa${i}`, `ta${i}`, `tb${i}`); row('belly', `end${i}0`, `end${i}1`, `end${i}2`);
+  for (const k of [0, 1, 2, 3]) row(`pa${i}`, `fi${i}${k}`, `fj${i}${k}`);
+}
+
 export class CelBody {
   /** `grown`: bones drawn larger than they are, about a place that stays (a hand about its wrist, a foot about its sole). */
   private grown: Record<string, { x: number; y: number; k: number }> = {}; private last: Record<string, string[]>;
