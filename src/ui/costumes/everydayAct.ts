@@ -21,7 +21,8 @@ const grown = (R: number[], w: number, h: number) => R.map((x, i) => x * (i % 3 
  *  upper arm's way, `b` the forearm's, `w` the hand's own turn; `s` the shoulder's lift. Feet: moved by `x`, `y`, the toes
  *  pointed down by `toe`. Head: roll, yaw, pitch, moved. */
 export type Ch = 'px' | 'py' | 'roll' | 'bend' | 'bend2' | 'twist' | 'tall' | 'press' | 'hr' | 'hy' | 'hp' | 'hx' | 'hh' | 's0' | 's1' | 'a0' | 'b0' | 'w0' | 'a1' | 'b1' | 'w1'
-  | 'u0' | 'f0' | 'u1' | 'f1' | 'x0' | 'y0' | 'toe0' | 'x1' | 'y1' | 'toe1' | 'life' | 'faceX' | 'faceY' | 'wide' | 'chin' | 'cheek' | 'brow';
+  | 'u0' | 'f0' | 'u1' | 'f1' | 'x0' | 'y0' | 'toe0' | 'x1' | 'y1' | 'toe1' | 'life' | 'faceX' | 'faceY' | 'wide' | 'chin' | 'cheek' | 'brow'
+  /** His kufi on its own bone over the head: tipped (degrees, about its rim's middle), moved along the head (units). */ | 'cap' | 'capX' | 'capY';
 export type Pose = Partial<Record<Ch, number>>;
 /** The face between two drawings (../kit/build.ts `acting`): the mouth widens, the jaw drops, the cheeks push up, the brows rise. */
 export const FACE_CH = ['faceX', 'faceY', 'wide', 'chin', 'cheek', 'brow'] as const;
@@ -44,7 +45,7 @@ export interface Moment {
   hem?: number;
   /** How much the robe below the knees hangs straight down from them instead of turning with the shins (0 turns with them;
    *  a stride under a long robe: the cloth falls over the front knee instead of stretching into a triangle). */
-  drape?: number;
+  drape?: number | ((t: number) => number);
   /** How firmly the hijab's fall keeps its shape on the body (1 as drawn; a slow weight shift with the feet: 2-3, so the cloth goes
    *  with her as one piece instead of swinging on its links like a pendulum). */
   firm?: number;
@@ -56,7 +57,7 @@ export interface Moment {
  *  the person; `far`: small and behind, paler; `reach`: how far its light falls on the person (units). `at(t)`: where its ring
  *  is (picture units), its swing (degrees), its size as it comes (0..1), how bright it is (0..~1.6, also its light on the
  *  person: param `glow{i}`) and the flash of a touch (0..1). */
-export interface Lamp { size: number; front: 0 | 1 | 2; far?: boolean; reach: number; /** The glow's radius against the default (1): smaller where a lantern sits near the side of its box, so its glow fades out inside it. */ glowR?: number; /** A lantern (default; `at` places its ring), the streak flame (`at` places its base), or what the wind carries by (`at` places its middle; no light): a leaf, a line of air; or a spark thrown off the flame (its middle; no light). */ kind?: 'lantern' | 'flame' | 'leaf' | 'wind' | 'spark' | 'outline' | 'pic'; /** A wind line that curls up at its head. */ curl?: boolean; /** A prop's drawing (`pic`) about its anchor, which `at` places. */ art?: () => Pic; at: (t: number) => { x: number; y: number; turn: number; grow: number; glow: number; flare: number; /** Squash and stretch on top of `grow` (a flame's flicker). */ sx?: number; sy?: number; /** Opacity of its pieces (param `fade{i}`). */ fade?: number };
+export interface Lamp { size: number; front: 0 | 1 | 2; far?: boolean; reach: number; /** The colour of its light on the person (0..1 each). */ tint?: [number, number, number]; /** The glow's radius against the default (1): smaller where a lantern sits near the side of its box, so its glow fades out inside it. */ glowR?: number; /** A lantern (default; `at` places its ring), the streak flame (`at` places its base), or what the wind carries by (`at` places its middle; no light): a leaf, a line of air; or a spark thrown off the flame (its middle; no light). */ kind?: 'lantern' | 'flame' | 'leaf' | 'wind' | 'spark' | 'outline' | 'pic'; /** A wind line that curls up at its head. */ curl?: boolean; /** A prop's drawing (`pic`) about its anchor, which `at` places. */ art?: () => Pic; at: (t: number) => { x: number; y: number; turn: number; grow: number; glow: number; flare: number; /** Squash and stretch on top of `grow` (a flame's flicker). */ sx?: number; sy?: number; /** Opacity of its pieces (param `fade{i}`). */ fade?: number };
   /** Carried in the hands: drawn from `at`'s place towards where the hands are (their wrists, weighted by `hands`, moved by
    *  `dx`, `dy` picture units), by `w` (0..1). The hands land where the body takes them, so what they carry goes with them. */
   hold?: (t: number) => { hands: [number, number]; dx: number; dy: number; w: number } }
@@ -72,7 +73,7 @@ export function restPose(R: DayRig): Record<Ch, number> {
   return {
     px: 0, py: 0, roll: 0, bend: 0, bend2: 0, twist: 0, tall: 1, press: 0, hr: 0, hy: 0, hp: 0, hx: 0, hh: 0, s0: 0, s1: 0,
     a0: fix(0, up(ang(A0[0], A0[1]), 90), away), b0: fix(0, up(ang(A0[1], A0[2]), 90), away * 1.6), w0: 0, a1: fix(1, up(ang(A1[0], A1[1]), 90), away), b1: fix(1, up(ang(A1[1], A1[2]), 90), away * 1.6), w1: 0,
-    u0: 1, f0: 1, u1: 1, f1: 1, x0: 0, y0: 0, toe0: 0, x1: 0, y1: 0, toe1: 0, life: 1, faceX: 0, faceY: 0, wide: 0, chin: 0, cheek: 0, brow: 0,
+    u0: 1, f0: 1, u1: 1, f1: 1, x0: 0, y0: 0, toe0: 0, x1: 0, y1: 0, toe1: 0, life: 1, faceX: 0, faceY: 0, wide: 0, chin: 0, cheek: 0, brow: 0, cap: 0, capX: 0, capY: 0,
   };
 }
 
@@ -123,7 +124,7 @@ export class DayMover {
   now = 0; moved!: Moved; plan: ReturnType<typeof planOf>; private blow = 0; private gust = 0; private hl = HEM_AT.map(() => 0);
   constructor(public R: DayRig, public m: Moment) {
     this.base = restPose(R); this.plan = planOf(m);
-    const lag: Partial<Record<Ch, number>> = { bend: 0.02, bend2: 0.035, twist: 0.02, s0: 0.03, s1: 0.03, a0: 0.03, a1: 0.03, b0: 0.055, b1: 0.065, f0: 0.04, f1: 0.05, w0: 0.08, w1: 0.1, hr: 0.05, hp: 0.05, hy: 0.04, hx: 0.04, ...m.lag };
+    const lag: Partial<Record<Ch, number>> = { bend: 0.02, bend2: 0.035, twist: 0.02, s0: 0.03, s1: 0.03, a0: 0.03, a1: 0.03, b0: 0.055, b1: 0.065, f0: 0.04, f1: 0.05, w0: 0.08, w1: 0.1, hr: 0.05, hp: 0.05, hy: 0.04, hx: 0.04, cap: 0.06, capX: 0.05, capY: 0.04, ...m.lag };
     this.scene = { loop: m.len + 4, base: { ...this.base, ...m.start }, beats: m.beats, lag };
     for (const k in R.chains) { const s = R.chains[k].s, fm = m.firm ?? 1; this.ch[k] = new Chain(fm === 1 ? s : { ...s, firm: [s.firm[0] * fm, s.firm[1] * fm], keep: Math.max(s.keep ?? 0.32, 0.7) }, R.rests[R.chains[k].on]); }
     // (the legs are drawn almost straight, where a knee would snap forward as soon as it bends: they are solved with bones a
@@ -153,6 +154,8 @@ export class DayMover {
     P.neck = next(turned((rollC + C.hr) / 2, C.twist * 0.5 + hy * 0.3), P.chest, rest.chest, rest.neck);
     const seatAt = place(P.neck, rest.neck, rest.seat);
     P.head = mat(turned(rest.tilt + C.hr + rollC * 0.25, hy, C.hp), add(seatAt, [C.hx, C.hh - br * 0.5, 0]));
+    // (his kufi rides the head; tipped about its rim's middle and lifted along the head: knocked crooked, popped up)
+    const cp = R.rests.cap; if (cp) P.cap = mat(mul(Array.from(P.head.subarray(0, 9)), turned(C.cap)), place(P.head, rest.head, [cp[0] + C.capX, cp[1] - C.capY, 0]));
     // (the hijab's fall rides the chest: the head's drawing space, placed as it rests)
     P.hoodC = mat(mul(P.chest.subarray(0, 9), turned(rest.tilt)), seatAt);
     // ---- the legs: feet where they are put, knees by the leg's length
@@ -181,7 +184,7 @@ export class DayMover {
     // (the wind: it takes the cloth a moment to fill and to fall back, and it flutters while it blows)
     const wx = (this.m.wind?.(t) ?? 0) * R.k; this.gust += (wx - this.gust) * (1 - Math.exp(-h / 0.06)); const gust = this.gust * (1 + 0.18 * Math.sin(2 * Math.PI * 9 * this.now));
     for (const k in this.ch) this.ch[k].bend = this.ch[k].s.pts.map((_, j) => { const u = j / (this.ch[k].s.pts.length - 1); return [(-gust / (8 * R.k)) * 0.3 * u, (-blow / (11 * R.k)) * 0.22 * u] as [number, number]; });
-    for (const i of [0, 1] as const) { const K = P[`knee${i}`], tip: V3 = [K[9], K[10], K[11]], off = this.lags[i].step(tip, h), hm = this.m.hem ?? 1, o = Float64Array.from(P[`skirt${i}`]), dr = this.m.drape ?? 0;
+    for (const i of [0, 1] as const) { const K = P[`knee${i}`], tip: V3 = [K[9], K[10], K[11]], off = this.lags[i].step(tip, h), hm = this.m.hem ?? 1, o = Float64Array.from(P[`skirt${i}`]), dm = this.m.drape, dr = typeof dm === 'function' ? dm(t) : dm ?? 0;
       // (draped: hanging straight from the knee, and moved more by where both knees went than by its own, so the hem goes with
       // the body as one bell and the feet step out from under it)
       if (dr) { for (let j = 0; j < 9; j++) o[j] += ((j % 4 === 0 ? 1 : 0) - o[j]) * dr; const Q = P[`knee${1 - i}`], rk = R.rest.knee; o[9] += ((Q[9] - rk[1 - i][0]) - (K[9] - rk[i][0])) * 0.5 * 0.6 * dr; o[10] += ((Q[10] - rk[1 - i][1]) - (K[10] - rk[i][1])) * 0.5 * 0.6 * dr; }
@@ -198,7 +201,7 @@ export class DayMover {
     const place2 = (q: V3): V3 => { const x = (q[0] - pv[0]) * sw, y = (q[1] - o0) * sq + o0 - pv[1]; return [pv[0] + x * cs - y * sn + F.x, pv[1] + x * sn + y * cs + F.y, q[2]]; };
     // (the skull is solid: the head goes where the squashed neck takes it, turned with the body, never squashed or stretched)
     const ROT = (m: Mat, solid = false): Mat => { const o = new Float64Array(12), Sm = solid ? Array.from(m.subarray(0, 9)) : Array.from(m.subarray(0, 9), (x, j) => x * (j < 3 ? sw : j < 6 ? sq : 1)), Rm = mul(Rz, Sm); for (let j = 0; j < 9; j++) o[j] = Rm[j]; const q = place2([m[9], m[10], m[11]]); o[9] = q[0]; o[10] = q[1]; o[11] = q[2]; return o; };
-    for (const key in P) if (key !== 'floor' && !key.startsWith('sole')) P[key] = ROT(P[key], key === 'head');
+    for (const key in P) if (key !== 'floor' && !key.startsWith('sole')) P[key] = ROT(P[key], key === 'head' || key === 'cap');
     for (const l in lines) lines[l] = lines[l].map(place2);
     // ---- her hem riding up over a forearm raised in front of the hijab (layer 2 for her): the hand comes out from under the hem
     //      and the cloth rests on the forearm, so the sleeve shows whole from the cuff back to the hem, with no cut in the cloth
