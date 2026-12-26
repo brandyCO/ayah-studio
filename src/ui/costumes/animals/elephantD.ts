@@ -52,18 +52,21 @@ const DREST = (v: View): [number, number] => { const hd = Math.atan2(SB, CB * v.
 const SHAPE = {
   rest: [-4, 2, 16, 44, 74, 80, 56, 24, 4, -2, -4, -14, -40, -40, 10, 60],
   creep: [-4, 2, 16, 44, 74, 80, 56, 24, 4, -2, 12, 42, 76, 106, 128, 146],
-  hide: [-4, -14, -34, -60, -84, -96, -100, -104, -112, -130, -156, -186, -216, -244, -266, -280],
+  hide: [-4, -14, -34, -58, -78, -90, -96, -100, -106, -114, -122, -130, -136, -140, -142, -142],
   // (26 Dec: held high and out to the side, clear of his chest)
   held: [-4, -24, -48, -66, -74, -72, -62, -48, -34, -24, -20, -24, -36, -56, -80, -96],
   bow: [-4, 2, 16, 34, 40, 30, 16, 6, 0, -4, -6, -16, -44, -80, -110, -130],
   offer: [-4, -20, -45, -70, -90, -100, -90, -64, -30, 6, 36, 58, 70, 76, 78, 78],
   // (watching the tossed date fall to us: up, over, the tip hanging down towards the lower right)
-  watch: [-4, -14, -34, -60, -80, -90, -80, -60, -36, -10, 14, 36, 54, 66, 72, 74],
+  watch: [-4, -14, -30, -46, -58, -64, -62, -54, -42, -28, -14, -2, 8, 16, 22, 26],
 };
 /** Where his near wrist is in the welcome (the still's), so the flap drawn for it follows the fist from there. */
 const WELCOME_ARM = { s: [50, 72, 0] as P3, e: [112, 20, 30] as P3, h: [126, -54, 40] as P3 };
 const WW = { at: [0, 0, 0] as V3, root: [0, 0, 0] as V3 };
 const TS = { t: -1, h: [] as number[], v: [] as number[] };
+/** The tassels' lag: a spring chasing the body's sideways place; their swing is how far behind it they are. */
+const TSW = { t: -1, y: 0, v: 0, s: 0 };
+const tass = (d: number) => (_p: V3, _x: number, _y: number): V3 => [d * 6, -1.2, 0];
 const TURN = 36;
 
 // ---------- the poses (channels; arm angles as the stills measured them)
@@ -78,6 +81,10 @@ const WELCOME: Pose = { px: 10, py: -4, roll: -2, bend: 4, bend2: 8, tall: 1.02,
 const LOOP = 9.6;
 const T = { sniff: 0.9, look: 1.75, back: 2.9, snatch: 3.42, grab: 3.6, caught: 3.88, bow: 5.0, fold: 5.15, laugh: 6.55, reach: 6.95, lift: 7.3, toss: 8.45, down: 8.6, let: 8.84, home: 9.05 };
 const beats: Move[] = [
+  // (26 Dec: no hold over a second: while the trunk creeps he shows the date off, a proud weight shift with a heel up, then leans to look at it)
+  { at: 0.28, in: 0.2, feel: 'snap', to: { px: -16, roll: -6, hy: -8, hr: 6, y1: -16, heel1: 12 }, lag: { hy: 0, hr: 0.03, px: 0.05, y1: 0.04 } },
+  { at: 0.72, in: 0.18, feel: 'snap', to: { y1: 0, heel1: 0, px: -8, roll: -2 }, lag: { px: 0.03 } },
+  { at: 1.2, in: 0.22, feel: 'soft', to: { px: 6, roll: 3, hy: 6, hr: -4 }, lag: { hy: 0, hr: 0.04, px: 0.06 } },
   // (the trunk sniffs its way down to the date, slowly)
   { at: T.sniff, in: 0.85, feel: 'drift', to: { tc: 0.92 } },
   // (his eyes lead, then his head: the trunk snaps up and away, innocent)
@@ -147,7 +154,7 @@ const swing = (d: number) => (_p: V3, x: number, y: number): V3 => { const rx = 
 
 export const elephantD: Costume = {
   id: 'elephantD.elephantD', who: { body: 0, skin: 2, hair: 1, beard: 1 }, stance: STANCE, heads: [0], swaps: [],
-  film: { bg: 'FFE88F', at: [20, -30], high: 560 },
+  film: { bg: 'FFE88F', at: [40, -56], high: 640 },
   own: (F) => ({ grip2: { on: 'world', at: [0, 0, 0] }, grip: { on: 'world', at: [0, 0, 0] }, tipd: { on: 'world', at: [DREST(F.view)[0] * F.view.c, DREST(F.view)[1], DREST(F.view)[0] * F.view.s] } }),
   chains(F) { return { trunk: { on: 'head', s: { pts: F.inHead(...TRUNK), firm: [60, 40], keep: 1 } } }; },
   body(f, F, k) {
@@ -157,7 +164,10 @@ export const elephantD: Costume = {
     const belly = [[1, 0.1], [0.78, 0.1], [0.56, 0.12]].map(([q, o]) => fill(TORSO.patch(soften([[-46 * q, 120 - 30 * q], [-70 * q, 140], [-60 * q, 166], [0, 178], [60 * q, 166], [70 * q, 140], [46 * q, 120 - 30 * q], [0, 112 - 30 * q]], 8), v), I.hide.hi as string, ` fill-opacity="${o}"`)).join('');
     const crease = [146, 164].map((y) => fill(TORSO.patch(soften([[-30, y], [-8, y + 3], [16, y + 2], [32, y - 1], [14, y + 1], [-8, y + 0.5]], 6), v), I.hide.sh as string, ' fill-opacity=".2"')).join('');
     const foot = (i: 0 | 1) => k.foot(i, padFoot(k, i, I.hide, I.nail.c, { toes: [[-16, 12], [0, 13], [16, 12]], long: 0.8 }));
-    const cuff = (i: 0 | 1) => clothCuff(k, i, { tone: { c: I.accent, sh: '#7A2A1E', op: 0.45, hi: '#FF9A84' }, trim: '#B4473A', w: [19, 21], long: 7, back: 2 });
+    const cuff = (i: 0 | 1) => clothCuff(k, i, { tone: CLOTH, trim: GOLD, w: [19, 21], long: 8, back: 2, band: { tone: { c: GOLD, sh: GOLDS, op: 0.4, hi: '#FFF1B8', ink: GOLDS }, w: 21.5, long: 2.4 } });
+    // (the ankle bands: crimson between two gold edges, low on each trouser leg, the same cloth as the shoulders)
+    const mid3 = (p: P3, q: P3, t: number) => p.map((x, m) => x + (q[m] - x) * t) as P3, seg = (Q: P3[], t0: number, t1: number, w0: number, w1: number) => { const K = v.at(Q[1]), A = v.at(Q[2]), l = Math.hypot(A[0] - K[0], A[1] - K[1]) || 1, nx = -(A[1] - K[1]) / l, ny = (A[0] - K[0]) / l, at = (t: number): P2 => v.at(mid3(Q[1], Q[2], t)); const p0 = at(t0), p1 = at(t1); return poly(soften([[p0[0] - nx * w0, p0[1] - ny * w0], [p0[0] + nx * w0, p0[1] + ny * w0], [p1[0] + nx * w1, p1[1] + ny * w1], [p1[0] - nx * w1, p1[1] - ny * w1]], 2)); };
+    const ankle = (i: 0 | 1) => { const Q = L[i]; return mass([seg(Q, 0.3, 0.56, 26, 23)], CLOTH, { dx: -3, dy: -3 }) + fill(seg(Q, 0.27, 0.33, 27, 26.4), GOLD) + fill(seg(Q, 0.53, 0.59, 23.6, 23), GOLD) + [0.36, 0.43, 0.5].map((t) => fill(seg(Q, t - 0.012, t + 0.012, 3, 3), GOLD)).join(''); };
     // (the ears hold to the head at their root; spread by `esp`, the saffron face shown while spread)
     const ears = (d: number, nm: string) => [
       { name: nm, svg: ear(d, false)(v), on: 'head', cell: 8, morph: nm === 'earN' ? [{ by: 'esp', d: spread(d) }, { by: 'esw', d: swing(d) }] : [{ by: 'esp', d: spread(d) }], fade: `${nm}R` },
@@ -182,12 +192,12 @@ export const elephantD: Costume = {
     return [
       ...k.floor({ rx: 130 }),
       ...ears(far ? 1 : -1, 'earF'),
-      { name: 'legFar', svg: mass([D[far]], LEG, { dx: -10, dy: -6, cast: [pinch(v, L[far])] }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far),
-      { name: 'legNear', svg: mass([D[near]], LEG, { dx: -10, dy: -6, cast: [pinch(v, L[near])] }), on: (p) => F.leg(near, p[0], p[1]), cell: 7 },
+      { name: 'legFar', svg: mass([D[far]], LEG, { dx: -10, dy: -6, cast: [pinch(v, L[far])] }) + ankle(far), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far),
+      { name: 'legNear', svg: mass([D[near]], LEG, { dx: -10, dy: -6, cast: [pinch(v, L[near])] }) + ankle(near), on: (p) => F.leg(near, p[0], p[1]), cell: 7 },
       { name: 'body', svg: mass([torso], I.hide, { ...lit(shadeOf(TORSO, v, 0.36), 'cloth', I.hide), cast: [pinch(v, L[near])], inner: belly + crease }) + line(torso, I.hide.ink!, 2.2), deep: (x, y) => tdeep(x, y), on: (p) => { if (p[1] < 140) return F.trunk(p[1]); const u = Math.min(1, (p[1] - 140) / 64), wy = u * u * (3 - 2 * u); const Q = L[near], dl = (i: number) => { const [a, b] = [Q[i], Q[i + 1]], ux = b[0] - a[0], uy = b[1] - a[1], q = Math.max(0, Math.min(1, ((p[0] - a[0]) * ux + (p[1] - a[1]) * uy) / (ux * ux + uy * uy))); return Math.hypot(p[0] - a[0] - ux * q, p[1] - a[1] - uy * q); }, o = 1 - (1 - soft((Math.min(dl(0), dl(1)) - 12) / 40)) * wy;     return [...F.leg(near, p[0], p[1]).map(([b, w]): [string, number] => [b, w * (1 - o)]), ...F.trunk(p[1]).map(([b, w]): [string, number] => [b, w * o])]; }, cell: 6.5 }, foot(near),
       k.arm(far, [22, 20, 18], I.hide), cuff(far), ...k.hand(far, { tone }),
       { name: 'cape', svg: cape.cloth + cape.trim, deep: (x, y) => tdeep(x, y) + 3, on: (p) => F.trunk(Math.min(140, p[1])), cell: 7 },
-      { name: 'tassels', svg: cape.tass, deep: (x, y) => tdeep(x, y) + 4, on: (p) => F.trunk(Math.min(140, p[1])), cell: 8 },
+      { name: 'tassels', svg: cape.tass, deep: (x, y) => tdeep(x, y) + 4, on: (p) => F.trunk(Math.min(140, p[1])), cell: 8, morph: [{ by: 'tswL', d: tass(-1) }, { by: 'tswR', d: tass(1) }] },
       { name: 'shade', svg: headShade(f, v, F.pose, 4, 13), on: 'chest', cell: 10 },
       'head',
       ...ears(far ? -1 : 1, 'earN'),
@@ -240,6 +250,9 @@ export const elephantD: Costume = {
     will({ t, C, K }) {
       const H = SHAPE.rest.slice(), by = (P: number[], w: number) => { if (w) for (let i = 0; i < N; i++) H[i] += (P[i] - H[i]) * w; };
       by(SHAPE.creep, C.tc ?? 0); by(SHAPE.hide, C.th ?? 0); by(SHAPE.held, C.tg ?? 0); by(SHAPE.bow, C.tb ?? 0); by(SHAPE.offer, C.tf ?? 0); by(SHAPE.watch, C.tw ?? 0);
+      { const x = (C.px ?? 0) * 0.6 + (C.roll ?? 0) * 3, dt = t - TSW.t; TSW.t = t; if (!(dt > 0 && dt < 0.1)) { TSW.y = x; TSW.v = 0; } else { const n = Math.ceil(dt / 0.004), h = dt / n; for (let j = 0; j < n; j++) { TSW.v += (90 * (x - TSW.y) - 9 * TSW.v) * h; TSW.y += TSW.v * h; } } TSW.s = Math.max(-1, Math.min(1, (TSW.y - x) / 14)); }
+      // (the laugh: the trunk's soft wave bounces with it, about three times a second)
+      { const lt = (t % LOOP) - 6.78, lw = Math.exp(-(lt * lt) / 0.09) * (C.tw ?? 0); if (lw > 0.01) for (let i = 2; i < N; i++) H[i] += lw * 9 * Math.sin(t * ((2 * Math.PI * 29) / LOOP) - i * 0.45) * (i / N); }
       const sniff = Math.sin(t * 20) * 4 * Math.max(0, (C.tc ?? 0) - 0.4), nd = (t % LOOP) - 5.55, nod = 16 * Math.exp(-nd * nd / 0.02) * (C.tb ?? 0);
       for (let i = N - 4; i < N; i++) H[i] += nod * (i - N + 5) / 4;
       const tf = C.tf ?? 0, mid = 4 * tf * (1 - tf);
@@ -248,7 +261,7 @@ export const elephantD: Costume = {
       for (let i = 1; i < N; i++) H[i] = H[i - 1] + Math.max(-TURN, Math.min(TURN, H[i] - H[i - 1]));
       const dt = t - TS.t; TS.t = t;
       if (!(dt > 0 && dt < 0.1)) { TS.h = H.slice(); TS.v = H.map(() => 0); }
-      else for (let i = 0; i < N; i++) { const w = 52 - i * 1.6, n = Math.max(1, Math.ceil(dt / 0.004)), h = dt / n; for (let j = 0; j < n; j++) { TS.v[i] += (w * w * (H[i] - TS.h[i]) - 2 * 0.72 * w * TS.v[i]) * h; TS.h[i] += TS.v[i] * h; } }
+      else for (let i = 0; i < N; i++) { const w = 34 - i * 1, n = Math.max(1, Math.ceil(dt / 0.004)), h = dt / n; for (let j = 0; j < n; j++) { TS.v[i] += (w * w * (H[i] - TS.h[i]) - 2 * 0.72 * w * TS.v[i]) * h; TS.h[i] += TS.v[i] * h; } }
       for (let i = 1; i < N; i++) TS.h[i] = TS.h[i - 1] + Math.max(-TURN - 4, Math.min(TURN + 4, TS.h[i] - TS.h[i - 1]));
       for (let i = 1; i <= N; i++) K.trunk.bend[i] = [((TS.h[i - 1] - (i === 1 ? TB : TS.h[i - 2])) * Math.PI) / 180, 0];
     },
@@ -270,7 +283,7 @@ export const elephantD: Costume = {
       P.tipd = mat(grown(turned((ang * 90) / Math.PI), s, s), at);
       const tt = q.t % LOOP; q.p.dh = tt < T.grab || tt >= T.toss + 0.1 ? 1 : 0; const dt = tt >= T.grab && tt < T.toss + 0.1 ? 1 : 0, fr = (C.tf ?? 0) + (C.tw ?? 0) > 0.5 ? 1 : 0; q.p.dt = 0; q.p.df = 0; q.p.dcb = dt * (1 - fr); q.p.dcf = dt * fr;
       // (the ears: rest or saffron face by how far spread; the near one swapped for the lifted one while he holds it)
-      q.p.esp = C.esp; q.p.esw = C.esw; const wide = C.esp > 0.62 ? 1 : 0, mid = !wide && C.esp > 0.3 ? 1 : 0, lift = C.elg > 0.5 ? 1 : 0;
+      q.p.esp = C.esp; q.p.esw = C.esw; q.p.tswL = Math.max(0, -TSW.s); q.p.tswR = Math.max(0, TSW.s); const wide = C.esp > 0.62 ? 1 : 0, mid = !wide && C.esp > 0.3 ? 1 : 0, lift = C.elg > 0.5 ? 1 : 0;
       q.p.earFR = 1 - wide - mid; q.p.earFM = mid; q.p.earFW = wide; q.p.earNR = lift ? 0 : 1 - wide - mid; q.p.earNM = lift ? 0 : mid; q.p.earNW = lift ? 0 : wide; const fl = lift && (C.elf > 0.55 || q.t % LOOP > T.lift + 0.3) ? 1 : 0; q.p.earL = lift * (1 - fl); q.p.flap = fl;
       const W = P[`hand${F.near}`], G = F.rests[`hand${F.near}`] as V3;
       P.grip = mat(turned(0), lift ? [W[9] - G[0], W[10] - G[1], W[11] - G[2]] as V3 : [0, 0, 0]);
