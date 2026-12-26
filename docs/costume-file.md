@@ -27,7 +27,7 @@ the pictures, WebP one after another
 ```
 
 **Head.** `id`; `paper` (the colour behind it, six hex digits without the #); `view` = left, top, width, height of its frame in the figure's units (the origin is the
-figure's own); `open` and `loop` in seconds; `still` = the best moment for a picture; `flat` = colours for the moments
+figure's own); `open` and `loop` in seconds; `still` = the best moment for a picture (after the opening; set it with `scripts/suit-still.mjs`); `flat` = colours for the moments
 he stands in one flat colour (falls out when a costume has none); `film`; `parts`, back to front; `shorts`, `bytes` = how many.
 
 **A run** `{at, n, q, step}` = `n` numbers from short `at` on. Each is the change from the one `step` places before; times `q`.
