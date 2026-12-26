@@ -242,6 +242,8 @@ function place(laid: Record<string, [number, number, number, number]>) {
       if (my !== gen) { s?.hide(); return; }
       if (!s) { failed = x.id; suitFor = ''; scr?.paint(); return; }
       suit = s;
+      // For the emulator check: what the playing costume costs (its own work per frame, its memory).
+      (globalThis as Record<string, unknown>).__costume = { id: x.id, info: s.info, stat: () => s.stat() };
       const now = lastLaid['cs-stage'];
       if (now && (now[0] !== r[0] || now[1] !== r[1])) { const g = fit(x, now[2], now[3]); s.move({ x: now[0] + g.l - x.frame[0] * g.K, y: now[1] + g.t - x.frame[1] * g.K, w: g.K, h: g.K }); }
     });
