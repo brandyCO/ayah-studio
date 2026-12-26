@@ -131,7 +131,7 @@ const pinned = (t: number): [Hold?, Hold?] => {
   return []; };
 const body = new Body3(PLAN, pinned);
 /** The rope: tied at his left side, its two ends hang over his skirt and his thighs by their own weight. */
-const KNOT = 68, TIED: V3 = [Math.sin((KNOT * Math.PI) / 180) * 32, 9, Math.cos((KNOT * Math.PI) / 180) * 25 + 2];
+const KNOT = 104, TIED: V3 = [Math.sin((KNOT * Math.PI) / 180) * 32, 9, Math.cos((KNOT * Math.PI) / 180) * 25 + 2];
 const ENDS = [[-3, 2], [3.5, 3]].map(([dx, joints], i) => new Dangle({ bones: Array.from({ length: joints }, (_, j) => `end${i}${j}`), long: 7.5, from: 'belly', at: [TIED[0] + dx * 0.4, TIED[1], TIED[2] - dx], r: 2.8, round: [{ bone: 'th0', r: 17, long: 34 }, { bone: 'th1', r: 17, long: 34 }, { bone: 'hips', wide: 34, deep: 27, y: [-16, 14] }, { bone: 'belly', wide: 34, deep: 26.5, y: [-12, 14] }], calm: 0.3 + 0.08 * i }));
 
 /** The sand: under the heels that slip, where he sits down hard, where he jumps off and where he comes down from it. */
@@ -234,7 +234,7 @@ export const pearldiver4: Costume = {
       whoa: { xp: 'wow', gaze: [0.8, -0.3], act: { mouth: 'gasp' } }, oof: { xp: 'wow', gaze: [0, 0], act: { mouth: 'part', lids: { l: [1, 1], r: [1, 1], arch: 0, shut: true, tight: 'hard' } } }, rest: { xp: 'think', gaze: [0, 0], act: { mouth: 'smile', lids: { l: [1, 1], r: [1, 1], arch: 1, shut: true } } }, pant: { xp: 'wow', gaze: [0, 0], act: { mouth: 'part', lids: { l: [1, 1], r: [1, 1], arch: 1, shut: true } } }, hear: { xp: 'think', gaze: [0, -1], act: { mouth: 'side' } }, sees: { xp: 'wow', gaze: [0, -1], act: { mouth: 'gasp' } },
       go: { xp: 'wow', gaze: [0.2, -0.4], act: { mouth: 'grit' } }, down: { xp: 'wow', gaze: [-0.2, 1], act: { mouth: 'oh' } }, run: { xp: 'wow', gaze: [-0.5, 0.8], act: { mouth: 'grit' } }, sway: { xp: 'think', gaze: [-0.4, 0.7], act: { mouth: 'wobble' } }, bliss: { xp: 'think', gaze: [0, 0], act: { mouth: 'smile', lids: { l: [1, 1], r: [1, 1], arch: 1, shut: true }, low: [1, 1] } },
     },
-    mood: [[0, 'proud'], [0.12, 'look'], [0.5, 'proud'], [0.66, 'plan'], [1.46, 'set'], [1.84, 'push'], [2.38, 'blow'], [2.74, 'set'], [3.1, 'push'], [3.5, 'whoa'], [3.84, 'oof'], [4.2, 'pant'], [4.6, 'rest'], [4.76, 'hear'], [4.9, 'sees'], [5.16, 'go'], [6.07, 'down'], [ON + 0.1, 'run'], [7.65, 'sway'], [8.29, 'oof'], [FREE + 0.12, 'bliss'], [DOWN - 0.06, 'plan'], [DOWN + 0.2, 'proud']],
+    mood: [[0, 'proud'], [0.12, 'look'], [0.5, 'proud'], [0.66, 'plan'], [1.46, 'set'], [1.84, 'push'], [2.38, 'blow'], [2.74, 'set'], [3.1, 'push'], [3.5, 'whoa'], [3.84, 'oof'], [4.2, 'pant'], [4.6, 'rest'], [4.76, 'hear'], [4.9, 'sees'], [5.16, 'go'], [6.07, 'down'], [ON + 0.1, 'run'], [7.65, 'sway'], [8.29, 'push'], [FREE + 0.24, 'bliss'], [DOWN - 0.06, 'plan'], [DOWN + 0.2, 'proud']],
     play({ t, C }) {
       // (he goes with it: first pushed back and forth against it, later on top of it)
       const k = aboard(t); C.px += k * under(t) + (rolled(t) + 118) * soft((t - 1.7) / 0.1) * (1 - soft((t - 3.42) / 0.12)); if (t >= ON) C.py -= 2 * R * k;

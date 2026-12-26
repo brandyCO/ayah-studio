@@ -559,6 +559,27 @@ round the hand the full one. A hanging hand has its fingers half curled and its 
 - `node scripts/costume.mjs joints ID` fails: an angle past its limit, a bone that changes length, a knee to the back, a sliding foot, a
   landing on the wrong part of the foot, a hand that moves together with its arm, his weight beside his feet, hanging in the air.
 
+**Off his feet, on a thing that moves** (`world/pearldiver4.ts` is the example: heaves, falls, lies, gets up, jumps on a rolling pearl):
+- *Getting up from his back*: legs up first (the wind-up), then the chin, then the back; the legs come down as the back comes up, and both arms
+  are thrown forward: only they and the head bring his weight over his feet. A trunk that rises with the head still hanging back falls over.
+- *A push*: gather, push, sag, gather deeper, push. The heavy thing starts late, stops late, and he gives way before it does. Heels in front, back
+  slanting, one hand on it, the other pressing on his own knee.
+- *Going down onto a round thing*: hands first, then the feet slip out behind him, then the belly. If he drops with his feet planted the knees fold
+  past what a knee can.
+- *Landing on something that moves*: one foot first, under his hips, the other already on its way. Two feet at once tear. Each foot travels in the
+  air to the spot it will have on the thing; it is lifted at the thing's own speed and comes down already drawing back.
+- *A free foot* (`ok`, `ox oy oz`, `oa ob oc`, from `kick(C, i, {at, toes, sole})`): give its place while the floor still has it, then go over (`freed()`).
+- *After an effort he is out of breath*: `C.pant` heaves chest and belly on top of `breaths`. A man on his back with shut eyes and a shut mouth looks
+  lifeless.
+- *Arms in the air* are never level beside both ears (that is the start of a prayer): one high, one low, and wide.
+- Parts: `Step.slide` (slips on purpose), `Step.keep` (stands on the heel), `Hop.rise` (lands higher), `Hop.toes`, `Plan.over` with `Foot.up`, `pitch` and
+  `mark` (which spot of the moving thing it stands on, so the check can see it slide), `holds` with a moving place, `film.cam` (the camera
+  steps back), `Dangle` (rope ends, laces: they hang by weight and lie on what is under them), `Dust` (flat sand clouds; no fading, they are eaten away).
+- Drawing: `bridge: 'always'` = no line between two parts, `behind` / `against.from` = who lies on whom, a hull's `side`, `from`, `tell` = a detail that
+  only shows from its own side. A form holds at most 65,535 points.
+- The limits for a hidden jerk come from people walking and gesturing. A cartoon jump and a run of nine steps a second go over them (hips 6 of 4,
+  knees 20 of 14); anything above that, or anywhere else, is a mistake.
+
 Sources: normal ranges, PMC9218764 table T1; Physio-pedia "Range of Motion Normative Values"; CDC study of 674 people
 (stacks.cdc.gov/view/cdc/153156); wrist in everyday tasks, Ryu 1991; blade and arm, PMC3377910; wrist and fingers,
 en.wikipedia.org/wiki/Tenodesis_grasp; walking, PMC1947956 and PMC555760; toes, link.springer.com 1757-1146-6-24; jumping, PMC6694595;

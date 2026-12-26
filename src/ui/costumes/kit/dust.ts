@@ -6,10 +6,10 @@ import { mat, type V3 } from '../../rig/skeleton';
 export interface Burst { /** When and where on the floor (picture x, y). */ at: number; x: number; y: number; /** How far they shoot to each side, how high they rise, how big, how long they last. */ wide: number; high?: number; size: number; long?: number; /** Where they mostly go (-1 left .. 1 right). */ to?: number }
 /** How many clouds a burst has: the first ones lie behind him, the last ones before him. */
 const COUNT = 7, BEFORE = 2, n = (x: number) => x.toFixed(1);
-/** A cloud of a few round lumps, 20 across, its underside in shade. */
+/** A cloud of three round lumps on a flat foot, 24 across, lit from the top left. */
 const cloud = (k: number, light: string, shade: string) => {
-  const r = [[-7.5, 1.5, 6], [1, -3, 9.5], [8.5, 2, 5]].map(([x, y, q], i) => [x, y * (k % 2 ? 0.6 : 1), q * (1 + 0.12 * Math.sin(k * 2.3 + i * 1.9))]), all = (dy: number) => r.map(([x, y, q]) => `M${n(x - q)} ${n(y + dy)} a${n(q)} ${n(q)} 0 1 0 ${n(q * 2)} 0 a${n(q)} ${n(q)} 0 1 0 ${n(-q * 2)} 0Z`).join('');
-  return `<path d="${all(0)}M-9 2 L9 2 L9 7 L-9 7Z" fill="${shade}"/><path d="${r.map(([x, y, q]) => { const p = q * 0.8; return `M${n(x - p)} ${n(y - q * 0.2)} a${n(p)} ${n(p)} 0 1 0 ${n(p * 2)} 0 a${n(p)} ${n(p)} 0 1 0 ${n(-p * 2)} 0Z`; }).join('')}" fill="${light}"/>`;
+  const lumps = [[-7.5, 0.5, 6], [1, -3, 9.5], [8.5, 1.5, 5]].map(([x, y, r], i) => [k % 2 ? -x : x, y, r * (1 + 0.12 * Math.sin(k * 2.3 + i * 1.9))]), draw = (k: number, dx: number, dy: number, c: string) => lumps.map(([x, y, r]) => `<circle cx="${n(x + dx)}" cy="${n(y + dy)}" r="${n(r * k)}" fill="${c}"/>`).join('');
+  return `<defs><clipPath id="foot${k}"><rect x="-20" y="-20" width="40" height="26"/></clipPath></defs><g clip-path="url(#foot${k})">${draw(1, 0, 0, shade)}<rect x="-8" y="0" width="16" height="6" fill="${shade}"/>${draw(0.84, -0.6, -1, light)}<rect x="-6" y="-3" width="13" height="5" fill="${light}"/></g>`;
 };
 export class Dust {
   constructor(readonly id: string, readonly bursts: Burst[], readonly light = '#F4E6C8', readonly shade = '#DCC59A') {}
