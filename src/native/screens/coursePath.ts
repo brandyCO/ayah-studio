@@ -144,7 +144,7 @@ export function mount(root: HTMLElement): () => void {
     hi = { tip, unit: false, level: false };
     // Topics lives in the course picker now (one flag in the bar, like Duolingo's); its tip points at the flag
     const top = await topRow(tp, L, c, [], 'streak', tip === 'topics');
-    if (!map) return { top, body: colN({ p: [60, 24, 0, 24] }, tx(ct('c.offline'), 16, L.text, { ta: 'c' })), sky: sky(L), bg: L.bg };
+    if (!map) return { top, body: colN({ p: [36, 0, 0, 0] }, await (await import('./emptyNote')).emptyNote(tp, L, { k: 'cp-off', line: ct('c.offline'), icon: 'book' })), sky: sky(L), bg: L.bg };
     const m = pathModel(c, map, earlier);
     if (/^#\/learn\/?$/.test(location.hash)) {
       const f = seenDiff(c, m); if (f) live = f;

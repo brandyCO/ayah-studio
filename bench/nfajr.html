@@ -1,0 +1,48 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fajr chest sheet</title>
+<link rel="stylesheet" href="/src/styles.css">
+<style>@font-face { font-family: 'Nunito'; src: url('/fonts/Nunito-latin.woff2') format('woff2'); font-weight: 200 1000; }</style>
+<!-- The Fajr chest's sheet as the phone's stand-in lays it out (bench/nui-mock.ts): ?s=locked|ready|ask|widget -->
+<body><div id="app"></div><script type="module">
+globalThis.__nuiLog = [];
+await import('./nui-mock.ts');
+await document.fonts.load('900 16px Nunito');
+const i = await import('/src/i18n/index.ts'); await i.initI18n?.(); await import('/src/i18n/late.ts');
+const t = i.t, s = new URLSearchParams(location.search).get('s') ?? 'locked';
+const { openFajrChestNative, openNotesAskNative, openWidgetOfferNative, openBadgeNative } = await import('/src/native/screens/dialogs.ts');
+if (s === 'empty') {
+  const f = await import('/src/ui/figure.ts'); if (new URLSearchParams(location.search).get('fig') !== '0') localStorage.setItem('rankFigure', f.encode(f.DEFAULT));
+  const { emptyNote } = await import('/src/native/screens/emptyNote.ts'); const { rt } = await import('/src/i18n/ranks.ts'); const { ft } = await import('/src/i18n/friends.ts');
+  (await import('/src/native/screens/overlay.ts')).overlay('empty', async (tp, L) => ({ body: (await import('/src/native/nativeUi.ts')).colN({ gap: 20, p: [40, 0, 0, 0] },
+    await emptyNote(tp, L, { k: 'a', line: rt('rk.offline'), icon: 'trophy', act: { label: 'Reload', tap: tp.on(() => {}) } }),
+    await emptyNote(tp, L, { k: 'b', line: ft('fr.empty'), icon: 'users' })) }));
+  await new Promise((r) => setTimeout(r, 900));
+  for (const id of ['a-fig', 'b-fig']) {
+    const box = (globalThis.__nuiLog ?? []).map((e) => e.laid?.[id]).filter(Boolean).pop(); if (!box) continue;
+    const im = document.createElement('div'); im.innerHTML = f.figureSvg(f.DEFAULT, { still: true });
+    const g = im.firstElementChild; g.setAttribute('width', box[2]); g.setAttribute('height', box[3]);
+    im.style.cssText = `position:fixed;left:${box[0]}px;top:${box[1]}px;width:${box[2]}px;height:${box[3]}px;z-index:60;pointer-events:none`;
+    document.body.append(im);
+  }
+} else if (s === 'friend') {
+  const f = await import('/src/ui/figure.ts'); const fr = await import('/src/i18n/friends.ts');
+  const them = f.encode({ ...f.DEFAULT, body: 1, head: 4, headC: 3, outC: 5 });
+  (await import('/src/native/screens/firstFriend.ts')).openFirstFriendNative({ me: f.encode(f.DEFAULT), them, initial: 'A', title: fr.ft('fr.firstTitle', { name: '\u2068Aisha\u2069' }), body: fr.ft('fr.firstBody'), light: 25, claim: t('cel.claim'), onClaim() {} });
+  // The phone's stage draws both characters in their boxes; the stand-in shows the still figures there instead.
+  await new Promise((r) => setTimeout(r, 900));
+  for (const [id, code] of [['ff-me', f.encode(f.DEFAULT)], ['ff-them', them]]) {
+    const box = (globalThis.__nuiLog ?? []).map((e) => e.laid?.[id]).filter(Boolean).pop();
+    if (!box) continue;
+    const im = document.createElement('div'); im.innerHTML = f.figureSvg(f.parse(code), { still: true, cheer: true });
+    const g = im.firstElementChild; g.setAttribute('width', box[2]); g.setAttribute('height', box[3]);
+    im.style.cssText = `position:fixed;left:${box[0]}px;top:${box[1]}px;width:${box[2]}px;height:${box[3]}px;z-index:60;pointer-events:none`;
+    document.body.append(im);
+  }
+} else if (s === 'badge') openBadgeNative({ tier: 'gold', icon: 'flame', name: 'Steady flame · Gold', goal: 'Keep your flame lit 100 days in a row', when: 'Earned on 24 Dec 2026', share: 'Share', close: t('common.close'), onShare() {} });
+else if (s === 'widget') openWidgetOfferNative({ title: t('nudge.wgTitle'), body: t('nudge.wgBody'), yes: t('nudge.wgAdd'), no: t('nudge.notNow'), onYes() {} });
+else if (s === 'ask') openNotesAskNative({ title: t('nudge.streakTitle', { n: 3 }), body: t('nudge.streakBody'), yes: t('nudge.remindMe'), no: t('nudge.notNow'), bell: true, onYes() {}, onNo() {} });
+else { const tm = (h, m) => `\u2068${new Date(2026, 11, 25, h, m).toLocaleTimeString(i.locale(), { hour: 'numeric', minute: '2-digit' })}\u2069`;
+openFajrChestNative(s === 'locked'
+  ? { state: 'locked', light: 30, title: t('fc.foundTitle'), body: t('fc.foundBody', { fajr: tm(5, 12), dhuhr: tm(12, 21) }), yes: t('fc.remind'), no: t('fc.noRemind'), onYes() {} }
+  : { state: 'ready', light: 50, title: t('fc.readyTitle'), body: t('fc.readyBody', { dhuhr: tm(12, 21) }), yes: t('fc.open'), no: t('fc.later'), onYes() {} }); }
+setTimeout(() => { window.__ready = true; }, 1500);
+</script>

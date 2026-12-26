@@ -29,7 +29,7 @@ dialog.ob.out { animation: ob-out .3s ease-in forwards; }
 .ob-back { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; }
 [dir="rtl"] .ob-back svg { scale: -1 1; }
 .ob-bar { flex: 1; height: 16px; border-radius: 999px; background: color-mix(in srgb, var(--text) 10%, transparent); overflow: hidden; }
-.ob-fill { position: relative; display: block; height: 100%; width: 0; border-radius: inherit; background: var(--brand-fill, var(--accent));
+.ob-fill { position: relative; display: block; height: 100%; width: 0; border-radius: inherit; background: var(--accent);
   transition: width .6s cubic-bezier(.3, 1.4, .5, 1); }
 .ob-fill::after { content: ''; position: absolute; inset: 3px 8px auto; height: 4px; border-radius: 999px; background: #fff; opacity: .35; }
 
@@ -74,8 +74,10 @@ dialog.ob.out { animation: ob-out .3s ease-in forwards; }
 .w-dhikr .ob-ic { background: #f59f00; }
 .ob-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .ob-txt b { font: 800 var(--fs-l, 17px)/1.25 var(--ui-round, system-ui); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ob-tag { flex: none; max-width: 38%; text-align: end; font: 800 var(--fs-s, 13.5px)/1.25 var(--ui-round, system-ui); color: color-mix(in srgb, var(--text) 55%, transparent); }
+.ob-opt.on .ob-tag { color: #12a594; }
 .ob-txt small { color: color-mix(in srgb, var(--text) 62%, transparent); font-size: var(--fs-s, 13.5px); line-height: 1.35; }
-.ob-rec { padding: 3px 8px; border-radius: 999px; background: var(--brand-fill, var(--accent)); color: #fff; font: 800 11px/1 var(--ui-round, system-ui);
+.ob-rec { padding: 3px 8px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font: 800 11px/1 var(--ui-round, system-ui);
   letter-spacing: .03em; text-transform: uppercase; }
 .ob-tick { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--line); color: transparent; }
 .ob-opt.on .ob-tick { border-color: var(--accent); background: var(--accent); color: #fff; animation: ob-pop .32s cubic-bezier(.3, 1.8, .5, 1); }
@@ -87,7 +89,7 @@ dialog.ob.out { animation: ob-out .3s ease-in forwards; }
 @keyframes ob-flame { from { scale: 0; opacity: 0; } }
 
 .ob-foot { position: relative; padding: 12px 16px calc(env(safe-area-inset-bottom) + 16px); border-top: 2px solid color-mix(in srgb, var(--text) 7%, transparent); }
-.ob-go { width: 100%; padding: 16px; border: 0; border-radius: 18px; cursor: pointer; color: #fff; background: var(--brand-fill, var(--accent));
+.ob-go { width: 100%; padding: 16px; border: 0; border-radius: 18px; cursor: pointer; color: var(--accent-ink); background: var(--accent); /* flat + darker edge, never a gradient (style rulebook) */
   font: 900 var(--fs-l, 17px)/1 var(--ui-round, system-ui); letter-spacing: .04em; text-transform: uppercase;
   box-shadow: 0 5px 0 color-mix(in srgb, var(--accent) 55%, #000); transition: translate .08s ease, box-shadow .08s ease, filter .2s ease; }
 .ob-go:active:not(:disabled) { translate: 0 4px; box-shadow: 0 1px 0 color-mix(in srgb, var(--accent) 55%, #000); }
@@ -133,3 +135,14 @@ html.lite .ob-sky { display: none; }
 .ob-hifz { display: grid; gap: 4px; padding-bottom: 8px; }
 .ob-hifz .spinner { justify-self: center; margin: 24px; }
 .ob-hifz .hg-promise { margin-top: 14px; }
+/* The reminders step's sample notification: a light card as the phone shows it, tilted in like it just arrived. */
+.ob-note { display: flex; gap: 12px; align-items: flex-start; align-self: center; width: min(100% - 48px, 360px); margin: 14px auto 0;
+  padding: 12px 14px; border-radius: 18px; background: var(--card, #fff); border: 1px solid var(--line, rgba(0,0,0,.08));
+  animation: ob-note-in .42s cubic-bezier(.2,.9,.3,1.2) both; }
+.ob-note-ic { flex: none; width: 32px; height: 32px; border-radius: 9px; background: var(--accent); color: #fff; display: grid; place-items: center; }
+.ob-note-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; text-align: start; }
+.ob-note-txt small { font-size: 12px; font-weight: 700; color: var(--muted); }
+.ob-note-txt b { font-size: 15px; font-weight: 900; }
+.ob-note-txt span { font-size: 14px; line-height: 1.35; }
+@keyframes ob-note-in { from { opacity: 0; transform: translateY(-14px) rotate(-1.5deg); } }
+@media (prefers-reduced-motion: reduce) { .ob-note { animation: none; } }

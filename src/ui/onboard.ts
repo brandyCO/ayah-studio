@@ -25,7 +25,7 @@ import { sfx } from './sfx';
 import { saveWhy, tailor, WHY_IC, WHYS, type Why } from './firstSteps';
 import { stageOn } from '../native/stage';
 import { stageActor, warmFeelings, type StageActor } from '../native/stageActor';
-import { kitOn } from '../native';
+import { isNative, kitOn } from '../native';
 import type { ObOpt, ObView } from '../native/screens/onboard';
 import type { HifzGoalModel } from './hifzToday';
 import { bandOf, setLearnerAge, type Age } from '../data/learner';
@@ -33,7 +33,7 @@ import { charState } from './charStates';
 
 /** screens that ask something: the character thinks a moment after they show */
 const ASKS = new Set<string>(['who', 'why', 'pages', 'tasbih', 'hifz', 'heard']);
-type Screen = 'hi' | 'who' | 'few' | 'why' | 'react' | 'pages' | 'pagesSay' | 'tasbih' | 'tasbihSay' | 'hifz' | 'heard' | 'heardSay' | 'coming' | 'done';
+type Screen = 'hi' | 'who' | 'few' | 'why' | 'react' | 'pages' | 'pagesSay' | 'tasbih' | 'tasbihSay' | 'hifz' | 'notes' | 'heard' | 'heardSay' | 'coming' | 'done';
 const PAGES = [1, 2, 5, 10, 20] as const;
 const PAGE_MIN: Record<number, number> = { 1: 2, 2: 3, 5: 8, 10: 15, 20: 30 };
 const TASBIH = [33, 100, 300, 1000, 0] as const;
@@ -76,7 +76,12 @@ export function openOnboarding(preview = false) {
   const pace = kept || preview ? true : needsPace();
   if (asked && !pace) return;
   // The hifz goal (owner 2026-11-30) comes after the daily goals, only for someone who picked Memorise (`shown()`).
-  const goalsPart: Screen[] = ['pages', 'pagesSay', 'tasbih', 'tasbihSay', 'hifz'];
+  // The reminders ask right after the daily goals (24 Dec, Duolingo's place for it: the goal is set, so a daily reminder
+  // has its reason). Phone only; passed over when the phone already allows notifications (`notesOff`).
+  const goalsPart: Screen[] = ['pages', 'pagesSay', 'tasbih', 'tasbihSay', 'hifz', ...(isNative() ? ['notes' as Screen] : [])];
+  let notesOff = !isNative();
+  if (isNative() && !preview) void import('@capacitor/local-notifications').then((m) => m.LocalNotifications.checkPermissions())
+    .then((p) => { if (p.display === 'granted') notesOff = true; }).catch(() => { notesOff = true; });
   // The first week's timeline (owner request 2026-11-24): only for someone new.
   const comingPart: Screen[] = daysOpened() <= 2 ? ['coming'] : [];
   const screens: Screen[] = kept?.screens.length ? kept.screens : asked ? ['hi', ...goalsPart, 'done']
@@ -93,6 +98,7 @@ export function openOnboarding(preview = false) {
     else if (s === 'pagesSay') charState(a, (pagesN ?? 1) >= 5 ? 'cheer' : 'right', { ms: 2000, streak: 1 });
     else if (s === 'tasbihSay') charState(a, (tasbihN ?? 0) >= 300 ? 'cheer' : tasbihN ? 'right' : 'talk', { ms: 2000, streak: 1 });
     else if (s === 'few') charState(a, 'talk');
+    else if (s === 'notes') charState(a, 'wave', { ms: 1800 });
     else charState(a, 'think');
   };
   let heard: Heard | null = kept?.heard ?? null;
@@ -104,7 +110,7 @@ export function openOnboarding(preview = false) {
   let i = fresh ? Math.min(Math.max(0, kept!.i), screens.length - 1) : 0;
   let ending = false;
   /** A screen this person sees: the hifz goal only for memorisers. */
-  const shown = (s: Screen | undefined) => s !== 'hifz' || ([...picked].length ? [...picked] : whyNow()).includes('memorise');
+  const shown = (s: Screen | undefined) => (s !== 'notes' || !notesOff) && (s !== 'hifz' || ([...picked].length ? [...picked] : whyNow()).includes('memorise'));
   /** The next screen this person sees from `k` in direction `dir`. */
   const step = (k: number, dir: number) => { let j = k + dir; while (j >= 0 && j < screens.length && !shown(screens[j])) j += dir; return j; };
   let hifzForm: { el: HTMLElement; promise: HTMLElement; save: () => void } | null = null;
@@ -247,7 +253,8 @@ export function openOnboarding(preview = false) {
       pagesN ??= ([...picked].length ? [...picked] : whyNow()).includes('memorise') ? 2 : 1;
       body.push(h('p', { class: 'ob-hint' }, fe('ob.pagesHint')), single(PAGES, () => pagesN, (v) => { pagesN = v; }, (v) => [
         h('span', { class: 'ob-ic ob-num', 'aria-hidden': 'true' }, String(v)),
-        h('span', { class: 'ob-txt' }, h('b', {}, goalText('pages', v)), h('small', {}, fe('ob.min', { n: PAGE_MIN[v] })))], (v) => `n-${v}`, a));
+        h('span', { class: 'ob-txt' }, h('b', {}, goalText('pages', v)), h('small', {}, fe('ob.min', { n: PAGE_MIN[v] }))),
+        h('span', { class: 'ob-tag' }, fe(`ob.pn${v}` as FrontKey))], (v) => `n-${v}`, a));
     } else if (s === 'pagesSay') line = fe(`ob.p${pagesN ?? 1}` as FrontKey);
     else if (s === 'tasbih') {
       line = fe('ob.tasbih');
@@ -289,6 +296,14 @@ export function openOnboarding(preview = false) {
         h('span', { class: `ob-ic h-${v}`, 'aria-hidden': 'true' }, icon(HEARD_IC[v], 22)),
         h('span', { class: 'ob-txt' }, h('b', {}, fe(`ob.h.${v}` as FrontKey)))], (v) => `h-${v}`, a));
     } else if (s === 'heardSay') line = fe(`ob.hs.${heard ?? 'other'}` as FrontKey);
+    else if (s === 'notes') {
+      line = t('nudge.obLine');
+      go.textContent = t('nudge.remindMe');
+      skip.style.visibility = 'visible';
+      body.push(h('div', { class: 'ob-note', 'aria-hidden': 'true' },
+        h('span', { class: 'ob-note-ic' }, icon('bell', 16)),
+        h('span', { class: 'ob-note-txt' }, h('small', {}, `Monaya · ${t('nudge.now')}`), h('b', {}, t('nudge.riskTitle')), h('span', {}, t('nudge.riskBody')))));
+    }
     else if (s === 'coming') {
       line = fe('wg.say');
       // Day 1 can be taken right here (Marwan 2026-12-02): it is this phone's first week, and it goes to the account
@@ -357,7 +372,7 @@ export function openOnboarding(preview = false) {
       } else if (s === 'pages') {
         v.line = fe('ob.pages'); v.hint = fe('ob.pagesHint');
         pagesN ??= why().includes('memorise') ? 2 : 1;
-        v.opts = PAGES.map((n) => o(`p:${n}`, goalText('pages', n), pagesN === n, '#ff12a594', { num: String(n), sub: fe('ob.min', { n: PAGE_MIN[n] }) }));
+        v.opts = PAGES.map((n) => o(`p:${n}`, goalText('pages', n), pagesN === n, '#ff12a594', { num: String(n), sub: fe('ob.min', { n: PAGE_MIN[n] }), tag: fe(`ob.pn${n}` as FrontKey) }));
       } else if (s === 'pagesSay') v.line = fe(`ob.p${pagesN ?? 1}` as FrontKey);
       else if (s === 'tasbih') {
         v.line = fe('ob.tasbih'); v.hint = fe('ob.tasbihHint'); v.goOff = tasbihN === null;
@@ -371,6 +386,10 @@ export function openOnboarding(preview = false) {
         v.line = fe('ob.heard'); v.goOff = heard === null;
         v.opts = HEARD.map((x) => o(`h:${x}`, fe(`ob.h.${x}` as FrontKey), heard === x, HEARD_HUE[x], { ic: HEARD_IC[x] }));
       } else if (s === 'heardSay') v.line = fe(`ob.hs.${heard ?? 'other'}` as FrontKey);
+      else if (s === 'notes') {
+        v.line = t('nudge.obLine'); v.go = t('nudge.remindMe'); v.later = t('nudge.notNow');
+        v.note = { app: 'Monaya', when: t('nudge.now'), title: t('nudge.riskTitle'), body: t('nudge.riskBody') };
+      }
       else if (s === 'coming') { v.line = fe('wg.say'); v.gifts = true; giftsOn(daysOpened()); if (kitOn()) void import('../native/screens/weekGifts').then((w) => w.warmWeekGifts()); }
       else if (s === 'done') {
         v.line = pagesN === null ? fe('ob.doneLater') : t('fs.paceSet', { goal: goalText('pages', goals().pages) });
@@ -453,6 +472,12 @@ export function openOnboarding(preview = false) {
     if (s === 'hifz') { if (!preview) { hifzForm?.save(); (nativeHifzSave as (() => void) | null)?.(); } sfx.shimmer(); }
     if (s === 'heard' && heard && !preview) { try { localStorage.setItem('heardFrom', heard); } catch { /* private */ } mark(`ev:heard-${heard}`); }
     if (s === 'who' && age && !preview) { setLearnerAge(age); mark(`ev:age-${age}`); }
+    if (s === 'notes' && !preview) {
+      // Our yes first, then the phone's own prompt over this screen; the flow goes on whatever the answer.
+      haptic(12);
+      void import('../data/notesAsk').then((m) => m.noteAsked());
+      void import('./nudges').then((m) => m.requestNotes()).then((ok) => { mark(`ev:ob-notes-${ok ? 'yes' : 'no'}`); }).catch(() => {});
+    }
     haptic(12);
     sfx.tick();
     const j = step(i, 1);
@@ -472,6 +497,10 @@ export function openOnboarding(preview = false) {
     if (s === 'pages') pagesN = null;
     if (s === 'tasbih') { tasbihN = null; apply(); }
     if (s === 'heard') heard = null;
+    if (s === 'notes') {
+      if (!preview) { void import('../data/notesAsk').then((m) => m.noteAsked()); mark('ev:ob-notes-later'); }
+      const j = step(i, 1); if (j >= screens.length) { finish(); return; } i = j; draw(1); return;
+    }
     if (s === 'who') { age = null; ageN = null; }
     i = Math.min(screens.length - 1, i + 2);
     if (!shown(screens[i])) i = Math.min(screens.length - 1, step(i, 1));

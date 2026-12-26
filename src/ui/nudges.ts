@@ -16,6 +16,7 @@ import { isNative, kitOn } from '../native';
 import { h, haptic } from './dom';
 import { goalLabel } from './goalName';
 import { scheduleInexact } from '../inexactNotes';
+import { askState, mayAsk, noteAsked, noteYes, type AskWhy } from '../data/notesAsk';
 
 export interface NudgeSettings {
   /** A goal done. */ goal: boolean;
@@ -177,6 +178,11 @@ export async function scheduleRisk() {
       const m = msgs[n];
       const days = i === 0 ? k.days : i === 1 && lit ? k.days : 0;
       const first = m.id === 's0';
+      // The seventh evening is the last one set: it only comes when the app stayed closed all week, and nothing
+      // follows it. So it says goodbye kindly instead of going quiet without a word (Duolingo's "we'll stop
+      // sending them for now", in our own words): no count, no guilt, the page kept.
+      if (i === 6) return { id: RISK_IDS[i], smallIcon: 'ic_stat_crescent', title: t('nudge.lastTitle'), body: t('nudge.lastBody'),
+        schedule: { at, allowWhileIdle: true }, extra: { hash: '#/', rb: 'last' } };
       return {
         id: RISK_IDS[i], smallIcon: 'ic_stat_crescent',
         title: first && days > 1 ? t('nudge.riskTitleN', { n: days }) : t(m.t as never),
@@ -185,7 +191,7 @@ export async function scheduleRisk() {
         extra: { hash: '#/me/streak', rb: m.id },
       };
     });
-    noteScheduled('s', list.map((x, n) => ({ id: msgs[n].id, at: x.schedule.at.getTime() })));
+    noteScheduled('s', list.flatMap((x, n) => x.extra.rb === 'last' ? [] : [{ id: msgs[n].id, at: x.schedule.at.getTime() }])); // (the goodbye is not a bank line)
     if (list.length) await scheduleInexact(LocalNotifications, { notifications: list });
   } catch { /* an older build */ }
 }
@@ -198,41 +204,106 @@ export function initNudges() {
   if (!isNative()) return;
   // A goal note tapped in the notification shade opens the goals screen on the Claim (src/ui/notifTap.ts).
   void scheduleRisk();
+  // A widget offer left due by a reminders yes during the onboarding: now that the tour is over (widgetOffer.ts).
+  if (localStorage.getItem('widgetOfferDue')) void import('./widgetOffer').then((m) => m.tryWidgetOffer());
   window.addEventListener('journey-changed', scheduleRiskSoon);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) scheduleRiskSoon(); });
+  // The last lantern went out: offer to tell them the moment one is back (Duolingo's "get reminded the second it's
+  // recharged", screenshot 01), or just set that note when reminders are already allowed.
+  window.addEventListener('lamps-changed', (e) => {
+    const lit = (e as CustomEvent<number>).detail;
+    if (lit === 0) void lampsOutNow();
+    // Lit again some other way (Light, a review, a new day): the "lantern is back" note would be stale.
+    else if (lit > 0) void import('@capacitor/local-notifications').then((m) => m.LocalNotifications.cancel({ notifications: [{ id: LAMP_NOTE }] })).catch(() => {});
+  });
+  // A streak worth keeping (3 days or more) is a reason to ask again after a "not now".
+  let streakTried = false;
+  window.addEventListener('journey-changed', () => {
+    if (streakTried || !mayAsk('streak', false) || streak().days < 3 || !todayRec().f) return;
+    streakTried = true;
+    askLater('streak', 2500);
+  });
 }
 
 let asking = false;
-/** After a good moment, the first lesson finished or the first flame lit (design guidelines 2026-12-22: the phone's
- *  notification ask comes in context, with its reason, never during the onboarding or as the app opens): once nothing
- *  moves and nothing is open, asks once whether reminders may come as notifications. */
-export function afterGoodMoment() {
-  if (!isNative() || asking || read<boolean>('nudgeAsked', false)) return;
+/** After a good moment (the first lesson finished or the first flame lit): once nothing moves and nothing is open, the
+ *  reminders ask comes again if the onboarding's was a "not now" (rules in data/notesAsk.ts). */
+export function afterGoodMoment() { askLater('good'); }
+
+/** Waits for a still moment (nothing moving, nothing open), then asks for this reason if the rules allow it. */
+export function askLater(why: AskWhy, ms = 1800) {
+  if (!isNative() || asking || askState().yes) return;
   asking = true;
-  void import('../quiet').then((q) => q.whenStill(1800, 120_000)).then((ok) => { asking = false; if (ok) void maybeAskNudges(); }).catch(() => { asking = false; });
+  void import('../quiet').then((q) => q.whenStill(ms, 120_000)).then((ok) => { asking = false; if (ok) void askNotes(why); }).catch(() => { asking = false; });
 }
 
-/** Asks once whether goal notes and the evening reminder may come as notifications. */
-export async function maybeAskNudges() {
-  if (!isNative() || read<boolean>('nudgeAsked', false)) return;
+type Perm = 'granted' | 'denied' | 'prompt' | 'prompt-with-rationale';
+async function perm(): Promise<Perm> {
   const { LocalNotifications } = await import('@capacitor/local-notifications');
-  const now = (await LocalNotifications.checkPermissions()).display;
-  if (now === 'granted') { write('nudgeAsked', true); return void scheduleRisk(); }
-  if (now === 'denied') return void write('nudgeAsked', true);
-  write('nudgeAsked', true);
-  const allow = async () => {
-    const p = await LocalNotifications.requestPermissions();
-    if (p.display === 'granted') void scheduleRisk();
-  };
-  if (kitOn()) return void import('../native/screens/dialogs').then((m) => m.openNotesAskNative({ yes: () => void allow() }));
+  return (await LocalNotifications.checkPermissions()).display as Perm;
+}
+/** The phone's own prompt (only ever after our yes). True when reminders may now come. */
+export async function requestNotes(): Promise<boolean> {
+  const { LocalNotifications } = await import('@capacitor/local-notifications');
+  const p = await LocalNotifications.requestPermissions();
+  if (p.display !== 'granted') return false;
+  noteYes();
+  void scheduleRisk();
+  window.dispatchEvent(new CustomEvent('notes-allowed'));
+  void import('./widgetOffer').then((m) => m.widgetOfferDue());
+  return true;
+}
+/** The app's notification settings on the phone (when the prompt will not show any more). */
+export async function openNoteSettings() {
+  const { registerPlugin } = await import('@capacitor/core');
+  await registerPlugin<{ notifSettings(): Promise<void> }>('Review').notifSettings().catch(() => {});
+  // Back from the settings: if reminders were turned on there, everything starts.
+  const back = () => { if (document.hidden) return; document.removeEventListener('visibilitychange', back);
+    void perm().then((p) => { if (p === 'granted') { noteYes(); void scheduleRisk(); window.dispatchEvent(new CustomEvent('notes-allowed')); void import('./widgetOffer').then((m) => m.widgetOfferDue()); } }); };
+  document.addEventListener('visibilitychange', back);
+}
+
+/** Our ask, then (on a yes) the phone's. Its words say why now: a habit, lanterns coming back, a streak. */
+export async function askNotes(why: AskWhy, vars: { n?: number } = {}) {
+  if (!isNative()) return;
+  const now = await perm();
+  if (now === 'granted') { noteYes(); return void scheduleRisk(); }
+  const denied = now === 'denied';
+  if (!mayAsk(why, denied)) return;
+  noteAsked(denied);
+  const words = denied
+    ? { title: t('nudge.offTitle'), body: t('nudge.offBody'), yes: t('nudge.offGo') }
+    : why === 'lanterns' ? { title: t('nudge.lampTitle'), body: t('nudge.lampBody'), yes: t('nudge.remindMe') }
+    : why === 'streak' ? { title: t('nudge.streakTitle', { n: vars.n ?? streak().days }), body: t('nudge.streakBody'), yes: t('nudge.remindMe') }
+    : { title: t('nudge.goodTitle'), body: t('nudge.goodBody'), yes: t('nudge.remindMe') };
+  const yes = () => { if (denied) void openNoteSettings(); else void requestNotes().then((ok) => { if (ok && why === 'lanterns') void noteLampsBack(); }); };
+  if (kitOn()) return void import('../native/screens/dialogs').then((m) => m.openNotesAskNative({ ...words, no: t('nudge.notNow'), bell: !denied, onYes: yes }));
   const d = h('dialog', { class: 'sheet nudge-ask' },
     h('div', { class: 'nudge-ask-art', 'aria-hidden': 'true' }),
-    h('h2', {}, t('nudge.askTitle')),
-    h('p', { class: 'muted' }, t('nudge.askBody')),
+    h('h2', {}, words.title),
+    h('p', { class: 'muted' }, words.body),
     h('div', { class: 'nudge-ask-row' },
-      h('button', { class: 'chip', onclick: () => d.close() }, t('nudge.notNow')),
-      h('button', { class: 'primary brand-btn', onclick: () => { d.close(); void allow(); } }, t('nudge.yes')))) as HTMLDialogElement;
+      h('button', { class: 'primary brand-btn', onclick: () => { d.close(); yes(); } }, words.yes),
+      h('button', { class: 'chip', onclick: () => d.close() }, t('nudge.notNow')))) as HTMLDialogElement;
   d.addEventListener('close', () => d.remove());
   document.body.append(d);
   d.showModal();
+}
+
+const LAMP_NOTE = 3660;
+/** The lanterns ran out: a note the moment one is lit again (only with reminders allowed), else the ask above. */
+async function lampsOutNow() {
+  if (!isNative()) return;
+  const p = await perm().catch(() => 'prompt' as Perm);
+  if (p === 'granted') return void noteLampsBack();
+  askLater('lanterns', 1200);
+}
+export async function noteLampsBack() {
+  const { lamps } = await import('../data/learnLamps');
+  const { next, n } = lamps();
+  if (n > 0 || next === null) return;
+  const { LocalNotifications } = await import('@capacitor/local-notifications');
+  await LocalNotifications.cancel({ notifications: [{ id: LAMP_NOTE }] }).catch(() => {});
+  await scheduleInexact(LocalNotifications, { notifications: [{ id: LAMP_NOTE, title: t('nudge.lampNoteTitle'), body: t('nudge.lampNoteBody'),
+    schedule: { at: new Date(next + 15_000), allowWhileIdle: true }, extra: { hash: '#/learn' }, smallIcon: 'ic_stat_crescent' }] }).catch(() => {});
 }

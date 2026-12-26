@@ -285,8 +285,11 @@ export function lightFlame(now = new Date()): boolean {
   ver++;
   s.best = Math.max(s.best, streakOn(k, covered()));
   save();
+  nightDeed();
   return true;
 }
+/** A lesson passed or the flame lit: after Isha this finds the Fajr chest (ui/fajrChest.ts listens). */
+const nightDeed = () => { try { window.dispatchEvent(new Event('night-deed')); } catch { /* no window */ } };
 
 /** Consecutive covered days ending on day `k` (0 when `k` is not covered). */
 function streakOn(k: string, cov: Set<string>): number {
@@ -476,6 +479,7 @@ export function addLesson(now = new Date(), started?: number) {
   d.ls = (d.ls ?? 0) + 1;
   boostIf(now, 15, 0, true, started);
   save();
+  nightDeed();
   // A reminder shown in the last 2 hours worked (src/data/reminderBank.ts; loaded only where reminders were set).
   try { if (localStorage.getItem('remind:pend') || localStorage.getItem('remind:shown')) void import('./reminderBank').then((m) => m.noteLesson()); } catch { /* no storage */ }
 }

@@ -26,6 +26,7 @@ import { nwt } from '../../i18n/news';
 import { locale, timeLeft } from '../../i18n';
 import { haptic, toast } from '../../ui/dom';
 import { myFigureCode } from '../../ui/actor';
+import { emptyNote } from './emptyNote';
 
 type View = 'league' | 'friends' | 'global';
 const TIER = ['#ffc8693a', '#ff4f55c9', '#ff12a594', '#ffc0507a', '#ffe9a514'];
@@ -118,8 +119,8 @@ export function mount(root: HTMLElement): () => void {
     }
     const sk = (n: number) => Array.from({ length: n }, (_, i) => row({ k: `sk${i}`, h: 58, r: 16, bg: alpha(L.text, L.dark ? 0.06 : 0.04) }));
     // `rk.offline` + Reload, as the page, when nothing could be fetched and nothing was kept.
-    const off = (n: number) => !offline || loading ? sk(n) : [tx(rt('rk.offline'), tok('fs-m', 'n') || 16, L.muted, { wt: 400, lh: 24 }),
-      row({ ...cssBox('chip'), fit: true, p: [8, 14, 8, 14], tap: tp.on(() => void load(true)) }, tx(tc('common.reload'), 15, L.text, { wt: 800 }))];
+    const offNote = offline && !loading ? await emptyNote(tp, L, { k: 'rk-off', line: rt('rk.offline'), icon: 'trophy', act: { label: tc('common.reload'), tap: tp.on(() => void load(true)) } }) : null;
+    const off = (n: number) => !offline || loading || !offNote ? sk(n) : [offNote];
     // Each tab's body is kept with its taps while its data is the same object (Marwan 2026-12-07: tabs must switch at
     // once): a switch back to a tab already shown puts its kept body in place.
     const kept = async (v: View, deps: unknown[], make: (t: Taps) => Promise<N>): Promise<N> => {
@@ -476,7 +477,7 @@ export function mount(root: HTMLElement): () => void {
 
   /** `hallView`: who won most often (top 10), then every week's #1 of each league, newest first. */
   async function hallKids(tp: Taps, L: Look, hf: import('../../together/ranks').Hall): Promise<N[]> {
-    if (!hf.recent.length) return [tx(rt('rk.hallEmpty'), 15, L.muted, { wt: 400 })];
+    if (!hf.recent.length) return [await emptyNote(tp, L, { k: 'rk-hall', line: rt('rk.hallEmpty'), icon: 'trophy' })];
     const cupK = await import('../../ui/rankAvatars').then((m) => drawn('rk:cup1', () => m.trophy(1) as unknown as HTMLElement, 28, 28));
     const day = (w: string) => new Date(`${w}T12:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
     const face = async (r: Row, sub2: string, i?: number) => row({ k: `h${i ?? 'w'}:${r.pid}:${sub2}`, gap: 10, p: [8, 10, 8, 10], r: tok('r-m', 'n') || 14,

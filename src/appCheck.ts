@@ -47,6 +47,12 @@ export const CHECKS: Record<string, Run> = {
   'flow:first-screen': () => import('./ui/firstScreen').then((m) => m.openFirstScreen(() => {})),
   'note:plain': () => import('./ui/dom').then((m) => m.toast('Saved. You can find it in your library.')),
   'note:action': () => import('./ui/dom').then((m) => m.toast('Not enough Light for this piece yet.', { action: { label: 'Earn Light', on: () => { location.hash = '#/goals'; } } })),
+  'dl:fajr-locked': () => Promise.all([import('./native/screens/dialogs'), import('./i18n')]).then(([d, i]) => d.openFajrChestNative({ state: 'locked', light: 30, title: i.t('fc.foundTitle'), body: i.t('fc.foundBody', { fajr: '05:12', dhuhr: '12:05' }), yes: i.t('fc.remind'), no: i.t('fc.later'), onYes() {} })),
+  'dl:fajr-ready': () => Promise.all([import('./native/screens/dialogs'), import('./i18n')]).then(([d, i]) => d.openFajrChestNative({ state: 'ready', light: 30, title: i.t('fc.readyTitle'), body: i.t('fc.readyBody', { dhuhr: '12:05' }), yes: i.t('fc.open'), no: i.t('fc.later'), onYes() {} })),
+  'dl:widget-offer': () => Promise.all([import('./native/screens/dialogs'), import('./i18n')]).then(([d, i]) => d.openWidgetOfferNative({ title: i.t('nudge.wgTitle'), body: i.t('nudge.wgBody'), yes: i.t('nudge.wgAdd'), no: i.t('nudge.notNow'), onYes() {} })),
+  'dl:badge-sheet': () => Promise.all([import('./native/screens/dialogs'), import('./i18n'), import('./i18n/badges'), import('./i18n/daily'), badge(2)]).then(([d, i, bn, dy, b]) => d.openBadgeNative({ def: b, tier: b.tier, icon: b.icon, name: bn.badgeName(b), goal: bn.badgeGoal(b), when: i.t('bd.earned', { date: '24 Dec 2026' }), share: dy.dyt('dy.share'), close: i.t('common.close'), onShare() {} })),
+  'dl:badge-card': () => badge(2).then((b) => import('./ui/badgeShare').then((m) => m.badgeCanvas(b, '2026-12-24'))).then((c) => { const im = new Image(); im.src = c.toDataURL('image/jpeg', 0.8); im.style.cssText = 'position:fixed;inset:0;margin:auto;width:86vw;z-index:9999'; im.onclick = () => im.remove(); document.body.append(im); }),
+  'dl:first-friend': () => import('./ui/figure').then((f) => dispatchEvent(new CustomEvent('friend-made', { detail: { pid: 'qa', name: 'Aisha', figure: f.encode({ ...f.DEFAULT, body: 1, head: 4, headC: 3 }), first: true } }))),
 };
 
 // —— The sweep's hands (scripts/sweep.mjs): what is on the phone's kit screens, found by its words and tapped the way the
@@ -77,6 +83,7 @@ export const kitHands = {
   /** taps the screen's main chunky button (one with a bottom edge), the dock first */
   primary: () => tapWhere((n) => !!n.edge && textOf(n).trim().length > 0, ['dock', 'body']),
   /** the words on screen, newest screen first (to check what a screen or note says) */
+  // The Duolingo checklist's sheets (onboarding / notifications thread, 24 Dec), opened as they show to a user.
   texts: async () => (await onScreen()).map(([sid, v]) => `${sid}: ${['top', 'body', 'dock'].map((p) => textOf(v.o[p] as KN)).join(' ').replace(/\s+/g, ' ').trim().slice(0, 600)}`),
   /** a character to wear (the default one) with the Cheerful personality, so its moves show */
   figure: () => import('./ui/figure').then((m) => { localStorage.setItem('rankFigure', m.encode(m.DEFAULT)); localStorage.setItem('figPersona', 'cheerful'); }),

@@ -551,6 +551,9 @@ if (isNative()) void import('./backButton'); // Android back like Duolingo: shee
 if (isNative()) void import('./ui/notifTap').then((m) => m.watchNotifTaps());
 if (isNative()) later(() => void import('./ui/widgets').then((m) => m.initWidgets())); // streak, tasbih, prayer widgets
 if (isNative()) later(() => void import('./ui/nudges').then((m) => m.initNudges())); // the evening flame reminder
+later(() => void import('./ui/fajrChest').then((m) => m.initFajrChest())); // learn after Isha: a chest that opens at Fajr
+// The first friend ever: 25 Light once. Listened for from the start (an invite link opened at launch makes one at once).
+addEventListener('friend-made', (e) => void import('./ui/firstFriend').then((m) => m.onFriendMade(e as CustomEvent)));
 setupOffline();
 // The lighter apps: mushaf pages, translations and hadith lists download from the first screen (src/data/lateBoot.ts).
 // The English strings outside the first page, in the first quiet moment (each screen's module also pulls them in).

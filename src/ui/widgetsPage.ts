@@ -28,7 +28,7 @@ async function preview(kind: WidgetKind): Promise<HTMLElement> {
     const s = streak();
     return h('div', { class: 'wg-pv wg-streak' },
       flame(flameTier(s.days, s.litToday), 46, true),
-      h('div', {}, h('b', { class: 'wg-big' }, String(s.days)), h('span', { class: 'wg-small' }, t('w.dayStreak'))));
+      h('div', {}, h('b', { class: 'wg-big' }, String(s.days)), h('span', { class: 'wg-small' }, t('w.dayStreak', { n: s.days }))));
   }
   if (kind === 'tasbih') {
     const d = DHIKR[0];

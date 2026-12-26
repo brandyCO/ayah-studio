@@ -17,7 +17,7 @@ import { SYNCED_PREFS } from '../ui/prefs';
 /** This device's own: caches, downloads, scheduling state, its install id, and the Kids space
  *  (nothing about a child leaves the device: docs/kids.md). */
 const DEVICE = new Set([
-  'courseAnsQ', 'courseDiff', 'courseDiffT', 'nudgeAsked', 'reciteClipQueue',
+  'courseAnsQ', 'courseDiff', 'courseDiffT', 'nudgeAsked', 'notesAsk', 'widgetOfferDue', 'widgetOfferAsked', 'reciteClipQueue',
   'deviceId', 'syncMeta', 'kvMeta', 'journeyOthers', 'remoteConfig', 'perfLog', 'speedSent', 'fpsLog', 'liteMode', 'warmedUp', 'studioUsed', 'readerText',
   'lastPage', 'bootLook', 'listenKept', 'favKept', 'kidsKept', 'favAnyNet', 'stockPages', 'popular', 'rankCache', 'rankOutbox', 'circles',
   'mushafKept', 'mushafOk', 'mushafAsked', 'qcfDropped', 'reportQueue', 'rankFigureSent', 'rankRoomSent', 'rankSent', 'rankShowSent', 'rankXp',

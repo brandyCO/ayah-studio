@@ -25,6 +25,8 @@ interface WidgetData {
   dhikrDay: string;
   dhikrToday: Record<string, number>;
   strings: Record<string, string>;
+  /** labels in every plural form, by key (WidgetStore.plural) */
+  forms?: Record<string, Record<string, string>>;
   /** The du'a lanterns widget: today's finished moments (journey `dm`) and the names under them. */
   duas: { day: string; lit: string[]; names: string[]; title: string; of: string };
 }
@@ -91,8 +93,11 @@ async function data(): Promise<WidgetData> {
     lockScreen: ps.lockScreen && days.length > 0,
     dhikrDay: dayKey(),
     dhikrToday: { ...(todayRec().dk ?? {}) },
+    // the label in every plural form: the widget counts days on its own until the app opens (Arabic: 1, 2, 3-10, 11+)
+    forms: { dayStreak: Object.fromEntries(([['zero', 0], ['one', 1], ['two', 2], ['few', 3], ['many', 11], ['other', 100]] as const).map(([k, n]) => [k, t('w.dayStreak', { n })])) },
     strings: {
-      dayStreak: str('w.dayStreak'), litToday: str('w.litToday'), openToday: str('w.openToday'), start: str('w.start'),
+      dayStreak: t('w.dayStreak', { n: s.days }), lang: locale() ?? 'en',
+      litToday: str('w.litToday'), openToday: str('w.openToday'), start: str('w.start'),
       weeks: str('w.weeks'), next: str('w.next'), noLocation: str('w.noLocation'), tapToCount: str('w.tapToCount'),
       prayerChannel: str('w.prayerChannel'), letters: letters.join('|'), best: str('w.best'), streakHead: str('w.streakHead'),
       todayAyah: str('wg.dailyHead'), inLeft: mpt('mp.inLeft'),

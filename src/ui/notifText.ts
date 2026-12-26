@@ -77,6 +77,7 @@ function baseView(e: NEntry, w: Words, waiting: Set<string>): NView {
     case 'challenge': return { icon: 'swords', title: nt('nt.challenge', { name }), sub: d.kind ? w.clt(`cl.k.${d.kind}` as never) : undefined, act: nt('nt.see'), ...toChallenges };
     case 'chNoAnswer': return { icon: 'swords', title: w.clt('cl.noAnswer', { name }), sub: d.kind ? w.clt(`cl.k.${d.kind}` as never) : undefined, act: w.clt('cl.again'), ...toChallenges };
     case 'gesture': return { icon: 'hands', title: `${name}: ${w.rt(`rk.g${d.n ?? 0}` as never)}`, ...toChallenges };
+    case 'nudge': return { icon: 'hands', title: nt('nt.nudge', { name }), sub: nt('nt.nudgeSub'), act: nt('nt.read'), ...nav('#/') };
     case 'cheer': return { icon: 'hands', title: (d.n ?? 1) > 1 ? nt('nt.cheerN', { n: d.n ?? 1 }) : nt('nt.cheer', { name }), sub: nt('nt.cheerSub', { what: what() }), ...toFriends };
     case 'feat': return { icon: 'star', title: name, sub: what(), ...toFriends };
     case 'passed': return { icon: 'trophy', title: nt('nt.passed', { name }), sub: nt('nt.place', { place: d.place ?? 0 }), ...toLeague };

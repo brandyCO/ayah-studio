@@ -7,7 +7,8 @@
 // Each person keeps one attitude of their own, picked from their id (`attitudeOf`), changed only for a reason (just
 // heard, late, sent a cheer); in a list no two neighbours match (`attitudesFor`). Drawn once as a still SVG, so a slow
 // phone pays only to rasterise it, like any other picture.
-import type { Fig, Xp } from './figure';
+import type { Fig } from './figure';
+import type { Xp } from './figureStand'; // the faces figureStand draws (figure.ts may have more)
 import { bustMarkup, capeHead, figureSvg, type ArmS } from './figureStand';
 
 export type Attitude = 'calm' | 'curious' | 'proud' | 'modest' | 'thinking' | 'cheerful' | 'listening' | 'kind' | 'eager' | 'thankful'

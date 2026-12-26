@@ -423,8 +423,9 @@ export function mockDraw(cx: CanvasRenderingContext2D, n: N, b: Box, x: number, 
       const start = rtl ? b.w - lw : 0, end = rtl ? 0 : b.w - lw;
       const lx = ta === 'c' ? (b.w - lw) / 2 : ta === 'e' ? end : start;
       cx.textAlign = 'left';
-      // As the phones do: the first letter with a direction decides, the screen's own where there is none.
-      cx.direction = (/[A-Za-z\u00C0-\u024F\u0370-\u052F\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC]/.exec(l)?.[0] ?? (rtl ? '\u0627' : 'a')) >= '\u0590' ? 'rtl' : 'ltr';
+      // As the phones do: Arabic text keeps a right-to-left base even when a line starts with a Latin word ("Monaya …");
+      // otherwise the first letter with a direction decides, the screen's own where there is none.
+      cx.direction = ar || (/[A-Za-z\u00C0-\u024F\u0370-\u052F\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC]/.exec(l)?.[0] ?? (rtl ? '\u0627' : 'a')) >= '\u0590' ? 'rtl' : 'ltr';
       cx.textBaseline = 'middle';
       if (n.sh) { // a text halo, as the phones draw it: twice with a soft shadow, then the text
         cx.save(); cx.shadowColor = cssCol(n.sh[2]); cx.shadowBlur = n.sh[1]; cx.shadowOffsetY = n.sh[0];

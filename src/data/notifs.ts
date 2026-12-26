@@ -24,7 +24,7 @@ export const GROUPS: NGroup[] = ['win', 'friend', 'league', 'news'];
 export type NType =
   | 'clsHeard' | 'clsCheer' | 'clsPortion' | 'clsReady' | 'clsRec' | 'clsJoin'
   | 'goal' | 'weekGoal' | 'all' | 'weekAll' | 'badge' | 'pieces' | 'level' | 'fire' | 'chestCh' | 'pact' | 'gift'
-  | 'follow' | 'ask' | 'challenge' | 'chNoAnswer' | 'gesture' | 'cheer' | 'feat'
+  | 'follow' | 'ask' | 'challenge' | 'chNoAnswer' | 'gesture' | 'nudge' | 'cheer' | 'feat'
   | 'passed' | 'passedBy' | 'lastHours' | 'result' | 'prize'
   | 'kahf' | 'season'
   | 'famCheer' | 'famDua' | 'famGoal' | 'famBack' | 'famAmeen' | 'famJoin' | 'famLeft' | 'famRec' | 'famFav' | 'famRep';
@@ -186,6 +186,9 @@ export function collectNotifs(force = false): NEntry[] {
       for (const c of cheers) if (!c.mine && Date.parse(c.at) > week) {
         put({ k: `gs:${c.ch}:${c.at}`, g: 'friend', ty: 'gesture', at: c.at, d: { name: chs.find((x) => x.id === c.ch)?.friend?.name ?? '', n: c.kind } });
       }
+      // Nudges from friends (rank_my_nudges): who, when.
+      const nudges = (rk.nudges as { got?: { pid?: string; name?: string | null; at: string }[] } | undefined)?.got ?? [];
+      for (const x of nudges) put({ k: `nd:${x.pid ?? ''}:${x.at}`, g: 'friend', ty: 'nudge', at: x.at, d: { name: x.name ?? '' } });
       const feats = rk.feats as { friends?: (Row & { id: number; kind: string; n: number; at: string })[]; mine?: { id: number; kind: string; n: number; at: string; cheers?: number; by?: string[] }[] } | undefined;
       for (const f of feats?.friends ?? []) put({ k: `ff:${f.id}`, g: 'friend', ty: 'feat', at: f.at, d: { name: f.name ?? '', kind: f.kind, n: f.n } });
       for (const f of feats?.mine ?? []) if ((f.cheers ?? 0) > 0) put({ k: `fc:${f.id}`, g: 'friend', ty: 'cheer', d: { name: f.by?.[0] ?? '', n: f.cheers, kind: f.kind, g: f.n } });

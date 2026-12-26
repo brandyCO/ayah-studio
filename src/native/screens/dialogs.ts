@@ -275,7 +275,10 @@ export function openThanksNative(later = false) {
 
 /** Reminders, asked in context (design guidelines 2026-12-22: after a good moment, with the reason, never as the app
  *  opens): the person's own character with a thumbs up, why the notes help, Yes please / Not now. */
-export function openNotesAskNative(o: { yes: () => void; no?: () => void }) {
+/** Our reminders ask (ui/nudges.ts askNotes; when, in data/notesAsk.ts). Duolingo's sheet as in Marwan's screenshot 01:
+ *  the user's own character, one bold line saying why now, one sentence, one bright button and a quiet text button
+ *  under it (never two equal buttons). `bell`: the bell badge (not on the "open settings" ask). */
+export function openNotesAskNative(o: { title: string; body: string; yes: string; no: string; bell?: boolean; onYes: () => void; onNo?: () => void }) {
   void (async () => {
     const f = await import('../../ui/figure');
     const code = (() => { try { return localStorage.getItem('rankFigure'); } catch { return null; } })();
@@ -287,18 +290,106 @@ export function openNotesAskNative(o: { yes: () => void; no?: () => void }) {
       const g = d.firstElementChild as SVGElement | null; g?.setAttribute('width', String(W)); g?.setAttribute('height', String(Hh));
       return d;
     }, W, Hh).catch(() => '');
-    const bellK = await iconArt('bell', 18, '#ffffffff');
+    const bellK = o.bell === false ? '' : await iconArt('bell', 18, '#ffffffff');
     let answered = false;
-    nativeSheet(async (tp, L, close) => colN({ gap: 12, al: 'c', p: [6, 4, 4, 4] },
-      me ? colN({ al: 'c', anim: 'pop' }, img(me, W, Hh)) : null,
-      row({ gap: 8, al: 'c' },
-        colN({ w: 30, h: 30, r: 15, bg: L.accent, al: 'c', jc: 'c', anim: 'pop' }, img(bellK, 18)),
-        tx(t('nudge.askTitle'), 22, L.text, { wt: 900, ta: 'c' })),
-      tx(t('nudge.askBody'), 15, L.muted, { ta: 'c', lh: 22 }),
-      colN({ gap: 10, w: Math.min(innerWidth, 640) - 44, p: [6, 0, 0, 0] },
-        bigBtn(L, t('nudge.yes'), tp.on(() => { haptic(8); answered = true; close(); o.yes(); })),
-        bigBtn(L, t('nudge.notNow'), tp.on(() => { haptic(6); answered = true; close(); o.no?.(); }), { on: false }))),
-      () => { if (!answered) o.no?.(); });
+    nativeSheet(async (tp, L, close) => colN({ gap: 12, p: [6, 4, 4, 4] },
+      me ? colN({ w: 150, h: Hh + 6, self: 'c', anim: 'pop' },
+        colN({ abs: [16, null, null, 0], w: 150, h: 124, r: 62, bg: alpha(L.accent, L.dark ? 0.12 : 0.1) }),
+        colN({ abs: [6, null, null, 15], w: W, h: Hh }, img(me, W, Hh)),
+        bellK ? colN({ abs: [10, 6, null, null], w: 34, h: 34, r: 17, bg: L.accent, al: 'c', jc: 'c', anim: 'pop' }, img(bellK, 18)) : null) : null,
+      tx(o.title, 22, L.text, { wt: 900, ta: 'c' }),
+      tx(o.body, 15, L.muted, { ta: 'c', lh: 22 }),
+      colN({ gap: 4, p: [6, 0, 0, 0] },
+        bigBtn(L, o.yes, tp.on(() => { haptic(8); answered = true; close(); o.onYes(); })),
+        colN({ minH: 48, al: 'c', jc: 'c', tap: tp.on(() => { haptic(6); answered = true; close(); o.onNo?.(); }), label: o.no },
+          tx(o.no.toUpperCase(), 15, L.accent, { wt: 900, ls: 0.6, ta: 'c' })))),
+      () => { if (!answered) o.onNo?.(); });
+  })();
+}
+
+/** An earned badge (Me → badges, tapped once claimed): the badge large, its name, what it took and the day, and Share
+ *  (ui/badgeShare.ts: the 1080 × 1350 card with the user's character). Duolingo lets an achievement be shared the same way. */
+export function openBadgeNative(o: { def?: import('../../data/badges').BadgeDef; tier: string; icon: string; name: string; goal: string; when: string; share: string; close: string; onShare: () => void }) {
+  void (async () => {
+    const { badgePic } = await import('../../ui/badge');
+    const { awardPic } = await import('../../ui/badgeShare');
+    // The family's drawn award (awardSet.ts) in its taller shape when there is one, else the medal.
+    const [src, ar] = o.def ? awardPic(o.def, document.documentElement.classList.contains('dark')) : [badgePic(o.tier as never, o.icon as never, true), 1];
+    const Z = 168, ZW = Math.round(ar < 1 ? Z * ar * 1.1 : Z), ZH = Math.round(ar < 1 ? Z * 1.1 : Z);
+    const pic = await drawn(`badge-sheet:${o.def?.id ?? o.tier}:${o.icon}:${ar}`, () => {
+      const d = document.createElement('div'); d.style.cssText = `width:${ZW}px;height:${ZH}px`;
+      d.innerHTML = `<img src="${src}" width="${ZW}" height="${ZH}" alt="">`;
+      return d;
+    }, ZW, ZH).catch(() => '');
+    nativeSheet(async (tp, L, close) => colN({ gap: 10, p: [6, 4, 4, 4] },
+      pic ? colN({ w: ZW, h: ZH, self: 'c', anim: 'pop' }, img(pic, ZW, ZH)) : null,
+      tx(o.name, 22, L.text, { wt: 900, ta: 'c' }),
+      tx(o.goal, 15, L.muted, { ta: 'c', lh: 21 }),
+      tx(o.when, 13, L.muted, { ta: 'c', wt: 700 }),
+      colN({ gap: 4, p: [8, 0, 0, 0] },
+        bigBtn(L, o.share, tp.on(() => { haptic(8); o.onShare(); })),
+        colN({ minH: 48, al: 'c', jc: 'c', tap: tp.on(() => { haptic(6); close(); }), label: o.close },
+          tx(o.close.toUpperCase(), 15, L.accent, { wt: 900, ls: 0.6, ta: 'c' })))));
+  })();
+}
+
+/** The widget offer after a reminders yes (ui/widgetOffer.ts): a little home screen holding the user's real streak
+ *  widget, their character beside it pointing at it (always on its left, whatever the language), a bold line, one
+ *  sentence, a bright button and a quiet text button. */
+export function openWidgetOfferNative(o: { title: string; body: string; yes: string; no: string; onYes: () => void }) {
+  void (async () => {
+    const f = await import('../../ui/figure');
+    const { preview } = await import('./widgetsPage');
+    const code = (() => { try { return localStorage.getItem('rankFigure'); } catch { return null; } })();
+    const fig = f.parse(code) ?? f.DEFAULT;
+    const W = 96, Hh = 108;
+    const me = await drawn(`widget-offer:${code ?? 'd'}`, () => {
+      const d = document.createElement('div'); d.style.cssText = `width:${W}px;height:${Hh}px`;
+      d.innerHTML = f.figureSvg(fig, { still: true, pose: 'point' });
+      const g = d.firstElementChild as SVGElement | null; g?.setAttribute('width', String(W)); g?.setAttribute('height', String(Hh));
+      return d;
+    }, W, Hh).catch(() => '');
+    const card = await preview('streak', true);
+    nativeSheet(async (tp, L, close) => {
+      const icon = (k: number) => colN({ w: 30, h: 30, r: 9, bg: alpha(WHITE_S, 0.18 + 0.06 * (k % 2)) });
+      const home = colN({ w: 184, h: 168, r: 26, p: [14, 14, 12, 14], gap: 10, clip: true, bd: [1, alpha(L.accent, 0.35)],
+        g: { a: 150, s: [[0, mix(L.accent, '#ff0b1e18', 0.55)], [1, '#ff07130f']] } },
+        card, row({ gap: 9, jc: 'c' }, icon(0), icon(1), icon(2), icon(3)));
+      return colN({ gap: 12, p: [6, 4, 4, 4] },
+        row({ rtl: false, gap: 2, al: 'e', jc: 'c', anim: 'pop' }, me ? colN({ w: W, h: Hh + 4 },
+          colN({ abs: [24, null, null, 0], w: W, h: 84, r: 42, bg: alpha(L.accent, L.dark ? 0.12 : 0.1) }),
+          img(me, W, Hh)) : null, home),
+        tx(o.title, 22, L.text, { wt: 900, ta: 'c' }),
+        tx(o.body, 15, L.muted, { ta: 'c', lh: 22 }),
+        colN({ gap: 4, p: [6, 0, 0, 0] },
+          bigBtn(L, o.yes, tp.on(() => { haptic(8); close(); o.onYes(); })),
+          colN({ minH: 48, al: 'c', jc: 'c', tap: tp.on(() => { haptic(6); close(); }), label: o.no },
+            tx(o.no.toUpperCase(), 15, L.accent, { wt: 900, ls: 0.6, ta: 'c' }))));
+    });
+  })();
+}
+const WHITE_S = '#ffffffff';
+
+/** The Fajr chest's sheet (ui/fajrChest.ts): found (locked, two answers) or open (ready). Duolingo's Night Owl sheet:
+ *  the chest large, a bold line, one sentence with the times, a bright button and a quiet text button under it. */
+export function openFajrChestNative(o: { state: 'locked' | 'ready'; light: number; title: string; body: string; yes: string; no: string; onYes: () => void; onNo?: () => void }) {
+  void (async () => {
+    const { chest, chestTier } = await import('../../ui/chest');
+    const Z = 132;
+    const art = await drawn(`fajr-chest2:${chestTier(o.light)}:${o.state}`, () => { const e = chest(o.light, o.state, ''); e.querySelectorAll('.ck-aura, .ck-amt').forEach((a) => a.remove()); e.style.width = e.style.height = `${Z}px`; return e; }, Z, Z).catch(() => '');
+    const moon = await iconArt('crescent', 18, '#ffffffff');
+    let answered = false;
+    nativeSheet(async (tp, L, close) => colN({ gap: 12, p: [6, 4, 4, 4] },
+      art ? colN({ w: Z, h: Z, self: 'c', anim: o.state === 'ready' ? 'bob' : 'pop' }, img(art, Z, Z),
+        colN({ abs: [2, -6, null, null], w: 34, h: 34, r: 17, bg: L.accent, bd: [3, L.card], al: 'c', jc: 'c' }, img(moon, 18))) : null,
+      tx(o.title, 22, L.text, { wt: 900, ta: 'c' }),
+      tx(o.body, 15, L.muted, { ta: 'c', lh: 22 }),
+      row({ self: 'c', gap: 6, al: 'c', jc: 'c', p: [2, 12, 2, 12], r: 999, bg: alpha(L.accent, 0.14) }, tx(`+${o.light} ✦`, 15, L.accent, { wt: 900 })),
+      colN({ gap: 4, p: [6, 0, 0, 0] },
+        bigBtn(L, o.yes, tp.on(() => { haptic(8); answered = true; close(); o.onYes(); })),
+        colN({ minH: 48, al: 'c', jc: 'c', tap: tp.on(() => { haptic(6); answered = true; close(); o.onNo?.(); }), label: o.no },
+          tx(o.no.toUpperCase(), 15, L.accent, { wt: 900, ls: 0.6, ta: 'c' })))),
+      () => { if (!answered) o.onNo?.(); });
   })();
 }
 

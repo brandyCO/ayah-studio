@@ -242,7 +242,7 @@ public class StreakWidget extends AppWidgetProvider {
             v.setImageViewBitmap(R.id.st_bg, WidgetArt.background(c, pal, sz[0], sz[1]));
             v.setImageViewBitmap(R.id.st_flame, flame);
             v.setTextViewText(R.id.st_days, String.valueOf(days));
-            v.setTextViewText(R.id.st_label, WidgetStore.str(data, "dayStreak", "day streak"));
+            v.setTextViewText(R.id.st_label, WidgetStore.plural(data, "dayStreak", days, "day streak"));
             v.setTextColor(R.id.st_label, pal.hi);
             v.setTextViewText(R.id.st_status, status);
             if (best > 0) {

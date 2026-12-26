@@ -18,6 +18,7 @@ import { haptic, toast } from '../../ui/dom';
 import { pageLast, pageSeconds, stats, weekOf, type Period, type Stats } from '../../data/journey';
 import { badgeDone, badgeStates, type BadgeState } from '../../data/badges';
 import { badgeGoal, badgeName, tierName } from '../../i18n/badges';
+import { dyt } from '../../i18n/daily';
 import { BADGE_LIGHT } from '../../data/goals';
 import { claimBadgeMoment } from '../../data/goalActions';
 import { awardImg, overShape, shapePic } from './awardPic';
@@ -242,7 +243,14 @@ async function badgeBits(tp: Taps, L: Look) {
   const tapB = (b: BadgeState) => tp.on(() => {
     if (b.earned && !badgeDone(b.def.id)) { void claimBadgeMoment(b.def); return; }
     haptic(6);
-    toast(b.earned ? `${badgeName(b.def)}${SEP()}${t('bd.earned', { date: new Intl.DateTimeFormat(locale(), { dateStyle: 'medium' }).format(parse(b.earned)) })}` : `${badgeName(b.def)}${SEP()}${badgeGoal(b.def)}`);
+    // An earned badge opens its own sheet with Share (the badge share card); one still to earn says what it takes.
+    if (b.earned) {
+      const when = t('bd.earned', { date: new Intl.DateTimeFormat(locale(), { dateStyle: 'medium' }).format(parse(b.earned)) });
+      void import('./dialogs').then((m) => m.openBadgeNative({ def: b.def, tier: b.def.tier, icon: b.def.icon, name: badgeName(b.def), goal: badgeGoal(b.def), when,
+        share: dyt('dy.share'), close: t('common.close'), onShare: () => void import('../../ui/badgeShare').then((x) => x.shareBadge(b.def, b.earned)) }));
+      return;
+    }
+    toast(`${badgeName(b.def)}${SEP()}${badgeGoal(b.def)}`);
   });
   // One row each only when one waits (two or more share the strip below): their pictures are drawn only then.
   const claimRows = waiting.length >= 2 ? [] : await Promise.all(waiting.map(async (b) => row({ k: `cl:${b.def.id}`, gap: 12, p: [12, 14, 12, 14], r: 20, tap: tapB(b), label: badgeName(b.def),

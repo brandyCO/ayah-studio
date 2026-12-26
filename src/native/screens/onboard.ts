@@ -19,13 +19,17 @@ import '../../ui/hifzToday.css';
 import { surahName } from '../../i18n';
 import { lt } from '../../i18n/learn';
 
-export interface ObOpt { id: string; title: string; sub?: string; ic?: string; num?: string; hue: string; on: boolean }
+export interface ObOpt { id: string; title: string; sub?: string; tag?: string; ic?: string; num?: string; hue: string; on: boolean }
 /** What one step shows: from ui/onboard.ts. */
 export interface ObView {
   s: string; i: number; n: number; back: boolean; skip: boolean; line: string; hint?: string; opts: ObOpt[];
   go: string; goOff: boolean; ask: boolean; flame?: boolean; safe?: string; hifz?: HifzGoalModel | null; gifts?: boolean;
   /** "How old is the learner?": a number picker (− the number +, quick numbers under it); picks are `n:-1`, `n:+1`, `n:{age}` */
   age?: { n: number | null; quick: number[]; label: string; less: string; more: string };
+  /** The reminders step: a sample note as the phone will show it, so the ask shows what it gives */
+  note?: { app: string; when: string; title: string; body: string };
+  /** a quiet text button under the main one ("Not now"); it runs `skip` */
+  later?: string;
 }
 export interface ObCtx {
   code: string; view(): ObView; pick(id: string): void; next(): void; back(): void; skip(): void; gifts(): void;
@@ -56,6 +60,7 @@ export function mountOnboard(d: HTMLDialogElement, ctx: ObCtx) {
       drawn(`ob-back:${backC}`, () => { const e = icon('back', 24); e.style.color = '#' + backC.slice(3); return e; }, 24, 24),
       ...v.opts.map((o) => (o.ic ? drawn(`ob-ic:${o.ic}`, () => white(icon(o.ic!, 24)), 24, 24) : Promise.resolve('')))]);
     const flameK = v.flame ? await drawn('ob-flame:110', () => flame(1, 76, true), 110, 110) : '';
+    const bellK = v.note ? await drawn('ob-bell', () => white(icon('bell', 16)), 16, 16) : '';
 
     const top = row({ p: [sf.t + 12, 16, 8, 16], gap: 12, al: 'c' },
       colN({ w: 40, h: 40, jc: 'c', al: 'c', op: v.back ? 1 : 0, tap: v.back ? tp.on(() => { haptic(8); slide = -1; ctx.back(); }) : undefined, label: fe('ob.back') }, img(backK, 24)),
@@ -87,11 +92,23 @@ export function mountOnboard(d: HTMLDialogElement, ctx: ObCtx) {
     const bub = colN({ ...bB, self: v.ask ? undefined : 'c', w: bw },
       tx(v.line, sayT.z!, sayT.c ?? L.text, { wt: sayT.wt, lh: sayT.lh, ta: v.ask ? 's' : 'c', w: tw, self: tw ? 'c' : undefined }), tail);
     const bubble = v.ask ? colN({ grow: 1, p: [0, 0, 44, 0] }, bub) : bub;
+    let noteCard: N | null = null;
+    if (v.note) {
+      // A notification as the phone shows it (light card, small app line, bold title, one line), tilted in like it just
+      // arrived. Its words are a real reminder of ours, never a promise we do not keep.
+      const nb = L.dark ? mix(WHITE, L.card, 0.06) : WHITE;
+      noteCard = (row({ self: 'c', w: Math.min(W - 48, 360), p: [12, 14, 12, 14], r: 18, bg: nb, bd: [1, L.line], gap: 12, al: 's', anim: 'up_in' },
+        colN({ w: 32, h: 32, r: 9, bg: accent, al: 'c', jc: 'c' }, img(bellK, 16)),
+        colN({ grow: 1, gap: 2 },
+          tx(`${v.note.app} · ${v.note.when}`, 12, L.muted, { wt: 700 }),
+          tx(v.note.title, 15, L.text, { wt: 900 }),
+          tx(v.note.body, 14, L.text, { lh: 19 }))));
+    }
     const me = tp.actor('ob', ctx.code, cw, ch);
     const talk = v.ask
       ? row({ gap: 6, al: 'e', p: [8, 0, 4, 0] }, me, bubble) // .ob-talk.ask: gap 6px, padding 8px 0 4px
       // .ob-talk: the bubble and the character centred in the room the page has (flex 1, gap 22, 4vh under it)
-      : colN({ al: 'c', jc: 'c', gap: 22, p: [0, 0, Math.round(H * 0.04), 0], minH: TALK_H() }, bubble, me, flameK ? img(flameK, 110) : null);
+      : colN({ al: 'c', jc: 'c', gap: noteCard ? 14 : 22, p: [0, 0, noteCard ? 0 : Math.round(H * 0.04), 0], minH: TALK_H() }, bubble, me, flameK ? img(flameK, 110) : null, noteCard);
 
     const LI = [...PG, 'ob-list'];
     const opt = (o: ObOpt, k: string | undefined): N => {
@@ -101,11 +118,12 @@ export function mountOnboard(d: HTMLDialogElement, ctx: ObCtx) {
       return row({ ...oB, al: 'c', minH: 64, tap: tp.on(() => { haptic(8); ctx.pick(o.id); }), label: o.title },
         colN({ ...icB, w: 46, h: 46, jc: 'c', al: 'c', bg: o.hue }, k ? img(k, 24) : tx(o.num ?? '', o.num && o.num.length > 2 ? icT.z! - 2 : icT.z!, icT.c ?? WHITE, { wt: icT.wt })),
         colN({ grow: 1, gap: 3 }, tx(o.title, tT.z!, tT.c ?? L.text, { wt: tT.wt }), o.sub ? tx(o.sub, sT.z!, sT.c ?? L.muted, { lh: sT.lh }) : null),
+        o.tag ? tx(o.tag, sT.z!, o.on ? o.hue : L.muted, { wt: 800 }) : null, // the goal's name on the right, like Duolingo's "Casual"
         colN({ ...tick, w: 26, h: 26, jc: 'c', al: 'c' }, o.on ? tx('✓', 14, WHITE, { wt: 900 }) : null));
     };
 
     const below: N[] = [];
-    function TALK_H() { return v.hint || v.opts.length || v.hifz || v.age ? undefined : Math.max(0, H - (sf.t + 12 + 40 + 8) - (12 + 56 + 5 + 16 + sf.b) - 8 - 24 - (v.gifts ? 14 + 60 : 0) - (v.safe ? 14 + 44 : 0)); } // the body's own padding (8 + 16) and a little room: never taller than the screen, so it never scrolls
+    function TALK_H() { return v.hint || v.opts.length || v.hifz || v.age ? undefined : Math.max(0, H - (sf.t + 12 + 40 + 8) - (12 + 56 + 5 + 16 + sf.b) - 8 - 24 - (v.gifts ? 14 + 60 : 0) - (v.safe ? 14 + 44 : 0) - (v.later ? 56 : 0)); } // the body's own padding (8 + 16) and a little room: never taller than the screen, so it never scrolls
     const hT = cssText('p:ob-hint', PG);
     if (v.hint) below.push(tx(v.hint, hT.z!, hT.c ?? L.muted, { wt: hT.wt, lh: hT.lh }));
     if (v.opts.length) below.push(colN({ gap: 10 }, ...v.opts.map((o, k) => opt(o, icK[k] || undefined))));
@@ -143,7 +161,9 @@ export function mountOnboard(d: HTMLDialogElement, ctx: ObCtx) {
       ftLine ? colN({ h: 2, bg: ftLine, abs: [0, 0, null, 0] }) : null,
       row({ ...goB, g: v.goOff ? undefined : goB.g, bg: v.goOff ? gray(goBg) : goBg, edge: v.goOff ? [goEdge[0], gray(goEdge[1])] : goEdge, op: v.goOff ? 0.45 : undefined, minH: 56, jc: 'c', al: 'c',
         tap: v.goOff ? undefined : tp.on(() => { haptic(12); slide = 1; ctx.next(); }), label: v.go },
-      tx(v.go.toUpperCase(), goT.z!, goT.c ?? WHITE, { wt: goT.wt, ls: goT.ls, ta: 'c' })));
+      tx(v.go.toUpperCase(), goT.z!, goT.c ?? WHITE, { wt: goT.wt, ls: goT.ls, ta: 'c' })),
+      v.later ? colN({ minH: 48, al: 'c', jc: 'c', p: [8, 0, 0, 0], tap: tp.on(() => { haptic(8); slide = 1; ctx.skip(); }), label: v.later },
+        tx(v.later.toUpperCase(), goT.z!, accent, { wt: goT.wt, ls: goT.ls, ta: 'c' })) : null);
 
     const moved = lastS !== '' && lastS !== v.s;
     const s = slide;

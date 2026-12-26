@@ -10,7 +10,7 @@ import '../../ui/news.css';
 import { avDrawn, avImg, backBar, meCard, mix, Taps, alpha, card, chip, drawn, iconArt, iconBtn, imageArt, img, look, surface, drawnLater, svgArt, topBar, tx, signInHero, type Built, type Look } from './base';
 import {
   answerFriend, cheerFeat, claimInvite, featsFeed, featsNear, followPlayer, friendInvite, friendInviteLink, markFollowersSeen,
-  myFlag, myFollows, myFriends, myInvites, newFollowers, setFlag, type Feats, type Follows, type Friends, type Invites,
+  myFlag, myFollows, myFriends, myInvites, newFollowers, nudgedToday, sendNudge, setFlag, type Feats, type Follows, type Friends, type Invites,
   type NearFeat, type Row,
 } from '../../together/ranks';
 import { account, onAccount } from '../../cloud/auth';
@@ -21,7 +21,7 @@ import { ft } from '../../i18n/friends';
 import { nwt } from '../../i18n/news';
 import { rt } from '../../i18n/ranks';
 import { dyt } from '../../i18n/daily';
-import { t } from '../../i18n';
+import { errMsg, t } from '../../i18n';
 import '../../i18n/late'; // the English strings outside the first page
 import { haptic, toast } from '../../ui/dom';
 
@@ -125,7 +125,7 @@ export function mount(root: HTMLElement): () => void {
       const fl = await Promise.all(([0, 1, 2] as const).map((tier) => drawnLater(`nflame:${tier}`, () => flame(tier, 16, true) as HTMLElement, 18, 18)));
       const big = await Promise.all(([0, 1, 2] as const).map((tier) => drawnLater(`nflame96:${tier}`, () => flame(tier, 80, true) as HTMLElement, 84, 92)));
       const chL = fx ? (await import('../../i18n/challenges')).clt('cl.challenge') : '⚔';
-      const swK = await iconArt('swords', 18, L.text);
+      const swK = await iconArt('swords', 18, L.text), bellK = await iconArt('bell', 18, L.ink);
       const me = myFigureCode();
       const { figureSvg, parse } = await import('../../ui/figure');
       const still = (code: string) => drawnLater(`nwfig:${code}`, () => { const e = document.createElement('span'); e.style.cssText = 'display:block;width:58px;height:76px'; const g = parse(code); e.innerHTML = g ? figureSvg(g, { still: true }) : ''; (e.firstElementChild as HTMLElement | null)?.setAttribute('style', 'width:100%;height:100%;display:block'); return e; }, 58, 76);
@@ -152,10 +152,15 @@ export function mount(root: HTMLElement): () => void {
               f.live ? row({ gap: 5, al: 'c' }, colN({ w: 8, h: 8, r: 4, bg: '#ff2fb344' }), tx(ft(f.live === 'listen' ? 'fn.listening' : 'fn.reading'), 12, '#ff2fb344', { wt: 800 })) : null,
               row({ gap: 3, al: 'c' }, fixed(fl[on ? 2 : f.streak ? 1 : 0], 18, 18), tx(f.streak ? ft('fr.streak', { n: f.streak }) : ft('fr.streak0'), 15, n1, { wt: 800 })),
               tx(state, 13, L.muted, { wt: 400 }))),
-          row({ abs: [null, 12, 12, null], fit: true }, chip(L, chL, tp.on(() => fx?.challenge(f.pid, name, () => void refresh())), false, { p: [4, 14, 4, 14], minH: 34 }, swK)));
+          // Nudge (Duolingo's, our way): only while the friend has not earned XP today; once a day, then "Nudged".
+          row({ abs: [null, 12, 12, null], fit: true, gap: 8 },
+            f.themToday ? null : nudgedToday(f.pid ?? '')
+              ? chip(L, '✓ ' + ft('fr.nudgedChip'), tp.on(() => haptic(4)), false, { p: [4, 14, 4, 14], minH: 34, op: 0.7 })
+              : chip(L, ft('fr.nudge'), tp.on(() => { haptic(10); void sendNudge(f.pid ?? '').then(() => { toast(ft('fr.nudgeSent', { name })); void refresh(); }).catch((e) => toast(errMsg(e))); }), true, { p: [4, 14, 4, 14], minH: 34 }, bellK),
+            chip(L, chL, tp.on(() => fx?.challenge(f.pid, name, () => void refresh())), false, { p: [4, 14, 4, 14], minH: 34 }, swK)));
       }));
       kids.push(colN({ gap: 10, k: 'friends' }, tx(nwt('nw.friends'), tok('fs-h2', 'n') || 20, L.text, { wt: 900 }), ...cards));
-    } else kids.push(tx(ft('fr.empty'), 14, L.muted, { wt: 600 }));
+    } else kids.push(await (await import('./emptyNote')).emptyNote(tp, L, { k: 'fr-empty', line: ft('fr.empty'), icon: 'users' }));
     // —— the feed ——
     kids.push(...await feed(tp, L, d));
     // —— people you follow ——
