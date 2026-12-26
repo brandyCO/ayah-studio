@@ -148,7 +148,11 @@ const beats: Move[] = [
   { at: T.coil, in: 0.26, feel: 'soft', to: COIL },
   // (he goes to it: a step, and all his weight over that foot)
   ...step(0, T.show - 0.05, -20, { in: 0.24, lift: 15, flat: 26 }), { at: T.show, in: 0.25, feel: 'pop', to: SHOW },
-  { at: T.sniff, in: 0.3, feel: 'soft', to: SNIFF },
+  // (its head goes round, away from the leaves; he follows it round with them, his chest turned after it)
+  ...step(1, O + 2.08, -4, { in: 0.22, lift: 12, strike: 5 }), { at: O + 2.06, in: 0.26, feel: 'pop', lag: { hy: -0.06, hr: -0.05 }, to: { hy: 26, hp: 6, hr: 12, hx: 6, lid: 0.7, ears: -0.3, pout: 0.6, px: -8, py: -8, roll: 6, bend: 5, bend2: 6, twist: 16, tall: 1.07, a0: 176, u0: 60, b0: 196, f0: 54, w0: 10, a1: 40, b1: 70, w1: -20, heel0: 30, heel1: 0, brow: 0.9, wide: 0.1, cheek: 0.2 } },
+  // (he wiggles them, and leans back to see if it works; it looks, after all)
+  { at: T.sniff - 0.08, in: 0.12, feel: 'soft', to: { w0: 34, hy: 10, lid: 0.4, ears: 0.3, pout: 0 } }, { at: T.sniff + 0.06, in: 0.1, feel: 'soft', to: { w0: -18 } },
+  { at: T.sniff + 0.18, in: 0.3, feel: 'soft', to: { ...SNIFF, px: 12, py: 6, roll: 10, bend: 8, bend2: 6, twist: -4, tall: 0.97, a0: 200, b0: 214, w0: 26, a1: 10, b1: 6, heel0: 0, brow: 0.6, cheek: 0.5 } }, { at: T.sniff + 0.42, in: 0.1, feel: 'soft', to: { w0: -6 } },
   { at: T.dip, in: 0.14, feel: 'soft', to: { hy: -8, hp: -14, hr: -16, hh: 6, lid: 0.55 } },
   { at: T.no, in: 0.2, feel: 'pop', to: SNUB, lag: leads(0, 0.06, 0.1) },
   { at: T.catch, in: 0.24, feel: 'pop', to: CATCH },
@@ -158,6 +162,10 @@ const beats: Move[] = [
   { at: T.sigh, in: 0.34, feel: 'soft', to: { tall: 0.93, s0: 9, s1: 9, hh: 15, hp: -8, hr: 15, py: 7, faceY: 2, a0: 127, b0: 170, a1: 27, b1: 72 } },
   { at: T.peek, in: 0.2, feel: 'soft', to: PEEK },
   { at: T.see, in: 0.16, feel: 'soft', to: { py: 8, tall: 0.97, bend: -5, bend2: -6, hh: 6, hp: 3, hr: 5, faceY: 0, brow: 1, s0: 3, s1: 3, a0: 138, b0: 160, w0: -34, a1: 24, b1: 64 } },
+  // (and while he waits: he smells the leaves himself, his weight over on the other foot, a look up at it)
+  { at: O + 6.92, in: 0.24, feel: 'soft', to: { px: 9, py: 4, roll: 6, bend: 4, hy: -10, hp: -10, hr: 6, a0: 178, u0: 50, b0: 268, f0: 42, w0: -56, lid: 0.8, heel1: 26, brow: 0.2, cheek: 0.6 } },
+  { at: O + 7.2, in: 0.14, feel: 'pop', to: { hy: 14, hp: 8, hr: -4, lid: 0.15, ears: 0.4, brow: 0.8 } },
+  { at: O + 7.32, in: 0.26, feel: 'soft', to: 'rest' },
   ...step(0, T.again - 0.06, 0, { in: 0.22, lift: 14, strike: 6 }), ...step(1, T.again + 0.1, 0, { in: 0.2, lift: 9, strike: 4 }), { at: T.again, in: 0.27, feel: 'pop', to: 'rest', lag: { x0: -0.1, y0: -0.1, heel0: -0.1, x1: -0.1, y1: -0.1, heel1: -0.1, hy: 0.1, hp: 0.1, hr: 0.08, lid: 0.12, ears: 0.12, pin1: 0.05 } },
 ];
 
