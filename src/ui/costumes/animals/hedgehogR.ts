@@ -30,15 +30,15 @@ const BACK = new Egg([0, 96, -34], [70, 92, 58]);
 const CROWN = new Egg([0, -58, -26], [74, 62, 74]);
 /** One quilted point: a fat soft teardrop from its foot on the egg out to a round tip, a stitched seam down the middle. */
 function spike(e: Egg, d: P3, len: number, w: number, v: View, sweep: P3): [number, string] {
-  const foot = e.pt(d, 0.9), tipDir = d.map((x, i) => x / (Math.hypot(...d) || 1) + sweep[i]) as P3, n = Math.hypot(...tipDir) || 1;
+  const foot = e.pt(d, 0.76), tipDir = d.map((x, i) => x / (Math.hypot(...d) || 1) + sweep[i]) as P3, n = Math.hypot(...tipDir) || 1;
   const tip: P3 = [foot[0] + (tipDir[0] / n) * len, foot[1] + (tipDir[1] / n) * len, foot[2] + (tipDir[2] / n) * len];
   const [fx, fy] = v.at(foot), [tx, ty] = v.at(tip), dx = tx - fx, dy = ty - fy, l = Math.hypot(dx, dy) || 1, px = (-dy / l) * w, py = (dx / l) * w;
   const lit = (dx * -0.6 + dy * -0.8) < 0 ? 1 : -1, bend = (px > 0 ? 1 : -1) * 0.5, P = (u: number, s: number): P2 => [fx + dx * u + px * (s + bend * u * u), fy + dy * u + py * (s + bend * u * u)];
-  const out = poly(soften([P(-0.05, 1.05), P(0.4, 1.02), P(0.78, 0.6), P(1.04, 0.08), P(1.04, -0.08), P(0.78, -0.6), P(0.4, -1.02), P(-0.05, -1.05)], 5));
+  const out = poly(soften([P(-0.14, 0), P(-0.06, 0.8), P(0.1, 1.05), P(0.4, 1.02), P(0.78, 0.6), P(1.04, 0.08), P(1.04, -0.08), P(0.78, -0.6), P(0.4, -1.02), P(0.1, -1.05), P(-0.06, -0.8)], 5));
   const half = poly(soften([P(0, lit * 0.92), P(0.4, lit * 0.9), P(0.76, lit * 0.52), P(0.98, 0), P(0.4, 0), P(0, 0)], 4));
   const tipD = poly(soften([P(0.7, 0.42), P(1.0, 0.07), P(1.0, -0.07), P(0.7, -0.42), P(0.64, 0)], 3));
   const seam = `<path d="M${P(0.08, 0).map((q) => q.toFixed(1)).join(',')} L${P(0.66, 0).map((q) => q.toFixed(1)).join(',')}" stroke="${DARKS}" stroke-width="2.2" stroke-dasharray="3.5 3" stroke-linecap="round" fill="none" opacity=".75"/>`;
-  return [v.z(foot) + v.z(tip) * 0.2, fill(out, INK) + fill(poly(soften([P(0, 0.9), P(0.4, 0.88), P(0.76, 0.5), P(0.97, 0), P(0.76, -0.5), P(0.4, -0.88), P(0, -0.9)], 4)), SPINE.c) + fill(half, SPINE.hi!) + fill(tipD, TIP) + seam];
+  return [v.z(foot) + v.z(tip) * 0.2, fill(out, INK) + fill(poly(soften([P(-0.1, 0), P(-0.02, 0.72), P(0.12, 0.92), P(0.4, 0.88), P(0.76, 0.5), P(0.97, 0), P(0.76, -0.5), P(0.4, -0.88), P(0.12, -0.92), P(-0.02, -0.72)], 4)), SPINE.c) + fill(half, SPINE.hi!) + fill(tipD, TIP) + seam];
 }
 /** A coat of spikes on an egg: rows from `lat0` to `lat1` (-1 top .. 1 bottom), only the back half (z behind `cut`). */
 function coat(e: Egg, v: View, rows: number, lat0: number, lat1: number, len: number, w: number, sweep: P3, back = 0.1): string {
@@ -130,7 +130,7 @@ function crownArt(v: View, mode = 0): string {
       const c = Math.sqrt(1 - lat * lat), d: P3 = [c * Math.sin(t), lat, c * Math.cos(t)], [rx, ry] = v.at([CROWN.o[0] + CROWN.r[0] * d[0] * 0.92, CROWN.o[1] + CROWN.r[1] * d[1] * 0.92, CROWN.o[2] + CROWN.r[2] * d[2] * 0.92]);
       const r = Math.atan2(ry - hy, rx - hx), a = r + Math.PI / 2 - 0.25;
       // (the last one, low at the back, springs up again: it stands straight out from the hood, a little long)
-      if (mode === 3 && t > 2) return [rx, cone2(rx - Math.cos(r) * 6, ry - Math.sin(r) * 6, r - 0.15, 52, 20)] as [number, string];
+      if (mode === 3 && t > 2) return [rx, cone2(rx - Math.cos(r) * 20, ry - Math.sin(r) * 20, r - 0.15, 66, 20)] as [number, string];
       return [rx, cone2(rx, ry, a, len, w)] as [number, string]; });
     return coat(CROWN, v, 6, -0.9, 0.4, 34, 12, [0, 0.5, -1.7], -0.3) + (mode === 3 ? list[list.length - 1][1] : '');
   }
@@ -243,9 +243,11 @@ const MID: Pose = reach(FRAME, { ...Z, roll: -10, bend: 2, px: -40, tall: 1.0, h
 const STOW: Pose = reach(FRAME, { ...Z, roll: 12, px: -6, tall: 1.06, hp: 6, hy: -6, x0: -34, x1: 22, a0: 55, b0: 330, u0: 52, f0: 5, w0: 0 }, [undefined, { at: [34, 120], z: -96, on: 'world' }]);
 /** 4 Leans to the lens: trunk bent far forward but above horizontal, one leg out behind, head lifted so the eye meets the glass, the beard hanging. */
 /** The punchline: he falls back laughing, the print held out at arm's length; then doubles over. */
-const LAUGH1: Pose = reach(FRAME, { ...Z, roll: -16, bend: -0.12, px: -14, py: 2, tall: 1.08, hp: 4, hy: -40, hr: -6, x0: -58, x1: 18, heel1: 1 }, [{ at: [-112, 196], z: 70, on: 'world' }, { at: [74, 118], z: 20, on: 'world' }]);
-const LAUGH2: Pose = reach(FRAME, { ...Z, roll: -26, bend: -0.2, px: -22, py: 6, tall: 1.04, hp: 6, hy: -46, hr: -8, x0: -60, x1: 16, heel1: 1 }, [{ at: [-116, 204], z: 70, on: 'world' }, { at: [60, 124], z: 30, on: 'world' }]);
-for (const L of [LAUGH1, LAUGH2]) if ((L.b0 ?? 0) > 300) L.b0 = (L.b0 ?? 0) - 360;
+const LAUGH1: Pose = reach(FRAME, { ...Z, roll: 10, bend: -0.1, px: 0, py: -6, tall: 1.12, hp: 4, hy: -30, hr: 22, x0: -54, x1: 22, heel0: 1 }, [{ at: [-104, 128], z: 70, on: 'world' }, { at: [70, 104], z: 30, on: 'world' }]);
+const LAUGH2: Pose = reach(FRAME, { ...Z, roll: 14, bend: -0.14, px: 4, py: 2, tall: 1.06, hp: 6, hy: -36, hr: 28, x0: -54, x1: 22, heel0: 1 }, [{ at: [-100, 134], z: 70, on: 'world' }, { at: [66, 112], z: 30, on: 'world' }]);
+const GRIN: Pose = reach(FRAME, { ...Z, roll: -14, px: -24, bend: 0.1, tall: 1.12, py: -8, hp: 10, hy: 4, hr: -6, x0: -40, x1: 16, heel1: 1 }, [{ at: [-26, 100], z: 108, on: 'world' }, { at: [92, 114], z: 10, on: 'world' }]);
+for (const L of [LAUGH1, LAUGH2, GRIN]) if ((L.b0 ?? 0) > 300) L.b0 = (L.b0 ?? 0) - 360;
+for (const L of [LAUGH1, LAUGH2]) if ((L.b1 ?? 0) > 150) L.b1 = (L.b1 ?? 0) - 360;
 const LEAN: Pose = reach(FRAME, { ...Z, roll: -44, bend: -0.2, px: -62, py: 10, tall: 1.0, hp: 20, hy: -36, hr: 4, x0: -60, x1: 44, y1: -10, heel1: 1, a0: 55, b0: 330, u0: 52, f0: 5, w0: 0 }, [undefined, { at: [-30, 66], z: -100, on: 'world' }]);
 // the film (14.4 s): out of the ball (shoes first, he rises, face last), proud; the camera tilts its head, he lifts his chin;
 // FLASH, a ball, it falls, bounces twice, wobbles, sits; its round eyes look right, left, at the camera; he unrolls slowly,
@@ -265,7 +267,9 @@ const rise = (at: number, to: Pose, wbv: number): Move[] => [
 const beats: Move[] = [
   { at: 0, in: 0.01, feel: 'snap', to: { ...CUR, ct: 0 } },
   ...rise(T.pop, PROUD, 1),
-  { at: T.tilt, in: 0.35, feel: 'soft', to: { ct: 30 } },
+  { at: T.pop + 0.62, in: 0.3, feel: 'soft', to: { ...GRIN, bh: 1, wbv: 1 } },
+  { at: T.pop + 0.98, in: 0.14, feel: 'soft', to: { hr: 4, py: -12 } },
+  { at: T.tilt, in: 0.35, feel: 'soft', to: { ct: 30, ...PROUD, hr: 16, bh: 1, wbv: 1 } },
   { at: T.chin, in: 0.4, feel: 'soft', to: { ...CHIN } },
   { at: T.f1, in: 0.01, feel: 'snap', to: { ...CUR, ct: 0 } },
   ...rise(T.unroll, OFF, 0),
@@ -285,9 +289,11 @@ const beats: Move[] = [
   { at: T.take, in: 0.18, feel: 'soft', to: { ...TAKE, bh: 0 } },
   { at: T.mid, in: 0.24, feel: 'soft', to: { ...MID, bh: 0 } },
   { at: T.look - 0.08, in: 0.32, feel: 'soft', to: { ...LOOK, bh: 0 } },
-  { at: T.look + 0.88, in: 0.26, feel: 'pop', to: { ...LAUGH1, bh: 0 } },
-  { at: T.look + 1.18, in: 0.3, feel: 'soft', to: { ...LAUGH2, bh: 0 } },
-  { at: T.look + 1.5, in: 0.22, feel: 'soft', to: { ...LAUGH1, bh: 0 } },
+  { at: T.look + 0.42, in: 0.24, feel: 'pop', to: { ...LAUGH1, bh: 0 } },
+  { at: T.look + 0.7, in: 0.16, feel: 'soft', to: { ...LAUGH2, bh: 0 } },
+  { at: T.look + 0.9, in: 0.16, feel: 'soft', to: { ...LAUGH1, bh: 0 } },
+  { at: T.look + 1.1, in: 0.16, feel: 'soft', to: { ...LAUGH2, bh: 0 } },
+  { at: T.look + 1.3, in: 0.16, feel: 'soft', to: { ...LAUGH1, bh: 0 } },
   { at: T.nod - 0.2, in: 0.2, feel: 'soft', to: { ...LOOK, bh: 0 } },
   { at: T.nod, in: 0.14, feel: 'soft', to: { hy: (LOOK.hy ?? 0) + 11 } },
   { at: T.nod + 0.24, in: 0.18, feel: 'soft', to: { hy: LOOK.hy ?? 0 } },
@@ -389,7 +395,7 @@ export const hedgehogR: Costume = {
     const [well, face, hood] = HOOD.pieces(f, v, {});
     void tube; void cone; const snoutP = { name: 'snout', on: 'head', svg: mass([nose.outline(v)], { c: '#2A1810', sh: '#000000', op: 0.4, hi: '#6A4A3A' }, { dx: -2, dy: -2, inner: fill(poly(oval(v.at(nose.o)[0] - 2.5, v.at(nose.o)[1] - 2.5, 2.2, 1.6, 10)), '#FFFFFF', ' fill-opacity=".7"') }), deep: deepEgg([0, -68, 76], [20, 18, 20], v), cell: 8 };
     // (on end after the second flash: every hair stands straight out from the chin, the beard fans wide, then sinks slowly)
-    const beardP = { name: 'bigBeard', on: 'head', svg: beardArt(v, s), cell: 6, box: [-160, -60, 320, 260] as [number, number, number, number], fade: 'bdn', morph: [{ by: 'bup', d: (_p: V3, x: number, y: number): V3 => [x * 0.16, -Math.max(0, y - 30) * 0.2, 0] }, { by: 'bdr', d: (_p: V3, x: number, y: number): V3 => [-x * 0.14, Math.max(0, y - 30) * 0.16, 0] }] };
+    const beardP = { name: 'bigBeard', on: 'head', svg: beardArt(v, s), cell: 6, box: [-160, -60, 320, 260] as [number, number, number, number], fade: 'bdn', morph: [{ by: 'bup', d: (_p: V3, x: number, y: number): V3 => [x * 0.12, Math.max(0, y - 22) * 0.34, 0] }, { by: 'bdr', d: (_p: V3, x: number, y: number): V3 => [-x * 0.14, Math.max(0, y - 30) * 0.16, 0] }] };
     const locks = LOCKS.map((_, i) => ({ name: `lock${i}`, on: 'head', svg: lockArt(v, i), cell: 5, fade: 'blk', morph: [{ by: `lf${i}`, d: lockFall(v, i) }] }));
     const earsP = { name: 'ears', on: 'head', svg: ears.sort((a, b) => a[0] - b[0]).map((q) => q[1]).join(''), cell: 10 };
     const eyes: [number, ReturnType<typeof hoodEye>][] = [[z([-40, 0, 58]), hoodEye(EYE, 0, v, k, s)], [z([40, 0, 58]), hoodEye(EYE, 1, v, k, s)]];
@@ -404,7 +410,7 @@ export const hedgehogR: Costume = {
     const brow2 = { name: 'wbrow2', svg: fill(poly(oval(-12, -1, 11, 4.4, 20)), skc) + `<path d="M-23,-6 Q-13,-14 -2,-9" fill="none" stroke="${INK}" stroke-width="7.6" stroke-linecap="round"/><path d="M-23,-6 Q-13,-14 -2,-9" fill="none" stroke="#FBF8F2" stroke-width="5" stroke-linecap="round"/>`, deep: () => z([0, 0, 120]), on: 'head', cell: 5, fade: 'wb2' };
     const FB = { cell: 12, box: [-120, -190, 240, 140] as [number, number, number, number] }, crownF = { ...crown, ...FB, name: 'crownF', svg: coat(CROWN, v, 4, -0.97, -0.35, 26, 10, [0, -1.3, -0.9], 0.75) };
     const lieF = coat(CROWN, v, 4, -0.97, -0.35, 24, 10, [0, 0.3, -1.8], 0.75), crownLF = { ...crownLie, ...FB, name: 'crownLF', svg: lieF }, crownSF = { ...crownLie, ...FB, name: 'crownSF', svg: lieF, fade: 'cs' };
-    return [crown, crownStage(1, 'cf'), crownLie, crownStage(3, 'cs'), well, face, browsP, brow2, hood, crownF, earsP, beardP, ...locks];
+    return [crown, crownStage(1, 'cf'), crownLie, crownStage(3, 'cs'), well, face, browsP, brow2, hood, earsP, beardP, ...locks];
   },
   play: {
     open: 0.01, loop: LOOP, base: { bh: 0, wbv: 0, lid: 0, ct: 0 }, beats,
@@ -415,9 +421,10 @@ export const hedgehogR: Costume = {
       peer: { xp: 'excited', gaze: [-1, -0.1], act: { mouth: 'part' } },
       shock: { xp: 'wow', gaze: [-0.2, -0.3], act: { mouth: 'gasp' } },
       study: { xp: 'happy', gaze: [-1, 0.1], act: { mouth: 'part' } },
-      laugh: { xp: 'excited', act: { mouth: 'cheer', lids: { l: [0.7, 0.7], r: [0.7, 0.7], arch: -0.35, shut: true } } },
+      grin: { xp: 'excited', gaze: [-0.9, 0], act: { mouth: 'cheer' } },
+      laugh: { xp: 'excited', act: { mouth: 'gasp', lids: { l: [0.7, 0.7], r: [0.7, 0.7], arch: -0.35, shut: true } } },
     },
-    mood: [[0, 'proud'], [T.unroll, 'off'], [T.spring + 0.06, 'side'], [T.back, 'proud'], [T.lean, 'peer'], [T.f2 - 0.05, 'peer/half'], [T.f2, 'shock'], [T.slide - 0.05, 'shock/half'], [T.slide, 'peer'], [T.take, 'study'], [T.look + 0.9, 'study/half'], [T.look + 0.95, 'laugh'], [T.nod + 0.3, 'study'], [T.side, 'proud']],
+    mood: [[0, 'proud'], [T.pop + 0.58, 'proud/half'], [T.pop + 0.62, 'grin'], [T.tilt - 0.04, 'grin/half'], [T.tilt, 'proud'], [T.unroll, 'off'], [T.spring + 0.06, 'side'], [T.back, 'proud'], [T.lean, 'peer'], [T.f2 - 0.05, 'peer/half'], [T.f2, 'shock'], [T.slide - 0.05, 'shock/half'], [T.slide, 'peer'], [T.take, 'study'], [T.look + 0.38, 'study/half'], [T.look + 0.43, 'laugh'], [T.nod + 0.3, 'study'], [T.side, 'proud']],
     hands: [[[0, 'half'], [T.unroll + 0.3, 'fist'], [T.back, 'half'], [T.take, 'flat'], [T.grab, 'half'], [T.side, 'half']], [[0, 'flat'], [T.unroll + 0.3, 'fist'], [T.back, 'flat'], [T.look, 'half'], [T.side, 'flat']]],
     own(q) {
       const { P, F, C } = q, [cx, gy] = spot(F), ca = camAt(F), t = ((q.t % LOOP) + LOOP) % LOOP, B = ballAt(t);
@@ -433,7 +440,7 @@ export const hedgehogR: Costume = {
       const lb = t - T.f2 - 0.03, lk = lb >= 0 && lb < 1.25, fall = (i: number) => ease((lb - 0.4 - i * 0.09) / 0.28);
       Object.assign(q.p, {
         blf: B.on && B.veil ? 1 : 0, bbk: B.on && !B.veil ? 1 : 0, skf: B.veil ? 1 : 0, skl: 0, be: B.be, beo: B.on && B.veil && !B.shut ? 1 : 0, bes: B.on && B.veil && B.shut ? 1 : 0, bsf: B.veil && B.shoes > 0.01 ? 1 : 0, bsi: 1 - B.shoes,
-        fl: flash ? 1 : 0, bh: C.bh > 0.5 ? 1 : 0, blk: lk ? 1 : 0, bdn: lk ? 0 : 1, bup: Math.max(0, Math.min(1, (t - T.look - 0.95) / 0.15)) * Math.max(0, Math.min(1, (T.nod + 0.3 - t) / 0.2)), bdr: Math.max(0, Math.min(1, (t - T.unroll - 0.3) / 0.25)) * Math.max(0, Math.min(1, (T.spring - t) / 0.2)), ...Object.fromEntries(LOCKS.map((_, i) => [`lf${i}`, fall(i)])),
+        fl: flash ? 1 : 0, bh: C.bh > 0.5 ? 1 : 0, blk: lk ? 1 : 0, bdn: lk ? 0 : 1, bup: Math.max(0, Math.min(1, (t - T.look - 0.43) / 0.15)) * Math.max(0, Math.min(1, (T.nod + 0.3 - t) / 0.2)), bdr: Math.max(0, Math.min(1, (t - T.unroll - 0.3) / 0.25)) * Math.max(0, Math.min(1, (T.spring - t) / 0.2)), ...Object.fromEntries(LOCKS.map((_, i) => [`lf${i}`, fall(i)])),
         spb: B.on && B.veil ? 0 : 1, sp: !hid && cr === 0 ? 1 : 0, cf: !hid && cr === 1 ? 1 : 0, cl: !hid && cr === 2 ? 1 : 0, cs: !hid && cr === 3 ? 1 : 0,
         pka: t >= T.slide && t < T.grab ? 1 : 0, pk: t >= T.grab && t < T.side + 0.12 ? 1 : 0,
         wb: 0, wb2: 0,
