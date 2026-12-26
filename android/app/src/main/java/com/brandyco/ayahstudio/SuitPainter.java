@@ -18,13 +18,14 @@ import java.nio.ByteBuffer;
  */
 final class SuitPainter {
     final Suit suit; private final Bitmap[] pics; private final Bitmap[] shades; private final float[] want; private final boolean chip; private boolean opened;
-    private final Paint plain = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG); private final Paint[] tints;
+    private final Paint plain = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG); private final Paint[] tints; private final Paint rimPaint;
 
     /** `chip`: pictures kept by the graphics chip (drawn on the screen); without it plain ones (drawn into a picture file). */
     SuitPainter(Suit s, float px, boolean chip) {
         suit = s; this.chip = chip; pics = new Bitmap[s.picAt.length]; shades = new Bitmap[s.parts.length]; want = new float[pics.length]; tints = new Paint[s.flat == null ? 0 : s.flat.length];
         // (each picture as wide as the widest part showing it is seen, a little more for the stretch of a moving sleeve)
         for (Suit.Part p : s.parts) { float w = p.bw * px * 1.15f; want[p.pic] = Math.max(want[p.pic], w); if (p.other >= 0) want[p.other] = Math.max(want[p.other], w); }
+        rimPaint = new Paint(plain); rimPaint.setColorFilter(new PorterDuffColorFilter(s.rimColour, PorterDuff.Mode.SRC_IN));
         for (int i = 0; i < tints.length; i++) { tints[i] = new Paint(plain); tints[i].setColorFilter(new PorterDuffColorFilter(s.flat[i], PorterDuff.Mode.SRC_IN)); }
         for (int i = 0; i < s.parts.length; i++) { Suit.Part p = s.parts[i]; if (p.shade != null) shades[i] = tinted(p); else pic(p.pic); if (p.other >= 0) pic(p.other); }
     }
@@ -61,10 +62,11 @@ final class SuitPainter {
         g.save(); g.clipRect(-9999, -9999, 9999, y); all(g, null, Float.NaN); g.restore(); g.save(); g.clipRect(-9999, y, 9999, 9999); all(g, tints[0], Float.NaN); g.restore();
     }
     private void all(Canvas g, Paint tint, float cut) {
-        Suit s = suit; boolean clipped = false;
+        Suit s = suit; boolean clipped = false; float rim = tint == null ? s.rim() : 0;
         for (int i = 0; i < s.parts.length; i++) {
             Suit.Part p = s.parts[i]; if (!s.shows(p)) continue; boolean clip = !p.plain && !Float.isNaN(cut);
             if (clip != clipped) { if (clip) { g.save(); g.clipRect(-9999, -9999, 9999, cut); } else g.restore(); clipped = clip; }
+            if (p.rim && rim > 0.003f) { rims(g, i, rim); rim = 0; }
             Paint q = p.plain || tint == null ? plain : tint; float a = s.solid(p);
             // A part fading in or out: its alpha goes into the points' colours. Android 10+ (the graphics chip's drawing) leaves a
             // paint's alpha out of drawBitmapMesh, so dust and drops that should fade were drawn solid on Android 13.
@@ -72,6 +74,19 @@ final class SuitPainter {
             if (p.other >= 0 && p.both) g.drawBitmapMesh(pic(p.other), p.cols, p.rows, p.xy, 0, a < 1 ? faded(p.tone2, p.points, a) : p.tone2, 0, q);
         }
         if (clipped) g.restore();
+    }
+    /** The rim light (Suit.rim): the shown `rim` parts from `from` on drawn again, solid in its colour, moved by each step. */
+    private void rims(Canvas g, int from, float r) {
+        Suit s = suit; float[] st = s.rimSteps;
+        for (int k = 0; k + 2 < st.length; k += 3) {
+            g.save(); g.translate(st[k], st[k + 1]);
+            for (int i = from; i < s.parts.length; i++) {
+                Suit.Part p = s.parts[i]; if (!p.rim || !s.shows(p)) continue; float a = st[k + 2] * r * s.solid(p); if (a <= 0.003f) continue;
+                g.drawBitmapMesh(p.shade != null ? shades[i] : pic(p.pic), p.cols, p.rows, p.xy, 0, faded(p.tone, p.points, a), 0, rimPaint);
+                if (p.other >= 0 && p.both) g.drawBitmapMesh(pic(p.other), p.cols, p.rows, p.xy, 0, faded(p.tone2, p.points, a), 0, rimPaint);
+            }
+            g.restore();
+        }
     }
     private int[] fade = new int[0];
     /** `tone` (white with an alpha a point, or none = solid white) with every alpha times `a`. The drawing copies it at once. */
