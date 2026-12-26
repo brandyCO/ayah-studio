@@ -39,6 +39,7 @@ const HOME = SIDE.map((s) => along(unit([s * 0.62, 0.66, 0.42]), [0, -0.3, 1]));
 // ---------- the parts of one moment
 export interface Hold { /** What it lies on: his hips, his chest, his head, or the picture. */ on: 'hips' | 'ribs' | 'world'; at: V3; elbow: V3; palm: V3; fingers: V3 }
 interface Trunk { hips: Mat; belly: Mat; ribs: Mat }
+const w0 = (T: Trunk): V3 => [T.belly[9], T.belly[10], T.belly[11]];
 const spot = (M: Mat, p: V3): V3 => plus(of(M, p), [M[9], M[10], M[11]]);
 function trunk(C: Record<string, number>, sway = 0): Trunk {
   const f = C.face, H = mul(RY(f), mul(RX(-C.tip), RZ(C.list))), h: V3 = [C.px + sway, GROUND - SIZE.ankle - SIZE.thigh - SIZE.shin - 3 + 2 + C.py, C.pz], R = mul(RY(f + C.turn), mul(RX(-C.lean), RZ(C.side))), B = mul(RY(f + C.turn * 0.45), mul(RX(-mix(C.tip, C.lean, 0.5)), RZ(mix(C.list, C.side, 0.5))));
@@ -110,14 +111,14 @@ function hopAt(P: Plan, t: number) {
 
 // ---------- the bones a costume gives him, and their moment
 const DIGITS = [0, 1, 2, 3];
-export const BONES3 = ['hips', 'belly', 'ribs', ...[0, 1].flatMap((i) => [`sh${i}`, `ua${i}`, `fa${i}`, `wr${i}`, `pa${i}`, ...DIGITS.flatMap((n) => [`fi${i}${n}`, `fj${i}${n}`]), `ta${i}`, `tb${i}`, `th${i}`, `sn${i}`, `ft${i}`, `tt${i}`])];
+export const BONES3 = ['hips', 'hem', 'belly', 'ribs', ...[0, 1].flatMap((i) => [`sh${i}`, `ua${i}`, `fa${i}`, `wr${i}`, `pa${i}`, ...DIGITS.flatMap((n) => [`fi${i}${n}`, `fj${i}${n}`]), `ta${i}`, `tb${i}`, `th${i}`, `sn${i}`, `ft${i}`, `tt${i}`])];
 /** What its check reads (scripts/costume.mjs joints): every joint's angle at this moment. */
 export interface Joints { t: number; /** Which way each foot looks (0 at us). */ yaw: [number, number]; side: { raise: number; elbow: number; roll: number; wrist: number; tilt: number; fingers: number[]; hip: number; knee: number; ankle: number; toes: number; /** Which part of the foot is on the floor. */ foot: 'heel' | 'flat' | 'ball' | 'air'; sole: V3; heel: V3; stretch: number }[]; places: Record<string, V3> }
 interface Spring { x: number; v: number }
 export class Body3 {
-  joints!: Joints; private last = -1; private fore: (number[] | null)[] = [null, null]; private palm: (number[] | null)[] = [null, null]; private wrist: Spring[][] = []; private digits: Spring[][] = []; private nod: Spring = { x: 0, v: 0 }; private chest: Spring[] = []; private was: V3[] = [];
+  joints!: Joints; private last = -1; private fore: (number[] | null)[] = [null, null]; private palm: (number[] | null)[] = [null, null]; private wrist: Spring[][] = []; private digits: Spring[][] = []; private nod: Spring = { x: 0, v: 0 }; private chest: Spring[] = []; private hem: Spring[] = []; private was: V3[] = [];
   constructor(public plan: Plan, public holds?: (t: number) => [Hold?, Hold?], /** He walks: how far his arms swing (0..1) at a moment. */ public swing: (t: number) => number = () => 0) { this.still(); }
-  private still() { const s = (): Spring => ({ x: 0, v: 0 }); this.fore = [null, null]; this.palm = [null, null]; this.wrist = [0, 1].map(() => [s(), s()]); this.digits = [0, 1].map(() => [0, 1, 2, 3, 4].map(s)); this.nod = s(); this.chest = [s(), s()]; this.was = []; }
+  private still() { const s = (): Spring => ({ x: 0, v: 0 }); this.fore = [null, null]; this.palm = [null, null]; this.wrist = [0, 1].map(() => [s(), s()]); this.digits = [0, 1].map(() => [0, 1, 2, 3, 4].map(s)); this.nod = s(); this.chest = [s(), s()]; this.hem = [s(), s(), s()]; this.was = []; }
   static own = () => Object.fromEntries(BONES3.map((k) => [k, { on: 'world', at: [0, 0, 0] as V3 }]));
   static base = (o: Pose = {}): Pose => ({ pz: 0, face: 0, list: 0, tip: 0, lean: 0, side: 0, turn: 0, ...Object.fromEntries([0, 1].flatMap((i) => ['ax', 'ay', 'az', 'el', 'fr', 'wf', 'wd', 'sg', 'hold', 'kn'].map((k) => [`${k}${i}`, 0]))), ...grip(0, 'ease'), ...grip(1, 'ease'), ...o });
   /** Which leg is forward as he goes (-1 his right .. 1 his left), a little ago. */
@@ -149,6 +150,8 @@ export class Body3 {
     // ---- everything seen from a little above
     const cam = RX(TILT), O: V3 = [0, GROUND, 0], show = (R: ArrayLike<number>, at: V3): Mat => mat(mul(cam, R as number[]), plus(O, of(cam, less(at, O)))), set = (k: string, R: ArrayLike<number>, at: V3) => { P[k] = show(R, at); }, put3 = (M: Mat): [number[], V3] => [Array.from(M).slice(0, 9), [M[9], M[10], M[11]]], places: Record<string, V3> = {};
     set('hips', ...put3(T.hips)); set('belly', ...put3(T.belly)); const br = n.breath; set('ribs', ...put3(T.ribs)); { const M = P.ribs; for (const j of [0, 3, 6]) { M[j] *= 1 + 0.018 * br; M[j + 2] *= 1 + 0.035 * br; } }
+    // ---- the hem of what he wears hangs from his waist: it stays behind when he goes, swings past when he stops, and flies up as he falls
+    { const a = run(this.hem[0], ahead * 1.5, 15, 0.34), b = run(this.hem[1], aside * 1.5, 15, 0.34), up = Math.max(-1.5, Math.min(5, run(this.hem[2], Math.max(0, v[1] - 60) * 0.9, 19, 0.5))), cap = (x: number) => 13 * Math.tanh(x / 13), M = mul(RY(C.face + C.turn * 0.2), mul(RX(-mix(C.tip, C.lean, 0.25) + cap(a)), RZ(mix(C.list, C.side, 0.2) - cap(b)))); set('hem', M, plus(plus(w0(T), of(M, [0, SIZE.waist, 0])), [0, -up, 0])); }
     // ---- the head on its neck
     const nk = spot(T.ribs, [0, -SIZE.neck - br * 0.8, 1]), top = show(RX(0), nk), Fr = n.F, tilt = Fr.tilt + C.hr + C.side * 0.3; P.head = mat(turned(tilt, C.hy, C.hp - nod), [top[9] + C.hx + Math.sin(tilt * D) * 9, top[10] - 11 + C.hh, 0]);
     places.pelvis = hp; places.chest = [T.ribs[9], T.ribs[10], T.ribs[11]]; places.head = [P.head[9], P.head[10], 0];
@@ -157,7 +160,7 @@ export class Body3 {
       const s = SIDE[i], e = (k: string) => C[`${k}${i}`], Rr = Array.from(T.ribs).slice(0, 9);
       // ---- the arm, from the chest out
       let r: V3 = [e('ax') * D, e('ay') * D, e('az') * D], U = mul(expR(r), HOME[i]), el = e('el'), fr = e('fr'), wf = e('wf'), wd = e('wd');
-      if (go) { const w = this.stride(t - 0.05) * (i ? -1 : 1), w2 = this.stride(t - 0.1) * (i ? -1 : 1); U = mul(RX(w * (w > 0 ? 30 : 22) * go), U); el += (12 + 15 * Math.max(-0.6, w2)) * go; }
+      if (go) { const w = this.stride(t - 0.05) * (i ? -1 : 1), w2 = this.stride(t - 0.1) * (i ? -1 : 1); U = mul(RX((w * (w > 0 ? 24 : 32) - 10) * go), U); el = mix(el, 26 + 26 * Math.max(-0.7, w2), go); }
       const hold = this.holds?.(t)[i], on = Math.max(0, Math.min(1, e('hold')));
       if (hold && on > 0.001) {
         const B = hold.on === 'world' ? null : hold.on === 'ribs' ? T.ribs : T.hips, RB = back(Rr), way = (q: V3): V3 => of(RB, B ? of(B, q) : q), a = solve(i, of(RB, less(B ? spot(B, hold.at) : hold.at, places.chest)), way(hold.elbow), way(hold.palm), way(hold.fingers), e('sg'));
@@ -197,6 +200,7 @@ export class Body3 {
       set(`th${i}`, L.R1, Hj); set(`sn${i}`, L.R2, L.K); set(`ft${i}`, q.R, q.A); const ball = plus(q.A, of(q.R, [0, SIZE.ankle, SIZE.ball])), heel = plus(q.A, of(q.R, [0, SIZE.ankle, SIZE.heel])); set(`tt${i}`, q.toe, ball);
       places[`hip${i}`] = Hj; places[`knee${i}`] = L.K; places[`ankle${i}`] = q.A; const y1 = [L.R1[1], L.R1[4], L.R1[7]] as V3, Hf = of(back(T.hips), y1), high = GROUND - Math.max(ball[1], heel[1]);
       side.push({ raise: Math.acos(Math.max(-1, Math.min(1, u[1]))) / D, elbow: el, roll: fr, wrist: wf, tilt: wd, fingers: curls, hip: Math.atan2(Hf[2], Hf[1]) / D, knee: L.knee, ankle: up(), toes: q.bend, foot: hop?.air || F[i].air > 0 || high > 0.8 ? 'air' : heel[1] > GROUND - 0.8 ? (ball[1] > GROUND - 0.8 ? 'flat' : 'heel') : 'ball', sole: ball, heel, stretch: L.over });
+      p[`kneebend${i}`] = soft((L.knee - 28) / 30); p[`hipbend${i}`] = soft((side[i].hip - 32) / 30); p[`elbowbend${i}`] = soft((el - 50) / 40);
       // ---- the shade under it
       const ground = show(RX(0), [mix(ball[0], heel[0], 0.4), GROUND, mix(ball[2], heel[2], 0.4)]), k = Math.max(0.001, 1 - Math.max(0, high) * 0.016); P[`sole${i}`] = mat([k, 0, 0, 0, k, 0, 0, 0, 1], [ground[9], ground[10] - 1, 0]);
     }
