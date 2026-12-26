@@ -18,13 +18,17 @@ export interface Form extends Base {
   /** Only what is nearer to us than this bone by `from`, and by less than `to`; `only`: which lumps this is asked of (the others are drawn where there is a `to`). */ part?: { bone: number; /** Counted from this place on that bone (else from where it starts). */ at?: V3; from?: number; to?: number; only?: (lump: number) => boolean };
 }
 const COATS = 4, LIGHT = [-0.53, -0.85], INK = 1.5, FEATHER = 0.42;
-const round = (l: Lump, h: Hull) => h.n ?? (h.mark ? Math.min(16, l.n ?? 30) : l.n ?? 30), hullCols = (l: Lump, h: Hull) => (h.mark || l.line ? 1 : COATS) * (round(l, h) + 5);
+const round = (l: Lump, h: Hull) => h.n ?? (h.mark ? Math.min(16, l.n ?? 30) : l.n ?? 30), /** (what lies inside the outline, light on colour, needs fewer) */ skin = (l: Lump, h: Hull, coat: number) => (coat > 1 && !h.mark ? Math.max(8, Math.ceil(round(l, h) * 0.7)) : round(l, h)), hullCols = (l: Lump, h: Hull) => (h.mark || l.line ? round(l, h) + 5 : [0, 1, 2, 3].reduce((q, c) => q + skin(l, h, c) + 5, 0));
 /** The most points one picture's grid may have: phones number them in 16 bits. */
 const MOST = 65535;
 
+/** As many points as its size asks for, never more than it was given: a straight step between two of them leaves the curve by no more
+ *  than SLIP (an eighth of a pixel in a picture 1080 across). A flat one turns quickest at its ends and slowest on its face. */
+const SLIP = 0.07, enough = (S: Solid[], h: Hull) => Math.max(8, Math.ceil(Math.PI * Math.sqrt(Math.max(...h.of.map((i) => { const L = S[i].L, r = [0, 1, 2].map((k) => Math.hypot(L[k], L[3 + k], L[6 + k])); return Math.max(...r) ** 2 / Math.min(...r); })) / (2 * SLIP))));
 /** `coats`: the colours its hulls speak of by number. */
 export function form(name: string, coats: Coat[], o: Pick<Form, 'solids' | 'lumps' | 'joints' | 'part'> & { when?: Base['when'] }): Form {
   const cell = (c: string, i: number, j: number) => `<rect x="${i * 4}" y="${j * 4}" width="4" height="4" fill="${c}"/>`, pic: Pic = { svg: coats.map((t, j) => cell(t.ink, 0, j) + cell(t.shade, 1, j) + cell(t.hi, 2, j) + cell(t.c, 3, j)).join(''), box: [0, 0, COATS * 4, coats.length * 4] };
+  o = { ...o, lumps: o.lumps.map((l) => ({ ...l, hulls: l.hulls.map((h) => ({ ...h, n: Math.min(round(l, h), enough(o.solids, h)) })) })) };
   // (only what this one may ever show needs room)
   const cols = o.lumps.reduce((s, l, i) => s + (o.part?.only && o.part.to === undefined && !o.part.only(i) ? 0 : l.hulls.reduce((q, h) => q + hullCols(l, h), 0)), 0); if (cols * 3 > MOST) throw new Error(`${name}: ${cols * 3} points, more than ${MOST}`);
   return { kind: 'form', name, pic, rows: 2, cols: cols - 1, tones: coats.length, ...o };
@@ -63,7 +67,7 @@ export function layForm(f: Form, M: Seen, out: Laid) {
     // (at a joint the part in front leaves its ink open, so the two run into one another; where they overlap its line shows)
     const me = L.line && L.like !== undefined ? L.like : l, open = f.joints.flatMap(([p, q], j) => { const o = p === me ? q : q === me ? p : -1; return o >= 0 && rank[o] < rank[me] && !(L.line && f.lumps[o].like === me) ? [j] : none; }), apart = open.map((j) => { const x = walls.find((x) => rank[x] < rank[me] && f.joints[j].some((o) => o !== me && rank[o] < rank[x])); return x === undefined ? 0 : over(f, x, f.solids.findIndex((s, i) => s.joint === j && body.some((h) => h.of.includes(i)))); }); // (a line round several lumps opens only where they meet another)
     const paint = (h: Hull, coat: number, op = 1, thick = 1) => {
-      const n = round(L, h), D = ways(n);
+      const n = skin(L, h, coat), D = ways(n);
       const k = thick * (coat === 2 ? 1 - a : coat === 3 ? (1 - a) * (1 - b) : 1), move = coat === 2 ? a : coat === 3 ? a - b * (1 - a) : 0, u = ((coat || !L.soft ? coat : 1) + 0.5) / COATS, v = (h.tone + 0.5) / f.tones, m = h.of.length, C: number[] = [];
       let mx = 0, my = 0; for (const s of h.of) { mx += S[s * 6] / m; my += S[s * 6 + 1] / m; }
       for (const s of h.of) {

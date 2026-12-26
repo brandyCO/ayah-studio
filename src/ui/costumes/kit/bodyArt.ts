@@ -95,13 +95,17 @@ function bareLeg(c: Clay, i: 0 | 1, o: Bare, from: number, mouth: { of: number; 
   return foot;
 }
 /** A leg in a wide trouser rolled up to under the knee, bare below it. */
-export function rolledLeg(c: Clay, i: 0 | 1, o: Bare & { cloth: string; roll: string; fold: string; inside: string; hips: number; at: number }) {
-  const knee = c.joint(), T = SIZE.thigh, end = 13, side = i ? 1 : -1;
-  const thigh = c.lump(`thigh${i}`, [c.hull(o.cloth, c.ball(`th${i}`, [0, 1, 0], 16.6, o.at), c.egg(`th${i}`, [0, T, 0.2], [11.8, 11.4, 11.8], knee))], { a: 0.2, n: 36 });
+export function rolledLeg(c: Clay, i: 0 | 1, o: Bare & { cloth: string; roll: string; fold: string; inside: string; hips: number; at: number; /** How broad its shade is. */ a?: number; /** Its lower end is wet: that cloth, darker, up to an uneven edge. */ wet?: string; /** A few threads of its weave. */ weave?: string }) {
+  const knee = c.joint(), T = SIZE.thigh, end = 13, side = i ? 1 : -1, a = o.a ?? 0.2;
+  // (threads: two short strokes across each other, here and there; the wet: drawn up by the cloth, higher on its outside)
+  const out = (q: number): V3 => [Math.sin((q * Math.PI) / 180), 0, Math.cos((q * Math.PI) / 180)], at = (bone: string, q: number, y: number, r: number, w: number, h = w) => { const [x, , z] = out(q); return c.egg(bone, [x * r, y, z * r], [w, h, w]); };
+  const weave = (bone: string, r: number, L: [number, number][]): Hull[] => (o.weave ? L.flatMap(([q, y]) => [[-9, -1.6, 9, -0.4], [-7, 1.4, 11, 2.4]].map(([a0, y0, a1, y1]) => ({ ...c.hull(o.weave!, at(bone, q + a0, y + y0, r, 0.55), at(bone, q + a1, y + y1, r, 0.55)), n: 6, mark: { out: out(q) } }))) : []);
+  const soaked: Hull[] = o.wet ? [c.hull(o.wet, c.egg(`sn${i}`, [0, end - 2.4, -1], [12.65, 3.4, 12.85]), c.egg(`sn${i}`, [side * 4.6, end - 7.6, -0.6], [8, 2.4, 11.6]))] : [];
+  const thigh = c.lump(`thigh${i}`, [c.hull(o.cloth, c.ball(`th${i}`, [0, 1, 0], 16.6, o.at), c.egg(`th${i}`, [0, T, 0.2], [11.8, 11.4, 11.8], knee)), ...weave(`th${i}`, 12.8, [[-34, 9], [28, 13], [-104, 12], [100, 9]])], { a, n: 36 });
   const into = { ...c.hull(o.cloth, c.egg(`th${i}`, [0, T * 0.84, 0.1], [12.5, 1, 12.5]), c.egg(`sn${i}`, [0, 0, 0.2], [11.6, 11.2, 11.6])), bridge: 'always' };
   // (the cloth hangs from the kneecap in front and bags a little behind the knee; bent, it folds there)
   const crease = (y: number, z: number, l: number): Hull => ({ ...c.hull(o.fold, c.egg(`sn${i}`, [side * 9.6, y, z], [0.8, 0.9, l]), c.egg(`sn${i}`, [side * 11.6, y + 1.4, z + 8], [0.8, 0.35, 0.8])), mark: { out: [side, 0, 0], by: `kneebend${i}` } });
-  const shin = c.lump(`shin${i}`, [into, c.hull(o.cloth, c.egg(`sn${i}`, [0, 0, 0.2], [11.6, 11.2, 11.6], knee), c.ball(`sn${i}`, [0, -1.4, 4.8], 8.6, knee), c.egg(`sn${i}`, [0, end - 3, -1], [12.6, 4, 12.8])), crease(2.6, -7, 3), crease(6.6, -8, 2.4)], { a: 0.2, z: 0.6, n: 36 });
+  const shin = c.lump(`shin${i}`, [into, c.hull(o.cloth, c.egg(`sn${i}`, [0, 0, 0.2], [11.6, 11.2, 11.6], knee), c.ball(`sn${i}`, [0, -1.4, 4.8], 8.6, knee), c.egg(`sn${i}`, [0, end - 3, -1], [12.6, 4, 12.8])), crease(2.6, -7, 3), crease(6.6, -8, 2.4), ...soaked], { a, z: 0.6, n: 36 });
   // (the roll: a ring of cloth turned up, a dark opening under it that the calf comes out of)
   const mouth = { of: shin, out: [0, 1, 0] as V3 };
   c.lump(`roll${i}`, [c.hull(o.roll, c.egg(`sn${i}`, [0, end - 2, -1], [13.4, 2.6, 13.6]), c.egg(`sn${i}`, [0, end + 2, -1], [13.1, 2.4, 13.3])), { ...c.hull(o.fold, c.egg(`sn${i}`, [-8, end - 0.6, 9.8], [0.8, 0.6, 0.8]), c.egg(`sn${i}`, [3, end - 0.8, 12.6], [0.8, 0.6, 0.8])), mark: { out: [0, 0, 1] } }], { a: 0.22, n: 34, against: { ...mouth, by: 0.008 } });
@@ -113,7 +117,7 @@ export function rope3(c: Clay, o: { rope: string; strand: string; bone: string; 
   // (neighbouring lengths share the solids they meet in)
   const { r: [rx, rz], y } = o, made: Record<string, number> = {}, on = (deg: number, dy: number, r: number, out = 0): number => { const d = ((deg % 360) + 360) % 360, a = (d * Math.PI) / 180; return (made[`${Math.round(d * 10)} ${dy} ${r} ${out}`] ??= c.egg(o.bone, [Math.sin(a) * (rx + out), y + dy, Math.cos(a) * (rz + out)], [r, r, r])); };
   const facing = (d: number): V3 => [Math.sin((d * Math.PI) / 180), 0, Math.cos((d * Math.PI) / 180)], round = (each: number) => Array.from({ length: 360 / each }, (_, j) => j * each - 172);
-  const ring = c.lump('rope', [...round(12).map((d) => ({ ...c.hull(o.rope, on(d - 6, -1.5, 3), on(d - 6, 1.5, 3), on(d + 6, -1.5, 3), on(d + 6, 1.5, 3)), side: facing(d), from: 0.05 })), ...round(15).map((d) => ({ ...c.hull(o.strand, on(d - 3.4, -2.6, 0.8, 2.6), on(d + 3.4, 2.6, 0.8, 2.6)), mark: { out: facing(d) } }))], { a: 0.1, n: 12, z: 0.03, round: o.round, ink: 1.3 });
+  const ring = c.lump('rope', [...round(15).map((d) => ({ ...c.hull(o.rope, on(d - 7.5, -1.5, 3), on(d - 7.5, 1.5, 3), on(d + 7.5, -1.5, 3), on(d + 7.5, 1.5, 3)), side: facing(d), from: 0.05 })), ...round(15).map((d) => ({ ...c.hull(o.strand, on(d - 3.4, -2.6, 0.8, 2.6), on(d + 3.4, 2.6, 0.8, 2.6)), mark: { out: facing(d) } }))], { a: 0.1, n: 12, z: 0.03, round: o.round, ink: 1.3 });
   // (all of it once more behind him: at his sides it goes on round, it does not end)
   if (o.back) c.lump('ropeback', round(20).map((d) => c.hull(o.rope, on(d - 10, 0, 3.4), on(d + 10, 0, 3.4))), { a: 0.1, n: 12, ink: 1.3, behind: [...o.round, ...o.back] });
   const a = (o.knot * Math.PI) / 180, L = o.long, seen = { side: facing(o.knot), from: -0.24, tell: on(o.knot - 7, -1.6, 4, 1.5) }; // (tied behind him, neither the knot nor its ends are seen)

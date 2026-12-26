@@ -7,16 +7,17 @@ import { Body3, GROUND, armsOf, grip, hopTimes, kick, put, trunkOf, type Foot, t
 import { arrive } from '../../rig/act';
 import { Dust } from '../kit/dust';
 import { Dangle } from '../kit/dangle';
-import { Clay, SKINS, arm, fine, rolledLeg, rope3, shirtFolds, type Paint } from '../kit/bodyArt';
+import { Clay, SKINS, arm, fine, rolledLeg, rope3, type Paint } from '../kit/bodyArt';
 import { bareFace, n2 as n, nodDeep } from '../kit/parts';
 import { lit, turned as round } from '../kit/stuff';
 import { mix, soft, turned, type Stance, type SuitPose } from '../kit/frame';
 import { mat, type V3 } from '../../rig/skeleton';
+import type { Hull } from '../../rig/form';
 
 const flat = (c: string) => ({ c, shade: c, hi: c, ink: c });
 const PAINT: Paint = {
   skin: SKINS[4], hollow: flat('#A9623E'), nick: flat('#8A4A2E'), nail: flat('#E9B68C'), fine: fine(SKINS[4], '#8A4A2E'), navy: { c: '#2B5CB0', shade: '#1C3E86', hi: '#5C8DDC', ink: '#0E1B4C' }, hem: { c: '#1F4690', shade: '#15306C', hi: '#3F6DBE', ink: '#0E1B4C' }, inside: flat('#0E1B4C'), fold: flat('#16306E'),
-  linen: { c: '#F6EBD6', shade: '#D8BFA8', hi: '#FFFAF0', ink: '#57392F' }, roll: { c: '#FFF8EA', shade: '#E2CBB2', hi: '#FFFFFF', ink: '#57392F' }, crease: flat('#B4937F'), dark: flat('#57392F'),
+  linen: { c: '#F6EBD6', shade: '#D8BFA8', hi: '#FFFAF0', ink: '#57392F' }, roll: { c: '#FFF8EA', shade: '#E2CBB2', hi: '#FFFFFF', ink: '#57392F' }, crease: flat('#B4937F'), thread: flat('#D3BA9E'), wet: { c: '#D9C6AF', shade: '#B79E8E', hi: '#F3E8D8', ink: '#57392F' }, wetroll: { c: '#D3BEA5', shade: '#AE9384', hi: '#F3E8D8', ink: '#57392F' }, dip: flat('#1D428F'), dark: flat('#57392F'),
   rope: { c: '#E0A65C', shade: '#B9743A', hi: '#FBD08E', ink: '#5A2A18' }, strand: flat('#A8632F'), wood: { c: '#8A5630', shade: '#5E361C', hi: '#B98550', ink: '#2E160C' }, button: { c: '#FFF4DE', shade: '#D8BFA8', hi: '#FFFFFF', ink: '#0E1B4C' },
 };
 const CAP: Tone = { c: '#FFFDF7', sh: '#7A6AA8', op: 0.3, hi: '#FFFFFF', back: '#E8DDF0', ink: '#3A2E58' };
@@ -36,7 +37,7 @@ function cap(v: View): string {
 // ---------- the pearl, on its own bone: drawn round its middle
 const PC: V3 = [-118, 126, 0], R = 84;
 function pearlArt(): string {
-  const [cx, cy] = PC, O = poly(oval(cx, cy, R, R, 72)), arc = (k: number, a0: number, a1: number) => { let d = ''; for (let a = a0; a <= a1; a += 4) { const q = (a * Math.PI) / 180; d += `${d ? 'L' : 'M'}${n(cx + Math.cos(q) * R * k)},${n(cy + Math.sin(q) * R * k)}`; } return d; };
+  const [cx, cy] = PC, O = poly(oval(cx, cy, R, R, 240)), arc = (k: number, a0: number, a1: number) => { let d = ''; for (let a = a0; a <= a1; a += 4) { const q = (a * Math.PI) / 180; d += `${d ? 'L' : 'M'}${n(cx + Math.cos(q) * R * k)},${n(cy + Math.sin(q) * R * k)}`; } return d; };
   return `<defs><radialGradient id="pdcP" cx="${n(cx - R * 0.35)}" cy="${n(cy - R * 0.4)}" r="${n(R * 1.55)}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFFBF2"/><stop offset=".42" stop-color="#F8EEDF"/><stop offset=".7" stop-color="#E4D3DC"/><stop offset="1" stop-color="#BFA6C0"/></radialGradient>`
     + `<radialGradient id="pdcF" cx="${n(cx + R * 0.1)}" cy="${n(cy + R * 1.05)}" r="${n(R * 0.75)}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFD9A0" stop-opacity=".55"/><stop offset="1" stop-color="#FFD9A0" stop-opacity="0"/></radialGradient></defs>`
     + `<path d="${O}" fill="url(#pdcP)"/>` + inside(O, `<circle cx="${n(cx)}" cy="${n(cy)}" r="${R}" fill="url(#pdcF)"/><path d="${arc(0.84, 205, 262)}" fill="none" stroke="#F2C0D0" stroke-opacity=".8" stroke-width="3.5" stroke-linecap="round"/><path d="${arc(0.84, 262, 300)}" fill="none" stroke="#C8E8E4" stroke-opacity=".8" stroke-width="3.5" stroke-linecap="round"/>`)
@@ -225,13 +226,20 @@ export const pearldiver4: Costume = {
   body(f, F, k) {
     const c = new Clay(F, PAINT), s0 = c.joint(), s1 = c.joint(), h0 = c.joint(), h1 = c.joint(), RIBS: V3 = [37.5, 25, 27.5], BELLY: V3 = [33, 16.5, 25.6];
     const hips = c.lump('hips', [c.hull('linen', c.egg('hips', [0, -7, 0], [31, 11, 18]), c.egg('hips', [-16, 4, 0], [17, 13, 19], h0), c.egg('hips', [16, 4, 0], [17, 13, 19], h1))], { a: 0.14 });
-    const legs = ([0, 1] as const).map((i) => rolledLeg(c, i, { cloth: 'linen', roll: 'roll', skin: 'skin', hollow: 'hollow', line: 'nick', nail: 'nail', fold: 'crease', inside: 'dark', hips, at: i ? h1 : h0 }));
+    const legs = ([0, 1] as const).map((i) => rolledLeg(c, i, { cloth: 'linen', roll: 'wetroll', wet: 'wet', weave: 'thread', a: 0.28, skin: 'skin', hollow: 'hollow', line: 'nick', nail: 'nail', fold: 'crease', inside: 'dark', hips, at: i ? h1 : h0 }));
     const ribs = c.egg('ribs', [0, -2, 0], RIBS), belly = c.egg('belly', [0, 1, 1], BELLY), sh = [0, 1].map((i) => c.ball(`sh${i}`, [i ? -2 : 2, 1, 0], 13.8, i ? s1 : s0)), throat = c.egg('ribs', [0, -19, 0], [18, 6, 15]);
     // (his tunic below the rope lies on both thighs and goes with them, one skirt with a lighter hem under it)
     const skirt = (y: number, w: number, h: number) => { const top = c.egg('hem', [0, 1, 0], [32.5, 5, 25.8]), a = [0, 1].map((i) => c.egg([[`th${i}`, 0.72], ['hips', 0.28]], [i ? 1.5 : -1.5, y, 0.6], [17.6 + w, h, 19.4 + w])), m = c.egg([['th0', 0.35], ['th1', 0.35], ['hips', 0.3]], [0, y + 0.6, 1.4], [18, h, 20.4 + w]); const tie = c.egg('belly', [0, 8.6, 0], [31, 2.4, 24]); return [[tie, top, a[0], m], [tie, top, a[1], m]]; };
-    const over = legs.map((l) => l.thigh), low = c.lump('hem', skirt(-0.6, 0.6, 8).map((q) => c.hull('hem', ...q)), { a: 0.1, n: 40, round: over }), sk = c.lump('skirt', skirt(-3.6, 0.3, 8).map((q) => c.hull('navy', ...q)), { a: 0.12, n: 40, z: 0.02, round: [...over, low], ink: 0.9, soft: true });
+    // (below the rope it falls out of the same folds)
+    const under = [[-52, 6, 9], [-14, -5, 7], [38, 6, 8], [84, -5, 9], [-104, 5, 9]].map(([q, lean, h]): Hull => { const a = (q * Math.PI) / 180, on = (d: number, y: number, w: number) => { const b = ((q + d) * Math.PI) / 180; return c.egg('hips', [Math.sin(b) * 30, y, Math.cos(b) * 24.5], [w, w, w]); }; return { ...c.hull('dip', on(0, -5, 3.2), on(lean, -5 + h, 0.5)), n: 12, mark: { out: [Math.sin(a), 0, Math.cos(a)] } }; });
+    const over = legs.map((l) => l.thigh), low = c.lump('hem', skirt(-0.6, 0.6, 8).map((q) => c.hull('hem', ...q)), { a: 0.1, n: 40, round: over }), sk = c.lump('skirt', [...skirt(-3.6, 0.3, 8).map((q) => c.hull('navy', ...q)), ...under], { a: 0.12, n: 40, z: 0.02, round: [...over, low], ink: 0.9, soft: true });
     const dot3 = (x: number, y: number, r: number): number => c.egg('ribs', [x, y, RIBS[2] * Math.sqrt(1 - (x / RIBS[0]) ** 2 - (y / 40) ** 2) + 0.4], [r, r, r]);
-    const tunic = c.lump('tunic', [c.hull('navy', ribs, belly), c.hull('navy', ribs, sh[0], throat), c.hull('navy', ribs, sh[1], throat), ...shirtFolds(c, 'fold', RIBS, BELLY), { ...c.hull('fold', dot3(0, -10, 0.9), dot3(0, 17, 0.9)), side: [0, 0, 1] as V3, from: 0.16, mark: { out: [0, 0, 1] as V3 } }, ...[0, 9.5].map((y) => ({ ...c.hull('button', dot3(3.6, y, 2.1)), side: [0, 0, 1] as V3, from: 0.26, mark: { out: [0, 0, 1] as V3 } }))], { a: 0.15, n: 44, wall: true });
+    // (its folds: broad ones in its shade, each with one dark edge. The rope gathers it, so they stand on the rope all round; an arm he lifts pulls them up from it)
+    const round3 = (bone: string, r: V3, q: number, y: number, w: number, h = w): number => { const a = (q * Math.PI) / 180, k = 0.9 * Math.sqrt(Math.max(0.2, 1 - (y / (r[1] * 2.4)) ** 2)); return c.egg(bone, [Math.sin(a) * r[0] * k, y, Math.cos(a) * r[2] * k], [w, h, w]); };
+    const drawnTo = (tone: string, bone: string, r: V3, by: string | undefined, ...at: [q: number, y: number, w: number][]): Hull[] => at.slice(1).map((b, k) => { const a = at[k], q = (((at[0][0] + at[at.length - 1][0]) / 2) * Math.PI) / 180; return { ...c.hull(tone, round3(bone, r, ...a), round3(bone, r, ...b)), n: 12, mark: { out: [Math.sin(q), 0, Math.cos(q)] as V3, ...(by ? { by, grows: true } : {}) } }; });
+    const gathers = ([[-64, 12, 10, 4.4], [-24, 17, -7, 3.4], [24, 16, 9, 3.8], [57, 23, -9, 4.6], [116, 18, 10, 4.4], [-118, 20, -8, 4], [172, 20, 9, 4.2]] as const).flatMap(([q, h, lean, w]) => [...drawnTo('dip', 'belly', BELLY, undefined, [q, 8, w], [q + lean * 0.4, 8 - h * 0.5, w * 0.7], [q + lean, 8 - h, 0.4]), ...drawnTo('fold', 'belly', BELLY, undefined, [q - w * 0.9, 8, 0.8], [q + lean * 0.7 - w * 0.4, 8 - h * 0.72, 0.4])]);
+    const tugs = [0, 1].flatMap((i) => { const d = i ? 1 : -1, arc = (n: number, f: (k: number) => [number, number, number]) => Array.from({ length: n + 1 }, (_, k) => f(k / n)); return [...drawnTo('dip', 'ribs', RIBS, `tug${i}`, ...arc(6, (k) => [d * (92 - 66 * k), -9 + 21 * k ** 1.35, 0.4 + 9 * (k + 0.05) ** 0.5 * (1 - k) ** 1.2])), ...drawnTo('fold', 'ribs', RIBS, `tug${i}`, ...arc(6, (k) => [d * (90 - 58 * k), -10.5 + 19 * k ** 1.35, 0.25 + 2 * (k + 0.03) ** 0.5 * (1 - k)]))]; }), drawn = [...gathers, ...tugs];
+    const tunic = c.lump('tunic', [c.hull('navy', ribs, belly), c.hull('navy', ribs, sh[0], throat), c.hull('navy', ribs, sh[1], throat), ...drawn, { ...c.hull('fold', dot3(0, -10, 0.9), dot3(0, 17, 0.9)), side: [0, 0, 1] as V3, from: 0.16, mark: { out: [0, 0, 1] as V3 } }, ...[0, 9.5].map((y) => ({ ...c.hull('button', dot3(3.6, y, 2.1)), side: [0, 0, 1] as V3, from: 0.26, mark: { out: [0, 0, 1] as V3 } }))], { a: 0.27, n: 44, wall: true });
     rope3(c, { rope: 'rope', strand: 'strand', bone: 'belly', ends: ENDS.map((q) => q.h.bones), long: 7.5, over: [sk, ...over], r: [30, 23.4], y: 9, round: [tunic, sk], back: [low, hips], knot: KNOT });
     c.lump('neck', [c.hull('skin', c.egg('ribs', [0, -20, 1], [13, 5, 12]), c.ball('ribs', [0, -32, 1], 12))], { z: 4 });
     c.lumps[hips].z = -40; const o = { skin: 'skin', fine: 'fine', sleeve: 'navy', inside: 'inside', cuff: 'hem', body: tunic, long: 24, whole: true }; arm(c, 0, { ...o, at: s0 }); arm(c, 1, { ...o, at: s1 });
@@ -262,7 +270,7 @@ export const pearldiver4: Costume = {
       const strain = soft((t - 2.96) / 0.62) * (1 - soft((t - GIVE) / 0.05)), w = t * 74; C.py += strain * 0.75 * Math.sin(w); C.kn0 += strain * 2.4 * Math.sin(w + 0.7); C.kn1 += strain * 2.4 * Math.sin(w + 2.4); C.lean += strain * 1.1 * Math.sin(w - 0.6); C.hr += strain * 1.6 * Math.sin(w + 1.2);
     },
     own(q) {
-      body.step(q); ENDS.forEach((e) => e.step(q)); dust.step(q); const { t } = q, cx = XS(t); q.P.pearlB = mat(turned(0), [cx, PC[1], 0]); q.P.swirlB = mat(turned((rolled(t) + 118) / R * 180 / Math.PI), [cx, PC[1], 0]);
+      body.step(q); body.joints.side.forEach((s, i) => { q.p[`tug${i}`] = soft((s.raise - 56) / 26); }); ENDS.forEach((e) => e.step(q)); dust.step(q); const { t } = q, cx = XS(t); q.P.pearlB = mat(turned(0), [cx, PC[1], 0]); q.P.swirlB = mat(turned((rolled(t) + 118) / R * 180 / Math.PI), [cx, PC[1], 0]);
       // (his shade on it: under his feet, wider when he lies on it, small under his palm)
       const there = soft((t - ON + 0.1) / 0.1) * (1 - soft((t - DOWN) / 0.3)), palm = Math.max(1 - soft((t - 0.72) / 0.14), soft((t - DOWN - 0.34) / 0.14)) * (1 - soft((t - 0.1) / 0.1) * (1 - soft((t - 0.3) / 0.08))), wide = Math.max(0.001, there * mix(0.55, 1.5, soft((t - FREE) / 0.2)), palm * 0.42), slip = t < 1 || t > DOWN + 0.32 ? 0.2 : Math.max(-0.5, Math.min(0.5, (q.P.pelvis[9] - cx) / R * 0.6)), [c, s] = [Math.cos(slip), Math.sin(slip)], g = Math.min(1, wide);
       q.P.touchB = mat([c * wide, -s * g, 0, s * wide, c * g, 0, 0, 0, 1], [cx + s * R, PC[1] - c * R, 0]);
