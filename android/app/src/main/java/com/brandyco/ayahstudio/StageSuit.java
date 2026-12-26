@@ -9,7 +9,7 @@ import android.graphics.RectF;
  * (Suit.view), on its paper or see-through. Drawn on the render thread like the characters; only while it is on.
  */
 final class StageSuit {
-    final Suit suit; final SuitPainter paint; float x, y, w, h; RectF clip; boolean on = true, paper, doc; long start; double t0;
+    final Suit suit; final SuitPainter paint; float x, y, w, h; RectF clip; boolean on = true, paper, doc, held; long start; double t0;
     private final Paint bg = new Paint();
     // Its own work per frame (ms), for Stage.suitStat: how many, all together, the slowest.
     int frames; double ownMs, ownWorst;
@@ -22,7 +22,9 @@ final class StageSuit {
     boolean draw(Canvas c, long now) {
         if (!on || w <= 0 || h <= 0) return false;
         long a = System.nanoTime();
-        double t = t0 + (now - start) / 1000.0;
+        // (held: its best still moment (Suit.still, after the opening), drawn without asking for another frame; a card shows it
+        // while another costume plays)
+        double t = held ? suit.still : t0 + (now - start) / 1000.0;
         suit.to((float) t);
         float[] v = suit.view; float k = px(v, w, h), ox = x + (w - v[2] * k) / 2 - v[0] * k, oy = y + (h - v[3] * k) / 2 - v[1] * k;
         int sc = c.save();
@@ -35,7 +37,7 @@ final class StageSuit {
         // (him turning is seen only in the opening: its pictures go once it is over)
         paint.opened(t > suit.open + 0.5);
         double ms = (System.nanoTime() - a) / 1e6; frames++; ownMs += ms; if (ms > ownWorst) ownWorst = ms;
-        return true;
+        return !held;
     }
 
     void recycle() { paint.recycle(); }

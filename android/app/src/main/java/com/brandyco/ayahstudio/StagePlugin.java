@@ -211,7 +211,7 @@ public class StagePlugin extends Plugin {
         String src = call.getString("src", "");
         JSObject r = call.getObject("rect");
         float dpr = call.getFloat("dpr", 1f);
-        boolean paper = Boolean.TRUE.equals(call.getBoolean("paper", false)), doc = Boolean.TRUE.equals(call.getBoolean("doc", false));
+        boolean paper = Boolean.TRUE.equals(call.getBoolean("paper", false)), doc = Boolean.TRUE.equals(call.getBoolean("doc", false)), held = Boolean.TRUE.equals(call.getBoolean("still", false));
         double t0 = call.getDouble("t0") == null ? 0 : call.getDouble("t0");
         if (r == null || src.isEmpty()) { call.reject("rect and src"); return; }
         android.content.res.AssetManager assets = getContext().getAssets();
@@ -234,7 +234,7 @@ public class StagePlugin extends Plugin {
                     if (s == null) { paint.recycle(); call.reject("no stage"); return; }
                     long now = AnimationUtils.currentAnimationTimeMillis();
                     StageSuit old = s.suits.remove(id); if (old != null) old.recycle();
-                    StageSuit f = new StageSuit(paint, paper, t0, now); f.doc = doc;
+                    StageSuit f = new StageSuit(paint, paper, t0, now); f.doc = doc; f.held = held;
                     float[] p = doc ? inPage(r, dpr) : place(s, r, dpr); f.x = p[0]; f.y = p[1]; f.w = p[2]; f.h = p[3];
                     f.clip = clipOf(s, call.getObject("clip"), dpr);
                     s.suits.put(id, f); s.kick();
@@ -251,12 +251,14 @@ public class StagePlugin extends Plugin {
         int id = call.getInt("id", 0);
         JSObject r = call.getObject("rect");
         float dpr = call.getFloat("dpr", 1f);
-        Boolean on = call.getBoolean("on");
+        Boolean on = call.getBoolean("on"), still = call.getBoolean("still");
         ui(call, (s, now) -> {
             StageSuit f = s.suits.get(id);
             if (f == null) return;
             if (r != null) { float[] p = f.doc ? inPage(r, dpr) : place(s, r, dpr); f.x = p[0]; f.y = p[1]; f.w = p[2]; f.h = p[3]; }
             if (on != null) f.on = on;
+            // (let go of its still, it plays on from that moment)
+            if (still != null && still != f.held) { f.held = still; if (!still) { f.t0 = f.suit.still; f.start = now; } }
         });
     }
 
