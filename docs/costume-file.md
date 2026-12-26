@@ -40,6 +40,9 @@ the points at rest, times the param.
 - `strip`: laid along the line `line`; `at` = how far along each joint is, `round` = how round it goes past a joint, `other` = the
   picture of its other side, `wide`, `band`, `shade` for sleeves and shadows. The sums are in `mesh.ts` (`strip`), the same in `Suit.java`.
 
+**Light grids.** `make` cuts every `skin` grid down to what is drawn on it and leaves out every line its bending does not need (`kit/snug.ts`:
+nothing seen moves by more than 0.2 units), so a costume may draw in a box that is too large. The film is taken before that.
+
 **The film.** `fps` ticks a second (about 60); `gaps` = ticks from each kept moment to the next: 8 while he holds still, down to 1 where he is
 quick; `back` = the tick the round begins at: past the end it goes on from there. `bones`, `lines` = `[name, joints]`, `params` say what a
 moment holds: 8 numbers a bone (its x row, its y row: three of turn and one of place), x and y a joint, then the params.

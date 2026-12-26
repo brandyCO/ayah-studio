@@ -1,6 +1,7 @@
 // A costume on its bones, drawn as a phone draws it: textures once, then only the points move. ?c= which one (camel, horse,
 // kurdish.girl), ?live=1 its own clock, ?film=1 played from its recording, ?k= pixels a unit.
 // __at(t) one frame, __sheet(times, per), __time(n) the cost of a frame. docs/costume-recipe.md says how it is used.
+import { snug } from '../src/ui/costumes/kit/snug';
 import { LIMIT } from '../src/ui/costumes/kit/body3';
 import { setAnime, setClean, type Fig } from '../src/ui/figure';
 import { costume, wear } from '../src/ui/costumes/kit/all';
@@ -56,12 +57,13 @@ w.__sheet = (ts: number[], per: number) => { size(per * W * KK, Math.ceil(ts.len
 w.__time = (n: number) => { let a = performance.now(); mover.to(0); for (let i = 1; i <= n; i++) mover.to(i / 60); const solveMs = (performance.now() - a) / n; a = performance.now(); for (let i = 0; i < n; i++) { const M = view(mover.moved); D.parts.forEach((p, j) => lay(p, M, at[j])); }; return { solveMs, layMs: (performance.now() - a) / n, parts: D.parts.length, points: at.reduce((s, q) => s + q.a.length, 0), megapixels: +(px / 1e6).toFixed(2), cutMs: Math.round(cutMs), drawMs: Math.round(drawMs) }; };
 // (for scripts/suit.mjs: its pictures, `px` pixels a unit, `fast` for a drawing of him turning, seen a tenth of a second; then the costume as one file)
 const text = (b: Uint8Array) => { let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(s); }, bytes = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+let film: ReturnType<typeof filmOf> | undefined; w.__snug = () => { film = filmOf(suit); return snug(suit); }; // (its film first: which moments are kept goes by the whole grids)
 w.__suitPics = (px: number, fast: number) => Promise.all(pictures(D.parts).map(async ({ pic: { svg, box: [x, y, a, b] }, of }) => {
   const quick = of.when?.by === 'spin', k = quick ? fast : px, im = new Image(), c = document.createElement('canvas'); c.width = Math.ceil(a * k); c.height = Math.ceil(b * k);
   im.src = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${c.width}" height="${c.height}" viewBox="${x} ${y} ${a} ${b}" preserveAspectRatio="none">${svg}</svg>`)}`; await im.decode(); c.getContext('2d')!.drawImage(im, 0, 0);
   return { quick, png: c.toDataURL('image/png').split(',')[1] };
 }));
-w.__suitFile = async (art: string[], still: number) => text(await write({ id: cos.id, paper, view: [-X0, -Y0, W, H], open: mover.open, loop: mover.loop, still, flat: cos.flat }, D.parts, filmOf(suit), art.map(bytes)));
+w.__suitFile = async (art: string[], still: number) => text(await write({ id: cos.id, paper, view: [-X0, -Y0, W, H], open: mover.open, loop: mover.loop, still, flat: cos.flat }, D.parts, film ?? filmOf(suit), art.map(bytes)));
 w.__mover = mover; w.__loop = mover.loop; w.__open = mover.open; w.__suit = suit; w.__drawing = D;
 if (q.get('live')) { const z = performance.now(), loop = (n: number) => { (w.__at as (t: number) => void)((n - z) / 1000); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
 w.__ready = true;

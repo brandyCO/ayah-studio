@@ -20,10 +20,10 @@ try {
   if (what === 'make') {
     mkdirSync(dir, { recursive: true });
     for (const id of ids) {
-      const p = await open(`rig.html?c=${id}&k=1`), L = await p.evaluate(([px, fast]) => window.__suitPics(px, fast), [+(opt.px ?? 2), +(opt.fast ?? 1.4)]), tmp = mkdtempSync(join(tmpdir(), 'suit-')), name = (i) => join(tmp, `${L[i].quick ? 'x' : 'p'}-${i}`);
+      const p = await open(`rig.html?c=${id}&k=1`), snug = await p.evaluate(() => window.__snug()), L = await p.evaluate(([px, fast]) => window.__suitPics(px, fast), [+(opt.px ?? 2), +(opt.fast ?? 1.4)]), tmp = mkdtempSync(join(tmpdir(), 'suit-')), name = (i) => join(tmp, `${L[i].quick ? 'x' : 'p'}-${i}`);
       try {
         L.forEach((q, i) => writeFileSync(`${name(i)}.png`, Buffer.from(q.png, 'base64'))); execFileSync('python3', [join(import.meta.dirname, 'suit-webp.py'), tmp]);
-        const b = Buffer.from(await p.evaluate(([art, still]) => window.__suitFile(art, still), [L.map((_, i) => readFileSync(`${name(i)}.webp`).toString('base64')), +(opt.still ?? 0)]), 'base64'); writeFileSync(join(dir, `${id}.suit`), b); console.log(JSON.stringify(about(id, b)));
+        const b = Buffer.from(await p.evaluate(([art, still]) => window.__suitFile(art, still), [L.map((_, i) => readFileSync(`${name(i)}.webp`).toString('base64')), +(opt.still ?? 0)]), 'base64'); writeFileSync(join(dir, `${id}.suit`), b); console.log(JSON.stringify({ ...about(id, b), snug }));
       } finally { rmSync(tmp, { recursive: true }); await p.close(); }
     }
   } else if (what === 'same') await same(ids[0]);
