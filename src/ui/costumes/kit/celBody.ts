@@ -32,12 +32,15 @@ export class CelBody {
   /** The way from one place to another as it is seen, for `to`. */
   toward(from: [string, P3], to: [string, P3], much = 1): P2 { const a = this.at(...from), b = this.at(...to), l = Math.hypot(b[0] - a[0], b[1] - a[1], this.z(...to) - this.z(...from)) || 1; return [((b[0] - a[0]) / l) * much, ((b[1] - a[1]) / l) * much]; }
   egg(bone: string, a: P3, r: P3 | number, w = 1, to?: P2): Egg { const M = this.P[bone], k = this.grown[bone]?.k ?? 1, [x, y] = this.at(bone, a), [p, q, s] = typeof r === 'number' ? [r * k, r * k, r * k] : [r[0] * k, r[1] * k, r[2] * k]; return { x, y, a: [M[0] * p, M[1] * q, M[2] * s, M[3] * p, M[4] * q, M[5] * s], w, to }; }
-  /** The parts laid from behind to in front (`what`: whose order this is). */
-  lay(c: Cel, what: string, parts: Piece[], give = 1.6) {
+  /** The parts laid from behind to in front (`what`: whose order this is; `dim`: how far all of them lie in shade). */
+  lay(c: Cel, what: string, parts: Piece[], dim = 0, give = 1.6) {
     const was = this.last[what], z = new Map(parts.map((p) => [p.name, p.z])); let o = [...parts].sort((a, b) => a.z - b.z).map((p) => p.name);
     if (was && was.length === o.length) { o = [...was]; for (let k = 0; k < o.length; k++) for (let i = 0; i + 1 < o.length; i++) if (z.get(o[i])! > z.get(o[i + 1])! + give) [o[i], o[i + 1]] = [o[i + 1], o[i]]; }
-    this.last[what] = o; for (const n of o) { const p = parts.find((q) => q.name === n)!; c.add(p.name, p.ring, p.style); }
+    this.last[what] = o; for (const n of o) { const p = parts.find((q) => q.name === n)!; if (dim) p.ring.dim = dim; c.add(p.name, p.ring, p.style); }
   }
+
+  /** How far limb `i` lies in the shade of what is before it: the leg behind the other one, the arm behind his chest. */
+  behind(what: 'leg' | 'arm', i: 0 | 1) { const deep = (j: number) => (what === 'leg' ? (this.z(`th${j}`, [0, 22, 0]) + this.z(`sn${j}`, [0, 18, 0])) / 2 : (this.z(`fa${j}`) + this.z(`wr${j}`)) / 2), by = what === 'leg' ? deep(1 - i) - deep(i) - 5 : this.z('ribs') - deep(i) + 6, u = Math.max(0, Math.min(1, by / 24)); return 0.62 * u * u * (3 - 2 * u); }
 
   /** His arm from out of the sleeve to the wrist. */
   arm(i: 0 | 1, from = 15): Piece[] {

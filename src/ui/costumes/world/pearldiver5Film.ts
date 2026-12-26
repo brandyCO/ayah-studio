@@ -8,7 +8,7 @@ import type { Face } from '../kit/celHead';
 import { ballShade, clouds, drops, flatOn, floorShade, hung } from '../kit/celScene';
 import { drawDiver, drawPearl, INK } from './pearldiver5Art';
 
-const D = Math.PI / 180, R = 84, DUST: [string, number] = ['#A9824F', 2];
+const D = Math.PI / 180, R = 84, DUST: [string, number] = ['#CDB48C', 1.3];
 export class Diver {
   private order: Record<string, string[]> = {};
   /** Which arms are seen before his chest, and what of them before his head: by how near they are, with some give so nothing flickers. */

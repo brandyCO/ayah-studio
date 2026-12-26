@@ -211,7 +211,7 @@ export class Body3 {
       { const q = run(this.digits[i][4], (-g[2] / D) * s * 0.35 * free, 24, 0.55), [[ty, tz], [l]] = HAND.thumb, K = mul(H, mul(RY(-s * (e('tp') + Math.max(-20, Math.min(20, q)))), RX(e('to')))), at = plus(W, of(H, [-s * 1.5, ty, tz])); set(`ta${i}`, K, at); set(`tb${i}`, mul(K, mul(RX(-e('tk') * 0.75), RZ(s * e('tk') * 0.5))), plus(at, of(K, [0, l, 0]))); }
       places[`palm${i}`] = plus(W, of(H, [0, 16, 0])); places[`shoulder${i}`] = S; places[`elbow${i}`] = E; places[`wrist${i}`] = W; places[`tip${i}`] = [P[`fj${i}1`][9], P[`fj${i}1`][10], P[`fj${i}1`][11]];
       // ---- the leg: its foot first, then the knee between, always to the front
-      const Hj = spot(T.hips, [s * SIZE.hip, 2, 0]); let q = this.foot(F[i], F[i].roll + lift[i]), bend = 0; const hung = C[`ok${i}`], stands = !hop?.air && hung < 0.999; if (hop?.air || !stands) q = own(i, q, Hj);
+      const Hj = spot(T.hips, [s * SIZE.hip, 2, 0]); let q = this.foot(F[i], F[i].roll + lift[i]), bend = 0; const hung = C[`ok${i}`], stands = !hop?.air && hung < 0.999; if (!stands && !hop?.air) q = own(i, q, Hj);
       // (the leg drawn up turns out as it comes, so its knee shows from the front)
       if (hop?.air && i !== (hop.h.first ?? 0)) F[i] = { ...F[i], yaw: F[i].yaw + s * 34 * (hop.h.tuck ?? 0.5) * Math.sin(Math.PI * hop.u) };
       if (hop?.air) {
@@ -220,7 +220,7 @@ export class Body3 {
         A[0] -= Math.sin(F[i].yaw * D) * toeUp; A[2] -= Math.cos(F[i].yaw * D) * toeUp;
         // (leaving, a foot still trails where the floor had it; coming down it already reaches for where it will stand)
         const off = u < 0.5, w = off ? 1 - soft(u / 0.3) : soft((u - 0.72) / 0.28), g = this.foot({ ...F[i], air: off ? (far ? 4 : 0) : Math.max(far ? 0 : 6, F[i].pitch === undefined ? 0 : F[i].air) }, off ? this.rolled[i] : 40), to = less(g.A, Hj), GA = plus(Hj, unit(to), Math.min(most * 0.995, size(to))), R = between(way, g.R, w), bent = mix(-10, g.bend, w);
-        q = { A: [mix(A[0], GA[0], w), mix(A[1], GA[1], w), mix(A[2], GA[2], w)], R, toe: mul(R, RX(bent)), bend: bent };
+        q = own(i, { A: [mix(A[0], GA[0], w), mix(A[1], GA[1], w), mix(A[2], GA[2], w)], R, toe: mul(R, RX(bent)), bend: bent }, Hj); // (or where he wants them himself: a leap with one leg flung ahead)
       }
       const leg = () => {
         const d0 = less(q.A, Hj), d = Math.min(most, size(d0)), w = unit(d0), yw = (F[i].yaw * 0.62 + C.face * 0.38 + s * e('kn')) * D, fr3 = of(T.hips, [Math.sin(s * e('kn') * D), 0, Math.cos(e('kn') * D)]), lie = Math.max(Math.min(1, C[`ok${i}`]), soft((-C.tip - 30) / 30)), ahead3: V3 = [mix(Math.sin(yw), fr3[0], lie), mix(-0.25, fr3[1], lie), mix(Math.cos(yw), fr3[2], lie)], pole = unit(plus(ahead3, w, -dot(ahead3, w))), /* (a knee never locks: the last bit of a long leg is shared out over its bones, a fiftieth at most, else it snaps as it lets go) */ from = most * 0.95, soft1 = d > from ? from + (most - from) * (1 - Math.exp((from - d) / (most - from))) : d, a = (SIZE.thigh * d) / soft1, b = (SIZE.shin * d) / soft1, c = Math.min(1, (a * a + d * d - b * b) / (2 * a * d)), K = plus(plus(Hj, w, a * c), pole, a * Math.sqrt(Math.max(0, 1 - c * c)));

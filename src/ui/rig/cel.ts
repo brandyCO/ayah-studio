@@ -20,8 +20,9 @@ export interface Style {
   /** Light above, dark below, softly (0..1); the parts it shares that light with (an arm, its hand and its fingers are lit as one). */ soft?: number; lit?: string; /** How much of it covers (0..1). */ op?: number;
 }
 /** A closed line: its points `x, y, x, y ...`, down one side and back up the other (point i lies across from the i-th from the end).
- *  `w`: how much of an edge it has at each point: 0 where it grows out of another part. */
-export interface Ring { p: Float64Array; w?: Float64Array }
+ *  `w`: how much of an edge it has at each point: 0 where it grows out of another part.
+ *  `dim`: how far it lies in the shade of what is before it (0..1): the far leg and the far arm, so two never read as one. */
+export interface Ring { p: Float64Array; w?: Float64Array; dim?: number }
 /** Nothing, as a ring of so many points: what cannot be seen now is not worked out. */
 export const none = (n: number): Ring => { let r = NONE.get(n); if (!r) { r = { p: new Float64Array(n * 2) }; NONE.set(n, r); } return r; };
 const NONE = new Map<number, Ring>();
@@ -36,6 +37,7 @@ export class Cel {
 }
 
 const rgb = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)), pack = (r: number, g: number, b: number, a: number) => (((a * 255 + 0.5) << 24) | ((b * a + 0.5) << 16) | ((g * a + 0.5) << 8) | (r * a + 0.5)) >>> 0, packed = (c: string, a = 1) => { const [r, g, b] = rgb(c); return pack(r, g, b, a); };
+const DARK = rgb('#2B1230'), darker = (a: number[], b: number[], k: number) => a.map((x, i) => x + (b[i] - x) * k);
 /** A colour that covers less. */
 const less = (c: number, k: number) => ((((c >>> 24) * k + 0.5) << 24) | ((((c >>> 16) & 255) * k + 0.5) << 16) | ((((c >>> 8) & 255) * k + 0.5) << 8) | ((c & 255) * k + 0.5)) >>> 0;
 const LIGHT = rgb('#FFF6DC'), CAST = '#2A0F2E';
@@ -74,7 +76,7 @@ export class Layout {
     const now = this.now; let c = 0, same = true; now.length = 0;
     for (const q of this.kept) { q.box[0] = q.box[1] = Infinity; q.box[2] = q.box[3] = -Infinity; }
     for (const g of m.groups) for (const s of g.shapes) { const k = this.by.get(s.name)!; now.push(k); if (this.was[c++] !== k) same = false; if (!k.style.flat) this.reach(k.box, s.ring.p); }
-    c = 0; for (const g of m.groups) for (const s of g.shapes) { const k = now[c++], was = k.gone, p = s.ring.p, seen = k.seen && (!k.style.brief || Math.abs(p[0] - k.x) + Math.abs(p[1] - k.y) < 40); k.x = p[0]; k.y = p[1]; this.lay(k, s.ring.p, s.ring.w, g.ink ? g.ink[1] : 0); k.seen = !k.gone; k.gone ||= !seen; if (k.gone !== was) same = false; }
+    c = 0; for (const g of m.groups) for (const s of g.shapes) { const k = now[c++], was = k.gone, p = s.ring.p, seen = k.seen && (!k.style.brief || Math.abs(p[0] - k.x) + Math.abs(p[1] - k.y) < 40); k.x = p[0]; k.y = p[1]; this.lay(k, s.ring.p, s.ring.w, g.ink ? g.ink[1] : 0, s.ring.dim ?? 0); k.seen = !k.gone; k.gone ||= !seen; if (k.gone !== was) same = false; }
     if (!same || c !== this.was.length) { this.sort(m); this.now = this.was; this.was = now; } return this.order;
   }
   private reach(b: Float64Array, p: Float64Array) { let [x0, y0, x1, y1] = b; for (let i = 0; i < p.length; i += 2) { const x = p[i], y = p[i + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } b[0] = x0; b[1] = y0; b[2] = x1; b[3] = y1; }
@@ -89,8 +91,8 @@ export class Layout {
     m.groups.forEach((g, i) => { if (g.kind !== 'front') return; for (const k of K[i]) put(k.ink?.ix, 'over'); for (const k of K[i]) put(k.body.ix, 'over'); });
     o.n = n; o.turn++;
   }
-  /** One shape's corners, from its points `p` and edges `w`. `inkW`: the width of the line round its group. */
-  private lay(k: Kept, p: Float64Array, w: Float64Array | undefined, inkW: number) {
+  /** One shape's corners, from its points `p` and edges `w`. `inkW`: the width of the line round its group; `dim`: how far it lies in shade. */
+  private lay(k: Kept, p: Float64Array, w: Float64Array | undefined, inkW: number, dim = 0) {
     const n = k.n, xy = this.xy, col = this.col, H = this.half, S = k.style, N = this.N, C = k.col; if (NONE.get(n)?.p === p) { k.gone = true; return; }
     // how thick the whole of it is; what is thinner than a pixel covers less of it, and what is nothing is left out
     let area = 0, round = 0, ax = p[n * 2 - 2], ay = p[n * 2 - 1];
@@ -102,7 +104,7 @@ export class Layout {
       const c = thin < 1 ? less(C.c, thin) : C.c, h = Math.min(H, thick * 0.8); let v = k.body.at, u = v + n;
       for (let i = 0; i < n * 2; i += 2, v++, u++) { const x = p[i], y = p[i + 1], a = N[i], b = N[i + 1]; xy[v * 2] = x + a * H; xy[v * 2 + 1] = y + b * H; col[v] = 0; xy[u * 2] = x - a * h; xy[u * 2 + 1] = y - b * h; col[u] = c; }
     } else {
-      const sx = S.shade ? S.shade[0] : 4, sy = S.shade ? S.shade[1] : 5, deep = Math.sqrt(sx * sx + sy * sy) || 1, ux = sx / deep, uy = sy / deep, rim = Math.min(S.rim ?? 1.8, thick * 0.6), soft = S.soft ?? 0.5, op = (S.op ?? 1) * thin, x0 = k.box[0], y0 = k.box[1], across = 0.35 * (k.box[2] - x0) + 0.65 * (k.box[3] - y0) || 1, c = k.c, sh = k.sh, hi = k.hi, back = k.back, r = c[0], g = c[1], b = c[2], R = sh[0], G = sh[1], B = sh[2], full = 2.2 * thick;
+      const sx = S.shade ? S.shade[0] : 4, sy = S.shade ? S.shade[1] : 5, deep = Math.sqrt(sx * sx + sy * sy) || 1, ux = sx / deep, uy = sy / deep, rim = Math.min(S.rim ?? 1.8, thick * 0.6), soft = S.soft ?? 0.5, op = (S.op ?? 1) * thin, x0 = k.box[0], y0 = k.box[1], across = 0.35 * (k.box[2] - x0) + 0.65 * (k.box[3] - y0) || 1, c = dim ? darker(k.c, k.sh, dim * 0.8) : k.c, sh = dim ? darker(k.sh, DARK, dim * 0.3) : k.sh, hi = dim ? darker(k.hi, k.c, dim) : k.hi, back = dim ? darker(k.back, k.sh, dim) : k.back, r = c[0], g = c[1], b = c[2], R = sh[0], G = sh[1], B = sh[2], full = 2.2 * thick;
       // (its shade reaches no farther than two thirds across it: from each point to where the light comes in on the other side)
       const along = this.S, side = this.T; for (let i = 0, j = 0; i < n; i++, j += 2) { side[i] = p[j] * uy - p[j + 1] * ux; along[i] = p[j] * ux + p[j + 1] * uy; }
       const at = k.body.at; let v0 = at, v1 = at + n, v2 = at + 2 * n, v3 = at + 3 * n;

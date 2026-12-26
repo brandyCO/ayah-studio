@@ -27,16 +27,16 @@ export function ballShade(c: Cel, name: string, B: P3, R: number, spots: { p: P3
   })), shade('#7A5A9C', op));
 }
 
-/** A little cloud of three lumps on a flat foot, 24 across at size 1. */
-function cloud(k: number, x: number, y: number, s: number): Ring {
-  const lumps = [[-7.5, 0.5, 6], [1, -3, 9.5], [8.5, 1.5, 5]].map(([a, b, r], i) => [k % 2 ? -a : a, b, r * (1 + 0.12 * Math.sin(k * 2.3 + i * 1.9))]), n = 32, p = new Float64Array(n * 2);
-  for (let i = 0; i < n; i++) { const t = ((i + 0.5) / n) * 2 * Math.PI, dx = Math.sin(t), dy = -Math.cos(t); let far = 0; for (const [a, b, r] of lumps) { const u = a * dx + b * dy, q = r * r - (a * a + b * b - u * u); if (q > 0) far = Math.max(far, u + Math.sqrt(q)); } if (dy > 0) far = Math.min(far, 6 / dy); p[i * 2] = x + dx * far * s; p[i * 2 + 1] = y + dy * far * s; }
+/** A low cloud on a flat foot, 40 across at size 1: a few lumps of very different size, the big one towards where it goes (`way`). */
+function cloud(k: number, x: number, y: number, w: number, h: number): Ring {
+  const way = k % 2 ? 1 : -1, lumps = [[-16, 3, 4.5], [-8, -0.5, 8], [4, -4, 11.5], [15, 0, 7.5]].map(([a, b, r], i) => [a * way, b, r * (1 + 0.1 * Math.sin(k * 2.3 + i * 1.9))]), n = 36, p = new Float64Array(n * 2);
+  for (let i = 0; i < n; i++) { const t = ((i + 0.5) / n) * 2 * Math.PI, dx = Math.sin(t), dy = -Math.cos(t); let far = 0; for (const [a, b, r] of lumps) { const u = a * dx + b * dy, q = r * r - (a * a + b * b - u * u); if (q > 0) far = Math.max(far, u + Math.sqrt(q)); } if (dy > 0) far = Math.min(far, 6 / dy); p[i * 2] = x + dx * far * w; p[i * 2 + 1] = y + (dy * far - 6) * h; }
   return { p };
 }
-/** The clouds a Dust (dust.ts) has worked out, the ones from `from` to `to`. */
+/** The clouds of a Dust (dust.ts, `Waves`), the ones from `from` to `to`: pale, lit from above, no dark line. */
 export function clouds(c: Cel, id: string, P: Bones, from: number, to: number) {
-  const S: Style = { tone: { c: '#FBEFD6', sh: '#E3CBA0', hi: '#FFFFFF', edge: '#B08B5C' }, shade: [3, 4], rim: 1.2, soft: 0.2, brief: true };
-  for (let j = from; j < to; j++) { const M = P[`${id}${j}`]; c.add(`${id}${j}`, M[0] < 0.02 ? none(32) : cloud(j, M[9], M[10], M[0]), S); }
+  const S: Style = { tone: { c: '#FFF9EC', sh: '#EBDCC2', hi: '#FFFFFF', edge: '#CDB48C' }, shade: [1.5, 5], rim: 0, soft: 0.1, brief: true };
+  for (let j = from; j < to; j++) { const M = P[`${id}${j}`]; c.add(`${id}${j}`, M[0] < 0.02 ? none(36) : cloud(j, M[9], M[10], M[0], M[4]), S); }
 }
 
 /** Drops that fly off his head while he strains: from one moment to another, one every `each` seconds, to both sides in turn. */

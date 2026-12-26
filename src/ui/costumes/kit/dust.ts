@@ -17,7 +17,7 @@ export class Dust {
   private art = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => ({ name: `${this.id}${from + i}`, svg: cloud(from + i, this.light, this.shade), on: `${this.id}${from + i}`, cell: 30, placed: true as const }));
   /** What goes behind him and what before him in the costume's list of pieces. */
   behind = () => this.art(0, COUNT - BEFORE); before = () => this.art(COUNT - BEFORE, COUNT);
-  step({ P, t }: Now) {
+  step({ P, t }: Now): void {
     const b = this.bursts.filter((q) => t >= q.at && t < q.at + (q.long ?? 0.5) * 1.25).pop();
     for (let j = 0; j < COUNT; j++) {
       let s = 0.001, x = 0, y = 0;
@@ -27,6 +27,22 @@ export class Dust {
         if (u < 1) { const gone = 1 - Math.exp(-(t - b.at) / 0.11); x = b.x + far * b.wide * gone; y = b.y - (b.high ?? 12) * (0.1 + 1.3 * (1 - 0.6 * Math.abs(way)) * own(2)) * gone - 5 * u; s = b.size * (1.05 - 0.4 * Math.abs(way)) * (0.8 + 0.4 * own(3)) * Math.min(1, u / 0.16) ** 0.6 * (1 - Math.max(0, (u - 0.3) / 0.7) ** 1.7); }
       }
       P[`${this.id}${j}`] = mat([s, 0, 0, 0, s, 0, 0, 0, 1], [x, y, 0]);
+    }
+  }
+}
+
+/** The same in the bold look (celScene.ts `clouds`): not a heap of balls but one low wave to each side, a big head first, two smaller ones
+ *  behind it: they shoot out along the floor, are stopped by the air, and sink away flat. */
+export class Waves extends Dust {
+  step({ P, t }: Now): void {
+    const b = this.bursts.filter((q) => t >= q.at && t < q.at + (q.long ?? 0.5) * 1.3).pop();
+    for (let j = 0; j < COUNT; j++) {
+      let s = 0.001, h = 0.001, x = 0, y = 0;
+      if (b && j < 6) {
+        const side = j % 2 ? 1 : -1, k = j >> 1, to = b.to ?? 0, much = 1 + to * side * 0.8, late = k * 0.018, long = (b.long ?? 0.5) * [1.25, 1, 0.75][k], u = (t - b.at - late) / long;
+        if (u > 0 && u < 1 && much > 0.25) { const gone = 1 - Math.exp(-(t - b.at - late) / 0.12); x = b.x + side * b.wide * much * [1, 0.56, 0.2][k] * gone; y = b.y - (b.high ?? 0) * 0.12 * u; s = b.size * much ** 0.5 * [0.92, 0.72, 0.5][k] * Math.min(1, u / 0.14) ** 0.6 * (1 + 0.35 * u) * (1 - Math.max(0, (u - 0.72) / 0.28) ** 2); h = s * (1 - 0.86 * u ** 1.6); }
+      }
+      P[`${this.id}${j}`] = mat([s, 0, 0, 0, h, 0, 0, 0, 1], [x, y, 0]);
     }
   }
 }

@@ -24,17 +24,17 @@ export function drawDiver(c: Cel, o: Him, last: Record<string, string[]> = {}) {
   const leg = (i: 0 | 1): Piece[] => {
     const x = i ? -1 : 1, th = `th${i}`, sn = `sn${i}`, S: Style = { tone: LINEN, line: 1, shade: [7, 5], rim: 2, lit: 'linen' }, down = b.near(sn, [0, 1, 0]), bend = 1 - Math.max(-1, Math.min(1, [1, 4, 7].reduce((s, j) => s + o.P[th][j] * o.P[sn][j], 0))), fold = Math.min(1, bend * 1.6);
     return [
-      { name: th, z: b.z(th, [0, 16, 0]), style: S, ring: hull(24, [E(th, [x * 1, -1, 0], [17, 14, 18], 0), E(th, [0, 14, 0], [18.8, 15, 18.8]), E(sn, [0, 0, 0.6], 17, 1, b.way(th, [0, 1, 0]))]) },
-      { name: `cl${i}`, z: b.z(sn, [0, 7, 0]), style: { ...S, cast: [1, 4], dark: 0.24 }, ring: hull(24, [E(sn, [0, 0, 0.6], 17, 1, b.way(sn, [0, -1, 0])), E(sn, [0, 7, 0], [16.6, 10, 16.6]), E(sn, [0, 14.6, 0], [13.6, 1, 13.6], 0)]) },
+      { name: th, z: b.z(th, [0, 16, 0]), style: S, ring: hull(24, [E(th, [x * 1, 0, 0], [15.6, 12, 17], 0), E(th, [0, 13, 0], [16.2, 14, 17]), E(sn, [0, 0, 0.6], 14.8, 1, b.way(th, [0, 1, 0]))]) },
+      { name: `cl${i}`, z: b.z(sn, [0, 7, 0]), style: { ...S, cast: [1, 4], dark: 0.24 }, ring: hull(24, [E(sn, [0, 0, 0.6], 14.8, 1, b.way(sn, [0, -1, 0])), E(sn, [0, 7, 0], [15.2, 9, 15.4]), E(sn, [0, 14, 0], [12.4, 1, 12.6], 0)]) },
       // (the fold behind and under a bent knee)
-      { name: `crease${i}`, z: b.z(sn, [0, 7, 0]) + 0.1, style: only(LINEN.sh, 0.8), ring: ribbon(through([[...b.at(sn, [x * -9, 2, 12]), 0.2 * fold], [...b.at(sn, [x * -1, 5.5, 16]), 1.9 * fold], [...b.at(sn, [x * 8, 3, 13]), 0.2 * fold]], 3)) },
-      { name: `roll${i}`, z: b.z(sn, [0, 15.6, 0]), style: { tone: ROLL, line: 1, shade: [5, 3.4], rim: 1.8, cast: [1, 4], dark: 0.3, lit: 'linen' }, ring: hull(28, [E(sn, [0, 15.4, 0], [14.6, 3, 14.6]), E(sn, [0, 18.4, 0], [14.4, 3, 14.4])]) },
-      { name: `in${i}`, z: b.z(sn, [0, 15.6, 0]) + 0.05, style: only(LINEN.edge), ring: down > 0 ? hull(14, [E(sn, [0, 20.4, 0], [12.4, 0.5, 12.4])]) : none(14) },
+      { name: `crease${i}`, z: b.z(sn, [0, 7, 0]) + 0.1, style: only(LINEN.sh, 0.8), ring: ribbon(through([[...b.at(sn, [x * -8, 2, 10.5]), 0.2 * fold], [...b.at(sn, [x * -1, 5.5, 14]), 1.9 * fold], [...b.at(sn, [x * 7, 3, 11.5]), 0.2 * fold]], 3)) },
+      { name: `roll${i}`, z: b.z(sn, [0, 15.6, 0]), style: { tone: ROLL, line: 1, shade: [5, 3.4], rim: 1.8, cast: [1, 4], dark: 0.3, lit: 'linen' }, ring: hull(28, [E(sn, [0, 14.6, 0], [13.6, 3, 13.8]), E(sn, [0, 17.6, 0], [13.4, 3, 13.6])]) },
+      { name: `in${i}`, z: b.z(sn, [0, 15.6, 0]) + 0.05, style: only(LINEN.edge), ring: down > 0 ? hull(14, [E(sn, [0, 19.6, 0], [11.4, 0.5, 11.6])]) : none(14) },
       ...b.leg(i, 16),
     ];
   };
   const legs = b.z('sn0', [0, 10, 0]) > b.z('sn1', [0, 10, 0]) ? ([1, 0] as const) : ([0, 1] as const);
-  for (const i of legs) b.lay(c, `leg${i}`, leg(i));
+  for (const i of legs) b.lay(c, `leg${i}`, leg(i), b.behind('leg', i));
 
   // ---- an arm out of its sleeve: the hem goes round it
   const sleeve = (i: 0 | 1): Piece[] => { const ua = `ua${i}`, S: Style = { tone: NAVY, line: 1, shade: [6, 5], rim: 2.2, lit: 'shirt' }, home = b.toward([ua, [0, 0, 0]], ['ribs', [0, 2, 0]], 1.3), open = b.near(ua, [0, 1, 0]); return [
@@ -42,7 +42,7 @@ export function drawDiver(c: Cel, o: Him, last: Record<string, string[]> = {}) {
     { name: `cuff${i}`, z: b.z(ua, [0, 17, 0]), style: { tone: CUFF, line: 0.9, shade: [4.6, 3], rim: 1.7, cast: [1.5, 4], dark: 0.3, lit: 'shirt' }, ring: hull(28, [E(ua, [0, 15.6, 0], [14.8, 2.4, 14.8]), E(ua, [0, 18.6, 0], [15, 2.4, 15])]) },
     { name: `inarm${i}`, z: b.z(ua, [0, 17, 0]) + 0.05, style: only('#16286B'), ring: open > 0 ? hull(14, [E(ua, [0, 20.4, 0], [13, 0.5, 13])]) : none(14) },
   ]; };
-  const hand = (i: 0 | 1) => b.lay(c, `hand${i}`, b.hand(i)), arm = (i: 0 | 1) => { b.lay(c, `arm${i}`, o.over[i] > 1 ? sleeve(i) : [...sleeve(i), ...b.arm(i, 18)]); if (!o.over[i]) hand(i); };
+  const hand = (i: 0 | 1) => b.lay(c, `hand${i}`, b.hand(i), b.behind('arm', i)), arm = (i: 0 | 1) => { b.lay(c, `arm${i}`, o.over[i] > 1 ? sleeve(i) : [...sleeve(i), ...b.arm(i, 18)], b.behind('arm', i)); if (!o.over[i]) hand(i); };
   for (const i of [0, 1] as const) if (!o.front[i]) arm(i);
   trunk(c, b, o);
   for (const i of [0, 1] as const) if (o.front[i]) arm(i);
