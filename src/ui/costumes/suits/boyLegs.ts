@@ -40,10 +40,22 @@ export const sitAt = (P: Record<string, ArrayLike<number>>, up: number, fly: [nu
     P[`sit${i}`] = mat([c * w, -s * h, 0, s * w, c * h, 0, 0, 0, 1], [SIT[0] + x - (x * c * w - y * s * h), SIT[1] - up + y - (x * s * w + y * c * h), 0]);
   }
 };
+/** How far his hips are from there when he squats, both feet flat and wide. */
+export const SQUAT_LOW = 27;
+const DOWN = 216 - SQUAT_LOW / 0.817;
+export const squatBone: Record<string, { on: string; at: V3 }> = { squat: { on: 'world', at: [0, 0, 0] } };
+/** The bone that stays on the floor while he squats. */
+export const squatAt = (P: Record<string, ArrayLike<number>>) => { P.squat = mat([1, 0, 0, 0, 1, 0, 0, 0, 1], [0, SQUAT_LOW, 0]); };
+/** Squatting: both knees out to the sides, the baggy cloth hanging between them almost to the floor (his own shoes and ankle bands stay as they are, over it). */
+export function squatLegs(k: Kit, when: Art['when']): Piece {
+  const sash = SASH.outline(k.F.view), out: P2[] = [[-54, 126], [-74, 128], [-92, 134], [-100, 145], [-96, 157], [-84, 165], [-66, 169], [-44, 170], [-24, DOWN - 8], [-4, DOWN - 3], [16, DOWN - 3], [34, DOWN - 8], [54, 170], [78, 169], [98, 165], [110, 156], [113, 144], [104, 133], [84, 127], [60, 125], [4, 120]];
+  const creases: P2[][] = [[[4, 138], [2, 154], [6, 172]], [[-88, 142], [-62, 148], [-34, 162]], [[-92, 153], [-72, 156], [-50, 165]], [[-58, 138], [-40, 148], [-20, 168]], [[102, 141], [78, 147], [48, 161]], [[105, 152], [86, 156], [64, 165]], [[72, 137], [54, 147], [32, 168]]];
+  return { name: 'squat', svg: bag(out, new Egg([-10, 142, 0], [112, 40, 40]), creases, [shift(sash, -3, 9), shift(sash, 3, 9)], [[[-90, 138], [-50, 146], [-10, 176]], [[-94, 150], [-60, 156], [-24, 172]], [[104, 138], [66, 146], [24, 176]], [[108, 150], [74, 156], [38, 172]]]), cell: 8, when, on: ([, y]) => { const w = soft((y - 124) / 26); return [['pelvis', 1 - w], ['squat', w]]; } } as Art;
+}
 /** Where the goat's hooves press on his knee, from its top. */
 export const HOOVES = [15, -3];
-/** On one knee: `back` lies behind his sash (the knee on the floor, that foot on its toes behind him), `front` over it (the knee that is up). */
-export function kneelLegs(k: Kit, F: Frame, when: Art['when']): { back: Piece[]; foot: Piece[]; front: Piece[] } {
+/** On one knee: `back` lies behind his sash (the knee on the floor, that foot on its toes behind him), `front` over it (the knee that is up; `shade`: his sash's on it, for a body that stays over it). */
+export function kneelLegs(k: Kit, F: Frame, when: Art['when'], shade = true): { back: Piece[]; foot: Piece[]; front: Piece[] } {
   const v = F.view, sash = SASH.outline(v), O = (name: string, svg: string, held = 0, morph?: Art['morph']): Art => ({ name, svg, cell: morph ? 5 : 7, when, morph, on: ([, y]) => { const w = held ? 1 : soft((y - 116) / 22); return [['pelvis', 1 - w], ['kneel', w]]; } });
   const down: P2[] = [[-42, 132], [-54, 142], [-66, 150], [-84, 152], [-92, 160], [-91, 172], [-86, FLOOR - 2], [-78, FLOOR + 1], [-52, FLOOR + 1], [-24, FLOOR + 1], [4, FLOOR + 1], [17, FLOOR - 1], [22, FLOOR - 7], [16, 166], [14, 152], [8, 134], [-16, 126]];
   const up: P2[] = [[4, 132], [20, 118], [41, 104], [60, 93], [76, 86], [92, 85], [105, 91], [113, 104], [112, 120], [105, 136], [97, 148], [88, 157], [68, 157], [59, 150], [50, 144], [38, 152], [20, 158], [2, 148]], upD = poly(S([...up, up[0]], 9));
@@ -57,7 +69,7 @@ export function kneelLegs(k: Kit, F: Frame, when: Art['when']): { back: Piece[];
     // (his far hand comes round the leg from behind: over the shoe, under the knee)
     foot: [O('kshoe1', `<g transform="translate(0 ${UP.toFixed(1)})">${shoeArt(v, [74, 199, 4], 50)}</g>`, 1), O('kband1', band([77, 152], [76, 166], 20), 1)],
     front: [
-      O('kleg1', bag(up, new Egg([68, 120, 0], [50, 38, 30]), [[[48, 143], [60, 134], [78, 129]], [[56, 149], [70, 143], [84, 141]], [[14, 134], [28, 128], [44, 116]], [[91, 155], [94, 143], [91, 134]], [[69, 157], [71, 149], [78, 143]]], [shift(sash, 4, 3)], [[[10, 144], [38, 128], [70, 104], [92, 104]], [[96, 104], [100, 126], [86, 157]], [[30, 116], [56, 100], [82, 93]], [[84, 108], [86, 134], [75, 156]]]), 0, [dent]),
+      O('kleg1', bag(up, new Egg([68, 120, 0], [50, 38, 30]), [[[48, 143], [60, 134], [78, 129]], [[56, 149], [70, 143], [84, 141]], [[14, 134], [28, 128], [44, 116]], [[91, 155], [94, 143], [91, 134]], [[69, 157], [71, 149], [78, 143]]], shade ? [shift(sash, 4, 3)] : [], [[[10, 144], [38, 128], [70, 104], [92, 104]], [[96, 104], [100, 126], [86, 157]], [[30, 116], [56, 100], [82, 93]], [[84, 108], [86, 134], [75, 156]]]), 0, [dent]),
     ],
   };
 }

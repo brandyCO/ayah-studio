@@ -40,9 +40,12 @@ export function pictures(parts: Part[]): { pic: Pic; of: Part }[] {
 export async function write(head: SuitHead, all: Part[], whole: Film, art: Uint8Array[]): Promise<Uint8Array> {
   const { bone, film } = trim(all, whole), pics = pictures(all), shorts: number[] = [], bytes: number[] = [], pic = (p: Pic) => pics.findIndex((q) => q.pic.svg === p.svg);
   const run = (a: ArrayLike<number>, step: number): Run => { let most = 1e-6; for (let i = 0; i < a.length; i++) most = Math.max(most, Math.abs(a[i])); const q = most / 16000, at = shorts.length, v = Array.from(a, (x) => Math.round(x / q)); v.forEach((x, i) => shorts.push(x - (i < step ? 0 : v[i - step]))); return { at, n: v.length, q, step }; };
+  // (what nobody ever sets moves nothing: such a shape stays out; anything else that asks for it is a mistake in the costume)
+  const known = new Set(film.head.params), ask = (part: string, by?: string) => { if (by && !known.has(by)) throw new Error(`${part}: nobody sets ${by}`); };
   const parts = all.map((p, i): Said => {
     if (p.kind === 'form') throw new Error(p.name);
-    const said = { name: p.name, kind: p.kind, pic: pic(p.pic), box: p.pic.box, cols: p.cols, rows: p.rows, on: film.on[i], plain: p.plain || undefined, fade: p.fade, morph: p.morph?.map((m) => ({ by: m.by, d: run(m.d, p.kind === 'skin' ? 3 : 2) })) };
+    ask(p.name, p.fade); if (p.kind === 'skin') ask(p.name, p.keys?.by); else ask(p.name, p.shade?.on);
+    const said = { name: p.name, kind: p.kind, pic: pic(p.pic), box: p.pic.box, cols: p.cols, rows: p.rows, on: film.on[i], plain: p.plain || undefined, fade: p.fade, morph: p.morph?.filter((m) => known.has(m.by)).map((m) => ({ by: m.by, d: run(m.d, p.kind === 'skin' ? 3 : 2) })) };
     if (p.kind === 'strip') return { ...said, line: p.line, at: p.at, round: p.round, other: p.other && pic(p.other), wide: p.wide && run(p.wide, 1), band: p.band, shade: p.shade };
     // (three bones a point and how much of each, in 255ths: they add up to a whole)
     const at = bytes.length, n = p.bone.length; for (let i = 0; i < n; i++) bytes.push(p.share[i] ? bone.get(p.bone[i])! : 0);
