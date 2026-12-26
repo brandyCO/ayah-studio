@@ -138,7 +138,8 @@ const beats: Move[] = [
   { at: T.fold + 0.84, in: 0.18, feel: 'snap', to: { hy: -28, hr: 8, hp: 2, twist: -30, px: -46, roll: 7, py: 5, press: 0.12, y1: 0, heel1: 0, x1: -36 }, lag: { hy: 0.04, hr: 0.06, px: 0, py: 0, press: 0 } },
   { at: T.fold + 1.06, in: 0.26, feel: 'soft', to: { py: -2, press: 0 } },
   // (he cannot keep it in: rocked back on one heel, both arms thrown wide, then rocking from foot to foot)
-  { at: T.laugh, in: 0.18, feel: 'pop', to: { ...LAUGH1, twist: 0, hp: 14 }, lag: { a0: 0.03, b0: 0.05, a1: 0.03, b1: 0.05, hy: 0.04, hr: 0.06 } },
+  { at: T.laugh - 0.04, in: 0.12, feel: 'soft', to: { a0: LAUGH1.a0, a1: LAUGH1.a1, b0: LAUGH1.b0, b1: LAUGH1.b1 } },
+  { at: T.laugh, in: 0.18, feel: 'pop', to: { ...LAUGH1, twist: 0, hp: 14 }, lag: { hy: 0.04, hr: 0.06 } },
   { at: T.laugh + 0.3, in: 0.18, feel: 'soft', to: { ...LAUGH2 }, lag: { px: 0, roll: 0.04 } },
   { at: T.laugh + 0.5, in: 0.18, feel: 'soft', to: { ...LAUGH1 }, lag: { px: 0, roll: 0.04 } },
   { at: T.laugh + 0.7, in: 0.12, feel: 'soft', to: { ...LAUGH2, heel0: 0, y0: 0 } },
@@ -302,7 +303,7 @@ export const elephantD: Costume = {
       const Kp = q.K.trunk.p, a = Kp[N - 1], b = Kp[N], vw = q.F.view, sx = vw.x(b) - vw.x(a), ls = Math.hypot(sx, b[1] - a[1]) || 1, ang = Math.atan2(b[1] - a[1], sx), fly = Math.max(0, Math.min(1, (q.t % LOOP - T.toss) / 0.5));
       const s = (1 + fly * 0.6) * (1 + 0.4 * Math.max(0, Math.min(1, C.tb ?? 0))), tq = 11 - 10 * Math.max(0, -Math.sin(ang)) + 3 * Math.max(0, Math.min(1, C.tb ?? 0)), at: V3 = [b[0] + ((b[0] - a[0]) / ls) * tq + (22 * Math.max(0, -(b[1] - a[1]) / ls) ** 2) / vw.c + fly * 150, b[1] + ((b[1] - a[1]) / ls) * tq - 760 * fly + 120 * fly * fly, b[2] + ((b[2] - a[2]) / ls) * tq];
       P.tipd = mat(grown(turned((ang * 90) / Math.PI), s, s), at);
-      const tt = q.t % LOOP; q.p.dh = tt < T.grab || tt >= T.toss + 0.1 ? 1 : 0; const dt = tt >= T.grab && tt < T.toss + 0.04 ? 1 : 0, fr = (C.tf ?? 0) + (C.tw ?? 0) > 0.5 ? 1 : 0; q.p.dt = 0; q.p.df = tt >= T.toss + 0.04 && tt < T.toss + 0.55 ? 1 : 0; q.p.dcb = dt * (1 - fr); q.p.dcf = dt * fr;
+      const tt = q.t % LOOP; q.p.dh = (tt < T.grab && !(tt > T.hide + 0.1 && tt < T.back + 0.02)) || tt >= T.toss + 0.1 ? 1 : 0; const dt = tt >= T.grab && tt < T.toss + 0.04 ? 1 : 0, fr = (C.tf ?? 0) + (C.tw ?? 0) > 0.5 ? 1 : 0; q.p.dt = 0; q.p.df = tt >= T.toss + 0.04 && tt < T.toss + 0.55 ? 1 : 0; q.p.dcb = dt * (1 - fr); q.p.dcf = dt * fr;
       // (the ears: rest or saffron face by how far spread; the near one swapped for the lifted one while he holds it)
       q.p.esp = C.esp; q.p.esw = C.esw; q.p.tswL = Math.max(0, -TSW.s); q.p.tswR = Math.max(0, TSW.s); const wide = C.esp > 0.62 ? 1 : 0, mid = !wide && C.esp > 0.3 ? 1 : 0, lift = C.elg > 0.5 ? 1 : 0;
       q.p.earFR = 1 - wide - mid; q.p.earFM = mid; q.p.earFW = wide; q.p.earNR = lift ? 0 : 1 - wide - mid; q.p.earNM = lift ? 0 : mid; q.p.earNW = lift ? 0 : wide; const fl = lift && (C.elf > 0.55 || q.t % LOOP > T.lift + 0.3) ? 1 : 0; q.p.earL = lift * (1 - fl); q.p.flap = fl;
