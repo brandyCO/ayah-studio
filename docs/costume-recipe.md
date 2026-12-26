@@ -552,6 +552,10 @@ round the hand the full one. A hanging hand has its fingers half curled and its 
 - `Clay`, `arm`, `leg`, `hand` in `kit/bodyArt.ts` = the solids (eggs on bones under one skin) that draw it from any side.
 - A foot that only helps him balance has its heel up with `tips`; a step from a hop's `off` to its `on` moves a foot in the air. A lump with
   `wall: true` (the shirt) keeps the line of a knee that comes up in front of it closed there, and only there.
+- Cloth answers the body: `shirtFolds()` (bodyArt.ts) puts two short folds on the side he bends to and one under a lifted arm. A fold starts in
+  the outline or at the hand that pins the cloth, bends once and runs out thin (a stroke that floats on the cloth reads as a scratch); it
+  comes by growing thicker (`mark.grows`), and is only there while his front looks at us.
+- The feet's shades never lie on each other (a dark spot between his feet) and are gone when he is in the air: only the wide one stays.
 - `node scripts/costume.mjs joints ID` fails: an angle past its limit, a bone that changes length, a knee to the back, a sliding foot, a
   landing on the wrong part of the foot, a hand that moves together with its arm, his weight beside his feet, hanging in the air.
 

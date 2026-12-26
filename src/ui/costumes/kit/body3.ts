@@ -221,6 +221,9 @@ export class Body3 {
       // ---- the shade under it
       const ground = show(RX(0), [mix(ball[0], heel[0], 0.4), GROUND, mix(ball[2], heel[2], 0.4)]), k = Math.max(0.001, 1 - Math.max(0, high) * 0.034); P[`sole${i}`] = mat([k, 0, 0, 0, k, 0, 0, 0, 1], [ground[9], ground[10] - 1, 0]);
     }
+    // ---- his shirt: pressed together on the side he bends to, pulled from under an arm he lifts
+    // (they start in his outline, so they are only there while his front looks at us)
+    const front = soft((Math.cos((C.face + C.turn * 0.7) * D) - 0.66) / 0.2); for (const i of [0, 1]) { p[`waist${i}`] = front * (1 - soft((C.lean - C.tip - 16) / 14)) * soft(((i ? 1 : -1) * (C.side - C.list) - 9) / 14); p[`pull${i}`] = front * soft((side[i].raise - 96) / 22); }
     // (two feet close together: their shades do not lie on each other, that would be a dark spot between them)
     const gap = Math.abs(P.sole0[9] - P.sole1[9]), slim = Math.max(0.7, Math.min(1, gap / 56)); if (Math.abs(P.sole0[10] - P.sole1[10]) < 9) for (const m of [P.sole0, P.sole1]) m[0] *= slim;
     const high = Math.max(0, Math.min(...side.map((q) => GROUND - Math.max(q.sole[1], q.heel[1])))), k = Math.max(0.35, 1 - high * 0.009), mid = show(RX(0), [(F[0].x + F[1].x) / 2, GROUND, (F[0].z + F[1].z) / 2]); P.floor = mat([k, 0, 0, 0, k, 0, 0, 0, 1], [mix(mid[9], hp[0], 0.4), mid[10], 0]);

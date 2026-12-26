@@ -4,11 +4,11 @@
 import type { Costume, Play, Pose } from '../kit/build';
 import { HEAD } from '../kit/build';
 import { Body3, hopTimes, put, stroll, type Hop, type Plan, type Put } from '../kit/body3';
-import { Clay, SKINS, arm, fine, leg, type Paint } from '../kit/bodyArt';
+import { Clay, SKINS, arm, fine, leg, type Paint, shirtFolds } from '../kit/bodyArt';
 import { nodDeep, bareFace } from '../kit/parts';
 import { mix, soft, type SuitPose, type Stance } from '../kit/frame';
 
-const PAINT: Paint = { skin: SKINS[2], fine: fine(SKINS[2], '#B9604F'), inside: { c: '#0E4A50', shade: '#0E4A50', hi: '#0E4A50', ink: '#0E4A50' }, shirt: { c: '#2FA594', shade: '#1D7F7C', hi: '#5CC7B0', ink: '#0E4A50' }, cloth: { c: '#46598C', shade: '#33416F', hi: '#6579AE', ink: '#1C2447' }, shoe: { c: '#FFF7EA', shade: '#E3CDB8', hi: '#FFFFFF', ink: '#6A4A3C' }, sole: { c: '#E8874A', shade: '#C4633A', hi: '#F7A66C', ink: '#6A2F1F' }, trim: { c: '#FFF0CF', shade: '#E8C99B', hi: '#FFFBEF', ink: '#7A4A33' }, crease: { c: '#26315A', shade: '#26315A', hi: '#26315A', ink: '#26315A' }, under: { c: '#C4633A', shade: '#C4633A', hi: '#C4633A', ink: '#6A2F1F' } };
+const PAINT: Paint = { skin: SKINS[2], fine: fine(SKINS[2], '#B9604F'), inside: { c: '#0E4A50', shade: '#0E4A50', hi: '#0E4A50', ink: '#0E4A50' }, shirt: { c: '#2FA594', shade: '#1D7F7C', hi: '#5CC7B0', ink: '#0E4A50' }, cloth: { c: '#46598C', shade: '#33416F', hi: '#6579AE', ink: '#1C2447' }, shoe: { c: '#FFF7EA', shade: '#E3CDB8', hi: '#FFFFFF', ink: '#6A4A3C' }, sole: { c: '#E8874A', shade: '#C4633A', hi: '#F7A66C', ink: '#6A2F1F' }, trim: { c: '#FFF0CF', shade: '#E8C99B', hi: '#FFFBEF', ink: '#7A4A33' }, fold: { c: '#17686A', shade: '#17686A', hi: '#17686A', ink: '#17686A' }, crease: { c: '#26315A', shade: '#26315A', hi: '#26315A', ink: '#26315A' }, under: { c: '#C4633A', shade: '#C4633A', hi: '#C4633A', ink: '#6A2F1F' } };
 const STANCE: Stance<SuitPose> = { deg: -14, pose: { still: true, xp: 'happy', arms: [{ s: [-35, 84, 0], e: [-46, 124, 0], h: [-48, 162, 8] }, { s: [35, 84, 0], e: [46, 124, 0], h: [48, 162, 8] }], legs: [[[-18, 138, 0], [-19, 168, 4], [-20, 199, 0]], [[18, 138, 0], [19, 168, 4], [20, 199, 0]]], head: { turn: 0, tilt: 0, y: 0, gaze: [0.2, 0] } } };
 
 /** His walk in, then what goes round: he waves, gathers himself, springs up, gives a thumb and nods with it, settles again. */
@@ -66,7 +66,7 @@ export const plain: Costume = {
     const c = new Clay(F, PAINT), s0 = c.joint(), s1 = c.joint(), h0 = c.joint(), h1 = c.joint();
     const hips = c.lump('hips', [c.hull('cloth', c.egg('hips', [0, -7, 0], [32, 11, 18]), c.egg('hips', [-16, 4, 0], [17, 13, 19], h0), c.egg('hips', [16, 4, 0], [17, 13, 19], h1))], { a: 0.14 });
     const ribs = c.egg('ribs', [0, -2, 0], [37, 25, 27]), belly = c.egg('belly', [0, 0, 1.5], [33, 18, 26]), hem = c.egg('hem', [0, -1, 0], [34.5, 7, 27]), sh = [0, 1].map((i) => c.ball(`sh${i}`, [i ? -2 : 2, 1, 0], 13.4, i ? s1 : s0)), throat = c.egg('ribs', [0, -19, 0], [18, 6, 15]);
-    const shirt = c.lump('shirt', [c.hull('shirt', belly, hem), c.hull('shirt', ribs, belly), c.hull('shirt', ribs, sh[0], throat), c.hull('shirt', ribs, sh[1], throat), { ...c.hull('trim', c.egg('ribs', [0, -19.6, 1.5], [15.5, 7, 14.5])), mark: { out: [0, 0, 1] as [number, number, number] } }], { a: 0.15, z: 0, n: 44, wall: true });
+    const shirt = c.lump('shirt', [c.hull('shirt', belly, hem), c.hull('shirt', ribs, belly), c.hull('shirt', ribs, sh[0], throat), c.hull('shirt', ribs, sh[1], throat), { ...c.hull('trim', c.egg('ribs', [0, -19.6, 1.5], [15.5, 7, 14.5])), mark: { out: [0, 0, 1] as [number, number, number] } }, ...shirtFolds(c, 'fold', [37, 25, 27], [33, 18, 26])], { a: 0.15, z: 0, n: 44, wall: true });
     leg(c, 0, { cloth: 'cloth', skin: 'skin', shoe: 'shoe', sole: 'sole', under: 'under', fold: 'crease', tab: 'sole', hips, at: h0 }); leg(c, 1, { cloth: 'cloth', skin: 'skin', shoe: 'shoe', sole: 'sole', under: 'under', fold: 'crease', tab: 'sole', hips, at: h1 });
     c.lump('neck', [c.hull('skin', c.egg('ribs', [0, -20, 1], [13, 5, 12]), c.ball('ribs', [0, -32, 1], 12))], { z: 4 });
     c.lumps[hips].z = -40; const a0 = arm(c, 0, { skin: 'skin', fine: 'fine', sleeve: 'shirt', inside: 'inside', cuff: 'trim', body: shirt, at: s0 }), a1 = arm(c, 1, { skin: 'skin', fine: 'fine', sleeve: 'shirt', inside: 'inside', cuff: 'trim', body: shirt, at: s1 });

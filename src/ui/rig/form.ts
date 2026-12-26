@@ -9,7 +9,7 @@ import type { V3 } from './skeleton';
 export interface Solid { on: [bone: number, share: number][]; at: V3; L: number[]; joint?: number }
 /** A skin over some of the solids, in one of the form's colours. `mark`: only a stroke of ink, seen from the side it is on
  *  (`out`: which way that looks, on the first solid's bone), as strong as its param says. */
-export interface Hull { of: number[]; tone: number; mark?: { out: V3; by?: string } }
+export interface Hull { of: number[]; tone: number; mark?: { out: V3; by?: string; /** It comes by growing thicker (a fold in cloth), not by fading in. */ grows?: boolean } }
 /** What is painted together, as one piece: `z` how much nearer it counts than it is; `a` how broad its shade is (0..1 of its size), `n` how many points round it. */
 export interface Lump { hulls: Hull[]; z?: number; a?: number; n?: number; ink?: number; /** Its line only parts it from its neighbours: in its shade's colour. */ soft?: boolean; /** Two lumps with this one between them do not run into one another: a knee that comes up before the shirt has its whole line. */ wall?: boolean; /** Only its line is drawn: what goes round several lumps as one, behind them. */ line?: boolean; /** The lump that says whether it is before or behind a bone (`Form.part`), so that a hand stays together. */ like?: number; /** It lies against lump `of` (a sole under its shoe): before it while its side `out` looks at us, else behind it. */ against?: { of: number; out: V3; by?: number } }
 export interface Coat { c: string; shade: string; hi: string; ink: string }
@@ -55,8 +55,8 @@ export function layForm(f: Form, M: Seen, out: Laid) {
     const L = f.lumps[l], n = L.n ?? 30, D = ways(n), a = L.a ?? 0.17, b = 0.055, ink = L.ink ?? INK, body = L.hulls.filter((h) => !h.mark);
     // (at a joint the part in front leaves its ink open, so the two run into one another; where they overlap its line shows)
     const me = L.line && L.like !== undefined ? L.like : l, open = f.joints.flatMap(([p, q], j) => { const o = p === me ? q : q === me ? p : -1; return o >= 0 && rank[o] < rank[me] && !(L.line && f.lumps[o].like === me) ? [j] : none; }), apart = open.map((j) => { const x = walls.find((x) => rank[x] < rank[me] && f.joints[j].some((o) => o !== me && rank[o] < rank[x])); return x === undefined ? 0 : over(f, x, f.solids.findIndex((s, i) => s.joint === j && body.some((h) => h.of.includes(i)))); }); // (a line round several lumps opens only where they meet another)
-    const paint = (h: Hull, coat: number, op = 1) => {
-      const k = coat === 2 ? 1 - a : coat === 3 ? (1 - a) * (1 - b) : 1, move = coat === 2 ? a : coat === 3 ? a - b * (1 - a) : 0, u = ((coat || !L.soft ? coat : 1) + 0.5) / COATS, v = (h.tone + 0.5) / f.tones, m = h.of.length, C: number[] = [];
+    const paint = (h: Hull, coat: number, op = 1, thick = 1) => {
+      const k = thick * (coat === 2 ? 1 - a : coat === 3 ? (1 - a) * (1 - b) : 1), move = coat === 2 ? a : coat === 3 ? a - b * (1 - a) : 0, u = ((coat || !L.soft ? coat : 1) + 0.5) / COATS, v = (h.tone + 0.5) / f.tones, m = h.of.length, C: number[] = [];
       let mx = 0, my = 0; for (const s of h.of) { mx += S[s * 6] / m; my += S[s * 6 + 1] / m; }
       for (const s of h.of) {
         const o = s * 6, xx = S[o + 3], xz = S[o + 4], yy = S[o + 5], q = Math.sqrt(LIGHT[0] * LIGHT[0] * xx + 2 * LIGHT[0] * LIGHT[1] * xz + LIGHT[1] * LIGHT[1] * yy); let x = S[o] + (move * (xx * LIGHT[0] + xz * LIGHT[1])) / q, y = S[o + 1] + (move * (xz * LIGHT[0] + yy * LIGHT[1])) / q;
@@ -72,7 +72,7 @@ export function layForm(f: Form, M: Seen, out: Laid) {
       lx = cx; ly = cy;
     };
     for (let c = 0; c < (L.line ? 1 : COATS); c++) for (const h of body) paint(h, c);
-    for (const h of L.hulls) if (h.mark) { const s = f.solids[h.of[0]], b = s.on[0][0] * 4, Z = M.lines.z, o = h.mark.out, face = (Z[b] * o[0] + Z[b + 1] * o[1] + Z[b + 2] * o[2]) / 64, k = Math.max(0, Math.min(1, (face - 0.05) / 0.3)) * (h.mark.by ? Math.max(0, Math.min(1, M.p[h.mark.by] ?? 0)) : 1); paint(h, 3, k); }
+    for (const h of L.hulls) if (h.mark) { const s = f.solids[h.of[0]], b = s.on[0][0] * 4, Z = M.lines.z, o = h.mark.out, face = (Z[b] * o[0] + Z[b + 1] * o[1] + Z[b + 2] * o[2]) / 64, k = Math.max(0, Math.min(1, (face - 0.05) / 0.3)) * (h.mark.by ? Math.max(0, Math.min(1, M.p[h.mark.by] ?? 0)) : 1); if (h.mark.grows) paint(h, 3, Math.min(1, k * 5), Math.max(0.2, k)); else paint(h, 3, k); }
   }
   // (what is not shown lies folded in one place)
   while (col < W) put(lx, ly, 0, lx, ly, lx, ly, 0, 0, 0);

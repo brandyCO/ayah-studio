@@ -52,6 +52,13 @@ export function arm(c: Clay, i: 0 | 1, o: { skin: string; fine: string; sleeve: 
   const palm = hand(c, i, o.skin, o.fine, wrist, 1.02);
   c.join(o.at, sleeve, o.body); c.join(elbow, fore, upper); c.join(wrist, palm, fore); return { sleeve, upper, fore, palm };
 }
+/** The folds a shirt gets where his body presses or pulls it (add them to its lump): two short ones on the side he bends to, one from under an arm he lifts. `ribs` and `belly`: how wide, high and deep those are drawn. */
+export const shirtFolds = (c: Clay, tone: string, ribs: V3, belly: V3): Hull[] => {
+  const on = (bone: string, r: V3, x: number, y: number, a: number): number => c.egg(bone, [x, y, r[2] * Math.sqrt(Math.max(0, 1 - (x / r[0]) ** 2)) + 0.5], [a, a * 0.8, a]);
+  // (it starts in his outline, bends once and runs out thin: a stroke that floats on the cloth reads as a scratch)
+  const fold = (bone: string, r: V3, by: string, w: number, ...at: [number, number][]): Hull[] => at.slice(1).map((b, k) => { const n = at.length - 1, wide = (j: number) => w * (1 - j / n) + 0.3; return { ...c.hull(tone, on(bone, r, at[k][0], at[k][1], wide(k)), on(bone, r, b[0], b[1], wide(k + 1))), mark: { out: [0, 0, 1], by, grows: true } }; });
+  return [0, 1].flatMap((i) => { const d = i ? 1 : -1, w = d * belly[0], u = d * ribs[0]; return [...fold('belly', belly, `waist${i}`, 1.7, [w * 0.99, -6], [w * 0.74, -4], [w * 0.42, 1.5]), ...fold('belly', belly, `waist${i}`, 1.3, [w * 0.99, 3], [w * 0.8, 4.5], [w * 0.58, 8.5]), ...fold('ribs', ribs, `pull${i}`, 1.6, [u * 0.74, 3], [u * 0.61, 9.5], [u * 0.46, 21])]; });
+};
 /** A leg in a trouser, its ankle and a shoe. `hips`: the lump of his seat, `at` the joint made for it. */
 export function leg(c: Clay, i: 0 | 1, o: { cloth: string; skin: string; shoe: string; sole: string; under: string; /** Creases, dark. */ fold: string; /** The shoe's heel. */ tab?: string; hips: number; at: number }) {
   const knee = c.joint(), T = SIZE.thigh, S = SIZE.shin, h = SIZE.ankle;
