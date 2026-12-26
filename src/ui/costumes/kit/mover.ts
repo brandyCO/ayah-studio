@@ -35,9 +35,9 @@ export class SuitMover {
   /** Every face the scene shows, each in the drawing of the head it is seen in; every shape of each hand: from, to, how far. */
   faces: [string, number][] = []; hands: [HandName, HandName, number][][] = [[], []];
   now = 0; moved!: Moved; rest: Record<string, number>; open: number; loop: number;
-  private scene: Scene<string>; private base: Base; private ch: Record<string, Chain> = {}; private still: { pelvis: number[]; chest: number[]; head: number[]; dx: number }; private was: Record<string, Mat> | null = null; private play: Play; private handAt: [number, number][][] = []; private legs: { l1: number; l2: number; side: number; way: number[] }[];
+  private scene: Scene<string>; private base: Base; private ch: Record<string, Chain> = {}; private still: { pelvis: number[]; chest: number[]; head: number[]; dx: number }; private was: Record<string, Mat> | null = null; private play: Play; private deep?: boolean; private handAt: [number, number][][] = []; private legs: { l1: number; l2: number; side: number; way: number[] }[];
   constructor(c: Costume, public F: Frame, private wait: Clip) {
-    const P = (this.play = c.play); this.open = P.open ?? 0; this.loop = P.loop; this.rest = { ...restOf(F), ...(P.base as Record<string, number> | undefined) };
+    const P = (this.play = c.play); this.deep = c.solid; this.open = P.open ?? 0; this.loop = P.loop; this.rest = { ...restOf(F), ...(P.base as Record<string, number> | undefined) };
     for (const k in P.base) if (/^[aubf][01]$/.test(k)) throw new Error(`${c.id}: ${k} is the arm's own channel: give yours another name`);
     // (a channel only its beats speak of starts at nothing)
     for (const b of P.beats) if (b.to !== 'rest') for (const k in b.to) this.rest[k] ??= 0;
@@ -143,7 +143,7 @@ export class SuitMover {
     const links = Object.keys(F.chains).flatMap((k) => K[k].m), names = [...BODY, ...Object.keys(F.own)], bones = [...names.map((k) => P[k]), ...links].map((m, i) => { const o = (this.out[i] ??= new Float64Array(12)); if (i < names.length && still(names[i])) { o.set(m); return o; } const q = put([m[9], m[10], m[11]]); for (let j = 0; j < 9; j++) o[j] = m[j] * (j < 3 ? w1 : j < 6 ? tall : 1); o[9] = q[0]; o[10] = q[1]; o[11] = q[2]; return o; });
     // (its hooks may have moved an arm: that is his, and pressed with him)
     for (const l in lines) { lines[l] = own[l].map(put); delete own[l]; } Object.assign(lines, own);
-    this.moved = { bones, lines, p };
+    this.moved = { bones, lines, p, deep: this.deep };
   }
   private out: Mat[] = [];
 }
