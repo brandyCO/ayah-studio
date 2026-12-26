@@ -26,6 +26,8 @@ const film = filmOf(suit), player = new Player(film);
 const hide = new Set((q.get('hide') ?? '').split(',')), only = q.get('only')?.split(',');
 const flat = cos.flat?.map(rgb);
 function draw(t: number, k: number, x: number, y: number) {
+  const cam = cos.film?.cam?.(t < mover.open ? t : mover.open + ((t - mover.open) % mover.loop));
+  if (cam) { x += k * cam.about[0] * (1 - cam.zoom); y += k * cam.about[1] * (1 - cam.zoom); k *= cam.zoom; }
   const M = q.get('film') ? player.to(t) : (seen = view(mover.to(t)));
   D.parts.forEach((p, i) => {
     if (!shows(p, M.p) || hide.has(p.name) || (only && !only.includes(p.name))) return;

@@ -75,6 +75,11 @@ export function put(C: Record<string, number>, i: 0 | 1, q: Put): Pose {
   const a = solve(i, at, way(q.elbow), way(q.palm), way(q.fingers), q.up); return { [`ax${i}`]: a.r[0], [`ay${i}`]: a.r[1], [`az${i}`]: a.r[2], [`el${i}`]: a.el, [`fr${i}`]: within(a.fr, LIMIT.roll), [`wf${i}`]: within(a.wf, LIMIT.wrist), [`wd${i}`]: within(a.wd, LIMIT.side, 3), [`sg${i}`]: q.up ?? 0, ...(q.grip ? grip(i, q.grip) : {}) };
 }
 
+/** A pose's arms, and all but its arms: the ones start before the others. */
+const ofArm = (k: string) => /^((ax|ay|az|el|fr|wf|wd|sg|hold|sp|to|tp|tk)[01]|k[01][1-4])$/.test(k);
+export const armsOf = (o: Pose, i?: 0 | 1): Pose => Object.fromEntries(Object.entries(o).filter(([k]) => ofArm(k) && (i === undefined || k.replace(/^k(\d)\d$/, 'k$1').endsWith(`${i}`))));
+export const trunkOf = (o: Pose): Pose => Object.fromEntries(Object.entries(o).filter(([k]) => !ofArm(k)));
+
 /** A foot put somewhere of its own (in the air, on his other leg): its ankle in the picture's space, where its toes point, what its sole looks at. `free` 0 gives it back to the plan. */
 export function kick(C: Record<string, number>, i: 0 | 1, q: { at: V3; toes: V3; sole: V3; free?: number }): Pose {
   const H = spot(trunk(C).hips, [SIDE[i] * SIZE.hip, 2, 0]), d = less(q.at, H), y = unit(plus(q.sole, unit(q.toes), -dot(q.sole, unit(q.toes)))), z = unit(q.toes), x = cross(y, z), r = logR(mat([x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]], [0, 0, 0]));
@@ -85,13 +90,13 @@ export function kick(C: Record<string, number>, i: 0 | 1, q: { at: V3; toes: V3;
 /** Foot `i` leaves the floor at `up` and is down again at `down`: at (x, z), its toes turned `yaw` (as the picture sees it, 0 at us). */
 export interface Step { i: 0 | 1; up: number; down: number; x: number; z: number; yaw: number; /** How high it is carried; how it comes down (below 0 on its heel, by so many degrees). */ high?: number; roll?: number; /** How long before `up` its heel lifts. */ push?: number; /** It never leaves the floor: it slips. */ slide?: boolean; /** How it stays there (below 0 on its heel, by so many degrees). */ keep?: number }
 /** Off the floor with both feet: he goes down from `at` for `down` seconds, is in the air for `air`, `high` over where he stands. */
-export interface Hop { at: number; down: number; deep: number; air: number; high: number; /** How far his legs come up under him (0..1; the one that lands first less than the other), how deep he lands; the foot that meets the floor first (the other one two drawings later). */ tuck?: number; land?: number; first?: 0 | 1 }
+export interface Hop { at: number; down: number; deep: number; air: number; high: number; /** How far his legs come up under him (0..1; the one that lands first less than the other), how deep he lands; the foot that meets the floor first (the other one two drawings later). */ tuck?: number; land?: number; first?: 0 | 1; /** He comes down on something this much higher than where he left (`high` counts from there): from then on his `py` has to have it. */ rise?: number }
 export interface Plan { /** Where his feet are at the start (his right, his left): x, z, yaw. */ feet: [[number, number, number], [number, number, number]]; steps?: Step[]; hops?: Hop[]; /** A foot that only helps him keep his balance: its heel is up by so many degrees from one moment to another. */ tips?: { i: 0 | 1; from: number; to: number; by: number }[]; /** The loop's first moment: from then on, steps before it are over. */ open: number; loop: number; /** Where a foot stands on something else than the floor (`up` over it, sloping down to its toes by `pitch` degrees), or goes its own way for a while. */ over?: (t: number, i: 0 | 1, f: Foot) => Foot }
 export interface Foot { x: number; z: number; yaw: number; roll: number; air: number; /** Its share of his weight. */ on: number; up?: number; pitch?: number }
 export function footAt(P: Plan, i: 0 | 1, t: number): Foot {
   let [x, z, yaw] = P.feet[i], roll = 0, air = 0, on = 1, stay = 0;
   for (const s of P.steps ?? []) {
-    if (s.i !== i) continue; if (s.slide) { if (t < s.up) break; const e = soft((t - s.up) / (s.down - s.up)); x = mix(x, s.x, e); z = mix(z, s.z, e); yaw = mix(yaw, s.yaw, e); if (t < s.down) break; continue; } const push = s.push ?? 0.16, off = 38, end = s.roll ?? -17; if (t < s.up - push) break;
+    if (s.i !== i) continue; if (s.slide) { if (t < s.up) break; const e = soft((t - s.up) / (s.down - s.up)); x = mix(x, s.x, e); z = mix(z, s.z, e); yaw = mix(yaw, s.yaw, e); if (t < s.down) break; continue; } const push = s.push ?? 0.16, off = stay < 0 ? stay : 38, end = s.roll ?? -17; if (t < s.up - push) break;
     if (t < s.up) { const u = (t - s.up + push) / push; roll = mix(stay, off, u * u * (1.6 - 0.6 * u)); on = 1 - 0.98 * soft((t - s.up + 0.1) / 0.1); break; }
     if (t < s.down) {
       const u = (t - s.up) / (s.down - s.up), go = soft(u * 0.92 + 0.04), e = (go - soft(0.04)) / (soft(0.96) - soft(0.04)); x = mix(x, s.x, e); z = mix(z, s.z, e); yaw = mix(yaw, s.yaw, soft(u)); on = 0.02;
@@ -107,13 +112,13 @@ export function footAt(P: Plan, i: 0 | 1, t: number): Foot {
 /** How a jump goes off (sharper than an even push: official figures leave the floor in 3 to 6 pictures) and how it is taken up again. */
 const SPRING = 1.3, SOAK = 1.6, TOP = 7;
 /** When he leaves the floor, when he is back on it, when his knees have taken it up. */
-export function hopTimes(h: Hop) { const v = (4 * h.high) / h.air, off = h.at + h.down + (SPRING * (h.deep + TOP)) / v, on = off + h.air; return { v, off, on, low: on + (SOAK * ((h.land ?? h.deep * 0.8) + TOP)) / v }; }
+export function hopTimes(h: Hop) { const g = 2 * ((Math.sqrt(h.high) + Math.sqrt(Math.max(0, h.high - (h.rise ?? 0)))) / h.air) ** 2, v = Math.sqrt(2 * g * h.high), hit = g * h.air - v, off = h.at + h.down + (SPRING * (h.deep + TOP)) / v, on = off + h.air; return { v, g, off, on, low: on + (SOAK * ((h.land ?? h.deep * 0.8) + TOP)) / hit }; }
 function hopAt(P: Plan, t: number) {
   for (const h of P.hops ?? []) {
-    const { v, off, on, low } = hopTimes(h), top = TOP, push = off - h.at - h.down, land = h.land ?? h.deep * 0.8, soak = low - on; if (t < h.at || t > on + soak + 0.9) continue;
+    const { v, g, off, on, low } = hopTimes(h), top = TOP, push = off - h.at - h.down, land = h.land ?? h.deep * 0.8, soak = low - on; if (t < h.at || t > on + soak + 0.9) continue;
     if (t < h.at + h.down) return { py: h.deep * soft((t - h.at) / (h.down * 0.86)), air: 0, u: -1, h, off };
     if (t < off) { const u = (t - h.at - h.down) / push; return { py: h.deep - (h.deep + top) * u ** SPRING, air: 0, u: -1, h, off }; }
-    if (t < on) { const q = t - off; return { py: -top - v * q + ((2 * v) / h.air / 2) * q * q, air: 1, u: q / h.air, h, off }; }
+    if (t < on) { const q = t - off; return { py: -top - v * q + (g / 2) * q * q, air: 1, u: q / h.air, h, off }; }
     if (t < on + soak) { const u = (t - on) / soak; return { py: -top + (land + top) * (1 - (1 - u) ** SOAK), air: 0, u: 2, h, off }; }
     const q = (t - on - soak) / 0.9; return { py: land * Math.exp(-q * 6.2) * (Math.cos(q * 7.4) + 0.84 * Math.sin(q * 7.4)) * (1 - soft((q - 0.7) / 0.3)), air: 0, u: 2, h, off };
   }
