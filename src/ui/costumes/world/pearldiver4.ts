@@ -91,7 +91,7 @@ const rolled = (t: number): number => along(WAY, t);
 /** We go along with him while he runs, so it ends where it began: where the pearl is in the picture. */
 const SEEN: V3[] = [[ON, 64, 288], [ON + 0.26, 98, 0], [STOP, 20, -110], [DOWN - 0.1, -118, 0], [LOOP, -118, 0]], XS = (t: number) => (t < ON ? rolled(t) : along(SEEN, t));
 /** The camera steps back as he falls, so all of him lying down is in the picture, and comes near again at the end. */
-const cam = (t: number) => ({ zoom: 1 - 0.2 * soft((t - GIVE - 0.1) / 0.95) * (1 - soft((t - DOWN + 0.31) / 0.9)), about: [-75, 240] as [number, number] });
+const cam = (t: number) => ({ zoom: 1 - 0.23 * soft((t - GIVE - 0.06) / 0.74) * (1 - soft((t - DOWN + 0.31) / 0.9)), about: [-60, 240] as [number, number] });
 /** How much of him it carries (0 on the floor, 1 on top); he slides down again. */
 const aboard = (t: number) => (t < OFF ? 0 : t < ON ? (t - OFF) / JUMP.air : 1 - arrive((t - DOWN) / DOWNIN, 'soft'));
 /** (what comes down on it stays behind at first, then is carried along) */
@@ -114,17 +114,17 @@ const lifts = (k: number) => (k % 2 ? 0 : 1);
 /** Where a foot is on the pearl: carried back with it from where it came down, then lifted over and put down before him. */
 function upon(t: number, i: 0 | 1): Foot {
   const z = DEEP + (i ? 11 : -9), yaw = i ? -76 : -82, on = (x: number, more: Partial<Foot> = {}): Foot => ({ x: XS(t) + x, z, yaw, roll: 0, air: 0, on: 1, ...topAt(0, x, z, yaw), mark: R * Math.asin(x / R) - rolled(t), ...more }), carried = (x: number, from: number, till = t) => R * Math.sin(Math.asin(x / R) + (rolled(till) - rolled(from)) / R), pace = (q: number) => (rolled(q + 0.01) - rolled(q - 0.01)) / 0.02;
-  let at = i ? 4 : -15, since = i ? ON - 0.06 : ON;
+  let at = i ? 4 : -15, since = i ? ON - 0.06 : ON, ball = 0;
   for (const [k, up] of STEPS.entries()) if (lifts(k) === i && t >= up) {
     const next = STEPS[k + 1] ?? up + 0.3, down = up + (next - up) * 0.98, last = k >= STEPS.length - 2, to = last ? (i ? 12 : -12) : k ? (i ? -17 : -23) : -12;
     // (it leaves the pearl as fast as that carries it, swings round behind him and comes down already drawing back)
     if (t < down) {
       const T = down - up, u = Math.max(0, (t - up) / T), was = carried(at, since, up), [a, b] = [pace(up) * T, pace(down) * T], x = was * (2 * u ** 3 - 3 * u * u + 1) + a * (u ** 3 - 2 * u * u + u) + to * (3 * u * u - 2 * u ** 3) + b * (u ** 3 - u * u), high = (last ? 14 : 25) * mix(0.55, 1, soft((up - ON) / 0.4));
-      return on(x, { on: 0.02, air: high * 16 * (u * (1 - u)) ** 2, roll: mix(58, -8, soft((u - 0.1) / 0.8)) });
+      return on(x, { on: 0.02, air: high * 16 * (u * (1 - u)) ** 2, roll: mix(58, k ? -8 : 15, soft((u - 0.1) / 0.8)) });
     }
-    at = to; since = down;
+    at = to; since = down; ball = k ? 0 : 15; // (out of the jump the second foot too comes down on its ball)
   }
-  const lift = STEPS.find((q, k) => lifts(k) === i && q > t); return on(t < since ? at : carried(at, since), { roll: lift ? 58 * soft((t - lift + 0.08) / 0.08) : 0 });
+  const lift = STEPS.find((q, k) => lifts(k) === i && q > t); return on(t < since ? at : carried(at, since), { roll: ball * (1 - soft((t - since) / 0.1)) + (lift ? 58 * soft((t - lift + 0.08) / 0.08) : 0) });
 }
 /** Where it lies on it: at the first try, at the second. */
 const n3 = (k: number): V3 => [mix(0.58, 0.64, k), mix(0.04, 0.32, k), mix(0.8, 0.7, k)];
@@ -160,7 +160,7 @@ const BEATS: Play['beats'] = [
   all(1.46, 0.16, { ...M.dip, hp: 16, hr: 3, hh: 0 }), all(1.62, 0.2, { ...M.nudge, hy: 46, hr: -3, hp: 6 }), all(1.98, 0.3, { ...M.puzzled, ...armsOf(M.puzzled) }), all(1.96, 0.26, { hy: -24, hr: -9, hp: 6, hh: 0 }), all(2.26, 0.16, { hr: -3, hp: 10 }),
   // (then in earnest: his legs set wide, a breath, and all he has, slowly more and more, until it gives and there is nothing behind him any more)
   all(2.48, 0.38, { ...M.deep, hy: 46, hp: 26, hr: 5, hh: 2 }), all(2.84, 0.34, { ...M.heave, hy: 46, hr: 0, hp: 18, hx: 2, hh: -4 }), all(3.16, 0.46, { ...M.most, ...HEAVE }),
-  all(GIVE + 0.58, 0.12, { hold0: 0 }), all(GIVE + 0.02, 0.36, without(trunkOf(M.fall), 'py')), all(GIVE - 0.03, 0.28, { py: 50 }), all(GIVE - 0.02, 0.08, grip(1, 'open')), all(GIVE + 0.01, 0.2, armsOf(M.flail, 1)), all(GIVE + 0.18, 0.16, armsOf(POSES.lie, 0)), all(GIVE + 0.06, 0.24, { hy: 48, hr: -34, hp: -8 }),
+  all(GIVE + 0.58, 0.12, { hold0: 0 }), all(GIVE + 0.02, 0.36, without(trunkOf(M.fall), 'py')), all(GIVE - 0.03, 0.28, { py: 50 }), all(GIVE - 0.2, 0.14, grip(1, 'open')), all(GIVE + 0.01, 0.2, armsOf(M.flail, 1)), all(GIVE + 0.18, 0.16, armsOf(POSES.lie, 0)), all(GIVE + 0.06, 0.24, { hy: 48, hr: -34, hp: -8 }),
   // (seat, back, head; his legs go on up and drop, one after the other)
   all(GIVE + 0.28, 0.2, { ...trunkOf(POSES.lie), px: 62, hx: -4 }), all(GIVE + 0.32, 0.2, { hy: 50, hr: -90, hh: -13, hp: 0 }), ...freed(GIVE + 0.14, 0.3, M.legsup), all(GIVE + 0.34, 0.18, armsOf(POSES.lie, 1), P), all(GIVE + 0.56, 0.12, { hh: -18 }), all(GIVE + 0.68, 0.12, { hh: -12.5 }), all(GIVE + 0.62, 0.22, { ok0: 0 }), all(GIVE + 0.7, 0.24, { ok1: 0 }),
   // (it is back and knocks at his cap: his head is pushed onto his chest, he looks up past his own brow, and is on his feet)

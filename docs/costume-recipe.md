@@ -577,8 +577,29 @@ round the hand the full one. A hanging hand has its fingers half curled and its 
   steps back), `Dangle` (rope ends, laces: they hang by weight and lie on what is under them), `Dust` (flat sand clouds; no fading, they are eaten away).
 - Drawing: `bridge: 'always'` = no line between two parts, `behind` / `against.from` = who lies on whom, a hull's `side`, `from`, `tell` = a detail that
   only shows from its own side. A form holds at most 65,535 points.
-- The limits for a hidden jerk come from people walking and gesturing. A cartoon jump and a run of nine steps a second go over them (hips 6 of 4,
-  knees 20 of 14); anything above that, or anywhere else, is a mistake.
+- The limits for a hidden jerk hold for a jump and a run too: when film 1 went over them (hips 6 of 4, knees 20 of 14) the cause was a run of nine
+  steps a second and a push too short, not the limits. Slow the thing down or spread the effort; never raise a limit.
+- **Two efforts, not one long one.** First a small push that expects it to work, a stop and a puzzled look; then a new, wider base and
+  everything he has: the lean gets deeper all the way, the thighs tremble (a few degrees, fast, `strain`), the thing gives late and little.
+- **As a support gives**, the feet slide on forwards (not in under him) and the hips drop in a beat of their own (`without(pose, 'py')`),
+  or the front foot pulls them down in one step.
+- **What rolls away comes back** and knocks at him: that is why he has to jump. Whatever he jumps on must be moving, for a reason we saw.
+- **A run on a ball** is five or six steps a second, stride about a third of the ball's width, hips behind the feet, chest over them; every
+  lean another size (40, 31, 44, 27), the far arm working in front, the near one behind his back (in front it covers his face). Then
+  one second in which he believes he has it, and only then the teeter.
+- **`Hop.spring`** (1.3; 2 = an even push) takes the jerk out of a high jump: the push lasts as long as his legs are bending open, his toes
+  roll up faster and faster, and the landing rolls down in 0.12 s.
+- **A palm on a round thing** lies on its top edge, fingers along the curve, a small dark contact shade under it. On its side it hovers.
+- **The hand that flies up** opens 0.2 s before it goes: a fist on its way shows a thumbs up for two frames, and a still will catch it.
+- **Everything stays in the picture**, also what rolls away: `check` says at which moments something touches the frame.
+
+**Cloth, few and large** (`pearldiver4.ts`): a fold = a broad wedge in the cloth's shade with one thin dark edge, thickest where the cloth is
+held, running out to nothing. Gathers stand on the rope, uneven in height and slant, and go on under it; an arm lifted past 56 degrees draws one
+long fold from under it across the chest (`tug0`, `tug1`). The shade side is a third of him, not a thin band (`a: 0.27`). Wet = the same cloth
+darker up to a slanting edge (`rolledLeg({ wet })`), weave = pairs of short threads in four places (`weave`), nowhere else.
+
+**Points.** `form()` gives each skin only as many as its size asks for (`SLIP`, an eighth of a pixel at 1080), less inside the outline: ask for
+`n` freely, it is only a ceiling. The diver went from 99,149 to 80,309 with the same picture. A costume in the app is laid from its pack.
 
 Sources: normal ranges, PMC9218764 table T1; Physio-pedia "Range of Motion Normative Values"; CDC study of 674 people
 (stacks.cdc.gov/view/cdc/153156); wrist in everyday tasks, Ryu 1991; blade and arm, PMC3377910; wrist and fingers,
