@@ -110,7 +110,7 @@ function foot(k: Kit, i: 0 | 1): Piece {
 }
 
 // ---------- the kite, the other actor, on its own bone; drawn in its own units (S a unit), round its middle
-const S = 1.3;
+const S = 1.08;
 const RED = '#EC4A3A', RED_SH = '#B8262A', RED_DK = '#8E1A20', RED_HI = '#FF9474', CREAM = '#FFF1D6', KINK = '#4A1410', BAMBOO = '#C8964C';
 /** One ink weight for him and the kite: 1.9 of his units. */
 const KW = (k = 1) => n((1.9 * k) / S);
@@ -201,7 +201,7 @@ function shinSvg(back: boolean): string {
 // ---------- the beats (held still for the stills; the film after they pass)
 /** 1 Showing it off: weight on his back leg, hip pushed out, the front foot forward on its heel (toes up); the line hand up
  *  to the side, the other on his hip; chest up; his head turned to us, not to the kite. */
-const SHOW: Pose = { a0: 214, b0: 236, u0: 52, f0: 46, w0: 0, a1: 17, b1: 137, u1: 52, f1: 46, s0: -6, s1: 0, px: -44, x0: -128, x1: -70, heel0: -62, heel1: 4, y0: -4, y1: 0, roll: 10, hp: 12, hr: -10, hy: 22, hh: -6, tall: 1.05, py: -2, bend: -10, bend2: -8, twist: 8, legK: 0, lt0: 214, ls0: 104, lt1: 234, ls1: 122 };
+const SHOW: Pose = { a0: 214, b0: 236, u0: 52, f0: 46, w0: 0, a1: -8, b1: 104, u1: 52, f1: 46, s0: -6, s1: 0, px: -44, x0: -128, x1: -70, heel0: -62, heel1: 4, y0: -4, y1: 0, roll: 10, hp: 12, hr: -10, hy: 22, hh: -6, tall: 1.05, py: -2, bend: -10, bend2: -8, twist: 8, legK: 0, lt0: 214, ls0: 104, lt1: 234, ls1: 122 };
 /** 2 The kite pulls first: yanked off his feet up toward it, both fists on the line, feet kicking out behind. */
 const YANK: Pose = { a0: 236, b0: 230, u0: 66, f0: 56, w0: 0, a1: 172, b1: 238, u1: 46, f1: 44, w1: 0, s0: -8, s1: -8, px: -110, py: -40, roll: -30, bend: -6, bend2: -6, tall: 1.08, hp: 4, hr: 6, hy: 4, hh: 6, x0: -38, x1: 0, y0: -14, y1: -54, heel0: 34, heel1: 46, twist: 0, legK: 0, lt0: 214, ls0: 104, lt1: 234, ls1: 122 };
 /** 3 Digs in: hips back and low, leaning away, heels gouging the ground with the toes up, both fists on the taut line. */
@@ -211,11 +211,14 @@ const SAT: Pose = { a0: 228, b0: 236, u0: 48, f0: 42, w0: 0, a1: 30, b1: 52, u1:
 /** 5 Carried off: sitting in the bowl of the moon, leaning back, head back laughing, the knees over the rim and the shins
  *  hanging; one hand on the moon's edge, the other arm thrown up over the wing. */
 const RIDE: Pose = { a0: 174, b0: 204, u0: 50, f0: 44, w0: 0, a1: -40, b1: -66, u1: 56, f1: 50, w1: 0, s0: 0, s1: -10, hp: -14, hr: 18, hy: 6, hh: -10, tall: 0.92, py: -150, bend: 10, bend2: 8, roll: 16, px: -150, heel0: 10, heel1: 10, x0: -260, x1: -230, y0: -150, y1: -160, twist: 0, legK: 1, lk: 1, lt0: 172, ls0: 92, lt1: 184, ls1: 102 };
-const TUG: Pose = { ...SHOW, a0: 204, b0: 212, px: -56, roll: 2, hy: 10, x0: -150, y0: -22, py: -14 };
+/** He plants again and hauls: twisted, low, on the balls of his feet, hands one above the other on the line. */
+const TUG: Pose = { ...SHOW, a0: 222, b0: 248, a1: -164, b1: 202, u1: 60, f1: 52, w1: 0, px: -48, py: 12, roll: 14, bend: 6, bend2: 4, tall: 0.96, twist: 20, x0: -132, x1: -36, y0: 0, y1: 0, heel0: -40, heel1: 30, hp: 10, hr: 8, hy: -14 };
 /** The kite drags him: heels dug in, both feet sliding towards it, leaning back hard. */
-const DRAG: Pose = { ...SHOW, px: -74, py: 10, roll: -4, bend: -8, x0: -176, x1: -112, heel0: -64, heel1: -44, y0: 0, hp: 8, hr: -14, hy: 18 };
+/** The kite drags him: both hands on the line, sat back low, front heel dug in, back foot braced. */
+const DRAG: Pose = { ...SHOW, a1: -170, b1: 250, u1: 62, f1: 56, w1: 0, px: -60, py: 26, roll: 22, bend: 8, bend2: 6, tall: 0.92, x0: -186, x1: -58, heel0: -60, heel1: -30, y0: 0, y1: 0, hp: 6, hr: 12, hy: -10, twist: 0, lt0: 200, ls0: 150, lt1: 250, ls1: 100 };
 /** It wins a step: he stumbles towards it, the back foot off the floor, arms out straight. */
-const STEP: Pose = { ...SHOW, a0: 206, b0: 208, px: -96, py: -8, roll: -20, bend: -4, x0: -150, x1: -150, y1: -28, heel1: 24, hp: -2, hr: -4, hy: 8 };
+/** It wins a step: he pitches towards it, back foot kicked up, free arm flung back for balance. */
+const STEP: Pose = { ...SHOW, a0: 206, b0: 208, a1: -24, b1: 320, u1: 52, f1: 46, px: -104, py: -10, roll: -26, bend: -4, bend2: -6, tall: 1.06, x0: -150, x1: -96, y0: 0, y1: -44, heel0: 10, heel1: 40, hp: -4, hr: -8, hy: 10, twist: -10 };
 const CHUCKLE: Pose = { ...SHOW, hp: 18, hr: -16, hy: 16, roll: 12, bend: -12, y1: -14, x1: -60, py: 20 };
 /** Landing: hips and back first, the head still up; then the head follows. */
 const SATB: Pose = { ...SAT, py: 40, lt0: 228, lt1: 200, ls0: 140, ls1: 96, hp: -4, hr: 24, hy: -16, hh: 16, lk: 1.3, x0: -40, x1: -30, y0: -8, y1: -8, a1: 14, b1: 28, u1: 30, f1: 26, bend: 0, bend2: 0 };
@@ -281,7 +284,7 @@ const wingBend = { by: 'bend', d: (q: V3): V3 => { const x = q[0] / (126 * S); r
 const tasselSwing = { by: 'tsw', d: (q: V3): V3 => { const d = Math.max(0, Math.min(1, (q[1] / S + 64) / 44)); return [d * d * 22 * Math.sign(q[0]), -d * 3, 0]; } };
 export const malay6: Costume = {
   id: 'malay6', who: { body: 0, skin: SKIN_I, hair: 1, beard: 0 }, stance: STANCE, heads: [0, 30], swaps: [15],
-  film: { bg: 'F4C9F0', at: [-150, -80], high: 740 },
+  film: { bg: 'F4C9F0', at: [-140, -92], high: 700 },
   own(F) { return { cap: { on: 'head', at: F.inHead([0, -40, 0])[0] }, peakB: { on: 'cap', at: F.inHead(HINGE)[0] }, kiteB: { on: 'world', at: [0, 0, 0] }, thB0: { on: 'world', at: [0, 0, 0] }, thB1: { on: 'world', at: [0, 0, 0] }, shB0: { on: 'world', at: [0, 0, 0] }, shB1: { on: 'world', at: [0, 0, 0] } }; },
   body(f, F, k) {
     const v = F.view, shade = headShade(f, v, F.pose, 2, 10), near = F.near, far = F.far, W: [number, number, number] = [21, 19, 17.5];
@@ -342,7 +345,7 @@ export const malay6: Costume = {
       laugh: { xp: 'happy', gaze: [0, -0.3], act: { mouth: 'cheer', lids: { l: [1, 1], r: [1, 1], arch: 1, shut: true } } },
     },
     mood: ([[0, 'show'], [T.tug - 0.02, 'oop'], [T.chuckle, 'chuckle'], [T.yank - 0.12, 'show'], [T.yank - 0.04, 'yank'], [T.dig - 0.05, 'dig'], [T.win, 'grin'], [T.slip - 0.02, 'yank'], [T.slip + 0.2, 'dig'], [T.slack + 0.06, 'sat'], [5.8, 'puzzled'], [T.scoop - 0.02, 'oop'], [T.laugh, 'laugh'], [T.tip - 0.02, 'oop'], [T.land + 0.05, 'yank'], [T.proud - 0.3, 'oops'], [T.proud + 0.1, 'show'], [T.end, 'show']] as [number, string][]).map(([a, f]) => [a + KO, f] as [number, string]),
-    hands: ([[[0, 'fist'], [T.end, 'fist']], [[0, 'hip'], [T.yank, 'fist'], [T.fall, 'flat'], [T.scoop, 'open'], [T.proud + 0.15, 'hip'], [T.end, 'hip']]] as [number, string][][]).map((h) => h.map(([a, f]) => [a + KO, f] as [number, string])) as never,
+    hands: ([[[0, 'fist'], [T.end, 'fist']], [[0, 'hip'], [0.42, 'fist'], [T.chuckle + 0.1, 'hip'], [T.yank, 'fist'], [T.fall, 'flat'], [T.scoop, 'open'], [T.proud + 0.15, 'hip'], [T.end, 'hip']]] as [number, string][][]).map((h) => h.map(([a, f]) => [a + KO, f] as [number, string])) as never,
     play({ t, C }) {
       const u = Math.max(0, t - KO) % T.end;
       if (u > T.yank + 0.15 && u < T.dig + 0.05) { const k = sm((u - T.yank - 0.15) / 0.15) * sm((T.dig + 0.05 - u) / 0.15); C.y0 += k * 26 * Math.sin(u * 17); C.y1 += k * 26 * Math.sin(u * 17 + 2.2); C.x0 += k * 18 * Math.cos(u * 17); C.x1 += k * 18 * Math.cos(u * 17 + 2.2); const sw = k * 40 * Math.sin((2 * Math.PI * (u - T.fly)) / 0.9); C.px += sw; C.x0 += sw; C.x1 += sw; C.roll += sw * 0.25; }
@@ -364,7 +367,7 @@ export const malay6: Costume = {
       }
       const tie: V3 = [x + (R[0] * TIE[0] + R[1] * TIE[1]) * S, y + (R[3] * TIE[0] + R[4] * TIE[1]) * S, 0];
       const H = P.hand0, fb = ((C.b0 ?? 236) * Math.PI) / 180, fist: V3 = [H[9] + Math.cos(fb) * 17, H[10] + Math.sin(fb) * 17, 0];
-      const H1 = P.hand1, gb = ((C.b1 ?? 0) * Math.PI) / 180, fist1: V3 = [H1[9] + Math.cos(gb) * 17, H1[10] + Math.sin(gb) * 17, 0], two = u > T.yank && u < T.slack;
+      const H1 = P.hand1, gb = ((C.b1 ?? 0) * Math.PI) / 180, fist1: V3 = [H1[9] + Math.cos(gb) * 17, H1[10] + Math.sin(gb) * 17, 0], two = (u > T.yank && u < T.slack) || (u > 0.6 && u < 0.98) || (u > T.tug + 0.12 && u < T.chuckle);
       L.kline = Array.from({ length: KN }, (_, j): V3 => { const up = u > T.fly - 0.1 && u < T.dig - 0.1, lo = up ? fist1 : fist, hi = up ? fist : fist1; if (two && j === 0) return hi; const v = two ? (j - 1) / (KN - 2) : j / (KN - 1); return [lo[0] + (tie[0] - lo[0]) * v, lo[1] + (tie[1] - lo[1]) * v + Math.sin(Math.PI * v) * sag, 0]; });
     },
   },
