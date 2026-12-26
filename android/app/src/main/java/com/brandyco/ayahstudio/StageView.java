@@ -87,9 +87,12 @@ public class StageView extends View {
             } else if (f.draw(c, now)) more = true;
             if (f.gone(now)) { f.recycle(); it.remove(); }
         }
-        for (StageSuit f : suits.values()) {
-            if (f.doc) { int sc = c.save(); c.translate(ox, oy); if (f.draw(c, now)) more = true; c.restoreToCount(sc); }
-            else if (f.draw(c, now)) more = true;
+        for (Iterator<StageSuit> it = suits.values().iterator(); it.hasNext(); ) {
+            StageSuit f = it.next(); int sc = c.save();
+            // A costume file the reader cannot play (a value it never set, a part out of range) is dropped, never the app.
+            try { if (f.doc) c.translate(ox, oy); if (f.draw(c, now)) more = true; }
+            catch (RuntimeException e) { android.util.Log.w("Stage", "costume dropped", e); f.recycle(); it.remove(); }
+            c.restoreToCount(sc);
         }
         for (Iterator<StageFlame> it = flames.values().iterator(); it.hasNext(); ) {
             StageFlame f = it.next();

@@ -223,6 +223,10 @@ public class StagePlugin extends Plugin {
                     java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); byte[] buf = new byte[65536]; for (int n; (n = in.read(buf)) > 0; ) o.write(buf, 0, n); file = o.toByteArray();
                 }
                 Suit suit = new Suit(file);
+                // Played once across the opening and the loop here, off the screen's thread, so a file that cannot play is refused
+                // with its reason (the page then keeps its still picture) instead of failing while drawn.
+                for (int k = 0; k <= 24; k++) suit.to((suit.open + suit.loop) * k / 24f);
+                suit.to(0);
                 SuitPainter paint = new SuitPainter(suit, StageSuit.px(suit.view, (float) r.optDouble("w") * dpr, (float) r.optDouble("h") * dpr), true);
                 double ms = (System.nanoTime() - a) / 1e6;
                 getActivity().runOnUiThread(() -> {
@@ -238,7 +242,7 @@ public class StagePlugin extends Plugin {
                     o.put("parts", suit.parts.length); o.put("points", pts); o.put("seconds", suit.open + suit.loop); o.put("opening", suit.open); o.put("kb", file.length / 1024); o.put("mb", paint.memory() / 1048576.0);
                     call.resolve(o);
                 });
-            } catch (Exception e) { call.reject(String.valueOf(e)); }
+            } catch (Exception e) { call.reject("costume " + src + " cannot play: " + e); }
         });
     }
 
