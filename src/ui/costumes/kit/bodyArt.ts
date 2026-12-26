@@ -56,6 +56,18 @@ export function arm(c: Clay, i: 0 | 1, o: { skin: string; fine: string; sleeve: 
   const palm = hand(c, i, o.skin, o.fine, wrist, 1.02);
   c.join(o.at, sleeve, o.body); c.join(elbow, fore, upper); c.join(wrist, palm, fore); return { sleeve, upper, fore, palm };
 }
+/** An arm in a long sleeve down to the wrist. `wide`: half of it at its end (9.6 close, 15 a gown's). Its two creases come as the elbow bends. */
+export function longArm(c: Clay, i: 0 | 1, o: { skin: string; fine: string; cloth: string; inside: string; /** Creases, dark. */ fold: string; cuff?: string; body: number; at: number; wide?: number }) {
+  const elbow = c.joint(), wrist = c.joint(), U = SIZE.upper, L = SIZE.fore, w = o.wide ?? 9.6, mouth = { of: 0, out: [0, 1, 0] as V3 }, d = i ? 1 : -1;
+  const upper = c.lump(`upper${i}`, [c.hull(o.cloth, c.ball(`ua${i}`, [0, 0.5, 0], 14.2, o.at), c.egg(`ua${i}`, [0, U, 0], [11.2, 10.8, 11.4], elbow))], { a: 0.2, n: 36, z: 1.5 });
+  // (its point stands out behind when it is bent; from there it goes out to its opening)
+  const crease = (y: number, r: number): Hull => ({ ...c.hull(o.fold, c.egg(`fa${i}`, [d * 7, y, 8], [1, r, 1.6]), c.egg(`fa${i}`, [-d * 1, y + 3.4, 10.6], [1, 0.4, 1])), mark: { out: [0, 0, 1], by: `elbowbend${i}` } });
+  const fore = (mouth.of = c.lump(`fore${i}`, [c.hull(o.cloth, c.ball(`fa${i}`, [0, 0, 0], 11, elbow), c.ball(`fa${i}`, [0, -2, -4.4], 7.4), c.egg(`fa${i}`, [0, L - (o.cuff ? 11 : 8), 0], [w, 4, w])), crease(3, 1.3), crease(8, 1)], { a: 0.2, n: 36, z: 0.4 }));
+  if (o.cuff) c.lump(`forecuff${i}`, [c.hull(o.cuff, c.egg(`fa${i}`, [0, L - 10, 0], [w + 0.2, 2.6, w + 0.2]), c.egg(`fa${i}`, [0, L - 6.4, 0], [w + 0.5, 2.2, w + 0.5]))], { a: 0.14, n: 36, against: mouth });
+  c.lump(`foreinside${i}`, [c.hull(o.inside, c.egg(`fa${i}`, [0, L - 4.6, 0], [w - 0.8, 0.6, w - 0.8]))], { a: 0.02, n: 30, ink: 0, against: { ...mouth, by: 0.015 } });
+  const skin = c.lump(`forewrist${i}`, [c.hull(o.skin, c.egg(`fa${i}`, [0, L - 6, 0], [6.6, 2, 7.2]), c.egg(`wr${i}`, [0, -0.5, 0], [6, 5, 7.2], wrist))], { n: 28, a: 0.2, against: { ...mouth, by: 0.02 } });
+  const palm = hand(c, i, o.skin, o.fine, wrist, 1.02); c.join(o.at, upper, o.body); c.join(elbow, fore, upper); c.join(wrist, palm, skin); return { upper, fore, palm };
+}
 /** The folds a shirt gets where his body presses or pulls it (add them to its lump): two short ones on the side he bends to, one from under an arm he lifts. `ribs` and `belly`: how wide, high and deep those are drawn. */
 export const shirtFolds = (c: Clay, tone: string, ribs: V3, belly: V3): Hull[] => {
   const on = (bone: string, r: V3, x: number, y: number, a: number): number => c.egg(bone, [x, y, r[2] * Math.sqrt(Math.max(0, 1 - (x / r[0]) ** 2)) + 0.5], [a, a * 0.8, a]);

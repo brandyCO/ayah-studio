@@ -8,7 +8,7 @@ import { Clay, SKINS, arm, fine, leg, type Paint, shirtFolds } from '../kit/body
 import { nodDeep, bareFace } from '../kit/parts';
 import { mix, soft, type SuitPose, type Stance } from '../kit/frame';
 
-const PAINT: Paint = { skin: SKINS[2], fine: fine(SKINS[2], '#B9604F'), inside: { c: '#0E4A50', shade: '#0E4A50', hi: '#0E4A50', ink: '#0E4A50' }, shirt: { c: '#2FA594', shade: '#1D7F7C', hi: '#5CC7B0', ink: '#0E4A50' }, cloth: { c: '#46598C', shade: '#33416F', hi: '#6579AE', ink: '#1C2447' }, shoe: { c: '#FFF7EA', shade: '#E3CDB8', hi: '#FFFFFF', ink: '#6A4A3C' }, sole: { c: '#E8874A', shade: '#C4633A', hi: '#F7A66C', ink: '#6A2F1F' }, trim: { c: '#FFF0CF', shade: '#E8C99B', hi: '#FFFBEF', ink: '#7A4A33' }, fold: { c: '#17686A', shade: '#17686A', hi: '#17686A', ink: '#17686A' }, crease: { c: '#26315A', shade: '#26315A', hi: '#26315A', ink: '#26315A' }, under: { c: '#C4633A', shade: '#C4633A', hi: '#C4633A', ink: '#6A2F1F' } };
+export const PAINT: Paint = { skin: SKINS[2], fine: fine(SKINS[2], '#B9604F'), inside: { c: '#0E4A50', shade: '#0E4A50', hi: '#0E4A50', ink: '#0E4A50' }, shirt: { c: '#2FA594', shade: '#1D7F7C', hi: '#5CC7B0', ink: '#0E4A50' }, cloth: { c: '#46598C', shade: '#33416F', hi: '#6579AE', ink: '#1C2447' }, shoe: { c: '#FFF7EA', shade: '#E3CDB8', hi: '#FFFFFF', ink: '#6A4A3C' }, sole: { c: '#E8874A', shade: '#C4633A', hi: '#F7A66C', ink: '#6A2F1F' }, trim: { c: '#FFF0CF', shade: '#E8C99B', hi: '#FFFBEF', ink: '#7A4A33' }, fold: { c: '#17686A', shade: '#17686A', hi: '#17686A', ink: '#17686A' }, crease: { c: '#26315A', shade: '#26315A', hi: '#26315A', ink: '#26315A' }, under: { c: '#C4633A', shade: '#C4633A', hi: '#C4633A', ink: '#6A2F1F' } };
 const STANCE: Stance<SuitPose> = { deg: -14, pose: { still: true, xp: 'happy', arms: [{ s: [-35, 84, 0], e: [-46, 124, 0], h: [-48, 162, 8] }, { s: [35, 84, 0], e: [46, 124, 0], h: [48, 162, 8] }], legs: [[[-18, 138, 0], [-19, 168, 4], [-20, 199, 0]], [[18, 138, 0], [19, 168, 4], [20, 199, 0]]], head: { turn: 0, tilt: 0, y: 0, gaze: [0.2, 0] } } };
 
 /** His walk in, then what goes round: he waves, gathers himself, springs up, gives a thumb and nods with it, settles again. */
@@ -19,7 +19,7 @@ const HOP: Hop = { at: GO, down: 0.34, deep: 39, air: 0.38, high: 39, tuck: 0.8,
 const { off: OFF, on: LAND } = hopTimes(HOP);
 /** What his feet do with each change: his weight goes over to the other leg and the free one steps out as his arm goes up; he draws
  * both feet under him before he goes down; he comes down with one foot before the other, that one's heel up; it goes home last. */
-const PLAN: Plan = { feet: WALK.feet, hops: [HOP], open: OPEN, loop: LOOP, tips: [{ i: 1, from: LAND + 0.12, to: UP - 0.2, by: 34 }],
+export const PLAN: Plan = { feet: WALK.feet, hops: [HOP], open: OPEN, loop: LOOP, tips: [{ i: 1, from: LAND + 0.12, to: UP - 0.2, by: 34 }],
   steps: [...WALK.steps, { i: 0, up: HI + 0.06, down: HI + 0.33, x: -38, z: 8, yaw: -46, high: 9, roll: -14 }, { i: 0, up: GO - 0.38, down: GO - 0.13, x: -22, z: -14, yaw: -52, high: 6, roll: -12 }, { i: 1, up: GO - 0.11, down: GO + 0.04, x: 21, z: 10, yaw: -16, high: 3, roll: -8, push: 0.08 },
     { i: 0, up: OFF, down: LAND, x: FEET[0][0], z: FEET[0][1], yaw: FEET[0][2], high: 0, roll: 0, push: 0 }, { i: 1, up: OFF, down: LAND, x: 34, z: -6, yaw: 30, high: 0, roll: 0, push: 0 }, { i: 1, up: UP + 0.04, down: UP + 0.32, x: FEET[1][0], z: FEET[1][1], yaw: FEET[1][2], high: 6, roll: -8 }] };
 const base = Body3.base({ face: -14 }), R = (o: Pose, ...h: [Put?, Put?]): Pose => { const C = { px: 0, py: 0, ...base, ...o } as Record<string, number>; return { ...o, ...(h[0] ? put(C, 0, h[0]) : {}), ...(h[1] ? put(C, 1, h[1]) : {}) }; };
@@ -43,7 +43,8 @@ export const POSES: Record<string, Pose> = {
   fall: R({ px: -4, list: -4, side: 2, lean: 2, tip: 3, turn: 6 }, { at: [-88, -34, 20], elbow: [-0.7, 1, -0.3], palm: [0.5, 0.2, 0.8], fingers: [-0.6, -0.9, 0.2], grip: 'fist', up: 3 }, { at: [88, -22, 0], elbow: [0.6, 1, -0.4], palm: [-0.2, 0.9, 0.3], fingers: [0.8, -0.6, 0.2], grip: 'half' }),
   thumb: R(TH_AT, THUMB, { at: [62, 34, -12], elbow: [0.7, 0.2, -1], palm: [-0.45, 0.1, -1], fingers: [0.35, 1, 0.05], grip: 'half' }),
 };
-const body = new Body3(PLAN, undefined, (t) => (t < OPEN ? WALK.hips(t).go : 0));
+export const swing = (t: number) => (t < OPEN ? WALK.hips(t).go : 0);
+const body = new Body3(PLAN, undefined, swing);
 const NOD = LAND + 0.62;
 const C0 = POSES.crouch as Record<string, number>, isArm = (k: string) => /^((ax|ay|az|el|fr|wf|wd|sg|hold|sp|to|tp|tk)[01]|k[01][1-4])/.test(k), arms = (o: object) => Object.fromEntries(Object.entries(o).filter(([k]) => isArm(k))), rest = (o: object) => Object.fromEntries(Object.entries(o).filter(([k]) => !isArm(k)));
 const BEATS: Play['beats'] = [
