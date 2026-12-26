@@ -125,8 +125,9 @@ export function onChain(pts: V3[], name: string, p: V3): Weights {
 }
 
 /** A sleeve as six even bands lit along one side (../rig/mesh lays them as wide as they should be). */
-function sleevePic(len: number, c: string, hi: string, sh: string, op: number, lit: number, ink?: string): Pic {
-  const row = (y: number, h: number, col: string, x = '') => `<rect x="-24" y="${y}" width="${len + 40}" height="${h}" fill="${col}"${x}/>`;
+function sleevePic(len: number, c: string, hi: string, sh: string, op: number, lit: number, ink?: string, cap = 24): Pic {
+  // (nothing before `cap` back from the shoulder: see where it is called)
+  const row = (y: number, h: number, col: string, x = '') => `<rect x="${-cap}" y="${y}" width="${len + 16 + cap}" height="${h}" fill="${col}"${x}/>`;
   // (the kit's finish: a drawn line along both sides of the sleeve, as round every other part. The strip lays the picture's six rows as
   //  nothing / light edge / itself / itself / shade / nothing, and the light and the shade rows run out to nothing where the sleeve turns
   //  from the light: so the line sits at the inner edge of the two outer rows, just outside the sleeve, where it is always laid)
@@ -222,8 +223,13 @@ export async function dayDrawing(f: Fig, faces: DayFace[], hands: [HandStep[], H
   const W3 = (robed ? ABAYA_ARM : THOBE_ARM).map((w) => w * k) as [number, number, number], arms = st.pose.arms!;
   const armParts = await Promise.all([0, 1].map(async (i) => {
     const d = i ? 1 : -1, L = arms[i], s = sleeve(v, d, L, T, { w: robed ? ABAYA_ARM : THOBE_ARM, hand: robed ? 16 : 17 }), [S0, E, Wr] = rest.arms[i], U = ln(S0, E), V = ln(E, Wr);
-    const wide = (u: number) => (u < 0 ? W3[0] * Math.sqrt(Math.max(0, 1 - (u / W3[0]) ** 2)) : u < U ? mix(W3[0], W3[1], u / U) : mix(W3[1], W3[2], Math.min(1, (u - U) / V)));
-    const lit = sleevePic(U + V, T.c, hi, T.sh, T.op, 1, INK ? T.ink : undefined), dark = sleevePic(U + V, T.c, hi, T.sh, T.op, -1, INK ? T.ink : undefined), cols = Math.round((U + V + 34) / 2.2);
+    // (the round end of the sleeve at the shoulder closes at one of the strip's points, and its picture starts there: past it the strip had
+    //  no width, and its two drawn lines laid together stuck out of the shoulder as a little dark stub. Where the end fell just short of
+    //  the next point, the last column was nearly as thin, a stub again: then the end is made a hair shorter, to close at that point)
+    const cols = Math.round((U + V + 34) / 2.2), du = (U + V + 34) / cols, e0 = -22 + du * Math.floor((22 - W3[0]) / du + 1e-6);
+    const thin = W3[0] * Math.sqrt(Math.max(0, 1 - ((e0 + du) / W3[0]) ** 2)) < 0.25 * W3[0], cap = thin ? -(e0 + du) : -e0, R0 = thin ? cap : W3[0];
+    const wide = (u: number) => (u < 0 ? W3[0] * Math.sqrt(Math.max(0, 1 - (u / R0) ** 2)) : u < U ? mix(W3[0], W3[1], u / U) : mix(W3[1], W3[2], Math.min(1, (u - U) / V)));
+    const lit = sleevePic(U + V, T.c, hi, T.sh, T.op, 1, INK ? T.ink : undefined, cap), dark = sleevePic(U + V, T.c, hi, T.sh, T.op, -1, INK ? T.ink : undefined, cap);
     const strip = (name: string, when?: Strip['when'], fore = false): Strip => ({ kind: 'strip', name, pic: fore ? foreOnly(lit, U, V, i, 1) : lit, line: `arm${i}`, at: [0, U, U + V], round: 0.42, cols, rows: 6, other: fore ? foreOnly(dark, U, V, i, -1) : dark, wide: Float32Array.from({ length: cols + 1 }, (_, q) => wide(lit.box[0] + (lit.box[2] * q) / cols)), band: [2.1 * k, 7.6 * k], when });
     // (the cuff and the hand at the wrist, as cuffHand draws them; each hand shape its own picture)
     await pic(`cuff${i}`, cuffOnly(v, s, robed, T, band, white, INK && T0.c === '#FFFFFF'));
