@@ -14,6 +14,8 @@ import type { Acting } from './suitFace';
 import { COSTUME_KIT } from '../figure';
 import { Bent, type Bend } from './everydayBend';
 
+/** The thobe's one accent under the ink finish (collar and cuffs). */
+export const THOBE_ACCENT = '#1E8A6E';
 export interface DayPose extends StandPose {
   xp?: Xp; arms?: [Limb, Limb];
   /** Each foot moved from where it stands, and how far its toes turn out (degrees). */
@@ -123,7 +125,8 @@ function thobe(f: Fig, deg: number, o0: DayPose): string {
   const { v, va, o } = views(deg, o0), hv = new View(deg + (o.head?.turn ?? 0)), T0 = tone(CLOTH[f.outC] ?? CLOTH[0]), T = o.ink ? inked(T0) : T0, front = v.c;
   const foot = o.feet ?? ([[0, 0, 0], [0, 0, 0]] as [P3, P3]), toes = o.toes ?? [8, 8], arms = o.arms ?? THOBE_REST;
   const bow = (y: number, k: number) => (th: number) => y + k * Math.cos(((th + deg) * Math.PI) / 180);
-  const seam = lighter({ ...T, c: T.sh }, 0.35), white = T0.c === '#FFFFFF', trim = white ? '#C5D0E6' : seam;
+  // (with the kit's ink finish a white thobe gets one quiet accent: a deep green line round the collar and the cuffs; the hem stays pale)
+  const seam = lighter({ ...T, c: T.sh }, 0.35), white = T0.c === '#FFFFFF', hemTrim = white ? '#C5D0E6' : seam, trim = white && o.ink ? THOBE_ACCENT : hemTrim;
   // ---- the arms first: they darken what they lie on
   const A = arms.map((l, i) => {
     const d = i ? 1 : -1, hole = R.patch(oval(90 * d, 81, 27, 14, 72), v), s0 = va.at(l.s);
@@ -151,7 +154,7 @@ function thobe(f: Fig, deg: number, o0: DayPose): string {
     const e = new Egg(at(0, 6, 9), [16, 8.5, 24], -4 - toe, yaw), sole = new Egg(at(0, 12, 9), [17, 3.4, 25], -toe, yaw);
     const shoe = mass([sole.outline(v)], SOLE_INK) + mass([e.outline(v)], SHOE_INK, { ...lit(round(e, v, 0.36), 'leather', SHOE_INK, { k: 0.7 }) });
     const [ax, ay] = v.at(g.a), [kx, ky] = v.at(g.k), l = Math.hypot(ax - kx, ay - ky) || 1, ux = (ax - kx) / l, uy = (ay - ky) / l;
-    const hem = line(`M${n(ax - uy * 13.5 - ux * 3)},${n(ay + ux * 13.5 - uy * 3)}Q${n(ax + ux * 3)},${n(ay + uy * 3)} ${n(ax + uy * 13.5 - ux * 3)},${n(ay - ux * 13.5 - uy * 3)}`, trim, 2.4);
+    const hem = line(`M${n(ax - uy * 13.5 - ux * 3)},${n(ay + ux * 13.5 - uy * 3)}Q${n(ax + ux * 3)},${n(ay + uy * 3)} ${n(ax + uy * 13.5 - ux * 3)},${n(ay - ux * 13.5 - uy * 3)}`, hemTrim, 2.4);
     const knee = line(`M${n(kx - uy * 10 + ux * 6)},${n(ky + ux * 10 + uy * 6)}Q${n(kx + ux * 2)},${n(ky + uy * 2)} ${n(kx + uy * 6 + ux * 10)},${n(ky - ux * 6 + uy * 10)}`, T.ink ?? T.sh, 1.6, ' stroke-opacity=".35"');
     const leg = mass([D], T, { ...lit(round({ pts, w }, v, 0.36), 'cloth', T, { k: 0.8 }), over: knee + hem });
     return { z: v.z(g.k), back: v.z(g.k) < v.z(g.h) - 6, svg: shoe + leg };
@@ -161,7 +164,7 @@ function thobe(f: Fig, deg: number, o0: DayPose): string {
   for (const [t, y0, y1, b] of [[-150, 140, 198, 5], [-96, 150, 200, -6], [-30, 156, 201, 4], [40, 146, 200, -5], [104, 152, 199, 6], [160, 142, 198, -5]]) if (!o.legs) folds.push(R.fold([[t, y0], [t + b * 0.5, (y0 + y1) / 2], [t + b, y1]], v, 6));
   // (pulled across the chest by the arm that is raised or crossed: two short folds from the armhole)
   for (const a of A) if (!a.behind && a.top) folds.push(R.fold([[a.z > 0 ? 70 : -70, 92], [a.z > 0 ? 48 : -48, 100], [a.z > 0 ? 30 : -30, 104]], v, 4));
-  const hemLine = o.legs ? '' : line(R.ring(typeof hemY === 'number' ? () => hemY : hemY, v), trim, 2.4);
+  const hemLine = o.legs ? '' : line(R.ring(typeof hemY === 'number' ? () => hemY : hemY, v), hemTrim, 2.4);
   // the placket down the front: a seam with three buttons, and the stand collar round the neck
   const placket = R.face(0, 100, v) > 0.05 ? line(R.line([[0, 58], [0, 84], [0, 112], [0, 132]], v), T.c === '#FFFFFF' ? '#B7C4DE' : seam, 2.6)
     + [74, 92, 110].map((y) => fill(R.decal(0, y, oval(0, 0, 2.8, 2.8, 18), v), white ? '#AFBCD8' : seam)).join('') : '';
@@ -175,12 +178,12 @@ function thobe(f: Fig, deg: number, o0: DayPose): string {
     const bottom = `M${P([g0.a[0] - 8, g0.a[1] + 3, g0.a[2]])}Q${P([(g0.a[0] + mid[0]) / 2, g0.a[1] - 2, g0.a[2]])} ${P(mid)}Q${P([(g1.a[0] + mid[0]) / 2, g1.a[1] - 2, g1.a[2]])} ${P([g1.a[0] + 8, g1.a[1] + 3, g1.a[2]])}`;
     const d = `M${P([-r, S - 6, 0])}Q${P([g0.k[0] - 16, g0.k[1], g0.k[2]])} ${P([g0.a[0] - 8, g0.a[1] + 3, g0.a[2]])}` + bottom.replace(/^M[^Q]*/, '') + `Q${P([g1.k[0] + 16, g1.k[1], g1.k[2]])} ${P([r, S - 6, 0])}Z`;
     const crease = [g0, g1].map((g) => line(`M${P([g.h[0] * 0.5, S, g.h[2] + 4])}Q${P([g.k[0] * 0.8, (S + g.k[1]) / 2, g.k[2]])} ${P([mid[0] + (g.k[0] - mid[0]) * 0.4, up - 4, mid[2]])}`, T.ink ?? T.sh, 1.6, ' stroke-opacity=".3"')).join('');
-    tentSvg = mass([d], T, { dx: -6, dy: -3, over: crease + line(bottom, trim, 2.4) });
+    tentSvg = mass([d], T, { dx: -6, dy: -3, over: crease + line(bottom, hemTrim, 2.4) });
   }
   const robe = mass([robeD], T, { dx: -8, dy: -4, ...light, cast: [...folds, head0, ...cast(4, 8)], over: (o.mark?.(R, v) ?? '') + placket + hemLine, marks: o.ink ? fill(folds.join(''), T.ink!, ' fill-opacity=".28"') : undefined });
   const neck = fill(new Lathe([[40, 20, 20], [70, 22, 21]]).outline(v), skinNeck(f));
   const COL = new Lathe([[47, 25.5, 24.5], [58, 29.5, 28], [62, 31.5, 29.5]]), colD = COL.outline(v);
-  const collar = mass([colD], T, { dx: -3.5, dy: 0, cast: [head0], over: line(COL.ring(() => 61.2, v), trim, 1.8) });
+  const collar = mass([colD], T, { dx: -3.5, dy: 0, cast: [head0], over: line(COL.ring(() => 61.2, v), trim, o.ink && white ? 2.6 : 1.8) });
   // (for the skeleton: the robe without the arms' shade on it, which moves with them)
   if (o.rig) Object.assign(o.rig, { neck, collar, robe: mass([robeD], T, { dx: -8, dy: -4, cast: [...folds.slice(0, 6), head0], over: placket + hemLine }) });
   // ---- together: an arm that starts behind him comes back over him from the elbow on

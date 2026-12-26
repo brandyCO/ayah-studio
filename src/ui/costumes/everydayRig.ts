@@ -10,7 +10,7 @@ import { HANDS as KIT_HANDS, between, handArt, type HandName, type Shape } from 
 import { acting, mouthAt } from './kit/build';
 import { FLAME, FLAME_LIGHT, GLASS_Y, LIGHT, flameGlowPic, flamePic, flashPic, glowPic, lanternPic, leafPic, sparkPic, starOutlinePic, windPic } from './lanternArt';
 import { COSTUME_KIT } from '../figure';
-import { ABAYA, ABAYA_ARM, CLOTH, DAY_REST, HEADC, HOOD, THOBE, THOBE_ARM, everyday, hijab, inked as inkTone, kufi, lighter, skinInk, tone, type DayPose } from './everyday';
+import { ABAYA, ABAYA_ARM, CLOTH, DAY_REST, HEADC, HOOD, THOBE, THOBE_ARM, THOBE_ACCENT, everyday, hijab, inked as inkTone, kufi, lighter, skinInk, tone, type DayPose } from './everyday';
 import { bareFace } from './kit/parts';
 import type { Acting } from './suitFace';
 import { bodyFit, cuffHand, headAt, headOf, sleeve, type Fig, type Limb, type Xp } from './common';
@@ -162,8 +162,10 @@ export async function dayDrawing(f: Fig, faces: DayFace[], hands: [HandStep[], H
   // ---- the trunk and the robe: chest into waist into hips, then each side of the skirt on its leg, the hem on its shin
   const trunk = (y: number): Weights => { const c = 1 - soft((y - rest.chest[1] + 4) / 36), h = soft((y - rest.waist[1] - 2) / 30); return [['chest', c * (1 - h)], ['waist', (1 - c) * (1 - h)], ['pelvis', h]]; };
   const cx = rest.pelvis[0], half = 26 * k;
+  // (the cloth goes over from the thigh to the hanging skirt over a long stretch round the knee: a short one kinked the robe's side
+  //  into a step when the knee came up in a crouch)
   const robeHold = (p: V3): Weights => {
-    const side = soft((p[0] - cx + half) / (half * 2)), into = soft((p[1] - rest.hip[0][1] + 4) / (34 * k)), low = soft((p[1] - rest.knee[0][1] + 6 * k) / (30 * k));
+    const side = soft((p[0] - cx + half) / (half * 2)), into = soft((p[1] - rest.hip[0][1] + 4) / (34 * k)), low = soft((p[1] - rest.knee[0][1] + 14 * k) / (52 * k));
     const legs: Weights = [0, 1].flatMap((i): Weights => { const s = i ? side : 1 - side; return [[`hip${i}`, s * into * (1 - low) * 0.75], [`skirt${i}`, s * into * low]]; });
     // (a quarter of the hips stays in the thigh's share: the cloth over a raised knee hangs from both)
     return [...trunk(p[1]).map(([b, w]): [string, number] => [b, w * (1 - into)]), ['pelvis', into * (1 - low) * 0.25], ...legs];
@@ -205,7 +207,7 @@ export async function dayDrawing(f: Fig, faces: DayFace[], hands: [HandStep[], H
     const lit = sleevePic(U + V, T.c, hi, T.sh, T.op, 1, INK ? T.ink : undefined), dark = sleevePic(U + V, T.c, hi, T.sh, T.op, -1, INK ? T.ink : undefined), cols = Math.round((U + V + 34) / 2.2);
     const strip = (name: string, when?: Strip['when'], fore = false): Strip => ({ kind: 'strip', name, pic: fore ? foreOnly(lit, U, V, i, 1) : lit, line: `arm${i}`, at: [0, U, U + V], round: 0.42, cols, rows: 6, other: fore ? foreOnly(dark, U, V, i, -1) : dark, wide: Float32Array.from({ length: cols + 1 }, (_, q) => wide(lit.box[0] + (lit.box[2] * q) / cols)), band: [2.1 * k, 7.6 * k], when });
     // (the cuff and the hand at the wrist, as cuffHand draws them; each hand shape its own picture)
-    await pic(`cuff${i}`, cuffOnly(v, s, robed, T, band, white));
+    await pic(`cuff${i}`, cuffOnly(v, s, robed, T, band, white, INK && T0.c === '#FFFFFF'));
     for (const [j, h] of hands[i].entries()) await pic(`hand${i}${j}`, handOnly(f, d, s, h, k));
     return { strip, i, j: hands[i].length };
   }));
@@ -266,10 +268,10 @@ export async function dayDrawing(f: Fig, faces: DayFace[], hands: [HandStep[], H
 }
 
 /** The cuff band alone, standing out of the sleeve at the wrist (cuffHand's own shapes, without the hand). */
-function cuffOnly(v: View, s: ReturnType<typeof sleeve>, robed: boolean, T: ReturnType<typeof tone>, band: string, white: boolean): string {
+function cuffOnly(v: View, s: ReturnType<typeof sleeve>, robed: boolean, T: ReturnType<typeof tone>, band: string, white: boolean, accent = false): string {
   const [ux, uy] = s.dir, W = s.wrist, w = robed ? [15.4, 16.6] : [14.2, 15.4], long = robed ? 7 : 8, P = (a: number, b: number) => `${(W[0] + ux * a - uy * b).toFixed(2)},${(W[1] + uy * a + ux * b).toFixed(2)}`;
   const bulge = (b: number) => -2 * s.open * b * 0.8, ring = (a: number, b: number, back = false) => `${back ? '' : `M${P(a, -b)}`}Q${P(a + bulge(b), 0)} ${P(a, back ? -b : b)}`;
-  const d = `${ring(-3, w[0])}L${P(long, w[1])}${ring(long, w[1], true)}Z`, trim = robed ? lighter(T, 0.45) : white ? '#C5D0E6' : lighter({ ...T, c: T.sh }, 0.35);
+  const d = `${ring(-3, w[0])}L${P(long, w[1])}${ring(long, w[1], true)}Z`, trim = robed ? lighter(T, 0.45) : accent ? THOBE_ACCENT : white ? '#C5D0E6' : lighter({ ...T, c: T.sh }, 0.35);
   return mass([d], { ...T, c: band }, { dx: -2.6, dy: -2.6 }) + `<path d="${ring(long - 1.2, w[1])}" fill="none" stroke="${trim}" stroke-width="2.8" stroke-linecap="round"/>`;
 }
 /** A fist with form, the back of it towards us: broad over the knuckles, the four fingers folded under in a row of rounded
@@ -280,6 +282,9 @@ function cuffOnly(v: View, s: ReturnType<typeof sleeve>, robed: boolean, T: Retu
 function handOnly(f: Fig, d: number, s: ReturnType<typeof sleeve>, h: HandStep, k: number): string {
   const [ux, uy] = s.dir, wr = Math.atan2(uy, ux), side = (-d || 1) as -1 | 1, shape = (n: HandShape): Shape => (KIT_HANDS as Record<string, Shape>)[n] ?? KIT_HANDS.loose;
   const S = h[2] ? between(shape(h[0]), shape(h[1]), h[2]) : shape(h[0]), art = handArt(S, [s.wrist[0] - ux * 6 * k, s.wrist[1] - uy * 6 * k], wr, INK ? skinInk(f) : f.skin, side, 0.94 * k);
-  return art.back + art.front;
+  // (the wrist goes no further back than the cuff's own back edge: a hand's root drawn over the sleeve showed as bare skin
+  //  between the sleeve and the cuff)
+  const W = s.wrist, P = (a: number, b: number) => `${(W[0] + ux * a - uy * b).toFixed(2)},${(W[1] + uy * a + ux * b).toFixed(2)}`;
+  return `<clipPath id="hw"><path d="M${P(-1.5 * k, -90)}L${P(-1.5 * k, 90)}L${P(120, 90)}L${P(120, -90)}Z"/></clipPath><g clip-path="url(#hw)">${art.back + art.front}</g>`;
 }
 void Egg; void fill; void cuffHand; void curve; void leaf; void rope; void soften; void mass;

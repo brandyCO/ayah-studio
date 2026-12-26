@@ -1833,7 +1833,7 @@ function completeFilm(R: DayRig): Moment {
   const KS = 0.32 * k, SH = 250 * KS, PAD = 85 * KS, SX = cx + 140 * fc, LX = 30 * fc, feetMid = (R.rest.ankle[0][0] + R.rest.ankle[1][0]) / 2;
   const ON = SX - feetMid; // (how far the body goes to stand with both feet on the knob)
   // ---- the clock (seconds)
-  const T1 = 0.17, T2 = 0.56, T3 = 0.74, T4 = 1.24, LEN = 2.3;
+  const T1 = 0.17, T2 = 0.56, T3 = 0.74, T4 = 1.24, LEN = 2.8;
   // the stamp's squash under him and its spring back (its height ×sy; its width the other way, keeping its bulk)
   const sy = held([[0, 1], [T2 - 0.005, 1], [T2 + 0.05, 0.68], [T2 + 0.12, 0.72], [T3 - 0.01, 0.8], [T3 + 0.05, 1.2], [T3 + 0.12, 0.94], [T3 + 0.2, 1.02], [T3 + 0.3, 1]]);
   const top = (t: number) => -SH * sy(t); // (the knob's top, from the floor)
@@ -1846,14 +1846,17 @@ function completeFilm(R: DayRig): Moment {
     return { x: LX, y: 0, spin: 0, press: 0 };
   };
   // ---- his poses
-  const crouch: Pose = { py: 23 * k, bend: 16 * fc, bend2: 6 * fc, hp: 13, ...armTo(S, 0, 52, 40), ...armTo(S, 1, -54, -44), s0: -4, s1: -4 };
+  // (the first picture already wants it: leaning in at the stamp, fists balled at his chest, eyes on it)
+  const ready: Pose = { py: 5 * k, bend: 9 * fc, bend2: 4 * fc, hp: 9, ...armTo(S, 0, 22, -96), ...armTo(S, 1, -14, 112), s0: -2, s1: -2 };
+  const crouch: Pose = { py: 23 * k, bend: 16 * fc, bend2: 6 * fc, hp: 13, ...armTo(S, 0, 52, 40), ...armTo(S, 1, -80, -66), s0: -4, s1: -4 };
   const launch: Pose = { py: -7 * k, tall: 1.06, bend: -3 * fc, bend2: -4 * fc, hp: -6, ...both(132, 166, { s: -10 }), ...armTo(S, 0, 116, 140), ...feet(R, S, -3, -3, 0, 0, 34, 34) };
   const tuck: Pose = { py: 0, tall: 1, bend: 5 * fc, hp: 4, ...both(124, 160, { s: -8 }), ...armTo(S, 0, 112, 150), ...feet(R, S, 34, 30, 4, 2, 40, 40) };
   const reachDown: Pose = { bend: 2 * fc, hp: 10, ...both(112, 150, { s: -4 }), ...feet(R, S, -2, -2, 12, -12, 18, 18) };
   const thump: Pose = { py: 21 * k, tall: 0.97, bend: 7 * fc, bend2: 2 * fc, hp: 6, ...both(98, 84, { s: -7 }), ...feet(R, S, 0, 0, 12, -12, 0, 0) };
   const recoil: Pose = { py: 18 * k, ...both(92, 70, { s: -4 }) };
-  const spring: Pose = { py: -9 * k, tall: 1.08, bend: -13 * fc, bend2: -8 * fc, hp: -15, ...both(154, 170, { s: -12, u: 1.04, f: 1.04 }), ...feet(R, S, -4, -4, 8, -8, 36, 36) };
-  const sail: Pose = { py: 0, tall: 1.02, bend: -10 * fc, bend2: -6 * fc, hp: -12, ...both(140, 158, { s: -9 }), ...feet(R, S, 22, 14, 2, -6, 36, 30) };
+  // (arms flung up and out in a wide V, the hands well clear of his face)
+  const spring: Pose = { py: -9 * k, tall: 1.08, bend: -13 * fc, bend2: -8 * fc, hp: -15, ...both(140, 132, { s: -12, u: 1.04, f: 1.04 }), ...armTo(S, 0, 124, 112, { s: -12 }), ...feet(R, S, -4, -4, 8, -8, 36, 36) };
+  const sail: Pose = { py: 0, tall: 1.02, bend: -10 * fc, bend2: -6 * fc, hp: -12, ...both(128, 124, { s: -9 }), ...armTo(S, 0, 116, 108, { s: -9 }), ...feet(R, S, 22, 14, 2, -6, 36, 30) };
   const brace: Pose = { bend: 3 * fc, bend2: 0, hp: 4, ...both(96, 110, { s: -3 }), ...feet(R, S, -2, -2, 0, 0, 16, 16) };
   const landed: Pose = { py: 17 * k, tall: 0.98, bend: 7 * fc, bend2: 2 * fc, hp: 5, ...both(78, 64, { s: -6 }), ...feet(R, S, 0, 0, 0, 0, 0, 0) };
   // (the weight onto the leg on the seal's side, the far hand on his hip, the near hand open towards the seal)
@@ -1874,6 +1877,8 @@ function completeFilm(R: DayRig): Moment {
     b(T4 + 0.24, 0.22, present, 'pop', { [`b1`]: 0.04, w1: 0.06 } as Partial<Record<Ch, number>>),
     // (and one more little pump of the fist: yes!)
     b(T4 + 0.64, 0.1, { ...armTo(S, 0, 68, 148), py: 3 * k }, 'soft'), b(T4 + 0.74, 0.16, { ...armTo(S, 0, 82, 174), py: 0 }, 'pop'),
+    // (and he stays alive: a nod down at the seal, the fist easing, the weight settling, then back up to us)
+    b(T4 + 0.98, 0.26, { hp: 6, hr: 2 * fc, py: 2 * k, ...armTo(S, 0, 76, 160) }, 'soft'), b(T4 + 1.3, 0.3, { hp: -2, hr: 5 * fc, py: 0, ...armTo(S, 0, 80, 168) }, 'soft'),
     // (the face opens wide as he leaves the stamp, then settles to a grin)
     b(T3 - 0.04, 0.08, { wide: 0.4, chin: 0.3, cheek: 0.35 }, 'pop'), b(T3 + 0.1, 0.2, { wide: 0, chin: 0, cheek: 0 }, 'soft'),
     b(T4 + 0.3, 0.2, { cheek: 0.45, wide: 0.2 }, 'soft'), b(T4 + 0.74, 0.12, { cheek: 0.6 }, 'pop'), b(T4 + 0.9, 0.2, { cheek: 0.45 }, 'soft'),
@@ -1885,11 +1890,13 @@ function completeFilm(R: DayRig): Moment {
     F(0, 'excited', { snap: true, act: { mouth: 'grit', lids: squeeze, low: [0.7, 0.7] } }),
     F(0, 'excited', { snap: true, gaze: [0.1, -0.6], act: { mouth: 'cheer', low: [0.35, 0.35] } }),
     F(0, 'happy', { gaze: [0, 0.05], act: { mouth: 'grin', low: [0.3, 0.3] } }),
+    F(0, 'happy', { gaze: [0.75, 0.75], act: { mouth: 'grin', low: [0.3, 0.3] } }),
+    F(0, 'happy', { gaze: [0, 0], act: { mouth: 'grin', low: [0.4, 0.4] } }),
   ];
-  const mood: [number, number][] = [[0, 0], [T1 + 0.06, 1], [T2, 2], [T3 + 0.01, 3], [T4 + 0.22, 4]];
+  const mood: [number, number][] = [[0, 0], [T1 + 0.06, 1], [T2, 2], [T3 + 0.01, 3], [T4 + 0.22, 4], [T4 + 0.96, 5], [T4 + 1.32, 6]];
   const hands: Moment['hands'] = [
-    [[0, 'loose'], [0.08, 'fist'], [T2, 'open'], [T4 + 0.06, 'half'], [T4 + 0.26, 'fist']],
-    [[0, 'loose'], [0.08, 'fist'], [T2, 'open'], [T4 + 0.06, 'half'], [T4 + 0.26, 'open']],
+    [[0, 'fist'], [T2, 'open'], [T4 + 0.06, 'half'], [T4 + 0.26, 'fist']],
+    [[0, 'fist'], [T2, 'open'], [T4 + 0.06, 'half'], [T4 + 0.26, 'open']],
   ];
   // ---- the props
   const V = new View(R.view.deg), still = { turn: 0, grow: 1, glow: 0, flare: 0 };
@@ -1917,7 +1924,7 @@ function completeFilm(R: DayRig): Moment {
     // glints on the seal: as it pops up, and again as he shows it
     ...([[T3 + 0.3, -0.55, -6, 7], [T4 + 0.42, 0.5, -10, 9]] as [number, number, number, number][]).map(([t0, dx, dy, s]): Lamp => ({ size: 1, front: 1, reach: 0, kind: 'pic', art: () => glintArt(s * k), at: (t) => { const u = (t - t0) / 0.36; return { ...still, x: SX + dx * 31 * k, y: G + dy * k, turn: 40 * u, grow: u <= 0 || u >= 1 ? 0.001 : Math.sin(Math.PI * u), fade: u <= 0 || u >= 1 ? 0 : 1 }; } })),
   ];
-  return { len: LEN, beats, flight, faces, mood, hands, top: [[0, 0], [T1, 1], [T2 - 0.08, 0], [T3, 1], [T4 - 0.1, 0]], ground: [[0, 0]], ticks: [T1, T2, T4], lamps, hem: 1 };
+  return { len: LEN, beats, flight, faces, mood, hands, top: [[0, 0], [T1, 1], [T2 - 0.08, 0], [T3, 1], [T4 - 0.1, 0]], ground: [[0, 0]], ticks: [T1, T2, T4], lamps, hem: 0.7, drape: 0.75, start: ready };
 }
 
 export const MOMENTS: Record<string, (R: DayRig) => Moment> = { rest, complete4: completeFilm, five, ten, right, right2: rightV2, wrong, wrong2: wrongV2, complete, complete3: completeV3, flawless, flawless3: flawlessV3, kept, kept5: keptV5b, kept4: keptV4, fire7, fire7v2: fire7V2, promise };
