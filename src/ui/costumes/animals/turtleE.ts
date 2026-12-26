@@ -174,7 +174,7 @@ const beats: Move[] = [
 
 export const turtleE: Costume = {
   id: 'turtleE', who: { body: 2, skin: 3, hair: 1, eyes: 2, brows: 3 }, stance: STANCE, heads: [0], swaps: [],
-  film: { bg: 'CFEDEA', at: [52, 70], high: 490 },
+  film: { bg: 'CFEDEA', at: [30, 70], high: 510 },
   spin: { n: 12, face: 'effort', hands: ['hold', 'hold'], pose: { head: { x: 0, turn: 20, tilt: 0, gaze: [0.99, 0] } } },
   own: (F) => ({ wsh: { on: 'chest', at: F.rests.chest }, lidb: { on: 'world', at: LIDT[2] }, dust: { on: 'world', at: [LIDT[2][0], F.ground, 0] } }),
   body(f, F, k) {
@@ -233,17 +233,17 @@ export const turtleE: Costume = {
   play: {
     open: OPEN, loop: LOOP, base: { lid: 0.1, pin0: 1, pin1: 1, ...HIKE, wall: 0, spn: -1 }, beats,
     faces: {
-      effort: { xp: 'wow', gaze: [-0.6, -0.3], act: { mouth: 'grit' } },
+      effort: { xp: 'excited', gaze: [-0.6, -0.3], act: { mouth: 'cheer' } },
       shock: { xp: 'wow', gaze: [0, -0.7], act: { mouth: 'gasp' } },
       panic: { xp: 'wow', gaze: [-0.8, 0.2], act: { mouth: 'worry' } },
       fedup: { xp: 'think', gaze: [0, 0], act: { smooth: true, mouth: 'flat', lids: { l: [0.42, 0.42], r: [0.42, 0.42], arch: 0.05 } } },
       teeth: { xp: 'excited', gaze: [0, -0.6], act: { mouth: 'grit' } },
       beam: { xp: 'excited', gaze: [-0.2, -0.4], act: { mouth: 'grin' } },
       worry: { xp: 'wow', gaze: [0.9, 0], act: { mouth: 'worry' } },
-      shut: { xp: 'calm', gaze: [0, 0.3], act: { mouth: 'flat', lids: { l: [1, 1], r: [1, 1] } } },
+      shut: { xp: 'happy', gaze: [0, 0.3], act: { mouth: 'blow', lids: { l: [0.7, 0.7], r: [0.7, 0.7], arch: 0.2, shut: true } } },
       wobbly: { xp: 'wow', gaze: [0.6, -0.5], act: { mouth: 'wobble' } },
     },
-    mood: [[0, 'effort'], [T.tip - 0.06, 'shock'], [T.catch - 0.04, 'panic'], [T.wob, 'wobbly'], [T.flump, 'shut'], [T.look, 'fedup'], [T.heave - 0.08, 'teeth'], [T.proud + 0.04, 'beam'], [T.glance - 0.04, 'worry'], [T.glance + 0.55, 'beam'], [T.yank, 'shock'], [T.yank + 0.3, 'effort']],
+    mood: [[0, 'effort'], [T.tip - 0.11, 'effort/half'], [T.tip - 0.06, 'shock'], [T.catch - 0.04, 'panic'], [T.wob, 'wobbly'], [T.flump, 'shut'], [T.look, 'fedup'], [T.heave - 0.13, 'fedup/half'], [T.heave - 0.08, 'teeth'], [T.proud - 0.01, 'teeth/half'], [T.proud + 0.04, 'beam'], [T.glance - 0.04, 'worry'], [T.glance + 0.55, 'beam'], [T.yank, 'shock'], [T.yank + 0.3, 'effort']],
     hands: [[[0, 'hold'], [T.tip, 'open'], [T.catch + 0.6, 'hold'], [T.lean, 'open'], [T.flump, 'loose'], [T.heave - 0.1, 'hold']], [[0, 'hold'], [T.tip, 'open'], [T.catch - 0.1, 'hold'], [T.lean, 'open'], [T.flump, 'loose'], [T.heave - 0.1, 'hold']]],
     pins: (t) => (t > T.heave - 0.25 && t < T.march ? (t < T.proud - 0.25 ? [{ on: 'chest', at: [-26, 140, 38] }, { on: 'chest', at: [30, 132, 38] }] : t > T.glance - 0.2 && t < T.glance + 0.6 ? [{ on: 'chest', at: [-26, 116, 38] }, { on: 'chest', at: [30, 110, 38] }] : [{ on: 'chest', at: [-26, 116, 38] }, { on: 'chest', at: [30, 110, 38] }]) : [{ on: 'chest', at: [-20, 98, 24] }, { on: 'chest', at: [24, 100, 30] }]),
     play({ t, C }) {
