@@ -19,7 +19,7 @@ import { leads, beatsOf } from '../kit/mover';
 import { Hood, ankleWool, fur, legTube, padFoot, pinch, woolCuff, openTo } from '../kit/parts';
 
 /** Loose date-gold trousers under the bark coat, so his legs read apart from the trunk. */
-const SIRWAL: Tone = { c: '#E2C48C', sh: '#7A4A28', op: 0.45, ink: '#6A3E1E', inkW: 1.4 };
+const SIRWAL: Tone = { c: '#E89B30', sh: '#8E3E16', op: 0.5, ink: '#6A2E0E', inkW: 1.4 };
 /** The short sleeveless coat: the bark a step lighter than the hood. */
 const COAT: Tone = { c: '#A66A3E', sh: '#4A1C30', op: 0.45, hi: '#C8935F', ink: '#5A2C16', inkW: 1.4, back: '#C08A62' };
 const BARK: Tone = { c: '#7A4428', sh: '#3A1236', op: 0.5, hi: '#A06A44', ink: '#4A2014', inkW: 1.5, back: '#B07A5A' }, SCALE = '#B07A4C', FIBER: Tone = { c: '#7E4526', sh: '#2E120C', op: 0.5, hi: '#A8653A' }, ROOT: Tone = { c: '#6A3A22', sh: '#25100B', op: 0.5, hi: '#8C5634' };
@@ -176,10 +176,12 @@ const RF = new Frame(STANCE, [-30, 0, 30], [-15, 15]), hw = (x: number, y: numbe
  *  the gale, curved like a palm in the wind with both arms swept over to one side. */
 /** (only the arm angles: reach()'s own arm lengths and shoulder shifts would stay on in the later poses, which don't set them) */
 const angles = (P: Pose): Pose => Object.fromEntries(Object.entries(P).filter(([k]) => !/^[ouf][01]$/.test(k))) as Pose;
+const CROWN_B = (({ a0, b0, s0, o0, u0, f0, w0 }) => ({ a0, b0, s0, o0, u0, f0, w0 }))(reach(RF, { px: -24, py: 0, roll: 22, bend: 14, bend2: 12, tall: 1.06, hp: 22, hr: -30, hy: 0, s0: -8, s1: 2 }, [hw(-150, 96), hw(70, -140, 24)])) as Pose;
+const SWAY_B = reach(RF, { px: 16, py: 8, roll: -18, bend: 18, bend2: 6, tall: 0.98, hp: -4, hr: -18, hy: 0, s0: 2, s1: -4 }, [hw(-96, 110), hw(60, 150, 24)]);
 const HANG = reach(RF, {}, [hw(-40, 150), hw(46, 150, 24)]), lens = { o0: 0, o1: 0, u0: HANG.u0, f0: HANG.f0, u1: HANG.u1, f1: HANG.f1 } as Pose;
-const STRETCH_B = reach(RF, { px: 6, py: -20, roll: 14, bend: -8, bend2: -4, tall: 1.16, hp: 16, hr: 12, hy: 0, s0: -10, s1: 6 }, [hw(-132, 26), hw(64, -184, 24)]);
+const STRETCH_B = reach(RF, { px: 6, py: -20, roll: 14, bend: -8, bend2: -4, tall: 1.16, hp: 16, hr: 12, hy: 0, s0: -10, s1: 6 }, [hw(-132, 26), hw(50, -150, 24)]);
 const NOTICE_B = reach(RF, { px: 84, py: 12, roll: -16, bend: 20, bend2: 8, tall: 0.97, hp: -4, hr: -14, hy: 0, s0: 4, s1: -6 }, [hw(-24, 170), hw(170, 120, 24)]);
-const GALE_B = reach(RF, { px: 10, py: -6, roll: 16, bend: 40, bend2: 30, tall: 1.06, hp: 14, hr: -28, hy: 0, s0: -12, s1: -10 }, [hw(104, -170), hw(184, -70, 24)]);
+const GALE_B = reach(RF, { px: 10, py: -6, roll: 16, bend: 40, bend2: 30, tall: 1.06, hp: 14, hr: -28, hy: 0, s0: -12, s1: -10 }, [hw(-118, 70), hw(184, -70, 24)]);
 const beatsTest: Move[] = PAL ? [{ at: -0.05, in: 0.02, feel: 'soft', to: { up: 0, press: 0, ...[STRETCH, NOTICE, GALE, LUNGE, CROWNED][PAL - 1] } }] : [];
 const beatsFilm: Move[] = [
   // (the opening: under the sand; the stone shakes, cracks, a sprout looks round; he rises stretched, lands, the crown settles)
@@ -193,7 +195,9 @@ const beatsFilm: Move[] = [
   //  then cranes its neck up past him, trembling; he laughs; it hops back down to the floor)
   { at: OPEN + S.stretch, in: 0.36, feel: 'soft', to: { ...feetless(STRETCH), ...feetless(STRETCH_B), fan: 1.3, droop: -0.7 }, lag: leads(0.06, 0, 0.05) },
   { at: OPEN + S.notice, in: 0.24, feel: 'snap', to: { ...feetless(NOTICE), ...feetless(NOTICE_B) }, lag: leads(-0.05, 0.03, 0) },
-  { at: OPEN + S.gale, in: 0.32, feel: 'pop', to: { ...feetless(GALE), ...feetless(GALE_B), droop: 1.7, fan: -0.4 }, lag: leads(0.05, 0, 0.06) },
+  { at: OPEN + S.gale, in: 0.32, feel: 'pop', to: { ...feetless(GALE), ...feetless(GALE_B), droop: -0.5, fan: 1.1 }, lag: leads(0.05, 0, 0.06) },
+  // (the gust passes: the crown springs back up, and he swings round to the little palm tottering at the edge, hands out)
+  { at: OPEN + S.sway, in: 0.3, feel: 'soft', to: { ...feetless(SWAY_B), droop: 0.1, fan: 0.7 }, lag: leads(-0.06, 0, 0.05) },
   { at: OPEN + S.dip, in: 0.14, feel: 'soft', to: { ...lens, px: 14, py: 18, roll: 14, bend: 12, bend2: 4, tall: 0.92, hp: -8, hr: 6, a0: 104, b0: 424, a1: -60, b1: 320, droop: 0.3, fan: 0.4 } },
   { at: OPEN + S.leap, in: 0.13, feel: 'snap', to: { px: -30, py: -14, roll: -68, bend: 30, bend2: 14, tall: 1.1, hp: 12, hr: -10, a0: 150, b0: 518, a1: -230, b1: 120, droop: 0.15, fan: 0.35 } },
   { at: OPEN + S.catch - 0.06, in: 0.08, feel: 'snap', to: { ...feetless(LUNGE), a0: 122, b0: 492, a1: -232, b1: 172 }, lag: leads(-0.03, 0.03, 0) },
@@ -203,10 +207,13 @@ const beatsFilm: Move[] = [
   { at: OPEN + S.lift, in: 0.5, feel: 'soft', to: { px: 0, py: 0, roll: 0, bend: 4, bend2: 0, tall: 1.02, hp: -6, hr: -4, hy: 0, a0: 104, b0: 424, a1: CARRY[0] - 360, b1: CARRY[1], w1: 0 } },
   { at: OPEN + S.duck, in: 0.2, feel: 'soft', to: { py: 6, hp: 8, hr: -2 } },
   { at: OPEN + S.push + 0.1, in: 0.16, feel: 'soft', to: { a1: -200, b1: 160 }, lag: leads(-0.06, 0, 0) },
-  { at: OPEN + S.push + 0.28, in: 0.16, feel: 'snap', to: { ...feetless(CROWNED), a1: -60, b1: 340, hp: 4 } },
+  { at: OPEN + S.push + 0.28, in: 0.16, feel: 'snap', to: { ...feetless(CROWNED), a1: -60, b1: 340, hp: 4, ...CROWN_B } },
   { at: OPEN + S.level, in: 0.07, feel: 'soft', to: { py: 12, tall: 1.02 } },
   { at: OPEN + S.level + 0.08, in: 0.3, feel: 'soft', to: { py: 0, tall: 1.06 } },
   { at: OPEN + S.neck, in: 1, feel: 'soft', to: { hp: 22, py: -2 } },
+  // (held up there, the weight rocks from foot to foot and the free hand keeps the balance, never a still body)
+  { at: OPEN + S.neck + 0.55, in: 0.4, feel: 'soft', to: { roll: 12, px: -14, a0: (CROWN_B.a0 as number) + 24 } },
+  { at: OPEN + S.laugh + 0.5, in: 0.4, feel: 'soft', to: { roll: 26, px: -26, a0: (CROWN_B.a0 as number) - 18 } },
   { at: OPEN + S.down, in: 0.5, feel: 'soft', to: 'rest', lag: { hy: 0.06, hp: 0.06, hr: 0.05 } },
   { at: OPEN + S.rest, in: 0.5, feel: 'soft', to: 'rest', lag: { hy: 0.06, hp: 0.06, hr: 0.05 } },
   // (his feet move with every beat, never in the same place twice)
@@ -369,10 +376,10 @@ export const palm3: Costume = {
       laugh: { xp: 'happy', gaze: [0.2, -0.4], act: { mouth: 'cheer', lids: { l: [0.7, 0.8], r: [0.7, 0.8], arch: 1, shut: true } } },
     },
     mood: PAL ? [[0, ['proud', 'notice', 'proud', 'catch', 'proud'][PAL - 1]]] : [[0, 'shut'], [O.burst + 0.05, 'out'], [O.open + 0.3, 'host'],
-      [OPEN + S.stretch, 'proud'], [OPEN + S.notice - 0.04, 'notice'], [OPEN + S.gale, 'grin'], [OPEN + S.sway, 'catch'], [OPEN + S.catch + 0.3, 'relief'],
+      [OPEN + S.stretch - 0.1, 'proud'], [OPEN + S.notice - 0.04, 'notice'], [OPEN + S.gale, 'grin'], [OPEN + S.sway, 'catch'], [OPEN + S.catch + 0.3, 'relief'],
       [OPEN + S.out + 0.7, 'fond'], [OPEN + S.push - 0.05, 'track'], [OPEN + S.level + 0.1, 'across'], [OPEN + S.neck + 0.15, 'up'], [OPEN + S.laugh, 'laugh'], [OPEN + S.down, 'fond'], [OPEN + S.rest + 0.1, 'host']],
-    hands: PAL ? ([[[[0, 'open']], [[0, 'open']]], [[[0, 'loose']], [[0, 'open']]], [[[0, 'hip']], [[0, 'open']]], [[[0, 'hold']], [[0, 'hold']]], [[[0, 'hip']], [[0, 'tray']]]][PAL - 1]) as never : [[[0, 'loose'], [O.burst, 'open'], [O.open + 0.1, 'loose'], [OPEN + S.stretch, 'open'], [OPEN + S.notice, 'loose'], [OPEN + S.leap, 'hold'], [OPEN + S.lift, 'loose'], [OPEN + S.rest, 'loose']],
-      [[0, 'hip'], [OPEN + S.stretch, 'open'], [OPEN + S.leap, 'hold'], [OPEN + S.push, 'open'], [OPEN + S.push + 0.36, 'tray'], [OPEN + S.rest, 'hip']]],
+    hands: PAL ? ([[[[0, 'open']], [[0, 'open']]], [[[0, 'loose']], [[0, 'open']]], [[[0, 'hip']], [[0, 'open']]], [[[0, 'hold']], [[0, 'hold']]], [[[0, 'hip']], [[0, 'tray']]]][PAL - 1]) as never : [[[0, 'loose'], [O.burst, 'open'], [O.open + 0.1, 'loose'], [OPEN + S.stretch - 0.1, 'open'], [OPEN + S.notice, 'loose'], [OPEN + S.leap, 'hold'], [OPEN + S.lift, 'loose'], [OPEN + S.rest, 'loose']],
+      [[0, 'hip'], [OPEN + S.stretch - 0.1, 'open'], [OPEN + S.leap, 'hold'], [OPEN + S.push, 'open'], [OPEN + S.push + 0.36, 'tray'], [OPEN + S.rest, 'hip']]],
     will({ t, C, K }) {
       // (each frond bends down from its root when it wilts, up when it is fanned; )
       FRONDS.forEach((q, i) => {
@@ -434,7 +441,7 @@ export const palm3: Costume = {
         P.sapF = mat([Rm[0] * cf + Rm[1] * sf, -Rm[0] * sf + Rm[1] * cf, 0, Rm[2] * cf + Rm[3] * sf, -Rm[2] * sf + Rm[3] * cf, 0, 0, 0, 1], ap(-41 * shx, -12 - 41 * ky));
         p.sfm = O2 < S.copy + 0.12 || O2 > S.hop + 0.25 ? 0 : O2 < S.catch ? 1 : O2 < S.out + 0.25 ? 2 : O2 < S.neck + 0.1 ? 0 : 3;
         // (his far arm behind his back while the near one carries: hand and cuff hidden)
-        if (!(O2 > S.stretch - 0.06 && O2 < S.dip + 0.06) && !(O2 > S.leap + 0.12 && O2 < S.catch - 0.02)) { p.hand0 = -1; p.cuff0 = 0; }
+        if (!(O2 > S.stretch - 0.06 && O2 < S.dip + 0.06) && !(O2 > S.push + 0.3 && O2 < S.down + 0.25) && !(O2 > S.leap + 0.12 && O2 < S.catch - 0.02)) { p.hand0 = -1; p.cuff0 = 0; }
       }
       p.born = PAL ? 1 : born; p.spray = t < O.burst ? 0 : Math.min(1.4, (t - O.burst) * 3.2);
       // (the heap shivers more and more until he comes out, then sinks away; the stone rocks, cracks, a sprout grows from it
