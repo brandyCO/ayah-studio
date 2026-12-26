@@ -55,21 +55,21 @@ const STANCE: Stance<SuitPose> = { deg: DEG, pose: {
 
 /** Beat 1, fanning: weight over her near foot, leaning in to the burner, fanning with an open hand, the other on her hip;
  *  pleased with herself. The smoke has already turned away behind her head. */
-const FAN: Pose = { hemL: 0, hemR: 1, w0: 0, w1: -30, s0: 0, s1: 0, a0: 176, b0: 64, u0: 40, f0: 32, a1: 18, b1: -16, u1: 40, f1: 34, roll: 9, bend: 4, bend2: 2, twist: 0, flare: 0, hy: -8, hr: 10, hp: 2,
+const FAN: Pose = { hemL: 0, hemR: 0, w0: 0, w1: -30, s0: 0, s1: 0, a0: 176, b0: 64, u0: 40, f0: 32, a1: 18, b1: -16, u1: 40, f1: 34, roll: 9, bend: 4, bend2: 2, twist: 0, flare: 0, hy: -8, hr: 10, hp: 2,
   heel0: 34, heel1: 0, x0: -6, x1: 0, y0: 0, y1: 0, px: 28, py: 4, tall: 1 };
 /** Beat 2, the tap: the smoke touches her far shoulder first; she answers late, body still leaning to the burner, head
  *  whipped round over her shoulder, the hand jumping up open, the far foot off the floor. */
-const SPOT: Pose = { hemR: 0, hemL: 0, w0: -40, w1: -30, s0: 7, s1: 7, a0: 205, b0: 215, u0: 36, f0: 30, a1: 14, b1: -36, u1: 36, f1: 30, roll: 6, bend: -2, bend2: -4, twist: -6, flare: 0.35, hy: -40, hr: -12, hp: -6,
-  heel0: 44, heel1: 36, x0: -12, x1: 4, y0: -14, y1: 0, px: 14, py: -16, tall: 1.04 };
+const SPOT: Pose = { hemR: 0, hemL: 0, w0: 20, w1: 0, s0: 7, s1: 7, a0: 232, b0: -78, u0: 36, f0: 30, a1: 6, b1: 44, u1: 30, f1: 26, roll: -14, bend: 16, bend2: 10, twist: -6, flare: 0.15, hy: -40, hr: -12, hp: -6,
+  heel0: 0, heel1: 30, x0: -34, x1: 22, y0: 0, y1: 0, px: -8, py: 26, tall: 0.9};
 /** Beat 4, the sigh: it plays ahead of her over the burner; she sags onto her far foot, arms hanging, the near toe resting. */
-const SIGH: Pose = { hemR: 0, w0: -20, w1: 20, s0: -5, s1: -5, a0: 128, b0: 168, u0: 30, f0: 26, a1: 52, b1: 12, u1: 30, f1: 26, roll: -2, bend: 16, bend2: 10, twist: 32, flare: 0, hemL: 1, hy: 6, hr: -16, hp: 22, brow: -1, faceY: 1,
-  heel0: 0, heel1: 44, x0: 0, x1: 12, y0: 0, y1: 0, px: -26, py: 8, tall: 0.96 };
+const SIGH: Pose = { hemR: 0, w0: 0, w1: 0, s0: 8, s1: 8, a0: 118, b0: 112, u0: 30, f0: 26, a1: 48, b1: 36, u1: 30, f1: 26, roll: 10, bend: 18, bend2: 10, twist: 10, flare: 0, hemL: 0, hy: 8, hr: 10, hp: 30, brow: -1, faceY: 1,
+  heel0: 0, heel1: 0, x0: -4, x1: 6, y0: 0, y1: 0, px: 18, py: 14, tall: 0.92};
 /** Turning after the smoke: the widest picture. Mid-turn, the dress a bell, one arm up and caught in the shawl, the other
  *  wound across her, a foot off the floor under the hem. */
-const SPIN: Pose = { hemR: 0, w0: 0, w1: 0, s0: 0, s1: 0, a0: 146, b0: 152, u0: 40, f0: 34, a1: -8, b1: -22, u1: 40, f1: 34, roll: -3, bend: -6, bend2: -4, twist: 8, flare: 1, hemL: 1, hy: -26, hr: -12, hp: 6,
+const SPIN: Pose = { hemR: 0, w0: 0, w1: 0, s0: 0, s1: 0, a0: 176, b0: -176, u0: 40, f0: 34, a1: 160, b1: 176, u1: 36, f1: 30, roll: -16, bend: -6, bend2: -4, twist: 8, flare: 0.8, hemL: 0, hy: -26, hr: -12, hp: 6,
   heel0: 18, heel1: 50, x1: 26, y1: -26, x0: -10, px: 4, py: -2 };
 /** The shop card: shoulders up, elbows in, on her toes, eyes sideways on the smoke round her, a held-back smile. */
-const CARD: Pose = { hemR: 0, hemL: 0, w0: -42, w1: 28, s0: 2, s1: 2, a0: 110, b0: 328, u0: 34, f0: 26, a1: 86, b1: -170, u1: 34, f1: 26, heel0: 22, heel1: 22, py: -4, tall: 1.03, hy: 5, hr: -12, hp: -4, roll: 0, flare: 0, bend: 0, bend2: 0, twist: 0, x0: 0, x1: 0, y0: 0, y1: 0, px: 0 };
+const CARD: Pose = { hemR: 0, hemL: 0, w0: -42, w1: 28, s0: 2, s1: 2, a0: 110, b0: -32, u0: 34, f0: 26, a1: 86, b1: -170, u1: 34, f1: 26, heel0: 22, heel1: 22, py: -4, tall: 1.03, hy: 5, hr: -12, hp: -4, roll: 0, flare: 0, bend: 0, bend2: 0, twist: 0, x0: 0, x1: 0, y0: 0, y1: 0, px: 0 };
 
 /** A bell sleeve's end for the turn: widens toward the wrist, the lower side hangs, two folds, a gold edge. On `fore{i}`. */
 function bellSleeve(k: { F: Frame }, i: 0 | 1, name: string, when: object): Piece {
@@ -363,7 +363,7 @@ export const somali6: Costume = {
       card: { xp: 'happy', gaze: [1, 0.5], act: { mouth: 'smile', low: [0.45, 0.45], lids: { l: [0.18, 0.18], r: [0.18, 0.18], arch: 0.6 }, smooth: true } },
     },
     mood: [[0, 'warm'], [T.fan, 'fan'], [T.spot, 'spot'], [T.spin, 'spin'], [T.sigh, 'sigh'], [T.card, 'card'], [T.squeeze, 'squeeze'], [T.settle, 'card'], [T.giggle, 'giggle'], [T.back, 'warm']],
-    hands: [[[0, 'flat'], [T.fan, 'hip'], [T.spot, 'flat'], [T.spin, 'flat'], [T.sigh, 'open'], [T.card, 'fist'], [T.back, 'flat']], [[0, 'flat'], [T.fan, 'flat'], [T.spot, 'flat'], [T.spin, 'flat'], [T.sigh, 'open'], [T.card, 'flat'], [T.back, 'flat']]],
+    hands: [[[0, 'flat'], [T.fan, 'hip'], [T.spot, 'flat'], [T.spin, 'flat'], [T.sigh, 'loose'], [T.card, 'fist'], [T.back, 'flat']], [[0, 'flat'], [T.fan, 'flat'], [T.spot, 'open'], [T.spin, 'flat'], [T.sigh, 'loose'], [T.card, 'flat'], [T.back, 'flat']]],
     play({ t, C }) {
       // (every change of pose carries her weight across: the foot that leaves the floor lifts on the way)
       beats.forEach((b, k) => { const u = (t - b.at) / (b.in * 1.1); if (u > 0 && u < 1) { const i = (k % 2) as 0 | 1, l = Math.sin(Math.PI * u); C[`y${i}`] -= l * 12; C[`heel${i}`] += l * 16; } });
