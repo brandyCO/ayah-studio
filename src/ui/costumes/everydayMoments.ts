@@ -1,7 +1,10 @@
 // Every moment as a small story the person acts, each its own (docs/moments.md). A moment is one move of 0.5 to 1.5 s:
 // strong poses joined by short changes, the face changing with the pose, what hangs following late. Nothing waits on it.
 import type { DayFace, DayRig, HandShape } from './everydayRig';
-import { DayMover, restPose, type Flight, type Moment, type Pose } from './everydayAct';
+import { DayMover, restPose, type Flight, type Lamp, type Moment, type Pose } from './everydayAct';
+import { stamp } from './dayProps';
+import { View } from '../costume3d';
+import type { Pic } from '../rig/mesh';
 import type { Beat, Feel } from '../rig/act';
 import type { Xp } from './common';
 import type { V3 } from '../rig/skeleton';
@@ -1786,4 +1789,135 @@ function promiseWith(R: DayRig, aim: Aim): Moment {
   return { len, beats, faces, mood, hands, lamps, top, farTop, ground: [[0, 1]], ticks: kind === 'careful' ? [0.9, tap, land, blink] : [0.9, land, blink], hem: 0.45, drape: 0.85 };
 }
 
-export const MOMENTS: Record<string, (R: DayRig) => Moment> = { rest, five, ten, right, right2: rightV2, wrong, wrong2: wrongV2, complete, complete3: completeV3, flawless, flawless3: flawlessV3, kept, kept5: keptV5b, kept4: keptV4, fire7, fire7v2: fire7V2, promise };
+// ---------------------------------------------------------------------------------------------------------------------------
+// Lesson complete as a little film (Marwan 2026-12-26: the Kurdish man's acting and finish on our own man; about 2 s): he
+// jumps onto the lesson stamp, lands on its knob with a THUMP (gritted, eyes squeezed, the stamp squashed flat, dust), the
+// stamp springs him off laughing and tumbles aside, and he lands by the gold seal it printed, a hand open towards it, grinning
+// at you. The stamp, the seal, the dust and the lines are props on bones of their own (`pic`), so a phone plays them too.
+
+/** A body thrown from (x0, y0) to (x1, y1) in `T` seconds under gravity (picture units, y down): where it is `u` s after. */
+const arc = (x0: number, y0: number, x1: number, y1: number, T: number, g = 2600) => {
+  const vy = (y1 - y0 - 0.5 * g * T * T) / T;
+  return (u: number) => ({ x: x0 + ((x1 - x0) * u) / T, y: y0 + vy * u + 0.5 * g * u * u, vy: vy + g * u });
+};
+/** `track` held at its first and last keys (no running on past them). */
+const held = (keys: [number, number][]) => { const f = track(keys), a = keys[0][0], z = keys[keys.length - 1][0]; return (t: number) => f(Math.max(a, Math.min(z, t))); };
+const clamp01 = (u: number) => Math.max(0, Math.min(1, u)), ease = (u: number) => { const q = clamp01(u); return q * q * (3 - 2 * q); };
+/** The gold seal the stamp prints, lying on the floor (a wavy rim, a ring, the white check), about its middle. */
+function sealArt(r: number): Pic {
+  const ry = r * 0.42, n = 18, rim = Array.from({ length: n * 2 }, (_, i) => { const a = (i / (n * 2)) * Math.PI * 2, q = i % 2 ? 0.9 : 1; return `${(Math.cos(a) * r * q).toFixed(1)},${(Math.sin(a) * ry * q).toFixed(1)}`; }).join(' ');
+  const tick = `M${-r * 0.42},${0}L${-r * 0.1},${ry * 0.38}L${r * 0.46},${-ry * 0.42}`;
+  return { svg: `<ellipse cx="0" cy="${ry * 0.28}" rx="${r * 1.02}" ry="${ry * 1.05}" fill="#16243F" fill-opacity=".12"/><polygon points="${rim}" fill="#FFC83D" stroke="#6A3410" stroke-width="2.4" stroke-linejoin="round"/><ellipse cx="0" cy="0" rx="${r * 0.74}" ry="${ry * 0.74}" fill="#FFD966" stroke="#E29A30" stroke-width="2"/><ellipse cx="${-r * 0.22}" cy="${-ry * 0.3}" rx="${r * 0.32}" ry="${ry * 0.22}" fill="#FFF1A8" fill-opacity=".8"/><path d="${tick}" fill="none" stroke="#FFFFFF" stroke-width="${r * 0.17}" stroke-linecap="round" stroke-linejoin="round"/><path d="${tick}" fill="none" stroke="#B0601A" stroke-opacity=".35" stroke-width="1.4" transform="translate(0 1.6)"/>`, box: [-r - 4, -ry - 4, r * 2 + 8, ry * 2 + 10] };
+}
+/** A soft dust puff (three round clouds on a flat base), about the middle of its base. */
+function puffArt(r: number): Pic {
+  const c = [[-0.6, -0.35, 0.55], [0, -0.62, 0.72], [0.6, -0.35, 0.55]].map(([a, b, q]) => `<circle cx="${a * r}" cy="${b * r}" r="${q * r}"/>`).join('');
+  return { svg: `<g fill="#FBFCFF" stroke="#B9C2D8" stroke-width="2.2">${c}</g><g fill="#FBFCFF">${c}</g><path d="M${-r * 1.05},${-r * 0.05}H${r * 1.05}" stroke="#FBFCFF" stroke-width="${r * 0.5}" stroke-linecap="round"/><path d="M${-r * 0.2},${-r * 0.9}a${r * 0.3},${r * 0.22} 0 0 1 ${r * 0.42},${-r * 0.04}" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>`, box: [-r * 1.4, -r * 1.45, r * 2.8, r * 1.75] };
+}
+/** An impact line: a short tapered stroke pointing up from its foot (turned to point out). */
+function lineArt(l: number, w: number): Pic {
+  return { svg: `<path d="M${-w / 2},0L0,${-l}L${w / 2},0Z" fill="#8A93AE" stroke="#8A93AE" stroke-width="2" stroke-linejoin="round"/>`, box: [-w - 2, -l - 3, w * 2 + 4, l + 5] };
+}
+/** A small four-pointed glint (white core, gold rim). */
+function glintArt(s: number): Pic {
+  const p = `M0,${-s}Q${s * 0.16},${-s * 0.16} ${s},0Q${s * 0.16},${s * 0.16} 0,${s}Q${-s * 0.16},${s * 0.16} ${-s},0Q${-s * 0.16},${-s * 0.16} 0,${-s}Z`;
+  return { svg: `<path d="${p}" fill="#FFF6C8" stroke="#E2A325" stroke-width="2" stroke-linejoin="round"/>`, box: [-s - 3, -s - 3, s * 2 + 6, s * 2 + 6] };
+}
+/** A soft round shadow on the floor. */
+const shadeArt = (rx: number, ry: number, op: number): Pic => ({ svg: `<ellipse cx="0" cy="0" rx="${rx}" ry="${ry}" fill="#16243F" fill-opacity="${op}"/>`, box: [-rx - 1, -ry - 1, rx * 2 + 2, ry * 2 + 2] });
+
+function completeFilm(R: DayRig): Moment {
+  const S = sides(R), fc = S.face, k = R.k, G = R.rest.ground, cx = R.rest.pelvis[0];
+  const both = (a: number, bb: number, o: { w?: number; s?: number; u?: number; f?: number } = {}): Pose => ({ ...armTo(S, 0, a, bb, o), ...armTo(S, 1, a, bb, o) });
+  // ---- the stage: the stamp a little ahead of him (a third of his height), where he lands at the end
+  const KS = 0.32 * k, SH = 250 * KS, PAD = 85 * KS, SX = cx + 140 * fc, LX = 30 * fc, feetMid = (R.rest.ankle[0][0] + R.rest.ankle[1][0]) / 2;
+  const ON = SX - feetMid; // (how far the body goes to stand with both feet on the knob)
+  // ---- the clock (seconds)
+  const T1 = 0.17, T2 = 0.56, T3 = 0.74, T4 = 1.24, LEN = 2.3;
+  // the stamp's squash under him and its spring back (its height ×sy; its width the other way, keeping its bulk)
+  const sy = held([[0, 1], [T2 - 0.005, 1], [T2 + 0.05, 0.68], [T2 + 0.12, 0.72], [T3 - 0.01, 0.8], [T3 + 0.05, 1.2], [T3 + 0.12, 0.94], [T3 + 0.2, 1.02], [T3 + 0.3, 1]]);
+  const top = (t: number) => -SH * sy(t); // (the knob's top, from the floor)
+  const hop1 = arc(0, 0, ON, -SH, T2 - T1), hop2 = arc(ON, top(T3), LX, 0, T4 - T3);
+  const flight = (t: number): Flight => {
+    if (t < T1) return { x: 0, y: 0, spin: 0, press: 0 };
+    if (t < T2) { const p = hop1(t - T1), u = (t - T1) / (T2 - T1); return { x: p.x, y: p.y, spin: 7 * fc * Math.sin(Math.PI * u), press: -Math.min(0.06, (Math.abs(p.vy) / 900) * 0.06) }; }
+    if (t < T3) return { x: ON, y: top(t), spin: 0, press: 0 };
+    if (t < T4) { const p = hop2(t - T3), u = (t - T3) / (T4 - T3); return { x: p.x, y: p.y, spin: -15 * fc * Math.sin(Math.PI * Math.min(1, u * 1.15)), press: -Math.min(0.06, (Math.abs(p.vy) / 900) * 0.06) }; }
+    return { x: LX, y: 0, spin: 0, press: 0 };
+  };
+  // ---- his poses
+  const crouch: Pose = { py: 23 * k, bend: 16 * fc, bend2: 6 * fc, hp: 13, ...armTo(S, 0, 52, 40), ...armTo(S, 1, -54, -44), s0: -4, s1: -4 };
+  const launch: Pose = { py: -7 * k, tall: 1.06, bend: -3 * fc, bend2: -4 * fc, hp: -6, ...both(132, 166, { s: -10 }), ...armTo(S, 0, 116, 140), ...feet(R, S, -3, -3, 0, 0, 34, 34) };
+  const tuck: Pose = { py: 0, tall: 1, bend: 5 * fc, hp: 4, ...both(124, 160, { s: -8 }), ...armTo(S, 0, 112, 150), ...feet(R, S, 34, 30, 4, 2, 40, 40) };
+  const reachDown: Pose = { bend: 2 * fc, hp: 10, ...both(112, 150, { s: -4 }), ...feet(R, S, -2, -2, 12, -12, 18, 18) };
+  const thump: Pose = { py: 21 * k, tall: 0.97, bend: 7 * fc, bend2: 2 * fc, hp: 6, ...both(98, 84, { s: -7 }), ...feet(R, S, 0, 0, 12, -12, 0, 0) };
+  const recoil: Pose = { py: 18 * k, ...both(92, 70, { s: -4 }) };
+  const spring: Pose = { py: -9 * k, tall: 1.08, bend: -13 * fc, bend2: -8 * fc, hp: -15, ...both(154, 170, { s: -12, u: 1.04, f: 1.04 }), ...feet(R, S, -4, -4, 8, -8, 36, 36) };
+  const sail: Pose = { py: 0, tall: 1.02, bend: -10 * fc, bend2: -6 * fc, hp: -12, ...both(140, 158, { s: -9 }), ...feet(R, S, 22, 14, 2, -6, 36, 30) };
+  const brace: Pose = { bend: 3 * fc, bend2: 0, hp: 4, ...both(96, 110, { s: -3 }), ...feet(R, S, -2, -2, 0, 0, 16, 16) };
+  const landed: Pose = { py: 17 * k, tall: 0.98, bend: 7 * fc, bend2: 2 * fc, hp: 5, ...both(78, 64, { s: -6 }), ...feet(R, S, 0, 0, 0, 0, 0, 0) };
+  // (the weight onto the leg on the seal's side, the far hand on his hip, the near hand open towards the seal)
+  const hipHand = reach(R, S, 0, [R.rest.pelvis[0] - 47, R.rest.pelvis[1] - 27], true), showHand = reach(R, S, 1, [R.rest.pelvis[0] + 74, R.rest.pelvis[1] - 8]);
+  const present: Pose = { py: 0, tall: 1.012, bend: -2 * fc, hp: -3, hr: 5 * fc, ...onHip(R, S, fc, 0.8), ...armTo(S, 0, 80, 172, { w: 0 }), ...armTo(S, 1, showHand[0], showHand[1], { w: 16 }) };
+  const beats: Beat<Ch>[] = [
+    b(0, T1, crouch, 'soft'),
+    b(T1, 0.08, launch, 'snap'),
+    b(T1 + 0.1, 0.16, tuck, 'soft'),
+    b(T2 - 0.12, 0.1, reachDown, 'soft'),
+    b(T2, 0.05, thump, 'snap', { b0: 0.02, b1: 0.03, hp: 0.02 }),
+    b(T2 + 0.07, 0.08, recoil, 'soft'),
+    b(T3 - 0.02, 0.07, spring, 'snap'),
+    b(T3 + 0.12, 0.18, sail, 'soft'),
+    b(T4 - 0.13, 0.11, brace, 'soft'),
+    b(T4, 0.06, landed, 'snap', { b0: 0.02, b1: 0.03, hp: 0.02 }),
+    b(T4 + 0.1, 0.16, { py: 0, tall: 1, bend: 0, bend2: 0, hp: 0, ...both(56, 46) }, 'soft'),
+    b(T4 + 0.24, 0.22, present, 'pop', { [`b1`]: 0.04, w1: 0.06 } as Partial<Record<Ch, number>>),
+    // (and one more little pump of the fist: yes!)
+    b(T4 + 0.64, 0.1, { ...armTo(S, 0, 68, 148), py: 3 * k }, 'soft'), b(T4 + 0.74, 0.16, { ...armTo(S, 0, 82, 174), py: 0 }, 'pop'),
+    // (the face opens wide as he leaves the stamp, then settles to a grin)
+    b(T3 - 0.04, 0.08, { wide: 0.4, chin: 0.3, cheek: 0.35 }, 'pop'), b(T3 + 0.1, 0.2, { wide: 0, chin: 0, cheek: 0 }, 'soft'),
+    b(T4 + 0.3, 0.2, { cheek: 0.45, wide: 0.2 }, 'soft'), b(T4 + 0.74, 0.12, { cheek: 0.6 }, 'pop'), b(T4 + 0.9, 0.2, { cheek: 0.45 }, 'soft'),
+  ];
+  const squeeze = { l: [1, 1] as [number, number], r: [1, 1] as [number, number], arch: 0.5, shut: true };
+  const faces: DayFace[] = [
+    F(0, 'excited', { gaze: [0.85, 0.8], act: { mouth: 'grin' } }),
+    F(0, 'excited', { snap: true, gaze: [0.5, 0.95], act: { mouth: 'grin' } }),
+    F(0, 'excited', { snap: true, act: { mouth: 'grit', lids: squeeze, low: [0.7, 0.7] } }),
+    F(0, 'excited', { snap: true, gaze: [0.1, -0.6], act: { mouth: 'cheer', low: [0.35, 0.35] } }),
+    F(0, 'happy', { gaze: [0, 0.05], act: { mouth: 'grin', low: [0.3, 0.3] } }),
+  ];
+  const mood: [number, number][] = [[0, 0], [T1 + 0.06, 1], [T2, 2], [T3 + 0.01, 3], [T4 + 0.22, 4]];
+  const hands: Moment['hands'] = [
+    [[0, 'loose'], [0.08, 'fist'], [T2, 'open'], [T4 + 0.06, 'half'], [T4 + 0.26, 'fist']],
+    [[0, 'loose'], [0.08, 'fist'], [T2, 'open'], [T4 + 0.06, 'half'], [T4 + 0.26, 'open']],
+  ];
+  // ---- the props
+  const V = new View(R.view.deg), still = { turn: 0, grow: 1, glow: 0, flare: 0 };
+  const stampArt = (): Pic => ({ svg: stamp(V, [0, 0, 0], KS), box: [-PAD - 8, -SH - 10, PAD * 2 + 16, SH + 14] });
+  // the stamp's fall: kicked by the spring, it tips over its far edge onto its side, a little hop as it goes, one bounce
+  const tip = held([[0, 0], [T3 + 0.04, 0], [T3 + 0.2, 34], [T3 + 0.34, 92], [T3 + 0.42, 82], [T3 + 0.52, 90]]), lift = held([[0, 0], [T3 + 0.04, 0], [T3 + 0.16, 16], [T3 + 0.32, 0]]), slide = held([[0, 0], [T3 + 0.04, 0], [T3 + 0.34, 26], [T3 + 0.6, 30]]);
+  const stampAt = (t: number) => {
+    const th = tip(t) * fc, r = th * (Math.PI / 180), cxp = SX + fc * (PAD + slide(t)), dx = -fc * PAD;
+    // (turned about its far bottom corner)
+    return { ...still, x: cxp + dx * Math.cos(r), y: G + dx * Math.sin(r) - lift(t), turn: th, sx: 1 + (1 - sy(t)) * 0.75, sy: sy(t) };
+  };
+  const hx = (t: number) => cx + flight(t).x, hh = (t: number) => -flight(t).y;
+  const lamps: Lamp[] = [
+    // his own shadow on the floor (the floor's own stays where he stood): smaller and paler the higher he is
+    { size: 1, front: 0, reach: 0, kind: 'pic', art: () => shadeArt(70 * k, 9 * k, 0.13), at: (t) => ({ ...still, x: hx(t), y: G, grow: 1 - Math.min(0.45, hh(t) / 360), fade: 1 - Math.min(0.55, hh(t) / 300) }) },
+    // the stamp's shadow, staying on the floor
+    { size: 1, front: 0, reach: 0, kind: 'pic', art: () => shadeArt(PAD * 1.25, 7 * k, 0.16), at: (t) => { const s = stampAt(t); return { ...still, x: s.x + fc * 0.5 * PAD * Math.sin((tip(t) * Math.PI) / 180), y: G, sx: s.sx * (1 + 0.5 * Math.sin((tip(t) * Math.PI) / 180)), fade: 1 - Math.min(0.6, lift(t) / 30) }; } },
+    // the seal it printed, shown as the stamp lifts off it: it pops up out of the floor
+    { size: 1, front: 0, reach: 0, kind: 'pic', art: () => sealArt(31 * k), at: (t) => { const u = (t - T3 - 0.1) / 0.24; return { ...still, x: SX, y: G, grow: u <= 0 ? 0.001 : popIn(Math.min(1, u)), fade: clamp01(u * 3) }; } },
+    { size: 1, front: 0, reach: 0, kind: 'pic', art: stampArt, at: stampAt },
+    // dust at the THUMP: left, right and in front, puffing out and fading
+    ...([[-1, 0.9, 0], [1, 0.9, 0.02], [0, 0.75, 0.04]] as [number, number, number][]).map(([d, s, dl]): Lamp => ({ size: 1, front: 1, reach: 0, kind: 'pic', art: () => puffArt(23 * k * s), at: (t) => { const u = (t - T2 - dl) / 0.42; return { ...still, x: SX + d * (PAD + 10 + 34 * ease(u)), y: G + 3 + (d ? 0 : 6) - 6 * ease(u), grow: u <= 0 ? 0.001 : 0.35 + 0.8 * (1 - (1 - clamp01(u)) ** 3), fade: u <= 0 ? 0 : u < 0.55 ? 1 : 1 - (u - 0.55) / 0.45 }; } })),
+    // impact lines at the stamp's base, out and up on both sides
+    ...([[-1, -52], [-1, -76], [1, 52], [1, 76]] as [number, number][]).map(([d, a], j): Lamp => ({ size: 1, front: 1, reach: 0, kind: 'pic', art: () => lineArt(28 * k, 8 * k), at: (t) => { const u = (t - T2) / 0.2; const r = (a * Math.PI) / 180, o = PAD + 16 + 22 * ease(u); return { ...still, x: SX + d * 0 + Math.sin(r) * o, y: G - 10 - Math.cos(r) * o * 0.55 - (j % 2) * 6, turn: a, grow: u <= 0 ? 0.001 : 0.6 + 0.5 * ease(u), fade: u <= 0 || u >= 1 ? 0 : 1 - u * u }; } })),
+    // glints on the seal: as it pops up, and again as he shows it
+    ...([[T3 + 0.3, -0.55, -6, 7], [T4 + 0.42, 0.5, -10, 9]] as [number, number, number, number][]).map(([t0, dx, dy, s]): Lamp => ({ size: 1, front: 1, reach: 0, kind: 'pic', art: () => glintArt(s * k), at: (t) => { const u = (t - t0) / 0.36; return { ...still, x: SX + dx * 31 * k, y: G + dy * k, turn: 40 * u, grow: u <= 0 || u >= 1 ? 0.001 : Math.sin(Math.PI * u), fade: u <= 0 || u >= 1 ? 0 : 1 }; } })),
+  ];
+  return { len: LEN, beats, flight, faces, mood, hands, top: [[0, 0], [T1, 1], [T2 - 0.08, 0], [T3, 1], [T4 - 0.1, 0]], ground: [[0, 0]], ticks: [T1, T2, T4], lamps, hem: 1 };
+}
+
+export const MOMENTS: Record<string, (R: DayRig) => Moment> = { rest, complete4: completeFilm, five, ten, right, right2: rightV2, wrong, wrong2: wrongV2, complete, complete3: completeV3, flawless, flawless3: flawlessV3, kept, kept5: keptV5b, kept4: keptV4, fire7, fire7v2: fire7V2, promise };

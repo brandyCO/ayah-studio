@@ -9,10 +9,12 @@ import type { Fig } from './common';
 
 export interface DayActing {
   /** Wide open for joy, open in alarm, turned down; or on its way to one of these. */
-  mouth?: 'cheer' | 'gasp' | 'part' | 'oh' | 'worry' | 'sob' | 'laugh' | 'calm';
+  mouth?: 'cheer' | 'gasp' | 'part' | 'oh' | 'worry' | 'sob' | 'laugh' | 'calm' | 'grit' | 'grin';
   /** How far each upper lid is down, at the nose and at the outer corner (0 open, 1 shut), and how much its line is arched;
    *  `shut`: there it closes. */
   lids?: { l: [number, number]; r: [number, number]; arch?: number; shut?: boolean };
+  /** How far the cheeks push each lower lid up (0..1): the kit's finish only (a laugh that reaches the eyes, a hard squint). */
+  low?: [number, number];
 }
 const HAIR = '#3A2A22', LASH = '#22160F', D = Math.PI / 180;
 
@@ -51,6 +53,7 @@ function mouthed(h: string, m?: DayActing['mouth']): string {
       return `M${L},${r(y)} Q${r(X)},${r(+y1 + 1)} ${R},${r(y)} Q${r(X)},${r(+y3 - 1)} ${L},${r(y)} Z`;
     });
   }
+  if (m === 'grit' || m === 'grin') return h; // (the kit's finish draws these: suitFace)
   if (m === 'sob') return h.replace(/M-6\.9,[\d.]+ Q5,[\d.]+ 16\.9,[\d.]+/g, 'M-8,45 Q-3,37.5 4,40.5 Q11,43.5 17,42');
   const [d, teeth, tongue] = ({
     cheer: ['M-13,32 Q5,31 26,27 Q27,52 8,53 Q-13,51 -13,32 Z', 11, [8, 53, 12, 7]], gasp: ['M-10,46 Q-12,31 5,29.5 Q24,28 22.5,45 Q20,52 6,52.5 Q-8,52.5 -10,46 Z', 8, [7, 54, 10.5, 6]],

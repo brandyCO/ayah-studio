@@ -10,7 +10,9 @@ import { HANDS as KIT_HANDS, between, handArt, type HandName, type Shape } from 
 import { acting, mouthAt } from './kit/build';
 import { FLAME, FLAME_LIGHT, GLASS_Y, LIGHT, flameGlowPic, flamePic, flashPic, glowPic, lanternPic, leafPic, sparkPic, starOutlinePic, windPic } from './lanternArt';
 import { COSTUME_KIT } from '../figure';
-import { ABAYA, ABAYA_ARM, CLOTH, DAY_REST, HEADC, HOOD, THOBE, THOBE_ARM, everyday, hijab, lighter, tone, type DayPose } from './everyday';
+import { ABAYA, ABAYA_ARM, CLOTH, DAY_REST, HEADC, HOOD, THOBE, THOBE_ARM, everyday, hijab, inked as inkTone, kufi, lighter, skinInk, tone, type DayPose } from './everyday';
+import { bareFace } from './kit/parts';
+import type { Acting } from './suitFace';
 import { bodyFit, cuffHand, headAt, headOf, sleeve, type Fig, type Limb, type Xp } from './common';
 import type { ChainSpec } from '../rig/chain';
 import { skin, type Part, type Pic, type Skin, type Strip, type Weights } from '../rig/mesh';
@@ -46,7 +48,7 @@ export interface DayDrawing { rig: DayRig; parts: Part[]; bones: string[]; rests
   /** A moment's lanterns as lights: the bone each hangs on, where its glass is as made, how far its light falls, its param. */
   lights: { bone: string; at: V3; reach: number; glow: string; /** The colour of its light (0..1 each). */ tint: [number, number, number] }[] }
 /** A lantern as drawn: its size (see ./everydayAct `Lamp`), in front of the person or behind, near or far. */
-export interface LampLook { size: number; front: 0 | 1 | 2; far?: boolean; reach: number; /** The glow's radius against the default (1). */ glowR?: number; /** A lantern (default), the streak flame, or what the wind carries by: a leaf, a line of air, a spark off the flame (no light unless it has a `reach`). */ kind?: 'lantern' | 'flame' | 'leaf' | 'wind' | 'spark' | 'outline'; /** A wind line that curls up at its head. */ curl?: boolean }
+export interface LampLook { size: number; front: 0 | 1 | 2; far?: boolean; reach: number; /** The glow's radius against the default (1). */ glowR?: number; /** A lantern (default), the streak flame, or what the wind carries by: a leaf, a line of air, a spark off the flame (no light unless it has a `reach`). */ kind?: 'lantern' | 'flame' | 'leaf' | 'wind' | 'spark' | 'outline' | 'pic'; /** A wind line that curls up at its head. */ curl?: boolean; /** A moment's own prop (`pic`): its drawing about its anchor (0, 0), which its bone places and squashes about (a stamp's foot). No light. */ art?: () => Pic }
 
 /** A person's skeleton: where everything is in their standing picture. */
 export function dayRig(f: Fig): DayRig {
@@ -109,9 +111,13 @@ export function onChain(pts: V3[], name: string, p: V3): Weights {
 }
 
 /** A sleeve as six even bands lit along one side (../rig/mesh lays them as wide as they should be). */
-function sleevePic(len: number, c: string, hi: string, sh: string, op: number, lit: number): Pic {
+function sleevePic(len: number, c: string, hi: string, sh: string, op: number, lit: number, ink?: string): Pic {
   const row = (y: number, h: number, col: string, x = '') => `<rect x="-24" y="${y}" width="${len + 40}" height="${h}" fill="${col}"${x}/>`;
-  return { svg: row(-16, 32, c) + row(lit > 0 ? -16 : 8, 8, hi) + row(lit > 0 ? 8 : -16, 8, sh, ` fill-opacity="${op}"`), box: [-22, -24, len + 34, 48] };
+  // (the kit's finish: a drawn line along both sides of the sleeve, as round every other part. The strip lays the picture's six rows as
+  //  nothing / light edge / itself / itself / shade / nothing, and the light and the shade rows run out to nothing where the sleeve turns
+  //  from the light: so the line sits at the inner edge of the two outer rows, just outside the sleeve, where it is always laid)
+  const edge = ink ? row(-18.6, 2.6, ink) + row(16, 2.6, ink) : '';
+  return { svg: row(-16, 32, c) + row(lit > 0 ? -16 : 8, 8, hi) + row(lit > 0 ? 8 : -16, 8, sh, ` fill-opacity="${op}"`) + edge, box: [-22, -24, len + 34, 48] };
 }
 
 /** The sleeve from a little past the elbow down, for a forearm laid over the head (his hand at his beard or chin): the upper
@@ -141,9 +147,11 @@ function hemBump(j: number, y0: number, low: number) {
 }
 
 /** This person on bones, drawn once. `faces`: every face the moments use, in the order of the param `mood`. */
+/** The kit's ink finish on every part (outline, lit cloth, the kit's face and hands). */
+export let INK = false; export const setInk = (on: boolean) => { INK = on; };
 export async function dayDrawing(f: Fig, faces: DayFace[], hands: [HandStep[], HandStep[]] = [[['loose', 'loose', 0]], [['loose', 'loose', 0]]], lamps: LampLook[] = []): Promise<DayDrawing> {
   const R = dayRig(f), { view: v, rest, k, kid } = R, robed = f.body % 2 === 1, st = DAY_REST[R.who], wrap = bodyFit(f).wrap;
-  const pose: DayPose = { ...st.pose, rig: {} }; everyday(f, st.deg, pose); const body = pose.rig!;
+  const pose: DayPose = { ...st.pose, rig: {}, ink: INK }; everyday(f, st.deg, pose); const body = pose.rig!;
   const G = new View(0), made = new Map<string, Pic | null>(), pic = async (key: string, svg: string | undefined, kidFit = true) => made.set(key, await inked(svg ? (kidFit ? wrap(svg) : svg) : ''));
   for (const key in body) if (!['well', 'face', 'gloom', 'hood'].includes(key)) await pic(key, body[key]);
   type Opt = Omit<Parameters<typeof skin>[4], 'cols' | 'rows'> & { cell?: number };
@@ -177,6 +185,7 @@ export async function dayDrawing(f: Fig, faces: DayFace[], hands: [HandStep[], H
       if (l.reach > 0) lights.push({ bone: `lamp${i}`, at: [0, ring[1], 0], reach: l.reach * k, glow: `glow${i}`, tint: LIGHT.tint });
       return;
     }
+    if (l.kind === 'pic' && l.art) { const a = l.art(); lampParts[l.front].push(one(`lamp${i}`, { svg: `<g transform="translate(0 ${ring[1]})">${a.svg}</g>`, box: [a.box[0], a.box[1] + ring[1], a.box[2], a.box[3]] }, `lamp${i}`)); return; }
     if (l.kind === 'outline') { lampParts[l.front].push(one(`lamp${i}`, starOutlinePic(`l${i}`, [0, ring[1]], U, true), `lamp${i}`, { by: 'night', is: 1 }), one(`lamp${i}day`, starOutlinePic(`l${i}`, [0, ring[1]], U, false), `lamp${i}`, { by: 'night', is: 0 })); return; }
     if (l.kind === 'wind') { lampParts[l.front].push(one(`lamp${i}`, windPic(`l${i}`, [0, ring[1]], U, !!l.curl, true), `lamp${i}`, { by: 'night', is: 1 }), one(`lamp${i}day`, windPic(`l${i}`, [0, ring[1]], U, !!l.curl, false), `lamp${i}`, { by: 'night', is: 0 })); return; }
     lampParts[l.front].push(fl ? one(`halo${i}`, flameGlowPic(`l${i}`, [0, glass[1]], 40 * U), `halo${i}`, { by: 'night', is: 1 }) : one(`halo${i}`, glowPic(`l${i}`, [0, glass[1]], 46 * U * (l.glowR ?? 1), l.far), `halo${i}`, { by: 'night', is: 1 }),
@@ -188,12 +197,12 @@ export async function dayDrawing(f: Fig, faces: DayFace[], hands: [HandStep[], H
   parts.push(floor('floor', 'floor', R.rests.floor, 74 * k, 9 * k, 0.12), floor('sole0', 'sole0', R.rests.sole0, 28 * k, 5.5 * k, 0.22), floor('sole1', 'sole1', R.rests.sole1, 28 * k, 5.5 * k, 0.22));
 
   // ---- arms: the sleeve as a strip on its line of joints, the cuff on the forearm, the hand on its bone in every shape
-  const T = tone(CLOTH[f.outC] ?? CLOTH[robed ? 8 : 0]), white = T.c === '#FFFFFF', hi = white ? '#FFFFFF' : lighter(T, 0.32), band = robed ? lighter({ ...T, c: T.sh }, 0.25) : T.c;
+  const T0 = tone(CLOTH[f.outC] ?? CLOTH[robed ? 8 : 0]), T = INK ? inkTone(T0) : T0, white = T.c === '#FFFFFF', hi = white ? '#FFFFFF' : lighter(T, 0.32), band = robed ? lighter({ ...T, c: T.sh }, 0.25) : T.c;
   const W3 = (robed ? ABAYA_ARM : THOBE_ARM).map((w) => w * k) as [number, number, number], arms = st.pose.arms!;
   const armParts = await Promise.all([0, 1].map(async (i) => {
     const d = i ? 1 : -1, L = arms[i], s = sleeve(v, d, L, T, { w: robed ? ABAYA_ARM : THOBE_ARM, hand: robed ? 16 : 17 }), [S0, E, Wr] = rest.arms[i], U = ln(S0, E), V = ln(E, Wr);
     const wide = (u: number) => (u < 0 ? W3[0] * Math.sqrt(Math.max(0, 1 - (u / W3[0]) ** 2)) : u < U ? mix(W3[0], W3[1], u / U) : mix(W3[1], W3[2], Math.min(1, (u - U) / V)));
-    const lit = sleevePic(U + V, T.c, hi, T.sh, T.op, 1), dark = sleevePic(U + V, T.c, hi, T.sh, T.op, -1), cols = Math.round((U + V + 34) / 2.2);
+    const lit = sleevePic(U + V, T.c, hi, T.sh, T.op, 1, INK ? T.ink : undefined), dark = sleevePic(U + V, T.c, hi, T.sh, T.op, -1, INK ? T.ink : undefined), cols = Math.round((U + V + 34) / 2.2);
     const strip = (name: string, when?: Strip['when'], fore = false): Strip => ({ kind: 'strip', name, pic: fore ? foreOnly(lit, U, V, i, 1) : lit, line: `arm${i}`, at: [0, U, U + V], round: 0.42, cols, rows: 6, other: fore ? foreOnly(dark, U, V, i, -1) : dark, wide: Float32Array.from({ length: cols + 1 }, (_, q) => wide(lit.box[0] + (lit.box[2] * q) / cols)), band: [2.1 * k, 7.6 * k], when });
     // (the cuff and the hand at the wrist, as cuffHand draws them; each hand shape its own picture)
     await pic(`cuff${i}`, cuffOnly(v, s, robed, T, band, white));
@@ -241,7 +250,9 @@ export async function dayDrawing(f: Fig, faces: DayFace[], hands: [HandStep[], H
     } else {
       for (const [j, q0] of faces.entries()) if (q0.head === s) {
         const q = settled(q0);
-        await pic(`face${j}`, dayFace(headOf(f, hv.deg, q.xp, { gaze: q.gaze, look: q.lid === undefined && !q.smile ? undefined : { lid: q.lid, smile: q.smile } }), f, hv.deg, q.act), false);
+        // (the kit's finish: the face lit and inked as the suits' (suitFace), his kufi on it in the round)
+        const inkFace = () => bareFace(f.head === 1 ? { ...f, head: 0, hair: 0 } : f, hv, { xp: q.xp, gaze: q.gaze, lid: q.lid, act: (q.act ? { ...q.act, mouth: q.act.mouth === 'laugh' ? 'cheer' : q.act.mouth === 'calm' ? 'smile' : q.act.mouth } : undefined) as Acting | undefined }) + (f.head === 1 ? kufi(hv, HEADC[f.headC] ?? HEADC[0]) : '');
+        await pic(`face${j}`, INK ? inkFace() : dayFace(headOf(f, hv.deg, q.xp, { gaze: q.gaze, look: q.lid === undefined && !q.smile ? undefined : { lid: q.lid, smile: q.smile } }), f, hv.deg, q.act), false);
         parts.push(...make(`face${j}`, back, { deep: headDeep, hold: head, morph, when: { by: 'mood', is: j }, cell: 10 }));
       }
     }
@@ -268,7 +279,7 @@ function cuffOnly(v: View, s: ReturnType<typeof sleeve>, robed: boolean, T: Retu
  *  another when `h` says so, so a hand never changes in one drawing. */
 function handOnly(f: Fig, d: number, s: ReturnType<typeof sleeve>, h: HandStep, k: number): string {
   const [ux, uy] = s.dir, wr = Math.atan2(uy, ux), side = (-d || 1) as -1 | 1, shape = (n: HandShape): Shape => (KIT_HANDS as Record<string, Shape>)[n] ?? KIT_HANDS.loose;
-  const S = h[2] ? between(shape(h[0]), shape(h[1]), h[2]) : shape(h[0]), art = handArt(S, [s.wrist[0] - ux * 6 * k, s.wrist[1] - uy * 6 * k], wr, f.skin, side, 0.94 * k);
+  const S = h[2] ? between(shape(h[0]), shape(h[1]), h[2]) : shape(h[0]), art = handArt(S, [s.wrist[0] - ux * 6 * k, s.wrist[1] - uy * 6 * k], wr, INK ? skinInk(f) : f.skin, side, 0.94 * k);
   return art.back + art.front;
 }
 void Egg; void fill; void cuffHand; void curve; void leaf; void rope; void soften; void mass;

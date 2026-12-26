@@ -28,7 +28,7 @@ export function stamp(v: View, foot: P3, k = 1, lift = 0): string {
   // (the check on the drum: a gold disc and a white tick, turned towards the viewer a little round to its lit side)
   const y = o[1] + 186 * k, th = facing(drum, y, v) - 18;
   const disc = drum.decal(th, y, oval(0, 0, 30 * k, 30 * k, 40), v), tick = drum.line([[th - 14, y + 1 * k], [th - 4, y + 11 * k], [th + 16, y - 11 * k]].map(([t, q]) => [t, q] as P2), v);
-  const mark = fill(disc, GOLD.c) + line(disc, GOLD.ink!, 2.2) + line(tick, '#FFFFFF', 7.5 * k, ' stroke-linecap="round" stroke-linejoin="round"');
+  const mark = fill(disc, GOLD.c) + line(disc, GOLD.ink!, 2.2) + line(tick, '#FFFFFF', 7.5 * k);
   const bands = line(drum.ring(() => o[1] + 146 * k, v), RED.hi!, 2.4, ' stroke-opacity=".7"') + line(drum.ring(() => o[1] + 224 * k, v), RED.sh, 2.2, ' stroke-opacity=".45"');
   return mass([pad.outline(v)], PAD, { dx: -5 * k, dy: -3 * k }) + part(drum, RED, 'wood', mark + bands) + part(collar, GOLD, 'metal') + part(neck, WOOD, 'wood') + part(knob, WOOD, 'wood');
 }

@@ -3,7 +3,7 @@
 // they stand in it, ?edge= the screen's bottom edge (units, a line is drawn), ?live=1 its own clock. __at(t) one frame,
 // __sheet(times, per), __time(n) the cost of a frame, __film / __pack for the phone.
 import { DEFAULT, normalize, setAnime, setClean, type Fig } from '../src/ui/figure';
-import { dayDrawing, dayRig } from '../src/ui/costumes/everydayRig';
+import { dayDrawing, dayRig, setInk } from '../src/ui/costumes/everydayRig';
 import { DayMover, planOf } from '../src/ui/costumes/everydayAct';
 import { MOMENTS } from '../src/ui/costumes/everydayMoments';
 import { lay, laid, see, shows } from '../src/ui/rig/mesh';
@@ -11,7 +11,7 @@ import { Player, record } from '../src/ui/rig/film';
 import { pack } from '../src/ui/rig/pack';
 import { Painter, texture } from '../src/ui/rig/webgl';
 import { LIGHT, lightAt } from '../src/ui/costumes/lanternArt';
-setAnime(true); setClean(false);
+setAnime(true); setClean(false); setInk(new URLSearchParams(location.search).get('ink') === '1');
 // (the same four as bench/everyday.ts)
 const WHO: Record<string, Partial<Fig>> = {
   man: { body: 0, skin: 2, beard: 1, head: 1, headC: 0, outfit: 0, outC: 0 },

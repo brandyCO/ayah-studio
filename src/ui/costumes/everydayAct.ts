@@ -8,7 +8,7 @@ import { FLAME, GLASS_Y } from './lanternArt';
 import { acted, since, type Beat, type Scene } from '../rig/act';
 import { Chain } from '../rig/chain';
 import { expR, mat, place, type Mat, type V3 } from '../rig/skeleton';
-import type { Moved, Params } from '../rig/mesh';
+import type { Moved, Params, Pic } from '../rig/mesh';
 
 const D = Math.PI / 180, soft = (t: number) => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); };
 const ang = (a: V3, b: V3) => Math.atan2(b[1] - a[1], b[0] - a[0]) / D, long = (a: V3, b: V3) => Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -56,7 +56,7 @@ export interface Moment {
  *  the person; `far`: small and behind, paler; `reach`: how far its light falls on the person (units). `at(t)`: where its ring
  *  is (picture units), its swing (degrees), its size as it comes (0..1), how bright it is (0..~1.6, also its light on the
  *  person: param `glow{i}`) and the flash of a touch (0..1). */
-export interface Lamp { size: number; front: 0 | 1 | 2; far?: boolean; reach: number; /** The glow's radius against the default (1): smaller where a lantern sits near the side of its box, so its glow fades out inside it. */ glowR?: number; /** A lantern (default; `at` places its ring), the streak flame (`at` places its base), or what the wind carries by (`at` places its middle; no light): a leaf, a line of air; or a spark thrown off the flame (its middle; no light). */ kind?: 'lantern' | 'flame' | 'leaf' | 'wind' | 'spark' | 'outline'; /** A wind line that curls up at its head. */ curl?: boolean; at: (t: number) => { x: number; y: number; turn: number; grow: number; glow: number; flare: number; /** Squash and stretch on top of `grow` (a flame's flicker). */ sx?: number; sy?: number; /** Opacity of its pieces (param `fade{i}`). */ fade?: number };
+export interface Lamp { size: number; front: 0 | 1 | 2; far?: boolean; reach: number; /** The glow's radius against the default (1): smaller where a lantern sits near the side of its box, so its glow fades out inside it. */ glowR?: number; /** A lantern (default; `at` places its ring), the streak flame (`at` places its base), or what the wind carries by (`at` places its middle; no light): a leaf, a line of air; or a spark thrown off the flame (its middle; no light). */ kind?: 'lantern' | 'flame' | 'leaf' | 'wind' | 'spark' | 'outline' | 'pic'; /** A wind line that curls up at its head. */ curl?: boolean; /** A prop's drawing (`pic`) about its anchor, which `at` places. */ art?: () => Pic; at: (t: number) => { x: number; y: number; turn: number; grow: number; glow: number; flare: number; /** Squash and stretch on top of `grow` (a flame's flicker). */ sx?: number; sy?: number; /** Opacity of its pieces (param `fade{i}`). */ fade?: number };
   /** Carried in the hands: drawn from `at`'s place towards where the hands are (their wrists, weighted by `hands`, moved by
    *  `dx`, `dy` picture units), by `w` (0..1). The hands land where the body takes them, so what they carry goes with them. */
   hold?: (t: number) => { hands: [number, number]; dx: number; dy: number; w: number } }
@@ -196,8 +196,9 @@ export class DayMover {
     const flying = !!this.m.flight, pr = C.press + F.press, sq = 1 - pr, sw = 1 + pr * 0.6, o0 = flying ? piv[1] : rest.ground;
     const pv = F.about === 'chest' ? flat(P.chest.subarray(9, 12) as unknown as V3) : piv; // (turned about this; squashed about the hips)
     const place2 = (q: V3): V3 => { const x = (q[0] - pv[0]) * sw, y = (q[1] - o0) * sq + o0 - pv[1]; return [pv[0] + x * cs - y * sn + F.x, pv[1] + x * sn + y * cs + F.y, q[2]]; };
-    const ROT = (m: Mat): Mat => { const o = new Float64Array(12), Sm = Array.from(m.subarray(0, 9), (x, j) => x * (j < 3 ? sw : j < 6 ? sq : 1)), Rm = mul(Rz, Sm); for (let j = 0; j < 9; j++) o[j] = Rm[j]; const q = place2([m[9], m[10], m[11]]); o[9] = q[0]; o[10] = q[1]; o[11] = q[2]; return o; };
-    for (const key in P) if (key !== 'floor' && !key.startsWith('sole')) P[key] = ROT(P[key]);
+    // (the skull is solid: the head goes where the squashed neck takes it, turned with the body, never squashed or stretched)
+    const ROT = (m: Mat, solid = false): Mat => { const o = new Float64Array(12), Sm = solid ? Array.from(m.subarray(0, 9)) : Array.from(m.subarray(0, 9), (x, j) => x * (j < 3 ? sw : j < 6 ? sq : 1)), Rm = mul(Rz, Sm); for (let j = 0; j < 9; j++) o[j] = Rm[j]; const q = place2([m[9], m[10], m[11]]); o[9] = q[0]; o[10] = q[1]; o[11] = q[2]; return o; };
+    for (const key in P) if (key !== 'floor' && !key.startsWith('sole')) P[key] = ROT(P[key], key === 'head');
     for (const l in lines) lines[l] = lines[l].map(place2);
     // ---- her hem riding up over a forearm raised in front of the hijab (layer 2 for her): the hand comes out from under the hem
     //      and the cloth rests on the forearm, so the sleeve shows whole from the cuff back to the hem, with no cut in the cloth
