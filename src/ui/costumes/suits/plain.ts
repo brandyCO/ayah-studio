@@ -57,7 +57,7 @@ const BEATS: Play['beats'] = [
   // (a nod with it, from the chest up: down, up, down, and his hand says it too)
   { at: NOD - 0.1, in: 0.12, feel: 'soft', to: { hp: -8, lean: 1, py: 0 } }, { at: NOD, in: 0.16, feel: 'soft', to: { ...R({ ...TH_AT, py: 6, lean: 13, turn: 20 }, { ...THUMB, at: [-88, -2, 30] }), hp: 25, hr: 9 } },
   { at: NOD + 0.18, in: 0.18, feel: 'soft', to: { ...R({ ...TH_AT, py: 2, lean: 6, turn: 16 }, { ...THUMB, at: [-85, -10, 22] }), hp: -3 } }, { at: NOD + 0.38, in: 0.16, feel: 'soft', to: { hp: 17, lean: 10, py: 4 } }, { at: NOD + 0.56, in: 0.3, feel: 'soft', to: { hp: 0, lean: 3, py: 1, hr: 6 } },
-  { at: UP - 0.06, in: 0.5, feel: 'soft', to: 'rest' },
+  { at: UP - 0.06, in: 0.5, feel: 'soft', to: 'rest' }, { at: UP + 0.46, in: 0.24, feel: 'soft', to: { hy: -9, hr: 3 } }, { at: UP + 0.88, in: 0.26, feel: 'soft', to: { hy: 0, hr: 0 } },
 ];
 export const plain: Costume = {
   id: 'plain', who: { body: 0, skin: 2, hair: 1, beard: 1 }, stance: STANCE, heads: [-32, 0], swaps: [-16], solid: true, real: body, own: Body3.own,
@@ -78,7 +78,7 @@ export const plain: Costume = {
     open: OPEN, loop: LOOP, base: { ...base, ...REST }, beats: BEATS, breaths: 3,
     // (each joint a little after the one above it: 1 to 2 drawings, as measured on the official clips)
     lag: { px: 0, py: 0, list: 0, tip: 0, lean: 0.02, side: 0.03, turn: 0.03, ...Object.fromEntries([0, 1].flatMap((i) => [['sg', 0.03], ['ax', 0.04], ['ay', 0.04], ['az', 0.04], ['el', 0.075], ['fr', 0.1], ['wf', 0.11], ['wd', 0.11], ['k#1', 0.13], ['k#2', 0.14], ['k#3', 0.15], ['k#4', 0.16], ['sp', 0.14], ['to', 0.14], ['tp', 0.14], ['tk', 0.15]].map(([k, v]) => [(k as string).includes('#') ? (k as string).replace('#', `${i}`) : `${k}${i}`, v as number]))) },
-    faces: { warm: { xp: 'happy', gaze: [0.1, 0] }, off: { xp: 'happy', gaze: [-0.5, 0] }, glad: { xp: 'laugh', gaze: [0, 0] }, set: { xp: 'happy', gaze: [0, -0.25] } }, mood: [[0, 'off'], [WALK.done - 0.8, 'warm'], [WALK.done + 0.1, 'warm/half'], [WALK.done + 0.13, 'warm/shut'], [WALK.done + 0.2, 'warm/half'], [WALK.done + 0.24, 'warm'], [HI + 0.1, 'glad'], [GO, 'set'], [LAND - 0.24, 'glad'], [NOD - 0.1, 'warm'], [NOD + 0.02, 'glad'], [NOD + 0.6, 'warm'], [UP + 0.2, 'warm/half'], [UP + 0.23, 'warm/shut'], [UP + 0.3, 'warm/half'], [UP + 0.34, 'warm']],
+    faces: { warm: { xp: 'happy', gaze: [0.1, 0] }, off: { xp: 'happy', gaze: [-0.5, 0] }, side: { xp: 'happy', gaze: [-0.45, 0.05] }, glad: { xp: 'laugh', gaze: [0, 0] }, set: { xp: 'happy', gaze: [0, -0.25] } }, mood: [[0, 'off'], [WALK.done - 0.8, 'warm'], [HI + 0.1, 'glad'], [GO, 'set'], [LAND - 0.24, 'glad'], [NOD - 0.1, 'warm'], [NOD + 0.02, 'glad'], [NOD + 0.6, 'warm'], [UP + 0.4, 'side'], [UP + 0.86, 'warm']],
     play({ t, C }) { if (t < OPEN) { const h = WALK.hips(t), k = soft((t - WALK.done) / 0.4); C.px = mix(h.x, C.px, k); C.pz = h.z; C.py += h.py; C.face += h.face; C.lean += 9 * h.go; C.tip += 5 * h.go; } },
     own: (n) => body.step(n),
   },

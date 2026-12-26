@@ -34,7 +34,7 @@ const along = (y: V3, front: V3) => { let z = plus(front, y, -dot(front, y)); if
 const within = (x: number, [lo, hi]: readonly [number, number], s = 6) => (x < lo + s ? lo + s - s * (1 - Math.exp((x - lo - s) / s)) : x > hi - s ? hi - s + s * (1 - Math.exp((hi - s - x) / s)) : x);
 const SIDE = [-1, 1] as const;
 /** The upper arm's turns are counted from here (out, down and forward), so no pose lies more than half a turn off. */
-const HOME = SIDE.map((s) => along(unit([s * 0.62, 0.66, 0.42]), [0, -0.3, 1]));
+const HOME = SIDE.map((s) => along(unit([s * 0.62, 0.66, 0.42]), [0, -0.3, 1])), /** An arm that hangs. */ HANG = SIDE.map((s) => along(unit([s * 0.05, 1, 0]), [0, 0, 1]));
 
 // ---------- the parts of one moment
 export interface Hold { /** What it lies on: his hips, his chest, his head, or the picture. */ on: 'hips' | 'ribs' | 'world'; at: V3; elbow: V3; palm: V3; fingers: V3 }
@@ -165,7 +165,7 @@ export class Body3 {
       const s = SIDE[i], e = (k: string) => C[`${k}${i}`], Rr = Array.from(T.ribs).slice(0, 9);
       // ---- the arm, from the chest out
       let r: V3 = [e('ax') * D, e('ay') * D, e('az') * D], U = mul(expR(r), HOME[i]), el = e('el'), fr = e('fr'), wf = e('wf'), wd = e('wd');
-      if (go) { const w = this.stride(t - 0.05) * (i ? -1 : 1), w2 = this.stride(t - 0.1) * (i ? -1 : 1); U = mul(RX((w * (w > 0 ? 34 : 30) - 3) * go), mul(RZ(-s * (11 * go + 22 * go * (1 - go))), U)); el = mix(el, 36 + 30 * Math.max(-0.7, w2), go); fr = mix(fr, 6, go * 0.85); wf = mix(wf, 2, go * 0.85); wd = mix(wd, 0, go * 0.85); } // (turning to us, both arms are carried outwards; walking, the palms look at his sides and the wrists are loose, whatever the pose at the end asks)
+      if (go) { const h = logR(mat(mul(U, back(HANG[i])), [0, 0, 0])), k = 1 - go, w = this.stride(t - 0.05) * (i ? -1 : 1), w2 = this.stride(t - 0.1) * (i ? -1 : 1); U = mul(expR([h[0] * k, h[1] * k, h[2] * k]), HANG[i]); U = mul(RX((w * (w > 0 ? 22 : 32) - 4) * go), mul(RZ(-s * (11 * go + 64 * go * (1 - go))), U)); el = mix(el, 24 + 20 * Math.max(-0.8, w2), go); fr = mix(fr, 6, go * 0.85); wf = mix(wf, 2, go * 0.85); wd = mix(wd, 0, go * 0.85); } // (walking, they hang from the shoulders and swing; turning to us, both arms are carried outwards; walking, the palms look at his sides and the wrists are loose, whatever the pose at the end asks)
       const hold = this.holds?.(t)[i], on = Math.max(0, Math.min(1, e('hold')));
       if (hold && on > 0.001) {
         const B = hold.on === 'world' ? null : hold.on === 'ribs' ? T.ribs : T.hips, RB = back(Rr), way = (q: V3): V3 => of(RB, B ? of(B, q) : q), a = solve(i, of(RB, less(B ? spot(B, hold.at) : hold.at, places.chest)), way(hold.elbow), way(hold.palm), way(hold.fingers), e('sg'));
