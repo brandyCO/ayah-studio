@@ -27,8 +27,28 @@ final class SuitPainter {
         for (Suit.Part p : s.parts) { float w = p.bw * px * 1.15f; want[p.pic] = Math.max(want[p.pic], w); if (p.other >= 0) want[p.other] = Math.max(want[p.other], w); }
         rimPaint = new Paint(plain); rimPaint.setColorFilter(new PorterDuffColorFilter(s.rimColour, PorterDuff.Mode.SRC_IN));
         for (int i = 0; i < tints.length; i++) { tints[i] = new Paint(plain); tints[i].setColorFilter(new PorterDuffColorFilter(s.flat[i], PorterDuff.Mode.SRC_IN)); }
-        for (int i = 0; i < s.parts.length; i++) { Suit.Part p = s.parts[i]; if (p.shade != null) shades[i] = tinted(p); else pic(p.pic); if (p.other >= 0) pic(p.other); }
+        // Every picture read now, a few at once (each its own WebP, decoded and handed to the graphics chip on its own): a
+        // moment's player with 121 pictures took 15-23 s to load one by one on the test emulator (QA run 504, 2026-12-26).
+        boolean[] asked = new boolean[pics.length];
+        java.util.ArrayList<java.util.concurrent.Callable<Void>> jobs = new java.util.ArrayList<>();
+        for (int i = 0; i < s.parts.length; i++) {
+            Suit.Part p = s.parts[i]; final int k = i;
+            if (p.shade != null) jobs.add(() -> { shades[k] = tinted(p); return null; });
+            else if (!asked[p.pic]) { asked[p.pic] = true; final int q = p.pic; jobs.add(() -> { pics[q] = read(q, chip); return null; }); }
+            if (p.other >= 0 && !asked[p.other]) { asked[p.other] = true; final int q = p.other; jobs.add(() -> { pics[q] = read(q, chip); return null; }); }
+        }
+        try {
+            for (java.util.concurrent.Future<Void> f : READ.invokeAll(jobs)) f.get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt(); recycle(); throw new IllegalStateException("costume pictures not read", e);
+        } catch (java.util.concurrent.ExecutionException e) {
+            recycle(); throw new IllegalStateException("costume pictures not read: " + e.getCause(), e.getCause());
+        }
     }
+    /** Up to three pictures read at once, never on the screen's thread or the one drawing it. */
+    private static final java.util.concurrent.ExecutorService READ = java.util.concurrent.Executors.newFixedThreadPool(
+        Math.max(1, Math.min(3, Runtime.getRuntime().availableProcessors() - 1)),
+        r -> { Thread t = new Thread(r, "suit-read"); t.setDaemon(true); return t; });
     /** What is seen in the opening only (him turning: a third of a costume's memory) is given back once that is over. Read again
      *  (in draw, one by one) only if the opening plays again: StageSuit never goes back to it (a held still is after the opening
      *  and plays on from there); a new showing of the costume is a new painter. */

@@ -13,6 +13,8 @@ export type { MomentKey };
 
 /** Each moment's frame in figure units (the maker's `VIEW`, the same for every look): its box keeps this shape. */
 export const MOMENT_VIEW: Record<MomentKey, [number, number]> = { complete4: [475, 464], day7orig: [670, 560] };
+/** How long each film's opening plays (ms) before its loop. */
+export const MOMENT_OPEN: Record<MomentKey, number> = { complete4: 2800, day7orig: 5200 };
 
 /** The width each moment is played at (CSS px): Lesson complete inside the end page's 20 px margins, Day 7 the screen's. */
 export const momentWidth = (key: MomentKey) => Math.min(innerWidth, 640) - (key === 'complete4' ? 40 : 0);
@@ -90,8 +92,8 @@ export async function readyMoment(key: MomentKey, w: number, h: number, ms = 0):
   const t0 = performance.now();
   const load = showSuit(path, { x: 0, y: 0, w, h }, { on: false }).then((s) => {
     const wall = Math.round(performance.now() - t0);
-    loads.push({ key, wall, phone: s?.info.ms ?? -1 }); if (loads.length > 6) loads.shift();
-    console.info(`[suit] ${key} ready in ${wall} ms (phone ${s?.info.ms ?? '-'} ms)`);
+    loads.push({ key, wall, phone: s?.info.ms ?? -1, steps: s?.info.steps ?? '', pics: s?.info.pics ?? 0 }); if (loads.length > 6) loads.shift();
+    console.info(`[suit] ${key} ready in ${wall} ms (phone ${s?.info.ms ?? '-'} ms: read/head/trial/pictures ${s?.info.steps ?? '-'}, ${s?.info.pics ?? '-'} pictures)`);
     if (!s) known.delete(key);
     return s;
   });
@@ -103,7 +105,7 @@ export async function readyMoment(key: MomentKey, w: number, h: number, ms = 0):
 }
 let last: SuitShown | null = null;
 /** The last few players made ready: how long each took, all told and on the phone's own thread (the app check reads it). */
-export const loads: { key: MomentKey; wall: number; phone: number }[] = [];
+export const loads: { key: MomentKey; wall: number; phone: number; steps: string; pics: number }[] = [];
 /** The last moment's own work per frame since the last ask (the app check reads it). */
 export const momentStat = () => last?.stat() ?? Promise.resolve({});
 

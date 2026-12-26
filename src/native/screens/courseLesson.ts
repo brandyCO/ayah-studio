@@ -24,13 +24,13 @@ import { CAST_FIG, castFor, type CastId } from '../../ui/courseCast';
 import { WHY } from '../../ui/courseReport';
 import { coachN, dk, lampInner, noteLamps, viewNodes, watchBlowOut } from './courseViews';
 import { toast } from '../../ui/dom';
-import { afterMoment, momentNow } from '../../quiet';
+import { afterMoment, holdMoment, momentsHeld, sheetNow } from '../../quiet';
 import { earnTarget, untilNext } from '../../ui/learnLamps';
 import { sfx } from '../../ui/sfx';
 import { drawn, img, svgArt, ui } from './base';
 import { newPad, onTrace, traceGuide, tracePad, traceScore, type TraceGuide } from '../lessonParts';
 import { DEFAULT, encode, figureArms, figureSvg, parse } from '../../ui/figure';
-import { MOMENT_VIEW, momentWidth, readyMoment, warmDay7, warmMoment } from '../momentFiles';
+import { MOMENT_OPEN, MOMENT_VIEW, momentWidth, readyMoment, warmDay7, warmMoment } from '../momentFiles';
 import type { SuitShown } from '../suit';
 import { sceneStill } from '../../ui/courseScenes';
 import { livingMake, livingNow } from '../livingKit';
@@ -61,7 +61,7 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
     if (!told) { told = true; dispatchEvent(new Event('kit-lesson-up')); }
   };
   let run: LessonRun | null = null, stopped = false, empty = false, timer = 0, meta: Awaited<ReturnType<typeof loadMeta>> | null = null;
-  endPrep = null; endSuit = null; endUse = undefined; endStarted = false; filmAt = null; clearInterval(endWatch);
+  endPrep = null; endSuit = null; endUse = undefined; endStarted = false; filmAt = null; clearInterval(endWatch); holdFilm(false);
   // Lesson done: the end screen stays until the reward moment is on the phone, then goes under it (QA run 154: it went
   // at once and left ~2 s of an empty dark screen at 6x while the moment's pictures were drawn). At most 3 s.
   let waiting = false;
@@ -86,8 +86,8 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
       const w = momentWidth('complete4'), prep = endPrep = readyMoment('complete4', w, Math.round(w * MOMENT_VIEW.complete4[1] / MOMENT_VIEW.complete4[0]));
       void prep.then((f) => { if (endPrep === prep && endUse === undefined && !stopped) endSuit = f; else f?.hide(); });
     }
-    if (run?.end && endUse === undefined) { endUse = run.end.pass && run.endPage === 0 ? endSuit : null; if (!endUse) endSuit?.hide(); endSuit = null; }
-    if (endUse && (!run?.end || run.done || run.endPage !== 0)) { endUse.hide(); endUse = null; clearInterval(endWatch); }
+    if (run?.end && endUse === undefined) { endUse = run.end.pass && run.endPage === 0 ? endSuit : null; if (!endUse) endSuit?.hide(); else holdFilm(true); endSuit = null; }
+    if (endUse && (!run?.end || run.done || run.endPage !== 0)) { endUse.hide(); endUse = null; clearInterval(endWatch); holdFilm(false); }
     const tree = empty ? emptyTree(taps, t, back) : !run ? loadingTree(t, taps, back) : run.done ? null : run.end ? await endTree(run, taps, t) : await lessonTree(run, taps, t, hadith, meta);
     if (stopped) return;
     if (!tree) { spotClose(); if (run?.done) leaveForMoment(); else goneTree(me); return; }
@@ -104,7 +104,7 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
         endStarted = true;
         // a reward moment (a friend's streak, paid by this lesson's XP) can come up over the end page: the stage sits above
         // moments, so the film waits for it to end and steps away while one covers the page
-        const go = () => { if (endUse !== u || stopped) return; if (covered()) { void afterMoment(30000).then(() => setTimeout(go, 300)); return; } u.start(0, filmAt ?? r); watch(u); };
+        const go = () => { if (endUse !== u || stopped) return; if (covered()) { void afterMoment(30000).then(() => setTimeout(go, 300)); return; } u.start(0, filmAt ?? r); watch(u); setTimeout(() => { if (endUse === u) holdFilm(false); }, MOMENT_OPEN.complete4 + 400); };
         setTimeout(go, 280);
       } else u.move(r);
     }
@@ -185,7 +185,7 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
     stopBlow();
     stopLessonAudio();
     spotClose();
-    endUse?.hide(); endSuit?.hide(); endUse = endSuit = null; endPrep = null; clearInterval(endWatch);
+    endUse?.hide(); endSuit?.hide(); endUse = endSuit = null; endPrep = null; clearInterval(endWatch); holdFilm(false);
     goneTree(me);
   };
 }
@@ -216,14 +216,26 @@ let endAt = 0;
  *  until the end page decides, null for none) and whether it was started. One lesson screen at a time. */
 let endPrep: Promise<SuitShown | null> | null = null, endSuit: SuitShown | null = null, endUse: SuitShown | null | undefined, endStarted = false;
 let filmAt: { x: number; y: number; w: number; h: number } | null = null, endWatch = 0;
-const covered = () => momentNow() || !!(globalThis as { __momentBusy?: () => boolean }).__momentBusy?.();
-/** The playing film is drawn only while no moment covers the page (checked 4 times a second while its page lasts). */
+/** While its opening plays the film holds the page like a reward moment (../../quiet), so what waits for a still screen
+ *  (the Fajr chest card found by a night lesson, QA run 504) comes after it, not over it. At most 12 s. */
+let filmHeld = false, filmHoldT = 0;
+function holdFilm(on: boolean) {
+  if (on === filmHeld) return;
+  filmHeld = on; holdMoment(on); clearTimeout(filmHoldT);
+  if (on) filmHoldT = window.setTimeout(() => holdFilm(false), 12000);
+}
+/** Another reward moment covers the page (the film's own hold left out). */
+const momentOver = () => momentsHeld() - (filmHeld ? 1 : 0) > 0 || !!(globalThis as { __momentBusy?: () => boolean }).__momentBusy?.();
+/** The film starts only once nothing covers the page: no moment and none of the phone's sheets. */
+const covered = () => momentOver() || sheetNow();
+/** The playing film is drawn only while no moment covers the page (checked 4 times a second while its page lasts); under
+ *  a sheet it stays, dimmed with the page. */
 function watch(u: SuitShown) {
   clearInterval(endWatch);
   let hid = false;
   endWatch = window.setInterval(() => {
     if (endUse !== u) { clearInterval(endWatch); return; }
-    const c = covered();
+    const c = momentOver();
     if (c !== hid) { hid = c; u.see(!c); }
   }, 250);
 }
