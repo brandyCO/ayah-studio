@@ -3,7 +3,7 @@
 // springs up with a thumb for you and settles again.
 import type { Costume, Play, Pose } from '../kit/build';
 import { HEAD } from '../kit/build';
-import { Body3, put, stroll, type Hop, type Plan, type Put } from '../kit/body3';
+import { Body3, hopTimes, put, stroll, type Hop, type Plan, type Put } from '../kit/body3';
 import { Clay, SKINS, arm, leg, type Paint } from '../kit/bodyArt';
 import { bareDeep, bareFace } from '../kit/parts';
 import { mix, soft, type SuitPose, type Stance } from '../kit/frame';
@@ -14,28 +14,36 @@ const STANCE: Stance<SuitPose> = { deg: -14, pose: { still: true, xp: 'happy', a
 /** His walk in, then what goes round: he waves, springs up, gives a thumb, settles. */
 const OPEN = 2.85, LOOP = 7.4, HI = OPEN + 0.35, GO = OPEN + 2.75, UP = OPEN + 6.1;
 const FEET: Plan['feet'] = [[-22, 0, -34], [24, 4, 14]], WALK = stroll({ at: 0.05, each: 0.42, stride: 52, way: -80, steps: 6, end: FEET, face: -60 });
-const HOP: Hop = { at: GO, down: 0.3, deep: 27, air: 0.42, high: 40, tuck: 0.6, land: 17 };
+const HOP: Hop = { at: GO, down: 0.32, deep: 38, air: 0.35, high: 33, tuck: 0.8, land: 25 };
 const PLAN: Plan = { feet: WALK.feet, steps: WALK.steps, hops: [HOP], open: OPEN, loop: LOOP };
 const base = Body3.base({ face: -14 }), R = (o: Pose, ...h: [Put?, Put?]): Pose => { const C = { px: 0, py: 0, ...base, ...o } as Record<string, number>; return { ...o, ...(h[0] ? put(C, 0, h[0]) : {}), ...(h[1] ? put(C, 1, h[1]) : {}) }; };
-const HIP: Put = { at: [43, -10, 10], on: 'hips', elbow: [1, 0, -0.5], palm: [0.1, 0.5, -1], fingers: [-0.9, 0.35, 0.15], grip: 'fist' }, HI_AT = { px: 13, py: 1, list: 11, side: -11, turn: -8, tip: 3, lean: -4, kn0: -10 };
+const HIP: Put = { at: [43, -10, 10], on: 'hips', elbow: [1, 0, -0.5], palm: [0.1, 0.5, -1], fingers: [-0.9, 0.35, 0.15], grip: 'fist' }, HI_AT = { px: 15, py: 1, list: 14, side: -14, turn: -10, tip: 3, lean: -4, kn0: -10 }, HI_IN = { ...HI_AT, px: 11, py: 3, list: 9, side: -7, turn: -3 };
 const wave = (x: number, y: number, tilt: number): Put => ({ at: [x, y, 16], elbow: [-0.5, 1, 0], palm: [0.1, 0, 1], fingers: [tilt, -1, 0.1], grip: 'open' });
 const REST = R({ px: 7, list: 7, side: -7, turn: -5, tip: 2, lean: -3 }, { at: [-55, 38, 10], elbow: [-0.7, 0, -1], palm: [0.8, 0, -0.6], fingers: [-0.1, 1, 0.3], grip: 'ease' }, { at: [53, 42, 0], elbow: [0.7, 0, -1], palm: [-0.8, 0, -0.6], fingers: [0.1, 1, 0.2], grip: 'half' });
+const TH_AT = { px: -13, py: 1, list: -14, side: 12, lean: 5, turn: 16, kn1: 8 };
 export const POSES: Record<string, Pose> = {
   rest: REST,
-  wave: R(HI_AT, wave(-84, -44, -0.5), HIP), in: R(HI_AT, wave(-65, -56, 0.05)),
-  crouch: R({ px: 2, face: -26, list: 0, side: 0, lean: 30, tip: 24, turn: -4 }, { at: [-46, 28, -28], elbow: [-0.6, 0, -1], palm: [0.9, 0, 0], fingers: [0, 1, -0.4], grip: 'half' }, { at: [46, 28, -28], elbow: [0.6, 0, -1], palm: [-0.9, 0, 0], fingers: [0, 1, -0.4], grip: 'half' }),
-  fly: R({ px: 0, list: 0, side: -4, lean: -8, tip: -3, turn: 6 }, { at: [-74, -40, 18], elbow: [-0.6, 1, -0.3], palm: [0.7, 0.2, 0.6], fingers: [-0.5, -0.9, 0.2], grip: 'half' }, { at: [74, -14, 8], elbow: [0.7, 1, -0.5], palm: [-0.4, 0.8, 0.3], fingers: [0.8, -0.3, 0.4], grip: 'half' }),
-  thumb: R({ px: -10, py: 1, list: -10, side: 9, lean: 5, turn: 14, kn1: 8 }, { at: [-76, 8, 34], elbow: [-0.6, 1, -0.4], palm: [0.9, 0.1, 0.1], fingers: [0.35, -0.2, 0.9], grip: 'thumb' }, { at: [66, 32, -16], elbow: [0.7, 0.2, -1], palm: [-0.8, 0.2, -0.5], fingers: [0.45, 1, -0.15], grip: 'fist' }),
+  wave: R(HI_AT, wave(-84, -44, -0.5), HIP), in: R(HI_IN, wave(-62, -57, 0.1)),
+  crouch: R({ px: 2, face: -26, list: 0, side: 0, lean: 38, tip: 21, turn: -8 }, { at: [-60, 18, -30], elbow: [-0.6, 0, -1], palm: [0.9, 0, 0], fingers: [0, 1, -0.4], grip: 'half' }, { at: [48, 24, -34], elbow: [0.6, 0, -1], palm: [-0.9, 0, 0], fingers: [0, 1, -0.4], grip: 'half' }),
+  // (three moments in the air, so nothing stands still up there: thrown up, wide open, carried up as he falls)
+  fly: R({ px: 0, list: -2, side: -5, lean: -10, tip: -5, turn: 8 }, { at: [-68, -52, 20], elbow: [-0.6, 1, -0.3], palm: [0.7, 0.2, 0.6], fingers: [-0.3, -1, 0.2], grip: 'half' }, { at: [72, -30, 12], elbow: [0.7, 1, -0.5], palm: [-0.4, 0.6, 0.4], fingers: [0.5, -0.8, 0.3], grip: 'half' }),
+  top: R({ px: 0, list: 5, side: 3, lean: 6, tip: 8, turn: -4 }, { at: [-92, -22, 14], elbow: [-0.3, 1, -0.4], palm: [0.3, 0.6, 0.7], fingers: [-1, -0.35, 0.2], grip: 'soft' }, { at: [91, -10, 10], elbow: [0.3, 1, -0.4], palm: [-0.3, 0.7, 0.6], fingers: [1, -0.2, 0.2], grip: 'soft' }),
+  fall: R({ px: -4, list: -4, side: 2, lean: 2, tip: 3, turn: 6 }, { at: [-78, -44, 22], elbow: [-0.6, 1, -0.3], palm: [0.6, 0.4, 0.6], fingers: [-0.5, -0.9, 0.3], grip: 'half' }, { at: [84, -36, 0], elbow: [0.6, 1, -0.4], palm: [-0.2, 0.9, 0.3], fingers: [0.8, -0.6, 0.2], grip: 'half' }),
+  thumb: R(TH_AT, { at: [-76, 8, 34], elbow: [-0.6, 1, -0.4], palm: [0.9, 0.1, 0.1], fingers: [0.35, -0.2, 0.9], grip: 'thumb' }, { at: [66, 32, -16], elbow: [0.7, 0.2, -1], palm: [-0.8, 0.2, -0.5], fingers: [0.45, 1, -0.15], grip: 'fist' }),
 };
-const body = new Body3(PLAN, undefined, (t) => (t < OPEN ? WALK.hips(t).go : 0)), LAND = HOP.at + HOP.down + 0.12 + HOP.air;
+const body = new Body3(PLAN, undefined, (t) => (t < OPEN ? WALK.hips(t).go : 0)), { off: OFF, on: LAND } = hopTimes(HOP);
 const BEATS: Play['beats'] = [
   // (he sees us before he has stopped: his head comes round first)
   { at: -2, in: 0.1, feel: 'soft', to: { hy: -30 } }, { at: WALK.done - 0.75, in: 0.36, feel: 'soft', to: { hy: 0 } },
   { at: HI, in: 0.34, feel: 'soft', to: { ...POSES.wave, hr: -7, hy: 4 } },
-  ...[0, 1, 2].flatMap((k) => [{ at: HI + 0.42 + k * 0.42, in: 0.2, feel: 'soft' as const, to: { ...POSES.in, hr: -4 } }, { at: HI + 0.63 + k * 0.42, in: 0.2, feel: 'soft' as const, to: { ...R(HI_AT, wave(-85, -42, -0.5)), hr: -8 } }]),
+  ...[0, 1, 2].flatMap((k) => [{ at: HI + 0.42 + k * 0.42, in: 0.2, feel: 'soft' as const, to: { ...POSES.in, hr: -2 } }, { at: HI + 0.63 + k * 0.42, in: 0.2, feel: 'soft' as const, to: { ...R(HI_AT, wave(-87, -41, -0.55)), hr: -9 } }]),
   { at: GO - 0.18, in: 0.4, feel: 'soft', to: { ...POSES.crouch, hr: 0, hy: 0, hp: 8 } },
-  { at: HOP.at + HOP.down + 0.02, in: 0.24, feel: 'soft', to: { ...POSES.fly, hp: -6, hr: 5 } },
-  { at: LAND - 0.06, in: 0.26, feel: 'pop', to: { ...POSES.thumb, hr: 7, hp: 2, hy: 5 } },
+  { at: HOP.at + HOP.down - 0.03, in: 0.17, feel: 'soft', to: { ...POSES.fly, hp: -8, hr: 6 } },
+  { at: OFF - 0.03, in: 0.16, feel: 'soft', to: { ...POSES.top, hp: 5, hr: -4 } },
+  { at: LAND - 0.17, in: 0.14, feel: 'soft', to: { ...POSES.fall, hp: 4, hr: 2 } },
+  { at: LAND - 0.02, in: 0.26, feel: 'pop', to: { ...POSES.thumb, hr: 7, hp: 2, hy: 5 } },
+  // (a small push with it, from the hips: "you!")
+  { at: LAND + 0.86, in: 0.16, feel: 'soft', to: { py: 7, lean: 1, hr: 3, hp: -3 } }, { at: LAND + 1.03, in: 0.2, feel: 'pop', to: { ...R({ ...TH_AT, py: -1, lean: 11, turn: 22 }, { at: [-80, 0, 44], elbow: [-0.6, 1, -0.4], palm: [0.9, 0.1, 0.1], fingers: [0.35, -0.2, 0.9], grip: 'thumb' }), hr: 9, hp: 5 } },
   { at: UP, in: 0.5, feel: 'soft', to: 'rest' },
 ];
 export const plain: Costume = {
@@ -57,7 +65,7 @@ export const plain: Costume = {
     open: OPEN, loop: LOOP, base: { ...base, ...REST }, beats: BEATS, breaths: 3,
     // (each joint a little after the one above it: 1 to 2 drawings, as measured on the official clips)
     lag: { px: 0, py: 0, list: 0, tip: 0, lean: 0.02, side: 0.03, turn: 0.03, ...Object.fromEntries([0, 1].flatMap((i) => [['sg', 0.03], ['ax', 0.04], ['ay', 0.04], ['az', 0.04], ['el', 0.075], ['fr', 0.1], ['wf', 0.11], ['wd', 0.11], ['k#1', 0.13], ['k#2', 0.14], ['k#3', 0.15], ['k#4', 0.16], ['sp', 0.14], ['to', 0.14], ['tp', 0.14], ['tk', 0.15]].map(([k, v]) => [(k as string).includes('#') ? (k as string).replace('#', `${i}`) : `${k}${i}`, v as number]))) },
-    faces: { warm: { xp: 'happy', gaze: [0.1, 0] }, off: { xp: 'happy', gaze: [-0.5, 0] }, glad: { xp: 'laugh', gaze: [0, 0] }, set: { xp: 'happy', gaze: [0, 0.3] } }, mood: [[0, 'off'], [WALK.done - 0.8, 'warm'], [HI + 0.1, 'glad'], [GO, 'set'], [LAND - 0.1, 'glad'], [UP + 0.2, 'warm']],
+    faces: { warm: { xp: 'happy', gaze: [0.1, 0] }, off: { xp: 'happy', gaze: [-0.5, 0] }, glad: { xp: 'laugh', gaze: [0, 0] }, set: { xp: 'happy', gaze: [0, 0.3] } }, mood: [[0, 'off'], [WALK.done - 0.8, 'warm'], [HI + 0.1, 'glad'], [GO, 'set'], [LAND - 0.24, 'glad'], [LAND + 0.5, 'warm'], [UP + 0.2, 'warm']],
     play({ t, C }) { if (t < OPEN) { const h = WALK.hips(t), k = soft((t - WALK.done) / 0.4); C.px = mix(h.x, C.px, k); C.pz = h.z; C.py += h.py; C.face += h.face; C.lean += 5 * h.go; C.tip += 3 * h.go; } },
     own: (n) => body.step(n),
   },

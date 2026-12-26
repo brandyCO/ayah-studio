@@ -97,13 +97,17 @@ export function footAt(P: Plan, i: 0 | 1, t: number): Foot {
   return { x, z, yaw, roll, air, on };
 }
 /** How far down his hips are in a hop (below 0 up), and how far his feet are off the floor's hold (0: they stand). */
+/** How a jump goes off (sharper than an even push: official figures leave the floor in 3 to 6 pictures) and how it is taken up again. */
+const SPRING = 1.3, SOAK = 1.6, TOP = 17;
+/** When he leaves the floor, when he is back on it, when his knees have taken it up. */
+export function hopTimes(h: Hop) { const v = (4 * h.high) / h.air, off = h.at + h.down + (SPRING * (h.deep + TOP)) / v, on = off + h.air; return { v, off, on, low: on + (SOAK * ((h.land ?? h.deep * 0.8) + TOP)) / v }; }
 function hopAt(P: Plan, t: number) {
   for (const h of P.hops ?? []) {
-    const v = (4 * h.high) / h.air, top = 17, push = (2 * (h.deep + top)) / v, off = h.at + h.down + push, on = off + h.air, land = h.land ?? h.deep * 0.8, soak = (2 * (land + top)) / v; if (t < h.at || t > on + soak + 0.9) continue;
+    const { v, off, on, low } = hopTimes(h), top = TOP, push = off - h.at - h.down, land = h.land ?? h.deep * 0.8, soak = low - on; if (t < h.at || t > on + soak + 0.9) continue;
     if (t < h.at + h.down) return { py: h.deep * soft((t - h.at) / (h.down * 0.86)), air: 0, u: -1, h, off };
-    if (t < off) { const u = (t - h.at - h.down) / push; return { py: h.deep - (h.deep + top) * u * u, air: 0, u: -1, h, off }; }
+    if (t < off) { const u = (t - h.at - h.down) / push; return { py: h.deep - (h.deep + top) * u ** SPRING, air: 0, u: -1, h, off }; }
     if (t < on) { const q = t - off; return { py: -top - v * q + ((2 * v) / h.air / 2) * q * q, air: 1, u: q / h.air, h, off }; }
-    if (t < on + soak) { const u = (t - on) / soak; return { py: -top + (land + top) * (1 - (1 - u) * (1 - u)), air: 0, u: 2, h, off }; }
+    if (t < on + soak) { const u = (t - on) / soak; return { py: -top + (land + top) * (1 - (1 - u) ** SOAK), air: 0, u: 2, h, off }; }
     const q = (t - on - soak) / 0.9; return { py: land * Math.exp(-q * 5.2) * Math.cos(q * 7.4) * (1 - soft((q - 0.7) / 0.3)), air: 0, u: 2, h, off };
   }
   return null;
@@ -176,7 +180,7 @@ export class Body3 {
       // ---- the fingers: later still, the little one last; the wrist bent back closes them, bent in opens them
       const h0 = this.palm[i]; this.palm[i] = H; const g: V3 = h0 && h ? logR(mat(mul(back(h0), H), [0, 0, 0])) : [0, 0, 0], curls: number[] = [], ten = (-wf / 60) * 0.2;
       for (const n of DIGITS) {
-        const q = run(this.digits[i][n], (-g[2] / D) * s * 0.0052 * free * (22 - n * 1.6), 23 - n * 1.7, 0.5), k0 = C[`k${i}${n + 1}`] + 0.16 * go, k = Math.max(LIMIT.finger[0], Math.min(LIMIT.finger[1], k0 + (1 - Math.abs(k0 * 2 - 1) * 0.5) * (ten * (1 - k0) + Math.max(-0.45, Math.min(0.45, q))))); curls.push(k);
+        const q = run(this.digits[i][n], (-g[2] / D) * s * 0.0085 * free * (22 - n * 1.6), 23 - n * 1.7, 0.45), k0 = C[`k${i}${n + 1}`] + 0.16 * go, k = Math.max(LIMIT.finger[0], Math.min(LIMIT.finger[1], k0 + (1 - Math.abs(k0 * 2 - 1) * 0.5) * (ten * (1 - k0) + Math.max(-0.45, Math.min(0.45, q))))); curls.push(k);
         const [ry, rz] = HAND.root[n], K = mul(H, mul(RX((1.35 - n) * 9 * e('sp') * (1 - Math.max(0, k)) + (n - 1.35) * 2.2 * Math.max(0, k)), RZ(s * 84 * k))), at = plus(W, of(H, [0, ry, rz])), J = mul(K, RZ(s * (k > 0 ? 96 * k ** 0.85 : 20 * k)));
         set(`fi${i}${n}`, K, at); set(`fj${i}${n}`, J, plus(at, of(K, [0, HAND.long[n][0], 0])));
       }
