@@ -2004,7 +2004,7 @@ function day7Film(R: DayRig): Moment {
   const look7: Pose = { py: 3 * k, tall: 1, bend: -2 * fc, bend2: -1 * fc, hp: -5, hr: 4 * fc, ...both(40, 28), ...wide(0.8) };
   // (the 7 slams down and the floor bounces him: both feet off it, tucked, arms flung up, his face turned to the 7)
   const bounce: Pose = { py: -3 * k, tall: 1.04, roll: -4 * fc, bend: -6 * fc, bend2: -5 * fc, hp: -8, hr: 12 * fc, ...both(134, 126, { s: -7 }), ...armTo(S, fc > 0 ? 1 : 0, 140, 128, { s: -7 }), ...feet(R, S, 18, 18, -18, 20, 34, 34) };
-  const touch: Pose = { py: 13 * k, tall: 0.98, roll: 0, bend: 3 * fc, bend2: 1 * fc, hp: 4, hr: 3 * fc, ...both(84, 70, { s: -3 }), ...wide(0.85) };
+  const touch: Pose = { py: 13 * k, tall: 0.98, roll: 0, bend: 3 * fc, bend2: 1 * fc, hp: 4, hr: 3 * fc, ...both(84, 70, { s: -3, w: 40 }), ...wide(0.85) };
   // (the weight onto the hip on the picture's right, that hand on it, the near hand's thumb up at you)
   const thumbUp: Pose = { py: 0, tall: 1.01, ...onHip(R, S, S.out[R0] < 0 ? 1 : -1, 0.85), hp: -2, ...to(R0, 56, -30), [`w${R0}`]: 0, ...armTo(S, L0, 60, 170), [`w${L0}`]: 80, ...wide(0.7, -12, 12) };
   const tremble: Beat<Ch>[] = Array.from({ length: 9 }, (_, i) => b(0.47 + i * 0.05, 0.05, { px: (i % 2 ? -1.3 : 1.3) * k, hr: i % 2 ? -0.8 : 0.8 }, 'soft'));
@@ -2049,9 +2049,9 @@ function day7Film(R: DayRig): Moment {
     F(0, 'excited', { snap: true, act: { mouth: 'grit', lids: squeeze, low: [0.75, 0.75] } }),
     F(0, 'excited', { snap: true, gaze: [0, 0.05], act: { mouth: 'cheer', low: [0.3, 0.3] } }),
     F(0, 'happy', { gaze: [0.8, -0.75], act: { mouth: 'grin', low: [0.3, 0.3] } }),
-    F(0, 'happy', { gaze: [0, 0], act: { mouth: 'grin', low: [0.35, 0.35] } }),
+    F(0, 'happy', { gaze: [0, 0.3], act: { mouth: 'grin', low: [0.35, 0.35] } }),
     F(0, 'happy', { gaze: [0.7, -0.8], act: { mouth: 'grin', low: [0.3, 0.3] } }),
-    F(0, 'happy', { gaze: [0, 0], act: { mouth: 'grin', low: [0.4, 0.4] } }),
+    F(0, 'happy', { gaze: [0, 0.3], act: { mouth: 'grin', low: [0.4, 0.4] } }),
     F(0, 'wow', { snap: true, gaze: [0.85, -0.45], act: { mouth: 'cheer' } }),
   ];
   const mood: [number, number][] = [[0, 0], [0.22, 1], [TRY - 0.04, 2], [GIVE, 3], [GIVE + 0.3, 4], [PLANT + 0.06, 5], [SINK + 0.18, 6], [UP, 7], [DOWN + 0.1, 8], [SLAM + 0.02, 12], [END + 0.02, 9], [END + 0.76, 10], [END + 1.04, 11]];
