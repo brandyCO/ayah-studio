@@ -59,17 +59,17 @@ const FAN: Pose = { hemL: 0, hemR: 0, w0: 0, w1: -30, s0: 0, s1: 0, a0: 188, b0:
   heel0: 34, heel1: 0, x0: -6, x1: 0, y0: 0, y1: 0, px: 28, py: 4, tall: 1 };
 /** Beat 2, the tap: the smoke touches her far shoulder first; she answers late, body still leaning to the burner, head
  *  whipped round over her shoulder, the hand jumping up open, the far foot off the floor. */
-const SPOT: Pose = { hemR: 0, hemL: 0, w0: 20, w1: 0, s0: 7, s1: 7, a0: 212, b0: -96, u0: 36, f0: 30, a1: 6, b1: 44, u1: 30, f1: 26, roll: -20, bend: 16, bend2: 10, twist: -6, flare: 0.15, hy: -40, hr: -12, hp: -6,
+const SPOT: Pose = { hemR: 0, hemL: 0, w0: 20, w1: 0, s0: 7, s1: 7, a0: 212, b0: 264, u0: 36, f0: 30, a1: 6, b1: 44, u1: 30, f1: 26, roll: -20, bend: 16, bend2: 10, twist: -6, flare: 0.15, hy: -40, hr: -12, hp: -6,
   heel0: 0, heel1: 30, x0: -44, x1: 30, y0: 0, y1: 0, px: -8, py: 8, tall: 0.9};
 /** Beat 4, the sigh: it plays ahead of her over the burner; she sags onto her far foot, arms hanging, the near toe resting. */
-const SIGH: Pose = { hemR: 0, w0: 0, w1: 0, s0: 8, s1: 8, a0: 126, b0: -240, u0: 30, f0: 26, a1: -324, b1: 26, u1: 30, f1: 26, roll: -12, bend: 18, bend2: 10, twist: 10, flare: 0, hemL: 0, hy: 8, hr: 10, hp: 30, brow: -1, faceY: 1,
+const SIGH: Pose = { hemR: 0, w0: 0, w1: 0, s0: 8, s1: 8, a0: 126, b0: 120, u0: 30, f0: 26, a1: -324, b1: 26, u1: 30, f1: 26, roll: -12, bend: 18, bend2: 10, twist: 10, flare: 0, hemL: 0, hy: 8, hr: 10, hp: 30, brow: -1, faceY: 1,
   heel0: 0, heel1: 0, x0: -14, x1: 14, y0: 0, y1: 0, px: 18, py: 4, tall: 0.92};
 /** Turning after the smoke: the widest picture. Mid-turn, the dress a bell, one arm up and caught in the shawl, the other
  *  wound across her, a foot off the floor under the hem. */
-const SPIN: Pose = { hemR: 0, w0: 0, w1: 0, s0: 0, s1: 0, a0: 176, b0: -176, u0: 40, f0: 34, a1: -164, b1: 206, u1: 36, f1: 30, roll: 14, bend: -6, bend2: -4, twist: 8, flare: 0.8, hemL: 0, hy: -26, hr: -12, hp: 6,
+const SPIN: Pose = { hemR: 0, w0: 0, w1: 0, s0: 0, s1: 0, a0: 176, b0: 184, u0: 40, f0: 34, a1: -150, b1: 170, u1: 36, f1: 30, roll: 14, bend: -6, bend2: -4, twist: 8, flare: 0.8, hemL: 0, hy: -26, hr: -12, hp: 6,
   heel0: 18, heel1: 50, x1: 26, y1: -26, x0: -10, px: 4, py: -2 };
 /** The shop card: shoulders up, elbows in, on her toes, eyes sideways on the smoke round her, a held-back smile. */
-const CARD: Pose = { hemR: 0, hemL: 0, w0: -42, w1: 28, s0: 2, s1: 2, a0: 110, b0: -32, u0: 34, f0: 26, a1: -274, b1: -170, u1: 34, f1: 26, heel0: 22, heel1: 22, py: -4, tall: 1.03, hy: 5, hr: -12, hp: -4, roll: 12, flare: 0, bend: 0, bend2: 0, twist: 0, x0: 0, x1: 0, y0: 0, y1: 0, px: 0 };
+const CARD: Pose = { hemR: 0, hemL: 0, w0: -42, w1: 28, s0: 2, s1: 2, a0: 110, b0: 328, u0: 34, f0: 26, a1: -274, b1: -170, u1: 34, f1: 26, heel0: 22, heel1: 22, py: -4, tall: 1.03, hy: 5, hr: -12, hp: -4, roll: 12, flare: 0, bend: 0, bend2: 0, twist: 0, x0: 0, x1: 0, y0: 0, y1: 0, px: 0 };
 
 /** A bell sleeve's end for the turn: widens toward the wrist, the lower side hangs, two folds, a gold edge. On `fore{i}`. */
 function bellSleeve(k: { F: Frame }, i: 0 | 1, name: string, when: object): Piece {
@@ -86,7 +86,7 @@ function bellSleeve(k: { F: Frame }, i: 0 | 1, name: string, when: object): Piec
   return { name, svg, on: `fore${i}`, cell: 40, placed: true, when } as Piece;
 }
 
-const T = { fan: 0, fan2: 0.42, spot: 1.62, spin: 2.85, sigh: 4.15, peek: 5.45, twist: 6.15, wow: 6.85, giggle: 7.55, back: 8.65, end: 9.8 };
+const T = { fan: 0, fan2: 0.42, stare: 1.5, spot: 2.05, spin: 2.85, sigh: 4.15, peek: 5.45, twist: 6.15, wow: 6.85, giggle: 7.55, back: 8.65, end: 9.8 };
 /** The smoke is one body that never fades: its tip goes first along a path, the rest follows the tip the way a cat's tail
  *  does, and it slows down before it touches her. Its places, all from the burner's bowl (`route`, below), and when its tip
  *  gets to each: [shape, start, how long the tip takes, how much later the base arrives]. */
@@ -106,11 +106,13 @@ const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 /** The fan's other stroke: the hand flicked the other way, her head following the smoke she means to move. */
 const FAN2: Pose = { ...FAN, a1: 30, b1: -44, w1: -10, hy: -14, hr: 14, roll: 20, px: 32 };
 /** She feels a weight on her shoulder and peeks at it sideways, still low from the sigh, one hand half lifted towards it. */
-const PEEK: Pose = { ...SIGH, a0: 150, b0: -124, u0: 34, f0: 28, w0: 10, a1: -326, b1: 70, roll: 8, bend: 8, bend2: 4, twist: -10, hy: -30, hr: -10, hp: 6, py: 2, tall: 0.97, x0: -10, x1: 10, heel0: 18, heel1: 0, px: 4 };
+const PEEK: Pose = { ...SIGH, a0: 146, b0: 210, u0: 34, f0: 28, w0: 10, a1: -326, b1: 70, roll: 8, bend: 8, bend2: 4, twist: -10, hy: -30, hr: -18, hp: 20, py: 2, tall: 0.97, x0: -10, x1: 10, heel0: 18, heel1: 0, px: 4 };
 /** She twists round to look behind her, over the other shoulder: elbow up, the far foot turned on its toes. */
-const TWIST: Pose = { ...SIGH, a0: 124, b0: -186, u0: 36, f0: 30, w0: 0, a1: -316, b1: -26, u1: 34, f1: 28, w1: 0, s0: 0, s1: -4, roll: 16, bend: -6, bend2: -4, twist: -24, hy: 40, hr: 10, hp: -4, py: -4, tall: 1.03, x0: -20, x1: 6, y1: 0, heel0: 40, heel1: 0, px: -12 };
+const TWIST: Pose = { ...SIGH, a0: 124, b0: 174, u0: 36, f0: 30, w0: 0, a1: -316, b1: -26, u1: 34, f1: 28, w1: 0, s0: 0, s1: -4, roll: 16, bend: -6, bend2: -4, twist: -24, hy: 40, hr: 10, hp: -4, py: -4, tall: 1.03, x0: -20, x1: 6, y1: 0, heel0: 40, heel1: 0, px: -12 };
 /** It is on her shoulder after all: up on her toes, both hands open at her shoulders, delighted. */
-const WOW: Pose = { ...SIGH, a0: 200, b0: -110, u0: 34, f0: 28, w0: -10, a1: -382, b1: -72, u1: 34, f1: 28, w1: 10, s0: -6, s1: -6, roll: 14, bend: -8, bend2: -6, twist: -6, hy: -20, hr: 8, hp: -8, py: -18, tall: 1.07, x0: -4, x1: 6, y0: -8, y1: 0, heel0: 34, heel1: 30, px: 8 };
+const WOW: Pose = { ...SIGH, a0: 200, b0: 250, u0: 34, f0: 28, w0: -10, a1: -382, b1: -72, u1: 34, f1: 28, w1: 10, s0: -6, s1: -6, roll: 14, bend: -8, bend2: -6, twist: -6, hy: -20, hr: 8, hp: -8, py: -18, tall: 1.07, x0: -4, x1: 6, y0: -8, y1: 0, heel0: 34, heel1: 30, px: 8 };
+/** The bowl has stopped smoking: she bends right over it and stares, hands up, puzzled. */
+const STARE: Pose = { ...FAN, a0: 150, b0: 210, w0: 0, a1: 14, b1: 34, w1: 0, roll: 18, bend: 10, bend2: 6, hy: -16, hr: 18, hp: 14, px: 38, py: 8, tall: 0.97 };
 /** The squeeze: the card's pose with both shoulders up, pleased. */
 const SQUEEZE: Pose = { ...CARD, s0: -5, s1: -5, tall: 1.05, py: -12, hr: -16, px: -6 };
 /** It tickles her nose: she giggles, head back, shoulders up, on her toes. */
@@ -121,15 +123,17 @@ const beats: Move[] = [
   { at: 0.02, in: 0.3, feel: 'soft', to: FAN2 },
   { at: 0.4, in: 0.35, feel: 'soft', to: FAN },
   { at: 0.95, in: 0.35, feel: 'soft', to: FAN2 },
+  { at: T.stare, in: 0.2, feel: 'soft', to: STARE },
   { at: T.spot, in: 0.26, feel: 'soft', to: SPOT },
   { at: T.spin, in: 0.4, feel: 'soft', to: SPIN },
   { at: T.sigh, in: 0.5, feel: 'soft', to: SIGH },
   { at: T.peek, in: 0.4, feel: 'soft', to: PEEK },
   { at: T.twist, in: 0.4, feel: 'soft', to: TWIST },
   { at: T.wow, in: 0.22, feel: 'soft', to: WOW },
-  { at: T.giggle, in: 0.3, feel: 'soft', to: GIGGLE },
+  { at: T.giggle, in: 0.16, feel: 'soft', to: { ...WOW, a0: 150, b0: 230, a1: -330, b1: -40, py: -8, tall: 1.03 } },
+  { at: T.giggle + 0.16, in: 0.22, feel: 'soft', to: GIGGLE },
   { at: 8.1, in: 0.25, feel: 'soft', to: { ...GIGGLE, hr: -14, hp: 4, roll: 16, px: -8, py: -2, heel0: 0, heel1: 24, y1: 0, s0: -8, s1: -2 } },
-  { at: T.back, in: 0.45, feel: 'soft', to: { ...FAN2, a1: -330 } },
+  { at: T.back, in: 0.45, feel: 'soft', to: { ...FAN2, a1: -330, b0: 436 } },
   { at: 9.25, in: 0.45, feel: 'soft', to: 'rest', near: true },
 ];
 
@@ -288,7 +292,8 @@ export const somali6: Costume = {
     const band = B.patch([...neck(50), ...neck(56).reverse()], v);
     const inside = `<ellipse cx="${n(v.x([0, 0, 0]))}" cy="${n(YM(HEM) + 1)}" rx="${n(B.at(HEM).a * 0.84)}" ry="4" fill="${ROSE.sh}"/><ellipse cx="${n(v.x([0, 0, 0]))}" cy="${n(YM(HEM) + 2)}" rx="${n(B.at(HEM).a * 0.84)}" ry="6" fill="none" stroke="${ROSE.ink}" stroke-width="3"/>`;
     const petal = (a: number, r: number) => { const d = (a * Math.PI) / 180; return soften([[0, 0], [Math.cos(d - 0.42) * r * 0.62, Math.sin(d - 0.42) * r * 0.62], [Math.cos(d) * r, Math.sin(d) * r], [Math.cos(d + 0.42) * r * 0.62, Math.sin(d + 0.42) * r * 0.62]], 5); };
-    const bloom = [0, 45, 90, 135, 180, 225, 270, 315].map((a) => fill(B.decal(-6, 166, petal(a - 90, 28), v), a % 90 ? '#F2B860' : GOLD)).join('') + fill(B.decal(-6, 166, oval(0, 0, 8.5, 8.5, 16), v), ROSE.c) + fill(B.decal(-6, 166, oval(0, 0, 4.8, 4.8, 12), v), GOLD);
+    const star = (r: number, q: number): P2[] => Array.from({ length: 16 }, (_, j) => { const a = (j * Math.PI) / 8 - Math.PI / 2, d = j % 2 ? q : r; return [Math.cos(a) * d, Math.sin(a) * d] as P2; });
+    const bloom = fill(B.decal(-6, 166, star(27, 14), v), GOLD) + fill(B.decal(-6, 166, star(15, 8), v), '#F2B860') + fill(B.decal(-6, 166, oval(0, 0, 4.5, 4.5, 12), v), ROSE.c);
     const vine = line(B.line(soften([[-34, 186], [-16, 193], [2, 190], [22, 195], [42, 189]], 4), v), GOLD, 2.8);
     const FOLDS: [number, number][] = [[-67.5, -26], [-22.5, -8], [22.5, 8], [67.5, 26]];
     const folds = FOLDS.map(([t1, t0]) => B.fold([[t0, 64], [t0 + (t1 - t0) * 0.45, 128], [t1, hemAt(t1) - 1]], v, 9));
@@ -372,16 +377,18 @@ export const somali6: Costume = {
       fan: { xp: 'happy', gaze: [0.8, 0.6], act: { mouth: 'smile', low: [0.5, 0.5], lids: { l: [0.35, 0.35], r: [0.35, 0.35], arch: 0.7 }, smooth: true } },
       spot: { xp: 'happy', gaze: [-1, 0.7], act: { mouth: 'oh', low: [0, 0], brow: [[5, 0, 0.7], [5, 0, 0.7]], lids: { l: [0, 0], r: [0, 0], arch: 1 }, smooth: true } },
       sigh: { xp: 'kind', gaze: [-0.4, 1], act: { mouth: 'worry', low: [0, 0], lids: { l: [0.05, 0.5], r: [0.05, 0.5], arch: 0.4 }, smooth: true } },
-      spin: { xp: 'happy', gaze: [0.9, 0.2], act: { mouth: 'grin', low: [0.5, 0.5], smooth: true } },
+      spin: { xp: 'happy', gaze: [1, 0.1], act: { mouth: 'worry', low: [0, 0], brow: [[4, 0, 0.6], [2, 0, 0.3]], lids: { l: [0.1, 0.1], r: [0.1, 0.1], arch: 0.8 }, smooth: true } },
+      spin2: { xp: 'happy', gaze: [-1, 0.3], act: { mouth: 'oh', low: [0, 0], brow: [[2, 0, 0.3], [4, 0, 0.6]], lids: { l: [0.1, 0.1], r: [0.1, 0.1], arch: 0.8 }, smooth: true } },
+      stare: { xp: 'happy', gaze: [0.6, 1], act: { mouth: 'oh', low: [0, 0], brow: [[5, 0, 0.7], [5, 0, 0.7]], lids: { l: [0, 0], r: [0, 0], arch: 1 }, smooth: true } },
       squeeze: { xp: 'happy', gaze: [1, 0.5], act: { mouth: 'smile', low: [0.7, 0.7], lids: { l: [0.6, 0.6], r: [0.6, 0.6], arch: 0.9 }, smooth: true } },
       giggle: { xp: 'happy', gaze: [0.4, -0.2], act: { mouth: 'grin', low: [0.9, 0.9], lids: { l: [1, 1], r: [1, 1], arch: 1, shut: true }, smooth: true } },
-      peek: { xp: 'happy', gaze: [-1, 0.9], act: { mouth: 'smile', low: [0.2, 0.2], lids: { l: [0.3, 0.3], r: [0.3, 0.3], arch: 0.7 }, smooth: true } },
+      peek: { xp: 'happy', gaze: [-0.5, 1], act: { mouth: 'smile', low: [0.2, 0.2], lids: { l: [0.3, 0.3], r: [0.3, 0.3], arch: 0.7 }, smooth: true } },
       twist: { xp: 'happy', gaze: [1, 0.1], act: { mouth: 'oh', low: [0, 0], brow: [[3, 0, 0.5], [3, 0, 0.5]], lids: { l: [0.1, 0.1], r: [0.1, 0.1], arch: 0.8 }, smooth: true } },
       wow: { xp: 'happy', gaze: [-1, 0.3], act: { mouth: 'grin', low: [0.6, 0.6], brow: [[6, 0, 0.8], [6, 0, 0.8]], lids: { l: [0, 0], r: [0, 0], arch: 1 }, smooth: true } },
       card: { xp: 'happy', gaze: [1, 0.5], act: { mouth: 'smile', low: [0.45, 0.45], lids: { l: [0.18, 0.18], r: [0.18, 0.18], arch: 0.6 }, smooth: true } },
     },
-    mood: [[0, 'fan'], [T.spot - 0.08, 'spot'], [T.spin - 0.06, 'spin'], [T.sigh - 0.06, 'sigh'], [T.peek - 0.06, 'peek'], [T.twist - 0.06, 'twist'], [T.wow - 0.06, 'wow'], [T.giggle - 0.04, 'giggle'], [T.back + 0.1, 'fan']],
-    hands: [[[0, 'hip'], [T.spot, 'flat'], [T.spin, 'flat'], [T.sigh, 'loose'], [T.peek, 'open'], [T.twist, 'flat'], [T.wow, 'open'], [T.giggle, 'fist'], [T.back + 0.3, 'hip']], [[0, 'flat'], [T.spot, 'open'], [T.spin, 'flat'], [T.sigh, 'loose'], [T.peek, 'loose'], [T.twist, 'flat'], [T.wow, 'open'], [T.giggle, 'flat'], [T.back, 'flat']]],
+    mood: [[0, 'fan'], [T.stare - 0.06, 'stare'], [T.spot - 0.08, 'spot'], [T.spin - 0.06, 'spin'], [T.spin + 0.45, 'spin2'], [T.spin + 0.85, 'spin'], [T.sigh - 0.06, 'sigh'], [T.peek - 0.06, 'peek'], [T.twist - 0.06, 'twist'], [T.wow - 0.06, 'wow'], [T.giggle - 0.04, 'giggle'], [T.back + 0.1, 'fan']],
+    hands: [[[0, 'hip'], [T.stare, 'open'], [T.spot, 'flat'], [T.spin, 'flat'], [T.sigh, 'loose'], [T.peek, 'open'], [T.twist, 'flat'], [T.wow, 'open'], [T.giggle, 'fist'], [T.back + 0.3, 'hip']], [[0, 'flat'], [T.stare, 'open'], [T.spot, 'open'], [T.spin, 'flat'], [T.sigh, 'loose'], [T.peek, 'loose'], [T.twist, 'flat'], [T.wow, 'open'], [T.giggle, 'flat'], [T.back, 'flat']]],
     play({ t, C }) {
       // (every change of pose carries her weight across: the foot that leaves the floor lifts on the way)
       beats.forEach((b, k) => { const u = (t - b.at) / (b.in * 1.1); if (u > 0 && u < 1) { const i = (k % 2) as 0 | 1, l = Math.sin(Math.PI * u); C[`y${i}`] -= l * 12; C[`heel${i}`] += l * 16; } });
