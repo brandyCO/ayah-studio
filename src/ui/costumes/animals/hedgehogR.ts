@@ -3,7 +3,7 @@
 // Spines: thick soft quilted points in three rows. Stills first (pose 1, the ball, looking at the print).
 import { Egg, Lathe, View, fill, mass, oval, poly, shift, soften, tube, type P2, type P3, type Tone } from '../../costume3d';
 import { headShade } from '../common';
-import { deepEgg, deepLathe, type Costume, type Move, type Pose } from '../kit/build';
+import { deepEgg, deepLathe, type Art, type Costume, type Move, type Pose } from '../kit/build';
 import { Frame, grown, soft, turned, type Stance, type SuitPose } from '../kit/frame';
 import { mat, type V3 } from '../../rig/skeleton';
 import { reach } from '../kit/real';
@@ -354,7 +354,7 @@ export const hedgehogR: Costume = {
     const W3: [number, number, number] = [17, 14.5, 13], sleeve = (i: 0 | 1, w?: { by: string; is: number }) => [...inkArm(k, i, W3, LIMB, w ? { name: `bk${i}ink`, when: w } : {}), k.arm(i, W3, LIMB, w ? { name: `bk${i}slv`, when: w } : {})];
     // (proud, hands behind his back: the near arm drawn before the body so the body hides the forearm and hand)
     const behind = { by: 'bh', is: 1 }, ahead = { by: 'bh', is: 0 }, hid = <T extends object>(L: T[], n: string, w: object) => L.map((p, j) => ({ ...p, name: `${n}${j}`, when: w }));
-    const cuff = (i: 0 | 1) => woolCuff(k, i, CREAM, { c: 16, open: openTo(k, i), points: 5, down: 10 });
+    const cuff = (i: 0 | 1) => woolCuff(k, i, CREAM, { c: 16, open: openTo(k, i), points: 5, down: 10 }) as Art;
     const home = F.pose.head?.gaze?.[0] !== 0.99;
     return [
       ...k.floor({ rx: 96 }),
@@ -395,7 +395,7 @@ export const hedgehogR: Costume = {
     const [well, face, hood] = HOOD.pieces(f, v, {});
     void tube; void cone; const snoutP = { name: 'snout', on: 'head', svg: mass([nose.outline(v)], { c: '#2A1810', sh: '#000000', op: 0.4, hi: '#6A4A3A' }, { dx: -2, dy: -2, inner: fill(poly(oval(v.at(nose.o)[0] - 2.5, v.at(nose.o)[1] - 2.5, 2.2, 1.6, 10)), '#FFFFFF', ' fill-opacity=".7"') }), deep: deepEgg([0, -68, 76], [20, 18, 20], v), cell: 8 };
     // (on end after the second flash: every hair stands straight out from the chin, the beard fans wide, then sinks slowly)
-    const beardP = { name: 'bigBeard', on: 'head', svg: beardArt(v, s), cell: 6, box: [-160, -60, 320, 260] as [number, number, number, number], fade: 'bdn', morph: [{ by: 'bup', d: (_p: V3, x: number, y: number): V3 => [x * 0.12, Math.max(0, y - 22) * 0.34, 0] }, { by: 'bdr', d: (_p: V3, x: number, y: number): V3 => [-x * 0.14, Math.max(0, y - 30) * 0.16, 0] }] };
+    const beardP = { name: 'bigBeard', on: 'head', svg: beardArt(v), cell: 6, box: [-160, -60, 320, 260] as [number, number, number, number], fade: 'bdn', morph: [{ by: 'bup', d: (_p: V3, x: number, y: number): V3 => [x * 0.12, Math.max(0, y - 22) * 0.34, 0] }, { by: 'bdr', d: (_p: V3, x: number, y: number): V3 => [-x * 0.14, Math.max(0, y - 30) * 0.16, 0] }] };
     const locks = LOCKS.map((_, i) => ({ name: `lock${i}`, on: 'head', svg: lockArt(v, i), cell: 5, fade: 'blk', morph: [{ by: `lf${i}`, d: lockFall(v, i) }] }));
     const earsP = { name: 'ears', on: 'head', svg: ears.sort((a, b) => a[0] - b[0]).map((q) => q[1]).join(''), cell: 10 };
     const eyes: [number, ReturnType<typeof hoodEye>][] = [[z([-40, 0, 58]), hoodEye(EYE, 0, v, k, s)], [z([40, 0, 58]), hoodEye(EYE, 1, v, k, s)]];

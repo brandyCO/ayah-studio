@@ -165,7 +165,7 @@ const base: Costume = {
     const z = (p: P3) => v.z(p), M = muzzle(v), earZ = (i: number) => z([i ? 50 : -50, 0, -14]), earP = (i: number) => [k.hang(`ear${i}`, ear(v, i ? 1 : -1), { deep: () => earZ(i), when: { by: `flop${i}`, is: 0 }, box: [-330, -360, 660, 440] }), k.hang(`flop${i}`, flopArt(v, i ? 1 : -1), { deep: () => earZ(i) + 30, when: { by: `flop${i}`, is: 1 } })], behind = [0, 1].filter((i) => earZ(i) < -2);
     const fringe = mass([lock(v, [[-2, -46, 52], [-16, -38, 56], [-30, -24, 54], [-38, -8, 48]], 12), lock(v, [[10, -46, 52], [2, -36, 57], [-4, -26, 57]], 8)], { c: '#4A2A1C', sh: '#1E0E08', op: 0.5, hi: '#7A4A32' }, { dx: -3, dy: -3 });
     void M; const mark = fill(SHELL.patch(soften([[-26, -92], [-14, -99], [0, -101], [14, -99], [26, -92], [18, -78], [8, -72], [0, -70], [-8, -72], [-18, -78]], 8), v), CREAM.c, ' fill-opacity=".92"');
-    const [well, , hood] = HOOD.pieces(f, v, { cast: [], rimCast: [], on: mark }), face0 = HOODF.pieces(f, v)[1], art0 = face0.svg as (q: Face) => string;
+    const [well, , hood] = HOOD.pieces(f, v, { cast: [], rimCast: [], on: mark }), face0 = HOODF.pieces(f, v)[1] as Art, art0 = face0.svg as (q: Face) => string;
     const face = { ...face0, svg: (q: Face) => `<g transform="translate(0 ${FY}) scale(${FK}) translate(0 ${-FY})">${art0(q)}</g>` };
     const front: [number, ReturnType<typeof hoodEye>][] = [
     ];
