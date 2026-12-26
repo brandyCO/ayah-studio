@@ -2,7 +2,7 @@
 // he offers the guest. He stands proud with a date on his palm; the trunk sniffs at it, hides when he looks; snatches it; he is
 // caught empty-handed; the trunk bows and offers the date to us while he folds his arms; he laughs, lifts his ear like a tent
 // flap and welcomes us in; the loop starts again with a new date from behind the ear. The trunk moves first, he reacts late.
-import { View, fill, line, mass, oval, poly, shift, soften, tube, type P2, type P3, type Tone } from '../../costume3d';
+import { Lathe, View, fill, line, mass, oval, poly, shift, soften, tube, type P2, type P3, type Tone } from '../../costume3d';
 import { headShade } from '../common';
 import { deepEgg, deepLathe, type Costume, type Move, type Piece, type Pose } from '../kit/build';
 import { Frame, soft, turned, grown, type Stance, type SuitPose } from '../kit/frame';
@@ -10,9 +10,34 @@ import { mat, type V3 } from '../../rig/skeleton';
 import { lit, turned as shadeOf } from '../kit/stuff';
 import { Hood, clothCuff, legTube, padFoot, pinch } from '../kit/parts';
 import { COSTUME_KIT } from '../../figure';
-import { SLATE, SHELL, TORSO, dateArt, earArt, earPts, flapArt, trunkArt, type Idea } from './elephantC';
+import { SLATE, SHELL, dateArt, earArt, earPts, flapArt, trunkArt, type Idea } from './elephantC';
 
-const I: Idea = SLATE;
+// (festival elephant, 26 Dec: a lighter warm blue-grey hide, a crimson cloth with a gold edge over his back and shoulders, a browband)
+const I: Idea = { ...SLATE, hide: { c: '#97A9B5', sh: '#4A4250', op: 0.45, hi: '#DDEBF0', back: '#748692', ink: '#2E2630' } };
+const LEG: Tone = { c: '#5E6E7C', sh: '#2E2832', op: 0.4, hi: '#9DB0BE', back: '#4E5C68', ink: '#1E1820', inkW: 2 };
+const CLOTH: Tone = { c: '#A8263C', sh: '#4E0C1A', op: 0.45, hi: '#E2566C', ink: '#3A0812' }, GOLD = '#E9B94C', GOLDS = '#8A5A12';
+/** The robe, shorter (his knees show) and a little narrower at the hem than the still's pear. */
+const TORSO = new Lathe([[48, 30, 28], [60, 50, 46, 0, 0], [80, 64, 58, 0, 3], [104, 78, 68, 0, 8], [128, 92, 77, 0, 12], [146, 98, 80, 0, 12], [156, 96, 78, 0, 10], [163, 88, 72, 0, 8], [168, 74, 60, 0, 6], [171.5, 54, 44, 0, 4], [173.5, 30, 24, 0, 3], [174.5, 0, 0, 0, 2]]);
+/** The cloth's lower edge: shallow at his chest, deep over his back, in soft scallops. */
+const capeY = (th: number) => 96 + 30 * (1 - Math.cos((th * Math.PI) / 180)) / 2 + 5 * Math.abs(Math.sin((th * Math.PI) / 30));
+function capeArt(v: View): { cloth: string; trim: string; tass: string } {
+  const top: P2[] = [], bot: P2[] = [];
+  for (let th = -180; th <= 180; th += 6) { top.push([th, 52]); bot.push([th, capeY(th)]); }
+  const shape = TORSO.patch([...top, ...bot.reverse()], v);
+  const band = (y0: (th: number) => number, y1: (th: number) => number) => { const a: P2[] = [], b: P2[] = []; for (let th = -180; th <= 180; th += 6) { a.push([th, y0(th)]); b.push([th, y1(th)]); } return TORSO.patch([...a, ...b.reverse()], v); };
+  const edge = band((th) => capeY(th) - 5, (th) => capeY(th) + 1.5), inner = band((th) => capeY(th) - 12, (th) => capeY(th) - 10), neck = band(() => 55, () => 61);
+  // (our own pattern: small gold lozenges in a row above the edge, and dots between)
+  const dia = Array.from({ length: 30 }, (_, i) => -174 + i * 12).filter((th) => TORSO.face(th, capeY(th) - 20, v) > 0.15).map((th) => TORSO.decal(th, capeY(th) - 20, [[0, -5], [4.5, 0], [0, 5], [-4.5, 0]], v)).join('');
+  const dots = Array.from({ length: 30 }, (_, i) => -168 + i * 12).filter((th) => TORSO.face(th, capeY(th) - 20, v) > 0.15).map((th) => TORSO.decal(th, capeY(th) - 20, [[0, -1.6], [1.6, 0], [0, 1.6], [-1.6, 0]], v)).join('');
+  const cloth = mass([shape], CLOTH, { dx: -4, dy: -5 }) + fill(dots, '#F3D27E') + fill(dia, GOLD) + line(shape, CLOTH.ink!, 2);
+  const trim = fill(edge, GOLD) + fill(inner, GOLD, ' fill-opacity=".85"') + fill(neck, GOLD) + line(edge, GOLDS, 1.2);
+  // (tassels on the visible half: a gold cap and a crimson drop)
+  const tass = Array.from({ length: 24 }, (_, i) => -172.5 + i * 15).filter((th) => TORSO.face(th, capeY(th), v) > 0.08).map((th) => {
+    const [x, y] = v.at(TORSO.pt(th, capeY(th) + 1, 1.5)), d = poly(soften([[x - 2.6, y], [x + 2.6, y], [x + 3.4, y + 7], [x + 1.5, y + 11], [x - 1.5, y + 11], [x - 3.4, y + 7]], 4)), cap = poly(oval(x, y + 1, 3, 2.5, 10));
+    return fill(d, GOLD) + fill(poly(soften([[x - 0.8, y + 3], [x + 1, y + 3], [x + 1.1, y + 10], [x - 0.9, y + 10]], 2)), GOLDS, ' fill-opacity=".45"') + line(d, GOLDS, 1.1) + fill(cap, CLOTH.c) + line(cap, CLOTH.ink!, 1);
+  }).join('');
+  return { cloth, trim, tass };
+}
 // ---------- the stance: the proud rest of the still (weight on his near leg, belly forward, the date on his palm)
 const STANCE: Stance<SuitPose> = { deg: -30, pose: { still: true, xp: 'happy', post: { hip: 18, chest: -12, hips: -0.12, shoulders: 0.08 },
   arms: [{ s: [-50, 78, 0], e: [-176, 70, 10], h: [-128, 112, 10] }, { s: [50, 74, 0], e: [92, 116, 30], h: [142, 104, 58] }],
@@ -28,7 +53,8 @@ const SHAPE = {
   rest: [-4, 2, 16, 44, 74, 80, 56, 24, 4, -2, -4, -14, -40, -40, 10, 60],
   creep: [-4, 2, 16, 44, 74, 80, 56, 24, 4, -2, 12, 42, 76, 106, 128, 146],
   hide: [-4, -14, -34, -60, -84, -96, -100, -104, -112, -130, -156, -186, -216, -244, -266, -280],
-  held: [-4, -20, -40, -50, -50, -40, -20, 0, -20, -50, -80, -100, -110, -100, -80, -60],
+  // (26 Dec: held high and out to the side, clear of his chest)
+  held: [-4, -24, -48, -66, -74, -72, -62, -48, -34, -24, -20, -24, -36, -56, -80, -96],
   bow: [-4, 2, 16, 34, 40, 30, 16, 6, 0, -4, -6, -16, -44, -80, -110, -130],
   offer: [-4, -20, -45, -70, -90, -100, -90, -64, -30, 6, 36, 58, 70, 76, 78, 78],
   // (watching the tossed date fall to us: up, over, the tip hanging down towards the lower right)
@@ -92,7 +118,9 @@ const beats: Move[] = [
   { at: T.laugh + 0.32, in: 0.14, feel: 'soft', to: { px: -18, roll: 5, y0: 0, heel0: 0, y1: -14, heel1: 12, x1: 10 }, lag: { px: 0, roll: 0.05, y1: 0.03 } },
   { at: T.laugh + 0.46, in: 0.14, feel: 'soft', to: { px: 4, roll: 0, y1: 0, heel1: 0 } },
   // (his near fist goes to the ear's edge; he lifts it like a tent flap and opens his other arm: come in)
-  { at: T.reach, in: 0.3, feel: 'soft', to: { a1: REST_ARMS.a1 + 8, u1: 49.6, b1: 347.6 + 8 - 360, f1: 18.4, tb: 0, tf: 1 }, lag: { a1: 0, b1: 0.03 } },
+  // (26 Dec: on the laugh the trunk swings up and over, clear of his chest)
+  { at: T.laugh - 0.05, in: 0.3, feel: 'soft', to: { tb: 0, tw: 1 } },
+  { at: T.reach, in: 0.3, feel: 'soft', to: { a1: REST_ARMS.a1 + 8, u1: 49.6, b1: 347.6 + 8 - 360, f1: 18.4, tb: 0, tw: 0, tf: 1 }, lag: { a1: 0, b1: 0.03 } },
   { at: T.lift, in: 0.3, feel: 'pop', to: { ...WELCOME, x1: 10, y1: -14, heel1: 10, elg: 1, elf: 1 }, lag: { elg: 0, elf: 0.08, a1: 0, b1: 0.03, a0: 0.06, b0: 0.1 } },
   { at: T.lift + 0.22, in: 0.14, feel: 'snap', to: { y1: 0, heel1: 0 } },
   // (the trunk tosses its date to us; he lowers the ear and finds a new date behind it)
@@ -143,13 +171,23 @@ export const elephantD: Costume = {
     const fw = v.at(Fw.wrist(near)), flapOn = (p: V3): [string, number][] => { const w = soft(1 - Math.hypot(gx(p) - fw[0], p[1] - fw[1]) / 170); return [['head', 1 - w], ['grip2', w]]; };
     // (the date held in the trunk's finger: drawn at the straight trunk's tip and carried by the trunk's own links, so it stays in the finger)
     const hd = Math.atan2(SB, CB * v.c), [tx, ty] = DREST(v);
+    const cape = capeArt(v);
+    // (the forehead piece rides the trunk's root, so it shows above his face whatever the trunk does: crimson band, gold edges, a gold lozenge)
+    const tl = TL * Math.hypot(SB, CB * v.c), rr = v.at(ROOT), nx = Math.cos(hd), ny = Math.sin(hd), ux = ny, uy = -nx;
+    const at = (d: number, w: number): P2 => [rr[0] + ux * d + nx * w, rr[1] + uy * d + ny * w], TWa = [30, 30, 30, 26, 23], wAt = (d: number) => { const t = (d / (N * tl)) * 12, k0 = Math.min(3, Math.floor(t)); return TWa[k0] + (TWa[k0 + 1] - TWa[k0]) * (t - k0); };
+    const bandQ = (d0: number, d1: number) => poly(soften([at(d0, -wAt(d0) * 1.04), at(d0, wAt(d0) * 1.04), at(d1, wAt(d1) * 1.04), at(d1, -wAt(d1) * 1.04)], 3));
+    const tb = bandQ(9, 21), m0 = at(15, 0), lz = poly([at(7.5, 0), at(15, 7.5), at(22.5, 0), at(15, -7.5)]), lzi = poly([at(11.5, 0), at(15, 3.5), at(18.5, 0), at(15, -3.5)]);
+    const brow = mass([tb], CLOTH, { dx: -2, dy: -3 }) + fill(bandQ(7.5, 10.5), GOLD) + fill(bandQ(19.5, 22.5), GOLD) + [-22, 22].map((w) => fill(poly(oval(...at(15, w), 2.4, 2.4, 10)), GOLD)).join('') + fill(lz, GOLD) + line(lz, GOLDS, 1) + fill(lzi, CLOTH.c) + (m0 ? '' : '');
     const chainDate = `<g transform="translate(${tx.toFixed(2)} ${ty.toFixed(2)}) scale(1.2) translate(${(-tx).toFixed(2)} ${(-ty).toFixed(2)})">${dateArt([tx, ty], (hd * 180) / Math.PI - 90)}</g>`;
     return [
       ...k.floor({ rx: 130 }),
       ...ears(far ? 1 : -1, 'earF'),
-      { name: 'legFar', svg: mass([D[far]], I.hide, { dx: -10, dy: -6, cast: [shift(torso, 3, 9), pinch(v, L[far])] }) + line(D[far], I.hide.ink!, 2), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far),
-      { name: 'body', svg: mass([torso, D[near], poly(oval(L[near][1][0], L[near][1][1], 21, 21, 28))], I.hide, { ...lit(shadeOf(TORSO, v, 0.36), 'cloth', I.hide), cast: [pinch(v, L[near])], inner: belly + crease }) + line(torso, I.hide.ink!, 2.2), deep: (x, y) => tdeep(x, y) * (1 - soft((y - 168) / 20)) + nearLeg(x, y) * soft((y - 168) / 20), on: (p) => { if (p[1] < 140) return F.trunk(p[1]); const u = Math.min(1, (p[1] - 140) / 64), wy = u * u * (3 - 2 * u); const Q = L[near], dl = (i: number) => { const [a, b] = [Q[i], Q[i + 1]], ux = b[0] - a[0], uy = b[1] - a[1], q = Math.max(0, Math.min(1, ((p[0] - a[0]) * ux + (p[1] - a[1]) * uy) / (ux * ux + uy * uy))); return Math.hypot(p[0] - a[0] - ux * q, p[1] - a[1] - uy * q); }, o = 1 - (1 - soft((Math.min(dl(0), dl(1)) - 12) / 40)) * wy;     return [...F.leg(near, p[0], p[1]).map(([b, w]): [string, number] => [b, w * (1 - o)]), ...F.trunk(p[1]).map(([b, w]): [string, number] => [b, w * o])]; }, cell: 6.5 }, foot(near),
+      { name: 'legFar', svg: mass([D[far]], LEG, { dx: -10, dy: -6, cast: [pinch(v, L[far])] }), on: (p) => F.leg(far, p[0], p[1]), cell: 7 }, foot(far),
+      { name: 'legNear', svg: mass([D[near]], LEG, { dx: -10, dy: -6, cast: [pinch(v, L[near])] }), on: (p) => F.leg(near, p[0], p[1]), cell: 7 },
+      { name: 'body', svg: mass([torso], I.hide, { ...lit(shadeOf(TORSO, v, 0.36), 'cloth', I.hide), cast: [pinch(v, L[near])], inner: belly + crease }) + line(torso, I.hide.ink!, 2.2), deep: (x, y) => tdeep(x, y), on: (p) => { if (p[1] < 140) return F.trunk(p[1]); const u = Math.min(1, (p[1] - 140) / 64), wy = u * u * (3 - 2 * u); const Q = L[near], dl = (i: number) => { const [a, b] = [Q[i], Q[i + 1]], ux = b[0] - a[0], uy = b[1] - a[1], q = Math.max(0, Math.min(1, ((p[0] - a[0]) * ux + (p[1] - a[1]) * uy) / (ux * ux + uy * uy))); return Math.hypot(p[0] - a[0] - ux * q, p[1] - a[1] - uy * q); }, o = 1 - (1 - soft((Math.min(dl(0), dl(1)) - 12) / 40)) * wy;     return [...F.leg(near, p[0], p[1]).map(([b, w]): [string, number] => [b, w * (1 - o)]), ...F.trunk(p[1]).map(([b, w]): [string, number] => [b, w * o])]; }, cell: 6.5 }, foot(near),
       k.arm(far, [22, 20, 18], I.hide), cuff(far), ...k.hand(far, { tone }),
+      { name: 'cape', svg: cape.cloth + cape.trim, deep: (x, y) => tdeep(x, y) + 3, on: (p) => F.trunk(Math.min(140, p[1])), cell: 7 },
+      { name: 'tassels', svg: cape.tass, deep: (x, y) => tdeep(x, y) + 4, on: (p) => F.trunk(Math.min(140, p[1])), cell: 8 },
       { name: 'shade', svg: headShade(f, v, F.pose, 4, 13), on: 'chest', cell: 10 },
       'head',
       ...ears(far ? -1 : 1, 'earN'),
@@ -161,6 +199,7 @@ export const elephantD: Costume = {
       k.hang('dateC', chainDate, { chain: 'trunk', cell: 20, fade: 'dcb', deep: () => WW.root[2] - 1 }),
       k.hang('trunk', trunkArt(v, I, ROOT, Array(N).fill((Math.atan2(SB, CB * v.c) * 180) / Math.PI), false, TL * Math.hypot(SB, CB * v.c), true), { deep: () => WW.root[2], cell: 6, box: [-50, -130, 320, 320] }),
       { name: 'dateTipF', svg: dateArt(DREST(v), 0), on: 'tipd', placed: true, cell: 20, fade: 'df' },
+      k.hang('brow', brow, { chain: 'trunk', cell: 8, deep: () => WW.root[2] + 2, box: [-50, -130, 320, 320] }),
       k.hang('dateCF', chainDate, { chain: 'trunk', cell: 20, fade: 'dcf', deep: () => WW.root[2] + 1 }),
     ];
   },
