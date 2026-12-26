@@ -281,7 +281,7 @@ const rayUnit = `<path d="M0,-9L100,-2.5L100,2.5L0,9Z" fill="#FFE9A0" opacity=".
 /** A soft poof of air where the kitten lands. */
 const poofArt = `<circle cx="-20" cy="-2" r="10" fill="#E9E6FF" opacity=".55"/><circle cx="20" cy="-4" r="9" fill="#E9E6FF" opacity=".5"/><circle cx="0" cy="-12" r="11" fill="#F2F0FF" opacity=".5"/><circle cx="-34" cy="4" r="6" fill="#E9E6FF" opacity=".4"/><circle cx="34" cy="2" r="6" fill="#E9E6FF" opacity=".4"/>`;
 /** Her shoes on their tips: heel lifted, toe on the floor (P1, sighting). */
-const tipShoe = (x: number) => mass([poly(tilt(soften(oval(x, 204, 13, 6.5, 20), 2), x + 10, 208, -28))], SOLE, { dx: -2, dy: -2 });
+const tipShoe = (x: number) => mass([poly(tilt(soften(oval(x, 204, 11.7, 5.9, 20), 2), x + 10, 208, -28))], SOLE, { dx: -2, dy: -2 });
 const KS = 1.3, big2 = (c: P2, svg: string) => `<g transform="translate(${c[0]} ${c[1]}) scale(${KS}) translate(${-c[0]} ${-c[1]})">${svg}</g>`;
 /** Running past, stretched (side view, facing right, feet on y 0): head forward, front paws reaching, belly down, hind legs pushing off. */
 function kitRunA(): string {
@@ -318,11 +318,11 @@ const pinArt = (x: number, y: number) => { const P: P2[] = []; for (let i = 0; i
 const LOOP = 11;
 const Z0: Pose = { y0: 0, y1: 0, a0: 123, b0: 344, u0: 0, w0: 0, heel0: 0, heel1: 0, tall: 1, hp: 0, hr: 0, hy: 0, hh: 0, px: 0, py: 0, roll: 0, twist: 0, bend: 0, rsl: 0, x0: 0, x1: 0, a1: -36, b1: 305, w1: 0 };
 /** Sighting on tiptoe, the free hand on her hip like a strict teacher. */
-const SIGHT: Pose = { ...Z0, a0: 106, b0: -266, u0: -26, py: -8, heel0: 40, heel1: 4, tall: 1.12, hp: 2, hr: 10, hy: 4, px: 6, roll: 9, twist: 4, x1: 12, a1: -60, b1: 314, w1: 6 };
-const STARTLE: Pose = { ...Z0, a0: 110, b0: -60, heel0: 30, x0: -14, tall: 1.03, hp: -6, hr: 10, hy: -14, hh: 2, px: -6, roll: -14, twist: -6, bend: -10, rsl: -26, a1: -54, b1: 310, w1: 4 };
+const SIGHT: Pose = { ...Z0, a0: 106, b0: -266, u0: -26, py: -8, heel0: 40, heel1: 4, tall: 1.12, hp: 2, hr: 10, hy: 4, px: 6, roll: 9, twist: 4, x0: -10, x1: 24, a1: -60, b1: 314, w1: 6 };
+const STARTLE: Pose = { ...Z0, a0: 168, b0: -132, heel0: 20, y0: -40, x0: -30, x1: -4, py: -12, tall: 1.03, hp: -6, hr: 10, hy: -14, hh: 2, px: -6, roll: -14, twist: -6, bend: -10, rsl: -26, a1: -54, b1: 310, w1: 4 };
 const BACK: Pose = { ...Z0, a0: 160, b0: -180, heel0: 0, heel1: 34, x1: 16, tall: 1.0, hp: 2, hr: -8, hy: -50, hh: -2, px: -10, roll: -12, twist: -44, bend: 2, rsl: -16, x0: -8, a1: 60, b1: 340, w1: 10 };
 /** The test: the pen raised beside her face like a teacher's finger, wagging along with the spot. */
-const SLY: Pose = { ...Z0, a0: 138, b0: -148, heel0: 28, heel1: 0, x0: -12, tall: 1.03, hp: 8, hr: -10, hy: -12, px: 4, roll: 10, twist: -6, rsl: -4, a1: -54, b1: 312, w1: 8 };
+const SLY: Pose = { ...Z0, a0: 138, b0: -148, heel0: 0, heel1: 30, x0: -40, x1: 22, tall: 1.03, hp: 8, hr: -10, hy: -12, px: 4, roll: 10, twist: -6, rsl: -4, a1: -54, b1: 312, w1: 8 };
 const SLYL: Pose = { ...SLY, w0: -24, roll: 4 }, SLYR: Pose = { ...SLY, w0: 22, roll: 14 };
 const NOSE: Pose = { ...Z0, a0: 145, b0: -210, y1: -16, x1: 14, heel0: 10, heel1: 0, tall: 1.02, hp: -16, hr: 8, hy: 2, hh: 4, px: 18, py: 2, roll: 22, twist: 6, bend: -18, rsl: 12, a1: -30, b1: 300, w1: -10 };
 const SQUASH: Pose = { ...SIGHT, a0: 145, b0: -210, u0: 0, heel0: 0, heel1: 0, tall: 0.94, hp: 14, py: 8, hh: -6 };
@@ -330,15 +330,15 @@ const SQUASH: Pose = { ...SIGHT, a0: 145, b0: -210, u0: 0, heel0: 0, heel1: 0, t
 const FIX: Pose = { ...SIGHT, a0: 262, b0: -86, u0: 0, heel0: 0, heel1: 0, tall: 1.02, py: 0, hp: 4, hh: -2, roll: -3 };
 const BREATH: Pose = { ...SIGHT, tall: 1.135, py: -10, hp: 4 };
 /** At rest: the disc held out at shoulder height, clear of her face; flat on her feet, leaning toward it. */
-const REST: Pose = { ...SIGHT, a1: -14, b1: 334, w1: 4, heel0: 0, heel1: 0, tall: 1.03, py: 0, hr: 4, hy: 10, roll: 6, px: 4 };
+const REST: Pose = { ...SIGHT, a1: -14, b1: 334, w1: 4, heel0: 0, heel1: 18, x0: -6, x1: 32, tall: 1.03, py: 0, hr: 4, hy: 10, roll: 8, px: 8 };
 /** The look back, a beat later: she leans further away, the other foot taking her weight. */
 const BACK2: Pose = { ...BACK, roll: -18, px: -16, heel1: 10, heel0: 30, x0: -16, hh: -4 };
 const NOSE2: Pose = { ...NOSE, roll: 26, bend: -22, px: 22, hh: 6 };
 /** The weight on her head: she freezes, stiff, the disc sinking. */
-const FREEZE: Pose = { ...REST, a1: 8, b1: 352, a0: 118, b0: -260, tall: 1.0, roll: 0, px: 0, hy: 0, hh: -6, hp: -4, heel0: 0, heel1: 0 };
+const FREEZE: Pose = { ...REST, a1: 8, b1: 352, a0: 118, b0: -260, tall: 1.0, roll: 0, px: 0, hy: 0, hh: -6, hp: -4, heel0: 0, heel1: 0, x0: 0, x1: 0 };
 /** Balancing it: both arms thrown out, one foot up, the trunk tipping one way, then the other. */
-const BAL_L: Pose = { ...FREEZE, a0: 172, b0: -178, a1: -34, b1: 346, roll: -16, px: -14, hy: -6, heel1: 40, x1: 26, y1: -44, heel0: 0 };
-const BAL_R: Pose = { ...FREEZE, a0: 160, b0: -196, a1: -44, b1: 336, roll: 14, px: 12, hy: 8, heel0: 40, x0: -24, y0: -44, heel1: 0 };
+const BAL_L: Pose = { ...FREEZE, a0: 158, b0: -200, a1: -46, b1: 304, roll: -24, px: -22, hy: -6, heel1: 40, x1: 26, y1: -44, heel0: 0 };
+const BAL_R: Pose = { ...FREEZE, a0: 214, b0: -146, a1: 30, b1: 372, roll: 20, px: 2, hy: 8, heel0: 40, x0: -24, y0: -44, heel1: 0 };
 const beats: Move[] = [
   { at: 0, in: 0.001, feel: 'soft', to: { ...REST } },
   { at: 0.55, in: 0.25, feel: 'pop', to: SIGHT },
@@ -377,6 +377,8 @@ const mul = (a: ArrayLike<number>, b: ArrayLike<number>) => [0, 1, 2].flatMap((r
 const ease = (u: number) => u * u * (3 - 2 * u);
 /** A value through keys [t, v], eased between them. */
 const key = (t: number, K: number[][]) => { if (t <= K[0][0]) return K[0][1]; for (let i = 1; i < K.length; i++) if (t < K[i][0]) { const [t0, v0] = K[i - 1], [t1, v1] = K[i]; return v0 + (v1 - v0) * ease((t - t0) / (t1 - t0)); } return K[K.length - 1][1]; };
+/** After each move the hem swings on: [time the move lands, how far]. */
+const HEMK = [[0.8, 10], [1.43, 16], [2.5, -12], [3.35, -8], [4.3, 10], [4.72, -6], [5.05, 6], [5.4, -6], [5.92, 12], [6.7, 8], [7.02, -14], [7.5, 8], [7.87, -10], [8.5, -16], [9.05, 18], [9.6, -16], [10.6, 8]];
 const SWAY = [[0, 6], [1.22, 6], [1.3, -8], [1.7, -4], [2.4, 4], [4.3, 4], [4.6, 9], [4.95, 0], [5.3, 9], [5.6, 2], [5.75, -14], [7.2, -14], [7.5, 6], [11, 6]];
 const SPOTX = [[0, 150], [1.26, 150], [1.28, -186], [2.3, -186], [2.45, -165], [4.4, -165], [4.7, -188], [5.05, -128], [5.4, -188], [5.6, -170]];
 const HOME: P2 = [104, 210], CORNER: P2 = [-150, 210], SEAT: P2 = [-196, 210];
@@ -395,7 +397,7 @@ export const astronomerF: Costume = {
   body(f, F, k) {
     const v = F.view, B = ROBE, deepB = deepLathe(B, v), shade = headShade(f, v, F.pose, 2, 10), legs = F.pose.legs, D = discAt(F);
     const foot = (i: 0 | 1) => { const a = legs[i][2], yaw = ((i ? 1 : -1) * (F.pose.feet?.[i].yaw ?? 8) * Math.PI) / 180, c = Math.cos(yaw), q = Math.sin(yaw), Pp = (x: number, y: number, z: number): P3 => [a[0] + x * c + z * q, y, a[2] + 3 - x * q + z * c], yd = (yaw * 180) / Math.PI;
-      return mass([new Egg(Pp(0, 210, 14), [13, 6.5, 22], -4, yd).outline(v)], SOLE, { dx: -2, dy: -2 }); };
+      return mass([new Egg(Pp(0, 210, 14), [11.7, 5.9, 19.8], -4, yd).outline(v)], SOLE, { dx: -2, dy: -2 }); };
     // ---- the robe: deep night blue, a scatter of small gold stars, a brass band and a row of stars at the hem
     const star4 = (th: number, y: number, r: number) => { const P: P2[] = []; for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4, rr = i % 2 ? r * 0.38 : r; P.push([Math.cos(a) * rr, Math.sin(a) * rr]); } return fill(B.decal(th, y, P, v), GOLD); };
     const dots = [[-50, 92, 4], [-14, 112, 3.2], [28, 98, 3.6], [58, 120, 3], [-34, 134, 3.4], [12, 142, 4.4]];
@@ -419,7 +421,7 @@ export const astronomerF: Costume = {
     const feet = [far, near].map((i) => ({ ...k.foot(i, foot(i)), fade: 'ft' }));
     // ---- loose cream trousers to the ankle, tucked into short brown boots (the robe ends at the lower shin)
     const LT = legTube([24, 23, 21, 20, 21]), TD = legs.map((q) => tube(LT.pts(q), LT.w, v, 9));
-    const shaft = legs.map(([, kn, an]) => tube([[an[0] + (kn[0] - an[0]) * 0.36, an[1] + (kn[1] - an[1]) * 0.36, an[2] + (kn[2] - an[2]) * 0.36], [an[0], an[1] + 4, an[2]]], [13, 14], v, 6));
+    const shaft = legs.map(([, kn, an]) => tube([[an[0] + (kn[0] - an[0]) * 0.36, an[1] + (kn[1] - an[1]) * 0.36, an[2] + (kn[2] - an[2]) * 0.36], [an[0], an[1] + 4, an[2]]], [11.7, 12.6], v, 6));
     const trou = (i: 0 | 1): Piece[] => [{ name: `trou${i}`, svg: mass([TD[i]], TROU, { dx: -6, dy: -4 }) + mass([shaft[i]], BOOT, { dx: -3, dy: -3 }), on: (p) => F.leg(i, p[0], p[1]), cell: 7 }];
     return [
       { name: 'ground', svg: `<defs><radialGradient id="grG"><stop offset="0" stop-color="#6E66AA" stop-opacity=".9"/><stop offset="1" stop-color="#6E66AA" stop-opacity="0"/></radialGradient></defs><ellipse cx="-10" cy="214" rx="320" ry="30" fill="url(#grG)"/>`, on: 'set', cell: 10, placed: true, box: [-340, 180, 660, 66] },
@@ -495,7 +497,8 @@ export const astronomerF: Costume = {
       const TALL = [[0, 0], [0.5, 0], [0.75, 1], [1.28, 1], [1.48, 0], [7.1, 0], [7.3, 1], [7.7, 1], [7.9, 0], [11, 0]], TW = [[0, 0], [2.2, 0], [2.4, 1], [3.92, 1], [4.12, 0], [11, 0]];
       p.rtu = key(t, TALL); p.rth = key(t - 0.1, TALL); p.rwu = key(t, TW); p.rwh = key(t - 0.1, TW);
       const ub = t - 1.4, blow = ub > 0 && ub < 2 ? -30 * Math.exp(-ub * 3.2) * Math.cos(2 * Math.PI * ub * 1.3) : 0;
-      p.rs = Math.max(-30, Math.min(30, ((C.rsl ?? 0) - (C.px ?? 0)) * 1.5 + blow)); p.hb = (p.rs ?? 0) * 0.5;
+      let hs = 0; for (const [ts, A] of HEMK) { const u = t - ts; if (u > 0 && u < 2.5) hs += A * Math.exp(-u * 2.6) * Math.sin(2 * Math.PI * 1.4 * u); }
+      p.rs = Math.max(-30, Math.min(30, ((C.rsl ?? 0) - (C.px ?? 0)) * 1.5 + blow + hs)); p.hb = (p.rs ?? 0) * 0.5;
       const sight = (t >= 0.62 && t < 1.37) || (t >= 7.2 && t < 7.8);
       p.tt = sight ? 1 : 0; p.ft = sight ? 0 : 1; p.hv = 1;
       p.pn = win(t, 3.95, 5.85); p.pp = win(t, 2.3, 3.95); p.pf = win(t, 5.85, 6.9);
