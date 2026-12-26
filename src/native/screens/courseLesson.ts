@@ -80,9 +80,9 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
     if (quiet && !run && !empty) return;
     const taps = new Taps();
     const t = th();
-    // Lesson complete's own film (../momentFiles): made ready unseen near the lesson's end, so the end page never waits for
-    // it; decided once as the end page first shows (a film that came late stays away), gone with that page
-    if (run && !run.end && !run.done && !endPrep && run.progress >= 0.6) {
+    // Lesson complete's own film (../momentFiles): made ready unseen a third of the way in (a busy phone can take seconds),
+    // so the end page never waits for it; decided once as the end page first shows (a film that came late stays away), gone with that page
+    if (run && !run.end && !run.done && !endPrep && run.progress >= 0.35) {
       const w = momentWidth('complete4'), prep = endPrep = readyMoment('complete4', w, Math.round(w * MOMENT_VIEW.complete4[1] / MOMENT_VIEW.complete4[0]));
       void prep.then((f) => { if (endPrep === prep && endUse === undefined && !stopped) endSuit = f; else f?.hide(); });
     }

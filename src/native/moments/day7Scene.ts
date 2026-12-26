@@ -44,8 +44,8 @@ async function run(c: Day7): Promise<boolean> {
   const filmH = Math.max(160, Math.min(Math.round(W * MOMENT_VIEW.day7orig[1] / MOMENT_VIEW.day7orig[0]) + 40, labelY - 8 - top));
   const filmR = { x: 0, y: top + Math.max(0, (labelY - 8 - top - filmH) / 2), w: W, h: filmH };
 
-  // its player first, unseen: no file for this look yet (or the phone cannot read it) → today's scene
-  const suit = await readyMoment('day7orig', W, filmH);
+  // its player first, unseen: no file for this look yet, the phone cannot read it or is too busy to have it ready in 2.5 s → today's scene
+  const suit = await readyMoment('day7orig', W, filmH, 2500);
   if (!suit) return false;
 
   const pics: number[] = [];

@@ -80,16 +80,30 @@ export function warmMoment(key: MomentKey): Promise<string | null> {
 }
 
 /** `key`'s player made ready unseen in a box `w` x `h` (CSS px): `start()` it once its place is laid (`move` there first).
- *  Null when its file is not there yet (made now for next time) or the phone could not read it (made again). */
-export async function readyMoment(key: MomentKey, w: number, h: number): Promise<SuitShown | null> {
+ *  Null when its file is not there yet (made now for next time) or the phone could not read it (made again), and, with
+ *  `ms`, when it is not ready by then (put away as it arrives; the file stays for next time). A moment that plays the
+ *  moment it is earned never waits on a busy phone: the loading took 24-36 s on the test emulator right after a start
+ *  (QA runs 499 / 503, 2026-12-26) and 1 s later on. */
+export async function readyMoment(key: MomentKey, w: number, h: number, ms = 0): Promise<SuitShown | null> {
   const path = momentFile(key);
   if (!path) return null;
-  const s = await showSuit(path, { x: 0, y: 0, w, h }, { on: false });
-  if (!s) known.delete(key);
+  const t0 = performance.now();
+  const load = showSuit(path, { x: 0, y: 0, w, h }, { on: false }).then((s) => {
+    const wall = Math.round(performance.now() - t0);
+    loads.push({ key, wall, phone: s?.info.ms ?? -1 }); if (loads.length > 6) loads.shift();
+    console.info(`[suit] ${key} ready in ${wall} ms (phone ${s?.info.ms ?? '-'} ms)`);
+    if (!s) known.delete(key);
+    return s;
+  });
+  let late = false;
+  const s = ms > 0 ? await Promise.race([load, new Promise<null>((r) => setTimeout(() => { late = true; r(null); }, ms))]) : await load;
+  if (late) { void load.then((x) => x?.hide()); return null; }
   last = s;
   return s;
 }
 let last: SuitShown | null = null;
+/** The last few players made ready: how long each took, all told and on the phone's own thread (the app check reads it). */
+export const loads: { key: MomentKey; wall: number; phone: number }[] = [];
 /** The last moment's own work per frame since the last ask (the app check reads it). */
 export const momentStat = () => last?.stat() ?? Promise.resolve({});
 
