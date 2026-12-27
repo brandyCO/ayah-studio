@@ -5,6 +5,7 @@
 import { Capacitor } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { dir } from '../i18n';
+import { busyNow, momentNow } from '../quiet';
 import { parse } from '../ui/figure';
 import { showSuit, type SuitShown } from './suit';
 import type { MomentKey } from './momentSuit';
@@ -68,6 +69,8 @@ export function warmMoment(key: MomentKey): Promise<string | null> {
       if (!uri) {
         const { momentSuit } = await import('./momentSuit');
         const bytes = await momentSuit(key, w.fig, { rtl: w.rtl, px: w.px, signal: stop.signal });
+        // the save (base64 + the bridge) runs on the page: not while a screen opens or a finger is on the phone
+        await quietFor(stop.signal);
         if (stop.signal.aborted) return null;
         uri = (await Filesystem.writeFile({ directory: Directory.Cache, path: w.name, data: base64(bytes), recursive: true })).uri;
         void tidy(key, w.name);
@@ -141,6 +144,15 @@ async function tidy(key: MomentKey, keep: string) {
       if (f.name.startsWith(`${key}-`) && `${DIR}/${f.name}` !== keep) await Filesystem.deleteFile({ directory: Directory.Cache, path: `${DIR}/${f.name}` }).catch(() => {});
     }
   } catch { /* nothing to tidy */ }
+}
+
+/** Resolves once nothing is opening, moving or touched (quiet.ts `busyNow`, `momentNow`), or after 20 s, or when stopped. */
+function quietFor(signal: AbortSignal): Promise<void> {
+  const t0 = performance.now();
+  return new Promise((ok) => {
+    const tick = () => (!signal.aborted && performance.now() - t0 < 20_000 && (busyNow() || momentNow()) ? setTimeout(tick, 300) : ok());
+    tick();
+  });
 }
 
 function base64(b: Uint8Array): string {

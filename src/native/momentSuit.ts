@@ -30,9 +30,10 @@ export async function momentSuit(key: MomentKey, fig: string | Partial<Fig>, o: 
     try { return await inWorker(key, fig, o); } catch (e) { if (o.signal?.aborted || !(e instanceof Started)) throw e; }
   }
   const [{ momentSuit: make }, { hold }] = await Promise.all([import('../ui/costumes/daySuit'), import('../ui/costumes/dayRest')]);
-  const wait = () => hold(document.hidden || signingIn());
+  const wait = () => hold(document.hidden || signingIn() || busyNow() || momentNow());
   document.addEventListener('visibilitychange', wait); addEventListener('signing-in', wait); wait();
-  try { return await make(key, fig, o); } finally { document.removeEventListener('visibilitychange', wait); removeEventListener('signing-in', wait); hold(false); }
+  const look = window.setInterval(wait, 250); // made on the page: never while a screen opens or a finger is on the phone
+  try { return await make(key, fig, o); } finally { clearInterval(look); document.removeEventListener('visibilitychange', wait); removeEventListener('signing-in', wait); hold(false); }
 }
 
 // ── Calm ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -124,22 +125,30 @@ async function one(key: MomentKey, fig: string | Partial<Fig>, o: MomentSuitOpti
     if (!worker) {
       try { worker = new Worker(new URL('../ui/costumes/daySuitWorker.ts', import.meta.url), { type: 'module' }); } catch (e) { void keep(db, 'run'); no(new Started(String(e))); return; }
     }
-    const w = worker; let heard = false, held = false;
+    const w = worker; let heard = false, held = false, paused = false;
     // Hidden or signing in: the worker pauses, and as it no longer draws, the mark comes off (an app closed from the
     // background is not one that died drawing); it goes back on, on the disk, before the worker goes on.
     const wait = () => {
-      const h = document.hidden || signingIn(); if (h === held) return; held = h;
-      if (h) { w.postMessage({ hold: true }); void keep(db, 'run'); }
+      const h = document.hidden || signingIn(); if (h === held) { busy(); return; } held = h;
+      if (h) { w.postMessage({ hold: true }); paused = true; void keep(db, 'run'); }
       else void keep(db, 'run', Date.now(), true).then((on) => {
         if (held) return;
-        if (on) w.postMessage({ hold: false }); else { end(true); no(new Started('no mark')); } // no mark, no worker: made on the page
+        if (on) { paused = busyNow() || momentNow(); if (!paused) w.postMessage({ hold: false }); } else { end(true); no(new Started('no mark')); } // no mark, no worker: made on the page
       });
     };
+    // A screen opening, a sheet, a moment or a touch in the last 1.5 s: the worker rests too (the mark stays on, it is
+    // only waiting), so the page and the phone's one or two cores are the person's (QA run 515, 2026-12-27: the
+    // costume stage, tapped while Lesson complete was being made, opened 4.5 s late at 6x).
+    const busy = () => {
+      const b = !held && (busyNow() || momentNow()); if (held || b === paused) return; paused = b;
+      w.postMessage({ hold: b });
+    };
+    const look = window.setInterval(busy, 250);
     const drop = () => { w.terminate(); if (worker === w) worker = null; };
     const end = (bad: boolean) => {
       signal?.removeEventListener('abort', stop); document.removeEventListener('visibilitychange', wait); removeEventListener('signing-in', wait);
-      w.onmessage = w.onerror = null; void keep(db, 'run');
-      if (bad) drop(); else { if (held) w.postMessage({ hold: false }); idle = window.setTimeout(drop, 60_000); }
+      clearInterval(look); w.onmessage = w.onerror = null; void keep(db, 'run');
+      if (bad) drop(); else { if (paused) w.postMessage({ hold: false }); idle = window.setTimeout(drop, 60_000); }
     };
     const stop = () => { end(true); no(signal?.reason ?? new DOMException('stopped', 'AbortError')); };
     signal?.addEventListener('abort', stop, { once: true });
