@@ -552,7 +552,8 @@ let navAt = performance.now();
 // The screen being left no longer counts as shown: its pictures still waiting (a collection's 20 stills) go behind the
 // next screen's, which shownFirst marks once it reaches the phone; until then only those of a screen shown are made
 // (QA run 512: a costume stage opened 6 s after the collection took 2.8 s, the collection's stills encoded in between).
-addEventListener('hashchange', () => { navAt = performance.now(); shownJobs = new Set(); touched(); });
+const __pm = (n: string) => { const g = globalThis as { __csProbe?: { m: [string, number][] } }; g.__csProbe?.m.push([n, Math.round(performance.now())]); };
+addEventListener('hashchange', () => { __pm('hash:' + location.hash + ':q' + drawQ.length + ':d' + drawing + ':o' + opening); navAt = performance.now(); shownJobs = new Set(); touched(); });
 function opened(sid: string) {
   if (MOCK()) return;
   const ms = performance.now() - navAt;
@@ -618,6 +619,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       }
       if (away() && leaving) return; // (QA run 153: a black page between the path and its lesson)
       if (away()) { kitHidden(sid); if (shown) { shown = false; await park(); } if (hadFields) { placeFields(sid, {}, []); hadFields = false; } hideActors(); return; }
+      if (!shown) __pm(`paint:${sid}`);
       if (!shown) { holdSid(sid, born); holding = true; holdDraws(true); }
       // A tab screen left earlier: the phone still holds it, so it shows in the first frame (QA 12 Dec: warm Me and Learn
       // read their snapshot and sent the whole tree again on every return). The fresh build below then sends what changed.
@@ -637,6 +639,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       // Only the interface face (Nunito, or the Arabic one) is waited for here; the Quran faces only by a tree that writes
       // in them, below (all five took seconds after a restart on a slow phone: QA 2026-12-07).
       if (!MOCK()) await uiFontFor(dir() === 'rtl' ? ['Nunito', 'ArabicUI', 'ArabicUI-b'] : ['Nunito']).catch(() => {});
+      if (!shown) __pm(`font:${sid}`);
       const L = look();
       // Shown at once from what was built ahead however long ago (a fresh build follows): a tab first opened after a few
       // minutes was built from nothing again (Marwan 2026-12-05: "I don't want to wait 1 to 2 seconds even the first time").
@@ -657,7 +660,9 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       const t = w0 ? w0.t : new Taps();
       const t0 = performance.now();
       const slow = window.setTimeout(() => report(sid, 'slow'), 8000);
+      if (!shown) __pm(`build:${sid}`);
       const b = w0 ? w0.b : await build(t, L).finally(() => clearTimeout(slow));
+      if (!shown) __pm(`built:${sid}:q${drawQ.length}:d${drawing}`);
       if (w0) { clearTimeout(slow); again = true; } // shown from what was built ahead; built fresh right after
       if (MOCK()) (globalThis as { __buildMs?: number[] }).__buildMs?.push(performance.now() - t0); // benches
       // The Quran faces (sent after the interface ones, seconds on a slow phone after a start) are waited for only by a
@@ -677,7 +682,9 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       if (!shown && enter === 'push') s.x = side * innerWidth;
       if (!shown && (enter === 'fade' || enter === 'up')) s.op = 0; // never one opaque frame before the move (QA run 153)
       if (shown) b.before?.();
+      if (!shown) __pm(`show:${sid}`);
       const res = shown ? await ui().update(b.slide ? { ...s, slide: b.slide, ...(b.depth ? { depth: true } : {}) } : s) : await ui().show({ ...s, dpr: dpr(), rtl: dir() === 'rtl' });
+      if (__pm) __pm(`${shown ? 'updated' : 'shown'}:${sid}`);
       if (gone) return; // left while the phone was drawing it: nothing more is sent to a page already taken away
       if (!shown) opened(sid);
       if (!shown && entered === null) {

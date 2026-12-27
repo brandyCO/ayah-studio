@@ -655,9 +655,14 @@ export async function art(key: string, el: Element, w: number, h: number, color?
     img = new Image();
     img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(svg))}`;
   }
+  const pb = (globalThis as { __csProbe?: { art: unknown[] } }).__csProbe, a0 = performance.now();
   try { await img.decode(); } catch { return ''; }
+  const a1 = performance.now();
   g.drawImage(img, 0, 0, cw, ch);
-  await ui().art({ key, png: c.toDataURL('image/png').split(',')[1], w, h });
+  const png = c.toDataURL('image/png').split(',')[1];
+  const a2 = performance.now();
+  await ui().art({ key, png, w, h });
+  pb?.art.push([key.slice(0, 40), Math.round(a0), Math.round(a1 - a0), Math.round(a2 - a1), Math.round(performance.now() - a2), png.length]);
   sent.add(key);
   return key;
 }

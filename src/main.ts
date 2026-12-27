@@ -1,3 +1,5 @@
+{ const g = globalThis as { __csProbe?: { m: unknown[]; lt: unknown[]; art: unknown[] } }; g.__csProbe = { m: [], lt: [], art: [] };
+  try { new PerformanceObserver((l) => { for (const e of l.getEntries()) g.__csProbe!.lt.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask', buffered: true }); } catch { /* none */ } }
 // Entry: hash router for the three Phase 0 screens.
 //   #/                 surah list (the app itself opens on the mushaf: where the user left off, or Al-Fatiha)
 //   #/search           the same list with the search box focused (surah, 2:255, juz 5, page 50, words)
