@@ -805,11 +805,12 @@ export async function friendMoments(): Promise<void> {
   });
   if (!due && !kept.length) { markSocialSeen('moments', pulse.p); return; }
   // Never on top of a tap or a page being turned (QA gate 2026-12-07): it waits until the screen was left alone.
-  const { whenStill, afterMoment } = await import('../quiet');
+  const { whenStill } = await import('../quiet');
   if (!(await whenStill()) || !account()) { momentAt = 0; return; }
   const m = await import('../ui/friends');
-  // a moment that began while this one loaded plays first (QA run 505: the lesson's end film was covered at 0.8 s)
-  await afterMoment();
+  // looked at again a beat later: a page that changed without a touch (a lesson's end page and its film) plays first
+  // (QA runs 505/506: the friend streak covered the lesson's end film 2 s in)
+  if (!(await whenStill(1200, 30_000)) || !account()) { momentAt = 0; return; }
   if (due) { await m.friendMilestone(data.friends); return; }
   // Every other day the streak goes on: one small card for all the friends kept today (owner 2026-11-12).
   await m.friendDayMoment(kept);
