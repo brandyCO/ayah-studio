@@ -131,9 +131,10 @@ async function stage(tp: Taps, L: Look): Promise<Built> {
   // The stage stays on screen (pinned with the top) while its story, how to get it and the others scroll under it: as
   // large as its frame allows, never more than 40 % of the screen's height.
   const SH = Math.min(Math.round(W * aspect(x)), Math.round(innerHeight * 0.4)), fs = fit(x, W, SH);
+  // (its own still asked first: pictures are made in the order asked)
+  const stillP = imageArt(stillUrl(x), Math.round(fs.w), Math.round(fs.h));
   const [head, starE, starW, thumbs, stillK] = await Promise.all([top(tp, L, cst('cs.title')), lightStarEdge(18), lightStarK(16),
-    Promise.all(list.map((y) => { const f = fit(y, 72, 64); return imageArt(stillUrl(y), Math.round(f.w), Math.round(f.h)); })),
-    imageArt(stillUrl(x), Math.round(fs.w), Math.round(fs.h))]);
+    Promise.all(list.map((y) => { const f = fit(y, 72, 64); return imageArt(stillUrl(y), Math.round(f.w), Math.round(f.h)); })), stillP]);
   const wall = argb(x.paper), ink = darkWall(x.paper) ? '#ffffffff' : '#ff3b2600';
   // The wall: a strip for its rarity on top (nothing may sit on the film itself: the phone draws it over the page), then
   // the box the phone plays the costume in, its own colour all round. Its still is under it until the film covers it.

@@ -87,9 +87,25 @@ export const lightStarK = (size: number) => import('../../ui/lanternArt').then((
 export function imageArt(url: string, w: number, h: number): Promise<string> {
   const key = `im:${url}:${w}x${h}`;
   if (made.has(key)) return made.get(key)!;
-  const i = new Image();
-  i.src = url;
-  return remember(key, art(key, i, w, h).catch(() => ''));
+  // In the drawing queue like `drawn`, so a screen on its way to the phone goes first: made at once, the 20 costume
+  // stills' pictures held the collection's first open 2.5 s at 6x (QA run 509), each one encoded before the screen showed.
+  const now = Promise.resolve(key);
+  made.set(key, now);
+  if (hasArt(key)) return now;
+  const job = async () => {
+    waiting.delete(key);
+    await loadKept();
+    if (hasArt(key)) { landed(key, true); return; }
+    const i = new Image();
+    i.src = url;
+    const got = await art(key, i, w, h).catch(() => '');
+    if (!got) made.delete(key); // asked again on the next paint
+    landed(key, !!got);
+  };
+  waiting.set(key, job);
+  drawQ.push(job);
+  pumpDraws();
+  return now;
 }
 /** A drawing the app makes as an element of its own (a chest, a flame, a badge) as art: laid out out of sight, pictured
  *  once by its key. Never the screen's page: the element is made here for the picture. */
@@ -251,6 +267,8 @@ function shownFirst(s: Pick<Surface, 'top' | 'body' | 'dock'>) {
   shownJobs = mine;
   const now = drawQ.filter((j) => mine.has(j));
   if (now.length) drawQ.splice(0, drawQ.length, ...now, ...drawQ.filter((j) => !mine.has(j)));
+  // right after a tap only these are made, and they may have been waiting for this paint to count as shown
+  if (now.length) pumpDraws();
 }
 /** A kit sheet's pictures (native/kit.ts) count as the shown screen's: made first, and not held after a tap. Call what it
  *  gives when the sheet closes: those not made yet then wait behind the page's own. */
