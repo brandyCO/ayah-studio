@@ -222,24 +222,32 @@ public class StagePlugin extends Plugin {
                 try (java.io.InputStream in = src.startsWith("/") ? new java.io.FileInputStream(src) : assets.open("public/" + src)) {
                     java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); byte[] buf = new byte[65536]; for (int n; (n = in.read(buf)) > 0; ) o.write(buf, 0, n); file = o.toByteArray();
                 }
+                long tRead = System.nanoTime();
                 Suit suit = new Suit(file);
+                long tParse = System.nanoTime();
                 // Played once across the opening and the loop here, off the screen's thread, so a file that cannot play is refused
                 // with its reason (the page then keeps its still picture) instead of failing while drawn.
                 for (int k = 0; k <= 24; k++) suit.to((suit.open + suit.loop) * k / 24f);
                 suit.to(0);
+                long tWarm = System.nanoTime();
                 SuitPainter paint = new SuitPainter(suit, StageSuit.px(suit.view, (float) r.optDouble("w") * dpr, (float) r.optDouble("h") * dpr), true);
-                double ms = (System.nanoTime() - a) / 1e6;
+                long tPaint = System.nanoTime();
+                double ms = (tPaint - a) / 1e6;
+                // where the loading time went (the app check reads it): reading the file, its head, the trial run, the pictures
+                String steps = Math.round((tRead - a) / 1e6) + "/" + Math.round((tParse - tRead) / 1e6) + "/" + Math.round((tWarm - tParse) / 1e6) + "/" + Math.round((tPaint - tWarm) / 1e6);
                 getActivity().runOnUiThread(() -> {
                     StageView s = view();
                     if (s == null) { paint.recycle(); call.reject("no stage"); return; }
                     long now = AnimationUtils.currentAnimationTimeMillis();
                     StageSuit old = s.suits.remove(id); if (old != null) old.recycle();
                     StageSuit f = new StageSuit(paint, paper, t0, now); f.doc = doc; f.held = held;
+                    // (made ready unseen: nothing drawn or counted until `suitMove` turns it on, at the moment its page is laid)
+                    f.on = !Boolean.FALSE.equals(call.getBoolean("on", true));
                     float[] p = doc ? inPage(r, dpr) : place(s, r, dpr); f.x = p[0]; f.y = p[1]; f.w = p[2]; f.h = p[3];
                     f.clip = clipOf(s, call.getObject("clip"), dpr);
                     s.suits.put(id, f); s.kick();
                     JSObject o = new JSObject(); o.put("ms", Math.round(ms)); int pts = 0; for (Suit.Part q : suit.parts) pts += q.points;
-                    o.put("parts", suit.parts.length); o.put("points", pts); o.put("seconds", suit.open + suit.loop); o.put("opening", suit.open); o.put("kb", file.length / 1024); o.put("mb", paint.memory() / 1048576.0);
+                    o.put("parts", suit.parts.length); o.put("points", pts); o.put("seconds", suit.open + suit.loop); o.put("opening", suit.open); o.put("kb", file.length / 1024); o.put("mb", paint.memory() / 1048576.0); o.put("steps", steps); o.put("pics", suit.picAt.length);
                     call.resolve(o);
                 });
             } catch (Exception e) { call.reject("costume " + src + " cannot play: " + e); }
@@ -252,6 +260,7 @@ public class StagePlugin extends Plugin {
         JSObject r = call.getObject("rect");
         float dpr = call.getFloat("dpr", 1f);
         Boolean on = call.getBoolean("on"), still = call.getBoolean("still");
+        Double t0 = call.getDouble("t0");
         ui(call, (s, now) -> {
             StageSuit f = s.suits.get(id);
             if (f == null) return;
@@ -259,6 +268,8 @@ public class StagePlugin extends Plugin {
             if (on != null) f.on = on;
             // (let go of its still, it plays on from that moment)
             if (still != null && still != f.held) { f.held = still; if (!still) { f.t0 = f.suit.still; f.start = now; } }
+            // (started again from a moment of its own, e.g. its beginning once a hidden one is shown)
+            if (t0 != null) { f.held = false; f.t0 = t0; f.start = now; }
         });
     }
 

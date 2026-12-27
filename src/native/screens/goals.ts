@@ -139,6 +139,8 @@ export function mount(root: HTMLElement): () => void {
     void bringChest(() => { drop(/^goals:/); scr.paint(); });
     // today's streak moment when a lesson's bigger moment took its turn (one big moment per lesson, owner 2026-12-22)
     void import('../../ui/streakMoment').then((m) => m.streakIfDue());
+    // Day 7's film for this look made ahead in a quiet moment (from a streak's 4th day)
+    setTimeout(() => void import('../momentFiles').then((m) => m.warmDay7()).catch(() => {}), 4000);
   };
   const bringSoon = window.setTimeout(bring, 0);
   root.addEventListener('screen-shown', bring);

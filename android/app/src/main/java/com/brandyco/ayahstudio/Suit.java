@@ -20,7 +20,7 @@ final class Suit {
   static final class Morph { int by; float[] d; }
   /** One picture on its small grid. */
   static final class Part {
-    String name; boolean skin, plain; /** Seen only in the opening. */ boolean once; int cols, rows, points, pic, other = -1, fade = -1; /** When it shows: from, to, from, to, in ticks. */ int[] on; Morph[] morph; float bx, by, bw, bh;
+    String name; boolean skin, plain; /** Drawn again in the rim light's colour while it is up (head `rim`). */ boolean rim; /** Seen only in the opening. */ boolean once; int cols, rows, points, pic, other = -1, fade = -1; /** When it shows: from, to, from, to, in ticks. */ int[] on; Morph[] morph; float bx, by, bw, bh;
     /** Where its points are now, and how much of it (and of its other side) shows at each; `both`: its other side shows at all. */
     float[] xy; int[] tone, tone2; boolean both;
     float[] rest, share; int[] bone; int keysBy = -1; float[] keysAt; float[][] keysRest;
@@ -30,6 +30,9 @@ final class Suit {
   final Part[] parts; /** The pictures: where each WebP is in the file. */ final byte[] file; final int[] picAt, picLong;
   private final int moments, back, first, end, bones, params, channels; private final float fps; /** The tick of each moment, and the end. */ private final int[] tick; private int last; private final int[] lineAt, lineN; private final float[] film, now; private final float[][] jumps;
   private final int cut, flatOn, dye; private float tickNow; private final int[] echo;
+  /** A light from behind (head `rim`, optional): the `rim` parts drawn again in `rimColour`, moved by each step [dx, dy] at an
+   *  opacity of op × rim(), just before the first of them; `rimSteps` = dx, dy, op, dx, dy, op… */
+  final int rimColour; final float[] rimSteps; private final int rimBy;
   private final float[] C = new float[256], D = new float[256], V = new float[7];
 
   Suit(byte[] file) throws JSONException {
@@ -54,12 +57,14 @@ final class Suit {
     JSONArray names = J.names(); int nj = names == null ? 0 : names.length(); java.util.HashMap<String, Integer> param = new java.util.HashMap<>(); jumps = new float[nj][]; now = new float[channels + nj];
     for (int i = 0; i < P.length(); i++) param.put(P.getString(i), params + i); for (int i = 0; i < nj; i++) { param.put(names.getString(i), channels + i); jumps[i] = floats(J.getJSONArray(names.getString(i))); }
     cut = find(param, "cut"); flatOn = find(param, "flat"); dye = find(param, "dye"); echo = new int[flat == null ? 1 : flat.length]; for (int i = 1; i < echo.length; i++) echo[i] = find(param, "echo" + i);
+    JSONObject R = o.optJSONObject("rim"); JSONArray RS = R == null ? null : R.getJSONArray("steps"); rimBy = R == null ? -1 : find(param, R.getString("by")); rimColour = R == null ? 0 : 0xFF000000 | Integer.parseInt(R.getString("colour"), 16);
+    rimSteps = new float[RS == null ? 0 : RS.length() * 3]; for (int i = 0; i < rimSteps.length; i++) rimSteps[i] = (float) RS.getJSONArray(i / 3).getDouble(i % 3);
 
     JSONArray list = o.getJSONArray("parts"); parts = new Part[list.length()];
     for (int i = 0; i < parts.length; i++) {
       JSONObject q = list.getJSONObject(i); Part p = parts[i] = new Part(); float[] box = floats(q.getJSONArray("box"));
       p.name = q.getString("name"); p.skin = q.getString("kind").equals("skin"); p.cols = q.getInt("cols"); p.rows = q.getInt("rows"); p.points = (p.cols + 1) * (p.rows + 1); p.xy = new float[p.points * 2]; p.bx = box[0]; p.by = box[1]; p.bw = box[2]; p.bh = box[3];
-      p.pic = q.getInt("pic"); p.other = q.optInt("other", -1); p.plain = q.optBoolean("plain"); if (q.has("fade")) p.fade = param.get(q.getString("fade"));
+      p.pic = q.getInt("pic"); p.other = q.optInt("other", -1); p.plain = q.optBoolean("plain"); p.rim = q.optBoolean("rim"); if (q.has("fade")) p.fade = param.get(q.getString("fade"));
       JSONArray on = q.getJSONArray("on"); p.on = new int[on.length()]; for (int k = 0; k < p.on.length; k++) p.on[k] = on.getInt(k); p.once = p.on.length == 0 || p.on[p.on.length - 1] <= back;
       JSONArray m = q.optJSONArray("morph"); p.morph = new Morph[m == null ? 0 : m.length()];
       for (int k = 0; k < p.morph.length; k++) { Morph e = p.morph[k] = new Morph(); e.by = param.get(m.getJSONObject(k).getString("by")); e.d = run(S, m.getJSONObject(k).getJSONObject("d")); }
@@ -91,6 +96,8 @@ final class Suit {
   }
   private int after(int k) { return k < moments ? k : k - moments + first; }
   /** How solid a part is, 0 to 1. */
+  /** How far the rim light is up now (0 = none). */
+  float rim() { return rimBy < 0 ? 0 : Math.max(0, Math.min(1, now[rimBy])); }
   float solid(Part p) { return p.fade < 0 ? 1 : Math.max(0, Math.min(1, now[p.fade])); }
   boolean shows(Part p) { int[] L = p.on; int k = 0; while (k < L.length && L[k] <= tickNow) k++; return (k & 1) == 1; }
   /** Below this height only the plain parts show (a pot he stands in); NaN: nothing is hidden. */

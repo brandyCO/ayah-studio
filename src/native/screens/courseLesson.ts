@@ -24,11 +24,14 @@ import { CAST_FIG, castFor, type CastId } from '../../ui/courseCast';
 import { WHY } from '../../ui/courseReport';
 import { coachN, dk, lampInner, noteLamps, viewNodes, watchBlowOut } from './courseViews';
 import { toast } from '../../ui/dom';
+import { holdMoment, momentsHeld, sheetNow } from '../../quiet';
 import { earnTarget, untilNext } from '../../ui/learnLamps';
 import { sfx } from '../../ui/sfx';
 import { drawn, img, svgArt, ui } from './base';
 import { newPad, onTrace, traceGuide, tracePad, traceScore, type TraceGuide } from '../lessonParts';
 import { DEFAULT, encode, figureArms, figureSvg, parse } from '../../ui/figure';
+import { MOMENT_OPEN, MOMENT_VIEW, day7Ahead, momentWidth, readyMoment, warmDay7, warmMoment } from '../momentFiles';
+import type { SuitShown } from '../suit';
 import { sceneStill } from '../../ui/courseScenes';
 import { livingMake, livingNow } from '../livingKit';
 import { lessonStyles, openPageView, pageViewAvailable, type PageView } from '../mushafPageView';
@@ -58,6 +61,7 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
     if (!told) { told = true; dispatchEvent(new Event('kit-lesson-up')); }
   };
   let run: LessonRun | null = null, stopped = false, empty = false, timer = 0, meta: Awaited<ReturnType<typeof loadMeta>> | null = null;
+  endPrep = null; endSuit = null; endUse = undefined; endStarted = false; filmAt = null; clearInterval(endWatch); holdFilm(false);
   // Lesson done: the end screen stays until the reward moment is on the phone, then goes under it (QA run 154: it went
   // at once and left ~2 s of an empty dark screen at 6x while the moment's pictures were drawn). At most 3 s.
   let waiting = false;
@@ -76,6 +80,16 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
     if (quiet && !run && !empty) return;
     const taps = new Taps();
     const t = th();
+    // Lesson complete's own film (../momentFiles): made ready unseen a third of the way in (a busy phone can take seconds),
+    // so the end page never waits for it; decided once as the end page first shows (a film that came late stays away), gone with that page
+    if (run && !run.end && !run.done && !endPrep && run.progress >= 0.35) {
+      const w = momentWidth('complete4'), prep = endPrep = readyMoment('complete4', w, Math.round(w * MOMENT_VIEW.complete4[1] / MOMENT_VIEW.complete4[0]));
+      void prep.then((f) => { if (endPrep === prep && endUse === undefined && !stopped) endSuit = f; else f?.hide(); });
+      // the lesson that would light the 7th flame: Day 7's film made ready too, so it plays the moment the streak comes
+      void import('../../data/journey').then(({ streak }) => { const s = streak(); if (!s.litToday && s.days === 6) day7Ahead(); }).catch(() => {});
+    }
+    if (run?.end && endUse === undefined) { endUse = run.end.pass && run.endPage === 0 ? endSuit : null; if (!endUse) endSuit?.hide(); else holdFilm(true); endSuit = null; }
+    if (endUse && (!run?.end || run.done || run.endPage !== 0)) { endUse.hide(); endUse = null; clearInterval(endWatch); holdFilm(false); }
     const tree = empty ? emptyTree(taps, t, back) : !run ? loadingTree(t, taps, back) : run.done ? null : run.end ? await endTree(run, taps, t) : await lessonTree(run, taps, t, hadith, meta);
     if (stopped) return;
     if (!tree) { spotClose(); if (run?.done) leaveForMoment(); else goneTree(me); return; }
@@ -83,6 +97,21 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
     if (run?.end && run.endPage !== 1 && !heroDone) { heroDone = true; void ui().hero?.({ from: { sid: SID, id: 'lhead' }, to: { sid: SID, id: 'lreward' } }).catch(() => {}); }
     const laid = await showTree(tree, taps, { slide, by: me });
     noteLamps(laid);
+    // the film where its box was laid, from its beginning once the page has risen
+    const box = laid?.lsuit;
+    if (endUse && box) {
+      const r = { x: box[0], y: box[1], w: box[2], h: box[3] }, u = endUse;
+      filmAt = r;
+      if (!endStarted) {
+        endStarted = true;
+        // a reward moment (a friend's streak, paid by this lesson's XP) can come up over the end page: the stage sits above
+        // moments, so the film waits for it to end and steps away while one covers the page
+        // covered: looked at again every 300 ms (afterMoment would also wait for the film's own hold), at most 30 s
+        const t0 = performance.now();
+        const go = () => { if (endUse !== u || stopped) return; if (covered() && performance.now() - t0 < 30_000) { setTimeout(go, 300); return; } u.start(0, filmAt ?? r); watch(u); setTimeout(() => { if (endUse === u) holdFilm(false); }, MOMENT_OPEN.complete4 + 400); };
+        setTimeout(go, 280);
+      } else u.move(r);
+    }
     // the characters act the answer (Marwan 22 Dec: alive, like Duolingo's): a bounce for a right one, a calm open hand
     // for a miss (never sad); the friend in a scenario answers too; a new card: the friend nods as it speaks
     if (laid && run && !run.end) {
@@ -160,6 +189,7 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
     stopBlow();
     stopLessonAudio();
     spotClose();
+    endUse?.hide(); endSuit?.hide(); endUse = endSuit = null; endPrep = null; clearInterval(endWatch); holdFilm(false);
     goneTree(me);
   };
 }
@@ -170,7 +200,7 @@ export function warmLesson(c: Kind, u: Unit) {
   void followSupported().catch(() => {});
   void uiFont().catch(() => {});
   void courseMap(c).then((map) => itemsOf(c, map, u)).catch(() => {});
-  void lampPics(); setTimeout(() => { { const w = innerHeight >= 760 ? 230 : 170; void endFig(true, undefined, w, Math.round(w * 190 / 170)).catch(() => {}); } void import('./rivalParts').then((m) => m.ptsK()).catch(() => {}); }, 1500); void coachArt(false);
+  void lampPics(); setTimeout(() => { void warmMoment('complete4'); warmDay7(); }, 2500); setTimeout(() => { { const w = innerHeight >= 760 ? 230 : 170; void endFig(true, undefined, w, Math.round(w * 190 / 170)).catch(() => {}); } void import('./rivalParts').then((m) => m.ptsK()).catch(() => {}); }, 1500); void coachArt(false);
 }
 
 // ---------- Lesson complete (Duolingo's end screen, the web's .cl-end) ----------
@@ -186,6 +216,36 @@ const CAST_MOVE: Record<string, [Gesture, Gesture]> = {
   yusuf: ['pump', 'determined'], karim: ['thumb', 'chin'], layla: ['heart', 'think'],
 };
 let endAt = 0;
+/** Lesson complete's film: its player made ready (`endPrep`, then `endSuit`), the one this end page plays (`endUse`: undefined
+ *  until the end page decides, null for none) and whether it was started. One lesson screen at a time. */
+let endPrep: Promise<SuitShown | null> | null = null, endSuit: SuitShown | null = null, endUse: SuitShown | null | undefined, endStarted = false;
+let filmAt: { x: number; y: number; w: number; h: number } | null = null, endWatch = 0;
+/** While its opening plays the film holds the page like a reward moment (../../quiet), so what waits for a still screen
+ *  (the Fajr chest card found by a night lesson, QA run 504) comes after it, not over it. At most 12 s. */
+let filmHeld = false, filmHoldT = 0;
+function holdFilm(on: boolean) {
+  if (on === filmHeld) return;
+  filmHeld = on; holdMoment(on); clearTimeout(filmHoldT);
+  if (on) filmHoldT = window.setTimeout(() => holdFilm(false), 12000);
+}
+/** Another reward moment covers the page (the film's own hold left out). */
+// a moment the phone plays (../moment.ts `kit-moment`: how many play now) sits under the Stage, so the film steps off for it
+let kitPlaying = 0;
+addEventListener('kit-moment', (e) => { kitPlaying = (e as CustomEvent<number>).detail ?? 0; });
+const momentOver = () => kitPlaying > 0 || momentsHeld() - (filmHeld ? 1 : 0) > 0 || !!(globalThis as { __momentBusy?: () => boolean }).__momentBusy?.();
+/** The film starts only once nothing covers the page: no moment and none of the phone's sheets. */
+const covered = () => momentOver() || sheetNow();
+/** The playing film is drawn only while no moment covers the page (checked 4 times a second while its page lasts); under
+ *  a sheet it stays, dimmed with the page. */
+function watch(u: SuitShown) {
+  clearInterval(endWatch);
+  let hid = false;
+  endWatch = window.setInterval(() => {
+    if (endUse !== u) { clearInterval(endWatch); return; }
+    const c = momentOver();
+    if (c !== hid) { hid = c; u.see(!c); }
+  }, 250);
+}
 /** how far today's goal bars have filled (0 … 1) */
 let goalF = 1;
 /** After the streak: today's goals fill from where they stood; a goal this lesson met offers its chest, or Later (Goals keeps it). */
@@ -264,9 +324,13 @@ async function endTree(r: LessonRun, taps: Taps, th: Look): Promise<Tree> {
   // "Up next" earns the space the empty half used to be (the coordinator 24 Dec): the lesson the path opens next
   const upNext = e.pass && e.next && !e.review?.length ? e.next : '';
   const extra = (upNext ? 96 : 0) + (e.boost ? 40 : 0) + (e.light ? 34 : 0) + (e.bonus ? 50 : 0) + (e.combo ? 50 : 0) + (e.best?.length ?? 0) * 40 + (e.review?.length ? 60 + e.review.length * 70 : 0);
-  const lead = Math.max(sf.t + 60, Math.round((innerHeight - 160 - sf.b - (me ? H : 0) - 230 - extra) / 2));
+  // Lesson complete's own film in place of the still character (paint() starts it in this box): as wide as the page, as
+  // tall as its frame allows without pushing the tiles under Continue, never shorter than the character it replaces
+  const BW = momentWidth('complete4');
+  const boxH = endUse ? Math.max(H, Math.min(Math.round(BW * MOMENT_VIEW.complete4[1] / MOMENT_VIEW.complete4[0]), innerHeight - (160 + sf.b) - (sf.t + 60) - 230 - extra - 18)) : 0;
+  const lead = Math.max(sf.t + 60, Math.round((innerHeight - 160 - sf.b - (endUse ? boxH : me ? H : 0) - 230 - extra) / 2));
   const body = colN({ p: [lead, 20, 160 + sf.b, 20], gap: 18, al: 'c' },
-    me ? artN(me, W, H, { anim: 'drop', k: 'meIn' }) : null,
+    endUse ? colN({ w: BW, h: boxH, id: 'lsuit', k: 'lsuit' }) : me ? artN(me, W, H, { anim: 'drop', k: 'meIn' }) : null,
     tx(e.title, 30, !e.pass ? RED_E : e.legend ? VIOLET_E : GOLD_E, { wt: 900, ta: 'c' }),
     tx(e.sub, 16, th.muted, { ta: 'c', wt: 700 }),
     row({ gap: 10, pw: 1, al: 's', p: [8, 0, 0, 0] },
