@@ -76,12 +76,16 @@ async function top(tp: Taps, L: Look, title: string): Promise<N> {
 }
 
 // —— #/me/costumes: all of them ——
+/** A collection card's picture box, and its still at that size: the stage's strip shows the same picture smaller, so coming
+ *  from the collection nothing new is made for it (QA run 513: twenty strip pictures of their own kept a slow phone busy). */
+const tileBox = () => { const W = Math.min(innerWidth, 560), cw = Math.floor((W - 32 - 12) / 2); return { cw, ch: Math.round(cw * 0.9) }; };
+const tileStill = (x: Costume) => { const { cw, ch } = tileBox(), f = fit(x, cw, ch); return imageArt(stillUrl(x), Math.round(f.w), Math.round(f.h)); };
 let filter: CostumeGroup | 'all' = 'all';
 async function collection(tp: Taps, L: Look): Promise<Built> {
   const list = ordered(), mine = list.filter(costumeOwned).length;
-  const W = Math.min(innerWidth, 560), cw = Math.floor((W - 32 - 12) / 2), ch = Math.round(cw * 0.9);
+  const { cw, ch } = tileBox();
   const [head, starK, lockK, stills] = await Promise.all([top(tp, L, cst('cs.title')), lightStarK(14), iconArt('lock', 14, '#ffffffff'),
-    Promise.all(list.map((x) => { const f = fit(x, cw, ch); return imageArt(stillUrl(x), Math.round(f.w), Math.round(f.h)); }))]);
+    Promise.all(list.map(tileStill))]);
   const pic = new Map(list.map((x, i) => [x.id, stills[i]]));
   const ring = colN({ w: 64, h: 64, al: 'c', jc: 'c', ring: [list.length ? mine / list.length : 0, 7, L.line, '#ff3dd1ad'] }, tx(String(mine), 22, L.text, { wt: 900 }));
   const summary = row({ gap: 14, p: [14, 16, 14, 16], r: 20, bg: L.card, bd: [2, L.line], edge: [4, L.line] }, ring,
@@ -134,7 +138,7 @@ async function stage(tp: Taps, L: Look): Promise<Built> {
   // (its own still asked first: pictures are made in the order asked)
   const stillP = imageArt(stillUrl(x), Math.round(fs.w), Math.round(fs.h));
   const [head, starE, starW, thumbs, stillK] = await Promise.all([top(tp, L, cst('cs.title')), lightStarEdge(18), lightStarK(16),
-    Promise.all(list.map((y) => { const f = fit(y, 72, 64); return imageArt(stillUrl(y), Math.round(f.w), Math.round(f.h)); })), stillP]);
+    Promise.all(list.map(tileStill)), stillP]);
   const wall = argb(x.paper), ink = darkWall(x.paper) ? '#ffffffff' : '#ff3b2600';
   // The wall: a strip for its rarity on top (nothing may sit on the film itself: the phone draws it over the page), then
   // the box the phone plays the costume in, its own colour all round. Its still is under it until the film covers it.
