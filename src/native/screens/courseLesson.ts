@@ -24,7 +24,7 @@ import { CAST_FIG, castFor, type CastId } from '../../ui/courseCast';
 import { WHY } from '../../ui/courseReport';
 import { coachN, dk, lampInner, noteLamps, viewNodes, watchBlowOut } from './courseViews';
 import { toast } from '../../ui/dom';
-import { afterMoment, holdMoment, momentsHeld, sheetNow } from '../../quiet';
+import { holdMoment, momentsHeld, sheetNow } from '../../quiet';
 import { earnTarget, untilNext } from '../../ui/learnLamps';
 import { sfx } from '../../ui/sfx';
 import { drawn, img, svgArt, ui } from './base';
@@ -106,7 +106,9 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
         endStarted = true;
         // a reward moment (a friend's streak, paid by this lesson's XP) can come up over the end page: the stage sits above
         // moments, so the film waits for it to end and steps away while one covers the page
-        const go = () => { if (endUse !== u || stopped) return; if (covered()) { void afterMoment(30000).then(() => setTimeout(go, 300)); return; } u.start(0, filmAt ?? r); watch(u); setTimeout(() => { if (endUse === u) holdFilm(false); }, MOMENT_OPEN.complete4 + 400); };
+        // covered: looked at again every 300 ms (afterMoment would also wait for the film's own hold), at most 30 s
+        const t0 = performance.now();
+        const go = () => { if (endUse !== u || stopped) return; if (covered() && performance.now() - t0 < 30_000) { setTimeout(go, 300); return; } u.start(0, filmAt ?? r); watch(u); setTimeout(() => { if (endUse === u) holdFilm(false); }, MOMENT_OPEN.complete4 + 400); };
         setTimeout(go, 280);
       } else u.move(r);
     }
@@ -227,7 +229,10 @@ function holdFilm(on: boolean) {
   if (on) filmHoldT = window.setTimeout(() => holdFilm(false), 12000);
 }
 /** Another reward moment covers the page (the film's own hold left out). */
-const momentOver = () => momentsHeld() - (filmHeld ? 1 : 0) > 0 || !!(globalThis as { __momentBusy?: () => boolean }).__momentBusy?.();
+// a moment the phone plays (../moment.ts `kit-moment`: how many play now) sits under the Stage, so the film steps off for it
+let kitPlaying = 0;
+addEventListener('kit-moment', (e) => { kitPlaying = (e as CustomEvent<number>).detail ?? 0; });
+const momentOver = () => kitPlaying > 0 || momentsHeld() - (filmHeld ? 1 : 0) > 0 || !!(globalThis as { __momentBusy?: () => boolean }).__momentBusy?.();
 /** The film starts only once nothing covers the page: no moment and none of the phone's sheets. */
 const covered = () => momentOver() || sheetNow();
 /** The playing film is drawn only while no moment covers the page (checked 4 times a second while its page lasts); under
