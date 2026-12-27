@@ -26,13 +26,15 @@ export async function momentSuit(key: MomentKey, fig: string | Partial<Fig>, o: 
   o.signal?.throwIfAborted();
   const safe = await workerSafe();
   await calm(o.signal);
+  const pm = (n: string) => (globalThis as { __csProbe?: { m: [string, number][] } }).__csProbe?.m.push([n, Math.round(performance.now())]);
+  pm(`mb:${key}:${safe && canWork() ? 'worker' : 'page'}`);
   if (safe && canWork()) {
-    try { return await inWorker(key, fig, o); } catch (e) { if (o.signal?.aborted || !(e instanceof Started)) throw e; }
+    try { return await inWorker(key, fig, o).finally(() => pm(`mb-end:${key}`)); } catch (e) { if (o.signal?.aborted || !(e instanceof Started)) throw e; }
   }
   const [{ momentSuit: make }, { hold }] = await Promise.all([import('../ui/costumes/daySuit'), import('../ui/costumes/dayRest')]);
   const wait = () => hold(document.hidden || signingIn());
   document.addEventListener('visibilitychange', wait); addEventListener('signing-in', wait); wait();
-  try { return await make(key, fig, o); } finally { document.removeEventListener('visibilitychange', wait); removeEventListener('signing-in', wait); hold(false); }
+  try { return await make(key, fig, o); } finally { pm(`mb-end:${key}`); document.removeEventListener('visibilitychange', wait); removeEventListener('signing-in', wait); hold(false); }
 }
 
 // ── Calm ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
