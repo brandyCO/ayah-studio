@@ -98,6 +98,10 @@ export function imageArt(url: string, w: number, h: number): Promise<string> {
     if (hasArt(key)) { landed(key, true); return; }
     const i = new Image();
     i.src = url;
+    await i.decode().catch(() => {});
+    // A tap or another screen came while it was being read: back in the queue behind that screen's pictures, instead
+    // of encoding now (two leftover stills cost a costume stage ~0.5 s at 6x).
+    if (touchedAt + 1500 > performance.now() && !shownJobs.has(job)) { waiting.set(key, job); drawQ.push(job); return; }
     const got = await art(key, i, w, h).catch(() => '');
     if (!got) made.delete(key); // asked again on the next paint
     landed(key, !!got);
@@ -545,7 +549,10 @@ function saveSnap(sid: string, dark: boolean, s: Surface) {
 }
 /** When the address last changed (a tap on a tab or a link): a screen's open time counts from here (perfBudget). */
 let navAt = performance.now();
-addEventListener('hashchange', () => { navAt = performance.now(); });
+// The screen being left no longer counts as shown: its pictures still waiting (a collection's 20 stills) go behind the
+// next screen's, which shownFirst marks once it reaches the phone; until then only those of a screen shown are made
+// (QA run 512: a costume stage opened 6 s after the collection took 2.8 s, the collection's stills encoded in between).
+addEventListener('hashchange', () => { navAt = performance.now(); shownJobs = new Set(); touched(); });
 function opened(sid: string) {
   if (MOCK()) return;
   const ms = performance.now() - navAt;
