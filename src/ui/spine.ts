@@ -780,6 +780,7 @@ export function createSpine(o: SpineOptions) {
       drag = null;
       return;
     }
+    if (!o.timeline()) return;
     const p = local(e);
     const d = startDrag(hit(p.x, p.y));
     drag = { ...d, x0: p.x, y0: p.y, moved: false, lastX: p.x, lastT: performance.now(), v: 0 };
@@ -795,6 +796,8 @@ export function createSpine(o: SpineOptions) {
       return;
     }
     if (!drag) return;
+    // The reel can be reloading (ayah added / removed, reciter changed): no timeline to drag on.
+    if (!o.timeline()) { drag = null; return; }
     const p = local(e);
     if (drag.kind === 'vscroll') {
       vy = Math.min(maxVy(), Math.max(0, drag.vy0 - (p.y - drag.y0)));
